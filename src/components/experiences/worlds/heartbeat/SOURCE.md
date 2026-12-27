@@ -96,3 +96,34 @@ transplanted hearts were only looked at, to judge colour, fat and wetness.
 - The opening and heart rate views run at the selected tempo. In the other
   views the beat is slowed so viewers can compare individual events. A complete
   trip through the illustrated vessels takes less time than in the body.
+
+## Comparing the two closures in one cycle
+
+[OpenStax A&P 2e §19.3](https://openstax.org/books/anatomy-and-physiology-2e/pages/19-3-cardiac-cycle),
+especially “Pressures and Flow”, “Ventricular Systole”, “Ventricular Diastole”
+and figures 19.28–19.29, was checked for the sequence of chamber pressure,
+valve closure, flow, electrical activation and sound. No illustrations,
+recordings, waveform samples or code from the book were used.
+
+The reference trace uses the existing 70 beats/min clock. Zero is the sinus
+impulse. One cycle takes 60,000 / 70 ms. In this model the R peak is near
+193 ms. The inlet valves close at 209.44 ms, the outlets open at 263 ms,
+the T peak is near 469 ms, and the outlets close at 557 ms. The inlet
+valves reopen at 637 ms. The gap is 347.56 ms, displayed as about 348 ms.
+These times are a teaching example, not measurements or normal ranges.
+The ECG curve and the vertical valve marks represent different quantities.
+
+The camera follows the left ventricle. The model groups the left and right
+valve movements. Each sound includes two acoustic components as described
+above. Real valves can close slightly apart. Pressure comparisons indicate
+the gradient driving a phase in an ideal one-way model. No pressure values,
+inertia, transient backflow or clinical measurements are simulated. The flow
+arrow uses the instantaneous modeled change of ventricular volume. With
+little or no change, the panel reports a pause in flow across the valves.
+
+Playing one cycle takes about 6 seconds at 7× the modeled duration. Holding
+an event shows the preceding 65 ms over 0.91 seconds (14×). A tap, release
+or reduced-motion selection can land directly on the same closure. Sounds
+keep their original pitch and duration. Only their trigger times move.
+Manual comparisons and the guided example have distinct states. A seek
+does not play past sounds. No new external assets were added.

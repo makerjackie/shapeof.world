@@ -8,6 +8,28 @@ import { createTube, mountCarrier } from './tube'
 
 export { createTube }
 
+/** One neutral marker per *other* tube waiting ahead. No copy of the red A17
+ * or its ID is ever created. Allocate only when inspecting a busy intake. */
+function queueMarkers(root: T.Group) {
+  const body = new Batch()
+  body.turn(0, 0, 0, [
+    [0, 0], [0, .047, C.graphite], [.021, .047, C.shade], [.033, .042, C.rail],
+    [.033, .02, C.black], [.09, .02, 0x803451], [.174, .02, C.white],
+    [.174, .024, C.rail], [.207, .024, C.sea], [.207, 0, C.sea],
+  ], 12)
+  const model = body.finish(new T.Group(), ceramic(), '')
+  const queue = new T.InstancedMesh(model.geometry, model.material, 14)
+  const transform = new T.Matrix4()
+  for (let i = 0; i < queue.count; i++) {
+    transform.makeTranslation(-1.706 + i * .119, .917, LAB.laneZ)
+    queue.setMatrixAt(i, transform)
+  }
+  queue.name = 'Other orders ahead of A17'
+  queue.computeBoundingSphere()
+  root.add(queue)
+  return queue
+}
+
 function readerFeedback(root: T.Group) {
   const beam = new Batch(), trace = new Batch(), status = new Batch()
   beam.quad([-0.006, 0, 0], [0.006, 0, 0], [0.021, -1, -0.096], [-0.021, -1, -0.096], 0xff7051)
@@ -60,8 +82,14 @@ export function createLab() {
   mountCarrier(carrier)
   carrier.add(sample)
   root.add(carrier)
-  const update = (t: number, progress: number) => {
+  let queue: T.InstancedMesh | undefined
+  const update = (t: number, progress: number, ahead = 0) => {
     const p = Math.max(0, Math.min(1, progress))
+    if (ahead > 0 && !queue) queue = queueMarkers(root)
+    if (queue) {
+      queue.count = Math.min(queue.instanceMatrix.count, ahead)
+      queue.visible = queue.count > 0
+    }
     carrier.position.set(sampleX(p), LAB.tubeY, LAB.laneZ)
     scan(p)
     machine(t, p)

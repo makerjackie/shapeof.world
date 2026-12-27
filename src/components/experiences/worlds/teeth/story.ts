@@ -9,11 +9,16 @@ export const chapters: Record<Chapter, string> = {
 }
 
 export const scenes: Record<Shot, { chapter: Chapter; title: string; body: string }> = {
-  whole: { chapter: 'look', title: '拆开一口牙', body: '牙面的小沟，离牙髓有多远？' },
+  whole: { chapter: 'look', title: '拆开一口牙', body: '先猜牙面的小洞里有多宽，再剖开这颗磨牙核对。' },
   fissure: {
     chapter: 'look',
     title: '牙尖之间，藏着一条沟',
     body: '这是下颌第一恒磨牙。五个牙尖负责磨碎食物，交会的窝沟也容易留下牙菌斑。',
+  },
+  predict: {
+    chapter: 'look',
+    title: '小洞里面有多宽？',
+    body: '横拖牙面调整虚线，猜洞口下方 1.5 毫米处的洞宽。',
   },
   slice: {
     chapter: 'inside',

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSiteBgm } from '~/lib/site-bgm'
+import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { Thump } from './sound'
 
 /** One gesture unlocks Web Audio. The shell and the local speaker share a mute preference. */
@@ -12,7 +13,7 @@ export function useHeartSound() {
   useEffect(() => {
     const sync = () => {
       if (document.hidden || muted) player.close()
-      else if (ready.current) player.start()
+      else if (ready.current && !isWorldPaused()) player.start()
     }
     const wake = (event: Event) => {
       // Let the speaker handle its very first gesture itself.
@@ -21,13 +22,22 @@ export function useHeartSound() {
       sync()
     }
     sync()
+    const unsubscribe = subscribeWorldPlayback({ onPause: () => player.hush(), onResume: sync })
+    const hide = () => player.close()
     document.addEventListener('visibilitychange', sync)
-    window.addEventListener('pointerup', wake)
-    window.addEventListener('keydown', wake)
+    window.addEventListener('pagehide', hide)
+    window.addEventListener('pageshow', sync)
+    window.addEventListener('pointerdown', wake, true)
+    window.addEventListener('pointerup', wake, true)
+    window.addEventListener('keydown', wake, true)
     return () => {
+      unsubscribe()
       document.removeEventListener('visibilitychange', sync)
-      window.removeEventListener('pointerup', wake)
-      window.removeEventListener('keydown', wake)
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pageshow', sync)
+      window.removeEventListener('pointerdown', wake, true)
+      window.removeEventListener('pointerup', wake, true)
+      window.removeEventListener('keydown', wake, true)
     }
   }, [muted, player])
   const toggle = () => {

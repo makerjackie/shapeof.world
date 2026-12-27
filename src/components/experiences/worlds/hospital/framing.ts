@@ -37,6 +37,7 @@ function destination(s: Story, t: number, patient: ReturnType<typeof movement>, 
         2.353 + expand * 2.312 - .588 * display, 1.744 + expand * 1.098 - .553 * display,
         .293 - p * .509, .249 + .209 * expand - .131 * display)
     }
+    case 'timeline':
     case 'report': {
       const fly = smooth(.04, .74, p), focus = smooth(.542, .997, p)
       const x = mix(-4.061, 2.563, fly)
@@ -107,10 +108,15 @@ function closeUp(s: Story, patient: ReturnType<typeof movement>, parcel: T.Vecto
 }
 
 type Placement = { x: number; y: number; w: number; h: number }
-function frameSpace(s: Story, w: number, h: number, hidden: boolean): Placement {
+function frameSpace(s: Story, w: number, h: number, hidden: boolean, tracing: boolean): Placement {
   const portrait = w / h < .95, low = h <= 510 && !portrait
   const all = wide(s.step), scan = isVolume(s.step), measure = isExperiment(s.step)
   if (hidden) return { x: .5, y: .49, w: portrait ? .985 : .954, h: .892 }
+  if (tracing) {
+    if (low) return { x: .739, y: .453, w: .439, h: .582 }
+    if (portrait || w <= 720) return { x: .5, y: h < 690 ? .445 : .46, w: .907, h: .315 }
+    return { x: .681, y: .429, w: .568, h: .564 }
+  }
   if (s.exhibit && !measure) {
     if (portrait) return { x: .5, y: .361, w: .922, h: .397 }
     if (low) return { x: .309, y: .449, w: .536, h: .667 }
@@ -137,10 +143,14 @@ export function createRig() {
   const aim = new T.Vector3(), goal = new T.Vector3()
   let yaw = 0, pitch = 0, distance = 0, offsetX = 0, offsetY = 0, stamp = ''
   function update(s: Story, t: number, dt: number, dimensions: V, hidden: boolean, reduced: boolean,
-    patient: ReturnType<typeof movement>, box: T.Vector3, manual: boolean) {
+    patient: ReturnType<typeof movement>, box: T.Vector3, manual: boolean, tracing = false) {
     const [w, h] = dimensions
-    const frame = frameSpace(s, w, h, hidden)
-    const view = closeUp(s, patient, box) ?? destination(s, t, patient, box, manual || reduced)
+    const frame = frameSpace(s, w, h, hidden, tracing)
+    const view = tracing && s.step === 'lab' && s.p === .3
+      ? shot([LAB_X - 1.33, H + 1.106, .422], 2.16, 1.03, .15, .196)
+      : tracing && s.step === 'lab' && s.p >= .86
+        ? shot([LAB_X + 2.59, H + 1.238, .145], 2.494, 1.376, -.162, .164)
+        : closeUp(s, patient, box) ?? destination(s, t, patient, box, manual || reduced)
     const a = w / h
     const target = s.camera
     const nextDistance = Math.max(view.height / frame.h, view.width / (frame.w * a)) /

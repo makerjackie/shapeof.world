@@ -15,6 +15,9 @@
 
 ## 可以改变的条件
 
+- **同一洞口的剖面预测。** [Ekstrand 等，1998](https://pubmed.ncbi.nlm.nih.gov/9667149/)的组织切片研究指出，部分已经成洞的咬合面龋损可在釉质下方横向扩展。[van Amerongen 等，1992](https://pubmed.ncbi.nlm.nih.gov/1521311/)也显示小洞下方的实际范围各异。教学模型只选一种形态，不能从洞口反推个人情况。[NIDCR 对进程的说明](https://www.nidcr.nih.gov/health-info/tooth-decay/more-info/tooth-decay-process)强调龋坏随时间发展，一次咀嚼不代表立刻成洞。
+- `predict` 固定在原 `cavity` 进程的 0.744 处。拖动的是剖面位置，重试只清除预测。两条实线沿近远中方向量中央剖面上中央窝高度和下方 1.5 mm 处的两壁间距。褐色提示周围受影响的组织，量线只跨过缺损。端点通过 `pitSpan` 求 `pitRadius` 与切面的交点，虚线标出玩家的预测宽度。显示值四舍五入到 0.1 mm 后相减。预测范围 0.5–4 mm、取样深度和轮廓为讲解设定，均非临床标准或论文实测数值。高光与釉质边缘的透光感来自实时着色，未做组织光学仿真。
+
 - **脱矿与再矿化。** [美国国立牙科和颅颌面研究所（NIDCR）](https://www.nidcr.nih.gov/health-info/tooth-decay/more-info/tooth-decay-process)说明产酸、矿物流失、唾液和氟化物的作用。从同一块表面完整的早期白斑出发，金色点向外表示流失，青色点向内表示回补。方向为示意，不计粒子数量。白斑有多种成因。
 - **龋坏的深浅。** 洞口、缺损和褐色影响区分别绘制，参考[窝沟龋光学成像研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC5367963/)。一条可能的演变路径依次经过完整、白斑、成洞、牙本质受累、靠近牙髓。真实龋损的形状、是否成洞和进展速度各异。滑杆无日历单位，向回拖只重放过去的阶段。再矿化无法补回已缺失的外形。
 - **补牙。** [NIDCR 充填说明](https://www.nidcr.nih.gov/health-info/dental-fillings)。处理后的局部窝洞与蓝色填料外形相配，牙髓和牙根保留。把填料整体取出只为说明占据范围。
@@ -33,10 +36,13 @@
 
 ## 复核入口
 
-中文 `/zh/teeth`，英文 `/teeth`。默认在制作中。可在任一地址后加下列查询串。
+中文 `/zh/teeth`，英文 `/teeth`。下列查询串用于本地复核。
 
 | 观察点 | 查询串 |
 | --- | --- |
+| 未选择预测的同一洞口 | `?qa=1&s=shot:predict` |
+| 预测较窄后切至中央 | `?qa=1&s=shot:predict,guess:1.2,v:1,done:1` |
+| 预测较宽后切至中央 | `?qa=1&s=shot:predict,guess:3.5,v:1,done:1` |
 | 中央剖面 | `?s=shot:slice,v:1` |
 | 三条根管 | `?s=shot:canals,v:1` |
 | 白斑回补 | `?s=shot:mineral,v:0.7,protect:1` |
@@ -47,8 +53,9 @@
 | 咬合对位 | `?s=shot:contact,v:1` |
 
 - 鼠标拖动旋转，滚轮或双指缩放。键盘聚焦模型后用 W、A、S、D 旋转，加减号缩放，Home 复位。左右方向键切换步骤。填料、人工冠、种植组件和对应标记都能上下拖动。
-- 点击「下一步」按顺序进入 14 个视角。需要动手时，第一次点击先演示。也可以直接拖滑杆，或点部位打开说明卡。点最后的「重看这条沟」能回到最初的窝沟。
-- 运行 `node src/components/experiences/worlds/teeth/verify-browser.mjs <本地预览地址> <截图目录>`，用 Playwright 检查中英文桌面和手机横竖屏。可指定第三个参数筛选场景，例如 `desktop-zh,portrait-en,compact-en`。环境变量 `REDUCED=1` 测减少动态效果，`RECORD=1` 完整播放并保存更多过程帧，`BROWSER=webkit` 选择本地已安装的 Playwright WebKit。脚本使用独立浏览器环境，不发送分享。
+- 点击「下一步」按顺序进入 15 个视角。需要动手时，第一次点击先演示。也可以直接拖滑杆，或点部位打开说明卡。点最后的「重看这条沟」能回到最初的窝沟。
+- 从首页点「猜洞宽」进入预测。横拖牙面或滑杆，再点「剖开核对」。用上下拖动或剖切滑杆逐层回看。「再猜一次」回到同一洞口。键盘聚焦滑杆后用方向键微调，Home 和 End 到两端。直接点「下一步」观看的示范不生成预测。
+- 运行 `node src/components/experiences/worlds/teeth/verify-browser.mjs <回环预览地址> <截图目录>`，用 Playwright 检查中英文桌面和手机横竖屏。可指定第三个参数筛选场景，例如 `desktop-zh,portrait-en,compact-en`。环境变量 `PREDICT_ONLY=1` 仅复核预测、重试、示范、回退和分享恢复，`REDUCED=1` 测减少动态效果，`RECORD=1` 完整播放并保存更多过程帧，`BROWSER=webkit` 选择本地已安装的 Playwright WebKit。脚本使用独立浏览器环境，追加 `qa=1` 并阻止外站访问。手机均为视口与触摸模拟。
 
 运行 `pnpm world:check --id teeth` 可检查类型、自动测试、目录、双语和封面。封面取自实时剖面，运行 `pnpm posters teeth --query 's=shot:slice,v:1' --wait 3500` 可重新生成。重新生成后，用仓库的封面压缩脚本检查三份大图，并把文件和自动更新的登记表一起提交。
 

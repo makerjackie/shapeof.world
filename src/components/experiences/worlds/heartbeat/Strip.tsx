@@ -1,10 +1,10 @@
-import { useEffect, useRef, type MutableRefObject } from 'react'
+import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { ecgAt, REST, timesAt, workAndRest } from './model'
 import type { View } from './Heart'
 
 const PLOT = timesAt(REST)
 
-function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number) {
+function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number, compare: boolean) {
   const x = (at: number) => 8 + at / PLOT.beat * (w - 16)
   const y = (at: number) => h * (.76 - ecgAt(at, PLOT) * .48)
   c.clearRect(0, 0, w, h)
@@ -21,6 +21,17 @@ function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number
   c.lineWidth = 1
   c.strokeStyle = '#9fcbea18'
   c.stroke()
+  if (compare) {
+    // Mark the mechanical events on the *electrical* trace. The two
+    // onsets are deliberately separate from the adjacent R and T peaks.
+    for (const at of [PLOT.shut, PLOT.stop]) {
+      c.beginPath()
+      c.moveTo(x(at), 0)
+      c.lineTo(x(at), h)
+      c.strokeStyle = ms >= at ? '#ffb19b' : '#ffb19b8c'
+      c.stroke()
+    }
+  }
 
   // Labels stay in the same position while the leading dot sweeps across.
   if (h >= 30 && w >= 175) {
@@ -58,11 +69,12 @@ function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number
 }
 
 /** A native range above the plot makes scrubbing work with touch and keyboard. */
-export function Trace({ view, label, note, part, onChange, readout }: {
+export function Trace({ view, label, note, part, onChange, readout, children }: {
   view: MutableRefObject<View>; label: string; note: string; part: number
-  onChange: (value: number) => void; readout: string
+  onChange: (value: number) => void; readout: string; children?: ReactNode
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const compare = !!children
   useEffect(() => {
     const el = canvas.current, c = el?.getContext('2d')
     if (!el || !c) return
@@ -79,18 +91,19 @@ export function Trace({ view, label, note, part, onChange, readout }: {
         c.setTransform(scale, 0, 0, scale, 0, 0)
       } else if (ms === last) return
       last = ms
-      drawTrace(c, w, h, ms)
+      drawTrace(c, w, h, ms, compare)
     }
     draw()
     return () => cancelAnimationFrame(frame)
-  }, [view])
-  return <figure className="hb-trace wk-glass" data-experience-overlay="true">
+  }, [view, compare])
+  return <figure className="hb-trace wk-glass" data-compare={compare || undefined} data-experience-overlay="true">
     <figcaption><b>{label}</b><span>{note}</span></figcaption>
     <div className="hb-plot">
       <canvas ref={canvas} aria-hidden="true" />
       <input type="range" aria-label={label} aria-valuetext={readout} min={0} max={Math.floor(PLOT.beat)} step={1} value={Math.round(part)}
         onChange={event => onChange(event.currentTarget.valueAsNumber)} />
     </div>
+    {children}
   </figure>
 }
 

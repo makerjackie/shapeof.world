@@ -9,10 +9,12 @@ import { Action, Card, Hint, StepBar, Tabs, Tool, Tools, WorldStage, WorldTitle,
 import { useExperienceI18n } from '~/i18n/experience'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { Ruler, Slice, Waiting, type Update } from './Controls'
+import { CaseTimeline } from './CaseTimeline'
+import type { PickedWait } from './case-clock'
 import { Scene } from './Scene'
 import { useHospitalSound } from './sound'
 import {
-  advance, automatic, chapters, durations, exhibits, home, inCarrier, isExperiment, publish, restore, sequence,
+  advance, automatic, chapters, durations, exhibits, home, inCarrier, inspectWait, isExperiment, publish, restore, sequence,
   smooth, wide, workload, type Chapter, type Exhibit, type Stop, type Story,
 } from './model'
 import { captions, notes } from './content'
@@ -23,6 +25,7 @@ type Demo = { at: number; start: Story; duration: number }
 const key = 'hospital'
 const stageNames: Record<Stop, string> = {
   hospital: '', identity: '01 · 采血台', fork: '02 · 分头走', lab: '03 · 检验科', report: '04 · 诊室',
+  timeline: 'A17 · 回看',
   ct: '05 · 影像科', projections: '06 · 从投影到断层', stack: '07 · 三维重建',
   pharmacy: '08 · 药房', supply: '09 · 物资配送', ward: '10 · 病房', theatre: '11 · 手术室',
   load: '12 · 来院人数', capacity: '13 · 设备占用', network: '14 · 全院',
@@ -70,10 +73,12 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
   const stations = availableParts(state)
   const selected = stations.indexOf(exhibit as Exhibit)
   const busy = isExperiment(step)
+  const timeline = step === 'timeline'
   const opening = step === 'hospital'
   const publishNow = (s: Story) => { story.current = s; setState(s); elapsed.current = 0 }
   const update: Update = patch => {
     if ('p' in patch || 'arrivals' in patch || 'booked' in patch) demo.current = null
+    if (patch.running === false) audio.interrupt()
     publishNow({ ...story.current, ...patch })
   }
   const go = (next: Stop) => {
@@ -84,11 +89,23 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
     if (reduced) s.running = false
     publishNow(s)
     setMarkers(!wide(next))
+    audio.interrupt()
     audio.cue('click')
   }
   const reset = () => go(story.current.step)
+  const inspect = (pick: PickedWait, arrivals?: number) => {
+    demo.current = null
+    audio.interrupt()
+    const s = inspectWait(story.current, pick, arrivals)
+    publishNow(s)
+    audio.cue(arrivals !== undefined ? 'switch' : pick === 'line' ? 'barcode' : 'click')
+  }
   const show = () => {
     const start = story.current
+    if (start.step === 'timeline') {
+      inspect('demo', start.arrivals === 48 ? 96 : start.arrivals)
+      return
+    }
     demo.current = { start, at: 0, duration: automatic[start.step] ?? 1 }
     update({ demonstrated: true, exhibit: '' })
     audio.cue('switch')
@@ -109,17 +126,18 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
     wasPlaying.current = false
   }
   useEffect(() => {
-    if (!exhibit) return
+    if (!exhibit && !state.pick) return
     const keydown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       // Let the shell close its own menus, dialog or picture-only mode first.
       if (document.querySelector('dialog[open], .experience-page[data-panel-open="true"], .experience-page[data-overlays-hidden="true"]')) return
       e.preventDefault()
-      close()
+      if (timeline) inspect('')
+      else close()
     }
     document.addEventListener('keydown', keydown)
     return () => document.removeEventListener('keydown', keydown)
-  }, [exhibit])
+  }, [exhibit, state.pick])
   useEffect(() => {
     if (reduced) update({ running: false })
   }, [reduced])
@@ -153,12 +171,20 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
     if (elapsed.current >= .052 || (!demo.current && !s.running)) publishNow(s)
     return s
   }
-  useShareableState({ state: publish(state), summary: [tx(current.title), state.step === 'identity' ? 'A17' : ''].filter(Boolean).join(' · ') })
+  useShareableState({ state: publish(state), summary: [
+    tx(current.title), state.step === 'identity' ? 'A17' : timeline ? state.arrivals + ' ' + tx('人/时') : '',
+  ].filter(Boolean).join(' · ') })
   const steps: Step<Chapter>[] = sequence.map(id => ({
     id, title: tx(captions[id].title), chapter: chapters[id], enter: () => go(id),
-    show: automatic[id] ? show : undefined, seconds: (durations[id] ?? 6) + 2,
+    show: automatic[id] || id === 'timeline' ? show : undefined, seconds: id === 'timeline' ? 7 : (durations[id] ?? 6) + 2,
   }))
   const help = tx('拖动旋转 · 双指或滚轮缩放')
+  const toggleCut = () => {
+    audio.cue('door')
+    update({ cut: state.cut > .5 ? 0 : 1 })
+  }
+  const cutIcon = state.cut > .5 ? Cube : CubeTransparent
+  const cutLabel = tx(state.cut > .5 ? '合上外墙' : '剖开医院')
   return (
     <WorldStage id={key} label={tx('把一座医院变透明')} controls={controls} shade="side">
       <div className="hospital-stage" data-stop={step} data-busy={busy || undefined} data-story={!!durations[step] || undefined}>
@@ -167,11 +193,10 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
         <WorldTitle key={step} className="hospital-title" opening={opening}
           kicker={!opening ? tx(stageNames[step]) : undefined}
           title={tx(current.title)} text={storyText()} more={busy ? <Waiting state={state} /> : undefined}>
-          {wide(step) ? (
-            <Action outline icon={state.cut > .5 ? Cube : CubeTransparent} onClick={() => {
-              audio.cue('door')
-              update({ cut: state.cut > .5 ? 0 : 1 })
-            }}>{tx(state.cut > .5 ? '合上外墙' : '剖开医院')}</Action>
+          {opening || step === 'report' || step === 'load' ? (
+            <Action outline icon={TestTube} onClick={() => go('timeline')}>{tx('回看 A17')}</Action>
+          ) : wide(step) ? (
+            <Action outline icon={cutIcon} onClick={toggleCut}>{cutLabel}</Action>
           ) : busy ? (
             <Action outline icon={Info} onClick={() => choose('limits')}>{tx('模型说明')}</Action>
           ) : step === 'fork' ? (
@@ -183,7 +208,8 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
           ) : null}
         </WorldTitle>
 
-        {!exhibit && <Ruler state={state} update={update} />}
+        {timeline && <CaseTimeline state={state} inspect={inspect} update={update} />}
+        {!exhibit && !timeline && <Ruler state={state} update={update} />}
         {!exhibit && step === 'stack' && <Slice state={state} update={update} />}
         {exhibit && (
           <Card kicker={tx(stageNames[step])} title={tx(notes[exhibit].title)} closeLabel={tx('关闭')}
@@ -195,11 +221,12 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
         )}
         {!exhibit && (
           <Tools>
+            {opening && <Tool icon={cutIcon} label={cutLabel} onClick={toggleCut} />}
             {busy && <Tool icon={Info} label={tx('模型说明')} onClick={() => choose('limits')} />}
-            {!busy && <Tool icon={markers ? MapPin : EyeSlash} pressed={markers}
+            {!busy && !timeline && <Tool icon={markers ? MapPin : EyeSlash} pressed={markers}
               label={tx(markers ? '隐藏探索点' : '显示探索点')} onClick={() => setMarkers(!markers)} />}
             <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx(sound ? '关闭音效' : '打开音效')} onClick={toggle} />
-            <Tool icon={ArrowCounterClockwise} label={tx('复原这一步')} onClick={reset} />
+            <Tool icon={ArrowCounterClockwise} label={tx(timeline ? '同条件再试' : '复原这一步')} onClick={reset} />
           </Tools>
         )}
         {(opening || step === 'ct') && <Hint>{help}</Hint>}

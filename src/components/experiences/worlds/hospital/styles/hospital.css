@@ -199,3 +199,152 @@
 @container (max-width: 720px) and (orientation: portrait) {
   .hospital-stage .wk-card { bottom: calc(var(--wk-rail) + 72px); max-height: 36cqh; }
 }
+
+/* Read the same instant across patient, tube and report. The kit's native
+ * range input spans the tracks, so the entire chart can be dragged or keyed. */
+.hospital-clock {
+  --subject: 5.6em;
+  --activity: 6em;
+  --row: 23px;
+  --gap: 6px;
+  position: absolute; left: var(--wk-edge); bottom: calc(var(--wk-rail) + 82px);
+  width: min(452px, 43cqw); box-sizing: border-box; border-radius: 20px;
+  padding: 14px 16px; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums;
+}
+.hospital-stage[data-stop='timeline'] .hospital-title {
+  top: calc(var(--wk-top) + 16px); max-width: min(37cqw, 422px);
+}
+.hospital-stage[data-stop='timeline'] .wk-card {
+  top: calc(var(--wk-top) + 16px); left: var(--wk-edge); right: auto; bottom: auto;
+  transform: none; width: min(37cqw, 412px); max-width: none; box-sizing: border-box;
+  padding: 14px 17px; max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 318px);
+}
+.hospital-stage[data-stop='timeline'] .wk-card h3 { font-size: 20px; margin: 3px 0 6px; }
+.hospital-answer { font-variant-numeric: tabular-nums; line-height: 1.55; }
+.hospital-answer strong { font-size: 15px; color: var(--wk-accent); font-weight: 580; }
+.hospital-clock-head, .hospital-playhead, .hospital-pick {
+  display: flex; align-items: center; gap: 9px; justify-content: space-between;
+}
+.hospital-clock-head { margin-bottom: 9px; color: var(--wk-soft); }
+.hospital-clock-head b { color: var(--wk-accent); font-size: 16px; font-weight: 560; }
+.hospital-lanes {
+  position: relative; display: grid; grid-template-columns: var(--subject) minmax(0, 1fr) var(--activity);
+  grid-auto-rows: var(--row); column-gap: var(--gap); align-items: center;
+}
+.hospital-lanes > span { white-space: nowrap; }
+.hospital-lanes > span:nth-of-type(2n) { text-align: right; color: var(--wk-soft); }
+.hospital-lanes > div { display: flex; overflow: hidden; height: 10px; border-radius: 3px; }
+.hospital-lanes > :nth-child(-n+2) { color: #ffbf71; }
+.hospital-lanes > :nth-child(4), .hospital-lanes > :nth-child(5) { color: #ff9789; }
+.hospital-lanes > :nth-child(7), .hospital-lanes > :nth-child(8) { color: #70edd3; }
+.hospital-lanes i { display: block; height: 100%; background: currentColor; }
+.hospital-lanes .is-travel { opacity: .68; }
+.hospital-lanes .is-still { opacity: .26; }
+.hospital-lanes .is-empty { background: #9eb5ca28; }
+.hospital-lanes .is-wait { background: repeating-linear-gradient(115deg, currentColor 0 3px, #182a37 3px 5px); }
+.hospital-lanes .wk-slider {
+  position: absolute; left: calc(var(--subject) + var(--gap) - 2px); top: 0;
+  width: calc(100% - var(--subject) - var(--activity) - 2 * var(--gap) + 4px);
+  height: 100%; cursor: ew-resize;
+}
+.hospital-lanes .wk-slider::-webkit-slider-runnable-track { background: transparent; height: 100%; }
+.hospital-lanes .wk-slider::-moz-range-track { background: transparent; height: 100%; }
+.hospital-lanes .wk-slider::-webkit-slider-thumb {
+  height: 100%; width: 4px; margin: 0; background: white; border-radius: 4px;
+  box-shadow: 0 0 0 1px #0e1d27b0, 0 0 8px #b2edf788;
+}
+.hospital-lanes .wk-slider::-moz-range-thumb {
+  height: 100%; width: 4px; margin: 0; background: white; border-radius: 4px;
+  box-shadow: 0 0 0 1px #0e1d27b0, 0 0 8px #b2edf788;
+}
+.hospital-playhead { margin: 5px 0 8px; }
+.hospital-playhead output { flex: 1; }
+.hospital-playhead small { color: var(--wk-soft); white-space: nowrap; font-size: 12px; }
+.hospital-playhead .wk-round { width: 34px; height: 34px; background: #edfcff1c; color: var(--wk-accent); }
+.hospital-playhead .wk-round svg { width: 17px; height: 17px; }
+.hospital-pick .wk-tabs {
+  position: static; flex: 1; transform: none; box-shadow: none; backdrop-filter: none;
+  border-color: var(--wk-rule); background: #14222a88; padding: 2px;
+}
+.hospital-pick .wk-tabs button { flex: 1; height: 37px; font-size: inherit; padding: 0 7px; }
+.hospital-pick .wk-tabs [aria-pressed='true'] { outline: 1px solid currentColor; outline-offset: -1px; }
+.hospital-pick .wk-tabs :focus-visible { outline-offset: -3px; outline-width: 2px; }
+.hospital-pick .wk-action.is-outline { min-height: 43px; padding-inline: 12px; gap: 6px; }
+.hospital-pick .wk-action svg { width: 16px; height: 16px; }
+.hospital-queues .hospital-receipt {
+  display: flex; flex-wrap: wrap; gap: 2px 7px; align-items: baseline;
+  margin-top: 10px; font-variant-numeric: tabular-nums;
+}
+.hospital-receipt b { color: var(--wk-accent); font-size: 14px; }
+.hospital-stage[data-stop='load'] .wk-tools > button:first-child { display: flex; }
+@container (max-width: 1010px) or (max-height: 680px) {
+  .hospital-clock { width: 45cqw; padding: 10px 12px; font-size: 12px; --row: 20px; --gap: 4px; }
+  .hospital-pick { gap: 6px; }
+  .hospital-pick .wk-action.is-outline { min-height: 39px; padding-inline: 9px; }
+  .hospital-pick .wk-action svg { display: none; }
+  .hospital-pick .wk-tabs button { height: 33px; padding-inline: 4px; }
+  .hospital-stage[data-stop='timeline'] .wk-card { padding: 10px 14px; }
+  .hospital-stage[data-stop='timeline'] .wk-card h3 { font-size: 17px; }
+  .hospital-answer { font-size: 13px; line-height: 1.42; }
+  .hospital-answer strong { font-size: 14px; }
+}
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) and (min-height: 511px) and (max-height: 680px) {
+  .hospital-clock { bottom: calc(var(--wk-rail) + 64px); }
+  .hospital-stage[data-stop='timeline'] .wk-card {
+    top: var(--wk-top); width: min(45cqw, 417px); max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 265px);
+  }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .hospital-stage[data-stop='timeline'] .hospital-title { top: calc(var(--wk-top) + 8px); max-width: 89cqw; }
+  .hospital-stage[data-stop='timeline'] .wk-card {
+    left: 4cqw; top: var(--wk-top); width: 92cqw; max-height: 25cqh;
+  }
+  .hospital-stage[data-stop='timeline'] .wk-tools {
+    display: flex; right: 4cqw; bottom: calc(var(--wk-rail) + 272px);
+  }
+  .hospital-clock {
+    width: min(92cqw, 480px); left: 50%; transform: translateX(-50%); bottom: calc(var(--wk-rail) + 69px);
+  }
+  .hospital-clock-head b { font-size: 15px; }
+  .hospital-stage[data-stop='load'] .wk-tools { bottom: calc(var(--wk-rail) + 170px); }
+  .hospital-queues .hospital-receipt { margin-top: 5px; }
+}
+@container (max-width: 355px) {
+  .hospital-clock { width: 95cqw; padding-inline: 8px; }
+  .hospital-pick, .hospital-playhead { gap: 5px; }
+  .hospital-pick .wk-action.is-outline { padding-inline: 6px; }
+  .hospital-playhead small { font-size: 12px; }
+}
+@container (max-height: 740px) and (orientation: portrait) {
+  .hospital-clock { padding-block: 7px; --row: 18px; }
+  .hospital-clock-head { margin-bottom: 5px; }
+  .hospital-playhead { margin: 3px 0 5px; }
+  .hospital-stage[data-stop='timeline'] .wk-tools { bottom: calc(var(--wk-rail) + 252px); }
+  .hospital-stage[data-stop='timeline'] .wk-card { padding-block: 7px; }
+  .hospital-stage[data-stop='timeline'] .wk-card h3 { margin: 0 0 3px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .hospital-stage[data-stop='timeline'] { --clock-left: max(10px, env(safe-area-inset-left, 0px)); --clock-width: min(48cqw, 390px); }
+  .hospital-stage[data-stop='timeline'] .hospital-title { left: var(--clock-left); top: var(--wk-top); max-width: var(--clock-width); }
+  .hospital-stage[data-stop='timeline'] .wk-kicker { display: none; }
+  .hospital-clock {
+    left: var(--clock-left); bottom: calc(var(--wk-rail) + 50px); width: var(--clock-width);
+    padding: 6px 9px; border-radius: 15px; transform: none; --row: 16px;
+  }
+  .hospital-clock-head { margin-bottom: 3px; }
+  .hospital-clock-head b { font-size: 14px; }
+  .hospital-playhead { margin: 3px 0; }
+  .hospital-playhead .wk-round { width: 28px; height: 28px; }
+  .hospital-pick .wk-action.is-outline { min-height: 34px; padding-inline: 8px; }
+  .hospital-pick .wk-tabs button { height: 28px; }
+  .hospital-stage[data-stop='timeline'] .wk-card {
+    top: var(--wk-top); left: var(--clock-left); width: var(--clock-width); padding: 5px 10px;
+    max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 215px);
+  }
+  .hospital-stage[data-stop='timeline'] .wk-card-head { min-height: 0; }
+  .hospital-stage[data-stop='timeline'] .wk-card-head .wk-round { position: absolute; top: 3px; right: 4px; }
+  .hospital-stage[data-stop='timeline'] .wk-card h3 { font-size: 16px; margin: 2px 0; }
+  .hospital-stage[data-stop='timeline'] .wk-tools { bottom: calc(var(--wk-rail) + 55px); }
+  .hospital-answer { font-size: 12px; line-height: 1.32; }
+  .hospital-stage[data-stop='load'] .wk-tools { bottom: calc(var(--wk-rail) + 55px); }
+}

@@ -1,6 +1,6 @@
 import { Vector3, type PerspectiveCamera } from 'three'
 import type { Layout } from './camera'
-import { MOLAR, ROOF, sectionZ, type Part, type Visit } from './model'
+import { ENTRANCE, INTERIOR, MOLAR, ROOF, sectionZ, type Part, type Visit } from './model'
 
 type Bounds = { left: number; top: number; right: number; bottom: number }
 type Marker = { element: HTMLElement; id: Part; width: number; lead: number }
@@ -30,18 +30,20 @@ export function annotations(
   anchor: (id: Part, alternative?: number) => Vector3 | undefined,
 ) {
   let markers: Marker[] = [],
+    rulers: HTMLElement[] = [],
     reserved: Bounds[] = [],
     gauge: HTMLElement | null = null
   let gaugeHalf = 39,
     gaugeTall = 13
   const update = () => {
     const rect = stage.getBoundingClientRect()
-    const controls = stage.querySelectorAll<HTMLElement>('.wk-tools,.wk-title,.wk-transport,.wk-steps,.wk-hint')
+    const controls = stage.querySelectorAll<HTMLElement>('.wk-tools,.wk-title,.wk-card,.wk-transport,.wk-steps,.wk-hint')
     reserved = Array.from(controls, (a) => {
       const r = a.getBoundingClientRect()
       return { left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }
     }).filter((b) => b.right > b.left)
     gauge = stage.querySelector<HTMLElement>('.teeth-gauge')
+    rulers = [...stage.querySelectorAll<HTMLElement>('.teeth-width')]
     if (gauge) {
       gauge.hidden = false
       const metric = gauge.querySelector('span')!
@@ -61,7 +63,7 @@ export function annotations(
     })
   }
   function draw(l: Layout, visit: Visit, settled: boolean, cut: number) {
-    if (!markers.length && !gauge) return
+    if (!markers.length && !gauge && !rulers.length) return
     const { width, height } = l
     const screen = (p: Vector3) => {
       p.project(camera)
@@ -79,6 +81,39 @@ export function annotations(
       rect.bottom < height - 5 &&
       !used.some((b) => hits(rect, b))
     const turned = camera.position.z < 1
+    for (const el of rulers) {
+      const guessing = el.dataset.width === 'guess'
+      const upper = el.dataset.width === 'entrance'
+      // Keep the prediction beside the measured span, never on top of it.
+      // Omit hidden measurements while the plane is still crossing the tooth.
+      if (!settled || turned || (cut > 0.001 && cut < 0.999) || (!upper && visit.done && cut < 0.999)) {
+        el.hidden = true
+        continue
+      }
+      const { left, right, y, z } = upper || !visit.done ? ENTRANCE : INTERIOR
+      const center = (left + right) / 2
+      const radius = (guessing ? visit.guess ?? ENTRANCE.mm : right - left) / 2
+      const a = screen(new Vector3(center - radius, y, z))
+      const b = screen(new Vector3(center + radius, y, z))
+      const dx = b.x - a.x,
+        dy = b.y - a.y
+      const shift = guessing ? (visit.done ? -10 : 21) : 0
+      const midX = (a.x + b.x) * 0.5,
+        midY = (a.y + b.y) * 0.5 + shift
+      const half = guessing && visit.done ? 0 : 57
+      const area = {
+        left: Math.min(a.x, midX - half),
+        right: Math.max(b.x, midX + half),
+        top: Math.min(a.y, b.y) + shift - (upper ? 35 : 7),
+        bottom: Math.max(a.y, b.y) + shift + (upper || !half ? 7 : 35),
+      }
+      el.hidden = !a.visible || !b.visible || dx < 7 || Math.abs(dy) > dx * 0.56 || !clear(area)
+      if (el.hidden) continue
+      const rad = Math.atan2(dy, dx)
+      el.style.width = Math.hypot(dx, dy) + 'px'
+      el.style.transform = 'translate3d(' + a.x + 'px,' + (a.y + shift) + 'px,0) rotate(' + rad + 'rad)'
+      el.style.setProperty('--level', -rad + 'rad')
+    }
     if (gauge) {
       const tip = (y: number) => screen(new Vector3(-0.46, y, sectionZ(-0.46, y, cut)))
       const a = tip(MOLAR.fossa),

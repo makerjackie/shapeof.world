@@ -4,11 +4,11 @@ type Caption = { title: string; text: string; after?: string }
 export const captions: Record<Stop, Caption> = {
   hospital: {
     title: '把一座医院变透明',
-    text: '你在等报告。刚抽走的那管血，去了哪里？',
+    text: '跟着 A17 找出等得最久的一段，再把客流翻倍。',
   },
   identity: {
     title: '记住这个编号',
-    text: '橙衣患者刚抽完血。试管上的条码，把这份样本和检验申请连在一起。',
+    text: '橙衣患者刚抽完血。用虚构编号 A17 追踪这份样本和对应的申请。',
   },
   fork: {
     title: '两条路，从这里分开',
@@ -21,6 +21,11 @@ export const captions: Record<Stop, Caption> = {
   report: {
     title: '回到诊室的是什么？',
     text: '样本留在检验科。沿着绿线回来的，是核验后的 A17 电子报告。',
+  },
+  timeline: {
+    title: 'A17 在哪儿等得最久？',
+    text: '08:30 送出。拖动三条线回看，点选更久的等待。斜纹表示排队。',
+    after: '样本要等检验，结果要等核验。来院人数翻倍，诊室晚 10 分钟看到报告。',
   },
   ct: {
     title: '圆环里，谁在转？',

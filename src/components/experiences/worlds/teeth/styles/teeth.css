@@ -33,6 +33,34 @@
 .wk .teeth-words h2 { line-height:1.29; }
 .wk .teeth-words > p:not(.wk-kicker) { color:#e0e9e9; }
 .teeth-field { position:absolute; inset:0; pointer-events:none; }
+/* Rulers follow the two wall intersections. The dashed prediction is
+   offset perpendicular to the reading so equal widths remain legible. */
+.teeth-width {
+  position:absolute; top:0; left:0; height:0; transform-origin:0 0;
+  color:#ffedc4; border-top:2px solid currentColor; pointer-events:none;
+  filter:drop-shadow(0 1px 1px #021013) drop-shadow(0 -1px 1px #021013aa);
+}
+.teeth-width::before,.teeth-width::after {
+  content:''; position:absolute; top:-6px; width:2px; height:10px; background:currentColor;
+}
+.teeth-width::before { left:-1px; }
+.teeth-width::after { right:-1px; }
+.teeth-width[data-width='guess'] { border-top-style:dashed; color:#8ef9f5; }
+.teeth-width span {
+  position:absolute; top:9px; left:50%; transform:translateX(-50%) rotate(var(--level));
+  padding:3px 8px; border-radius:6px; background:#081a22f2; white-space:nowrap;
+  font:600 clamp(12px,.93cqw,15px)/1.4 var(--wk-font); font-variant-numeric:tabular-nums;
+}
+.teeth-width[data-width='entrance'] span { top:auto; bottom:11px; }
+.teeth-verdict { font-variant-numeric:tabular-nums; }
+.teeth-verdict p:first-child { color:#ffedc4; font-weight:600; }
+.teeth-verdict p:nth-of-type(2):not(:last-child) { color:#8ef9f5; }
+.teeth-verdict p:last-child { margin-top:6px; }
+.wk:has(.teeth-verdict) .wk-action { justify-self:start; font-size:14px; }
+.wk:has(.teeth-field[data-predict='guess']) .wk-transport > div { padding-left:18px; }
+.wk:has(.teeth-field[data-predict='guess']) .wk-slider { --wk-accent:#8ef9f5; }
+.wk:has(.teeth-field[data-predict='guess']) .wk-transport output { color:#8ef9f5; font-weight:600; }
+.wk:has(.teeth-field[data-predict]) .wk-slider { height:36px; }
 .teeth-gauge {
   position:absolute; top:0; left:0; width:0; transform-origin:0 0; pointer-events:none;
   border-left:1.5px solid #413020de; filter:drop-shadow(0 1px 1px #fff8);
@@ -161,7 +189,7 @@
 /* Percentage is redundant alongside both named endpoints in a short
  * landscape viewport. The visual thumb and aria-valuetext retain it. */
 @container (max-width:830px) and (max-height:510px) and (orientation:landscape) {
-  .wk:has(.teeth-field:is([data-scene='slice'], [data-scene='canals'])) .wk-transport output { display:none; }
+  .wk:has(.teeth-field:is([data-scene='slice'], [data-scene='canals'], [data-predict='cut'], [data-predict='result'])) .wk-transport output { display:none; }
 }
 @container (max-height:345px) and (orientation:landscape) {
   .wk .teeth-words { width:39cqw; left:16px; top:calc(var(--wk-top) - 10px); }
@@ -173,4 +201,22 @@
 @media(prefers-reduced-motion: reduce) {
   .teeth-canvas, .teeth-first:has(+ .teeth-canvas[data-ready]) { transition:none; }
   .teeth-first::after { animation:none; background:none; }
+}
+@container (max-height:510px) or (max-width:720px) or (max-aspect-ratio:9/10) {
+  .wk:has(.teeth-verdict) .wk-card-head { display:none; }
+  .wk:has(.teeth-verdict) .wk-card h3 { margin:0 0 4px; font-size:17px; }
+  .wk:has(.teeth-verdict) .wk-card-body { gap:7px; }
+  .wk:has(.teeth-verdict) .wk-action { min-height:36px; padding:0 14px; font-size:13px; gap:6px; }
+  .teeth-verdict p:last-child { margin-top:3px; }
+}
+@container (max-height:690px) and (orientation:portrait) {
+  .wk:has(.teeth-verdict) .wk-card-body { font-size:13px; line-height:1.4; }
+}
+@container (max-height:510px) and (orientation:landscape) {
+  .wk:has(.teeth-verdict) .wk-card {
+    width:36cqw; max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 101px);
+  }
+  .wk:has(.teeth-verdict) .wk-card h3 { font-size:16px; line-height:1.25; }
+  .wk:has(.teeth-verdict) .wk-card-body { gap:4px; line-height:1.36; }
+  .wk:has(.teeth-verdict) .wk-action { min-height:31px; font-size:12px; }
 }

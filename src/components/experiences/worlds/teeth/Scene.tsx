@@ -10,7 +10,7 @@ import { createExhibit } from './exhibit'
 import { buildAnatomy, type PreparedAnatomy } from './contours'
 import arrival from './arrival.webp?inline'
 import { aperture, macroLens } from './optics'
-import { NEUTRAL, arrive, clamp, mix, ramp, toothState, type Gesture, type Part, type Visit } from './model'
+import { ENTRANCE, NEUTRAL, WIDTH_RANGE, arrive, clamp, mix, ramp, toothState, type Gesture, type Part, type Visit } from './model'
 import type { PlayFoley } from './foley'
 
 type Props = {
@@ -24,6 +24,7 @@ type Props = {
   onPick: (part: Part | null) => void
   onHand: (hand: Gesture) => void
   onSlide: (t: number) => void
+  onPredict: (mm: number) => void
   onHold: () => void
 }
 
@@ -115,9 +116,15 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
     visit = props.visit
     const next = toothState(visit)
     if (jump) {
+      // A pointer held through a chapter change must never move the new model.
+      points.clear()
+      pinDrag = null
+      canvas.style.cursor = ''
       duration = travelTime(step, visit.shot)
       from = current
       travel = 0
+      // Returning from an open cut must not disclose the answer during flight.
+      if (visit.shot === 'predict' && !visit.done) cut = ghost = 0
       cutStart = cut
       ghostStart = ghost
       revealStart = reveal
@@ -155,7 +162,7 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
     // Drop the photographic effect before reducing interaction quality.
     const desired = allowBlur && !free ? (aperture[step] ?? 0) : 0
     macro = mix(macro, desired, props.reduced ? 1 : 1 - Math.exp(-dt * 7))
-    const amount = free ? 1 : from || props.reduced ? next.cut : cut
+    const amount = free && step !== 'predict' ? 1 : from || props.reduced || step === 'predict' ? next.cut : cut
     const target = frame(aim(visit, age, free || props.reduced, amount), l, hand)
     // In a short portrait viewport the far cusp can rise behind the mineral control.
     if (step === 'mineral' && l.width < l.height) target.py += clamp((350 - l.safeHeight) * 0.24, 0, 36)
@@ -171,7 +178,7 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
       current = target
       from = null
       const response = props.reduced ? 1 : 1 - Math.exp(-dt * 13)
-      cut = step === 'slice' || Math.abs(next.cut - cut) < 0.001 ? next.cut : mix(cut, next.cut, response)
+      cut = step === 'slice' || step === 'predict' || Math.abs(next.cut - cut) < 0.001 ? next.cut : mix(cut, next.cut, response)
       ghost = next.xray
       reveal = Number(next.arch)
       seat = Number(next.support && !next.implant)
@@ -228,13 +235,14 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
   if (shell) ui.observe(shell, { attributes: true, attributeFilter: ['data-overlays-hidden', 'data-guide-autoplay'] })
   ui.observe(stage, { childList: true })
   const field = stage.querySelector('.teeth-field')
-  if (field) ui.observe(field, { childList: true })
+  if (field) ui.observe(field, { childList: true, subtree: true })
   document.addEventListener('visibilitychange', sync)
   const points = new Map<number, { x: number; y: number }>()
   let downX = 0,
     downY = 0,
     moved = false,
     slide = false,
+    estimating = false,
     startValue = 0,
     span = 0,
     baseZoom = 1,
@@ -250,7 +258,7 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
   const engage = () => {
     get().onHold()
     if (!free) {
-      const base = aim(visit, age, true, 1)
+      const base = aim(visit, age, true, step === 'predict' ? cut : 1)
       // Preserve the orbit at the end of this flight. Cancelling its pan
       // and dolly would teleport straight from the fissure to the full arch.
       const pose = from ? aim(visit, age, get().reduced, cut) : current
@@ -313,13 +321,15 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
       downY = e.clientY
       moved = false
       slide = false
-      startValue = visit.value
+      estimating = false
+      startValue = step === 'predict' && !visit.done ? visit.guess ?? ENTRANCE.mm : visit.value
       part = pick(downX, downY)
     } else {
       span = pinch()
       baseZoom = hand.zoom
       moved = true
       slide = false
+      estimating = false
       engage()
     }
   }
@@ -333,20 +343,26 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
     if (!moved) {
       if (Math.hypot(sx, sy) < 4) return
       moved = true
-      slide = isHandle(part) && Math.abs(sy) > Math.abs(sx)
-      engage()
+      const crown = step === 'predict' && part !== null
+      estimating = crown && !visit.done && Math.abs(sx) >= Math.abs(sy)
+      slide = (isHandle(part) || (crown && visit.done)) && Math.abs(sy) > Math.abs(sx)
+      if (estimating || (slide && crown)) get().onHold()
+      else engage()
     }
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     dirty = true
     if (points.size > 1) {
       if (span > 1) zoomTo((baseZoom * pinch()) / span)
+    } else if (estimating) {
+      const span = Math.min(270, l.safeWidth * 0.55)
+      get().onPredict(startValue + sx * (WIDTH_RANGE.max - WIDTH_RANGE.min) / span)
     } else if (slide) {
       get().onSlide(displacement(sy))
     } else {
       const scale = 3.84 / Math.max(290, Math.min(l.width, l.height))
       orbit(-dx * scale, dy * scale)
     }
-    canvas.style.cursor = slide ? 'ns-resize' : 'grabbing'
+    canvas.style.cursor = estimating ? 'ew-resize' : slide ? 'ns-resize' : 'grabbing'
   }
   function up(e: PointerEvent) {
     if (!points.delete(e.pointerId)) return
@@ -363,7 +379,7 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
     }
     const angle = hand.yaw + yaw
     hand.yaw = Math.atan2(Math.sin(angle), Math.cos(angle))
-    const base = aim(visit, age, true, 1).pitch
+    const base = aim(visit, age, true, step === 'predict' ? cut : 1).pitch
     hand.pitch = clamp(hand.pitch + pitch, -1.47 - base, 1.47 - base)
   }
   function zoomTo(value: number) {
@@ -588,7 +604,9 @@ export function Scene(props: Props) {
         className="teeth-canvas"
         tabIndex={0}
         aria-keyshortcuts="W A S D + - Home"
-        aria-label={tx('牙齿三维模型。拖动或用 W A S D 旋转，加减键缩放，Home 复位。点击组织查看说明。')}
+        aria-label={tx(props.visit.shot === 'predict'
+          ? '横拖牙面预测洞宽，剖开后上下拖动切面。也可以用下方滑杆。'
+          : '牙齿三维模型。拖动或用 W A S D 旋转，加减键缩放，Home 复位。点击组织查看说明。')}
       />
       {failed && (
         <div className="teeth-error" role="alert">

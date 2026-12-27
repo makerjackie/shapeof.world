@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import * as T from 'three'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { isWorldPaused } from '~/lib/world-playback'
+import { useWorldReducedMotion } from '~/lib/world-motion'
 import { Landmarks, ProjectLandmarks } from './Landmarks'
 import type { PinId, Shot } from './content'
 import type { View } from './Heart'
@@ -76,6 +77,7 @@ function useStageRoom(mode: Mode, shotKey: string, card: boolean) {
 /** Flies the camera to each stop, then leaves it to the visitor. Following a cell, it carries the visitor's angle along. */
 type Controller = MutableRefObject<ComponentRef<typeof OrbitControls> | null>
 function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: { controls: Controller; card: boolean; view: MutableRefObject<View>; mode: Mode; shot: Shot; shotKey: string; reset: number; trip: MutableRefObject<Trip>; spin: MutableRefObject<boolean> }) {
+  const reduced = useWorldReducedMotion()
   const { camera, scene, size } = useThree(), room = useStageRoom(mode, shotKey, card)
   const cutFrame = useRef(shotKey === 'rooms' ? 1 - T.MathUtils.smoothstep(view.current.open, .45, .90) : 0)
   const flight = useRef<{ t: number; from: T.Vector3; to: T.Vector3; a: T.Vector3; b: T.Vector3 } | null>(null), shift = useRef<{ x: number; y: number } | null>(null), first = useRef(true), sway = useRef(0), aim = useMemo(() => new T.Vector3(), [])
@@ -84,10 +86,10 @@ function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: {
     if (!(camera instanceof T.PerspectiveCamera)) return
     const half = Math.tan(T.MathUtils.degToRad(camera.fov / 2)), distance = Math.max(shot.radius / (half * room.height), shot.radius * (shot.wide ?? 1) / (half * size.width / size.height * room.width))
     const to = new T.Vector3(...shot.from).normalize().multiplyScalar(distance), orbit = controls.current, target = new T.Vector3(...shot.at)
-    if (first.current || !orbit) { camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
+    if (first.current || !orbit || reduced) { flight.current = null; camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
     else flight.current = { t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target }
     // Reframe on orientation changes and major layout changes, never during a pinch.
-  }, [camera, shot, shotKey, reset, room.width, room.height, size.width, size.height])
+  }, [camera, shot, shotKey, reset, room.width, room.height, size.width, size.height, reduced])
   useFrame((_, delta) => {
     if (!(camera instanceof T.PerspectiveCamera)) return
     const orbit = controls.current, f = flight.current, dt = Math.min(delta, .1)
@@ -104,11 +106,11 @@ function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: {
       if (f.t === 1) { flight.current = null; orbit.update() }
     } else if (orbit) {
       if (mode === 'follow') { const by = aim.sub(orbit.target).multiplyScalar(1 - Math.exp(-4.5 * dt)); orbit.target.add(by); camera.position.add(by) }
-      else if (shotKey === 'front' && spin.current) { const was = sway.current; sway.current += dt; camera.position.sub(orbit.target).applyAxisAngle(UP, (Math.sin(sway.current * .16) - Math.sin(was * .16)) * .55).add(orbit.target) }
+      else if (!reduced && shotKey === 'front' && spin.current) { const was = sway.current; sway.current += dt; camera.position.sub(orbit.target).applyAxisAngle(UP, (Math.sin(sway.current * .16) - Math.sin(was * .16)) * .55).add(orbit.target) }
     }
     const x = (room.x - .5) * size.width, y = (room.y - .5) * size.height, now = shift.current ??= { x, y }
-    now.x = T.MathUtils.damp(now.x, x, 3.5, delta)
-    now.y = T.MathUtils.damp(now.y, y, 3.5, delta)
+    now.x = reduced ? x : T.MathUtils.damp(now.x, x, 3.5, delta)
+    now.y = reduced ? y : T.MathUtils.damp(now.y, y, 3.5, delta)
     // Halfway through the cut the arch stands much taller than the rooms.
     // Follow the same damping as the section plane. Work in model millimetres
     // so a visitor's own zoom and angle remain independent of this framing.

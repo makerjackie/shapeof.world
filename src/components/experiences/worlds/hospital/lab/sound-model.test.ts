@@ -43,6 +43,20 @@ afterEach(() => {
 })
 
 describe('Hospital Foley', () => {
+  it('cuts pending sounds on pause and prevents a jump across a contact from replaying it', () => {
+    const { audio, stop } = fixture()
+    audio.unlock()
+    audio.cue('vehicle')
+    audio.update(0, { zone: 'lab', progress: LAB.read - .001 })
+    audio.interrupt()
+    audio.interrupt()
+    expect(stop).toHaveBeenCalledOnce()
+    const cue = vi.spyOn(audio, 'cue')
+    audio.update(.05, { zone: 'lab', progress: LAB.read })
+    expect(cue).not.toHaveBeenCalled()
+    audio.close()
+  })
+
   it('waits for sound activation, gates hidden or muted playback, and releases once', () => {
     const f = fixture()
     f.audio.cue('lift')

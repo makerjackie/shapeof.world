@@ -11,6 +11,7 @@ const pathology = [
 const stages = ['完好', '白斑', '成洞', '进入牙本质', '靠近牙髓']
 
 export const demos: Partial<Record<Shot, number>> = {
+  predict: 3.2,
   canals: 3.35,
   mineral: 4.75,
   cavity: 8.8,
@@ -37,6 +38,7 @@ export function explain(v: Visit) {
   if (shot === 'canals' && t > 0.57) return '这颗牙有三条。靠近门牙的那根里有两条，一条朝脸颊，一条朝舌头。另一根里有一条。'
   if (shot === 'mineral' && v.protect) return '青色小点向里走。表面还没破，唾液和氟化物能帮助牙釉质补回矿物质。'
   if (shot === 'cavity') return pathology[decayStage(t)]
+  if (shot === 'predict' && v.done) return '上下拖动牙面，逐层查看。洞口和内部形状始终不变。'
   if (shot === 'filling' && t >= SEATED.filling) return '蓝色填料补回局部缺损。往下看，这个例子里的牙髓和牙根都保留着。'
   if (shot === 'endo' && v.through) return '转到侧面，第三条也露出来了。橙色标出根管里的材料，蓝色标出髓室和开口处的修复。'
   if (shot === 'endo' && t >= 0.999) return '橙色材料填好三条根管，剖面里只看得见两条。蓝色材料修复上方开口，天然牙根还在。'
@@ -52,6 +54,7 @@ export function explain(v: Visit) {
 export function track(v: Visit) {
   const t = v.value
   switch (v.shot) {
+    case 'predict':
     case 'slice':
       return { label: '剖切深度', start: '外表', end: '正中', readout: Math.round(t * 100) + '%' }
     case 'canals':

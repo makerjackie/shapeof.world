@@ -248,5 +248,5 @@ export function useFoley() {
       player.close()
     }
   }, [player])
-  return { play: player.play, sound: !muted, toggle: toggleMuted }
+  return { play: player.play, silence: player.stop, sound: !muted, toggle: toggleMuted }
 }

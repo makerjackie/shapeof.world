@@ -196,14 +196,18 @@ export class HospitalSound {
     }).catch(() => {})
   }
 
+  interrupt() {
+    this.previous = null
+    this.lastMix = -1
+    for (const source of this.active) source.stop()
+    this.active.clear()
+  }
+
   visibility() {
     const mix = this.mix
     if (!mix) return
     if (blocked()) {
-      this.previous = null
-      this.lastMix = -1
-      for (const source of this.active) source.stop()
-      this.active.clear()
+      this.interrupt()
       void mix.context.suspend().catch(() => {})
     } else {
       void mix.context.resume().catch(() => {})

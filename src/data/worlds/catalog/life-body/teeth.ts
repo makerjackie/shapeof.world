@@ -13,7 +13,7 @@ export default {
   posterHook: '从一条窝沟钻进牙髓，拉远看 28 颗牙怎样一起咬合。',
   posterSource: '牙体解剖与影像测量 · 原创实时三维示意',
   question: '表面只有一个小洞，牙齿里面发生了什么？',
-  hook: '沿一颗磨牙的窝沟剖开牙釉质、牙本质和牙髓。拖动龋坏进程，拆看填料、修复冠和种植体，再把整口牙慢慢合上。',
+  hook: '先猜小洞里有多宽，拖动同一颗磨牙的剖面核对。再看龋坏如何发展，拆开填料、修复冠和种植体，最后合上整口牙。',
   payoff:
     '牙冠上的小洞下面，病变可能已经在牙本质里铺开。补牙、根管治疗、牙冠和种植修复涉及的结构不同。模型简化了形态、过程和相对运动，诊疗要由牙医评估。',
   topicLabel: '牙齿与咬合',
@@ -24,7 +24,7 @@ export default {
       posterHook: 'Follow a groove into the pulp, then pull back to see how 28 teeth fit together.',
       posterSource: 'Dental anatomy and imaging studies · Original real-time 3D model',
       question: 'What can a tiny hole hide inside a tooth?',
-      hook: 'Cut through a molar to see enamel, dentin and pulp. Scrub through decay, lift a filling, a crown and an implant apart, then close a full bite.',
+      hook: 'Estimate the width beneath a tiny opening, then move the cut through the same molar. Explore decay, take apart a filling, crown and implant, then close a full bite.',
       payoff:
         'Decay can spread into dentin beneath a tiny opening. Fillings, root canal treatment, crowns and implants involve different structures. Anatomy, time and jaw motion are simplified. A dentist must assess treatment needs.',
       topicLabel: 'Teeth and bite',
@@ -82,6 +82,13 @@ export default {
       url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5367963/',
     },
     {
+      label: 'Ekstrand 等 · 窝沟龋横向扩展的切片观察',
+      labelEn: 'Ekstrand et al. · Sections through occlusal lesions',
+      url: 'https://pubmed.ncbi.nlm.nih.gov/9667149/',
+      note: '已成洞的龋损可能在釉质下方向两侧延伸。这里展示一种形状，模型尺寸不用于推测个人情况。',
+      noteEn: 'Some cavitated lesions extend laterally beneath enamel. The model shows one illustrative geometry, with no diagnostic interpretation.',
+    },
+    {
       label: '美国国立牙科和颅颌面研究所 · 充填',
       labelEn: 'NIDCR · Dental fillings',
       url: 'https://www.nidcr.nih.gov/health-info/dental-fillings',
@@ -100,6 +107,12 @@ export default {
     { label: '咬合关系与牙位', labelEn: 'NCBI Bookshelf · Occlusion', url: 'https://www.ncbi.nlm.nih.gov/books/NBK570625/' },
   ],
   fieldNotes: [
+    {
+      label: '同一个洞口',
+      labelEn: 'The same opening',
+      body: '预测和剖切都固定龋坏阶段。两条实线量中央剖面洞口和下方 1.5 毫米处的缺损宽度，虚线是预测。读数取到 0.1 毫米，仅为模型设定。龋坏需要时间积累。',
+      bodyEn: 'The decay stage stays fixed. Solid lines span the opening and a section 1.5 mm below it. The dashed line shows your estimate. Readings to 0.1 mm describe this model only. Decay develops over time.',
+    },
     {
       label: '这颗牙的尺寸',
       labelEn: 'A reference molar',

@@ -3,14 +3,19 @@ import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { press } from '~/components/experiences/world-kit/steps'
 import {
   CANALS,
+  ENTRANCE,
+  FIXED_DAMAGE,
   FLOOR,
   FORK,
+  INTERIOR,
   MOLAR,
   ROOF,
   SHOTS,
+  WIDTH_RANGE,
   arrive,
   canalAt,
   channelAt,
+  compareWidth,
   decayStage,
   lesionAt,
   pitCenter,
@@ -18,6 +23,7 @@ import {
   publish,
   restore,
   sectionZ,
+  snapWidth,
   toothState,
   treatment,
   lumenPart,
@@ -36,7 +42,7 @@ describe('a reversible visit', () => {
       if (demos[id]) expect(result).toBe('show')
       expect(press(rail, id, true)).toBe(i === rail.length - 1 ? 'leave' : i + 1)
       for (const t of [0, 0.25, 0.5, 0.75, 1]) {
-        const v = { ...arrive(id), value: t }
+        const v = { ...arrive(id), value: t, done: id === 'predict' && t > 0 }
         const hand = { yaw: -1.3, pitch: 0.12, zoom: 1.45 }
         const link = encodeShareState(publish(v, hand))
         expect(restore(decodeShareState(link))).toEqual({ visit: v, view: hand, labels: true })
@@ -87,6 +93,65 @@ describe('a reversible visit', () => {
     expect(blend(f, dest, 1)).toEqual(dest)
     expect(blend(f, dest, 0.5).yaw).toBeGreaterThan(3.1)
     expect([ease(-1), ease(0.5), ease(2)]).toEqual([0, 0.5, 1])
+  })
+})
+
+describe('predicting the same opening before taking a section', () => {
+  it('moves only the plane, preserving both the outer breach and the hidden profile', () => {
+    const lesion = lesionAt(FIXED_DAMAGE)
+    for (const guess of [null, 0.5, ENTRANCE.mm, INTERIOR.mm, 4]) {
+      for (const value of [0, 0.26, 0.86, 1, 0.6, 0]) {
+        const v = { ...arrive('predict'), guess, value, done: true }
+        const state = toothState(v)
+        expect(state.cut).toBe(value)
+        expect(state.damage).toBe(FIXED_DAMAGE)
+        expect(lesionAt(state.damage)).toEqual(lesion)
+        expect(state.access).toBe(0)
+      }
+    }
+  })
+
+  it('places each tick on the missing wall, excluding the brown halo', () => {
+    const lesion = lesionAt(FIXED_DAMAGE)
+    for (const line of [ENTRANCE, INTERIOR]) {
+      const d = MOLAR.fossa - line.y
+      const center = pitCenter(d, 0)
+      expect(line.mm).toBeCloseTo(line.right - line.left, 1)
+      for (const x of [line.left, line.right]) {
+        expect(sectionZ(x, line.y, 1)).toBeCloseTo(line.z)
+        const dx = (x - center.x) * 0.9,
+          dz = (line.z - center.z) * 1.11
+        expect(Math.hypot(dx, dz)).toBeCloseTo(
+          pitRadius(Math.atan2(dx, dz), d, lesion.depth * 0.73, 0, lesion.opening, lesion.width), 4,
+        )
+      }
+    }
+    expect(ENTRANCE.y - INTERIOR.y).toBe(1.5)
+    expect(INTERIOR.mm).toBeGreaterThan(ENTRANCE.mm + 0.7)
+    expect(INTERIOR.mm).toBeLessThan(WIDTH_RANGE.max)
+  })
+
+  it('reports narrow, equal and wide estimates in tenths of a millimetre, leaving demonstrations unscored', () => {
+    expect(compareWidth(null)).toBeNull()
+    expect(compareWidth(INTERIOR.mm)).toBe(0)
+    expect(compareWidth(INTERIOR.mm - 0.9)).toBe(0.9)
+    expect(compareWidth(INTERIOR.mm + 0.5)).toBe(-0.5)
+    expect(snapWidth(1.234)).toBe(1.2)
+    expect(snapWidth(-6)).toBe(WIDTH_RANGE.min)
+    expect(snapWidth(6)).toBe(WIDTH_RANGE.max)
+  })
+
+  it('round trips decisions and interruptions without converting an automatic cut to a manual one', () => {
+    for (const guess of [null, 0.5, 2.8, 4]) {
+      for (const [value, done] of [[0, false], [0, true], [0.477, true], [1, true]] as const) {
+        const v = { ...arrive('predict'), guess, value, done }
+        const link = encodeShareState(publish(v, { yaw: 0, pitch: 0, zoom: 1 }))
+        expect(restore(decodeShareState(link)).visit).toEqual(v)
+      }
+    }
+    expect(restore({ shot: 'predict', guess: 'Infinity' }).visit.guess).toBeNull()
+    expect(restore({ shot: 'predict', guess: '40', v: '1' }).visit).toMatchObject({ guess: 4, value: 1, done: true })
+    expect(restore({ shot: 'cavity', guess: '3.4', v: '0.744' }).visit).toMatchObject({ guess: null, value: 0.744 })
   })
 })
 

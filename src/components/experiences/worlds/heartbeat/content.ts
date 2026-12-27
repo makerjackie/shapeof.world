@@ -43,7 +43,7 @@ type Told = {
   pins: readonly PinId[]
 }
 
-export const STEPS = ['rooms', 'fill', 'top', 'push', 'rest'] as const
+export const STEPS = ['rooms', 'fill', 'top', 'push', 'rest', 'sounds'] as const
 export type StepId = typeof STEPS[number]
 export const BEAT: Record<StepId, Told> = {
   rooms: {
@@ -68,6 +68,10 @@ export const BEAT: Record<StepId, Told> = {
     title: '哒，出口合上了', text: '血刚要往回流，就把出口的瓣膜推上。这是第二声心音。心室又松开了。',
     shot: { ...OUTLET, at: [3, 8, -2], radius: 69 }, slow: 15,
     span: t => [t.stop - 60, t.fill + 70], pins: ['aortic'],
+  },
+  sounds: {
+    title: '哪道瓣膜刚合上？', text: '按住「咚」或「哒」慢放，松手定格。再看另一声，两次关门隔多久？',
+    shot: OUTLET, slow: 7, pins: ['mitral', 'aortic'],
   },
 }
 
@@ -97,11 +101,11 @@ export const WAVE: Record<WaveId, Told> = {
 export const TRIP: Record<Place, { title: string; text: string }> = {
   ra: { title: '回到右心房', text: '跟着光圈里的红细胞走。它把氧交给了身体，颜色暗了下来。' },
   rv: { title: '进入右心室', text: '三尖瓣在身后合上。等心室用力，红细胞就会冲向肺动脉。' },
-  pulm: { title: '沿肺动脉去肺里', text: '这条动脉里流的是暗红色的血。只要从心脏向外送血，就叫动脉。' },
+  pulm: { title: '沿肺动脉去肺里', text: '右心室把含氧少的暗红色血送去肺。动脉指从心脏向外送血的血管。' },
   lungs: { title: '在肺里换气', text: '红细胞经过肺泡旁的细血管，带上氧，颜色变得鲜红。' },
   la: { title: '带着氧回到左心房', text: '刚去过肺，现在又回到心脏。红细胞每走一圈，都要经过心脏两次。' },
   lv: { title: '进入左心室', text: '这里的肌肉最厚。下一次收缩，红细胞就要启程去全身。' },
-  aorta: { title: '冲进主动脉', text: '血先向上冲，拐过一道弯，再向下流。沿途的分支把血送向全身。' },
+  aorta: { title: '冲进主动脉', text: '左心室把含氧多的鲜红色血送进主动脉。血拐过一道弯，沿分支流向全身。' },
   body: { title: '把氧交出去', text: '到了细小的血管，氧离开红细胞，进入周围组织。血又变成了暗红色。' },
 }
 export const FOLLOW: Shot = { at: [-4, 4, -4], from: [.02, .34, 1], radius: 85, wide: .95 }

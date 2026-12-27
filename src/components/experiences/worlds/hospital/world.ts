@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {
   CT_X, CT_Z, LAB_X, LAB_Z, PHARMACY_X, PHARMACY_Z, FLOOR as H, LIFT_X, clamp, smooth,
-  isExperiment, isVolume, wide, simulate, inCarrier, reportReceipt, replayReceipt, type Demand, type Story, type Stop, type Exhibit,
+  caseClock, isExperiment, isVolume, wide, simulate, inCarrier, reportReceipt, replayReceipt, type Demand, type Story, type Stop, type Exhibit,
 } from './model'
+import { caseFrame } from './case-clock'
 import { labBacklog } from './backlog'
 import { operatingLights, visibleLightCount } from './operating'
 import { createRoom } from './rooms'
@@ -166,9 +167,11 @@ export function createHospital(canvas: HTMLCanvasElement, chinese: boolean, audi
     }
   }
 
-  function render(s: Story, dt: number, reduced: boolean, hidden: boolean, still = false) {
+  function render(input: Story, dt: number, reduced: boolean, hidden: boolean, still = false) {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h || gone) return
+    const trace = input.step === 'timeline' ? caseFrame(caseClock(input.arrivals), input.p, reportReceipt) : null
+    const s = trace ? { ...input, step: trace.step, p: trace.p } : input
     const { step, p } = s
     const gallery = isVolume(step)
     const overview = wide(step)
@@ -234,7 +237,7 @@ export function createHospital(canvas: HTMLCanvasElement, chinese: boolean, audi
         opening = seeInside || step === 'ct' && s.exhibit && opening > target
           ? mixCut(opening, target, dt, reduced || still)
           : target
-        lab.update(t, labP); scanner.update(t, opening, scan)
+        lab.update(t, labP, trace?.ahead); scanner.update(t, opening, scan)
       }
       lab.root.visible = step !== 'ct'
       lab.sample.visible = leg !== 'fork'
@@ -248,7 +251,7 @@ export function createHospital(canvas: HTMLCanvasElement, chinese: boolean, audi
       if (overview && (!visit?.tracing || cut < .73)) journey.root.visible = false
       populate(people, s, motion, t, demand, rxP, all, busy)
     }
-    const distance = frame(s, t, dt, [w, h, 0], hidden, reduced || still, motion, parcel, manual)
+    const distance = frame(s, t, dt, [w, h, 0], hidden, reduced || still, motion, parcel, manual, !!trace)
     const aperture = step === 'fork' ? smooth(.265, .408, p) * (1 - smooth(.846, .964, p)) : 0
     levels[1].track?.(camera, motion.pod, aperture * .474)
     fog.near = gallery ? 220 : distance + 3
@@ -268,6 +271,7 @@ export function createHospital(canvas: HTMLCanvasElement, chinese: boolean, audi
     }
     lastProgress = p; lastCar = vehicle; lastLayer = s.layer
     screen.draw(scene, camera, distance, gallery, dt, still || hidden)
+    if (trace) { targets = []; return }
     const a = t * Math.PI / 2
     switch (step) {
       case 'identity': targets = [['tube', sampleStart], ['order', [-10.522, .99, 1.55]]]; break

@@ -78,6 +78,7 @@ export type Chapter = (typeof CHAPTERS)[number]
 export const SHOTS = [
   'whole',
   'fissure',
+  'predict',
   'slice',
   'pulp',
   'canals',
@@ -131,6 +132,8 @@ export type Visit = {
   through: boolean
   protect: boolean
   part: Part | null
+  /** Only the visitor can place a prediction. The guided cut has none. */
+  guess: number | null
 }
 export function arrive(shot: Shot): Visit {
   return {
@@ -141,6 +144,7 @@ export function arrive(shot: Shot): Visit {
     through: false,
     protect: false,
     part: null,
+    guess: null,
   }
 }
 export function restore(src: Record<string, string>): { visit: Visit; view: Gesture; labels: boolean } {
@@ -148,6 +152,11 @@ export function restore(src: Record<string, string>): { visit: Visit; view: Gest
   const state = arrive(shot)
   state.value = readNumber(src, 'v', state.value, { min: 0, max: 1 })
   state.done = readBoolean(src, 'done', false)
+  if (shot === 'predict') {
+    const mm = readNumber(src, 'guess', NaN)
+    if (Number.isFinite(mm)) state.guess = snapWidth(mm)
+    if (state.value > 0) state.done = true
+  }
   state.section =
     shot === 'slice' || !['pulp', 'cavity', 'filling', 'endo', 'socket'].includes(shot) || readBoolean(src, 'cut', true)
   state.through = shot === 'endo' && state.section && state.value >= 0.999 && readBoolean(src, 'through', false)
@@ -172,6 +181,7 @@ export function publish(v: Visit, view: Gesture, labels = true) {
     through: v.through,
     protect: v.protect,
     part: v.part ?? '',
+    guess: v.shot === 'predict' ? v.guess ?? '' : '',
     labels,
     ...view,
   }
@@ -210,6 +220,45 @@ export function pitRadius(angle: number, d: number, depth: number, access: numbe
   return r * Math.sqrt(Math.max(0.00001, 1 - square(Math.max(0, d - depth * 0.68) / (0.32 * depth))))
 }
 
+// Freeze one example from the decay timeline. Neither a new guess nor a
+// slice changes the cavity. The two rulers span the void, not its stained rim.
+export const FIXED_DAMAGE = 0.744
+export const WIDTH_RANGE = { min: 0.5, max: 4, step: 0.1 } as const
+export const snapWidth = (mm: number) => Math.round(clamp(mm, WIDTH_RANGE.min, WIDTH_RANGE.max) * 10) / 10
+
+function pitSpan(d: number) {
+  // Intersect the irregular shader/mesh profile with the central cut. At
+  // both chosen heights the cut is planar and crosses each wall just once.
+  const lesion = lesionAt(FIXED_DAMAGE)
+  const y = MOLAR.fossa - d
+  const center = pitCenter(d, 0)
+  const z = sectionZ(center.x, y, 1)
+  const dz = (z - center.z) * 1.11
+  const wall = (sign: number) => {
+    let inside = 0,
+      outside = 3
+    for (let i = 0; i < 18; i++) {
+      const x = (inside + outside) / 2
+      const dx = x * sign * 0.9
+      const radius = pitRadius(Math.atan2(dx, dz), d, lesion.depth * 0.73, 0, lesion.opening, lesion.width)
+      if (Math.hypot(dx, dz) < radius) inside = x
+      else outside = x
+    }
+    return center.x + sign * (inside + outside) * 0.5
+  }
+  const left = wall(-1),
+    right = wall(1)
+  return { left, right, y, z, mm: Math.round((right - left) * 10) / 10 }
+}
+export const ENTRANCE = pitSpan(0)
+export const INTERIOR = pitSpan(1.5)
+
+/** Compare the readings at the displayed resolution (one tenth of a mm). */
+export function compareWidth(guess: number | null) {
+  if (guess === null) return null
+  return Math.round((INTERIOR.mm - snapWidth(guess)) * 10) / 10
+}
+
 // Motion boundaries drive text, picking and both the volume and mesh shaders.
 export const CLEAN_END = 0.43,
   SEAL_END = 0.82
@@ -242,9 +291,10 @@ export function toothState({ shot, section, through, value: t, protect }: Visit)
   // The two early paths both start at the same intact surface. Turning back a
   // timeline is replay, never evidence that a hole has regrown.
   const damage =
+    shot === 'predict' ? FIXED_DAMAGE :
     shot === 'mineral' ? 0.19 + (protect ? -0.17 : 0.124) * t : shot === 'cavity' ? t : filling ? 0.745 : endo ? 1 : 0
   const outside = shot === 'whole' || shot === 'fissure' || arch || shot === 'cap' || shot === 'implant'
-  const cut = outside || !section ? 0 : shot === 'slice' ? t : shot === 'mineral' ? 0.96 : 1
+  const cut = outside || !section ? 0 : shot === 'slice' || shot === 'predict' ? t : shot === 'mineral' ? 0.96 : 1
   return {
     cut,
     damage,

@@ -57,6 +57,8 @@ export function landmarks(v: Visit): Part[] {
       return ['enamel', 'cementum']
     case 'fissure':
       return ['fissure']
+    case 'predict':
+      return [] // Two calibrated rulers replace the pins over this tiny opening.
     case 'slice':
       return v.section && v.value > 0.92 ? ['enamel', 'dentin', 'pulp', 'cementum'] : ['enamel', 'cementum']
     case 'pulp':
@@ -344,8 +346,8 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
         const dr = Math.hypot(dx, dz)
         if (active === 'arches' || active === 'contact') return 'molar'
         if (active === 'mineral' && p.y > 3.71 && dr < 1.24) return 'spot'
-        if (active === 'cavity' && p.y > 5.3 - u.uLesion.value.z && dr < u.uLesion.value.w && current.value > 0.08)
-          return current.value < 0.33 ? 'spot' : 'lesion'
+        if ((active === 'cavity' || active === 'predict') && p.y > 5.3 - u.uLesion.value.z && dr < u.uLesion.value.w && u.uDamage.value > 0.08)
+          return u.uDamage.value < 0.33 ? 'spot' : 'lesion'
         if (access) {
           const limit = access === 1 ? 2.9 : 5.48
           if (depth < limit && dr < pitRadius(Math.atan2(dx, dz), depth, limit, access, 0, 0)) continue
@@ -369,7 +371,7 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
       if (mesh === vessels && (p.y > u.uEdges.value.x || distanceAt(data, p.x, p.y, p.z - 0.13, 2) > 0.025)) continue
       if (mesh === hole.wall) {
         if (p.z > sectionZ(p.x, p.y, cut) || distanceAt(data, p.x, p.y, p.z) > 0.02) continue
-        return active === 'cavity' ? 'lesion' : active === 'endo' ? 'canal' : 'dentin'
+        return active === 'cavity' || active === 'predict' ? 'lesion' : active === 'endo' ? 'canal' : 'dentin'
       }
       if (
         mesh.userData.part === 'porcelain' &&
