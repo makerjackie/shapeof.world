@@ -3,18 +3,23 @@ import {
   Pause, Play, Rewind, SkipBack, SkipForward, X,
 } from '@phosphor-icons/react'
 import { Action, Card, Hint, Slider, Tabs, Tool, Tools, WorldTitle } from '~/components/experiences/world-kit'
+import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { ui } from './copy'
-import { clues, results, traceCopy as c } from './trace-copy'
+import { clues, results, traceCopy as c, traceTranslator } from './trace-copy'
 import {
   clueAt, lastChange, lastSecond, moleculeAt, offset, reaction, stepAlong, tenth, verdict,
   type Form, type Pace, type Trace,
 } from './trace'
 
+function useTraceText() {
+  return traceTranslator(useI18n().locale, useExperienceI18n())
+}
+
 /** Flat atom counters are a reading key for the magnified 3D molecule.
  * No dependence on color: the tagged carbon is ringed and marked C. */
 function Counter({ form }: { form: Form }) {
-  const tx = useExperienceI18n()
+  const tx = useTraceText()
   const bicarb = form === 'bicarbonate', gas = form === 'gas' || bicarb
   const triple = form === 'pyruvate'
   const width = gas || triple ? 58 : 102
@@ -47,7 +52,7 @@ const before: Record<Form,Form> = {
   starch:'starch', glucose:'starch', pyruvate:'glucose', gas:'pyruvate', bicarbonate:'gas',
 }
 function Change({ time, compare }: { time:number; compare?:(time:number)=>void }) {
-  const tx = useExperienceI18n()
+  const tx = useTraceText()
   const now = moleculeAt(time)
   // Inspect the two sides in the real cell with the mark kept on the rail.
   if (compare) return <div className="digestion-change digestion-compare" role="group" aria-label={tx(c.compare)}>
@@ -84,7 +89,7 @@ type Props = {
   follow: () => void
 }
 function Result({ trace, retry, dismiss, follow, seek }: Pick<Props,'trace'|'retry'|'dismiss'|'follow'|'seek'>) {
-  const tx = useExperienceI18n()
+  const tx = useTraceText()
   const marked = trace.mark!
   const type = verdict(marked), [heading, line] = results[type]
   const difference = offset(marked)
@@ -111,7 +116,7 @@ function Result({ trace, retry, dismiss, follow, seek }: Pick<Props,'trace'|'ret
 }
 
 function CarbonRail({ trace, playing, seek, play, speed }: Pick<Props,'trace'|'playing'|'seek'|'play'|'speed'>) {
-  const tx = useExperienceI18n()
+  const tx = useTraceText()
   const t = tenth(trace.time), { mark, pace } = trace
   const readout = t.toFixed(1)+' s'
   const isEnd = t === lastSecond
@@ -145,7 +150,7 @@ function CarbonRail({ trace, playing, seek, play, speed }: Pick<Props,'trace'|'p
 
 export function CarbonTrace(p: Props) {
   const { trace, playing, info, toggleInfo, cut, canCut, open, mark, exit, seek } = p
-  const tx = useExperienceI18n()
+  const tx = useTraceText()
   const t = tenth(trace.time)
   const [title, line] = clues[clueAt(t)]
   const reveal = !trace.dismissed && trace.mark !== undefined && (!playing && trace.mark === t || trace.preview)

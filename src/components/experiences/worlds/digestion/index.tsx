@@ -12,7 +12,7 @@ import { worldPath } from '~/lib/world-urls'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { choices, notes, story, timeline, ui } from './copy'
 import { CarbonTrace } from './CarbonTrace'
-import { traceCopy as c } from './trace-copy'
+import { traceCopy as c, traceTranslator } from './trace-copy'
 import { enterTrace, frameAt, lastSecond, readTrace, reaction, stepAlong, tenth, verdict, writeTrace, type Pace, type Trace } from './trace'
 import type { Live } from './director'
 import type { Beat, Nutrient } from './lens'
@@ -37,7 +37,7 @@ const inside: Record<Beat, readonly Note[]> = {
 
 export function Digestion({ controls }: { controls: ExperienceControls }) {
   const { locale } = useI18n()
-  const tx = useExperienceI18n(), incoming = useIncomingShareState()
+  const tx = traceTranslator(locale, useExperienceI18n()), incoming = useIncomingShareState()
   function connection(world: 'teeth' | 'heartbeat') {
     // A new subject starts in the other world. Do not forward the result,
     // camera, tracking parameters or arbitrary query data from this visit.

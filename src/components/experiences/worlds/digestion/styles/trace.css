@@ -308,3 +308,24 @@
   .wk .digestion-record .wk-card-head { min-height: 29px; }
   .wk .digestion-record .wk-card-head .wk-round { width: 30px; height: 30px; }
 }
+
+/* Keep the link inside the back-tooth card, above the chapter controls. */
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.digestion-scene) .wk-card:has(.digestion-related) {
+    width: min(47cqw,320px);
+    padding: 5px 11px;
+    top: calc(var(--wk-top) - 9px);
+    max-height: calc(100cqh - var(--wk-top) - 49px);
+  }
+  .wk-card:has(.digestion-related) .wk-card-head { min-height: 30px; }
+  .wk .wk-card:has(.digestion-related) h3 { font-size: 16px; margin-block: 2px; line-height: 1.25; }
+  .wk .wk-card:has(.digestion-related) .wk-card-body { font-size: 13px; line-height: 1.4; gap: 3px; }
+  .wk .wk-card:has(.digestion-related) .wk-card-foot { margin-top: 3px; }
+  .wk .wk-card:has(.digestion-related) .wk-round { width: 32px; height: 32px; }
+  .wk:has(.digestion-scene[data-scene="breath"]):not(:has(.digestion-rail)) .digestion-title { max-width: 42cqw; }
+  .wk:has(.digestion-scene[data-scene="breath"]) .digestion-column .wk-actions { gap: 3px 9px; }
+}
+@container (max-width: 660px) and (orientation: landscape) {
+  .wk:has(.digestion-scene[data-scene="breath"]) .digestion-column .wk-action.is-outline svg { display: none; }
+  .wk .wk-card:has(.digestion-related) .wk-card-body { font-size: 12px; }
+}

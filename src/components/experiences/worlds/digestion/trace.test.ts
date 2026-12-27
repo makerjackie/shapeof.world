@@ -5,9 +5,20 @@ import {
   changes, clueAt, enterTrace, frameAt, isReturning, journey, lastChange, lastSecond,
   moleculeAt, offset, reaction, readTrace, shotAt, stepAlong, tenth, traceTimes, verdict, writeTrace,
 } from './trace'
-import { clues, results } from './trace-copy'
+import { clues, results, traceCopy, traceTranslator } from './trace-copy'
 
 describe('one tagged carbon • compressed playback', () => {
+  it('gives every control, clue and outcome both languages, including the spoken text', () => {
+    const zh = traceTranslator('zh', x => x)
+    const en = traceTranslator('en', x => x.toUpperCase())
+    expect(en('story')).toBe('STORY')
+    for (const word of [...Object.values(traceCopy), ...Object.values(clues).flat(), ...Object.values(results).flat()]) {
+      expect(zh(word)).toMatch(/\p{Script=Han}/u)
+      expect(en(word)).toMatch(/[a-zA-Z]/)
+      expect(en(word)).not.toMatch(/\p{Script=Han}/u)
+    }
+  })
+
   it('covers every tenth forward and backward, bypassing the colon and the fate comparison', () => {
     const stops = new Set<string>()
     for (let i=0; i<=lastSecond*10; i++) {
@@ -17,8 +28,10 @@ describe('one tagged carbon • compressed playback', () => {
       expect(Number.isFinite(frame.at) && frame.at >= 0).toBe(true)
       expect(frame.work).toBe(0)
       stops.add(frame.beat)
-      expect(clues[clueAt(t)][1].length).toBeGreaterThan(8)
-      expect(results[verdict(t)][1].length).toBeGreaterThan(8)
+      for (const locale of ['zh', 'en'] as const) {
+        expect(clues[clueAt(t)][1][locale].length).toBeGreaterThan(8)
+        expect(results[verdict(t)][1][locale].length).toBeGreaterThan(8)
+      }
     }
     expect([...stops]).toEqual(['meal','mouth','swallow','stomach','intestine','villus','blood','uptake','cell','breath'])
     expect(journey[0][0]).toBe(0)
