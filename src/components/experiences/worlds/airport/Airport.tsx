@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   AirplaneLanding, AirplaneTakeoff, ArrowCounterClockwise, ClockCountdown, Crosshair,
   Info, Moon, Pause, Play, Scissors, SpeakerHigh, SpeakerSlash, SuitcaseRolling, Sun, TrafficSignal, Wrench,
@@ -13,6 +13,7 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
+import { listenToCard, returnToTrigger } from './card'
 import { createDirector, sectionName, type Director } from './director'
 import { Dispatch, Outcome, WORK } from './Dispatch'
 import { BOOK, clock, minuteAt, TARGET, type Chapter } from './model'
@@ -75,19 +76,28 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
   const summary = [title, flight, time, v.delay && tx(WORK[v.task]) + ' +' + v.delay + ' ' + tx('分钟')].filter(Boolean).join(' · ')
   useShareableState({ state: { ...v }, summary, question: tx('哪项工作会让下一班也晚点？') })
   useEffect(() => { director.reduce(reduced) }, [director, reduced])
+  const infoLabel = tx('查看这一幕的依据')
+  const opener = v.station === 'none' ? infoLabel : tx(SERVICE[v.station].label)
+  const sourceLink = useRef<HTMLAnchorElement>(null)
+  const dismiss = useCallback(() => {
+    if (!director.view.note) return
+    const stage = sourceLink.current?.closest('.wk')
+    director.inspect()
+    if (stage) requestAnimationFrame(() => returnToTrigger(stage, opener))
+  }, [director, opener])
   useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (e.key === 'Escape' && director.view.note) director.inspect()
-    }
+    const stage = sourceLink.current?.closest('.wk')
+    if (note && stage) return listenToCard(stage, dismiss)
+  }, [note, dismiss])
+  useEffect(() => {
     function play(e: Event) {
       const { worldId, playing } = (e as CustomEvent).detail ?? {}
       if (worldId !== 'airport' || !playing) return
       if (director.view.note) director.inspect()
       if (director.view.paused || director.view.u === 1) director.toggle()
     }
-    window.addEventListener('keydown', key)
     window.addEventListener(GUIDE_AUTOPLAY_EVENT, play)
-    return () => { window.removeEventListener('keydown', key); window.removeEventListener(GUIDE_AUTOPLAY_EVENT, play) }
+    return () => window.removeEventListener(GUIDE_AUTOPLAY_EVENT, play)
   }, [director])
 
   const steps: Step<Chapter>[] = BOOK.map(([id, chapter, seconds]) => ({
@@ -128,9 +138,9 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
           </Action> : null}
       </WorldTitle>
       {note && <Card kicker={extra} title={tx(info.heading)}
-        closeLabel={tx('关闭说明')} onClose={director.inspect}>
+        closeLabel={tx('关闭说明')} onClose={dismiss}>
         <p>{tx(info.detail)}</p>
-        <a href={url} target="_blank" rel="noreferrer">{tx(source)} ↗</a>
+        <a ref={sourceLink} href={url} target="_blank" rel="noreferrer">{tx(source)} ↗</a>
       </Card>}
       {timer && <Transport label={tx('镜头进度')} value={v.u} readout={time} onChange={director.skip}
         playing={false} playLabel={toggleLabel} onPlay={director.toggle} />}
@@ -147,7 +157,7 @@ export function Airport({ controls }: { controls: ExperienceControls }) {
         {!failed && !timer && <Tool icon={paused || v.u === 1 ? Play : Pause} label={toggleLabel} onClick={director.toggle} />}
         {!failed && (!textAction || manual) && <Tool icon={Scissors} label={cutLabel} pressed={cut} onClick={director.section} />}
         {lab && manual && <Tool icon={Crosshair} label={tx('回到跟拍')} onClick={director.track} />}
-        <Tool icon={Info} label={tx('查看这一幕的依据')} onClick={director.inspect} />
+        <Tool icon={Info} label={infoLabel} onClick={director.inspect} />
         {!failed && <Tool icon={night ? Sun : Moon} label={tx(night ? '恢复日光' : '切换夜景')} pressed={night} onClick={director.toggleNight} />}
         <Tool icon={audio.muted ? SpeakerSlash : SpeakerHigh} label={tx('机场现场声')} pressed={!audio.muted} onClick={audio.toggle} />
         <Tool icon={ArrowCounterClockwise} label={tx('复原视角和条件')} onClick={director.reset} />
