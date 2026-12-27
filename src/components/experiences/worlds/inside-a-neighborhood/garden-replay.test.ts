@@ -1,6 +1,9 @@
+import { Group, type BufferGeometry, type Mesh, type ShaderMaterial } from 'three'
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { rainAt } from '~/lib/storm-to-garage/rain'
+import { crestSheet } from './campus/crest-sheet'
+import { ramps, rampY } from './campus/drive'
 import { gardenAt, gardenRetention, trialSpeed } from './garden-replay'
 import { Journey } from './journey'
 import {
@@ -142,6 +145,35 @@ describe('the shared storm in the neighborhood catchment', () => {
     j.d.rain.bay=42
     j.setTrial({t:480})
     expect(j.d.rain.bay).toBe(0)
+  })
+
+  it('traces the crest down the real changing ramp grade and hides it with no overtopping', () => {
+    const root=new Group()
+    const update=crestSheet(root)
+    const sheet=root.children[0] as Mesh<BufferGeometry,ShaderMaterial>
+    const geometry=sheet.geometry
+    const position=geometry.getAttribute('position'), uv=geometry.getAttribute('uv')
+    const j=restore({step:'storm',t:'480'})
+    update(frame(j))
+    expect(sheet.visible).toBe(true)
+    expect(sheet.material.uniforms.discharge.value).toBe(1)
+    expect(sheet.material.uniforms.seconds.value).toBe(480/trialSpeed)
+    expect(position.count).toBeLessThan(250)
+    expect(uv.getY(0)).toBeLessThan(0)
+    expect(uv.getY(uv.count-1)).toBeCloseTo(37.57)
+    for(let i=0;i<position.count;i++){
+      const s=uv.getY(i)
+      expect(uv.getX(i)).toBeCloseTo(position.getX(i)-ramps[0].x,5)
+      expect(position.getY(i)).toBeCloseTo(rampY(s)+.058,5)
+      expect(position.getZ(i)).toBeCloseTo(ramps[0].z+ramps[0].sign*s,5)
+    }
+    j.setTrial({soil:1})
+    const direct=frame(j)
+    expect(direct.rampLps).toBeGreaterThan(0)
+    update(direct)
+    expect(sheet.visible).toBe(false)
+    geometry.dispose()
+    sheet.material.dispose()
   })
 
   it('needs the parking assembly only at relevant views, including cutaways and free orbit', () => {

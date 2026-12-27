@@ -26,9 +26,9 @@ const root = resolve(process.env.QA_DIR || '.local/qa', 'journey-' + language + 
 await mkdir(root, { recursive: true })
 const city = 'city-cutaway', garage = 'inside-a-neighborhood', eye = 'typhoon-eye'
 const path = id => worldPath(id, language)
-const report = { language, viewport, stops: [], errors: [], blocked: [] }
+const report = { language, viewport, stops: [], shares: [], errors: [], blocked: [] }
 const browser = await chromium.launch({
-  channel: 'chromium', headless: true, args: ['--mute-audio', '--disable-background-networking'],
+  channel: 'chromium', headless: true, args: ['--mute-audio', '--disable-background-networking', '--enable-precise-memory-info'],
 })
 
 try {
@@ -55,7 +55,7 @@ try {
   page.setDefaultTimeout(45000)
   page.on('pageerror', e => report.errors.push(e.message))
   page.on('console', m => {
-    if (m.type() === 'error') report.errors.push(m.text().slice(0, 480))
+    if (m.type() === 'error') report.errors.push({ url: page.url(), message: m.text().slice(0, 480) })
   })
   page.on('response', r => {
     if (r.status() >= 400) report.errors.push([r.status(), r.url()])
@@ -88,7 +88,15 @@ try {
     await page.waitForTimeout(750)
     const title = await page.locator('.wk-title').innerText()
     const state = decodeShareState(new URL(page.url()).searchParams.get('s'))
-    report.stops.push({ label, title, state, slider: await slider.inputValue() })
+    const browserStats = await page.evaluate(() => ({
+      milliseconds: Math.round(performance.now()),
+      heap: performance.memory?.usedJSHeapSize,
+      canvases: [...document.querySelectorAll('.wk canvas')].map(c => [c.width, c.height]),
+      links: [...document.querySelectorAll('.storm-journey a')].map(a => ({
+        label: a.ariaLabel, text: a.innerText, length: a.href.length,
+      })),
+    }))
+    report.stops.push({ label, title, state, slider: await slider.inputValue(), browserStats })
     await page.screenshot({ path: resolve(root, label + '.jpg'), quality: 88 })
     console.log(label, state)
     return state
@@ -97,6 +105,7 @@ try {
   // The copy button writes to the in-page stub above. Reopen only its state
   // on loopback, without visiting the public URL or invoking native share.
   const copy = async id => {
+    await page.evaluate(() => { window.copiedMoment = '' })
     await press(page.locator('.experience-share-button:visible').first())
     await press(page.locator('.moment-card-actions .btn-secondary').first())
     await page.waitForFunction(() => window.copiedMoment)
@@ -105,6 +114,7 @@ try {
     const packed = moment.searchParams.get('s')
     assert(packed && packed.length <= 180)
     assert.equal(moment.pathname, path(id))
+    report.shares.push({ id, length: packed.length, state: decodeShareState(packed) })
     return packed
   }
   const open = async (id, packed, selector) => {
@@ -148,6 +158,12 @@ try {
   await press(page.locator('.nh-rain-table .nh-pills button').last())
   const sump = await snap('07-sump')
   assert.deepEqual([sump.t, sump.soil, sump.spot], ['480', '1', 'sump'])
+  const garageShare = await copy(garage)
+  const garageState = decodeShareState(garageShare)
+  assert.deepEqual([garageState.t, garageState.soil, garageState.spot, garageState.road],
+    [sump.t, sump.soil, sump.spot, sump.road])
+  await open(garage, garageShare, '.nh-rain-table')
+  assert.equal(await slider.inputValue(), '480')
   await visit(eye, '.wk-steps[data-step=peak]')
   assert.equal(await slider.inputValue(), '10')
   assert.doesNotMatch(await page.locator('.wk-title').innerText(), /75/)
@@ -160,9 +176,16 @@ try {
   await page.waitForTimeout(1600)
   const sky = await snap('09-sky')
   assert.equal(sky.up, '1')
+  const skyShare = await copy(eye)
+  const eyeState = decodeShareState(skyShare)
+  assert.deepEqual([eyeState.at, eyeState.up, eyeState.road, eyeState.yard],
+    ['1', '1', sky.road, '480_1_sump'])
+  await open(eye, skyShare, '.wk-steps[data-step=fly-eye]')
+  await page.waitForSelector('.storm-journey a')
   await visit(garage, '.nh-rain-table')
   const yard = await snap('10-yard-return')
   assert.deepEqual([yard.t, yard.soil, yard.spot, yard.hold], ['480', '1', 'sump', '1'])
+  assert.match(await page.locator('.storm-journey a').first().getAttribute('aria-label'), /09:00/)
   await visit(city, '.city-comparison')
   assert.deepEqual(await rows(), highLow)
   const street = await snap('11-street-return')
@@ -177,6 +200,24 @@ try {
   await page.goForward({ waitUntil: 'domcontentloaded' })
   await ready(city, '.city-comparison')
   assert.deepEqual(await rows(), highLow)
+  // An active replay must survive reload even if no one pressed pause.
+  // This also catches a stale 160 ms debounce that reset on every tick.
+  await open(city, 'step:storm,t:40', '.city-comparison')
+  await page.locator('.wk-transport button').first().press('Enter')
+  await page.waitForFunction(() => Number(document.querySelector('.wk-transport input').value) > 50)
+  await action()
+  await page.waitForTimeout(1320)
+  const live = decodeShareState(new URL(page.url()).searchParams.get('s'))
+  const beforeReload = Number(await slider.inputValue())
+  assert(Number(live.c) >= 50 && Number(live.t) > Number(live.c))
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await ready(city, '.city-comparison')
+  const afterReload = Number(await slider.inputValue())
+  const restored = await snap('13-live-reload')
+  assert.equal(restored.c, live.c)
+  assert.equal(Number(restored.t), afterReload)
+  assert(Math.abs(beforeReload - afterReload) <= 18)
+  report.live = { beforeReload, afterReload, mark: live.c }
   report.measurements = { clear, gate, highLow }
   assert.deepEqual(report.errors, [])
   report.passed = true

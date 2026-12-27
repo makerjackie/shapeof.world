@@ -295,7 +295,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       {mode === 'wind' && (
         <>
           <WindProbe probe={probe} unit={tx('米/秒')} onMove={measure} />
-          <WorldTitle key={now} className="typhoon-gauge" kicker={observed ? tx('鲇鱼 · 卫星云图与模拟风场') : tx('鲇鱼 · 示意云层与模拟风场')}
+          <WorldTitle key={now} className="typhoon-gauge" kicker={observed ? tx('鲇鱼 2010 · 卫星云图与模拟风场') : tx('鲇鱼 · 示意云层与模拟风场')}
             title={<span aria-live="polite">{tx(probeTitle)}</span>} text={tx(probeText)}>
             <Facts items={[
               [tx('模拟风速'), Math.round(windAt(probe.radius)), tx('米/秒')],

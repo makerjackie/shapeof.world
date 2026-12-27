@@ -85,7 +85,7 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
     },
     paint(view:View,f:Frame,moving:boolean) {
       const {stage,action,cut,time:t,elapsed}=f
-      const r=aim(camera,view,w,h,f.replay)
+      const r=aim(camera,view,w,h,f.replay,f.tide)
       // Start linking the visible set together. During the first splash
       // queue the underground programs ahead of the rise, leaving the
       // platform and street lights in the same shader variant throughout.

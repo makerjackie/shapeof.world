@@ -55,14 +55,14 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '云系轮廓和风眼大小取自 NASA 卫星在 2010 年 10 月 17 日的观测。模型根据红外亮温估算云顶高度，补出云里的细节。俯瞰时，眼墙附近的云转得快，外圈慢。低云和高云的速度差是示意。按鲇鱼近海面的峰值换算，俯瞰时眼墙低层的转动约加快了 25 倍。飞行路线由程序设计。进入风眼和切开台风时，程序用预先算好的光照和深度重建云墙，按你的视角实时绘制。剖面保留真实的高宽比例，简化了气流绕行的路线。',
-      bodyEn: 'The cloud pattern and eye size come from NASA satellite observations on 17 October 2010. The model estimates cloud heights from infrared temperatures and generates finer structure. From above, clouds near the eye turn faster than the outer bands. The speed difference with height is illustrative. The low eyewall turns about 25 times as fast as Megi’s peak surface wind would carry it. The flight path is simulated. In the eye and the cutaway, the model uses precomputed lighting and depth to draw the moving cloud wall from your viewpoint in real time. The cutaway keeps height to scale and simplifies how the air spirals.',
+      body: '卫星云图加载前，画面先显示示意云层。云图里的云系轮廓和风眼大小取自 NASA 卫星在 2010 年 10 月 17 日的观测。模型根据红外亮温估算云顶高度，补出云里的细节。俯瞰时，眼墙附近的云转得快，外圈慢。低云和高云的速度差是示意。按鲇鱼近海面的峰值换算，俯瞰时眼墙低层的转动约加快了 25 倍。飞行路线由程序设计。进入风眼和切开台风时，程序用预先算好的光照和深度重建云墙，按你的视角实时绘制。剖面保留真实的高宽比例，简化了气流绕行的路线。',
+      bodyEn: 'The model draws clouds while the satellite map loads. Once available, the map shows the cloud pattern and eye size from NASA observations on 17 October 2010. The model estimates cloud heights from infrared temperatures and generates finer structure. From above, clouds near the eye turn faster than the outer bands. The speed difference with height is illustrative. The low eyewall turns about 25 times as fast as Megi’s peak surface wind would carry it. The flight path is simulated. In the eye and the cutaway, the model uses precomputed lighting and depth to draw the moving cloud wall from your viewpoint in real time. The cutaway keeps height to scale and simplifies how the air spirals.',
     },
     {
       label: '为什么先看见闪电，后听见雷声？',
       labelEn: 'Why does thunder follow lightning?',
-      body: '光比声音传得快得多。闪电发生的位置每远 1 公里，你就会晚约 3 秒听到雷声。风、雨、海浪和雷声由 AI 生成。程序按你所在的位置和风速实时调整各层声音，从眼墙飞进风眼时，风声和雨声就会减弱。',
-      bodyEn: 'Light travels much faster than sound. In this model each kilometre adds about three seconds to the delay. The wind, rain, waves and thunder are AI-generated. The mix depends on your position and the wind speed. Wind and rain fade as you fly through the wall into the eye.',
+      body: '光比声音传得快得多。闪电发生的位置每远 1 公里，你就会晚约 3 秒听到雷声。风雨音效加载时，程序先用滤波噪声模拟风。风、雨、海浪和雷声素材由 AI 生成。程序按你所在的位置和风速实时调整各层声音，从眼墙飞进风眼时，风声和雨声就会减弱。',
+      bodyEn: 'Light travels much faster than sound. In this model each kilometre adds about three seconds to the delay. Filtered noise simulates wind while the AI-generated wind, rain, wave and thunder clips load. The mix depends on your position and the wind speed. Wind and rain fade as you fly through the wall into the eye.',
     },
     {
       label: '测风读数是怎样算的',

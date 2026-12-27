@@ -116,12 +116,13 @@
   .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action.is-outline { padding: 0 12px; min-height: 36px; font-size: 13px; }
   .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action svg { width: 16px; height: 16px; }
 }
-@container (max-height: 660px) and (orientation: landscape) {
-  .wk .typhoon-gauge .wk-kicker { display: none; }
+@container (max-height: 580px) and (orientation: landscape) {
   .wk .typhoon-gauge .typhoon-profile { display: none; }
 }
-@container (max-height: 620px) and (orientation: portrait) {
-  .wk .typhoon-gauge .wk-kicker { display: none; }
+/* Keep the distinction between the procedural and satellite maps in view. */
+@container (max-height: 620px) {
+  .wk .typhoon-gauge .wk-kicker { font-size: 10px; letter-spacing: 0; line-height: 1.2; }
+  .wk .typhoon-gauge .wk-kicker::before { display: none; }
 }
 @container (max-width: 775px) and (max-height: 510px) and (orientation: landscape) {
   .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-actions { gap: 3px 8px; }

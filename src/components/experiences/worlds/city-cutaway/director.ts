@@ -6,9 +6,14 @@ import { advance, catchment, clamp, initialDrainage, mix, responses, smooth, typ
 import { journey, maxExtent, maxSpan, opening, travelling, viewFor, type View, type ViewState } from './view'
 import type { StepId } from './story'
 
+// Keep only the user's settings while visiting other parts of the city.
+// The 901 samples for each run can be reconstructed on return.
+type StormBookmark = Pick<Replay, 'second' | 'clearAt' | 'lowAt'> & {
+  step: StormStep; acted: boolean; away: boolean; gate?: boolean
+}
 export type Guide = ViewState & {
   visit:number; trial:number; spread:number; running:boolean; rain:number; away:boolean; gate?:boolean
-  initial?:Drainage; hold?:View; replay?:Replay
+  initial?:Drainage; hold?:View; replay?:Replay; bookmark?:StormBookmark
 }
 export const experiment = (s:StepId):s is StormStep=>s==='storm' || s==='tide'
 export function start(step:StepId,visit=0):Guide {
@@ -28,11 +33,21 @@ export function timed(p: Guide, t = 0, clearAt?: number, lowAt?: number): Guide 
 
 export function visitStep(step: StepId, previous: Guide) {
   const p = start(step, previous.visit + 1)
-  if (!experiment(step)) return p
-  const last = previous.replay
-  if (!last || previous.step === step) return timed(p)
-  // The baseline on the second screen is the clear-grate run from the first.
-  return timed({ ...p, running: previous.running, acted: true }, last.second, last.clearAt, last.lowAt)
+  let last = previous.bookmark
+  if (previous.replay && experiment(previous.step)) {
+    const { second, clearAt, lowAt } = previous.replay
+    const { acted, away, gate } = previous
+    last = { step: previous.step, acted, away, gate, second, clearAt, lowAt }
+  }
+  if (!experiment(step)) return last ? { ...p, bookmark: last } : p
+  if (!last) return timed(p)
+  // The baseline at the river is the clear-grate run. A detour through
+  // the tour returns to the same selected run and watchpoint, paused.
+  const same = last.step === step
+  return timed({
+    ...p, running: !!previous.replay && previous.running,
+    acted: same ? last.acted : true, away: same && last.away, gate: same && last.gate,
+  }, last.second, last.clearAt, last.lowAt)
 }
 
 export function seekStorm(p: Guide, t: number, play = false): Guide {
@@ -63,7 +78,7 @@ export function actionReached(p: Guide) {
   const { second, clearAt, lowAt } = p.replay
   return p.acted && second >= ((p.step === 'storm' ? clearAt : lowAt) ?? Infinity)
 }
-function grateBlocked(p: Guide) {
+export function grateBlocked(p: Guide) {
   if (p.step === 'storm') return !actionReached(p)
   return p.step === 'tide' && !!p.replay && p.replay.second < (p.replay.clearAt ?? 0)
 }

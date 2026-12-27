@@ -8,7 +8,10 @@ import type { Frame, P } from './plan'
 import type { Journey, Viewpoint } from './journey'
 import { has } from './tour'
 
-export interface ScreenRoom{x:number;y:number;width:number;height:number}
+export interface ScreenRoom {
+  x:number; y:number; width:number; height:number
+  tools?:{left:number;top:number}
+}
 const vector=(p:P)=>new T.Vector3(...p)
 const ideal=(a:number,k:number,dt:number)=>1-Math.exp(-k*dt*a)
 const reduced=worldPrefersReducedMotion
@@ -35,9 +38,15 @@ export function measureRoom(root:HTMLElement) {
   if(clean)return {x:.5,y:.485,width:.9,height:.88}
   if(portrait){
     const top=title?.offsetHeight?title.getBoundingClientRect().bottom-rect.top+4:66
-    const low=[steps,tools,transport,card,floating].filter(i=>i?.offsetHeight).map(i=>i!.getBoundingClientRect().top-rect.top)
+    // In a very short portrait the four tools occupy only the lower
+    // right corner. Let the ramp use the rest of that strip and keep the
+    // projected labels clear of the actual touch targets.
+    const corner=h<=650&&title?.classList.contains('nh-rain-title')&&tools?.offsetHeight
+      ?tools.getBoundingClientRect():undefined
+    const low=[steps,corner?null:tools,transport,card,floating].filter(i=>i?.offsetHeight).map(i=>i!.getBoundingClientRect().top-rect.top)
     const bottom=Math.max(top+72,Math.min(...low,h-56)-6)
-    return {x:.5,y:(top+bottom)/2/h,width:.952,height:bound((bottom-top)/h,.14,.68)}
+    return {x:.5,y:(top+bottom)/2/h,width:.952,height:bound((bottom-top)/h,.14,.68),
+      tools:corner?{left:corner.left-rect.left,top:corner.top-rect.top}:undefined}
   }
   if(short)return {x:.695,y:transport?.offsetHeight?.45:.48,width:.57,height:transport?.offsetHeight?.57:.73}
   const left=card?.offsetWidth?card.getBoundingClientRect().right-rect.left:0
@@ -119,8 +128,11 @@ export class Rig {
     const direct=!!pose.inside
     // Stay on the road when framing the entire shelter. Dollying back on
     // a tall phone would put the camera behind the opposite tree canopy.
-    const minimum=pose.fitWidth&&pose.limit?
-      T.MathUtils.radToDeg(2*Math.atan2(pose.width,2*pose.limit*cam.aspect*room.width)):0
+    const span=Math.max(pose.width/Math.max(.1,room.width*cam.aspect),pose.height/room.height)
+    // At the site overview on a short handset, a 30° lens would need
+    // to retreat past OrbitControls' distance limit and crop the towers.
+    const minimum=j.trial?.spot==='site'?T.MathUtils.radToDeg(2*Math.atan2(span,2*orbit.maxDistance))
+      :pose.fitWidth&&pose.limit?T.MathUtils.radToDeg(2*Math.atan2(pose.width,2*pose.limit*cam.aspect*room.width)):0
     const angle=fixed?.fov??bound(minimum,pose.fov,90)
     const delta=bound(dt,.0001,.09)
     this.elapsed+=delta
@@ -144,7 +156,7 @@ export class Rig {
     if(!this.lock && (!j.detached||newView)) {
       const a=vector(fixed?.target??pose.at)
       const half=Math.tan(T.MathUtils.degToRad(angle*.5))
-      const idealDistance=.5*Math.max(pose.width/Math.max(.1,room.width*cam.aspect),pose.height/room.height)/half
+      const idealDistance=.5*span/half
       const d=Math.min(pose.limit??Infinity,idealDistance)
       const n=fixed?vector(fixed.eye).sub(a):vector(pose.from).normalize().multiplyScalar(d)
       const now=cam.position.clone().sub(orbit.target)

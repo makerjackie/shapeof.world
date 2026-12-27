@@ -12,9 +12,9 @@ const base = 'http://127.0.0.1:47102'
 const mobile = process.argv.includes('--mobile')
 const out = resolve(process.env.QA_DIR || '.local/qa', mobile ? 'eye-mobile' : 'eye-desktop')
 await mkdir(out, { recursive: true })
-const report = { mobile, samples: {}, frames: [], errors: [], requested: [] }
+const report = { mobile, samples: {}, frames: [], errors: [], requested: [], responses: [] }
 const browser = await chromium.launch({ channel: 'chromium', headless: true })
-let allowImages, allowClips
+let page, allowImages, allowClips
 const images = new Promise(resolve => { allowImages = resolve })
 const clips = new Promise(resolve => { allowClips = resolve })
 
@@ -38,7 +38,11 @@ try {
     await route.continue()
   })
   if (mobile) await ctx.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 2 }))
-  const page = await ctx.newPage()
+  page = await ctx.newPage()
+  page.on('response', response => {
+    const path = new URL(response.url()).pathname
+    if (path.startsWith('/assets/typhoon-eye/')) report.responses.push({ path, status: response.status() })
+  })
   page.on('pageerror', error => report.errors.push(error.message))
   page.on('console', msg => { if (/Shader Error|VALIDATE_STATUS|CONTEXT_LOST_WEBGL|GL_INVALID/i.test(msg.text())) report.errors.push(msg.text().slice(0, 2048)) })
   const shot = name => page.screenshot({ path: resolve(out, name + '.jpg'), type: 'jpeg', quality: 90 })
@@ -57,14 +61,22 @@ try {
     report.samples[key] = await page.evaluate(async () => {
       const { sound, values } = window.__typhoon
       const data = new Float32Array(window.meter.fftSize)
-      let sum = 0
+      // The shell suspends the audio graph when hidden. An AnalyserNode
+      // then returns its last buffer forever. Preserve that raw measurement
+      // separately and count only fresh, advancing graph samples as output.
+      let sum = 0, start = 0, changedBuffers = 0
+      const first = new Float32Array(data.length)
       for (let i = 0; i < 12; i++) {
         await new Promise(r => setTimeout(r, 65))
         if (i < 4) continue
         window.meter.getFloatTimeDomainData(data)
+        if (i === 4) { start = sound.context.currentTime; first.set(data) }
+        else if (data.some((v, k) => v !== first[k])) changedBuffers++
         for (const v of data) sum += v * v
       }
-      return { radius: values.probe.radius, rms: Math.sqrt(sum / (8 * data.length)), audio: sound.report }
+      const rawRms = Math.sqrt(sum / (8 * data.length)), clockDelta = sound.context.currentTime - start
+      const sources = Object.fromEntries([...sound.layers].map(([name, layer]) => [name, layer.playing.length]))
+      return { radius: values.probe.radius, rawRms, rms: clockDelta > 0 ? rawRms : null, clockDelta, changedBuffers, sources, audio: sound.report }
     })
   }
 
@@ -81,7 +93,8 @@ try {
     return { elapsedMs: Math.round(performance.now()), observed: storm.observed, bright: bright / (width * height), audio: sound.report }
   })
   await shot('cold-wind')
-  assert.ok(await page.locator('.typhoon-gauge .wk-kicker').textContent().then(v => v.includes('示意')))
+  const source = page.locator('.typhoon-gauge .wk-kicker')
+  assert.ok(await source.isVisible() && (await source.textContent()).includes('示意'))
   assert.equal(report.start.observed, false)
   assert.ok(report.start.bright > 0.08, 'No clouds with delayed imagery')
   assert.equal(report.start.audio.state, 'none')
@@ -115,6 +128,7 @@ try {
   allowClips(); allowImages()
   await wait(() => window.__typhoon.kit.storm.observed && document.querySelector('.typhoon-gauge .wk-kicker')?.textContent.includes('卫星'))
   report.observedMs = await page.evaluate(() => Math.round(performance.now()))
+  assert.ok(await source.isVisible() && (await source.textContent()).includes('卫星'))
   await wait(() => window.__typhoon.sound.report.loaded.length >= 6 && !window.__typhoon.sound.report.preview)
   await rms('warmup')
   await rms('peak'); await shot('observed-peak')
@@ -131,7 +145,16 @@ try {
   await rms('visible')
   const { peak, outer, centre, muted, resumed, simulatedHidden, visible } = report.samples
   assert.ok(peak.rms > centre.rms && peak.rms > outer.rms)
-  assert.ok(muted.rms < 0.0005 && simulatedHidden.rms < 0.0005)
+  assert.ok(muted.rms !== null && muted.rms < 0.0005)
+  assert.equal(simulatedHidden.audio.on, false)
+  assert.equal(simulatedHidden.audio.state, 'suspended')
+  assert.equal(simulatedHidden.clockDelta, 0)
+  assert.equal(simulatedHidden.changedBuffers, 0)
+  assert.equal(simulatedHidden.rms, null)
+  assert.equal(simulatedHidden.audio.strikes, 0)
+  assert.deepEqual(simulatedHidden.audio.playing, [])
+  assert.ok(Object.values(visible.sources).every(count => count <= 1))
+  assert.equal(visible.audio.state, 'running')
   assert.ok(resumed.rms > 0.001 && visible.rms > 0.001)
   await tap('飞进风眼')
   await wait(() => window.__typhoon.values.flight >= 0.86 && !window.__typhoon.values.wait)
@@ -141,7 +164,10 @@ try {
   const bytes = await page.evaluate(() => { window.recorder.stop(); return window.recording })
   await writeFile(resolve(out, 'storm.webm'), Buffer.from(bytes, 'base64'))
   await tap('关闭风雨声')
-  await wait(() => new URL(location.href).searchParams.get('s')?.includes('up:1'), 5000)
+  await wait(() => {
+    const saved = new URL(location.href).searchParams.get('s')?.split(',')
+    return saved?.includes('up:1') && saved.includes('at:1')
+  }, 5000)
   report.url = page.url()
   await page.reload({ waitUntil: 'domcontentloaded' })
   await wait(() => window.__typhoon?.values.sky && window.__typhoon.values.flight === 1 && window.__typhoon.kit.plates.ready('eye', true) && !window.__typhoon.kit.plates.busy && !window.__typhoon.kit.stage.changing)
@@ -160,7 +186,10 @@ try {
     const period = tau * 14000 / (75 * 2.4)
     const heights = [1, 6, 11, 16]
     const target = new stage.now.constructor(bins, heights.length, { depthBuffer: false })
-    const prefix = material.fragmentShader.split('void main()')[0].replace('in vec3 vPlace, vShell; in float vFar;', '')
+    // Keep the billow functions but omit the ocean shader, which requires
+    // interpolated mesh positions that a horizontal ring does not have.
+    const prefix = material.fragmentShader.split('vec3 water(')[0].replace('in vec3 vPlace, vShell; in float vFar;', '')
+    if (!prefix.includes('float eyeDetail(') || prefix.includes('void main(')) throw new Error('Eye sampling hook changed')
     const shader = new material.constructor({
       glslVersion: material.glslVersion, uniforms, vertexShader: stage.compose.vertexShader,
       fragmentShader: prefix + '\nvoid main(){\n'
@@ -189,6 +218,14 @@ try {
       const p = read(target)
       gl.setRenderTarget(null)
       stage.mesh.material = stage.present
+      for (const [row, height] of heights.entries()) {
+        let lo = 255, hi = 0
+        for (let i = 0; i < bins; i++) {
+          const v = p[4 * (row * bins + i)]
+          lo = Math.min(lo, v); hi = Math.max(hi, v)
+        }
+        if (hi - lo < 12) throw new Error('Missing texture contrast at ' + height + ' km; inspect shader log')
+      }
       return p
     }
     // Positive lag means a feature east of the centre moved north.
@@ -246,13 +283,47 @@ try {
       const fixed = await position(0, 0, 0)
       // Verify these bands actually affect the displayed material. A detached
       // diagnostic shader alone could still pass while the image froze.
-      const main = plates.targets[0], normal = read(main)
-      const saved = uniforms.uBands.value.clone()
-      uniforms.uBands.value.addScalar(1.3)
-      gl.setRenderTarget(main); gl.clear(true, true, false); gl.render(plates.scene, plates.camera)
-      const influence = compare(normal, read(main))
-      uniforms.uBands.value.copy(saved)
-      gl.setRenderTarget(null)
+      const eyeImage = () => {
+        const main = plates.targets[0], normal = read(main)
+        const saved = uniforms.uBands.value.clone()
+        uniforms.uBands.value.addScalar(1.3)
+        gl.setRenderTarget(main); gl.clear(true, true, false); gl.render(plates.scene, plates.camera)
+        const varied = read(main)
+        uniforms.uBands.value.copy(saved)
+        gl.setRenderTarget(null)
+        const signal = new Int16Array(normal.length / 4)
+        for (let i = 0; i < signal.length; i++) signal[i] = normal[4 * i + 1] - varied[4 * i + 1]
+        return { signal, width: main.width, height: main.height, view: uniforms.uView.value.clone(), influence: compare(normal, varied) }
+      }
+      const front = eyeImage(), influence = front.influence
+      await position(0, 0.21, -0.075)
+      const side = eyeImage()
+      // Same eye position, same instant, new view direction. Project the
+      // first view into the second and isolate billows by subtracting the
+      // perturbed draw. A screen-bound texture follows the wrong pixels.
+      const project = side.view.multiply(front.view.invert())
+      const q = uniforms.uWindow.value.clone()
+      const sample = (x, y) => {
+        const col = Math.floor(x), row = Math.floor(y)
+        const i = row * side.width + col, dx = x - col, dy = y - row
+        const line = j => side.signal[j] * (1 - dx) + side.signal[j + 1] * dx
+        return line(i) * (1 - dy) + line(i + side.width) * dy
+      }
+      let points = 0, raw = 0, aligned = 0
+      for (let y = 4; y < front.height - 4; y += 4) {
+        for (let x = 4; x < front.width - 4; x += 4) {
+          const detail = front.signal[y * front.width + x]
+          if (Math.abs(detail) < 2) continue
+          const u = (x + 0.5) / front.width, v = (y + 0.5) / front.height
+          q.set(2 * u - 1, 2 * v - 1, 0.5, 1).applyMatrix4(project)
+          const rx = (q.x / q.w + 1) * side.width / 2 - 0.5, ry = (q.y / q.w + 1) * side.height / 2 - 0.5
+          if (q.w <= 0 || rx < 1 || ry < 1 || rx >= side.width - 2 || ry >= side.height - 2) continue
+          raw += Math.abs(detail - sample(u * side.width - 0.5, v * side.height - 0.5))
+          aligned += Math.abs(detail - sample(rx, ry))
+          points++
+        }
+      }
+      const reprojection = { points, screenDelta: raw / points, worldDelta: aligned / points }
       for (const elevation of [18, 28, 35, 42, 56]) {
         const pitch = (elevation - 35) * Math.PI / 180
         await position(4, 0, pitch)
@@ -286,14 +357,17 @@ try {
       await position(0, -2.7999, -0.31)
       seams.push({ t: 0, yaw: -2.8, ...compare(left, read(stage.now)) })
       capture('longitude-join')
-      return { frames, seams, influence, poses, images, span, bins, dt, heights, period, light: plates.light }
+      return { frames, seams, influence, reprojection, poses, images, span, bins, dt, heights, period, light: plates.light }
     } finally { target.dispose(); shader.dispose() }
   })
   for (const [name, bytes] of wall.images) await writeFile(resolve(out, name + '.jpg'), Buffer.from(bytes, 'base64'))
   delete wall.images
   Object.assign(report, wall)
+  assert.deepEqual(report.errors, [])
   assert.equal(wall.light, mobile)
   assert.ok(wall.influence.delta > 0.15, 'Detached near-eye texture')
+  const { points, worldDelta, screenDelta } = wall.reprojection
+  assert.ok(points > 100 && worldDelta < 0.5 * screenDelta, 'Billows slipped with the camera')
   assert.ok(wall.frames.every(f => f.white < 0.45 && f.black < 0.01))
   assert.ok(wall.frames.filter(f => !f.mobileCamera).every(f => f.blue > 0.035 && f.blue < 0.85))
   for (const f of wall.frames) {
@@ -314,6 +388,30 @@ try {
   await shot('reduced-sky')
   assert.deepEqual(report.errors, [])
   console.log('PASS', out, report.start, report.frames.length, 'eye frames')
+} catch (error) {
+  report.failure = String(error)
+  if (page && !page.isClosed()) {
+    report.last = await page.evaluate(() => {
+      const api = window.__typhoon
+      if (!api) return { url: location.href }
+      const { values, moving, kit, sound } = api
+      return {
+        url: location.href, mode: values.mode, flight: values.flight, sky: values.sky,
+        ambient: values.ambient, playing: values.playing, waiting: values.wait,
+        volume: moving.volume, observed: kit.storm?.observed, changing: kit.stage.changing,
+        busy: kit.plates.busy, light: kit.plates.light, audio: sound?.report,
+        plates: [...kit.plates.store].map(([id, p]) => ({
+          id, level: p.level, asked: p.asked, tries: p.tries, ready: kit.plates.ready(id),
+          full: kit.plates.ready(id, true), visible: p.mesh.visible,
+          geometry: !!p.mesh.geometry.index, texture: !!p.mesh.material.uniforms.uPicture.value,
+          loadedFraction: p.mesh.material.uniforms.uFresh.value,
+        })),
+      }
+    }).catch(() => null)
+    await page.screenshot({ path: resolve(out, 'failure.jpg'), timeout: 4000 }).catch(() => {})
+  }
+  console.error(report.errors, report.last)
+  throw error
 } finally {
   allowClips(); allowImages()
   await writeFile(resolve(out, 'flight.json'), JSON.stringify(report, null, 2))

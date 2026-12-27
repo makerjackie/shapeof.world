@@ -88,6 +88,33 @@ describe('three stops, one clock on first arrival and one bookmark per return', 
     expect(follow('garage', 'city', garage)).toMatchObject({ step: 'storm', t: '321' })
   })
 
+  it('distinguishes the next stop from a return to an earlier clock', () => {
+    const next = journeyAt('city', city, {})!.links[0]
+    expect(next).toMatchObject({ to: 'garage', revisit: false, time: undefined })
+    const ramp = decodeShareState(next.packed)
+    const back = journeyAt('garage', garage, ramp)!.links[0]
+    expect(back).toMatchObject({ to: 'city', revisit: true, time: '09:00' })
+    const second = journeyAt('city', city, decodeShareState(back.packed))!.links[0]
+    expect(second).toMatchObject({ to: 'garage', revisit: true, time: '05:21' })
+  })
+
+  it('returns to an explicit street orbit without adding camera data to ordinary visits', () => {
+    const pose = { v0: -73.12784, v1: 8.9309, v2: -9.13, v3: -.9183, v4: .72, v5: 8.28, v6: 17 }
+    const ramp = follow('city', 'garage', { ...city, ...pose })
+    expect(ramp.cam).toBeTruthy()
+    const wind = follow('garage', 'eye', garage, ramp)
+    const yard = follow('eye', 'garage', eye, wind)
+    const back = follow('garage', 'city', garage, yard)
+    for (const [key, n] of Object.entries(pose)) expect(Number(back[key])).toBeCloseTo(n, 4)
+    expect(back).not.toHaveProperty('cam')
+    expect(follow('city', 'garage', city)).not.toHaveProperty('cam')
+    for (const cam of ['0_0', '9_0_0_0_0_0_nan', '9999999_1_2_3_4_5_6']) {
+      const safe = follow('garage', 'city', garage, { ...ramp, cam })
+      expect(safe).toMatchObject({ step: 'tide', t: '540', l: '311' })
+      expect(safe).not.toHaveProperty('v0')
+    }
+  })
+
   it('rejects malformed bookmarks and only targets localized, known worlds', () => {
     expect(journeyAt('eye', eye, { yard: '999_1_sump' })).toBeNull()
     expect(journeyAt('eye', eye, { yard: '2_0_//example.com' })).toBeNull()

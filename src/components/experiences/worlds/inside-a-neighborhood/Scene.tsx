@@ -188,7 +188,7 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
     if(j.paused&&idle>.35&&rig.elapsed>1)return
     lastInput=j.inputRevision
     idle+=dt
-    if(projectionDirty||stamp-report>220){
+    if(projectionDirty||rig.rev!==j.revision||stamp-report>220){
       rig.room=measureRoom(root)
       projectionDirty=false;report=stamp
     }
@@ -337,7 +337,7 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
         render(frame,camera)
         return canvas.toDataURL('image/png')
       }finally{
-        // The share sheet pauses the animation, including its next redraw.
+        // Restore the screen composition immediately, even on a paused replay.
         render(frame)
       }
     },

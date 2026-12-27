@@ -11,10 +11,13 @@ export function crestSheet(parent: T.Object3D) {
   const positions:number[] = [], uv:number[] = [], index:number[] = []
   for (let i=0; i<=92; i++) {
     const s = Math.min(37.57, i*.5-8.25)
-    const width = 3.39 + Math.max(0, Math.min(1, (-s-2.15)/3.4))*6.28
+    const spread = Math.max(0, Math.min(1, (-s-1.45)/5.1))
+    const width = 3.39 + spread*spread*(3-2*spread)*4.4
     for (const side of [-1,1]) {
       positions.push(x+side*width, rampY(s)+.058, z-s)
-      uv.push(side,s)
+      // Interpolate physical metres, then divide by width per fragment.
+      // Interpolating a normalized u here makes zigzags in the fan.
+      uv.push(side*width,s)
     }
     if (i>0) {
       const a=2*i
@@ -28,32 +31,45 @@ export function crestSheet(parent: T.Object3D) {
   const uniforms = {seconds:{value:0}, discharge:{value:0}, pond:{value:0}}
   const material = new T.ShaderMaterial({
     transparent:true, depthWrite:false, toneMapped:false, uniforms,
-    vertexShader:`varying vec2 channel;
+    vertexShader:`varying vec3 channel;
       uniform float pond;
       void main(){
-        channel=uv;
+        channel=vec3(uv,abs(uv.x));
         vec3 p=position;
         p.y+=pond*(1.-smoothstep(-2.2,.65,uv.y));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
-    fragmentShader:`varying vec2 channel;
+    fragmentShader:`varying vec3 channel;
       uniform float seconds, discharge;
+      // Smooth deterministic noise in metres. Long streaks split and rejoin
+      // small eddies, instead of repeating equally spaced parallel bands.
+      float grain(vec2 cell){
+        vec2 p=fract(cell*vec2(.341513,.113473)+vec2(.317,.693));
+        return fract(73.9*(p.x*p.x+p.y)*(p.y*p.y+p.x));
+      }
+      float current(vec2 at){
+        vec2 grid=floor(at), t=fract(at);
+        t=t*t*(3.-2.*t);
+        return mix(mix(grain(grid),grain(grid+vec2(1.,0.)),t.x),
+                   mix(grain(grid+vec2(0.,1.)),grain(grid+vec2(1.)),t.x),t.y);
+      }
       void main(){
-        float x=channel.x, s=channel.y;
-        float run=smoothstep(-2.,3.,s);
-        float phase=s-seconds*(.8+1.85*discharge);
-        float edge=abs(x)+.025*sin(phase*3.+sin(x*21.));
-        float extent=1.-smoothstep(.84,.99,edge);
+        float x=channel.x/channel.z, s=channel.y;
+        float run=smoothstep(-1.6,3.7,s);
+        float phase=s-seconds*(1.15+1.4*discharge);
+        float swell=current(vec2(x*5.,phase*1.2));
+        float edge=abs(x)+.078*(swell-.5);
+        float extent=1.-smoothstep(.79,1.,edge);
         extent*=smoothstep(-8.25,-6.1,s+.28*sin(13.*x));
-        float wave=sin(phase*3.7+x*6.2+sin(8.*x-1.9*phase));
-        float band=sin(47.*x+1.1*sin(11.*x+.8*phase)+.5*wave);
-        float high=smoothstep(.58,.98,band)*(.42+.58*wave*wave);
-        float eddy=smoothstep(.45,.99,wave)*(.53+.47*sin(x*24.-phase));
-        float breaking=1.-smoothstep(.02,.56,abs(s-.22-.16*sin(x*12.+phase)));
-        float froth=high*run*.52+eddy*.38+breaking*(.36+.34*high);
-        vec3 tint=mix(vec3(.018,.28,.41),vec3(.04,.58,.74),.5+.23*band+.26*wave);
-        vec3 color=mix(tint,vec3(.74,.97,1.),min(1.,froth));
-        float alpha=extent*(.36+.31*run+.26*froth)*sqrt(discharge);
+        float strand=current(vec2(x*26.+1.8*swell,phase*1.45));
+        float ripple=current(vec2(x*51.+2.*strand,(phase+.62*seconds)*4.5));
+        float white=smoothstep(.57,.88,strand*.65+.35*ripple);
+        float grate=min(abs(s-.22),37.57-s);
+        float breaking=1.-smoothstep(.02,.54,grate+.3*(ripple-.5));
+        float froth=white*(.24+.63*run)+breaking*(.12+.47*ripple);
+        vec3 tint=mix(vec3(.012,.185,.28),vec3(.06,.56,.72),.62*swell+.38*strand);
+        vec3 color=mix(tint,vec3(.8,.96,1.),min(1.,froth));
+        float alpha=extent*(.31+.15*run+.18*swell+.3*froth)*sqrt(discharge);
         gl_FragColor=vec4(color,alpha);
         #include <colorspace_fragment>
       }`,
@@ -70,4 +86,22 @@ export function crestSheet(parent: T.Object3D) {
     uniforms.seconds.value = v.time
     uniforms.discharge.value = Math.min(1,flow/55)
   }
+}
+
+// A small procedural shore fades into the floor at B1. The visible contour
+// is schematic. The depth readout always uses the model's storage areas.
+export function poolMask() {
+  const side=64, rgba=new Uint8Array(side*side*4)
+  for(let j=0;j<side;j++)for(let i=0;i<side;i++){
+    const x=(i+.5)*2/side-1, y=(j+.5)*2/side-1
+    const ripple=Math.sin(9*x+6*y)+.41*Math.sin(23*y-29*x)
+    const rim=x**4+y**4+.09*ripple
+    const k=(i+j*side)*4
+    rgba[k]=rgba[k+1]=rgba[k+2]=Math.round(226+18*ripple)
+    rgba[k+3]=Math.round(255*Math.min(1,Math.max(0,(.87-rim)*2.3)))
+  }
+  const map=new T.DataTexture(rgba,side,side)
+  map.magFilter=map.minFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
 }

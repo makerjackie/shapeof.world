@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Run in the repo root with its Vite dev server at 127.0.0.1:47102.
-// QA_DIR=/tmp/typhoon node src/components/experiences/worlds/typhoon-eye/tools/check-typhoon.mjs [--mobile] [--baseline]
+// QA_DIR=/tmp/typhoon node src/components/experiences/worlds/typhoon-eye/tools/check-typhoon.mjs [--mobile] [--baseline] [--live]
 // Measure actual WebGL textures. No debug shader or pixel reads ship to visitors.
 import { createRequire } from 'node:module'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -12,7 +12,8 @@ const { chromium } = createRequire(resolve('package.json'))('playwright')
 const origin = 'http://127.0.0.1:47102'
 const baseline = process.argv.includes('--baseline')
 const mobile = process.argv.includes('--mobile')
-const out = resolve(process.env.QA_DIR || '.local/qa', mobile ? 'clouds-mobile' : 'clouds-desktop')
+const live = process.argv.includes('--live')
+const out = resolve(process.env.QA_DIR || '.local/qa', (live ? 'clouds-live-' : 'clouds-') + (mobile ? 'mobile' : 'desktop'))
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({ channel: 'chromium', headless: true })
 const errors = []
@@ -46,7 +47,7 @@ try {
   // Hold the camera still. Reuse the compiled scene's texture bindings, not a
   // reference image or model.ts. Sample the actual values used by density()
   // and outline(), before opaque anvils can hide the lower clouds.
-  const report = await page.evaluate(async () => {
+  const report = await page.evaluate(async live => {
     const { kit, values, drag, moving } = window.__typhoon
     const engine = kit.storm
     const { gl, passes, uniforms } = engine
@@ -71,7 +72,7 @@ try {
         + 'float a = 6.283185307*vUv.x; float body, h, top, wet;\n'
         + 'vec3 xyz = vec3(r*cos(a),sqrt(up*up-r*r)-R,r*sin(a));\n'
         + 'float d = density(xyz,1.5,1,body,h,top,wet);\n'
-        + 'outColor = vec4(probedCell.a,probedCell.r,probedWeather.b,probedWeather.a); }',
+        + 'outColor = vec4(probedCell.a,d,probedWeather.b,probedWeather.a); }',
       depthWrite: false, depthTest: false,
     })
     const target = new engine.picture.constructor(bins, rings.length, { depthBuffer: false })
@@ -85,7 +86,7 @@ try {
     const checks = []
     // Backtracing takes a positive angle. A feature east of the centre must
     // move north, towards smaller angles on this east/south grid.
-    function track(a, b, row, channel) {
+    function track(a, b, row, channel, interval = dt) {
       const left = new Float32Array(bins), right = new Float32Array(bins)
       let al = 0, ar = 0
       for (let i = 0; i < bins; i++) {
@@ -111,11 +112,22 @@ try {
       }
       const l = corr(shift - 1), r = corr(shift + 1)
       const offset = 0.5 * (l - r) / (l + r - 2 * peak || 1)
-      return { radPerSecond: +((shift + offset) * tau / bins / dt).toFixed(5), correlation: +peak.toFixed(4) }
+      return { radPerSecond: +((shift + offset) * tau / bins / interval).toFixed(5), correlation: +peak.toFixed(4) }
+    }
+    // The same motion field exists in clear air and under solid overcast.
+    // Report cloud-water displacement separately where the post-erosion
+    // density has enough structure to track a feature, including near gaps.
+    function cloud(a, b, row, interval = dt) {
+      let count = 0
+      for (let i = 0; i < bins; i++) count += a[4 * (row * bins + i) + 1] > 8
+      return {
+        coverage: +(count / bins).toFixed(4),
+        motion: count >= 16 ? track(a, b, row, 1, interval) : null,
+      }
     }
     let camera
     window.__film = frame => { camera = frame.camera }
-    values.playing = false; values.ambient = false
+    if (!live) { values.playing = false; values.ambient = false }
     const moveTo = async (seconds, yaw = 0) => {
       moving.clock = seconds
       moving.still = 0
@@ -130,6 +142,9 @@ try {
     }
     const texture = async (seconds, yaw) => {
       await moveTo(seconds, yaw)
+      return readTexture()
+    }
+    const readTexture = () => {
       const buffer = new Uint8Array(4 * bins * rings.length)
       engine.draw(shader, target)
       gl.readRenderTargetPixels(target, 0, 0, bins, rings.length, buffer)
@@ -163,6 +178,73 @@ try {
       }
     }
     try {
+      if (live) {
+        // No seeks, pauses, time multiplier or manual clock changes. A skipped
+        // cloud submission is distinct from a skipped browser animation frame.
+        if (!values.ambient) throw new Error('Clouds are paused')
+        for (let i = 0; !camera && i < 10; i++) await next()
+        if (!camera) throw new Error('No live camera')
+        const profile = [], initial = geometry()
+        const run = async turn => {
+          const began = performance.now(), start = engine.clock
+          const raf = [], draws = [], memory = []
+          let prev = began, prevDraw = began, last = start, due = 0, pair = null, number = 0
+          const mark = tag => memory.push({
+            tag, elapsed: +(0.001 * (performance.now() - began)).toFixed(3), simulated: +(engine.clock - start).toFixed(3),
+            heapBytes: performance.memory?.usedJSHeapSize ?? null, ...gl.info.memory,
+            budget: engine.budget, dpr: gl.getPixelRatio(),
+          })
+          mark('start')
+          for (;;) {
+            await next()
+            const now = performance.now(), elapsed = (now - began) / 1000
+            const t = engine.clock - start
+            if (elapsed > 480 || now - prevDraw > 10_000) throw new Error('Live cloud clock stalled at ' + t)
+            raf.push(now - prev); prev = now
+            if (turn) {
+              drag.yaw = 1.4 * Math.sin(0.14 * t)
+              drag.pitch = -0.25 + 0.25 * Math.cos(0.19 * t)
+            } else if (geometry().some((v, i) => v !== initial[i])) throw new Error('Fixed camera drifted')
+            if (engine.clock === last) continue
+            draws.push(now - prevDraw); prevDraw = now; last = engine.clock
+            if (!pair && t >= due) {
+              const label = number % 5 === 0 || t >= 78 ? (turn ? 'moving-' : 'fixed-') + number : ''
+              pair = { t, elapsed, yaw: drag.yaw, before: geometry(), a: readTexture() }
+              picture(t, label)
+              if (label) mark(label)
+              number++
+            } else if (pair && t - pair.t >= 0.8) {
+              const interval = t - pair.t, b = readTexture(), a = pair.a
+              const item = { t: pair.t, elapsed: pair.elapsed, dt: interval }
+              if (turn) {
+                const before = pair.before
+                checks.push({ ...item, yaw: pair.yaw, moved: geometry().some((v, i) => v !== before[i]),
+                  cells: rings.map((_, i) => track(a, b, i, 0, interval)), clouds: rings.map((_, i) => cloud(a, b, i, interval)) })
+              } else {
+                samples.push({ ...item, layers: rings.map(([radius, height], i) => ({
+                  radius, height, cell: track(a, b, i, 0, interval), cloud: cloud(a, b, i, interval),
+                  atlas: track(a, b, i, height >= 14 || radius === 14 ? 3 : 2, interval),
+                })) })
+              }
+              if (pair.t >= 78) break
+              due = pair.t + 3; pair = null
+            }
+          }
+          mark('end')
+          const times = list => {
+            list.sort((a, b) => a - b)
+            const value = p => +list[Math.floor(p * (list.length - 1))].toFixed(2)
+            return { count: list.length, medianMs: value(0.5), p95Ms: value(0.95), maxMs: value(1) }
+          }
+          profile.push({
+            view: turn ? 'moving' : 'fixed', elapsed: memory.at(-1).elapsed, simulated: memory.at(-1).simulated,
+            raf: times(raf), cloudDraw: times(draws), memory,
+          })
+        }
+        await run(false)
+        await run(true)
+        return { samples, joins, frames, images, profile, moving: checks, budget: engine.budget, steps: engine.steps, light: engine.light, bins }
+      }
       await moveTo(0)
       const fixedCamera = geometry()
       const wallPeriod = tau / 0.136, farPeriod = tau / 0.011
@@ -175,7 +257,7 @@ try {
         const b = await texture(t + dt)
         samples.push({
           t, layers: rings.map(([radius, height], i) => ({
-            radius, height, cell: track(a, b, i, 0),
+            radius, height, cell: track(a, b, i, 0), cloud: cloud(a, b, i),
             atlas: track(a, b, i, height >= 14 || radius === 14 ? 3 : 2),
           })),
         })
@@ -194,14 +276,14 @@ try {
         const a = await texture(t, angle), before = geometry()
         const b = await texture(t + dt, angle + 0.22 * (i % 2 ? 1 : -1))
         picture(t + dt, i % 8 === 0 ? 'moving-' + i : '')
-        checks.push({ t, yaw: angle, moved: geometry().some((n, j) => n !== before[j]), cells: rings.map((_, j) => track(a, b, j, 0)) })
+        checks.push({ t, yaw: angle, moved: geometry().some((n, j) => n !== before[j]), cells: rings.map((_, j) => track(a, b, j, 0)), clouds: rings.map((_, j) => cloud(a, b, j)) })
       }
       return { samples, joins, frames, images, span, moving: checks, budget: engine.budget, steps: engine.steps, light: engine.light, dt, bins, wallPeriod, farPeriod }
     } finally {
       delete window.__film
       shader.dispose(); target.dispose()
     }
-  })
+  }, live)
   for (const [name, bytes] of report.images) await writeFile(resolve(out, name + '.jpg'), Buffer.from(bytes, 'base64'))
   delete report.images
   const stats = report.samples[0].layers.map(({ radius, height }, i) => {
@@ -212,18 +294,23 @@ try {
     const fixedRates = rates(fixed), movingRates = rates(moved)
     const cells = fixed.concat(moved), all = rates(cells)
     const atlas = rates(layers.map(l => l.atlas))
+    const clouds = layers.map(l => l.cloud).concat(report.moving.map(s => s.clouds[i]))
+    const water = rates(clouds.map(s => s.motion).filter(m => m && m.correlation >= 0.75))
+    const coverage = clouds.reduce((sum, s) => sum + s.coverage, 0) / clouds.length
     const turns = (r, samples) => +(r * (samples.at(-1).t - samples[0].t) / (2 * Math.PI)).toFixed(3)
     return {
       radius, height, min: all[0], median: median(fixedRates), max: all.at(-1), moving: median(movingRates),
       fixedTurns: turns(fixedRates[0], report.samples), movingTurns: turns(movingRates[0], report.moving),
       minCorr: Math.min(...cells.map(c => c?.correlation || 0)), medianAtlas: median(atlas),
+      cloudFraction: +coverage.toFixed(4), cloudPairs: water.length, cloudVelocity: median(water) ?? null,
     }
   })
   console.table(stats)
-  console.table(report.joins)
+  if (live) console.log(JSON.stringify(report.profile))
+  else console.table(report.joins)
   const failures = []
   for (const s of stats) {
-    if (s.fixedTurns < 1 || s.movingTurns < 1) failures.push('Incomplete turn at ' + s.radius + ' km, height ' + s.height)
+    if ((!live || s.radius === 14) && (s.fixedTurns < 1 || s.movingTurns < 1)) failures.push('Incomplete turn at ' + s.radius + ' km, height ' + s.height)
     if (Math.abs(s.moving / s.median - 1) > 0.04) failures.push('Camera-dependent velocity')
     if (s.min <= 0 || s.minCorr < 0.78 || s.max > 1.22 * s.min) failures.push('Stalled, reversed or discontinuous cells at ' + s.radius + ' km, height ' + s.height)
     if (!(s.medianAtlas > 0 && Math.abs(s.medianAtlas / s.median - 1) < 0.07)) failures.push('Atlas and cell velocity disagree')
@@ -240,7 +327,7 @@ try {
   if (report.frames.some(f => f.black > 0.8 || f.white > 0.5)) failures.push('Black/white frame')
   if (!report.moving.every(s => s.moved)) failures.push('Camera did not move')
   if (report.light !== mobile) failures.push('Unexpected quality branch')
-  await writeFile(resolve(out, 'samples.json'), JSON.stringify({ baseline, mobile, stats, failures, errors, ...report }, null, 2))
+  await writeFile(resolve(out, 'samples.json'), JSON.stringify({ baseline, mobile, live, stats, failures, errors, ...report }, null, 2))
   console.log(JSON.stringify({ out, frames: report.frames.length, pairs: report.samples.length, failures, errors }))
   assert.deepEqual(errors, [])
   if (!baseline) assert.deepEqual(failures, [])

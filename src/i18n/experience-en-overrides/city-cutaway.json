@@ -71,8 +71,8 @@
   "暴雨实验 · 时间 ×30": "STORM MODEL · 30×",
   "让落叶堆回去": "Block it again",
   "强降雨 · 时间 ×30": "HEAVY RAIN · 30×",
-  "对比低潮": "Compare low tide",
-  "对比高潮": "Compare high tide",
+  "对比低潮": "View low tide",
+  "对比高潮": "View high tide",
   "雨停了，城市还在忙": "The city works on",
   "路上看得见的这滩水，连着地下的管道、泵站的电和车站的入口。": "One puddle connects buried pipes, the power behind a pump and the entrance to a station.",
   "潮湾 · 雨后": "TIDEWATER BAY · AFTER RAIN",
@@ -174,7 +174,7 @@
   "清走落叶，看入口流量和路面水深，哪个先变？": "Clear the leaves. Which changes first, flow into the drain or water depth?",
   "清走落叶": "Clear the leaves",
   "入口通了，水还得有地方去。下一步，追到河边。": "The grate is clear. Where can the water go? Follow it to the river.",
-  "同一场雨，高潮压住了排口。只改潮位，再看路面。": "Same rain. High tide slows the outlet. Change just the tide and check the street.",
+  "同一场雨，高潮压住了排口。只改潮位，再看路面。": "Same rain. High tide slows drainage. Lower it and check the street.",
   "外排先加快。路面要退水，流入雨水口的水还得超过新增径流。": "The outlet responds first. Street water falls when the drain takes in more than the new runoff.",
   "教学暴雨 · 4,320 m² · 时间 ×30": "STORM MODEL · 4,320 m² · 30×",
   "自由调雨 · 时间 ×30": "FREE RAINFALL · 30×",
@@ -214,5 +214,6 @@
   "B 组约在 {time} 蓄到 8 m³，泵才会启动。": "The pump in B starts when the sump reaches 8 m³, around {time}.",
   "B 组约在 {time} 启泵，此刻比 A 组浅 {depth} mm。": "B starts pumping around {time}. Its water is now {depth} mm shallower.",
   "清障组比堵塞组浅 {depth} mm。": "With the grate clear, water is {depth} mm shallower.",
-  "清理雨水口": "Clear this drain"
+  "清理雨水口": "Clear this drain",
+  "雨水口还被落叶挡着": "Leaves still block the drain"
 }

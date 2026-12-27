@@ -126,6 +126,7 @@ export class StormRenderer {
   /** The satellite field is one dated observation. Until it arrives we
    * generate the atlas procedurally and label it as an illustration. */
   get observed() { return Boolean(this.uniforms.uStorm.value) }
+  get mapped() { return this.observed && this.weatherWind >= 0 }
 
   requestMaps(wide: boolean) {
     const now = performance.now()
@@ -150,13 +151,17 @@ export class StormRenderer {
       texture.minFilter = name === 'storm' ? LinearFilter : LinearMipmapLinearFilter
       texture.generateMipmaps = name !== 'storm'
       texture.needsUpdate = true
-      try { this.gl.initTexture(texture) } finally { image.close() }
+      try { this.gl.initTexture(texture) } catch (error) {
+        texture.dispose()
+        throw error
+      } finally { image.close() }
       this.uniforms[maps[name]].value = texture
       if (name === 'storm' || name === 'relief') {
         this.uniforms.uSources.value[name === 'storm' ? 'x' : 'y'] = 1
         this.weatherWind = -1
         this.forget()
       }
+      this.stillFrames = 0
       this.revision++
     } catch {
       // The other layers, the probe and the flight keep working offline.

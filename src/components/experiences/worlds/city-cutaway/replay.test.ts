@@ -1,9 +1,12 @@
+import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { rainAt, STORM_SECONDS } from '~/lib/storm-to-garage/rain'
-import { canClear, compareAtCursor, Director, observe, seekStorm, start, timed, visitStep } from './director'
+import { canClear, compareAtCursor, Director, grateBlocked, observe, seekStorm, start, timed, visitStep } from './director'
 import { advance, catchment as c, depth, initialDrainage, poolVolume, pumpPower, rainRate } from './model'
+import { pointsFor } from './points'
 import { compareStorm, measurement, timeLabel } from './replay'
+import { aim } from './view'
 import { describe as snapshot, restore } from './share'
 import { pausedFinding } from './story'
 
@@ -99,6 +102,21 @@ describe('storm transport and bookmarks', () => {
     expect(canClear(compareAtCursor(compareAtCursor(p)))).toBe(false)
   })
 
+  it('keeps a 40 px touch target clear of the plot on a short portrait phone', () => {
+    const street = restore({ step: 'storm', t: '120' })
+    const tide = restore({ step: 'tide', t: '540', c: '120', l: '300' })
+    const camera = new PerspectiveCamera(32, 1, .035, 1000)
+    for (const p of [street, tide, compareAtCursor(tide), observe(street, 'metro')]) {
+      const director = new Director(p, true)
+      const { f } = director.tick(p, 0, true)
+      aim(camera, director.view, 320, 568, f.replay, f.tide)
+      const point = new Vector3(...pointsFor(p)[0][2]).project(camera)
+      const y = (1 - point.y) * 568 / 2
+      expect(y - 20).toBeGreaterThan(200)
+      expect(y + 20).toBeLessThan(258)
+    }
+  })
+
   it('keeps the same recorded water through a watchpoint, chapter change and return', () => {
     const first = restore({ step: 'storm' })
     expect(first.running).toBe(true)
@@ -121,6 +139,21 @@ describe('storm transport and bookmarks', () => {
     const again = visitStep('tide', back)
     expect(again.replay!.second).toBe(540)
     expect(measurement(again.replay!, again.acted)).toEqual(water)
+  })
+
+  it('restores the selected run and watchpoint after the final step or a tour detour', () => {
+    const tide = restore({ step: 'tide', t: '540', c: '120', l: '300', gate: '1' })
+    const lastStep = visitStep('return', { ...tide, running: true })
+    expect(lastStep.replay).toBeUndefined()
+    const back = visitStep('tide', visitStep('slice', lastStep))
+    expect(back).toMatchObject({ running: false, gate: true, acted: false })
+    expect(back.replay).toEqual(tide.replay)
+    expect(grateBlocked(seekStorm(back, 119))).toBe(true)
+    expect(grateBlocked(seekStorm(back, 120))).toBe(false)
+    const active = compareAtCursor(back)
+    const fromEnd = visitStep('tide', visitStep('return', active))
+    expect(fromEnd.acted).toBe(true)
+    expect(measurement(fromEnd.replay!, true)).toEqual(measurement(active.replay!, true))
   })
 
   it('preserves zero-second actions, an inactive B run and an early cursor on a replay', () => {

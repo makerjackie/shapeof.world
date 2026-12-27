@@ -7,10 +7,30 @@ import { Choice, Group, pct, seconds, type UI, type Words } from './common'
 
 const surfaceName = (soil: Surface, {t}: Words) => soil ? t('透水','Porous') : t('低渗','Dense')
 
+function reading(spot: Spot, soil: Surface, elapsed: number) {
+  const sample = gardenAt(soil,elapsed)
+  const depth = spot==='site' ? streetDepth(sample.rain) : bayDepth(sample.rain)
+  const level = spot==='sump' ? pct(sample.rain.sump/SUMP_L) : depth.toFixed(1)+' mm'
+  const rate = spot==='site' ? sample.overLps : spot==='ramp' ? sample.rampLps : sample.pumpLps
+  return {level, flow:rate.toFixed(1)+' L/s'}
+}
+
 export function trialSummary({j, l}: UI) {
-  const {t} = l
-  return surfaceName(j.trial!.soil, l) + ' · ' + seconds(j.d.rain.duration)
-    + t(' 坡底积水 ', ' · Ramp depth ') + bayDepth(j.d.rain).toFixed(1) + ' mm'
+  const {soil, spot} = j.trial!
+  const {level,flow} = labels(spot,l)
+  const value = reading(spot,soil,j.d.rain.duration)
+  return [surfaceName(soil,l), seconds(j.d.rain.duration), level+' '+value.level, flow+' '+value.flow].join(' · ')
+}
+
+function afterRain({j,l:{t}}: UI) {
+  const {soil, spot} = j.trial!
+  const sample = gardenAt(soil,STORM_SECONDS)
+  if (spot==='sump') return sample.pumpLps>0
+    ? t('雨停了，泵还在排出集水坑里的存水。','The rain has stopped. The pumps are still draining the sump.')
+    : t('雨停时，集水坑里的泵处于停机状态。','The rain has stopped. The sump pumps are off.')
+  return sample.overLps>0
+    ? t('雨停了，路面积水还在漫过坡顶。换种园地再看。','The rain has stopped. Road water is still spilling onto the ramp.')
+    : t('雨停了，没有路面积水漫过坡顶。换种园地再看。','The rain has stopped. No road water is spilling onto the ramp.')
 }
 
 function labels(spot: Spot, {t}: Words) {
@@ -23,13 +43,13 @@ function labels(spot: Spot, {t}: Words) {
   if (spot === 'ramp') return {
     title:t('车库会进水吗？', 'Will the ramp flood?'),
     text:t('两处各自汇水。小区路面积水超过 ' + CREST_MM + ' mm 才会漫过坡顶。',
-      'Same rain, separate basins. Above ' + CREST_MM + ' mm, road water spills onto the ramp.'),
+      'Same rain, separate basins. Road water spills when deeper than ' + CREST_MM + ' mm.'),
     level:t('坡底积水','Ramp depth'), flow:t('流入坡道','Ramp inflow'),
   }
   return {
     title:t('双泵跟得上吗？', 'Can two pumps cope?'),
     text:t('集水坑到 53% 开泵，超过 75% 加开一台。退到 14% 时停泵。',
-      'One pump starts at 53% full. A second helps above 75%. Both stop at 14%.'),
+      'One pump at 53%, two above 75%. Both stop at 14%.'),
     level:t('集水坑','Sump full'), flow:t('泵排量','Pumped'),
   }
 }
@@ -44,18 +64,15 @@ function Comparison({j,l}: UI) {
       {spots.map(k=><Choice key={k} pressed={spot===k} onClick={()=>j.setTrial({spot:k})}>{names[k]}</Choice>)}
     </Group>
     <div className="nh-rain-head" aria-hidden="true">
-      <span>{t('园地留雨','Rain held')}</span><span>{level}</span><span>{flow}</span>
+      <span>{t('园地留雨','Garden holds')}</span><span>{level}</span><span>{flow}</span>
     </div>
     <div role="group" aria-label={t('只换园地渗透性。百分比表示园地留住的本地降雨。','Change garden permeability. Percentages show the share of rain held on the garden.')}>
       {([0,1] as const).map(k=>{
-        const sample=gardenAt(k,j.d.rain.duration)
-        const depth=spot==='site'?streetDepth(sample.rain):bayDepth(sample.rain)
-        const reading=spot==='sump'?pct(sample.rain.sump/SUMP_L):depth.toFixed(1)+' mm'
-        const rate=spot==='site'?sample.overLps:spot==='ramp'?sample.rampLps:sample.pumpLps
+        const value=reading(spot,k,j.d.rain.duration)
         return <Choice key={k} pressed={soil===k} onClick={()=>j.setTrial({soil:k})}>
           <span>{surfaceName(k,l)} <b>{gardenRetention(k)}%</b></span>
-          <span><span className="nh-voice">{level} </span>{reading}</span>
-          <span><span className="nh-voice">{flow} </span>{rate.toFixed(1)} L/s</span>
+          <span><span className="nh-voice">{level} </span>{value.level}</span>
+          <span><span className="nh-voice">{flow} </span>{value.flow}</span>
         </Choice>
       })}
     </div>
@@ -69,7 +86,7 @@ export function GardenReplay({j, l, links, toggleSound}: UI & { links:ReactNode;
   return <>
     <WorldTitle className="nh-rain-title"
       kicker={t('教学模型 · 街区 4,320 m² / 小区 18,480 m²','Model · Street 4,320 m² / Site 18,480 m²')}
-      title={title} text={text} more={<Comparison j={j} l={l}/>}>
+      title={title} text={elapsed===STORM_SECONDS ? afterRain({j,l}) : text} more={<Comparison j={j} l={l}/>}>
       <Action outline onClick={()=>j.setTrial({t:480})}>{t('看雨峰','Peak rain')}</Action>
       {links}
     </WorldTitle>

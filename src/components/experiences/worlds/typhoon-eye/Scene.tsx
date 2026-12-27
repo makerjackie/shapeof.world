@@ -411,9 +411,9 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     gl.render(scene, camera)
     gl.autoClear = before
     if (drewStorm) made.storm?.presented()
-    if (volume && !stage.changing && made.storm && moving.observed !== made.storm.observed) {
-      moving.observed = made.storm.observed
-      onAtlas(moving.observed)
+    if (volume && !stage.changing && made.storm?.mapped && !moving.observed) {
+      moving.observed = true
+      onAtlas(true)
     }
   }, 1)
 

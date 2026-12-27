@@ -42,13 +42,29 @@ function second(value: string): boolean {
   return /^\d{1,3}$/.test(value) && Number(value) <= STORM_SECONDS
 }
 
-function readCity(value: string): ShareState | undefined {
+// Only a deliberately moved city camera adds a field. Four decimal places
+// preserve the orbit more precisely than a screen pixel. Seven bounded
+// integers fit in a single share value even when all are negative.
+function roadCamera(state: ShareState) {
+  const pose = Array.from({ length: 7 }, (_, i) => state['v' + i])
+  if (!pose.every(v => typeof v === 'number' && Math.abs(v) <= 500)) return
+  return pose.map(v => Math.round(Number(v) * 10000)).join('_')
+}
+
+function readCity(value: string, cam?: string): ShareState | undefined {
   const match = /^(storm|tide)_(\d{1,3})_([01])_(here|gate|away)_(-|\d{1,3})_(-|\d{1,3})$/.exec(value)
   if (!match) return
   const [, step, t, act, view, c, l] = match
   if (!second(t) || (c !== '-' && !second(c)) || (l !== '-' && !second(l))) return
+  const pose: ShareState = {}
+  if (cam && /^-?\d{1,7}(?:_-?\d{1,7}){6}$/.test(cam)) {
+    const values = cam.split('_').map(v => Number(v) / 10000)
+    if (values.every(v => Math.abs(v) <= 500)) {
+      values.forEach((v, i) => { pose['v' + i] = v })
+    }
+  }
   return {
-    step, t: Number(t), ...(act === '1' && { act: true }),
+    ...pose, step, t: Number(t), ...(act === '1' && { act: true }),
     ...(view !== 'here' && { [view]: true }),
     ...(c !== '-' && { c: Number(c) }), ...(l !== '-' && { l: Number(l) }),
   }
@@ -86,7 +102,7 @@ const neighbors: Record<Stop, Stop[]> = {
 export function journeyAt(stop: Stop, current: ShareState | null, incoming: Incoming) {
   if (!current) return null
   const saved: Partial<Record<Stop, ShareState>> = {
-    city: readCity(incoming.road ?? ''),
+    city: readCity(incoming.road ?? '', incoming.cam),
     garage: readGarage(incoming.yard ?? ''),
     eye: readEye(incoming.sky ?? ''),
   }
@@ -97,7 +113,12 @@ export function journeyAt(stop: Stop, current: ShareState | null, incoming: Inco
     const state = { ...saved[place] }
     for (const other of ['city', 'garage', 'eye'] as const) {
       const memory = saved[other]
-      if (other !== place && memory) state[slot[other]] = bookmark(other, memory)
+      if (other === place || !memory) continue
+      state[slot[other]] = bookmark(other, memory)
+      if (other === 'city') {
+        const cam = roadCamera(memory)
+        if (cam) state.cam = cam
+      }
     }
     return state
   }
@@ -113,7 +134,8 @@ export function journeyAt(stop: Stop, current: ShareState | null, incoming: Inco
     const time = typeof previous === 'number' && previous !== current.t
       ? [Math.floor(previous / 60), previous % 60].map(n => String(n).padStart(2, '0')).join(':')
       : undefined
-    return { to, time, packed: encodeShareState({ ...(saved[to] ? {} : initial), ...visit(to) }) }
+    const revisit = !!saved[to]
+    return { to, revisit, time, packed: encodeShareState({ ...(revisit ? {} : initial), ...visit(to) }) }
   })
   return { state, links }
 }

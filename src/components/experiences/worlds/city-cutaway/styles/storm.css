@@ -86,6 +86,7 @@
   .wk .city-comparison table { line-height: 1.38; }
   .wk .city-lines svg { height: 50px; }
   .wk:has(.city-comparison) .wk-transport output { font-size: 12px; }
+  .wk:has(.city-comparison) .wk-tools { background: #0611208f; border-radius: 24px; }
   .wk:has(.city-scene):has(.wk-transport) .wk-card { max-height: 32cqh; }
 }
 @container (max-width: 380px) or ((min-width: 721px) and (max-width: 840px)) {
@@ -101,6 +102,10 @@
   .wk .city-comparison table { font-size: 12px; line-height: 1.24; }
   .wk .city-comparison .wk-tabs button { height: 30px; }
   .wk .city-lines svg { height: 33px; }
+}
+@container (max-height: 590px) and (min-height: 511px) and (max-width: 520px) {
+  .wk:has(.city-comparison) .wk-title h2 { font-size: 18px; }
+  .wk:has(.city-comparison) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.32; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.city-scene) .city-comparison {

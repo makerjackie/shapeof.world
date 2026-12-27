@@ -12,7 +12,7 @@ import { useStormEntry, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import {
-  actionReached, canClear, compareAtCursor, experiment, observe, seekStorm, start, timed, visitStep,
+  actionReached, canClear, compareAtCursor, experiment, grateBlocked, observe, seekStorm, start, timed, visitStep,
   watchpoint, waterAtStart, type Guide, type Watchpoint,
 } from './director'
 import { measurement, timeLabel } from './replay'
@@ -48,7 +48,8 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   const site=story[step]
   const storm=experiment(step)
   const reached=actionReached(p)
-  const title=!reached?site.title:step==='return'?'一条街，连着整座城':
+  const title=step==='tide' && grateBlocked(p)?'雨水口还被落叶挡着':
+    !reached?site.title:step==='return'?'一条街，连着整座城':
     step==='storm'?'清走落叶之后':step==='tide'?'潮水退了，积水呢？':site.title
   const ended=replay?.second===STORM_SECONDS
   const action=replay && ended && !replay.changed?(step==='storm'?'重放并清障':'重放并退潮'):

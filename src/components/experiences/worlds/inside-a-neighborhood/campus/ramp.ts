@@ -3,7 +3,7 @@ import { bake, box, group, mat, mesh, pipe, rod, type Ink } from '../kit'
 import { B1,hub,type Frame,type P } from '../plan'
 import { arrow, chalk, glow, honey, ink, limit, plate, sea, steel, stencil, surface, type Holder } from './drawing'
 import { carPose, ramps, rampY, run } from './drive'
-import { crestSheet } from './crest-sheet'
+import { crestSheet, poolMask } from './crest-sheet'
 
 type Ramp = (typeof ramps)[number]
 const road=0x666f73, sand=0xd8ccb7
@@ -242,6 +242,7 @@ export function rampsAndPit(base:Holder,surfaceRoot:Holder) {
     state.emissiveIntensity=(v.pumpLps??0)>10?3.2:v.pumping?2.1:0
     const height=Math.max(0,v.flood)
     flood.visible=height>.0001
+    if(flood.visible&&!water.map){water.map=poolMask();water.needsUpdate=true}
     flood.position.y=B1+.032+height
     const size=limit(.12+Math.sqrt(height*61))
     flood.scale.set(11*size,10*size,1)
