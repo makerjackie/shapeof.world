@@ -9,6 +9,9 @@ const locales = process.env.QA_LANG ? [process.env.QA_LANG] : ['zh','en']
 const states = {
   opening:'step:snow',
   first:'step:snow,a:n1,x:-0.32,age:1.32,hold:1',
+  manual:'step:snow,a:n1x12,age:1.32,hold:1',
+  calcium:'step:snow,a:n1x8~c1x12,feed:calcium,age:1.32,hold:1',
+  tinyDelta:'step:snow,a:n1x32~n0.05,ml:0.05,age:1.32,hold:1',
   solid:'step:ions,a:n1,p:1,track:Ca',
   pair:'step:limit,pair:snapshot,start:n1,a:n1x11,age:0.6,ref:1.32,hold:1',
   glass:'step:supply,pair:snapshot,start:n1,a:n1x11~c1x3,x:0.32,age:1,ref:1.32,hold:1',

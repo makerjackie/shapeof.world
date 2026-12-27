@@ -16,6 +16,30 @@ export interface Viewport {
   toolbarLeft?: number
   lowerEdge?: number
 }
+/** Measure only moving scenes. Gaps catch slow presentation when CPU time
+ * inside draw() is short. A paused tab, a 30 Hz screen and occasional long
+ * frames should not individually lower the running world's detail level. */
+export function frameBudget() {
+  let last = 0, intervals = 0, elapsed = 0, late = 0, expensive = 0
+  function reset() {
+    last = intervals = elapsed = late = expensive = 0
+  }
+  function sample(time: number, drawMs: number) {
+    const gap = Math.min(100, time - last)
+    const first = !last
+    last = time
+    if (first || gap <= 0) return false
+    elapsed += gap
+    if (gap >= 40) late++
+    if (drawMs > 21) expensive++
+    if (++intervals < 36) return false
+    const slow = (late >= 8 && elapsed > intervals * 35.5) || expensive >= 11
+    reset()
+    return slow
+  }
+  return { sample, reset }
+}
+
 export function upright(w: number, h: number) {
   return (w <= 720 || w / h <= .9) && !(h <= 510 && w > h)
 }

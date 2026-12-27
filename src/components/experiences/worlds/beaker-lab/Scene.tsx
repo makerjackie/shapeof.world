@@ -6,7 +6,7 @@ import { cancelWorldFrame, isWorldPaused, requestWorldFrame, subscribeWorldPlayb
 import { createGlass, createSound } from './glass'
 import { createMicro } from './micro'
 import { attachInput } from './input'
-import { frameFor, upright, type Viewport } from './layout'
+import { frameBudget, frameFor, upright, type Viewport } from './layout'
 import type { LabFrame, Quality } from './frame'
 import type { Runner } from './runner'
 
@@ -39,7 +39,8 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
     let pairKey = '', pairTitle = 0
     let job = 0, last = 0, lastPaint = 0, quality = initialQuality()
     let nextPaint = true, drawing = false, wasMoving = false
-    const costs: number[] = []
+    const budget = frameBudget()
+    let lighter = false
     const shell = target.closest('.experience-page')
     const silent = () => latest.current.muted || sleeping || document.hidden || isWorldPaused()
     const wake = () => {
@@ -106,21 +107,20 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
       onSize(size)
       request()
     }
-    function paint() {
+    function paint(activeTime = 0) {
       if (!size) return
+      if (lighter) {
+        // Resizing clears a canvas. Repaint it in this very same callback.
+        lighter = false
+        quality = 'low'
+        resize()
+      }
       frame = frameFor(lab, size)
       ctx!.setTransform(size.dpr, 0, 0, size.dpr, 0, 0)
       const t = performance.now()
       if (frame.lens.zoom < .92) glass.draw(ctx!, frame)
       if (frame.lens.zoom > 0) micro.draw(ctx!, frame)
-      if (quality === 'high') {
-        costs.push(performance.now() - t)
-        if (costs.length >= 60) {
-          const slow = costs.filter(ms => ms > 24).length > 18
-          costs.length = 0
-          if (slow) { quality = 'low'; resize() }
-        }
-      }
+      if (quality === 'high' && activeTime) lighter = budget.sample(activeTime, performance.now() - t)
     }
     function loop(now: number) {
       job = 0
@@ -134,11 +134,13 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
       const lensMotion = s.lens.zoom !== Number(s.lens.open) || (s.lens.open && s.lens.playing)
       const idle = lab.quiet
       const moving = lensMotion || (!s.paused && !(lab.reduced && idle))
+      const active = moving && (lensMotion || !idle)
+      if (!active) budget.reset()
       const interval = quality === 'low' || (idle && !lensMotion) ? 30 : 14
       if (nextPaint || (!moving && wasMoving) || (moving && now - lastPaint >= interval)) {
         lastPaint = now
         nextPaint = false
-        paint()
+        paint(active ? now : 0)
       }
       wasMoving = moving
       if (moving || lab.message) wake()
@@ -146,6 +148,7 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
     }
     const sleep = () => {
       sleeping = true
+      budget.reset()
       if (job) cancelWorldFrame(job)
       job = 0
       last = 0

@@ -1,5 +1,5 @@
 import {
-  checkDose, clamp, commit, current, defaultReagent, doseVolume, elapse, EPS, MIN_DOSE_ML, prepare, undo,
+  checkDose, clamp, commit, current, defaultReagent, doseVolume, elapse, EPS, MIN_DOSE_ML, prepare, scarcePartner, undo,
   type Bench, type CupId, type Dose, type Event, type Refusal, type Strength, type Vessel,
 } from './bench'
 import { CAPACITY_ML, FEED_MOLAR, type Experiment, type Reagent } from './model'
@@ -244,6 +244,18 @@ export class Runner {
       this.play('glass', (event.type === 'split' ? .45 : .29) + .45 * b.A.reading.volume / CAPACITY_ML)
       this.signal(event.type === 'snapshot' ? 'saved' : event.type === 'split' ? 'divided' : event.type === 'strength' ? 'changed' : null)
     }
+  }
+  /** The optional free-exploration shortcut uses one dose of the chosen size.
+   * Preserve an existing pair and leave the site guide at the same step. */
+  replenish() {
+    if (this.busy || this.frozen || this.stop !== 'snow') return
+    const reagent = scarcePartner(this.bench[this.state.cup]?.changes.at(-1))
+    if (!reagent) return
+    const problem = this.invalid(this.dose(reagent))
+    if (problem) { this.signal(problem); return }
+    if (!this.bench.B) this.edit({ type: 'snapshot' })
+    this.state.reagent = reagent
+    this.drop()
   }
   strength(value: Strength) {
     if (this.bench.comparison === 'split' || this.bench.strength === value) return

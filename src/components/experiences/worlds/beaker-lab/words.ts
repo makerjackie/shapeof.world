@@ -1,5 +1,6 @@
 import type { LabFrame, Reagent, Track } from './frame'
 import type { Message, View } from './runner'
+import { scarcePartner } from './bench'
 import { microPhase } from './micro'
 import type { Analysis } from './model'
 
@@ -52,8 +53,16 @@ export function describe(ui: View, frame: LabFrame): [string, string] {
   switch (ui.stop) {
     case 'snow':
       if (a.solid > 0) {
+        const changes = b[ui.cup]!.changes, last = changes.at(-1)
+        const partner = scarcePartner(last)
+        if (partner === 'calcium') return ['白色几乎不再增加', '钙离子所剩很少。再加碳酸钠，能多结出的固体也很少。']
+        if (partner === 'carbonate') return ['白色几乎不再增加', '水里的碳酸根所剩很少。继续加钙离子，能多结出的固体也很少。']
         const { stirAge, impacts } = frame.active
         const fresh = impacts.some(e => e.solid > 0 && e.age < 4.9)
+        if (fresh && last && last.solid > 1e-7 && scarcePartner(changes.at(-2)) === last.reagent)
+          return last.reagent === 'calcium'
+            ? ['白云又长出来了', '补上缺少的钙离子，杯里剩下的碳酸根又能参与形成固体。']
+            : ['白云又长出来了', '新加入的碳酸根和杯里剩下的钙离子结合，生成了更多固体。']
         if (fresh) return ['白云从落点散开', '氯化钙和碳酸钠相遇，生成白色的碳酸钙。点进白云看看。']
         if (stirAge < 3) return ['白色颗粒又飘起来了', '轻搅能让沉淀重新悬浮。看杯下的读数，固体质量没有增加。']
         if (stirAge < 10 || impacts.some(e => e.solid > 0 && e.age < 15))

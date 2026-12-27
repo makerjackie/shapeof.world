@@ -10,6 +10,11 @@ import type { LabFrame } from './frame'
 
 export type Controls = { lab: Runner; ui: View }
 const mg = solidMass
+function changeInMass(added: number) {
+  return Math.abs(added) < 1e-8 ? '0 mg' : (added > 0 ? '+' : '') +
+    (Math.abs(added) < .0005 ? (added * 1000).toPrecision(2) + ' µg' :
+      Math.abs(added) < .01 ? added.toFixed(3) + ' mg' : mg(added))
+}
 const grams = (n: number) => (n / 1000).toFixed(5) + ' g'
 export const mmol = (n: number) => (n > 0 && n < .0001 ? n.toExponential(2) : n.toFixed(4)) + ' mmol'
 
@@ -68,9 +73,7 @@ export function YieldCurve({ ui, explore = false }: Pick<Controls, 'ui'> & { exp
   const end = coords[n], added = dose.solid * CALCITE_MASS
   const line = 'M' + coords.map(([x, y]) => x.toFixed(2) + ' ' + y.toFixed(2)).join(' L')
   const mark = simple && equivalent <= points[n].x + EPS ? 6 + (equivalent / maxX) * 248 : null
-  const delta = Math.abs(added) < 1e-8 ? '0 mg' : (added > 0 ? '+' : '') +
-    (Math.abs(added) < .0005 ? (added * 1000).toPrecision(2) + ' µg' :
-      Math.abs(added) < .01 ? added.toFixed(3) + ' mg' : mg(added))
+  const delta = changeInMass(added)
   const span = Math.max(1, Math.ceil(n / 90))
   const inspect = explore && n > 1
   return <div className="bl-curve">
@@ -135,6 +138,7 @@ export function UnderGlass({ ui, lab, frame }: Controls & { frame: LabFrame }) {
   const b = ui.bench
   const isRef = b.comparison === 'snapshot'
   const pair = !!b.B
+  const incremental = !pair && ui.stop === 'snow' && b.A.changes.length > 1 ? b.A.changes.at(-1) : undefined
   const narrow = pair && frame.cups.length < 2
   const data = (id: 'A' | 'B') => current(b, id).reading
   const label = (id: 'A' | 'B') => {
@@ -154,6 +158,7 @@ export function UnderGlass({ ui, lab, frame }: Controls & { frame: LabFrame }) {
     style={{ left: c.cx, top: c.bottom + 4 }} aria-pressed={pair ? c.id === ui.cup : undefined}
     onClick={() => c.id === ui.cup ? lab.toggle('facts') : lab.select(c.id)}>
     <span>{label(c.id)}</span>
+    {incremental && <small className="bl-gain">{tx('这一滴')} {changeInMass(incremental.solid * CALCITE_MASS)}</small>}
     <small>{format(c.volume, 3)} mL</small>
   </button>)}</>
 }

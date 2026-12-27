@@ -31,10 +31,13 @@ function probe() {
     }
     async close() { await super.close(); state.closed++ }
   }
-  const start = AudioScheduledSourceNode.prototype.start
-  AudioScheduledSourceNode.prototype.start = function(...args) {
-    state.starts++
-    return start.apply(this,args)
+  for (const proto of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
+    if (!Object.hasOwn(proto, 'start')) continue
+    const start = proto.start
+    proto.start = function(...args) {
+      state.starts++
+      return start.apply(this,args)
+    }
   }
   const transform = CanvasRenderingContext2D.prototype.setTransform
   CanvasRenderingContext2D.prototype.setTransform = function(...args) {

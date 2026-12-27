@@ -6,45 +6,83 @@ import assert from 'node:assert/strict'
 import { host, open, shot, next, report, save } from './browser.mjs'
 
 function probe() {
-  const state = window.labAudio = { paints:0, started:0, byType:{}, samples:[], taps:[], events:[], master:null, ac:null, peak:0, peakRms:0 }
+  const state = window.labAudio = { paints:0, started:0, byType:{}, samples:[], taps:[], output:[], events:[], master:null, ac:null, peak:0, peakRms:0 }
   const transform = CanvasRenderingContext2D.prototype.setTransform
   CanvasRenderingContext2D.prototype.setTransform = function(...args) {
     if (this.canvas.classList.contains('bl-stage')) state.paints++
     return transform.apply(this,args)
   }
   const connect = AudioNode.prototype.connect
-  const start = AudioScheduledSourceNode.prototype.start
-  AudioScheduledSourceNode.prototype.start = function(...args) {
-    state.started++
-    const kind = this.constructor.name
-    state.byType[kind] = (state.byType[kind] ?? 0) + 1
-    return start.apply(this, args)
+  // Buffer sources override start(when, offset, duration). Observe both
+  // implementations, including procedural transients and filtered noise.
+  for (const proto of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
+    if (!Object.hasOwn(proto, 'start')) continue
+    const start = proto.start
+    proto.start = function(...args) {
+      const result = start.apply(this,args)
+      state.started++
+      const kind = this.constructor.name
+      state.byType[kind] = (state.byType[kind] ?? 0) + 1
+      return result
+    }
   }
   AudioNode.prototype.connect = function(to,...rest) {
     if (this instanceof GainNode && to === this.context.destination) {
       const ac = state.ac = this.context
+      state.output.push([performance.now(),ac.state])
+      ac.addEventListener('statechange',()=>state.output.push([performance.now(),ac.state]))
       state.master = this
       if (state.listen && !state.stopListening) {
-        // A private second output from this one test page. Does not alter the
-        // output gain or route sound from the desktop back into the page.
+        // Capture only the lab's private second output. Chrome may stop
+        // producing frames during silence. Preserve those gaps by timestamp.
         const tap = ac.createMediaStreamDestination()
         connect.call(this, tap)
-        const parts = []
-        const capture = new MediaRecorder(tap.stream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:128000})
-        capture.ondataavailable = e => { if(e.data.size) parts.push(e.data) }
-        state.stopListening = () => new Promise((resolve,reject)=>{
-          capture.onerror = e => reject(e.error)
-          capture.onstop = () => {
-            this.disconnect(tap)
-            for (const track of tap.stream.getTracks()) track.stop()
+        const track = tap.stream.getAudioTracks()[0]
+        const reader = new MediaStreamTrackProcessor({track}).readable.getReader()
+        const began = performance.now()
+        let rate, base, end = 0
+        const pieces = []
+        const receive = (async () => {
+          for (;;) {
+            const {value:p, done} = await reader.read()
+            if (done) break
+            try {
+              if (!pieces.length) {
+                rate = p.sampleRate
+                base = p.timestamp - Math.max(0, (performance.now()-began) * 1000 - p.duration)
+              }
+              const expected = Math.round((p.timestamp-base) * rate / 1e6)
+              if (expected-end > rate*.035) end = expected
+              if (end > rate*45) return
+              const count = p.numberOfFrames
+              const pcm = new Int16Array(2 * count)
+              const floats = new Float32Array(count)
+              for(let c=0; c<2; c++) {
+                p.copyTo(floats,{planeIndex:c,format:'f32-planar'})
+                for(let i=0; i<count; i++)
+                  pcm[2*i+c] = Math.round(Math.max(-1, Math.min(1,floats[i])) * 32767)
+              }
+              pieces.push({start:end, pcm})
+              end += count
+            } finally { p.close() }
+          }
+        })()
+        state.stopListening = async () => {
+          await reader.cancel()
+          await receive
+          this.disconnect(tap)
+          track.stop()
+          const samples = Math.max(end, Math.round((performance.now()-began)*rate/1000))
+          const bytes = new Int16Array(samples*2)
+          for (const {start,pcm} of pieces) bytes.set(pcm,start*2)
+          const data = await new Promise((resolve,reject)=>{
             const file = new FileReader()
             file.onload = () => resolve(file.result.split(',')[1])
             file.onerror = () => reject(file.error)
-            file.readAsDataURL(new Blob(parts,{type:'audio/webm'}))
-          }
-          capture.stop()
-        })
-        capture.start()
+            file.readAsDataURL(new Blob([bytes]))
+          })
+          return {rate, samples, data}
+        }
       }
       const meter = ac.createAnalyser()
       meter.fftSize = 2048
@@ -107,7 +145,7 @@ async function measure(name,act,time) {
   await wait(time)
   const m = await page.evaluate(()=>{
     const p=window.labAudio
-    return {count:p.taps.length, audioTime:p.ac?.currentTime,state:p.ac?.state, gain:p.master?.gain.value,events:p.events,
+    return {count:p.taps.length, audioTime:p.ac?.currentTime,state:p.ac?.state, gain:p.master?.gain.value,events:p.events,output:p.output,
       started:p.started, byType:p.byType,peak:p.peak,rms:p.peakRms,clock:history.state?.beakerLab?.clock}
   })
   m.sources = m.started-started
@@ -141,16 +179,31 @@ try {
   await wait(810)
   signals.push(await measure('gas additions',proceed,2060))
   signals.push(await measure('bubbles alone',null,1650))
+  assert(signals.at(-1).byType.AudioBufferSourceNode>0,'Expected to observe noise or transients')
   for (const m of signals) {
     assert.equal(m.count,1)
     assert(m.sources>0 && m.peak>.0001 && m.peak<1 && m.rms>.00001)
   }
   if (listen) {
-    const data = await page.evaluate(()=>window.labAudio.stopListening())
-    const bytes = Buffer.from(data, 'base64')
-    assert(bytes.length > 2000)
-    await writeFile(join(process.env.QA_OUT,'signals.webm'),bytes,{flag:'wx'})
-    console.log('Listening sample',bytes.length,'bytes')
+    const {rate,samples,data} = await page.evaluate(()=>window.labAudio.stopListening())
+    const pcm = Buffer.from(data, 'base64')
+    assert.equal(pcm.length, samples*4)
+    assert(samples/rate > 9 && samples/rate < 45)
+    const header = Buffer.alloc(44)
+    header.write('RIFF',0)
+    header.writeUInt32LE(36 + pcm.length,4)
+    header.write('WAVEfmt ',8)
+    header.writeUInt32LE(16,16)
+    header.writeUInt16LE(1,20)
+    header.writeUInt16LE(2,22)
+    header.writeUInt32LE(rate,24)
+    header.writeUInt32LE(rate*4,28)
+    header.writeUInt16LE(4,32)
+    header.writeUInt16LE(16,34)
+    header.write('data',36)
+    header.writeUInt32LE(pcm.length,40)
+    await writeFile(join(process.env.QA_OUT,'signals.wav'), Buffer.concat([header,pcm]), {flag:'wx'})
+    console.log('Listening sample',rate,'Hz',samples/rate,'seconds')
   }
   await sel('.bl-lab[data-micro]').waitFor({state:'detached'})
   const ctx = await page.context().newCDPSession(page)

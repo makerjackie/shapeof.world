@@ -15,7 +15,7 @@ export const host = async (browser = 'chromium') => {
     ? { channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] } : {})
 }
 export async function open(browser, { width = 1440, height = 900, locale = 'zh', query = '',
-  mobile = width < 980, reduce = false, dpr = 1, muted = true, before } = {}) {
+  mobile = width < 980, reduce = false, dpr = 1, muted = true, before, beforeNavigate } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, isMobile: mobile && browser.browserType().name() !== 'firefox',
     deviceScaleFactor: dpr, hasTouch: mobile, locale: locale === 'zh' ? 'zh-CN' : 'en-US',
@@ -43,6 +43,7 @@ export async function open(browser, { width = 1440, height = 900, locale = 'zh',
   }, { muted })
   if (before) await context.addInitScript(before)
   const page = await context.newPage()
+  if (beforeNavigate) await beforeNavigate(page)
   const id = locale + '-' + width + 'x' + height
   const record = (req, result) => {
     const url = new URL(req.url())

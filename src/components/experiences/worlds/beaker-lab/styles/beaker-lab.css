@@ -39,6 +39,7 @@
   color: #f3fafb; font-size: 14px; text-shadow: 0 2px 6px #000; font-variant-numeric: var(--bl-numbers);
 }
 .bl-lab .bl-sample small { color: var(--bl-silver); font-size: 12px; font-weight: 400; }
+.bl-lab .bl-sample .bl-gain { color: var(--bl-ice); white-space: nowrap; }
 .bl-lab .bl-sample:is(:hover, [aria-pressed="true"]) { color: var(--bl-ice); }
 .bl-lab .bl-sample:active { transform: translateX(-50%) scale(.97); }
 .bl-lab .bl-swap { position: absolute; display: flex; justify-content: center; width: 100%; pointer-events: none; }
@@ -237,6 +238,8 @@
   .wk:has(.wk-transport) .bl-lab[data-panel="particle"] .wk-card { bottom: auto; }
   .bl-lab .wk-card { top: var(--wk-top); left: 3cqw; bottom: auto; right: auto; width: min(320px, 44cqw); max-height: calc(100cqh - var(--wk-top) - 57px); padding: 8px 14px; transform: none; }
   .bl-lab .bl-sample { font-size: 12px; min-height: 26px; }
+  /* Keep the three-part manual reading left of the wrapped toolbar. */
+  .bl-lab .bl-sample:has(.bl-gain) { margin-left: min(0px, calc(35cqw - 248px)); gap: 8px; padding-inline: 4px; }
   .bl-lab .bl-swap { width: 59cqw; left: 64%; transform: translateX(-50%); }
   .bl-lab .bl-swap .wk-tabs { padding: 1px; }
   .bl-lab .bl-swap .wk-tabs button { height: 26px; font-size: 12px; padding-inline: 9px; }

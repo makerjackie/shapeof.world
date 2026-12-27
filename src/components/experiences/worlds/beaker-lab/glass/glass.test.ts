@@ -147,6 +147,157 @@ it('renders identical optical samples after a seek, reuses a frozen image and cl
 })
 
 describe('gesture-gated synthesis', () => {
+  function audio(routed = true) {
+    const open = vi.fn(), link = vi.fn().mockResolvedValue(undefined)
+    const close = vi.fn().mockResolvedValue(undefined)
+    const starts = vi.fn(), stops = vi.fn(), releases = vi.fn()
+    const parameter = () => ({ value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() })
+    const node = () => ({
+      connect: vi.fn().mockImplementation(x => x), disconnect: releases,
+      gain: parameter(), frequency: parameter(), pan: parameter(),
+      start: starts, stop: stops, onended: null,
+    })
+    class Direct extends EventTarget {
+      constructor(options: AudioContextOptions) { super(); open(options) }
+      state = 'running'
+      currentTime = 41
+      sampleRate = 8000
+      createGain = node
+      createStereoPanner = node
+      createBufferSource = node
+      createBuffer = (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) })
+      createOscillator = node
+      close = close
+    }
+    class Routed extends Direct {
+      setSinkId(id: string) { return link(id) }
+    }
+    vi.stubGlobal('isSecureContext', true)
+    vi.stubGlobal('AudioContext', routed ? Routed : Direct)
+    return { open, link, close, starts, stops, releases, Routed }
+  }
+  const glass = { kind: 'glass', pan: 0, intensity: .6 } as const
+
+  it('links only to the browser default and defers the last two distinct cues until ready', async () => {
+    const { open, link, starts, Routed } = audio()
+    const resume = vi.fn()
+    let ready!: () => void
+    vi.stubGlobal('AudioContext', class extends Routed {
+      state = 'suspended'
+      resume() {
+        resume()
+        return new Promise<void>(resolve => { ready = () => { this.state = 'running'; resolve() } })
+      }
+    })
+    const player = createSound()
+    player.unlock()
+    player.unlock()
+    expect(open).toHaveBeenCalledExactlyOnceWith({ latencyHint: 'interactive', sampleRate: 48000, sinkId: { type: 'none' } })
+    expect(link).toHaveBeenCalledExactlyOnceWith('')
+    expect(resume).toHaveBeenCalledTimes(1)
+    for (const kind of ['drop', 'glass', 'glass', 'zoom'] as const) player.play({ ...glass, kind })
+    await Promise.resolve()
+    expect(starts).not.toHaveBeenCalled()
+    ready()
+    await Promise.resolve()
+    expect(starts).toHaveBeenCalledTimes(5)
+    player.unlock()
+    expect(starts).toHaveBeenCalledTimes(5)
+    player.dispose()
+  })
+  it('waits for running even when resume and routing both resolve while still suspended', async () => {
+    const { starts, Routed } = audio()
+    const detached = vi.spyOn(Routed.prototype, 'removeEventListener')
+    let ready!: () => void
+    let now = 0
+    vi.stubGlobal('performance', { now: () => now })
+    vi.stubGlobal('AudioContext', class extends Routed {
+      state = 'suspended'
+      resume() {
+        ready = () => { this.state = 'running'; this.dispatchEvent(new Event('statechange')) }
+        return Promise.resolve()
+      }
+    })
+    const player = createSound()
+    player.unlock()
+    player.play(glass)
+    player.play({ ...glass, kind: 'drop' })
+    await Promise.resolve()
+    expect(starts).not.toHaveBeenCalled()
+    now = 280
+    ready()
+    ready()
+    expect(starts).toHaveBeenCalledTimes(7)
+    player.dispose()
+    expect(detached).toHaveBeenCalledWith('statechange', expect.any(Function))
+    detached.mockRestore()
+  })
+  it.each(['constructor', 'switch', 'rejection'])('falls back once after a %s failure', async failure => {
+    const { open, link, close, starts } = audio()
+    const deny = () => { throw new Error('denied') }
+    if (failure === 'constructor') open.mockImplementationOnce(deny)
+    if (failure === 'switch') link.mockImplementationOnce(deny)
+    if (failure === 'rejection') link.mockRejectedValueOnce(new Error('denied'))
+    const player = createSound()
+    player.unlock()
+    player.play(glass)
+    await Promise.resolve()
+    player.unlock()
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(open).toHaveBeenLastCalledWith({ latencyHint: 'interactive' })
+    expect(starts).toHaveBeenCalledTimes(3)
+    player.dispose()
+    expect(close).toHaveBeenCalledTimes(failure === 'constructor' ? 1 : 2)
+  })
+  it.each(['mute', 'blur', 'dispose', 'expiry'])('drops queued cues on %s', async reason => {
+    const { open, starts, close } = audio()
+    let now = 0
+    vi.stubGlobal('performance', { now: () => now })
+    vi.stubGlobal('window', new EventTarget())
+    const player = createSound()
+    player.unlock()
+    player.play(glass)
+    if (reason === 'mute') { player.mute(true); player.mute(false) }
+    if (reason === 'blur') window.dispatchEvent(new Event('blur'))
+    if (reason === 'dispose') player.dispose()
+    if (reason === 'expiry') now += 400
+    await Promise.resolve()
+    expect(starts).not.toHaveBeenCalled()
+    player.dispose()
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+  it('keeps the ordinary gesture path outside secure contexts', () => {
+    const { open, link, starts } = audio()
+    vi.stubGlobal('isSecureContext', false)
+    const player = createSound()
+    player.unlock()
+    player.play(glass)
+    expect(open).toHaveBeenCalledExactlyOnceWith({ latencyHint: 'interactive' })
+    expect(link).not.toHaveBeenCalled()
+    expect(starts).toHaveBeenCalledTimes(3)
+    player.dispose()
+  })
+  it('abandons a stalled switch and ignores its late rejection', async () => {
+    const { open, link, close, starts } = audio()
+    vi.useFakeTimers()
+    const player = createSound()
+    try {
+      let reject!: (error: Error) => void
+      link.mockReturnValue(new Promise<void>((_, fail) => { reject = fail }))
+      player.unlock()
+      vi.advanceTimersByTime(1501)
+      player.play(glass)
+      reject(new Error('late'))
+      await Promise.resolve()
+      expect(open).toHaveBeenCalledTimes(2)
+      expect(close).toHaveBeenCalledTimes(1)
+      expect(starts).toHaveBeenCalledTimes(3)
+    } finally {
+      player.dispose()
+      vi.useRealTimers()
+    }
+  })
   it('never opens an audio session on load or after disposal', () => {
     const constructor = vi.fn()
     vi.stubGlobal('AudioContext', constructor)
@@ -159,26 +310,7 @@ describe('gesture-gated synthesis', () => {
     expect(constructor).not.toHaveBeenCalled()
   })
   it('schedules finite event voices, bounds overlap and disconnects resources on mute and unmount', () => {
-    const close = vi.fn().mockResolvedValue(undefined)
-    const starts = vi.fn(), stops = vi.fn(), releases = vi.fn()
-    const parameter = () => ({ value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() })
-    const node = () => ({
-      connect: vi.fn().mockImplementation(x => x), disconnect: releases,
-      gain: parameter(), frequency: parameter(), Q: parameter(), pan: parameter(),
-      start: starts, stop: stops, onended: null,
-    })
-    vi.stubGlobal('AudioContext', class {
-      state = 'running'
-      currentTime = 41
-      sampleRate = 8000
-      createGain = node
-      createStereoPanner = node
-      createBufferSource = node
-      createBuffer = () => ({ getChannelData: () => new Float32Array(6080) })
-      createBiquadFilter = node
-      createOscillator = node
-      close = close
-    })
+    const { close, starts, stops, releases } = audio(false)
     const player = createSound()
     player.unlock()
     const cue = (strength: number) => player.play({ kind: 'bubble', intensity: strength, pan: .2 })

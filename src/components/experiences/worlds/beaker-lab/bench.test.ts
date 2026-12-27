@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { canAdd, CAPACITY_ML } from './model'
-import { agitation, current, prepare, commit, elapse, reagents, replay, undo, type Bench, type CupId } from './bench'
+import { agitation, current, prepare, commit, elapse, reagents, replay, scarcePartner, undo, type Bench, type CupId } from './bench'
 import { Runner } from './runner'
 import { route } from './tour'
-import { frameFor, aimAt, hitCup, localPoint } from './layout'
+import { frameBudget, frameFor, aimAt, hitCup, localPoint } from './layout'
 import { publish, restore } from './share'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 
@@ -14,6 +14,28 @@ function drop(b: Bench, ml = 1): Bench {
   return commit(b, { type: 'add', cup: 'A', reagent: 'carbonate', x: .2, ml })
 }
 const port = { width: 1440, height: 900, dpr: 1, locale: 'zh', quality: 'high', clean: false } as const
+
+describe('adaptive drawing', () => {
+  const run = (gaps: number[], cost: number) => {
+    const monitor = frameBudget()
+    let now = 1
+    monitor.sample(now, 1)
+    return gaps.some(gap => monitor.sample(now += gap, cost))
+  }
+  it('counts real frame gaps as well as CPU costs, tolerating 30 Hz and isolated hitches', () => {
+    expect(run(Array(36).fill(33.34), 5)).toBe(false)
+    expect(run([980, 210, ...Array(34).fill(16.67)], 7)).toBe(false)
+    expect(run(Array(36).fill(50), 3)).toBe(true)
+    expect(run(Array(36).fill(25), 22)).toBe(true)
+  })
+  it('never accumulates separate bursts over pauses', () => {
+    const monitor = frameBudget()
+    for (let i = 1; i <= 4; i++) {
+      for (let j = 1; j <= 20; j++) expect(monitor.sample(i * 5000 + j * 60, 30)).toBe(false)
+      monitor.reset()
+    }
+  })
+})
 
 describe('event ledger', () => {
   it('keeps drop-specific calcium and carbon inventories through a snapshot, split and undo', () => {
@@ -170,6 +192,71 @@ describe('event ledger', () => {
     expect(lab.view().reading.volume).toBeCloseTo(99.975, 9)
     expect(lab.shown).toBe(true)
     expect(lab.invalid()).toBe('full')
+  })
+  it('offers the missing ion at a measured plateau without moving the guide or replacing a reference', () => {
+    const r = new Runner()
+    for (let i = 1; i <= 12; i++) {
+      r.drop()
+      go(r, .5)
+      if (i <= 8) expect(scarcePartner(r.bench.A.changes.at(-1))).toBeNull()
+    }
+    const first = r.bench.A
+    expect(scarcePartner(first.changes.at(-1))).toBe('calcium')
+    r.amount(.35)
+    r.aim(-.21)
+    r.replenish()
+    expect(r.bench.comparison).toBe('snapshot')
+    expect(r.flight?.dose).toEqual({ reagent:'calcium', ml:.35, x:-.21 })
+    expect(r.stop).toBe('snow')
+    r.replenish()
+    go(r, .65)
+    expect(r.bench.A.changes).toHaveLength(13)
+    expect(r.bench.A.reading.solidMg).toBeGreaterThan(first.reading.solidMg + 1)
+    expect(r.bench.B!.reading.solid).toBe(first.reading.solid)
+    const reference = r.bench.B
+    r.undo()
+    expect(r.bench.A.reading.solid).toBe(first.reading.solid)
+    expect(r.bench.B).toEqual(reference)
+    r.select('B')
+    const before = r.bench
+    r.replenish()
+    expect(r.bench).toBe(before)
+    expect(r.busy).toBe(false)
+  })
+  it('offers carbonate when the last calcium dose did little and honours a prior split', () => {
+    const r = new Runner()
+    for (let i = 0; i < 8; i++) { r.drop(); go(r, .5) }
+    r.edit({ type:'split' })
+    r.select('B')
+    const left = r.bench.A
+    for (let i = 0; i < 12; i++) { r.drop('calcium', 1); go(r,.5) }
+    const right = r.bench.B!.reading.solidMg
+    expect(scarcePartner(r.bench.B!.changes.at(-1))).toBe('carbonate')
+    r.replenish()
+    go(r, .5)
+    expect(r.bench.comparison).toBe('split')
+    expect(r.bench.A).toBe(left)
+    expect(r.state.cup).toBe('B')
+    expect(r.bench.B!.changes.at(-1)?.reagent).toBe('carbonate')
+    expect(r.bench.B!.reading.solidMg).toBeGreaterThan(right + 2)
+  })
+  it('never saves a new reference as a side effect of an impossible dose', () => {
+    const r = new Runner()
+    for (let i = 0; i < 8; i++) { r.drop('carbonate', 5); go(r,.5) }
+    expect(scarcePartner(r.bench.A.changes.at(-1))).toBe('calcium')
+    const full = r.bench
+    r.replenish()
+    expect(r.bench).toBe(full)
+    expect(r.message).toBe('full')
+    expect(r.bench.B).toBeUndefined()
+    r.reset()
+    r.drop('carbonate',.05)
+    go(r, .8)
+    r.replenish()
+    expect(r.bench.log).toHaveLength(1)
+    r.drop('water', 1)
+    go(r, .8)
+    expect(scarcePartner(r.bench.A.changes.at(-1))).toBeNull()
   })
   it('allows the visitor to cross saturation in two equal small drops', () => {
     const r = new Runner()

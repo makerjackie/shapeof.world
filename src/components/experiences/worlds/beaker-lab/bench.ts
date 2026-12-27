@@ -1,7 +1,7 @@
 /** Chemistry only changes at a recorded event or when gas escapes.
  * The renderer never integrates an optical effect back into the sample. */
 import {
-  add, advance, canAdd, CAPACITY_ML, createSample, inspect, split,
+  add, advance, canAdd, CAPACITY_ML, createSample, FEED_MOLAR, inspect, split,
   type Analysis, type Experiment, type Reagent, type Sample,
 } from './model'
 import type { Impact } from './frame'
@@ -22,6 +22,15 @@ export type Entry = Event & { at: number }
  * A later change to the water must not rewrite an earlier measurement. */
 export type Partition = Pick<Analysis, 'calcium' | 'carbonate' | 'solid'> & { saturation: number }
 export type Change = Omit<Impact, 'age'> & { at: number; partition?: Partition }
+/** Optional prompts in free mode use the measured increment, never a fixed
+ * number of drops. These display thresholds do not affect the equilibrium. */
+export function scarcePartner(change?: Change) {
+  const p = change?.partition
+  if (!p || !(p.solid > 0) || change.solid > .05 * change.ml * FEED_MOLAR) return null
+  if (change.reagent === 'carbonate' && p.calcium < p.carbonate && p.solid >= .98 * p.calcium) return 'calcium'
+  if (change.reagent === 'calcium' && p.carbonate < p.calcium && p.solid >= .98 * p.carbonate) return 'carbonate'
+  return null
+}
 export interface Vessel {
   sample: Sample
   reading: Analysis

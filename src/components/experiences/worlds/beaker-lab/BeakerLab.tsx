@@ -8,6 +8,7 @@ import { useIncomingShareState, useShareableState } from '~/components/experienc
 import { Action, Hint, Pin, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { scarcePartner } from './bench'
 import { frameFor, type Viewport } from './layout'
 import { tracksFor } from './micro'
 import type { Experiment, LabFrame } from './frame'
@@ -32,6 +33,17 @@ function TryIt({ lab, ui }: Controls) {
   if (lab.frozen) return <Action outline icon={ArrowLeft} onClick={() => lab.select('A')}>{tx('切回 A 杯')}</Action>
   if (ui.flowing || ui.busy) return <Action outline icon={ui.paused ? Play : Pause} onClick={() => lab.pause()}>{tx(ui.paused ? '继续' : '暂停')}</Action>
   if (stop === 'balance') return null
+  if (stop === 'snow') {
+    const partner = scarcePartner(ui.bench[ui.cup]?.changes.at(-1))
+    if (partner) {
+      if (lab.invalid({ reagent: partner, ml: ui.amount, x: ui.aim }))
+        return <Action outline icon={Info} onClick={() => lab.toggle('facts')}>{tx('看懂读数')}</Action>
+      return <Action outline icon={ui.bench.B ? Eyedropper : Scales} onClick={() => lab.replenish()}>
+        {partner === 'calcium' ? tx(ui.bench.B ? '补一点钙' : '留样，再补钙') :
+          tx(ui.bench.B ? '补碳酸根' : '留样，再补碳酸根')}
+      </Action>
+    }
+  }
   if ((stop === 'snow' && ui.reading.solid > 0) || (stop === 'gas' && ui.reading.generated > 0) || (stop === 'blank' && shown))
     return <Action outline icon={MagnifyingGlassPlus} onClick={() => lab.zoom(true)}>
       {tx(stop === 'snow' ? '钻进白云' : stop === 'gas' ? '跟住一个碳' : '看水里的盐')}</Action>
