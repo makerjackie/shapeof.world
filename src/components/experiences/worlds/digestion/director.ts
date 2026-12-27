@@ -86,12 +86,12 @@ function framing(w: number, h: number, beat: Beat, clean: boolean, stage: HTMLEl
     const lower = stage.querySelector<HTMLElement>('.digestion-rail')
     const bottom = lower?.offsetTop || h*.75
     const edge = panel.offsetTop + panel.offsetHeight
-    // Keep the centre tappable during the last exhalation, especially
-    // under the phone header. Only the automatic camera follows the dot.
+    // Preserve room for a fingertip and the bottom tools. These bounds
+    // belong only to the carbon challenge, never to the free tour.
     const bounds = {
       left: upright ? 23 : panel.offsetLeft + panel.offsetWidth + 22,
       top: upright ? edge+22 : Math.max(82, panel.offsetTop+17),
-      right: w - (upright && h < 690 ? 60 : 23),
+      right: w - (upright ? 61 : 26),
       bottom: bottom - 22,
     }
     if (upright) {
@@ -419,10 +419,14 @@ export class Director {
       const ndc = this.projected.copy(this.point).project(eye)
       let px = (.5+.5*ndc.x)*w, py = (.5-.5*ndc.y)*h
       const b = this.bounds
-      const { yaw, pitch, zoom, anchor } = reel.view
-      if (traced && b && !yaw && !pitch && zoom===1 && anchor===undefined) {
-        const nextX = clamp(px,b.left,Math.max(b.left,b.right))
-        const nextY = clamp(py,Math.min(b.top,b.bottom),b.bottom)
+      if (traced && b) {
+        // Even at maximum pinch, preserve the user's chosen orbit and
+        // magnification while following the atom into the next frame.
+        const close = ramp(1,2.7,reel.view.zoom)
+        const side = Math.max(0,Math.min(68,(b.right-b.left)*.2))*close
+        const end = Math.max(0,Math.min(60,(b.bottom-b.top)*.24))*close
+        const nextX = clamp(px,b.left+side,Math.max(b.left+side,b.right-side))
+        const nextY = clamp(py,Math.min(b.top+end,b.bottom-end),b.bottom-end)
         if (px !== nextX || py !== nextY) {
           // Offset the film gate, never the marker or molecule.
           eye.setViewOffset(w,h,(.5-x)*w+px-nextX,(.5-y)*h+py-nextY,w,h)

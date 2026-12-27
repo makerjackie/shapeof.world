@@ -1,5 +1,5 @@
 import {
-  ArrowCounterClockwise, Atom, BowlFood, Clock, Cube, CubeTransparent, Drop, Info, Pause, Play, Rewind, Waves,
+  ArrowCounterClockwise, ArrowRight, Atom, BowlFood, Clock, Cube, CubeTransparent, Drop, Info, Pause, Play, Rewind, Waves,
 } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -284,6 +284,7 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
     <Scene live={live} api={api} pins={pins} marker={marker} update={update} select={select} onPhase={setPhase} onFailure={setFailed}/>
     {!failed && (trace || (opening && pick==='starch')) && <div ref={marker} data-experience-overlay="true"
         className="digestion-target" data-kind={trace?'trace':'start'}>
+      {trace && <ArrowRight className="digestion-direction" size={20} weight="bold" aria-hidden="true"/>}
       <Pin label={tx(trace ? c.mark : c.tag)} always={!trace} onClick={trace ? leaveMark : ()=>beginTrace()}/>
     </div>}
     {trace ? <CarbonTrace textOnly={failed} trace={trace} playing={playing} open={open} canCut={!failed && cuttable(beat)} info={!!focus}
