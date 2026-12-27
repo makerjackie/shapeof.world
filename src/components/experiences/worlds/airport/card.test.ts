@@ -12,7 +12,7 @@ describe('airport information card', () => {
   }
   beforeEach(() => {
     stage.innerHTML = '<aside class="wk-card-head"><button>Close</button></aside>'
-    document.body.append(stage)
+    document.body.appendChild(stage)
     dismiss.mockClear()
     release = listenToCard(stage, dismiss)
   })
