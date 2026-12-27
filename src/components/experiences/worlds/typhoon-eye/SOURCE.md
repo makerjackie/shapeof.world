@@ -102,6 +102,7 @@ echo "$work/plates"
 node src/components/experiences/worlds/typhoon-eye/tools/check-typhoon.mjs
 node src/components/experiences/worlds/typhoon-eye/tools/check-typhoon.mjs --mobile
 node src/components/experiences/worlds/typhoon-eye/tools/check-typhoon.mjs --live
+node src/components/experiences/worlds/typhoon-eye/tools/check-typhoon.mjs --orbit --mobile
 node src/components/experiences/worlds/typhoon-eye/tools/check-eye.mjs
 node src/components/experiences/worlds/typhoon-eye/tools/check-eye.mjs --mobile
 ```
@@ -111,6 +112,8 @@ node src/components/experiences/worlds/typhoon-eye/tools/check-eye.mjs --mobile
 `cloudFraction` 统计最终云水密度高于 8/255 的环形采样点比例。每组有至少 16 个这样的点、云水纹理有足够对比度且相关系数不低于 0.75 时，另记这片云水的角位移。`cloudVelocity` 是这些角速度的中位数，没有可跟踪云水时记为空值。无云和完全饱和的地方仍然检查底层纹理场的运动。
 
 `check-typhoon.mjs --live` 不改动模拟时钟。固定和移动镜头各自然播放至少 78 个模型秒，要求半径 14 公里处最慢高度的纹理也转满一圈。检查间隔使用相邻采样时刻的实际模拟时差。输出单独记录真实耗时、模型进度、浏览器动画帧与实际云层绘制的间隔中位数和第 95 百分位数。测量包含取样和截图的开销。Chromium 的 JS 堆读数可能有量化误差，WebGL 资源计数不代表显存字节数。
+
+`--orbit` 将固定和移动镜头分别延长到至少 900 个自然播放的模型秒。约每 9 秒取一对样本，约每 90 秒记录关键帧，检查全部 16 个半径与高度组合各自的最低圈数。空晴处与完全饱和处可能没有可跟踪的密度变化，因此单独记录空值。360 公里外圈的四个高度均有可辨认的云。各模式还要求这一圈的最终云密度在两种镜头下分别至少有 4 对相关系数达到 0.75 的测量，角速度中位数同向，且与细胞纹理及另一镜头一致。
 
 `check-eye.mjs` 先延迟卫星图与声音文件，读取首个云层画面和用户操作前后的 Web Audio 状态。放行后记录标注更新时间，在主增益节点取样，测量峰值、外围、中心、静音和模拟后台时的音量均方根。只允许本主题已有的本机天气音效。输出的 `storm.webm` 是浏览器内的音效混合，麦克风和扬声器都未参与。后台挂起时分析器会重复最后一帧，原始数据保留在 `rawRms`。脚本必须同时验证音频时钟停止推进、缓冲区不再变化、播放源清空以及切回前台后正常恢复。
 

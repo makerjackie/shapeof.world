@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Run in the repo root with its Vite dev server at 127.0.0.1:47102.
-// QA_DIR=/tmp/typhoon node src/components/experiences/worlds/typhoon-eye/tools/check-typhoon.mjs [--mobile] [--baseline] [--live]
+// QA_DIR=/tmp/typhoon node src/components/experiences/worlds/typhoon-eye/tools/check-typhoon.mjs [--mobile] [--baseline] [--live | --orbit]
 // Measure actual WebGL textures. No debug shader or pixel reads ship to visitors.
 import { createRequire } from 'node:module'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -12,8 +12,9 @@ const { chromium } = createRequire(resolve('package.json'))('playwright')
 const origin = 'http://127.0.0.1:47102'
 const baseline = process.argv.includes('--baseline')
 const mobile = process.argv.includes('--mobile')
-const live = process.argv.includes('--live')
-const out = resolve(process.env.QA_DIR || '.local/qa', (live ? 'clouds-live-' : 'clouds-') + (mobile ? 'mobile' : 'desktop'))
+const orbit = process.argv.includes('--orbit')
+const live = orbit || process.argv.includes('--live')
+const out = resolve(process.env.QA_DIR || '.local/qa', (orbit ? 'clouds-orbit-' : live ? 'clouds-live-' : 'clouds-') + (mobile ? 'mobile' : 'desktop'))
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({ channel: 'chromium', headless: true })
 const errors = []
@@ -35,6 +36,7 @@ try {
   const page = await context.newPage()
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
+    if (message.text().startsWith('[cloud orbit]')) console.log(message.text())
     if (/Shader Error|VALIDATE_STATUS|CONTEXT_LOST_WEBGL|GL_INVALID/i.test(message.text())) errors.push(message.text().slice(0, 2048))
   })
   page.on('response', response => {
@@ -47,7 +49,7 @@ try {
   // Hold the camera still. Reuse the compiled scene's texture bindings, not a
   // reference image or model.ts. Sample the actual values used by density()
   // and outline(), before opaque anvils can hide the lower clouds.
-  const report = await page.evaluate(async live => {
+  const report = await page.evaluate(async ({ live, orbit }) => {
     const { kit, values, drag, moving } = window.__typhoon
     const engine = kit.storm
     const { gl, passes, uniforms } = engine
@@ -185,6 +187,8 @@ try {
         for (let i = 0; !camera && i < 10; i++) await next()
         if (!camera) throw new Error('No live camera')
         const profile = [], initial = geometry()
+        const duration = orbit ? span : 78
+        const sampleStep = orbit ? 9 : 3
         const run = async turn => {
           const began = performance.now(), start = engine.clock
           const raf = [], draws = [], memory = []
@@ -199,7 +203,7 @@ try {
             await next()
             const now = performance.now(), elapsed = (now - began) / 1000
             const t = engine.clock - start
-            if (elapsed > 480 || now - prevDraw > 10_000) throw new Error('Live cloud clock stalled at ' + t)
+            if (elapsed > duration + 400 || now - prevDraw > 10_000) throw new Error('Live cloud clock stalled at ' + t)
             raf.push(now - prev); prev = now
             if (turn) {
               drag.yaw = 1.4 * Math.sin(0.14 * t)
@@ -208,7 +212,9 @@ try {
             if (engine.clock === last) continue
             draws.push(now - prevDraw); prevDraw = now; last = engine.clock
             if (!pair && t >= due) {
-              const label = number % 5 === 0 || t >= 78 ? (turn ? 'moving-' : 'fixed-') + number : ''
+              const keyframe = number % (orbit ? 10 : 5) === 0 || t >= duration
+              const label = keyframe ? (turn ? 'moving-' : 'fixed-') + number : ''
+              if (orbit && label) console.info('[cloud orbit]', label, t.toFixed(2), 's')
               pair = { t, elapsed, yaw: drag.yaw, before: geometry(), a: readTexture() }
               picture(t, label)
               if (label) mark(label)
@@ -226,8 +232,8 @@ try {
                   atlas: track(a, b, i, height >= 14 || radius === 14 ? 3 : 2, interval),
                 })) })
               }
-              if (pair.t >= 78) break
-              due = pair.t + 3; pair = null
+              if (pair.t >= duration) break
+              due = pair.t + sampleStep; pair = null
             }
           }
           mark('end')
@@ -283,7 +289,7 @@ try {
       delete window.__film
       shader.dispose(); target.dispose()
     }
-  }, live)
+  }, { live, orbit })
   for (const [name, bytes] of report.images) await writeFile(resolve(out, name + '.jpg'), Buffer.from(bytes, 'base64'))
   delete report.images
   const stats = report.samples[0].layers.map(({ radius, height }, i) => {
@@ -295,7 +301,10 @@ try {
     const cells = fixed.concat(moved), all = rates(cells)
     const atlas = rates(layers.map(l => l.atlas))
     const clouds = layers.map(l => l.cloud).concat(report.moving.map(s => s.clouds[i]))
-    const water = rates(clouds.map(s => s.motion).filter(m => m && m.correlation >= 0.75))
+    const densityRates = parts => rates(parts.map(s => s.motion).filter(m => m && m.correlation >= 0.75))
+    const fixedWater = densityRates(clouds.slice(0, fixed.length))
+    const movingWater = densityRates(clouds.slice(fixed.length))
+    const water = fixedWater.concat(movingWater).sort((a, b) => a - b)
     const coverage = clouds.reduce((sum, s) => sum + s.coverage, 0) / clouds.length
     const turns = (r, samples) => +(r * (samples.at(-1).t - samples[0].t) / (2 * Math.PI)).toFixed(3)
     return {
@@ -303,6 +312,8 @@ try {
       fixedTurns: turns(fixedRates[0], report.samples), movingTurns: turns(movingRates[0], report.moving),
       minCorr: Math.min(...cells.map(c => c?.correlation || 0)), medianAtlas: median(atlas),
       cloudFraction: +coverage.toFixed(4), cloudPairs: water.length, cloudVelocity: median(water) ?? null,
+      fixedDensity: median(fixedWater) ?? null, movingDensity: median(movingWater) ?? null,
+      densityPairs: Math.min(fixedWater.length, movingWater.length),
     }
   })
   console.table(stats)
@@ -310,7 +321,15 @@ try {
   else console.table(report.joins)
   const failures = []
   for (const s of stats) {
-    if ((!live || s.radius === 14) && (s.fixedTurns < 1 || s.movingTurns < 1)) failures.push('Incomplete turn at ' + s.radius + ' km, height ' + s.height)
+    if ((!live || orbit || s.radius === 14) && (s.fixedTurns < 1 || s.movingTurns < 1)) failures.push('Incomplete turn at ' + s.radius + ' km, height ' + s.height)
+    // A moving texture coordinate alone cannot establish that the final
+    // density moves too. The observed outer band has structure at all four
+    // sampled heights, even where the inner circle is clear or saturated.
+    if (s.radius === 360 && (s.densityPairs < 4 || !(s.fixedDensity > 0 && s.movingDensity > 0)
+      || Math.abs(s.fixedDensity / s.median - 1) > 0.15 || Math.abs(s.movingDensity / s.moving - 1) > 0.15
+      || Math.abs(s.movingDensity / s.fixedDensity - 1) > 0.1)) {
+      failures.push('Outer cloud density missing, stalled or camera-dependent at height ' + s.height)
+    }
     if (Math.abs(s.moving / s.median - 1) > 0.04) failures.push('Camera-dependent velocity')
     if (s.min <= 0 || s.minCorr < 0.78 || s.max > 1.22 * s.min) failures.push('Stalled, reversed or discontinuous cells at ' + s.radius + ' km, height ' + s.height)
     if (!(s.medianAtlas > 0 && Math.abs(s.medianAtlas / s.median - 1) < 0.07)) failures.push('Atlas and cell velocity disagree')
@@ -327,7 +346,7 @@ try {
   if (report.frames.some(f => f.black > 0.8 || f.white > 0.5)) failures.push('Black/white frame')
   if (!report.moving.every(s => s.moved)) failures.push('Camera did not move')
   if (report.light !== mobile) failures.push('Unexpected quality branch')
-  await writeFile(resolve(out, 'samples.json'), JSON.stringify({ baseline, mobile, live, stats, failures, errors, ...report }, null, 2))
+  await writeFile(resolve(out, 'samples.json'), JSON.stringify({ baseline, mobile, live, orbit, stats, failures, errors, ...report }, null, 2))
   console.log(JSON.stringify({ out, frames: report.frames.length, pairs: report.samples.length, failures, errors }))
   assert.deepEqual(errors, [])
   if (!baseline) assert.deepEqual(failures, [])

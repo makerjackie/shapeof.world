@@ -119,6 +119,17 @@
 @container (max-height: 580px) and (orientation: landscape) {
   .wk .typhoon-gauge .typhoon-profile { display: none; }
 }
+/* Reserve the entire return time, including its final digits, on tablets. */
+@container (min-width: 721px) and (510px < height <= 650px) and (orientation: landscape) {
+  .wk:has(.typhoon-canvas):has(.storm-journey) .wk-transport {
+    left: auto;
+    right: 18px;
+    width: min(51cqw, 500px);
+    transform: none;
+  }
+  .wk:has(.typhoon-canvas) .wk-actions:has(.storm-journey) .typhoon-facts { gap: 6px 10px; }
+  .wk:has(.typhoon-canvas) .wk-actions:has(.storm-journey) .typhoon-facts dd { min-width: 0; font-size: 21px; }
+}
 /* Keep the distinction between the procedural and satellite maps in view. */
 @container (max-height: 620px) {
   .wk .typhoon-gauge .wk-kicker { font-size: 10px; letter-spacing: 0; line-height: 1.2; }
@@ -129,4 +140,16 @@
   .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action.is-outline { padding: 0 8px; min-height: 33px; }
   .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action svg { display: none; }
   .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .storm-journey a { font-size: 12px; }
+  /* Keep the three readings on one row, leaving room for the return link. */
+  .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) {
+    width: clamp(200px, 38cqw, 240px);
+    max-width: none;
+  }
+  .wk:has(.typhoon-canvas) .typhoon-facts { column-gap: 10px; }
+  .wk:has(.typhoon-canvas) .wk-transport {
+    left: auto;
+    right: 18px;
+    width: min(56cqw, 100cqw - clamp(200px, 38cqw, 240px) - 48px);
+    transform: none;
+  }
 }

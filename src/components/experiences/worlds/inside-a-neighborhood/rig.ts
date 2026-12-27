@@ -33,7 +33,9 @@ export function measureRoom(root:HTMLElement) {
     const content=last?last.getBoundingClientRect().bottom-title.getBoundingClientRect().top+title.scrollTop:0
     title.classList.toggle('nh-scroll-title',short&&content>title.clientHeight+1)
   }
-  const portrait=!short&&(w<=720||w/h<.9)
+  const rainTitle=title?.classList.contains('nh-rain-title')&&title.offsetWidth?title:undefined
+  const sideColumn=rainTitle&&rainTitle.offsetWidth<w*.65
+  const portrait=!short&&!sideColumn&&(w<=720||w/h<.9)
   const clean=!steps?.offsetHeight&&!title?.offsetHeight&&!card?.offsetHeight
   if(clean)return {x:.5,y:.485,width:.9,height:.88}
   if(portrait){
@@ -41,7 +43,7 @@ export function measureRoom(root:HTMLElement) {
     // In a very short portrait the four tools occupy only the lower
     // right corner. Let the ramp use the rest of that strip and keep the
     // projected labels clear of the actual touch targets.
-    const corner=h<=650&&title?.classList.contains('nh-rain-title')&&tools?.offsetHeight
+    const corner=h<=650&&rainTitle&&tools?.offsetHeight
       ?tools.getBoundingClientRect():undefined
     const low=[steps,corner?null:tools,transport,card,floating].filter(i=>i?.offsetHeight).map(i=>i!.getBoundingClientRect().top-rect.top)
     const bottom=Math.max(top+72,Math.min(...low,h-56)-6)
@@ -49,6 +51,18 @@ export function measureRoom(root:HTMLElement) {
       tools:corner?{left:corner.left-rect.left,top:corner.top-rect.top}:undefined}
   }
   if(short)return {x:.695,y:transport?.offsetHeight?.45:.48,width:.57,height:transport?.offsetHeight?.57:.73}
+  // The minimum width of the translated comparison can take more than
+  // 35% of a tablet. Keep the ramp camera and its projected tags in the
+  // same free area, using the actual right edge of the table.
+  if(sideColumn){
+    const safe=(rainTitle.getBoundingClientRect().right-rect.left+14)/w
+    if(safe>.35){
+      const bottom=Math.min(...[transport,tools].filter(el=>el?.offsetHeight)
+        .map(el=>el!.getBoundingClientRect().top-rect.top),h-56)-8
+      const top=Math.max(64,h*.12)
+      return {x:(safe+.98)/2,y:(top+bottom)/2/h,width:.98-safe,height:(bottom-top)/h}
+    }
+  }
   const left=card?.offsetWidth?card.getBoundingClientRect().right-rect.left:0
   const x=left?bound(.5+left/w*.48,.615,.74):opening?.674:.635
   return {x,y:transport?.offsetHeight?.442:.475,width:Math.min(1.97*(1-x),opening?.625:.666),

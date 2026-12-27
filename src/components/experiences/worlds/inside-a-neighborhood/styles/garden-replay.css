@@ -72,11 +72,15 @@
   .wk:has(.nh-rain-title) .wk-transport > div { gap:7px; padding-inline:5px 11px; font-size:12px; }
   .wk .nh-rain-table [role="group"] > button.nh-choice { min-height:38px; }
 }
-@container (max-height:510px) and (orientation:landscape) {
+/* Near-square windows also need a side column. A portrait title here
+   leaves only a sliver for the ramp between the table and the clock. */
+@container ((max-height:510px) and (orientation:landscape)) or
+    ((512px <= width <= 720px) and (height > 510px) and (min-aspect-ratio:9/10)) {
   /* The leftmost projected tag can sit just 12 px beyond the title. */
   .wk .wk-title.nh-rain-title::after { --x:14px; --b:12px; }
-  .wk:has(.nh-scene) .wk-title.nh-rain-title { width:clamp(232px,38cqw,334px); }
-  .wk:has(.nh-scene) .nh-rain-title .wk-kicker { font-size:12px; letter-spacing:0; }
+  .wk:has(.nh-scene) .wk-title.nh-rain-title { left:clamp(16px,3.2cqw,26px); width:clamp(232px,38cqw,334px); }
+  /* Keep the final area unit on the first line, clear of the touch controls. */
+    .wk:has(.nh-scene) .nh-rain-title .wk-kicker { font-size:12px; letter-spacing:0; white-space:nowrap; }
   .wk .nh-rain-title .wk-kicker::before { display:none; }
   .wk:has(.nh-scene) .nh-rain-title h2 { font-size:18px; }
   .wk:has(.nh-scene) .nh-rain-title > p:not(.wk-kicker) { font-size:12px; line-height:1.35; }
@@ -89,6 +93,18 @@
   .wk .nh-rain-table [role="group"] > button.nh-choice, .wk .nh-rain-table .nh-pills .nh-choice { min-height:31px; }
   .wk:has(.nh-scene) .nh-rain-title .wk-action.is-outline { min-height:31px; padding-inline:9px; }
   .wk:has(.nh-rain-title) .wk-transport > div { gap:6px; padding-inline:5px 10px; font-size:12px; }
+}
+
+/* On a short tablet the link row may wrap to two lines. Keep the
+   clock beside the comparison and the ramp labels above the clock. */
+@container (min-width:721px) and (510px < height <= 670px) and (orientation:landscape) {
+  .wk:has(.nh-rain-title) .wk-transport {
+    left:auto;
+    right:18px;
+    width:min(51cqw,500px);
+    transform:none;
+  }
+  .wk:has(.nh-rain-title) .wk-transport > div { height:46px; gap:9px; font-size:12px; }
 }
 
 /* The clock and viewpoint are always available. In a short frame let the

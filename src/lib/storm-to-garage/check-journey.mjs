@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Start the Vite dev server on loopback in the isolated repository.
- * Run with Node 24 from the root. Optional --en, --portrait, --landscape.
+ * Run with Node 24 from the root. Optional --en, --portrait, --landscape, --tiny, --short, --tablet.
  * No requests or clipboard writes escape the local test.
  */
 import { strict as assert } from 'node:assert'
@@ -12,10 +12,10 @@ import { worldPath } from '../world-urls.ts'
 import { decodeShareState } from '../share-state.ts'
 
 const language = process.argv.includes('--en') ? 'en' : 'zh'
-const size = process.argv.includes('--portrait') ? 'portrait'
-  : process.argv.includes('--landscape') ? 'landscape' : 'desktop'
+const size = ['tiny', 'short', 'portrait', 'landscape', 'tablet'].find(name => process.argv.includes('--' + name)) ?? 'desktop'
 const viewport = {
-  portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 },
+  tiny: { width: 320, height: 568 }, short: { width: 568, height: 320 },
+  tablet: { width: 768, height: 512 }, portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 },
   desktop: { width: 1366, height: 820 },
 }[size]
 const mobile = size !== 'desktop'
@@ -92,12 +92,25 @@ try {
       milliseconds: Math.round(performance.now()),
       heap: performance.memory?.usedJSHeapSize,
       canvases: [...document.querySelectorAll('.wk canvas')].map(c => [c.width, c.height]),
-      links: [...document.querySelectorAll('.storm-journey a')].map(a => ({
-        label: a.ariaLabel, text: a.innerText, length: a.href.length,
-      })),
+      // A centre-only test missed the step rail obscuring the bottom of
+      // the garage links. Check the edges of each touch target as well.
+      links: [...document.querySelectorAll('.storm-journey a, .wk-title .wk-action')].map(a => {
+        const b = a.getBoundingClientRect()
+        const exposed = b.width > 0 && b.height > 0 && [0.16, 0.5, 0.84].every(y =>
+          a.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height * y)))
+          && [...document.querySelectorAll('.wk-steps, .wk-transport')].every(el => {
+            const r = el.getBoundingClientRect()
+            return Math.min(b.right, r.right) - Math.max(b.left, r.left) <= 2
+              || Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) <= 2
+          })
+        return { label: a.ariaLabel, text: a.innerText, length: a.href?.length, exposed }
+      }),
     }))
     report.stops.push({ label, title, state, slider: await slider.inputValue(), browserStats })
     await page.screenshot({ path: resolve(root, label + '.jpg'), quality: 88 })
+    for (const button of browserStats.links) {
+      assert(button.exposed, label + ' covered action: ' + button.text)
+    }
     console.log(label, state)
     return state
   }
