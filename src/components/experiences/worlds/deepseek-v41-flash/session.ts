@@ -18,6 +18,7 @@ function useLocation(s: Setup, lang: Lang, local: boolean, summary: string, capt
   const packed = useShareableState({ state: publish(s, lang, local), summary })
   useShareCapture(local ? publicCover : capture)
   const move = useRef<Move>('restore')
+  const pending = useRef<string | null>(null)
   const path = useRef(typeof location !== 'undefined' ? location.pathname : '')
   const newest = useRef(open)
   newest.current = open
@@ -26,6 +27,7 @@ function useLocation(s: Setup, lang: Lang, local: boolean, summary: string, capt
     const back = () => {
       if (location.pathname !== path.current) return
       move.current = 'restore'
+      pending.current = null
       const data = decodeShareState(new URL(location.href).searchParams.get(SHARE_STATE_PARAM))
       newest.current(restore(data, lang))
     }
@@ -36,16 +38,24 @@ function useLocation(s: Setup, lang: Lang, local: boolean, summary: string, capt
     if (move.current === 'restore') return
     const save = () => {
       if (path.current !== location.pathname || move.current === 'restore') return
-      const url = withShareState(location.href, packed)
       try {
+        // A chapter jump may arrive before the slider debounce has elapsed.
+        // Finish that entry first so Back restores the last visible experiment.
+        if (move.current === 'push' && pending.current != null) {
+          const previous = withShareState(location.href, pending.current)
+          if (previous !== location.href) history.replaceState(history.state, '', previous)
+        }
+        const url = withShareState(location.href, packed)
         if (url !== location.href) {
           if (move.current === 'push') history.pushState(history.state, '', url)
           else history.replaceState(history.state, '', url)
         }
       } catch { /* The share store still works where history writes are restricted. */ }
+      pending.current = null
       move.current = 'replace'
     }
     if (move.current === 'push') { save(); return }
+    pending.current = packed
     const timer = window.setTimeout(save, 85)
     window.addEventListener('pagehide', save)
     return () => { clearTimeout(timer); window.removeEventListener('pagehide', save) }

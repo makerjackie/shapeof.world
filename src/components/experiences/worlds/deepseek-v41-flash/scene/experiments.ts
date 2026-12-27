@@ -1,4 +1,5 @@
 import type { SceneProps } from '../contract'
+import { pct } from '../percent'
 import { chip, cobalt, cyan, dim, gold, ice, light, mint, navy, newModel, path, periwinkle, piece, plate, solid } from './parts'
 import { add, clamp, curve, tint, type Assembly, type V } from './space'
 
@@ -176,7 +177,7 @@ export function output(p: SceneProps): Assembly {
       ink, .5 + candidate.p * 7.45, true)
     const ratio = candidate.p / max
     plate(m, at, [2.4, .86, selected ? .33 : .24],
-      { title: piece(candidate.text), detail: (100 * candidate.p).toFixed(1) + '%' },
+      { title: piece(candidate.text), detail: pct(candidate.p) },
       selected ? gold : tint(0x267993, .55 + .45 * ratio), ['candidate', candidate.id], selected)
     // Bar length measured against 1, not the most likely word.
     solid(m, add(at, [2.39, 0, -.08]), [2.1, .19, .08], dim, { back: true, pick: ['candidate', candidate.id] })

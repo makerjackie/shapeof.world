@@ -251,6 +251,11 @@ async function journey(device, lang, weak) {
       return map
     }
     const original = await logits()
+    await range(.05)
+    checks.lowTemperature = await q('.ds-choice-grid button span').allInnerTexts()
+    assert.ok(checks.lowTemperature.includes('<0.1%'))
+    assert.ok(!checks.lowTemperature.includes('0.0%'))
+    await frame('13b-tiny-probability')
     await range(0)
     const selection = await q('.ds-choice-grid button span').allInnerTexts()
     assert.deepEqual(selection,['100.0%',...Array(5).fill('0.0%')])

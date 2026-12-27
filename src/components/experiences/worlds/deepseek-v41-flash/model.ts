@@ -129,7 +129,7 @@ export function pieceInfo(lang: Lang, scene: 0 | 1, index: number) {
 export const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
 export const difference = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((n, i) => n - b[i]))
 export const pretty = (n: number) => n.toLocaleString('en-US')
-export const pct = (n: number) => (100 * n).toFixed(1) + '%'
+export { pct } from './percent'
 export const visible = (s: string) => s.replace(/^ /, '▁')
 
 /** Share only public sample indices and bounded numbers. No file, pixel, crop or prediction from a private picture. */

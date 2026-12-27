@@ -3,6 +3,7 @@ import { Card, Slider } from '~/components/experiences/world-kit'
 import { imageTokenId, lookupRows, revision, text, vision as visionSpec } from './evidence'
 import { miniSpec, sampleRoll, vocabulary } from './mini'
 import { records } from './lab'
+import { traceText } from './trace'
 import { pct, pieceInfo, pretty, sum, visible } from './model'
 import type { Session } from './session'
 import { Evidence } from './Bench'
@@ -246,8 +247,8 @@ function Facts({ ui }: Props) {
     <Evidence type="mini">{w.mini} · {line('小表演算', 'Tiny tables')}</Evidence>
     <Row label={w.buckets}>{step.buckets.join(' / ')}</Row>
     <Row label={w.gate}>{step.memoryGate.toFixed(6)}</Row>
-    <p>{line('图中 31、37、41 行的小表各有一个头。小模型用键和当前向量的匹配程度控制门值。完整检查点的门值不可用。',
-      'Three tiny tables have 31, 37 and 41 rows, one head each. A key match controls a scalar gate. The full model’s gate is unavailable.')}</p>
+    <p>{line('三张小表各有一个头。行号连续排列，二元为 0–30，三元为 31–67，四元为 68–108。小模型用键与当前向量的匹配程度控制门值。完整检查点的门值不可用。',
+      'Three tiny tables have one head each. Their addresses are consecutive. Bigrams use rows 0–30, trigrams 31–67, and four-token groups 68–108. A key match controls a scalar gate. The full model’s gate is unavailable.')}</p>
   </>
   return <>
     <Evidence type="mini">{w.mini} · {line('候选分布', 'Next-token distribution')}</Evidence>
@@ -255,8 +256,8 @@ function Facts({ ui }: Props) {
     <code>{s.temp ? 'p = softmax(logits / ' + s.temp.toFixed(2) + ')' : 'T = 0 → argmax(logits)'}</code>
     <Row label="Σp">{sum(choices.map(x => x.p)).toFixed(8)}</Row>
     <Row label={w.seed}>{s.seed} → u = {sampleRoll(s.seed).toFixed(5)}</Row>
-    <p>{line('按图中顺序累加概率，越过 u 的第一项被抽中。手选可覆盖结果。接回后按 ID 继续，不把新字符串重新分词。',
-      'Accumulate probabilities in display order. The first total above u wins. You can override it. Appending keeps existing IDs without retokenizing the new string.')}</p>
+    <p>{line('百分比取近似值。按图中顺序累加未舍入的概率，越过 u 的第一项被抽中。手选可覆盖结果。接回后保留原 ID，不重新分词。',
+      'Percentages are rounded. Add the unrounded probabilities in display order. The first total above u wins. You can override it. Appending keeps existing IDs without retokenizing.')}</p>
     <p>{line('固定种子复演的是此处的抽样。参考实现用 Gumbel-max，默认生成示例逐 token 自回归采样。',
       'The seed replays this local sampler. Reference code uses Gumbel-max and the default example samples autoregressively, one token at a time.')}</p>
   </>
@@ -285,14 +286,17 @@ function Trace({ui}: Props) {
   const rows = open ? records(ui.lab) : []
   return <details onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>{ui.w.numbers}</summary>
-    <p>{ui.copy.line('按计算顺序列出当前选择。层号和位置从 0 起，微型层号独立。长向量可展开核验。',
-      'Selected position in computation order. Positions and layers start at zero. Miniature layers have their own indices. Expand long vectors to inspect.')}</p>
-    {rows.map(r => <details className="ds-record" key={r.order}>
-      <summary>{String(r.order).padStart(2, '0')} · {r.operation} · {r.values.length}</summary>
-      <Evidence type={r.source}>{ui.w[r.source]}</Evidence>
-      <code>{r.input} · #{r.position} · L{r.layer ?? '–'} · {r.unit}</code>
-      <code>{r.values.map(n => Number.isInteger(n) ? n : +n.toPrecision(8)).join(' ')}</code>
-      {ui.lab.lang === 'en' && <small>{r.scope}</small>}
-    </details>)}
+    <p>{ui.copy.line('展开一行，核对输入、位置和单位。# 位置、L 主干层、mL 微型层均从 0 起。小数显示至多 8 位有效数字。',
+      'Expand any row for its input, position and units. Positions (#), backbone layers (L) and miniature layers (mL) start at zero. Decimals show up to eight significant figures.')}</p>
+    {rows.map(r => {
+      const {title, note, level, numbers} = traceText(r, ui.lab.lang)
+      return <details className="ds-record" key={r.order} data-operation={r.operation}>
+        <summary>{String(r.order).padStart(2, '0')} · {title} · {r.values.length}</summary>
+        <Evidence type={r.source}>{ui.w[r.source]}</Evidence>
+        <p>{note}</p>
+        <code>{r.input} · #{r.position}{level}{'\n'}{r.operation} · {r.unit}</code>
+        <code>{numbers}</code>
+      </details>
+    })}
   </details>
 }

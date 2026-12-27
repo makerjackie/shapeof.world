@@ -183,10 +183,19 @@
   position:absolute; inset:auto; top:50%; right:var(--wk-edge); width:min(480px,90vw); max-height:min(86dvh,920px);
   padding:0 23px 24px; transform:translateY(-50%); border-radius:20px; background:#0a1a29f7;
   overscroll-behavior:contain; scrollbar-color:#608099 transparent; scrollbar-width:thin;
+  scroll-padding-block-start:62px;
 }
 .ds-dialog .wk-card-head { position:sticky; top:0; z-index:1; background:#0b1b2a; padding:13px 0 6px; }
 .ds-dialog .wk-card-head .wk-round { background:#edefff13; }
-.ds-dialog .wk-card-body { color:#c8dbe7; font-size:14px; line-height:1.68; gap:12px; }
+.ds-dialog .wk-card-body {
+  color:#c8dbe7; font-size:14px; line-height:1.68; gap:12px;
+  grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere;
+}
+/* In the narrow inspector, long English source names wrap instead of
+   widening the grid and shifting the sticky close button sideways. */
+.ds-dialog .ds-proof { max-width:100%; white-space:normal; }
+.ds-dialog .ds-proof::before { flex:none; }
+.ds-dialog .wk-card-head { overflow-wrap:anywhere; }
 .ds-dialog .wk-card h3 { color:#fff; margin:6px 0 14px; font-size:22px; }
 .ds-dialog details { padding:0; border-top:1px solid var(--ds-rule); }
 .ds-dialog details[open] > *:not(summary) { margin-block:8px; }

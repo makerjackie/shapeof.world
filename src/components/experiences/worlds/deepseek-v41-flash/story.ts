@@ -86,7 +86,7 @@ export function story(l: Lab, w: Words) {
     sparse: [w.illustration, w.global + '  ' + sparse.hits.length + ' / 512'],
     moe: [w.mini, line('门控算例', 'Gate example') + '   ·   384 → 6'],
     engram: [w.mini, w.gate + '   ' + step.memoryGate.toFixed(3)],
-    sample: [w.mini, 'Σp  ' + pct(l.choices.reduce((a, x) => a + x.p, 0))],
+    sample: [w.mini, 'Σp  ' + (100 * l.choices.reduce((a, x) => a + x.p, 0)).toFixed(1) + '%'],
     again: [w.mini, line('输入长度', 'Input length') + '  ' + l.run.steps.length],
   }
   const shortNote = () => {

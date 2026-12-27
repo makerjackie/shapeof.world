@@ -40,7 +40,9 @@ export async function prepare(browser, device='desktop', options={}) {
     if (u.origin !== origin && !['data:','blob:'].includes(u.protocol)) { traffic.outside++; return route.abort() }
     return route.continue()
   })
-  await ctx.addInitScript(({id,options})=>{
+  await ctx.addInitScript(({id,options,origin})=>{
+    // Leaving the world must not touch storage on unrelated or opaque documents.
+    if(location.origin !== origin) return
     if(!options.fresh) localStorage.setItem('oneworld.site-bgm.muted.v1',options.muted ? '1':'0')
     localStorage.setItem('oneworld.analytics.disabled','1')
     if(!options.fresh) localStorage.setItem('oneworld.guide.'+id+'.v1','done')
@@ -49,7 +51,7 @@ export async function prepare(browser, device='desktop', options={}) {
       const get=HTMLCanvasElement.prototype.getContext
       HTMLCanvasElement.prototype.getContext=function(type,...args){return type.startsWith('webgl') ? null : get.call(this,type,...args)}
     }
-  }, {id,options})
+  }, {id,options,origin})
   const page = await ctx.newPage()
   page.on('pageerror', e=>issues.push({device,error:e.stack?.slice(0,1000) || e.message}))
   page.on('console', c=>{

@@ -14,8 +14,14 @@ const browser = await launch()
 async function save(response) {
   const url = new URL(response.url())
   if (url.origin!==origin || !response.ok() || response.request().method()!=='GET') return
-  const path=url.pathname
-  const type=response.headers()['content-type'] || ''
+  // The site router can refresh the immutable world metadata on popstate.
+  // Preserve only the exact GET request for this model, including its query.
+  const route=/^\/_serverFn\/[a-f0-9]{64}$/.test(url.pathname)
+  const payload=url.searchParams.get('payload') || ''
+  if(url.pathname.startsWith('/_serverFn/') && (!route || !payload.includes(id) || !payload.includes('worldId'))) return
+  const path=route ? url.pathname+url.search : url.pathname
+  const headers=response.headers()
+  const type=headers['content-type'] || ''
   const record={path,type,status:response.status(),kind:response.request().resourceType()}
   if(!seen.has(path)){network.push(record);seen.add(path)}
   if(!archive || responses.has(path))return
@@ -23,9 +29,14 @@ async function save(response) {
   if(path.startsWith('/assets/posters/')&&!path.includes(id))return
   if (!type || !/^[\w\-+]+\/[\w\-+.]+/.test(type))return
   const raw=await response.body()
+  if(route) {
+    assert.ok(raw.includes(id) && raw.includes('making'), 'only record the making world metadata')
+    assert.ok(!type.includes('text/html'))
+  }
   const digest=createHash('sha256').update(raw).digest('hex')
   if(responses.has(path))return
-  responses.set(path,{type,sha256:digest,bytes:raw.length})
+  const protocol=Object.fromEntries(Object.entries(headers).filter(([key])=>key.startsWith('x-tss-')))
+  responses.set(path,{type,sha256:digest,bytes:raw.length,...(route?{protocol}:{})})
   await writeFile(join(folder,'files',digest),raw)
 }
 
@@ -56,6 +67,19 @@ async function exercise(device,lang) {
         renderer:document.querySelector('.ds41 canvas').dataset.renderer}
     },tag))
     assert.equal(await q('.ds41').getAttribute('data-language'),lang)
+    if (archive || process.env.DS12_VALIDATE_ROUTE) {
+      // History navigation sometimes refreshes route data only after a delay.
+      // Request the site's own loader now as well, so the read-only review
+      // always has the same GET reply, even with a newly built document.
+      const loaded=page.waitForResponse(response=>
+        new URL(response.url()).pathname.startsWith('/_serverFn/') && response.url().includes(id),
+        {timeout:12000})
+      const [,response]=await Promise.all([page.evaluate(async()=>{
+        await window.__TSR_ROUTER__.invalidate({sync:true})
+      }),loaded])
+      assert.equal(response.status(),200)
+      await q('.ds41 canvas[data-renderer]').waitFor()
+    }
     const end=q('.ds-sentence [data-end]')
     await end.click()
     assert.ok((await q('.ds-peek').innerText()).includes(lang==='zh'?'19416':'6939'))
@@ -82,6 +106,14 @@ async function exercise(device,lang) {
     assert.match(await q('.ds-caption').innerText(),/ΔH 0\.000/)
     await q('.wk-next').click()
     await q('.ds41[data-at=crop]').waitFor()
+    await page.goBack({waitUntil:'domcontentloaded'})
+    await q('.ds41[data-at=context][data-shown=true]').waitFor()
+    await q('.ds-results button').first().waitFor()
+    assert.match(await q('.ds-caption').innerText(),/ΔH 0\.000/)
+    await page.goForward({waitUntil:'domcontentloaded'})
+    await q('.ds41[data-at=crop]').waitFor()
+    await page.waitForTimeout(520)
+    assert.match(await q('.ds-measure').innerText(),/296/)
     await q('.ds-bench input[type=range]').fill('58')
     await shot(page,tag+'-crop',760)
     await page.reload({waitUntil:'domcontentloaded'})
@@ -131,6 +163,7 @@ try {
 if (archive) {
   for (const path of allowed)assert.ok(responses.get(path)?.type.includes('text/html'))
   assert.ok(![...responses.keys()].some(path=>path.includes('@vite')||path.includes('src/components/')))
+  assert.ok([...responses.keys()].some(path=>path.startsWith('/_serverFn/')), 'missing world route metadata')
 }
 assert.deepEqual(traffic,{metrics:0,outside:0})
 assert.equal(issues.length,0)

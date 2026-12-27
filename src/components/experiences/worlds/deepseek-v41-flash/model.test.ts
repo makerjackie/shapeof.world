@@ -4,9 +4,14 @@ import type { Lang, MiniInput } from './contract'
 import { examples, imageTypes, layers, planGrid } from './evidence'
 import { candidates, createMini, draw, IMAGE_END, IMAGE_ROW, IMAGE_START, vocabulary } from './mini'
 import { createTrack } from './lab'
-import { chapters, demonstrate, edit, enter, feedback, initial, MAX_TAIL, pieceInfo, prefixFor, publish, restore, stageOf, stops, textInput, visible, type Setup } from './model'
+import { chapters, demonstrate, edit, enter, feedback, initial, MAX_TAIL, pct, pieceInfo, prefixFor, publish, restore, stageOf, stops, textInput, visible, type Setup } from './model'
 import { featuresFromPixels, slotOf } from './picture'
 import { contour } from './sound'
+
+it('keeps small probabilities distinct from a causal zero or an exact argmax', () => {
+  expect([0, 1e-18, .000499, .001, .367469, .999, .99984, 1].map(pct))
+    .toEqual(['0.0%', '<0.1%', '<0.1%', '0.1%', '36.7%', '99.9%', '>99.9%', '100.0%'])
+})
 
 const roundTrip = (s: Setup, lang: Lang, local = false) => restore(decodeShareState(encodeShareState(publish(s,lang,local))),lang)
 function getChoice(s: Setup, lang: Lang) {
