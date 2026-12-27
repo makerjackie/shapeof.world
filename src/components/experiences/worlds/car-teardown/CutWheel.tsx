@@ -21,6 +21,35 @@ function section(points: number[][]) {
 	return { shell, cap }
 }
 
+export function createSectionRubber(tread = { value: 0 }, flex = { value: 0 }) {
+	const material = createRubber()
+	const prepare = material.onBeforeCompile
+	material.side = T.DoubleSide
+	material.color.set('#353c44')
+	material.roughness = 0.68
+	material.onBeforeCompile = (shader, renderer) => {
+		prepare.call(material, shader, renderer)
+		shader.uniforms.deformation = flex
+		shader.uniforms.phase = tread
+		// Beads stay on the rigid rim. Only the lower contact patch follows
+		// the vertical tyre compression determined by the road and hub.
+		shader.vertexShader =
+			'uniform float deformation;\n' +
+			shader.vertexShader.replace(
+				'vTyrePoint = position;',
+				'vTyrePoint = position;\ntransformed.y -= smoothstep(.274,.3837,-position.y)*deformation;',
+			)
+		shader.fragmentShader =
+			'uniform float phase;\n' +
+			shader.fragmentShader.replace(
+				'float around = atan(vTyrePoint.y, vTyrePoint.x) / 6.28318530718;',
+				'float around = (atan(vTyrePoint.y,vTyrePoint.x)+phase)/6.28318530718;',
+			)
+	}
+	material.customProgramCacheKey = () => 'car-tyre-section'
+	return material
+}
+
 /** A physical bead and a stepped rim are retained at the cut, instead of
  * leaving a gap between a solid rubber ring and a floating brake rotor. */
 function makeWheel() {
@@ -79,31 +108,7 @@ function makeWheel() {
 		barrel = section(rim)
 	const tread = { value: 0 },
 		flex = { value: 0 }
-	const material = createRubber()
-	const prepare = material.onBeforeCompile
-	material.side = T.DoubleSide
-	material.color.set('#353c44')
-	material.roughness = 0.68
-	material.onBeforeCompile = (shader, renderer) => {
-		prepare.call(material, shader, renderer)
-		shader.uniforms.deformation = flex
-		shader.uniforms.phase = tread
-		// Beads stay on the rigid rim. Only the lower contact patch follows
-		// the vertical tyre compression determined by the road and hub.
-		shader.vertexShader =
-			'uniform float deformation;\n' +
-			shader.vertexShader.replace(
-				'vTyrePoint = position;',
-				'vTyrePoint = position;\ntransformed.y -= smoothstep(.274,.3837,-position.y)*deformation;',
-			)
-		shader.fragmentShader =
-			'uniform float phase;\n' +
-			shader.fragmentShader.replace(
-				'float around = atan(vTyrePoint.y, vTyrePoint.x) / 6.28318530718;',
-				'float around = (atan(vTyrePoint.y,vTyrePoint.x)+phase)/6.28318530718;',
-			)
-	}
-	material.customProgramCacheKey = () => 'car-tyre-section'
+	const material = createSectionRubber(tread, flex)
 	const radius = new T.Vector3(S.dimensions.frontAxleX, R, 0)
 	const planes = [-1, 1].map((x) =>
 		new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(x * -Math.cos(cut), -Math.sin(cut), 0), radius),

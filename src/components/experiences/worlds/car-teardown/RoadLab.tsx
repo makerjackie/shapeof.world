@@ -17,45 +17,50 @@ const {
 } = S
 type Test = { spring: RefObject<SuspensionState> } | { steer: RefObject<SteeringState> }
 
+export function createRoadMaterial(distance = { value: 0 }) {
+	const asphalt = new T.MeshStandardMaterial({ color: '#686e73', roughness: 0.89, metalness: 0.04, side: T.DoubleSide })
+	asphalt.onBeforeCompile = (shader) => {
+		shader.uniforms.roadDistance = distance
+		shader.vertexShader =
+			'varying vec3 roadP;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nroadP=position;')
+		shader.fragmentShader = [
+			'varying vec3 roadP; uniform float roadDistance;',
+			'float grain(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}',
+			shader.fragmentShader,
+		]
+			.join('\n')
+			.replace(
+				'#include <color_fragment>',
+				[
+					'#include <color_fragment>',
+					'vec2 p=vec2(roadP.x+roadDistance,roadP.y);',
+					'float edge=abs(p.y);',
+					'float noise=grain(floor(p*410.))*.48+grain(floor(p*142.))*.29+grain(floor(p*998.))*.23;',
+					'vec3 asphalt=mix(vec3(.034,.04,.05),vec3(.175,.187,.20),noise);',
+					'asphalt *= 1.-.26*(1.-smoothstep(.08,.16,edge));',
+					'float mark=1.-smoothstep(.010,.013,abs(edge-.299));',
+					'float tick=1.-smoothstep(.006,.01,abs(fract((p.x+.016)*5.)-.5)*.2);',
+					'float faint=step(.319,edge)*step(edge,.371)*tick;',
+					'float bump=smoothstep(.002,.012,roadP.z);',
+					'asphalt=mix(asphalt,vec3(.52,.285,.087),bump*.62);',
+					'asphalt=mix(asphalt,vec3(.85,.91,1.),(mark+faint)*(.27+noise*.52));',
+					'float contact=exp(-75.69*roadP.x*roadP.x-25.*p.y*p.y);',
+					'float fade=smoothstep(1.,2.4,abs(roadP.x));',
+					'diffuseColor.rgb=mix(asphalt*(1.-.88*contact),vec3(.009,.013,.02),fade);',
+				].join('\n'),
+			)
+	}
+	asphalt.customProgramCacheKey = () => 'car-road-lab-v1'
+	return asphalt
+}
+
 /** The aggregate, road marks and the physical bump use the same travelled
  * distance as the wheel. Only the plane moves in this reference frame. */
 function TestRoad(p: Test) {
 	const road = useMemo(() => {
 		const distance = { value: 0 }
 		const surface = new T.PlaneGeometry(4.8, 0.86, 256, 1)
-		const asphalt = new T.MeshStandardMaterial({ color: '#686e73', roughness: 0.89, metalness: 0.04, side: T.DoubleSide })
-		asphalt.onBeforeCompile = (shader) => {
-			shader.uniforms.roadDistance = distance
-			shader.vertexShader =
-				'varying vec3 roadP;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nroadP=position;')
-			shader.fragmentShader = [
-				'varying vec3 roadP; uniform float roadDistance;',
-				'float grain(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}',
-				shader.fragmentShader,
-			]
-				.join('\n')
-				.replace(
-					'#include <color_fragment>',
-					[
-						'#include <color_fragment>',
-						'vec2 p=vec2(roadP.x+roadDistance,roadP.y);',
-						'float edge=abs(p.y);',
-						'float noise=grain(floor(p*410.))*.48+grain(floor(p*142.))*.29+grain(floor(p*998.))*.23;',
-						'vec3 asphalt=mix(vec3(.034,.04,.05),vec3(.175,.187,.20),noise);',
-						'asphalt *= 1.-.26*(1.-smoothstep(.08,.16,edge));',
-						'float mark=1.-smoothstep(.010,.013,abs(edge-.299));',
-						'float tick=1.-smoothstep(.006,.01,abs(fract((p.x+.016)*5.)-.5)*.2);',
-						'float faint=step(.319,edge)*step(edge,.371)*tick;',
-						'float bump=smoothstep(.002,.012,roadP.z);',
-						'asphalt=mix(asphalt,vec3(.52,.285,.087),bump*.62);',
-						'asphalt=mix(asphalt,vec3(.85,.91,1.),(mark+faint)*(.27+noise*.52));',
-						'float contact=exp(-75.69*roadP.x*roadP.x-25.*p.y*p.y);',
-						'float fade=smoothstep(1.,2.4,abs(roadP.x));',
-						'diffuseColor.rgb=mix(asphalt*(1.-.88*contact),vec3(.009,.013,.02),fade);',
-					].join('\n'),
-				)
-		}
-		asphalt.customProgramCacheKey = () => 'car-road-lab-v1'
+		const asphalt = createRoadMaterial(distance)
 		return { surface, asphalt, distance }
 	}, [])
 	const last = useRef(NaN)

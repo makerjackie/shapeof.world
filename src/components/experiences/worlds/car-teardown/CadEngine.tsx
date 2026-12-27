@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useContext, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { AnimationScope, useFrame } from './animation'
 import { guardHiddenGroup } from './visibility'
 import { primeMaterials } from './prime-materials'
@@ -216,6 +216,7 @@ export function CadEngine({
 	explode?: number
 	inspection?: PartInspection
 }) {
+	const active = useContext(AnimationScope)
 	const section = mode === 'section'
 	const single = section && cutaway === 'single'
 	const oneBore = single || mode === 'bay'
@@ -340,7 +341,7 @@ export function CadEngine({
 			)}
 			{single && <CrankPinFace angleRef={angleRef} />}
 			{mode !== 'assembly' && (
-				<AnimationScope.Provider value={section}>
+				<AnimationScope.Provider value={active && section}>
 					<group
 						visible={section}
 						onUpdate={guardHiddenGroup}

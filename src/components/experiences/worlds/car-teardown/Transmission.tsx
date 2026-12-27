@@ -1,7 +1,7 @@
+import type { GearSet } from './gear-set'
 import { useOwnedResource, useOwnedGroup } from './resource-lifetime'
 import { Clutch } from './Clutch'
 import { SelectorFork, ShaftBearings } from './SelectorHardware'
-import { finishGear } from './gear-web'
 import { useTorqueMaterial } from './torque-material'
 import { PinionEnd, SplinedEnd, RingFlange, CarrierWeb } from './AxleCouplings'
 import { radialGeometry } from './repeated-geometry'
@@ -13,7 +13,6 @@ import {
 	createAnnulus,
 	createBellHousing,
 	createGearboxCase,
-	createGearboxGear,
 	GEARBOX_GEARS,
 	gearboxGearAngle,
 	dogIndex,
@@ -29,6 +28,7 @@ import type { SteeringState } from './steering-model'
 import { createDifferentialResources } from './differential-geometry'
 
 export type TransmissionProps = {
+	train: GearSet
 	ownFlywheel?: boolean
 	view: 'gearbox' | 'path' | 'assembly'
 	stateRef: RefObject<TransmissionState>
@@ -46,12 +46,11 @@ function useOwnedGeometry(factory: () => T.BufferGeometry, dependencies: unknown
 	useOwnedResource(geometry)
 	return geometry
 }
-function Gear({ node, stateRef, detail }: Clock & { node: GearNode; detail: number }) {
+function Gear({ node, stateRef, train }: Clock & { node: GearNode; train: GearSet }) {
 	const ref = useRef<T.Group>(null)
 	const dogs = useRef<T.Group>(null)
-	const geometry = useOwnedGeometry(() => createGearboxGear(node, detail), [node, detail])
+	const geometry = train.gear(node)
 	const material = useTorqueMaterial(node.id, stateRef, false, true)
-	const dogGeometry = useOwnedGeometry(() => finishGear(createAnnulus(G.dogRadius, G.gearBore, G.dogWidth), 0.91, 0.77))
 	// Each free gear's dog ring faces the appropriate synchronizer, not another gear.
 	const sleeve =
 		node.shaft === 'free'
@@ -61,13 +60,7 @@ function Gear({ node, stateRef, detail }: Clock & { node: GearNode; detail: numb
 				: undefined
 	const dogSign = sleeve ? Math.sign(G.sleeves[sleeve].x - node.x) : 0
 	const dogX = (dogSign * (G.gearWidth + G.dogWidth)) / 2
-	const dogTeeth = useOwnedGeometry(() =>
-		finishGear(
-			radialGeometry(new T.BoxGeometry(G.dogWidth, G.sleeveGroove * 0.6, G.sleeveGroove * 0.7), G.dogTeeth, G.dogRadius, 'x'),
-			0.96,
-			1,
-		),
-	)
+	const coupling = sleeve && train.coupling()
 	useFrame(() => {
 		const state = stateRef.current
 		const a = gearboxGearAngle(node, state)
@@ -80,10 +73,10 @@ function Gear({ node, stateRef, detail }: Clock & { node: GearNode; detail: numb
 	return (
 		<group ref={ref} position={[node.x, node.y, node.z]} userData={{ partId: node.id }}>
 			<mesh geometry={geometry} material={material} castShadow />
-			{sleeve && (
+			{coupling && (
 				<group ref={dogs} position-x={dogX}>
-					<mesh geometry={dogGeometry} material={material} />
-					<mesh geometry={dogTeeth} material={material} />
+					<mesh geometry={coupling.ring} material={material} />
+					<mesh geometry={coupling.teeth} material={material} />
 				</group>
 			)}
 		</group>
@@ -467,7 +460,7 @@ function OutputFlange({ stateRef }: Clock) {
 }
 
 /** Every animated part consumes the same pure-model clock; no component integrates time. */
-export function Transmission({ stateRef, xray, assembly, steeringRef, view, ownFlywheel = true }: TransmissionProps) {
+export function Transmission({ train, stateRef, xray, assembly, steeringRef, view, ownFlywheel = true }: TransmissionProps) {
 	const [idlerY, idlerZ] = reverseIdlerCentre()
 	if (assembly === 'rear-axle') return <AxleTeardown stateRef={steeringRef} />
 	return (
@@ -518,7 +511,7 @@ export function Transmission({ stateRef, xray, assembly, steeringRef, view, ownF
 							}
 							representative={node.shaft === 'idler'}
 						>
-							<Gear node={node} stateRef={stateRef} detail={view === 'path' ? 4 : 8} />
+							<Gear node={node} stateRef={stateRef} train={train} />
 						</TeardownPart>
 					))}
 					{SLEEVE_IDS.map((id) => (

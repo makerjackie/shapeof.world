@@ -323,6 +323,14 @@ function Contents(current: SceneProps) {
 			gl.info.reset()
 		}
 	}, 1)
+	// Keep the bank asleep while following its shaft and wheels. Return to
+	// the same hardware for the exploded view. Direct road links never mount
+	// the engine, and closing the car still releases every prepared part.
+	const bankMounted = useRef(false)
+	const parked = bankMounted.current && ['gear', 'diff', 'tyre', 'turn', 'brake', 'spring'].includes(p.place)
+	useEffect(() => {
+		bankMounted.current = !!engine && (parked || p.place === 'bank' || p.place === 'shaft')
+	}, [engine, parked, p.place])
 	const bay = p.selected === 'powertrain' && p.engineView === 'bay'
 	const showBody = !p.selected || bay || p.selected === 'body' || (!engine && p.selected === 'powertrain')
 	const showWheels = showBody && p.selected !== 'body'
@@ -431,29 +439,31 @@ function Contents(current: SceneProps) {
 						)}
 					<group name="mechanisms" visible={mechanismsShown} onUpdate={guardHiddenGroup}>
 						<AnimationScope.Provider value={mechanismsShown}>
-							{engine && mechanismsShown && (!p.selected || p.selected === 'powertrain' || p.place === 'shaft') && (
-								<group name="system-powertrain" position={base}>
-									<Suspense fallback={null}>
-										<CadEngine
-											asset={engine}
-											flash={flash}
-											angleRef={p.angleRef}
-											rpm={p.rpm}
-											mode={p.place === 'shaft' ? 'section' : p.selected ? p.engineView : 'assembly'}
-											cutaway={p.cutaway}
-											unwrappedAngleRef={p.unwrappedAngleRef}
-											pausedRef={p.pausedRef}
-											explode={p.selected === 'powertrain' || pulling ? p.partsExplode : 0}
-											inspection={{
-												active: p.selected === 'powertrain' && p.place === 'workshop',
-												hovered: p.hoveredPart,
-												selected: p.selectedPart,
-												anchorsRef: p.partAnchorsRef,
-												onHover: p.onHoverPart,
-												onSelect: p.onSelectPart,
-											}}
-										/>
-									</Suspense>
+							{engine && mechanismsShown && (!p.selected || p.selected === 'powertrain' || p.place === 'shaft' || parked) && (
+								<group name="system-powertrain" position={base} visible={!parked} onUpdate={guardHiddenGroup}>
+									<AnimationScope.Provider value={!parked}>
+										<Suspense fallback={null}>
+											<CadEngine
+												asset={engine}
+												flash={flash}
+												angleRef={p.angleRef}
+												rpm={p.rpm}
+												mode={p.place === 'shaft' ? 'section' : p.selected ? p.engineView : 'assembly'}
+												cutaway={parked ? 'bank' : p.cutaway}
+												unwrappedAngleRef={p.unwrappedAngleRef}
+												pausedRef={p.pausedRef}
+												explode={p.selected === 'powertrain' || pulling ? p.partsExplode : 0}
+												inspection={{
+													active: p.selected === 'powertrain' && p.place === 'workshop',
+													hovered: p.hoveredPart,
+													selected: p.selectedPart,
+													anchorsRef: p.partAnchorsRef,
+													onHover: p.onHoverPart,
+													onSelect: p.onSelectPart,
+												}}
+											/>
+										</Suspense>
+									</AnimationScope.Provider>
 								</group>
 							)}
 							{detailRequested && mechanismsShown && (

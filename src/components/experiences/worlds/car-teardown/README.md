@@ -30,6 +30,8 @@ In a cylinder view, scrubbing the crank stops at the chosen angle. The four stro
 - Floor reflection refreshes on camera, view or assembly changes (≤ 30 Hz) and at 8 Hz while only the idle turntable turns; running mechanisms never refresh it. The contact shadow is captured once per view and rotated with the turntable; it re-renders only for steering and suspension, where wheels move.
 - As a control or shot takes over, the turntable settles to rest (exponential damping alone never reaches zero and kept both caches refreshing forever).
 - With the body closed, the engine and chassis are not drawn, shadowed, picked or animated (`mechanisms` group with `guardHiddenGroup` and `AnimationScope`).
+- The 13 gearbox gears share one set of meshes between the close-up and the long view of the shaft. `gear-set.ts` builds one geometry per idle callback during the piston and cylinder bank views. A direct link builds missing pieces on demand. `road-programs.ts` prepares the road, tyre, gear and caliper shaders before the camera reaches the axle.
+- The cylinder bank sleeps off camera until the exploded view. Closing the car frees the working assembly. Each wiring loom, brake line, spring and anti-roll bar owns its tube geometry and releases it on unmount.
 - Panels over the canvas use no `backdrop-filter`. Canvas DPR is capped at 1.3 (capture mode uses the device ratio).
 - Picking goes through `pointer-events.ts`: no raycasts while orbiting, 4 mm line tolerance, nearest hit per object, hidden objects skipped. Three's default one-metre line tolerance once produced tens of thousands of hits per move; do not restore it.
 - `animation.tsx` / `visibility.ts`: hidden alternatives keep geometry but skip frame callbacks, world-matrix updates and picking. `RigidBatch` only wraps fixed local transforms.
@@ -51,4 +53,10 @@ For browser verification, run a local development or preview server, mirror the 
 
 ```sh
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-journey.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce
+```
+
+To check repeated playback, use the development server with the same local assets. The following test follows the camera three times at different speeds. It checks that the gears keep their identities across shots, the hidden engine stays still and GPU resource counts return to the first completed tour's baseline. The test writes `replay.json` in the evidence folder. Production builds omit the inspection hooks.
+
+```sh
+CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-replay.mjs
 ```

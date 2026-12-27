@@ -1,3 +1,4 @@
+import {useOwnedResource} from './resource-lifetime'
 import {MountingFrames} from './AssemblyHardware'
 import {BrakeCorner} from './BrakeMechanism'
 import {createBrakeState} from './brake-model'
@@ -74,6 +75,7 @@ function Pipe({points, radius, color, id, wire}: {points: Point3[]; radius: numb
 			),
 		[JSON.stringify(points), radius],
 	)
+	useOwnedResource(geometry)
 	return (
 		<mesh geometry={geometry} userData={{partId: id}}>
 			<meshStandardMaterial {...(wire ? harnessMaterial(color) : {color, metalness: 0.35, roughness: 0.55})} />

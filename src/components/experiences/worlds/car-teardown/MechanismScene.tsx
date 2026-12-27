@@ -1,3 +1,5 @@
+import {useRoadPrograms} from './road-programs'
+import {useGearSet} from './gear-set'
 import {RollingWheel, SuspensionRig} from './RoadLab'
 import {createBrakeState} from './brake-model'
 import {EngineBayHardware} from './AssemblyHardware'
@@ -20,7 +22,9 @@ import {systemOffset} from './parts'
 
 /** Loaded after the first request to open the car; no CAD or chassis code on entry. */
 export default function MechanismScene(p: SceneProps) {
+	useRoadPrograms(p.place)
 	const selected = p.selected
+	const train = useGearSet(p.place,selected === 'drivetrain')
 	const parts = useMemo(() => p.place === 'workshop' ? benchParts(selected,p.assembly) : [],[p.place,p.assembly,selected])
 	const rearSpin = useRef(0)
 	useFrame(() => { rearSpin.current = p.transmissionRef.current.wheelAngle }, -1)
@@ -40,7 +44,8 @@ export default function MechanismScene(p: SceneProps) {
 			{(!selected || selected === 'drivetrain') && (
 				<group name="system-drivetrain" position={selected ? [0, 0, 0] : systemOffset('drivetrain', p.explode)}>
 					<Transmission
-						view={p.place === 'gear' ? 'gearbox' : p.place === 'shaft' ? 'path' : 'assembly'}
+						train={train}
+						view={p.place === 'gear' || p.place === 'shaft' ? p.transmissionView : 'assembly'}
 						ownFlywheel={selected === 'drivetrain' && p.place !== 'shaft'}
 						stateRef={p.transmissionRef}
 						xray={selected === 'drivetrain'}
