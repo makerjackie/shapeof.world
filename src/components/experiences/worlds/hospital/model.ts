@@ -87,6 +87,8 @@ export type Story = {
   layer: number
   cut: number
   arrivals: number
+  /** The other side of the 48/h comparison, including a custom demand slider value. */
+  comparison: number
   pick: PickedWait
   booked: number
   exhibit: Exhibit | ''
@@ -99,7 +101,7 @@ export function enter(step: Stop, revision = 0): Story {
     step, p: step === 'projections' ? 2 / 179 : step === 'timeline' ? 1 : 0,
     running: !!durations[step] && step !== 'timeline', demonstrated: false,
     focus: 'both', layer: 0.51, cut: 1,
-    arrivals: step === 'capacity' ? 96 : 48, pick: '',
+    arrivals: step === 'capacity' ? 96 : 48, comparison: 96, pick: '',
     booked: 0, exhibit: '', camera: { ...home }, revision,
   }
 }
@@ -110,6 +112,7 @@ export function advance(s: Story, next: Stop, showing = false) {
   const target = enter(next, s.revision + 1)
   if (next === 'timeline' && (isExperiment(s.step) || s.step === 'timeline')) {
     target.arrivals = s.arrivals
+    target.comparison = s.arrivals === 48 ? s.comparison : s.arrivals
   } else if (s.step === 'load' && next === 'capacity') {
     target.arrivals = showing ? 96 : s.arrivals
     target.booked = s.booked
@@ -130,11 +133,14 @@ export function restore(link: Record<string, string>): Story {
   state.focus = step === 'fork' ? readOption(link, 'focus', focusModes, 'both') : 'both'
   state.layer = unit('z', state.layer)
   state.cut = wide(step) ? unit('cut', 1) : 1
-  state.arrivals = Math.round(readNumber(link, 'rate', state.arrivals, { min: 24, max: 132 }) / 6) * 6
+  const rate = (key: string, fallback: number) => Math.round(readNumber(link, key, fallback, { min: 24, max: 132 }) / 6) * 6
+  state.arrivals = rate('rate', state.arrivals)
   state.booked = Math.round(readNumber(link, 'booked', 0, { min: 0, max: 65 }) / 5) * 5
   state.demonstrated = readBoolean(link, 'done', false)
   state.exhibit = readOption(link, 'item', ['', ...exhibits] as const, '')
   if (step === 'timeline') {
+    const pair = state.arrivals === 48 ? rate('pair', 96) : state.arrivals
+    state.comparison = pair === 48 ? 96 : pair
     state.pick = readOption(link, 'pick', ['', ...waits, 'demo'] as const, '')
     state.p = unit('p', locationOf(caseClock(state.arrivals), state.pick))
     state.running = readBoolean(link, 'play', false) && state.p < 1
@@ -162,6 +168,7 @@ export function publish(s: Story): ShareState {
   if (isExperiment(s.step)) { out.rate = s.arrivals; out.booked = s.booked }
   if (s.step === 'timeline') {
     out.rate = s.arrivals
+    if (s.arrivals === 48 && s.comparison !== 96) out.pair = s.comparison
     if (s.pick) out.pick = s.pick
   }
   if (s.exhibit) out.item = s.exhibit
@@ -272,7 +279,8 @@ export function caseClock(arrivals: number) {
 
 export function inspectWait(s: Story, pick: PickedWait, arrivals = s.arrivals): Story {
   return {
-    ...s, pick, arrivals, p: locationOf(caseClock(arrivals), pick),
+    ...s, pick, arrivals, comparison: arrivals === 48 ? s.comparison : arrivals,
+    p: locationOf(caseClock(arrivals), pick),
     running: false, demonstrated: !!pick, revision: s.revision + 1,
     camera: pick && pick === s.pick ? s.camera : { ...home },
   }

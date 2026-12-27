@@ -240,3 +240,17 @@
   .wk:has(.teeth-verdict) .wk-card h3 { font-size:15px; }
   .wk:has(.teeth-verdict) .wk-card-body { line-height:1.28; gap:3px; }
 }
+
+.wk .teeth-words .wk-actions:has(.teeth-meal) { gap: 4px 15px; }
+.wk .teeth-meal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 37px;
+  color: var(--wk-accent);
+  font-size: 14px;
+  text-underline-offset: 4px;
+}
+@container (max-height: 510px) or (max-width: 380px) {
+  .wk .teeth-words .wk-actions:has(.teeth-meal) { gap: 2px 8px; }
+  .wk .teeth-meal { min-height: 30px; font-size: 12px; }
+}

@@ -41,6 +41,12 @@ export type Trace = {
   pace: Pace
   mark?: number
   demo?: boolean
+  /** A received mark must never be described as this visitor's action. */
+  received?: boolean
+  /** Dismissing an explanation keeps the flag and the StepBar's progress. */
+  dismissed?: boolean
+  /** Even an unmarked retry should not force a demonstration. */
+  tried?: boolean
   /** Transient: StepBar is showing the split, not a second user action. */
   preview?: boolean
 }
@@ -131,6 +137,7 @@ export function readTrace(incoming: Record<string, string>) {
   const trace: Trace = { time, pace }
   if (mark >= 0 && mark <= lastSecond) trace.mark = tenth(mark)
   if (demo) trace.demo = true
+  else if (trace.mark !== undefined) trace.received = true
   const visit = readVisit({ ...incoming, step: shotAt(time).beat })
   return { ...enterTrace(visit, trace), view: visit.view, open: visit.open }
 }

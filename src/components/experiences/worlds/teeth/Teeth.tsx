@@ -28,7 +28,10 @@ import {
   type Step,
 } from '~/components/experiences/world-kit'
 import { Explain } from '~/components/experiences/world-ui'
+import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
+import { worldPath } from '~/lib/world-urls'
 import { isWorldPaused } from '~/lib/world-playback'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { Scene } from './Scene'
@@ -89,6 +92,7 @@ const articles = [
 type Run = { shot: Shot; from: number; to: number; elapsed: number; seconds: number; again: boolean }
 
 export function Teeth({ controls }: { controls: ExperienceControls }) {
+  const { locale } = useI18n()
   const tx = useExperienceI18n(),
     incoming = useIncomingShareState(),
     reduced = useWorldReducedMotion()
@@ -275,6 +279,11 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
   const closed = shot === 'slice' ? v.value < 0.45 : !v.section
   const showThird = shot === 'endo' && v.value >= 0.999 && v.section && !v.through
   const clickable = canClose(shot) || shot === 'contact'
+  const nextBite = () => {
+    const query = new URLSearchParams({ [SHARE_STATE_PARAM]: encodeShareState({ step: 'trace', t: 0 }) })
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa') === '1') query.set('qa', '1')
+    return worldPath('digestion', locale) + '?' + query
+  }
   const kicker = shot === 'implant' ? '缺牙修复示例' : kickers[chapter]
   return (
     <WorldStage id="teeth" label={tx('拆开一口牙')} controls={controls} shade="none">
@@ -361,9 +370,12 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
                 {tx(v.protect ? '看反复产酸' : '看矿物质回补')}
               </Action>
             ) : shot === 'contact' ? (
-              <Action outline icon={ArrowCounterClockwise} onClick={() => enter('fissure')}>
-                {tx('重看这条沟')}
-              </Action>
+              <>
+                <Action outline icon={ArrowCounterClockwise} onClick={() => enter('fissure')}>
+                  {tx('重看这条沟')}
+                </Action>
+                <a className="teeth-meal" href={nextBite()}>{tx('跟一口面往下走')} →</a>
+              </>
             ) : (
               <Action outline icon={showThird ? StackSimple : Scissors} onClick={section}>
                 {tx(showThird ? '找第三条根管' : closed ? '回到剖面' : '查看外表')}

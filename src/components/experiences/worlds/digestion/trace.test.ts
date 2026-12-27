@@ -38,10 +38,8 @@ describe('one tagged carbon • compressed playback', () => {
       const t = i/10
       const {groupSizes, visible} = oxidation(shotAt(t).at)
       expect(visible).toBeCloseTo(1)
-      if (t !== 26 && t !== 22) {
-        const groups = moleculeAt(t) === 'glucose' ? [6] : moleculeAt(t) === 'pyruvate' ? [3,3] : [3,2,1]
-        expect(groupSizes).toEqual(groups)
-      }
+      const groups = moleculeAt(t) === 'glucose' ? [6] : moleculeAt(t) === 'pyruvate' ? [3,3] : [3,2,1]
+      expect(groupSizes).toEqual(groups)
       expect(groupSizes.reduce((a,b)=>a+b,0)).toBe(6)
       expect(verdict(t)==='formed').toBe(t>=25 && t<=29)
     }
@@ -106,7 +104,7 @@ describe('carbon sharing and old links', () => {
       expect(link).not.toContain('at:')
       const open = readTrace(decodeShareState(link))
       expect(open).toMatchObject({beat:'cell',playing:false,open:false,view:v.view})
-      expect(open?.trace).toEqual(trace)
+      expect(open?.trace).toEqual('mark' in trace && !('demo' in trace) ? {...trace,received:true} : trace)
       expect(open?.at).toBeCloseTo(shotAt(28).at)
     }
   })
@@ -114,7 +112,7 @@ describe('carbon sharing and old links', () => {
     for (const mark of ['-1','NaN','43','Infinity','', 'null']) {
       expect(readTrace({step:'trace',t:'9999',pace:'4',mark})?.trace).toEqual({time:42,pace:1})
     }
-    expect(readTrace({step:'trace',t:'-1',mark:'0',pace:'0.5'})?.trace).toEqual({time:0,mark:0,pace:.5})
+    expect(readTrace({step:'trace',t:'-1',mark:'0',pace:'0.5'})?.trace).toEqual({time:0,mark:0,pace:.5,received:true})
     expect(readTrace({step:'trace',demo:'1',mark:'0'})?.trace).toEqual({time:0,pace:1,demo:true,mark:28})
     expect(tenth(NaN)).toBe(0)
     expect(tenth(1.28)).toBe(1.3)

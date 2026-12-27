@@ -106,8 +106,8 @@ export function CaseTimeline({ state: s, inspect, update }: {
           <Tabs label={tx('哪段等待更久？')} value={selected}
             tabs={waits.map(id => ({ id, label: tx(names[id]) + ' ' + minuteSecond(clock[id].seconds) }))}
             onChange={id => inspect(id)} />
-          <Action outline icon={ArrowsLeftRight} onClick={() => inspect(s.pick, s.arrivals === 48 ? 96 : 48)}>
-            {tx(s.arrivals === 48 ? '改为 96 人/时' : '回到 48 人/时')}
+          <Action outline icon={ArrowsLeftRight} onClick={() => inspect(s.pick, s.arrivals === 48 ? s.comparison : 48)}>
+            {s.arrivals === 48 ? tx('改为 96 人/时').replace('96', String(s.comparison)) : tx('回到 48 人/时')}
           </Action>
         </div>
       </section>

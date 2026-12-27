@@ -39,7 +39,7 @@ export default {
   duration: 210,
   evidence: 'modeled',
   accent: '#f6c581',
-  related: ['eye', 'human-atlas'],
+  related: ['digestion', 'eye', 'human-atlas'],
   sources: [
     {
       label: '美国牙医协会 · 牙齿解剖',

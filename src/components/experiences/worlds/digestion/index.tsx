@@ -5,8 +5,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, Pin, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readOption } from '~/lib/share-state'
+import { encodeShareState, readOption, SHARE_STATE_PARAM } from '~/lib/share-state'
+import { worldPath } from '~/lib/world-urls'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { choices, notes, story, timeline, ui } from './copy'
 import { CarbonTrace } from './CarbonTrace'
@@ -34,7 +36,16 @@ const inside: Record<Beat, readonly Note[]> = {
 }
 
 export function Digestion({ controls }: { controls: ExperienceControls }) {
+  const { locale } = useI18n()
   const tx = useExperienceI18n(), incoming = useIncomingShareState()
+  function connection(world: 'teeth' | 'heartbeat') {
+    // A new subject starts in the other world. Do not forward the result,
+    // camera, tracking parameters or arbitrary query data from this visit.
+    const packed = world === 'teeth' ? encodeShareState({shot:'predict'}) : encodeShareState({mode:'follow',trip:0})
+    const query = new URLSearchParams({[SHARE_STATE_PARAM]:packed})
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa') === '1') query.set('qa','1')
+    return worldPath(world,locale)+'?'+query
+  }
   const reduced = useWorldReducedMotion()
   const api = useRef<Controls | null>(null), pins = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLDivElement>(null)
@@ -134,14 +145,14 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
     if (!trace) return
     if (playing) api.current?.sound.stop()
     api.current?.sound.cue('seek')
-    change({...trace, time, preview:false})
+    change({...trace, time, preview:false, dismissed:false})
   }
   function playTrace() {
     if (!trace) return
     const time = currentSecond()
     if (failed) return scrub(time===lastSecond ? 0 : stepAlong(time,1))
     if (playing) api.current?.sound.stop()
-    change({...trace, time:time===lastSecond && !playing ? 0 : time, preview:false},!playing)
+    change({...trace, time:time===lastSecond && !playing ? 0 : time, preview:false, dismissed:false},!playing)
   }
   function paceTrace(pace: Pace) {
     if (!trace) return
@@ -162,6 +173,9 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
     if (!trace) return
     const animate = !failed && !live.reduced && !!api.current
     change({ ...trace, preview:false, time:animate ? reaction.end : 33.6 },animate,true)
+  }
+  function dismissTrace() {
+    if (trace) change({...trace, time:currentSecond(), dismissed:true, preview:false})
   }
   function traceInfo() {
     if (!trace) return
@@ -191,19 +205,25 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   const activeNote = isNote(focus) ? focus : null
   const slot = activeNote ? list.indexOf(activeNote) : -1
   const showAround = (diff:number) => inspect(list[(slot+diff+list.length)%list.length])
+  const escapeTrace = useRef<() => void>(()=>{})
+  escapeTrace.current = () => {
+    if (focus) update({focus:null})
+    else if (trace && !trace.dismissed && (trace.preview || !playing && trace.mark === tenth(trace.time))) dismissTrace()
+    else if (trace) exitTrace()
+  }
+  const canEscape = !!focus || !!trace
   useEffect(() => {
-    if (!focus && !trace) return
+    if (!canEscape) return
     const escape = (e:KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
       const stage = document.querySelector('.wk:has(.digestion-scene)')
       if (!stage || stage.closest('[inert],[data-overlays-hidden="true"],[data-panel-open="true"]')) return
       e.preventDefault()
-      if (focus) update({focus:null})
-      else if (trace) exitTrace()
+      escapeTrace.current()
     }
     document.addEventListener('keydown',escape,true)
     return () => document.removeEventListener('keydown',escape,true)
-  },[focus,trace,update,exitTrace])
+  },[canEscape])
 
   const chapters = [
     {id:'bite',label:tx(ui.mouth),icon:BowlFood}, {id:'gut',label:tx(ui.gut),icon:Waves},
@@ -235,7 +255,8 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
     </div>}
     {trace ? <CarbonTrace trace={trace} playing={playing} open={open} canCut={cuttable(beat)} info={!!focus}
       toggleInfo={traceInfo} cut={section} mark={leaveMark} seek={scrub} play={playTrace} speed={paceTrace}
-      retry={()=>change({time:trace.mark ?? currentSecond(),pace:trace.pace})}
+      retry={()=>change({time:trace.mark ?? currentSecond(),pace:trace.pace,tried:true})}
+      dismiss={dismissTrace}
       exit={exitTrace} follow={followTrace}/> : <>
     {day && <div ref={pins} className="digestion-pins">
       {endpoints[pick].map(id=><div className="digestion-pin" key={id}>
@@ -257,7 +278,10 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
             tabs={[{id:'rest',label:tx(ui.rest)},{id:'active',label:tx(ui.active)}]}/>
         </div>}
         {beat==='breath'
-          ? <Action outline icon={Rewind} onClick={()=>beginTrace(lastSecond)}>{tx(c.fromEnd)}</Action>
+          ? <>
+              <Action outline icon={Rewind} onClick={()=>beginTrace(lastSecond)}>{tx(c.fromEnd)}</Action>
+              <a className="digestion-related" href={connection('heartbeat')}>{tx(c.toHeart)} →</a>
+            </>
           : cuttable(beat) && <Action outline icon={open?Cube:CubeTransparent} onClick={section}>{tx(open?ui.close:ui.open)}</Action>}
       </WorldTitle>
       {activeNote && <Card kicker={tx(ui.inspect)} title={tx(notes[activeNote].title)}
@@ -266,6 +290,7 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
         onPrevious={slot>=0&&list.length>1 ? ()=>showAround(-1) : undefined}
         onNext={slot>=0&&list.length>1 ? ()=>showAround(1) : undefined}>
         <p>{tx(notes[activeNote].line)}</p>
+        {activeNote==='tooth' && <a className="digestion-related" href={connection('teeth')}>{tx(c.toTooth)} →</a>}
       </Card>}
     </div>
     {day && <Transport label={tx(ui.time)} min={0} max={ceiling} step={.5} value={hours} onChange={seek}
@@ -280,7 +305,7 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
     </Tools>
     </>}
     <StepBar world="digestion" label={tx(ui.road)} now={trace?'trace':beat} chapters={chapters} steps={steps}
-      shown={trace ? trace.mark !== undefined : live.tried}/>
+      shown={trace ? trace.mark !== undefined || !!trace.tried : live.tried}/>
   </WorldStage>
 }
 

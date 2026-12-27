@@ -79,19 +79,20 @@ type Props = {
   play: () => void
   speed: (pace: Pace) => void
   retry: () => void
+  dismiss: () => void
   exit: () => void
   follow: () => void
 }
-function Result({ trace, retry, follow, seek }: Pick<Props,'trace'|'retry'|'follow'|'seek'>) {
+function Result({ trace, retry, dismiss, follow, seek }: Pick<Props,'trace'|'retry'|'dismiss'|'follow'|'seek'>) {
   const tx = useExperienceI18n()
   const marked = trace.mark!
   const type = verdict(marked), [heading, line] = results[type]
   const difference = offset(marked)
   const readout = `${marked.toFixed(1)} s`
   const caught = type === 'formed'
-  return <Card kicker={tx(trace.demo ? c.demo : c.mine)+' · '+readout} title={tx(heading)}
-    onClose={retry} closeLabel={tx(c.retry)}>
-    <div className="digestion-result" data-result={type} data-by={trace.demo?'demo':'player'} role="status">
+  return <Card kicker={tx(trace.demo ? c.demo : trace.received ? c.received : c.mine)+' · '+readout} title={tx(heading)}
+    onClose={dismiss} closeLabel={tx(ui.dismiss)}>
+    <div className="digestion-result" data-result={type} data-by={trace.demo?'demo':trace.received?'shared':'player'} role="status">
       <Change time={marked} compare={caught ? seek : undefined}/>
       <p>{tx(line)}</p>
       {caught && <strong>{tx(c.releaseProof)}</strong>}
@@ -117,15 +118,15 @@ function CarbonRail({ trace, playing, seek, play, speed }: Pick<Props,'trace'|'p
   return <div className="digestion-rail" data-experience-overlay="true" data-trace-time={t}
       data-mark={mark} data-motion={playing ? 'play' : 'pause'}>
     <div className="digestion-rail-head">
-      <Action icon={Rewind} onClick={()=>seek(lastChange(t))}>{tx(c.view)}</Action>
+      <Action icon={Rewind} onClick={()=>seek(t ? lastChange(t) : lastSecond)}>{tx(t ? c.view : c.fromEnd)}</Action>
       <Tabs label={tx(c.speed)} value={String(pace)} onChange={id=>speed(Number(id) as Pace)}
         tabs={[{id:'0.5',label:'0.5×'},{id:'1',label:'1×'},{id:'2',label:'2×'}]}/>
     </div>
     <div className="digestion-track wk-glass">
-      <Tool icon={SkipBack} label={tx(c.prior)} onClick={()=>seek(stepAlong(t,-1))}/>
+      <Tool icon={SkipBack} label={tx(t ? c.prior : c.fromEnd)} onClick={()=>seek(t ? stepAlong(t,-1) : lastSecond)}/>
       <Tool icon={playing ? Pause : isEnd ? ArrowCounterClockwise : Play}
         label={tx(playing ? c.pause : isEnd ? c.replay : c.play)} onClick={play}/>
-      <Tool icon={SkipForward} label={tx(c.next)} onClick={()=>seek(stepAlong(t,1))}/>
+      <Tool icon={SkipForward} label={tx(isEnd ? c.start : c.next)} onClick={()=>seek(isEnd ? 0 : stepAlong(t,1))}/>
       <div className="digestion-track-line">
         <Slider label={tx(c.timeline)} min={0} max={lastSecond} value={t} step={.1}
           onChange={seek} readout={readout+' · '+tx(clues[clueAt(t)][0])}/>
@@ -147,7 +148,7 @@ export function CarbonTrace(p: Props) {
   const tx = useExperienceI18n()
   const t = tenth(trace.time)
   const [title, line] = clues[clueAt(t)]
-  const reveal = trace.mark !== undefined && (!playing && trace.mark === t || trace.preview)
+  const reveal = !trace.dismissed && trace.mark !== undefined && (!playing && trace.mark === t || trace.preview)
   const choose = !t && !playing && trace.mark === undefined
   return <>
     <div className="digestion-record" data-experience-overlay="true" data-clue={clueAt(t)}>

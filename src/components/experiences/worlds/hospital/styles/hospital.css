@@ -397,4 +397,6 @@
   .hospital-clock { padding: 4px 7px; bottom: calc(var(--wk-rail) + 48px); --row: 15px; }
   .hospital-clock-head { margin-bottom: 0; line-height: 1.18; }
   .hospital-playhead { margin: 2px 0; }
+  .hospital-pick { gap: 4px; }
+  .hospital-pick .wk-action.is-outline { padding-inline: 6px; }
 }

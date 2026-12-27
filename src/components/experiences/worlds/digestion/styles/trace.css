@@ -287,3 +287,24 @@
     clip-path: inset(50%);
   }
 }
+
+.wk .digestion-related {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--wk-accent);
+  text-underline-offset: 4px;
+  font-size: 14px;
+}
+.wk .digestion-check .digestion-change { max-width: 100%; }
+.wk .digestion-compare .digestion-counter > svg { width: 48px; height: 28px; }
+@container (max-width: 380px) or (max-height: 510px) {
+  .wk .digestion-related { font-size: 12px; min-height: 30px; }
+  .wk .digestion-compare .digestion-counter > svg { width: 43px; height: 25px; }
+}
+@container (max-height: 690px) and (orientation: portrait) {
+  .wk:has(.digestion-rail):has(.digestion-scene) .wk-tools { bottom: calc(var(--wk-rail) + 153px); }
+  .wk .digestion-record .wk-card-body { line-height: 1.35; }
+  .wk .digestion-record .wk-card-head { min-height: 29px; }
+  .wk .digestion-record .wk-card-head .wk-round { width: 30px; height: 30px; }
+}

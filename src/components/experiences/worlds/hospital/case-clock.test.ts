@@ -15,6 +15,9 @@ describe('one fictional A17 case on the existing hospital queue', () => {
     expect(longestWait(high)).toEqual(['line'])
     expect(minuteSecond(high.total - low.total)).toBe('10:00')
     expect(caseClock(54)).toEqual(low)
+    // A smaller flow can also reach the same review round via a different split.
+    const sparse = caseClock(24)
+    expect([sparse.line.seconds, sparse.review.seconds, sparse.total]).toEqual([14, 46, low.total])
     for (const key of ['transit', 'process', 'check', 'send'] as const) {
       expect(high[key].seconds).toBe(low[key].seconds)
     }
@@ -84,6 +87,29 @@ describe('A17 guide, retry and share', () => {
     expect(advance(crowded, 'timeline')).toMatchObject({ arrivals: 96, pick: '', demonstrated: false, p: 1, running: false })
     expect(advance(crowded, 'ct')).toMatchObject({ pick: '', demonstrated: false, p: 0 })
     expect(advance({ ...enter('load'), arrivals: 132 }, 'timeline').arrivals).toBe(132)
+  })
+
+  it('keeps a custom pair through baseline, retry, share, and a switch back', () => {
+    for (let rate = 24; rate <= 132; rate += 6) {
+      const entry = advance({ ...enter('load'), arrivals: rate }, 'timeline')
+      const baseline = inspectWait(entry, 'line', 48)
+      const other = rate === 48 ? 96 : rate
+      expect(baseline.comparison).toBe(other)
+      expect(publish(baseline).pair).toBe(other === 96 ? undefined : rate)
+      expect(advance(baseline, 'timeline').comparison).toBe(other)
+      const linked = restore(decodeShareState(encodeShareState(publish(baseline))))
+      expect(inspectWait(linked, linked.pick, linked.comparison)).toMatchObject({
+        arrivals: other, comparison: other, pick: 'line', running: false,
+      })
+      expect(advance(baseline, 'ct').comparison).toBe(96)
+    }
+    expect(restore({ step: 'timeline', rate: '48', pair: '48' }).comparison).toBe(96)
+    expect(restore({ step: 'timeline', rate: '48', pair: 'NaN' }).comparison).toBe(96)
+    expect(restore({ step: 'timeline', rate: '48', pair: '0' }).comparison).toBe(24)
+    expect(restore({ step: 'timeline', rate: '48', pair: '9999' }).comparison).toBe(132)
+    expect(restore({ step: 'timeline', rate: '-1', pair: '132' })).toMatchObject({ arrivals: 24, comparison: 24 })
+    expect(restore({ step: 'timeline', rate: '132', pair: '24' }).comparison).toBe(132)
+    expect(restore({ step: 'lab', pair: '24' }).comparison).toBe(96)
   })
 
   it('round trips only bounded parameters and restores a pause at the same second', () => {

@@ -150,7 +150,10 @@ export function transport(seconds: number) {
  * The other three-carbon product takes its own path outside our field. */
 export const cycleSeconds = 10
 export function oxidation(seconds: number) {
-  const t = ((seconds % cycleSeconds) + cycleSeconds) % cycleSeconds
+  // Avoid turning the exact positive 5.85 boundary into 5.849999… when
+  // adding the period a second time. Keep the negative-time convention.
+  const over = seconds % cycleSeconds
+  const t = over < 0 ? over + cycleSeconds : over
   return {
     t, split: ramp(1.3, 2.75, t), enter: ramp(2.75, 5.4, t), release: ramp(5.45, 6.8, t),
     exit: ramp(6.15, 9.6, t),

@@ -103,7 +103,7 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
   const show = () => {
     const start = story.current
     if (start.step === 'timeline') {
-      inspect('demo', start.arrivals === 48 ? 96 : start.arrivals)
+      inspect('demo', start.comparison)
       return
     }
     demo.current = { start, at: 0, duration: automatic[start.step] ?? 1 }
