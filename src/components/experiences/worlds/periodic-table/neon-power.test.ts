@@ -35,7 +35,7 @@ it('switches neon directly in reduced motion, ignores rapid repeats and lets the
     click(power)
     expect(power.getAttribute('aria-pressed')).toBe('true')
     expect(onDiscovery).toHaveBeenCalledExactlyOnceWith('Ne-power')
-    expect(host.querySelector('.pm-lab-result')?.textContent).toContain('氖原子')
+    expect(host.querySelector('.pm-lab-condition')?.textContent).toContain('氖原子')
     click(power)
     expect(onPower).toHaveBeenCalledExactlyOnceWith(true)
     vi.advanceTimersByTime(350)

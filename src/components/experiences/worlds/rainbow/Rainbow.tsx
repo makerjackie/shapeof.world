@@ -270,6 +270,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     if (!gaugeContext) return
     const gaugeCache = { key: '', canvas: gaugeCanvas, context: gaugeContext }
     let diagram: ReturnType<typeof skyDiagram> | undefined
+    let sketch = false
     let profileSerial = 0
     let lastProfile: RainbowProfile | null = null
 
@@ -1004,6 +1005,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     // The story text lies over the sky on a phone and is longer in English: labels stay below it.
     let storyEnd = 0
     let storyAge = 0
+    let sightKey = ''
     const drawSkyNotes = (camera: Camera, eye: Vec3, alpha: number) => {
       const overlay = notesRef.current
       const nc = overlay?.getContext('2d')
@@ -1014,11 +1016,25 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         overlay.height = Math.round(camera.height * dpr)
       }
       nc.setTransform(dpr, 0, 0, dpr, 0, 0)
-      nc.clearRect(0, 0, camera.width, camera.height)
       if (store.windowOpen && store.orbit > 0.99 && alpha > 0.95) {
-        drawSightGlass(nc, camera, eye, store.sunElevation, store.observed)
+        // The reticle is independent of moving rain. Repaint the high-DPI
+        // overlay only when its measurements or its framing change.
+        const key = [overlay.width, overlay.height, dpr, store.sunElevation, store.observed].join('/')
+        if (key === sightKey) return
+        sightKey = key
+        const portrait = camera.height >= camera.width
+        const root = overlay.parentElement
+        const origin = overlay.getBoundingClientRect().top
+        const title = portrait && root?.querySelector('.wk-title')?.getBoundingClientRect()
+        const card = portrait && root?.querySelector('.wk-card')?.getBoundingClientRect()
+        const top = title && title.height ? Math.min(camera.height * .31, title.bottom - origin) : 48
+        const bottom = card && card.height ? card.top - origin - 3 : camera.height - (camera.height <= 510 ? 108 : 160)
+        nc.clearRect(0, 0, camera.width, camera.height)
+        drawSightGlass(nc, camera, eye, store.sunElevation, store.observed, top, bottom)
         return
       }
+      sightKey = ''
+      nc.clearRect(0, 0, camera.width, camera.height)
       if (!store.labels || alpha < 0.1 || store.orbit < 0.98 || store.profile.primaryDeg < 1) return
       const portrait = camera.height > camera.width
       if (portrait && storyAge-- <= 0) {
@@ -1062,7 +1078,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       }
 
       // "You" in the scene: your own shadow points at the centre of the bow.
-      if (store.geometry < 0.1 && store.sunElevation > 2.5) {
+      if (!sketch && store.geometry < 0.1 && store.sunElevation > 2.5) {
         const shadow = headShadowPoint(eye, store.sunElevation, CURTAIN_X_M - 2 - eye[0])
         const head = camera.project(shadow)
         if (head && head[1] > 0 && head[1] < camera.height * (portrait ? 0.66 : 0.84)) {
@@ -1156,10 +1172,11 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         // The magnified drop covers the whole sky: nothing to paint behind it.
         if (store.magnify < 0.999) {
           const weather = {
-            camera, eye, sunElevation: store.sunElevation, bow: bowWeight, second: store.showSecondary, time: clock,
+            camera, eye, sunElevation: store.sunElevation, bow: bowWeight, second: store.showSecondary, time: clock, still: reduced,
             drops: sceneAlpha * (1 - 0.78 * bowWeight), profile: store.profile,
           }
-          if (!weatherRef.current?.draw(weather)) {
+          sketch = !weatherRef.current?.draw(weather)
+          if (sketch) {
             diagram ??= skyDiagram()
             context.drawImage(diagram(weather), 0, 0, width, height)
           }
@@ -1239,8 +1256,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
 
   const walkHome = useCallback(() => {
     const store = scene.current
-    store.walkTarget = 0
-    store.sideTarget = 0
+    store.walk = store.walkTarget = 0
+    store.side = store.sideTarget = 0
+    setPosition([0, 0])
   }, [])
 
   // W, A, S, D and the up and down arrows walk; left and right belong to the steps.
@@ -1328,8 +1346,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     store.geometryTarget = 0
     setAside(false)
     setScanning(false)
-    store.walkTarget = 0
-    store.sideTarget = 0
+    walkHome()
     store.labels = false
     store.scanning = false
     store.colourNotes = false
@@ -1337,7 +1354,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     store.inspectOrder = 1
     store.sweep = 1
     store.sweepTarget = 1
-  }, [applySun, stopCue])
+  }, [applySun, stopCue, walkHome])
 
   const lookAside = (next: boolean) => {
     setAside(next)
@@ -1353,7 +1370,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     bows: {
       title: tx('彩虹为什么会有两道？'),
       text: observed && sighting(sunElevation).crossing
-        ? tx('让另一道虹也经过这里，看看方块和圆点谁在上面。')
+        ? tx('换一道虹，方块和圆点谁在上面？')
         : tx('上下拖动彩虹，让弧顶穿过 20° 观察窗。'),
     },
     once: { title: tx('一道彩虹，一次反射'), text: tx('阳光进入水滴时分开颜色，在内壁反射一次，再折出水面。跟着亮点走：标着 1 的地方就是反射。许多光线集中在约 42° 的方向，形成主虹。') },
@@ -1369,7 +1386,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       applySecondary(true)
       // A replay must restore the observer as well as the Sun, even if
       // the previous chapter left the eye far beyond the rain curtain.
-      Object.assign(scene.current, { windowOpen: true, sunElevation: START_SUN, orbit: 1, walk: 0, side: 0, geometry: 0, rays: 0, magnify: 0 })
+      Object.assign(scene.current, { windowOpen: true, sunElevation: START_SUN, orbit: 1, geometry: 0, rays: 0, magnify: 0 })
     },
     once: () => { applyView('drop'); applySecondary(false); applyImpact(CAUSTIC_IMPACT) },
     twice: () => { applyView('drop'); applySecondary(true); applyImpact(SECONDARY_IMPACT) },

@@ -38,7 +38,7 @@ export function SpectrumLab({ controls, onBrowse, fresh, initialCandidate }: {
     ? en ? 'All four lines coincide. The sign is back on.' : '四条亮线都重合了，招牌重新亮起。'
     : tried ? en ? 'The lines miss. Try another tube.' : '亮线错开了。换一管试试。'
     : gas ? en ? 'Drag the window. Do all four lines line up?' : '拖动观察窗，四条线都对得上吗？'
-    : en ? 'Tap a tube to find the light that fits the old sign.' : '点亮一支灯管，找出能让旧招牌复亮的那一支。'
+    : en ? 'Tap a tube to find the light that fits the old sign.' : '试试三支灯管，找回旧招牌的光。'
   useShareableState({ state: share(round), summary: copy })
 
   function reset(next: Round) {
@@ -56,6 +56,7 @@ export function SpectrumLab({ controls, onBrowse, fresh, initialCandidate }: {
       step: index === slot || step === 'tubes' ? 'tubes' : 'scan' })
   }
   function select(i: number) {
+    if (!lit) setDemo(false)
     if (gas) update({ ...round, step: lit ? 'sign' : 'scan', inspected: true, line: i })
     else update({ ...round, line: i })
   }

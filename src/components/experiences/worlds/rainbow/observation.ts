@@ -34,7 +34,8 @@ export function sighting(sun: number) {
   const secondary = sample(sun, outer)
   const order = Math.abs(primary.offset) <= Math.abs(secondary.offset) ? 1 : 2
   const band = order === 1 ? primary : secondary
-  return { primary, secondary, order, band, crossing: band.offset === 0 }
+  const between = primary.high < SIGHT_DEG && secondary.low > SIGHT_DEG
+  return { primary, secondary, order, band, between, crossing: band.offset === 0 }
 }
 
 export function sunSetting(deg: number) {

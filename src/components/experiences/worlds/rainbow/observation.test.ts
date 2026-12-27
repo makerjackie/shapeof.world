@@ -14,6 +14,7 @@ describe('one fixed line of sight through two bows', () => {
     }
     const gap = sighting(26)
     expect(gap.crossing).toBe(false)
+    expect(gap.between).toBe(true)
     expect(gap.primary.high).toBeLessThan(SIGHT_DEG)
     expect(gap.secondary.low).toBeGreaterThan(SIGHT_DEG)
     const reversed = sighting(31)

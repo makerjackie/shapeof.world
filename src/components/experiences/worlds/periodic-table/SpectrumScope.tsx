@@ -71,6 +71,6 @@ export function SpectrumScope({ round, select, en }: {
     <output className="sl-delta" aria-live="polite">
       {pair ? 'Δ ' + pair.delta.toFixed(2) + ' nm' : (en ? 'Power a tube' : '点一下灯管')}
     </output>
-    <small>{en ? 'Drag across the lines · selected wavelengths' : '拖动观察窗 · 仅选取代表谱线'}</small>
+    <small>{en ? 'Drag · selected lines' : '拖动观察窗 · 仅选取代表谱线'}</small>
   </div>
 }

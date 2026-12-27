@@ -14,14 +14,16 @@ export function SunWindow({ sun, observed, change, reset }: {
   reset: () => void
 }) {
   const tx = useExperienceI18n()
-  const { band, crossing, order } = sighting(sun)
+  const { band, crossing, order, between } = sighting(sun)
   const name = order === 1 ? tx('主虹') : tx('副虹')
   const direction = band.offset > 0 ? tx('在窗线上方') : tx('在窗线下方')
+  const distance = Math.abs(band.offset)
   const title = crossing ? (order === 1 ? tx('主虹穿过窗线') : tx('副虹穿过窗线'))
-    : band.high < 0 ? tx('两道虹都在地平线下')
-    : [name, direction, Math.abs(band.offset).toFixed(1) + '°'].join(' ')
+    : band.high < 0 ? tx('两处标记都在地平线下')
+    : [name, direction, distance < 0.05 ? '< 0.1°' : distance.toFixed(1) + '°'].join(' ')
   const meaning = crossing
-    ? order === 1 ? tx('水滴把阳光按波长分开，两点之间仍有连续的颜色。') : tx('多一次内反射，短波的方块来到长波的圆点上方。')
+    ? order === 1 ? tx('水滴把阳光分成连续色带，长波在上。') : tx('多一次内反射，短波的方块移到上方。')
+    : between ? tx('升高太阳看副虹，降低太阳看主虹。')
     : band.offset > 0 ? tx('升高太阳，让这段色带下移。') : tx('降低太阳，让这段色带升回窗线。')
   const readout = sun.toFixed(1) + '°'
   return (

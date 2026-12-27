@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { isCandle, publishSetup, readSetup, STOPS } from './journey'
+import { isCandle, publishSetup, readHistorySetup, readSetup, STOPS } from './journey'
 
 describe('shareable campfire experiment', () => {
   it('restores all chapters, including the old candle link and an explicit choice from the new bar', () => {
@@ -20,6 +20,14 @@ describe('shareable campfire experiment', () => {
       yaw:'-.67', p:'.12', d:'1.32', y:'.61', px:'.24',py:'1',pz:'-.23',hold:'1',blue:'1',rate:'.3' }, false,false)
     expect(s.probe).toEqual([.24,.72,-.23])
     expect(readSetup(decodeShareState(encodeShareState(publishSetup(s))),false,false)).toEqual(s)
+  })
+  it('restores a same-page history entry without retaining a previous slice', () => {
+    const cut = readHistorySetup('?s=at:section,fuel:0,field:soot',false)
+    expect(cut).toMatchObject({ at:'section', fuel:0, slice:{ enabled:true,field:'soot' } })
+    const view = readHistorySetup('?qa=1&scene=candle&s=at%3Aspectrum%2Cnm%3A620%2Cseen%3A1',true)
+    expect(view).toMatchObject({ at:'spectrum', fuel:1, paused:true, slice:{ enabled:false },
+      observation:{ nm:620, via:'link' } })
+    expect(readHistorySetup('?scene=candle',false).at).toBe('whole')
   })
   it('clamps corrupted links and respects reduced motion', () => {
     const s = readSetup({ at:'section', field:'nan', yaw:'NaN', p:'', alpha:'Infinity', h:'1', offset:'0',

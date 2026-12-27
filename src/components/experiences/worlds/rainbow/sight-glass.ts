@@ -5,6 +5,7 @@ import type { Camera, Vec3 } from './rainbow-scene'
  * camera as the weather. The square and circle remain distinct in greyscale. */
 export function drawSightGlass(
   ctx: CanvasRenderingContext2D, camera: Camera, eye: Vec3, sun: number, reveal: boolean,
+  topLimit: number, bottomLimit: number,
 ) {
   const { width, height } = camera
   const x = width / 2, y = sightHeight(camera, eye, SIGHT_DEG)
@@ -18,6 +19,10 @@ export function drawSightGlass(
   }
 
   ctx.save()
+  ctx.beginPath()
+  const start = Math.min(topLimit, y - 17)
+  ctx.rect(0, start, width, Math.max(y + 31, bottomLimit) - start)
+  ctx.clip()
   ctx.font = '650 13px system-ui, sans-serif'
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'center'
@@ -55,14 +60,19 @@ export function drawSightGlass(
       line(x, mid, x, y > mid ? y - 6 : y + 32)
       ctx.stroke()
       ctx.setLineDash([])
+      if (!reveal && mid < y - 26) {
+        ctx.beginPath()
+        line(x - 4, y - 20, x, y - 16)
+        line(x, y - 16, x + 4, y - 20)
+        ctx.stroke()
+      }
     }
   }
 
   if (reveal) {
-    const cutoff = height <= 510 ? height - 112 : height - 177
     for (const [nm, angle, side] of [[SHORT_NM, band.short, -1], [LONG_NM, band.long, 1]]) {
       const py = sightHeight(camera, eye, angle)
-      if (angle < 0 || py === undefined || py < 54 || py > cutoff) continue
+      if (angle < 0 || py === undefined || py < topLimit || py > bottomLimit) continue
       const px = x + side * 17
       const labelX = x + side * (half + 36)
       const labelY = py + (angle === band.high ? -15 : 15)
@@ -74,6 +84,7 @@ export function drawSightGlass(
       else ctx.arc(px, py, 4, 0, 2 * Math.PI)
       ctx.fill()
       ctx.stroke()
+      if (labelY < topLimit + 8 || labelY > bottomLimit - 8) continue
       ctx.lineWidth = 1
       ctx.beginPath()
       if (nm === SHORT_NM) ctx.setLineDash([4, 3])

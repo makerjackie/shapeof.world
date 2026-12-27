@@ -340,7 +340,7 @@ function makeNoise() {
 }
 
 type Slots = Record<string, WebGLUniformLocation | null>
-export type WeatherFrame = { camera: Camera; eye: Vec3; sunElevation: number; bow: number; second: boolean; time: number; drops: number; profile: RainbowProfile }
+export type WeatherFrame = { camera: Camera; eye: Vec3; sunElevation: number; bow: number; second: boolean; time: number; still: boolean; drops: number; profile: RainbowProfile }
 
 export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' })
@@ -353,6 +353,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   let bladeShape: WebGLVertexArrayObject | null = null, rainShape: WebGLVertexArrayObject | null = null, plain: WebGLVertexArrayObject | null = null
   let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0
   const fine = new Fine(0.5)
+  let stillKey = ''
 
   const build = (vertex: string, fragment: string, names: string[] = []) => {
     const program = gl.createProgram()!
@@ -434,7 +435,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   canvas.addEventListener('webglcontextrestored', restored)
 
   return {
-    draw({ camera, eye, sunElevation, bow, second, time, drops: rainAlpha, profile }: WeatherFrame) {
+    draw({ camera, eye, sunElevation, bow, second, time, still, drops: rainAlpha, profile }: WeatherFrame) {
       if (gl.isContextLost() || !programs.length) return false
       /* a machine that cannot keep up gets fewer pixels, not fewer frames */
       const now = performance.now(), gap = now - last
@@ -447,6 +448,11 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       }
       const ratio = fine.ratio(camera.width, camera.height, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget / (camera.width * camera.height))))
       const w = Math.round(camera.width * ratio), h = Math.round(camera.height * ratio)
+      // With motion reduced, no rain, cloud or grass field should be
+      // resubmitted to the GPU until the visitor changes something.
+      const key = still && !fine.on ? [w, h, camera.focal, ...camera.position, ...camera.forward, ...eye, sunElevation, bow, second, rainAlpha, time].join('/') : ''
+      if (key && key === stillKey && shownProfile === profile) return true
+      stillKey = key
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
       gl.viewport(0, 0, w, h)
       if (shownProfile !== profile) showProfile(profile)

@@ -28,6 +28,18 @@
 }
 .pm-world .pm-lab .pm-neon-power[aria-pressed=true] { color:#ffbf9a; }
 .pm-world .pm-lab .pm-neon-power:focus-visible { outline:2px solid #fffada; outline-offset:-5px; }
+.pm-world .pm-lab[data-effect=glow] .pm-lab-condition { color:#364d41; font-size:14px; }
+.pm-world .pm-lab[data-effect=glow] .pm-lab-stage-caption { top:13px; }
+.pm-world .pm-lab[data-effect=glow] .pm-lab-playback button {
+  color:#354f45; background:transparent; border-color:#60786780;
+}
+.pm-world .pm-lab[data-effect=glow] .pm-lab-playback button:hover { background:#354f450e; }
+@media(min-width:701px) and (max-height:860px) {
+  .pm-world .pm-folio[data-tab=lab]:has(.pm-neon-heading) .pm-hero { height:clamp(125px,17dvh,150px); }
+  .pm-world .pm-folio[data-tab=lab]:has(.pm-neon-heading) .pm-atom-studio:not(.is-expanded) .pm-atom-touch {
+    height:clamp(125px,20dvh,172px);
+  }
+}
 @media(max-width:930px) {
   .pm-world .pm-heading .pm-kicker { display:none; }
 }
@@ -39,15 +51,26 @@
     min-height:34px; padding:0 9px; gap:5px; font-size:12px;
   }
   .pm-world .pm-folio[data-tab=lab]:has(.pm-neon-heading) .pm-hero { order:3; }
+  .pm-world .pm-folio .pm-close-anchor .pm-neighbours>span { white-space:nowrap; }
 }
 @media(max-width:374px) {
   .pm-world .pm-heading .wk-action::before { display:none; }
   .pm-world[data-locale=en]:not([data-capture=true]) .pm-heading h1 { font-size:15px; }
 }
 @media(max-height:540px) and (min-width:701px) {
+  /* Leave room to keep the exhibit in view while the explanation scrolls alongside it. */
+  .pm-world .pm-inspector:not(:has(.pm-atom-studio.is-expanded)) {
+    padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));
+  }
+  .pm-world .pm-folio:not(:has(.pm-atom-studio.is-expanded)) { height:calc(100dvh - 20px); }
   .pm-world .pm-folio:not(:has(.pm-atom-studio.is-expanded)) .pm-folio-content {
     grid-template-rows:auto auto; overflow:auto;
   }
+  .pm-world .pm-folio:not(:has(.pm-atom-studio.is-expanded)) .pm-visuals {
+    position:sticky; top:0; align-self:start; height:calc(100dvh - 76px);
+  }
+  .pm-world .pm-neon-heading { position:sticky; top:0; z-index:4; background:#f7f6f2; padding:4px 0; }
+  .pm-world .pm-lab[data-effect=glow] .pm-lab-stage { min-height:160px; height:clamp(160px,50dvh,214px); }
   .pm-world .pm-folio:not(:has(.pm-atom-studio.is-expanded)) .pm-reading { height:auto; overflow:visible; }
   .pm-world .pm-folio:not(:has(.pm-atom-studio.is-expanded)) .pm-detail-tabs { position:static; }
 }

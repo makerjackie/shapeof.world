@@ -8,7 +8,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { START_NM, type Observation } from './thermal'
 import { FireSteps } from './FireSteps'
 import { FireScene } from './FireScene'
-import { isCandle, readSetup, type FlameStep, type Setup, type Stop } from './journey'
+import { isCandle, readHistorySetup, readSetup, type FlameStep, type Setup, type Stop } from './journey'
 
 const CandleScene = lazy(() => import('./candle/CandleScene'))
 const legacyCandle = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'candle'
@@ -17,7 +17,25 @@ export function Campfire({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const incoming = useIncomingShareState()
   const calm = useWorldReducedMotion()
-  const [entry] = useState(() => readSetup(incoming,legacyCandle(),calm))
+  const [arrival,setArrival] = useState(() => ({ entry:readSetup(incoming,legacyCandle(),calm), visit:0 }))
+  useEffect(() => {
+    const path = location.pathname
+    const back = () => {
+      if (location.pathname !== path) return
+      const entry = readHistorySetup(location.search,calm)
+      // A history entry can also change fuel, slice, camera and pause.
+      // Dispose the previous simulation just as on a fresh shared visit.
+      setArrival(previous => ({ entry, visit:previous.visit + 1 }))
+    }
+    window.addEventListener('popstate',back)
+    return () => window.removeEventListener('popstate',back)
+  },[calm])
+  return <WorldStage id="campfire" label={tx('篝火与蜡烛')} controls={controls} shade="none">
+    <FireVisit key={arrival.visit} entry={arrival.entry} controls={controls}/>
+  </WorldStage>
+}
+
+function FireVisit({ entry, controls }: { entry: Setup; controls: ExperienceControls }) {
   const [now,setNow] = useState<Stop>(entry.at)
   const initialNm = entry.observation?.nm ?? START_NM
   const [observation,setObservation] = useState<Observation>(entry.observation ?? { nm:initialNm, via:'ready' })
@@ -39,13 +57,7 @@ export function Campfire({ controls }: { controls: ExperienceControls }) {
     if (!isCandle(step) && !candle) enter.current?.(step)
     setNow(step)
   }
-  useEffect(() => {
-    const back = () => { setCovered(false); setNow(legacyCandle() ? 'whole' : 'watch') }
-    window.addEventListener('popstate',back)
-    return () => window.removeEventListener('popstate',back)
-  },[])
-  return <WorldStage id="campfire" label={tx('篝火与蜡烛')} controls={controls} shade="none">
-  <div className="cf-experience" data-candle={candle}>
+  return <div className="cf-experience" data-candle={candle}>
     {isCandle(now) ? <Suspense fallback={<div className="cf-world"/>}>
       <CandleScene step={now} select={go} startPaused={last.current.paused}
         onPause={paused => { last.current = { ...last.current, paused } }}/>
@@ -55,5 +67,4 @@ export function Campfire({ controls }: { controls: ExperienceControls }) {
     {!covered && <FireSteps now={now} go={go} observed={observation.via !== 'ready'}
       show={() => setObservation({ nm:initialNm === 620 ? 550 : 620, via:'demo' })}/>}
   </div>
-  </WorldStage>
 }

@@ -1,4 +1,4 @@
-import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { decodeShareState, readBoolean, readNumber, readOption, SHARE_STATE_PARAM, type ShareState } from '~/lib/share-state'
 import { START_NM, wavelength, type Observation } from './thermal'
 import { ANATOMY, type AnatomyId } from './anatomy'
 import { CANDLE_REGIONS, type CandleRegion } from './candle/model'
@@ -39,6 +39,11 @@ export type Setup = {
   at: Stop; paused: boolean; speed: number; fuel: number; gravity: number; blue: boolean
   slice: Slice; pose?: Pose; probe?: Vec3; observation?: Observation
 }
+export function readHistorySetup(search: string, calm: boolean) {
+  const params = new URLSearchParams(search)
+  return readSetup(decodeShareState(params.get(SHARE_STATE_PARAM)), params.get('scene') === 'candle', calm)
+}
+
 export function readSetup(source: Record<string, string>, legacyCandle: boolean, calm: boolean): Setup {
   const at = readOption(source,'at',STOPS.map(s => s.id),legacyCandle ? 'whole' : 'watch')
   const value = (key: string, fallback: number, min: number, max: number) =>

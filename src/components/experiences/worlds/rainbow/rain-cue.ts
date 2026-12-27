@@ -31,7 +31,14 @@ export function useRainCue() {
   const play = useCallback((order: number) => {
     if (document.hidden || isWorldPaused() || isWorldAudioMuted() || getSiteBgmController().isMuted() || !window.AudioContext) return
     try {
-      const context = audio.current ??= new AudioContext()
+      if (!audio.current) {
+        const fresh = new AudioContext()
+        fresh.onstatechange = () => {
+          if (fresh === audio.current && fresh.state !== 'running') stop()
+        }
+        audio.current = fresh
+      }
+      const context = audio.current
       if (context.state === 'suspended') void context.resume().catch(stop)
       stop()
       const t = context.currentTime, level = context.createGain(), source = context.createOscillator()

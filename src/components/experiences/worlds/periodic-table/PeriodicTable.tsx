@@ -280,7 +280,7 @@ export function PeriodicTable({controls,active=true,exhibit,onSpectrum}:{
  const illustration=selected?displayImageFor(selected.symbol):undefined
  const reaction=selected?synthesisReactions[selected.symbol]:undefined
  const caption=photo?(locale==='en'?photo.captionEn:photo.caption):''
- const kindLabel=(kind:string)=>tx(kind==='specimen'?'单质标本':kind==='discharge'?'放电实拍':kind==='mineral'?'含元素矿物':kind==='compound'?'化合物':kind==='sample'?'实验样品':kind==='observation'?'实验观测':kind==='diagram'?'合成示意':'研究关联图像')
+ const kindLabel=(kind:string)=>tx(kind==='specimen'?'单质标本':kind==='discharge'?'气体放电':kind==='mineral'?'含元素矿物':kind==='compound'?'化合物':kind==='sample'?'实验样品':kind==='observation'?'实验观测':kind==='diagram'?'合成示意':'研究关联图像')
  const properties=selected?completeElementData[selected.symbol]:undefined
  const editorial=selected?materialProperties[selected.symbol]:undefined
  const referenceIsotopes=selected?isotopesFor(selected.atomicNumber):[]

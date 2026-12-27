@@ -57,7 +57,7 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
   </>}
   <details className="pm-prediction"><summary>{words.predictionTitle}</summary><div role="group" aria-label={words.predictionLabel}>{alternatives[experiment.effect].map(effect=><button key={effect} aria-pressed={guess===effect} disabled={started} onClick={()=>{onInteract();setGuess(effect)}}>{tx(predictions[effect])}</button>)}</div><small>{words.predictionNote}</small></details>
   <div ref={stage} className="pm-lab-observation"><div className="pm-lab-stage" style={{'--reaction-progress':progress,'--reaction-contact':Math.min(1,progress/.22)} as CSSProperties}>
-   <div className="pm-lab-stage-caption"><span>{presentation.kind}</span><small>{locale==='en'?'ILLUSTRATIVE · TIME COMPRESSED':'示意演出 · 时间压缩'}</small></div>
+   <div className="pm-lab-stage-caption"><span>{presentation.kind}</span><small>{neon?tx('放电示意'):locale==='en'?'ILLUSTRATIVE · TIME COMPRESSED':'示意演出 · 时间压缩'}</small></div>
    <div className="pm-lab-combination" aria-hidden="true"><b>{symbol}</b><span>+</span><b>{presentation.glyph}</b></div>
    <canvas ref={canvas} aria-label={experimentText(experiment,'title',locale)} role="img"/>
 
@@ -66,15 +66,24 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
     </button>:<div className="pm-lab-cue" key={`${choice}-${beat}-cue`}>{beat==='ready'?<small>{locale==='en'?'Choose a condition, then start':'选好条件，开始实验'}</small>:beat==='contact'?<small>{locale==='en'?'Making contact…':'条件正在加入…'}</small>:<strong>{presentation.cue}</strong>}</div>}
    <div className="pm-lab-timeline" aria-hidden="true"><i/></div>
   </div>
-  <p className="pm-lab-condition">{experimentText(experiment,'condition',locale)}</p>
+  <p className="pm-lab-condition" aria-live={neon?'polite':undefined}>{experimentText(experiment,neon&&finished?'explanation':'condition',locale)}</p>
   <div className="pm-lab-playback">
    <button aria-label={tx(running?words.pause:finished?'再看一次':started?words.continue:'开始实验')} onClick={()=>{if(running){onInteract();playback.pause()}else start()}}>{running?<Pause size={16}/>:finished?<ArrowClockwise size={16}/>:<Play size={16} weight="fill"/>}{tx(running?words.pause:finished?'再看一次':started?words.continue:'开始实验')}</button>
    <label><span>{words.scrub}</span><input type="range" min="0" max="1000" step="1" value={Math.round(progress*1000)} aria-label={words.progress} aria-valuetext={`${Math.round(progress*100)}%`} onChange={event=>{onInteract();playback.seek(clampProgress(Number(event.target.value)/1000))}}/></label>
    <output>{Math.round(progress*100)}%</output>
   </div>
   </div>
-  <p className="pm-lab-replay-note">{words.replayNote}</p>
-  <p className="pm-lab-replay-note">{tx('屏幕中的演示，请勿据此操作真实试剂。')}</p>
-  <div className={`pm-lab-result${finished?' is-visible':''}`} aria-live="polite">{finished&&<>{guess&&<p className="pm-prediction-answer">{tx(guess===experiment.effect?words.predictionCorrect:words.predictionDifferent)}</p>}<span className="pm-result-seal"><Check size={14}/>{locale==='en'?'Observation recorded':'现象已记录'}</span><b>{experimentText(experiment,'result',locale)}</b>{experiment.equation!=='—'&&<div className="pm-lab-equation">{experiment.equation.includes('光')?experiment.equation.replace('光',tx('光')):experiment.equation}</div>}<p>{experimentText(experiment,'explanation',locale)}</p><a href={experiment.source} target="_blank" rel="noreferrer">{tx('查看现象依据')} <ArrowUpRight size={13}/></a></>}</div>
+  {neon?<p className="pm-lab-replay-note">{tx('回放时间经过调整。')}</p>:<>
+   <p className="pm-lab-replay-note">{words.replayNote}</p>
+   <p className="pm-lab-replay-note">{tx('屏幕中的演示，请勿据此操作真实试剂。')}</p>
+  </>}
+  <div className={`pm-lab-result${finished?' is-visible':''}`} aria-live="polite">{finished&&<>
+   {guess&&<p className="pm-prediction-answer">{tx(guess===experiment.effect?words.predictionCorrect:words.predictionDifferent)}</p>}
+   <span className="pm-result-seal"><Check size={14}/>{locale==='en'?'Observation recorded':'现象已记录'}</span>
+   <b>{experimentText(experiment,'result',locale)}</b>
+   {experiment.equation!=='—'&&<div className="pm-lab-equation">{experiment.equation.includes('光')?experiment.equation.replace('光',tx('光')):experiment.equation}</div>}
+   {!neon&&<p>{experimentText(experiment,'explanation',locale)}</p>}
+   <a href={experiment.source} target="_blank" rel="noreferrer">{tx('查看现象依据')} <ArrowUpRight size={13}/></a>
+  </>}</div>
  </section>
 }
