@@ -11,7 +11,7 @@ import { advance, carry, CROWN_TURNS, crossing, dailyRate, DEFAULT_SETTINGS, fre
 import type { Adjust, Turn } from './drag'
 import { Scene } from './Scene'
 import { atTime, isSlowStep, lengthFor, publish, restore, stageOf, stateFor, stepOf, type Act, type Focus, type ModeId } from './share'
-import { cue, progress, realSeconds, seek, slowdown } from './slowmo'
+import { cue, progress, realSeconds, seekReplay, slowdown } from './slowmo'
 import { useTicker } from './sound'
 import { SHELF } from './stages'
 import './styles/watch-movement.css'
@@ -240,13 +240,13 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     if (trial) work.tick(dt)
     else tick(dt)
     const sample = cameraSample.current
-    if (view.current.traveling || (sample.dt += dt) < .1) return
+    if (!trial || trial.playing || view.current.traveling || (sample.dt += dt) < .1) return
     sample.dt = 0
     const pose = bearing.current
     const key = pose ? [pose.turn, pose.tilt, pose.range].map(x => x.toFixed(5)).join() : ''
     if (sample.key !== key) {
       sample.key = key
-      if (trial ? !trial.playing : !running && !busy && !spin.current) setNow(read(state.current))
+      setNow(read(state.current))
     }
   }
   const names = useCallback((m: Mark) => [m.name ?? PIECE_TEXT[m.piece].name, m.label].filter(t => t !== undefined).map(t => tx(t)).join(' · '), [tx])
@@ -297,7 +297,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
           {(step === 'hours' || step === 'hands') && <Transport label={tx('拨到几点')} value={now.time} max={12} step={1 / 60} start={tx('0 点')} end={tx('12 点')} readout={clock(now.time)}
             onChange={v => turn((v - read(state.current).time) * 3600)} />}
           {film && <Transport label={tx('一滴一答的进度')} value={now.at} start={tx('滴')} end={tx('答')} readout={`${tx('放慢')} ${now.slow.toLocaleString('en-US')}×`} playing={running} onPlay={toggle} playLabel={tx(running ? '暂停' : '播放')}
-            onChange={v => { ticker.quiet(); hold.current = null; setFocus(null); setRunning(false); state.current = seek(state.current, v); setNow(read(state.current)) }} note={piece ? undefined : tx('挡住视线的零件已移开。齿落下那一瞬的快慢为示意。')} />}
+            onChange={v => { ticker.quiet(); hold.current = null; setFocus(null); setRunning(false); state.current = seekReplay(state.current, v); setNow(read(state.current)) }} note={piece ? undefined : tx('挡住视线的零件已移开。齿落下那一瞬的快慢为示意。')} />}
           {step === 'balance' && finished && <Transport label={tx('快慢针')} min={-1} max={1} step={.01} value={rate} start={tx('慢')} end={tx('快')} readout={drift(rate, tx)} note={tx('画面放慢 5 倍。真表只能微调，这里的范围放大了很多。')}
             onChange={v => regulate(Math.abs(v) < .04 ? 0 : v)} />}
         </>

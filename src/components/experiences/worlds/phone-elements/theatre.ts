@@ -37,6 +37,7 @@ export class Theatre {
   private last = 0
   private seconds = 0
   private key = ''
+  private inspecting = false
   private closed = false
   private failed = false
   private fine: boolean
@@ -207,10 +208,14 @@ export class Theatre {
     const room = this.room.room, gl = stage.gl, studio = l.mode === 'open' || l.mode === 'pull'
     const key = l.mode === 'pull' ? 'pull-' + l.pull : l.part || l.mode
     const switched = this.key !== key
+    const returnToCall = this.inspecting && key === 'pull-nd' && l.gone
+    this.inspecting = !!l.af
     if (switched) {
       if (this.key && !l.still) stage.cut()
       this.key = key; this.focus = null
-      faults.rest(); this.screen.clearTouches()
+      if (returnToCall) faults.restoreMissedCall()
+      else faults.rest()
+      this.screen.clearTouches()
       this.studio.set(studio)
     }
     if (mining) mining.group.visible = !studio

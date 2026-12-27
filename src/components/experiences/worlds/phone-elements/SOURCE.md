@@ -136,8 +136,8 @@ coil at both settings. The four rays and their translucent envelope meet at
 the sensor when focused. The enlarged spot and radial target show the same
 miss distance. No camera image, external texture, sound file or new downloaded
 model is used. The 517 mg mass represents all measured rare earths in the
-phone, including the Nd in its magnets. The source does not give the Nd mass
-in a single camera.
+phone, including the Nd in its magnets. This model does not estimate the
+mass of Nd in a single camera.
 
 ## What is drawn
 

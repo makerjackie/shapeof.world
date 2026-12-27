@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { Raycaster, Vector3 } from 'three'
+import { Box3, Group, Line3, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
 import { lockingContact, PITCH, stageMarks, TEETH } from './escapement'
+import { Hairspring, indexPins } from './hairspring'
 import { impacts } from './impacts'
 import {
   advance, arborAngle, balanceAngle, carry, crossing, DEFAULT_SETTINGS as settings, escapeAdvance, ESCAPEMENT_TURN,
@@ -8,6 +9,7 @@ import {
 } from './model'
 import { BLADE, jammed, probeFor, ProbeTap, referenceTooth, release, sourceOf, stepLock, STOP, TOOTH_MARKS } from './repair'
 import { progress, seek, seekReplay } from './slowmo'
+import { lengthFor } from './share'
 import { makeStop } from './stop'
 
 const train = (s: WatchState) => WHEELS.map(w => wheelAngle(w, s))
@@ -46,6 +48,9 @@ describe('a wound train held at the fourth wheel', () => {
     const ray = new Raycaster(point.addScaledVector(tangent, -.035), tangent, 0, .16)
     const check = () => { fixture.root.updateMatrixWorld(true); return ray.intersectObject(fixture.pin, true) }
     fixture.update(true, true, false, true, 0)
+    const seated = new Box3().setFromObject(fixture.root)
+    expect(seated.min.z).toBeCloseTo(0, 6) // main plate
+    expect(seated.max.z).toBeLessThan(2.2) // bridge underside
     expect(check()[0].distance).toBeCloseTo(.035, 6)
     fixture.update(true, false, false, false, .01)
     expect(check()).toHaveLength(0)
@@ -71,6 +76,39 @@ describe('a wound train held at the fourth wheel', () => {
       expect(heard.map(e => e.side)).toEqual(Array(4).fill(['entry', 'exit']).flat())
       expect(impacts(later, jammed(), settings)).toEqual([])
     }
+  })
+
+  it('keeps the breathing coil between its curb pins and clear of the balance and cock', () => {
+    const material = new MeshBasicMaterial(), spring = new Hairspring(material)
+    const arm = new Group(), fixed = new Group(), pins = indexPins(arm, material, fixed, material)
+    pins.lift(0)
+    const stud = fixed.children[0].position.clone().setZ(0)
+    const pinsXY = [-1, 0, 1].flatMap(rate => arm.children.map(pin =>
+      pin.position.clone().setZ(0).applyAxisAngle(new Vector3(0, 0, 1), (lengthFor(rate) - 1) * 1.15)))
+    const wire = spring.mesh.geometry.getAttribute('position')
+    const segment = new Line3(), nearest = new Vector3()
+    for (const swing of [-300, -200, -100, 0, 100, 200, 300]) {
+      spring.set(swing * TAU / 360)
+      let low = Infinity, high = -Infinity, clearance = Infinity
+      // Eight vertices around each cross-section. Trace the actual centre
+      // line and allow for both the ribbon half-width and the curb radius.
+      for (let i = 0; i < wire.count; i += 8) {
+        low = Math.min(low, wire.getZ(i))
+        high = Math.max(high, wire.getZ(i + 1))
+        segment.start.copy(segment.end)
+        segment.end.set((wire.getX(i) + wire.getX(i + 4)) / 2, (wire.getY(i) + wire.getY(i + 4)) / 2, 0)
+        if (!i) continue
+        for (const pin of pinsXY) {
+          segment.closestPointToPoint(pin, true, nearest)
+          clearance = Math.min(clearance, pin.distanceTo(nearest) - .017 - .042)
+        }
+      }
+      expect(low).toBeGreaterThan(3.02) // top of the balance rim, mm
+      expect(high).toBeLessThan(3.72) // underside of its cock
+      expect(segment.end.distanceTo(stud)).toBeLessThan(.0001)
+      expect(clearance).toBeGreaterThan(.005)
+    }
+    pins.dispose(); spring.dispose(); material.dispose()
   })
 
   it('shows the actual source and needs a separate tap on the stop after choosing the fourth wheel', () => {

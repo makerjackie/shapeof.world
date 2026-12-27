@@ -121,8 +121,13 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
       return spot ? [spot.value] : []
     })
     const tip = accents('escape', 'contact'), stone = accents('fork', 'contact'), witness = accents('escape', 'witness'), stop = makeStop()
+    // A polished underside can reflect only the dark gap between the lamps.
+    // In the dial-side cutaway return a little of their diffuse light as well,
+    // especially from the 0.12 mm shaft linking the hand to the fourth wheel.
+    const undersides = ['fourth', 'escape'].flatMap(id => parts.get(id)!.skins)
+      .filter((m): m is T.MeshPhysicalMaterial => m instanceof T.MeshPhysicalMaterial && m.metalness === 1)
     root.add(stop.root)
-    return { root, parts, hair, main, straps, wrist, drive, pins, grips, tip, stone, witness, stop }
+    return { root, parts, hair, main, straps, wrist, drive, pins, grips, tip, stone, witness, stop, undersides }
   }, [gltf])
 
   useEffect(() => { shared.current = kit.parts }, [kit, shared])
@@ -179,6 +184,11 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     const quick = stage === 'apart' ? 11 : stage === 'part' ? 6 : 3.6, family = stage === 'apart' ? hover : null
     const bench = stage === 'train' ? repair : undefined
     const selected = bench?.selected, source = selected && sourceOf(selected)
+    const proof = !!repair && stage === 'seconds'
+    for (const m of kit.undersides) {
+      const metal = m.name === 'steelPolish' ? .74 : .85
+      m.metalness = proof ? damp(m.metalness, metal, 5, dt) : 1
+    }
     kit.stop.update(!!bench || (!!repair && stage === 'held'), !!s.jammed, reduced, selected === 'fourth', dt)
     for (const p of kit.parts.values()) {
       if (bench) {
@@ -193,7 +203,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
         show(p)
         continue
       }
-      const to = repair && stage === 'seconds' ? proofPlace(p.name) : placeOf(stage, p.name, open, loose, upright(size) ? TALL_REACH : 1, picked)
+      const to = proof ? proofPlace(p.name) : placeOf(stage, p.name, open, loose, upright(size) ? TALL_REACH : 1, picked)
       const mine = pieceOf(p.name) === family
       p.away.set(damp(p.away.x, to.x, quick, dt), damp(p.away.y, to.y, quick, dt), damp(p.away.z, to.z, quick, dt)); p.body.position.copy(p.home).add(p.away)
       const fade = rush && p.name === 'secondHand' ? .7 : to.fade; p.fade = damp(p.fade, fade, fade > p.fade ? 5.5 : 4, dt); p.dim = damp(p.dim, family && !mine ? .3 : to.dim, 5, dt); p.glow = damp(p.glow, family && mine ? .55 : to.glow * .5, 5, dt)

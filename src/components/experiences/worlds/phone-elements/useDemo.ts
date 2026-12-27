@@ -124,8 +124,8 @@ export function useDemo() {
     refresh()
   }, [live, refresh])
   const show = useCallback(() => {
-    if (refit(live, true)) { setRepair('demo'); refresh() }
-    else run(false)
+    if (!live.af) run(false)
+    else if (refit(live, true)) { setRepair('demo'); refresh() }
   }, [live, refresh, run])
   const toggle = useCallback(() => {
     interrupt()

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { describe, expect, it } from 'vitest'
 import { press } from '~/components/experiences/world-kit/steps'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { cameraOptics, disposeDiagram } from './circuits'
+import { cameraOptics, disposeDiagram, visibleOptic } from './circuits'
 import { chapterOf, duration, focusAt, jump, opticParts, publish, readPhone, refit, sequence, settleFocus, stepKey, testFocus, where } from './model'
 
 const steps = sequence.map(s => ({ id: stepKey(s), chapter: chapterOf(s), show: duration(s) ? () => {} : undefined }))
@@ -122,10 +122,15 @@ describe('tracing a blurred photograph to the actuator', () => {
     }
     const stuck = update(1, true)
     expect(stuck.hit).toBeGreaterThan(.25)
+    const cover = new T.Mesh(new T.BoxGeometry(6, 3, .1), new T.MeshBasicMaterial())
+    cover.position.set(0, 5.95, -3)
+    cover.updateMatrixWorld(true)
     for (const part of opticParts) {
       const ray = new T.Raycaster(a[part].clone().setZ(-4), new T.Vector3(0, 0, 1))
-      expect(ray.intersectObject(group, true).some(h => h.object.name === part)).toBe(true)
+      expect(visibleOptic(ray, group)).toBe(part)
+      expect(visibleOptic(ray, group, cover)).toBeNull()
     }
+    cover.geometry.dispose(); cover.material.dispose()
     const far = update(0, true)
     expect(far.hit).toBeCloseTo(0)
     expect(far.z).toBe(stuck.z)

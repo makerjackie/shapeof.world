@@ -48,7 +48,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const canvas = useRef<HTMLCanvasElement>(null), host = useRef<HTMLDivElement>(null)
   const theatre = useRef<Theatre | null>(null), marks = useRef(new Map<string, HTMLElement>())
   const [panel, setPanel] = useState<Panel | null>(null), [load, setLoad] = useState<Loading>('loading'), [retry, setRetry] = useState(0)
-  const audio = usePhoneSound(load === 'ready' && !ui.held)
+  const audio = usePhoneSound(load === 'ready' && !ui.held && !panel)
   const ready = load === 'ready'
   useRegisterExperienceCapabilities('phone-elements-sound', { hasWorldAudio: true })
   const face = useMemo(() => ({ caller: tx('妈妈'), calling: tx('来电……'), missed: tx('3 个未接来电'), lost: tx('无信号'), charging: tx('正在充电'), stopped: tx('充电中断') }), [tx])
@@ -150,7 +150,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
           return <WorldTitle className="pe-focus" kicker={<>
             <button type="button" className="wk-round" onClick={back} aria-label={tx('返回')} title={tx('返回')}><ArrowUUpLeft /></button>
             <span className="pe-target" aria-hidden="true" data-sharp={!optics.mismatch || undefined}>
-              <span style={{ filter: 'blur(' + optics.blur * 1.28 + 'em)' }} />
+              <span style={{ filter: 'blur(' + optics.blur * .71 + 'em)' }} />
             </span>
             <span>{tx('实际 / 所需行程')}<strong>{travel}</strong></span>
           </>} title={<span aria-live="polite" data-repair={repair}>{outcome}{repair === 'demo' && <small> · {tx('示范')}</small>}</span>}

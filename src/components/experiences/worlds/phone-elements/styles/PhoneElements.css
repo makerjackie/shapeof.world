@@ -161,7 +161,7 @@
   .wk:has(.pe-focus) .wk-transport > div { gap: 9px; padding-left: 15px; }
 }
 @container (max-width: 400px) and (max-height: 690px) {
-  .wk .pe-focus { min-height: 178px; }
+  .wk .pe-focus { min-height: 181px; }
   .wk .pe-focus .pe-target { font-size: 45px; }
   .wk .pe-probe .wk-pin span { padding: 7px 9px; font-size: 12px; }
   .wk:has(.pe-stage) .wk-title.is-opening .wk-actions { margin-top: 6px; }
@@ -174,4 +174,12 @@
   .wk .pe-focus .wk-card { gap: 6px; padding: 6px 9px; }
   .wk .pe-focus .wk-card :is(h3, .wk-card-body) { font-size: 12px; }
   .wk .pe-probe .wk-pin span { padding: 6px 9px; font-size: 12px; }
+}
+@container (orientation: landscape) and (min-width: 640px) and (min-height: 365px) and (max-height: 510px) {
+  /* Use the empty space under the clue for the scale note, without taking
+     any height from the actual lens or changing its framing. */
+  .wk:has(.pe-focus) .wk-transport > p {
+    display: block; position: absolute; top: 50%; left: calc(50% - 67cqw + var(--wk-edge));
+    width: 36cqw; transform: translateY(-50%); margin: 0; text-align: start; line-height: 1.4;
+  }
 }

@@ -22,7 +22,7 @@ export function hands(el: HTMLCanvasElement, l: Live, camera: T.PerspectiveCamer
   const down = new Map<number, [number, number]>()
   const r = new T.Raycaster(), ndc = new T.Vector2(), into = new T.Matrix4()
   let travel = 0, gap = 0, drawing = false, last = 0, pressedOn = ''
-  const surface = () => [l.mode, l.part, l.af, l.pull, l.rock].join()
+  const surface = () => [l.mode, l.opening, l.closing, l.part, l.af, l.pull, l.gone, l.rock].join()
   const setRay = (e: PointerEvent) => {
     const box = el.getBoundingClientRect()
     ndc.set(2 * (e.clientX - box.left) / box.width - 1, 1 - 2 * (e.clientY - box.top) / box.height)
@@ -131,7 +131,7 @@ export function hands(el: HTMLCanvasElement, l: Live, camera: T.PerspectiveCamer
     const h = l.hand
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') h.yaw += e.key === 'ArrowLeft' ? -.14 : .14
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') h.pitch = clamp(h.pitch + (e.key === 'ArrowUp' ? -.12 : .12), -1.5, 1.5)
-    else if (e.key === 'Enter' || e.key === ' ') actions.demo()
+    else if (e.key === 'Enter' || e.key === ' ') { if (!l.af) actions.demo() }
     else if (e.key === '0') l.hand = still()
     else h.zoom = clamp(h.zoom * (e.key === '-' ? .9 : 1.11), .55, 3.6)
     actions.change()

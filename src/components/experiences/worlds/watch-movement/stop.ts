@@ -26,7 +26,7 @@ export function makeStop() {
   const lathe = (owner: T.Group, metal: T.Material, profile: [number, number][]) =>
     add(owner, new T.LatheGeometry(profile.map(([r, z]) => new T.Vector2(r, z)), 48).rotateX(Math.PI / 2), metal)
   // A low, empty socket is still visible when the stop has been removed.
-  lathe(root, dark, [[0, .01], [.6, .01], [.6, .19], [.55, .24], [.25, .24], [.25, .07], [0, .07]])
+  lathe(root, dark, [[0, 0], [.565, 0], [.6, .035], [.6, .19], [.55, .24], [.25, .24], [.25, .07], [0, .07]])
   lathe(root, seat, [[.61, .09], [.61, .18], [.55, .246], [.39, .246], [.36, .21]])
   lathe(pin, steel, [[0, .08], [.2, .08], [.235, .12], [.235, 1.32], [.49, 1.41], [.53, 1.45], [0, 1.45]])
   lathe(pin, enamel, [[0, 1.45], [.59, 1.45], [.65, 1.51], [.65, 1.69], [.57, 1.77], [0, 1.77]])

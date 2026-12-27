@@ -1,7 +1,7 @@
 /** Each original component remains a real, pickable mesh. Exploded views move
  * that same mesh around its own centre. Distances are in centimetres. */
 import * as T from 'three'
-import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, OPTICS_GAP, screws, speaker, type Diagram, type V3 } from './circuits'
+import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, OPTICS_GAP, screws, speaker, visibleOptic, type Diagram, type V3 } from './circuits'
 import type { Room } from './frame'
 import { ease, mix, type Live, type OpticPart } from './model'
 import { PARTS, type PartName, type Phone } from './phone'
@@ -87,9 +87,7 @@ export class Assembly {
     const d = this.diagrams.get('camera')
     if (!d?.group.visible) return null
     const { camera, lens } = this.phone.parts
-    const hit = ray.intersectObjects([d.group, camera.mesh, lens.mesh], true).find(h => h.object instanceof T.Mesh)
-    const name = hit?.object.name
-    return name === 'lens' || name === 'coil' || name === 'magnet' ? name : null
+    return visibleOptic(ray, d.group, camera.mesh, lens.mesh)
   }
   private pose(pivot: V3, yaw: number, pitch: number, roll: number, fill: number) {
     const v = this.facing

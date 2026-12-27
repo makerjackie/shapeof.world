@@ -46,7 +46,7 @@ function shotFor(stage: Stage, upright: boolean, focus: Focus, back: boolean, bo
     return { at: [STOP[0] * .68 + hub.x * .32, STOP[1] * .68 + hub.y * .32, 1.36],
       from: [-.18, 1, .43], radius: 2.34, wide: 3.12 }
   }
-  if (lens === 'proof') return { at: [-.55, -5.85, .2], from: upright ? [.08, 1, .35] : [.028, 1, .33], radius: 8.2, wide: 9.8 }
+  if (lens === 'proof') return { at: [-.55, -5.85, .2], from: upright ? [.16, 1, .13] : [.02, 1, .13], radius: upright ? 9.5 : 7.25, wide: upright ? 8.9 : 10.1 }
   const side: T.Vector3Tuple = [-Math.sin(line) * .4, .92, Math.cos(line) * .4], tall: T.Vector3Tuple = [-Math.cos(line) * .36, .93, -Math.sin(line) * .36]
   switch (stage) {
     case 'worn': return upright ? { at: [0, 0, 0], from: [-.62, .92, .62], radius: 30, wide: 27 } : { at: [0, 1, 0], from: [-.36, .92, .56], radius: 27, wide: 34 }
@@ -359,13 +359,14 @@ const TRACKS: Track[] = [
   { x: 0, y: 0, z: -3.3, radius: 12.6, ticks: 60, on: ['minutes', 'hours'], turns: s => handSeconds(s) / 3600 },
   { x: 0, y: 0, z: -3, radius: 8.7, ticks: 12, on: ['hours'], turns: s => handSeconds(s) / 43200 },
 ]
-function Tracks({ stage, state }: { stage: Stage; state: MutableRefObject<WatchState> }) { return <>{TRACKS.map(t => <TrackRing key={t.radius} track={t} stage={stage} state={state} />)}</> }
-function TrackRing({ track, stage, state }: { track: Track; stage: Stage; state: MutableRefObject<WatchState> }) {
+type TrackView = { stage: Stage; state: MutableRefObject<WatchState>; proof: boolean; reduced: boolean }
+function Tracks(props: TrackView) { return <>{TRACKS.map(t => <TrackRing key={t.radius} track={t} {...props} />)}</> }
+function TrackRing({ track, stage, state, proof, reduced }: TrackView & { track: Track }) {
   const mesh = useRef<T.Mesh>(null), wide = track.radius * .045 + .14
   const material = useMemo(() => new T.ShaderMaterial({
-    transparent: true, side: T.DoubleSide, uniforms: { uAt: { value: 0 }, uShow: { value: 0 }, uIn: { value: track.radius - wide }, uWide: { value: wide * 2 }, uTicks: { value: track.ticks } },
+    transparent: true, side: T.DoubleSide, uniforms: { uAt: { value: 0 }, uArc: { value: 0 }, uShow: { value: 0 }, uIn: { value: track.radius - wide }, uWide: { value: wide * 2 }, uTicks: { value: track.ticks } },
     vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 vAt; uniform float uAt, uShow, uIn, uWide, uTicks;
+    fragmentShader: `varying vec2 vAt; uniform float uAt, uArc, uShow, uIn, uWide, uTicks;
       void main() {
         float r = length(vAt), t = (r - uIn) / uWide, turn = fract(atan(vAt.x, -vAt.y) / 6.2831853 + 1.);
         float edge = fwidth(r) / uWide, body = smoothstep(.3 - edge, .3 + edge, t) * smoothstep(.7 + edge, .7 - edge, t);
@@ -374,13 +375,24 @@ function TrackRing({ track, stage, state }: { track: Track; stage: Stage; state:
         float past = step(turn, uAt), head = exp(-max(0., uAt - turn) * 9.) * past;
         vec3 gold = vec3(1.5, .82, .24), pale = vec3(.62, .72, .86);
         float a = max(body * mix(.16, .72 + head * .28, past), tick * mix(.6, 1., past));
-        // It writes depth so that the lens keeps it sharp; the empty parts must not.
+        // Leave the escape teeth and both stones in view. Only the short
+        // graduation beside the seconds hand is needed on the open train.
+        if (uArc > .5) {
+          float distanceToHand = abs(fract(turn - uAt + .5) - .5);
+          float byHand = 1. - smoothstep(.065, .106, distanceToHand);
+          a *= byHand;
+          past = step(.0, fract(uAt - turn + .5) - .5);
+          head = exp(-distanceToHand * 35.);
+        }
+        // The opaque parts write depth to stay sharp.
         if (a * uShow < .02) discard;
         gl_FragColor = vec4(mix(pale, gold * (.8 + head * .7), past), a * uShow); }`,
   }), [track, wide])
   useEffect(() => () => material.dispose(), [material])
   useFrame((_, dt) => {
-    const u = material.uniforms, there = track.on.includes(stage); u.uShow.value = T.MathUtils.damp(u.uShow.value as number, there ? 1 : 0, there ? 2.4 : 7, dt)
+    const u = material.uniforms, there = track.on.includes(stage)
+    u.uArc.value = proof ? 1 : 0
+    u.uShow.value = reduced ? Number(there) : T.MathUtils.damp(u.uShow.value as number, there ? 1 : 0, there ? 2.4 : 7, dt)
     u.uAt.value = T.MathUtils.euclideanModulo(track.turns(state.current), 1); if (mesh.current) mesh.current.visible = (u.uShow.value as number) > .01
   })
   return <mesh ref={mesh} position={[track.x, track.y, track.z]} material={material} renderOrder={3}><ringGeometry args={[track.radius - wide, track.radius + wide, 160]} /></mesh>
@@ -411,7 +423,9 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
   const simple = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, [])
   const [sharp, setSharp] = useState(2), [glow, setGlow] = useState<T.Texture | null>(null)
   useEffect(() => { const t = backdrop(); setGlow(t); return () => t.dispose() }, [])
-  const [dpr, watching] = useFine([1, sharp], 0.5)
+  // At 1× a second hand or a coil can be narrower than a pixel on a
+  // small screen. The performance monitor may still ease the floor to 1.
+  const [dpr, watching] = useFine([simple ? 1.35 : 1, sharp], .5)
   const composer = useRef<Composer>(null), capture = useRef<ShareCapture>(null)
   useShareCapture(useCallback(() => capture.current?.() ?? null, []))
   const { board, tall, margins, measure } = useLabels()
@@ -427,7 +441,7 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
       <group ref={arm} rotation={[Math.PI / 2, 0, 0]} />
       <Suspense fallback={null}>
         <Watch state={state} view={view} parts={parts} watch={watch} arm={arm} onPick={onPick} onHover={onHover} onTurn={onTurn} onAdjust={onAdjust}>
-          <Tracks stage={stage} state={state} />
+          <Tracks stage={stage} state={state} proof={lens === 'proof'} reduced={reduced} />
         </Watch>
         <Rig view={view} lens={lens} reduced={reduced} keyboardLabel={tx('方向键旋转，加减键缩放，按 0 复位。')} stage={stage} focus={focus} back={back} reset={reset} watch={watch} spin={spin} parts={parts} piece={picked} margins={margins} bearing={bearing} capture={capture} composer={composer} />
         <ProjectLabels board={board} watch={watch} parts={parts} />

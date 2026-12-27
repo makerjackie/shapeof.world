@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { clamp, ease, focusAt, mix, type Live, type OpticPart } from './model'
+import { ease, focusAt, mix, type Live, type OpticPart } from './model'
 
 export type V3 = [number, number, number]
 export type Diagram = {
@@ -241,6 +241,13 @@ function coatedGlass() {
   })
 }
 
+/** A surface hidden behind the mounting plate cannot be selected. */
+export function visibleOptic(ray: T.Raycaster, ...surfaces: T.Object3D[]): OpticPart | null {
+  const hit = ray.intersectObjects(surfaces, true).find(h => h.object instanceof T.Mesh)
+  const name = hit?.object.name
+  return name === 'lens' || name === 'coil' || name === 'magnet' ? name : null
+}
+
 export function cameraOptics(): Diagram {
   const group = new T.Group(), carrier = new T.Group()
   const anchors = { lens: new T.Vector3(), coil: new T.Vector3(), magnet: new T.Vector3() }
@@ -316,11 +323,17 @@ export function cameraOptics(): Diagram {
   merge(carrier, copper, winding).name = 'coil'
   merge(carrier, rims, rim).name = 'lens'
   merge(group, rings, metal('#cec5ae'))
+  let command = -1, fraction = -1, removed = false
+  let lit: OpticPart | null | undefined
   return {
     group, anchors, min: [-2.39, 4.73, -1.85 - OPTICS_GAP], max: [2.39, 7.07, .25],
     update(drive, _time, _dt, _still, optics) {
       const absent = optics?.af === 'out', selected = optics?.probe
       const seat = optics?.seat ?? 1
+      // Orbiting only changes the parent transform. Leave both beam buffers
+      // on the GPU until a part or optical setting actually changes.
+      if (command === drive && fraction === seat && removed === absent && lit === selected) return
+      command = drive; fraction = seat; removed = absent; lit = selected
       const { offset, blur } = focusAt(drive, absent, seat)
       carrier.position.z = -.05 - offset - OPTICS_GAP
       const radius = absent ? 1.035 : mix(1.035, .563, ease(0, .4, seat))

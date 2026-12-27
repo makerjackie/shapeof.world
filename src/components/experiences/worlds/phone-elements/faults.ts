@@ -68,6 +68,13 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
     for (const c of this.phone.coats.values()) { c.marks.uLift.value = c.marks.uSpring.value = c.marks.uLit.value = c.marks.uGone.value = c.marks.uFall.value = 0; c.marks.uTint.value.setRGB(1, 1, 1) } this.phone.coats.get('frame')?.marks.uTint.value.setRGB(.80, .93, 1.10)
   }
   name(words: Face) { this.words = words; this.drawn = '' }
+  /** Leaving the inspection without refitting returns to an already silent
+   * phone. Replaying extraction would also replay its departing-atom cue. */
+  restoreMissedCall() {
+    this.begin('nd')
+    this.out = this.was = 1
+    this.since = 3.2
+  }
   private paper(key: string, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) { if (key === this.drawn) return; this.drawn = key; this.screen.draw(draw) }
   /** The visitor's own finger on the screen, 0 to 1 across and up. */
   poke(x: number, y: number) { this.lastTouch = this.since; if (!this.id || (this.id === 'in' && this.out > .4) || this.screen.material.uniforms.uOn.value < .5) return; this.screen.touch(x, y); this.heard.tap++ }

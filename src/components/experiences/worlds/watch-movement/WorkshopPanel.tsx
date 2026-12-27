@@ -12,11 +12,11 @@ const names: Record<Suspect, string> = {
   barrel: '发条盒', center: '中心轮', third: '三轮', fourth: '四轮', escape: '擒纵轮', fork: '擒纵叉', balance: '摆轮',
 }
 const clues: Record<Suspect, string> = {
-  barrel: '发条还卷着。后面的齿轮卡住，它也转不了。',
+  barrel: '发条还紧着。后面卡住，它也转不了。',
   center: '发条盒推动中心轮，下一对咬合的齿通向三轮。',
   third: '中心轮推着它的小齿轴。沿着大轮边缘，找下一个齿轴。',
-  fourth: '秒针和它共用一根轴。仔细看，什么顶住了轮齿？',
-  escape: '它靠四轮推动。先查给它传力的那一对齿。',
+  fourth: '秒针和它同轴。什么顶住了轮齿？',
+  escape: '四轮推着它。看看两轮咬合的地方。',
   fork: '叉子要靠擒纵轮推一把，才能给摆轮补充能量。',
   balance: '它等着擒纵叉推它。沿着叉子找回去。',
 }
@@ -106,14 +106,14 @@ export function WorkshopPanel({ work: w, trial: t, state: s }: { work: Workshop;
   const stored = tx('发条储能') + ' · ' + (s.reserve * RESERVE_HOURS).toFixed(1) + ' h'
   if (t.view === 'dial') return (
     <WorldTitle opening className="wm-intro" kicker={stored} title={tx('秒针怎么停了？')}
-      text={tx(t.wound ? '发条卷得更紧了，秒针还在原处。打开后盖，看看哪里卡住了。' : '表已经上弦。沿着齿轮找出卡住的地方，让它重新走起来。')}>
+      text={tx(t.wound ? '发条卷得更紧了，秒针还在原处。打开后盖，看看哪里卡住了。' : '表已上弦。沿着齿轮找出卡住的地方，让秒针走起来。')}>
       <Action outline icon={Wrench} onClick={w.find}>{tx('打开后盖')}</Action>
     </WorldTitle>
   )
   if (t.view === 'contact') {
     return <>
       <WorldTitle className="wm-work" kicker={status} title={tx('两拍走一齿')}
-        text={tx('盯住蓝点。单箭头换一拍，双箭头走一齿，秒针走 0.25 秒。')}
+        text={tx('盯住蓝点。单箭头换一拍，双箭头走一齿，正好 0.25 秒。')}
         more={<Reading state={s} outcome={t.outcome} locked={t.locked} />}>
         <LockControls state={s} move={w.step} />
         <button type="button" className="wk-round" onClick={w.retry} title={tx('原处重试')} aria-label={tx('原处重试')}><ArrowCounterClockwise /></button>
@@ -126,7 +126,7 @@ export function WorkshopPanel({ work: w, trial: t, state: s }: { work: Workshop;
   if (t.outcome && !s.jammed) {
     return <WorldTitle key={t.view} className="wm-work" kicker={status + ' · ' + tx('每秒 8 拍')}
       title={tx('秒针走了')}
-      text={tx('拔出教学挡销，轻拨摆轮。四轮重新转动，同轴的小秒针也走了。')}
+      text={tx('拔出教学挡销，同时轻拨摆轮。四轮带着同轴的秒针又走了。')}
       more={<Reading state={s} outcome={t.outcome} />}>
       <Action outline icon={MagnifyingGlass} onClick={w.contact}>{tx('定格锁止')}</Action>
       <button type="button" className="wk-round" onClick={w.play} aria-label={tx(t.playing ? '暂停' : '播放')}>{t.playing ? <Pause /> : <Play />}</button>
@@ -134,14 +134,15 @@ export function WorkshopPanel({ work: w, trial: t, state: s }: { work: Workshop;
     </WorldTitle>
   }
   const selected = t.selected
+  const stopped = selected === 'fourth' ? stored + '　·　' + tx('秒针') + ' +0.00 s' : stored
   return <>
     {selected ? <div className="wm-clue" data-experience-overlay="true">
-      <Card kicker={t.outcome ? tx('示范') : stored} title={tx(names[selected])} onClose={t.outcome ? undefined : w.clearPick} closeLabel={tx('查看整个轮系')}>
+      <Card kicker={t.outcome ? tx('示范') : stopped} title={tx(names[selected])} onClose={t.outcome ? undefined : w.clearPick} closeLabel={tx('查看整个轮系')}>
         <span aria-live="polite">{tx(t.outcome ? '这枚教学挡销顶住了四轮。移开它，再轻拨摆轮。' : clues[selected])}</span>
         {selected !== 'fourth' && <Action outline icon={ArrowRight} onClick={() => w.pick(toward[selected])}>{tx('追到')}{' '}{tx(names[toward[selected]])}</Action>}
       </Card>
     </div> : <WorldTitle key="check" className="wm-work" kicker={stored}
-      title={tx('力传到哪里了？')} text={tx('点一枚齿轮，看看谁在推它。留意齿边多出来的东西。')} />}
+      title={tx('力传到哪里了？')} text={tx('点点齿轮，看看谁推着谁。齿边多了什么？')} />}
     {!selected && <Transport label={tx('打开机芯')} value={t.open} start={tx('合上')} end={tx('拆开')}
       onChange={w.open} playing={w.opening} onPlay={w.uncover} playLabel={tx(w.opening ? '暂停' : t.open < .8 ? '打开后盖' : '合上')} />}
   </>

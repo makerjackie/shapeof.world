@@ -125,6 +125,14 @@ function placeName(tag: Tag, center: Position, size: Size, taken: Rect[], spread
   if (!dot) return false
   const x = Math.ceil(label.width / 2), y = Math.ceil(label.height / 2)
   const wanted = caption(dot, center, label, size.width < 760 || size.height < 520)
+  if (tag.mark.part === 'stop') {
+    // Preserve the whole handle as a physical target. At maximum zoom the
+    // caption can always find space above or below even on a narrow phone.
+    const r = Math.min(size.width * .115, size.height * .118)
+    taken.push(around(dot, r, r))
+    wanted.x = dot.x - r - x - 24
+    wanted.y = dot.y + (dot.y < center.y ? -.4 : .4) * r
+  }
   // The open watch is a column or a row. Keep the words either side of it.
   if (spread) {
     if (upright(size)) {

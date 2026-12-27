@@ -6,6 +6,8 @@
 .wk .wm-clue .wk-card-head { color: var(--wk-accent); font-variant-numeric: tabular-nums; }
 .wk .wm-clue .wk-card h3 { font-size: clamp(21px, 2cqw, 33px); }
 .wk .wm-clue .wk-card-body { font-size: clamp(15px, 1.18cqw, 19px); }
+.wk .wm-clue .wk-card-body span, .wk .wm-work p, .wk .wm-intro p { text-wrap: pretty; }
+.wk .wm-clue .wk-card-head { letter-spacing: .03em; }
 .wk .wm-clue .wk-action { justify-self: start; margin-top: 3px; }
 .wk .wm-meter { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .wk .wm-meter strong { padding-inline-start: 12px; border-inline-start: 1px solid #d9e2ef55; color: #f0d295; font-weight: 550; white-space: nowrap; }
@@ -31,8 +33,13 @@
   [data-world-id='watch-movement'] .wk:has(.wk-steps[data-chapter='repair'])::before {
     background: linear-gradient(90deg, rgba(6,11,20,.84), rgba(9,15,25,.63) 25%, rgba(9,15,25,.07) 50%, transparent 68%), linear-gradient(0deg, rgba(6,11,20,.6), transparent 30%);
   }
-  [data-world-id='watch-movement'] .wk:has(.wk-steps[data-chapter='repair']) .wk-steps { width: min(744px, 100cqw - 265px); }
-  [data-world-id='watch-movement'] .wk:has(.wk-tools > :nth-child(3)) .wk-steps { width: min(728px, 100cqw - 414px); }
+  /* Keep Next under the same fingertip when two inspection tools appear. */
+  [data-world-id='watch-movement'] .wk .wk-steps { width: min(740px, 100cqw - 450px); }
+}
+@container (min-width: 721px) and (max-width: 1023px) and (min-aspect-ratio: 9/10) and (min-height: 511px) {
+  [data-world-id='watch-movement'] .wk .wk-steps { left: 17px; width: calc(100cqw - 224px); transform: none; }
+  [data-world-id='watch-movement'] .wk:has(.wk-steps) .wk-tools { right: 17px; }
+  [data-world-id='watch-movement'] .wk .wk-hint { display: none; }
 }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   [data-world-id='watch-movement'] .wk .wm-intro h1 { margin: 7px 0; font-size: clamp(30px, 8.8cqw, 58px); }
@@ -76,7 +83,7 @@
   .wk .wm-lock button { min-height: 33px; font-size: 12px; }
   .wk .wm-lock .wk-round { width: clamp(30px, 5.4cqw, 38px); height: 33px; }
   .wk .wm-lock button:not(.wk-round) { padding: 0 5px; }
-  [data-world-id='watch-movement'] .wk:has(.wk-tools > :nth-child(3)) .wk-steps { left: 10px; transform: none; width: min(100cqw - 156px, 630px); }
+  [data-world-id='watch-movement'] .wk .wk-steps { left: min(18px, 2cqw); transform: none; width: min(100cqw - 166px, 680px); }
   [data-world-id='watch-movement'] .wk:has(.wk-tools > :nth-child(3)) .wk-transport { width: min(51cqw, 510px); left: 71%; }
   [data-world-id='watch-movement'] .wk .wm-work .wk-actions { gap: 3px 7px; margin-top: 6px; }
   [data-world-id='watch-movement'] .wk .wm-work .wm-text { font-size: 13px; min-height: 33px; }

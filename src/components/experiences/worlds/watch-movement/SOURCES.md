@@ -75,7 +75,9 @@ Its position and shape are in `repair.ts` and `stop.ts`. The blade presses
 on the leading flank of a tooth of the fourth wheel at its 3.168 mm pitch
 radius. The 0.07 mm wide, 0.10 mm thick tongue sits at z = 1.25 mm, between
 the upper and lower bevels. The bright handle is intentionally large. The
-socket is fixed to the plate. Opening the back lifts the bridges and cuts
+socket sits on the plate at z = 0. The raised ring on the seated handle
+reaches z = 1.79 mm, below the 2.20 mm bridge deck.
+Opening the back lifts the bridges and cuts
 away the case and dial without pulling any wheel out of mesh. As in a
 cutaway, the pivots and the fixed stud stay put when their supports are
 hidden. The hairspring and its collet stay on the balance through restart.
@@ -165,6 +167,10 @@ own preference.
   one reference tooth while the viewer steps forwards and backwards.
   The dot, highlight and fill on the small seconds hand are visual aids.
   They have no effect on inertia and neither part emits light.
+- The dial-side repair view gives the fourth and escape wheels a small
+  diffuse component in the lighting model. It keeps the polished 0.12 mm
+  shaft visible between the hand and its wheel when the studio lamps miss
+  their mirror surfaces. The added fill ends when leaving that view.
 - Fast-forwarding a hand hides the fork, or lets the small seconds fade, because
   neither could be followed at that speed. The rings around the hands are a
   teaching aid, not part of a watch. A piece shown on its own has its parts moved
@@ -174,8 +180,10 @@ own preference.
 
 `repair.test.ts` checks the tongue with a 3D ray, the blocked and restored
 power path, the exact dial and beat changes, reversible stepping and rejected
-pointer gestures. `stages.test.ts` checks the cover lift in both directions
-while all driven axes remain in place.
+pointer gestures. It also reads the hairspring geometry at seven angles from
+−300° to +300° and checks its height, fixed end and clearance at the midpoint
+and both limits of the regulator. `stages.test.ts` checks the cover lift in
+both directions while all driven axes remain in place.
 
 `escapement.test.ts` steps a whole tick and tock and fails if a tooth enters a
 stone; it also checks recoil, order of the stages, drop and lock depth.

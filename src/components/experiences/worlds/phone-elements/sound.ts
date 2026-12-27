@@ -123,7 +123,9 @@ export class Knocks {
     const gain = l.part === 'motor' ? .097 * l.drive : l.part === 'speaker' ? .064 * l.drive :
       l.part === 'battery' ? .009 * Math.abs(1 - 2 * l.drive) : l.part === 'coil' ? .014 * l.drive : 0
     const wind = l.mode === 'rock', level = l.af === 'out' || l.seat < 1 ? 0 : l.part ? l.drive : l.apart
-    if (mode !== this.lastStep || this.autofocus !== l.af || (l.mode === 'pull' && this.pulled !== l.gone)) {
+    const pile = wind ? l.ore : l.mode === 'weigh' ? heapAt(l.walk) : -1
+    const changedPile = pile >= 0 && (pile !== this.lastWeight || Math.abs(l.phones - this.lastCount) >= 5)
+    if (mode !== this.lastStep || this.autofocus !== l.af || changedPile || (l.mode === 'pull' && this.pulled !== l.gone)) {
       this.quiet()
       this.autofocus = l.af
     }
@@ -149,7 +151,7 @@ export class Knocks {
       // while muted must not replay as a new action after unmuting.
       this.pulled = l.mode === 'pull' && l.gone
       this.ratchet = notch
-      this.lastWeight = wind ? l.ore : heapAt(l.walk)
+      this.lastWeight = pile
       this.lastCount = l.phones
     }
     if (l.mode === 'open' && notch !== this.ratchet && t > this.lastClick + .044) {
@@ -162,8 +164,8 @@ export class Knocks {
       if (!l.gone && this.pulled) { this.hiss(t, .26, .19, 900, 1.3); this.note(410, t + .16, .12, .04) }
       this.pulled = l.gone
     }
-    if (l.mode === 'weigh' || l.mode === 'rock') {
-      const k = wind ? l.ore : heapAt(l.walk)
+    if (pile >= 0) {
+      const k = pile
       if (k !== this.lastWeight || Math.abs(l.phones - this.lastCount) >= 5) {
         for (let i = 0; i < 4; i++) {
           const at = t + Math.random() * .067

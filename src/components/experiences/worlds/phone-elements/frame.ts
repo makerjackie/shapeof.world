@@ -42,9 +42,14 @@ export class StageRoom {
     let x = gap, y = full ? gap : low ? 47 : 65, right = w - gap, bottom = h - gap
     const blocked = [{ x: 0, y: 0, width: w, height: y }]
     const read = (selector: string) => {
-      const rect = this.stage.querySelector(selector)?.getBoundingClientRect()
-      if (!rect || rect.width < 1 || rect.height < 1) return
-      const box = { x: rect.x - x0, y: rect.y - y0, width: rect.width, height: rect.height }
+      const node = this.stage.querySelector<HTMLElement>(selector)
+      if (!node) return
+      const rect = node.getBoundingClientRect()
+      if (rect.width < 1 || rect.height < 1) return
+      // The kit slides a new heading up 8 px on entry. Caching that first
+      // transformed rectangle would shift the portrait comparison by 4 px.
+      const title = selector === '.wk-title' && !node.classList.contains('is-opening') && node.offsetParent === this.stage
+      const box = { x: rect.x - x0, y: title ? node.offsetTop : rect.y - y0, width: rect.width, height: rect.height }
       blocked.push(box)
       return box
     }

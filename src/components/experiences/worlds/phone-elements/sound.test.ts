@@ -131,4 +131,18 @@ describe('phone sound lifetime', () => {
     expect(c.voices).toHaveLength(0)
     player.dispose()
   })
+
+  it('keeps only the current pile audible during a rapid jump down the bench', () => {
+    vi.stubGlobal('window', { AudioContext: AudioTrace })
+    const player = new Knocks()
+    player.start()
+    const c = contexts[0]
+    for (let index = 0; index <= 22; index++) {
+      const previous = c.voices
+      player.follow(silent, jump({ kind: 'weight', index }, false))
+      expect(previous.every(n => n.onended === null)).toBe(true)
+      expect(c.voices.length).toBeLessThanOrEqual(7)
+    }
+    player.dispose()
+  })
 })
