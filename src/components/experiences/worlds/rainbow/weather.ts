@@ -343,7 +343,7 @@ type Slots = Record<string, WebGLUniformLocation | null>
 export type WeatherFrame = { camera: Camera; eye: Vec3; sunElevation: number; bow: number; second: boolean; time: number; still: boolean; drops: number; profile: RainbowProfile }
 
 export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' })
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' })
   if (!gl) return null
   const phone = matchMedia('(pointer: coarse)').matches
   const blades = phone ? 16000 : 44000, tile = phone ? 13 : 21
@@ -354,6 +354,8 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0
   const fine = new Fine(0.5)
   let stillKey = ''
+  let verySlowFrames = 0
+  let useDiagram = false
 
   const build = (vertex: string, fragment: string, names: string[] = []) => {
     const program = gl.createProgram()!
@@ -436,9 +438,19 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
 
   return {
     draw({ camera, eye, sunElevation, bow, second, time, still, drops: rainAlpha, profile }: WeatherFrame) {
-      if (gl.isContextLost() || !programs.length) return false
+      if (useDiagram || gl.isContextLost() || !programs.length) return false
       /* a machine that cannot keep up gets fewer pixels, not fewer frames */
       const now = performance.now(), gap = now - last
+      // The normal budget loop discards gaps above 200 ms. If the driver
+      // cannot even draw ten frames a second, use the cached CPU sky.
+      // Skip first paints, still frames and pauses in a background tab.
+      if (last && !still && !fine.on && !document.hidden && gap > 100 && gap < 2000) {
+        verySlowFrames++
+        if (verySlowFrames >= 5) {
+          useDiagram = true
+          return false
+        }
+      } else verySlowFrames = 0
       last = now
       if (fine.tick(gap / 1000) || fine.on) slow = seen = 0
       else if (gap < 200) { slow += gap; seen++ }

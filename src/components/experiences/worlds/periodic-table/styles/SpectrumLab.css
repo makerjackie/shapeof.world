@@ -1,5 +1,5 @@
 .wk:has(.sl-night) { --wk-accent: #ffc982; }
-.experience-page:has(.sl-night) .experience-header :is(.experience-brand,.experience-header-icon,.locale-toggle,.experience-next-link) { color: #eaf3fa; }
+.experience-page:has(.sl-night) .experience-header :is(.experience-brand,.experience-header-icon,.locale-toggle,.experience-next-link,.experience-mobile-next-link) { color: #eaf3fa; }
 .sl-night {
   position: absolute; inset: 0;
   background: radial-gradient(ellipse at 71% 30%, #284956 0, #112331 34%, transparent 62%),
@@ -165,3 +165,9 @@
 }
 @media (prefers-reduced-motion: reduce) { .sl-night *, .wk .sl-copy .wk-title { animation: none !important; transition: none !important; } }
 [data-app-reduced-motion=true] .sl-night * { animation: none !important; transition: none !important; }
+
+/* Keep identification and the observation readable on short screens. */
+@container (max-height: 615px) and (min-aspect-ratio: 1) {
+  .sl-links { gap: 10px; }
+  .wk .sl-info .wk-card-body { line-height: 1.18; gap: 1px; }
+}

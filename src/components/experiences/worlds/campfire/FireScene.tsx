@@ -229,7 +229,7 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover, obs
       <PlaneControls slice={slice} move={offset => update({ offset })}/>
       {pins && <AnatomyPins active={station} onSelect={move}/>}
     </div>
-    {!molecule && <WorldTitle key={step} title={tx('篝火')} text={spectrum ? undefined : tx('最亮的地方一定最热吗？')}>
+    {!molecule && <WorldTitle key={'title-' + step} title={tx('篝火')} text={spectrum ? undefined : tx('最亮的地方一定最热吗？')}>
       {step === 'watch' && <Action outline onClick={() => move('spectrum')}>{tx('看火星的光谱')}</Action>}
       {playButton}
       <label className="cf-speed">{tx('时间')}<Slider label={tx('时间')} min={.1} step={.1} value={speed}

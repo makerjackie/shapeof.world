@@ -75,7 +75,7 @@ export function drawSightGlass(
       if (angle < 0 || py === undefined || py < topLimit || py > bottomLimit) continue
       const px = x + side * 17
       const labelX = x + side * (half + 36)
-      const labelY = py + (angle === band.high ? -15 : 15)
+      const labelY = Math.max(topLimit + 8, Math.min(bottomLimit - 8, py + (angle === band.high ? -15 : 15)))
       ctx.fillStyle = '#081323'
       ctx.strokeStyle = '#fff'
       ctx.lineWidth = 1.45
@@ -84,7 +84,7 @@ export function drawSightGlass(
       else ctx.arc(px, py, 4, 0, 2 * Math.PI)
       ctx.fill()
       ctx.stroke()
-      if (labelY < topLimit + 8 || labelY > bottomLimit - 8) continue
+      if (Math.abs(labelY - py) > 20 || labelY > bottomLimit - 8) continue
       ctx.lineWidth = 1
       ctx.beginPath()
       if (nm === SHORT_NM) ctx.setLineDash([4, 3])

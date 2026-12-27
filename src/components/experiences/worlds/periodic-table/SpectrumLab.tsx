@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { ArrowCounterClockwise, Barcode, GridNine, Lightbulb, Plug, Power, Shuffle, Star } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '../../useShareableState'
@@ -29,44 +29,51 @@ export function SpectrumLab({ controls, onBrowse, fresh, initialCandidate }: {
   const { gas, rack, lit, target, reference, comparison } = inspect(round)
   const { step, tried, slot, line } = round
   const { play, stop } = useRelay()
-  const [demo, setDemo] = useState(false)
-  const [lock, setLock] = useState(0)
+  const [via, setVia] = useState<'ready' | 'demo' | 'player' | 'link'>(() =>
+    initialCandidate ? 'player' : !fresh && incoming.step ? 'link' : 'ready')
+  const demo = via === 'demo'
+  const lock = useRef(0)
   const [mono, setMono] = useState(false)
   const label = en ? 'The lost light' : '找回那盏灯'
   const name = en ? { Ne: 'Neon', He: 'Helium', H: 'Hydrogen' } : { Ne: '氖', He: '氦', H: '氢' }
+  const identity = gas ? name[gas] + ' · ' + gas : ''
   const copy = lit
-    ? en ? 'All four lines coincide. The sign is back on.' : '四条亮线都重合了，招牌重新亮起。'
-    : tried ? en ? 'The lines miss. Try another tube.' : '亮线错开了。换一管试试。'
+    ? (en ? name[target] + ' lights the sign. All four lines match.' : '四条亮线重合，' + name[target] + '灯点亮了招牌。')
+    : tried ? en ? 'Lines out of place. Try another tube.' : '亮线错开了。换一管试试。'
+    : step === 'scan' && !round.inspected
+      ? en ? 'Slide along the top row to check the lines below.' : '沿着上排移动观察窗，找下排离它最近的线。'
     : gas ? en ? 'Drag the window. Do all four lines line up?' : '拖动观察窗，四条线都对得上吗？'
     : en ? 'Tap a tube to find the light that fits the old sign.' : '试试三支灯管，找回旧招牌的光。'
   useShareableState({ state: share(round), summary: copy })
 
   function reset(next: Round) {
     stop()
-    setDemo(false)
+    setVia('ready')
     update(next)
   }
   function choose(index: number) {
     // Suppress contact bounce when tapping a power switch in quick succession.
-    if (performance.now() < lock) return
-    setLock(performance.now() + 300)
-    setDemo(false)
+    if (performance.now() < lock.current) return
+    lock.current = performance.now() + 300
+    setVia('player')
     play(index === slot ? 'off' : 'test')
     update({ ...round, slot: index === slot ? -1 : index, tried: false, inspected: false,
       step: index === slot || step === 'tubes' ? 'tubes' : 'scan' })
   }
   function select(i: number) {
-    if (!lit) setDemo(false)
+    if (!tried) setVia('player')
     if (gas) update({ ...round, step: lit ? 'sign' : 'scan', inspected: true, line: i })
     else update({ ...round, line: i })
   }
   function attempt() {
     if (!gas) return
     play(comparison?.match ? 'lit' : 'open')
-    setDemo(false)
+    setVia('player')
     update(connect(round))
   }
 
+  // Chapters are observations. Choosing a tube or moving the slit counts
+  // immediately, so StepBar never has to replay that action.
   const chapters = [
     { id: 'tubes', label: en ? 'Test' : '试灯', icon: Lightbulb },
     { id: 'scan', label: en ? 'Scan' : '比谱', icon: Barcode },
@@ -75,20 +82,21 @@ export function SpectrumLab({ controls, onBrowse, fresh, initialCandidate }: {
   const steps: Step<Stage>[] = [
     { id: 'tubes', chapter: 'tubes', title: chapters[0].label,
       enter: () => reset(start(round.target, round.order)),
-      show: () => { setDemo(true); update({ ...round, slot: 0 }) } },
+      show: () => { setVia('demo'); update({ ...round, slot: 0 }) } },
     { id: 'scan', chapter: 'scan', title: chapters[1].label,
       enter: () => {
         stop()
+        if (slot < 0) setVia('demo')
         update({ ...round, step: 'scan', slot: Math.max(0, slot), inspected: false, tried: false })
       },
       show: () => {
-        setDemo(true)
+        setVia('demo')
         update({ ...round, line: comparison?.match ? 2 : comparison?.clearest ?? 0, inspected: true })
       } },
     { id: 'sign', chapter: 'sign', title: chapters[2].label,
       enter: () => {
         stop()
-        setDemo(true)
+        setVia('demo')
         update(connect({ ...round, slot: rack.indexOf(target) }))
       } },
   ]
@@ -98,7 +106,7 @@ export function SpectrumLab({ controls, onBrowse, fresh, initialCandidate }: {
   const sky = worldPath('rainbow', locale)
   return <WorldStage id="periodic-table" controls={controls} label={label} shade="none">
     <div className="sl-night" data-mono={mono}>
-      <div className="sl-bench" data-state={lit ? 'lit' : tried ? 'miss' : gas ? 'test' : 'ready'} data-source={demo ? 'demo' : 'player'}>
+      <div className="sl-bench" data-state={lit ? 'lit' : tried ? 'miss' : gas ? 'test' : 'ready'} data-source={via}>
         <div className="sl-copy">
           <WorldTitle key={step} kicker={en ? 'Periodic table' : '元素周期表'} title={label} text={copy}>
             <Action outline icon={GridNine} onClick={browse}>{en ? 'All 118 elements' : '浏览 118 种元素'}</Action>
@@ -120,16 +128,18 @@ export function SpectrumLab({ controls, onBrowse, fresh, initialCandidate }: {
         <SpectrumScope en={en} round={round} select={select}/>
         <div className="sl-info" aria-live="polite">
           {gas && <Card title={(demo ? en ? 'Demo · ' : '示范 · ' : '') +
-            (lit ? name[gas] + ' · ' + gas : tried ? (en ? 'Sign off' : '招牌未亮') : (en ? 'Tube ' : '灯管 ') + 'ABC'[slot])}>
+            (tried ? 'ABC'[slot] + ' · ' + identity : (en ? 'Tube ' : '灯管 ') + 'ABC'[slot])}>
             {lit ? <>
-              <p>{en ? 'Excited atoms release light at specific wavelengths as their energy falls.' : '放电激发原子。原子回到较低能级时，发出特定波长的光。'}</p>
+              <p>{gas === 'Ne'
+                ? en ? 'Excited neon atoms emit many red and orange lines. Together they give the tube its glow.' : '放电激发氖原子。它们发出的许多红光和橙光叠在一起，灯管就显出橙红色。'
+                : en ? 'Excited atoms emit specific wavelengths as they drop to lower energy levels.' : '放电激发原子。原子回到较低能级时，发出特定波长的光。'}</p>
               <div className="sl-links">
                 <a href={flame}>{en ? 'Compare sparks' : '看火星'} ↗</a>
                 <a href={sky}>{en ? 'Compare sunlight' : '看阳光'} ↗</a>
               </div>
             </> : tried && comparison ?
-              <p>{en ? 'Nearest selected line' : '最近的入选谱线'} · {comparison.pairs[line].nm.toFixed(2)} ↔ {comparison.pairs[line].other.toFixed(2)} nm</p> :
-              <p>{en ? 'Read the nearest line below each original. Colours and brightness are illustrative.' : '下排标出离原灯最近的入选谱线。颜色、亮度为示意。'}</p>}
+              <p>{en ? 'Original and nearest line' : '窗内原线与最近入选线'} · {comparison.pairs[line].nm.toFixed(2)} ↔ {comparison.pairs[line].other.toFixed(2)} nm</p> :
+              <p>{en ? 'Triangles mark the original and the nearest line below. Colour and brightness are illustrative.' : '三角标出原线和下排最近的入选线。颜色、亮度为示意。'}</p>}
           </Card>}
         </div>
         <div className="sl-controls" data-experience-overlay="true">
