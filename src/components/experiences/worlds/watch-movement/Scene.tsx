@@ -48,6 +48,13 @@ function shotFor(stage: Stage, upright: boolean, focus: Focus, back: boolean, bo
       from: [-.18, 1, .43], radius: 2.34, wide: 3.12 }
   }
   if (lens === 'proof') return { at: [-.55, -5.85, .2], from: upright ? [.16, 1, .13] : [.02, 1, .13], radius: upright ? 7.45 : 7.25, wide: upright ? 9.65 : 10.1 }
+  // Keep both pallets in the inspection window. When the opposite stone
+  // locks, the fork changes side but the marked tooth stays in the picture.
+  // The original tour retains its individual close-ups below.
+  if (lens === 'contact' && focus?.step === 'lock') {
+    const from: T.Vector3Tuple = upright ? [-Math.cos(line) * .3, .95, -Math.sin(line) * .3] : [-Math.sin(line) * .36, .93, Math.cos(line) * .36]
+    return { at: [...local(-.82), 1.9], from, radius: 1.82, wide: 2.35 }
+  }
   const side: T.Vector3Tuple = [-Math.sin(line) * .4, .92, Math.cos(line) * .4], tall: T.Vector3Tuple = [-Math.cos(line) * .36, .93, -Math.sin(line) * .36]
   switch (stage) {
     case 'worn': return upright ? { at: [0, 0, 0], from: [-.62, .92, .62], radius: 30, wide: 27 } : { at: [0, 1, 0], from: [-.36, .92, .56], radius: 27, wide: 34 }
@@ -169,7 +176,8 @@ function Rig({ stage, focus, back, reset, watch, spin, parts, piece, margins, be
   const { camera, size, gl } = useThree(), controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const flight = useRef<{ t: number; from: T.Vector3; to: T.Vector3; a: T.Vector3; b: T.Vector3; p: T.Quaternion; q: T.Quaternion; seconds: number } | null>(null)
   const upright = isUpright(size), room = roomFor(stage, upright, size.height, focus, margins), shift = useRef<{ x: number; y: number } | null>(null), first = useRef(true), was = useRef(stage)
-  const subject = [stage, lens, focus?.step, focus?.exit, back, stage === 'part' ? piece : null].join()
+  const stone = lens === 'contact' && focus?.step === 'lock' ? null : focus?.exit
+  const subject = [stage, lens, focus?.step, stone, back, stage === 'part' ? piece : null].join()
   const shotKey = [subject, upright, reset, reduced].join()
   const previous = useRef<{ subject: string; reset: number; lens: LensId } | null>(null)
   const saved = useRef(new Map<string, Bearing | null>())
