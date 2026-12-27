@@ -42,13 +42,12 @@ export class Labels {
     if (transform !== el.style.transform) el.style.transform = transform
     el.style.opacity = on.toFixed(2)
     el.style.visibility = 'visible'
-    if (point) {
-      const line = el.querySelector('i')
-      if (line) {
-        const dx = point.x - x, dy = point.y - y
-        line.style.width = Math.hypot(dx, dy).toFixed(1) + 'px'
-        line.style.transform = 'rotate(' + Math.atan2(dy, dx).toFixed(4) + 'rad)'
-      }
+    const line = el.querySelector('i')
+    if (line && line.hidden === !!point) line.hidden = !point
+    if (line && point) {
+      const dx = point.x - x, dy = point.y - y
+      line.style.width = Math.hypot(dx, dy).toFixed(1) + 'px'
+      line.style.transform = 'rotate(' + Math.atan2(dy, dx).toFixed(4) + 'rad)'
     }
   }
   private parts(phone: Phone, room: Room, on: number) {
@@ -128,15 +127,38 @@ export class Labels {
   /** The pins stay in reach as the lens turns. Leaders end on the actual
    * surfaces and disappear when zooming takes a part out of the frame. */
   private cameraPins(l: Live, room: Room, phone: Phone, anchors: Record<OpticPart, T.Vector3>) {
-    const y = room.y - room.height / 2 + 22
-    const span = Math.min(218, room.width / 3)
+    const { x, y, width, height } = room
+    const top = y - height / 2
+    const wide = width > height * 1.32 && width > 360
+    const tight = height < 140 || width < 225
+    const span = Math.min(width / 2 - 41, height * .68)
     const parts = opticParts.map(id => ({ id, ...this.project(phone.group.localToWorld(this.w.copy(anchors[id]))) }))
     parts.sort((a, b) => a.x - b.x)
     for (const [i, p] of parts.entries()) {
       if (!p.valid) continue
       const point = inBox({ x: 0, y: 0, width: this.width, height: this.height }, p.x, p.y) ? p : undefined
-      if (l.af === 'out') this.put('af-' + p.id, room.x + (i - 1) * span, y, Math.min(span / 2 - 2, 42), 21, 1, point)
-      else if (p.id === 'magnet') this.put('af-weight', room.x, y, 78, 21, 1, point)
+      // Keep the space between the two lenses clear for the light rays.
+      // On portrait screens tuck the outer labels beside the ribbon cables.
+      const high = clamp(p.y - height * .19, top + 23, top + Math.max(23, height * .145))
+      if (l.af === 'in') {
+        if (p.id === 'magnet') this.put('af-weight', x, high, 94, 21, 1, point)
+        continue
+      }
+      const side = i - 1
+      let px = x, py = high
+      if (tight) {
+        px += side * width / 3
+        py = top + 23
+      } else if (!side) {
+        px = clamp(p.x, x - width * .145, x + width * .145)
+      } else if (wide) {
+        px += side * (i === 0 ? span : Math.min(span, height * .54))
+        py = clamp(p.y + height * (i === 0 ? .04 : .24), y - height * .10, y + height * .32)
+      } else {
+        px += side * (width / 2 - 41)
+        py = y + Math.min(height * .31, width * .37)
+      }
+      this.put('af-' + p.id, px, py, Math.min(40, width / 6 - 2), 21, 1, point)
     }
   }
   draw(l: Live, room: Room, width: number, height: number, visible: boolean, apart: number, phone: Phone, faults: Faults, mine?: Mining, anchors?: Record<OpticPart, T.Vector3>) {

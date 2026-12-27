@@ -32,11 +32,12 @@ const mass = (g: number) => g < 1 ? Number((g * 1000).toFixed(1)) + ' mg' : Numb
 const kg = (n: number) => Number(n.toFixed(1)) + ' kg'
 const percent = (p: number) => Math.round(p * 100) + '%'
 const units = (n: number) => Number(n.toFixed(2)).toString()
+const microns = (mm: number) => mm > 0 && mm < .0005 ? '<1' : String(Math.round(mm * 1000))
 const opticNames: Record<OpticPart, string> = { lens: '镜片', coil: '线圈', magnet: '磁铁' }
 const clues: Record<OpticPart, string> = {
   lens: '镜片停在远焦位。谁能推它？',
-  coil: '铜线圈要在磁场中通电，才能推动镜片。',
-  magnet: '含钕磁铁移开了，线圈失去了磁场。',
+  coil: '铜线圈通电时，谁提供外磁场？',
+  magnet: '含钕磁铁移开了，线圈推不动镜片。',
 }
 const rare = HEAPS.findIndex(h => h.id === 'rare') + 1
 type Panel = 'index' | 'data'
@@ -73,6 +74,13 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
     return () => { closed = true; theatre.current?.dispose(); theatre.current = null }
   }, [audio, live, retry, restart, tick, visit, toggle, interrupt, refresh, diagnose, probe])
   useEffect(() => { theatre.current?.name(face) }, [face, retry])
+  useEffect(() => {
+    // The refit action appears above the pins in reading order. Make it the
+    // next keystroke for someone who selected the magnet with the keyboard.
+    const button = marks.current.get('af-magnet')?.querySelector('button')
+    if (ui.probe === 'magnet' && button?.matches(':focus-visible'))
+      host.current?.closest('.wk')?.querySelector<HTMLButtonElement>('.pe-focus .wk-actions button')?.focus({ preventScroll: true })
+  }, [ui.probe])
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
   const current = where(ui), now = stepKey(current)
@@ -104,9 +112,9 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const oreName = (i: number) => i < 0 ? tx('全部') : i < ORE.length ? tx(stuff[ORE[i]].name) : tx('其他金属')
   const value = reclaim(ui.phones)
   const drive = ui.part && drives[ui.part], pull = pulls[ui.pull]
-  const optics = focusAt(ui.drive, ui.af === 'out')
-  const outcome = !optics.needed ? tx('远处仍清晰') : optics.mismatch ? tx('近处拍不清') : tx('对上焦了')
-  const travel = Math.round(optics.travel * 1000) + ' / ' + Math.round(optics.needed * 1000) + ' μm'
+  const optics = focusAt(ui.drive, ui.af === 'out', ui.seat)
+  const outcome = !optics.needed ? tx('远处仍清晰') : ui.seat < 1 ? tx('正在对焦') : optics.mismatch ? tx('近处拍不清') : tx('对上焦了')
+  const travel = microns(optics.travel) + ' / ' + microns(optics.needed) + ' μm'
   const summary = ui.af ? outcome + ' · ' + travel : ui.mode === 'pull' ? tx((ui.gone ? pull.gone : pull.works).title)
     : ui.mode === 'weigh' && heap ? title(current) + ' · ' + mass(heap.grams)
       : ui.mode === 'rock' && ui.rock === 'old' ? '×' + ui.phones + ' · Au ' + mass(value.gold)
@@ -141,12 +149,14 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
             : fixed ? '线圈在磁场中推动镜片，光线会聚在感光芯片上。' : '点零件，找出镜片不动的原因。'
           return <WorldTitle className="pe-focus" kicker={<>
             <button type="button" className="wk-round" onClick={back} aria-label={tx('返回')} title={tx('返回')}><ArrowUUpLeft /></button>
-            <span className="pe-target" aria-hidden="true"><span style={{ filter: 'blur(' + optics.blur * 45 + 'px)' }} /></span>
-            <span>{tx('实移 / 所需')}<strong>{travel}</strong></span>
+            <span className="pe-target" aria-hidden="true" data-sharp={!optics.mismatch || undefined}>
+              <span style={{ filter: 'blur(' + optics.blur * 1.28 + 'em)' }} />
+            </span>
+            <span>{tx('实际 / 所需行程')}<strong>{travel}</strong></span>
           </>} title={<span aria-live="polite" data-repair={repair}>{outcome}{repair === 'demo' && <small> · {tx('示范')}</small>}</span>}
             text={!ui.probe && tx(words)} more={ui.probe &&
               <div aria-live="polite"><Card title={tx(opticNames[ui.probe])}>{tx(clues[ui.probe])}</Card></div>}>
-            {fixed ? <Action outline icon={HandGrabbing} onClick={diagnose}>{tx('再抽走钕')}</Action>
+            {fixed ? ui.seat === 1 && <Action outline icon={HandGrabbing} onClick={diagnose}>{tx('再抽走钕')}</Action>
               : ui.probe === 'magnet' && <Action outline icon={ArrowUUpLeft} onClick={fit}>{tx('装回磁铁')}</Action>}
           </WorldTitle>
         }
@@ -192,7 +202,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
         return <Transport label={tx('拆开多少')} value={ui.apart} start={tx('合上')} end={tx('拆开')}
           onChange={apart => patch({ apart, tried: true })} />
       case 'detail':
-        if (ui.af) return <Transport label={tx('物距')} value={ui.drive} start="∞" end="6 cm" step={.01}
+        if (ui.af) return <Transport label={tx('物距')} value={ui.drive} start={tx('远处')} end={tx('近处')} step={.01}
           onChange={drive => patch({ drive })} readout={ui.drive ? units(optics.distance / 10) + ' cm' : '∞'}
           note={tx('焦距 4 mm · 行程放大约 21 倍 · 光斑示意')} />
         return drive && <Transport label={tx(drive.label)} value={ui.drive} start={tx(drive.start)} end={tx(drive.end)}
@@ -225,14 +235,14 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
       </div>}
       {header(current)}
       {ready && ui.af === 'out' && opticParts.map(id => label('af-' + id, tx(opticNames[id]), () => probe(id), ui.probe === id))}
-      {ready && ui.af === 'in' && label('af-weight', tx('稀土') + ' · ' + mass(MEASURED.rare), () => visit({ kind: 'weight', index: rare }))}
+      {ready && ui.af === 'in' && label('af-weight', tx('整机稀土') + ' · ' + mass(MEASURED.rare), () => visit({ kind: 'weight', index: rare }))}
       {ready && ui.mode === 'pull' && ui.pull === 'nd' && ui.gone && label('af-camera', tx('检查相机'), diagnose)}
       {ready && ui.mode === 'open' && !ui.part && !ui.closing && ties.map(({ id }) =>
         mark('tile-' + id, <><i /><button className="pe-tile" type="button" aria-label={tx(pins[id]) + ' · ' + tx(parts[id].name)}
           onPointerEnter={() => focus(id)} onPointerLeave={() => focus(null)} onClick={() => visit({ kind: 'detail', id })}>
           <b>{parts[id].symbol}</b><span>{tx(pins[id])}</span>
         </button></>))}
-      {ready && ui.mode === 'pull' && mark('lump', <b className="pe-value">{pull.symbol} · {tx(pull.name)}</b>)}
+      {ready && ui.mode === 'pull' && mark('lump', <b className="pe-value">{ui.pull === 'nd' ? tx('整机稀土') : pull.symbol + ' · ' + tx(pull.name)}</b>)}
       {ready && ui.mode === 'weigh' && !heap && HEAPS.map((h, i) => mark('heap-' + h.id,
         <><i /><button type="button" className="pe-value" onClick={() => visit({ kind: 'weight', index: i + 1 })}>{tx(stuff[h.id].name)}</button></>))}
       {ready && ui.mode === 'rock' && (ui.rock === 'sort' ? oreKg.map((n, i) => mark('ore-' + i,

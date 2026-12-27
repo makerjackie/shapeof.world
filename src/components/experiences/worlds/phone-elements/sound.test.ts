@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { jump, refit, testFocus } from './model'
+import { jump, refit, settleFocus, testFocus } from './model'
 import { Knocks } from './sound'
 
 // A silent recording of the Web Audio graph. Pending future notes remain
@@ -92,11 +92,43 @@ describe('phone sound lifetime', () => {
     }
     l.probe = 'magnet'
     refit(l)
+    settleFocus(l, .15)
+    player.follow(silent, l)
+    expect(c.voices).toHaveLength(0)
+    c.currentTime += .45
+    settleFocus(l, .45)
     player.follow(silent, l)
     expect(c.voices).toHaveLength(2)
     for (let i = 0; i < 4; i++) player.follow(silent, l)
     expect(c.voices).toHaveLength(2)
     player.dispose()
     expect(c.voices).toHaveLength(0)
+  })
+
+  it('never replays a refit or slider change that happened while muted', () => {
+    vi.stubGlobal('window', { AudioContext: AudioTrace })
+    const player = new Knocks()
+    player.start()
+    const c = contexts[0]
+    const l = testFocus(jump({ kind: 'intro' }, true))
+    player.follow(silent, l)
+    player.setOn(false)
+    refit(l, true)
+    player.follow(silent, l)
+    player.start()
+    c.currentTime += .1
+    player.follow(silent, l)
+    expect(c.voices).toHaveLength(0)
+    l.drive = .75
+    player.follow(silent, l)
+    expect(c.voices).toHaveLength(2)
+    player.setOn(false)
+    l.drive = .25
+    player.follow(silent, l)
+    player.start()
+    c.currentTime += .1
+    player.follow(silent, l)
+    expect(c.voices).toHaveLength(0)
+    player.dispose()
   })
 })

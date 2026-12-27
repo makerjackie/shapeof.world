@@ -21,6 +21,8 @@ export type Live = {
   /** Only in the optional close-up. A normal camera link keeps its old tour. */
   af: FocusTest | null
   probe: OpticPart | null
+  /** Local animation fraction. Shared links reopen with a settled mechanism. */
+  seat: number
   pull: PullId
   gone: boolean
   walk: number
@@ -46,9 +48,12 @@ export const ease = (a: number, b: number, x: number) => ramp((x - a) / (b - a))
  * The original drawing has 5.9 mm of travel, about 21× the optical travel. */
 const FOCAL_MM = 4, NEAR_MM = 60
 const extension = (drive: number) => 1 / (1 / FOCAL_MM - drive / NEAR_MM) - FOCAL_MM
-export function focusAt(drive: number, absent: boolean) {
+export function focusAt(drive: number, absent: boolean, seat = 1) {
   const aim = Number.isFinite(drive) ? clamp(drive) : 0
-  const needed = extension(aim), travel = absent ? 0 : needed
+  const needed = extension(aim)
+  // Show the two stages separately. The lens cannot move before both
+  // magnetic poles are back in their working position.
+  const travel = absent ? 0 : needed * ease(.4, 1, seat)
   return {
     distance: aim ? NEAR_MM / aim : Infinity, needed, travel,
     mismatch: needed - travel,
@@ -86,7 +91,7 @@ export function readPhone(raw: Record<string, string>, quiet: boolean): Live {
   }
   return {
     mode, opening, closing, apart: numberWithin(raw, 'apart', opening && !quiet ? .34 : 1), part,
-    drive: numberWithin(raw, 'drive', af ? 1 : 0), af, probe, pull: readOption(raw, 'pull', pullIds, 'nd'),
+    drive: numberWithin(raw, 'drive', af ? 1 : 0), af, probe, seat: 1, pull: readOption(raw, 'pull', pullIds, 'nd'),
     gone: readBoolean(raw, 'out', false), walk: numberWithin(raw, 'walk', 0), playing: false, held: false,
     rock, ore: Math.round(numberWithin(raw, 'ore', 0, 0, ORE.length + 1)),
     phones: phoneCount(numberWithin(raw, 'phones', GRAM.phones, 1, GRAM.phones)),
@@ -176,6 +181,14 @@ export function testFocus(l: Live): Live {
 export function refit(l: Live, demo = false) {
   if (l.part !== 'camera' || l.af !== 'out' || (!demo && l.probe !== 'magnet')) return false
   l.af = 'in'; l.probe = null; l.tried = true
+  l.seat = l.still ? 1 : 0
+  return true
+}
+
+/** Slow the two actions for inspection. This isn't a measured shutter lag. */
+export function settleFocus(l: Live, dt: number) {
+  if (l.af !== 'in' || l.seat === 1 || l.held) return false
+  l.seat = l.still ? 1 : clamp(l.seat + dt / .55)
   return true
 }
 

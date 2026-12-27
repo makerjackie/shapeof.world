@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { press } from '~/components/experiences/world-kit/steps'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { cameraOptics, disposeDiagram } from './circuits'
-import { chapterOf, duration, focusAt, jump, opticParts, publish, readPhone, refit, sequence, stepKey, testFocus, where } from './model'
+import { chapterOf, duration, focusAt, jump, opticParts, publish, readPhone, refit, sequence, settleFocus, stepKey, testFocus, where } from './model'
 
 const steps = sequence.map(s => ({ id: stepKey(s), chapter: chapterOf(s), show: duration(s) ? () => {} : undefined }))
 const camera = { kind: 'detail', id: 'camera' } as const
@@ -77,11 +77,37 @@ describe('tracing a blurred photograph to the actuator', () => {
     expect(readPhone(active, false)).toMatchObject({ af: 'out', drive: 1, probe: null, tried: false })
     expect(readPhone({ ...active, af: 'in', probe: 'magnet', tried: '0' }, false))
       .toMatchObject({ af: 'in', probe: null, tried: true })
-    for (const override of [{ mode: 'pull' }, { part: 'battery' }, { af: 'bad' }]) {
+    const overrides: Record<string, string>[] = [{ mode: 'pull' }, { part: 'battery' }, { af: 'bad' }]
+    for (const override of overrides) {
       const live = readPhone({ ...active, ...override }, true)
       expect(live.af).toBeNull()
       expect(publish(live)).not.toHaveProperty('af')
     }
+  })
+
+  it('seats the magnets before lens travel, holds on pause and shares only the result', () => {
+    const l = testFocus(jump({ kind: 'intro' }, false))
+    l.probe = 'magnet'
+    refit(l)
+    expect(l.seat).toBe(0)
+    expect(settleFocus(l, .17)).toBe(true)
+    expect(focusAt(l.drive, false, l.seat).travel).toBe(0)
+    l.held = true
+    const paused = l.seat
+    expect(settleFocus(l, 2)).toBe(false)
+    expect(l.seat).toBe(paused)
+    l.held = false
+    settleFocus(l, .23)
+    const step = focusAt(l.drive, false, l.seat)
+    expect(step.travel).toBeGreaterThan(0)
+    expect(step.travel).toBeLessThan(step.needed)
+    expect(publish(l)).not.toHaveProperty('seat')
+    expect(readPhone(decodeShareState(encodeShareState(publish(l))), false)).toMatchObject({ af: 'in', seat: 1 })
+    l.still = true
+    settleFocus(l, 0)
+    expect(l.seat).toBe(1)
+    expect(focusAt(l.drive, false, l.seat).mismatch).toBe(0)
+    expect(settleFocus(l, .1)).toBe(false)
   })
 
   it('keeps a visible gap and a spread of sensor hits until the actual magnet returns', () => {
@@ -89,8 +115,8 @@ describe('tracing a blurred photograph to the actuator', () => {
     const { group } = d, a = d.anchors!
     const lines = group.children.find(o => o instanceof T.LineSegments) as T.LineSegments
     const p = lines.geometry.getAttribute('position')
-    const update = (drive: number, removed: boolean) => {
-      d.update(drive, 0, .01, true, { af: removed ? 'out' : 'in', probe: null })
+    const update = (drive: number, removed: boolean, seat = 1) => {
+      d.update(drive, 0, .01, true, { af: removed ? 'out' : 'in', probe: null, seat })
       group.updateMatrixWorld(true)
       return { z: a.lens.z, coil: a.coil.z, y: a.magnet.y, hit: p.getX(1) - p.getX(3) }
     }
@@ -103,7 +129,11 @@ describe('tracing a blurred photograph to the actuator', () => {
     const far = update(0, true)
     expect(far.hit).toBeCloseTo(0)
     expect(far.z).toBe(stuck.z)
+    const seated = update(1, false, .4)
+    expect(seated.z).toBe(stuck.z)
+    expect(seated.y).toBeLessThan(stuck.y)
     const good = update(1, false)
+    expect(good.y).toBe(seated.y)
     expect(good.hit).toBeCloseTo(0)
     expect(stuck.z - good.z).toBeCloseTo(.59)
     expect(stuck.coil - good.coil).toBeCloseTo(.59)

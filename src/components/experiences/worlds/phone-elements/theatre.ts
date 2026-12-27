@@ -195,7 +195,7 @@ export class Theatre {
     // little above the glass or below the motor. Leave those side lanes clear.
     const sideGap = room.low && !room.full && !room.guide && !l.part && l.mode === 'open' && !l.closing
       ? 112 * ease(.34, .84, this.apart) : 0
-    const strip = l.af && !room.guide && !room.full ? Math.min(47, room.height * .34) : 0
+    const strip = l.af && !room.guide && !room.full ? Math.min(room.low ? 30 : 41, room.height * .32) : 0
     const fit = strip ? { ...room, height: room.height - strip, y: room.y + strip / 2 }
       : sideGap ? { ...room, width: Math.max(room.width * .56, room.width - sideGap) } : room
     this.lens.frame(this.camera, fit, this.wide, this.tall, f.fill, l.hand.zoom, dt, instant)

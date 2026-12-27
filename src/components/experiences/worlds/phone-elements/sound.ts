@@ -27,6 +27,7 @@ export class Knocks {
   private lastCount = 0
   private pulled = false
   private autofocus: Live['af'] = null
+  private resumeQuietly = false
   private pending = new Map<AudioScheduledSourceNode, () => void>()
 
   /** Suspending a context freezes its clock, including notes which haven't
@@ -85,6 +86,7 @@ export class Knocks {
       this.out.gain.cancelScheduledValues(t)
       if (on) this.out.gain.setTargetAtTime(.54, t, .028)
       else {
+        this.resumeQuietly = true
         this.quiet()
         this.out.gain.setValueAtTime(0, t)
         void this.c.suspend().catch(() => {})
@@ -110,12 +112,17 @@ export class Knocks {
   }
   /** Compares what happened on the phone with last time and plays the difference. */
   follow(now: Heard, l: Live) {
-    const was = this.had, c = this.c; this.had = { ...now }; if (!c || !this.on || c.state !== 'running') return; const t = c.currentTime + 0.01
+    const was = this.had, c = this.c
+    this.had = { ...now }
+    if (!c || !this.on || c.state !== 'running') return
+    const t = c.currentTime + 0.01
+    const resumed = this.resumeQuietly
+    this.resumeQuietly = false
     const mode = l.mode === 'open' ? l.part ?? 'open' : l.mode === 'pull' ? 'pull-' + l.pull : l.mode === 'rock' ? l.rock : 'weigh'
     const pitch = l.part === 'motor' ? 152 : l.part === 'speaker' ? 265 : l.part === 'battery' ? 117 : 195
     const gain = l.part === 'motor' ? .097 * l.drive : l.part === 'speaker' ? .064 * l.drive :
       l.part === 'battery' ? .009 * Math.abs(1 - 2 * l.drive) : l.part === 'coil' ? .014 * l.drive : 0
-    const wind = l.mode === 'rock', level = l.af === 'out' ? 0 : l.part ? l.drive : l.apart
+    const wind = l.mode === 'rock', level = l.af === 'out' || l.seat < 1 ? 0 : l.part ? l.drive : l.apart
     if (mode !== this.lastStep || this.autofocus !== l.af || (l.mode === 'pull' && this.pulled !== l.gone)) {
       this.quiet()
       this.autofocus = l.af
@@ -124,8 +131,10 @@ export class Knocks {
       this.air!.frequency.setTargetAtTime(wind ? 240 : 470, t, .44)
       this.airGain!.gain.setTargetAtTime(wind ? .073 : .023, t, .32)
       this.hum!.frequency.setTargetAtTime(pitch, t, .025)
-      this.hiss(t, .15, .122, wind ? 520 : 1700, .85)
-      this.note(wind ? 130 : 840, t, .11, .037, 'triangle')
+      if (!resumed) {
+        this.hiss(t, .15, .122, wind ? 520 : 1700, .85)
+        this.note(wind ? 130 : 840, t, .11, .037, 'triangle')
+      }
       this.lastStep = mode; this.ratchet = Math.round(level * 15)
       this.lastWeight = -1; this.lastCount = l.phones
       this.pulled = false; this.position = -1
@@ -135,6 +144,14 @@ export class Knocks {
       this.position = gain
     }
     const notch = Math.round(level * 15)
+    if (resumed) {
+      // Keep the ongoing hum or call. A slider, refit or pile change made
+      // while muted must not replay as a new action after unmuting.
+      this.pulled = l.mode === 'pull' && l.gone
+      this.ratchet = notch
+      this.lastWeight = wind ? l.ore : heapAt(l.walk)
+      this.lastCount = l.phones
+    }
     if (l.mode === 'open' && notch !== this.ratchet && t > this.lastClick + .044) {
       const end = notch === 0 || notch === 15
       this.hiss(t, end ? .079 : .039, end ? .20 : .094, l.part === 'camera' ? 3400 : 2240, 1.3)
@@ -158,6 +175,7 @@ export class Knocks {
     }
     const pull = l.mode === 'pull' ? l.pull : null
     if (pull === 'nd' && now.ring && !l.gone && t > this.nextRing) { this.nextRing = t + 0.52; [659.25, 830.6, 987.77].forEach((f, i) => this.note(f, t + i * 0.085, 0.42, 0.11)); this.note(152, t, 0.30, 0.10, 'sawtooth') }
+    if (resumed) return
     if ((pull === 'k' || pull === 'in' || l.part === 'touch') && now.tap > was.tap && t > this.lastTap + 0.05) { this.lastTap = t; if (now.tap - was.tap >= 3) { this.note(1850, t, 0.10, 0.16); this.hiss(t, 0.05, 0.5, 3200, 2) } else this.note(1200, t, 0.05, 0.03) }
     if (pull === 'k' && now.crack > was.crack) { this.hiss(t, 0.22, 1.1, 4200, 0.6); for (let i = 0; i < 14; i++) this.note(2400 + Math.random() * 4600, t + 0.02 + Math.random() ** 2 * 0.7, 0.10 + Math.random() * 0.2, 0.05) }
     if (pull === 'sn' && now.fall > was.fall) for (let i = 0; i < 9; i++) this.note(1700 + Math.random() * 3800, t + 0.5 + Math.random() * 1.6, 0.05, 0.035)

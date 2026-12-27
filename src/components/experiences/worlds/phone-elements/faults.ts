@@ -25,6 +25,7 @@ export class Faults {
   out = 0
   /** Seconds since this element was chosen. */
   since = 0
+  private callTime = 0
   readonly lumpAt = new T.Vector3()
   readonly heard: Heard = { ring: false, tap: 0, crack: 0, fall: 0, pull: 0 }
   private id: PullId | null = null
@@ -62,6 +63,7 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
   private lastTouch = -100
   rest() {
     this.lastTouch = -100
+    this.callTime = 0
     this.group.visible = false; this.id = null; this.out = this.was = 0; const u = this.screen.material.uniforms; u.uBlue.value = u.uLoupe.value = u.uFlat.value = 0; u.uOn.value = u.uDim.value = 1; this.glass.marks.uCrack.value = 0; this.paper('', () => {}); this.heard.ring = false; if (this.phone.parts.shield) this.phone.parts.shield.mesh.visible = true
     for (const c of this.phone.coats.values()) { c.marks.uLift.value = c.marks.uSpring.value = c.marks.uLit.value = c.marks.uGone.value = c.marks.uFall.value = 0; c.marks.uTint.value.setRGB(1, 1, 1) } this.phone.coats.get('frame')?.marks.uTint.value.setRGB(.80, .93, 1.10)
   }
@@ -88,7 +90,10 @@ void main() { float t = clamp(uOut * 1.55 - seed.x * .55, 0., 1.), k = t * t * (
     const size = this.body.userData.size as number, grown = smooth(.72, 1, this.out); this.body.visible = size > 0 && grown > 0; this.body.position.copy(lumpTo); this.body.scale.setScalar(Math.max(1e-4, size * grown)); this.body.rotation.y = t * .5
     this.waves.visible = (id === 'nd' || id === 'ga') && here > .01; this.finger.visible = id === 'in' && !still && t - this.lastTouch > 2; this.pebble.visible = id === 'k'; this.cord.visible = id === 'co'
     const lit = (names: Parameters<typeof coats.get>[0][], v: number) => { for (const n of names) { const c = coats.get(n); if (c) c.marks.uLit.value = v } }, w = this.waves.material.uniforms, wave = (x: number, y: number, z: number, wide: number, few: number, hue: string, on: number, beat: number) => { this.waves.position.set(side.x + x, side.y + y, side.z + z); this.waves.scale.setScalar(wide); w.uFew.value = few; w.uHue.value.set(hue); w.uOn.value = on; w.uTime.value = t * 1.5; w.uBeat.value = beat }
-    const ringing = (t % 3.2) < 2.1; this.heard.ring = id === 'nd' && here > .5 && ringing
+    // Reduced motion still needs the silent gap in each ring cycle.
+    if (id === 'nd') this.callTime += delta
+    const ringing = !gone && (this.callTime % 3.2) < 2.1
+    this.heard.ring = id === 'nd' && here > .5 && ringing
     if (id === 'nd') {
       const shake = still ? 0 : here * (ringing ? 1 : 0); P.parts.mass.mesh.position.x += Math.sin(t * 95) * .11 * shake; P.parts.speakercone.mesh.position.z += Math.sin(t * 60) * .07 * shake; P.group.position.x += Math.sin(t * 88) * .035 * shake; P.group.rotation.z = Math.sin(t * 71) * .004 * shake
       lit(['mass', 'speaker', 'speakercone', 'lens'], .9 * here * (.6 + .4 * Math.sin(t * 5))); wave(-2.05, -5.72, 1.2, 21, 7, '#ffb765', here * .55, 1); u.uFlat.value = .982

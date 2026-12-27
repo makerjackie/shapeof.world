@@ -126,10 +126,18 @@ infinity needs no travel in either case. A real camera has finite depth of
 field, multiple lenses, feedback and other possible faults.
 
 The cutaway displays the 286 µm stroke as 5.9 mm (20.65×) with extra air
-between components. The four rays, orange blur spot and miniature radial
-target illustrate the miss distance at an enlarged scale. The spot and
-target are visual indicators. No camera image, external texture, sound file
-or new downloaded model is used.
+between components. Over 0.55 seconds the magnets first slide into the
+frame and then the lens advances. The timing separates the two actions for
+inspection. It does not measure a phone's autofocus speed. Reduced motion
+and shared results go straight to the settled state.
+
+An extra fixed 4.8 mm gap in the cutaway keeps the beam visible behind the
+coil at both settings. The four rays and their translucent envelope meet at
+the sensor when focused. The enlarged spot and radial target show the same
+miss distance. No camera image, external texture, sound file or new downloaded
+model is used. The 517 mg mass represents all measured rare earths in the
+phone, including the Nd in its magnets. The source does not give the Nd mass
+in a single camera.
 
 ## What is drawn
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { GUIDE_AUTOPLAY_EVENT, GUIDE_AUTOPLAY_STATE_EVENT } from '~/components/experiences/guide-events'
 import { useArrivedFromShare, useIncomingShareState } from '~/components/experiences/useShareableState'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
-import { clamp, demonstrate, duration, jump, mix, ramp, readPhone, refit, still, testFocus, where, type Live, type OpticPart, type Stop } from './model'
+import { clamp, demonstrate, duration, jump, mix, ramp, readPhone, refit, settleFocus, still, testFocus, where, type Live, type OpticPart, type Stop } from './model'
 
 const WORLD = 'phone-elements'
 type Move = { clock: number; length: number; from: number; to: number; stop: Stop }
@@ -29,7 +29,7 @@ export function useDemo() {
     if (calm) {
       if (move.current?.stop.kind === 'intro') live.apart = 1
       else if (move.current) demonstrate(live, move.current.stop, move.current.to)
-      move.current = null; live.playing = false
+      move.current = null; live.playing = false; live.seat = 1
     }
     refresh()
   }, [live, calm, refresh])
@@ -66,8 +66,8 @@ export function useDemo() {
       guide.current = false
       window.dispatchEvent(new CustomEvent(GUIDE_AUTOPLAY_EVENT, { detail: { worldId: WORLD, playing: false } }))
     }
-    if (move.current || live.playing || live.held) {
-      live.held = false; live.playing = false; move.current = null; refresh()
+    if (move.current || live.playing || live.held || live.seat < 1) {
+      live.held = false; live.playing = false; live.seat = 1; move.current = null; refresh()
     }
   }, [live, refresh])
   const patch = useCallback((change: Partial<Live>) => {
@@ -141,6 +141,11 @@ export function useDemo() {
   }, [live, interrupt, enter, run])
   const tick = useCallback((dt: number) => {
     if (live.held) return
+    if (settleFocus(live, dt)) {
+      since.current += dt
+      if (since.current >= 1 / 30 || live.seat === 1) { since.current = 0; refresh() }
+      return
+    }
     const m = move.current
     if (!m && !live.playing) return
     if (m) {
