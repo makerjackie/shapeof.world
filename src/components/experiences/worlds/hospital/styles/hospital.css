@@ -1,0 +1,201 @@
+/* The stage shares World Kit's bar, theme, header insets and focus behaviour. */
+.hospital-stage, .hospital-view, .hospital-points { position: absolute; inset: 0; }
+.hospital-view { width: 100%; height: 100%; cursor: grab; touch-action: none; background: #0c1c2a; }
+.hospital-view:active { cursor: grabbing; }
+.hospital-points { pointer-events: none; overflow: clip; }
+.hospital-target { position: absolute; left: -20px; top: -20px; pointer-events: auto; }
+.hospital-target[data-leader]::before {
+  content: ""; position: absolute; pointer-events: none;
+  width: 1.5px; height: 34px; left: 19px; top: 20px;
+  background: var(--wk-accent); transform-origin: center top; transform: rotate(42deg);
+  box-shadow: 0 1px 3px #061729b3;
+}
+.hospital-target .wk-pin span { left: calc(50% + var(--hospital-pin-x, 0px)); }
+.hospital-target[data-part='carrier'], .hospital-target[data-part='tube'], .hospital-target[data-part='read'] { --wk-accent: #ff886d; }
+.hospital-target[data-part='order'], .hospital-target[data-part='source'] { --wk-accent: #ffc471; }
+.hospital-stage .hospital-title { z-index: 3; }
+.hospital-stage .hospital-title h1 { max-width: 5.08em; line-height: 1.14; text-wrap: pretty; }
+.hospital-stage .hospital-title h1:lang(en) { max-width: 4.87em; }
+.hospital-stage .hospital-title > p:not(.wk-kicker) { max-width: 25em; }
+.hospital-stage .wk-title .wk-tabs {
+  position: relative; inset: auto; transform: none; pointer-events: auto; max-width: min(85cqw, 370px);
+}
+.hospital-stage .wk-title .wk-tabs button { padding-inline: 14px; }
+.hospital-stage .wk-transport:not(.hospital-adjust) > div:has(> span:first-child) { padding-left: 20px; }
+.hospital-stage .wk-transport:not(.hospital-adjust) > p {
+  width: fit-content; max-width: 100%; margin: 0 auto 8px; padding: 3px 12px;
+  border-radius: 22px; color: #f5fafa; background: #0b172c8c;
+}
+.hospital-stage .wk-tools { gap: 3px; }
+/* These tabs already sit inside the heading, so they need no space above it. */
+@container (max-width: 1100px) {
+  .hospital-stage[data-stop='fork'] .wk-title.hospital-title { top: calc(var(--wk-top) + 6px); }
+}
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .hospital-stage[data-busy] .wk-tools > button:first-child { display: none; }
+}
+.hospital-stage .wk-tools button { background: #07152382; border: 1px solid #cbdeed40; }
+.hospital-stage .wk-tools button:hover { background: #183947d4; }
+.hospital-stage .wk-tools button svg { width: 19px; height: 19px; }
+.hospital-stage .wk-card {
+  z-index: 5; display: flex; flex-direction: column; overflow: hidden;
+}
+.hospital-stage .wk-card > :not(.wk-card-body) { flex: none; }
+.hospital-stage .wk-card .wk-card-body {
+  display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
+.hospital-stage .wk-card .wk-card-head span { color: var(--wk-accent); }
+.hospital-stage .wk-card .wk-card-body p { margin: 0; }
+.hospital-stage .hospital-adjust { width: min(580px, 54cqw); }
+.hospital-stage .hospital-adjust > div {
+  height: auto; padding: 10px 19px; display: grid; gap: 3px; border-radius: 23px;
+}
+.hospital-adjust label { display: grid; grid-template-columns: 92px 1fr 82px; align-items: center; gap: 10px; cursor: pointer; }
+.hospital-adjust .wk-slider { height: 30px; }
+.hospital-stage .hospital-adjust output { color: var(--wk-accent); }
+.hospital-queues { width: min(24cqw, 308px); margin-top: clamp(12px, 3cqh, 32px); }
+.hospital-queues small { font-size: 12px; font-weight: 500; color: var(--wk-soft); }
+.hospital-queues ol { padding: 0; list-style: none; margin: 8px 0 0; display: grid; gap: 5px; }
+.hospital-queues li {
+  display: grid; grid-template-columns: 5em 1fr 3em; font-size: 14px; line-height: 1.45;
+  align-items: center; color: #dbe8e9; font-variant-numeric: tabular-nums;
+}
+.hospital-queues li[data-high] { color: #ffc076; }
+.hospital-queues li[data-high] em { background: #ffb362; }
+.hospital-queues b { text-align: right; font-weight: 580; }
+.hospital-queues i, .hospital-queues em { display: block; border-radius: 6px; height: 5px; }
+.hospital-queues i { background: #caddf028; overflow: hidden; }
+.hospital-queues em { background: #8dddcf; transition: width .14s; }
+.hospital-slice {
+  position: absolute; right: var(--wk-edge); top: 45%; transform: translateY(-50%);
+  width: clamp(158px, 20cqw, 310px); font-variant-numeric: tabular-nums;
+}
+.hospital-slice canvas { width: 100%; border: 1px solid #92ccc64a; background: #06101c; border-radius: 12px; }
+.hospital-slice label { display: flex; align-items: center; gap: 14px; margin-top: 6px; font-size: 13px; }
+.hospital-slice output { color: var(--wk-accent); }
+.hospital-slice span { white-space: nowrap; min-width: 53px; }
+.hospital-slice .wk-slider { height: 32px; }
+@container (max-width: 1160px) and (min-width: 721px) and (min-height: 511px) {
+  .hospital-stage .wk-tools { right: var(--wk-edge); bottom: calc(var(--wk-rail) + 76px); }
+  .hospital-stage .wk-card { max-width: 32cqw; }
+  .hospital-stage .wk-transport { width: min(486px, 56cqw); }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .hospital-stage .hospital-title { max-width: 89cqw; }
+  .hospital-stage .hospital-title h1 { font-size: clamp(29px, 8.65cqw, 56px); max-width: none; }
+  .hospital-stage .hospital-title h1:lang(en) { max-width: 100%; }
+  .hospital-stage .hospital-title > p:not(.wk-kicker) { max-width: 100%; line-height: 1.49; }
+  .hospital-stage .wk-actions { margin-top: 10px; }
+  .hospital-stage .wk-title .wk-action.is-outline { min-height: 38px; font-size: 13px; padding-inline: 14px; }
+  .hospital-stage .wk-title .wk-tabs { padding: 3px; }
+  .hospital-stage .wk-title .wk-tabs button { height: 34px; font-size: 13px; }
+  .hospital-stage .hospital-adjust { width: min(92cqw, 518px); }
+  .hospital-stage .hospital-adjust label { grid-template-columns: 82px 1fr 71px; }
+  .hospital-stage .wk-transport > div { gap: 9px; font-size: 12px; }
+  .hospital-stage .hospital-adjust > div { padding: 8px 14px; gap: 2px; }
+  .hospital-stage .wk-transport .wk-round { height: 36px; width: 36px; }
+  .hospital-stage .wk-transport:not(.hospital-adjust) > p { font-size: 12px; margin-bottom: 6px; }
+  .hospital-stage .wk-tools button { width: 37px; height: 37px; }
+  .hospital-stage:has(.wk-transport) .wk-tools {
+    display: flex; bottom: calc(var(--wk-rail) + 179px); right: 5cqw;
+  }
+  .hospital-stage[data-story] .wk-tools { bottom: calc(var(--wk-rail) + 147px); }
+  .hospital-stage[data-busy] .wk-tools { bottom: calc(var(--wk-rail) + 164px); }
+  .hospital-stage[data-busy] .wk-actions { display: none; }
+  .hospital-queues { width: 100%; margin-top: 10px; }
+  .hospital-queues ol { display: flex; gap: 12px; margin-top: 3px; }
+  .hospital-queues li { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px; font-size: 12px; }
+  .hospital-queues i { order: 3; width: 100%; }
+  .hospital-slice { width: min(29cqw, 168px); top: 50%; right: 5cqw; bottom: auto; transform: translateY(-50%); }
+  .hospital-slice label { display: block; margin-top: 3px; font-size: 12px; }
+  .hospital-slice .wk-slider { display: block; height: 27px; }
+}
+@container (max-height: 740px) and (orientation: portrait) {
+  .hospital-stage .hospital-title { top: calc(var(--wk-top) + 5px); }
+  .hospital-stage .hospital-title h2 { font-size: 21px; margin: 5px 0; }
+  .hospital-stage .hospital-title > p:not(.wk-kicker) { font-size: 13px; }
+  .hospital-stage .hospital-title .wk-kicker { display: none; }
+  .hospital-stage .wk-transport { bottom: calc(var(--wk-rail) + 68px); }
+  .hospital-stage:has(.wk-transport) .wk-tools { bottom: calc(var(--wk-rail) + 158px); }
+  .hospital-stage[data-story] .wk-tools { bottom: calc(var(--wk-rail) + 124px); }
+  .hospital-stage .wk-transport:not(.hospital-adjust) > div { height: 46px; }
+  .hospital-stage .wk-actions { margin-top: 6px; }
+  .hospital-slice { top: 47%; }
+  .hospital-stage .wk:has(.wk-card) .wk-tools { display: none; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  /* Keep the scene full bleed while the user can reach either side of the screen. */
+  .hospital-stage {
+    --hospital-inset: env(safe-area-inset-left, 0px);
+    --hospital-tools-right: max(9px, calc(env(safe-area-inset-right, 0px) + 6px));
+  }
+  .hospital-stage .hospital-title, .hospital-stage .hospital-title.is-opening {
+    top: max(56px, var(--wk-top)); left: max(22px, calc(var(--hospital-inset) + 6px));
+    max-width: min(30cqw, calc(33cqw - var(--hospital-inset))); transform: none;
+  }
+  .hospital-stage .hospital-title h1 { font-size: clamp(26px, 4.35cqw, 37px); max-width: 5.4em; margin: 0 0 8px; }
+  .hospital-stage .hospital-title h2 { font-size: 19px; margin: 4px 0; line-height: 1.24; }
+  .hospital-stage .hospital-title .wk-kicker { font-size: 12px; }
+  .hospital-stage .hospital-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.38; }
+  .hospital-stage .wk-actions { margin-top: 8px; }
+  .hospital-stage .hospital-title .wk-action.is-outline { min-height: 33px; font-size: 12px; padding-inline: 12px; }
+  .hospital-stage .wk-title .wk-tabs { position: relative; inset: auto; padding: 2px; max-width: 33cqw; }
+  .hospital-stage .wk-title .wk-tabs button { height: 30px; padding-inline: 8px; font-size: 12px; }
+  .hospital-stage .wk-tools, .hospital-stage:has(.wk-transport) .wk-tools {
+    display: flex; flex-direction: column; gap: 3px; right: var(--hospital-tools-right);
+    bottom: calc(var(--wk-rail) + 57px); left: auto; top: auto;
+  }
+  .hospital-stage .wk-tools button { width: 34px; height: 34px; }
+  .hospital-stage .wk-tools button svg { width: 16px; height: 16px; }
+  .hospital-stage .wk-transport { bottom: calc(var(--wk-rail) + 49px); width: min(59cqw, 470px); }
+  .hospital-stage .wk-transport:not(.hospital-adjust) > div { height: 37px; font-size: 12px; }
+  .hospital-stage .wk-transport .wk-round { height: 30px; width: 30px; }
+  /* A strip centred at 60% has 40% of the screen on its right. Leave room for tools. */
+  .hospital-stage .hospital-adjust {
+    width: min(61cqw, 514px, calc(80cqw - 2 * (var(--hospital-tools-right) + 42px)));
+    left: 60%;
+  }
+  .hospital-stage .hospital-adjust > div { padding: 4px 11px; gap: 0; border-radius: 16px; }
+  .hospital-stage .hospital-adjust label { grid-template-columns: 76px 1fr 70px; font-size: 12px; }
+  .hospital-adjust .wk-slider { height: 24px; }
+  .hospital-stage[data-busy] .wk-actions { display: none; }
+  .hospital-queues { margin-top: 9px; width: min(27cqw, calc(30cqw - var(--hospital-inset))); }
+  .hospital-queues ol { display: grid; margin-top: 4px; gap: 1px; }
+  .hospital-queues li { display: grid; grid-template-columns: 56px 1fr 39px; font-size: 12px; }
+  .hospital-queues i { order: 0; }
+  .hospital-slice {
+    width: min(18cqw, 33cqh); top: 43%; transform: translateY(-50%);
+    right: calc(var(--hospital-tools-right) + 49px); bottom: auto;
+  }
+  .hospital-slice label { display: flex; margin-top: 0; gap: 4px; font-size: 12px; }
+  .hospital-slice .wk-slider { height: 27px; }
+  .hospital-stage .wk-card {
+    top: 48%; bottom: auto; left: auto; right: max(18px, var(--hospital-tools-right));
+    transform: translateY(-50%); max-height: min(68cqh, calc(96cqh - 110px)); width: min(302px, 39cqw);
+  }
+}
+
+/* On short screens put the arrows beside Close, keeping all three controls
+ * in view independently of the length of a translation or the text size. */
+@container (max-height: 510px) or ((max-width: 720px) and (max-height: 740px)) {
+  .hospital-stage .wk-card { padding: 10px 14px; }
+  .hospital-stage .wk-card h3 { font-size: 17px; line-height: 1.25; margin: 4px 0; }
+  .hospital-stage .wk-card .wk-card-body { font-size: 13px; line-height: 1.48; }
+  .hospital-stage .wk-card:has(.wk-card-foot) .wk-card-head span {
+    max-width: calc(100% - 114px); font-size: 12px; line-height: 1.22;
+  }
+  .hospital-stage .wk-card-foot {
+    position: absolute; top: 10px; right: 56px; gap: 5px; margin: 0;
+  }
+}
+
+/* The card and the equipment share the frame, leaving the model fully exposed. */
+.hospital-stage:has(.wk-card) .hospital-title,
+.hospital-stage:has(.wk-card) .wk-hint { display: none; }
+.hospital-stage:has(.wk-card) .hospital-points { display: none; }
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .hospital-stage:has(.wk-card) .wk-card { width: min(31cqw, 368px); }
+}
+@container (max-width: 720px) and (orientation: portrait) {
+  .hospital-stage .wk-card { bottom: calc(var(--wk-rail) + 72px); max-height: 36cqh; }
+}
