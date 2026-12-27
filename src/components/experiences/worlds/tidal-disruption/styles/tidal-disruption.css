@@ -185,3 +185,13 @@
   .wk:has(.td-pass) .wk-card-body, .wk:has(.td-pass) .td-comparison p:first-child { font-size: 12px; }
   .td-comparison p { line-height: 1.35; }
 }
+.td-pass, .wk .td-pass .wk-pin { touch-action: none; }
+.td-tracer { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; pointer-events: none; border-radius: 50%; background: #fff; box-shadow: 0 0 5px 2px #fff, 0 0 13px 6px #ff9540bd; }
+.td-pass[data-side='near'] .td-tracer { box-shadow: 0 0 5px 2px #fff, 0 0 13px 6px #72bfffbd; }
+.wk:has(.td-pass) .wk-kicker { letter-spacing: .04em; }
+@container (max-width: 720px) and (orientation: portrait) {
+  .td-pass { background: #060a13; }
+  .td-pass canvas { mask-image: linear-gradient(0deg, #0005, #000 25%, #000 67%, #0003 81%, #0000); }
+  .wk:has(.td-pass) .wk-kicker:lang(en) { letter-spacing: 0; }
+  .wk:has(.td-pass) .wk-kicker:lang(en)::before { display: none; }
+}

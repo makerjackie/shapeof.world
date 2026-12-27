@@ -162,9 +162,12 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     t.onPass = delta => {
       const map = chart.current
       if (!map) return false
-      map.soundLeft -= delta
-      const away = map.radius, torn = away < LIMIT
-      field.update({ away, phase: torn ? 'tear' : 'hold', mass: torn ? 0 : 1, over: 0, curve: 0 }, PASS_SUNS, map.soundLeft <= 0)
+      if (map.elapsed <= 1.8) {
+        map.elapsed += delta
+        map.trace(live.current.calm ? 1 : map.elapsed / 1.8)
+        const away = map.radius, torn = away < LIMIT
+        field.update({ away, phase: torn ? 'tear' : 'hold', mass: torn ? 0 : 1, over: 0, curve: 0 }, PASS_SUNS, map.elapsed > .62)
+      }
       return true
     }
     t.onReady = () => { setReady(true); setDiagram(t.diagram) }
@@ -253,7 +256,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
   return (
     <WorldStage id="tidal-disruption" label={tx(TITLES.intro)} controls={controls} shade="none">
       <div ref={host} className="td-stage" data-view={heavy ? 'heavy' : 'tear'} data-phase={news.phase}
-        data-diagram={diagram || undefined} data-ready={ready || undefined} data-opening={cue === 'intro' || undefined} data-paused={paused || undefined} />
+        data-diagram={cue !== 'pass' && diagram || undefined} data-ready={ready || cue === 'pass' || undefined} data-opening={cue === 'intro' || undefined} data-paused={paused || undefined} />
       {broken && <p className="td-broken" role="status">{tx('当前设备未能启动三维画面。请开启硬件加速后重新打开。')}</p>}
       {cue === 'intro' && ready && <span ref={hand} className="td-hand" data-experience-overlay="true" aria-hidden="true"><i><HandGrabbing weight="fill" /></i></span>}
       {cue === 'pass' ? <Passage value={pass} change={setPass} chart={chart} length={length} credit={credit} />
@@ -292,7 +295,9 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
         onClose={() => setSheet(-1)} closeLabel={tx('关闭')} onPrevious={credit ? undefined : () => turn(-1)}
         onNext={credit ? undefined : () => turn(1)} previousLabel={tx('上一条')} nextLabel={tx('下一条')}>
         {credit ? <>
-          <p>{tx('轨道距离和黑洞半径按比例计算。恒星形变、气流和发光过程采用简化模型，颜色经过增强。声音用来表示潮汐强弱。')}</p>
+          <p>{tx(cue === 'pass'
+            ? '抛物线近掠示意。黑洞重一百万个太阳，黑洞图标不按比例。两次近掠只改变最近距离，声响表示潮汐强弱。'
+            : '轨道距离和黑洞半径按比例计算。恒星形变、气流和发光过程采用简化模型，颜色经过增强。声音用来表示潮汐强弱。')}</p>
           <a href="https://svs.gsfc.nasa.gov/30362/" target="_blank" rel="noreferrer">{tx('太阳表面')} · NASA/SDO/AIA, STEREO/EUVI</a>
           <a href="https://www.eso.org/public/images/eso0932a/" target="_blank" rel="noreferrer">ESO/S. Brunier</a>
           <a href="https://www.eso.org/public/images/eso0934a/" target="_blank" rel="noreferrer">ESO/S. Guisard (www.eso.org/~sguisard)</a>

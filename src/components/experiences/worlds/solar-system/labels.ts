@@ -49,11 +49,14 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
       hide(); continue
     }
     const { x, y, r } = p
-    const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : 14
+    const measuring = view.mode === 'real' && view.step === 'signal'
+    const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : measuring ? 22 : 14
     const row = view.mode === 'real' && view.step === 'row'
-    const wide = row && frame.w < frame.h
-    const preferred = row ? (wide ? 2 : 0) + BODY_IDS.indexOf(id) % 2 : 0
-    const choices = [entry.last, preferred, ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
+    const wide = (row || measuring) && frame.w < frame.h
+    // Keep the Moon's tap area off the draggable ruler, particularly in portrait.
+    const side = measuring ? Number(id === 'moon') : row ? BODY_IDS.indexOf(id) % 2 : 0
+    const preferred = (wide ? 2 : 0) + side
+    const choices = [measuring ? undefined : entry.last, preferred, ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
     let placed = false
     for (const i of choices) {
       if (i === undefined) continue

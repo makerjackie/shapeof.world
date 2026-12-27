@@ -58,6 +58,7 @@ export function readTour(raw: Record<string, string>, tall: boolean, still: bool
     if (step === 'signal') {
       live.signal.estimate = guessSeconds(readNumber(raw, 'estimate', 1))
       live.signal.progress = bounded(raw, 'pulse')
+      live.signal.demo = live.signal.progress > 0 && readBoolean(raw, 'demo', false)
       live.signal.large = readBoolean(raw, 'large', true)
       // The measuring camera is fixed. A stray zoom must never lose the Moon.
       live.pose = freshPose(); live.restore = null
@@ -91,8 +92,8 @@ export function publish(view: Page, live: Live, f: Flight, seen: boolean, metric
   if (view.mode === 'visit') return { ...base, body: view.body, more: view.more, orbit: view.orbit, orbitAt: live.orbit, t: live.elapsed }
   if (view.mode === 'time') return { ...base, day: live.today, centre: view.centre, at: live.at, told: live.at >= 1, metric, ...(guess ? { guess } : {}) }
   if (view.step === 'signal') {
-    const { estimate, large, progress } = live.signal
-    return { mode, step: view.step, estimate, large, pulse: progress, seen }
+    const { estimate, large, progress, demo } = live.signal
+    return { mode, step: view.step, estimate, large, pulse: progress, demo, seen }
   }
   const scale = { ...base, day: live.today, step: view.step }
   if (view.step === 'apart') return { ...scale, spread: live.spread }

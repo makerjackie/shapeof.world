@@ -68,14 +68,14 @@ export function Real({ page, live, flight, playback, toggle }: {
   const tx = useExperienceI18n(), { playing, play, seek } = playback, english = useI18n().locale === 'en'
   const playLabel = tx(playing ? '暂停' : '播放')
   if (page.step === 'signal') {
-    const { estimate, progress, large } = live.signal, delta = errorMs(estimate)
+    const { estimate, progress, large, demo } = live.signal, delta = errorMs(estimate)
     const done = progress >= 1, paused = progress > 0 && !done && !playing
-    const verdict = delta === 0 ? tx('精确到毫秒') : tx(delta < 0 ? '你猜早了' : '你猜晚了') + ' ' + Math.abs(delta) + ' ms'
+    const verdict = delta === 0 ? tx('精确到毫秒') : tx(delta < 0 ? '预估早了' : '预估晚了') + ' ' + Math.abs(delta) + ' ms'
     return <>
-      <WorldTitle kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' km'} title={tx('光多久到月球？')}
+      <WorldTitle kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' km'} title={tx('光到月球要多久？')}
         more={<div className="ss-signal" aria-live="polite">
-          {done ? <Card title={tx('单程') + ' · ' + SIGNAL_TIME.toFixed(3) + ' s'}>{verdict}</Card> :
-            <p>{playing || paused ? tx(paused ? '已暂停，点月球继续。' : '蓝光以真空光速前进。') : tx('拖金点估时间，再点月球发一道光。')}</p>}
+          {done ? <Card title={tx(demo ? '示范 · 单程' : '单程') + ' · ' + SIGNAL_TIME.toFixed(3) + ' s'}>{verdict}</Card> :
+            <p>{playing || paused ? tx(paused ? '已暂停，点月球继续。' : '蓝光以真空光速前进。') : tx('拖金环估时间，再点月球发出光信号。')}</p>}
         </div>}>
         <Action outline icon={large ? ArrowsOutLineHorizontal : MagnifyingGlassPlus} onClick={toggle}>
           {tx(large ? '切到真实比例' : '放大星球 ×10')}

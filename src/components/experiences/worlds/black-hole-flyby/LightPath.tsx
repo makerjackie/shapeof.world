@@ -80,7 +80,9 @@ export function LightPath({ tx, size, source, path, bend, flat, change, close }:
             <Section path={path} mass={bend * bend} tx={tx} />
             <p>{tx('距直视方向')}<b>{path.offset.toFixed(1)}°</b></p>
           </div>
-        ) : <p>{path ? tx('光点已在画外。缩小或转动视角找回它。') : tx('此时无法分辨这条光路。让光弯回来，或换个视角。')}</p>}
+        ) : <p>{path ? tx('光点已在画外。缩小或转动视角找回它。') : bend === 0 && !source.upper
+          ? tx('光走直线时，从盘底向下发出的光到不了上方的眼睛。')
+          : tx('此时无法分辨这条光路。让光弯回来，或换个视角。')}</p>}
         <Action outline icon={flat ? ArrowUp : ArrowDown} onClick={() => change(flat ? 1 : 0)}>{flat ? tx('让光弯回来') : tx('让光走直线')}</Action>
       </Card>
     </div>

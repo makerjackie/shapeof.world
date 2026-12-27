@@ -8,7 +8,7 @@ import { drawPass } from './pass-plot'
 import { TITLES } from './course'
 
 /** Read by the existing theatre loop so an idle chart needs no animation or extra timer. */
-export type Chart = { canvas: HTMLCanvasElement; radius: number; soundLeft: number }
+export type Chart = { canvas: HTMLCanvasElement; radius: number; elapsed: number; trace: (t: number) => void }
 
 export function Passage({ value, change, chart, length, credit }: {
   value: Pass
@@ -19,9 +19,9 @@ export function Passage({ value, change, chart, length, credit }: {
 }) {
   const tx = useExperienceI18n()
   const canvas = useRef<HTMLCanvasElement>(null), framing = useRef<HTMLDivElement>(null)
-  const handles = useRef<HTMLDivElement>(null)
+  const handles = useRef<HTMLDivElement>(null), marker = useRef<HTMLSpanElement>(null)
   const plot = useRef<ReturnType<typeof drawPass> | null>(null)
-  const drag = useRef<{ id: number; from: number; radius: number } | null>(null)
+  const drag = useRef<{ id: number; from: number; radius: number; side?: Pass['side'] } | null>(null)
 
   useLayoutEffect(() => {
     const el = canvas.current!, box = framing.current!, pen = el.getContext('2d', { alpha: false })
@@ -34,29 +34,51 @@ export function Passage({ value, change, chart, length, credit }: {
         handle.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'
       })
     }
-    chart.current = { canvas: el, radius: value.radius, soundLeft: .62 }
+    const trace = (t: number) => {
+      const bead = marker.current
+      if (!bead || !plot.current) return
+      if (value.radius >= LIMIT || !value.side || t >= 1) { bead.hidden = true; return }
+      const p = plot.current.tracer(t)
+      bead.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)'
+      bead.style.opacity = String(Math.min(1, 7 * t, 7 * (1 - t)))
+      bead.hidden = false
+    }
+    chart.current = { canvas: el, radius: value.radius, elapsed: 0, trace }
     draw()
-    const observer = new ResizeObserver(draw)
+    trace(1)
+    // The observer also fires on subscription. Do not redraw the same
+    // full-screen canvas a second time for every drag movement.
+    const width = el.clientWidth, height = el.clientHeight
+    let first = true
+    const observer = new ResizeObserver(() => {
+      if (!first || el.clientWidth !== width || el.clientHeight !== height) draw()
+      first = false
+    })
     observer.observe(el); observer.observe(box)
     return () => { observer.disconnect(); chart.current = null }
   }, [value, chart])
 
-  const down = (e: PointerEvent<HTMLCanvasElement>) => {
+  const down = (e: PointerEvent<HTMLDivElement>) => {
     const v = plot.current
     if (!v || e.button !== 0 || !e.isPrimary) return
     const r = e.currentTarget.getBoundingClientRect()
-    if (Math.abs(e.clientY - r.top - v.solar.y) > Math.max(36, v.px * 38)
-      || Math.abs(e.clientX - r.left - v.solar.x) > Math.max(45, v.px * 42)) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { id: e.pointerId, from: e.clientX, radius: value.radius }
+    const handle = (e.target as Element).closest('button')
+    if (!handle && (Math.abs(e.clientY - r.top - v.solar.y) > Math.max(36, v.px * 38)
+      || Math.abs(e.clientX - r.left - v.solar.x) > Math.max(45, v.px * 42))) return
+    const capture = handle ?? e.currentTarget
+    capture.setPointerCapture(e.pointerId)
+    drag.current = {
+      id: e.pointerId, from: e.clientX, radius: value.radius,
+      side: handle ? handle.parentElement === handles.current?.firstElementChild ? 'near' : 'far' : value.side,
+    }
   }
-  const move = (e: PointerEvent<HTMLCanvasElement>) => {
+  const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current, v = plot.current
     if (d?.id !== e.pointerId || !v) return
-    const next = compare(value, d.radius + (e.clientX - d.from) / v.px)
+    const next = compare({ ...value, side: d.side }, d.radius + (e.clientX - d.from) / v.px)
     if (value.radius !== next.radius) change(next)
   }
-  const up = (e: PointerEvent<HTMLCanvasElement>) => {
+  const up = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current?.id === e.pointerId) drag.current = null
   }
 
@@ -69,9 +91,10 @@ export function Passage({ value, change, chart, length, credit }: {
     : '星心没进虚线圈。把最近距离再缩短，看看这团气体会去哪儿。'
   const name = (s: typeof SIDES[number]) => tx(s === 'near' ? '近侧' : '远侧')
   return <>
-    <div className="td-pass" data-side={side} data-fate={side && fate}>
-      <canvas ref={canvas} aria-hidden="true" onPointerDown={down} onPointerMove={move}
-        onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} />
+    <div className="td-pass" data-side={side} data-fate={side && fate}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}>
+      <canvas ref={canvas} aria-hidden="true" />
+      <span className="td-tracer" hidden ref={marker} aria-hidden="true" />
       <div className="td-framing" ref={framing} />
       <div ref={handles}>
         {SIDES.map(s => <div className="td-handle" key={s} data-active={s === side || undefined}>
@@ -79,7 +102,7 @@ export function Passage({ value, change, chart, length, credit }: {
         </div>)}
       </div>
     </div>
-    <WorldTitle kicker={tx('抛物线近掠 · 恒星放大 32 倍')} title={tx(TITLES.pass)}
+    <WorldTitle kicker={tx('抛物线近掠 · 恒星 ×32 · 气流间隔放大')} title={tx(TITLES.pass)}
       text={tx(!side ? '点选一团气体，再把恒星拖进虚线圈。' : '这里假设星心一进圈就完全解体。真实恒星可能只损失一部分。')}>
       {compared && <Action outline icon={ArrowClockwise} onClick={() => change({ radius: FIRST_PASS, side, compared: false })}>
         {tx('同一团再试')}
@@ -94,6 +117,6 @@ export function Passage({ value, change, chart, length, credit }: {
     </Card>}
     <Transport label={tx('最近距离')} start={tx('近')} end={tx('远')} min={RANGE.min} max={RANGE.max}
       step={1} value={radius} onChange={r => change(compare(value, r))} readout={length(radius * SUN_KM)}
-      note={tx('虚线圈是撕裂半径，气流间隔已放大。') + ' ' + length(LIMIT * SUN_KM)} />
+      note={tx('虚线圈 · 撕裂半径') + ' ' + length(LIMIT * SUN_KM)} />
   </>
 }

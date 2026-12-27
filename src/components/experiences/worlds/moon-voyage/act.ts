@@ -26,6 +26,7 @@ export type Moment = {
   short?: boolean
   compact?: boolean
   tower?: boolean
+  detail?: boolean
   hand: Hand; narrow: boolean; aspect: number; calm: boolean
   /** Called once the eye is placed and before anything is drawn, so a film can move it. */
   placed?: (near: Near) => void

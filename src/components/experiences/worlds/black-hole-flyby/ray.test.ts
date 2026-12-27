@@ -3,7 +3,7 @@ import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { viewFrom } from './camera'
 import { readJourney, scene, shareJourney } from './journey'
 import { locate, pick, sampleSource } from './ray'
-import { ringPose } from './shots'
+import { frameRing, ringPose } from './shots'
 import { findSpots } from './trace'
 
 describe('a fixed light source on the disc', () => {
@@ -31,6 +31,20 @@ describe('a fixed light source on the disc', () => {
         }
       }
     }
+  })
+
+  it('keeps both endpoints accessible without moving the observer when a phone turns', () => {
+    const source = sampleSource(11 * Math.PI / 180), readings: number[] = []
+    for (const [width, height] of [[1366, 820], [390, 844], [844, 390], [320, 568], [568, 320], [375, 667], [1440, 540]]) {
+      const { pose, shift } = frameRing('near', width, height)
+      const path = locate(viewFrom(pose, { shift }), width / height, source)!
+      const top = (1 - path.image!.y) * height / 2
+      const flat = (1 - path.straight!.y) * height / 2
+      expect(top).toBeGreaterThan(width < height ? 260 : 70)
+      expect(flat).toBeLessThan(height - (height <= 510 ? 108 : 145))
+      readings.push(path.offset)
+    }
+    expect(Math.max(...readings) - Math.min(...readings)).toBeLessThan(.001)
   })
 
   it('can turn the camera without moving the emitting region', () => {
@@ -64,6 +78,11 @@ describe('a fixed light source on the disc', () => {
     wish.source = { r: 4.72, phi: -1.23, upper: false }
     const wire = encodeShareState(shareJourney(wish, dials, position))
     expect(readJourney(decodeShareState(wire), false).wish.source).toEqual(wish.source)
+    for (const r of [3.000001, 12.999999]) {
+      wish.source = { ...wish.source, r }
+      const rounded = encodeShareState(shareJourney(wish, dials, position))
+      expect(readJourney(decodeShareState(rounded), false).wish.source?.r).toBeCloseTo(r, 4)
+    }
     for (const value of [
       { mode: 'ring', srcR: '4.4', srcA: 'NaN' }, { mode: 'ring', srcR: '13', srcA: '0' },
       { mode: 'ring', srcR: '1', srcA: '0' }, { mode: 'ring', srcR: '4.8', srcA: '5' },

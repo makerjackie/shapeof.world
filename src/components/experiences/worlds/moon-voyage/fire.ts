@@ -58,7 +58,8 @@ void main() {
     // The F-1's dark, fuel-rich film gives way to a luminous mixing layer.
     // Keep the collar at low altitude so the five exits remain distinguishable.
     float turn = s * (1.+.69*start) + flow*3.7*uCollar + .54*start;
-    float collar = smoothstep(1.85*uCollar, 7.36*uCollar, turn);
+    float film = smoothstep(1.09,1.68,jet) * (1.-smoothstep(0.,2.1,s));
+    float collar = smoothstep(1.85*uCollar, 7.36*uCollar, turn) * (1.-.63*film);
     float hot = clamp(body * (.87 + .78 * flow) - .09*smoothstep(28.,114.,s),0.,1.35);
     vec3 rim = vec3(1.,.116,.008);
     vec3 fire = mix(rim, vec3(1.,.32,.029), smoothstep(.09,.68,hot));
@@ -71,11 +72,14 @@ void main() {
     float mixing = smoothstep(13.,33.,s) * (1.-smoothstep(79.,142.,s)) * (1.-smoothstep(.02,.46,uVacuum));
     fire += vec3(5.3,4.27,3.34) * mixing * smoothstep(.32,.94,hot);
     vec3 shroud = mix(vec3(.021,.011,.009),vec3(.124,.041,.014),w)+rim*start*.97;
-    fire = mix(shroud,fire,collar);
+    // The cool skirt traces the individual exit rims. Fade the dark
+    // envelope at low ambient pressure, without adding another ray step.
+    fire = mix(shroud*(1.-.66*film),fire,mix(collar,1.,.73*uVacuum));
     // During liftoff a low camera can see into the open engine bells.
     float innerGlow = (1. - smoothstep(.03,.33,s)) * (1. - smoothstep(.86,1.53,jet));
     fire += vec3(5.6,1.56,.22) * innerGlow * (1. + flow*.27);
     float thick = body * mix(1.17, .32, collar) * mix(1., .36, join) * len;
+    thick *= 1. - .46 * uVacuum * smoothstep(4.,52.,s);
     float part = 1. - exp(-thick);
     sum += fire * part * clear; clear *= 1. - part; if (clear < .02) break;
   }

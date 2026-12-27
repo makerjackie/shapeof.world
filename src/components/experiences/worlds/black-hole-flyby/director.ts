@@ -4,7 +4,7 @@ import { GasRenderer, type GasView } from './engine'
 import { centred, HOVER, zoomRange, type Dials, type Position, type Wish } from './journey'
 import { edgeOfShadow } from './lens'
 import { drift, fall, hoverClock, inSpace, letGo, onTrack, pass, trackPass, weightAt, type Fall } from './orbit'
-import { enginePan, exposureAt, firstShot, fly, photoLook, photoPose, ringPose, stand, throughWindow, type Shot } from './shots'
+import { enginePan, exposureAt, firstShot, fly, frameRing, photoLook, photoPose, stand, throughWindow, type Shot } from './shots'
 import { SkyWalk } from './sky-walk'
 import { findSpots, type Source, type Spot, type Spots } from './trace'
 import { locate, pick, sampleSource, type ImagePath, type Pick } from './ray'
@@ -69,6 +69,7 @@ export class Director {
   private round = 0
   private last: Shot
   private ringKey = ''
+  private displayed: GasView | null = null
   private newsAt = 0
   private news: News
   private width = 1; private height = 1
@@ -205,19 +206,18 @@ export class Director {
     this.news.rate = GAS_RATE
     if (wish.mode === 'sky') return this.wander(delta)
     if (wish.mode === 'ship') return wish.opening ? firstShot(aspect, this.time, wide ? .16 : 0, off, this.low) : this.board(delta)
-    const near = wish.mode === 'ring' && wish.spot === 'near', pose = wish.mode === 'ring' ? ringPose(wish.spot, aspect) : photoPose(this.dials.at, aspect)
-    // In Ring both faces have fixed names and colours, so keep the eye
-    // above the plane. Free flight lets the visitor fly underneath it.
-    this.orbit(pose, near ? 8 : 15, near ? 22 : 90, wish.mode === 'ring')
-    const shift: [number, number] = wide ? [0, .04] : [0, wish.mode === 'ring' && !near ? -.1 : -.02]
-    if (this.low && !near) {
-      // Leave the left half for the caption and keep the bottom arc above
-      // the controls, even on an older 568 × 320 phone.
-      shift[0] = .37
-      shift[1] = .18
-      pose.fov *= wish.mode === 'photo' ? mix(1.48, 1.3, this.dials.at) : 1.3
+    if (wish.mode === 'ring') {
+      const near = wish.spot === 'near'
+      const { pose, shift } = frameRing(wish.spot, this.width, this.height)
+      // The faces have fixed names and colours. Keep the eye above the plane.
+      this.orbit(pose, near ? 8 : 15, near ? 22 : 90, true)
+      return { view: viewFrom(pose, { shift, mass: this.dials.bend ** 2 }), craft: null, room: null }
     }
-    return { view: viewFrom(pose, { shift, ...(wish.mode === 'ring' ? { mass: this.dials.bend ** 2 } : photoLook(this.dials.at)) }), craft: null, room: null }
+    const pose = photoPose(this.dials.at, aspect)
+    this.orbit(pose, 15, 90, false)
+    const shift: [number, number] = this.low ? [.37, .18] : [0, wide ? .04 : -.02]
+    if (this.low) pose.fov *= mix(1.48, 1.3, this.dials.at)
+    return { view: viewFrom(pose, { shift, ...photoLook(this.dials.at) }), craft: null, room: null }
   }
 
   /** What the visitor's hand adds to a camera that goes round the hole. */
@@ -369,6 +369,7 @@ export class Director {
     gas.streak = mix(1, .5, smooth(15, 60, Math.abs(el)))
     gas.render(view, this.calm && !(flying && wish.playing) ? 0 : (flying ? (wish.playing ? this.news.rate : 0) : GAS_RATE) * delta)
     gas.fine.show(gas.gl)
+    this.displayed = view
     if (!this.calm) gas.pace(ms)
     // The clock and the sound follow the moving camera, not its destination.
     this.news.r = R
@@ -429,10 +430,10 @@ export class Director {
 
   /** A tap uses the displayed frame, even while the slider is moving. */
   choose(at: Spot) {
-    if (this.wish.mode !== 'ring' || this.from || !this.lit) return
+    if (this.wish.mode !== 'ring' || this.from || !this.displayed) return
     this.off.vaz = this.off.vel = 0
     this.bendGoal = null
-    this.onPick(pick(this.last.view, this.aspect, at))
+    this.onPick(pick(this.displayed, this.aspect, at))
     this.wake()
   }
 

@@ -41,6 +41,17 @@ export function f1(k: Kit, x: number, z: number, fine: boolean) {
     k.rod(i % 3 ? nickel : looks.dark, place(1.769, 0.78), place(1.58, 1.7), 0.018, 4)
     if (i % 2 === 0) k.rod(titanium, place(1.59, 2.15), place(0.81, 3.55), 0.026, 4)
   }
+  // The turbine exhaust manifold turns into the film-cooled extension.
+  // Split its band into flanged sections so the join catches grazing light.
+  if (fine) {
+    for (let i = 0; i < 16; i++) {
+      const a = tau * (i + .5) / 16
+      const anchor = (r: number, y: number) => around(a, r, y).applyMatrix4(at)
+      k.rod(looks.steel, anchor(1.824, 1.69), anchor(1.806, 2.02), .032, 6)
+      for (const y of [1.72, 1.98]) k.rod(titanium, anchor(1.735, y), anchor(1.855, y), .047, 6)
+    }
+    flange(k, edge, 1.848, .052, .039, .019, sides, at)
+  }
   const feed = [local(1.26, 5.26, -0.18), local(1.3, 4.1, -0.21), local(1.1, 3.51, 0.32), local(0.73, 3.01, 1.03), local(0.33, 2.63, 1.27), local(0, 2.05, 1.45)]
   k.add(looks.blanket, new T.TubeGeometry(new T.CatmullRomCurve3(feed), 14, 0.31, 9, false))
   for (const s of [-1, 1]) {

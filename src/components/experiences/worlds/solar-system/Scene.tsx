@@ -13,7 +13,7 @@ import { useFrameRoom } from './frame'
 import { gestures, makeDrag } from './gestures'
 import { Globe } from './globe'
 import { labelBodies, type Names } from './labels'
-import { arrange, HALF, keyOf, lookFrom, makeSlots, sizeOf, type Live, type View } from './layout'
+import { aimAtPair, arrange, HALF, keyOf, lookFrom, makeSlots, sizeOf, type Live, type View } from './layout'
 import type { Watch } from './model'
 import { MARKER_SCALE } from './signal'
 import { makePaths } from './paths'
@@ -109,6 +109,7 @@ function Director({ view, onEstimate, live, flight, names, reset, still, blocked
     const sway = still || view.mode !== 'family' ? 0 : Math.sin(clock.current * .11) * .035
     lookFrom(look, d.baseNow[0] + d.yaw + sway, d.baseNow[1] + d.pitch)
     if (view.mode === 'real' && view.step === 'fly') fly(dt, awake)
+    if (view.mode === 'visit' && view.orbit && view.body === 'earth') aimAtPair(home.target, world.moon.p, d.zoom)
     eye.set(0, 0, d.distance * d.zoom).applyQuaternion(look).add(home.target)
     camera.zoom = home.away ? 1 : 1 / d.zoom
     const pose = live.current.pose
@@ -178,7 +179,7 @@ function Director({ view, onEstimate, live, flight, names, reset, still, blocked
 
     paths.group.quaternion.copy(inverse)
     paths.group.position.copy(eye).negate().applyQuaternion(inverse)
-    paths.update(view, shown, world, Math.max(0, t * 2 - 1), size.width, size.height)
+    paths.update(view, shown, world, Math.max(0, t * 2 - 1), size.width, size.height, gl.getPixelRatio())
     const near = view.mode === 'time' && watch && watch.centre === view.centre
       ? watch.current(shown.at).id : null
     if (link.current) {

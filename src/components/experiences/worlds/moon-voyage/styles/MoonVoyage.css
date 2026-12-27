@@ -220,3 +220,40 @@
   .wk:has(.mv-stage) .mv-result ~ .mv-said { left: 56%; max-width: 30cqw; }
   .wk:has(.mv-stage[data-mode='fly']) .wk-title:not(.mv-result) { max-width: 45cqw; }
 }
+
+/* The inspection card stays on the caption side of the spacecraft. */
+.wk:has(.mv-stage[data-detail]) .wk-card {
+  left: var(--wk-edge); right: auto; top: calc(var(--wk-top) + 256px);
+  transform: none; width: min(34cqw, 360px); max-height: calc(100cqh - var(--wk-top) - 370px);
+  background-color: #091420c9; padding: 14px 18px;
+}
+.wk:has(.mv-stage[data-detail]) .wk-card-head { min-height: 0; color: var(--wk-accent); }
+.wk:has(.mv-stage[data-detail]) .wk-card-body p { margin: 0; line-height: 1.4; }
+.mv-frames { display: flex; gap: 6px; }
+.wk .mv-frames .wk-action { padding: 0 10px; min-height: 38px; font-size: 13px; flex: 1; white-space: nowrap; }
+@container (max-width: 1150px) or (max-height: 710px) {
+  .wk:has(.mv-stage[data-detail]) .wk-card { padding: 10px 12px; }
+  .wk:has(.mv-stage[data-detail]) .wk-card h3 { font-size: 16px; margin-block: 3px; }
+  .wk:has(.mv-stage[data-detail]) .wk-card-body { font-size: 12px; gap: 5px; }
+  .wk .mv-frames .wk-action { padding: 0 7px; font-size: 12px; }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.mv-stage[data-detail]) .wk-card {
+    left: 4cqw; top: auto; right: 64px; width: auto; bottom: calc(var(--wk-rail) + 140px); max-height: 29cqh;
+  }
+  .wk:has(.mv-stage[data-detail]) .wk-card-head { display: none; }
+  .wk:has(.mv-stage[data-detail]) .wk-card h3 { font-size: 14px; }
+  .wk:has(.mv-stage[data-detail]) .wk-tools { bottom: calc(var(--wk-rail) + 135px); }
+  .wk:has(.mv-stage[data-detail]) .wk-card-body { font-size: 11px; }
+}
+@container (max-height: 590px) and (orientation: landscape) {
+  .wk:has(.mv-stage[data-detail]) .wk-card {
+    top: auto; left: 12px; bottom: calc(var(--wk-rail) + 46px); width: 37cqw; max-height: 35cqh;
+    padding: 7px 10px;
+  }
+  .wk:has(.mv-stage[data-detail]) .wk-card-head { display: none; }
+  .wk:has(.mv-stage[data-detail]) .wk-title { max-width: 39cqw; }
+  .wk:has(.mv-stage[data-detail]) .wk-card h3 { font-size: 13px; margin: 0; }
+  .wk:has(.mv-stage[data-detail]) .wk-card-body { font-size: 11px; }
+  .wk .mv-frames .wk-action { min-height: 32px; padding: 0 5px; font-size: 11px; }
+}

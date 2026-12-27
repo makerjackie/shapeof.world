@@ -138,9 +138,9 @@ export function arrange(slots: Slots, view: View, live: Live, frame: Frame, heig
       }
       const fit = Math.min(width * .42, h * .47)
       const distance = outerDistance(body) * Math.hypot(1, focal / fit)
-      // Earth and its single moon must both stay in shot throughout a full orbit.
-      // Use the inscribed viewing cone even for a deeply zoomed old link.
-      const minimum = body === 'earth' ? 1 : .24
+      // Below 1× the camera follows the Earth–Moon midpoint. Keep enough
+      // room for half their separation and Earth's radius in the orbit cone.
+      const minimum = body === 'earth' ? .54 : .24
       return camera(distance, body === 'saturn' ? .92 : body === 'neptune' ? 1.28 : .80, range(Infinity, [-1.56, 1.56], [minimum, 2]))
     }
     const pitch = PITCH[body] ?? .14, second = view.more ? SECOND[body] : undefined
@@ -163,7 +163,7 @@ export function arrange(slots: Slots, view: View, live: Live, frame: Frame, heig
     return camera(distance, second?.[1] ?? pitch, range(Infinity, [-1.56, 1.56], [Math.max(.24, r * (ring > 1 ? ring + .08 : 1.22) / distance), 3.2]), new Vector3(), second?.[0] ?? (body === 'uranus' ? .22 : 0))
   }
   if (view.mode === 'real' && view.step === 'signal') {
-    const ruler = signalFrame(width, h), distance = EARTH_MOON_KM / UNIT_KM
+    const ruler = signalFrame(width, h, focal, sizeOf('moon')), distance = EARTH_MOON_KM / UNIT_KM
     const scale = live.signal.large ? MARKER_SCALE : 1
     put('earth', [0, 0, 0], scale)
     put('moon', [ruler.x * distance, ruler.y * distance, 0], sizeOf('moon') * scale)
@@ -208,6 +208,13 @@ export function arrange(slots: Slots, view: View, live: Live, frame: Frame, heig
     put(id, v, mark * (crowd ? .29 : id === centre ? 1.2 : id === 'mercury' ? .8 : 1), w.copy(v).normalize().negate())
   }
   return camera(away, 1.07, range(Infinity, [.12, 1.56], [.14, 2.2]))
+}
+
+/** At the default distance look at Earth. As we approach, slide the aim
+ * toward the Moon by the radius lost from the camera's inscribed cone.
+ * Both centres fit inside that cone for all permitted zoom levels. */
+export function aimAtPair(target: Vector3, moon: Vector3, zoom: number) {
+  return target.copy(moon).multiplyScalar(Math.max(0, 1 - zoom))
 }
 
 export function named(view: View): readonly BodyId[] {

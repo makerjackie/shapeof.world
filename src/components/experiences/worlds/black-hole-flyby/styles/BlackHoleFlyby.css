@@ -182,6 +182,7 @@
     max-height: calc(100cqh - var(--wk-top) - 110px); padding: 6px 10px;
     left: max(var(--wk-start), env(safe-area-inset-left, 0px) + 8px);
   }
+  .wk .bh-pins .wk-pin[data-always] span { left: 36px; bottom: 6px; }
   .bh-ray .bh-section { height: 46px; }
   .bh-ray .bh-diagram b { font-size: 17px; }
   .bh-ray .wk-card .wk-card-head { min-height: 21px; }

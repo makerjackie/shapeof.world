@@ -43,7 +43,10 @@ export const place = (suns: number) => Math.max(tearRadius(suns) * 1.02, 3 * hol
 export class Theatre {
   private canvas: HTMLCanvasElement
   scene: Scene | Sketch
-  get diagram() { return this.scene instanceof Sketch }
+  // A live, cheap view of the very same star while shaders and the sky
+  // load. The GL canvas stays mounted so its pointer captures survive.
+  private preview?: { canvas: HTMLCanvasElement; view: Sketch; painted: boolean }
+  get diagram() { return this.scene instanceof Sketch || !!this.preview }
   star = new Star(MILKY, START)
   /** The eye, and where on the picture the star rests. A film may set these, with `guided` off. */
   eye: Eye = { yaw: 0, pitch: 0, far: 4, fov: 60, at: [0, 0], roll: 0 }
@@ -124,6 +127,15 @@ export class Theatre {
     this.canvas.addEventListener('webglcontextlost', this.lost)
     host.appendChild(this.canvas)
     this.scene.fade = 0
+    if (this.scene instanceof Scene) {
+      const canvas = document.createElement('canvas')
+      canvas.setAttribute('aria-hidden', 'true')
+      canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none'
+      try {
+        this.preview = { canvas, view: new Sketch(canvas), painted: false }
+        host.appendChild(canvas)
+      } catch { /* GL is still available if allocation of a preview failed. */ }
+    }
     document.addEventListener('visibilitychange', this.idle)
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(host); this.stopHands = this.hands(); this.fit(); this.enter()
     this.last = performance.now()
@@ -144,6 +156,11 @@ export class Theatre {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.refresh()
     this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.85e6 : 2.2e6) * [1, 0.7, 0.48, 0.32][this.level], ratio = this.ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
+    if (this.preview) {
+      const k = Math.min(1, ratio)
+      this.preview.canvas.width = Math.round(box.width * k)
+      this.preview.canvas.height = Math.round(box.height * k)
+    }
     this.canvas.width = Math.round(box.width * ratio); this.canvas.height = Math.round(box.height * ratio); if (this.scene instanceof Scene) this.scene.resize(this.canvas.width, this.canvas.height); if (this.guided) this.rest(1)
   }
 
@@ -279,10 +296,15 @@ export class Theatre {
     if (this.onPass?.(delta)) return
     if (!this.ready) {
       const scene = this.scene
-      if (this.begun || (scene instanceof Scene && !scene.programs.every(p => isBuilt(scene.gl, p)))) return
-      this.begun = true
-      void this.begin().catch(error => { if (this.scene === scene) this.fail(error) })
-      return
+      // Draw before asking the driver about readiness. On drivers without
+      // parallel shader compilation, the first GL draw can block the thread.
+      if (!this.preview || this.preview.painted) {
+        if (!this.begun && (!(scene instanceof Scene) || scene.programs.every(p => isBuilt(scene.gl, p)))) {
+          this.begun = true
+          void this.begin().catch(error => { if (this.scene === scene) this.fail(error) })
+        }
+        if (!this.preview) return
+      } else this.scene.fade = 1
     }
     // Fade and resize belong to presentation time. A paused share link can
     // arrive with days set before the GPU has drawn its very first frame.
@@ -295,7 +317,9 @@ export class Theatre {
     if (!this.paused) this.advance(delta)
     else if (this.guided) this.rest(1 - Math.exp(-delta * 5))
     film({ theatre: this, star: this.star, eye: this.eye, live: this.live }); this.draw()
-    if (this.scene instanceof Scene) this.fine.show(this.scene.gl)
+    if (this.ready && this.preview) this.dropPreview()
+    else if (this.preview && !this.preview.painted) { this.preview.painted = true; this.onReady() }
+    if (this.ready && this.scene instanceof Scene) this.fine.show(this.scene.gl)
     const { star } = this, p = this.phase === 'hold' || this.phase === 'tear' ? placeOf(this.view, [star.a, 0, 0]) : null
     this.onNews({ away: star.a, mass: star.mass, over: star.over, held: this.held, moved: this.moved, phase: this.phase, at: p ? [(p[0] * 0.5 + 0.5) * this.wide, (0.5 - p[1] * 0.5) * this.tall] : [-999, 0], wide: this.size, curve: this.curve, since: this.since })
   }
@@ -321,7 +345,9 @@ export class Theatre {
   }
 
   draw() {
-    const { scene, star } = this, v = this.view = this.look(), late = this.phase === 'ring' ? this.since : this.phase === 'glow' ? 9 + this.since : 0, reach = Math.max(1, this.eye.far / 6.1), field = clamp(60 * reach, 60, 150); star.lines(this.lines)
+    const scene = !this.ready && this.preview ? this.preview.view : this.scene
+    scene.fade = this.scene.fade
+    const { star } = this, v = this.view = this.look(), late = this.phase === 'ring' ? this.since : this.phase === 'glow' ? 9 + this.since : 0, reach = Math.max(1, this.eye.far / 6.1), field = clamp(60 * reach, 60, 150); star.lines(this.lines)
     // How full its room is: a drop with two tips once it spills, nearly a ball when it has plenty.
     const { axes, tide, shear } = star.shape
     // The ring, first a thread, then a broad band whose inner edge moves in until gas falls into the hole.
@@ -347,7 +373,7 @@ export class Theatre {
     const takes = () => this.live.view === 'tear' && (this.phase === 'hold' || (this.phase === 'tear' && this.star.mass > 0.15))
     const over = (e: PointerEvent) => { if (!takes()) return false; const p = at(e), x = (p[0] - this.spot[0]) * this.wide * 0.5, y = (p[1] - this.spot[1]) * this.tall * 0.5; return Math.hypot(x, y) < Math.max(54, this.size * 1.3) }
     const down = (e: PointerEvent) => {
-      if (e.button || !this.ready) return
+      if (e.button || (!this.ready && !this.preview?.painted)) return
       el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); gap = 0
       if (fingers.size > 1) { if (this.show < 0) this.held = false; return }
       if (!over(e)) return
@@ -389,8 +415,14 @@ export class Theatre {
     if (this.closed || this.scene !== scene) return
     this.ready = true
     this.last = performance.now()
-    this.counted = 0
+    this.counted = this.slow = 0
+    this.refresh()
     this.onReady()
+  }
+  private dropPreview() {
+    this.preview?.canvas.remove()
+    this.preview = undefined
+    if (this.ready) this.onReady()
   }
   private readonly lost = (event: Event) => this.fail(event)
   private fail(error: unknown) {
@@ -411,6 +443,7 @@ export class Theatre {
         this.scene = sketch
         this.stopHands = this.hands()
         this.ready = false
+        this.dropPreview()
         this.begun = false
         this.fit()
         this.raf = requestAnimationFrame(this.loop)
@@ -421,14 +454,15 @@ export class Theatre {
     this.onError()
   }
   snapshot() {
-    if (!this.ready || this.closed) return null
+    if ((!this.ready && !this.preview?.painted) || this.closed) return null
     // A share can arrive during a fade from black. Exposure for the card
     // should not depend on the delay between the tap and the first frame.
     const scene = this.scene, fade = scene.fade
     try {
       scene.fade = 1
       this.draw()
-      return this.canvas.toDataURL('image/jpeg', .92)
+      const canvas = !this.ready && this.preview ? this.preview.canvas : this.canvas
+      return canvas.toDataURL('image/jpeg', .92)
     } catch { return null }
     finally { scene.fade = fade }
   }
@@ -440,6 +474,8 @@ export class Theatre {
     this.stopHands()
     this.canvas.removeEventListener('webglcontextlost', this.lost)
     this.canvas.remove()
+    this.preview?.canvas.remove()
+    this.preview = undefined
     if (this.scene instanceof Scene) {
       this.scene.dispose()
       this.scene.gl.getExtension('WEBGL_lose_context')?.loseContext()

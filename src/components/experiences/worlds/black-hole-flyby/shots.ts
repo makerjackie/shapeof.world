@@ -24,9 +24,36 @@ export const photoLook = (at: number): Partial<GasView> => { const blur = 1 - sm
 
 export function ringPose(spot: 'near' | 'far', aspect: number): Pose {
   if (spot === 'far') return photoPose(1, aspect)
+  // Turning a phone should change the framing, not the observer's position
+  // or the angle between the two images of the selected disc location.
+  const eye = { R: 11.81, el: 7.88, az: 11 }
   return aspect < .9
-    ? { R: 12.2, el: 8.6, az: 11, yaw: -3, pitch: 5, roll: -3, fov: across(38, aspect, 70), exposure: .66 }
-    : { R: 11.81, el: 7.88, az: 11, yaw: -9.5, pitch: 5.7, roll: -3.2, fov: Math.min(37.5, across(62, aspect)), exposure: .62 }
+    ? { ...eye, yaw: -3, pitch: 5, roll: -3, fov: across(38, aspect, 70), exposure: .66 }
+    : { ...eye, yaw: -9.5, pitch: 5.7, roll: -3.2, fov: 37.5, exposure: .62 }
+}
+
+export function frameRing(spot: 'near' | 'far', width: number, height: number) {
+  const aspect = width / height, pose = ringPose(spot, aspect)
+  const shift: [number, number] = aspect < .9 ? [0, spot === 'far' ? -.1 : -.02] : [0, .04]
+  if (height <= 510 && width > height) {
+    if (spot === 'near') {
+      // The old close-up put the tip of the arc under the sharing tools.
+      pose.fov = 45
+      shift[0] = .1
+      shift[1] = -.03
+    } else {
+      pose.fov *= 1.3
+      shift[0] = .37
+      shift[1] = .18
+    }
+  } else if (spot === 'near' && aspect < .9) {
+    // Allow for the card above the arc on short phones. The default ray
+    // appears about 12° above the optical axis before applying this shift.
+    pose.fov = Math.max(pose.fov, clamp(79 - (height - 560) / 11, 42, 80))
+    const tip = Math.tan(12 * Math.PI / 180) / Math.tan(pose.fov * Math.PI / 360)
+    shift[1] = Math.min(shift[1], 1 - 2 * Math.min(.5, 308 / height) - tip)
+  }
+  return { pose, shift }
 }
 
 /** How far the camera is stopped down, by distance: close in, the gas is thousands of times brighter. */

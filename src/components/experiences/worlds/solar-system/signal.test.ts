@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { arrange, HALF, makeSlots, sizeOf } from './layout'
+import { aimAtPair, arrange, HALF, makeSlots, sizeOf } from './layout'
 import { EARTH_MOON_KM, UNIT_KM } from './model'
 import { advancePulse, errorMs, estimateAt, guessSeconds, MARKER_SCALE, MAX_GUESS, MIN_GUESS, SIGNAL_TIME } from './signal'
 import { publish, readTour } from './tour'
@@ -25,7 +25,7 @@ describe('the Earth–Moon light ruler', () => {
     expect(estimateAt(0, 200, 0, 100)).toBe(MAX_GUESS)
     expect(estimateAt(100, 0, 0, 0)).toBeNull()
   })
-  for (const [w, h] of [[800, 520], [320, 410], [389, 136], [340, 140], [650, 900]]) {
+  for (const [w, h] of [[800, 520], [320, 410], [389, 136], [340, 140], [650, 900], [1920, 200], [350, 350]]) {
     it(`keeps both centres and the whole baseline locked in a ${w} × ${h} frame`, () => {
       const { live, flight } = read(), slots = makeSlots()
       const frame = { w, h, clean: false, x: .5, y: .5, blocks: [] }
@@ -48,15 +48,34 @@ describe('the Earth–Moon light ruler', () => {
       expect(slots.moon.r).toBeCloseTo(sizeOf('moon'))
     })
   }
+  it('keeps a whole Earth–Moon pair in the old orbit shot, at every viewing angle and zoom', () => {
+    const { live, flight } = read(), slots = makeSlots()
+    for (const [w, h] of [[320, 424], [835, 440]]) {
+      const frame = { w, h, clean: false, x: .5, y: .5, blocks: [] }
+      for (let i = 0; i <= 24; i++) {
+        live.orbit = i / 24
+        const home = arrange(slots, { mode: 'visit', body: 'earth', orbit: true, more: false }, live, frame, h, flight)
+        for (const zoom of [home.limits.zoom[0], .875, 1, 1.5]) {
+          const target = aimAtPair(home.target, slots.moon.p, zoom)
+          const radius = home.away * zoom * Math.sin(Math.atan(HALF * Math.min(1, w / h)))
+          for (const { p, r } of [slots.earth, slots.moon]) {
+            expect(target.distanceTo(p) + r).toBeLessThan(radius)
+          }
+        }
+      }
+    }
+  })
   it('restores a frozen measurement via the existing share format, bounding hostile parameters', () => {
     const { page, live, flight } = read({ large: '0', estimate: '1.5', pulse: '.42', zoom: '.14' })
     const packed = encodeShareState(publish(page, live, flight, true, 'mean', null))
     const next = readTour(decodeShareState(packed), true, false)
     expect(next.page).toEqual(page)
-    expect(next.live.signal).toEqual({ large: false, estimate: 1.5, progress: .42 })
+    expect(next.live.signal).toEqual({ large: false, estimate: 1.5, progress: .42, demo: false })
     expect(next.shown).toBe(true)
+    expect(read({ pulse: '1', demo: '1' }).live.signal.demo).toBe(true)
+    expect(read({ pulse: '0', demo: '1' }).live.signal.demo).toBe(false)
     expect(next.live.pose.zoom).toBe(1)
-    expect(read({ estimate: 'NaN', pulse: 'Infinity', large: 'falsey' }).live.signal).toEqual({ estimate: 1, progress: 0, large: true })
-    expect(read({ estimate: '999', pulse: '-2' }).live.signal).toEqual({ estimate: MAX_GUESS, progress: 0, large: true })
+    expect(read({ estimate: 'NaN', pulse: 'Infinity', large: 'falsey' }).live.signal).toEqual({ estimate: 1, progress: 0, large: true, demo: false })
+    expect(read({ estimate: '999', pulse: '-2' }).live.signal).toEqual({ estimate: MAX_GUESS, progress: 0, large: true, demo: false })
   })
 })

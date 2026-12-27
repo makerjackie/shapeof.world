@@ -141,9 +141,10 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       seek(speedFor(f.throttle) > 1.1 || !f.throttle ? LIGHT_MARK : throttleFor(500))
     }
   }
-  const play = () => {
+  const play = (demo = false) => {
     if (signal) {
       if (l.signal.progress >= 1) l.signal.progress = 0
+      if (!l.signal.progress) l.signal.demo = demo
       running.current = !still && !running.current
       if (still) l.signal.progress = 1
       setSeen(true); refresh()
@@ -163,7 +164,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   function seek(value: number) {
     suspendTour(); running.current = false
     if (signal) {
-      l.signal.estimate = guessSeconds(value); l.signal.progress = 0
+      l.signal.estimate = guessSeconds(value); l.signal.progress = 0; l.signal.demo = false
       refresh()
       return
     }
@@ -188,7 +189,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     setSeen(true)
     if (signal) {
       l.signal.large = false
-      play()
+      play(true)
     } else if (page.mode === 'visit' && !page.orbit) toggle()
     else if (fly) {
       if (!f.target) startAtEarth(f, l.eye, tall())
@@ -303,7 +304,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
         { id: 'voyager', label: tx('旅行者'), icon: Broadcast },
       ]} />
       {page.mode !== 'voyager' && <>
-        <Hint>{tx(signal ? '拖动金点 · 点月球发光' : fly ? '拖动转向 · 点名字锁定' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
+        <Hint>{tx(signal ? '单程光时 = 中心距 ÷ 真空光速' : fly ? '拖动转向 · 点名字锁定' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
         <Tools>
           {mode !== 'time' && <Tool icon={ListMagnifyingGlass} label={tx(fly ? '选择目的地' : '选择星球')} onClick={() => { suspendTour(); setList(true) }} />}
           <Tool icon={ArrowCounterClockwise} label={tx(fly ? '回到地球' : '复位')} onClick={resetCamera} />

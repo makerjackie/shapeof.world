@@ -118,6 +118,8 @@ the same rings.
   The real-time light pulse runs along the current Earth–Moon baseline
   independently of the compressed orbit clock. In the Jupiter close-up
   Io’s shadow is projected using its real radius and orbit at 400× speed.
+  To keep an Earth–Moon orbit in frame, zooming in moves the aim from Earth
+  toward the midpoint and limits the distance to 54% of the original.
   Satellite centre crossings approximate eclipses. The shading omits
   penumbra, refraction and the Sun’s angular extent.
 

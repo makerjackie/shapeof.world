@@ -19,6 +19,7 @@ export function makePaths() {
   const group = new T.Group()
   const pulse = ribbon(2, new T.Color('#67ddff'), 'light')
   const ruler = ribbon(2, new T.Color('#67ddff'), 'measure')
+  ruler.uniforms.origin.value = along(0)
   ruler.uniforms.arrival.value = along(SIGNAL_TIME)
   group.add(pulse.mesh, ruler.mesh)
   const lines = [...PLANET_IDS, ...MOON_IDS].map(id => {
@@ -28,7 +29,7 @@ export function makePaths() {
     return { id, arc, line }
   })
   let key = '', last = -1
-  function update(view: View, live: Live, world: Slots, alpha: number, width: number, height: number) {
+  function update(view: View, live: Live, world: Slots, alpha: number, width: number, height: number, pixelRatio: number) {
     const measuring = view.mode === 'real' && view.step === 'signal'
     group.visible = alpha > .01 && (measuring || view.mode === 'time' || (view.mode === 'visit' && view.orbit))
     if (!group.visible) return
@@ -40,6 +41,7 @@ export function makePaths() {
       p.copy(world.moon.p).multiplyScalar(-margin / SIGNAL_TIME).toArray(ruler.source, 0)
       p.copy(world.moon.p).multiplyScalar((MAX_GUESS + margin) / SIGNAL_TIME).toArray(ruler.source, 3)
       ruler.commit(); ruler.set(width, height, alpha)
+      ruler.uniforms.ratio.value = pixelRatio
       ruler.uniforms.pulse.value = along(live.signal.progress * SIGNAL_TIME)
       ruler.uniforms.estimate.value = along(live.signal.estimate)
       return

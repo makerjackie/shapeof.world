@@ -21,6 +21,7 @@ export type Live = {
   open: boolean
   tracking: boolean
   tower: boolean
+  detail: boolean
   slowMotion: boolean
   /** Place on the ride, 0 to 1. */
   ride: number
@@ -126,7 +127,7 @@ export class Theatre {
       : l.open ? l.still : !l.playing
     const filmActive = '__film' in globalThis
     if (idle && this.stage.fade === 1 && !filmActive) {
-      const key = [this.now(), l.flight?.state, l.flight?.time, l.ride, l.strip, l.tracking, l.tower, l.hand.yaw, l.hand.pitch, l.hand.zoom, this.tools.store.revision].join('/')
+      const key = [this.now(), l.flight?.state, l.flight?.time, l.ride, l.strip, l.tracking, l.tower, l.detail, l.hand.yaw, l.hand.pitch, l.hand.zoom, this.tools.store.revision].join('/')
       if (this.lastPaint === key && this.waiting === 0) {
         this.steady += delta
         // Once the playhead stops moving, resolve one sharp still even if playback
@@ -141,14 +142,14 @@ export class Theatre {
       if (this.crisp) { this.crisp = false; this.fit() }
     }
     // Exclude downloads, tab switching and the first shader compilations.
-    if (this.waiting === 0 && !idle && delta < 0.099 && this.stage.fade >= 1) {
+    if (this.waiting === 0 && !idle && this.stage.fade >= 1) {
       this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
       // Keep brief, hot close-ups (F-1 engines and the reentry plasma) at
       // full size above 32 fps. Reallocating the render targets mid-shot
       // costs more than a few marginally slower frames.
       const frameBudget = this.scene === 'pad' || this.scene === 'entry' ? 1 / 32 : .026
-      if (this.counted > 80 && this.slow > frameBudget && this.quality > 0.3) {
-        this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit()
+      if (this.counted > (this.slow > .065 ? 24 : 80) && this.slow > frameBudget && this.quality > 0.3) {
+        this.quality = Math.max(.3, this.quality * .72); this.counted = 0; this.slow = 0; this.fit()
       }
     }
     this.paint(delta, idle)
@@ -183,7 +184,7 @@ export class Theatre {
     this.planets.uniforms.uAirglow.value = s === 'home' || s === 'entry' ? 1 : 0
     this.planets.uniforms.uNightGain.value = s === 'open' || s === 'moon' || s === 'coast' ? 0 : 1
     stage.begin()
-    act.frame({ at, get, delta, alive: this.alive, tracking: l.tracking, tower: s === 'pad' && l.tower, short: l.mode === 'ride' && this.short, compact: this.tall < 705, hand: l.hand, narrow: this.narrow, aspect: this.wide / this.tall, calm: l.still || (s === 'fly' && idle), placed: near => film({ camera: near.camera, near, live: l, at, get, stage, bodies: this.tools.bodies, delta }) })
+    act.frame({ at, get, delta, alive: this.alive, tracking: l.tracking, detail: l.detail, tower: s === 'pad' && l.tower, short: l.mode === 'ride' && this.short, compact: this.tall < 705, hand: l.hand, narrow: this.narrow, aspect: this.wide / this.tall, calm: l.still || (s === 'fly' && idle), placed: near => film({ camera: near.camera, near, live: l, at, get, stage, bodies: this.tools.bodies, delta }) })
     stage.show(); this.prepare()
   }
   /** Fetches what the next part of the ride needs while this one plays. */

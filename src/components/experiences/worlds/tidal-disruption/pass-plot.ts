@@ -19,7 +19,7 @@ function star(c: CanvasRenderingContext2D, x: number, y: number, radius: number)
   c.beginPath(); c.arc(x, y, radius, 0, TAU); c.fillStyle = g; c.fill()
   c.save(); c.clip()
   for (let i = 1; i < 480; i++) {
-    const a = i * 2.39996, r = radius * Math.sqrt(i / 480)
+    const a = i * 2.39996 + .17 * Math.sin(91 * i), r = radius * Math.sqrt(i / 480)
     dot(c, x + r * Math.cos(a), y + r * Math.sin(a), radius * (.012 + .032 * Math.sin(41 * i) ** 2), i % 3 ? '#ffffef44' : '#dc45082a')
   }
   c.restore()
@@ -42,8 +42,10 @@ export function drawPass(c: CanvasRenderingContext2D, box: HTMLElement, pass: Pa
     if (torn && offset && theta >= orbit.release) {
       // Match the magnified star at release. Reduce the exaggeration
       // downstream so the bound stream never folds through the origin.
-      const scale = 1 + (ENLARGE - 1) * Math.min(1, (LIMIT / r) ** 2)
-      r += scale * (orbit.distance(theta, offset) - r)
+      const gap = orbit.distance(theta, offset) - r
+      const length = Math.abs(gap)
+      const shown = length <= 1 ? length : 1 + .14 * Math.tanh((length - 1) / .14)
+      r += gap + (ENLARGE - 1) * Math.sign(gap) * shown
     }
     return { x: x + px * r * u, y: y - px * r * Math.sin(theta) }
   }
@@ -99,7 +101,10 @@ export function drawPass(c: CanvasRenderingContext2D, box: HTMLElement, pass: Pa
   if (torn) {
     stream('near', -1, BLUE); stream('far', 1, AMBER)
     const release = point(orbit.release, 0)
-    glow(c, release.x, release.y, 50 * px, '#fba54f85')
+    // The translucent star marks the two points where the streams part.
+    c.save(); c.globalAlpha = .42
+    star(c, release.x, release.y, ENLARGE * px)
+    c.restore()
   } else star(c, solar.x, solar.y, ENLARGE * px)
   if (side) {
     const p = pin(side)
@@ -113,5 +118,9 @@ export function drawPass(c: CanvasRenderingContext2D, box: HTMLElement, pass: Pa
     c.beginPath(); c.moveTo(-6, -4); c.lineTo(4, 0); c.lineTo(-6, 4)
     c.strokeStyle = '#fff9e8'; c.lineWidth = 2; c.stroke(); c.restore()
   }
-  return { solar, pin, px }
+  const tracer = (fraction: number) => {
+    const theta = orbit.release + (1.35 - orbit.release) * fraction
+    return point(theta, side === 'near' ? -1 : 1)
+  }
+  return { solar, pin, px, tracer }
 }

@@ -159,9 +159,11 @@ export function shareJourney(wish: Wish, dials: Dials, pos: Position): ShareStat
   if (wish.opening) return view
   if (mode === 'photo') return { ...view, mode, at: dials.at }
   if (mode === 'ring') {
+    // The share protocol rounds to five decimals. Keep a near-edge hit just
+    // inside the model's open interval even after that rounding.
     const selected = wish.source
     return { ...view, mode, spot: wish.spot, bend: dials.bend, tint: wish.tint,
-      ...(selected ? { srcR: selected.r, srcA: selected.phi, under: !selected.upper } : {}) }
+      ...(selected ? { srcR: Math.max(3.00001, Math.min(12.99999, selected.r)), srcA: selected.phi, under: !selected.upper } : {}) }
   }
   return {
     ...view, mode, leg, look, shift: wish.colourShift, warmth: wish.warmth,

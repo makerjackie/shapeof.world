@@ -123,7 +123,6 @@
   "影子": "The shadow",
   "宽度约是黑洞本身的 2.6 倍": "About 2.6 times as wide as the hole itself",
   "跟着飞船靠近黑洞，找出头顶的弧光来自盘的哪一面。": "Fly towards the black hole. Which face of the disc sends us the light overhead?",
-  "点亮弧上的任意一处，再把光拉直。它落在盘的哪一边？": "Tap anywhere on the bright arc, then straighten the light. Where does it land?",
   "金色是盘面，蓝色是盘底。分别点上下两道弧，看看光走了哪条路。": "Gold marks the top, blue the underside. Tap each arc to follow its light.",
   "追一道弧光": "Trace an arc",
   "点亮弧追光。拖动或按 W、A、S、D 转动视角。": "Tap the bright arc to trace a ray. Drag or press W, A, S or D to turn.",
@@ -140,5 +139,8 @@
   "盘底的光看不见了": "Underside out of sight",
   "距直视方向": "Apparent shift",
   "光点已在画外。缩小或转动视角找回它。": "Out of frame. Zoom out or turn to find the ray again.",
-  "此时无法分辨这条光路。让光弯回来，或换个视角。": "This ray is no longer distinct. Restore the bend or turn the view."
+  "此时无法分辨这条光路。让光弯回来，或换个视角。": "This ray is no longer distinct. Restore the bend or turn the view.",
+  "点一下头顶的弧光，再把光拉直。它落在盘的哪一边？": "Tap the arc overhead, then straighten the light. Where does it land on the disc?",
+  "光路示意把盘看成薄片。实线是光路，虚线是直视方向。标记固定在盘上的一处，气体会流过这里。": "The sketch assumes a thin disc. The solid line follows the light. The dashed line shows the direct sightline. Gas flows past the fixed spot.",
+  "光走直线时，从盘底向下发出的光到不了上方的眼睛。": "Light leaving the underside travels down. It can only reach us above if its path bends."
 }

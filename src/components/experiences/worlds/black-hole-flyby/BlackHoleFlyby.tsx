@@ -52,8 +52,8 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
   const [news, setNews] = useState<News | null>(null)
   // Resetting a dial does not undo trying the experiment. Restore this
   // separately from the camera so Next will not replay a completed demo.
-  const [tried, setTried] = useState(() => readBoolean(incoming, 'tried',
-    !!wish.source || wish.gone || dials.bend < .98 || dials.at > 0 || (wish.look === 'free' && !!(start.position.az || start.position.el))))
+  const [tried, setTried] = useState(() => !!wish.source || readBoolean(incoming, 'tried',
+    wish.gone || dials.bend < .98 || dials.at > 0 || (wish.look === 'free' && !!(start.position.az || start.position.el))))
   const [miss, setMiss] = useState<Extract<Pick, string> | null>(null)
   const [heading, setHeading] = useState<0 | 1 | null>(null)
   const [panel, setPanel] = useState(false)
@@ -101,7 +101,8 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
       ask({ source: typeof picked === 'string' ? undefined : picked })
     }
     made.onNews = next => {
-      setNews(next)
+      // Keep sound live, but let an unchanged disc view keep its card and SVG.
+      setNews(was => next.ring && next.ring === was?.ring ? was : next)
       sound.current?.hear({ ...next, offset: next.ring?.source && next.ring.path?.offset })
       setDials(was => was.at === next.at && was.bend === next.bend && was.along === next.along ? was : { at: next.at, bend: next.bend, along: next.along })
       if (next.ended) setWish(was => was.playing && was === made.wish ? { ...was, playing: false } : was)
@@ -276,6 +277,7 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
             <p>{tx('光线按广义相对论逐条计算，引力和气体运动会改变光的方向、颜色和亮度。')}</p>
             <p>{tx('这是一个不自转的黑洞。自转会改变影子和盘的形状。')}</p>
             <p>{tx('内盘画得像纸一样薄，外缘有起伏。真实的气体分布可能厚得多。颜色和转速经过调整。')}</p>
+            {mode === 'ring' && <p>{tx('光路示意把盘看成薄片。实线是光路，虚线是直视方向。标记固定在盘上的一处，气体会流过这里。')}</p>}
             <p>{tx('背景来自银河照片。我们移除亮星，按星表逐颗画回去，再设定整片星空的位置和亮度。')}</p>
             <p>{tx('黑洞的质量取 M87 中心黑洞的估计值，约为太阳的 65 亿倍。速度以当地悬停的观察者为准。')}</p>
             <p>{tx('飞船长约 90 米，画面按比例放大了飞船。船身随吸积盘和星光实时变亮、变暗。')}</p>
@@ -364,7 +366,7 @@ function tell({ tx, en, wish, dials, news, sky, heading, bend, reveal, retry, pa
     const flat = heading === null ? dials.bend < .5 : heading === 0
     return {
       title: flat ? tx('原来是一张平盘') : tx('头顶的光从哪来？'),
-      text: flat ? tx('只把引力调小，光就渐渐走直，悬在头顶的弧线落回了盘的远端。') : tx('点亮弧上的任意一处，再把光拉直。它落在盘的哪一边？'),
+      text: flat ? tx('只把引力调小，光就渐渐走直，悬在头顶的弧线落回了盘的远端。') : tx('点一下头顶的弧光，再把光拉直。它落在盘的哪一边？'),
       action: <Action outline icon={flat ? ArrowUp : ArrowDown} onClick={() => bend(flat ? 1 : 0)}>{flat ? tx('让光弯回来') : tx('让光走直线')}</Action>,
     }
   }
