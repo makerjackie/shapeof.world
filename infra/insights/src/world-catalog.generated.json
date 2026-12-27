@@ -360,12 +360,6 @@
     "poster": "/assets/posters/thumb/brain-writing.webp"
   },
   {
-    "id": "car-teardown",
-    "title": "拆开一辆燃油汽车",
-    "titleEn": "Inside a gasoline car",
-    "poster": "/assets/posters/thumb/car-teardown.webp"
-  },
-  {
     "id": "cell-division",
     "title": "细胞怎么把自己分成两个？",
     "titleEn": "How does a cell split itself in two?",
@@ -424,6 +418,12 @@
     "title": "一座国际机场是如何运作的？",
     "titleEn": "How does an international airport work?",
     "poster": "/assets/posters/thumb/airport.webp"
+  },
+  {
+    "id": "car-teardown",
+    "title": "拆开一辆燃油汽车",
+    "titleEn": "Inside a gasoline car",
+    "poster": "/assets/posters/thumb/car-teardown.webp"
   },
   {
     "id": "city-cutaway",
