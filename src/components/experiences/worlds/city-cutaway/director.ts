@@ -80,6 +80,10 @@ export function observe(p:Guide,station:Watchpoint):Guide {
   if(!experiment(p.step))return p
   return {...p,gate:station==='metro',away:station!=='metro'&&station!==p.step,hold:undefined,detail:false}
 }
+export function canClear(p: Guide) {
+  return p.step === 'storm' && !!p.replay && !p.replay.changed && p.replay.second < STORM_SECONDS &&
+    watchpoint(p) === 'storm' && !p.detail
+}
 function target(p:Guide,cut:number,aspect:number):View {
   const step=watchpoint(p)
   if(step==='metro'&&experiment(p.step))return viewFor({...p,step,acted:true},cut)
@@ -211,7 +215,7 @@ export class Director {
     const shot=id==='street'?opening(this.age,heroX(this.distance),this.cut,reduced):target(p,this.cut,this.aspect)
     this.view=this.orbit??(transitioning && this.leg?travelling(this.from,shot,this.leg,this.travel):shot)
     const f:Frame={
-      stage:id,visit:p.visit,replay:!!p.replay,time:this.time,distance:this.distance,cut:this.cut,train:this.train,action:this.action,
+      stage:id,visit:p.visit,replay:p.replay?watchpoint(p):undefined,time:this.time,distance:this.distance,cut:this.cut,train:this.train,action:this.action,
       elapsed:this.elapsed,rain:this.rain,pump,gravity,slow,tide:this.tide,fill,blocked:this.blocked,rise:this.barrier,
       pond:weather?response.depthMm/1000:id==='return'?.003:.011,
       flow:weather?this.water.inletRate/catchment.inlet:id==='return'?.182:.572,

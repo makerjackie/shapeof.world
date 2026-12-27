@@ -15,7 +15,7 @@ import { isEdge } from './boundary/lens'
 import { terminalPoints } from './terminals/lens'
 import { envelopePoints } from './envelope/lens'
 import { select } from './selection'
-import { gardenAt, gardenRetention } from './garden-replay'
+import { gardenRetention } from './garden-replay'
 
 type Screen=[number,number]
 const NS='http://www.w3.org/2000/svg'
@@ -119,7 +119,7 @@ export function createIndicators(root:HTMLElement,j:Journey,rig:Rig,en:boolean){
     }
     if(j.trial){
       const half=size(label)/2
-      const min=portrait?half+6:width*(rig.room.x-rig.room.width/2)+half
+      const min=portrait?half+6:Math.max(width*.35,width*(rig.room.x-rig.room.width/2))+half
       hx=bound(hx,min,width-half-6)
       hy=bound(hy,height*(rig.room.y-rig.room.height/2)+14,height*(rig.room.y+rig.room.height/2)-14)
     }
@@ -224,15 +224,14 @@ export function createIndicators(root:HTMLElement,j:Journey,rig:Rig,en:boolean){
     const dx=small?63:113
     if(j.trial){
       const soil=j.trial.soil
-      const sample=gardenAt(soil,j.d.rain.duration)
       if(k==='storm'){
         by([-39,.12,44],t('车库入口','Ramp'),-dx*.88,15,blue,'ramp')
         by([15,0,20],t('园地留雨 ','Rain held ')+gardenRetention(soil)+'%',dx,-35,accent,'garden')
       }else if(k==='ramp'){
-        by([-40.75,.08,44.4],t('漫过坡顶 ','Over crest ')+sample.overLps.toFixed(1)+' L/s',-dx,29,blue)
-        by([-40.75,-4.32,14],t('去集水坑','See sump'),dx,-26,accent,'sump')
+        by([-40.75,.08,44.4],t('漫过坡顶 ','Over crest ')+(v.crestLps??0).toFixed(1)+' L/s',-dx,29,blue)
+        by([-40.75,-2.83,23.2],t('去集水坑','See sump'),dx,-26,accent,'sump')
       }else if(k==='sumpWide'){
-        by([-35,-5.82,9.6],sample.pumpLps.toFixed(0)+' L/s',dx,-34,blue)
+        by([-35,-5.82,9.6],(v.pumpLps??0).toFixed(0)+' L/s',dx,-34,blue)
         by([-39,-5.2,6.83],t('坡底 ','Ramp foot ')+(v.flood*1000).toFixed(1)+' mm',-dx*.8,25,accent,'ramp')
       }
     }else if(v.place==='sample')layerLabels(v)

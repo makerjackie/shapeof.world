@@ -43,11 +43,12 @@ vec2 turnBy(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c*p.x-s*
 /** Storm atlas. r: cover, g: cloud-top height / 18 km, b: rain bands, a: low deck inside the eye, cirrus outside. */
 export const weatherFragment = head + mapping + /* glsl */ `
 uniform sampler2D uStorm, uRelief;
+uniform vec2 uSources;
 uniform sampler3D uNoise;
 uniform float uWind;
 out vec4 outColor;
 vec3 look(vec2 p){ vec2 uv = clamp(p/1600.+.5, .002, .998); vec2 rv = p/889.+.5; vec2 e = abs(rv-.5);
-  float rel = textureLod(uRelief, clamp(rv,.002,.998), 0.).r-.5; rel *= 1.-smoothstep(.42,.495,max(e.x,e.y));
+  float rel = textureLod(uRelief, clamp(rv,.002,.998), 0.).r-.5; rel *= uSources.y*(1.-smoothstep(.42,.495,max(e.x,e.y)));
   return vec3(textureLod(uStorm, vec2(uv.x*.5, uv.y), 0.).r, textureLod(uStorm, vec2(uv.x*.5+.5, uv.y), 0.).r, rel); }
 void main(){
   vec2 p = placeFor(vUv); float r = length(p);
@@ -62,6 +63,15 @@ void main(){
   float warp = (textureLod(uNoise, vec3(p/330., .12), 0.).a-.5)*3.4;
   float arms = .5+.5*cos(3.*(angle + 3.5*lr) + warp);
   float arms2 = .5+.5*cos(5.*(angle + 3.1*lr) - warp*1.6 + 1.3);
+  // A complete provisional atlas while the satellite data are in transit.
+  // The same 3D density, flow, shadows and thinning then apply to either.
+  if(uSources.x<.5){
+    float core = 1.-smoothstep(42.,210.,r);
+    float lanes = smoothstep(.34,1.16,.7*arms+.3*arms2+.48*lump+.25*fine-.27);
+    float edge = 1.-smoothstep(180.,570.,r);
+    m = vec3(mix(.13+.82*lanes,.94,core)*edge,
+             (.36+.36*core+.18*lanes+.12*(fine-.5))*edge,0.);
+  }
   // A weak storm loses its solid shield: lone thunderstorm clusters, then only wisps.
   float arcs = (max(arms,arms2*.8)-.62)*(.02+.28*organised)*(1.-smoothstep(380.,560.,r));
   float ragged = smoothstep(.40,.74,lump*.72 + fine*.34 + whole*.55

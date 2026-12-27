@@ -109,7 +109,11 @@ export function journeyAt(stop: Stop, current: ShareState | null, incoming: Inco
     const initial: ShareState = to === 'eye' ? { mode: 'wind', r: 10 }
       : to === 'city' ? { step: 'storm', t: current.t }
         : { step: 'storm', t: current.t, spot: 'ramp', hold: 1 }
-    return { to, packed: encodeShareState({ ...(saved[to] ? {} : initial), ...visit(to) }) }
+    const previous = saved[to]?.t
+    const time = typeof previous === 'number' && previous !== current.t
+      ? [Math.floor(previous / 60), previous % 60].map(n => String(n).padStart(2, '0')).join(':')
+      : undefined
+    return { to, time, packed: encodeShareState({ ...(saved[to] ? {} : initial), ...visit(to) }) }
   })
   return { state, links }
 }

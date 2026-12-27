@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { rainAt, STORM_SECONDS } from '~/lib/storm-to-garage/rain'
-import { compareAtCursor, Director, observe, seekStorm, start, timed, visitStep } from './director'
+import { canClear, compareAtCursor, Director, observe, seekStorm, start, timed, visitStep } from './director'
 import { advance, catchment as c, depth, initialDrainage, poolVolume, pumpPower, rainRate } from './model'
 import { compareStorm, measurement, timeLabel } from './replay'
 import { describe as snapshot, restore } from './share'
+import { pausedFinding } from './story'
 
 describe('one storm, two runs', () => {
   it('conserves each store at every second, including overflow, with one 28.2 mm hyetograph', () => {
@@ -74,6 +75,30 @@ describe('one storm, two runs', () => {
 })
 
 describe('storm transport and bookmarks', () => {
+  it('uses the measured flow change, first pump reading and water difference in the paused caption', () => {
+    const tx = <T,>(text: T) => text
+    const initial = compareStorm('storm', 89, 90)
+    const caption = (second: number) => pausedFinding({ ...initial, second }, false, tx)
+    expect(caption(89)).toContain('01:30')
+    expect(caption(90)).toContain('156')
+    const when = timeLabel(initial.changed!.find(row => row.pumping)!.time)
+    expect(caption(186)).toContain(when)
+    expect(caption(186)).toContain('51 mm')
+    const tide = compareStorm('tide', 480, 90, 245)
+    expect(pausedFinding(tide, true, tx)).toContain('70 mm')
+    expect(pausedFinding(tide, true, tx)).toContain('重力')
+    expect(pausedFinding(compareStorm('storm'), false, tx)).toBeUndefined()
+  })
+
+  it('lets the visible leaf pile trigger the first clearance, leaving later taps for inspection', () => {
+    const p = restore({ step: 'storm', t: '120' })
+    expect(canClear(p)).toBe(true)
+    expect(canClear(observe(p, 'tide'))).toBe(false)
+    expect(canClear({ ...p, detail: true })).toBe(false)
+    expect(canClear(seekStorm(p, STORM_SECONDS))).toBe(false)
+    expect(canClear(compareAtCursor(compareAtCursor(p)))).toBe(false)
+  })
+
   it('keeps the same recorded water through a watchpoint, chapter change and return', () => {
     const first = restore({ step: 'storm' })
     expect(first.running).toBe(true)

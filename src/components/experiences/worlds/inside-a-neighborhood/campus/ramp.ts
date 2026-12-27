@@ -3,6 +3,7 @@ import { bake, box, group, mat, mesh, pipe, rod, type Ink } from '../kit'
 import { B1,hub,type Frame,type P } from '../plan'
 import { arrow, chalk, glow, honey, ink, limit, plate, sea, steel, stencil, surface, type Holder } from './drawing'
 import { carPose, ramps, rampY, run } from './drive'
+import { crestSheet } from './crest-sheet'
 
 type Ramp = (typeof ramps)[number]
 const road=0x666f73, sand=0xd8ccb7
@@ -224,6 +225,7 @@ export function rampsAndPit(base:Holder,surfaceRoot:Holder) {
   for(const r of ramps)retaining(walls,r,light)
   const gate=entrance(surfaceRoot)
   const sump=pumpWell(walls,details,state)
+  let crest:ReturnType<typeof crestSheet>|undefined
   const slick=mat(0x7899ae,.145,.16,{transparent:true,opacity:.42,depthWrite:false})
   const water=mat(0x4d9fae,.127,.29,{transparent:true,opacity:.56,depthWrite:false})
   for(let i=0;i<run;i++)slab(wet,ramps[0],i,i+1,0,6.891,.017,.007,slick,'sump')
@@ -263,6 +265,8 @@ export function rampsAndPit(base:Holder,surfaceRoot:Holder) {
       }
       streams.instanceMatrix.needsUpdate=true
     }
+    if(v.crestLps)crest??=crestSheet(details)
+    crest?.(v)
     sump(v)
     gate(v)
   }

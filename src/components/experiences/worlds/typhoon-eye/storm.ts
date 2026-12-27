@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, Camera, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter,
   NoColorSpace, RawShaderMaterial, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, Vector2, Vector3, Vector4,
-  WebGL3DRenderTarget, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer,
+  WebGL3DRenderTarget, WebGLRenderTarget, type IUniform, type PerspectiveCamera, Texture, type WebGLRenderer,
 } from 'three'
 import { Ocean } from './ocean'
 import { vortexPhase } from './vortex'
@@ -48,6 +48,11 @@ export type StormLook = {
   speed: number
 }
 
+const maps = { storm: 'uStorm', relief: 'uRelief', near: 'uCoast', land: 'uLand', wide: 'uWide' } as const
+type MapName = keyof typeof maps
+const coreMaps = ['storm', 'relief'] as const
+const allMaps = Object.keys(maps) as MapName[]
+
 const noiseSize = 128
 const triangle = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
 /** Draws the storm, sea and sky in full-screen passes. One per canvas. */
@@ -66,6 +71,9 @@ export class StormRenderer {
   private frame = 0
   private clock = 0
   private weatherWind = -1
+  private downloads = new AbortController()
+  private nextTry = new Map<MapName, number>()
+  revision = 0
   private gpu: WebGL2RenderingContext
   private pending: WebGLSync[] = []
   private deferredTime = 0
@@ -84,21 +92,13 @@ export class StormRenderer {
   /** Called when fewer cloud pixels were not enough. */
   onSlow: (() => void) | null = null
 
-  constructor(private gl: WebGLRenderer, textures: { storm: Texture; relief: Texture; land: Texture; near: Texture; wide: Texture }, private light: boolean) {
+  constructor(private gl: WebGLRenderer, private light: boolean) {
     this.gpu = gl.getContext() as WebGL2RenderingContext
     this.budget = light ? 500_000 : 1_300_000
     this.steps = light ? 88 : 128
-    for (const texture of Object.values(textures)) {
-      texture.flipY = false
-      texture.colorSpace = NoColorSpace
-      texture.anisotropy = 8
-      texture.minFilter = texture === textures.storm ? LinearFilter : LinearMipmapLinearFilter
-      texture.generateMipmaps = texture !== textures.storm
-      texture.needsUpdate = true
-    }
     const u = (value: unknown): IUniform => ({ value })
     this.uniforms = {
-      uSlice: u(0), uStorm: u(textures.storm), uRelief: u(textures.relief), uFlow: u(new Vector4()), uFlowStep: u(0), uRise: u(0), uWallTurn: u(0), uSlot: { value: new Vector2() }, uFull: u(new Vector2()), uLand: u(textures.land), uCoast: u(textures.near), uWide: u(textures.wide),
+      uSlice: u(0), uSources: u(new Vector2()), uStorm: u(null), uRelief: u(null), uFlow: u(new Vector4()), uFlowStep: u(0), uRise: u(0), uWallTurn: u(0), uSlot: { value: new Vector2() }, uFull: u(new Vector2()), uLand: u(null), uCoast: u(null), uWide: u(null),
       uNoise: u(null), uWeather: u(null), uClouds: u(null), uNow: u(null), uDepth: u(null), uBefore: u(null),
       uTime: u(0), uFrame: u(0), uWind: u(75), uEye: u(1), uWall: u(9.5), uTall: u(1), uCut: u(1e5), uTint: u(0), uAir: u(1), uHaze: u(1), uWarm: u(0.012), uCirrus: u(0),
       uSun: u(new Vector3(0, 1, 0)), uSunPower: u(3), uLight: u(1), uSurface: u(null), uNear: u(0), uGlass: u(0), uMist: u(0), uSpray: u(0), uGrain: u(0.001), uGoing: u(new Vector3(0, 0, 1)), uGlow: u(0), uSea: u(29), uSeaShow: u(0), uFlash: u(new Vector4()),
@@ -121,6 +121,47 @@ export class StormRenderer {
     this.bakeNoise()
     this.uniforms.uNoise.value = cube
     this.uniforms.uWeather.value = this.weather.texture
+  }
+
+  /** The satellite field is one dated observation. Until it arrives we
+   * generate the atlas procedurally and label it as an illustration. */
+  get observed() { return Boolean(this.uniforms.uStorm.value) }
+
+  requestMaps(wide: boolean) {
+    const now = performance.now()
+    for (const name of wide ? allMaps : coreMaps) {
+      if ((this.nextTry.get(name) ?? 0) > now) continue
+      this.nextTry.set(name, Infinity)
+      void this.loadMap(name)
+    }
+  }
+
+  private async loadMap(name: MapName) {
+    const { signal } = this.downloads
+    try {
+      const response = await fetch(`/assets/typhoon-eye/v1/${name}.webp`, { signal })
+      if (!response.ok) throw new Error(String(response.status))
+      const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
+      if (signal.aborted) return image.close()
+      const texture = new Texture(image as unknown as HTMLImageElement)
+      texture.flipY = false
+      texture.colorSpace = NoColorSpace
+      texture.anisotropy = 8
+      texture.minFilter = name === 'storm' ? LinearFilter : LinearMipmapLinearFilter
+      texture.generateMipmaps = name !== 'storm'
+      texture.needsUpdate = true
+      try { this.gl.initTexture(texture) } finally { image.close() }
+      this.uniforms[maps[name]].value = texture
+      if (name === 'storm' || name === 'relief') {
+        this.uniforms.uSources.value[name === 'storm' ? 'x' : 'y'] = 1
+        this.weatherWind = -1
+        this.forget()
+      }
+      this.revision++
+    } catch {
+      // The other layers, the probe and the flight keep working offline.
+      if (!signal.aborted) this.nextTry.set(name, performance.now() + 12_000)
+    }
   }
 
   private bakeNoise() {
@@ -277,7 +318,8 @@ export class StormRenderer {
     for (const fence of this.pending) this.gpu.deleteSync(fence)
     this.pending.length = 0
     this.ocean?.dispose()
-    for (const name of ['uLand', 'uCoast', 'uWide', 'uStorm', 'uRelief']) this.uniforms[name].value.dispose()
+    this.downloads.abort()
+    for (const key of Object.values(maps)) this.uniforms[key].value?.dispose()
     Object.values(this.passes).forEach(material => material.dispose())
     ;[this.noise, this.weather, this.clouds, this.picture, ...this.history].forEach(target => target.dispose())
   }

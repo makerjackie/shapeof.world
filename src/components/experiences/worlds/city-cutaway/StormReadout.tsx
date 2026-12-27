@@ -52,7 +52,7 @@ export function StormReadout({ replay, tide, acted, rain, seek, children }: Prop
   ] as const
 
   return <Readout className="city-meter city-comparison">
-    <figure className="city-lines">
+    <figure className="city-lines" data-selected={acted ? "b" : "a"}>
       <svg viewBox="-4 -4 308 68" preserveAspectRatio="none" role="img"
         aria-label={tx('路面水深随时间变化，浅色段是后续推演。')}
         onPointerDown={e => {
@@ -68,8 +68,8 @@ export function StormReadout({ replay, tide, acted, rain, seek, children }: Prop
         <g opacity=".45">{lines}</g>
         <g clipPath={'url(#' + id + ')'}>{lines}</g>
         <path d={'M' + cursor + ' 0v60'} stroke="#fff" />
-        <circle className="city-base" cx={cursor} cy={y(a)} r={acted ? 2.8 : 4} />
-        {b && <circle className="city-test" cx={cursor} cy={y(b)} r={acted ? 4 : 2.8} />}
+        {b && <circle className={acted ? 'city-base' : 'city-test'} cx={cursor} cy={y(acted ? a : b)} r="2.8" />}
+        <circle className={acted ? 'city-test' : 'city-base'} cx={cursor} cy={y(acted && b ? b : a)} r="4" />
       </svg>
       <figcaption>
         <span>00:00</span>

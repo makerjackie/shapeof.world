@@ -72,6 +72,9 @@ export class Journey {
   liftBaseline=0
   stormTour=-1
   trial?: GarageTrial
+  private lastTrial?: GarageTrial & {t:number}
+  private freeStorm?: Pick<Journey, 'o'|'d'|'focus'|'location'|'shown'|'paused'|'stormTour'|'time'|'elapsed'|
+    'night'|'speed'|'mask'|'glass'|'cut'|'cutAxis'|'xrayOverride'|'detached'|'pose'>
   homeUnfold=false
   sound=false
   paused=false
@@ -216,7 +219,10 @@ export class Journey {
     const held=linked?{bathL:this.d.bathL,hot:this.d.hot,used:this.d.used,waste:this.d.waste}:undefined
     const furniture=(linked||id==='weight'&&this.step==='foundation')?this.o.furniture:0
     const floor=linked?this.o.floor:12
+    if(this.trial)this.lastTrial={...this.trial,t:this.d.rain.duration}
+    if(id==='home')this.lastTrial=undefined
     this.trial=undefined
+    this.freeStorm=undefined
     this.step=id
     this.o=options()
     this.d=dynamics()
@@ -405,10 +411,20 @@ export class Journey {
   // surface or camera freezes both runs on exactly the displayed second.
   setTrial({t, soil, spot, hold = true}: Partial<GarageTrial & {t:number; hold:boolean}> = {}) {
     const old = this.trial
-    if (!old) this.enter('storm')
-    const view = spot ?? old?.spot ?? 'ramp'
-    const second = trialSecond(t ?? (old ? this.d.rain.duration : 480))
-    this.trial = {soil:soil ?? old?.soil ?? 0, spot:view}
+    if (!old) {
+      // enter() allocates fresh options and reservoirs. Keep the free
+      // experiment intact so the return button does not throw it away.
+      const {o,d,focus,location,shown,paused,stormTour,time,elapsed,night,speed,mask,glass,cut,cutAxis,xrayOverride,detached,pose}=this
+      const previous=this.step==='storm'&&!this.saved
+        ? {o,d,focus,location,shown,paused,stormTour,time,elapsed,night,speed,mask,glass,cut,cutAxis,xrayOverride,detached,pose}
+        : undefined
+      this.enter('storm')
+      this.freeStorm=previous
+    }
+    const saved = old ?? this.lastTrial
+    const view = spot ?? saved?.spot ?? 'ramp'
+    const second = trialSecond(t ?? (old ? this.d.rain.duration : this.lastTrial?.t ?? 480))
+    this.trial = {soil:soil ?? saved?.soil ?? 0, spot:view}
     this.shown = true
     this.paused = hold || second === STORM_SECONDS
     this.elapsed = this.time = second / trialSpeed
@@ -418,6 +434,16 @@ export class Journey {
       this.focus = view === 'site' ? 'storm' : view === 'sump' ? 'sumpWide' : 'ramp'
       this.changeView()
     } else this.touch()
+  }
+  leaveTrial() {
+    if (!this.trial) return
+    const previous=this.freeStorm
+    this.enter('storm')
+    if (!previous) return
+    Object.assign(this,previous)
+    this.restorePose=previous.detached?previous.pose:undefined
+    this.read()
+    this.touch()
   }
   private sampleTrial() {
     if (!this.trial) return
@@ -708,7 +734,7 @@ export class Journey {
       ...lift,homeDoor:event?.homeDoor??(focus==='hall'?1:0),drive:this.drive,camera,target,distance,mobile,paused:this.paused,
       grid:e.feed.grid,emergency:e.feed.emergency,battery:d.battery/BATTERY_SECONDS,backup:e.feed.backup,pump:e.feed.pump,fan:e.feed.fan,powered:e.powered,
       evs:e.feed.charge?o.evs:0,rain,wet:bound(rain/90+streetDepth(s)/50),street:streetDepth(s)/1000,sump:s.sump/SUMP_L,
-      rampLps:trial?.rampLps,pumpLps:trial?.pumpLps,
+      crestLps:trial?.overLps,rampLps:trial?.rampLps,pumpLps:trial?.pumpLps,
       pumping:trial?trial.pumpLps>0:s.pumpOn&&o.pumps>0&&e.feed.drainPower,drainPower:e.feed.drainPower,flood:bayDepth(s)/1000,
       pressure:w.pressure,flows:w.flows,flushL:d.flush,bathL:d.bathL,drainLps:w.bathDrain,clog:o.clog,seal:d.seal,
       phone:o.probe?'custom':o.phone,phoneAt:o.probe,router:o.router,network:this.net.connected,wifi:this.net.wifi?this.net.rf.dbm:-110,

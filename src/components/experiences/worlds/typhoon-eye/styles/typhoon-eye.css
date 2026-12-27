@@ -108,7 +108,8 @@
 .typhoon-probe[data-peak] span { color: #261a0c; background: #ffdba5; }
 .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-actions { column-gap: 15px; }
 .wk .typhoon-gauge .wk-kicker { letter-spacing: .035em; line-height: 1.4; }
-.wk .typhoon-gauge .typhoon-facts { flex-basis: 100%; }
+.wk .typhoon-gauge .typhoon-facts, .wk:has(.typhoon-canvas) .wk-actions:has(.storm-journey) .typhoon-facts { flex-basis: 100%; }
+.wk .typhoon-gauge .typhoon-profile { margin-right: max(0px, 100% - 216px); }
 .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-action.is-outline { gap: 7px; padding: 0 15px; font-size: 14px; }
 @container (max-width: 1000px) or (max-height: 660px) {
   .wk:has(.typhoon-canvas) .wk-title:has(.typhoon-facts) .wk-actions { gap: 7px 12px; }

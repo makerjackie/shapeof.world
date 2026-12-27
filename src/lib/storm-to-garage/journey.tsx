@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 
-import { useIncomingShareState } from '~/components/experiences/useShareableState'
+import { ShareStateContext, useIncomingShareState } from '~/components/experiences/useShareableState'
 import { useI18n } from '~/i18n'
 import { encodeShareState, SHARE_STATE_PARAM, withShareState, type ShareState } from '~/lib/share-state'
 import { parseWorldPath } from '~/lib/world-urls'
@@ -18,19 +18,29 @@ export function useStormEntry(stop: Stop) {
 // experiment in this history entry for reload or browser Back. Do not push
 // a new page on every tick, or replace the URL of an unrelated route.
 function useCheckpoint(stop: Stop, packed: string) {
+  const published = useContext(ShareStateContext)
   const latest = useRef(packed)
+  const wasActive = useRef(false)
   latest.current = packed
-  const save = () => {
-    if (!latest.current || parseWorldPath(location.pathname)?.worldId !== worlds[stop]) return
-    if (new URLSearchParams(location.search).get(SHARE_STATE_PARAM) === latest.current) return
+  const write = useCallback((value: string) => {
+    if (parseWorldPath(location.pathname)?.worldId !== worlds[stop]) return
+    if (new URLSearchParams(location.search).get(SHARE_STATE_PARAM) === value) return
     try {
-      history.replaceState(history.state, '', withShareState(location.href, latest.current))
+      history.replaceState(history.state, '', withShareState(location.href, value))
     } catch { /* A sandbox can restrict History. Links still carry the experiment. */ }
-  }
+  }, [stop])
+  const save = useCallback(() => { if (latest.current) write(latest.current) }, [write])
 
   const enabled = !!packed
   useEffect(() => {
-    if (!enabled) return
+    // The normal tour publishes its own snapshot later in the same render.
+    // On exit, remove the stale experiment once. Leave ordinary visits alone.
+    if (!enabled) {
+      if (wasActive.current) write(published?.current.packed ?? '')
+      wasActive.current = false
+      return
+    }
+    wasActive.current = true
     const hide = () => { if (document.hidden) save() }
     window.addEventListener('pagehide', save)
     document.addEventListener('visibilitychange', hide)
@@ -38,12 +48,12 @@ function useCheckpoint(stop: Stop, packed: string) {
       window.removeEventListener('pagehide', save)
       document.removeEventListener('visibilitychange', hide)
     }
-  }, [stop, enabled])
+  }, [enabled, published, save, write])
   useEffect(() => {
     if (!packed) return
     const timer = window.setTimeout(save, 160)
     return () => window.clearTimeout(timer)
-  }, [stop, packed])
+  }, [packed, save])
   return save
 }
 
@@ -57,17 +67,18 @@ export function useStormJourney(stop: Stop, current: ShareState | null) {
   const zh = locale === 'zh'
   const qa = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa') === '1'
   const labels = zh
-    ? { city: '回街道', garage: stop === 'city' ? '去车库' : '回车库', eye: '去测风' }
+    ? { city: '回街道', garage: stop === 'city' && !incoming.yard ? '去车库' : '回车库', eye: '去测风' }
     : { city: 'Street', garage: 'Garage', eye: 'Find the wind' }
 
   const links = (
     <nav className="storm-journey" data-experience-overlay="true" aria-label={zh ? '追踪这场雨' : 'Follow the storm'}>
-      {journey.links.map(({ to, packed }) => {
+      {journey.links.map(({ to, packed, time }) => {
         const back = to === 'city' || stop === 'eye'
         return (
           <a key={to} href={stopHref(to, locale, packed, qa)} onClick={save}>
             {back && <ArrowLeft aria-hidden="true" />}
             {labels[to]}
+            {time && <time>{time}</time>}
             {!back && <ArrowRight aria-hidden="true" />}
           </a>
         )

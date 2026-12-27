@@ -5,6 +5,7 @@
 import { createRequire } from 'node:module'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { worldPath } from '../../../../../lib/world-urls.ts'
 import { strict as assert } from 'node:assert'
 
 const { chromium } = createRequire(resolve('package.json'))('playwright')
@@ -38,8 +39,8 @@ try {
   page.on('response', response => {
     if (response.status() >= 400 && response.url().includes('/assets/typhoon-eye/')) errors.push(response.status() + ' ' + response.url())
   })
-  await page.goto(origin + '/zh/typhoon-eye?s=mode:look,close:1&qa=1', { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => window.__typhoon?.kit.storm?.frame > 8, null, { timeout: 90_000 })
+  await page.goto(origin + worldPath('typhoon-eye', 'zh') + '?s=mode:look,close:1&qa=1', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => window.__typhoon?.kit.storm?.frame > 8 && window.__typhoon.kit.storm.observed !== false && !window.__typhoon.kit.stage.changing, null, { timeout: 90_000 })
   await page.screenshot({ path: resolve(out, 'opening.png') })
 
   // Hold the camera still. Reuse the compiled scene's texture bindings, not a

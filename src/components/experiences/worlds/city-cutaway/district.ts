@@ -18,7 +18,7 @@ import { smooth } from './model'
 export type Frame = {
   time:number; train:number; distance:number; cut:number; stage:StepId; visit:number
   action:number; elapsed:number; rise:number; pump:number; gravity:number; flow:number; fill:number
-  tide:number; rain:number; pond:number; slow:number; blocked:number; inletPhase:number; replay:boolean
+  tide:number; rain:number; pond:number; slow:number; blocked:number; inletPhase:number; replay?:StepId
 }
 
 export function district(canvas:HTMLCanvasElement, mobile:boolean) {

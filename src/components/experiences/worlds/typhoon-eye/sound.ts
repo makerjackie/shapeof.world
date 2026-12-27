@@ -21,7 +21,7 @@ export function probeSound(radius: number) {
     high: 0.08, band: 0.5 * flow, wall: 0.9 * flow ** 3, rain: 0.54 * flow ** 2,
     sea: 0.1 + 0.27 * flow, eye: 0.24 * heart,
   }
-  return { levels, muffle: 0.7 * heart }
+  return { levels, muffle: 0.7 * heart, flow }
 }
 
 type Layer = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode; next: number; playing: AudioBufferSourceNode[] }
@@ -33,6 +33,8 @@ export class StormSound {
   private buffers = new Map<string, AudioBuffer>()
   private wanted = new Set<string>()
   private retries = new Map<string, number>()
+  private wind: { gain: GainNode; filter: BiquadFilterNode; source: AudioBufferSourceNode } | null = null
+  private quietUntil = 0
   private strikes = new Map<AudioBufferSourceNode, GainNode>()
   private abort = new AbortController()
   private closed = false
@@ -67,6 +69,7 @@ export class StormSound {
     this.on = on
     if (!on) {
       this.cancelShots()
+      this.stopWind(0.09)
       // The master dies away first. Reserve the same short gap on resume
       // so a quick mute / unmute cannot leave two old loops under a new one.
       const end = (this.context?.currentTime ?? 0) + 0.09
@@ -77,6 +80,43 @@ export class StormSound {
       }
     }
     if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.76 : 0, this.context.currentTime, on ? 0.18 : 0.03)
+  }
+
+  /** On a slow link the first sweep must be audible. Filter a short loop
+   * of noise on-device, then let the weather recordings take over. */
+  private startWind(flow: number) {
+    const context = this.context
+    if (!context || !this.master) return
+    const now = context.currentTime
+    if (!this.wind) {
+      const noise = context.createBuffer(1, 2 * context.sampleRate, context.sampleRate)
+      const data = noise.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain()
+      source.buffer = noise; source.loop = true
+      gain.gain.value = 0
+      filter.type = 'lowpass'; filter.frequency.value = 180
+      source.connect(filter).connect(gain).connect(this.master)
+      source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect() }
+      source.start(Math.max(now, this.quietUntil))
+      this.wind = { source, filter, gain }
+    }
+    this.wind.gain.gain.setTargetAtTime(0.04 + 0.33 * flow, now, 0.07)
+    this.wind.filter.frequency.setTargetAtTime(180 + 910 * flow ** 2, now, 0.09)
+  }
+
+  private stopWind(seconds: number) {
+    if (!this.wind || !this.context) return
+    const now = this.context.currentTime
+    if (seconds) this.wind.gain.gain.setTargetAtTime(0, now, seconds / 4)
+    this.quietUntil = now + seconds
+    this.wind.source.stop(this.quietUntil)
+    this.wind = null
+  }
+
+  probe(radius: number, angle: number) {
+    const { levels, muffle, flow } = probeSound(radius)
+    this.update(levels, muffle, -Math.cos(angle), flow)
   }
 
   /** A thunderclap must not follow someone to another view or a new point in time. */
@@ -108,9 +148,12 @@ export class StormSound {
    * Called every frame. levels are 0..1. muffle 0..1 puts the storm behind a wall of cloud;
    * side -1..1 is where its roar comes from.
    */
-  update(levels: Levels, muffle: number, side: number) {
+  update(levels: Levels, muffle: number, side: number, windRatio?: number) {
     const context = this.context
     if (!context || !this.on || context.state !== 'running') return
+    const missingWind = !this.buffers.has('wall') || !this.buffers.has('band')
+    if (windRatio !== undefined && missingWind) this.startWind(windRatio)
+    else this.stopWind(missingWind ? 0.09 : 0.8)
     const now = context.currentTime
     for (const [name, layer] of this.layers) {
       const level = levels[name]
@@ -151,13 +194,14 @@ export class StormSound {
 
   /** For checks: what is loaded and playing. */
   get report() {
-    return { state: this.context?.state ?? 'none', on: this.on, strikes: this.strikes.size, loaded: [...this.buffers.keys()], levels: Object.fromEntries([...this.layers].map(([name, layer]) => [name, +layer.gain.gain.value.toFixed(3)])), playing: [...this.layers].filter(([, layer]) => layer.playing.length).map(([name]) => name) }
+    return { state: this.context?.state ?? 'none', on: this.on, preview: Boolean(this.wind), strikes: this.strikes.size, loaded: [...this.buffers.keys()], levels: Object.fromEntries([...this.layers].map(([name, layer]) => [name, +layer.gain.gain.value.toFixed(3)])), playing: [...this.layers].filter(([, layer]) => layer.playing.length).map(([name]) => name) }
   }
 
   dispose() {
     this.closed = true
     this.on = false
     this.abort.abort()
+    this.stopWind(0)
     this.cancelShots()
     if (this.context) void this.context.close().catch(() => {})
     this.context = null; this.master = null

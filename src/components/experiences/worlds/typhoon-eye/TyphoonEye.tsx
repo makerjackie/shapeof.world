@@ -51,6 +51,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const arrived = useArrivedFromShare()
   const calm = useWorldReducedMotion()
   const [mode, setMode] = useState<ModeId>(() => readOption(incoming, 'mode', modes, 'look'))
+  const [observed, setObserved] = useState(false)
   const [sky, setSky] = useState(() => mode === 'fly' && readBoolean(incoming, 'up', false))
   const [close, setClose] = useState(() => readNumber(incoming, 'close', 0, { min: 0, max: 1 }) === 1)
   const [at, setAt] = useState(() => readNumber(incoming, 'at', 0, { min: 0, max: 1 }))
@@ -94,7 +95,11 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     const player = sound.current!
     const sync = () => {
       if (silence || document.hidden) player.setOn(false)
-      else if (unlocked.current) { player.start(); player.prepare(mode === 'fly') }
+      else if (unlocked.current) {
+        player.start()
+        player.prepare(mode === 'fly')
+        if (mode === 'wind') player.probe(live.current.probe.radius, live.current.probe.angle)
+      }
     }
     const wake = () => { unlocked.current = true; sync() }
     sync()
@@ -250,10 +255,10 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="typhoon-eye" label={tx('飞进台风眼')} controls={controls}>
-      <Scene mode={mode} live={live} view={view} sound={sound} onTick={onTick} />
+      <Scene mode={mode} live={live} view={view} sound={sound} onAtlas={setObserved} onTick={onTick} />
 
       {mode === 'look' && !close && (
-        <WorldTitle opening kicker={tx('台风鲇鱼 · 2010 年 10 月 17 日')} title={tx('飞进台风眼')} text={tx('从太空俯冲到海面，穿过风最强的那圈云，抬头看看风眼里的天空。')}>
+        <WorldTitle opening kicker={observed ? tx('台风鲇鱼 · 2010 年 10 月 17 日') : tx('台风鲇鱼 · 示意云层')} title={tx('飞进台风眼')} text={tx('从太空俯冲到海面，穿过风最强的那圈云，抬头看看风眼里的天空。')}>
           <Action outline icon={AirplaneTilt} onClick={() => enter('fly')}>{tx('飞进去')}</Action>
           {trail.links}
         </WorldTitle>
@@ -290,7 +295,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       {mode === 'wind' && (
         <>
           <WindProbe probe={probe} unit={tx('米/秒')} onMove={measure} />
-          <WorldTitle key={now} className="typhoon-gauge" kicker={tx('鲇鱼 · 卫星云图与模拟风场')}
+          <WorldTitle key={now} className="typhoon-gauge" kicker={observed ? tx('鲇鱼 · 卫星云图与模拟风场') : tx('鲇鱼 · 示意云层与模拟风场')}
             title={<span aria-live="polite">{tx(probeTitle)}</span>} text={tx(probeText)}>
             <Facts items={[
               [tx('模拟风速'), Math.round(windAt(probe.radius)), tx('米/秒')],

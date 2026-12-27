@@ -9,6 +9,8 @@ function audioFixture() {
   const document = { hidden: false }
   class FakeContext {
     currentTime = 2
+    sampleRate = 8000
+    createBuffer(_channels: number, size: number) { return { getChannelData: () => new Float32Array(size) } }
     state = 'running'
     close = close
     createGain() { return { ...node(), gain: control() } }
@@ -64,6 +66,27 @@ describe('storm sound', () => {
     expect(probeSound(14).levels.wall).toBeCloseTo(0.9)
     expect(probeSound(14).muffle).toBe(0)
     expect(probeSound(0).muffle).toBeGreaterThan(0.5)
+  })
+
+  it('uses just one local wind loop while the clips load, even through a rapid mute', async () => {
+    const { start, stop } = audioFixture()
+    const sound = new StormSound()
+    sound.probe(14, 0)
+    expect(start).not.toHaveBeenCalled()
+    sound.start(); sound.prepare(false)
+    sound.probe(10, 0); sound.probe(14, 0)
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(sound.report.preview).toBe(true)
+    sound.setOn(false)
+    expect(stop).toHaveBeenCalledTimes(1)
+    sound.start(); sound.probe(14, 0)
+    expect(start.mock.calls[1][0]).toBeGreaterThanOrEqual(stop.mock.calls[0][0])
+    await vi.waitFor(() => expect(sound.report.loaded).toHaveLength(6))
+    sound.probe(14, 0); sound.probe(0, 0)
+    expect(stop).toHaveBeenCalledTimes(2)
+    expect(sound.report.preview).toBe(false)
+    expect(sound.report.playing).toContain('wall')
+    sound.dispose()
   })
 
   it('defers thunder until flight and cancels old loops on a rapid mute or a visibility change', async () => {

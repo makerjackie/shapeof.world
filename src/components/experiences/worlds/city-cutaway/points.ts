@@ -1,5 +1,5 @@
 import { Vector3, type PerspectiveCamera } from 'three'
-import { actionReached, watchpoint, type Guide } from './director'
+import { actionReached, canClear, watchpoint, type Guide } from './director'
 import type { StepId } from './story'
 import type { XYZ } from './workshop'
 
@@ -45,6 +45,7 @@ export function pointsFor(p:Guide):Point[]{
   if(step==='metro'&&(p.acted||p.gate))return [[p.step,gate[1],gate[2]]]
   if(step==='tide' && (p.away||!actionReached(p)))return [[p.step,'泵站排水管',[62.175,-1.23,5.77]]]
   const selected=part[step]
+  if(selected && canClear(p))return [[p.step,'清理雨水口',selected[2]]]
   return selected?[[p.step,selected[1],selected[2]]]:[]
 }
 

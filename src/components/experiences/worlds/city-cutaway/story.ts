@@ -1,3 +1,7 @@
+import type { ExperienceTextTranslator } from '~/i18n/experience'
+import { responses } from './model'
+import { timeLabel, type Replay } from './replay'
+
 export const steps = [
   {
     id: 'street', chapter: 'street',
@@ -168,3 +172,39 @@ export type Chapter = (typeof steps)[number]['chapter']
 export type Stop = { id: StepId; chapter: Chapter; title: string; description: string; kicker: string; note: string; action?: string; after?: string; undo?: string }
 export const ids = steps.map(s => s.id)
 export const story = Object.fromEntries(steps.map(s => [s.id, s])) as Record<StepId, Stop>
+
+/** Use measured differences in the paused caption. Before the event, the
+ * two traces legitimately coincide. Pump timing is the first 1 s reading. */
+export function pausedFinding(replay: Replay, tide: boolean, tx: ExperienceTextTranslator) {
+  const { second, baseline, changed } = replay
+  const mark = tide ? replay.lowAt : replay.clearAt
+  if (!changed || mark === undefined) return
+  if (second < mark) {
+    return tx(tide ? 'B 组在 {time} 退潮，此前两组相同。' : 'B 组在 {time} 清障，此前两组相同。')
+      .replace('{time}', timeLabel(mark))
+  }
+  const a = baseline[second], b = changed[second]
+  const extra = tide ? b.outletRate - a.outletRate : b.inletRate - a.inletRate
+  if (second === mark && extra > 0) {
+    return tx(tide ? '水深没变，B 组每秒多排 {flow} 升水。' : '水深没变，B 组入口每秒多收 {flow} 升水。')
+      .replace('{flow}', String(Math.round(extra * 1000)))
+  }
+  const shallower = responses(a).depthMm - responses(b).depthMm
+  if (shallower <= 0) {
+    if (responses(a).spill && responses(b).spill) return tx('两组都漫过了路缘，水深上限为 190 mm。')
+    return tx('水深暂时一样，看看集水池里差了多少水。')
+  }
+  if (tide) {
+    return tx(b.pumpRate > 0 ? '低潮组浅 {depth} mm，泵还在抽水。' : '低潮组浅 {depth} mm，此刻只靠重力排水。')
+      .replace('{depth}', String(shallower))
+  }
+  const first = changed.find(row => row.pumping)
+  if (first && second < first.time) {
+    return tx('B 组约在 {time} 蓄到 8 m³，泵才会启动。').replace('{time}', timeLabel(first.time))
+  }
+  if (first) {
+    return tx('B 组约在 {time} 启泵，此刻比 A 组浅 {depth} mm。')
+      .replace('{time}', timeLabel(first.time)).replace('{depth}', String(shallower))
+  }
+  return tx('清障组比堵塞组浅 {depth} mm。').replace('{depth}', String(shallower))
+}

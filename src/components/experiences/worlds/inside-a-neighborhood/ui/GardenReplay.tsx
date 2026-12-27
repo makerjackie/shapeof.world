@@ -10,24 +10,24 @@ const surfaceName = (soil: Surface, {t}: Words) => soil ? t('透水','Porous') :
 export function trialSummary({j, l}: UI) {
   const {t} = l
   return surfaceName(j.trial!.soil, l) + ' · ' + seconds(j.d.rain.duration)
-    + t(' 坡底积水 ', ' at ramp foot ') + bayDepth(j.d.rain).toFixed(1) + ' mm'
+    + t(' 坡底积水 ', ' · Ramp depth ') + bayDepth(j.d.rain).toFixed(1) + ' mm'
 }
 
 function labels(spot: Spot, {t}: Words) {
   if (spot === 'site') return {
-    title:t('园地能留住多少雨？', 'How much stays in the soil?'),
-    text:t('两处各自汇水。点选一种园地，看留在土里的雨怎样改变路面积水。',
-      'Separate catchments, same rain. Try a different soil and watch the road.'),
+    title:t('园地能留住多少雨？', 'Change the soil'),
+    text:t('两处各自汇水。换种园地，看路面积水怎样变化。',
+      'Separate basins, same rain. Change the soil and watch the road.'),
     level:t('路面积水','Road depth'), flow:t('漫过坡顶','Over crest'),
   }
   if (spot === 'ramp') return {
     title:t('车库会进水吗？', 'Will the ramp flood?'),
-    text:t('两处各自汇水。小区路面积水超过 ' + CREST_MM + ' mm，才会越过坡顶，和坡道上的雨汇合。',
-      'Separate catchments, same rain. Above ' + CREST_MM + ' mm, road water joins the rain on the ramp.'),
+    text:t('两处各自汇水。小区路面积水超过 ' + CREST_MM + ' mm 才会漫过坡顶。',
+      'Same rain, separate basins. Above ' + CREST_MM + ' mm, road water spills onto the ramp.'),
     level:t('坡底积水','Ramp depth'), flow:t('流入坡道','Ramp inflow'),
   }
   return {
-    title:t('双泵跟得上吗？', 'Can the pumps keep up?'),
+    title:t('双泵跟得上吗？', 'Can two pumps cope?'),
     text:t('集水坑到 53% 开泵，超过 75% 加开一台。退到 14% 时停泵。',
       'One pump starts at 53% full. A second helps above 75%. Both stop at 14%.'),
     level:t('集水坑','Sump full'), flow:t('泵排量','Pumped'),
@@ -79,7 +79,7 @@ export function GardenReplay({j, l, links, toggleSound}: UI & { links:ReactNode;
       onPlay={()=>j.playTrial()} playing={!j.paused}
       playLabel={!j.paused?t('暂停降雨回放','Pause storm'):elapsed===STORM_SECONDS?t('重放同一场雨','Replay storm'):t('播放降雨','Play storm')}/>
     <Tools>
-      <Tool icon={ArrowUUpLeft} label={t('回到小区导览','Back to the tour')} onClick={()=>j.enter('storm')}/>
+      <Tool icon={ArrowUUpLeft} label={t('回到小区导览','Back to the tour')} onClick={()=>j.leaveTrial()}/>
       <Tool icon={Crosshair} label={t('对准观察点','Center view')} onClick={()=>j.changeView()}/>
       <Tool icon={j.sound?SpeakerHigh:SpeakerSlash} pressed={j.sound} label={t('环境声','Ambient sound')} onClick={toggleSound}/>
       <Tool icon={ArrowCounterClockwise} label={t('重置这场雨','Reset storm')} onClick={()=>j.setTrial({t:0,soil:0,spot:'ramp'})}/>

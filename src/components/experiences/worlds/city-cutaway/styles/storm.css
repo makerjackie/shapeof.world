@@ -20,7 +20,21 @@
 .city-comparison :is(td, th) { padding: 0; }
 .city-comparison th { font-weight: 520; }
 .city-comparison th:first-child { color: #e3eaf5; text-align: left; }
-.city-comparison th[aria-current] { text-decoration: underline; text-underline-offset: 3px; }
+.city-comparison th:not(:first-child)::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: currentColor;
+  visibility: hidden;
+}
+.city-comparison th[aria-current]::before { visibility: visible; }
+.city-comparison table:has(th.city-base[aria-current]) .city-base { background: linear-gradient(to right, transparent, #ffbd752b); }
+.city-comparison table:has(th.city-test[aria-current]) .city-test { background: linear-gradient(to right, transparent, #71efeb2b); }
+.city-comparison tr > :not(:first-child) { padding-right: 4px; }
 .city-comparison td { font-weight: 650; }
 .city-lines { margin: 0; width: 100%; }
 .city-lines svg {
@@ -32,6 +46,8 @@
   cursor: ew-resize;
 }
 .city-lines polyline { fill: none; stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.city-lines[data-selected="a"] polyline.city-base,
+.city-lines[data-selected="b"] polyline.city-test { stroke-width: 2.5px; }
 .city-lines circle { fill: currentColor; stroke: #071121; stroke-width: 1px; }
 .city-lines figcaption {
   display: flex;

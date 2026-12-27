@@ -12,7 +12,7 @@ import { useStormEntry, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import {
-  actionReached, compareAtCursor, experiment, observe, seekStorm, start, timed, visitStep,
+  actionReached, canClear, compareAtCursor, experiment, observe, seekStorm, start, timed, visitStep,
   watchpoint, waterAtStart, type Guide, type Watchpoint,
 } from './director'
 import { measurement, timeLabel } from './replay'
@@ -21,7 +21,7 @@ import { coolingDemand, pumpPower, responses } from './model'
 import { Scene } from './Scene'
 import { describe, restore } from './share'
 import { useCitySound } from './sound'
-import { steps, story, type StepId } from './story'
+import { pausedFinding, steps, story, type StepId } from './story'
 import './styles/city-cutaway.css'
 import './styles/storm.css'
 
@@ -53,10 +53,10 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   const ended=replay?.second===STORM_SECONDS
   const action=replay && ended && !replay.changed?(step==='storm'?'重放并清障':'重放并退潮'):
     replay?.changed && step==='storm'?(acted?'看堵塞组':'看清障组'):acted&&site.undo?site.undo:site.action
-  const description=replay && acted && !reached?'回放到标记处，B 组才会改变。':
-    replay && !p.running && replay.changed?'拖动时间，对照同一秒的水深、流量和泵功率。':
+  const finding=replay && !p.running ? pausedFinding(replay,step==='tide',tx) : undefined
+  const description=finding??tx(replay && acted && !reached?'回放到标记处，B 组才会改变。':
     storm && !replay?'调一调雨量，看水深和泵功率怎么变。':
-    reached && site.after?site.after:site.description
+    reached && site.after?site.after:site.description)
   const here=responses(water)
   const chapters=[
     {id:'street',label:tx('街角'),icon:Building},
@@ -69,7 +69,7 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   const trail=useStormJourney('city',replay?state:null)
   useShareableState({
     state:trail.state??state,
-    summary:replay?timeLabel(replay.second)+' · '+tx(description):tx(description),
+    summary:replay?timeLabel(replay.second)+' · '+description:description,
   })
 
   function enter(id:StepId){
@@ -85,7 +85,7 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
     if(!storm)return enter(step)
     sample(waterAtStart(step))
     const fresh=start(step,p.visit+1)
-    set(replay?timed({...fresh,running:false}):fresh)
+    set(replay?timed({...fresh,running:false},0,step==='tide'?replay.clearAt:undefined):fresh)
   }
   function switchRain(){
     if(replay){
@@ -134,11 +134,15 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
     <Scene guide={p} audio={audio} sample={sample}
       advanceStorm={(visit,seconds)=>set(current=>current.visit===visit && current.replay && current.running
         ?seekStorm(current,current.replay.second+seconds,true):current)}
-      pick={id=>{if(id===step||storm)inspect();else enter(id)}}
+      pick={id=>{
+        if(canClear(p) && (id==='storm'||id==='inlet'))act()
+        else if(id===step||storm)inspect()
+        else enter(id)
+      }}
       hold={(view,spread)=>set(current=>({...current,hold:view,spread:current.step==='street'?spread:current.spread}))}/>
     <WorldTitle key={step} opening={step==='street'}
       kicker={tx(replay?'教学暴雨 · 4,320 m² · 时间 ×30':storm?'自由调雨 · 时间 ×30':site.kicker)}
-      title={tx(title)} text={tx(description)}>
+      title={tx(title)} text={description}>
       {action&&<>
         <Action outline icon={step==='return'&&acted?ArrowsIn:actionIcon[step as keyof typeof actionIcon]} onClick={act}>
           {tx(action)}

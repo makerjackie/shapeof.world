@@ -206,7 +206,7 @@ export const eyeStart = 0.797
 /** A deliberate look up within the open eye. The normal tour still follows
  * the original horizon. Dragging the scene can look beyond either pose. */
 export const eyePitch = (at: number, normal: number, sky: boolean) =>
-  sky ? mix(normal, 56, smooth(eyeStart + 0.012, 0.904, at)) : normal
+  sky ? mix(normal, 35, smooth(eyeStart + 0.012, 0.904, at)) : normal
 
 export type FlightStage = (typeof flightStages)[number]
 export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.42, sea: 0.62, wall: 0.755, eye: 0.985 }
@@ -345,6 +345,9 @@ export function cutView(at: number, aspect: number, lens: number, offset: number
  * outflow need short-lived material coordinates: two moving generations,
  * half a period apart. Each is invisible when its coordinates renew. */
 export const wallTurn = (megi.wind / (1000 * megi.windRadius)) * 2.4
+// The shell carries broad illumination. Four independently transported
+// strata of small billows remain distinct over arbitrarily many revolutions.
+export const eyeLayerRates = [1.16, 1.04, 0.92, 0.80] as const
 export function lightingPhase(time: number) {
   const period = 5.6
   const age = time % period
@@ -353,6 +356,7 @@ export function lightingPhase(time: number) {
     old: ((age + period / 2) % period) - period / 2,
     share: smooth(0, 1, Math.abs(2 * age / period - 1)),
     turn: (time * wallTurn) % (2 * Math.PI),
+    bands: eyeLayerRates.map(rate => (time * wallTurn * rate) % (2 * Math.PI)),
   }
 }
 

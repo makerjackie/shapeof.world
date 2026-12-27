@@ -62,7 +62,9 @@ export function Scene(props:SceneProps) {
       let throttled=1,count=0,late=0,fast=0
       let sampleAt=-1,spread=0,wait=0,elapsed=0
       let previous=latest.current.guide
+      let parked: { guide: Guide; view: View; reduced: boolean } | undefined
       const resize=()=>{
+        parked=undefined
         w=Math.max(1,canvas.clientWidth)
         h=Math.max(1,canvas.clientHeight)
         const max=Math.sqrt((mobile?1.68e6:3.54e6)/(w*h))
@@ -78,7 +80,7 @@ export function Scene(props:SceneProps) {
         const hit=city.pick(x,y)
         if(hit)latest.current.pick(hit)
       },v=>latest.current.hold(v,spread))
-      const rest=()=>{at=elapsed=0;fine.rest();count=late=0}
+      const rest=()=>{parked=undefined;at=elapsed=0;fine.rest();count=late=0}
       const unsubscribe=subscribeWorldPlayback({onResume:rest,onPause:rest})
       const visible=()=>{
         cancelWorldFrame(handle)
@@ -120,6 +122,15 @@ export function Scene(props:SceneProps) {
           const settings=live.guide
           const seconds=at?Math.max(0,(now-at)/1000):0
           at=now
+          // An idle, paused experiment already has a complete frame. Keep
+          // checking the orbit and the label layout, but let the GPU rest.
+          // A drag changes d.view before the final gesture updates the guide.
+          if(parked && parked.guide===settings && parked.view===d.view && parked.reduced===live.reduced){
+            labels.draw(city.camera,live.targets,w,h,false)
+            handle=requestWorldFrame(render)
+            return
+          }
+          parked=undefined
           const restarted=previous.visit!==settings.visit || previous.running!==settings.running ||
             (previous.replay?.second??0)>(settings.replay?.second??0)
           if(settings!==previous){
@@ -131,7 +142,8 @@ export function Scene(props:SceneProps) {
           const delta=Math.min(seconds,.068)
           const {f,moving,manual}=d.tick(settings,delta,live.reduced)
           spread=f.cut
-          const {trainX,r}=city.paint(d.view,f,moving||manual)
+          const paused=!!settings.replay && !settings.running
+          const {trainX,r}=city.paint(d.view,f,moving||manual||paused)
           fine.show(city.renderer)
           if(!ready){
             canvas!.dataset.ready='true'
@@ -165,6 +177,7 @@ export function Scene(props:SceneProps) {
             train:trainX-d.view[0],proximity:Math.min(1,16/Math.max(1,r)),
             action:f.action,elapsed:f.elapsed,
           })
+          if(paused && !moving && wait<=0 && f.cut===1)parked={guide:settings,view:d.view,reduced:live.reduced}
           density(seconds)
           handle=requestWorldFrame(render)
         } catch(e){fail(e)}

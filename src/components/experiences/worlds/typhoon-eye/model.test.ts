@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coreRate, driftAt, innerRadius, outerRadius, outerRate, renewalAngle, shearAt, vortexPhase } from './vortex'
-import { between, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeRadius, probeReach, probeStops, probeTask, pressureFor, risingAir, senses, settledWind, lightingPhase, wallTurn, waveHeight, windAt, windMap } from './model'
+import { between, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeRadius, probeReach, probeStops, probeTask, pressureFor, risingAir, senses, settledWind, lightingPhase, eyeLayerRates, wallTurn, waveHeight, windAt, windMap } from './model'
 
 const after = (wind: number, sea: number, hours: number) => nextWind(wind, sea, hours)
 
@@ -224,8 +224,8 @@ describe('arrival in the eye', () => {
       expect(eyePitch(at, flight(at).pitch, true)).toBe(flight(at).pitch)
     }
     expect(eyePitch(1, flight(1).pitch, false)).toBe(flight(1).pitch)
-    expect(eyePitch(1, flight(1).pitch, true)).toBe(56)
-    expect(eyePitch(0.86, 15, true)).toBeGreaterThan(30)
+    expect(eyePitch(1, flight(1).pitch, true)).toBe(35)
+    expect(eyePitch(0.86, 15, true)).toBeGreaterThan(22)
   })
 
   it('comes out of the wall below the rim and ends well inside, looking at the wall and the sky', () => {
@@ -261,6 +261,20 @@ describe('pictures along the way', () => {
       for (const [id] of stops) expect(Math.abs((a[id] ?? 0) - (b[id] ?? 0))).toBeLessThan(0.2)
     }
   })
+  it('wraps each eye-wall detail layer without flipping or halting at the seam', () => {
+    const tau = Math.PI * 2, dt = 0.015
+    for (const [i, rate] of eyeLayerRates.entries()) {
+      const spin = rate * wallTurn
+      expect(spin).toBeGreaterThan(0)
+      if (i > 0) expect(rate).toBeLessThan(eyeLayerRates[i - 1])
+      for (const turns of [1, 2, 12, 100]) {
+        const at = turns * tau / spin
+        const a = lightingPhase(at - dt).bands[i], b = lightingPhase(at + dt).bands[i]
+        expect(Math.atan2(Math.sin(b - a), Math.cos(b - a))).toBeCloseTo(2 * dt * spin, 9)
+      }
+    }
+  })
+
   it('turns continuously around the eye, including both material renewals', () => {
     const dt = 0.0001
     expect(wallTurn).toBeGreaterThan(0.01)
