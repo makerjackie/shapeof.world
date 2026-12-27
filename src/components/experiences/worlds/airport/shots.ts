@@ -96,12 +96,13 @@ function viewpoint(shot: Shot, u: number, pose: Plane, person: T.Vector3, bag: T
     case 'board': {
       const turn = fade(u, .618, .756)
       if (cut < .5) return frame(vec(19, 4, -8.15), [2 - 5 * h, 8.44, -19], 41, .58, .51, .57, 0)
-      // Rise over the open doorway and finish on the exposed side of the aisle.
-      const reach = fade(u, .79, .993)
+      // Start the arc on the bridge. By the time Yao crosses L1, the line
+      // of sight is inside the cut edge of the roof, clear of the cockpit.
+      const reach = fade(u, .75, .97)
       const arc = Math.sin(reach * pi)
       // Move in behind Yao to pass through A12, below its sign and frame.
       const gate = fade(u, .142, .254) * (1 - fade(u, .39, .51))
-      return frame(person.clone(), [3.62 - turn * 3.08 + reach * 1.33 + 1.36 * arc - .41 * gate,
+      return frame(person.clone(), [3.62 - turn * 3.08 + reach * .23 + 1.48 * arc - .41 * gate,
         3.3 + .38 * reach + 1.32 * arc - 2.39 * gate, -2.48 - turn * .67 + 6.48 * reach + 1.84 * gate],
         46, .564, .525, .31, 1 - gate)
     }

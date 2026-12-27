@@ -1,10 +1,20 @@
 import * as T from 'three'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { makeFuselage } from './aircraft-hull'
+import { liveries } from './aircraft-paint'
+import { Skin } from './aircraft-shapes'
+import { dispose } from './craft'
 import { bridgeWalk } from './bridge'
 import { gateWalk } from './concourse'
 import { baggageTrain, beltPose, CLEAR_CHUTE, firstDolly, handoff, routeLength } from './connections'
 import { DEFAULTS, flight, minuteAt, plan, preceding, queuePan, TOW, tugPose } from './model'
 import { DEFAULT_ORBIT, frameNote, framing, setLens } from './shots'
+
+// Keep the real 3D geometry. A colour map is unnecessary for line-of-sight tests.
+vi.mock('./aircraft-paint', async importOriginal => ({
+  ...await importOriginal<typeof import('./aircraft-paint')>(),
+  fuselageMap: () => null,
+}))
 
 const sizes = [[1440, 900], [1024, 768], [844, 390], [667, 375], [390, 844], [320, 568], [768, 1024]]
 const extremities = [
@@ -129,6 +139,40 @@ describe('documentary camera', () => {
         expect(collision, shot + ' ' + w + '×' + h).toBe(-1)
       }
     }
+  })
+  it('keeps the passenger in sight through the open L1 doorway as the camera crosses the roof', () => {
+    // Intersect the cut shell and the working door, including the raised rim.
+    // Testing screen coordinates alone misses a traveller behind the nose.
+    const root = new T.Group()
+    const move = makeFuselage(root, new Skin(), new Skin(), liveries[0], true)
+    move(1, 1, 0, 0)
+    root.updateMatrixWorld(true)
+    const shell: T.Object3D[] = []
+    root.traverseVisible(part => { if (part instanceof T.Mesh) shell.push(part) })
+    expect(shell.length).toBeGreaterThan(2)
+    const lens = new T.PerspectiveCamera(), p = plan(DEFAULTS), ray = new T.Raycaster()
+    for (const [w, h] of [[360, 892], [1440, 900]]) {
+      let previous = -Infinity
+      for (let n = 0; n <= 120; n++) {
+        const u = .76 + .002 * n
+        const walk = gateWalk(u)
+        const person = new T.Vector3(walk.x, walk.y + 1.04, walk.z)
+        const f = framing('board', u, flight('board', u, p), person, new T.Vector3(), 1, w / h, false)
+        setLens(lens, f, DEFAULT_ORBIT, w, h, 'board', 1)
+        const yaw = Math.atan2(f.boom.z, f.boom.x)
+        expect(yaw).toBeGreaterThanOrEqual(previous - 1e-6)
+        previous = yaw
+        for (const height of [-.2, 0, .4]) {
+          const target = person.clone()
+          target.y += height
+          ray.far = lens.position.distanceTo(target)
+          ray.set(lens.position, target.sub(lens.position).normalize())
+          const obstruction = ray.intersectObjects(shell, false)[0]
+          expect(obstruction?.object.name, w + 'px at ' + u).toBeUndefined()
+        }
+      }
+    }
+    dispose(root)
   })
   it('prevents a low manual orbit from entering the terminal but permits an overhead view', () => {
     const lens = new T.PerspectiveCamera(), v = new T.Vector3()
