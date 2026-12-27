@@ -38,6 +38,15 @@ describe('edition and editorial picks', () => {
     expect(releaseSelection('life-body', release)).toBeUndefined()
   })
 
+  it('opens the current issue if a shared filter has no results in a later release', () => {
+    const { release } = select(futureReleaseFixture)
+    const updatesOnly = { ...release, newIds: [], ids: release.updatedIds }
+    const launchesOnly = { ...release, updatedIds: [], ids: release.newIds }
+    expect(releaseSelection('release-new', updatesOnly)).toEqual(releaseSelection('release', updatesOnly))
+    expect(releaseSelection('release-updated', launchesOnly)).toEqual(releaseSelection('release', launchesOnly))
+    expect(releaseSelection('unknown', launchesOnly)).toBeUndefined()
+  })
+
   it('shrinks gracefully for empty, short and entirely unpictured editions', () => {
     const fixture = { ...decemberReleaseFixture, manifest: { ...decemberReleaseFixture.manifest, changelogIds: [] } }
     const { release, hero } = select(fixture)

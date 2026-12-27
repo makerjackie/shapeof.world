@@ -81,7 +81,10 @@ export type ReleaseCategory = 'release' | 'release-new' | 'release-updated'
 /** The category query is preserved by both the app router and the static mirror. */
 export function releaseSelection(category: string | undefined, release: HomeRelease) {
   if (!release.ids.length) return undefined
-  if (category === 'release-new') return { category, ids: release.newIds, label: { zh: '新作', en: 'New' } }
-  if (category === 'release-updated') return { category, ids: release.updatedIds, label: { zh: '改版', en: 'Updated' } }
-  if (category === 'release') return { category, ids: release.ids, label: { zh: '全部', en: 'All' } }
+  if (category === 'release-new' && release.newIds.length) return { category, ids: release.newIds, label: { zh: '新作', en: 'New' } }
+  if (category === 'release-updated' && release.updatedIds.length) return { category, ids: release.updatedIds, label: { zh: '改版', en: 'Updated' } }
+  // A bookmarked filter may outlive an edition with both kinds of updates.
+  if (category === 'release' || category === 'release-new' || category === 'release-updated') {
+    return { category: 'release' as const, ids: release.ids, label: { zh: '全部', en: 'All' } }
+  }
 }

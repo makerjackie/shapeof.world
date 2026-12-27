@@ -47,10 +47,10 @@ export function curateHome({ release, publicIds, hasHero, hasCard, hasThumb, bel
       ...eligibleIds(release.newIds), ...eligibleIds(release.updatedIds), ...eligibleIds(field.worldIds),
     ])]
     // Only some worlds ship a 1080-wide shelf lead. Never invent a URL for one.
-    const lead = ordered.find(hasCard)
+    const fallback = eligibleIds([...publicIds])
+    const lead = ordered.find(hasCard) ?? (ordered.length < field.worldIds.length ? fallback.find(hasCard) : undefined)
     const worldIds = [...new Set([
-      ...(lead ? [lead] : []), ...ordered,
-      ...eligibleIds([...publicIds]),
+      ...(lead ? [lead] : []), ...ordered, ...fallback,
     ])].slice(0, field.worldIds.length)
     for (const id of worldIds) used.add(id)
     return { id: field.id, worldIds, hasLead: Boolean(lead) }

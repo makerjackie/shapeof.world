@@ -16,8 +16,8 @@ import './HomeHero.css'
 type ReleaseCounts = { newCount: number; updatedCount: number }
 
 const storm = {
-  zh: { hook: '调大雨量，清走落叶，看水泵何时启动。', enter: '试一场暴雨' },
-  en: { hook: 'Clear the leaves. When does the pump start?', enter: 'Run the storm' },
+  zh: { hook: '清走落叶，看看水泵会不会立刻启动。', enter: '试一场暴雨' },
+  en: { hook: 'Clear the leaves. Will the pump start right away?', enter: 'Run the storm' },
 }
 
 // The mainland asset fallback retries on the same element. Leave a successful retry visible.
@@ -87,6 +87,7 @@ export function HomeHero({ worlds, total, release, onRandom, randomBusy, resumeW
       <SiteHeader />
       <section className="home-section">
         <h1 className="page-title">{t('home.title')}</h1>
+        {release && <ReleaseLink {...release} />}
         <Link to="/worlds" className="btn-secondary">{t('home.all', { value: total })}<ArrowRight aria-hidden="true" /></Link>
       </section>
     </>
@@ -126,7 +127,7 @@ export function HomeHero({ worlds, total, release, onRandom, randomBusy, resumeW
         </div>
         <div className="home-hero-actions">
           <Link to={worldRoute} params={{ worldId: world.id }}
-            search={{ collection: 'featured', s: isStorm ? encodeShareState({ step: 'storm' }) : undefined }}
+            search={isStorm ? { s: encodeShareState({ step: 'storm' }) } : { collection: 'featured' }}
             className="btn-primary home-hero-primary" {...worldIntentHandlers(world.id)}>
             {isStorm ? storm[locale].enter : t('home.hero.enter')} <ArrowRight aria-hidden="true" />
           </Link>

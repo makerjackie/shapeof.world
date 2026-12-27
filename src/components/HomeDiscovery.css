@@ -161,6 +161,10 @@ html[lang^='zh'] .home-page {
 
 .home-section-more { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; }
 
+.home-landing > .home-shelf {
+  scroll-margin-block-start: calc(40px + env(safe-area-inset-top, 0px));
+}
+
 .home-shelf-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -179,7 +183,11 @@ html[lang^='zh'] .home-page {
 
 /* The words sit on the picture, so the pictures do the talking. */
 .home-shelf .work-card { position: relative; min-block-size: 0; }
-.home-shelf .work-card-media { flex: 1; min-block-size: 0; }
+.home-shelf .work-card-media {
+  flex: 1;
+  min-block-size: 0;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--world-accent) 20%, var(--home-stage)), var(--home-stage));
+}
 .home-shelf .work-card-media img { transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
 .home-shelf .work-card-viewed { inset: var(--space-3) var(--space-3) auto auto; }
 
@@ -414,6 +422,31 @@ html[lang^='zh'] .home-page {
     max-inline-size: 100%;
   }
 }
+
+/* One compact control replaces the category rail while the release is open. */
+.worlds-page .release-search {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.release-chooser, .release-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.release-chooser { justify-content: space-between; }
+.release-all {
+  min-block-size: 44px;
+  font: 500 var(--home-type-support)/1.3 var(--home-font-ui);
+  white-space: nowrap;
+  color: var(--home-muted);
+  text-decoration: none;
+}
+
+.release-all svg { inline-size: 16px; block-size: 16px; }
+.release-all:is(:hover, :focus-visible) { color: var(--home-gold); }
+.worlds-page .release-grid .work-card { opacity: 1; transform: none; transition-delay: 0s; }
 
 /* The category bar sticks under the viewport top while the grid scrolls. */
 .home-filter-bar {
@@ -1044,7 +1077,7 @@ html[lang^='zh'] .home-page {
 
 .directory-release-log time { color: var(--home-muted); font-variant-numeric: tabular-nums; }
 .directory-release-log:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
-.worlds-page .work-card-media:empty { background: radial-gradient(at 25% 10%, var(--world-accent), var(--home-surface)); }
+.worlds-page .work-card-media:not(:has(img)) { background: radial-gradient(at 25% 10%, var(--world-accent), var(--home-surface)); }
 
 @media (max-width: 540px) {
   .worlds-page.home-page > .home-section .home-section-head {
@@ -1053,4 +1086,11 @@ html[lang^='zh'] .home-page {
     margin-bottom: 16px;
   }
   .worlds-page .home-sort button { padding-inline: 9px; }
+  .release-all { font-size: var(--home-type-label); }
+  .worlds-page .release-search:has(.sr-only) { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 360px) {
+  .worlds-page .release-kinds button { padding-inline: 6px; }
+  .release-all { gap: 3px; }
 }

@@ -11,6 +11,7 @@ import { homeFields } from '~/data/home-fields'
 import { worldArtifactManifest, type HomeShelfArtifact } from '~/data/world-artifacts'
 import { useI18n } from '~/i18n'
 import { useLocalizedRouteSeo } from '~/i18n/seo'
+import { trackEvent } from '~/lib/analytics'
 import { loadExplorationIds, selectUnvisitedId } from '~/lib/exploration'
 import { homeRandomIds } from '~/lib/home-featured'
 import { HERO_WORLD_IDS } from '~/lib/home-hero'
@@ -53,7 +54,12 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
 
   // Old links pointed at the list on this page; it has its own page now.
   useEffect(() => {
-    if (window.location.hash === '#home-worlds') void navigate({ to: '/worlds', replace: true })
+    const followOldLink = () => {
+      if (window.location.hash === '#home-worlds') void navigate({ to: '/worlds', replace: true })
+    }
+    followOldLink()
+    window.addEventListener('hashchange', followOldLink)
+    return () => window.removeEventListener('hashchange', followOldLink)
   }, [navigate])
 
   useEffect(() => {
@@ -76,10 +82,12 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
     setRandomBusy(true)
     setRandomError(false)
     try {
-      const ids = await loadExplorationIds()
+      // A flaky connection may still have the server-rendered list of public picks.
+      const ids = await loadExplorationIds().catch(() => [...worldById.keys()])
       const candidates = homeRandomIds(ids, release?.ids)
       const id = selectUnvisitedId(candidates, visited, candidates.length > 1 ? lastId : undefined)
       if (!id) return setRandomError(true)
+      trackEvent({ event: 'random_world_click', value: id })
       await navigate({ to: worldRoute, params: { worldId: id }, search: { collection: 'featured' } })
     } catch { setRandomError(true) }
     finally { choosingRandom.current = false; setRandomBusy(false) }

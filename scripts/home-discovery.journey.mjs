@@ -3,6 +3,7 @@
  * node scripts/home-discovery.journey.mjs --base http://127.0.0.1:47101 --out ./journey --mode full
  * Use baseline on the old checkout for paired screenshots, smoke for a quick check.
  * Add --video for silent WebM, or --mode full --only links-zh to exercise every release card.
+ * On an Apple GPU set HOME_QA_GPU=metal to test the native WebGL renderer.
  * Each viewport is a separate, sequential Chromium context. No production requests.
  */
 import assert from 'node:assert/strict'
@@ -144,12 +145,14 @@ async function openStorm(page, prefix, row) {
   await page.locator(primary).click()
   await page.waitForURL(url => url.pathname === action.pathname && url.searchParams.get('s') === 'step:storm')
   const scene = page.locator('canvas[data-scene="storm"][data-ready="true"]')
+  const clear = page.getByRole('button', { name: /^(调度清障|Clear the grate)$/ })
+  await clear.waitFor()
+  const controlsMs = Date.now() - start
   await scene.waitFor({ timeout: 45_000 })
   const step = await page.locator('[data-step="storm"] .wk-step-status').textContent()
   assert.match(step, /^16\s*\//)
-  row.storm = { step, readyMs: Date.now() - start }
+  row.storm = { step, controlsMs, readyMs: Date.now() - start }
   await shot(page, row.key, 'storm')
-  const clear = page.getByRole('button', { name: /^(调度清障|Clear the grate)$/ })
   await clear.click()
   await page.getByRole('button', { name: /^(让落叶堆回去|Block it again)$/ }).waitFor()
   row.storm.after = await page.locator('.wk-title').innerText()
@@ -182,6 +185,16 @@ async function discover(page, prefix, row) {
   assert.deepEqual(home.release.label.match(/\d+/g)?.map(Number),
     [additions.length, expected.length - additions.length].filter(Boolean), 'Incorrect release counts')
   assert.ok(home.canvasCount <= 1)
+  if (currentEdition) {
+    const picksAndShelves = [...home.picks, ...home.shelves.flatMap(shelf => shelf.ids)]
+    assert.equal(picksAndShelves.length, 41)
+    assert.equal(new Set(picksAndShelves).size, 41)
+    assert.ok(additions.every(id => picksAndShelves.includes(id)))
+    assert.equal(home.picks.filter(id => additions.includes(id)).length, 2)
+    assert.equal(home.picks.filter(id => expected.includes(id)).length, 3)
+    assert.ok(home.picks.includes('black-hole-flyby'))
+    assert.ok(home.shelves.every(shelf => shelf.y >= sizes[row.key.split('-')[0]][1] - 1))
+  }
   await page.waitForFunction(() => sessionStorage.getItem('oneworld.analytics.qa') === '1')
   await openStorm(page, prefix, row)
   if (home.picks.length > 1) {
@@ -252,6 +265,11 @@ async function checkLinks(page, prefix, row) {
 }
 
 async function checkFallbacks(page, prefix, row) {
+  // Reopening a bookmark on the same home document fires only hashchange.
+  await page.evaluate(() => { location.hash = 'home-worlds' })
+  await page.waitForURL(url => url.pathname === prefix + '/worlds')
+  await page.locator(grid + '.reveal-ready').waitFor()
+  row.hashChanged = new URL(page.url()).pathname
   await page.addInitScript(() => {
     for (const key of ['localStorage', 'sessionStorage']) {
       Object.defineProperty(window, key, { get() { throw new DOMException('Blocked', 'SecurityError') } })
@@ -259,6 +277,7 @@ async function checkFallbacks(page, prefix, row) {
   })
   await open(page, prefix + '/#home-worlds')
   await page.waitForURL(url => url.pathname === prefix + '/worlds')
+  await page.locator(grid + '.reveal-ready').waitFor()
   row.legacy = new URL(page.url()).pathname
   if (expected.length) {
     await open(page, (prefix || '/en') + '/worlds?category=release')
@@ -334,6 +353,7 @@ async function runCase(browser, row) {
   try {
     if (size === 'links') {
       await checkLinks(page, prefix, row)
+      assert.deepEqual(row.resources, [], 'Missing resources')
       return assert.deepEqual(row.errors, [], 'Uncaught page errors')
     }
     await open(page, prefix || '/')
@@ -351,20 +371,31 @@ async function runCase(browser, row) {
     }
     if (size === 'returning') {
       await checkReturning(page, prefix, row)
+      assert.deepEqual(row.resources, [], 'Missing resources')
       return assert.deepEqual(row.errors, [], 'Uncaught page errors')
     }
     if (mode !== 'baseline') await discover(page, prefix, row)
     if (home.shelves.length) {
       const showcase = home.shelves.findIndex(shelf => shelf.ids.some(id => additions.includes(id)))
-      await page.locator('.home-shelf').nth(Math.max(0, showcase)).evaluate(node =>
+      const shelf = page.locator('.home-shelf').nth(Math.max(0, showcase))
+      await shelf.evaluate(node =>
         node.scrollIntoView({ behavior: 'instant', block: 'start' }))
       await visibleImages(page)
+      const lead = shelf.locator('.home-shelf-lead img')
+      await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await lead.elementHandle(), { timeout: 12_000 })
+      row.shelfCover = await lead.evaluate(img => new URL(img.currentSrc).pathname)
       row.scrollY = await page.evaluate(() => scrollY)
+      if (mode !== 'baseline') {
+        assert.ok(await shelf.locator('h2').evaluate(el =>
+          el.getBoundingClientRect().top >= document.querySelector('.site-header').getBoundingClientRect().bottom - 1),
+        'Shelf heading under the fixed header')
+      }
       await shot(page, row.key, 'scroll')
     }
     if (size === 'phone' || size === 'desktop') await newest(page, prefix, row)
     if (mode === 'full' && size === 'narrow') await checkFallbacks(page, prefix, row)
     assert.deepEqual(row.errors, [], 'Uncaught page errors')
+    assert.deepEqual(row.resources, [], 'Missing resources')
   } catch (error) {
     row.failure = error.message
     row.path = new URL(page.url()).pathname
@@ -383,10 +414,13 @@ async function runCase(browser, row) {
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({
   headless: true, executablePath: process.env.CHROMIUM_PATH,
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-networking',
+  args: ['--use-gl=angle', '--disable-background-networking',
+    ...(process.env.HOME_QA_GPU === 'metal'
+      ? ['--enable-gpu', '--use-angle=metal']
+      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'],
 })
-const report = { mode, version: release.version, browser: browser.version(), expected, additions, cases: [] }
+const report = { mode, version: release.version, browser: browser.version(), requestedGPU: process.env.HOME_QA_GPU || 'swiftshader', expected, additions, cases: [] }
 try {
   for (const key of cases) {
     const row = { key, blocked: 0, errors: [], console: [], resources: [] }

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -18,7 +18,6 @@ import { changelogReleases } from './changelog'
 import { buildHomeRelease } from './home-release'
 import type { HomeBootstrapArtifact, HomeShelfArtifact } from './world-artifacts'
 import { heroPoster, HERO_WORLD_IDS, shelfPoster } from '../lib/home-hero'
-import { existsSync } from 'node:fs'
 import { recommendedWorldIds } from './home-recommended'
 
 describe('World artifact contract', () => {
@@ -63,6 +62,17 @@ describe('World artifact contract', () => {
       expect(onPage).toHaveLength(41)
       expect(release.newIds.every((id) => onPage.includes(id))).toBe(true)
       expect(release.updatedIds.filter((id) => onPage.includes(id)).length).toBeGreaterThan(7)
+    }
+  })
+
+  it('keeps the recommended order when filtering the search index by category or viewed status', () => {
+    const expected = Array.from({ length: worldArtifactManifest.pageCount }, (_, index) => {
+      const page: Array<{ id: string }> = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../public' + worldCatalogPagePath(index + 1, undefined, 'recommended')), 'utf8'))
+      return page.map((world) => world.id)
+    }).flat()
+    for (const locale of ['zh', 'en'] as const) {
+      const docs: Array<{ world: { id: string } }> = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../public' + worldSearchIndexPath(locale)), 'utf8'))
+      expect(docs.map(({ world }) => world.id)).toEqual(expected)
     }
   })
 
