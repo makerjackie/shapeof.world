@@ -36,10 +36,17 @@ function crown(i: number, upper: boolean) {
   const enamel = new T.Color('#fcf2d9'), side = new T.Color('#dbb892')
   const cusp = new T.Color('#d7ecf1')
   const corners = upper && broad ? 3.05 : broad ? 3.4 : 2.4
-  return sheet(broad ? 92 : 68, 52, (u, v, p, color) => {
-    const a = turn*u, s = sin(a), c = cos(a)
+  // Every horizontal ring shares the same azimuths and cusp profile.
+  const columns = broad ? 92 : 68
+  const rays = Array.from({ length:columns+1 }, (_,k) => {
+    const a = turn*(k/columns), s = sin(a), c = cos(a)
+    return { a, s, c, divisor:pow(pow(abs(s), corners) + pow(abs(c), corners), 1/corners),
+      striation:.011*cos(6*a+i) + .0049*cos(13*a-i) }
+  })
+  return sheet(columns, 52, (u, v, p, color) => {
+    const {a,s,c,divisor,striation} = rays[Math.round(u*columns)]
     const ring = profile[Math.round(v*52)]
-    const radius = ring.x / pow(pow(abs(s), corners) + pow(abs(c), corners), 1/corners)
+    const radius = ring.x / divisor
     let x = s*radius, z = c*radius
     const buccal = lift((z - .04)*2.55), top = lift((v-.35)*2.50)
     const seam = first ? bell((x+.237+.085*z)/.067) + bell((x-.389+.042*z)/.073)
@@ -49,7 +56,7 @@ function crown(i: number, upper: boolean) {
       : bell(z/.076) * .54
     const hollow = top * (line*.8 + groove)
     const facing = 1 - abs(z)
-    const st = .011*cos(6*a+i) + .0049*cos(13*a-i) + .0035*sin(22*a+7*v)
+    const st = striation + .0035*sin(22*a+7*v)
     z *= 1 + st - top*line*.038
     x *= 1 + st + .034*z - .024*x
     let h = 0
