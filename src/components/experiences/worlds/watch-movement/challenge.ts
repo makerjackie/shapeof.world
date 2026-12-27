@@ -58,7 +58,8 @@ export function inspect(t: Trial, state: WatchState, hit: Probe): { trial: Trial
 /** Links carry a pose and a beat, never a list of inputs. A stopped watch
  * always starts on the same tooth, regardless of any stray clock fields. */
 export function readTrial(q: Record<string, string>): TrialEntry | null {
-  if (Object.keys(q).length && q.mode !== 'repair') return null
+  // A plain visit starts here. Leave old links, even those without a mode, to the tour.
+  if (Object.keys(q).length && readOption(q, 'mode', ['repair'], '') !== 'repair') return null
   const t = freshTrial()
   const n = (key: string, x: number, min: number, max: number) => readNumber(q, key, x, { min, max })
   t.view = readOption(q, 'view', ['dial', 'train', 'proof', 'face', 'contact'] as const, 'dial')

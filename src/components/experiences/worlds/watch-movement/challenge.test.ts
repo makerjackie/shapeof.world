@@ -50,9 +50,21 @@ describe('the stopped watch', () => {
     expect(wheelAngle(wheel('escape'), b) - wheelAngle(wheel('escape'), a)).toBeCloseTo(-96 * Math.PI / 180, 8)
   })
 
+  it('only routes plain visits and explicit repair links to the stopped watch', () => {
+    expect(readTrial(decodeShareState(''))?.trial).toEqual(freshTrial())
+    for (const packed of ['on:no', 'mode:whole', 'mode:apart', 'mode:how,step:lock', 'view:contact,free:1',
+      'mode:bad,view:train,free:1', 'mode:repair%20,view:contact', 'mode:REPAIR,beat:8']) {
+      expect(readTrial(decodeShareState(packed)), packed).toBeNull()
+    }
+    const dial = readTrial(decodeShareState('mode:repair,view:unknown,free:1,shown:1,beat:8'))
+    expect(dial?.trial).toEqual(freshTrial())
+    expect(dial?.state).toEqual(jammed())
+    const stopped = readTrial(decodeShareState('mode:repair,view:train,wheel:unknown,free:maybe'))
+    expect(stopped?.trial).toMatchObject({ view: 'train', selected: null, outcome: null })
+    expect(stopped?.state).toEqual(jammed())
+  })
+
   it('restores a stopped scene without trusting elapsed time or success flags from another view', () => {
-    expect(readTrial({})?.trial).toEqual(freshTrial())
-    for (const mode of ['whole', 'apart', 'how', 'bad']) expect(readTrial({ mode })).toBeNull()
     const a = readTrial({ mode: 'repair', view: 'train', wheel: 'fourth', beat: '7.27', charge: '0', open: '.52', turn: 'NaN', shown: '1' })!
     expect(a.trial).toMatchObject({ view: 'train', open: .52, selected: null, outcome: null })
     expect(a.state).toEqual(jammed())
