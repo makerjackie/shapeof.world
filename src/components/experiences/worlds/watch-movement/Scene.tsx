@@ -328,16 +328,20 @@ function Rig({ stage, focus, back, reset, watch, spin, parts, piece, margins, be
 
 /** A shallow lens in the close-up, nearly everything sharp in the wider views. */
 const DEPTH: Record<Stage, [range: number, blur: number]> = { worn: [30, 2.6], held: [60, 1.2], apart: [170, 1], spring: [22, 1.6], train: [26, 1.2], escape: [3.9, 2.35], balance: [12, 2], seconds: [30, 1], minutes: [40, 1], hours: [40, 1], hands: [50, 1], part: [60, .8] }
-function Lens({ stage }: { stage: Stage }) {
-  const { camera, controls } = useThree(), lens = useRef<DepthOfFieldEffect>(null)
-  useFrame((_, delta) => {
+function Lens({ view }: { view: RefObject<View> }) {
+  const lens = useRef<DepthOfFieldEffect>(null)
+  const [initial] = useState(() => DEPTH[view.current.stage])
+  useFrame(({ camera, controls }, delta) => {
     const effect = lens.current, orbit = controls as unknown as { target?: T.Vector3 } | null
     if (!effect || !orbit?.target) return
-    const coc = effect.cocMaterial as unknown as { worldFocusDistance: number; worldFocusRange: number }, [range, blur] = DEPTH[stage]
-    coc.worldFocusDistance = camera.position.distanceTo(orbit.target)
-    coc.worldFocusRange = T.MathUtils.damp(coc.worldFocusRange, range, 2.5, delta); effect.bokehScale = T.MathUtils.damp(effect.bokehScale, blur, 2.5, delta)
+    const { stage, traveling, reduced } = view.current, [range, blur] = DEPTH[stage]
+    const coc = effect.cocMaterial
+    coc.focusDistance = camera.position.distanceTo(orbit.target)
+    const glide = traveling && !reduced
+    coc.focusRange = glide ? T.MathUtils.damp(coc.focusRange, range, 2.5, delta) : range
+    effect.bokehScale = glide ? T.MathUtils.damp(effect.bokehScale, blur, 2.5, delta) : blur
   })
-  return <DepthOfField ref={lens} worldFocusDistance={60} worldFocusRange={DEPTH[stage][0]} bokehScale={DEPTH[stage][1]} />
+  return <DepthOfField ref={lens} focusDistance={60} focusRange={initial[0]} bokehScale={initial[1]} />
 }
 
 /** The dark surface the movement lies on; it fades into the background, and away when the watch is in the air. */
@@ -461,6 +465,18 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
   const ceiling = lean ? 1 : Math.min(sharp, modest ? 1.55 : 2)
   const [dpr, watching] = useFine([touch ? 1.35 : 1, ceiling], .5)
   const composer = useRef<Composer>(null), capture = useRef<ShareCapture>(null)
+  // New children make the composer register another EffectPass on each
+  // shared effect. Keep the passes for the lifetime of the quality setting.
+  // Changing shots only updates focus uniforms in Lens.
+  const effects = useMemo(() => (
+    <EffectComposer key={lean ? 'lean' : 'full'} ref={composer} multisampling={simple || lean ? 0 : 4}>
+      {lean ? <></> : <N8AO aoRadius={1.1} distanceFalloff={.6} intensity={3.2} color="#05060a" halfRes quality={simple ? 'performance' : 'medium'} />}
+      {simple || lean ? <></> : <Lens view={view} />}
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <Vignette offset={.28} darkness={.26} />
+      {simple && !lean ? <SMAA /> : <></>}
+    </EffectComposer>
+  ), [lean, simple, view])
   useShareCapture(useCallback(() => capture.current?.() ?? null, []))
   const { board, tall, margins, measure } = useLabels()
   const hide = quiet || (stage === 'apart' && open < .55)
@@ -482,13 +498,7 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
       </Suspense>
       <Clock onTick={onTick} onSlow={lean ? undefined : () => setLean(true)} />
       <Lamps stage={stage} sun={light} reduced={reduced} />
-      <EffectComposer ref={composer} multisampling={simple || lean ? 0 : 4}>
-        {lean ? <></> : <N8AO aoRadius={1.1} distanceFalloff={.6} intensity={3.2} color="#05060a" halfRes quality={simple ? 'performance' : 'medium'} />}
-        {simple || lean ? <></> : <Lens stage={stage} />}
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        <Vignette offset={.28} darkness={.26} />
-        {simple && !lean ? <SMAA /> : <></>}
-      </EffectComposer>
+      {effects}
     </Canvas>
     <Labels board={board} stage={stage} marks={marks} measure={measure} picked={picked} hover={hover} names={names} onPick={onPick} onAdjust={onAdjust} />
   </>)
