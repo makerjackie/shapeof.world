@@ -5,6 +5,7 @@ import { useIncomingShareState, useShareableState } from '~/components/experienc
 import { useAfterPaint } from '~/components/experiences/world-kit/after-paint'
 import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { subscribeWorldPlayback } from '~/lib/world-playback'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { useExperienceI18n } from '~/i18n/experience'
 import { BEATING, CHAPTER_NAMES, PIECE_ACT, PIECE_TEXT, STEPS, TOUR, type Mark, type PieceId, type StepId } from './content'
 import { advance, carry, CROWN_TURNS, crossing, dailyRate, DEFAULT_SETTINGS, frequency, handSeconds, pull, RESERVE_HOURS, runFree, setHands, settle, wind, type WatchState } from './model'
@@ -30,7 +31,7 @@ const SHOWN_PIECE: PieceId = 'balance'
 export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), incoming = useIncomingShareState()
   const [entry] = useState(() => readTrial(incoming))
-  const [initial] = useState(() => restore(entry ? { mode: 'whole', on: 'no' } : incoming))
+  const [initial] = useState(() => restore(entry ? { mode: 'whole', on: 'no' } : incoming, worldPrefersReducedMotion()))
   const [mode, setMode] = useState(initial.mode), [worn, setWorn] = useState(initial.worn)
   const [step, setStep] = useState(initial.step), [open, setOpen] = useState(initial.open)
   const [piece, setPiece] = useState(initial.piece), [hover, setHover] = useState<PieceId | null>(null)
@@ -85,6 +86,10 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     return () => { document.removeEventListener('visibilitychange', align); off() }
   }, [mode, worn, repairing])
 
+  useEffect(() => {
+    if (work.reduced) { ticker.quiet(); setRunning(false) }
+  }, [work.reduced, ticker])
+
   const tick = useCallback((dt: number) => {
     const v = view.current, a = act.current
     // A close-up has just one small contact. Wait for the camera and do not
@@ -93,16 +98,17 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     let s = state.current
     if (a) {
       const before = atTime(a)
-      a.t = Math.min(1, a.t + dt / a.seconds)
+      a.t = v.reduced ? 1 : Math.min(1, a.t + dt / a.seconds)
       const at = atTime(a)
-      ticker.demo(a, before, at, dt)
+      if (v.reduced) ticker.handle(a.kind === 'wind' ? 'ratchet' : 'set', at > before)
+      else ticker.demo(a, before, at, dt)
       if (a.kind === 'wind') s = wind(s, (at - s.reserve) * CROWN_TURNS)
       else if (a.kind === 'loose') s = runFree(s, at)
       else if (a.kind === 'run') s = carry(s, at - before)
       else { v.open = at; setOpen(at) }
       if (a.t === 1) { act.current = null; setBusy(false); if (a.kind === 'loose' || a.kind === 'run') s = settle(s); if (a.kind === 'run') setLoose(false); if (a.kind === 'open') v.open = a.to }
     }
-    const slow = v.stage === 'escape', moving = slow || v.stage === 'balance' ? running : !v.loose
+    const slow = v.stage === 'escape', moving = slow || v.stage === 'balance' ? running : !v.loose && !v.reduced
     if (moving && a?.kind !== 'loose' && a?.kind !== 'run') {
       const before = s
       s = advance(s, slow ? realSeconds(s, Math.min(dt, hold.current ?? dt)) : v.stage === 'balance' || v.stage === 'apart' || (v.stage === 'part' && v.picked && BEATING.has(v.picked)) ? dt / SLOW : dt, v.settings)
@@ -126,6 +132,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const turnOver = () => { ticker.handle('seat', !back); setDone(d => d.includes('held') ? d : [...d, 'held']); bearing.current = null; spin.current = false; setBack(b => !b); setReset(n => n + 1) }
   const spread = () => {
     clear('apart'); setMode('apart')
+    if (work.reduced) { view.current.open = 1; setOpen(1); return }
     const from = mode === 'apart' ? view.current.open : 0; view.current.open = from; setOpen(from)
     if (from < 1) start({ kind: 'open', from, to: 1, seconds: 5.5 * Math.max(.2, 1 - from) })
   }
@@ -136,8 +143,11 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     const to = TOUR[next].chapter
     if (to !== chapter || mode !== 'how' || next === step) state.current = stateFor(to, state.current)
     if (isSlowStep(next)) {
-      const c = cue(state.current, next); state.current = c.state; hold.current = c.until; setRunning(true)
-      setFocus({ step: next, exit: crossing(c.state, DEFAULT_SETTINGS).side === 'exit' })
+      const c = cue(state.current, next), landing = work.reduced && next === 'lock'
+      state.current = landing ? stepLock(c.state, 0) : c.state
+      hold.current = landing ? null : c.until
+      setRunning(!work.reduced)
+      setFocus(landing ? lockFocus(state.current) : { step: next, exit: crossing(c.state, DEFAULT_SETTINGS).side === 'exit' })
     } else setRunning(false)
     setNow(read(state.current))
   }
@@ -147,7 +157,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     if (step === 'train') { setLoose(true); start({ kind: 'loose', from: state.current.reserve, to: 0, seconds: 7 }) }
     if (step === 'balance') {
       state.current = stateFor('balance', state.current)
-      setRate(0); view.current.settings = DEFAULT_SETTINGS; setRunning(true)
+      setRate(0); view.current.settings = DEFAULT_SETTINGS; setRunning(!work.reduced)
       ticker.handle('set', true)
     }
     // The fork and balance could not keep up, so they step aside while the train is run forward.
@@ -170,14 +180,14 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const setWind = (value: number) => {
     if (act.current) stop()
     ticker.handle('ratchet', value > state.current.reserve)
-    state.current = { ...state.current, reserve: Math.min(1, value) }
+    state.current = { ...state.current, reserve: Math.max(0, Math.min(1, value)) }
     setNow(read(state.current))
     setDone(d => d.includes('spring') ? d : [...d, 'spring'])
   }
   const regulate = (value: number) => {
     const x = Math.max(-1, Math.min(1, value))
     ticker.handle('set', x > rate)
-    setRate(x); setRunning(true)
+    setRate(x); if (!work.reduced) setRunning(true)
     view.current.settings = { ...DEFAULT_SETTINGS, length: lengthFor(x) }
     setDone(d => d.includes('balance') ? d : [...d, 'balance'])
   }
@@ -217,13 +227,16 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   useEffect(() => {
     if (!piece && !trial?.selected) return
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], .experience-page[data-overlays-hidden="true"]')) return
+      if (e.target instanceof Element && e.target !== document.body && !e.target.closest('[data-world-id="watch-movement"] .wk')) return
       e.preventDefault()
       if (trial) { if (trial.outcome) work.look('proof'); else work.clearPick() }
       else setPiece(null)
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    // Let the selected part handle Escape before the shell's window
+    // listener sends focus to the site navigation.
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
   }, [piece, trial?.selected, trial?.outcome])
   const moveLock = (by: -2 | -1 | 0 | 1 | 2) => {
     const before = state.current, s = stepLock(before, by)
@@ -299,6 +312,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
           {film && <Transport label={tx('一滴一答的进度')} value={now.at} start={tx('滴')} end={tx('答')} readout={`${tx('放慢')} ${now.slow.toLocaleString('en-US')}×`} playing={running} onPlay={toggle} playLabel={tx(running ? '暂停' : '播放')}
             onChange={v => { ticker.quiet(); hold.current = null; setFocus(null); setRunning(false); state.current = seekReplay(state.current, v); setNow(read(state.current)) }} note={piece ? undefined : tx('挡住视线的零件已移开。齿落下那一瞬的快慢为示意。')} />}
           {step === 'balance' && finished && <Transport label={tx('快慢针')} min={-1} max={1} step={.01} value={rate} start={tx('慢')} end={tx('快')} readout={drift(rate, tx)} note={tx('画面放慢 5 倍。真表只能微调，这里的范围放大了很多。')}
+            playing={running} onPlay={toggle} playLabel={tx(running ? '暂停' : '播放')}
             onChange={v => regulate(Math.abs(v) < .04 ? 0 : v)} />}
         </>
       )}

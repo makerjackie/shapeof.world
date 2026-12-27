@@ -38,7 +38,7 @@ const dial: Mark[] = [
   { piece: 'hands', part: 'secondHand', at: [0, -3.1, -2.8], turns: true, name: '检查小秒针' },
 ]
 const proof: Mark[] = [
-  { piece: 'fork', part: 'fork', at: [...FORK, 1.9], name: '看锁止', always: true },
+  { piece: 'fork', part: 'fork', at: [...FORK, 1.9], name: '看锁止' },
   { piece: 'hands', part: 'secondHand', at: [0, -3.8, -2.8], turns: true, name: '看表盘' },
 ]
 const pin: Mark[] = [{ piece: 'train', part: 'stop', at: STOP, name: '拔出挡销', always: true }]
@@ -130,7 +130,7 @@ export function WorkshopPanel({ work: w, trial: t, state: s }: { work: Workshop;
       more={<Reading state={s} outcome={t.outcome} />}>
       <Action outline icon={MagnifyingGlass} onClick={w.contact}>{tx('定格锁止')}</Action>
       <button type="button" className="wk-round" onClick={w.play} aria-label={tx(t.playing ? '暂停' : '播放')}>{t.playing ? <Pause /> : <Play />}</button>
-      <button type="button" className="wm-text" onClick={w.retry}><ArrowCounterClockwise />{tx('原处重试')}</button>
+      <button type="button" className="wm-text" onClick={w.retry} title={tx('原处重试')} aria-label={tx('原处重试')}><ArrowCounterClockwise /><span>{tx('原处重试')}</span></button>
     </WorldTitle>
   }
   const selected = t.selected

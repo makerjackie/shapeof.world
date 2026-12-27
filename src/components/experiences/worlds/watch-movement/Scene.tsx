@@ -46,7 +46,7 @@ function shotFor(stage: Stage, upright: boolean, focus: Focus, back: boolean, bo
     return { at: [STOP[0] * .68 + hub.x * .32, STOP[1] * .68 + hub.y * .32, 1.36],
       from: [-.18, 1, .43], radius: 2.34, wide: 3.12 }
   }
-  if (lens === 'proof') return { at: [-.55, -5.85, .2], from: upright ? [.16, 1, .13] : [.02, 1, .13], radius: upright ? 9.5 : 7.25, wide: upright ? 8.9 : 10.1 }
+  if (lens === 'proof') return { at: [-.55, -5.85, .2], from: upright ? [.16, 1, .13] : [.02, 1, .13], radius: upright ? 7.45 : 7.25, wide: upright ? 9.65 : 10.1 }
   const side: T.Vector3Tuple = [-Math.sin(line) * .4, .92, Math.cos(line) * .4], tall: T.Vector3Tuple = [-Math.cos(line) * .36, .93, -Math.sin(line) * .36]
   switch (stage) {
     case 'worn': return upright ? { at: [0, 0, 0], from: [-.62, .92, .62], radius: 30, wide: 27 } : { at: [0, 1, 0], from: [-.36, .92, .56], radius: 27, wide: 34 }

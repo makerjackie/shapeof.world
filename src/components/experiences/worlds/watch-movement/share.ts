@@ -60,7 +60,7 @@ function readAct(q: Params, place: Place): Act | null {
   return t < 1 ? { kind, t, seconds, from, to } : null
 }
 
-export function restore(q: Params): Moment {
+export function restore(q: Params, reduced = false): Moment {
   const mode = readOption(q, 'mode', MODES, 'whole')
   const worn = readOption(q, 'on', ['yes', 'no'] as const, 'yes') === 'yes'
   const step = readOption(q, 'step', STEPS, 'spring')
@@ -114,6 +114,16 @@ export function restore(q: Params): Moment {
         if (provided('hold')) hold = readNumber(q, 'hold', 0, { min: 0, max: 6 })
       }
     }
+  }
+  if (reduced) {
+    // Share the pose, not an instruction to start a film. A plain "lock"
+    // link opens on contact, while a saved beat must keep its exact phase.
+    if (stage === 'escape' && step === 'lock' && !provided('beat')) {
+      state = stepLock(state, 0)
+      focus = { step, exit: crossing(state, DEFAULT_SETTINGS).side === 'exit', landing: true }
+      hold = null
+    }
+    return { ...place, back, open, shown, rate, loose: loose && stage === 'train', focus, hold, act: null, state, running: false, bearing, spin: false }
   }
   return { ...place, back, open, shown, rate, loose, focus, hold, act, state, running, bearing, spin }
 }

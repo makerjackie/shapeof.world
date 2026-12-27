@@ -71,6 +71,9 @@ export function Labels({ board, stage, marks, measure, picked, hover, names, onP
         taken.push(rect)
         if (element === header || (element.matches('.wk-title, .wm-clue') && upright(page))) top = Math.max(top, rect.bottom)
         if (element.matches('.wk-transport, .wk-steps, .wk-hint')) bottom = Math.min(bottom, rect.top)
+        // In portrait the tools sit above the rail. Keep the bottom of the
+        // balance clear of those four touch targets on the open movement.
+        if (upright(page) && element.matches('.wk-tools') && root.querySelector('.wm-meter')) bottom = Math.min(bottom, rect.top)
       }
       if (header) add(header)
       root.querySelectorAll('.wk-title, .wm-clue, .wk-tools, .wk-steps, .wk-transport, .wk-transport > p, .wk-hint').forEach(add)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { handSeconds, pull, smallSeconds } from './model'
+import { crossing, DEFAULT_SETTINGS, handSeconds, pull, smallSeconds } from './model'
 import { atTime, publish, restore, stageOf, stepOf } from './share'
 import { progress, seek } from './slowmo'
 
@@ -11,6 +11,17 @@ function roundTrip(state: ReturnType<typeof restore>) {
 }
 
 describe('sharing a movement', () => {
+  it('keeps reduced-motion deep links still without discarding a saved phase', () => {
+    const frame = restore({ mode: 'how', step: 'lock' }, true)
+    expect(frame).toMatchObject({ running: false, spin: false, hold: null, focus: { landing: true } })
+    expect(crossing(frame.state, DEFAULT_SETTINGS).stage).toBe('lock')
+    const exact = restore({ mode: 'how', step: 'lock', beat: '8.2', playing: '1' }, true)
+    expect(exact.running).toBe(false)
+    expect(exact.state.beats).toBe(8)
+    expect(exact.state.phase).toBeCloseTo(.2, 9)
+    expect(restore({ mode: 'apart', open: '.32', act: 'open', progress: '.36' }, true))
+      .toMatchObject({ open: .32, act: null, running: false, spin: false })
+  })
   it('keeps the reverse side, the user’s orbit and the stopped turntable', () => {
     const held = restore({ mode: 'whole', on: 'no', back: '1', turn: '-.55', tilt: '.19', range: '1.25' })
     expect(stageOf(held)).toBe('held')

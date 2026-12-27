@@ -134,7 +134,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     // for the example and preserve a hand repair's own beat, however early.
     const s = !moving ? advance(before, .5, DEFAULT_SETTINGS) : before
     state.current = stepLock(s, 0)
-    update({ ...t, open: 1, selected: null, outcome: t.outcome ?? 'demo', view: 'contact', tooth: referenceTooth(state.current), stepped: false, locked: true, playing: false })
+    update({ ...t, open: 1, selected: null, outcome: t.outcome ?? 'demo', view: 'contact', tooth: referenceTooth(state.current), locked: true, playing: false })
   }
   const step = (by: -2 | -1 | 0 | 1 | 2) => {
     const t = live.current
@@ -158,7 +158,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     const t = live.current
     if (!t?.outcome || state.current.jammed) return
     stop()
-    update({ ...t, playing: !t.playing, locked: false, stepped: true })
+    update({ ...t, playing: !t.playing, locked: false, stepped: t.stepped || t.view === 'contact' })
   }
 
   const tick = (dt: number) => {

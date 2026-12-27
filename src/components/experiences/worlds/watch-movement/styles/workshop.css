@@ -67,6 +67,19 @@
   .wk .wm-lock .wk-round { width: 35px; height: 35px; }
   [data-world-id='watch-movement'] .wk .wm-work .wm-text { font-size: 13px; }
 }
+/* Keep all three actions in one row at 320 px, including English.
+   The retry retains its accessible name on a compact toolbar. */
+@container (max-width: 357px) and (orientation: portrait) {
+  [data-world-id='watch-movement'] .wk .wm-work .wm-text {
+    display: inline-flex; width: 39px; height: 39px; min-height: 39px;
+    justify-content: center; background: #e7f2ff1c; border-radius: 50%;
+  }
+  [data-world-id='watch-movement'] .wk .wm-work .wm-text span { display: none; }
+  [data-world-id='watch-movement'] .wk .wm-work .wm-text svg { width: 19px; height: 19px; }
+  [data-world-id='watch-movement'] .wk .wm-work .wk-actions { gap: 5px; }
+  [data-world-id='watch-movement'] .wk .wm-lock button:not(.wk-round) { padding: 0 5px; font-size: 12px; }
+  [data-world-id='watch-movement'] .wk .wm-lock .wk-round { width: 34px; height: 36px; min-width: 34px; }
+}
 @container (max-height: 510px) and (orientation: landscape) {
   [data-world-id='watch-movement'] .wk .wm-intro { left: var(--wk-start); max-width: 39cqw; }
   [data-world-id='watch-movement'] .wk .wm-intro h1 { font-size: clamp(23px, 4.2cqw, 39px); margin: 8px 0; }
