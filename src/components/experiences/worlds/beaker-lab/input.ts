@@ -4,7 +4,7 @@ import { aimAt, hitCup, hitDropper, localPoint } from './layout'
 import type { LabFrame, Point } from './frame'
 import type { Runner } from './runner'
 
-type Hand = { id: number; from: Point; tip: number; kind: 'drop' | 'cup' | 'lens'; moved: boolean; held: boolean }
+type Hand = { id: number; from: Point; started: number; tip: number; kind: 'drop' | 'cup' | 'lens'; moved: boolean; held: boolean }
 
 /** The glass and microscope have no independent listeners. All gestures go through
  * this mapping, including touch capture, cancellation and lost focus. */
@@ -39,7 +39,7 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
     if (!kind) return
     e.preventDefault()
     canvas.setPointerCapture(e.pointerId)
-    hand = { id: e.pointerId, kind, tip: c.tip.x, from: p, moved: false, held: false }
+    hand = { id: e.pointerId, kind, started: e.timeStamp, tip: c.tip.x, from: p, moved: false, held: false }
     if (kind === 'drop') {
       canvas.dataset.hold = 'true'
       hold = window.setTimeout(() => {
@@ -67,7 +67,9 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
     }
     if (hand.kind === 'cup' && !hand.moved && distance > 27 && !r.frozen) {
       hand.moved = true
-      r.edit({ type: 'stir', cup: r.state.cup })
+      const speed = distance / Math.max(18, e.timeStamp - hand.started)
+      const effort = Math.min(1, .24 + .62 * speed)
+      r.edit({ type: 'stir', cup: r.state.cup, effort })
     }
     if (hand.kind === 'lens' && distance > 12) {
       hand.moved = true
@@ -125,6 +127,7 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
   // an open local card or microscope, without trapping browser navigation.
   document.addEventListener('keydown', key, opts)
   window.addEventListener('blur', clear, opts)
+  window.addEventListener('pagehide', clear, opts)
   document.addEventListener('visibilitychange', clear, opts)
   return () => { abort.abort(); clear() }
 }

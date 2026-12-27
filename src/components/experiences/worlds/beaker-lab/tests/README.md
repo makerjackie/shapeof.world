@@ -1,0 +1,75 @@
+# 烧杯里下雪了 · 复验
+
+从仓库根目录运行。实验模型、物种、单位、数据来源和近似见 [SOURCE.md](../SOURCE.md)。浏览器脚本只访问指定回环服务，使用 `qa=1` 并拦截统计和其他站点的请求。输出放在仓库外的新目录。各个脚本分别写同名的 `report.json`，需分开存放。
+
+## 数值与交互
+
+```sh
+W=src/components/experiences/worlds/beaker-lab
+ONEWORLD_I18N_IDS=beaker-lab pnpm i18n:experiences
+node scripts/generate-world-artifacts.mjs
+pnpm world:check --id beaker-lab
+```
+
+这里生成单世界的英语词典和开发直达所需的详情数据。请在装好锁定依赖的独立工作副本中执行。`world:check` 包括 TypeScript、实验台、化学、玻璃和微观专项测试及项目校验。
+
+手动先看四处。
+
+1. 滴一滴，等白云停住。点云后拖动回放，依次看 Ca²⁺、CO₃²⁻ 与 Na⁺。返回时应仍是 61 mL 和 2.83 mg。给杯中液体划一下，沉降位置会变，固体质量不变。
+2. 继续到 12 份，点读数打开卡片。把曲线滑至第 8 份，再滑回第 12 份，比较增量。两根横条共用相同刻度，分别对应钙和无机碳。到第 12 份时水里的钙只剩约 0.0009 mmol，无机碳还剩约 0.1209 mmol。补充钙后，固体又增加。冻结快照和物理分杯的物料归属不同。
+3. 复位后在自由加料中将每滴拉到最小。默认起始量下，前两份 0.05 mL 对应 0 和约 0.14 mg。分别打开读数卡，可看到 Q/Ksp 从小于 1 变成 1。撤销应回到未饱和状态。高一倍起始浓度时同样的第一份可析出少量固体。
+4. 放气时分别看杯内与杯外。变色时关闭指示剂，pH 应保持不变。盐水加清水后浓度降低，盐的物质的量不变。
+
+箭头左右键使用原站导览。D 加料，S 轻搅，M 进出微观，P 暂停或继续，Z 撤销，Esc 收卡或退镜。拖动滴管选位置，松开滴加。长按连续滴加，松开停。实验台仅保留已落入杯中的加料记录。
+
+## 浏览器和固定镜头
+
+```sh
+export QA_BASE=http://127.0.0.1:47111
+export QA_BROWSER=chrome
+export QA_OUT="$(mktemp -d)"
+node "$W/tests/optics.mjs" "$QA_OUT/optics" all
+node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 47111 --strictPort
+```
+
+在服务就绪后，用同样的 `W`、`QA_BASE`、`QA_BROWSER` 和 `QA_OUT` 运行下面的命令。第一次打开开发页面要等翻译插件完成。`optics.mjs` 独立在内存里渲染，使用 Playwright 自带的 Chromium，无需开发服务。
+
+```sh
+QA_OUT="$QA_OUT/tour" node "$W/tests/tour-run.mjs" zh-1440x900 en-390x844 zh-844x390
+QA_OUT="$QA_OUT/hands" node "$W/tests/hands.mjs" desk touch
+QA_OUT="$QA_OUT/curve" node "$W/tests/dose-response.mjs"
+QA_OUT="$QA_OUT/camera" node "$W/tests/pair-camera.mjs"
+QA_OUT="$QA_OUT/navigation" node "$W/tests/navigation.mjs"
+QA_OUT="$QA_OUT/history" node "$W/tests/history.mjs"
+QA_OUT="$QA_OUT/fit" node "$W/tests/matrix.mjs"
+QA_OUT="$QA_OUT/auto" node "$W/tests/cinema.mjs"
+QA_OUT="$QA_OUT/audio" node "$W/tests/sound.mjs"
+QA_OUT="$QA_OUT/audio-touch" node "$W/tests/sound.mjs" touch
+QA_OUT="$QA_OUT/timing" node "$W/tests/performance.mjs" desktop phone low
+```
+
+- `QA_BROWSER=webkit` 可复跑导览、曲线、镜头、地址压力和屏幕矩阵。模拟触控与比例不涵盖真机 Safari、系统键盘、刘海或热降频。
+- `hands` 的多点位拖动、`sound` 的后台检查、`performance` 和 `soak` 用到 Chrome 调试协议。声音检查采样输出端，不能证明扬声器听感。可在 Chrome 的两条 sound 命令末尾追加 `listen`，将本次手势触发的音效从该页面独立的最终增益节点旁路输出到测试目录的 `signals.webm`。这份试听样本不访问麦克风和系统声音，不装入体验。无界面模式下若切页和最小化均未改变可见性，测试改用可见性事件，实际方式写入报告。
+- `performance` 的帧耗统计主画布所在的动画回调，未包含 GPU 合成。`optics` 的时间只衡量单次绘制。音频和性能宜各自单独跑。
+- `navigation` 的分享按钮写入测试页内的临时对象，不操作系统剪贴板，不向外发送。标签页内恢复使用本地历史，公开样例只传有限参数、剂量汇总和观察进度。混合长序列重新排布，气体用等效停留时间重建，未传入搅拌过程或逐帧手势。
+
+封面使用同一个冻结样品。海报命令会更新这一个世界的六张专属封面。
+
+```sh
+NODE_OPTIONS="--import=file://$PWD/$W/tests/poster-qa.mjs" pnpm posters beaker-lab \
+  --base "$QA_BASE" --query 'qa=1&ghost=0&s=step:snow,a:n3,age:1.62,x:0.03,hold:1' --wait 2100
+```
+
+## 独立的本地试玩包
+
+先停止自己的开发服务。`review.mjs` 构建本世界、项目样式和原站外壳，限制站内跳转，禁用统计和其他世界预取。它依赖上面生成的专属词典。`serve-review.mjs` 只读入校验过的清单文件和资源，仅回环可达，过期即退出。以下示例保留 15 分钟。
+
+```sh
+node "$W/tests/review.mjs" "$QA_OUT/app"
+until_iso=$(node -p 'new Date(Date.now()+15*60e3).toISOString()')
+node "$W/tests/serve-review.mjs" "$QA_OUT/app" "$until_iso"
+```
+
+中文用 `/zh/beaker-lab?qa=1&ghost=0`，英文用 `/beaker-lab?qa=1&ghost=0`。实际项目路由与翻译集成仍需在开发服务复测。
+
+资源回收专项另建一次性目录，用 `QA_RESOURCE_TEST=1 node "$W/tests/review.mjs" "$QA_OUT/resource-test"` 构建。只给该测试目录启动回环服务，执行 `QA_OUT="$QA_OUT/soak" node "$W/tests/soak.mjs" 36`。该开关只为反复卸载与重挂 React 树，试玩包默认不带。

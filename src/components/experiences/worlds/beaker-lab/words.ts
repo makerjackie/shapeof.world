@@ -38,10 +38,12 @@ export function describe(ui: View, frame: LabFrame): [string, string] {
     if (track === 'Na' || track === 'Cl') return [track === 'Cl' ? '跟住氯离子' : '跟住钠离子', '它一直留在水中。拖动进度条，看它与反应物走向不同的地方。']
     if (b.mode === 'ph') return ['水里的两种离子', '两种离子都在。看读数比较水合氢离子和氢氧根的多少，画面只各取一个样本。']
     if (b.mode === 'gas') {
+      if (a.generated === 0) return ['碳还在碳酸氢根里', '金环圈住其中一个碳。回到烧杯，加入醋酸，看看它去了哪里。']
       if (phase === 'bicarbonate') return ['跟住一个碳原子', '金环标出碳酸氢根里的碳。醋酸带来的两个碳走另一条路。']
       if (phase === 'co2') return ['它成了二氧化碳', '原来的碳和两个氧排成一条直线。生成的二氧化碳还会在杯里停留。']
       return ['碳越过了液面', '碳原子随二氧化碳离开敞口烧杯。醋酸中的碳仍留在水中。']
     }
+    if (phase === 'solid' && track === 'CO3') return ['碳酸根也留在晶体里', '一个碳和三个氧构成的碳酸根，和钙离子一起排进晶格。']
     if (phase === 'solid') return ['它成了晶体的一部分', '钙离子被固定在碳酸钙晶格里。点一下旁边的钠离子，看它去了哪里。']
     if (phase === 'approach') return ['相遇，排成晶格', '钙离子靠近碳酸根。足够多的离子聚在一起，就能看见白色颗粒。']
     return [track === 'CO3' ? '跟住一个碳酸根' : '跟住一个钙离子', a.solid > 0 ? '金环追踪来自溶液的离子。拖动进度条，回看白云形成的过程。' : '现在它还散在水里，杯中没有形成固体。']
@@ -49,7 +51,16 @@ export function describe(ui: View, frame: LabFrame): [string, string] {
   if (ui.cup === 'B' && b.comparison === 'snapshot') return ['对照快照', '这一杯停在留样时刻，只用于比较。切回 A 杯就能继续实验。']
   switch (ui.stop) {
     case 'snow':
-      if (a.solid > 0) return ['白云从落点散开', '白色颗粒是碳酸钙。点进白云，看看它是怎么来的。']
+      if (a.solid > 0) {
+        const { stirAge, impacts } = frame.active
+        const fresh = impacts.some(e => e.solid > 0 && e.age < 4.9)
+        if (fresh) return ['白云从落点散开', '氯化钙和碳酸钠相遇，生成白色的碳酸钙。点进白云看看。']
+        if (stirAge < 3) return ['白色颗粒又飘起来了', '轻搅能让沉淀重新悬浮。看杯下的读数，固体质量没有增加。']
+        if (stirAge < 10 || impacts.some(e => e.solid > 0 && e.age < 15))
+          return ['白色颗粒慢慢下沉', '上面的液体渐渐变清。看杯底，白色的颗粒还在。']
+        return ['杯底积了一层白雪', '在液体里划一下，让颗粒重新飘起来。再看沉淀质量有没有变化。']
+      }
+      if (a.carbonate > 0) return ['两种离子都在，怎么没下雪？', '溶液还没饱和，钙离子和碳酸根仍散在水里。再试一滴。']
       if (a.volume > 60 || b.log.length) return ['杯中依然清澈', '试试让氯化钙和碳酸钠溶液相遇。']
       if (ui.busy) return ['第一滴正在落下', '留意液面下方，白色会先在哪里出现？']
       return ['烧杯里下雪了', '两杯透明的液体，白色的东西从哪儿来？']
@@ -61,7 +72,7 @@ export function describe(ui: View, frame: LabFrame): [string, string] {
         ['缺的究竟是哪一种？', '换成氯化钙溶液，给杯中补一些钙离子。']
     case 'gas':
       return a.generated > 0 ? ['气泡去了哪里？', '醋酸和碳酸氢根反应生成二氧化碳。点进杯中，跟住其中一个碳。'] :
-        ['这一次，冒出了什么？', '滴管里是醋酸，杯里是碳酸氢钠溶液。看看液面上下有什么变化。']
+        ['这一次，冒出了什么？', '杯里有碳酸氢钠。滴入醋酸，留意液面上下的变化。']
     case 'balance':
       return ui.inclusive ? ['把杯外也算进来', '杯中物质加上已逸出的二氧化碳，正好等于初始溶液和全部加料的质量。'] :
         ['天平为什么变轻了？', '这只烧杯是敞口的。只称杯中物质，逸出的二氧化碳就不在秤上了。']
@@ -69,6 +80,7 @@ export function describe(ui: View, frame: LabFrame): [string, string] {
       if (!ui.indicator) return ['颜色消失，酸碱性还在', '关掉甲基红显示，溶液的 pH 不变。']
       if (a.ph! >= 6) return ['同一种黄，多个 pH', '甲基红在 pH 4.4 到 6.0 之间由红转黄。黄色可以出现在微酸性和碱性溶液里。']
       if (a.ph! >= 4.4) return ['从红到黄，经过橙色', '现在正处在甲基红的变色范围。再加一点碱，看 pH 怎样变化。']
+      if (a.added.water > 0 && !a.added.acid && !a.added.base) return ['稀释了，还是红色', '加水使醋酸溶液的 pH 升高了，但还没进入甲基红的变色范围。']
       if (a.added.base > 0) return ['还是红色，pH 变了', '甲基红要到 pH 4.4 左右才开始明显变色。']
       return ['颜色能告诉你多少？', '甲基红让醋酸溶液显出红色。逐滴加碱，留意颜色和 pH。']
     case 'dilute':
@@ -84,10 +96,12 @@ export function describe(ui: View, frame: LabFrame): [string, string] {
 }
 export function acidity(ph: number) { return Math.abs(ph - 7) < .005 ? '近中性' : ph < 7 ? '酸性' : '碱性' }
 export const format = (n: number, d = 2) => Number(n.toFixed(d)).toString()
+export const solidMass = (mg: number) => mg > 0 && mg < .005 ? '<0.01 mg' : mg.toFixed(2) + ' mg'
+export const gasAmount = (n: number) => n > 0 && n < .0005 ? '<0.001 mmol' : n.toFixed(3) + ' mmol'
 export function quantity(ui: View, a: Analysis) {
   switch (ui.bench.mode) {
-    case 'snow': return 'CaCO₃  ' + a.solidMg.toFixed(2) + ' mg'
-    case 'gas': return 'CO₂  ' + a.gas.toFixed(3) + ' mmol'
+    case 'snow': return 'CaCO₃  ' + solidMass(a.solidMg)
+    case 'gas': return 'CO₂  ' + gasAmount(a.gas)
     case 'ph': return 'pH  ' + a.ph!.toFixed(2)
     case 'blank': return 'NaCl  ' + (1000 * a.salt / a.volume).toFixed(2) + ' mmol/L'
   }

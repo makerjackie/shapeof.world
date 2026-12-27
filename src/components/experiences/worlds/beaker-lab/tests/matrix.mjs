@@ -37,16 +37,29 @@ async function view(page,locale,label,w,h){
     }
     const box=el.querySelector('.wk-card')
     if(box && box.scrollWidth>box.clientWidth+2) issues.push(['overflow',box.scrollWidth,box.clientWidth])
+    const body=box?.querySelector('.wk-card-body')
+    if(body && body.scrollWidth>body.clientWidth+2) issues.push(['card body overflow',body.scrollWidth,body.clientWidth])
+    if(body && body.clientHeight<60) issues.push(['insufficient card space',body.clientHeight])
     for(const control of el.querySelectorAll('button:not([disabled]),select,input,summary')) {
       if (control.closest('.wk-steps-tabs')) continue
-      const {x,y,width:w,height:h}=control.getBoundingClientRect()
+      let {x,y,width:w,height:h}=control.getBoundingClientRect()
       if(!w || !h || getComputedStyle(control).visibility==='hidden') continue
-      const top=document.elementFromPoint(x+w/2,y+h/2)
-      if (box?.contains(control) && !overlap(control.getBoundingClientRect(),box.getBoundingClientRect())) continue
       const cap=control.getAttribute('aria-label') || control.innerText
+      // The card header stays fixed. For controls below the fold, verify
+      // that the actual scroll container can bring each target into reach.
+      const start = body?.scrollTop ?? 0
+      if (body?.contains(control)) {
+        const area = body.getBoundingClientRect()
+        if (y<area.top || y+h>area.bottom) {
+          body.scrollTop += y+h/2-area.top-area.height/2
+          y=control.getBoundingClientRect().y
+          if (y<area.top-1 || y+h>area.bottom+1) issues.push(['clipped after scroll',cap])
+        }
+      }
+      const top=document.elementFromPoint(x+w/2,y+h/2)
       hits.push([cap,...[x,y,w,h].map(Math.round)])
-      if(box?.contains(control) && y+h/2>box.getBoundingClientRect().bottom-3) continue
       if(!control.contains(top)) issues.push(['blocked',cap,top?.closest('button,[class]')?.className?.toString(),...[x,y,w,h].map(Math.round)])
+      if(body) body.scrollTop=start
     }
     if (el.dataset.lang==='en' && /\p{Script=Han}/u.test(el.innerText)) issues.push(['untranslated'])
     return {issues,hits,width:innerWidth,height:innerHeight}

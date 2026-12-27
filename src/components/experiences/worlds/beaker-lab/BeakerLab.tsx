@@ -12,7 +12,7 @@ import { frameFor, type Viewport } from './layout'
 import { tracksFor } from './micro'
 import type { Experiment, LabFrame } from './frame'
 import { Runner } from './runner'
-import { route } from './tour'
+import { featured, route } from './tour'
 import { publish } from './share'
 import { openSample, useAddress } from './useAddress'
 import { describe, formulas, ionName, messageText, quantity } from './words'
@@ -39,7 +39,7 @@ function TryIt({ lab, ui }: Controls) {
   if (stop === 'supply' && shown) return <Action outline icon={Scales} onClick={() => lab.toggle('compare')}>{tx('改变起始用量')}</Action>
   if (stop === 'ph' && shown) return <Action outline icon={Drop} onClick={() => lab.drop('base')}>{tx('再加一滴碱')}</Action>
   if (stop === 'dilute' && shown) return <Action outline icon={Info} onClick={() => lab.toggle('facts')}>{tx('看懂读数')}</Action>
-  if (stop === 'snow' && (ui.reagent !== 'carbonate' || ui.amount !== 1))
+  if (!shown && (ui.reagent !== featured(stop) || ui.amount !== 1))
     return <Action outline icon={Drop} onClick={() => lab.drop()}>{tx('滴一滴')} · {formulas[ui.reagent]}</Action>
   const label = stop === 'limit' ? '连续滴加' : stop === 'supply' ? '补一点钙' : stop === 'dilute' || stop === 'blank' ? '加清水'
     : stop === 'ph' ? '逐滴加碱' : stop === 'gas' ? '滴加醋酸' : '滴一滴'

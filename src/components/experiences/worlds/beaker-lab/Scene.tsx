@@ -6,7 +6,7 @@ import { cancelWorldFrame, isWorldPaused, requestWorldFrame, subscribeWorldPlayb
 import { createGlass, createSound } from './glass'
 import { createMicro } from './micro'
 import { attachInput } from './input'
-import { frameFor, type Viewport } from './layout'
+import { frameFor, upright, type Viewport } from './layout'
 import type { LabFrame, Quality } from './frame'
 import type { Runner } from './runner'
 
@@ -34,15 +34,16 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
     const ctx = target.getContext('2d', { alpha: false })
     if (!ctx) { setFailed(true); return }
     const glass = createGlass(), micro = createMicro(), sound = createSound()
-    let alive = true, unlocked = false
+    let alive = true, unlocked = false, sleeping = false
     let size: Viewport, frame: LabFrame
+    let pairKey = '', pairTitle = 0
     let job = 0, last = 0, lastPaint = 0, quality = initialQuality()
     let nextPaint = true, drawing = false, wasMoving = false
     const costs: number[] = []
     const shell = target.closest('.experience-page')
-    const silent = () => latest.current.muted || document.hidden || isWorldPaused()
+    const silent = () => latest.current.muted || sleeping || document.hidden || isWorldPaused()
     const wake = () => {
-      if (!alive || job || document.hidden || isWorldPaused()) return
+      if (!alive || sleeping || job || document.hidden || isWorldPaused()) return
       job = requestWorldFrame(loop)
     }
     const request = () => { nextPaint = true; wake() }
@@ -80,9 +81,26 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
       }
       const sourceButton = Array.from(shell?.querySelectorAll<HTMLElement>('.experience-sources-button') ?? [])
         .map(el => el.getBoundingClientRect()).find(rect => rect.width > 0)
+      const cardTop = anchor('.wk-card', 'top')
+      let titleBottom = anchor('.wk-title','bottom')
+      // The frozen reference has a shorter caption. Reuse the same camera
+      // on both sides of the switch, including after opening a fact sheet.
+      const key = lab.bench.B && upright(width, height)
+        ? [width, height, latest.current.locale, lab.bench.mode, lab.state.focus, lab.bench.comparison].join('/') : ''
+      if (pairKey !== key) { pairKey = key; pairTitle = 0 }
+      if (key && !cardTop && !clean && !lab.state.lens.open && titleBottom) {
+        if (!pairTitle && lab.frozen) {
+          // A direct link may open on B, before A has ever been measured.
+          const focus = lab.state.focus
+          pairTitle = !focus ? 0 : height <= 710 ? 248 :
+            focus === 'dilute' ? 345 : focus === 'balance' ? 309 : 319
+        }
+        pairTitle = Math.max(pairTitle, titleBottom)
+        titleBottom = pairTitle
+      }
       size = { width, height, dpr, quality, locale: latest.current.locale, clean,
         toolbarLeft: sourceButton ? sourceButton.left - box.left : undefined,
-        cardTop: anchor('.wk-card', 'top'), titleBottom: anchor('.wk-title','bottom'),
+        cardTop, titleBottom,
         lowerEdge: anchor('.wk-tools','top') }
       target.dataset.quality = quality
       onSize(size)
@@ -106,7 +124,7 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
     }
     function loop(now: number) {
       job = 0
-      if (!alive || document.hidden || isWorldPaused() || !size) return
+      if (!alive || sleeping || document.hidden || isWorldPaused() || !size) return
       const dt = last ? Math.min(.1, Math.max(0, (now - last) / 1000)) : 0
       last = now
       drawing = true
@@ -114,7 +132,7 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
       drawing = false
       const s = lab.state
       const lensMotion = s.lens.zoom !== Number(s.lens.open) || (s.lens.open && s.lens.playing)
-      const idle = !lab.busy && !lab.bench.log.length
+      const idle = lab.quiet
       const moving = lensMotion || (!s.paused && !(lab.reduced && idle))
       const interval = quality === 'low' || (idle && !lensMotion) ? 30 : 14
       if (nextPaint || (!moving && wasMoving) || (moving && now - lastPaint >= interval)) {
@@ -127,13 +145,14 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
       else last = 0
     }
     const sleep = () => {
+      sleeping = true
       if (job) cancelWorldFrame(job)
       job = 0
       last = 0
       sound.mute(true)
       if (lab.flowing) lab.stopFlow()
     }
-    const resume = () => { last = 0; mute(); request() }
+    const resume = () => { sleeping = false; last = 0; mute(); request() }
     const visibility = () => { if (document.hidden) sleep(); else resume() }
     const unsubscribe = subscribeWorldPlayback({ onPause: sleep, onResume: resume })
     const observer = new ResizeObserver(resize)

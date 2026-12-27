@@ -1,9 +1,17 @@
-/** Observe real Web Audio output at the final gain. No playback recordings or microphone. */
+/** Observe real Web Audio at the final gain. Optional listening copy from
+ * this gain alone, with no microphone or operating-system capture. */
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { host, open, shot, next, report, save } from './browser.mjs'
 
 function probe() {
-  const state = window.labAudio = { started:0, byType:{}, samples:[], taps:[], events:[], master:null, ac:null, peak:0, peakRms:0 }
+  const state = window.labAudio = { paints:0, started:0, byType:{}, samples:[], taps:[], events:[], master:null, ac:null, peak:0, peakRms:0 }
+  const transform = CanvasRenderingContext2D.prototype.setTransform
+  CanvasRenderingContext2D.prototype.setTransform = function(...args) {
+    if (this.canvas.classList.contains('bl-stage')) state.paints++
+    return transform.apply(this,args)
+  }
   const connect = AudioNode.prototype.connect
   const start = AudioScheduledSourceNode.prototype.start
   AudioScheduledSourceNode.prototype.start = function(...args) {
@@ -16,6 +24,28 @@ function probe() {
     if (this instanceof GainNode && to === this.context.destination) {
       const ac = state.ac = this.context
       state.master = this
+      if (state.listen && !state.stopListening) {
+        // A private second output from this one test page. Does not alter the
+        // output gain or route sound from the desktop back into the page.
+        const tap = ac.createMediaStreamDestination()
+        connect.call(this, tap)
+        const parts = []
+        const capture = new MediaRecorder(tap.stream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:128000})
+        capture.ondataavailable = e => { if(e.data.size) parts.push(e.data) }
+        state.stopListening = () => new Promise((resolve,reject)=>{
+          capture.onerror = e => reject(e.error)
+          capture.onstop = () => {
+            this.disconnect(tap)
+            for (const track of tap.stream.getTracks()) track.stop()
+            const file = new FileReader()
+            file.onload = () => resolve(file.result.split(',')[1])
+            file.onerror = () => reject(file.error)
+            file.readAsDataURL(new Blob(parts,{type:'audio/webm'}))
+          }
+          capture.stop()
+        })
+        capture.start()
+      }
       const meter = ac.createAnalyser()
       meter.fftSize = 2048
       connect.call(this, meter)
@@ -39,13 +69,32 @@ function probe() {
   }
 }
 const browser = await host(process.env.QA_BROWSER)
-const page = await open(browser,{locale:'zh',before:probe,muted:false})
+const mobile = process.argv.includes('touch')
+const page = await open(browser,{locale:'zh',before:probe,muted:false,
+  ...(mobile ? {width:390,height:844,dpr:2,mobile:true} : {})})
+report.input = mobile ? 'emulated touch' : 'mouse and keyboard'
+const listen = process.argv.includes('listen')
+if (listen) await page.evaluate(()=>{ window.labAudio.listen=true })
 const wait = ms => page.waitForTimeout(ms)
 const sel = x=>page.locator(x)
 const mute = sel('[data-bgm-muted]:visible').first()
-const tool = name=>sel('.wk-tools').getByRole('button',{name,exact:true}).click()
+const hit = button=>mobile ? button.tap() : button.click()
+const tool = name=>hit(sel('.wk-tools').getByRole('button',{name,exact:true}))
+const proceed = ()=>mobile ? sel('.wk-next').tap() : next(page)
+const drop = ()=>mobile ? page.touchscreen.tap(231,259) : next(page)
 const key = name=>page.keyboard.press(name)
-const chapter = i=>sel('.wk-steps-tab > button').nth(i).click()
+const chapter = i=>hit(sel('.wk-steps-tab > button').nth(i))
+const stir = async () => {
+  if (!mobile) return key('s')
+  const ptr = await page.context().newCDPSession(page)
+  const send = (type,x)=>ptr.send('Input.dispatchTouchEvent',{
+    type, touchPoints:type==='touchEnd'?[]:[{x,y:552,id:1,radiusX:4,radiusY:4}],
+  })
+  await send('touchStart',130)
+  for (const x of [140,150,160,175,190]) await send('touchMove',x)
+  await send('touchEnd')
+  await ptr.detach()
+}
 page.setDefaultTimeout(9500)
 report.sound=[]
 async function measure(name,act,time) {
@@ -58,7 +107,7 @@ async function measure(name,act,time) {
   await wait(time)
   const m = await page.evaluate(()=>{
     const p=window.labAudio
-    return {count:p.taps.length,state:p.ac?.state, gain:p.master?.gain.value,events:p.events,
+    return {count:p.taps.length, audioTime:p.ac?.currentTime,state:p.ac?.state, gain:p.master?.gain.value,events:p.events,
       started:p.started, byType:p.byType,peak:p.peak,rms:p.peakRms,clock:history.state?.beakerLab?.clock}
   })
   m.sources = m.started-started
@@ -73,28 +122,35 @@ try {
   assert.equal(before.started,0)
   assert.equal(await mute.getAttribute('data-bgm-muted'),'false')
   const signals = []
-  signals.push(await measure('drop',()=>next(page),880))
-  signals.push(await measure('stir',()=>key('s'),1080))
+  signals.push(await measure('drop',drop,880))
+  signals.push(await measure('stir',stir,1080))
   signals.push(await measure('glass',()=>tool('复位'),850))
-  await mute.click()
+  await hit(mute)
   assert.equal(await mute.getAttribute('data-bgm-muted'),'true')
   await wait(320)
-  const silent = await measure('muted drop',()=>next(page),1750)
+  const silent = await measure('muted drop',drop,1750)
   assert.equal(silent.sources,0)
   assert.equal(silent.gain,0)
   assert(silent.peak<.00001)
   assert.match(await sel('.bl-sample').innerText(),/2\.83 mg/)
   await shot(page,'silent-drop')
-  await mute.click()
+  await hit(mute)
   await wait(240)
-  signals.push(await measure('lens',()=>sel('.wk-pin').click(),1020))
+  signals.push(await measure('lens',()=>hit(sel('.wk-pin')),1020))
   await chapter(1)
   await wait(810)
-  signals.push(await measure('gas additions',()=>next(page),2060))
+  signals.push(await measure('gas additions',proceed,2060))
   signals.push(await measure('bubbles alone',null,1650))
   for (const m of signals) {
     assert.equal(m.count,1)
     assert(m.sources>0 && m.peak>.0001 && m.peak<1 && m.rms>.00001)
+  }
+  if (listen) {
+    const data = await page.evaluate(()=>window.labAudio.stopListening())
+    const bytes = Buffer.from(data, 'base64')
+    assert(bytes.length > 2000)
+    await writeFile(join(process.env.QA_OUT,'signals.webm'),bytes,{flag:'wx'})
+    console.log('Listening sample',bytes.length,'bytes')
   }
   await sel('.bl-lab[data-micro]').waitFor({state:'detached'})
   const ctx = await page.context().newCDPSession(page)
@@ -120,11 +176,15 @@ try {
   }
   report.background = mode
   const suspended = await page.evaluate(()=>({
-    clock:history.state.beakerLab.clock,
+    clock:history.state.beakerLab.clock, paints:window.labAudio.paints,
+    readout:document.querySelector('.bl-sample')?.innerText,
     gain:window.labAudio.master.gain.value,started:window.labAudio.started,
   }))
   await wait(1360)
+  report.suspended=suspended
   assert.equal(suspended.gain,0)
+  assert.equal(await page.evaluate(()=>window.labAudio.paints),suspended.paints)
+  assert.equal(await sel('.bl-sample').first().innerText(),suspended.readout)
   assert.equal(await page.evaluate(()=>history.state.beakerLab.clock),suspended.clock)
   assert.equal(await page.evaluate(()=>window.labAudio.started),suspended.started)
   if (which) await ctx.send('Browser.setWindowBounds',{windowId:which.windowId,bounds:{windowState:'normal'}})
@@ -139,14 +199,18 @@ try {
   const resume = await measure(mode,null,340)
   assert(resume.events.some(([kind,hidden])=>kind==='visibilitychange' && hidden))
   assert((resume.clock-suspended.clock)<1.25)
+  assert(await page.evaluate(()=>window.labAudio.paints)>suspended.paints)
   assert.equal(await page.evaluate(()=>document.hidden),false)
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')))
-  await wait(200)
+  const hidden=await page.evaluate(()=>[history.state.beakerLab.clock,window.labAudio.paints])
+  await wait(1050)
+  assert.deepEqual(await page.evaluate(()=>[history.state.beakerLab.clock,window.labAudio.paints]),hidden)
   assert.equal(await page.evaluate(()=>window.labAudio.master.gain.value),0)
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow')))
   await wait(240)
   assert((await page.evaluate(()=>window.labAudio.master.gain.value))>.1)
-  await key('p')
+  if (mobile) await tool('暂停')
+  else await key('p')
   await wait(490)
   const after = await measure('paused gas',null,900)
   assert.equal(after.sources,0)

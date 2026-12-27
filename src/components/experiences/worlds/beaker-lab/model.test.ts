@@ -66,6 +66,26 @@ describe('Calcium carbonate at 25 °C', () => {
     check(a)
   })
 
+  it('reports water saturation from free activities and closes both element budgets', () => {
+    const tiny = dose(.05), second = add(tiny, 'carbonate', .05)
+    expect(inspect(tiny).saturation!).toBeGreaterThan(0)
+    expect(inspect(tiny).saturation!).toBeLessThan(1)
+    expect(inspect(tiny).solid).toBe(0)
+    expect(inspect(second).saturation!).toBeCloseTo(1, 9)
+    expect(inspect(second).solidMg).toBeCloseTo(.14095, 4)
+    for (const cup of [tiny, second, dose(1), dose(8), dose(12), dose(40), add(second, 'water', 38)]) {
+      const a = inspect(cup), s = a.species
+      const ratio = s.Ca * s.CO3 * gamma1(a) ** 8 / (a.volume ** 2 * 10 ** -8.480)
+      expect(a.saturation).toBeCloseTo(ratio, 9)
+      const pairs = s.CaCO3aq + s.CaHCO3
+      expect(a.calcium - a.solid).toBeCloseTo(s.Ca + pairs, 11)
+      expect(a.carbonate - a.solid).toBeCloseTo(s.CO3 + s.HCO3 + s.CO2aq + pairs, 11)
+    }
+    expect(inspect(createSample('snow')).saturation).toBe(0)
+    for (const mode of ['gas', 'ph', 'blank'] as const)
+      expect(inspect(createSample(mode)).saturation).toBeNull()
+  })
+
   it('reproduces Ksp, both carbonate equilibria, ion pairs and Kw independently', () => {
     for (const ml of [1, 4, 8, 10, 24, 40]) {
       const a = inspect(dose(ml))

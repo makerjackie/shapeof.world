@@ -1,6 +1,6 @@
 import { readBoolean, readNumber, readOption, readPattern, type ShareState } from '~/lib/share-state'
 import {
-  commit, current, elapse, prepare, reagents, vesselTime, type Bench, type CupId, type Entry, type Strength,
+  commit, current, doseVolume, elapse, prepare, reagents, vesselTime, type Bench, type CupId, type Entry, type Strength,
 } from './bench'
 import { GAS_TIME_SECONDS, type Reagent } from './model'
 import { initial, filmSeconds, type Setup } from './runner'
@@ -148,7 +148,7 @@ export function restore(data: Params): Setup {
   return {
     ...initial(), bench: b, lens, focus, aim, cup,
     reagent: readOption(data, 'feed', reagents, featured(step)),
-    amount: readNumber(data, 'ml', 1, { min: .25, max: 5 }),
+    amount: doseVolume(readNumber(data, 'ml', 1)),
     indicator: readBoolean(data, 'dye', true), inclusive: readBoolean(data, 'all', false),
     paused: lens.open || readBoolean(data, 'hold', false), slow: readBoolean(data, 'slow', false),
   }

@@ -65,6 +65,10 @@
 }
 .bl-lab :is(.bl-curve, .bl-indicator) > div:not(.wk-tabs), .bl-field, .bl-link, .bl-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bl-lab .bl-curve svg { color: var(--bl-ice); width: 100%; }
+.bl-lab .bl-curve .wk-slider { width: 100%; }
+@container (max-width: 970px) or (max-height: 545px) {
+  .bl-lab .wk-title .bl-curve svg text { display: none; }
+}
 .bl-lab :is(.bl-curve, .bl-indicator) strong, .bl-lab .bl-weigh output { font-size: 18px; font-weight: 560; color: var(--bl-ice); }
 .bl-lab .bl-weigh output { font-size: clamp(20px, 2.4cqw, 36px); letter-spacing: .01em; }
 .bl-lab .bl-range { position: relative; height: 5px; margin-top: 6px; border-radius: 4px; background: #53838b; }
@@ -76,10 +80,21 @@
 .bl-lab .wk-card {
   left: var(--wk-edge); right: auto; top: 47%; transform: translateY(-50%); width: min(360px, 35cqw);
   max-height: min(68cqh, 100cqh - var(--wk-top) - 145px); padding: 18px 20px 21px; box-sizing: border-box;
-  background: linear-gradient(136deg, #122731ee, #061320f2); overscroll-behavior: contain; scrollbar-width: thin;
+  background: linear-gradient(136deg, #122731ee, #061320f2);
+  display: flex; flex-direction: column; overflow: hidden;
 }
 .bl-lab[data-paired="2"] .wk-card { left: 2.3cqw; width: min(355px, 27.5cqw); }
-.bl-lab .wk-card-body { grid-template-columns: minmax(0,1fr); font-size: 14px; line-height: 1.6; gap: 12px; }
+/* Keep the cup ID and close button reachable when a long card scrolls. */
+.bl-lab .wk-card > :is(.wk-card-head, h3) { flex: none; }
+.bl-lab .wk-card-body {
+  grid-template-columns: minmax(0,1fr); grid-auto-rows: max-content; font-size: 14px; line-height: 1.6; gap: 12px;
+  min-height: 0; overflow-y: auto; margin: -4px -6px; padding: 4px 6px;
+  overscroll-behavior: contain; scrollbar-width: thin; scroll-padding-block: 5px;
+}
+.bl-lab .wk-card[data-scroll]::after {
+  content: ''; position: absolute; pointer-events: none; right: 5px; top: var(--bl-offset);
+  width: 3px; height: var(--bl-grip); border-radius: 4px; background: #bdebea88;
+}
 .bl-lab .wk-card-body .wk-action { min-width: 0; white-space: normal; line-height: 1.25; justify-content: flex-start; font-size: 14px; gap: 7px; }
 .bl-lab .wk-card-body .wk-action.is-outline { justify-content: center; padding-inline: 13px; }
 .bl-lab .wk-card-body .wk-tabs, .bl-field select { width: 100%; }
@@ -98,6 +113,21 @@
 .bl-lab .bl-facts { margin: 0; display: grid; gap: 0; font-size: 13px; }
 .bl-lab .bl-facts > div { padding: 6px 0; border-bottom: 1px solid #d6f1ff1a; }
 .bl-lab .bl-facts dd { margin: 0; color: #bcf6f3; }
+.bl-lab .bl-distribution { margin: 5px 0 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.bl-lab .bl-distribution table { width: 100%; border-collapse: collapse; color: inherit; text-align: right; }
+.bl-lab .bl-distribution :is(td, th) { border: 0; padding: 2px 0; font-weight: 500; white-space: nowrap; }
+.bl-lab .bl-distribution th:first-child { text-align: left; }
+.bl-lab .bl-distribution thead { color: var(--bl-silver); }
+.bl-lab .bl-rail { display: flex; overflow: hidden; height: 7px; border-radius: 2px; background: #b2e6f115; margin-bottom: 4px; }
+.bl-lab .bl-distribution thead th:not(:first-child)::before {
+  content: ''; display: inline-block; width: 9px; height: 8px; border-radius: 2px; margin-right: 5px;
+}
+.bl-lab .bl-distribution thead th:nth-child(2)::before, .bl-lab .bl-rail i:first-child { background: #f2fafa; }
+.bl-lab .bl-distribution thead th:last-child::before, .bl-lab .bl-rail i:last-child {
+  background: repeating-linear-gradient(120deg, #68d1d8 0 2px, #247489 2px 5px);
+}
+.bl-lab .bl-distribution .bl-field { font-size: 12px; margin: 4px 0; }
+.bl-lab .bl-chemistry small { margin-top: 9px; }
 .bl-lab details summary { cursor: pointer; color: var(--bl-ice); }
 
 @container (min-width: 721px) and (min-aspect-ratio: 9/10) and (max-height: 700px) {
@@ -203,6 +233,8 @@
   }
   .bl-lab .wk-tools .wk-round { width: 35px; height: 35px; }
   .bl-lab .wk-tools svg { width: 18px; height: 18px; }
+  /* The kit reserves a row for a transport that is hidden while inspecting a particle. */
+  .wk:has(.wk-transport) .bl-lab[data-panel="particle"] .wk-card { bottom: auto; }
   .bl-lab .wk-card { top: var(--wk-top); left: 3cqw; bottom: auto; right: auto; width: min(320px, 44cqw); max-height: calc(100cqh - var(--wk-top) - 57px); padding: 8px 14px; transform: none; }
   .bl-lab .bl-sample { font-size: 12px; min-height: 26px; }
   .bl-lab .bl-swap { width: 59cqw; left: 64%; transform: translateX(-50%); }

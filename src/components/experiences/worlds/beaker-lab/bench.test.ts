@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CAPACITY_ML } from './model'
-import { current, prepare, commit, elapse, recentStirs, replay, undo, type Bench } from './bench'
+import { canAdd, CAPACITY_ML } from './model'
+import { agitation, current, prepare, commit, elapse, reagents, replay, undo, type Bench, type CupId } from './bench'
 import { Runner } from './runner'
 import { route } from './tour'
 import { frameFor, aimAt, hitCup, localPoint } from './layout'
@@ -16,6 +16,29 @@ function drop(b: Bench, ml = 1): Bench {
 const port = { width: 1440, height: 900, dpr: 1, locale: 'zh', quality: 'high', clean: false } as const
 
 describe('event ledger', () => {
+  it('keeps drop-specific calcium and carbon inventories through a snapshot, split and undo', () => {
+    const first = drop(prepare(), .05), second = drop(first, .05)
+    const before = first.A.changes[0].partition!
+    expect(before.calcium).toBeCloseTo(.24, 12)
+    expect(before.carbonate).toBeCloseTo(.0015, 12)
+    expect(before.solid).toBe(0)
+    expect(before.saturation).toBeLessThan(1)
+    expect(second.A.changes[0].partition).toEqual(before)
+    const after = second.A.changes[1].partition!
+    expect(after.saturation).toBeCloseTo(1, 9)
+    expect(after.solid).toBe(second.A.reading.solid)
+    const compared = commit(commit(second, { type:'snapshot' }), { type:'strength', value:2 })
+    expect(compared.B!.changes[1].partition).toEqual(after)
+    expect(compared.A.changes[0].partition!.solid).toBeGreaterThan(0)
+    const halves = commit(second, { type:'split' })
+    for (const vessel of [halves.A, halves.B!]) {
+      expect(vessel.changes[0].partition!.saturation).toBe(before.saturation)
+      expect(vessel.changes[1].partition).toEqual({ solid: after.solid / 2, calcium: after.calcium / 2,
+        carbonate: after.carbonate / 2, saturation: after.saturation })
+    }
+    expect(undo(halves).A.changes).toEqual(second.A.changes)
+    expect(undo(second).A.changes).toEqual(first.A.changes)
+  })
   it('waits for contact, then rolls back all material and optical state', () => {
     const r = new Runner()
     r.drop()
@@ -60,6 +83,7 @@ describe('event ledger', () => {
     expect(current(r.bench, 'B')).toEqual(saved)
   })
   it('keeps only the stir impulses that actually reached each vessel', () => {
+    const recentStirs = (b: Bench, id: CupId) => agitation(b, id).ages
     const stirred = commit(elapse(drop(prepare()), 14), { type: 'stir', cup: 'A' })
     const initial = commit(elapse(stirred, 1), { type: 'stir', cup: 'A' })
     const frozen = commit(elapse(initial, 2), { type: 'snapshot' })
@@ -76,6 +100,24 @@ describe('event ledger', () => {
     expect(recentStirs(again, 'B')).toEqual([0, 3, 4])
     expect(current(again, 'B').reading.solid * 2).toBeCloseTo(current(stirred, 'A').reading.solid, 12)
   })
+  it('carries actual swipe effort to motion and sound without changing the reaction', () => {
+    const simulate = (effort: number) => {
+      const r = new Runner()
+      r.drop()
+      go(r, 3)
+      let gain = 0
+      r.sound = event => { if (event.kind === 'stir') gain = event.intensity }
+      r.edit({ type:'stir', cup:'A', effort })
+      go(r, .4)
+      const again = replay('snow',1,r.bench.log,r.bench.time)
+      expect(agitation(again,'A')).toEqual(agitation(r.bench,'A'))
+      return { motion:frameFor(r,port).active.stir, gain, sample:r.bench.A.sample }
+    }
+    const gentle = simulate(.33), quick = simulate(.95)
+    expect(gentle.motion).toBeLessThan(quick.motion)
+    expect(gentle.gain).toBeLessThan(quick.gain)
+    expect(gentle.sample).toEqual(quick.sample)
+  })
   it('recomputes the same history when changing initial stock, leaving a frozen original', () => {
     const r = new Runner()
     r.enter('supply')
@@ -87,6 +129,70 @@ describe('event ledger', () => {
     expect(r.bench.A.changes.map(d => d.at)).toEqual(r.bench.B!.changes.map(d => d.at))
     r.undo()
     expect(r.bench.A.reading.solid).toEqual(solid)
+  })
+  it('stops publishing finished motion and wakes on a new change', () => {
+    const r = new Runner()
+    r.reduced = true
+    expect(r.quiet).toBe(true)
+    r.drop()
+    expect(r.quiet).toBe(false)
+    go(r, 2)
+    r.pause()
+    go(r, 26)
+    expect(r.quiet).toBe(true)
+    let updates = 0
+    r.notify = () => { updates++ }
+    go(r, 4)
+    expect(updates).toBe(0)
+    r.edit({ type: 'stir', cup: 'A' })
+    expect(r.quiet).toBe(false)
+    go(r, 11)
+    expect(r.quiet).toBe(true)
+    r.enter('gas')
+    r.drop()
+    go(r, 1)
+    r.edit({ type: 'snapshot' })
+    go(r, 24)
+    expect(r.quiet).toBe(false)
+    go(r, 97)
+    expect(r.quiet).toBe(true)
+    expect(current(r.bench, 'B').reading.gas).toBeGreaterThan(.01)
+    expect(current(r.bench, 'A').reading.gas).toBeLessThan(1e-11)
+  })
+  it('will not loop a demo when a physical split leaves less than one minimum dose', () => {
+    const lab = new Runner()
+    lab.drop('water', .05)
+    go(lab)
+    lab.edit({ type: 'split' })
+    for (let i = 0; i < 13; i++) { lab.drop('water',5); go(lab) }
+    lab.drop('water',4.95)
+    go(lab)
+    expect(lab.view().reading.volume).toBeCloseTo(99.975, 9)
+    expect(lab.shown).toBe(true)
+    expect(lab.invalid()).toBe('full')
+  })
+  it('allows the visitor to cross saturation in two equal small drops', () => {
+    const r = new Runner()
+    r.amount(0)
+    expect(r.state.amount).toBe(.05)
+    r.drop()
+    go(r, .8)
+    expect(r.view().reading.carbonate).toBeCloseTo(.0015, 12)
+    expect(r.view().reading.solid).toBe(0)
+    expect(r.view().reading.ions.CO3).toBeGreaterThan(0)
+    expect(r.message).toBe('clear')
+    expect(r.shown).toBe(false)
+    r.drop()
+    go(r, 2)
+    expect(r.state.paused).toBe(true)
+    expect(r.view().reading.solidMg).toBeCloseTo(.14095, 4)
+    expect(r.view().reading.solid).toBeLessThan(r.view().reading.carbonate)
+    const after = restore(decodeShareState(encodeShareState(publish(r.state))))
+    expect(after.bench.A.reading.solidMg).toBeCloseTo(.14095, 4)
+    expect(after.amount).toBe(.05)
+    r.undo()
+    expect(r.view().reading.solid).toBe(0)
+    expect(r.view().reading.carbonate).toBeCloseTo(.0015, 10)
   })
   it('does not confuse a blank with an unmodelled combination', () => {
     const r = new Runner()
@@ -147,6 +253,40 @@ describe('one control leads through every stop', () => {
       expect(r.shown, id).toBe(true)
       expect(r.view().reading.error).toBeLessThan(1e-8)
     }
+  })
+  it('resumes an unfinished chapter without replacing the current cup by a demonstration', () => {
+    const r = new Runner()
+    r.amount(2.75)
+    r.aim(-.24)
+    r.drop()
+    go(r, 2)
+    const sample = r.bench
+    r.enter('gas')
+    r.amount(.5)
+    r.drop()
+    go(r, .5)
+    const fizz = r.bench
+    r.enter('snow')
+    expect(r.bench).toBe(sample)
+    expect(r.state.amount).toBe(2.75)
+    expect(r.state.aim).toBe(-.24)
+    expect(r.state.paused).toBe(true)
+    r.zoom(true)
+    r.seek(.23)
+    r.follow('Na')
+    r.enter('gas')
+    expect(r.bench).toBe(fizz)
+    expect(r.state.amount).toBe(.5)
+    r.enter('ions')
+    expect(r.bench).toBe(sample)
+    expect(r.state.lens.progress).toBe(.23)
+    expect(r.state.lens.track).toBe('Na')
+    r.enter('snow')
+    r.enter('blank')
+    r.show()
+    go(r, 4)
+    r.enter('snow')
+    expect(r.bench).toEqual(prepare())
   })
   it('can skip animations, go backwards and enter every chapter directly', () => {
     const r = new Runner()
@@ -230,7 +370,7 @@ describe('camera and public samples', () => {
     expect(r.stop).toBe('snow')
     expect(r.bench.A.reading.volume).toBe(60)
     expect(r.state.aim).toBe(.32)
-    expect(r.state.amount).toBe(.25)
+    expect(r.state.amount).toBe(.05)
     expect(r.state.reagent).toBe('carbonate')
   })
 })
@@ -347,6 +487,54 @@ describe('interaction and share regressions', () => {
     })
   }
 
+  it('roundtrips 108 mixed samples and both sides of comparisons within shared-time precision', () => {
+    let seed = 73019
+    const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+    const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)]
+    let count = 0
+    for (const mode of ['snow', 'gas', 'ph', 'blank'] as const) {
+      for (const pair of ['single', 'snapshot', 'split'] as const) {
+        for (let turn = 0; turn < 9; turn++) {
+          const r = new Runner()
+          r.enter(mode)
+          r.strength(pick([.5, 1, 2] as const))
+          const feeds = reagents.filter(k => canAdd(r.bench.A.sample, k))
+          for (let j = 0; j < 13; j++) {
+            if (j === 5 && pair !== 'single') r.edit({ type: pair })
+            if (j === 8 && pair === 'snapshot') r.strength(pick([.5, 1, 2] as const))
+            if (j >= 5 && pair === 'split') r.select(pick(['A', 'B'] as const))
+            r.amount(pick([.05, .2, .55, 1.1, 1.75, 2.65]))
+            r.aim(.60 * random() - .30)
+            r.choose(pick(feeds))
+            r.drop()
+            go(r, .5 + random())
+          }
+          if (!r.state.paused) r.pause()
+          const packed = encodeShareState(publish(r.state))
+          expect(packed.length).toBeLessThan(300)
+          const copy = restore(decodeShareState(packed))
+          expect(copy.bench.comparison).toBe(r.bench.comparison)
+          expect(copy.cup).toBe(r.state.cup)
+          for (const id of ['A','B'] as const) {
+            if (!r.bench[id]) continue
+            const a = current(r.bench, id).reading, b = current(copy.bench, id).reading
+            expect(b.error).toBeLessThan(1e-8)
+            for (const k of ['volume','solid','carbonate','calcium','gas','escaped','massTotalMg','salt'] as const)
+              expect(b[k], packed + ' ' + id + ' ' + k).toBeCloseTo(a[k], 5)
+            if (a.ph !== null) expect(b.ph!).toBeCloseTo(a.ph, 7)
+            for (const f of feeds) expect(b.added[f]).toBeCloseTo(a.added[f], 10)
+          }
+          count++
+        }
+      }
+    }
+    expect(count).toBe(108)
+  })
+  it('matches the dose slider when reading off-grid volume parameters', () => {
+    expect(restore({ step:'snow', ml:'0.2517' }).amount).toBe(.25)
+    expect(restore({ step:'snow', ml:'3.72' }).amount).toBe(3.7)
+    expect(restore({ step:'snow', ml:'NaN' }).amount).toBe(1)
+  })
   it('never lets a malformed recipe select a nonexistent species or expand large runs', () => {
     const s = restore({ step:'ions', track:'Na', a:'n1x999~a1x25', from:'balance' })
     expect(s.lens.track).toBe('Ca')

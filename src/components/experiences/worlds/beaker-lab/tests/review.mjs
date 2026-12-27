@@ -54,7 +54,10 @@ document.addEventListener('click',event=>{
     event.stopPropagation()
   }
 },true)
-createRoot(document.getElementById('app')).render(<RouterProvider router={router}/>)
+const root=createRoot(document.getElementById('app'))
+const show=()=>root.render(<RouterProvider router={router}/>)
+show()
+${process.env.QA_RESOURCE_TEST==='1' ? "window.labMount = visible => visible ? show() : root.render(null)" : ''}
 `
 const stubs = {
   // No reporting, service worker or intent-based loading of other worlds.

@@ -1,4 +1,4 @@
-import { clamp, current, recent, recentStirs, vesselTime, type CupId } from './bench'
+import { agitation, clamp, current, recent, vesselTime, type CupId } from './bench'
 import { cloudFocus } from './glass'
 import { CAPACITY_ML } from './model'
 import type { CupFrame, LabFrame, Point, Quality } from './frame'
@@ -58,7 +58,7 @@ function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame 
     clamp(Math.atan2(view.width * .34 - tip.x, Math.max(35, tip.y - 30)), -.88, .28) :
     clamp(Math.atan2(view.width - tip.x + 22, Math.max(52, tip.y - 169)), .82, 1.28) :
       clamp(toHeader, -1.24, view.height <= 510 ? -.95 : .291)
-  const impacts = recent(v, time)
+  const impacts = recent(v, time), motion = agitation(b, id)
   const source = impacts.slice().reverse().find(e => b.mode === 'snow' ? e.solid > 1e-7 : b.mode === 'gas' ? e.gas > 0 : true)
   const age = source?.age ?? 24, stirAge = time - v.stirred
   const focus = {
@@ -71,7 +71,7 @@ function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame 
     experiment: b.mode, reagent: flight?.dose.reagent ?? reagent, seed: b.seed,
     time, capacity: CAPACITY_ML, volume: a.volume, solid: a.solid, gas: a.gas, escaped: a.escaped, ph: a.ph,
     ions: a.ions, acetic: a.species.HAc, acetate: a.species.Ac,
-    color: indicator ? a.color : null, impacts, stirAge, stirAges: recentStirs(b, id), stir: Math.exp(-stirAge / 1.7),
+    color: indicator ? a.color : null, impacts, stirAge, stirAges: motion.ages, stir: motion.strength,
   }
   if (b.mode === 'snow' && a.solid > 0) frame.focus = cloudFocus(frame)
   return frame

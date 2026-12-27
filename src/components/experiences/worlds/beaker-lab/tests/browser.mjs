@@ -7,7 +7,7 @@ import { worldPath } from '../../../../../lib/world-urls.ts'
 export const out = process.env.QA_OUT
 export const base = process.env.QA_BASE || 'http://127.0.0.1:47111'
 if (new URL(base).hostname !== '127.0.0.1') throw new Error('Use only the dedicated loopback QA server')
-export const report = { base, errors: [], external: [], reporting: [], visits: [], renders: [] }
+export const report = { base, errors: [], external: [], reporting: [], visits: [], renders: [], network: [] }
 export const shots = new Map()
 export const host = async (browser = 'chromium') => {
   await mkdir(out, { recursive: true })
@@ -21,7 +21,7 @@ export async function open(browser, { width = 1440, height = 900, locale = 'zh',
     deviceScaleFactor: dpr, hasTouch: mobile, locale: locale === 'zh' ? 'zh-CN' : 'en-US',
     reducedMotion: reduce ? 'reduce' : 'no-preference', serviceWorkers: 'block',
   })
-  await context.route('**/*', (route) => {
+  await context.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== base) {
       report.external.push(url.hostname)
@@ -31,21 +31,31 @@ export async function open(browser, { width = 1440, height = 900, locale = 'zh',
       report.reporting.push(url.pathname)
       return route.fulfill({ status: 204 })
     }
+    const lag = Number(process.env.QA_RPC_LATENCY_MS ?? 0)
+    if (lag > 0 && /serverfn/i.test(url.pathname))
+      await new Promise(resolve => setTimeout(resolve, Math.min(lag, 1200)))
     return route.continue()
   })
   await context.addInitScript(({ muted }) => {
     localStorage.setItem('oneworld.site-bgm.muted.v1', muted ? '1' : '0')
-    localStorage.setItem('oneworld.guide.beaker-lab.v1', 'done')
     sessionStorage.setItem('oneworld.analytics.qa', '1')
     navigator.sendBeacon = () => true
   }, { muted })
   if (before) await context.addInitScript(before)
   const page = await context.newPage()
   const id = locale + '-' + width + 'x' + height
+  const record = (req, result) => {
+    const url = new URL(req.url())
+    if (url.origin !== base || (!['fetch','xhr','document'].includes(req.resourceType()) && result !== 'error')) return
+    report.network.push({ id, ms: Date.now() - start, result, path: url.pathname, location: page.url() })
+  }
+  page.on('request', req => record(req, 'request'))
+  page.on('requestfinished', req => record(req, 'finished'))
+  page.on('requestfailed', req => record(req, req.failure()?.errorText ?? 'error'))
   page.on('pageerror', error => report.errors.push({id, kind:'page', message: error.stack?.slice(0,1800) || error.message}))
   page.on('console', item => {
     if (item.type() === 'error' || item.type() === 'warning')
-      report.errors.push({id,kind:item.type(),message:item.text().slice(0,500)})
+      report.errors.push({id,ms:Date.now()-start,url:page.url(),kind:item.type(),message:item.text().slice(0,1000)})
   })
   page.on('response', res => {
     if (res.status() >= 400) report.errors.push({id,kind: res.status(),message: res.url().slice(0,250)})

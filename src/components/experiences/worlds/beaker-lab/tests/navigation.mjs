@@ -142,4 +142,6 @@ try {
   await browser.close()
   await save()
 }
-assert(!report.errors.length && !report.external.length)
+assert(!report.errors.length && !report.external.length && !report.reporting.length)
+const aborted = report.network.filter(entry => /serverfn/i.test(entry.path) && /abort|cancel/i.test(entry.result))
+assert.deepEqual(aborted, [], 'Leaving a document must not start a route load')

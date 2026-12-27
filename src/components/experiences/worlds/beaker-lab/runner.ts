@@ -1,8 +1,8 @@
 import {
-  checkDose, clamp, commit, current, defaultReagent, elapse, prepare, undo,
-  type Bench, type CupId, type Dose, type Event, type Refusal, type Strength,
+  checkDose, clamp, commit, current, defaultReagent, doseVolume, elapse, EPS, MIN_DOSE_ML, prepare, undo,
+  type Bench, type CupId, type Dose, type Event, type Refusal, type Strength, type Vessel,
 } from './bench'
-import { CAPACITY_ML, FEED_MOLAR, type Reagent } from './model'
+import { CAPACITY_ML, FEED_MOLAR, type Experiment, type Reagent } from './model'
 import { atStep, chapter, example, featured, focusOf, freshLens, hasShown, type Place, type Stop } from './tour'
 import type { SoundEvent, Track } from './frame'
 
@@ -56,6 +56,7 @@ export class Runner {
   private demo = false
   private uiTime = 0
   private extra: Dose[] = []
+  private saved = new Map<Experiment, Setup>()
   notify: () => void = () => {}
   sound: (event: SoundEvent) => void = () => {}
 
@@ -64,9 +65,18 @@ export class Runner {
   get stop() { return atStep(this.state) }
   get flowing() { return this.stream?.count === Infinity }
   get busy() { return !!this.stream || !!this.flight || this.extra.length > 0 }
+  /** Once sediment, stirring and any open-system gas exchange have finished,
+   * only the hanging drop moves. Frozen B can never keep the clock awake. */
+  get quiet() {
+    if (this.busy) return false
+    const { A, B, comparison, time } = this.bench
+    const settled = (v: Vessel) => time - v.stirred >= 10 &&
+      (!v.changes.length || time - v.at >= (v.reading.gas > 0 ? 120 : 25))
+    return settled(A) && (comparison !== 'split' || settled(B!))
+  }
   get frozen() { return this.state.cup === 'B' && this.bench.comparison === 'snapshot' }
   get shown() {
-    const full = this.bench[this.state.cup]!.reading.volume >= CAPACITY_ML && this.stop !== 'balance'
+    const full = this.bench[this.state.cup]!.reading.volume > CAPACITY_ML - MIN_DOSE_ML + EPS && this.stop !== 'balance'
     return full || hasShown({ ...this.state, demonstrating: this.demo })
   }
   view(): View {
@@ -124,7 +134,7 @@ export class Runner {
   }
   amount(ml: number) {
     if (!Number.isFinite(ml)) return
-    this.state.amount = clamp(Math.round(ml * 4) / 4, .25, 5)
+    this.state.amount = doseVolume(ml)
     this.signal()
   }
   aim(x: number) {
@@ -228,10 +238,10 @@ export class Runner {
     this.state.cup = event.type === 'stir' ? event.cup : 'A'
     if (event.type === 'stir') {
       this.state.paused = false
-      this.play('stir')
+      this.play('stir', event.effort ?? .6)
       this.signal('stirred')
     } else {
-      this.play('glass')
+      this.play('glass', (event.type === 'split' ? .45 : .29) + .45 * b.A.reading.volume / CAPACITY_ML)
       this.signal(event.type === 'snapshot' ? 'saved' : event.type === 'split' ? 'divided' : event.type === 'strength' ? 'changed' : null)
     }
   }
@@ -302,6 +312,23 @@ export class Runner {
     const mode = chapter(stop)
     const same = this.bench.mode === mode
     if (same && stop !== this.stop && this.demo) this.finishDemo()
+    if (!same) {
+      // StepBar remembers where each unfinished chapter was left. Keep its
+      // actual cup too. A saved setup has no in-flight drops or running timers.
+      const again = this.stop === 'blank' && stop === 'snow' && this.shown
+      if (again) this.saved.clear()
+      else {
+        const s = this.state
+        this.saved.set(s.bench.mode, { ...s, lens: { ...s.lens }, paused: s.paused || this.busy || Number.isFinite(this.freezeAt) })
+        const prior = this.saved.get(mode)
+        this.saved.delete(mode)
+        if (prior && atStep(prior) === stop) {
+          this.restore(prior)
+          this.play('glass', .3)
+          return
+        }
+      }
+    }
     this.cancel()
     this.panel = null
     const s = this.state
@@ -341,16 +368,16 @@ export class Runner {
     if ((stop === 'limit' || stop === 'dilute') && !this.bench.B) this.edit({ type: 'snapshot' })
     const a = this.bench[this.state.cup]!.reading
     const room = CAPACITY_ML - a.volume
-    if (room < .25) { this.signal('full'); return }
+    if (room < MIN_DOSE_ML - EPS) { this.signal('full'); return }
     const reagent = featured(stop)
     const target = stop === 'limit' ? Math.ceil((a.calcium - a.carbonate) / FEED_MOLAR - 1e-6) + 4
       : stop === 'supply' || stop === 'gas' ? 3 : stop === 'ph' ? Math.round(a.acid / FEED_MOLAR)
       : stop === 'dilute' || stop === 'blank' ? 4 : 1
-    const ml = Math.min(stop === 'dilute' || stop === 'blank' ? 5 : 1, room)
+    const ml = Math.min(stop === 'dilute' || stop === 'blank' ? 5 : 1, Math.floor((room + EPS) * 20) / 20)
     this.state.reagent = reagent
     this.state.amount = ml
     this.state.slow = false
-    this.batch(this.dose(reagent, ml), Math.max(1, Math.min(target, Math.floor(room / ml))), true)
+    this.batch(this.dose(reagent, ml), Math.max(1, Math.min(target, Math.floor((room + EPS) / ml))), true)
   }
 
   tick(dt: number) {
@@ -371,7 +398,7 @@ export class Runner {
     this.uiTime += dt
     if (this.uiTime >= (lens.open ? .065 : .14)) {
       this.uiTime = 0
-      if (lens.open || this.busy || (!s.paused && (this.bench.log.length > 0 || this.panel))) this.notify()
+      if ((lens.open && lens.playing) || this.busy || (!s.paused && !this.quiet)) this.notify()
     }
   }
 

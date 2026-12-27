@@ -4,7 +4,7 @@ import {
 import { useEffect, useRef } from 'react'
 import { Action, Card, Slider, Tabs } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { current, reagents } from './bench'
+import { current, MIN_DOSE_ML, reagents } from './bench'
 import { canAdd, FEED_MOLAR, START_MOLAR, type Reagent } from './model'
 import { format, formulas, ionName, names, quantity } from './words'
 import { Indicator, mmol, Weigh, YieldCurve, type Controls } from './Readings'
@@ -25,7 +25,7 @@ function Reagents({ ui, lab }: Controls) {
       </select>
     </label>
     <div className="bl-field"><span>{tx('每滴代表')}</span><b>{format(ui.amount)} mL</b></div>
-    <Slider label={tx('每滴体积')} min={.25} max={5} step={.25} value={ui.amount} readout={format(ui.amount) + ' mL'} onChange={value => lab.amount(value)} />
+    <Slider label={tx('每滴体积')} min={MIN_DOSE_ML} max={5} step={MIN_DOSE_ML} value={ui.amount} readout={format(ui.amount) + ' mL'} onChange={value => lab.amount(value)} />
     <div className="bl-actions">
       <Action outline icon={Drop} onClick={() => lab.drop()}>{tx('滴一滴')}</Action>
       <Action icon={ui.flowing ? Stop : WaveSine} onClick={() => ui.flowing ? lab.stopFlow() : lab.startFlow()}>
@@ -36,6 +36,8 @@ function Reagents({ ui, lab }: Controls) {
     </div>
     {invalid === 'unmodeled' && <p className="bl-warn">{tx('未模拟这种组合，杯中没有变化。')}</p>}
     <small>{tx('每滴是一份虚拟加料，外观已放大。')} {ui.reagent !== 'water' && <>{formulas[ui.reagent]} · {FEED_MOLAR * 1000} mmol/L</>}</small>
+    {ui.bench.mode === 'snow' && ui.reagent === 'carbonate' && !ui.reading.solid &&
+      <small>{tx('把每滴调到最小，比较第一滴和第二滴。')}</small>}
     <div className="bl-link">
       <Action icon={MagnifyingGlassPlus} onClick={() => lab.zoom(true)}>{tx('微观观察')}</Action>
       <Action icon={Scales} onClick={() => lab.toggle('compare')}>{tx('留样与分杯')}</Action>
@@ -50,13 +52,14 @@ function Compare({ ui, lab }: Controls) {
     {b.comparison === 'split' ? <>
       <p>{tx('两杯都可以继续加料。初始溶液、已加物料和此前逸出的记录各算一半。')}</p>
       <Tabs label={tx('切换烧杯')} value={ui.cup} tabs={[{ id:'A', label:'A' },{ id:'B', label:'B' }]} onChange={id => lab.select(id as 'A' | 'B')} />
-      <div className="bl-field"><span>{tx('转移体积')}</span><b>{format(ui.reading.transferMl)} mL</b></div>
-      <div className="bl-field"><span>{tx('两杯合计')}</span><b>{format(b.A.reading.volume + b.B!.reading.volume)} mL</b></div>
+      <div className="bl-field"><span>{tx('转移体积')}</span><b>{format(ui.reading.transferMl, 3)} mL</b></div>
+      <div className="bl-field"><span>{tx('两杯合计')}</span><b>{format(b.A.reading.volume + b.B!.reading.volume, 3)} mL</b></div>
     </> : <>
       {b.comparison === 'snapshot' ? <>
         <p>{tx('B 留在取样时刻，不参加总量统计。改变 A 杯用量来对比。')}</p>
-        <div className="bl-field"><span>A</span><b>{quantity(ui, current(b, 'A').reading)}</b></div>
-        <div className="bl-field"><span>{tx('对照快照')}</span><b>{quantity(ui, b.B!.reading)}</b></div>
+        <small>{tx('起始浓度')} · {formulas[stock]}</small>
+        <div className="bl-field"><span>A · {format(1000 * START_MOLAR * b.strength)} mmol/L</span><b>{quantity(ui, current(b, 'A').reading)}</b></div>
+        <div className="bl-field"><span>{tx('对照快照')} · {format(1000 * START_MOLAR * b.B!.sample.strength)} mmol/L</span><b>{quantity(ui, b.B!.reading)}</b></div>
         {differentAdditions && <div className="bl-choice">
           <small>{tx('两杯的加料记录不同。想只比较起始浓度，可先更新快照。')}</small>
           <Action outline icon={Eye} onClick={() => lab.edit({ type: 'snapshot' })}>{tx('用当前 A 杯更新快照')}</Action>
@@ -84,11 +87,19 @@ function Facts({ ui, lab }: Controls) {
     {b.mode === 'snow' && <>
       <strong className="bl-equation">Ca²⁺ + CO₃²⁻ → CaCO₃(s)</strong>
       <p>{tx('每个化学式单位需要一个钙离子和一个碳酸根。钠离子和氯离子留在水里。')}</p>
-      <YieldCurve ui={ui} />
-      {rows([[tx('投入的钙'), mmol(a.calcium)], [tx('投入的碳酸盐'), mmol(a.carbonate)],
-        [tx('计量上限'), mmol(Math.min(a.calcium, a.carbonate))], ['CaCO₃(s)', mmol(a.solid)],
-        ['Ca²⁺(aq)', mmol(a.ions.Ca)], ['CO₃²⁻(aq)', mmol(a.ions.CO3)], ['Na⁺(aq)', mmol(a.ions.Na)], ['Cl⁻(aq)', mmol(a.ions.Cl)]])}
-      <small>{tx('25 °C，按方解石估算，Ksp ≈ 3.31 × 10⁻⁹。考虑碳酸解离和钙离子对，未饱和时不析出。')}</small>
+      <YieldCurve key={ui.cup} ui={ui} explore />
+      <details className="bl-chemistry">
+        <summary>{tx('当前杯中的物种与平衡')}</summary>
+        {rows([[tx('投入的钙'), mmol(a.calcium)], [tx('投入的碳酸盐'), mmol(a.carbonate)],
+          [tx('计量上限'), mmol(Math.min(a.calcium, a.carbonate))], ['CaCO₃(s)', mmol(a.solid)],
+          ['Ca²⁺(aq)', mmol(a.ions.Ca)], ['CO₃²⁻(aq)', mmol(a.ions.CO3)],
+          ['HCO₃⁻(aq)', mmol(a.species.HCO3)], ['CO₂*(aq)', mmol(a.species.CO2aq)],
+          ['CaCO₃⁰(aq)', mmol(a.species.CaCO3aq)], ['CaHCO₃⁺(aq)', mmol(a.species.CaHCO3)],
+          ['Na⁺(aq)', mmol(a.ions.Na)], ['Cl⁻(aq)', mmol(a.ions.Cl)]])}
+        <small>{tx('水中的无机碳还包括碳酸氢根、溶解的二氧化碳和离子对。表中两种离子对都含一个钙和一个碳。')}</small>
+        <small>{tx('25 °C，按方解石估算，Ksp ≈ 3.31 × 10⁻⁹。考虑碳酸解离和钙离子对，未饱和时不析出。')}</small>
+        <small>{tx('Q 是水里游离钙离子与碳酸根的活度积。Q/Ksp 小于 1 时，溶液未饱和。固体与溶液共存时，这个比值为 1。')}</small>
+      </details>
     </>}
     {b.mode === 'gas' && <>
       <strong className="bl-equation">CH₃COOH + HCO₃⁻ → CH₃COO⁻ + CO₂ + H₂O</strong>
@@ -143,10 +154,36 @@ export function Panels(props: Controls) {
     if (!ui.panel) return
     const origin = document.activeElement
     const box = ref.current?.querySelector<HTMLElement>('.wk-card')
-    box?.scrollTo(0, 0)
+    const body = box?.querySelector<HTMLElement>('.wk-card-body')
+    body?.scrollTo(0, 0)
     const close = box?.querySelector<HTMLButtonElement>('.wk-card-head button')
     if (origin instanceof HTMLElement && origin.matches(':focus-visible')) close?.focus({ preventScroll:true })
-    return () => { if (origin instanceof HTMLElement && origin.isConnected && box?.contains(document.activeElement)) origin.focus({ preventScroll:true }) }
+    // Overlay scrollbars disappear on touch screens. Indicate the position
+    // even before the user discovers that the card can be scrolled.
+    const signal = () => {
+      if (!body || !box) return
+      const { clientHeight: h, scrollHeight: all, scrollTop: top } = body
+      const active = all > h + 1 && body.clientWidth === body.offsetWidth
+      box.toggleAttribute('data-scroll', active)
+      if (!active) return
+      const length = Math.max(14, h * h / all)
+      const y = Math.min(1, Math.max(0, top / (all - h))) * (h - length)
+      box.style.setProperty('--bl-offset', body.offsetTop + y + 'px')
+      box.style.setProperty('--bl-grip', length + 'px')
+    }
+    const observer = new ResizeObserver(signal)
+    if (body) {
+      observer.observe(body)
+      body.addEventListener('scroll', signal, { passive:true })
+      body.addEventListener('toggle', signal, true)
+      signal()
+    }
+    return () => {
+      observer.disconnect()
+      body?.removeEventListener('scroll', signal)
+      body?.removeEventListener('toggle', signal, true)
+      if (origin instanceof HTMLElement && origin.isConnected && box?.contains(document.activeElement)) origin.focus({ preventScroll:true })
+    }
   }, [ui.panel])
   const tab = ui.panel
   if (!tab) return null

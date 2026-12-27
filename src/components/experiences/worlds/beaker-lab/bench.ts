@@ -12,13 +12,16 @@ export type Comparison = 'snapshot' | 'split' | null
 export type Dose = { reagent: Reagent; ml: number; x: number }
 export type Event =
   | ({ type: 'add'; cup: CupId; releasedAt?: number } & Dose)
-  | { type: 'stir'; cup: CupId }
+  | { type: 'stir'; cup: CupId; effort?: number }
   | { type: 'snapshot' | 'split' | 'release' }
   | { type: 'strength'; value: Strength }
   /** Equivalent gas ages of a pair reconstructed from a public recipe. */
   | { type: 'residence'; a: number; b: number }
 export type Entry = Event & { at: number }
-export type Change = Omit<Impact, 'age'> & { at: number }
+/** The equilibrium immediately after this drop, also used for historical readout.
+ * A later change to the water must not rewrite an earlier measurement. */
+export type Partition = Pick<Analysis, 'calcium' | 'carbonate' | 'solid'> & { saturation: number }
+export type Change = Omit<Impact, 'age'> & { at: number; partition?: Partition }
 export interface Vessel {
   sample: Sample
   reading: Analysis
@@ -41,8 +44,10 @@ export interface Bench {
 
 export const defaultReagent = { snow: 'carbonate', gas: 'acid', ph: 'base', blank: 'water' } as const
 export const reagents: Reagent[] = ['calcium', 'carbonate', 'bicarbonate', 'acid', 'base', 'water', 'salt']
+export const MIN_DOSE_ML = .05
 export const EPS = 1e-9
 export const clamp = (x: number, min = 0, max = 1) => Math.min(max, Math.max(min, x))
+export const doseVolume = (ml: number) => clamp(Math.round(ml * 20) / 20, MIN_DOSE_ML, 5)
 export const SEED = 11027
 
 function vessel(sample: Sample, at = 0, changes: readonly Change[] = [], stirred = -Infinity): Vessel {
@@ -83,12 +88,20 @@ function pour(v: Vessel, event: Dose, id: number): Vessel {
   const change: Change = {
     id, at: v.at, ml: event.ml, x: event.x, reagent: event.reagent,
     solid: to.solid - from.solid, gas: to.generated - from.generated, before: from.color, after: to.color,
+    partition: to.saturation === null ? undefined : {
+      calcium: to.calcium, carbonate: to.carbonate, solid: to.solid, saturation: to.saturation,
+    },
   }
   return { ...v, sample, reading: to, changes: [...v.changes, change] }
 }
 function halves(v: Vessel): [Vessel, Vessel] {
   const [a, b] = split(v.sample)
-  const events = v.changes.map(e => ({ ...e, solid: e.solid / 2, gas: e.gas / 2, ml: e.ml / 2 }))
+  const events = v.changes.map(e => {
+    const p = e.partition
+    const partition = p && { calcium: p.calcium / 2, carbonate: p.carbonate / 2,
+      solid: p.solid / 2, saturation: p.saturation }
+    return { ...e, solid: e.solid / 2, gas: e.gas / 2, ml: e.ml / 2, partition }
+  })
   return [vessel(a, v.at, events, v.stirred), vessel(b, v.at, events, v.stirred)]
 }
 
@@ -134,6 +147,7 @@ export function commit(b: Bench, e: Event): Bench {
       return { ...b, [e.cup]: pour(current(b, e.cup), e, log.length), log }
     case 'stir':
       if (!b[e.cup] || (e.cup === 'B' && b.comparison === 'snapshot')) return b
+      if (e.effort != null && (!Number.isFinite(e.effort) || e.effort < 0 || e.effort > 1)) return b
       return { ...b, [e.cup]: { ...b[e.cup]!, stirred: time }, log }
   }
 }
@@ -160,24 +174,29 @@ export function undo(b: Bench): Bench {
 
 /** A snapshot inherits the earlier stirring of A and never any later
  * motion. An actual split inherits it up to division, then acts independently. */
-export function recentStirs(b: Bench, id: CupId): number[] | undefined {
+export function agitation(b: Bench, id: CupId): { ages?: number[]; strength: number } {
   const time = vesselTime(b, id)
-  if (time - b[id]!.stirred > 10) return undefined
-  let source = id
+  if (!b[id] || time - b[id]!.stirred > 10) return { strength: 0 }
+  let source = id, strength = 0
   const ages: number[] = []
   for (let i = b.log.length - 1; i >= 0; i--) {
     const e = b.log[i]
     if (time - e.at > 10) break
     if (source === 'B' && (e.type === 'split' || e.type === 'snapshot')) source = 'A'
-    if (e.type === 'stir' && e.cup === source && e.at <= time) ages.push(time - e.at)
+    if (e.type === 'stir' && e.cup === source && e.at <= time) {
+      const age = time - e.at
+      const pulse = e.effort == null ? 1 : .32 + .68 * e.effort
+      strength = Math.max(strength, pulse * Math.exp(-age / 1.7))
+      ages.push(age)
+    }
   }
-  return ages
+  return { ages, strength }
 }
 
 export function recent(v: Vessel, t: number): Impact[] {
   const events: Impact[] = []
   for (let i = v.changes.length - 1; i >= 0; i--) {
-    const { at, ...e } = v.changes[i]
+    const { at, partition: _reading, ...e } = v.changes[i]
     if (t - at > 22) break
     events.push({ ...e, age: Math.max(0, t - at) })
   }

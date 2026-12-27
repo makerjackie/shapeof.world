@@ -3,7 +3,7 @@
  * volumes in mL, masses in mg, time in simulation seconds. No renderer clock,
  * stirring, random numbers or sampled particles enter the equilibrium solver.
  */
-import { acetate, calcite, indicator } from './chemistry/equilibrium.ts'
+import { acetate, calcite, indicator, KSP } from './chemistry/equilibrium.ts'
 import { audit, CALCITE_MASS, CO2_MASS, inventory, type Amounts, type Inputs } from './chemistry/ledger.ts'
 export type { Species } from './chemistry/ledger.ts'
 
@@ -69,8 +69,11 @@ function prepare(recipe: Recipe) {
   let ph: number | null = null
   let generated = 0
   let ionicStrength: number | null = null
+  let saturation: number | null = null
   if (volume > 0 && experiment === 'snow') {
     const eq = calcite(calcium / volume, carbonate / volume, salt / volume)
+    // Equilibrated water only. Davies raises gamma to z² for each of the two free ions.
+    saturation = eq.Ca * eq.CO3 * eq.gamma ** 8 / KSP
     for (const key of ['Ca', 'CO3', 'HCO3', 'CaCO3', 'CaCO3aq', 'CaHCO3', 'CO2aq', 'H3O', 'OH'] as const) {
       n[key] = eq[key] * volume
     }
@@ -98,7 +101,7 @@ function prepare(recipe: Recipe) {
   n.CO2escaped = escaped
   const composition = {
     ...inputs, elements, initialMg, addedMg, massTotalMg, species: n,
-    generated, ph, color: ph === null ? null : indicator(ph), ionicStrength,
+    generated, ph, color: ph === null ? null : indicator(ph), ionicStrength, saturation,
   }
   // New volume and composition supersede any previous snapshot values.
   return { ...recipe, escaped, volume, composition } as const
