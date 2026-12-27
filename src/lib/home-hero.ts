@@ -1,5 +1,6 @@
 import { classicPicks } from '~/data/home-curation'
 import { worldArtifactManifest } from '~/data/world-artifacts'
+import { worldThumbnail } from '~/lib/posters'
 
 /** The route and the hero must preload and display the same cover. */
 export const HERO_WORLD_IDS: readonly string[] = worldArtifactManifest.heroWorldIds ?? classicPicks
@@ -8,7 +9,11 @@ export const HERO_WORLD_IDS: readonly string[] = worldArtifactManifest.heroWorld
 export const HERO_TALL_MEDIA = '(max-width: 720px) and (orientation: portrait)'
 export const HERO_WIDE_MEDIA = '(min-width: 721px), (orientation: landscape)'
 
-export function heroPoster(id: string, tall = false): string {
+export function heroPoster(id: string | undefined, tall = false): string | undefined {
+  if (!id) return undefined
+  if (id === HERO_WORLD_IDS[0] && worldArtifactManifest.heroFallback) {
+    return worldArtifactManifest.heroFallback === 'thumbnail' ? worldThumbnail({ id }) : undefined
+  }
   return tall ? `/assets/posters/mobile/${id}.webp` : `/assets/posters/${id}.webp`
 }
 

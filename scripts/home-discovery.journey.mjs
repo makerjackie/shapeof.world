@@ -7,7 +7,7 @@
  * Each viewport is a separate, sequential Chromium context. No production requests.
  */
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
@@ -30,16 +30,21 @@ assert.ok(['127.0.0.1', 'localhost'].includes(origin.hostname) && origin.protoco
 
 // Read the release independently of the generated homepage and directory.
 const announced = release.changelogIds.map(id => changelogReleases.find(item => item.id === id && item.date === release.date))
+const publicIds = new Set(JSON.parse(await readFile(new URL('../public/generated/world-artifacts/exploration.json', import.meta.url), 'utf8')))
+const earlierToday = new Set(changelogReleases.flatMap(item => item.date === release.date && !release.changelogIds.includes(item.id)
+  ? (item.worldIds ?? []).filter(id => !item.previewWorldIds?.includes(id)) : []))
+const isLaunch = id => firstSeen[id] === release.date && !earlierToday.has(id)
 const expected = [...new Set(announced.flatMap(item => item?.worldIds?.filter(id =>
-  !item.previewWorldIds?.includes(id) && Object.hasOwn(firstSeen, id) &&
-  (firstSeen[id] === item.date || item.majorUpdateWorldIds?.includes(id))) ?? []))]
-const additions = expected.filter(id => firstSeen[id] === release.date)
+  !item.previewWorldIds?.includes(id) && publicIds.has(id) &&
+  (isLaunch(id) || item.majorUpdateWorldIds?.includes(id))) ?? []))]
+const additions = expected.filter(isLaunch)
 const currentEdition = release.version === '2026.12.27.1'
-if (currentEdition) assert.deepEqual([additions.length, expected.length, Object.keys(firstSeen).length], [9, 21, 78])
+if (currentEdition) assert.deepEqual([additions.length, expected.length, publicIds.size], [9, 21, 78])
 
 const sizes = { phone: [390, 844], narrow: [320, 568], landscape: [844, 390], desktop: [1440, 900] }
 const matrix = Object.keys(sizes).flatMap(size => [size + '-zh', size + '-en'])
 if (mode === 'full' && expected.length) matrix.push('links-zh')
+if (mode === 'full' && currentEdition) matrix.push('filters-zh')
 if (mode === 'full' && additions.length && expected.length > 2) matrix.push('returning-zh')
 const cases = only?.split(',') ?? (mode === 'smoke' ? ['phone-zh', 'desktop-en'] : matrix)
 assert.ok(cases.every(key => matrix.includes(key)), 'Unknown viewport or unsupported mode')
@@ -82,7 +87,8 @@ async function readHome(page) {
         usable: top >= -1 && bottom <= innerHeight + 1 && left >= -1 && right <= innerWidth + 1 && link.contains(hit),
       }
     }
-    const cover = document.querySelector('.home-hero-picture[data-active="true"] img')
+    const cover = document.querySelector('.home-hero-picture[data-active="true"] img') ??
+      document.querySelector('.home-hero-preview')
     const picks = [...document.querySelectorAll('.home-hero-picks button')].map(button => ({
       id: new URL(button.querySelector('img').src).pathname.split('/').at(-1).replace(/\.webp$/, ''),
       ...target(button),
@@ -128,11 +134,26 @@ async function newest(page, prefix, row) {
   const button = page.locator('.home-sort button').nth(1)
   await button.click()
   await page.waitForFunction(key => localStorage.getItem(key) === 'newest', sortKey)
+  if (mode !== 'baseline') await page.waitForFunction(([selector, first]) =>
+    !first || document.querySelector(selector)?.pathname.endsWith('/' + first), [cards, expected[0]])
   await showDirectory(page, row, 'newest')
   row.newest = (await directoryCards(page)).slice(0, expected.length)
   if (mode !== 'baseline' && currentEdition) {
     assert.deepEqual(row.newest.map(item => item.id), expected, 'Same-day order must match the release')
     assert.ok(row.newest.every(item => item.date === release.date), 'Every released card needs its date')
+    if (mode === 'full' && ['phone-zh', 'desktop-en'].includes(row.key)) {
+      await page.locator('.home-collection-progress').scrollIntoViewIfNeeded()
+      await page.waitForFunction(([selector, count]) => document.querySelectorAll(selector).length === count,
+        [cards, publicIds.size])
+      const catalogue = await directoryCards(page)
+      assert.deepEqual(new Set(catalogue.map(item => item.id)), publicIds)
+      assert.ok(catalogue.every((item, index) => item.date && (!index || item.date <= catalogue[index - 1].date)),
+        'A missing or misordered date on the second page')
+      row.datedPublicCount = catalogue.length
+      await page.locator(cards).last().scrollIntoViewIfNeeded()
+      await visibleImages(page)
+      await shot(page, row.key, 'newest-tail')
+    }
   }
 }
 
@@ -240,7 +261,10 @@ async function checkLinks(page, prefix, row) {
     const entry = { id }
     row.links.push(entry)
     try {
-      await page.locator(cards).nth(index).click()
+      const card = page.locator(cards).nth(index)
+      await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      entry.fromY = await page.evaluate(() => scrollY)
+      await card.click()
       await page.waitForURL(url => url.pathname === prefix + '/' + id)
       const world = page.locator(`.experience-page[data-world-id="${id}"]`)
       await world.waitFor()
@@ -250,8 +274,24 @@ async function checkLinks(page, prefix, row) {
       await ui.or(world.getByRole('alert')).first().waitFor()
       assert.ok(await ui.isVisible(), `Failed to open ${id}`)
       entry.step = await ui.getAttribute('data-step')
+      if (video) {
+        // Leave a viewable frame per experiment, not just the loading shell.
+        await page.waitForTimeout(700)
+        await page.waitForFunction(() => !document.querySelector('.experience-page [data-ready="false"]'), null, { timeout: 18_000 })
+        assert.equal(await world.locator('.renderer-error').count(), 0)
+        entry.frames = await world.locator('canvas:visible').evaluateAll(list => list.map(el => [el.width, el.height]))
+        await shot(page, row.key, String(index + 1).padStart(2, '0') + '-' + id)
+      }
       await page.goBack()
       await releaseCards(page, prefix)
+      // Check the actual return position before Playwright can scroll the next link into view.
+      await page.waitForFunction(([selector, i]) => {
+        const el = document.querySelectorAll(selector)[i]
+        if (!el) return false
+        const rect = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+      }, [cards, index], { timeout: 4000 })
+      entry.backY = await page.evaluate(() => scrollY)
       entry.returned = true
     } catch (error) {
       entry.failure = error.message
@@ -262,6 +302,41 @@ async function checkLinks(page, prefix, row) {
     console.log(id, entry.returned ? 'opened and returned' : entry.failure)
   }
   assert.deepEqual(row.links.filter(item => !item.returned), [], 'Unreachable release cards')
+}
+
+// Regression for a debounced search leaking across scopes, and the sticky
+// selector leaving a reader in the footer after 21 results shrink to nine.
+async function checkFilters(page, prefix, row) {
+  await open(page, prefix + '/worlds')
+  await page.locator(grid + '.reveal-ready').waitFor()
+  const input = page.locator('.home-search-field input')
+  const jump = page.locator('.home-filter button').filter({ hasText: '本期' })
+  await input.fill('机场')
+  await jump.press('Enter')
+  await releaseCards(page, prefix)
+  const kinds = page.locator('.release-kinds button')
+  await page.locator('.release-kinds button:focus').waitFor()
+  await page.keyboard.press('Tab')
+  assert.ok(await kinds.nth(1).evaluate(el => el === document.activeElement))
+  await page.locator(cards).nth(-2).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await kinds.nth(1).click()
+  await releaseCards(page, prefix, 'release-new', additions)
+  await page.waitForTimeout(250) // Longer than the search URL debounce.
+  assert.equal(await input.inputValue(), '')
+  assert.equal(new URL(page.url()).searchParams.get('q'), null)
+  row.firstY = await page.locator(cards).first().evaluate(el => el.getBoundingClientRect().top)
+  const barBottom = await page.locator('.home-filter-bar').evaluate(el => el.getBoundingClientRect().bottom)
+  assert.ok(row.firstY >= barBottom - 1 && row.firstY < sizes.phone[1] * 0.8)
+  await showDirectory(page, row, 'after-filter')
+  await input.fill('城市')
+  await page.locator('.release-all').click()
+  await page.locator('.home-filter').waitFor()
+  await page.locator(grid + '.reveal-ready').waitFor()
+  await page.waitForTimeout(250)
+  assert.equal(await input.inputValue(), '')
+  assert.equal(new URL(page.url()).searchParams.get('q'), null)
+  await page.goBack()
+  await releaseCards(page, prefix, 'release-new', additions)
 }
 
 async function checkFallbacks(page, prefix, row) {
@@ -290,7 +365,7 @@ async function checkReturning(page, prefix, row) {
   const target = additions.find(id => !row.home.picks.includes(id)) ?? additions[0]
   const last = expected.find(id => id !== target && id !== row.home.picks[0])
   await page.evaluate(atlas => localStorage.setItem('oneworld.atlas.v2', JSON.stringify(atlas)), {
-    visited: Object.keys(firstSeen).filter(id => id !== target), lastVisitedWorldId: last,
+    visited: [...publicIds].filter(id => id !== target), lastVisitedWorldId: last,
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
   const resume = page.locator('.home-resume')
@@ -315,7 +390,13 @@ async function checkReturning(page, prefix, row) {
   await resume.waitFor()
   row.replay = await random()
   assert.notEqual(row.replay, target, 'Replayed the most recent world')
-  assert.ok(Object.hasOwn(firstSeen, row.replay) && [...expected, ...recommendedWorldIds].includes(row.replay))
+  assert.ok(publicIds.has(row.replay) && [...expected, ...recommendedWorldIds].includes(row.replay))
+}
+
+function assertClean(row) {
+  assert.deepEqual(row.errors, [], 'Uncaught page errors')
+  assert.deepEqual(row.console, [], 'Unexpected console errors')
+  assert.deepEqual(row.resources, [], 'Missing resources')
 }
 
 async function runCase(browser, row) {
@@ -327,11 +408,12 @@ async function runCase(browser, row) {
     viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
     locale: language === 'zh' ? 'zh-CN' : 'en-US', serviceWorkers: 'block',
     reducedMotion: size === 'narrow' ? 'reduce' : 'no-preference',
-    recordVideo: video && size !== 'links' ? { dir: out, size: { width, height } } : undefined,
+    recordVideo: video ? { dir: out, size: { width, height } } : undefined,
   })
   await context.route('**/*', route => {
     const url = new URL(route.request().url())
-    if (url.origin !== origin.origin || url.pathname === '/api/event' || /\.(mp3|m4a|ogg|opus|flac)$/i.test(url.pathname)) {
+    if (url.origin !== origin.origin || url.pathname === '/api/event' || route.request().resourceType() === 'media' ||
+      /\.(mp3|m4a|ogg|opus|flac|wav|aac)$/i.test(url.pathname)) {
       row.blocked++
       return route.fulfill({ status: 204 })
     }
@@ -351,10 +433,10 @@ async function runCase(browser, row) {
     if (response.status() >= 400) row.resources.push([response.status(), new URL(response.url()).pathname])
   })
   try {
-    if (size === 'links') {
-      await checkLinks(page, prefix, row)
-      assert.deepEqual(row.resources, [], 'Missing resources')
-      return assert.deepEqual(row.errors, [], 'Uncaught page errors')
+    if (size === 'links' || size === 'filters') {
+      if (size === 'links') await checkLinks(page, prefix, row)
+      else await checkFilters(page, prefix, row)
+      return assertClean(row)
     }
     await open(page, prefix || '/')
     row.home = await readHome(page)
@@ -371,8 +453,7 @@ async function runCase(browser, row) {
     }
     if (size === 'returning') {
       await checkReturning(page, prefix, row)
-      assert.deepEqual(row.resources, [], 'Missing resources')
-      return assert.deepEqual(row.errors, [], 'Uncaught page errors')
+      return assertClean(row)
     }
     if (mode !== 'baseline') await discover(page, prefix, row)
     if (home.shelves.length) {
@@ -394,11 +475,10 @@ async function runCase(browser, row) {
     }
     if (size === 'phone' || size === 'desktop') await newest(page, prefix, row)
     if (mode === 'full' && size === 'narrow') await checkFallbacks(page, prefix, row)
-    assert.deepEqual(row.errors, [], 'Uncaught page errors')
-    assert.deepEqual(row.resources, [], 'Missing resources')
+    assertClean(row)
   } catch (error) {
     row.failure = error.message
-    row.path = new URL(page.url()).pathname
+    row.path = new URL(page.url()).pathname + new URL(page.url()).search
     await shot(page, row.key, 'failure').catch(() => {})
     console.error(row.key, error)
     process.exitCode = 1

@@ -158,8 +158,10 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
 }
 
 .home-resume {
+  display: flex;
+  inline-size: fit-content;
   max-inline-size: 100%;
-  margin-top: 6px;
+  margin-bottom: 4px;
   color: var(--site-on-dark-muted);
   text-decoration: none;
   white-space: nowrap;
@@ -310,9 +312,21 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
   .home-page .home-hero-world { inline-size: 100%; }
   .home-page .home-hero-world h2 { font-size: var(--fs-section); }
   .home-page .home-hero-world p { margin: 6px 0 10px; font-size: var(--home-type-support); }
-  .home-resume { flex: 1; min-inline-size: 0; margin-top: 0; }
+  .home-resume { order: 1; flex: 1; min-inline-size: 0; margin-bottom: 0; }
   .home-hero-picks button { min-block-size: 0; aspect-ratio: auto; block-size: 54px; }
   .home-hero-picks span { font-size: var(--home-type-label); padding: 16px 6px 5px; }
+}
+
+/* Allow three label lines on the smallest landscape phones. Bright covers
+   can sit behind both the question and the return link at this width. */
+@media (max-width: 640px) and (orientation: landscape) {
+  .home-hero-art::after {
+    background:
+      linear-gradient(90deg, rgb(2 4 10 / .88), rgb(2 4 10 / .36) 68%, transparent),
+      linear-gradient(transparent 28%, rgb(2 4 10 / .76) 77%);
+  }
+  .home-hero-picks button { block-size: 62px; }
+  .home-hero-picks span { padding-bottom: 6px; line-height: 1.25; }
 }
 
 @media (max-height: 360px) and (orientation: landscape) {

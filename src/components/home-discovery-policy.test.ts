@@ -9,6 +9,7 @@ import { HERO_WORLD_IDS, shelfPoster } from '~/lib/home-hero'
 
 const source = readFileSync(resolve(import.meta.dirname, 'WorldsDirectory.tsx'), 'utf8')
 const home = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.tsx'), 'utf8')
+const shelf = readFileSync(resolve(import.meta.dirname, 'HomeShelf.tsx'), 'utf8')
 const journey = readFileSync(resolve(import.meta.dirname, 'PathJourney.tsx'), 'utf8')
 const styles = ['HomeDiscovery.css', 'HomeHero.css'].map((name) =>
   readFileSync(resolve(import.meta.dirname, name), 'utf8'),
@@ -36,6 +37,7 @@ const valueOf = (selector: string, property: string) =>
 describe('home world directory policy', () => {
   it('does not fetch desktop experience posters on the first homepage paint', () => {
     expect(source).not.toContain('posterDesktop ?? world.poster')
+    expect(shelf).not.toContain('imageLarge=')
     expect(source).not.toContain('srcSet={`${worldThumbnail(world)} 1x')
   })
 

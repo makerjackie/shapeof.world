@@ -50,6 +50,24 @@ describe('release discovery', () => {
     expect(result).toEqual(buildHomeRelease(futureReleaseFixture))
   })
 
+  it('does not relaunch a morning release in the afternoon even on the same date', () => {
+    const earlier = futureReleaseFixture.releases[0]
+    const later = futureReleaseFixture.releases[2]
+    for (const major of [false, true]) {
+      const { release, newestIds } = buildHomeRelease({
+        ...futureReleaseFixture,
+        releases: [earlier, {
+          ...later, worldIds: ['dawn', ...later.worldIds],
+          majorUpdateWorldIds: [...later.majorUpdateWorldIds, ...(major ? ['dawn'] : [])],
+        }],
+      })
+      expect(release.newIds).not.toContain('dawn')
+      expect(release.ids.includes('dawn')).toBe(major)
+      expect(release.updatedIds.includes('dawn')).toBe(major)
+      expect(newestIds.filter((id) => id === 'dawn')).toHaveLength(1)
+    }
+  })
+
   it('does not infer an edition from the calendar or from stale changelog pointers', () => {
     const { manifest } = futureReleaseFixture
     for (const changelogIds of [[], ['missing', 'yesterday']]) {

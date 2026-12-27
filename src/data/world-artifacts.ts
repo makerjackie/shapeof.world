@@ -21,6 +21,7 @@ export type WorldArtifactManifest = {
   categories: ReadonlyArray<WorldArtifactManifestCategory>
   fallbackWorlds: ReadonlyArray<WorldSummary>
   heroWorldIds?: readonly string[]
+  heroFallback?: 'thumbnail' | 'text'
 }
 
 export type WorldCatalogSort = 'recommended' | 'newest' | 'catalogue'

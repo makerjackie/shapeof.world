@@ -12,6 +12,7 @@ import { worldArtifactManifest, type HomeShelfArtifact } from '~/data/world-arti
 import { useI18n } from '~/i18n'
 import { useLocalizedRouteSeo } from '~/i18n/seo'
 import { trackEvent } from '~/lib/analytics'
+import { useChinaSite } from '~/lib/china-site'
 import { loadExplorationIds, selectUnvisitedId } from '~/lib/exploration'
 import { homeRandomIds } from '~/lib/home-featured'
 import { HERO_WORLD_IDS } from '~/lib/home-hero'
@@ -29,6 +30,7 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
   const { t } = useI18n()
   useLocalizedRouteSeo('home')
   const navigate = useNavigate()
+  const inChina = useChinaSite()
   const worldById = useMemo(() => new Map(shelf.worlds.map((world) => [world.id, world])), [shelf.worlds])
   const heroWorlds = useMemo(() => HERO_WORLD_IDS.flatMap((id) => {
     const world = worldById.get(id)
@@ -88,7 +90,8 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
       const id = selectUnvisitedId(candidates, visited, candidates.length > 1 ? lastId : undefined)
       if (!id) return setRandomError(true)
       trackEvent({ event: 'random_world_click', value: id })
-      await navigate({ to: worldRoute, params: { worldId: id }, search: { collection: 'featured' } })
+      // The mirror has only the standard world file, without a collection toolbar.
+      await navigate({ to: worldRoute, params: { worldId: id }, search: inChina ? {} : { collection: 'featured' } })
     } catch { setRandomError(true) }
     finally { choosingRandom.current = false; setRandomBusy(false) }
   }

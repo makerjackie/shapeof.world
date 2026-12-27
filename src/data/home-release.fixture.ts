@@ -1,5 +1,3 @@
-import { changelogReleases } from './changelog.ts'
-
 // Public first-seen dates from web-v2026.12.27.1 (693d6a046dd3), grouped for readability.
 // Later launches and removals must not change the inputs to this historical regression.
 const launches = {
@@ -41,10 +39,17 @@ const firstSeen = Object.fromEntries(Object.entries(launches).flatMap(([day, ids
   ids.map((id) => [id, day] as const),
 ))
 
+// Only the discovery fields of the four entries in that tag, not a live
+// changelog slice. A second edition on Dec 27 must not change this fixture.
+const decemberDate = '2026-12-27'
+const majorUpdates = [
+  'moon-voyage', 'typhoon-eye', 'heartbeat', 'watch-movement', 'phone-elements', 'ev-battery',
+  'global-flight-network', 'campfire', 'rainbow', 'solar-system', 'black-hole-flyby', 'tidal-disruption',
+]
 export const decemberReleaseFixture = {
   manifest: {
     version: '2026.12.27.1',
-    date: '2026-12-27',
+    date: decemberDate,
     changelogIds: [
       '2026-12-27-behind-the-street',
       '2026-12-27-two-cars',
@@ -52,7 +57,15 @@ export const decemberReleaseFixture = {
       '2026-12-27-look-closer',
     ],
   },
-  releases: changelogReleases.filter((entry) => entry.date <= '2026-12-27'),
+  releases: [
+    {
+      id: '2026-12-27-behind-the-street', date: decemberDate,
+      worldIds: ['inside-a-neighborhood', 'city-cutaway', 'supermarket', 'airport'],
+    },
+    { id: '2026-12-27-two-cars', date: decemberDate, worldIds: ['car-teardown', 'electric-car'] },
+    { id: '2026-12-27-from-the-first-bite', date: decemberDate, worldIds: ['teeth', 'digestion', 'hospital'] },
+    { id: '2026-12-27-look-closer', date: decemberDate, worldIds: majorUpdates, majorUpdateWorldIds: majorUpdates },
+  ],
   firstSeen,
   publicIds: Object.keys(firstSeen),
 }

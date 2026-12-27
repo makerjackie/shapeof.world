@@ -6,7 +6,7 @@ import type { HomeRelease } from '~/data/home-release'
 import type { HomeField } from '~/data/home-fields'
 import type { WorldSummary } from '~/data/world-summaries'
 import { useI18n } from '~/i18n'
-import { heroPoster, shelfPoster } from '~/lib/home-hero'
+import { shelfPoster } from '~/lib/home-hero'
 
 /** One field of the home page: a big picture and up to four smaller ones beside it. */
 export function HomeShelf({ field, count, worldById, release, visited }: {
@@ -35,8 +35,8 @@ export function HomeShelf({ field, count, worldById, release, visited }: {
         </Link>}
       </header>
       <div className="home-shelf-grid">
+        {/* A desktop at 2x otherwise requests a 2560px poster for every nearby shelf. */}
         <WorldCard world={lead} size="large" className="home-shelf-lead" image={field.hasLead ? shelfPoster(lead.id) : undefined}
-          imageLarge={field.hasLead ? heroPoster(lead.id) : undefined}
           label={label(lead) ?? worldText(lead, 'posterHook')} viewed={visited.has(lead.id)} />
         <div className="home-shelf-rest">
           {rest.map((world) => (

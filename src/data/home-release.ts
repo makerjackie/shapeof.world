@@ -44,6 +44,15 @@ export function buildHomeRelease({ manifest, releases, firstSeen, publicIds }: R
     if (validDay(firstSeen[id])) dates.set(id, firstSeen[id])
   }
 
+  // The manifest points at the latest edition. A launch announced in an
+  // earlier edition on the same date is not new a second time.
+  const alreadyAnnounced = new Set<string>()
+  for (const entry of releases) {
+    if (entry.date !== date || selected.has(entry)) continue
+    for (const id of entry.worldIds ?? []) {
+      if (!entry.previewWorldIds?.includes(id)) alreadyAnnounced.add(id)
+    }
+  }
   const current = new Set<string>()
   const rank = new Map<string, number>()
   let position = 0
@@ -53,7 +62,10 @@ export function buildHomeRelease({ manifest, releases, firstSeen, publicIds }: R
     for (const id of entry.worldIds ?? []) {
       if (!catalogue.has(id) || entry.previewWorldIds?.includes(id)) continue
       if (firstSeen[id] !== entry.date && !entry.majorUpdateWorldIds?.includes(id)) continue
-      if (selected.has(entry)) current.add(id)
+      if (selected.has(entry)) {
+        if (alreadyAnnounced.has(id) && !entry.majorUpdateWorldIds?.includes(id)) continue
+        current.add(id)
+      }
       const previous = dates.get(id)
       if (!previous || previous < entry.date || (previous === entry.date && !rank.has(id))) {
         dates.set(id, entry.date)
@@ -68,15 +80,20 @@ export function buildHomeRelease({ manifest, releases, firstSeen, publicIds }: R
     (rank.get(left) ?? position) - (rank.get(right) ?? position),
   )
   const ids = [...current]
+  const isLaunch = (id: string) => firstSeen[id] === date && !alreadyAnnounced.has(id)
   const release: HomeRelease = {
     version, date, ids,
-    newIds: ids.filter((id) => firstSeen[id] === date),
-    updatedIds: ids.filter((id) => firstSeen[id] !== date),
+    newIds: ids.filter(isLaunch),
+    updatedIds: ids.filter((id) => !isLaunch(id)),
   }
   return { release, newestIds, releaseDates: Object.fromEntries(dates) }
 }
 
 export type ReleaseCategory = 'release' | 'release-new' | 'release-updated'
+
+export function isReleaseCategory(category?: string): category is ReleaseCategory {
+  return category === 'release' || category === 'release-new' || category === 'release-updated'
+}
 
 /** The category query is preserved by both the app router and the static mirror. */
 export function releaseSelection(category: string | undefined, release: HomeRelease) {
@@ -84,7 +101,7 @@ export function releaseSelection(category: string | undefined, release: HomeRele
   if (category === 'release-new' && release.newIds.length) return { category, ids: release.newIds, label: { zh: '新作', en: 'New' } }
   if (category === 'release-updated' && release.updatedIds.length) return { category, ids: release.updatedIds, label: { zh: '改版', en: 'Updated' } }
   // A bookmarked filter may outlive an edition with both kinds of updates.
-  if (category === 'release' || category === 'release-new' || category === 'release-updated') {
+  if (isReleaseCategory(category)) {
     return { category: 'release' as const, ids: release.ids, label: { zh: '全部', en: 'All' } }
   }
 }

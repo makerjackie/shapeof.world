@@ -7,6 +7,8 @@ import {
   worldArtifactManifest,
   worldCatalogPagePath,
   worldSearchIndexPath,
+  type HomeBootstrapArtifact,
+  type HomeShelfArtifact,
 } from './world-artifacts'
 import { worldSummaries } from './world-summaries'
 import { archivedWorldIds, rightsBlockedWorldIds } from './world-state'
@@ -16,7 +18,7 @@ import releaseManifest from './web-release.json'
 import firstSeen from './generated/world-first-seen.json'
 import { changelogReleases } from './changelog'
 import { buildHomeRelease } from './home-release'
-import type { HomeBootstrapArtifact, HomeShelfArtifact } from './world-artifacts'
+import { decemberReleaseFixture } from './home-release.fixture'
 import { heroPoster, HERO_WORLD_IDS, shelfPoster } from '../lib/home-hero'
 import { recommendedWorldIds } from './home-recommended'
 
@@ -50,12 +52,19 @@ describe('World artifact contract', () => {
     expect(onPage.every((id) => publicIds.includes(id))).toBe(true)
     expect(worldArtifactManifest.heroWorldIds).toEqual(HERO_WORLD_IDS)
     for (const id of HERO_WORLD_IDS) {
-      for (const tall of [true, false]) expect(existsSync(resolve(directory, '../..' + heroPoster(id, tall))), id).toBe(true)
+      for (const tall of [true, false]) {
+        const poster = heroPoster(id, tall)
+        if (worldArtifactManifest.heroFallback === 'text') expect(poster).toBeUndefined()
+        else expect(poster && existsSync(resolve(directory, '../..' + poster)), id).toBe(true)
+      }
     }
+    expect(heroPoster(undefined)).toBeUndefined()
     for (const field of shelf.fields ?? []) {
       if (field.hasLead) expect(existsSync(resolve(directory, '../..' + shelfPoster(field.worldIds[0])))).toBe(true)
     }
-    if (releaseManifest.version === '2026.12.27.1') {
+    if (releaseManifest.version === decemberReleaseFixture.manifest.version) {
+      expect(releaseManifest).toMatchObject(decemberReleaseFixture.manifest)
+      expect(release).toEqual(buildHomeRelease(decemberReleaseFixture).release)
       expect(HERO_WORLD_IDS[0]).toBe('city-cutaway')
       expect(HERO_WORLD_IDS).toContain('black-hole-flyby')
       expect(shelf.fields).toHaveLength(8)
@@ -90,6 +99,7 @@ describe('World artifact contract', () => {
       if (!category) expect(ids).toEqual(expected)
     }
   })
+
   it('generates the complete public exploration index without non-public worlds', () => {
     const directory = resolve(import.meta.dirname, '../../public/generated/world-artifacts')
     const ids: string[] = JSON.parse(readFileSync(resolve(directory, 'exploration.json'), 'utf8'))

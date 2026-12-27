@@ -31,8 +31,15 @@ export function curateHome({ release, publicIds, hasHero, hasCard, hasThumb, bel
     ...launches.slice(0, 2), ...updates.slice(0, 1), ...classics.slice(0, 2),
     ...classics, ...launches, ...updates,
   ])].slice(0, 5)
-  // When none of the poster sets is complete, keep a playable text link.
-  if (!hero.length) hero.push(...[...publicIds].slice(0, 1))
+  // Avoid preloading absent posters. Keep one playable link if no public
+  // work has both orientations.
+  let heroFallback: 'thumbnail' | 'text' | undefined
+  if (!hero.length && publicIds.size) {
+    const options = [...new Set([...release.ids, ...classicPicks, ...publicIds])].filter((id) => publicIds.has(id))
+    const thumbnail = options.find(hasThumb)
+    hero.push(thumbnail ?? options[0])
+    heroFallback = thumbnail ? 'thumbnail' : 'text'
+  }
 
   // A world belongs to at most one shelf. Keep deliberate cross-category choices
   // (e.g. eclipses on Earth) even when a world has several catalogue parents.
@@ -57,5 +64,5 @@ export function curateHome({ release, publicIds, hasHero, hasCard, hasThumb, bel
   }).filter((field) => field.worldIds.length)
   const additions = (field: typeof fields[number]) => field.worldIds.filter((id) => fresh.has(id)).length
   fields.sort((a, b) => additions(b) - additions(a))
-  return { hero, fields }
+  return { hero, fields, heroFallback }
 }

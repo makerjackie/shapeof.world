@@ -54,7 +54,11 @@ describe('edition and editorial picks', () => {
     expect(hero[0]).toBe('black-hole-flyby')
     expect(select({ ...fixture, publicIds: [] }).hero).toEqual([])
     expect(select({ ...fixture, publicIds: ['a', 'a', 'b'] }).hero).toEqual(['a', 'b'])
-    expect(select({ ...fixture, publicIds: ['a', 'b'] }, ['a', 'b']).hero).toEqual(['a'])
+    expect(select({ ...fixture, publicIds: ['a', 'b'] }, ['a', 'b'])).toMatchObject({ hero: ['a'], heroFallback: 'text' })
+    expect(curateHome({
+      release, publicIds: new Set(['a', 'b']), hasThumb: (id) => id === 'b',
+      hasHero: () => false, hasCard: () => false, belongsTo: () => false,
+    })).toMatchObject({ hero: ['b'], heroFallback: 'thumbnail' })
     expect(select(decemberReleaseFixture, ['city-cutaway']).hero).not.toContain('city-cutaway')
   })
 })

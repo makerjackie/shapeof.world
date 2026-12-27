@@ -308,10 +308,10 @@ function slimHomeBootstrapWorld(world) {
 
 const hasPoster = (id, size = '') => existsSync(join(root, 'public/assets/posters', size, id + '.webp'))
 const hasThumb = (id) => hasPoster(id, 'thumb')
-const { hero, fields } = curateHome({
+const { hero, fields, heroFallback } = curateHome({
   release, publicIds, hasThumb,
   hasHero: (id) => hasPoster(id) && hasPoster(id, 'mobile'),
-  hasCard: (id) => hasPoster(id, 'card') && hasPoster(id),
+  hasCard: (id) => hasPoster(id, 'card'),
   belongsTo: (id, categoryId) => {
     const world = summaryById.get(id)
     return [world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])]
@@ -394,7 +394,7 @@ const manifest = {
   tailAbsorb,
   bucketCount,
   total: summaries.length,
-  heroWorldIds: hero,
+  heroWorldIds: hero, heroFallback,
   pageCount: allPages.length,
   categories: categoryEntries.sort((left, right) => left.id.localeCompare(right.id)),
   fallbackWorlds: sortedSummaries.recommended
