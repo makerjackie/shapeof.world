@@ -5,6 +5,7 @@ import { dispose, shadowMap, vec } from './craft'
 import { type Plan, type Shot, clamp, minuteAt, queuePan, smooth } from './model'
 import { airfield } from './pavement'
 import { frameNote, framing, inspectStation, setLens, type NoteSpace, type Orbit } from './shots'
+import { airportShadows } from './shadows'
 import type { Station } from './stations'
 import { terminal } from './terminal'
 import { flightDeck } from './traffic'
@@ -38,8 +39,6 @@ export function createAirport(canvas: HTMLCanvasElement, width: number, height: 
   const compact = Math.min(width, height) < 620
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
   renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
   const camera = new T.PerspectiveCamera(37, width / height, .08, 7500)
   const scene = new T.Scene()
   const map = shadowMap()
@@ -49,6 +48,7 @@ export function createAirport(canvas: HTMLCanvasElement, width: number, height: 
   const flights = flightDeck(scene, map)
   const ramp = apron(scene, map)
   const people = travellers(scene)
+  airportShadows(renderer, scene)
   const target = vec()
   const sensors: Record<Subject, T.Vector3> = {
     aircraft: vec(), bridge: vec(14, 5.4, -5.5), passenger: vec(), bag: vec(), fuel: vec(-2, 3.1, 20.6),
