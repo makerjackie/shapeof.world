@@ -65,7 +65,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
     box.toggleAttribute('data-standing', pen.standing > .04)
     box.dataset.kind = pen.kind
     if (pen.standing > .04) return
-    const all = [...marks.current?.children ?? []].filter(mark => mark instanceof HTMLElement), tall = pen.kind === 'tall'
+    const all = [...marks.current?.children ?? []].filter((mark): mark is HTMLElement => mark instanceof HTMLElement), tall = pen.kind === 'tall'
     const red = all.find(mark => mark.dataset.reach), line = red && pen.spot(Number(red.dataset.day), .97, length)
     for (const mark of all) {
       const { x, y, on: seen } = pen.spot(Number(mark.dataset.day), Number(mark.dataset.cross), length)
