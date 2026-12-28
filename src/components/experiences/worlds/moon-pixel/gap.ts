@@ -40,7 +40,8 @@ void main() { vec2 p = (vUv - .5) * uSize; float x = vUv.x * uSize.x, d = (uAt *
   float line = exp(-p.y * p.y / 1.1); gl_FragColor = vec4(vec3(1., .82, .5) * (line * (tail * 1.9 + .085) + exp(-(d * d + p.y * p.y) / 60.) * 1.3), 1.); }` }))
     this.pulse.renderOrder = -2; this.scene.add(this.pulse)
   }
-  resize(frame: Frame) { this.frame = frame; this.view.aspect = frame.width / frame.height; this.view.fov = 60; this.view.updateProjectionMatrix() }
+  /** The row stands upright only where the picture does: the smallest phones on their side have the width for it lying down. */
+  resize(frame: Frame) { this.frame = { ...frame, tall: frame.tall && frame.height > frame.width }; this.view.aspect = frame.width / frame.height; this.view.fov = 60; this.view.updateProjectionMatrix() }
   private long() { const { width, height, tall } = this.frame; return tall ? Math.min(Math.max(height - 452, 300), 700) : Math.min(width * .86, 1900) }
   update(live: Live, dt: number, time: number, ratio: number) {
     const { width, height, tall } = this.frame, { camera } = this
@@ -48,7 +49,7 @@ void main() { vec2 p = (vUv - .5) * uSize; float x = vUv.x * uSize.x, d = (uAt *
     this.apart = live.still ? live.apart : mix(this.apart, live.apart, 1 - Math.exp(-dt * 9))
     const full = 406700 + BODIES.earth.wide + BODIES.moon.mean, km = this.km = full / this.long()
     // The row starts at the Earth's ground. On a phone it stands upright, the Earth at the bottom.
-    const start = -this.long() / 2 + 2 * BODIES.earth.wide / km, across = tall ? 0 : height * .5 - height * (height < 520 ? .56 : .55), put = (g: T.Group, along: number, off: number, z = 0) => tall ? g.position.set(off / km + width * .06, along / km + start - 44, z) : g.position.set(along / km + start, across + off / km, z)
+    const start = -this.long() / 2 + 2 * BODIES.earth.wide / km, across = tall ? 0 : height * .5 - height * (height < 520 ? .49 : .55), put = (g: T.Group, along: number, off: number, z = 0) => tall ? g.position.set(off / km + width * .06, along / km + start - 44, z) : g.position.set(along / km + start, across + off / km, z)
     const lay = tall ? 0 : Math.PI / 2, sun = tall ? light.set(-.72, .22, .66).normalize() : light.set(-.30, .62, .72).normalize()
     this.sky.update(this.view.position, ratio, .62); this.view.rotation.set(-.05, .1 + time * .001, tall ? .35 : 1.15)
     put(this.earth.group, -BODIES.earth.wide, 0); this.earth.group.scale.setScalar(BODIES.earth.wide / km); this.earth.update(camera, this.pictures, sun, dt, 1.1)

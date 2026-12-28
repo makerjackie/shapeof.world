@@ -79,5 +79,6 @@
   .wk:has(.mp-stage[data-mode='ball']) .wk-tabs { left: 68%; }
   .wk:has(.mp-stage[data-mode='ball']) .wk-title { max-width: 36cqw; }
   .wk:has(.mp-stage[data-mode='gap']) .wk-title p { display: none; }
+  .wk:has(.mp-tray) .wk-tools { bottom: calc(var(--wk-rail) + 2px); }
   .wk .mp-credit { right: auto; left: 14px; bottom: 3px; }
 }
