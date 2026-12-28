@@ -32,12 +32,14 @@ export function drawTrace(canvas: HTMLCanvasElement, o: {
   const rows = o.compare ? 2 : 1
   const size = Math.min(26, (h / rows - 10) / 2)
   const mid = (row: number) => (h / rows) * (row + 0.5)
-  const X = (part: number) => pad + part * (w - pad * 2)
+  const tag = o.compare > 0 && w > 200 // room for how often the open string swings
+  const long = w - pad * 2 - (tag ? 34 : 0)
+  const X = (part: number) => pad + part * long
   const wave = (hz: number, y: number, from: number, to: number) => {
     g.beginPath()
     for (let x = X(from); ; x += 1.5) {
       const px = Math.min(x, X(to))
-      const t = ((px - pad) / (w - pad * 2)) * TRACE_SECONDS
+      const t = ((px - pad) / long) * TRACE_SECONDS
       g.lineTo(px, y - size * Math.cos(2 * Math.PI * hz * t))
       if (px >= X(to)) break
     }
@@ -47,6 +49,13 @@ export function drawTrace(canvas: HTMLCanvasElement, o: {
     g.strokeStyle = `rgba(${o.ink},.42)`
     g.lineWidth = 1.5
     wave(o.compare, mid(0), 0, 1)
+    if (tag) {
+      g.fillStyle = `rgba(${o.ink},.75)`
+      g.font = '600 13px Manrope, system-ui, sans-serif'
+      g.textAlign = 'right'
+      g.textBaseline = 'middle'
+      g.fillText(String(Math.round(o.compare)), w - 2, mid(0))
+    }
   }
   const y = mid(rows - 1)
   if (o.compare && Math.abs(o.hz / o.compare - 2) < 1e-3) {
