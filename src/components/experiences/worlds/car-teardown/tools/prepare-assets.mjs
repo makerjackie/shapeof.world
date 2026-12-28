@@ -313,12 +313,11 @@ for (const type of ['draco/gltf', 'basis']) {
 	for (const f of fs.readdirSync(path.join('node_modules/three/examples/jsm/libs', type)))
 		fs.copyFileSync(path.join('node_modules/three/examples/jsm/libs', type, f), path.join(dest, f))
 }
-fs.copyFileSync('.local/car-assets/wooden-studio-15/wooden_studio_15_1k.hdr', path.join(out, 'studio.hdr'))
 const manifest = {
 	date: '2026-10-26',
 	car,
 	parts,
-	files: Object.fromEntries(['car.glb', 'engine.glb', 'studio.hdr'].map((f) => [f, fs.statSync(path.join(out, f)).size])),
+	files: Object.fromEntries(['car.glb', 'engine.glb'].map((f) => [f, fs.statSync(path.join(out, f)).size])),
 }
 fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2))
 console.log(manifest.files)

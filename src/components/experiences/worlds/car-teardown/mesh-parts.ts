@@ -43,7 +43,7 @@ export function highlightMaterial(original: T.Material, lift = .16) {
 	copy.onBeforeCompile = original.onBeforeCompile
 	copy.customProgramCacheKey = original.customProgramCacheKey.bind(original)
 	copy.clippingPlanes = original.clippingPlanes
-	copy.emissive.add(new T.Color('#9fb4c8').multiplyScalar(lift))
+	copy.emissive.add(new T.Color('#b6b4b1').multiplyScalar(lift))
 	copy.emissiveIntensity = Math.max(copy.emissiveIntensity, 0.55)
 	copy.roughness = Math.max(0.2, copy.roughness * 0.85)
 	return copy

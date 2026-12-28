@@ -11,8 +11,8 @@ const R = S.wheels.radius
 const recovery = staticSuspensionSag().tyre
 const cut = 2.11
 const full = Math.PI * 2
-const alloy = { color: '#9eacbc', metalness: 0.78, roughness: 0.31 }
-const enamel = { color: '#364757', metalness: 0.67, roughness: 0.38 }
+const alloy = { color: '#b0adaa', metalness: 0.78, roughness: 0.31 }
+const enamel = { color: '#494744', metalness: 0.67, roughness: 0.38 }
 
 function section(points: number[][]) {
 	const p = points.map(([r, z]) => new T.Vector2(r, z))
@@ -25,7 +25,7 @@ export function createSectionRubber(tread = { value: 0 }, flex = { value: 0 }) {
 	const material = createRubber()
 	const prepare = material.onBeforeCompile
 	material.side = T.DoubleSide
-	material.color.set('#353c44')
+	material.color.set('#403d39')
 	material.roughness = 0.68
 	material.onBeforeCompile = (shader, renderer) => {
 		prepare.call(material, shader, renderer)
@@ -172,7 +172,7 @@ export function WheelFace({ depth }: { depth: number }) {
 			</mesh>
 			<mesh position-z={0.01}>
 				<ringGeometry args={[0.004, 0.029, 60]} />
-				<meshStandardMaterial color="#141d26" metalness={0.54} roughness={0.31} />
+				<meshStandardMaterial color="#1e1d1c" metalness={0.54} roughness={0.31} />
 			</mesh>
 			<mesh position-z={0.011}>
 				<torusGeometry args={[0.022, 0.0014, 8, 48]} />
@@ -206,12 +206,12 @@ export function CutWheel({ spring }: { spring: RefObject<SuspensionState> }) {
 		<group name="tyre-section">
 			<mesh geometry={a.tyre.shell} material={a.material} castShadow />
 			<mesh geometry={a.barrel.shell} castShadow>
-				<meshStandardMaterial color="#576878" roughness={0.36} metalness={0.83} side={T.DoubleSide} />
+				<meshStandardMaterial color="#6b6864" roughness={0.36} metalness={0.83} side={T.DoubleSide} />
 			</mesh>
 			{[-1, 1].map((side) => (
 				<group key={side} rotation-z={-Math.PI / 2 + side * cut}>
 					<mesh geometry={a.tyre.cap}>
-						<meshStandardMaterial color="#99a1a3" roughness={0.83} side={T.DoubleSide} />
+						<meshStandardMaterial color="#a19e9b" roughness={0.83} side={T.DoubleSide} />
 					</mesh>
 					<mesh geometry={a.barrel.cap}>
 						<meshStandardMaterial color="#d8c8ac" metalness={0.42} roughness={0.43} side={T.DoubleSide} />
@@ -232,13 +232,13 @@ export function CutWheel({ spring }: { spring: RefObject<SuspensionState> }) {
 					</mesh>
 					<mesh position-z={side * 0.124}>
 						<ringGeometry args={[0.313, 0.317, 105, 1, 0, 2 * cut]} />
-						<meshStandardMaterial color="#89959b" roughness={0.49} side={T.DoubleSide} />
+						<meshStandardMaterial color="#96928e" roughness={0.49} side={T.DoubleSide} />
 					</mesh>
 				</group>
 			))}
 			<group ref={spin}>
 				<mesh geometry={a.spokes} position-z={0.071} castShadow>
-					<meshStandardMaterial {...alloy} color="#748393" clipIntersection clipShadows clippingPlanes={a.planes} />
+					<meshStandardMaterial {...alloy} color="#88847f" clipIntersection clipShadows clippingPlanes={a.planes} />
 				</mesh>
 				<mesh position-z={0.038} rotation-x={Math.PI / 2}>
 					<cylinderGeometry args={[0.063, 0.068, 0.057, 60]} />

@@ -15,6 +15,7 @@ const buttons = {
 	right: CameraControlsImpl.ACTION.TRUCK,
 	wheel: CameraControlsImpl.ACTION.DOLLY,
 }
+type Room = { cy: number; fraction: number }
 type Flight = {
 	shot: number
 	key: string
@@ -48,7 +49,8 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 	const { width, height } = size
 	// Read actual title/card heights. English line breaks, large text and a
 	// two-row shifter all change the space available on a short phone.
-	const [room, setRoom] = useState<{ cy: number; fraction: number }>()
+	const [room, setRoom] = useState<Room>()
+	const shownRoom = useRef<Room | undefined>(undefined)
 	useLayoutEffect(() => {
 		const host = gl.domElement.closest<HTMLElement>('.ct-world')
 		if (!host || height < width || clean || p.captureMode) {
@@ -80,6 +82,7 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		gear: p.gear,
 		separation: p.place === 'workshop' ? p.partsExplode : p.explode,
 		wheel: p.place === 'turn' ? p.mechanisms.wheelAngle : 0,
+		walk: p.walk,
 		clean: clean || p.captureMode,
 		window: room,
 	}
@@ -168,7 +171,17 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		}
 		f.frames++
 		const { separation: sep, wheel } = request
-		const stamp = [sep, wheel, room?.cy, room?.fraction].join('/')
+		// A second line of words makes the stage a little shorter. Glide there, never jump.
+		const old = shownRoom.current
+		if (!room || !old || !f.duration) shownRoom.current = room
+		else if (old.cy !== room.cy || old.fraction !== room.fraction) {
+			const cy = T.MathUtils.damp(old.cy, room.cy, 7, Math.min(0.06, delta)),
+				fraction = T.MathUtils.damp(old.fraction, room.fraction, 7, Math.min(0.06, delta))
+			shownRoom.current = Math.abs(cy - room.cy) + Math.abs(fraction - room.fraction) < 0.0008 ? room : { cy, fraction }
+		}
+		const view = shownRoom.current
+		const planned = { ...request, window: view, walk: p.walkRef.current }
+		const stamp = [sep, wheel, view?.cy, view?.fraction, p.place === 'shaft' && p.walkRef.current].join('/')
 		const fit = p.place === 'workshop' && p.assembly
 		const pending = fit && !f.fitted && (f.frames < 150 || f.frames % 30 === 1)
 		const part = p.selectedPart && p.place === 'workshop' ? p.selectedPart : ''
@@ -180,7 +193,7 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		f.lastChange = stamp
 		if (!isWorldPaused() && !document.hidden) f.time += Math.min(0.06, delta)
 		p.phase.current = f.duration ? Math.min(1, f.time / f.duration) : 1
-		let goal = beforeHandoff ? posterLens(width, height) : planCamera(request)
+		let goal = beforeHandoff ? posterLens(width, height) : planCamera(planned)
 		// Subassemblies can include many instanced teeth, vanes and bolt heads.
 		// Sample their extracted silhouette once, after their matrices are live.
 		if (fit && pending && f.frames > 3 && f.frames % 3 === 1) {
@@ -198,8 +211,8 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 			}
 		}
 		if (f.fitted) {
-			const factor = room ? Math.max(1, 0.392 / room.fraction) : 1
-			goal = { ...f.fitted, cy: room?.cy ?? f.fitted.cy, offset: f.fitted.offset.clone().multiplyScalar(factor) }
+			const factor = view ? Math.max(1, 0.392 / view.fraction) : 1
+			goal = { ...f.fitted, cy: view?.cy ?? f.fitted.cy, offset: f.fitted.offset.clone().multiplyScalar(factor) }
 		}
 		// A selected part gets the unobstructed centre of the frame. Latch
 		// the target once per separation, never chase a rotating vertex.
@@ -215,7 +228,7 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 				f.focus = { at: sep, goal: detail ?? { ...goal, target: world.clone(), offset: goal.offset.clone().setLength(d) } }
 			}
 		}
-		if (part && f.focus) goal = { ...f.focus.goal, cy: room?.cy ?? f.focus.goal.cy }
+		if (part && f.focus) goal = { ...f.focus.goal, cy: view?.cy ?? f.focus.goal.cy }
 		const lens = (f.at = f.time >= f.duration ? goal : travel(f.from, goal, f.time / f.duration))
 		const pos = lens.target.clone().add(lens.offset)
 		void c.setLookAt(pos.x, pos.y, pos.z, lens.target.x, lens.target.y, lens.target.z, false)

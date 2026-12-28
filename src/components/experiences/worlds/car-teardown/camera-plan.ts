@@ -2,6 +2,7 @@ import * as T from 'three'
 import { POSTER_FRAME, posterFraming } from './poster-framing'
 import type { Place } from './journey'
 import type { DescentView } from './descent'
+import { WALK_END } from './force'
 import type { SystemId } from './parts'
 import { VEHICLE_SPEC as S, TRANSMISSION_GEOMETRY as G, type Gear } from './vehicle-spec'
 
@@ -17,6 +18,8 @@ export interface CameraRequest {
 	gear?: Gear
 	separation: number
 	wheel: number
+	/** Where the visitor stands on the way from the piston to the road, 0…WALK_END. */
+	walk?: number
 	clean: boolean
 	/** Portrait area between the actual translated heading and the controls. */
 	window?: { cy: number; fraction: number }
@@ -69,7 +72,9 @@ export function planCamera(req: CameraRequest): Lens {
 				const sleeve = req.gear === 4 || req.gear === 3 ? '3-4' : req.gear === 'R' || req.gear === 5 ? '5-R' : '1-2'
 				return set([G.sleeves[sleeve].x, 0.295, -0.002], [0.49, 0.41, 1], 0.23, 0.152, 0.244)
 			}
-			return set([0.897, 0.28, 0], [-0.22, 0.57, 1], 0.927, 0.37, 0.93)
+			return tall
+				? set([0.86, 0.275, 0], [1, 0.86, 0.62], 0.6, 0.78, 0.8)
+				: set([0.872, 0.275, 0], [0.24, 0.5, 1], 0.86, 0.34, 0.8)
 		case 'descent':
 			if (req.descentView === 'engine') return set([1.55, 0.45, 0], [0.29, 0.14, 1], 0.74, 0.54, 1.06)
 			if (req.descentView === 'axle') return set([rear, Y, 0], [1.13, 0.61, -1], 0.286, 0.217, 0.39)
@@ -78,8 +83,23 @@ export function planCamera(req: CameraRequest): Lens {
 			if (side && height <= 360 && !clean)
 				return set([-0.025, 0.39, 0], [0.38, 0.8, 1.19], 4.37, 2.2, 4.33, .67, .407)
 			return set([-0.025, 0.39, 0], tall ? [1.15, 1.37, 0.68] : [0.38, 0.8, 1.19], tall ? 3.58 : 4.19, tall ? 3.88 : 2.06, 4.33)
-		case 'shaft':
-			return set([-0.04, 0.38, 0], tall ? [1.2, 1.25, 0.51] : [0.68, 0.79, 1.12], tall ? 3.07 : 4.28, tall ? 4.05 : 2.33, 4.4)
+		case 'shaft': {
+			// One shot per stop, joined into a single tracking move by `travel`.
+			const stops: (() => Lens)[] = [
+				() => set([1.7, 0.505, 0], [0.42, 0.17, 1], 0.27, 0.27, 0.42),
+				() => set([1.7, 0.41, 0], [0.42, 0.1, 1], 0.27, 0.32, 0.46),
+				() => set([1.56, 0.335, 0], tall ? [0.95, 0.42, 1] : [0.38, 0.2, 1], tall ? 0.52 : 0.66, 0.4, 0.62),
+				() => (tall ? set([0.86, 0.275, 0], [1, 0.8, 0.7], 0.58, 0.72, 0.74) : set([0.87, 0.275, 0], [0.24, 0.42, 1], 0.8, 0.33, 0.76)),
+				() => (tall ? set([-0.42, 0.33, 0], [1, 0.7, 0.42], 0.72, 1.12, 1.3) : set([-0.42, 0.33, 0], [0.62, 0.36, 1], 1.7, 0.5, 1.2)),
+				() => set([rear, 0.385, 0], [0.93, 0.61, 1], 0.36, 0.24, 0.44),
+				() => set([rear, 0.36, tall ? 0.33 : 0.3], [1.05, 0.5, 0.78], tall ? 0.8 : 1.15, 0.52, 0.9),
+				() => set([rear + 0.04, Y, S.wheels.rearTrack / 2 - 0.02], [0.62, 0.24, 1], 0.86, 0.78, 1.2),
+				() => set([-0.04, 0.36, 0], tall ? [1.2, 1.05, 0.62] : [0.78, 0.62, 1.12], tall ? 2.5 : 3.75, tall ? 3.1 : 1.75, 3.6),
+			]
+			const walk = T.MathUtils.clamp(req.walk ?? WALK_END, 0, WALK_END),
+				stop = Math.min(WALK_END - 1, Math.floor(walk))
+			return travel(stops[stop](), stops[stop + 1](), walk - stop)
+		}
 		case 'diff':
 			return set([rear, 0.385, 0], [0.93, 0.61, -1], 0.355, 0.224, 0.435)
 		case 'tyre':
@@ -95,7 +115,7 @@ export function planCamera(req: CameraRequest): Lens {
 		case 'brake':
 			return alternate
 				? set([0, 0.37, 0], [0.7, 0.83, 1.21], 4.31, 2.77, 5.1)
-				: set([front - 0.081, Y, 0.97], [-1.58, 0.86, 0.79], 0.454, 0.391, 0.74)
+				: set([front - 0.081, Y, 0.97], [-1.58, 0.86, 0.79], 0.42, 0.36, 0.66)
 		case 'spring':
 			return set([front - 0.055, 0.449, 0.888], [0.74, 0.35, 1.38], 1.12, 1.054, 1.8)
 		case 'layers':

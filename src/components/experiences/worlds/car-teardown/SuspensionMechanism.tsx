@@ -64,7 +64,7 @@ function MovingJoint({stateRef, point, id}: {stateRef: StateRef; point: Point; i
 	return (
 		<mesh ref={mesh} userData={{partId: id}}>
 			<sphereGeometry args={[G.jointRadius, 12, 8]} />
-			<meshStandardMaterial color="#343e49" metalness={0.6} roughness={0.45} />
+			<meshStandardMaterial color="#423f3b" metalness={0.6} roughness={0.45} />
 		</mesh>
 	)
 }
@@ -186,7 +186,7 @@ function Damper({stateRef, from, to, id, bodyLength}: {stateRef: StateRef; from:
 	}, [from, to, bodyLength])
 	return (
 		<group userData={{partId: id}}>
-			<MovingBar stateRef={stateRef} from={from} to={middle} radius={G.shockRadius} color="#496f8c" />
+			<MovingBar stateRef={stateRef} from={from} to={middle} radius={G.shockRadius} color="#6e6b67" />
 			<MovingBar
 				stateRef={stateRef}
 				from={middle}
@@ -421,7 +421,7 @@ function Subframes({stateRef}: {stateRef: StateRef}) {
 			</TeardownPart>
 			{stabilizers.map((p, i) => (
 				<TeardownPart key={i} id="susp-stabilizers" anchor={[i < 3 ? S.dimensions.frontAxleX : S.dimensions.rearAxleX, 0.22, 0]}>
-					<MovingBar key={`antiroll-${i}`} stateRef={stateRef} {...p} radius={C.subframe.antirollRadius} color="#7a818b" />
+					<MovingBar key={`antiroll-${i}`} stateRef={stateRef} {...p} radius={C.subframe.antirollRadius} color="#87837e" />
 				</TeardownPart>
 			))}
 		</>
@@ -451,7 +451,7 @@ function MovingMount({stateRef, point}: {stateRef: StateRef; point: Point}) {
 	return (
 		<mesh ref={ref} userData={{partId: 'strut-top-mount'}}>
 			<cylinderGeometry args={[G.springRadius * 1.35, G.springRadius * 1.35, G.springRadius * 0.35, 40]} />
-			<meshStandardMaterial color="#414951" metalness={0.65} roughness={0.48} />
+			<meshStandardMaterial color="#4c4946" metalness={0.65} roughness={0.48} />
 		</mesh>
 	)
 }

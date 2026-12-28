@@ -13,14 +13,16 @@ const LINER = 0.04745
 const DECK = 0.26
 const BASE = 0.058
 const TAU = Math.PI * 2
-const bronze = { color: '#bf8750', metalness: 0.77, roughness: 0.31 }
-const recess = { color: '#263544', metalness: 0.48, roughness: 0.61 }
-const brushed = { color: '#a9b8c2', metalness: 0.85, roughness: 0.28 }
+/** The cut block is a plaster model: pale, matt and quiet, so only the parts that work look like metal. */
+const PLASTER = '#d9d3c9'
+const bronze = { color: '#b98a58', metalness: 0.7, roughness: 0.34 }
+const recess = { color: '#a79f94', metalness: 0.05, roughness: 0.82 }
+const brushed = { color: '#c4c3bf', metalness: 0.78, roughness: 0.32 }
 
 /** Fine tool marks on the section faces. Use derivative filtering so distant
  * views retain a quiet satin finish, instead of a moiré pattern. */
 function machinedFinish(color: string, liner: boolean) {
-	const material = new T.MeshStandardMaterial({ color, roughness: liner ? 0.27 : 0.41, metalness: liner ? 0.84 : 0.69 })
+	const material = new T.MeshStandardMaterial({ color, roughness: liner ? 0.3 : 0.74, metalness: liner ? 0.8 : 0.04 })
 	material.onBeforeCompile = (shader) => {
 		shader.vertexShader =
 			'varying vec3 localMetal;\n' +
@@ -34,8 +36,8 @@ function machinedFinish(color: string, liner: boolean) {
 			float v = (localMetal.x - localMetal.y * .53) * 7400.;
 			float trace = cos(u) * (1.0-smoothstep(.65,3.,fwidth(u)));
 			trace += .55*cos(v) * (1.0-smoothstep(.65,3.,fwidth(v)));
-			roughnessFactor = clamp(roughnessFactor + .054*trace,.16,.7);
-			diffuseColor.rgb *= 1. + .052*trace;
+			roughnessFactor = clamp(roughnessFactor + .054*trace,.16,.9);
+			diffuseColor.rgb *= 1. + ${liner ? '.052' : '.018'}*trace;
 			${
 				liner
 					? `
@@ -45,7 +47,7 @@ function machinedFinish(color: string, liner: boolean) {
 			roughnessFactor += .076*film;`
 					: `
 			float inset = smoothstep(.002,.023,-localMetal.z);
-			diffuseColor.rgb *= 1.-.29*inset;
+			diffuseColor.rgb *= 1.-.2*inset;
 			roughnessFactor += .064*inset;`
 			}`,
 			)
@@ -307,7 +309,7 @@ function SingleCasting({ finish }: { finish: T.Material }) {
 				</mesh>
 				<mesh position={[0, 0.333, 0]}>
 					<cylinderGeometry args={[0.007, 0.0076, 0.045, 24]} />
-					<meshStandardMaterial color="#202b31" roughness={0.52} />
+					<meshStandardMaterial color="#2b2926" roughness={0.52} />
 				</mesh>
 				<mesh position={[0, 0.311, 0]}>
 					<cylinderGeometry args={[0.0087, 0.0087, 0.0055, 24]} />
@@ -327,7 +329,7 @@ function SingleCasting({ finish }: { finish: T.Material }) {
 							<meshStandardMaterial {...brushed} side={T.DoubleSide} />
 						</mesh>
 						<mesh scale-x={side} geometry={parts.port}>
-							<meshStandardMaterial color={side > 0 ? '#305064' : '#674734'} roughness={0.56} metalness={0.52} side={T.DoubleSide} />
+							<meshStandardMaterial color={side > 0 ? '#95918d' : '#b48b72'} roughness={0.7} metalness={0.08} side={T.DoubleSide} />
 						</mesh>
 					</group>
 				))}
@@ -509,8 +511,8 @@ function BankCasting({ finish }: { finish: T.Material }) {
 }
 
 export function CombustionCasting({ single }: { single: boolean }) {
-	const finish = useMemo(() => machinedFinish('#87969f', false), [])
-	const hone = useMemo(() => machinedFinish('#bac6cc', true), [])
+	const finish = useMemo(() => machinedFinish(PLASTER, false), [])
+	const hone = useMemo(() => machinedFinish('#c3c3c0', true), [])
 	const liner = useMemo(() => {
 		const source = linerGeometry()
 		const result = relievedLiner(source, single)

@@ -18,7 +18,7 @@ const {
 type Test = { spring: RefObject<SuspensionState> } | { steer: RefObject<SteeringState> }
 
 export function createRoadMaterial(distance = { value: 0 }) {
-	const asphalt = new T.MeshStandardMaterial({ color: '#686e73', roughness: 0.89, metalness: 0.04, side: T.DoubleSide })
+	const asphalt = new T.MeshStandardMaterial({ color: '#716e6a', roughness: 0.89, metalness: 0.02, side: T.DoubleSide, transparent: true })
 	asphalt.onBeforeCompile = (shader) => {
 		shader.uniforms.roadDistance = distance
 		shader.vertexShader =
@@ -36,21 +36,22 @@ export function createRoadMaterial(distance = { value: 0 }) {
 					'vec2 p=vec2(roadP.x+roadDistance,roadP.y);',
 					'float edge=abs(p.y);',
 					'float noise=grain(floor(p*410.))*.48+grain(floor(p*142.))*.29+grain(floor(p*998.))*.23;',
-					'vec3 asphalt=mix(vec3(.034,.04,.05),vec3(.175,.187,.20),noise);',
+					'vec3 asphalt=mix(vec3(.052,.049,.046),vec3(.205,.196,.186),noise);',
 					'asphalt *= 1.-.26*(1.-smoothstep(.08,.16,edge));',
 					'float mark=1.-smoothstep(.010,.013,abs(edge-.299));',
 					'float tick=1.-smoothstep(.006,.01,abs(fract((p.x+.016)*5.)-.5)*.2);',
 					'float faint=step(.319,edge)*step(edge,.371)*tick;',
 					'float bump=smoothstep(.002,.012,roadP.z);',
-					'asphalt=mix(asphalt,vec3(.52,.285,.087),bump*.62);',
-					'asphalt=mix(asphalt,vec3(.85,.91,1.),(mark+faint)*(.27+noise*.52));',
+					'asphalt=mix(asphalt,vec3(.62,.045,.012),bump*.72);',
+					'asphalt=mix(asphalt,vec3(.93,.90,.85),(mark+faint)*(.27+noise*.52));',
 					'float contact=exp(-75.69*roadP.x*roadP.x-25.*p.y*p.y);',
 					'float fade=smoothstep(1.,2.4,abs(roadP.x));',
-					'diffuseColor.rgb=mix(asphalt*(1.-.88*contact),vec3(.009,.013,.02),fade);',
+					'diffuseColor.rgb=asphalt*(1.-.8*contact);',
+					'diffuseColor.a*=1.-fade;',
 				].join('\n'),
 			)
 	}
-	asphalt.customProgramCacheKey = () => 'car-road-lab-v1'
+	asphalt.customProgramCacheKey = () => 'car-road-lab-v2'
 	return asphalt
 }
 
@@ -111,15 +112,15 @@ export function RollingWheel({ steer }: { steer: RefObject<SteeringState> }) {
 					<WheelFace depth={0.127} />
 					<mesh rotation-x={Math.PI / 2} position-z={0.05}>
 						<cylinderGeometry args={[0.052, 0.065, 0.068, 40]} />
-						<meshStandardMaterial color="#4a555f" metalness={0.8} roughness={0.41} />
+						<meshStandardMaterial color="#575552" metalness={0.8} roughness={0.41} />
 					</mesh>
 					<mesh position-z={0.149}>
 						<ringGeometry args={[0.328, 0.369, 8, 1, Math.PI / 2 - 0.067, 0.134]} />
-						<meshStandardMaterial color="#ffc575" emissive="#ed781b" emissiveIntensity={0.58} roughness={0.8} side={T.DoubleSide} />
+						<meshStandardMaterial color="#d63a17" emissive="#d63a17" emissiveIntensity={0.25} roughness={0.8} side={T.DoubleSide} />
 					</mesh>
 					<mesh position={[0, R + 0.0007, 0]}>
 						<boxGeometry args={[0.025, 0.0015, 0.236]} />
-						<meshStandardMaterial color="#fac486" emissive="#ef832a" emissiveIntensity={0.4} roughness={0.7} />
+						<meshStandardMaterial color="#d63a17" emissive="#d63a17" emissiveIntensity={0.25} roughness={0.7} />
 					</mesh>
 				</group>
 			</group>
@@ -146,7 +147,7 @@ export function SuspensionRig({ spring }: { spring: RefObject<SuspensionState> }
 			<group ref={casting} position={[G.front.strutTop[0], G.front.strutTop[1], G.front.strutTop[2] - frontTrack / 2]}>
 				<mesh position-y={0.025} castShadow>
 					<cylinderGeometry args={[0.091, 0.113, 0.04, 48]} />
-					<meshStandardMaterial color="#555f6b" metalness={0.78} roughness={0.46} />
+					<meshStandardMaterial color="#63605d" metalness={0.78} roughness={0.46} />
 				</mesh>
 				{[0, 2.0944, 4.1888].map((a) => (
 					<mesh key={a} position={[0.071 * Math.sin(a), 0.054, 0.071 * Math.cos(a)]}>
@@ -156,7 +157,7 @@ export function SuspensionRig({ spring }: { spring: RefObject<SuspensionState> }
 				))}
 				<mesh position={[0, 0.013, -0.241]} castShadow>
 					<boxGeometry args={[0.15, 0.036, 0.38]} />
-					<meshStandardMaterial color="#b64e25" metalness={0.52} roughness={0.35} />
+					<meshStandardMaterial color="#d9d3c9" metalness={0} roughness={0.9} />
 				</mesh>
 			</group>
 		</group>

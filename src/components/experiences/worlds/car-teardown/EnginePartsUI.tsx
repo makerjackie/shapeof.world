@@ -41,41 +41,79 @@ function Locator({ point, label }: { point: () => ProjectedAnchor | undefined; l
 	)
 }
 
+/** Wide screens get the callouts of a printed exploded view: a name in the margin and a hairline to the
+ * part. Upright and small screens get the same seven names as a row of buttons. */
 export function SystemPicker({ drive, anchorsRef }: { drive: Drive; anchorsRef: RefObject<AnchorMap> }) {
 	const txt = usePartText(),
 		t = (zh: string, en: string) => txt({ zh, en })
 	const { s, enter } = drive
 	const high = useRef<SystemId | null>(null)
+	const nav = useRef<HTMLElement>(null)
+	useEffect(() => {
+		const node = nav.current
+		if (!node) return
+		let cursor = 0
+		const draw = () => {
+			cursor = requestAnimationFrame(draw)
+			const world = node.parentElement
+			if (!world) return
+			const width = world.clientWidth,
+				height = world.clientHeight
+			const wide = width >= 1000 && height >= 600 && width > height * 1.2
+			if (node.dataset.callouts !== String(wide)) node.dataset.callouts = String(wide)
+			if (!wide) return
+			const list = systems
+				.map((id) => ({ id, at: anchorsRef.current[id], row: node.querySelector<HTMLElement>('[data-system="' + id + '"]') }))
+				.filter((item) => item.at && item.row)
+				.sort((a, b) => a.at!.y - b.at!.y)
+			const gap = Math.min(58, (height * 0.66) / systems.length),
+				edge = width - 176
+			let last = height * 0.12 - gap
+			const room = height * 0.12 + gap * systems.length
+			list.forEach(({ id, at, row }, i) => {
+				const y = Math.min(Math.max(last + gap, at!.y), Math.max(room, height * 0.72) - gap * (list.length - 1 - i))
+				last = y
+				row!.style.transform = 'translate(' + edge + 'px,' + (y - 20) + 'px)'
+				const line = node.querySelector<SVGPathElement>('[data-line="' + id + '"]')
+				line?.setAttribute('d', 'M' + (edge - 6) + ' ' + y + 'H' + Math.max(edge - 40, at!.x + 14) + 'L' + at!.x + ' ' + at!.y)
+				line?.toggleAttribute('data-on', high.current === id)
+				const dot = node.querySelector<SVGCircleElement>('[data-dot="' + id + '"]')
+				dot?.setAttribute('cx', String(at!.x))
+				dot?.setAttribute('cy', String(at!.y))
+			})
+		}
+		draw()
+		return () => cancelAnimationFrame(cursor)
+	}, [anchorsRef])
 	if (s.place === 'workshop') return null
+	const over = (id: SystemId | null) => () => {
+		high.current = id
+	}
 	return (
-		<>
-			<nav className="ct-systems" data-experience-overlay="true" aria-label={t('七大系统', 'Seven systems')}>
-				{systems.map((sys, i) => (
-					<button
-						key={sys}
-						type="button"
-						data-system={sys}
-						onClick={() => enter('workshop', sys)}
-						onPointerEnter={() => {
-							high.current = sys
-						}}
-						onPointerLeave={() => {
-							high.current = null
-						}}
-						onFocus={() => {
-							high.current = sys
-						}}
-						onBlur={() => {
-							high.current = null
-						}}
-					>
-						<small>{String(i + 1).padStart(2, '0')}</small>
-						{txt(systemNames[sys])}
-					</button>
+		<nav ref={nav} className="ct-systems" data-experience-overlay="true" aria-label={t('七大系统', 'Seven systems')}>
+			<svg aria-hidden="true">
+				{systems.map((sys) => (
+					<g key={sys}>
+						<path data-line={sys} />
+						<circle data-dot={sys} r="3.5" />
+					</g>
 				))}
-			</nav>
-			<Locator point={() => (high.current ? anchorsRef.current[high.current] : undefined)} />
-		</>
+			</svg>
+			{systems.map((sys) => (
+				<button
+					key={sys}
+					type="button"
+					data-system={sys}
+					onClick={() => enter('workshop', sys)}
+					onPointerEnter={over(sys)}
+					onPointerLeave={over(null)}
+					onFocus={over(sys)}
+					onBlur={over(null)}
+				>
+					{txt(systemNames[sys])}
+				</button>
+			))}
+		</nav>
 	)
 }
 

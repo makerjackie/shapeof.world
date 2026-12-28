@@ -958,7 +958,9 @@ export function systemProgress(id: SystemId, amount: number): number {
 	const order = SYSTEMS.findIndex((system) => system.id === id)
 	const start = (order * S.explosion.stagger) / S.explosion.duration
 	const t = Math.min(1, Math.max(0, (amount - start) / (1 - start)))
-	return t * t * (3 - 2 * t)
+	// Heavy things are slow to leave and take their time to settle.
+	const s = t * t * (3 - 2 * t)
+	return 1 - (1 - s) ** 1.7
 }
 
 export function systemOffset(id: SystemId, amount: number): Point3 {

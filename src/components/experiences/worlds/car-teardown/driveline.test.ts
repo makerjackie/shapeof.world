@@ -4,6 +4,7 @@ import { advanceTransmission } from './transmission-model'
 import { advanceBrake, createBrakeState } from './brake-model'
 import { createSteeringState } from './steering-model'
 import { gears, journey, publishSetup, restoreSetup, sequence, setup, systemAt, systems } from './journey'
+import { WALK_END } from './force'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
@@ -79,6 +80,18 @@ describe('guided and freely selected views', () => {
 			const s = setup('workshop', sys)
 			expect(systemAt(restoreSetup(new URLSearchParams(), decodeShareState(encodeShareState(publishSetup(s)))))).toBe(sys)
 		}
+	})
+	it('keeps the place on the walk, and opens links from before it existed on the whole line', () => {
+		const open = (fields: Record<string, string>) => restoreSetup(new URLSearchParams(), fields)
+		const midway = { ...setup('shaft'), walk: 3.4 }
+		expect(open(decodeShareState(encodeShareState(publishSetup(midway)))).walk).toBe(3.4)
+		expect(open({ step: 'shaft' }).walk).toBe(WALK_END)
+		expect(open({ step: 'shaft', walk: '99' }).walk).toBe(WALK_END)
+		expect(open({ step: 'gear', walk: '3' }).walk).toBe(0)
+	})
+	it('still opens the engine bay from an old link although the tour no longer stops there', () => {
+		expect(sequence).not.toContain('bay')
+		expect(restoreSetup(new URLSearchParams(), { step: 'bay' }).place).toBe('bay')
 	})
 	it('honours old URLs and never combines untrusted systems, gears or parts', () => {
 		expect(restoreSetup(new URLSearchParams('system=steering&view=differential'), {}).place).toBe('diff')

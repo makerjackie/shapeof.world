@@ -11,6 +11,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import type { Assembly } from './subassemblies'
 import { type Mechanisms } from './MechanismControls'
 import { SYSTEMS, systemOffset, type SystemId } from './parts'
+import { CrankHandle } from './CrankHandle'
 import { VEHICLE_SPEC as S, type Gear } from './vehicle-spec'
 import type { PartAnchors } from './EnginePartsUI'
 import { advanceTransmission, type TransmissionState } from './transmission-model'
@@ -19,7 +20,9 @@ import { advanceSteering } from './steering-model'
 import { advanceBrake } from './brake-model'
 import { advanceSuspension } from './suspension-model'
 import { isWorldPaused } from '~/lib/world-playback'
-import { loadCarAsset, loadStudio } from './asset-loader'
+import { loadCarAsset } from './asset-loader'
+import { createStudioEnvironment } from './studio-light'
+import { DRIVEN, FORCE, forceFront, forceUniforms } from './force'
 import { type AssetProgress, CAR_ASSET_BYTES } from './asset-config'
 import { CarAssetContext, ConceptBody, ConceptWheel, layerProgress } from './ConceptCar'
 import { Studio, STAGE } from './Studio'
@@ -27,7 +30,8 @@ import { AnimationScope } from './animation'
 import { guardHiddenGroup } from './visibility'
 import { inspectionEvents } from './pointer-events'
 const CadEngine = lazy(() => import('./CadEngine').then((m) => ({ default: m.CadEngine })))
-const MechanismsScene = lazy(() => import('./MechanismScene'))
+const loadMechanisms = () => import('./MechanismScene')
+const MechanismsScene = lazy(loadMechanisms)
 
 // A decoded GLB can be ready before the code drawing it. The two lazily
 // loaded assemblies must both be mounted before the downhill clock runs.
@@ -63,6 +67,12 @@ export type SceneProps = {
 	mechanisms: Mechanisms
 	explode: number
 	partsExplode: number
+	/** Position of the slider along the way from the piston to the road. */
+	/** The visitor turns the crank by hand. */
+	onTurnCrank: (degrees: number) => void
+	walk: number
+	/** The same position, eased. Camera and colour read this one, so they arrive together. */
+	walkRef: RefObject<number>
 	gear: Gear
 	transmissionView: 'gearbox' | 'path'
 	transmissionRef: RefObject<TransmissionState>
@@ -139,7 +149,8 @@ function Contents(current: SceneProps) {
 	if (p.selected === 'powertrain' || pulling) base[1] += 0.27 * T.MathUtils.smoothstep(p.partsExplode, 0.04, 0.7)
 	const needDetails = p.explode > 0.001 || p.selected !== null || p.place === 'layers'
 	const onFloor = p.place === 'whole' || p.place === 'restore' || p.place === 'layers' || p.place === 'bay'
-	const reflected = (p.place === 'whole' || p.place === 'restore') && p.explode <= 0.002
+	// The car stands on the paper. A part held up on its own only leaves a soft patch under it.
+	const contact = p.selected === 'body' || onFloor || p.place === 'shaft' || p.place === 'descent' ? 0.62 : p.place === 'tyre' || p.place === 'spring' || p.place === 'turn' ? 0 : 0.4
 	const shadowBucket = (t: number) => (t === 0 || t === 1 ? t : (Math.floor(t * 5) + 0.5) / 5)
 	// Keep the closed car free of the hidden transmission, suspension and CAD assemblies.
 	const mechanismsShown = p.selected !== null || p.explode > 0.002
@@ -164,20 +175,16 @@ function Contents(current: SceneProps) {
 	const onLoad = useRef(p.onLoad)
 	onLoad.current = p.onLoad
 	useEffect(() => {
-		let live = true,
-			environment: T.DataTexture | null = null
+		let live = true
+		const environment = createStudioEnvironment()
+		scene.environment = environment
+		scene.environmentIntensity = 1.02
 		const progress = (state: AssetProgress) => {
 			if (live) onLoad.current(state)
 		}
-		Promise.all([loadCarAsset('car.glb', gl, 'body', progress), loadStudio(progress)])
-			.then(([asset, texture]) => {
-				environment = texture
-				if (!live) {
-					texture.dispose()
-					return
-				}
-				scene.environment = texture
-				scene.environmentIntensity = 0.9
+		loadCarAsset('car.glb', gl, 'body', progress)
+			.then((asset) => {
+				if (!live) return
 				setCar(asset)
 				p.onReady()
 				progress({ phase: 'body', loaded: 1, total: 1, ready: true })
@@ -189,14 +196,15 @@ function Contents(current: SceneProps) {
 		return () => {
 			live = false
 			if (scene.environment === environment) scene.environment = null
-			environment?.dispose()
+			environment.dispose()
 		}
 	}, [gl, scene])
+	const [ahead, setAhead] = useState(false)
 	useEffect(() => {
-		if (!needDetails || detailRequested) return
+		if (!(needDetails || ahead) || detailRequested) return
 		setDetailRequested(true)
 		const progress = (s: AssetProgress) => onLoad.current(s)
-		progress({ phase: 'mechanisms', loaded: 0, total: CAR_ASSET_BYTES['engine.glb'], ready: false })
+		if (needDetails) progress({ phase: 'mechanisms', loaded: 0, total: CAR_ASSET_BYTES['engine.glb'], ready: false })
 		loadCarAsset('engine.glb', gl, 'mechanisms', progress)
 			.then((asset) => {
 				setEngine(asset)
@@ -205,9 +213,23 @@ function Contents(current: SceneProps) {
 			.catch((error) => {
 				progress({ phase: 'mechanisms', loaded: 0, total: 0, ready: false, error: String(error) })
 			})
-	}, [needDetails, detailRequested, gl])
+	}, [needDetails, ahead, detailRequested, gl])
+	// The first press takes the car apart. Have the engine and the chassis ready before it comes.
+	useEffect(() => {
+		if (!car || ahead) return
+		const timer = window.setTimeout(() => {
+			setAhead(true)
+			void loadMechanisms()
+		}, 1400)
+		return () => window.clearTimeout(timer)
+	}, [car, ahead])
 	useFrame(({ camera, clock }, delta) => {
 		flash.intensity = 0
+		const w = p.walkRef
+		w.current = p.reducedMotion || p.captureMode ? p.walk : T.MathUtils.damp(w.current, p.walk, 9, Math.min(delta, 0.06))
+		if (Math.abs(w.current - p.walk) < 0.0005) w.current = p.walk
+		forceUniforms.uForceFront.value = p.place === 'shaft' ? forceFront(w.current) : 99
+		forceUniforms.uForceColor.value.set(p.descent ? DRIVEN : FORCE)
 		// The R3F root can commit one frame after the controls. Never
 		// advance a newly cued angle with the outgoing shot's speed.
 		if (p.shot !== p.requestedShot.current) return
@@ -298,8 +320,7 @@ function Contents(current: SceneProps) {
 				if (Math.abs(r.y) < 1e-4) r.y = 0
 			}
 		}
-		// Floor reflection and contact shadow caches compare this pose between frames. Running mechanisms
-		// do not refresh them: their blurred floor image is indistinguishable, and each refresh redraws the scene.
+		// The cached contact shadow turns with the car. Running mechanisms do not refresh it.
 		studioPose.current = shadowPose.current = turntable.current?.rotation.y ?? 0
 		// The key light's shadow map only changes when something moves in front of it.
 		const s = shadowState.current
@@ -435,11 +456,11 @@ function Contents(current: SceneProps) {
 		<CarAssetContext.Provider value={car}>
 			<color attach="background" args={[STAGE.background]} />
 			<primitive object={flash} />
-			<hemisphereLight args={['#d6e0ea', '#07090b', 0.55]} />
+			<hemisphereLight args={['#fffaf2', '#b8ada0', 0.42]} />
 			<directionalLight
 				position={[2, 7, 4]}
-				intensity={2.4}
-				color="#fff3e2"
+				intensity={1.75}
+				color="#fff4e6"
 				castShadow
 				shadow-mapSize={size.width < 900 ? [1024, 1024] : [2048, 2048]}
 				shadow-camera-left={-6}
@@ -449,19 +470,15 @@ function Contents(current: SceneProps) {
 				shadow-bias={-0.00008}
 				shadow-normalBias={0.006}
 			/>
-			{/* Rim and kicker lights separate dark parts from the dark stage. */}
-			<directionalLight position={[-4.5, 3.2, -4]} intensity={3.2} color="#cfdcef" />
-			<directionalLight position={[4.5, 1.6, -3.5]} intensity={1.4} color="#dfe8f2" />
+			{/* A kicker from behind keeps the tyres and the black trim off the paper. */}
+			<directionalLight position={[-4.5, 3.2, -4]} intensity={1.1} color="#fff8ef" />
 			<group position={pulling ? rebase : [0, 0, 0]}>
 				<Studio
-					reflection={reflected}
-					contact={onFloor}
+					contact={contact}
 					mobile={size.width < 900}
-					pose={studioPose}
 					shadowPose={shadowPose}
 					revision={revision}
 					shadowMoving={() => false}
-					moving={() => false}
 				/>
 				<group ref={turntable} onClick={p.place === 'layers' && !pulling ? openAt : undefined}>
 					{car && showBody && (
@@ -507,6 +524,8 @@ function Contents(current: SceneProps) {
 												angleRef={p.angleRef}
 												rpm={p.rpm}
 												fuelCut={!!p.descent}
+												push={p.descent ? 'driven' : p.place === 'shaft' ? 'walk' : 'stroke'}
+												stateRef={p.transmissionRef}
 												mode={p.place === 'shaft' || p.descent ? 'section' : p.selected ? p.engineView : 'assembly'}
 												cutaway={parked ? 'bank' : p.cutaway}
 												unwrappedAngleRef={p.unwrappedAngleRef}
@@ -535,6 +554,7 @@ function Contents(current: SceneProps) {
 					</group>
 				</group>
 			</group>
+			{p.place === 'piston' && !p.captureMode && engine && <CrankHandle angleRef={p.angleRef} turn={p.onTurnCrank} />}
 			<JourneyCamera {...current} phase={phase} rebase={rebase} />
 		</CarAssetContext.Provider>
 	)
@@ -553,12 +573,12 @@ export function CarScene(p: SceneProps) {
 			gl={{
 				antialias: true,
 				powerPreference: 'high-performance',
-				toneMapping: T.ACESFilmicToneMapping,
-				toneMappingExposure: 1.0,
+				toneMapping: T.NeutralToneMapping,
+				toneMappingExposure: 0.96,
 				localClippingEnabled: true,
 			}}
 			onCreated={({ scene, camera, gl }) => {
-				// Studio floor, reflection disc and contact shadow occupy layer 2.
+				// Studio floor and contact shadow occupy layer 2.
 				camera.layers.enable(2)
 				// Contents requests shadow-map updates only when a caster moves.
 				gl.shadowMap.autoUpdate = false

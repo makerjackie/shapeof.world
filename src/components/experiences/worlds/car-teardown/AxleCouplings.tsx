@@ -17,7 +17,7 @@ export function SplinedEnd({ side }: { side: number }) {
 		<group rotation-y={side < 0 ? Math.PI : 0}>
 			<mesh rotation-x={Math.PI / 2} castShadow>
 				<latheGeometry args={[profile, 52]} />
-				<meshStandardMaterial {...brushed} color="#8c9aab" />
+				<meshStandardMaterial {...brushed} color="#9f9c98" />
 			</mesh>
 			<mesh geometry={splines} position-z={G.carrierLength / 2 - 0.01}>
 				<meshStandardMaterial {...brushed} color="#c4c2b9" />
@@ -63,7 +63,7 @@ export function RingFlange() {
 		<group>
 			<mesh rotation-x={Math.PI / 2} castShadow>
 				<latheGeometry args={[outline, 80]} />
-				<meshStandardMaterial {...brushed} color="#687583" side={T.DoubleSide} />
+				<meshStandardMaterial {...brushed} color="#7a7671" side={T.DoubleSide} />
 			</mesh>
 			<mesh geometry={bolts} position-z={z + 0.006}>
 				<meshStandardMaterial {...brushed} color="#d5d1bf" />
@@ -107,7 +107,7 @@ export function CarrierWeb({ side }: { side: number }) {
 	return (
 		<group position-y={side * (G.carrierRadius - G.carrierWall / 2)}>
 			<mesh geometry={web} castShadow>
-				<meshStandardMaterial {...brushed} color="#798796" />
+				<meshStandardMaterial {...brushed} color="#8c8883" />
 			</mesh>
 			<mesh rotation-x={Math.PI / 2} position-y={(side * G.carrierWall) / 2}>
 				<torusGeometry args={[G.planetAxleRadius + 0.0011, 0.00063, 8, 40]} />
@@ -119,17 +119,17 @@ export function CarrierWeb({ side }: { side: number }) {
 
 export function AxleWitness({ side, end }: { side: number; end: number }) {
 	const ring = G.halfshaftRadius
-	const color = side < 0 ? '#73c5f1' : '#ffb468'
+	const color = side < 0 ? '#2f6088' : '#d63a17'
 	const splines = useMemo(() => radialGeometry(new T.BoxGeometry(0.00126, 0.0012, 0.023), 28, ring), [ring])
 	useOwnedResource(splines)
 	return (
 		<group rotation-y={side < 0 ? Math.PI : 0}>
 			<mesh geometry={splines} position-z={end - 0.013}>
-				<meshStandardMaterial {...brushed} color="#a7aeb4" />
+				<meshStandardMaterial {...brushed} color="#b0aeab" />
 			</mesh>
 			<mesh position-z={end - 0.03}>
 				<torusGeometry args={[ring, 0.0016, 10, 56]} />
-				<meshStandardMaterial {...brushed} color="#555e69" />
+				<meshStandardMaterial {...brushed} color="#625f5c" />
 			</mesh>
 			<mesh position-z={end - 0.034}>
 				<torusGeometry args={[ring, 0.0013, 10, 56]} />
@@ -137,7 +137,7 @@ export function AxleWitness({ side, end }: { side: number; end: number }) {
 			</mesh>
 			<mesh position-z={end + 0.0002}>
 				<ringGeometry args={[0.004, ring * 0.91, 48]} />
-				<meshStandardMaterial {...brushed} color="#788897" />
+				<meshStandardMaterial {...brushed} color="#8c8883" />
 			</mesh>
 			<mesh position={[ring, 0.0001, (end + 0.012) / 2]}>
 				<boxGeometry args={[0.00043, 0.0038, end - 0.09]} />

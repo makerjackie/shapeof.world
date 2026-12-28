@@ -5,10 +5,10 @@ import { useFrame } from './animation'
 import { STEERING_WHEELS, wheelPosition, type SteeringState } from './steering-model'
 import { STEERING_GEOMETRY as G } from './vehicle-spec'
 
-const amber = new T.Color('#ffb362')
-const blue = new T.Color('#67c9ff')
-const silver = new T.Color('#a6bfd6')
-const chalk = new T.Color('#e9f5ff')
+const amber = new T.Color('#d63a17')
+const blue = new T.Color('#2f6088')
+const silver = new T.Color('#8d857a')
+const chalk = new T.Color('#2a2521')
 type Point = [x: number, z: number]
 const y = G.constructionY
 

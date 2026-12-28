@@ -38,7 +38,7 @@ export default {
 	experiencePolicy: {entryMode: 'direct', shellMode: 'minimal'},
 	duration: 120,
 	evidence: 'modeled',
-	accent: '#e16b3b',
+	accent: '#d63a17',
 	related: [],
 	sources: [
 		{
@@ -54,14 +54,6 @@ export default {
 			url: 'https://www.innerscene.com/tools/library/3d-parts/four-cylinder-inline-piston-engine-assembled-bc359a0b',
 			note: 'CC0 分件。重设枢轴，重建剖壳，按计算出的曲轴角驱动。',
 			noteEn: 'CC0 parts with new pivots, cutaway housings and calculated motion.',
-		},
-
-		{
-			label: 'Poly Haven · 摄影棚照明',
-			labelEn: 'Poly Haven · Studio lighting',
-			url: 'https://polyhaven.com/a/wooden_studio_15',
-			note: 'Alexander Scholten 的 Wooden Studio 15 环境光贴图，CC0。',
-			noteEn: 'Wooden Studio 15 by Alexander Scholten, CC0.',
 		},
 		{
 			label: '美国能源部 · 内燃机入门',
@@ -164,8 +156,8 @@ export default {
 		{
 			label: '同一次制动，能量去了哪里？',
 			labelEn: 'Where did the braking energy go?',
-			body: '两车在同一条 −6% 的坡道上从 72 km/h 开始，以车中心是否停在 136–152 m 内判定。统一车重 1,945 kg、等效转动惯量、风阻、滚阻和轮端制动请求。重放带入踏板记录、对照电量和时刻，停点和能量重新计算。\n点开发动机，倒拖时间轴。制动时，传动轴达到 800 转/分，后轮通过四挡带动不喷油的发动机。低于这一转速或松开制动时，模型断开离合，发动机停转。没有计算怠速耗油或接合瞬态。留意车还在走、制动请求不变时，摩擦制动怎样接手。\n点开制动盘，对照同一秒的电车。起始电池温度为 26 °C，默认电量 62%，从近满电的车进入则是 98%。橙色色标表示四盘平均温度，范围为 23–60 °C。kW 是瞬时功率，Wh 是从坡顶累计的能量。要从两车盘热差算出电池回收量，还要计入发动机制动、电驱损耗和辅助用电。',
-			bodyEn: 'Both cars start at 72 km/h on a −6% grade. The centre must stop between 136 and 152 m. The two runs use the same 1,945 kg mass, reflected inertia, drag, rolling resistance and requested wheel force. A replay carries the pedal trace, battery choice and time cursor. The simulation recomputes the stop and the energy totals.\nOpen the engine and scrub back. Under braking at a prop shaft speed of at least 800 rpm, the wheels turn the unfuelled engine in direct fourth. Below this speed or on release the model opens the clutch and stops the engine. Idle fuel and engagement transients are omitted. With the car still moving, watch hydraulic pressure rise as the pads take over.\nOpen the disc to compare the EV at the same instant. Its battery starts at 26 °C and 62% charge, or 98% if selected on the hill. Orange maps mean disc temperature from 23 to 60 °C. Power is shown in kW and energy since the start in Wh. Engine braking, conversion losses and auxiliary loads help explain the difference between brake heat avoided and energy stored.',
+			body: '两车在同一条 −6% 的坡道上从 72 km/h 开始，以车中心是否停在 136–152 m 内判定。统一车重 1,945 kg、等效转动惯量、风阻、滚阻和轮端制动请求。重放带入踏板记录、对照电量和时刻，停点和能量重新计算。\n点开发动机，倒拖时间轴。制动时，传动轴达到 800 转/分，后轮通过四挡带动不喷油的发动机。低于这一转速或松开制动时，模型断开离合，发动机停转。没有计算怠速耗油或接合瞬态。留意车还在走、制动请求不变时，摩擦制动怎样接手。\n点开制动盘，对照同一秒的电车。起始电池温度为 26 °C，默认电量 62%，从近满电的车进入则是 98%。盘面的红色表示四盘平均温度，范围为 23–60 °C。kW 是瞬时功率，Wh 是从坡顶累计的能量。要从两车盘热差算出电池回收量，还要计入发动机制动、电驱损耗和辅助用电。',
+			bodyEn: 'Both cars start at 72 km/h on a −6% grade. The centre must stop between 136 and 152 m. The two runs use the same 1,945 kg mass, reflected inertia, drag, rolling resistance and requested wheel force. A replay carries the pedal trace, battery choice and time cursor. The simulation recomputes the stop and the energy totals.\nOpen the engine and scrub back. Under braking at a prop shaft speed of at least 800 rpm, the wheels turn the unfuelled engine in direct fourth. Below this speed or on release the model opens the clutch and stops the engine. Idle fuel and engagement transients are omitted. With the car still moving, watch hydraulic pressure rise as the pads take over.\nOpen the disc to compare the EV at the same instant. Its battery starts at 26 °C and 62% charge, or 98% if selected on the hill. Red on the disc maps mean temperature from 23 to 60 °C. Power is shown in kW and energy since the start in Wh. Engine braking, conversion losses and auxiliary loads help explain the difference between brake heat avoided and energy stored.',
 		},
 		{
 			label: '声音怎样跟上动作',
@@ -182,7 +174,7 @@ export default {
 	],
 	provenance: {origin: 'human-led'},
 	presentation: 'full-bleed',
-	// Includes the versioned body, engine, lighting, decoders and code.
+	// Includes the versioned body, engine, decoders and code.
 	transferBudgetMb: 8,
 	fallback: 'poster',
 } satisfies WorldExperience

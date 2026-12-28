@@ -5,8 +5,8 @@ import { BRAKE_GEOMETRY as B, VEHICLE_SPEC as S } from './vehicle-spec'
 import { caliperTravel, type BrakeState } from './brake-model'
 import { caliperLayout } from './brake-geometry'
 
-const paint = { color: '#bb4423', metalness: 0.38, roughness: 0.33 }
-const machined = { color: '#c3b4a4', metalness: 0.65, roughness: 0.42 }
+const paint = { color: '#4a4744', metalness: 0.55, roughness: 0.42 }
+const machined = { color: '#d6d0c6', metalness: 0.2, roughness: 0.55 }
 const cut = [new T.Plane(new T.Vector3(0, -1, 0), S.wheels.radius)]
 type State = { stateRef: RefObject<BrakeState> }
 
@@ -46,7 +46,7 @@ export function BrakeSection({ geometry, front, stateRef }: State & { geometry: 
 			{face(B.caliperRadialPosition + bore, B.caliperRadialPosition + side + wall, fluidZ, innerFace)}
 			<mesh ref={fluid} position-x={-B.caliperRadialPosition} rotation-x={Math.PI / 2}>
 				<cylinderGeometry args={[side, side, 1, 48]} />
-				<meshStandardMaterial color="#98491a" emissive="#ff840e" roughness={0.32} />
+				<meshStandardMaterial color="#b8492c" emissive="#d63a17" roughness={0.32} />
 			</mesh>
 		</>
 	)
@@ -70,11 +70,11 @@ export function PadForces({ stateRef, front }: State & { front: boolean }) {
 				<group key={side} position-z={side * padZ} rotation-x={(-side * Math.PI) / 2}>
 					<mesh position-y={-0.034}>
 						<cylinderGeometry args={[0.0024, 0.0024, 0.039, 20]} />
-						<meshBasicMaterial color="#f8bd78" toneMapped={false} />
+						<meshBasicMaterial color="#d63a17" toneMapped={false} />
 					</mesh>
 					<mesh position-y={-0.008}>
 						<coneGeometry args={[0.0072, 0.016, 24]} />
-						<meshBasicMaterial color="#ffc97b" toneMapped={false} />
+						<meshBasicMaterial color="#d63a17" toneMapped={false} />
 					</mesh>
 				</group>
 			))}

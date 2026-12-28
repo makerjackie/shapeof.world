@@ -40,7 +40,10 @@ type Clock = { stateRef: RefObject<SteeringState> }
 const Z_AXIS = new T.Vector3(0, 0, 1),
 	Y_AXIS = new T.Vector3(0, 1, 0)
 const STEEL = S.materials.steel
-const AMBER = '#cfaa72'
+const AMBER = '#d63a17'
+/** The drive arrives through the small gear and the ring: red like every loaded part. */
+const LOADED = { color: '#d63a17', metalness: 0.36, roughness: 0.34 }
+const LEFT = '#2f6088'
 function useGeometry(factory: () => T.BufferGeometry) {
 	const geometry = useMemo(factory, [])
 	useOwnedResource(geometry)
@@ -169,13 +172,13 @@ function SteeringColumn({ stateRef }: Clock) {
 						<group userData={{ partId: 'steering-wheel' }}>
 							<mesh>
 								<torusGeometry args={[G.steeringWheelRadius, G.steeringWheelTube, 12, 96]} />
-								<meshStandardMaterial color="#20262c" roughness={0.65} />
+								<meshStandardMaterial color="#282624" roughness={0.65} />
 							</mesh>
 							<mesh rotation-x={Math.PI / 2}>
 								<cylinderGeometry
 									args={[G.steeringHubRadius, G.steeringHubRadius, G.steeringHubDepth, 32]}
 								/>
-								<meshStandardMaterial {...STEEL} color="#515f6b" />
+								<meshStandardMaterial {...STEEL} color="#615e5b" />
 							</mesh>
 							{[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((a) => (
 								<mesh
@@ -297,7 +300,7 @@ function Rack({ stateRef }: Clock) {
 						radius={G.rackRadius}
 					/>
 					<mesh geometry={teeth}>
-						<meshStandardMaterial {...STEEL} color="#b6bdc4" roughness={0.28} />
+						<meshStandardMaterial {...STEEL} color="#bfbdbb" roughness={0.28} />
 					</mesh>
 				</group>
 			</TeardownPart>
@@ -333,7 +336,7 @@ function Rack({ stateRef }: Clock) {
 						{Array.from({ length: G.bootFolds }, (_, i) => (
 							<mesh key={i} position-z={(i / (G.bootFolds - 1) - 0.5) * G.bootLength}>
 								<torusGeometry args={[G.bootRadius, (G.bootLength / G.bootFolds) * 0.36, 8, 24]} />
-								<meshStandardMaterial color="#24282d" roughness={0.78} />
+								<meshStandardMaterial color="#2b2926" roughness={0.78} />
 							</mesh>
 						))}
 					</group>
@@ -369,7 +372,7 @@ function AssistMotor() {
 								40,
 							]}
 						/>
-						<meshStandardMaterial color="#303d48" metalness={0.8} roughness={0.4} />
+						<meshStandardMaterial color="#3f3c39" metalness={0.8} roughness={0.4} />
 					</mesh>
 				))}
 			</group>
@@ -512,7 +515,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 			<group ref={pinion} userData={{ partId: 'final-drive-pinion' }}>
 				<PinionEnd />
 				<mesh geometry={resources.pinion}>
-					<meshStandardMaterial {...STEEL} color="#b0a185" />
+					<meshStandardMaterial {...STEEL} {...LOADED} />
 				</mesh>
 				<Rod
 					from={[G.axleHousingRadius, 0, 0]}
@@ -546,7 +549,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 			<group ref={carrier} userData={{ partId: 'differential' }}>
 				<RingFlange />
 				<mesh geometry={resources.ring} userData={{ partId: 'final-drive-ring' }}>
-					<meshStandardMaterial {...STEEL} color="#b7c6d3" roughness={.33} metalness={.78} />
+					<meshStandardMaterial {...STEEL} {...LOADED} />
 				</mesh>
 				{[-1, 1].map((side) => (
 					<mesh
@@ -555,7 +558,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 						geometry={carrierEnd}
 						userData={{ partId: 'differential-carrier' }}
 					>
-						<meshStandardMaterial {...STEEL} color="#77848f" />
+						<meshStandardMaterial {...STEEL} color="#87837f" />
 					</mesh>
 				))}
 				{[-1,1].map(side=><CarrierWeb side={side} key={side}/>)}
@@ -588,7 +591,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 							userData={{ partId: `differential-planet-${i + 1}` }}
 						>
 							<mesh geometry={resources.planet}>
-								<meshStandardMaterial {...STEEL} color="#d18c43" roughness={0.35} metalness={.68} emissive="#cd7934" emissiveIntensity={.13} />
+								<meshStandardMaterial {...STEEL} color="#c08a4c" roughness={0.32} metalness={.78} />
 							</mesh>
 							<mesh
 								position={[
@@ -598,7 +601,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 								]}
 							>
 								<sphereGeometry args={[G.carrierBoltRadius * 0.75, 10, 8]} />
-								<meshStandardMaterial color="#eed2a3" emissive="#d8b16e" emissiveIntensity={0.25} />
+								<meshBasicMaterial color="#f4eee4" />
 							</mesh>
 						</group>
 					</group>
@@ -613,7 +616,7 @@ export function SteeringDifferential({ stateRef, closeup = false }: Clock & { cl
 						geometry={resources.side}
 						userData={{ partId: `differential-side-gear-${i + 1}` }}
 					>
-						<meshStandardMaterial {...STEEL} color={side<0?"#87bce0":"#d6ab7c"} roughness={.34} metalness={.72} />
+						<meshStandardMaterial {...STEEL} color={side<0?LEFT:"#b9b6b1"} roughness={.34} metalness={side<0?.45:.8} />
 					</mesh>
 					<Rod
 						from={[0, 0, (side * G.carrierLength) / 2]}
@@ -689,7 +692,7 @@ function SteeringContext() {
 		<group name="steering-body-reference">
 			{[-1,1].map(side => <mesh key={side} position={[0,C.crossmember.y,side*C.rail.z]}>
 				<boxGeometry args={[S.dimensions.wheelbase,.056,.055]}/>
-				<meshStandardMaterial color="#566879" metalness={.72} roughness={.42} />
+				<meshStandardMaterial color="#6b6864" metalness={.72} roughness={.42} />
 			</mesh>)}
 			<lineSegments geometry={outline}>
 				<lineBasicMaterial
@@ -711,13 +714,13 @@ function SteeringContext() {
 									from={p(-length / 2, side * C.rail.z)}
 									to={p(length / 2, side * C.rail.z)}
 									radius={C.subframe.beamRadius}
-									color="#788b99"
+									color="#8d8984"
 								/>
 								<Rod
 									from={p(-length / 2, side * C.rail.z)}
 									to={axle === 'front' ? p(length / 2, 0) : p(-length / 2, -side * C.rail.z)}
 									radius={C.subframe.beamRadius}
-									color="#788b99"
+									color="#8d8984"
 								/>
 							</group>
 						))}
@@ -725,7 +728,7 @@ function SteeringContext() {
 							from={p(length / 2, -C.rail.z)}
 							to={p(length / 2, C.rail.z)}
 							radius={C.subframe.beamRadius}
-							color="#788b99"
+							color="#8d8984"
 						/>
 					</group>
 				)

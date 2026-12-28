@@ -96,13 +96,13 @@ export function Clutch({ stateRef, ownFlywheel }: { stateRef: RefObject<Transmis
 					<group ref={flywheel} position={[G.flywheelFaceX + flywheelThickness / 2, y, 0]} userData={{ partId: 'clutch-flywheel' }}>
 						<mesh geometry={g.flywheel} material={metal} castShadow />
 						<mesh geometry={g.teeth}>
-							<meshStandardMaterial {...steel} color="#8d939a" roughness={0.37} />
+							<meshStandardMaterial {...steel} color="#979490" roughness={0.37} />
 						</mesh>
 						<mesh geometry={g.dowels} position-x={flywheelThickness / 2 - 0.001}>
 							<meshStandardMaterial {...steel} color="#adaea9" />
 						</mesh>
 						<mesh geometry={g.ring} position-x={0.006}>
-							<meshStandardMaterial {...steel} color="#57646c" />
+							<meshStandardMaterial {...steel} color="#65625e" />
 						</mesh>
 					</group>
 				</TeardownPart>
@@ -114,7 +114,7 @@ export function Clutch({ stateRef, ownFlywheel }: { stateRef: RefObject<Transmis
 						<meshStandardMaterial {...steel} color="#716451" />
 					</mesh>
 					<mesh geometry={g.disc}>
-						<meshStandardMaterial {...steel} color="#6c747d" />
+						<meshStandardMaterial {...steel} color="#797570" />
 					</mesh>
 					<mesh geometry={g.hub} position-x={-0.015} material={metal} />
 					<mesh geometry={g.web} position-x={-0.015} material={metal} />
@@ -126,7 +126,7 @@ export function Clutch({ stateRef, ownFlywheel }: { stateRef: RefObject<Transmis
 					<mesh geometry={g.bearing} material={metal} />
 					<mesh rotation-z={Math.PI / 2} position-x={-0.013}>
 						<cylinderGeometry args={[0.012, 0.012, 0.019, 36]} />
-						<meshStandardMaterial {...steel} color="#424b54" />
+						<meshStandardMaterial {...steel} color="#4e4b48" />
 					</mesh>
 				</group>
 			</TeardownPart>
@@ -135,7 +135,7 @@ export function Clutch({ stateRef, ownFlywheel }: { stateRef: RefObject<Transmis
 					<mesh geometry={g.plate} material={metal} castShadow />
 					<mesh ref={pivot} geometry={g.fulcrum} material={metal} />
 					<mesh geometry={g.fingers}>
-						<meshStandardMaterial {...steel} color="#a9adb0" />
+						<meshStandardMaterial {...steel} color="#afadaa" />
 					</mesh>
 				</group>
 			</TeardownPart>

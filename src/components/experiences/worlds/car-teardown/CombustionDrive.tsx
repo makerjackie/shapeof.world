@@ -22,7 +22,7 @@ import { DRIVE_FIT } from './combustion-shaft'
 import { ALTERNATOR_IN_ENGINE } from './electrical-install'
 
 const X = 0.248
-const shaft = { color: '#8795a1', roughness: 0.3, metalness: 0.81 }
+const shaft = { color: '#989490', roughness: 0.3, metalness: 0.81 }
 const hub = { color: '#af845b', roughness: 0.33, metalness: 0.76 }
 const timing = VEHICLE_SPEC.engine.timing
 
@@ -132,7 +132,7 @@ export function CombustionDrive({
 		for (let i = 0; i < count; i++) distance[i] = Math.floor(i / 4) / (count / 4 - 1)
 		belt.setAttribute('travel', new T.BufferAttribute(distance, 1))
 		const phase = { value: 0 }
-		const rubber = new T.MeshStandardMaterial({ color: '#1a2026', roughness: 0.74 })
+		const rubber = new T.MeshStandardMaterial({ color: '#22201e', roughness: 0.74 })
 		rubber.userData.noHighlight = true
 		rubber.onBeforeCompile = (shader) => {
 			shader.uniforms.beltPhase = phase

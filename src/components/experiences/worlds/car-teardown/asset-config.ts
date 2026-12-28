@@ -14,7 +14,6 @@ export type AssetProgress = {phase: 'body' | 'mechanisms'; loaded: number; total
 
 export const CAR_ASSET_BYTES: Record<string, number> = {
 	'car.glb': 1845852,
-	'studio.hdr': 1529320,
 	'engine.glb': 685492,
 }
 

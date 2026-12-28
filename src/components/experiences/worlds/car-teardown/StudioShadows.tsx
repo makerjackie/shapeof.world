@@ -12,8 +12,10 @@ export function StudioShadows({
 	moving,
 	revision,
 	pose,
+	strength,
 }: {
 	mobile: boolean
+	strength: number
 	moving: () => boolean
 	revision: string
 	pose: RefObject<number>
@@ -39,7 +41,8 @@ export function StudioShadows({
 		depth.onBeforeCompile = (shader) => {
 			shader.fragmentShader = shader.fragmentShader.replace(
 				'vec4( vec3( 1.0 - fragCoordZ ), opacity );',
-				'vec4(0.0, 0.0, 0.0, (1.0 - fragCoordZ));',
+				// Paint and rubber near the paper leave a brown shade; higher parts let the light back in.
+				'vec4(0.0, 0.0, 0.0, pow(1.0 - fragCoordZ, 1.6));',
 			)
 		}
 		const geometry = new T.PlaneGeometry(12, 12)
@@ -117,7 +120,7 @@ export function StudioShadows({
 		<group ref={group}>
 			<mesh position={[0, G.floorY + 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, -1, 1]} onUpdate={(mesh) => mesh.layers.set(2)}>
 				<planeGeometry args={[12, 12]} />
-				<meshBasicMaterial map={resources.target.texture} transparent opacity={0.85} depthWrite={false} />
+				<meshBasicMaterial map={resources.target.texture} transparent opacity={strength} depthWrite={false} />
 			</mesh>
 		</group>
 	)

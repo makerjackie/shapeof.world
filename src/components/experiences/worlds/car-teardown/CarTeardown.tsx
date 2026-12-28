@@ -7,7 +7,8 @@ import { initialAssets, trackAssets } from './asset-config'
 import { CarScene, type AnchorMap } from './Scene'
 import type { PartHit } from './part-hit'
 import { assemblyFor, benchParts } from './subassemblies'
-import { chapterNames, journey, sequence, systemAt, systemNames, publishSetup, type Chapter } from './journey'
+import { chapterNames, journey, sequence, systemAt, systemNames, setup, publishSetup, walkStops, type Chapter } from './journey'
+import { stationAt } from './force'
 import { usePartText } from './localized-parts'
 import { extraPose } from './share-pose'
 import { useChapterPan } from './use-chapter-pan'
@@ -85,7 +86,13 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 		spinFromRef.current = performance.now()
 		setFirst(true)
 	}, [])
-	const onInteract = useCallback(() => setGrabbed(true), [])
+	const { cancel } = drive
+	const turnCrank = useCallback((crank: number) => update({ crank }), [update])
+	const onInteract = useCallback(() => {
+		setGrabbed(true)
+		// Whoever takes the camera has also taken over the walk.
+		if (place === 'shaft') cancel()
+	}, [place, cancel])
 	const recenter = () => {
 		drive.interactionRef.current = false
 		setGrabbed(false)
@@ -115,11 +122,12 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 		title: translate(journey[id].title),
 		enter: () => enter(id),
 		show: journey[id].after ? drive.show : undefined,
-		seconds: id === 'descent' && drive.descent && s.shown ? drive.descent.end + 2 : id === 'spark' || id === 'workshop' ? 9 : 6,
+		seconds: id === 'descent' && drive.descent && s.shown ? drive.descent.end + 2 : id === 'shaft' ? 25 : id === 'spark' || id === 'workshop' ? 9 : 6,
 	}))
 	const chapters = (Object.keys(chapterNames) as Chapter[]).map((id) => ({ id, label: translate(chapterNames[id]), icon: icons[id] }))
-	const title = bench ? translate(assembly?.name ?? systemNames[s.bench]) : translate(shot.title)
-	let text = translate(s.shown && shot.after ? shot.after : shot.text)
+	const stop = place === 'shaft' ? stationAt(s.walk) : undefined
+	const title = bench ? translate(assembly?.name ?? systemNames[s.bench]) : translate(stop ? walkStops[stop].title : shot.title)
+	let text = translate(stop ? walkStops[stop].text : s.shown && shot.after ? shot.after : shot.text)
 	if (place === 'diff' && s.shown && !s.wheel)
 		text = t(
 			'回正后，行星齿轮随壳体公转，自转停止。',
@@ -145,15 +153,15 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 			'Neutral disconnects drive. This rig holds the output still. A car can coast.',
 		)
 	if (place === 'gear' && s.gear === 'R') text = t('倒挡多了一只惰轮，让输出轴反向转动。', 'An extra idler reverses the output shaft.')
-	if (place === 'shaft' && s.gear === 'N')
+	if (place === 'shaft' && !stop && s.gear === 'N')
 		text = t('空挡时，实验台让输出轴静止。实车可以滑行。', 'In neutral the rig holds the output still. A car can coast.')
-	if (place === 'shaft' && s.gear === 'R')
+	if (place === 'shaft' && !stop && s.gear === 'R')
 		text = t('倒挡使传动轴反转。负号表示倒车。', 'Reverse turns the prop shaft the other way. Negative values indicate reversing.')
+	const fresh = setup(place, s.bench)
+	const changed = (['rpm', 'gear', 'wheel', 'sspd', 'pedal', 'damp', 'bump', 'alternate'] as const).some((key) => place !== 'descent' && s[key] !== fresh[key])
 	const kicker = opening
 		? t('2.5 L  ·  直列四缸  ·  后驱', '2.5 L  ·  INLINE FOUR  ·  REAR DRIVE')
-		: String(sequence.indexOf(place) + 1).padStart(2, '0') +
-			'   /   ' +
-			(bench ? translate(systemNames[s.bench]) : translate(chapterNames[shot.chapter]))
+		: undefined
 	const pose = extraPose(s, {
 		drive: drive.transmissionRef.current,
 		steer: drive.m.steeringRef.current,
@@ -207,7 +215,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 	)
 
 	return (
-		<WorldStage id="car-teardown" controls={controls} label={translate(journey.whole.title)} shade="ends">
+		<WorldStage id="car-teardown" controls={controls} label={translate(journey.whole.title)} shade="none">
 			<ShareSnapshot drive={drive} state={{ ...publishSetup(s), ...pose }} summary={shareSummary()} question={translate(journey.whole.text)} />
 			<div
 				className="ct-world"
@@ -224,6 +232,8 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 				data-paused={s.paused}
 				data-alternate={s.alternate}
 				data-shown={s.shown}
+				data-stop={stop ?? (place === 'shaft' ? 'all' : undefined)}
+				data-beat={place === 'shaft' ? Math.round(s.walk) % 2 : undefined}
 				data-busy={loading}
 			>
 				<SceneBoundary error={error}>
@@ -251,6 +261,9 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 						rpm={s.rpm}
 						slowdown={s.slow}
 						mechanisms={drive.m}
+						walk={s.walk}
+						walkRef={drive.walkRef}
+						onTurnCrank={turnCrank}
 						explode={s.explode}
 						partsExplode={s.parts}
 						gear={s.gear}
@@ -311,7 +324,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 							</WorldTitle>
 						)}
 						{place === 'whole' && <Hint>{t('拖动旋转  ·  滚轮或双指缩放', 'Drag to orbit  ·  Scroll or pinch to zoom')}</Hint>}
-						{!opening && <DriveDeck drive={drive} />}
+						{!opening && <DriveDeck drive={drive} onWalk={() => grabbed && recenter()} />}
 						{(place === 'layers' || bench) && <SystemPicker drive={drive} anchorsRef={anchorsRef} />}
 						{bench && (
 							<PartInspector
@@ -324,12 +337,18 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 								onHover={onHoverPart}
 							/>
 						)}
-						{grabbed && (
+						{(grabbed || changed) && !opening && (
 							<Tools>
-								<Tool icon={Crosshair} label={t('镜头归位', 'Recenter camera')} onClick={recenter} />
+								{changed && <Tool icon={ArrowCounterClockwise} label={t('重置这一步', 'Reset this step')} onClick={() => enter(place, s.bench, s.assembly, true)} />}
+								{grabbed && <Tool icon={Crosshair} label={t('镜头归位', 'Recenter the view')} onClick={recenter} />}
 							</Tools>
 						)}
-						<StepBar world="car-teardown" label={t('拆车路线', 'Car tour')} chapters={chapters} steps={steps} now={place} shown={s.shown} />
+						{opening && grabbed && (
+							<Tools>
+								<Tool icon={Crosshair} label={t('镜头归位', 'Recenter the view')} onClick={recenter} />
+							</Tools>
+						)}
+						<StepBar world="car-teardown" label={t('拆车路线', 'Car tour')} chapters={chapters} steps={steps} now={place === 'bay' ? 'layers' : place} shown={s.shown} />
 					</>
 				)}
 			</div>

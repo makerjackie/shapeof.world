@@ -12,6 +12,7 @@ import * as T from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import type { WheelPose } from './Wheels'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
+import { carryForce, REACH } from './force'
 
 export const CarAssetContext = createContext<GLTF | null>(null)
 export const useCarAsset = () => useContext(CarAssetContext)
@@ -46,8 +47,8 @@ export function disposeAssetMaterials(scene: T.Group) {
 	})
 	seen.forEach((m) => m.dispose())
 }
-/** Clear-coated copper paint on the exterior panels. The dark sill trim is retained. */
-const STAGE_PAINT = { color: '#dd5024', metalness: 0.71, roughness: 0.235 }
+/** Clear-coated signal red on the exterior panels, the same red as the page. The dark sill trim is retained. */
+const STAGE_PAINT = { color: '#d63a17', metalness: 0.42, roughness: 0.3 }
 function stagePaint(model: T.Object3D) {
 	model.traverse((o) => {
 		if (!(o instanceof T.Mesh)) return
@@ -58,8 +59,8 @@ function stagePaint(model: T.Object3D) {
 				m.metalness = STAGE_PAINT.metalness
 				m.roughness = STAGE_PAINT.roughness
 				if (m instanceof T.MeshPhysicalMaterial) {
-					m.clearcoat = .78
-					m.clearcoatRoughness = .155
+					m.clearcoat = 1
+					m.clearcoatRoughness = .045
 				}
 			} else if (m.name.startsWith('Interior ')) {
 				// Leave the baked upholstery textures in place. A broad satin
@@ -78,7 +79,7 @@ function stagePaint(model: T.Object3D) {
  * (twice for double-sided glass, again inside the floor-reflection pass): the whole-car view sat at
  * about 11 fps on an M1. Tinted, environment-reflecting transparent glass keeps the cabin readable
  * without the extra pass. Glass does not cast shadows, so the cabin is lit through it. */
-const STAGE_GLASS = { color: '#141b21', opacity: 0.4, roughness: 0.04, envMapIntensity: 1.6 }
+const STAGE_GLASS = { color: '#15181a', opacity: 0.46, roughness: 0.04, envMapIntensity: 1.6 }
 export function stageGlass(model: T.Object3D) {
 	const replaced = new Map<T.Material, T.Material>()
 	model.traverse((o) => {
@@ -187,7 +188,7 @@ function wheelFinish(wheel: T.Object3D) {
 		for (const m of Array.isArray(part.material) ? part.material : [part.material]) {
 			if (!(m instanceof T.MeshStandardMaterial)) continue
 			if (m.name === 'Tireside' || m.name === 'Tiretread') {
-				if (m.name === 'Tireside') m.color.set('#292e32')
+				if (m.name === 'Tireside') m.color.set('#2b2a29')
 				m.metalness = .015
 				m.roughness = m.name === 'Tireside' ? .62 : .77
 			} else if (m.name === 'Rim1' || m.name === 'Rim2') {
@@ -196,6 +197,16 @@ function wheelFinish(wheel: T.Object3D) {
 				m.envMapIntensity = 1.24
 			}
 		}
+	})
+}
+
+function loadRims(wheel: T.Object3D, axle: 'front' | 'rear') {
+	const x = axle === 'front' ? S.dimensions.frontAxleX : S.dimensions.rearAxleX
+	wheel.traverse((part) => {
+		if (!(part instanceof T.Mesh)) return
+		for (const m of Array.isArray(part.material) ? part.material : [part.material])
+			if (m instanceof T.MeshStandardMaterial && /^Rim/.test(m.name) && !m.userData.forceLoad)
+				carryForce(m, { base: REACH.hub, hub: [x, S.wheels.radius], soft: 0.12 })
 	})
 }
 
@@ -208,6 +219,7 @@ export function ConceptWheel({
 	spinRef,
 	rearSpinRef,
 	inspectFinish = false,
+	driven = false,
 }: {
 	asset: GLTF
 	axle: 'front' | 'rear'
@@ -217,6 +229,8 @@ export function ConceptWheel({
 	spinRef?: RefObject<number>
 	rearSpinRef?: RefObject<number>
 	inspectFinish?: boolean
+	/** The rims turn red from the hub outward when the push arrives. */
+	driven?: boolean
 }) {
 	const pose = useRef<T.Group>(null),
 		spin = useRef<T.Group>(null)
@@ -227,12 +241,13 @@ export function ConceptWheel({
 			if (node.userData.key === key) {
 				const wheel = inspectFinish ? cloneAsset(node) : node.clone(true)
 				if (inspectFinish) wheelFinish(wheel)
+				if (inspectFinish && driven) loadRims(wheel, axle)
 				wheel.userData.teardownId = /-tire$/.test(node.name) ? 'susp-tyres' : 'susp-rims'
 				wheel.userData.baseZ = wheel.position.z
 				group.add(wheel)
 			}
 		return group
-	}, [asset, key, inspectFinish])
+	}, [asset, key, inspectFinish, driven, axle])
 	useLayoutEffect(() => inspectFinish ? retain(model, disposeAssetMaterials) : undefined, [model, inspectFinish])
 	// Wheels inside a chassis teardown are inspectable like its procedural parts.
 	const teardown = useTeardown()
