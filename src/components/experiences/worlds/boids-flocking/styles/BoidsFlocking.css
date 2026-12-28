@@ -1,114 +1,43 @@
-/* ============================================================
-   BoidsFlocking · 群体智能（Boids 涌现行为）
-   ============================================================ */
-.bf-experience {
-  --bf-yellow: #ffd166;
-  --bf-cyan: #4dd0e1;
-  --bf-purple: #b15cff;
-  --bf-red: #ff6b6b;
-  --world-accent: var(--bf-yellow);
+/* Half past sunset: the sky is the page, the words are printed on it in the ink of the birds, and one ember
+   colour is left for the main button and the bird you follow. */
+.experience-page:has(.bf-sky) {
+  --experience-ink: #2b2a3a; --experience-ink-strong: #15131d; --experience-hover: #1b172614;
+  --experience-icon-shadow: 0 0 0 transparent; --experience-brand-shadow: none; --experience-shade: 0;
+  background: #8f97b0;
+}
+.wk:has(> .bf-sky) {
+  --wk-ink: #1a1722; --wk-soft: #3b3546; --wk-accent: #bf3f17; --wk-rule: #1a172238; --wk-behind: none;
+  --wk-glass: linear-gradient(180deg, #fff1e7e8, #fbe6dcd9); --wk-glass-shadow: 0 10px 34px #1a10183d, inset 0 1px #ffffff8c;
+  color-scheme: light; background: linear-gradient(#7f8fab, #b9a6b6 38%, #eeb09a 66%, #fbc592 75%, #a89aa8 75.2%, #59586a);
+}
+.bf-sky { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.bf-sky[data-step='falcon'] { cursor: none; }
+.wk .bf-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.wk:has(> .bf-sky) .wk-title { text-shadow: none; }
+.wk:has(> .bf-sky) .wk-title::after { display: none; }
+.wk:has(> .bf-sky) .wk-title > p:not(.wk-kicker) { color: #2c2736; font-size: 15px; line-height: 1.75; }
+.wk:has(> .bf-sky) .wk-title.is-opening { top: calc(var(--wk-top) + 5cqh); max-width: 60cqw; transform: none; }
+.wk:has(> .bf-sky) .wk-title.is-opening h1 { margin: 0 0 14px -.03em; font-size: clamp(42px, min(5.4cqw, 9cqh), 112px); }
+.wk:has(> .bf-sky) .wk-title.is-opening > p { max-width: 25em; }
+.wk:has(> .bf-sky) .wk-action.is-outline { border-color: #1a172273; background: #fff1e72e; color: #1a1722; }
+.wk:has(> .bf-sky) :is(.wk-steps-tab > button, .wk-steps-back) { color: #3f3848; }
+.wk:has(> .bf-sky) .wk-steps-tab[data-here] { background: #1a172212; }
+.wk:has(> .bf-sky) .wk-steps-tab[data-here] > button { color: #1a1722; }
+.wk:has(> .bf-sky) .wk-steps-marks button::before { background: #1a17222e; }
+.wk:has(> .bf-sky) .wk-next { color: #fff8f2; }
+.wk:has(> .bf-sky) .wk-hint { color: #f7e4da; text-shadow: 0 1px 3px #1a1018, 0 0 12px #1a1018; }
+@media (hover: hover) {
+  .wk:has(> .bf-sky) :is(.wk-round:enabled, .wk-steps-tab:not([data-here]) > button):hover { background: #1a17220f; }
+  .wk:has(> .bf-sky) .wk-next:hover { background: #a63310; }
 }
 
-.bf-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(> .bf-sky) .wk-title.is-opening { top: calc(var(--wk-top) + 12px); max-width: 87cqw; }
+  .wk:has(> .bf-sky) .wk-title.is-opening h1 { margin: 6px 0 8px; font-size: clamp(34px, 10.4cqw, 68px); }
 }
-
-/* Presets — one horizontal rail, no wrap tower */
-.bf-presets {
-  display: flex;
-  flex-wrap: nowrap !important;
-  gap: 8px;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-.bf-presets::-webkit-scrollbar {
-  display: none;
-}
-.bf-presets > * {
-  flex: 0 0 auto;
-}
-
-/* Buttons */
-.bf-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(3, 5, 8, 0.62);
-  backdrop-filter: blur(10px);
-  color: #e2e8f0;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.bf-btn--scatter:hover {
-  border-color: var(--bf-red);
-  color: var(--bf-red);
-}
-.bf-btn--vortex:hover {
-  border-color: var(--bf-purple);
-  color: var(--bf-purple);
-}
-
-/* ---------- Responsive ---------- */
-@media (max-width: 720px) {
-  .bf-presets { flex-wrap: nowrap !important; justify-content: flex-start; }
-}
-
-/* free triad shell — V2: layout only; material from shared Freebar smoke glass */
-.bf-freebar {
-  z-index: 12;
-}
-.bf-freebar-main {
-  width: min(820px, 100%);
-}
-.bf-tray {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  gap: 8px;
-}
-.bf-chip-rail,
-.bf-param-rail {
-  display: flex;
-  flex-wrap: nowrap !important;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.bf-chip-rail::-webkit-scrollbar,
-.bf-param-rail::-webkit-scrollbar {
-  display: none;
-}
-.bf-chip-rail > *,
-.bf-param-rail > * {
-  flex: 0 0 auto;
-}
-.bf-freebar-field {
-  display: grid; grid-template-columns: auto 1fr auto; gap: 6px 8px; align-items: center;
-  flex: 0 0 160px; min-width: 140px; max-width: 210px; color: rgba(226,232,240,.75); font-size: 12px;
-}
-.bf-freebar-field b { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--world-accent, #ffd166); white-space: nowrap; }
-@media (max-width: 720px) {
-  .bf-freebar-main { width: 100%; }
-  .bf-freebar-field {
-    flex: 0 0 150px;
-    min-width: 140px;
-    max-width: none;
-  }
-  .bf-presets { flex-wrap: nowrap !important; justify-content: flex-start; }
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(> .bf-sky) .wk-title.is-opening { top: calc(var(--wk-top) + 2px); max-width: 40cqw; }
+  .wk:has(> .bf-sky) .wk-title.is-opening h1 { margin: 4px 0 8px; font-size: 33px; }
+  .wk:has(> .bf-sky) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.55; }
 }

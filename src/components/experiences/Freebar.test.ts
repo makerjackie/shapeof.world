@@ -310,18 +310,11 @@ describe('Freebar', () => {
     vi.useRealTimers()
   })
 
-  it('keeps migrated high-density worlds on the shared disclosure policy', () => {
-    const worlds = [
-      'BoidsFlocking',
-    ]
-
-    for (const world of worlds) {
-      const source = worldSource(world)
-      expect(source, world).toContain("from '~/components/experiences/Freebar'")
-      expect(source, world).toContain('<Freebar')
-      expect(source, world).toContain('secondary={')
-      expect(source, world).toMatch(/data-freebar-clearance="true"|<Readout/)
-    }
+  it('leaves the flock without a parameter tray after it leaves Freebar', () => {
+    const source = worldSource('BoidsFlocking')
+    expect(source).not.toMatch(/<Freebar(?:Tabs)?\b/)
+    expect(source).not.toMatch(/<Slider|type="range"/)
+    expect(source).toContain('<StepBar')
   })
 
   it('keeps the Rainbow experiment controls local to their chapter after it leaves Freebar', () => {
