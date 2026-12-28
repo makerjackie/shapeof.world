@@ -130,7 +130,7 @@
   .wk:has(.mv-stage) .wk-title h2 { margin: 4px 0; font-size: 20px; }
   .wk:has(.mv-stage) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.43; }
   .wk:has(.mv-stage) .wk-title:not(.is-opening) .wk-actions { gap: 6px; margin-top: 6px; }
-  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 34px; padding: 0 12px; font-size: 12px; }
+  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 36px; padding: 0 12px; font-size: 12px; }
   .wk:has(.mv-stage) .mv-said { font-size: 14px; }
   .mv-said small { display: none; }
   .mv-facts { gap: 3px 10px; }
@@ -155,7 +155,7 @@
   .wk:has(.mv-stage) .wk-title h2 { margin: 3px 0; font-size: 17px; }
   .wk:has(.mv-stage) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.36; }
   .wk:has(.mv-stage) .wk-title:not(.is-opening) .wk-actions { gap: 5px 9px; margin-top: 5px; }
-  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 32px; padding: 0 12px; gap: 5px; font-size: 12px; }
+  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 36px; padding: 0 12px; gap: 5px; font-size: 12px; }
   .wk:has(.mv-stage) .wk-title .wk-action svg { width: 16px; height: 16px; }
   .wk:has(.mv-stage) .wk-tools,
   .wk:has(.mv-stage[data-mode='fly']) .wk-tools,
@@ -166,7 +166,7 @@
   .wk:has(.mv-stage) .wk-tools .wk-action { font-size: 0; gap: 0; }
   .wk:has(.mv-stage) .wk-tools :is(.wk-action,.wk-round),
   .wk:has(.mv-stage[data-mode='ride']):has(.wk-transport) .wk-tools :is(.wk-action,.wk-round) {
-    width: 35px; height: 35px; min-height: 35px; padding: 0; justify-content: center;
+    width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center;
   }
   .wk:has(.mv-stage) .wk-transport { left: 66%; width: 54cqw; }
   .wk:has(.mv-stage) .mv-said {
@@ -259,5 +259,5 @@
   .wk:has(.mv-stage[data-detail]) .wk-title { max-width: 39cqw; }
   .wk:has(.mv-stage[data-detail]) .wk-card h3 { font-size: 13px; margin: 0; }
   .wk:has(.mv-stage[data-detail]) .wk-card-body { font-size: 12px; }
-  .wk .mv-frames .wk-action { min-height: 32px; padding: 0 5px; font-size: 12px; }
+  .wk .mv-frames .wk-action { min-height: 36px; padding: 0 5px; font-size: 12px; }
 }

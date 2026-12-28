@@ -50,7 +50,7 @@
 .bh-field { display: grid; gap: 7px; }
 .bh-field > span { color: var(--wk-soft); font-size: 12px; }
 .bh-choice { display: flex; flex-wrap: wrap; gap: 6px; }
-.wk .bh-choice button { height: 33px; padding: 0 13px; border: 1px solid var(--wk-rule); border-radius: 20px; font-size: 13px; }
+.wk .bh-choice button { height: 36px; padding: 0 13px; border: 1px solid var(--wk-rule); border-radius: 20px; font-size: 13px; }
 .wk .bh-choice [aria-pressed='true'] { border-color: transparent; background: #d2e5ff24; color: var(--wk-accent); }
 
 .bh-labels { position: absolute; inset: 0; pointer-events: none; animation: bh-in .7s ease .1s both; }

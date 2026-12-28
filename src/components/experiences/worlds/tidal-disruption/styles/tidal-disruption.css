@@ -76,7 +76,7 @@
   .wk:has(.td-stage) .wk-title:not(.is-opening) h2 { margin: 4px 0; font-size: 20px; }
   .wk:has(.td-stage) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.45; }
   .wk:has(.td-stage) .wk-title .wk-actions { margin-top: 6px; }
-  .wk:has(.td-stage) .wk-title .wk-action { min-height: 35px; font-size: 14px; }
+  .wk:has(.td-stage) .wk-title .wk-action { min-height: 36px; font-size: 14px; }
   .td-curve { bottom: calc(var(--wk-rail) + 130px); }
 }
 @container (max-height: 520px) and (orientation: landscape) {
@@ -97,7 +97,7 @@
   .wk:has(.td-stage) .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; }
   .wk:has(.td-stage) .wk-title .wk-actions,
   .wk:has(.td-stage) .wk-title:not(.is-opening):has(.td-facts) .wk-actions { margin-top: 6px; }
-  .wk:has(.td-stage) .wk-title .wk-action { min-height: 33px; font-size: 13px; }
+  .wk:has(.td-stage) .wk-title .wk-action { min-height: 36px; font-size: 13px; }
   .wk:has(.td-stage) .wk-title .wk-action svg { height: 17px; width: 17px; }
   .td-curve { width: min(23cqw, 206px); padding: 8px 10px; right: 12px; top: calc(var(--wk-top) + 6px); }
   .td-curve figcaption { gap: 2px 6px; font-size: 12px; }
