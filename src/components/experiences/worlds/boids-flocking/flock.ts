@@ -188,7 +188,8 @@ export class Flock {
     const frame = makeFrame(gl, [this.skyMap]); gl.viewport(0, 0, big, 1024); gl.disable(gl.BLEND); gl.bindVertexArray(this.bare)
     use(gl, this.programs.sky, { uRes: [big, 1024] }); gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.deleteFramebuffer(frame); gl.bindTexture(gl.TEXTURE_2D, this.skyMap); gl.generateMipmap(gl.TEXTURE_2D)
-    // Until they are out in the open sky beside the words.
+    // Find the words first, then fly until they are out in the open sky beside them.
+    this.clear(10); this.shown = { x: this.view.x, y: this.view.y }
     for (let i = 0; i < 510; i++) this.live(1 / 30)
     this.ready = true
   }
