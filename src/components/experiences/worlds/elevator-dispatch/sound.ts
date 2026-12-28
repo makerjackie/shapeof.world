@@ -1,10 +1,23 @@
 import { useEffect, useState } from 'react'
-import { MARKED, type Run } from '~/lib/elevator-dispatch'
 import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
+import type { Run } from './model'
 
 type Cue = 'call' | 'open' | 'close' | 'steps'
 const duration = { call: .088, open: .31, close: .18, steps: .235 }
+
+type Moment = { time: number; car: number; cue: Cue }
+const heard = new WeakMap<Run, Moment[]>()
+/** Doors, and people getting in, in the order they are heard. */
+export function moments(run: Run): Moment[] {
+  let list = heard.get(run)
+  if (!list) {
+    list = run.legs.flatMap((legs, car) => legs.flatMap(l => l.kind === 'open' || l.kind === 'close' ? [{ time: l.t0, car, cue: l.kind }] : []))
+    for (const p of run.people) if (p.board > 0 && Number.isFinite(p.board)) list.push({ time: p.board, car: p.car, cue: 'steps' })
+    heard.set(run, list.sort((a, b) => a.time - b.time))
+  }
+  return list
+}
 
 /** Original Foley. Strike a pushbutton, a resonating metal plate, a door
  * latch or two soft soles. The seeded noise is independent of the run. */
@@ -86,22 +99,19 @@ export class LiftSounds {
   update(run: Run, time: number, playing: boolean) {
     const previous = this.last
     this.last = playing ? { run, time } : null
-    // Reduced motion advances up to 670 ms × 4 per visible frame.
-    if (!playing || !previous || previous.run !== run || time < previous.time || time - previous.time > 2.7) {
+    if (!playing || !previous || previous.run !== run || time < previous.time || time - previous.time > 9) {
       // A seek or a strategy change must never replay skipped stops.
       this.stop(playing && !previous)
       return
     }
     if (!this.context || silent() || time === previous.time) return
-    // Coalesce contacts in the same shaft on a coarse frame. Boarding
-    // takes precedence over its door noise for the person being followed.
+    // One sound per shaft: doors before feet, and a whole crowd getting in is heard as one.
     const cues = new Map<number, Cue>()
-    for (const event of run.events) {
-      if (event.time <= previous.time || event.time > time) continue
-      if (event.type === 'open' || event.type === 'close') cues.set(event.car, event.type)
+    for (const { time: at, car, cue } of moments(run)) {
+      if (at <= previous.time) continue
+      if (at > time) break
+      if (cue !== 'steps' || !cues.has(car)) cues.set(car, cue)
     }
-    const person = run.people.find(p => p.id === MARKED)
-    if (person && previous.time < person.board && person.board <= time) cues.set(person.car, 'steps')
     for (const [car, cue] of cues) this.hit(cue, car)
   }
 

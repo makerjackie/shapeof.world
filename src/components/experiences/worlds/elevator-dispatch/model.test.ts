@@ -1,74 +1,60 @@
 import { describe, expect, it } from 'vitest'
-import { DECISION, SEEDS, simulate } from '~/lib/elevator-dispatch'
-import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { advance, change, depart, lab, pack, pick, report, restore, start, type Session } from './model'
+import { ACCEL, CAPACITY, carAt, FLOORS, flight, LEVELS, morning, OPEN, rules, simulate, SPEED, START, travel, waits, ZONES, type Run } from './model'
 
-const reload = (s: Session) => restore(decodeShareState(encodeShareState(pack(s))))
+const lobby = (run: Run) => run.people.filter(p => p.from === 1)
 
-describe('dispatch guide', () => {
-  it('stops exactly on the decision and cannot be reassigned during a trip', () => {
-    const base = simulate(10)
-    const decision = advance(start(), base, 1000)
-    expect(decision).toEqual(pick(start()))
-    expect(decision.time).toBe(DECISION)
-    expect(advance(decision, base, 10)).toBe(decision)
-    expect(depart(decision, base, 'hand', 8)).toBe(decision)
-    const trip = depart(decision, base, 'hand', 1)
-    expect(depart(trip, base, 'hand', 7)).toBe(trip)
-    const run = simulate(10, 'nearest', 1)
-    expect(advance(trip, run, 999)).toEqual(report(trip, run))
-    expect(pick(report(trip, run))).toEqual(decision)
-  })
-
-  it.each(SEEDS)('replays the same inputs after reopening seed %s', seed => {
-    for (const rule of ['nearest', 'zone'] as const) {
-      const base = simulate(seed, rule)
-      const scene = start(seed, rule)
-      for (const s of [scene, pick(scene), lab(scene)]) expect(reload(s)).toEqual(s)
-      for (const floor of base.options) {
-        const run = simulate(seed, rule, floor)
-        const trip = depart(lab(scene), base, 'hand', floor)
-        expect(reload(trip)).toEqual(trip)
-        const paused = { ...trip, time: 9.2, playing: false, car: 1 }
-        expect(reload(paused)).toEqual(paused)
-        const recap = report(trip, run)
-        expect(reload(recap)).toEqual(recap)
-        expect(encodeShareState(pack(recap)).length).toBeLessThan(100)
-      }
+describe('one flight', () => {
+  it('starts and stops gently, never passes the rated speed and arrives exactly', () => {
+    for (const d of [3.6, 5, 10.8, 26.6]) {
+      const f = flight(d); let last = 0, speed = 0
+      for (let t = 0; t <= f.time + .001; t += .02) { const x = f.at(t), v = (x - last) / .02; expect(v).toBeLessThanOrEqual(SPEED + 1e-6); expect(v).toBeGreaterThanOrEqual(-1e-6); if (t > .02) expect(Math.abs(v - speed) / .02).toBeLessThan(ACCEL + .02); last = x; speed = v }
+      expect(f.at(f.time)).toBeCloseTo(d); expect(f.at(0)).toBe(0)
     }
-  })
-
-  it('rejects fabricated choices, incorrect goals, and stale decision times', () => {
-    expect(restore({ step: 'report', seed: '0', floor: '4' })).toEqual(pick(start()))
-    expect(restore({ step: 'ride', floor: '1', at: '1' })).toEqual(pick(start()))
-    expect(restore({ step: 'report', seed: '27', floor: '7', via: 'mean' })).toEqual(lab(start(27)))
-    expect(restore({ rule: 'bad', t: 'NaN', car: '__proto__' })).toEqual(start())
-  })
-
-  it('compares the same people including ties, separating the demonstration from a hand dispatch', () => {
-    const base = simulate(10)
-    const chosen = simulate(10, 'nearest', base.oldest)
-    const people = change(chosen, base)
-    expect(people.sooner).toBeGreaterThan(0)
-    expect(people.later).toBeGreaterThan(0)
-    expect(change(base, base)).toMatchObject({ later: 0, sooner: 0 })
-    expect(reload(depart(pick(start()), base, 'demo', base.oldest)).method).toBe('demo')
-    expect(reload(depart(pick(start()), base, 'hand', base.oldest)).method).toBe('hand')
+    expect(flight(26.6).time).toBeCloseTo(20.79, 1); expect(travel(1, 8)).toBeCloseTo(20.79 + START, 1)
   })
 })
 
-it('keeps the longest-wait suggestion attached to the real decision, not a supplied label', () => {
-  const run = simulate(10)
-  const trial = depart(pick(start()), run, 'demo', run.oldest)
-  expect(reload(trial).floor).toBe(run.oldest)
-  expect(restore({ step: 'report', floor: '1', via: 'demo' }).phase).toBe('pick')
+describe('the same morning under every rule', () => {
+  const demand = morning(157, 75, 600)
+  it.each(rules)('%s: everybody gets there, once, in a car with room', rule => {
+    const run = simulate(demand, rule)
+    expect(run.people).toHaveLength(demand.length)
+    for (const p of run.people) { expect(p.board).toBeGreaterThan(p.at); expect(p.exit).toBeGreaterThan(p.board); expect(p.wait).toBeCloseTo(p.board - p.at) }
+    for (let t = 0; t < run.end; t += 3) for (let c = 0; c < 3; c++) expect(run.people.filter(p => p.car === c && p.board <= t && p.exit > t).length).toBeLessThanOrEqual(CAPACITY)
+  })
+  it('people get in and out only through open doors on their own floor', () => {
+    for (const rule of rules) { const run = simulate(demand, rule); for (const p of run.people) for (const [t, floor] of [[p.board, p.from], [p.exit, p.to]]) { const c = carAt(run.legs[p.car], run.from[p.car], t); expect(c.door).toBe(1); expect(c.y).toBeCloseTo(LEVELS[floor - 1]) } }
+  })
+  it('cars move without jumps and never with the doors open', () => {
+    const run = simulate(demand, 'total')
+    run.legs.forEach((legs, c) => { let y = LEVELS[run.from[c] - 1]; for (let t = 0; t < run.end; t += .25) { const now = carAt(legs, run.from[c], t); expect(Math.abs(now.y - y)).toBeLessThanOrEqual(SPEED * .25 + 1e-6); if (now.door > 0) expect(LEVELS.some(v => Math.abs(v - now.y) < 1e-6)).toBe(true); y = now.y } })
+  })
+  it('is repeatable, and the crowd never depends on the rule', () => {
+    expect(simulate(demand, 'total')).toEqual(simulate(demand, 'total'))
+    const arrivals = rules.map(r => simulate(demand, r).people.map(p => [p.at, p.from, p.to])); for (const a of arrivals) expect(a).toEqual(arrivals[0])
+  })
 })
 
-it('only compares completed journeys and counts people who did not benefit', () => {
-  const base = simulate(27)
-  const hand = simulate(27, 'nearest', 1)
-  expect(advance(depart(pick(start(27)), base, 'hand', 1), hand, hand.duration - DECISION - .1).phase).toBe('ride')
-  const d = change(hand, base)
-  expect(d.worst.diff).toBeGreaterThan(0)
-  expect(d.sooner + d.later + hand.people.filter(p => p.wait === base.people[p.id].wait).length).toBe(base.people.length)
+describe('what the rules are for', () => {
+  const mean = (rule: typeof rules[number], rush: number) => { let s = 0, m = 0; for (let k = 1; k <= 14; k++) { const w = waits(simulate(morning(k, rush, 420), rule)); s += w.mean; m = Math.max(m, w.max) } return { mean: s / 14, max: m } }
+  it('adding up shortens the average, and patience shortens the longest wait for a few seconds more', () => {
+    const near = mean('nearest', 75), total = mean('total', 75), fair = mean('fair', 75)
+    expect(total.mean).toBeLessThan(near.mean * .85); expect(fair.max).toBeLessThan(total.max * .8); expect(fair.mean).toBeLessThan(total.mean * 1.25)
+  })
+  it('asking first carries more people out of a crowded lobby, with fewer stops per trip', () => {
+    const up = [0, 0], stops = [0, 0]
+    for (let k = 1; k <= 14; k++) (['total', 'ask'] as const).forEach((rule, i) => { const run = simulate(morning(k, 110, 480), rule); up[i] += lobby(run).filter(p => p.exit > 180 && p.exit < 480).length; const full = run.trips.filter(t => t.people > 5); stops[i] += full.reduce((a, t) => a + t.stops, 0) / full.length })
+    expect(up[1]).toBeGreaterThan(up[0] * 1.12); expect(stops[1]).toBeLessThan(stops[0] * .7)
+  })
+  it('keeps its promise: people go in the lift they were told, to a floor it serves', () => {
+    const run = simulate(morning(53, 110, 480), 'ask'); for (const p of run.people) { expect(p.car).toBe(p.told); if (p.from === 1) expect(p.car).toBe(ZONES[p.to - 2]) }
+    expect(ZONES).toHaveLength(FLOORS - 1)
+  })
+})
+
+it('stops for someone on the way even with people inside', () => {
+  const starts = [{ floor: 2, riders: [{ to: 6 }, { to: 8 }] }, { floor: 8 }, { floor: 8 }]
+  const run = simulate([{ at: 0, from: 4, to: 8 }], 'total', { starts, send: { id: 0, car: 0 } })
+  expect(run.people[0].car).toBe(0); expect(run.stops.filter(s => s.car === 0).map(s => s.floor)).toEqual([4, 6, 8])
+  expect(run.people[0].board).toBeCloseTo(travel(2, 4) + OPEN + .5, 1)
 })

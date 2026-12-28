@@ -1,28 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DECISION, dispatch, frameAt, MARKED, simulate } from '~/lib/elevator-dispatch'
 import { getSiteBgmController, resetSiteBgmControllerForTests } from '~/lib/site-bgm'
 import { setWorldAudioMuted } from '~/lib/world-playback'
-import { LiftSounds } from './sound'
-import { carStory, riderStory } from './story'
-
-describe('Dispatch cards', () => {
-  it('explains the full car even while its doors close, then allows the empty one', () => {
-    const run = simulate(10)
-    expect(carStory('zh', frameAt(run, .5).cars[0], false).body).toContain('满载')
-    expect(carStory('en', frameAt(run, 2).cars[0], false).body).toContain('Full')
-    const waiting = frameAt(run, DECISION).cars[1]
-    expect(carStory('en', waiting, true).body).toContain('drag B')
-    expect(carStory('en', waiting, false).body).not.toContain('drag')
-  })
-
-  it('reveals the full wait on boarding and separates it from the ride', () => {
-    const person = simulate(27, 'nearest', 1).people[MARKED]
-    expect(riderStory('zh', person, 1.8)).toContain('已等 1 秒')
-    expect(riderStory('en', person, person.board)).toContain(`waited ${person.wait} s`)
-    expect(riderStory('zh', person, person.exit)).toContain(`乘梯 ${person.exit - person.board} 秒`)
-    expect(riderStory('en', person, person.exit)).not.toMatch(/\p{Script=Han}/u)
-  })
-})
+import { simulate } from './model'
+import { LiftSounds, moments } from './sound'
 
 function output() {
   const document = { hidden: false }
@@ -60,6 +40,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** One person, one lift: it opens at the lobby, she walks in, it closes, and opens again on three. */
+const trip = () => simulate([{ at: 1, from: 1, to: 3 }], 'total', { starts: [{ floor: 1 }] })
+
 describe('Lift effects', () => {
   it('requires activation, respects both mutes and stops on hiding or disposal', () => {
     const { engine, start, stop, close, resume, suspend, document } = output()
@@ -88,26 +71,31 @@ describe('Lift effects', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the marked boarding cue when a reduced-motion frame spans two events', () => {
-    const { engine, start, samples } = output()
-    const run = dispatch([{ floor: 1 }], [{ at: 1, from: 1, to: 3 }])
+  it('hears the doors and the feet of the run in order', () => {
+    const list = moments(trip())
+    expect(list.map(m => m.cue)).toEqual(['open', 'steps', 'close', 'open', 'close'])
+    expect(list.every((m, i) => !i || m.time >= list[i - 1].time)).toBe(true)
+  })
+
+  it('makes one sound per shaft when a coarse frame spans several events, and none for a seek', () => {
+    const { engine, start } = output(), run = trip(), [open, , close] = moments(run)
     engine.unlock()
     engine.update(run, 0, true)
-    engine.update(run, 2.68, true)
+    engine.update(run, close.time + .1, true)
     expect(start).toHaveBeenCalledTimes(1)
-    expect(samples[0].length / 44100).toBeCloseTo(.235)
-    engine.update(run, 4, false)
+    engine.update(run, open.time - .5, true)
+    engine.update(run, run.end + 60, true)
+    engine.update(run, run.end + 61, false)
     expect(start).toHaveBeenCalledTimes(1)
     engine.close()
   })
 
   it('plays once on actual crossings and synthesizes bounded dispatch, door and footstep samples', () => {
-    const { engine, start, samples, pans } = output()
-    const run = dispatch([{ floor: 1 }], [{ at: 1, from: 1, to: 3 }])
+    const { engine, start, samples, pans } = output(), run = trip()
     engine.unlock()
     engine.call()
     engine.update(run, 0, true)
-    for (let t = 1; t <= 4; t++) {
+    for (let t = .2; t <= 9; t += .2) {
       engine.update(run, t, true)
       engine.update(run, t, true)
     }
@@ -120,11 +108,6 @@ describe('Lift effects', () => {
       expect(peak).toBeGreaterThan(.001)
       expect(peak).toBeLessThan(.2)
     }
-    engine.update(run, run.duration, true)
-    engine.update(run, 1, true)
-    engine.update(run, 2, false)
-    engine.update(simulate(10), DECISION, false)
-    expect(start).toHaveBeenCalledTimes(4)
     engine.close()
   })
 })
