@@ -11,7 +11,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { readOption } from '~/lib/share-state'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 
-import { COFFEE, HONEY, inCup, LAYOUTS, STROKE_SECONDS, strokeAt, viewOf, type Shot, type Spot, type Stroke, type View } from './cup-model'
+import { COFFEE, HONEY, inCup, LAYOUTS, strokeAt, viewOf, type Shot, type Spot, type Stroke, type View } from './cup-model'
 import { fillCup, makeKit, openCanvas } from './fluid'
 import { layTable, type Spoon } from './table'
 

@@ -11,7 +11,7 @@
   "边转边滑，省一半": "Slide while turning: half the snow",
   "两头贴着三条弯边走，杆子一样掉了头，只扫掉五成。一百年前，有人猜这就是最少的了。": "Keep both ends on the three curved edges and the pole still turns around, clearing only 50%. A century ago, this was guessed to be the least possible.",
   "切成细条，叠起来": "Cut into strips, then overlap",
-  "三块三角形，各够杆子转一段。切成细条挪到一起，要转的方向一个没少，占的地却小了。切得粗时还不如弯边，每块切到 64 条，才少过五成。": "Each of three triangles gives the pole room for part of the turn. Cut them into strips and slide the strips together: every direction is still there, on less ground. With wide strips the curve does better. It takes 64 strips per triangle to get below 50%.",
+  "三块三角形，各够杆子转一段。切成细条叠到一起，要转的方向一个没少，占的地却小了。每块切到 64 条，就比弯边还省。": "Each of the three triangles gives the pole room for part of its turn. Cut them into strips and stack the strips: every direction is still there, on less ground. With 64 strips each, it beats the curve.",
   "再切细，还能更少": "Finer strips, less snow",
   "每块切到 1024 条，还剩 3.3 成。再往下切，要多少就能多少，只是永远到不了零。": "With 1,024 strips per triangle, 33% is left. Keep cutting and you can get as low as you like, but never to zero.",
   "成": "tenths",

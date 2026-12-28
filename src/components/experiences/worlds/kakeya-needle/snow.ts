@@ -39,31 +39,33 @@ float drift (vec2 p) {
 
 /** Red: height above the ground. Green: how much snow lies here. */
 const relief = `#version 300 es
-precision highp float; in vec2 uv; uniform sampler2D mask; uniform sampler2D wide; uniform vec4 frame; uniform vec2 texel; uniform float fresh; out vec4 colour;
+precision highp float; precision highp sampler2D; in vec2 uv; uniform sampler2D mask; uniform sampler2D wide; uniform vec4 frame; uniform vec2 texel; uniform float fresh; uniform float crumble; out vec4 colour;
 ${noise}
 void main () {
   vec2 p = frame.xy + (uv * 2. - 1.) * frame.zw;
-  vec2 sharp = texture(mask, uv).rg * .4 + (texture(mask, uv + vec2(texel.x, 0.)).rg + texture(mask, uv - vec2(texel.x, 0.)).rg
-    + texture(mask, uv + vec2(0., texel.y)).rg + texture(mask, uv - vec2(0., texel.y)).rg) * .15;
+  // Snow does not break along a ruler: look for the edge a little to one side, here this way, there that way.
+  vec2 stray = (vec2(drift(p * 17.), drift(p * 17. + 40.)) - .5) * .034 + (vec2(bumps(p * 90.), bumps(p * 90. + 17.)) - .5) * .009;
+  vec2 at = uv + stray * crumble / (2. * frame.zw);
+  vec2 sharp = texture(mask, at).rg * .4 + (texture(mask, at + vec2(texel.x, 0.)).rg + texture(mask, at - vec2(texel.x, 0.)).rg
+    + texture(mask, at + vec2(0., texel.y)).rg + texture(mask, at - vec2(0., texel.y)).rg) * .15;
   vec2 around = texture(wide, uv).rg;
-  float crumbs = drift(p * 34.);
-  float bare = smoothstep(.34, .66, sharp.r + (crumbs - .5) * .5 * (1. - abs(sharp.r * 2. - 1.))) * (1. - fresh);
-  // The surface: long drifts, ripples from the wind, a little grain.
-  float top = .043 + .030 * (drift(p * 1.5 + 11.) - .5) + .010 * (drift(p * 4.2) - .5)
-    + .0024 * sin(p.x * 23. + p.y * 9. + 7. * drift(p * 2.1)) * drift(p * 1.3 + 4.) + .0022 * (bumps(p * 60.) - .5);
+  float bare = smoothstep(.18, .72, sharp.r) * (1. - fresh);
+  // The surface: long soft drifts, ripples from the wind, a very little grain.
+  float top = .046 + .052 * (drift(p * 1.15 + 11.) - .5) + .007 * (drift(p * 3.4) - .5)
+    + .0016 * sin(p.x * 21. + p.y * 8. + 8. * drift(p * 1.9)) * smoothstep(.4, .7, drift(p * 1.1 + 4.)) + .00045 * (bumps(p * 70.) - .5);
   // Snow pushed aside lies in a bank along the edge, in clods.
-  float near = smoothstep(.02, .62, around.r) * (1. - fresh);
-  top += near * (.017 + .022 * drift(p * 13. + 2.) + .010 * crumbs);
+  float clods = drift(p * 15. + 2.), near = smoothstep(0., .5, around.r) * (1. - fresh);
+  top += near * (.012 + .040 * smoothstep(.3, .75, clods) + .008 * bumps(p * 48.)) * mix(.45, 1., crumble);
   top -= .016 * smoothstep(.15, .8, sharp.g) * (1. - fresh);
   float ground = .004 * drift(p * 26.);
   // A dusting stays behind, more of it near the edge.
-  float dust = smoothstep(.61, .74, drift(p * 21. + 5.) + .17 * (1. - smoothstep(.4, 1., around.r)));
-  float lies = mix(1., dust * .85, bare);
-  colour = vec4(mix(top, ground + dust * .006, bare), lies, bare, 1.);
+  float dust = smoothstep(.62, .88, drift(p * 27. + 5.) + .26 * (1. - smoothstep(.45, 1., around.r)) * crumble);
+  float lies = mix(1., dust * .8, bare);
+  colour = vec4(mix(top, ground + dust * .003, bare), lies, bare, 1.);
 }`
 
 const light = `#version 300 es
-precision highp float; in vec2 uv; uniform sampler2D relief; uniform sampler2D ground; uniform sampler2D trees;
+precision highp float; precision highp sampler2D; in vec2 uv; uniform sampler2D relief; uniform sampler2D ground; uniform sampler2D trees;
 uniform vec4 frame; uniform vec2 texel; uniform vec4 pole; uniform vec2 thick; uniform float time; uniform float px; out vec4 colour;
 ${noise}
 const vec3 SUN = vec3(-.745, .515, .424);
@@ -77,19 +79,21 @@ void main () {
   float hy = texture(relief, uv + vec2(0., texel.y)).r - texture(relief, uv - vec2(0., texel.y)).r;
   vec2 cell = texel * 4. * frame.zw;
   vec2 slope = vec2(hx, hy) / cell;
-  slope += (vec2(bumps(p * 260.), bumps(p * 260. + 31.)) - .5) * .16 * snow;
+  slope += (vec2(bumps(p * 260.), bumps(p * 260. + 31.)) - .5) * .07 * snow;
   vec3 n = normalize(vec3(-slope * 1.25, 1.));
 
   // Walk towards the sun: anything higher on the way throws its shadow here.
   vec2 way = SUN.xy / frame.zw * .5;
   float open = 1., jitter = hash(gl_FragCoord.xy) * .6;
-  for (int i = 0; i < 18; i++) {
-    float t = .004 + (float(i) + jitter) * .0125;
+  for (int i = 0; i < 24; i++) {
+    float t = .004 + (float(i) + jitter) * .0095;
     float over = h + t * SUN.z / length(SUN.xy) - texture(relief, uv + way / length(SUN.xy) * t).r;
     open = min(open, 1. + over * 95. / (1. + t * 26.));
   }
   open = clamp(open, 0., 1.);
-  float branches = texture(trees, vec2(uv.x, uv.y)).r;
+  // The trees are far off, so their shadows have soft edges.
+  vec2 soft = .0022 / frame.zw * frame.w;
+  float branches = (texture(trees, uv).r * 2. + texture(trees, uv + soft).r + texture(trees, uv - soft).r + texture(trees, uv + soft * vec2(1., -1.)).r + texture(trees, uv - soft * vec2(1., -1.)).r) / 6.;
   float sun = open * (1. - .86 * branches);
 
   vec2 along = vec2(cos(pole.z), sin(pole.z));
@@ -100,12 +104,13 @@ void main () {
 
   float facing = max(0., dot(n, SUN));
   vec3 warm = vec3(1.0, .885, .73), sky = vec3(.50, .615, .845);
-  vec3 white = vec3(.965, .975, 1.) * (sky * (.74 + .26 * n.z) * .80 + warm * (facing * 1.22 * sun + .035));
+  vec3 white = vec3(.965, .975, 1.) * (sky * (.74 + .26 * n.z) * .70 + warm * (facing * 1.48 * sun + .03));
   // Grains that catch the sun.
   vec2 grain = floor(p / (px * 1.6)); float spark = hash(grain * .73);
   white += warm * step(.9965, spark) * sun * (.35 + .35 * sin(time * 1.3 + spark * 9e3)) * snow;
 
-  vec3 earth = pow(texture(ground, p * .62 + .31).rgb, vec3(1.12));
+  vec3 earth = pow(texture(ground, p * 1.25 + .31).rgb, vec3(1.15));
+  earth = mix(vec3(dot(earth, vec3(.3, .5, .2))), earth, .74) * vec3(.95, .93, .92);
   earth *= sky * .62 + warm * (facing * 2.05 * sun + .05);
   vec3 col = mix(earth, white, smoothstep(.1, .8, snow));
 
@@ -129,7 +134,7 @@ void main () {
     lit += warm * pow(max(0., dot(m, normalize(SUN + vec3(0., 0., 1.)))), 24.) * .16 * shade;
     col = mix(col, lit, inside * pole.w);
   }
-  col = col / (1. + max(vec3(0.), col - .82) * .75);
+  col = col / (1. + max(vec3(0.), col - .9) * .6);
   colour = vec4(col, 1.);
 }`
 
@@ -143,28 +148,36 @@ function treeShadows(aspect: number) {
   c.fillStyle = '#000'
   c.fillRect(0, 0, w, h)
   c.lineCap = 'round'
-  let seed = 7
+  // Where two strokes meet they must not add up.
+  c.globalCompositeOperation = 'lighten'
+  let seed = 11
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
-  const grow = (x: number, y: number, angle: number, length: number, width: number, depth: number) => {
-    if (depth === 0 || length < 3) return
-    // Further from the trunk the shadow is thinner and paler.
-    c.strokeStyle = `rgba(255,255,255,${Math.min(0.95, 0.2 + depth * 0.12)})`
-    c.lineWidth = Math.max(0.9, width)
-    const bend = (random() - 0.5) * 0.22, mx = x + Math.cos(angle) * length * 0.5, my = y + Math.sin(angle) * length * 0.5
-    const ex = mx + Math.cos(angle + bend) * length * 0.5, ey = my + Math.sin(angle + bend) * length * 0.5
-    c.beginPath()
-    c.moveTo(x, y)
-    c.quadraticCurveTo(mx, my, ex, ey)
-    c.stroke()
-    grow(ex, ey, angle + bend + (random() - 0.5) * 0.24, length * 0.8, width * 0.74, depth - 1)
-    grow(ex, ey, angle + (random() < 0.5 ? -1 : 1) * (0.38 + random() * 0.4), length * (0.5 + random() * 0.2), width * 0.5, depth - 1)
-    if (random() < 0.6) grow(mx, my, angle + (random() < 0.5 ? -1 : 1) * (0.5 + random() * 0.45), length * 0.46, width * 0.36, depth - 2)
+  const limb = (x: number, y: number, angle: number, length: number, width: number, depth: number) => {
+    const parts = 8
+    let side = random() < 0.5 ? -1 : 1
+    for (let i = 0; i < parts; i++) {
+      const thick = width * (1 - (i / parts) * 0.72), tone = Math.round(Math.min(245, 85 + thick * 32))
+      angle += (random() - 0.5) * 0.3
+      const ex = x + Math.cos(angle) * (length / parts), ey = y + Math.sin(angle) * (length / parts)
+      c.strokeStyle = `rgb(${tone},${tone},${tone})`
+      c.lineWidth = Math.max(0.8, thick)
+      c.beginPath()
+      c.moveTo(x, y)
+      c.lineTo(ex, ey)
+      c.stroke()
+      if (depth > 0 && i > 0 && random() < 0.82) {
+        limb(ex, ey, angle + side * (0.4 + random() * 0.5), length * (0.28 + random() * 0.26) * (1 - (i / parts) * 0.4), thick * 0.5, depth - 1)
+        side = -side
+      }
+      x = ex
+      y = ey
+    }
   }
   // The shadows run away from the sun, to the lower right.
   const away = Math.atan2(0.515, 0.745)
-  grow(-0.02 * w, 0.62 * h, away - 0.05, h * 0.17, 9, 7)
-  grow(0.60 * w, -0.05 * h, away + 0.02, h * 0.13, 7, 7)
-  grow(0.93 * w, -0.04 * h, away + 0.1, h * 0.12, 6, 6)
+  limb(-0.03 * w, 0.61 * h, away - 0.08, h * 0.66, 6.5, 3)
+  limb(0.61 * w, -0.05 * h, away, h * 0.36, 4.6, 3)
+  limb(0.92 * w, -0.05 * h, away + 0.1, h * 0.34, 4, 3)
   return canvas
 }
 
@@ -210,6 +223,16 @@ export function fallSnow(canvas: HTMLCanvasElement) {
   }
   const drop = (it: Target | null) => { if (it) { gl.deleteTexture(it.texture); gl.deleteFramebuffer(it.buffer) } }
 
+  /** The cleared shapes are drawn with smooth edges, so that strips thinner than a pixel still show, only paler. */
+  const layers = (width: number, height: number) => {
+    const store = gl.createRenderbuffer()!, buffer = gl.createFramebuffer()!
+    gl.bindRenderbuffer(gl.RENDERBUFFER, store)
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.RGBA8, width, height)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, store)
+    return { store, buffer }
+  }
+  let drawn: ReturnType<typeof layers> | null = null, crumble = 1
   let mask: Target | null = null, soft: [Target, Target] | null = null, height: Target | null = null
   let frame = [0, 0, 1, 1], perPixel = 0.002, stale = true, last = -1
   const trees = gl.createTexture()!, earth = gl.createTexture()!
@@ -242,6 +265,8 @@ export function fallSnow(canvas: HTMLCanvasElement) {
       perPixel = 1 / camera.scale / ratio
       const share = Math.min(1, 1800 / Math.max(canvas.width, canvas.height)), w = Math.round(canvas.width * share), h = Math.round(canvas.height * share)
       drop(mask); drop(height); soft?.forEach(drop)
+      if (drawn) { gl.deleteRenderbuffer(drawn.store); gl.deleteFramebuffer(drawn.buffer) }
+      drawn = layers(w, h)
       mask = target(w, h, false)
       height = target(w, h, true)
       soft = [target(w >> 2, h >> 2, false), target(w >> 2, h >> 2, false)]
@@ -252,18 +277,19 @@ export function fallSnow(canvas: HTMLCanvasElement) {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
       stale = true
     },
-    /** All white again. */
-    smooth() {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, mask!.buffer)
+    /** All white again. `fine` keeps the edges that follow straight, for strips thinner than a clod of snow. */
+    smooth(fine = false) {
+      crumble = fine ? 0.12 : 1
+      gl.bindFramebuffer(gl.FRAMEBUFFER, drawn!.buffer)
       gl.clearColor(0, 0, 0, 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
       stale = true
     },
     /** Clears these triangles down to the ground, or only scratches the surface. */
     clear(corners: Float32Array, scratch = false) {
-      if (!corners.length || !mask) return
+      if (!corners.length || !mask || !drawn) return
       gl.useProgram(inks.program)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, mask.buffer)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, drawn.buffer)
       gl.viewport(0, 0, mask.width, mask.height)
       gl.uniform4f(inks.at('frame'), frame[0], frame[1], frame[2], frame[3])
       gl.uniform4f(inks.at('ink'), 1, 1, 0, 1)
@@ -277,11 +303,14 @@ export function fallSnow(canvas: HTMLCanvasElement) {
     },
     /** `fresh` 0..1 is how far new snow has filled everything in; `there` 0..1 is how much of the pole shows. */
     draw(pose: Pose, there: number, fresh: number, seconds: number) {
-      if (!mask || !soft || !height) return
+      if (!mask || !drawn || !soft || !height) return
       if (stale || fresh !== last) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, drawn.buffer)
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, mask.buffer)
+        gl.blitFramebuffer(0, 0, mask.width, mask.height, 0, 0, mask.width, mask.height, gl.COLOR_BUFFER_BIT, gl.NEAREST)
         gl.useProgram(blurs.program)
         gl.uniform1i(blurs.at('from'), 0)
-        const spread = 0.0052
+        const spread = 0.0075
         for (let pass = 0; pass < 2; pass++) {
           bind(0, pass ? soft[1].texture : mask.texture)
           gl.uniform2f(blurs.at('hop'), spread / (2 * frame[2]), 0)
@@ -296,6 +325,7 @@ export function fallSnow(canvas: HTMLCanvasElement) {
         gl.uniform4f(reliefs.at('frame'), frame[0], frame[1], frame[2], frame[3])
         gl.uniform2f(reliefs.at('texel'), 1 / mask.width, 1 / mask.height)
         gl.uniform1f(reliefs.at('fresh'), fresh)
+        gl.uniform1f(reliefs.at('crumble'), crumble)
         cover(height)
         stale = false
         last = fresh

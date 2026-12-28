@@ -38,12 +38,12 @@ const ease = (t: number) => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t)
 /** Leaves the words their corner on a wide page, and the top of an upright one. */
 function cameraFor(width: number, height: number, step: StepId): Camera {
   const upright = width / height < 0.9, low = height < 510
-  // The three-pointed shape is the largest: 1.3 wide and 1.13 high, its middle above the origin.
+  // One scale for every step, so that the shapes can be compared: the curve is widest, the strips highest.
   const free = upright
     ? { left: 14, right: width - 14, top: height * (height < 700 ? 0.33 : 0.3), bottom: height - 118 }
     : low ? { left: width * 0.34, right: width - 14, top: 48, bottom: height - 50 }
       : { left: width * 0.34, right: width - 40, top: 74, bottom: height - 122 }
-  const scale = Math.min((free.right - free.left) / 1.36, (free.bottom - free.top) / 1.2)
+  const scale = Math.min((free.right - free.left) / 1.36, (free.bottom - free.top) / 1.28)
   const x = 0, y = step === 'curve' ? 0.18 : step === 'strips' || step === 'finer' ? 0.04 : 0
   return {
     scale,
@@ -114,7 +114,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
     let there = 1, fresh = 0
     /** Seconds into this step, or into the current round of a turn that repeats. */
     let t = 0
-    let demo = false, done = false, turned = 0, drawnCuts = -1, said = -1
+    let demo = false, done = false, turned = 0, drawnCuts = -9, said = -1
     const chart = new Chart()
     /** Everything cleared since the last snowfall, to draw again when the page changes size. */
     let track: number[] = []
@@ -135,7 +135,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
     }
     function repaint() {
       snow!.smooth()
-      drawnCuts = -1
+      drawnCuts = -9
       if (stepRef.current === 'curve') snow!.clear(outline(CURVE, 0.006), true)
       if (stepRef.current === 'try' || stepRef.current === 'snow') snow!.clear(outline(RING, 0.006), true)
       snow!.clear(new Float32Array(track))
@@ -205,7 +205,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
       const rounds = Math.min(final - first, Math.max(0, (t - start) / ROUND)), whole = Math.floor(rounds), part = ease((rounds - whole) / 0.8)
       const cuts = Math.min(final, first + whole + (rounds > whole ? 1 : 0)), stage = rounds === final - first ? final : cuts - 1 + part
       if (stage !== drawnCuts) {
-        snow!.smooth()
+        snow!.smooth(true)
         snow!.clear(heapCorners(cuts, rounds > whole ? part : 1))
         drawnCuts = stage
         const before = STRIP_TENTHS[Math.max(0, cuts - 1)], now = STRIP_TENTHS[cuts]
@@ -307,7 +307,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
         : { chapter: 'try', title: tx('掉过头了'), text: result.tenths < 9.9 ? tx('比原地转半圈省雪。还能更少吗？') : tx('比原地转半圈还费雪。换个走法试试。') }
       : { chapter: 'try', title: tx('你来掉个头'), text: tx('捏住杆子的一头拖，让红头转到另一边。地上画的那一圈雪，算十成。') },
     curve: { chapter: 'curve', title: tx('边转边滑，省一半'), text: tx('两头贴着三条弯边走，杆子一样掉了头，只扫掉五成。一百年前，有人猜这就是最少的了。') },
-    strips: { chapter: 'strips', title: tx('切成细条，叠起来'), text: tx('三块三角形，各够杆子转一段。切成细条挪到一起，要转的方向一个没少，占的地却小了。切得粗时还不如弯边，每块切到 64 条，才少过五成。') },
+    strips: { chapter: 'strips', title: tx('切成细条，叠起来'), text: tx('三块三角形，各够杆子转一段。切成细条叠到一起，要转的方向一个没少，占的地却小了。每块切到 64 条，就比弯边还省。') },
     finer: { chapter: 'strips', title: tx('再切细，还能更少'), text: tx('每块切到 1024 条，还剩 3.3 成。再往下切，要多少就能多少，只是永远到不了零。') },
   }
   const titles: Record<StepId, string> = {
