@@ -96,6 +96,25 @@ export function grow(parts: Part[], look: Look, tones?: (part: Part, copy: numbe
   }
   return into
 }
+/** Irons the creases out of a skin grown over scattered points: a step towards the neighbours, then a slightly longer one back, so that nothing shrinks. */
+export function iron({ at, out, index }: Skin, rounds: number) {
+  const n = at.length / 3, sum = new Float32Array(n * 3), near = new Uint16Array(n)
+  const pass = (share: number) => {
+    sum.fill(0); near.fill(0)
+    for (let i = 0; i < index.length; i += 3) for (let e = 0; e < 3; e++) { const a = index[i + e], b = index[i + (e + 1) % 3]; near[a]++; near[b]++; for (let k = 0; k < 3; k++) { sum[a * 3 + k] += at[b * 3 + k]; sum[b * 3 + k] += at[a * 3 + k] } }
+    for (let i = 0; i < n; i++) if (near[i]) for (let k = 0; k < 3; k++) at[i * 3 + k] += share * (sum[i * 3 + k] / near[i] - at[i * 3 + k])
+  }
+  for (let r = 0; r < rounds; r++) { pass(0.5); pass(-0.53) }
+  sum.fill(0)
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [index[i] * 3, index[i + 1] * 3, index[i + 2] * 3], ux = at[b] - at[a], uy = at[b + 1] - at[a + 1], uz = at[b + 2] - at[a + 2], vx = at[c] - at[a], vy = at[c + 1] - at[a + 1], vz = at[c + 2] - at[a + 2], face = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
+    for (const p of [a, b, c]) for (let k = 0; k < 3; k++) sum[p + k] += face[k]
+  }
+  // The way it faces is evened out a little further, so that light runs along a limb without breaking up.
+  const evened = new Float32Array(sum.length)
+  for (let r = 0; r < 6; r++) { evened.set(sum); for (let i = 0; i < index.length; i += 3) for (let e = 0; e < 3; e++) { const a = index[i + e] * 3, c = index[i + (e + 1) % 3] * 3; for (let k = 0; k < 3; k++) { evened[a + k] += sum[c + k]; evened[c + k] += sum[a + k] } } for (let i = 0; i < sum.length; i++) sum[i] = evened[i] / 8 }
+  for (let i = 0; i < n; i++) { const long = Math.hypot(sum[i * 3], sum[i * 3 + 1], sum[i * 3 + 2]); if (long > 0) for (let k = 0; k < 3; k++) out[i * 3 + k] = sum[i * 3 + k] / long }
+}
 export function geometry({ at, out, open, tone, cut, index }: Skin) {
   const made = new BufferGeometry(), n = at.length / 3, faces = new Int8Array(n * 4), marks = new Uint8Array(n * 4)
   for (let i = 0; i < n; i++) { faces[i * 4] = out[i * 3] * 127; faces[i * 4 + 1] = out[i * 3 + 1] * 127; faces[i * 4 + 2] = out[i * 3 + 2] * 127; marks[i * 4] = open[i] * 255; marks[i * 4 + 1] = Math.round(tone[i]); marks[i * 4 + 2] = cut[i] * 255 }
