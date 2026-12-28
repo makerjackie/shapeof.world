@@ -34,7 +34,7 @@
 
 - 功率曲线取自 [EVKX 整理的 Tesla Model 3 Long Range（2017–2023）](https://evkx.net/models/tesla/model_3/model_3_long_range_gen1/chargingcurve/)。该页标明为计算整理的数据，不是独立实验。本页按 75 kWh、5% 损耗积分，10% 到 80% 约 32.5 分钟，80% 到 100% 约 31.8 分钟。该页给出 32 分 20 秒和约 31 分 46 秒。
 - 石墨的颜色：[Harris 等（2010）](https://lithiumbatteryresearch.com/pdf/Colors.pdf)透过窗口拍到，蓝约 LiC18，红约 LiC12，金约 LiC6。中间过渡色为插值。
-- 靠近隔膜的石墨先住满：[Raj 等（2020）](https://www.osti.gov/servlets/purl/1774596)§3.3 用 X 射线逐层测量，靠铜箔一侧 LiC12 更多、LiC6 更少。[Finegan 等（2020）](https://docs.nlr.gov/docs/fy20osti/77537.pdf)在 2C 和 6C 下也看到同样的趋势，只核对到节选。真实过程并非一道整齐的界线，停下来后差别会缩小。画面里前后相差多少是示意，平均值等于电量。
+- 靠近隔膜的石墨先住满：[Raj 等（2020）](https://www.osti.gov/servlets/purl/1774596)§3.3 用 X 射线逐层测量，靠铜箔一侧 LiC12 更多、LiC6 更少。[Finegan 等（2020）](https://doi.org/10.1039/d0ee01191f)在 2C 和 6C 下也看到同样的趋势，只核对到节选。真实过程并非一道整齐的界线，停下来后差别会缩小。画面里前后相差多少是示意，平均值等于电量。
 - 硬塞会析出金属锂：[Chen 等（2025）](https://pmc.ncbi.nlm.nih.gov/articles/PMC12051203/)。车降低功率还有电压上限和发热等原因，画面只讲石墨这一条。
 
 ## 变老
