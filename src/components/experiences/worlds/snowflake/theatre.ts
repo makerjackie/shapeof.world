@@ -86,6 +86,9 @@ export class Theatre {
   private watch: ResizeObserver
   private stopHands: () => void
   private spin = still()
+  /** Seconds since a hand last turned the picture. A plate seen edge on is only a line, so it never goes that far, and comes back by itself. */
+  private rested = 9
+  private holding = false
   seconds = 0
 
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, readonly live: Live) {
@@ -131,6 +134,8 @@ export class Theatre {
 
     const to = shots(l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, l.picked >= 0, this.tall < 480), k = quick || !this.aim ? 1 : 1 - Math.exp(-delta * 2.6), a = this.aim ??= { ...to }
     for (const key of ['x', 'y', 'size', 'yaw', 'pitch', 'sway'] as const) a[key] = mix(a[key], to[key], k)
+    this.rested = this.holding ? 0 : this.rested + delta
+    if (this.rested > 1.1) { const back = l.still ? 0 : Math.exp(-delta * 1.5 * ease(1.1, 2, this.rested)); l.hand.yaw *= back; l.hand.pitch *= back }
     const s = this.spin, e = quick || 1 - Math.exp(-delta * 7); s.yaw = mix(s.yaw, l.hand.yaw, e); s.pitch = mix(s.pitch, l.hand.pitch, e); s.zoom = mix(s.zoom, l.hand.zoom, e)
     if (f) { this.reach = quick ? this.fitTo(f) : mix(this.reach, this.fitTo(f), 1 - Math.exp(-delta * 4)); this.lean = quick ? this.leaning(f) : mix(this.lean, this.leaning(f), 1 - Math.exp(-delta * 1.6)) }
     const t = l.still ? 3 : this.seconds, lean = this.lean, sway = a.sway
@@ -207,17 +212,23 @@ export class Theatre {
   }
   private part(x: number, y: number, n: number) { return Math.floor(((Math.atan2(y, x) / (Math.PI * 2) + 1) % 1) * n + (n === 6 ? 0.5 : 0)) % n }
 
+  /** Turns the picture by hand. The nearer to the edge, the heavier it gets. A column has no face to lose, so it may go further. */
+  private turn(yaw: number, pitch: number) {
+    const h = this.live.hand, free = this.live.mode === 'inside' ? 0 : this.lean, base = this.aim ? mix(this.aim.pitch, 0, free) : 0, wide = 0.82 + free * 1.2, high = 0.82 + free * 0.5
+    const push = (at: number, by: number, lo: number, hi: number) => clamp(at + by * (by > 0 ? clamp((hi - at) / 0.35, 0.08) : clamp((at - lo) / 0.35, 0.08)), lo, hi)
+    h.yaw = push(h.yaw, yaw, -wide, wide); h.pitch = push(h.pitch, pitch, -high - base, high - base)
+  }
   private hands() {
     const c = this.canvas, held = new Map<number, { x: number; y: number }>(), l = this.live; let gap = 0, moved = 0, many = false
-    const down = (e: PointerEvent) => { held.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (held.size === 1) { moved = 0; many = false } else many = true; try { c.setPointerCapture(e.pointerId) } catch { /* already gone */ } }
+    const down = (e: PointerEvent) => { this.holding = true; held.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (held.size === 1) { moved = 0; many = false } else many = true; try { c.setPointerCapture(e.pointerId) } catch { /* already gone */ } }
     const move = (e: PointerEvent) => {
       const was = held.get(e.pointerId); if (!was) return
       const dx = e.clientX - was.x, dy = e.clientY - was.y; moved += Math.hypot(dx, dy)
-      if (held.size === 1 && moved > 6 && !(l.mode === 'fall' && l.picked < 0)) { l.hand.yaw = clamp(l.hand.yaw + (dx / this.tall) * 2.6, -2.6, 2.6); l.hand.pitch = clamp(l.hand.pitch + (dy / this.tall) * 2.6, -1.6, 2) }
+      if (held.size === 1 && moved > 6 && !(l.mode === 'fall' && l.picked < 0)) { this.turn((dx / this.tall) * 2.6, (dy / this.tall) * 2.6) }
       held.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (held.size === 2) { const [a, b] = [...held.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (gap) l.hand.zoom = clamp((l.hand.zoom * d) / gap, 0.6, 7); gap = d }
     }
-    const up = (e: PointerEvent) => { const was = held.get(e.pointerId); held.delete(e.pointerId); gap = 0; if (was && moved < 7 && !many && e.type === 'pointerup') { const b = c.getBoundingClientRect(); this.tap(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2) } }
+    const up = (e: PointerEvent) => { const was = held.get(e.pointerId); held.delete(e.pointerId); this.holding = held.size > 0; gap = 0; if (was && moved < 7 && !many && e.type === 'pointerup') { const b = c.getBoundingClientRect(); this.tap(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2) } }
     const wheel = (e: WheelEvent) => { e.preventDefault(); l.hand.zoom = clamp(l.hand.zoom * Math.exp(-e.deltaY * 0.0014), 0.6, 7) }
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', wheel, { passive: false })
     return () => { c.removeEventListener('pointerdown', down); c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); c.removeEventListener('wheel', wheel) }

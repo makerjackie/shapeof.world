@@ -28,7 +28,7 @@ export const endWords: Record<Shape, Words> = {
   reel: { title: '你养出了一个小线轴', text: '先在零下 5 度长成柱子，再换一种天气，柱子两头各开出一片。真的雪花里也有这种。' },
 }
 export const sameWords: Words = { title: '落地了，一模一样', text: '你这里长出来的，和发给你的那一片分毫不差。天气一样，雪花就一样。' }
-export const readWords: Words = { title: '它身上记着走过的天气', text: '点一点冰上任何地方，看那里是第几分钟、多冷的时候长出来的。' }
+export const readWords: Words = { title: '它身上记着走过的天气', text: '一片雪花的样子，就是它一路飘下来经过的天气。点一点冰上任何地方，看那里是第几分钟、多冷的时候长出来的。' }
 export const givenWords: Words = { title: '这一片是别人养的', text: '它走过的每一分钟天气，都在这条链接里。现在照着重新长一遍。' }
 
 export const netWords: Words = { title: '水分子手拉手，拉成六边形', text: '每个水分子有四只手，两只伸出去，两只等别人来拉。手张开的角度差不多是定好的，围成一圈，六个最合适。' }
@@ -46,7 +46,7 @@ export const realWords: Words[] = [
 ]
 
 export const fallWords: Words = { title: '每一片都不一样', text: '近处看得清的这些，都是刚刚在你的设备上长出来的，各有各的天气。点一片，凑近看。' }
-export const pickedWords: Words = { title: '就是这一片', text: '把它翻过来看看，点一点，它也记着自己走过的天气。' }
+export const pickedWords: Words = { title: '就是这一片', text: '转一转，点一点，它也记着自己走过的天气。' }
 
 export type Page = Words & { source?: string; url?: string }
 export const whyPages: Page[] = [
