@@ -17,6 +17,7 @@ import { Sense } from './Sense'
 import { enter, finish, finished, initial, isDeep, page, publish, restore, scenes, textOf, view, type Page, type Scene, type Unit } from './state'
 import { weave, type Sight } from './threads'
 import './page.css'
+import { useWordsEnd } from './useWordsEnd'
 
 const chapterOf = { two: 'read', same: 'read', look: 'look', ask: 'ask', write: 'write' } as const
 type Chapter = typeof chapterOf[Scene]
@@ -129,6 +130,7 @@ function Sheet({ lang, controls, onDeep }: { lang: Lang; controls: ExperienceCon
   const { verbs } = page[lang]
 
   useAddress(p, lang, next => { stop(); past.current = []; inspect(false); remember({ before: null, deed: null }); assign(next) })
+  useWordsEnd(root, p.at)
   const capture = useCallback(() => postcard(lang, latest.current), [lang])
   const latest = useRef(p)
   latest.current = p
