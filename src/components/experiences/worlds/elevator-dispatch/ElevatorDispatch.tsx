@@ -102,7 +102,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   const sec = (v: number) => Math.round(v), min = (v: number) => (v / 60).toFixed(1)
   const words = (): { title: string; text: string } => {
     if (step === 'pick') {
-      if (!sent) return { title: tx('有人按了，派哪部去？'), text: tx('四楼这位要去八楼。A 离她最近，里面已经有七个人。B 空着，停在八楼。C 正要接大堂排好的六个人。') }
+      if (!sent) return { title: tx('有人按了，派哪部去？'), text: tx('四楼这位要去八楼。A 离她最近，里面已经有七个人。B 空着，停在八楼。C 正要接大堂排好的六个人。').replace(/\b([ABC]) /g, '$1\u00a0') }
       const n = { n: sent.hit.people, one: sec(sent.hit.each), wait: sec(sent.wait) }
       return s.sent === 0 ? { title: tx('最近的那部，拖慢了七个人'), text: say('她 {wait} 秒就上了车。可车里的人都要陪着多停一站，每人晚到 {one} 秒。', n) }
         : s.sent === 1 ? { title: tx('最远的那部，反而最省'), text: say('她等了 {wait} 秒，比叫 A 多等几秒。B 本来就空着，全楼只有一个人因此晚到。', n) }
@@ -112,7 +112,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
     if (step === 'forgot' && usual && fairly) return s.fair ? { title: tx('等久了的人，说话要更响'), text: say('改一条规矩：等过一分钟，他的时间就越算越重。这次 {n} 秒就有车来接，全楼平均只多等 {d} 秒。', { n: sec(fairly.wait), d: sec(meanWait(runOf(USUAL.seed, USUAL.rush, 'fair'), USUAL.from, USUAL.until) - meanWait(runOf(USUAL.seed, USUAL.rush, 'total'), USUAL.from, USUAL.until)) }) }
       : { title: tx('平均短了，有人却被忘了'), text: say('还是右边那栋。{f} 楼这位想下楼，可每次一算，专门停下来接一个人都不划算。', { f: usual.from }) }
     if (step === 'ask') return { title: tx('进门先说去几楼'), text: tx('人再多一半，怎么算都不够用。右边在大堂先按楼层，每部只跑两三层，停得少，回来得快。') }
-    if (step === 'lab') return { title: tx('换你来管'), text: s.was ? say('还是这批人，还是这一分钟。{a}，排着 {m} 人。{b}，排着 {n} 人。', { a: tx(names[s.was]), m: queueAt(runOf(LAB.seed, s.rush, s.was, LAB.length), time), b: tx(names[s.rule]), n: queueAt(scene.runs[0], time) }) : tx('换一种派法，看大堂的队伍。再拖一拖人数，多来几个人，队伍就收不住了。') }
+    if (step === 'lab') return { title: tx('换你来管'), text: s.was ? say('还是这批人，还是这一分钟。{a}，排着 {m} 人。{b}，排着 {n} 人。', { a: whole(tx(names[s.was])), m: queueAt(runOf(LAB.seed, s.rush, s.was, LAB.length), time), b: whole(tx(names[s.rule])), n: queueAt(scene.runs[0], time) }) : tx('换一种派法，看大堂的队伍。再拖一拖人数，多来几个人，队伍就收不住了。') }
     return { title: tx('电梯慢，慢在停'), text: say('一楼直上八楼只要 {a} 秒，中间每停一站，再加 {b} 秒。让顺路的人坐同一部，整栋楼都快。', { a: sec(facts.express), b: sec(facts.stop) }) }
   }
   const person: Person | null = who && who.person !== null ? scene.runs[who.tower]?.people[who.person] ?? null : null
@@ -187,4 +187,6 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
 
 /** The page breaks the question after the comma, wherever the language puts it. */
 function Lines({ text }: { text: string }) { const [, first, gap, rest] = /^(.*?[，,])(\s*)(.+)$/.exec(text) ?? []; return rest ? <><span className="el-line">{first}</span>{gap || <wbr />}<span className="el-line">{rest}</span></> : <>{text}</> }
+/** A name that never breaks over two lines. */
+const whole = (name: string) => /[\u4e00-\u9fff]/.test(name) ? [...name].join('\u2060') : name.replaceAll(' ', '\u00a0')
 const clock = (t: number) => { const s = 8 * 3600 + 43 * 60 + Math.floor(t); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}` }

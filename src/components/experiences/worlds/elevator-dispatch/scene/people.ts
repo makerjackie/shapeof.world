@@ -61,9 +61,9 @@ export class People {
       out vec3 vP, vN, vC; out vec3 vS;
       void main() {
         pose(position, normal, vP, vN); vec3 c = pow(tone.rgb, vec3(2.2)); float g = dot(c, vec3(.3, .6, .1));
-        // Clothes are quiet until their owner has waited too long.
+        // Clothes are quiet until their owner has waited too long. Then the shirt or jacket turns red; trousers only take a hint of it.
         vec3 dress = mix(vec3(g), c, .62) * mix(vec3(1.), shade.rgb, .8); vec3 warm = vec3(.86, .125, .045) * (g * 1.0 + .30);
-        vC = tone.a > .5 ? mix(dress, warm, look.z) : c; vS = vec3(look.w, shade.a, spot.y);
+        vC = tone.a > .5 ? mix(dress, warm, look.z * mix(.16, 1., smoothstep(.84, 1., position.y))) : c; vS = vec3(look.w, shade.a, spot.y);
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
       }`, fragmentShader: /* glsl */`precision highp float; precision highp int; ${lightGLSL} ${toneGLSL}
       in vec3 vP, vN, vC; in vec3 vS; out vec4 pixel;

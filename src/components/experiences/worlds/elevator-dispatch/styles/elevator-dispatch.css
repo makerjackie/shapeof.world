@@ -63,7 +63,7 @@
 .el-who p { position: relative; transform: translate(-50%, calc(-100% - 9px)); padding: 6px 11px; border-radius: 8px; background: #fffaf0f5; color: var(--wk-ink); font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; box-shadow: 0 3px 12px #3a2a1633; font-variant-numeric: tabular-nums; }
 .el-who p::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); }
 .el-who[data-her] p { background: var(--wk-accent); color: #fff8ec; }
-.wk .el-lift { pointer-events: auto; display: grid; place-items: center; width: 56px; height: 56px; margin: -28px 0 0 -28px; padding: 0; background: none; box-shadow: none; }
+.wk .el-lift { pointer-events: auto; display: grid; place-items: center; width: 56px; height: 56px; margin: -28px 0 0 -28px; padding: 0; border-radius: 50%; background: none; box-shadow: none; }
 .wk .el-lift:disabled { pointer-events: none; opacity: 1; }
 .wk .el-lift:active { transform: none; }
 .el-lift span { display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid #fffaf0; border-radius: 50%; background: var(--el-green); color: #fff8ec; font-size: 16px; font-weight: 680; box-shadow: 0 3px 12px #1c282566; transition: transform var(--wk-quick), background var(--wk-quick), opacity var(--wk-quick); }
@@ -101,8 +101,8 @@
 .el-spread svg { display: block; width: 100%; height: 40px; }
 .el-spread rect { fill: color-mix(in oklab, #7d8f86, #c8452b calc(var(--heat) * 100%)); }
 .el-spread path { stroke: #1c282540; fill: none; }
-.el-spread > p { display: flex; justify-content: space-between; width: 95%; color: var(--wk-soft); font-size: 12px; line-height: 1.2; }
-.el-spread i { font-style: normal; }
+.el-spread > p { position: relative; height: 1.2em; color: var(--wk-soft); font-size: 12px; line-height: 1.2; }
+.el-spread i { position: absolute; font-style: normal; white-space: nowrap; transform: translateX(-.3em); }
 
 @container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .wk .el-world .wk-title:not(.is-opening), .wk .el-world[data-step='end'] .wk-title { max-width: 87cqw; }
@@ -124,6 +124,7 @@
   .el-world:is([data-step='compare'], [data-step='ask'], [data-step='forgot']) .wk-tools > :last-child { display: none; }
   .el-world:is([data-step='compare'], [data-step='ask']) .wk-title h1, .el-world:is([data-step='compare'], [data-step='ask']) .wk-title h2 { padding-right: 46px; }
   .el-now b { font-size: 40px; }
+  .wk .el-lift { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
   .el-now small { font-size: 13px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
@@ -136,10 +137,14 @@
   .el-choices { width: 100%; gap: 5px; }
   .wk .el-choices button { height: 36px; gap: 8px; padding: 0 10px 0 5px; border-radius: 10px; font-size: 12px; }
   .el-choices b { width: 25px; height: 25px; font-size: 13px; }
-  .wk .el-world .wk-title .el-now { margin-top: 10px; }
-  .el-now b { font-size: 32px; }
+  /* The queue is counted beside the words: under them the slider would cover it. */
+  .wk .el-world .wk-title .el-now { position: absolute; left: calc(100% + 12px); top: 0; margin: 0; display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 6px; white-space: nowrap; }
+  .el-now small:first-child { grid-column: 1 / -1; }
+  .el-now small { font-size: 13px; }
+  .el-now b { min-width: 0; font-size: 40px; }
+  .wk .el-lift { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
 }
-@container (max-width: 380px) { .wk .el-world[data-step='lab'] .wk-tabs button { font-size: 12px; } }
+@container (max-width: 380px) { .wk .el-world[data-step='lab'] .wk-tabs button { font-size: 12px; } .el-now { gap: 4px; } .el-now b { font-size: 34px; } }
 /* Little height: a building's name and its number share one line. */
 @container ((max-height: 510px) and (orientation: landscape)) or ((max-height: 719px) and (max-aspect-ratio: 9/10)) {
   .el-sum > div { bottom: 3px; display: flex; align-items: center; gap: 7px; }

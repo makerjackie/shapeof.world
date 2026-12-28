@@ -79,10 +79,33 @@ async function sound() {
   await mute.click(); await p.waitForFunction(() => window.cues > 0, null, { timeout: 20000 }); await mute.click(); await p.waitForTimeout(400); const heard = await p.evaluate(() => window.cues); await p.waitForTimeout(1500); assert.equal(await p.evaluate(() => window.cues), heard, 'quiet again'); await p.close()
 }
 
+/** The number of people waiting, the words and the lifts keep out of each other's way, and the chart stands over its minutes. */
+async function fit() {
+  const wrong = []
+  for (const [name, size] of Object.entries({ desktop: [1440, 900], phone: [390, 844], small: [360, 640], landscape: [844, 390], low: [667, 375] })) for (const lang of ['zh', 'en']) {
+    const p = await open(size, lang, 'step:lab,rush:120'); await p.locator('.wk-tabs button').last().click(); await p.locator('.wk-tabs button').first().click(); await p.waitForTimeout(700)
+    const clash = await p.evaluate(() => {
+      const box = s => [...document.querySelectorAll(s)].map(e => { const r = document.createRange(); r.selectNodeContents(e); const q = e.matches('.wk-tabs, .wk-transport > *') ? e.getBoundingClientRect() : r.getBoundingClientRect(); return { s, l: q.left, r: q.right, t: q.top + 2, b: q.bottom - 2 } }).filter(b => b.r - b.l > 2)
+      const now = box('.el-now')[0], bad = now.l < 0 || now.r > innerWidth ? ['off the page'] : []
+      for (const o of [...box('.wk-title :is(h1, h2)'), ...box('.wk-title > p'), ...box('.wk-tabs'), ...box('.wk-transport > *')]) if (Math.min(now.r, o.r) - Math.max(now.l, o.l) > 1 && Math.min(now.b, o.b) - Math.max(now.t, o.t) > 1) bad.push(o.s)
+      return bad
+    }); if (clash.length) wrong.push(`${name} ${lang} queue on ${clash}`)
+    await visit(p, lang, 'step:pick'); await p.waitForTimeout(500)
+    const near = await p.evaluate(() => { const c = [...document.querySelectorAll('.el-lift')].map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2] }); return c.some((a, i) => c.slice(i + 1).some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < a[2] + b[2])) }); if (near) wrong.push(`${name} ${lang} lifts overlap`)
+    if (name === 'desktop' || name === 'phone') {
+      await visit(p, lang, 'step:compare'); await p.locator('.wk-tools button:visible').first().click(); await p.locator('.el-spread svg').first().waitFor()
+      const off = await p.evaluate(() => { const r = document.querySelector('.el-spread svg').getBoundingClientRect(), m = document.querySelector('.el-spread svg').getScreenCTM(); return [...document.querySelectorAll('.el-spread > p i')].map((e, n) => Math.abs(e.getBoundingClientRect().left + 4 - (m.e + m.a * n * 40))).concat(Math.abs(m.a * 220 - r.width)) }); if (Math.max(...off) > 4) wrong.push(`${name} ${lang} minutes off by ${off.map(Math.round)}`)
+      await shot(p, `spread-${name}-${lang}`)
+    }
+    await p.close()
+  }
+  assert.deepEqual(wrong, [])
+}
+
 const only = process.env.ED_CASE?.split(','), run = async (name, work) => {
   if (only && !only.includes(name)) return
   try { await work(); console.log('PASS', name) } catch (e) { errors.push(name + ': ' + e.message); console.log('FAIL', name, e.message.slice(0, 500)); for (const c of browser.contexts()) { for (const p of c.pages()) await shot(p, 'failed-' + name).catch(() => {}); await c.close() } }
 }
 await run('walk', () => walk([1440, 900], 'zh')); await run('phone', () => walk([390, 844], 'en')); await run('calm', () => walk([667, 375], 'en', { reduced: true }))
-await run('send', send); await run('links', links); await run('sound', sound)
+await run('send', send); await run('links', links); await run('sound', sound); await run('fit', fit)
 await browser.close(); assert.deepEqual(errors, []); console.log('Verified', out)
