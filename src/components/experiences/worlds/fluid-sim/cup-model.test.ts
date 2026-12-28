@@ -10,7 +10,7 @@ function onPage(view: ReturnType<typeof viewOf>, height: number, { x, y }: Spot)
 }
 
 describe('viewOf', () => {
-  for (const [name, [w, h]] of Object.entries(PAGES)) for (const shot of ['both', 'coffee'] as Shot[]) {
+  for (const [name, [w, h]] of Object.entries(PAGES)) for (const shot of ['both', 'coffee', 'play'] as Shot[]) {
     it(`never shows the edge of the picture on ${name}, ${shot}`, () => {
       const view = viewOf(w, h, shot), { box } = LAYOUTS[view.layout]
       expect(view.left).toBeGreaterThanOrEqual(box.x0 - 1e-6)
@@ -20,7 +20,7 @@ describe('viewOf', () => {
     })
     it(`keeps the liquid on the page, above the bar, on ${name}, ${shot}`, () => {
       const view = viewOf(w, h, shot), place = LAYOUTS[view.layout]
-      for (const cup of shot === 'both' ? [place.coffee, place.honey] : [place.coffee]) {
+      for (const cup of shot === 'coffee' ? [place.coffee] : [place.coffee, place.honey]) {
         const at = onPage(view, h, cup)
         expect(at.x - view.scale).toBeGreaterThanOrEqual(0)
         expect(at.x + view.scale).toBeLessThanOrEqual(w)

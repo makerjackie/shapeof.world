@@ -87,7 +87,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
     let from = view, glide = 1
     let sized = false, raf = 0, last = performance.now(), idle = 0, shown = false, gone = false
 
-    const shot = (): Shot => stepRef.current === 'push' ? 'coffee' : 'both'
+    const shot = (): Shot => stepRef.current === 'push' ? 'coffee' : stepRef.current === 'stir' ? 'play' : 'both'
     const middle = (cup: 0 | 1): Spot => LAYOUTS[view.layout][cup ? 'honey' : 'coffee']
     /** Coffee alone, or both cups with the same stroke. */
     const reach = () => stepRef.current === 'push' ? 1 : 2
@@ -185,7 +185,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
     function moveSpoons(dt: number) {
       const finger = [...fingers.values()].pop()
       const at = finger ? finger.now : demo ? demo.before ?? strokeAt(demo.stroke, 0) : null
-      const rest = LAYOUTS[view.layout].rest
+      const { rest, lean } = LAYOUTS[view.layout]
       spoons.forEach((spoon, i) => {
         const cup = middle(i as 0 | 1), busy = at && i < reach()
         let x = rest[i].x, y = rest[i].y
@@ -200,8 +200,8 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
         spoon.y += (y - spoon.y) * k
         spoon.dip += ((busy ? 1 : 0) - spoon.dip) * (1 - Math.exp(-dt * (busy ? 11 : 5)))
         // The hand stays above the cup, so the handle leans the other way.
-        const lean = busy ? (spoon.x - cup.x) * 0.2 : 0
-        spoon.turn += (lean - spoon.turn) * (1 - Math.exp(-dt * 9))
+        const turn = busy ? lean + (spoon.x - cup.x) * 0.2 : rest[i].turn
+        spoon.turn += (turn - spoon.turn) * (1 - Math.exp(-dt * 9))
       })
     }
 

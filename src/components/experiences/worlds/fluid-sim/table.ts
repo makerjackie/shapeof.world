@@ -40,27 +40,18 @@ const tableShader = `
   const vec2 HANDLE = vec2(0.3746, 0.9272);
   const vec2 SUN = vec2(1.334, 0.770);
 
-  vec3 drink(vec3 base, vec2 P, vec2 q, float d, sampler2D dyes, sampler2D flows, vec3 thin) {
+  // xy: how far the reflection shivers. z: how much milk is here.
+  vec3 drink(vec2 q, float d, sampler2D dyes, sampler2D flows) {
     vec2 at = 0.5 + q * ${FIELD.toFixed(2)};
-    // The window's reflection shivers where the surface moves.
-    vec2 flow = texture2D(flows, at).xy;
-    vec2 wave = clamp(flow * 0.00028, -0.05, 0.05) * (1.0 - smoothstep(0.72, 0.95, d));
-    base = texture2D(uTable, (P + wave - box.xy) / box.zw).rgb;
+    vec2 wave = clamp(texture2D(flows, at).xy * 0.00028, -0.05, 0.05) * (1.0 - smoothstep(0.72, 0.95, d));
     vec3 milk = 1.0 - exp(-texture2D(dyes, at).rgb * 2.3);
-    float amount = clamp(max(milk.r, max(milk.g, milk.b)), 0.0, 1.0) * (1.0 - smoothstep(0.985, 1.012, d));
-    vec3 lit = texture2D(uMilk, (P - box.xy) / box.zw).rgb;
-    return mix(base, lit * mix(thin, vec3(1.0, 0.985, 0.955), smoothstep(0.1, 0.95, amount)), amount);
+    return vec3(wave, clamp(max(milk.r, max(milk.g, milk.b)), 0.0, 1.0) * (1.0 - smoothstep(0.985, 1.012, d)));
   }
 
-  vec4 silver(vec2 p) {
+  vec4 sprite(vec2 p, float blur) {
     vec2 uv = (p - vec2(-1.7, -0.6)) / vec2(3.0, 3.2);
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
-    return texture2D(uSpoon, uv);
-  }
-  float outline(vec2 p) {
-    vec2 uv = (p - vec2(-1.7, -0.6)) / vec2(3.0, 3.2);
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
-    return texture2D(uSpoon, uv, 3.0).a;
+    vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+    return texture2D(uSpoon, clamp(uv, 0.0, 1.0), blur) * inside.x * inside.y;
   }
 
   vec3 spoonOver(vec3 col, vec2 P, vec4 s, vec2 cup) {
@@ -73,10 +64,10 @@ const tableShader = `
     vec2 sun = vec2(c * SUN.x + n * SUN.y, -n * SUN.x + c * SUN.y);
     float along = dot(sun, HANDLE);
     float s1 = (dot(p, HANDLE) + low * along) / (1.0 - slope * along);
-    float shade = outline(p + (low + s1 * slope) * sun);
+    float shade = sprite(p + (low + s1 * slope) * sun, 3.0).a;
     float bright = dot(col, vec3(0.3, 0.6, 0.1));
     col *= mix(vec3(1.0), vec3(0.5, 0.46, 0.46), shade * smoothstep(0.1, 0.42, bright));
-    vec4 metal = silver(p);
+    vec4 metal = sprite(p, 0.0);
     // The tip is under the surface.
     float dry = smoothstep(0.02, 0.36, dot(p, HANDLE));
     metal *= mix(1.0, mix(0.3, 1.0, dry), dip);
@@ -85,11 +76,15 @@ const tableShader = `
 
   void main () {
     vec2 P = view.xy + vUv * view.zw;
-    vec3 col = texture2D(uTable, (P - box.xy) / box.zw).rgb;
     vec2 a = P - cup0, b = P - cup1;
     float da = length(a), db = length(b);
-    if (da < 1.02) col = drink(col, P, a, da, uDye0, uFlow0, vec3(0.86, 0.60, 0.36));
-    if (db < 1.02) col = drink(col, P, b, db, uDye1, uFlow1, vec3(1.0, 0.84, 0.56));
+    vec3 here = vec3(0.0);
+    vec3 thin = vec3(0.86, 0.60, 0.36);
+    if (da < 1.02) here = drink(a, da, uDye0, uFlow0);
+    if (db < 1.02) { here = drink(b, db, uDye1, uFlow1); thin = vec3(1.0, 0.84, 0.56); }
+    vec3 col = texture2D(uTable, (P + here.xy - box.xy) / box.zw).rgb;
+    vec3 lit = texture2D(uMilk, (P - box.xy) / box.zw).rgb;
+    col = mix(col, lit * mix(thin, vec3(1.0, 0.985, 0.955), smoothstep(0.2, 1.0, here.z)), here.z);
     col = spoonOver(col, P, spoon1, cup1);
     col = spoonOver(col, P, spoon0, cup0);
     gl_FragColor = vec4(col, 1.0);

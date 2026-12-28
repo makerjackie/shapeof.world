@@ -10,8 +10,10 @@ export type Layout = {
   box: { x0: number; x1: number; y0: number; y1: number }
   coffee: Spot
   honey: Spot
-  /** Where the two spoons lie when nobody is stirring. */
-  rest: readonly [Spot, Spot]
+  /** Where the two spoons lie when nobody is stirring, and how far they are turned there. The second waits past the edge of most pages. */
+  rest: readonly [Spot & { turn: number }, Spot & { turn: number }]
+  /** How far the handle leans over to the right while stirring, clear of the words. */
+  lean: number
 }
 
 export const LAYOUTS = {
@@ -19,18 +21,20 @@ export const LAYOUTS = {
   wide: {
     box: { x0: -5.6, x1: 4.6, y0: -3.1, y1: 3.1 },
     coffee: { x: -1.5, y: 0 }, honey: { x: 1.5, y: 0 },
-    rest: [{ x: -0.28, y: 0.72 }, { x: 0.4, y: 1.06 }],
+    rest: [{ x: -0.12, y: 0.98, turn: -0.68 }, { x: 3.7, y: -0.5, turn: 0 }],
+    lean: -0.12,
   },
   /** Upright phones: honey below the coffee. */
   tall: {
     box: { x0: -2.9, x1: 2.9, y0: -4.4, y1: 5 },
     coffee: { x: -0.42, y: 1.3 }, honey: { x: 0.42, y: -1.3 },
-    rest: [{ x: 1.08, y: 1 }, { x: 1.66, y: 0.92 }],
+    rest: [{ x: 1.14, y: 1.02, turn: 0 }, { x: 2.5, y: -1, turn: 0 }],
+    lean: -0.5,
   },
 } as const satisfies Record<string, Layout>
 
-/** Look at both cups, or lean in over the coffee. */
-export type Shot = 'both' | 'coffee'
+/** Look at both cups, or lean in over the coffee. On upright phones `play` leaves room for two buttons. */
+export type Shot = 'both' | 'coffee' | 'play'
 
 /** How fast the liquid loses its speed, per second. Real honey stops sooner still. */
 export const COFFEE = 0.3
@@ -46,13 +50,13 @@ export function viewOf(width: number, height: number, shot: Shot): View {
   const w = Math.max(1, width), h = Math.max(1, height)
   const layout = w / h < 0.9 ? 'tall' : 'wide', { box, coffee, honey } = LAYOUTS[layout], low = h < 510
   const free = layout === 'tall'
-    ? { left: 8, right: w - 8, top: h * (h < 700 ? 0.3 : 0.25), bottom: h - 92 }
+    ? { left: 8, right: w - 8, top: h * ((h < 700 ? 0.3 : 0.25) + (shot === 'play' ? 0.055 : 0)), bottom: h - 92 }
     : low
       ? { left: w * 0.3, right: w - 14, top: 52, bottom: h - 46 }
-      : { left: w * (shot === 'both' ? 0.27 : 0.36), right: w - 26, top: 78, bottom: h - 112 }
+      : { left: w * (shot === 'coffee' ? 0.36 : 0.27), right: w - 26, top: 78, bottom: h - 112 }
   // Cup, rim and a little air; handles may leave the page.
   const reach = layout === 'tall' && shot === 'coffee' ? 1.24 : 1.32
-  const cups = shot === 'both' ? [coffee, honey] : [coffee]
+  const cups = shot === 'coffee' ? [coffee] : [coffee, honey]
   const x0 = Math.min(...cups.map(c => c.x)) - reach, x1 = Math.max(...cups.map(c => c.x)) + reach
   const y0 = Math.min(...cups.map(c => c.y)) - reach, y1 = Math.max(...cups.map(c => c.y)) + reach
   const cover = Math.max(w / (box.x1 - box.x0), h / (box.y1 - box.y0))
