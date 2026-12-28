@@ -19,7 +19,7 @@
 .world-note.is-inside { bottom: calc(var(--wk-rail) + max(var(--experience-freebar-height, 0px), 62px) + 14px); }
 .world-note p { margin: 0; }
 /* Worlds on paper get a paper note. The Standard Model has a dark poster and a light room, so only the note inside it is paper. */
-.experience-page:is([data-world-id='ink-landscape'], [data-world-id='periodic-table']) .world-note,
+.experience-page:is([data-world-id='ink-landscape'], [data-world-id='periodic-table'], [data-world-id='deepseek-v41-flash']) .world-note,
 .experience-page[data-world-id='standard-model'] .world-note.is-inside {
   --wk-ink: #26392f;
   --wk-soft: #3d4f45;

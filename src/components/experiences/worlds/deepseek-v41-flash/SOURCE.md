@@ -6,8 +6,33 @@
 | --- | --- | --- |
 | 公开架构 | 层数、共享关系、路由规则、参数形状推算、报告的部署策略 | [模型配置](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/config.json)、[推理配置](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/config.json)、[技术报告](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/DeepSeek_V41_Tech_Report.pdf) |
 | 真实分词或可核验数据 | 指定样句与候选的 ID、偏移、字节，图片尺寸与槽位，Engram 查表行号 | [分词器](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/tokenizer.json)、[图片预处理](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/image_processor.py)、[复验脚本](evidence/generate.py) |
-| 微型模型实算 | 浏览器中独立小模型的向量、注意力、路由、缓存、六项 logits、采样及教学算例 | [规格](mini/spec.ts)、[前向](mini/features.ts)、[记录](mini/model.ts) |
+| 教学用的小模型 | 五步纸面上的线宽、偏向、请到的专家和下一个词 | [语料与编号](reader/corpus.ts)、[训练](reader/train.mjs)、[前向](reader/index.ts)，见下一节 |
+| 微型模型实算 | 「再往里看」里独立小模型的向量、注意力、路由、缓存、六项 logits、采样及教学算例 | [规格](mini/spec.ts)、[前向](mini/features.ts)、[记录](mini/model.ts) |
 | 视觉示意 | 剖面形状、颜色、间距、光点速度、折叠视图及教学类比 | [三维图形映射](scene/README.md)、[数据提示音](sound.ts) |
+
+## 五步纸面上的小模型
+
+开场的五步只讲一件事：同一个「苹果」，看了前面的词，才知道是水果还是手机。这一页用的是为它单独训练的小模型，放在 [reader/](reader/)。「再往里看」里的两层和 40 层微型网络没有改动，也不参与这五步。
+
+**为什么另做一个。** 原来的微型网络除了读出头，其余参数是固定的随机投影。它的注意力接近平均分配，前文每个词约占 14% 到 21%。把「果篮」换成「手机」并不能让它改判，「手机里还剩一个苹果」仍偏向水果。拿它演示「换掉一个词，意思就倒过去」只能靠改数字，所以没有用。
+
+**它是什么。** 一次回头看（单头注意力），一轮专家（384 选 6，另有 1 位常驻），一次打分。向量宽 16，一共 22,336 个数，每个存成一字节。路由沿用公开配置的做法，用 sqrtsoftplus 打分，加偏置后取前 6，再按和归一。每位专家只有一条带门的通道，常驻的那位有 16 条。真模型的一位专家要大得多，这里只保留人数和请人的规则。
+
+**它学了什么。** [corpus.ts](reader/corpus.ts) 里手写的短句，没有外部文本。中文 320 句，英文 180 句。「种的、吃的、切的」后面接水果，「用的、修的、玩的」后面接手机或电脑，「买的、选的」两边各一半，所以它对「奶奶买的苹果」拿不准，这是语料里本来就有的歧义。它没见过「奶奶苹果」这样缺词的句子，拿走关键词后的结果是照算出来的。
+
+**怎样重算。** 用 Node 直接运行 `node train.mjs`，单一随机种子，约两分钟，写出 `weights.ts`。加 `--probe` 会打印页面用到的句子。训练脚本里的反向传播手写，运行时先与数值差分核对一次。[测试](reader/index.test.ts) 固定了页面依赖的几件事：换词就改判，两边都行的词保持犹豫，两句话请到的 6 位没有重复。
+
+| 句子 | 偏向 | 「苹果」看「奶奶」 | 看关键词 | 看自己 |
+| --- | --- | ---: | ---: | ---: |
+| 奶奶种的苹果 | 水果 99.6% | 15% | 43% | 42% |
+| 奶奶用的苹果 | 手机 99.4% | 2% | 94% | 5% |
+| 奶奶买的苹果 | 水果 52%，手机 47% | 20% | 25% | 55% |
+
+画面上弧线的宽度按上表的份额画，另加约 1 像素的底宽，免得太细看不见。看自己的那一份没有画线。杯子里红墨水的高度就是偏向，只在能分出一边的词里比较。这些都不是 DeepSeek-V4.1-Flash 的注意力、路由或回答。
+
+**编号。** 页面上的词都用固定快照的 `tokenizer.json` 逐个查过，「苹果」是 19416，带前导空格的 “ bank” 是 6939。“Grandma” 会被切成 50187 和 2258 两段，页面照实写了两个编号。
+
+**字体。** 标题与例句用 [Noto Serif SC](https://github.com/notofonts/noto-cjk) Black 的子集，SIL Open Font License 1.1，取自 `@fontsource/noto-serif-sc` 第 5 版。`page/heavy-zh.woff2` 和 `page/heavy-latin.woff2` 只含这一页用到的字。改标题时若出现新字，要用 `pyftsubset` 重新取子集，否则那个字会落到系统宋体。
 
 ## 参数怎样数
 
