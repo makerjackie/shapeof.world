@@ -112,7 +112,7 @@ export class Mountain {
     this.heights(); await pause(); if (this.gone) return
     const sky = new THREE.Mesh(new THREE.SphereGeometry(20000, 24, 16), this.material(glsl.skyVertex, glsl.skyFragment, { side: THREE.BackSide, depthWrite: false }))
     sky.frustumCulled = false; sky.renderOrder = 5; sky.onBeforeRender = () => {}; this.sky = sky; scene.add(sky)
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(1050, 48).rotateX(-Math.PI / 2).scale(1, 1, 1 / CENTRE.squash), this.material(glsl.cloudVertex, glsl.lakeFragment))
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(1050, 48).rotateX(-Math.PI / 2).scale(1, 1, 1 / CENTRE.squash), this.material(glsl.cloudVertex, glsl.lakeFragment, { uniforms: MIDDLE }))
     lake.position.set(CENTRE.x, LAKE, CENTRE.z); scene.add(lake)
     this.forest(); await pause(); if (this.gone) return
     this.meadow(); await pause(); if (this.gone) return
@@ -296,7 +296,7 @@ export class Mountain {
     const along = 1060, across = 34, from = -160, to = 4152, deep = -52, wide = 64, strip = new Float32Array(along * across), line = Array.from({ length: along }, (_, i) => crest(mix(from, to, i / (along - 1))))
     for (let i = 0; i < along; i++) for (let j = 0; j < across; j++) strip[i * across + j] = heightAt(line[i].x, line[i].z + deep + wide * j / (across - 1))
     for (let n = 0; n < total; n++) {
-      const u = rand() * (along - 1.001), i = Math.floor(u), p = u - i, off = rand() < .86 ? -46 * rand() ** 1.7 : 9 * rand(), v = (off - deep) / wide * (across - 1), j = Math.floor(v), q = v - j, k = i * across + j
+      const u = (rand() < .3 ? .66 + .34 * rand() : rand()) * (along - 1.001), i = Math.floor(u), p = u - i, off = rand() < .86 ? -46 * rand() ** 1.7 : 9 * rand(), v = (off - deep) / wide * (across - 1), j = Math.floor(v), q = v - j, k = i * across + j
       const y = (strip[k] * (1 - q) + strip[k + 1] * q) * (1 - p) + (strip[k + across] * (1 - q) + strip[k + across + 1] * q) * p, x = mix(line[i].x, line[i + 1].x, p), z = mix(line[i].z, line[i + 1].z, p) + off, c = Math.floor(x / 90)
       if (outlook(x, z).r < 31) continue
       let list = chunks.get(c); if (!list) chunks.set(c, list = [])

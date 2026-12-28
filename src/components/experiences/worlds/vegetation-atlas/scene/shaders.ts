@@ -144,7 +144,7 @@ export const groundFragment = /* glsl */`
     float sharp = 1. - smoothstep(.7, 2.6, px);
     if (forest * far * sharp > .004) {
       vec4 c = canopy(p, mix(5.6, 3.7, smoothstep(CONIFER - 60., LINE - 60., e))); float side = dot(c.zw, uSun.xz);
-      leaf *= mix(1., clamp(.42 + .85 * smoothstep(-.35, .85, c.x) - .95 * side, .1, 1.9), sharp) * (.8 + .4 * mix(.5, c.y, sharp));
+      leaf *= mix(1., clamp(.55 + .62 * smoothstep(-.35, .85, c.x) - .5 * side, .2, 1.7), sharp) * (.8 + .4 * mix(.5, c.y, sharp));
     }
     leaf *= .72 + .6 * patchy;
     vec3 wood = mix(floor_, leaf, far);
@@ -154,22 +154,24 @@ export const groundFragment = /* glsl */`
     heath = mix(heath, vec3(.115, .066, .036), smoothstep(.52, .66, mat) * .75);
     heath = mix(heath, vec3(.235, .215, .13), smoothstep(.55, .72, onto(vAt, w, 1. / 4.1) + rough * .4) * .6);
     heath *= 1. + 1.6 * rough + 1.6 * bits;
-    // Close to, the heath is tussocks with shade between them.
-    vec2 lump = vec2(0.); float close = (1. - smoothstep(.012, .05, px)) * (1. - forest * .6);
-    if (close > .004) { vec4 k = crowns(p * 5.2 + rough * 3.); lump = k.zw * close; heath *= mix(1., .66 + .5 * smoothstep(.8, .0, k.x) + .34 * (k.y - .5), close); }
+    // Close to, the heath is a mat of small stems with hollows in it.
+    vec2 lump = vec2(0.); float close = 1. - smoothstep(.012, .06, px);
+    if (close > .004) { vec2 q = p * 2.7 + rough * 1.5; float k = fbm(q), s = fbm(p * 11.); lump = vec2(k - fbm(q + vec2(.35, 0.)), k - fbm(q + vec2(0., .35))) * close; heath *= 1. + close * (1.7 * (k - .47) + 1.5 * (s - .47)); }
     vec3 stone = mix(vec3(.125, .115, .105), vec3(.265, .24, .20), smoothstep(.3, .66, onto(vAt, w, 1. / 34.))) * (1. + 2.2 * rough + 1.6 * bits);
     vec2 crag = vec2(0.); float gully = 0.;
     vec2 in_ = (p - uMiddle.xy) * vec2(1., uMiddle.z); float ring = length(in_), pit = 1. - smoothstep(1085., 1150., ring);
     if (pit > .01) {
       // The crater wall: dark lava, bands of ochre and rust, streaks washed down it, pale rubble at the foot.
       float a = atan(in_.y, in_.x) * 160., big = onto(vAt, w, 1. / 61.), mid = onto(vAt, w, 1. / 17.), streak = fbm(vec2(a * .8 + mid * 3., vAt.y / 190.)), wall = smoothstep(.24, .5, steep + (mid - .47) * .5);
-      vec3 lava = mix(vec3(.085, .078, .076), vec3(.225, .20, .17), smoothstep(.32, .62, mid * .7 + streak * .3));
-      lava = mix(lava, vec3(.255, .185, .11), smoothstep(.5, .64, big + (mid - .47) * .5) * .55); lava = mix(lava, vec3(.17, .088, .06), smoothstep(.54, .66, fbm(vec2(a / 30. + 7., vAt.y / 70.)) + (mid - .47) * .4) * .5);
+      float grain = mid * .42 + streak * .34 + onto(vAt, w, 1. / 5.5) * .24; vec3 lava = mix(vec3(.088, .082, .08), vec3(.215, .195, .168), smoothstep(.34, .60, grain));
+      lava = mix(lava, vec3(.255, .185, .11), smoothstep(.48, .70, big + (mid - .47) * .3) * .4); lava = mix(lava, vec3(.17, .098, .07), smoothstep(.52, .70, fbm(vec2(a / 30. + 7., vAt.y / 70.)) + (mid - .47) * .3) * .4);
       vec3 rubble = mix(vec3(.30, .275, .235), vec3(.17, .155, .135), smoothstep(.34, .64, streak * .6 + mid * .4));
       rubble = mix(rubble, vec3(.10, .115, .045), smoothstep(.5, .62, big) * .5 * (1. - smoothstep(2380., 2520., vAt.y)));
-      stone = mix(stone, mix(rubble, lava, wall) * (1. + 1.2 * rough), pit); crag = vec2(mid - .47, big - .47) * pit * mix(.7, 2.6, wall); gully = pit * smoothstep(.565, .60, fbm(vec2(a / 7.5 + 3., vAt.y / 520.)) + (mid - .47) * .16) * smoothstep(2330., 2480., vAt.y);
+      stone = mix(stone, mix(rubble, lava, wall) * (1. + 1.2 * rough), pit); crag = vec2(mid - .47, big - .47) * pit * mix(.7, 2.6, wall); gully = pit * smoothstep(.60, .635, fbm(vec2(a / 6. + 3., vAt.y / 420.)) + (mid - .47) * .2 + .05 * smoothstep(2430., 2640., vAt.y)) * smoothstep(2290., 2400., vAt.y);
     }
     float bare = smoothstep(.45, .62, steep * .95 + (patchy - .47) * .7 + (mat - .47) * .3 + smoothstep(LINE + 260., 2760., vAt.y) * .5 + pit * .34);
+    // Low on the mountain only the steepest ground is bare.
+    bare *= mix(.22, 1., max(smoothstep(LINE + 90., LINE + 380., vAt.y), smoothstep(.5, .6, steep)));
     vec3 open = mix(heath, stone, bare);
     // Last winter's snow stays in hollows until midsummer.
     float hollow = fbm(p / 105. + 9.), drift = smoothstep(2140., 2660., vAt.y - uWarm * LIFT * .9);
@@ -180,7 +182,7 @@ export const groundFragment = /* glsl */`
     float walk = length(p - uLook); snow = mix(smoothstep(-.012, .02, vBank + rough * .07 + bits * .04), snow, smoothstep(40., 80., walk));
     #endif
     vec3 colour = mix(open, wood, forest);
-    vec3 m = normalize(n + (vec3(rough, 0., bits) * 2.2 + vec3(bits, 0., rough)) * (1. - forest * far) + vec3(crag.x, 0., crag.y) - vec3(lump.x, 0., lump.y) * (1. - bare) * .3);
+    vec3 m = normalize(n + (vec3(rough, 0., bits) * 2.2 + vec3(bits, 0., rough)) * (1. - forest * far) + vec3(crag.x, 0., crag.y) + vec3(lump.x, 0., lump.y) * (1. - bare * .6) * 2.6);
     float face = max(0., dot(m, uSun)), soft = forest * far;
     vec3 sun = uSunCol * vSun * mix(face, .16 + .62 * face, soft);
     vec3 sky = uSkyCol * (.42 + .58 * max(m.y, 0.)) * mix(1., .5, forest * (1. - far));
@@ -240,14 +242,14 @@ export const cloudFragment = /* glsl */`
 
 export const lakeFragment = /* glsl */`
   varying vec3 vAt; ${air}
-  uniform vec3 uZenith;
+  uniform vec3 uZenith, uMiddle;
   void main() {
     vec3 rd = normalize(vAt - cameraPosition); vec2 p = vAt.xz; float t = length(vAt - cameraPosition);
     float w = noise(p / 7. + uTime * .5) + noise(p / 3.1 - uTime * .7), breeze = fbm(p / 260. + uTime * .01);
     vec3 n = normalize(vec3((w - 1.) * .05 * (.4 + breeze), 1., (noise(p / 5. + 9. + uTime * .4) - .5) * .07 * (.4 + breeze)));
     vec3 r = reflect(rd, n); float fresnel = .02 + .98 * pow(1. - max(0., dot(-rd, n)), 5.);
-    vec3 mirror = mix(vec3(.10, .10, .095), mix(haze(r), uZenith, 1. - exp(-max(r.y, 0.) * 3.)), smoothstep(.10, .34, r.y + (fbm(p / 300.) - .5) * .1));
-    vec3 deep = mix(vec3(.006, .045, .085), vec3(.012, .085, .11), breeze);
+    vec3 mirror = mix(vec3(.10, .10, .095), mix(haze(r), uZenith, 1. - exp(-max(r.y, 0.) * 3.)), smoothstep(.27, .50, r.y + (fbm(vec2(p.x - p.y, p.x + p.y) / vec2(90., 700.)) - .47) * .34));
+    vec3 deep = mix(vec3(.004, .034, .078), vec3(.010, .070, .105), breeze); deep = mix(deep, vec3(.05, .19, .18), smoothstep(610., 735., length((p - uMiddle.xy) * vec2(1., uMiddle.z)) + (breeze - .47) * 90.) * .8);
     vec3 colour = mix(deep * (uSkyCol * 1.05 + uSunCol * .14), mirror, clamp(fresnel * 1.5 + .05, 0., 1.)) + uSunCol * pow(max(0., dot(r, uSun)), 260.) * 1.5;
     gl_FragColor = vec4(inAir(colour, vAt), 1.);
   }`
@@ -263,16 +265,16 @@ export const lowVertex = /* glsl */`
     float patch_ = noise(aRoot.xz / 7.); r = fract(patch_ * 2.3 + r * .42);
     if (e < BROAD + 60.) kind = r < .66 ? 0. : r < .74 ? 1. : 2.;
     else if (e < CONIFER + 40.) kind = r < .4 ? 0. : r < .84 ? 6. : r < .86 ? 1. : 2.;
-    else if (e < LINE) kind = r < .3 ? 2. : r < .36 ? 1. : r < .8 ? 3. : 6.;
-    else if (aRoot.y < 2550.) kind = r < .34 ? 3. : r < .56 ? 6. : r < .7 ? 4. : r < .84 ? 2. : r < .94 ? 7. : 5.;
+    else if (e < LINE) kind = r < .16 ? 2. : r < .2 ? 1. : r < .62 ? 3. : 6.;
+    else if (aRoot.y < 2550.) kind = r < .3 ? 3. : r < .6 ? 6. : r < .8 ? 4. : r < .86 ? 2. : r < .95 ? 7. : 5.;
     else kind = r < .08 ? 3. : r < .36 ? 6. : r < .7 ? 4. : r < .76 ? 2. : r < .92 ? 7. : 5.;
-    float tall = (kind < .5 ? .8 : kind < 1.5 ? 1.35 : kind < 2.5 ? .42 : kind < 3.5 ? .62 : kind < 4.5 ? .42 : kind < 5.5 ? .36 : kind < 6.5 ? .44 : .38) * (.65 + .7 * aDice.y) * aGround.y;
+    float tall = (kind < .5 ? .8 : kind < 1.5 ? (e > CONIFER ? .8 : 1.35) : kind < 2.5 ? .3 : kind < 3.5 ? .62 : kind < 4.5 ? .42 : kind < 5.5 ? .36 : kind < 6.5 ? .44 : .38) * (.65 + .7 * aDice.y) * aGround.y;
     if (e > LINE) tall *= (1. - .25 * smoothstep(2380., 2660., e)) * step(aDice.z, 1.1 - .72 * smoothstep(2200., 2600., e)) * step(.34 - .2 * smoothstep(2650., 2690., aRoot.y), noise(aRoot.xz / 11. + 40.));
     vec3 away = aRoot - cameraPosition; float far = length(away.xz);
     tall *= smoothstep(1.2, 2.6, far) * (1. - smoothstep(60., 125., far));
     vec2 side = normalize(vec2(-away.z, away.x)); float x = position.x * tall * .85, y = position.y;
     // Mats spread wide and lie back on the slope; ferns, sedges and poppies stand.
-    float lies = step(2.5, kind) * (1. - step(4.5, kind)) + step(5.5, kind), lean = mix(.2, .72, lies), up = (y - .09) * tall * 1.18; x *= mix(1.1, 1.5, lies);
+    float lies = step(2.5, kind) * (1. - step(4.5, kind)) + step(5.5, kind), lean = mix(.2, .72, lies), up = (y - .09) * tall * 1.18; x *= mix(kind > .5 && kind < 1.5 && e > CONIFER ? 1.75 : 1.1, 1.5, lies);
     vec3 at = aRoot + vec3(side.x * x, up * cos(lean) - .02, side.y * x); at.xz += normalize(away.xz) * up * sin(lean);
     if (aRoot.y < 2600.) at.y += clamp(lie(aRoot.xz, side), -.9, .9) * x * mix(.6, 1., lies);
     at.xz += side * sin(uTime * 2.6 + aRoot.x * .6 + aRoot.z * .4) * uWind * y * y * tall * .05;

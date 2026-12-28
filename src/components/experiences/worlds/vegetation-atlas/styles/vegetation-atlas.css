@@ -14,7 +14,7 @@
 .va-world canvas:active { cursor: grabbing; }
 .va-world[data-ready] canvas { opacity: 1; }
 /* A breath of morning haze behind the header and the words. */
-.va-world::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#f4f0e0b3, #f4f0e000 104px), radial-gradient(58cqw 46cqh at 8cqw 17cqh, #f6f0dcbf, #f6f0dc70 48%, #f6f0dc00); }
+.va-world::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#f4f0e0e0, #f4f0e0a6 58px, #f4f0e000 118px), radial-gradient(58cqw 46cqh at 8cqw 17cqh, #f6f0dcbf, #f6f0dc70 48%, #f6f0dc00); }
 .va-world[data-step='foot']::after { background: linear-gradient(#f4f0e080, #f4f0e000 104px); }
 .experience-page[data-overlays-hidden='true'] .va-world::after { display: none; }
 .va-failed { position: absolute; left: 50%; top: 50%; width: min(300px, 80cqw); transform: translate(-50%, -50%); text-align: center; }

@@ -198,13 +198,13 @@ function dwarf(rand: () => number, dense: number, variant: number) {
     }
     p.limb(points, mix(.085, .13, rand()), .03, bark, 7)
     const ends: V[] = [points[11]]
-    for (let k = 0; k < 11; k++) {
-      const from = points[3 + Math.min(8, Math.floor(k * .8))], q = (DWARF.root - from[0]) / long, go = mix(.25, .95, rand()), x = from[0] - go, top = roof(q + go / long)
+    for (let k = 0; k < 10; k++) {
+      const from = points[4 + Math.min(7, Math.floor(k * .8))], q = (DWARF.root - from[0]) / long, go = mix(.45, 1.25, rand()), x = from[0] - go, top = roof(q + go / long)
       const end: V = [x, Math.max(from[1] + .12, top * mix(.6, .97, Math.sqrt(rand()))), from[2] + (rand() - .5) * 1.5]
-      p.bough(from, end, .16, .032, .009, bark, 4); ends.push(end)
+      p.bough(from, end, -mix(.05, .42, rand()) * go, .026, .006, bark, 4); ends.push(end)
     }
     // Dead wood on the side the wind comes from.
-    for (let k = 0; k < 3; k++) { const from = points[1 + k], end: V = [from[0] - mix(.1, .5, rand()), from[1] + high * mix(.16, .4, rand()), from[2] + (rand() - .5) * .5]; p.bough(from, end, .08, .02, .005, [.3, .27, .24], 3) }
+    if (rand() < .7) { const from = points[2 + Math.floor(rand() * 2)], end: V = [from[0] - mix(.45, 1, rand()), from[1] + high * mix(.1, .26, rand()), from[2] + (rand() - .5) * .5]; p.bough(from, end, -.08, .018, .004, [.3, .27, .24], 3) }
     for (const end of ends) {
       const wide = mix(.26, .5, rand()), tone = .42 + rand() * .32
       for (let m = 0; m < 105 * dense; m++) {
