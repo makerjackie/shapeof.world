@@ -13,7 +13,7 @@ export default {
   posterPosition: '54% 52%',
   question: '两杯透明的液体，白色的东西从哪儿来？',
   hook: '让白云停在水里，看看什么进了晶体，什么还留在水中。分一杯出来，试试哪种原料快用完了。',
-  payoff: '钙离子和碳酸根一比一结成固体。一方很少时，再加另一方帮助有限。还能追踪气泡里的碳、观察指示剂与稀释。粒子、颜色和时间均为示意。',
+  payoff: '钙离子和碳酸根一比一结成固体。一方很少时，再加另一方帮助有限。再看石灰水先浑后清、铁片析铜等八组反应。粒子、颜色和时间均为示意。',
   topicLabel: '溶液与化学反应',
   translations: {
     en: {
@@ -23,7 +23,7 @@ export default {
       posterSource: 'Live glass and particles · Solubility equilibria and stoichiometry',
       question: 'Two clear liquids. Where does the white stuff come from?',
       hook: 'Freeze the cloud. See what joins a crystal and what stays in solution. Split the sample to find out which ingredient runs low.',
-      payoff: 'Calcium and carbonate join a solid one to one. When one runs low, adding more of the other makes little difference. Trace carbon in a bubble and try dilution with an indicator. Particles, colors and timing are illustrative.',
+      payoff: 'Calcium and carbonate join a solid one to one. When one runs low, adding more of the other makes little difference. Explore eight more reactions, from clearing limewater to copper forming on iron. Particles, colors and timing are illustrative.',
       topicLabel: 'Solutions and reactions',
     },
   },
@@ -65,6 +65,26 @@ export default {
       label: 'Merck · 甲基红变色范围',
       labelEn: 'Merck · Methyl red transition interval',
       url: 'https://www.sigmaaldrich.com/US/en/product/mm/106076',
+    },
+    {
+      label: '普渡大学 · 石灰水的两段变化',
+      labelEn: 'Purdue University · Limewater and excess carbon dioxide',
+      url: 'https://chemed.chem.purdue.edu/genchem/demosheets/18.2.html',
+    },
+    {
+      label: '印第安纳大学 · 铁表面析铜',
+      labelEn: 'Indiana University · Copper plating on iron',
+      url: 'https://www.chem.indiana.edu/faculty-research/faculty-resources/chemistry-demos/demo/copper-plating-a-nail/',
+    },
+    {
+      label: '威斯康星大学麦迪逊分校 · 氢氧化铜沉淀',
+      labelEn: 'University of Wisconsin–Madison · Copper hydroxide precipitation',
+      url: 'https://www2.chem.wisc.edu/deptfiles/genchem/lab/cca/MVHTM/CUSO/CUSONAOH.HTM',
+    },
+    {
+      label: '哈佛大学 · 氯化银沉淀',
+      labelEn: 'Harvard University · Silver chloride precipitation',
+      url: 'https://sciencedemonstrations.fas.harvard.edu/presentations/precipitation-silver-chloride',
     },
   ],
   provenance: { origin: 'ai-prototype', initialModel: 'gpt-6-astra' },

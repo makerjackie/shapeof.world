@@ -6,7 +6,7 @@ import { CAPACITY_ML, FEED_MOLAR, type Experiment, type Reagent } from './model'
 import { atStep, chapter, example, featured, focusOf, freshLens, hasShown, type Place, type Stop } from './tour'
 import type { SoundEvent, Track } from './frame'
 
-export type Panel = 'bench' | 'compare' | 'facts' | 'particle' | null
+export type Panel = 'bench' | 'compare' | 'facts' | 'particle' | 'reactions' | null
 export type Message = Refusal | 'undone' | 'reset' | 'stirred' | 'clear' | 'paused' | 'saved' | 'divided' | 'changed'
 export interface Setup extends Place {
   paused: boolean

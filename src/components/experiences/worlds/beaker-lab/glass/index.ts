@@ -4,6 +4,7 @@ import { bubbles } from './bubbles'
 import { type Pen, Layer, mix, view } from './draw'
 import { dye, liquid } from './liquid'
 import { pipette } from './pipette'
+import { gasTube, substrate } from './materials'
 import { snow } from './snow'
 import { Vessel } from './vessel'
 import { Volume } from './volume'
@@ -43,10 +44,12 @@ export function createGlass() {
       contact(ctx, v, color.tone)
       vessel.draw(ctx, v, false, frame.dpr)
       liquid(ctx, v, color, () => {
-        snow(ctx, v, volume)
+        if (cup.reaction) substrate(ctx, v)
+        if (cup.reaction?.id !== 'plate') snow(ctx, v, volume)
         bubbles(ctx, v, sprite)
       })
-      pipette(ctx, v, frame.width)
+      if (cup.reaction?.id === 'lime') gasTube(ctx, v, false)
+      else pipette(ctx, v, frame.width)
       vessel.draw(ctx, v, true, frame.dpr)
       ctx.restore()
     }

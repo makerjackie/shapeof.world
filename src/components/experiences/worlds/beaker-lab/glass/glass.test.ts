@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CupFrame, Impact } from '../frame'
 import { createSound } from './sound'
+import { reaction, type ReactionId } from '../chemistry/atlas'
+import { coating, pigment, sourceSite, stoneScale } from './materials'
 import { cloudFocus, distribution } from './snow'
 import { dye } from './liquid'
 import type { Pen, View } from './draw'
@@ -22,6 +24,64 @@ function sample(values: Partial<CupFrame> = {}): CupFrame {
     acetic: 0, acetate: 0, impacts: [impact()], stir: 0, stirAge: Infinity, ...values,
   }
 }
+
+describe('additional material presets', () => {
+  function frame(id: ReactionId, doses: number, age = 1) {
+    const r = reaction(id, doses)
+    const impacts = Array.from({ length: doses }, (_, i) => {
+      const before = reaction(id, i), after = reaction(id, i + 1)
+      return impact({ id: i + 1, age: age + .4 * (doses - i - 1), solid: after.solid - before.solid,
+        gas: after.gas - before.gas, before: before.color, after: after.color })
+    })
+    return sample({ reaction: r, impacts, solid: r.solid, color: r.color, ph: r.ph })
+  }
+  it('keeps metal on the strip and grows its coverage with the supplied solid', () => {
+    const first = frame('plate', 1)
+    expect(coating(frame('plate', 1, 0))).toBe(0)
+    expect(coating(first)).toBeCloseTo(1 / 8)
+    expect(coating(frame('plate', 4))).toBeCloseTo(.5)
+    expect(coating(frame('plate', 8))).toBeCloseTo(1)
+    expect(coating(frame('plate', 16))).toBeCloseTo(1)
+    expect(coating(frame('copper', 6))).toBe(0)
+    expect(cloudFocus(first).y).toBeCloseTo(first.bottom - .283 * first.width)
+  })
+  it('shrinks limestone by remaining volume, keeping the catalyst present', () => {
+    expect(stoneScale(frame('chalk', 0))).toBe(1)
+    expect(stoneScale(frame('chalk', 8)) ** 3).toBeCloseTo(.5)
+    expect(stoneScale(frame('chalk', 16))).toBe(0)
+    expect(stoneScale(frame('oxygen', 24))).toBe(1)
+    for (const id of ['chalk', 'oxygen'] as const) {
+      const cup = frame(id, 2)
+      const at = sourceSite(cup, 42)
+      expect(Math.abs(at.x)).toBeLessThan(420)
+      expect(at.y).toBeLessThan(-85)
+      expect(at.y).toBeGreaterThan(-300)
+    }
+  })
+  it('starts limewater haze at the inlet and removes it after the second stage', () => {
+    const first = frame('lime', 1, 0)
+    const plume = distribution(first, 569).plumes[0]
+    expect(plume.fall).toBe(569 - 102)
+    expect(plume.x).toBeCloseTo(sourceSite(first, 0).x)
+    for (const n of [4, 8, 12, 16, 24]) {
+      const cup = frame('lime', n)
+      const { plumes, bed, haze } = distribution(cup, 569)
+      expect(bed + haze + plumes.reduce((sum, x) => sum + x.power * .0283, 0)).toBeCloseTo(cup.solid, 8)
+      if (n >= 16) expect([plumes.length, bed, haze]).toEqual([0, 0, 0])
+    }
+  })
+  it('distinguishes aqueous indicator changes from the three precipitate colours', () => {
+    const water = frame('neutral', 8)
+    expect(pigment(water)).toBeUndefined()
+    expect(dye(water).patches[0].color).toBe(water.color)
+    const blue = pigment(frame('copper', 6))!.bright
+    const brown = pigment(frame('iron', 6))!.bright
+    const white = pigment(frame('silver', 6))!.bright
+    expect(blue[2] - blue[0]).toBeGreaterThan(150)
+    expect(brown[0] - brown[2]).toBeGreaterThan(150)
+    expect(Math.min(...white)).toBeGreaterThan(220)
+  })
+})
 
 describe('optical state', () => {
   it('allocates only the solid in this snapshot, even after dilution, split or resuspension', () => {

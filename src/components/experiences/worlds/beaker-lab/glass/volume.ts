@@ -1,5 +1,6 @@
 import { type Pen, type View, clamp, mix, noise, oval, smooth, tau } from './draw'
 import { plumeCenter, type Plume } from './snow'
+import { pigment } from './materials'
 
 /**
  * A projected 3D vortex ring. Tracers curl radially and descend with the plume.
@@ -100,6 +101,8 @@ class Density {
   light(v: View, tile: Float32Array) {
     const { k, w, h, d, pixels } = this
     const buffer = pixels.data
+    const color = pigment(v.cup)
+    const densityGain = color?.gain ?? (v.cup.reaction?.id === 'lime' ? 2 : 1)
     const pad = Math.ceil(54 * k)
     const left = Math.max(0, this.x0 - pad), right = Math.min(w, this.x1 + pad)
     const top = Math.max(0, this.y0 - pad), bottom = Math.min(h, this.y1 + pad)
@@ -134,10 +137,17 @@ class Density {
         const shadow = Math.log1p(.19 * depth + .31 * d[Math.max(idx - 4 * w - 3, 0)])
         const light = clamp(1.02 + .46 * roll + .15 * a + .19 * facing - .16 * shadow, .34, 1)
         const grain = v.low ? 0 : warp(tile, u * 2.64 + 11, q * 2.26 + 19)
-        const opacity = 1 - Math.exp(-depth * (1 + .21 * a + .24 * grain))
-        buffer[off] = 81 + 174 * light + 14 * grain
-        buffer[off + 1] = 139 + 116 * light + 7 * grain
-        buffer[off + 2] = 185 + 70 * light
+        const opacity = 1 - Math.exp(-depth * densityGain * (1 + .21 * a + .24 * grain))
+        if (color) {
+          const f = clamp(light * .99 + grain * .13 - .085 * shadow)
+          buffer[off] = mix(color.dark[0], color.bright[0], f)
+          buffer[off + 1] = mix(color.dark[1], color.bright[1], f)
+          buffer[off + 2] = mix(color.dark[2], color.bright[2], f)
+        } else {
+          buffer[off] = 81 + 174 * light + 14 * grain
+          buffer[off + 1] = 139 + 116 * light + 7 * grain
+          buffer[off + 2] = 185 + 70 * light
+        }
         buffer[off + 3] = opacity * 252
       }
     }
@@ -153,6 +163,7 @@ class Density {
     if (!old || old.t !== v.t || v.low !== old.low || v.quiet !== old.quiet || v.y !== old.y) return false
     const a = old.cup, b = v.cup
     return a.seed === b.seed && a.stir === b.stir && a.solid === b.solid &&
+      a.reaction?.id === b.reaction?.id &&
       a.impacts.length === b.impacts.length && a.impacts.every((e, i) => {
         const f = b.impacts[i]
         return e.id === f.id && e.age === f.age && e.solid === f.solid && e.x === f.x
@@ -257,7 +268,7 @@ function ring(field: Density, v: View, cloud: Plume) {
         const u = mix(start, 1, q)
         const lace = .52 + depth * .42 + .19 * Math.sin(twist + u * 13.6)
         const reach = side * r * u * (1.2 - jet * .35) * lace
-        const sy = fall * u + r * u * (.17 * Math.cos(u * 6 + twist) - .21)
+        const sy = mix(cloud.origin ?? 0, fall, u) + r * u * (.17 * Math.cos(u * 6 + twist) - .21)
         const sx = mix(cloud.e.x * 1000, offset, u) + reach * (.54 + .66 * Math.sin(twist + u * 4.8))
           + amp * 80 * u * Math.sin(v.t * 5 + sy * .014)
         const fade = smooth(0, .21, q) * (1 - smooth(.77, 1, q))
@@ -269,7 +280,8 @@ function ring(field: Density, v: View, cloud: Plume) {
 
 function flakes(p: Pen, v: View, cloud: Plume) {
   const { seed, t, fall, width, power } = cloud
-  const strength = smooth(.22, 1.9, t) * clamp(Math.sqrt(power))
+  const color = pigment(v.cup)
+  const strength = smooth(.22, 1.9, t) * clamp(Math.sqrt(power * (color?.gain ?? 1)))
   if (strength < .014) return
   p.save()
   for (let i = 0; i < (v.low ? 29 : 78); i++) {
@@ -280,9 +292,13 @@ function flakes(p: Pen, v: View, cloud: Plume) {
     const phase = tau * noise(k) + .28 * t
     const x = cloud.x + r * Math.cos(phase) + Math.sin(t * 1.33 + z * tau) * width * .16
     const y = v.y + fall + (Math.sin(phase) * .72 - .28) * r + z * t * 33
-    const size = .74 + z * z * 2.84
+    const size = (.74 + z * z * 2.84) * (color?.fleck ?? 1)
     p.globalAlpha = strength * (.22 + .71 * z)
-    oval(p, x, y, size, size * .88, '#ffffff')
+    oval(p, x, y, size, size * .88, color?.edge ?? '#ffffff')
+    if (color && !v.low && z > .56) {
+      oval(p, x + size * .79, y + size * .56, size * .87, size * .64, color.body)
+      oval(p, x - size * .23, y - size * .86, size * .58, size * .55, color.edge)
+    }
   }
   p.restore()
 }

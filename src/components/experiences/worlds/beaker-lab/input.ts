@@ -2,13 +2,14 @@ import { setGuideAutoplay } from '~/components/experiences/GuideTour'
 import { hitMicro } from './micro'
 import { aimAt, hitCup, hitDropper, localPoint } from './layout'
 import type { LabFrame, Point } from './frame'
+import type { Reactor } from './atlas-runner'
 import type { Runner } from './runner'
 
 type Hand = { id: number; from: Point; started: number; tip: number; kind: 'drop' | 'cup' | 'lens'; moved: boolean; held: boolean }
 
 /** The glass and microscope have no independent listeners. All gestures go through
  * this mapping, including touch capture, cancellation and lost focus. */
-export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => LabFrame, redraw: () => void) {
+export function attachInput(canvas: HTMLCanvasElement, r: Runner | Reactor, get: () => LabFrame, redraw: () => void) {
   let hand: Hand | null = null
   let hold = 0
   const local = (e: PointerEvent) => localPoint(e.clientX, e.clientY, canvas.getBoundingClientRect(), get())
@@ -50,10 +51,10 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
     }
   }
   const move = (e: PointerEvent) => {
-    if (!e.isPrimary) return
+    if (!e.isPrimary || (!hand && e.target !== canvas)) return
     const p = local(e), f = get()
     if (!hand) {
-      const link = r.state.lens.open ? !!hitMicro(f, p.x, p.y) :
+      const link = r.state.lens.open ? 'reactionId' in r || !!hitMicro(f, p.x, p.y) :
         f.cups.some(c => hitCup(c, p)) || hitDropper(f.active, p)
       canvas.style.cursor = link ? 'pointer' : 'default'
       return
@@ -83,11 +84,16 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
     if (h.kind === 'drop') {
       if (!h.held && p.x >= 0 && p.x <= f.width && p.y >= 0 && p.y <= f.height) r.drop()
     } else if (!h.moved && h.kind === 'lens') {
-      const track = hitMicro(f, p.x, p.y)
-      if (track) r.follow(track)
+      const track = 'reactionId' in r ? null : hitMicro(f, p.x, p.y)
+      if (track && !('reactionId' in r)) r.follow(track)
       else if (r.panel) r.toggle(null)
       else r.playFilm()
     } else if (!h.moved && h.kind === 'cup') {
+      if ('reactionId' in r) {
+        if (r.doses) r.zoom(true)
+        else if (!r.frozen) r.drop()
+        return
+      }
       const v = r.bench[r.state.cup]!
       if (!v.changes.length && !r.frozen && r.bench.mode === 'snow') r.drop()
       else r.zoom(true)
@@ -118,10 +124,12 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner, get: () => Lab
   const abort = new AbortController(), opts = { signal: abort.signal }
   const surface = canvas.parentElement ?? canvas
   surface.addEventListener('pointerdown', down, opts)
-  canvas.addEventListener('pointermove', move, opts)
-  canvas.addEventListener('pointerup', up, opts)
+  // WebKit can acknowledge capture on the canvas and still deliver the
+  // touch release to the original Pin. Listen on their common ancestor.
+  surface.addEventListener('pointermove', move, opts)
+  surface.addEventListener('pointerup', up, opts)
   canvas.addEventListener('lostpointercapture', clear, opts)
-  canvas.addEventListener('pointercancel', clear, opts)
+  surface.addEventListener('pointercancel', clear, opts)
   canvas.addEventListener('contextmenu', context, opts)
   // The shell handles unclaimed Escape on window. Claim it here only for
   // an open local card or microscope, without trapping browser navigation.

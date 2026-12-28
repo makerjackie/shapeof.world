@@ -8,9 +8,11 @@ import { createMicro } from './micro'
 import { attachInput } from './input'
 import { frameBudget, frameFor, upright, type Viewport } from './layout'
 import type { LabFrame, Quality } from './frame'
+import type { Reactor } from './atlas-runner'
+import { drawReaction } from './micro/atlas'
 import type { Runner } from './runner'
 
-type Props = { lab: Runner; label: string; locale: 'zh' | 'en'; onSize: (next: Viewport) => void; onUpdate: () => void }
+type Props = { lab: Runner | Reactor; label: string; locale: 'zh' | 'en'; onSize: (next: Viewport) => void; onUpdate: () => void }
 
 function initialQuality(): Quality {
   const url = new URLSearchParams(location.search)
@@ -86,13 +88,13 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
       let titleBottom = anchor('.wk-title','bottom')
       // The frozen reference has a shorter caption. Reuse the same camera
       // on both sides of the switch, including after opening a fact sheet.
-      const key = lab.bench.B && upright(width, height)
+      const key = !('reactionId' in lab) && lab.bench.B && upright(width, height)
         ? [width, height, latest.current.locale, lab.bench.mode, lab.state.focus, lab.bench.comparison].join('/') : ''
       if (pairKey !== key) { pairKey = key; pairTitle = 0 }
       if (key && !cardTop && !clean && !lab.state.lens.open && titleBottom) {
         if (!pairTitle && lab.frozen) {
           // A direct link may open on B, before A has ever been measured.
-          const focus = lab.state.focus
+          const focus = 'reactionId' in lab ? null : lab.state.focus
           pairTitle = !focus ? 0 : height <= 710 ? 248 :
             focus === 'dilute' ? 345 : focus === 'balance' ? 309 : 319
         }
@@ -115,11 +117,28 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
         quality = 'low'
         resize()
       }
-      frame = frameFor(lab, size)
+      frame = 'reactionId' in lab ? lab.frame(size) : frameFor(lab, size)
       ctx!.setTransform(size.dpr, 0, 0, size.dpr, 0, 0)
       const t = performance.now()
       if (frame.lens.zoom < .92) glass.draw(ctx!, frame)
-      if (frame.lens.zoom > 0) micro.draw(ctx!, frame)
+      if (frame.lens.zoom > 0) {
+        if (frame.active.reaction) {
+          const { center, radius, zoom } = frame.lens
+          const bg = ctx!.createRadialGradient(center.x, center.y, 0, center.x, center.y, radius * 1.8)
+          bg.addColorStop(0, '#123e56')
+          bg.addColorStop(.53, '#09243b')
+          bg.addColorStop(1, '#020813')
+          ctx!.save()
+          ctx!.globalAlpha = Math.min(1, zoom / .9)
+          ctx!.fillStyle = bg
+          ctx!.fillRect(0, 0, frame.width, frame.height)
+          ctx!.translate(center.x, center.y)
+          ctx!.scale(.64 + zoom * .36, .64 + zoom * .36)
+          ctx!.translate(-center.x, -center.y)
+          drawReaction(ctx!, frame)
+          ctx!.restore()
+        } else micro.draw(ctx!, frame)
+      }
       if (quality === 'high' && activeTime) lighter = budget.sample(activeTime, performance.now() - t)
     }
     function loop(now: number) {

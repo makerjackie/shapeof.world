@@ -79,3 +79,18 @@ node "$W/tests/serve-review.mjs" "$QA_OUT/app" "$until_iso"
 中文用 `/zh/beaker-lab?qa=1&ghost=0`，英文用 `/beaker-lab?qa=1&ghost=0`。实际项目路由与翻译集成仍需在开发服务复测。
 
 资源回收专项另建一次性目录，用 `QA_RESOURCE_TEST=1 node "$W/tests/review.mjs" "$QA_OUT/resource-test"` 构建。只给该测试目录启动回环服务，执行 `QA_OUT="$QA_OUT/soak" node "$W/tests/soak.mjs" 36`。该开关只为反复卸载与重挂 React 树，试玩包默认不带。
+
+## 八组常见反应
+
+首页选「常见反应」，或在「自由加料」底部打开。选择石灰水，按底部主按钮到第 8 份，点天平留样，再按主按钮到第 16 份。宽屏左杯为 A、右杯为冻结的 B，窄屏点杯下的标签切换。退一步应在 A 杯重新看到 0.010 mmol 固体。点工具栏的左箭头返回主线，主线之前的加料仍在。
+
+- 用「方程与计量」切换净离子式与完整方程式。过氧化氢仅有分解式。实线显示已加部分，虚线预测后续，橙环为同起始量的另一杯。这里的滑杆会真实重建当前样品，清除之前的搅拌，B 不变。主线白云的滑杆则只读取历史。
+- 直接打开 `?qa=1&ghost=0&s=rx:lime,n:16,age:1.4,b:8,bage:1.2,hold:1` 看第 16 份与第 8 份。反应 ID 为 lime、copper、iron、silver、neutral、plate、chalk、oxygen。分享仅传此反应、份数、起始档、镜头、观察选项和落点及间隔的近似值。未完成的滴加、搅拌与其他实验不会随链接传递。
+- 默认检查使用 Chrome 真实浏览器。WebKit 的触摸、尺寸、低档和减少动态是模拟条件。工作机队列中启动独立复验服务后，分别运行下列命令。先设置 QA_BASE、QA_OUT、W，和前文相同。
+
+```sh
+QA_OUT="$QA_OUT/rx" QA_BROWSER=chrome node "$W/tests/reactions.mjs" desk touch tour small
+QA_OUT="$QA_OUT/apple" QA_BROWSER=webkit node "$W/tests/reactions.mjs" touch tour small
+```
+
+`reaction-gallery.mjs` 为限时预览生成可点进实验的八组同机位样品页。它只接受在仓库外用 `review.mjs` 新建的审核目录。运行时指定同一已在本机启动的审核服务。生成后重启审核服务以重新读取清单。主程序不加载任何测试画面。

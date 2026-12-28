@@ -1,4 +1,5 @@
 /** Renderer boundary. All positions in CSS px. Time is in seconds. Amounts are in mmol. */
+import type { Reaction } from './chemistry/atlas'
 import type { Experiment, Reagent } from './model'
 export type { Experiment, Reagent }
 export type Point = { x: number; y: number }
@@ -16,6 +17,7 @@ export interface Impact {
   after: string | null
 }
 export interface CupFrame {
+  reaction?: Reaction // Additional virtual demonstrations use their own material balance.
   id: 'A' | 'B'
   active: boolean // only the active cup has the dropper
   frozen: boolean // a reference snapshot has its own time

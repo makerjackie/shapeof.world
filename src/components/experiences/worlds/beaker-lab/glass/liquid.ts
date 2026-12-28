@@ -1,4 +1,5 @@
 import type { CupFrame, Impact } from '../frame'
+import { coating } from './materials'
 import { type Pen, type View, across, clamp, down, glow, mix, oval, rect, smooth, stroke, tau } from './draw'
 
 /** Colour always comes from the indicator model. Only the spatial progression is illustrated. */
@@ -18,12 +19,22 @@ export function dye(cup: CupFrame) {
   for (let i = impacts.length - 1; i >= 0; i--) {
     const e = impacts[i]
     if (e.age > 2.3) break
-    if (!e.before || !e.after || e.before === e.after) continue
+    if (!e.after || e.before === e.after || (!e.before && cup.reaction?.id !== 'plate')) continue
     const f = clamp((e.age + .85 * Math.min(e.age, .6) * cup.stir) / 2.3)
-    tone = blend(e.before, tone, smooth(.24, 1, f))
+    if (e.before) tone = blend(e.before, tone, smooth(.24, 1, f))
     patches.unshift({ x: e.x * 1000, color: e.after, f })
   }
   return { tone, patches }
+}
+
+// The dissolved ions tint transmitted light much more weakly than an indicator.
+function tint(cup: CupFrame) {
+  const r = cup.reaction
+  if (r?.id === 'plate') return .44 * Math.sqrt(coating(cup))
+  if (r?.id === 'copper' || r?.id === 'iron') {
+    return clamp(r.left / (.01 * r.stock)) * (r.id === 'iron' ? .58 : .54)
+  }
+  return 1
 }
 
 function body(p: Pen, v: View, tone: string | null, patches: ReturnType<typeof dye>['patches']) {
@@ -52,6 +63,7 @@ function body(p: Pen, v: View, tone: string | null, patches: ReturnType<typeof d
     // Coloured transmission, followed by the light scattered into the camera.
     // Keep the background visible even for the yellow end of the indicator.
     p.save()
+    if (cup.reaction) p.globalAlpha = tint(cup)
     p.globalCompositeOperation = 'multiply'
     fill(tone + 'dc')
     p.globalCompositeOperation = 'screen'
@@ -74,7 +86,7 @@ function body(p: Pen, v: View, tone: string | null, patches: ReturnType<typeof d
       const fall = y + spread * (height * .43)
       const dx = (Math.sin(t * 4.8) * 42 + cup.stir * 160 * Math.sin(t * 8)) * spread
       p.save()
-      p.globalAlpha = .8 * (1 - smooth(.47, 1, f))
+      p.globalAlpha = (cup.reaction && cup.reaction.id !== 'neutral' ? .22 : .8) * (1 - smooth(.47, 1, f))
       glow(p, x + dx, fall, r, r * 1.51, color + 'ec', .68)
       glow(p, x - r * .31 + dx, fall + r * .22, r * .47, r * .51, color + 'ba')
       glow(p, x + r * .29, fall - r * .16, r * .38, r * .62, color + 'cc', .61, -.36)
@@ -103,6 +115,7 @@ function body(p: Pen, v: View, tone: string | null, patches: ReturnType<typeof d
     p.restore()
   }
   // Clear drops still refract the light locally, without producing white particles.
+  if (cup.reaction?.id === 'lime') return
   for (const e of cup.impacts) {
     if (e.age > 1.54 || e.solid > 1e-5 || e.gas > 1e-5) continue
     const q = e.age / 1.54
@@ -132,7 +145,7 @@ function surface(v: View) {
   const radius = 471
   const n = low ? 28 : 66
   const ry = Math.min(86, -y * .49)
-  const waves = cup.impacts.filter(e => e.age < 1.45)
+  const waves = cup.reaction?.id === 'lime' ? [] : cup.impacts.filter(e => e.age < 1.45)
   const spin = quiet ? 0 : cup.stir
   function at(x: number, z: number) {
     const r2 = (x * x + z * z) / (radius * radius)
@@ -232,6 +245,7 @@ function meniscus(p: Pen, v: View, s: ReturnType<typeof surface>, color: string 
   ]))
   if (color) {
     p.save()
+    if (v.cup.reaction) p.globalAlpha = tint(v.cup)
     p.globalCompositeOperation = 'multiply'
     rect(p, -486, y - ry - 26, 972, ry * 2 + 52, color + '8d')
     p.restore()

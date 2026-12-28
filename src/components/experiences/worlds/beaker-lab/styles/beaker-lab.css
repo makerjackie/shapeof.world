@@ -299,3 +299,84 @@
   .bl-lab .wk-title .wk-action { min-height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { .bl-lab * { animation: none !important; } }
+
+/* Eight optional experiments share the stage, instruments and chapter bar. */
+.bl-lab[data-open] .wk-title .wk-actions, .bl-atlas .wk-title .wk-actions { max-width: 100%; gap: 5px 8px; }
+.bl-lab .bl-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.bl-lab .bl-choice-rx {
+  display: flex; justify-content: flex-start; align-items: center; gap: 9px; padding: 11px 8px;
+  border-radius: 12px; border: 1px solid #bddfe51c; background: linear-gradient(110deg,#d4f9ff0e,transparent);
+  color: #e5f1f7; text-align: left; font-size: 14px; font-weight: 540; line-height: 1.3;
+  -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.bl-lab .bl-choice-rx:is(:hover,:focus-visible,[aria-pressed=true]) {
+  border-color: var(--bl-tint); background-color: #d9f6ff0f;
+}
+.bl-lab .bl-choice-rx i {
+  position: relative; flex: 0 0 12px; width: 12px; height: 31px; border: 1px solid #d2ffff85;
+  border-radius: 1px 1px 9px 9px; transform: rotate(9deg);
+  background: linear-gradient(90deg,#07162053,#ffffff6e 23%,transparent 46%, #0b233827 82%,#fafdf990),
+    linear-gradient(transparent 44%,#eefefe 46%,var(--bl-tint) 51%); box-shadow: 0 6px 12px #00132150;
+}
+.bl-lab .bl-choice-rx i::before {
+  content: ''; position: absolute; left: -3px; right: -3px; height: 3px; top: -2px;
+  border-radius: 4px; border: 1px solid #d9f3fab3; background: #314f5a;
+}
+.bl-lab .bl-choice-rx small { display: block; margin-top: 5px; font-size: 11.5px; line-height: 1.25; color: #aac7d5; white-space: nowrap; }
+.bl-lab[data-panel=reactions] .wk-card { width: min(400px,39cqw); }
+.bl-lab .bl-dose { display: flex; flex-wrap: wrap; align-items: center; color: #c6e3f1; gap: 9px; font-size: 15px; margin-top: 15px; }
+.bl-lab .bl-dose span { color: var(--bl-ice); font-size: 13px; padding-left: 10px; border-left: 1px solid #c7e7f14d; }
+.bl-lab .bl-plot { display: grid; gap: 4px; }
+.bl-lab .bl-plot svg { display: block; width: 100%; }
+.bl-lab .bl-plot .wk-slider { width: 100%; }
+.bl-lab .bl-reaction-equation { display: grid; gap: 5px; font-size: 15px; line-height: 1.55; color: #a8bfce; }
+.bl-lab .bl-reaction-equation [data-current=true] { color: var(--bl-ice); }
+.bl-atlas .wk-card .wk-tabs button { padding-inline: clamp(6px,.66cqw,11px); font-size: 12px; }
+.bl-atlas .bl-sample { display: inline-flex; white-space: nowrap; align-items: center; gap: 6px; }
+.bl-atlas .bl-sample svg { color: var(--bl-ice); opacity: .86; }
+.bl-atlas .wk-card details { color: var(--bl-silver); }
+.bl-atlas .wk-card summary { cursor: pointer; color: var(--bl-ice); margin-bottom: 5px; }
+.bl-atlas .wk-card .wk-card-body { gap: 10px; }
+.bl-atlas .bl-swap .wk-tabs button { font-size: 12px; padding-inline: 8px; }
+@container (max-width: 980px) {
+  .bl-lab .bl-choice-rx { gap: 6px; font-size: 13px; padding: 10px 7px; }
+  .bl-lab .bl-choice-rx small { font-size: 11px; }
+  .bl-lab .bl-dose { margin-top: 8px; font-size: 13px; }
+  .bl-atlas .wk-title .wk-actions { margin-top: 10px; }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .bl-lab[data-panel=reactions] .wk-card { width: auto; max-height: min(56cqh,100cqh - var(--wk-top) - 185px); }
+  .bl-lab .bl-choice-rx { min-height: 56px; }
+  .bl-atlas .wk-title .wk-actions, .bl-lab[data-open] .wk-title .wk-actions { max-width: 88cqw; }
+  .bl-atlas .bl-dose { gap: 8px; }
+  .bl-atlas .bl-dose span { font-size: 12px; }
+  .bl-atlas .bl-swap .wk-tabs button { padding-inline: 5px; font-size: clamp(10px,3cqw,12px); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .bl-lab[data-panel=reactions] .wk-card { width: min(365px,44cqw); max-height: calc(100cqh - var(--wk-top) - 57px); }
+  .bl-lab .bl-choice-rx { padding: 6px; font-size: 12px; min-height: 46px; }
+  .bl-lab .bl-choice-rx small { margin-top: 2px; font-size: 10.5px; }
+  .bl-atlas .bl-dose { font-size: 12px; margin-top: 6px; }
+  .bl-lab[data-open] .wk-title .wk-actions,.bl-atlas .wk-title .wk-actions { gap: 3px; max-width: 45cqw; }
+  .bl-atlas .wk-title .wk-action, .bl-lab[data-open] .wk-title .wk-action { padding-inline: 7px; font-size: 12px; }
+}
+@container (max-width: 355px) or ((max-height: 510px) and (max-width: 685px)) {
+  .bl-lab .bl-choice-rx i { display: none; }
+  .bl-lab .bl-choice-rx { border-left: 2px solid var(--bl-tint); }
+  .bl-atlas .wk-title .wk-action svg,.bl-lab[data-open] .wk-title .wk-action:last-child svg { display: none; }
+}
+.bl-atlas .bl-mini {
+  position: absolute; left: 0; top: calc(100% + 22px); display: block; width: min(270px,100%);
+  cursor: pointer; pointer-events: auto;
+  color: var(--bl-silver); font-size: 13px; text-align: left;
+}
+.bl-atlas .bl-mini .bl-field b { color: var(--bl-ice); font-weight: 540; }
+.bl-atlas .bl-mini:hover .bl-field { color: white; }
+.bl-atlas .wk-title button.bl-mini svg { display: block; width: 100%; height: auto; aspect-ratio: 286/97; }
+.bl-atlas .bl-mini:active { transform: scale(.995); }
+.bl-lab .bl-choice-rx span { min-width: 0; overflow-wrap: anywhere; }
+@container (max-height: 380px) and (orientation: landscape) {
+  .bl-lab .bl-choice-rx { font-size: 11px; }
+  .bl-atlas .wk-card .bl-reaction-equation { font-size: 12px; }
+  .bl-atlas .wk-card h3 { font-size: 13px; }
+}

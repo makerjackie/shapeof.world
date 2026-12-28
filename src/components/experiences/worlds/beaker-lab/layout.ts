@@ -45,7 +45,7 @@ export function upright(w: number, h: number) {
 }
 export function canPair(w: number, h: number) { return w >= 980 && h > 530 && w / h > 1.04 }
 
-function placement(view: Viewport, pair: boolean, id: CupId) {
+export function placement(view: Viewport, pair: boolean, id: CupId) {
   const { width: w, height: h, clean } = view
   const tall = upright(w, h), small = h <= 510 && !tall
   const sheet = !clean && tall && view.cardTop
@@ -102,19 +102,22 @@ function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame 
 }
 
 export function frameFor(r: Runner, view: Viewport): LabFrame {
-  const { width: w, height: h, clean } = view
-  const tall = upright(w, h), small = !tall && h <= 510
+  const { width: w, height: h } = view
   const paired = !!r.bench.B && canPair(w, h)
   const cups = (paired ? ['A', 'B'] as const : [r.state.cup]).map(id => frameOf(r, view, id, paired))
   const active = cups.find(c => c.id === r.state.cup) ?? cups[0]
-  const { lens } = r.state
+  return { ...view, reduced: r.reduced, paused: r.state.paused, cups, active, lens: lensGeometry(view, r.state.lens) }
+}
+
+export function lensGeometry(view: Viewport, lens: Runner['state']['lens']) {
+  const { width: w, height: h, clean } = view
+  const tall = upright(w, h), small = !tall && h <= 510
   const y1 = clean ? .045 * h : tall ? view.cardTop ? 75 : Math.max(Math.min(h * .32, 208), view.titleBottom ?? 0) : small ? 49 : 78
   const y2 = clean ? .955 * h : tall ? view.cardTop ? view.cardTop - 15 : h - 208 : small ? h - 106 : h - 183
   const radius = Math.max(58, Math.min((y2 - y1) / 2, (tall || clean ? .448 : .294) * w))
   const center = { x: (clean || tall ? .5 : .61) * w, y: (y1 + y2) / 2 }
   const zoom = lens.zoom * lens.zoom * (3 - 2 * lens.zoom)
-  return { ...view, reduced: r.reduced, paused: r.state.paused, cups, active,
-    lens: { zoom, center, radius, progress: lens.progress, time: lens.time, track: lens.track } }
+  return { zoom, center, radius, progress: lens.progress, time: lens.time, track: lens.track }
 }
 
 /** Use one coordinate system for the pins, pointer capture and liquid simulation. */

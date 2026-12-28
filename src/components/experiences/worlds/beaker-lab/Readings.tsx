@@ -101,11 +101,11 @@ export function YieldCurve({ ui, explore = false }: Pick<Controls, 'ui'> & { exp
       <Slider label={tx('逐滴回看')} min={1} max={n} step={1} value={index}
         readout={'#' + index + ' · ' + mg(reading.y) + ' · ' + delta}
         onChange={i => setCursor(i === n ? null : i)} />
-      <small>{formulas[dose.reagent]} · {format(dose.ml, 3)} mL　{tx('回看这一滴的读数，烧杯仍在当前时刻。')}</small>
+      <small>{formulas[dose.reagent]} · {format(dose.ml, 3)} mL　{tx('回看这一滴，杯中时间不变。')}</small>
     </>}
     {explore && dose.partition && <Distribution sample={dose.partition}
       scale={Math.max(ui.reading.calcium, ui.reading.carbonate, EPS)} />}
-    {explore && mark !== null && <small>{tx('虚线处，投入的钙和碳酸盐等量。达到平衡后仍有一部分溶在水里。')}</small>}
+    {explore && mark !== null && <small>{tx('虚线处钙与碳酸盐投入量相等，平衡时仍有部分溶解。')}</small>}
   </div>
 }
 

@@ -1,10 +1,12 @@
 import type { CupFrame, Impact, Point } from '../frame'
 import type { Volume } from './volume'
+import { pigment, sourceSite } from './materials'
 import { type Pen, type View, clamp, down, glow, mix, noise, oval, smooth, tau } from './draw'
 
 export interface Plume {
   e: Impact
   power: number
+  origin?: number
   t: number
   width: number
   x: number
@@ -15,6 +17,8 @@ export interface Plume {
 /** Optical allocation only. Never infer products from reagent names or particle counts. */
 export function distribution(cup: CupFrame, depth: number) {
   const plumes: Plume[] = []
+  const lime = cup.reaction?.id === 'lime'
+  const material = pigment(cup)
   const added = cup.impacts.reduce((sum, e) => sum + Math.max(0, e.solid), 0)
   const scale = added > cup.solid ? cup.solid / added : 1
   let bed = Math.max(0, cup.solid - added)
@@ -35,12 +39,15 @@ export function distribution(cup: CupFrame, depth: number) {
     clear += suspended * smooth(3.1, 14.7, t)
     drift += suspended * e.x * (1 - smooth(1.31, 6.5, t))
     if (local > 1e-8) {
-      const fall = Math.min(depth, 300 * spread + 21 * t)
+      const origin = lime ? Math.max(0, depth - 102) : 0
+      const fall = lime ? Math.max(0, origin - spread * Math.min(origin * .60, 233)) :
+        Math.min(depth, (300 * spread + 21 * t) * (material?.descent ?? 1))
       plumes.push({
-        e, t, fall,
+        e, t, fall, origin,
         seed: cup.seed + 941 * e.id,
         x: e.x * 1000 * (1 - .28 * smooth(.72, 4.9, t)),
-        width: (6 + 108 * spread + t * 18) * clamp(.72 + Math.sqrt(amount / .03) * .28, .72, 1.42),
+        width: (6 + 108 * spread + t * 18) * clamp(.72 + Math.sqrt(amount / .03) * .28, .72, 1.42)
+          * (material?.spread ?? (lime ? 1.23 : 1)),
         power: local / .0283,
       })
     }
@@ -78,6 +85,14 @@ const layerHeight = (amount: number) => 5 + 45 * Math.log1p(6.1 * amount)
 export function cloudFocus(cup: CupFrame): Point {
   const k = cup.width / 1000
   const depth = Math.max(1, (cup.bottom - cup.surface) / k - 111)
+  const id = cup.reaction?.id
+  if (id === 'plate' || id === 'chalk' || id === 'oxygen') {
+    return { x: cup.cx, y: cup.bottom - k * (id === 'plate' ? 283 : 207) }
+  }
+  if (id === 'lime' && cup.solid <= 1e-8) {
+    const outlet = sourceSite(cup, 0)
+    return { x: cup.cx + k * outlet.x, y: cup.bottom + k * outlet.y }
+  }
   const { plumes, bed, haze, front, drift } = distribution(cup, depth)
   const convert = (x: number, y: number) => ({
     x: cup.cx + clamp(x, -416, 416) * k,
@@ -102,6 +117,7 @@ export function cloudFocus(cup: CupFrame): Point {
 
 function sediment(p: Pen, v: View, quantity: number) {
   if (quantity < 1e-7) return
+  const color = pigment(v.cup)
   const h = Math.min(-v.y - 85, layerHeight(quantity))
   if (h <= 0) return
   const level = -115 - h
@@ -115,11 +131,12 @@ function sediment(p: Pen, v: View, quantity: number) {
   p.lineTo(-456, -17)
   p.closePath()
   p.fillStyle = down(p, level, -37, [
-    [0, '#6db0bc'], [.62, '#e4ffff'], [1, '#9ec3d1'],
+    [0, color?.shade ?? '#6db0bc'], [.62, color?.body ?? '#e4ffff'], [1, color?.shade ?? '#9ec3d1'],
   ])
   p.fill()
   oval(p, 0, level, 454, 76, down(p, level - 80, level + 78, [
-    [0, '#3b738c57'], [.54, '#b7e3ebb0'], [.92, '#ffffffd4'], [1, '#b5dce8d6'],
+    [0, color?.shade ?? '#3b738c57'], [.54, color?.body ?? '#b7e3ebb0'],
+    [.92, color?.edge ?? '#ffffffd4'], [1, color?.body ?? '#b5dce8d6'],
   ]))
   // Speckled top surface of the settled bed, projected onto the same ellipse.
   for (let i = 0; i < (v.low ? 90 : 359); i++) {
@@ -129,14 +146,14 @@ function sediment(p: Pen, v: View, quantity: number) {
     const x = 443 * distance * Math.cos(a)
     const y = level + 74 * distance * Math.sin(a)
     const size = .81 + 3.4 * noise(key + 2)
-    oval(p, x, y, size * 1.4, size * .62, i % 4 ? '#f2ffff6e' : '#3255715e')
+    oval(p, x, y, size * 1.4, size * .62, i % 4 ? (color?.edge ?? '#f2ffff6e') : (color?.shade ?? '#3255715e'))
   }
   for (let i = 0; i < (v.low ? 95 : 351); i++) {
     const key = v.cup.seed + i * 93
     const x = 884 * (noise(key) - .5)
     const y = surface(x) - 10 * noise(key + 1) ** 3 + 4
     const size = .61 + 3.1 * noise(key + 2)
-    oval(p, x, y, size * 1.36, size, i % 6 ? '#ecffffb8' : '#53839ba6')
+    oval(p, x, y, size * 1.36, size, i % 6 ? (color?.body ?? '#ecffffb8') : (color?.shade ?? '#53839ba6'))
   }
   p.restore()
 }
@@ -145,7 +162,8 @@ function suspension(p: Pen, v: View, amount: number, front: number, drift: numbe
   if (amount < 1e-7) return
   const { y, cup, low } = v
   const depth = Math.max(1, -y - 105)
-  const strength = 1 - Math.exp(-11.8 * amount)
+  const color = pigment(cup)
+  const strength = 1 - Math.exp(-(cup.reaction ? 32 : 11.8) * amount)
   const t = v.t
   p.save()
   p.globalAlpha = strength
@@ -162,12 +180,13 @@ function suspension(p: Pen, v: View, amount: number, front: number, drift: numbe
   p.lineTo(-472, 0)
   p.closePath()
   p.clip()
-  glow(p, cx - 125, center, 669, height * .72, '#d0f0f97a')
-  glow(p, cx + 175, center + height * .21, 675, height * .58, '#e6ffff8e')
-  glow(p, cx + 74, top + height * .75, 577, height * .57, '#e6ffff89')
+  const mist = color ? color.body + 'c9' : undefined
+  glow(p, cx - 125, center, 669, height * .72, mist ?? '#d0f0f97a')
+  glow(p, cx + 175, center + height * .21, 675, height * .58, mist ?? '#e6ffff8e')
+  glow(p, cx + 74, top + height * .75, 577, height * .57, mist ?? '#e6ffff89')
   if (front > 0) {
     p.globalAlpha = strength * smooth(0, .19, front)
-    glow(p, cx - 71, top + height * .32, 741, height * .373, '#dcfaff6b')
+    glow(p, cx - 71, top + height * .32, 741, height * .373, mist ?? '#dcfaff6b')
   }
   for (let i = 0; i < (low ? 123 : 421); i++) {
     const k = cup.seed + i * 329
@@ -178,8 +197,8 @@ function suspension(p: Pen, v: View, amount: number, front: number, drift: numbe
       + cup.stir * 137 * Math.sin(t * 6 + 4 * z + q * 3.5)
     const py = top + height * (.06 + .97 * q)
     p.globalAlpha = Math.sqrt(strength) * (.4 + .58 * z) * smooth(0, .19, q)
-    const size = 1.38 + 3.6 * r
-    oval(p, x, py, size, size * .8, '#ffffff')
+    const size = (1.38 + 3.6 * r) * (color?.fleck ?? 1)
+    oval(p, x, py, size, size * .8, color?.edge ?? '#ffffff')
   }
   p.restore()
 }

@@ -2,12 +2,17 @@ import {
   ArrowCounterClockwise, ArrowLeft, ArrowUUpLeft, Drop, Eyedropper, Flask,
   Gauge, Info, MagnifyingGlassPlus, Palette, Pause, Play, Scales, Snowflake, Wind,
 } from '@phosphor-icons/react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Hint, Pin, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { decodeShareState, encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
+import { parseWorldPath } from '~/lib/world-urls'
+import { Atlas, address } from './Atlas'
+import { Reactor, reactorFrom } from './atlas-runner'
+import type { ReactionId } from './chemistry/atlas'
 import { scarcePartner } from './bench'
 import { frameFor, type Viewport } from './layout'
 import { tracksFor } from './micro'
@@ -90,9 +95,37 @@ function ToolsForCup({ ui, lab, opening }: Controls & { opening: boolean }) {
 }
 
 export function BeakerLab({ controls }: { controls: ExperienceControls }) {
-  const tx = useExperienceI18n(), { locale } = useI18n()
   const incoming = useIncomingShareState()
   const [lab] = useState(() => new Runner(openSample(incoming)))
+  const [book, setBook] = useState(() => reactorFrom(incoming))
+  useEffect(() => {
+    const restore = () => {
+      if (parseWorldPath(location.pathname)?.worldId !== 'beaker-lab') return
+      const data = decodeShareState(new URL(location.href).searchParams.get(SHARE_STATE_PARAM))
+      const rx = reactorFrom(data)
+      if (book && !rx) lab.restore(openSample(data))
+      setBook(rx)
+    }
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [book, lab])
+  const choose = (id: ReactionId) => {
+    if (book?.reactionId === id) { book.toggle(null); return }
+    lab.toggle(null)
+    const next = new Reactor(id)
+    address(encodeShareState(next.share()), true)
+    setBook(next)
+  }
+  const leave = () => {
+    address(encodeShareState(publish(lab.state)), true)
+    setBook(null)
+  }
+  return book ? <Atlas controls={controls} lab={book} choose={choose} leave={leave}/> :
+    <BenchStage controls={controls} lab={lab} choose={choose}/>
+}
+
+function BenchStage({ controls, lab, choose }: { controls: ExperienceControls; lab: Runner; choose: (id:ReactionId) => void }) {
+  const tx = useExperienceI18n(), { locale } = useI18n()
   const [ui, setUI] = useState(() => lab.view())
   const [viewport, setSize] = useState<Viewport>({ width: 1280, height: 800, dpr: 1, clean: false, quality: 'high', locale })
   const update = useCallback(() => setUI(lab.view()), [lab])
@@ -133,6 +166,7 @@ export function BeakerLab({ controls }: { controls: ExperienceControls }) {
           {(ui.stop === 'ph' || ui.stop === 'dilute') && <Indicator ui={ui} lab={lab} />}
         </> : undefined}>
         <TryIt ui={ui} lab={lab} />
+        {opening && <Action icon={Flask} onClick={() => lab.toggle('reactions')}>{tx('常见反应')}</Action>}
       </WorldTitle>
       {onLens ? <MicroControls lab={lab} ui={ui} frame={frame} /> : <>
         {!opening && !ui.panel && !viewport.clean && <UnderGlass lab={lab} ui={ui} frame={frame} />}
@@ -144,7 +178,7 @@ export function BeakerLab({ controls }: { controls: ExperienceControls }) {
           {a.ph == null && !lab.frozen && <span>{tx('滴管')} · {formulas[ui.reagent]} · {ui.amount} mL</span>}
         </div>}
       </>}
-      <Panels ui={ui} lab={lab} />
+      <Panels ui={ui} lab={lab} choose={choose} />
       <div className="bl-alert" data-experience-overlay="true" role="status" aria-atomic="true">
         {ui.message && <span>{tx(messageText[ui.message])}</span>}
       </div>

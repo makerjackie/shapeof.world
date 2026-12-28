@@ -1,3 +1,4 @@
+import { sourceSite } from './materials'
 import { type Pen, type View, type Layer, clamp, down, glow, mix, noise, oval, smooth, stroke } from './draw'
 
 /** A glint and its opposite internal reflection are stamped on projected gas pockets. */
@@ -20,8 +21,58 @@ function bubble(p: Pen) {
   oval(p, 44, 46, 3.7, 2.1, '#ffd7aa')
 }
 
+/** Gas starts on the exposed mineral or at the immersed inlet. The inlet
+ * shows the arriving pulse, independently of the amount left in solution. */
+function streams(p: Pen, v: View, sprite: Layer) {
+  const { cup, low, quiet } = v
+  const inlet = cup.reaction?.id === 'lime'
+  const fine = cup.reaction?.id === 'oxygen'
+  const events = cup.impacts.filter(e => inlet ? e.age < 2.35 : e.gas > 0 && e.age < 20)
+  if (inlet ? !events.length : cup.gas <= 1e-7) return
+  const image = sprite.paint('co2', 64, 64, bubble)
+  const amount = inlet ? 1 : 1 - Math.exp(-Math.sqrt(cup.gas * 63))
+  const slots = (low ? 64 : 142) * amount * (fine ? 1.15 : 1)
+  const weight = events.map(e => inlet ? 1 - smooth(1.17, 2.35, e.age) : e.gas / (1 + e.age * .31) ** 2)
+  const total = weight.reduce((sum, value) => sum + value, 0)
+  p.save()
+  for (let j = events.length ? 0 : -1; j < events.length; j++) {
+    const event = events[j]
+    const age = event?.age ?? cup.time
+    const count = inlet ? (low ? 14 : 26) * weight[j] : event ? slots * weight[j] / total : slots
+    for (let i = 0; i < count; i++) {
+      const k = cup.seed + (event?.id ?? 0) * 701 + i * 23
+      const site = sourceSite(cup, k)
+      const ageHere = age - (inlet ? .62 : .96) * noise(k + 4)
+      if (ageHere < 0 && !quiet) continue
+      const large = noise(k + 7) ** 2
+      const speed = .45 + .22 * noise(k + 9) + .30 * large + (inlet ? .12 : 0)
+      const u = quiet ? noise(k + 11) : ageHere * speed
+      if (inlet && u >= 1) continue
+      const phase = u % 1
+      const rise = phase * (.70 + phase * .30)
+      const radius = (fine ? 3 + 8 * large : inlet ? 8 + 14 * large : 5 + 11 * large)
+        * (.67 + phase * .57) * smooth(0, .07, phase)
+      const spread = (noise(k + 1) - .5) * (inlet ? 146 : 186)
+      const wave = Math.sin(rise * 12 + 7 * noise(k + 5))
+      const drift = 82 * Math.sin(rise * 8 + 4 * v.t) * cup.stir
+      const x = clamp(site.x + rise * (spread + drift + 24 * wave), -441, 441)
+      const y = mix(site.y, v.y + (noise(k + 8) - .5) * 82, rise)
+      p.globalAlpha = clamp(count - i) * (1 - smooth(.94, 1, phase)) * (.64 + noise(k + 6) * .36)
+      if (radius < .01) continue
+      p.drawImage(image, x - radius, y - radius, 2 * radius, 2 * radius)
+      if (!low && phase > .88) {
+        const r = radius * (1 + 21 * (phase - .88))
+        oval(p, x, y + radius, r, r * .26, null, '#e2ffff82', 1.7)
+      }
+    }
+  }
+  p.restore()
+}
+
 export function bubbles(p: Pen, v: View, sprite: Layer) {
   const { cup, low, quiet, y } = v
+  const id = cup.reaction?.id
+  if (id === 'chalk' || id === 'oxygen' || id === 'lime') return streams(p, v, sprite)
   if (cup.gas <= 1e-7) return
   const image = sprite.paint('co2', 64, 64, bubble)
   const depth = Math.max(1, -y - 155)

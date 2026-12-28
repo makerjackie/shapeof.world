@@ -65,8 +65,10 @@ export function useAddress(lab: Runner, ui: View, packed: string) {
     const back = () => {
       if (!inLab()) return
       cancel()
+      const data = decodeShareState(new URL(location.href).searchParams.get(SHARE_STATE_PARAM))
+      if (data.rx) return
       navigating.current = true
-      lab.restore(openSample(decodeShareState(new URL(location.href).searchParams.get(SHARE_STATE_PARAM))))
+      lab.restore(openSample(data))
     }
     const sleep = () => {
       if (hidden.current) return
