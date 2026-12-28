@@ -78,18 +78,17 @@ describe('one storm, two runs', () => {
 })
 
 describe('storm transport and bookmarks', () => {
-  it('uses the measured flow change, first pump reading and water difference in the paused caption', () => {
+  it('puts the measured difference between the two runs in the paused caption', () => {
     const tx = <T,>(text: T) => text
     const initial = compareStorm('storm', 89, 90)
     const caption = (second: number) => pausedFinding({ ...initial, second }, false, tx)
-    expect(caption(89)).toContain('01:30')
-    expect(caption(90)).toContain('156')
-    const when = timeLabel(initial.changed!.find(row => row.pumping)!.time)
-    expect(caption(186)).toContain(when)
-    expect(caption(186)).toContain('51 mm')
+    expect(caption(89)).toBeUndefined()
+    expect(caption(90)).toBeUndefined()
+    expect(caption(186)).toContain('51')
+    expect(caption(186)).toContain('03:06')
     const tide = compareStorm('tide', 480, 90, 245)
-    expect(pausedFinding(tide, true, tx)).toContain('70 mm')
-    expect(pausedFinding(tide, true, tx)).toContain('重力')
+    expect(pausedFinding(tide, true, tx)).toContain('70')
+    expect(pausedFinding(tide, true, tx)).toContain('退潮')
     expect(pausedFinding(compareStorm('storm'), false, tx)).toBeUndefined()
   })
 
@@ -102,18 +101,20 @@ describe('storm transport and bookmarks', () => {
     expect(canClear(compareAtCursor(compareAtCursor(p)))).toBe(false)
   })
 
-  it('keeps a 40 px touch target clear of the plot on a short portrait phone', () => {
+  it('keeps the leaves, the outlet and the station gate inside the picture on every shape of phone', () => {
     const street = restore({ step: 'storm', t: '120' })
     const tide = restore({ step: 'tide', t: '540', c: '120', l: '300' })
-    const camera = new PerspectiveCamera(32, 1, .035, 1000)
-    for (const p of [street, tide, compareAtCursor(tide), observe(street, 'metro')]) {
-      const director = new Director(p, true)
-      const { f } = director.tick(p, 0, true)
-      aim(camera, director.view, 320, 568, f.replay, f.tide)
-      const point = new Vector3(...pointsFor(p)[0][2]).project(camera)
-      const y = (1 - point.y) * 568 / 2
-      expect(y - 20).toBeGreaterThan(200)
-      expect(y + 20).toBeLessThan(258)
+    const camera = new PerspectiveCamera(26, 1, .035, 1000)
+    for (const [w, h] of [[320, 568], [360, 640], [390, 844], [667, 375], [844, 390], [1440, 900]]) {
+      for (const p of [street, tide, compareAtCursor(tide), observe(street, 'metro')]) {
+        const director = new Director(p, true)
+        director.resize(w, h)
+        director.tick({ ...p }, 0, true)
+        aim(camera, director.view, w, h)
+        const point = new Vector3(...pointsFor(p)[0][2]).project(camera)
+        expect(Math.abs(point.x)).toBeLessThan(.86)
+        expect(Math.abs(point.y)).toBeLessThan(.72)
+      }
     }
   })
 

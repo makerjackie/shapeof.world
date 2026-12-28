@@ -1,5 +1,6 @@
 import * as T from 'three'
 
+import { lampLight, mainsPower } from './architecture-light'
 import { seeded as randomSequence, type XYZ as Point } from './workshop'
 
 export { randomSequence, type Point }
@@ -81,11 +82,10 @@ export class Street {
   readonly displays = new Skin()
   readonly shopGlass = new Skin()
   readonly leaves = new Skin()
-  readonly spill = new Skin()
   readonly footfalls: T.Vector3[] = []
   readonly pavementMarks: [number, number, number, number, number, number][] = []
 
-  /** Red carries occlusion. The other two channels store warm and cool lamp spill. */
+  /** Soft contact shade under trees, planters and people. */
   footprint(x: number, z: number, rx: number, rz: number, weight: number, channel = 0) {
     this.pavementMarks.push([x, z, rx, rz, weight, channel])
   }
@@ -117,10 +117,24 @@ export class Street {
   }
 
   finish(parent: T.Group, mobile: boolean) {
-    const metal = new T.MeshStandardMaterial({ color: 0xbbc8d3, roughness: .49, metalness: .19, envMapIntensity: .48 })
+    const metal = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .66, metalness: .04, envMapIntensity: .6 })
+    // Everything in the recess behind a shop front is lit by the shop.
+    metal.customProgramCacheKey = () => 'shop-recess'
+    metal.onBeforeCompile = p => {
+      p.uniforms.uShops = mainsPower
+      p.vertexShader = 'varying vec3 vSpot;\n' + p.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        vSpot = (instanceMatrix * vec4(position, 1.)).xyz;
+      `)
+      p.fragmentShader = 'varying vec3 vSpot;\nuniform float uShops;\n' + p.fragmentShader.replace('#include <opaque_fragment>', `
+        float recess = step(vSpot.z, -15.1) * step(vSpot.y, 3.1);
+        outgoingLight *= 1. - .72 * recess * (1. - uShops);
+        #include <opaque_fragment>
+      `)
+    }
     const cube = new T.BoxGeometry()
     this.walls.finish(parent, 'Cladding, fins and street furniture', cube, metal)
     this.tubes.finish(parent, 'Branches and street hardware', new T.CylinderGeometry(.5, .5, 1, mobile ? 5 : 8), metal)
-    this.light.finish(parent, 'Canopy and soffit lights', cube, new T.MeshBasicMaterial())
+    this.light.finish(parent, 'Canopy and soffit lights', cube, lampLight(new T.MeshBasicMaterial()))
   }
 }

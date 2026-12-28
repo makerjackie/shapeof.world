@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { build, glow, group, sign } from './workshop'
+import { build, group, sign } from './workshop'
 import { smooth } from './model'
 import { finishes } from './metro-kit'
 import { rollingStock } from './metro-car'
@@ -10,38 +10,38 @@ const ruby=0xc43e36
 /** A jerk-free run, including the dwell. Train velocity is precisely zero while the doors move. */
 export function trainPhase(seconds:number) {
   const t=(seconds%28+28)%28
-  const depart=smooth(4.5,18,t)
-  const arrive=smooth(17.2,27.5,t)
-  const x=t<17.6?-12+103*depart:-115+103*arrive
+  const depart=smooth(4.5,19.5,t)
+  const arrive=smooth(19.5,27.6,t)
+  const x=t<19.5?-12+119*depart:-67+55*arrive
   const open=smooth(.22,1.17,t)*(1-smooth(3.16,4.1,t))
   return {x, open}
 }
 
-function stationEntrance(surface:T.Group,map:T.Texture) {
+function stationEntrance(surface:T.Group) {
   const station=group(surface,'Metro entrance',[-17,.15,8.227])
   build(station,'Stainless canopy',c=>{
-    c.box(-1.347,-1.144,0,4.725,.109,2.798,0x14212a,'black')
-    c.box(-3.792,-.484,0,.144,1.279,2.802,0x284156,'wall')
-    c.box(3.845,.082,0,.48,.162,2.86,0x52616a,'wall')
+    c.box(-1.347,-1.144,0,4.725,.109,2.798,0x3a4246,'black')
+    c.box(-3.792,-.484,0,.144,1.279,2.802,0xb9b2a4,'wall')
+    c.box(3.845,.082,0,.48,.162,2.86,0xb9b2a4,'wall')
     // The first flight descends into the landing above the service deck.
     for(let i=0;i<8;i++){
       const x=3.447-i*.331, y=.06-i*.151
-      c.box(x,y-.103,0,.334,.196,2.729,0x354553,'wall')
-      c.box(x,y,0,.341,.018,2.741,0x829097,'wall')
+      c.box(x,y-.103,0,.334,.196,2.729,0xb9b2a4,'wall')
+      c.box(x,y,0,.341,.018,2.741,0xcfcabd,'wall')
       c.box(x+.137,y+.014,0,.045,.014,2.664,i===0||i===7?0xe3b252:0xcacfcb,'paint')
       for(const z of [-1.13,1.13])c.box(x+.176,y-.083,z,.018,.037,.136,0xffdfa6,'light')
     }
     for(const s of [-1,1]){
-      c.box(0,-.407,s*1.384,7.764,1.366,.076,0x293943,'wall')
+      c.box(0,-.407,s*1.384,7.764,1.366,.076,0xcfcabd,'wall')
       for(let i=0;i<3;i++){
         c.rod([3.42-i*1.147,.072-i*.526,s*1.219],[3.42-i*1.147,.973-i*.526,s*1.219],.032,0x9aafbf,'steel')
       }
       c.bend([[3.816,.768,s*1.219],[3.816,1.061,s*1.219],[3.432,1.061,s*1.219],[.93,-.096,s*1.219],[.367,-.096,s*1.219]],.051,0xc2cfd1,'steel',.111,12)
     }
     c.box(0,3.33,0,8.5,.183,3.38,0xa5b3c2,'steel')
-    c.box(0,3.185,0,8.425,.274,3.324,0x182a3a)
+    c.box(0,3.185,0,8.425,.274,3.324,0xe6e3da)
     c.box(0,2.959,0,8.27,.146,3.28,ruby)
-    c.box(-3.911,1.481,0,.148,2.94,3.23,0x345664)
+    c.box(-3.911,1.481,0,.148,2.94,3.23,0x8fa9b0)
     for(const s of [-1,1]){
       const z=s*1.514
       for(const x of [-3.84,-1.21,1.27,3.92]) c.box(x,1.525,z,.103,2.86,.122,0xb8ced8,'steel')
@@ -80,7 +80,6 @@ function stationEntrance(surface:T.Group,map:T.Texture) {
       }
     }
   })
-  const lights=[-1,1].map(s=>glow(station,map,[4.353,1.244,s*1.578],.67,.67,0xff8f28,.01))
   const barrier=build(station,'Rising flood barrier',c=>{
     c.box(4.11,.643,0,.142,1.127,3.079,0xf6aa36)
     for(let i=0;i<5;i++){
@@ -91,37 +90,31 @@ function stationEntrance(surface:T.Group,map:T.Texture) {
     c.box(4.1,1.213,0,.18,.013,2.991,0xd6cfbd,'steel')
     for(let j=-3;j<=3;j++) c.box(4.221,.878,j*.393,.021,.203,.182,0x1a2b37,'paint',0,.58)
   })
-  sign(station,[.035,3.167,1.705],6.73,.628,'M   潮湾大道   TIDEWATER AVE     A','#132b3d','#fff3de')
-  return (seconds:number,rise:number)=>{
+  sign(station,[.035,3.167,1.705],6.73,.628,'M   潮湾大道   TIDEWATER AVE     A','#c43e36','#fff6e6')
+  return (rise:number)=>{
     // Slide a rigid board inside its two guide posts, flush when stowed.
     barrier.position.y=(rise-1)*1.037
-    for(const light of lights){
-      light.visible=rise>.003
-      light.material.opacity=rise*(.56+.165*Math.sin(seconds*4.1))
-    }
+    barrier.visible=rise>.002
   }
 }
 
-export function buildMetro(below:T.Group,surface:T.Group,map:T.Texture,mobile:boolean) {
+export function buildMetro(below:T.Object3D,surface:T.Group,map:T.Texture,mobile:boolean) {
   const root=group(below,'Line 2')
   const materials=finishes()
   const screens=station(root,mobile,materials)
-  const barrier=stationEntrance(surface,map)
+  const barrier=stationEntrance(surface)
   // Materials on the consist carry the section clipping shader. The station
   // only shares their maps, so it can never inherit the moving stock's trim.
   const stock=rollingStock(root,map,mobile,{
     signs:materials.signs.clone(),
     glazing:materials.glazing.clone(),
   })
-  const lamp=new T.PointLight(0xffdcab,26,7.8,1.8)
-  lamp.position.set(-10,-8.4,4.165)
-  root.add(lamp)
   return {
     root,
-    update(seconds:number,rise:number) {
+    update(seconds:number,rise:number,rush:number) {
       const {x,open}=trainPhase(seconds)
-      barrier(seconds,rise)
-      screens(open)
+      barrier(rise)
+      screens(open,rush)
       stock(x,open)
       return x
     },

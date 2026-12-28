@@ -1,108 +1,117 @@
-.city-scene { position:absolute; inset:0; width:100%; height:100%; cursor:grab; background:#0b1926; }
-.city-scene[data-drag] { cursor:grabbing; }
-.city-fault { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:18px; }
-.city-points { position:absolute; inset:0; pointer-events:none; }
-.city-points > span { position:absolute; top:0; left:0; visibility:hidden; pointer-events:auto; }
-.city-touch { display:none; }
-@container (min-width:721px) and (max-width:1100px) and (min-height:511px) {
-  .wk:has(.city-scene) .wk-tools { flex-direction:column; }
+/* A bright morning: dark ink on pale sky, white glass, one brick-red accent. */
+.experience-page:has(.city-scene) {
+  --world-accent: #c8401a;
+  --experience-ink: #47433b; --experience-ink-strong: #1f1d19; --experience-hover: #3c362917;
+  --experience-icon-shadow: 0 0 6px #f6f3eccc; --experience-brand-shadow: 0 0 8px #f6f3ec; --experience-shade: 0;
 }
-.wk:has(.city-scene) .wk-readout { bottom:calc(var(--wk-rail) + 90px); }
-.wk:has(.city-meter) .wk-title { top:calc(var(--wk-top) + 30px); }
-.wk:has(.city-scene) .city-meter .wk-tabs { position:static; display:flex; pointer-events:auto; transform:none; gap:2px; padding:3px; width:fit-content; }
-.wk .city-meter .wk-tabs button { padding:0 11px; font-size:13px; min-width:52px; height:35px; }
-@media (pointer:coarse) {
-  .city-mouse { display:none; }
-  .city-touch { display:inline; }
+.wk:has(.city-scene) {
+  --wk-ink: #22201c;
+  --wk-soft: #4d4a43;
+  --wk-accent: #c8401a;
+  --wk-rule: #3c36291f;
+  --wk-glass: linear-gradient(#fffefaeb, #fbf8f1eb);
+  --wk-glass-shadow: 0 6px 26px #4a3c2324, inset 0 1px #fff;
+  color-scheme: light;
+  background: #e6e0d3;
 }
+.city-scene { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; background: #e6e0d3; }
+.city-scene[data-drag] { cursor: grabbing; }
+.city-fault { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; }
+.city-points { position: absolute; inset: 0; pointer-events: none; }
+.city-points > span { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: auto; }
+.city-touch { display: none; }
+@media (pointer: coarse) { .city-mouse { display: none; } .city-touch { display: inline; } }
+
+.wk:has(.city-scene) .wk-title { text-shadow: 0 0 10px #f4f1e9, 0 0 22px #f4f1e9cc; }
+.wk:has(.city-scene) .wk-title::after { --wk-behind: none; background: radial-gradient(closest-side, #f6f3ecd9, #f6f3ec9c 52%, #f6f3ec00); mask: none; backdrop-filter: none; }
+.wk:has(.city-scene) .wk-title > p:not(.wk-kicker) { color: #37342e; }
+.wk:has(.city-scene) .wk-hint { color: #4d4a43; text-shadow: 0 0 8px #f4f1e9; }
+.wk:has(.city-scene) .wk-hint::after { content: none; }
+.wk:has(.city-scene) :is(.wk-next, .wk-action.is-primary) { color: #fff; }
+.wk:has(.city-scene) .wk-next:hover { background: #a93413; }
+.wk:has(.city-scene) .wk-action.is-primary svg { color: #fff; }
+.wk:has(.city-scene) .wk-action.is-outline { border-color: #c8401a66; background: #fffdf8f0; color: #22201c; box-shadow: 0 3px 14px #4a3c231f; text-shadow: none; }
+.wk:has(.city-scene) .wk-steps-tab > button { color: #4d4a43; }
+.wk:has(.city-scene) .wk-steps-tab[data-here] { background: #c8401a17; }
+.wk:has(.city-scene) .wk-steps-tab[data-here] > button { color: #22201c; }
+.wk:has(.city-scene) :is(.wk-steps-marks button::before, .wk-steps-marks button::after, .wk-long-progress) { background: #3c36292e; }
+.wk:has(.city-scene) .wk-steps-marks button::after { background: var(--wk-accent); }
+.wk:has(.city-scene) .wk-step-list { background: #fdfaf4; border-color: #3c36291f; }
+.wk:has(.city-scene) .wk-step-choices button { color: #37342e; }
+.wk:has(.city-scene) .wk-step-choices button:is([aria-current], :hover) { background: #c8401a14; color: var(--wk-accent); }
+.wk:has(.city-scene) .wk-transport span { color: #4d4a43; }
+.wk:has(.city-scene) .wk-transport .wk-round { background: #c8401a17; }
+.wk:has(.city-scene) .wk-slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #3c362933 var(--filled)); }
+.wk:has(.city-scene) .wk-slider::-moz-range-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #3c362933 var(--filled)); }
+.wk:has(.city-scene) .wk-slider::-webkit-slider-thumb { box-shadow: 0 0 0 5px #c8401a26; }
+.wk:has(.city-scene) .wk-card-body { color: #37342e; }
+.wk:has(.city-scene) .wk-tools { padding: 3px; border-radius: 30px; background: #fffdf8d9; box-shadow: 0 3px 14px #4a3c231f; }
+.wk:has(.city-scene) .wk-tools .wk-round { color: #37342e; }
+@media (hover: hover) {
+  .wk:has(.city-scene) :is(.wk-round:enabled, .wk-steps-tab:not([data-here]) > button):hover { background: #3c362914; }
+}
+
+/* Readings stand on their own slip of paper. */
+.wk:has(.city-scene) .wk-readout {
+  bottom: calc(var(--wk-rail) + 92px); min-width: 168px; padding: 11px 15px; border-radius: 14px;
+  background: #fffdf8e0; box-shadow: 0 3px 16px #4a3c231f; text-shadow: none;
+}
+.wk:has(.city-scene) .wk-readout::before { content: none; }
+.wk:has(.city-scene) .wk-readout b, .wk:has(.city-scene) .wk-readout strong { color: #22201c; }
+
+/* Names on the cut face: a dot and a paper label. */
+.wk:has(.city-scene) .wk-pin::before { background: #fffdf8; box-shadow: 0 0 0 1.5px #c8401a, 0 2px 8px #4a3c2355; }
+.wk .city-map .wk-pin[data-always] span {
+  top: 50%; bottom: auto; width: max-content; border: 0; border-radius: 8px; padding: 5px 10px;
+  background: #fffdf8f2; box-shadow: 0 2px 10px #4a3c2333; color: #22201c; font-weight: 580; white-space: nowrap;
+  transform: var(--place, none); opacity: var(--named, 0); transition: opacity .16s;
+}
+
+/* The two runs of one storm, inside the card. */
+.city-lines { margin: 0; }
+.city-lines svg { display: block; width: 100%; height: 74px; touch-action: none; cursor: ew-resize; }
+.city-lines .city-grid { stroke: #3c36292e; }
+.city-lines .city-mark { stroke: #3c362980; }
+.city-lines .city-cursor { stroke: #22201c; }
+.city-base { color: #a4661f; }
+.city-test { color: #1f7fa9; }
+.city-lines polyline { fill: none; stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.city-lines[data-selected='a'] polyline.city-base, .city-lines[data-selected='b'] polyline.city-test { stroke-width: 3px; }
+.city-lines circle { fill: currentColor; stroke: #fff; stroke-width: 1px; }
+.city-lines figcaption { display: flex; gap: 14px; font-size: 12px; font-weight: 560; }
+.city-lines figcaption span:last-child { margin-left: auto; color: #4d4a43; font-variant-numeric: tabular-nums; }
+
+.wk:has(.city-scene) .wk-title h2:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
+.wk:has(.city-scene) .storm-journey a { color: #a93413; text-shadow: none; }
+
 @container ((max-width: 720px) or (max-aspect-ratio: 9/10)) and (min-height: 511px) {
-  .wk:has(.city-scene) .wk-readout { display:flex; flex-wrap:wrap; left:5cqw; right:5cqw; max-width:none; font-size:13px; gap:3px 16px; }
-  .wk:has(.city-scene) .wk-readout > div { gap:6px; }
-  .wk:has(.city-scene) .city-meter { bottom:calc(var(--wk-rail) + 137px); align-items:center; }
-  .wk:has(.city-scene) .city-cooling { right:74px; bottom:calc(var(--wk-rail) + 66px); }
-  .wk:has(.city-scene) .wk-tools { right:3cqw; }
-  .wk:has(.city-scene):has(.wk-transport) .wk-tools { display:flex; flex-direction:column; bottom:calc(var(--wk-rail) + 131px); }
-  .wk:has(.city-scene) .city-meter { right:65px; }
-  .wk:has(.city-meter) .wk-title { top:calc(var(--wk-top) + 14px); }
-  .wk:has(.city-cooling) .wk-tools { display:flex; flex-direction:column; bottom:calc(var(--wk-rail) + 66px); }
-  .wk:has(.city-scene) .wk-transport { bottom:calc(var(--wk-rail) + 66px); }
-  .wk:has(.city-scene) .wk-transport > div { gap:9px; }
-  .wk:has(.city-scene) .wk-transport span { font-size:12px; }
+  .wk:has(.city-scene) .wk-title::after { --x: 60px; --t: 90px; --b: 30px; background: linear-gradient(#f6f3ecf2 40%, #f6f3ec00); }
+  .wk:has(.city-scene) .wk-readout { left: 5cqw; right: auto; bottom: calc(var(--wk-rail) + 70px); display: flex; flex-wrap: wrap; gap: 2px 16px; max-width: calc(90cqw - 96px); padding: 8px 13px; font-size: 13px; }
+  .wk:has(.city-scene) .wk-readout > div { gap: 7px; }
+  .wk:has(.city-scene) .wk-tools { display: flex; right: 5cqw; bottom: calc(var(--wk-rail) + 68px); }
+  .wk:has(.city-scene) .wk-transport { bottom: calc(var(--wk-rail) + 64px); }
+  .wk:has(.city-scene) .wk-transport > div { height: 48px; gap: 10px; }
+  .wk:has(.city-scene):has(.wk-transport) :is(.wk-readout, .wk-tools) { bottom: calc(var(--wk-rail) + 121px); }
+  .wk:has(.city-scene) .wk-card { bottom: calc(var(--wk-rail) + 70px); max-height: 44cqh; }
+  .wk:has(.city-scene):has(.wk-card) .wk-tools { display: none; }
 }
-@container (max-height:510px) and (orientation:landscape) {
-  /* Keep the world full bleed, but leave the camera cutout clear in either orientation. */
+@container (max-width: 380px) and (min-height: 511px) {
+  .wk:has(.city-scene) .wk-readout { gap: 0 12px; padding: 6px 11px; font-size: 12px; }
+  .wk:has(.city-scene) .wk-title h2 { font-size: 21px; }
+  .wk:has(.city-scene) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.5; }
+  .wk:has(.city-scene) .wk-actions { margin-top: 9px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.city-scene) {
     --city-left: env(safe-area-inset-left, 0px);
     --city-right: env(safe-area-inset-right, 0px);
-    --city-side: max(var(--city-left), var(--city-right));
   }
-  .wk:has(.city-scene) .wk-steps {
-    left:calc(50% - min(52px, var(--city-side)));
-    width:min(570px, 100cqw - 172px, 100cqw - 130px - 2 * var(--city-side));
-  }
-  .wk:has(.city-scene) .wk-readout { left:auto; bottom:auto; top:calc(var(--wk-top) + 6px); right:max(18px, var(--city-right) + 6px); min-width:124px; display:grid; gap:2px; font-size:12px; }
-  .wk:has(.city-scene) .wk-readout > div { gap:8px; }
-  .wk:has(.city-scene):has(.wk-steps) .wk-tools { display:flex; right:calc(8px + var(--city-right)); bottom:calc(var(--wk-rail) + 5px); }
-  .wk:has(.city-scene) .wk-title { margin-left:max(0px, var(--city-left) - 10px); max-width:min(36cqw,260px); top:calc(var(--wk-top) - 4px); }
-  .wk:has(.city-scene) .wk-title.is-opening { max-width:51cqw; }
-  .wk:has(.city-scene) .wk-card { left:auto; right:max(14px, var(--city-right) + 6px); width:min(36cqw,280px); }
-  .wk:has(.city-scene):has(.wk-transport) .wk-card { bottom:auto; max-height:calc(100cqh - var(--wk-top) - var(--wk-rail) - 101px); }
-  .wk:has(.city-scene) .wk-card-body { font-size:13px; line-height:1.5; }
-  .wk:has(.city-meter) .wk-title { top:calc(var(--wk-top) - 4px); }
-  .wk .city-meter .wk-tabs button { min-width:42px; padding:0 7px; height:29px; font-size:12px; }
-  .wk:has(.city-scene) .wk-actions { margin-top:7px; }
-  .wk:has(.city-scene) .wk-action.is-outline { padding-inline:14px; min-height:35px; font-size:13px; }
-}
-@container (max-height:510px) and (orientation:landscape) and (max-width:804px) {
-  /* Leave the three tools a clear 114px at the end of the step bar. */
-  .wk:has(.city-scene) .wk-steps { left:calc(50% - 50px); width:calc(100cqw - 130px - 2 * var(--city-side)); }
-  .wk:has(.city-scene) .wk-transport { bottom:calc(var(--wk-rail) + 53px); }
-  .wk:has(.city-scene) .wk-title { max-width:38cqw; left:18px; }
-  .wk:has(.city-scene) .wk-readout { font-size:12px; line-height:1.25; }
-  .wk:has(.city-scene) .wk-readout > div { gap:6px; }
-  .wk:has(.city-scene) .wk-tools { flex-direction:row; }
-}
-@container (max-height:345px) and (orientation:landscape) {
-  .wk:has(.city-scene) .wk-readout { top:calc(var(--wk-top) - 4px); gap:1px; line-height:1.25; }
-  .wk:has(.city-scene) .wk-title h2 { font-size:16px; }
-  .wk:has(.city-scene) .wk-title > p:not(.wk-kicker) { line-height:1.36; }
-  .wk:has(.city-scene) .wk-action.is-outline { min-height:31px; }
-}
-@container (max-height:350px) and (max-width:640px) and (orientation:landscape) {
-  /* Leave the full rain controls visible below the two-line tide question. */
-  .wk:has(.city-meter) .wk-title { max-width:min(54cqw, 100cqw - 222px - var(--city-left) - var(--city-right)); }
-}
-
-/* The panorama fits each label around the projected landmark. Keep all
-   four tappable even when there is little distance between the far sites. */
-@container (max-width:720px) {
-  /* A label can sit just outside the title but inside its soft backdrop. */
-  .wk:has(.city-map) .wk-title { --wk-behind:none; }
-}
-.wk .city-map .wk-pin[data-always] span {
-  top:50%;
-  bottom:auto;
-  transform:var(--place,none);
-  opacity:var(--named,0);
-  transition:opacity .16s;
-  white-space:nowrap;
-  width:max-content;
-}
-@container (max-width:760px) or (max-height:510px) {
-  .wk .city-map .wk-pin[data-always] span { font-size:12px; padding:5px 8px; }
-}
-@container (max-height:780px) and (max-aspect-ratio:1/1) {
-  .wk:has(.city-map) .wk-title { top:calc(var(--wk-top) - 2px); }
-  .wk:has(.city-map) .wk-title h2 { margin:0 0 4px; font-size:21px; }
-  .wk:has(.city-map) .wk-title .wk-kicker { display:none; }
-  .wk:has(.city-map) .wk-title > p:not(.wk-kicker) { font-size:13px; line-height:1.48; }
-  .wk:has(.city-map) .wk-actions { margin-top:9px; }
-  .wk:has(.city-map) .wk-action.is-outline { font-size:13px; min-height:38px; padding-inline:14px; }
-}
-@container (max-height:630px) {
-  .wk:has(.city-map) .wk-hint { display:none; }
-}
-@container (max-height:415px) and (orientation:landscape) {
-  .wk:has(.city-map) .wk-title .wk-kicker { display:none; }
-  .wk:has(.city-map) .wk-title h2 { margin-top:0; }
+  .wk:has(.city-scene) .wk-title { left: calc(18px + var(--city-left)); max-width: min(37cqw, 300px); }
+  .wk:has(.city-scene) .wk-title.is-opening { max-width: 46cqw; }
+  .wk:has(.city-scene) .wk-actions { margin-top: 9px; }
+  .wk:has(.city-scene) .wk-action.is-outline { min-height: 36px; padding-inline: 14px; font-size: 13px; }
+  .wk:has(.city-scene) .wk-readout { left: auto; right: calc(14px + var(--city-right)); top: calc(var(--wk-top) + 2px); bottom: auto; min-width: 128px; padding: 7px 12px; gap: 1px; font-size: 12px; }
+  .wk:has(.city-scene) .wk-tools { right: calc(12px + var(--city-right)); bottom: calc(var(--wk-rail) + 48px); }
+  .wk:has(.city-scene) .wk-transport { width: min(54cqw, 480px); }
+  .wk:has(.city-scene) .wk-card { right: calc(18px + var(--city-right)); }
 }

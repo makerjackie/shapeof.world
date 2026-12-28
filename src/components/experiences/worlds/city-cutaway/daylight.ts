@@ -1,0 +1,104 @@
+import * as T from 'three'
+import { texture } from './workshop'
+
+/** Mid-morning sun over the near-left corner of the block. The shadow map
+ * holds everything that stands still and is drawn once. */
+export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: boolean) {
+  const cloud = { value: 0 }
+  const sky = new T.Mesh(new T.SphereGeometry(900, 24, 14), new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, toneMapped: false, uniforms: { cloud },
+    vertexShader: `
+      varying vec3 ray;
+      void main() {
+        ray = position;
+        vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.);
+        gl_Position = p.xyww;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 ray;
+      uniform float cloud;
+      float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5; }
+      void main() {
+        float y = normalize(ray).y;
+        vec3 paper = vec3(.905,.876,.818), haze = vec3(.862,.89,.884), blue = vec3(.475,.683,.81);
+        vec3 c = mix(paper, haze, smoothstep(-.42, -.03, y));
+        c = mix(c, blue, smoothstep(-.06, .62, y));
+        vec3 wet = mix(vec3(.60,.625,.63), vec3(.43,.475,.505), smoothstep(-.3, .5, y));
+        c = mix(c, wet, cloud);
+        gl_FragColor = vec4(c + dither(gl_FragCoord.xy) / 255., 1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  }))
+  sky.name = 'Morning sky'
+  sky.frustumCulled = false
+  sky.renderOrder = -1000
+  scene.add(sky)
+
+  // Bright sky, a white horizon and two soft clouds, for paint and steel.
+  const dome = texture(256, 128, c => {
+    const g = c.createLinearGradient(0, 0, 0, 128)
+    for (const [at, ink] of [[0,'#7fb0d6'],[.34,'#cfe3ee'],[.49,'#fbf8f0'],[.52,'#d9d2c4'],[.7,'#b9ad9b'],[1,'#9d9282']] as const) g.addColorStop(at, ink)
+    c.fillStyle = g; c.fillRect(0, 0, 256, 128)
+    c.filter = 'blur(5px)'
+    c.fillStyle = '#ffffff'
+    c.fillRect(24, 26, 62, 12); c.fillRect(150, 36, 74, 9)
+    c.fillStyle = '#7d8a90'
+    for (let i = 0; i < 14; i++) c.fillRect(i * 19, 56 - (i * 37 % 11), 11, 10)
+  })
+  dome.mapping = T.EquirectangularReflectionMapping
+  const baker = new T.PMREMGenerator(renderer)
+  const env = baker.fromEquirectangular(dome)
+  scene.environment = env.texture
+  scene.environmentIntensity = .62
+  dome.dispose()
+  baker.dispose()
+
+  const fill = new T.HemisphereLight(0xdcecf5, 0xb59f84, 1.55)
+  const sun = new T.DirectionalLight(0xfff0d8, 3.3)
+  sun.position.set(-46, 88, 74)
+  sun.target.position.set(10, -4, -14)
+  sun.castShadow = true
+  const s = sun.shadow
+  s.mapSize.setScalar(mobile ? 2048 : 4096)
+  Object.assign(s.camera, { left:-88, right:88, top:62, bottom:-62, near:10, far:260 })
+  s.bias = -.0006
+  s.normalBias = .07
+  s.radius = 2.2
+  scene.add(fill, sun, sun.target)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+
+  // The block rests on a plain table the colour of the sky's foot.
+  const rest = new T.Mesh(new T.PlaneGeometry(420, 260), new T.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, uniforms: { cloud },
+    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `
+      varying vec2 p;
+      uniform float cloud;
+      void main() {
+        vec2 d = max(vec2(0.), abs(p - vec2(3., 1.)) - vec2(68., 22.));
+        float near = exp(-length(d) * .19), far = exp(-length(d - vec2(4., 0.)) * .045);
+        gl_FragColor = vec4(vec3(.17,.135,.10), (near * .5 + far * .2) * (1. - .35 * cloud));
+        #include <colorspace_fragment>
+      }
+    `,
+  }))
+  rest.rotation.x = -Math.PI / 2
+  rest.position.set(10, -24.05, -14)
+  rest.renderOrder = -900
+  scene.add(rest)
+
+  return {
+    shade() { renderer.shadowMap.needsUpdate = true },
+    update(weather: number) {
+      cloud.value = weather
+      sun.intensity = 3.3 - 2.05 * weather
+      fill.intensity = 1.55 - .1 * weather
+      scene.environmentIntensity = .62 - .16 * weather
+    },
+    dispose() { env.dispose() },
+  }
+}

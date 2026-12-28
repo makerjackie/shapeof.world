@@ -32,7 +32,6 @@ function shop(s: Street, x: number, w: number, front: number, style: number, mob
   const signWidth = Math.min(5.5, w * .75)
   s.box(x, 3.86, z + .21, signWidth + .128, 1.13, .15, 0x232e33)
   s.displays.front(x, 3.86, z + .293, signWidth, 1.04, 0xffffff, panels.shops[style], 1.68)
-  s.spill.front(x, 3.87, z + .32, signWidth * 1.56, 2.5, style === 3 ? 0x73e4cd : 0xffb05e, undefined, .079)
   for (const side of [-1,1]) {
     const edge = x + side * (signWidth * .5 + (w - signWidth) * .25)
     const count = Math.floor((w - signWidth) / .43)
@@ -53,7 +52,6 @@ function shop(s: Street, x: number, w: number, front: number, style: number, mob
     s.box(m, 2.97, z + 1.25, .37, .067, .16, 0xffdc93, 3.3)
     s.footprint(m, z + 1.34, 1.91, 3.1, 1, 1)
     s.footprint(m, z + .06, 2.04, .79, 1.3)
-    s.spill.front(m, 2.96, z + 1.93, 2.9, 1.17, 0xffb052, undefined, .26)
     if (i === door) {
       s.box(m, 1.41, z + .087, .042, 2.33, .12, brass)
       for (const side of [-1, 1]) s.box(m + side * .115, 1.25, z + .22, .041, .61, .046, 0xc6a178)
@@ -100,7 +98,6 @@ function shop(s: Street, x: number, w: number, front: number, style: number, mob
     }
     if (mobile && Math.abs(x) > 20) continue
     s.rod([m, 3, z - .92], [m, 2.26, z - .92], .009, iron)
-    s.spill.front(m, 2.02, z - .52, 1.73, 2.06, 0xff9836, undefined, .37)
     s.rod([m, 2.25, z - .92], [m, 2.12, z - .92], .17, bronze)
     s.rod([m, 2.12, z - .92], [m, 2.05, z - .92], .145, 0xffdea4, false, 2)
   }
@@ -115,7 +112,6 @@ function stop(s: Street, x: number) {
     s.rod([x + dx, 2.64, -8.72], [x + dx, 3.02, -7.39], .055, iron, true)
     s.box(x + dx, .25, -8.72, .28, .2, .35, silver)
   }
-  s.spill.front(x, 2.93, -7.005, 9.4, 1.66, 0x99ddea, undefined, .22)
   s.box(x, 3.05, -8.06, 8.1, .145, 2.02, iron)
   s.box(x, 3.065, -7.031, 8.12, .061, .032, 0x6bcbd9, 1.58)
   s.box(x, 2.943, -7.66, 7.16, .045, .16, 0xdff7ff, 2)
@@ -124,7 +120,6 @@ function stop(s: Street, x: number) {
   s.shopGlass.front(x, 1.657, -8.72, 7.41, 2.48, 0xffffff)
   for (const dx of [-2.92, 2.92]) {
     s.footprint(x + dx, -8.19, 1.27, 1.78, 1.16, dx < 0 ? 1 : 2)
-    s.spill.front(x + dx, 1.614, -8.46, 2.8, 3.52, dx < 0 ? 0xffae67 : 0xa3e8ff, undefined, .17)
     s.box(x + dx, 1.614, -8.586, 1.381, 2.21, .174, iron)
     s.displays.front(x + dx, 1.612, -8.49, 1.28, 2.087, 0xffffff, dx < 0 ? panels.poster : panels.map, 1.12)
   }
@@ -136,16 +131,16 @@ function stop(s: Street, x: number) {
 export function streetLevel(s: Street, pavement: Skin, mobile: boolean) {
   const rnd = randomSequence(479)
   const y = .16
-  s.box(0, .0795, -23.255, 120, .159, 31.49, 0x647477)
+  s.box(0, .0795, -23.255, 120, .159, 31.49, 0xb9b2a4)
   pavement.quad([-60, y, -7.51], [60, y, -7.51], [60, y, -39], [-60, y, -39], 0xffffff)
   pavement.quad([-2.6, .02, -6.5], [2.6, .02, -6.5], [2.6, y, -7.51], [-2.6, y, -7.51], 0xffffff)
   for (const side of [-1, 1]) {
     const x = 31.3 * side
     const edge = side * 2.6
     pavement.quad([edge, 0, -7.51], [edge, 0, -6.5], [edge, y, -6.5], [edge, y, -7.51], 0xffffff)
-    s.box(x, .0795, -7.11, 57.4, .159, .802, 0x647477)
+    s.box(x, .0795, -7.11, 57.4, .159, .802, 0xb9b2a4)
     pavement.quad([x - 28.7, y, -6.709], [x + 28.7, y, -6.709], [x + 28.7, y, -7.51], [x - 28.7, y, -7.51], 0xffffff)
-    for (let i = 0; i < 57; i++) s.box(side * (3.104 + 1.007 * i), .081, -6.605, 1, .162, .21, i % 4 ? 0xa8a9a1 : 0x959f9e)
+    for (let i = 0; i < 57; i++) s.box(side * (3.104 + 1.007 * i), .081, -6.605, 1, .162, .21, i % 4 ? 0xcfcabd : 0xbfbaae)
     for (let i = 0; i < 3; i++) {
       const u = (2.98 + i * .96) * side
       s.footprint(u, -7.03, .5, .38, .94)
@@ -166,7 +161,6 @@ export function streetLevel(s: Street, pavement: Skin, mobile: boolean) {
     s.rod([sx + .018 * side,2.643,-7.165], [sx + .028 * side,2.574,-7.165],.009,0xff3217,true,1.79)
     s.rod([sx + .026 * side,2.699,-7.165], [sx + .052 * side,2.648,-7.165],.008,0xff3217,true,2)
   }
-  s.spill.front(sx, 2.676, -7.14, .67, .77, 0xff2912, undefined, .42)
   s.box(sx, 2.744, -7.161, .048, .048, .01, 0xff5443, 2.1)
 
   stop(s, -12.5)

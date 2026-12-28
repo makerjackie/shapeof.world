@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { PerspectiveCamera, Vector3 } from 'three'
-import { aim, panorama } from './view'
+import { aim, entrance, viewFor } from './view'
 import { locateNames, pointsFor } from './points'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { Director, observe, start, watchpoint, type Guide } from './director'
-import { crossingX, heroX, trailingOffset } from './car-motion'
+import { crossingX, heroX, loop, trailingOffset } from './car-motion'
 import { catchment, initialDrainage } from './model'
 import { describe as snapshot, restore } from './share'
-import { ids } from './story'
+import { floorAt, floors, ids, story } from './story'
 import { trainPhase } from './metro'
 
 function run(camera:Director,p:Guide,seconds:number) {
@@ -16,36 +16,69 @@ function run(camera:Director,p:Guide,seconds:number) {
 }
 
 describe('Tidewater Bay guide',()=>{
-  it('lets the car get past the crossing before opening, and hands over the camera on drag',()=>{
+  it('opens on the whole block in dry daylight and hands over the camera on drag',()=>{
     const p=start('street')
     const d=new Director(p,false)
     const first=run(d,p,2)
-    expect(first.f.distance).toBeGreaterThan(5)
-    expect(first.f.cut).toBe(0)
-    const middle=run(d,p,3)
-    expect(middle.f.cut).toBeGreaterThan(.1)
-    expect(middle.f.cut).toBeLessThan(1)
+    expect(first.moving).toBe(true)
+    expect(first.f).toMatchObject({stage:'street',rain:0,pond:0,live:1,halted:false})
+    expect(d.view[6]).toBeGreaterThan(140)
     d.orbitBy(.1,.1,.85)
     const grabbed=[...d.view]
-    expect(run(d,p,10).f.cut).toBe(middle.f.cut)
+    expect(run(d,p,10).manual).toBe(true)
     expect(d.view).toEqual(grabbed)
-    expect(run(d,start('slice',1),5).f.cut).toBe(1)
   })
-  it('keeps the opening subject in view and lets the visitor reveal the cut in reduced motion',()=>{
-    const street=start('street')
-    const d=new Director(street,true)
-    const first=d.tick(street,0,true)
-    const later=d.tick(street,6,true)
-    expect(later.f.distance).toBe(first.f.distance)
-    expect(later.moving).toBe(false)
-    expect(later.f.cut).toBe(0)
-    expect(d.tick(start('slice',1),1/60,true).f.cut).toBe(1)
+  it('holds the picture still in reduced motion',()=>{
+    const p=start('street')
+    const d=new Director(p,true)
+    d.tick(p,0,true)
+    const view=[...d.view]
+    expect(d.tick(p,6,true).moving).toBe(false)
+    expect(d.view).toEqual(view)
+    const lamp={...start('lamp',1),acted:true}
+    expect(d.tick(lamp,1/60,true).f.live).toBe(0)
+    expect(d.view).toEqual(viewFor(lamp))
+  })
+  it('walks down through every layer in order, and each one is the only one lit',()=>{
+    let last=-1
+    for(let i=0;i<=100;i++){
+      const at=floorAt(i/100)
+      expect(at.metres).toBeGreaterThanOrEqual(last)
+      last=at.metres
+    }
+    expect(floors.map((_,i)=>floorAt(i/(floors.length-1)).name)).toEqual(floors.map(f=>f.name))
+    const p={...start('slice'),depth:.8}
+    const f=run(new Director(p,false),p,2).f
+    expect(f.layer).toBe('metro')
+    expect(pointsFor(p).map(([,name])=>name)).toEqual(['地铁'])
+  })
+  it('lets one switch reach the rest of the city',()=>{
+    const off=(id:Guide['step'])=>{
+      const p=start(id), d=new Director(p,false)
+      const before=run(d,p,3).f
+      const after=run(d,{...p,acted:true,trial:1},id==='outfall'?22:3).f
+      return {before,after}
+    }
+    const lamp=off('lamp')
+    expect(lamp.before.live).toBe(1)
+    expect(lamp.after.live).toBeLessThan(.01)
+    expect(lamp.after.slow).toBeGreaterThan(.8)
+    const metro=off('metro')
+    expect(metro.after.rush).toBeGreaterThan(.99)
+    expect(off('pile').after.sink).toBeGreaterThan(.95)
+    const pumps=off('outfall')
+    expect(pumps.before.pond).toBeLessThan(.02)
+    expect(pumps.before.rise).toBe(0)
+    expect(pumps.after).toMatchObject({halted:true,pump:0,rise:1})
+    expect(pumps.after.fill).toBeGreaterThan(.98)
+    expect(pumps.after.pond).toBeGreaterThan(.06)
+    expect(pumps.after.slow).toBeGreaterThan(.3)
   })
   it('syncs both cars in the kerb lane without teleporting a spray over the drain',()=>{
     for(const x of [-3.7,-1.43,0,1.43,6.1]){
       expect(crossingX(x+3.5)).toBeCloseTo(x)
-      expect(crossingX(x+128-trailingOffset)).toBeCloseTo(x)
-      expect(Math.abs(heroX(x+128-trailingOffset))).toBeGreaterThan(40)
+      expect(crossingX(x+loop-trailingOffset)).toBeCloseTo(x)
+      expect(Math.abs(heroX(x+loop-trailingOffset))).toBeGreaterThan(40)
     }
   })
   it('keeps the entire tour and the two ends of every transition finite',()=>{
@@ -54,7 +87,7 @@ describe('Tidewater Bay guide',()=>{
       const p=start(id,n)
       for(let i=0;i<92;i++){
         const {f}=d.tick(p,.05,false)
-        if(!d.view.every(Number.isFinite)||d.view[5]<=0||d.view[6]<=0||f.cut<0||f.cut>1)throw new Error(id)
+        if(!d.view.every(Number.isFinite)||d.view[5]<=0||d.view[6]<=0||!Object.values(f).every(v=>typeof v!=='number'||Number.isFinite(v)))throw new Error(id)
       }
       expect(run(d,p,0).f.stage).toBe(id)
     }
@@ -69,7 +102,7 @@ describe('Tidewater Bay guide',()=>{
     const parked=d.water
     const fromPump=run(d,stopped,5)
     expect(fromPump.f.pond).toBe(before.f.pond)
-    expect(d.view[0]).toBeGreaterThan(58)
+    expect(d.view[0]).toBeGreaterThan(50)
     expect(d.water).toEqual(parked)
     const opened={...p,acted:true,trial:1}
     expect(run(d,opened,0).f.pond).toBe(before.f.pond)
@@ -87,7 +120,7 @@ describe('Tidewater Bay guide',()=>{
     expect(after.f.rise).toBeGreaterThan(.94)
     expect(after.f.pond).toBe(street.f.pond)
     expect(d.water).toBe(held)
-    expect(d.view[0]).toBeLessThan(-12)
+    expect(d.view).toEqual(entrance())
     const saved=restore(decodeShareState(encodeShareState(snapshot(gate,held))))
     expect(watchpoint(saved)).toBe('metro')
     expect(watchpoint(observe(saved,'tide'))).toBe('tide')
@@ -152,31 +185,36 @@ describe('Tidewater Bay guide',()=>{
     expect(p.initial?.inletRate).toBe(catchment.inlet)
     expect(p.initial?.outletRate).toBe(0)
   })
-  it('frames all three districts when the phone rotates and restores a hand-held finale',()=>{
-    const street=start('return')
-    const city={...street,acted:true,trial:1}
-    const d=new Director(street,false)
-    const lens=new PerspectiveCamera(32,1,.02,1000)
-    for(const [w,h] of [[390,844],[844,390],[320,568],[768,1024],[960,1000],[1180,830],[1440,900],[1920,1080]]) {
-      d.resize(w,h)
-      expect(run(d,city,4.2).f.cut).toBe(1)
-      expect(d.view).toEqual(panorama(w/h))
-      aim(lens,d.view,w,h)
-      for(const [,label,at] of pointsFor(city)) {
-        const pin=new Vector3(...at).project(lens)
-        expect(Math.abs(pin.x),label).toBeLessThan(.94)
-        expect(Math.abs(pin.y),label).toBeLessThan(.81)
+  it('sends links to steps that are gone to the part that tells the same thing',()=>{
+    for(const [old,now] of [['inlet','storm'],['source','tap'],['sewer','tap'],['generator','lamp'],['furnace','lamp'],['cooling','slice'],['gas','slice'],['fiber','slice'],['waste','return']]){
+      const p=restore({step:old,v0:'95',v1:'6',v2:'6',v3:'.2',v4:'.2',v5:'17',v6:'24'})
+      expect(p.step,old).toBe(now)
+      expect(p.hold,old).toBeUndefined()
+    }
+    expect(restore({step:'slice',lift:'.4'})).toMatchObject({step:'slice',depth:0})
+    const walked={...start('slice'),depth:.42,running:false}
+    expect(restore(decodeShareState(encodeShareState(snapshot(walked,initialDrainage())))).depth).toBeCloseTo(.42)
+  })
+  it('keeps every name on the subject at every screen size, and the finale clickable',()=>{
+    const lens=new PerspectiveCamera(26,1,.02,1000)
+    for(const [w,h] of [[390,844],[360,640],[844,390],[667,375],[768,1024],[1180,830],[1440,900],[1920,1080]]) {
+      for(const id of ids){
+        const p={...start(id),acted:!!story[id].after,depth:.5}
+        const d=new Director(p,true)
+        d.resize(w,h)
+        d.tick({...p},0,true)
+        aim(lens,d.view,w,h,id==='street')
+        const seen=pointsFor(p,w<h*.96).filter(([,,at])=>{
+          const pin=new Vector3(...at).project(lens)
+          return Math.abs(pin.x)<.95&&Math.abs(pin.y)<.9
+        })
+        if(id!=='street')expect(seen.length,id+w).toBeGreaterThan(0)
       }
     }
-    d.orbitBy(.02,-.01,1.03)
-    const held={...city,hold:d.view}
-    const packed=encodeShareState(snapshot(held,d.water))
-    const replay=restore(decodeShareState(packed))
-    expect(replay.acted).toBe(true)
+    const held:Guide={...start('return'),hold:[5,1,-4,.3,.2,60,120]}
+    const replay=restore(decodeShareState(encodeShareState(snapshot(held,initialDrainage()))))
     expect(pointsFor(replay)).toHaveLength(4)
-    held.hold.forEach((v,i)=>expect(replay.hold?.[i]).toBeCloseTo(v,4))
-    expect(run(d,street,4.3).f.cut).toBe(0)
-    expect(d.view[5]).toBeLessThan(18)
+    held.hold!.forEach((v,i)=>expect(replay.hold?.[i]).toBeCloseTo(v,4))
   })
   it('separates names from all four true tap targets on a small phone',()=>{
     const anchors=[[87,440,81],[210,301,81],[254,211,94],[243,262,60]]

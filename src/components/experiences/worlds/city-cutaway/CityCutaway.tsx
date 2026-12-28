@@ -1,35 +1,34 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowCounterClockwise, ArrowsIn, ArrowsOut, Barricade, Building, CloudRain, Drop, Flame, FlowArrow,
-  Info, Lightning, PaperPlaneTilt, Power, SkipBack, SlidersHorizontal, Snowflake, Stack, Train, WaveSine,
+  ArrowCounterClockwise, Broom, Cake, CloudRain, Drop, Info, PipeWrench, Power, Ruler, Stairs, Train, WaveSine,
 } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { useWorldReducedMotion } from '~/lib/world-motion'
+import { isWorldPaused } from '~/lib/world-playback'
 import {
   actionReached, canClear, compareAtCursor, experiment, grateBlocked, observe, seekStorm, start, timed, visitStep,
-  watchpoint, waterAtStart, type Guide, type Watchpoint,
+  watchpoint, waterAtStart, type Guide,
 } from './director'
+import { responses } from './model'
 import { measurement, timeLabel } from './replay'
 import { StormReadout } from './StormReadout'
-import { coolingDemand, pumpPower, responses } from './model'
 import { Scene } from './Scene'
 import { describe, restore } from './share'
 import { useCitySound } from './sound'
-import { pausedFinding, steps, story, type StepId } from './story'
+import { floorAt, pausedFinding, steps, story, type StepId } from './story'
 import './styles/city-cutaway.css'
-import './styles/storm.css'
 
 const actionIcon = {
-  outfall:WaveSine, tap:Drop, lamp:Power, generator:Stack, cooling:Snowflake,
-  gas:Flame, fiber:PaperPlaneTilt, metro:Barricade, waste:ArrowsIn, storm:FlowArrow,
-  tide:WaveSine, return:ArrowsOut,
+  lamp:Power, tap:Drop, pile:Ruler, metro:Train, storm:Broom, tide:WaveSine, outfall:Power,
 }
+/** Seconds the walk down takes when it plays by itself. */
+const DESCENT = 24
 
 export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   const tx=useExperienceI18n()
@@ -40,31 +39,29 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
     return entry.replay && reduced ? {...entry,running:false} : entry
   })
   const [live,sample]=useState(()=>p.initial??waterAtStart(p.step))
-  const recording=useRef<Guide|null>(null)
-  const {replay}=p
+  const {replay,step,acted,detail}=p
   const water=replay?measurement(replay,p.acted):live
   const {audio}=useCitySound()
-  const {step,acted,detail}=p
   const site=story[step]
   const storm=experiment(step)
   const reached=actionReached(p)
-  const title=step==='tide' && grateBlocked(p)?'雨水口还被落叶挡着':
-    !reached?site.title:step==='return'?'一条街，连着整座城':
-    step==='storm'?'清走落叶之后':step==='tide'?'潮水退了，积水呢？':site.title
+  const floor=floorAt(p.depth)
+  const walking=step==='slice'
   const ended=replay?.second===STORM_SECONDS
-  const action=replay && ended && !replay.changed?(step==='storm'?'重放并清障':'重放并退潮'):
-    replay?.changed && step==='storm'?(acted?'看堵塞组':'看清障组'):acted&&site.undo?site.undo:site.action
-  const finding=replay && !p.running ? pausedFinding(replay,step==='tide',tx) : undefined
-  const description=finding??tx(replay && acted && !reached?'回放到标记处，B 组才会改变。':
-    storm && !replay?'调一调雨量，看水深和泵功率怎么变。':
-    reached && site.after?site.after:site.description)
   const here=responses(water)
+
+  const title=walking?floor.name:step==='tide' && grateBlocked(p)?'雨水口还被落叶挡着':site.title
+  const action=replay && ended && !replay.changed?'从头再下一遍':acted&&site.undo?site.undo:site.action
+  const filling=step==='outfall'&&acted&&here.fullness<.97
+  const finding=replay && !p.running ? pausedFinding(replay,step==='tide',tx) : undefined
+  const description=finding??tx(walking?floor.line:filling?'泵停了。雨水还在往井里灌，水面一路往上涨。':reached && site.after?site.after:site.description)
+  const kicker=walking?tx('地下 {n} 米').replace('{n}',floor.metres<10?floor.metres.toFixed(1):floor.metres.toFixed(0)):tx(site.kicker)
+
   const chapters=[
-    {id:'street',label:tx('街角'),icon:Building},
-    {id:'water',label:tx('追水'),icon:Drop},
-    {id:'power',label:tx('能源'),icon:Lightning},
-    {id:'routes',label:tx('往来'),icon:Train},
-    {id:'storm',label:tx('暴雨'),icon:CloudRain},
+    {id:'cut',label:tx('切开'),icon:Cake},
+    {id:'lines',label:tx('管线'),icon:PipeWrench},
+    {id:'deep',label:tx('深处'),icon:Stairs},
+    {id:'rain',label:tx('大雨'),icon:CloudRain},
   ] as const
   const state=describe(p,water)
   const trail=useStormJourney('city',replay?state:null, incoming)
@@ -73,8 +70,22 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
     summary:replay?timeLabel(replay.second)+' · '+description:description,
   })
 
+  // The walk down plays by itself until somebody takes the slider.
+  const descending=walking && p.running && !detail && !p.hold && p.depth<1
+  const lastTick=useRef(0)
+  useEffect(()=>{
+    if(!descending||reduced)return
+    lastTick.current=performance.now()
+    const timer=window.setInterval(()=>{
+      const now=performance.now(), dt=Math.min(.4,(now-lastTick.current)/1000)
+      lastTick.current=now
+      if(document.hidden||isWorldPaused())return
+      set(current=>current.step==='slice'&&current.running?{...current,depth:Math.min(1,current.depth+dt/DESCENT)}:current)
+    },100)
+    return ()=>window.clearInterval(timer)
+  },[descending,reduced])
+
   function enter(id:StepId){
-    recording.current=null
     sample(waterAtStart(id))
     set(current=>{
       const next=visitStep(id,current)
@@ -85,119 +96,72 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
     audio.cue('reset')
     if(!storm)return enter(step)
     sample(waterAtStart(step))
-    const fresh=start(step,p.visit+1)
-    set(replay?timed({...fresh,running:false},0,step==='tide'?replay.clearAt:undefined):fresh)
+    set(timed({...start(step,p.visit+1),running:!reduced},0,step==='tide'?replay?.clearAt:undefined))
   }
-  function switchRain(){
-    if(replay){
-      recording.current={...p,running:false,hold:undefined}
-      sample(water)
-      set({...p,visit:p.visit+1,initial:water,replay:undefined,hold:undefined,
-        acted:reached,trial:reached?1:0,running:!reduced})
-    }else{
-      const saved=recording.current
-      recording.current=null
-      set(saved?.step===step?{...saved,visit:p.visit+1}:timed({...start(step,p.visit+1),running:!reduced}))
-    }
-  }
-  function seek(second:number){set(current=>seekStorm(current,second))}
   function act() {
-    const repeat=step==='fiber'||step==='waste'
-    audio.cue(step==='storm'?'clear':step==='fiber'?'signal':step==='tap'||step==='gas'?'valve':
-      step==='metro'||step==='tide'||step==='outfall'?'gate':'switch')
+    audio.cue(step==='storm'?'clear':step==='tap'?'valve':step==='tide'||step==='outfall'?'gate':'switch')
     if(replay)return set(compareAtCursor)
-    set(current=>({...current,trial:current.trial+1,acted:repeat||!current.acted,
-      detail:false,running:true,hold:step==='metro'||step==='return'||current.detail?undefined:current.hold}))
+    set(current=>({...current,trial:current.trial+1,acted:!current.acted,
+      detail:false,running:true,hold:current.detail?undefined:current.hold}))
   }
-  const destination=watchpoint(p)
-  // Only the close-up follows the watchpoint. The experiment and action
-  // button stay with the same rain event while the visitor looks around.
-  const part=p.gate?'站口挡板':storm&&destination==='storm'?'雨水口':
-    storm&&destination==='tide'?(p.away||!reached?'泵站排水管':'河岸排口'):site.kicker
-  const watch=[
-    {id:'storm',label:tx('路面')},
-    {id:'tide',label:tx('泵站')},
-    {id:'metro',label:tx('站口')},
-  ] as const
-  const views=<Tabs<Watchpoint> label={tx('观察同一场雨')} tabs={watch} value={destination as Watchpoint}
-    onChange={where=>set(current=>observe(current,where))}/>
   const inspect=()=>set(current=>({...current,detail:!current.detail,hold:undefined}))
-  const readings=[
-    [tx('路面积水'),`${here.depthMm} mm`],
-    [tx('集水池'),`${Math.round(here.fullness*100)}%`],
-    [tx('泵功率'),`${pumpPower(water.pumpRate).toFixed(1)} kW`],
-    [tx('车流'),tx(here.slowdown>.52?'缓行':here.slowdown>.014?'减速':'正常')],
-    [tx('站口'),tx(here.barrier>=.997?'已设防':here.barrier>.003?'部分升起':'正常')],
-  ] as const
+  const go=(id:StepId)=>{
+    if(canClear(p) && id==='storm')act()
+    else if(id!==step)enter(id)
+    else if(storm && watchpoint(p)!==step)set(current=>observe(current,step))
+    else inspect()
+  }
 
-  return <WorldStage id="city-cutaway" label={tx('拆开一座城市')} controls={controls}
-    shade={step==='return'&&acted?'ends':'side'}>
+  const depth=[tx('路上积水'),`${here.depthMm} mm`]
+  const readings:string[][]|undefined=
+    step==='lamp'?[[tx('这条街'),tx(acted?'停电':'有电')],[tx('地铁'),tx('照常供电')]]:
+    step==='metro'?[acted?[tx('最短间隔'),tx('1 分 55 秒')]:[tx('轨道深度'),tx('约 22 米')]]:
+    step==='pile'?[[tx('桩长'),tx(acted?'3 米':'22 米')],[tx('桩尖'),tx(acted?'软土':'硬岩')]]:
+    step==='storm'?[depth,[tx('流进雨水口'),`${Math.round(water.inletRate*1000)} L/s`]]:
+    step==='tide'?[depth,[tx('排进河里'),`${Math.round(water.outletRate*1000)} L/s`]]:
+    step==='outfall'?[[tx('集水井'),`${Math.round(here.fullness*100)}%`],depth,[tx('地铁口'),tx(here.barrier>.5?'挡板升起':'正常')]]:
+    undefined
+
+  return <WorldStage id="city-cutaway" label={tx('切开一座城')} controls={controls} shade="none">
     <Scene guide={p} audio={audio} sample={sample}
       advanceStorm={(visit,seconds)=>set(current=>current.visit===visit && current.replay && current.running
         ?seekStorm(current,current.replay.second+seconds,true):current)}
-      pick={id=>{
-        if(canClear(p) && (id==='storm'||id==='inlet'))act()
-        else if(id===step||storm)inspect()
-        else enter(id)
-      }}
-      hold={(view,spread)=>set(current=>({...current,hold:view,spread:current.step==='street'?spread:current.spread}))}/>
-    <WorldTitle key={step} opening={step==='street'}
-      kicker={tx(replay?'教学暴雨 · 4,320 m² · 时间 ×30':storm?'自由调雨 · 时间 ×30':site.kicker)}
-      title={tx(title)} text={description}>
+      pick={go} hold={view=>set(current=>({...current,hold:view}))}/>
+    <WorldTitle key={walking?'slice-'+floor.layer:step} opening={step==='street'}
+      kicker={kicker} title={tx(title)} text={description}>
       {action&&<>
-        <Action outline icon={step==='return'&&acted?ArrowsIn:actionIcon[step as keyof typeof actionIcon]} onClick={act}>
-          {tx(action)}
-        </Action>
+        <Action outline icon={actionIcon[step as keyof typeof actionIcon]} onClick={act}>{tx(action)}</Action>
         {step==='tide'&&trail.links}
       </>}
     </WorldTitle>
 
-    {detail&&<Card kicker={tx('示意')} title={tx(part)} onClose={inspect} closeLabel={tx('关闭说明')}>
-      <p>{tx(p.gate?'这里用街道低点的水深做演示。水深上升，站口提前设防。水退后挡板落下。真实车站还要看入口标高和现场情况。':story[destination].note)}</p>
-      {replay&&<>
-        <p>{tx('两组起点都是路面 44 毫米、池内 2.1 立方米。15 分钟共降雨 28.2 毫米。浅色段是后续推演，复位后可以改在别的时刻操作。')}</p>
-        <p>{tx('累计外溢')} · {water.spillTotal.toFixed(1)} m³</p>
-      </>}
+    {detail&&<Card kicker={tx('再说一点')} title={tx(site.title)} onClose={inspect} closeLabel={tx('关闭说明')}>
+      <p>{tx(site.note)}</p>
+      {replay&&<StormReadout replay={replay} tide={step==='tide'} acted={acted}
+        seek={second=>set(current=>seekStorm(current,second))}/>}
     </Card>}
-    {step==='slice'&&<Transport label={tx('剖开程度')} value={p.spread} step={.005}
-      onChange={spread=>set(current=>({...current,spread,hold:undefined}))}
-      start={tx('合拢')} end={tx('展开')} readout={Math.round(p.spread*100)+'%'}/>}
-    {step==='cooling'&&!detail&&<Readout className="city-cooling" rows={[
-      [tx('制冷量'),coolingDemand(acted).heat.toFixed(0)+' kW'],
-      [tx('用电功率'),(acted?coolingDemand(false).electric.toFixed(1)+' → ':'')+coolingDemand(acted).electric.toFixed(1)+' kW'],
-    ]} note={tx('模拟值')}/>}
-    {replay&&<>
-      {!detail&&<StormReadout replay={replay} tide={step==='tide'} acted={acted} rain={p.rain} seek={seek}>
-        {views}
-      </StormReadout>}
-      <Transport label={tx('暴雨时间')} min={0} max={STORM_SECONDS} step={1} value={replay.second}
-        onChange={seek} playing={p.running} playLabel={tx(ended?'重放':p.running?'暂停':'继续')}
-        onPlay={()=>set(current=>ended?seekStorm(current,0,true):{...current,running:!current.running})}
-        start={tx('同一场雨')} readout={timeLabel(replay.second)+' / '+timeLabel(STORM_SECONDS)}/>
-    </>}
-    {storm&&!replay&&<>
-      {!detail&&<Readout className="city-meter" rows={readings} note={here.spill?tx('路面外溢'):undefined}>
-        {views}
-      </Readout>}
-      <Transport label={tx('降雨强度')} min={0} max={160} step={2} value={p.rain}
-        onChange={rain=>set(current=>({...current,rain}))}
-        onPlay={()=>set(current=>({...current,running:!current.running}))} playing={p.running}
-        playLabel={tx(p.running?'暂停':'继续')} start={tx('雨强')} readout={p.rain+' mm/h'}/>
-    </>}
+    {walking&&!detail&&<Transport label={tx('往下走')} value={p.depth} step={.005}
+      onChange={value=>set(current=>({...current,depth:value,running:false,trial:1,hold:undefined}))}
+      playing={descending} playLabel={tx(descending?'暂停':p.depth>=1?'从头再走':'继续往下')}
+      onPlay={()=>set(current=>({...current,running:!descending,trial:1,hold:undefined,depth:current.depth>=1?0:current.depth}))}
+      start={tx('路面')} end={tx('岩石')}/>}
+    {readings&&!detail&&<Readout className="city-meter" rows={readings as [string,string][]}/>}
+    {replay&&!detail&&<Transport label={tx('这场雨下到')} min={0} max={STORM_SECONDS} step={1} value={replay.second}
+      onChange={second=>set(current=>seekStorm(current,second))} playing={p.running}
+      playLabel={tx(ended?'重放':p.running?'暂停':'继续')}
+      onPlay={()=>set(current=>ended?seekStorm(current,0,true):{...current,running:!current.running})}
+      readout={timeLabel(replay.second)+' / '+timeLabel(STORM_SECONDS)}/>}
 
     <StepBar world="city-cutaway" label={tx('选择章节')} chapters={chapters} now={step} shown={p.trial>0}
-      steps={steps.map(({id,chapter,title})=>({
-        id,chapter,title:tx(title),enter:()=>enter(id),show:story[id].after?act:undefined,
-        seconds:id==='street'?10:experiment(id)?9:7,
+      steps={steps.map(({id,chapter,title:name})=>({
+        id,chapter,title:tx(name),enter:()=>enter(id),show:story[id].after?act:undefined,
+        seconds:id==='street'?10:id==='slice'?DESCENT+2:experiment(id)||id==='outfall'?12:7,
       }))}/>
-    {!detail&&<Tools>
-      <Tool icon={Info} label={tx('观察细节')} onClick={inspect}/>
-      {replay&&<Tool icon={SkipBack} label={tx('从头重放')} onClick={()=>set(current=>seekStorm(current,0,true))}/>}
-      {storm&&<Tool icon={replay?SlidersHorizontal:CloudRain} label={tx(replay?'自由调雨':'回到同一场雨')} onClick={switchRain}/>}
-      {!storm&&step!=='slice'&&<Tool icon={Stack} label={tx(step==='street'?'剖开街道':'回到剖面')} onClick={()=>enter('slice')}/>}
-      <Tool icon={ArrowCounterClockwise} label={tx(step==='street'?'重播开场':'复位')} onClick={reset}/>
+    {step!=='street'&&!detail&&<Tools>
+      <Tool icon={Info} label={tx('再说一点')} onClick={inspect}/>
+      <Tool icon={ArrowCounterClockwise} label={tx('重来')} onClick={reset}/>
     </Tools>}
-    {!storm&&step!=='cooling'&&<Hint>
+    {step==='street'&&<Hint>
       <span className="city-mouse">{tx('拖动旋转 · 滚轮缩放')}</span>
       <span className="city-touch">{tx('拖动旋转 · 双指缩放')}</span>
     </Hint>}

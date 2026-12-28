@@ -5,7 +5,6 @@ import { HERO, crossingX } from './car-motion'
 
 export type SoundFrame = {
   scene: string
-  cut: number
   distance: number
   /** Normalised rain, discharge, traffic slowdown and proximity to the road. */
   rain?: number
@@ -17,9 +16,8 @@ export type SoundFrame = {
   train?: number
   slow?: number
   proximity?: number
-  /** Progress and seconds since the current apparatus was actuated. */
+  /** Progress of the current action, 0 to 1. */
   action?: number
-  elapsed?: number
 }
 type Cue = 'clear' | 'gate' | 'valve' | 'switch' | 'reset' | 'signal'
 
@@ -86,8 +84,7 @@ function streetAudio(c: AudioContext) {
   }
   const air = voice(327, .71), spray = voice(2540,.69), tread = voice(764,.52)
   const water = voice(646,.73), drive = voice(82,1,true), fan = voice(334,3.1)
-  const rail = voice(157,1.1), motor = voice(329,1,true), wind = voice(1370,.92)
-  const lift = voice(91,1.33)
+  const rail = voice(157,1.1), motor = voice(329,1,true), lift = voice(91,1.33)
 
   /** Filtered impulses with short attacks avoid clicks on headphones.
    * A positive Q uses the shared noise bed. Q=0 excites one resonant mode. */
@@ -170,35 +167,31 @@ function streetAudio(c: AudioContext) {
     }
   }
 
-  let prevDistance = Number.NaN, prevCut = 0, prevScene = ''
+  let prevDistance = Number.NaN, prevScene = ''
   let nextDrop = 0, nextJoint = 0, prevTrain = NaN, lastFrame = -1, nextGlug = 0
-  let lifting = false, moving = 0, spinning = false
-  let prevAction = 0, prevLoad = 0, prevGate = 0, nextCrackle = 0
+  let spinning = false, prevGate = 0
   function update(frame: SoundFrame) {
     const now = c.currentTime
     if (now - lastFrame < .03 && frame.scene === prevScene) return
     const { scene, distance, train } = frame
-    const cut = fraction(frame.cut), rain = fraction(frame.rain ?? .29)
+    const rain = fraction(frame.rain ?? 0)
     const slow = fraction(frame.slow || 0), pumping = fraction(frame.pump || 0)
     const street = scene === 'street' || scene === 'return'
     const entrance = scene === 'entrance'
     const storm = scene === 'storm' || scene === 'tide' || entrance
-    const drain = scene === 'inlet' || scene === 'outfall' || scene === 'sewer'
+    const drain = scene === 'outfall'
     const action = fraction(frame.action ?? 0)
-    const tap = scene === 'source' ? 1 : scene === 'tap' ? action : 0
-    const gas = scene === 'gas' ? action : 0
-    const turbine = scene === 'generator' || scene === 'furnace'
-    const chiller = scene === 'cooling'
+    const tap = scene === 'tap' ? action : 0
     const metro = scene === 'metro'
-    const proximity = fraction(frame.proximity ?? (street ? 1-.83*cut : storm ? .52 : .093))
+    const proximity = fraction(frame.proximity ?? (street ? .9 : storm ? .52 : .093))
     const dt = Math.min(.4,Math.max(.01,now-lastFrame))
     const car = crossingX(distance)
-    const streetMix = street || scene === 'storm' ? 1 : entrance ? .16 : scene === 'slice' || scene === 'inlet' ? .66 :
-      scene === 'tap' || scene === 'lamp' || scene === 'fiber' ? .12 : .022
+    const streetMix = street || scene === 'storm' ? 1 : entrance ? .16 : scene === 'slice' ? .5 :
+      scene === 'tap' || scene === 'lamp' ? .12 : .022
     const pass = proximity*streetMix / (1 + .047*car*car)
     const delta = distance-prevDistance
     const speed = delta >= 0 && delta < 3.5 ? Math.min(14,delta/dt) : 0
-    const sky = (street || storm ? 1 : scene === 'slice' ? .63 : .26) * (1 - .32*cut)
+    const sky = (street || storm ? 1 : scene === 'slice' ? .63 : .26)
     air((.048+.087*rain)*sky+.023,246+117*rain)
     spray((.033+.083*rain)*sky,2020+1018*rain)
     tread(pass * fraction(speed/.927) * (.063+.185*rain+.045*fraction(speed/7)) * (1-.67*slow), 694 - 195*width(car/5), car/6,.058)
@@ -222,27 +215,7 @@ function streetAudio(c: AudioContext) {
       }
     }
 
-    // The road splits in world space: contact, continuous lift, then stop.
-    const slope = lastFrame < 0 ? 0 : Math.abs(cut-prevCut)/dt
-    if (slope > .01) moving = now+.107
-    const travel = moving > now
-    if (travel && !lifting) clack(-.23,.78)
-    if (!travel && lifting) clack(.17,.58)
-    // A hydraulic cylinder and the sliding gate are driven by the same
-    // clock as the load. Do not replay missed contacts on resuming a tab.
-    const load = scene === 'waste' && action > 0 ? frame.elapsed ?? 0 : 0
     const uninterrupted = scene === prevScene && now-lastFrame < .32
-    if (uninterrupted && load > 0 && load-prevLoad < .32) {
-      const passed = (at:number) => prevLoad < at && load >= at
-      if (passed(.531)) hit(988,252,.43,.597,-.31,.67,0,.047)
-      if (passed(.727)) hit(585,130,.29,.568,-.14,1.7,0,.073)
-      if (passed(1.712)) clack(.062,.66)
-      if (passed(2.084)) hit(2324,574,.24,.276,.124,2.68,0,.012)
-      if (passed(2.924)) clack(.413,.86)
-      if (passed(3.487)) clack(-.234,.33)
-      if (passed(3.71)) clack(.16,.57)
-    }
-    const packing = load > 0 && load < 3.715
     const gate = fraction(frame.barrier ?? 0)
     const sliding = (metro || entrance) && uninterrupted ? (gate-prevGate)/dt : 0
     if (sliding > 0 && prevGate <= .041 && gate > .041) clack(.29,.46)
@@ -252,29 +225,9 @@ function streetAudio(c: AudioContext) {
       clack(.24,.54)
     }
     prevGate=gate
-    const shell = scene === 'generator' && uninterrupted ? (action-prevAction)/dt : 0
-    const movingShell = Math.abs(shell) > .014
-    if (movingShell && ((action>.992 && prevAction<=.992) || (action<.017 && prevAction>=.017))) clack(.03,.47)
-    if (travel) lift(.224+.171*fraction(slope),103 + 44*fraction(slope),cut*.43-.22,.063)
-    else if (Math.abs(sliding)>.014) lift(.263*fraction(Math.abs(sliding)*1.4),129+47*gate,.23,.074)
-    else if (packing) {
-      const feeding = load>2.12 && load<2.936, pullingBack = load>=2.942
-      lift(feeding ? .237 : pullingBack ? .148 : .183,feeding ? 262 : pullingBack ? 379 : 173,
-        -.241+.643*fraction((load-1.675)/1.261),.071)
-    } else if (movingShell) lift(.154*fraction(Math.abs(shell)*2),shell>0?356:240,-.036,.09)
+    if (Math.abs(sliding)>.014) lift(.263*fraction(Math.abs(sliding)*1.4),129+47*gate,.23,.074)
     else lift(0)
-    if (gas>.35 && prevAction<=.35 && uninterrupted) {
-      hit(1976,378,.271,.271,-.12,.98,0,.018)
-      hit(436,115,.175,.338,-.16,.58,.054,.031)
-    }
-    prevAction=action
-    prevLoad=load
-    lifting = travel
-    if (scene !== prevScene && prevScene) {
-      if (scene === 'lamp') cue('switch')
-      if (scene === 'waste') clack(.27,.58)
-      if (scene === 'furnace') hit(438,121,.39,1.31,-.1,.7,0,.166)
-    }
+    if (scene !== prevScene && prevScene && scene === 'lamp') cue('switch')
 
     // Keep the blocked grate, running pump and open outfall audible at
     // distinct levels, including the upper half of the discharge range.
@@ -292,21 +245,13 @@ function streetAudio(c: AudioContext) {
       clack(.14,.43)
     }
     spinning = pump > .4
-    const power = turbine ? 1 : chiller ? .71-.31*action : packing ? .613 : scene === 'lamp' ? .29-.068*action : .078+.1*gas
-    const exposed = scene === 'generator' ? action : 0
-    drive(.042*power + .043*pump, (turbine ? 98 : chiller ? 67 : 80) + 4*pump + .35*Math.sin(now*3.83),.09,.158)
-    fan(.205*power + .114*pump + .048*exposed, (turbine ? 462+248*exposed : chiller ? 331 : 206) + 11*Math.sin(now*3.3),.24,.19)
-    wind(scene === 'gas' ? .092*gas : scene === 'furnace' ? .157 : chiller ? .077-.024*action : scene === 'fiber' ? .036 : .003,
-      scene === 'gas' ? 2662 : scene === 'furnace' ? 427 : 1518,.1)
-
-    if (scene === 'furnace' && now > nextCrackle) {
-      const pop=563+sample()*1215
-      hit(pop,pop*.29,.032+sample()*.058,.131+sample()*.122,.365*sample()-.183,1.55,0,.004)
-      nextCrackle = now+.049+.31*sample()
-    }
+    // A transformer hums on the street's own supply, and stops with it.
+    const hum = scene === 'lamp' ? .29*(1-action) : .078
+    drive(.042*hum + .043*pump, 80 + 4*pump + .35*Math.sin(now*3.83),.09,.158)
+    fan(.205*hum + .114*pump, 206 + 11*Math.sin(now*3.3),.24,.19)
     const trainX = Number.isFinite(train) ? train! : 0
     const trainSpeed = Math.min(1,Math.abs(trainX-prevTrain)/dt/8) || 0
-    const nearest = (metro ? 1 : .17*cut) / (1 + .0018*trainX*trainX)
+    const nearest = (metro ? 1 : .17) / (1 + .0018*trainX*trainX)
     const roll = nearest*(.12+.88*trainSpeed)
     rail(.43*roll,153-36*width(trainX/19),trainX/25)
     motor(.036*roll,236+114*trainSpeed-33*width(trainX/11),trainX/25)
@@ -317,7 +262,6 @@ function streetAudio(c: AudioContext) {
     }
     prevDistance = distance
     prevScene = scene
-    prevCut = cut
     prevTrain = trainX
     lastFrame = now
   }

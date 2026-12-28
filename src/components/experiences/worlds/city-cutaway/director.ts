@@ -1,10 +1,9 @@
 import { rainAt, STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { compareStorm, measurement, secondOf, type Replay, type StormStep } from './replay'
 import type { Frame } from './district'
-import { heroX } from './car-motion'
 import { advance, catchment, clamp, initialDrainage, mix, responses, smooth, type Drainage } from './model'
-import { journey, maxExtent, maxSpan, opening, travelling, viewFor, type View, type ViewState } from './view'
-import type { StepId } from './story'
+import { descent, entrance, journey, maxExtent, maxSpan, opening, travelling, viewFor, type View, type ViewState } from './view'
+import { floorAt, type StepId } from './story'
 
 // Keep only the user's settings while visiting other parts of the city.
 // The 901 samples for each run can be reconstructed on return.
@@ -12,14 +11,18 @@ type StormBookmark = Pick<Replay, 'second' | 'clearAt' | 'lowAt'> & {
   step: StormStep; acted: boolean; away: boolean; gate?: boolean
 }
 export type Guide = ViewState & {
-  visit:number; trial:number; spread:number; running:boolean; rain:number; away:boolean; gate?:boolean
+  visit:number; trial:number; depth:number; running:boolean; rain:number; away:boolean; gate?:boolean
   initial?:Drainage; hold?:View; replay?:Replay; bookmark?:StormBookmark
 }
+/** Steady rain at high tide, for the step about the two pumps. */
+export const OUTAGE_RAIN = 64
+/** Nobody waits a quarter of a minute for a flood. */
+const OUTAGE_PACE = 2
 export const experiment = (s:StepId):s is StormStep=>s==='storm' || s==='tide'
 export function start(step:StepId,visit=0):Guide {
-  return {step,visit,acted:false,trial:0,detail:false,spread:1,running:true,rain:step==='tide'?134:84,away:false}
+  return {step,visit,acted:false,trial:0,detail:false,depth:0,running:true,rain:step==='tide'?134:step==='outfall'?OUTAGE_RAIN:84,away:false}
 }
-export const waterAtStart = (step:StepId)=>step==='tide'?initialDrainage(70,15):initialDrainage(44,2.1)
+export const waterAtStart = (step:StepId)=>step==='tide'?initialDrainage(70,15):step==='outfall'?initialDrainage(2,8.4):initialDrainage(44,2.1)
 /** start() remains the adjustable-rain simulator for old links. New storm
  * entries use the common timed experiment, including direct chapter jumps. */
 export function timed(p: Guide, t = 0, clearAt?: number, lowAt?: number): Guide {
@@ -64,7 +67,7 @@ export function seekStorm(p: Guide, t: number, play = false): Guide {
 export function compareAtCursor(p: Guide): Guide {
   const r = p.replay
   if (!r) return p
-  const next = { ...p, acted: !p.acted, detail: false, hold: p.detail ? undefined : p.hold }
+  const next = { ...p, acted: !p.acted, detail: false, away: false, gate: false, hold: p.detail ? undefined : p.hold }
   if (r.changed) return { ...next, trial: p.trial + 1 }
   const ended = r.second === STORM_SECONDS
   const at = ended ? 0 : r.second
@@ -99,146 +102,126 @@ export function canClear(p: Guide) {
   return p.step === 'storm' && !!p.replay && !p.replay.changed && p.replay.second < STORM_SECONDS &&
     watchpoint(p) === 'storm' && !p.detail
 }
-function target(p:Guide,cut:number,aspect:number):View {
+function target(p:Guide,aspect:number):View {
   const step=watchpoint(p)
-  if(step==='metro'&&experiment(p.step))return viewFor({...p,step,acted:true},cut)
-  if(step!==p.step)return viewFor({...p,step,acted:false},cut)
-  return viewFor(p.replay ? { ...p, acted: actionReached(p) } : p,cut,aspect)
-}
-function lift(p:Guide,t:number,still:boolean) {
-  if(p.step==='street')return still?0:smooth(3.72,7.35,t)
-  if(p.step==='slice')return p.spread
-  return p.step==='return'&&!p.acted?0:1
+  if(step==='metro'&&experiment(p.step))return entrance()
+  if(step==='slice'&&!p.detail)return descent(p.depth,aspect)
+  return viewFor({...p,step},aspect)
 }
 
 /** A single clock drives the wheels, water, train, camera, pump and sound.
- * Timed storm visits share a recording, adjustable rain integrates live. */
+ * Timed storm visits share a recording, the pump house integrates live. */
 export class Director {
   private p: Guide
   private time=0
   private age=0
-  private elapsed=0
   private travel=0
   private aspect=1.6
-  private distance=0
-  private train=20.3
+  private distance=14
+  private train=22
   private action=0
-  private cut=0
   private tide=0
   private blocked=0
-  private rain=.41
+  private rain=0
   private barrier=0
+  private depth=0
+  private slow=0
   private from: View
   private leg?: ReturnType<typeof journey>
   private orbit?:View
-  private startCut=0
-  private still:boolean
   water:Drainage
   view:View
 
   constructor(p:Guide,still:boolean) {
-    this.p=p; this.still=still
+    this.p=p
     this.water=p.replay?measurement(p.replay,p.acted):p.initial??waterAtStart(p.step)
-    this.cut=lift(p,0,still)
-    this.distance=p.step==='street'?(still?3.4:.68):4.7
     this.action=p.acted?1:0
-    this.elapsed=p.acted?3.95:0
-    this.tide=experiment(p.step)?(p.step==='tide' && actionReached(p)?0:1):p.step==='outfall'?this.action:0
+    this.depth=p.depth
+    this.tide=this.tideFor(p)
     this.blocked=grateBlocked(p)?1:0
-    this.rain=p.step==='return'?0:experiment(p.step)?Math.min(1,p.rain/(p.replay?160:110)):.41
-    this.barrier=p.step==='metro'?this.action:experiment(p.step)?responses(this.water).barrier:0
-    if(p.step==='metro')this.train=26.9
-    if(p.hold&&p.step==='street')this.cut=p.spread
+    this.rain=this.rainFor(p)
+    this.barrier=this.wet(p.step)?responses(this.water).barrier:0
+    if(p.step==='metro')this.train=0
     this.orbit=p.hold
-    this.from=this.view=p.hold??(p.step==='street'?opening(0,heroX(this.distance),0,still):target(p,this.cut,this.aspect))
+    this.from=this.view=p.hold??(p.step==='street'?opening(0,this.aspect,still):target(p,this.aspect))
   }
+
+  private wet(id:StepId){return experiment(id)||id==='outfall'}
+  private tideFor(p:Guide){
+    if(p.step==='tide')return actionReached(p)?0:1
+    return p.step==='storm'||p.step==='outfall'?1:.3
+  }
+  private rainFor(p:Guide){return p.replay?p.rain/160:this.wet(p.step)?Math.min(1,p.rain/110):0}
 
   resize(width:number,height:number){
     this.aspect=width/Math.max(1,height)
   }
 
-  private switch(p:Guide) {
+  private switch(p:Guide,still:boolean) {
     const previous=this.p
     const entered=p.visit!==previous.visit || p.step!==previous.step
-    const acted=p.trial!==previous.trial || p.acted!==previous.acted
     if(entered) {
       this.age=0; this.action=0
       this.water=p.initial??waterAtStart(p.step)
-      if(p.step==='street'){
-        this.time=0;this.train=20.3;this.distance=this.still?3.4:.68
-        this.cut=0
-      }
-      if(p.step==='metro')this.train=25.4
+      if(p.step==='metro')this.train=26
     }
-    if(acted||entered)this.elapsed=0
-    const move=entered||p.detail!==previous.detail||watchpoint(p)!==watchpoint(previous)||(acted && (p.step==='return' || p.step==='metro' || (p.step==='cooling' && !this.orbit)))
-    if(move || (previous.hold && !p.hold) || (p.step==='slice' && previous.spread!==p.spread && this.orbit)) {
+    const move=entered||p.detail!==previous.detail||watchpoint(p)!==watchpoint(previous)
+    if(move || (previous.hold && !p.hold)) {
       this.orbit=undefined
       this.travel=0
-      this.startCut=this.cut
       this.from=this.view
-      this.leg=journey(previous.step,p.step,this.from,target(p,lift(p,0,this.still),this.aspect))
-      if(p.step==='street'||this.still)this.leg=undefined
+      this.leg=still?undefined:journey(this.from,target(p,this.aspect))
     }
     this.p=p
   }
 
   tick(p:Guide,dt:number,reduced:boolean) {
-    this.still=reduced
-    if(this.p!==p)this.switch(p)
+    if(this.p!==p)this.switch(p,reduced)
     const id=p.step
-    const weather=experiment(id)
-    const motion=(weather&&!p.running)||(reduced&&id==='street')?0:dt
-    this.time+=motion;this.age+=motion;this.elapsed+=motion;this.travel+=dt
+    const recorded=experiment(id), wet=this.wet(id)
+    const motion=recorded&&!p.running?0:dt
+    this.time+=motion;this.age+=motion;this.travel+=dt
     const transitioning=this.leg && this.travel<this.leg.seconds && !reduced
-    const travellingCut=transitioning&&this.leg && this.leg.seconds>0
-    const wanted=lift(p,this.age,reduced)
-    if(id==='street'){
-      if(!this.orbit)this.cut=wanted
-    } else if(travellingCut && this.leg){
-      const closing=id==='return'&&!p.acted
-      const t=this.travel/this.leg.seconds
-      const openingCity=id==='return'&&p.acted
-      const f=closing?smooth(.51,1,t):openingCity?smooth(.025,.46,t):smooth(0,.7,t)
-      this.cut=mix(this.startCut,wanted,f)
-    } else this.cut=reduced?wanted:follow(this.cut,wanted,dt,16)
-    if(Math.abs(wanted-this.cut)<.0006 && !this.orbit)this.cut=wanted
-    this.action=follow(this.action,p.acted?1:0,dt,id==='outfall'?1.31:id==='cooling'?1.06:4.34)
+    this.action=reduced?(p.acted?1:0):follow(this.action,p.acted?1:0,dt,id==='pile'?1.5:3.6)
+    this.depth=reduced?p.depth:follow(this.depth,p.depth,dt,7)
     if (p.replay) this.water=measurement(p.replay,p.acted)
-    else if(weather && motion>0) {
-      this.water=advance(this.water,{rain:p.rain,clear:id==='tide'||p.acted,tide:id==='storm'||!p.acted?1:0},motion*catchment.secondsPerSecond)
+    else if(wet && motion>0) {
+      this.water=advance(this.water,{
+        rain:p.rain,clear:id!=='storm'||p.acted,tide:id==='tide'&&p.acted?0:1,pump:id!=='outfall'||!p.acted,
+      },motion*catchment.secondsPerSecond*(id==='outfall'?OUTAGE_PACE:1))
     }
     const response=responses(this.water)
-    const slow=weather?response.slowdown:0
-    const pace=id==='street'&&!reduced?mix(3.12,9.1,smooth(2.44,4.12,this.age)):9.1
-    this.distance+=motion*pace*(1-.84*slow)
-    this.train+=motion
-    this.rain=p.replay?p.rain/160:follow(this.rain,id==='return'?0:weather?Math.min(1,p.rain/110):.41,dt,3.3)
-    const blocked=grateBlocked(p)?1:0
-    const tide=id==='outfall'?this.action:id==='storm'||(id==='tide'&&!actionReached(p))?1:0
-    const stillFrame=p.replay && (!p.running || reduced)
-    this.blocked=stillFrame?blocked:follow(this.blocked,blocked,dt,6.36)
-    this.tide=stillFrame?tide:follow(this.tide,tide,dt,2.41)
+    const rush=id==='metro'?this.action:0
+    const live=id==='lamp'?1-this.action:1
+    const slow=wet?response.slowdown:id==='lamp'?.86*smooth(.3,1,this.action):0
+    this.slow=recorded?slow:follow(this.slow,slow,dt,2.2)
+    this.distance+=motion*9.1*(1-.84*this.slow)
+    this.train+=motion*(1+.75*rush)
+    this.rain=p.replay&&(!p.running||reduced)?this.rainFor(p):follow(this.rain,this.rainFor(p),dt,2.6)
+    const blocked=grateBlocked(p)?1:0, tide=this.tideFor(p)
+    const frozen=p.replay && (!p.running || reduced)
+    this.blocked=frozen?blocked:follow(this.blocked,blocked,dt,6.36)
+    this.tide=frozen?tide:follow(this.tide,tide,dt,1.7)
     // Depth already eases the barrier over a 12 mm interval. A second
     // delay here could let the gate drift after a visitor froze the water.
-    const manualGate=id==='metro'&&p.acted?smooth(.81,1.91,this.elapsed):0
-    this.barrier=weather?response.barrier:follow(this.barrier,manualGate,dt,5.1)
-    const pump=weather?response.pump:id==='outfall'?smooth(.72,.97,this.tide):0
-    const gravity=weather?clamp((this.water.outletRate-this.water.pumpRate)/catchment.gravity)
-      :mix(1,catchment.highTailwater/catchment.gravity,this.tide)
-    const fill=weather?response.fullness:.243+.544*this.tide
-    const shot=id==='street'?opening(this.age,heroX(this.distance),this.cut,reduced):target(p,this.cut,this.aspect)
+    this.barrier=wet?response.barrier:follow(this.barrier,0,dt,5.1)
+    const pump=wet?response.pump:0
+    const gravity=wet?clamp((this.water.outletRate-this.water.pumpRate)/catchment.gravity):0
+    const shot=id==='street'?opening(this.age,this.aspect,reduced):id==='slice'&&!p.detail?descent(this.depth,this.aspect):target(p,this.aspect)
     this.view=this.orbit??(transitioning && this.leg?travelling(this.from,shot,this.leg,this.travel):shot)
     const f:Frame={
-      stage:id,visit:p.visit,replay:p.replay?watchpoint(p):undefined,time:this.time,distance:this.distance,cut:this.cut,train:this.train,action:this.action,
-      elapsed:this.elapsed,rain:this.rain,pump,gravity,slow,tide:this.tide,fill,blocked:this.blocked,rise:this.barrier,
-      pond:weather?response.depthMm/1000:id==='return'?.003:.011,
-      flow:weather?this.water.inletRate/catchment.inlet:id==='return'?.182:.572,
+      stage:id,visit:p.visit,time:this.time,distance:this.distance,train:this.train,action:this.action,
+      layer:id==='slice'?floorAt(this.depth).layer:undefined,metres:floorAt(this.depth).metres,
+      rain:this.rain,pump,gravity,slow:this.slow,tide:this.tide,
+      fill:wet?response.fullness:.16,blocked:this.blocked,rise:this.barrier,live,rush,
+      sink:id==='pile'?this.action:0,halted:id==='outfall'&&p.acted,
+      pond:wet?response.depthMm/1000:0,
+      flow:wet?this.water.inletRate/catchment.inlet:0,
       // Cumulative volume advances the ripples without phase jumps as
       // discharge changes. Rewinding restores their phase too.
-      inletPhase:weather?this.water.inletTotal/(catchment.inlet*catchment.secondsPerSecond):this.time,
+      inletPhase:wet?this.water.inletTotal/(catchment.inlet*catchment.secondsPerSecond):this.time,
     }
-    return {f, moving:!!transitioning||(!this.orbit&&id==='street'&&this.age<16.26&&!reduced),manual:!!this.orbit}
+    return {f, moving:!!transitioning||(!this.orbit&&id==='street'&&this.age<11&&!reduced),manual:!!this.orbit}
   }
 
   orbitBy(dx:number,dy:number,factor:number,pan=false) {
@@ -246,12 +229,12 @@ export class Director {
     const v:View=[...shot]
     if(pan){
       const span=v[5]
-      v[0]=clamp(v[0]-dx*span*Math.cos(v[3]),-121,124)
-      v[1]=clamp(v[1]+dy*span,-14,54)
-      v[2]=clamp(v[2]+dx*span*Math.sin(v[3]),-26,10)
+      v[0]=clamp(v[0]-dx*span*Math.cos(v[3]),-62,82)
+      v[1]=clamp(v[1]+dy*span,-24,40)
+      v[2]=clamp(v[2]+dx*span*Math.sin(v[3]),-36,10)
     }else{
-      v[3]=clamp(v[3]-dx*2.32,-1.489,1.489)
-      v[4]=clamp(v[4]+dy*1.96,-.119,1.315)
+      v[3]=clamp(v[3]-dx*2.32,-1.35,1.35)
+      v[4]=clamp(v[4]+dy*1.96,-.05,1.2)
     }
     const zoom=clamp(factor,Math.max(.58/v[5],.53/v[6]),Math.min(maxSpan/v[5],maxExtent/v[6]))
     v[5]*=zoom; v[6]*=zoom

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, catchment as c, coolingDemand, depth, initialDrainage, poolVolume, pumpPower, rainRate, responses } from './model'
+import { advance, catchment as c, depth, initialDrainage, poolVolume, pumpPower, rainRate, responses } from './model'
 
 describe('two stores below the crossing', () => {
   it('converts millimetres per hour and a widening pool in SI units', () => {
@@ -48,11 +48,21 @@ describe('two stores below the crossing', () => {
     expect(advance({ ...half, pumping: true }, dry, 1).pumping).toBe(true)
     expect(advance(initialDrainage(0, 0), dry, 100).outTotal).toBe(0)
   })
-  it('does not change the cooling load when stored ice is used', () => {
-    const a = coolingDemand(false), b = coolingDemand(true)
-    expect(a.heat).toBe(b.heat)
-    expect(b.electric).toBeLessThan(a.electric)
-    expect(b.electric).toBeGreaterThan(8)
-    expect((b.electric - 8) * 5 + b.fromStore).toBeCloseTo(b.heat)
+  it('floods the street when the pumps are switched off, and clears it once they run again', () => {
+    const storm = { rain: 64, tide: 1, clear: true }
+    let on = initialDrainage(2, 8.4), off = on
+    for (let i = 0; i < 24; i++) {
+      on = advance(on, storm, 30)
+      off = advance(off, { ...storm, pump: false }, 30)
+      expect(off.pumpRate).toBe(0)
+      expect(responses(on).depthMm).toBeLessThan(25)
+    }
+    expect(off.well).toBeCloseTo(c.wetWell)
+    expect(responses(off).barrier).toBe(1)
+    expect(responses(off).slowdown).toBeGreaterThan(.5)
+    const wet = responses(off).depthMm
+    for (let i = 0; i < 60; i++) off = advance(off, storm, 30)
+    expect(responses(off).depthMm).toBeLessThan(wet / 3)
+    expect(responses(off).barrier).toBe(0)
   })
 })

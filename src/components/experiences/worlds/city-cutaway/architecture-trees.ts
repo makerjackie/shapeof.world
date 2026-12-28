@@ -131,8 +131,8 @@ function canopy(s: Street, x: number, y: number, z: number, h: number, rnd: () =
 
 function planter(s: Street, x: number, y: number, z: number, w: number, rnd: () => number, mobile: boolean) {
   if (y < 1) s.footprint(x, z, w * 1.19, 1.23, 1.38)
-  s.box(x, y + .184, z, w, .368, .87, 0x495b63)
-  s.box(x, y + .37, z, w + .06, .084, .96, 0x8f8e81)
+  s.box(x, y + .184, z, w, .368, .87, 0xa9a294)
+  s.box(x, y + .37, z, w + .06, .084, .96, 0xd3ccbd)
   s.box(x, y + .41, z, w - .13, .1, .786, 0x392c26)
   const count = Math.floor((mobile ? 7 : 13) * w)
   for (let i = 0; i < count; i++) {
@@ -166,7 +166,7 @@ export function greenery(s: Street, mobile: boolean) {
 
   const wind = { value: 0 }
   const material = new T.MeshLambertMaterial({
-    map: leafPrint(), color: 0xacc5bd, vertexColors: true, alphaTest: .24, side: T.DoubleSide, emissive: 0x020907,
+    map: leafPrint(), color: 0xf4f6e6, vertexColors: true, alphaTest: .3, side: T.DoubleSide,
   })
   material.onBeforeCompile = shader => {
     shader.uniforms.uWind = wind

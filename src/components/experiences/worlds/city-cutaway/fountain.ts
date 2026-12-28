@@ -32,10 +32,10 @@ function stainless(parent:T.Group) {
   const shadow=new T.Mesh(new T.PlaneGeometry(1.63,1.51),new T.MeshBasicMaterial({
     transparent:true,depthWrite:false,map:texture(160,160,c=>{
       const g=c.createRadialGradient(80,80,1,80,80,79)
-      g.addColorStop(0,'rgba(0,6,9,0.97)')
-      g.addColorStop(.536,'rgba(0,9,12,0.81)')
-      g.addColorStop(.647,'rgba(0,11,15,0.38)')
-      g.addColorStop(1,'rgba(1,12,22,0)')
+      g.addColorStop(0,'rgba(30,26,20,0.62)')
+      g.addColorStop(.536,'rgba(30,26,20,0.5)')
+      g.addColorStop(.647,'rgba(30,26,20,0.2)')
+      g.addColorStop(1,'rgba(30,26,20,0)')
       c.fillStyle=g;c.fillRect(0,0,160,160)
     }),
   }))

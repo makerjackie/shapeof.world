@@ -19,6 +19,7 @@ export type Weather = {
   rain: number   // mm/h
   clear: boolean
   tide: number   // 0..1, relative tailwater
+  pump?: boolean // false when somebody has switched the station off
 }
 export type Drainage = {
   street: number
@@ -73,7 +74,7 @@ export function advance(s: Drainage, weather: Weather, seconds: number): Drainag
   let inlet = 0, pump = 0, out = 0, spill = 0
   for (let i = 0; i < steps; i++) {
     if (well >= c.pumpOn) pumping = true
-    if (well <= c.pumpOff) pumping = false
+    if (well <= c.pumpOff || weather.pump === false) pumping = false
     const q = Math.min(well, gate * dt * Math.min(1, Math.sqrt(well / 2.5)))
     const lift = pumping ? Math.min(well - q, c.pump * dt) : 0
     well -= q + lift
@@ -105,11 +106,5 @@ export function responses(s: Drainage) {
     spill: s.street >= poolVolume(catchment.kerb) - 1e-6,
   }
 }
-/** Illustrative feeder demand. The station and the lamp have separate circuits. */
-export const pumpPower = (rate: number) => 1000 * 9.81 * rate * 5.5 / .72 / 1000 // kW
-/** A closed chilled-water loop. A share of the load can move to stored ice. */
-export function coolingDemand(ice: boolean) {
-  const heat = 4.18 * 12 * (12 - 7) // kW, kg/s × kJ/(kg K) × K
-  const fromStore = ice ? .6 * heat : 0
-  return { heat, fromStore, electric: (heat - fromStore) / 5 + 8 }
-}
+/** Shaft power of the station: 5.5 m of lift at 72 % efficiency, in kW. */
+export const pumpPower = (rate: number) => 1000 * 9.81 * rate * 5.5 / .72 / 1000

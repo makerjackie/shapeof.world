@@ -5,7 +5,7 @@ import { PI, seeded, texture, type Workshop } from './workshop'
 export const railY=-12.76, line=6.55, spacing=17.63, stopX=-12, floorY=1.205
 export const cars=[-spacing,0,spacing], portals=[-6,-2,2,6]
 export const gateMarks=cars.flatMap(car => portals.map(x=>stopX+car+x))
-export const steel=0x91a2ac, nickel=0xc5ced0, ink=0x15232c, ruby=0xc73334, white=0xd8e0df
+export const steel=0xaab2b5, nickel=0xd3d8d7, ink=0x2b363b, ruby=0xc73334, white=0xd8e0df
 export const warm=0xffefce, orange=0xf2b858
 
 const plates={
@@ -133,7 +133,7 @@ export function finishes() {
   const coat=texture(128,256,g=>{
     const gradient=g.createLinearGradient(0,0,19,256)
     for (const [u,v] of [[0,.83],[.095,.37],[.241,.64],[.254,.35],[.773,.19],[1,.52]] as const)
-      gradient.addColorStop(u,'rgba(142,199,209,'+v+')')
+      gradient.addColorStop(u,'rgba(214,232,236,'+v+')')
     g.fillStyle=gradient
     g.fillRect(0,0,128,256)
   })
@@ -206,16 +206,16 @@ export function deck(parent:T.Group,x:number,z:number,w:number,d:number,platform
   canvas.height=height
   const g=canvas.getContext('2d')!
   const random=seeded(4332)
-  g.fillStyle=platform?'#849297':'#53656b'
+  g.fillStyle=platform?'#c9ccc6':'#8a9597'
   g.fillRect(0,0,width,height)
   for(let i=0;i<width*height*.08;i++){
-    g.fillStyle=i%2?'#f6f9ef29':'#0d222f33'
+    g.fillStyle=i%2?'#f6f9ef29':'#5a625f33'
     g.fillRect(random()*width,random()*height,1+random(),1)
   }
   g.scale(scale,scale)
   g.translate(w/2-x,d/2-z)
   if(platform){
-    g.fillStyle='#28384197'
+    g.fillStyle='#8f959188'
     for(let i=x-w/2;i<x+w/2;i+=.79)g.fillRect(i,z-d/2,.015,d)
     for(let j=z-d/2;j<z+d/2;j+=.79)g.fillRect(x-w/2,j,w,.016)
     const edge=z<6?z+d/2:z-d/2, side=z<6?-1:1
@@ -248,9 +248,9 @@ export function deck(parent:T.Group,x:number,z:number,w:number,d:number,platform
     g.translate(cx,cz)
     g.scale(rx,rz)
     const fade=g.createRadialGradient(0,0,0,0,0,1)
-    fade.addColorStop(0,'rgba(2,12,19,'+strength+')')
-    fade.addColorStop(.49,'rgba(3,14,23,'+(strength*.64)+')')
-    fade.addColorStop(1,'rgba(4,12,23,0)')
+    fade.addColorStop(0,'rgba(40,38,34,'+strength+')')
+    fade.addColorStop(.49,'rgba(40,38,34,'+(strength*.64)+')')
+    fade.addColorStop(1,'rgba(40,38,34,0)')
     g.fillStyle=fade
     g.fillRect(-1,-1,2,2)
     g.restore()
