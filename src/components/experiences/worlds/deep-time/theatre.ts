@@ -5,7 +5,7 @@ import { Fine } from '~/lib/fine-screen'
 import { Eras } from './eras'
 import { Globe, type Pictures, type Scene } from './globe'
 import { Marks } from './marks'
-import { ageAt, along, clamp, ease, lookAt, mix, moonAt, oldest, PLAY, seaDrop, SIGHTS, slowly, type Look, type Span } from './model'
+import { ageAt, along, clamp, ease, lookAt, mix, moonAt, oldest, PLAY, seaDrop, SIGHTS, slowly, sweep, type Look, type Span } from './model'
 import { latLon, Plates, spot, type V3 } from './plates'
 import { Stage } from './stage'
 
@@ -24,16 +24,18 @@ export type Live = {
   calm: boolean
 }
 /** What the page may want to say, a few times a second. `metres` is missing while the pictures are on their way. */
-export type News = { age: number; lat: number; metres: number | null; warmest: number; /** Yearly mean against the same place today, in °C; missing until the picture of today is here. */ warmer: number | null; since: number }
-export type Urls = { turns: string; plates: string; ground: string; eras: string; fine: string; finer: string; day: string; night: string; clouds: string; moon: string }
+export type News = { age: number; lat: number; metres: number | null; warmest: number; since: number }
+export type Urls = { turns: string; plates: string; ground: string; eras: string; fine: string; finer: string; day: string; night: string; moon: string }
 
 const RAD = Math.PI / 180, LENS = 0.2309
 /** The place the opening drifts back to. */
 export const FIRST = 480
-const CRATER = spot(...SIGHTS.dinosaurs)
+const CRATER = spot(...SIGHTS.dinosaurs!)
 const add = (a: V3, b: V3, k: number): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const unit = (a: V3): V3 => { const n = Math.hypot(...a); return [a[0] / n, a[1] / n, a[2] / n] }
+/** How far from the middle of the globe a home may be, in degrees, when the eye looks at something else: still in the light. */
+const ASIDE = 36
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const around = (v: number) => ((((v + 180) % 360) + 360) % 360) - 180
 
@@ -58,8 +60,8 @@ export class Theatre {
   onMove: (patch: Partial<Live>) => void = () => {}
   /** A tap on the globe: a place of today, or nothing when that ground is gone. */
   onPick: (place: { lat: number; lon: number } | null) => void = () => {}
-  /** Where the name of the home and the word for the equator go, in screen pixels. */
-  onTags: (tags: { home?: [number, number]; line?: [number, number] }) => void = () => {}
+  /** Where the names go, in screen pixels: the home then, the same home today, the equator. */
+  onTags: (tags: { home?: [number, number]; today?: [number, number]; line?: [number, number] }) => void = () => {}
   seconds = 0
   readonly small: boolean
   private raf = 0
@@ -78,11 +80,15 @@ export class Theatre {
   private spin = ahead()
   private extra = new Set<string>()
   /** Shown now, on the way to what is asked for. */
-  private now = { age: 0, lon: 0, lat: 14, dusk: 0, line: 0, back: 1, open: 1 }
+  private now = { age: 0, lon: 0, lat: 14, dusk: 0, line: 0, back: 1, open: 1, space: 0 }
   private drift = 0
+  /** On the way from one stop to the next. */
+  private going: { from: number; to: number; at: number; long: number } | null = null
+  /** Where the home was, every five million years, today first. */
+  private way: { key: string; at: V3[] } = { key: '', at: [] }
   private moving = 0
   private view: Scene | null = null
-  private news: News = { age: 0, lat: 0, metres: null, warmest: 0, warmer: null, since: 0 }
+  private news: News = { age: 0, lat: 0, metres: null, warmest: 0, since: 0 }
   look: Look = lookAt(0)
 
   constructor(private host: HTMLElement, readonly live: Live, private urls: Urls) {
@@ -90,7 +96,7 @@ export class Theatre {
     // Its own canvas each time: a page that is shown twice in a row must not find a used one.
     const canvas = this.canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true'); host.appendChild(canvas); this.stage = new Stage(canvas); const gl = this.stage.gl
     if (!gl.getContext().getExtension('EXT_color_buffer_float') && !gl.getContext().getExtension('EXT_color_buffer_half_float')) { this.stage.dispose(); canvas.remove(); throw new Error('no float targets') }
-    this.eras = new Eras(urls.eras, this.small ? 26 : 60, this.small ? 3 : 6); this.now.age = live.opening ? 0 : live.age; this.now.open = +live.opening; this.spin = { ...live.turn }
+    this.eras = new Eras(urls.eras, this.small ? 26 : 60, this.small ? 3 : 6); this.now.age = live.opening ? 0 : live.age; this.now.open = +live.opening; this.now.space = +(live.span === 'day'); this.spin = { ...live.turn }
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(host); this.stopHands = this.hands(); this.fit(); this.last = performance.now()
     const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.step(now) }
     this.raf = requestAnimationFrame(loop); this.warming = this.build().catch(error => console.error(error))
@@ -98,24 +104,36 @@ export class Theatre {
   private async build() {
     const gl = this.stage.gl, u = this.urls
     this.eras.want(this.now.age, 0)
-    const [plates, ground, day, fine, clouds] = await Promise.all([Plates.load(u), picture(gl, u.ground, true), picture(gl, u.day, true), picture(gl, u.fine, false, true), picture(gl, u.clouds, false)])
+    const [plates, ground, day, fine] = await Promise.all([Plates.load(u), picture(gl, u.ground, true), picture(gl, u.day, true), picture(gl, u.fine, false, true)])
     if (this.closed) return; ground.wrapS = T.ClampToEdgeWrapping; ground.generateMipmaps = false; ground.minFilter = T.LinearFilter
-    this.plates = plates; this.globe = new Globe(gl, plates, { ground, day, fine, clouds, night: nothing(0, 0, 0), moon: nothing(120, 118, 114) }, this.small); this.fit()
+    this.plates = plates; this.globe = new Globe(gl, plates, { ground, day, fine, night: nothing(0, 0, 0), moon: nothing(120, 118, 114) }, this.small); this.fit()
     await Promise.race([Promise.all([this.globe.warm(), this.stage.warm()]), new Promise(done => setTimeout(done, 6000))]); if (this.closed) return
-    const [lat, lon] = latLon(plates.was(spot(this.live.lat, this.live.lon), this.now.age)); this.now.lon = lon; this.now.lat = this.leaning(lat); this.look = lookAt(this.now.age); this.counted = -40; this.onReady()
+    const [lat, lon] = latLon(plates.was(spot(this.live.lat, this.live.lon), this.now.age)); this.now.lon = this.aim(this.now.age, lon); this.now.lat = this.leaning(lat); this.look = lookAt(this.now.age); this.counted = -40; this.onReady()
   }
   /** Bigger pictures and rare ones, when they are of use. */
   private more() {
     const g = this.globe!, gl = this.stage.gl, ask = (key: keyof Pictures, url: string, colour: boolean, one = false) => { if (this.extra.has(url)) return; this.extra.add(url); void picture(gl, url, colour, one).then(t => { if (this.closed) t.dispose(); else g.swap(key, t) }).catch(error => console.warn(error)) }
     if (this.seconds > 2.5 && !this.small) ask('fine', this.urls.finer, false, true)
-    if (this.live.opening) return
-    if (this.live.span !== 'day' || this.now.age < 6) ask('night', this.urls.night, true)
+    if (this.live.opening || this.live.span !== 'day') return
+    if (this.now.age < 60) ask('night', this.urls.night, true)
     if (this.now.age < 3900) ask('moon', this.urls.moon, true)
   }
   get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
   private get flat() { return this.tall < 480 }
-  /** Where the eye stands for a home at this latitude: near enough to see it above the time bar, far enough to see it move north and south. */
-  private leaning(lat: number) { return clamp(lat * 0.62 + 5 + Math.min(0, lat + 40) * 0.5, -66, 58) }
+  /** Where the eye stands for a home at this latitude: close to level, so that the equator stays in the middle and the home is seen to go north and south. */
+  private leaning(lat: number) { return clamp(lat * 0.36 + 3, -32, 27) }
+  /** The longitude the eye follows. Close to a pole longitude means nothing and may leap, so the years before and after have a say. */
+  private aim(age: number, lon: number) {
+    if (!this.plates || age > 540) return lon; const today = spot(this.live.lat, this.live.lon); let x = 0, y = 0
+    for (let k = -6; k <= 6; k++) { const p = this.plates.was(today, clamp(age + k * 7, 0, 540)), w = 7 - Math.abs(k); x += p[0] * w; y += p[1] * w } return Math.atan2(y, x) / RAD
+  }
+  /** Drifts from here to that age, slowly enough to follow. */
+  travel(age: number) { const from = Math.min(this.now.age, 540); this.now.age = from; this.going = this.live.calm ? null : { from, to: age, at: 0, long: sweep(from, age) } }
+  get travelling() { return !!this.going }
+  private trail(age: number): V3[] {
+    const { lat, lon } = this.live, key = `${lat}|${lon}`, plates = this.plates!, today = spot(lat, lon); if (this.way.key !== key) this.way = { key, at: Array.from({ length: 109 }, (_, k) => plates.was(today, k * 5)) }
+    const n = Math.floor(age / 5 + 1e-6); return [...this.way.at.slice(0, n + 1), plates.was(today, age)]
+  }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height; const budget = (this.small ? 0.95e6 : 2.5e6) * [1, 0.7, 0.48, 0.32][this.level], ratio = this.fine.ratio(box.width, box.height, Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height))))
@@ -134,46 +152,53 @@ export class Theatre {
       if (this.eras.count > 3 || quick) this.drift += delta; const d = quick ? 999 : this.drift, there = ease(2.2, 17, d), again = quick ? 0 : ease(24, 46, d); if (d > 50 && !quick) this.drift = 0; n.age = quick ? FIRST : FIRST * (there - again); if (Math.abs(n.age - l.age) > 0.5) l.age = n.age
     } else {
       if (l.playing) { const at = along(l.span, l.age) + (delta / PLAY[l.span]) * (l.span === 'day' ? slowly(l.age) : 1); this.onMove(at >= 1 ? { age: 0, playing: false } : { age: ageAt(l.span, at) }) }
-      const gap = l.age - n.age, e = quick || l.playing && Math.abs(gap) < oldest(l.span) * 0.02 ? 1 : 1 - Math.exp(-delta * 8); n.age += gap * e; if (Math.abs(l.age - n.age) < oldest(l.span) * 0.00004) n.age = l.age
+      if (this.going && Math.abs(this.going.to - l.age) > 1e-6) this.going = null
+      if (this.going) { const g = this.going; g.at += delta; n.age = mix(g.from, g.to, ease(0, g.long, g.at)); if (g.at >= g.long) this.going = null }
+      const gap = this.going ? 0 : l.age - n.age, e = quick || l.playing && Math.abs(gap) < oldest(l.span) * 0.02 ? 1 : 1 - Math.exp(-delta * 8); n.age += gap * e; if (!this.going && Math.abs(l.age - n.age) < oldest(l.span) * 0.00004) n.age = l.age
     }
-    const pace = (n.age - before) / delta; this.moving = mix(this.moving, pace, 0.2); this.eras.want(n.age, Math.abs(this.moving) < 0.2 ? 0 : Math.sign(this.moving), l.opening && !quick ? 20 : 5) // the opening does with one picture in four
+    const pace = (n.age - before) / delta; this.moving = mix(this.moving, pace, 0.2); this.eras.want(n.age, Math.abs(this.moving) < 0.2 ? 0 : Math.sign(this.moving), l.opening && !quick ? 20 : 5, !l.opening || this.seconds > 12) // the opening does with one picture in four
     const era = this.eras.around(n.age); if (!era) return
     s.fade = quick ? 1 : Math.min(1, s.fade + delta / 1.1); this.paint(delta, era); s.show(); this.fine.show(s.gl)
   }
 
   private paint(delta: number, era: NonNullable<ReturnType<Eras['around']>>) {
-    const l = this.live, n = this.now, plates = this.plates!, globe = this.globe!, quick = l.calm, e = quick ? 1 : 1 - Math.exp(-delta * 7), t = this.spin, look = this.look, want = lookAt(n.age), soon = quick ? 1 : 1 - Math.exp(-delta * 9)
+    const l = this.live, n = this.now, plates = this.plates!, globe = this.globe!, quick = l.calm, e = quick ? 1 : 1 - Math.exp(-delta * 7), t = this.spin, look = this.look, want = lookAt(n.age), day = l.span === 'day' && !l.opening, soon = quick ? 1 : 1 - Math.exp(-delta * 9)
+    if (!day) want.lights = 0 // the main story stays in daylight
     for (const key in want) { const at = key as keyof Look; look[at] = mix(look[at], want[at], soon) } // a fast hand must not make the whole globe blink
     t.yaw = mix(t.yaw, l.turn.yaw, e); t.pitch = mix(t.pitch, l.turn.pitch, e); t.zoom = mix(t.zoom, l.turn.zoom, e)
     // The eye goes along with the home: longitude cannot be measured for old times, latitude can, so only that is seen to change.
     const today = spot(l.lat, l.lon), { plate, since } = plates.plateOf(today), home = plates.was(today, n.age), [lat, lon] = latLon(home), k = quick ? 1 : 1 - Math.exp(-delta * 5)
-    n.lon = around(n.lon + around(lon - n.lon) * k); n.lat = mix(n.lat, this.leaning(lat), k); const lava = look.lava; n.back = mix(n.back, 1 + (this.narrow ? 0.42 : 0.86) * lava, k); n.dusk = mix(n.dusk, l.opening ? 0 : look.lights, quick ? 1 : 1 - Math.exp(-delta * 1.8)); n.line = mix(n.line, l.opening ? 0.45 : look.known * (1 - n.dusk) * 0.9, k); n.open = mix(n.open, +l.opening, quick ? 1 : 1 - Math.exp(-delta * 2.4))
-    const sway = quick || !l.opening ? 0 : Math.sin(this.seconds * 0.13) * 5, side = this.narrow || this.bare ? 0 : this.flat ? 22 : 11, vlon = (n.lon + side * 0.4 - 6 + t.yaw + sway) * RAD, vlat = clamp(n.lat + t.pitch, -84, 84) * RAD
+    n.lon = around(n.lon + around(this.aim(n.age, lon) - n.lon) * k); n.space = mix(n.space, +day, k); n.lat = mix(n.lat, this.leaning(lat), k); const lava = look.lava; n.back = mix(n.back, 1 + (this.narrow ? 0.42 : 0.86) * lava, k); n.dusk = mix(n.dusk, l.opening ? 0 : look.lights, quick ? 1 : 1 - Math.exp(-delta * 1.8)); n.line = mix(n.line, look.known * (1 - n.dusk) * (day ? 0.6 : 1), k); n.open = mix(n.open, +l.opening, quick ? 1 : 1 - Math.exp(-delta * 2.4))
+    const sway = quick || !l.opening ? 0 : Math.sin(this.seconds * 0.13) * 5, vlon = (n.lon + 7 + t.yaw + sway) * RAD, vlat = clamp(n.lat + t.pitch, -84, 84) * RAD
     const out: V3 = [Math.cos(vlat) * Math.cos(vlon), Math.cos(vlat) * Math.sin(vlon), Math.sin(vlat)], right: V3 = [-Math.sin(vlon), Math.cos(vlon), 0], up = cross(out, right), aspect = this.wide / this.tall
-    const share = (this.narrow ? (this.wide / this.tall) * 1.07 : this.flat ? 1.16 : 1.03) * (this.bare ? 0.86 : 1), reach = Math.sqrt(1 + 1 / (share * LENS * t.zoom / n.back) ** 2), eye = add([0, 0, 0], out, reach)
-    const lens: Scene['lens'] = [LENS * aspect, LENS, this.bare || this.narrow ? 0 : this.flat ? 0.36 : 0.29, this.bare ? 0 : this.narrow ? -0.1 : this.flat ? 0.08 : 0.05], dusk = n.dusk
-    const sun = unit(add(add(add([0, 0, 0], right, mix(-0.6, -0.93, dusk)), up, mix(0.4, 0.22, dusk)), out, mix(0.69, -0.32, dusk)))
+    const share = (this.narrow ? (this.wide / this.tall) * 0.95 : this.flat ? 0.98 : 0.8) * (this.bare ? 1.05 : 1), reach = Math.sqrt(1 + 1 / (share * LENS * t.zoom / n.back) ** 2), eye = add([0, 0, 0], out, reach)
+    const lens: Scene['lens'] = [LENS * aspect, LENS, this.bare || this.narrow ? 0 : this.flat ? 0.36 : 0.3, this.bare ? 0 : this.narrow ? -0.1 : this.flat ? 0.16 : 0.1], dusk = n.dusk
+    const sun = unit(add(add(add([0, 0, 0], right, mix(-0.7, -0.93, dusk)), up, mix(0.36, 0.22, dusk)), out, mix(0.62, -0.32, dusk))) // low, from the side: hills throw shadows
     // The Moon at its true distance: first between us and the young Earth, later far behind it. It waits until the eye has
     // stepped back: otherwise a fast hand would fly us right through it.
     const stepped = clamp((n.back - 1) / (this.narrow ? 0.42 : 0.86)), born = Math.min(n.age, stepped < 0.9 ? 4385 + 65 * (0.5 - Math.sin(Math.asin(1 - 2 * stepped) / 3)) : mix(4437, 4545, ease(0.9, 0.995, stepped)))
     const far = moonAt(born), see = (x: number, y: number, near: boolean): V3 => { const d = unit(add(add(add([0, 0, 0], out, -1), right, (x - lens[2]) * lens[0]), up, (y - lens[3]) * lens[1])), b = dot(eye, d), q = b * b - (reach * reach - far * far), z = q > 0 ? (near ? -b - Math.sqrt(q) : -b + Math.sqrt(q)) : -b; return unit(add(eye, d, Math.max(z, 0.9))) }
     const front = ease(4400, 4490, born), a = see(this.narrow ? 0.6 : 0.8, this.narrow ? 0.27 : 0.56, true), b = see(this.narrow ? 0.66 : 0.9, this.narrow ? 0.4 : 0.62, false), turnOf = (v: V3) => Math.atan2(dot(v, right), dot(v, out)), ta = turnOf(a), tb = turnOf(b), th = mix(tb < 0 ? tb + 2 * Math.PI : tb, ta, front), rise = mix(dot(b, up), dot(a, up), front), level = Math.sqrt(1 - rise * rise), moon = add(add(add([0, 0, 0], right, Math.sin(th) * level * far), out, Math.cos(th) * level * far), up, rise * far)
     if (!quick) globe.spin += delta * 0.006
-    const scene: Scene = this.view = { eye, right, up, ahead: [-out[0], -out[1], -out[2]], lens, pixel: (2 * LENS) / this.stage.light.height, sun, moon, time: this.seconds + 20, line: n.line, hit: n.age < 80 ? plates.was(CRATER, Math.min(66, n.age)) : CRATER, now: 1 - ease(0.8, 4.2, n.age) }
+    const scene: Scene = this.view = { eye, right, up, ahead: [-out[0], -out[1], -out[2]], lens, pixel: (2 * LENS) / this.stage.light.height, sun, moon, time: this.seconds + 20, line: n.line, hit: n.age < 80 ? plates.was(CRATER, Math.min(66, n.age)) : CRATER, now: 1 - ease(0.8, 4.2, n.age), space: n.space }
     film({ live: l, theatre: this, scene, look })
     globe.draw(n.age, look, era, scene, this.stage.light)
-    const alive = n.age <= Math.max(since, 0) || since >= 1000, ringed = clamp(1 - ease(2300, 2900, n.age)) * (alive ? 1 : 0.35), px = this.stage.light.height / this.tall; this.marks.draw(this.stage.gl, this.stage.light, scene, home, ringed, (this.narrow ? 46 : 56) * px, look.known > 0.5 && alive)
+    const alive = n.age <= Math.max(since, 0) || since >= 1000, ringed = clamp(1 - ease(2300, 2900, n.age)) * (alive ? 1 : 0.35), px = this.stage.light.height / this.tall, big = (this.narrow ? 50 : 62) * px, gl = this.stage.gl, light = this.stage.light
+    const apart = Math.acos(clamp(dot(home, today), -1, 1)) / RAD, trace = day ? 0 : ease(1.5, 9, apart) * clamp(look.known) * +alive
+    if (trace > 0) { this.marks.trail(gl, light, scene, this.trail(n.age), trace, (this.narrow ? 6 : 7) * px); this.marks.draw(gl, light, scene, today, trace * 0.75, big * 0.62, false, true) }
+    this.marks.draw(gl, light, scene, home, ringed, big, look.known > 0.5 && alive, quick)
     const place = (p: V3, lift: number): [number, number] | undefined => { const v = add(p, eye, -1), z = dot(v, scene.ahead); if (dot(p, unit([-v[0], -v[1], -v[2]])) < 0.09) return undefined; return [((dot(v, right) / z / lens[0] + lens[2]) * 0.5 + 0.5) * this.wide, (0.5 - (dot(v, up) / z / lens[1] + lens[3]) * 0.5) * this.tall + lift] }
-    const rim = Math.acos(clamp(1 / reach)) * (this.narrow ? 0.42 : 0.5), lineAt: V3 = [Math.cos(vlon + rim), Math.sin(vlon + rim), 0]; this.onTags({ home: ringed > 0.5 ? place(home, 0) : undefined, line: n.line > 0.3 && !this.flat ? place(lineAt, 0) : undefined })
+    const rim = Math.acos(clamp(1 / reach)) * 0.74, lineAt: V3 = [Math.cos(vlon + rim), Math.sin(vlon + rim), 0]; this.onTags({ home: ringed > 0.5 ? place(home, 0) : undefined, today: trace > 0.6 && apart > (this.narrow ? 20 : 14) ? place(today, 0) : undefined, line: n.line > 0.3 && !this.flat ? place(lineAt, 0) : undefined })
     const w = this.news; w.age = n.age; w.lat = lat; w.since = since; void plate
-    if (era.exact) { const A = Eras.read(era.a, plates.was(today, era.a.age)), B = Eras.read(era.b, plates.was(today, era.b.age)), up_ = (x: number, y: number) => mix(x, y, era.at); w.metres = up_(A.metres, B.metres) + seaDrop(n.age); w.warmest = up_(A.warmest, B.warmest) - 0.0065 * Math.max(0, w.metres); const now = this.eras.at(0), then = now ? Eras.read(now, today) : null; w.warmer = then ? up_(A.mean, B.mean) - then.mean - 0.0065 * (Math.max(0, w.metres) - Math.max(0, then.metres)) : null } else w.metres = null
+    if (era.exact) { const A = Eras.read(era.a, plates.was(today, era.a.age)), B = Eras.read(era.b, plates.was(today, era.b.age)), up_ = (x: number, y: number) => mix(x, y, era.at); w.metres = up_(A.metres, B.metres) + seaDrop(n.age); w.warmest = up_(A.warmest, B.warmest) - 0.0065 * Math.max(0, w.metres) } else w.metres = null
     this.onTick(delta, w)
   }
 
-  /** How far to turn from the home to look down on another place of today, at that age. */
+  /** How to turn so that something that happened elsewhere, given as a place of today, comes into view while the home stays in the light. */
   toward(place: readonly [number, number], age: number): Turn {
-    const p = this.plates; if (!p) return ahead(); const [lat, lon] = latLon(p.was(spot(...place), age)), [a, b] = latLon(p.was(spot(this.live.lat, this.live.lon), age))
-    return { yaw: around(lon - b), pitch: this.leaning(lat) - this.leaning(a), zoom: 1 }
+    const p = this.plates; if (!p) return ahead(); const there = p.was(spot(...place), age), home = p.was(spot(this.live.lat, this.live.lon), age), [lat, lon] = latLon(home), apart = Math.acos(clamp(dot(there, home), -1, 1)) / RAD, f = apart < 1 ? 0 : Math.min(0.5, ASIDE / apart)
+    const a = Math.sin((1 - f) * apart * RAD), b = Math.sin(f * apart * RAD), [mid, at] = latLon(f ? unit(add([home[0] * a, home[1] * a, home[2] * a], there, b)) : home)
+    return { yaw: around(at - this.aim(age, lon) - 7), pitch: clamp(mid * 0.55, -34, 34) - this.leaning(lat), zoom: 1 }
   }
 
   /** Dragging turns the globe; wheel and two fingers go nearer; a tap picks a home. */

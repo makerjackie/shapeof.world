@@ -9,33 +9,38 @@ export const ageOf = (clock: number) => AGE * (1 - clock / DAY)
 /** Millions of years in one second of that day. */
 export const PER_SECOND = AGE / DAY
 
-/** Four rulers. Each is the last piece of the one before, drawn larger. */
-export const SPANS = ['day', 'hours', 'minute', 'second'] as const
+/** Two rulers: the drift, as far back as the terrain is known, and the whole life of the Earth as one day. */
+export const SPANS = ['drift', 'day'] as const
 export type Span = (typeof SPANS)[number]
-/** How long each ruler is, in seconds of the day. */
-export const LONG: Record<Span, number> = { day: DAY, hours: 3 * 3600, minute: 60, second: 1 }
-export const oldest = (span: Span) => LONG[span] * PER_SECOND
+/** How far back each ruler goes, in millions of years. */
+const REACH: Record<Span, number> = { drift: 540, day: AGE }
+export const oldest = (span: Span) => REACH[span]
+/** Links made when there were four rulers: the shorter three all lie on the drift. */
+export const spanOf = (value: unknown): Span => (value === 'day' ? 'day' : 'drift')
 /** Where an age sits on a ruler: 0 is its start, 1 is today. */
 export const along = (span: Span, age: number) => 1 - age / oldest(span)
 export const ageAt = (span: Span, at: number) => (1 - at) * oldest(span)
 
-export const MOMENTS = ['magma', 'water', 'haze', 'oxygen', 'snowball', 'sea', 'plants', 'pangaea', 'high', 'dinosaurs', 'india', 'ice', 'people', 'glacial', 'farming', 'today'] as const
+export const MOMENTS = ['magma', 'water', 'haze', 'oxygen', 'snowball', 'sea', 'plants', 'pangaea', 'atlantic', 'high', 'dinosaurs', 'india', 'ice', 'people', 'today'] as const
 export type Moment = (typeof MOMENTS)[number]
 /** Ages in millions of years. Sources are in SOURCE.md. */
 export const AGES: Record<Moment, number> = {
-  magma: 4500, water: 4350, haze: 2600, oxygen: 2330, snowball: 700, sea: 480, plants: 380, pangaea: 250, high: 90, dinosaurs: 66, india: 45, ice: 2.58, people: 0.3, glacial: 0.021, farming: 0.0117, today: 0,
+  magma: 4500, water: 4350, haze: 2600, oxygen: 2330, snowball: 700, sea: 480, plants: 380, pangaea: 250, atlantic: 150, high: 90, dinosaurs: 66, india: 45, ice: 2.58, people: 0.3, today: 0,
 }
 /** The stops marked on each ruler. */
 export const STOPS: Record<Span, readonly Moment[]> = {
-  day: ['magma', 'water', 'haze', 'snowball', 'pangaea', 'today'],
-  hours: ['sea', 'plants', 'pangaea', 'high', 'dinosaurs', 'india', 'today'],
-  minute: ['ice', 'people', 'today'],
-  second: ['glacial', 'farming', 'today'],
+  drift: ['sea', 'pangaea', 'atlantic', 'india', 'today'],
+  day: ['magma', 'water', 'haze', 'snowball', 'plants', 'today'],
 }
-/** Two moments happened in one place, far from most homes: the globe turns there. Chicxulub in Mexico, and Africa. */
-export const SIGHTS = { dinosaurs: [21.3, -89.5], people: [14, 8] } as const
+/**
+ * Where a moment happened, as a place of today: Chicxulub in Mexico, Africa, the Himalaya, the coasts that let go of each
+ * other when the first Atlantic opened, and Morocco, close to the middle of Pangaea. The globe turns so that both this place and the home can be seen.
+ */
+export const SIGHTS: Partial<Record<Moment, readonly [number, number]>> = { dinosaurs: [21.3, -89.5], people: [14, 8], india: [28, 84], atlantic: [32, -76], pangaea: [31, -7] }
 /** Seconds it takes to play a whole ruler. */
-export const PLAY: Record<Span, number> = { day: 48, hours: 46, minute: 22, second: 18 }
+export const PLAY: Record<Span, number> = { drift: 40, day: 48 }
+/** Seconds the globe takes to drift from one stop to the next: long enough to follow the land with the eye. */
+export const sweep = (from: number, to: number) => clamp(1.6 + Math.abs(from - to) / 85, 1.6, 5)
 
 /** Playing the whole day goes slower where a lot happens at once: the molten start, the snowball, the last hours. */
 export const slowly = (age: number) => line([[540, 0.55], [628, 0.22], [725, 0.22], [770, 1.15], [4340, 1.15], [4390, 0.4]], age)
@@ -75,12 +80,12 @@ export const seaDrop = (age: number) => 130 * iceAge(age)
 /** Distance of the Moon in Earth radii. Today 60.3; 1.4 billion years ago 53.5 (Meyers 2018), 2.46 billion years ago 50.5 (Lantink 2022); the start is indicated only. */
 export const moonAt = (age: number) => line([[0, 60.3], [650, 57.5], [1400, 53.5], [2460, 50.5], [3200, 46], [4000, 36], [4300, 22], [4420, 11], [4500, 5.2], [4540, 4.2]], age)
 
-export type Look = { lava: number; cloudy: number; haze: number; blue: number; green: number; rust: number; plants: number; snow: number; sink: number; heat: number; lights: number; ice: number; hit: number; known: number }
+export type Look = { lava: number; steam: number; haze: number; blue: number; green: number; rust: number; plants: number; snow: number; sink: number; heat: number; lights: number; ice: number; hit: number; known: number }
 /** Everything the picture needs to know about an age, all of it changing smoothly. */
 export function lookAt(age: number): Look {
   return {
     lava: line([[4385, 0], [4450, 1]], age),
-    cloudy: line([[0, 0.45], [540, 0.45], [636, 0.52], [652, 0.24], [660, 0.42], [664, 0.24], [716, 0.24], [724, 0.5], [2300, 0.54], [2600, 0.5], [3600, 0.54], [4300, 0.56], [4362, 0.62], [4392, 1], [4425, 0.7], [4470, 0.12]], age),
+    steam: line([[4290, 0], [4362, 0.45], [4392, 1], [4425, 0.7], [4470, 0.1], [4500, 0]], age),
     haze: line([[2340, 0], [2480, 0.86], [2560, 1], [2760, 1], [3050, 0]], age),
     blue: line([[2300, 1], [2600, 0.8], [4000, 0.9], [4400, 1], [4470, 0.35]], age),
     green: line([[540, 0], [900, 0.25], [2200, 0.45], [2500, 1], [3600, 0.9], [4300, 0.35]], age),
@@ -103,13 +108,18 @@ export function groundOf(metres: number, warmest: number): Ground {
   if (warmest < -1) return 'ice'
   if (metres < 18) return 'shore'; if (metres < 900) return 'land'; if (metres < 2600) return 'hills'; return 'high'
 }
-/** The yearly mean against today, in words: the simulations are not good enough for a number of degrees. */
-export const warmth = (more: number) => (more > 9 ? '比今天热得多' : more > 2.5 ? '比今天热' : more > -2.5 ? '和今天差不多热' : more > -9 ? '比今天冷' : '比今天冷得多')
-export type Belt = 'equator' | 'tropics' | 'subtropics' | 'middle' | 'high' | 'polar'
-export const beltOf = (lat: number): Belt => { const a = Math.abs(lat); return a < 8 ? 'equator' : a < 23.5 ? 'tropics' : a < 35 ? 'subtropics' : a < 55 ? 'middle' : a < 66.5 ? 'high' : 'polar' }
+/** Where a home lay, as said in one breath. `lat` is ours, `low` to `high` what other plate models give for the same place. */
+export type Belt = 'equator' | 'near' | 'tropics' | 'northTropics' | 'southTropics' | 'north' | 'south' | 'northHigh' | 'southHigh' | 'northPole' | 'southPole'
+export function beltOf(lat: number, low = lat, high = lat): Belt {
+  const unsure = low < 0 && high > 0 && high - low > 12
+  if (unsure || (high - low > 15 && Math.abs(lat) < 5)) return Math.abs(lat) < 12 ? 'near' : Math.max(-low, high) < 28 ? 'tropics' : lat > 0 ? 'north' : 'south'
+  const a = Math.abs(lat), up = lat > 0
+  return a < 5 ? 'equator' : a < 23.5 ? (up ? 'northTropics' : 'southTropics') : a < 56 ? (up ? 'north' : 'south') : a < 66.5 ? (up ? 'northHigh' : 'southHigh') : up ? 'northPole' : 'southPole'
+}
+/** Kilometres between the northernmost and the southernmost answer, rounded to what can be said. */
+export const spread = (low: number, high: number) => { const km = (high - low) * 111.2; return km < 1000 ? Math.round(km / 100) * 100 : Math.round(km / 500) * 500 }
 
-/** 23:39:04, with parts of a second when the ruler is that fine. */
-export function clockText(age: number, span: Span) {
-  const s = clamp(clockOf(age), 0, DAY), fine = span === 'second' ? 3 : span === 'minute' ? 1 : 0, unit = 10 ** fine, whole = Math.floor(s * unit + 1e-6) / unit, h = Math.floor(whole / 3600), m = Math.floor((whole - h * 3600) / 60), left = whole - h * 3600 - m * 60
-  const two = (v: number) => String(v).padStart(2, '0'); return `${two(h)}:${two(m)}:${fine ? left.toFixed(fine).padStart(3 + fine, '0') : two(Math.floor(left))}`
+/** 23:39. */
+export function clockText(age: number) {
+  const s = Math.floor(clamp(clockOf(age), 0, DAY) + 1e-6), two = (v: number) => String(v).padStart(2, '0'); return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}`
 }

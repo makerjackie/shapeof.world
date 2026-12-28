@@ -3,11 +3,12 @@
  * 1. A small map says which plate every spot belongs to right now (computed on the chip from today's plates, turned back).
  * 2. For each pixel, that plate's own turn finds the same piece of ground in the pictures before and after, so a coast
  *    moves instead of fading. Colour follows warmth and rain.
- * 3. Light, sea, clouds, air, the Moon.
+ * 3. Light from the side, shadows of the mountains, sea by its depth, a little air, the Moon.
+ *    No clouds: the land is what there is to see. Only the first steam of the young Earth hides it.
  */
 import * as T from 'three'
 import type { Era } from './eras'
-import { SHEETS, type Look } from './model'
+import { mix, SHEETS, type Look } from './model'
 import { Plates, PLATES, RANK, type V3 } from './plates'
 import { Fill, lightTarget } from './stage'
 
@@ -96,6 +97,7 @@ void main() {
   float grey = dot(bare, vec3(.3, .5, .2)); vec3 stone = vec3(grey) * vec3(.58, .55, .47), iron = mix(bare * vec3(.92, .74, .56), vec3(grey) * vec3(1.0, .64, .33), smoothstep(.38, .62, n.g)); bare = mix(stone, mix(stone, iron, .45 + .55 * smoothstep(.34, .6, n.r + (m.g - .5) * .3)), uLand.y) * (.5 + 1.0 * m.r) * mix(1., .66, smoothstep(.25, .6, wet)) * mix(1., .8, smoothstep(.5, 2.5, up)); bare = mix(bare, vec3(grey) * vec3(1.25, 1.02, .74), smoothstep(.52, .7, m.g * .5 + n.b * .55) * .35);
   float reach = smoothstep(.02, .3, wet - .62 * (1. - uLand.x) + .16 * (m.r - .5) - .05 * up); vec3 land = mix(bare, own, reach * smoothstep(0., .5, uLand.x));
   if (uLand.w > 0.) { vec3 seen = textureLod(uDay, uq, max(0., near - log2(uFineSize / 4096.))).rgb; land = mix(land, seen, uLand.w); }
+  land = max(mix(vec3(dot(land, vec3(.3, .55, .15))), land, 1.3), 0.) * 1.16; // the photograph is a little pale
   // Ice: where even the warmest month freezes, the great sheets of the ice age, and the frozen globe.
   vec4 still = noise(p * 6.3); // floating ice belongs to the cold, not to a plate
   float ice = smoothstep(1.2, -1.6, warm + (m.g - .5) * 3.), float_ = smoothstep(-9.5, -13., mean + (still.r - .5) * 5.);
@@ -118,49 +120,54 @@ void main() {
 
 const light = /* glsl */`${common}
 out vec4 o;
-uniform sampler2D uHeight, uColour, uClouds, uNight, uMoonMap; uniform sampler3D uNoise;
-uniform vec3 uSun, uMoon, uHit; uniform vec4 uAir, uSky, uStorm, uMoonLook; uniform vec2 uTexel; uniform float uRelief, uPix, uSpin, uLights, uLine, uFlash, uGlowing, uShown;
+uniform sampler2D uHeight, uColour, uNight, uMoonMap; uniform sampler3D uNoise;
+uniform vec3 uSun, uMoon, uHit; uniform vec4 uAir, uSky, uMood, uMoonLook; uniform vec2 uTexel; uniform float uRelief, uPix, uSpin, uLights, uLine, uFlash, uGlowing, uShown; // uMood: open space, steam, green sea, light from all around
 const float H = .0026, TOP = 1.022;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 /** How much air lies toward the Sun, counted in heights of the whole air straight up. */
 float toSun(float h, float c) { float X = 1. / H, k = sqrt(X + h); if (c >= 0.) return k / (k * c + 1.) * exp(-h) * 1.0; float x0 = sqrt(max(0., 1. - c * c)) * (X + h); return 2. * sqrt(x0) * exp(min(X - x0, 6.)) - k / (1. - k * c) * exp(-h); }
 vec3 through(float amount) { return exp(-min(amount, 60.) * (uAir.rgb * uAir.a + uSky.a * vec3(.55, .95, 1.75))); }
-float veil(vec3 p, float lod) {
-  float a = uSpin, s = sin(a), c = cos(a); vec3 q = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z); float v = textureLod(uClouds, flatten(q), lod).r;
-  vec4 n = texture(uNoise, q * 3.1 + .2), k = texture(uNoise, q * 11.), j = texture(uNoise, q * 34.);
-  v *= mix(1., .1 + .72 * smoothstep(.36, .7, n.r * .78 + k.r * .12 + j.g * .1), smoothstep(.84, .95, abs(p.z))); // the photograph is solid white over the poles, which would pass for ice
-  v += uStorm.z * (.52 * smoothstep(.36, .66, n.r * .8 + k.r * .2) - v * .4); v += ((k.g - .5) * .34 + (j.g - .5) * .24 * smoothstep(.012, .002, uPix)) * v * (1.3 - v) * 1.5;
-  v = clamp((v - uStorm.x) / uStorm.y, 0., 1.); return v * (1.42 - .42 * v);
+/** The steam over the molten Earth. */
+float veil(vec3 p) {
+  float a = uSpin, s = sin(a), c = cos(a); vec3 q = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z); vec4 n = texture(uNoise, q * vec3(1.5, 1.5, 3.1) + .2), k = texture(uNoise, q * vec3(6., 6., 11.)), j = texture(uNoise, q * 30.);
+  return smoothstep(1.02 - uMood.y, 1.42 - uMood.y, n.r * .74 + k.r * .2 + j.g * .1 + .02);
 }
 vec3 stars(vec2 uv) { vec2 k = (uv * 2. - 1.) * uLens.xy / uLens.y * 90.; vec2 i = floor(k), f = fract(k) - .5; float r = hash(vec3(i, 3.)), s = hash(vec3(i, 9.)); if (r < .955) return vec3(0.); vec2 at = (vec2(hash(vec3(i, 5.)), hash(vec3(i, 7.))) - .5) * .7; float d = length(f - at) / 90. * uLens.y; float big = uPix * (.55 + .9 * s * s); return mix(vec3(1., .82, .64), vec3(.72, .84, 1.), hash(vec3(i, 2.))) * exp(-d * d / (big * big)) * (.05 + .5 * pow(s, 5.)); }
 vec3 place(vec2 uv, out float hit) { vec3 d = rayAt(uv); hit = ball(uEye, d, 1.); return uEye + d * hit; }
+vec2 onPage(vec3 x) { vec3 v = x - uEye; return (vec2(dot(v, uRight), dot(v, uUp)) / dot(v, uAhead) / uLens.xy + uLens.zw) * .5 + .5; }
 vec3 fire(float g) { return g * g * mix(vec3(1.5, .1, .006), vec3(3.2, .95, .12), smoothstep(.3, 1.2, g)) * 1.35; }
 void main() {
   vec3 d = rayAt(vUv); float t = ball(uEye, d, 1.); vec3 c = vec3(0.); float side = -dot(uEye, d), low = length(uEye + d * side);
   if (t < 0.) {
-    c = stars(vUv);
+    // Behind it: a dark room with a little warm light on the wall, or, for the story of the whole day, open space.
+    vec2 w = (vUv * 2. - 1. - uLens.zw) * uLens.xy / uLens.y; float pool = exp(-dot(w - vec2(-.75, .5), w - vec2(-.75, .5)) * .62);
+    c = mix(mix(vec3(.0052, .0046, .0042), vec3(.040, .0335, .027), pool), stars(vUv), uMood.x);
   } else {
     vec3 p = uEye + d * t; vec4 a = texture(uHeight, vUv), col = texture(uColour, vUv); float facing = clamp(-dot(p, d), 0., 1.), mu = dot(p, uSun);
     // Slopes from the heights beside this pixel.
-    float hx, hy; vec3 px = place(vUv + vec2(uTexel.x, 0.), hx), py = place(vUv + vec2(0., uTexel.y), hy); vec3 n = p; float gone = col.a;
-    if (hx > 0. && hy > 0.) { float ax = max(texture(uHeight, vUv + vec2(uTexel.x, 0.)).x, 0.), ay = max(texture(uHeight, vUv + vec2(0., uTexel.y)).x, 0.), a0 = max(a.x, 0.); float k = uRelief / 6371.; vec3 v = cross(px * (1. + ax * k) - p * (1. + a0 * k), py * (1. + ay * k) - p * (1. + a0 * k)); n = normalize(mix(p, normalize(v) * sign(dot(v, p)), smoothstep(.06, .3, facing))); }
-    float high = clamp(a.x, 0., 9.), thick = toSun(high / 8.5 * .6, max(mu, -.18)); vec3 sun = min(vec3(1.), through(thick) / through(1.) * mix(1., .82, uAir.a * .5)) * smoothstep(-.03, .07, mu) * 2.6, sky = (uAir.rgb * uAir.a * 1.05 + uSky.rgb * uSky.a * .5) * smoothstep(-.2, .45, mu) * .42;
-    float lod = max(0., log2(uPix * t / max(facing, .2) / (2. * PI / 2048.))), cloud = veil(p, lod); vec3 toward = normalize(uSun - p * mu); float shade = 1. - .62 * veil(normalize(p + toward * .0075 / max(mu + .12, .16)), lod + .6) * smoothstep(-.05, .25, mu);
-    // Sea: dark when deep, brighter over shelves, with the Sun's mirror.
-    float depth = max(0., -a.x) * 1000.; vec3 green = vec3(uStorm.w), deep = mix(vec3(.0028, .0105, .03), vec3(.006, .036, .034), uStorm.w), shelf = mix(vec3(.012, .085, .12), vec3(.035, .12, .085), uStorm.w), bank = mix(vec3(.045, .185, .2), vec3(.08, .2, .13), uStorm.w); vec3 water = mix(deep, mix(shelf, bank, exp(-depth / 45.)), exp(-depth / 330.)) * (.92 + .22 * texture(uNoise, p * 9.).g);
-    vec3 half_ = normalize(uSun - d); float ruffle = texture(uNoise, p * 5.).r, nh = clamp(dot(p, half_), 0., 1.), al = mix(.034, .075, ruffle), q = nh * nh * (al - 1.) + 1., mirror = al / (PI * q * q), fres = .02 + .98 * pow(clamp(1. - facing, 0., 1.), 5.);
-    float wet = col.a * (1. - a.y); vec3 albedo = mix(col.rgb, water, wet), base = albedo * (sun * max(0., mix(dot(n, uSun), mu, wet)) * shade + sky);
-    base += wet * sun * min(mirror, 5.) * .055 * smoothstep(0., .12, mu) * shade * (.4 + fres * 1.4) + wet * sky * fres * .5; base += (1. - col.a) * a.y * sky * .1;
+    float hx, hy, k = uRelief / 6371.; vec3 px = place(vUv + vec2(uTexel.x, 0.), hx), py = place(vUv + vec2(0., uTexel.y), hy); vec3 n = p;
+    if (hx > 0. && hy > 0.) { float ax = max(texture(uHeight, vUv + vec2(uTexel.x, 0.)).x, 0.), ay = max(texture(uHeight, vUv + vec2(0., uTexel.y)).x, 0.), a0 = max(a.x, 0.); vec3 v = cross(px * (1. + ax * k) - p * (1. + a0 * k), py * (1. + ay * k) - p * (1. + a0 * k)); n = normalize(mix(p, normalize(v) * sign(dot(v, p)), smoothstep(.06, .3, facing))); }
+    // Mountains throw shadows: walk toward the Sun and see whether something higher stands in the way.
+    float shade = 1.; vec3 toward = uSun - p * mu; float flat_ = max(length(toward), .01); toward /= flat_;
+    if (mu > -.05 && uGlowing < .5) { float climb = max(mu, .03) / flat_, own = max(a.x, 0.) * k; for (int i = 1; i < 8; i++) { float s = .0032 * float(i) * (1. + .3 * float(i)), high = max(texture(uHeight, onPage(normalize(p + toward * s))).x, 0.) * k; shade = min(shade, 1. - .74 * clamp((high - own - s * climb - s * s * .5) / (.0006 + s * .11), 0., 1.)); } shade = mix(1., shade, smoothstep(.1, .35, facing)); }
+    float high = clamp(a.x, 0., 9.), thick = toSun(high / 8.5 * .6, max(mu, -.18)); vec3 sun = min(vec3(1.), through(thick) / through(1.) * mix(1., .82, uAir.a * .5)) * smoothstep(-.03, .07, mu) * 2.75, sky = (uAir.rgb * uAir.a * 1.05 + uSky.rgb * uSky.a * .5) * smoothstep(-.2, .45, mu) * .42 + vec3(.052, .056, .066) * uMood.w * (.45 + .55 * facing);
+    // Sea: green over the shelves, blue on the slopes, dark over the deep. The floor shows through a little: ridges, trenches, old scars.
+    float depth = max(0., -a.x) * 1000.; vec2 e = uTexel * 3.5, s2 = vec2(dot(uSun, uRight), dot(uSun, uUp)); s2 = normalize(s2 + 1e-4) * e; float span = 7. * uPix * t * 6371.; float rise = clamp((min(texture(uHeight, vUv - s2).x, 0.) - min(texture(uHeight, vUv + s2).x, 0.)) / span * 46., -.42, .5);
+    vec3 abyss = mix(vec3(.0035, .017, .058), vec3(.006, .036, .034), uMood.z), open = mix(vec3(.008, .052, .128), vec3(.012, .07, .062), uMood.z), shelf = mix(vec3(.018, .15, .19), vec3(.035, .12, .085), uMood.z), bank = mix(vec3(.085, .33, .27), vec3(.08, .2, .13), uMood.z);
+    vec3 water = mix(abyss, open, exp(-max(0., depth - 700.) / 2300.)); water = mix(water, shelf, exp(-depth / 420.)); water = mix(water, bank, exp(-depth / 75.)); water *= (1. + rise * (1. - exp(-depth / 500.))) * (.95 + .13 * texture(uNoise, p * 9.).g);
+    vec3 half_ = normalize(uSun - d); float ruffle = texture(uNoise, p * 5.).r, nh = clamp(dot(p, half_), 0., 1.), al = mix(.05, .1, ruffle), q = nh * nh * (al - 1.) + 1., mirror = al / (PI * q * q), fres = .02 + .98 * pow(clamp(1. - facing, 0., 1.), 5.);
+    float wet = col.a * (1. - a.y); vec3 albedo = mix(col.rgb, water, wet), base = albedo * (sun * max(0., mix(dot(n, uSun), mu, wet)) * mix(shade, mix(1., shade, .5), wet) + sky);
+    base += wet * sun * min(mirror, 5.) * .03 * smoothstep(0., .12, mu) * (.4 + fres * 1.4) + wet * sky * fres * .5; base += (1. - col.a) * a.y * sky * .1;
     base += fire(a.z);
-    // Clouds, a little thicker toward the light.
-    float bulk = veil(normalize(p + toward * .012), lod + .5), lit = clamp(1. + (cloud - bulk) * 1.25, .4, 1.6); vec3 white = vec3(.80, .815, .83) * (sun * (max(0., mu) * .92 + .06 * smoothstep(-.1, .1, mu)) * lit + sky * 1.1) * (1. - .93 * uGlowing) + uGlowing * vec3(.16, .035, .006) * cloud; base = mix(base, white, cloud * mix(.95, .7, uGlowing));
-    if (uLights > 0.) { vec3 lamp = textureLod(uNight, flatten(p), max(0., lod - 1.)).rgb; float l = max(0., dot(lamp, vec3(.4, .4, .2)) - .035); base += vec3(1., .67, .33) * (l * 1.5 + l * l * 9.) * uLights * smoothstep(.06, -.12, mu) * (1. - .8 * cloud) * 1.5; }
+    if (uMood.y > .01) { float cloud = veil(p), bulk = veil(normalize(p + toward * .012)), lit = clamp(1. + (cloud - bulk) * 1.25, .4, 1.6); vec3 white = vec3(.80, .815, .83) * (sun * (max(0., mu) * .92 + .06 * smoothstep(-.1, .1, mu)) * lit + sky * 1.1) * (1. - .93 * uGlowing) + uGlowing * vec3(.16, .035, .006) * cloud; base = mix(base, white, cloud * mix(.95, .7, uGlowing)); }
+    if (uLights > 0.) { float lod = max(0., log2(uPix * t / max(facing, .2) / (2. * PI / 2048.))); vec3 lamp = textureLod(uNight, flatten(p), max(0., lod - 1.)).rgb; float l = max(0., dot(lamp, vec3(.4, .4, .2)) - .035); base += vec3(1., .67, .33) * (l * 1.5 + l * l * 9.) * uLights * smoothstep(.06, -.12, mu) * 1.5; }
     if (uFlash > 0.) { // The asteroid: a white heart, a glowing cloud, smoke rolling outward, a ring of pressed air, and dust over everything.
       float r = acos(clamp(dot(p, uHit), -1., 1.)); vec4 big = texture(uNoise, p * 2.3), rag = texture(uNoise, p * 6.7), fine = texture(uNoise, p * 17.); float s = r * (1. + 1.5 * (big.r - .5) + .8 * (rag.r - .5)), puff = rag.r * .55 + big.g * .2 + fine.r * .25, f = uFlash;
       base = mix(base, vec3(.05, .036, .028) * (max(0., mu) * 1.6 + .1), min(.86, f * 1.4) * smoothstep(3.2, .2, r - 2.4 * (1. - f)) * .8);
       base = mix(base, vec3(.21, .135, .09) * (max(0., mu) * (.25 + 2.6 * smoothstep(.3, .75, puff)) + .06), f * smoothstep(.36, .27, s) * .97); float heat = smoothstep(.24, .02, s) * (.12 + 1.5 * smoothstep(.4, .68, puff));
       base += f * heat * mix(vec3(1.5, .2, .02), vec3(4.2, 1.7, .42), heat) + f * f * vec3(6., 4.1, 2.2) * exp(-s * s / .0011) * 2.6 + f * vec3(.5, .47, .42) * exp(-pow(clamp(abs(r - .5 + (rag.g - .5) * .03) / .014, 0., 9.), 2.)) * max(0., mu) * (.15 + .7 * big.g); }
-    if (uLine > 0.) { float w = uPix * t / max(facing, .2); float dash = step(.42, fract(atan(p.y, p.x) * 36. / PI)); base += vec3(.95, .9, .75) * uLine * dash * smoothstep(1.1, .4, abs(p.z) / w) * smoothstep(.05, .3, facing) * .34 * smoothstep(-.02, .14, mu); }
+    // The equator, inlaid like the brass ring of an old globe.
+    if (uLine > 0.) { float w = uPix * t / max(facing, .16), z = abs(p.z) / w; base *= 1. - .42 * uLine * smoothstep(3.4, 1.2, z); base = mix(base, vec3(.80, .60, .27) * (.42 + .75 * smoothstep(-.1, .5, mu)), uLine * smoothstep(1.5, .7, z) * smoothstep(.02, .16, facing) * .92); }
     c = base;
   }
   // The air between: light scattered once toward the eye.
@@ -180,8 +187,8 @@ void main() {
   o = vec4(max(c, 0.) * uShown, 1.);
 }`
 
-export type Scene = { eye: V3; right: V3; up: V3; ahead: V3; lens: [number, number, number, number]; pixel: number; sun: V3; moon: V3; time: number; line: number; hit: V3; now: number }
-export type Pictures = { fine: T.Texture; ground: T.Texture; day: T.Texture; night: T.Texture; clouds: T.Texture; moon: T.Texture }
+export type Scene = { eye: V3; right: V3; up: V3; ahead: V3; lens: [number, number, number, number]; pixel: number; sun: V3; moon: V3; time: number; line: number; hit: V3; now: number; /** 0: the dark room of the main story; 1: open space. */ space: number }
+export type Pictures = { fine: T.Texture; ground: T.Texture; day: T.Texture; night: T.Texture; moon: T.Texture }
 
 export class Globe {
   readonly noise: T.WebGL3DRenderTarget
@@ -195,7 +202,7 @@ export class Globe {
   readonly light: Fill
   private heights: T.WebGLRenderTarget
   private last = ''
-  /** The sea and sky slowly go round. */
+  /** The steam slowly goes round. */
   spin = 0.6
 
   constructor(private gl: T.WebGLRenderer, private plates: Plates, readonly pictures: Pictures, small: boolean) {
@@ -206,12 +213,12 @@ export class Globe {
     this.claim = new Fill(claim, { uTurns: { value: this.turns }, uToday: { value: this.label }, uAge: { value: 0 }, uRank: { value: RANK } }); this.spread = new Fill(spread, { uFrom: { ...empty }, uJump: { value: 1 } })
     this.heights = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: false, count: 2 })
     this.ground = new Fill(ground, { ...eye(), uPlates: { value: null }, uTurns: { value: this.turns }, uA: { ...empty }, uB: { ...empty }, uFine: { value: pictures.fine }, uGround: { value: pictures.ground }, uDay: { value: pictures.day }, uNoise: { value: this.noise.texture }, uAt: { value: 0 }, uAge: { value: 0 }, uTime: { value: 0 }, uFineSize: { value: 2048 }, uLand: v4(), uCold: v4(), uFire: v4() })
-    this.light = new Fill(light, { ...eye(), uHeight: { value: this.heights.textures[0] }, uColour: { value: this.heights.textures[1] }, uClouds: { value: pictures.clouds }, uNight: { value: pictures.night }, uMoonMap: { value: pictures.moon }, uNoise: { value: this.noise.texture }, uSun: v3(), uMoon: v3(), uHit: v3(), uAir: v4(), uSky: v4(), uStorm: v4(), uMoonLook: v4(), uTexel: { value: new T.Vector2() }, uRelief: { value: 14 }, uSpin: { value: 0 }, uLights: { value: 0 }, uLine: { value: 0 }, uFlash: { value: 0 }, uGlowing: { value: 0 }, uShown: { value: 1 } })
+    this.light = new Fill(light, { ...eye(), uHeight: { value: this.heights.textures[0] }, uColour: { value: this.heights.textures[1] }, uNight: { value: pictures.night }, uMoonMap: { value: pictures.moon }, uNoise: { value: this.noise.texture }, uSun: v3(), uMoon: v3(), uHit: v3(), uAir: v4(), uSky: v4(), uMood: v4(), uMoonLook: v4(), uTexel: { value: new T.Vector2() }, uRelief: { value: 20 }, uSpin: { value: 0 }, uLights: { value: 0 }, uLine: { value: 0 }, uFlash: { value: 0 }, uGlowing: { value: 0 }, uShown: { value: 1 } })
   }
   resize(w: number, h: number) { this.heights.setSize(w, h); this.light.u.uTexel.value.set(1 / w, 1 / h) }
   warm() { return Promise.all([this.claim, this.spread, this.ground, this.light].map(f => f.warm(this.gl))) }
   /** A better picture arrived. */
-  swap(name: keyof Pictures, texture: T.Texture) { const old = this.pictures[name]; this.pictures[name] = texture; if (name === 'fine') { this.ground.u.uFine.value = texture; this.ground.u.uFineSize.value = (texture.image as { width: number }).width } if (name === 'day') this.ground.u.uDay.value = texture; if (name === 'night') this.light.u.uNight.value = texture; if (name === 'clouds') this.light.u.uClouds.value = texture; if (name === 'moon') this.light.u.uMoonMap.value = texture; if (old !== texture) old.dispose() }
+  swap(name: keyof Pictures, texture: T.Texture) { const old = this.pictures[name]; this.pictures[name] = texture; if (name === 'fine') { this.ground.u.uFine.value = texture; this.ground.u.uFineSize.value = (texture.image as { width: number }).width } if (name === 'day') this.ground.u.uDay.value = texture; if (name === 'night') this.light.u.uNight.value = texture; if (name === 'moon') this.light.u.uMoonMap.value = texture; if (old !== texture) old.dispose() }
 
   /** Works out who is where, only when time has moved. */
   private settle(age: number, a: Era, b: Era) {
@@ -226,8 +233,8 @@ export class Globe {
     for (const u of [g, l]) { u.uEye.value.set(...s.eye); u.uRight.value.set(...s.right); u.uUp.value.set(...s.up); u.uAhead.value.set(...s.ahead); u.uLens.value.set(...s.lens); u.uPix.value = s.pixel }
     g.uA.value = era.a.texture; g.uB.value = era.b.texture; g.uAt.value = era.at; g.uAge.value = age; g.uTime.value = s.time; g.uLand.value.set(look.plants, look.rust, look.sink, s.now); g.uCold.value.set(look.snow, look.ice, 0.13 * look.ice, 0); g.uFire.value.set(look.lava, look.heat, age > 3000 ? Math.min(1, (age - 3000) / 900) * (1 - look.lava) : 0, 0)
     l.uSun.value.set(...s.sun); l.uMoon.value.set(...s.moon); l.uHit.value.set(...s.hit); l.uSpin.value = this.spin; l.uLine.value = s.line; l.uFlash.value = look.hit; l.uLights.value = look.lights; l.uGlowing.value = look.lava; l.uShown.value = 1 - 0.42 * look.snow - 0.12 * look.ice
-    const hazy = look.haze; l.uAir.value.set(0.05 * (1 + hazy * 0.4), 0.112, 0.262, 1.12 * look.blue); l.uSky.value.set(1, 0.52, 0.17, hazy * 1.05 + look.lava * 0.1)
-    const c = look.cloudy; l.uStorm.value.set(0.55 - c * 0.8, 0.86, Math.max(0, c - 0.5) * 1.5, look.green); l.uMoonLook.value.set(0.2727, look.lava * 0.92, look.lava > 0.02 ? 0 : 1, 0)
+    const hazy = look.haze; l.uAir.value.set(0.05 * (1 + hazy * 0.4), 0.112, 0.262, mix(0.5, 1.12, s.space) * look.blue); l.uSky.value.set(1, 0.52, 0.17, hazy * 1.05 + look.lava * 0.1)
+    l.uMood.value.set(s.space, look.steam, look.green, 1 - 0.82 * s.space); l.uMoonLook.value.set(0.2727 * s.space, look.lava * 0.92, look.lava > 0.02 ? 0 : 1, 0)
     this.ground.draw(this.gl, this.heights); this.light.draw(this.gl, target)
   }
   dispose() { this.noise.dispose(); this.maps.forEach(m => m.dispose()); this.turns.dispose(); this.label.dispose(); this.heights.dispose(); for (const f of [this.claim, this.spread, this.ground, this.light]) f.dispose(); for (const t of Object.values(this.pictures)) t.dispose() }

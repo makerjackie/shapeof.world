@@ -5,7 +5,7 @@ import { latLon, type V3 } from './plates'
 const STEP = 5, LAST = 540, WIDE = 720, TALL = 450
 type Era = { age: number; texture: T.Texture; small: Uint8Array; used: number }
 /** These stay, so that a fast hand always finds something near. */
-const always = (age: number) => age % 60 === 0
+const always = (age: number) => age % 40 === 0
 
 export class Eras {
   private got = new Map<number, Era>()
@@ -36,13 +36,14 @@ export class Eras {
     const old = [...this.got.values()].filter(e => !always(e.age)).sort((a, b) => a.used - b.used)
     while (this.got.size > this.most && old.length) { const e = old.shift()!; if (e.used >= this.tick - 2) break; e.texture.dispose(); this.got.delete(e.age) }
   }
-  /** Asks for what is needed around an age; `ahead` is the way time is moving; `step` is how fine it has to be. */
-  want(age: number, ahead: number, step = STEP) {
+  /** Asks for what is needed around an age; `ahead` is the way time is moving; `step` is how fine it has to be. `all`: the rest too, one after another, so that a hand on the time bar never waits. */
+  want(age: number, ahead: number, step = STEP, all = false) {
     this.tick++; const a = Math.min(LAST, Math.floor(Math.min(age, LAST) / step) * step), list = [a, a + step]
     if (step === STEP) for (let k = 1; k < 5; k++) list.push(ahead < 0 ? a - k * STEP : a + STEP + k * STEP, ...(k < 3 ? [ahead < 0 ? a + STEP + k * STEP : a - k * STEP] : []))
     if (age < 3.2 && !ahead) list.length = 2
     const rough = [60, 120, 180, 240, 300, 360, 420, 480, 540, 0].sort((x, y) => Math.abs(x - age) - Math.abs(y - age))
     for (const v of [...list.slice(0, 2), ...rough, ...list.slice(2)]) { if (this.busy.size >= this.lanes) break; if (v >= 0 && v <= LAST) void this.load(v) }
+    if (all) for (const gap of [20, 10, 5]) for (let v = 0; v <= LAST && this.busy.size < this.lanes - 1; v += gap) if (this.got.size < this.most) void this.load(v)
   }
   /** The two nearest pictures at hand on either side of an age, and how far between them it is. */
   around(age: number): { a: Era; b: Era; at: number; exact: boolean } | null {
