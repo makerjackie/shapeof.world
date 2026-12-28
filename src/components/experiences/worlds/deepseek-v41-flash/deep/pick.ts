@@ -86,7 +86,7 @@ export function pick(on: { read(word: Entry): void }): Scene {
     // Side by side where there is width, one above the other on a phone.
     const row = r.w / r.h > 1.6, small = Math.min(r.w, r.h) < 260, pad = small ? 9 : clamp(Math.min(r.w, r.h) * .045, 12, 20), head = small ? 19 : 25
     const x0 = Math.round(r.x + pad), y0 = Math.round(r.y + pad * .7), w = r.w - 2 * pad, gut = clamp(w * .012, 5, 14), apart = row ? gut * 2.2 : 8
-    const own = PARTS.map(p => row ? p.columns : w > 560 ? 5 : 3), across = row ? own.reduce((a, b) => a + b) : own[0]
+    const own: number[] = PARTS.map(p => row ? p.columns : w > 560 ? 5 : 3), across = row ? own.reduce((a, b) => a + b) : own[0]
     const wide = (w - (row ? (across - 3) * gut + 2 * apart : (across - 1) * gut)) / across, high = r.h - pad * 1.7 - (row ? head : 3 * head + 2 * apart)
     // Drawn on whole pixels. Where an entry has fewer than nine of them, it is drawn twice as large and brought down.
     const each = across * wide * high * dpr * dpr / SIZE, q = dpr * (each < 9 ? 2 : 1), line = Math.max(2, Math.round(Math.sqrt(each * (each < 9 ? 4 : 1) / 1.5)))
