@@ -13,8 +13,8 @@
 .wk:has(.mv-stage) .is-opening > p:not(.wk-kicker) { color: #f2f6fa; text-shadow: 0 1px 2px #000, 0 0 10px #000, 0 0 26px #000, 0 0 40px #000; }
 .wk:has(.mv-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -150px -190px -130px -260px; z-index: -1; background: radial-gradient(closest-side, rgba(4, 12, 24, .62), rgba(4, 12, 24, .54) 32%, rgba(4, 12, 24, .32) 58%, rgba(4, 12, 24, .1) 82%, transparent); pointer-events: none; }
 
-.mv-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
-.mv-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
+.mv-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000a, 0 0 9px #0009; }
+.mv-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; white-space: nowrap; }
 .mv-facts dd { min-width: 62px; margin: 0; font-size: 24px; font-weight: 580; line-height: 1.3; letter-spacing: -.015em; white-space: nowrap; }
 .mv-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 12px; font-weight: 450; letter-spacing: 0; }
 .mv-facts [data-state='bad'] dd { color: #ff8a78; }
@@ -104,6 +104,9 @@
   .wk:has(.mv-stage) .mv-said { bottom: calc(var(--wk-rail) + 145px); max-width: 69cqw; font-size: 16px; }
   .mv-said span { display: block; margin: 0 0 1px; font-size: 12px; }
   .mv-weights > div { width: 100%; height: 13px; }
+  /* One narrow column beside the rocket. By the last pieces the colours are familiar and the picture needs the room. */
+  .mv-weights figcaption { flex-direction: column; width: max-content; }
+  .mv-weights:is([data-at='lm'], [data-at='sm'], [data-at='cm']) figcaption { display: none; }
   .mv-stick { left: 5cqw; bottom: calc(var(--wk-rail) + 74px); width: 116px; height: 116px; }
   .wk .mv-burn { right: 5cqw; bottom: calc(var(--wk-rail) + 78px); width: 108px; height: 108px; }
   .wk .mv-keys { display: none; }
@@ -127,12 +130,11 @@
   .wk:has(.mv-stage) .wk-title h2 { margin: 4px 0; font-size: 20px; }
   .wk:has(.mv-stage) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.43; }
   .wk:has(.mv-stage) .wk-title:not(.is-opening) .wk-actions { gap: 6px; margin-top: 6px; }
-  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 34px; padding: 0 12px; font-size: 12px; }
+  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 36px; padding: 0 12px; font-size: 12px; }
   .wk:has(.mv-stage) .mv-said { font-size: 14px; }
   .mv-said small { display: none; }
   .mv-facts { gap: 3px 10px; }
   .mv-facts dd { font-size: 15px; }
-  .mv-facts dt, .mv-facts small { font-size: 10px; }
   .mv-facts small { margin-left: 3px; }
   .wk:has(.mv-stage[data-mode='fly']) .wk-tools { bottom: calc(var(--wk-rail) + 168px); }
   .mv-stick { width: 88px; height: 88px; }
@@ -153,7 +155,7 @@
   .wk:has(.mv-stage) .wk-title h2 { margin: 3px 0; font-size: 17px; }
   .wk:has(.mv-stage) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.36; }
   .wk:has(.mv-stage) .wk-title:not(.is-opening) .wk-actions { gap: 5px 9px; margin-top: 5px; }
-  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 32px; padding: 0 12px; gap: 5px; font-size: 12px; }
+  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 36px; padding: 0 12px; gap: 5px; font-size: 12px; }
   .wk:has(.mv-stage) .wk-title .wk-action svg { width: 16px; height: 16px; }
   .wk:has(.mv-stage) .wk-tools,
   .wk:has(.mv-stage[data-mode='fly']) .wk-tools,
@@ -164,7 +166,7 @@
   .wk:has(.mv-stage) .wk-tools .wk-action { font-size: 0; gap: 0; }
   .wk:has(.mv-stage) .wk-tools :is(.wk-action,.wk-round),
   .wk:has(.mv-stage[data-mode='ride']):has(.wk-transport) .wk-tools :is(.wk-action,.wk-round) {
-    width: 35px; height: 35px; min-height: 35px; padding: 0; justify-content: center;
+    width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center;
   }
   .wk:has(.mv-stage) .wk-transport { left: 66%; width: 54cqw; }
   .wk:has(.mv-stage) .mv-said {
@@ -173,8 +175,11 @@
   }
   .mv-said span { display: inline; margin-right: 6px; }
   .mv-said small, .wk .mv-keys { display: none; }
-  .mv-facts { gap: 2px 13px; }
-  .mv-facts dt, .mv-facts small { font-size: 10px; }
+  .mv-facts { flex-wrap: nowrap; gap: 2px 13px; width: max-content; }
+  /* The column of words crosses the sunlit ground here. */
+  .wk:has(.mv-stage:not([data-scene='pad'])) :is(.mv-facts dt, .mv-facts small) { color: #dde6ef; }
+  .wk:has(.mv-stage:not([data-scene='pad'])) .mv-facts { text-shadow: 0 1px 2px #000c, 0 0 9px #000c; }
+  .wk:has(.mv-stage:not([data-scene='pad'])) .wk-title:not(.is-opening)::before { inset: -84px -84px -84px -110px; background: radial-gradient(closest-side, rgba(4, 12, 24, .78), rgba(4, 12, 24, .70) 38%, rgba(4, 12, 24, .42) 62%, rgba(4, 12, 24, .12) 84%, transparent); }
   .mv-facts dd { min-width: 0; font-size: 16px; }
   .mv-facts small { margin-left: 3px; }
   .mv-weights > div { width: 31cqw; height: 9px; }
@@ -187,15 +192,14 @@
 }
 @container (max-height: 355px) and (orientation: landscape) {
   .wk:has(.mv-stage) .wk-title, .wk:has(.mv-stage) .wk-title.is-opening { top: 56px; }
-  .wk:has(.mv-stage) .wk-title.is-opening .wk-kicker { font-size: 10px; gap: 6px; }
+  .wk:has(.mv-stage) .wk-title.is-opening .wk-kicker { gap: 6px; }
   .wk:has(.mv-stage) .wk-title h2 { margin: 0 0 2px; font-size: 15px; }
-  .wk:has(.mv-stage) .wk-title > p:not(.wk-kicker) { font-size: 11px; line-height: 1.29; }
-  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 29px; font-size: 11px; }
+  .wk:has(.mv-stage) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.29; }
+  .wk:has(.mv-stage) .wk-title .wk-action { min-height: 29px; font-size: 12px; }
   .wk:has(.mv-stage) .mv-said { font-size: 12px; }
   .wk:has(.mv-stage[data-mode='fly']) .wk-tools { top: 55px; }
   .wk:has(.mv-stage[data-mode='fly']) .wk-title { max-width: 41cqw; }
   .mv-facts { gap: 2px 9px; }
-  .mv-facts dt, .mv-facts small { font-size: 9px; }
   .mv-facts dd { font-size: 14px; }
   .mv-stick, .wk .mv-burn { width: 76px; height: 76px; }
 }
@@ -244,7 +248,7 @@
   .wk:has(.mv-stage[data-detail]) .wk-card-head { display: none; }
   .wk:has(.mv-stage[data-detail]) .wk-card h3 { font-size: 14px; }
   .wk:has(.mv-stage[data-detail]) .wk-tools { bottom: calc(var(--wk-rail) + 135px); }
-  .wk:has(.mv-stage[data-detail]) .wk-card-body { font-size: 11px; }
+  .wk:has(.mv-stage[data-detail]) .wk-card-body { font-size: 12px; }
 }
 @container (max-height: 590px) and (orientation: landscape) {
   .wk:has(.mv-stage[data-detail]) .wk-card {
@@ -254,6 +258,6 @@
   .wk:has(.mv-stage[data-detail]) .wk-card-head { display: none; }
   .wk:has(.mv-stage[data-detail]) .wk-title { max-width: 39cqw; }
   .wk:has(.mv-stage[data-detail]) .wk-card h3 { font-size: 13px; margin: 0; }
-  .wk:has(.mv-stage[data-detail]) .wk-card-body { font-size: 11px; }
-  .wk .mv-frames .wk-action { min-height: 32px; padding: 0 5px; font-size: 11px; }
+  .wk:has(.mv-stage[data-detail]) .wk-card-body { font-size: 12px; }
+  .wk .mv-frames .wk-action { min-height: 36px; padding: 0 5px; font-size: 12px; }
 }

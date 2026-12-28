@@ -107,7 +107,7 @@ float star(vec3 p, out vec3 n) {
 // Only the ends feed the streams. Widen their feet just inside the photosphere.
 float river(vec3 p, out vec4 s) {
   s = stream(p.xy);
-  float x = abs(s.z) / uAxes.x, tip = uStar > 0. ? smoothstep(.5, 1.13, x) : 1.;
+  float x = abs(s.z) / uAxes.x, tip = mix(1., smoothstep(.5, 1.13, x), uStar);
   s.y *= mix(.32, 1., tip) * (1. + .32 * (1. - smoothstep(1.2, 1.9, x)));
   return length(vec2(s.x, p.z)) - s.y + uAxes.y * .40 * (1. - tip);
 }
@@ -144,7 +144,8 @@ float strands(vec3 p, vec4 s, float lod, out float heat) {
 vec3 black(float T) { vec3 c = vec3(36.7, 54.9, 115.8) / (exp(min(vec3(23587., 26160., 30942.) / max(T, 300.), 60.)) - 1.); return c / dot(c, vec3(.2126, .7152, .0722)); }
 /** Light of the gas that goes round the hole, with its bending. back: what still comes through. */
 vec3 round_(vec3 d, float bn, out float back) {
-  back = 1.; float R0 = length(uEye) / uHole; vec3 er = uEye / (R0 * uHole); float ca = -dot(d, er); vec3 et = d + er * ca; float sa = length(et); if (sa < 1e-5) return vec3(0.); et /= sa;
+  back = 1.; if (uDisc <= 0. && uRingLight <= .001) return vec3(0.);
+  float R0 = length(uEye) / uHole; vec3 er = uEye / (R0 * uHole); float ca = -dot(d, er); vec3 et = d + er * ca; float sa = length(et); if (sa < 1e-5) return vec3(0.); et /= sa;
   float a = atan(sa, ca), row = rowOf(a), lean = length(vec2(er.z, et.z)); if (lean < 1e-5) return vec3(0.); float cross0 = atan(-er.z, et.z); if (cross0 < 0.) cross0 += PI; if (cross0 > PI) cross0 -= PI;
   vec3 L = cross(uEye / uHole, -d) / sqrt(1. - 1. / R0), light = vec3(0.); float out_ = (uRing + max(uEnds.x, uEnds.y) + uRingWide * 2.5) / uHole;
   for (int k = 0; k < 3; k++) {
@@ -197,10 +198,11 @@ void main() {
   vec3 d = rayAt(vP), from = uFrom; float bn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uSeed), clear_ = 1.; vec3 light = vec3(0.);
   // The river and the star lie in a slab round the plane of the orbit.
   float top = max(uAxes.z * 1.15, 1.15), t0 = 0., t1 = uWide * 1.2 + length(from); if (abs(d.z) > 1e-4) { float a = (top - from.z) / d.z, b = (-top - from.z) / d.z; t0 = max(0., min(a, b)); t1 = min(t1, max(a, b)); } else if (abs(from.z) > top) t1 = -1.; if (uRiver <= .001 && uStar <= 0.) t1 = -1.;
-  float t = t0; vec4 s; vec3 n; bool in_ = false;
+  float t = t0; vec4 s; vec3 n; bool in_ = false, met = false;
   for (int i = 0; i < 140 && t < t1 && clear_ > .01; i++) {
-    vec3 p = from + d * t; float ball = uStar > 0. ? star(p, n) : 99.;
-    if (ball < .002 * uAxes.y) { light += clear_ * uStar * surface(p, n, d, max(0., log2(t * uPixel * 430. / uAxes.y))); clear_ *= 1. - uStar; break; }
+    vec3 p = from + d * t; float ball = uStar > 0. && !met ? star(p, n) : 99.;
+    // A star that is fading away lets the gas inside it show through.
+    if (ball < .002 * uAxes.y) { light += clear_ * uStar * surface(p, n, d, max(0., log2(t * uPixel * 430. / uAxes.y))); clear_ *= 1. - uStar; if (uStar > .995) break; met = true; continue; }
     if (uRiver <= .001) { t += .70 * ball + .001; continue; }
     float gap = river(p, s), w = max(s.y, .02), soft = w * .55; ball *= .7;
     if (gap > soft) { t += max(min(gap - soft, ball), .012 * w) + .001 + t * .0004; in_ = false; continue; }

@@ -67,19 +67,20 @@ export function exposureAt(r: number) {
 
 /** The first picture: the ship on its way, the hole beyond it. */
 export function firstShot(aspect: number, time: number, room: number, off?: Framing, low = false): Shot {
-  const upright = aspect < .9, sway = Math.sin(time * .21), bob = Math.sin(time * .29 + 1)
+  // On a 360 by 640 phone the words end halfway down, so the hole sits lower and a little farther off.
+  const upright = aspect < .9, short = aspect > .52 && aspect < .64, sway = Math.sin(time * .21), bob = Math.sin(time * .29 + 1)
   // On a 16:10 screen the disc should taper into the sky before reaching
   // the right edge. Keep the ship large enough to read on squarer screens.
   const wide = low ? 52 : clamp(across(84, aspect), 52, 64)
   const pose: Pose = upright
-    ? { R: 31, el: 5, az: 20, yaw: 0, pitch: 1.5, roll: -10, fov: across(33, aspect), exposure: 1.3 }
+    ? { R: 31, el: 5, az: 20, yaw: 0, pitch: 1.5, roll: -10, fov: across(short ? 37 : 33, aspect), exposure: 1.3 }
     : { R: 31, el: 5 + bob * .12, az: 20 + sway * .5, yaw: -12, pitch: -3.5, roll: -3.5, fov: wide, exposure: 1.3 }
   if (off) {
     pose.az += off.az
     pose.el = clamp(pose.el + off.el, -76, 77)
     pose.fov = clamp(pose.fov / off.zoom, upright ? 45 : 30, upright ? 108 : 84)
   }
-  const view = viewFrom(pose, { shift: [room, upright ? .07 : .02], ship: 1 }), ahead = unit([view.f[0], view.f[1], 0]), right = cross(ahead, [0, 0, 1])
+  const view = viewFrom(pose, { shift: [room, short ? -.06 : upright ? .07 : .02], ship: 1 }), ahead = unit([view.f[0], view.f[1], 0]), right = cross(ahead, [0, 0, 1])
   const nose = unit(sum([-.8, right], [.05, [0, 0, 1]], [.6, ahead])), up = unit(sum([-.12, right], [1, [0, 0, 1]], [-.33 + .03 * sway, ahead]))
   // Leave the title and the rail clear even when the visitor pinches in.
   const away = (upright ? 183 : low ? 146 : 129 * Math.sqrt(52 / wide)) * Math.sqrt(off?.zoom ?? 1)

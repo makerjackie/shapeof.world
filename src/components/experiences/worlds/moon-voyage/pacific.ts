@@ -188,6 +188,7 @@ export class Pacific {
     this.u.uGrain.value = map
     this.fill = new Fill(water(mobile ? 5 : 9), this.u, { ...over, depthWrite: true, depthTest: true })
   }
+  compile(gl: T.WebGLRenderer) { this.fill.compile(gl) }
   draw(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, shift: T.Vector2, sun: T.Vector3, height: number, time: number, alpha: number) {
     const u = this.u, p = camera.projectionMatrix.elements
     setLook(u, camera, shift)

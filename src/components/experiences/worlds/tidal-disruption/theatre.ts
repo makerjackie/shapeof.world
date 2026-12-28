@@ -6,6 +6,7 @@ import { isBuilt, openGl } from './gl'
 import { AU, BEFORE, bright, holeRadius, PEAK, SUN_KM, tearRadius } from './orbit'
 import { MILKY } from './words'
 import { Scene, type V3 } from './scene'
+import { Flyby, type Places } from './flyby'
 import { Sketch } from './sketch'
 import { ease, POINTS, Star } from './tide'
 import { between, placeOf, shifted, viewOf, type Eye, type View } from './view'
@@ -110,8 +111,12 @@ export class Theatre {
   get demonstrating() { return this.show >= 0 }
   onNews: (news: News) => void = () => {}
   onDrag: (radius: number) => void = () => {}
-  /** A separate parabolic orbit chart holds the GL simulation and shares this clock. */
-  onPass?: (delta: number) => boolean
+  /** One pass on a parabola, in place of the star that goes round. */
+  flyby?: Flyby
+  onPlaces: (places: Places) => void = () => {}
+  /** The hand has moved the point nearest to the hole. */
+  onAim: (radius: number) => void = () => {}
+  private places?: Places
 
   constructor(private host: HTMLElement, readonly live: Live) {
     this.small = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
@@ -168,8 +173,27 @@ export class Theatre {
       this.preview.canvas.height = Math.round(box.height * k)
     }
     this.canvas.width = Math.round(box.width * ratio); this.canvas.height = Math.round(box.height * ratio); if (this.scene instanceof Scene) this.scene.resize(this.canvas.width, this.canvas.height); if (this.guided) this.rest(1)
+    this.flyby?.fit(box.width / box.height, this.narrow, this.sideways)
   }
 
+  /** Goes over to one pass on a parabola, or starts it again. */
+  pass(radius: number, go: boolean) {
+    this.releaseHands?.()
+    this.turn = [0, 0]; this.closer = 1; this.paused = false; this.held = false; this.show = -1
+    this.scene.fade = Math.min(this.scene.fade, this.flyby ? .6 : .1)
+    const flyby = this.flyby = new Flyby(radius, () => this.live.calm)
+    flyby.fit(this.wide / this.tall, this.narrow, this.sideways)
+    if (go) flyby.go()
+  }
+  /** Back to the star that goes round. */
+  land() {
+    if (!this.flyby) return
+    this.releaseHands?.()
+    this.flyby = undefined; this.places = undefined
+    this.turn = [0, 0]; this.closer = 1
+    this.scene.fade = Math.min(this.scene.fade, .1)
+    this.rest(1)
+  }
   /** Goes to the page that `live` names. */
   enter() {
     this.releaseHands?.()
@@ -299,7 +323,6 @@ export class Theatre {
 
   private frame(now: number) {
     const delta = Math.min(.12, (now - this.last) / 1000); this.last = now; if (delta <= 0 || this.closed) return
-    if (this.onPass?.(delta)) return
     if (!this.ready) {
       const scene = this.scene
       // Draw before asking the driver about readiness. On drivers without
@@ -335,12 +358,14 @@ export class Theatre {
         this.fit()
       }
     }
-    if (!this.paused) this.advance(delta)
+    if (this.flyby) { this.clock += delta; this.flyby.look(0, this.turn, this.closer); this.flyby.step(delta) }
+    else if (!this.paused) this.advance(delta)
     else if (this.guided) this.rest(1 - Math.exp(-delta * 5))
     film({ theatre: this, star: this.star, eye: this.eye, live: this.live }); this.draw()
     if (this.ready && this.preview) this.dropPreview()
     else if (this.preview && !this.preview.painted) { this.preview.painted = true; this.onReady() }
     if (!this.level && this.ready && this.scene instanceof Scene) this.fine.show(this.scene.gl)
+    if (this.flyby) { if (this.places) this.onPlaces(this.places); return }
     const { star } = this, p = this.phase === 'hold' || this.phase === 'tear' ? placeOf(this.view, [star.a, 0, 0]) : null
     this.onNews({ away: star.a, mass: star.mass, over: star.over, held: this.held, moved: this.moved, phase: this.phase, at: p ? [(p[0] * 0.5 + 0.5) * this.wide, (0.5 - p[1] * 0.5) * this.tall] : [-999, 0], wide: this.size, curve: this.curve, since: this.since })
   }
@@ -368,6 +393,13 @@ export class Theatre {
   draw() {
     const scene = !this.ready && this.preview ? this.preview.view : this.scene
     scene.fade = this.scene.fade
+    if (this.flyby) {
+      const { shot, places } = this.flyby.shot(this.clock, this.ratio / clamp(window.devicePixelRatio || 1, 1, 2), skyTurn)
+      if (scene instanceof Scene) scene.expose = 1
+      scene.draw({ ...shot, scale: this.canvas.width / this.wide, plan: this.small ? 448 : 640 })
+      this.places = places
+      return
+    }
     const { star } = this, v = this.view = this.look(), late = this.phase === 'ring' ? this.since : this.phase === 'glow' ? 9 + this.since : 0, reach = Math.max(1, this.eye.far / 6.1), field = clamp(60 * reach, 60, 150); star.lines(this.lines)
     // How full its room is: a drop with two tips once it spills, nearly a ball when it has plenty.
     const { axes, tide, shear } = star.shape
@@ -391,13 +423,23 @@ export class Theatre {
   private hands() {
     const el = this.canvas, fingers = new Map<number, [number, number]>(); let gap = 0, off: [number, number] = [0, 0], from = START, start: [number, number] = [0, 0], way: [number, number] = [1, 0], long = 1
     const at = (e: PointerEvent): [number, number] => { const box = el.getBoundingClientRect(); return [((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2] }
+    const pass = (e: PointerEvent) => {
+      const grip = this.places?.grip; if (!grip) return false
+      const p = at(e); return Math.hypot((p[0] - grip[0]) * this.wide / 2, (p[1] - grip[1]) * this.tall / 2) < Math.max(44, this.places!.size * this.wide / 2 * 1.2)
+    }
     const takes = () => this.live.view === 'tear' && (this.phase === 'hold' || (this.phase === 'tear' && this.star.mass > 0.15))
-    const over = (e: PointerEvent) => { if (!takes()) return false; const p = at(e), x = (p[0] - this.spot[0]) * this.wide * 0.5, y = (p[1] - this.spot[1]) * this.tall * 0.5; return Math.hypot(x, y) < Math.max(54, this.size * 1.3) }
+    const over = (e: PointerEvent) => { if (this.flyby) return pass(e); if (!takes()) return false; const p = at(e), x = (p[0] - this.spot[0]) * this.wide * 0.5, y = (p[1] - this.spot[1]) * this.tall * 0.5; return Math.hypot(x, y) < Math.max(54, this.size * 1.3) }
     const down = (e: PointerEvent) => {
       if (e.button || (!this.ready && !this.preview?.painted)) return
       el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); gap = 0
       if (fingers.size > 1) { if (this.show < 0) this.held = false; return }
       if (!over(e)) return
+      if (this.flyby) {
+        this.flyby.held = true
+        from = this.flyby.radius - (this.flyby.radiusAt(at(e)) ?? this.flyby.radius)
+        el.style.cursor = 'grabbing'
+        return
+      }
       this.show = -1; this.composed = false; this.paused = false; this.live.moment = 'none'; this.held = this.moved = true; const p = at(e), h = this.holeAt; off = [this.spot[0] - p[0], this.spot[1] - p[1]]; start = p; from = this.aim
       this.onDrag(this.aim)
       // Along the line from the star to the hole, in pixels.
@@ -406,6 +448,11 @@ export class Theatre {
     const move = (e: PointerEvent) => {
       const old = fingers.get(e.pointerId); if (!old) { el.style.cursor = over(e) ? 'grab' : 'default'; return } const dx = e.clientX - old[0], dy = e.clientY - old[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]); el.style.cursor = 'grabbing'
       if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && d > 0) zoom(gap / d); gap = d; return }
+      if (this.flyby?.held) {
+        const radius = this.flyby.radiusAt(at(e))
+        if (radius !== null) this.onAim(radius + from)
+        return
+      }
       if (this.held && this.show < 0) { const p = at(e), s = ((p[0] - start[0]) * this.wide * 0.5 * way[0] + (p[1] - start[1]) * this.tall * 0.5 * way[1]) / long; this.spot = [clamp(p[0] + off[0], -0.96, 0.96), clamp(p[1] + off[1], -0.94, 0.94)]; this.aim = clamp(from * Math.exp(-s * GAIN), NEAR, FAR); this.onDrag(this.aim); return }
       this.refresh()
       this.turn = [this.turn[0] - (dx / this.wide) * 3, clamp(this.turn[1] + (dy / this.tall) * 2, -1.7, 1.2)]
@@ -413,12 +460,13 @@ export class Theatre {
     const up = (e: PointerEvent) => {
       fingers.delete(e.pointerId)
       gap = 0
+      if (this.flyby) this.flyby.held = false
       if (!fingers.size && this.show < 0) { this.held = false; el.style.cursor = over(e) ? 'grab' : 'default' }
     }
     const zoom = (k: number) => { this.refresh(); this.closer = clamp(this.closer * k, 0.62, 2.6) }, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0011)) }
     this.releaseHands = () => {
       for (const id of fingers.keys()) if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
-      fingers.clear(); gap = 0; this.held = false; el.style.cursor = 'default'
+      fingers.clear(); gap = 0; this.held = false; if (this.flyby) this.flyby.held = false; el.style.cursor = 'default'
     }
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up); el.addEventListener('wheel', wheel, { passive: false })
     return () => { this.releaseHands?.(); el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.removeEventListener('lostpointercapture', up); el.removeEventListener('wheel', wheel) }

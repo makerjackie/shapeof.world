@@ -40,10 +40,10 @@ export function WindTrails({ still, few }: { still: boolean; few: boolean }) {
           float age = fract(seed.z+uTime*(.42+.17*seed.w));
           float speed = seed.w;
           float s = position.x;
-          float travel = ((age-.5)*21.+(s-1.)*5.7)*speed;
+          float travel = ((age-.5)*21.+(s-1.)*8.6)*speed;
           float r = seed.x-.14*travel;
           float angle = seed.y-travel/seed.x;
-          r += position.y*(.62+.54*s)*uPixel;
+          r += position.y*(.70+.95*s*(.35+.65*speed))*uPixel;
           vec3 at = vec3(cos(angle)*r,${mapHeight.toFixed(1)},sin(angle)*r);
           gl_Position = projectionMatrix*viewMatrix*vec4(at,1.);
           vFlow = vec3(s,position.y,speed);
@@ -53,7 +53,7 @@ export function WindTrails({ still, few }: { still: boolean; few: boolean }) {
         varying vec3 vFlow;
         varying float vAlpha;
         void main(){
-          vec3 ink = mix(vec3(.59,.89,1.),vec3(1.,.70,.34),smoothstep(.55,.94,vFlow.z));
+          vec3 ink = mix(vec3(.97,.98,1.),vec3(1.,.60,.16),smoothstep(.60,.92,vFlow.z));
           float alpha = vAlpha*(1.-smoothstep(.35,1.,abs(vFlow.y)))*vFlow.x;
           gl_FragColor = vec4(ink,alpha*.93);
         }`,

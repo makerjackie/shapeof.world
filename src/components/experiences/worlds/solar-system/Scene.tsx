@@ -13,7 +13,7 @@ import { useFrameRoom } from './frame'
 import { gestures, makeDrag } from './gestures'
 import { Globe } from './globe'
 import { labelBodies, type Names } from './labels'
-import { aimAtPair, arrange, HALF, keyOf, lookFrom, makeSlots, sizeOf, type Live, type View } from './layout'
+import { arrange, HALF, inRow, keyOf, lookFrom, makeSlots, sizeOf, type Live, type View } from './layout'
 import type { Watch } from './model'
 import { MARKER_SCALE } from './signal'
 import { makePaths } from './paths'
@@ -110,7 +110,6 @@ function Director({ view, onEstimate, live, flight, names, reset, still, blocked
     const sway = still || view.mode !== 'family' ? 0 : Math.sin(clock.current * .11) * .035
     lookFrom(look, d.baseNow[0] + d.yaw + sway, d.baseNow[1] + d.pitch)
     if (view.mode === 'real' && view.step === 'fly') fly(dt, awake)
-    if (view.mode === 'visit' && view.orbit && view.body === 'earth') aimAtPair(home.target, world.moon.p, d.zoom)
     eye.set(0, 0, d.distance * d.zoom).applyQuaternion(look).add(home.target)
     camera.zoom = home.away ? 1 : 1 / d.zoom
     const pose = live.current.pose
@@ -147,7 +146,7 @@ function Director({ view, onEstimate, live, flight, names, reset, still, blocked
       const close = view.mode === 'visit' && !view.orbit && view.body === id
       g.near = close || pixels * gl.getPixelRatio() > 220
       g.pixelRatio = gl.getPixelRatio()
-      g.showRings = !(view.mode === 'real' && view.step === 'row' && id === 'uranus')
+      g.showRings = !(id === 'uranus' && inRow(view))
       g.glarePower = view.mode === 'time' ? .095 : view.mode === 'real' && view.step === 'apart' ? .25 : 1
       g.light = 1; g.shadow.set(0, 0, 0, 0)
       if (id === 'jupiter' && close) {
@@ -165,7 +164,7 @@ function Director({ view, onEstimate, live, flight, names, reset, still, blocked
       if (id === 'venus') g.open = Math.max(0, Math.min(1, g.open + (still ? 2 : dt) * (view.mode === 'visit' && view.body === id && view.more ? .55 : -.8)))
       // Arriving turns the best side to the visitor; after that the body turns by itself, several hundred times too fast.
       const spin = spins[id], face = BODIES[id].face
-      if (view.mode === 'visit' && view.orbit && hasMoons(view.body)) spin.at = (face ?? 0) + live.current.orbit * revolution(view.body) * 24 / BODIES[id].hours
+      if (view.mode === 'visit' && view.orbit && hasMoons(view.body) && view.body !== 'earth') spin.at = (face ?? 0) + live.current.orbit * revolution(view.body) * 24 / BODIES[id].hours
       else if (close && still && face !== undefined) spin.at = face + live.current.elapsed * 400 / 3600 / BODIES[id].hours
       else if (blending && view.mode === 'visit' && face !== undefined) spin.at = spin.from + ((face - spin.from) % 1 + 1.5) % 1 * t - .5 * t
       else if (!still && awake) spin.at += dt * 400 / 3600 / BODIES[id].hours

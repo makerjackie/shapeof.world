@@ -79,6 +79,41 @@ export class Lens {
   }
 }
 
+/**
+ * Where a point on the plane of the orbit appears to be, for an eye that hovers outside the hole. The ray is followed
+ * from the eye until it has swept the angle between the two, and the way it leaves the eye is adjusted until it meets
+ * the point. The answer is the point on the plane that a straight ray would show in the same direction. Only the first
+ * image is found; the second one hugs the shadow. x, y and the eye in any unit, `hole` the radius of the hole in it.
+ */
+export function seen(x: number, y: number, eye: readonly [number, number, number], hole: number): [number, number] {
+  const far = Math.hypot(...eye), r = Math.hypot(x, y)
+  if (r < hole * 1.01) return [x, y]
+  const er = eye.map(v => v / far), cos = (x * er[0] + y * er[1]) / r, psi = Math.acos(Math.max(-1, Math.min(1, cos)))
+  if (psi < .04) return [x, y]
+  let tx = x - r * cos * er[0], ty = y - r * cos * er[1], tz = -r * cos * er[2]
+  const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l
+  const u0 = hole / far, goal = hole / r, start = u0 * Math.sqrt(1 - u0), n = Math.ceil(psi / .26), h = psi / n
+  const miss = (a: number) => {
+    let u = u0, v = start / Math.tan(a)
+    const f = (w: number) => 1.5 * w * w - w
+    for (let i = 0; i < n; i++) {
+      const a1 = f(u), a2 = f(u + v * h / 2), b2 = v + a1 * h / 2, a3 = f(u + b2 * h / 2), b3 = v + a2 * h / 2, a4 = f(u + b3 * h), b4 = v + a3 * h
+      u += (v + 2 * b2 + 2 * b3 + b4) * h / 6; v += (a1 + 2 * a2 + 2 * a3 + a4) * h / 6
+    }
+    return u - goal
+  }
+  // Begin with the straight line. Light that passes behind the hole leaves the eye a little farther out.
+  let a = Math.atan2(r * Math.sin(psi), far - r * cos), b = a * 1.01, fa = miss(a), fb = miss(b)
+  for (let i = 0; i < 4 && Math.abs(fb) > 1e-7 && fa !== fb; i++) {
+    const c = Math.max(a * .5, Math.min(b * 2, b - fb * (b - a) / (fb - fa)))
+    a = b; fa = fb; b = c; fb = miss(c)
+  }
+  const s = Math.sin(b), c = Math.cos(b), dz = s * tz - c * er[2]
+  if (!Number.isFinite(b) || dz > -.02) return [x, y]
+  const t = -eye[2] / dz
+  return [eye[0] + t * (s * tx - c * er[0]), eye[1] + t * (s * ty - c * er[1])]
+}
+
 /** Angles swept (columns) and directions of launching (rows) in the table of whole paths. */
 export const TURNS = 240, HALF = 88, SWEEP = 3 * Math.PI, NARROW = 1e-4
 

@@ -8,7 +8,7 @@ import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/shar
 import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
-import { flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, probeRadius, probeReach, probeStart, probeStops, probeTask, settledWind, smooth, waveHeight, windAt, type FlightStage, type LoopStage, type Probe } from './model'
+import { flight, flightEntries, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, probeRadius, probeReach, probeStart, probeStops, probeTask, settledWind, smooth, waveHeight, windAt, type FlightStage, type LoopStage, type Probe } from './model'
 import { Scene, type Live, type ModeId } from './Scene'
 import { StormSound } from './sound'
 import { WindProbe, WindProfile } from './WindMap'
@@ -245,7 +245,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const steps: Step<ModeId>[] = [
     { chapter: 'look', id: 'orbit', title: tx('飞进台风眼'), enter: () => enter('look') },
     { chapter: 'look', id: 'opening', title: tx('风眼有多大？'), enter: () => enter('look', 1) },
-    ...flightStages.map(id => ({ chapter: 'fly' as const, id: 'fly-' + id, title: tx(flightWords[id].title), enter: () => enter('fly', flightStops[id]), seconds: 21 })),
+    ...flightStages.map(id => ({ chapter: 'fly' as const, id: 'fly-' + id, title: tx(flightWords[id].title), enter: () => enter('fly', (calm ? flightStops : flightEntries)[id]), seconds: 21 })),
     ...probeStops.map(point => ({ chapter: 'wind' as const, id: point.id, title: tx(probes[point.id].title), enter: () => enter('wind', point.start), show: () => demonstrate(point.goal) })),
     ...loopStages.map(id => ({ chapter: 'cut' as const, id: 'cut-' + id, title: tx(loopWords[id].title), enter: () => enter('cut', loopStarts[id]), seconds: 11 })),
     ...temperatures.map(point => ({ chapter: 'tune' as const, id: point.id, title: tx(point.title), enter: () => enter('tune', point.sea), seconds: 9 })),

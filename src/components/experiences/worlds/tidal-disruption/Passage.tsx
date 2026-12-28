@@ -1,122 +1,81 @@
-import { useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'react'
-import { ArrowClockwise } from '@phosphor-icons/react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { ArrowClockwise, HandGrabbing } from '@phosphor-icons/react'
 import { Action, Card, Pin, Transport, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { SUN_KM } from './orbit'
-import { compare, FIRST_PASS, LIMIT, outcome, RANGE, SIDES, type Pass } from './pass'
-import { drawPass } from './pass-plot'
 import { TITLES } from './course'
+import type { Places } from './flyby'
+import { SUN_KM } from './orbit'
+import { LIMIT, outcome, RANGE, SIDES, type Pass } from './pass'
 
-/** Read by the existing theatre loop so an idle chart needs no animation or extra timer. */
-export type Chart = { canvas: HTMLCanvasElement; radius: number; elapsed: number; trace: (t: number) => void }
+/** Follows the picture without drawing the page again for every frame. */
+export type Follow = (places: Places) => void
+/** wait: the star has not gone through the circle. in: it is about to. out: the gas has gone two ways. */
+type Beat = 'wait' | 'in' | 'out'
 
-export function Passage({ value, change, chart, length, credit }: {
+/** The words and handles of one pass. The scene itself belongs to the theatre: see flyby.ts. */
+export function Passage({ value, change, aim, again, follow, length, quiet }: {
   value: Pass
   change: (pass: Pass) => void
-  chart: RefObject<Chart | null>
+  aim: (radius: number) => void
+  again: () => void
+  follow: RefObject<Follow | null>
   length: (km: number) => string
-  credit: boolean
+  /** Another card is open. */
+  quiet: boolean
 }) {
   const tx = useExperienceI18n()
-  const canvas = useRef<HTMLCanvasElement>(null), framing = useRef<HTMLDivElement>(null)
-  const handles = useRef<HTMLDivElement>(null), marker = useRef<HTMLSpanElement>(null)
-  const plot = useRef<ReturnType<typeof drawPass> | null>(null)
-  const drag = useRef<{ id: number; from: number; radius: number; side?: Pass['side'] } | null>(null)
+  const marks = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null)
+  const [beat, setBeat] = useState<Beat>('wait'), [ended, setEnded] = useState(false)
 
   useLayoutEffect(() => {
-    const el = canvas.current!, box = framing.current!, pen = el.getContext('2d', { alpha: false })
-    if (!pen) return
-    const draw = () => {
-      const view = plot.current = drawPass(pen, box, value)
-      SIDES.forEach((s, i) => {
-        const { x, y } = view.pin(s)
-        const handle = handles.current!.children[i] as HTMLElement
-        handle.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'
-      })
+    follow.current = places => {
+      const box = marks.current
+      if (!box) return
+      const { offsetWidth: w, offsetHeight: h } = box
+      const put = (child: number, at: [number, number] | null, shown = true) => {
+        const el = box.children[child] as HTMLElement | undefined
+        if (!el) return
+        const on = shown && !!at && Math.abs(at[0]) < .97 && Math.abs(at[1]) < .97
+        el.style.visibility = on ? 'visible' : 'hidden'
+        if (on) el.style.transform = `translate(${((at[0] * .5 + .5) * w).toFixed(1)}px, ${((.5 - at[1] * .5) * h).toFixed(1)}px)`
+      }
+      const parted = places.since > .8
+      put(0, places.near, parted); put(1, places.far, parted)
+      const out = places.torn && places.stage !== 'aim' && places.since > 2.1
+      // The returning gas runs through the name of the circle, which has done its work by then.
+      put(2, places.grip, places.stage !== 'fly'); put(3, places.ring, !out)
+      setBeat(!places.torn ? 'wait' : out ? 'out' : 'in')
+      setEnded(places.torn && places.stage === 'rest')
     }
-    const trace = (t: number) => {
-      const bead = marker.current
-      if (!bead || !plot.current) return
-      if (value.radius >= LIMIT || !value.side || t >= 1) { bead.hidden = true; return }
-      const p = plot.current.tracer(t)
-      bead.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)'
-      bead.style.opacity = String(Math.min(1, 7 * t, 7 * (1 - t)))
-      bead.hidden = false
-    }
-    chart.current = { canvas: el, radius: value.radius, elapsed: 0, trace }
-    draw()
-    trace(1)
-    // The observer also fires on subscription. Do not redraw the same
-    // full-screen canvas a second time for every drag movement.
-    const width = el.clientWidth, height = el.clientHeight
-    let first = true
-    const observer = new ResizeObserver(() => {
-      if (!first || el.clientWidth !== width || el.clientHeight !== height) draw()
-      first = false
-    })
-    observer.observe(el); observer.observe(box)
-    return () => { observer.disconnect(); chart.current = null }
-  }, [value, chart])
-
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    const v = plot.current
-    if (!v || e.button !== 0 || !e.isPrimary) return
-    const r = e.currentTarget.getBoundingClientRect()
-    const handle = (e.target as Element).closest('button')
-    if (!handle && (Math.abs(e.clientY - r.top - v.solar.y) > Math.max(36, v.px * 38)
-      || Math.abs(e.clientX - r.left - v.solar.x) > Math.max(45, v.px * 42))) return
-    const capture = handle ?? e.currentTarget
-    capture.setPointerCapture(e.pointerId)
-    drag.current = {
-      id: e.pointerId, from: e.clientX, radius: value.radius,
-      side: handle ? handle.parentElement === handles.current?.firstElementChild ? 'near' : 'far' : value.side,
-    }
-  }
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current, v = plot.current
-    if (d?.id !== e.pointerId || !v) return
-    const next = compare({ ...value, side: d.side }, d.radius + (e.clientX - d.from) / v.px)
-    if (value.radius !== next.radius) change(next)
-  }
-  const up = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag.current?.id === e.pointerId) drag.current = null
-  }
+    return () => { follow.current = null }
+  }, [follow])
 
   const { side, radius, compared } = value
   const { ratio, fate } = outcome(radius, side ?? 'near')
-  const result = fate === 'bound' ? '脱离恒星，绕回黑洞' : fate === 'free' ? '脱离恒星，飞向远处' : '仍随恒星离开'
-  const why = fate === 'bound' ? '分离时，近侧气体与星心同速，却离黑洞更近，逃不出去。'
-    : fate === 'free' ? '分离时，远侧气体与星心同速，却离黑洞更远，足以逃走。'
-    : radius === FIRST_PASS && compared ? '距离回到原值，潮汐和结局也相同。'
-    : '星心没进虚线圈。把最近距离再缩短，看看这团气体会去哪儿。'
   const name = (s: typeof SIDES[number]) => tx(s === 'near' ? '近侧' : '远侧')
+  const words = beat === 'in' ? ['进到圈里了', '在圈里，黑洞拉扯恒星两侧的力差，已经超过恒星自己的引力。']
+    : beat === 'out' ? ['一半掉回来，一半逃走', '近侧的气体离黑洞更近，飞不出去。远侧的气体离得更远，再也不回来。']
+    : compared ? ['没进圈，整颗离开了', '靠得还不够近，恒星靠自己的引力留住了气体。再往里拖一点。']
+    : [TITLES.pass, '这颗星从远处飞来，绕过黑洞就走。把它的路线往里拖。']
   return <>
-    <div className="td-pass" data-side={side} data-fate={side && fate}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}>
-      <canvas ref={canvas} aria-hidden="true" />
-      <span className="td-tracer" hidden ref={marker} aria-hidden="true" />
-      <div className="td-framing" ref={framing} />
-      <div ref={handles}>
+    <div ref={stage} className="td-pass" data-side={side} data-tried={compared || undefined} data-beat={beat}>
+      <div ref={marks} className="td-marks">
         {SIDES.map(s => <div className="td-handle" key={s} data-active={s === side || undefined}>
-          <Pin always label={name(s)} onClick={() => change({ ...value, side: s })} />
+          <Pin always label={name(s)} onClick={() => change({ ...value, side: s === side ? undefined : s })} />
         </div>)}
+        <span className="td-grip" aria-hidden="true"><i><HandGrabbing weight="fill" /></i></span>
+        <span className="td-ring"><span>{tx('撕裂半径')} <b>{length(LIMIT * SUN_KM)}</b></span></span>
       </div>
     </div>
-    <WorldTitle kicker={tx('抛物线近掠 · 恒星 ×32 · 气流间隔放大')} title={tx(TITLES.pass)}
-      text={tx(!side ? '点选一团气体，再把恒星拖进虚线圈。' : '这里假设星心一进圈就完全解体。真实恒星可能只损失一部分。')}>
-      {compared && <Action outline icon={ArrowClockwise} onClick={() => change({ radius: FIRST_PASS, side, compared: false })}>
-        {tx('同一团再试')}
-      </Action>}
+    <WorldTitle key={words[0]} kicker={tx('近掠 · 恒星放大 32 倍')} title={tx(words[0])} text={tx(words[1])}>
+      {ended && <Action outline icon={ArrowClockwise} onClick={again}>{tx('再看一遍')}</Action>}
     </WorldTitle>
-    {side && !credit && <Card kicker={name(side) + ' · ' + tx('潮汐强度') + ' ×' + Number(ratio.toFixed(2))}
-      title={tx(result)}>
-      <div className="td-comparison" aria-live="polite" aria-atomic="true">
-        <p>{tx('初次随星离开')} · {length(FIRST_PASS * SUN_KM)}</p>
-        <p>{tx(why)}</p>
-      </div>
+    {side && beat === 'out' && !quiet && <Card kicker={name(side) + ' · ' + tx('潮汐强度') + ' ×' + Number(ratio.toFixed(1))}
+      title={tx(fate === 'bound' ? '绕回黑洞' : '飞向远处')} onClose={() => change({ ...value, side: undefined })} closeLabel={tx('关闭')}>
+      <p>{tx(fate === 'bound' ? '它和星心飞得一样快，却离黑洞更近，飞不出去。这里的回程缩短了很多，真实的气体最早约 41 天后才回来。'
+        : '它和星心飞得一样快，却离黑洞更远，黑洞拉不回来。真实的恒星不一定全部散开，可能只丢掉外层。')}</p>
     </Card>}
     <Transport label={tx('最近距离')} start={tx('近')} end={tx('远')} min={RANGE.min} max={RANGE.max}
-      step={1} value={radius} onChange={r => change(compare(value, r))} readout={length(radius * SUN_KM)}
-      note={tx('虚线圈 · 撕裂半径') + ' ' + length(LIMIT * SUN_KM)} />
+      step={1} value={radius} onChange={aim} readout={length(radius * SUN_KM)} />
   </>
 }

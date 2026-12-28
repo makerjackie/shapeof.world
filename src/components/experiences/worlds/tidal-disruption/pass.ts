@@ -15,7 +15,7 @@ export type Pass = { radius: number; side?: Side; compared: boolean }
 export function readPass(input: Record<string, string>): Pass {
   const radius = Math.round(readNumber(input, 'rp', FIRST_PASS, RANGE))
   const compared = radius !== FIRST_PASS || readBoolean(input, 'tried', false)
-  const side = compared || SIDES.some(s => s === input.side) ? readOption(input, 'side', SIDES, 'near') : undefined
+  const side = SIDES.some(s => s === input.side) ? readOption(input, 'side', SIDES, 'near') : undefined
   return { radius, side, compared }
 }
 
@@ -30,7 +30,7 @@ export function sharePass(pass: Pass): ShareState {
 
 export function compare(pass: Pass, radius: number): Pass {
   const r = Math.round(Math.max(RANGE.min, Math.min(radius, RANGE.max)))
-  return { radius: r, side: pass.side ?? 'near', compared: pass.compared || r !== FIRST_PASS }
+  return { radius: r, side: pass.side, compared: pass.compared || r !== FIRST_PASS }
 }
 
 /**

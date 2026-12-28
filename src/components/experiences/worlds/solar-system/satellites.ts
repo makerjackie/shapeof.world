@@ -31,6 +31,8 @@ export const TRACKS: Record<MoonId, Satellite> = {
   triton: { days: 5.8792, incline: 157.3, phase: .8, marker: 2 },
 }
 export const revolution = (id: SystemId) => TRACKS[{ earth: 'moon', jupiter: 'ganymede', saturn: 'titan', neptune: 'triton' }[id] as MoonId].days
+/** One stretch of time for all the tails of a system: most of a lap for the quickest moon, never a whole one. */
+export const wakeDays = (id: SystemId) => Math.min(.3 * revolution(id), .86 * Math.min(...moonsOf(id).map(m => TRACKS[m].days)))
 export const outerDistance = (id: SystemId) => Math.max(...moonsOf(id).map(m => BODIES[m].away!)) / UNIT_KM
 
 const X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1)

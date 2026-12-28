@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { BODY_IDS, type BodyId } from './bodies'
-import type { Box, Frame } from './frame'
-import type { Slots, View } from './layout'
+import { uprightIn, type Box, type Frame } from './frame'
+import { inRow, type Slots, type View } from './layout'
 
 type Label = {
   holder: HTMLElement
@@ -14,7 +14,9 @@ export type Names = Map<BodyId, Label>
 type Mark = { id: BodyId; x: number; y: number; r: number; distance: number }
 const a = new Vector3()
 const overlap = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-const dirs = [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const
+const dirs = [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 1], [0, -1]] as const
+/** The outer edge of Saturn's rings, in radii of the planet. The last two places above are beyond it. */
+const RINGS = 2.38
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
 const blocksMark = (b: Box, p: Mark) => {
   const x = clamp(p.x, b.left, b.right), y = clamp(p.y, b.top, b.bottom)
@@ -39,6 +41,8 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
   }
   const occupied = [...frame.blocks]
   const labels = [...names]
+  // The two ends of the row choose their places first.
+  if (inRow(view)) labels.sort(([a], [b]) => Number(b === 'earth' || b === 'moon') - Number(a === 'earth' || a === 'moon'))
   if (focus) labels.sort(([a], [b]) => Number(b === focus) - Number(a === focus))
   for (const [id, entry] of labels) {
     const { holder, note } = entry, p = marks.find(mark => mark.id === id)
@@ -51,20 +55,22 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
     }
     const { x, y, r } = p
     const measuring = view.mode === 'real' && view.step === 'signal'
-    const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : measuring ? 22 : 14
-    const row = view.mode === 'real' && view.step === 'row'
-    const wide = (row || measuring) && frame.w < frame.h
+    const row = inRow(view)
+    const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : measuring ? 22 : row ? 10 : 14
+    const wide = row ? uprightIn(frame) : measuring && frame.w < frame.h
     // Keep the Moon's tap area off the draggable ruler, particularly in portrait.
     const side = measuring ? Number(id === 'moon') : row ? BODY_IDS.indexOf(id) % 2 : 0
     const preferred = (wide ? 2 : 0) + side
     // Retain the chosen side during a size change. Reconsider it if the
     // device rotates or a previous chapter supplied a different placement.
-    const previous = !measuring || entry.rulerVertical === wide ? entry.last : undefined
-    const choices = [previous, preferred, ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
+    // The rings of Saturn cross its sides, so its name goes beyond them, or to a corner when they lie across a phone.
+    const ringed = row && id === 'saturn'
+    const previous = (!measuring || entry.rulerVertical === wide) && !(ringed && Number(entry.last) < 4) ? entry.last : undefined
+    const choices = [previous, ...(ringed ? wide ? [5, 4, 6, 7] : [8, 9, 4, 5] : [preferred]), ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
     let placed = false
     for (const i of choices) {
       if (i === undefined) continue
-      const [dx, dy] = dirs[i], gap = Math.max(r, selected && inner ? 18 : 3) * (i >= 4 ? .76 : 1)
+      const [dx, dy] = dirs[i], gap = Math.max(r, selected && inner ? 18 : row ? 5 : 3) * (i >= 8 ? RINGS : i >= 4 ? .76 : 1)
       const cx = x + dx * (gap + w + 3), cy = y + dy * (gap + h + 3)
       const b = { left: cx - w, top: cy - h, right: cx + w, bottom: cy + h }
       if (b.left < 2 || b.right > width - 2 || b.bottom > height || b.top < 0 || occupied.some(block => overlap(b, block))) continue

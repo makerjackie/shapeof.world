@@ -88,7 +88,7 @@ void main(){
   vec3 radiance = vec3(0.);
   float first = -1., blockage = 1.;
   for(int i=0;i<STEPS;i++){
-    float t = start + width*(float(i)+.5+(jitter-.5)*.52);
+    float t = start + width*(float(i)+.5+(jitter-.5)*.62);
     vec3 p = vEye+ray*t;
     float y = p.y, body = length(p.xz);
     // The opaque shield and the cabin block the luminous far side.
@@ -152,7 +152,7 @@ void main(){
   vBack = position;
   gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`,
-    fragmentShader: plasma(mobile ? 24 : 40),
+    fragmentShader: plasma(mobile ? 24 : 30),
   })
   const mesh = new T.Mesh(geometry, material)
   mesh.renderOrder = 4

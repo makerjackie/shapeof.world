@@ -6,6 +6,8 @@ export type Shower = {
   /** 0..1, how many drops are in the air. */
   amount: number
   still: boolean
+  /** How much longer the streaks are drawn, where everything rushes past. */
+  long: number
   /** How the drops move past the window, m/s, in world directions. */
   flow: Vector3
   /** Brightness of the light they catch. */
@@ -28,11 +30,11 @@ export function Rain({ shower, few }: { shower: RefObject<Shower>; few: boolean 
     geometry.instanceCount = count
     const material = new ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { uMoved: { value: new Vector3() }, uFlow: { value: new Vector3() }, uAmount: { value: 0 }, uLight: { value: 1 }, uScreen: { value: new Vector2(1, 1) } },
+      uniforms: { uMoved: { value: new Vector3() }, uFlow: { value: new Vector3() }, uAmount: { value: 0 }, uLight: { value: 1 }, uLong: { value: 1 }, uScreen: { value: new Vector2(1, 1) } },
       vertexShader: /* glsl */ `
-        attribute vec4 seed; uniform vec3 uMoved, uFlow; uniform float uAmount; uniform vec2 uScreen; varying float vAlpha, vAcross, vAlong;
+        attribute vec4 seed; uniform vec3 uMoved, uFlow; uniform float uAmount, uLong; uniform vec2 uScreen; varying float vAlpha, vAcross, vAlong;
         void main(){
-          vec3 at = (fract(seed.xyz+uMoved)-.5)*${box.toFixed(1)}; vec3 tail = at-uFlow*(.0118*(.62+.76*seed.w));
+          vec3 at = (fract(seed.xyz+uMoved)-.5)*${box.toFixed(1)}; vec3 tail = at-uFlow*(.0118*uLong*(.62+.76*seed.w));
           vec3 a = mat3(viewMatrix)*at, b = mat3(viewMatrix)*tail; vAlpha = 0.; vAcross = position.x; vAlong = position.y;
           gl_Position = vec4(2.,2.,2.,1.); if(seed.w>uAmount||(a.z>-.7&&b.z>-.7)) return;
           if(a.z>-.7) a = mix(b,a,(-.7-b.z)/(a.z-b.z)); if(b.z>-.7) b = mix(a,b,(-.7-a.z)/(b.z-a.z));
@@ -56,7 +58,7 @@ export function Rain({ shower, few }: { shower: RefObject<Shower>; few: boolean 
     u.uFlow.value.copy(now.flow)
     if (!now.still) u.uMoved.value.addScaledVector(now.flow, Math.min(raw, 0.05) / box)
     for (const axis of ['x', 'y', 'z'] as const) u.uMoved.value[axis] %= 1
-    u.uAmount.value = now.amount; u.uLight.value = now.light
+    u.uAmount.value = now.amount; u.uLight.value = now.light; u.uLong.value = now.long
     u.uScreen.value.set(size.width, size.height)
     ;(camera as PerspectiveCamera).updateMatrixWorld()
   })

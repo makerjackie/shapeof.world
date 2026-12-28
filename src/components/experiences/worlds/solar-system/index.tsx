@@ -10,6 +10,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { BODIES, STORIES, type BodyId, type PlanetId } from './bodies'
 import { aim, arrive, destination, LIGHT_MARK, speedFor, startAtEarth, throttleFor } from './flight'
 import { isTall } from './frame'
+import { EMPTY } from './gap'
 import type { Names } from './labels'
 import { keyOf, named } from './layout'
 import { METRICS, ranking, UNIT_KM, watch, type Metric } from './model'
@@ -85,6 +86,8 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     f.demo = null; f.throttle = f.speed = 0
     l.at = l.orbit = l.spread = l.elapsed = 0; l.row = .5; l.pose = freshPose(); l.restore = null
     l.signal = freshSignal()
+    // Without motion, start where both worlds are already in the picture.
+    if (still && next.mode === 'visit' && next.orbit && next.body === 'earth') l.orbit = EMPTY
     setList(false); setSeen(false); setTried(''); setRequest(null); setMetric('mean'); setGuess(null)
     if (next.mode === 'voyager') setSegment(startIndex(next))
     if (next.mode === 'real' && next.step === 'fly') startAtEarth(f, l.eye, tall())
@@ -197,7 +200,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       else { f.demo = 0; f.throttle = LIGHT_MARK }
     } else if (still) {
       if (page.mode === 'time') l.at = 1
-      if (page.mode === 'visit') l.orbit = .75
+      if (page.mode === 'visit') l.orbit = page.body === 'earth' ? 1 : .75
       if (page.mode === 'real' && page.step === 'apart') l.spread = 1
       if (page.mode === 'real' && page.step === 'row') l.row = 0
     } else play()
@@ -242,7 +245,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   const steps: Step<Chapter>[] = [
     { id: 'family', chapter: 'inner', title: tx('太阳系全家福'), enter: () => enter({ mode: 'family' }) },
     ...visits.map(v => ({
-      id: keyOf(v), chapter: visitChapter(v.body), title: tx(BODIES[v.body].name) + (v.orbit ? ' · ' + tx('卫星轨道') : ''),
+      id: keyOf(v), chapter: visitChapter(v.body), title: tx(BODIES[v.body].name) + (v.orbit ? ' · ' + tx(v.body === 'earth' ? '月球有多远' : '卫星轨道') : ''),
       enter: () => enter(v), show: v.orbit || STORIES[v.body].more ? show : undefined, seconds: v.orbit && seen ? ORBIT_SECONDS + 1 : 6,
     })),
     ...SCALES.map(step => ({

@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { Ocean } from './ocean'
 import { vortexPhase } from './vortex'
-import { cloudFragment, historyFragment, noiseFragment, pictureFragment, vertex, weatherFragment } from './shaders'
+import { cloudFragment, historyFragment, insideFragment, noiseFragment, pictureFragment, vertex, weatherFragment } from './shaders'
 
 export type StormLook = {
   /** Strongest wind, m/s. */
@@ -30,6 +30,8 @@ export type StormLook = {
   glass: number
   mist: number
   spray: number
+  /** In the thick of the eyewall, 0..1. At 1 nothing else can be seen, so nothing else is drawn. */
+  deep: number
   /** The simulated sea: how much of it shows, the wind over it (m/s), where that blows, and how mixed-up the waves are. */
   near: number
   gale: number
@@ -61,11 +63,15 @@ export class StormRenderer {
   private flat = new Camera()
   private quad: Mesh
   private uniforms: Record<string, IUniform>
-  private passes: Record<'weather' | 'clouds' | 'history' | 'picture', RawShaderMaterial>
+  private passes: Record<'weather' | 'clouds' | 'history' | 'inside' | 'picture', RawShaderMaterial>
   private noise: WebGL3DRenderTarget
   private weather: WebGLRenderTarget
   private clouds: WebGLRenderTarget
   private history: [WebGLRenderTarget, WebGLRenderTarget]
+  private inside: [WebGLRenderTarget, WebGLRenderTarget]
+  /** Frames spent in the wall without a break, and whether the storm outside it was left behind. */
+  private within = 0
+  private stale = false
   private ocean: Ocean | null = null
   readonly picture = new WebGLRenderTarget(2, 2, { type: UnsignedByteType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false })
   private frame = 0
@@ -103,10 +109,10 @@ export class StormRenderer {
       uTime: u(0), uFrame: u(0), uWind: u(75), uEye: u(1), uWall: u(9.5), uTall: u(1), uCut: u(1e5), uTint: u(0), uAir: u(1), uHaze: u(1), uWarm: u(0.012), uCirrus: u(0),
       uSun: u(new Vector3(0, 1, 0)), uSunPower: u(3), uLight: u(1), uSurface: u(null), uNear: u(0), uGlass: u(0), uMist: u(0), uSpray: u(0), uGrain: u(0.001), uGoing: u(new Vector3(0, 0, 1)), uGlow: u(0), uSea: u(29), uSeaShow: u(0), uFlash: u(new Vector4()),
       uCam: u(new Vector3()), uUnproject: u(new Matrix4()), uNudge: u(new Vector2()), uLastView: u(new Matrix4()), uLastCam: u(new Vector3()),
-      uKeep: u(0), uTexel: u(new Vector2()), uSteps: u(this.steps), uPixel: u(0.001), uSize: u(new Vector2(1, 1)), uMap: u(0),
+      uDeep: u(0), uInside: u(null), uKeep: u(0), uTexel: u(new Vector2()), uSteps: u(this.steps), uPixel: u(0.001), uSize: u(new Vector2(1, 1)), uMap: u(0),
     }
     const pass = (fragmentShader: string) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader, uniforms: this.uniforms, depthTest: false, depthWrite: false })
-    this.passes = { weather: pass(weatherFragment), clouds: pass(cloudFragment), history: pass(historyFragment), picture: pass(pictureFragment) }
+    this.passes = { weather: pass(weatherFragment), clouds: pass(cloudFragment), history: pass(historyFragment), inside: pass(insideFragment), picture: pass(pictureFragment) }
     this.quad = new Mesh(triangle, this.passes.picture)
     this.quad.frustumCulled = false
     this.scene.add(this.quad)
@@ -115,6 +121,7 @@ export class StormRenderer {
     this.clouds = target(2, 2, 2)
     this.clouds.textures[1].minFilter = this.clouds.textures[1].magFilter = NearestFilter
     this.history = [target(2, 2), target(2, 2)]
+    this.inside = [target(2, 2), target(2, 2)]
     this.noise = new WebGL3DRenderTarget(noiseSize, noiseSize, noiseSize, { type: UnsignedByteType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false })
     const cube = this.noise.texture
     cube.wrapS = cube.wrapT = cube.wrapR = RepeatWrapping
@@ -187,7 +194,7 @@ export class StormRenderer {
   }
 
   /** Clouds from the last frame no longer match, for example after a jump. */
-  forget() { this.frame = 0; this.stillFrames = 0 }
+  forget() { this.frame = 0; this.within = 0; this.stillFrames = 0 }
 
   /** On slower GPUs the browser can queue many seconds of raymarching.
    * Keep at most two frames in flight. A zero timeout never waits on
@@ -249,7 +256,6 @@ export class StormRenderer {
     u.uLastView.value.copy(this.lastView); u.uLastCam.value.copy(this.lastCam)
     u.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (height * 2)
     u.uTexel.value.set(1 / width, 1 / height)
-    u.uFrame.value = this.frame
     const auto = gl.autoClear
     gl.autoClear = false
     // The weather atlas is in material coordinates. Motion now comes
@@ -258,6 +264,40 @@ export class StormRenderer {
       this.draw(this.passes.weather, this.weather)
       this.weatherWind = look.wind
     }
+    u.uDeep.value = look.deep
+    if (look.deep > 0) this.drawInside(); else this.within = 0
+    if (look.deep < 1) this.drawOutside(camera, look, time, width, height)
+    else { this.stale = true; u.uNear.value = 0 }
+    if (this.picture.width !== this.size.x || this.picture.height !== this.size.y) this.picture.setSize(this.size.x, this.size.y)
+    this.draw(this.passes.picture, this.picture)
+    gl.setRenderTarget(null)
+    gl.autoClear = auto
+    this.lastView.copy(this.view); this.lastCam.copy(camera.position)
+    this.frame++
+    return true
+  }
+
+  /** Cloud and rain right at the window. Half the size is plenty for something this soft, and the last frames blur it with speed. */
+  private drawInside() {
+    const { uniforms: u } = this, scale = this.light ? 0.42 : 0.5
+    const width = Math.max(2, Math.round(this.size.x * scale)), height = Math.max(2, Math.round(this.size.y * scale))
+    if (this.inside[0].width !== width || this.inside[0].height !== height) { this.inside.forEach(target => target.setSize(width, height)); this.within = 0 }
+    u.uNudge.value.set(0, 0)
+    u.uFrame.value = this.within
+    u.uSteps.value = this.light ? 14 : 20
+    u.uKeep.value = this.within ? 0.5 : 0; u.uBefore.value = this.inside[0].texture
+    this.draw(this.passes.inside, this.inside[1])
+    this.inside.reverse()
+    u.uInside.value = this.inside[0].texture
+    u.uSteps.value = this.steps
+    this.within++
+  }
+
+  private drawOutside(camera: PerspectiveCamera, look: StormLook, time: number, width: number, height: number) {
+    const { uniforms: u } = this
+    // What the last frames knew about the clouds is no longer true after a stretch inside the wall.
+    if (this.stale) { this.stale = false; this.frame = 0 }
+    u.uFrame.value = this.frame
     this.drawSea(camera, look, time)
     const slot = [[0, 0], [1, 1], [1, 0], [0, 1]][this.frame % 4]
     u.uSlot.value.set(slot[0], slot[1]); u.uFull.value.set(width * 2, height * 2)
@@ -269,13 +309,6 @@ export class StormRenderer {
     this.draw(this.passes.history, this.history[1])
     this.history.reverse()
     u.uClouds.value = this.history[0].texture
-    if (this.picture.width !== this.size.x || this.picture.height !== this.size.y) this.picture.setSize(this.size.x, this.size.y)
-    this.draw(this.passes.picture, this.picture)
-    gl.setRenderTarget(null)
-    gl.autoClear = auto
-    this.lastView.copy(this.view); this.lastCam.copy(camera.position)
-    this.frame++
-    return true
   }
 
   /** Close to the water the sea is simulated wave by wave. */
@@ -326,6 +359,6 @@ export class StormRenderer {
     this.downloads.abort()
     for (const key of Object.values(maps)) this.uniforms[key].value?.dispose()
     Object.values(this.passes).forEach(material => material.dispose())
-    ;[this.noise, this.weather, this.clouds, this.picture, ...this.history].forEach(target => target.dispose())
+    ;[this.noise, this.weather, this.clouds, this.picture, ...this.history, ...this.inside].forEach(target => target.dispose())
   }
 }

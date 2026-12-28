@@ -549,7 +549,7 @@ function Facts({ items }: { items: Fact[] }) {
 const paints = ['#ee9a2c', '#58aee6', '#f4f8fc', '#6c7686'] as const
 function Weights({ at, names }: { at: PieceId | null; names: string[] }) {
   const now = at ? pieces.indexOf(at) : -1, part = (p: PieceId) => { const { all } = pieceMass[p], inside = p in tanks ? tanks[p as keyof typeof tanks] : [0, 0, 0]; let from = 0; return `linear-gradient(90deg, ${paints.map((c, i) => { const a = from; from = i === 3 ? 100 : from + ((inside[i] ?? 0) / all) * 100; return `${c} ${a.toFixed(2)}% ${from.toFixed(2)}%` }).join(', ')})` }
-  return <figure className="mv-weights"><div aria-hidden="true">{pieces.map((p, i) => <i key={p} data-gone={i < now || undefined} style={{ flexGrow: pieceMass[p].all, background: p === 'cm' ? undefined : part(p) }} />)}</div><figcaption>{names.map((name, i) => <span key={name}><b style={{ background: paints[i] }} />{name}</span>)}</figcaption></figure>
+  return <figure className="mv-weights" data-at={at ?? 'whole'}><div aria-hidden="true">{pieces.map((p, i) => <i key={p} data-gone={i < now || undefined} style={{ flexGrow: pieceMass[p].all, background: p === 'cm' ? undefined : part(p) }} />)}</div><figcaption>{names.map((name, i) => <span key={name}><b style={{ background: paints[i] }} />{name}</span>)}</figcaption></figure>
 }
 
 /** A stick for a thumb or a mouse. */

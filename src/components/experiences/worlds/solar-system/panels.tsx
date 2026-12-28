@@ -6,8 +6,9 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { BODIES, moonsOf, STOPS, STORIES, type BodyId, type PlanetId } from './bodies'
 import { DESTINATIONS, distanceLeft, speedFor, type Flight } from './flight'
 import { FlightChart } from './FlightChart'
+import { EMPTY, settled } from './gap'
 import type { Live, View } from './layout'
-import { AU, CADENCE, CENTRES, dateOf, dayAt, EARTH_MOON_KM, LIGHT, METRICS, moonDistance, ranking, spareRoom, UNIT_KM, type Metric, type Watch } from './model'
+import { AU, CADENCE, CENTRES, dateOf, dayAt, EARTH_MOON_KM, LIGHT, METRICS, moonDistance, ranking, ROW, spareRoom, UNIT_KM, type Metric, type Watch } from './model'
 import { hasMoons, revolution, TRACKS } from './satellites'
 import { errorMs, MAX_GUESS, MIN_GUESS, SIGNAL_TIME } from './signal'
 import { GUESSES } from './tour'
@@ -31,17 +32,16 @@ const scaleKicker = (id: BodyId, tx: Tx) => {
 export type Playback = { playing: boolean; play: () => void; seek: (value: number) => void }
 export function Visit({ page, live, toggle, playback }: { page: Extract<View, { mode: 'visit' }>; live: Live; toggle: () => void; playback: Playback }) {
   const tx = useExperienceI18n(), { body, more, orbit } = page, { playing, play, seek } = playback
-  if (orbit && hasMoons(body)) {
+  if (orbit && body === 'earth') return <Gap live={live} playback={playback} />
+  if (orbit && body !== 'earth' && hasMoons(body)) {
     const days = live.orbit * revolution(body)
-    const titles = { earth: '月球离我们有多远', jupiter: '四圈、两圈、一圈', saturn: '内圈跑得更快', neptune: '逆行的海卫一' }
+    const titles = { jupiter: '四圈、两圈、一圈', saturn: '内圈跑得更快', neptune: '逆行的海卫一' }
     const stories = {
-      earth: '用地球直径量这段路，要排约 30 个地球。光点每 1.28 秒走完 384,400 公里。',
-      jupiter: '木卫三绕一圈，木卫二约两圈，木卫一约四圈。木卫四没有参加这组共振。',
-      saturn: '土卫六绕行一次，内侧的土卫二已飞了将近 12 圈。拖动滑块，看它们何时相遇。',
+      jupiter: '木卫三绕一圈，木卫二约两圈，木卫一约四圈。尾巴是同一段时间里走过的路，越长越快。木卫四不在这组节拍里。',
+      saturn: '土卫六绕行一次，内侧的土卫二已飞了将近 12 圈。两条尾巴是同一段时间里走过的路。',
       neptune: '从北极上空看，海王星逆时针自转，海卫一却顺时针公转。它的轨道倾角约 157°。',
     }
     const scales = {
-      earth: '圆轨道 · 大小和距离同比例，光点按实时',
       jupiter: '圆轨道示意 · 卫星放大 8 倍',
       saturn: '圆轨道示意 · 土卫二放大 28 倍，土卫六放大 5 倍',
       neptune: '圆轨道示意 · 卫星放大 2 倍',
@@ -60,6 +60,19 @@ export function Visit({ page, live, toggle, playback }: { page: Extract<View, { 
       {story.more && <Action outline icon={MagnifyingGlassPlus} onClick={toggle}>{tx(more ? story.more.back : story.more.act)}</Action>}
     </WorldTitle>
   )
+}
+
+/** The way to the Moon, first empty and then filled with every other planet. */
+function Gap({ live, playback: { playing, play, seek } }: { live: Live; playback: Playback }) {
+  const tx = useExperienceI18n(), count = settled(live.orbit)
+  const [title, text] = count === ROW.length ? ['七颗行星，全塞得下', '排到月球跟前，只剩约 150 公里。下次抬头看月亮，想想中间这段路。']
+    : live.orbit > EMPTY ? ['中间空出这么大一段', '把其余七颗行星，一颗一颗放进来。']
+    : ['月球离我们有多远？', '从地球旁边往后退。大小和距离都不缩水，看看要退多远才见得到月球。']
+  return <>
+    <WorldTitle key={title} kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' km'} title={tx(title)} text={tx(text)} />
+    <Transport label={tx('放进行星')} value={live.orbit} playing={playing} playLabel={tx(playing ? '暂停' : '播放')} onPlay={play} onChange={seek}
+      note={tx('大小和距离同一比例 · 只量球体，土星沿极轴排')} readout={count + ' / ' + ROW.length} />
+  </>
 }
 
 export function Real({ page, live, flight, playback, toggle }: {

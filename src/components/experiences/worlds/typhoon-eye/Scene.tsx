@@ -19,6 +19,8 @@ export type Live = { mode: ModeId; ambient: boolean; close: boolean; sky: boolea
 
 type Kit = { plates: Plates; stage: Stage; storm: StormRenderer | null }
 
+/** Lightning on the way through the eyewall: when, how far to the side (radians) and how far away (km). */
+const strikes = [[0.7475, -0.34, 1.9], [0.7615, 0.30, 1.35], [0.7735, 0.10, 1.25]] as const
 /** Rises from one point to the top and falls to the other. */
 const hump = (from: number, top: number, to: number, at: number) => smooth(from, top, at) * (1 - smooth(top, to, at))
 /** Where a view stands relative to what it looks at. */
@@ -62,8 +64,8 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
   const calm = useWorldReducedMotion()
   const drag = useRef({ yaw: 0, pitch: 0, zoom: 1, vyaw: 0, vpitch: 0, held: false, touched: false })
   const move = useRef({ ready: false, seek: 0, mode, still: 0, clock: 0, wallTime: 0, version: 0, reference: 0, observed: false, volume: false, sink: false, width: 0, height: 0 })
-  const look = useRef<StormLook>({ wind: megi.wind, wall: 9.5, eye: 1, tall: 1, cut: 1e5, tint: 0, cirrus: 1, glow: 0, sea: megi.sea, seaShow: 0, map: 0, air: 1, haze: 1, sun: new Vector3(...eyeSun), sunPower: 3, exposure: 0.8, glass: 0, mist: 0, spray: 0, near: 0, gale: 50, blow: new Vector2(1, 0), mixed: 0, swell: 1, going: new Vector3(0, 0, 1), flash: new Vector4(0, 0, 0, 0), speed: 1 })
-  const shower = useRef<Shower>({ amount: 0, flow: new Vector3(), light: 1, still: false })
+  const look = useRef<StormLook>({ wind: megi.wind, wall: 9.5, eye: 1, tall: 1, cut: 1e5, tint: 0, cirrus: 1, glow: 0, sea: megi.sea, seaShow: 0, map: 0, air: 1, haze: 1, sun: new Vector3(...eyeSun), sunPower: 3, exposure: 0.8, glass: 0, mist: 0, spray: 0, deep: 0, near: 0, gale: 50, blow: new Vector2(1, 0), mixed: 0, swell: 1, going: new Vector3(0, 0, 1), flash: new Vector4(0, 0, 0, 0), speed: 1 })
+  const shower = useRef<Shower>({ amount: 0, long: 1, flow: new Vector3(), light: 1, still: false })
   const bolt = useRef({ next: 1.9, gustNext: 4, lastFlight: 0, clock: 0 })
   const showing = useRef<Showing>({ first: null, second: null, depth: null, mix: 0, live: null, liveMix: 0, white: 0, fog: new Vector3(), ahead: new Vector2(0.5, 0.5), sun: new Vector3(), time: 0, aspect: 1, scale: 1 })
 
@@ -248,6 +250,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     state.glass = adjust(state.glass, flying * felt.glass, 2.2)
     state.mist = flying * felt.mist * (0.75 + 0.25 * blowing)
     state.spray = flying * felt.spray * (0.6 + 0.8 * blowing)
+    state.deep = flying * felt.deep
     state.near = flying * (1 - smooth(3, 4.4, path.height))
     // Waves run with the wind.
     const around = Math.hypot(path.x, path.z) || 1, inward = 0.36
@@ -263,7 +266,8 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     drops.amount = flying * felt.rain * (calm ? 0.3 : 0.65 + 0.35 * blowing)
     drops.flow.set(state.blow.x, 0, state.blow.y).multiplyScalar(felt.wind * (0.7 + 0.5 * blowing)).addScaledVector(state.going, -90)
     drops.flow.y = -9
-    drops.light = 0.78 + 0.55 * state.flash.w
+    drops.light = 0.78 + 0.35 * felt.wall + 0.55 * state.flash.w
+    drops.long = 1 + 1.1 * felt.wall
 
     /* --- Lightning and sound --- */
     const sky = bolt.current, player = sound.current
@@ -272,10 +276,12 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     state.flash.w *= Math.exp(-weatherTime * 9)
     if (state.flash.w < 0.01 || stormy < 0.1) state.flash.w = 0
     if (stormy > 0.3) sky.next -= weatherTime
-    if (sky.next < 0) {
-      sky.next = MathUtils.lerp(6.2, 4.6, felt.wall) + Math.random() * 2.8
+    // On the way through the wall the lightning comes on cue. Whoever stops there gets the rest at random.
+    const cue = !jumped && !stopped && s > sky.lastFlight && s - sky.lastFlight < 0.01 ? strikes.find(([at]) => sky.lastFlight < at && s >= at) : undefined
+    if (sky.next < 0 || cue) {
+      sky.next = MathUtils.lerp(6.2, 3.4, felt.wall) + Math.random() * 2.8
       if (stormy > 0.3) {
-        const angle = path.heading + (Math.random() - 0.5) * 1.18, away = 1.25 + Math.random() ** 2 * 2.36
+        const angle = path.heading + (cue ? cue[1] * (upright ? 0.45 : 1) : (Math.random() - 0.5) * (upright ? 0.6 : 1.18)), away = cue ? cue[2] : 1.25 + Math.random() ** 2 * 2.36
         // One local discharge and a fading glow, with the sound delayed by range.
         if (!calm) state.flash.set(path.x + Math.sin(angle) * away, 0.85 + Math.random() * 0.8, path.z + Math.cos(angle) * away, 1)
         const from = Math.sin(angle) * right.x + Math.cos(angle) * right.z
@@ -397,7 +403,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
       if (at < 0.5) {
         picture.fog.set(0.76, 0.83, 0.90).lerp(spots.side.set(0.34, 0.42, 0.51), smooth(0.292, 0.325, at))
       } else {
-        picture.fog.set(0.40, 0.45, 0.50).lerp(spots.side.set(0.90, 0.925, 0.945), smooth(0.785, 0.8, at))
+        picture.fog.set(0.40, 0.45, 0.50).lerp(spots.side.set(0.90, 0.925, 0.945), smooth(0.785, 0.791, at))
       }
       picture.ahead.set(0.5, 0.5); picture.time = moving.clock; picture.aspect = size.width / size.height
       picture.scale = 1 / (2 * Math.tan(MathUtils.degToRad(camera.fov) / 2))

@@ -50,11 +50,18 @@ out vec4 outColor;
 vec3 look(vec2 p){ vec2 uv = clamp(p/1600.+.5, .002, .998); vec2 rv = p/889.+.5; vec2 e = abs(rv-.5);
   float rel = textureLod(uRelief, clamp(rv,.002,.998), 0.).r-.5; rel *= uSources.y*(1.-smoothstep(.42,.495,max(e.x,e.y)));
   return vec3(textureLod(uStorm, vec2(uv.x*.5, uv.y), 0.).r, textureLod(uStorm, vec2(uv.x*.5+.5, uv.y), 0.).r, rel); }
+/** The picture has pixels a few kilometres wide. The shield hides them; once it breaks up, look at them out of focus. */
+vec3 softly(vec2 p, float loose){
+  vec3 m = look(p); if(loose<.02) return m;
+  p += loose*9.*(vec2(textureLod(uNoise,vec3(p/61.,.23),0.).a,textureLod(uNoise,vec3(p/61.,.79),0.).a)-.5); vec2 sum = vec2(0.);
+  for(int i=0;i<7;i++){ float a = float(i)*2.39996, k = sqrt((float(i)+.4)/7.); vec2 uv = clamp((p+loose*9.*k*vec2(cos(a),sin(a)))/1600.+.5, .002, .998);
+    sum += vec2(textureLod(uStorm, vec2(uv.x*.5, uv.y), 0.).r, textureLod(uStorm, vec2(uv.x*.5+.5, uv.y), 0.).r); }
+  float soft = min(1.,loose*3.); return vec3(mix(m.xy,sum/7.,soft), m.z*(1.-.6*soft)); }
 void main(){
   vec2 p = placeFor(vUv); float r = length(p);
   float whole = smoothstep(14., 58., uWind);
   float inner = 1. - smoothstep(520., 780., r);
-  vec3 m = look(p);
+  vec3 m = softly(p, (1.-whole)*inner);
   float lump = textureLod(uNoise, vec3(p/420.,.31),0.).r;
   float fine = textureLod(uNoise, vec3(p/150.,.67),0.).g;
   // Spiral rain bands, tightening toward the wall.
@@ -460,6 +467,46 @@ void main(){
 }`
 
 /**
+ * Inside the eyewall. The big march above sees only grey there: everything it could show lies within a few hundred
+ * metres. This one spends all its steps on those. Dense bands of cloud and rain alternate with thinner lanes, drawn
+ * out along the wind and tilted by the rising air. The only daylight comes in from the eye, so near shreds stand dark
+ * against it, and it grows as the wall thins. All of it stays where it is in the storm: the camera flies through.
+ */
+export const insideFragment = head + cameraRays + /* glsl */ `
+uniform sampler3D uNoise; uniform sampler2D uBefore; uniform float uTime, uWall, uKeep, uFrame; uniform int uSteps; uniform vec4 uFlash; out vec4 outColor;
+float ss(float a, float b, float x){ return a < b ? smoothstep(a,b,x) : 1.-smoothstep(b,a,x); }
+/** Kilometres along the wind, out from the centre, and up. The pattern runs with the wind. */
+vec3 along(vec3 p){ return vec3(atan(p.z,p.x)*14.+uTime*.95, length(p.xz), p.y); }
+float cloudAt(vec3 q, float t, out float lane){
+  vec3 s = vec3(q.xy,q.z-.24*q.x);
+  float big = textureLod(uNoise,vec3(s.x*.075,s.y*.20,s.z*.23),0.).r, mid = textureLod(uNoise,vec3(s.x*.26+.37,s.y*.74,s.z*.80+.21),0.).g;
+  float n = big*.60+mid*.40;
+  if(t<1.7) n += (textureLod(uNoise,vec3(s.x*.95,s.y*2.7,s.z*2.9),0.).g-.45)*.30*(1.-ss(.6,1.7,t));
+  lane = .5+.5*sin(q.y*2.05+big*5.);
+  return ss(.40,.74,n+lane*.17-.07); }
+void main(){
+  vec3 d = rayFor(vUv), o = uCam, sum = vec3(0.); float through = 1., t = .09, ratio = pow(72.,1./float(uSteps));
+  vec2 g = gl_FragCoord.xy+5.588238*mod(uFrame,32.); float grain = fract(52.9829189*fract(dot(g,vec2(.06711056,.00583715))));
+  // Light from the eye comes from straight ahead, so clouds glow that way and turn their dark side elsewhere.
+  float ahead = .20+1.15*pow(.5+.5*dot(d,normalize(vec3(-o.x,length(o.xz)*.16,-o.z))),5.);
+  for(int i=0;i<uSteps;i++){
+    float next = t*ratio, at = mix(t,next,grain), dt = next-t; t = next;
+    vec3 p = o+d*at, q = along(p); float lane, den = cloudAt(q,at,lane);
+    float sheet = textureLod(uNoise,vec3((q.x+q.z*.8)*.40,q.y*.62,q.z*.05),1.).r;
+    float gone = 1.-exp(-(den*3.3+.07+.55*ss(.46,.78,sheet))*ss(.09,.34,at)*dt);
+    if(gone<.002) continue;
+    float eye = ahead*mix(.30,1.55,lane)*exp(-max(q.y-uWall-.8,0.)*.86), other;
+    float shade = den>.01 ? exp(-2.2*cloudAt(q+vec3(.04,-.21,.17),9.,other)) : .8;
+    vec3 lit = vec3(.058,.086,.116)*(.22+.98*shade)*(.62+.60*ss(.3,3.4,q.z))*mix(.42,1.45,lane);
+    lit += vec3(.84,.93,.97)*eye*(.12+1.05*shade);
+    if(uFlash.w>0.) lit += vec3(.50,.68,1.)*uFlash.w*exp(-length(p-uFlash.xyz)*2.1)*(.16+1.15*shade)*2.3;
+    sum += through*gone*lit; through *= 1.-gone; if(through<.012) break;
+  }
+  vec3 p = o+d*t; float eye = ahead*exp(-max(length(p.xz)-uWall-.8,0.)*.86);
+  sum += through*(vec3(.026,.041,.058)*(1.+1.4*ss(-.1,.6,d.y))+vec3(.80,.91,.97)*eye);
+  vec4 now = vec4(sum,through); outColor = uKeep>0. ? mix(now,texture(uBefore,vUv),uKeep) : now; }`
+
+/**
  * Each frame traces one pixel of every 2 x 2 block. This pass puts it in its place in a full-size
  * picture and carries the other three over from earlier frames, following the camera and the turning storm.
  */
@@ -485,7 +532,7 @@ void main(){
 
 export const pictureFragment = head + storm + phase + air + cameraRays + /* glsl */ `
 uniform sampler2D uClouds, uLand, uCoast, uWide; uniform float uTint, uTime, uLight, uSea, uSeaShow, uGlow, uSunPower, uMap; uniform vec2 uSize; out vec4 outColor;
-uniform sampler2D uSurface; uniform float uNear, uGlass, uMist, uSpray, uGrain; uniform vec3 uGoing; uniform vec4 uFlash;
+uniform sampler2D uSurface, uInside; uniform float uNear, uGlass, uMist, uSpray, uGrain, uDeep; uniform vec3 uGoing; uniform vec4 uFlash;
 const vec2 HOME = vec2(18.694,126.833);
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float value(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -641,7 +688,7 @@ void main(){
   }
   vec4 s = uNear>0. ? texture(uSurface,uv) : vec4(0.); if(s.w>50.&&hit<0.) hit = 15.; float tall = altitude(o);
   vec3 back = vec3(0.);
-  if(c.a>.004){ // Nothing to work out behind solid cloud.
+  if(c.a>.004 && uDeep<1.){ // Nothing to work out behind solid cloud.
   vec3 clear; vec3 haze = clearAir(o,d,0.,hit>0.?hit:1e5,hit>0.?(hit<20.?4:8):14,clear);
   if(hit>0.){ vec3 p = o+d*hit; float k = s.w>50. ? uNear*(1.-ss(11.,14.5,hit)) : 0.; if(k<1.) back = ground(p,d,hit); if(k>0.) back = mix(back,closeSea(s,p,d,hit),k);
     if(uNear>0.){ float murk = uNear*ss(.45,5.5,hit)*(1.-ss(.35,1.5,tall)*mix(.35,.85,insideEye(length(o.xz)))); vec3 veil = mix(vec3(.019,.033,.048)*uSunPower, vec3(.25,.35,.47), insideEye(length(o.xz))); back = mix(back,veil,murk*.94); } }
@@ -657,6 +704,10 @@ void main(){
     float fog = 1.-exp(-min(column,3.)*uSpray*4.4*(.2+1.8*ss(.17,.72,rush))); vec3 day = dayBelow(p,insideEye(length(p.xz))); back = mix(back, day*1.08, fog); }
   back = back*clear+haze; }
   vec3 col = back*c.a+c.rgb;
+  if(uDeep>0.){ // The grain of the smaller picture evens out over any 3 x 3 of its pixels.
+    vec2 g = 1./vec2(textureSize(uInside,0)); vec4 wall = vec4(0.);
+    for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) wall += texture(uInside,uv+g*vec2(x,y))/9.;
+    col = mix(col,wall.rgb,uDeep); c.a = mix(c.a,wall.a,uDeep); }
   if(uGlass>.01){ // Sheets of rain swept along by the gusts, at three distances.
     vec2 with = normalize(vec2(o.z,-o.x)+1e-4); float blown = uTime*.058, sheet = 0.;
     for(int i=0;i<3;i++){ float far = .035*exp2(float(i)*1.25); if(hit>0.&&hit<far) break; vec3 at = o+d*far; float a = dot(at.xz,with)-blown, b = dot(at.xz,vec2(-with.y,with.x));
@@ -672,7 +723,7 @@ void main(){
     vec3 side = normalize(cross(uGoing,vec3(0.,1.,0.))), up = cross(side,uGoing); float ahead = dot(d,uGoing);
     if(ahead>.12){ vec2 v = vec2(dot(d,side),dot(d,up))/ahead; float sum = 0., all = 0.; for(int i=0;i<4;i++){ float f = fract(uTime*.85+float(i)*.25); float size = exp2(-f*3.2)*1.9; float w = f*f*ss(1.,.72,f);
         sum += w*ss(.30,.78,textureLod(uNoise,vec3(v*size*.42+float(i)*.37+floor(uTime*.85+float(i)*.25)*.618,.13*float(i)),0.).r); all += w; }
-      vec3 day = dayBelow(o,0.); col = mix(col, day*(.23+1.65*sum/all), uMist*.34*ss(.12,.5,ahead)); }
+      vec3 day = dayBelow(o,0.); col = mix(col, day*(.23+1.65*sum/all), uMist*(1.-uDeep)*.34*ss(.12,.5,ahead)); }
     col += vec3(.72,.82,1.)*uFlash.w*uMist*.034; }
   if(uFlash.w>.01) col += lightning(o,d,hit,c.a);
   float rimHaze = ss(110.,450.,tall);
@@ -692,6 +743,7 @@ void main(){
     if(hit>0.) dark+=vec3(.13,.23,.36)*exp(-r*.023);
     col = mix(col, dark, uTint*(.96-.73*falloff)*c.a);
   }
-  if(uMap>0.) col = vec3(.006,.025,.070)+col*vec3(.27,.42,.51);
+  // Under the gauge the photograph keeps its own colours, a little darker away from the eye, so that the wind stands out.
+  if(uMap>0.){ float r = length(o.xz+d.xz*max(hit,0.)); col = mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.18)*vec3(.93,1.,1.09)*mix(.72,.42,ss(24.,150.,r)); }
   col += (hash(gl_FragCoord.xy+fract(uTime))-.5)/255.; outColor = vec4(col,1.);
 }`

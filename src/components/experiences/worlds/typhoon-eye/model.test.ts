@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coreRate, driftAt, innerRadius, outerRadius, outerRate, renewalAngle, shearAt, vortexPhase } from './vortex'
-import { between, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeRadius, probeReach, probeStops, probeTask, pressureFor, risingAir, senses, settledWind, lightingPhase, eyeLayerRates, wallTurn, waveHeight, windAt, windMap } from './model'
+import { between, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, flight, flightEntries, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeRadius, probeReach, probeStops, probeTask, pressureFor, risingAir, senses, settledWind, lightingPhase, eyeLayerRates, wallTurn, waveHeight, windAt, windMap } from './model'
 
 const after = (wind: number, sea: number, hours: number) => nextWind(wind, sea, hours)
 
@@ -128,7 +128,10 @@ describe('the air', () => {
 
 describe('the flight', () => {
   it('passes every stop, keeps closing in and stays above the sea', () => {
-    for (const id of flightStages) expect(flightStageAt(flightStops[id])).toBe(id)
+    for (const id of flightStages) expect([flightStops[id], flightEntries[id]].map(flightStageAt)).toEqual([id, id])
+    // Nobody who goes on from the wall should miss the way out of it.
+    expect(cloudVeil(flightEntries.eye)).toBe(0)
+    expect(flightEntries.eye).toBeLessThan(eyeStart)
     let last = Infinity
     for (let s = 0; s <= 1; s += 0.01) {
       const { radius, height } = flight(s)
@@ -156,6 +159,17 @@ describe('the flight', () => {
     expect(wall.rough).toBeGreaterThan(sea.rough)
     expect(wall.mist).toBeGreaterThan(0.9)
     expect(eye.inEye).toBe(1)
+  })
+  it('has nothing but the wall at the window from the stop there to the way out', () => {
+    for (const at of [0, flightStops.bands, flightStops.sea, eyeStart, flightStops.eye]) expect(senses(at).deep).toBe(0)
+    let last = 0
+    for (let at = 0.73; at < eyeStart - 0.001; at += 0.001) {
+      expect(senses(at).deep).toBeGreaterThanOrEqual(last)
+      last = senses(at).deep
+    }
+    expect(senses(flightStops.wall).deep).toBe(1)
+    // The white of the way out covers the change from this picture to the next.
+    expect(last * cloudVeil(eyeStart - 0.001)).toBe(1)
   })
   it('raises waves two or three storeys high', () => {
     expect(waveHeight(50)).toBeGreaterThan(6)

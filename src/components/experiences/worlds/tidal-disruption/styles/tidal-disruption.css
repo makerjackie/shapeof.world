@@ -63,7 +63,7 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.td-stage) .wk-title:not(.is-opening) { max-width: 34cqw; }
   .td-facts { gap: 2px 16px; }
-  .td-facts dd, .td-facts dd:lang(en) { font-size: clamp(11px, 1.65cqw, 16px); }
+  .td-facts dd, .td-facts dd:lang(en) { font-size: clamp(12px, 1.65cqw, 16px); }
   .td-gauge { margin-top: 5px; }
   .wk:has(.td-stage) .wk-hint { display: none; }
   .td-curve p span { display: none; }
@@ -76,7 +76,7 @@
   .wk:has(.td-stage) .wk-title:not(.is-opening) h2 { margin: 4px 0; font-size: 20px; }
   .wk:has(.td-stage) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.45; }
   .wk:has(.td-stage) .wk-title .wk-actions { margin-top: 6px; }
-  .wk:has(.td-stage) .wk-title .wk-action { min-height: 35px; font-size: 14px; }
+  .wk:has(.td-stage) .wk-title .wk-action { min-height: 36px; font-size: 14px; }
   .td-curve { bottom: calc(var(--wk-rail) + 130px); }
 }
 @container (max-height: 520px) and (orientation: landscape) {
@@ -91,18 +91,18 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.td-stage):has(.wk-title)::before { background: linear-gradient(90deg, #04070ed9, #070b1599 25%, transparent 54%), linear-gradient(180deg, #050a1575, transparent 92px); }
   .wk:has(.td-stage) .wk-title, .wk:has(.td-stage) .wk-title.is-opening { top: calc(var(--wk-top) - 2px); left: 3.6cqw; max-width: 38cqw; transform: none; }
-  .wk:has(.td-stage) .wk-title .wk-kicker { font-size: 11px; letter-spacing: .035em; gap: 7px; }
+  .wk:has(.td-stage) .wk-title .wk-kicker { font-size: 12px; letter-spacing: .035em; gap: 7px; }
   .wk:has(.td-stage) .wk-title .wk-kicker::before { width: 18px; }
   .wk:has(.td-stage) .wk-title.is-opening h1 { font-size: clamp(23px, 4.2cqw, 34px); }
   .wk:has(.td-stage) .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; }
   .wk:has(.td-stage) .wk-title .wk-actions,
   .wk:has(.td-stage) .wk-title:not(.is-opening):has(.td-facts) .wk-actions { margin-top: 6px; }
-  .wk:has(.td-stage) .wk-title .wk-action { min-height: 33px; font-size: 13px; }
+  .wk:has(.td-stage) .wk-title .wk-action { min-height: 36px; font-size: 13px; }
   .wk:has(.td-stage) .wk-title .wk-action svg { height: 17px; width: 17px; }
   .td-curve { width: min(23cqw, 206px); padding: 8px 10px; right: 12px; top: calc(var(--wk-top) + 6px); }
   .td-curve figcaption { gap: 2px 6px; font-size: 12px; }
   .td-curve p { margin-top: 1px; }
-  .td-anchor { left: 3.6cqw; bottom: calc(var(--wk-rail) + 50px); font-size: 11px; gap: 0; }
+  .td-anchor { left: 3.6cqw; bottom: calc(var(--wk-rail) + 50px); font-size: 12px; gap: 0; }
   .td-anchor b { font-size: 14px; }
 }
 @container (max-height: 375px) and (orientation: landscape) {
@@ -119,79 +119,41 @@
   .wk:has(.td-stage) .wk-title.is-opening > p:not(.wk-kicker) { font-size: 13px; }
   .wk:has(.td-stage[data-view='heavy']) .wk-transport { left: 68.5%; width: 53cqw; }
   .td-facts { margin-top: 5px; width: 34cqw; gap: 4px; }
-  .td-facts dt { font-size: 11px; }
+  .td-facts dt { font-size: 12px; }
   .wk:has(.td-stage) .td-facts dd { font-size: 12px; }
   .td-curve svg { height: 36px; }
 }
 
-/* The flyby uses one chart and a shared scale for both orbits. Leave a column
-   for the report so that it never covers a fragment or its release point. */
-.td-pass, .td-pass canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.td-pass canvas { cursor: ew-resize; }
-.td-framing { position: absolute; inset: var(--wk-top) 2cqw calc(var(--wk-rail) + 131px) 36cqw; pointer-events: none; }
-.td-handle { position: absolute; top: -20px; left: -20px; z-index: 2; }
-.td-handle:first-child .wk-pin { --wk-accent: #8fdcff; }
-.td-handle .wk-pin span { bottom: 42px; padding: 4px 8px; color: #e9eef6; }
-.td-handle:first-child .wk-pin span { left: 30%; }
-.td-handle:last-child .wk-pin span { left: 70%; }
+/* One pass on a parabola. The marks follow the picture; the star itself is taken on the canvas below them. */
+.td-pass, .td-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.td-marks > * { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; }
+.td-handle .wk-pin { position: absolute; left: -20px; top: -20px; pointer-events: auto; }
+.td-handle .wk-pin::before { width: 12px; height: 12px; }
+.td-handle .wk-pin::after { width: 5px; height: 5px; }
+.td-handle .wk-pin span { bottom: 34px; padding: 4px 9px; }
 .td-handle[data-active] .wk-pin span { color: var(--wk-accent); border-color: currentColor; }
-.td-handle[data-active] .wk-pin::after { box-shadow: 0 0 8px 3px var(--wk-accent); }
-.wk:has(.td-pass) .wk-title { top: calc(var(--wk-top) + 10px); max-width: 31cqw; }
-.wk:has(.td-pass) .wk-card:has(.td-comparison) {
-  left: var(--wk-edge); right: auto; top: auto; bottom: calc(var(--wk-rail) + 162px);
-  width: min(31cqw, 340px); max-height: 34cqh; transform: none; padding: 14px 17px;
-}
-.wk:has(.td-pass) .wk-card-head { min-height: auto; color: var(--wk-accent); font-variant-numeric: tabular-nums; }
-.wk:has(.td-pass) .wk-card h3 { margin: 4px 0; }
-.td-comparison p { line-height: 1.5; }
-.wk .td-comparison p:first-child { margin-bottom: 4px; color: #b0bfd3; font-size: 13px; }
-@container (max-width: 1000px) or (max-height: 680px) {
-  .wk:has(.td-pass) .wk-title h2 { font-size: 20px; margin: 6px 0 5px; }
-  .wk:has(.td-pass) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.45; }
-  .wk:has(.td-pass) .wk-actions { margin-top: 8px; }
-  .wk:has(.td-pass) .wk-card:has(.td-comparison) { bottom: calc(var(--wk-rail) + 126px); padding: 10px 12px; }
-  .wk:has(.td-pass) .wk-card h3 { font-size: 16px; }
-  .wk:has(.td-pass) .wk-card-body { font-size: 13px; }
-}
+.td-grip i { position: absolute; left: -15px; top: -15px; color: #fff; filter: drop-shadow(0 2px 7px #000c); }
+.td-grip svg { display: block; width: 30px; height: 30px; }
+.td-pass:not([data-tried]) .td-grip i { animation: td-grip 3.2s cubic-bezier(.45, 0, .25, 1) infinite; }
+.td-pass[data-beat='out'] .td-grip i { opacity: .62; }
+@keyframes td-grip { 0%, 14% { opacity: 0; transform: none; } 26% { opacity: 1; transform: none; } 70% { opacity: 1; transform: translateX(-8cqw); } 86%, 100% { opacity: 0; transform: translateX(-8cqw); } }
+@media (prefers-reduced-motion: reduce) { .td-pass:not([data-tried]) .td-grip i { animation: none; } }
+.td-ring > span { position: absolute; top: 9px; transform: translateX(-62%); }
+.td-ring { color: #ffd9b4; font-size: 13px; white-space: nowrap; text-shadow: 0 1px 5px #000, 0 0 12px #000; }
+.td-ring b { font-weight: 560; font-variant-numeric: tabular-nums; }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .wk:has(.td-pass) .wk-title { max-width: 89cqw; }
-  .td-framing { inset: calc(var(--wk-top) + 145px) 1cqw calc(var(--wk-rail) + 264px); }
-  .wk:has(.td-pass) .wk-card:has(.td-comparison) { width: auto; left: 5cqw; right: 5cqw; bottom: calc(var(--wk-rail) + 147px); }
-  .wk:has(.td-pass) .wk-card h3 { margin: 2px 0; }
-  .wk:has(.td-pass) .wk-card-body { font-size: 13px; }
-  .wk:has(.td-pass) .wk-card-head, .wk:has(.td-pass) .td-comparison p:first-child { font-size: 12px; }
-  .td-pass .td-handle .wk-pin span { font-size: 12px; }
-}
-@container (max-height: 680px) and (orientation: portrait) {
-  .td-framing { top: calc(var(--wk-top) + 114px); bottom: calc(var(--wk-rail) + 250px); }
-  .wk:has(.td-pass) .wk-title .wk-actions { position: absolute; top: 13px; right: 0; }
-  .wk:has(.td-pass) .wk-title:has(.wk-action) h2 { font-size: 16px; max-width: 56cqw; }
-  .wk:has(.td-pass) .wk-title .wk-action { min-height: 32px; font-size: 12px; padding: 0 9px; }
-  .wk:has(.td-pass) .wk-title .wk-action svg { display: none; }
-  .wk:has(.td-pass) .wk-card:has(.td-comparison) { max-height: 20cqh; }
+  /* The notes on what is calculated and what is not stay in reach beside a time bar. */
+  .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 137px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .td-framing { inset: calc(var(--wk-top) - 18px) 1cqw calc(var(--wk-rail) + 84px) 37cqw; }
-  .wk:has(.td-pass) .wk-title { top: calc(var(--wk-top) - 12px); max-width: 34cqw; }
-  .wk:has(.td-pass) .wk-title h2 { font-size: 16px; }
-  .wk:has(.td-pass) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.32; }
-  .wk:has(.td-pass) .wk-actions { margin-top: 3px; }
-  .wk:has(.td-pass) .wk-title .wk-action { min-height: 28px; font-size: 12px; }
-  .wk:has(.td-pass) .wk-transport { left: 68.5%; width: 53cqw; }
-  .wk:has(.td-pass) .wk-card:has(.td-comparison) {
-    width: 35cqw; left: 3.6cqw; right: auto; top: auto; bottom: calc(var(--wk-rail) + 48px);
-    max-height: 35cqh; padding: 9px 12px;
-  }
-  .wk:has(.td-pass) .wk-card-body, .wk:has(.td-pass) .td-comparison p:first-child { font-size: 12px; }
-  .td-comparison p { line-height: 1.35; }
+  .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { bottom: calc(var(--wk-rail) + 2px); }
+  /* The card of one side takes the place of the words, so the way that gas went stays in view. */
+  .wk:has(.td-pass[data-side]):has(> .wk-card) .wk-title { visibility: hidden; }
+  .wk:has(.td-pass[data-side]) .wk-card { left: 3.6cqw; right: auto; bottom: auto; top: calc(var(--wk-top) - 4px); width: min(38cqw, 300px); max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 96px); padding: 8px 14px 11px; }
+  .wk:has(.td-pass[data-side]) .wk-card h3 { margin: 0 0 3px; font-size: 16px; }
+  .wk:has(.td-pass[data-side]) .wk-card-body { font-size: 13px; line-height: 1.5; }
+  .wk:has(.td-pass) .wk-title .wk-kicker { display: flex; }
 }
-.td-pass, .wk .td-pass .wk-pin { touch-action: none; }
-.td-tracer { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; pointer-events: none; border-radius: 50%; background: #fff; box-shadow: 0 0 5px 2px #fff, 0 0 13px 6px #ff9540bd; }
-.td-pass[data-side='near'] .td-tracer { box-shadow: 0 0 5px 2px #fff, 0 0 13px 6px #72bfffbd; }
-.wk:has(.td-pass) .wk-kicker { letter-spacing: .04em; }
-@container (max-width: 720px) and (orientation: portrait) {
-  .td-pass { background: #060a13; }
-  .td-pass canvas { mask-image: linear-gradient(0deg, #0005, #000 25%, #000 67%, #0003 81%, #0000); }
-  .wk:has(.td-pass) .wk-kicker:lang(en) { letter-spacing: 0; }
-  .wk:has(.td-pass) .wk-kicker:lang(en)::before { display: none; }
+@container (max-width: 640px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { bottom: calc(var(--wk-rail) + 56px); }
 }

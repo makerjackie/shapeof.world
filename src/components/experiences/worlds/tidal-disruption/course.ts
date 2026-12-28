@@ -19,7 +19,7 @@ export const TITLES: Record<Cue, string> = {
   ring: '碎片绕成一圈',
   peak: '气体亮起来了',
   fade: '退去的亮光',
-  pass: '这团气体能逃走吗？',
+  pass: '只是路过，也会被撕碎吗？',
   small: '一万个太阳重',
   milky: '银河系中心',
   even: '两道边界相遇',

@@ -105,21 +105,24 @@ the same rings.
   149.2 km. Changing the radii, orientation or lunar distance can change
   the answer. Rings, atmosphere and gravity are ignored. The Moon is offset
   sideways when there is a shortfall, preserving its centre distance.
-- The four moon systems follow [JPL mean elements](https://ssd.jpl.nasa.gov/sats/elem/)
+- The stop on the Moon's distance (`gap.ts`) uses the same mean distance, radii
+  and row. The camera backs away from the Earth at one scale until the Moon is
+  in view, pauses on the empty space, and the seven planets then slide in from
+  beyond the edge of the screen. Only their arrival is staged. Nothing is
+  resized. Old links to the orbit shot open this stop at the same fraction.
+- The three moon systems of Jupiter, Saturn and Neptune follow [JPL mean elements](https://ssd.jpl.nasa.gov/sats/elem/)
   and the [Galilean satellite periods](https://nssdc.gsfc.nasa.gov/planetary/factsheet/joviansatfact.html).
   Circular orbits use mean distances, sidereal periods, approximate
-  inclinations and staged phases. The Earth–Moon plane uses the ecliptic
-  reference. Other planes approximate the host equator. The experiment
+  inclinations and staged phases. The planes approximate the host equator. The experiment
   omits precession and tidal evolution. Triton’s 157.3° inclination puts
   it in retrograde motion. The initial Laplace angle is 180° for the
   [near 4:2:1 resonance](https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/).
-  Satellite radius multipliers on the orbit views are 1 for the Moon, 8
+  Satellite radius multipliers on the orbit views are 8
   for the Galilean moons, 28 for Enceladus, 5 for Titan and 2 for Triton.
-  The real-time light pulse runs along the current Earth–Moon baseline
-  independently of the compressed orbit clock. In the Jupiter close-up
+  All bright tails in one system cover the same stretch of time (`wakeDays`
+  in `satellites.ts`), so their lengths can be compared directly.
+  In the Jupiter close-up
   Io’s shadow is projected using its real radius and orbit at 400× speed.
-  To keep an Earth–Moon orbit in frame, zooming in moves the aim from Earth
-  toward the midpoint and limits the distance to 54% of the original.
   Satellite centre crossings approximate eclipses. The shading omits
   penumbra, refraction and the Sun’s angular extent.
 
