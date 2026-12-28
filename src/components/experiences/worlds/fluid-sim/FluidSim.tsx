@@ -288,10 +288,10 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
       text: tx('勺子一动，奶就卷成了旋涡。它们是从哪儿冒出来的？'),
     },
     push: done
-      ? { chapter: 'push', title: tx('一边一个旋涡'), text: tx('勺子推着一股水往前跑，两边的水还没动。快的擦过慢的，就被搓着卷了起来，一左一右，转向相反。') }
+      ? { chapter: 'push', title: tx('卷出一对旋涡'), text: tx('勺子推着一股水往前跑，两边的水还没动。快的擦过慢的，就被搓着卷了起来，一边一个，转向相反。') }
       : { chapter: 'push', title: tx('只推一下'), text: tx('用勺子从左往右，在奶上直直划一道。') },
     honey: done
-      ? { chapter: 'honey', title: tx('蜂蜜里，旋涡长不大'), text: tx('推得一样重。蜂蜜很黏，会拖住旁边的蜂蜜，快慢的差别一下子就抹平了，还没卷起来就停了。') }
+      ? { chapter: 'honey', title: tx('蜂蜜里，旋涡长不大'), text: tx('推得一样重。蜂蜜很黏，会拖住旁边的蜂蜜，快慢的差别一下子就抹平了，刚卷起一点就停了。') }
       : { chapter: 'honey', title: tx('旁边这杯是蜂蜜'), text: tx('也倒上奶，再推一下。两把勺子会一起动。') },
     stir: {
       chapter: 'stir',
@@ -321,7 +321,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
       </div>
 
       {status === 'failed' && (
-        <p className="fl-fallback" role="note">{tx('这台设备打不开 WebGL，看不到实时的咖啡。')}</p>
+        <p className="fl-fallback" role="note">{tx('咖啡没能端上来：这台设备打不开 WebGL，或者图片没有载入。')}</p>
       )}
 
       <WorldTitle key={step + String(done && step !== 'stir')} opening={step === 'table'} title={words[step].title} text={words[step].text}>
