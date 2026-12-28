@@ -56,7 +56,8 @@ function openCore(parent: T.Group) {
       for (const [h, t] of [[1.62, .74], [.56, .78]]) cut.add(x, y + h, z + .01, .7, t, .03, 0x96683f, 'wall')
       cut.add(x + .39, y + 1.02, z + .05, .06, .26, .07, 0xd9b36c, 'wall')
       cut.add(x, y + 1.98, z + .03, .05, .05, .03, 0x2c2a28, 'wall')
-      if (k !== 4) {
+      // Seen from afar the red would shout louder than the lift, so higher up only a few doors have it.
+      if (f <= 2 ? k !== 4 : k === 1) {
         for (const s of [-1, 1]) cut.add(x + s * .75, y + 1.28, z - .04, .2, 1.5, .03, red, 'wall')
         cut.add(x, y + 2.42, z - .04, 1.1, .22, .03, red, 'wall')
         cut.add(x, y + 1.62, z + .04, .34, .34, .02, red, 'wall')

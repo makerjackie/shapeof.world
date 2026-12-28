@@ -40,7 +40,9 @@ void main() {
     float m = dot(d, uMoon);
     c += vec3(.9, .94, 1.) * uNight * clear * (smoothstep(.99965, .9998, m) * 1.5 + .05 * pow(max(m, 0.), 90.));
   }
+#ifdef FLOOR
   c = mix(c, uGround, smoothstep(.0, .14, -d.y));
+#endif
   gl_FragColor = vec4(c, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -62,20 +64,22 @@ export function daylight(gl: T.WebGLRenderer, scene: T.Scene, small: boolean) {
     uSun: { value: new T.Vector3(1, .1, .4) }, uSunColour: { value: new T.Color() }, uMoon: { value: moonAt },
     uGlow: { value: 0 }, uPower: { value: 0 }, uNight: { value: 0 }, uRain: { value: 0 }, uSeconds: { value: 0 },
   }
-  const paint = new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, uniforms: u, fragmentShader: dome,
+  // Only the reflections need a floor. What the eye sees under the horizon is the same haze the streets fade into.
+  const paint = (defines = {}) => new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, uniforms: u, fragmentShader: dome, defines,
     vertexShader: `varying vec3 vDirection;
 void main() { vDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
   })
   const ball = new T.SphereGeometry(1, 48, 32)
-  const sky = new T.Mesh(ball, paint)
+  const seen = paint(), mirrored = paint({ FLOOR: 1 })
+  const sky = new T.Mesh(ball, seen)
   sky.scale.setScalar(1500)
   sky.frustumCulled = false
   sky.renderOrder = -200
   sky.raycast = () => {}
   scene.add(sky)
   // A second copy of the sky feeds the reflections.
-  const room = new T.Scene(), copy = new T.Mesh(ball, paint)
+  const room = new T.Scene(), copy = new T.Mesh(ball, mirrored)
   copy.scale.setScalar(50)
   room.add(copy)
   const filter = new T.PMREMGenerator(gl)
@@ -127,7 +131,9 @@ void main() { vDirection = position; gl_Position = projectionMatrix * modelViewM
       scene.environmentIntensity = l.sky * lerp(.86, 1.05, night)
       fog.color.copy(u.uLow.value).lerp(grey.setRGB(.36, .41, .46).multiplyScalar(1 - .86 * night), wet * .84)
       const thick = lerp(1, .52, wet)
-      fog.near = lerp(210, 130, night) * thick; fog.far = lerp(1150, 720, night) * thick
+      // By day the fog begins behind the compound, however far back an upright screen has to stand.
+      const off = Math.hypot(eye.x - reach.at[0], eye.y - reach.at[1], eye.z - reach.at[2]), clear = Math.max(210, off + 45)
+      fog.near = lerp(clear, 130, night) * thick; fog.far = lerp(1150, 720, night) * thick
       // Reflections: a fresh cube at most twice a second while the light is changing.
       const key = [Math.round(h * 7), Math.round(wet * 5)].join()
       if (key !== envKey && (seconds - envAt > .45 || seconds < envAt || !env)) {
@@ -161,7 +167,7 @@ void main() { vDirection = position; gl_Position = projectionMatrix * modelViewM
       c.copy(sun.color)
     },
     dispose() {
-      env?.dispose(); filter.dispose(); sun.shadow.dispose(); paint.dispose(); ball.dispose()
+      env?.dispose(); filter.dispose(); sun.shadow.dispose(); seen.dispose(); mirrored.dispose(); ball.dispose()
     },
   }
 }

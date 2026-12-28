@@ -9,7 +9,7 @@ export type View = [number, number, number, number, number, number, number]
 export const maxSpan=296, maxExtent=300
 
 const wide: Record<StepId, View> = {
-  street: [4.5, 1.5, -8, -.44, .30, 86, 203],
+  street: [3.4, 1.5, -8, -.44, .30, 88, 211],
   slice: [2, -5.6, 4, -.14, .13, 45, 92],
   lamp: [4, 10.6, 2, -.30, .20, 22, 52],
   tap: [-6, 6.8, 9, -.34, .13, 12.4, 15],

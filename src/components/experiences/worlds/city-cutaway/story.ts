@@ -106,7 +106,7 @@ export const story = Object.fromEntries(steps.map(s => [s.id, s])) as Record<Ste
 /** The walk down. Depth is measured from the road surface, in metres. */
 export const floors: { layer: Layer; name: string; line: string; depth: number; step: StepId }[] = [
   { layer: 'road', name: '路面', line: '沥青下面垫着几层碎石，把车的重量摊开。', depth: .5, step: 'slice' },
-  { layer: 'fiber', name: '通信', line: '光缆最细，也最怕挖断，所以放在最上面。', depth: 1.36, step: 'slice' },
+  { layer: 'fiber', name: '通信', line: '光缆最细，拐弯也最容易。碰上大管子，都是它绕开。', depth: 1.36, step: 'slice' },
   { layer: 'power', name: '电力', line: '几根电缆裹在混凝土里，免得被铲子碰到。', depth: 2.08, step: 'lamp' },
   { layer: 'gas', name: '燃气', line: '黄色的钢管送天然气，要离别的管子远一点。', depth: 2.78, step: 'slice' },
   { layer: 'water', name: '给水', line: '干净的水一直带着压力，等你拧开龙头。', depth: 3.62, step: 'tap' },

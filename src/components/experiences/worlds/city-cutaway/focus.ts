@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mainsPower } from './architecture-light'
+import { storm as drain } from './mains'
 import type { StepId } from './story'
 
 /** Each part of the city that can be spoken about on its own. Whatever is
@@ -28,7 +29,15 @@ const gloss = `
   }
 `
 
+/** Four mains run across the front of the storm shaft. As long as it rains they are cut open there, so the water can be followed all the way down. */
+const across: readonly Layer[] = ['fiber', 'power', 'gas', 'water']
+const cutOpen = `
+  vec3 cutAt = cameraPosition - vViewPosition * mat3(viewMatrix);
+  if (cutAt.z > 9.3 && abs(cutAt.x - ${drain.from.toFixed(2)}) < 1.02 * uGap) discard;
+`
+
 export function spotlight() {
+  const gap = { value: 0 }
   const level = Object.fromEntries(layers.map(id => [id, { value: 0 }])) as Record<Layer, { value: number }>
   const seen = new Set<T.Material>()
   /** `indoors` marks rooms that go dim when the street loses power. */
@@ -39,7 +48,9 @@ export function spotlight() {
       for (const m of list) {
         if (seen.has(m)) continue
         seen.add(m)
-        const inner = m.onBeforeCompile, key = m.customProgramCacheKey() + '|plaster' + indoors
+        const open = across.includes(layer) && m instanceof T.MeshStandardMaterial
+        if (open) m.side = T.DoubleSide
+        const inner = m.onBeforeCompile, key = m.customProgramCacheKey() + '|plaster' + indoors + open
         m.customProgramCacheKey = () => key
         m.onBeforeCompile = (program, renderer) => {
           inner.call(m, program, renderer)
@@ -48,6 +59,12 @@ export function spotlight() {
           program.fragmentShader = (indoors ? 'uniform float uMains;\n' : '') + gloss + program.fragmentShader
             .replace('#include <colorspace_fragment>', (indoors ? 'gl_FragColor.rgb *= .42 + .58 * uMains;\n' : '') +
               'gl_FragColor.rgb = plaster(gl_FragColor.rgb);\n#include <colorspace_fragment>')
+          if (!open) return
+          program.uniforms.uGap = gap
+          // The inside of a cut pipe is darker than its skin.
+          program.fragmentShader = 'uniform float uGap;\n' + program.fragmentShader
+            .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + cutOpen)
+            .replace('gl_FragColor.rgb = plaster(', 'if (!gl_FrontFacing) gl_FragColor.rgb *= .3;\ngl_FragColor.rgb = plaster(')
         }
         m.needsUpdate = true
       }
@@ -59,6 +76,7 @@ export function spotlight() {
     update(stage: StepId, at: Layer | undefined, live: number, dt: number, snap: boolean) {
       const cast = lead[stage]
       const f = snap ? 1 : 1 - Math.exp(-dt * 5.2)
+      gap.value += ((stage === 'storm' || stage === 'tide' || stage === 'outfall' ? 1 : 0) - gap.value) * f
       for (const id of layers) {
         // Without mains the whole street goes grey. The metro has its own supply and keeps its colour.
         const dead = stage !== 'lamp' ? 0 : id === 'power' ? .8 * (1 - live) : id === 'street' ? .62 * (1 - live) : id === 'metro' ? .84 * live : 0
