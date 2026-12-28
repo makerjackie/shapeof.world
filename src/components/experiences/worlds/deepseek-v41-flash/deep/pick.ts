@@ -190,7 +190,9 @@ export function pick(on: { read(word: Entry): void }): Scene {
       // The glass never leaves the page. At an edge, the word it shows is off its middle.
       const { R } = g0, rim = R + 5, gx = clamp(glass.x, r.x + rim, r.x + r.w - rim), gy = clamp(glass.y, r.y + rim, r.y + r.h - rim)
       const free = (p: { x: number; y: number }, by = 1) => Math.hypot(p.x - gx, p.y - gy) > R * by
-      const dot = (p: { x: number; y: number }, size: number, name: string) => {
+      const dot = (at: { x: number; y: number }, size: number, name: string) => {
+        // A large dot near the edge of the page stays on the page.
+        const p = { x: clamp(at.x, r.x + size + 4, r.x + r.w - size - 4), y: clamp(at.y, r.y + size + 4, r.y + r.h - size - 4) }
         g.fillStyle = RED; g.beginPath(); g.arc(p.x, p.y, size, 0, 7); g.fill()
         if (!name || !free(p, 1.35)) return
         g.font = `900 ${Math.max(15, R * .2)}px ${HEAVY}`; g.textBaseline = 'middle'
@@ -199,7 +201,7 @@ export function pick(on: { read(word: Entry): void }): Scene {
         const x = p.x + (size + 6) * (left ? -1 : 1); g.strokeText(name, x, p.y + 1); g.fillText(name, x, p.y + 1)
       }
       // The words of the little model, as large as it finds them likely. Before that, only the word the sentence ends with.
-      if (bloom > 0) told.reading.next.forEach(n => { const p = spot(n.id), size = Math.sqrt(n.p) * R * .42 * bloom; if (size > .6 && free(p)) dot(p, size, n.p > .03 && bloom === 1 ? nearest(n.id).text : '') })
+      if (bloom > 0) told.reading.next.forEach(n => { const p = spot(n.id), size = Math.sqrt(n.p) * R * .42 * bloom; if (size > .6 && free(p, n.id === word.id ? 1.5 : 1)) dot(p, size, n.p > .03 && bloom === 1 ? nearest(n.id).text : '') })
       else { const own = spot(told.own); if (free(own)) dot(own, 3.2, nearest(told.own).text) }
 
       // The glass, and through it a few neighbours of the word in the middle. Its handle points to where there is room.
@@ -214,10 +216,10 @@ export function pick(on: { read(word: Entry): void }): Scene {
       g.font = `900 ${size}px ${HEAVY}`; g.fillStyle = red ? RED : INK; g.fillText(text, gx, gy + size * .28)
       g.font = `640 ${Math.max(12, R * .16)}px ${sans}`; g.fillText(String(word.id), gx, gy + size * .28 + Math.max(13, R * .23))
       const beside = (some: Entry[], y: number) => {
-        const line = some.map(w => w.text).join('   ')
-        g.font = `900 100px ${HEAVY}`; g.font = `900 ${Math.min(Math.max(12, R * .17), R * 1.36 / (g.measureText(line).width / 100))}px ${HEAVY}`; g.fillStyle = '#9aa1a6'; g.fillText(line, gx, y)
+        const line = some.map(w => w.text).join('   '), chord = 1.84 * Math.sqrt(R * R - Math.max(gy - y + R * .14, y - gy) ** 2)
+        g.font = `900 100px ${HEAVY}`; g.font = `900 ${Math.min(Math.max(12, R * .17), chord / (g.measureText(line).width / 100))}px ${HEAVY}`; g.fillStyle = '#9aa1a6'; g.fillText(line, gx, y)
       }
-      beside(all.slice(Math.max(0, i - many), i), gy - R * .5); beside(all.slice(i + 1, i + 1 + many), gy + R * .76)
+      beside(all.slice(Math.max(0, i - many), i), gy - R * .5); beside(all.slice(i + 1, i + 1 + many), gy + R * .72)
       g.restore()
       // A ring drawn by hand is never quite round.
       g.beginPath()

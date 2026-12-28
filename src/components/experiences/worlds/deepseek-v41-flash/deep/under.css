@@ -14,7 +14,6 @@
 .wk .dsu .dsu-up { position: relative; gap: 8px; min-height: 36px; margin: -10px 0 -4px; padding: 0 14px 0 11px; border: 1.5px solid #17181a26; border-radius: 9px; background: #fff; color: var(--ink); font: 900 15px/1 'Shape Heavy', 'Songti SC', 'Noto Serif SC', Georgia, serif; white-space: pre; }
 .wk .dsu .dsu-up svg { width: 15px; height: 15px; color: var(--ink); }
 .dsu-up em { margin-left: -8px; color: var(--red); font-style: normal; }
-.dsu[data-lang='en'] .dsu-up em { margin-left: 0; }
 .dsu .dsu-up::after { content: ''; position: absolute; inset: -6px; }
 @media (hover: hover) { .wk .dsu .dsu-up:hover { border-color: var(--ink); } }
 
@@ -78,28 +77,33 @@
   .dsu-long b { font-size: 21px; }
   .dsu[data-at='far'] .dsu-room { bottom: calc(var(--wk-rail) + 194px); }
   .dsu-line, .dsu[data-lang='en'] .dsu-line { left: 50%; right: auto; top: calc(var(--words) + 12px); bottom: auto; font-size: min(8.6cqw, 5cqh); transform: translateX(-50%); }
-  .dsu[data-lang='en'] .dsu-line { font-size: min(6.6cqw, 4.4cqh); }
+  .dsu[data-lang='en'] .dsu-line { font-size: min(6.4cqw, 4.4cqh); }
+  /* The picked word still has to fit on the line. */
+  .dsu[data-lang='en'][data-at='pick'] .dsu-line { font-size: min(5cqw, 4.2cqh); }
   .dsu[data-at='pick'] .dsu-room { top: calc(var(--words) + 24px + min(8.6cqw, 5cqh) * 1.12); }
   .dsu[data-at='path'] .dsu-room { left: 7cqw; right: 3.6cqw; top: calc(var(--words) + 34px + min(8.6cqw, 5cqh) * 1.12); bottom: calc(var(--wk-rail) + 222px); }
   .dsu .dsp-tray { left: 10px; right: 10px; top: auto; bottom: calc(var(--wk-rail) + 118px); }
   .dsu-end { right: 9cqw; bottom: calc(var(--wk-rail) + 174px); font-size: 25px; }
 }
-/* Phones held sideways: words left, drawing right. */
+/* Phones held sideways: everything to read and press on the left, the drawing on the right down to the bar. */
 @container (max-height: 510px) and (orientation: landscape) {
   .wk .dsu .wk-title, .wk .dsu[data-at] .wk-title { max-width: 39cqw; top: calc(var(--wk-top) - 10px); }
   .wk .dsu .wk-title h2 { margin-top: 9px; }
   .wk .dsu .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.5; }
-  .dsu-room, .dsu[data-at='far'] .dsu-room { left: 44cqw; right: 4cqw; top: calc(var(--wk-top) + 44px); bottom: calc(var(--wk-rail) + 82px); }
-  .dsu[data-at='stack'] .dsu-room { left: 50cqw; right: 3cqw; top: calc(var(--wk-top) - 14px); bottom: calc(var(--wk-rail) + 50px); }
+  .wk .dsu .dsp-source { left: var(--dsp-x); right: auto; }
+  .dsu-room, .dsu[data-at='far'] .dsu-room { left: 44cqw; right: 4cqw; top: calc(var(--wk-top) + 44px); bottom: calc(var(--wk-rail) + 62px); }
+  .dsu[data-at='far'] .dsu-room { bottom: calc(var(--wk-rail) + 78px); }
+  .dsu[data-at='stack'] .dsu-room { left: 50cqw; right: 3cqw; top: calc(var(--wk-top) - 14px); bottom: calc(var(--wk-rail) + 58px); }
   .dsu-layer { margin-left: -12px !important; font-size: 13px; }
   .dsu-layer b { font-size: 30px; }
   .dsu-long { right: 4cqw; top: calc(var(--wk-top) - 8px); width: 52cqw; }
   .dsu-long p { margin-bottom: 0; font-size: 13px; }
   .dsu-long b { font-size: 19px; }
-  .dsu-line, .dsu[data-lang='en'] .dsu-line { right: 4cqw; top: calc(var(--wk-top) - 2px); bottom: auto; font-size: 25px; }
-  .dsu .dsp-tray { left: 44cqw; right: auto; top: calc(var(--wk-top) - 7px); bottom: auto; gap: 4px; }
-  .wk .dsu .dsp-tray button { min-width: 0; height: 36px; padding: 0 8px; font-size: 15px; }
+  .dsu-line { right: 4cqw; top: calc(var(--wk-top) - 2px); bottom: auto; font-size: 25px; }
+  .dsu[data-lang='en'] .dsu-line { right: 4cqw; top: var(--wk-top); font-size: min(24px, 2.8cqw); }
+  .dsu .dsp-tray { left: var(--dsp-x); right: auto; top: calc(var(--words) + 11px); bottom: auto; gap: 4px; }
+  .wk .dsu .dsp-tray button { min-width: 0; height: 40px; padding: 0 clamp(6px, 1.2cqw, 11px); font-size: clamp(14px, 1.95cqw, 17px); }
   .dsu[data-at='path'] .dsu-room { bottom: calc(var(--wk-rail) + 90px); }
-  .dsu-end { right: 5cqw; bottom: calc(var(--wk-rail) + 82px); font-size: 22px; }
+  .dsu-end { right: 5cqw; bottom: calc(var(--wk-rail) + 54px); font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .dsu * { animation: none !important; } }
