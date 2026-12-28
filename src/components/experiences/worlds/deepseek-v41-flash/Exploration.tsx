@@ -2,6 +2,8 @@ import { ArrowBendDownRight, ArrowLeft, ArrowRight, ArrowUUpLeft, CaretRight, Ci
 import { Action, Tabs, Transport } from '~/components/experiences/world-kit'
 import type { Session } from './session'
 import { ContextTabs, Range } from './Controls'
+import { signalForPart } from './signal/reference'
+import { zoomTo } from './signal/order'
 import { DepthControls, DepthEntry } from './DepthControls'
 import { unitName } from './inside'
 import { networkOps } from './mini/network-types'
@@ -69,7 +71,7 @@ function Machine({ui}:UI) {
 }
 
 function Board({ui}:UI) {
-  const {lab:{unit,part,lang},copy:{line},go}=ui
+  const {lab:{unit,part,partIndex,lang,s},copy:{line},go}=ui
   const op=part.example
   const topic=part.ops[0]
   const functionId = (['silu','visionRope','rope','gelu','relu','softplus','softmax','rms'] as const)
@@ -95,11 +97,16 @@ function Board({ui}:UI) {
       </button>
     </div>
     <div className="ds-runline ds-launch">
-      {op ? <Action outline icon={Graph} onClick={()=>go('neurons',operatorAt(op))}>{line('在小网络里算','Try in mini model')}</Action>
+      {op ? <Action outline icon={Graph} onClick={()=>go('neurons',operatorAt(op))}>{isBlock(unit)?line('两层示例','2-layer demo'):line('在小网络里算','Try in mini model')}</Action>
         : <Action outline icon={CirclesThreePlus} onClick={()=>ui.explain(topic)}>{line('查看原理','See mechanism')}</Action>}
-      <button type="button" className="ds-inline" onClick={()=>go(special??'flow',{point:0})}>
+      {ui.backToSignal?<button type="button" className="ds-inline ds-resume-operation" onClick={ui.undo}>
+        <ArrowLeft/>{line('回到算式','Back to wire')}</button>:isBlock(unit)?<button type="button" className="ds-inline ds-open-operation"
+        onClick={()=>go('machine',{...zoomTo(s.layer,signalForPart(s.layer,partIndex)),unit:-1,
+          part:0,branchRank:partIndex===8?6:0,channel:0})}>
+        {line('同层实算','Trace L'+s.layer)} <ArrowRight/>
+      </button>:<button type="button" className="ds-inline" onClick={()=>go(special??'flow',{point:0})}>
         {special==='crop'?line('加图','Image'):special==='machine'?line('回整机','Model'):line('完整路径','Full path')}<ArrowRight />
-      </button>
+      </button>}
     </div>
   </>
 }

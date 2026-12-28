@@ -198,3 +198,7 @@
   .wk .ds41 .ds-path-links button svg { display:none; }
   .ds41 .ds-path-links { gap:12px; }
 }
+
+.wk .ds41[data-at="board"] .ds-bench .ds-assembly > span {
+  min-width:0; text-align:left; white-space:normal; overflow-wrap:anywhere; line-height:1.35;
+}

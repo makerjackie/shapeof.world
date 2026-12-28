@@ -301,6 +301,7 @@ export function useSession(lang: Lang) {
   const open = () => { run(false); setTopic(undefined); inspect(true); cues.play('pick', .35) }
   const explain = (operator:OperatorId) => { run(false); setTopic(operator); inspect(true); cues.play('pick',.6) }
   return { lab, beginGesture, play, running, stop, topic, explain, setTopic, w, copy, set, alter, go, show, onPick, commit, draw, load, status, details, open, close,
+    backToSignal:s.at==='board'&&history.current[history.current.length-1]?.depth===4,
     captureRef: lab.local ? undefined : captureRef, undo, canUndo: history.current.length > 0, restart, toggle, muted, reduced, reset }
 }
 export type Session = ReturnType<typeof useSession>

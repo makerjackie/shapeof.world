@@ -1,10 +1,30 @@
 import { useState } from 'react'
-import { matrixRows } from './evidence/matrices'
+import { matrixRows, type MatrixRow } from './evidence/matrices'
+import { locateCopy } from './evidence/shards'
+import { Range } from './Controls'
 import { pretty } from './model'
 import type { Session } from './session'
 import { numeric, type Probe } from './wire'
 
 type UI={ui:Session}
+
+/** A slider chooses an index key, never a value at that location. */
+export function Shard({ui,row,start=0}:UI&{row:MatrixRow;start?:number}){
+  const {copy:{line}}=ui
+  const [current,select]=useState(start)
+  const k=Math.max(0,Math.min(row.copies-1,current))
+  const {weight,scale}=locateCopy(row,k)
+  return <div className="ds-shard-file" data-file={weight.id} data-name={weight.name}>
+    {row.copies>1&&<Range name={line('选择编号','Index')} value={k} min={0} max={row.copies-1} set={select}
+      show={String(k)+' / '+(row.copies-1)}/>}
+    <code>{weight.name}{scale?'\n'+scale.name:''}</code>
+    <div className="ds-eval"><span>{line('索引分片','Shard')} · {weight.id} / {weight.total}</span>
+      <b>{pretty(weight.count)} {line('个键','keys')}</b></div>
+    <code className="ds-shard-location">{weight.file}{scale&&weight.file!==scale.file?'\n'+scale.file:''}</code>
+    {row.copies>1&&<small>{line('同组只展开一份，编号从 0 起。每份含 ','One member of this group, numbered from zero. Scalars per member ')}
+      {pretty(row.count/row.copies)}{line(' 个逻辑参数。','.')}</small>}
+  </div>
+}
 
 /** Shapes are known, values are not. Never paint simulated numbers into the checkpoint. */
 export function Ledger({ui}:UI) {
@@ -22,10 +42,10 @@ export function Ledger({ui}:UI) {
         <span>[{r.shape.map(pretty).join(' × ')}]{r.copies>1?' × '+pretty(r.copies):''}</span>
         <b>{pretty(r.count)}</b>
       </div>
-      {(r.copies>1||r.scaleKey) && <details>
-        <summary>{line('核对索引键','Check index names')}</summary>
-        <code>{r.exampleKey}{r.scaleKey?'\n'+r.scaleKey.replace(/\[0\.\.\d+\]/g,'0'):''}</code>
-      </details>}
+      <details className="ds-check-shard">
+        <summary>{line('核对索引键与分片','Index keys and shard')}</summary>
+        <Shard ui={ui} row={r}/>
+      </details>
     </section>)}
     <div className="ds-eval"><span>{line('合计','Total')}</span><b>{pretty(part.parameters)}</b></div>
     <small>{line('这里只数逻辑参数，量化用的 .scale 元数据另列。没有下载权重分片，无法读取各格的真实数值。',

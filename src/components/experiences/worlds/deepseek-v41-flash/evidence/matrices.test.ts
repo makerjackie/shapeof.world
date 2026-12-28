@@ -4,6 +4,8 @@ import { DRAFT, DRAW, ENTRY, FIRST, HEAD, MERGE, VISION, machineModules, station
 import { expertParams, modelParams } from './anatomy'
 import { matrixRows } from './matrices'
 import proof from './matrix-digest.json'
+import packed from './shards.json'
+import { indexedShard, locateCopy } from './shards'
 
 // Only tests expand the ranges. This also handles nested layer × expert ranges.
 function expand(key: string): string[] {
@@ -24,6 +26,18 @@ const parts = units.flatMap((_, unit) => stations(unit).map((part, index) => ({
 })))
 
 describe('Weight inventory by station · logical shapes inferred from the pinned code', () => {
+  it('selects one logical matrix and its own scale across all one- and two-index families',()=>{
+    for(const row of parts.flatMap(p=>p.rows)){
+      const names=expand(row.key)
+      const scale=row.scaleKey?expand(row.scaleKey):null
+      for(const [i,key] of names.entries()){
+        const item=locateCopy(row,i)
+        if(item.weight.name!==key||item.scale?.name!==scale?.[i])throw Error('Missing '+key)
+      }
+    }
+    const first=matrixRows(0,2)[0]
+    for(const invalid of [NaN,-1,.5,1])expect(()=>locateCopy(first,invalid)).toThrow()
+  })
   it('balances every station without billing reused weights twice', () => {
     expect(units).toHaveLength(46)
     expect(parts).toHaveLength(384)
@@ -66,10 +80,18 @@ describe('Weight inventory by station · logical shapes inferred from the pinned
       }
     }
     const hash = createHash('sha256')
+    const address = createHash('sha256')
+    const bins=Array(packed.files).fill(0)
     for (const name of [...entries.keys()].sort()) {
       hash.update(name + '\t' + entries.get(name) + '\n', 'ascii')
+      const {file,id}=indexedShard(name)
+      bins[id-1]++
+      address.update(name+'\t'+file+'\n','ascii')
     }
     expect(entries.size).toBe(96085)
+    expect(address.digest('hex')).toBe(packed.sha256)
+    expect(bins).toEqual(packed.counts)
+    expect(packed.names).toBe(entries.size)
     expect({ tensors, scales, count, sha256: hash.digest('hex') }).toEqual(proof)
   })
 

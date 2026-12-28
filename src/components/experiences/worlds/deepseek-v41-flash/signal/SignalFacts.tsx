@@ -6,6 +6,7 @@ import { selectStep } from './order'
 import { describe, names } from './words'
 import { rowName } from './path'
 import { Datum, liveDimension, type SignalProps } from './SignalControls'
+import { Reference } from './SignalSource'
 import { LivePlot } from './LivePlot'
 import { Impact } from './Unit'
 import { sum } from './plot'
@@ -37,6 +38,7 @@ export function SignalFacts({ui,d,q}:SignalProps) {
       onClick={()=>{set({channel:x});ui.explain('silu')}}>
       {line('把第 '+(x+1)+' 维放到激活曲线上','Plot coordinate '+(x+1)+' on SiLU')}<CaretRight/>
     </button>}
+    <Reference ui={ui} d={d} q={q}/>
     {activate&&<Impact ui={ui} d={d}/>}
     <Learn ui={ui} ids={story.ids}/>
     <div className="ds-eval"><span>{line('当前节点','Selected node')}</span><b>{q.label} = {numeric(col.values[q.i],7)}</b></div>
