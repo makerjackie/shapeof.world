@@ -68,7 +68,7 @@ export type Under = {
   strain: number; torn: number
   /** Where the foam is tearing now. */
   front: number
-  /** How far foam, pieces and large bubbles have gone up. */
+  /** How far foam, pieces and large bubbles have gone up; the pieces at the pace at which they come loose. */
   shift: number; flung: number; rise: number
   /** Large bubbles on their way out, and how much gas has got away. */
   big: number; spent: number
@@ -80,8 +80,8 @@ export function stepUnder(u: Under, want: { lift: number; thin: boolean }, dt: n
   const n = { ...u }, near = (v: number, to: number, rate: number) => mix(v, to, 1 - Math.exp(-dt * rate)), pressure = lidPressure(want.lift), full = gasShare(pressure)
   if (n.torn >= 0) {
     // Torn: the lid is off, the front eats its way down and then stays, fed from below.
-    if (want.lift < 0.35) { n.front = n.front + dt * 7; n.gas = near(n.gas, full, 5); n.lid = near(n.lid, LID.low, 4); n.speed = 0; n.lean = near(n.lean, 0, 5); if (n.front > 3.4) return { ...under(), shift: n.shift, gas: n.gas, lid: n.lid }; n.flung += dt * 5; return n }
-    n.torn += dt; n.speed = Math.min(26, n.speed + dt * 34); n.lid = Math.min(60, n.lid + n.speed * dt); n.lean += dt * 0.9; n.gas = near(n.gas, 0.8, 6); n.front = Math.max(-0.75, n.front - dt * (0.6 + 1.5 * Math.min(1, n.torn))); const go = Math.min(1, n.torn / 0.7); n.flung += dt * 9.5 * go; n.shift += dt * 1.9 * go; return n
+    if (want.lift < 0.35) { n.front = n.front + dt * 7; n.gas = near(n.gas, full, 5); n.lid = near(n.lid, LID.low, 4); n.speed = 0; n.lean = near(n.lean, 0, 5); if (n.front > 3.4) return { ...under(), shift: n.shift, gas: n.gas, lid: n.lid }; n.flung -= dt * 6; return n }
+    n.torn += dt; n.speed = Math.min(26, n.speed + dt * 34); n.lid = Math.min(60, n.lid + n.speed * dt); n.lean += dt * 0.9; n.gas = near(n.gas, 0.8, 6); n.front = Math.max(-0.75, n.front - dt * (0.6 + 1.5 * Math.min(1, n.torn))); const go = Math.min(1, n.torn / 0.7); n.flung += dt * 1.9 * go + u.front - n.front; n.shift += dt * 1.9 * go; return n
   }
   const goal = mix(LID.low, LID.high, clamp(want.lift))
   if (want.thin) {
@@ -95,7 +95,7 @@ export function stepUnder(u: Under, want: { lift: number; thin: boolean }, dt: n
 }
 /** Gas share and tearing at a height of the picture. */
 export function underAt(u: Under, y: number, lift: number, thin: boolean): { gas: number; torn: number } {
-  if (u.torn >= 0) return { gas: mix(0.78, 0.6, ease(u.front, u.front - 3.4, y)), torn: ease(u.front - 0.1, u.front + 1.9, y) }
+  if (u.torn >= 0) return { gas: mix(0.78, 0.6, ease(u.front, u.front - 3.4, y)), torn: ease(u.front - 0.1, u.front + 1.5, y) }
   // Deeper melt is pressed a little harder. The step is drawn larger than it is, so that it can be seen.
   const p = lidPressure(lift), down = Math.max(0, u.lid - y), here = gasShare(p + down * (3 + p * 0.05)), top = gasShare(p); return { gas: top > 0.001 ? u.gas * clamp(here / top) * (thin ? mix(1, 0.75, ease(0, 2, down)) : 1) : u.gas, torn: 0 }
 }

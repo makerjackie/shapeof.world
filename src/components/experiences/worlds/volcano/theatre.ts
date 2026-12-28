@@ -4,7 +4,7 @@ import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
 import { skyGlsl } from './dusk'
 import { Land, loadLand, VENT } from './land'
-import { AIRLINER, cubeSide, DEEP, eruption, LID, pipeAt, stepUnder, under, underAt, type EruptionId, type Under } from './model'
+import { AIRLINER, cubeSide, DEEP, eruption, LID, pipeAt, stepUnder, TEAR_DEPTH, under, underAt, type EruptionId, type Under } from './model'
 import { billows, cells, packing } from './noise'
 import { Pipe, ROWS } from './pipe'
 import { Plume, type Column } from './plume'
@@ -223,15 +223,15 @@ export class Theatre {
     const u = this.state; if (u.torn >= 0 && before.torn < 0) { this.news.bangs++; n.shake = l.calm ? 0 : 1; if (l.lift < 1) this.onMove({ lift: 1 }) }
     n.shake *= Math.exp(-delta * 1.9); const t = this.seconds, k = n.shake * 0.05 + (u.torn >= 0 && !l.calm ? 0.004 : 0), raise = this.frame(3)
     look.y = raise + Math.sin(t * 61) * k; look.aside += Math.sin(t * 47) * k * 0.3; look.from = -4.4; look.to = 4.4; look.lid = u.lid; look.tilt = u.lean; const free = l.thin ? ease(1.15, 1.75, u.lid) : 0; look.top = free > 0 ? mix(u.lid, 0.42, free) : 99; look.eye = mix(0.28, 1.05, free)
-    look.shift = u.shift; look.flung = u.flung; look.rise = u.rise; look.big = u.big; look.fine = 3.4; look.rock = 0.42; look.sea = -3.4; look.ground = 99; look.glow = 1 + n.shake * 0.9 + (u.torn >= 0 ? 0.12 : 0)
+    look.shift = u.shift; look.flung = u.flung; look.tear = u.torn >= 0 ? u.front : 99; look.rise = u.rise; look.big = u.big; look.fine = 3.4; look.rock = 0.42; look.sea = -3.4; look.ground = 99; look.glow = 1 + n.shake * 0.9 + (u.torn >= 0 ? 0.12 : 0)
     this.fill(y => { const v = underAt(u, y, l.lift, l.thin); return [v.gas, v.torn, 0, 1] }); film({ live: l, theatre: this }); this.stage.begin(); p.draw(this.stage.gl, this.seconds + 10, this.aspect); this.onTags({})
     Object.assign(this.news, { under: u, rumble: u.torn >= 0 ? 0.9 : 0.12 + u.gas * 0.2, hiss: u.torn >= 0 ? 0.6 : Math.min(0.5, Math.max(0, l.lift - n.lift) * 6 + u.big * 0.12), bubbles: u.torn >= 0 ? 0 : clamp(u.gas * 1.3 + u.big * 0.4) }); n.lift = mix(n.lift, l.lift, 1 - Math.exp(-delta * 6))
   }
   private paintDive(delta: number) {
     const l = this.live, p = this.pipe!, look = p.look, n = this.now, f = this.flow
     if (l.falling && !l.calm) { const depth = Math.min(DEEP, l.depth + delta * (0.16 + 0.24 * ease(0.5, 2.4, l.depth))); this.onMove({ depth, falling: depth < DEEP }) }
-    n.depth = l.calm ? l.depth : mix(n.depth, l.depth, 1 - Math.exp(-delta * 6)); if (!l.calm) { f.flung += delta * 6; f.shift += delta * 0.35 }
-    const raise = this.frame(3.2), y = -n.depth * LONG - 0.35, half = 9; look.y = y + raise; look.from = y - half; look.to = y + half; look.top = look.lid = 99; look.tilt = 0; look.big = 0; look.eye = 0.28; look.shift = f.shift; look.flung = f.flung; look.fine = 3.4; look.rock = 1 / LONG; look.sea = -VENT * LONG; look.ground = 0; look.glow = 1
+    n.depth = l.calm ? l.depth : mix(n.depth, l.depth, 1 - Math.exp(-delta * 6)); if (!l.calm) { f.flung += delta * 2; f.shift += delta * 0.35 }
+    const raise = this.frame(3.2), y = -n.depth * LONG - 0.35, half = 9; look.y = y + raise; look.from = y - half; look.to = y + half; look.top = look.lid = 99; look.tilt = 0; look.big = 0; look.eye = 0.28; look.shift = f.shift; look.flung = f.flung; look.tear = -TEAR_DEPTH * LONG; look.fine = 3.4; look.rock = 1 / LONG; look.sea = -VENT * LONG; look.ground = 0; look.glow = 1
     this.fill(v => { const km = -v / LONG, w = pipeAt(Math.max(0, km)), flare = 1 + 0.5 * ease(0.13, 0, km); return [w.gas, w.torn, w.crystals, flare] }); film({ live: l, theatre: this }); this.stage.begin(); p.draw(this.stage.gl, this.seconds + 10, this.aspect); this.onTags({})
     const w = pipeAt(n.depth); Object.assign(this.news, { rumble: 0.2 + w.torn * 0.7, hiss: w.torn * 0.5, bubbles: w.torn > 0 ? 0 : clamp(w.gas * 1.2) })
   }

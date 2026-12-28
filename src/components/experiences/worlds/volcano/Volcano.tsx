@@ -118,7 +118,7 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
           {torn || ui.thin && ui.lift > 0.75 ? <Action outline icon={ArrowClockwise} onClick={() => { halt(); change({ lift: 0 }) }}>{tx('重新盖上')}</Action> : null}
           {torn ? <Action icon={Question} onClick={() => setSheet(1)}>{tx('怎么会碎')}</Action> : !ui.thin && ui.lift < 0.04 ? <Action icon={Question} onClick={() => setSheet(0)}>{tx('真和汽水一样？')}</Action> : null}
         </WorldTitle>
-        <Transport label={tx('盖子')} value={ui.lift} min={0} max={1} step={0.01} onChange={lift => change({ lift })} start={tx('压紧')} end={tx('拿掉')} note={tx('气泡放大了；假设两种岩浆溶的水一样多')} />
+        <Transport label={tx('盖子')} value={ui.lift} min={0} max={1} step={0.01} onChange={lift => change({ lift })} start={tx('压紧')} end={tx('拿掉')} note={tx(torn ? '碎块画大了，也放慢了' : '气泡放大了；假设两种岩浆溶的水一样多')} />
       </>
     )
   }

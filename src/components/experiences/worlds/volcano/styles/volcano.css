@@ -19,7 +19,7 @@
 .vo-facts dd { margin: 0; font-size: 24px; font-weight: 580; line-height: 1.3; letter-spacing: -.015em; white-space: nowrap; }
 .vo-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 12px; font-weight: 450; letter-spacing: 0; }
 
-.vo-note { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 30px); margin: 0; width: max-content; max-width: 88cqw; color: #f0e9e4; font-size: 12px; line-height: 1.5; text-align: center; text-shadow: 0 1px 7px #080b18; opacity: .86; pointer-events: none; transform: translateX(-50%); }
+.vo-note { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 72px); margin: 0; width: max-content; max-width: 88cqw; color: #f0e9e4; font-size: 12px; line-height: 1.5; text-align: center; text-shadow: 0 1px 7px #080b18; opacity: .86; pointer-events: none; transform: translateX(-50%); }
 
 .vo-tag { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .vo-tag b { position: absolute; left: 0; bottom: 9px; color: #fbf4ec; font-size: 13px; font-weight: 560; line-height: 1.35; white-space: nowrap; text-shadow: 0 1px 8px #0a0e1e, 0 0 2px #0a0e1e; transform: translateX(-50%); }
@@ -37,7 +37,7 @@
   .vo-facts dd { font-size: 19px; }
   .wk:has(.vo-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; gap: 4px 20px; }
   .vo-tag b { font-size: 12px; }
-  .vo-note { bottom: calc(var(--wk-rail) + 48px); }
+  .vo-note { bottom: calc(var(--wk-rail) + 108px); }
   /* The picture is the pipe: one number is enough beside it here. */
   .wk:has(.vo-stage[data-view='lid']) .vo-facts > div:not(:last-child) { display: none; }
   .wk:has(.vo-stage[data-view='lid']) .vo-facts > div { display: flex; align-items: baseline; gap: 9px; }
@@ -51,5 +51,5 @@
   .wk:has(.vo-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 38cqw; }
   .vo-facts > div { display: flex; align-items: baseline; gap: 8px; }
   .vo-facts dd { font-size: 16px; }
-  .vo-note { bottom: calc(var(--wk-rail) + 14px); }
+  .vo-note { bottom: calc(var(--wk-rail) + 52px); }
 }
