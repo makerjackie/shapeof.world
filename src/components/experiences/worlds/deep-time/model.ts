@@ -105,16 +105,27 @@ export function lookAt(age: number): Look {
 export type Ground = 'deep' | 'sea' | 'shallow' | 'shore' | 'land' | 'hills' | 'high' | 'ice'
 export function groundOf(metres: number, warmest: number): Ground {
   if (metres < -1600) return 'deep'; if (metres < -260) return 'sea'; if (metres < -12) return 'shallow'
-  if (warmest < 0) return 'ice'
+  if (warmest < 1) return 'ice'
   if (metres < 18) return 'shore'; if (metres < 900) return 'land'; if (metres < 2600) return 'hills'; return 'high'
 }
 /** Where a home lay, as said in one breath. `lat` is ours, `low` to `high` what other plate models give for the same place. */
-export type Belt = 'equator' | 'near' | 'tropics' | 'northTropics' | 'southTropics' | 'north' | 'south' | 'northHigh' | 'southHigh' | 'northPole' | 'southPole'
+export type Belt = 'equator' | 'near' | 'tropics' | 'either' | 'northTropics' | 'southTropics' | 'north' | 'south' | 'northHigh' | 'southHigh' | 'northPole' | 'southPole'
+/** Degrees between the models above which only the broad place is told, with a "probably". */
+export const UNSURE = 20
 export function beltOf(lat: number, low = lat, high = lat): Belt {
-  const unsure = low < 0 && high > 0 && high - low > 12
-  if (unsure || (high - low > 15 && Math.abs(lat) < 5)) return Math.abs(lat) < 12 ? 'near' : Math.max(-low, high) < 28 ? 'tropics' : lat > 0 ? 'north' : 'south'
-  const a = Math.abs(lat), up = lat > 0
+  const far = Math.max(Math.abs(low), Math.abs(high)), up = lat > 0, a = Math.abs(lat)
+  if (low < 0 && high > 0 && high - low > 12) return far < 16 ? 'near' : far < 28.5 ? 'tropics' : 'either'
+  if (high - low > UNSURE && far > 23.5) return up ? 'north' : 'south'
   return a < 5 ? 'equator' : a < 23.5 ? (up ? 'northTropics' : 'southTropics') : a < 56 ? (up ? 'north' : 'south') : a < 66.5 ? (up ? 'northHigh' : 'southHigh') : up ? 'northPole' : 'southPole'
+}
+/** What it was like to stand there: from the terrain and the climate simulation at the home itself. Temperatures in °C, rain in millimetres a year. */
+export type Here = 'ice' | 'dark' | 'trilobites' | 'ammonites' | 'bright' | 'shore' | 'hot' | 'dry' | 'bare' | 'frozen' | 'wet' | 'warm' | 'cool' | 'mild'
+export function hereOf(ground: Ground, age: number, warmest: number, mean: number, rain: number): Here {
+  if (ground === 'ice') return 'ice'; if (ground === 'deep' || ground === 'sea') return 'dark'
+  if (ground === 'shallow') return age > 252 ? 'trilobites' : age > 66 ? 'ammonites' : 'bright'
+  if (ground === 'shore') return 'shore'; if (mean < 0) return 'frozen'
+  if (rain < (mean > 25 ? 400 : 250)) return warmest > 28 ? 'hot' : 'dry'; if (age > 393) return 'bare'
+  return mean > 20 && rain > 1200 ? 'wet' : mean > 24 ? 'warm' : mean < 9 ? 'cool' : 'mild'
 }
 /** Kilometres between the northernmost and the southernmost answer, rounded to what can be said. */
 export const spread = (low: number, high: number) => { const km = (high - low) * 111.2; return km < 1000 ? Math.round(km / 100) * 100 : Math.round(km / 500) * 500 }

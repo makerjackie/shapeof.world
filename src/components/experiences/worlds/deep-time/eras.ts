@@ -52,11 +52,11 @@ export class Eras {
     a ??= b; b ??= a; if (!a || !b) return null; a.used = b.used = this.tick
     return { a, b, at: a === b ? 0 : (t - a.age) / (b.age - a.age), exact: b.age - a.age <= STEP && a.age <= t && b.age >= t }
   }
-  /** Height in metres, warmest month and yearly mean at sea level, in °C, at one spot of one picture. */
+  /** Height in metres, warmest month and yearly mean at sea level, in °C, and millimetres of rain a year, at one spot of one picture. */
   static read(e: Era, p: V3) {
     const [la, lo] = latLon(p), x = ((lo + 180) / 360) * WIDE, y = ((90 - la) / 180) * 360, at = (px: number, py: number) => e.small[Math.min(TALL - 1, Math.max(0, Math.floor(py))) * WIDE + Math.min(WIDE - 1, Math.max(0, Math.floor(px)))]
-    const s = (at(x % WIDE, Math.min(359, y)) - 127.5) / 127.5, warm = (k: number) => (at(k * 180 + Math.min(179, x / 4), 360 + Math.min(89, y / 4)) / 255) * 110 - 60
-    return { metres: 8000 * s * Math.abs(s), warmest: warm(0), mean: warm(1) }
+    const s = (at(x % WIDE, Math.min(359, y)) - 127.5) / 127.5, part = (k: number) => at(k * 180 + Math.min(179, x / 4), 360 + Math.min(89, y / 4)) / 255, warm = (k: number) => part(k) * 110 - 60
+    return { metres: 8000 * s * Math.abs(s), warmest: warm(0), mean: warm(1), rain: 4000 * part(2) ** 2 }
   }
   at(age: number) { return this.got.get(age) }
   get count() { return this.got.size }

@@ -1,5 +1,5 @@
 /** What is said for each age. English is in the dictionary. */
-import type { Belt, Ground, Moment } from './model'
+import type { Belt, Ground, Here, Moment } from './model'
 
 export type Words = { title: string; text: string }
 
@@ -15,13 +15,13 @@ const STORY: [until: number, Words][] = [
   [646.5, { title: '冰化开了一阵', text: '海重新露了出来。隔了一两千万年，又要冻上。' }],
   [634, { title: '又冻了一次', text: '冰再一次铺满地球。这回冻了几百万年，还是上千万年，还没说定。' }],
   [541, { title: '冰化了，海底热闹起来', text: '第一批大个子的动物躺在海底，软软的，没有壳，也没有腿。陆地上还是空的。' }],
-  [470, { title: '陆地光秃秃，海里很热闹', text: '陆地上没有草，更没有树。三叶虫在又浅又暖的海底爬。' }],
-  [420, { title: '第一批植物爬上岸', text: '第一批植物刚爬上岸。它们像苔藓一样矮，只能贴着水边长。' }],
-  [350, { title: '陆地变绿了', text: '植物有了根和木头，长成了第一片树林。在那以前，没有一处能乘凉。' }],
+  [470, { title: '陆地光秃秃，海里很热闹', text: '陆地上还没有树，也没有草。热闹都在海里。' }],
+  [393, { title: '第一批植物爬上岸', text: '第一批植物刚爬上岸，像苔藓一样矮，只能贴着水边长。' }],
+  [350, { title: '陆地变绿了', text: '植物有了根和木头，长成了第一片树林。' }],
   [300, { title: '大陆正往一处撞', text: '大陆正往一处撞。沼泽里的森林被埋进地下，后来成了煤。' }],
-  [201, { title: '陆地几乎连成一块', text: '陆地几乎连成一块，这就是盘古大陆。中间离海太远，又干又热，一大片沙漠。' }],
-  [120, { title: '盘古大陆裂开了', text: '盘古大陆从中间裂开，海水灌进来，就是最早的大西洋。它一年只张开几厘米，和指甲长得差不多快。' }],
-  [66.4, { title: '海水漫上了大陆', text: '天气热，海水漫上了大陆。北美洲被一条海切成两半。' }],
+  [201, { title: '陆地几乎连成一块', text: '陆地几乎连成一块，这就是盘古大陆。' }],
+  [120, { title: '盘古大陆裂开了', text: '盘古大陆裂开，海水灌进来，就是最早的大西洋。它一年只张开几厘米，和指甲长得差不多快。' }],
+  [66.4, { title: '海水漫上了大陆', text: '海水漫上了大陆，北美洲被切成两半。' }],
   [63.5, { title: '恐龙消失的那一天', text: '一颗十来公里宽的小行星，砸在今天的墨西哥。恐龙里只有会飞的那一支活了下来，就是鸟。' }],
   [50, { title: '印度正在过海', text: '印度成了一座大岛，独自往北漂，一年走十来厘米，比今天快上两三倍。前面就是亚洲。' }],
   [25, { title: '印度撞上了亚洲', text: '印度漂过一片大洋，撞上了亚洲。海底的石头被顶上天，成了喜马拉雅山。它今天还在长。' }],
@@ -41,7 +41,12 @@ export const NAMES: Record<Moment, string> = {
 export const GROUND: Record<Ground, string> = { deep: '沉在深海底', sea: '在海底', shallow: '泡在浅海里', shore: '就在海边', land: '是一片陆地', hills: '是一片山地', high: '是一片高原', ice: '盖着冰雪' }
 export const BELT: Record<Belt, string> = {
   equator: '在赤道上', near: '在赤道附近', tropics: '在热带', northTropics: '在赤道北边', southTropics: '在赤道南边', north: '在北半球', south: '在南半球',
-  northHigh: '快到北极圈了', southHigh: '快到南极圈了', northPole: '在北极圈里', southPole: '在南极圈里',
+  either: '说不准在赤道哪一边', northHigh: '快到北极圈了', southHigh: '快到南极圈了', northPole: '在北极圈里', southPole: '在南极圈里',
+}
+/** What it is like there, before the news of the world. */
+export const HERE: Record<Here, string> = {
+  ice: '这里一年到头冻着，脚下是厚厚的冰。', dark: '上面压着很深的海水，几乎没有光。', trilobites: '三叶虫就在这片海底爬。', ammonites: '菊石就在这片海水里游。', bright: '头顶是又浅又亮的海水。', shore: '海浪就在门口。',
+  hot: '这里又干又热，一年下不了几场雨。', dry: '这里很干，一年下不了几场雨。', bare: '脚下全是光秃秃的石头。', frozen: '这里冬天又长又冷，夏天才化冻。', wet: '这里又热又湿，雨水很多。', warm: '这里很热，雨水够树长。', cool: '这里天气偏冷，冬天会下雪。', mild: '这里不冷不热，雨水够树长。',
 }
 /** 亿年 and 万年 in Chinese; billion and million in English. */
 export const AGO = { yi: '{n} 亿年前', wan: '{n} 万年前', billion: '{n} 十亿年前', million: '{n} 百万年前', year: '{n} 年前' } as const

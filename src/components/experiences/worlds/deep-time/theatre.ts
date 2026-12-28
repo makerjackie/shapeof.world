@@ -24,7 +24,7 @@ export type Live = {
   calm: boolean
 }
 /** What the page may want to say, a few times a second. `metres` is missing while the pictures are on their way. */
-export type News = { age: number; lat: number; metres: number | null; warmest: number; since: number }
+export type News = { age: number; lat: number; metres: number | null; warmest: number; mean: number; rain: number; since: number }
 export type Urls = { turns: string; plates: string; ground: string; eras: string; fine: string; finer: string; day: string; night: string; moon: string }
 
 const RAD = Math.PI / 180, LENS = 0.2309
@@ -88,7 +88,7 @@ export class Theatre {
   private way: { key: string; at: V3[] } = { key: '', at: [] }
   private moving = 0
   private view: Scene | null = null
-  private news: News = { age: 0, lat: 0, metres: null, warmest: 0, since: 0 }
+  private news: News = { age: 0, lat: 0, metres: null, warmest: 0, mean: 0, rain: 0, since: 0 }
   look: Look = lookAt(0)
 
   constructor(private host: HTMLElement, readonly live: Live, private urls: Urls) {
@@ -120,6 +120,8 @@ export class Theatre {
   }
   get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
   private get flat() { return this.tall < 480 }
+  /** A small phone: the words need the top, so the globe sits lower. */
+  private get short() { return this.narrow && this.tall < 720 }
   /** Where the eye stands for a home at this latitude: close to level, so that the equator stays in the middle and the home is seen to go north and south. */
   private leaning(lat: number) { return clamp(lat * 0.36 + 3, -32, 27) }
   /** The longitude the eye follows. Close to a pole longitude means nothing and may leap, so the years before and after have a say. */
@@ -174,8 +176,8 @@ export class Theatre {
     n.lon = around(n.lon + around(this.aim(n.age, lon) - n.lon) * k); n.space = mix(n.space, +day, k); n.lat = mix(n.lat, this.leaning(lat), k); const lava = look.lava; n.back = mix(n.back, 1 + (this.narrow ? 0.42 : 0.86) * lava, k); n.dusk = mix(n.dusk, l.opening ? 0 : look.lights, quick ? 1 : 1 - Math.exp(-delta * 1.8)); n.line = mix(n.line, look.known * (1 - n.dusk) * (day ? 0.6 : 1), k); n.open = mix(n.open, +l.opening, quick ? 1 : 1 - Math.exp(-delta * 2.4))
     const sway = quick || !l.opening ? 0 : Math.sin(this.seconds * 0.13) * 5, vlon = (n.lon + 7 + t.yaw + sway) * RAD, vlat = clamp(n.lat + t.pitch, -84, 84) * RAD
     const out: V3 = [Math.cos(vlat) * Math.cos(vlon), Math.cos(vlat) * Math.sin(vlon), Math.sin(vlat)], right: V3 = [-Math.sin(vlon), Math.cos(vlon), 0], up = cross(out, right), aspect = this.wide / this.tall
-    const share = (this.narrow ? (this.wide / this.tall) * 0.95 : this.flat ? 0.98 : 0.8) * (this.bare ? 1.05 : 1), reach = Math.sqrt(1 + 1 / (share * LENS * t.zoom / n.back) ** 2), eye = add([0, 0, 0], out, reach)
-    const lens: Scene['lens'] = [LENS * aspect, LENS, this.bare || this.narrow ? 0 : this.flat ? 0.36 : 0.3, this.bare ? 0 : this.narrow ? -0.1 : this.flat ? 0.16 : 0.1], dusk = n.dusk
+    const share = (this.narrow ? (this.wide / this.tall) * 0.95 : this.flat ? 0.9 : 0.74) * (this.bare ? 1.12 : 1), reach = Math.sqrt(1 + 1 / (share * LENS * t.zoom / n.back) ** 2), eye = add([0, 0, 0], out, reach)
+    const lens: Scene['lens'] = [LENS * aspect, LENS, this.bare || this.narrow ? 0 : this.flat ? 0.36 : 0.3, this.bare ? 0 : this.short ? -0.15 : this.narrow ? -0.1 : this.flat ? 0.16 : 0.065], dusk = n.dusk
     // The Sun stands low at the left, so that hills throw shadows, and gives way when the home would be left in the dark.
     n.over = mix(n.over, mix(-0.7, -0.3, ease(0.15, 0.75, dot(home, right))), k); n.rise = mix(n.rise, 0.36 - 0.75 * clamp(-0.1 - dot(home, up), 0, 0.8), k)
     const sun = unit(add(add(add([0, 0, 0], right, mix(n.over, -0.93, dusk)), up, mix(n.rise, 0.22, dusk)), out, mix(0.62, -0.32, dusk)))
@@ -195,7 +197,7 @@ export class Theatre {
     const place = (p: V3, lift: number): [number, number] | undefined => { const v = add(p, eye, -1), z = dot(v, scene.ahead); if (dot(p, unit([-v[0], -v[1], -v[2]])) < 0.09) return undefined; return [((dot(v, right) / z / lens[0] + lens[2]) * 0.5 + 0.5) * this.wide, (0.5 - (dot(v, up) / z / lens[1] + lens[3]) * 0.5) * this.tall + lift] }
     const rim = Math.acos(clamp(1 / reach)) * 0.74, lineAt: V3 = [Math.cos(vlon + rim), Math.sin(vlon + rim), 0]; this.onTags({ home: ringed > 0.5 ? place(home, 0) : undefined, today: trace > 0.6 && apart > (this.narrow ? 20 : 14) ? place(today, 0) : undefined, line: n.line > 0.3 && !this.flat ? place(lineAt, 0) : undefined })
     const w = this.news; w.age = n.age; w.lat = lat; w.since = since; void plate
-    if (era.exact) { const A = Eras.read(era.a, plates.was(today, era.a.age)), B = Eras.read(era.b, plates.was(today, era.b.age)), up_ = (x: number, y: number) => mix(x, y, era.at); w.metres = up_(A.metres, B.metres) + seaDrop(n.age); w.warmest = up_(A.warmest, B.warmest) - 0.0065 * Math.max(0, w.metres) } else w.metres = null
+    if (era.exact) { const A = Eras.read(era.a, plates.was(today, era.a.age)), B = Eras.read(era.b, plates.was(today, era.b.age)), up_ = (x: number, y: number) => mix(x, y, era.at); w.metres = up_(A.metres, B.metres) + seaDrop(n.age); w.warmest = up_(A.warmest, B.warmest) - 0.0065 * Math.max(0, w.metres); w.mean = up_(A.mean, B.mean) - 0.0065 * Math.max(0, w.metres); w.rain = up_(A.rain, B.rain) } else w.metres = null
     this.onTick(delta, w)
   }
 

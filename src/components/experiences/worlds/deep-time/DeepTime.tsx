@@ -10,10 +10,10 @@ import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-mo
 import groundUrl from './art/ground.webp?url&no-inline'
 import platesUrl from './art/plates.webp?url&no-inline'
 import turnsUrl from './art/turns.bin?url'
-import { AGE, AGES, along, beltOf, clamp, clockText, groundOf, oldest, SIGHTS, spanOf, spread, STOPS, type Ground, type Moment, type Span } from './model'
+import { AGE, AGES, along, beltOf, clamp, clockText, groundOf, hereOf, oldest, SIGHTS, spanOf, spread, STOPS, UNSURE, type Ground, type Here, type Moment } from './model'
 import { CITIES, CITY_IDS, rangeOf, SHOWN, twinOf, type CityId } from './places'
 import { ahead, Theatre, type Live, type News } from './theatre'
-import { AGO, BELT, GROUND, NAMES, notes, storyAt } from './words'
+import { AGO, BELT, GROUND, HERE, NAMES, notes, storyAt } from './words'
 import './styles/deep-time.css'
 
 const FILES = '/assets/deep-time/v1/'
@@ -85,13 +85,14 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   }
   /** One plain sentence about the home at the age on show. */
   const formed = !news || news.since >= 1000 || news.since >= news.age, range = news ? rangeOf(city, news.lat, news.age) : ([0, 0] as [number, number])
-  const lastGround = useRef<Ground>('land'); if (news && news.metres !== null) lastGround.current = groundOf(news.metres, news.warmest)
+  const lastGround = useRef<Ground>('land'), lastHere = useRef<Here>('mild'); if (news && news.metres !== null) { lastGround.current = groundOf(news.metres, news.warmest); lastHere.current = hereOf(lastGround.current, news.age, news.warmest, news.mean, news.rain) }
+  const unsure = range[1] - range[0] > UNSURE, parallel = (lat: number) => tx(lat >= 0 ? '北纬 {n}°' : '南纬 {n}°').replace('{n}', Math.abs(lat).toFixed(0))
   const sentence = () => {
     if (!news || news.age < 3.2) return tx(storyAt(age).title)
     if (!formed) return tx('{name}脚下这块地，还没长出来').replace('{name}', name)
-    return tx('{name}{belt}，{ground}').replace('{name}', name).replace('{belt}', tx(BELT[beltOf(news.lat, ...range)])).replace('{ground}', tx(GROUND[lastGround.current]))
+    const belt = beltOf(news.lat, ...range); return tx(unsure && belt !== 'either' ? '{name}大概{belt}，{ground}' : '{name}{belt}，{ground}').replace('{name}', name).replace('{belt}', tx(BELT[belt])).replace('{ground}', tx(GROUND[lastGround.current]))
   }
-  const title = useSteady(sentence(), 160), text = useSteady(tx(storyAt(age).text), 160), twin = useSteady(news ? tx(twinOf(news.lat, city === 'none' ? '' : CITIES[city].name)) : '', 160), gap = spread(...range)
+  const title = useSteady(sentence(), 160), world = tx(storyAt(age).text), text = useSteady(news && news.age > 12 && news.age <= 541 && formed && here !== 'day' ? `${tx(HERE[lastHere.current])}${english ? ' ' : ''}${world}` : world, 160), twin = useSteady(news ? tx(twinOf(news.lat, city === 'none' ? '' : CITIES[city].name)) : '', 160), gap = spread(...range)
 
   const steps: Step<Chapter>[] = [
     { id: 'open', chapter: 'home', title: tx('四亿多年前，你家在哪？'), enter: () => { away.current = false; setSheet(-1); setPicking(false); change({ span: 'drift', opening: true, playing: false, age: 0, turn: ahead() }) } },
@@ -128,7 +129,8 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   function drifting() {
     return (
       <WorldTitle key="drift" className="dt-words is-drift" kicker={ago(age)} title={title} text={text}>
-        {news && news.age > 12 && formed && <p className="dt-home"><span>{tx('纬度和今天的{place}差不多。').replace('{place}', twin)}</span>{gap >= 100 && <span>{tx('换一套模型算，南北能差 {km} 公里。').replace('{km}', number(gap))}</span>}</p>}
+        {news && news.age > 12 && formed && <p className="dt-home">{unsure && city !== 'none' ? <span>{tx('几套模型说法不一：从{a}到{b}，差 {km} 公里。').replace('{a}', parallel(range[0])).replace('{b}', parallel(range[1])).replace('{km}', number(gap))}</span>
+          : <><span>{tx('纬度和今天的{place}差不多。').replace('{place}', twin)}</span>{gap >= 100 && <span>{tx(city === 'none' ? '换一套模型算，南北可能差 {km} 公里。' : '换一套模型算，南北能差 {km} 公里。').replace('{km}', number(gap))}</span>}</>}</p>}
         <Action icon={HouseLine} onClick={() => setPicking(v => !v)}>{tx(picking ? '就这里' : '换个家')}</Action>
         <Action icon={Question} onClick={() => setSheet(0)}>{tx('怎么知道的')}</Action>
       </WorldTitle>
