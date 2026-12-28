@@ -21,6 +21,8 @@
 @container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
   .wk:has(> .ean-canvas) .wk-title.is-opening { max-width: 62cqw; }
   .wk:has(> .ean-canvas) .wk-title.is-opening:lang(en) h1 { font-size: clamp(38px, 4.5cqw, 94px); }
+  /* 下雨的时候地面发暗，字后面留一团薄雾。 */
+  .ean-title::before { content: ''; position: absolute; inset: 0 45% 45% 0; background: radial-gradient(100% 78% at 0 26%, #dfe4e3c2, #dfe4e39e 34%, #dfe4e34d 66%, #dfe4e300); pointer-events: none; }
 }
 .wk:has(> .ean-canvas) :is(.wk-steps-tab > button, .wk-steps-back) { color: #3d474a; }
 .wk:has(> .ean-canvas) .wk-steps-tab[data-here] { background: #1c25270f; }
@@ -72,5 +74,6 @@
   .wk:has(> .ean-canvas) .ean-title .wk-title { top: calc(var(--wk-top) - 2px); max-width: 35cqw; }
   .wk:has(> .ean-canvas) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.55; }
   .wk:has(> .ean-canvas) .wk-tabs { top: auto; bottom: calc(var(--wk-rail) + 104px); left: var(--wk-edge); transform: none; }
+  .wk:has(> .ean-canvas) .wk-card { left: auto; }
   .ean-peak b { font-size: 20px; }
 }
