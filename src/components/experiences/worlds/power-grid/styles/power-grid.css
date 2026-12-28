@@ -100,6 +100,8 @@
   .pg-share b { font-size: 22px; }
   .pg-lens { right: 22px; top: calc(47cqh + min(15.5cqw, 66px) + 9px); width: calc(2 * min(15.5cqw, 66px)); font-size: 13px; }
 }
+/* Here the line under the shares takes two rows. */
+@container (max-width: 380px) { .pg-share { bottom: calc(var(--wk-rail) + 200px); } }
 @container (max-height: 510px) and (orientation: landscape) {
   .pg-beat { bottom: 52px; height: 38px; }
   .pg-three { top: 22%; bottom: auto; }
