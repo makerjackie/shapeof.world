@@ -339,8 +339,10 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
           <WorldTitle key={here} title={tx(told.title)} text={tx(told.text)}>
             {span && <Action outline icon={ArrowCounterClockwise} onClick={replay}>{tx('再看一次')}</Action>}
           </WorldTitle>
-          {mode === 'signal' && <Trace view={view} part={now.part} onChange={scrub} readout={readout} label={tx('心电图')} note={tx('拖动示意曲线')} />}
-          {free
+          {mode === 'signal'
+            ? <Trace view={view} part={now.part} wave={wave} onChange={scrub} readout={readout} label={tx('心电图')}
+                playing={running} onPlay={toggle} playLabel={playLabel} note={`${tx('放慢')} ${slow} ${tx('倍')} · ${tx('拖动示意曲线')}`} />
+            : free
             ? <Transport label={tx('剖开多少')} value={cut} onChange={value => { setCut(value); setPicked(null); setTried(true) }}
                 start={tx('合上')} end={tx('剖开')} note={tx('放慢 3 倍 · 血液画成半透明，便于观察')} />
             : <Transport label={tx('这一跳的进度')} value={now.part} max={NORMAL.beat} step={1} onChange={scrub}

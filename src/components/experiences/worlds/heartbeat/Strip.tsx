@@ -1,90 +1,83 @@
+import { Pause, Play } from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
+import type { WaveId } from './content'
 import { ecgAt, timesAt, workAndRest } from './model'
 import type { View } from './Heart'
 import { CYCLE as PLOT, INTERVAL } from './sounds'
 
-function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number, compare: boolean, paired: boolean) {
+/** The stretch of the curve each signal step is about. Only that stretch is lit. */
+const STRETCH: Record<WaveId, [from: number, to: number]> = {
+  start: [0, 98], wait: [98, PLOT.qrs - 2], rush: [PLOT.qrs - 2, PLOT.qrs + 78], after: [PLOT.stop - 176, PLOT.stop],
+}
+/** The pause at the AV node is the flat stretch. It has no wave to name. */
+const WAVE_NAME: Record<WaveId, string> = { start: 'P', wait: '', rush: 'QRS', after: 'T' }
+const FONT = 'px system-ui, -apple-system, "PingFang SC", sans-serif'
+
+/** One heartbeat as one line. In the signal steps the wave being told is lit
+ * in the colour of the signal on the heart. In the sound step two ticks run
+ * down to the buttons that hold the valves at those moments. */
+function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number, wave: WaveId | undefined, marks: { paired: boolean } | undefined) {
   const x = (at: number) => 8 + at / PLOT.beat * (w - 16)
-  const y = (at: number) => h * (.76 - ecgAt(at, PLOT) * .48)
+  const y = (at: number) => h * (.76 - ecgAt(at, PLOT) * .5)
+  const size = h >= 66 ? 14 : 12
   c.clearRect(0, 0, w, h)
   c.lineJoin = c.lineCap = 'round'
-  c.beginPath()
-  for (let t = 0; t <= PLOT.beat; t += 40) {
-    c.moveTo(x(t), h * .16)
-    c.lineTo(x(t), h * .94)
-  }
-  for (let i = 1; i <= 4; ++i) {
-    c.moveTo(x(0), h * .19 * i)
-    c.lineTo(x(PLOT.beat), h * .19 * i)
-  }
-  c.lineWidth = 1
-  c.strokeStyle = '#9fcbea18'
-  c.stroke()
-  if (compare) {
-    // Join the two ticks only once the viewer has compared them. The
-    // interval is horizontal, so it cannot read as another ECG peak.
-    if (paired) {
-      const from = x(PLOT.shut), to = x(PLOT.stop)
-      c.fillStyle = '#ffb19b12'
-      c.fillRect(from, 0, to - from, h)
-      c.fillStyle = '#ffb19b'
-      c.fillRect(from, 0, to - from, 1.5)
-      if (h >= 50 && to - from >= 110) {
-        c.font = '500 11px system-ui'
-        c.textAlign = 'center'
-        c.fillText('≈ ' + INTERVAL + ' ms', (from + to) * .5, 13)
-      }
-    }
-    // Mark the mechanical events on the *electrical* trace. The two
-    // onsets are deliberately separate from the adjacent R and T peaks.
-    for (const at of [PLOT.shut, PLOT.stop]) {
-      c.beginPath()
-      c.moveTo(x(at), 0)
-      c.lineTo(x(at), h)
-      c.strokeStyle = ms >= at ? '#ffb19b' : '#ffb19b8c'
-      c.stroke()
-    }
-  }
-
-  // Labels stay in the same position while the leading dot sweeps across.
-  if (h >= 30 && w >= 175) {
-    c.font = '500 ' + (h >= 70 ? 12 : 10) + 'px system-ui'
-    c.textAlign = 'center'
-    for (const [name, peak, offset] of [['P', 48, 0], ['QRS', PLOT.qrs + 33, 23], ['T', PLOT.stop - 88, 0]] as const) {
-      c.fillStyle = Math.abs(peak - ms) < 42 ? '#b4f6ff' : '#aebfd0'
-      c.fillText(name, x(peak) + offset, h * .39)
-    }
-  }
-  const line = (to: number, color: string, width: number) => {
+  const line = (from: number, to: number, color: string, width: number) => {
+    if (to <= from) return
     c.beginPath()
-    for (let at = 0; at < to; at += 2) c.lineTo(x(at), y(at))
+    for (let at = from; at < to; at += 2) c.lineTo(x(at), y(at))
     c.lineTo(x(to), y(to))
     c.strokeStyle = color
     c.lineWidth = width
     c.stroke()
   }
-  line(PLOT.beat, '#b8cfde85', 1.55)
-  line(ms, '#8ff0ff', 2.35)
-  const px = x(ms), py = y(ms)
+  line(0, PLOT.beat, '#c9d6e166', 1.5)
+  if (marks) {
+    line(0, ms, '#eef4f8', 2)
+    const from = x(PLOT.shut), to = x(PLOT.stop)
+    for (const at of [PLOT.shut, PLOT.stop]) {
+      c.beginPath()
+      c.moveTo(x(at), marks.paired ? h * .3 : y(at) + 5)
+      c.lineTo(x(at), h)
+      c.strokeStyle = ms >= at ? '#ffb19b' : '#ffb19b80'
+      c.lineWidth = 1.5
+      c.stroke()
+    }
+    if (marks.paired) {
+      c.beginPath()
+      c.moveTo(from, h * .3)
+      c.lineTo(to, h * .3)
+      c.stroke()
+      c.font = '600 ' + size + FONT
+      c.textAlign = 'center'
+      c.fillStyle = '#ffc3b1'
+      c.fillText(INTERVAL + ' ms', (from + to) * .5, h * .3 - 5)
+    }
+  }
+  if (wave) {
+    const [from, to] = STRETCH[wave]
+    line(from, to, '#8ff0ff55', 2.5)
+    line(from, Math.min(ms, to), '#8ff0ff', 3)
+    c.font = '600 ' + size + FONT
+    c.fillStyle = '#b4f6ff'
+    c.textAlign = wave === 'rush' ? 'left' : 'center'
+    if (wave === 'rush') c.fillText(WAVE_NAME.rush, x(PLOT.qrs + 33) + 12, h * .34)
+    else c.fillText(WAVE_NAME[wave], x((from + to) * .5), y(wave === 'start' ? 48 : PLOT.stop - 88) - 11)
+  }
   c.beginPath()
-  c.moveTo(px, h * .1)
-  c.lineTo(px, h * .97)
-  c.strokeStyle = '#8ff0ff70'
-  c.lineWidth = 1
-  c.stroke()
-  c.beginPath()
-  c.arc(px, py, h >= 44 ? 4.5 : 3.5, 0, Math.PI * 2)
-  c.shadowColor = '#59dffe'
-  c.shadowBlur = 9
+  c.arc(x(ms), y(ms), 5, 0, Math.PI * 2)
   c.fillStyle = '#fff'
+  c.shadowColor = '#000a'
+  c.shadowBlur = 6
   c.fill()
   c.shadowBlur = 0
 }
 
-/** A native range above the plot makes scrubbing work with touch and keyboard. */
-export function Trace({ view, label, note, part, onChange, readout, children, paired = false, held = false }: {
-  view: MutableRefObject<View>; label: string; note: string; part: number
-  onChange: (value: number) => void; readout: string; children?: ReactNode; paired?: boolean; held?: boolean
+/** The curve is the timeline. A native range above it makes scrubbing work with touch and keyboard. */
+export function Trace({ view, label, part, max = Math.floor(PLOT.beat), wave, onChange, readout, info, note, playing, onPlay, playLabel, children, paired = false, held = false }: {
+  view: MutableRefObject<View>; label: string; part: number; max?: number; wave?: WaveId
+  onChange: (value: number) => void; readout: string; info?: string; note?: string
+  playing: boolean; onPlay: () => void; playLabel: string; children?: ReactNode; paired?: boolean; held?: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const compare = !!children, still = held ? part : undefined
@@ -106,21 +99,27 @@ export function Trace({ view, label, note, part, onChange, readout, children, pa
         c.setTransform(scale, 0, 0, scale, 0, 0)
       } else if (ms === last) return
       last = ms
-      drawTrace(c, w, h, ms, compare, paired)
+      drawTrace(c, w, h, ms, wave, compare ? { paired } : undefined)
     }
     draw()
     const resize = still === undefined ? null : new ResizeObserver(draw)
     resize?.observe(el)
     return () => { resize?.disconnect(); cancelAnimationFrame(frame) }
-  }, [view, compare, paired, still])
-  return <figure className="hb-trace wk-glass" data-compare={compare || undefined} data-experience-overlay="true">
-    <figcaption><b>{label}</b><span>{note}</span></figcaption>
-    <div className="hb-plot">
-      <canvas ref={canvas} aria-hidden="true" />
-      <input type="range" aria-label={label} aria-valuetext={readout} min={0} max={Math.floor(PLOT.beat)} step={1} value={Math.round(part)}
-        onChange={event => onChange(event.currentTarget.valueAsNumber)} />
+  }, [view, wave, compare, paired, still])
+  return <figure className="hb-trace" data-compare={compare || undefined} data-experience-overlay="true">
+    {info && <p>{info}</p>}
+    <div className="hb-row">
+      <button type="button" className="wk-round" aria-label={playLabel} title={playLabel} onClick={onPlay}>
+        {playing ? <Pause aria-hidden="true" weight="fill" /> : <Play aria-hidden="true" weight="fill" />}
+      </button>
+      <div className="hb-plot">
+        <canvas ref={canvas} aria-hidden="true" />
+        <input type="range" aria-label={label} aria-valuetext={readout} min={0} max={max} step={1} value={Math.round(part)}
+          onChange={event => onChange(event.currentTarget.valueAsNumber)} />
+      </div>
     </div>
     {children}
+    {note && <figcaption>{note}</figcaption>}
   </figure>
 }
 

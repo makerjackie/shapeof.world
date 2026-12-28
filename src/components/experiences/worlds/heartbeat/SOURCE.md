@@ -135,7 +135,15 @@ draws on demand. Once the camera, cut and blood shading have settled, the
 same 3D view and ECG need no repeated draws. Moving, resizing, or choosing
 another valve redraws the view. No new external assets were added.
 
-After a comparison, the warm band on the ECG measures the time from one
+The ECG doubles as the timeline, so there is one line to drag and no second
+slider. In the signal steps only the stretch being told is lit: the P wave,
+the flat stretch while the signal waits at the AV node, the QRS complex or
+the T wave. In the comparison, two ticks run from the curve to the two sound
+buttons. The left ventricular volume shows once both closures are compared.
+The pressure comparison and the time in milliseconds are behind “Show
+readings”. Screen readers always get them.
+
+After a comparison, the bracket over the ECG measures the time from one
 closure to the other. Its height has no physiological meaning. Each button
 lights for the next 55 model milliseconds as a visual cue, independent of
 the selected valve. That interval is for readability, not sound duration.

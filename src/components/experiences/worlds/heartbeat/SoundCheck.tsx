@@ -1,6 +1,6 @@
-import { ArrowCounterClockwise } from '@phosphor-icons/react'
-import { useRef, type MutableRefObject } from 'react'
-import { Action, Card, Tool, Transport, WorldTitle } from '~/components/experiences/world-kit'
+import { ArrowCounterClockwise, Gauge } from '@phosphor-icons/react'
+import { useRef, useState, type MutableRefObject } from 'react'
+import { Action, Card, Tool, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { BEAT, PINS } from './content'
 import type { View } from './Heart'
@@ -48,7 +48,7 @@ function SoundPoint({ id, marked, active, onset, check }: {
       onClickCapture={e => { if (e.detail > 0) e.stopPropagation() }}
       onContextMenu={e => e.preventDefault()}>
       <Action outline onClick={() => check(id, 'tap')}>
-        <strong>{tx(sound.call)}</strong> <small>{Math.round(sound.at)} ms</small>
+        <strong>{tx(sound.call)}</strong>
       </Action>
     </span>
   )
@@ -67,10 +67,11 @@ export function SoundCheck({ view, part, running, marked, focus, pending, reduce
   focus: SoundId | null; pending: SoundId | null; reduced: boolean; check: Check
   onPlay: () => void; onChange: (value: number) => void; onClose: () => void; onRetry: () => void
 }) {
-  const tx = useExperienceI18n()
+  const tx = useExperienceI18n(), [readings, setReadings] = useState(false)
   const { stage, flow, volume, inlet, outlet } = leftHeartAt(part, CYCLE)
   const pressure = tx(stage === 'fill' && flow === 'still' ? '左房压 ≈ 左室压' : PRESSURE[stage])
   const note = pressure + ' · ' + tx(FLOW[flow])
+  const blood = tx('左室') + ' ' + Math.round(volume) + ' ' + tx('毫升')
   const interval = tx('两声相隔约') + ' ' + INTERVAL + ' ms'
   const paired = marked === 'both' || marked === 'demo'
   const readout = Math.round(part) + ' ms'
@@ -89,7 +90,9 @@ export function SoundCheck({ view, part, running, marked, focus, pending, reduce
   return (
     <>
       <WorldTitle className="hb-sound-title" title={paired ? interval : tx(BEAT.sounds.title)}
-        text={<><span className="hb-full">{headline}</span><span className="hb-brief">{short}</span></>} />
+        text={<><span className="hb-full">{headline}</span><span className="hb-brief">{short}</span></>}>
+        {marked !== 'none' && <Action outline icon={ArrowCounterClockwise} onClick={onRetry}>{tx('重新核对两声')}</Action>}
+      </WorldTitle>
       {picked && <Card title={status} closeLabel={tx('关闭')} onClose={onClose}
         kicker={paired && !pending ? interval : tx('左心室') + ' · ' + (pending && !reduced ? speed : readout)}>
         <p>
@@ -97,19 +100,20 @@ export function SoundCheck({ view, part, running, marked, focus, pending, reduce
           <span className="hb-brief">{tx(closure ? picked.result : picked.prompt)}</span>
         </p>
       </Card>}
-      <Trace view={view} part={part} paired={paired} held={!running} onChange={scrub} label={tx('心电图')} note={note} readout={readout + ' · ' + note}>
-        <div className="hb-sounds" data-marks={marked} data-phase={stage} data-pending={pending ?? ''}>
-          {SOUNDS.map(id => <SoundPoint key={id} id={id} check={check} marked={marked === 'both' || marked === id}
-            active={focus === id} onset={onset === id} />)}
-          <Tool icon={ArrowCounterClockwise} label={tx('重新核对两声')} onClick={onRetry} />
+      <Trace view={view} part={part} max={LAST_MS} paired={paired} held={!running} onChange={scrub} label={tx('心电图')}
+        readout={readout + ' · ' + note} info={readings ? blood + ' · ' + pressure + ' · ' + readout : paired ? blood + ' · ' + speed : speed}
+        playing={running} onPlay={onPlay} playLabel={running ? tx('暂停') : tx('慢放一拍')}>
+        <div className="hb-under">
+          <Tool icon={Gauge} pressed={readings} label={tx('看读数')} onClick={() => setReadings(!readings)} />
+          <div className="hb-sounds" data-marks={marked} data-phase={stage} data-pending={pending ?? ''}>
+            {SOUNDS.map(id => <SoundPoint key={id} id={id} check={check} marked={marked === 'both' || marked === id}
+              active={focus === id} onset={onset === id} />)}
+          </div>
         </div>
         <span className="wk-step-status" aria-live="polite" aria-atomic="true">
           {status} {paired && !pending && interval}
         </span>
       </Trace>
-      <Transport label={tx('这一跳的进度')} value={Math.round(part)} max={LAST_MS} step={1} onChange={scrub}
-        playing={running} onPlay={onPlay} playLabel={running ? tx('暂停') : tx('慢放一拍')} readout={readout}
-        note={tx('左室') + ' ' + Math.round(volume) + ' ' + tx('毫升') + ' · ' + speed} />
     </>
   )
 }
