@@ -78,7 +78,7 @@ export class Whole implements Place {
 
   private async buildPerson() {
     const { small } = this.frame, rest = () => new Promise(r => setTimeout(r)), parts = await unpack(this.url); if (this.gone) return
-    const [body] = parts.get('body')!, s = bare(); skin(body.points, { step: small ? 0.12 : 0.085, blur: 0.17, level: 1.45 }, s); iron(s, small ? 18 : 30)
+    const [body] = parts.get('body')!, s = bare(); skin(body.points, { step: small ? 0.12 : 0.085, blur: 0.17, level: 1.45 }, s); iron(s, small ? 7 : 12)
     // The person is a shape cut out of the same dark water as the cell, with the same pale edge, so that the nerves are what one sees.
     this.put(this.person, geometry(s), this.paint(['#134657', '#1f6b78', '#8fd6c6', '#fff0cf'], 1, { dye: 'float e = 1. - abs(dot(n, normalize(cameraPosition - vAt))), w = fwidth(e) + .02; col = mix(uTones[0], uTones[1], smoothstep(.05, .62, e)); col = mix(col, uTones[2], smoothstep(.66 - w, .66 + w, e) * .85); col = mix(col, uTones[3], smoothstep(.84 - w, .84 + w, e)); matt = 1.; open = 1.;' })); await rest(); if (this.gone) return
     const lines: Line[] = [...parts.get('nerve')!].map(p => ({ points: even(Array.from({ length: p.count }, (_, i) => new T.Vector3(p.points[i * 3], p.points[i * 3 + 1], p.points[i * 3 + 2])), p.name === 'brain' ? (small ? 500 : 1100) : Math.max(6, Math.round(p.count * 1.8))), thick: (p.thick as number) * (p.name === 'long-l' ? 0.95 : p.name === 'brain' ? 0.62 : 0.8), tone: p.name === 'long-l' ? 1 : p.name === 'brain' ? 2 : 0 }))
