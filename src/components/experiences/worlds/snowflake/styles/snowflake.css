@@ -77,3 +77,5 @@
   .wk .sf-bar .wk-round, .wk .sf-wind { height: 28px; }
 }
 @container (max-height: 380px) and (orientation: landscape) { .sf-map { --ice: 21px; height: 84px; } }
+@container (max-height: 510px) and (orientation: landscape) { .wk:has(.sf-pad) .wk-title:lang(en) { max-width: 46cqw; } .sf-field:lang(en) .sf-map { --ice: 21px; height: 84px; } }
+@container (max-width: 720px) and (max-height: 700px) and (orientation: portrait) { .wk:has(.sf-tips) .wk-hint { display: none; } }
