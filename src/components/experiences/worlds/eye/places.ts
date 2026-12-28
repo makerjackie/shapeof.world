@@ -22,7 +22,8 @@ export type Settings = {
 export const start: Settings = { place: 'pupil', opening: true, light: 0.62, signal: false, filled: false, step: 'long', length: 24.086, near: 0, glasses: 0, cut: 0, side: 'right', moon: 0, found: false, hold: false }
 /** Seconds from the click to the far side of the pupil. */
 export const flight = 0.8
-export type PinSpot = { id: string; x: number; y: number }
+/** A name and, if it stands clear of the thing it names, where its line leads. */
+export type PinSpot = { id: string; x: number; y: number; to?: { x: number; y: number }; side?: 'left' | 'right' | 'before' }
 export type Place = {
   group: Group
   shot(size: Size): Shot

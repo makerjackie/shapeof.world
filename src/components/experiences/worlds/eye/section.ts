@@ -201,9 +201,13 @@ export function createSection(control: Control, gl: WebGLRenderer, scene: Scene,
       gl.autoClear = false; gl.render(overlay, flat); gl.autoClear = auto
     },
     pins(camera: PerspectiveCamera, size: Parameters<Place['shot']>[0]) {
-      if (size.upright || size.low) return []
-      const long = control.set.length - rest.length
-      return ([['cornea', -13.4, -6.4, 0], ['lens', -1.9, -5.9, 0], ['retina', 7.4 + long, -8.3, 0], ['nerve', 19.6 + long, 4.9, -7]] as const).map(([id, x, y, z]) => { spot.set(x, y, z).project(camera); return { id, x: (spot.x + 1) / 2 * size.width, y: (1 - spot.y) / 2 * size.height } })
+      if (size.low) return []
+      // The names stand in the dark beside the eye, each with a line to its part.
+      const long = control.set.length - rest.length, flat_ = (x: number, y: number, z: number) => { spot.set(x, y, z).project(camera); return { x: (spot.x + 1) / 2 * size.width, y: (1 - spot.y) / 2 * size.height } }
+      const names: readonly (readonly [id: string, side: 'left' | 'right' | 'before', name: readonly [number, number, number], part: readonly [number, number, number]])[] = size.upright
+        ? [['cornea', 'before', [-13.6, -6.2, 0], [-10.7, -4.4, 0]], ['lens', 'before', [-10.7, -9.7, 0], [-6.7, -3.9, 0]]]
+        : [['cornea', 'left', [-13.6, -8.6, 0], [-10.6, -4.5, 0]], ['lens', 'left', [-9.8, -12.4, 0], [-6.7, -3.9, 0]], ['retina', 'right', [11.6 + long, -11, 0], [8.7 + long, -7.6, 0]], ['nerve', 'right', [18.2 + long, -5.4, -4], [17.4 + long, .5, -3]]]
+      return names.map(([id, side, name, part]) => ({ id, side, ...flat_(...name), to: flat_(...part) }))
     },
     mood: () => ({ gain: 1.15, glow: 0.5 }),
     dispose() { for (const d of disposables) d.dispose() },

@@ -23,6 +23,8 @@ export function useStage(stage: RefObject<HTMLDivElement | null>, control: RefOb
     const wheel = (event: WheelEvent) => { event.preventDefault(); now().zoom(Math.max(-0.12, Math.min(0.12, -event.deltaY * (event.deltaMode === 1 ? 18 : 1) * (event.ctrlKey ? 0.006 : 0.0011)))) }
     const key = (event: KeyboardEvent) => {
       if (!event.key.startsWith('Arrow') || (event.target as Element).closest('input, [role="slider"], [role="dialog"]')) return
+      // Left and right alone lead through the steps; with shift they turn the picture.
+      if (!event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return
       const x = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft'), y = Number(event.key === 'ArrowUp') - Number(event.key === 'ArrowDown'), c = now()
       if (c.set.place === 'retina' && c.set.signal) c.pointer = { x: Math.max(-1, Math.min(1, c.pointer.x + x * 0.08)), y: Math.max(-1, Math.min(1, c.pointer.y + y * 0.08)) }; else c.turn(-x * 0.08, y * 0.08)
     }
