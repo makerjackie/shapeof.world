@@ -11,7 +11,7 @@ import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-mo
 import { RANGE, rightGuess, spread, START, stripe, visibility, wavesApart } from './optics'
 import { Taps } from './sound'
 import { dotsFor, photonsAt, SENT, still, Theatre, type Live, type ModeId, type Spy } from './theatre'
-import { blockWords, spyWords, trials, tuneWords, views, watchAt, watchWords, waysWords } from './words'
+import { blockWords, spyAt, spyWords, trials, tuneWords, views, watchAt, watchWords, waysWords } from './words'
 import './styles/DoubleSlit.css'
 
 const MODES = ['watch', 'block', 'spy', 'ways', 'tune'] as const, OPEN = ['both', 'left', 'right'] as const, SPY = ['off', 'on', 'unread'] as const, KNOBS = ['wavelength', 'gap', 'width'] as const
@@ -50,14 +50,17 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
     return () => { window.removeEventListener('pointerup', wake); window.removeEventListener('keydown', wake); player.dispose(); sound.current = null }
   }, [])
 
-  const told = useRef(0)
+  /** Seconds the dark stripe has been on show before we shut a slit for the visitor; -1 when that is not going to happen. */
+  const told = useRef(0), demo = useRef(-1)
   const tick = useCallback((delta: number) => {
     const l = live.current, t = theatre.current
     if (l.mode === 'watch' && l.playing && !l.still) { l.dots = Math.min(1, l.dots + delta / (5 * l.pace)); if (l.dots >= 1) l.playing = false }
+    // Coming into this view, the visitor sees it done once: first the dark stripe, then one slit shut.
+    if (demo.current >= 0 && l.mode === 'block' && t && t.exposure.landed >= SENT && (demo.current += delta) > 2.6) { demo.current = -1; change({ open: 'left' }) }
     sound.current?.update(delta); told.current += delta
     if (told.current > 0.1) { told.current = 0; if (l.mode === 'watch') show(old => (old.dots === l.dots && old.playing === l.playing ? old : { ...l })); else if (l.mode === 'block' && t) setSeen({ all: t.exposure.landed, dark: t.inDark() }) }
-  }, [])
-  const tap = useCallback((side: 'left' | 'right') => { const shut = side === 'left' ? 'right' : 'left'; change({ open: live.current.open === shut ? 'both' : shut }) }, [change])
+  }, [change])
+  const tap = useCallback((side: 'left' | 'right') => { demo.current = -1; const shut = side === 'left' ? 'right' : 'left'; change({ open: live.current.open === shut ? 'both' : shut }) }, [change])
   const point = useCallback((x: number) => change({ spot: Math.min(13, Math.max(-13, x)) }), [change])
   useEffect(() => {
     let t: Theatre
@@ -68,6 +71,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
 
   const enter = (mode: ModeId) => {
     setSheet(null); setOpening(false); if (mode === live.current.mode) return
+    demo.current = mode === 'block' ? 0 : -1
     const fresh = { mode, hand: still(), playing: false, ...(mode === 'tune' ? {} : START) }
     change(mode === 'watch' ? { ...fresh, dots: calm ? dotsFor(SENT) : 0, playing: !calm, pace: SLOW } : mode === 'block' ? { ...fresh, open: 'both' } : mode === 'spy' ? { ...fresh, spy: 'on', knows: 1 } : mode === 'ways' ? { ...fresh, spot: stripe(START) / 2 } : fresh)
   }
@@ -115,7 +119,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
     const shut = ui.open !== 'both', words = blockWords[shut ? 'shut' : 'both']
     return (
       <>
-        <Tabs label={tx('哪条缝开着')} value={ui.open} onChange={open => change({ open })} tabs={[{ id: 'both', label: tx('两条都开') }, { id: 'right', label: tx('堵左边') }, { id: 'left', label: tx('堵右边') }]} />
+        <Tabs label={tx('哪条缝开着')} value={ui.open} onChange={open => { demo.current = -1; change({ open }) }} tabs={[{ id: 'both', label: tx('两条都开') }, { id: 'right', label: tx('堵左边') }, { id: 'left', label: tx('堵右边') }]} />
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('打到屏上的光子'), count(seen.all), each], [tx('落在黄线中间'), count(seen.dark), each]]} />
         </WorldTitle>
@@ -124,7 +128,7 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
   }
 
   function spyView() {
-    const words = spyWords[ui.spy === 'off' ? 'off' : ui.knows < 0.12 ? 'guess' : ui.spy === 'unread' ? 'unread' : ui.knows > 0.97 ? 'sure' : 'partly'], knows = ui.spy === 'off' ? 0 : ui.knows
+    const words = spyWords[spyAt(ui.spy, ui.knows)], knows = ui.spy === 'off' ? 0 : ui.knows
     return (
       <>
         <Tabs label={tx('探测器')} value={ui.spy} onChange={(spy: Spy) => change({ spy })} tabs={[{ id: 'off', label: tx('不放') }, { id: 'on', label: tx('放探测器') }, { id: 'unread', label: tx('放着，没人看') }]} />
