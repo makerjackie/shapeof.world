@@ -4,6 +4,7 @@ import type { Lab } from './lab'
 import { pct, visible } from './model'
 import { signedGap } from './margin'
 import { outcome } from './signal/intervene'
+import { locateOutline, outline } from './signal/order'
 import { describe } from './signal/words'
 import { numeric } from './wire'
 
@@ -59,6 +60,36 @@ function layerWork(d:DepthLens,en:boolean){
     short:pick('复用 L'+l.index+' 的位置，重算注意力。','Reuse L'+l.index+' picks. Recompute attention.')}
 }
 
+function waypoint(layer:number,name:string,token:number,word:string,en:boolean){
+  const t=(zh:string,eng:string)=>en?eng:zh
+  if(layer===0)return [
+    t('从「'+word+'」到 12 个数','From one token to 12 values'),
+    t('编号 '+token+' 取出一行嵌入，再复制到四路。接下来完整拆开 L2，其他层看关键步骤。40 层都参与计算。',
+      'ID '+token+' selects an embedding for four streams. Follow every step in L2 and key moments elsewhere. All 40 layers run.'),
+    t('ID '+token+' 查一行。40 层均实算。','ID '+token+' · all 40 layers run.')]
+  if(layer===2&&name==='entry')return [
+    t('拆开第 3 层','Inside layer 3'),
+    t('从这一步起连续看完 L2。先把上一层四路状态按比例相加，得到送进注意力的输入。',
+      'Follow L2 from end to end. First, read a weighted sum of the four streams left by L1.'),
+    t('把 L1 交来的四路按比例相加。','Mix the four streams from L1.')]
+  if(layer===19)return [
+    t('编码到这里结束','The encoder ends here'),
+    t('从 L3 继续算到 L19。这里的四路状态交给解码器。下一步用它们产生共享的全局记忆。',
+      'The pass continues through L19. Its four streams enter the decoder, which builds a shared global memory.'),
+    t('L19 把四路状态交给解码器。','L19 hands off four streams.')]
+  if(layer===20)return [
+    t('解码层共用哪份记忆？','What do decoders share?'),
+    t('把编码器末端交来的状态投影成全局 KV。这里每个位置各存一条，后续 19 层都能取用。局部窗口另算。',
+      'Project final encoder states into global KV. Each position gets one entry shared with 19 later layers. Local windows stay separate.'),
+    t('这份全局 KV 留给后面 19 层。','Share these entries with 19 later layers.')]
+  if(layer===39)return [
+    t('最后一层交出什么？','The last layer hands off'),
+    t('从 L24 继续算到 L39。把四路按权重读成 12 个数。下一步先归一化，再给六个候选打分。',
+      'L25 through L39 also ran. Read a weighted sum of the four streams to obtain 12 values. Next, normalize and score six words.'),
+    t('四路读成 12 个数，交给词表头。','From four streams to the vocabulary head.')]
+  return null
+}
+
 export function depthStory(l:Lab,d:DepthLens,w:Words) {
   const {s,input,lang}=l
   const {current:r,layer,initial,winner,changed,cutLayer}=d
@@ -73,8 +104,10 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
     const peek=!r.muted&&!d.other
     const g='G'+(q.link.j+1)
     const tag=expertName(d.projection.id)
-    const question=q.name==='gate'&&peek
-    const effect=cut&&(q.name==='gate'||q.name==='product')
+    const guided=s.tour===3
+    const frame=guided?locateOutline(s.layer,q.index):-1
+    const question=q.name==='gate'&&peek&&!guided
+    const effect=cut&&s.layer===d.cutLayer && d.projection.id===r.muted?.expert&&(q.name==='gate'||q.name==='product')
     const title=effect?change?line('「'+leader+'」反超了「'+originalName+'」','“'+leader+'” takes the lead'):
       line('「'+leader+'」仍排第一','“'+leader+'” still leads'):
       question?line('只关一个数，首选会变吗？','Can one value change the lead?'):info.title
@@ -85,11 +118,13 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
         'Layer '+(s.layer+1)+' · '+(tag==='S'?'shared expert S':'expert '+tag)+'. '+g+' is one SiLU output. Mute it and see if “'+originalName+'” stays on top.'):info.note
     const short=effect?line(focus+' 归零，后续 '+d.changed+' 层换了专家。',focus+' off. '+d.changed+' layers reroute.'):
       question?line('试着关掉 '+tag+' 的 '+g+'。当前首选「'+originalName+'」。','Mute '+tag+' · '+g+'. “'+originalName+'” leads.'):info.short
-    const label='L'+s.layer+' · '+(q.index+1)+' / '+q.order.length
+    const label='L'+s.layer+' · '+(guided?(frame+1)+' / '+outline.length:(q.index+1)+' / '+q.order.length)
+    const guide=guided?waypoint(s.layer,q.name,r.token,phrase,lang==='en'):null
     const link=q.start+' → '+q.end
-    const summary=label+' · '+title+' · '+link
-    return {title,text:note,short,narrow:label,caption:[w.mini,label+' · '+link],
-      summary,cinema:line('40 层微型实算','40-layer miniature')+' · '+label+' · '+title}
+    const heading=guide?.[0]??title
+    const summary=label+' · '+heading+' · '+link
+    return {title:heading,text:guide?.[1]??note,short:guide?.[2]??short,narrow:label,caption:[w.mini,label+' · '+link],
+      summary,cinema:line('40 层微型实算','40-layer miniature')+' · '+label+' · '+heading}
   }
   if(d.graph.comparison){
     const g=d.graph.comparison, label=g.b1.text.trim()||visible(g.b1.text), old=g.a1.text.trim()||visible(g.a1.text)

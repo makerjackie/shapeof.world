@@ -3,7 +3,7 @@ import type { Candidate, Lang, Stage } from './contract'
 import { byteSpan, examples } from './evidence'
 import { vocabulary } from './mini'
 import { networkOps, type NetworkOp } from './mini/network-types'
-import { orderFor } from './signal/order'
+import { locateOutline, orderFor } from './signal/order'
 import { DRAFT, isBlock, stations } from './pathway'
 
 export const WORLD = 'deepseek-v41-flash'
@@ -36,7 +36,7 @@ export type Setup = {
   cursor: number
   layer: number
   depth: 0 | 1 | 2 | 3 | 4 // architecture, overview, one layer, head, signal path
-  tour: 0 | 1 | 2 // a single layer, the entire path or the entire path at higher speed
+  tour: 0 | 1 | 2 | 3 // one layer, full, fast, or a guided selection of live operations
   signal: number // index into this layer’s own operation order
   branchRank: number // 0..5 routed, 6 shared in the narrow 40-layer experiment
   against: number // -2 intact, -1 other sentence, 0..39 layer receiving an intervention
@@ -197,6 +197,7 @@ export function publish(s: Setup, lang: Lang, local: boolean): ShareState {
         const detail=[s.branchRank,s.against,s.dropRank,s.outputRow,s.channel].join('.')
         if(detail!=='0.-2.0.-1.0')data.d=detail
         if(s.against>=0 && s.ablate>=0)data.ab=s.ablate
+        if(s.depth===3 && s.tour===3)data.guided=true
         if(s.depth===3 && s.margin && s.against!==-2)data.gap=true
         if(s.depth===4)data.z=[s.signal,s.node,s.edge,s.keyRow].join('.')+(s.tour?'.'+s.tour:'')
       }
@@ -236,7 +237,7 @@ export function restore(params: Record<string, string>, lang: Lang): Setup {
   const cursor = (at === 'neurons' ? readPattern(params, 'n', /^(-?\d{1,5}\.){6}\d{1,3}$/, '') : '').split('.').map(Number)
   const depth = at==='machine' ? int('depth',0,0,4) as Setup['depth'] : 0
   const layer = at==='engram' ? Number(readOption(params,'layer',['1','14'],'1')) : int('layer',20,0,39)
-  const [position,pin,wire,bank,speed] = (depth===4?readPattern(params,'z',/^\d{1,2}(\.-?\d{1,4}){3}(\.[12])?$/,'0.-1.-1.-1'):'0.-1.-1.-1')
+  const [position,pin,wire,bank,speed] = (depth===4?readPattern(params,'z',/^\d{1,2}(\.-?\d{1,4}){3}(\.[123])?$/,'0.-1.-1.-1'):'0.-1.-1.-1')
     .split('.').map(Number)
   const signal = depth===4 ? Math.min(position,orderFor(layer).length-1) : 0
   const [node,edge,channel,tiny,keyRow,globalKey,gain]=cursor.length===7?cursor:[pin,wire,0,-1,bank,-1,100]
@@ -250,7 +251,7 @@ export function restore(params: Record<string, string>, lang: Lang): Setup {
     edge>=-1 && edge<78 && gain>=0 && gain<=200
   return {
     margin:depth===3 && against!==-2 && readBoolean(params,'gap',false),
-    depth,tour:speed===1||speed===2?speed:0,signal,branchRank,against,dropRank,outputRow,
+    depth,tour:speed===1||speed===2?speed:(speed===3&&locateOutline(layer,signal)>=0)||(depth===3&&readBoolean(params,'guided',false))?3:0,signal,branchRank,against,dropRank,outputRow,
     point: at === 'flow' ? int('f',0,0,12) : 0,
     unit, part: Math.min(unit===-1?8:stations(unit).length-1,part), op,
     node: node>=0 && node<6000 && node%1000<13 ? node : -1, edge: edge>=0 && edge<512 ? edge : -1,

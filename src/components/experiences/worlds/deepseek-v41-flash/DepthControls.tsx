@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUUpLeft, ArrowBendDownRight, CaretRight, Graph, Shuffle } from '@phosphor-icons/react'
+import { ArrowLeft, Play, ArrowUUpLeft, ArrowBendDownRight, CaretRight, Graph, Shuffle } from '@phosphor-icons/react'
 import { Tabs, Transport } from '~/components/experiences/world-kit'
 import { SignalEntry, SignalControls } from './signal/SignalControls'
 import { GapEntry, GapControls } from './MarginPanel'
@@ -122,6 +122,10 @@ export function DepthControls({ui,d}:Detail) {
       <button type="button" className="ds-quiet ds-end-depth" onClick={()=>go('machine',{unit:-1,shown:true})}>
         <ArrowLeft/>{line('公开结构','Model')}
       </button>
+      {view===1&&<button type="button" className="ds-inline ds-launch-guide" onClick={ui.guide}
+        aria-label={line('播放精简导览，跟一个词到最终读出','Play the guided path from one token to the readout')}>
+        <Play weight="fill"/>{line('导览','Tour')}
+      </button>}
       <Tabs label={line('画面','Diagram')} value={String(view)} tabs={[
         {id:'1',label:line('全网','All')},{id:'2',label:line('层内','Layer')},{id:'3',label:line('读出','Head')},
       ]} onChange={next=>set({depth:Number(next) as 1|2|3,margin:false,shown:true})}/>

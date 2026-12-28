@@ -1,7 +1,7 @@
 import type { Step } from '~/components/experiences/world-kit'
 import type { Chapter } from '../model'
 import type { Session } from '../session'
-import { orderFor, selectStep } from './order'
+import { locateOutline, outline, visitOutline, orderFor, selectStep } from './order'
 import { names } from './words'
 
 /** The visitor has opted into this smaller network. Keep the usual controls
@@ -17,6 +17,16 @@ export function detailSteps(ui:Session,primary:Step<Chapter>[]) {
     id:ids[key],title,chapter:'store',seconds:5,
     enter:()=>set({depth:key as 1|2|3,shown:true,focus:false}),
   })
+  if(s.tour===3 && s.depth>=3){
+    const key=locateOutline(s.layer,s.signal)
+    const path:Step<Chapter>[]=outline.map(({layer,name},i)=>({
+      id:'waypoint'+i,title:'L'+layer+' · '+line(...names[name]),chapter:'store',seconds:5,
+      enter:()=>set({...visitOutline(i),focus:false}),
+    }))
+    return {now:s.depth===3?ids[3]:'waypoint'+key,steps:[...primary.slice(0,here),
+      step(1,line('40 层实算','Run 40 layers')),...path,
+      step(3,line('读出六个分数','Read six scores')),...primary.slice(here)]}
+  }
   // Keep only this layer's operations in the site menu. In full-playback
   // mode one neighbour at each end takes Next / Previous across the seam.
   const around=(id:number):Step<Chapter>[]=>{

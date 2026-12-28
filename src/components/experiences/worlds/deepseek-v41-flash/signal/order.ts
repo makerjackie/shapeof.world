@@ -30,3 +30,20 @@ export function visitStep(i:number){
   const {layer,signal}=addresses[Math.max(0,Math.min(Math.round(i),tourLength-1))]
   return {depth:4 as const,layer,...selectStep(signal)}
 }
+
+// An opt-in reading path through one complete Full layer plus the first
+// example of each shared-memory handoff. Every stop is also an address
+// on the complete path. Skipped frames do not skip forward computation.
+export const outline=addresses.filter(({layer,name})=>layer===2||
+  (layer===0&&name==='entry') || (layer===1&&name==='memory') ||
+  (layer===3&&name==='index') || (layer===19&&name==='send') ||
+  (layer===20&&name==='global') || (layer===24&&name==='index') ||
+  (layer===39&&name==='send'))
+export const locateOutline=(layer:number,signal:number)=>
+  outline.findIndex(v=>v.layer===layer && v.signal===signal)
+export function visitOutline(i:number){
+  const {layer,signal,name}=outline[Math.max(0,Math.min(Math.round(i),outline.length-1))]
+  return {depth:4 as const,tour:3 as const,layer,...selectStep(signal),
+    // Q7 is the first coordinate that actually rotates in this experiment.
+    ...(name==='phase'?{node:1006,channel:6}:{})}
+}

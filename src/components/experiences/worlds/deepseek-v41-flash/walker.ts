@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { locateStep, orderFor, selectStep, tourLength, visitStep } from './signal/order'
+import { locateOutline, outline, visitOutline, locateStep, orderFor, selectStep, tourLength, visitStep } from './signal/order'
 import { networkOps, type NetworkOp } from './mini/network-types'
 import type { Setup } from './model'
 import { DRAW, ENTRY, machineIndex, nextUnit, stations, unitAt } from './pathway'
@@ -16,6 +16,10 @@ export function walk(s:Setup, restart=false):Setup | null {
   switch(s.at) {
     case 'machine':
       if(s.depth===4){
+        if(s.tour===3){
+          const frame=restart?0:locateOutline(s.layer,s.signal)+1
+          return frame<outline.length?{...next,...visitOutline(frame)}:{...next,depth:3,outputRow:-1}
+        }
         if(s.tour){
           const address=restart?0:locateStep(s.layer,s.signal)+1
           return address<tourLength ? {...next,...visitStep(address)}:{...next,depth:3}
@@ -49,7 +53,7 @@ export function useWalk(s:Setup, running:boolean, advance:(state:Setup|null)=>vo
     if (!running) return
     const unit = machineIndex(s)
     const hold = s.at==='machine' && s.depth ?
-      s.depth===4?(s.tour===2?540:3050):s.depth===3?1750:[0,1,2,8,14,19,20,24,28,32,36,39,s.against].includes(s.layer)?1160:445
+      s.depth===4?(s.tour===2?540:s.tour===3?4550:3050):s.depth===3?1750:[0,1,2,8,14,19,20,24,28,32,36,39,s.against].includes(s.layer)?1160:445
       : s.at==='neurons' || s.at==='board' ? 2550 : s.at==='flow' ? 1830 :
       [0,1,2,4,5,11,17,23,27,31,35,39,42,43,44].includes(unit) ? 1500 : 440
     let timer = 0

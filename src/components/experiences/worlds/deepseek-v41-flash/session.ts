@@ -10,7 +10,7 @@ import { localPicture, type Picture } from './picture'
 import { useSonifier, type Cue } from './sound'
 import { story } from './story'
 import { machineIndex, unitAt } from './pathway'
-import { signalOrder, zoomTo } from './signal/order'
+import { locateOutline, signalOrder, visitOutline, zoomTo } from './signal/order'
 import { operatorAt, useWalk, walk } from './walker'
 import type { OperatorId } from './evidence/operators'
 
@@ -104,6 +104,7 @@ export function useSession(lang: Lang) {
   })
 
   const change = (next: Setup, cue: Cue = 'pick', value = .5, key = '', chapter = false) => {
+    if(next.tour===3 && (next.depth<3 || next.depth===4&&locateOutline(next.layer,next.signal)<0))next={...next,tour:0}
     if(next.margin && (next.depth!==3 || next.against===-2)) next={...next,margin:false}
     // A manual choice belongs to one specific query position.
     if (next.at==='neurons' && next.pick!==s.pick && next.choice>=0)
@@ -193,6 +194,12 @@ export function useSession(lang: Lang) {
     }
   }
   useEffect(() => () => { request.current++ }, [])
+  const guide = () => {
+    // Starting the tour is an explicit play gesture. A user can stop at
+    // any time and a refresh only restores the position, never playback.
+    change({...s,...visitOutline(0),focus:false,outputRow:-1},'gather',.42,'walk')
+    run(true)
+  }
   const play = () => {
     if (running) {
       paused.current=s
@@ -304,7 +311,7 @@ export function useSession(lang: Lang) {
   const close = useCallback(() => inspect(false), [])
   const open = () => { run(false); setTopic(undefined); inspect(true); cues.play('pick', .35) }
   const explain = (operator:OperatorId) => { run(false); setTopic(operator); inspect(true); cues.play('pick',.6) }
-  return { lab, beginGesture, play, running, stop, topic, explain, setTopic, w, copy, set, alter, go, show, onPick, commit, draw, load, status, details, open, close,
+  return { lab, beginGesture, guide, play, running, stop, topic, explain, setTopic, w, copy, set, alter, go, show, onPick, commit, draw, load, status, details, open, close,
     backToSignal:s.at==='board'&&history.current[history.current.length-1]?.depth===4,
     captureRef: lab.local ? undefined : captureRef, undo, canUndo: history.current.length > 0, restart, toggle, muted, reduced, reset }
 }

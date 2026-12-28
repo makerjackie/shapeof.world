@@ -9,7 +9,7 @@ import { numeric } from '../wire'
 import { LivePlot } from './LivePlot'
 import { Ripple, SwitchUnit } from './Unit'
 import { names, describe } from './words'
-import { locateStep, selectStep, tourLength, visitStep, zoomTo } from './order'
+import { locateOutline, outline, visitOutline, locateStep, selectStep, tourLength, visitStep, zoomTo } from './order'
 import type { Circuit } from './path'
 import '../styles/signal.css'
 
@@ -38,13 +38,17 @@ export function liveDimension(q:Circuit,k:number){
 export function SignalControls({ui,d,q}:SignalProps) {
   const {copy:{line},open,lab:{s},set,running,play}=ui
   const {order,index,name}=q
+  const guide=s.tour===3
+  const stop=guide?locateOutline(s.layer,index):-1
+  const following=guide?outline[stop+1]:undefined
   const next=order[index+1]
   const jump=()=> {
-    if(next)set(selectStep(index+1))
+    if(guide)set(following?visitOutline(stop+1):{depth:3,shown:true})
+    else if(next)set(selectStep(index+1))
     else if(s.layer<39)set({...zoomTo(s.layer+1),layer:s.layer+1})
     else set({depth:3,node:-1,edge:-1,shown:true})
   }
-  const nextLabel=next?line(...names[next]):s.layer<39?'L'+(s.layer+1):line('读出','Head')
+  const nextLabel=guide?following?(following.layer===s.layer?line(...names[following.name]):'L'+following.layer):line('读出','Head'):next?line(...names[next]):s.layer<39?'L'+(s.layer+1):line('读出','Head')
   const row=q.axis==='row' && q.size>1
   const expert=name==='router'?q.net.columns[2].labels![s.branchRank]:expertName(d.projection.id)
   const {ids}=describe(d,s,q)
@@ -56,8 +60,8 @@ export function SignalControls({ui,d,q}:SignalProps) {
     ui.explain(id)
   }
   const tour=s.tour
-  const address=tour?locateStep(s.layer,index):index
-  const end=(tour?tourLength:order.length)-1
+  const address=guide?stop:tour?locateStep(s.layer,index):index
+  const end=(guide?outline.length:tour?tourLength:order.length)-1
   const keys=name==='index'?line('索引位置','Indexed key'):line('读取位置','Read row')
   return <>
     <div className="ds-runline ds-signal-nav" data-signal={name}>
@@ -73,9 +77,13 @@ export function SignalControls({ui,d,q}:SignalProps) {
     </div>
     <div className="ds-signal-track">
       <label className="ds-walk-mode">
-        {tour?tour===2?line('快放','Fast'):line('全程','Full'):line('单层','Layer')}<CaretDown/>
+        {guide?line('导览','Tour'):tour?tour===2?line('快放','Fast'):line('全程','Full'):line('单层','Layer')}<CaretDown/>
         <select aria-label={line('播放范围和速度','Playback range and speed')} value={tour}
-          onChange={e=>set({tour:Number(e.currentTarget.value) as 0|1|2,shown:true})}>
+          onChange={e=>{
+            const mode=Number(e.currentTarget.value) as 0|1|2|3
+            set(mode===3?visitOutline(0):{tour:mode,shown:true})
+          }}>
+          <option value={3}>{line('精简导览 · ','Guided tour · ')+outline.length+line(' 步',' steps')}</option>
           <option value={0}>{line('本层 · ','This layer · ')+order.length+line(' 步',' steps')}</option>
           <option value={1}>{line('全程 · ','All layers · ')+tourLength+line(' 步',' steps')}</option>
           <option value={2}>{line('全程快放 · ','All layers, fast · ')+tourLength+line(' 步',' steps')}</option>
@@ -85,7 +93,7 @@ export function SignalControls({ui,d,q}:SignalProps) {
         value={address} max={end} step={1} playing={running} onPlay={play}
         playLabel={running?line('暂停','Pause'):tour?line('从这里播到读出','Continue to readout'):line('从本层输入开始播放','Play from the layer input')}
         readout={address+1+' / '+(end+1)}
-        onChange={n=>set(tour?visitStep(n):selectStep(n),'signal-step',n/end)}/>
+        onChange={n=>set(guide?visitOutline(n):tour?visitStep(n):selectStep(n),'signal-step',n/end)}/>
     </div>
     <div className="ds-signal-axis">
       {name==='phase'?<Range name={line('查询分量','Query axis')} min={1} max={12}
@@ -99,7 +107,7 @@ export function SignalControls({ui,d,q}:SignalProps) {
           <Range name={line('分量','Coordinate')} min={1} max={12} value={dim+1} show={String(dim+1)}
             set={n=>set({channel:n-1,node:-1,edge:-1},'signal-coordinate',n/12)}/>}
     </div>
-    {curved&&d.current.muted?.channel!==undefined?<Ripple ui={ui} d={d}/>:<button type="button" className="ds-assembly ds-signal-term" onClick={open} data-link={q.focus.edge}>
+    {curved&&d.current.muted?.channel!==undefined&&s.layer===d.cutLayer&&d.projection.id===d.current.muted.expert?<Ripple ui={ui} d={d}/>:<button type="button" className="ds-assembly ds-signal-term" onClick={open} data-link={q.focus.edge}>
       <span>{q.start} → {q.end}</span><Datum q={q}/><CaretRight/>
     </button>}
     <div className="ds-runline ds-signal-more">
@@ -114,7 +122,7 @@ export function SignalControls({ui,d,q}:SignalProps) {
       {curved&&<SwitchUnit ui={ui} d={d} dim={dim}/>}
     </div>
     <div className="ds-inline-visual"><LivePlot ui={ui} d={d} q={q}/></div>
-    <p className="ds-support">{tour?line('全程可以跨层拖动。并行支路依次展示，播放速度不反映运行耗时。','Scrub across all layers. Parallel branches are shown in sequence. Playback speed is independent of runtime.'):line('球是数值。点球看输入，点线看它贡献多少。点算式核对完整一行。',
+    <p className="ds-support">{guide?line('完整展开 L2，其余层选取关键步骤。全部 40 层都在计算。','See every step of L2 plus selected operations elsewhere. All 40 layers run.'):tour?line('全程可以跨层拖动。并行支路依次展示，播放速度不反映运行耗时。','Scrub across all layers. Parallel branches are shown in sequence. Playback speed is independent of runtime.'):line('球是数值。点球看输入，点线看它贡献多少。点算式核对完整一行。',
       'Each sphere stores a value. Select a sphere for its inputs or a wire for its contribution. Open the expression to see the complete row.')}</p>
   </>
 }

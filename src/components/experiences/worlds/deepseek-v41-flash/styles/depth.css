@@ -266,3 +266,14 @@
   .wk .ds41 .ds-ranks button,.wk .ds41 .ds-rank-cost { font-size:12px; }
   .wk .ds41 .ds-ranks button span { font-size:11px; }
 }
+
+.wk .ds41 .ds-depth-views .ds-launch-guide { gap:5px; min-height:32px; }
+.wk .ds41 .ds-depth-views .ds-launch-guide svg { width:14px; height:14px; }
+@container (max-width:740px) or (max-height:500px) {
+  .wk .ds41 .ds-depth-views:has(.ds-launch-guide) { gap:4px; }
+  .wk .ds41 .ds-depth-views .ds-launch-guide { font-size:12px; gap:2px; padding-inline:1px; }
+}
+@container (max-width:360px) or (max-height:416px) {
+  .wk .ds41 .ds-depth-views:has(.ds-launch-guide) .wk-tabs button { min-width:30px; padding-inline:6px; font-size:12px; }
+  .wk .ds41 .ds-depth-views .ds-launch-guide svg { width:12px; }
+}
