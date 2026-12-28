@@ -20,7 +20,8 @@ import { GRAM, HEAPS, MEASURED, ORE, oreKg, rockAll } from './numbers'
 import { usePhoneSound } from './sound'
 import { Theatre, type Loading } from './theatre'
 import { useDemo } from './useDemo'
-import { drives, leftOut, oreDetails, parts, pulls, rockWords, stuff, weighWords, type PartId } from './words'
+import { smelted } from './specimen'
+import { drives, leftOut, oreDetails, parts, pulls, rockWords, specimenWords, stuff, weighWords, type PartId } from './words'
 import './styles/PhoneElements.css'
 
 const FILES = { phone, paint, rocks, skin, one, row, heaps, table }
@@ -123,6 +124,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const heap = HEAPS[heapAt(ui.walk) - 1], ore = ui.ore - 1
   const oreName = (i: number) => i < 0 ? tx('全部') : i < ORE.length ? tx(stuff[ORE[i]].name) : tx('其他金属')
   const value = reclaim(ui.phones)
+  const stone = ui.part === 'back' && smelted(ui.drive) < .5
   const drive = ui.part && drives[ui.part], pull = pulls[ui.pull]
   const optics = focusAt(ui.drive, ui.af === 'out', ui.seat)
   const outcome = !optics.needed ? tx('远处仍清晰') : ui.seat < 1 ? tx('正在对焦') : optics.mismatch ? tx('近处拍不清') : tx('对上焦了')
@@ -254,6 +256,9 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
           onPointerEnter={() => focus(id)} onPointerLeave={() => focus(null)} onClick={() => visit({ kind: 'detail', id })}>
           <b>{parts[id].symbol}</b><span>{tx(pins[id])}</span>
         </button></>))}
+      {ready && ui.part && ui.part !== 'glass' && !ui.af && mark('specimen', <b className="pe-value pe-specimen">
+        <span>{stone ? tx(specimenWords.stone) : <><em>{parts[ui.part].symbol}</em>{tx(parts[ui.part].name)}</>}</span>
+        <small>{tx(stone ? specimenWords.ore : specimenWords.metal)}</small></b>)}
       {ready && ui.mode === 'pull' && mark('lump', <b className="pe-value">{ui.pull === 'nd' ? tx('整机稀土') : pull.symbol + ' · ' + tx(pull.name)}</b>)}
       {ready && ui.mode === 'weigh' && !heap && HEAPS.map((h, i) => mark('heap-' + h.id,
         <><i /><button type="button" className="pe-value" onClick={() => visit({ kind: 'weight', index: i + 1 })}>{tx(stuff[h.id].name)}</button></>))}

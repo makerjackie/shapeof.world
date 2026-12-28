@@ -196,8 +196,7 @@ export function settleFocus(l: Live, dt: number) {
 export function duration(s: Stop): number {
   if (s.kind === 'layers' || s.kind === 'seal') return 3.8
   if (s.kind === 'detail') {
-    if (s.id === 'back' || s.id === 'glass') return 0
-    return s.id === 'battery' ? 6 : s.id === 'touch' ? 3 : 3.8
+    return s.id === 'battery' ? 6 : s.id === 'back' ? 5.4 : s.id === 'glass' ? 4.6 : s.id === 'touch' ? 4 : 3.8
   }
   if (s.kind === 'remove') return s.id === 'sn' ? 3.7 : s.id === 'k' ? 2.8 : 2
   if (s.kind === 'quarry') return s.id === 'sort' ? 20 : s.id === 'old' ? 6 : 0

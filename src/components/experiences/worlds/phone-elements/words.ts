@@ -106,17 +106,19 @@ export const parts: Record<PartId, Part> = {
 }
 
 type Drive = { label: string; start: string; end: string; note: string }
-export const drives: Partial<Record<PartId, Drive>> = {
-  touch: { label: '触摸轨迹', start: '起点', end: '终点', note: '电极网格为示意' },
+export const drives: Record<PartId, Drive> = {
+  glass: { label: '换进钾离子', start: '钠离子', end: '钾离子', note: '紫色是钾离子，比黄色的钠离子大一圈' },
+  touch: { label: '触摸轨迹', start: '起点', end: '终点', note: '横竖两串电极亮起，交点就是手指。电极为示意' },
   screen: { label: '放大像素', start: '全屏', end: '子像素', note: '子像素排列和尺寸为示意' },
-  frame: { label: '松开螺丝', start: '锁紧', end: '取出', note: '螺丝行程已放大' },
-  board: { label: '抬起屏蔽罩', start: '盖上', end: '揭开', note: '镀金层位于触点表面' },
+  frame: { label: '松开螺丝', start: '锁紧', end: '取出', note: '螺丝行程已放大，铝块不按比例' },
+  board: { label: '抬起屏蔽罩', start: '盖上', end: '揭开', note: '镀金层位于触点表面，金块不按比例' },
   chip: { label: '抬起芯片', start: '贴合', end: '分离', note: '焊点和间隙已放大' },
   camera: { label: '调整焦点', start: '远处', end: '近处', note: '镜片行程已放大' },
   battery: { label: '电池内的电荷流动', start: '放电', end: '充电', note: '蓝色为锂离子，金色为电子' },
   coil: { label: '对齐线圈', start: '偏开', end: '对齐', note: '磁场变化已放慢' },
   motor: { label: '振动强度', start: '停止', end: '强', note: '振动放慢演示，行程已放大' },
   speaker: { label: '振膜振幅', start: '静音', end: '响亮', note: '振膜运动已放慢和放大' },
+  back: { label: '从孔雀石到铜', start: '花纹', end: '铜', note: '孔雀石能炼出铜。标本不按比例' },
 }
 
 export const stuff: Record<Stuff, { name: string; text: string }> = {
@@ -125,6 +127,8 @@ export const stuff: Record<Stuff, { name: string; text: string }> = {
   rare: { name: '稀土', text: '这是整机的稀土总量，约 96% 在磁铁里。估算 40.7 公斤岩石时没有计入稀土。' },
   silver: { name: '银', text: '到这里，一样东西就只有一小粒了。' }, gallium: { name: '镓', text: '金属镓在约 30 ℃ 就会熔化。这里的镓用于化合物半导体。' }, germanium: { name: '锗', text: '一种可以调节导电性能的半导体材料。' }, indium: { name: '铟', text: '整块屏幕认手指，靠的就是这么一点。' }, tantalum: { name: '钽', text: '钽电容能在小体积里存储电荷。' }, palladium: { name: '钯', text: '不到 1 毫克。' }, gold: { name: '金', text: '金珠直径约 0.85 毫米。旁边的芝麻约长 3.1 毫米，米粒约长 6.5 毫米。' },
 }
+/** What stands next to the lump once it is out. */
+export const specimenWords = { metal: '单质的样子', stone: '孔雀石', ore: '含铜的矿石' } as const
 export const weighWords = { all: { title: '一部手机，摊开是这些', text: '按密度换算每堆的体积。大堆每粒约 0.1 克，微量材料各缩成一粒。拖动滑杆，看看最后那粒金。' } } as const
 
 export const rockIds = ['one', 'sort', 'old'] as const
@@ -142,7 +146,7 @@ export const leftOut: readonly Words[] = [
   { title: '330 公斤和 19 公斤', text: '两种算法。330 公斤只是金矿石，1 克金要这么多。算上剥掉的废石，1 克金要动大约 3 吨石头，一部手机里的 6.3 毫克，就是 19 公斤。' },
   { title: '旧手机真能变成金吗', text: '它们也能回到生产线上。这里按每部 6.3 毫克金计算，比较材料的含金量。实际能回收多少，还要看收集率和工艺。' },
   { title: '少一种元素，哪一处先失效', text: '这些是假设实验。我们让一种材料失去原本的作用，暂不计其他连锁反应。有些厂商会改用其他材料，例如无钴电池。' },
-  { title: '画出来的部分', text: '整机按常见结构建模。相机用焦距 4 毫米的薄透镜示意，失去磁力时镜片停在远焦位。拆开距离、镜片和马达行程已放大。电池剖面、芯片焊点、磁场和声波为示意。22 堆材料按密度换算体积，未列出电解液、胶等。' },
+  { title: '画出来的部分', text: '整机按常见结构建模。相机用焦距 4 毫米的薄透镜示意，失去磁力时镜片停在远焦位。拆开距离、镜片和马达行程已放大。电池剖面、芯片焊点、磁场和声波为示意。飞出来的元素标本是单质的样子，大小不按比例。22 堆材料按密度换算体积，未列出电解液、胶等。' },
 ]
 
 /** Same order as ORE with the combined remainder at the end. */

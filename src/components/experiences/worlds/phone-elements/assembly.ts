@@ -1,11 +1,12 @@
 /** Each original component remains a real, pickable mesh. Exploded views move
  * that same mesh around its own centre. Distances are in centimetres. */
 import * as T from 'three'
-import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, OPTICS_GAP, screws, speaker, visibleOptic, type Diagram, type V3 } from './circuits'
+import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, OPTICS_GAP, screws, speaker, strengthen, tremor, visibleOptic, type Diagram, type V3 } from './circuits'
 import type { Room } from './frame'
 import { ease, mix, type Live, type OpticPart } from './model'
 import { PARTS, type PartName, type Phone } from './phone'
 import type { Screen } from './screen'
+import { Specimens } from './specimen'
 import type { Facing } from './studio'
 import type { PartId } from './words'
 
@@ -50,7 +51,7 @@ export const about = (part: PartId, name: PartName) => partOf(name) === part
 
 type Shot = { keep: PartName[]; pivot: V3; yaw: number; pitch: number; roll?: number; diagram?: () => Diagram }
 const shots: Record<PartId, Shot> = {
-  glass: { keep: ['glass', 'border', 'touch', 'screen', 'oled'], pivot: [0, 0, 1.6], yaw: .76, pitch: .14 },
+  glass: { keep: ['glass', 'border', 'touch', 'screen', 'oled'], pivot: [0, 0, 3.1], yaw: .76, pitch: .14, diagram: strengthen },
   touch: { keep: ['touch', 'screen', 'oled'], pivot: [0, 0, .4], yaw: .16, pitch: .04 },
   screen: { keep: ['screen', 'oled'], pivot: [0, 0, .22], yaw: -.32, pitch: .14 },
   frame: { keep: ['frame', 'screws'], pivot: [0, 0, .5], yaw: -.73, pitch: -.38, roll: -.17, diagram: screws },
@@ -59,7 +60,7 @@ const shots: Record<PartId, Shot> = {
   camera: { keep: ['camera', 'lens'], pivot: [0, 5.54, -1.05], yaw: Math.PI - .78, pitch: -.31, roll: -.052, diagram: cameraOptics },
   battery: { keep: ['battery'], pivot: [0, -.72, .67], yaw: -.22, pitch: -.19, roll: .035, diagram: battery },
   coil: { keep: ['coil'], pivot: [.71, -.7, -1.4], yaw: Math.PI - .93, pitch: .12, roll: .18, diagram: chargingCoils },
-  motor: { keep: ['motor', 'mass', 'motorlid'], pivot: [2.22, -5.75, .38], yaw: -.46, pitch: -.79, roll: -.14 },
+  motor: { keep: ['motor', 'mass', 'motorlid'], pivot: [2.22, -5.75, .38], yaw: -.46, pitch: -.79, roll: -.14, diagram: tremor },
   speaker: { keep: ['speaker', 'speakercone'], pivot: [-2.05, -5.72, .36], yaw: .53, pitch: -.77, roll: -.18, diagram: speaker },
   back: { keep: ['back', 'camera', 'lens'], pivot: [0, 0, -.4], yaw: Math.PI + .58, pitch: .14, roll: .08 },
 }
@@ -74,12 +75,18 @@ export class Assembly {
   readonly extra = new T.Box3()
   readonly facing: Facing = { yaw: 0, pitch: 0, roll: 0, centre: new T.Vector3(), fill: .91 }
   readonly meshes: T.Mesh[]
+  readonly specimens: Specimens
+  private finger = { x: 0, y: 0, age: 9 }
   private diagrams = new Map<PartId, Diagram>()
   private lastTouch = -1
   private previous: PartId | null = null
-  constructor(private phone: Phone, private screen: Screen) {
+  constructor(private phone: Phone, private screen: Screen, lit: boolean) {
+    this.specimens = new Specimens(lit)
+    phone.group.add(this.specimens.group)
     this.meshes = PARTS.map(id => phone.parts[id].mesh)
   }
+  /** A visitor's own finger takes over from the demonstration. */
+  touch(u: number, v: number) { this.finger = { x: u, y: v, age: 0 } }
   get opticAnchors() { return this.diagrams.get('camera')?.anchors }
   /** Only a visible, named surface is a target. A ray behind the camera
    * plate should not pick a hidden magnet on its far side. */
@@ -115,6 +122,7 @@ export class Assembly {
       case 'glass':
         p.glass.mesh.position.z = p.border.mesh.position.z = 5.3
         p.touch.mesh.position.z = .68
+        this.facing.yaw = mix(.76, .46, ease(0, .3, drive))
         break
       case 'screen':
         u.uLoupe.value = .18 + .82 * drive
@@ -124,7 +132,11 @@ export class Assembly {
         const film = p.touch.mesh.material as T.ShaderMaterial
         film.uniforms.uOn.value = 1.65
         film.uniforms.uTime.value = t
-        u.uDim.value = .44
+        u.uDim.value = .34
+        this.finger.age += dt
+        const own = this.finger.age < 1.6, [fu, fv] = own ? [this.finger.x, this.finger.y] : spot(drive)
+        film.uniforms.uAt.value.set((fu - .5) * 6.7, (fv - .5) * 14.5)
+        film.uniforms.uHit.value = own ? 1 : ease(.01, .08, drive)
         if (Math.abs(this.lastTouch - drive) > .004) {
           this.lastTouch = drive
           this.screen.touch(...spot(drive))
@@ -133,6 +145,7 @@ export class Assembly {
       }
       case 'frame':
         p.screws.mesh.position.z = .26 + 3.3 * drive
+        this.phone.coats.get('frame')!.marks.uLit.value = .8 * Math.sin(Math.PI * drive)
         break
       case 'camera':
         p.lens.mesh.position.z = -.44 - lensTravel(drive, l.af === 'out', l.seat) - OPTICS_GAP
@@ -152,7 +165,7 @@ export class Assembly {
         p.motorlid.mesh.position.z = 1.13
         p.motorlid.mesh.position.y = .36
         p.mass.mesh.position.z = .37
-        this.phone.coats.get('mass')!.marks.uSpring.value = (still ? 1 : buzz(t)) * .137 * drive
+        this.phone.coats.get('mass')!.marks.uSpring.value = (still ? 1 : buzz(t)) * .2 * drive
         break
       case 'speaker': {
         const wave = still ? 1 : tone(t)
@@ -163,6 +176,8 @@ export class Assembly {
         if (tall) this.facing.roll = 1.1
         break
     }
+    if (l.af) this.specimens.hide()
+    else this.specimens.update(id, drive, this.facing, tall, t, still, this.extra)
   }
   update(l: Live, apart: number, book: number, t: number, dt: number, room: Room, hot: PartId | null) {
     const { tall, low, full: clean } = room
@@ -172,7 +187,9 @@ export class Assembly {
       const old = this.previous && this.diagrams.get(this.previous)
       if (old) old.group.visible = false
       this.lastTouch = -1
+      this.finger.age = 9
       screen.clearTouches()
+      this.specimens.hide()
       this.previous = inspect
     }
     this.extra.makeEmpty()
@@ -213,6 +230,7 @@ export class Assembly {
     }
     const film = phone.parts.touch.mesh.material as T.ShaderMaterial
     film.uniforms.uOn.value = .14 + .95 * apart
+    film.uniforms.uHit.value = 0
     if (inspect) this.detail(inspect, l, t, dt, tall)
     else if (l.mode === 'pull') {
       this.pose([0, 0, 0], book ? -.078 : .22, -.04, 0, .91)
@@ -225,5 +243,5 @@ export class Assembly {
         clean ? .94 : l.opening ? .928 : low ? .91 : .875)
     }
   }
-  dispose() { this.diagrams.forEach(d => disposeDiagram(d.group)); this.diagrams.clear() }
+  dispose() { this.specimens.dispose(); this.diagrams.forEach(d => disposeDiagram(d.group)); this.diagrams.clear() }
 }
