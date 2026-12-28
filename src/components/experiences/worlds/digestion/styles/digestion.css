@@ -13,6 +13,7 @@
 .wk .digestion-title h1 { font-size: clamp(37px,4.87cqw,99px); line-height: 1.21; white-space: nowrap; }
 .wk .digestion-title:is(.wk-title) { max-width: min(32cqw,405px); }
 .wk .digestion-title.is-opening { max-width: 43cqw; }
+.wk .digestion-title.is-opening > p:not(.wk-kicker) { max-width: 28em; }
 .wk .digestion-title .wk-kicker { line-height: 1.45; }
 .digestion-title .wk-actions { gap: 12px; }
 .digestion-title .wk-tabs {

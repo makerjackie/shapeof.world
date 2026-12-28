@@ -7,7 +7,7 @@ export const traceTranslator = (locale: 'zh' | 'en', translate: (key: string) =>
   (word: TraceText | string) => typeof word === 'string' ? translate(word) : word[locale]
 
 export const traceCopy = {
-  goal: label('点面条上的金点，标出这颗碳第一次变成二氧化碳的时刻。', 'Tap the gold dot on a noodle. Mark when that carbon first becomes CO₂.'),
+  goal: label('挑一样，跟着它往下走。面条上的金点是一颗碳，点它，能一直追到你呼出的那口气。', 'Pick a food and follow it down. The gold dot is one carbon atom. Tap it to follow it all the way to your breath.'),
   textGoal: label('跟住面条中的一颗碳，标出它第一次变成 CO₂ 的时刻。', 'Follow one carbon in the noodles. Mark when it first becomes CO₂.'),
   textGuide: label('逐段读线索 · 标出第一次形成 CO₂ 的时刻', 'Read the clues and mark the first CO₂'),
   tag: label('追这颗碳', 'Track this carbon'),

@@ -205,11 +205,15 @@ function folds(root: T.Group, detail: T.DataTexture) {
     c.setRGB(r,r*.8,r*.75)
     p.y -= base
   })
+  // One normal for the whole pole, or every fingertip ends in a point.
+  const facing = copies.getAttribute('normal')
+  for (let i = 0; i <= 32; i++) facing.setXYZ(38*33+i,0,1,0)
   // Clusters of neighbouring absorptive cells, with gently undulating edges.
   // Fine creases run across the finger, as they do on a living villus.
   const dim = 192, cells = new Uint8Array(dim*dim*4)
   const jitter = random(779)
   const seeds = Array.from({length:16*16}, () => [jitter()*.67,jitter()*.67,.6+jitter()*.33])
+  const knots = Array.from({length:81}, () => [.12+jitter()*.76,.12+jitter()*.76])
   for (let j=0;j<dim;j++) for (let i=0;i<dim;i++) {
     const x=i*16/dim, y=j*16/dim
     let min = 100, second = 100, value = 0
@@ -220,8 +224,17 @@ function folds(root: T.Group, detail: T.DataTexture) {
       else if (r<second) second=r
     }
     const fold=.5+.5*sin(turn*(3*j/dim+.16*sin(turn*i/dim)+.07*sin(turn*(2*i/dim+j/dim))))
-    const h=(.9+.1*ramp(0,.31,second-min))*(1-.07*min)*(.76+.24*value)*(.8+.2*pow(fold,.6))
-    cells.set([Math.round(235*h),Math.round(218*h),Math.round(212*h),255],4*(j*dim+i))
+    // The capillary mesh lies right under the cells and shows through them.
+    let near = 100, next = 100
+    const X=i*9/dim, Y=j*9/dim
+    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+      const a=Math.floor(X)+dx, b=Math.floor(Y)+dy, seed=knots[((b+9)%9)*9+(a+9)%9]
+      const r=Math.hypot(X-a-seed[0],Y-b-seed[1])
+      if (r<near) { next=near;near=r } else if (r<next) next=r
+    }
+    const vein=1-ramp(.02,.34,next-near)
+    const h=(.86+.14*ramp(0,.31,second-min))*(1-.07*min)*(.8+.2*value)*(.94+.06*fold)
+    cells.set([Math.round(248*h*(1-.03*vein)),Math.round(226*h*(1-.23*vein)),Math.round(219*h*(1-.19*vein)),255],4*(j*dim+i))
   }
   const pores = new T.DataTexture(cells,dim,dim)
   pores.wrapS=pores.wrapT=T.RepeatWrapping
@@ -230,7 +243,7 @@ function folds(root: T.Group, detail: T.DataTexture) {
   pores.minFilter=T.LinearMipmapLinearFilter
   pores.magFilter=T.LinearFilter
   pores.needsUpdate=true
-  const flesh = soft('#f3a08c',{vertexColors:true,map:pores,bumpMap:pores,bumpScale:.03,roughness:.6})
+  const flesh = soft('#fbb3a4',{vertexColors:true,map:pores,bumpMap:pores,bumpScale:.02,roughness:.62})
   const warm = flesh.onBeforeCompile, time = { value:0 }
   flesh.onBeforeCompile = (s,renderer) => {
     warm.call(flesh,s,renderer)
@@ -254,7 +267,7 @@ function folds(root: T.Group, detail: T.DataTexture) {
     const b = .72+.35*rnd()
     const tall = j === 0 ? .65+rnd()*.24 : .57+.55*rnd()
     forest.place(count,x,base-.17,z,b,tall,b,(rnd()-.5)*.28,rnd()*turn,(rnd()-.5)*.22)
-    const haze = .66 / (1+.46*Math.max(0,j))
+    const haze = .74 / (1+.5*Math.max(0,j))
     forest.cloud.setColorAt(count++,color.setRGB(haze,haze*(.83+.21*rnd()),haze*(1+.14*j)))
   }
   forest.cloud.count = count
