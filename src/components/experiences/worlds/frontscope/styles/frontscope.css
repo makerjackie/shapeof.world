@@ -26,7 +26,7 @@
 
 .fs-marks { position: absolute; inset: 0; pointer-events: none; }
 .fs-marks > * { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; }
-.fs-air { display: grid; justify-items: center; width: 0; white-space: nowrap; text-shadow: 0 1px 3px #1a2b3a80, 0 0 14px #1a2b3a80; }
+.fs-air { display: grid; justify-items: center; width: max-content; translate: -50% 0; white-space: nowrap; text-shadow: 0 1px 3px #1a2b3a80, 0 0 14px #1a2b3a80; }
 .fs-air b { font: 600 clamp(18px, 1.65cqw, 26px)/1.25 var(--fs-serif); letter-spacing: .12em; margin-right: -.12em; }
 .fs-air span { font-size: 13px; opacity: .94; }
 .fs-air.is-warm { color: #5d3512; text-shadow: 0 0 10px #fff1d2, 0 0 22px #fff1d2; }

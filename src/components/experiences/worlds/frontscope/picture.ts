@@ -1,5 +1,5 @@
 /** Draws the picture: loads the painted valley, keeps the clouds at a size the computer can manage, and moves things smoothly. */
-import { clamp, layout, mix, ramp, skyAt, sunshine, townAt, wind, type Kind, type Layout } from './model'
+import { clamp, journey, layout, mix, ramp, skyAt, sunshine, townAt, wind, type Kind, type Layout } from './model'
 import { CLOUDS, GLASS, NOISE, SIDE, SKY, SMOKE, SMOKE_VERTEX, VERTEX, WALL } from './shaders'
 import { CHIMNEYS, STRIP, VIEW } from './valley'
 
@@ -46,8 +46,8 @@ export class Picture {
   private half = false
   private gone = false
   /** Where the picture is, and what it is on its way from. `t` runs from 0 to 1. */
-  private now = { s: 0, blend: 0, town: 0 }
-  private from = { s: 0, blend: 0, town: 0 }
+  private now = { s: 0, blend: 0, town: 0, grow: 1 }
+  private from = { s: 0, blend: 0, town: 0, grow: 1 }
   private t = 1
   private long = 1.3
   pose: Pose
@@ -96,7 +96,9 @@ export class Picture {
 
   private goal() {
     const l = layout(this.canvas.clientWidth || 1, this.canvas.clientHeight || 1)
-    return { s: this.pose.s, blend: this.pose.kind === 'warm' ? 1 : 0, town: townAt(this.pose.open ? 'open' : this.pose.kind, l) / l.width }
+    // The cloud grows as the front is pushed; in the first picture it stands ready.
+    const { open, kind, s } = this.pose, grow = open || kind === 'warm' ? 1 : ramp(journey('cold', l)[0] - 30, -30, s)
+    return { s, blend: kind === 'warm' ? 1 : 0, town: townAt(open ? 'open' : kind, l) / l.width, grow }
   }
 
   private program(name: string, fragment: string, vertex = VERTEX): Program {
@@ -181,12 +183,12 @@ export class Picture {
     if (this.wide !== width) { this.wide = width; this.now = this.goal(); this.t = 1; this.fresh = true }
     const step = this.still ? 0 : dt; this.time += step; this.age++
     const goal = this.goal()
-    if (this.t < 1) { this.t = Math.min(1, this.t + dt / this.long); const k = ramp(0, 1, this.t); for (const key of ['s', 'blend', 'town'] as const) this.now[key] = mix(this.from[key], goal[key], k) } else this.now = goal
+    if (this.t < 1) { this.t = Math.min(1, this.t + dt / this.long); const k = ramp(0, 1, this.t); for (const key of ['s', 'blend', 'town', 'grow'] as const) this.now[key] = mix(this.from[key], goal[key], k) } else this.now = goal
     const { s, blend } = this.now, town = this.now.town * width, foot = town + s * l.along, moved = foot - this.lastFoot; this.lastFoot = foot
     if (!this.fresh) this.slide += moved / l.up
     this.strike(step, s)
     const shown: Shown = { ...l, place: this.pose.place, kind: this.pose.kind, s, foot, town, blend }
-    const common = { uView: [width, height], uTime: this.time, uGround: l.ground, uUp: l.up, uFoot: foot, uTown: town, uKind: blend, uAge: this.age % 64, uFlash: this.flash }
+    const common = { uView: [width, height], uTime: this.time, uGround: l.ground, uUp: l.up, uFoot: foot, uTown: town, uKind: blend, uAge: this.age % 64, uFlash: this.flash, uGrow: this.now.grow }
     gl.disable(gl.BLEND); gl.bindVertexArray(this.empty)
     if (this.pose.place === 'side') this.side(l, w, h, ratio, foot, town, moved, common, step); else this.window(l, w, h, common)
     this.fresh = false; this.after(shown)

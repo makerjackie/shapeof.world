@@ -35,7 +35,7 @@ void main() {
 const COMMON = `#version 300 es
 precision highp float; precision highp sampler3D;
 uniform vec2 uRes, uView;
-uniform float uTime, uGround, uUp, uFoot, uTown, uKind, uAge;
+uniform float uTime, uGround, uUp, uFoot, uTown, uKind, uAge, uGrow;
 uniform sampler3D uNoise;
 float ramp(float a, float b, float x) { x = clamp((x - a) / (b - a), 0., 1.); return x * x * (3. - 2. * x); }
 float sat(float x) { return clamp(x, 0., 1.); }
@@ -48,14 +48,14 @@ const AIR = `
 float surface(float x) { float d = max(-x, 0.); return mix(.8 * d + .34 * (1. - exp(-d * 3.)), .2667 * d + .05 * (1. - exp(-d * 3.)), uKind); }
 /* Everything in kilometres: s is the cold air over this place. */
 float rainAt(float s) {
-  float c = ramp(-10., 4., s) * mix(1., .4, ramp(35., 90., s)) * (1. - ramp(105., 160., s));
+  float c = ramp(-10., 4., s) * mix(1., .4, ramp(35., 90., s)) * (1. - ramp(105., 160., s)) * ramp(.1, .75, uGrow);
   float w = ramp(320., 230., s) * mix(.62, .45, ramp(60., 300., s)) * ramp(0., 12., s);
   return mix(c, w, uKind);
 }
 float sunAt(float s) {
   float c = 1. - .22 * ramp(-150., -80., s) * (1. - ramp(-62., -14., s)) - .9 * ramp(-62., -14., s) * (1. - ramp(135., 245., s));
   float w = mix(1., mix(1., .12, ramp(720., 260., s)), ramp(-70., 0., s));
-  return mix(c, w, uKind);
+  return mix(mix(1., c, mix(.55, 1., uGrow)), w, uKind);
 }
 `
 
@@ -72,27 +72,27 @@ float bolster(vec2 p, vec2 size, float r) { p = abs(p) - size + r; return length
 vec3 body(vec3 p) {
   float d = -p.x; vec3 best = vec3(9., 0., 1.);
   if (uKind < .995) {
-    /* The wall bulges: no two slices of it are the same. */
-    float wob = .40 * sin(p.z * .9 + p.y * .37 + .6) + .22 * sin(p.z * 2.1 - p.y * .8), tall = .6 * sin(p.z * .8 + 1.1) + .4 * sin(p.z * 1.7 + p.x * .6);
-    vec3 q = p; q.x -= wob + .07 * (p.y - 4.);
-    float a = bolster(q.xy - vec2(-1.35, 1.9), vec2(2.3, .85), .4);
-    a = smin(a, ball(q, vec3(1., 1.5, 3.2), vec3(1.2, .48, 5.)), .5);
-    a = smin(a, ball(q, vec3(-.35, 4.3, 3.1), vec3(1.65, 3.1, 3.1)), .8);
-    a = smin(a, ball(q, vec3(.85, 3.1, 1.7), vec3(1.1, 1.2, 1.5)), .4);
-    a = smin(a, ball(q, vec3(.5, 6., 2.5), vec3(1.4, 1.5, 2.)), .4);
-    a = smin(a, ball(q, vec3(-1.75, 5.1, 3.2), vec3(1.4, 1.7, 2.2)), .4);
-    a = smin(a, ball(q, vec3(-.35, 7.9, 3.2), vec3(1.6, 1.4, 2.4)), .5);
-    a = smin(a, ball(q, vec3(.6, 4.8, 6.4), vec3(1.2, 2.6, 1.5)), .5);
+    /* It grows while the front is pushed: a low bank first, a tower with an icy top in the end. */
+    float k = mix(.30, 1., uGrow), wide = mix(.62, 1., uGrow), wob = .34 * sin(p.z * .9 + p.y * .37 + .6) + .20 * sin(p.z * 2.1 - p.y * .8), tall = .6 * sin(p.z * .8 + 1.1) + .4 * sin(p.z * 1.7 + p.x * .6);
+    vec3 q = vec3((p.x - wob * uGrow) / wide, 1.4 + (p.y - 1.4) / k, p.z);
+    float a = bolster(q.xy - vec2(-.75, 2.25), vec2(2., .85), .5);
+    a = smin(a, ball(q, vec3(-.55, 4.9, 3.1), vec3(1.75, 3.5, 3.)), .8);
+    a = smin(a, ball(q, vec3(.55, 7.1, 3.4), vec3(1.25, 1.6, 2.2)), .5);
+    a = smin(a, ball(q, vec3(.95, 3.3, 1.8), vec3(1., 1.35, 1.6)), .4);
+    a = smin(a, ball(q, vec3(1.75, 2.35, 3.6), vec3(.75, .75, 2.)), .4);
+    a = smin(a, ball(q, vec3(-2.35, 5.4, 2.6), vec3(1.45, 2.1, 2.2)), .5);
+    a = smin(a, ball(q, vec3(-1.35, 8., 3.6), vec3(1.5, 1.35, 2.2)), .5);
+    a = smin(a, ball(q, vec3(-4.2, 5.75, 3.4), vec3(1.35, 1.35, 2.)), .5);
     /* Behind it the cloud lies on the slope, thinner and thinner. */
-    float thick = mix(4., .9, ramp(1., 6.8, d)) + tall * .45, deck = bolster(vec2(p.y - surface(p.x) - .2 - thick * .5, p.z - 4.3), vec2(thick * .5, 4.), min(.7, thick * .5)) * .8;
-    a = smin(a, max(deck, max(-d - .2, d - 7.2 + tall * .7)), .6) + uKind * 7.;
+    float thick = mix(3.6, .7, ramp(1., 8.4, d)) * k + tall * .4 * k, deck = bolster(vec2(p.y - surface(p.x) - .1 - thick * .5, p.z - 4.3), vec2(thick * .5, 4.), min(.7, thick * .5)) * .8;
+    a = smin(a * k, max(deck, max(-d + .3, d - 9. * wide + tall * .7)), .6) + uKind * 7.;
     if (a < best.x) best.x = a;
-    /* Ice blown forward from the top. */
-    float ice = ball(q, vec3(2.4, 9.15 + .012 * q.x * q.x, 3.3), vec3(5.2, .5, 4.6)) + uKind * 7.; if (ice < best.x) best = vec3(ice, 1., sat((9.7 - p.y) * .55));
+    /* Ice spreads from the top, forward with the high wind. */
+    float e = ramp(.62, 1., uGrow), x = q.x - .9, ice = ball(p, vec3(mix(-.4, .9, e), 9.25 + .02 * x * x, 3.4), vec3(mix(.8, 5.4, e), mix(.12, .62, e), 4.4)) + uKind * 7. + (1. - e) * 2.; if (ice < best.x) best = vec3(ice, 1., sat((9.9 - p.y) * .5));
   }
   if (uKind > .005) {
     float lift = .5 * sin(p.x * .42 + p.z * .5) + .3 * sin(p.x * .95 - p.z * .8), low = .8 + .33 * max(d, 0.), high = mix(6.5, 9.4, ramp(1., 17., d)) + lift * .4, deep = sat((high - p.y) / (high - low));
-    float w = max(bolster(vec2(p.y - (low + high) * .5, p.z - 4.3), vec2((high - low) * .5, 4.2), min(1.2, (high - low) * .5)), max(-d - .4 - 2.4 * deep * (1. - deep), d - 24.)) + (1. - uKind) * 7.;
+    float w = max(bolster(vec2(p.y - (low + high) * .5, p.z - 4.3), vec2((high - low) * .5, 4.2), min(1.2, (high - low) * .5)), max((p.x - .55 + (p.y - 1.) * .62 + .5 * sin(p.z * .9 + p.y)) * .85, d - 24.)) + (1. - uKind) * 7.;
     if (w < best.x) best = vec3(w, 1., deep);
   }
   /* Small clouds of a fine day. They belong to the country below, not to the front. */
@@ -113,15 +113,16 @@ float thickness(vec3 p, vec3 b, bool fine, out float fold) {
   vec3 q = p; q.x += uTime * .012;
   if (b.y > .5) {
     float d = -p.x, near = uKind * ramp(5., .5, d), n = (cloudNoise(q * vec3(.05, .17, .10)).a - .5) * 1.7;
-    if (fine) n += (cloudNoise(q * vec3(.13, .55, .26) + .3).a - .5) * .9 + near * (cloudNoise(q / 8.).g - .5) * 1.5;
+    if (fine) n += (cloudNoise(q * vec3(.13, .55, .26) + .3).a - .5) * .9 + near * ((cloudNoise(q / 8.).g - .5) * 2.3 + (cloudNoise(q / 3.3 + .2).g - .5) * .9);
     fold = sat(.5 + n * .5); return ramp(0., 1.25, -b.x * mix(1.5, 1., uKind) + n * mix(.55, 1., uKind)) * mix(.42, .75 * mix(1., .30, ramp(8., 19., d)), uKind);
   }
-  q.y -= uTime * .022; float g = b.z, f = mix(.45, 1., g), v = -b.x + (cloudNoise(q / (9.4 * f)).g - .5) * 1.7 * g; fold = .5;
+  q.y -= uTime * .022; float g = b.z, f = mix(.45, 1., g), v; bool main = g > .7; if (main) g *= mix(.42, 1., uGrow); v = -b.x + (cloudNoise(q / (9.4 * f)).g - .5) * 1.7 * g; fold = .5;
   if (fine) {
     float m = cloudNoise(q / (3.7 * f) + .37).g; fold = ramp(.28, .68, m); v += (m - .5) * .86 * g;
     if (v > -.22 && v < .6) v += (cloudNoise(q / (1.55 * f) + .11).g - .5) * .34 * g;
   }
-  return ramp(0., .15, v);
+  float low = 1.28 + .16 * sin(p.x * 2.3 + p.z * 1.4) + .10 * sin(p.x * 5.1 - p.z * 2.2);
+  return ramp(0., .15, v) * (main ? ramp(low - .10, low + .22, p.y) * ramp(-.02, .30, p.y - surface(p.x)) : 1.);
 }
 
 void main() {
@@ -171,10 +172,12 @@ void main() {
   vec2 p = vec2(px.x - uFoot, uGround - px.y) / uUp; float s = -p.x * 40.;
   float front = surface(p.x), slope = mix(.8, .2667, uKind), gap = (p.y - front) / sqrt(1. + slope * slope);
   /* The nose rolls a little. */
-  float roll = (cloudNoise(vec3(p.x * .16 - uTime * .012, p.y * .12, .4)).a - .5) * mix(.34, .16, uKind) * ramp(0., 1.2, -p.x);
+  float roll = (.075 * sin(p.x * 1.15 + uTime * .22) + .040 * sin(p.x * 2.7 - uTime * .31 + 1.)) * mix(1., .6, uKind) * ramp(0., 1.6, -p.x);
   float cold = ramp(.07, -.07, gap + roll) * ramp(.02, -.10, p.x);
   /* On the fields in front of us its edge is a loose one. */
-  float loose = ramp(1.1, -1.3, p.x + (cloudNoise(vec3(px * .0019, .2)).a - .5) * 3.4); cold = mix(cold, loose, ramp(.12, -.55, p.y));
+  float mid = uView.x * .5, far = sat((uGround - px.y) / (uStrip.w * .47)), deeper = px.y > uGround ? 1. + (px.y - uGround) / (uStrip.w * .62) : mix(1., .62, far);
+  /* The front runs away from us as well, so on the ground its edge leans towards the middle of the picture. */
+  float gx = ((px.x - mid) / deeper + mid - uFoot) / uUp, loose = ramp(.9, -1.1, gx + (cloudNoise(vec3(px * .0019, .2)).a - .5) * 2.6); cold = mix(cold, loose, ramp(.12, -.55, p.y));
 
   /* Sky: late gold on the warm side, washed steel on the cold one. */
   float high = sat(p.y / 12.), side = ramp(5., -9., p.x + (p.y - 4.) * .5);
@@ -183,17 +186,18 @@ void main() {
   vec3 sky = mix(warm, cool, side);
   float wisps = ramp(.50, .78, cloudNoise(vec3(px.x / uUp * .045 + p.y * .03, p.y * .13, .6)).a + .2 * (cloudNoise(vec3(px / uUp * vec2(.05, .5), .2)).a - .5)) * ramp(.42, .8, high);
   sky = mix(sky, vec3(1., .985, .95), wisps * .38);
+  { vec2 w = (px - vec2(uView.x * 1.04, uGround - uView.y * .42)) / uView.y; sky += vec3(.24, .145, .03) * exp(-dot(w, w) * 2.6) * (1. - .7 * side); }
   vec3 c = sky;
 
   /* The valley, painted twice: in the sun and under cloud. */
   vec2 g = (px - uStrip.xy) / uStrip.zw; g.x = 1. - abs(1. - mod(g.x, 2.)); float land = 0., deep = 1.; vec3 near = vec3(0.);
-  float light = sunAt(s), wet = rainAt(s); vec3 air = mix(vec3(.965, .845, .665), vec3(.70, .775, .82), ramp(1.5, -2.5, p.x)); air = mix(air, vec3(.40, .47, .54), (1. - light) * .8);
+  float gs = -gx * 40., light = sunAt(gs), wet = rainAt(gs); vec3 air = mix(vec3(.965, .845, .665), vec3(.70, .775, .82), ramp(1.5, -2.5, p.x)); air = mix(air, vec3(.40, .47, .54), (1. - light) * .8);
   if (g.y > 0. && g.y < 1.) {
-    vec4 a = texture(uSunny, g); vec3 b = texture(uDull, g).rgb, e = texture(uExtra, g).rgb; land = a.a; deep = e.r;
-    float patchy = cloudNoise(vec3(g.x * 1.6, g.y * 1.1, .15)).a - .5, l = sunAt(s + patchy * 46.);
+    vec4 a = texture(uSunny, g); vec3 b = texture(uDull, g).rgb, e = texture(uExtra, g).rgb; land = a.a * ramp(.006, .03, g.y); deep = e.r;
+    float patchy = cloudNoise(vec3(g.x * 1.6, g.y * 1.1, .15)).a - .5, l = sunAt(gs + patchy * 60.);
     float dapple = ramp(.58, .66, cloudNoise(vec3((px.x - uTown) / uUp * .072 + .13 - uTime * .0009, g.y * 1.9, .37)).a) * uPuffs; l *= 1. - .55 * dapple * max(ramp(2.6, 6., p.x), ramp(6.6, 9.5, -p.x));
-    vec3 sun = a.rgb * mix(vec3(1.10, 1.03, .92), vec3(.97, 1.02, 1.05), ramp(.5, -.5, p.x)), dull = mix(vec3(dot(b, vec3(.3, .59, .11))), b, mix(.72, 1., light)) * mix(vec3(.80, .86, .92), vec3(.40, .475, .555), (1. - light) * mix(1., .72, uKind));
-    float rained = ramp(-6., 30., s) * (1. - uKind) + uKind * ramp(330., 250., s); dull *= 1. - .10 * rained; sun = mix(sun, sun * sun * 1.18 + sun * .06, rained * .42);
+    vec3 sun = a.rgb * mix(vec3(1.10, 1.03, .92), vec3(.97, 1.02, 1.05), ramp(.5, -.5, gx)), dull = mix(vec3(dot(b, vec3(.3, .59, .11))), b, mix(.72, 1., light)) * mix(vec3(.80, .86, .92), vec3(.40, .475, .555), (1. - light) * mix(1., .72, uKind));
+    float rained = ramp(-6., 30., gs) * ramp(.3, .8, uGrow) * (1. - uKind) + uKind * ramp(330., 250., gs); dull *= 1. - .10 * rained; sun = mix(sun, sun * sun * 1.18 + sun * .06, rained * .42);
     near = mix(dull, sun, l) + e.g * vec3(1., .60, .26) * (1.15 * ramp(.62, .2, light) + .05) + uFlash * vec3(.24, .27, .34) * b;
     /* Far things take on the colour of the air in front of them. */
     float haze = ramp(.42, 1.06, deep); near = mix(near, air, haze * mix(.62, .9, wet));
@@ -211,37 +215,35 @@ void main() {
   c = c * (1. - cl.a * veiled) + cl.rgb * veiled;
 
   /* Rain hangs from the cloud down to the fields and leans with the wind. */
-  float lean = p.x - p.y * mix(.22, -.05, uKind) * (uWind + .2), fall = rainAt(-lean * 40.), base = mix(max(1.1, front + .35), .95 + .33 * max(-p.x, 0.), uKind);
-  if (fall > .002 && p.y < base + 1.2 && p.y > -.5) {
-    float shaft = strands(vec2(lean * 1.5, p.y * 2.6 + uTime * 1.7)), broad = cloudNoise(vec3(lean * .26, .5, uTime * .01)).a;
-    float dense = pow(fall, .7) * ramp(base + 1., base - .2, p.y) * ramp(-.5, .1, p.y) * (.66 + 1.7 * (broad - .5) + .5 * (shaft - .5)) * mix(1., .80, uKind);
-    vec3 grey = mix(vec3(.245, .30, .36), vec3(.44, .51, .575), sat(p.y * .10) + uKind * .55); grey = mix(grey, vec3(.68, .745, .785), ramp(.52, .74, shaft) * .42 + .30 * exp(-abs(p.y) * 3.5));
-    c = mix(c, grey + uFlash * .16, sat(dense) * mix(.42, 1., behind));
-  }
-  /* Drops close by. */
-  float close = rainAt(s) * step(uGround - uView.y * .34, px.y);
-  if (close > .01) for (float i = 0.; i < 3.; i++) {
-    float size = 1. + i * .55; vec2 q = px / size; q.x += q.y * (.10 + .16 * uWind); q.y -= uTime * (900. + 160. * i); vec2 cell = floor(q / vec2(9., 110.)); float r = fract(sin(dot(cell, vec2(12.99, 78.23)) + i * 7.) * 43758.5);
-    q.y += r * 110.; cell.y = floor(q.y / 110.); r = fract(sin(dot(cell, vec2(39.3, 11.1)) + i) * 43758.5); vec2 f = fract(q / vec2(9., 110.));
-    c += vec3(.70, .78, .84) * step(1. - close * .62, r) * smoothstep(.5 / 9. * 1.6, 0., abs(f.x - .5) / size) * ramp(0., .16, f.y) * ramp(.30, .16, f.y) * .34 * ramp(uGround - uView.y * .34, uGround - uView.y * .2, px.y);
+  float lean = p.x - p.y * mix(.20, -.05, uKind) * (uWind + .2), fall = rainAt(-lean * 40.), base = mix(max(1.35, front + .1), .95 + .33 * max(-p.x, 0.), uKind);
+  if (fall > .002 && p.y < base + .8 && p.y > -.5) {
+    /* Broad curtains, folds in them, and the drops themselves. */
+    float broad = cloudNoise(vec3(lean * .20, .5, uTime * .006)).a - .5, folds = cloudNoise(vec3(lean * .62, p.y * .035 + uTime * .02, .31)).a - .5, fine = cloudNoise(vec3(lean * 1.9, p.y * .07 + uTime * .16, .77)).a - .5;
+    float dense = pow(fall, .55) * ramp(base + .7, base - .15, p.y) * ramp(-.5, .15, p.y) * sat(.74 + 1.5 * broad + 1.3 * folds + .55 * fine) * mix(1., .78, uKind);
+    vec3 grey = mix(vec3(.215, .270, .335), vec3(.40, .475, .545), sat(p.y * .13) + uKind * .45); grey = mix(grey, vec3(.60, .675, .73), sat(.30 + 1.9 * folds + 1.2 * fine) * .42 + .34 * exp(-abs(p.y) * 3.));
+    c = mix(c, grey + uFlash * .16, sat(dense) * mix(.30, .94, behind));
+    for (float i = 0.; i < 2.; i++) {
+      vec2 q = vec2(px.x + px.y * mix(.20, -.05, uKind) * (uWind + .2) + i * 1.7, px.y) / vec2(3.4 + i * 1.3, 58. + i * 26.); float col = floor(q.x), r = fract(sin(col * 12.9898 + i * 4.1) * 43758.5453), f = fract(q.y - uTime * (5.2 + 2.2 * r) + r * 9.), n = fract(sin(col * 78.233 + floor(q.y - uTime * (5.2 + 2.2 * r) + r * 9.) * 3.7) * 9375.85);
+      c += vec3(.62, .70, .76) * step(.60, n) * ramp(0., .5, f) * ramp(1., .8, f) * ramp(.5, .15, abs(fract(q.x) - .5)) * sat(dense) * .17;
+    }
   }
 
   /* The air on the move: gold over the slope, pale blue under it. */
   float over = p.y - max(front, 0.) - .34 * exp(-abs(p.x) * 1.1) * step(0., p.x); vec3 breeze = vec3(0.); float how = 0.;
-  if (p.y > .25 && abs(p.x) < 15. + uKind * 14.) {
+  if (p.y > .25) {
     float up = step(0., gap) , w = up > .5 ? over : p.y, wave = (cloudNoise(vec3(p.x * .05, w * .05, .9)).a - .5) * .55; w += wave; float pitch = up > .5 ? .62 : .72, lane = floor(w / pitch), r = fract(sin(lane * 91.7 + up * 17.) * 4375.5);
     float run = p.x * mix(.10, .13, r) + r * 9. + (up > .5 ? 1. : -1.) * (uTime * mix(.045, .075, r)) + (up > .5 ? uSlide * .10 : 0.), f = fract(run), n = fract(sin(floor(run) * 57.3 + lane * 7.7) * 943.3);
     float taper = up > .5 ? ramp(1., .72, f) * ramp(.42, .72, f) : ramp(.0, .28, f) * ramp(.58, .28, f), thick = 1.7 / uUp * (.4 + taper), off = abs(w - (lane + .5) * pitch) / sqrt(1. + slope * slope * step(p.x, 0.) * up);
-    how = smoothstep(thick * 1.7, thick * .5, off) * taper * step(.42, n) * (up > .5 ? ramp(3.4, .6, over) * ramp(9., 4., abs(p.x) * (1. - uKind)) : ramp(-.15, -.5, gap) * .75);
-    breeze = up > .5 ? vec3(1., .955, .82) : vec3(.86, .945, 1.); c = mix(c, breeze, how * .85 * (1. - .8 * cl.a * up) * uLine);
+    how = smoothstep(thick * 1.7, thick * .5, off) * taper * step(.42, n) * (up > .5 ? ramp(4.2, 1.4, over) * ramp(.1, .5, over) * mix(ramp(9., 4., p.x) * ramp(-8., -4., p.x), 1., uKind) : ramp(-.25, -.7, gap) * .42 * ramp(6., 3., p.y));
+    breeze = up > .5 ? mix(vec3(.93, .60, .24), vec3(1., .90, .68), max(cl.a, ramp(2., -3., p.x))) : vec3(.80, .90, .97); c = mix(c, breeze, how * .8 * (1. - .62 * cl.a * up) * uLine);
   }
+
+  /* Trees and houses this side of the section stand in front of everything. */
+  if (land > 0.) { float nearer = ramp(.425, .385, deep) * land; c = mix(c, mix(near, steel, cold * .10 + wet * .22), nearer * .93); }
 
   /* The front. */
   float edge = abs(gap + roll * .6) * uUp, on = ramp(.05, -.02, p.x) * ramp(-.05, .05, p.y) * uLine * (1. - ramp(9., 11.5, p.y));
   c = mix(c, vec3(.93, .985, 1.), on * (smoothstep(2.1, .8, edge) * .97 + exp(-edge * .13) * .30));
-
-  /* Trees and houses this side of the section stand in front of everything. */
-  if (land > 0.) { float nearer = ramp(.425, .385, deep) * land; c = mix(c, mix(near, steel, cold * .10 + wet * .22), nearer * .93); }
 
   vec2 v = uv - .5; c *= 1. - .16 * dot(v, v) * 2.; c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.06);
   o = vec4(c + (dither(gl_FragCoord.xy) - .5) / 200., 1.);
