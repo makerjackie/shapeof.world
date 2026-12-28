@@ -84,7 +84,8 @@
   [data-world-id='qingming-scroll'] .wk:has(.qm-beams, .wk-transport, .wk-card, .qm-original) .wk-hint { display: none; }
 }
 
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+/* Upright phones. A small phone on its side is narrow too, but follows the sideways rules below. */
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .qm-shade { background: linear-gradient(180deg, rgb(var(--silk) / .96), rgb(var(--silk) / .9) 23%, rgb(var(--silk) / .4) 34%, rgb(var(--silk) / 0) 44%); }
   .qm-shade[data-dark] { background: linear-gradient(180deg, rgb(var(--silk) / .84), rgb(var(--silk) / .66) 24%, rgb(var(--silk) / 0) 46%); }
   [data-world-id='qingming-scroll'] .wk .wk-title.is-opening { top: calc(var(--wk-top) + 14px); max-width: 87cqw; }
