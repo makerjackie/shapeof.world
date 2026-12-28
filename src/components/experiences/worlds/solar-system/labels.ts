@@ -59,8 +59,10 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
     const preferred = (wide ? 2 : 0) + side
     // Retain the chosen side during a size change. Reconsider it if the
     // device rotates or a previous chapter supplied a different placement.
-    const previous = !measuring || entry.rulerVertical === wide ? entry.last : undefined
-    const choices = [previous, preferred, ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
+    // The rings of Saturn cross the middle of every side, so its name goes to a corner.
+    const ringed = row && id === 'saturn'
+    const previous = (!measuring || entry.rulerVertical === wide) && !(ringed && Number(entry.last) < 4) ? entry.last : undefined
+    const choices = [previous, ...(ringed ? wide ? [5, 4, 6, 7] : [4, 5, 7, 6] : [preferred]), ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
     let placed = false
     for (const i of choices) {
       if (i === undefined) continue
