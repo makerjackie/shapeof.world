@@ -52,7 +52,7 @@ float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
   grass.computeBoundingSphere()
   root.add(grass)
   // What the soil will not take runs over the edge and across the grass to the ramp.
-  const sheet = (along: number) => new T.ShaderMaterial({
+  const sheet = (along: number, ground = false) => new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uSeconds: seconds, uSpill: spill },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 vUv; uniform float uSeconds, uSpill;
@@ -62,11 +62,11 @@ float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f)
 void main() {
   float run = grain(vec2(vUv.x * ${along.toFixed(1)}, vUv.y * 2.4 + uSeconds * 2.1));
   float strand = smoothstep(.62 - .5 * uSpill, .8 - .3 * uSpill, run);
-  float edge = smoothstep(0., .04, vUv.x) * smoothstep(1., .96, vUv.x) * smoothstep(0., .1, vUv.y);
-  gl_FragColor = vec4(mix(vec3(.30, .58, .74), vec3(.86, .95, 1.), strand * .6), (.24 + .56 * strand) * edge * min(1., uSpill * 1.8));
+  float edge = ${ground ? 'smoothstep(0., .3, vUv.x) * smoothstep(1., .7, vUv.x) * smoothstep(0., .4, vUv.y) * smoothstep(1., .9, vUv.y)' : 'smoothstep(0., .04, vUv.x) * smoothstep(1., .96, vUv.x) * smoothstep(0., .1, vUv.y)'};
+  gl_FragColor = vec4(mix(vec3(.06, .17, .23), vec3(.42, .62, .70), strand * .8), (${ground ? '.10 + .30' : '.14 + .52'} * strand) * edge * min(1., uSpill * 1.8));
   #include <colorspace_fragment>
 }` })
-  const falls = sheet(26), run = sheet(9)
+  const falls = sheet(26), run = sheet(17, true)
   const fall = new T.PlaneGeometry(SIDE, DEPTH + CUT[1])
   for (const [x, z, turn] of [[0, SIDE / 2 + .05, 0], [-SIDE / 2 - .05, 0, -Math.PI / 2]]) {
     const m = mesh(root, fall, falls, [x, (DEPTH - CUT[1]) / 2, z])

@@ -14,7 +14,9 @@ import { collectionPoint, garageVisible, RISE, type Assembly, type Frame, type P
 import { refuse } from './refuse'
 import { release, releaseLightingLut, teardown } from './resources'
 import { soilCut } from './soil'
+import { stairLights } from './stair-lights'
 import { createTower } from './tower'
+import { liftX, liftZ } from './tower/mechanics'
 import { aim, look, type View } from './view'
 import { waterline } from './waterline'
 import { clockwork } from './windows'
@@ -44,7 +46,7 @@ export function compound(canvas: HTMLCanvasElement, small: boolean, fail: (e: un
   // Everything that stands on the garden and goes up with it.
   const upper = group(scene)
   const people = folk(upper, small), washing = laundry(upper, small)
-  const pipe = waterline(upper), lockers = parcels(upper), bins = refuse(upper), cut = soilCut(upper)
+  const pipe = waterline(upper), lockers = parcels(upper), bins = refuse(upper), cut = soilCut(upper), stairs = stairLights(upper)
   const parts: Partial<Record<Unit, Assembly>> = {}, loading = new Set<Unit>()
   let disposed = false, w = 1, h = 1, built = 0
   const need = (unit: Unit) => {
@@ -61,7 +63,7 @@ export function compound(canvas: HTMLCanvasElement, small: boolean, fail: (e: un
     }).catch(e => { loading.delete(unit); if (!disposed) fail(e) })
     return false
   }
-  let seen = -1, rise = -1, aired = false
+  let seen = -1, rise = -1, opened = -1, aired = false
   /** With the garden up in the air the cars stand in the light, not in its shadow. */
   const air = (open: boolean) => {
     const root = parts.carPark?.root
@@ -77,7 +79,7 @@ export function compound(canvas: HTMLCanvasElement, small: boolean, fail: (e: un
     if (p.step === 'parcel') return { at: [LOCKER[0], 1, LOCKER[2] + 1], radius: 9 }
     if (p.step === 'waste') return { at: [collectionPoint[0], 1, collectionPoint[2] + 1], radius: 8 }
     if (p.step === 'storm') return { at: [-34, 0, 25], radius: 34 }
-    if (p.step === 'lift') return { at: [6, f.liftY + 4, -4], radius: 30 }
+    if (p.step === 'lift' && f.distance < 90) return { at: [6, f.liftY + 4, -4], radius: 30 }
     if (f.place === 'flat') return { at: [0, f.y + 1, 0], radius: 11 }
     return { at: [6, 14, -12], radius: small ? 104 : 112 }
   }
@@ -139,18 +141,24 @@ export function compound(canvas: HTMLCanvasElement, small: boolean, fail: (e: un
         bins.update(p.step === 'waste', t, live.action)
         const raining = p.step === 'storm', kept = gardenRetention(p.soil) / 100
         cut.update(raining, raining ? .05 + fallen(live.t) * kept / 28.2 * 1.8 : 0, p.soil, bound(f.rain / 156) * (1 - kept), t)
+        stairs(p.step !== 'lift', dark, live.power > 0, f.backup)
         cars(t, dark)
       }
       const reach = reachFor(p, f)
-      light.update(live.hour, f.rain, seconds, camera.position, reach, home || buried, built !== seen || f.rise !== rise)
-      seen = built; rise = f.rise
+      light.update(live.hour, f.rain, seconds, camera.position, reach, home || buried, built !== seen || f.rise !== rise || (f.opened ?? 0) !== opened)
+      seen = built; rise = f.rise; opened = f.opened ?? 0
       // Lamps of the home, or the one over the car park lane.
       const { lamp, warm } = light
       lamp.intensity = warm.intensity = 0
       if (home) {
         const on = f.powered.lights ? 1 : .12
-        lamp.position.set(1.62, f.y + 1.5, 3.1); warm.position.set(.04, f.y + 2.4, -2.4)
-        lamp.intensity = 7 * on; warm.intensity = 9 * on
+        const [x, , z] = f.focus === 'kitchen' ? [-3.9, 0, -2.5] : f.focus === 'bath' ? [4.3, 0, -2.6] : [.04, 0, -2.4]
+        lamp.position.set(1.62, f.y + 1.5, 3.1); warm.position.set(x, f.y + 2.4, z)
+        lamp.intensity = 7 * on; warm.intensity = (f.focus === 'kitchen' ? 13 : 9) * on
+      } else if (upstairs && f.focus === 'lift') {
+        // The light in the car, and the one on each landing it passes.
+        lamp.position.set(liftX, f.liftY + 1.9, liftZ + .5); warm.position.set(liftX - .5, f.liftY + 2.7, liftZ + 3.4)
+        lamp.intensity = 6; warm.intensity = 16
       } else if (buried || f.focus === 'hall' || f.focus === 'door') {
         const [x, y, z] = f.target
         lamp.position.set(x, y + 2, z); warm.position.set(f.camera[0], f.camera[1] + 1, f.camera[2])

@@ -53,7 +53,7 @@
 ### 复验入口
 
 - `inside-a-neighborhood?s=step:storm,t:480,soil:0,spot:ramp,hold:1&qa=1` 停在 08:00 的坡道口，漫进车库 55 L/s。换成松软的土，漫流归零。
-- `inside-a-neighborhood?s=step:windows,act:1&qa=1` 停电后，路灯和家里的灯一起灭，应急灯还亮着。
+- `inside-a-neighborhood?s=step:windows,act:1&qa=1` 停电后，路灯和家里的灯一起灭，每层楼梯间的应急灯还亮着，发电机接手后更亮。
 
 ## 删去的内容
 

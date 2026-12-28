@@ -34,7 +34,7 @@ const corner:Point[]=[
 /** An upright screen shows less of each side, so some names stand somewhere else. */
 const narrow:typeof parts={
   metro:[['metro','盾构隧道',[19.5,-8,10]],['metro','站台',[5,-11.4,9.6]]],
-  pile:[['pile','岩石',[-37.4,-20.2,10]],['pile','软土',[-37,-1.4,10]]],
+  pile:[['pile','岩石',[-39,-18.6,10]],['pile','软土',[-37,-1.4,10]]],
 }
 export function pointsFor(p:Guide,upright=false):Point[]{
   if(p.detail||p.step==='street')return []

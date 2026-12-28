@@ -2,6 +2,7 @@ import * as T from 'three'
 import { random } from './campus/seed'
 import { mat, softSpot } from './kit'
 import { bound } from './model'
+import { clockwork } from './windows'
 
 type XZ = [number, number]
 /** Where the older residents exercise at dawn and dance in the evening. */
@@ -185,6 +186,7 @@ export function folk(parent: T.Object3D, small: boolean) {
   const cloth = mat(0xffffff, .86, 0)
   cloth.userData.noBatch = true
   cloth.onBeforeCompile = s => {
+    s.uniforms.uDark = clockwork.dark
     s.vertexShader = `attribute float limb, slot, grey;
 attribute vec4 gait;
 attribute vec3 coat, trousers;
@@ -192,7 +194,9 @@ varying vec3 vCoat;
 vec2 spin(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
 ` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${walk}
   vCoat = slot < .5 ? vec3(.60, .38, .26) : slot < 1.5 ? vec3(grey) : slot < 2.5 ? coat : slot < 3.5 ? trousers : vec3(.10, .09, .09);`)
-    s.fragmentShader = 'varying vec3 vCoat;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vCoat;')
+    s.fragmentShader = 'varying vec3 vCoat;\nuniform float uDark;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vCoat;')
+      // Street lamps reach everybody who is out at night.
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vCoat * vec3(1., .72, .46) * uDark * .26;')
   }
   const crowd = new T.InstancedMesh(g, cloth, total)
   crowd.instanceMatrix.setUsage(T.DynamicDrawUsage)

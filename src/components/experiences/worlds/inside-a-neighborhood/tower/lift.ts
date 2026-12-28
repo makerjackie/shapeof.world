@@ -250,9 +250,9 @@ function beacons(parent:T.Group){
     lights.forEach(({halo,line,body,glow,solid},i)=>{
       const y=(i?weight+1.1:cabin+1.2), h=i?returnHitch:carHitch, end=i?redirect.y:drive.y, from=(i?weight:cabin)+h
       for(const m of [halo,line,body])m.visible=far>.01
-      halo.position.y=y; halo.scale.set(9,9,1); glow.opacity=.8*far
+      halo.position.y=y; halo.scale.set(13,13,1); glow.opacity=.85*far
       line.position.y=(from+end)*.5; line.scale.set(.13*far+.001,Math.max(.01,end-from),.06)
-      body.position.y=y; body.scale.set(i?.62:1.7,i?2.3:2.2,.05)
+      body.position.y=y; body.scale.set(i?.8:2.2,i?3:2.9,.05)
       solid.opacity=far
     })
   }

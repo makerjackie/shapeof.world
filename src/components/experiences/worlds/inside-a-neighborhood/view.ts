@@ -25,8 +25,8 @@ const tall: Record<StepId, View> = {
   water: [8, 34, 2, .34, .11, 108, 52],
   lift: [3.9, 3.4, -7.4, .26, .07, 15, 8.4],
   garden: [4, 17, 0, .46, .50, 176, 112],
-  parcel: [-6.2, 1.8, 28.2, .24, .14, 9, 6.2],
-  waste: [-28.3, 1.8, 30, .12, .11, 9.4, 7.4],
+  parcel: [-6.2, 2.4, 28.2, .24, .14, 9, 6.2],
+  waste: [-28.3, 2.5, 30, .12, .11, 9.4, 7.4],
   storm: [-33.4, .8, 25.4, -.40, .5, 36, 20],
   evening: [6, 30, -8, .5, .3, 150, 100],
   windows: [6, 34, -6, .34, .13, 134, 74],
@@ -42,7 +42,7 @@ export const spotViews: Record<'site' | 'ramp' | 'sump', [View, View]> = {
 export const lifted: [View, View] = [[7, 13, 8, .42, .36, 86, 142], [8, 13, 10, .40, .42, 128, 84]]
 
 /** The whole shaft with the front of the tower taken away. */
-const shaft: [View, View] = [[5.4, 37, -7.4, .20, .05, 96, 70], [5, 44, -7.4, .17, .05, 120, 46]]
+const shaft: [View, View] = [[5.4, 34.5, -7.4, .20, .05, 108, 70], [5, 43, -7.4, .17, .05, 122, 46]]
 /** The lift waits close by. Once it is called the picture steps back until both ends of the rope are in it. */
 export const rideView = (aspect: number, action: number) =>
   travel(viewFor('lift', aspect), pick(shaft, aspect), smooth(action, .01, .19))

@@ -5,6 +5,7 @@ import { aura, chalk, glow, honey, ink, jade, random, sea, steel, surface, type 
 import { collection } from './collection'
 import { ribbon } from './paths'
 import { gardenRing } from './gardenLoop'
+import { plaza } from '../folk'
 import { shafts } from './layout'
 
 const wood=0x996336, oak=0xc18e55, stone=0xc3b7a1
@@ -103,7 +104,7 @@ function gardenLighting(g:Holder,source:T.Material,pools:T.Material) {
       rod(lamp,[0,h-.345,0],[0,h-.073,0],.135,source,'light',8)
       rod(lamp,[0,h-.091,0],[0,h+.011,0],.174,ink,'light',8)
     }
-    surface(lamp,[0,.136,high?1.24:0],high?8.148:3.713,high?9.683:3.716,pools,'light')
+    surface(lamp,[0,.136,high?1.24:0],high?13:4.4,high?15:4.4,pools,'light')
   }
   for(const [x,z] of highLights)lantern(x,z,true)
   for(let i=0;i<12;i++){
@@ -197,6 +198,8 @@ export function garden(g:Holder){
   rainGarden(permanent)
   vents(permanent)
   gardenLighting(permanent,led,pools)
+  // Two floodlights on the gate make the square bright enough to dance on.
+  surface(permanent,[plaza.x,.18,plaza.z],plaza.w*1.25,plaza.d*1.9,pools,'light')
   bake(permanent)
   // The close view has one soft highlight, anchored to the emitting face.
   const halo=new T.Sprite(new T.SpriteMaterial({map:softSpot(),color:0xffce76,depthWrite:false,
@@ -209,7 +212,7 @@ export function garden(g:Holder){
   return (v:Frame)=>{
     const lit=parkLights(v.grid,v.night)
     led.emissiveIntensity=lit?3.03*v.night:0
-    pools.opacity=lit?v.night*.52:0
+    pools.opacity=lit?v.night*.66:0
     halo.visible=lit&&v.focus==='light'&&v.camera[1]<hub.light[1]+.12&&v.distance<20
     halo.material.opacity=v.night*.41
   }

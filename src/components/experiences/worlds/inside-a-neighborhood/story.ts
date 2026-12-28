@@ -37,7 +37,7 @@ export const steps = [
     id: 'waste', chapter: 'day', hour: 16.3,
     title: '四只桶，四条路',
     description: '扔进哪只桶，就去哪个地方。',
-    action: '扔一袋垃圾', after: '纸箱回工厂，菜叶去发酵，灯管单独处理，脏纸巾拿去烧了发电。', undo: '再扔一袋', again: true,
+    action: '扔一袋垃圾', after: '纸箱回工厂，菜叶去发酵，灯管单独处理，脏纸巾烧掉发电。', undo: '再扔一袋', again: true,
     note: '国家标准把生活垃圾分成四类：可回收物、有害垃圾、厨余垃圾、其他垃圾。图形全国统一。具体怎么处理，每座城市有自己的安排。',
   },
   {
