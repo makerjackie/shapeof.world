@@ -23,10 +23,10 @@ const leafFragment = /* glsl */`
   void main() {
     float seed = vLook.x * 91.7, shape = -1.;
     if (vLook.y < .5) { // a few leaves on one quad
-      for (int i = 0; i < 4; i++) {
-        float f = float(i), a = f * 1.7 + seed; vec2 c = vec2(hash(vec2(seed, f)) - .5, hash(vec2(f, seed)) - .5) * 1.05, q = vUv - c;
+      for (int i = 0; i < 8; i++) {
+        float f = float(i), a = f * 1.7 + seed; vec2 c = vec2(hash(vec2(seed, f)) - .5, hash(vec2(f, seed)) - .5) * 1.5, q = vUv - c;
         q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
-        shape = max(shape, 1. - length(q / vec2(.56, .36)) - .12 * abs(q.x));
+        shape = max(shape, 1. - length(q / vec2(.36, .23)));
       }
     } else if (vLook.y < 1.5) { // needles along a twig
       float edge = (1. - vUv.x * vUv.x * .8) * (.62 + .38 * hash(vec2(floor(vUv.x * 7. + seed), seed)));

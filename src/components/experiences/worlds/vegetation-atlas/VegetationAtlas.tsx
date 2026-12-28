@@ -8,7 +8,7 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { openLink, type StepId } from './links'
-import { BELTS, FOOT, kilometresNorth, MAX_WARMING, METRES_PER_DEGREE, temperature, TOP, tundraLeft } from './model'
+import { BELTS, FOOT, kilometresNorth, MAX_WARMING, METRES_PER_DEGREE, temperature, TOP, treeline, tundraLeft } from './model'
 import { moveRail, Rail } from './Rail'
 import { Mountain } from './scene/Mountain'
 import './styles/vegetation-atlas.css'
@@ -31,12 +31,14 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
 
   const read = useCallback((h: number, w: number) => {
     const { step, tx, locale } = latest.current, number = (v: number) => Math.round(v).toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN')
+    // Warming is about the line, not about where the camera is.
+    if (step === 'warm') h = Math.min(TOP, treeline(w))
     const cooler = h - w * METRES_PER_DEGREE, belt = cooler < BELTS.conifer ? 0 : cooler < BELTS.birch ? 1 : cooler < BELTS.tundra ? 2 : 3
     const metres = Math.round(h / 10) * 10 >= TOP - 6 ? TOP : Math.round(h / 10) * 10, degrees = temperature(h) + w
     const km = Math.round(kilometresNorth(h) / 50) * 50
     moveRail(rail.current, h, w, {
       belt, height: `${number(metres)} ${tx('米')}`,
-      note: step === 'north' ? `${tx('往北')} ${number(km)} ${tx('公里')}` : `${tx('年均')} ${degrees < -.05 ? '−' : ''}${Math.abs(degrees).toFixed(1)}°C`,
+      note: step === 'warm' ? tx('能长树的线') : step === 'north' ? `${tx('往北')} ${number(km)} ${tx('公里')}` : `${tx('年均')} ${degrees < -.05 ? '−' : ''}${Math.abs(degrees).toFixed(1)}°C`,
     })
   }, [])
 

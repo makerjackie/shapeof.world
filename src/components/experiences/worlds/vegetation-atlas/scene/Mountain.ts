@@ -15,19 +15,19 @@ const SIDE: V = [-.5, .36, -.79]
 const REGION = { x: -4200, z: -9200, w: 13400, d: 14200 }
 
 const PAINT = {
-  linden: { dark: [.062, .112, .02], light: [.105, .18, .03], through: [.25, .36, .035] },
-  oak: { dark: [.05, .085, .018], light: [.088, .135, .026], through: [.2, .27, .03] },
-  birch: { dark: [.085, .145, .03], light: [.13, .205, .045], through: [.3, .4, .055] },
+  linden: { dark: [.062, .112, .02], light: [.092, .175, .032], through: [.17, .33, .04] },
+  oak: { dark: [.05, .085, .018], light: [.088, .135, .026], through: [.14, .25, .035] },
+  birch: { dark: [.085, .145, .03], light: [.13, .205, .045], through: [.22, .37, .06] },
   pine: { dark: [.024, .05, .028], light: [.05, .088, .045], through: [.085, .125, .04] },
   spruce: { dark: [.016, .035, .021], light: [.036, .066, .034], through: [.055, .085, .028] },
   fir: { dark: [.018, .042, .03], light: [.042, .08, .052], through: [.055, .095, .045] },
-  larch: { dark: [.075, .125, .032], light: [.12, .19, .05], through: [.27, .38, .07] },
-  erman: { dark: [.08, .135, .028], light: [.125, .195, .04], through: [.29, .39, .045] },
+  larch: { dark: [.075, .125, .032], light: [.11, .19, .05], through: [.21, .35, .07] },
+  erman: { dark: [.08, .135, .028], light: [.112, .19, .045], through: [.21, .36, .055] },
 } as const
 const LOW_PAINT = {
-  fern: { dark: [.06, .115, .02], light: [.1, .18, .03], through: [.22, .33, .035] },
-  shrub: { dark: [.05, .095, .02], light: [.09, .155, .03], through: [.2, .3, .035] },
-  sedge: { dark: [.1, .125, .035], light: [.17, .19, .06], through: [.3, .33, .08] },
+  fern: { dark: [.06, .115, .02], light: [.1, .18, .03], through: [.17, .3, .04] },
+  shrub: { dark: [.05, .095, .02], light: [.08, .15, .03], through: [.15, .27, .04] },
+  sedge: { dark: [.1, .125, .035], light: [.16, .175, .065], through: [.26, .28, .09] },
   rhododendron: { dark: [.03, .062, .02], light: [.065, .11, .032], through: [.13, .19, .03], flower: [.86, .8, .5] },
   dryas: { dark: [.05, .085, .03], light: [.09, .13, .045], through: [.16, .22, .05], flower: [.9, .9, .84] },
   poppy: { dark: [.06, .1, .035], light: [.1, .15, .05], through: [.18, .25, .05], flower: [.88, .76, .22] },
@@ -48,9 +48,9 @@ export class Mountain {
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(40, 1, .6, 30000)
   private readonly uniforms = {
-    uSun: { value: new THREE.Vector3(...SUN) }, uSunCol: { value: new THREE.Color(3.5, 2.75, 1.85) }, uSkyCol: { value: new THREE.Color(.72, .92, 1.08) },
-    uHazeCool: { value: new THREE.Color(.56, .70, .74) }, uHazeWarm: { value: new THREE.Color(1.12, .90, .62) }, uZenith: { value: new THREE.Color(.17, .36, .56) },
-    uAir: { value: new THREE.Vector4(.000034, .00023, 420, 0) }, uTime: { value: 0 }, uWind: { value: .4 }, uWarm: { value: 0 }, uMist: { value: 1 },
+    uSun: { value: new THREE.Vector3(...SUN) }, uSunCol: { value: new THREE.Color(3.35, 2.75, 2) }, uSkyCol: { value: new THREE.Color(.72, .92, 1.08) },
+    uHazeCool: { value: new THREE.Color(.47, .62, .68) }, uHazeWarm: { value: new THREE.Color(1.0, .80, .53) }, uZenith: { value: new THREE.Color(.17, .36, .56) },
+    uAir: { value: new THREE.Vector4(.00003, .00018, 420, 0) }, uTime: { value: 0 }, uWind: { value: .4 }, uWarm: { value: 0 }, uMist: { value: 1 }, uUnder: { value: 0 },
   }
   private readonly small: boolean
   private readonly mist: THREE.Mesh[] = []
@@ -110,7 +110,7 @@ export class Mountain {
     for (const [i, y] of [0, 26, 54, 84].entries()) {
       if (small && i === 3) continue
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000).rotateX(-Math.PI / 2), this.material(glsl.cloudVertex, glsl.cloudFragment, { transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uHeights: { value: this.field }, uRegion: { value: new THREE.Vector4(REGION.x, REGION.z, REGION.w, REGION.d) }, uLayer: { value: i / 3 } } }))
-      mist.position.y = 1080 + y; mist.renderOrder = 10 + i; this.mist.push(mist); scene.add(mist)
+      mist.position.y = 1130 + y; mist.renderOrder = 10 + i; this.mist.push(mist); scene.add(mist)
     }
     this.ready = true; this.resize()
   }
@@ -164,7 +164,7 @@ export class Mountain {
     const { small, coarse } = this, rand = random(4), eyes: V[] = [], places: number[][] = []
     for (let h = 700; h <= 2300; h += 40) { const c = crest(reach(h)); eyes.push([c.x, h, c.z]) }
     const looks = [true, false].flatMap(tall => [[pose('foot', FOOT, tall).at, .9, 0], [pose('far', FOOT, tall).at, .8, 120]] as const)
-    const rings = small ? [[0, 330, 10.5, 1], [330, 900, 17, 1.12], [900, 2500, 33, 1.5]] : [[0, 380, 7.6, 1], [380, 1000, 11.5, 1.06], [1000, 2900, 23, 1.32]]
+    const rings = small ? [[0, 300, 9.5, 1], [300, 900, 14, 1.15], [900, 2600, 27, 1.5]] : [[0, 360, 7, 1], [360, 1050, 8.6, 1.04], [1050, 3000, 17, 1.3]]
     const chunk = 420, key = (x: number, z: number) => `${Math.floor(x / chunk)},${Math.floor(z / (chunk * 1.6))}`, chunks = new Map<string, number[]>()
     const nearest = (x: number, z: number) => { let d = Infinity; for (const e of eyes) d = Math.min(d, (e[0] - x) ** 2 + (e[2] - z) ** 2); return Math.min(Math.sqrt(d), ...looks.map(([at, k, more]) => Math.hypot(at[0] - x, at[2] - z) * k + more)) }
     for (const [from, to, gap, size] of rings) for (let x = -2600; x < 4300; x += gap) for (let z = -4600; z < 4300; z += gap) {
@@ -173,8 +173,11 @@ export class Mountain {
       const path = crest(clamp(px, -900, 4150)).z
       if (Math.abs(pz - path) < 7 && px > -300) continue
       const y = coarse(px, pz); if (y > 2620) continue
+      if (d > 240 && coarse(px, pz + 14) - coarse(px, pz - 14) > 6) continue
       places.push([px, heightAt(px, pz), pz, size])
     }
+    // Small birches stand closer together.
+    for (let i = 0; i < (small ? 5000 : 15000); i++) { const s = reach(mix(1660, 2060, rand())), c = crest(s), z = c.z - 9 - 190 * rand() ** 1.4, x = c.x + (rand() - .5) * 12; places.push([x, heightAt(x, z), z, .92]) }
     const album = this.album!, material = this.material(glsl.treeVertex, glsl.treeFragment, {
       side: THREE.DoubleSide, alphaToCoverage: true,
       uniforms: { uSunMap: { value: album.sun.texture }, uSkyMap: { value: album.sky.texture }, uNear: { value: new THREE.Vector2(9, 17) }, uGrid: { value: new THREE.Vector4(1 / SPECIES.length, 1 / VARIANTS, 1 / album.sun.width, 1 / album.sun.height) } },
@@ -188,6 +191,7 @@ export class Mountain {
     this.trees = places.length
   }
   trees = 0
+  private readonly beds: THREE.Mesh[] = []
   private stand(list: number[], material: THREE.Material, high: number) {
     const geometry = this.quad(list.length / 10), data = new THREE.InstancedInterleavedBuffer(new Float32Array(list), 10), box = new THREE.Box3()
     for (let i = 0; i < list.length; i += 10) { box.expandByPoint(new THREE.Vector3(list[i], list[i + 1] - 1, list[i + 2])); box.expandByPoint(new THREE.Vector3(list[i], list[i + 1] + high, list[i + 2])) }
@@ -199,19 +203,24 @@ export class Mountain {
 
   /** Ferns, heath, flowers and stones within reach of the path. */
   private meadow() {
-    const { small, coarse } = this, rand = random(9), chunks = new Map<number, number[]>(), stones: number[] = [], total = small ? 15000 : 34000
-    for (let i = 0; i < total; i++) {
-      const s = mix(-150, 4110, rand()), c = crest(s), near = rand(), z = c.z + (near < .8 ? -(1 + 34 * rand() ** 1.5) : 1 + 7 * rand()), x = c.x + (rand() - .5) * 3, y = heightAt(x, z), k = Math.floor(x / 130)
-      let list = chunks.get(k); if (!list) chunks.set(k, list = [])
-      list.push(x, y, z, rand(), rand(), rand(), rand(), sunlit(coarse, x, y + 2, z, SUN), .8 + .5 * rand(), 0)
-      if (y > 1980 && rand() < .05 + .22 * smooth(2150, 2600, y)) stones.push(x + (rand() - .5) * 20, 0, z - rand() * 26, .12 + 1.1 * rand() ** 4, rand(), rand(), rand(), 1)
+    const { small, coarse } = this, rand = random(9), chunks = new Map<number, number[]>(), stones: number[] = [], total = small ? 52000 : 150000
+    // Heights beside the path, looked up instead of worked out again for every plant.
+    const along = 1060, across = 34, from = -160, to = 4152, deep = -52, wide = 64, strip = new Float32Array(along * across), line = Array.from({ length: along }, (_, i) => crest(mix(from, to, i / (along - 1))))
+    for (let i = 0; i < along; i++) for (let j = 0; j < across; j++) strip[i * across + j] = heightAt(line[i].x, line[i].z + deep + wide * j / (across - 1))
+    for (let n = 0; n < total; n++) {
+      const u = rand() * (along - 1.001), i = Math.floor(u), p = u - i, off = rand() < .86 ? -46 * rand() ** 1.7 : 9 * rand(), v = (off - deep) / wide * (across - 1), j = Math.floor(v), q = v - j, k = i * across + j
+      const y = (strip[k] * (1 - q) + strip[k + 1] * q) * (1 - p) + (strip[k + across] * (1 - q) + strip[k + across + 1] * q) * p, x = mix(line[i].x, line[i + 1].x, p), z = mix(line[i].z, line[i + 1].z, p) + off, c = Math.floor(x / 90)
+      let list = chunks.get(c); if (!list) chunks.set(c, list = [])
+      list.push(x, y, z, rand(), rand(), rand(), rand(), 0, .7 + .6 * rand(), 0)
+      if (y > 1980 && rand() < .008 + .05 * smooth(2150, 2600, y)) stones.push(x, y, z, .1 + 1.2 * rand() ** 4.5, rand(), rand(), rand(), 1)
     }
+    for (const list of chunks.values()) { let sun = 1; for (let i = 0; i < list.length; i += 10) { if (i % 80 === 0) sun = sunlit(coarse, list[i], list[i + 1] + 3, list[i + 2], SUN); list[i + 7] = sun } }
     const album = this.lowAlbum!, material = this.material(glsl.lowVertex, glsl.treeFragment, { side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { uSunMap: { value: album.sun.texture }, uSkyMap: { value: album.sky.texture }, uGrid: { value: new THREE.Vector4(1 / LOW.length, 1, 1 / album.sun.width, 1 / album.sun.height) } } })
-    for (const list of chunks.values()) this.scene.add(this.stand(list, material, 2))
+    for (const list of chunks.values()) { const bed = this.stand(list, material, 2); this.beds.push(bed); this.scene.add(bed) }
     const rock = new THREE.IcosahedronGeometry(1, small ? 2 : 3), at = rock.getAttribute('position')
     for (let i = 0; i < at.count; i++) { const x = at.getX(i), y = at.getY(i), z = at.getZ(i), k = .82 + .26 * Math.sin(x * 2.7 + 1) * Math.cos(z * 3.1 + y * 2) + .1 * Math.sin(y * 7 + x * 5) * Math.sin(z * 8); at.setXYZ(i, x * k, y * k, z * k) }
     rock.computeVertexNormals()
-    for (let i = 0; i < stones.length; i += 8) stones[i + 1] = heightAt(stones[i], stones[i + 2]) - stones[i + 3] * .12
+    for (let i = 0; i < stones.length; i += 8) stones[i + 1] -= stones[i + 3] * .1
     const geometry = new THREE.InstancedBufferGeometry(); geometry.index = rock.index; geometry.setAttribute('position', at); geometry.setAttribute('normal', rock.getAttribute('normal')); geometry.instanceCount = stones.length / 8
     const data = new THREE.InstancedInterleavedBuffer(new Float32Array(stones), 8)
     geometry.setAttribute('aRoot', new THREE.InterleavedBufferAttribute(data, 4, 0)); geometry.setAttribute('aDice', new THREE.InterleavedBufferAttribute(data, 4, 4))
@@ -267,7 +276,10 @@ export class Mountain {
     uniforms.uWarm.value = now.warming
     uniforms.uWind.value = (this.still ? 0 : 1) * mix(.35, 1.9, smooth(1200, 2500, now.height))
     // Below the cloud it is a thin band across the mountain; above, a floor.
-    uniforms.uMist.value = mix(.42, .96, smooth(1150, 1500, eye)) * (.25 + .75 * smooth(10, 120, Math.abs(eye - 1110)))
+    uniforms.uMist.value = mix(.5, .97, smooth(1180, 1480, eye)); uniforms.uUnder.value = 1 - smooth(1120, 1240, eye)
+    for (const bed of this.beds) bed.visible = Math.abs(bed.geometry.boundingSphere!.center.x - camera.position.x) < 170
+    // The climb goes through the cloud, and comes out above it.
+    uniforms.uAir.value.w = (1 - Math.max(kf, kg)) * .0085 * smooth(1040, 1130, now.height) * (1 - smooth(1190, 1310, now.height))
     for (const m of this.mist) { m.position.x = camera.position.x; m.position.z = camera.position.z }
 
     renderer.info.reset()

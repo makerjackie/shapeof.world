@@ -13,7 +13,7 @@ export function pose(shot: Shot, height: number, tall: boolean): Pose {
   if (shot === 'foot') { const x = tall ? -1700 : -1500, z = 3900, at: V = [x, heightAt(x, z) + 46, z]; return { at, to: tall ? [3500, 1900, -900] : [3000, 1700, -900], lens: tall ? 46 : 33 } }
   if (shot === 'far') { const at: V = tall ? [1500, 2420, 900] : [1750, 2400, 760]; return { at, to: tall ? [3500, 2270, -900] : [3300, 2230, -900], lens: tall ? 46 : 36 } }
   // The last steps go over the edge of the rim, to where the lake comes into sight.
-  const top = smooth(2560, 2688, height), c = crest(mix(reach(Math.min(TOP, Math.max(FOOT, height))), 4168, top * top))
-  const clear = mix(mix(15, 5.2, smooth(1500, 2010, height)), 2.6, smooth(2010, 2200, height)) + top * 16, at: V = [c.x, heightAt(c.x, c.z) + clear, c.z + 2]
-  return { at, to: aim(at, mix(mix(34, 46, smooth(1000, 2100, height)), 72, top), mix(mix(4, 1.5, smooth(900, 2000, height)), -12, top)), lens: tall ? 54 : 44 }
+  const top = smooth(2560, 2688, height), c = crest(mix(reach(Math.min(TOP, Math.max(FOOT, height))), 4143, top * top))
+  const clear = mix(mix(mix(23, 14, smooth(1100, 1500, height)), 5.4, smooth(1550, 2010, height)), 2.7, smooth(2010, 2200, height)), at: V = [c.x, heightAt(c.x, c.z) + clear, c.z + 2]
+  return { at, to: aim(at, mix(mix(34, 46, smooth(1000, 2100, height)), 72, top), mix(mix(3, 1.5, smooth(900, 2000, height)), -8.5, top)), lens: tall ? 54 : 44 }
 }

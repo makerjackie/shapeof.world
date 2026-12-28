@@ -85,7 +85,8 @@ export function heightAt(x: number, z: number): number {
   const flank = Math.abs(noise(x / 190 + 31, spur * 2.6) - .5) * 2
   h -= (1 - flank) * 26 * valley * smooth(0, 1200, s) * (1 - inner)
   const angle = Math.atan2((z - CENTRE.z) * CENTRE.squash, x - CENTRE.x)
-  const teeth = (Math.pow(noise(angle * 3.1 + 11, 2.5), 1.4) - .36) * 230 + (noise(angle * 12, 8.5) - .5) * 70
+  const crag = (k: number, seed: number) => 1 - Math.abs(noise(angle * k, seed) * 2 - 1)
+  const teeth = (crag(4.3, 2.5) ** 1.6 - .42) * 190 + (crag(13, 8.5) - .5) * 95 + (crag(37, 4.5) - .5) * 34
   const path = smooth(.02, .3, Math.abs(spur)) * .9 + .1
   h += teeth * smooth(3500, 4130, s) * (1 - smooth(4260, 4540, s)) * path
   return h
