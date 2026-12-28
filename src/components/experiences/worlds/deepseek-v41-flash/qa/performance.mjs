@@ -140,6 +140,57 @@ async function scene(device,weak=false){
     await stage('tokens')
     await boot()
     console.log(key,'boot',JSON.stringify(stats.boot))
+    // Exercise the optional 40-layer path while it is still cold. Record
+    // input-to-second-frame separately from the script navigation delay.
+    const interact=selector=>page.evaluate(async sel=>{
+      const target=document.querySelector(sel)
+      if(!target)throw new Error('missing '+sel)
+      const t=performance.now()
+      target.click()
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      return +(performance.now()-t).toFixed(1)
+    },selector)
+    stats.foreground={}
+    stats.foreground.narrow=await interact('.ds-start-depth')
+    await q('.ds41[data-depth="1"]').waitFor()
+    await measure('40-layers',()=>sweep())
+    await tap('.ds-open-coordinate')
+    await q('.ds-block-coordinate').waitFor()
+    stats.foreground.cut=await interact('.ds-block-coordinate')
+    await q('.ds-bench .ds-ripple').waitFor()
+    await tap('.ds-bench .ds-ripple')
+    await tap('.ds-bench .ds-open-gap')
+    await q('.ds-gap-equation').waitFor()
+    await measure('gap',dragCanvas)
+    await tap('.ds-first-switch')
+    await tap('.ds-open-signal')
+    await q('.ds-walk-mode select').selectOption('1')
+    await measure('signal-724',()=>sweep())
+    await reset()
+    await stage('tokens')
+    stats.foreground.warm=[]
+    for(let i=0;i<5;i++){
+      stats.foreground.warm.push(await interact('.ds-start-depth'))
+      await q('.ds-open-coordinate').waitFor()
+      await tap('.ds-open-coordinate')
+      await tap('.ds-block-coordinate')
+      await tap('.ds-ripple')
+      await tap('.ds-open-gap')
+      await tap('.ds-gap-equation')
+      await q('.ds-dialog .ds-revert').waitFor()
+      await tap('.ds-dialog .wk-card-head button')
+      await reset()
+      await stage('tokens')
+      if(i===0||i===4){
+        await pause(400)
+        await heap('depth-cycle-'+(i+1))
+      }
+    }
+    console.log(key,'activation to second frame in ms',stats.foreground)
+    if(process.env.DS12_ONLY_DEPTH==='1'){
+      stats.complete=true
+      return
+    }
     await measure('orbit',dragCanvas)
     await q('.ds41 [role=img]').press('Home')
     await tap('.ds-sentence [data-end]')

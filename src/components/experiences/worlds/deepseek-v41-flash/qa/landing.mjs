@@ -121,3 +121,6 @@ try{
 }
 assert.deepEqual(traffic,{outside:0,metrics:0})
 assert.equal(issues.length,0)
+for (const [key,stats] of Object.entries(results)) {
+  assert.deepEqual(stats.warnings, [], key+' opening hit targets, height and text width')
+}

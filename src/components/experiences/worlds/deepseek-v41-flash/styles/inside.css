@@ -172,6 +172,14 @@
 @container (max-width:365px) or (max-height:410px) {
   .wk .ds41 .ds-forecast { min-height:30px; }
 }
+@container (max-width:760px) and (max-height:510px) and (orientation:landscape) {
+  .ds41[data-language=en] .ds-forecast > svg { display:none; }
+  .ds41[data-language=en] .ds-winner { gap:5px; }
+  .ds41[data-language=en] .ds-forecast b { font-size:14px; }
+}
+@container (max-width:365px) and (max-height:600px) and (orientation:portrait) {
+  .ds41[data-at=tokens][data-shown=false] .ds-machine .ds-viewport { bottom:36px; }
+}
 
 .wk .ds41 .ds-op-link { display:inline-flex; align-items:center; gap:5px; color:var(--wk-accent); min-height:30px; }
 .ds-op-link svg { width:13px; height:13px; }

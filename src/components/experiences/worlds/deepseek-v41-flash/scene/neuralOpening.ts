@@ -299,6 +299,11 @@ export function neuralOpening(p: SceneProps, aspect: number): Assembly | undefin
   gate(m,graph,router,view,dec)
   contributions(m,graph,mix,view,dec,hidden)
   candidates(m,net,view,hidden,p.lang)
+  // Preserve the evidence boundary in captures that omit the HTML legend.
+  // This title belongs to the same miniature as the input, including 8 → 2.
+  const caption:V = view.tall ? [entry[0]-1.744/view.sx,entry[1],.92] : [entry[0],4.765,.92]
+  label(m,caption,view.zh?'两层微型实算':'2-layer mini',view.tall?3.29:Math.min(4.89,3.295*view.sx),
+    view.tall?.74:.748*view.size,0x474075,station(0))
   for (const b of m.blocks) b.at = view.place(b.at)
   for (const line of m.paths) line.points = line.points.map(view.place)
   for (const l of m.lights) l.at = view.place(l.at)

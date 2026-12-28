@@ -40,6 +40,7 @@ describe('miniature neural opening', () => {
     const p=entranceFixture()
     for (const [w,h] of [[900,700],[606,214],[606,360],[390,575],[390,365],[320,126]]) {
       const m=assemble(p,w/h), f=fit(m,w,h)
+      expect(m.blocks.some(b=>b.mark?.title===(p.lang==='zh'?'两层微型实算':'2-layer mini'))).toBe(true)
       const reachable=new Set<number>()
       for (const b of m.blocks.filter(b=>b.pick)) {
         const [x,y]=project(f,b.at)
