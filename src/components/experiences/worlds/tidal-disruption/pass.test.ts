@@ -116,7 +116,7 @@ describe('where bent light puts things', () => {
   })
   it('matches the weak-field bend 2 rs / b far from the hole', () => {
     // Hole, eye and source nearly in line, both far away: the textbook lens equation.
-    const far = 4e4, source = 3e4, b0 = 3000
+    const far = 4e3, source = 3e3, b0 = 300
     const [x, y] = seen(b0, source, [0, -far * Math.cos(.06), far * Math.sin(.06)], 1)
     const height = far * Math.sin(.06), along = far * Math.cos(.06)
     // Angle from the hole to the image, against the straight direction.

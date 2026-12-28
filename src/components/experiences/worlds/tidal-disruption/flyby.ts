@@ -99,8 +99,8 @@ export class Flyby {
   look(k: number, turn: [number, number] = this.turned, closer = this.closer) {
     this.turned = turn; this.closer = closer
     const wide = this.torn && this.stage !== 'aim' ? ease(.4, 4.6, this.since) : 0
-    const want = this.slab ? { pitch: 52, far: mix(590, 1010, wide), fov: 84, at: [mix(-.16, .1, wide), mix(.04, -.10, wide)] }
-      : this.low ? { pitch: 46, far: mix(640, 1080, wide), fov: 56, at: [mix(.22, .34, wide), mix(.2, .0, wide)] }
+    const want = this.slab ? { pitch: 52, far: mix(590, 1010, wide), fov: 84, at: [mix(-.16, .1, wide), mix(.04, -.19, wide)] }
+      : this.low ? { pitch: 46, far: mix(640, 1080, wide), fov: 56, at: [mix(.22, .34, wide), mix(.2, -.08, wide)] }
       : { pitch: 47, far: mix(560, 960, wide), fov: 52, at: [mix(.17, .24, wide), mix(.06, -.12, wide)] }
     const e = this.eye
     e.pitch = mix(e.pitch, clamp(want.pitch * D + turn[1], 14 * D, 86 * D), k)

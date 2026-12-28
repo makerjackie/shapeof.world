@@ -41,8 +41,10 @@ export function Passage({ value, change, aim, again, follow, length, quiet }: {
       }
       const parted = places.since > .8
       put(0, places.near, parted); put(1, places.far, parted)
-      put(2, places.grip, places.stage !== 'fly'); put(3, places.ring)
-      setBeat(!places.torn ? 'wait' : places.stage !== 'aim' && places.since > 2.1 ? 'out' : 'in')
+      const out = places.torn && places.stage !== 'aim' && places.since > 2.1
+      // The returning gas runs through the name of the circle, which has done its work by then.
+      put(2, places.grip, places.stage !== 'fly'); put(3, places.ring, !out)
+      setBeat(!places.torn ? 'wait' : out ? 'out' : 'in')
       setEnded(places.torn && places.stage === 'rest')
     }
     return () => { follow.current = null }

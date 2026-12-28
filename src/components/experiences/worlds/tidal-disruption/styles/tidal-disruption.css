@@ -141,3 +141,19 @@
 .td-ring > span { position: absolute; top: 9px; transform: translateX(-62%); }
 .td-ring { color: #ffd9b4; font-size: 13px; white-space: nowrap; text-shadow: 0 1px 5px #000, 0 0 12px #000; }
 .td-ring b { font-weight: 560; font-variant-numeric: tabular-nums; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  /* The notes on what is calculated and what is not stay in reach beside a time bar. */
+  .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 124px); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { bottom: calc(var(--wk-rail) + 2px); }
+  /* The card of one side takes the place of the words, so the way that gas went stays in view. */
+  .wk:has(.td-pass[data-side]):has(> .wk-card) .wk-title { visibility: hidden; }
+  .wk:has(.td-pass[data-side]) .wk-card { left: 3.6cqw; right: auto; bottom: auto; top: calc(var(--wk-top) - 4px); width: min(38cqw, 300px); max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 96px); padding: 8px 14px 11px; }
+  .wk:has(.td-pass[data-side]) .wk-card h3 { margin: 0 0 3px; font-size: 16px; }
+  .wk:has(.td-pass[data-side]) .wk-card-body { font-size: 13px; line-height: 1.5; }
+  .wk:has(.td-pass) .wk-title .wk-kicker { display: flex; }
+}
+@container (max-width: 640px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { bottom: calc(var(--wk-rail) + 56px); }
+}
