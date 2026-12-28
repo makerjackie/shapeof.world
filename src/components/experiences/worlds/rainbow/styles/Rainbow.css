@@ -1,9 +1,11 @@
-/* The sky and the magnified drop are drawn on two canvases that fill the stage; everything on top comes from world-kit. */
+/* The sky, the big drop and what is written over them are canvases that fill the stage; everything on top comes from world-kit. */
 .rb-experience { position: absolute; inset: 0; background: #04060a; }
-.rb-sky, .rb-canvas, .rb-notes { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rb-sky, .rb-drop, .rb-canvas, .rb-notes { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Dragging picks a ray on the drop, or swings the camera round the scene. */
 .rb-canvas { cursor: grab; }
 .rb-canvas:active { cursor: grabbing; }
+.rb-drop { visibility: hidden; }
+.rb-experience[data-view='drop'] .rb-canvas { cursor: ns-resize; }
 .wk .rb-notes[data-experience-overlay] { z-index: 3; pointer-events: none; }
 /* A dark edge, as through a lens. */
 .rb-experience::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(130% 90% at 50% 38%, transparent 58%, rgba(2, 3, 6, .5) 100%); }
