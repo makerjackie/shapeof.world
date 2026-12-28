@@ -61,7 +61,10 @@ describe('the picture', () => {
       expect(points.length).toBe(count * 5); expect(count % 3).toBe(0)
       const x = Array.from({ length: count }, (_, i) => points[i * 5])
       expect(Math.max(...x)).toBeCloseTo(0.5); expect(Math.min(...x)).toBeCloseTo(-0.5)
-      expect(x.reduce((sum, v) => sum + v, 0)).toBeCloseTo(0, 4)
+      // Every corner has its mirror image on the other side.
+      const corner = (i: number, side: 1 | -1) => [side * points[i * 5], points[i * 5 + 1], points[i * 5 + 2]].map(v => v.toFixed(4)).join()
+      const corners = new Set(x.map((_, i) => corner(i, 1)))
+      expect(x.every((_, i) => corners.has(corner(i, -1)))).toBe(true)
     }
   })
 

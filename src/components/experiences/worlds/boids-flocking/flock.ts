@@ -61,7 +61,7 @@ export class Flock {
     const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })
     if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('The flock needs WebGL 2 with float textures')
     this.gl = gl; this.step = step
-    for (const name of Object.keys(PROGRAMS) as Name[]) this.programs[name] = makeProgram(gl, name, ...PROGRAMS[name])
+    for (const name of Object.keys(PROGRAMS) as Name[]) this.programs[name] = makeProgram(gl, name, PROGRAMS[name][0], PROGRAMS[name][1])
     for (let i = 0; i < 2; i++) {
       this.pos.push(makeTexture(gl, WIDE, ROWS[0], gl.RGBA32F)); this.vel.push(makeTexture(gl, WIDE, ROWS[0], gl.RGBA32F))
       this.na.push(makeTexture(gl, WIDE, ROWS[0], gl.RGBA16UI)); this.nb.push(makeTexture(gl, WIDE, ROWS[0], gl.RGBA16UI))
