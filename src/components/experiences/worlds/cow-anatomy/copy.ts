@@ -26,9 +26,9 @@ export const copy = {
     fat: `Fat, ${kg.fat} kg. Rendered into tallow, the base of many a hotpot.`,
     meat: `Meat, ${kg.meat} kg. The largest of the six, and still only two fifths.`,
   })[name],
-  primal: (l: Locale, where: string, label: string, share: number) => l === 'zh' ? `${where}。${label}一带占全身骨肉的 ${Math.round(share)}%。` : `${where}. The ${label} as a whole is ${Math.round(share)}% of the carcass.`,
-  neck: (l: Locale) => l === 'zh' ? `${LIVE_KG} 公斤的牛，只出 ${NECK_KG.low} 到 ${NECK_KG.high} 公斤，够涮 ${dunks.low} 到 ${dunks.high} 次。`
-    : `A ${LIVE_KG} kg animal has only ${NECK_KG.low} to ${NECK_KG.high} kg of it, enough for ${dunks.low} to ${dunks.high} dips in the hotpot.`,
+  primal: (l: Locale, where: string, label: string, share: number) => l === 'zh' ? `${where}。${label}一带占全身骨肉的 ${Math.round(share)}%。` : `${where}. The whole ${label} is ${Math.round(share)}% of the carcass.`,
+  neck: (l: Locale) => l === 'zh' ? `脖仁是后颈上带雪花的一小块。${LIVE_KG} 公斤的牛，只出 ${NECK_KG.low} 到 ${NECK_KG.high} 公斤，够涮 ${dunks.low} 到 ${dunks.high} 次。`
+    : `Boren is a small marbled piece at the back of the neck. A ${LIVE_KG} kg animal gives only ${NECK_KG.low} to ${NECK_KG.high} kg, enough for ${dunks.low} to ${dunks.high} rounds in the hotpot.`,
   table: (l: Locale) => l === 'zh'
     ? `肉 ${kg.meat}、肥油 ${kg.fat}、骨头 ${kg.bone}、皮 ${kg.hide}、内脏和头蹄 ${kg.offal}、水分和其他 ${kg.other}，加起来 ${LIVE_KG} 公斤，都取整到 5 公斤。`
     : `Meat ${kg.meat}, fat ${kg.fat}, bone ${kg.bone}, hide ${kg.hide}, organs, head and feet ${kg.offal}, water and the rest ${kg.other}: ${LIVE_KG} kg in all, each to the nearest 5 kg.`,

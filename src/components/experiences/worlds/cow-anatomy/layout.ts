@@ -14,6 +14,8 @@ export type Box = {
   edge: number
   /** Lower end of the words. */
   text: number
+  /** Height of a name under a dish on phones: English names need two lines. */
+  name?: number
 }
 export type Cow = { x: number; y: number; w: number }
 export type Shape = 'wide' | 'low' | 'tall'
@@ -48,7 +50,7 @@ export function layout(step: StepId, box: Box): Place {
   const { w: W, h: H, top, floor, edge, text } = box, shape = shapeOf(W, H)
   const nothing = { shape, dial: null, dish: 0, dishes: [], plate: null }
   if (shape === 'tall') {
-    const names = step === 'parts' ? 22 : 0, gap = 8, side = Math.max(14, W * .04)
+    const names = step === 'parts' ? box.name ?? 22 : 0, gap = 8, side = Math.max(14, W * .04)
     const d = Math.min(104, (W - 2 * side - 5 * gap) / 6, (floor - top) * .105), wide = 6 * d + 5 * gap, from = (W - wide) / 2
     const first = floor - 12 - 2 * (d + names) - gap
     const dishes = [...row(6, from, first + d / 2, d, gap), ...row(5, from, first + d / 2 + d + names + gap, d, gap)]

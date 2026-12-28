@@ -54,7 +54,7 @@
 .ca-hand path { fill: #8e2f22; stroke: none; }
 .ca-hand circle { fill: #8e2f22; }
 .ca-dial p { left: 0; right: 0; top: 62.5%; text-align: center; line-height: 1; }
-.ca-dial strong { font: 900 calc(var(--s) * .092)/1 var(--ca-serif); font-variant-numeric: tabular-nums; }
+.ca-dial strong { font: 900 calc(var(--s) * .085)/1 var(--ca-serif); font-variant-numeric: tabular-nums; }
 .ca-dial small { display: block; margin-top: 2px; color: var(--wk-soft); font-size: 13px; }
 .ca-dial[data-small] p { left: 104%; top: 36%; right: auto; white-space: nowrap; text-align: left; }
 .ca-dial[data-small] small { display: inline; }
@@ -73,6 +73,8 @@
 .ca-world[data-shape='low'] .ca-region { min-height: 30px; padding: 0 2px; }
 .ca-world[data-shape='tall'] .ca-region { align-items: flex-end; border-radius: 12px; }
 .ca-world[data-shape='tall'] .ca-region span { padding: 1px 5px 3px; background: none; box-shadow: none; font-size: 14px; white-space: nowrap; }
+.ca-world[data-shape='tall'][data-latin] .ca-region { align-items: flex-start; }
+.ca-world[data-shape='tall'][data-latin] .ca-region span { margin-top: calc(100% - 4px); font-size: 12px; line-height: 1.12; text-align: center; white-space: normal; }
 .ca-world[data-shape='tall'] .ca-region[aria-pressed='true'] span { background: var(--wk-accent); }
 .ca-dish[data-picked] { scale: 1.1; z-index: 1; }
 .wk .ca-share { align-items: flex-start; opacity: 1; visibility: visible; pointer-events: auto; animation: ca-in .5s 1.3s backwards; }
@@ -127,7 +129,10 @@
   .ca-share span { font-size: 12px; }
   .ca-share strong { font-size: 28px; }
   .ca-share small { font-size: 12px; }
-  .wk:has(> .ca-world:is([data-step='cut'], [data-step='parts'])) .wk-tools { right: 5cqw; bottom: calc(var(--wk-rail) + 76px); }
+  /* Between two short names there is no room for both to be centred. */
+  .ca-share[data-part='hide'] span { translate: -4px; }
+  .ca-share[data-part='bone'] span { translate: 3px; }
+  .wk:has(> .ca-world[data-shape='tall']:is([data-step='cut'], [data-step='parts'])) .wk-tools { right: 5cqw; bottom: calc(var(--wk-rail) + 76px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .ca-probe { bottom: calc(var(--wk-rail) + 44px); }
@@ -144,5 +149,12 @@
   .ca-share span { height: 60px; font-size: 12px; }
   .ca-share strong { font-size: 22px; }
   .ca-share small { font-size: 12px; }
+}
+/* Phones held sideways: the slices beside their name, or the words run into the bar. */
+@container (max-height: 510px) and (orientation: landscape) and (min-width: 721px) {
+  .ca-pick { display: grid; grid-template-columns: 74px 1fr; column-gap: 8px; }
+  .ca-pick .ca-food { width: 74px; margin: 0; grid-row: 1 / 3; align-self: center; }
+  .ca-pick h3 { align-self: end; }
+  .ca-pick p:last-child { grid-column: 1 / -1; margin-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .ca-world *, .ca-share, .ca-dial { animation: none !important; transition-delay: 0s !important; } }

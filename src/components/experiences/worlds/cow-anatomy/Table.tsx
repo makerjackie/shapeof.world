@@ -5,6 +5,7 @@
  */
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type Ref } from 'react'
 
+import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { cuts, type CutId } from './cow-data'
 import { GAP, layout, onPage, type Box, type Cow, type Place, type StepId } from './layout'
@@ -72,7 +73,7 @@ export function Table({ ref, step, start: opensAt, cut, onCut, share, onShare, o
   onHold: () => void
   reduced: boolean
 }) {
-  const tx = useExperienceI18n()
+  const tx = useExperienceI18n(), { locale } = useI18n(), name = locale === 'en' ? 32 : 22
   const root = useRef<HTMLDivElement>(null), air = useRef<HTMLCanvasElement>(null), knife = useRef<HTMLDivElement>(null), hand = useRef<SVGGElement>(null), reading = useRef<HTMLElement>(null)
   const food = useRef<Array<HTMLElement | null>>([]), probe = useRef<HTMLElement>(null)
   const [box, setBox] = useState<Box | null>(null), [ready, setReady] = useState(false), [flat, setFlat] = useState(false), [held, setHeld] = useState(false), [column, setColumn] = useState<number>(opensAt)
@@ -82,7 +83,7 @@ export function Table({ ref, step, start: opensAt, cut, onCut, share, onShare, o
     const at = probe.current, stage = root.current
     if (!at || !stage) return
     const title = stage.closest('.wk')?.querySelector<HTMLElement>('.wk-title')
-    const next: Box = { w: stage.clientWidth, h: stage.clientHeight, top: at.offsetTop, floor: at.offsetTop + at.offsetHeight, edge: at.offsetLeft, text: title ? title.offsetTop + title.offsetHeight : at.offsetTop }
+    const next: Box = { w: stage.clientWidth, h: stage.clientHeight, top: at.offsetTop, floor: at.offsetTop + at.offsetHeight, edge: at.offsetLeft, text: title ? title.offsetTop + title.offsetHeight : at.offsetTop, name }
     if (next.w && next.h) setBox(was => was && (Object.keys(next) as Array<keyof Box>).every(key => was[key] === next[key]) ? was : next)
   }
   useLayoutEffect(measure)
@@ -124,7 +125,7 @@ export function Table({ ref, step, start: opensAt, cut, onCut, share, onShare, o
   useEffect(() => {
     const stage = root.current!, sky = air.current!.getContext('2d')!, canvas = document.createElement('canvas'), s = scene.current
     let wall: Wall | null = null, frame = 0, last = 0, gone = false, pieces: Array<Slab | null> = [], size = '', half = false, start = 0
-    canvas.className = 'ca-wall'; canvas.setAttribute('aria-hidden', 'true'); stage.prepend(canvas)
+    canvas.className = 'ca-wall'; canvas.setAttribute('aria-hidden', 'true'); stage.insertBefore(canvas, stage.firstChild)
     const lost = (event: Event) => { event.preventDefault(); wall = null; if (!gone) setFlat(true) }
     canvas.addEventListener('webglcontextlost', lost)
     const large = stage.clientWidth * Math.min(2, devicePixelRatio) > 1300 ? '' : '-s'
@@ -192,7 +193,7 @@ export function Table({ ref, step, start: opensAt, cut, onCut, share, onShare, o
       const word = String(Math.round(kg)); if (reading.current && s.said !== word) { reading.current.textContent = word; s.said = word }
       if (Math.abs(s.seen - s.goal) >= 20 || (s.goal !== s.seen && !s.auto)) { s.seen = s.goal; setColumn(Math.round(s.goal)) }
       const blade = knife.current
-      if (blade) { const long = cow.w * PLATE.h / PLATE.w * (place.shape === 'tall' ? 1.22 : 1.04); blade.style.height = `${long}px`; blade.style.width = `${long * BLADE.w}px`; blade.style.transform = `translate(${cow.x + s.k / PLATE.w * cow.w - long * BLADE.w * BLADE.edge}px, ${cow.y - long * BLADE.tip}px)` }
+      if (blade) { const high = cow.w * PLATE.h / PLATE.w, long = place.shape === 'tall' ? Math.max(high * 1.02, Math.min(high * 1.22, place.dishes.length ? (place.dishes[0][1] - place.dish / 2 - 4 - cow.y) / (1 - BLADE.tip) : Infinity)) : high * 1.04; blade.style.height = `${long}px`; blade.style.width = `${long * BLADE.w}px`; blade.style.transform = `translate(${cow.x + s.k / PLATE.w * cow.w - long * BLADE.w * BLADE.edge}px, ${cow.y - long * BLADE.tip}px)` }
       stage.style.setProperty('--ca-knife', String(clamp(s.k / PLATE.w)))
       // The lamp hangs a little loose and leans towards the knife.
       const sway = s.reduced ? 0 : time / 1000, still = place.shape === 'tall' ? .5 : .62
@@ -243,7 +244,7 @@ export function Table({ ref, step, start: opensAt, cut, onCut, share, onShare, o
   const labels = step === 'parts' && place
   const percent = Math.round(clamp((column - KNIFE.start) / (KNIFE.end - KNIFE.start)) * 100)
   return (
-    <div ref={root} className="ca-world" data-step={step} data-shape={shape} data-ready={ready || undefined} data-flat={flat || undefined} data-held={held || undefined}
+    <div ref={root} className="ca-world" data-step={step} data-shape={shape} data-latin={locale === 'en' || undefined} data-ready={ready || undefined} data-flat={flat || undefined} data-held={held || undefined}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={tap}>
       <i ref={probe} className="ca-probe" aria-hidden="true" />
       {flat && <div className="ca-flat" aria-hidden="true" style={{ left: cow.x, top: cow.y, width: cow.w }}><img src={`${FOLDER}plate-muscle-s-v1.webp`} alt="" /><img src={`${FOLDER}plate-hide-s-v1.webp`} alt="" /></div>}
@@ -296,7 +297,7 @@ export function Table({ ref, step, start: opensAt, cut, onCut, share, onShare, o
       <div className="ca-regions" role="group" aria-label={tx('牛身上的部位')} data-on={!!labels || undefined}>
         {cuts.map((item, i) => {
           const region = regionOf(item.id), at = tall ? dishes[i] ?? [0, 0] : onPage(cow, ...(aside(region) ?? region.at))
-          return <button key={item.id} type="button" className="ca-region" tabIndex={labels ? 0 : -1} aria-pressed={item.id === cut} style={tall ? { left: at[0] - dish / 2 - 3, top: at[1] - dish / 2 - 3, width: dish + 6, height: dish + 28 } : { left: at[0], top: at[1] }} onClick={() => onCut(item.id)}><span>{tx(item.label)}</span></button>
+          return <button key={item.id} type="button" className="ca-region" tabIndex={labels ? 0 : -1} aria-pressed={item.id === cut} style={tall ? { left: at[0] - dish / 2 - 3, top: at[1] - dish / 2 - 3, width: dish + 6, height: dish + name + 6 } : { left: at[0], top: at[1] }} onClick={() => onCut(item.id)}><span>{tx(item.label)}</span></button>
         })}
       </div>
       {plate && <i className="ca-dish ca-plate" data-on="true" aria-hidden="true" style={{ width: plate.s, height: plate.s, left: plate.x, top: plate.y }}><b style={onSheet(cuts.find(item => item.id === cut)!.atlas)} /></i>}
