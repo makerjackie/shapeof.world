@@ -167,7 +167,10 @@ html[lang^='zh'] :is(.home-intro h2, .home-pick-copy strong, .home-subjects a) {
 .home-spread--full.is-paper .home-pick-media::after { content: none; }
 .home-spread--full.is-paper .home-pick-media picture { position: absolute; inset: 10% 0 0; }
 .home-spread--full.is-paper .home-pick-media img { -webkit-mask-image: linear-gradient(transparent, #000 26%); mask-image: linear-gradient(transparent, #000 26%); }
-.home-spread--full.is-paper .home-pick-copy > span { color: #3b443f; }
+/* The words keep to the empty sky, above the trees. */
+.home-spread--full.is-paper .home-pick-copy { max-inline-size: none; padding-inline-end: var(--home-edge); }
+.home-spread--full.is-paper .home-pick-copy > em { background: var(--home-paper); }
+.home-spread--full.is-paper .home-pick-copy > span { max-inline-size: 46em; color: #3b443f; }
 
 @media (hover: hover) {
   .home-release:hover { color: var(--text); }
