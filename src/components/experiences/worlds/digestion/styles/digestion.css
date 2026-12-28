@@ -94,6 +94,7 @@
   .digestion-failed p { top: 32%; right: 12cqw; }
 }
 @container (max-height: 690px) and (orientation: portrait) {
+  .digestion-pin:nth-child(2) .wk-pin span { top: 44px; bottom: auto; }
   .digestion-failed[data-still="true"] p { bottom: calc(var(--wk-rail) + 154px); }
 }
 
