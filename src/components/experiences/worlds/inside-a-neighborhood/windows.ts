@@ -4,6 +4,8 @@ import type { Hours } from './day'
 /** One clock behind every window, lamp and shutter. Uniforms, so that nothing is rebuilt as the day goes by. */
 export const clockwork = {
   hour: { value: 6 }, dark: { value: 0 }, seconds: { value: 0 },
+  /** Haze over the streets outside the wall. The compound itself stays clear. */
+  haze: { value: 0 },
   /** 1 with mains power, 0 in a cut. The town outside keeps its own supply. */
   power: { value: 1 },
   /** Height the water reaches in the tower, and how much the picture is about water. */

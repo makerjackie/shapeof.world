@@ -50,6 +50,24 @@ float chance(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23)) + vSeed * 91.
   return m
 }
 
+/** Haze that lies in the streets, thicker away from the wall and thinner with height,
+ * so the compound is always the clearest thing in the picture. */
+function hazy(m: T.MeshStandardMaterial, key = '') {
+  const before = m.onBeforeCompile.bind(m)
+  m.onBeforeCompile = (s, gl) => {
+    before(s, gl)
+    s.uniforms.uHaze = clockwork.haze
+    s.fragmentShader = `uniform float uHaze;
+` + s.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
+  vec3 spot = cameraPosition - vViewPosition * mat3(viewMatrix);
+  vec2 away = max(abs(spot.xz - vec2(${((X0 + X1) / 2).toFixed(2)}, ${((Z0 + Z1) / 2).toFixed(2)})) - vec2(${((X1 - X0) / 2).toFixed(2)}, ${((Z1 - Z0) / 2).toFixed(2)}), 0.);
+  float veil = uHaze * smoothstep(8., 170., length(away)) * mix(1., .56, smoothstep(6., 90., spot.y));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, veil);`)
+  }
+  m.customProgramCacheKey = () => 'haze' + key
+  return m
+}
+
 /** The town around the compound: pavements, a street on all four sides, and
  * buildings that fade into the haze. Low to the south and east, where the viewer stands. */
 export function outskirts(small: boolean) {
@@ -70,7 +88,7 @@ export function outskirts(small: boolean) {
   // The ground stops at the edge of the site, so the garden can be lifted out of it.
   const outer = new T.Shape([[-1400, -1400], [1400, -1400], [1400, 1400], [-1400, 1400]].map(([x, z]) => new T.Vector2(x, -z)))
   outer.holes.push(new T.Path([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]].map(([x, z]) => new T.Vector2(x, -z))))
-  const ground = new T.Mesh(new T.ShapeGeometry(outer), mat(0xb9b6a6, .95, 0))
+  const ground = new T.Mesh(new T.ShapeGeometry(outer), hazy(mat(0xb9b6a6, .95, 0)))
   ground.rotation.x = -Math.PI / 2
   ground.position.y = -.1
   ground.receiveShadow = true
@@ -178,9 +196,9 @@ export function outskirts(small: boolean) {
     if (b > .42 && !near) town.push([x + pw * (b > .7 ? .2 : -.2), 5.4, z + pd * .42, pw * .8, 11, pd * .7, tones[Math.floor(b * 9)]])
     if (far < 420) for (let k = 0; k < (lawn ? 9 : 5); k++) trees.push([x + (rnd() - .5) * 40, cz + gz * CELL_Z + Math.min(18, z - cz - gz * CELL_Z + pd / 2 + 2.5 + rnd() * 5), 4.4 + rnd() * 3])
   }
-  boxes(flat, mat(0xffffff, .88, 0), false)
-  boxes(town, townWalls(), false)
-  boxes(crowns, mat(0xffffff, .9, 0), false)
+  boxes(flat, hazy(mat(0xffffff, .88, 0)), false)
+  boxes(town, hazy(townWalls(), 'town'), false)
+  boxes(crowns, hazy(mat(0xffffff, .9, 0)), false)
   for (const s of [-1, 1]) {
     for (let x = X0 - 24; x <= X1 + 24; x += 9.4) for (const off of [2.2, PAVEMENT + STREET + 2.4]) trees.push([x + rnd(), cz + s * (d / 2 + off), 5.4 + rnd() * 1.6])
     for (let z = Z0 - 20; z <= Z1 + 20; z += 9.4) for (const off of [2.2, PAVEMENT + STREET + 2.4]) trees.push([cx + s * (w / 2 + off), z + rnd(), 5.4 + rnd() * 1.6])
@@ -192,8 +210,8 @@ export function outskirts(small: boolean) {
     p.setXYZ(i, x * k, y * k * .9, z * k)
   }
   leaves.computeVertexNormals()
-  const crownsOf = new T.InstancedMesh(leaves, mat(0xffffff, .93, 0), trees.length * 2)
-  const trunks = new T.InstancedMesh(new T.CylinderGeometry(.13, .2, 1, 6), mat(0x6f5b48, .95, 0), trees.length)
+  const crownsOf = new T.InstancedMesh(leaves, hazy(mat(0xffffff, .93, 0)), trees.length * 2)
+  const trunks = new T.InstancedMesh(new T.CylinderGeometry(.13, .2, 1, 6), hazy(mat(0x6f5b48, .95, 0)), trees.length)
   const greens = [0x5f8250, 0x77935a, 0x6b8d57, 0x89a164, 0x587a52]
   const at = new T.Object3D(), c = new T.Color()
   trees.forEach(([x, z, h], i) => {

@@ -31,6 +31,7 @@ function openCore(parent: T.Group) {
     cut.add(8.5, y + 1.48, -8.6, .16, 2.9, 4, pale, 'wall')
     cut.add(10.3, y + 1.07, -9.9, 1.0, 2.1, .1, 0xa9805c, 'wall')
     cut.add(10.3, y + 1.48, -10.2, 3.5, 2.9, .1, 0xe6dccb, 'wall')
+    cut.add(10.3, y + .52, -10.14, 3.4, 1.04, .02, 0xa9bfae, 'wall')
     cut.add(10.3, y + 2.78, -8.4, .9, .06, .22, 0xfff2cf, 'wall')
     // The far ends of the corridor: plain walls with a door and a notice board.
     cut.add(-2.5, y + 1.48, -10.2, 6.7, 2.9, .1, 0xe6dccb, 'wall')
@@ -39,7 +40,38 @@ function openCore(parent: T.Group) {
     cut.add(15, y + 1.48, -10.2, 5.7, 2.9, .1, 0xe6dccb, 'wall')
     cut.add(14.6, y + 1.07, -10.1, 1.0, 2.1, .1, 0xa9805c, 'wall')
   }
-  for (const f of [1, LEVELS]) cut.add(3.4, floorY(f) - .1, -6.1, 6.6, .2, 2.8, stone, 'slab')
+  // What people keep outside their doors: red couplets, a mat, a shoe cabinet, a plant.
+  const homes = [[10.3, -9.85], [-3.9, -10.05], [14.6, -10.05]]
+  for (let f = 1; f <= LEVELS; f++) {
+    const y = floorY(f)
+    for (const [x, w] of [[-2.5, 6.7], [15, 5.7]]) {
+      cut.add(x, y + .52, -10.14, w, 1.04, .02, 0xa9bfae, 'wall')
+      cut.add(x, y + 1.05, -10.13, w, .035, .03, 0x7d9685, 'wall')
+      cut.add(x, y + .05, -10.12, w, .1, .05, 0x7a6a58, 'wall')
+    }
+    homes.forEach(([x, z], i) => {
+      const k = (f * 7 + i * 5) % 6, red = 0xc63a2a
+      for (const s of [-1, 1]) cut.add(x + s * .54, y + 1.1, z - .02, .09, 2.2, .12, 0x6f4a30, 'wall')
+      cut.add(x, y + 2.2, z - .02, 1.17, .1, .12, 0x6f4a30, 'wall')
+      for (const [h, t] of [[1.62, .74], [.56, .78]]) cut.add(x, y + h, z + .01, .7, t, .03, 0x96683f, 'wall')
+      cut.add(x + .39, y + 1.02, z + .05, .06, .26, .07, 0xd9b36c, 'wall')
+      cut.add(x, y + 1.98, z + .03, .05, .05, .03, 0x2c2a28, 'wall')
+      if (k !== 4) {
+        for (const s of [-1, 1]) cut.add(x + s * .75, y + 1.28, z - .04, .2, 1.5, .03, red, 'wall')
+        cut.add(x, y + 2.42, z - .04, 1.1, .22, .03, red, 'wall')
+        cut.add(x, y + 1.62, z + .04, .34, .34, .02, red, 'wall')
+        cut.add(x, y + 1.62, z + .055, .17, .17, .01, 0xf2c766, 'wall')
+      }
+      cut.add(x, y + .015, z + .5, .95, .03, .56, [0x8c5a43, 0x4f6f68, 0x6d6257][k % 3], 'wall')
+      if (k % 2) {
+        cut.add(x + (i ? 1.42 : -1.3), y + .42, z + .1, .82, .84, .32, 0xd8c3a0, 'wall')
+        for (const s of [-1, 1]) cut.add(x + (i ? 1.42 : -1.3) + s * .2, y + .42, z + .27, .37, .74, .02, 0xeadbbf, 'wall')
+      }
+      for (const s of [-1, 1]) if (k < 4) cut.add(x + .15 + s * .11, y + .07, z + .86, .1, .1, .27, [0x2f3b46, 0xb8573c, 0xe8e2d4, 0x3f6b62][k], 'wall')
+      if (i) cut.add(x, y + 2.79, z + 1.5, .5, .05, .5, 0xfff2cf, 'wall')
+    })
+  }
+  for (const f of [1, LEVELS]) cut.add(2.361, floorY(f) - .11, -6.05, 5.7, .18, 2.7, stone, 'slab')
   return cut.build(parent)
 }
 

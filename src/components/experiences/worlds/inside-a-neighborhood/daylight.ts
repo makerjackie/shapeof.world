@@ -104,6 +104,8 @@ void main() { vDirection = position; gl_Position = projectionMatrix * modelViewM
       clockwork.hour.value = h
       clockwork.dark.value = Math.max(night, wet * .35)
       clockwork.seconds.value = seconds
+      const dawn = smooth(h, 4.4, 5.6) * (1 - smooth(h, 7.4, 9.6)), dusk = smooth(h, 16.8, 18.2) * (1 - smooth(h, 19, 20.4))
+      clockwork.haze.value = Math.min(.88, .36 + .46 * dawn + .2 * dusk + .16 * night + .2 * wet)
       u.uZenith.value.setRGB(...l.zenith)
       u.uLow.value.setRGB(...l.low)
       u.uGround.value.setRGB(...l.ground)
