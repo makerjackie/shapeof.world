@@ -858,9 +858,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
             const { face } = store, gain = store.flood ? 1 : 0
             let changed = false
             for (let i = 0; i < FACE; i += 1) {
-              const near = Math.max(0, 1 - Math.abs(faceImpact(i) - store.impact) / .05) * .55
+              const near = Math.max(0, 1 - Math.abs(faceImpact(i) - store.impact) / .045)
               const goal = Math.max(face[i], near, gain)
-              const next = store.flood && !reduced ? Math.min(goal, face[i] + dt * 1.6) : goal
+              const next = store.flood && !reduced ? Math.min(goal, face[i] + dt * 1.3 * (1.2 - i / FACE)) : goal
               if (next !== face[i]) { face[i] = next; changed = true }
             }
             if (changed) faceVersion += 1
@@ -870,9 +870,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
           const key = [store.order, store.impact.toFixed(4), store.beside.toFixed(3), store.step === 'angle' ? faceVersion : '-', store.flood].join('/')
           if (key !== strandKey) {
             strandKey = key
-            const beams: Beam[] = [{ order: store.order, impact: store.impact, gain: store.flood ? .4 : 1 }]
+            const beams: Beam[] = [{ order: store.order, impact: store.impact, gain: store.flood ? .3 : 1 }]
             if (store.beside > .01) beams.push({ order: 1, impact: EDGE[1].impact, gain: .5 * store.beside })
-            strandData = strands({ beams, face: store.step === 'angle' ? { order: 1, level: store.face, gain: store.flood ? .17 : .3 } : undefined }, !!glassRef.current)
+            strandData = strands({ beams, face: store.step === 'angle' ? { order: 1, level: store.face, gain: store.flood ? 1.1 : .75 } : undefined }, !!glassRef.current)
           }
           const veil = smoothstep(0.12, 0.7, store.magnify)
           const drawn = glassRef.current?.draw({ ...place, width, height, veil, strands: strandData, front: store.front, time: clock, still: reduced })

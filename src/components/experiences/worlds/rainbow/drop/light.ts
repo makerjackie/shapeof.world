@@ -53,7 +53,7 @@ export function palette(count: number) {
 export type Beam = { order: Order; impact: number; gain: number }
 export type Light = {
   beams: Beam[]
-  /** Light over the whole face, how much at each height from the middle to the edge. */
+  /** Thin rays at even steps from the middle to the edge, and how bright each one is. Where they crowd together the drop is bright. */
   face?: { order: Order; level: Float32Array; gain: number }
 }
 /** Numbers for one strand: a.xy b.xy, way travelled at a and b, brightness at a and b, r g b, half-width at a and b. */
@@ -62,8 +62,10 @@ export const STRAND = 13
 export const HALF = .055
 /** Where the light comes from, and how far it is followed after it leaves. */
 export const COMES = 4.4, GOES = 4.6
-export const FACE = 72
+export const FACE = 26
 export const faceImpact = (i: number) => .012 + (i + .5) / FACE * .972
+/** Half the thickness of one thin ray, in drop radii. */
+const THIN = .0062
 
 /** Brightness after each bounce, as drawn. A real drop keeps about a twentieth. */
 const KEPT = [1, .8, .52]
@@ -73,7 +75,7 @@ export function strands({ beams, face }: Light, fine = true): Float32Array {
   const add = (a: Point, b: Point, sa: number, sb: number, ga: number, gb: number, ink: readonly number[], wa: number, wb: number) => {
     out.push(a[0], a[1], b[0], b[1], sa, sb, ga, gb, ink[0], ink[1], ink[2], wa, wb)
   }
-  const bundle = (order: Order, heights: number[], weights: number[], step: number, colours: number, leaks: boolean) => {
+  const bundle = (order: Order, heights: number[], weights: number[], step: number, colours: number) => {
     const width = Math.max(step * .8, .011), share = step / (Math.sqrt(2 * Math.PI) * width)
     heights.forEach((b, i) => {
       if (weights[i] <= .002) return
@@ -97,7 +99,7 @@ export function strands({ beams, face }: Light, fine = true): Float32Array {
           const a = ray.path[hit], b = ray.path[hit + 1], long = Math.hypot(b[0] - a[0], b[1] - a[1])
           add(a, b, s, s + long, level * KEPT[hit], level * KEPT[hit], rgb, width, width)
           s += long
-          if (leaks && hit < order) {
+          if (hit < order) {
             // Most of the light does not bounce. It goes straight out through the back.
             const lost = exitDirection(traceDropRay(ray.impact, index, hit))
             add(b, [b[0] + lost[0] * .85, b[1] + lost[1] * .85], s, s + .85, level * KEPT[hit] * .5, 0, rgb, width, width * 1.5)
@@ -117,15 +119,32 @@ export function strands({ beams, face }: Light, fine = true): Float32Array {
     const step = 2 * HALF / (count - 1)
     const heights = Array.from({ length: count }, (_, j) => impact - HALF + j * step)
     const inside = heights.filter(b => b > .004 && b < .994)
-    bundle(order, inside, inside.map(b => gain * Math.min(1, 1.25 - ((b - impact) / HALF) ** 4)), step, fine ? 24 : 9, true)
+    bundle(order, inside, inside.map(b => gain * Math.min(1, 1.25 - ((b - impact) / HALF) ** 4)), step, fine ? 24 : 9)
   }
   if (face && face.gain > .002) {
-    const every = fine ? 1 : 3, heights: number[] = [], weights: number[] = []
-    for (let i = 0; i < FACE; i += every) {
-      heights.push(faceImpact(i))
-      weights.push(face.level[i] * face.gain)
+    const inks = palette(fine ? 14 : 7)
+    for (let i = 0; i < FACE; i++) {
+      const level = face.level[i] * face.gain, height = side(face.order) * faceImpact(i)
+      if (level <= .002) continue
+      const at = traceDropRay(height, MIDDLE, 0).path[0]
+      add([-COMES, height], at, 0, COMES + at[0], level * .7, level * .9, [1, .985, .95], THIN, THIN)
+      const rays = inks.map(({ nm }) => traceDropRay(height, shownIndex(nm), face.order))
+      const ends = rays.map(ray => {
+        const last = ray.path[ray.path.length - 1], way = exitDirection(ray)
+        return [last[0] + way[0] * GOES, last[1] + way[1] * GOES]
+      })
+      rays.forEach((ray, c) => {
+        let s = COMES + ray.path[0][0]
+        for (let hit = 0; hit <= face.order; hit++) {
+          const a = ray.path[hit], b = ray.path[hit + 1], long = Math.hypot(b[0] - a[0], b[1] - a[1])
+          add(a, b, s, s + long, level * KEPT[hit], level * KEPT[hit], inks[c].rgb, THIN, THIN)
+          s += long
+        }
+        // The colours of one ray stay joined while they part.
+        const next = ends[c + 1] ?? ends[c - 1], wide = Math.max(THIN * 1.6, Math.hypot(next[0] - ends[c][0], next[1] - ends[c][1]) * .6)
+        add(ray.path[ray.path.length - 1], [ends[c][0], ends[c][1]], s, s + GOES, level * KEPT[face.order], level * KEPT[face.order] * THIN / wide, inks[c].rgb, THIN, wide)
+      })
     }
-    bundle(face.order, heights, weights, .972 / FACE * every, fine ? 12 : 7, false)
   }
   return Float32Array.from(out)
 }

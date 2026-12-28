@@ -61,7 +61,7 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
   const room = (width - 24 - notes.cx) / radius
   const sense = order === 1 ? 1 : -1
   let far = Math.min(1.85, room)
-  while (far > 1 && at([-far, sense * impact])[1] < 92) far -= .05
+  while (far > 1 && (at([-far, sense * impact])[1] < 92 || at([-far, sense * impact])[0] > width - 24)) far -= .05
   const grip = at([-far, sense * impact])
   ctx.globalAlpha = alpha * shown(0, -1.5)
   ctx.beginPath()
@@ -96,7 +96,7 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
   }
 
   // The two ends of the colours, written where they have come apart.
-  const span = tall ? 1.3 : 1.25
+  const span = tall ? 1.3 : 1.68
   const ends = (which: Order, height2: number, level: number) => {
     ctx.globalAlpha = alpha * level
     for (const [nm, name] of [[RED, words.red], [VIOLET, words.violet]] as const) {
@@ -172,7 +172,7 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
     beside(1, EDGE[1].impact, tall ? .7 : .62, words.once, 1)
     beside(2, impact, tall ? .5 : .7, words.twice, shown(path.length - 1, .6))
   }
-  const [sx, sy] = at([-far - (tall ? 0 : .1), sense * (impact - (small ? .24 : .19))])
+  const [sx, sy] = at([-far - (tall ? 0 : .1), sense * (impact - sense * (small ? .24 : .19))])
   ctx.globalAlpha = alpha * shown(0, -2)
   text(words.sun, sx, sy, small ? 12 : 13, 'rgba(255, 244, 220, .95)', tall ? 'right' : 'center', 600)
   ctx.restore()
