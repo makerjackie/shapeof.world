@@ -9,7 +9,7 @@ export default {
     posterMobile: '/assets/posters/mobile/fluid-sim.webp',
     posterDesktop: '/assets/posters/desktop/fluid-sim.webp',
     posterTitle: '搅一杯咖啡',
-    posterHook: '勺子推一下，奶就卷出一对旋涡。旁边那杯蜂蜜，推得一样重，却卷不起来。',
+    posterHook: '勺子推一下，奶就卷出一对旋涡。旁边那杯蜂蜜，推得一样重，刚卷起一点就停了。',
     posterSource: '实时流体计算 · 稳定流体法',
     posterPosition: '50% 50%',
     question: '为什么流体被搅动后会自发形成涡旋结构？',
@@ -20,7 +20,7 @@ export default {
       en: {
         title: 'Vortices form and dissipate after a fluid is disturbed',
         posterTitle: 'Stir a cup of coffee',
-        posterHook: 'One push of the spoon and the milk rolls into a pair of swirls. Push the honey beside it just as hard and it never rolls up.',
+        posterHook: 'One push of the spoon and the milk rolls into a pair of swirls. Push the honey beside it just as hard and it barely begins to curl.',
         posterSource: 'Live fluid computation · Stable Fluids',
         question: 'Why does fluid spontaneously form vortex structures after being stirred?',
         hook: 'Push once with the spoon and the milk curls up where fast meets slow. Push honey the same way and the swirls stop as soon as they start.',
