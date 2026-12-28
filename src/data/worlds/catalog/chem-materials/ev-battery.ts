@@ -23,7 +23,7 @@ export default {
       posterHook: 'Go in layer by layer and find where the electricity is kept.',
       posterSource: 'A battery model computed live',
       question: 'Where does an electric car keep its electricity?',
-      hook: 'Lift the lid, pull out a module, draw a single cell, peel off its steel can and unroll 79 centimetres of foil. Keep going until you are between two sheets of graphite, where the lithium lives.',
+      hook: 'Open up the pack, pull out a module, draw a single cell, peel off its steel can and unroll 79 centimetres of foil. Keep going until you are between two sheets of graphite, where the lithium lives.',
       payoff: 'Charging moves lithium ions into graphite, and driving lets them go home. See why they slow down in the cold, crowd at the door near the end of a fast charge, and get trapped as the battery ages.',
       topicLabel: 'electric car batteries',
     },

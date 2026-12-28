@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { DIVE, experiment, restore, run, setup, share, slide, steps, STEPS, viewOf, type Live, type StepId } from './lab'
 import { COLD, LONGEST, OLDEST, WARM } from './model'
-import { across } from './words'
+import { across, missing } from './words'
 
 const at = (id: StepId, still = false) => { const l = restore({}, still); return Object.assign(l, setup(id, l)) }
 
@@ -76,5 +76,9 @@ describe('links', () => {
 describe('how wide the picture is', () => {
   it('says it in the unit one would use, with one figure', () => {
     for (const [metres, n, unit] of [[4.2, 4, '米'], [.93, 1, '米'], [.31, 30, '厘米'], [.0046, 5, '毫米'], [.00048, .5, '毫米'], [15e-6, 15, '微米'], [14e-9, 15, '纳米'], [3.3e-9, 3, '纳米']] as const) { const it = across(metres); expect(it.n).toBe(n); expect(it.line).toBe('画面宽约 {n} ' + unit) }
+  })
+  it('gives every missing kilometre of a cold day one cause', () => {
+    for (let temp = COLD; temp <= WARM; temp++) { const { less, heat, battery, road } = missing(temp); expect(heat + battery + road).toBe(less); expect(Math.min(less, heat, battery, road)).toBeGreaterThanOrEqual(0) }
+    const { less, heat, battery } = missing(COLD); expect(less).toBeGreaterThan(200); expect(battery).toBeLessThan(heat); expect(battery).toBeLessThan(less / 4)
   })
 })

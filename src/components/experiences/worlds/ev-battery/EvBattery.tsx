@@ -12,7 +12,7 @@ import { ageing, COLD, LONGEST, MOVED_KG, OLDEST, plugged, THIEVES, trip, WARM }
 import { BrakeReading, LimitReading, recoverySummary, RecoveryView } from './RecoveryView'
 import { Sound } from './sound'
 import { Theatre, type MarkSet } from './theatre'
-import { across, pageAt, pagesOf, recoveryPages, thiefNames, wordsOf, type Page } from './words'
+import { across, missing, pageAt, pagesOf, recoveryPages, thiefNames, wordsOf, type Page } from './words'
 import './styles/ev-battery.css'
 
 type Fact = [name: string, value: string | number, unit: string]
@@ -117,7 +117,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   function facts(): Fact[] {
     switch (ui.step) {
       case 'move': return [[tx('住进石墨的锂'), (MOVED_KG * ui.charge).toFixed(1), tx('千克')]]
-      case 'winter': { const t = trip(ui.temp); return [[tx('满电能开'), Math.round(t.left), km], [tx('暖气拿走'), Math.max(0, Math.round(t.lost.heat)), km], [tx('冷电池少给'), Math.max(0, Math.round(t.lost.battery)), km]] }
+      case 'winter': { const { heat, road, battery } = missing(ui.temp); return [[tx('暖气'), heat, km], [tx('冷空气和轮胎'), road, km], [tx('冷电池'), battery, km]] }
       case 'fast': { const p = plugged(ui.minutes); return [[tx('电量'), percent(p.soc), '%'], [tx('充电功率'), Math.round(p.kw), tx('千瓦')]] }
       case 'age': return [[tx('满电能开'), Math.round(trip(WARM).left * ageing(ui.years)), km]]
       default: return []
@@ -127,7 +127,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
     if (ui.step === 'regen' && ui.recovery) return recoverySummary(ui.recovery, tx)
     const list = facts(), name = tx(STEPS.find(([id]) => id === ui.step)![2])
     if (ui.step === 'move') list.unshift([tx('电量'), percent(ui.charge), '%'])
-    if (ui.step === 'winter') list.unshift([tx('室外'), Math.round(ui.temp), '°C'])
+    if (ui.step === 'winter') list.unshift([tx('室外'), Math.round(ui.temp), '°C'], [tx('满电能开'), Math.round(trip(ui.temp).left), km])
     if (ui.step === 'fast') list.unshift([tx('充电'), Math.round(ui.minutes), tx('分钟')])
     return [name, ...list.map(([label, value, unit]) => label + ' ' + value + ' ' + unit)].join(' · ')
   }

@@ -7,7 +7,7 @@ import { depthOf, still, viewOf, type Live, type View } from './lab'
 import type { Spot } from './labels'
 import { EDGE, Lattice, LONG, NM, WIRE } from './lattice'
 import { ageing, plugged, stranded, WARM, COLD, flow } from './model'
-import { cellAt, lidEdge, moduleAt, Pack } from './pack'
+import { cellAt, moduleAt, Pack } from './pack'
 import { incomingAmps } from './recovery'
 import { Roll } from './roll'
 import { air, clamp, ease, mix, mixAir, Studio, stuff, type Stuff } from './studio'
@@ -25,7 +25,8 @@ const AIR = {
   ice: air('#dbeaf4', '#8fb2ca', '#f2f9fd'), gold: air('#fbf3e2', '#dcc08c', '#fffaf0'), old: air('#f1efea', '#c5c0b6', '#fcfbf8'),
 }
 const KEYS: Array<(d: number, tall: boolean) => Pose> = [
-  (_, tall) => { const [y, z] = lidEdge(); return { x: .04, y: .05, z: 0, yaw: tall ? .5 : .62, pitch: tall ? .5 : .4, w: 1, h: 1, half: [1.18, .05, .68], out: [[-1.18, y - .05, z], [1.18, y - .05, z]] } },
+  // The whole car. Its floor hangs a hand above the road, and that is where the battery is.
+  (_, tall) => ({ x: .02, y: .56, z: 0, yaw: tall ? .5 : .84, pitch: tall ? .56 : .38, w: 1, h: 1, half: [tall ? 2.12 : 2.32, .66, .88] }),
   (_, tall) => ({ x: tall ? -.1 : -.17, y: .06, z: tall ? .04 : .1, yaw: tall ? .4 : .74, pitch: tall ? .8 : .62, w: 1, h: 1, half: [tall ? .95 : .92, .05, tall ? .56 : .5] }),
   (d, tall) => { const [x, y, z] = moduleAt(Math.min(2, Math.max(d, 1.9))); return { x: x + (tall ? .4 : .02), y: y - .02, z, yaw: tall ? .84 : 1.02, pitch: tall ? .56 : .46, w: 1, h: 1, half: [tall ? .66 : 1.06, .07, .16] } },
   (d) => { const [x, y, z] = cellAt(Math.min(3, Math.max(d, 2.9))); return { x, y: y + .036, z, yaw: 1.13, pitch: .2, w: .068, h: .098 } },
@@ -191,7 +192,7 @@ export class Theatre {
     const l = this.live, quick = l.still, view = viewOf(l), k = (rate: number) => quick ? 1 : 1 - Math.exp(-delta * rate); this.seconds += quick ? 0 : delta
     if (this.wanted) { const q = this.view && delta ? k(5) : 1; for (const key of ['x', 'y', 'w', 'h'] as const) this.room[key] = mix(this.room[key], this.wanted[key], q) }
     const s = this.spin, e = k(10); s.yaw = mix(s.yaw, l.hand.yaw, e); s.pitch = mix(s.pitch, l.hand.pitch, e); s.zoom = mix(s.zoom, l.hand.zoom, e)
-    // Going deeper has its own clock: opening a lid and unrolling a foil take the time they take.
+    // Going deeper has its own clock: lifting a car off and unrolling a foil take the time they take.
     const goal = depthOf(l), far = Math.abs(goal - this.depth)
     if (view === 'dive' && (this.view !== 'dive' || far > 1.6) && (this.view !== '' || quick)) { if (this.view) { this.studio.keep(); this.turn = 0 } this.depth = goal; this.eye = null }
     else if (view !== this.view && this.view) { this.studio.keep(); this.turn = 0; this.eye = null }
@@ -214,7 +215,7 @@ export class Theatre {
       const k = Math.min(4, Math.floor(d)), pose = (n: number) => this.aim(n > 4 ? DIVE() : KEYS[n](d, tall)), t = d - k, eye = this.drift(this.between(pose(k), pose(k + 1), k === 4 ? ease(0, 1, t / .62) : ease(0, 1, t)), d > 3.4 ? .05 : .045), bare = ease(3.12, 3.72, d), out = ease(3.36, 3.99, d)
       this.eye = eye; this.look(eye, 1 - .8 * ease(4.1, 4.5, d)); mixAir(this.tint, AIR.pack, AIR.roll, ease(2.9, 3.7, d)); this.backdrop(); this.open = mix(mix(mix(3, 5, ease(.4, 1, d)), 10, ease(1.4, 2, d)), 30, ease(2.4, 3, d)); if (d > 3.2) this.open = mix(20, 9, ease(3.4, 4, d))
       const { group } = this.roll, [x, y, z] = cellAt(d); group.position.set(x, y, z); group.scale.setScalar(.001); this.roll.set(bare, out); const white = ease(3.02, 3.26, d)
-      if (white < 1) { this.pack.set(d); if (group.parent !== this.pack.scene) this.pack.scene.add(group); this.render(this.pack.scene) }
+      if (white < 1) { this.pack.set(d); if (group.parent !== this.pack.scene) this.pack.scene.add(group); const alone = ease(.1, .46, d); this.pack.dress(alone < 1); this.render(this.pack.scene); if (alone > 0 && alone < 1) { this.studio.keep(); this.pack.dress(false); this.render(this.pack.scene); this.studio.melt(1 - alone) } }
       if (white > 0) { if (white < 1) this.studio.keep(); const table = this.place(); if (group.parent !== table) { table.add(group); this.wasDeep = -1 } if (this.lamp && this.wasDeep !== d) { this.lamp.shadow.needsUpdate = true; this.wasDeep = d } this.render(table); if (white < 1) this.studio.melt(1 - white) }
       return void gl
     }

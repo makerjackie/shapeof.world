@@ -4,6 +4,12 @@ import { ageing, COLD, minutesFor, NO_HELP, trip, WARM, type Thief } from './mod
 
 export const thiefNames: Record<Thief, string> = { heat: '暖气', battery: '冷电池', air: '冷空气更密', tyres: '轮胎变硬' }
 
+/** The kilometres a cold day takes, in whole numbers that add up: the cabin, the road and the battery itself. */
+export function missing(temp: number) {
+  const now = trip(temp), whole = (x: number) => Math.max(0, Math.round(x)), less = whole(Math.round(trip(WARM).left) - Math.round(now.left)), heat = Math.min(less, whole(now.lost.heat)), battery = Math.min(less - heat, whole(now.lost.battery))
+  return { less, heat, battery, road: less - heat - battery }
+}
+
 export type Words = { title: string; text: string }
 /** {n} in a page is filled by `n`. */
 export type Page = Words & { n?: () => number; source?: string; url?: string; chart?: 'lost' | 'curve' }
@@ -13,7 +19,7 @@ export type Line = Words & { n?: string | number; m?: string | number }
 export function wordsOf(l: Live): Line {
   switch (l.step) {
     case 'pack': return { title: '电动车电池', text: '它平躺在座椅底下。一层一层钻进去，看看电到底存在哪。' }
-    case 'open': return { title: '盖子底下，4,224 节小电池', text: '每 44 节并成一组，96 组串起来，凑出 346 伏。' }
+    case 'open': return { title: '座椅底下，4,224 节小电池', text: '每 44 节并成一组，96 组串起来，凑出 346 伏。' }
     case 'module': return { title: '提起一块，1,056 节', text: '铜条把它们连成一片。蓝色扁管从中间绕过，里面流着冷却液。' }
     case 'cell': return { title: '每一节，比五号电池大一圈', text: '直径 21 毫米，高 70 毫米，外面是钢壳。里面呢？' }
     case 'roll': return { title: '剥开钢壳，是一卷箔', text: '整条 79 厘米，绕了 19 圈。铜箔、铝箔和两层白色隔膜，叠在一起卷。' }
@@ -23,9 +29,9 @@ export function wordsOf(l: Live): Line {
       ? { title: '充电，锂离子搬进石墨', text: '充电桩把电子推到石墨这边，锂离子穿过隔膜跟过来。拖动电量试试。' }
       : { title: '放电，锂离子搬回正极', text: '电子走外面的铜线，顺路推动车轮。锂离子从里面穿过隔膜，回到正极。' }
     case 'winter': {
-      const less = Math.round(trip(WARM).left) - Math.round(trip(l.temp).left)
-      return l.temp > 12 ? { title: '天冷了，电动车为什么跑不远？', text: '把温度往下拖，看锂离子怎么走。' }
-        : { title: '{n}°C，少跑 {m} 公里', text: '电解液变稠，锂离子走得慢，一部分困在石墨里出不来。更大的一份电，拿去吹暖气了。', n: Math.round(l.temp), m: less }
+      const { less } = missing(l.temp)
+      return l.temp > 12 ? { title: '天冷了，电动车为什么跑不远？', text: '25°C 满电能开 {n} 公里。把温度往下拖，看锂离子怎么走。', n: Math.round(trip(WARM).left) }
+        : { title: '{n}°C，少跑 {m} 公里', text: '电解液变稠，一部分锂困在石墨里出不来。不过少掉的公里，大头在电池外面：吹暖气，冷空气更密，轮胎更硬。', n: Math.round(l.temp), m: less }
     }
     case 'fast': return l.minutes < 6 ? { title: '刚插上，锂离子一拥而入', text: '靠近隔膜的石墨先住满，颜色由黑变蓝、变红，最后变金。往后拖时间。' }
       : l.minutes < 56 ? { title: '越充越慢', text: '门口的石墨住满了，新来的要往深处走。硬塞会在门口结出金属锂，伤电池，所以车自己把功率降下来。' }

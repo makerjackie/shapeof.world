@@ -28,14 +28,14 @@ async function check(device) {
   const picture = async name => { await page.waitForTimeout(500); await page.screenshot({ path: join(folder, name + '.jpg'), scale: 'css', quality: 88, timeout: 30000 }); report.images.push(name) }
   const reach = async () => { for (const node of [slider, next, info]) assert(await node.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }), 'A control is covered or cut off') }
   try {
-    // From the closed battery down to the lithium, with the one button.
+    // From the car down to the lithium, with the one button.
     await load('', 'pack'); assert.equal(await slider.count(), 0)
     for (const id of ['open', 'module', 'cell', 'roll', 'layers', 'home']) { await tap(next); await step(id); await reach() }
     await slider.press('Home'); await step('pack'); assert.equal(await slider.count(), 1, 'The slider must not vanish under the hand'); await slider.press('End'); await step('home')
     // Each step moves one thing, and the readings follow.
     await tap(next); await step('move'); if (!still) await page.waitForFunction(() => Number(document.querySelector('.wk-transport input').value) > .9, null, { timeout: 20000 })
     const full = await facts(); for (let k = 0; k < 6; k++) await slider.press('ArrowLeft'); const less = await facts(); assert(less[0] < full[0]); report.readings.move = [full, less]
-    await load('step:winter', 'winter'); await reach(); const warm = await facts(); await slider.press('Home'); const cold = await facts(); assert(cold[0] < warm[0] - 150 && cold[1] > 50 && cold[2] > 20); report.readings.winter = [warm, cold]; await picture('winter')
+    await load('step:winter', 'winter'); await reach(); const warm = await facts(); await slider.press('Home'); const cold = await facts(); const less = await root.locator('.wk-title h2').innerText(); assert(warm.every(n => n === 0) && cold[0] > 50 && cold[2] > 20 && less.includes(String(cold[0] + cold[1] + cold[2])), 'The missing kilometres do not add up'); report.readings.winter = [warm, cold]; await picture('winter')
     await load('step:fast', 'fast'); await reach(); const start = await facts(); await slider.press('End'); const end = await facts(); assert(end[0] > 95 && end[1] < start[1] / 5); report.readings.fast = [start, end]
     await load('step:age', 'age'); await reach(); const young = await facts(); await slider.press('End'); const old = await facts(); assert(old[0] < young[0] * .8); report.readings.age = [young, old]; await picture('age')
     // The card: by key, page by page, and back to the button it came from.
@@ -54,7 +54,7 @@ async function check(device) {
     await slider.press('End'); assert.equal((await facts())[2], 0)
     if (noGL) {
       await load('step:winter,temp:-20', 'winter'); const before = await facts(), loss = await ready.evaluateHandle(canvas => canvas.getContext('webgl2').getExtension('WEBGL_lose_context'))
-      await loss.evaluate(e => e.loseContext()); await root.locator('.ev-broken').waitFor(); assert.deepEqual(await facts(), before); await picture('no-gl'); await slider.press('End'); assert((await facts())[0] > before[0])
+      await loss.evaluate(e => e.loseContext()); await root.locator('.ev-broken').waitFor(); assert.deepEqual(await facts(), before); await picture('no-gl'); await slider.press('End'); assert((await facts())[0] < before[0])
       await loss.evaluate(e => e.restoreContext()); await ready.waitFor({ timeout: 60000 }); await picture('restored')
     }
   } catch (error) { report.errors.push(String(error.stack ?? error).slice(0, 700)); await picture('failure').catch(() => {}) }

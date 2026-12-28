@@ -10,7 +10,7 @@ export const still = (): Hand => ({ yaw: 0, pitch: 0, zoom: 1 })
 
 export const STEPS = [
   ['pack', 'inside', '电动车电池'],
-  ['open', 'inside', '掀开盖子'],
+  ['open', 'inside', '抬走车身'],
   ['module', 'inside', '提起一块模组'],
   ['cell', 'inside', '抽出一节电芯'],
   ['roll', 'inside', '剥开钢壳'],

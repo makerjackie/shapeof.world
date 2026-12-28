@@ -104,6 +104,7 @@
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(> .ev-stage) .wk-title, .wk:has(> .ev-stage) .wk-title.is-opening { width: 36cqw; top: calc(var(--wk-top) - 6px); }
+  .wk:has(> .ev-stage) .wk-title.is-opening { top: calc(var(--wk-top) + 8px); transform: none; }
   .wk:has(> .ev-stage) .wk-title h2 { font-size: 19px; }
   .wk:has(> .ev-stage) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.55; }
   .ev-facts { gap: 14px; margin-top: 8px; }
