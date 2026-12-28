@@ -431,6 +431,8 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
     const state = live.current
     const frame = frameRef.current
     if (state.step === 'rain' && frame && state.catchUp === 0) {
+      // 雨量没变就接着等。不然一直点“下一步”，永远等不到山变矮。
+      if (state.changed && value === state.rain) return
       // 从改动前的山高算起；连着拖的时候只记第一次。
       const settled = !state.changed || frame.years > state.changed.years + RAIN_SETTLE_YEARS
       state.changed = { years: frame.years, summit: settled ? frame.summit : state.changed!.summit }
@@ -439,10 +441,15 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
     pickRain(value)
   }
   const pour = () => {
-    const from = live.current.rain
-    const begun = performance.now()
+    // 从别人的链接打开，雨已经最大，没有什么好演示的，直接往下走。
+    if (live.current.rain === RAIN_MAX && !live.current.changed) return go('rest')
+    let from = live.current.rain
+    let begun = 0
     const more = () => {
       if (live.current.step !== 'rain') return
+      // 山还在长，等它长到头再下大雨。
+      if (live.current.catchUp > 0) { requestAnimationFrame(more); return }
+      if (!begun) { begun = performance.now(); from = live.current.rain }
       const t = worldPrefersReducedMotion() ? 1 : Math.min(1, (performance.now() - begun) / 900)
       changeRain(Math.round((from + (RAIN_MAX - from) * t * t * (3 - 2 * t)) * 20) / 20)
       if (t < 1) requestAnimationFrame(more)
