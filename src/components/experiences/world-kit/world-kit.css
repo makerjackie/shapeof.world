@@ -17,7 +17,7 @@
 .experience-page[data-overlays-hidden='true'] .wk::before { display: none; }
 
 .wk [data-experience-overlay] { z-index: 2; }
-.wk button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 530; white-space: nowrap; cursor: pointer; user-select: none; touch-action: manipulation; transition: background .19s, color .19s, transform .19s; }
+.wk button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 530; white-space: nowrap; cursor: pointer; user-select: none; touch-action: manipulation; transition: background var(--wk-quick), color var(--wk-quick), transform var(--wk-quick); }
 .wk button:active { transform: scale(.96); }
 .wk :focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 3px; }
 .wk button svg { flex: none; width: 20px; height: 20px; }
@@ -49,7 +49,7 @@
 }
 .wk-steps-tabs[data-left] { --fade-left: 18px; }
 .wk-steps-tabs[data-right] { --fade-right: 18px; }
-.wk-steps-tab { position: relative; min-width: 44px; scroll-margin-inline: 4px; flex: 1 0 auto; border-radius: 32px; transition: background .19s; }
+.wk-steps-tab { position: relative; min-width: 44px; scroll-margin-inline: 4px; flex: 1 0 auto; border-radius: 32px; transition: background var(--wk-quick); }
 .wk-steps-tab > button > span { flex: none; }
 .wk-steps-tabs[data-paged] { scroll-snap-type: x mandatory; }
 .wk-steps-tabs[data-paged] .wk-steps-tab {
@@ -100,7 +100,7 @@
 .wk-next[data-leave] span { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; line-height: 1.3; text-align: left; text-overflow: ellipsis; }
 .wk-next small { display: block; font-size: 12px; font-weight: 500; opacity: .78; }
 /* The words of a new step rise into place, so each press is seen at once. */
-.wk:has(.wk-steps) .wk-title:not(.is-opening) { animation: wk-words .4s ease-out; }
+.wk:has(.wk-steps) .wk-title:not(.is-opening) { animation: wk-words var(--wk-move) var(--wk-ease); }
 @keyframes wk-words { from { opacity: 0; translate: 0 8px; } }
 /* Playing by itself in the picture-only view, the words stay. */
 .experience-page[data-overlays-hidden='true'][data-guide-autoplay='true'] .wk:has(.wk-steps) .wk-title { display: block !important; }

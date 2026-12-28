@@ -14,6 +14,11 @@
   --wk-top: var(--experience-safe-top, 66px);
   --wk-edge: clamp(24px, 3.9cqw, 92px);
   --wk-rail: calc(env(safe-area-inset-bottom, 0px) + clamp(22px, 4.1cqh, 58px));
+  /* Three speeds for the interface: a press, words and cards, the camera. */
+  --wk-ease: cubic-bezier(.22, .8, .3, 1);
+  --wk-quick: .2s;
+  --wk-move: .4s;
+  --wk-camera: 1.2s;
 }
 /* A world may set its own --world-accent further in than .experience-page. */
 :is(.wk-readout, .wk-film, .wk-explain), .wk-title:not(.wk *) { --wk-accent: var(--world-accent, #ffb468); }
