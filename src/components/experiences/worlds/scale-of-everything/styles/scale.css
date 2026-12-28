@@ -74,6 +74,8 @@
   .wk:has(.se-stage) .wk-hint { display: none; }
   .se-marks b { font-size: 12px; }
 }
+/* Four names, evenly spread, on the narrowest phones. */
+@container (max-width: 380px) { .se-track > em:nth-of-type(n) { display: none; } .se-track > em:nth-of-type(3n + 1) { display: block; } }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.se-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 34cqw; }
   .wk:has(.se-stage) .wk-title:not(.is-opening) { max-width: 33cqw; }
