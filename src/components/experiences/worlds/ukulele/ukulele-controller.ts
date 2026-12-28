@@ -12,7 +12,7 @@ import { LESSON_STRING, LINE, OCTAVE, PLACES, fingerZ, fretAt, lineArrangement, 
 import { MAX_MIDI_BYTES, parseMidi, songFromMidi } from './ukulele-midi'
 import { UkuleleScene, type Shot } from './ukulele-scene'
 import { SONGS } from './ukulele-songs'
-import { drawChordBox, drawTab, TAB_DESIGN_WIDTH, TAB_PROGRESS_BAND } from './ukulele-tab'
+import { drawChordBox, drawTab, TAB_PROGRESS_BAND, tabScale } from './ukulele-tab'
 import { THEMES, type ThemeId } from './ukulele-theme'
 import { drawTrace } from './ukulele-trace'
 
@@ -432,7 +432,7 @@ export class UkuleleController {
   /** The strip under the tablature also moves through the song. */
   tabPointer(clientX: number, clientY: number, tab: HTMLCanvasElement) {
     const r = tab.getBoundingClientRect()
-    const k = r.width / TAB_DESIGN_WIDTH
+    const k = tabScale(r.width, r.height)
     if (!this.score || clientY - r.top < r.height - TAB_PROGRESS_BAND * k) return
     void this.seek(clamp((clientX - r.left - 14 * k) / (r.width - 28 * k), 0, 1) * this.score.duration).catch(() => undefined)
   }

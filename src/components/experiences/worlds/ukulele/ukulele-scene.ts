@@ -660,7 +660,8 @@ export class UkuleleScene {
     const tip = r.finger
     tip.visible = r.lift < 0.94
     if (tip.visible) {
-      const big = Math.max(0.0046, 9.5 * this.cam.scale) * (1 - 0.35 * r.lift)
+      // side by side on a chord they may touch, not overlap
+      const big = Math.min(Math.max(0.0046, 9.5 * this.cam.scale), alone ? 1 : 0.0056) * (1 - 0.35 * r.lift)
       tip.scale.set(big, big * 0.62, big * 1.12)
       tip.position.set(stringX(i, r.fingerAt), Y_FRET + big * 0.5 + 0.02 * r.lift, r.fingerAt)
     }

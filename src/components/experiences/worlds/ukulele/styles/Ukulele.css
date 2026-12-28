@@ -117,7 +117,7 @@
 
 /* Phones and upright tablets: the neck stands up, so the words go beside it instead of under it. */
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .uke-shade { background: linear-gradient(180deg, rgba(var(--uke-paper), .94) 130px, rgba(var(--uke-paper), .7) 180px, transparent 250px), linear-gradient(0deg, rgba(var(--uke-paper), .8) 60px, transparent 190px); }
+  .uke-shade { background: linear-gradient(180deg, rgba(var(--uke-paper), .94) 120px, rgba(var(--uke-paper), .84) 165px, rgba(var(--uke-paper), .5) 210px, rgba(var(--uke-paper), .18) 250px, transparent 290px), linear-gradient(0deg, rgba(var(--uke-paper), .8) 60px, transparent 190px); }
   .uke-world[data-step='open'] .uke-shade { background: linear-gradient(180deg, rgba(var(--uke-paper), .6), transparent 200px), linear-gradient(0deg, rgba(var(--uke-paper), .7) 40px, transparent 170px); }
   .uke-world .wk-title.is-opening { top: calc(var(--wk-top) + 12px); }
   .uke-world .wk-title.is-opening h1 { font-size: clamp(33px, 9.4cqw, 66px); }
@@ -132,8 +132,8 @@
   .uke-handle span { bottom: -13px; left: 34px; transform: none; }
   .uke-words { left: 0; right: 0; top: auto; bottom: calc(var(--wk-rail) + 122px); font-size: min(6.6cqw, 40px); letter-spacing: .02em; text-align: center; white-space: nowrap; }
   .uke-tabwrap { width: 92cqw; bottom: calc(var(--wk-rail) + 150px); padding: 6px 8px; }
-  .uke-tab { flex: 1; width: 0; }
-  .uke-diagram { width: 46px; }
+  .uke-tab { flex: 1; width: 0; height: 118px; aspect-ratio: auto; }
+  .uke-diagram { width: 60px; }
 }
 
 /* Phones held sideways. */
@@ -149,7 +149,7 @@
   .uke-handle i { left: -21px; top: -21px; width: 42px; height: 42px; }
   .uke-words { left: var(--wk-start); top: calc(var(--uke-beside, 60cqh) + 12px); font-size: 25px; }
   .uke-tabwrap { bottom: calc(var(--wk-rail) + 100px); }
-  .uke-tab { width: 300px; }
+  .uke-tab { width: 340px; height: 106px; aspect-ratio: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
