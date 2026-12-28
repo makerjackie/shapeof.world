@@ -87,7 +87,7 @@
 }
 /* Phones held sideways: everything to read and press on the left, the drawing on the right down to the bar. */
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk .dsu .wk-title, .wk .dsu[data-at] .wk-title { max-width: 39cqw; top: calc(var(--wk-top) - 10px); }
+  .wk .dsu .wk-title, .wk .dsu[data-at] .wk-title { max-width: 39cqw; top: calc(var(--wk-top) - 6px); }
   .wk .dsu .wk-title h2 { margin-top: 9px; }
   .wk .dsu .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.5; }
   .wk .dsu .dsp-source { left: var(--dsp-x); right: auto; }
@@ -102,7 +102,9 @@
   .dsu-line { right: 4cqw; top: calc(var(--wk-top) - 2px); bottom: auto; font-size: 25px; }
   .dsu[data-lang='en'] .dsu-line { right: 4cqw; top: var(--wk-top); font-size: min(24px, 2.8cqw); }
   .dsu .dsp-tray { left: var(--dsp-x); right: auto; top: calc(var(--words) + 11px); bottom: auto; gap: 4px; }
-  .wk .dsu .dsp-tray button { min-width: 0; height: 40px; padding: 0 clamp(6px, 1.2cqw, 11px); font-size: clamp(14px, 1.95cqw, 17px); }
+  .wk .dsu .dsp-tray button { min-width: 0; height: 40px; padding: 0 clamp(6px, 1.1cqw, 11px); font-size: clamp(14px, 1.95cqw, 17px); }
+  .wk .dsu[data-lang='en'] .dsp-tray button { padding: 0 clamp(4px, .95cqw, 9px); font-size: clamp(13px, 1.8cqw, 16px); }
+  .wk .dsu[data-lang='en'] .dsu-up { font-size: clamp(14px, 2cqw, 15px); }
   .dsu[data-at='path'] .dsu-room { bottom: calc(var(--wk-rail) + 90px); }
   .dsu-end { right: 5cqw; bottom: calc(var(--wk-rail) + 54px); font-size: 22px; }
 }

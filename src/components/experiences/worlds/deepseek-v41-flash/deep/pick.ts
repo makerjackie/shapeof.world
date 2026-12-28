@@ -183,7 +183,7 @@ export function pick(on: { read(word: Entry): void }): Scene {
         const p = PARTS[i], count = p.count.toLocaleString('en-US'), room = (name: string) => { g.font = `640 ${tiny}px ${sans}`; return g.measureText(name).width + 8 }
         g.font = `450 ${tiny}px ${sans}`
         const last = g.measureText(count).width, name = room(p[told.lang][0]) + last <= wide ? p[told.lang][0] : p[told.lang][1], by = room(name)
-        g.fillStyle = INK; g.fillText(name, x, y + g0.head - 8)
+        g.fillStyle = INK; g.fillText(name, x + Math.min(0, wide - by + 8), y + g0.head - 8)
         if (by + last <= wide) { g.font = `450 ${tiny}px ${sans}`; g.fillStyle = '#555b61'; g.fillText(count, x + by, y + g0.head - 8) }
       })
 
@@ -201,7 +201,7 @@ export function pick(on: { read(word: Entry): void }): Scene {
         const x = p.x + (size + 6) * (left ? -1 : 1); g.strokeText(name, x, p.y + 1); g.fillText(name, x, p.y + 1)
       }
       // The words of the little model, as large as it finds them likely. Before that, only the word the sentence ends with.
-      if (bloom > 0) told.reading.next.forEach(n => { const p = spot(n.id), size = Math.sqrt(n.p) * R * .42 * bloom; if (size > .6 && free(p, n.id === word.id ? 1.5 : 1)) dot(p, size, n.p > .03 && bloom === 1 ? nearest(n.id).text : '') })
+      if (bloom > 0) told.reading.next.forEach(n => { const p = spot(n.id), size = Math.sqrt(n.p) * R * .42 * bloom; if (size > .6 && free(p, n.id === word.id ? 1.5 : 1.07 + size / R)) dot(p, size, n.p > .03 && bloom === 1 ? nearest(n.id).text : '') })
       else { const own = spot(told.own); if (free(own)) dot(own, 3.2, nearest(told.own).text) }
 
       // The glass, and through it a few neighbours of the word in the middle. Its handle points to where there is room.
