@@ -209,8 +209,11 @@ export const eyePitch = (at: number, normal: number, sky: boolean) =>
   sky ? mix(normal, 35, smooth(eyeStart + 0.012, 0.904, at)) : normal
 
 export type FlightStage = (typeof flightStages)[number]
-export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.42, sea: 0.62, wall: 0.755, eye: 0.985 }
-export const flightStageAt = (s: number): FlightStage => (s < 0.3 ? 'space' : s < 0.555 ? 'bands' : s < 0.728 ? 'sea' : s < eyeStart ? 'wall' : 'eye')
+/** The best place to stand still at each stage. */
+export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.42, sea: 0.62, wall: 0.772, eye: 0.985 }
+/** Where a flight that keeps moving joins each stage: just ahead of the first lightning, and on the last stretch of the wall. */
+export const flightEntries: Record<FlightStage, number> = { ...flightStops, wall: 0.742, eye: 0.786 }
+export const flightStageAt = (s: number): FlightStage => (s < 0.3 ? 'space' : s < 0.555 ? 'bands' : s < 0.728 ? 'sea' : s < 0.785 ? 'wall' : 'eye')
 
 /**
  * The first cloud tops are live volumes. Keep the ridges visible until
