@@ -77,9 +77,9 @@
 .bfx-tried span { position: absolute; left: 0; top: 22px; font-size: 13px; transform: translateX(-50%); }
 .bfx[data-kind='tall'] .bfx-days span { margin-left: -.1em; text-align: left; }
 .bfx[data-kind='tall'] .bfx-parts::before { left: auto; right: 0; top: -1px; width: var(--long); height: 2px; }
-.bfx[data-kind='tall'] .bfx-parts span { left: auto; right: 0; top: 6px; }
+.bfx[data-kind='tall'] .bfx-parts span { left: auto; right: 15px; top: 6px; }
 .bfx[data-kind='tall'] .bfx-parts[data-late] span { top: auto; bottom: 6px; }
-.bfx[data-kind='tall'] .bfx-start { justify-items: end; translate: -100% calc(-100% - 7px); }
+.bfx[data-kind='tall'] .bfx-start { justify-items: end; translate: calc(-100% - 11px) calc(-100% - 7px); }
 .bfx[data-kind='tall'] .bfx-tried::before { left: auto; right: 0; top: -.75px; width: 11px; height: 1.5px; }
 .bfx[data-kind='tall'] .bfx-tried span { left: auto; right: 15px; top: -.5em; transform: none; }
 
@@ -109,6 +109,8 @@
 @container (max-height: 700px) and (max-width: 900px) { .bfx-note.is-long { display: none; } }
 @container (max-height: 660px) and (min-width: 721px) { .bfx-slip { bottom: calc(var(--wk-rail) + 60px); height: 54px; padding-top: 13px; } .bfx-number { font-size: 28px; } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  /* The lamp shines on the wood right behind the words, so it is turned down there. */
+  .bfx:not([data-at='wings'])::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #1c0f07d9, #1c0f07a8 21%, #1c0f0700 28.5%); pointer-events: none; }
   .wk:has(> .bfx) .wk-title.is-opening, .wk:has(> .bfx) .wk-title:not(.is-opening), .wk:has(> .bfx[data-at='wings']) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 8px); max-width: 87cqw; }
   .wk:has(> .bfx) .wk-title.is-opening h1 { margin: 8px 0 6px; font-size: clamp(42px, 11cqw, 68px); }
   .wk:has(> .bfx) .wk-title h2 { margin: 0 0 4px; }
@@ -122,12 +124,14 @@
   .bfx-slip small { margin: -10px 0 0 12px; font-size: 13px; }
   .bfx-slip[data-open] small { position: absolute; left: 4px; top: calc(100% + 10px); margin: 0; color: #f3e2c2; font-size: 14px; }
 }
+@container (max-height: 700px) and (max-width: 720px) { .bfx:not([data-at='wings'])::after { background: linear-gradient(180deg, #1c0f07d9, #1c0f07a8 26%, #1c0f0700 34%); } }
 /* A phone held sideways: the words on the left, the slip or the button beside them, and the whole strip below left free. */
 @container (max-height: 510px) and (orientation: landscape) {
   /* The mug stands behind the words here, so the lamp is turned down a little over it. */
   .bfx:not([data-at='wings'])::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #1c0f07d9, #1c0f07b8 28%, #1c0f0700 38%); pointer-events: none; }
   .wk:has(> .bfx) .wk-title.is-opening, .wk:has(> .bfx) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 16px); max-width: 62cqw; }
   .wk:has(> .bfx:is([data-at='copy'], [data-at='more'])) .wk-title:not(.is-opening) { max-width: 46cqw; }
+  .wk:has(> .bfx[data-at='cast']) .wk-title:not(.is-opening) { max-width: 54cqw; }
   .wk:has(> .bfx[data-at='wings']) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 4px); max-width: 38cqw; }
   .wk:has(> .bfx) .wk-title.is-opening h1 { margin: 2px 0 1px; font-size: 42px; }
   .wk:has(> .bfx) .wk-title h2 { margin: 0 0 2px; font-size: 21px; }

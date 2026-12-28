@@ -170,7 +170,7 @@ export function drawn(shape: Shape, units = 150, slower = 1): [Run, Run] {
   let way = 0
   for (let i = 3; i < runs[0].length; i += 3) way += Math.hypot(runs[0][i] - runs[0][i - 3], runs[0][i + 1] - runs[0][i - 2], runs[0][i + 2] - runs[0][i - 1])
   const piece = way * size / (runs[0].length / 3)
-  if (slower === 1 && piece > .6) return drawn(shape, units, piece / .45)
+  if (slower === 1 && piece > .6) return drawn(shape, units, piece / .4)
   for (const out of runs) for (let i = 0; i < out.length; i += 1) { const k = i % 3; out[i] = (out[i] - (low[k] + high[k]) / 2) * size + middle[k] }
   return runs
 }
