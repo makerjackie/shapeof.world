@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { arrival, EMPTY, retreat, settled } from './gap'
+import { standsUp } from './frame'
 import { arrange, HALF, makeSlots, sizeOf } from './layout'
 import { EARTH_MOON_KM, ROW, rowPlaces, rowWidth, UNIT_KM } from './model'
 import { advancePulse, errorMs, estimateAt, guessSeconds, MARKER_SCALE, MAX_GUESS, MIN_GUESS, SIGNAL_TIME } from './signal'
@@ -55,7 +56,7 @@ describe('the Earth–Moon light ruler', () => {
       live.orbit = at
       return arrange(slots, { mode: 'visit', body: 'earth', orbit: true, more: false }, live, { w, h, clean: false, x: .5, y: .5, blocks: [] }, h, flight)
     }
-    for (const [w, h] of [[320, 424], [835, 440], [1100, 620], [600, 190]]) {
+    for (const [w, h] of [[320, 424], [305, 320], [305, 288], [835, 440], [1100, 620], [600, 190]]) {
       let away = 0
       for (let i = 0; i <= 50; i++) {
         const at = i / 50, home = look(w, h, at)
@@ -81,6 +82,18 @@ describe('the Earth–Moon light ruler', () => {
         expect(row[i + 1].p.distanceTo(row[i].p) * UNIT_KM).toBeGreaterThan(before + rowWidth(id) / 2)
       })
     }
+  })
+  it('never turns the row of planets on its side because a caption grew by a line', () => {
+    // 360 × 640 leaves a space that is almost square: 305 by 320, or 288 with a second line.
+    let now = standsUp(305, 320)
+    expect(now).toBe(true)
+    for (const h of [288, 320, 272, 304]) expect(now = standsUp(305, h, now)).toBe(true)
+    now = standsUp(620, 330)
+    expect(now).toBe(false)
+    for (const h of [360, 300, 420]) expect(now = standsUp(620, h, now)).toBe(false)
+    // A real change of shape still turns it.
+    expect(standsUp(700, 300, true)).toBe(false)
+    expect(standsUp(330, 480, false)).toBe(true)
   })
   it('restores a frozen measurement via the existing share format, bounding hostile parameters', () => {
     const { page, live, flight } = read({ large: '0', estimate: '1.5', pulse: '.42', zoom: '.14' })

@@ -6,7 +6,15 @@ export type Frame = {
   w: number; h: number
   clean: boolean
   blocks: Box[]
+  /** The way to the Moon runs down the screen instead of across it. */
+  upright?: boolean
 }
+/**
+ * Which way the row of planets runs. A square space suits both, and one more
+ * line of text must not turn the planets on their side halfway through.
+ */
+export const standsUp = (w: number, h: number, before?: boolean) => w < h * (before === undefined ? 1.2 : before ? 1.45 : .95)
+export const uprightIn = (f: Frame) => f.upright ?? standsUp(f.w, f.h)
 export const isLow = (w: number, h: number) => h <= 510 && w > h
 export const isTall = (w: number, h: number) => !isLow(w, h) && (w <= 720 || w / h < .9)
 
@@ -20,6 +28,8 @@ export function useFrameRoom(canvas: HTMLCanvasElement, width: number, height: n
   useLayoutEffect(() => {
     const stage = canvas.closest<HTMLElement>('.wk'), page = canvas.closest('.experience-page')
     if (!stage) return
+    // A new view or a turned phone decides afresh.
+    value.current.upright = undefined
     const measure = () => {
       const { width: w, height: h, left: x, top: y } = stage.getBoundingClientRect()
       if (!w || !h) return
@@ -62,7 +72,8 @@ export function useFrameRoom(canvas: HTMLCanvasElement, width: number, height: n
         stage.style.setProperty('--ss-cy', (t + b) / 2 + 'px')
         stage.style.setProperty('--ss-span', Math.min(r - l, 1.85 * (b - t), 620) + 'px')
       }
-      value.current = { x: (r + l) / (2 * w), y: (b + t) / (2 * h), w: Math.max(r - l, w * .3), h: Math.max(b - t, h * .2), clean, blocks }
+      const fw = Math.max(r - l, w * .3), fh = Math.max(b - t, h * .2)
+      value.current = { x: (r + l) / (2 * w), y: (b + t) / (2 * h), w: fw, h: fh, clean, blocks, upright: standsUp(fw, fh, value.current.upright) }
     }
     const sizes = new ResizeObserver(measure)
     const bind = () => {

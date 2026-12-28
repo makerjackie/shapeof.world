@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { BODY_IDS, type BodyId } from './bodies'
-import type { Box, Frame } from './frame'
+import { uprightIn, type Box, type Frame } from './frame'
 import { inRow, type Slots, type View } from './layout'
 
 type Label = {
@@ -41,6 +41,8 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
   }
   const occupied = [...frame.blocks]
   const labels = [...names]
+  // The two ends of the row choose their places first.
+  if (inRow(view)) labels.sort(([a], [b]) => Number(b === 'earth' || b === 'moon') - Number(a === 'earth' || a === 'moon'))
   if (focus) labels.sort(([a], [b]) => Number(b === focus) - Number(a === focus))
   for (const [id, entry] of labels) {
     const { holder, note } = entry, p = marks.find(mark => mark.id === id)
@@ -55,7 +57,7 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
     const measuring = view.mode === 'real' && view.step === 'signal'
     const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : measuring ? 22 : 14
     const row = inRow(view)
-    const wide = (row || measuring) && frame.w < frame.h
+    const wide = row ? uprightIn(frame) : measuring && frame.w < frame.h
     // Keep the Moon's tap area off the draggable ruler, particularly in portrait.
     const side = measuring ? Number(id === 'moon') : row ? BODY_IDS.indexOf(id) % 2 : 0
     const preferred = (wide ? 2 : 0) + side
@@ -68,7 +70,7 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
     let placed = false
     for (const i of choices) {
       if (i === undefined) continue
-      const [dx, dy] = dirs[i], gap = Math.max(r, selected && inner ? 18 : 3) * (i >= 8 ? RINGS : i >= 4 ? .76 : 1)
+      const [dx, dy] = dirs[i], gap = Math.max(r, selected && inner ? 18 : row ? 5 : 3) * (i >= 8 ? RINGS : i >= 4 ? .76 : 1)
       const cx = x + dx * (gap + w + 3), cy = y + dy * (gap + h + 3)
       const b = { left: cx - w, top: cy - h, right: cx + w, bottom: cy + h }
       if (b.left < 2 || b.right > width - 2 || b.bottom > height || b.top < 0 || occupied.some(block => overlap(b, block))) continue
