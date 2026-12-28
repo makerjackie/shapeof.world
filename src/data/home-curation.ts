@@ -14,6 +14,8 @@ export type HeroPick = {
   shift?: string
   /** The part of the tall picture a short phone keeps. */
   tallY?: string
+  /** A credit the licence asks for, shown where a small screen crops or covers the one printed in the picture. */
+  credit?: Copy
 }
 
 export const heroPicks: readonly HeroPick[] = [
@@ -24,6 +26,10 @@ export const heroPicks: readonly HeroPick[] = [
   {
     id: 'black-hole-flyby', tint: '#050608',
     line: { zh: '头顶那道光，其实来自黑洞背后。', en: 'That arch of light on top is really coming from behind.' },
+    credit: {
+      zh: '银河 ESO/S. Brunier、ESO/S. Guisard，CC BY 4.0，有改动',
+      en: 'ESO/S. Brunier, ESO/S. Guisard, CC BY 4.0, modified',
+    },
   },
   {
     id: 'typhoon-eye', tint: '#0c1c36', veil: .94,
@@ -34,7 +40,7 @@ export const heroPicks: readonly HeroPick[] = [
     line: { zh: '每一跳，电都比肌肉先到一步。', en: 'In every beat, the spark gets there before the squeeze.' },
   },
   {
-    id: 'watch-movement', tint: '#141f33',
+    id: 'watch-movement', tint: '#141f33', shift: '7%',
     line: { zh: '没有电池，也没有芯片，它靠什么走？', en: 'No battery, no chip. So what keeps it going?' },
   },
 ]

@@ -173,6 +173,7 @@ export function HomeHero({ worldById, total, resumeWorld }: {
           )}
         </div>
       </div>
+      {pick.credit && <small className="home-hero-credit">{pick.credit[locale]}</small>}
 
       {heroWorlds.length > 1 && <div className="home-hero-picks" role="group" aria-label={t('home.hero.fields')}>
         {heroWorlds.map((item, index) => {

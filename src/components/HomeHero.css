@@ -211,6 +211,25 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
   .home-hero-picks button { flex-basis: 84px; block-size: 52px; }
 }
 
+/* One line under the covers. Wide screens show the credit printed in the picture. */
+.home-hero-credit { display: none; }
+@media (max-width: 1024px) and (orientation: portrait), (max-height: 560px) and (orientation: landscape) {
+  .home-hero-credit {
+    display: block;
+    position: absolute;
+    inset: auto 0 0;
+    padding: 4px var(--hero-edge) max(2px, calc(env(safe-area-inset-bottom, 0px) - 20px));
+    background: linear-gradient(transparent, var(--hero-tint) 25%);
+    color: #ffffffb3;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .home-hero-credit { background: none; padding-block: 0; text-align: end; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-hero-art, .home-hero-picks button, .home-hero-picks img { transition: none; }
 }
