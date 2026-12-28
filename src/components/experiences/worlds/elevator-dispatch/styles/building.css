@@ -1,0 +1,52 @@
+.lift-cutaway {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lift-cutaway::before {
+  content: '';
+  position: absolute;
+  top: 99%;
+  left: 1%;
+  width: 95%;
+  height: 8%;
+  background: linear-gradient(to bottom, #08111d, #040a14aa 30%, #040a1400);
+  pointer-events: none;
+}
+.lift-cutaway canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lift-cutaway button[data-floor],
+.lift-cutaway button[data-car] {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 4px;
+  transition: none;
+}
+.lift-cutaway button[data-floor] {
+  left: 2.3%;
+  width: 34.9%;
+  cursor: help;
+}
+.lift-cutaway button:disabled { pointer-events: none; }
+.lift-cutaway button[data-floor][data-eligible] { cursor: pointer; }
+.lift-cutaway button[data-car] { touch-action: none; }
+.lift-cutaway[data-choosing] button[data-car="1"] { cursor: grab; }
+.lift-cutaway[data-dragging] button[data-car="1"] { cursor: grabbing; }
+.lift-cutaway button:is([data-car], [data-floor]):focus-visible {
+  outline: 2px solid #ffda76;
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .lift-cutaway button[data-car]:hover {
+    outline: 1px solid #c8f9ff99;
+    outline-offset: -2px;
+  }
+}
