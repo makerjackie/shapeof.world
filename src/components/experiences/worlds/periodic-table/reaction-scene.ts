@@ -13,7 +13,7 @@ export function drawReactionScene(ctx: CanvasRenderingContext2D, width: number, 
   ctx.save()
   const tall = effect === 'deposit' || effect === 'still' || effect === 'burn'
   const scale = Math.min(width / (effect === 'bubbles' ? 540 : 500), height / (tall ? 540 : 470))
-  const base = effect === 'decay' ? .5 : tall ? .8 : effect === 'melt' ? .66 : .74
+  const base = effect === 'decay' ? .5 : tall ? .8 : effect === 'melt' ? .66 : effect === 'bubbles' ? .7 : .74
   ctx.translate(width / 2, height * base)
   ctx.scale(scale, scale)
   const view = [width / scale + 2, -height * base / scale - 1, height * (1 - base) / scale + 1] as const

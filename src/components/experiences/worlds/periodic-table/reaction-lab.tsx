@@ -57,7 +57,7 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
  const predictions:Record<ExhibitEffect,string>={bubbles:words.bubbles,deposit:words.deposit,oxide:words.oxide,burn:words.burn,melt:words.melt,glow:words.glow,still:words.still,decay:words.decay}
  const alternatives:Record<ExhibitEffect,ExhibitEffect[]>={bubbles:['still','bubbles','melt'],deposit:['deposit','still','bubbles'],oxide:['melt','oxide','still'],burn:['still','melt','burn'],melt:['bubbles','melt','still'],glow:['burn','still','glow'],still:['bubbles','deposit','still'],decay:['still','decay','glow']}
  return <section className="pm-lab" data-running={running} data-beat={beat} data-effect={experiment.effect} style={{'--reaction-color':presentation.color} as CSSProperties} aria-labelledby={`${id}-title`}>
-  <div className="pm-lab-stage" style={{scrollMarginTop:16}}>
+  <div className="pm-lab-stage" style={{scrollMarginTop:80}}>
    <canvas ref={canvas} aria-label={experimentText(experiment,'title',locale)} role="img"/>
    {neon?<button className="pm-neon-power" type="button" aria-pressed={powered} aria-label={tx('氖气管电源')} onClick={togglePower}>
      <span><Power aria-hidden="true"/>{powered?(en?'Switch off':'关灯'):(en?'Switch on':'接通电源')}</span>
