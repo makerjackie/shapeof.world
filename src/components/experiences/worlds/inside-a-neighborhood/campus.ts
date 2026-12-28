@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { group } from './kit'
-import { garageVisible, type Assembly, type Frame } from './plan'
+import { garageVisible, RISE, type Assembly, type Frame } from './plan'
 import { parking } from './campus/parking'
 import { rampsAndPit } from './campus/ramp'
 import { equipment } from './campus/rooms'
@@ -49,7 +49,9 @@ export async function createCampus(): Promise<Campus> {
     const inside = v.camera[1] < -1.5 || v.place === 'drive'
     const below = v.place === 'garage'
     land.visible = inside || !below || v.rise > .001
-    land.position.y = v.rise * 15
+    land.position.y = v.rise * RISE
+    // Pipes and cable trays hang from the slab, so they leave with it.
+    underground.position.y = v.rise * RISE
     above.visible = v.camera[1] > -1.45 || v.place === 'drive' && v.drive < .369 || v.rise > .001
     underground.visible = garageVisible(v)
     ramps(v)

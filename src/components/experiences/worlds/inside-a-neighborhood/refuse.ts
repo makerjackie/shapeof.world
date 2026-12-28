@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ball, bake, box, group, pipe, rod, shade } from './kit'
+import { ball, bake, box, group, mat, mesh, pipe, rod, shade } from './kit'
 import { bound, lerp, smooth } from './model'
 import { binKeys, binX, collectionPoint, type P } from './plan'
 import type { Action } from './household'
@@ -29,6 +29,22 @@ function thing(parent: T.Group, i: number) {
   return bake(g)
 }
 
+/** A thin bag with a knot and two handles. It hangs, so it is widest near the bottom, and the film is full of creases. */
+function sack(parent: T.Group) {
+  const profile = [[.001, -.27], [.09, -.262], [.165, -.225], [.198, -.15], [.19, -.06], [.158, .03], [.108, .11], [.062, .165], [.04, .19], [.05, .215], [.034, .235]]
+  const g = new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 40), p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x)
+    const fold = 1 + (.05 + .1 * smooth(y, -.05, .16)) * Math.sin(a * 9 + y * 7) * smooth(y, -.27, -.12) + .05 * Math.sin(a * 3 + y * 16)
+    p.setXYZ(i, x * fold, y + .012 * Math.sin(a * 5), z * fold * .88)
+  }
+  g.computeVertexNormals()
+  const film = mat(0xaebdc6, .34, .02)
+  mesh(parent, g, film)
+  for (const s of [-1, 1]) pipe(parent, [[s * .02, .2, .012 * s], [s * .1, .3, .02 * s], [s * .05, .42, 0], [s * -.004, .3, -.01 * s], [s * .012, .2, 0]], .011, film, undefined, .05)
+  parent.traverse(o => { o.userData.baked = true })
+}
+
 export const LANDS = [.24, .42, .6, .78]
 /** Bins with lids that open. The shelter around them belongs to the garden. */
 export function refuse(parent: Holder) {
@@ -53,9 +69,7 @@ export function refuse(parent: Holder) {
   })
   const things = binKeys.map((_, i) => thing(root, i))
   const bag = group(root)
-  ball(bag, [0, 0, 0], [.42, .46, .36], 0x3b4247, undefined, 14); ball(bag, [0, .26, 0], [.09, .14, .09], 0x3b4247)
-  pipe(bag, [[-.06, .3, 0], [0, .42, 0], [.06, .3, 0]], .012, 0xc8553d)
-  bake(bag)
+  sack(bag)
   root.traverse(o => { o.raycast = () => {} })
   const person = resident(root, false, { cloth: 0xe0a83c, pants: 0x384a5c })
   const from: P = [-.2, 1.12, 2.02]
@@ -65,7 +79,7 @@ export function refuse(parent: Holder) {
       const stands = binX(0) + .35
       person(.07, t, pose(t, act, stands), show)
       bag.visible = show
-      bag.position.set(stands + .42 - .1 * act, .52 + .02 * Math.sin(t * 2), 1.86)
+      bag.position.set(stands + .42 - .1 * act, .56 + .02 * Math.sin(t * 2), 1.86)
       bag.scale.setScalar(lerp(1, .55, smooth(act, .1, .75)))
       things.forEach((g, i) => {
         const land = LANDS[i], u = bound((act - (land - .17)) / .17)

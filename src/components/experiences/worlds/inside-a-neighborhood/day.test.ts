@@ -1,6 +1,7 @@
+import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { DUSK, homeHours, HOMES, lightAt, lit, litHomes, partOfDay, roomHours, sunAt } from './day'
+import { DUSK, homeHours, HOMES, lightAt, lit, litHomes, partOfDay, roomHours, spoken, sunAt } from './day'
 import { DAY, Director, limitOf, start, type Guide } from './director'
 import { evening, topRide } from './evening'
 import { GENERATOR_DELAY } from './model'
@@ -8,7 +9,8 @@ import { locateNames, pinsFor } from './pins'
 import { floorY, LEVELS } from './plan'
 import { describe as write, restore } from './share'
 import { ids, steps, story } from './story'
-import { motion } from './tower/mechanics'
+import { liftX, motion, returnX } from './tower/mechanics'
+import { aim, nearFor, rideView } from './view'
 import { HIGH, levelAt, LOW, MAIN_MPA, reachOf } from './waterline'
 
 /** Run the picture for a while at sixty frames a second. */
@@ -59,6 +61,7 @@ describe('one day in the compound', () => {
       expect(Math.abs(a.sky - b.sky)).toBeLessThan(.03)
     }
     expect([2, 6, 9, 12, 15, 18, 21, 23.5].map(partOfDay)).toEqual(['深夜', '清晨', '上午', '中午', '下午', '傍晚', '晚上', '深夜'])
+    expect([.5, 9.75, 12.2, 14.8, 21].map(spoken)).toEqual(['0:30', '9:45', '12:12', '2:48', '9:00'])
   })
 
   it('tells the story in the order of the clock and asks for one thing at a time', () => {
@@ -113,6 +116,20 @@ describe('what the picture shows', () => {
     expect(d.live.power).toBe(1)
   })
 
+  it('keeps the car and its counterweight both in the picture from the moment the lift moves', () => {
+    for (const [w, h] of [[1440, 900], [390, 844], [667, 375]]) for (const action of [.2, .5, .8, 1]) {
+      const { cabin, counterweight } = motion(topRide(action).liftY, 0), camera = new PerspectiveCamera(30, w / h)
+      aim(camera, rideView(w / h, action), w, h, false, 'lift')
+      for (const [x, y] of [[liftX, cabin + 1.2], [returnX, counterweight + 1.2]]) {
+        const at = new Vector3(x, y, -8).project(camera)
+        expect(Math.abs(at.x)).toBeLessThan(.92)
+        expect(Math.abs(at.y)).toBeLessThan(.92)
+      }
+    }
+    // Only the garden before the open front is left out, never the tower itself.
+    expect(nearFor(22, .34, 'lift')).toBeLessThan(18)
+    expect(nearFor(22, .34)).toBeLessThan(1)
+  })
   it('goes round the clock at night and stops at the sofa in the evening', () => {
     const p = start('night'), d = new Director(p, false)
     const live = run(d, p, DAY)

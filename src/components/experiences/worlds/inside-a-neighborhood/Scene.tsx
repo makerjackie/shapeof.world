@@ -114,7 +114,7 @@ export function Scene(props: SceneProps) {
             if (veiled) { canvas!.getAnimations().forEach(a => a.cancel()); canvas!.animate([{ opacity: .12 }, { opacity: 1 }], { duration: reduced ? 1 : 420, easing: 'ease-out' }) }
             veiled = place
           }
-          const dusk = live.shot || live.hour < 5.8 || live.hour > 18 ? 'night' : 'day'
+          const dusk = live.shot || live.hour < 5.8 || live.hour > 18 || d.f.rain > 40 ? 'night' : 'day'
           if (dusk !== tone) { tone = dusk; if (stage) stage.dataset.light = dusk; document.documentElement.dataset.compound = dusk }
           if (reduced && !live.moving && !guide.running && still > 50) { labels.draw(world.camera, names.map(n => ({ at: pinAt(n.id, live, d.f) })), w, h, false); handle = requestWorldFrame(render); return }
           still++

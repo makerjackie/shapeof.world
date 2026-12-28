@@ -4,6 +4,8 @@ export type P = [number, number, number]
 export const HEIGHT = 3.1, LEVELS = 24, HOME = 12, B1 = -5.2
 export const floorY = (floor: number) => floor === 0 ? B1 : .45 + (floor - 1) * HEIGHT
 export const DECK = floorY(HOME), ROOF = floorY(LEVELS + 1)
+/** How far the garden is lifted off the car park, in metres. */
+export const RISE = 26
 export const atHome = ([x,y,z]: P, floor = HOME): P => [x,floorY(floor)+y,z]
 export const plan = {
   // West home in a two-dwelling floor. [x0,x1,z0,z1]
@@ -72,6 +74,8 @@ export interface Frame {
   camera:P; target:P; distance:number; span?:number; mobile:boolean; paused:boolean
   grid:boolean; emergency:boolean; backup:boolean; battery:number; pump:boolean; fan:boolean; powered:Record<Appliance,boolean>
   evs:number; rain:number; wet:number; street:number; sump:number; pumping:boolean; drainPower:boolean; flood:number; pressure:number
+  /** How far the front of the tower has been sliced away, 0 to 1. */
+  opened?:number
   crestLps?:number; rampLps?:number; pumpLps?:number
   flows:Record<Tap,number>; flushL:number; bathL:number; drainLps:number; clog:number; seal:number
   phone?:string; phoneAt?:P; router:Router; network:boolean; wifi:number; bell:boolean; entryReply:boolean; video:boolean; tvVideo:boolean; ontPowered:boolean;gateSignal:number

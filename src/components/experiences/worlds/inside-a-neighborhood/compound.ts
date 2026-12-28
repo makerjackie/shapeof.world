@@ -10,7 +10,7 @@ import { clearKit, group } from './kit'
 import { bound } from './model'
 import { outskirts } from './outskirts'
 import { LOCKER, parcels } from './parcels'
-import { collectionPoint, garageVisible, type Assembly, type Frame, type P } from './plan'
+import { collectionPoint, garageVisible, RISE, type Assembly, type Frame, type P } from './plan'
 import { refuse } from './refuse'
 import { release, releaseLightingLut, teardown } from './resources'
 import { soilCut } from './soil'
@@ -61,7 +61,18 @@ export function compound(canvas: HTMLCanvasElement, small: boolean, fail: (e: un
     }).catch(e => { loading.delete(unit); if (!disposed) fail(e) })
     return false
   }
-  let seen = -1, rise = -1
+  let seen = -1, rise = -1, aired = false
+  /** With the garden up in the air the cars stand in the light, not in its shadow. */
+  const air = (open: boolean) => {
+    const root = parts.carPark?.root
+    if (!root || open === aired) return
+    aired = open
+    root.traverse(o => {
+      if (!(o as T.Mesh).isMesh) return
+      o.userData.shaded ??= o.receiveShadow
+      o.receiveShadow = !open && o.userData.shaded
+    })
+  }
   const reachFor = (p: Guide, f: Frame): Reach => {
     if (p.step === 'parcel') return { at: [LOCKER[0], 1, LOCKER[2] + 1], radius: 9 }
     if (p.step === 'waste') return { at: [collectionPoint[0], 1, collectionPoint[2] + 1], radius: 8 }
@@ -92,7 +103,7 @@ export function compound(canvas: HTMLCanvasElement, small: boolean, fail: (e: un
     },
     paint(p: Guide, live: Live, f: Frame, view: View, opening: boolean, seconds: number) {
       const shot = live.shot
-      const r = shot ? look(camera, shot, w, h) : aim(camera, view, w, h, opening)
+      const r = shot ? look(camera, shot, w, h) : aim(camera, view, w, h, opening, p.step)
       f.camera = camera.position.toArray() as P
       f.target = shot ? shot.target : [view[0], view[1], view[2]]
       f.distance = r
@@ -112,21 +123,22 @@ export function compound(canvas: HTMLCanvasElement, small: boolean, fail: (e: un
         part.root.visible = shown[unit]
         if (shown[unit]) part.update(f)
       }
-      tower.root.position.y = f.rise * 15
+      air(f.rise > .001)
+      tower.root.position.y = f.rise * RISE
       tower.update(f)
-      upper.position.y = f.rise * 15
+      upper.position.y = f.rise * RISE
       upper.visible = !upstairs && !buried
       town.root.visible = !buried
       town.update(f.rise)
       if (upper.visible) {
         const dark = darkness(live.hour), t = f.time
-        people(t, live.hour, f.rain, light.direction, light.sun.intensity, f.rise * 15)
-        washing(live.hour, f.rain)
+        people(t, live.hour, f.rain, light.direction, light.sun.intensity, f.rise * RISE)
+        washing(p.step === 'lift' ? 0 : live.hour, f.rain)
         pipe.update(p.step === 'water', live.level, live.pumped, t, f.dt)
         lockers.update(p.step === 'parcel', t, live.action, p.trial)
         bins.update(p.step === 'waste', t, live.action)
         const raining = p.step === 'storm', kept = gardenRetention(p.soil) / 100
-        cut.update(raining, raining ? .05 + fallen(live.t) * kept / 28.2 * 1.42 : 0, p.soil, bound(f.rain / 156) * (1 - kept), t)
+        cut.update(raining, raining ? .05 + fallen(live.t) * kept / 28.2 * 1.8 : 0, p.soil, bound(f.rain / 156) * (1 - kept), t)
         cars(t, dark)
       }
       const reach = reachFor(p, f)

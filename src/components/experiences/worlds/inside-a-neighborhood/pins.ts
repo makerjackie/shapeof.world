@@ -1,6 +1,6 @@
 import { Vector3, type PerspectiveCamera } from 'three'
 import type { Guide, Live } from './director'
-import { binX, collectionPoint, floorY, type Frame, type P } from './plan'
+import { binX, collectionPoint, floorY, RISE, type Frame, type P } from './plan'
 import { motion, returnX, liftX } from './tower/mechanics'
 import { reachOf, MAIN_MPA } from './waterline'
 import { CUT } from './soil'
@@ -29,9 +29,9 @@ export function pinAt(id: PinId, live: Live, f: Frame): P {
     case 'top': return [6.6, floorY(24) + 1.4, 6.9]
     case 'car': return [liftX, f.liftY + 1.2, -7.9]
     case 'weight': return [returnX, motion(f.liftY, 0).counterweight + 1.2, -8.6]
-    case 'lawn': return [40, .4 + f.rise * 15, 34]
-    case 'bays': return [40, -4.6, 41]
-    case 'soil': return [CUT[0] + 1.2, CUT[1] + .7, CUT[2] + 2.85]
+    case 'lawn': return [40, .4 + f.rise * RISE, 34]
+    case 'bays': return [41, -4.2, 36]
+    case 'soil': return [CUT[0] + 1.6, CUT[1] - .8, CUT[2] + 3.85]
     case 'crest': return [-38.4, .5, 43.6]
     default: {
       const i = bins.indexOf(id)

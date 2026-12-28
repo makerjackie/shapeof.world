@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { ball, bake, box, group, mat, pipe, rod } from '../kit'
+import { ball, bake, box, group, mat, mesh, pipe, rod, softSpot } from '../kit'
+import { smooth } from '../model'
 import { B1, floorY, LEVELS, type Frame } from '../plan'
 import {
   bendPath, carHitch, drive, liftX, liftZ, machineSlab, motion, redirect,
@@ -233,6 +234,30 @@ function traction(parent:T.Group){
   }
 }
 
+/** From far enough away to see both ends, the car, the weight and the rope would be a few pixels.
+ * Each gets a glow, and the rope a coloured line of its own. */
+function beacons(parent:T.Group){
+  const lights=[[liftX,0xffa53c],[returnX,0x35d6c4]].map(([x,colour])=>{
+    const glow=new T.MeshBasicMaterial({color:colour,map:softSpot(),transparent:true,depthWrite:false,toneMapped:false,opacity:0})
+    const solid=new T.MeshBasicMaterial({color:colour,toneMapped:false,transparent:true,opacity:0})
+    const halo=mesh(parent,new T.PlaneGeometry(),glow,[x,0,liftZ+1.25]), line=mesh(parent,new T.BoxGeometry(),solid,[x,0,liftZ+.4])
+    const body=mesh(parent,new T.BoxGeometry(),solid,[x,0,liftZ+(x===returnX?.92:1.12)])
+    for(const m of [halo,line,body]){m.castShadow=m.receiveShadow=false;m.userData.baked=true;m.raycast=()=>{}}
+    halo.renderOrder=3
+    return {halo,line,body,glow,solid}
+  })
+  return (cabin:number,weight:number,far:number)=>{
+    lights.forEach(({halo,line,body,glow,solid},i)=>{
+      const y=(i?weight+1.1:cabin+1.2), h=i?returnHitch:carHitch, end=i?redirect.y:drive.y, from=(i?weight:cabin)+h
+      for(const m of [halo,line,body])m.visible=far>.01
+      halo.position.y=y; halo.scale.set(9,9,1); glow.opacity=.8*far
+      line.position.y=(from+end)*.5; line.scale.set(.13*far+.001,Math.max(.01,end-from),.06)
+      body.position.y=y; body.scale.set(i?.62:1.7,i?2.3:2.2,.05)
+      solid.opacity=far
+    })
+  }
+}
+
 /** Five independent ropes. Straight legs change length, wrapped arcs keep fixed geometry. */
 function suspension(parent:T.Group) {
   const bends=group(parent,undefined,'rope')
@@ -254,7 +279,7 @@ function suspension(parent:T.Group) {
 export function makeLift(parent:T.Group) {
   const elevator=group(parent)
   guides(elevator)
-  const car=cage(elevator), weight=counter(elevator), ropes=suspension(elevator)
+  const car=cage(elevator), weight=counter(elevator), ropes=suspension(elevator), glow=beacons(elevator)
   const motor=traction(elevator), journey=passenger(elevator)
   return (v:Frame)=>{
     const m=motion(v.liftY,v.doors)
@@ -262,6 +287,7 @@ export function makeLift(parent:T.Group) {
     car(m.cabin,m.opening,m.floor,v.grid,v.emergency)
     weight.position.set(returnX,m.counterweight,liftZ)
     ropes(m.toCar,m.toCounter)
+    glow(m.cabin,m.counterweight,v.step==='lift'?smooth(v.distance,55,130):0)
     journey(m.cabin,v.rider,m.floor===0,m.opening,v.time,v.step!=='evening')
   }
 }

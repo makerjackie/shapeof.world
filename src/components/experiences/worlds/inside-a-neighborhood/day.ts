@@ -72,8 +72,8 @@ const keys = [
   key(13, 0x5297da, 0xd9ebf3, 0xbab09b, 0xfff4e0, 3.7, 1.1, .1, .97),
   key(15.6, 0x5f9fd8, 0xeee7d6, 0xb9a98e, 0xffe3b4, 3.4, 1.07, .3, .99),
   key(17.4, 0x6b93c6, 0xffc88e, 0xae957c, 0xffb06a, 2.5, 1, .95, 1.03),
-  key(18.3, 0x4d6397, 0xf59a72, 0x7d6b70, 0xff9465, .7, .92, 1, 1.09),
-  key(19.1, 0x25376c, 0x8a688a, 0x454a68, 0x9db9f2, .2, .86, .35, 1.15),
+  key(18.3, 0x52719f, 0xf0a884, 0x86776f, 0xff9e6c, .7, .94, .9, 1.09),
+  key(19.1, 0x2a4276, 0x8d86a3, 0x474d62, 0x9db9f2, .22, .86, .25, 1.15),
   key(20.2, 0x182a58, 0x45517f, 0x333d5c, 0x9db9f2, .5, .8, .04, 1.17),
   key(24, 0x16264d, 0x34466f, 0x2b3550, 0x9db9f2, .55, .78, 0, 1.16),
 ]
@@ -93,6 +93,8 @@ export function clock(hour: number) {
   const m = Math.floor(((hour % 24 + 24) % 24) * 60 + 1e-6)
   return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0')
 }
+/** The same, the way it is said after 上午 or 下午: from one to twelve. */
+export const spoken = (hour: number) => clock(hour % 24 >= 13 ? hour % 24 - 12 : hour)
 /** The word that goes in front of the time. */
 export function partOfDay(hour: number) {
   const h = (hour % 24 + 24) % 24

@@ -7,7 +7,7 @@ import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { useWorldReducedMotion } from '~/lib/world-motion'
-import { clock, litHomes, partOfDay } from './day'
+import { clock, litHomes, partOfDay, spoken } from './day'
 import { limitOf, start, timed, type Guide, type Live } from './director'
 import { evening, topRide } from './evening'
 import { gardenAt, gardenRetention } from './garden-replay'
@@ -55,9 +55,9 @@ export function InsideANeighborhood({ controls }: { controls: ExperienceControls
   const soaking = step === 'storm' && acted
   const busy = !!site.action && acted && now.action < .9 && !soaking
   const text = step === 'evening' ? homeward[part] : acted && site.after && !busy ? site.after : site.description
-  const time = tx(partOfDay(now.hour)) + ' ' + clock(now.hour)
+  const time = tx(partOfDay(now.hour)) + ' ' + spoken(now.hour)
   const rain = gardenAt(p.soil, step === 'storm' ? now.t : 0)
-  const ride = motion(topRide(now.action).liftY, 0), floor = (y: number) => tx('{n} 楼').replace('{n}', String(Math.max(1, nearestFloor(y))))
+  const ride = motion(topRide(now.action).liftY, 0), floor = (y: number) => { const n = nearestFloor(y); return n ? tx('{n} 楼').replace('{n}', String(n)) : 'B1' }
   const homes = (n: number) => tx('{n} 户').replace('{n}', String(n))
   const rows: [string, string][] | undefined =
     step === 'water' ? acted ? [[tx('街上的水压'), '0.28 MPa'], [tx('够得着'), floor(25.3)]] : [[tx('泵送到'), floor(72)]] :
@@ -93,7 +93,7 @@ export function InsideANeighborhood({ controls }: { controls: ExperienceControls
     <StepBar world={id} label={tx('选择时刻')} chapters={chapters} now={step} shown={p.trial > 0}
       steps={steps.map(s => ({
         id: s.id, chapter: s.chapter, title: tx(s.title), enter: () => enter(s.id), show: story[s.id].action ? act : undefined,
-        seconds: s.id === 'evening' ? 84 : s.id === 'night' ? 32 : s.id === 'storm' ? 32 : s.id === 'windows' ? 16 : s.id === 'lift' ? 13 : s.id === 'home' ? 9 : 8,
+        seconds: s.id === 'evening' ? 84 : s.id === 'night' ? 32 : s.id === 'storm' ? 32 : s.id === 'windows' ? 16 : s.id === 'lift' ? 16 : s.id === 'home' ? 9 : 8,
       }))} />
     {step !== 'home' && !detail && <Tools>
       <Tool icon={Info} label={tx('再说一点')} onClick={inspect} />

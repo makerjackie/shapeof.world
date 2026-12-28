@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mat } from './kit'
-import { plan } from './plan'
+import { plan, RISE } from './plan'
 import { random } from './campus/seed'
 import { clockwork } from './windows'
 
@@ -37,13 +37,13 @@ float chance(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23)) + vSeed * 91.
   pane = mix(.38, pane, sharp) * side * step(.5, cell.y);
   float a = chance(cell), b = chance(cell + 7.3);
   float late = uHour < 4. ? uHour + 24. : uHour;
-  float on = step(17.9 + a * 2.2, late) * step(late, 21.4 + b * 3.2) * step(.24, chance(cell + 3.1));
+  float on = step(17.9 + a * 2.2, late) * step(late, 21.4 + b * 3.2) * step(.40, chance(cell + 3.1));
   on = max(on, step(5.5 + a * 1.3, uHour) * step(uHour, 6.6 + b * 1.2) * step(.5, chance(cell + 1.7)));
-  float lit = mix(on, .5 * step(17.9, late) * step(late, 24.), 1. - sharp);
+  float lit = mix(on, .4 * step(17.9, late) * step(late, 24.), 1. - sharp);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.10, .15, .19), pane * .82);
   float slab = side * (1. - smoothstep(.0, .06 + blur.y, f.y)) * sharp;
   diffuseColor.rgb *= 1. - .16 * slab;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  totalEmissiveRadiance += mix(vec3(1., .60, .27), vec3(1., .82, .58), b) * lit * pane * mix(.3, .92, uDark);`)
+  totalEmissiveRadiance += mix(vec3(1., .60, .27), vec3(1., .82, .58), b) * lit * pane * mix(.14, .40, uDark);`)
   }
   return m
 }
@@ -182,7 +182,7 @@ export function outskirts(small: boolean) {
     root,
     /** Walls and railings stand on the site, so they go up with the garden. */
     update(rise: number) {
-      walls.position.y = railings.position.y = rise * 15
+      walls.position.y = railings.position.y = rise * RISE
     },
   }
 }

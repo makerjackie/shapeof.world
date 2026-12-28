@@ -93,8 +93,8 @@ function jacket(rig:T.Group,cloth:number,seam:number){
   const coat=group(rig)
   fabric(coat,[
     [.011,.14,.14,.008],[.036,.362,.239,0],[.083,.396,.254,0],[.12,.376,.247,-.002],
-    [.194,.367,.233,-.002],[.341,.381,.248,.007],[.438,.44,.226,0],[.496,.439,.201,-.008],
-    [.546,.21,.157,-.01],[.562,.066,.043,0],
+    [.194,.352,.228,-.002],[.341,.366,.24,.007],[.432,.396,.222,0],[.482,.384,.2,-.006],
+    [.518,.306,.178,-.01],[.548,.186,.15,-.01],[.562,.066,.043,0],
   ],cloth)
   fabric(coat,[[.036,.36,.24,0],[.04,.38,.249,0],[.069,.393,.257,0],[.073,.391,.254,0]],seam)
   rod(coat,[0,.495,0],[0,.636,.01],.062,skin)
@@ -139,11 +139,10 @@ function limbs(actor:T.Group,s:number,cook:boolean,parent:T.Group,wear?:Wear){
   const arm=group(actor), sleeve=group(actor)
   sleeve.name=s<0?'Right sleeve':'Left sleeve'
   shin.name=s<0?'Right calf':'Left calf'
-  ball(arm,[0,-.013,0],[.147,.144,.168],shirt)
-  rod(arm,[0,-.013,0],[0,-.271,0],.067,shirt)
-  ball(arm,[0,-.261,0],[.127,.135,.131],shirt)
-  rod(sleeve,[0,0,0],[0,-.175,0],.057,shirt)
-  rod(sleeve,[0,-.164,0],[0,-.198,0],.054,cuff)
+  // Sleeves narrow from the shoulder to the wrist, with a little slack at the elbow.
+  fabric(arm,[[-.292,.03,.03,0],[-.268,.098,.1,0],[-.17,.108,.114,0],[-.06,.122,.134,0],[0,.122,.138,0],[.036,.094,.11,0],[.054,.03,.04,0]],shirt)
+  fabric(sleeve,[[-.18,.092,.094,0],[-.09,.102,.104,0],[-.01,.108,.11,0],[.024,.08,.082,0],[.036,.02,.02,0]],shirt)
+  rod(sleeve,[0,-.166,0],[0,-.196,0],.049,cuff)
   ball(sleeve,[0,-.232,0],[.078,.137,.069],cheeks)
   ball(sleeve,[-.017*s,-.234,.026],[.046,.068,.041],skin)
   if(cook&&s===1){
@@ -179,7 +178,7 @@ function limbs(actor:T.Group,s:number,cook:boolean,parent:T.Group,wear?:Wear){
     patch.visible=swing<.14
 
     const fore=.48*Math.sin(lean),sin=Math.sin(torsoAngle),cos=Math.cos(torsoAngle)
-    arm.position.set(s*.198*cos+fore*sin,hip+.48*Math.cos(lean),fore*cos-s*.198*sin)
+    arm.position.set(s*.186*cos+fore*sin,hip+.47*Math.cos(lean),fore*cos-s*.186*sin)
     // The right wrist meets the charging plug and then the actual moving lever.
     // The elbow bends away from the body on the short side of either reach.
     const swingZ=-step*.67

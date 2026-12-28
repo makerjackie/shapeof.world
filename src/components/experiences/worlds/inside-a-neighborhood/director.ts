@@ -28,7 +28,7 @@ export const start = (step: StepId, visit = 0): Guide => ({
   step, visit, trial: 0, seek: 0, acted: false, running: timed(step), detail: false, t: startOf(step), soil: 0, spot: 'site',
 })
 /** Seconds each action takes in the picture. */
-const takes: Partial<Record<StepId, number>> = { water: 3.4, lift: 11, garden: 2.8, parcel: 5, waste: 5.2, windows: .5 }
+const takes: Partial<Record<StepId, number>> = { water: 2.6, lift: 13, garden: 2.6, parcel: 5, waste: 5.2, windows: .5 }
 
 export type Live = {
   step: StepId; hour: number; t: number; done: boolean
@@ -104,8 +104,7 @@ export class Director {
     if (p.step === 'garden') return blend(viewFor('garden', this.aspect), liftedView(this.aspect), smooth(this.action))
     if (p.step === 'storm') return spotView(p.spot, this.aspect)
     if (p.step === 'lift') {
-      const { liftY } = topRide(this.action)
-      return rideView(this.aspect, liftY, (liftY - floorY(1)) / (floorY(LEVELS) - floorY(1)))
+      return rideView(this.aspect, this.action)
     }
     const v = viewFor(p.step, this.aspect)
     if (p.step === 'home' || p.step === 'windows' || p.step === 'night') v[3] += .05 * Math.sin(this.stay * .09)
@@ -158,6 +157,7 @@ export class Director {
       place: ev?.place ?? (p.step === 'lift' ? 'core' : 'site'),
       focus: ev?.focus ?? (p.step === 'lift' ? 'lift' : p.step === 'storm' ? p.spot === 'sump' ? 'sump' : 'lane' : ''),
       rise: p.step === 'garden' ? smooth(this.action) : 0,
+      opened: p.step !== 'lift' ? 0 : reduced ? 1 : smooth(this.stay, .1, 1.3),
       grid: !off, emergency: true, backup: off && this.cut > GENERATOR_DELAY, pump: !off,
       drive: ev ? ev.drive : 1, person: ev ? this.t : 0, homeDoor: ev?.homeDoor ?? 0, evs: off ? 0 : 24,
       liftY: floorY(1), doors: 1, rider: 0, y: DECK, floor: HOME, roof: ev && (ev.focus === 'hall' || ev.focus === 'door') ? 1 : 0,

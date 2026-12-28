@@ -125,10 +125,10 @@ void main() { vDirection = position; gl_Position = projectionMatrix * modelViewM
       scene.environmentIntensity = l.sky * lerp(.86, 1.05, night)
       fog.color.copy(u.uLow.value).lerp(grey.setRGB(.36, .41, .46).multiplyScalar(1 - .86 * night), wet * .84)
       const thick = lerp(1, .52, wet)
-      fog.near = 210 * thick; fog.far = 1150 * thick
-      // Reflections: a fresh cube at most five times a second while the light is changing.
+      fog.near = lerp(210, 130, night) * thick; fog.far = lerp(1150, 720, night) * thick
+      // Reflections: a fresh cube at most twice a second while the light is changing.
       const key = [Math.round(h * 7), Math.round(wet * 5)].join()
-      if (key !== envKey && (seconds - envAt > .2 || seconds < envAt || !env)) {
+      if (key !== envKey && (seconds - envAt > .45 || seconds < envAt || !env)) {
         envKey = key; envAt = seconds
         const stars = u.uNight.value, disc = u.uPower.value
         u.uPower.value = 0
@@ -142,7 +142,7 @@ void main() { vDirection = position; gl_Position = projectionMatrix * modelViewM
       const place = reach.at.map(v => Math.round(v * 4 / Math.max(1, reach.radius * .1))).join() + ':' + Math.round(reach.radius * 2)
       const stamp = angle + '|' + place
       if (stamp !== shadowKey || moved) {
-        if (seconds - shadowAt > (small ? .07 : .03) || seconds < shadowAt || !shadowKey) {
+        if (seconds - shadowAt > (small ? .1 : .06) || seconds < shadowAt || !shadowKey) {
           shadowKey = stamp; shadowAt = seconds
           const r = reach.radius, cam = sun.shadow.camera
           sun.target.position.fromArray(reach.at)

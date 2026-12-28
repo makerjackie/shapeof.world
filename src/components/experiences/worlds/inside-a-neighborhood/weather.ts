@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { random } from './flat/forms'
 import { rampY, ramps } from './campus/drive'
-import { HEIGHT, neighbours, plan, ROOF, type Frame, type Assembly } from './plan'
+import { HEIGHT, neighbours, plan, RISE, ROOF, type Frame, type Assembly } from './plan'
 
 function stopsAt(x:number,z:number,aperture:boolean) {
   if(aperture) {
@@ -99,7 +99,7 @@ export function createWeather():Assembly{
   return {root,update(v:Frame){
     const amount=Math.min(1,v.rain/155)
     values.seconds.value=v.time
-    values.raised.value=v.rise*15
+    values.raised.value=v.rise*RISE
     values.distanceToEye.value=v.distance
     values.rain.value=Math.min(1,.13+Math.sqrt(amount)*.91)
     wide.g.visible=v.place==='site'||v.place==='tower'

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { box, group, mat } from './kit'
+import { lerp } from './model'
 import { DECK, floorY, LEVELS, type Assembly, type Frame } from './plan'
 import { envelope } from './tower/facade'
 import { cutShaft, makeHall, porch } from './tower/hall'
@@ -31,6 +32,12 @@ function openCore(parent: T.Group) {
     cut.add(10.3, y + 1.07, -9.9, 1.0, 2.1, .1, 0xa9805c, 'wall')
     cut.add(10.3, y + 1.48, -10.2, 3.5, 2.9, .1, 0xe6dccb, 'wall')
     cut.add(10.3, y + 2.78, -8.4, .9, .06, .22, 0xfff2cf, 'wall')
+    // The far ends of the corridor: plain walls with a door and a notice board.
+    cut.add(-2.5, y + 1.48, -10.2, 6.7, 2.9, .1, 0xe6dccb, 'wall')
+    cut.add(-3.9, y + 1.07, -10.1, 1.0, 2.1, .1, 0xa9805c, 'wall')
+    cut.add(-1.2, y + 1.6, -10.1, 1.1, .75, .06, f % 3 ? 0x7f9d8e : 0xc98a5b, 'wall')
+    cut.add(15, y + 1.48, -10.2, 5.7, 2.9, .1, 0xe6dccb, 'wall')
+    cut.add(14.6, y + 1.07, -10.1, 1.0, 2.1, .1, 0xa9805c, 'wall')
   }
   for (const f of [1, LEVELS]) cut.add(3.4, floorY(f) - .1, -6.1, 6.6, .2, 2.8, stone, 'slab')
   return cut.build(parent)
@@ -78,7 +85,7 @@ export function createTower(): Assembly {
     const riding = v.place === 'core' && v.focus === 'lift', upstairs = v.place === 'core' && !riding
     const below = v.place === 'garage' || v.place === 'drive', opened = v.step === 'lift'
     above.constant = v.place === 'flat' ? DECK - .24 : 1000
-    front.constant = opened ? CUT_Z : 1000
+    front.constant = opened ? lerp(7, CUT_Z, v.opened ?? 1) : 1000
     skin(v, !below && !upstairs && !(riding && !opened))
     lid(v, v.place === 'flat')
     core(v, riding)

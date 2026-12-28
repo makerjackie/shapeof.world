@@ -3,9 +3,9 @@ import { bake, box, group, mat, mesh } from './kit'
 import type { P } from './plan'
 import { random } from './campus/seed'
 
-/** A piece of lawn lifted out of the garden and cut like a cake, 5.6 m on a side. */
-export const CUT: P = [-31.6, 1.5, 18.6]
-const SIDE = 5.6, DEPTH = 1.5
+/** A piece of lawn lifted out of the garden and cut like a cake, 7.6 m on a side. */
+export const CUT: P = [-30.8, 1.9, 19.2]
+const SIDE = 7.6, DEPTH = 1.9
 
 export function soilCut(parent: T.Object3D) {
   const root = group(parent, CUT)

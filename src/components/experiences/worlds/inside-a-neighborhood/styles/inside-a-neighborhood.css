@@ -15,17 +15,19 @@
 }
 .experience-page:has(.nh-scene) {
   --world-accent: #b25a0c; --experience-ink: #47413a; --experience-ink-strong: #1f1b16; --experience-hover: #3a342a17;
-  --experience-icon-shadow: 0 0 6px #fdf6e8cc; --experience-brand-shadow: 0 0 8px #fdf6e8; --experience-shade: 0;
+  --experience-icon-shadow: 0 0 4px #fdf6e8, 0 0 12px #fdf6e8; --experience-brand-shadow: 0 0 4px #fdf6e8, 0 0 14px #fdf6e8; --experience-shade: 0;
 }
 :root[data-compound='night'] .experience-page:has(.nh-scene) {
   --world-accent: #ffc163; --experience-ink: #dfe2ef; --experience-ink-strong: #fff; --experience-hover: #ffffff1f;
-  --experience-icon-shadow: 0 0 6px #10173099; --experience-brand-shadow: 0 0 8px #101730;
+  --experience-icon-shadow: 0 0 4px #101730, 0 0 12px #101730; --experience-brand-shadow: 0 0 4px #101730, 0 0 14px #101730;
 }
-.nh-scene { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; opacity: 0; transition: opacity .7s; }
+.nh-scene { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; opacity: 0; transition: opacity .4s; }
 .nh-scene[data-ready='true'] { opacity: 1; }
 .nh-scene[data-drag] { cursor: grabbing; }
 .nh-fault { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; }
 .nh-points { position: absolute; inset: 0; pointer-events: none; }
+/* A little haze behind the bar at the top, where trees and walls run under the icons. */
+.nh-points::before { content: ''; position: absolute; inset: 0 0 auto; height: 84px; background: linear-gradient(color-mix(in srgb, var(--nh-glow) 58%, transparent), transparent); }
 .nh-points > span { position: absolute; top: 0; left: 0; width: 40px; height: 40px; visibility: hidden; }
 .nh-dot { position: absolute; inset: 14px; border-radius: 50%; background: var(--nh-paper); box-shadow: 0 0 0 2px var(--wk-accent), 0 2px 8px #0005; }
 .nh-name {
@@ -44,7 +46,7 @@
 .wk:has(.nh-scene) .wk-title h2:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 .wk:has(.nh-scene) .wk-title > p:not(.wk-kicker) { color: color-mix(in srgb, var(--wk-ink) 88%, transparent); }
 .wk:has(.nh-scene) .wk-kicker { font-variant-numeric: tabular-nums; }
-.wk:has(.nh-scene) .wk-hint { color: var(--wk-soft); text-shadow: 0 0 8px var(--nh-glow); }
+.wk:has(.nh-scene) .wk-hint { color: var(--wk-soft); text-shadow: none; padding: 6px 13px; border-radius: 20px; background: color-mix(in srgb, var(--nh-paper) 84%, transparent); }
 .wk:has(.nh-scene) .wk-hint::after { content: none; }
 .wk:has(.nh-scene) :is(.wk-next, .wk-action.is-primary) { color: #fff; }
 .wk:has(.nh-scene)[data-light='night'] :is(.wk-next, .wk-action.is-primary) { color: #2a1a04; }
@@ -80,7 +82,7 @@
 .wk:has(.nh-scene) .storm-journey a + a::before { content: none; }
 
 @container ((max-width: 720px) or (max-aspect-ratio: 9/10)) and (min-height: 511px) {
-  .wk:has(.nh-scene) .wk-title::after { --x: 60px; --t: 90px; --b: 30px; background: linear-gradient(color-mix(in srgb, var(--nh-glow) 84%, transparent) 40%, transparent); }
+  .wk:has(.nh-scene) .wk-title::after { --x: 100cqw; --t: 90px; --b: 44px; background: linear-gradient(color-mix(in srgb, var(--nh-glow) 80%, transparent) 46%, transparent); }
   .wk:has(.nh-scene) .wk-readout { left: 5cqw; right: auto; bottom: calc(var(--wk-rail) + 70px); display: flex; flex-wrap: wrap; gap: 2px 16px; max-width: calc(90cqw - 96px); padding: 8px 13px; font-size: 13px; }
   .wk:has(.nh-scene) .wk-readout > div { gap: 7px; }
   .wk:has(.nh-scene) .wk-tools { display: flex; right: 5cqw; bottom: calc(var(--wk-rail) + 68px); }
