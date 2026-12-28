@@ -23,6 +23,8 @@ uniform sampler2D depthTex;
 uniform vec3 advection;
 uniform float stepLength;
 uniform float blue;
+uniform float shine;  // 1 with its hot soot, 0 without
+uniform float steam;
 in vec2 uv;
 out vec4 color;
 ` + cameraGLSL + sectionGLSL + `
@@ -77,7 +79,7 @@ void main(){
     float strand = curl(q*vec3(59.,29.,59.) + 3.1*fine+2.1*coarse).x;
     vec3 wrinkle = (.114*coarse+.044*fine+strand*.008) * (.42+.85*height);
     vec4 local = textureLod(smokeTex, (p+wrinkle)*toUVW+base,0.);
-    float soot = local.y*1.2;
+    float soot = local.y*1.2*shine;
     float heat = local.z;
     float detail = mix(.32,1.,height) * (coarse.y*.56+fine.z*.60+.44*strand);
     float temp = 293.+local.x*1807.*(1.+detail*.42);
@@ -87,7 +89,7 @@ void main(){
     // the undecorated field before the volumetric pass.
     float eta = redHeat * soot * exp(clamp((temp-1210.)*.00685,-5.,3.08));
     float core = smoothstep(900.,1770.,temp);
-    vec3 hot = mix(vec3(1.,.060,.004),vec3(1.,.448,.139),core*core);
+    vec3 hot = mix(vec3(1.,.082,.006),vec3(1.,.470,.150),core*core);
     float optical = max(.035,1.+detail*3.65);
     float fold = 1.-smoothstep(.05,.27,abs(detail-.04));
     optical *= (.69+.68*fold);
@@ -96,8 +98,10 @@ void main(){
     glow += vec3(.12,.27,.93) * (33.*baseLight);
     // Organic smoke and cooled soot scatter the orange light close to
     // the fire and become a cool grey as it thins and rises.
-    float ash = (local.w*.35+soot*1.19) * (1.-redHeat) * max(.08,1.+detail*2.5);
-    vec3 reflected = vec3(.045,.058,.087) + fire*vec3(.053,.027,.009)/(.16+p.y*p.y);
+    float cloud = local.w*(.35+4.6*steam);
+    float ash = (cloud+soot*1.19) * (1.-redHeat) * max(.08,1.+detail*mix(2.5,1.5,steam));
+    vec3 reflected = vec3(.045,.058,.087)*(1.+1.5*steam*night)
+      + (fire*vec3(.053,.027,.009)*(1.+2.2*steam) + afterglow*vec3(.018,.003,.0004)*steam)/(.16+p.y*p.y);
     float extinction = 2.6*soot + ash*1.9;
     light += tr * advance * (glow + reflected*ash);
     tr *= exp(-advance*extinction);
@@ -119,7 +123,42 @@ uniform sampler2D grove;
 in vec2 uv;
 out vec4 color;
 ` + cameraGLSL + sectionGLSL + `
+uniform vec2 volumeTexel;
 vec3 radiance(vec3 p) { return p*p/max(vec3(.002),1.-p*p); }
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+  q += dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+// One star at most in each cell of a grid on the dome. A star is a pixel or
+// two wide at any screen size, and only the brightest have a colour.
+vec3 starField(float az, float el, float cells, float share, float seed) {
+  float row = floor(el*cells);
+  float around = max(8.,floor(6.2831853*cells*cos((row+.5)/cells)));
+  vec2 at = vec2(az*around,el*cells), id = vec2(mod(floor(at.x),around),row);
+  float pick = hash(id+seed);
+  if (pick > share) return vec3(0.);
+  vec2 spot = .2+.6*vec2(hash(id+seed+7.1),hash(id+seed+3.7));
+  vec2 away = (at-floor(at)-spot)/cells;
+  float pixel = 2.*halfFov/screen.y;
+  float size = max(pixel*.85,.00095);
+  float power = pow(hash(id+seed+11.3),7.);
+  float twinkle = 1.-.35*power*(.5+.5*sin(clock*(2.+4.*pick/share)+pick*900.));
+  vec3 tint = mix(vec3(1.,.83,.66),vec3(.74,.85,1.),hash(id+seed+5.9));
+  return tint*(.045+1.75*power)*twinkle*exp(-dot(away,away)/(size*size));
+}
+vec3 heaven(vec3 dir, float az, float el) {
+  vec3 c = mix(vec3(.0125,.0185,.030),vec3(.0032,.0058,.0135),smoothstep(-.05,.62,el));
+  // The Milky Way, a soft band with darker lanes.
+  float across = dot(dir,normalize(vec3(.78,-.34,-.52)));
+  float along = atan(dir.y,dot(dir,vec3(-.40,.0,-.92)));
+  float mist = .5+.25*sin(along*9.+across*17.)+.25*sin(along*23.-across*31.+1.7);
+  float band = exp(-across*across*21.);
+  float lane = 1.-.62*exp(-pow((across+.035*sin(along*7.))*15.,2.))*(.55+.45*mist);
+  c += vec3(.0135,.0140,.0190)*band*lane*(.62+.6*mist);
+  vec3 stars = starField(az,el,46.,.34,1.)+starField(az,el,96.,.20+.36*band,29.)*.55;
+  return c + stars*smoothstep(.02,.2,el);
+}
 vec3 tonemap(vec3 x) {
   // Soft highlight shoulder, preserve colour in the penumbra.
   x=max(x,vec3(0.));
@@ -130,12 +169,20 @@ void main() {
   vec3 dir = normalize(ray);
   float az = atan(dir.x,dir.z)/6.28318531+.5;
   float el = atan(dir.y,length(dir.xz));
+  // Red is the trees' own dim colour, green what firelight finds on them,
+  // blue the open sky between the branches.
   vec3 forest = texture(grove,vec2(az,.81-el*1.13)).rgb;
-  vec3 env = forest*forest;
+  vec3 env = mix(vec3(.010,.0145,.020)*night,vec3(.0025,.0035,.005),smoothstep(.05,-.10,el))*forest.r*2.;
+  env += vec3(1.,.40,.13)*(.055*fire+.004*afterglow)*forest.g*exp(-max(el,0.)*3.2);
+  env = mix(env,heaven(dir,az,el)*night,forest.b*smoothstep(-.02,.03,el));
   float d = depth(texture(depthTex,uv).r);
   vec3 base = radiance(texture(surfaceTex,uv).rgb);
-  vec3 sky = mix(base,env,smoothstep(2.5,5.25,d));
-  vec4 haze = texture(volumeTex,uv);
+  vec3 sky = mix(base,env,smoothstep(12.2,13.7,d));
+  // Smoke and warm air close to the fire catch a little of its light.
+  sky += vec3(1.,.36,.11)*fire*.011*exp(-abs(el+.05)*4.)*smoothstep(2.,9.,d);
+  // Four samples between texels remove the step pattern of the ray march.
+  vec4 haze = .25*(texture(volumeTex,uv+volumeTexel*vec2(.75,.25))+texture(volumeTex,uv+volumeTexel*vec2(-.25,.75))
+    +texture(volumeTex,uv+volumeTexel*vec2(-.75,-.25))+texture(volumeTex,uv+volumeTexel*vec2(.25,-.75)));
   vec3 light = radiance(haze.rgb)*2.;
   // The additional lower-frequency lobes scatter light around the hot
   // core. Sample only the volume so distant scenery stays in focus.
@@ -172,7 +219,7 @@ out float radius;
 ` + cameraGLSL + sectionGLSL + `
 void main(){
   vec4 start = project(pos);
-  vec4 end = project(pos - speed*.010);
+  vec4 end = project(pos - speed*(sizes.x < 0. ? .021 : .010));
   z = start.w;
   vec2 len = (start.xy/start.w-end.xy/end.w)*screen*.5;
   float drop = length(len);
@@ -182,6 +229,11 @@ void main(){
   radius = width/side;
   float b = smoothstep(710.,1690.,sizes.x);
   ember = vec3(1., .08+.54*b, .015+.16*b*b) * (.24+1.15*b);
+  if (sizes.x < 0.) {
+    // Falling water: no light of its own, a cold edge and what the fire gives it.
+    float near = dot(pos-vec3(0.,.25,0.),pos-vec3(0.,.25,0.));
+    ember = vec3(.10,.125,.16)*night + vec3(1.,.55,.27)*(fire*.62+.10*afterglow)/(.22+near);
+  }
   gl_PointSize = side;
   gl_Position = start;
   gl_Position.xy -= len/screen*start.w;

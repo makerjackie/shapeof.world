@@ -4,7 +4,8 @@ import { useSiteBgm } from '~/lib/site-bgm'
 import type { Reading } from './fields'
 import type { Instruments } from './measurements'
 import type { Pose, Setup } from './journey'
-import type { CampfireOptions, CampfireRuntime, CampfireStats } from './runtime.js'
+import type { Mood } from './bed'
+import type { CampfireOptions, CampfireRuntime } from './runtime.js'
 
 export type Quality = 'standard' | 'fine' | 'low' | 'med'
 
@@ -25,6 +26,8 @@ type Input = {
   onInteract(): void
   onReading(next: Reading | null): void
   onReady(engine: CampfireRuntime): void
+  onTap(): void
+  onMood(mood: Mood): void
 }
 
 export function useFireRuntime(input: Input) {
@@ -37,11 +40,9 @@ export function useFireRuntime(input: Input) {
   const [stage,setStage] = useState(0)
   const [retries,retry] = useState(0)
   const [failure,setFailure] = useState(false)
-  const [unavailable,setUnavailable] = useState(false)
   const [audioError,setAudioError] = useState(false)
   const [pose,setPose] = useState<Pose>()
   const [meters,setMeters] = useState<Instruments | null>(null)
-  const [stats,setStats] = useState<CampfireStats>({ fps:0, time:0, grid:'', pixelScale:1 })
   const { paused, speed } = input.setup
   const key = quality + '/' + retries
   const gpu = quality === 'med' || quality === 'low'
@@ -58,7 +59,7 @@ export function useFireRuntime(input: Input) {
       abort.abort()
       runtime.current?.dispose()
       runtime.current = null
-      if (gpu) { setUnavailable(true); setQuality('standard') }
+      if (gpu) setQuality('standard')
       else setFailure(true)
     }
     const { fuel, gravity, paused, speed } = latest.current.setup
@@ -69,8 +70,9 @@ export function useFireRuntime(input: Input) {
       onMetrics(m) { if (!signal.aborted) setMeters(m) },
       onReading(r) { if (!signal.aborted) latest.current.onReading(r) },
       onInteract: () => latest.current.onInteract(), onError: recover,
+      onTap: () => latest.current.onTap(), onMood(mood) { if (!signal.aborted) latest.current.onMood(mood) },
       onPose(p) { if (!signal.aborted) setPose(p) },
-      onStats(s) { if (!signal.aborted) setStats(s) },
+      onStats() {},
     }
     const start = async () => {
       const create = gpu ? (await import('./runtime.js')).createCampfire : (await import('./portable/runtime')).createPortable
@@ -122,7 +124,6 @@ export function useFireRuntime(input: Input) {
 
   useShareCapture(useCallback(() => runtime.current?.capture() ?? null,[]))
   return {
-    canvas, runtime, key, gpu, stage, meters, stats, pose, quality, setQuality,
-    unavailable, failure, audioError, restart: () => retry(n => n+1),
+    canvas, runtime, key, gpu, stage, meters, pose, failure, audioError, restart: () => retry(n => n+1),
   }
 }

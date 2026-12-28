@@ -5,10 +5,9 @@ import { useIncomingShareState } from '~/components/experiences/useShareableStat
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { WorldStage } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { START_NM, type Observation } from './thermal'
 import { FireSteps } from './FireSteps'
-import { FireScene } from './FireScene'
-import { isCandle, readHistorySetup, readSetup, type FlameStep, type Setup, type Stop } from './journey'
+import { FireScene, type FireActions } from './FireScene'
+import { isCandle, mainStep, readHistorySetup, readSetup, type Setup, type Stop } from './journey'
 
 const CandleScene = lazy(() => import('./candle/CandleScene'))
 const legacyCandle = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'candle'
@@ -37,8 +36,7 @@ export function Campfire({ controls }: { controls: ExperienceControls }) {
 
 function FireVisit({ entry, controls }: { entry: Setup; controls: ExperienceControls }) {
   const [now,setNow] = useState<Stop>(entry.at)
-  const initialNm = entry.observation?.nm ?? START_NM
-  const [observation,setObservation] = useState<Observation>(entry.observation ?? { nm:initialNm, via:'ready' })
+  const [done,setDone] = useState(entry.done)
   const [covered,setCovered] = useState(false)
   // Browser activation can predate this visit. Remember only input here,
   // including a tap while the simulation is loading or the header is muted.
@@ -56,7 +54,7 @@ function FireVisit({ entry, controls }: { entry: Setup; controls: ExperienceCont
     return () => events.abort()
   }, [])
   const last = useRef<Setup>(entry)
-  const enter = useRef<((step: FlameStep) => void) | null>(null)
+  const enter = useRef<FireActions | null>(null)
   const candle = isCandle(now)
   const go = (step: Stop) => {
     controls.registerInteraction()
@@ -69,17 +67,15 @@ function FireVisit({ entry, controls }: { entry: Setup; controls: ExperienceCont
       history.replaceState(history.state,'',url)
       setCovered(false)
     }
-    if (!isCandle(step) && !candle) enter.current?.(step)
+    setDone(false)
+    if (!isCandle(step) && !candle) enter.current?.move(step)
     setNow(step)
   }
   return <div className="cf-experience" data-candle={candle}>
     {isCandle(now) ? <Suspense fallback={<div className="cf-world"/>}>
-      <CandleScene step={now} select={go} startPaused={last.current.paused} audioGesture={audioGesture}
-        onPause={paused => { last.current = { ...last.current, paused } }}/>
-    </Suspense> : <FireScene observation={observation} audioGesture={audioGesture}
-      onRead={nm => setObservation({ nm, via:'manual' })}
-      onReset={() => setObservation({ nm:initialNm, via:'ready' })} controls={controls} step={now} home={last} navigate={enter} onStep={setNow} onCover={setCovered}/>}
-    {!covered && <FireSteps now={now} go={go} observed={observation.via !== 'ready'}
-      show={() => setObservation({ nm:initialNm === 620 ? 550 : 620, via:'demo' })}/>}
+      <CandleScene step={now} select={go} startPaused={last.current.paused} audioGesture={audioGesture}/>
+    </Suspense> : <FireScene audioGesture={audioGesture} controls={controls} step={now} done={done && !!mainStep(now)} home={last}
+      actions={enter} onStep={go} onDone={setDone} onCover={setCovered}/>}
+    {!covered && <FireSteps now={now} go={go} done={done || !mainStep(now)} act={() => enter.current?.act()}/>}
   </div>
 }

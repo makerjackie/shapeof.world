@@ -3,15 +3,15 @@ import { useExperienceI18n } from '~/i18n/experience'
 
 export function ModelNotes({ gpu, onClose }: { gpu: boolean; onClose(): void }) {
   const tx = useExperienceI18n()
-  return <Explain title={tx('模型与读数')} closeLabel={tx('关闭')} onClose={onClose}>
-      <p>{tx('温度、燃料、烟炱、速度来自网格插值；木柴内部没有气体读数。')}</p>
-      <p>{tx('可用空气 = 1 − 燃料 − 产物与惰性气体。乘23.2%可估算氧质量分数，不是独立求解的氧浓度。')}</p>
-      <p>{tx('放热图是燃烧升温率K/s，不是温度或整团火的kW；气体还会辐射、混合冷却。')}</p>
-      <p>{tx('蓝光是放热驱动的近似，未逐个求解CH*、C₂*、OH或CO₂。颜色、亮度经过相机处理。')}</p>
-      <p>{tx('剖面读原始场；实景叠加整条视线的光和细节噪声。两种颜色不能逐像素等同。')}</p>
-      <p>{tx('固定木柴表面供气，未算木柴传热、消耗、水或分子扩散，不能作灭火或微重力预测。')}</p>
-      <p>{tx(gpu ? '精细网格采用 WebGPU，涡量取自压力投影前的速度场。' : '浏览器逐格计算燃料、空气、烟炱与热流。涡量取自压力投影后的速度场。网格越粗，小火舌混合得越快。')}</p>
-      <p>{tx('分享会保留实验条件和观察位置。打开链接后，浏览器会重新计算火焰和读数。')}</p>
-      <a href="https://github.com/Leonxlnx/procedural-fire/tree/95ab0a9003e20f1b0a5556ac14b401dfa0a37596" target="_blank" rel="noreferrer">Leon Lin · procedural-fire · MIT</a>
-    </Explain>
+  return <Explain title={tx('哪些是算出来的，哪些是示意')} closeLabel={tx('关闭')} onClose={onClose}>
+    <h3>{tx('算出来的')}</h3>
+    <p>{tx('火焰的形状、温度、空气、碳粒和火星的去向，都在你的设备上一格一格算出来。格子大约四厘米，所以很小的火舌会混得太快。')}</p>
+    <p>{tx('风、盖子和水会改掉这些格子里的空气和热量，火焰自己作出反应。')}</p>
+    <h3>{tx('示意的')}</h3>
+    <p>{tx('木柴里面没有算。冒烟、起火、盖灭、浇凉的快慢是照资料里的先后顺序编排的，比真实快得多。')}</p>
+    <p>{tx('“拿走碳粒”是个假想实验。蓝光调亮过。水滴、炭的明暗、树林和星空只为好看。')}</p>
+    <p>{tx('切面上的读数是模拟值，不是实测。亮度还取决于视线穿过多厚的火焰。')}</p>
+    {gpu && <p>{tx('现在用的是精细网格。它不画添上的木柴、盖子和水。')}</p>}
+    <a href="https://github.com/Leonxlnx/procedural-fire/tree/95ab0a9003e20f1b0a5556ac14b401dfa0a37596" target="_blank" rel="noreferrer">Leon Lin · procedural-fire · MIT</a>
+  </Explain>
 }

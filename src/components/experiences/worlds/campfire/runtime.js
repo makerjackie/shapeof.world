@@ -15,7 +15,7 @@ import { ANATOMY } from './anatomy';
 import { FIRE_CANDIDATES, DEFAULT_FIRE, EARTH_BUOYANCY } from './calibration';
 const PRESETS={med:{res:[80,120,80],dt:1/75,surf:.6,vol:.5,step:.8},low:{res:[64,96,64],dt:1/60,surf:.5,vol:.5,step:1}};
 const nextPaint=()=>new Promise(r=>requestAnimationFrame(r));
-export async function createCampfire(canvas, { signal, onProgress, onReading, onStats, onError, onInteract, onMetrics=()=>{}, quality, initial, onPose }) {
+export async function createCampfire(canvas, { signal, onProgress, onReading, onStats, onError, onInteract, onMetrics=()=>{}, quality, initial, onPose, onTap, onMood=()=>{} }) {
   let device, audio=null, disposed=false, raf=0, resize, ctx;
   const reportError=e=>{if(!disposed)onError(e);};
   const started=performance.now(),startup={};const mark=name=>{startup[name]=performance.now()-started;};
@@ -60,7 +60,7 @@ export async function createCampfire(canvas, { signal, onProgress, onReading, on
     const frames=[];
     const invalidate=()=>{renderer.histReset=true;dirty=true;};
     const view=createView(canvas,{
-      signal,onReading,onInteract,onPose,onError:reportError,change:invalidate,
+      signal,onReading,onInteract,onPose,onTap,onError:reportError,change:invalidate,
       time:()=>sim.time, positions:()=>positions(),
       sample:async(p,time)=>{
         while(section.busy&&!disposed)await nextPaint();
@@ -125,6 +125,7 @@ export async function createCampfire(canvas, { signal, onProgress, onReading, on
       if(disposed)return;
       if(inFlight>=2){raf=requestAnimationFrame(loop);return;}
       try{
+        view.glide(now);
         if(document.hidden||state.occluded||(state.paused&&!dirty)){last=now;raf=requestAnimationFrame(loop);return;}
         const elapsed=Math.max(0,(now-last)/1000);last=now;profiler.begin();
         if(!state.paused){
@@ -158,7 +159,10 @@ export async function createCampfire(canvas, { signal, onProgress, onReading, on
       }catch(e){if(!disposed){onError(e);abort();}}
     }
     syncPlayback();raf=requestAnimationFrame(loop);
-    return {
+    // This engine keeps its own scenery. The visitor's hands change its supply only.
+    let held={log:false,lid:false,soot:true},buckets=0;
+    const supply=()=>engine.setFuel(held.lid||buckets?0:held.log?1.5:1);
+    const engine={
       state,sim,renderer,device,section,frames,camera,profiler,meters,positions,startup,
       setPose:view.setPose,
       capture(){if(disposed)return null;draw();return canvas.toDataURL('image/jpeg',.95);},
@@ -187,7 +191,14 @@ export async function createCampfire(canvas, { signal, onProgress, onReading, on
       },
       setGravity(g){state.gravity=Math.max(0,Math.min(1,g));sim.params.buoyancy=EARTH_BUOYANCY*state.gravity;meters.history.resetFrequency();},
       setBlue(on){renderer.params.blueK=on?2:.05;invalidate();},
+      look:view.look,
+      hold(next){held={...held,...next};supply();},
+      settle(next){held={log:false,lid:false,soot:true,...next};buckets=0;supply();onMood('burning');},
+      poke(){pop(.8);},
+      pour(n=1){buckets+=n;supply();onMood(buckets>1?'out':'red');},
+      relight(){buckets=0;held={log:false,lid:false,soot:true};supply();onMood('burning');},
       dispose:abort,
     };
+    return engine;
   }catch(e){abort();signal.removeEventListener('abort',abort);throw e;}
 }

@@ -1,3 +1,4 @@
+import type { Effects } from '../bed'
 import type { FastMeasurement, InstantMeasurement } from '../measurements'
 import { Cinders, type Fleck } from './cinders'
 import { Grid } from './grid'
@@ -8,7 +9,7 @@ export const DT = 1 / 40
 
 export type Advance = {
   type: 'advance'; steps: number; fuel: number; gravity: number; gustUntil: number
-  pop: number; sample: boolean; buffer?: ArrayBuffer
+  pop: number; sample: boolean; buffer?: ArrayBuffer; effects?: Effects
 }
 export type Snapshot = {
   type: 'frame'; field: Float32Array<ArrayBuffer>; time: number; power: number; tip: number
@@ -31,6 +32,7 @@ export class Stepper {
     sim.fuel = message.fuel
     sim.gravity = message.gravity
     sim.gustUntil = message.gustUntil
+    if (message.effects) sim.effects = message.effects
     if (message.pop) cinders.burst(message.pop)
     const fast: FastMeasurement[] = []
     let inspectNow = message.sample

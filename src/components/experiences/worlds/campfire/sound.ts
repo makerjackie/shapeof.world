@@ -169,6 +169,43 @@ export class FireSound {
     if (this.audible) this.voice?.trigger({ type, strength })
   }
 
+  /** Water on hot coals: bright noise that dies away. */
+  hiss() {
+    const ctx = this.context
+    if (!this.audible || !ctx) return
+    const long = 3.4, buffer = ctx.createBuffer(1,Math.round(long*ctx.sampleRate),ctx.sampleRate), data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random()*2-1)*(.75+.25*Math.random())
+    const source = ctx.createBufferSource(), high = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), gain = ctx.createGain()
+    source.buffer = buffer
+    high.type = 'highpass'; high.frequency.value = 1900
+    low.type = 'lowpass'; low.frequency.setValueAtTime(9500,ctx.currentTime)
+    low.frequency.exponentialRampToValueAtTime(3200,ctx.currentTime+long)
+    gain.gain.setValueAtTime(.0001,ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(.16,ctx.currentTime+.28)
+    gain.gain.exponentialRampToValueAtTime(.0004,ctx.currentTime+long)
+    source.connect(high).connect(low).connect(gain).connect(ctx.destination)
+    source.start()
+    source.onended = () => gain.disconnect()
+  }
+
+  /** The steel cover touching the ground, or lifting off it. */
+  clang(down: boolean) {
+    const ctx = this.context
+    if (!this.audible || !ctx) return
+    const at = ctx.currentTime+(down ? .72 : 0), level = down ? .055 : .022
+    for (const [frequency, strength, seconds] of [[212,1,.9],[547,.6,.62],[934,.35,.42],[1478,.2,.26]] as const) {
+      const tone = ctx.createOscillator(), gain = ctx.createGain()
+      tone.frequency.value = frequency
+      gain.gain.setValueAtTime(.0001,at)
+      gain.gain.exponentialRampToValueAtTime(level*strength,at+.006)
+      gain.gain.exponentialRampToValueAtTime(.0001,at+seconds)
+      tone.connect(gain).connect(ctx.destination)
+      tone.start(at)
+      tone.stop(at+seconds)
+      tone.onended = () => gain.disconnect()
+    }
+  }
+
   dispose() {
     this.disposed = true
     this.wanted = false

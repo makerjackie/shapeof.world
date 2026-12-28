@@ -1,5 +1,6 @@
 import type { Vec3 } from '../fields'
 import { clamp, type Hearth, type Log, ramp, type Stone } from './grid'
+import { BENCHES } from './layout'
 
 export const FLOATS_PER_VERTEX = 12
 const tau = Math.PI * 2
@@ -41,12 +42,11 @@ function groundShadow(x: number, z: number, blockers: Disc[]): [number, number] 
   return [contact, shadow]
 }
 
-/** Static, indexed geometry. The camera, gas emitters, probes, logs and
- * particles all use the same metre coordinates. Materials are surface codes
- * plus a stable per-object fraction for variation. */
-export function buildHearth({ logs, stones }: Hearth) {
+/** Collects one indexed mesh. The hearth and the camp around it share its
+ * vertex format: position, normal, local coordinates, then a surface code
+ * with a stable per-object fraction, occlusion and shadow. */
+export function mesher() {
   const data: number[] = [], faces: number[] = []
-  const random = randomFrom(710)
   const vertex = (x: number, y: number, z: number, n: Vec3, u: number, v: number, w: number,
     kind: number, ao = 1, shadow = 1) => {
     data.push(x, y, z, ...n, u, v, w, kind, ao, shadow)
@@ -63,26 +63,8 @@ export function buildHearth({ logs, stones }: Hearth) {
       }
     }
   }
-
-  const blockers: Disc[] = stones.map(({ c, s }) => ({ x: c[0], y: c[1], z: c[2], r: (s[0] + s[1] + s[2]) * .195 }))
-  for (const log of logs) {
-    const { a, b, r } = log
-    for (let j = .5; j < 7; j++) {
-      const t = j / 7
-      blockers.push({ x: a[0] + t * (b[0] - a[0]), y: a[1] + t * (b[1] - a[1]), z: a[2] + t * (b[2] - a[2]), r })
-    }
-  }
-  const spread = (s: number) => {
-    const a = s * 2 - 1
-    return a * 1.3 + 5 * a ** 13
-  }
-  surface(122, 122, (s, t) => {
-    const x = spread(s), z = spread(t), [ao, shadow] = groundShadow(x, z, blockers)
-    const y = -.005 + .002 * Math.sin(x * 23 + z * 8) + (random() - .5) * .006
-    vertex(x, y, z, [0, 1, 0], x, 0, z, 0, ao, shadow)
-  })
-
-  function timber({ a, b, r, burn }: Log, seed: number) {
+  /** `bark` is the surface code of the side. The sawn ends use the next one. */
+  function timber({ a, b, r, burn }: Log, seed: number, bark = 1) {
     const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2]
     const n = normalize(x, y, z)
     const side = normalize(z, 0, -x)
@@ -94,7 +76,7 @@ export function buildHearth({ logs, stones }: Hearth) {
       // A split face on the thinner logs. The seeded growth rings extend
       // to the actual rim of the uneven cuts at both ends.
       const ridge = Math.sin(angle * 13 + seed + t * 2) * .028 + Math.sin(angle * 5 + t * 5 + seed) * .037
-      const flat = r < .05 ? Math.min(1, .48 / Math.max(.05, Math.cos(angle + seed * 13))) : 1
+      const flat = r < .05 && bark === 1 ? Math.min(1, .48 / Math.max(.05, Math.cos(angle + seed * 13))) : 1
       const radius = r * (1.01 - t * .03 + ridge) * flat * reach
       const end = (Math.cos(angle * 4 + seed * 6 + t) + .8 * Math.sin(angle * 9 + t * 7)) * r * .06
       const pos = t + end * reach / length
@@ -102,12 +84,41 @@ export function buildHearth({ logs, stones }: Hearth) {
       const normal: Vec3 = cap ? [n[0] * cap, n[1] * cap, n[2] * cap] : [wx, wy, wz]
       vertex(a[0] + x * pos + radius * wx, a[1] + y * pos + radius * wy, a[2] + z * pos + radius * wz,
         normal, cap ? c * radius : s, cap ? d * radius : t * length, burn,
-        seed + (cap ? 2 : 1), flat, cap ? 1 : r)
+        seed + bark + (cap ? 1 : 0), flat, cap ? 1 : r)
     }
     surface(52, 32, (s, t) => ring(s, t))
     surface(52, 1, (s, q) => ring(s, 0, -1, q))
     surface(52, 1, (s, q) => ring(s, 1, 1, q))
   }
+  return { vertex, surface, timber,
+    mesh: () => ({ vertices: new Float32Array(data), indices: new Uint32Array(faces) }) }
+}
+
+/** Static, indexed geometry. The camera, gas emitters, probes, logs and
+ * particles all use the same metre coordinates. Materials are surface codes
+ * plus a stable per-object fraction for variation. */
+export function buildHearth({ logs, stones }: Hearth) {
+  const { vertex, surface, timber, mesh } = mesher()
+  const random = randomFrom(710)
+
+  const blockers: Disc[] = stones.map(({ c, s }) => ({ x: c[0], y: c[1], z: c[2], r: (s[0] + s[1] + s[2]) * .195 }))
+  for (const log of [...logs, ...BENCHES]) {
+    const { a, b, r } = log
+    for (let j = .5; j < 7; j++) {
+      const t = j / 7
+      blockers.push({ x: a[0] + t * (b[0] - a[0]), y: a[1] + t * (b[1] - a[1]), z: a[2] + t * (b[2] - a[2]), r })
+    }
+  }
+  const spread = (s: number) => {
+    const a = s * 2 - 1
+    return a * 1.3 + 9 * a ** 13
+  }
+  surface(122, 122, (s, t) => {
+    const x = spread(s), z = spread(t), [ao, shadow] = groundShadow(x, z, blockers)
+    const y = -.005 + .002 * Math.sin(x * 23 + z * 8) + (random() - .5) * .006
+    vertex(x, y, z, [0, 1, 0], x, 0, z, 0, ao, shadow)
+  })
+
   for (const log of logs) timber(log, .02 + random() * .94)
 
   function rock({ c, s, rot, kind }: Stone, detail: number, category: number) {
@@ -129,8 +140,8 @@ export function buildHearth({ logs, stones }: Hearth) {
     })
   }
   for (const stone of stones) rock(stone, 24, 3)
-  for (let j = 0; j < 610; j++) {
-    const ash = j < 190, a = random() * tau, r = ash ? Math.sqrt(random()) * .36 : .29 + 1.78 * random() ** 1.65
+  for (let j = 0; j < 760; j++) {
+    const ash = j < 340, a = random() * tau, r = ash ? Math.sqrt(random()) * .38 : .29 + 1.78 * random() ** 1.65
     const size = ash ? .013 + random() * .035 : .005 + random() ** 3 * .033
     rock({
       c: [Math.sin(a) * r, ash ? .006 + .011 * random() : -.001, Math.cos(a) * r],
@@ -138,5 +149,5 @@ export function buildHearth({ logs, stones }: Hearth) {
       kind: random() * 3.99, rot: a + random() * 5,
     }, ash ? 7 : 5, ash ? 4 : 5)
   }
-  return { vertices: new Float32Array(data), indices: new Uint32Array(faces) }
+  return mesh()
 }
