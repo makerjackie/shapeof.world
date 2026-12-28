@@ -50,7 +50,8 @@
 .wk .sf-wind[aria-pressed='true'] { background: #d2e5ff1c; color: var(--wk-accent); }
 
 @container (max-width: 1100px) { .sf-pad { width: 44cqw; } }
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+/* Upright phones. A small phone on its side is narrow too, but follows the sideways rules below. */
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .wk:has(.sf-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: none; }
   .sf-facts { gap: 4px 20px; }
   .sf-facts dd { font-size: 19px; }
@@ -61,10 +62,11 @@
   .wk:has(.sf-pad) :is(.wk-hint, .wk-tools) { display: none; }
   .wk:has(.sf-pad) .wk-card { bottom: calc(var(--wk-rail) + 84px); z-index: 3; }
 }
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) { .wk:has(.sf-stage) .wk-title { max-width: 37cqw; } }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.sf-facts) .wk-title { max-width: 28cqw; }
   .wk:has(.sf-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
-  .wk:has(.sf-facts) .wk-actions:lang(en) { width: 48cqw; }
+  .wk:has(.sf-facts) .wk-actions { width: 48cqw; }
   .wk:has(.sf-pad) .sf-facts { width: auto; }
   .sf-facts > div { display: flex; align-items: baseline; gap: 8px; }
   .sf-facts dd { font-size: 16px; }
@@ -74,3 +76,4 @@
   .sf-bar { height: 34px; gap: 8px; font-size: 12px; }
   .wk .sf-bar .wk-round, .wk .sf-wind { height: 28px; }
 }
+@container (max-height: 380px) and (orientation: landscape) { .sf-map { --ice: 21px; height: 84px; } }

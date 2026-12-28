@@ -101,7 +101,7 @@ export class Theatre {
     const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.step(now) }
     this.raf = requestAnimationFrame(loop)
   }
-  get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
+  get narrow() { return (this.wide <= 720 && this.tall > 510) || this.wide / this.tall < 0.9 }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
