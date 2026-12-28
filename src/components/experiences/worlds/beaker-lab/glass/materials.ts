@@ -152,17 +152,66 @@ export function sourceSite(cup: CupFrame, key: number) {
   return { x: x + r * (noise(key + 2) - .5), y: y - r * 1.13 }
 }
 
+/** A lump of limestone: a broken block with its corners worn off, lit from the window side. */
+function lump(p: Pen, x: number, y: number, r: number, k: number, low: boolean) {
+  const n = 9, at = Array.from({ length: n }, (_, j) => {
+    const a = tau * (j + .5 * noise(k + j * 7)) / n
+    return [x + Math.cos(a) * r * (.78 + .26 * noise(k + j)), y - r * .5 + Math.min(r * .5, Math.sin(a) * r * (.66 + .26 * noise(k - j)))] as const
+  })
+  const middle = (j: number) => { const [ax, ay] = at[j % n], [bx, by] = at[(j + 1) % n]; return [(ax + bx) / 2, (ay + by) / 2] as const }
+  const outline = () => {
+    p.beginPath()
+    p.moveTo(...middle(0))
+    for (let j = 1; j <= n; j++) {
+      const [cx, cy] = at[j % n], [px, py] = middle(j - 1), [qx, qy] = middle(j), round = .17
+      // Straight between the corners, with only the corner itself rounded.
+      p.lineTo(px + (cx - px) * (1 - round), py + (cy - py) * (1 - round))
+      p.quadraticCurveTo(cx, cy, cx + (qx - cx) * round, cy + (qy - cy) * round)
+    }
+    p.closePath()
+  }
+  glow(p, x + r * .1, y + r * .06, r * 1.5, r * .36, '#1b2f22b8')
+  p.save()
+  outline()
+  p.fillStyle = across(p, x - r, x + r, [[0, '#8f8468'], [.34, '#bdb092'], [.7, '#e2d7b8'], [1, '#d3c6a4']])
+  p.fill()
+  p.clip()
+  // The top catches the light, the foot stands in shade.
+  glow(p, x + r * .16, y - r * 1.04, r * .95, r * .44, '#fffbe6f0')
+  glow(p, x - r * .3, y + r * .12, r * 1.2, r * .5, '#4c4331d8')
+  // Two broken planes meeting in a ridge.
+  const ridge = x + (noise(k + 60) - .5) * r * .6, brow = y - r * (.62 + .16 * noise(k + 61))
+  p.beginPath()
+  p.moveTo(x - r * 1.3, brow + r * .1); p.lineTo(ridge, brow); p.lineTo(ridge + r * .16, y + r * .4); p.lineTo(x - r * 1.3, y + r * .4)
+  p.closePath(); p.fillStyle = '#5f553e7a'; p.fill()
+  p.beginPath()
+  p.moveTo(ridge, brow); p.lineTo(x + r * 1.3, brow + r * .16); p.lineTo(x + r * 1.3, y + r * .4); p.lineTo(x + r * .62, y - r * .2)
+  p.closePath(); p.fillStyle = '#8b7f6040'; p.fill()
+  p.beginPath()
+  p.moveTo(x - r * 1.3, brow + r * .1); p.lineTo(ridge, brow); p.lineTo(x + r * 1.3, brow + r * .16)
+  stroke(p, '#fffdeb70', Math.max(1.2, r * .03))
+  if (!low) for (let j = 0; j < 90; j++) {
+    const px = x + (noise(k + j * 17) * 2 - 1) * r, py = y - r * .5 + (noise(k + j * 13) * 2 - 1) * r * .72, d = .6 + r * .032 * noise(k + j * 5) ** 2
+    oval(p, px, py, d * 1.5, d, j % 3 ? '#5b513a4d' : '#fffdf080')
+  }
+  p.restore()
+  outline()
+  stroke(p, '#4a412d8c', 1.6)
+}
+
 function fragments(p: Pen, v: View, dark: boolean) {
   const scale = stoneScale(v.cup)
   if (!(scale > 0)) return
-  const faces = dark
-    ? ['#3c4b5a', '#17222d', '#080b10', '#05070b', '#101a23', '#283445']
-    : ['#fff8dc', '#dbc69f', '#ab9576', '#756759', '#94856b', '#e9ddbe']
-  for (let i = 0; i < (dark ? 23 : rocks.length); i++) {
+  if (!dark) {
+    // Far ones first.
+    for (const i of rocks.map((_, i) => i).sort((a, b) => rocks[a][1] - rocks[b][1]))
+      lump(p, rocks[i][0], rocks[i][1], rocks[i][2] * scale, v.cup.seed + i * 461, v.low)
+    return
+  }
+  const faces = ['#3c4b5a', '#17222d', '#080b10', '#05070b', '#101a23', '#283445']
+  for (let i = 0; i < 23; i++) {
     const k = v.cup.seed + i * 461
-    const x = dark ? (noise(k) - .5) * 468 : rocks[i][0]
-    const y = dark ? -120 + i * 2.3 : rocks[i][1]
-    const r = scale * (dark ? 14 + 29 * noise(k + 1) : rocks[i][2])
+    const x = (noise(k) - .5) * 468, y = -120 + i * 2.3, r = scale * (14 + 29 * noise(k + 1))
     glow(p, x, y, r * 1.56, r * .44, '#020b12cd')
     const points = Array.from({ length: 6 }, (_, j) => {
       const a = -2.26 + tau * j / 6
@@ -183,14 +232,14 @@ function fragments(p: Pen, v: View, dark: boolean) {
       p.lineTo(b[0], b[1])
       stroke(p, j < 2 ? '#fcfffead' : '#0408106b', 1.7)
     }
-    if (!v.low) for (let j = 0; j < (dark ? 4 : 44); j++) {
+    if (!v.low) for (let j = 0; j < 4; j++) {
       const a = tau * noise(k + j * 17)
       const d = noise(k + j * 13) ** .5 * r * .66
       oval(p, x + Math.cos(a) * d, y - .58 * r + Math.sin(a) * d * .71, 1 + r * .024, 1 + r * .018,
         j % 3 ? '#00020a33' : '#ffffff53')
     }
   }
-  if (dark) for (let i = 0; i < (v.low ? 55 : 179); i++) {
+  for (let i = 0; i < (v.low ? 55 : 179); i++) {
     const k = v.cup.seed + 159 * i
     const x = (noise(k) - .5) * 673
     const y = -81 - 46 * noise(k + 1)

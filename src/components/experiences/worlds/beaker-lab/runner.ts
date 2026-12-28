@@ -306,6 +306,7 @@ export class Runner {
   undo() {
     const released = this.flight ? Math.min(this.flight.start, this.bench.time) : undefined
     this.cancel()
+    this.pour = null
     const mark = this.marks.pop() ?? Infinity
     this.state.bench = released === undefined ? undo(this.bench) : { ...this.bench, time: released }
     // One tilt is one step back, however many portions it ran to.

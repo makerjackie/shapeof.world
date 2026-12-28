@@ -52,9 +52,9 @@ export function placement(view: Viewport) {
   const table = clean ? h * .8 : sheet ? Math.max(180, sheet - 24) :
     tall ? h - bottleRow(view).height * .62 - 96 : small ? h - 84 : h - Math.max(143, h * .168)
   const top = clean ? h * .16 : sheet ? Math.min(105, table * .32) :
-    tall ? Math.max(Math.min(230, h * .3), (view.titleBottom ?? 0) + 14) : small ? 66 : Math.max(104, h * .18)
+    tall ? Math.max(Math.min(230, h * .3), (view.titleBottom ?? 0) + 14) : small ? 80 : Math.max(104, h * .18)
   const width = Math.min(w * (tall ? .64 : .42), Math.max(74, (table - top) / (tall ? 1.42 : 1.46)))
-  const cx = clean ? w * (tall ? .5 : .46) : tall ? w / 2 : w * (small ? .575 : .592)
+  const cx = clean ? w * (tall ? .5 : .46) : tall ? w / 2 : w * (small ? .56 : .592)
   return { cx, width, height: width * 1.16, bottom: table }
 }
 /** Portrait: how tall the front row is. The names on the labels stay readable on the smallest phone. */

@@ -66,6 +66,17 @@ describe('event ledger', () => {
     expect(undo(halves).A.changes).toEqual(second.A.changes)
     expect(undo(second).A.changes).toEqual(first.A.changes)
   })
+  it('leaves no stream in the air when the last pour is taken back', () => {
+    const r = new Runner()
+    r.tip()
+    go(r, 2)
+    r.tip()
+    go(r, 1.5)
+    expect(r.pour).not.toBeNull()
+    r.undo()
+    expect(r.pour).toBeNull()
+    expect(frameFor(r, port).pour).toBeNull()
+  })
   it('waits for contact, then rolls back all material and optical state', () => {
     const r = new Runner()
     r.drop()

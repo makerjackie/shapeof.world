@@ -101,6 +101,7 @@ export class Reactor {
   }
   undo() {
     if (this.frozen || this.state.lens.open) return
+    this.pour = null
     if (this.busy) this.cancel()
     else if (this.A.stirs.at(-1)?.after === this.doses) this.A.stirs.pop()
     else if (this.doses) {

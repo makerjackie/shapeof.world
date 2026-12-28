@@ -131,7 +131,7 @@
   .bl-reading .bl-scale { width: 120px; margin-top: 7px; }
 }
 /* Upright: words above, the beaker in the middle, the bottles in front of it at the left. */
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .bl-lab .wk-title, .bl-lab .wk-title:not(.is-opening), .bl-lab .wk-title.is-opening { left: var(--wk-start); top: calc(var(--wk-top) + 10px); max-width: 87cqw; transform: none; }
   .bl-lab .wk-title h1 { margin: 5px 0 8px; font-size: clamp(38px, 10.6cqw, 68px); }
   .bl-lab .wk-title h2 { margin: 3px 0 5px; }
@@ -167,7 +167,9 @@
   .bl-lab .wk-title h1 { font-size: 34px; }
   .bl-lab .wk-title h2 { font-size: 22px; }
   .bl-lab .wk-title > p:not(.wk-kicker) { font-size: 14px; line-height: 1.5; }
-  .bl-lab .wk-title .bl-falls { margin-top: 6px; }
+  /* The bottle pours in from the right, so the words stand under the bars. */
+  .bl-lab .wk-title .bl-falls { margin-top: 6px; flex-direction: column; align-items: start; gap: 2px; }
+  .bl-lab .wk-title .bl-falls svg { height: 26px; }
 }
 /* A low window */
 @container (max-height: 700px) and (min-width: 721px) {
@@ -195,5 +197,10 @@
   .bl-lab .wk-card-body { gap: 9px; font-size: 13px; }
   .wk .bl-choice-rx { min-height: 48px; padding: 5px 7px; font-size: 13px; }
   .wk .bl-choice-rx svg { width: 27px; height: 32px; }
+}
+/* The smallest phone on its side: no room beside the steps, so the tools stand in a column by the bottles. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.wk-steps) .bl-lab .wk-tools { right: 8px; bottom: calc(var(--wk-rail) + 50px); flex-direction: column; }
+  .wk .bl-reading { bottom: calc(var(--wk-rail) + 50px); }
 }
 @media (prefers-reduced-motion: reduce) { .bl-lab * { animation: none !important; } }
