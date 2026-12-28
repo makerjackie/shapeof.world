@@ -481,7 +481,8 @@ async function checkFreshVisits(page, prefix, row) {
     const from = await page.evaluate(() => scrollY)
     assert.ok(from > 0)
     await link.click()
-    await page.locator('.experience-page nav[data-step]').waitFor()
+    // Not every world has steps, but each one has a page of its own.
+    await page.locator('.experience-page[data-world-id]').waitFor()
     await open(page, path)
     await ready()
     await visibleImages(page)
