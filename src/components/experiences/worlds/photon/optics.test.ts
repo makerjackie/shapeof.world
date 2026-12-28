@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chance, darkAt, DARK_HALF, dice, DISTANCE, Draw, HALF_WIDE, patch, spread, START, stripe, visibility, wavesApart, type Slits } from './optics'
+import { spyAt, spyWords } from './words'
 
 const both: Slits = { ...START, open: 'both', knows: 0 }
 /** Adds up little waves from every point of the open slits, with true distances and no far-field shortcut. */
@@ -41,6 +42,16 @@ describe('double slit', () => {
   it('loses the stripes as the detector gets better', () => {
     expect(visibility(0)).toBe(1); expect(visibility(1)).toBe(0); expect(visibility(0.6)).toBeCloseTo(0.8, 9)
     const sure = { ...both, knows: 1 }; for (let x = -13; x < 13; x += 0.5) expect(chance(sure, x)).toBeCloseTo(2 * patch(sure, x), 9)
+  })
+  it('never says more or less about the stripes than the number beside the words', () => {
+    // What each sentence claims, as the share of the stripes that may be left while it is on screen.
+    const claims = { sure: [0, 9], unread: [0, 9], trace: [10, 40], partly: [40, 85], poor: [85, 99], guess: [99, 100] } as const, met = new Set<string>()
+    for (const spy of ['on', 'unread'] as const) for (let step = 0; step <= 100; step++) {
+      const words = spyAt(spy, step / 100), left = Math.round(visibility(step / 100) * 100); met.add(words)
+      if (words === 'unreadPartly') { expect(left).toBeGreaterThan(9); continue }
+      const [low, high] = claims[words as keyof typeof claims]; expect(left, `${spy} ${step}`).toBeGreaterThanOrEqual(low); expect(left, `${spy} ${step}`).toBeLessThanOrEqual(high)
+    }
+    expect(met.size).toBe(7); expect(spyAt('off', 1)).toBe('off'); expect(spyWords[spyAt('on', 0.12)].text).toContain('几乎没变'); expect(spyWords[spyAt('on', 0.95)].title).toContain('只剩一点')
   })
   it('draws places as often as the formula says', () => {
     for (const slits of [both, { ...both, open: 'right' as const }, { ...both, knows: 0.8, wavelength: 610 }]) {

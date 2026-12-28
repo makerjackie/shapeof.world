@@ -48,7 +48,16 @@ A 24 cm ball for 1,391,400 km, one to 5.8 billion. Mercury 10.0 m (0.8 mm),
 Venus 18.7 m (2.1 mm), Earth 25.8 m (2.2 mm), Mars 39.3 m (1.2 mm), Jupiter 134 m (2.4 cm),
 Saturn 246 m, Uranus 495 m, Neptune 776 m (8.5 mm), Voyager 1 4.45 km. The Moon is 6.6 cm from the
 Earth, light moves 5.2 cm a second, Proxima Centauri is a ball of 3.7 cm 6,930 km away.
-Mars at its closest (2003, 55.8 million km) is 9.6 m from the Earth. From the Earth bead the
+Mars at its closest (2003, 55.8 million km) is 9.6 m from the Earth.
+
+Each planet lies at its true size on a coin at its true size: a United States cent is 19.05 mm wide and
+1.52 mm thick ([United States Mint](https://www.usmint.gov/learn/coins-and-medals/circulating-coins/penny)).
+The relief is our own drawing (`coin.ts`) after the wheat side of the 1909 cent, which is in the public domain; no
+photograph or model is used. Mercury is 0.84 mm, Jupiter 24.1 mm. The camera begins a hand's breadth from the bead and draws back
+until the ball at the foot of the lawn is in the picture. `stand.test.ts` checks the sizes, that every
+bead lies on its coin and that nothing moves off it when the picture is turned.
+
+ From the Earth bead the
 ball is as wide as the Sun in the sky, half a degree. Distances on the globe are great circles
 on a sphere of 6,371 km; the city named is the one in `cities.ts` nearest to the circle.
 
@@ -65,7 +74,7 @@ on a sphere of 6,371 km; the city named is the one in `cities.ts` nearest to the
 - Going faster than light, and seeing the sky unchanged while doing so. At light speed itself nothing outside could be seen the way it is drawn.
 - In the first picture sizes are true and the distance is not; the text says so.
 - The light in the gap runs at its true speed, but a beam from the side would be invisible.
-- Dusk, the lamps in the windows, the grass, the flags, the pins and the glow of the ball. Trees stand where the aerial photograph shows dark, rough green; their shape and height are guessed.
+- Dusk, the lamps in the windows, the grass, the flags, the wooden posts under the coins and the glow of the ball. The beads get a little more light than their shaded side would have, or Mercury would be a black dot. Trees stand where the aerial photograph shows dark, rough green; their shape and height are guessed.
 - Clouds on the Earth are an old composite, not today's weather.
 
 ## Pictures and data

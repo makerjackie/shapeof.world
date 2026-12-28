@@ -21,6 +21,7 @@
 | 机器多大、多重 | 公交车大小；NXE:3400B（0.33）180 吨、零件超过 10 万个；0.55 的机型超过 150 公吨 | IEEE Spectrum 2025；[Laser Focus World 2019](https://www.laserfocusworld.com/blogs/article/14039015/how-does-the-laser-technology-in-euv-lithography-work)；[Intel](https://www.intel.com/content/www/us/en/newsroom/news/intel-foundry-opens-new-frontier-chipmaking.html) | 全文 |
 | 光走的次序 | 收集镜 → 中间焦点 → 照明镜（多面小镜 → 多面小镜 → 两面）→ 掩模（斜 6 度）→ 投影镜六面 → 硅片 | 蔡司 2018 [P22](https://www.euvlitho.com/2018/P22.pdf)、[蔡司 2011](https://euvlsymposium.lbl.gov/pdf/2011/pres/Olaf%20Conradi.pdf)；Shintake 2024 [arXiv 2405.11717](https://arxiv.org/abs/2405.11717) | 全文 |
 | 每面镜子反射多少 | 65% 到 70%，这里取 70% | Fomenkov 等 2017 用 67%，Shintake 2024 用 65%；自己算 40 对膜最多 73% | 全文、自己算 |
+| 同上，再核一遍 | 理论上最多约 74%，做出来接近 70% | 钼硅多层膜综述，[10.35848/1347-4065/ae4686](https://doi.org/10.35848/1347-4065/ae4686) | 摘录 |
 | 镜子多平 | 一面镜子一百多层膜；放大到德国那么大，最高的鼓包 1 毫米；起伏约 50 皮米 | ASML，[镜头和镜子](https://www.asml.com/en/technology/lithography-principles/lenses-and-mirrors)；蔡司 2018 | 全文 |
 | 最细晒到多少 | 193 纳米浸没式 38 纳米（孔径 1.35）；极紫外 13 纳米（孔径 0.33）、8 纳米（孔径 0.55） | ASML，[光和激光](https://www.asml.com/en/technology/lithography-principles/light-and-lasers)、[极紫外机型](https://www.asml.com/en/products/euv-lithography-systems) | 全文 |
 | 瑞利公式 | 线宽 = k₁ × 波长 ÷ 孔径，k₁ 最小 0.25 | ASML，[瑞利公式](https://www.asml.com/en/technology/lithography-principles/rayleigh-criterion) | 全文 |
@@ -58,6 +59,8 @@
 - 镜子的次序、折叠方式、掩模上的 6 度来自公开示意图。具体坐标是我们自己排的，每一次反射都符合反射定律，`path.test.ts` 会查。最大入射角 37.7 度。
 - 真正的投影镜大多是离轴的非球面，镜子大小也各不相同，这里只画了大概。
 - 腔体、泵、机柜、管线、机械臂只是按这类设备常见的样子自己建模，没有照着哪台机器描。没有用任何厂商的图片、模型或商标。
+- 光的亮度：同一幅画面里，每碰一面镜子，后一段正好是前一段的七成（`path.test.ts` 会查），十一面以后剩 2%。跟着光走时，整幅画面会随着变暗稍微调亮，像眼睛适应黑暗，但调得不够多，所以还是越走越暗。不碰镜子的地方，光束变窄时画得稍亮一点，最多亮两成多。
+- 机箱、管线、泵和人都画成黑色剪影，只有光从旁边经过时才照出一点轮廓。真机器的外壳是浅色的。背后的琥珀色来自光刻间的黄灯，亮度是示意。
 - 硅片台和掩模台默认放慢约 11 倍；「看真实速度」大约每秒 6 个场，这个节拍由每小时 200 多片、一片约 90 个场估出来。
 
 ## 晒图案（`litho.ts`）

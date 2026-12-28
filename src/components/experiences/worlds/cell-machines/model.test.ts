@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FOLDED, HEAD_ENDS, message, outcome, read, swap, WEAK, WEAK_WORD, wordAt, words } from './code'
 import { plan } from './copier'
 import { FULL_RATE, MOST_PULL, rateAgainst, STALL, stand, STEP, Walk } from './gait'
+import { bare, iron, skin } from './molecules'
 
 describe('walking', () => {
   it('takes one step of 8 nm for each ATP and stops without any', () => {
@@ -61,5 +62,17 @@ describe('the message', () => {
   it('is copied from DNA with T in the place of U', () => {
     expect(Array.from({ length: 30 }, (_, i) => plan(i)).join('')).toBe(message.slice(0, 30).replaceAll('U', 'T'))
     expect(plan(-1)).toBe(message.at(-1)!.replace('U', 'T'))
+  })
+})
+
+describe('the skin of the person', () => {
+  it('loses its creases and keeps its size', () => {
+    const s = bare(), far = (i: number) => Math.hypot(s.at[i * 3], s.at[i * 3 + 1], s.at[i * 3 + 2]); skin([-4, -4, -4, 4, 4, 4], { step: 0.2, blur: 0.2, level: 0, form: (x, y, z) => 3 - Math.hypot(x, y, z) }, s)
+    const n = s.at.length / 3, spread = () => { const all = Array.from({ length: n }, (_, i) => far(i)), mean = all.reduce((a, b) => a + b) / n; return { mean, off: Math.sqrt(all.reduce((a, b) => a + (b - mean) ** 2, 0) / n) } }
+    // Every corner is pushed in or out by up to a third of the grid, the way a cloud of points leaves it.
+    for (let i = 0; i < n; i++) { const by = 1 + 0.02 * Math.sin(i * 12.9898 + Math.sin(i * 78.233) * 9); for (let k = 0; k < 3; k++) s.at[i * 3 + k] *= by }
+    const before = spread(); iron(s, 24); const after = spread()
+    expect(before.off).toBeGreaterThan(0.03); expect(after.off).toBeLessThan(before.off * 0.4); expect(after.mean).toBeCloseTo(before.mean, 1)
+    for (let i = 0; i < n; i += 37) expect((s.at[i * 3] * s.out[i * 3] + s.at[i * 3 + 1] * s.out[i * 3 + 1] + s.at[i * 3 + 2] * s.out[i * 3 + 2]) / far(i)).toBeGreaterThan(0.97)
   })
 })

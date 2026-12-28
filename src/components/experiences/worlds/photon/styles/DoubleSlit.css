@@ -41,4 +41,6 @@
   .ds-facts { gap: 2px 14px; }
   .ds-facts dd { font-size: 17px; }
   .ds-arrows { width: 74px; margin: 0; }
+  /* The slider sits under the screen, clear of the numbers at the end of the words. */
+  .wk:has(.ds-stage) .wk-transport { left: auto; right: 18px; transform: none; }
 }

@@ -33,7 +33,8 @@ export const rounded = (outline: Flat, radius: number, parts = 5): [number, numb
   return Array.from({ length: parts + 1 }, (_, k): [number, number] => { const t = k / parts, u = 1 - t; return [u * u * from[0] + 2 * u * t * x + t * t * to[0], u * u * from[1] + 2 * u * t * y + t * t * to[1]] })
 })
 
-export function createKit(detail = 1) {
+/** Without `bolts` the screws stay in their box: on a black shape nobody would see them. */
+export function createKit(detail = 1, bolts = true) {
   const bins = new Map<Stuff, Piece[]>(), screws = new Map<Stuff, Matrix4[]>(), fine = detail >= 1, sides_ = (n: number) => fine ? n : Math.max(8, Math.round(n * 0.6)); let made = 0
   const add = (stuff: Stuff, shape: BufferGeometry, place?: Matrix4, grain: Grain = null) => {
     const plain = shape, position = plain.attributes.position!.array as Float32Array, normal = plain.attributes.normal!.array as Float32Array, n = position.length / 3, marks = new Int8Array(n * 4), streak = new Float32Array(n * 2)
@@ -62,7 +63,7 @@ export function createKit(detail = 1) {
     /** A profile of [radius, height] turned around an axis. */
     turn(stuff: Stuff, at: Point, axis: Point | Vector3, profile: Flat, sides = 56, scale: Point = [1, 1, 1]) { add(stuff, new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), sides_(sides)), turned(at, axis, scale), 'turned') },
     /** A screw with a round head and a hexagon to turn it by. */
-    screw(at: Point, axis: Point | Vector3, size: number, stuff: Stuff = 'steel') { const place = turned(at, axis, [size, size, size]), all = screws.get(stuff); if (all) all.push(place); else screws.set(stuff, [place]) },
+    screw(at: Point, axis: Point | Vector3, size: number, stuff: Stuff = 'steel') { if (!bolts) return; const place = turned(at, axis, [size, size, size]), all = screws.get(stuff); if (all) all.push(place); else screws.set(stuff, [place]) },
     /** A flange: a flat ring with bolts. */
     flange(stuff: Stuff, at: Point, axis: Point | Vector3, wide: number, hole: number, thick = 0.018, bolts = 12) {
       const soft = Math.min(0.004, thick * 0.3); kit.turn(stuff, at, axis, [[hole, 0], [wide - soft, 0], [wide, soft], [wide, thick - soft], [wide - soft, thick], [hole + soft, thick], [hole, thick - soft], [hole, 0]], 48)

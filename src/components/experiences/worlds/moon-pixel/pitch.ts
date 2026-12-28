@@ -4,13 +4,13 @@ import { AU_KM, BALL, BODIES, LIGHT_CRAWL, MOON, shrunk, type PlanetId } from '.
 import { Globe } from './globe'
 import type { Pictures } from './stage'
 import { HAZE } from './city'
+import { Stands } from './coin'
+import { BEAD, restOf } from './stand'
 
 export const SPOTS = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter'] as const
 export type Spot = (typeof SPOTS)[number]
 export const awayOf = (id: Spot) => id === 'sun' ? 0 : shrunk(BODIES[id].au * AU_KM)
 export const radiusOf = (id: Spot | 'moon') => id === 'sun' ? BALL / 2 : shrunk(BODIES[id].wide)
-/** Height of the beads above the soil. */
-export const BEAD = .052
 const FLAG = ['#e8502a', '#e8502a']
 
 function flagPicture(text: string) {
@@ -32,6 +32,7 @@ export class Pitch {
   private ball: T.Mesh<T.SphereGeometry, T.ShaderMaterial>
   private glare: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
   private lights: T.Points<T.BufferGeometry, T.ShaderMaterial>
+  private stands: Stands
   private things: { dispose(): void }[] = []
   constructor(private pictures: Pictures, names: Record<string, string>, thin: boolean) {
     const keep = <X extends { dispose(): void }>(x: X) => { this.things.push(x); return x }
@@ -56,14 +57,15 @@ void main() {
     const steel = keep(new T.ShaderMaterial({ vertexShader: 'varying vec3 vN; void main() { vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 vN; void main() { vec3 n = normalize(vN); gl_FragColor = vec4(vec3(.10, .11, .13) + vec3(.55, .55, .6) * pow(clamp(dot(n, normalize(vec3(-.5, .5, .7))), 0., 1.), 8.) + vec3(.9, .45, .14) * pow(clamp(dot(n, normalize(vec3(-.9, 0., -.2))), 0., 1.), 3.) * .5, 1.); }' }))
     for (const id of SPOTS) {
       if (id === 'sun') continue
-      const z = awayOf(id), r = radiusOf(id), globe = new Globe(id); globe.group.position.set(0, BEAD, z); globe.group.scale.setScalar(r); globe.near = true; this.beads.set(id, globe); this.fine.add(globe.group)
-      const pin = new T.Mesh(keep(new T.CylinderGeometry(.00006 + r * .05, .0001 + r * .06, BEAD, 16)), steel); pin.position.set(0, BEAD / 2 - r * .9, z); this.fine.add(pin)
+      const z = awayOf(id), r = radiusOf(id), globe = new Globe(id); globe.group.position.set(0, restOf(id).y, z); globe.group.scale.setScalar(r); globe.near = true; this.beads.set(id, globe); this.fine.add(globe.group)
       const wire = new T.Mesh(keep(new T.CylinderGeometry(.0015, .0015, .42, 8)), steel); wire.position.set(.16, .21, z); this.rough.add(wire)
       const cloth = keep(flagPicture(names[id])); cloth.colorSpace = T.SRGBColorSpace; cloth.anisotropy = 8
       const flag = new T.Mesh(keep(new T.PlaneGeometry(.15, .103, 14, 1).translate(.075, 0, 0)), keep(new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { uMap: { value: cloth }, uTime: this.uniforms.uTime, uPhase: { value: z } }, vertexShader: 'uniform float uTime, uPhase; varying vec2 vUv; varying float vBend; void main() { vUv = uv; vec3 p = position; float k = uv.x; p.z += sin(k * 5. - uTime * 3.1 + uPhase) * .012 * k; p.y -= .012 * k * k; vBend = cos(k * 5. - uTime * 3.1 + uPhase) * k; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; varying float vBend; void main() { vec2 uv = gl_FrontFacing ? vUv : vec2(1. - vUv.x, vUv.y); gl_FragColor = vec4(texture2D(uMap, uv).rgb * (.42 + .10 * vBend), 1.); }' })))
       flag.position.set(.16, .365, z); this.rough.add(flag)
     }
+    const stands = keep(new Stands(SPOTS.flatMap(id => id === 'sun' ? [] : [[id, awayOf(id)] as const]))); this.stands = stands; this.fine.add(stands.group)
     this.moon.near = true; this.moon.group.position.set(-shrunk(MOON.mean) * (thin ? .16 : .30), BEAD + shrunk(MOON.mean) * .06, awayOf('earth') - shrunk(MOON.mean) * (thin ? .985 : .95)); this.moon.group.scale.setScalar(radiusOf('moon')); this.fine.add(this.moon.group)
+    const pin = new T.Mesh(keep(new T.CylinderGeometry(.00006, .0001, this.moon.group.position.y, 12)), steel); pin.position.copy(this.moon.group.position); pin.position.y /= 2; this.fine.add(pin)
     // --- grass: one patch at the feet and one further out, both walking along with the eye
     const blade = new Float32Array([-1, 0, 0, 1, 0, 0, -.8, .4, 0, .8, .4, 0, -.45, .75, 0, .45, .75, 0, 0, 1, 0]), face = [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]
     for (const [size, count, wide, tall, hole] of [[1.3, thin ? 9000 : 15000, .0011, .030, 0], [4.2, thin ? 20000 : 44000, .0022, .034, .45], [14, thin ? 16000 : 34000, .0052, .038, 1.7]] as const) {
@@ -98,12 +100,14 @@ void main() {
   }
   update(camera: T.PerspectiveCamera, focus: T.Vector3, time: number, dt: number, height: number) {
     const u = this.uniforms; u.uTime.value = time; u.uEye.value.copy(camera.position); u.uBead.value.copy(focus)
-    for (const [, globe] of this.beads) { const near = Math.abs(globe.group.position.z - camera.position.z); globe.group.visible = near < 5; if (globe.group.visible) globe.update(camera, this.pictures, sunward.set(0, .02, -1).normalize(), dt * .2, 1.25, .10) }
+    for (const [, globe] of this.beads) { const near = Math.abs(globe.group.position.z - camera.position.z); globe.group.visible = near < 5; if (globe.group.visible) globe.update(camera, this.pictures, sunward, dt * .2, 1.35, .30) }
+    for (const o of this.stands.group.children) o.visible = Math.abs(o.position.z - camera.position.z) < 5
     this.moon.group.visible = Math.abs(this.moon.group.position.z - camera.position.z) < 5; if (this.moon.group.visible) this.moon.update(camera, this.pictures, moonward, dt, 1.5, .22)
     const d = camera.position.distanceTo(this.ball.position), half = Math.max(BALL * 2.4, d * .055); this.glare.position.copy(this.ball.position); this.glare.quaternion.copy(camera.quaternion); this.glare.scale.setScalar(half); this.glare.material.uniforms.uEdge.value = Math.min(.9, BALL / 2 / half); this.glare.material.uniforms.uPower.value = Math.min(1.6, .35 + d * .25)
     const p = this.lights.geometry.attributes.position as T.BufferAttribute, step = .4, start = Math.floor((camera.position.z - 9) / step) * step, crawl = time * LIGHT_CRAWL % step
-    for (let i = 0; i < 64; i++) { const z = start + i * step + crawl; p.setXYZ(i, 0, z < .14 ? -9 : BEAD, z) } p.needsUpdate = true; this.lights.material.uniforms.uScale.value = height / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.0
+    for (let i = 0; i < 64; i++) { const z = start + i * step + crawl; p.setXYZ(i, 0, z < .14 ? -9 : BEAD + .0028, z) } p.needsUpdate = true; this.lights.material.uniforms.uScale.value = height / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.0
   }
   dispose() { this.things.forEach(t => t.dispose()); this.beads.forEach(b => b.dispose()); this.moon.dispose() }
 }
-const sunward = new T.Vector3(), moonward = new T.Vector3(-.5, .35, .8).normalize()
+/** The ball stands behind the planet; a little of its light is let round to the side the eye is on. */
+const sunward = new T.Vector3(-.42, .46, -.62).normalize(), moonward = new T.Vector3(-.5, .35, .8).normalize()

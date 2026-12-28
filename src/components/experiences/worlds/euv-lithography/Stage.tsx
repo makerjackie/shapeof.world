@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, EffectComposer, N8AO, SMAA } from '@react-three/postprocessing'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react'
+import { Bloom, EffectComposer, SMAA } from '@react-three/postprocessing'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Vector2, type PerspectiveCamera } from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { isWorldPaused } from '~/lib/world-playback'
@@ -33,7 +33,6 @@ function Room({ control, onRead, onSlow, simple }: Props & { onSlow: (dpr: numbe
     return { made, get, machine, rig: createRig(), finish: new Finish() }
   }, [control, detail, scene, gl])
   const state = useRef({ place: null as PlaceId | null, out: 0, risen: 0, read: 0, frames: 0, waited: -3, bare: false })
-  const corners = useRef<ComponentRef<typeof N8AO>>(null)
   useLayoutEffect(() => {
     const now = control.current, { rig } = world
     now.turn = (dx, dy) => rig.turn(dx, dy); now.zoom = by => { const place = state.current.place && world.made[state.current.place]; if (place?.zoom) place.zoom(by); else rig.zoom(by) }; now.still = () => rig.still()
@@ -59,11 +58,10 @@ function Room({ control, onRead, onSlow, simple }: Props & { onSlow: (dpr: numbe
         const next = world.get(wanted); if (now.place) world.made[now.place]?.leave?.(); next.enter?.(); for (const place of Object.values(world.made)) place.group.visible = place === next
         control.current.later?.(); control.current.later = null
         world.finish.calm = wanted === 'light' || wanted === 'size' ? 1 : 0; world.finish.deep = wanted === 'tin' ? 0.2 : 0.5; eye.near = next.near; eye.far = next.far; rig.cut(); now.place = wanted; now.risen = now.out = 0; now.waited = -1.5; now.frames = 0
-        const pass = corners.current; if (pass) { pass.enabled = Boolean(next.corners); if (next.corners) pass.configuration.aoRadius = next.corners }
       }
     } else now.out = 0
     now.risen += raw
-    const place = world.get(now.place!), room: Size = { width: size.width, height: size.height, upright: size.width <= 720 || size.width / size.height < 0.9, low: size.height <= 510 && size.width > size.height }
+    const place = world.get(now.place!), room: Size = { width: size.width, height: size.height, upright: size.width / size.height < (size.width <= 720 ? 1.3 : 0.9), low: size.height <= 510 && size.width > size.height }
     place.update(control.current.paused ? 0 : delta, eye, room)
     const shot = place.shot(room)
     film({ camera: eye, rig, place, shot, control: control.current, delta })
@@ -75,7 +73,6 @@ function Room({ control, onRead, onSlow, simple }: Props & { onSlow: (dpr: numbe
   })
   return (
     <EffectComposer multisampling={simple ? 0 : 4}>
-      <N8AO ref={corners} aoRadius={0.4} distanceFalloff={0.7} intensity={2.6} color="#03040a" halfRes quality={simple ? 'performance' : 'medium'} />
       <Bloom mipmapBlur luminanceThreshold={0.7} luminanceSmoothing={0.35} intensity={0.7} radius={0.74} />
       <primitive object={world.finish} />
       <SMAA />

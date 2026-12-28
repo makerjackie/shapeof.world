@@ -83,7 +83,7 @@ const skinFragment = /* glsl */ `
 
     // Clear plasma just under the skin, then the milky inside.
     float murk = noise(vLocal * .11) * .6 + noise(vLocal * .31 + 7.) * .4;
-    vec3 inside = mix(vec3(.002, .008, .030), vec3(.008, .028, .070), murk) * (.5 + facing * .75);
+    vec3 inside = mix(vec3(.002, .013, .016), vec3(.008, .038, .044), murk) * (.5 + facing * .75);
     inside += vec3(.030, .019, .006) * smoothstep(.45, .8, noise(vLocal * .05 + 3.)) * facing;
 
     // The groove catches light on its walls.

@@ -54,7 +54,7 @@ export class Theatre {
   private resize() {
     const width = Math.max(1, this.host.clientWidth), height = Math.max(1, this.host.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, 2), small = Math.min(width, height) <= 520
     if (!this.ratio) this.ratio = small ? Math.min(dpr, 1.6) : clamp(dpr, 1.25, 1.6)
-    this.frame = { width, height, tall: width <= 720 || width / height < 0.9, small }; this.press.resize(width, height, this.ratio)
+    this.frame = { width, height, tall: width / height < (width <= 720 ? 1.3 : 0.9), small }; this.press.resize(width, height, this.ratio)
   }
   private spot(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
   private down(e: PointerEvent) { this.canvas.setPointerCapture(e.pointerId); const p = this.spot(e); this.fingers.set(e.pointerId, p); if (this.fingers.size === 1) this.taken = this.places[this.shown]?.down?.(p.x, p.y) ?? false; else if (this.taken) { this.places[this.shown]?.up?.(); this.taken = false } }

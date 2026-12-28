@@ -64,9 +64,14 @@ const backdropFragment = /* glsl */ `
         color += mix(vec3(.24, .60, .30), vec3(.95, .80, .36), step(.80, hash(vec3(id, 3.)))) * disc * step(.55, r) * low * (.012 + .050 * r * r * r);
       }
     }
-    // Under the microscope: black, with the faintest blue where the lens gathers light.
-    vec3 field = vec3(.0009, .0021, .0056) * (1.25 - .95 * smoothstep(.0, 1.35, length(vAt * vec2(.82, 1.))));
-    color = mix(color, field, smoothstep(.0, .75, uInside));
+    // Under the microscope the water keeps the green of the pond, only darker: daylight from above, weed-green below, cloudy as pond water is.
+    if (uInside > 0.) {
+      vec3 way = normalize(uTurn * vec3(vAt * uSpread * 2.6, -1.));
+      float cloud = noise(way * 2.1 + 4.) * .65 + noise(way * 4.7 + 9.) * .35, up = clamp(vAt.y * .5 + .5, 0., 1.);
+      vec3 field = mix(vec3(.0014, .0088, .0066), vec3(.0068, .0168, .0052), smoothstep(.1, 1., up)) * (.62 + .76 * cloud);
+      field *= 1.18 - .82 * smoothstep(.1, 1.45, length(vAt * vec2(.86, 1.)));
+      color = mix(color, field, smoothstep(.0, .75, uInside));
+    }
     color += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .0010;
     gl_FragColor = vec4(max(color, 0.), 1.);
   }

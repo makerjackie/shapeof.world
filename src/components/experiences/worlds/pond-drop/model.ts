@@ -104,7 +104,18 @@ export function between(values: readonly number[], zoom: number) {
 }
 
 export const slowdown = (zoom: number) => between(stations.map(({ slow }) => slow), zoom)
-export const nearestStation = (zoom: number) => stations[Math.round(clamp(zoom, 0, lastStation))]!.id
+/** The motor is a speck until the lens is nearly there, so the place takes its name only once it stands large in the picture. */
+const motorFrom = 3.75
+export const nearestStation = (zoom: number) => stations[zoom > lastStation - 1 && zoom < motorFrom ? lastStation - 1 : Math.round(clamp(zoom, 0, lastStation))]!.id
+/** Seconds from one place to another: longer trips take longer, but never drag. Between the bacterium and its motor there is nothing to see on the way, so that one is short. */
+export const tripSeconds = (from: number, to: number) => {
+  const distance = Math.abs(to - from)
+  return Math.min(from, to) > lastStation - 1.3 ? 2.6 * Math.max(0.5, distance) : 1.2 + 3.2 * distance ** 0.7
+}
+/** On a phone held sideways the motor stands to the right of its words, so it can use nearly all of the height. */
+export const besideWords = { x: 0.7, y: 0.45, width: 0.5, height: 0.76 }
+/** How much of the viruses is left on the skin: they are gone before the lens is close enough for them to stand beside the motor. */
+export const virusShare = (zoom: number) => 1 - smooth(3.03, 3.3, zoom)
 
 /** Half the height of the picture in micrometres at each station, for a free area given as shares of the picture. */
 export function halfHeights(aspect: number, room: { width: number; height: number }, tilt: number) {

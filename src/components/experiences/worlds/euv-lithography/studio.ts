@@ -1,5 +1,6 @@
 /** Light and materials for the machine: what metal reflects, how it was worked, and what the light on its way throws on it. */
-import { BackSide, BoxGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PMREMGenerator, Scene, Vector3, Vector4, type Material, type WebGLRenderer } from 'three'
+import { BackSide, BoxGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, MeshStandardMaterial, PMREMGenerator, Scene, ShaderMaterial, Vector3, Vector4, type Material, type WebGLRenderer } from 'three'
+import { left } from './model'
 import { noise } from './noise'
 import type { Stuff } from './parts'
 import { entry, stops } from './path'
@@ -22,21 +23,44 @@ export function createGleam() {
   const legs = stops.slice(1).map((b, i) => { const a = stops[i]!; return new Vector4(a.x, a.y, b.x - a.x, b.y - a.y) }), wide = stops.slice(1).map((b, i) => new Vector3(stops[i]!.wide, b.wide, 0))
   return {
     uLegs: { value: legs }, uWide: { value: wide },
-    /** How far the light has come, and how strong it is drawn. */
-    set(front: number, power: number) { wide.forEach((w, i) => { w.z = Math.min(1, Math.max(0, front - i)) * power * Math.max(0.34, 0.8 ** Math.max(0, i - entry)) }) },
+    /** How far the light has come, and how strong it is drawn. Every mirror on the way takes its three tenths. */
+    set(front: number, power: number) { wide.forEach((w, i) => { w.z = Math.min(1, Math.max(0, front - i)) * power * left(Math.max(0, i - entry)) }) },
   }
 }
 export type Gleam = ReturnType<typeof createGleam>
 
 const legs = stops.length - 1
+/** Inside the chamber or not. It is open at the front only: the deeper, the less of the room gets in. */
+const within = /* glsl */ `float within(vec3 p) {
+    float left = step(-2.52, p.x) * step(p.x, 1.86) * step(1.0, p.y) * step(p.y, 3.12), right = step(-.4, p.x) * step(p.x, 2.6) * step(.28, p.y) * step(p.y, 1.14);
+    return max(left, right);
+  }`
+
+/**
+ * One paint for everything that is not a mirror: walls, pipes, pumps, cabinets, the person. They are black shapes against
+ * the amber of the hall, and only where the light passes close by does it bring a little of them out of the dark.
+ */
+export const createShade = (gleam: Gleam) => new ShaderMaterial({
+  uniforms: { uLegs: gleam.uLegs, uWide: gleam.uWide },
+  vertexShader: 'varying vec3 vW, vN; void main() { vec4 p = modelMatrix * vec4(position, 1.); vW = p.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * p; }',
+  fragmentShader: /* glsl */ `varying vec3 vW, vN; uniform vec4 uLegs[${legs}]; uniform vec3 uWide[${legs}];
+  ${within}
+  void main() {
+    vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.) n = -n;
+    float room = within(vW), glow = 0., reach = max(room * step(-.75, vW.z), max(step(.41, vW.z) * .22, step(vW.x, -2.47) * step(-.9, vW.z) * .8)), edge = 1. - clamp(dot(n, v), 0., 1.);
+    if (reach > 0.) for (int i = 0; i < ${legs}; i++) {
+      float power = uWide[i].z; if (power < .004) continue;
+      vec3 d = vec3(uLegs[i].zw, 0.), from = vW - vec3(uLegs[i].xy, 0.), to = d * clamp(dot(d, from) / dot(d, d), 0., 1.) - from; float far_ = length(to);
+      glow += power * pow(clamp(dot(n, to) / max(far_, 1e-3) * .6 + .4, 0., 1.), 1.5) / (far_ * far_ * 1.9 + far_ * .4 + .14);
+    }
+    gl_FragColor = vec4(vec3(.0018, .0016, .0026) + vec3(.40, .24, 1.) * glow * reach * (.0075 + .030 * edge * edge) + vec3(1., .54, .20) * .020 * edge * edge * edge * (1. - room), 1.);
+  }`,
+})
+
 const marks = /* glsl */ `
   ${noise}
   varying vec3 vW, vGrain, vStreak; uniform vec4 uWork; uniform float uLie; uniform vec4 uLegs[${legs}]; uniform vec3 uWide[${legs}];
-  /* The chamber is open at the front only: the deeper, the less of the room gets in. */
-  float within(vec3 p) {
-    float left = step(-2.52, p.x) * step(p.x, 1.86) * step(1.0, p.y) * step(p.y, 3.12), right = step(-.4, p.x) * step(p.x, 2.6) * step(.28, p.y) * step(p.y, 1.14);
-    return max(left, right);
-  }
+  ${within}
   /* Inside the light source, next to its axis. */
   float vessel(vec3 p) { vec2 d = p.xy - vec2(-3.224, .056); float h = dot(d, vec2(.5577, .8300)), r = length(vec2(dot(d, vec2(.8300, -.5577)), p.z)); return step(-.09, h) * step(h, 1.62) * step(r, .41 - max(0., h - .52) * .264) * step(p.z, -.002); }
   float open(vec3 p, float room) {
