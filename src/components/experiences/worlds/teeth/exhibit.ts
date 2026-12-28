@@ -125,7 +125,9 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
   const cast = new T.Raycaster()
   let active: Shot = 'whole',
     current: Visit,
-    enteredAt = 0
+    enteredAt = 0,
+    spot = 0,
+    lastTime = Number.NaN
   const v3 = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
   const atCut = (x: number, y: number) => v3(x, y, sectionZ(x, y, u.uCut.value))
   const clampCut = (p: T.Vector3) => {
@@ -310,6 +312,10 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
       arch.update(s.arch ? t : 0)
       arch.reveal(reveal)
       arch.focus(hover ?? v.part)
+      // With reduced motion the clock stands still: the lamp is simply on or off.
+      const lamp = Number(active === 'contact'), dt = time - lastTime
+      spot = dt > 0 ? mix(spot, lamp, 1 - Math.exp(-dt * 2.6)) : lamp
+      arch.spotlight(spot)
     }
     hole.update()
     if (v.through && ghost > 0.42) hole.wall.visible = false
@@ -331,6 +337,7 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
     dust.pixels.value = pixels
     dust.intensity.value = v.protect ? 1 - ramp(0.67, 1, t) : 0.6 + 0.4 * t
     dust.direction.value = v.protect ? -1 : 1
+    lastTime = time
   }
 
   function pick(camera: T.PerspectiveCamera, x: number, y: number): Part | null {

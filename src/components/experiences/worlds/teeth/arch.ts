@@ -43,7 +43,7 @@ const fragmentShader =
   varying +
   `
   uniform sampler2D grain;
-  uniform float uHover, uReveal, uBite;
+  uniform float uHover, uReveal, uBite, uSpot;
   float sat(float x) { return clamp(x, 0., 1.); }
   ${studio}
   void main() {
@@ -75,12 +75,18 @@ const fragmentShader =
       pigment += vec3(-.02, .008, .029) * pow(1. - sat(dot(n,v)), 2.);
       float cervical = 1. - smoothstep(-.25, 1.35, vContact.y);
       pigment *= vec3(1., 1. - .066 * cervical, 1. - .104 * cervical);
+      // Lit from the side of the visitor too, so a row of crowns stays ivory instead of slate.
+      pigment = mix(pigment, vec3(.955, .925, .855), .35) * (1.1 + .2 * pow(sat(dot(n, v)), 1.4));
       polish = .858 - .29 * cervical;
       float facing = sat(abs(n.y) * 1.1);
       float contactShadow = exp(-.37 * max(0., vContact.z)) * (.154 + .193 * facing);
       ao = vContact.x * (1. - .415 * cervical) * (1. - uBite * contactShadow);
     #endif
-    gl_FragColor = vec4(highlight(lightbox(n, v, pigment, polish, ao), vTooth), alpha);
+    vec3 lit = highlight(lightbox(n, v, pigment, polish, ao), vTooth);
+    // One lamp on the pair that is about to meet. The rest of the mouth falls back.
+    float away = length((p - vec3(-.4, 7., 3.)) * vec3(1., .82, .55));
+    lit *= mix(vec3(1.), vec3(.085, .105, .125), uSpot * smoothstep(6.8, 16.5, away));
+    gl_FragColor = vec4(lit, alpha);
   }
 `
 
@@ -100,6 +106,7 @@ export function createArch(texture?: T.Texture) {
     uBite: { value: 0 },
     uHover: { value: 0 },
     uReveal: { value: 1 },
+    uSpot: { value: 0 },
   }
   const material = (gum: boolean) =>
     new T.ShaderMaterial({
@@ -162,6 +169,9 @@ export function createArch(texture?: T.Texture) {
     },
     focus(part: string | null) {
       shared.uHover.value = kinds.findIndex((k) => k === part) + 1
+    },
+    spotlight(amount: number) {
+      shared.uSpot.value = amount
     },
     reveal(t: number) {
       shared.uReveal.value = T.MathUtils.clamp(t, 0, 1)
