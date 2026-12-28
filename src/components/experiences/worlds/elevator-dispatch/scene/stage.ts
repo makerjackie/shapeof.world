@@ -39,7 +39,7 @@ class Tower {
     for (const tr of this.tracks) { const a = act(tr, t, pace, i => this.cars[i].y, run.late); if (a) this.actors.push(a) }
     this.people.update(this.actors, dt, this.jumped); const calls = Array(FLOORS).fill(false) as boolean[]
     for (const p of run.people) if (p.at <= t && p.board > t) calls[p.from - 1] = true
-    for (let f = 0; f < FLOORS; f++) { const v = this.lit[f], k = this.jumped || still ? 1 : 1 - Math.exp(-dt * 3.2), hall = this.actors.some(a => a.riding < 0 && Math.abs(a.x) < 5 && Math.abs(a.y - LEVELS[f]) < .1) ? 1 : .55; v.x += ((f === 0 || this.first[f][0] <= t ? 1 : .06) - v.x) * k; v.y += ((f === 0 || this.first[f][1] <= t ? 1 : .06) - v.y) * k; v.z += ((f === 0 ? 1 : hall) - v.z) * k; this.shared.uLamps.value[f].copy(v) }
+    for (let f = 0; f < FLOORS; f++) { const v = this.lit[f], k = this.jumped || still ? 1 : 1 - Math.exp(-dt * 3.2), hall = this.actors.some(a => a.riding < 0 && Math.abs(a.x) < 5 && Math.abs(a.y - LEVELS[f]) < .1) ? 1 : .55; v.x += ((f === 0 ? .5 : this.first[f][0] <= t ? 1 : .06) - v.x) * k; v.y += ((f === 0 ? .5 : this.first[f][1] <= t ? 1 : .06) - v.y) * k; v.z += ((f === 0 ? .8 : hall) - v.z) * k; this.shared.uLamps.value[f].copy(v) }
     this.cars.forEach((c, i) => { this.shared.uCars.value[i].set(c.y, c.door, 1); this.building.place.setXYZ(i, [-2.9, 0, 2.9][i], c.y, i) }); this.building.place.needsUpdate = true
     this.shared.uTime.value += dt
     this.parts.update({ cars: this.cars, rule: run.rule, calls, marked: this.marked, zones: run.rule === 'ask' ? ZONES : null, lamps: this.lit }, this.shared.uTime.value); this.jumped = false

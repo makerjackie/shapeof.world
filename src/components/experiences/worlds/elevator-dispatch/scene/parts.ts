@@ -81,7 +81,7 @@ export class Parts {
       signs.add(-4.54, LEVELS[f] + (f ? 1.62 : 1.95), HALL + .02, 0, 1.12, 1.12, 1, f, CREAM.map(v => v * (.55 + .25 * lamps[f].z)), .95)
       for (const c of [SHAFTS[0], SHAFTS[1]]) { const x = c + 1.45, y = LEVELS[f] + 1.1, on = calls[f]; boxes.add(x, y, HALL + .03, 0, .07, .07, .03, on ? 2.4 : .3, on ? RED : [.5, .48, .42]); if (on) glows.add(x, y, HALL + .06, 0, 1.1, 1.1, 1, 14, [1, .30, .10], .5 + .12 * Math.sin(time * 4)) }
     }
-    for (const g of GLOBES) glows.add(g[0], g[2], g[1] + .3, 0, 3.6 * g[3] / .25, 3.6 * g[3] / .25, 1, 14, [1, .74, .42], .34 * (g[0] < 0 ? lamps[0].x : lamps[0].y))
+    for (const g of GLOBES) glows.add(g[0], g[2], g[1] + .3, 0, 3.6 * g[3] / .25, 3.6 * g[3] / .25, 1, 14, [1, .74, .42], .42 * (g[0] < 0 ? lamps[0].x : lamps[0].y))
     for (const b of [boxes, panes, signs, glows]) b.done(); void rule
   }
   dispose() { this.atlas.dispose(); for (const b of [this.boxes, this.panes, this.signs, this.glows]) b.dispose() }

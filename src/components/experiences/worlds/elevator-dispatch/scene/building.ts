@@ -1,6 +1,7 @@
 /** The house itself: baked light, live sun, and a few materials worth looking at closely. Geometry comes from tools/building.py. */
 import * as T from 'three'
 import type { BuildingData } from './data'
+import { INK } from './light'
 import { lightGLSL, SUN, toneGLSL, type Uniforms } from './light'
 
 const vertexGLSL = /* glsl */`
@@ -37,10 +38,11 @@ vec3 mirror(vec3 p, vec3 r, float base) {
 }
 void main() {
   vec3 n = normalize(vN), v = normalize(cameraPosition - vP), c = vC; int m = vK.x, f = vK.y;
-  if (m == 5) { pixel = vec4(pow(vec3(.110, .157, .145), vec3(1.)) + .012 * noise(vP.xy * 1.7), 1.); return; }
+  if (m == 5) { pixel = vec4(vec3(.110, .157, .145) + .012 * noise(vP.xy * 1.7), 1.); return; }
   if (m == 8) { // the ground, cut
-    float g = noise(vP.xy * vec2(.35, 1.2)) * .5 + noise(vP.xy * vec2(1.3, 3.)) * .3, stone = smoothstep(.80, .84, noise(vP.xy * vec2(1.7, 2.6) + 7.));
-    pixel = vec4(develop(c * (.72 + g * .5) * (1. + stone * .7)), 1.); return;
+    float g = noise(vP.xy * vec2(.5, 7.)) * .6 + noise(vP.xy * vec2(2.3, 21.)) * .4, deep = smoothstep(-.4, -7., vP.y); vec2 q = vP.xy / vec2(.62, .5), id = floor(q), o = fract(q) - .5 - (vec2(hash(id), hash(id + 4.)) - .5) * .5;
+    float r = .10 + .16 * hash(id + 8.), stone = step(.80 + deep * .1, hash(id + 2.)) * smoothstep(r, r - .05, length(o * vec2(1., 1.25)));
+    vec3 e = mix(vec3(.24, .145, .095), vec3(.085, .055, .042), deep) * (.86 + g * .28); pixel = vec4(develop(mix(e, e * 1.7 + .02, stone * .7)), 1.); return;
   }
   bool leaf = m == 7; if (!gl_FrontFacing) { if (!leaf) discard; n = -n; }
   vec2 baked = pow(vec2(texture(uBaked, vec2(vL.x, vL.y * .5 + .5)).r, texture(uBaked, vec2(vL.x, vL.y * .5)).r), vec2(2.2)) * vec2(2., 3.);
@@ -87,7 +89,8 @@ function beams() {
     for (const [y, s] of [[y0, 0], [y1, 0], [y1, b], [y0, a]]) at.push(x + sx * s, y + sy * s, -6 + sz * s)
     uv.push(0, 0, strong, 1, 0, strong, 1, b / 12, strong, 0, a / 12, strong); index.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
-  for (const from of [-11.6, 5]) for (let k = 0; k < 3; k++) for (let j = 0; j < 9; j++) { const x = from + k * 2.2 + .24 + 1.72 * j / 8; if (Math.abs(j - 4) < 1) continue; slice(x, .42, 3.52, 1); slice(x, 3.60, 4.05, .8) }
+  // Two panes to a window, and the dark of the frame between them.
+  for (const [from, strong] of [[-11.6, 1], [5, .55]]) for (let k = 0; k < 3; k++) for (const pane of [.30, 1.18]) for (let j = 0; j < 4; j++) { const x = from + k * 2.2 + pane + .18 * j; slice(x, .42, 3.5, strong); slice(x, 3.62, 4.05, strong) }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('uv3', new T.Float32BufferAttribute(uv, 3)); g.setIndex(index); return g
 }
 
@@ -109,6 +112,10 @@ export class Building {
     const g = share(new T.InstancedBufferGeometry(), data.car, data.quads) as T.InstancedBufferGeometry; this.place = new T.InstancedBufferAttribute(new Float32Array(9), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('place', this.place); g.instanceCount = 3
     this.lifts = new T.Mesh(g, material(true)); this.lifts.frustumCulled = this.solid.frustumCulled = false
     this.shadow = new T.Mesh(this.solid.geometry, new T.MeshBasicMaterial({ side: T.DoubleSide })); this.shadow.frustumCulled = false; this.bin.push(this.shadow.material as T.Material)
+    // What the house stands on, cut like everything else.
+    const under = new T.BufferGeometry(), corners: number[] = [], bar = (x0: number, x1: number, y0: number, y1: number) => corners.push(x0, y0, .02, x1, y0, .02, x1, y1, .02, x0, y0, .02, x1, y1, .02, x0, y1, .02)
+    bar(-11.9, 11.9, -.95, -.4); for (const x of [-11.2, -7.6, -4.35, -1.45, 1.45, 4.35, 7.6, 11.2]) { bar(x - .3, x + .3, -9.5, -.9); bar(x - .55, x + .55, -1.5, -.9) }
+    under.setAttribute('position', new T.Float32BufferAttribute(corners, 3)); this.solid.add(new T.Mesh(under, new T.MeshBasicMaterial({ color: new T.Color().setRGB(...INK) }))); this.bin.push(under)
     this.beams = new T.Mesh(beams(), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uTime: shared.uTime }, vertexShader: 'attribute vec3 uv3; varying vec3 vU, vP; void main() { vU = uv3; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec3 vU, vP; uniform float uTime;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       void main() { float e = smoothstep(0., .12, vU.x) * smoothstep(1., .88, vU.x), far = 1. - smoothstep(.0, 1.05, vU.y); float dust = .65 + .7 * noise(vP.xy * vec2(1.1, 1.6) + vec2(uTime * .06, -uTime * .02)); gl_FragColor = vec4(vec3(1., .74, .44) * e * (.25 + .75 * far) * dust * vU.z * .032, 1.); }` })); this.beams.renderOrder = 6; this.bin.push(this.beams.geometry, this.beams.material as T.Material)

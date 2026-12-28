@@ -5,6 +5,8 @@ import { FLOORS } from '../model'
 /** Which way the sunlight travels: from behind the building on the left, low. Same as in bake.py. */
 export const SUN = new T.Vector3(.80, -.36, .42).normalize()
 export const SHADOW = 2048
+/** The colour of everything the saw went through, as it appears on the screen. */
+export const INK = [.110, .157, .145] as const
 
 export type Shared = Record<string, { value: unknown }>
 export function sharedUniforms() {

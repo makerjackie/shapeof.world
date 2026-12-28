@@ -14,6 +14,10 @@
 .el-seam { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: linear-gradient(#1c282500, #1c282540 20%, #1c282540 80%, #1c282500); }
 .el-broken { position: absolute; left: 50%; top: 50%; max-width: 20em; transform: translate(-50%, -50%); font-size: 15px; text-align: center; }
 
+/* The page's own bar, on a bright sky. */
+.experience-page:has(.el-world) .experience-header::before { background: linear-gradient(#e6ead9d9, #e6ead900); }
+.experience-page:has(.el-world) .experience-header :is(.experience-brand, .experience-header-icon, .locale-toggle, .experience-next-link, .experience-mobile-next-link) { color: #1c2825; text-shadow: none; }
+
 /* words */
 .wk .el-world .wk-title { color: var(--wk-ink); text-shadow: none; }
 .wk .el-world .wk-title::after { display: none; }
@@ -21,7 +25,8 @@
 .el-line { display: inline-block; }
 .wk .el-world .wk-title > p:not(.wk-kicker) { color: #2e3b36; text-wrap: pretty; }
 .wk .el-world .wk-title:not(.is-opening) { max-width: min(25cqw, 380px); }
-.wk .el-world .wk-hint { color: #2e3b36; text-shadow: none; }
+.wk .el-world .wk-hint { color: #f3e6cf; text-shadow: none; }
+.wk .el-world .wk-hint::after { display: none; }
 .wk .el-world .wk-action:not(.is-primary) { color: var(--wk-ink); border-color: #1c282552; }
 
 /* bar, tools, tabs and sliders on light paper */
@@ -43,11 +48,13 @@
 /* what the picture says itself */
 .el-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .el-marks > * { position: absolute; left: 0; top: 0; }
-.el-sum p { display: flex; align-items: baseline; gap: 8px; transform: translate(-50%, -100%); color: var(--wk-ink); white-space: nowrap; }
-.el-sum b { min-width: 1.15em; font: 680 clamp(34px, 3.4cqw, 58px)/1 var(--wk-font); letter-spacing: -.03em; text-align: right; font-variant-numeric: tabular-nums; }
+.el-sum { width: 0; color: var(--wk-ink); }
+.el-sum :is(h3, p) { position: absolute; left: 0; width: max-content; transform: translateX(-50%); white-space: nowrap; }
+.el-sum h3 { bottom: clamp(48px, 4.2cqw, 74px); padding: 5px 13px; border-radius: 20px; background: #fffaf0e6; font: 620 15px/1.35 var(--wk-font); }
+.el-sum[data-best] h3 { background: var(--el-green); color: #fff8ec; }
+.el-sum p { bottom: 0; display: flex; align-items: baseline; gap: 7px; }
+.el-sum b { min-width: 1.2em; font: 680 clamp(34px, 3.4cqw, 58px)/1 var(--wk-font); letter-spacing: -.03em; text-align: center; font-variant-numeric: tabular-nums; }
 .el-sum small { font-size: 14px; }
-.el-sum small:first-child { padding: 5px 10px; border-radius: 20px; background: #fffaf0d9; font-weight: 600; }
-.el-sum[data-best] small:first-child { background: var(--el-green); color: #fff8ec; }
 .el-who p { position: relative; transform: translate(-50%, calc(-100% - 9px)); padding: 6px 11px; border-radius: 8px; background: #fffaf0f5; color: var(--wk-ink); font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; box-shadow: 0 3px 12px #3a2a1633; font-variant-numeric: tabular-nums; }
 .el-who p::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); }
 .el-who[data-her] p { background: var(--wk-accent); color: #fff8ec; }
@@ -88,10 +95,10 @@
 
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk .el-world .wk-title:not(.is-opening) { max-width: 87cqw; }
-  .el-sum p { display: grid; grid-template: auto auto / auto auto; justify-items: center; align-items: baseline; gap: 2px 5px; }
-  .el-sum small:first-child { grid-column: 1 / -1; padding: 3px 9px; font-size: 13px; }
+  .el-sum h3 { bottom: 40px; padding: 3px 10px; font-size: 13px; }
+  .el-sum p { gap: 4px; }
   .el-sum b { font-size: 32px; }
-  .el-sum small:last-child { font-size: 12px; }
+  .el-sum small { font-size: 12px; }
   .el-choices { position: absolute; left: 3cqw; right: 3cqw; bottom: calc(var(--wk-rail) + 70px); grid-template-columns: repeat(3, 1fr); width: auto; gap: 6px; }
   .wk .el-choices button { flex-direction: column; justify-content: center; gap: 4px; height: 74px; padding: 6px 4px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
   .el-choices b { width: 28px; height: 28px; font-size: 14px; }
@@ -106,7 +113,8 @@
   .el-choices { width: 100%; gap: 5px; }
   .wk .el-choices button { height: 36px; gap: 8px; padding: 0 10px 0 5px; border-radius: 10px; font-size: 12px; }
   .el-choices b { width: 25px; height: 25px; font-size: 13px; }
-  .el-sum b { font-size: 26px; }
+  .el-sum h3 { bottom: 30px; padding: 2px 9px; font-size: 12px; }
+  .el-sum b { font-size: 25px; }
   .el-sum small { font-size: 12px; }
   .el-sum p { gap: 5px; }
   .wk .el-world .wk-title .el-now { margin-top: 10px; }

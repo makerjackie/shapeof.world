@@ -109,7 +109,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   const person: Person | null = who && who.person !== null ? scene.runs[who.tower]?.people[who.person] ?? null : null
   const tell = (p: Person) => time < p.board ? say(p.to === 1 ? '下楼 · 等了 {n} 秒' : '去 {f} 楼 · 等了 {n} 秒', { f: p.to, n: Math.max(0, Math.floor(time - p.at)) }) : say(p.to === 1 ? '下楼 · 等了 {n} 秒才上车' : '去 {f} 楼 · 等了 {n} 秒才上车', { f: p.to, n: Math.round(p.wait) })
   const upright = box.w <= 720 || box.w / box.h < .9, twin = scene.runs.length === 2, opening = step === 'lobby', { title, text } = words(), started = time > scene.from + 25
-  const tower = (i: number) => step === 'ask' ? { name: tx(i ? '先问几楼' : '先算总数'), value: delivered(scene.runs[i], HEAVY.from, time), unit: tx('人上了楼') } : { name: tx(i ? '先算总数' : '谁近派谁'), value: Math.round(meanWait(scene.runs[i], USUAL.from, time)), unit: tx('秒，平均等') }
+  const tower = (i: number) => step === 'ask' ? { name: tx(i ? '先问几楼' : '先算总数'), before: tx('送上去'), value: delivered(scene.runs[i], HEAVY.from, time), unit: tx('人') } : { name: tx(i ? '先算总数' : '谁近派谁'), before: tx('平均等'), value: Math.round(meanWait(scene.runs[i], USUAL.from, time)), unit: tx('秒') }
 
   return (
     <WorldStage id={ID} label={tx('三部电梯，为什么我还在等？')} controls={controls} shade="none">
@@ -118,8 +118,8 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
         {twin && <i className="el-seam" style={{ left: `${(viewOf(step, box.w, box.h).cut ?? .5) * 100}%` }} />}
         {broken && <p className="el-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
         <div className="el-marks" data-experience-overlay="true">
-          {ready && twin && scene.runs.map((r, i) => { const v = tower(i); return <div key={step + i} ref={follow({ tower: i, at: [0, 34.1, 0] })} className="el-sum" data-best={i === 1 || undefined}><p><small>{v.name}</small><b>{started ? v.value : '0'}</b><small>{v.unit}</small></p></div> })}
-          {ready && step === 'pick' && LIFTS.map((l, i) => <button key={l} ref={follow({ tower: 0, car: i, dy: 1.15 })} type="button" className="el-lift" data-on={s.sent === i || undefined} aria-label={say('派 {l}', { l })} disabled={s.sent >= 0} onClick={() => send(i)}><span>{l}</span></button>)}
+          {ready && twin && scene.runs.map((r, i) => { const v = tower(i); return <div key={step + i} ref={follow({ tower: i, at: [0, 34.1, 0] })} className="el-sum" data-best={i === 1 || undefined}><h3>{v.name}</h3><p><small>{v.before}</small><b>{started ? v.value : 0}</b><small>{v.unit}</small></p></div> })}
+          {ready && step === 'pick' && LIFTS.map((l, i) => <button key={l} ref={follow({ tower: 0, car: i, dy: 3.05 })} type="button" className="el-lift" data-on={s.sent === i || undefined} aria-label={say('派 {l}', { l })} disabled={s.sent >= 0} onClick={() => send(i)}><span>{l}</span></button>)}
           {ready && step === 'pick' && <div ref={follow({ tower: 0, person: HER })} className="el-who" data-her="true"><p>{sent && time > sent.wait ? say(time > sent.arrive ? '到了' : '在车上') : say('去 8 楼 · 等了 {n} 秒', { n: Math.max(0, Math.floor(time)) })}</p></div>}
           {ready && step === 'forgot' && usual && <div key={String(s.fair)} ref={follow({ tower: 0, person: usual.id })} className="el-who" data-her="true"><p>{tell(scene.runs[0].people[usual.id])}</p></div>}
           {ready && person && !(step === 'pick' && person.id === HER) && !(step === 'forgot' && person.id === usual?.id) && <div key={`${who!.tower}/${person.id}`} ref={follow({ tower: who!.tower, person: person.id })} className="el-who"><p>{tell(person)}</p></div>}
@@ -148,7 +148,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
     if (step === 'forgot') return <Tabs label={tx('怎么算')} value={s.fair ? 'fair' : 'total'} onChange={v => move({ step: 'forgot', fair: v === 'fair' })} tabs={[{ id: 'total', label: tx('只算总数') }, { id: 'fair', label: tx('照顾久等的') }]} />
     if (step === 'lab') return <>
       <Tabs<Rule> label={tx('派法')} value={s.rule} onChange={rule => move({ rule })} tabs={rules.map(id => ({ id, label: tx(names[id]) }))} />
-      <p className="el-now" data-experience-overlay="true"><b>{Math.round(meanWait(scene.runs[0], 0, Math.max(time, 90)))}</b><small>{tx('秒，平均等')}</small></p>
+      <p className="el-now" data-experience-overlay="true"><small>{tx('平均等')}</small><b>{Math.round(meanWait(scene.runs[0], 0, Math.max(time, 90)))}</b><small>{tx('秒')}</small></p>
     </>
     return null
   }
