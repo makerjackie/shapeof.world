@@ -9,8 +9,8 @@ import { captions } from './content'
 import { automatic, enter, publish, restore, type Story } from './model'
 import { Building } from './night/Building'
 import { NightLine, useSpan } from './night/NightLine'
-import { DESK, ZHOU, type Change } from './night/model'
-import { advance, clock, endOf, enterNight, nightOf, nightStops, publishNight, redo, restOf, restoreNight, shareOf, startOf, sumOf, type NightState, type NightStop } from './night/story'
+import { DESK, URGENT, ZHOU, type Change } from './night/model'
+import { advance, choices, clock, endOf, enterNight, nightOf, nightStops, publishNight, redo, restOf, restoreNight, shareOf, startOf, sumOf, type NightState, type NightStop } from './night/story'
 import { doors, levels, meaning, order, results, states, words, type Door } from './night/words'
 import { arriveAt, isOldLink, isRoom, tour, type HospitalStop } from './stops'
 import { useHospitalSound } from './sound'
@@ -47,7 +47,7 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
   }
   function choose(change: Change) {
     const s = redo(night.current, change)
-    setOpen(null); audio.cue('switch'); write(reduced ? { ...s, running: false, minute: endOf('change') } : s)
+    setOpen(null); audio.cue('switch'); write(reduced ? { ...s, running: false, minute: endOf(s.stop, s.change) } : s)
   }
   function tick(dt: number, still: boolean) {
     const s = advance(night.current, still ? 0 : dt)
@@ -62,7 +62,7 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
     if (since.current > .06 || !s.running) { since.current = 0; setShown(s) }
     return s
   }
-  const room = isRoom(stop), at = shown, done = at.minute >= endOf(at.stop)
+  const room = isRoom(stop), at = shown, done = at.minute >= endOf(at.stop, at.change)
   useEffect(() => { if (reduced && night.current.running) write({ ...night.current, running: false }) }, [reduced])
   useEffect(() => {
     if (!open || room) return
@@ -74,21 +74,22 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
     return () => document.removeEventListener('keydown', close)
   }, [open, room])
 
-  const usual = sumOf('none'), now = sumOf(at.change)
+  const usual = sumOf('none'), now = sumOf(at.change), quick = nightOf('none').paths[URGENT]
   const fill = (text: string) => {
     const value: Record<string, string> = {
-      care: span(usual.care), toBed: span(usual.toBed), up: clock(now.up), saved: span(usual.up - now.up), sooner: span(usual.decided - now.decided), urgent: span(now.urgentWait),
+      care: span(usual.care), toBed: span(usual.toBed), up: clock(now.up), saved: span(usual.up - now.up), sooner: span(usual.decided - now.decided), sat: span(endOf('triage', 'fifo') - quick.sit),
+      chair: span(usual.toBay - DESK), quick: span(quick.enter - quick.sit),
     }
     return tx(text).replace(/\{(\w+)\}/g, (all, name: string) => value[name] ?? all)
   }
-  const result = at.stop === 'change' && at.change !== 'none' ? results[at.change] : null
-  const said = result ?? words[at.stop], late = !result && 'after' in said && said.after && shareOf(at.stop, at.minute) > (at.stop === 'board' ? .82 : .9)
+  const result = at.change !== 'none' ? results[at.change] : null
+  const said = result ?? words[at.stop], late = 'after' in said && said.after && shareOf(at.stop, at.minute, at.change) > (at.stop === 'board' ? .82 : .9)
   const text = fill(late ? said.after! : said.text)
 
   // The button shows both beds before it moves on: first the obvious place for one, then the place that helps.
-  const demo = () => choose(at.tried.includes('bay') ? 'bed' : 'bay')
+  const demo = () => choose(at.stop === 'triage' ? 'fifo' : at.tried.includes('bay') ? 'bed' : 'bay')
   const steps: Step<Chapter>[] = nightStops.map(id => ({
-    id, title: tx(words[id].title), chapter: chapterOf[id], enter: () => go(id), show: id === 'change' ? demo : undefined, seconds: id === 'hospital' ? 9 : id === 'rooms' ? 8 : id === 'change' ? 18 : 19,
+    id, title: tx(words[id].title), chapter: chapterOf[id], enter: () => go(id), show: choices[id] ? demo : undefined, seconds: id === 'hospital' ? 9 : id === 'rooms' ? 8 : id === 'change' ? 18 : 19,
   }))
   if (room) for (const id of tour(stop)) steps.push({ id, title: tx(captions[id].title), chapter: 'rooms', enter: () => go(id), show: automatic[id] ? () => roomShow.current?.() : undefined, seconds: 12 })
   useShareableState({
@@ -123,10 +124,11 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
             onPerson={id => { if (id !== null) audio.cue('click'); setOpen(id === null ? null : { person: id < 0 ? ZHOU : id }) }} />
           <WorldTitle key={at.stop + at.change + (late ? 1 : 0)} className="hospital-title" opening={opening}
             title={tx(said.title)} text={text}>
+            {at.stop === 'triage' && <Tabs label={tx('谁先看')} value={at.change} onChange={choose} tabs={[{ id: 'none' as Change, label: tx('先看轻重') }, { id: 'fifo' as Change, label: tx(results.fifo.tab) }]} />}
             {at.stop === 'change' && <Tabs label={tx('改一样')} value={at.change} onChange={choose} tabs={order.map(id => ({ id: id as Change, label: tx(results[id].tab) }))} />}
           </WorldTitle>
           {lined && <NightLine minute={at.minute} change={at.change} running={at.running} onScrub={minute => write({ ...night.current, minute, running: false })}
-            onPlay={() => { const s = night.current; write({ ...s, running: !s.running, minute: s.running ? s.minute : s.minute >= endOf(s.stop) ? startOf(s.stop) : s.minute }) }} />}
+            onPlay={() => { const s = night.current; write({ ...s, running: !s.running, minute: s.running ? s.minute : s.minute >= endOf(s.stop, s.change) ? startOf(s.stop) : s.minute }) }} />}
           {card && <Card kicker={card.kicker} title={card.title} closeLabel={tx('关闭')} onClose={() => setOpen(null)}>{card.body}{card.act && <Action outline icon={DoorOpen} onClick={card.act}>{tx('进去看')}</Action>}</Card>}
           {!card && <Tools>
             <Tool icon={Info} label={tx('真实医院也这样？')} onClick={() => setOpen('facts')} />
@@ -135,7 +137,7 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
           </Tools>}
           {(opening || at.stop === 'rooms') && <Hint>{tx('老周和这家医院都是虚构的')}</Hint>}
         </>}
-        <StepBar world={key} label={tx('探索医院')} now={stop} shown={room ? story.demonstrated : at.tried.includes('bed')} steps={steps}
+        <StepBar world={key} label={tx('探索医院')} now={stop} shown={room ? story.demonstrated : at.tried.includes(at.stop === 'triage' ? 'fifo' : 'bed')} steps={steps}
           chapters={[
             { id: 'whole', label: tx('全院'), icon: HospitalIcon }, { id: 'follow', label: tx('跟着他'), icon: PersonSimpleWalk },
             { id: 'change', label: tx('改一样'), icon: SlidersHorizontal }, { id: 'rooms', label: tx('进房间'), icon: DoorOpen },

@@ -8,21 +8,26 @@ export type NightStop = typeof nightStops[number]
 type Leg = { seconds: number; keys: readonly (readonly [number, number])[] }
 export const legs: Record<NightStop, Leg> = {
   hospital: { seconds: 110, keys: [[0, 76], [1, 330]] },
-  triage: { seconds: 16, keys: [[0, 75], [.12, 80], [.55, 112], [1, 142]] },
+  triage: { seconds: 16, keys: [[0, 75], [.12, 80], [.55, 112], [1, 141]] },
   exam: { seconds: 15, keys: [[0, 138], [.2, 166], [.66, 200], [1, 284]] },
   board: { seconds: 17, keys: [[0, 279], [.2, 330], [1, 800]] },
   morning: { seconds: 14, keys: [[0, 955], [.3, 1012], [.66, 1036], [1, 1085]] },
   change: { seconds: 16, keys: [[0, 115], [1, 1195]] },
   rooms: { seconds: 150, keys: [[0, 330], [1, 620]] },
 }
-const span = (stop: NightStop) => { const { keys } = legs[stop]; return [keys[0][1], keys[keys.length - 1][1]] as const }
+/** In order of arrival the level-2 patient sits on long after the usual leg ends. This one stops a minute before he is called. */
+const queue: Leg = { seconds: 17, keys: [[0, 75], [.1, 80], [.42, 112], [1, 203]] }
+export const legOf = (stop: NightStop, change: Change = 'none') => stop === 'triage' && change === 'fifo' ? queue : legs[stop]
+const span = (stop: NightStop, change?: Change) => { const { keys } = legOf(stop, change); return [keys[0][1], keys[keys.length - 1][1]] as const }
 export const startOf = (stop: NightStop) => span(stop)[0]
-export const endOf = (stop: NightStop) => span(stop)[1]
+export const endOf = (stop: NightStop, change?: Change) => span(stop, change)[1]
+/** The two steps where the night can be played another way: who goes first, and where one more of something helps. */
+export const choices: Partial<Record<NightStop, readonly Change[]>> = { triage: ['none', 'fifo'], change: ['none', 'bay', 'bed', 'early'] }
 /** With motion off: where each part of the night ends up. The opening keeps its evening sky, with Zhou already in his chair. */
 export const restOf = (stop: NightStop) => stop === 'hospital' ? 112 : endOf(stop)
 /** Share of the leg gone by, whichever way the reader got to this minute. */
-export function shareOf(stop: NightStop, minute: number) {
-  const { keys } = legs[stop]
+export function shareOf(stop: NightStop, minute: number, change?: Change) {
+  const { keys } = legOf(stop, change)
   if (minute <= keys[0][1]) return 0
   for (let i = 1; i < keys.length; i++) if (minute <= keys[i][1]) {
     const [a, from] = keys[i - 1], [b, to] = keys[i]
@@ -31,14 +36,14 @@ export function shareOf(stop: NightStop, minute: number) {
   return 1
 }
 /** Minutes of the night in one second on screen. Past the end of a leg the night simply goes on. */
-export function paceAt(stop: NightStop, minute: number) {
-  const { keys, seconds } = legs[stop]
+export function paceAt(stop: NightStop, minute: number, change?: Change) {
+  const { keys, seconds } = legOf(stop, change)
   for (let i = 1; i < keys.length; i++) if (minute < keys[i][1]) return Math.max(.5, (keys[i][1] - keys[i - 1][1]) / ((keys[i][0] - keys[i - 1][0]) * seconds))
   return 45
 }
 export function advance(s: NightState, dt: number): NightState {
   if (!s.running || dt <= 0) return s
-  const end = s.minute < endOf(s.stop) ? endOf(s.stop) : CLOSES, minute = Math.min(end, s.minute + paceAt(s.stop, s.minute) * dt)
+  const last = endOf(s.stop, s.change), end = s.minute < last ? last : CLOSES, minute = Math.min(end, s.minute + paceAt(s.stop, s.minute, s.change) * dt)
   return { ...s, minute, running: minute < end }
 }
 
@@ -60,7 +65,7 @@ export function enterNight(stop: NightStop, keep?: NightState): NightState {
   return { stop, minute: startOf(stop), running: stop !== 'change', change: 'none', tried: stop === 'change' ? keep?.tried ?? [] : [], view: still }
 }
 export const redo = (s: NightState, change: Change): NightState =>
-  ({ ...s, change, minute: startOf(s.stop), running: true, tried: s.stop === 'change' && !s.tried.includes(change) ? [...s.tried, change] : s.tried })
+  ({ ...s, change, minute: startOf(s.stop), running: true, tried: change !== 'none' && !s.tried.includes(change) ? [...s.tried, change] : s.tried })
 
 export function publishNight(s: NightState): ShareState {
   const out: ShareState = { step: s.stop, t: Math.round(s.minute), play: s.running }
@@ -71,10 +76,10 @@ export function publishNight(s: NightState): ShareState {
 }
 export function restoreNight(stop: NightStop, link: Record<string, string>): NightState {
   const s = enterNight(stop), number = (key: string, or: number, min: number, max: number) => readNumber(link, key, or, { min, max })
-  s.change = readOption(link, 'change', changes, 'none')
+  s.change = readOption(link, 'change', choices[stop] ?? ['none'], 'none')
   s.minute = number('t', s.minute, 0, CLOSES)
   s.running = readBoolean(link, 'play', s.running) && s.minute < CLOSES
-  if (stop === 'change' && s.change !== 'none') s.tried = [s.change]
+  if (s.change !== 'none') s.tried = [s.change]
   s.view = { yaw: number('yaw', 0, -.9, .9), pitch: number('pitch', 0, -.16, .7), zoom: number('zoom', 1, .7, 8), x: number('x', 0, -30, 30), y: number('y', 0, -20, 20) }
   return s
 }
@@ -108,13 +113,18 @@ export function roomFor(stop: NightStop, w: number, h: number, hidden: boolean, 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const soft = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
 /** What to look at. `hero` is where Zhou is; on an upright phone the picture stays closer to him. */
-export function shotFor(stop: NightStop, minute: number, hero: { x: number; y: number }, screen: Screen, tapped: { x: number; y: number } | null = null): Shot {
-  const p = shareOf(stop, minute), upright = screen === 'upright', whole = screen === 'wide' ? { y: 8.3, h: 26 } : screen === 'low' ? { y: 9.1, h: 20.6 } : { y: 8.6, h: 21 }
+export function shotFor(stop: NightStop, minute: number, hero: { x: number; y: number }, screen: Screen, tapped: { x: number; y: number } | null = null, change: Change = 'none'): Shot {
+  const p = shareOf(stop, minute, change), upright = screen === 'upright', whole = screen === 'wide' ? { y: 8.3, h: 26 } : screen === 'low' ? { y: 9.1, h: 20.6 } : { y: 8.6, h: 21 }
   if (upright && tapped) return { x: Math.max(-9.4, Math.min(8.6, tapped.x)), y: tapped.y + 1.5, w: 7, h: 4.4, yaw: .04, pitch: .14 }
   switch (stop) {
     case 'hospital': return { x: upright ? 0 : -.4, y: upright ? 7.8 : 8.3, w: upright ? 24.9 : 26, h: 26, yaw: -.13, pitch: .085 }
-    case 'triage': return upright ? { x: -8.6, y: 1.8, w: 8.2, h: 7.4, yaw: .06, pitch: .15 } : { x: -5.5, y: 1.8, w: 15.2, h: 5.4, yaw: .06, pitch: .14 }
-    case 'exam': return upright ? { x: 2.7, y: 1.9, w: 13.4, h: 12.6, yaw: 0, pitch: .12 } : { x: 0, y: 1.9, w: 26, h: 13, yaw: -.05, pitch: .11 }
+    case 'triage': {
+      if (screen !== 'wide') return upright ? { x: -8.6, y: 1.8, w: 8.2, h: 5.6, yaw: .06, pitch: .15 } : { x: -8, y: 1.8, w: 9, h: 5.4, yaw: .06, pitch: .14 }
+      // First the chairs, then far enough back to see who has gone in as well as who is still sitting.
+      const out = change === 'none' ? soft(.5, .8, p) : 0
+      return { x: mix(-5.5, -2.5, out), y: 1.8, w: mix(15.2, 20.4, out), h: 5.4, yaw: .06, pitch: .14 }
+    }
+    case 'exam': return upright ? { x: 3.6, y: 1.9, w: 14.6, h: 12.6, yaw: 0, pitch: .12 } : { x: 0, y: 1.9, w: 26, h: 13, yaw: -.05, pitch: .11 }
     case 'board': {
       const out = soft(.1, .34, p)
       return { x: mix(hero.x + (upright ? 0 : .4), 0, out), y: mix(1.6, whole.y, out), w: mix(upright ? 6 : 9.5, 25, out), h: mix(4.6, whole.h, out), yaw: mix(.05, -.07, out), pitch: mix(.16, .09, out) }

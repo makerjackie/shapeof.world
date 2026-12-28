@@ -138,6 +138,9 @@ export function count(night: Night, now: number) {
   return { queue, stuck, busy }
 }
 
+/** The first level-2 patient to come after Zhou: chest pain, later than most, and in before them. */
+export const URGENT = 14
+
 /** The numbers the story quotes, all in minutes unless they count people. */
 export function sum(night: Night) {
   const z = night.paths[ZHOU]
@@ -152,7 +155,8 @@ export function sum(night: Night) {
     toBay: z.enter - z.arrive, care: z.decided - z.enter, toBed: z.left - z.decided, whole: z.left - z.arrive,
     enter: z.enter, decided: z.decided, up: z.left,
     seen: seen.length, chairHours: sat / 60, heldHours: held / 60, peak,
-    urgentWait: Math.max(...urgent.map(p => p.enter - p.arrive)),
+    /** Counted from the chair, like every other wait on the picture. */
+    urgentWait: Math.max(...urgent.map(p => p.enter - p.sit)),
   }
 }
 

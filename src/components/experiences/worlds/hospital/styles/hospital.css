@@ -45,6 +45,15 @@
 .hospital-wait, .hospital-count { translate: -50% -100%; }
 .hospital-wait, .hospital-count { padding: 5px 9px; border-radius: 6px; background: #0b1116d9; text-shadow: none; font-weight: 560; }
 .hospital-blood { translate: 11px -50%; }
+/* A column over each head: the level at the foot, and a minute in the chair adds a little to its height. */
+.hospital-chip { --rank: #4d5c63; display: grid; justify-items: center; translate: -50% -100%; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; }
+.hospital-chip[data-level='3'] { --rank: #1d282f; }
+.hospital-chip[data-level='2'], .hospital-chip[data-level='1'] { --rank: #f4ae21; z-index: 1; }
+.hospital-chip > b { height: 16px; font-weight: 660; color: #101a20; }
+.hospital-chip > i { width: 8px; border-radius: 3px 3px 0 0; background: var(--rank); }
+.hospital-chip > em { padding: 4px 3px; border-radius: 5px; font-style: normal; font-weight: 620; white-space: nowrap; background: var(--rank); }
+.hospital-chip[data-level='2'] > em, .hospital-chip[data-level='1'] > em { color: #1b1303; }
+.hospital-unit { translate: -50% -100%; font-size: 12px; line-height: 1; font-weight: 560; white-space: nowrap; color: #101a20; }
 .wk .hospital-marks > .hospital-name { padding: 5px 9px; border-radius: 7px; background: var(--wk-accent); color: #1b0d09; font-size: 13px; line-height: 1.1; font-weight: 640; translate: -50% calc(-100% - 7px); pointer-events: auto; transition: opacity .2s; }
 .wk .hospital-marks > .hospital-name::before { content: ''; position: absolute; inset: -9px -10px -14px; }
 .wk .hospital-marks > .hospital-name::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: solid transparent; border-width: 6px 5px 0; border-top-color: var(--wk-accent); }

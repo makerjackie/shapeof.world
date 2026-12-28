@@ -8,10 +8,11 @@ import { loadBuilding } from './assets'
 import { createBuilding, type BuildingView, type View } from './engine'
 import type { Figure } from './crowd'
 import { bloodOf, trailOf } from './lines'
-import type { Change } from './model'
+import { URGENT, ZHOU, type Change } from './model'
 import { along, bays, FLOORS, lengthOf, type Point } from './places'
-import { nightOf, roomFor, screenOf, shotFor, type NightState } from './story'
+import { nightOf, roomFor, screenOf, shotFor, startOf, type NightState } from './story'
 import { bindView } from './orbit'
+import { ranks } from './words'
 
 export type Doorway = { id: string; label: string; floor: number; x: number; y: number }
 type Props = {
@@ -32,6 +33,8 @@ type Props = {
 }
 const seats = { x: -8.1, y: 2.6, z: -6 }, beds = { x: 1.4, y: 2.9, z: -6 }
 const aside = { queue: 0, stuck: 0 }
+/** Metres of column for a minute in a chair. */
+const TALL = .0095, CHIPS = 9
 
 export function Building(props: Props) {
   const tx = useExperienceI18n(), reduced = useWorldReducedMotion()
@@ -49,7 +52,7 @@ export function Building(props: Props) {
     const w = node.clientWidth, h = node.clientHeight, { picked } = latest.current
     const hidden = node.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     const hero = engine.crowd()?.hero() ?? { x: -12, y: 0 }, tapped = picked === null ? null : engine.crowd()?.figures.find(f => f.path?.id === picked) ?? null
-    const shot = shotFor(s.stop, s.minute, hero, screenOf(w, h), tapped), room = roomFor(s.stop, w, h, hidden, !!tapped)
+    const shot = shotFor(s.stop, s.minute, hero, screenOf(w, h), tapped, s.change), room = roomFor(s.stop, w, h, hidden, !!tapped)
     engine.render({ night: nightOf(s.change), minute: s.minute, shot, room, view: s.view, dt, still: latest.current.reduced || dt === 0, cut }, photo)
     return shot
   }
@@ -121,18 +124,32 @@ export function Building(props: Props) {
       return p
     }
     const trail0 = latest.current.trail !== null, zhou = crowd.hero(), told = s.stop !== 'hospital' && s.stop !== 'rooms', counts = crowd.count(s.minute)
-    const name = get('zhou'), tag = put(name, zhou.x, zhou.y + (zhou.lie > .5 ? 1.32 : zhou.sit > .5 ? 1.45 : 1.88), zhou.z, zhou.shown > .4 && s.stop !== 'rooms', 0, true)
+    // How urgent, and how long in a chair so far: a column over everyone who has seen the triage nurse. It stops growing when they are called.
+    const waiting = s.stop === 'triage' ? crowd.figures.filter(f => f.path && f.shown > .4 && s.minute >= f.path.sit && s.minute < (f.path.id === URGENT || f.path.id === ZHOU ? f.path.scan?.[0] ?? f.path.decided : f.path.enter + 12) && f.path.enter > startOf('triage')) : []
+    let column = 0
+    for (let i = 0; i < CHIPS; i++) {
+      const f = waiting[i], el = get('chip' + i), path = f?.path
+      put(el, f?.x ?? 0, (f?.y ?? 0) + (f && f.lie > .5 ? 1.2 : f && f.sit > .5 ? 1.36 : 1.8), f?.z ?? 0, !!f)
+      if (!el || !path) continue
+      const minutes = Math.floor(Math.min(s.minute, path.enter) - path.sit), tall = minutes * TALL / engine.metres(), [n, bar, rank] = el.children as unknown as HTMLElement[], text = String(minutes)
+      if (n.textContent !== text) n.textContent = text
+      if (el.dataset.level !== String(path.level)) { el.dataset.level = String(path.level); rank.textContent = tx(ranks[path.level]) }
+      bar.style.height = tall.toFixed(1) + 'px'
+      if (path.id === ZHOU) column = tall + 40
+    }
+    put(get('unit'), -6.05, 2.42, -6, waiting.length > 0)
+    const name = get('zhou'), tag = put(name, zhou.x - (column && zhou.sit > .5 ? 8 * engine.metres() : 0), zhou.y + (zhou.lie > .5 ? 1.32 : zhou.sit > .5 ? 1.45 : 1.88), zhou.z, zhou.shown > .4 && s.stop !== 'rooms', -column, true)
     // Two counts and the clock, never more. Close to Zhou's bed they would only be in the way.
     const far = engine.metres() * wide > 16, home = engine.project(beds.x, beds.y, beds.z).x
-    for (const [id, spot, on] of [['queue', seats, s.stop !== 'exam' && (far || s.stop === 'triage') && counts.queue > 0], ['stuck', beds, far && s.stop !== 'triage' && s.stop !== 'exam' && counts.stuck > 0]] as const) {
-      const el = get(id), p = put(el, spot.x, s.stop === 'triage' ? 2 : spot.y, spot.z, told && on && !trail0)
+    for (const [id, spot, on] of [['queue', seats, s.stop !== 'exam' && s.stop !== 'triage' && far && counts.queue > 0], ['stuck', beds, far && s.stop !== 'triage' && s.stop !== 'exam' && counts.stuck > 0]] as const) {
+      const el = get(id), p = put(el, spot.x, spot.y, spot.z, told && on && !trail0)
       if (!p || !el) { aside[id] = 0; continue }
       const half = el.offsetWidth / 2, need = half + (name?.offsetWidth ?? 0) / 2 + 6
       let x = p.x
       if (tag && Math.abs(tag.y - 18 - p.y + 13) < 34 && Math.abs(tag.x - p.x) < need) {
         // To the right of his name, unless the other count already stands there.
         x = tag.x + need
-        if (x !== inside(x, half) || (id === 'queue' && s.stop !== 'triage' && x + half * 2 > home)) x = tag.x - need
+        if (x !== inside(x, half) || (id === 'queue' && x + half * 2 > home)) x = tag.x - need
       }
       aside[id] += (x - p.x - aside[id]) * (latest.current.reduced ? 1 : .18)
       el.style.transform = `translate(${(p.x + aside[id]).toFixed(1)}px,${p.y.toFixed(1)}px)`
@@ -174,6 +191,8 @@ export function Building(props: Props) {
         <span data-mark="blood" className="hospital-blood">{tx('血样')}</span><span data-mark="answer" className="hospital-blood">{tx('结果')}</span>
         <i data-mark="picked" className="hospital-ring" aria-hidden="true" />
         {Array.from({ length: bays.length + 1 }, (_, i) => <i key={i} data-mark={'up' + i} className="hospital-up" aria-hidden="true"><svg viewBox="0 0 12 14"><path d="M6 13V2M1.5 6.5 6 2l4.5 4.5" /></svg></i>)}
+        {Array.from({ length: CHIPS }, (_, i) => <span key={i} data-mark={'chip' + i} className="hospital-chip"><b /><i /><em /></span>)}
+        <span data-mark="unit" className="hospital-unit">{tx('候诊分钟数')}</span>
         <span data-mark="queue" className="hospital-count">{tx('候诊')} <b /></span>
         <span data-mark="stuck" className="hospital-count">{tx('等床')} <b /></span>
         <button type="button" data-mark="zhou" className="hospital-name" onClick={() => props.onPerson(-1)}>{tx('老周')}</button>

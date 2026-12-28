@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { BAYS, BEDS, cases, changes, CLOSES, count, DESK, HANDOVER, runNight, spotOf, sum, TURNOVER, ZHOU, type Change } from './model'
-import { advance, endOf, enterNight, legs, nightOf, nightStops, paceAt, partsOf, publishNight, redo, restoreNight, shareOf, startOf, sumOf } from './story'
+import { BAYS, BEDS, cases, changes, CLOSES, count, DESK, HANDOVER, runNight, spotOf, sum, TURNOVER, URGENT, ZHOU, type Change } from './model'
+import { advance, choices, endOf, enterNight, legs, nightOf, nightStops, paceAt, partsOf, publishNight, redo, restoreNight, shareOf, startOf, sumOf } from './story'
 import { bloodOf, trailOf } from './lines'
 import { FLOORS } from './places'
 import { doors, levels, order, results } from './words'
@@ -57,9 +57,15 @@ describe('what the story says about the night', () => {
   })
   it('lets the level-2 patient who comes later go in first, within ten minutes of sitting down', () => {
     const { paths } = runNight('none'), urgent = paths.find(p => p.level === 2 && p.arrive > paths[ZHOU].arrive)!
+    expect(urgent.id).toBe(URGENT)
     expect(urgent.enter).toBeLessThan(paths[ZHOU].enter)
     expect(urgent.arrive).toBeLessThan(endOf('triage'))
     for (const change of ['none', 'bay', 'early', 'bed'] as const) for (const p of runNight(change).paths) if (p.level === 2) expect(p.enter - p.sit).toBeLessThanOrEqual(10)
+  })
+  it('leaves level-4 patients who came before Zhou in their chairs when he goes in', () => {
+    const { paths } = runNight('none'), still = paths.filter(p => p.level === 4 && p.arrive < paths[ZHOU].arrive && p.enter > endOf('triage'))
+    expect(still.length).toBeGreaterThanOrEqual(2)
+    expect(paths[ZHOU].enter).toBeLessThanOrEqual(endOf('triage'))
   })
   it('an extra emergency bay: less than half the sitting, and Zhou goes up at the same minute', () => {
     const more = is('bay')
@@ -78,8 +84,13 @@ describe('what the story says about the night', () => {
     expect(early.up).toBe(usual.up)
   })
   it('first come, first served: the level-2 patient waits over an hour', () => {
+    const { paths } = runNight('fifo')
     expect(is('fifo').urgentWait).toBeGreaterThan(60)
+    expect(is('fifo').urgentWait).toBe(paths[URGENT].enter - paths[URGENT].sit)
     expect(is('fifo').up).toBe(usual.up)
+    // The part played in order of arrival ends with him still in his chair.
+    expect(paths[URGENT].enter).toBeGreaterThan(endOf('triage', 'fifo'))
+    expect(endOf('triage', 'fifo') - paths[URGENT].sit).toBeGreaterThan(60)
   })
 })
 
@@ -111,10 +122,22 @@ describe('the way through the night', () => {
     s = redo(redo(redo(s, 'bay'), 'bed'), 'bay')
     expect([s.tried, s.change, s.minute, s.running]).toEqual([['bay', 'bed'], 'bay', startOf('change'), true])
   })
+  it('plays the same evening again in order of arrival, to its own end', () => {
+    let s = redo(enterNight('triage'), 'fifo'), seconds = 0
+    expect([s.minute, s.running, s.tried]).toEqual([startOf('triage'), true, ['fifo']])
+    while (s.running && seconds < 60) { s = advance(s, 1 / 30); seconds += 1 / 30 }
+    expect(s.minute).toBe(endOf('triage', 'fifo'))
+    expect(redo(s, 'none').tried).toEqual(['fifo'])
+    expect(enterNight('exam', s).change).toBe('none')
+  })
+  it('keeps to the choices a step offers', () => {
+    for (const stop of nightStops) for (const change of changes) expect(restoreNight(stop, { change }).change).toBe(choices[stop]?.includes(change) ? change : 'none')
+  })
   it('opens a shared link at the same minute, change and view', () => {
     for (const stop of nightStops) {
       const s = { ...enterNight(stop), minute: startOf(stop) + 20, running: false, view: { yaw: .3, pitch: .1, zoom: 1.6, x: 2, y: -1 } }
       if (stop === 'change') { s.change = 'bed'; s.tried = ['bed'] }
+      if (stop === 'triage') { s.change = 'fifo'; s.tried = ['fifo'] }
       expect(restoreNight(stop, decodeShareState(encodeShareState(publishNight(s))))).toEqual(s)
     }
   })
@@ -147,8 +170,9 @@ describe('what is written on the picture', () => {
     expect(bloodOf('none', z.decided)).toBeNull()
   })
   it('has a sentence for every change, every level and every door', () => {
-    expect([...order].sort()).toEqual(changes.filter(c => c !== 'none').sort())
-    for (const id of order) expect(results[id].text.length).toBeGreaterThan(10)
+    expect(['none', ...order]).toEqual(choices.change)
+    expect([...order, 'fifo'].sort()).toEqual(changes.filter(c => c !== 'none').sort())
+    for (const id of [...order, 'fifo'] as const) expect(results[id].text.length).toBeGreaterThan(10)
     for (const c of cases) expect(levels[c.level].rule).toBeTruthy()
     expect(new Set(doors.map(d => d.id)).size).toBe(doors.length)
   })
