@@ -9,9 +9,10 @@ import { longSpan } from './elements'
 import { DESTINATIONS, type Flight } from './flight'
 import { isLow, isTall, type Frame } from './frame'
 import { AU, dayAt, EARTH_MOON_KM, moonDistance, placeOf, rowPlaces, spareRoom, spanFor, UNIT_KM, type Centre } from './model'
+import { MARKER_SCALE, signalFrame, type freshSignal } from './signal'
 import { hasMoons, moonPlane, moonPoint, outerDistance, revolution, TRACKS } from './satellites'
 
-export type RealStep = 'apart' | 'row' | 'fly'
+export type RealStep = 'apart' | 'signal' | 'row' | 'fly'
 export type View =
   | { mode: 'family' }
   | { mode: 'visit'; body: BodyId; more: boolean; orbit: boolean }
@@ -76,6 +77,7 @@ const PITCH: Partial<Record<BodyId, number>> = { saturn: .19, uranus: .24, earth
 
 /** State that the animation reads through a ref instead of a React render per frame. */
 export type Live = {
+  signal: ReturnType<typeof freshSignal>
   spread: number; row: number; at: number; orbit: number; elapsed: number
   today: number; eye: Vector3; pose: { yaw: number; pitch: number; zoom: number }; restore: { yaw: number; pitch: number; zoom: number } | null
 }
@@ -136,7 +138,10 @@ export function arrange(slots: Slots, view: View, live: Live, frame: Frame, heig
       }
       const fit = Math.min(width * .42, h * .47)
       const distance = outerDistance(body) * Math.hypot(1, focal / fit)
-      return camera(distance, body === 'saturn' ? .92 : body === 'neptune' ? 1.28 : .80, range(Infinity, [-1.56, 1.56], [.24, 2]))
+      // Below 1× the camera follows the Earth–Moon midpoint. Keep enough
+      // room for half their separation and Earth's radius in the orbit cone.
+      const minimum = body === 'earth' ? .54 : .24
+      return camera(distance, body === 'saturn' ? .92 : body === 'neptune' ? 1.28 : .80, range(Infinity, [-1.56, 1.56], [minimum, 2]))
     }
     const pitch = PITCH[body] ?? .14, second = view.more ? SECOND[body] : undefined
     if (parent) {
@@ -156,6 +161,13 @@ export function arrange(slots: Slots, view: View, live: Live, frame: Frame, heig
     const away = r * Math.hypot(1, focal / fit)
     const distance = Math.max(away * (second?.[2] ?? 1), r * 1.65)
     return camera(distance, second?.[1] ?? pitch, range(Infinity, [-1.56, 1.56], [Math.max(.24, r * (ring > 1 ? ring + .08 : 1.22) / distance), 3.2]), new Vector3(), second?.[0] ?? (body === 'uranus' ? .22 : 0))
+  }
+  if (view.mode === 'real' && view.step === 'signal') {
+    const ruler = signalFrame(width, h, focal, sizeOf('moon')), distance = EARTH_MOON_KM / UNIT_KM
+    const scale = live.signal.large ? MARKER_SCALE : 1
+    put('earth', [0, 0, 0], scale)
+    put('moon', [ruler.x * distance, ruler.y * distance, 0], sizeOf('moon') * scale)
+    return camera(focal / ruler.pixels, 0, range(0, [0, 0], [1, 1]), new Vector3(ruler.cx, ruler.cy, 0))
   }
   if (view.mode === 'real' && view.step === 'row') {
     const light = v.set(.39, .32, .866).normalize().clone(), km = moonDistance(live.row)
@@ -198,10 +210,18 @@ export function arrange(slots: Slots, view: View, live: Live, frame: Frame, heig
   return camera(away, 1.07, range(Infinity, [.12, 1.56], [.14, 2.2]))
 }
 
+/** At the default distance look at Earth. As we approach, slide the aim
+ * toward the Moon by the radius lost from the camera's inscribed cone.
+ * Both centres fit inside that cone for all permitted zoom levels. */
+export function aimAtPair(target: Vector3, moon: Vector3, zoom: number) {
+  return target.copy(moon).multiplyScalar(Math.max(0, 1 - zoom))
+}
+
 export function named(view: View): readonly BodyId[] {
   if (view.mode === 'family') return PLANET_IDS
   if (view.mode === 'visit' && view.body === 'sun' && view.more) return ['earth']
   if (view.mode === 'visit') return view.orbit ? [view.body, ...moonsOf(view.body)] : BODIES[view.body].parent ? [BODIES[view.body].parent!] : []
   if (view.mode === 'time') return ['sun', ...PLANET_IDS]
+  if (view.step === 'signal') return ['earth', 'moon']
   return view.step === 'row' ? ['earth', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'moon'] : DESTINATIONS
 }

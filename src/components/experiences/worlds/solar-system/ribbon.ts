@@ -5,7 +5,7 @@ import * as T from 'three'
  * invisible at high pixel ratios. The same strip serves a closed orbit, a
  * fading tail, and a pulse across the Earth–Moon baseline.
  */
-export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 'light') {
+export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 'light' | 'measure') {
   const loop = kind === 'orbit', n = loop ? count + 1 : count
   const geometry = new T.BufferGeometry()
   const attr = (size: number) => new T.BufferAttribute(new Float32Array(n * 2 * size), size)
@@ -23,10 +23,10 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
   geometry.setIndex(index)
   const uniforms = {
     size: { value: new T.Vector2(1, 1) }, tint: { value: colour },
-    opacity: { value: 1 }, pulse: { value: 0 },
+    opacity: { value: 1 }, pulse: { value: 0 }, estimate: { value: 0 }, arrival: { value: 1 }, origin: { value: 0 }, ratio: { value: 1 },
   }
   const material = new T.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, toneMapped: false,
+    uniforms, transparent: true, depthWrite: false, depthTest: kind !== 'measure', side: T.DoubleSide, forceSinglePass: true, toneMapped: false,
     defines: { [kind.toUpperCase() + '_STRIP']: 1 },
     vertexShader: /* glsl */`
     #include <common>
@@ -40,7 +40,9 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
       vec4 q = projectionMatrix * modelViewMatrix * vec4(around, 0.);
       vec2 dir = size * (q.xy * p.w - p.xy * q.w);
       dir /= max(length(dir), .000001);
-      #ifdef LIGHT_STRIP
+      #ifdef MEASURE_STRIP
+        float radius = 12.;
+      #elif defined(LIGHT_STRIP)
         float radius = 6.;
       #else
         float radius = 2.7;
@@ -54,7 +56,7 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
     #include <common>
     #include <logdepthbuf_pars_fragment>
     uniform vec3 tint;
-    uniform float pulse, opacity;
+    uniform float pulse, opacity, estimate, arrival, origin, ratio;
     varying vec2 v;
     void main() {
       #include <logdepthbuf_fragment>
@@ -73,13 +75,43 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
         c = mix(c, vec3(1.), min(1., flash));
         a = min(1., a * (.24 + 1.45 * trail) + flash);
       #endif
+      #ifdef MEASURE_STRIP
+        // A blue flash runs up to the Moon. Gold is where light would
+        // have reached at the guessed time, including late predictions.
+        // v.y uses CSS pixels. Match it along the ray even when the
+        // adaptive renderer changes resolution or the phone rotates.
+        float px = max(length(vec2(dFdx(v.x), dFdy(v.x))) * ratio, .0001);
+        float ahead = (v.x - pulse) / px;
+        float start = smoothstep(-1., 0., (v.x - origin) / px);
+        float beam = start * (1. - smoothstep(0., 1., (v.x - arrival) / px));
+        float past = 1. - smoothstep(-1., 1., ahead);
+        float trail = exp(min(0., ahead) * .05) * past * beam;
+        a *= beam * (.41 + .38 * past);
+        a += .4 * trail * exp(-offset * .5);
+        float flash = length(vec2(ahead, v.y));
+        float ring = smoothstep(1.5, 2.5, flash) * (1. - smoothstep(2.5, 4., flash));
+        float glow = (ring + exp(-flash * .24)) * step(.0001, pulse);
+        c = mix(c, vec3(1.), min(1., glow));
+        a += glow;
+        float miss = (v.x - estimate) / px;
+        float over = start * step(arrival, v.x) * step(v.x, estimate);
+        float dash = smoothstep(-.25, .25, sin(miss * .65));
+        float extra = over * dash * (1. - smoothstep(.1, 1.3, offset));
+        a += .75 * extra;
+        c = mix(c, vec3(1., .48, .08), extra);
+        float marker = length(vec2(miss, v.y));
+        float gold = (1. - smoothstep(1., 2., abs(marker - 7.))) + .65 * exp(-marker * .3);
+        gold += (1. - smoothstep(.4, 1.5, abs(miss))) * smoothstep(5., 7., offset);
+        c = mix(c, vec3(1., .48, .08), min(1., gold * 1.5));
+        a = min(1., a + gold);
+      #endif
       gl_FragColor = vec4(c, a * opacity);
       #include <colorspace_fragment>
     }`,
   })
   const mesh = new T.Mesh(geometry, material)
   mesh.frustumCulled = false
-  mesh.renderOrder = kind === 'light' ? 3 : loop ? 0 : 1
+  mesh.renderOrder = kind === 'measure' ? 4 : kind === 'light' ? 3 : loop ? 0 : 1
   const commit = () => {
     for (let i = 0; i < n; i++) {
       const a = 3 * (i % count)

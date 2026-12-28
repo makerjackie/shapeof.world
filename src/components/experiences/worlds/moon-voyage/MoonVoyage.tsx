@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import { ArrowClockwise, ArrowCounterClockwise, CameraRotate, Crosshair, Eye, Moon, Parachute, Pause, Play, RocketLaunch, SpeakerHigh, SpeakerSlash, Stack, VideoCamera } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
@@ -22,6 +22,9 @@ import site from './art/site.bin?url'
 import { aboveMoon } from './arrival'
 import { westCrater } from './acts-moon'
 import { canTakeOver, readFlight, readRide, takeOver, writeFlight } from './crew'
+import { deploymentAt, firstSplit, ignition, release } from './ascent'
+import { atFrame, drop, FPS, frameAt, windowAt } from './inspection'
+import { comparison, thrustCue } from './replay'
 import { handover, hoverLeft, limits } from './lander'
 import { chapterAt, clockAt, flightAt, FUEL, HOME, massAt, pieceMass, rideSeconds, startOf, tanks, TOTAL } from './mission'
 import { VoyageSound } from './sound'
@@ -41,22 +44,26 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   const live = useRef<Live>(null as unknown as Live)
   if (!live.current) {
     const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'ride')
-    const ride = readRide(incoming)
+    const requested = readRide(incoming)
+    const detail = mode === 'ride' && !!windowAt(requested) && readBoolean(incoming, 'go', false) && readBoolean(incoming, 'detail', false)
+    const ride = detail ? atFrame(frameAt(requested)) : requested
     const hand = {
       yaw: readNumber(incoming, 'yaw', 0, { min: -180, max: 180 }),
       pitch: readNumber(incoming, 'pitch', 0, { min: -80, max: 80 }),
       zoom: readNumber(incoming, 'zoom', 1, { min: 0.6, max: 2.4 }),
     }
-    live.current = { mode, tower: mode === 'ride' && (ride > 0 || readBoolean(incoming, 'go', false)) && ride * rideSeconds < 24 && readBoolean(incoming, 'tower', false), slowMotion: readBoolean(incoming, 'slow', false), tracking: readBoolean(incoming, 'track', false), open: mode === 'ride' && !ride && !readBoolean(incoming, 'go', false), ride, strip: readNumber(incoming, 'strip', 0, { min: 0, max: 1 }), hand, playing: mode !== 'fly' && !quiet && !arrived, still: quiet, flight: mode === 'fly' ? readFlight(incoming) : null, flying: false, demo: false }
+    live.current = { mode, detail, aided: mode === 'fly' && readBoolean(incoming, 'aid', false), tower: mode === 'ride' && (ride > 0 || readBoolean(incoming, 'go', false)) && ride * rideSeconds < 24 && readBoolean(incoming, 'tower', false), slowMotion: readBoolean(incoming, 'slow', false), tracking: readBoolean(incoming, 'track', false), open: mode === 'ride' && !ride && !readBoolean(incoming, 'go', false), ride, strip: readNumber(incoming, 'strip', 0, { min: 0, max: 1 }), hand, playing: mode !== 'fly' && !quiet && !arrived, still: quiet, flight: mode === 'fly' ? readFlight(incoming) : null, flying: false, demo: false }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current }))
   const sound = useRef<VoyageSound | null>(null)
   const change = useCallback((patch: Partial<Live>) => {
     if (patch.playing === false || patch.flying === false || 'ride' in patch || 'strip' in patch || 'mode' in patch || 'flight' in patch) sound.current?.pause()
+    if (patch.mode) live.current.detail = false
     if (patch.mode || patch.ride !== undefined && chapterAt(patch.ride).chapter.id !== 'pad') {
       if (live.current.tower && !patch.hand) live.current.hand = still()
       live.current.tower = false
     }
+    if ('flight' in patch) told.current = 1
     Object.assign(live.current, patch)
     show({ ...live.current })
   }, [])
@@ -66,8 +73,9 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   useShareableState({ state: {
     mode: ui.mode, v: 3,
     ...(ui.mode === 'apart' ? { strip: round(ui.strip) } : {
-      ...(ui.tower && { tower: true }), ...(ui.tracking && { track: true }), ...(ui.slowMotion && { slow: true }),
-      ...(!ui.open && { at: round(ui.ride * rideSeconds), go: true }),
+      ...(ui.detail && { detail: true }), ...(ui.tower && { tower: true }), ...(ui.mode === 'ride' && ui.tracking && { track: true }), ...(ui.mode === 'ride' && ui.slowMotion && { slow: true }),
+      ...(ui.mode === 'fly' && ui.aided && { aid: true }),
+      ...(!ui.open && { at: round(ui.ride * rideSeconds, ui.detail ? 100000 : 1000), go: true }),
       ...(ui.mode === 'fly' && ui.flight && writeFlight(ui.flight)),
     }),
     ...((yaw !== 0 || pitch !== 0 || zoom !== 1) && { yaw: round(yaw), pitch: round(pitch), zoom: round(zoom) }),
@@ -120,14 +128,22 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     if (l.playing) {
       if (l.mode === 'ride' && !l.open) {
         const step = l.slowMotion ? delta * 0.25 : s?.spokenStep(delta) ?? delta
-        l.ride = Math.min(1, l.ride + step / rideSeconds)
-        if (l.ride >= 1) l.playing = false
+        const range = l.detail && windowAt(l.ride)
+        const end = range ? atFrame(range.last) : 1
+        l.ride = Math.min(end, l.ride + step / rideSeconds)
+        if (l.ride >= end) l.playing = false
         if (l.tower && chapterAt(l.ride).chapter.id !== 'pad') {
           l.tower = false
           l.hand = still()
         }
       }
       if (l.mode === 'apart') { l.strip = Math.min(1, l.strip + delta / partSeconds); if (l.strip >= 1) l.playing = false }
+    }
+    // A guide jump can enter the historical shot before the height map
+    // arrives. Compute the true takeover height on the first ready tick.
+    if (l.mode === 'fly' && t && !l.flight) {
+      l.flight = takeOver(l.ride, t.site.ground)
+      told.current = 1
     }
     if (l.mode === 'fly' && t && l.flight) {
       const h = hands.current, k = h.keys, on = (...names: string[]) => names.some(n => k.has(n)) ? 1 : 0, right = h.right + on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), ahead = h.ahead + on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS'), burn = h.burn || !!on('Space', 'ShiftLeft', 'ShiftRight')
@@ -136,11 +152,12 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
         l.demo = false
         show({ ...l })
       }
-      if (!l.demo) t.steer(right, ahead, burn)
-      reply.current = l.flight.state === 'flying' ? -1 : reply.current < 0 ? 0 : reply.current + (s?.spokenStep(delta) ?? delta)
+      t.steer(right, ahead, burn)
+      if (l.flight.state !== 'flying' && reply.current < 0) releaseControls()
+      if (l.flying) reply.current = l.flight.state === 'flying' ? -1 : reply.current < 0 ? 0 : reply.current + (s?.spokenStep(delta) ?? delta)
       const steer = Math.abs(right) > 0.25 ? Math.sign(right) : Math.abs(ahead) > 0.25 ? Math.sign(ahead) * 0.5 : 0
-      const paused = !l.flying && l.flight.time > 0
-      s?.update(paused ? null : pilotMix(l.flight, l.flying, reply.current, l.demo ? t.site.pilot.burn : burn, steer))
+      const paused = !l.flying
+      s?.update(paused ? null : pilotMix(l.flight, l.flying, reply.current, l.demo || l.aided ? t.site.pilot.burn : burn, steer, l.demo))
     } else if (l.open) {
       s?.update({ scene: 'open', time: 0, cabin: 0.17, ascent: 0, engine: 0, rpm: 1 })
     } else if (!l.playing || l.mode === 'fly') {
@@ -148,14 +165,20 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     } else {
       s?.update(l.mode === 'apart' ? partsMix(l.strip, STOPS) : rideMix(l.ride, l.slowMotion, l.tracking))
     }
+    const parked = l.mode === 'fly' && (!l.flying || reply.current > 10)
+    if (told.current < 0) {
+      if (parked) return
+      told.current = 0
+    }
     told.current += delta
-    if (told.current > 0.1) { told.current = 0; show(old => l.mode !== 'fly' && old.ride === l.ride && old.strip === l.strip && old.playing === l.playing ? old : { ...l }) }
+    if (told.current > (l.detail ? 1 / FPS : .1)) { told.current = parked ? -1 : 0; show(old => l.mode !== 'fly' && old.ride === l.ride && old.strip === l.strip && old.playing === l.playing ? old : { ...l }) }
   }, [])
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, { eagle, site, near, plain }, live.current) } catch (e) { console.error(e); setBroken(true); return }
     t.onViewChange = () => change({ hand: { ...live.current.hand } })
     t.onBuffer = state => {
+      told.current = 1
       setBuffer(state)
       if (state !== 'ready') sound.current?.pause()
     }
@@ -166,7 +189,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     if (ui.mode !== 'fly') return
     const held = hands.current.keys, ours = (e: KeyboardEvent) => /^(Arrow(Up|Down|Left|Right)|Key[WASD]|Space|Shift(Left|Right))$/.test(e.code) && !e.metaKey && !e.ctrlKey && !e.altKey
     const down = (e: KeyboardEvent) => {
-      if (!ours(e) || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
+      if (!ours(e) || e.repeat || live.current.flight?.state !== 'flying' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
       if (e.target instanceof Element && e.target.closest('a,input,textarea,select,dialog,[contenteditable],[role=dialog],[role=menu]')) return
       // Space after selecting the pilot tab should fire the engine. Keep it
       // available for controls like mute and retry when those have focus.
@@ -179,9 +202,8 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     }
     const up = (e: KeyboardEvent) => { held.delete(e.code) }
     const drop = () => {
-      held.clear()
-      hands.current.burn = false
-      hands.current.right = hands.current.ahead = 0
+      releaseControls()
+      if (live.current.flying && live.current.flight?.state === 'flying') change({ flying: false })
     }
     window.addEventListener('keydown', down, true)
     window.addEventListener('keyup', up)
@@ -192,9 +214,9 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', drop)
       document.removeEventListener('visibilitychange', drop)
-      drop()
+      releaseControls()
     }
-  }, [ui.mode])
+  }, [ui.mode, change])
 
   // Arrow keys on the range input already offer fine control. Off the controls,
   // use left/right to inspect one second at a time, or one frame with Shift.
@@ -206,9 +228,13 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       const l = live.current
       if (e.code === 'Space') {
         e.preventDefault()
-        if (!e.repeat) change(l.ride >= 1 ? { ride: 0, playing: true } : { playing: !l.playing })
+        if (!e.repeat) playRide()
       } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         e.preventDefault()
+        if (l.detail) {
+          change({ playing: false, ride: atFrame(frameAt(l.ride, e.code === 'ArrowRight' ? 1 : -1)) })
+          return
+        }
         const seconds = (e.code === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 / 30 : 1)
         change({ playing: false, ride: Math.min(1, Math.max(0, l.ride + seconds / rideSeconds)) })
       }
@@ -217,10 +243,40 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     return () => window.removeEventListener('keydown', key, true)
   }, [ui.mode, ui.open, change])
 
+  const resetStick = useRef<(() => void) | null>(null)
+  const engineTouch = useRef<{ node: HTMLButtonElement; id: number } | null>(null)
   function releaseControls() {
+    const t = theatre.current
+    t?.releaseView()
+    // A hidden document may not get another animation frame for a while.
+    if (t && live.current.mode === 'fly') t.steer(0, 0, false)
+    resetStick.current?.()
+    const active = engineTouch.current
+    engineTouch.current = null
+    if (active?.node.hasPointerCapture(active.id)) active.node.releasePointerCapture(active.id)
     hands.current.keys.clear()
     hands.current.burn = false
     hands.current.right = hands.current.ahead = 0
+  }
+
+  function releaseEngine(e: PointerEvent<HTMLButtonElement>) {
+    if (engineTouch.current?.id !== e.pointerId) return
+    engineTouch.current = null
+    hands.current.burn = false
+  }
+
+  function playRide() {
+    const l = live.current
+    const range = l.detail && windowAt(l.ride)
+    if (range && l.playing) change({ ride: atFrame(frameAt(l.ride)), playing: false })
+    else if (range && l.ride >= atFrame(range.last)) change({ ride: atFrame(range.first), playing: true })
+    else change(l.ride >= 1 ? { ride: 0, playing: true } : { playing: !l.playing })
+  }
+
+  function inspect() {
+    const l = live.current
+    change({ detail: !l.detail, playing: false, ride: atFrame(frameAt(l.ride)), slowMotion: !l.detail, hand: still() })
+    host.current?.focus({ preventScroll: true })
   }
 
   function enterRide(ride: number, open = false) {
@@ -232,14 +288,33 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   function enterPilot() {
     const l = live.current, fromShot = l.mode !== 'apart' && canTakeOver(l.ride)
     const t = theatre.current
+    const pending = fromShot && t && !t.site.ready
     releaseControls()
     reply.current = -1
+    sound.current?.pilotSession(false)
     change({
-      mode: 'fly', open: false, playing: false, flying: false, demo: false,
-      flight: fromShot && t ? takeOver(l.ride, t.site.ground) : handover(),
+      mode: 'fly', open: false, playing: false, flying: false, demo: false, aided: false,
+      flight: pending ? null : fromShot && t ? takeOver(l.ride, t.site.ground) : handover(),
       ...(!fromShot && { ride: 0, tracking: false, slowMotion: false, hand: still() }),
     })
     // Space must fire the engine immediately after tab or keyboard navigation.
+    host.current?.focus({ preventScroll: true })
+  }
+
+  function refly(last: boolean) {
+    releaseControls()
+    sound.current?.pilotSession(true)
+    const point = theatre.current?.site.retry(last)
+    if (!point) { enterPilot(); return }
+    reply.current = -1
+    change({ flight: point.flight, flying: false, demo: false, aided: point.aided })
+    host.current?.focus({ preventScroll: true })
+  }
+
+  function toggleAid() {
+    const l = live.current
+    if (l.flight?.state !== 'flying') return
+    change({ aided: !(l.aided || l.demo), flying: true, demo: false })
     host.current?.focus({ preventScroll: true })
   }
 
@@ -269,13 +344,14 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   const watched = (section: Section): Step<Section>[] => watch.filter(p => p.chapter === section).map(p => ({
     id: p.id, chapter: section, title: tx(p.title), enter: () => enterRide(p.seek), seconds: p.seconds * (ui.slowMotion ? 4 : 1),
   }))
-  const tried = ui.flying || !!ui.flight?.time
+  const tried = ui.flying || !!ui.flight && (ui.flight.time > 0 || ui.flight.state !== 'flying')
   const steps: Step<Section>[] = [
     { id: 'open', chapter: 'launch', title: tx('去月球，一路扔'), enter: () => enterRide(0, true) },
     ...watched('launch'), ...watched('moon'),
     {
       id: 'pilot', chapter: 'pilot', title: tx('亲手落'), enter: enterPilot, seconds: tried ? 16 : 5,
       show: () => {
+        releaseControls()
         change({ demo: true, flying: true })
         // Keep Space on the engine. The Next button would otherwise advance
         // to lunar liftoff as soon as the visitor tries to take over.
@@ -293,7 +369,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="moon-voyage" label={tx('去月球，一路扔')} controls={controls} shade={chapter?.chapter.id === 'pad' ? 'ends' : 'side'}>
-      <div ref={host} tabIndex={-1} className="mv-stage" data-mode={ui.mode} data-scene={ui.mode === 'ride' ? (chapter?.chapter.id ?? 'open') : ui.mode}><canvas ref={canvas} aria-hidden="true" /></div>
+      <div ref={host} tabIndex={-1} className="mv-stage" data-mode={ui.mode} data-detail={ui.detail || undefined} data-scene={ui.mode === 'ride' ? (chapter?.chapter.id ?? 'open') : ui.mode}><canvas ref={canvas} aria-hidden="true" /></div>
       {!broken && buffer !== 'ready' && <p className="mv-wait" role="status">
         {tx(buffer === 'slow' ? '还在载入，网络恢复后会自动继续。' : '正在载入三维场景…')}
       </p>}
@@ -305,9 +381,9 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       {ui.mode !== 'fly' && <Hint>{tx('拖动旋转 · 滚轮或双指缩放')}</Hint>}
       <Tools>
         {ui.mode === 'fly' && <>
-          {ui.flight?.state === 'flying' && tried && <Tool
+          {ui.flight?.state === 'flying' && <Tool
             icon={ui.flying ? Pause : Play}
-            label={tx(ui.flying ? '暂停' : '继续驾驶')}
+            label={tx(ui.flying ? '暂停' : tried ? '继续驾驶' : '松手下落')}
             onClick={() => {
               releaseControls()
               change({ flying: !live.current.flying })
@@ -322,7 +398,8 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
             <span>{tx(ui.slowMotion ? '恢复原速' : '慢放')}</span>
           </Action>
         )}
-        {ui.mode === 'ride' && (
+        {chapter?.chapter.id === 'pad' && <Tool icon={VideoCamera} label={tx(ui.tower ? '切回主镜头' : '塔顶视角')} pressed={ui.tower} onClick={towerCamera} />}
+        {ui.mode === 'ride' && !ui.detail && (
           <Action icon={CameraRotate} onClick={switchCamera}>
             {tx(ui.open ? (ui.tracking ? '看全景' : '看发动机') : (ui.tracking ? '自动运镜' : '跟拍视角'))}
           </Action>
@@ -337,23 +414,46 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
 
   function opening() {
     return (
-      <WorldTitle opening kicker={tx('阿波罗 11 号 · 1969 年 7 月')} title={tx('去月球，一路扔')} text={tx('起飞时将近三千吨，最后落回海里的，只有一个不到五吨的小锥子。坐上去，跟着走一趟。')} />
+      <WorldTitle opening kicker={tx('阿波罗 11 号 · 1969 年 7 月')} title={tx('去月球，一路扔')} text={tx('看三千吨火箭一路减重，或接手最后一段，把鹰号稳稳落在平地上。')}>
+        <Action outline icon={Crosshair} onClick={enterPilot}>{tx('挑战着陆')}</Action>
+      </WorldTitle>
     )
   }
 
   function rideView() {
+    const range = ui.detail && windowAt(ui.ride)
     const { chapter, seconds } = chapterAt(ui.ride), get = clockAt(ui.ride), own = rideWords[chapter.id], words = [...own.lines].reverse().find(l => seconds >= l.from)!, said = calls[chapter.id]?.find(c => seconds >= c.from && seconds < c.to), over = ui.ride >= 0.999
     return (
       <>
-        <WorldTitle key={here} title={tx(words.title)} text={tx(words.text)}>
+        <WorldTitle key={here} title={tx(words.title)} text={range ? undefined : tx(words.text)}>
           <Facts items={rideFacts(chapter.id, get)} />
-          {chapter.id === 'pad' && <Action outline icon={VideoCamera} onClick={towerCamera}>{tx(ui.tower ? '切回主镜头' : '塔顶视角')}</Action>}
+          {windowAt(ui.ride) && <Action outline icon={VideoCamera} onClick={inspect}>
+            {tx(ui.detail ? '回到全程' : chapter.id === 'pad' ? '逐帧看点火' : '逐帧看分离')}
+          </Action>}
           {chapter.id === 'land' && canTakeOver(ui.ride)
             ? <Action outline icon={Crosshair} onClick={enterPilot}>{tx('从这里接管')}</Action>
             : over && <Action outline icon={Crosshair} onClick={enterPilot}>{tx('换你来落')}</Action>}
         </WorldTitle>
-        <Said call={said} />
-        <Transport label={tx('走到哪里了')} value={ui.ride * rideSeconds} max={rideSeconds} step={0.05} onChange={time => change({ ride: time / rideSeconds, playing: false })} playing={ui.playing} onPlay={() => change(live.current.ride >= 0.999 ? { ride: 0, playing: true } : { playing: !live.current.playing })} playLabel={playLabel} readout={(ui.slowMotion ? '¼×  ' : '') + clock(get)} />
+        {range ? <>
+          <Card kicker={tx(chapter.id === 'pad' ? '发射台 · 30 帧/秒' : '级间接缝 · 30 帧/秒')}
+            title={chapter.id === 'pad'
+              ? tx(get < ignition - 1e-6 ? '等待点火' : get < release - 1e-6 ? '固定臂仍在承重' : '固定臂已松开')
+              : tx(get < firstSplit ? '第一级仍相连' : '第一级飞向大西洋')}>
+            {chapter.id === 'pad'
+              ? <p>{tx('中央点火 −6.40 s，松臂 +0.30 s。拖动比对喷口和塔架。')}</p>
+              : <p>{tx('分离减重约')} {count(drop)} t · {tx('间距示意')} {count(deploymentAt(get).first, 2)} m</p>}
+            <div className="mv-frames">
+              {([-1, 1] as const).map(dir => <Action key={dir} outline onClick={() => change({ playing: false, ride: atFrame(frameAt(live.current.ride, dir)) })}>{tx(dir < 0 ? '上一帧' : '下一帧')}</Action>)}
+              <Action outline onClick={switchCamera}>{tx(ui.tracking ? '看特写' : '看全景')}</Action>
+            </div>
+          </Card>
+          <Transport label={tx('逐帧核对')} value={frameAt(ui.ride)} min={range.first} max={range.last} step={1}
+            onChange={frame => change({ ride: atFrame(frame), playing: false })} playing={ui.playing} onPlay={playRide} playLabel={playLabel}
+            readout={(ui.slowMotion ? '¼×  ' : '') + (get < 0 ? '−' : '+') + count(Math.abs(get), 2) + ' s'} />
+        </> : <>
+          <Said call={said} />
+          <Transport label={tx('走到哪里了')} value={ui.ride * rideSeconds} max={rideSeconds} step={0.05} onChange={time => change({ ride: time / rideSeconds, playing: false })} playing={ui.playing} onPlay={playRide} playLabel={playLabel} readout={(ui.slowMotion ? '¼×  ' : '') + clock(get)} />
+        </>}
       </>
     )
   }
@@ -371,28 +471,57 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
 
   function flyView() {
     const f = ui.flight, end = f && f.state !== 'flying' ? f : null
+    const log = theatre.current?.site.flight === f ? theatre.current?.site.log : undefined
+    const old = log?.prior
     if (end) {
       const good = end.state === 'down', away = Math.round(Math.hypot(end.x, end.z)), left = Math.round(hoverLeft(end)), words = good ? null : crashWords[end.why ?? 'fast'], said = good ? calls.land!.find(c => reply.current - 0.5 + contactLine >= c.from && reply.current - 0.5 + contactLine < c.to && c.from < 54) : undefined
+      const delta = old && comparison(end, old)
+      const signed = (v: number, digits = 1) => Math.abs(v) < .5 * 10 ** -digits ? count(0, digits) : (v > 0 ? '+' : '') + count(v, digits)
+      const same = delta && delta.down === 0 && delta.side === 0 && delta.fuel === 0 && delta.offset === 0
+      const factor = end.why === 'fast' ? tx('下落超过 3 米/秒，要更早加推力。')
+        : end.why === 'side' ? tx('横漂超过 1.2 米/秒，试着更早松杆。')
+        : words ? tx(words.text) : tx('落在平地上，两项速度都在限值内。')
       return (
         <>
-          <WorldTitle title={tx(good ? '落稳了' : words!.title)} text={good ? tx(left < 45 ? '比阿姆斯特朗还惊险。他落地时，燃料还够飞四十五秒。' : '阿姆斯特朗落地时，燃料只够再飞四十五秒。他在找没有石头的地方，多飞了好一阵。') : tx(words!.text)}>
-            <Facts items={[[tx('落地速度'), count(end.hit.down, 1), tx('米/秒'), end.hit.down > limits.down ? 'bad' : 'good'], [tx('横着滑'), count(end.hit.side, 1), tx('米/秒'), end.hit.side > limits.side ? 'bad' : 'good'], [tx('燃料还能飞'), left, tx('秒')], [tx('离他们当年'), count(away), tx('米')]]} />
-            <Action outline icon={ArrowCounterClockwise} onClick={enterPilot}>{tx('再来一次')}</Action>
+          <WorldTitle className="mv-result" kicker={tx(ui.demo ? '示范着陆' : ui.aided ? '辅助着陆' : '触地记录')} title={tx(good ? '落稳了' : words!.title)} text={factor}>
+            <Facts items={[[tx('落地速度'), count(end.hit.down, 2), tx('米/秒'), end.hit.down > limits.down ? 'bad' : 'good'], [tx('横着滑'), count(end.hit.side, 2), tx('米/秒'), end.hit.side > limits.side ? 'bad' : 'good'], [tx('燃料还能飞'), left, tx('秒')], [tx('离他们当年'), count(away), tx('米')]]} />
+            {log && <div className="mv-compare" role="status">
+              <b>{tx('蓝线 · 本次')}</b>
+              {delta && <><em>{tx('橙线 · 上次')}</em>
+                {same ? <span>{tx('落点相同，速度与燃料也相同。')}</span> : <>
+                <span>{tx('落点相距')} {count(delta.offset, 1)} m · {tx('余量差')} {signed(delta.fuel)} kg</span>
+                <span>{tx('下降速度差')} {signed(delta.down, 2)} · {tx('横漂差')} {signed(delta.side, 2)} m/s</span>
+                </>}
+              </>}
+            </div>}
+            <div className="mv-retry">
+              {log?.checkpoint && <Action outline icon={ArrowCounterClockwise} onClick={() => refly(true)}>{tx('再飞最后一段')} · {count(end.time - log.checkpoint.flight.time, 1)} s</Action>}
+              <Action outline onClick={() => refly(false)}>{tx('从接管点重飞')}</Action>
+            </div>
           </WorldTitle>
           <Said call={said} />
         </>
       )
     }
     const high = f ? Math.max(0, f.y - (theatre.current?.site.ground(f.x, f.z) ?? 0)) : 165, down = f ? -f.vy : 4.6, side = f ? Math.hypot(f.vx, f.vz) : 20, left = f ? hoverLeft(f) : 179, close = high < 25, bad = theatre.current?.ready ? theatre.current.site.bad : null
-    const now = !ui.flying ? tried ? '已暂停' : '轮到你了' : ui.demo ? '自动着陆 · 3×' : down > 3 && down * down > high * 1.9 ? '掉得太快，按住推力' : f && f.x > westCrater.x - westCrater.r ? '前面是个大坑，飞过去' : bad === 'rocks' ? '底下有石头' : bad === 'slope' ? '底下太斜' : high > 45 ? '找块平地' : high > 10 ? '底下是平的，落吧' : '轻轻放下去'
+    const cue = !ui.aided && f && f.fuel > 0 && thrustCue(down, high, !!theatre.current?.site.input.burn)
+    const now = !ui.flying ? old ? '沿橙线换个落点' : tried ? '已暂停' : '轮到你了' : ui.demo ? '自动着陆 · 3×'
+      : cue === 'hold' ? '减到 0.5 米/秒就松手' : cue === 'release' ? '松开推力'
+      : cue === 'brake' ? '掉得太快，按住推力' : f && f.x > westCrater.x - westCrater.r && f.x < westCrater.x + westCrater.r && Math.abs(f.z - westCrater.z) < westCrater.r ? '前面是个大坑，飞过去' : bad === 'rocks' ? '底下有石头' : bad === 'slope' ? '底下太斜' : high > 45 ? '找块平地' : high > 10 ? '底下是平的，落吧' : '轻轻放下去'
     return (
       <>
-        <WorldTitle title={tx(now)} text={ui.demo ? tx('推一下摇杆或按住推力，就能接手。') : !tried ? tx('按住推力减慢下落，用摇杆挪地方。绿圈里是平地，红圈里有石头或斜坡。') : undefined}>
+        <WorldTitle title={tx(now)} text={ui.demo ? tx('推一下摇杆或按住推力，就能接手。') : !ui.flying ? tx('按推力减速，摇杆换落点。教学辅助会减速避障，松杆会自动消除横漂。') : undefined}>
           <Facts items={[[tx('离月面'), count(high), tx('米')], [tx('往下'), count(down, 1), tx('米/秒'), close && down > limits.down ? 'bad' : undefined], [tx('横着飞'), count(side, 1), tx('米/秒'), close && side > limits.side ? 'bad' : undefined], [tx('燃料还能飞'), Math.round(left), tx('秒'), left < 30 ? 'bad' : undefined]]} />
+          <Action outline onClick={toggleAid}>{tx(ui.aided || ui.demo ? '关闭辅助' : '开启稳降辅助')}</Action>
         </WorldTitle>
-        <Stick label={tx('摇杆：推向哪边，就往哪边飞')} onMove={(right, ahead) => { hands.current.right = right; hands.current.ahead = ahead }} />
+        <Stick reset={resetStick} label={tx('摇杆：推向哪边，就往哪边飞')} onMove={(right, ahead) => { hands.current.right = right; hands.current.ahead = ahead }} />
         <button type="button" className="mv-burn wk-glass" data-experience-overlay="true" data-on={(f?.thrust ?? 0) > 0.3 || undefined} aria-label={tx('推力')} onContextMenu={e => e.preventDefault()}
-          onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); hands.current.burn = true }} onPointerUp={() => { hands.current.burn = false }} onPointerCancel={() => { hands.current.burn = false }} onLostPointerCapture={() => { hands.current.burn = false }}><RocketLaunch aria-hidden="true" weight="fill" /><span>{tx('推力')}</span></button>
+          onPointerDown={e => {
+            if (engineTouch.current) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            engineTouch.current = { id: e.pointerId, node: e.currentTarget }
+            hands.current.burn = true
+          }} onPointerUp={releaseEngine} onPointerCancel={releaseEngine} onLostPointerCapture={releaseEngine}><RocketLaunch aria-hidden="true" weight="fill" /><span>{tx('推力')}</span></button>
         <p className="mv-keys" data-experience-overlay="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {tx('挪地方')}<i /><kbd>{tx('空格')}</kbd> {tx('推力')}</p>
       </>
     )
@@ -424,10 +553,20 @@ function Weights({ at, names }: { at: PieceId | null; names: string[] }) {
 }
 
 /** A stick for a thumb or a mouse. */
-function Stick({ label, onMove }: { label: string; onMove: (right: number, ahead: number) => void }) {
-  const base = useRef<HTMLDivElement>(null), knob = useRef<HTMLElement>(null), held = useRef(false)
-  const move = (e: PointerEvent) => { if (!held.current || !base.current) return; const b = base.current.getBoundingClientRect(), r = b.width / 2, x = (e.clientX - b.left - r) / (r * 0.72), y = (e.clientY - b.top - r) / (r * 0.72), l = Math.max(1, Math.hypot(x, y)); knob.current!.style.transform = `translate(${(x / l) * r * 0.6}px, ${(y / l) * r * 0.6}px)`; onMove(x / l, -y / l) }
-  const free = () => { held.current = false; if (knob.current) knob.current.style.transform = ''; onMove(0, 0) }
-  useEffect(() => () => onMove(0, 0), []) // eslint-disable-line react-hooks/exhaustive-deps
-  return <div ref={base} className="mv-stick wk-glass" role="application" aria-label={label} data-experience-overlay="true" onContextMenu={e => e.preventDefault()} onPointerDown={e => { held.current = true; e.currentTarget.setPointerCapture(e.pointerId); move(e) }} onPointerMove={move} onPointerUp={free} onPointerCancel={free} onLostPointerCapture={free}><b ref={knob} /></div>
+function Stick({ reset, label, onMove }: { reset: { current: (() => void) | null }; label: string; onMove: (right: number, ahead: number) => void }) {
+  const base = useRef<HTMLDivElement>(null), knob = useRef<HTMLElement>(null), held = useRef<number | null>(null)
+  const move = (e: PointerEvent) => { if (e.pointerId !== held.current || !base.current) return; const b = base.current.getBoundingClientRect(), r = b.width / 2, x = (e.clientX - b.left - r) / (r * 0.72), y = (e.clientY - b.top - r) / (r * 0.72), l = Math.max(1, Math.hypot(x, y)); knob.current!.style.transform = `translate(${(x / l) * r * 0.6}px, ${(y / l) * r * 0.6}px)`; onMove(x / l, -y / l) }
+  function free(e?: PointerEvent) {
+    const id = held.current
+    if (id === null || e && e.pointerId !== id) return
+    held.current = null
+    if (base.current?.hasPointerCapture(id)) base.current.releasePointerCapture(id)
+    if (knob.current) knob.current.style.transform = ''
+    onMove(0, 0)
+  }
+  useEffect(() => {
+    reset.current = free
+    return () => { free(); reset.current = null }
+  }, [reset]) // The callback only writes through the stable hands ref.
+  return <div ref={base} className="mv-stick wk-glass" role="application" aria-label={label} data-experience-overlay="true" onContextMenu={e => e.preventDefault()} onPointerDown={e => { if (held.current !== null) return; held.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); move(e) }} onPointerMove={move} onPointerUp={free} onPointerCancel={free} onLostPointerCapture={free}><b ref={knob} /></div>
 }

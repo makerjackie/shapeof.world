@@ -261,3 +261,20 @@
 }
 .wk:has(.ss-flight-chart[data-following]) .ss-names { display: none; }
 @keyframes ss-chart-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.92) } }
+
+/* The result occupies the same slot as the prompt. Keep both centres still
+   while sending light, changing scale and comparing millisecond readings. */
+.ss-signal { display: flex; align-items: center; min-height: 64px; font-size: 14px; line-height: 1.55; color: #e5ebf1; }
+.ss-signal .wk-card { position: static; width: fit-content; max-height: none; padding: 5px 13px; border-radius: 12px; transform: none; font-variant-numeric: tabular-nums; }
+.ss-signal .wk-card-head { display: none; }
+.ss-signal .wk-card h3 { margin: 0; font-size: 16px; color: #88e6ff; }
+.ss-signal .wk-card-body { color: var(--wk-accent); font-size: 13px; line-height: 1.5; }
+.ss-scene[data-step='signal'] ~ .wk-transport > p { display: block; }
+.ss-scene[data-step='signal'] ~ .ss-names .ss-name[data-aim] { color: #91e8ff; }
+.ss-scene[data-step='signal'] ~ .ss-names .ss-name[data-aim][data-dot]::before { box-shadow: 0 0 0 4px #76dfff15, 0 0 9px #80dfff66; }
+.ss-scene[data-step='signal'] ~ .ss-names .wk-pin { left: -22px; top: -22px; width: 44px; height: 44px; }
+.ss-scene[data-step='signal'] canvas { cursor: crosshair; touch-action: none; }
+@container (max-height: 510px) and (orientation: landscape) {
+  .ss-signal { min-height: 55px; font-size: 13px; }
+  .ss-signal .wk-card { padding-block: 3px; }
+}

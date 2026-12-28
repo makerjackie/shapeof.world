@@ -13,8 +13,9 @@ import { useFrameRoom } from './frame'
 import { gestures, makeDrag } from './gestures'
 import { Globe } from './globe'
 import { labelBodies, type Names } from './labels'
-import { arrange, HALF, keyOf, lookFrom, makeSlots, sizeOf, type Live, type View } from './layout'
+import { aimAtPair, arrange, HALF, keyOf, lookFrom, makeSlots, sizeOf, type Live, type View } from './layout'
 import type { Watch } from './model'
+import { MARKER_SCALE } from './signal'
 import { makePaths } from './paths'
 import { Render } from './Render'
 import { hasMoons, moonPoint, occultation, revolution } from './satellites'
@@ -24,12 +25,12 @@ import { film } from '~/components/experiences/world-kit/film'
 
 type Props = {
   view: View; live: RefObject<Live>; flight: RefObject<Flight>; names: RefObject<Names>; reset: number; still: boolean; blocked: boolean; watch: Watch | null; reviewAt?: number
-  onInteract: () => void; onTick: (dt: number) => void; onPick: (id: BodyId) => void; onDistance: (id: BodyId, units: number) => void; pickable: (id: BodyId) => boolean
+  onEstimate?: (seconds: number) => void; onInteract: () => void; onTick: (dt: number) => void; onPick: (id: BodyId) => void; onDistance: (id: BodyId, units: number) => void; pickable: (id: BodyId) => boolean
 }
 const FAR = 3200
 const q = new T.Quaternion(), inverse = new T.Quaternion(), look = new T.Quaternion(), eye = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), forward = new T.Vector3()
 
-function Director({ view, live, flight, names, reset, still, blocked, watch, reviewAt, onTick, onPick, onDistance, pickable, onInteract }: Props) {
+function Director({ view, onEstimate, live, flight, names, reset, still, blocked, watch, reviewAt, onTick, onPick, onDistance, pickable, onInteract }: Props) {
   const { gl, camera: anyCamera, size, scene } = useThree(), camera = anyCamera as T.PerspectiveCamera
   const frame = useFrameRoom(gl.domElement, size.width, size.height, keyOf(view))
   const pictures = useMemo(() => new Pictures(gl), [gl])
@@ -37,9 +38,10 @@ function Director({ view, live, flight, names, reset, still, blocked, watch, rev
   const world = useMemo(makeSlots, []), now = useMemo(makeSlots, []), before = useMemo(makeSlots, [])
   const sky = useRef<T.Group>(null), link = useRef<T.Mesh>(null)
   const drag = useRef(makeDrag())
+  const scale = useRef(1), measuring = view.mode === 'real' && view.step === 'signal'
   const mix = useRef({ t: 1, key: keyOf(view), skyFrom: new T.Quaternion(), skyNow: new T.Quaternion(), room: { x: 0, y: 0 }, first: true })
   const spins = useMemo(() => Object.fromEntries(BODY_IDS.map(id => [id, { at: BODIES[id].face ?? 0, from: 0 }])) as Record<BodyId, { at: number; from: number }>, [])
-  const clock = useRef(0), props = useRef({ view, pickable, onPick, onInteract }); props.current = { view, pickable, onPick, onInteract }
+  const clock = useRef(0), props = useRef({ view, pickable, onPick, onInteract, onEstimate }); props.current = { view, pickable, onPick, onInteract, onEstimate }
 
   useEffect(() => () => { pictures.dispose(); Object.values(globes).forEach(g => g.dispose()) }, [pictures, globes])
   // Building every shader now, while the first pictures are still on their way, avoids a stutter at the first stop.
@@ -71,7 +73,8 @@ function Director({ view, live, flight, names, reset, still, blocked, watch, rev
     previousReset.current = reset; previousMore.current = more
   }, [view, reset, still, before, now, spins, live])
 
-  useEffect(() => gestures(gl.domElement, camera, now, drag.current, props, flight), [gl, camera, now, flight])
+  const gestureStep = keyOf(view)
+  useEffect(() => gestures(gl.domElement, camera, now, drag.current, props, flight), [gl, camera, now, flight, gestureStep, reset])
 
   const review = useMemo(() => reviewAt == null ? null : { ...live.current, at: reviewAt }, [reviewAt, live])
   useFrame((_, raw) => {
@@ -80,11 +83,21 @@ function Director({ view, live, flight, names, reset, still, blocked, watch, rev
     if (awake) { if (!still) clock.current += dt; onTick(dt) }
     const shown = review ?? live.current
     const space = frame.current, home = arrange(world, view, shown, space, size.height, flight.current)
+    if (measuring) {
+      // Resize only the two globes. The ruler, target, and camera never follow
+      // their radii, including during rapid reversals of the scale switch.
+      const goal = world.earth.r, step = MARKER_SCALE * dt / .32
+      scale.current = still || d.fresh ? goal : T.MathUtils.clamp(goal, scale.current - step, scale.current + step)
+      world.earth.r = scale.current
+      world.moon.r = scale.current * sizeOf('moon')
+    }
     // Turning stays smooth; a second look swings the camera round the same planet.
     const { limits } = home
     d.toYaw = Math.max(-limits.yaw, Math.min(limits.yaw, d.toYaw)); d.toZoom = Math.max(limits.zoom[0], Math.min(limits.zoom[1], d.toZoom))
     d.toPitch = Math.max(limits.pitch[0] - home.pitch, Math.min(limits.pitch[1] - home.pitch, d.toPitch))
     if (d.fresh) {
+      // Apply the clamped zoom from a shared view before projecting even the first frame.
+      d.zoom = d.toZoom
       d.baseNow = [home.yaw, home.pitch]; d.distance = home.away; d.fresh = false
       if (view.mode === 'real' && view.step === 'fly') {
         d.yaw = d.toYaw = flight.current.yaw; d.pitch = d.toPitch = flight.current.pitch
@@ -93,10 +106,11 @@ function Director({ view, live, flight, names, reset, still, blocked, watch, rev
     const soft = (rate: number) => still ? 1 : 1 - Math.exp(-dt * rate)
     d.yaw += (d.toYaw - d.yaw) * soft(9); d.pitch += (d.toPitch - d.pitch) * soft(9); d.zoom *= (d.toZoom / d.zoom) ** soft(8)
     d.baseNow[0] += (home.yaw - d.baseNow[0]) * soft(1.9); d.baseNow[1] += (home.pitch - d.baseNow[1]) * soft(1.9)
-    d.distance += (home.away - d.distance) * soft(4.3)
+    d.distance += (home.away - d.distance) * (measuring ? 1 : soft(4.3))
     const sway = still || view.mode !== 'family' ? 0 : Math.sin(clock.current * .11) * .035
     lookFrom(look, d.baseNow[0] + d.yaw + sway, d.baseNow[1] + d.pitch)
     if (view.mode === 'real' && view.step === 'fly') fly(dt, awake)
+    if (view.mode === 'visit' && view.orbit && view.body === 'earth') aimAtPair(home.target, world.moon.p, d.zoom)
     eye.set(0, 0, d.distance * d.zoom).applyQuaternion(look).add(home.target)
     camera.zoom = home.away ? 1 : 1 / d.zoom
     const pose = live.current.pose
@@ -105,7 +119,7 @@ function Director({ view, live, flight, names, reset, still, blocked, watch, rev
     inverse.copy(look).invert()
 
     // From the scene to the eye, blending from wherever the last mode left things.
-    x.t = Math.min(1, x.t + dt / 1.4)
+    x.t = Math.min(1, x.t + dt / (measuring ? .55 : 1.4))
     const t = x.t * x.t * (3 - 2 * x.t), blending = x.t < 1
     for (const id of BODY_IDS) {
       const s = world[id], n = now[id], f = before[id]
@@ -166,7 +180,7 @@ function Director({ view, live, flight, names, reset, still, blocked, watch, rev
 
     paths.group.quaternion.copy(inverse)
     paths.group.position.copy(eye).negate().applyQuaternion(inverse)
-    paths.update(view, shown, world, Math.max(0, t * 2 - 1), size.width, size.height)
+    paths.update(view, shown, world, Math.max(0, t * 2 - 1), size.width, size.height, gl.getPixelRatio())
     const near = view.mode === 'time' && watch && watch.centre === view.centre
       ? watch.current(shown.at).id : null
     if (link.current) {
@@ -181,7 +195,7 @@ function Director({ view, live, flight, names, reset, still, blocked, watch, rev
         link.current.scale.set(thin, long, thin)
       }
     }
-    const focus = view.mode === 'real' && view.step === 'fly' ? flight.current.target : near
+    const focus = measuring ? 'moon' : view.mode === 'real' && view.step === 'fly' ? flight.current.target : near
     labelBodies(names.current, now, view, space, camera, size.width, size.height, Math.max(0, t * 2 - 1), focus, onDistance)
   })
 

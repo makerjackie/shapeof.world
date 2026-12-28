@@ -13,7 +13,7 @@ export default {
   posterSource: '按广义相对论逐条光线计算的模拟画面',
   posterPosition: '64% 45%',
   question: '黑洞头顶那道光是什么？',
-  hook: '跟着飞船靠近黑洞。从舷窗看盘上的光，熄火绕行，再试一次更快的飞越。切到「光环」，让光走直线，看悬在头顶的弧光落回盘里。还可以把黑洞移出银河，或看一圈模糊的橙光渐渐变清楚。',
+  hook: '跟着飞船靠近黑洞。从舷窗看盘上的光，熄火绕行，再试一次更快的飞越。点一下头顶的弧光，把光拉直，看看它回到盘的哪一边。还可以把黑洞移出银河，或看一圈模糊的橙光渐渐变清楚。',
   payoff: '黑洞后方的盘原本和眼前的盘连在一起。光线受引力影响，分别从黑洞上方和下方绕到你眼前，让你同时看见盘的正反两面。飞船的去向也取决于速度和方向。它可以关掉引擎绕行，也可以在最近处拐个弯，重新飞向远方。',
   topicLabel: '引力',
   translations: {
@@ -23,7 +23,7 @@ export default {
       posterHook: 'The arch of light comes from the far side of a flat disc. Straighten the rays and watch it settle back into the disc.',
       posterSource: 'Simulated ray by ray with general relativity',
       question: 'What is the light standing over a black hole?',
-      hook: 'Look through the porthole as you approach a black hole. Cut the engines and coast in orbit, then try a faster flyby. In Ring, straighten the light rays and watch the arch slip back into the disc. Move the black hole away from the Milky Way, or bring a hazy orange ring into focus.',
+      hook: 'Look through the porthole as you approach a black hole. Cut the engines and coast in orbit, then try a faster flyby. Tap the arch, straighten the light and see which part of the disc it came from. Move the black hole away from the Milky Way, or bring a hazy orange ring into focus.',
       payoff: 'The disc continues behind the black hole. Gravity bends rays from the far side around the hole, some over the top and others beneath it. You can see both faces of the disc at once. Your speed and direction determine whether you can coast in orbit or round the hole and fly away.',
       topicLabel: 'Gravity',
     },
@@ -56,8 +56,8 @@ export default {
     {
       label: '模型做了哪些简化',
       labelEn: 'How the model simplifies the scene',
-      body: '我们假设黑洞不自转。自转会改变影子和盘的形状。为了让你能分清正反两面，盘的内侧画得像纸一样薄，外缘有起伏。真实黑洞周围的气体分布可能厚得多。',
-      bodyEn: 'We assume the black hole has no spin. Spin changes the shape of the shadow and the disc. To make the two faces easy to trace, the model uses a very thin inner disc with ripples at the outer edge. Real gas flows can be much thicker.',
+      body: '我们假设黑洞不自转。自转会改变影子和盘的形状。为了让你能分清正反两面，盘的内侧画得像纸一样薄，外缘有起伏。真实黑洞周围的气体分布可能厚得多。追光时标记固定在盘上的一个位置，气体会流过这里。角度表示光点和同一位置沿直线看去的方向相差多少。薄盘示意忽略了云层和更高阶的像。',
+      bodyEn: 'We assume the black hole has no spin. Spin changes the shape of the shadow and the disc. To make the two faces easy to trace, the model uses a very thin inner disc with ripples at the outer edge. Real gas flows can be much thicker. The marker follows one fixed place in the disc as gas flows past it. The angle compares the apparent direction with a straight line to that place. This thin-disc sketch omits clouds and higher-order images.',
     },
     {
       label: '飞船上的数字怎么来的',

@@ -29,6 +29,7 @@ export type Mix = {
   contact?: Flight['state']
   firing?: boolean
   steering?: number
+  accelerated?: boolean
   joint?: number
 }
 
@@ -188,11 +189,11 @@ export function partsMix(strip: number, count: number): Mix {
 }
 
 export const contactLine = 45.4
-export function pilotMix(f: Flight, flying: boolean, reply: number, firing: boolean, steering: number): Mix | null {
+export function pilotMix(f: Flight, flying: boolean, reply: number, firing: boolean, steering: number, accelerated = false): Mix | null {
   if (reply >= (f.state === 'crashed' ? 3 : 9.6)) return null
   const power = f.state === 'flying' && flying && f.fuel > 0 ? clamp(f.thrust / 0.55) : 0
   const m: Mix = {
-    scene: 'fly', time: f.time + Math.max(0, reply), cabin: 0.27, ascent: 0,
+    scene: 'fly', accelerated, time: f.time + Math.max(0, reply), cabin: 0.27, ascent: 0,
     engine: 0.82 * Math.sqrt(power), rpm: 0.76 + 0.37 * power, contact: f.state,
     firing: firing && power > 0, steering: power > 0 ? steering : 0,
   }
@@ -200,10 +201,17 @@ export function pilotMix(f: Flight, flying: boolean, reply: number, firing: bool
   return m
 }
 
+/** A 3× demo may produce up to 36 physics ticks in one painted frame.
+ * A real seek is always explicitly paused by the UI, even a small one. */
+export const continuous = (before: Mix, next: Mix) => {
+  const dt = next.time - before.time
+  return before.scene === next.scene && dt >= 0 && dt <= (before.accelerated ? .31 : .11)
+}
+
 /** Return only cues crossed in this live step. Rewinding, switching modes
  * and dragging to a new time must never play the intervening events. */
 export function cuesBetween(before: Mix | null, m: Mix, play: (cue: Cue) => void) {
-  if (!before || before.scene !== m.scene || m.time < before.time || m.time - before.time > 0.11) return
+  if (!before || !continuous(before, m)) return
   if (m.scene === 'ride') {
     for (const [at, cue] of events) if (before.time < at && at <= m.time) play(cue)
   } else if (m.scene === 'apart') {

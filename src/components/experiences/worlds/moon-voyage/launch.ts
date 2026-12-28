@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { Near, type Act, type Moment, type Tools } from './act'
 import { assemble, CLOSED } from './acts-earth'
-import { padDrift, padHeight, release, thrustAt } from './ascent'
+import { padDrift, padHeight, thrustAt } from './ascent'
 import { Cape } from './cape'
 import { Exhaust } from './exhaust'
 import { fallingIce, Smoke, type Puff } from './fire'
@@ -71,13 +71,11 @@ export class PadAct implements Act {
 
   get ready() { return !!this.t.store.rocket }
 
-  private camera(m: Moment, up: number, power: number) {
+  private camera(m: Moment, up: number) {
     const { near } = this, { camera } = near
     const t = m.get, open = t < -9, n = m.narrow
     const space = m.aspect > 2.1
     const drift = m.calm ? 0 : Math.sin(m.alive * 0.12)
-    const jolt = vec(Math.sin(t * 71) + Math.sin(t * 43), Math.sin(t * 83 + 1) + Math.sin(t * 37), 0)
-      .multiplyScalar(m.calm ? 0 : power * (0.014 + 0.019 * ease(-2.1, 0.5, t)))
     let from: T.Vector3, to: T.Vector3, fov: number
     const full = open ? !m.tracking : m.tracking || t >= 4.4
     if (full && open) {
@@ -93,10 +91,20 @@ export class PadAct implements Act {
       const rise = up + 89
       const gaze = rise - Math.log1p(Math.exp((rise - 114) * .25)) * 4
         + Math.log1p(Math.exp((up - 117) * .1)) * 10
-      from = vec(9.2, 116.84, -7.75).addScaledVector(jolt, .56)
+      from = vec(9.2, 116.84, -7.75)
       to = vec(padDrift(t), gaze, 0)
       near.shift.set(n ? -.055 : .26, n ? -.086 : .043)
       fov = 79
+    } else if (m.detail && !m.tracking) {
+      // One continuous view through release. Dolly alongside the first
+      // stage instead of cutting to the oxygen tank after 1.61 seconds.
+      const lift = ease(0, 32, up)
+      const angle = -49 * RAD
+      const range = mix(17.4, 32, lift)
+      from = vec(Math.sin(angle) * range + padDrift(t), up + mix(.52, -3.7, lift), Math.cos(angle) * range)
+      to = vec(padDrift(t), up + mix(.98, .25, lift), 0)
+      near.shift.set(n ? 0 : .23, n ? -.04 : .035)
+      fov = n ? 60 : 45
     } else if (full) {
       // Follow liftoff from the ground with a long lens. Widen as the
       // vehicle clears the tower. Tracking keeps the whole stack in frame.
@@ -105,7 +113,7 @@ export class PadAct implements Act {
       const a = mix(-34, -48, k) * RAD
       const range = mix(158, mix(240, 350, k), framed)
       from = vec(Math.sin(a) * range, mix(17, 35, k), Math.cos(a) * range)
-      to = vec(1.2, up + mix(7.4, mix(43, 26, k), framed), 0).addScaledVector(jolt, 2 + 2 * framed)
+      to = vec(1.2, up + mix(7.4, mix(43, 26, k), framed), 0)
       near.shift.set(n ? -.026 : mix(.273, .32, framed), n ? -.085 : mix(.035, .016, framed))
       fov = n ? mix(30, mix(36, 32, k), framed) : mix(34, mix(42, 38, k), framed)
     } else if (t < 1.61) {
@@ -113,7 +121,7 @@ export class PadAct implements Act {
       // both adjacent jets and the moving hydraulics in the picture.
       const k = open ? 0.21 + drift * 0.11 : ease(-9, 1.61, t)
       const angle = mix(-39, -54, k) * RAD, range = mix(16.4, 13.9, k)
-      from = vec(Math.sin(angle) * range, mix(1.46, 0.28, k), Math.cos(angle) * range).add(jolt)
+      from = vec(Math.sin(angle) * range, mix(1.46, 0.28, k), Math.cos(angle) * range)
       to = vec(0, mix(1.13, 0.66, k) + up * 0.58, 0)
       near.shift.set(n ? 0 : open ? 0.37 : 0.26, n ? -0.041 : 0.155)
       fov = n ? 59 : 48
@@ -121,7 +129,7 @@ export class PadAct implements Act {
       // Looking down the length of the oxygen tank gives the falling ice
       // and the receding launch deck a common frame of reference.
       const k = ease(1.37, 4.58, t)
-      from = vec(mix(-16, -19, k), mix(54, 76, k), mix(23, 17, k)).add(jolt)
+      from = vec(mix(-16, -19, k), mix(54, 76, k), mix(23, 17, k))
       to = vec(1.24, mix(23, 38, k), 0)
       near.shift.set(n ? -0.042 : 0.21, n ? -0.071 : 0.12)
       fov = n ? 47 : 48
@@ -131,17 +139,21 @@ export class PadAct implements Act {
     near.aim(from, to, vec(0, 1, 0), fov, m)
     // Keep a dragged eye above the pad floor, and outside the tower and the nozzle cluster.
     const eye = camera.position
-    const clear = Math.hypot(eye.x, eye.z)
-    if (m.tower && clear < 8.31) {
-      const side = vec(eye.x || .01, 0, eye.z).setLength(8.31)
-      eye.x = side.x; eye.z = side.z
-      camera.lookAt(to); near.lens()
-    }
-    if (eye.y < deckFloor || (clear < 9.3 && eye.y < 15) || (eye.x > 10 && eye.x < 26 && Math.abs(eye.z) < 8 && eye.y < 112)) {
+    const centre = padDrift(t)
+    const outside = eye.y < up + 11 ? 10.3 : 8.4
+    const clear = Math.hypot(eye.x - centre, eye.z)
+    if (eye.y < deckFloor || clear < outside || inTower(eye)) {
       eye.y = Math.max(eye.y, deckFloor)
-      if (clear < 9.3 && eye.y < 15) { eye.x *= 9.3 / Math.max(clear, 0.01); eye.z *= 9.3 / Math.max(clear, 0.01) }
-      if (eye.x > 10 && eye.x < 26 && Math.abs(eye.z) < 8 && eye.y < 112) eye.x = 9.9
-      camera.lookAt(to); near.lens()
+      if (clear < outside) {
+        const offset = vec(eye.x - centre, 0, eye.z)
+        if (clear < .01) offset.set(0, 0, 1)
+        offset.setLength(outside)
+        eye.x = centre + offset.x
+        eye.z = offset.z
+      }
+      if (inTower(eye)) eye.x = 10.4
+      camera.lookAt(to)
+      near.lens()
     }
   }
 
@@ -153,7 +165,11 @@ export class PadAct implements Act {
     this.jets.set(thrustAt(t, 0), thrustAt(t, 1), thrustAt(t, 2))
     const power = this.jets.dot(meanPower)
     const flick = 0.94 + 0.065 * Math.sin(time * 47) * Math.sin(time * 31)
-    stage.exposure = 0.77; stage.glowing = 0.66
+    // Retain the outline of the metal lip against a nearly white flame.
+    const close = m.detail && !m.tracking && !m.tower
+    stage.exposure = .77 - (close ? .065 * power : 0)
+    stage.glowing = close ? .48 : .66
+    this.near.fill.intensity = close ? .57 : .46
     assemble(r, CLOSED)
     if (r.root.parent !== scene) scene.add(r.root)
     const flame = store.flame
@@ -162,13 +178,22 @@ export class PadAct implements Act {
     r.root.position.x = padDrift(t)
     r.root.rotation.z = ease(13.2, 15, t) * RAD
     this.pad.at(t)
-    this.camera(m, up, power)
+    this.camera(m, up)
     flame.set(camera, time, this.jets, Math.min(170, up * 1.53 + 15.2), mix(0.43, 1, ease(0, 24, up)))
     this.fire.position.copy(r.root.position).y -= 3.45
     this.fire.intensity = power * 189 * flick
     store.ship.userData.frost.set(ease(10, 4, t), ease(-0.63, 6.1, t) * 0.83)
     store.ship.userData.heat.set(this.fire.position.x, up - 2.28, 0, power * flick * 1.41)
-    this.near.light(this.sun, vec(0, 48 + up, 0))
+    // The clamps and the underside share a smaller shadow frustum in
+    // close-up, still deep enough to include the tower and launch deck.
+    const radius = close ? 34 : 79
+    const shadow = this.near.sun.shadow.camera
+    if (shadow.right !== radius) {
+      shadow.left = shadow.bottom = -radius
+      shadow.right = shadow.top = radius
+      shadow.updateProjectionMatrix()
+    }
+    this.near.light(this.sun, vec(0, (close ? 8 : 48) + up, 0))
     this.vapour.look.uTime.value = time
     this.vapour.look.uFade.value = ease(2.7, -0.72, t)
     this.vapour.mesh.visible = t < 2.7
@@ -178,7 +203,7 @@ export class PadAct implements Act {
     this.ice.visible = t < 11 && (t >= -0.9 || !this.primed)
     ice.uTime.value = Math.max(-1, t); ice.uFire.value = power * 1.44
     this.cape.draw(stage.gl, camera, this.near.shift, time, power * ease(120, 0, up))
-    if (power > 0 && !m.calm && !store.light) stage.heat(camera, r.root.position, store.noise, time, power)
+    if (power > 0 && !m.detail && !m.calm && !store.light) stage.heat(camera, r.root.position, store.noise, time, power)
     this.near.draw(stage)
     stage.lit = this.exhaust.draw(stage.gl, stage.light, camera, t, up, power, r.root.position.x)
     // Compile the hidden effects while the visitor reads the opening text.
@@ -200,4 +225,5 @@ export class PadAct implements Act {
   }
 }
 const meanPower = vec(0.2, 0.4, 0.4)
-const deckFloor = -0.18
+const deckFloor = -.18
+const inTower = (eye: T.Vector3) => eye.x > 10.5 && eye.x < 26 && Math.abs(eye.z) < 8 && eye.y < 113

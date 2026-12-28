@@ -1,12 +1,14 @@
 /** Follows a single ray the way the shader does, to find what a point on the screen shows. Used to pin the labels. */
 import type { GasView, V3 } from './engine'
 
-export type Hit = { r: number; upper: boolean; far: boolean }
+/** A place on the ideal disc. Fixed in space, not attached to a gas particle. */
+export type Source = { r: number; phi: number; upper: boolean }
+export type Hit = Source & { far: boolean; crossing: number }
 const INNER = 3, OUTER = 13
 
 /** What the eye sees in direction n: a spot on the disc, the shadow, or the sky. */
 export function follow(p: V3, n: V3, mass: number): Hit | 'shadow' | 'sky' {
-  let [x, y, z] = p, r = Math.hypot(x, y, z)
+  let [x, y, z] = p, r = Math.hypot(x, y, z), crossing = 0
   const s = Math.sqrt(1 - mass / r), k = (x * n[0] + y * n[1] + z * n[2]) / (r * r) * (s - 1)
   let vx = n[0] + x * k, vy = n[1] + y * k, vz = n[2] + z * k
   const h2 = (y * vz - z * vy) ** 2 + (z * vx - x * vz) ** 2 + (x * vy - y * vx) ** 2
@@ -20,8 +22,9 @@ export function follow(p: V3, n: V3, mass: number): Hit | 'shadow' | 'sky' {
     const nx = x + vx * h, ny = y + vy * h, nz = z + vz * h, b = -1.5 * mass * h2 / Math.hypot(nx, ny, nz) ** 5 * h * .5
     vx += nx * b; vy += ny * b; vz += nz * b
     if (z * nz < 0) {
+      crossing++
       const t = z / (z - nz), cx = x + (nx - x) * t, cy = y + (ny - y) * t, at = Math.hypot(cx, cy)
-      if (at > INNER && at < OUTER) return { r: at, upper: z > 0, far: cx * p[0] + cy * p[1] < 0 }
+      if (at > INNER && at < OUTER) return { r: at, phi: Math.atan2(cy, cx), crossing, upper: z > 0, far: cx * p[0] + cy * p[1] < 0 }
     }
     x = nx; y = ny; z = nz
   }

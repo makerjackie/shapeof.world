@@ -102,7 +102,10 @@ function Timeline({ trip, data, still, automatic, sound, request, onTried, onSeg
       previous = now
       const s = sampleJourney(journey, elapsed.current)
       sound.current?.update({ scene: null, progress: s.progress, speed: 0, moving: active, nearest: null })
-      sound.current?.score.update(elapsed.current, s.index, active && !isWorldAudioMuted(), !!s.chapter.future)
+      if (sound.current) {
+        const { score, context } = sound.current
+        score.update(elapsed.current, s.index, active && context.state === 'running' && !isWorldAudioMuted(), !!s.chapter.future)
+      }
       if (now - shown > 92) { setPosition(elapsed.current); shown = now }
       if (elapsed.current >= journey.duration && playing) { setPlaying(false); setPosition(journey.duration) }
       frame = requestAnimationFrame(tick)

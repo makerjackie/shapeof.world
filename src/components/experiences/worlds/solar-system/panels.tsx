@@ -1,14 +1,15 @@
 import { ArrowsOutLineHorizontal, FastForward, Lightning, MagnifyingGlassPlus, X } from '@phosphor-icons/react'
 import { useEffect, useRef } from 'react'
-import { Action, Transport, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Card, Transport, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { BODIES, moonsOf, STOPS, STORIES, type BodyId, type PlanetId } from './bodies'
 import { DESTINATIONS, distanceLeft, speedFor, type Flight } from './flight'
 import { FlightChart } from './FlightChart'
 import type { Live, View } from './layout'
-import { AU, CADENCE, CENTRES, dateOf, dayAt, LIGHT, METRICS, moonDistance, ranking, spareRoom, UNIT_KM, type Metric, type Watch } from './model'
+import { AU, CADENCE, CENTRES, dateOf, dayAt, EARTH_MOON_KM, LIGHT, METRICS, moonDistance, ranking, spareRoom, UNIT_KM, type Metric, type Watch } from './model'
 import { hasMoons, revolution, TRACKS } from './satellites'
+import { errorMs, MAX_GUESS, MIN_GUESS, SIGNAL_TIME } from './signal'
 import { GUESSES } from './tour'
 
 type Tx = (s: string) => string
@@ -66,6 +67,26 @@ export function Real({ page, live, flight, playback, toggle }: {
 }) {
   const tx = useExperienceI18n(), { playing, play, seek } = playback, english = useI18n().locale === 'en'
   const playLabel = tx(playing ? '暂停' : '播放')
+  if (page.step === 'signal') {
+    const { estimate, progress, large, demo } = live.signal, delta = errorMs(estimate)
+    const done = progress >= 1, paused = progress > 0 && !done && !playing
+    const verdict = delta === 0 ? tx('精确到毫秒') : tx(delta < 0 ? '预估早了' : '预估晚了') + ' ' + Math.abs(delta) + ' ms'
+    return <>
+      <WorldTitle kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' km'} title={tx('光到月球要多久？')}
+        more={<div className="ss-signal" aria-live="polite">
+          {done ? <Card title={tx(demo ? '示范 · 单程' : '单程') + ' · ' + SIGNAL_TIME.toFixed(3) + ' s'}>{verdict}</Card> :
+            <p>{playing || paused ? tx(paused ? '已暂停，点月球继续。' : '蓝光以真空光速前进。') : tx('拖金环估时间，再点月球发出光信号。')}</p>}
+        </div>}>
+        <Action outline icon={large ? ArrowsOutLineHorizontal : MagnifyingGlassPlus} onClick={toggle}>
+          {tx(large ? '切到真实比例' : '放大星球 ×10')}
+        </Action>
+      </WorldTitle>
+      <Transport label={tx('预估光程')} min={MIN_GUESS} max={MAX_GUESS} step={.001} value={estimate}
+        playing={playing} playLabel={tx(playing ? '暂停' : paused ? '继续发光' : done ? '再发一次' : '向月球发光')}
+        onPlay={play} onChange={seek} start={tx('预估')} readout={estimate.toFixed(3) + ' s'}
+        note={tx(large ? '示意 · 星球 ×10 · 中心距 ×1' : '真实比例 · 星球 ×1 · 中心距 ×1')} />
+    </>
+  }
   if (page.step === 'apart') return <>
     <WorldTitle kicker={date(live.today) + ' · UTC'} title={tx(live.spread >= .99 ? '行星缩成了光点' : '把距离还给它们')}
       text={tx(live.spread >= .99 ? '行星大小没变。名字旁的圈只标位置，数字是到地心的距离。方向沿用合影，月距取平均值。' : '固定地球，让各行星沿着合影方向退远。滑到最右，距离才与大小采用同一比例。')} />

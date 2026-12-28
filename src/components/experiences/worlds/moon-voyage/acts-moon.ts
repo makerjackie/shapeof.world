@@ -7,7 +7,9 @@ import { approach } from './crew'
 import { insulation } from './eagle'
 import { dustSheet, thinFlame } from './fire'
 import { advanceGround, groundLight, heightAt, layGround, lightTile, type CraterMap, type GroundLight, type GroundPatch, type Tile } from './ground'
-import { assist, fly, limits, slopeAt, type Flight, type Pilot } from './lander'
+import { limits, slopeAt, type Flight } from './lander'
+import { advance, Descent, neutral } from './replay'
+import { trail } from './trail'
 import { clamp, ease, mix, RAD, vec } from './math'
 import { ejecta, scatter } from './rocks'
 import { LANDED, lunarBurn, lunarOrbit } from './mission'
@@ -194,11 +196,15 @@ export class SiteAct implements Act {
   private eye = { from: vec(), to: vec(), set: false }
   /** Set while the visitor flies. */
   flight: Flight | null = null
-  pilot: Pilot = { x: 0, z: 0, burn: false }
+  input = neutral()
+  pilot = neutral()
+  log?: Descent
+  private currentPath = trail(0x86eeff)
+  private previousPath = trail(0xffb85b, true)
   /** What is wrong with the ground under the visitor's ship. */
   bad: 'rocks' | 'slope' | null = null
   constructor(private t: Tools) {
-    const { store } = t; this.near = new Near(8, store.light ? 1024 : 2048); this.near.camera.far = 7000; this.near.scene.add(this.ship, this.jet, this.exhaust, this.scraps.flecks, this.flash, this.dust.root, this.ring, this.plumb); this.ring.frustumCulled = false; this.ring.renderOrder = 7; this.ring.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(RING * 6), 3)); this.ring.geometry.setIndex(Array.from({ length: RING }, (_, i) => { const a = i * 2, b = ((i + 1) % RING) * 2; return [a, a + 1, b, b, a + 1, b + 1] }).flat()); this.mask = new T.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); this.maskCamera.layers.set(1)
+    const { store } = t; this.near = new Near(8, store.light ? 1024 : 2048); this.near.camera.far = 7000; this.near.scene.add(this.currentPath.group, this.previousPath.group, this.ship, this.jet, this.exhaust, this.scraps.flecks, this.flash, this.dust.root, this.ring, this.plumb); this.ring.frustumCulled = false; this.ring.renderOrder = 7; this.ring.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(RING * 6), 3)); this.ring.geometry.setIndex(Array.from({ length: RING }, (_, i) => { const a = i * 2, b = ((i + 1) % RING) * 2; return [a, a + 1, b, b, a + 1, b + 1] }).flat()); this.mask = new T.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); this.maskCamera.layers.set(1)
   }
   get ready() { return this.prepare(12) }
   prepare(budgetMs: number) {
@@ -303,6 +309,8 @@ export class SiteAct implements Act {
     mc.up.set(0, 1, 0); mc.lookAt(anchor); mc.updateMatrixWorld()
     this.light.uShadowTo.value.copy(mc.projectionMatrix).multiply(mc.matrixWorldInverse)
     const { gl } = stage, back = gl.getRenderTarget(); gl.setRenderTarget(this.mask); gl.setClearColor(0, 1); gl.clear(); this.near.scene.overrideMaterial = this.maskMaterial; const shadows = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false; gl.render(this.near.scene, mc); gl.shadowMap.autoUpdate = shadows; this.near.scene.overrideMaterial = null; gl.setRenderTarget(back)
+    this.previousPath.draw(f ? this.log?.previous : undefined)
+    this.currentPath.draw(f ? this.log?.samples : undefined)
     // Under the visitor's ship: a ring on the ground, green where the legs would stand.
     const guide = !!f && f.state === 'flying'; this.ring.visible = this.plumb.visible = guide
     if (guide) {
@@ -315,8 +323,8 @@ export class SiteAct implements Act {
       // Frame the spacecraft and its projected footprint by their viewing angles.
       // Staying closer than the altitude makes a bank or a burst of thrust legible.
       const flying = f.state === 'flying', turn = viewTurn(n)
-      const back = (flying ? 23 : 21) + over * 0.185
-      const rise = (flying ? 8 : 4.4) + over * (n ? 0.33 : 0.27)
+      const back = 24 + over * 0.185
+      const rise = 9 + over * (n ? 0.33 : 0.27)
       const lead = flying ? clamp(over / 65) * (n ? 0.115 : 0.21) : 0
       const high = Math.atan2(rise, back), low = Math.atan2(rise + over + 3, back)
       const pitch = mix(high, low, n ? 0.326 : 0.49)
@@ -325,10 +333,10 @@ export class SiteAct implements Act {
       to = from.clone().add(vec(-dx * Math.cos(pitch), -Math.sin(pitch), -dz * Math.cos(pitch)).multiplyScalar(Math.hypot(back, rise)))
       // Keep the projected footprint between the two thumb controls on approach.
       const clearance = n && flying ? ease(3, 19, over) * ease(128, 68, over) : 0
-      fov = flying ? (n ? 50 + 8 * clearance : 56) : 43
+      fov = n ? 50 + 8 * clearance : 56
       shift = n ? [0, (m.compact ? -.16 : -.044) + .065 * clearance] : [.16, .055]
       if (m.compact && !n) { shift = [.31, .08]; fov *= 1.17 }
-      if (m.compact && n && !flying) { shift = [.12, -.218]; fov = 49 }
+
     }
     else if (lift) {
       const climb = ease(2, 9, age), u = ease(-3, 6.8, age)
@@ -376,23 +384,38 @@ export class SiteAct implements Act {
   /** Consume whole steps only. A phone running at 30 Hz and a desktop at
    * 144 Hz now replay the same thrust sequence against the same terrain. */
   private pendingSteps = 0
-  step(delta: number, demo: boolean) {
+  step(delta: number, demo: boolean, aided: boolean) {
     const f = this.flight
     if (!f || !this.tiles) return
     this.pendingSteps += Math.min(delta, .1) * (demo && f.state === 'flying' ? 3 : 1) * 120
     while (this.pendingSteps >= 1) {
-      if (demo && f.state === 'flying') assist(this.pilot, f, this.ground, this.check)
-      fly(f, this.pilot, 1 / 120, this.ground, this.check)
+      if (f.state === 'flying') {
+        advance(f, this.pilot, this.input, demo || aided, this.ground, this.check)
+        this.log?.record(f, this.pilot, demo || aided, this.ground, this.check)
+      } else f.since += 1 / 120
       this.pendingSteps--
     }
   }
-  restart(f: Flight | null) {
+  restart(f: Flight | null, aided: boolean) {
     this.flight = f
     this.pendingSteps = 0
-    this.pilot.aim = undefined
+    this.pilot = neutral()
+    this.log = f?.state === 'flying' ? new Descent(f, aided) : undefined
     this.eye.set = false
   }
+  retry(last: boolean) {
+    if (!this.log || this.flight?.state === 'flying') return
+    const point = this.log.retry(last)
+    this.flight = point.flight
+    this.pilot = point.pilot
+    this.input = neutral()
+    this.pendingSteps = 0
+    this.eye.set = false
+    return point
+  }
   dispose() {
+    this.previousPath.dispose()
+    this.currentPath.dispose()
     this.near.sun.shadow.dispose()
     this.mask.dispose(); this.maskMaterial.dispose()
     this.scraps.dispose()

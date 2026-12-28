@@ -2,7 +2,7 @@
  * absolute tape position. The three beds can run at their natural speed even
  * at quarter speed. */
 import { generateEffect, type ReturnBed, type ReturnSound } from './return-sound'
-import { cuesBetween, hardware, launchEnd, lunarApproach, type Cue, type Mix, type Voice } from './soundscape'
+import { continuous, cuesBetween, hardware, launchEnd, lunarApproach, type Cue, type Mix, type Voice } from './soundscape'
 
 type Recorded = 'cabin' | 'ascent' | 'engine'
 type Bed = Recorded | ReturnBed
@@ -25,6 +25,17 @@ export class VoyageSound {
   private last: Mix | null = null
   private enabled = false
   private lastTap = -1
+  private reported = false
+  private replay = false
+
+  /** A new attempt silences the old radio immediately. The contact report
+   * is heard once per visit, even if several retries end successfully. */
+  pilotSession(retry: boolean) {
+    this.pause()
+    this.lastTap = -1
+    if (!retry) this.reported = false
+    this.replay = retry && this.reported
+  }
 
   constructor(private files: Record<Clip, string>) {}
 
@@ -80,7 +91,15 @@ export class VoyageSound {
   }
 
   private fade(track: Track, seconds = 0.055) {
-    const now = this.bus!.ctx.currentTime
+    const { ctx } = this.bus!
+    // The site's audio controller can suspend the clock on visibilitychange.
+    // Do not leave a fade scheduled to play on top of the next attempt.
+    if (document.hidden || ctx.state !== 'running') {
+      track.level.gain.value = 0
+      track.source.stop()
+      return
+    }
+    const now = ctx.currentTime
     track.level.gain.setTargetAtTime(0, now, seconds / 5)
     track.source.stop(now + seconds)
   }
@@ -181,7 +200,7 @@ export class VoyageSound {
   update(m: Mix | null) {
     if (!this.enabled || !this.bus) return
     if (!m || this.bus.ctx.state !== 'running') { if (this.last) this.pause(); return }
-    if (this.last && (this.last.scene !== m.scene || m.time < this.last.time || m.time - this.last.time > 0.11)) this.pause()
+    if (this.last && !continuous(this.last, m)) this.pause()
 
     this.prepare('hardware')
     if (m.scene === 'open' || (m.scene === 'ride' && m.time < launchEnd)) {
@@ -198,7 +217,8 @@ export class VoyageSound {
         if (!this.effects.has(id)) { this.effect(id, true); break }
       }
     }
-    this.archive(m.voice)
+    this.archive(m.scene === 'fly' && this.replay ? undefined : m.voice)
+    if (m.scene === 'fly' && this.voice) this.reported = true
     // Duck only while the archive is audible. Without the archive, the beds
     // also carry quarter-speed playback and a slow or failed recording fetch.
     const duck = this.voice ? 0.44 : 1

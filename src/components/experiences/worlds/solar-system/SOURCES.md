@@ -87,6 +87,16 @@ the same rings.
   radii from a locked destination. Distances and one-way light times are to
   the body’s centre. No acceleration limits, bending of light, signal
   propagation corrections or relativistic optics are modelled.
+- For the light-time experiment, the [NASA mean lunar distance](https://science.nasa.gov/moon/facts/)
+  of 384,400 km and the [SI speed of light](https://www.nist.gov/si-redefinition/meter)
+  of 299,792.458 km/s give about 1.282 s one way. This is a stationary
+  centre-distance comparison, with no surface, orbital or atmospheric correction.
+  The gold marker is c times the guess. It can pass the Moon. The cyan flash
+  stops there. The timing comparison uses rounded milliseconds, independent of
+  animation frame rate. Both radii switch together between 1× and 10×, while
+  centre distance stays 1×. The light line, glow, and location rings are screen
+  markers. The interaction takes inspiration from [NASA Eyes](https://eyes.nasa.gov/)
+  for tracking a target. It uses the existing globes and original shader code.
 - For the Earth–Moon row, use [representative perigee and apogee](https://science.nasa.gov/moon/supermoons/)
   of 363,300 and 405,500 km. At the mean 384,400 km, subtract the equatorial
   Earth radius and mean lunar radius to get 376,284.5 km of free space.
@@ -108,6 +118,8 @@ the same rings.
   The real-time light pulse runs along the current Earth–Moon baseline
   independently of the compressed orbit clock. In the Jupiter close-up
   Io’s shadow is projected using its real radius and orbit at 400× speed.
+  To keep an Earth–Moon orbit in frame, zooming in moves the aim from Earth
+  toward the midpoint and limits the distance to 54% of the original.
   Satellite centre crossings approximate eclipses. The shading omits
   penumbra, refraction and the Sun’s angular extent.
 

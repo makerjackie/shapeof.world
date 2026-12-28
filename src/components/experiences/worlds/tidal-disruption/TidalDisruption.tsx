@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ArrowClockwise, ChartLine, HandGrabbing, Info, Pause, Play, Question, Scales, Spiral,
+  ArrowClockwise, ChartLine, CirclesThree, HandGrabbing, Info, Pause, Play, Question, Scales, Spiral,
 } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -15,6 +15,8 @@ import { FAR, MOMENTS, NEAR, START, Theatre, VIEWS, type Live, type News } from 
 import { chapterFor, CUES, DAYS, DISTANCES, follow, massCue, orbitCue, TITLES, WEIGHTS, type Chapter, type Cue } from './course'
 import { explanation, heavyWords, MILKY, notes } from './words'
 import { TideSound } from './sound'
+import { Passage, type Chart } from './Passage'
+import { CLOSE_PASS, compare, LIMIT, PASS_SUNS, readPass, sharePass, type Pass } from './pass'
 import './styles/tidal-disruption.css'
 
 const LAST = 170
@@ -43,6 +45,8 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
   const tx = useExperienceI18n(), english = useI18n().locale === 'en'
   const incoming = useIncomingShareState(), calm = useWorldReducedMotion(), { muted } = useSiteBgm()
   const [start] = useState(() => arrival(incoming))
+  const [pass, setPass] = useState(() => readPass(incoming))
+  const chart = useRef<Chart | null>(null)
   const live = useRef<Live>({ view: start.view, suns: start.suns, moment: start.moment, fragment: start.fragment, calm })
   const host = useRef<HTMLDivElement>(null), hand = useRef<HTMLSpanElement>(null)
   const theatre = useRef<Theatre | null>(null), sound = useRef<TideSound | null>(null)
@@ -81,6 +85,12 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     if (!t) return
     setSheet(-1); setPaused(false)
     mark(next)
+    if (next === 'pass') {
+      if (!initial) setPass(readPass({}))
+      Object.assign(live.current, { view: 'tear', moment: 'none' })
+      t.enter()
+      return
+    }
     if (next in WEIGHTS) {
       weight(initial && start.view === 'heavy' ? start.suns : WEIGHTS[next as keyof typeof WEIGHTS])
       return
@@ -130,7 +140,12 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     setPaused(true)
     tell(old => ({ ...old, curve: day }))
   }
-  const share: ShareState = heavy ? { view: 'heavy', suns: Math.log10(suns) }
+  function selectPass(next: Pass) {
+    setSheet(-1)
+    setPass(next)
+  }
+  const share: ShareState = cue === 'pass' ? sharePass(pass)
+    : heavy ? { view: 'heavy', suns: Math.log10(suns) }
     : cue === 'intro' ? {}
     : cue === 'stretch' && news.phase === 'tear' ? { at: 'flood', r: news.away, m: news.mass }
     : cue === 'ring' ? { step: 'ring', t: news.phase === 'ring' ? news.since : 3.2 }
@@ -139,7 +154,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     : cue === 'stretch' ? { at: 'flood' }
     : curve ? { step: cue, day: Math.round(news.curve * 10) / 10 } : { step: cue }
   useShareableState({ state: share, summary: tx(describe.title) })
-  useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
+  useShareCapture(useCallback(() => chart.current?.canvas.toDataURL('image/jpeg', .92) ?? theatre.current?.snapshot() ?? null, []))
 
   useEffect(() => {
     let t: Theatre
@@ -148,6 +163,17 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     const field = sound.current = new TideSound()
     const wake = () => field.wake()
     let count = 0
+    t.onPass = delta => {
+      const map = chart.current
+      if (!map) return false
+      if (map.elapsed <= 1.8) {
+        map.elapsed += delta
+        map.trace(live.current.calm ? 1 : map.elapsed / 1.8)
+        const away = map.radius, torn = away < LIMIT
+        field.update({ away, phase: torn ? 'tear' : 'hold', mass: torn ? 0 : 1, over: 0, curve: 0 }, PASS_SUNS, map.elapsed > .62)
+      }
+      return true
+    }
     t.onReady = () => { setReady(true); setDiagram(t.diagram) }
     t.onError = () => setBroken(true)
     // Even a quick drag released between frames counts as an experiment.
@@ -220,6 +246,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
   const longest = Math.max(horizon, disruption)
   const stages: Step<Chapter>[] = CUES.map(id => ({
     id, chapter: chapterFor(id), title: tx(TITLES[id]), enter: () => visit(id),
+    show: id === 'pass' ? () => selectPass(compare(pass, CLOSE_PASS)) : undefined,
     seconds: id === 'stretch' || id === 'ring' ? 13 : id === 'peak' ? 14 : 8,
   }))
   const canPause = cue === 'stretch' || cue === 'ring'
@@ -233,10 +260,11 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
   return (
     <WorldStage id="tidal-disruption" label={tx(TITLES.intro)} controls={controls} shade="none">
       <div ref={host} className="td-stage" data-view={heavy ? 'heavy' : 'tear'} data-phase={news.phase}
-        data-diagram={diagram || undefined} data-ready={ready || undefined} data-opening={cue === 'intro' || undefined} data-paused={paused || undefined} />
+        data-diagram={cue !== 'pass' && diagram || undefined} data-ready={ready || cue === 'pass' || undefined} data-opening={cue === 'intro' || undefined} data-paused={paused || undefined} />
       {broken && <p className="td-broken" role="status">{tx('当前设备未能启动三维画面。请开启硬件加速后重新打开。')}</p>}
       {cue === 'intro' && ready && <span ref={hand} className="td-hand" data-experience-overlay="true" aria-hidden="true"><i><HandGrabbing weight="fill" /></i></span>}
-      <WorldTitle key={cue} opening={cue === 'intro'}
+      {cue === 'pass' ? <Passage value={pass} change={selectPass} chart={chart} length={length} credit={credit} />
+        : <WorldTitle key={cue} opening={cue === 'intro'}
         kicker={tx(diagram ? '轨道示意 · 二维视图' : heavy ? '同一颗太阳，不同的黑洞' : curve ? '观测实例 · AT2019qiz' : cue === 'ring' ? '吸积盘 · 时间已加快' : '潮汐撕裂')}
         title={tx(describe.title).replace('怎么', '怎么\u200b')} text={tx(describe.text)}
         more={heavy ? <dl className="td-facts">
@@ -247,9 +275,10 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
             <div aria-hidden="true" className="td-gauge"><i style={{ width: 100 * disruption / longest + '%' }} /></div>
           </div>
         </dl> : undefined}>
+        {cue === 'intro' && <Action outline icon={CirclesThree} onClick={() => visit('pass')}>{tx('追一团气体')}</Action>}
         {canPause && <Action outline icon={paused ? Play : Pause} onClick={toggle}>{playLabel}</Action>}
         {(heavy || curve) && <Action icon={Question} onClick={() => setSheet(heavy ? 3 : 0)}>{tx(heavy ? '为什么会这样' : '这次观测')}</Action>}
-      </WorldTitle>
+      </WorldTitle>}
 
       {cue === 'intro' && <p className="td-anchor" data-experience-overlay="true"><b>{length(START * SUN_KM)}</b>{tx('约一个日地距离')}</p>}
       {orbit && <Transport label={tx('恒星到黑洞中心的距离')} value={FAR - distance}
@@ -270,19 +299,22 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
         onClose={() => setSheet(-1)} closeLabel={tx('关闭')} onPrevious={credit ? undefined : () => turn(-1)}
         onNext={credit ? undefined : () => turn(1)} previousLabel={tx('上一条')} nextLabel={tx('下一条')}>
         {credit ? <>
-          <p>{tx('轨道距离和黑洞半径按比例计算。恒星形变、气流和发光过程采用简化模型，颜色经过增强。声音用来表示潮汐强弱。')}</p>
+          <p>{tx(cue === 'pass'
+            ? '抛物线近掠示意。黑洞重一百万个太阳，黑洞图标不按比例。两次近掠只改变最近距离，声响表示潮汐强弱。'
+            : '轨道距离和黑洞半径按比例计算。恒星形变、气流和发光过程采用简化模型，颜色经过增强。声音用来表示潮汐强弱。')}</p>
           <a href="https://svs.gsfc.nasa.gov/30362/" target="_blank" rel="noreferrer">{tx('太阳表面')} · NASA/SDO/AIA, STEREO/EUVI</a>
           <a href="https://www.eso.org/public/images/eso0932a/" target="_blank" rel="noreferrer">ESO/S. Brunier</a>
           <a href="https://www.eso.org/public/images/eso0934a/" target="_blank" rel="noreferrer">ESO/S. Guisard (www.eso.org/~sguisard)</a>
           <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">{tx('银河背景经改编')} · CC BY 4.0</a>
         </> : <><p>{tx(note.text)}</p><a href={note.url} target="_blank" rel="noreferrer">{tx(note.source)}</a></>}
       </Card>}
-      <StepBar world="tidal-disruption" label={tx('选择体验')} steps={stages} now={cue} chapters={[
+      <StepBar world="tidal-disruption" label={tx('选择体验')} steps={stages} now={cue} shown={cue === 'pass' && pass.compared} chapters={[
         { id: 'tide', label: tx('撕开恒星'), icon: Spiral },
         { id: 'light', label: tx('亮度变化'), icon: ChartLine },
+        { id: 'pass', label: tx('近掠'), icon: CirclesThree },
         { id: 'mass', label: tx('换黑洞'), icon: Scales },
       ]} />
-      <Hint>{tx(cue === 'intro' || orbit ? '拖动恒星 · 拖空处旋转' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
+      <Hint>{tx(cue === 'pass' ? '拖动星心 · 改变最近距离' : cue === 'intro' || orbit ? '拖动恒星 · 拖空处旋转' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
       <Tools>
         <Tool icon={Info} label={tx('模型与原始资料')} onClick={() => setSheet(credit ? -1 : notes.length)} />
         <Tool icon={ArrowClockwise} label={tx('换一颗新的星')} onClick={() => visit('intro')} />

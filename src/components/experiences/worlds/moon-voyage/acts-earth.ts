@@ -288,7 +288,18 @@ export class StageAct extends SpaceAct {
     const n = m.narrow, closing = ease(-2, 3.9, dt)
     const relative = (forward: number, across: number, above: number) => nose.clone().multiplyScalar(forward).addScaledVector(side, across).addScaledVector(dorsal, above)
     let eye: T.Vector3, focus: T.Vector3, fov: number
-    if (m.tracking) {
+    if (m.detail && !m.tracking) {
+      // Anchor on the lower rim of the interstage. Its retro motors, the
+      // separating tank dome and the emerging J-2 bells share one frame.
+      const widening = ease(0, 4.8, dt)
+      eye = relative(-8 - 18 * widening, (23 + 35 * widening) * (n ? 1.25 : 1), 5)
+      focus = relative(-7 * widening, 0, 0)
+      fov = 43
+    } else if (m.detail) {
+      eye = relative(-32, n ? 224 : 140, 39)
+      focus = relative(8 - 19 * ease(.1, 6, dt), 0, 0)
+      fov = 47
+    } else if (m.tracking) {
       eye = relative(-72, 41, 22); focus = relative(ring ? 19 : 5, 0, 0); fov = 45
     } else if (ring && t > 196.2) {
       eye = relative(46, 22, 11); focus = relative(55 + 8 * ease(197.5, 199, t), 0, 0); fov = 56
@@ -304,6 +315,17 @@ export class StageAct extends SpaceAct {
     }
     this.near.shift.set(n ? 0 : 0.155, n ? -0.08 : 0)
     this.near.aim(eye, focus, p.up, fov, m)
+    // A strong pitch combined with zoom can otherwise put the eye
+    // inside a stage. Constrain the cylindrical radius in flight axes.
+    const camera = this.near.camera
+    const transverse = camera.position.clone().addScaledVector(nose, -nose.dot(camera.position))
+    const radius = transverse.length()
+    if (radius < 8.5) {
+      const outward = radius > .001 ? transverse.normalize() : side
+      camera.position.addScaledVector(outward, 8.5 - radius)
+      camera.lookAt(focus)
+      this.near.lens()
+    }
     this.spray.at(this.near.camera, dt, seam, last ? 3.3 : 5.03)
     const flame = store.flame
     if (flame.mesh.parent !== r.parts.s1) r.parts.s1.add(flame.mesh)

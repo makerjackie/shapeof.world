@@ -197,6 +197,14 @@ export function buildRocket(ship: T.Material, eagle: T.BufferGeometry, folded: T
     for (let i = 0; i < 32; i++) {
       const a = TAU * i / 32
       k.box(looks.grey, 0.11, 5.5, 0.09, Math.sin(a) * 4.96, 2.77, Math.cos(a) * 4.96, 0, a)
+      // Paired splice plates and fasteners on the two independent rims.
+      // Leave the separation plane at y=0 completely clear.
+      for (const dy of [.21, 5.31]) {
+        k.box(looks.steel, .215, .35, .052, Math.sin(a) * 5.052, dy, Math.cos(a) * 5.052, 0, a)
+        for (const y of [dy - .098, dy + .098]) k.rod(looks.dark,
+          new T.Vector3(Math.sin(a) * 5.07, y, Math.cos(a) * 5.07),
+          new T.Vector3(Math.sin(a) * 5.1, y, Math.cos(a) * 5.1), .032, 6)
+      }
     }
     join(g, k)
   }

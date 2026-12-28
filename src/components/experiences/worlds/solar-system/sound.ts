@@ -6,7 +6,7 @@ import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { BODIES, PLANET_IDS, type PlanetId } from './bodies'
 import { keyOf, type View } from './layout'
-import { EARTH_MOON_KM } from './model'
+import { SIGNAL_TIME } from './signal'
 import { ORBIT_SECONDS } from './satellites'
 import { VoyagerScore } from './voyager/score'
 
@@ -48,6 +48,11 @@ function bus(context: AudioContext) {
   lfo.connect(depth).connect(breath.gain); lfo.start()
   const score = new VoyagerScore(context, gain)
   let key = '', neighbour: PlanetId | null = null, last = -1, stamp = -1, flash = 0
+  const cues = new Set<OscillatorNode>()
+  function stopCues() {
+    for (const osc of cues) { osc.stop(); osc.disconnect() }
+    cues.clear()
+  }
   const pulse = (frequency: number, velocity: number, seconds: number) => {
     const t = context.currentTime
     if (t - last < .12) return
@@ -59,11 +64,23 @@ function bus(context: AudioContext) {
     amount.gain.linearRampToValueAtTime(velocity, t + .035)
     amount.gain.exponentialRampToValueAtTime(.0001, t + seconds)
     osc.connect(amount).connect(gain); osc.start(t); osc.stop(t + seconds + .02)
-    osc.onended = () => { osc.disconnect(); amount.disconnect() }
+    cues.add(osc)
+    osc.onended = () => { cues.delete(osc); osc.disconnect(); amount.disconnect() }
   }
   return {
     context, score,
+    pause() {
+      stopCues(); score.stop()
+      void context.suspend().catch(() => {})
+    },
     update({ scene, progress, speed, nearest, moving }: SoundFrame) {
+      const measuring = scene?.mode === 'real' && scene.step === 'signal'
+      if (context.state !== 'running') {
+        // Never queue a missed arrival for the next time sound is enabled.
+        if (measuring) flash = progress
+        neighbour = nearest
+        return
+      }
       const t = context.currentTime
       if (t - stamp < .065) return
       stamp = t
@@ -80,12 +97,17 @@ function bus(context: AudioContext) {
       breath.gain.setTargetAtTime(.12 + .12 * airy + .19 * jet + .21 * thrust, t, .26)
       gain.gain.setTargetAtTime(scene ? .71 : .65, t, .2)
       if (key !== id) {
-        key = id
+        stopCues(); key = id
         pulse(base * 3.13, .095, 1.8)
         if (scene) score.stop()
       }
-      if (scene?.mode === 'visit' && scene.orbit && scene.body === 'earth') {
-        const n = Math.floor(progress * ORBIT_SECONDS * 299792.458 / EARTH_MOON_KM)
+      if (measuring) {
+        if (progress < flash) stopCues()
+        if (moving && progress > 0 && (flash === 0 || progress < flash)) pulse(299, .051, .23)
+        if (progress === 1 && flash < 1) pulse(536, .061, .42)
+        flash = progress
+      } else if (scene?.mode === 'visit' && scene.orbit && scene.body === 'earth') {
+        const n = Math.floor(progress * ORBIT_SECONDS / SIGNAL_TIME)
         if (moving && n > flash) pulse(536, .061, .42)
         flash = n
       } else flash = 0
@@ -93,7 +115,7 @@ function bus(context: AudioContext) {
       neighbour = nearest
     },
     close() {
-      score.dispose()
+      stopCues(); score.dispose()
       void context.close().catch(() => {})
     },
   }
@@ -105,18 +127,18 @@ export function useSolarAudio() {
   useEffect(() => {
     const sync = () => {
       if (muted || document.hidden || isWorldPaused() || isWorldAudioMuted()) {
-        if (ref.current?.context.state === 'running') void ref.current.context.suspend().catch(() => {})
+        ref.current?.pause()
         return
       }
       if (!touched.current || typeof AudioContext === 'undefined') return
       try {
         const { context } = ref.current ??= bus(new AudioContext())
-        if (context.state !== 'running') void context.resume().catch(() => {})
+        void context.resume().catch(() => {})
       } catch { /* Web Audio may be disabled by the browser. */ }
     }
     const gesture = () => { touched.current = true; sync() }
     sync()
-    const unsubscribe = subscribeWorldPlayback({ onResume: sync })
+    const unsubscribe = subscribeWorldPlayback({ onPause: sync, onResume: sync })
     document.addEventListener('pointerup', gesture); document.addEventListener('keydown', gesture)
     document.addEventListener('visibilitychange', sync)
     return () => {

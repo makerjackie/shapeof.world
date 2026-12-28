@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rideSeconds } from './mission'
 import { VoyageSound } from './sound'
-import { rideMix } from './soundscape'
+import { handover } from './lander'
+import { pilotMix, rideMix } from './soundscape'
 
 /** Track Web Audio scheduling without playing anything in the test runner. */
 function cockpit() {
@@ -60,6 +61,19 @@ describe('mission audio lifecycle', () => {
     expect(started).toHaveLength(8)
   })
 
+  it('stops old sources immediately even when the hidden tab has frozen its audio clock', async () => {
+    const { player, ctx, step, loaded, started } = cockpit()
+    player.start()
+    step(5)
+    await loaded()
+    step(5)
+    expect(started.length).toBeGreaterThan(0)
+    ctx.state = 'suspended'
+    player.mute()
+    for (const s of started) expect(s.stop).toHaveBeenCalledWith()
+    player.dispose()
+  })
+
   it.each([0.98, 1.02])('keeps the landing report continuous with an audio clock at %sx', async speed => {
     const { player, step, loaded, started, ctx } = cockpit()
     player.start()
@@ -93,6 +107,32 @@ describe('mission audio lifecycle', () => {
       step(214.8 + i * 0.05)
     }
     expect(started.filter(s => s.id === 'landing')).toHaveLength(1)
+    player.dispose()
+  })
+
+  it('keeps the demo bed on a slow frame and never stacks reports after retry', async () => {
+    const { player, loaded, started, ctx } = cockpit()
+    player.start()
+    const f = handover()
+    const mix = (reply = -1) => player.update(pilotMix(f, true, reply, false, 0, true))
+    mix()
+    await loaded()
+    mix()
+    f.time = .3
+    ctx.currentTime = .1
+    mix()
+    expect(started.filter(t => t.id === 'engine')).toHaveLength(1)
+    f.state = 'down'
+    mix(.5)
+    const old = started.filter(t => t.id === 'landing')
+    expect(old).toHaveLength(1)
+    player.pilotSession(true)
+    expect(old[0].stop).toHaveBeenCalledOnce()
+    mix(.5)
+    expect(started.filter(t => t.id === 'landing')).toHaveLength(1)
+    player.pilotSession(false)
+    mix(.5)
+    expect(started.filter(t => t.id === 'landing')).toHaveLength(2)
     player.dispose()
   })
 

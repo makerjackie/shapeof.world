@@ -123,3 +123,75 @@
   .wk:has(.td-stage) .td-facts dd { font-size: 12px; }
   .td-curve svg { height: 36px; }
 }
+
+/* The flyby uses one chart and a shared scale for both orbits. Leave a column
+   for the report so that it never covers a fragment or its release point. */
+.td-pass, .td-pass canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.td-pass canvas { cursor: ew-resize; }
+.td-framing { position: absolute; inset: var(--wk-top) 2cqw calc(var(--wk-rail) + 131px) 36cqw; pointer-events: none; }
+.td-handle { position: absolute; top: -20px; left: -20px; z-index: 2; }
+.td-handle:first-child .wk-pin { --wk-accent: #8fdcff; }
+.td-handle .wk-pin span { bottom: 42px; padding: 4px 8px; color: #e9eef6; }
+.td-handle:first-child .wk-pin span { left: 30%; }
+.td-handle:last-child .wk-pin span { left: 70%; }
+.td-handle[data-active] .wk-pin span { color: var(--wk-accent); border-color: currentColor; }
+.td-handle[data-active] .wk-pin::after { box-shadow: 0 0 8px 3px var(--wk-accent); }
+.wk:has(.td-pass) .wk-title { top: calc(var(--wk-top) + 10px); max-width: 31cqw; }
+.wk:has(.td-pass) .wk-card:has(.td-comparison) {
+  left: var(--wk-edge); right: auto; top: auto; bottom: calc(var(--wk-rail) + 162px);
+  width: min(31cqw, 340px); max-height: 34cqh; transform: none; padding: 14px 17px;
+}
+.wk:has(.td-pass) .wk-card-head { min-height: auto; color: var(--wk-accent); font-variant-numeric: tabular-nums; }
+.wk:has(.td-pass) .wk-card h3 { margin: 4px 0; }
+.td-comparison p { line-height: 1.5; }
+.wk .td-comparison p:first-child { margin-bottom: 4px; color: #b0bfd3; font-size: 13px; }
+@container (max-width: 1000px) or (max-height: 680px) {
+  .wk:has(.td-pass) .wk-title h2 { font-size: 20px; margin: 6px 0 5px; }
+  .wk:has(.td-pass) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.45; }
+  .wk:has(.td-pass) .wk-actions { margin-top: 8px; }
+  .wk:has(.td-pass) .wk-card:has(.td-comparison) { bottom: calc(var(--wk-rail) + 126px); padding: 10px 12px; }
+  .wk:has(.td-pass) .wk-card h3 { font-size: 16px; }
+  .wk:has(.td-pass) .wk-card-body { font-size: 13px; }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.td-pass) .wk-title { max-width: 89cqw; }
+  .td-framing { inset: calc(var(--wk-top) + 145px) 1cqw calc(var(--wk-rail) + 264px); }
+  .wk:has(.td-pass) .wk-card:has(.td-comparison) { width: auto; left: 5cqw; right: 5cqw; bottom: calc(var(--wk-rail) + 147px); }
+  .wk:has(.td-pass) .wk-card h3 { margin: 2px 0; }
+  .wk:has(.td-pass) .wk-card-body { font-size: 13px; }
+  .wk:has(.td-pass) .wk-card-head, .wk:has(.td-pass) .td-comparison p:first-child { font-size: 12px; }
+  .td-pass .td-handle .wk-pin span { font-size: 12px; }
+}
+@container (max-height: 680px) and (orientation: portrait) {
+  .td-framing { top: calc(var(--wk-top) + 114px); bottom: calc(var(--wk-rail) + 250px); }
+  .wk:has(.td-pass) .wk-title .wk-actions { position: absolute; top: 13px; right: 0; }
+  .wk:has(.td-pass) .wk-title:has(.wk-action) h2 { font-size: 16px; max-width: 56cqw; }
+  .wk:has(.td-pass) .wk-title .wk-action { min-height: 32px; font-size: 12px; padding: 0 9px; }
+  .wk:has(.td-pass) .wk-title .wk-action svg { display: none; }
+  .wk:has(.td-pass) .wk-card:has(.td-comparison) { max-height: 20cqh; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .td-framing { inset: calc(var(--wk-top) - 18px) 1cqw calc(var(--wk-rail) + 84px) 37cqw; }
+  .wk:has(.td-pass) .wk-title { top: calc(var(--wk-top) - 12px); max-width: 34cqw; }
+  .wk:has(.td-pass) .wk-title h2 { font-size: 16px; }
+  .wk:has(.td-pass) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.32; }
+  .wk:has(.td-pass) .wk-actions { margin-top: 3px; }
+  .wk:has(.td-pass) .wk-title .wk-action { min-height: 28px; font-size: 12px; }
+  .wk:has(.td-pass) .wk-transport { left: 68.5%; width: 53cqw; }
+  .wk:has(.td-pass) .wk-card:has(.td-comparison) {
+    width: 35cqw; left: 3.6cqw; right: auto; top: auto; bottom: calc(var(--wk-rail) + 48px);
+    max-height: 35cqh; padding: 9px 12px;
+  }
+  .wk:has(.td-pass) .wk-card-body, .wk:has(.td-pass) .td-comparison p:first-child { font-size: 12px; }
+  .td-comparison p { line-height: 1.35; }
+}
+.td-pass, .wk .td-pass .wk-pin { touch-action: none; }
+.td-tracer { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; pointer-events: none; border-radius: 50%; background: #fff; box-shadow: 0 0 5px 2px #fff, 0 0 13px 6px #ff9540bd; }
+.td-pass[data-side='near'] .td-tracer { box-shadow: 0 0 5px 2px #fff, 0 0 13px 6px #72bfffbd; }
+.wk:has(.td-pass) .wk-kicker { letter-spacing: .04em; }
+@container (max-width: 720px) and (orientation: portrait) {
+  .td-pass { background: #060a13; }
+  .td-pass canvas { mask-image: linear-gradient(0deg, #0005, #000 25%, #000 67%, #0003 81%, #0000); }
+  .wk:has(.td-pass) .wk-kicker:lang(en) { letter-spacing: 0; }
+  .wk:has(.td-pass) .wk-kicker:lang(en)::before { display: none; }
+}

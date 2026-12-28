@@ -7,6 +7,7 @@ type Label = {
   holder: HTMLElement
   note: HTMLElement | null
   last?: number
+  rulerVertical?: boolean
   width: number
 }
 export type Names = Map<BodyId, Label>
@@ -49,11 +50,17 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
       hide(); continue
     }
     const { x, y, r } = p
-    const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : 14
+    const measuring = view.mode === 'real' && view.step === 'signal'
+    const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : measuring ? 22 : 14
     const row = view.mode === 'real' && view.step === 'row'
-    const wide = row && frame.w < frame.h
-    const preferred = row ? (wide ? 2 : 0) + BODY_IDS.indexOf(id) % 2 : 0
-    const choices = [entry.last, preferred, ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
+    const wide = (row || measuring) && frame.w < frame.h
+    // Keep the Moon's tap area off the draggable ruler, particularly in portrait.
+    const side = measuring ? Number(id === 'moon') : row ? BODY_IDS.indexOf(id) % 2 : 0
+    const preferred = (wide ? 2 : 0) + side
+    // Retain the chosen side during a size change. Reconsider it if the
+    // device rotates or a previous chapter supplied a different placement.
+    const previous = !measuring || entry.rulerVertical === wide ? entry.last : undefined
+    const choices = [previous, preferred, ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
     let placed = false
     for (const i of choices) {
       if (i === undefined) continue
@@ -62,7 +69,7 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
       const b = { left: cx - w, top: cy - h, right: cx + w, bottom: cy + h }
       if (b.left < 2 || b.right > width - 2 || b.bottom > height || b.top < 0 || occupied.some(block => overlap(b, block))) continue
       if (marks.some(mark => mark.id !== id && blocksMark(b, mark))) continue
-      entry.last = i; occupied.push(b)
+      entry.last = i; entry.rulerVertical = measuring ? wide : undefined; occupied.push(b)
       holder.style.visibility = 'visible'
       holder.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0)`
       holder.style.setProperty('--sx', `${(x - cx).toFixed(1)}px`)
