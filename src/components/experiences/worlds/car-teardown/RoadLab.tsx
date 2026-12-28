@@ -37,7 +37,7 @@ export function createRoadMaterial(distance = { value: 0 }) {
 					'vec2 p=vec2(roadP.x+roadDistance,roadP.y);',
 					'float edge=abs(p.y);',
 					'float noise=grain(floor(p*410.))*.48+grain(floor(p*142.))*.29+grain(floor(p*998.))*.23;',
-					'vec3 asphalt=mix(vec3(.052,.049,.046),vec3(.205,.196,.186),noise);',
+					'vec3 asphalt=mix(vec3(.088,.086,.084),vec3(.142,.138,.134),noise);',
 					'asphalt *= 1.-.26*(1.-smoothstep(.08,.16,edge));',
 					'float mark=1.-smoothstep(.010,.013,abs(edge-.299));',
 					'float tick=1.-smoothstep(.006,.01,abs(fract((p.x+.016)*5.)-.5)*.2);',
@@ -52,7 +52,7 @@ export function createRoadMaterial(distance = { value: 0 }) {
 				].join('\n'),
 			)
 	}
-	asphalt.customProgramCacheKey = () => 'car-road-lab-v2'
+	asphalt.customProgramCacheKey = () => 'car-road-lab-v3'
 	return asphalt
 }
 

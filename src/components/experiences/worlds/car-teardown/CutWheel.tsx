@@ -25,7 +25,7 @@ export function createSectionRubber(tread = { value: 0 }, flex = { value: 0 }) {
 	const material = createRubber()
 	const prepare = material.onBeforeCompile
 	material.side = T.DoubleSide
-	material.color.set('#403d39')
+	material.color.set('#2b2e33')
 	material.roughness = 0.68
 	material.onBeforeCompile = (shader, renderer) => {
 		prepare.call(material, shader, renderer)

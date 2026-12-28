@@ -197,7 +197,7 @@ function wheelFinish(wheel: T.Object3D) {
 		for (const m of Array.isArray(part.material) ? part.material : [part.material]) {
 			if (!(m instanceof T.MeshStandardMaterial)) continue
 			if (m.name === 'Tireside' || m.name === 'Tiretread') {
-				m.color.set(m.name === 'Tireside' ? '#34322f' : '#2b2927')
+				m.color.set(m.name === 'Tireside' ? '#2a2d32' : '#212429')
 				m.metalness = .015
 				m.roughness = m.name === 'Tireside' ? .62 : .77
 			} else if (m.name === 'Rim1' || m.name === 'Rim2') {

@@ -5,7 +5,7 @@ import { BRAKE_GEOMETRY as B, VEHICLE_SPEC as S } from './vehicle-spec'
 import { caliperTravel, type BrakeState } from './brake-model'
 import { caliperLayout } from './brake-geometry'
 
-const paint = { color: '#4a4744', metalness: 0.55, roughness: 0.42 }
+const paint = { color: '#43464b', metalness: 0.55, roughness: 0.42 }
 const machined = { color: '#d6d0c6', metalness: 0.2, roughness: 0.55 }
 const cut = [new T.Plane(new T.Vector3(0, -1, 0), S.wheels.radius)]
 type State = { stateRef: RefObject<BrakeState> }

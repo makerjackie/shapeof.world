@@ -21,6 +21,7 @@ import { advanceBrake } from './brake-model'
 import { advanceSuspension } from './suspension-model'
 import { isWorldPaused } from '~/lib/world-playback'
 import { loadCarAsset } from './asset-loader'
+import { useFine } from '~/components/experiences/world-kit/fine'
 import { createStudioEnvironment } from './studio-light'
 import { DRIVEN, FORCE, forceFront, forceUniforms } from './force'
 import { type AssetProgress, CAR_ASSET_BYTES } from './asset-config'
@@ -569,6 +570,8 @@ function Contents(current: SceneProps) {
 	)
 }
 export function CarScene(p: SceneProps) {
+	// Screens with large pixels are drawn finer for as long as the computer keeps up.
+	const [dpr, watch] = useFine([1, 1.6], 0.5)
 	return (
 		<Canvas
 			className="ct-canvas"
@@ -576,8 +579,8 @@ export function CarScene(p: SceneProps) {
 			// per object, hidden alternatives skipped.
 			events={inspectionEvents}
 			shadows={{ type: T.PCFShadowMap }}
-			// Posters are captured at the device ratio; live views keep the 1.3 cap.
-			dpr={p.captureMode ? [1, 3] : [1, 1.3]}
+			// Posters are captured at the device ratio.
+			dpr={p.captureMode ? [1, 3] : dpr}
 			camera={{ position: [3.3, 1.85, 3.8], fov: 36, near: 0.01, far: 200 }}
 			gl={{
 				antialias: true,
@@ -602,6 +605,7 @@ export function CarScene(p: SceneProps) {
 				}
 			}}
 		>
+			{!p.captureMode && watch}
 			<Contents {...p} />
 		</Canvas>
 	)

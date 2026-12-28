@@ -67,7 +67,7 @@ export function SystemPicker({ drive, anchorsRef }: { drive: Drive; anchorsRef: 
 				.filter((item) => item.at && item.row)
 				.sort((a, b) => a.at!.y - b.at!.y)
 			const gap = Math.min(58, (height * 0.66) / systems.length),
-				edge = width - 176
+				edge = width - 56 - Math.max(...list.map(({ row }) => row!.offsetWidth))
 			let last = height * 0.12 - gap
 			const room = height * 0.12 + gap * systems.length
 			list.forEach(({ id, at, row }, i) => {

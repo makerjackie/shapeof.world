@@ -90,7 +90,7 @@ export const journey = {
 			'Every pair stays meshed and spinning. Only the red path carries the load. Try another gear.',
 		),
 		40,
-		b('挡位越高，车轮转得越快，劲越小。', 'The higher the gear, the faster the wheels turn and the weaker the push.'),
+		b('发动机转速不变，挡位越高，车轮越快，劲越小。', 'At the same engine speed, a higher gear turns the wheels faster but pushes with less force.'),
 	),
 	shaft: shot(
 		'drive',

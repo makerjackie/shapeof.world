@@ -138,7 +138,7 @@
 .ct-systems path { fill: none; stroke: #3b2f2266; stroke-width: 1; transition: stroke .2s; }
 .ct-systems path[data-on] { stroke: var(--wk-accent); stroke-width: 1.6; }
 .ct-systems circle { fill: var(--wk-accent); stroke: #f8f5ef; stroke-width: 1.5; }
-.ct-world .ct-systems[data-callouts='true'] button { position: absolute; left: 0; top: 0; justify-content: flex-start; min-width: 132px; height: 40px; padding: 0 14px; border-radius: 22px; background: #f8f5efb8; font-size: 15px; font-weight: 600; pointer-events: auto; transition: background .2s, color .2s; }
+.ct-world .ct-systems[data-callouts='true'] button { position: absolute; left: 0; top: 0; height: 40px; padding: 0 18px; border-radius: 22px; background: #f8f5efb8; font-size: 15px; font-weight: 600; pointer-events: auto; transition: background .2s, color .2s; }
 .ct-world .ct-systems[data-callouts='true'] button:active { scale: .97; }
 
 .ct-world .ct-locator { position: absolute; left: 0; top: 0; color: var(--wk-ink); pointer-events: none; }

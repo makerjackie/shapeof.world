@@ -191,7 +191,8 @@ export const VEHICLE_SPEC = {
 		aluminum: {color: '#a29f9c', metalness: 1, roughness: 0.5},
 		disc: {color: '#76726e', metalness: 1, roughness: 0.35},
 		caliper: {color: '#6b5a45', metalness: 0.42, roughness: 0.63},
-		rubber: {color: '#171614', metalness: 0, roughness: 0.85},
+		// A touch of blue: the warm paper all round turns neutral black into brown plastic.
+		rubber: {color: '#121418', metalness: 0, roughness: 0.85},
 		plastic: {color: '#1d1c1b', metalness: 0, roughness: 0.6},
 		glass: {
 			color: '#1e1d1c',
