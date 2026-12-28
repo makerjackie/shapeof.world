@@ -19,6 +19,8 @@ export type WoodSpec = {
   /** Bigger is a finer grain. */
   grain?: number
   seed?: number
+  /** Strength of the short dark pores, 1 for the bare wood close up. */
+  pores?: number
 }
 
 const NOISE = `
@@ -28,7 +30,7 @@ const NOISE = `
   float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= .5; } return v; }
 `
 const WOOD = `
-  uniform vec2 size, from; uniform vec3 dark, mid, light; uniform float mirror, curl, grain, seed; varying vec2 vUv;
+  uniform vec2 size, from; uniform vec3 dark, mid, light; uniform float mirror, curl, grain, seed, pores; varying vec2 vUv;
   ${NOISE}
   // x: colour 0..1, y: fine dark lines, z: pores, w: shimmer
   vec4 wood(vec2 p){
@@ -39,7 +41,7 @@ const WOOD = `
     float broad = fbm(vec2(ring * .105, p.y * .0021));
     float streak = fbm(vec2(ring * .55, p.y * .006 + 9.));
     float line = noise(vec2(ring * 2.3, p.y * .012)) * .6 + noise(vec2(ring * 5.1, p.y * .03 + 4.)) * .4;
-    float pore = smoothstep(.70, .92, noise(vec2(p.x * 7. + bend * 2., p.y * .33))) * smoothstep(.35, .7, streak);
+    float pore = smoothstep(.70, .92, noise(vec2(p.x * 7. + bend * 2., p.y * .33))) * smoothstep(.35, .7, streak) * pores;
     float wave = p.y * .36 + 5. * fbm(p * vec2(.035, .012)) + p.x * .05;
     float shim = sin(wave + 1.4 * sin(wave * .37)) * smoothstep(.36, .66, fbm(p * vec2(.022, .013) + 5.));
     return vec4(clamp((broad - .28) * 1.75 + (streak - .5) * .55, 0., 1.), smoothstep(.45, .92, line), pore, shim);
@@ -75,6 +77,7 @@ export function makeWood(renderer: THREE.WebGLRenderer, spec: WoodSpec): Wood {
     curl: { value: spec.curl ?? 0 },
     grain: { value: spec.grain ?? 1 },
     seed: { value: spec.seed ?? 1 },
+    pores: { value: spec.pores ?? 1 },
   }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
   quad.frustumCulled = false

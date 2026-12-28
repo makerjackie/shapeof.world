@@ -8,7 +8,7 @@ import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { arrange, type Arrangement, type Song } from './ukulele-arranger'
 import { UkulelePlayer } from './ukulele-audio'
 import { FRET_COUNT, SCALE_LENGTH, fretZ, stringX } from './ukulele-geometry'
-import { LESSON_STRING, LINE, OCTAVE, OPEN_PLACES, PLACES, fingerZ, fretAt, lineArrangement, openHz, stringHz } from './ukulele-lesson'
+import { LESSON_STRING, LINE, OCTAVE, PLACES, fingerZ, fretAt, lineArrangement, openHz, stringHz } from './ukulele-lesson'
 import { MAX_MIDI_BYTES, parseMidi, songFromMidi } from './ukulele-midi'
 import { UkuleleScene, type Shot } from './ukulele-scene'
 import { SONGS } from './ukulele-songs'
@@ -289,6 +289,7 @@ export class UkuleleController {
   private compare() {
     if (this.ui.done.half) return
     this.finishStep('half')
+    this.scene.brighten()
     this.later(950, () => this.press(0, 0.85))
     this.later(1900, () => this.press(OCTAVE, 0.85))
   }

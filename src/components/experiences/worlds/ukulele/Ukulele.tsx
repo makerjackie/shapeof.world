@@ -38,7 +38,7 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
   controlsRef.current = controls
 
   const incoming = useIncomingShareState()
-  const first = useRef({ step: readOption(incoming, 'step', STEPS, 'open'), fret: Math.round(readNumber(incoming, 'fret', 0, 0, FRET_COUNT)) })
+  const first = useRef({ step: readOption(incoming, 'step', STEPS, 'open'), fret: Math.round(readNumber(incoming, 'fret', 0, { min: 0, max: FRET_COUNT })) })
 
   const rootRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)

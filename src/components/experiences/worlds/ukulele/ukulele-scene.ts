@@ -35,7 +35,7 @@ const NV = 72 // samples along the part of a string that moves
 const RING = 8
 const MODES = 6
 /** Seconds for the drawn swing to fall to a third. */
-const RING_OUT = 1.25
+const RING_OUT = 1.7
 
 /** Half width of the body against distance from the saddle: a concert ukulele, 27 cm long. */
 const OUTLINE: ReadonlyArray<readonly [along: number, half: number]> = [
@@ -126,6 +126,7 @@ export class UkuleleScene {
   private rigs: Array<Rig> = []
   private focus = [true, true, true, true]
   private hold: Hold | null = null
+  private swell = 0
   private shadowFrames = 4
   private ray = new THREE.Raycaster()
   private plane = new THREE.Plane(new V3(0, 1, 0), -0.0075)
@@ -152,16 +153,16 @@ export class UkuleleScene {
     const mm = (box: readonly number[]) => ({ size: [(box[1] - box[0]) * 1000, (box[3] - box[2]) * 1000] as const, from: [box[0] * 1000, box[2] * 1000] as const })
     const k = small ? 0.6 : 1
     const px = (a: number, b: number) => [Math.round(a * k), Math.round(b * k)] as const
-    const top = wood({ ...mm(TOP), px: px(1536, 2084), dark: 0x6b3310, mid: 0xb86a26, light: 0xe2a050, mirror: true, curl: 0.17, grain: 1.05, seed: 3 })
-    const side = wood({ size: [120, 480], from: [-60, -90], px: px(512, 1536), dark: 0x32150a, mid: 0x5c2b14, light: 0x7d4422, curl: 0.12, grain: 1, seed: 8 })
-    const board = wood({ size: [50, 260], from: [-25, 140], px: px(512, 2048), dark: 0x140a07, mid: 0x2b1710, light: 0x462719, curl: 0, grain: 2.3, seed: 5 })
-    const table = wood({ size: [900, 900], from: [0, 0], px: px(1024, 1024), dark: 0x120a06, mid: 0x22130b, light: 0x352012, curl: 0.05, grain: 0.35, seed: 12 })
+    const top = wood({ ...mm(TOP), px: px(1536, 2084), dark: 0x6b3310, mid: 0xb86a26, light: 0xe2a050, mirror: true, curl: 0.17, grain: 1.05, seed: 3, pores: 0.7 })
+    const side = wood({ size: [120, 480], from: [-60, -90], px: px(512, 1536), dark: 0x32150a, mid: 0x5c2b14, light: 0x7d4422, curl: 0.12, grain: 1, seed: 8, pores: 0.25 })
+    const board = wood({ size: [50, 260], from: [-25, 140], px: px(512, 2048), dark: 0x0f0705, mid: 0x21110b, light: 0x371d12, curl: 0, grain: 2.6, seed: 5, pores: 0.22 })
+    const table = wood({ size: [900, 900], from: [0, 0], px: px(1024, 1024), dark: 0x0b0603, mid: 0x160c06, light: 0x24140a, curl: 0.04, grain: 0.3, seed: 12, pores: 0 })
     const mat = (w: Wood, o: THREE.MeshPhysicalMaterialParameters) => this.lit(new THREE.MeshPhysicalMaterial({ map: w.map, bumpMap: w.bump, ...o }))
     this.wood = {
       top: mat(top, { roughness: 0.46, bumpScale: 0.6, clearcoat: 1, clearcoatRoughness: 0.13 }),
       side: mat(side, { roughness: 0.42, bumpScale: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.2 }),
-      board: mat(board, { roughness: 0.52, bumpScale: 0.7, clearcoat: 0.12, clearcoatRoughness: 0.45 }),
-      table: mat(table, { roughness: 0.62, bumpScale: 0.5 }),
+      board: mat(board, { roughness: 0.58, bumpScale: 0.4, envMapIntensity: 0.45 }),
+      table: mat(table, { roughness: 0.7, bumpScale: 0.12, envMapIntensity: 0.4 }),
     }
 
     this.buildLight(small)
@@ -225,7 +226,7 @@ export class UkuleleScene {
     key.shadow.camera.far = 2.4
     key.shadow.bias = -0.00012
     key.shadow.normalBias = 0.00012
-    key.shadow.radius = 1.6
+    key.shadow.radius = 1
     this.scene.add(key, key.target)
   }
 
@@ -294,7 +295,7 @@ export class UkuleleScene {
     block.moveTo(-bw + br, b0).lineTo(bw - br, b0).quadraticCurveTo(bw, b0, bw, b0 + br).lineTo(bw, b1 - br).quadraticCurveTo(bw, b1, bw - br, b1)
       .lineTo(-bw + br, b1).quadraticCurveTo(-bw, b1, -bw, b1 - br).lineTo(-bw, b0 + br).quadraticCurveTo(-bw, b0, -bw + br, b0)
     this.add(plate(block, 0.0072, [-0.04, 0.04, -0.1, 0.1], 0.0014), board, [0, 0, 0])
-    const bone = this.lit(new THREE.MeshPhysicalMaterial({ color: 0xe9dcc0, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3 }))
+    const bone = this.lit(new THREE.MeshPhysicalMaterial({ color: 0xcbb68e, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.3 }))
     const saddle = new THREE.CapsuleGeometry(0.0013, 0.046, 4, 10).rotateZ(PI / 2)
     this.add(saddle, bone, [0, Y_BRIDGE - 0.0017, 0.0006])
     this.add(new THREE.BoxGeometry(0.0475, 0.004, 0.0024), bone, [0, 0.0068, 0.0006])
@@ -345,7 +346,7 @@ export class UkuleleScene {
       knob.scale.set(0.72, 0.5, 1)
     })
 
-    const bone = this.lit(new THREE.MeshPhysicalMaterial({ color: 0xeadfc6, roughness: 0.36, clearcoat: 0.4, clearcoatRoughness: 0.25 }))
+    const bone = this.lit(new THREE.MeshPhysicalMaterial({ color: 0xc4ad84, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.25 }))
     this.add(new THREE.BoxGeometry(wN * 2, 0.0052, 0.0034), bone, [0, Y_NUT - 0.0029, -S - 0.0016])
 
     for (let n = 1; n <= FRET_COUNT; n++) {
@@ -369,7 +370,7 @@ export class UkuleleScene {
     }
     const band: Array<number> = []
     for (let k = 0; k < NV - 1; k++) band.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2)
-    this.fingerMat = this.lit(new THREE.MeshPhysicalMaterial({ roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, emissiveIntensity: 0.22 }))
+    this.fingerMat = this.lit(new THREE.MeshPhysicalMaterial({ roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08, emissiveIntensity: 0.1 }))
     const tip = new THREE.SphereGeometry(1, 36, 24)
 
     for (let i = 0; i < 4; i++) {
@@ -408,8 +409,8 @@ export class UkuleleScene {
           float w = amp * pow(max(0., sin(3.14159265 * uv.x)), .92); vA = w / (w + thick * 3.); vX = uv.y;
           vec3 p = mix(a, b, uv.x) + vec3(uv.y * (w + thick), 0., 0.); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
         fragmentShader: `uniform vec3 color; uniform float alpha, line; varying float vX, vA; void main(){
-          float x = abs(vX), e = fwidth(vX) * 1.6;
-          float dense = .10 + .62 * pow(x, 7.);
+          float x = abs(vX), e = min(.5, fwidth(vX) * 1.2);
+          float dense = .17 + .7 * pow(x, 5.);
           float rim = smoothstep(1. - e * 2.4, 1. - e * 1.1, x) * line;
           gl_FragColor = vec4(color, alpha * vA * max(dense, rim) * (1. - smoothstep(1. - e, 1., x))); }`,
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -450,6 +451,11 @@ export class UkuleleScene {
     this.rigs.forEach((r) => {
       r.swing = null
     })
+  }
+
+  /** The lamp comes up for a moment. */
+  brighten() {
+    this.swell = 1
   }
 
   /** The strings that matter now; the others go dark. */
@@ -504,7 +510,7 @@ export class UkuleleScene {
     }
     if (tall) {
       const head = h < 700 ? 168 : 196
-      if (shot === 'whole') return place(-0.47, 0.012, h * (h < 700 ? 0.33 : 0.31), h * 0.83, w / 2, 0, { tilt: 0.42, yaw: 0, fov: 34, blur: 0.8 })
+      if (shot === 'whole') return place(-0.47, 0.012, h * (h < 700 ? 0.33 : 0.25), h * (h < 700 ? 0.83 : 0.825), w / 2, 0, { tilt: 0.42, yaw: 0, fov: 34, blur: 0.8 })
       if (shot === 'string') return place(-0.392, 0.01, head, h - (h < 700 ? 118 : 146), w / 2, 0, { tilt: 0, yaw: -0.12, fov: 28, blur: 0.35 })
       const scale = clamp(0.078 / (h - head - 256), 0.000205, 0.00026)
       return { scale, z: -0.3985 + (h / 2 - head - 4) * scale, x: 0, tilt: 0, yaw: -0.14, fov: 28, blur: 0.4 }
@@ -512,7 +518,7 @@ export class UkuleleScene {
     const side = Math.max(18, w * 0.042)
     if (shot === 'whole') return place(-0.478, 0.09, side, w - side * 0.8, h * (low ? 0.57 : 0.585), 0.205 / (h * (low ? 0.86 : 0.68)), { tilt: 0.4, yaw: -0.1, fov: 30, blur: 0.8 })
     if (shot === 'string') return place(-0.398, 0.036, side, w - side, h * (low ? 0.51 : 0.475), 0.205 / (h * 1.02), { tilt: 0.2, yaw: 0, fov: 28, blur: 0.35 })
-    return place(-0.41, -0.17, side * 0.4, w - side * 0.4, h * (low ? 0.53 : 0.48), 0.036 / (h * (low ? 0.36 : 0.27)), { tilt: 0.2, yaw: 0, fov: 28, blur: 0.4 })
+    return place(-0.3955, -0.165, 0, w, h * (low ? 0.53 : 0.48), 0.036 / (h * (low ? 0.36 : 0.27)), { tilt: 0.2, yaw: 0, fov: 28, blur: 0.4 })
   }
 
   private moveCamera(dt: number, calm: boolean) {
@@ -580,7 +586,8 @@ export class UkuleleScene {
     const f = r.fret
     const zB = f > 0 ? fretZ(f) : -S
     const thin = STRING_RADIUS[i]
-    const rad = Math.max(thin, this.cam.scale * 0.62) // never thinner than the screen can show
+    // never thinner than the screen can show, and the one that matters a little stouter
+    const rad = Math.max(thin, this.cam.scale * (alone && this.focus[i] ? 1.25 : 0.7))
     const Bx = stringX(i, zB)
     const By = f > 0 ? Y_FRET + rad : Y_NUT
     const Cx = stringX(i, 0)
@@ -594,7 +601,7 @@ export class UkuleleScene {
     r.lit += ((this.focus[i] ? 1 : 0) - r.lit) * (calm ? 1 : 1 - Math.exp(-dt * 9))
 
     // big enough to see, small enough to stay off the next string
-    const size = Math.min((this.shot === 'whole' ? 11 : this.shot === 'neck' ? 20 : 15) * this.cam.scale, alone ? 0.0085 : 0.0046)
+    const size = Math.min((this.shot === 'whole' ? 14 : this.shot === 'neck' ? 24 : 26) * this.cam.scale, alone ? 0.0088 : 0.0052)
     const amp = swing ? size * (0.45 + 0.55 * swing.vel) : 0
     const held = this.hold?.s === i ? this.hold : null
     const moving = !calm && swing !== null && !held
@@ -636,14 +643,14 @@ export class UkuleleScene {
     // with motion off the outline of the swing stays, still, for as long as the string is the one being looked at
     const rest = calm && (alone ? this.focus[i] : fade > 0.02)
     u.amp.value = rest ? size : amp * fade
-    u.alpha.value = held ? 0 : rest ? 0.95 : 0.85 * Math.min(1, age / 0.05 + 0.4)
+    u.alpha.value = held ? 0 : rest ? 0.95 : Math.min(1, age / 0.05 + 0.4) * (0.5 + 0.5 * fade)
     u.line.value = rest ? 0.8 : 0
     r.blur.visible = !held && u.amp.value > this.cam.scale * 0.6
 
-    const glow = r.lit * (0.12 + 0.75 * r.energy) + (held ? 0.35 : 0)
+    const glow = r.lit * ((alone ? 0.55 : 0.1) + 1.5 * r.energy) + (held ? 0.5 : 0)
     r.mat.emissiveIntensity = glow
-    r.mat.color.set(this.theme.string).multiplyScalar(0.34 + 0.66 * r.lit)
-    r.deadMat.color.set(this.theme.string).multiplyScalar(0.3 + 0.32 * r.lit)
+    r.mat.color.set(this.theme.string).multiplyScalar(0.3 + 0.7 * r.lit)
+    r.deadMat.color.set(this.theme.string).multiplyScalar(0.3 + 0.2 * r.lit)
 
     // the fingertip: comes down behind the fret, or lifts away
     const goal = fingerZ(f > 0 ? f : Math.max(1, r.shown))
@@ -671,6 +678,8 @@ export class UkuleleScene {
       const m = this.frets[n]!
       m.emissiveIntensity += ((on ? 0.9 : 0) - m.emissiveIntensity) * (calm ? 1 : 1 - Math.exp(-dt * 14))
     }
+    this.swell *= Math.exp(-dt / 0.9)
+    this.key.intensity = this.theme.key[1] * (1 + (calm ? 0 : 0.45 * this.swell))
     if (moving || this.shadowFrames > 0) {
       this.renderer.shadowMap.needsUpdate = true
       this.shadowFrames = moving ? 2 : this.shadowFrames - 1

@@ -49,6 +49,18 @@ export function drawTrace(canvas: HTMLCanvasElement, o: {
     wave(o.compare, mid(0), 0, 1)
   }
   const y = mid(rows - 1)
+  if (o.compare && Math.abs(o.hz / o.compare - 2) < 1e-3) {
+    // twice as often: one swing of the open string is exactly two of these
+    g.strokeStyle = `rgba(${o.ink},.5)`
+    g.lineWidth = 1
+    for (let n = 0; n / o.compare <= TRACE_SECONDS; n++) {
+      const x = X(n / o.compare / TRACE_SECONDS)
+      g.beginPath()
+      g.moveTo(x, mid(0) - size)
+      g.lineTo(x, y + size)
+      g.stroke()
+    }
+  }
   const part = o.calm || o.vel === 0 ? 1 : Math.min(1, o.age / (TRACE_SECONDS * SLOWER))
   g.strokeStyle = `rgba(${o.accent},.3)`
   g.lineWidth = 1.5

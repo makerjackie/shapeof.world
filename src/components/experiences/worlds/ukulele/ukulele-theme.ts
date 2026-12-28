@@ -61,7 +61,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     string: 0xf4e8d0,
     strings: ['#ffb861', '#ffb861', '#ffb861', '#ffb861'],
     fret: 0xffa04a,
-    finger: 0xf0963c,
+    finger: 0xd9661a,
     post: { shadow: [0.012, 0.006, 0.002], sat: 1.06, high: [1, 0.995, 0.98], ca: 0, bloom: 0.26, threshold: 1.05, vig: 0.42 },
     hud: { accent: '240,160,80', ink: '243,207,166', dim: '201,171,134', paper: '16,10,7', note: '26,18,12', noteInk: '#f5e6cf', hotInk: '#1a0e06', chordFont: "italic 500 {s}px 'Cormorant Garamond', Georgia, serif", perString: false },
   },
