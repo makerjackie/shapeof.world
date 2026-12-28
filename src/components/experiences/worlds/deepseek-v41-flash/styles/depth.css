@@ -190,3 +190,79 @@
   .wk .ds41[data-depth] .wk-tabs button { height:30px; }
   .wk .ds41[data-depth="3"] .ds-depth-context { display:none; }
 }
+
+/* The score diagram uses fixed word weights, shared zero, and a direct
+   return to the hidden state or the first changed expert roster. */
+.wk .ds41 .ds-branches button[data-incoming] {
+  background-image:linear-gradient(135deg,#60eddc 0 6px,transparent 6.5px);
+}
+.wk .ds41 .ds-inline:is(.ds-open-gap,.ds-first-switch) { gap:3px; color:var(--wk-accent); }
+.ds41 .ds-leaders { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.wk .ds41 .ds-leaders button {
+  display:grid; justify-items:center; gap:2px; padding:6px 0; color:#bad2df; min-width:0;
+  background:#c7eff806; border:1px solid #bbddff29; border-radius:7px; font-size:14px;
+  font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.35;
+}
+.wk .ds41 .ds-leaders button[data-leading] { background:#ffe19c08; border-color:#ffca7773; }
+.wk .ds41 .ds-leaders button b { font-weight:600; color:#f4faff; }
+.wk .ds41 .ds-leaders button strong { font-weight:510; color:#e8f8ff; }
+.wk .ds41 .ds-leaders button[data-leading] :is(b,strong) { color:var(--wk-accent); }
+.ds-gap-bars { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); }
+.wk .ds41 .ds-gap-bars button {
+  display:grid; place-content:stretch; color:#b7ced9; border-radius:4px; padding:5px 0 2px;
+  font:12px/1.2 var(--ds-number); gap:4px; border:0;
+}
+.wk .ds41 .ds-gap-bars button[aria-pressed=true] {
+  background:#ffe3a316; outline:1px solid #ffcc71a8; color:var(--wk-accent);
+}
+.ds-gap-bars span {
+  display:block; height:clamp(39px,5.5cqh,63px); position:relative;
+  background:linear-gradient(to bottom,transparent calc(50% - .5px),#a4dbfa48 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px));
+}
+.ds-gap-bars i { display:block; position:absolute; left:27%; width:46%; bottom:50%; border-radius:3px; background:var(--ds-teal); }
+.ds-gap-bars i[data-negative] { bottom:auto; top:50%; background:#ff886f; }
+.wk .ds41 .ds-assembly.ds-gap-equation { padding-block:4px; color:#d0e5f3; font-size:14px; min-height:35px; }
+.ds-gap-equation strong { color:#e5ffff; font-weight:600; }
+.ds41 .ds-revert { padding:12px 1px; border-block:1px solid var(--ds-rule); display:grid; gap:9px; }
+.ds41 .ds-revert p { color:white; }
+@media (hover:hover) {
+  .wk .ds41 :is(.ds-gap-bars,.ds-leaders) button:hover { background-color:#b4eff316; color:#fff; }
+}
+@container (max-width:1100px) or (max-height:740px) {
+  .wk .ds41 .ds-assembly.ds-gap-equation { font-size:13px; }
+  .wk .ds41 .ds-gap-bars button { font-size:11px; gap:2px; padding-block:2px; }
+  .wk .ds41 .ds-leaders button { font-size:13px; padding-block:3px; }
+}
+@container (max-width:760px) or (max-height:510px) {
+  .wk .ds41 .ds-assembly.ds-gap-equation { font-size:12px; min-height:30px; }
+  .wk .ds41 .ds-leaders button { font-size:12px; padding-block:2px; }
+  .ds-gap-bars span { height:30px; }
+}
+@container (max-height:420px) and (orientation:landscape) {
+  .wk .ds41 .ds-gap-actions button { font-size:12px; min-height:27px; }
+  .wk .ds41 .ds-leaders button { font-size:11px; line-height:1.28; gap:1px; }
+  .wk .ds41 .ds-assembly.ds-gap-equation { font-size:11px; min-height:26px; }
+  .ds-gap-bars span { height:23px; }
+}
+
+.ds41 .ds-route-change { display:grid; gap:10px; padding-block:5px 12px; border-bottom:1px solid var(--ds-rule); }
+.ds41 .ds-crossing { display:grid; grid-template-columns:minmax(70px,24%) 1fr minmax(70px,24%); }
+.ds41 .ds-ranks { display:grid; grid-auto-rows:30px; }
+.wk .ds41 .ds-ranks button {
+  display:grid; grid-template-columns:minmax(24px,1fr) minmax(37px,1.4fr); place-items:center;
+  margin:1px 0; padding:0 3px; border-radius:4px; color:#c4dce9; font:13px/1.25 var(--ds-number);
+  background:#b7eaff0a;
+}
+.wk .ds41 .ds-ranks button span { font-size:12px; opacity:.84; }
+.wk .ds41 .ds-ranks button b { font-weight:550; }
+.wk .ds41 .ds-ranks button[data-motion=in] { color:var(--ds-teal); }
+.wk .ds41 .ds-ranks button[data-motion=out] { color:#ff9981; }
+.wk .ds41 .ds-ranks button[aria-pressed=true] { color:var(--wk-accent); background:#ffd98617; outline:1px solid #ffc87596; }
+.wk .ds41 .ds-ranks button:nth-child(7) { border-top:1px dashed #deeeff55; }
+.ds41 .ds-rank-paths { position:relative; }
+.ds41 .ds-crossing .ds-rank-paths svg { position:absolute; inset:0; display:block; width:100%; height:100%; min-height:0; align-self:stretch; }
+.ds41 .ds-rank-cost { font-variant-numeric:tabular-nums; }
+@container (max-width:390px) {
+  .wk .ds41 .ds-ranks button,.wk .ds41 .ds-rank-cost { font-size:12px; }
+  .wk .ds41 .ds-ranks button span { font-size:11px; }
+}

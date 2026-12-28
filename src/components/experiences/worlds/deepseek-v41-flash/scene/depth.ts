@@ -1,6 +1,7 @@
 import type { DepthGraph, SceneProps } from '../contract'
 import { arc, badge, bank, bead, finish, fraction, lead, panel, relative, type Panel } from './depth-parts'
 import { signalOrder, type SignalName } from '../signal/order'
+import { spread } from './spread'
 import { stack } from './depth-stack'
 import { chip, cyan, gold, ice, mint, navy, peak, periwinkle, piece, plate, polarity } from './parts'
 import { add, clamp, curve, type Pick, type V } from './space'
@@ -187,6 +188,6 @@ export function depth(p:SceneProps, graph:DepthGraph, aspect:number) {
   switch (graph.view) {
     case 1: return stack(p,graph,aspect)
     case 2: return layer(p,graph,aspect)
-    case 3: return readout(p,graph,aspect)
+    case 3: return graph.comparison ? spread(geometry(aspect),p.lang,graph.comparison,graph.channel) : readout(p,graph,aspect)
   }
 }

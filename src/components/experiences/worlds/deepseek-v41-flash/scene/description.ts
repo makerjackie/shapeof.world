@@ -25,10 +25,15 @@ const depth:Record<1|2|3,Pair>={
   3:['微型网络读出。每个候选的分数是十二个乘积之和。','Miniature readout. Each candidate score sums twelve products.'],
 }
 
+const gap:Pair=[
+  '读出分差。十二组向量变化和固定权重差分别相乘，再把乘积相加。点任意一组看算式。',
+  'Score gap. Twelve changes in the final vector multiply fixed weight differences, then add up. Select a row to inspect it.',
+]
+
 /** Only the type of view changes this label. No layer, channel, live value,
  * filenames or local content is announced while the user scrubs or rotates. */
 export function sceneLabel(p:SceneProps) {
-  const description=p.explore?.signal ? scenes.neurons : p.stage==='machine' && p.explore?.depth ? depth[p.explore.depth.view]
+  const description=p.explore?.depth?.comparison ? gap : p.explore?.signal ? scenes.neurons : p.stage==='machine' && p.explore?.depth ? depth[p.explore.depth.view]
     : p.stage==='tokens' && p.explore?.entrance ? entrance
     : scenes[p.stage]
   return p.lang==='zh'

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CaretRight, ArrowRight } from '@phosphor-icons/react'
 import { Tabs } from '~/components/experiences/world-kit'
 import { Evidence, Range } from './Controls'
+import { GapEntry, GapFacts, Reroute } from './MarginPanel'
 import { AttentionMath, TokenStrip } from './DepthAttention'
 import { CoordinatesTable, LayerControl, norm2, vec, type Detail } from './DepthCells'
 import { SignalFacts } from './signal/SignalFacts'
@@ -85,6 +86,7 @@ function Trajectory({ui,d,change}:Detail&Pages){
         'Bar height is the length of the 12D difference. The peak is L'+d.peak+'. '+d.changed+' layers changed their expert sets.'):
       line('每条代表该层读出向量的欧氏长度，上限为本次最大值。点任意一条，逐维对照。',
         'Bar heights are vector lengths, scaled to this pass’s maximum. Select a bar to see individual coordinates.')}</p>
+    {different&&<div className="ds-runline"><GapEntry ui={ui} d={d}/><Reroute ui={ui} d={d}/></div>}
     {d.other&&<code>{'ΔE = '+numeric(difference(current.embedding,before.embedding),6)+'\nΔH = '+numeric(difference(current.hidden,before.hidden),6)}</code>}
     <div className="ds-eval"><span>ID {current.token} · #{current.position}</span><b>{l.kind}{m?' · Engram':''}</b></div>
     <TokenStrip ui={ui} d={d}/>
@@ -124,6 +126,7 @@ function Output({ui,d}:Detail){
   const {current:r,before,initial,index,winner,head,different}=d
   const terms=r.terms[index]
   return <>
+    {d.graph.comparison?<GapFacts ui={ui} d={d} g={d.graph.comparison}/>:different&&<GapEntry ui={ui} d={d}/>}
     <div className="ds-eval"><span>{line('首选','Top')} {visible(r.choices[0].text)}</span>
       <b>{line('抽到 ','Draw ')}{visible(r.draw.text)}</b></div>
     <Range name={line('温度','Temperature')} min={0} max={2} step={.01} value={s.temp} show={s.temp.toFixed(2)}
@@ -137,7 +140,7 @@ function Output({ui,d}:Detail){
     <table className="ds-data ds-depth-candidates">
       <thead><tr><th>{line('候选','Word')}</th><th>z</th>{different&&<th>{line('对照','Ref.')}</th>}<th>p</th></tr></thead>
       <tbody>{head.map(({candidate:c},i)=><tr key={c.id} data-on={index===i} data-logit={c.logit} data-probability={c.p}>
-        <th scope="row"><button type="button" onClick={()=>set({outputRow:i,depth:3,shown:true})}>{visible(c.text)}</button></th>
+        <th scope="row"><button type="button" onClick={()=>set({outputRow:i,depth:3,margin:false,shown:true})}>{visible(c.text)}</button></th>
         <td>{numeric(c.logit,4)}</td>
         {different&&<td>{pct(before.choices.find(t=>t.id===c.id)!.p)}</td>}<td>{pct(c.p)}</td>
       </tr>)}</tbody>

@@ -1,3 +1,4 @@
+import type { LeaderGap } from './margin'
 import type { Panorama } from './mini/panorama'
 import type { DrawFrame } from './signal/plot'
 import type { NetworkFrame } from './mini/network-types'
@@ -81,6 +82,7 @@ export interface DepthGraph {
   hidden: readonly number[] // final RMS readout
   head: readonly { candidate:Candidate; terms:readonly number[] }[] // vocabulary order, no bias
   target: number // selected vocabulary ID
+  comparison?: LeaderGap // optional change in two raw candidate scores
   channel: number // selected final coordinate 0…11
 }
 export interface Explore {

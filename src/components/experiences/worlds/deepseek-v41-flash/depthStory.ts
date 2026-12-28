@@ -2,9 +2,62 @@ import type { Words } from './copy'
 import { expertName, type DepthLens } from './depth'
 import type { Lab } from './lab'
 import { pct, visible } from './model'
+import { signedGap } from './margin'
 import { outcome } from './signal/intervene'
 import { describe } from './signal/words'
 import { numeric } from './wire'
+
+/** Describe the actual banks read at this position, including unfilled pairs.
+ * The summary may not assign learned semantics to a layer or an expert. */
+function layerWork(d:DepthLens,en:boolean){
+  const {layer:l,before}=d
+  const {id,kind,attention:a}=l
+  const pick=(zh:string,english:string)=>en?english:zh
+  if(d.different && d.switches[id]){
+    const old=before.layers[id].gate.selected
+    const away=old.filter(x=>!l.gate.selected.includes(x))
+    const joined=l.gate.selected.filter(x=>!old.includes(x))
+    const ids=(list:readonly number[])=>list.map(v=>'#'+v).join(' ')
+    const first=d.first?.id===id
+    const label=first?pick('首次换专家','First change'):pick('专家变化','New selection')
+    return {note:label+pick('。新选中 ',' · in ')+ids(joined)+pick('，退出 ',' · out ')+ids(away)+pick('。点带青色角标的编号看排名。','. Pick a marked ID to see its rank.'),
+      short:label+' · '+pick('新选中 ','in ')+ids(joined)}
+  }
+  const local=a.localCount
+  const global=a.globalCount
+  const label='L'+id
+  const values=pick('这一步读 '+local+' 个局部位置和 '+global+' 条全局记录。','Read '+local+' local and '+global+' global entries.')
+  if(id===0)return {
+    note:pick('把 ID '+d.current.token+' 的嵌入复制到四路。注意力只看左边和自身，共 '+local+' 个位置。点「追踪这一层」跟进去。',
+      'Copy ID '+d.current.token+'’s embedding into four streams. Attention sees '+local+' positions up to this token. Trace this layer.'),
+    short:pick('从嵌入开始，只看左边和自己。','Start with four copies of the embedding.')}
+  if(id===1)return {
+    note:pick('用相邻的词元编号查 24 个地址。四个门分别决定写入多少，再让注意力读 '+local+' 个局部位置。',
+      'Nearby token IDs select 24 memory rows. Four gates scale their writes. Local attention reads '+local+' positions.'),
+    short:pick('查 24 行记忆，再做局部注意力。','Read 24 memory rows before local attention.')}
+  if(id===19)return {
+    note:pick('编码器最后一层。把四路状态交给解码器。下一层会从这里投影出多层共用的全局记忆。',
+      'The final encoder layer passes four streams to the decoder. L20 builds its shared global memory from this handoff.'),
+    short:pick('编码器在这里把状态交给解码器。','The encoder hands its states to the decoder.')}
+  if(id===20)return {
+    note:pick('解码从这里开始。用编码末端的状态逐个生成全局记录，留给后面的层。','Decoding starts here. Build shared global entries from the final encoder states. ')+values,
+    short:pick('解码第一层，写入后面共用的全局记忆。','Start the decoder’s shared memory.')}
+  if(id===39)return {
+    note:pick('最后一次组合局部与全局信息，经过专家和四路写回。点「读出」看这 12 个数如何决定排名。',
+      'Combine local and global inputs, run the experts and mix four streams. Open Head to see these 12 numbers rank six words.'),
+    short:pick('最后一层，点「读出」看排名。','Open Head to see how scores are made.')}
+  if(kind==='Full')return {
+    note:(l.memory?pick('先查 24 行记忆。','Read 24 memory rows. '):'')+
+      pick('每两个位置合成一条全局记录，'+(a.pending?'最后一个还在等配对。':'本层重新挑选。'),
+        'Pool pairs into global entries. '+(a.pending?'One token awaits its partner. ':'Select fresh entries. '))+values,
+    short:label+pick(l.memory?' 先查记忆，再合并成对位置。':' 每两项合并一次，重新选位置。',l.memory?' · memory, then pair pooling':' · pool pairs and select positions')}
+  if(kind==='Reindex')return {
+    note:pick('沿用 L20 的全局记忆，在它给出的候选范围内重新选位置。','Re-score the candidate pool from L20 using its global memory. ')+values,
+    short:pick('在 L20 的候选里重新选位置。','Re-rank the candidates from L20.')}
+  return {
+    note:pick('借用 L'+l.kv+' 的全局记忆和 L'+l.index+' 选的位置，用自己的查询重新算注意力。','Reuse L'+l.kv+' memory and L'+l.index+' picks. Compute fresh attention with this layer’s own query. ')+values,
+    short:pick('复用 L'+l.index+' 的位置，重算注意力。','Reuse L'+l.index+' picks. Recompute attention.')}
+}
 
 export function depthStory(l:Lab,d:DepthLens,w:Words) {
   const {s,input,lang}=l
@@ -38,6 +91,19 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
     return {title,text:note,short,narrow:label,caption:[w.mini,label+' · '+link],
       summary,cinema:line('40 层微型实算','40-layer miniature')+' · '+label+' · '+title}
   }
+  if(d.graph.comparison){
+    const g=d.graph.comparison, label=g.b1.text.trim()||visible(g.b1.text), old=g.a1.text.trim()||visible(g.a1.text)
+    const title=g.end>0?line('「'+label+'」怎么反超的？','Why “'+label+'” leads'):
+      g.end<0?line('「'+old+'」为什么还领先？','Why “'+old+'” still leads'):line('为什么打平了？','Why are they tied?')
+    const pair=label+' − '+old
+    const result=signedGap(g.start)+' → '+signedGap(g.end)
+    const channel='H'+(s.channel+1)
+    const text=line('用「'+label+'」的原始分减去「'+old+'」的。把 12 项变化相加，分差从 '+signedGap(g.start)+' 变成 '+signedGap(g.end)+'。点任一项看乘法。',
+      'Subtract the score for “'+old+'” from “'+label+'”. Twelve terms move that gap from '+signedGap(g.start)+' to '+signedGap(g.end)+'. Pick a term.')
+    return {title,text,short:line(pair+'　'+result,pair),narrow:result,caption:[w.mini,channel+' · '+signedGap(g.terms[s.channel])],
+      summary:pair+' · '+result,cinema:line('40 层微型实算','40-layer miniature')+' · '+pair+'   '+result}
+  }
+  const work=layerWork(d,lang==='en')
   const id=layer.id
   const which=(id<20?line('编码','Encoder '):line('解码','Decoder '))+(id%20+1)
   const selected='L'+id+' · '+which
@@ -59,8 +125,7 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
     ? line('把最后的向量归一化。每个候选各有 12 个乘积，相加就是它的分数。点一个词或一条线看算式。',
       'Normalize the final state. Each candidate score sums 12 products. Pick a word or wire to inspect it.')
     : !opening
-    ? line('点「追踪这一层」，从输入一路看到输出。也可以点图中的注意力、专家或 mHC，直接打开那道计算。',
-      'Trace the layer from input to output, or tap Attn, an expert or mHC to go directly to a calculation.')
+    ? work.note
     : d.other
     ? line('显示当前句减去另一句。入口一样，前文和位置可能不同。','Current minus other context. The embedding matches, but context and position can change. ')+compare
     : r.muted
@@ -68,7 +133,7 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
     : line('每层留下一组 12 个数。拖动选层，关掉一个专家，看变化能传多远。',
         'Every layer leaves twelve numbers. Scrub to a layer and mute one expert to see how far the change travels.')
   const short=head?line('点候选词或连线看乘积。','Pick a word or a wire.')
-    :!opening?line('点「追踪这一层」查看每一步。','Trace this layer, one operation at a time.')
+    :!opening?work.short
     :d.different?shift+compare:line('拖动选层，再关掉一位专家。','Pick a layer and mute an expert.')
   const here=head?'H'+(s.channel+1)+' → '+label:selected
   const caption=head?here+' · '+pct(winner.p):d.different?

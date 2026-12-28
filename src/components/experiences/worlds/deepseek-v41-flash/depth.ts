@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DepthGraph, Lang, TraceRecord } from './contract'
+import { compareLeaders, firstReroute } from './margin'
 import { examples } from './evidence'
 import { vocabulary } from './mini'
 import { createDepth, depthExpert, depthSpec, warmDepth, type DepthLayer, type DepthRun } from './mini/depth'
@@ -40,7 +41,9 @@ export function createSweep() {
     // During an intervention the original winner stays under observation even
     // when another candidate overtakes it. The visitor may select any other row.
     const target=(cutLayer>=0?before:current).choices[0].id
-    return {current,before,other,canCompare,different,cutLayer,outputs,differences,deltas,switches,changed,peak,head,target}
+    const gap=different?compareLeaders(before,current):null
+    const first=different?firstReroute(before,current):null
+    return {current,before,gap,first,other,canCompare,different,cutLayer,outputs,differences,deltas,switches,changed,peak,head,target}
   }
   function clear(){ model.clear();alternate.clear() }
   return {evaluate,clear}
@@ -60,6 +63,7 @@ export function depthView(comparison:Sweep,s:Setup) {
   const graph:DepthGraph={
     view:s.depth===4?2:s.depth||1,outputs,differences,cut:cutLayer,muted:current.muted?.channel===undefined?(current.muted?.expert??-1):-1,
     input:layer.input,afterAttention:layer.afterAttention,expertInput:layer.expertInput,
+    comparison:s.depth===3 && s.margin ? comparison.gap??undefined : undefined,
     branches,expert,hidden:current.hidden,head,target:winner.id,channel:s.channel,
   }
   return {...comparison,graph,layer,index,winner,initial,branch:branches[s.branchRank],
@@ -111,6 +115,11 @@ export function depthRecords(d:DepthLens,s:Setup,key:string) {
   }
   add('depthHidden',run.hidden,'12 values')
   add('depthLogits',run.choices.flatMap(c=>[c.id,c.logit,c.p]),'ID, logit, p')
+  if(d.graph.comparison){
+    const {a0,b0,start,end,shift,terms,state,weights}=d.graph.comparison
+    add('depthMarginTerms',terms.flatMap((term,i)=>[state[i],weights[i],term]),'ΔH, Wb−Wa, product')
+    add('depthMargin',[a0.id,b0.id,start,shift,end],'A, B, reference gap, shift, current gap')
+  }
   add('depthDraw',[run.temperature,run.seed,run.draw.id],'T, seed, ID')
   return rows
 }

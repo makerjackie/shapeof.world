@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowUUpLeft, ArrowBendDownRight, CaretRight, Graph, Shuffle } from '@phosphor-icons/react'
 import { Tabs, Transport } from '~/components/experiences/world-kit'
 import { SignalEntry, SignalControls } from './signal/SignalControls'
+import { GapEntry, GapControls } from './MarginPanel'
 import { UnitEntry } from './signal/Unit'
 import { ContextTabs, Range } from './Controls'
 import { expertName, type DepthLens } from './depth'
@@ -45,7 +46,9 @@ function Branches({ui,d}:Detail) {
       {g.branches.map(({id,weight},rank)=>{
         const active=rank===s.branchRank
         const muted=d.layer.muted===id
-        return <button type="button" key={rank} aria-pressed={active} data-branch={id} data-off={muted||undefined}
+        const fresh=d.different && rank<6 && !d.before.layers[s.layer].gate.selected.includes(id)
+        return <button type="button" key={rank} aria-pressed={active} data-branch={id} data-incoming={fresh||undefined} data-off={muted||undefined}
+          title={fresh?line('本次新入选','New selection'):undefined}
           onClick={()=>active ? s.depth===1 ? set({depth:2,shown:true}) : ui.open() : set({branchRank:rank,shown:true})}>
           <span>{expertName(id)}</span><small>{d.layer.blocked?.expert===id?'G'+(d.layer.blocked.channel+1)+' ×0':muted ? line('已关','Off') : weight.toFixed(3)}</small>
         </button>
@@ -110,6 +113,9 @@ function Readout({ui,d}:Detail) {
 export function DepthControls({ui,d}:Detail) {
   const {lab:{s,input},copy:{line},set,go}=ui
   const view=s.depth
+  const unit=view===1&&!d.other&&(!d.current.muted?d.canCompare:d.current.muted.channel!==undefined)
+  const gap=d.graph.comparison
+  const crossing=view===2&&d.canCompare&&d.switches[s.layer]>0
   if(ui.lab.signal)return <SignalControls ui={ui} d={d} q={ui.lab.signal}/>
   return <>
     <div className="ds-runline ds-depth-views">
@@ -118,13 +124,15 @@ export function DepthControls({ui,d}:Detail) {
       </button>
       <Tabs label={line('画面','Diagram')} value={String(view)} tabs={[
         {id:'1',label:line('全网','All')},{id:'2',label:line('层内','Layer')},{id:'3',label:line('读出','Head')},
-      ]} onChange={next=>set({depth:Number(next) as 1|2|3,shown:true})}/>
+      ]} onChange={next=>set({depth:Number(next) as 1|2|3,margin:false,shown:true})}/>
     </div>
     <div className="ds-runline ds-depth-context">
       <ContextTabs ui={ui}/>
-      {view===2&&d.canCompare?<SignalEntry ui={ui}/>:view===1&&d.canCompare&&!d.other&&
-        (!d.current.muted||d.current.muted.channel!==undefined)?<UnitEntry ui={ui} d={d}/>:<span className="ds-depth-token">{visible(input.tokens[input.selected].text)}</span>}
-      {view===2&&!d.canCompare?<SignalEntry ui={ui}/>:view!==3 && d.canCompare ?
+      {view===2&&d.canCompare?<SignalEntry ui={ui}/>:unit?<UnitEntry ui={ui} d={d}/>:
+        d.gap&&!gap&&view!==2?<GapEntry ui={ui} d={d}/>:<span className="ds-depth-token">{visible(input.tokens[input.selected].text)}</span>}
+      {crossing?<button type="button" className="ds-inline ds-why-switch" onClick={ui.open}>
+        {line('看排名','Ranks')}<CaretRight/>
+      </button>:view===2&&!d.canCompare?<SignalEntry ui={ui}/>:unit&&d.gap?<GapEntry ui={ui} d={d}/>:view!==3 && d.canCompare ?
         <button type="button" className="ds-inline ds-other-sentence" aria-pressed={d.other}
           onClick={()=>set({against:d.other?-2:-1,ablate:-2,depth:1,shown:true,outputRow:-1})}>
           {d.other?line('看原值','Raw values'):line('对比两句','Compare')}
@@ -133,7 +141,7 @@ export function DepthControls({ui,d}:Detail) {
           {view===3?'T = '+s.temp.toFixed(2):line('文字位置','Position')+' '+(d.current.position+1)} <CaretRight/>
         </button>}
     </div>
-    {view===3 ? <Readout ui={ui} d={d}/> : <>
+    {gap?<GapControls ui={ui} d={d} g={gap}/>:view===3 ? <Readout ui={ui} d={d}/> : <>
       <LayerTrack ui={ui}/>
       <Branches ui={ui} d={d}/>
     </>}

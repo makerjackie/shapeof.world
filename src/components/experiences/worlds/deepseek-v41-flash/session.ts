@@ -104,6 +104,7 @@ export function useSession(lang: Lang) {
   })
 
   const change = (next: Setup, cue: Cue = 'pick', value = .5, key = '', chapter = false) => {
+    if(next.margin && (next.depth!==3 || next.against===-2)) next={...next,margin:false}
     // A manual choice belongs to one specific query position.
     if (next.at==='neurons' && next.pick!==s.pick && next.choice>=0)
       next = {...next,manual:false,choice:-1}
@@ -231,11 +232,14 @@ export function useSession(lang: Lang) {
           else set({branchRank:rank,depth:2,shown:true})
         }
       }
-      if(what==='node' && index>=0 && index<12)set({channel:index,depth:3,shown:true})
+      if(what==='node' && index>=0 && index<12){
+        if(d.graph.comparison && index===s.channel)open()
+        else set({channel:index,depth:3,shown:true})
+      }
       if(what==='edge' && index>=0 && index<72)set({channel:index%12,outputRow:Math.floor(index/12),depth:3,shown:true})
       if(what==='candidate'){
         const row=d.head.findIndex(c=>c.candidate.id===index)
-        if(row>=0)set({depth:3,outputRow:row,shown:true})
+        if(row>=0)set({depth:3,margin:false,outputRow:row,shown:true})
       }
       if(what==='token' && index>=0 && index<lab.input.ids.length)
         set({pick:index,choice:-1,manual:false,against:-2,ablate:-2,outputRow:-1,depth:details?s.depth:1,shown:true})

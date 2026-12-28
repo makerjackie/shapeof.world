@@ -16,6 +16,7 @@ const duration = .58
  * orbits even when they belong to the same narrative step. */
 export function viewKey(p: SceneProps) {
   if (p.stage==='machine' && p.explore?.signal) return 'depthSignal'
+  if (p.stage==='machine' && p.explore?.depth?.comparison) return 'gap'
   if (p.stage==='machine' && p.explore?.depth) return 'depth'+p.explore.depth.view
   return p.stage==='tokens' && p.explore?.entrance && p.explore.net && p.explore.flow
     ? 'neuralOpening' : p.stage

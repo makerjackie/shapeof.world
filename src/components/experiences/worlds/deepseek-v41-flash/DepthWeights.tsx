@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Tabs } from '~/components/experiences/world-kit'
+import { RouteChange } from './RouteChange'
 import { Range } from './Controls'
 import { CoordinatesTable, SignedCells, Terms, vec, type Detail } from './DepthCells'
 import { depthLinear, depthLinearOps, depthRoute, type DepthLinearOp } from './mini/depth'
@@ -94,6 +95,7 @@ export function ExpertMath({ui,d}:Detail) {
   const names=['W₁','W₃','W₂']
   const tag=path==='w1'?names[0]:path==='w3'?names[1]:names[2]
   return <>
+    {d.switches[s.layer]>0&&<RouteChange ui={ui} d={d} key={s.layer+'-'+e.id}/>}
     <div className="ds-chips ds-seven">{graph.branches.map(({id},branchRank)=>
       <button type="button" key={id} data-active-expert={id} onClick={()=>set({branchRank,shown:true})}
         aria-pressed={s.branchRank===branchRank}>{expertName(id)}</button>)}</div>

@@ -41,6 +41,7 @@ export type Setup = {
   branchRank: number // 0..5 routed, 6 shared in the narrow 40-layer experiment
   against: number // -2 intact, -1 other sentence, 0..39 layer receiving an intervention
   dropRank: number // captured before recomputing all downstream layers
+  margin: boolean // decompose a change in the logit gap at the readout
   outputRow: number // original order 0..5, -1 selects the highest unedited logit
   unit: number // -1 means the current backbone layer, otherwise an auxiliary module
   part: number // zero-based station within the opened module
@@ -67,7 +68,7 @@ export type Setup = {
 export const initial: Setup = {
   at: 'tokens', shown: false, scene: 0, cut: 0, pick: -1, future: false,
   image: false, crop: 100, marker: 1, patch: -1, cached: false, long: false, split: 0, cursor: 65_535,
-  depth:0, tour:0, signal:0, branchRank:0, against:-2, dropRank:0, outputRow:-1,
+  depth:0, tour:0, signal:0, margin:false, branchRank:0, against:-2, dropRank:0, outputRow:-1,
   layer: 20, unit: -1, part: 0, point: 0, op: 'head', node: -1, edge: -1, channel: 0, tiny: -1,
   keyRow: -1, globalKey: false, ablate:-2, gain: 1, bias: 1, expert: -1, temp: 1, seed: 19, manual: false, choice: -1, tail: [], focus: false,
 }
@@ -81,7 +82,7 @@ export function stageOf(s: Setup): Stage {
 export function enter(s: Setup, at: Stop): Setup {
   const exploring = at === 'machine' || at === 'board' || at === 'flow' || at === 'neurons'
   const next:Setup = { ...s, at, shown: false, focus: false, pick: exploring ? s.pick : -1, future: false, gain: 1, ablate:-2,
-    depth:0, tour:0, signal:0, against:-2, branchRank:0, dropRank:0,outputRow:-1 }
+    depth:0, tour:0, signal:0, margin:false, against:-2, branchRank:0, dropRank:0,outputRow:-1 }
   if (exploring && s.at !== 'machine' && s.at !== 'board' && s.at !== 'flow' && s.at !== 'neurons') {
     next.unit = -1
     next.part = 0
@@ -110,7 +111,7 @@ export function enter(s: Setup, at: Stop): Setup {
 export function edit(s: Setup, change: Partial<Setup>): Setup {
   return { ...s, cut: change.scene == null ? s.cut : 0, pick: -1, choice: -1,
     ablate:-2, gain:1, node:-1, edge:-1, tiny:-1, keyRow:-1, manual: false,
-    against:s.depth && s.against===-1?-1:-2,branchRank:0,dropRank:0,outputRow:-1, split: 0, tail: [], patch: -1, marker: 1, ...change }
+    margin:false,against:s.depth && s.against===-1?-1:-2,branchRank:0,dropRank:0,outputRow:-1, split: 0, tail: [], patch: -1, marker: 1, ...change }
 }
 
 export function feedback(s: Setup, candidate: Candidate): Setup {
@@ -196,6 +197,7 @@ export function publish(s: Setup, lang: Lang, local: boolean): ShareState {
         const detail=[s.branchRank,s.against,s.dropRank,s.outputRow,s.channel].join('.')
         if(detail!=='0.-2.0.-1.0')data.d=detail
         if(s.against>=0 && s.ablate>=0)data.ab=s.ablate
+        if(s.depth===3 && s.margin && s.against!==-2)data.gap=true
         if(s.depth===4)data.z=[s.signal,s.node,s.edge,s.keyRow].join('.')+(s.tour?'.'+s.tour:'')
       }
     }
@@ -247,6 +249,7 @@ export function restore(params: Record<string, string>, lang: Lang): Setup {
   const validHead = (node===-1 || (node>=0 && node<=12) || (node>=1000 && node<=1005)) &&
     edge>=-1 && edge<78 && gain>=0 && gain<=200
   return {
+    margin:depth===3 && against!==-2 && readBoolean(params,'gap',false),
     depth,tour:speed===1||speed===2?speed:0,signal,branchRank,against,dropRank,outputRow,
     point: at === 'flow' ? int('f',0,0,12) : 0,
     unit, part: Math.min(unit===-1?8:stations(unit).length-1,part), op,
