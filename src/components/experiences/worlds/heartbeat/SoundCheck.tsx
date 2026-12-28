@@ -72,7 +72,7 @@ export function SoundCheck({ view, part, running, marked, focus, pending, reduce
   const pressure = tx(stage === 'fill' && flow === 'still' ? '左房压 ≈ 左室压' : PRESSURE[stage])
   const note = pressure + ' · ' + tx(FLOW[flow])
   const blood = tx('左室') + ' ' + Math.round(volume) + ' ' + tx('毫升')
-  const interval = tx('两声相隔约') + ' ' + INTERVAL + ' ms'
+  const interval = tx('两声相隔约') + ' ' + (INTERVAL / 1000).toFixed(2) + ' ' + tx('秒')
   const paired = marked === 'both' || marked === 'demo'
   const readout = Math.round(part) + ' ms'
   const picked = focus && SOUND[focus]

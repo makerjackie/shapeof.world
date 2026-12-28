@@ -53,7 +53,7 @@ function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number
       c.font = '600 ' + size + FONT
       c.textAlign = 'center'
       c.fillStyle = '#ffc3b1'
-      c.fillText(INTERVAL + ' ms', (from + to) * .5, top - 5)
+      c.fillText((INTERVAL / 1000).toFixed(2) + ' s', (from + to) * .5, top - 5)
     }
   }
   if (wave) {

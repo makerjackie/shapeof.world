@@ -109,7 +109,7 @@ The reference trace uses the existing 70 beats/min clock. Zero is the sinus
 impulse. One cycle takes 60,000 / 70 ms. In this model the R peak is near
 193 ms. The inlet valves close at 209.44 ms, the outlets open at 263 ms,
 the T peak is near 469 ms, and the outlets close at 557 ms. The inlet
-valves reopen at 637 ms. The gap is 347.56 ms, displayed as about 348 ms.
+valves reopen at 637 ms. The gap is 347.56 ms, displayed as about 0.35 s.
 These times are a teaching example, not measurements or normal ranges.
 The ECG curve and the vertical valve marks represent different quantities.
 
