@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { CAPACITY, DECISION, FLOORS, MARKED, type Car, type Frame, type Person } from '~/lib/elevator-dispatch'
 import { useDispatchGestures } from './gestures'
+import { liftLabel } from './story'
 import './styles/building.css'
 
 type Props = {
@@ -382,11 +383,9 @@ export function Building({ frame, options, chosen, selectedCar, onFloor, onCar, 
         )
       })}
       {frame.cars.map(car => {
-        const label = letter(car.id), load = car.riders.length + '/' + CAPACITY
-        const level = Math.round(car.floor)
         return (
           <button key={car.id} {...carProps(car.id)} disabled={readOnly} aria-pressed={selectedCar === car.id}
-            aria-label={en ? `Lift ${label}, floor ${level} · ${load} aboard` : `${label} 梯，${level} 层 · ${load} 人`}
+            aria-label={liftLabel(en, car)}
             style={{ left: left(car.id) / 10 + '%', width: bay / 10 + '%', top: pct(row(car.floor)), height: pct(1) }} />
         )
       })}

@@ -10,10 +10,10 @@ import { useWorldReducedMotion } from '~/lib/world-motion'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
 import { Building } from './Building'
 import { advance, depart, lab, pack, pick, report, restore, start, type Method, type Session } from './model'
-import { comparison, Details, planLabel, Results, rideStory } from './Results'
+import { Details, planLabel, Results } from './Results'
 import { Skyline } from './Scene'
 import { useLiftSound } from './sound'
-import { carStory, riderStory } from './story'
+import { carStory, comparison, dispatchLabels, riderStory, rideStory } from './story'
 import './styles/elevator-dispatch.css'
 
 const none: number[] = []
@@ -24,6 +24,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   const { locale } = useI18n()
   const en = locale === 'en'
   const tx = useExperienceI18n()
+  const labels = useMemo(() => dispatchLabels(en), [en])
   const incoming = useIncomingShareState()
   const tower = useRef<HTMLDivElement>(null)
   // Both canvases matter. Capturing only the larger layer would lose the people and cars.
@@ -90,10 +91,11 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   const plan = planLabel(run, s.method, en)
   const rule = strategy === 'nearest' ? tx('就近派梯') : tx('分区服务')
   const question = tx('三部电梯，为什么我还在等？')
+  const breakAt = question.indexOf('，') + 1
   useShareableState({
     state: pack(s), question,
     summary: finished
-      ? plan + ' · ' + (en ? `Mina waited ${rider.wait} s` : `小满等了 ${rider.wait} 秒`)
+      ? plan + ' · ' + labels.wait(rider.wait)
       : '#' + seed + ' · ' + rule + (phase === 'ride' ? ' · ' + plan : ''),
   })
 
@@ -120,7 +122,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   }
   const group = frame.waiting.filter(p => p.from === inspect)
   const card = selected ?? (inspect === null ? null : {
-    title: en ? `Floor ${inspect} · ${group.length} waiting` : `${inspect} 层 · ${group.length} 人候梯`,
+    title: labels.floor(inspect, group.length),
     body: choosing ? tx('这里没有可接的呼叫。点亮框内的乘客，B 梯才会出发。')
       : group.length ? riderStory(locale, group.reduce((a, b) => a.at < b.at ? a : b), time)
         : tx('这一层此时没人等电梯。'),
@@ -149,7 +151,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   ]
   const now = opening ? 'lobby' : finished ? (s.lab ? 'end' : 'report') : s.lab ? 'lab' : 'pick'
   const story = riderStory(locale, rider, moment)
-  const hero = opening ? (en ? question : <>三部电梯，<wbr/><span className="ed-line">为什么我还在等？</span></>) : finished ? tx('等待变了多少？') : explore ? tx('换个目标') :
+  const hero = opening ? (breakAt ? <>{question.slice(0, breakAt)}<wbr/><span className="ed-line">{question.slice(breakAt)}</span></> : question) : finished ? tx('等待变了多少？') : explore ? tx('换个目标') :
     choosing ? tx('先接谁？') : plan
   const copy = opening ? tx('满载的 A 梯开走了。帮穿黄衣的小满早点上车，谁会多等？')
     : finished ? comparison({ run, baseline: nearest, en })
@@ -179,9 +181,9 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
                     <div className="ed-trace"><span>{name}</span>{story}</div>
                     <div className="ed-count">
                       <UsersThree aria-hidden="true"/>
-                      {en ? `${frame.waiting.length} waiting` : `全楼 ${frame.waiting.length} 人在等`}
+                      {labels.waiting(frame.waiting.length)}
                       <span>·</span>
-                      {en ? `${frame.done.length} of ${run.people.length} arrived` : `${frame.done.length} / ${run.people.length} 人到站`}
+                      {labels.arrived(frame.done.length, run.people.length)}
                     </div>
                   </>}
                   {phase === 'pick' &&
@@ -222,10 +224,10 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
           </div>
           <div className="ed-tools" data-experience-overlay="true">
             {finished ? <div className="ed-still">
-              <span>{en ? `Mina boards · ${moment} s` : `小满上车 · 第 ${moment} 秒`}</span>
+              <span>{labels.boards(moment)}</span>
               <Action icon={Eye} onClick={replay}>{tx('重放')}</Action>
             </div> : choosing ?
-              <div className="ed-still"><span>{en ? `Longest wait · floor ${run.oldest}` : `等得最久 · ${run.oldest} 层`}</span>
+              <div className="ed-still"><span>{labels.longest(run.oldest)}</span>
                 {explore ? <span>{en ? 'Auto → ' + floorName(run.auto) : '自动首选 → ' + floorName(run.auto)}</span> :
                   <Action icon={Eye} onClick={() => dispatch('auto')}>{en ? (strategy === 'nearest' ? 'Run nearest' : 'Run zones') : '看' + rule}</Action>}
               </div> :
