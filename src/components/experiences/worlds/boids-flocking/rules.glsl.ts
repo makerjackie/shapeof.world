@@ -112,10 +112,12 @@ void main() {
   turn.y -= h.y * 7. + ahead.y * 4.;
 
   // The words are printed on the sky at the top left. A bird about to fly behind them bends right, or down, whichever is nearer.
+  // Each keeps a distance of its own, or the flock would end in a straight line.
   if (uShy > .01) {
     vec3 soon = P.xyz + V.xyz * .6; vec2 s = (soon.xy - uEye.xy) * uF / max(uEye.z - soon.z, 1.) + uShift;
-    vec2 deep = uWords - vec2(s.x * .5 + .5, .5 - s.y * .5) * uPage; float in1 = min(deep.x, deep.y);
-    if (in1 > 0.) turn += vec3(deep.y, -deep.x, 0.) / length(deep) * smoothstep(0., .12 * min(uPage.x, uPage.y), in1) * 52. * uShy;
+    float least = min(uPage.x, uPage.y), shy = unit(mixed(own + 31u));
+    vec2 deep = uWords + shy * shy * .2 * least - vec2(s.x * .5 + .5, .5 - s.y * .5) * uPage; float in1 = min(deep.x, deep.y);
+    if (in1 > 0.) turn += vec3(deep.y, -deep.x, 0.) / length(deep) * smoothstep(0., .2 * least, in1) * 52. * uShy;
   }
 
   // Every bird has its own small mistakes, and the evening air moves in slow swells.
