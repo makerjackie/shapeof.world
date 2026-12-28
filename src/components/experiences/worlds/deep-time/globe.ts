@@ -97,7 +97,7 @@ void main() {
   float grey = dot(bare, vec3(.3, .5, .2)); vec3 stone = vec3(grey) * vec3(.58, .55, .47), iron = mix(bare * vec3(.92, .74, .56), vec3(grey) * vec3(1.0, .64, .33), smoothstep(.38, .62, n.g)); bare = mix(stone, mix(stone, iron, .45 + .55 * smoothstep(.34, .6, n.r + (m.g - .5) * .3)), uLand.y) * (.5 + 1.0 * m.r) * mix(1., .66, smoothstep(.25, .6, wet)) * mix(1., .8, smoothstep(.5, 2.5, up)); bare = mix(bare, vec3(grey) * vec3(1.25, 1.02, .74), smoothstep(.52, .7, m.g * .5 + n.b * .55) * .35);
   float reach = smoothstep(.02, .3, wet - .62 * (1. - uLand.x) + .16 * (m.r - .5) - .05 * up); vec3 land = mix(bare, own, reach * smoothstep(0., .5, uLand.x));
   if (uLand.w > 0.) { vec3 seen = textureLod(uDay, uq, max(0., near - log2(uFineSize / 4096.))).rgb; land = mix(land, seen, uLand.w); }
-  land = max(mix(vec3(dot(land, vec3(.3, .55, .15))), land, 1.3), 0.) * 1.16; // the photograph is a little pale
+  land = max(mix(vec3(dot(land, vec3(.3, .55, .15))), land, 1.28), 0.) * 1.04; // the photograph is a little pale
   // Ice: where even the warmest month freezes, the great sheets of the ice age, and the frozen globe.
   vec4 still = noise(p * 6.3); // floating ice belongs to the cold, not to a plate
   float ice = smoothstep(1.2, -1.6, warm + (m.g - .5) * 3.), float_ = smoothstep(-9.5, -13., mean + (still.r - .5) * 5.);
@@ -115,7 +115,9 @@ void main() {
     land = mix(land, vec3(.045, .034, .031) * (.3 + 1.5 * s.r * b.g * 1.6), uFire.x); y = mix(y, .3 + 1.1 * s.r - .5 * glow, uFire.x); sea *= 1. - uFire.x; white *= 1. - uFire.x;
     glow = max(glow, uFire.z * smoothstep(.775, .84, n.g * .55 + m.g * .5) * smoothstep(.3, .0, e.b) * 1.1 * step(0., y));
   }
-  oHeight = vec4(y, white, glow, 1.); oColour = vec4(mix(land, snow, white), sea);
+  // Today's coast, carried along by the plates: it tells which old land became which.
+  float coast = 0.; if (uAge > 5. && uAge < 545.) { float v = textureLod(uFine, uq, near + 1.3).r - .5, w_ = fwidth(v); coast = (1. - smoothstep(.55, 1.5, abs(v) / max(w_, 1e-4))) * step(abs(v), .1) * smoothstep(.35, .8, held) * smoothstep(5., 45., uAge); }
+  oHeight = vec4(y, white, glow, coast); oColour = vec4(mix(land, snow, white), sea);
 }`
 
 const light = /* glsl */`${common}
@@ -151,12 +153,14 @@ void main() {
     float shade = 1.; vec3 toward = uSun - p * mu; float flat_ = max(length(toward), .01); toward /= flat_;
     if (mu > -.05 && uGlowing < .5) { float climb = max(mu, .03) / flat_, own = max(a.x, 0.) * k; for (int i = 1; i < 8; i++) { float s = .0032 * float(i) * (1. + .3 * float(i)), high = max(texture(uHeight, onPage(normalize(p + toward * s))).x, 0.) * k; shade = min(shade, 1. - .74 * clamp((high - own - s * climb - s * s * .5) / (.0006 + s * .11), 0., 1.)); } shade = mix(1., shade, smoothstep(.1, .35, facing)); }
     float high = clamp(a.x, 0., 9.), thick = toSun(high / 8.5 * .6, max(mu, -.18)); vec3 sun = min(vec3(1.), through(thick) / through(1.) * mix(1., .82, uAir.a * .5)) * smoothstep(-.03, .07, mu) * 2.75, sky = (uAir.rgb * uAir.a * 1.05 + uSky.rgb * uSky.a * .5) * smoothstep(-.2, .45, mu) * .42 + vec3(.052, .056, .066) * uMood.w * (.45 + .55 * facing);
+    // Hills are cut a little deeper than the Sun alone would show them, as on a relief globe: light from the upper left, everywhere.
+    vec3 lamp_ = uUp * .5 - uRight * .85; lamp_ = normalize(lamp_ - p * dot(lamp_, p)); float hill = mix(1., clamp(1. + dot(n - p, lamp_) * 2.1, .42, 1.75), (1. - uGlowing) * smoothstep(.05, .3, facing));
     // Sea: green over the shelves, blue on the slopes, dark over the deep. The floor shows through a little: ridges, trenches, old scars.
     float depth = max(0., -a.x) * 1000.; vec2 e = uTexel * 3.5, s2 = vec2(dot(uSun, uRight), dot(uSun, uUp)); s2 = normalize(s2 + 1e-4) * e; float span = 7. * uPix * t * 6371.; float rise = clamp((min(texture(uHeight, vUv - s2).x, 0.) - min(texture(uHeight, vUv + s2).x, 0.)) / span * 46., -.42, .5);
-    vec3 abyss = mix(vec3(.0035, .017, .058), vec3(.006, .036, .034), uMood.z), open = mix(vec3(.008, .052, .128), vec3(.012, .07, .062), uMood.z), shelf = mix(vec3(.018, .15, .19), vec3(.035, .12, .085), uMood.z), bank = mix(vec3(.085, .33, .27), vec3(.08, .2, .13), uMood.z);
+    vec3 abyss = mix(vec3(.0016, .0085, .030), vec3(.006, .036, .034), uMood.z), open = mix(vec3(.0045, .031, .078), vec3(.012, .07, .062), uMood.z), shelf = mix(vec3(.012, .104, .124), vec3(.035, .12, .085), uMood.z), bank = mix(vec3(.058, .232, .182), vec3(.08, .2, .13), uMood.z);
     vec3 water = mix(abyss, open, exp(-max(0., depth - 700.) / 2300.)); water = mix(water, shelf, exp(-depth / 420.)); water = mix(water, bank, exp(-depth / 75.)); water *= (1. + rise * (1. - exp(-depth / 500.))) * (.95 + .13 * texture(uNoise, p * 9.).g);
     vec3 half_ = normalize(uSun - d); float ruffle = texture(uNoise, p * 5.).r, nh = clamp(dot(p, half_), 0., 1.), al = mix(.05, .1, ruffle), q = nh * nh * (al - 1.) + 1., mirror = al / (PI * q * q), fres = .02 + .98 * pow(clamp(1. - facing, 0., 1.), 5.);
-    float wet = col.a * (1. - a.y); vec3 albedo = mix(col.rgb, water, wet), base = albedo * (sun * max(0., mix(dot(n, uSun), mu, wet)) * mix(shade, mix(1., shade, .5), wet) + sky);
+    float wet = col.a * (1. - a.y); vec3 albedo = mix(col.rgb, water, wet), base = albedo * mix(hill, 1., wet) * (sun * max(0., mix(mix(mu, dot(n, uSun), .6), mu, wet)) * mix(shade, mix(1., shade, .5), wet) + sky);
     base += wet * sun * min(mirror, 5.) * .03 * smoothstep(0., .12, mu) * (.4 + fres * 1.4) + wet * sky * fres * .5; base += (1. - col.a) * a.y * sky * .1;
     base += fire(a.z);
     if (uMood.y > .01) { float cloud = veil(p), bulk = veil(normalize(p + toward * .012)), lit = clamp(1. + (cloud - bulk) * 1.25, .4, 1.6); vec3 white = vec3(.80, .815, .83) * (sun * (max(0., mu) * .92 + .06 * smoothstep(-.1, .1, mu)) * lit + sky * 1.1) * (1. - .93 * uGlowing) + uGlowing * vec3(.16, .035, .006) * cloud; base = mix(base, white, cloud * mix(.95, .7, uGlowing)); }
@@ -166,6 +170,7 @@ void main() {
       base = mix(base, vec3(.05, .036, .028) * (max(0., mu) * 1.6 + .1), min(.86, f * 1.4) * smoothstep(3.2, .2, r - 2.4 * (1. - f)) * .8);
       base = mix(base, vec3(.21, .135, .09) * (max(0., mu) * (.25 + 2.6 * smoothstep(.3, .75, puff)) + .06), f * smoothstep(.36, .27, s) * .97); float heat = smoothstep(.24, .02, s) * (.12 + 1.5 * smoothstep(.4, .68, puff));
       base += f * heat * mix(vec3(1.5, .2, .02), vec3(4.2, 1.7, .42), heat) + f * f * vec3(6., 4.1, 2.2) * exp(-s * s / .0011) * 2.6 + f * vec3(.5, .47, .42) * exp(-pow(clamp(abs(r - .5 + (rag.g - .5) * .03) / .014, 0., 9.), 2.)) * max(0., mu) * (.15 + .7 * big.g); }
+    base = mix(base, vec3(.82, .80, .72) * (.16 + .95 * max(mu, 0.)), a.w * .6 * smoothstep(.05, .3, facing));
     // The equator, inlaid like the brass ring of an old globe.
     if (uLine > 0.) { float w = uPix * t / max(facing, .16), z = abs(p.z) / w; base *= 1. - .42 * uLine * smoothstep(3.4, 1.2, z); base = mix(base, vec3(.80, .60, .27) * (.42 + .75 * smoothstep(-.1, .5, mu)), uLine * smoothstep(1.5, .7, z) * smoothstep(.02, .16, facing) * .92); }
     c = base;
@@ -233,7 +238,7 @@ export class Globe {
     for (const u of [g, l]) { u.uEye.value.set(...s.eye); u.uRight.value.set(...s.right); u.uUp.value.set(...s.up); u.uAhead.value.set(...s.ahead); u.uLens.value.set(...s.lens); u.uPix.value = s.pixel }
     g.uA.value = era.a.texture; g.uB.value = era.b.texture; g.uAt.value = era.at; g.uAge.value = age; g.uTime.value = s.time; g.uLand.value.set(look.plants, look.rust, look.sink, s.now); g.uCold.value.set(look.snow, look.ice, 0.13 * look.ice, 0); g.uFire.value.set(look.lava, look.heat, age > 3000 ? Math.min(1, (age - 3000) / 900) * (1 - look.lava) : 0, 0)
     l.uSun.value.set(...s.sun); l.uMoon.value.set(...s.moon); l.uHit.value.set(...s.hit); l.uSpin.value = this.spin; l.uLine.value = s.line; l.uFlash.value = look.hit; l.uLights.value = look.lights; l.uGlowing.value = look.lava; l.uShown.value = 1 - 0.42 * look.snow - 0.12 * look.ice
-    const hazy = look.haze; l.uAir.value.set(0.05 * (1 + hazy * 0.4), 0.112, 0.262, mix(0.5, 1.12, s.space) * look.blue); l.uSky.value.set(1, 0.52, 0.17, hazy * 1.05 + look.lava * 0.1)
+    const hazy = look.haze; l.uAir.value.set(0.05 * (1 + hazy * 0.4), 0.112, 0.262, mix(0.4, 1.12, s.space) * look.blue); l.uSky.value.set(1, 0.52, 0.17, hazy * 1.05 + look.lava * 0.1)
     l.uMood.value.set(s.space, look.steam, look.green, 1 - 0.82 * s.space); l.uMoonLook.value.set(0.2727 * s.space, look.lava * 0.92, look.lava > 0.02 ? 0 : 1, 0)
     this.ground.draw(this.gl, this.heights); this.light.draw(this.gl, target)
   }

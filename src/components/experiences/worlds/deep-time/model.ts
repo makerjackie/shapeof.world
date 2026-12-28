@@ -30,7 +30,7 @@ export const AGES: Record<Moment, number> = {
 /** The stops marked on each ruler. */
 export const STOPS: Record<Span, readonly Moment[]> = {
   drift: ['sea', 'pangaea', 'atlantic', 'india', 'today'],
-  day: ['magma', 'water', 'haze', 'snowball', 'plants', 'today'],
+  day: ['magma', 'haze', 'snowball', 'plants', 'today'],
 }
 /**
  * Where a moment happened, as a place of today: Chicxulub in Mexico, Africa, the Himalaya, the coasts that let go of each
@@ -105,7 +105,7 @@ export function lookAt(age: number): Look {
 export type Ground = 'deep' | 'sea' | 'shallow' | 'shore' | 'land' | 'hills' | 'high' | 'ice'
 export function groundOf(metres: number, warmest: number): Ground {
   if (metres < -1600) return 'deep'; if (metres < -260) return 'sea'; if (metres < -12) return 'shallow'
-  if (warmest < -1) return 'ice'
+  if (warmest < 0) return 'ice'
   if (metres < 18) return 'shore'; if (metres < 900) return 'land'; if (metres < 2600) return 'hills'; return 'high'
 }
 /** Where a home lay, as said in one breath. `lat` is ours, `low` to `high` what other plate models give for the same place. */

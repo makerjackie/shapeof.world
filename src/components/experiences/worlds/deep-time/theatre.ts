@@ -35,7 +35,7 @@ const add = (a: V3, b: V3, k: number): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, 
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const unit = (a: V3): V3 => { const n = Math.hypot(...a); return [a[0] / n, a[1] / n, a[2] / n] }
 /** How far from the middle of the globe a home may be, in degrees, when the eye looks at something else: still in the light. */
-const ASIDE = 36
+const ASIDE = 46
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const around = (v: number) => ((((v + 180) % 360) + 360) % 360) - 180
 
@@ -80,7 +80,7 @@ export class Theatre {
   private spin = ahead()
   private extra = new Set<string>()
   /** Shown now, on the way to what is asked for. */
-  private now = { age: 0, lon: 0, lat: 14, dusk: 0, line: 0, back: 1, open: 1, space: 0 }
+  private now = { age: 0, lon: 0, lat: 14, dusk: 0, line: 0, back: 1, open: 1, space: 0, over: -0.7, rise: 0.36 }
   private drift = 0
   /** On the way from one stop to the next. */
   private going: { from: number; to: number; at: number; long: number } | null = null
@@ -130,9 +130,12 @@ export class Theatre {
   /** Drifts from here to that age, slowly enough to follow. */
   travel(age: number) { const from = Math.min(this.now.age, 540); this.now.age = from; this.going = this.live.calm ? null : { from, to: age, at: 0, long: sweep(from, age) } }
   get travelling() { return !!this.going }
+  /** The way the home came. The model turns the plates in jerks, one straight piece after another; here they are rounded over some ten million years. Both ends stay exact. */
   private trail(age: number): V3[] {
-    const { lat, lon } = this.live, key = `${lat}|${lon}`, plates = this.plates!, today = spot(lat, lon); if (this.way.key !== key) this.way = { key, at: Array.from({ length: 109 }, (_, k) => plates.was(today, k * 5)) }
-    const n = Math.floor(age / 5 + 1e-6); return [...this.way.at.slice(0, n + 1), plates.was(today, age)]
+    const { lat, lon } = this.live, key = `${lat}|${lon}`, plates = this.plates!, today = spot(lat, lon)
+    if (this.way.key !== key) { let at: V3[] = Array.from({ length: 109 }, (_, k) => plates.was(today, k * 5)); for (let i = 0; i < 9; i++) at = at.map((p, k) => (k && k < 108 ? unit(add(add(p, at[k - 1], 0.5), at[k + 1], 0.5)) : p)); this.way = { key, at } }
+    const { at } = this.way, smooth = (t: number): V3 => { const k = Math.min(107, Math.floor(t / 5)), f = t / 5 - k; return add(add([0, 0, 0], at[k], 1 - f), at[k + 1], f) }
+    const home = plates.was(today, Math.min(age, 540)), off = add(home, smooth(Math.min(age, 540)), -1), out: V3[] = [], n = Math.max(1, Math.round(age / 2)); for (let k = 0; k <= n; k++) { const t = Math.min(540, (age * k) / n); out.push(unit(add(smooth(t), off, Math.exp((t - age) / 14) * (k / n)))) } return out
   }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
@@ -173,7 +176,9 @@ export class Theatre {
     const out: V3 = [Math.cos(vlat) * Math.cos(vlon), Math.cos(vlat) * Math.sin(vlon), Math.sin(vlat)], right: V3 = [-Math.sin(vlon), Math.cos(vlon), 0], up = cross(out, right), aspect = this.wide / this.tall
     const share = (this.narrow ? (this.wide / this.tall) * 0.95 : this.flat ? 0.98 : 0.8) * (this.bare ? 1.05 : 1), reach = Math.sqrt(1 + 1 / (share * LENS * t.zoom / n.back) ** 2), eye = add([0, 0, 0], out, reach)
     const lens: Scene['lens'] = [LENS * aspect, LENS, this.bare || this.narrow ? 0 : this.flat ? 0.36 : 0.3, this.bare ? 0 : this.narrow ? -0.1 : this.flat ? 0.16 : 0.1], dusk = n.dusk
-    const sun = unit(add(add(add([0, 0, 0], right, mix(-0.7, -0.93, dusk)), up, mix(0.36, 0.22, dusk)), out, mix(0.62, -0.32, dusk))) // low, from the side: hills throw shadows
+    // The Sun stands low at the left, so that hills throw shadows, and gives way when the home would be left in the dark.
+    n.over = mix(n.over, mix(-0.7, -0.3, ease(0.15, 0.75, dot(home, right))), k); n.rise = mix(n.rise, 0.36 - 0.75 * clamp(-0.1 - dot(home, up), 0, 0.8), k)
+    const sun = unit(add(add(add([0, 0, 0], right, mix(n.over, -0.93, dusk)), up, mix(n.rise, 0.22, dusk)), out, mix(0.62, -0.32, dusk)))
     // The Moon at its true distance: first between us and the young Earth, later far behind it. It waits until the eye has
     // stepped back: otherwise a fast hand would fly us right through it.
     const stepped = clamp((n.back - 1) / (this.narrow ? 0.42 : 0.86)), born = Math.min(n.age, stepped < 0.9 ? 4385 + 65 * (0.5 - Math.sin(Math.asin(1 - 2 * stepped) / 3)) : mix(4437, 4545, ease(0.9, 0.995, stepped)))
@@ -185,7 +190,7 @@ export class Theatre {
     globe.draw(n.age, look, era, scene, this.stage.light)
     const alive = n.age <= Math.max(since, 0) || since >= 1000, ringed = clamp(1 - ease(2300, 2900, n.age)) * (alive ? 1 : 0.35), px = this.stage.light.height / this.tall, big = (this.narrow ? 50 : 62) * px, gl = this.stage.gl, light = this.stage.light
     const apart = Math.acos(clamp(dot(home, today), -1, 1)) / RAD, trace = day ? 0 : ease(1.5, 9, apart) * clamp(look.known) * +alive
-    if (trace > 0) { this.marks.trail(gl, light, scene, this.trail(n.age), trace, (this.narrow ? 6 : 7) * px); this.marks.draw(gl, light, scene, today, trace * 0.75, big * 0.62, false, true) }
+    if (trace > 0) { this.marks.trail(gl, light, scene, this.trail(n.age), trace, (this.narrow ? 5.2 : 6.2) * px); this.marks.draw(gl, light, scene, today, trace * 0.75, big * 0.62, false, true) }
     this.marks.draw(gl, light, scene, home, ringed, big, look.known > 0.5 && alive, quick)
     const place = (p: V3, lift: number): [number, number] | undefined => { const v = add(p, eye, -1), z = dot(v, scene.ahead); if (dot(p, unit([-v[0], -v[1], -v[2]])) < 0.09) return undefined; return [((dot(v, right) / z / lens[0] + lens[2]) * 0.5 + 0.5) * this.wide, (0.5 - (dot(v, up) / z / lens[1] + lens[3]) * 0.5) * this.tall + lift] }
     const rim = Math.acos(clamp(1 / reach)) * 0.74, lineAt: V3 = [Math.cos(vlon + rim), Math.sin(vlon + rim), 0]; this.onTags({ home: ringed > 0.5 ? place(home, 0) : undefined, today: trace > 0.6 && apart > (this.narrow ? 20 : 14) ? place(today, 0) : undefined, line: n.line > 0.3 && !this.flat ? place(lineAt, 0) : undefined })

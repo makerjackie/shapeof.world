@@ -15,6 +15,7 @@
 .dt-tag { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .dt-tag b { position: absolute; left: 0; bottom: 20px; padding: 4px 11px; border-radius: 20px; background: #ffd166; color: #1b1608; font-size: 14px; font-weight: 640; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); box-shadow: 0 2px 14px #0b090780; }
 .dt-tag.is-now b { bottom: auto; top: 11px; padding: 0; background: none; color: #ffdf97; font-size: 12px; font-weight: 560; text-shadow: 0 1px 5px #0b0907, 0 0 3px #0b0907; box-shadow: none; }
+.dt-tag.is-now[data-above] b { top: auto; bottom: 11px; }
 .dt-tag.is-line b { bottom: 6px; padding: 0; background: none; color: #f1d9a4; font-size: 13px; font-weight: 560; letter-spacing: .06em; text-shadow: 0 1px 5px #0b0907, 0 0 3px #0b0907; box-shadow: none; }
 
 /* How long ago is the number that moves; the sentence about the home is what to take away. */
@@ -39,13 +40,21 @@
 .wk .dt-stop { --by: -50%; position: absolute; z-index: 3; top: calc(50% + 11px); height: 26px; padding: 0 7px; border-radius: 9px; color: #d9d0c0; font-size: 13px; font-weight: 500; line-height: 1.2; white-space: nowrap; text-shadow: 0 1px 5px #0b0907; translate: var(--by); }
 .wk .dt-stop[aria-pressed='true'] { color: var(--wk-accent); font-weight: 640; }
 @media (hover: hover) { .wk .dt-stop:hover { color: #fff; } }
-.dt-pull { position: absolute; right: 34px; bottom: calc(50% + 15px); display: flex; align-items: center; gap: 6px; color: var(--wk-accent) !important; font-size: 14px; font-weight: 600; pointer-events: none; animation: dt-pull 1.9s var(--wk-ease) infinite; }
+.wk .dt-pull { position: absolute; right: 34px; bottom: calc(50% + 15px); display: flex; align-items: center; gap: 6px; color: var(--wk-accent); font-size: 14px; font-weight: 600; pointer-events: none; animation: dt-pull 1.9s var(--wk-ease) infinite; }
 @keyframes dt-pull { 0% { opacity: 0; translate: 10px; } 30%, 60% { opacity: 1; } 100% { opacity: 0; translate: -26px; } }
 @media (prefers-reduced-motion: reduce) { .dt-pull { animation: none; } }
+
+/* What the two lines on the globe are. */
+.wk .dt-ruler > .dt-key { position: absolute; left: 0; bottom: calc(50% + 13px); z-index: 3; display: flex; gap: 18px; margin: 0; color: #d9d0c0; font-size: 12px; pointer-events: none; }
+.wk .dt-key span { display: flex; align-items: center; gap: 7px; color: inherit; }
+.dt-key span::before { content: ''; width: 16px; height: 3px; border-radius: 3px; background: var(--wk-accent); }
+.dt-key span + span::before { height: 1.5px; background: #ece5d2; }
 
 /* The last chapter: one day, one clock. */
 .wk .dt-ruler.is-day > .dt-day { gap: 16px; }
 .wk .dt-ruler.is-day > p { min-height: 18px; margin: 0 0 2px; color: #d9d0c0; }
+.dt-ruler.is-day .wk-slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #efe0c03d var(--filled)); }
+.dt-ruler.is-day .wk-slider::-moz-range-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #efe0c03d var(--filled)); }
 .dt-clock { display: grid; gap: 4px; min-width: 104px; font-variant-numeric: tabular-nums; }
 .dt-clock time { color: #fffaf0; font-size: 32px; font-weight: 600; line-height: 1; }
 .wk-transport .dt-clock span { color: var(--wk-accent); font-size: 13px; line-height: 1.3; }
@@ -66,13 +75,15 @@
   .wk .dt-stop { font-size: 12px; padding: 0 4px; }
   .wk .dt-stop[data-id='india'] { --by: -66%; }
   .wk .dt-stop:is([data-id='atlantic'], [data-id='today']) { top: auto; bottom: calc(50% + 11px); }
-  .dt-ruler[data-still] .dt-stop[data-id='today'] { display: none; }
+  .dt-ruler[data-still] .dt-stop:is([data-id='today'], [data-id='atlantic']) { display: none; }
+  .wk .dt-ruler > .dt-key { gap: 11px; }
+  .wk .dt-key span { gap: 5px; }
   .wk .dt-ruler.is-day > .dt-day { flex-wrap: wrap; height: auto; gap: 0 12px; }
   .wk .dt-ruler.is-day > p { display: block; }
   .dt-clock { display: flex; align-items: baseline; gap: 10px; }
   .dt-clock time { font-size: 26px; }
   .is-day .dt-track { flex: 0 0 100%; height: 66px; display: flex; align-items: center; }
-  .wk .is-day .dt-stop:is([data-id='water'], [data-id='today']) { top: auto; bottom: calc(50% + 11px); }
+  .wk .is-day .dt-stop[data-id='today'] { top: auto; bottom: calc(50% + 11px); }
   .wk .is-day .dt-stop[data-id='plants'] { --by: -60%; }
   .dt-tag b { font-size: 13px; padding: 3px 9px; bottom: 17px; }
   .dt-note { bottom: calc(var(--wk-rail) + 150px); width: max-content; }
@@ -83,7 +94,7 @@
   .wk .dt-stop { font-size: 12px; padding: 0 4px; }
   .wk .dt-stop[data-id='india'] { --by: -66%; }
   .wk .dt-stop:is([data-id='atlantic'], [data-id='today']) { top: auto; bottom: calc(50% + 9px); }
-  .dt-ruler[data-still] .dt-stop[data-id='today'] { display: none; }
+  .dt-ruler[data-still] .dt-stop:is([data-id='today'], [data-id='atlantic']) { display: none; }
   .wk:has(.dt-stage) .wk-title:not(.is-opening) { max-width: 34cqw; }
   .wk .dt-words.is-drift .wk-kicker { font-size: 17px; }
   .wk .dt-words.is-drift h2 { min-height: 0; margin-top: 2px; font-size: 19px; }
@@ -92,5 +103,4 @@
   .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 5px; gap: 0 14px; }
   .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-action { height: 36px; min-height: 36px; padding: 0; font-size: 12px; }
   .dt-clock time { font-size: 20px; }
-  .is-day .dt-stop[data-id='water'] { display: none; }
 }

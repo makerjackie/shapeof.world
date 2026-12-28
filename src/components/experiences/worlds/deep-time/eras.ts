@@ -29,7 +29,7 @@ export class Eras {
       this.pen.drawImage(picture, 0, 0, WIDE, TALL); const d = this.pen.getImageData(0, 0, WIDE, TALL).data, small = new Uint8Array(WIDE * TALL); for (let i = 0; i < small.length; i++) small[i] = d[i * 4]
       const texture = new T.Texture(picture as unknown as HTMLImageElement); Object.assign(texture, { format: T.RedFormat, internalFormat: 'R8', type: T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.ClampToEdgeWrapping, generateMipmaps: false, flipY: false, unpackAlignment: 1, colorSpace: T.NoColorSpace, needsUpdate: true })
       texture.onUpdate = () => picture.close(); this.got.set(age, { age, texture, small, used: this.tick }); this.trim(); this.onNews()
-    } catch (error) { this.failed.set(age, (this.failed.get(age) ?? 0) + 1); if ((this.failed.get(age) ?? 0) > 3) console.warn(error) } finally { this.busy.delete(age) }
+    } catch (error) { this.raw.delete(age); this.failed.set(age, (this.failed.get(age) ?? 0) + 1); if ((this.failed.get(age) ?? 0) > 3) console.warn(error) } finally { this.busy.delete(age) }
   }
   private trim() {
     if (this.got.size <= this.most) return
@@ -43,7 +43,7 @@ export class Eras {
     if (age < 3.2 && !ahead) list.length = 2
     const rough = [60, 120, 180, 240, 300, 360, 420, 480, 540, 0].sort((x, y) => Math.abs(x - age) - Math.abs(y - age))
     for (const v of [...list.slice(0, 2), ...rough, ...list.slice(2)]) { if (this.busy.size >= this.lanes) break; if (v >= 0 && v <= LAST) void this.load(v) }
-    if (all) for (const gap of [20, 10, 5]) for (let v = 0; v <= LAST && this.busy.size < this.lanes - 1; v += gap) if (this.got.size < this.most) void this.load(v)
+    if (all) for (const gap of [20, 10, 5]) for (let v = 0; v <= LAST && this.busy.size < 2; v += gap) if (this.got.size < this.most) void this.load(v)
   }
   /** The two nearest pictures at hand on either side of an age, and how far between them it is. */
   around(age: number): { a: Era; b: Era; at: number; exact: boolean } | null {

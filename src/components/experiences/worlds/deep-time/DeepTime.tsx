@@ -59,7 +59,8 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
       if (seen) { away.current = true; change({ turn: t.toward(SIGHTS[seen]!, AGES[seen]) }) }
     }
     t.onPick = place => { setGone(!place); if (!place) return; setCity('none'); setChosen(true); change({ ...place, turn: ahead() }) }
-    t.onTags = tags => { for (const [node, at] of [[home.current, tags.home], [now.current, tags.today], [equator.current, tags.line]] as const) if (node) { node.style.visibility = at ? 'visible' : 'hidden'; if (at) node.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)` } }
+    t.onTags = tags => { for (const [node, at] of [[home.current, tags.home], [now.current, tags.today], [equator.current, tags.line]] as const) if (node) { node.style.visibility = at ? 'visible' : 'hidden'; if (at) node.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)` }
+      if (now.current && tags.today && tags.home) now.current.toggleAttribute('data-above', tags.today[1] < tags.home[1]) }
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change])
   useEffect(() => { if (!gone) return; const k = setTimeout(() => setGone(false), 3200); return () => clearTimeout(k) }, [gone])
@@ -145,6 +146,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
     const at = riding ? age : ui.age
     return (
       <div className="wk-transport dt-ruler" data-experience-overlay="true" data-still={here === 'pick' || undefined}>
+        {here !== 'pick' && <p className="dt-key"><span>{tx('你家走过的路')}</span><span>{tx('今天的海岸')}</span></p>}
         <div className="dt-track">
           <Slider label={tx('多少年前')} value={Math.round(BACK - at)} min={0} max={BACK} step={1} readout={ago(at)} onChange={v => pull(BACK - v)} />
           {here === 'pick' && <span className="dt-pull" aria-hidden="true"><ArrowLeft weight="bold" />{tx('往左拉')}</span>}

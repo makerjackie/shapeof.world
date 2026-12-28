@@ -8,7 +8,7 @@ function seen(s: Scene, p: V3): [number, number, number] {
   const v = [p[0] - s.eye[0], p[1] - s.eye[1], p[2] - s.eye[2]], dot = (a: number[], b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], z = dot(v, s.ahead), long = Math.hypot(v[0], v[1], v[2])
   return [dot(v, s.right) / z / s.lens[0] + s.lens[2], dot(v, s.up) / z / s.lens[1] + s.lens[3], -dot(v, p) / long]
 }
-const MOST = 256
+const MOST = 300
 
 export class Marks {
   private geometry = new T.BufferGeometry()

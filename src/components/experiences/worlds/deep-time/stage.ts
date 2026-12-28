@@ -54,7 +54,7 @@ void main() {
   c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.07), 0.); c = .3 * pow(c / .3, vec3(1.06));
   c *= 1. - .12 * smoothstep(.5, 1.1, length((vUv - .5) * uShape));
   c = mix(max(c, 0.) * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
-  o = vec4(mix(vec3(.0275, .0353, .0431), c, uFade) + (hash(gl_FragCoord.xy + uSeed) - .5) / 170., 1.);
+  o = vec4(mix(vec3(.063, .055, .047), c, uFade) + (hash(gl_FragCoord.xy + uSeed) - .5) / 170., 1.);
 }`, { uLight: { value: this.light.texture }, uGlow: { value: this.glows[0].texture }, uFade: { value: 1 }, uGlowing: { value: 0 }, uSeed: { value: 0 }, uShape: { value: new T.Vector2(1, 1) }, uTexel: { value: new T.Vector2() } })
   }
   resize(width: number, height: number, ratio: number) {
