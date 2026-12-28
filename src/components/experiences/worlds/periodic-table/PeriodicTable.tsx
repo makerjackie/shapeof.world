@@ -73,7 +73,7 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
   const [opening, setOpening] = useState(!capture && !reduced && !open)
   const [collection, setCollection] = useState(() => readCollection('elements'))
   const [discoveries, setDiscoveries] = useState(() => readCollection('experiments'))
-  const root = useRef<HTMLDivElement>(null), sound = useRef<CardSound | null>(null), heating = useRef(0), returnTo = useRef<string | null>(null), came = useRef<'back' | 'previous' | 'next' | null>(null)
+  const root = useRef<HTMLDivElement>(null), sound = useRef<CardSound | null>(null), heating = useRef(0), returnTo = useRef<string | null>(open?.e.symbol ?? null), came = useRef<'back' | 'previous' | 'next' | null>(null)
 
   useEffect(() => { writeCollection('elements', collection) }, [collection])
   useEffect(() => { writeCollection('experiments', discoveries) }, [discoveries])

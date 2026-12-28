@@ -73,7 +73,7 @@
 .pm-lab-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pm-lab-stage > small { position: absolute; left: 18px; bottom: 13px; color: #e6d7bf; font-size: 12px; }
 .pm-lab-cue { position: absolute; left: 0; right: 0; top: 24px; font: 500 22px/1.4 var(--pm-serif); text-align: center; animation: pm-arrive var(--wk-move) var(--wk-ease); }
-.pm-lab-cue :is(sub, sup) { font-size: .66em; line-height: 0; }
+.pm-lab-cue :is(sub, sup) { font-size: max(12px, .66em); line-height: 0; }
 .wk .pm-neon-power { position: absolute; inset: 0; align-items: flex-end; border-radius: inherit; }
 .wk .pm-neon-power:active { transform: none; }
 .pm-neon-power span { display: inline-flex; align-items: center; gap: 9px; min-height: 46px; margin-bottom: clamp(20px, 9cqh, 84px); padding: 0 22px; border: 1px solid #fff3dc70; border-radius: 30px; background: #1f150dcc; font-size: 15px; }
