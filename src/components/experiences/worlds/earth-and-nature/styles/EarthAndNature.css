@@ -39,7 +39,9 @@
 .wk:has(> .ean-canvas) .wk-slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #1c252733 var(--filled)); }
 .wk:has(> .ean-canvas) .wk-slider::-moz-range-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #1c252733 var(--filled)); }
 @media (hover: hover) {
-  .wk:has(> .ean-canvas) :is(.wk-round:enabled, .wk-tabs button, .wk-steps-tab:not([data-here]) > button):hover { background: #1c252712; }
+  .wk:has(> .ean-canvas) .wk-round:enabled:hover,
+  .wk:has(> .ean-canvas) .wk-tabs button:hover,
+  .wk:has(> .ean-canvas) .wk-steps-tab:not([data-here]) > button:hover { background: #1c252712; }
   .wk:has(> .ean-canvas) .wk-tools .wk-round:hover { background: #fff; }
   .wk:has(> .ean-canvas) .wk-next:hover { background: #1b463b; }
 }
