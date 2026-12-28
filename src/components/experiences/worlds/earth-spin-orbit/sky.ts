@@ -75,9 +75,9 @@ vec4 meadow(vec3 d, float q, float lush, vec3 glow) {
     float ring = first + float(i), root = exp(ring * RING), wide = max(.0078, 5.2 / uFocal) + .016 * root, x = az * floor(6.2831853 / wide), cell = floor(x);
     float r = hash(vec3(cell, ring, 3.)), s = hash(vec3(ring, cell, 8.)), t = (root * (1. + RING * (s - .5)) - q) / (root * high * (.42 + .58 * r));
     if (t <= 0. || t >= 1.) continue;
-    float bend_ = (r - .5) * .62 + sin(uTime * 1.1 + az * 60. + ring * .05) * .07, off = abs(x - cell - .5 - (s - .5) * .46 - bend_ * t * t), w = .23 * pow(1. - t, .7) + .02, soft = 1.1 / (wide * uFocal);
+    float bend_ = (r - .5) * .62 + sin(uTime * 1.1 + az * 60. + ring * .05) * .07, off = abs(x - cell - .5 - (s - .5) * .46 - bend_ * t * t), w = .17 * pow(1. - t, .85) + .012, soft = 1.1 / (wide * uFocal);
     float on = (1. - smoothstep(w, w + soft, off)) * step(r, .35 + lush * 1.2) * (1. - hidden);
-    vec3 leaf = mix(vec3(.052, .098, .020), vec3(.150, .200, .048), fract(s * 7.3)); leaf = mix(vec3(.31, .25, .125) * (.7 + .5 * s), leaf, step(.10 + .85 * (1. - lush), fract(r * 11.7)));
+    vec3 leaf = mix(vec3(.052, .098, .020), vec3(.150, .200, .048), fract(s * 7.3)); leaf = mix(vec3(.27, .225, .085) * (.6 + .5 * s), leaf, step(.05 + .90 * (1. - lush), fract(r * 11.7)));
     c += on * leaf * (.30 + 1.05 * t) * (1. + glow * t); hidden += on; if (hidden > .97) break;
   }
   return vec4(c, hidden);

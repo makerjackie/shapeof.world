@@ -141,10 +141,10 @@ export function riseAndSet(epoch: number, place: Zone & { lat: number }): { rise
   return { rise, set, up: height(start + DAY / 2) > 0 }
 }
 
-/** The part of a local day with a clear shadow: from a quarter of an hour after sunrise to as long before sunset. */
+/** The part of a local day with a clear shadow: from three quarters of an hour after sunrise to as long before sunset. Closer to the horizon the land is dark and the shadow runs out of the picture. */
 export function daylight(start: number, place: Zone & { lat: number }): [from: number, to: number] {
   const key = `${start}/${place.lat}/${place.lon}`, known = light.get(key); if (known) return known
-  const { rise, set } = riseAndSet(start + DAY / 2, place), out: [number, number] = rise !== null && set !== null && set > rise ? [rise + HOUR / 4, set - HOUR / 4] : [start, start + DAY]
+  const { rise, set } = riseAndSet(start + DAY / 2, place), out: [number, number] = rise !== null && set !== null && set > rise ? [rise + .75 * HOUR, set - .75 * HOUR] : [start, start + DAY]
   if (light.size > 60) light.clear(); light.set(key, out); return out
 }
 const light = new Map<string, [number, number]>()
