@@ -1,28 +1,30 @@
-/** The whole vocabulary on one page, a dot for each of its 129,280 entries, and a glass to read them with.
- * Chinese at the top, then Latin letters, then all the rest; within each, by number. */
-import { clamp, hand, HEAVY, INK, mix, PAPER, RED, type Room, settle, sway, WHITE } from './ink'
+/** The whole vocabulary on one page, set in type too small to read: a stroke for each of its 129,280 entries, as long as
+ * the entry is, and a glass to read them with. Chinese first, then Latin letters, then all the rest; within each, by number. */
+import { clamp, HEAVY, INK, mix, RED, type Room, settle, shape, sway, WHITE } from './ink'
 import type { Scene } from './painter'
 import type { Told } from './state'
-import { HAN, kinds, LATIN, readable, SIZE } from './vocab'
+import { HAN, kinds, LATIN, lengths, readable, SIZE } from './vocab'
 
 export interface Entry { id: number; text: string }
-let list: Entry[] | undefined, sorts: Uint8Array | undefined, near: Entry[][] | undefined, order: Int32Array | undefined, places: Int32Array | undefined
+const unpack = (packed: string) => Uint8Array.from(atob(packed), c => c.charCodeAt(0))
+let list: Entry[] | undefined, sorts: Uint8Array | undefined, spans: Uint8Array | undefined, near: Entry[][] | undefined, order: Int32Array | undefined, places: Int32Array | undefined
 /** The entries that can be read, by number. */
 export const words = () => list ??= (() => {
   let id = 0
   return readable.split(' ').map(part => { const cut = part.search(/[_~]/); id += parseInt(part.slice(0, cut), 16); return { id, text: part.slice(cut + 1) } })
 })()
-export const sort = (id: number) => { sorts ??= Uint8Array.from(atob(kinds), c => c.charCodeAt(0)); return sorts[id >> 2] >> (id & 3) * 2 & 3 }
+export const sort = (id: number) => { sorts ??= unpack(kinds); return sorts[id >> 2] >> (id & 3) * 2 & 3 }
+/** How long it is written, in four steps. */
+export const span = (id: number) => { spans ??= unpack(lengths); return spans[id >> 2] >> (id & 3) * 2 & 3 }
+/** All that can be read of one kind, by number. */
+const alike = (id: number) => (near ??= words().reduce((out, w) => { out[sort(w.id)].push(w); return out }, [[], [], []] as Entry[][]))[sort(id)]
 /** The closest entry of the same kind that can be read. */
 export function nearest(id: number) {
-  near ??= words().reduce((out, w) => { out[sort(w.id)].push(w); return out }, [[], [], []] as Entry[][])
-  const all = near[sort(id)]
+  const all = alike(id)
   let lo = 0, hi = all.length - 1
   while (hi - lo > 1) { const m = lo + hi >> 1; if (all[m].id <= id) lo = m; else hi = m }
   return Math.abs(id - all[lo].id) <= Math.abs(all[hi].id - id) ? all[lo] : all[hi]
 }
-/** Which kind lies where on the page: Chinese, Latin, the rest. */
-const BANDS = [{ kind: 2, count: HAN, zh: '中文', en: 'Chinese' }, { kind: 1, count: LATIN, zh: '拉丁字母', en: 'Latin letters' }, { kind: 0, count: SIZE - HAN - LATIN, zh: '别的文字、数字和符号', en: 'Other scripts, numbers, signs' }] as const
 /** The entry at each place on the page. */
 export function arranged() {
   if (order) return order
@@ -31,41 +33,99 @@ export function arranged() {
   for (let id = 0; id < SIZE; id++) { const k = at[sort(id)]++; order[k] = id; places[id] = k }
   return order
 }
-const SHADES = ['#c3c8cb', '#8b9298', INK]
 
+/** The three parts of the page. Set in type they are about as long as 2 to 5 to 1, so that is how many columns each one gets. */
+const PARTS = [
+  { kind: 2, from: 0, count: HAN, columns: 2, ink: '#24272a', zh: ['中文', '中文'], en: ['Chinese', 'Chinese'] },
+  { kind: 1, from: HAN, count: LATIN, columns: 5, ink: '#646c72', zh: ['拉丁字母', '拉丁字母'], en: ['Latin letters', 'Latin letters'] },
+  { kind: 0, from: HAN + LATIN, count: SIZE - HAN - LATIN, columns: 1, ink: '#8f979c', zh: ['别的文字、数字和符号', '其他'], en: ['Other scripts, numbers, signs', 'The rest'] },
+] as const
+/** Widths of the four steps of length, in the height of a Chinese character, and the space after each entry. */
+const WIDTHS = [[.7, 1.3, 2, 3.2], [.9, 2.1, 3.5, 5.2], [1, 2, 3, 4.2]], SPACE = .62
+
+/** Sets part of the page in lines `wide` across, with characters of size `em`. Gives the place each line starts with. */
+export function lines(from: number, count: number, kind: number, wide: number, em: number, into?: Float32Array) {
+  const all = arranged(), starts = [from]
+  let x = 0
+  for (let k = from; k < from + count; k++) {
+    const w = WIDTHS[kind][span(all[k])] * em
+    if (x + w > wide && x) { starts.push(k); x = 0 }
+    if (into) into[k] = x
+    x += w + SPACE * em
+  }
+  return starts
+}
+
+/** A column of one part, and the lines that stand in it. */
+interface Cell { x: number; y: number; part: number; first: number; rows: number }
 export function pick(on: { read(word: Entry): void }): Scene {
-  let told: Told, still = false, memo = '', board: HTMLCanvasElement | null = null, chosen = false, bloom = 0
+  let told: Told, still = false, memo = '', board: HTMLCanvasElement | null = null, sheet: Path2D | null = null, chosen = false, bloom = 0
   let glass = { x: 0, y: 0 }, held: { x: number; y: number } | null = null, target: { x: number; y: number } | null = null, word: Entry = { id: -1, text: '' }
   let trip: { from: { x: number; y: number }; id: number; since: number } | null = null, placed = false
-  const g0 = { x: 0, y: 0, w: 0, h: 0, cols: 1, d: 2, R: 90, gap: 9, bands: [] as { from: number; count: number; y: number; rows: number }[] }
+  /** Everything here is in pixels of the page: a column is `wide` across, its lines are `line` apart. */
+  const g0 = { x: 0, y: 0, w: 0, h: 0, R: 90, head: 24, wide: 1, line: 1, em: 1, q: 1, cells: [] as Cell[], starts: [] as number[][], heads: [] as { x: number; y: number; wide: number }[] }
+  const xs = new Float32Array(SIZE)
 
+  /** Which line of which part a place is in. */
+  const lineOf = (part: number, k: number) => { const s = g0.starts[part]; let lo = 0, hi = s.length; while (hi - lo > 1) { const m = lo + hi >> 1; if (s[m] <= k) lo = m; else hi = m } return lo }
   const spot = (id: number) => {
     arranged()
-    const k = places![id], b = g0.bands.find(b => k < b.from + b.count)!, i = k - b.from
-    return { x: g0.x + (i % g0.cols + .5) * g0.d, y: b.y + (Math.floor(i / g0.cols) + .5) * g0.d }
+    const k = places![id], part = PARTS.findIndex(p => k < p.from + p.count), l = lineOf(part, k), c = g0.cells.find(c => c.part === part && l < c.first + c.rows)!
+    return { x: c.x + xs[k] + WIDTHS[PARTS[part].kind][span(id)] * g0.em / 2, y: c.y + (l - c.first + .4) * g0.line }
   }
   const under = (x: number, y: number) => {
-    const b = g0.bands.find(b => y < b.y + b.rows * g0.d + g0.gap / 2) ?? g0.bands[2]
-    const i = clamp(Math.floor((y - b.y) / g0.d), 0, b.rows - 1) * g0.cols + clamp(Math.floor((x - g0.x) / g0.d), 0, g0.cols - 1)
-    return arranged()[b.from + Math.min(i, b.count - 1)]
+    const off = (c: Cell) => Math.max(0, c.x - x, x - c.x - g0.wide) + Math.max(0, c.y - y, y - c.y - c.rows * g0.line)
+    const c = g0.cells.reduce((a, b) => off(b) < off(a) ? b : a), s = g0.starts[c.part], part = PARTS[c.part]
+    const l = clamp(c.first + clamp(Math.floor((y - c.y) / g0.line), 0, c.rows - 1), 0, s.length - 1)
+    let k = s[l]
+    const end = s[l + 1] ?? part.from + part.count
+    while (k + 1 < end && xs[k + 1] <= x - c.x) k++
+    return arranged()[k]
   }
   function measure(r: Room, dpr: number) {
-    // As large as fits, on whole pixels, so the dots stay even.
-    const gap = Math.round(9 * dpr), rows = (step: number) => { const cols = Math.floor(r.w * dpr / step); return BANDS.map(b => Math.ceil(b.count / cols)) }
-    const high = (step: number) => rows(step).reduce((a, b) => a + b, 0) * step + 2 * gap
-    let step = 1
-    while (high(step + 1) <= r.h * dpr) step++
-    const cols = Math.floor(r.w * dpr / step), d = step / dpr, h = high(step) / dpr
-    Object.assign(g0, { cols, d, gap: gap / dpr, x: Math.round((r.x + (r.w - cols * d) / 2) * dpr) / dpr, y: Math.round((r.y + (r.h - h) / 2) * dpr) / dpr, w: cols * d, h, R: clamp(Math.min(r.w, r.h) * .23, 58, 104) })
-    let y = g0.y, from = 0
-    g0.bands = rows(step).map((n, i) => { const b = { from, count: BANDS[i].count, y, rows: n }; from += b.count; y += n * d + g0.gap; return b })
-    board = document.createElement('canvas'); board.width = cols * step; board.height = high(step)
-    const g = board.getContext('2d')!, size = Math.max(1, Math.round(step * .62))
-    g0.bands.forEach((b, i) => {
-      const top = Math.round((b.y - g0.y) * dpr)
-      g.fillStyle = step === 1 ? ['#5d6266', '#b3b8bc', '#dcdfe0'][i] : SHADES[BANDS[i].kind]
-      for (let k = 0; k < b.count; k++) g.fillRect(k % cols * step, top + Math.floor(k / cols) * step, size, size)
+    // Side by side where there is width, one above the other on a phone.
+    const row = r.w / r.h > 1.6, small = Math.min(r.w, r.h) < 260, pad = small ? 9 : clamp(Math.min(r.w, r.h) * .045, 12, 20), head = small ? 19 : 25
+    const x0 = Math.round(r.x + pad), y0 = Math.round(r.y + pad * .7), w = r.w - 2 * pad, gut = clamp(w * .012, 5, 14), apart = row ? gut * 2.2 : 8
+    const own = PARTS.map(p => row ? p.columns : w > 560 ? 5 : 3), across = row ? own.reduce((a, b) => a + b) : own[0]
+    const wide = (w - (row ? (across - 3) * gut + 2 * apart : (across - 1) * gut)) / across, high = r.h - pad * 1.7 - (row ? head : 3 * head + 2 * apart)
+    // Drawn on whole pixels. Where an entry has fewer than nine of them, it is drawn twice as large and brought down.
+    const each = across * wide * high * dpr * dpr / SIZE, q = dpr * (each < 9 ? 2 : 1), line = Math.max(2, Math.round(Math.sqrt(each * (each < 9 ? 4 : 1) / 1.5)))
+    const edge = Math.floor(wide * q), most = Math.floor(high * q / line)
+    /** How many lines the columns of each part get with type of size `em`. */
+    const need = (em: number) => PARTS.map((p, i) => Math.ceil(lines(p.from, p.count, p.kind, edge, em).length / own[i]))
+    let lo = .2, hi = 12
+    // The largest type with which it all still fits.
+    for (let i = 0; i < 11; i++) { const m = (lo + hi) / 2, n = need(m); if ((row ? Math.max(...n) : n[0] + n[1] + n[2]) <= most) lo = m; else hi = m }
+    const starts = PARTS.map(p => lines(p.from, p.count, p.kind, edge, lo, xs)), rows = need(lo), cells: Cell[] = [], heads: typeof g0.heads = []
+    if (row) rows.fill(Math.max(...rows))
+    let x = x0, y = y0
+    PARTS.forEach((_, part) => {
+      const all = own[part] * (wide + gut) - gut
+      heads.push({ x, y, wide: all })
+      for (let c = 0; c < own[part]; c++) cells.push({ part, first: c * rows[part], rows: rows[part], x: x + c * (wide + gut), y: y + head })
+      if (row) x += all + apart; else y += head + rows[part] * line / q + apart
     })
+    // Every column starts on a whole pixel, or its lines would blur.
+    cells.forEach(c => { c.x = r.x + Math.round((c.x - r.x) * q) / q; c.y = r.y + Math.round((c.y - r.y) * q) / q })
+    Object.assign(g0, { x: r.x, y: r.y, w: r.w, h: r.h, R: clamp(Math.min(r.w, r.h) * .24, 54, 108), head, wide, line: line / q, em: lo / q, q, cells, starts, heads })
+
+    board = document.createElement('canvas'); board.width = Math.ceil(r.w * q); board.height = Math.ceil(r.h * q)
+    const g = board.getContext('2d')!, image = g.createImageData(board.width, board.height), dots = new Uint32Array(image.data.buffer), W = board.width
+    const thick = Math.max(1, Math.round(line * .56)), all = arranged()
+    for (const c of cells) {
+      const p = PARTS[c.part], s = starts[c.part], left = Math.round((c.x - r.x) * q), top = Math.round((c.y - r.y) * q)
+      const [red, green, blue] = [1, 3, 5].map(i => parseInt(p.ink.slice(i, i + 2), 16)), ink = (255 << 24 | blue << 16 | green << 8 | red) >>> 0
+      for (let l = c.first; l < Math.min(s.length, c.first + c.rows); l++) {
+        const from = (top + (l - c.first) * line) * W + left
+        for (let k = s[l], end = s[l + 1] ?? p.from + p.count; k < end; k++) {
+          const a = Math.round(xs[k]), b = Math.min(edge, Math.max(a + 1, Math.round(xs[k] + WIDTHS[p.kind][span(all[k])] * lo)))
+          for (let t = 0; t < thick; t++) dots.fill(ink, from + t * W + a, from + t * W + b)
+        }
+      }
+    }
+    g.putImageData(image, 0, 0)
+    for (let k = 0; k < SIZE; k++) xs[k] /= q
+    sheet = shape([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], 11, 1)
   }
   const look = (x: number, y: number) => {
     const found = nearest(under(x, y))
@@ -113,48 +173,56 @@ export function pick(on: { read(word: Entry): void }): Scene {
         if (Math.hypot(glass.x - target.x, glass.y - target.y) > .3) moving = true
         if (held) look(glass.x, glass.y); else if (!moving) target = null
       }
-      g.imageSmoothingEnabled = false; g.drawImage(board!, g0.x, g0.y, g0.w, g0.h); g.imageSmoothingEnabled = true
+      g.fillStyle = WHITE; g.fill(sheet!); g.drawImage(board!, Math.round(r.x * dpr) / dpr, Math.round(r.y * dpr) / dpr, board!.width / g0.q, board!.height / g0.q)
+      g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke(sheet!)
 
       // What each part of the page holds.
-      g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '600 14px system-ui, "PingFang SC", sans-serif'
-      g0.bands.forEach((b, i) => {
-        const name = BANDS[i][told.lang] + '  ' + b.count.toLocaleString('en-US'), wide = g.measureText(name).width
-        if (b.rows * g0.d < 26) return
-        g.fillStyle = PAPER; g.fillRect(g0.x - 1, b.y - 1, wide + 15, 25); g.fillStyle = INK; g.fillText(name, g0.x + 2, b.y + 11)
+      const sans = 'system-ui, "PingFang SC", sans-serif', tiny = g0.head < 22 ? 12 : 14
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic'
+      g0.heads.forEach(({ x, y, wide }, i) => {
+        const p = PARTS[i], count = p.count.toLocaleString('en-US'), room = (name: string) => { g.font = `640 ${tiny}px ${sans}`; return g.measureText(name).width + 8 }
+        g.font = `450 ${tiny}px ${sans}`
+        const last = g.measureText(count).width, name = room(p[told.lang][0]) + last <= wide ? p[told.lang][0] : p[told.lang][1], by = room(name)
+        g.fillStyle = INK; g.fillText(name, x, y + g0.head - 8)
+        if (by + last <= wide) { g.font = `450 ${tiny}px ${sans}`; g.fillStyle = '#555b61'; g.fillText(count, x + by, y + g0.head - 8) }
       })
 
-      // The words of the little model, as large as it finds them likely.
-      if (bloom > 0) told.reading.next.forEach(n => { const p = spot(n.id), size = Math.sqrt(n.p) * g0.R * .42 * bloom; if (size < .6) return; g.globalAlpha = .9; g.fillStyle = RED; g.beginPath(); g.arc(p.x, p.y, size, 0, 7); g.fill(); g.globalAlpha = 1 })
-      const own = spot(told.own)
-      g.fillStyle = RED; g.beginPath(); g.arc(own.x, own.y, 3.2, 0, 7); g.fill()
-
-      // The glass. It stays on the page, over the dot it shows.
-      const { R } = g0, gx = clamp(glass.x, g0.x + R * .4, g0.x + g0.w - R * .4), gy = clamp(glass.y, g0.y + R * .8, g0.y + g0.h - R * .4)
-      const low = gy + R * 1.5 > g0.y + g0.h, turn = low ? -.72 : .72, flip = gx + R * 1.8 > r.x + r.w ? -1 : 1, cx = Math.cos(turn) * flip, cy = Math.sin(turn)
-      g.lineCap = 'round'; g.strokeStyle = PAPER; g.lineWidth = R * .15 + 5
-      const handle = () => { g.beginPath(); g.moveTo(gx + cx * R * 1.12, gy + cy * R * 1.12); g.lineTo(gx + cx * R * 1.86, gy + cy * R * 1.86); g.stroke() }
-      handle(); g.strokeStyle = INK; g.lineWidth = R * .15; handle()
-      g.fillStyle = WHITE; g.beginPath(); g.arc(gx, gy, R, 0, 7); g.fill()
-      g.save(); g.beginPath(); g.arc(gx, gy, R, 0, 7); g.clip()
-      const big = R * .17, shade = SHADES[sort(word.id)]
-      for (let row = -6; row <= 6; row++) for (let col = -6; col <= 6; col++) {
-        const x = gx + col * big, y = gy + row * big, off = Math.hypot(x - gx, (y - gy) * 1.5) / R
-        g.globalAlpha = clamp(off * 1.5 - .62, 0, .8); if (g.globalAlpha < .02) continue
-        g.fillStyle = shade; g.beginPath(); g.arc(x, y, big * .27, 0, 7); g.fill()
+      // The glass never leaves the page. At an edge, the word it shows is off its middle.
+      const { R } = g0, rim = R + 5, gx = clamp(glass.x, r.x + rim, r.x + r.w - rim), gy = clamp(glass.y, r.y + rim, r.y + r.h - rim)
+      const free = (p: { x: number; y: number }, by = 1) => Math.hypot(p.x - gx, p.y - gy) > R * by
+      const dot = (p: { x: number; y: number }, size: number, name: string) => {
+        g.fillStyle = RED; g.beginPath(); g.arc(p.x, p.y, size, 0, 7); g.fill()
+        if (!name || !free(p, 1.35)) return
+        g.font = `900 ${Math.max(15, R * .2)}px ${HEAVY}`; g.textBaseline = 'middle'
+        const wide = g.measureText(name).width, left = p.x + size + 6 + wide > r.x + r.w - 6
+        g.textAlign = left ? 'right' : 'left'; g.strokeStyle = WHITE; g.lineWidth = 6; g.lineJoin = 'round'
+        const x = p.x + (size + 6) * (left ? -1 : 1); g.strokeText(name, x, p.y + 1); g.fillText(name, x, p.y + 1)
       }
-      g.globalAlpha = 1
-      const { text } = word, red = word.id === told.own || (chosen && word.id === told.next.id)
-      g.font = `900 100px ${HEAVY}`
-      const size = Math.min(R * .62, R * 1.56 / (g.measureText(text).width / 100))
-      g.font = `900 ${size}px ${HEAVY}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
-      g.strokeStyle = WHITE; g.lineWidth = R * .12; g.lineJoin = 'round'; g.strokeText(text, gx, gy + size * .3)
-      g.fillStyle = red ? RED : INK; g.fillText(text, gx, gy + size * .3)
-      g.font = `640 ${Math.max(12, R * .18)}px system-ui, sans-serif`; g.lineWidth = R * .1; g.strokeText(String(word.id), gx, gy + size * .3 + R * .28); g.fillText(String(word.id), gx, gy + size * .3 + R * .28)
+      // The words of the little model, as large as it finds them likely. Before that, only the word the sentence ends with.
+      if (bloom > 0) told.reading.next.forEach(n => { const p = spot(n.id), size = Math.sqrt(n.p) * R * .42 * bloom; if (size > .6 && free(p)) dot(p, size, n.p > .03 && bloom === 1 ? nearest(n.id).text : '') })
+      else { const own = spot(told.own); if (free(own)) dot(own, 3.2, nearest(told.own).text) }
+
+      // The glass, and through it a few neighbours of the word in the middle. Its handle points to where there is room.
+      const turn = gy > r.y + r.h / 2 ? -.72 : .72, flip = gx + R * 1.6 > r.x + r.w ? -1 : 1, cx = Math.cos(turn) * flip, cy = Math.sin(turn)
+      g.lineCap = 'round'; g.strokeStyle = WHITE; g.lineWidth = R * .15 + 6
+      const handle = () => { g.beginPath(); g.moveTo(gx + cx * R * 1.1, gy + cy * R * 1.1); g.lineTo(gx + cx * R * 1.78, gy + cy * R * 1.78); g.stroke() }
+      handle(); g.beginPath(); g.arc(gx, gy, R + 5, 0, 7); g.fillStyle = WHITE; g.fill(); g.strokeStyle = INK; g.lineWidth = R * .15; handle()
+      g.save(); g.beginPath(); g.arc(gx, gy, R, 0, 7); g.clip()
+      const { text } = word, red = word.id === told.own || (chosen && word.id === told.next.id), all = alike(word.id), i = all.findIndex(w => w.id >= word.id), many = R > 76 ? 2 : 1
+      g.font = `900 100px ${HEAVY}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+      const size = Math.min(R * .56, R * 1.6 / (g.measureText(text).width / 100))
+      g.font = `900 ${size}px ${HEAVY}`; g.fillStyle = red ? RED : INK; g.fillText(text, gx, gy + size * .28)
+      g.font = `640 ${Math.max(12, R * .16)}px ${sans}`; g.fillText(String(word.id), gx, gy + size * .28 + Math.max(13, R * .23))
+      const beside = (some: Entry[], y: number) => {
+        const line = some.map(w => w.text).join('   ')
+        g.font = `900 100px ${HEAVY}`; g.font = `900 ${Math.min(Math.max(12, R * .17), R * 1.36 / (g.measureText(line).width / 100))}px ${HEAVY}`; g.fillStyle = '#9aa1a6'; g.fillText(line, gx, y)
+      }
+      beside(all.slice(Math.max(0, i - many), i), gy - R * .5); beside(all.slice(i + 1, i + 1 + many), gy + R * .76)
       g.restore()
-      const rim = new Path2D(), n = 40, wob = (i: number) => R + Math.sin(i % n * 2.4) * .5
-      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2; hand(rim, [gx + Math.cos(a) * wob(i), gy + Math.sin(a) * wob(i)], [gx + Math.cos(b) * wob(i + 1), gy + Math.sin(b) * wob(i + 1)], i, 0, i === 0) }
-      rim.closePath()
-      g.strokeStyle = INK; g.lineWidth = Math.max(4, R * .062); g.stroke(rim)
+      // A ring drawn by hand is never quite round.
+      g.beginPath()
+      for (let a = 0; a <= 64; a++) { const t = a / 32 * Math.PI, far = R + Math.sin(t * 2 + .7) * .8 + Math.sin(t * 3) * .5; g.lineTo(gx + Math.cos(t) * far, gy + Math.sin(t) * far) }
+      g.closePath(); g.strokeStyle = INK; g.lineWidth = Math.max(4, R * .062); g.lineJoin = 'round'; g.stroke()
       return moving || !!held
     },
   }

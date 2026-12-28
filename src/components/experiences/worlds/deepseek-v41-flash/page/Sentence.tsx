@@ -16,17 +16,20 @@ export function Sentence({ lang, row, list, gaze, editable, typed, hint, onGrab,
 }) {
   const one = (u: Unit, i: number) => {
     const fixed = !editable || u.kind === 'word' || u.kind === 'tail'
+    // While the ending types itself, the caret stands after the last word that is there.
+    const writing = typed !== undefined && (typed ? u.key === 'tail' + (typed - 1) : u.kind === 'word')
     return <span key={u.key} className="dsp-unit" data-kind={u.kind} data-key={u.key} data-gone={u.gone || undefined} data-lead={u.text.startsWith(' ') || (lang === 'en' && u.kind === 'verb' && u.gone) || undefined}
       data-hidden={u.kind === 'tail' && typed !== undefined && +u.key.slice(4) >= typed || undefined} style={gaze ? { '--gaze': Math.min(1, .16 + gaze[i] * 2.4) } as CSSProperties : undefined}>
       {fixed ? <span className="dsp-text">{u.text.trim()}</span>
         : <button type="button" className="dsp-text" aria-label={hint?.(u)} title={hint?.(u)} onPointerDown={e => { if (!u.gone) onGrab?.(e, u) }} onClick={() => onTap?.(u)}>{u.text.trim() || '？'}</button>}
       <small className="dsp-id" aria-hidden="true">{u.ids.join(' ')}</small>
+      {writing && <i className="dsp-caret" data-typing />}
     </span>
   }
   const front = list.filter(u => u.kind !== 'tail').length
   return <p className="dsp-line" data-row={row} lang={lang === 'zh' ? 'zh-CN' : 'en'}>
     <span className="dsp-front">{list.slice(0, 2).map(one)}<br className="dsp-fold" />{list.slice(2, front).map((u, i) => one(u, i + 2))}</span>
-    <span className="dsp-tail">{list.slice(front).map((u, i) => one(u, i + front))}<i className="dsp-caret" /></span>
+    <span className="dsp-tail">{list.slice(front).map((u, i) => one(u, i + front))}{typed === undefined && <i className="dsp-caret" />}</span>
   </p>
 }
 

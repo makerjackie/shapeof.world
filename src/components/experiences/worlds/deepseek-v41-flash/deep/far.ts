@@ -37,18 +37,21 @@ export const wordsAt = (long: number, sentence = 1) => Math.max(sentence, Math.r
 
 // In words: a word is 1 wide, a line 1.55 high. A sheet has a margin all round, and there is a little air between sheets.
 const HIGH = 1.55, EDGE = 3.2, HEAD = 4.2, PAGE = { w: LINE + 2 * EDGE, h: SHEET / LINE * HIGH + 2 * HEAD }, STEP = { x: PAGE.w + 3, y: PAGE.h + 3 }
+/** Steps of the camera in one doubling, how many it is ahead, and the room under the wall for one line of writing. */
+const FINE = 16, AHEAD = 12, NAME = 26
 const side = (n: number) => clamp(.55 + .09 * n, .6, EDGE), foot = (lines: number) => clamp(.72 + .14 * (lines - 1), .72, HEAD + HIGH / 2)
 
-/** Sheets are hung so that the wall keeps its shape as it grows: beside, above, beside, above. */
+/** Sheets are hung so that the wall keeps its shape as it grows: beside, above, beside, above. Where there is a lot of
+ * width, two beside each other come first. */
 export function wall(sheet: number, wide: boolean) {
   let x = 0, y = 0, i = 0, j = 0
-  for (let bit = 0; bit < 10; bit++) if (bit % 2 && !(wide && bit === 9)) y |= (sheet >> bit & 1) << j++; else x |= (sheet >> bit & 1) << i++
+  for (let bit = 0; bit < 10; bit++) if (wide ? bit && !(bit % 2) : bit % 2) y |= (sheet >> bit & 1) << j++; else x |= (sheet >> bit & 1) << i++
   return [x, y] as const
 }
 
 export function far(on: { length(long: number): void; rest(long: number): void }): Scene {
   let told: Told, still = false, at = SHORTEST, goal = SHORTEST, memo = '', wide = true, run: { from: number; since: number } | null = null
-  let looks: { n: number; list: number[] } = { n: -1, list: [] }, shown = NaN, views: { s: number; x: number; y: number }[] = [], cells: (readonly [number, number])[] = []
+  let looks: { n: number; list: number[] } = { n: -1, list: [] }, shown = NaN, views: { s: number; x: number; y: number }[] = [], cells: (readonly [number, number])[] = [], span: (readonly [number, number])[] = []
   const plates = new Map<string, HTMLCanvasElement>()
 
   /** Where the word lies that is `back` words before the last one, counted from the last one. */
@@ -59,20 +62,26 @@ export function far(on: { length(long: number): void; rest(long: number): void }
   /** What the text covers, as distances from its last word. */
   function reach(n: number) {
     if (n <= SHEET) { const lines = Math.ceil(n / LINE), e = side(n), f = foot(lines); return { l: Math.min(n, LINE) - .5 + e, r: .5 + e, u: (lines - 1) * HIGH + f, d: f } }
-    const last = Math.ceil(n / SHEET) - 1
-    let x = 0, y = 0
-    for (let i = 0; i <= last; i++) { x = Math.max(x, cells[i][0]); y = Math.max(y, cells[i][1]) }
+    const [x, y] = span[Math.ceil(n / SHEET) - 1]
     return { l: x * STEP.x + LINE - .5 + EDGE, r: .5 + EDGE, u: y * STEP.y + (SHEET / LINE - 1) * HIGH + HIGH / 2 + HEAD, d: HIGH / 2 + HEAD }
   }
+  /** Where to stand for each length of text, in steps of a sixteenth of a doubling. A new sheet needs its room at once, so
+   * the view moves back ahead of time: each one is the mean of what the next three quarters of a doubling call for.
+   * No view in that mean is closer than the first, so whatever is on the wall is always wholly in the room. */
   function measure(r: Room) {
     wide = r.w / r.h > 1.25
     cells = Array.from({ length: SHEET }, (_, i) => wall(i, wide))
-    let s = Infinity
-    views = Array.from({ length: LONGEST + 1 }, (_, long) => {
-      const n = wordsAt(long, told.words.length), { l, r: right, u, d } = reach(n)
-      s = Math.min(s, r.w / (l + right), r.h * (n <= LINE ? .56 : .9) / (u + d))
-      const h = (u + d) * s
-      return { s, x: r.x + r.w / 2 + (l - right) * s / 2, y: r.y + r.h - (r.h - h) * .34 - d * s }
+    let s = Infinity, x = 0, y = 0
+    span = cells.map(c => [x = Math.max(x, c[0]), y = Math.max(y, c[1])])
+    const high = r.h - NAME, need = Array.from({ length: LONGEST * FINE + 1 }, (_, i) => {
+      const n = wordsAt(i / FINE, told.words.length), { l, r: right, u, d } = reach(n)
+      s = Math.min(s, r.w / (l + right), high * (n <= LINE ? .56 : .92) / (u + d))
+      return { s: Math.log(s), x: r.x + r.w / 2 + (l - right) * s / 2, y: r.y + high - (high - (u + d) * s) * .34 - d * s }
+    })
+    views = need.map((_, i) => {
+      const sum = { s: 0, x: 0, y: 0 }
+      for (let k = 0; k <= AHEAD; k++) { const v = need[Math.min(need.length - 1, i + k)]; sum.s += v.s; sum.x += v.x; sum.y += v.y }
+      return { s: sum.s / (AHEAD + 1), x: sum.x / (AHEAD + 1), y: sum.y / (AHEAD + 1) }
     })
   }
   /** Lines of words as grey strokes, each sheet a little different. Drawn once for each size. */
@@ -106,8 +115,8 @@ export function far(on: { length(long: number): void; rest(long: number): void }
       } else { at = still ? goal : at + (goal - at) * (1 - Math.exp(-dt * 14)); if (Math.abs(at - goal) < .002) at = goal; else moving = true }
       if (at !== shown) { shown = at; on.length(at) }
 
-      const sentence = told.words.length, n = wordsAt(at, sentence), i = Math.min(LONGEST - 1, Math.floor(at)), a = views[i], b = views[i + 1], t = at - i
-      const S = Math.exp(mix(Math.log(a.s), Math.log(b.s), t)), ax = mix(a.x, b.x, t), ay = mix(a.y, b.y, t), dpr = g.getTransform().a
+      const sentence = told.words.length, n = wordsAt(at, sentence), i = Math.min(LONGEST * FINE - 1, Math.floor(at * FINE)), a = views[i], b = views[i + 1], t = at * FINE - i
+      const S = Math.exp(mix(a.s, b.s, t)), ax = mix(a.x, b.x, t), ay = mix(a.y, b.y, t), dpr = g.getTransform().a
       const own = S > 15, tall = S < 24 ? S * .558 : 13.4 + (S - 24) * .05, stage = g.canvas.width / dpr, deep = g.canvas.height / dpr
       const sheets = Math.ceil(n / SHEET), w = PAGE.w * S, h = PAGE.h * S
       const bar = (back: number, least = 0) => {
@@ -162,6 +171,15 @@ export function far(on: { length(long: number): void; rest(long: number): void }
         looks.list.forEach(back => sight(back, .75))
       }
       g.globalAlpha = 1
+
+      // The last 128, which are all red, by name.
+      const named = clamp((at - 9.4) * 2.5)
+      if (named > 0) {
+        const name = told.lang === 'zh' ? '最近 ' + NEAR + ' 个词，全看' : 'the last ' + NEAR + ' words, all of them', foot = ay + (HIGH / 2 + HEAD) * S, x = ax - (LINE / 2 - .5) * S
+        g.globalAlpha = named; g.font = '640 13px system-ui, "PingFang SC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+        g.lineWidth = 1; g.beginPath(); g.moveTo(x, ay + HIGH * .5 * S + 2); g.lineTo(x, foot + 7); g.stroke()
+        g.fillStyle = RED; g.fillText(name, Math.min(x, ax + (.5 + EDGE) * S - g.measureText(name).width / 2), foot + 20); g.globalAlpha = 1
+      }
 
       // The words of the sentence, as long as they can be read.
       if (own) {

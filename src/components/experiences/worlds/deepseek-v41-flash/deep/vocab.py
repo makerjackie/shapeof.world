@@ -2,8 +2,8 @@
 
   python3 vocab.py <folder with tokenizer.json> <root of this repository>
 
-Two things go into the page. The kind of every one of the 129,280 entries, two bits each: 0 anything else,
-1 Latin letters, 2 Chinese characters. And a few thousand entries that can be read under the glass: whole words that
+Three things go into the page. The kind of every one of the 129,280 entries, two bits each: 0 anything else,
+1 Latin letters, 2 Chinese characters. Its length in four steps, two bits again. And a few thousand entries that can be read under the glass: whole words that
 this site's own texts use too, and from the rest single letters, numbers and signs, at most one in every 16 numbers,
 so nothing odd from the depths of the list turns up.
 """
@@ -35,9 +35,15 @@ def kind(s):
     if count['han']: return 0 if any('\u3040' <= c <= '\u30ff' for c in s) else 2
     return 1 if count.most_common(1)[0][0] == 'latin' else 0
 
+def pack(values):
+    packed = bytearray(SIZE // 4)
+    for i, v in enumerate(values): packed[i // 4] |= v << i % 4 * 2
+    return base64.b64encode(bytes(packed)).decode()
+
 kinds = [kind(s) for s in text]
-packed = bytearray(SIZE // 4)
-for i, k in enumerate(kinds): packed[i // 4] |= k << i % 4 * 2
+# The longest that still counts as step 0, 1 and 2, for each kind.
+STEPS = [(1, 2, 4), (2, 5, 8), (1, 2, 3)]
+lengths = [sum(len((s or '').strip()) > most for most in STEPS[k]) for s, k in zip(text, kinds)]
 
 own = []
 for folder in ('src/data', 'src/i18n', 'src/components/experiences/worlds'):
@@ -82,5 +88,6 @@ if '--list' in sys.argv: print(' '.join(words[i].strip() for i in order))
 (Path(__file__).parent / 'vocab.ts').write_text(
     "// Written by vocab.py from DeepSeek-V4.1-Flash's own tokenizer.json, MIT licence. See SOURCE.md.\n"
     f"export const SIZE = {SIZE}, HAN = {kinds.count(2)}, LATIN = {kinds.count(1)}\n"
-    f"/** Two bits for each entry: 1 Latin letters, 2 Chinese characters, 0 everything else. */\nexport const kinds = '{base64.b64encode(bytes(packed)).decode()}'\n"
+    f"/** Two bits for each entry: 1 Latin letters, 2 Chinese characters, 0 everything else. */\nexport const kinds = '{pack(kinds)}'\n"
+    f"/** Two bits for how long it is written. Chinese: 1, 2, 3 or more characters. Latin: up to 2, 5, 8 letters or more. The rest: 1, 2, up to 4 or more. */\nexport const lengths = '{pack(lengths)}'\n"
     f"/** Words for the glass: the step to the next number in hexadecimal, then the word. An underscore stands for a leading space. */\nexport const readable = '{quoted}'\n")

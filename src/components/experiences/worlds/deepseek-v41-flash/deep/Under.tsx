@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useI18n } from '~/i18n'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Slider, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Slider, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { useAddress } from '../page/address'
 import { Print } from '../page/Sentence'
@@ -55,7 +55,7 @@ function Sheets({ lang, controls, turned, page, words: ended, onBack }: Props & 
   const scene = useRef<Scene | null>(null), wake = useRef(() => {}), latest = useRef(p)
   const [length, stretch] = useState(p.long)
   latest.current = p
-  const now = told(lang, p.verb), { title, text } = tell(lang, line, p, before)
+  const now = told(lang, p.verb), { title, text } = tell(lang, line, p.at === 'far' ? { ...p, long: length } : p, before)
 
   useAddress(publish(p), p.at, data => { if (!isUnder(data)) return; past.current = []; inspect(false); remember(null); assign(restore(data)) })
   useWordsEnd(root, p.at)
@@ -172,11 +172,12 @@ function Sheets({ lang, controls, turned, page, words: ended, onBack }: Props & 
   }, [])
   useShareCapture(capture)
 
-  const steps: Step<Depth>[] = useMemo(() => depths.map(at => ({
-    id: at, chapter: at, title: tell(lang, line, open(top, at), null).title, enter: () => latest.current && goRef.current(at), show: () => showRef.current(), seconds: 9,
-  })), [lang, line])
-  const goRef = useRef(go), showRef = useRef(show)
-  goRef.current = go; showRef.current = show
+  // After the last sheet the same button goes back up to the sentence.
+  const steps: Step<Depth>[] = useMemo(() => [...depths.map(at => ({
+    id: at as string, chapter: at, title: tell(lang, line, open(top, at), null).title, enter: () => hands.current.go(at), show: () => hands.current.show(), seconds: 9,
+  })), { id: 'up', chapter: 'pick', title: line('回到这句话', 'Back to the sentence'), enter: () => hands.current.back() }], [lang, line])
+  const hands = useRef({ go, show, back })
+  hands.current = { go, show, back }
   const shown = { stack: p.layer === LAYERS, far: p.long > LONGEST - .05, path: before !== null, pick: p.picked }[p.at]
   const from = p.at === 'pick' && p.picked ? scored : source[p.at]
   const words = <span className="dsu-words" lang={lang === 'zh' ? 'zh-CN' : 'en'}>{now.words.map((word, i) => <span key={i} data-from={i === now.words.length - 1 || undefined}>{word}</span>)}</span>
@@ -202,9 +203,7 @@ function Sheets({ lang, controls, turned, page, words: ended, onBack }: Props & 
       </div>}
       <WorldTitle key={p.at} title={lang === 'zh' ? title.split(/(?<=，)/).map(bit => <span key={bit} className="dsp-bit">{bit}</span>) : title}
         kicker={<button type="button" className="dsu-up" aria-label={line('回到这句话', 'Back to the sentence')} title={line('回到这句话', 'Back to the sentence')} onClick={back}><ArrowUp weight="bold" aria-hidden="true" />{now.words.slice(0, -1).join(lang === 'en' ? ' ' : '')}{lang === 'en' && ' '}<em>{now.words.at(-1)}</em></button>}
-        text={<span key={text} className="dsp-said" aria-live="polite">{text}</span>}>
-        {p.at === 'pick' && p.picked && <Action outline icon={ArrowUp} onClick={back}>{line('回到那句话', 'Back to the sentence')}</Action>}
-      </WorldTitle>
+        text={<span key={text} className="dsp-said" aria-live="polite">{text}</span>} />
       <button type="button" className="dsp-source" data-experience-overlay="true" aria-haspopup="dialog" onClick={() => inspect(on => !on)}>{line(from[0], from[1])}</button>
       {facts && <Size lang={lang} line={line} onClose={() => inspect(false)} />}
       {leaf && <Leaf back={leaf === 'back'} done={() => { if (leaf === 'back') onBack(); else turn(null) }}><Print lang={lang} p={page} words={ended} /></Leaf>}

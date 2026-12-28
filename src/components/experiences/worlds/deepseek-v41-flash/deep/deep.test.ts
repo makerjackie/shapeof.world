@@ -7,7 +7,7 @@ import { FAR, looked, NEAR, picks, SHEET, TOTAL, wall, wordsAt } from './far'
 import { CALLED, descend, EXPERTS } from './layers'
 import { cut, fold } from './Leaf'
 import { route } from './path'
-import { arranged, nearest, sort, words } from './pick'
+import { arranged, lines, nearest, sort, span, words } from './pick'
 import { depths, isUnder, LAYERS, LONGEST, moved, newcomers, open, publish, restore, SHORTEST, told, top, verbs, type Under } from './state'
 import { HAN, LATIN, SIZE } from './vocab'
 
@@ -120,6 +120,16 @@ describe('the vocabulary', () => {
     expect([...arranged()].sort((a, b) => a - b).every((id, i) => id === i)).toBe(true)
     expect([sort(arranged()[0]), sort(arranged()[HAN]), sort(arranged()[SIZE - 1])]).toEqual([2, 1, 0])
     expect(words().every((w, i, all) => !i || all[i - 1].id < w.id)).toBe(true)
+  })
+  it('knows how long each entry is written', () => {
+    // Up to 1, 2 or 3 characters in Chinese; up to 2, 5 or 8 letters.
+    const steps = [[1, 2, 4], [2, 5, 8], [1, 2, 3]]
+    for (const { id, text } of words()) expect(span(id)).toBe(steps[sort(id)].filter(most => [...text].length > most).length)
+  })
+  it('sets every entry once, line after line, and none beyond the edge', () => {
+    const at = new Float32Array(SIZE), starts = lines(HAN, LATIN, 1, 120, 2, at)
+    expect(starts[0]).toBe(HAN)
+    starts.forEach((k, i) => { expect(at[k]).toBe(0); for (let j = k + 1; j < (starts[i + 1] ?? HAN + LATIN); j++) if (!(at[j] > at[j - 1] && at[j] < 120)) throw new Error('entry ' + j) })
   })
 })
 

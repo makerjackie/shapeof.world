@@ -5,6 +5,8 @@
 .dsu:is([data-at='stack'], [data-at='pick']) .dsu-room { border-radius: 8px; touch-action: none; cursor: grab; }
 .dsu .dsu-room[data-held] { cursor: grabbing; }
 .wk .dsu .wk-title { max-width: min(37cqw, 540px); }
+/* Chinese lines break after a comma or a full stop, not in the middle of a word. */
+.dsu[data-lang='zh'] .dsp-said { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
 
 /* The way back up is the sentence itself, small, where the other steps have their name. */
 .wk .dsu .wk-kicker { letter-spacing: 0; }
@@ -65,6 +67,7 @@
 /* Upright phones: words, then the drawing, then what can be pressed. */
 @container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .wk .dsu .wk-title { max-width: 87cqw; }
+  .dsu[data-lang='zh'] .dsp-said { word-break: normal; }
   .wk .dsu .wk-title h2 { margin-top: 10px; }
   .dsu-room, .dsu[data-at='far'] .dsu-room { left: 5cqw; right: 5cqw; top: calc(var(--words) + 14px); bottom: calc(var(--wk-rail) + 118px); }
   .dsu[data-at='stack'] .dsu-room { left: 15cqw; right: 2cqw; top: calc(var(--words) + 8px); bottom: calc(var(--wk-rail) + 116px); }
@@ -77,7 +80,7 @@
   .dsu-line, .dsu[data-lang='en'] .dsu-line { left: 50%; right: auto; top: calc(var(--words) + 12px); bottom: auto; font-size: min(8.6cqw, 5cqh); transform: translateX(-50%); }
   .dsu[data-lang='en'] .dsu-line { font-size: min(6.6cqw, 4.4cqh); }
   .dsu[data-at='pick'] .dsu-room { top: calc(var(--words) + 24px + min(8.6cqw, 5cqh) * 1.12); }
-  .dsu[data-at='path'] .dsu-room { top: calc(var(--words) + 34px + min(8.6cqw, 5cqh) * 1.12); bottom: calc(var(--wk-rail) + 222px); }
+  .dsu[data-at='path'] .dsu-room { left: 7cqw; right: 3.6cqw; top: calc(var(--words) + 34px + min(8.6cqw, 5cqh) * 1.12); bottom: calc(var(--wk-rail) + 222px); }
   .dsu .dsp-tray { left: 10px; right: 10px; top: auto; bottom: calc(var(--wk-rail) + 118px); }
   .dsu-end { right: 9cqw; bottom: calc(var(--wk-rail) + 174px); font-size: 25px; }
 }

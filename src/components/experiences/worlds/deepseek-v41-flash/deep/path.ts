@@ -54,7 +54,7 @@ export function path(find: Find): Scene {
       for (let id = 0; id < EXPERTS; id++) { const p = seat(l, id); g.beginPath(); g.arc(p.x, p.y, dot / 2, 0, 7); g.fill() }
       g.fillStyle = INK; g.beginPath(); g.arc(x + w - .95 * d, y + h - .85 * d, Math.max(1.5, dot * .62), 0, 7); g.fill()
       // The number of the first layer in each row, if there is a margin to put it in.
-      if (l % g0.cols === 0 && x - r.x > -8) { g.fillStyle = '#555b61'; g.font = '560 12px system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(String(l + 1), x - 7, y + h / 2) }
+      if (l % g0.cols === 0 && x - r.x > -8) { g.fillStyle = '#555b61'; g.font = '560 12px system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(String(l + 1), x - 8, y + h / 2) }
     }
     now = lay(told); old = now
   }
@@ -86,7 +86,7 @@ export function path(find: Find): Scene {
         const list = spots[l], c = corner(l), first = l % g0.cols === 0, last = l % g0.cols === g0.cols - 1, shown = Math.ceil(clamp(reach - l) * CALLED)
         if (first) {
           if (l === 0 && start) { const y = corner(0).y - 9, x0 = start.x; thread.moveTo(x0, start.bottom - 3); thread.bezierCurveTo(x0, y + 6, x0 - 30, y, x0 - 90, y - 1); thread.bezierCurveTo(mix(c.x, x0, .4), y - 5, c.x + 26, y - 8, list[0].x, list[0].y) }
-          else { thread.moveTo(c.x - 5, c.y + g0.h / 2); slack({ x: c.x - 5, y: c.y + g0.h / 2 }, list[0]) }
+          else { thread.moveTo(c.x - 3, c.y + g0.h / 2); slack({ x: c.x - 3, y: c.y + g0.h / 2 }, list[0]) }
         }
         for (let k = 1; k < shown; k++) thread.lineTo(list[k].x, list[k].y)
         if (shown < CALLED) continue
