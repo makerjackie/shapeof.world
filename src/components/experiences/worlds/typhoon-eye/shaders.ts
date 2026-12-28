@@ -52,10 +52,11 @@ vec3 look(vec2 p){ vec2 uv = clamp(p/1600.+.5, .002, .998); vec2 rv = p/889.+.5;
   return vec3(textureLod(uStorm, vec2(uv.x*.5, uv.y), 0.).r, textureLod(uStorm, vec2(uv.x*.5+.5, uv.y), 0.).r, rel); }
 /** The picture has pixels a few kilometres wide. The shield hides them; once it breaks up, look at them out of focus. */
 vec3 softly(vec2 p, float loose){
-  vec3 sum = look(p); if(loose<.02) return sum; float all = 1.;
-  p += loose*9.*(vec2(textureLod(uNoise,vec3(p/61.,.23),0.).a,textureLod(uNoise,vec3(p/61.,.79),0.).a)-.5);
-  for(int i=0;i<12;i++){ float a = float(i)*2.39996, k = sqrt((float(i)+.5)/12.); sum += look(p+loose*9.*k*vec2(cos(a),sin(a))); all += 1.; }
-  return mix(look(p),sum/all,min(1.,loose*3.)); }
+  vec3 m = look(p); if(loose<.02) return m;
+  p += loose*9.*(vec2(textureLod(uNoise,vec3(p/61.,.23),0.).a,textureLod(uNoise,vec3(p/61.,.79),0.).a)-.5); vec2 sum = vec2(0.);
+  for(int i=0;i<7;i++){ float a = float(i)*2.39996, k = sqrt((float(i)+.4)/7.); vec2 uv = clamp((p+loose*9.*k*vec2(cos(a),sin(a)))/1600.+.5, .002, .998);
+    sum += vec2(textureLod(uStorm, vec2(uv.x*.5, uv.y), 0.).r, textureLod(uStorm, vec2(uv.x*.5+.5, uv.y), 0.).r); }
+  float soft = min(1.,loose*3.); return vec3(mix(m.xy,sum/7.,soft), m.z*(1.-.6*soft)); }
 void main(){
   vec2 p = placeFor(vUv); float r = length(p);
   float whole = smoothstep(14., 58., uWind);
