@@ -102,7 +102,7 @@
   .dsu-line { right: 4cqw; top: calc(var(--wk-top) - 2px); bottom: auto; font-size: 25px; }
   .dsu[data-lang='en'] .dsu-line { right: 4cqw; top: var(--wk-top); font-size: min(24px, 2.8cqw); }
   .dsu .dsp-tray { left: var(--dsp-x); right: auto; top: calc(var(--words) + 11px); bottom: auto; gap: 4px; }
-  .wk .dsu .dsp-tray button { min-width: 0; height: 40px; padding: 0 clamp(6px, 1.1cqw, 11px); font-size: clamp(14px, 1.95cqw, 17px); }
+  .wk .dsu .dsp-tray button { min-width: 36px; height: 40px; padding: 0 clamp(6px, 1.1cqw, 11px); font-size: clamp(14px, 1.95cqw, 17px); }
   .wk .dsu[data-lang='en'] .dsp-tray button { padding: 0 clamp(4px, calc(2.2cqw - 10.2px), 9px); font-size: clamp(13px, 1.8cqw, 16px); }
   .wk .dsu[data-lang='en'] .dsu-up { font-size: clamp(14px, 2cqw, 15px); }
   .dsu[data-at='path'] .dsu-room { bottom: calc(var(--wk-rail) + 90px); }

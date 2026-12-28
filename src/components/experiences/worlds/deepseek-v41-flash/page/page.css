@@ -174,7 +174,7 @@
   .dsp[data-lang='en'][data-at='same'] { --fs: min(6cqw, 4.4cqh); --ya: max(33cqh, var(--words) + 10px); --yb: 42.5cqh; }
   .dsp[data-lang='en'][data-at='look'] { --fs: min(10.6cqw, 5.2cqh); --ya: max(32cqh, var(--words) + 10px); }
   .dsp[data-lang='en'][data-at='ask'] { --fs: min(6cqw, 4cqh); --ya: max(31cqh, var(--words) + 6px); }
-  .dsp[data-lang='en'][data-at='write'] { --fs: min(6cqw, 4cqh); --ya: max(35.5cqh, var(--words) + 66px); }
+  .dsp[data-lang='en'][data-at='write'] { --fs: min(6cqw, 4cqh); --ya: max(35.5cqh, var(--words) + 78px); }
   .dsp[data-lang='en'][data-at='write'][data-done] { --ya: max(43cqh, var(--words) + 12px); }
   .dsp[data-lang='en'][data-at='write'] .dsp-tail { margin-top: 1.5em; font-size: 1.6em; }
   .dsp[data-lang='en'][data-at='write'][data-done] .dsp-tail { margin-top: .1em; }
