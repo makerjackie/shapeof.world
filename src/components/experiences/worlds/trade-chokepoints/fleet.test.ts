@@ -62,6 +62,16 @@ describe('fleet', () => {
     fleet.hold = false; fleet.set(shut()); run(fleet, 5)
     expect(fleet.waiting).toBe(0)
   })
+  it('starts a new chapter with every ship on her usual route, and a full line at the canal', () => {
+    const fleet = new Fleet(340)
+    fleet.set(shut('suez')); run(fleet, 40)
+    expect(fleet.disturbed).toBe(true)
+    fleet.reset()
+    expect(fleet.disturbed).toBe(false)
+    expect(fleet.ships.every(ship => has(ship) || Number.isNaN(ship.heading))).toBe(true)
+    fleet.hold = true; fleet.set(shut('suez'), 16); fleet.settle(14, scale)
+    expect(fleet.waiting).toBeGreaterThanOrEqual(12)
+  })
   it('fills the Persian Gulf with ships that cannot leave once Hormuz is shut', () => {
     const fleet = new Fleet(340), inside = () => fleet.ships.filter(ship => ship.gate === 'hormuz' && ship.dir > 0 && ship.waited > 0).length
     run(fleet, 3)

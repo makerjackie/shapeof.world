@@ -277,7 +277,7 @@ export class Stage {
   /** Starts the sea afresh with these gates shut, out of sight, and brings it back. */
   restart(closed: Closed, hold = false, days = 0) {
     const run = () => {
-      this.closed = closed; this.fleet.hold = hold; this.fleet.set(closed, hold ? 16 : 8)
+      this.closed = closed; this.fleet.reset(); this.fleet.hold = hold; this.fleet.set(closed, hold ? 16 : 8)
       // The line is laid out for the view the camera is on its way to.
       if (days) this.fleet.settle(days, this.scaleAt((this.move?.to ?? this.view).ppu))
       this.wantFade = 1

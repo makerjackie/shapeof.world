@@ -118,7 +118,7 @@
   .wk:has(> .tc) .wk-title.is-opening h1 { margin: 0 0 6px; font-size: 32px; }
   .wk:has(> .tc) .wk-title:not(.is-opening) { left: 14px; top: calc(var(--wk-top) - 8px); width: 250px; min-width: 0; padding: 11px 14px; }
   .wk:has(> .tc) .wk-title:not(.is-opening) h2 { margin-bottom: 3px; font-size: 18px; }
-  .tc-read { margin-top: 7px; padding-top: 6px; }
+  .tc-read { display: block; margin-top: 7px; padding-top: 6px; }
   .tc-read small { font-size: 12px; }
   .tc-read b { margin: 0; font-size: 34px; }
   .tc-read .is-cut { font-size: 26px; }

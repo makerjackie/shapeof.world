@@ -139,7 +139,8 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     const made = stage.current, shut: Closed = id === 'stuck' ? new Set<GateId>(['suez']) : NONE
     setStep(id); setNear(null); setTable(false); setClosed(shut); setLast(id === 'stuck' ? 'suez' : null)
     if (!made) return
-    if (id === 'stuck') made.restart(shut, true, 14)
+    // The next chapter does not open on ships still sailing the long way round from the last one.
+    if (id === 'stuck' || made.fleet.disturbed) made.restart(shut, id === 'stuck', id === 'stuck' ? 14 : 0)
     else { made.fleet.hold = false; made.shut(shut) }
   }, [])
   const toggle = (gate: GateId) => {

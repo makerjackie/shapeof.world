@@ -117,11 +117,22 @@ export class Fleet {
     return Infinity
   }
 
+  /** True once a gate has been shut: ships may still be on a long way round. */
+  disturbed = false
+  /** Every ship back on her usual route, with nothing shut. */
+  reset() {
+    this.closed = OPEN; this.left = {}; this.disturbed = false
+    for (const ship of this.ships) {
+      Object.assign(ship, { closed: OPEN, gate: null, rank: 0, back: 0, waited: 0, news: 0, port: 0, turn: 0, pace: 1, size: 1 })
+      this.place(ship, this.random())
+    }
+  }
   /** Opens and shuts gates. The nearest `line` ships on each side go on to the gate and wait there. */
   set(closed: Closed, line = 8) {
     const added = [...closed].filter(gate => !this.closed.has(gate)), opened = [...this.closed].some(gate => !closed.has(gate))
     const before = this.closed, soon = new Map<Ship, number>()
     this.closed = closed
+    if (closed.size) this.disturbed = true
     // Each ship answers to the first shut gate on its course.
     const first = this.ships.filter(ship => !ship.gate).map(ship => added.map(gate => ({ ship, gate, km: this.ahead(ship, gate) })).sort((a, b) => a.km - b.km)[0])
     for (const gate of added) {
@@ -144,7 +155,7 @@ export class Fleet {
     }
     this.left = {}
     // Seen from close by, a few ships from the far side of the world start again inside a sea that has no other way out, so that it fills while one watches.
-    if (this.scale.rate < .35) for (const gate of added) if (INNER[gate]) this.fill(gate, INNER[gate], line)
+    if (this.scale.rate < .5) for (const gate of added) if (INNER[gate]) this.fill(gate, INNER[gate], line)
   }
   private fill(gate: GateId, port: string, count: number) {
     const far = this.ships.filter(ship => !ship.gate && ship.port <= 0 && (ship.from === port || ship.to === port) && Math.hypot(ship.x - GATE_EDGE[gate].edge.x[0], ship.y - GATE_EDGE[gate].edge.y[0]) > 30)
