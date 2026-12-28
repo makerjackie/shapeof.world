@@ -81,7 +81,7 @@ export class Plume {
       let temp = to[p + T], f = to[p + F], d = to[p + D], soot = to[p + S]
       let weightedAge = to[p + AGE], smoke = to[p + SMOKE], tag = to[p + BED]
       let u = to[p + U], v = to[p + V], w = to[p + W]
-      const burnSite = emitter[i] + kindle * added[i] * 1.5, bed = coal[i]
+      const burnSite = emitter[i] + kindle * added[i] * .8, bed = coal[i]
       if (fuel > 0 && (burnSite > 0 || bed > 0)) {
         // Patches remain attached to their log; the release rate, not the
         // position of the fuel, varies as each patch heats and cools.

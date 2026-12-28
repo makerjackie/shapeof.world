@@ -135,6 +135,10 @@ void main(){
     float needles = smoothstep(.60,.82,noiseAt(vec3(lie.x*150.,lie.y*17.,3.)).x)
       + smoothstep(.63,.84,noiseAt(vec3(p.x*16.,p.z*140.,9.)).y);
     albedo = mix(albedo,vec3(.30,.165,.075)*(.6+.7*grit.z),.62*min(1.,needles)*smoothstep(.72,1.05,r));
+    // Out under the trees neither the fire nor the sky finds the floor.
+    float away = smoothstep(2.6,8.2,r+.9*(coarse.x-.5));
+    albedo *= mix(1.,.62+.7*noiseAt(p*3.1).x,smoothstep(.9,2.2,r))*(1.-.94*away);
+    reach = mix(1.,2.5,smoothstep(.45,1.7,r));
     float soaked = wet*(1.-smoothstep(.48,.82,r + .12*tex.r));
     albedo *= 1.-.66*soaked;
     shine += .34*soaked;
@@ -147,8 +151,9 @@ void main(){
     ao = mix(.5,1.,smoothstep(.0,.08,p.y));
     if (kind == 6.) {
       vec2 q = vec2(object.x*feature.z*6.2832,object.y);
-      float dash = smoothstep(.60,.72,noiseAt(vec3(q.x*62.,q.y*470.,salt*9.)).x)
-        * smoothstep(.38,.62,noiseAt(vec3(q*21.,4.)).y);
+      vec2 slot = vec2(q.x*17.,q.y*118.+.35*grit.x), id = floor(slot), within = abs(fract(slot)-.5);
+      vec2 luck = fract(sin(vec2(dot(id,vec2(12.99,78.23)),dot(id,vec2(39.35,11.14))))*43758.55);
+      float dash = step(luck.x,.36)*(1.-smoothstep(.20,.34,within.y+.16*luck.y))*(1.-smoothstep(.40,.5,within.x/(.35+.65*luck.y)));
       float scar = smoothstep(.72,.80,noiseAt(vec3(q.x*20.,q.y*32.,7.)).z);
       albedo = mix(vec3(.60,.545,.46),vec3(.70,.60,.47),grain(p*22.))*(.72+.38*dust);
       albedo = mix(albedo,vec3(.050,.038,.030),max(.88*dash,.8*scar));
@@ -168,10 +173,10 @@ void main(){
   } else if(kind == 8.) {
     // Blackened steel, oiled and worn along the rim.
     float worn = smoothstep(.55,.85,grain(p*34.)+.30*object.y-.12);
-    albedo = mix(vec3(.030,.030,.033),vec3(.105,.070,.050),worn*.7);
-    roughness = .055;
-    shine = .42*(1.-.55*worn);
-    gloss = 26.;
+    albedo = mix(vec3(.034,.032,.031),vec3(.105,.070,.050),worn*.7);
+    roughness = .035;
+    shine = .30*(1.-.55*worn);
+    gloss = 34.;
     // Red light from the starved coals escapes under the rim.
     glow = (object.z > .5 ? .30 : .55)*exp(-max(0.,p.y-lidY)*34.)*exp(-lidY*5.);
   } else if(kind == 9.) {
@@ -187,7 +192,7 @@ void main(){
     roughness = .16;
     shine = .01;
     shadow = 1.;
-    reach = 5.2;
+    reach = 7.4;
   } else if(kind == 10.) {
     shadow = 1.;
     ao = 1.;
@@ -215,7 +220,8 @@ void main(){
       vec3 fibre = noiseAt(vec3(q*vec2(1.2,.31),salt));
       q += .43*(fibre.xy-.5) + .19*(noiseAt(vec3(q*2.2,salt)).yz-.5) + knot;
       float ridges = grain(vec3(q*vec2(2.5,.81),salt));
-      float crack = seam(q*vec2(1.25,1.1));
+      // Living bark splits into long plates, charred wood into squares.
+      float crack = seam(q*(seat ? vec2(1.75,.34) : vec2(1.25,1.1)));
       float split = 1.-smoothstep(.028,.14,crack);
       float bark = clamp(3.1*ridges-1.3,0.,1.);
       float cut = 1.-smoothstep(.65,.92,feature.y);
@@ -275,12 +281,15 @@ void main(){
   // Red light spreads from the coals even after the flames are gone.
   float back = max(0.,dot(n,vec3(-.43,.67,.58)));
   vec3 warm = vec3(1.,.342,.092) * (fire*.72+.085*afterglow) * (.092+.908*shadow) * att;
-  vec3 cold = vec3(.026,.045,.085)*(.56+back+.4*max(n.y,0.))*night;
+  vec3 cold = vec3(.029,.039,.056)*(.56+back+.4*max(n.y,0.))*night;
   vec3 reflected = albedo*(cold + warm*(diffuse+.054)) + spec*warm + vec3(.002,.0035,.005)*back;
   if (kind == 8.) {
-    // A broad reflection of the night sky keeps the dark dome readable.
-    float sky = pow(max(dot(reflect(-view,n),normalize(vec3(-.35,.80,-.42))),0.),5.);
-    reflected += vec3(.055,.075,.115)*sky*night + vec3(.02,.03,.05)*pow(1.-max(dot(n,view),0.),3.);
+    // The dome mirrors the open sky above and the dark trees around it.
+    vec3 mirrored = reflect(-view,n);
+    float open = smoothstep(.10,.98,mirrored.y+.03*tex.x);
+    float moon = pow(max(dot(mirrored,normalize(vec3(-.55,.78,.30))),0.),90.);
+    reflected += (vec3(.0145,.0175,.0225)*open*open + vec3(.050,.056,.064)*moon)*night
+      + vec3(.010,.013,.018)*pow(1.-max(dot(n,view),0.),4.)*night;
   }
   // Coals breathe: slow waves of brighter and darker red, quicker in a wind.
   float breath = .74+.20*sin(salt*123.+clock*1.7+p.x*24.)+.10*sin(5.3*clock+p.z*41.+salt*40.);

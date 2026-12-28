@@ -12,7 +12,7 @@ export class Water {
   advance(dt: number, pouring: boolean) {
     const { drops, random } = this
     if (pouring) {
-      this.owed += dt * 640
+      this.owed += dt * 1500
       while (this.owed >= 1 && this.count < WATER_DROPS) {
         this.owed--
         // From above the visitor's right hand toward the middle of the coals.

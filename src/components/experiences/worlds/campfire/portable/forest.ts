@@ -56,16 +56,22 @@ export function forest() {
       }
     }
   })
-  // Low brush along the edge of the clearing.
-  for (let i = 0; i < 1500; i++) {
-    const x = random() * width, h = 5 + 17 * random() ** 2
-    ctx.fillStyle = 'rgb(30,' + Math.round(34 + 80 * random()) + ',0)'
-    ctx.fillRect(x, ground + 14 - h, 1.3, h + 8)
+  // Bushes along the edge of the clearing, rounded and ragged, never in a line.
+  for (let i = 0; i < 420; i++) {
+    const x = random() * width, wide = 16 + 46 * random(), high = 5 + 17 * random() ** 1.6, foot = ground + 7 + 5 * random()
+    const body = Math.round(16 + 16 * random()), lit = 14 + 46 * random()
+    for (let k = 0; k < 26; k++) {
+      const a = random() * 2 - 1, up = Math.sqrt(Math.max(0, 1 - a * a)) * high * (.35 + .75 * random()), r = 1.4 + 3.4 * random()
+      ctx.fillStyle = 'rgb(' + body + ',' + Math.round(lit * (.35 + .9 * random())) + ',0)'
+      ctx.beginPath()
+      ctx.ellipse(x + a * wide, foot - up * .8, r * 1.5, r, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
-  const dark = ctx.createLinearGradient(0, ground + 8, 0, ground + 34)
-  dark.addColorStop(0, 'rgba(12,10,0,0)')
-  dark.addColorStop(1, 'rgb(12,10,0)')
+  const dark = ctx.createLinearGradient(0, ground + 2, 0, ground + 16)
+  dark.addColorStop(0, 'rgba(12,4,0,0)')
+  dark.addColorStop(1, 'rgb(12,4,0)')
   ctx.fillStyle = dark
-  ctx.fillRect(0, ground + 8, width, height)
+  ctx.fillRect(0, ground + 2, width, height)
   return sheet
 }

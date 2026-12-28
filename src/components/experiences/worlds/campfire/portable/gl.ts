@@ -9,7 +9,7 @@ import { CrossSection } from './section'
 import type { SurfaceConstructor } from './render'
 
 /** Room for this many drops beside the sparks. */
-export const WATER_DROPS = 420
+export const WATER_DROPS = 900
 type GL = WebGL2RenderingContext
 type Uniforms = Record<string, WebGLUniformLocation | null>
 

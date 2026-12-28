@@ -26,6 +26,7 @@ export default {
   sources: [
     {label:'美国林产品实验室 · 木材的热分解与燃烧',labelEn:'USDA Forest Products Laboratory · Thermal properties of wood',url:'https://research.fs.usda.gov/download/treesearch/22046.pdf',note:'木头受热先分解出可燃的挥发物，火焰烧的是这些气体；剩下的炭与氧反应，发红而几乎没有火苗。',noteEn:'Heated wood first releases flammable volatiles, which burn as flame. The char left behind glows as it reacts with oxygen.'},
     {label:'Smokey Bear · 怎样彻底熄灭篝火',labelEn:'Smokey Bear · How to put out a campfire completely',url:'https://smokeybear.com/how-do-i-prevent-wildfires',note:'浇透、搅开、再浇、用手背试余热。',noteEn:'Drown, stir, drown again, then feel for heat with the back of your hand.'},
+    {label:'NASA · 火焰为什么发黄、为什么发蓝（ACME）',labelEn:'NASA · Why flames are yellow and blue (ACME)',url:'https://www.nasa.gov/wp-content/uploads/2025/07/advanced-combustion-via-microgravity-experiments-acme.pdf',note:'黄光到红光来自烧热的碳粒，蓝光来自燃烧反应本身。',noteEn:'Yellow to red is the glow of hot soot particles. Blue comes from the combustion chemistry itself.'},
     {label:'NIST · 普朗克定律与辐射温度', labelEn:'NIST · Planck’s law and radiance temperature',url:'https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication250-43.pdf#page=16'},
     {label:'烟炱的连续辐射与 CH* 化学发光',labelEn:'Soot continuum and CH* chemiluminescence',url:'https://doi.org/10.1016/j.combustflame.2013.05.002'},
     {label:'NIST · 蜡烛火焰测量',labelEn:'NIST · Characterization of candle flames',url:'https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=101159'},
