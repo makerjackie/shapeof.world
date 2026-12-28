@@ -77,7 +77,8 @@
 .bfx-tried span { position: absolute; left: 0; top: 22px; font-size: 13px; transform: translateX(-50%); }
 .bfx[data-kind='tall'] .bfx-days span { margin-left: -.1em; text-align: left; }
 .bfx[data-kind='tall'] .bfx-parts::before { left: auto; right: 0; top: -1px; width: var(--long); height: 2px; }
-.bfx[data-kind='tall'] .bfx-parts span { left: auto; right: 15px; top: 6px; }
+/* The words lie across the ink here, so the paper shows through behind them. */
+.bfx[data-kind='tall'] .bfx-parts span { left: auto; right: 18px; top: 7px; background: #ecdcc2eb; box-shadow: 0 0 4px 3px #ecdcc2eb; }
 .bfx[data-kind='tall'] .bfx-parts[data-late] span { top: auto; bottom: 6px; }
 .bfx[data-kind='tall'] .bfx-start { justify-items: end; translate: calc(-100% - 11px) calc(-100% - 7px); }
 .bfx[data-kind='tall'] .bfx-tried::before { left: auto; right: 0; top: -.75px; width: 11px; height: 1.5px; }
@@ -124,19 +125,27 @@
   .bfx-slip small { margin: -10px 0 0 12px; font-size: 13px; }
   .bfx-slip[data-open] small { position: absolute; left: 4px; top: calc(100% + 10px); margin: 0; color: #f3e2c2; font-size: 14px; }
 }
-@container (max-height: 700px) and (max-width: 720px) { .bfx:not([data-at='wings'])::after { background: linear-gradient(180deg, #1c0f07d9, #1c0f07a8 26%, #1c0f0700 34%); } }
+@container (max-height: 700px) and (max-width: 720px) {
+  .bfx:not([data-at='wings'])::after { background: linear-gradient(180deg, #1c0f07d9, #1c0f07a8 28%, #1c0f0700 36%); }
+  .wk:has(> .bfx) .wk-title.is-opening, .wk:has(> .bfx) .wk-title:not(.is-opening), .wk:has(> .bfx[data-at='wings']) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 2px); }
+  .wk:has(> .bfx) .wk-title.is-opening h1 { margin: 5px 0 4px; font-size: 42px; letter-spacing: -.045em; white-space: nowrap; }
+  .wk:has(> .bfx) .wk-title > p:not(.wk-kicker), .wk:has(> .bfx) .wk-title.is-opening > p:not(.wk-kicker) { line-height: 1.5; }
+  .bfx-note { margin-top: 4px; }
+}
 /* A phone held sideways: the words on the left, the slip or the button beside them, and the whole strip below left free. */
 @container (max-height: 510px) and (orientation: landscape) {
   /* The mug stands behind the words here, so the lamp is turned down a little over it. */
   .bfx:not([data-at='wings'])::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #1c0f07d9, #1c0f07b8 28%, #1c0f0700 38%); pointer-events: none; }
-  .wk:has(> .bfx) .wk-title.is-opening, .wk:has(> .bfx) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 16px); max-width: 62cqw; }
+  .wk:has(> .bfx) .wk-title.is-opening { top: calc(var(--wk-top) - 28px); max-width: 62cqw; }
+  .wk:has(> .bfx) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 23px); }
   .wk:has(> .bfx:is([data-at='copy'], [data-at='more'])) .wk-title:not(.is-opening) { max-width: 46cqw; }
-  .wk:has(> .bfx[data-at='cast']) .wk-title:not(.is-opening) { max-width: 54cqw; }
+  .wk:has(> .bfx[data-at='cast']) .wk-title:not(.is-opening) { max-width: 48cqw; }
   .wk:has(> .bfx[data-at='wings']) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 4px); max-width: 38cqw; }
   .wk:has(> .bfx) .wk-title.is-opening h1 { margin: 2px 0 1px; font-size: 42px; }
   .wk:has(> .bfx) .wk-title h2 { margin: 0 0 2px; font-size: 21px; }
   .wk:has(> .bfx) .wk-title > p:not(.wk-kicker), .wk:has(> .bfx) .wk-title.is-opening > p:not(.wk-kicker) { font-size: 12.5px; line-height: 1.42; }
   .bfx-slip, .bfx-again { left: auto; right: 16cqw; top: calc(var(--wk-top) + 2px); bottom: auto; transform: none; }
+  .wk:has(> .bfx) .bfx-again .wk-action { min-height: 38px; padding-inline: 15px; font-size: 13px; }
   .bfx-slip { height: 42px; padding: 11px 16px 0; } .bfx-number { font-size: 22px; } .bfx-dots { font-size: 18px; }
   .wk .bfx-slip small { display: none; }
   .bfx-note { margin: 0; }

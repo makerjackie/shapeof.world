@@ -55,7 +55,7 @@ export function deskPose(page: Page): Pose & { kind: Kind; scale: number } {
   const kind = kindOf(page), { width, height } = page, plate = PLATES[kind]
   const low = height <= 510, upright = kind === 'tall'
   // On a phone the platen lies just above the slip of paper, and the far end of the strip under the words.
-  const foot = Math.min(height * .8, height - 182), roll = height * (height < 700 ? .345 : .29)
+  const foot = Math.min(height * .8, height - 182), roll = height * (height < 700 ? .36 : .29)
   const scale = upright ? Math.max((foot - roll) / ROLL, width / plate.across, height / plate.high) : Math.max(height * (low ? .15 : .142), width / (low ? 14.2 : 12.4))
   const pose: Pose = { target: plate.target, turn: turnOf(plate.away, plate.up), far: FAR, focal: scale * FAR, cx: 0, cy: 0 }
   if (!upright) {
