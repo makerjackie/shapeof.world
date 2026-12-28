@@ -1,87 +1,75 @@
-/** The short caption changes with the experiment. Longer assumptions and links live in the question cards. */
-import type { Live } from './lab'
-import { charging, powerAt, push, FULL_KW, type Thief } from './model'
+/** The words of every step. They change with what the visitor sets; longer explanations live in the cards. */
+import { chapterOf, type Live } from './lab'
+import { ageing, COLD, minutesFor, NO_HELP, trip, WARM, type Thief } from './model'
+
+export const thiefNames: Record<Thief, string> = { heat: '暖气', battery: '冷电池', air: '冷空气更密', tyres: '轮胎变硬' }
 
 export type Words = { title: string; text: string }
-export type Page = Words & { source?: string; url?: string }
+/** {n} in a page is filled by `n`. */
+export type Page = Words & { n?: () => number; source?: string; url?: string; chart?: 'lost' | 'curve' }
+/** Numbers go into {n} and {m} after translation. */
+export type Line = Words & { n?: string | number; m?: string | number }
 
-export function insideWords(l:Live): Words {
-  const { deep, temp, pedal } = l
-  if (deep < .15) return { title:'掀开车身', text:'拖动剖面，看看座椅下的电池包。' }
-  if (deep < .36) return { title:'地板下有 4,224 节电芯', text:'每组 44 节并联，再把 96 组串起来。' }
-  if (deep < .47) return { title:'抽出一节电芯', text:'直径 21 毫米，高 70 毫米。拖动滑杆切开外壳。' }
-  if (deep < .77) return { title:'79 厘米，卷成 19 圈', text:'卷绕让两片电极在小小的圆筒里大面积相对。' }
-  if (deep < .921) return { title:'五层约 0.2 毫米', text:'多孔的隔膜隔开电极，锂离子可以穿过孔里的电解液。' }
-  if (pedal && push(FULL_KW,temp).held) return { title:'电压触及下限', text:'单节降到 2.5 伏，模型开始限功率。把电芯调暖再试。' }
-  if (pedal) return { title:'功率跟上了', text:'橙色锂离子穿过隔膜，电子沿外电路流过电机。' }
-  if (temp < 0) return { title:'冷电芯能给出多少功率？', text:'按住踏板请求 250 千瓦，留意电压曲线。' }
-  return { title:'温度改变了电阻', text:'同样踩到底，暖电芯的电压降更小。' }
+export function wordsOf(l: Live): Line {
+  switch (l.step) {
+    case 'pack': return { title: '电动车电池', text: '它平躺在座椅底下。一层一层钻进去，看看电到底存在哪。' }
+    case 'open': return { title: '盖子底下，4,224 节小电池', text: '每 44 节并成一组，96 组串起来，凑出 346 伏。' }
+    case 'module': return { title: '提起一块，1,056 节', text: '铜条把它们连成一片。蓝色扁管从中间绕过，里面流着冷却液。' }
+    case 'cell': return { title: '每一节，比五号电池大一圈', text: '直径 21 毫米，高 70 毫米，外面是钢壳。里面呢？' }
+    case 'roll': return { title: '剥开钢壳，是一卷箔', text: '整条 79 厘米，绕了 19 圈。铜箔、铝箔和两层白色隔膜，叠在一起卷。' }
+    case 'layers': return { title: '从铜到铝，0.2 毫米', text: '黑色的不是漆，是一堆石墨片。这里把五层拉开了，真正的电芯里它们紧紧贴着。' }
+    case 'home': return { title: '锂离子，住在石墨的夹层里', text: '石墨是一层一层的碳。锂离子钻进层间住下，把层距撑大一成。电就是这样存起来的。' }
+    case 'move': return l.way < 0
+      ? { title: '充电，锂离子搬进石墨', text: '充电桩把电子推到石墨这边，锂离子穿过隔膜跟过来。拖动电量试试。' }
+      : { title: '放电，锂离子搬回正极', text: '电子走外面的铜线，顺路推动车轮。锂离子从里面穿过隔膜，回到正极。' }
+    case 'winter': {
+      const less = Math.round(trip(WARM).left) - Math.round(trip(l.temp).left)
+      return l.temp > 12 ? { title: '天冷了，电动车为什么跑不远？', text: '把温度往下拖，看锂离子怎么走。' }
+        : { title: '{n}°C，少跑 {m} 公里', text: '电解液变稠，锂离子走得慢，一部分困在石墨里出不来。更大的一份电，拿去吹暖气了。', n: Math.round(l.temp), m: less }
+    }
+    case 'fast': return l.minutes < 6 ? { title: '刚插上，锂离子一拥而入', text: '靠近隔膜的石墨先住满，颜色由黑变蓝、变红，最后变金。往后拖时间。' }
+      : l.minutes < 56 ? { title: '越充越慢', text: '门口的石墨住满了，新来的要往深处走。硬塞会在门口结出金属锂，伤电池，所以车自己把功率降下来。' }
+      : { title: '最后两成，和前面七成一样久', text: '10% 到 80% 用 {n} 分钟，80% 到 100% 又要 {m} 分钟。赶路的人充到八成就走。', n: Math.round(minutesFor(10, 80)), m: Math.round(minutesFor(80, 100)) }
+    case 'age': return l.years < .6 ? { title: '用久了，电池为什么存得少？', text: '拖动年份，看石墨门口长出什么。' }
+      : { title: '第 {n} 年，还剩 {m}%', text: '石墨门口结了一层壳，结壳要用掉锂。困在壳里的锂不再搬家，能存的电就少了。', n: Math.round(l.years), m: Math.round(ageing(l.years) * 100) }
+    default: return { title: '踩刹车，也是在充电', text: '' }
+  }
 }
 
-export function chargeWords(l:Live):Words {
-  const result = charging(powerAt(l.power),l.chargingTemp,l.limit)
-  if (!l.limit && l.metal > .14 && result.stuck <= .04) {
-    return { title:'沉积物仍在', text:'减小电流后，这份样本保留已有沉积。重新选择析锂模型可换新样本。' }
-  }
-  if (!l.limit && result.stuck > .04) {
-    return l.metal > .14
-      ? { title:'石墨表面析出金属锂', text:'银色沉积物是放大的示意，部分锂可能失去活性。' }
-      : { title:'锂来不及嵌入石墨', text:'在这个独立的电芯模型里，观察银色的金属锂。' }
-  }
-  if (!l.limit) return { title:'单独观察析锂', text:'独立的电芯模型不设限流。调高功率，观察石墨表面。' }
-  if (l.chargeHeld && l.warmed && l.chargingTemp < 34.9) {
-    return { title:'预热暂停在分享时刻', text:'继续预热，比较同一充电请求下的接收功率。' }
-  }
-  if (l.warmed && l.chargingTemp < 34.9) return { title:'给另一组电芯预热', text:'温度升高时，控制器逐步放宽功率限制。' }
-  if (l.warmed) return { title:'预热后再充电', text:'比较同一充电请求下的实际功率。计时不含预热。' }
-  return result.capped
-    ? { title:'车限制了充电功率', text:'充电桩能给得更多，冷电池只能接收一部分。' }
-    : { title:'冷车能充多快？', text:'电池在零下 10 度。把充电请求从 7 千瓦调到 160 千瓦。' }
-}
+/** Roughly how wide the picture is, in things one can say. */
+export const WIDTHS: Partial<Record<Live['step'], string>> = { open: '画面宽约 2 米', module: '画面宽约 1 米', cell: '画面高约 10 厘米', roll: '画面宽约 20 厘米', layers: '画面宽约 0.3 毫米', home: '画面宽约 3 纳米' }
 
-export const thiefNames: Record<Thief,string> = { heat:'暖气', battery:'电池', air:'风阻', tyres:'轮胎' }
-export const helpNames = { plug:'插电预热', seats:'座椅', pump:'热泵' } as const
-
-export const nightPages: Page[] = [
-  { title:'车厢先冷，电池慢一些', text:'假设停车前车厢 21°C、电池 20°C。关掉加热后，两者向室外温度靠近。整包电池的热容量更大，在这个模型里降温更慢。高温时从室外温度起算。', source:'停车时的电池温度模型（2024）', url:'https://www.mdpi.com/2032-6653/15/6/268' },
-  { title:'停车消耗了多少电？', text:'这里忽略待机、主动保温和自放电，停车时电量不变。低温会减少暂时可用的能量，出发后加热车厢和电池也要用电。' },
-  { title:'一辆虚构的车', text:'电池标称 76 千瓦时，整车约 2 吨。车灯、透视颜色和雪景辅助观察，不计入停车耗电。续航取满电出发、时速 100 公里的估算值。' },
+const insidePages: Page[] = [
+  { title: '这是哪辆车的电池？', text: '一块虚构的电池，按常见的圆柱电芯搭出来：96 串 44 并，共 4,224 节 21700 电芯，76 千瓦时。模组外形、冷却管和铜条是示意，节数和电芯尺寸是真的。' },
+  { title: '五层有多厚？', text: '铜箔 11.7 微米，石墨 85.2，隔膜 12，正极 75.6，铝箔 16.3，合计 200.8 微米。来自一节拆开实测的 21700 电芯。真正卷起来时，铜箔和铝箔两面都有涂层。', source: 'Chen 等（2020）', url: 'https://iopscience.iop.org/article/10.1149/1945-7111/ab9050' },
+  { title: '夹层有多窄？', text: '空的石墨，层与层之间约 0.335 纳米。住满锂以后约 0.370 纳米，每六个碳原子配一个锂。锂先隔层住，住满一层空一层，再把剩下的填上。', source: 'Schweidler 等（2018）', url: 'https://doi.org/10.1021/acs.jpcc.8b01873' },
+  { title: '锂为什么是红色的？', text: '颜色是借来的。锂盐撒进火里，火焰就是这种洋红色。离子本身没有颜色，画面里也放大了很多。' },
 ]
-
-export const thiefPages: Record<Thief,Page> = {
-  heat: { title:'车厢供暖', text:'车内外温差越大，维持舒适温度就需要越多热量。每小时都在供暖，走得慢时，每公里分到的耗电更多。', source:'Steinstraeter 等（2021）：冬天的路测',url:'https://www.mdpi.com/2032-6653/12/3/115' },
-  battery: { title:'电池自己也要加热', text:'低温下内阻增大，可用能量减少，制动回收也受限。这里还计入了加热电池用的电。' },
-  air: { title:'冷空气密度更大', text:'同一气压下，零下 20°C 的空气密度比 25°C 高约 18%。高速行驶时，这部分风阻更显著。' },
-  tyres: { title:'轮胎滚动阻力', text:'模型用气温近似滚动阻力的变化。胎压、轮胎材料和行驶后升温都会影响实际结果，这部分误差较大。', source:'Wang 等（2025）：低温下的轮胎',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12749781/' },
-}
-
-export const milesPages:Page[] = [
-  { title:'真车也少这么多吗？', text:'美国汽车协会测试了 5 辆电动车。在约零下 7 度的试验里，开暖气平均少跑 41%，关暖气少跑 12%。具体车型差异很大。',source:'AAA：电动车续航测试（2019）',url:'https://newsroom.aaa.com/wp-content/uploads/2019/06/AAA-Electric-Vehicle-Range-Testing-Report.pdf' },
-  { title:'彩色虚线怎么算？', text:'把同一路况下 25°C 的满电续航当作终点。依次加入供暖、电池、风阻、轮胎四个因素，取所有顺序的平均影响。公里数四舍五入后可能相差 1 公里。' },
-  { title:'插电预热也要用电', text:'这里用外接电把冷电池升到 20°C，车厢升到设定温度。预热电量另计。市区按平均时速 30 公里估算，高速按 100 公里估算。' },
+const movePages: Page[] = [
+  { title: '电子为什么要绕远路？', text: '隔膜浸在电解液里，锂离子能穿过去，电子过不去。电子只好走外面的导线，顺路做功：充电时由充电桩推着走，开车时去推电机。走一个锂离子，外面就过一个电子。' },
+  { title: '整车要搬多少锂？', text: '4,224 节电芯从空到满，约有 5.5 千克锂换一次边。按 5 安时的额定容量和法拉第常数算出。' },
+  { title: '图里哪些是示意？', text: '两边的晶格各按自己的真实比例画，中间的距离缩短了几万倍，离子只画了一小部分，速度也放慢了。右边正极里总要留一些锂撑住骨架，所以搬不空。' },
 ]
-
-export const heatPages:Page[] = [
-  { title:'热泵从哪里取热？', text:'制冷剂在车外换热器吸热，压缩机消耗电能让它升温。它在车内放热，经膨胀阀降压，再回到车外。蓝色代表冷侧，橙色代表热侧。' },
-  { title:'为什么特别冷时省得少？', text:'同样用一度电，热泵在寒冷环境下能搬进车内的热量通常更少。这辆虚构的车还考虑了辅助电加热，效果随车型和工况改变。',source:'热泵与电阻供暖对比试验（2026）',url:'https://www.mdpi.com/2032-6653/17/4/168' },
-  { title:'保持同样的比较条件', text:'保持车厢 21°C，比较电阻供暖和热泵。选择座椅加热时，车厢目标改为 16°C，并额外计入 120 瓦。页面显示稳态功率，续航还计入冷启动。' },
+const winterPages: Page[] = [
+  { title: '少掉的公里去哪了？', chart: 'lost', text: '同一段高速，时速 100 公里，在外面停了一夜，不预热。每项的影响按所有先后顺序取平均。' },
+  { title: '真车也这样吗？', text: '美国汽车协会测过 5 辆车。零下 7°C 开暖气，平均少跑 41%；关掉暖气，少跑 12%。大头是暖气。市区走得慢，暖气开得久，少得更多。', source: '美国汽车协会（2019）', url: 'https://newsroom.aaa.com/wp-content/uploads/2019/06/AAA-Electric-Vehicle-Range-Testing-Report.pdf' },
+  { title: '困住的锂还回得来吗？', text: '回得来。天一暖，电解液变稀，它们又能走了。电解液的导电能力在零下 10°C 约为 25°C 时的一半。更冷的部分是外推。', source: 'Landesfeind 和 Gasteiger（2019）', url: 'https://iopscience.iop.org/article/10.1149/2.0571912jes' },
+  { title: '出门前能做什么？', text: '插着充电枪先把车和电池热好，这份电就由电网出。照这个模型，零下 20°C 能多开约 {n} 公里。座椅加热也比吹暖风省电。', n: () => Math.round((trip(COLD, 'fast', { ...NO_HELP, plug: true }).left - trip(COLD).left) / 10) * 10 },
 ]
-
-export const insidePages: Page[] = [
-  { title:'一节电芯的厚度', text:'铜箔、石墨、隔膜、正极涂层和铝箔合计 200.8 微米。真实卷绕时，两面都有涂层，画面取其中一对电极。', source:'Chen 等的 21700 电芯参数（2020）',url:'https://iopscience.iop.org/article/10.1149/1945-7111/ab9050' },
-  { title:'锂移动多远？', text:'从石墨涂层中间到正极涂层中间，约 92 微米。按额定容量换算，整包充放一次涉及约 5.5 千克锂。' },
-  { title:'如何看放大图？', text:'离子、电子和孔隙按示意放大。单节电压按 60% 电量估算，2.5 伏是本模型的下限。以下温度和功率都用于观察原理。' },
+const fastPages: Page[] = [
+  { title: '石墨真的会变金色？', text: '会。研究者透过一扇小窗拍到过：锂越多，石墨由深灰变蓝、变红，住满时是金色。快充时，靠近隔膜的一侧先变。', source: 'Harris 等（2010）', url: 'https://lithiumbatteryresearch.com/pdf/Colors.pdf' },
+  { title: '硬塞会怎样？', text: '锂来不及钻进石墨，就在表面结成金属锂。一部分从此失去联系，不再参加充放电。天冷时更容易发生，所以冷车充得更慢。', source: 'Chen 等（2025）', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12051203/' },
+  { title: '这条曲线从哪来？', chart: 'curve', text: '取自 EVKX 整理的特斯拉 Model 3 长续航版（2017 至 2023 年）充电曲线，从 10% 开始计时。换一辆车、换个温度，数字会不同，先快后慢的样子差不多。石墨的颜色分布是示意。', source: 'EVKX', url: 'https://evkx.net/models/tesla/model_3/model_3_long_range_gen1/chargingcurve/' },
 ]
-
+const agePages: Page[] = [
+  { title: '这层壳是什么？', text: '电解液碰到充了电的石墨会分解，在表面结成一层薄膜，叫 SEI。头几次充电就长出来，它挡住电解液，保护石墨。之后一直慢慢变厚，每厚一点就多用掉一点锂。画面里放大了很多。', source: 'Edge 等（2021）', url: 'https://pubs.rsc.org/en/content/articlepdf/2021/cp/d1cp00359c' },
+  { title: '每年少多少？', text: '车队管理公司 Geotab 统计了 2.2 万多辆电动车，平均每年少约 2.3%。常用大功率快充的车约 3%，少用的约 1.5%。这里按平均值直线推算。', source: 'Geotab 统计（2026）', url: 'https://www.geotab.com/blog/ev-battery-health/' },
+  { title: '只有这一个原因吗？', text: '还有别的：石墨和正极颗粒反复胀缩会开裂，快充和低温充电会留下金属锂。画面只画了最主要的一种。' },
+]
 export const recoveryPages: Page[] = [
-  { title:'车轮的功率去了哪里？', text:'固定制动请求，取车轮制动功率最大的时刻。电机经逆变器给电池充电。接收受限时，刹车盘补上更多制动力。灰色部分是转换损耗和由回收供给的辅助用电。' },
-  { title:'冷电池和近满电有什么不同？', text:'低温时，锂离子进入石墨更慢。近满电时，电芯电压余量更小。过热也会限流。把此刻的电机上限乘以下面两个比例，得到车轮发电制动的上限。轻踩时可能用不到这个上限。', source:'车辆手册中的回收限制', url:'https://www.tesla.com/ownersmanual/modely/en_us/GUID-3DFFB071-C0F6-474D-8A45-17BE1A006365.html' },
-  { title:'看瞬间，也看整段路', text:'滑杆设定 75.1 千瓦时电池的起点。Wh 累计全程储入的能量，先求差再四舍五入。kW 和 A 显示制动峰值时的功率和充入电流。车轮慢放 20 倍，盘面越亮，摩擦制动占比越高。' },
-  { title:'电流为零，为什么还有橙色粒子？', text:'橙色粒子示意锂离子。电量越高，留在石墨里的越多。蓝色光点只显示回充时的电子流。没有充入电流时，蓝点熄灭，电极中仍有锂。粒子数量与速度都不按比例。' },
+  { title: '车轮的功率去了哪里？', text: '取车轮制动功率最大的一刻。电机发电送进电池，电池收不下的那部分，由刹车盘补上，变成热。剩下的是转换损耗和车上的用电。' },
+  { title: '快充满时，为什么收得少？', text: '石墨里空位不多了，再快就会析出金属锂，车会限制充进来的电流。电池太冷时也一样。把电机上限乘以下面两个比例，就是发电制动的上限。', source: '车辆手册中的回收限制', url: 'https://www.tesla.com/ownersmanual/modely/en_us/GUID-3DFFB071-C0F6-474D-8A45-17BE1A006365.html' },
 ]
-
-export const chargePages: Page[] = [
-  { title:'为什么冷车充得慢？', text:'电池管理系统通常会按温度、电压和电量调节功率。这里借一类厚电极电芯的数据估算，零度以下是外推值，不是车辆充电参数。',source:'Yang 等（2018）：先加热再快充',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC6048525/' },
-  { title:'析锂会怎样？', text:'充电时锂离子要嵌入石墨。低温或电流过大时，部分锂可能沉积成金属，造成容量损失。模型放大了这些沉积物，不预测损伤程度。',source:'Chen 等（2025）：低温下的析锂',url:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12051203/' },
-  { title:'时间怎么估算？', text:'把 76 千瓦时的 70% 除以当前功率，得到 10% 到 80% 的恒功率时间。实际充电曲线会变化。预热比较使用新样本，不表示升温能修复受损电芯。' },
-]
+export const pagesOf = (l: Live): Page[] => l.step === 'regen' ? recoveryPages : { inside: insidePages, move: movePages, winter: winterPages, fast: fastPages, age: agePages }[chapterOf(l.step)]
+/** The card that fits what is on screen. */
+export const pageAt = (l: Live) => ({ layers: 1, home: 2 } as Partial<Record<Live['step'], number>>)[l.step] ?? 0

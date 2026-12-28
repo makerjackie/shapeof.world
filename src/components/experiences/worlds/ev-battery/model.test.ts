@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { atDistance, charging, heating, NIGHT, parked, USABLE, CELL, CELLS, charge, COLD, conductivity, CUT_OFF, ELECTRON_MG, FAST_KW, FULL_KW, MOVED_KG, NO_HELP, PACK_KWH, push, THIEVES, trip, TURNS, volts, WARM } from './model'
+import { ageing, CELL, CELLS, COLD, conductivity, flow, heating, LONGEST, minutesFor, MOVED_KG, NIGHT, NO_HELP, OLDEST, PACK_KWH, parked, plugged, stranded, THIEVES, trip, TURNS, USABLE, volts, WARM } from './model'
 
 it('matches the measured conductivity of the liquid', () => {
   expect(conductivity(25)).toBeCloseTo(9.1, 0)
@@ -17,15 +17,8 @@ it('shares out the whole loss, and none of it on a mild day', () => {
 it('gets shorter with every degree of cold and longer with every help', () => {
   for (const way of ['fast', 'city'] as const) for (let t = COLD; t < WARM; t++) { expect(trip(t + 1, way).left).toBeGreaterThanOrEqual(trip(t, way).left - 1e-6); if (t < 5) for (const k of ['plug', 'seats', 'pump'] as const) expect(trip(t, way, { ...NO_HELP, [k]: true }).left).toBeGreaterThan(trip(t, way).left) }
 })
-it('keeps the cell above its lowest voltage, and holds back only in the cold', () => {
-  for (let t = COLD; t <= WARM; t += 5) { const p = push(FULL_KW, t); expect(p.volts).toBeGreaterThanOrEqual(CUT_OFF - 1e-3); expect(p.kilowatts).toBeLessThanOrEqual(FULL_KW + 0.5); expect(volts(p.amps, t)).toBeCloseTo(p.volts, 6) }
-  expect(push(FULL_KW, 25).held).toBe(false); expect(push(FULL_KW, -20).held).toBe(true)
-})
-it('grows metal when a cold battery is charged fast, not when it is warm', () => {
-  expect(charge(FAST_KW, -10).stuck).toBeGreaterThan(0.5); expect(charge(FAST_KW, 35).stuck).toBe(0); expect(charge(7, -10).stuck).toBe(0)
-})
 it('agrees with what the page says about the pack', () => {
-  expect(CELLS).toBe(4224); expect(PACK_KWH).toBeCloseTo(76, 0); expect(MOVED_KG).toBeCloseTo(5.5, 1); expect(ELECTRON_MG).toBeCloseTo(4.5, 1); expect(Math.round(TURNS)).toBe(19)
+  expect(CELLS).toBe(4224); expect(PACK_KWH).toBeCloseTo(76, 0); expect(MOVED_KG).toBeCloseTo(5.5, 1); expect(Math.round(TURNS)).toBe(19)
   expect(CELL.copper + CELL.graphite + CELL.separator + CELL.cathode + CELL.aluminium).toBeCloseTo(200, -1)
 })
 
@@ -56,28 +49,13 @@ it('keeps grid preheat separate from energy removed from a full battery', () => 
   expect(cold.grid).toBe(0)
   for (const run of [cold, pre]) {
     expect(run.route[0].spent).toBe(0)
-    expect(atDistance(run, 1).spent).toBeLessThanOrEqual(USABLE + 1e-6)
-    expect(atDistance(run, 1).spent * 100 / run.left).toBeCloseTo(run.per100, 6)
+    const last = run.route[run.route.length - 1]
+    expect(last.spent).toBeLessThanOrEqual(USABLE + 1e-6)
+    expect(last.km).toBeCloseTo(run.left, 6)
+    expect(last.spent * 100 / run.left).toBeCloseTo(run.per100, 6)
   }
 })
 
-it('returns the same km, energy and time at the beginning and end of a scrub', () => {
-  for (const way of ['fast', 'city'] as const) {
-    for (const t of [-20, -7, 5, 25]) {
-      const answer = trip(t, way)
-      let prev = atDistance(answer, -1)
-      for (let k = 1; k <= 100; k++) {
-        const next = atDistance(answer, k / 100)
-        expect(next.km).toBeCloseTo(next.hours * (way === 'fast' ? 100 : 30), 6)
-        expect(next.spent).toBeGreaterThan(prev.spent)
-        expect(next.cabinHeat + next.packHeat).toBeLessThan(next.spent)
-        prev = next
-      }
-      expect(prev.km).toBeCloseTo(answer.left, 7)
-      expect(atDistance(answer, 2).km).toBe(answer.left)
-    }
-  }
-})
 
 it('moves less heat from outdoors in deep cold at the same comfort setting', () => {
   const pump = { ...NO_HELP, pump: true }
@@ -93,15 +71,14 @@ it('moves less heat from outdoors in deep cold at the same comfort setting', () 
   }
 })
 
-it('shows a protected cold pack accepting a fraction of the request, and an illustrative uncontrolled cell separately', () => {
-  for (let t = -10; t <= 35; t += 5) {
-    const safe = charging(160, t), lab = charging(160, t, false)
-    expect(safe.stuck).toBe(0)
-    expect(safe.actual).toBeLessThanOrEqual(safe.limitKW)
-    expect(safe.hours * safe.actual).toBeCloseTo(PACK_KWH * 0.7)
-    expect(lab.actual).toBe(160)
-    expect(lab.stuck > 1e-6).toBe(safe.capped)
-  }
-  expect(charging(160, -10).capped).toBe(true)
-  expect(charging(160, 35).capped).toBe(false)
+it('leaves more lithium behind with every degree of cold', () => {
+  expect(stranded(WARM)).toBe(0); expect(stranded(COLD)).toBeGreaterThan(.15); expect(stranded(COLD)).toBeLessThan(.23); expect(flow(COLD)).toBeLessThan(.4)
+  for (let t = COLD; t < WARM; t++) expect(stranded(t)).toBeGreaterThanOrEqual(stranded(t + 1))
 })
+it('takes as long over the last fifth as over the seven tenths before it', () => {
+  expect(minutesFor(10, 80)).toBeCloseTo(32.3, 0); expect(minutesFor(80, 100) / minutesFor(10, 80)).toBeGreaterThan(.9); expect(minutesFor(80, 100) / minutesFor(10, 80)).toBeLessThan(1.1)
+  let last = plugged(0); expect(last.soc).toBeCloseTo(.1); expect(plugged(LONGEST).soc).toBeGreaterThan(.99)
+  for (let m = 1; m <= LONGEST; m++) { const now = plugged(m); expect(now.soc).toBeGreaterThan(last.soc); expect(now.kw).toBeLessThanOrEqual(last.kw); last = now }
+})
+it('gives less voltage in the cold for the same current', () => { for (let t = COLD; t < WARM; t += 5) expect(volts(4, t)).toBeLessThan(volts(4, t + 5)); expect(volts(0, 25, .5)).toBeCloseTo(3.72) })
+it('fades by the average of the fleet', () => { expect(ageing(0)).toBe(1); expect(ageing(OLDEST)).toBeCloseTo(.77, 2) })
