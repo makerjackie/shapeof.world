@@ -21,6 +21,12 @@ void main() {
   float m = max(c.r, max(c.g, c.b)) + 1e-6, t = cv(m); vec3 h = mix(c / m, vec3(1.), pow(t, 6.)); c = mix(vec3(cv(c.r), cv(c.g), cv(c.b)), h * t, .55);
   c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (hash(gl_FragCoord.xy + uSeed) + hash(gl_FragCoord.xy * 1.18 - uSeed) - 1.) * .011; o = vec4(mix(vec3(.02, .026, .034), c, uFade), 1.);
 }`
+/** A line of light: places on the picture (−1 to 1), how bright each is, its colour, its width in pixels of the page, and how fast light runs along it. */
+export type Guide = { points: number[]; lights: number[]; rgb: V3; width: number; speed: number }
+const REACH = 9
+const LINE_VS = /* glsl */`layout(location = 0) in vec2 aAt; layout(location = 1) in vec2 aSide; layout(location = 2) in vec4 aLight; out vec2 vSide; out vec4 vLight; void main() { gl_Position = vec4(aAt, 0., 1.); vSide = aSide; vLight = aLight; }`
+const LINE_FS = /* glsl */`in vec2 vSide; in vec4 vLight; out vec4 o; uniform float uTime;
+void main() { float a = vSide.x * ${REACH}., run = pow(.5 + .5 * cos(vSide.y * .024 - uTime * 3.1), 14.), core = exp(-a * a * 1.5), soft = 1. - vSide.x * vSide.x; o = vec4(vLight.rgb * (core + .10 * soft * soft * exp(-a * a * .055)) * (1. + 1.6 * run * vLight.a), 0.); }`
 const LEVELS = 7
 export type Shot = {
   /** Place of the eye; its right, up and forward; tangents of a quarter of the view. Frame of the orbit: the hole at the origin, the star on +x. */
@@ -28,6 +34,10 @@ export type Shot = {
   /** Turns the frame of the orbit into the frame of the sky, columns first. */
   sky: number[]
   hole: number; lines: Float32Array; values: Values; time: number; dpr: number
+  /** Lines behind the gas, and the pixels drawn for one pixel of the page. */
+  guides?: Guide[]; scale?: number
+  /** Side of the plan of the rivers, when it has to be finer than usual. */
+  plan?: number
 }
 export class Scene {
   readonly sky: Sky
@@ -35,7 +45,8 @@ export class Scene {
   private readonly matter: Target
   private readonly plan: Target
   private readonly glows: Target[]
-  private readonly P: Record<'noise' | 'stream' | 'disc' | 'matter' | 'copy' | 'down' | 'up' | 'print', Program>
+  private readonly P: Record<'noise' | 'stream' | 'disc' | 'matter' | 'copy' | 'down' | 'up' | 'print' | 'line', Program>
+  private readonly strip: { vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
   private readonly paths = new Paths()
   private readonly path: WebGLTexture
   private readonly line: WebGLTexture
@@ -53,7 +64,10 @@ export class Scene {
   constructor(readonly gl: WebGL2RenderingContext, small: boolean) {
     this.bare = gl.createVertexArray()!; gl.bindVertexArray(this.bare); this.sky = new Sky(gl, this.bare, small)
     const half = gl.RGBA16F; this.light = new Target(gl, half, gl.LINEAR); this.matter = new Target(gl, half, gl.LINEAR); this.plan = new Target(gl, half, gl.LINEAR); this.glows = Array.from({ length: LEVELS }, () => new Target(gl, half, gl.LINEAR)); this.plan.size(PLAN, PLAN)
-    const make = (name: string, source: string) => makeProgram(gl, name, FULL, source); this.P = { noise: make('noise', NOISE_MAKE), stream: make('stream', STREAM), disc: make('disc', DISC_MAP), matter: make('matter', MATTER), copy: make('copy', COPY), down: make('down', DOWN), up: make('up', UP), print: make('print', PRINT) }
+    const make = (name: string, source: string) => makeProgram(gl, name, FULL, source); this.P = { noise: make('noise', NOISE_MAKE), stream: make('stream', STREAM), disc: make('disc', DISC_MAP), matter: make('matter', MATTER), copy: make('copy', COPY), down: make('down', DOWN), up: make('up', UP), print: make('print', PRINT), line: makeProgram(gl, 'line', LINE_VS, LINE_FS) }
+    this.strip = { vao: gl.createVertexArray()!, buffer: gl.createBuffer()! }; gl.bindVertexArray(this.strip.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.strip.buffer)
+    for (const [i, size, from] of [[0, 2, 0], [1, 2, 8], [2, 4, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 32, from) }
+    gl.bindVertexArray(this.bare)
     this.path = makeTexture(gl, TURNS, HALF * 2, gl.R16F, gl.LINEAR); this.line = makeTexture(gl, POINTS, INDEX_ROWS, gl.RGBA32F, gl.NEAREST)
     this.map = makeTexture(gl, DISC[0], DISC[1], gl.RGBA8, gl.LINEAR, 8); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); this.mapFrame = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, this.mapFrame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.map, 0)
     this.face = makeTexture(gl, 1, 1, gl.R8, gl.LINEAR); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([86]))
@@ -78,10 +92,12 @@ export class Scene {
     const { gl, light, P } = this, full = () => gl.drawArrays(gl.TRIANGLES, 0, 3), far = Math.hypot(...shot.eye) / shot.hole, [X, Y, Z] = [0, 3, 6].map(k => shot.sky.slice(k, k + 3)), turn = (v: ArrayLike<number>): V3 => [0, 1, 2].map(i => X[i] * v[0] + Y[i] * v[1] + Z[i] * v[2]) as V3
     this.sky.update(far); if (this.paths.update(far)) fillTexture(gl, this.path, TURNS, HALF * 2, this.paths.table)
     const cam = [0, 3, 6].flatMap(k => turn(shot.cam.slice(k, k + 3))); this.sky.draw(light, cam, turn(norm(shot.eye.map(v => -v))), shot.tan, shot.dpr)
+    if (shot.guides) this.trace(shot.guides, shot.scale ?? 1, shot.time)
     gl.bindVertexArray(this.bare); gl.disable(gl.BLEND)
     // The distance field is the most expensive fixed-cost pass. Quiet
     // orbits and the late disc need neither its upload nor its 256 segments.
     if ((shot.values.uRiver as number) > .001) {
+      this.plan.size(shot.plan ?? PLAN, shot.plan ?? PLAN)
       fillTexture(gl, this.line, POINTS, INDEX_ROWS, indexStreams(shot.lines, this.indexed))
       this.plan.bind()
       useProgram(gl, P.stream, { uLines: this.line, uWide: shot.values.uWide })
@@ -95,6 +111,24 @@ export class Scene {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = LEVELS - 1; i > 0; i--) { const g = this.glows[i]; this.glows[i - 1].bind(); useProgram(gl, P.up, { uFrom: g.texture, uStep: [1 / g.width, 1 / g.height], uShare: .8 }); full() } gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); useProgram(gl, P.print, { uLight: light.texture, uGlow: this.glows[0].texture, uSeed: (shot.time * 61.7) % 97, uFade: this.fade, uGlowing: this.glow * .16, uExpose: this.expose, uSize: [light.width, light.height] }); full()
   }
-  dispose() { this.sky.dispose(); for (const t of [this.light, this.matter, this.plan, ...this.glows]) t.dispose(); for (const p of this.programs) this.gl.deleteProgram(p.program); for (const t of [this.path, this.line, this.noise, this.face, this.map]) this.gl.deleteTexture(t) }
+  /** Draws the lines into the light of the sky, so that they glow and are covered by the star as everything else is. */
+  private trace(guides: Guide[], scale: number, time: number) {
+    const { gl, light, strip } = this, data: number[] = [], runs: [number, number][] = []
+    for (const { points, lights, rgb, width, speed } of guides) {
+      const n = lights.length, from = data.length / 8, reach = REACH * width * scale
+      const px = (i: number) => points[2 * i] * light.width / 2, py = (i: number) => points[2 * i + 1] * light.height / 2
+      let along = 0
+      for (let i = 0; i < n; i++) {
+        const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = px(b) - px(a), dy = py(b) - py(a), l = Math.hypot(dx, dy) || 1
+        if (i) along += Math.hypot(px(i) - px(i - 1), py(i) - py(i - 1)) / scale
+        for (const side of [-1, 1]) data.push(points[2 * i] - side * dy / l * reach / light.width * 2, points[2 * i + 1] + side * dx / l * reach / light.height * 2, side, along, rgb[0] * lights[i], rgb[1] * lights[i], rgb[2] * lights[i], speed)
+      }
+      runs.push([from, 2 * n])
+    }
+    gl.bindVertexArray(strip.vao); gl.bindBuffer(gl.ARRAY_BUFFER, strip.buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW)
+    light.bind(); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); useProgram(gl, this.P.line, { uTime: time })
+    for (const [from, n] of runs) gl.drawArrays(gl.TRIANGLE_STRIP, from, n)
+  }
+  dispose() { this.sky.dispose(); this.gl.deleteVertexArray(this.strip.vao); this.gl.deleteBuffer(this.strip.buffer); for (const t of [this.light, this.matter, this.plan, ...this.glows]) t.dispose(); for (const p of this.programs) this.gl.deleteProgram(p.program); for (const t of [this.path, this.line, this.noise, this.face, this.map]) this.gl.deleteTexture(t) }
 }
 export { dot, norm, type V3 }

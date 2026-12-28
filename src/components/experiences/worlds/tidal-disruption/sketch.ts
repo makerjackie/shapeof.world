@@ -34,7 +34,7 @@ export class Sketch {
     this.pen = pen
   }
 
-  draw({ cam, tan, eye, from, lines, values, hole, time }: Shot) {
+  draw({ cam, tan, eye, from, lines, values, hole, time, guides }: Shot) {
     const ctx = this.pen, { width: w, height: h } = ctx.canvas
     const px = h / (2 * tan[1])
     const scalar = (id: string) => values[id] as number
@@ -111,6 +111,17 @@ export class Sketch {
       ctx.lineWidth = 1.5
       ctx.beginPath(); ctx.arc(centre.x, centre.y, r, 0, 2 * Math.PI)
       ctx.fill(); ctx.stroke()
+    }
+    for (const { points, lights, rgb, width } of guides ?? []) {
+      ctx.strokeStyle = 'rgb(' + rgb.map(v => Math.round(255 * Math.sqrt(v))).join(' ') + ')'
+      ctx.lineWidth = 1.2 * width * Math.max(1, h / 900)
+      for (let i = 1; i < lights.length; i++) {
+        ctx.globalAlpha = this.fade * Math.min(1, 1.3 * lights[i])
+        ctx.beginPath()
+        ctx.moveTo(w * (.5 + points[2 * i - 2] / 2), h * (.5 - points[2 * i - 1] / 2))
+        ctx.lineTo(w * (.5 + points[2 * i] / 2), h * (.5 - points[2 * i + 1] / 2))
+        ctx.stroke()
+      }
     }
     drawRing(true, false)
     drawRing(true, true)

@@ -15,8 +15,8 @@ import { FAR, MOMENTS, NEAR, START, Theatre, VIEWS, type Live, type News } from 
 import { chapterFor, CUES, DAYS, DISTANCES, follow, massCue, orbitCue, TITLES, WEIGHTS, type Chapter, type Cue } from './course'
 import { explanation, heavyWords, MILKY, notes } from './words'
 import { TideSound } from './sound'
-import { Passage, type Chart } from './Passage'
-import { CLOSE_PASS, compare, LIMIT, PASS_SUNS, readPass, sharePass, type Pass } from './pass'
+import { Passage, type Follow } from './Passage'
+import { CLOSE_PASS, compare, PASS_SUNS, readPass, sharePass } from './pass'
 import './styles/tidal-disruption.css'
 
 const LAST = 170
@@ -46,7 +46,8 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
   const incoming = useIncomingShareState(), calm = useWorldReducedMotion(), { muted } = useSiteBgm()
   const [start] = useState(() => arrival(incoming))
   const [pass, setPass] = useState(() => readPass(incoming))
-  const chart = useRef<Chart | null>(null)
+  const places = useRef<Follow | null>(null), passing = useRef(pass)
+  passing.current = pass
   const live = useRef<Live>({ view: start.view, suns: start.suns, moment: start.moment, fragment: start.fragment, calm })
   const host = useRef<HTMLDivElement>(null), hand = useRef<HTMLSpanElement>(null)
   const theatre = useRef<Theatre | null>(null), sound = useRef<TideSound | null>(null)
@@ -86,11 +87,12 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     setSheet(-1); setPaused(false)
     mark(next)
     if (next === 'pass') {
-      if (!initial) setPass(readPass({}))
-      Object.assign(live.current, { view: 'tear', moment: 'none' })
-      t.enter()
+      const now = initial ? pass : readPass({})
+      setPass(now)
+      t.pass(now.radius, now.compared)
       return
     }
+    t.land()
     if (next in WEIGHTS) {
       weight(initial && start.view === 'heavy' ? start.suns : WEIGHTS[next as keyof typeof WEIGHTS])
       return
@@ -140,9 +142,12 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     setPaused(true)
     tell(old => ({ ...old, curve: day }))
   }
-  function selectPass(next: Pass) {
-    setSheet(-1)
-    setPass(next)
+  /** Another closest approach, from the hand, the slider or the button. */
+  function aim(radius: number, glide = false) {
+    const next = compare(passing.current, radius), { flyby } = theatre.current ?? {}
+    if (flyby && next.radius !== flyby.goal) flyby.move(next.radius, glide)
+    passing.current = next
+    setSheet(-1); setPass(next)
   }
   const share: ShareState = cue === 'pass' ? sharePass(pass)
     : heavy ? { view: 'heavy', suns: Math.log10(suns) }
@@ -154,7 +159,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     : cue === 'stretch' ? { at: 'flood' }
     : curve ? { step: cue, day: Math.round(news.curve * 10) / 10 } : { step: cue }
   useShareableState({ state: share, summary: tx(describe.title) })
-  useShareCapture(useCallback(() => chart.current?.canvas.toDataURL('image/jpeg', .92) ?? theatre.current?.snapshot() ?? null, []))
+  useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
   useEffect(() => {
     let t: Theatre
@@ -163,16 +168,11 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     const field = sound.current = new TideSound()
     const wake = () => field.wake()
     let count = 0
-    t.onPass = delta => {
-      const map = chart.current
-      if (!map) return false
-      if (map.elapsed <= 1.8) {
-        map.elapsed += delta
-        map.trace(live.current.calm ? 1 : map.elapsed / 1.8)
-        const away = map.radius, torn = away < LIMIT
-        field.update({ away, phase: torn ? 'tear' : 'hold', mass: torn ? 0 : 1, over: 0, curve: 0 }, PASS_SUNS, map.elapsed > .62)
-      }
-      return true
+    t.onAim = radius => aim(radius)
+    t.onPlaces = now => {
+      places.current?.(now)
+      const { away, since, stage } = now
+      field.update({ away, phase: since > 0 ? 'tear' : 'hold', mass: Math.max(0, 1 - since / 3), over: 0, curve: 0 }, PASS_SUNS, stage === 'rest')
     }
     t.onReady = () => { setReady(true); setDiagram(t.diagram) }
     t.onError = () => setBroken(true)
@@ -246,8 +246,8 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
   const longest = Math.max(horizon, disruption)
   const stages: Step<Chapter>[] = CUES.map(id => ({
     id, chapter: chapterFor(id), title: tx(TITLES[id]), enter: () => visit(id),
-    show: id === 'pass' ? () => selectPass(compare(pass, CLOSE_PASS)) : undefined,
-    seconds: id === 'stretch' || id === 'ring' ? 13 : id === 'peak' ? 14 : 8,
+    show: id === 'pass' ? () => aim(CLOSE_PASS, true) : undefined,
+    seconds: id === 'stretch' || id === 'ring' ? 13 : id === 'pass' ? 11 : id === 'peak' ? 14 : 8,
   }))
   const canPause = cue === 'stretch' || cue === 'ring'
   const playLabel = tx(paused ? '继续播放' : '暂停演示')
@@ -260,10 +260,10 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
   return (
     <WorldStage id="tidal-disruption" label={tx(TITLES.intro)} controls={controls} shade="none">
       <div ref={host} className="td-stage" data-view={heavy ? 'heavy' : 'tear'} data-phase={news.phase}
-        data-diagram={cue !== 'pass' && diagram || undefined} data-ready={ready || cue === 'pass' || undefined} data-opening={cue === 'intro' || undefined} data-paused={paused || undefined} />
+        data-diagram={diagram || undefined} data-ready={ready || undefined} data-opening={cue === 'intro' || undefined} data-paused={paused || undefined} />
       {broken && <p className="td-broken" role="status">{tx('当前设备未能启动三维画面。请开启硬件加速后重新打开。')}</p>}
       {cue === 'intro' && ready && <span ref={hand} className="td-hand" data-experience-overlay="true" aria-hidden="true"><i><HandGrabbing weight="fill" /></i></span>}
-      {cue === 'pass' ? <Passage value={pass} change={selectPass} chart={chart} length={length} credit={credit} />
+      {cue === 'pass' ? <Passage value={pass} change={setPass} aim={aim} again={() => theatre.current?.flyby?.go()} follow={places} length={length} quiet={sheet >= 0} />
         : <WorldTitle key={cue} opening={cue === 'intro'}
         kicker={tx(diagram ? '轨道示意 · 二维视图' : heavy ? '同一颗太阳，不同的黑洞' : curve ? '观测实例 · AT2019qiz' : cue === 'ring' ? '吸积盘 · 时间已加快' : '潮汐撕裂')}
         title={tx(describe.title).replace('怎么', '怎么\u200b')} text={tx(describe.text)}
@@ -275,7 +275,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
             <div aria-hidden="true" className="td-gauge"><i style={{ width: 100 * disruption / longest + '%' }} /></div>
           </div>
         </dl> : undefined}>
-        {cue === 'intro' && <Action outline icon={CirclesThree} onClick={() => visit('pass')}>{tx('追一团气体')}</Action>}
+        {cue === 'intro' && <Action outline icon={CirclesThree} onClick={() => visit('pass')}>{tx('看它一掠而过')}</Action>}
         {canPause && <Action outline icon={paused ? Play : Pause} onClick={toggle}>{playLabel}</Action>}
         {(heavy || curve) && <Action icon={Question} onClick={() => setSheet(heavy ? 3 : 0)}>{tx(heavy ? '为什么会这样' : '这次观测')}</Action>}
       </WorldTitle>}
@@ -300,8 +300,8 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
         onNext={credit ? undefined : () => turn(1)} previousLabel={tx('上一条')} nextLabel={tx('下一条')}>
         {credit ? <>
           <p>{tx(cue === 'pass'
-            ? '抛物线近掠示意。黑洞重一百万个太阳，黑洞图标不按比例。两次近掠只改变最近距离，声响表示潮汐强弱。'
-            : '轨道距离和黑洞半径按比例计算。恒星形变、气流和发光过程采用简化模型，颜色经过增强。声音用来表示潮汐强弱。')}</p>
+            ? '黑洞重一百万个太阳。黑洞、圆圈和路线按比例，恒星和气流放大 32 倍，所以气体绕回来的路短了很多。光线弯曲按不自转的黑洞计算，只画最亮的一重像，没有画出恒星和气流自身的变形。声音表示潮汐强弱。'
+            : '轨道距离和黑洞半径按比例计算。背景星光和圆环的弯曲按不自转的黑洞计算，恒星和近处气流没有算弯曲。恒星形变、气流和发光过程采用简化模型，颜色经过增强。声音用来表示潮汐强弱。')}</p>
           <a href="https://svs.gsfc.nasa.gov/30362/" target="_blank" rel="noreferrer">{tx('太阳表面')} · NASA/SDO/AIA, STEREO/EUVI</a>
           <a href="https://www.eso.org/public/images/eso0932a/" target="_blank" rel="noreferrer">ESO/S. Brunier</a>
           <a href="https://www.eso.org/public/images/eso0934a/" target="_blank" rel="noreferrer">ESO/S. Guisard (www.eso.org/~sguisard)</a>
@@ -314,7 +314,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
         { id: 'pass', label: tx('近掠'), icon: CirclesThree },
         { id: 'mass', label: tx('换黑洞'), icon: Scales },
       ]} />
-      <Hint>{tx(cue === 'pass' ? '拖动星心 · 改变最近距离' : cue === 'intro' || orbit ? '拖动恒星 · 拖空处旋转' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
+      <Hint>{tx(cue === 'pass' || cue === 'intro' || orbit ? '拖动恒星 · 拖空处旋转' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
       <Tools>
         <Tool icon={Info} label={tx('模型与原始资料')} onClick={() => setSheet(credit ? -1 : notes.length)} />
         <Tool icon={ArrowClockwise} label={tx('换一颗新的星')} onClick={() => visit('intro')} />
