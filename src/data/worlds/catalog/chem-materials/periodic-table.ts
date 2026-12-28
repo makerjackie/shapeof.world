@@ -12,7 +12,7 @@ export default {
   posterSource: '真实照片参考 · AI 展示图 · PubChem · NIST',
   posterPosition: '50% 50%',
   question: '元素符号背后，物质是什么模样？',
-  hook: '试一支灯管，沿着四条亮线找回旧招牌的光。也可以直接搜索 118 种元素，点亮氖或放大电子云。',
+  hook: '118 种元素的标本，摆在一个柜子里。取出一件细看，把整个柜子加热，或者给氖通上电。',
   payoff: '元素可以呈现为晶体、液体或气体；发光照片需要说明条件，超重元素不能被虚构成宏观标本。',
   topicLabel: '元素与物态',
   translations: { en: {
@@ -21,7 +21,7 @@ export default {
     posterHook: 'Lift an exhibit. Discover a transformation.',
     posterSource: 'Photo-referenced AI images · PubChem · NIST',
     question: 'What does matter look like behind an element symbol?',
-    hook: 'Match four spectral lines to relight an old sign. Or browse all 118 elements, light up neon and explore an electron cloud.',
+    hook: 'All 118 elements stand in one cabinet. Take a piece out, heat the whole cabinet, or give neon some electricity.',
     payoff: 'Elements take solid, liquid and gaseous forms. Glowing photographs need context; superheavy elements must not be given invented bulk specimens.',
     topicLabel: 'Elements and physical states',
   }},
