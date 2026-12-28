@@ -234,7 +234,7 @@ export class Theatre {
     } else if (l.mode === 'moon') {
       const n = this.night(), s = n.state
       s.time = lunarStory.timeAt(l.lunar); s.from = l.from; s.pan = l.hand.yaw * .25
-      s.span = (l.from === 'moon' ? (narrow ? 7.2 : 9.4) : (narrow ? 7.4 : 4.4)) / l.hand.zoom; s.ax = narrow ? .5 : .62; s.lift = narrow ? 1.75 : 3.2; s.grain = narrow ? 1.9 : 1; s.ay = l.from === 'moon' ? (narrow ? .775 : .74) : narrow ? .56 : .46
+      s.span = (l.from === 'moon' ? (narrow ? 7.2 : 9.4) : (narrow ? 7.4 : 4.4)) / l.hand.zoom; s.ax = !narrow ? .62 : aspect > 1.2 ? .76 : .5; s.lift = narrow ? 1.75 : 3.2; s.grain = narrow ? 1.9 : 1; s.ay = l.from === 'moon' ? (narrow ? .775 : .74) : narrow ? .56 : .46
       shot = [{ painter: n, pane: WHOLE }]
     } else {
       const space = this.outside(), s = space.state; s.apart = 1
