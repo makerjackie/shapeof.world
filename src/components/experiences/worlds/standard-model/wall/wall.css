@@ -52,7 +52,7 @@
   .wk .smp-hang button { grid-column: var(--c); grid-row: var(--r); }
   .smp-plate { gap: 5px; margin-top: 5px; }
   .smp-plate i { display: none; }
-  .smp-plate b { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .smp-plate b { font-size: 12px; line-height: 1.2; white-space: normal; word-break: keep-all; }
   .smp-frame { box-shadow: 0 1px 1px #0003, 3px 5px 9px #5b452c42; }
   .wk .smp-wall .wk-card-foot { position: absolute; right: 56px; top: 14px; margin: 0; }
   .smp-big { --room: 90cqw; --tall: calc(60cqh - var(--wk-top) - var(--wk-rail) - 126px); left: 50%; top: calc(var(--wk-top) + 26px + var(--tall) / 2); padding: 8px; border-width: 4px; max-width: calc(90cqw - 24px); }
@@ -62,14 +62,14 @@
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .smp-wall .wk-title { top: calc(var(--wk-top) - 8px); grid-template-columns: auto auto; max-width: 94cqw; }
-  .smp-wall .wk-title > p { max-width: 62cqw; }
+  .wk .smp-wall .wk-title > p:not(.wk-kicker) { max-width: none; font-size: 13px; }
   .smp-wall .wk-title h2 { font-size: 17px; }
-  .smp-hang { --gap: 12px; --top: calc(var(--wk-top) + 62px); --floor: calc(var(--wk-rail) + 50px); --high: calc((100cqh - var(--top) - var(--floor)) / 2); --frame: min((100cqw - 2 * var(--wk-edge) - 8 * var(--gap)) / 9, (var(--high) - 24px) * 1.25); grid-template-columns: repeat(9, var(--frame)); grid-template-rows: auto auto; column-gap: var(--gap); }
+  .smp-hang { --gap: 12px; --top: calc(var(--wk-top) + 62px); --floor: calc(var(--wk-rail) + 50px); --high: calc((100cqh - var(--top) - var(--floor)) / 2); --frame: min((100cqw - 2 * var(--wk-edge) - 8 * var(--gap)) / 9, (var(--high) - 24px) * 1.25); grid-template-columns: repeat(9, var(--frame)); grid-template-rows: auto auto; align-content: space-evenly; column-gap: var(--gap); }
   .smp-hang section { display: contents; }
   .wk .smp-hang button { grid-column: auto; grid-row: auto; }
   .smp-plate { gap: 4px; margin-top: 3px; }
-  .smp-plate i { font-size: 13px; }
-  .smp-plate b { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .smp-plate i { display: none; }
+  .smp-plate b { font-size: 12px; line-height: 1.2; white-space: normal; word-break: keep-all; }
   .wk .smp-wall .wk-card { left: auto; right: 18px; top: calc(var(--wk-top) - 4px); bottom: auto; width: 264px; max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 52px); }
   .wk .smp-wall .wk-card-foot { position: absolute; right: 54px; top: 11px; margin: 0; }
   .smp-big { --room: calc(100cqw - 264px - 58px); --tall: calc(100cqh - var(--wk-top) - var(--wk-rail) - 84px); left: calc(18px + var(--room) / 2); top: calc(var(--wk-top) + var(--tall) / 2 + 8px); padding: 6px; border-width: 3px; max-width: calc(var(--room) - 18px); }

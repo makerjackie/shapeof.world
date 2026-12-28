@@ -70,8 +70,13 @@ vec3 dis(vec3 c) { return mix(12.92 * c, 1.055 * pow(max(c, 0.), vec3(1. / 2.4))
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 hash2(vec2 p) { float n = hash(p); return vec2(n, hash(p + n + 7.1)); }
 
+/** Past the edge of the picture its outer strip of tiles is folded back and forth, so that no second dial turns up. */
+vec2 tiled(vec2 uv) {
+  vec2 past = max(-uv, uv - 1.), back = .2 - abs(mod(max(past, 0.), .4) - .2);
+  return mix(uv, mix(back, 1. - back, step(.5, uv)), step(0., past));
+}
 vec3 room(vec2 px, float day, float feet, float lit) {
-  vec2 uv = (px - uBox.xy) / vec2(uBox.z, uBox.z * uAspect); vec3 c = vec3(0.);
+  vec2 uv = tiled((px - uBox.xy) / vec2(uBox.z, uBox.z * uAspect)); vec3 c = vec3(0.);
   if (day > .001) {
     if (feet > .001) c += lin(texture(uDay, uv).rgb) * feet;
     if (feet < .999) c += lin(texture(uBare, uv).rgb) * (1. - feet);
@@ -79,11 +84,11 @@ vec3 room(vec2 px, float day, float feet, float lit) {
   }
   // The feet are where the day picture is brighter than the same floor with nobody on it.
   float glow = min(uGlow * 1.6, 1.); vec3 lookat = glow > .001 ? lin(texture(uDay, uv).rgb) : vec3(0.); float seen = lookat.r;
-  float skin = glow > .001 ? smoothstep(.02, .12, seen - lin(texture(uBare, uv).rgb).r) * (1. - smoothstep(.070, .080, abs(uv.x - .5))) * smoothstep(1.7, 2.3, seen / max(lookat.b, .001)) : 0.;
+  float skin = glow > .001 ? smoothstep(.02, .12, seen - lin(texture(uBare, uv).rgb).r) * (1. - smoothstep(.070, .080, abs(uv.x - .5))) * smoothstep(1.4, 1.75, seen / max(lookat.b, .001)) : 0.;
   if (lit > .001) c += lin(texture(uLit, uv).rgb) * lit * (1. - skin * glow) * mix(1., exp(-dot((uv - vec2(.5, .53)) * vec2(1., uAspect), (uv - vec2(.5, .53)) * vec2(1., uAspect)) / .0052) * (1. - smoothstep(.54, .66, uv.y)), glow);
   if (skin > .001) {
     vec3 q = vec3(uv * vec2(7., 7. * uAspect), uT * .055); float churn = texture(uNoise, q).r * .7 + texture(uNoise, q * 2.1 + .3).g * .3;
-    c += mix(vec3(.95, .25, .055), vec3(1.25, .62, .20), smoothstep(.40, .72, churn)) * skin * uGlow * (.30 + .75 * smoothstep(.30, .72, churn)) * (.35 + 1.1 * seen);
+    c += mix(vec3(.95, .25, .055), vec3(1.25, .62, .20), smoothstep(.36, .76, churn)) * skin * uGlow * (.46 + .54 * smoothstep(.28, .76, churn)) * (.35 + 1.1 * seen);
   }
   // the needle, laid on the dial of the picture
   vec2 d = uv - uDial; float det = uDialX.x * uDialY.y - uDialX.y * uDialY.x;
@@ -143,7 +148,9 @@ void main() {
       inside = mix(inside, air, uAir.x);
     }
     if (uAir.w > 0.) {
-      float d = length(px - uC); inside += vec3(1.5, .72, .24) * uAir.w * (exp(-d * d / 9.) * 1.6 + 1.1 / (1. + d * d * .035)) ;
+      float d = length(px - uC); float e = d / max(span / 900., .8), ping = fract(uT * .32), ring = 22. + 34. * ping;
+      inside += vec3(1.5, .72, .24) * uAir.w * (1.2 / (1. + e * e * .022) + .55 * (1. - ping) * smoothstep(.02, .14, ping) * exp(-pow((e - ring) / 1.5, 2.)));
+      inside = mix(inside, vec3(1., .93, .78), uAir.w * (1. - smoothstep(3.6, 5.2, e)));
     }
     if (uNucleus > .001) {
       float d = length(px - uC) / span; inside += vec3(.55, .17, .05) * uNucleus * exp(-d * d * 7.) * .28;

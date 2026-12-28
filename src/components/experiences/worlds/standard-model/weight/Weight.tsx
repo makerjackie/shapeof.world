@@ -31,7 +31,7 @@ export type StepId = typeof STEPS[number]
 type Chapter = 'weight' | 'energy' | 'wall'
 
 /** Which ink the words need on the picture behind them. */
-const night = (step: StepId, level: Level) => step === 'take' || step === 'full' || (step === 'dive' && level !== 'foot')
+const night = (step: StepId) => step === 'dive' || step === 'take' || step === 'full'
 
 export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   controls: ExperienceControls; en: boolean; step: StepId; particle: ParticleId | null
@@ -141,7 +141,7 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
 
   return (
     <WorldStage id="standard-model" label={en ? 'What your weight is made of' : '你的体重从哪儿来'} controls={controls} shade="none">
-      <div ref={host} className="smw-stage" data-ready={ready || undefined} data-step={step} data-inside={(step === 'dive' && level !== 'foot') || undefined} data-tone={night(step, level) ? 'night' : 'day'} data-pressed={pressed || undefined} hidden={step === 'wall'} {...holding} />
+      <div ref={host} className="smw-stage" data-ready={ready || undefined} data-step={step} data-tone={night(step) ? 'night' : 'day'} data-pressed={pressed || undefined} hidden={step === 'wall'} {...holding} />
       {broken && step !== 'wall' && <p className="smw-broken" role="status">{en ? 'This device cannot draw the picture. The words and the wall still work.' : '这台设备画不出这个画面。文字和粒子墙还能看。'}</p>}
       {step === 'wall' && <Wall en={en} open={particle} onOpen={id => { controls.registerInteraction(); onParticle(id) }} title={say(wall.title)} text={say(wall.text)} />}
       {step !== 'wall' && (

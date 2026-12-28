@@ -36,11 +36,11 @@ export function Wall({ en, open, onOpen, title, text }: { en: boolean; open: Par
           <section key={i} aria-label={ROWS[i][en ? 1 : 0]} style={{ '--n': row.length } as CSSProperties}>
             <h3>{ROWS[i][en ? 1 : 0]}</h3>
             {row.map(id => {
-              const p = byId.get(id)!, { image, crop } = PRINTS[id], [column, line] = TABLE[id]
+              const p = byId.get(id)!, { image, crop } = PRINTS[id], [column, line] = TABLE[id], name = en ? p.nameEn.replace(/ quark$/, '').replace(/^Higgs boson$/, 'Higgs') : p.name.replace(/斯玻色子$/, '斯')
               return (
                 <button key={id} type="button" data-id={id} aria-label={en ? p.nameEn : p.name} style={{ '--c': column, '--r': line } as CSSProperties} onClick={() => onOpen(id)}>
                   <span className="smp-frame"><span><img src={image} alt="" loading="lazy" decoding="async" style={{ objectPosition: crop[0], transform: `scale(${crop[1]})`, transformOrigin: crop[0] }} /></span></span>
-                  <span className="smp-plate"><i>{p.symbol}</i><b>{en ? p.nameEn.replace(/ quark$/, '').replace(/^Higgs boson$/, 'Higgs') : p.name.replace(/斯玻色子$/, '斯')}</b></span>
+                  <span className="smp-plate">{!name.startsWith(p.symbol) && <i>{p.symbol}</i>}<b>{name === '电子中微子' ? <>电子<wbr />中微子</> : name}</b></span>
                 </button>
               )
             })}
