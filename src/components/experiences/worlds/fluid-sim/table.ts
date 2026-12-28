@@ -48,6 +48,39 @@ const tableShader = `
     return vec3(wave, clamp(max(milk.r, max(milk.g, milk.b)), 0.0, 1.0) * (1.0 - smoothstep(0.985, 1.012, d)));
   }
 
+  vec3 bubble(vec3 col, vec2 q, vec3 at) {
+    vec2 u = (q - at.xy) / at.z;
+    float e = length(u), rim = smoothstep(0.55, 1.0, e) * (1.0 - smoothstep(1.0, 1.15, e));
+    float spot = 1.0 - smoothstep(0.12, 0.34, length(u - vec2(0.42, 0.3))), back = 1.0 - smoothstep(0.2, 0.75, length(u + vec2(0.45, 0.3)));
+    col *= 1.0 - rim * 0.36;
+    return col + (1.0 - col) * min(1.0, spot * 0.85 + back * 0.3) * step(e, 1.15);
+  }
+
+  // The picture has honey as an even colour. Honey is clear and thick: deep amber where there is much of it, pale at
+  // the wall, and the sun that goes in on one side gathers in a bright fold on the other.
+  vec3 honey(vec3 col, vec2 q, float d) {
+    vec3 was = col;
+    vec2 sun = normalize(SUN);
+    float lit = smoothstep(0.3, 0.56, dot(col, vec3(0.3, 0.6, 0.1)));
+    float deep = max(0.0, sqrt(max(0.0, 1.0 - d * d * 0.95)) * 1.3 - 0.42);
+    col *= exp(-vec3(0.1, 0.5, 1.55) * deep) * mix(vec3(1.06, 0.88, 0.9), vec3(1.0), lit);
+    float away = -dot(q, sun), ring = length(q - sun * 0.3) - 1.0;
+    float glow = smoothstep(-0.15, 0.95, away) * (1.0 - smoothstep(0.88, 1.0, d)) * lit;
+    ring /= ring < 0.0 ? 0.13 : 0.036;
+    float fold = exp(-ring * ring) * smoothstep(0.2, 0.66, away) * lit;
+    col += (1.0 - col) * min(vec3(0.9), vec3(0.3, 0.42, 0.14) * glow * 0.75 + vec3(0.56, 0.56, 0.34) * fold * 0.8);
+    col = bubble(col, q, vec3(0.62, -0.5, 0.034));
+    col = bubble(col, q, vec3(0.71, -0.4, 0.02));
+    col = bubble(col, q, vec3(0.55, -0.61, 0.016));
+    col = bubble(col, q, vec3(-0.2, -0.84, 0.026));
+    col = bubble(col, q, vec3(-0.13, -0.88, 0.015));
+    col = bubble(col, q, vec3(-0.74, 0.42, 0.022));
+    // The window lies on top of the honey, not in it.
+    vec2 pane = abs(q - vec2(0.42, 0.36));
+    float keep = (1.0 - smoothstep(0.27, 0.33, max(pane.x, pane.y))) * smoothstep(0.2, 0.46, was.b);
+    return mix(col, was, max(keep, smoothstep(0.975, 1.0, d)));
+  }
+
   vec4 sprite(vec2 p, float blur) {
     vec2 uv = (p - vec2(-1.7, -0.6)) / vec2(3.0, 3.2);
     vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
@@ -83,6 +116,7 @@ const tableShader = `
     if (da < 1.02) here = drink(a, da, uDye0, uFlow0);
     if (db < 1.02) { here = drink(b, db, uDye1, uFlow1); thin = vec3(1.0, 0.84, 0.56); }
     vec3 col = texture2D(uTable, (P + here.xy - box.xy) / box.zw).rgb;
+    if (db < 1.02) col = honey(col, b + here.xy, db);
     vec3 lit = texture2D(uMilk, (P - box.xy) / box.zw).rgb;
     col = mix(col, lit * mix(thin, vec3(1.0, 0.985, 0.955), smoothstep(0.2, 1.0, here.z)), here.z);
     col = spoonOver(col, P, spoon1, cup1);
@@ -103,7 +137,7 @@ export function layTable(kit: Kit) {
   const { gl } = kit
   const program = kit.make(tableShader)
   if (!program) return null
-  const modern = 'texStorage2D' in gl
+  const modern: boolean = 'texStorage2D' in gl
 
   async function load(url: string) {
     const image = await picture(url)

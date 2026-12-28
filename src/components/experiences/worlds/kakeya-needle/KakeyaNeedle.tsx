@@ -308,7 +308,7 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
       : { chapter: 'try', title: tx('你来掉个头'), text: tx('捏住杆子的一头拖，让红头转到另一边。地上画的那一圈雪，算十成。') },
     curve: { chapter: 'curve', title: tx('边转边滑，省一半'), text: tx('两头贴着三条弯边走，杆子一样掉了头，只扫掉五成。一百年前，有人猜这就是最少的了。') },
     strips: { chapter: 'strips', title: tx('切成细条，叠起来'), text: tx('三块三角形，各够杆子转一段。切成细条叠到一起，要转的方向一个没少，占的地却小了。每块切到 64 条，就比弯边还省。') },
-    finer: { chapter: 'strips', title: tx('再切细，还能更少'), text: tx('每块切到 1024 条，还剩 3.3 成。再往下切，要多少就能多少，只是永远到不了零。') },
+    finer: { chapter: 'strips', title: tx('再切细，还能更少'), text: tx('每块切到 1024 条，还剩 3.3 成。宽的那几块也切过了，是细条的根叠在一起。接着切，要多小就能多小，只是永远到不了零。') },
   }
   const titles: Record<StepId, string> = {
     snow: tx('一根长杆掉个头'), try: tx('你来掉个头'), curve: tx('边转边滑，省一半'), strips: tx('切成细条，叠起来'), finer: tx('再切细，还能更少'),

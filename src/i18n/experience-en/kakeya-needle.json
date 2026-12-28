@@ -45,7 +45,7 @@
   "切成细条，叠起来": "Cut into strips, then overlap",
   "三块三角形，各够杆子转一段。切成细条叠到一起，要转的方向一个没少，占的地却小了。每块切到 64 条，就比弯边还省。": "Each of the three triangles gives the pole room for part of its turn. Cut them into strips and stack the strips: every direction is still there, on less ground. With 64 strips each, it beats the curve.",
   "再切细，还能更少": "Finer strips, less snow",
-  "每块切到 1024 条，还剩 3.3 成。再往下切，要多少就能多少，只是永远到不了零。": "With 1,024 strips per triangle, 33% is left. Keep cutting and you can get as low as you like, but never to zero.",
+  "每块切到 1024 条，还剩 3.3 成。宽的那几块也切过了，是细条的根叠在一起。接着切，要多小就能多小，只是永远到不了零。": "With 1024 strips each, 33% is left. The wide parts are cut too: that is where the feet of the strips lie on top of one another. Keep cutting and it gets as small as you like, but never zero.",
   "成": "tenths",
   "从上往下看一块雪地，雪上有一根长杆。拖动杆子，它扫过的地方雪被推开，露出地面。": "A patch of snow from above with a long pole on it. Drag the pole: where it passes, the snow is pushed aside and the ground shows.",
   "这台设备画不出这片雪地，需要 WebGL 2。": "This device cannot draw the snow; it needs WebGL 2.",

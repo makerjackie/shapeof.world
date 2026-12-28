@@ -12,3 +12,4 @@
 
 - 桌子、杯子、奶罐、勺子由 `art/table.blend.py` 在 Blender 里建模并用 Cycles 渲染，本站自制。横竖两种构图各渲染两张：杯里是咖啡和蜂蜜，以及两杯都是奶。实时算出的奶决定每个像素用哪一张，所以奶和杯子在同一束光里。
 - 木纹：Poly Haven [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks)，CC0。
+- 蜂蜜的深浅、杯壁对侧那道亮光和几个小气泡是在 `table.ts` 里加在渲染图上的，按“越深越暗、阳光从一侧进去在另一侧聚起来”画，不是光线计算的结果。气泡不会动。
