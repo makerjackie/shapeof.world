@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { SceneProps } from './contract'
+import { sceneLabel } from './scene/description'
 import { mountScene } from './scene/viewer'
 
 type CaptureRef = { current: (() => string | null) | null }
@@ -33,7 +34,5 @@ export function Scene(props: SceneProps & { captureRef?: CaptureRef }) {
   }, [captureRef])
 
   return <div ref={host} role="img" tabIndex={0} style={{ position: 'absolute', inset: 0 }}
-    aria-label={props.lang === 'zh'
-      ? '模型剖面。拖动或用 WASD 旋转，双指或加减键缩放，Home 复位。'
-      : 'Model cutaway. Drag or use WASD to rotate. Pinch or use plus and minus to zoom. Home resets the view.'} />
+    aria-label={sceneLabel(props)} />
 }

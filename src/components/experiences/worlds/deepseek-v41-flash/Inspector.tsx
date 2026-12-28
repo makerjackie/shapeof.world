@@ -7,6 +7,8 @@ import { traceText } from './trace'
 import { pct, pieceInfo, pretty, sum, visible } from './model'
 import type { Session } from './session'
 import { Evidence } from './Controls'
+import { DepthFacts, Method, type Page } from './DepthFacts'
+import { DepthEntry } from './DepthControls'
 import { BoardFacts, MachineFacts } from './MachineFacts'
 import { MiniBudget, FlowFacts, WireFacts } from './NetworkFacts'
 import { Learn, Library, Principle } from './Operators'
@@ -27,6 +29,13 @@ export function Inspector({ ui }: Props) {
   const { close, lab, w, copy: { line } } = ui
   const { s, input } = lab
   const item = input.tokens[input.selected]
+  const [page,toPage]=useState<Page>(s.depth===2?'experts':s.depth===3?'output':'layers')
+  const change=(next:Page)=>{
+    toPage(next)
+    const card=dialog.current?.querySelector<HTMLElement>('.wk-card')
+    if(card)card.scrollTop=0
+    dialog.current?.querySelector<HTMLButtonElement>('[data-page="'+next+'"]')?.focus({preventScroll:true})
+  }
   useEffect(() => {
     const node = dialog.current!
     const prev = document.activeElement
@@ -43,12 +52,12 @@ export function Inspector({ ui }: Props) {
     if (ui.topic) dialog.current?.querySelector<HTMLElement>('.ds-back-facts')?.focus({preventScroll:true})
     else dialog.current?.querySelector<HTMLButtonElement>('.wk-card-head button')?.focus({preventScroll:true})
   },[ui.topic])
-  const code = ui.topic ? tr(lab.lang,operators[ui.topic].name) : s.at === 'tokens' ? 'ID ' + item.id : w[s.at]
+  const code = ui.topic ? tr(lab.lang,operators[ui.topic].name) : lab.depth ? line('查看 40 层计算','Inspect a 40-layer pass') : s.at === 'tokens' ? 'ID ' + item.id : w[s.at]
   return <dialog ref={dialog} className="ds-dialog" data-experience-overlay="true" aria-label={w.info}
     onCancel={e => {e.preventDefault(); close()}} onClick={e => { if (e.target === e.currentTarget) close() }}>
     <Card kicker={'DeepSeek-V4.1-Flash  ·  ' + w.info} title={code} onClose={close} closeLabel={w.close}>
       {ui.topic ? <Principle key={ui.topic} ui={ui} id={ui.topic}/> : <>
-      <Facts ui={ui} />
+      {lab.depth?<DepthFacts ui={ui} d={lab.depth} page={page} change={change}/>:<Facts ui={ui} />}
       <Library ui={ui}/>
       <details>
         <summary>{w.appendix}</summary>
@@ -56,6 +65,7 @@ export function Inspector({ ui }: Props) {
       </details>
       <details>
         <summary>{w.method}</summary>
+        {lab.depth?<Method ui={ui} d={lab.depth}/>:<>
         <Evidence type="mini">{w.mini}</Evidence>
         <p>{line('本机运行的微型因果模型采用 12 维向量，1 个编码块、1 个解码块、单头注意力。每个片段从 8 个专家中选 2 个，另有 1 个共享专家。',
           'This local model has 12 dimensions, one causal encoder block, one decoder block and a single head. It selects two of eight experts plus one shared expert.')}</p>
@@ -65,6 +75,7 @@ export function Inspector({ ui }: Props) {
           'A linear readout learns from 17 short phrases per language. Six possible endings limit fluency. Temperature changes only the distribution. Attention alone cannot explain an output.')}</p>
         <MiniBudget ui={ui}/>
         <code>d = {miniSpec.width} · k = {miniSpec.global} · MoE {miniSpec.experts} → {miniSpec.active} + {miniSpec.shared}</code>
+        </>}
       </details>
       <Trace ui={ui} />
       <details>
@@ -161,6 +172,32 @@ function ImageEffect({ ui }: Props) {
   </>
 }
 
+function OpeningMap({ui}:Props) {
+  const {lab:{scene,step,choices},copy:{line},w}=ui
+  if(!scene.explore?.entrance)return null
+  const items=[
+    ['E',line('固定嵌入','Embedding')],['X',line('加入局部记忆','With local memory')],
+    ['C0',line('编码注意力','Encoder attention')],['Enc',line('编码输出','Encoder output')],
+    ['C1',line('解码注意力','Decoder attention')],['Dec',line('解码输出','Decoder output')],
+    ['8 → 2',line('选择专家','Routing')],...step.gate.selected.map(id=>['#'+id,line('入选专家','Routed expert')]),
+    ['S',line('共享专家','Shared expert')],['Σ → H',line('汇合与归一化','Mix and normalize')],
+    ['z',line('读出分数','Score')],['ID',line('抽样','Draw')],
+  ]
+  return <section className="ds-entrance-map">
+    <Evidence type="mini">{w.mini} · {line('编码 1 层，解码 1 层','1 encoder + 1 decoder')}</Evidence>
+    <p>{line('每组 12 个球记录一个向量。青色为正，珊瑚色为负。金圈标出入选的专家和得分最高的候选。','Each group of twelve spheres is a vector. Teal means positive, coral negative. Gold rings mark the selected experts and the leading candidate.')}</p>
+    <div className="ds-eval"><span>{line('小词表首选','Top of the small vocabulary')}</span>
+      <b>{visible(choices[0].text)} · {pct(choices[0].p)}</b>
+    </div>
+    <p>{line('这里只展开后半段。按顺序点开前面的缩写，查看每一步的输入和输出。','The diagram expands the later steps. Select any abbreviation below to inspect its inputs and outputs.')}</p>
+    <div className="ds-chips">{items.map(([abbr,name],i)=>
+      <button type="button" key={abbr} data-point={i} onClick={()=>ui.onPick('module',i)}>{abbr} · {name}</button>)}</div>
+    <DepthEntry ui={ui}/>
+    <p>{line('小模型用固定的教学系数，输出头由 17 句短语拟合。40 层实验仅计算文字，另有自己的输出头。',
+      'The example uses fixed coefficients and a head fitted on 17 phrases. The 40-layer experiment uses text only and its own readout.')}</p>
+  </section>
+}
+
 function Facts({ ui }: Props) {
   const { w, lab, set, copy:{line} } = ui
   const { s, position, lang, input, step, choices, compare, attention, slots, imageWeight, vision, cell,
@@ -173,6 +210,7 @@ function Facts({ ui }: Props) {
   const span = input.selected <= input.end ? pieceInfo(lang, s.scene, input.cut + input.selected) : null
   const selectedRows = lookupRows(step.ngram, layer.id === 1 ? 1 : 14)
   if (s.at === 'tokens' && span) return <>
+    <OpeningMap ui={ui} />
     <Evidence type="verified">{w.tokenized} · tokenizers 0.23.3</Evidence>
     <Row label={w.plain}>{input.raw.text}</Row>
     <Row label={w.select}>“{visible(p.text)}” · {p.id}</Row>
@@ -208,8 +246,8 @@ function Facts({ ui }: Props) {
       <Evidence type="verified">{w.verified} · plan_image_grid</Evidence>
       <Row label={line('原图 → 裁后', 'Original → crop')}>{vision.original.join(' × ')} → {vision.cropped.join(' × ')} px</Row>
       <Row label={line('缩放并填灰边', 'Resized and padded')}>{g.width} × {g.height} px</Row>
-      <Row label={line('14 像素小块', '14 px patches')}>{g.height / 14} × {g.width / 14}</Row>
-      <Row label={line('3 × 3 合并后', 'After 3 × 3 grouping')}>{g.h} × {g.w}</Row>
+      <Row label={line('14 px 图块（行 × 列）', '14 px patches (rows × cols)')}>{g.height / 14} × {g.width / 14}</Row>
+      <Row label={line('合并后（行 × 列）', 'Grouped (rows × cols)')}>{g.h} × {g.w}</Row>
       <code>{g.h} × ({g.w} + 1) + 2 = {slots}</code>
       <p>{line('每行后多一个换行，整段前后再加起止。所有图像位置共用同一 ID。首个文本位置的零起索引等于图像长度。',
         'Each row has a separator. Start and end add two more slots. They all share one image ID. The zero-based index of the first text token equals the image length.')}</p>
@@ -229,6 +267,8 @@ function Facts({ ui }: Props) {
   }
   if (s.at === 'ced') return <>
     <Evidence type="architecture">{w.architecture} · CED</Evidence>
+    {s.long ? <p>{line('长文是独立的 4096 位置算例。','The long document is a separate example with 4,096 positions.')}</p>
+      : !!slots && <p>{line('首次读入要包括完整的图像段。当前分界最低为 ','The first prefill needs the whole image span. Its minimum here is ')}{slots}{line(' 位。局部重放的起点可以落在图像中间。',' positions. Local replay can begin inside the span.')}</p>}
     <p>{line('前 20 层是因果编码器。解码器从其末端状态投影全局 KV，每个解码层另存局部滑窗。新 token 仍走完 40 层。',
       'The first 20 layers form a causal encoder. Its final states supply decoder global KV. Each decoder layer keeps a separate local window. Each new token visits all 40 layers.')}</p>
     <p>{line('图中 E 和 D 后的数字，分别是读入时通过完整编码块和解码块的位置数。青色新读，琥珀色重放，暗色跳过。上方总尺含续写，下方 128 格是局部窗口。',
@@ -329,7 +369,7 @@ function Architecture({ui}: Props) {
 function Trace({ui}: Props) {
   const [open, setOpen] = useState(false)
   const rows = open ? records(ui.lab) : []
-  return <details onToggle={e => setOpen(e.currentTarget.open)}>
+  return <details className="ds-trace" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>{ui.w.numbers}</summary>
     <p>{ui.copy.line('展开一行，核对输入、位置和单位。# 位置、L 主干层、mL 微型层均从 0 起。小数显示至多 8 位有效数字。',
       'Expand any row for its input, position and units. Positions (#), backbone layers (L) and miniature layers (mL) start at zero. Decimals show up to eight significant figures.')}</p>

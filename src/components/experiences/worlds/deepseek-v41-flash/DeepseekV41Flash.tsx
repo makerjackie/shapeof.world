@@ -37,20 +37,20 @@ function Journey({ controls }: { controls: ExperienceControls }) {
   const steps: Step<Chapter>[] = stops.map(at => ({
     id: at, chapter: chapters[at], title: w[at], enter: () => ui.go(at), show: ui.show, seconds: at === 'tokens' ? 5 : 6,
   }))
-  const hasNetwork = ['machine','board','flow','neurons'].includes(s.at)
+  const hasNetwork = !!lab.scene.explore?.entrance || ['machine','board','flow','neurons'].includes(s.at)
   const opening = s.at === 'tokens' && !s.shown && s.pick < 0
   const gap = locale === 'en' ? ' ' : ''
   const title = opening ? <>
     {tx('为什么两次都是')}{gap}<em>{tx('苹果')}</em>{locale === 'en' ? gap : '，'}<wbr />{tx('它却能接出不同的话？')}
   </> : copy.title
-  const material = s.at === 'tokens' || stage === 'vision' ? 'verified'
+  const material = lab.depth ? 'mini' : s.at === 'tokens' || stage === 'vision' ? 'verified'
     : s.at === 'sparse' ? 'illustration' : s.at === 'ced' || s.at==='machine' || s.at==='board' ? 'architecture' : 'mini'
   function takeControl(e: SyntheticEvent) {
     if (ui.running) ui.stop()
     if (e.currentTarget.closest('[data-guide-autoplay="true"]')) setGuideAutoplay(WORLD, false)
   }
   return <WorldStage id={WORLD} label={tx('拆开 DeepSeek-V4.1-Flash')} controls={controls} shade="none">
-    <div className="ds41" data-at={s.at} data-language={lab.lang} data-shown={s.shown} data-lens={hasNetwork&&s.focus||undefined}
+    <div className="ds41" data-at={s.at} data-depth={s.depth||undefined} data-language={lab.lang} data-shown={s.shown} data-lens={hasNetwork&&s.focus||undefined}
       onPointerDownCapture={ui.beginGesture} onKeyDownCapture={e=>{if(!e.repeat)ui.beginGesture()}}
       data-local={lab.local || undefined} data-calm={reduced || undefined} data-focus={s.focus || undefined}>
       <div className="ds-page">
@@ -119,10 +119,18 @@ const Cutaway = memo(function Cutaway({ ui }: { ui: Session }) {
 
 function Key({ui}: {ui:Session}) {
   const {w, lab:{stage,s,scene}, copy:{line,referenceLabel}} = ui
-  const structure = stage === 'tokens' || stage === 'ced' || stage === 'sparse'
-  const information = stage==='machine'
+  const opening = !!scene.explore?.entrance
+  const structure = stage === 'tokens' && !opening || stage === 'ced' || stage === 'sparse'
+  const delta=s.depth===1 && ui.lab.depth?.different
+  const information = ui.lab.depth ? <>
+      <Evidence type="mini">{s.image?line('40 层实算 · 纯文字','40-layer · text only'):line('40 层微型实算 · 12 维','40-layer mini · 12D')}</Evidence>
+      <span className="ds-entry">{delta?line('增加','Increase'):line('正值','Positive')}</span>
+      <span className="ds-negative">{delta?line('减少','Decrease'):line('负值','Negative')}</span>
+    </> : stage==='machine'
     ? <><span className="ds-entry">{w.encode} 20</span><span className="ds-hidden">{w.decode} 20</span><small>ViT 32 · DSpark 3</small></>
-    : stage==='board' ? <><span className="ds-entry">{line('上游','Input')}</span><span className="ds-reference">{line('当前部件','Selected')}</span><span className="ds-hidden">{line('下游','Output')}</span></>
+    : stage==='board' ? <><small>{line('连线表示计算依赖','Lines show dependencies')}</small><span className="ds-reference">{line('所选路径','Selection')}</span></>
+    : opening ? <><Evidence type="mini">{line('两层微型实算 · 12 维','2-layer mini · 12D')}</Evidence>
+        <span className="ds-entry">{line('正值','Positive')}</span><span className="ds-negative">{line('负值','Negative')}</span></>
     : stage==='neurons' || stage==='flow' ? <>
         <span className="ds-entry">{line('正值','Positive')}</span><span className="ds-negative">{line('负值','Negative')}</span>
         <small>{stage==='flow'?line('微型模型 · 1 + 1 层','Mini · 1 + 1 layers'):line('微型模型 · 12 维','Mini · 12D')}</small>

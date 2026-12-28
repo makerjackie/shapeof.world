@@ -2,6 +2,7 @@ import { ArrowBendDownRight, ArrowLeft, ArrowRight, ArrowUUpLeft, CaretRight, Ci
 import { Action, Tabs, Transport } from '~/components/experiences/world-kit'
 import type { Session } from './session'
 import { ContextTabs, Range } from './Controls'
+import { DepthControls, DepthEntry } from './DepthControls'
 import { unitName } from './inside'
 import { networkOps } from './mini/network-types'
 import { pct, visible } from './model'
@@ -61,9 +62,7 @@ function Machine({ui}:UI) {
       {scaleOf(p.activeExperts)}{line(' 个权重。',' weights per token.')}</p>}
     <div className="ds-runline">
       <Action outline icon={Stack} onClick={()=>go('board')}>{block?line('拆开 L','Open L')+s.layer:line('拆开这个部件','Open part')}</Action>
-      <button type="button" className="ds-inline ds-open-flow" onClick={()=>go('flow',{point:0})}>
-        <Graph />{line('看实算','Live pass')}<CaretRight />
-      </button>
+      <DepthEntry ui={ui}/>
     </div>
     <span className="ds-unit-note">{w.architecture} · {line('B 为十亿，M 为百万。明细按形状推算。','B = billion, M = million. Details estimated from shapes.')}</span>
   </>
@@ -73,6 +72,9 @@ function Board({ui}:UI) {
   const {lab:{unit,part,lang},copy:{line},go}=ui
   const op=part.example
   const topic=part.ops[0]
+  const functionId = (['silu','visionRope','rope','gelu','relu','softplus','softmax','rms'] as const)
+    .find(id=>part.ops.includes(id))
+  const functionLabel = {silu:'SiLU',visionRope:'2D RoPE',rope:'RoPE',gelu:'GELU',relu:'ReLU',softplus:'Softplus',softmax:'Softmax',rms:'RMSNorm'}
   const count=part.parameters
   const special = unit===VISION || unit===MERGE ? 'crop' : unit===DRAFT ? 'machine' : null
   return <>
@@ -88,7 +90,9 @@ function Board({ui}:UI) {
     </button>
     <div className="ds-runline ds-operation">
       <span>{count ? line('参数约 ','~')+scaleOf(count):line('不新增参数','No new weights')}</span>
-      <span>{part.ops.includes('silu') ? 'SiLU' : part.ops.includes('softmax')?'Softmax':part.ops.includes('rope')?'RoPE':part.tag}</span>
+      <button type="button" className="ds-op-link" data-op={functionId??topic} onClick={()=>ui.explain(functionId??topic)}>
+        {functionId ? functionLabel[functionId] : part.tag} <CaretRight/>
+      </button>
     </div>
     <div className="ds-runline ds-launch">
       {op ? <Action outline icon={Graph} onClick={()=>go('neurons',operatorAt(op))}>{line('在小网络里算','Try in mini model')}</Action>
@@ -110,15 +114,17 @@ export function Signal({values}:{values:readonly number[]}) {
 }
 
 function Flow({ui}:UI) {
-  const {lab:{s,flow,point,input,next},copy:{line},go,onPick}=ui
+  const {lab:{s,flow,point,input,next,choices},copy:{line},go,onPick}=ui
   if (!point || !flow) return null
   const word=visible(input.tokens[input.selected].text)
+  const final=point.kind==='id'
+  const suffix=final ? s.manual?line('手选','Picked'):line('抽中','Draw') : line('首选','Top')
   const action=()=>onPick('module',s.point)
   const magnitude=Math.max(...point.value.map(Math.abs))
   return <>
     <div className="ds-runline">
       <ContextTabs ui={ui} />
-      <span className="ds-sequence">{word} <ArrowRight /> <b>{visible(next.text)}</b></span>
+      <span className="ds-sequence"><span>{word} <ArrowRight /></span> <small>{suffix}</small> <b>{visible((final?next:choices[0]).text)}</b></span>
     </div>
     <Track ui={ui}/>
     <button type="button" className="ds-assembly ds-flow-vector" onClick={ui.open}>
@@ -223,7 +229,7 @@ function Neurons({ui}:UI) {
 
 export function Exploration({ui}:UI) {
   switch (ui.lab.s.at) {
-    case 'machine': return <Machine ui={ui} />
+    case 'machine': return ui.lab.depth?<DepthControls ui={ui} d={ui.lab.depth}/>:<Machine ui={ui} />
     case 'board': return <Board ui={ui} />
     case 'flow': return <Flow ui={ui} />
     default: return <Neurons ui={ui} />

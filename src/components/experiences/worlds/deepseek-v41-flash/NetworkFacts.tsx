@@ -48,14 +48,17 @@ export function FlowFacts({ui}:UI) {
   if (!point||!flow) return null
   const {attention:a,tag,op,value,ranks,active}=point
   const {title,text,operators}=opNote(lang,op)
+  const selection=op!=='sample'?text:s.manual && s.choice>=0
+    ? line('这里沿用你选择的编号。手选不会改变概率。','Your selected ID is carried forward. A manual choice leaves the probabilities intact.')
+    : s.temp===0 ? line('温度为零，取最高分对应的编号。','At zero temperature, take the highest scoring ID.') : text
   const links=flow.links.filter(link=>link.to===s.point)
   const nextLinks=flow.links.filter(link=>link.from===s.point)
   const path=(index:number)=>flow.points[index].tag
   return <>
     <Evidence type="mini">{w.mini} · {visible(input.tokens[input.selected].text)} · #{position}</Evidence>
     <div className="ds-eval"><span>{title}</span><b>{tag}</b></div>
-    <p>{text}</p>
-    <code>{links.length ? links.map(l=>path(l.from)).join(' + ') : 'ID '+input.tokens[input.selected].id} → {tag}
+    <p>{selection}</p>
+    <code>{links.length ? links.map(l=>path(l.from)).join(', ') : 'ID '+input.tokens[input.selected].id} → {tag}
       {nextLinks.length?' → '+nextLinks.map(l=>path(l.to)).join(' / '):' · '+visible(next.text)}</code>
     <code className="ds-values">{vec(value)}</code>
     <button type="button" className="ds-match" onClick={()=>onPick('module',s.point)}>
@@ -180,9 +183,9 @@ const formulas:Partial<Record<NetworkOp,string>>={
   encScore:'α = exp(score − maxScore) / sumExp',decScore:'α = exp(score − maxScore) / sumExp',
   router:'s = √softplus(W·x)\nλ = 1.5 · s / (s₁ + s₂ + ε)',
   expert:'Down = W₂ · (SiLU(Gate) ⊙ Up)',
-  mix:'H = RMS(Dec + S + λ₁ E₁ + λ₂ E₂)',
+  mix:'H = Norm(Dec + S + λ₁ E₁ + λ₂ E₂)\nNorm(x) = x / √(mean(x²)+10⁻²⁰)',
   head:'logitⱼ = Σᵢ Hᵢ wⱼᵢ + bⱼ',
-  memory:'g = σ(signed)\nX = RMS(E + g · V)',
+  memory:'g = σ(signed)\nX = Norm(E + g · V)\nNorm(x) = x / √(mean(x²)+10⁻²⁰)',
 }
 
 export function WireFacts({ui}:UI) {
@@ -193,6 +196,10 @@ export function WireFacts({ui}:UI) {
   const op=opNote(lang,s.op)
   const head=net.op==='head'
   const formula=formulas[net.op]
+  const grouped=net.op==='encAttention' || net.op==='decAttention'
+  // The selected wire can be in a different bank than the initial focus.
+  const row=grouped ? source?.ids?.[e.i] : f.keyPosition
+  const rowName=grouped ? source?.labels?.[e.i] : row==null ? '' : (net.op.endsWith('Q')?'Q':net.op.startsWith('global')||f.global?'G':'L')+(row+1)
   const links=ui.lab.intervention?[]:pathLinks(a,ui.lab.slots)
   return <>
     <Evidence type="mini">{w.mini} · {visible(input.tokens[input.selected].text)} · #{position}
@@ -211,7 +218,10 @@ export function WireFacts({ui}:UI) {
     {ui.lab.intervention ? <MaskFacts ui={ui}/> : head && <Comparison ui={ui} a={a}/>}
     <Matrix ui={ui} a={a}/>
     {!!f.fallback && <p>{line('指定行没有入选，已改看这一路中权重最高的有效行。','That row is unavailable. The highest-weight valid row in this bank is shown.')}</p>}
-    {f.keyPosition!=null && <code>{line('实际位置','Actual position')} #{f.keyPosition}{f.global?' · G':''}</code>}
+    {row!=null && <>
+      <code className="ds-row-key">{rowName} · {row<0 ? line('合并的多行','Multiple folded rows'):line('实际位置','Actual position')+' #'+row}</code>
+      <small>{line('Q 为查询，L 为局部，G 为全局。行号从 1 起，# 后的索引从 0 起。','Q is the query. L is local and G global. Row labels start at 1. Indices after # start at 0.')}</small>
+    </>}
     {formula && <code>{ui.lab.intervention && s.op==='expert' ? 'Down = W₂ · (M ⊙ SiLU(Gate) ⊙ Up)' : formula}</code>}
     <Selectors ui={ui} a={a}/>
     {!head && <Learn ui={ui} ids={op.operators}/>}

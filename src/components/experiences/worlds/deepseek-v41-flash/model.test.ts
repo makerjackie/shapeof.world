@@ -13,6 +13,17 @@ it('keeps small probabilities distinct from a causal zero or an exact argmax', (
     .toEqual(['0.0%', '<0.1%', '<0.1%', '0.1%', '36.7%', '99.9%', '>99.9%', '100.0%'])
 })
 
+it('keeps manual picks distinct from seeded draws when leaving and re-entering the text views',()=>{
+  const c = {...vocabulary.zh[0], logit:0, p:.3}
+  const manual:Setup = {...initial,at:'sample',manual:true,choice:c.id}
+  expect(demonstrate(manual,c).manual).toBe(true)
+  for(const at of ['tokens','context','crop','merge'] as const) {
+    const again=enter(manual,at)
+    expect(again.choice).toBe(-1)
+    expect(enter(again,'flow').manual).toBe(false)
+  }
+})
+
 const roundTrip = (s: Setup, lang: Lang, local = false) => restore(decodeShareState(encodeShareState(publish(s,lang,local))),lang)
 function getChoice(s: Setup, lang: Lang) {
   const state = createMini().run({key:lang, lang, ids:textInput(s,lang).ids}).steps.at(-1)!

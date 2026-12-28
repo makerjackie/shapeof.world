@@ -14,6 +14,11 @@ export function walk(s:Setup, restart=false):Setup | null {
   const index = machineIndex(s)
   switch(s.at) {
     case 'machine':
+      if (s.depth) {
+        if (!restart && s.depth===3) return null
+        if (!restart && s.layer===39) return {...next,depth:3,channel:0}
+        return {...next,depth:restart?1:s.depth,layer:restart?0:s.layer+1,unit:-1,part:0}
+      }
       if (!restart && index>=DRAW) return null
       return { ...next, ...unitAt(restart?ENTRY:nextUnit(index,s.image)), part:0 }
     case 'board':
@@ -34,7 +39,9 @@ export function useWalk(s:Setup, running:boolean, advance:(state:Setup|null)=>vo
   useEffect(()=>{
     if (!running) return
     const unit = machineIndex(s)
-    const hold = s.at==='neurons' || s.at==='board' ? 2550 : s.at==='flow' ? 1830 :
+    const hold = s.at==='machine' && s.depth ?
+      s.depth===3?1750:[0,1,2,8,14,19,20,24,28,32,36,39,s.against].includes(s.layer)?1160:445
+      : s.at==='neurons' || s.at==='board' ? 2550 : s.at==='flow' ? 1830 :
       [0,1,2,4,5,11,17,23,27,31,35,39,42,43,44].includes(unit) ? 1500 : 440
     let timer = 0
     const resume = () => {

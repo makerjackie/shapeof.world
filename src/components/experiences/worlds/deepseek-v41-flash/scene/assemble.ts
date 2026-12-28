@@ -1,8 +1,10 @@
 import type { SceneProps } from '../contract'
 import { memory, opening } from './backbone'
+import { depth } from './depth'
 import { board } from './board'
 import { machine } from './machine'
 import { flow } from './flow'
+import { neuralOpening } from './neuralOpening'
 import { lens, neurons } from './neurons'
 import { context, experts, lookup, output } from './experiments'
 import { vision } from './vision'
@@ -24,11 +26,13 @@ export function assemble(p: SceneProps, aspect: number): Assembly {
 function build(p: SceneProps, aspect: number): Assembly {
   switch (p.stage) {
     case 'tokens': {
+      const signal = neuralOpening(p,aspect)
+      if (signal) return signal
       const rack = opening(p, aspect)
       lens(rack, p, aspect)
       return rack
     }
-    case 'machine': return machine(p, aspect)
+    case 'machine': return p.explore?.depth ? depth(p,p.explore.depth,aspect) : machine(p,aspect)
     case 'board': return board(p, aspect)
     case 'flow': return flow(p, aspect)
     case 'neurons': return neurons(p, aspect)

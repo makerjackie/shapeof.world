@@ -23,20 +23,24 @@ function sockets(m:Assembly, item:MachineModule, pick:Pick, place:V, span:number
     case 'memory': group(8,3); break // 24 n-gram hash heads
     case 'query': group(16,4); break // 64 heads
     case 'index': group(16,2); break // 32 index heads
-    case 'attn': group(8, item.tag==='16 H'?2:1); break // groups or ViT heads
-    case 'gate': group(6,1); break // six routed slots
+    case 'attn':
+      if (item.tag==='16 H') group(8,2) // 16 vision heads
+      else if (item.tag==='Σ KV') group(8,1) // output projection groups
+      else if (item.tag==='× 3') group(3,1) // draft blocks
+      break
+    case 'gate': if (item.tag==='384 → 6') group(6,1); break // six routed slots
     case 'sum': if (item.tag==='Σ + 1') group(7,1); break
     case 'expert': {
       // Two projected branches multiply before the down projection.
       for (const direction of [-1,1]) {
         slot(.218*span*direction,.475,.08,.32*span,.082,color)
       }
-      slot(0,.478,.078,.15,.04,color)
-      slot(0,.478,.078,.04,.15,color)
+      // A centered product dot avoids suggesting the two branches are added.
+      slot(0,.478,.078,.076,.076,color)
       break
     }
     case 'global': group(item.tag==='2 → 1'?2:1,1); break
-    case 'mix': group(4,1); break
+    case 'mix': group(4,item.tag==='37–39' ? 3 : 1); break // four streams per input
     case 'patch': case 'merge': if (item.tag==='3 × 3') group(3,3); break
     default: break
   }
@@ -115,6 +119,29 @@ function trace(a:V,b:V,dx:number, bypass=false):V[] {
   return curve(a,add(a,[x*.4,0,.025]),add(b,[-x*.4,0,.025]),b,12)
 }
 
+/** A board may open on a non-text operation. The selected word identifies
+ * a position only. Of the boards with a word chip, only E consumes its ID. */
+function source(m:Assembly, p:SceneProps, first:MachineModule, entry:V, start:V, span:number, across:boolean) {
+  const inputs: Record<string,string> = {
+    '14²':'RGB · 3×14×14',
+    '4 → 1':'L39 · 4×5120',
+    'T':'z × 129280',
+    '37–39':'L37–39 · 4×5120',
+  }
+  const title=inputs[first.tag]
+  if (title) {
+    const width=Math.min(span+.85,Math.max(3.46,span+.25))
+    // Use the board's real input as its transition anchor and mark. It never
+    // invokes a text pick or introduces an extra dependency between modules.
+    plate(m,entry,[width,across ? .92 : .81,.17],
+      {title,mono:true,large:true},0x16606f).carry=true
+    path(m,[entry,start],cyan,2.1,true)
+  } else {
+    chip(m,p,entry,across ? 1.97 : 1.51,false)
+    if (first.kind==='embed') path(m,[entry,start],gold,2.2,true)
+  }
+}
+
 export function board(p:SceneProps, aspect:number):Assembly {
   const across=aspect>=2.2, portrait=aspect<.96
   const m=across ? newModel(.14,.202,-.015) : newModel(.17,.26,-.047)
@@ -163,10 +190,8 @@ export function board(p:SceneProps, aspect:number):Assembly {
   })
   parts.forEach((part,i)=>consolePart(m,part,i,pos[i],span,current===i,linked.has(i)))
   const exit = pos.at(-1)!
-  // The front token follows the layer into the board. It stays selectable.
   const entry:V = [narrow ? -dx/2 : pos[0][0],height*.5+(across ? .63 : main ? .49 : .56),.36]
-  chip(m,p,entry,across ? 1.97 : 1.51,false)
-  path(m,[entry,pos[0]],gold,2.2,true)
+  source(m,p,parts[0],entry,pos[0],span,across)
   const title=main?'L'+p.layer+'   /   '+p.layers[p.layer].kind:parts.length+'   ×   ƒ'
   plate(m,[narrow ? dx/2 : split ? 2*dx : dx,height*.5+(across ? .64 : .52),.04],[span+.33,across ? .79 : .60,.16],{title,mono:true,large:true},0x154461)
   light(m,add(exit,[0,0,-.32]),width*.37,colour,.2)

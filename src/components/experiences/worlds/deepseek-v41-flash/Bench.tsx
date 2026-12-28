@@ -5,6 +5,7 @@ import { ContextTabs, Evidence, Range } from './Controls'
 import { lookupRows } from './evidence'
 import { ANCHOR, MAX_POSITION, MAX_TAIL, pct, pieceInfo, pretty, visible, type Setup } from './model'
 import type { Session } from './session'
+import { enterDepth } from './DepthControls'
 import { Exploration } from './Exploration'
 
 type WithUI = { ui: Session }
@@ -41,13 +42,27 @@ function Reading({ ui }: WithUI) {
   return <>
     <div className="ds-runline">
       <ContextTabs ui={ui} />
-      {first ? <button className="ds-inline ds-enter-machine" type="button" onClick={()=>ui.go('machine')}>
-          <Stack />{line('拆开 40 层','Open 40 layers')}<CaretRight />
-        </button>
+      {first ? <span className="ds-path-links">
+          <button className="ds-quiet ds-enter-machine" type="button" onClick={()=>ui.go('machine')}
+            aria-label={line('查看公开模型结构','View the published architecture')}>
+            <Stack />{line('结构图','Map')}
+          </button>
+          <button type="button" className="ds-inline ds-start-depth" onClick={()=>enterDepth(ui)}
+            aria-label={line('运行 40 层文字微型网络','Run the 40-layer text miniature')}>
+            {line('运行 40 层','Run 40 layers')}<CaretRight />
+          </button>
+        </span>
         : <button type="button" className="ds-inline" aria-pressed={s.future} onClick={() => set({ future: !s.future, pick: -1, shown: true })}>
           {s.future ? w.removeAfter : '+ ' + w.after}</button>}
     </div>
     <Pieces ui={ui} />
+    {first && !s.shown && s.pick<0 &&
+      <button type="button" className="ds-forecast" onClick={()=>ui.go('neurons',{point:11})}>
+        <Evidence type="mini">{line('微型实算 · 首选','Mini · top pick')}</Evidence>
+        <span className="ds-active-route">{line('专家 ','Experts ')}{ui.lab.step.gate.selected.map(id=>'#'+id).join(' ')} + S</span>
+        <span className="ds-winner" aria-live="polite"><b>{visible(ui.lab.choices[0].text)}</b> {pct(ui.lab.choices[0].p)}</span>
+        <CaretRight/>
+      </button>}
     {first && (s.pick >= 0 || s.shown) &&
       <button type="button" className="ds-peek" onClick={open}>
         <span><b>{visible(pick.text)}</b> · ID {pick.id}</span>
@@ -59,7 +74,7 @@ function Reading({ ui }: WithUI) {
       {!slots ? <button type="button" className="ds-quiet" onClick={() => ui.go('crop')}><ImageSquare />{line('在前面加张图', 'Add an image')}</button>
         : <button type="button" className="ds-quiet" onClick={() => alter({ image: false })}><ArrowUUpLeft />{w.onlyText}</button>}
       <button type="button" className="ds-inline ds-enter-flow" onClick={()=>ui.go('flow',{point:0})}>
-        <Graph />{line('追踪神经网络','Trace the network')}<CaretRight />
+        <Graph />{line('追踪一条连线','Trace a signal')}<CaretRight />
       </button>
     </div>}
     {!first && rows && <>
@@ -148,7 +163,7 @@ function ReadingLoad({ ui }: WithUI) {
       <span>{w.prompt} <b>{pretty(ced.prompt)}</b></span>
       <span>{w.continue} <b>{pretty(ced.decode)}</b></span>
     </div>
-    <Slider label={w.cedLabel} value={ced.prompt} min={1} max={length - 1} step={1} readout={pretty(ced.prompt)}
+    <Slider label={w.cedLabel} value={ced.prompt} min={ui.lab.minPrompt} max={length - 1} step={1} readout={pretty(ced.prompt)}
       onChange={v => set({ split:v, shown:true }, 'split', v / length)} />
     <div className="ds-measure"><span>{w.replay} <b>{ced.replay}</b></span>
       <span>{w.skipped} <b>{pretty(ced.skipped)}</b></span>
@@ -261,6 +276,6 @@ export function Bench({ ui }: WithUI) {
   const Content = content[s.at]
   return <section className="ds-bench" data-experience-overlay="true" aria-label={ui.w[s.at]}>
     <Content key={s.at} ui={ui} />
-    <button type="button" className="ds-more" onClick={ui.open}><DotsThree />{ui.w.info}</button>
+    <button type="button" className="ds-more" onClick={ui.open}><DotsThree />{ui.lab.depth?ui.copy.line('看矩阵、公式和干预图','Matrices, formulas and effects'):ui.w.info}</button>
   </section>
 }

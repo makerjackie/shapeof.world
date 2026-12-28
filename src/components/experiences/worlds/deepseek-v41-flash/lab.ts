@@ -8,6 +8,7 @@ import { networkFrame } from './mini/network'
 import { muteExpert } from './mini/intervention'
 import { panorama } from './mini/panorama'
 import { probe } from './wire'
+import { depthRecords, useDepth } from './depth'
 import { makeVision, sampleCache, slotOf, type Picture } from './picture'
 
 /** Do not count drawing another frame or moving the camera as a new model run. */
@@ -44,8 +45,9 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
     })
     return () => window.cancelIdleCallback(pending)
   }, [sample, local, expectImage, s.image])
-  const vision = useMemo(() => s.image ? makeVision(local ?? sample.read(), s.crop) : null,
-    [s.image, s.crop, local, sample])
+  const depth = useDepth(s,lang)
+  const vision = useMemo(() => s.image && !s.depth ? makeVision(local ?? sample.read(), s.crop) : null,
+    [s.image, s.crop, local, sample, s.depth])
   const slots = vision?.grid.count ?? 0
   const cell = vision ? slotOf(vision.grid, s.patch) : null
   const imageSlot = vision && cell ? [0, cell.slot, (cell.row + 1) * (vision.grid.w + 1), slots - 1][s.marker] : undefined
@@ -78,7 +80,10 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
   const expert = s.expert < 0 ? gate.selected[0] : s.expert
   const rank = gate.selected.indexOf(expert)
   const length = s.long ? 4096 : tokens.length + slots + 1
-  const boundary = Math.max(1, Math.min(s.split || length - 1, length - 1))
+  // The first prefill must cover the entire image span. Replay is a separate
+  // concern. The long ruler is an independent 4,096-position example.
+  const minPrompt = s.long ? 1 : Math.max(1,slots)
+  const boundary = Math.max(minPrompt, Math.min(s.split || length - 1, length - 1))
   const ced = cedPlan(length, boundary - 1, s.cached ? Math.floor(boundary * .75) : 0)
   const layer = layers[s.layer]
   const sparse = useMemo(() => sparsePlan(s.cursor, layer, ANCHOR), [s.cursor, layer])
@@ -110,6 +115,7 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
   const partIndex = Math.min(s.part, parts.length-1)
   const part = parts[partIndex]
   const op = stage === 'neurons' ? s.op : 'head'
+  const opening = s.at==='tokens' && !s.shown && s.pick<0
   const frames = useMemo(() => {
     const request = {
       run, lang, position, imageCount:slots, op, temperature:s.temp, seed:s.seed, manual:s.manual?s.choice:undefined,
@@ -117,6 +123,12 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
       branch:s.globalKey?'global' as const:'local' as const,
     }
     if (stage === 'flow') return { flow:panorama(request) }
+    // The landing view is the very same last part of the small forward pass.
+    // The 40-layer schematic is made visible separately on token selection.
+    if (opening) return {
+      base:networkFrame(request), flow:panorama(request),
+      entrance:{router:networkFrame({...request,op:'router'}),mix:networkFrame({...request,op:'mix'})},
+    }
     if (stage==='neurons' && (op==='expert'||op==='mix'||op==='head') && s.ablate>=-1 &&
         (s.tiny===8 || step.gate.selected.includes(s.tiny))) {
       const intervention = muteExpert(request,s.tiny,s.ablate)
@@ -124,14 +136,15 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
     }
     if (stage === 'neurons' || stage === 'tokens') return { base:networkFrame(request) }
     return {}
-  }, [run,lang,position,slots,op,step,s.ablate,s.temp,s.seed,s.manual,s.choice,s.tiny,s.channel,s.keyRow,s.globalKey,stage])
+  }, [run,lang,position,slots,op,step,s.ablate,s.temp,s.seed,s.manual,s.choice,s.tiny,s.channel,s.keyRow,s.globalKey,stage,opening])
   const { base, flow, intervention } = frames
   const point = flow?.points[s.point] ?? flow?.points[0]
   const wire = useMemo(() => base && stage==='neurons'
     ? probe(base,lang,s.node,s.edge,s.gain,s.temp,s.seed) : undefined, [base,lang,s.node,s.edge,s.gain,s.temp,s.seed,stage])
   const explore = stage==='machine' || stage==='board' || stage==='flow' || base ? {
     modules: stage==='board' ? parts : stage==='machine' ? machineModules(!!slots) : [],
-    module: stage==='board' ? partIndex : stage==='flow' ? s.point : unit,
+    module: stage==='board' ? partIndex : stage==='flow' || opening ? s.point : unit,
+    entrance:frames.entrance, depth:depth?.graph,
     flow, net:wire?.net ?? base, node:wire?.focus.node ?? -1, edge:wire?.focus.edge ?? -1,
   } : undefined
 
@@ -145,11 +158,19 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
     position: stage === 'sparse' ? s.cursor : stage === 'ced' ? boundary - 1 : position,
     hits: sparse.hits, target: ANCHOR, ngram: step.ngram, focus: s.focus, memoryGate: step.memoryGate,
     buckets: step.buckets, expert, patch: cell?.index, replay: ced.replay, cached: ced.reusedGlobal, encoderReplay: ced.encoderReplay, imageWeight, imageSlot, features: vision?.features,
+    ...(depth && {
+      hidden:depth.current.hidden,embedding:depth.current.embedding,gate:depth.layer.gate,
+      candidates:depth.current.choices,choice:depth.winner.id,expert:depth.graph.expert,
+      length:depth.current.ids.length,position:depth.current.position,
+      attention:tokens.map((_,i)=>depth.layer.attention.rows
+        .filter(r=>!r.global&&r.position===i).reduce((sum,r)=>sum+r.weight,0)),
+      ngram:[],buckets:[],memoryGate:undefined,
+    }),
   }
   return {
     lang, s, key, input, stage, step, anchor, final, run, position, attention, imageWeight,
-    choices, choice, next, drawn, gate, expert, rank, length, ced, layer, sparse, compare, scene,
-    unit, parts, part, partIndex, flow, point, wire, intervention,
+    choices, choice, next, drawn, gate, expert, rank, length, minPrompt, ced, layer, sparse, compare, scene,
+    unit, parts, part, partIndex, flow, point, wire, intervention, depth,
     vision, cell, imageSlot, slots, imageEffect, local: !!local && s.image,
   }
 }
@@ -160,6 +181,7 @@ export type Lab = ReturnType<typeof useLab>
  * separate from both the tiny forward pass and the worked 384-way gate. */
 export function records(lab: Lab): TraceRecord[] {
   const { s, key, position, input, layer, stage, vision, cell, run, choices, gate, ced, sparse } = lab
+  if(lab.depth)return depthRecords(lab.depth,s,key+'/depth40')
   const rows: TraceRecord[] = []
   const add = (source: TraceRecord['source'], operation: string, values: readonly number[], unit: string,
     scope: string, index: number | null = null, pos = position) => {

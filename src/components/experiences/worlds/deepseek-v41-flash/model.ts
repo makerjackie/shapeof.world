@@ -34,6 +34,11 @@ export type Setup = {
   split: number // count of prompt tokens, 0 = keep one position for decoding
   cursor: number
   layer: number
+  depth: 0 | 1 | 2 | 3 // architecture, all 40 layers, inside a layer, vocabulary head
+  branchRank: number // 0..5 routed, 6 shared in the narrow 40-layer experiment
+  against: number // -2 intact, -1 other sentence, 0..39 layer receiving an intervention
+  dropRank: number // captured before recomputing all downstream layers
+  outputRow: number // original order 0..5, -1 selects the highest unedited logit
   unit: number // -1 means the current backbone layer, otherwise an auxiliary module
   part: number // zero-based station within the opened module
   point: number // selected operation in the miniature overview
@@ -59,6 +64,7 @@ export type Setup = {
 export const initial: Setup = {
   at: 'tokens', shown: false, scene: 0, cut: 0, pick: -1, future: false,
   image: false, crop: 100, marker: 1, patch: -1, cached: false, long: false, split: 0, cursor: 65_535,
+  depth:0, branchRank:0, against:-2, dropRank:0, outputRow:-1,
   layer: 20, unit: -1, part: 0, point: 0, op: 'head', node: -1, edge: -1, channel: 0, tiny: -1,
   keyRow: -1, globalKey: false, ablate:-2, gain: 1, bias: 1, expert: -1, temp: 1, seed: 19, manual: false, choice: -1, tail: [], focus: false,
 }
@@ -71,7 +77,8 @@ export function stageOf(s: Setup): Stage {
 
 export function enter(s: Setup, at: Stop): Setup {
   const exploring = at === 'machine' || at === 'board' || at === 'flow' || at === 'neurons'
-  const next = { ...s, at, shown: false, focus: false, pick: exploring ? s.pick : -1, future: false, gain: 1, ablate:-2 }
+  const next:Setup = { ...s, at, shown: false, focus: false, pick: exploring ? s.pick : -1, future: false, gain: 1, ablate:-2,
+    depth:0, against:-2, branchRank:0, dropRank:0,outputRow:-1 }
   if (exploring && s.at !== 'machine' && s.at !== 'board' && s.at !== 'flow' && s.at !== 'neurons') {
     next.unit = -1
     next.part = 0
@@ -82,7 +89,7 @@ export function enter(s: Setup, at: Stop): Setup {
     next.op = 'head'
   }
   if (at === 'crop' || at === 'merge') {
-    if (!s.image) return { ...next, image: true, choice: -1, tail: [], split: 0 }
+    if (!s.image) return { ...next, image: true, choice: -1, manual:false, tail: [], split: 0 }
   }
   if (at === 'engram') next.layer = 1
   if (at === 'ced' && s.at !== 'ced') next.layer = 20
@@ -90,6 +97,7 @@ export function enter(s: Setup, at: Stop): Setup {
   if (at === 'context' || at === 'tokens') {
     next.tail = []
     next.choice = -1
+    next.manual = false
     if (at === 'tokens') next.cut = 0
   }
   return next
@@ -98,7 +106,8 @@ export function enter(s: Setup, at: Stop): Setup {
 /** Edits always invalidate the continuation, independently of the KV implementation. */
 export function edit(s: Setup, change: Partial<Setup>): Setup {
   return { ...s, cut: change.scene == null ? s.cut : 0, pick: -1, choice: -1,
-    ablate:-2, gain:1, node:-1, edge:-1, tiny:-1, keyRow:-1, manual: false, split: 0, tail: [], patch: -1, marker: 1, ...change }
+    ablate:-2, gain:1, node:-1, edge:-1, tiny:-1, keyRow:-1, manual: false,
+    against:s.depth && s.against===-1?-1:-2,branchRank:0,dropRank:0,outputRow:-1, split: 0, tail: [], patch: -1, marker: 1, ...change }
 }
 
 export function feedback(s: Setup, candidate: Candidate): Setup {
@@ -113,7 +122,7 @@ export function demonstrate(s: Setup, candidate: Candidate): Setup {
     case 'context': return edit(done, { scene: s.scene ? 0 : 1, focus: true })
     case 'crop': return edit(done, { image: true, crop: s.crop > 70 ? 58 : 100 })
     case 'merge': return { ...done, image: true, focus: true }
-    case 'machine': return { ...done, unit:-1, layer:s.layer === 14 && s.unit === -1 ? 20 : 14, part:0 }
+    case 'machine': return s.depth ? {...done,depth:s.depth===1 ? 2 : 3} : { ...done, unit:-1, layer:s.layer === 14 && s.unit === -1 ? 20 : 14, part:0 }
     case 'board': return { ...done, part:s.unit === -1 ? (s.part===7 ? 1 : 7) : 1 }
     case 'flow': return { ...done, point: s.point === 6 ? 11 : 6 }
     case 'neurons': return s.ablate!==-2 ? {...done,ablate:-2,gain:1}
@@ -123,7 +132,7 @@ export function demonstrate(s: Setup, candidate: Candidate): Setup {
     case 'sparse': return { ...done, layer: s.layer === 24 ? 25 : 24, focus: true }
     case 'moe': return { ...done, bias: s.bias ? 0 : 1, expert: -1, focus: true }
     case 'engram': return edit(done, { scene: s.scene ? 0 : 1, focus: true })
-    case 'sample': return { ...done, choice: candidate.id, manual: false, focus: true }
+    case 'sample': return { ...done, choice: candidate.id, manual: s.manual && candidate.id===s.choice, focus: true }
     case 'again': return feedback(s, candidate)
   }
 }
@@ -177,6 +186,14 @@ export function publish(s: Setup, lang: Lang, local: boolean): ShareState {
     // Keep the site's 24-key limit even after a long continuation. No image-derived
     // coordinate, key selection or what-if coefficient is written for a private input.
     if (s.unit !== -1 || s.part !== 0) data.u = s.unit + '.' + s.part
+    if (s.at==='machine' && s.depth) {
+      data.depth=s.depth
+      delete data.u
+      if(!local){
+        const detail=[s.branchRank,s.against,s.dropRank,s.outputRow,s.channel].join('.')
+        if(detail!=='0.-2.0.-1.0')data.d=detail
+      }
+    }
     if (s.at === 'flow' && !local && s.point) data.f = s.point
     if (s.at === 'neurons') {
       data.op = s.op
@@ -211,16 +228,21 @@ export function restore(params: Record<string, string>, lang: Lang): Setup {
   const op = at === 'neurons' ? readOption(params, 'op', networkOps, 'head') : 'head'
   const cursor = (at === 'neurons' ? readPattern(params, 'n', /^(-?\d{1,5}\.){6}\d{1,3}$/, '') : '').split('.').map(Number)
   const [node, edge, channel, tiny, keyRow, globalKey, gain] = cursor.length === 7 ? cursor : [-1,-1,0,-1,-1,0,100]
-  const unit = u>=0 && u<=DRAFT && !isBlock(u) ? u : -1
+  const depth = at==='machine' ? int('depth',0,0,3) as Setup['depth'] : 0
+  const [branchRank,against,dropRank,outputRow,coordinate] =
+    (depth ? readPattern(params,'d',/^[0-6]\.(-[12]|[0-9]|[1-3][0-9])\.[0-6]\.(-1|[0-5])\.([0-9]|1[01])$/,'0.-2.0.-1.0'):'0.-2.0.-1.0')
+      .split('.').map(Number)
+  const unit = !depth && u>=0 && u<=DRAFT && !isBlock(u) ? u : -1
   const ablate = (tiny>=0 && tiny<=8 && ['expert','mix','head'].includes(op))
     ? Number(readPattern(params,'ab',/^(?:-1|[0-9]|1[01])$/,'-2')) : -2
   const validHead = (node===-1 || (node>=0 && node<=12) || (node>=1000 && node<=1005)) &&
     edge>=-1 && edge<78 && gain>=0 && gain<=200
   return {
+    depth,branchRank,against,dropRank,outputRow,
     point: at === 'flow' ? int('f',0,0,12) : 0,
     unit, part: Math.min(unit===-1?8:stations(unit).length-1,part), op,
     node: node>=0 && node<6000 && node%1000<13 ? node : -1, edge: edge>=0 && edge<512 ? edge : -1,
-    channel: Math.max(0,Math.min(11,channel)), tiny: tiny>=0 && tiny<=8 ? tiny : -1,
+    channel: depth?coordinate:Math.max(0,Math.min(11,channel)), tiny: tiny>=0 && tiny<=8 ? tiny : -1,
     keyRow:keyRow>=0 && keyRow<=1200 ? keyRow : -1, globalKey:globalKey===1,
     ablate, gain:op==='head' && validHead && ablate===-2 ? gain/100 : 1,
     at, shown, scene, pick: int('pick', -1, -1, maxCut + tail.length),

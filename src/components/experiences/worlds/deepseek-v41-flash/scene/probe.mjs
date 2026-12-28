@@ -8,9 +8,12 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { inspect, panel } from './inspect.mjs'
+import { inspectDepth } from './inspect-depth.mjs'
 
 const dir = process.argv[2]
-const explore = process.argv.includes('--explore')
+const openingOnly = process.argv.includes('--opening-only')
+const depthOnly = process.argv.includes('--depth-only')
+const explore = process.argv.includes('--explore') || openingOnly
 assert(dir, 'Pass an output directory')
 await mkdir(dir, { recursive: true })
 const origin = 'http://127.0.0.1:47112'
@@ -109,7 +112,13 @@ async function test(width, height, fallback) {
   const result = { init, width, height, fallback, clicks: [], times: [] }
   probes.push(result)
   assert.equal(init.renderer, fallback ? 'canvas2d' : 'webgl2')
-  if (explore) await inspect(page, result, dir, errors)
+  if (depthOnly) {
+    await inspectDepth(page,result,dir,errors)
+    await page.close()
+    return
+  }
+  if (explore) await inspect(page, result, dir, errors, openingOnly)
+  if (openingOnly) { await page.close(); return }
   if (explore && width === 900 && !fallback) {
     await panel(page,result,dir,errors)
     await panel(page,result,dir,errors,'expanded')
@@ -266,7 +275,7 @@ try {
   const args = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
   browser = await chromium.launch({ channel: 'chrome', args }).catch(() => chromium.launch({args}))
   for (const [w, h, weak] of [[900,700,false],[390,365,false],[900,700,true]]) await test(w, h, weak)
-  if (explore) await test(375,200,false)
+  if (explore || depthOnly) await test(375,200,false)
 } catch (e) {
   errors.push(e.stack)
 } finally {

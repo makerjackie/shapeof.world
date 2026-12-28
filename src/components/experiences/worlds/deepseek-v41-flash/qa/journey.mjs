@@ -219,11 +219,17 @@ async function journey(device, lang, weak) {
     await frame('09d-silu')
     await esc()
     await next('ced')
+    const boundary = q('.ds-bench input[type=range]')
+    assert.equal(await boundary.getAttribute('min'),'197')
+    await boundary.press('Home')
+    assert.equal(await boundary.inputValue(),'197')
+    await tap('.ds-bench .wk-tabs button',1)
+    assert.equal(await boundary.getAttribute('min'),'1')
     for (const n of [127,128,129]) {
       await range(n)
       assert.deepEqual(await q('.ds-measure b').allInnerTexts(),[String(Math.min(n,128)),String(Math.max(0,n-128))])
     }
-    await tap('.ds-bench .wk-tabs button',1)
+    await range(4095)
     await tap('.ds-bench > .ds-inline')
     await frame('10-replay')
     await inspect()

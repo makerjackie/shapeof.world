@@ -11,6 +11,22 @@ const layer: Gloss = [
 /** Names are for the reader. Keep the original operation, units and values
  * visible underneath so a record can be checked against the implementation. */
 const glossary: Record<string, Gloss> = {
+  depthIds:['文字前缀','Text prefix','只列因果可见的文字 ID。','Only visible text IDs enter this pass.',8],
+  depthEntry:['入口向量','Entry vector','共享的词元查表，再做归一化。','Normalize the token vector before forking.',4],
+  depthOther:['对照句','Other context','另一句的文字 ID，仅用来比较。','Text IDs for the separate reference pass.',8],
+  depthMute:['在这一层静音','Mute at this layer','专家编号和词元位置。384 表示共享专家。','Expert ID and token position. 384 is shared.',2],
+  depthInput:['这一层的输入','Layer input','读入的十二个分量，尚未写入本层条件记忆。','Twelve values before any conditional memory update in this layer.',4],
+  depthGates:['查表写入门值','Memory gates','四路的写入强度。查表数值来自教学模型。','One write factor per stream. Synthetic table values.',4],
+  depthRows:['注意力行','Attention rows','0 表局部，1 表全局。依次列出起始位置、长度、缩放后的分数与权重。','Local (0) or global (1), start, length, scaled score, weight.',5],
+  depthSink:['零值占位','Attention sink','额外分数占据的概率质量，对应值向量为零。','The extra score takes probability mass but adds no value.',2],
+  depthAttn:['注意力写回','After attention','经过第一次四路更新，再按下一组系数读出的十二维向量。','Read the four streams with the next mix after the attention update.',4],
+  depthRoutes:['路由名单','Routed experts','六行依次为编号、原分、挑选偏置和乘数。共享专家单列。','Each row holds an ID, score, selection bias and weight. The shared branch bypasses selection.',4],
+  depthFFN:['七个专家合计','Expert sum','已加权并考虑临时关闭，尚未混入残差。','Weighted contributions after any intervention and before the residual update.',4],
+  depthOutput:['层输出','Layer output','四路更新后的读出。下一层使用这个状态。','Fold the four updated streams for the next layer.',4],
+  depthDelta:['输出改变量','Output change','逐维用当前层输出减去对照值。','Current output minus the matched reference at this layer.',4],
+  depthHidden:['末层归一化','Final normalization','归一化 L39 读出，得到词表头输入。','Normalize the L39 readout for the vocabulary head.',4],
+  depthLogits:['六个候选的读数','Six candidate scores','词元编号、十二项点积的和与归一化概率。','Token ID, sum of twelve products and probability.',3],
+  depthDraw:['按种子抽样','Seeded draw','温度、种子、抽到的编号。与手选分开记录。','Temperature, seed and drawn ID. Separate from any manual pick.',3],
   logicalParameters:['模块参数估算','Module parameter estimate',
     '模块位置和逻辑参数个数。按形状推算，不含量化元数据。','Module index and logical scalars inferred from shapes. Quantizer metadata is excluded.'],
   stationParameters:['部件参数估算','Component parameter estimate',

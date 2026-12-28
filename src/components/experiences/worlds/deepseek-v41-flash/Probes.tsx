@@ -3,6 +3,7 @@ import { Range } from './Controls'
 import { activate, locality, rmsNorm, rotation, sinkhorn, type Activation } from './evidence/operations'
 import type { OperatorId } from './evidence/operators'
 import { pretty } from './model'
+import { DRAFT } from './pathway'
 import type { Session } from './session'
 import { numeric } from './wire'
 
@@ -10,16 +11,17 @@ type UI = { ui:Session }
 const row = (v:readonly number[], precision=3) => v.map(x=>numeric(x,precision)).join('  ')
 
 function Transfer({ui,kind}:UI & {kind:Activation}) {
-  const {copy:{line},lab:{wire}} = ui
+  const {copy:{line},lab:{wire,depth,s}} = ui
   const expert = wire?.net.op==='expert' ? wire : null
-  const coord = expert?.wire?.j ?? 0
-  const liveX = expert?.net.columns.find(c=>c.id==='gate')?.values[coord]
-  const liveV = expert?.net.columns.find(c=>c.id==='up')?.values[coord]
+  const coord = depth?s.channel:expert?.wire?.j ?? 0
+  const liveX = (kind==='silu'?depth?.projection.clampedGate:depth?.projection.gate)?.[coord] ??
+    expert?.net.columns.find(c=>c.id==='gate')?.values[coord]
+  const liveV = depth?.projection.up[coord]??expert?.net.columns.find(c=>c.id==='up')?.values[coord]
   const seeded = liveX != null && (kind==='silu' || kind==='swiglu')
   const [x,setX] = useState(seeded ? liveX : -1)
   const [v,setV] = useState(seeded && liveV!=null ? liveV : 1.5)
   const sw = kind==='swiglu'
-  const extent = sw ? 14 : 5
+  const extent = Math.max(sw?14:5,Math.ceil(Math.abs(x)))
   const points = Array.from({length:181},(_,i)=>{
     const t = extent*(i/90-1)
     return [t,activate(kind,t,v)]
@@ -31,6 +33,7 @@ function Transfer({ui,kind}:UI & {kind:Activation}) {
   const y = activate(kind,x,v)
   return <section className="ds-probe" data-probe="transfer">
     <div className="ds-eval"><span>{line('拖动输入','Vary the input')}</span> <b>f({numeric(x)}) = {numeric(y,5)}</b></div>
+    {kind==='route' && <small>{line('x 是一个专家的投影分数除以门控温度。纵轴是原分，未加挑选偏置，也未按入选者归一化。','Here x is one expert’s projection divided by gate temperature. The curve shows its score before selection bias or normalization.')}</small>}
     <svg viewBox="0 0 334 155" aria-hidden="true" className="ds-graph">
       <path className="ds-grid" d={'M25 '+h(0)+' H309 M167 6 V138'}/>
       <text x="25" y="151" textAnchor="middle">−{extent}</text>
@@ -53,9 +56,15 @@ function Transfer({ui,kind}:UI & {kind:Activation}) {
   </section>
 }
 
+// At the slow end of YaRN, a fixed 6-place rate can double the angle.
+function angular(value:number) {
+  return !value?'0':value<.001 ? value.toExponential(5) : String(Number(value.toPrecision(7)))
+}
 function Phase({ui}:UI) {
   const {copy:{line},lab:{s,position}}=ui
-  const [layer,choose] = useState(s.layer)
+  const draft = ui.lab.unit===DRAFT && ui.topic==='rope'
+  const from = draft ? 0 : s.layer
+  const [layer,choose] = useState(from)
   const [pos,move] = useState(position)
   const [pair,change] = useState(10)
   const [wide,span] = useState(position>256)
@@ -71,22 +80,23 @@ function Phase({ui}:UI) {
       <circle cx={140} cy={77} r={3.3} className="ds-home-dot"/>
       <circle cx={x} cy={y} r={5} />
       <text x="167" y="33">[ 1 , 0 ]</text>
-      <text x="167" y="58">φ = {numeric(radians,3)} rad</text>
+      <text x="167" y="58">φ = {radians>=10 ? numeric(radians,3) : angular(radians)} rad</text>
       <text className="ds-xy" x="167" y="90">u = {numeric(cos,5)}</text>
       <text className="ds-xy" x="167" y="113">v = {numeric(sin,5)}</text>
       <text x="167" y="138">u² + v² = 1</text>
     </svg>
     <Range name={line('位置 p','Position p')} min={0} max={wide?1048575:256} value={pos} set={move}/>
     <Range name={line('通道对 i','Pair i')} min={0} max={31} value={pair} set={change}/>
-    <Range name={line('所在层','Layer')} min={0} max={39} value={layer} show={'L'+layer} set={choose}/>
+    <Range name={line('主干层','Backbone layer')} min={0} max={39} value={layer} show={'L'+layer} set={choose}/>
+    {draft && <small>{line('三个草稿层都使用基础频率。这里以同频的 L0 为起点。','The three draft layers use base frequencies. Start with L0, which uses the same frequencies.')}</small>}
     <div className="ds-chips">
       <button type="button" aria-pressed={wide} onClick={()=>{if(wide)move(Math.min(pos,256));span(!wide)}}>
         {wide?line('放大前 257 位','Zoom to 0–256'):line('拉到最长上下文','Use full context')}
       </button>
-      <button type="button" onClick={()=>{move(position);span(position>256);choose(s.layer)}}>{line('回到所选词','Use token position')}</button>
+      <button type="button" onClick={()=>{move(position);span(position>256);choose(from)}}>{line('回到所选词','Use token position')}</button>
     </div>
     <small>{line('从零计数。每前进一位，转过 ','Zero-based. Each position advances ')}
-      {numeric(angularFrequency,6)} rad · {layer<2?line('基础频率','Base frequencies'):'YaRN'}</small>
+      <span data-frequency>{angular(angularFrequency)}</span> rad · {layer<2?line('基础频率','Base frequencies'):'YaRN'}</small>
   </section>
 }
 
@@ -110,9 +120,9 @@ function WindowSize({ui}:UI) {
     <code>{'Local ['+data.left+', '+(n-1)+']  ·  '+data.local+' / 128\n'}
       {data.ratio ? 'Global  '+pretty(data.groups)+' → ≤ '+data.global+'\n' : 'Global  —\n'}
       {layer>=20?'Pool ≤ '+pretty(data.candidatePositions)+'\n':''}
-      {line('全机全局 KV','All global KV')} ≈ {pretty(data.globalBytes)} B</code>
-    <small>{line('每行 16 格，金色是刚写入的物理槽。全局字节数合计四个来源，按完整记录计算，包含索引，不含局部滑窗。',
-      'Sixteen cells per row. Gold marks the newest slot. Bytes count complete records in all four global banks with their indices. Local windows are separate.')}</small>
+      {line('本序列全局 KV 净载荷','Global KV per sequence')} ≈ {pretty(data.globalBytes)} B</code>
+    <small>{line('每行 16 格，金色是刚写入的物理槽。四个全局库按完整记录计算，含主 KV、索引键及缩放。选位名单、候选掩码、局部滑窗和工作区另计。',
+      'Sixteen cells per row. Gold marks the newest slot. Count complete records in four global banks including main KV, index keys and scales. Exclude selected IDs, candidate masks, local windows and workspaces.')}</small>
   </section>
 }
 
@@ -147,7 +157,7 @@ function Normalization({ui}:UI) {
     <div className="ds-eval"><span>γ = 1</span><b>RMS ≈ {numeric(rms,5)}</b></div>
     <Range name={line('第 1 维','Input 1')} min={-8} max={8} value={x} step={.1} set={set} show={numeric(x,1)}/>
     <code>{row(values)}{'\n↓ ÷ '}{numeric(rms,5)}{'\n'}{row(output,4)}</code>
-    <small>{line('只改第一个数，四个输出都会跟着变。','Change one input and watch all four outputs move.')}</small>
+    <small>{line('第一个数的绝对值会影响四个输出。只翻转符号，只有第一维跟着变。','Changing the magnitude affects all four outputs. Flipping just the sign changes only the first.')}</small>
   </section>
 }
 

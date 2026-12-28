@@ -64,7 +64,27 @@ export interface MachineModule {
   from: readonly number[]
   kind: string
 }
+/** Rendering subset of the independent 40-layer, 12-coordinate text experiment.
+ * All values are from that run. Positions count only text tokens. */
+export interface DepthGraph {
+  view: 1 | 2 | 3 // full 40-layer path / selected layer / readout
+  outputs: readonly (readonly number[])[] // L0…L39, twelve actual coordinates
+  differences?: readonly (readonly number[])[] // after minus before, one vector per layer
+  cut: number // -1 for intact or 0…39 for the muted layer
+  muted: number // -1 or 0…384 at cut
+  input: readonly number[] // selected layer
+  afterAttention: readonly number[]
+  expertInput: readonly number[]
+  branches: readonly { id:number; weight:number; contribution:readonly number[] }[] // 6 + shared 384
+  expert: number // selected ID at this layer
+  hidden: readonly number[] // final RMS readout
+  head: readonly { candidate:Candidate; terms:readonly number[] }[] // vocabulary order, no bias
+  target: number // selected vocabulary ID
+  channel: number // selected final coordinate 0…11
+}
 export interface Explore {
+  depth?: DepthGraph
+  entrance?: { router: NetworkFrame; mix: NetworkFrame }
   module: number
   modules: readonly MachineModule[]
   net?: NetworkFrame

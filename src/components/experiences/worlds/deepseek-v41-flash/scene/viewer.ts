@@ -1,6 +1,6 @@
-import type { SceneProps, Stage } from '../contract'
+import type { SceneProps } from '../contract'
 import { assemble } from './assemble'
-import { arrive, depart, unfold, type Flight } from './transit'
+import { arrive, depart, unfold, viewKey, type Flight } from './transit'
 import { gpu, type Painter } from './hardware'
 import { software } from './software'
 import { axes, clamp, dot, fit, guided, rayPick, type Assembly, type Frame, type Pose } from './space'
@@ -77,7 +77,7 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
   let time = 0
   let previous = 0
   let dirty = true
-  const views = new Map<Stage, Orbit>()
+  const views = new Map<ReturnType<typeof viewKey>, Orbit>()
   const fingers = new Map<number, Finger>()
   let drag: Finger | undefined
   let down: Finger | undefined
@@ -86,8 +86,8 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
   let moved = false
 
   function view() {
-    let v = views.get(p.stage)
-    if (!v) { v = neutral(); views.set(p.stage, v) }
+    let v = views.get(viewKey(p))
+    if (!v) { v = neutral(); views.set(viewKey(p), v) }
     return v
   }
 
@@ -177,7 +177,7 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
       cameraX = cameraY = 0
       reset = next.reset
     }
-    if (frame && model && (p.stage !== next.stage || (next.stage === 'vision' && p.imageStep !== next.imageStep))) {
+    if (frame && model && (viewKey(p) !== viewKey(next) || (next.stage === 'vision' && p.imageStep !== next.imageStep))) {
       const tap = pickOrigin && pickOrigin.expires >= performance.now() ? pickOrigin.point : undefined
       flight = depart(frame, model, p, next, tap)
       pickOrigin = undefined
@@ -326,7 +326,7 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
       case '+':
       case '=': adjust(0, 0, 1.13); break
       case '-': adjust(0, 0, 1 / 1.13); break
-      case 'home': views.delete(p.stage); invalidate(); break
+      case 'home': views.delete(viewKey(p)); invalidate(); break
       default: return
     }
     e.preventDefault()

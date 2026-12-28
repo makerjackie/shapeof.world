@@ -90,10 +90,10 @@ export function MachineFacts({ui}:UI) {
     </div>
     <div className="ds-eval"><span>{line('每个词元激活的参数','Active per token')}</span></div>
     <div className="ds-compare-load">
-      <div className="ds-proportion"><span>{line('读提示','Prefill')}</span><span><i style={{width:100*reported.prefill/reported.decode+'%'}}/></span><b>{line('约 80 亿','~8B')}</b></div>
+      <div className="ds-proportion"><span>{line('长提示 · CED','Long prefill')}</span><span><i style={{width:100*reported.prefill/reported.decode+'%'}}/></span><b>{line('约 80 亿','~8B')}</b></div>
       <div className="ds-proportion"><span>{line('续写','Decode')}</span><span><i style={{width:'100%'}}/></span><b>{line('约 160 亿','~16B')}</b></div>
     </div>
-    <p>{line('同一套参数会被反复使用。每个位置只走一部分分支，这组报告数字不能直接换算成速度或显存。','The same parameters are reused. Each token takes only some branches. These reported counts do not measure speed or memory.')}</p>
+    <p>{line('长提示下，多数位置可省去解码器的完整计算。短提示不超过 128 位时要全部重放。报告的激活量不能直接换算成速度或显存。','Most of a long prompt can bypass full decoder computation. Prompts of up to 128 positions replay in full. These reported counts do not measure speed or memory.')}</p>
     <button type="button" className="ds-match ds-open-unit" onClick={()=>go('board',{shown:true})}>
       {line('拆开 ','Open ')}{here} <ArrowRight />
     </button>

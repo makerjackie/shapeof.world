@@ -70,7 +70,7 @@ export const outputOps = {
     input: '3 × 5120, 1 ID',
     output: '5 × 129280 logits',
     formula: 'm = RMSNorm(W · concat(h₃₇,h₃₈,h₃₉))\nX = E([id, repeat(128799, 4)])\nx = DSpark(X, m)\nbaseᵢ = W_head · RMSNorm(xᵢ)\nℓᵢ = baseᵢ + Wₘ Eₘ[idᵢ]\nidᵢ₊₁ = sample(ℓᵢ)',
-    detail: ['h 是 L37–L39 各自入口四路的均值。预填充只建缓存。续写用一个已知 ID 和四个噪声位。三层各看至多 128 条主记录和五个草稿位，路由 128 选 3 加 1 共享。复用主词表，Markov 分支宽 256。', 'Each h averages four incoming streams. Prefill only seeds caches. One ID and four noise slots start drafting. Each stage sees up to 128 main and five draft slots, with 3 of 128 experts plus one shared. Markov width is 256. Main token tables are shared.'],
+    detail: ['h 是 L37–L39 各自入口四路的均值。预填充只建缓存。续写用一个已知 ID 和四个噪声位。三层各看至多 128 条主记录和五个草稿位，路由 128 选 3 加 1 共享。复用主词表，Markov 分支宽 256。参考前向返回 1 个已知 ID 和 5 个草稿 ID、五组词表分数和 5 个置信分数。', 'Each h averages four incoming streams. Prefill only seeds caches. One ID and four noise slots start drafting. Each stage sees up to 128 main and five draft slots, with 3 of 128 experts plus one shared. Markov width is 256. Main token tables are shared. The reference pass returns one known and five draft IDs, five vocabulary score vectors and five confidence scores.'],
     source: 'inference/model.py:1022–1089, 1103–1159, 1211–1216, 1267–1285',
   },
   verify: {

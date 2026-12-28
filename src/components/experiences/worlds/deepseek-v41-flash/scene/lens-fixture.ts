@@ -35,3 +35,15 @@ export function maskFixture(coordinate: number, shared = false, channel = 2) {
   const cut = muteExpert({ run, op:'expert', position, imageCount:0, lang:'zh', channel },expert,coordinate)
   return { props:{...props,grid:null},cut }
 }
+
+export function entranceFixture(lang: Lang = 'zh', sentence: 0 | 1 = 0): SceneProps {
+  const p = fixture('tokens',lang,sentence)
+  const ids = p.tokens.map(t=>t.id)
+  const run = createMini().run({ ids,lang,key:'entrance fixture' })
+  const req = { run,lang,position:ids.length-1,imageCount:0 }
+  const router = networkFrame({...req,op:'router'})
+  const mix = networkFrame({...req,op:'mix'})
+  const net = networkFrame({...req,op:'head'})
+  const flow = panorama({...req,op:'head'})
+  return { ...p,grid:null,explore:{ net,flow,entrance:{router,mix},node:-1,edge:-1,module:0,modules:[] } }
+}

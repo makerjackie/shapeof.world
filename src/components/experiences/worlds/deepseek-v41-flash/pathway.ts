@@ -62,7 +62,7 @@ function block(l: Layer): Station[] {
   const first = l.engram
     ? station('Engram',[],'memory',['先查相邻的词','Look up neighbours'],
       ['相邻片段给出 24 个行号。读到的值由门控写回四路，再合成注意力的输入。','Nearby tokens select 24 rows. A gate writes into four streams before attention.'],
-      '24 × 256 → 4 × 5120 → 5120',['engramHash','engram','sigmoid','mhc','rms','sinkhorn'],p.engramTable+p.engramProjection+half,'memory')
+      '24 × 256 → 4K + V → 4 × 5120 → 5120',['engramHash','engram','sigmoid','mhc','rms','sinkhorn'],p.engramTable+p.engramProjection+half,'memory')
     : station('mHC ↓',[],'mix',['四路合成一路','Fold four streams into one'],
       ['沿用上一步给的四个系数，合成一条向量。归一化后，它要同时生成查询和局部记忆。','Use the previous four coefficients to combine the streams. Normalize once before projecting the query and local memory.'],
       '4 × 5120 → 5120',['mhc','rms','sigmoid','sinkhorn'],half)
@@ -106,8 +106,8 @@ function block(l: Layer): Station[] {
       ['同一输入分两路。一路经过 SiLU 当门，另一路提供数值。逐项相乘，再带着路由权重投回原宽度。','One projection passes through SiLU to gate another. Multiply coordinate by coordinate, apply the routing weight and project back.'],
       '5120 → 2 × 2304 → 5120',['expert','swiglu','silu','sigmoid','weightPrecision'],p.routed,'expert'),
     station('Σ + 1',[5,7],'sum',['六个结果再加一个','Add a shared expert'],
-      ['共享专家每次都算。把它与六路加权结果相加，再写回四路，送往下一步。','One shared expert always runs. Add its output to the six weighted results and write back to the four streams.'],
-      '7 × 5120 → 4 × 5120',['sum','expert','mhc','sinkhorn'],p.shared,'mix'),
+      ['共享专家每次都算。把它与六路加权结果相加，沿用已算好的混合矩阵写回四路。','Add the always-on shared expert to the six weighted results. Reuse the computed mixing matrix when updating the streams.'],
+      '7 × 5120 → 4 × 5120',['sum','expert','swiglu','silu','sigmoid','mhc'],p.shared,'mix'),
   ]
 }
 
@@ -130,14 +130,14 @@ function side(unit: number): Station[] {
         ['一块有 14 × 14 个像素，每个像素有三个颜色通道。先把它们合成一个向量。','Each patch has 14 × 14 pixels in three channels. A projection turns these into one vector.'],
         '588 → 1024',['patch'],v.patch),
       station('2D RoPE',[0],'rope',['行和列分别转动','Encode row and column'],
-        ['在每个视觉块中，查询与键都带上二维位置。行和列各分到一半旋转对。','In each vision block the query and key encode both axes. Half the rotation pairs represent rows, half columns.'],
+        ['在每个视觉块中，先投影出 Q、K、V，只给 Q 和 K 加入行列位置。投影权重计在下一步。','Project Q, K and V, then rotate only Q and K for rows and columns. The next step counts the projection weights.'],
         '16 × 64 → 16 × 64',['visionRope','vit'],0),
       station('16 H',[0,1],'attn',['图块能双向看','Attend across the picture'],
         ['每个图块可看其他图块。16 个头并行汇总，再写回残差。计数合并了 32 层的注意力。','Patches can look in both directions. Sixteen heads write to a residual stream. Counts cover attention across 32 blocks.'],
         '1024 → 16 × 64 → 1024',['vit','visionRope','softmax'],v.blockAttention*32),
       station('SiLU',[2],'expert',['视觉块也有门','Gate the visual features'],
         ['每一层还用两路投影做门控，再加回输入。注意力和前馈这一对操作要重复 32 次。','Each layer gates two projections and adds the result back. The attention and MLP pair repeats 32 times.'],
-        '1024 → 2 × 2816 → 1024',['visionMlp','silu','rms'],(v.blockMlp+v.blockNorm)*32+v.finalNorm),
+        '1024 → 2 × 2816 → 1024',['visionMlp','silu','sigmoid','rms'],(v.blockMlp+v.blockNorm)*32+v.finalNorm),
       station('3 × 3',[3],'merge',['九块合到一个位置','Group nine patches'],
         ['把相邻 3 × 3 个向量拼起来，不足的边缘补零。再投影到文字主干的宽度。','Concatenate 3 × 3 neighbours, padding incomplete groups with zeros. Project to the language width.'],
         '9 × 1024 → 5120',['align'],v.projectorIn),
@@ -184,13 +184,13 @@ function side(unit: number): Station[] {
     default: return [
       station('37–39',[],'mix',['取三个入口的状态','Tap three layer inputs'],
         ['取 L37、L38、L39 进入注意力块之前的状态。四路先平均，再拼接投影。','Tap the inputs of L37, L38 and L39. Average the four streams, concatenate, then project.'],
-        '3 × 5120 → 5120',['draft','mhc'],d.input+d.inputNorm),
+        '3 × 5120 → 5120',['draft','rms','embed','fork'],d.input+d.inputNorm),
       station('× 3',[0],'attn',['另走三层草稿分支','Run three draft blocks'],
         ['带上已知的首个 ID 和四个噪声位，另走三个块。每块在 128 个专家里选 3 个，另有共享专家。','One known ID and four noise slots enter three draft blocks. Each picks three of 128 routed experts plus a shared one.'],
-        '128 → 3 + 1',['draft','route'],d.blocks+d.finalNorm),
+        '128 → 3 + 1',['draft','route','softplus','expert','swiglu','silu','sigmoid','mhc','sinkhorn','query','kv','rope','rms','out','sink','softmax'],d.blocks+d.finalNorm),
       station('Rank 256',[1],'head',['加上相邻词的修正','Apply the Markov correction'],
         ['低秩分支用相邻编号修正草稿分数。主干的嵌入表和词头在这里共享。','A low-rank branch adjusts draft scores using adjacent IDs. The main embedding and output tables are shared.'],
-        'ID → 256 → 129280',['draft'],d.markovEmbedding+d.markovHead),
+        'ID → 256 → 129280',['draft','head','sample'],d.markovEmbedding+d.markovHead),
       station('c',[1,2],'gate',['估计草稿的置信度','Estimate draft confidence'],
         ['隐藏状态与低秩向量一起给出可信程度，仍要交由主干核验。','The hidden state and Markov vector estimate confidence. The main model still verifies the draft.'],
         '5120 + 256 → 1',['draft','verify'],d.confidence),

@@ -103,6 +103,9 @@ export function useSession(lang: Lang) {
   })
 
   const change = (next: Setup, cue: Cue = 'pick', value = .5, key = '', chapter = false) => {
+    // A manual choice belongs to one specific query position.
+    if (next.at==='neurons' && next.pick!==s.pick && next.choice>=0)
+      next = {...next,manual:false,choice:-1}
     if (key !== 'walk') {
       run(false)
       paused.current = null
@@ -134,7 +137,7 @@ export function useSession(lang: Lang) {
     setStatus('idle')
     const next = { ...enter(s, to), ...fields }
     if (to === 'again' && s.choice < 0) next.choice = lab.drawn.id
-    change(next, to === 'tokens' ? 'back' : 'gather', .55, '', chapters[s.at] !== chapters[to] ||
+    change(next, to === 'tokens' ? 'back' : 'gather', .55, '', chapters[s.at] !== chapters[to] || s.depth!==next.depth ||
       (s.at!==to && (to==='board' || to==='neurons' || to==='flow' || to==='machine')))
   }
   const show = () => {
@@ -206,6 +209,27 @@ export function useSession(lang: Lang) {
   },[move])
   useWalk(s,running,advance)
   const onPick: SceneProps['onPick'] = (what, index) => {
+    if(lab.depth) {
+      const d=lab.depth
+      if(what==='layer' && index>=0 && index<40)
+        set({layer:index,depth:index===s.layer?2:1,shown:true})
+      if(what==='expert'){
+        const rank=d.graph.branches.findIndex(b=>b.id===index)
+        if(rank>=0) {
+          if(s.depth===2 && s.branchRank===rank)open()
+          else set({branchRank:rank,depth:2,shown:true})
+        }
+      }
+      if(what==='node' && index>=0 && index<12)set({channel:index,depth:3,shown:true})
+      if(what==='edge' && index>=0 && index<72)set({channel:index%12,outputRow:Math.floor(index/12),depth:3,shown:true})
+      if(what==='candidate'){
+        const row=d.head.findIndex(c=>c.candidate.id===index)
+        if(row>=0)set({depth:3,outputRow:row,shown:true})
+      }
+      if(what==='token' && index>=0 && index<lab.input.ids.length)
+        set({pick:index,choice:-1,manual:false,against:-2,outputRow:-1,depth:details?s.depth:1,shown:true})
+      return
+    }
     if (what==='module') {
       if (s.at==='machine') {
         if (machineIndex(s)===index) go('board')
@@ -215,7 +239,7 @@ export function useSession(lang: Lang) {
         if (index===lab.partIndex) explain(lab.part.ops[0])
         else set({part:index,shown:true})
       }
-      if (s.at==='flow') {
+      if (s.at==='flow' || lab.scene.explore?.entrance) {
         const point=lab.flow?.points[index]
         if (point) go('neurons',{...operatorAt(point.op), point:index, tiny:point.expert??-1})
       }
@@ -223,7 +247,7 @@ export function useSession(lang: Lang) {
     }
     if (what==='node' || what==='edge') {
       const selection = { node:what==='node'?index:-1, edge:what==='edge'?index:-1, gain:1 }
-      if (s.at!=='neurons') go('neurons',{...operatorAt('head'), ...selection})
+      if (s.at!=='neurons') go('neurons',{...operatorAt('head'), point:11, ...selection})
       else set({...selection,shown:true})
       return
     }
@@ -233,7 +257,7 @@ export function useSession(lang: Lang) {
       if (s.at === 'context' && n > lab.input.end) { set({ future: false, pick: -1 }); return }
       if (s.at === 'again' && s.shown) { set({ pick: n, focus: true }); return }
       if (s.at !== 'tokens' && s.at !== 'context') {
-        change({ ...s, at: 'context', pick: n, shown: false, focus: true, choice: -1, tail: [] }, 'pick', .5, '', true)
+        change({ ...enter(s,'context'), pick: n, focus: true }, 'pick', .5, '', true)
         return
       }
       set({ pick: n, shown: s.shown || (s.at === 'tokens' && n === lab.input.end), focus: true }, '', (n + 1) / lab.input.tokens.length)
@@ -253,7 +277,7 @@ export function useSession(lang: Lang) {
       set({ marker, patch: marker === 2 ? row * lab.vision.grid.w + lab.cell.col : s.patch, shown: true })
     }
     if (what === 'position') {
-      if (s.at === 'ced') set({ split: Math.max(1, Math.min(lab.length - 1, index + 1)), shown: true })
+      if (s.at === 'ced') set({ split: Math.max(lab.minPrompt, Math.min(lab.length - 1, index + 1)), shown: true })
       else set({ cursor: index, shown: true })
     }
     if (what === 'candidate') {

@@ -190,6 +190,7 @@
 .ds-dialog .wk-card-head { position:sticky; top:0; z-index:1; background:#0b1b2a; padding:13px 0 6px; }
 .ds-dialog .wk-card-head .wk-round { background:#edefff13; }
 .ds-dialog .wk-card-body {
+  isolation:isolate;
   color:#c8dbe7; font-size:14px; line-height:1.68; gap:12px;
   grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere;
 }

@@ -19,7 +19,11 @@ describe('the machine, its 40 blocks and the independent side paths', () => {
       expect(parts[1].ops.includes('yarn')).toBe(l.id>=2)
       expect(parts[6].ops).toContain('route')
       expect(parts[7].ops).toContain('silu')
+      expect(parts[8].ops).toContain('silu')
     }
+    expect(stations(VISION)[3].ops).toContain('silu')
+    expect(stations(DRAFT)[1].ops).toContain('silu')
+    expect(stations(DRAFT)[1].ops).not.toContain('yarn')
     expect(machineWeight(DRAW)).toBe(0)
     expect(machineWeight(DRAFT)).toBe(modelParams.draft)
     expect(machineWeight(VISION)+machineWeight(MERGE)).toBe(modelParams.vision)
@@ -48,6 +52,7 @@ describe('the machine, its 40 blocks and the independent side paths', () => {
       stations(i).forEach((p,j)=>{
         expect(p.from.every(k=>k>=0 && k<j)).toBe(true)
         expect(p.ops.length).toBeGreaterThan(0)
+        expect(new Set(p.ops).size).toBe(p.ops.length)
         for (const key of p.ops) {
           expect(operators[key].source.length).toBeGreaterThan(0)
           used.add(key)

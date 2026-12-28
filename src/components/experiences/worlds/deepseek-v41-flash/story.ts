@@ -45,8 +45,8 @@ export function story(l: Lab, w: Words) {
       case 'machine': case 'board': case 'flow': case 'neurons': return w[s.at]
       case 'tokens': {
         if (!done && s.pick < 0) return s.scene
-          ? line('点中句尾的「苹果」，再把手机换成果篮。', 'Pick “bank” at the end. Then switch to the river.')
-          : line('点中句尾的「苹果」，再把果篮换成手机。', 'Pick “bank” at the end. Then switch to banking.')
+          ? line('点「苹果」，再切到果篮。也可以点开一条连线，算算它的贡献。', 'Pick “bank”, then switch to the river. Or tap a wire to test its effect.')
+          : line('点「苹果」，再切到手机。也可以点开一条连线，算算它的贡献。', 'Pick “bank”, then switch to banking. Or tap a wire to test its effect.')
         if (input.selected !== input.end) return line('点回「苹果」，比较它在两个句尾的编号。', 'Return to “bank” to compare the two endings.')
         return line('两个句尾都是 ' + id + ' 号。切到「' + (s.scene ? w.fruit : w.phone) + '」，看看前文让它接出什么。',
           'Both endings use ID ' + id + ', including the space. Switch to ' + (s.scene ? w.fruit : w.phone) + ' and compare what comes next.')
@@ -165,8 +165,8 @@ export function narration(l: Lab, w: Words) {
   if (s.at === 'tokens') return s.shown
     ? line('这两个句尾都把「' + label + '」编成 ' + word.id + '。编号本身还没有上下文。',
       'Both endings give “' + label + '” the ID ' + word.id + '. The ID alone carries no context.')
-    : line('从「' + sentence + '」开始。句尾的金色片段将穿过 20 层编码器和 20 层解码器。',
-      'Start with “' + sentence + '”. The gold token will pass through 20 encoder and 20 decoder layers.')
+    : line('从「' + sentence + '」开始。图里是微型网络，六个候选中「'+visible(l.choices[0].text)+'」得分最高。',
+      'Start with “' + sentence + '”. The miniature network ranks “'+visible(l.choices[0].text)+'” first out of six candidates.')
   if (s.at === 'context' && compare) {
     if (s.future) return line('只在右边加句号，较早位置的向量差为 ' + compare.suffix.toFixed(3) + '。', 'A full stop on the right changes the earlier vector by ' + compare.suffix.toFixed(3) + '.')
     return (s.scene ? w.phone : w.fruit) + '   ·   ' + sentence + ' → ' + visible(compare.now[0].text) + '  ' + pct(compare.now[0].p) +

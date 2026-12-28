@@ -22,7 +22,7 @@
 | 输入表、输出头与末端归一化 | 1,323,832,320 | 两个独立的 129,280 × 5,120 矩阵，再加 5,120 |
 | **语言部分小计** | **551,566,180,464** | 上三行之和 |
 | Engram 两张表 | 196,613,849,600 | (384,006,168 + 384,016,682) × 256 |
-| Engram 投影和门控配套 | 314,654,720 | 两层各有 6,144 × 25,600 的投影和两组 4 × 5,120 增益 |
+| Engram 投影和门控配套 | 314,654,720 | 两层各有 6,144 → 25,600 的投影（权重形状 25,600 × 6,144）和两组 4 × 5,120 增益 |
 | 视觉部分 | 485,268,480 | ViT 411,842,560，投影器 73,410,560，三个分隔向量 15,360 |
 | DSpark 附加部分 | 14,225,362,530 | 3 个预测块、入口投影、归一化、独立的 Markov 两表和置信度头。共用主干的输入表与输出头 |
 | **上述部件去重合计** | **763,205,315,794** | 语言小计加两项记忆、视觉与附加草稿模块 |
@@ -118,7 +118,7 @@
 - **缓存精度**　报告 §2.4.4 的主 KV 采用 FP4，每 16 个通道配一个 8 位缩放值。滑窗 KV 保留 FP8。[模型卡](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/README.md) 的 890 字节/token 为此配置下的全局 KV 平均口径。按主 KV 和索引键的格式推算，`(512/2 + 512/16 + 128/2 + 128/32) × (3/2 + 1) = 890`。该数不含局部滑窗、权重和运行工作区。若只数已完成的全局记录，N 个位置对应 `3 × floor(N / 2) + N` 项，每项 356 字节。奇数长度末尾有三个双位置组尚未凑齐，满 1,048,576 位时合计 933,232,640 字节，即 890 MiB。
 - **MoE**　[`Gate.forward`](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/model.py#L811) 对门控投影经温度处理后计算 `s = sqrt(softplus(x))`。按 `s + b` 选出 384 个路由专家中的 6 个，图像与文字有各自的挑选偏置。入选项的权重为 `1.5 × sᵢ / (Σ选中 s + 10⁻²⁰)`。另有 1 个共享专家。界面的 384 格[演算](mini/gate.ts) 使用教学投影和示例偏置，独立于小模型实际的 8 选 2，调节这个示例的挑选偏置不反写小模型，专家序号没有学科含义。
 - **Engram**　[查表地址](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/engram.py#L129) 用压缩后的文字 ID 构成 2、3、4 元序列，每阶 8 个哈希头，图片段阻断回溯。[门控](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/model.py#L350) 在 1 和 14 层根据上下文控制写入。这里读的是模型内条件记忆，区别于专家路由、缓存复用与联网搜索。
-- **Single-Pass mHC 与 DSpark**　报告 §2.4.1、§2.4.3 中，4 条残差流沿用前一块产生的输入混合系数。DSpark 另有 3 个预测层，每层路由 128 选 3，取 37、38、39 层的注意力输入，拟出 5 个草稿位。置信度用于估计待验证前缀长度，仍需目标模型验证。[参考实现说明](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/README.md) 区分 DSpark 前向和[普通自回归生成](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/generate.py)。参考草稿路径初次只填充窗口，后续由一个已知 ID 和四个噪声位置并行算出五组基础 logits，再用 Markov 分支逐项修正。置信度头读取末端归一化前的向量，输出 5 个线性分数。作品不模拟在线调度。
+- **Single-Pass mHC 与 DSpark**　报告 §2.4.1、§2.4.3 中，4 条残差流沿用前一子层产生的输入混合系数。DSpark 另有 3 个预测层，每层路由 128 选 3，取 37、38、39 层的注意力输入，拟出 5 个草稿位。置信度用于估计待验证前缀长度，仍需目标模型验证。[参考实现说明](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/README.md) 区分 DSpark 前向和[普通自回归生成](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/generate.py)。参考草稿路径初次只填充窗口，后续由一个已知 ID 和四个噪声位置并行算出五组基础 logits，再用 Markov 分支逐项修正。置信度头读取末端归一化前的向量，输出 5 个线性分数。作品不模拟在线调度。
 
 ### 可复算的 Engram 行号
 

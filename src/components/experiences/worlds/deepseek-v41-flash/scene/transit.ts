@@ -12,6 +12,14 @@ export interface Flight {
 }
 const duration = .58
 
+/** A cutaway, an activation panorama and a single layer have distinct saved
+ * orbits even when they belong to the same narrative step. */
+export function viewKey(p: SceneProps) {
+  if (p.stage==='machine' && p.explore?.depth) return 'depth'+p.explore.depth.view
+  return p.stage==='tokens' && p.explore?.entrance && p.explore.net && p.explore.flow
+    ? 'neuralOpening' : p.stage
+}
+
 function expands(parent: Stage, child: Stage) {
   if (parent === 'tokens') return child === 'machine' || child === 'board' || child === 'neurons'
   if (parent === 'machine') return child === 'board'
@@ -30,7 +38,7 @@ function anchor(model: Assembly) {
 }
 export function depart(frame: Frame, model: Assembly, old: SceneProps, next: SceneProps, tap?: [number,number]): Flight | undefined {
   if (next.reduced || old.reset !== next.reset) return
-  if (old.stage === next.stage && (old.stage !== 'vision' || old.imageStep === next.imageStep)) return
+  if (viewKey(old) === viewKey(next) && (old.stage !== 'vision' || old.imageStep === next.imageStep)) return
   // If a candidate has just been appended, its own bar becomes the new input.
   const chosen = next.tokens[next.selected]?.id
   const appended = old.stage === 'sample' && next.stage === 'tokens' && next.tokens.length > old.tokens.length
@@ -42,7 +50,16 @@ export function depart(frame: Frame, model: Assembly, old: SceneProps, next: Sce
     x: clamp(x / frame.width, 0, 1), y: clamp(y / frame.height, 0, 1),
     size: b.size[0] * frame.scale, elapsed: 0,
   }
-  if (expands(old.stage,next.stage)) {
+  if (old.stage==='machine' && next.stage==='machine') {
+    const source=old.explore?.depth?.view ?? 0, destination=next.explore?.depth?.view ?? 0
+    if (destination>source) {
+      const [u,v]=project(frame,model.lookAt ?? part.at)
+      flight.opening=tap ?? [u/frame.width,v/frame.height]
+    } else flight.returning={parent:'machine',child:'machine',layer:old.layer}
+  } else if (old.stage==='tokens' && next.stage==='tokens') {
+    if (viewKey(old)==='neuralOpening') flight.opening=[flight.x,flight.y]
+    else flight.returning={parent:'tokens',child:'tokens',layer:old.layer}
+  } else if (expands(old.stage,next.stage)) {
     const at = entrance(model,old.stage,next.stage,next.layer)
     const [u,v] = project(frame,at ?? b.at)
     flight.opening = tap ?? [u / frame.width,v / frame.height]

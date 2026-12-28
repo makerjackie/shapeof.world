@@ -1,4 +1,5 @@
 import type { Lab } from './lab'
+import { depthStory } from './depthStory'
 import type { Words } from './copy'
 import type { Lang } from './contract'
 import type { Pair } from './evidence/operators'
@@ -10,7 +11,7 @@ export function unitName(unit:number, lang:Lang) {
   const parts:Record<number,Pair>={
     [ENTRY]:['文字入口','Text input'], [VISION]:['视觉编码器','Vision encoder'],
     [MERGE]:['合流与分路','Merge and fork'],[HEAD]:['词表读出','Output head'],
-    [DRAW]:['取下一个词','Sample an ID'], [DRAFT]:['草稿旁路','Draft branch'],
+    [DRAW]:['取下一个词','Sample an ID'], [DRAFT]:['DSpark 草稿','DSpark draft'],
   }
   return isBlock(unit) ? 'L'+(unit-3) : tr(lang,parts[unit])
 }
@@ -68,7 +69,7 @@ export function flowNote(l:Lab) {
       case 9: return line('S 不参与排名，每个位置都会走过。它与两个入选者的结果各自成一路。','S runs at every position without ranking. It joins the two routed branches.')
       case 10: return line('加上三个专家的贡献与残差。归一化之后，这 12 个数就是 H。','Sum three expert contributions with the residual. Normalize to get the twelve coordinates of H.')
       case 11: return line('只给六个候选打分。「'+top+'」此刻排第一，概率 '+pct(choices[0].p)+'。可以进去试试剪掉一条线。','Of six candidates, “'+top+'” leads at '+pct(choices[0].p)+'. Open this stage to disconnect a wire.')
-      default: return (s.manual?line('手动选中','You picked '):line('按种子抽到','Seeded draw chose ')) +
+      default: return (s.manual?line('手动选中','You picked '):s.temp===0?line('温度为零，取最高分','Top score at T = 0 is '):line('按种子抽到','Seeded draw chose ')) +
         line('「'+chosen+'」，编号 '+next.id+'。接回去，它就是下一轮的输入。','“'+chosen+'”, ID '+next.id+'. It can now be fed back in.')
     }
   }
@@ -82,6 +83,7 @@ export function inside(l:Lab,w:Words) {
   const answer=(title:string,text:string,short:string,reading:string,narrow:string,cinema=text) =>
     ({title,text,short,caption:[s.at==='board'||s.at==='machine'?w.architecture:w.mini,reading],
       summary:title+' · '+reading,narrow,cinema})
+  if(l.depth) return depthStory(l,l.depth,w)
   if (s.at==='machine') {
     const group=layer.id<20?w.encode:w.decode
     const title=isBlock(unit) ? line('L'+layer.id+' · '+(layer.id<20?'编码器':'解码器')+'第 '+(layer.id%20+1)+' 层',

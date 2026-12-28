@@ -1,7 +1,7 @@
 /** Additional deterministic comparisons for the local probe. */
 import { join } from 'node:path'
 
-export async function inspect(page, result, dir, errors) {
+export async function inspect(page, result, dir, errors, openingOnly = false) {
   const { width, height, fallback } = result
   const prefix = fallback ? 'soft-' : width + '-'
   await page.evaluate(async () => {
@@ -11,6 +11,7 @@ export async function inspect(page, result, dir, errors) {
     const fixtures = await import(folder + 'scene/lens-fixture.ts')
     q.sample = fixtures.lensFixture
     q.mask = fixtures.maskFixture
+    q.entrance = fixtures.entranceFixture
     q.resolveFocus = (await import(folder + 'scene/select.ts')).resolveFocus
     q.ops = (await import(folder + 'mini/network-types.ts')).networkOps
     q.ray = (await import(folder + 'scene/space.ts')).rayPick
@@ -24,6 +25,8 @@ export async function inspect(page, result, dir, errors) {
       q.frame = q.fit(frame, innerWidth, innerHeight)
     }
   })
+  await compareOpenings(page,result,dir,errors,openingOnly)
+  if (openingOnly) return
   const check = await page.evaluate(async () => {
     const q = window.probe
     const issues = []
@@ -239,4 +242,75 @@ export async function panel(page, result, dir, errors, mode = 'sidePane') {
   result[mode]=sizes
   await page.setViewportSize({width:result.width,height:result.height})
   await page.evaluate(() => window.probe.settle())
+}
+
+/** Render the same phrase as a live miniature computation and as the
+ * separate architecture cutaway. Never pass the miniature graph as a layer. */
+async function compareOpenings(page,result,dir,errors,quick) {
+  const {width,height,fallback} = result
+  const screens = [[width,height]]
+  if (fallback) screens.push([390,575])
+  else if (width===900) screens.push([606,214],[606,360])
+  else if (width===390) screens.push([390,575],[320,126])
+  result.opening=[]
+  for (const [w,h] of screens) {
+    await page.setViewportSize({width:w,height:h})
+    await page.evaluate(() => window.probe.settle())
+    const size = (fallback ? 'soft-' : '')+w+'x'+h
+    for (const lang of ['zh','en']) {
+      const view = await page.evaluate(async lang => {
+        const q = window.probe
+        await q.open('tokens','head',lang,0,q.entrance(lang))
+        const targets = [], missing = []
+        const labels = q.model.blocks.filter(b=>b.mark && b.pick)
+        for (const b of labels) {
+          const [x,y,z] = b.at
+          const [u,v] = q.project(q.frame,[x,y,z+b.size[2]*.5])
+          const hit = q.ray(q.frame,q.model.blocks,u,v,q.model.paths,true)
+          if (hit?.[0] !== b.pick[0] || hit[1] !== b.pick[1]) missing.push({title:b.mark.title,expected:b.pick,hit})
+          if (b.pick[0]!=='node' || b.hot) targets.push({point:[u,v],expected:b.pick})
+        }
+        return {lang,targets,missing,labels:labels.length,balls:q.model.blocks.filter(b=>b.surface==='orb').length,
+          wires:q.model.paths.filter(p=>p.pick?.[0]==='edge').length}
+      },lang)
+      result.opening.push({w,h,...view})
+      await page.screenshot({path:join(dir,size+'-network-'+lang+'.png')})
+      if (view.missing.length || view.wires!==78) errors.push({w,h,fallback,lang,opening:view.missing,wires:view.wires})
+      if (lang==='zh' && width===w && height===h) {
+        for (const t of view.targets) {
+          await page.evaluate(()=>{window.probe.hit=null})
+          if (width<500) await page.touchscreen.tap(...t.point)
+          else await page.mouse.click(...t.point)
+          const got=await page.evaluate(()=>window.probe.hit)
+          result.clicks.push({stage:'entrance',expected:t.expected,got})
+          if (got?.[0]!==t.expected[0] || got[1]!==t.expected[1]) errors.push({w,h,fallback,opening:true,t,got})
+        }
+      }
+    }
+    await page.evaluate(()=>window.probe.open('tokens','head','zh'))
+    await page.screenshot({path:join(dir,size+'-cutaway-zh.png')})
+  }
+  await page.setViewportSize({width,height})
+  await page.evaluate(()=>window.probe.settle())
+  if (!quick) return
+  const motion=await page.evaluate(async()=>{
+    const q=window.probe
+    q.set('tokens',{...q.entrance('zh'),reduced:false,reset:4})
+    await q.settle()
+    q.counters.times.length=0
+    const uploads=q.counters.writes
+    await new Promise(resolve=>setTimeout(resolve,690))
+    const delta=q.counters.times.slice(1).map((t,i)=>t-q.counters.times[i]).sort((a,b)=>a-b)
+    const percentile=k=>Number(delta[Math.floor(delta.length*k)]?.toFixed(1))
+    const result={stage:'entrance',intervals:delta.length,p50:percentile(.5),p95:percentile(.95),uploadsDuringPlayback:q.counters.writes-uploads}
+    q.set('tokens',{...q.sample('tokens'),reduced:false,reset:4})
+    await q.settle()
+    const rejected=q.view.capture()===null
+    q.view.dispose()
+    return {...result,rejected,made:q.counters.made,freed:q.counters.freed}
+  })
+  result.times.push(motion)
+  if (!motion.rejected || motion.made!==motion.freed || motion.uploadsDuringPlayback || !motion.intervals) {
+    errors.push({width,fallback,motion})
+  }
 }
