@@ -22,10 +22,7 @@
 .tb-heat { display: contents; }
 .tb-heat .wk-slider::-webkit-slider-runnable-track { height: 10px; border-radius: 3px; background: var(--tb-heat); }
 .tb-heat .wk-slider::-moz-range-track { height: 10px; border-radius: 3px; background: var(--tb-heat); }
-.tb-heat[data-rows='2'] .wk-slider::-webkit-slider-runnable-track { height: 21px; background: var(--tb-heat) 0 0 / 100% 10px no-repeat, var(--tb-heat-two) 0 100% / 100% 10px no-repeat; }
-.tb-heat[data-rows='2'] .wk-slider::-moz-range-track { height: 21px; background: var(--tb-heat) 0 0 / 100% 10px no-repeat, var(--tb-heat-two) 0 100% / 100% 10px no-repeat; }
 .tb-heat .wk-slider::-webkit-slider-thumb { width: 4px; height: 22px; margin-top: -6px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1.5px #0009, 0 0 8px #000a; }
-.tb-heat[data-rows='2'] .wk-slider::-webkit-slider-thumb { height: 29px; margin-top: -4px; }
 .tb-heat .wk-slider::-moz-range-thumb { width: 4px; height: 24px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1.5px #0009; }
 .tb-heat .wk-slider { height: 30px; }
 .tb-heat output { min-width: 68px; }
@@ -48,14 +45,6 @@
 .tb-sides[data-paths]::after { display: none; }
 .tb-sides[data-paths] span::before { content: ''; display: inline-block; width: 20px; height: 3px; margin-right: 8px; border-radius: 2px; vertical-align: middle; background: linear-gradient(90deg, #ffe6b8, #ff8f29, #ff331a); }
 .tb-sides[data-paths] span:last-child::before { background: linear-gradient(90deg, #73ccff, #5999ff, #8073ff); }
-.tb-facts .is-short { display: none; }
-.tb-parting { display: grid; gap: 1px; width: 100%; margin: 0; }
-.tb-parting figcaption { margin-bottom: 2px; color: var(--wk-soft); font-size: 12px; }
-.wk .tb-parting button { display: grid; grid-template-columns: 74px 1fr 44px; gap: 8px; height: 26px; border-radius: 6px; color: var(--wk-soft); font-size: 12px; font-weight: 450; text-align: left; font-variant-numeric: tabular-nums; }
-.tb-parting i { height: 5px; border-radius: 3px; background: #b9c9dc6e; }
-.tb-parting b { font-weight: 560; }
-.wk .tb-parting [aria-pressed='true'] { color: #fff; }
-.tb-parting [aria-pressed='true'] i { background: var(--wk-accent); }
 
 .tb-curve { flex: 0 0 100%; width: 100%; max-width: 270px; overflow: visible; }
 .tb-curve path { fill: none; stroke: #7cc4ff; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
@@ -78,10 +67,8 @@
   .wk:has(.tb-stage) .wk-tabs button { height: 40px; padding: 0 clamp(8px, 10cqw - 23px, 16px); }
   .wk:has(.tb-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 62px); }
   .wk .tb-inset { right: 5.2cqw; top: auto; bottom: calc(var(--wk-rail) + 178px); width: 34cqw; }
-  .tb-inset span { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; font-size: 11px; }
-  .tb-facts .is-short { display: block; }
+  .tb-inset span { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; }
   .tb-sides { bottom: calc(var(--wk-rail) + 138px); gap: 20px; font-size: 13px; }
-  .tb-parting, .tb-heat[data-rows='2'] .wk-transport p { display: none; }
   .tb-curve { max-width: 46cqw; }
   .tb-shelf { max-width: 100cqw; width: 100cqw; padding: 2px 4cqw; bottom: calc(var(--wk-rail) + 84px); }
   .wk .tb-shelf button { width: 74px; }
@@ -90,15 +77,13 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.tb-facts) .wk-title { max-width: 27cqw; }
   .wk:has(.tb-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
-  .tb-facts .is-short { display: block; }
   .tb-facts { gap: 2px 14px; }
-  .tb-facts dt { font-size: 10px; }
   .tb-facts dd { min-width: 0; font-size: 16px; }
   .wk .tb-inset { width: 21cqw; top: calc(var(--wk-top) - 2px); right: 18px; }
-  .tb-inset span, .tb-parting, .tb-curve { display: none; }
+  .tb-inset span, .tb-curve { display: none; }
   .tb-sides { bottom: 104px; font-size: 12px; }
   .tb-shelf { bottom: 46px; left: auto; right: 16px; max-width: 64cqw; transform: none; }
   .tb-from { display: none; }
-  .wk .tb-shelf button { width: 60px; height: 58px; font-size: 10px; }
+  .wk .tb-shelf button { width: 64px; height: 60px; font-size: 12px; }
   .wk .tb-shelf button svg { width: 34px; height: 34px; }
 }

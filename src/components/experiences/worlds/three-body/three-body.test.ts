@@ -122,6 +122,15 @@ describe('two worlds that differ by a hair', () => {
     const t = twin(0); expect(t.until).toBeGreaterThan(course.last + 20); expect(t.sky.course.last).toBeGreaterThan(course.last + 24)
     const s = new Float64Array(24); let near = Infinity; for (let day = 1036; day < 1042; day += 0.01) { t.sky.course.at(day, s); near = Math.min(near, gap(s, course.into, PLANET) / suns[course.into].radius) } expect(near).toBeGreaterThan(3)
   })
+  it('begins a few days before the skies part, when they still look the same', () => {
+    nudges.forEach((_, k) => {
+      const t = twin(k); expect(t.film[0][0]).toBe(t.from); expect(t.parts - t.from).toBeGreaterThan(2); expect(t.parts - t.from).toBeLessThan(8); expect(t.film.at(-1)![1]).toBe(t.until); t.film.forEach(([from, to], i) => { expect(to).toBeGreaterThan(from); if (i) expect(from).toBeGreaterThan(t.film[i - 1][1]) })
+      const a = sky.at(t.from), b = t.sky.at(t.from); a.suns.forEach((s, i) => { if (s.lift > 0) expect(Math.abs(s.lift - b.suns[i].lift)).toBeLessThan(8) })
+    })
+  })
+  it('puts day beside night where the page says so', () => {
+    for (const k of [1, 2]) { const t = twin(k), [from, to] = t.film[1]; for (let day = from; day <= to; day += 0.5) { expect(Math.max(...sky.at(day).suns.map(s => s.lift))).toBeGreaterThan(0); expect(Math.max(...t.sky.at(day).suns.map(s => s.lift))).toBeLessThan(0) } }
+  })
 })
 
 describe('how long planets last', () => {
