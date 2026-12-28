@@ -59,6 +59,8 @@ export const lean = 4
 /** Magnetic latitude of the ring's equator side at some hour angle from midnight. */
 export const edgeToward = (kp: number, angle: number) => edgeAt(kp) + lean * (1 - Math.cos(angle))
 export const ringWidth = (kp: number) => mix(8, 13, clamp(kp / 9))
+/** The ring drawn over a place inside it. Its pole side hardly moves away when the wind picks up, so the north keeps its light. */
+export const ringOver = (magnetic: number, kp: number) => Math.max(ringWidth(kp), (magnetic + 1 - edgeAt(kp)) / 0.79)
 
 /**
  * How far in front of the Earth the magnetic field holds back the solar wind, in Earth radii. About ten and a half on a

@@ -4,14 +4,15 @@
  * smooth obstacle whose nose sits where satellites found it.
  */
 import * as T from 'three'
-import { clamp, mix } from './air'
+import { clamp, mix, smooth } from './air'
 import { toMagneticGlsl } from './curtain'
 import { edgeAt, lean, noseAt, ringWidth, sunAt, toGeographic, upAt } from './place'
+import type { Eye } from './pull'
 import { adding } from './stage'
 
 const LINES = 36, POINTS = 48
 export type Around = { yaw: number; pitch: number; zoom: number }
-export type SpaceNow = { time: number; kp: number; /** 0 from the side, 1 from above the pole. */ pole: number; seconds: number; hand: Around; /** Middle of the free part of the picture, in half pictures. */ at: { x: number; y: number }; narrow: boolean }
+export type SpaceNow = { time: number; kp: number; /** 0 from the side, 1 from above the pole. */ pole: number; seconds: number; hand: Around; /** Middle of the free part of the picture, in half pictures. */ at: { x: number; y: number }; narrow: boolean; /** 0 the wind and the field are out of sight and everything has its true size, 1 the drawing for this distance. */ out?: number }
 
 const grain = /* glsl */`uniform sampler2D uNoise; float wave(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return textureLod(uNoise, (i + f + .5) / 256., 0.).r; }`
 /** Near the planet everything is drawn larger, so that a ball 1/20 of the picture wide can be seen. */
@@ -147,18 +148,30 @@ void main() { float a = uv.x * 6.2831853, t = max(uv.y, .002); vec3 p = on(a, t)
     out.project(this.camera); return seen
   }
 
-  /** Sets everything for one moment and returns the scene ready to draw. */
-  aim(now: SpaceNow, width: number, height: number) {
-    const u = this.uniforms, sun = sunAt(now.time), turn = Math.atan2(sun.way.y, sun.way.x), k = now.pole, h = now.hand, c = this.camera
-    u.uKp.value = now.kp; u.uNose.value = noseAt(now.kp); u.uEdge.value = edgeAt(now.kp); u.uWide.value = ringWidth(now.kp); u.uTime.value = now.seconds; u.uSwell.value = 0.9 * (1 - k); u.uWind.value = 1 - k
+  /** From the drawing's frame, which keeps the Sun on x, to the Earth's magnetic one, and back. */
+  private spin(v: T.Vector3, by: number) { const { x, y } = v; return v.set(x * Math.cos(by) - y * Math.sin(by), x * Math.sin(by) + y * Math.cos(by), v.z) }
+  /** Where the eye comes to rest, and the point it looks at, in the magnetic frame of the Earth. */
+  rest(now: SpaceNow): { eye: Eye; look: T.Vector3 } {
+    const { way } = sunAt(now.time), turn = Math.atan2(way.y, way.x), { at, look, fov } = this.stand(now), eye = this.spin(at, turn), goal = this.spin(look, turn)
+    return { eye: { at: eye, ahead: goal.clone().sub(eye).normalize(), up: new T.Vector3(0, 0, 1), fov }, look: goal }
+  }
+  private stand(now: SpaceNow) {
+    const k = now.pole, h = now.hand, e = k * k * (3 - 2 * k), yaw = mix(Math.PI / 2 - 0.22, Math.PI - 0.34, e) + h.yaw, pitch = clamp(mix(0.2, 1.16, e) + h.pitch, -1.45, 1.5), far = Math.exp(mix(Math.log(now.narrow ? 74 : 54), Math.log(now.narrow ? 8.3 : 4.9), e)) / h.zoom, look = new T.Vector3(mix(now.narrow ? -1 : -4, 0, e), 0, 0)
+    return { at: new T.Vector3(Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)).multiplyScalar(far).add(look), look, far, fov: 32 }
+  }
+
+  /** Sets everything for one moment and returns the scene ready to draw. `from` is an eye on its way out, in the magnetic frame of the Earth. */
+  aim(now: SpaceNow, width: number, height: number, from?: Eye) {
+    const u = this.uniforms, sun = sunAt(now.time), turn = Math.atan2(sun.way.y, sun.way.x), k = now.pole, c = this.camera, out = now.out ?? 1
+    u.uKp.value = now.kp; u.uNose.value = noseAt(now.kp); u.uEdge.value = edgeAt(now.kp); u.uWide.value = ringWidth(now.kp); u.uTime.value = now.seconds; u.uSwell.value = 0.9 * (1 - k) * smooth(0.1, 0.9, out); u.uWind.value = (1 - k) * out
     u.uTurn.value.set(Math.cos(turn), Math.sin(turn)); u.uSun.value.set(Math.hypot(sun.way.x, sun.way.y), 0, sun.way.z).normalize(); u.uSize.value.set(width, height); u.uDot.value = Math.max(1, height / 900) * 1.1
     // Stars: from the sky's frame to the magnetic one, then to the frame that keeps the Sun on x.
     const a = (sun.turn * Math.PI) / 180, geo = new T.Matrix3().set(Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a), 0, 0, 0, 1)
     u.uSky.value.set(Math.cos(turn), Math.sin(turn), 0, -Math.sin(turn), Math.cos(turn), 0, 0, 0, 1).multiply(u.uGeo.value.clone().transpose()).multiply(geo)
-    const e = k * k * (3 - 2 * k), yaw = mix(Math.PI / 2 - 0.22, Math.PI - 0.34, e) + h.yaw, pitch = clamp(mix(0.2, 1.16, e) + h.pitch, -1.45, 1.5), far = Math.exp(mix(Math.log(now.narrow ? 74 : 54), Math.log(now.narrow ? 8.3 : 4.9), e)) / h.zoom, aim = new T.Vector3(mix(now.narrow ? -1 : -4, 0, e), 0, 0)
-    c.fov = 32; c.aspect = width / height; c.up.set(0, 0, 1)
-    c.position.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)).multiplyScalar(far).add(aim); c.lookAt(aim)
-    c.near = far * 0.02; c.far = far + 260; c.setViewOffset(width, height, (-now.at.x * width) / 2, (now.at.y * height) / 2, width, height); c.updateMatrixWorld()
+    const s = this.stand(now), far = from ? from.at.length() : s.far
+    c.fov = from?.fov ?? s.fov; c.aspect = width / height; c.up.set(0, 0, 1)
+    if (from) { c.position.copy(this.spin(from.at.clone(), -turn)); c.up.copy(this.spin(from.up.clone(), -turn)); c.lookAt(this.spin(from.ahead.clone(), -turn).add(c.position)) } else { c.position.copy(s.at); c.lookAt(s.look) }
+    c.near = Math.min(far * 0.02, Math.max(0.004, (far - 1) * 0.15)); c.far = far + 260; c.setViewOffset(width, height, (-now.at.x * width) / 2, (now.at.y * height) / 2, width, height); c.updateMatrixWorld()
   }
   draw(gl: T.WebGLRenderer) { gl.render(this.scene, this.camera) }
   dispose() { this.things.forEach(t => t.dispose()) }

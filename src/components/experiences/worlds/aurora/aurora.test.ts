@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { stopsAt, survives, waits } from './air'
 import { fromMagnetic, toMagnetic } from './curtain'
 import { openHeights } from './land'
-import { edgeAt, edgeFor, heightInSky, noseAt, sightAt } from './place'
+import { edgeAt, edgeFor, heightInSky, noseAt, ringOver, ringWidth, sightAt } from './place'
 import { places } from './places'
+import { pullOut, type Eye } from './pull'
 import { burstAt, burstSeconds, climbAt, climbTo, electronSpeed, levelAt, levels, levelStop, storm, stormKpAt, thinner, untilBump } from './story'
 
 const place = (id: string) => places.find(p => p.id === id)!
@@ -33,6 +35,8 @@ describe('where electrons stop', () => {
 describe('who can see it', () => {
   it('follows NOAA’s rule for the edge of the ring', () => {
     expect(edgeAt(0)).toBe(66); expect(edgeAt(9)).toBe(48); expect(edgeFor(48)).toBe(9)
+    // Tromsø stays under the ring; farther south nothing changes.
+    expect(edgeAt(5) + ringOver(67.2, 5)).toBeGreaterThan(68.2); expect(ringOver(49, 9)).toBe(ringWidth(9))
   })
   it('hides the green from Beijing and leaves the red', () => {
     const { magnetic } = place('beijing')
@@ -43,6 +47,9 @@ describe('who can see it', () => {
   it('shows green in Altay and Mohe in a great storm, and in Tromsø on any night', () => {
     expect(sightAt(place('altay').magnetic, 9)).toBe('low'); expect(sightAt(place('mohe').magnetic, 9)).toBe('overhead')
     expect(sightAt(place('tromso').magnetic, 0)).toBe('overhead')
+  })
+  it('fades out on the way south on the same night', () => {
+    const seen = ['tromso', 'mohe', 'altay', 'beijing'].map(id => sightAt(places.find(p => p.id === id)!.magnetic, 5)); expect(seen).toEqual(['overhead', 'low', 'camera', 'none'])
   })
   it('turns magnetic positions into the drawing frame and back', () => {
     for (const [lat, lon] of [[66, 100], [55, -40], [48, 170]] as const) {
@@ -73,6 +80,18 @@ describe('the climb', () => {
   })
   it('lets a burst rise, dance and fade away', () => {
     expect(burstAt(-1).part).toBeNull(); expect(burstAt(8).power).toBeCloseTo(1); expect(burstAt(burstSeconds).power).toBeCloseTo(0); expect(burstAt(burstSeconds + 1).part).toBeNull()
+  })
+})
+
+describe('the way out to the magnetic field', () => {
+  const c = climbAt(1), up = new Vector3(0.38, 0, 0.92).normalize(), tilt = c.tilt * Math.PI / 180, from: Eye = { at: up.clone().multiplyScalar(1 + c.height / 6371), ahead: new Vector3(-up.z, 0, up.x).multiplyScalar(Math.cos(tilt)).addScaledVector(up, Math.sin(tilt)), up, fov: c.fov }, look = new Vector3(3, -2, 0), at = new Vector3(20, 48, 9), to: Eye = { at, ahead: look.clone().sub(at).normalize(), up: new Vector3(0, 0, 1), fov: 32 }
+  it('starts with the view it leaves and ends with the view it reaches', () => {
+    const a = pullOut(from, to, look, 0), b = pullOut(from, to, look, 1)
+    expect(a.at.distanceTo(from.at)).toBeLessThan(1e-9); expect(a.ahead.distanceTo(from.ahead.clone().normalize())).toBeLessThan(1e-9); expect(a.fov).toBe(from.fov)
+    expect(b.at.distanceTo(to.at)).toBeLessThan(1e-6); expect(b.ahead.distanceTo(to.ahead)).toBeLessThan(1e-6); expect(b.fov).toBe(32)
+  })
+  it('only moves away, and never loses the Earth', () => {
+    let last = 0; for (let t = 0; t <= 1; t += 0.02) { const e = pullOut(from, to, look, t), far = e.at.length(); expect(far).toBeGreaterThan(last); last = far; const off = Math.acos(e.at.clone().negate().normalize().dot(e.ahead)), size = Math.asin(1 / far); expect((off - size) * 57.3).toBeLessThan(e.fov / 2) }
   })
 })
 
