@@ -23,6 +23,7 @@
 [data-world-id='qingming-scroll'] .wk .wk-title:not(.is-opening) { max-width: min(31cqw, 560px); }
 [data-world-id='qingming-scroll'] .wk .wk-title :is(h1, h2) { font-family: 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif; font-weight: 700; letter-spacing: 0; }
 [data-world-id='qingming-scroll'] .wk .wk-title h2 { font-size: clamp(27px, 2.7cqw, 48px); line-height: 1.26; }
+[data-world-id='qingming-scroll'] .wk .wk-title h2:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 [data-world-id='qingming-scroll'] .wk .wk-title > p:not(.wk-kicker) { font-size: clamp(16px, 1.22cqw, 21px); line-height: 1.75; color: var(--qm-body); }
 [data-world-id='qingming-scroll'] .wk .wk-title.is-opening > p:not(.wk-kicker) { max-width: 23em; font-size: clamp(17px, 1.34cqw, 24px); }
 [data-world-id='qingming-scroll'] .wk .wk-title h1 { font-size: clamp(42px, 5.2cqw, 104px); }
