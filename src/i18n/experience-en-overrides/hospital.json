@@ -167,5 +167,10 @@
   "床上躺着一位病人。拖开机壳，看看圆环里藏着什么。": "A patient lies on the table. Slide the housing away to see what the ring hides.",
   "处方到了药房。机械臂拣出药盒，送到窗口，药师核对后才交出去。": "A prescription arrives. A robot picks the box and sends it to the counter. A pharmacist checks it before handing it over.",
   "CT 室 · 从投影到断层": "CT room · From projections to a slice",
-  "CT 室 · 三维重建": "CT room · 3D reconstruction"
+  "CT 室 · 三维重建": "CT room · 3D reconstruction",
+  "还没到医院": "Not here yet",
+  "看完病，回家了": "Seen and gone home",
+  "医生已经看完。楼上没有空床，这张诊床就一直占着。": "The doctor has finished. With no free bed upstairs, this bay stays taken.",
+  "诊床空出来，楼下才能接着看下一位。": "The bay is free again, so the next person can be seen.",
+  "不用住院的人不等床，诊床很快就空出来。": "People who can go home need no ward bed, so their bay is soon free."
 }

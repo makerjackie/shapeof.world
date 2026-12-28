@@ -27,14 +27,18 @@ export const levels = {
   4: { name: '四级 · 非急症', rule: '四级按到达顺序看。' },
 } as const
 export const states = {
-  desk: '正在分诊', chair: '候诊 {n}', care: '正在看病', scan: '正在拍 CT', bed: '看完了，等床 {n}', ward: '住进病房',
+  before: '还没到医院', desk: '正在分诊', chair: '候诊 {n}', care: '正在看病', scan: '正在拍 CT', bed: '看完了，等床 {n}', ward: '住进病房', home: '看完病，回家了',
+} as const
+/** What someone's place in the night means for the others. Until the doctor has decided, the level says it. */
+export const meaning = {
+  bed: '医生已经看完。楼上没有空床，这张诊床就一直占着。', ward: '诊床空出来，楼下才能接着看下一位。', home: '不用住院的人不等床，诊床很快就空出来。',
 } as const
 
 /** Rooms with something of their own to show. */
 export const doors = [
-  { id: 'lab', floor: 2, x: -7, y: 1.55, title: '检验科', text: '老周那管血在这里：核对条码、上机、核验，结果才回到诊室。' },
+  { id: 'lab', floor: 2, x: -9.4, y: 1.55, title: '检验科', text: '老周那管血在这里：核对条码、上机、核验，结果才回到诊室。' },
   { id: 'ct', floor: 0, x: -2.2, y: 1.55, title: 'CT 室', text: '球管绕着人转，电脑把许多角度拼成一张断层。' },
-  { id: 'theatre', floor: 3, x: -4.6, y: 1.55, title: '手术室', text: '手伸到灯下，影子却很淡。' },
+  { id: 'theatre', floor: 3, x: -3.4, y: 1.55, title: '手术室', text: '手伸到灯下，影子却很淡。' },
   { id: 'pharmacy', floor: 2, x: 4.2, y: 1.55, title: '药房', text: '夜里也有人配药。机械臂拣药，药师核对。' },
   { id: 'ward', floor: 5, x: 2.6, y: 1.55, title: '病房', text: '床边三条线，各管一件事。' },
 ] as const

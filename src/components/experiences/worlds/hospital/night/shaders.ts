@@ -129,8 +129,8 @@ export function cityMaterial() {
     vertexShader: 'attribute float kind; varying float k; varying float y; void main() { k = kind; y = position.y; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying float k; varying float y; uniform vec3 above; uniform vec3 horizon; uniform float awake;
 void main() {
-  vec3 c = mix(horizon * .96, mix(horizon, above, .5) * .86, smoothstep(-3., 13., y));
-  if (k >= 0.) c = mix(c, mix(c, vec3(.86, .68, .44), .62), smoothstep(k, k + .03, awake));
+  vec3 c = mix(horizon * .96, mix(horizon, above, .5) * .8, smoothstep(-3., 13., y));
+  if (k >= 0.) c = mix(c, vec3(.80, .64, .45), .34 * smoothstep(k, k + .03, awake));
   gl_FragColor = vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., 1.);
 }`,
   })

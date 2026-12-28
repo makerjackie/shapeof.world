@@ -16,6 +16,7 @@
 .experience-page[data-overlays-hidden='true'] .hospital-stage::before { display: none; }
 .hospital-stage .hospital-title { z-index: 3; }
 .hospital-stage .hospital-title h1 { max-width: 5.08em; line-height: 1.14; text-wrap: pretty; }
+.hospital-stage .hospital-title h2:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
 .hospital-stage .hospital-title h1:lang(en) { max-width: 5.4em; }
 .hospital-stage .hospital-title > p:not(.wk-kicker) { max-width: 23em; text-wrap: pretty; }
 .hospital-stage .wk-title .wk-tabs { position: relative; inset: auto; transform: none; pointer-events: auto; width: max-content; max-width: 100%; }
@@ -106,7 +107,7 @@
   .hospital-stage .wk-tools button { width: 37px; height: 37px; }
   .hospital-stage:has(.wk-transport) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 160px); }
   .hospital-stage:has(.wk-transport > p) .wk-tools { bottom: calc(var(--wk-rail) + 184px); }
-  .hospital-stage .wk-card { max-height: 38cqh; }
+  .hospital-stage .wk-card { max-height: 42cqh; }
   .hospital-stage:has(.hospital-line) .wk-card { bottom: calc(var(--wk-rail) + 130px); }
   .hospital-slice { width: min(29cqw, 168px); top: 50%; right: 5cqw; }
   .hospital-slice label { display: block; margin-top: 3px; font-size: 12px; }
@@ -126,7 +127,10 @@
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .hospital-stage .hospital-title, .hospital-stage .hospital-title.is-opening, .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: max(54px, var(--wk-top)); left: max(22px, env(safe-area-inset-left, 0px) + 8px); max-width: 31cqw; transform: none; }
-  .hospital-stage .hospital-title h1 { font-size: clamp(26px, 4.35cqw, 37px); margin: 0 0 8px; }
+  .hospital-stage .hospital-title h1 { max-width: 5.08em; font-size: clamp(26px, 4.35cqw, 37px); margin: 0 0 8px; }
+  .hospital-stage .wk-card, .hospital-stage:has(.hospital-line) .wk-card, .wk:has(.wk-transport) .hospital-stage .wk-card { left: max(16px, env(safe-area-inset-left, 0px) + 6px); right: auto; top: calc(var(--wk-top) - 6px); bottom: auto; width: 286px; max-height: calc(100cqh - var(--wk-top) - 52px); }
+  .hospital-stage:has(.wk-card) .hospital-title { display: none; }
+  .hospital-track > i[data-part='bed'] > span, .hospital-track > em > span { display: none; }
   .hospital-stage .hospital-title h2 { font-size: 19px; margin: 4px 0; line-height: 1.24; }
   .hospital-stage .wk-actions { margin-top: 8px; }
   .hospital-stage .hospital-title .wk-action.is-outline { min-height: 33px; font-size: 12px; padding-inline: 12px; }

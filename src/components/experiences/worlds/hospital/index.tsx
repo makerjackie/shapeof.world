@@ -10,8 +10,8 @@ import { automatic, enter, publish, restore, type Story } from './model'
 import { Building } from './night/Building'
 import { NightLine, useSpan } from './night/NightLine'
 import { DESK, ZHOU, type Change } from './night/model'
-import { advance, clock, endOf, enterNight, nightOf, nightStops, publishNight, redo, restoreNight, shareOf, startOf, sumOf, type NightState, type NightStop } from './night/story'
-import { doors, levels, order, results, states, words, type Door } from './night/words'
+import { advance, clock, endOf, enterNight, nightOf, nightStops, publishNight, redo, restOf, restoreNight, shareOf, startOf, sumOf, type NightState, type NightStop } from './night/story'
+import { doors, levels, meaning, order, results, states, words, type Door } from './night/words'
 import { arriveAt, isOldLink, isRoom, tour, type HospitalStop } from './stops'
 import { useHospitalSound } from './sound'
 import './styles/hospital.css'
@@ -29,7 +29,7 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
   const [stop, setStop] = useState<HospitalStop>(first)
   const night = useRef<NightState>(null!), [shown, setShown] = useState<NightState>(() => {
     const s = restoreNight(isRoom(first) ? 'rooms' : first, isRoom(first) || isOldLink(incoming.step) ? {} : incoming)
-    return night.current = reduced ? { ...s, running: false, minute: 't' in incoming ? s.minute : endOf(s.stop) } : s
+    return night.current = reduced ? { ...s, running: false, minute: 't' in incoming ? s.minute : restOf(s.stop) } : s
   })
   const [story, setStory] = useState<Story>(() => { const s = isRoom(first) ? restore(first, incoming) : enter('lab'); return reduced ? { ...s, running: false } : s })
   const [open, setOpen] = useState<Open>(null), since = useRef(0), roomShow = useRef<(() => void) | null>(null)
@@ -41,7 +41,7 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
     else {
       const s = enterNight(next, night.current)
       // With motion off the reader sees where each part of the night ends up.
-      write(reduced && next !== 'change' ? { ...s, running: false, minute: endOf(next) } : s)
+      write(reduced && next !== 'change' ? { ...s, running: false, minute: restOf(next) } : s)
     }
     setStop(next)
   }
@@ -104,9 +104,9 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
       <p>{tx('这里是缩小的模型：6 张诊床，12 张病床，人和时间都是编的。医生人手、抢救室和转院没有算进去。')}</p></>, act: null }
     if ('door' in o) { const d = doors.find(x => x.id === o.door)!; return { kicker: '', title: tx(d.title), body: <p>{tx(d.text)}</p>, act: () => go(d.id) } }
     const p = nightOf(at.change).paths[o.person], m = at.minute, ago = (from: number) => span(Math.max(1, m - from))
-    const say = m < p.sit ? tx(states.desk) : m < p.enter ? tx(states.chair).replace('{n}', ago(p.sit)) : p.scan && m >= p.scan[0] && m < p.scan[1] ? tx(states.scan)
-      : m < p.decided ? tx(states.care) : p.admit && m < p.left ? tx(states.bed).replace('{n}', ago(p.decided)) : tx(states.ward)
-    return { kicker: tx(p.id === ZHOU ? '老周 · 虚构病人' : '虚构病人') + ' · ' + tx(levels[p.level].name), title: say, body: <p>{tx(levels[p.level].rule)}</p>, act: null }
+    const now = m < p.arrive ? 'before' : m < p.sit ? 'desk' : m < p.enter ? 'chair' : p.scan && m >= p.scan[0] && m < p.scan[1] ? 'scan' : m < p.decided || (!p.admit && m < p.left) ? 'care' : !p.admit ? 'home' : m < p.left ? 'bed' : 'ward'
+    const say = tx(states[now]).replace('{n}', ago(now === 'bed' ? p.decided : p.sit)), means = now === 'bed' || now === 'ward' || now === 'home' ? meaning[now] : levels[p.level].rule
+    return { kicker: tx(p.id === ZHOU ? '老周 · 虚构病人' : '虚构病人') + ' · ' + tx(levels[p.level].name), title: say, body: <p>{tx(means)}</p>, act: null }
   }
   return (
     <WorldStage id={key} label={tx('把一座医院变透明')} controls={controls} shade="none">

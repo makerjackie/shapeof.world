@@ -7,7 +7,7 @@ export type NightStop = typeof nightStops[number]
 /** How each part of the night is played: share of the way through → minute after 18:00. */
 type Leg = { seconds: number; keys: readonly (readonly [number, number])[] }
 export const legs: Record<NightStop, Leg> = {
-  hospital: { seconds: 110, keys: [[0, 62], [1, 330]] },
+  hospital: { seconds: 110, keys: [[0, 76], [1, 330]] },
   triage: { seconds: 16, keys: [[0, 75], [.12, 80], [.55, 112], [1, 142]] },
   exam: { seconds: 15, keys: [[0, 138], [.2, 166], [.66, 200], [1, 284]] },
   board: { seconds: 17, keys: [[0, 279], [.2, 330], [1, 800]] },
@@ -18,6 +18,8 @@ export const legs: Record<NightStop, Leg> = {
 const span = (stop: NightStop) => { const { keys } = legs[stop]; return [keys[0][1], keys[keys.length - 1][1]] as const }
 export const startOf = (stop: NightStop) => span(stop)[0]
 export const endOf = (stop: NightStop) => span(stop)[1]
+/** With motion off: where each part of the night ends up. The opening keeps its evening sky, with Zhou already in his chair. */
+export const restOf = (stop: NightStop) => stop === 'hospital' ? 112 : endOf(stop)
 /** Share of the leg gone by, whichever way the reader got to this minute. */
 export function shareOf(stop: NightStop, minute: number) {
   const { keys } = legs[stop]
@@ -87,32 +89,37 @@ export function partsOf(change: Change) {
 }
 
 /** The free part of the screen, away from the words and the controls. */
-export function roomFor(stop: NightStop, w: number, h: number, hidden: boolean): Room {
-  const upright = w / h < .95 || w <= 720, low = h <= 510 && !upright
+export type Screen = 'wide' | 'upright' | 'low'
+export const screenOf = (w: number, h: number): Screen => h <= 510 && w > h ? 'low' : w / h < .95 || w <= 720 ? 'upright' : 'wide'
+export function roomFor(stop: NightStop, w: number, h: number, hidden: boolean, card = false): Room {
+  const screen = screenOf(w, h)
   if (hidden) return { x: .5, y: .5, w: .97, h: .94 }
-  if (upright) {
+  if (screen === 'upright') {
+    // Somebody was tapped: a card comes up from below and the picture moves into what is left.
+    if (card) return h < 700 ? { x: .5, y: .4, w: .98, h: .27 } : { x: .5, y: .425, w: .98, h: .4 }
     if (stop === 'hospital') return h < 700 ? { x: .5, y: .575, w: .98, h: .5 } : { x: .5, y: .555, w: .98, h: .56 }
     if (stop === 'rooms') return { x: .5, y: h < 700 ? .56 : .54, w: .98, h: .5 }
     return h < 700 ? { x: .5, y: .535, w: .98, h: .4 } : { x: .5, y: .525, w: .98, h: .47 }
   }
-  if (low) return { x: .665, y: stop === 'hospital' || stop === 'rooms' ? .47 : .42, w: .63, h: stop === 'hospital' || stop === 'rooms' ? .74 : .62 }
+  if (screen === 'low') return stop === 'hospital' || stop === 'rooms' ? { x: .645, y: .475, w: .6, h: .79 } : { x: .645, y: .435, w: .6, h: .74 }
   // The night line stands on the left, under the words, so the building gets the full height.
   return { x: .655, y: .48, w: .65, h: .8 }
 }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const soft = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
 /** What to look at. `hero` is where Zhou is; on an upright phone the picture stays closer to him. */
-export function shotFor(stop: NightStop, minute: number, hero: { x: number; y: number }, upright: boolean): Shot {
-  const p = shareOf(stop, minute)
+export function shotFor(stop: NightStop, minute: number, hero: { x: number; y: number }, screen: Screen, tapped: { x: number; y: number } | null = null): Shot {
+  const p = shareOf(stop, minute), upright = screen === 'upright', whole = screen === 'wide' ? { y: 8.3, h: 26 } : screen === 'low' ? { y: 9.1, h: 20.6 } : { y: 8.6, h: 21 }
+  if (upright && tapped) return { x: Math.max(-9.4, Math.min(8.6, tapped.x)), y: tapped.y + 1.5, w: 7, h: 4.4, yaw: .04, pitch: .14 }
   switch (stop) {
     case 'hospital': return { x: upright ? 0 : -.4, y: upright ? 7.8 : 8.3, w: upright ? 24.9 : 26, h: 26, yaw: -.13, pitch: .085 }
     case 'triage': return upright ? { x: -8.6, y: 1.8, w: 8.2, h: 7.4, yaw: .06, pitch: .15 } : { x: -5.5, y: 1.8, w: 15.2, h: 5.4, yaw: .06, pitch: .14 }
     case 'exam': return upright ? { x: 2.7, y: 1.9, w: 13.4, h: 12.6, yaw: 0, pitch: .12 } : { x: 0, y: 1.9, w: 26, h: 13, yaw: -.05, pitch: .11 }
     case 'board': {
       const out = soft(.1, .34, p)
-      return { x: mix(hero.x + (upright ? 0 : .4), 0, out), y: mix(1.6, upright ? 8.6 : 8.3, out), w: mix(upright ? 6 : 9.5, 25, out), h: mix(4.6, upright ? 21 : 26, out), yaw: mix(.05, -.07, out), pitch: mix(.16, .09, out) }
+      return { x: mix(hero.x + (upright ? 0 : .4), 0, out), y: mix(1.6, whole.y, out), w: mix(upright ? 6 : 9.5, 25, out), h: mix(4.6, whole.h, out), yaw: mix(.05, -.07, out), pitch: mix(.16, .09, out) }
     }
-    case 'morning': case 'change': return { x: 0, y: upright ? 8.6 : 8.3, w: 25, h: upright ? 21 : 26, yaw: -.07, pitch: .09 }
+    case 'morning': case 'change': return { x: 0, ...whole, w: 25, yaw: -.07, pitch: .09 }
     case 'rooms': return { x: 0, y: 8.1, w: 25.2, h: 26, yaw: .06, pitch: .09 }
   }
 }

@@ -10,7 +10,7 @@ import type { Figure } from './crowd'
 import { bloodOf, trailOf } from './lines'
 import type { Change } from './model'
 import { along, bays, FLOORS, lengthOf, type Point } from './places'
-import { nightOf, roomFor, shotFor, type NightState } from './story'
+import { nightOf, roomFor, screenOf, shotFor, type NightState } from './story'
 import { bindView } from './orbit'
 
 export type Doorway = { id: string; label: string; floor: number; x: number; y: number }
@@ -46,9 +46,10 @@ export function Building(props: Props) {
   useShareCapture(capture)
 
   function draw(engine: BuildingView, node: HTMLCanvasElement, s: NightState, dt: number, cut: boolean, photo = false) {
-    const w = node.clientWidth, h = node.clientHeight, upright = w / h < .95 || w <= 720
+    const w = node.clientWidth, h = node.clientHeight, { picked } = latest.current
     const hidden = node.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
-    const hero = engine.crowd()?.hero() ?? { x: -12, y: 0 }, shot = shotFor(s.stop, s.minute, hero, upright), room = roomFor(s.stop, w, h, hidden)
+    const hero = engine.crowd()?.hero() ?? { x: -12, y: 0 }, tapped = picked === null ? null : engine.crowd()?.figures.find(f => f.path?.id === picked) ?? null
+    const shot = shotFor(s.stop, s.minute, hero, screenOf(w, h), tapped), room = roomFor(s.stop, w, h, hidden, !!tapped)
     engine.render({ night: nightOf(s.change), minute: s.minute, shot, room, view: s.view, dt, still: latest.current.reduced || dt === 0, cut }, photo)
     return shot
   }
@@ -122,9 +123,9 @@ export function Building(props: Props) {
     const trail0 = latest.current.trail !== null, zhou = crowd.hero(), told = s.stop !== 'hospital' && s.stop !== 'rooms', counts = crowd.count(s.minute)
     const name = get('zhou'), tag = put(name, zhou.x, zhou.y + (zhou.lie > .5 ? 1.32 : zhou.sit > .5 ? 1.45 : 1.88), zhou.z, zhou.shown > .4 && s.stop !== 'rooms', 0, true)
     // Two counts and the clock, never more. Close to Zhou's bed they would only be in the way.
-    const far = engine.metres() > 1 / 62
+    const far = engine.metres() * wide > 16
     for (const [id, spot, on] of [['queue', seats, s.stop !== 'exam' && (far || s.stop === 'triage') && counts.queue > 0], ['stuck', beds, far && s.stop !== 'triage' && s.stop !== 'exam' && counts.stuck > 0]] as const) {
-      const el = get(id), p = put(el, spot.x, far ? spot.y : 2, spot.z, told && on && !trail0)
+      const el = get(id), p = put(el, spot.x, s.stop === 'triage' ? 2 : spot.y, spot.z, told && on && !trail0)
       if (!p || !el) { aside[id] = 0; continue }
       const half = el.offsetWidth / 2, need = half + (name?.offsetWidth ?? 0) / 2 + 6
       let x = p.x
