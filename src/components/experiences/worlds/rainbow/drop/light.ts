@@ -80,9 +80,11 @@ export function strands({ beams, face }: Light, fine = true): Float32Array {
       const at = traceDropRay(side(order) * b, MIDDLE, 0).path[0]
       add([-COMES, side(order) * b], at, 0, COMES + at[0], share * weights[i] * .62, share * weights[i] * .8, [1, .985, .95], width, width)
     })
-    for (const { nm, rgb } of palette(colours)) {
+    for (const [c, { nm, rgb }] of palette(colours).entries()) {
       const index = shownIndex(nm)
-      const rays = heights.map(b => traceDropRay(side(order) * b, index, order))
+      // Each colour starts a little beside the last, so that far apart strands do not line up into stripes.
+      const beside = step * ((c * .618) % 1 - .5)
+      const rays = heights.map(b => traceDropRay(side(order) * Math.min(.996, Math.max(.002, b + beside)), index, order))
       const ends = rays.map(ray => {
         const last = ray.path[ray.path.length - 1], way = exitDirection(ray)
         return [last[0] + way[0] * GOES, last[1] + way[1] * GOES, way[0], way[1]]
@@ -103,7 +105,7 @@ export function strands({ beams, face }: Light, fine = true): Float32Array {
         }
         // Neighbours that drift apart share their light over the room between them.
         const gap = (j: number) => ends[j] ? Math.abs((ends[j][0] - ends[i][0]) * ends[i][3] - (ends[j][1] - ends[i][1]) * ends[i][2]) : 0
-        const wide = Math.min(.4, Math.max(width, Math.max(gap(i - 1), gap(i + 1)) * .75))
+        const wide = Math.min(.4, Math.max(width, Math.max(gap(i - 1), gap(i + 1)) * .95))
         const last = ray.path[ray.path.length - 1]
         add(last, [ends[i][0], ends[i][1]], s, s + GOES, level * KEPT[order], level * KEPT[order] * width / wide * .8, rgb, width, wide)
       })

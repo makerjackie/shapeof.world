@@ -69,9 +69,9 @@ void main() {
   /* the wet meadow, far behind the lens */
   vec3 c = soft(vec2(.5) + (uv - .5) * .92, 5.2);
   float low = dot(c, vec3(.3, .5, .2));
-  c = mix(vec3(low), c, 1.35) * vec3(.8, .84, .86);
-  c *= .74 - .34 * smoothstep(.2, 1.1, length((uv - vec2(.56, .55)) * vec2(1.1, 1.)));
-  c += warm * .085 * exp(-dot((uv - vec2(1.05, .86)) * vec2(1.3, 1.6), (uv - vec2(1.05, .86)) * vec2(1.3, 1.6)) * 2.2);
+  c = mix(vec3(low), c, 1.5) * vec3(.82, .84, .83);
+  c *= .47 - .22 * smoothstep(.2, 1.1, length((uv - vec2(.56, .55)) * vec2(1.1, 1.)));
+  c += warm * .15 * exp(-dot((uv - vec2(1.05, .86)) * vec2(1.3, 1.6), (uv - vec2(1.05, .86)) * vec2(1.3, 1.6)) * 2.2);
   /* other drops on their way down, out of focus */
   for (int i = 0; i < 13; i++) {
     float f = float(i) + 3., near = hash(f * 1.7);
@@ -80,17 +80,17 @@ void main() {
     if (d > 1.) continue;
     float disc = 1. - smoothstep(.93, 1., d), ring = smoothstep(.6, .96, d) * disc;
     vec3 tint = soft(vec2(at.x, 1. - at.y), 4.6) * 1.25 + warm * .035;
-    c += tint * (disc * .2 + ring * .34) * (.4 + .6 * hash(f * 5.1));
+    c += tint * (disc * .22 + ring * .42) * (.4 + .6 * hash(f * 5.1));
   }
 
   vec3 beam = light(uv, 0.);
-  vec3 halo = glow(uv, 2.6) * .22 + glow(uv, 4.2) * .2 + glow(uv, 5.6) * .16;
+  vec3 halo = glow(uv, 2.6) * .3 + glow(uv, 4.2) * .24 + glow(uv, 5.6) * .18;
   float r = length(q), inside = 1. - smoothstep(1. - 1.3 / uRadius, 1. + .5 / uRadius, r);
   /* fine rain in the open air catches the beam */
   vec2 cell = gl_FragCoord.xy / (uRadius * .052) + vec2(uTime * .05, uTime * .22), id = floor(cell);
   vec2 spot = vec2(hash2(id), hash2(id + 7.7)) * .7 + .15;
   float mote = (1. - smoothstep(.02, .13, length(fract(cell) - spot))) * step(.62, hash2(id + 3.1)) * (.45 + .55 * sin(uTime * 1.7 + 40. * hash2(id + 1.3)));
-  vec3 air = c + beam * (.74 + 1.5 * mote) + halo;
+  vec3 air = c + beam * (1. + 1.7 * mote) + halo;
 
   vec3 water = vec3(0.);
   if (inside > 0.) {
@@ -104,14 +104,15 @@ void main() {
       vec3 a = refract(eye, n, 1. / index), p = n - 2. * dot(n, a) * a, b = refract(a, -p, index);
       vec2 look = b.xy / max(-b.z, .1) * .5;
       open = exp(-dot(look, look) * .62);
-      vec3 there = field(uCentre / uRes + look / tall, 1.6 + 1.4 * rr * rr);
+      vec3 there = field(uCentre / uRes + look / tall,   .4 + 1.8 * rr * rr * rr * rr);
       seen[k] = there[k];
     }
-    water = seen * (1.55 * open + .1) + vec3(.012, .017, .02);
+    seen = mix(seen, seen * seen * 2.4, .6);
+    water = seen * (1.02 * open + .05) + vec3(.006, .009, .010);
     /* what the skin of the water mirrors */
     float face = .02 + .98 * pow(1. - n.z, 5.);
     vec3 back = 2. * n.z * n - vec3(0., 0., 1.);
-    vec3 sky = mix(vec3(.05, .055, .035), vec3(.5, .56, .62), smoothstep(-.35, .75, back.y));
+    vec3 sky = mix(vec3(.05, .055, .035), vec3(.5, .56, .62), smoothstep(-.35, .75, back.y)) * .72;
     vec3 sun = normalize(vec3(-uWay * vec2(1., 1.) + vec2(0., .55), .62));
     float near = max(dot(back, sun), 0.);
     sky += warm * 1.3 * pow(near, 5.);
@@ -120,9 +121,9 @@ void main() {
     /* sunlight that goes straight through gathers on the far side */
     float far = max(dot(q / max(r, 1e-4), uWay), 0.);
     water += warm * pow(far, 7.) * smoothstep(.72, .985, r) * .5;
-    water += vec3(.85, .93, 1.) * smoothstep(.9, 1., r) * .1;
+    water += vec3(.85, .93, 1.) * smoothstep(.93, 1., r) * .05;
     /* and the beam lights the water around it */
-    water += beam * 1.15 + halo * 1.75 + glow(uv, 6.4) * .5;
+    water += beam * 1.4 + halo * 1.7 + glow(uv, 6.4) * .5;
   }
   c = mix(air, water, inside);
   c = 1. - exp(-c * 1.55);

@@ -870,9 +870,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
           const key = [store.order, store.impact.toFixed(4), store.beside.toFixed(3), store.step === 'angle' ? faceVersion : '-', store.flood].join('/')
           if (key !== strandKey) {
             strandKey = key
-            const beams: Beam[] = [{ order: store.order, impact: store.impact, gain: store.flood ? .5 : 1 }]
+            const beams: Beam[] = [{ order: store.order, impact: store.impact, gain: store.flood ? .4 : 1 }]
             if (store.beside > .01) beams.push({ order: 1, impact: EDGE[1].impact, gain: .5 * store.beside })
-            strandData = strands({ beams, face: store.step === 'angle' ? { order: 1, level: store.face, gain: store.flood ? 1.5 : .8 } : undefined }, !!glassRef.current)
+            strandData = strands({ beams, face: store.step === 'angle' ? { order: 1, level: store.face, gain: store.flood ? .17 : .3 } : undefined }, !!glassRef.current)
           }
           const veil = smoothstep(0.12, 0.7, store.magnify)
           const drawn = glassRef.current?.draw({ ...place, width, height, veil, strands: strandData, front: store.front, time: clock, still: reduced })
@@ -1118,6 +1118,13 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       : step === 'mist' ? { step, size: dropRadiusMm } : { step },
   })
 
+  /** Sunlight on the whole face of the drop, or back to the beam in the hand. */
+  const floodDrop = () => {
+    scene.current.flood = !flood
+    scene.current.face.fill(0)
+    if (!flood) applyImpact(EDGE[1].impact)
+    setFlood(!flood)
+  }
   /** Every drop in the sky shines at once, not only the one in the hand. */
   const allDrops = () => {
     scene.current.revealTarget = 1
@@ -1159,7 +1166,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
 
       <WorldTitle key={step} opening={step === 'bows'} title={words[step].title} text={words[step].text}
         more={step === 'aim' && observed ? <a className="rb-return" href={table}><ArrowLeft aria-hidden="true" />{tx('回到元素展柜')}</a> : undefined}>
-        {step === 'angle' && <Action outline icon={flood ? ArrowCounterClockwise : Sun} onClick={() => { scene.current.flood = !flood; scene.current.face.fill(0); setFlood(!flood) }}>{tx(flood ? '只留一束光' : '照亮整颗雨滴')}</Action>}
+        {step === 'angle' && <Action outline icon={flood ? ArrowCounterClockwise : Sun} onClick={floodDrop}>{tx(flood ? '只留一束光' : '照亮整颗雨滴')}</Action>}
         {step === 'paint' && <Action outline icon={whole ? ArrowCounterClockwise : CloudRain} onClick={whole ? () => go('paint') : allDrops}>{tx(whole ? '重新画一次' : '让满天雨滴都亮')}</Action>}
         {step === 'gap' && <Action outline icon={showSecondary ? EyeSlash : Eye} onClick={() => applySecondary(!showSecondary)}>{tx(showSecondary ? '去掉外面那道' : '放回外面那道')}</Action>}
         {step === 'walk' && <Action outline icon={UserFocus} onClick={() => lookAside(!aside)}>{tx(aside ? '从自己眼里看' : '从侧面看')}</Action>}

@@ -22,10 +22,8 @@ export type DropNotes = Place & {
   words: DropWords
 }
 
-const ink = (nm: number, alpha = 1) => {
-  const [r, g, b] = wavelengthToRgb(nm)
-  return `rgba(${Math.round(r * .82 + 46)}, ${Math.round(g * .82 + 46)}, ${Math.round(b * .82 + 46)}, ${alpha})`
-}
+/** A colour of the spectrum, light enough to be read on a dark picture. */
+const ink = (nm: number) => `rgb(${wavelengthToRgb(nm).map(v => Math.round(v * .52 + 122)).join(', ')})`
 const RED = 640, VIOLET = 425
 
 export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
@@ -33,7 +31,7 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
   if (alpha < .01) return
   const tall = height > width, small = Math.min(width, height) < 520
   const at = (p: Point) => toPage(notes, p)
-  const { path, out } = middle(impact, order)
+  const { path } = middle(impact, order)
   const [ax, ay] = lightWay(notes.sun)
   const back: Point = [-ax, ay] // the way back to the Sun, on a page whose y goes down
   const text = (value: string, x: number, y: number, size: number, colour: string, align: CanvasTextAlign = 'center', weight = 650) => {
@@ -61,7 +59,10 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
 
   // The beam can be taken by hand: a small grip on it, out in the air.
   const room = (width - 24 - notes.cx) / radius
-  const grip = at([-Math.min(1.85, room), (order === 1 ? 1 : -1) * impact])
+  const sense = order === 1 ? 1 : -1
+  let far = Math.min(1.85, room)
+  while (far > 1 && at([-far, sense * impact])[1] < 92) far -= .05
+  const grip = at([-far, sense * impact])
   ctx.globalAlpha = alpha * shown(0, -1.5)
   ctx.beginPath()
   ctx.arc(grip[0], grip[1], small ? 13 : 15, 0, Math.PI * 2)
@@ -85,7 +86,7 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
     ctx.globalAlpha = alpha * shown(0)
     text(words.in, ex, ey - (tall ? 8 : 4), base, '#fff4dc', 'center')
     for (let hit = 1; hit <= order; hit++) {
-      const [bx, by] = at([path[hit][0] * .55, path[hit][1] * .55])
+      const [bx, by] = at([path[hit][0] * (tall ? .46 : .55), path[hit][1] * (tall ? .46 : .55)])
       ctx.globalAlpha = alpha * shown(hit)
       text(hit === 1 ? words.bounce : words.again, bx, by, base, '#fff4dc')
     }
@@ -95,7 +96,7 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
   }
 
   // The two ends of the colours, written where they have come apart.
-  const span = tall ? 1.3 : 1.55
+  const span = tall ? 1.3 : 1.25
   const ends = (which: Order, height2: number, level: number) => {
     ctx.globalAlpha = alpha * level
     for (const [nm, name] of [[RED, words.red], [VIOLET, words.violet]] as const) {
@@ -152,18 +153,26 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
       if (Math.abs(deg - edge) > 3.2) text(`${order === 1 ? words.most : words.least} ${Math.round(edge)}°`, cx + x * (arc + 26), cy + y * (arc + 26) + 6, small ? 12 : 14, '#ffc0a4', 'center', 650)
     }
   }
-  if (show === 'path') ends(order, impact, shown(path.length - 1, 1.1))
+  /** A word beside a fan, on the side of its violet edge. */
+  const beside = (which: Order, height2: number, long: number, value: string, level: number) => {
+    const { path: way, out: go } = middle(height2, which), from = way[way.length - 1]
+    const [x, y] = at([from[0] + go[0] * long, from[1] + go[1] * long])
+    const [vx, vy] = at([from[0] + go[0] * (long + 1), from[1] + go[1] * (long + 1)])
+    const run = Math.hypot(vx - x, vy - y), off = (which === 1 ? 1 : -1) * (small ? 24 : 36)
+    ctx.globalAlpha = alpha * level
+    text(value, x + (vy - y) / run * off, y - (vx - x) / run * off, base, '#fff4dc')
+  }
+  if (show === 'path') {
+    ends(order, impact, shown(path.length - 1, 1.1))
+    if (!tall) beside(order, impact, 2.35, words.eye, shown(path.length - 1, 1.6))
+  }
   if (show === 'both') {
     ends(2, impact, shown(path.length - 1, 1.1))
     ends(1, EDGE[1].impact, 1)
+    beside(1, EDGE[1].impact, tall ? .7 : .62, words.once, 1)
+    beside(2, impact, tall ? .5 : .7, words.twice, shown(path.length - 1, .6))
   }
-  if (show !== 'angle') {
-    ctx.globalAlpha = alpha * shown(path.length - 1, 1.1)
-    const far = Math.min(tall ? 2 : 2.5, (width - cx - 60) / radius / Math.max(.3, -(out[0] * ax + out[1] * ay)))
-    const [x, y] = at([corner[0] + out[0] * far, corner[1] + out[1] * far])
-    if (y < height - 170) text(words.eye, x, y + 40, small ? 12 : 13, 'rgba(255, 244, 220, .92)', 'center', 600)
-  }
-  const [sx, sy] = at([-Math.min(tall ? 1.7 : 2.3, room), (order === 1 ? 1 : -1) * impact + (order === 1 ? .2 : -.2)])
+  const [sx, sy] = at([-far - (tall ? 0 : .1), sense * (impact - (small ? .24 : .19))])
   ctx.globalAlpha = alpha * shown(0, -2)
   text(words.sun, sx, sy, small ? 12 : 13, 'rgba(255, 244, 220, .95)', tall ? 'right' : 'center', 600)
   ctx.restore()
