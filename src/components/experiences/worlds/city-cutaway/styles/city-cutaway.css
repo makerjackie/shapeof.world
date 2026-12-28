@@ -87,7 +87,7 @@
 .wk:has(.city-scene) .storm-journey a + a::before { content: none; }
 
 @container ((max-width: 720px) or (max-aspect-ratio: 9/10)) and (min-height: 511px) {
-  .wk:has(.city-scene) .wk-title::after { --x: 60px; --t: 90px; --b: 30px; background: linear-gradient(#f6f3ecf2 40%, #f6f3ec00); }
+  .wk:has(.city-scene) .wk-title::after { --x: 100cqw; --t: 90px; --b: 38px; background: linear-gradient(#f6f3ecf2 40%, #f6f3ec00); }
   .wk:has(.city-scene) .wk-readout { left: 5cqw; right: auto; bottom: calc(var(--wk-rail) + 70px); display: flex; flex-wrap: wrap; gap: 2px 16px; max-width: calc(90cqw - 96px); padding: 8px 13px; font-size: 13px; }
   .wk:has(.city-scene) .wk-readout > div { gap: 7px; }
   .wk:has(.city-scene) .wk-tools { display: flex; right: 5cqw; bottom: calc(var(--wk-rail) + 68px); }

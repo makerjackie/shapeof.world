@@ -13,7 +13,7 @@ const parts: Partial<Record<StepId,Point[]>>={
   lamp:[['lamp','变电箱',[12.83,11.9,8.9]],['lamp','电缆',[-3,7.52,10.2]]],
   tap:[['tap','给水',[-10.6,5.98,10.4]],['tap','污水',[-3.4,2.2,10.3]]],
   pile:[['pile','岩石',[-55,-21.4,10]],['pile','软土',[-37,-1.4,10]]],
-  metro:[['metro','盾构隧道',[5,-8,10]],['metro','站台',[-19,-11.4,9.6]]],
+  metro:[['metro','盾构隧道',[24,-8,10]],['metro','站台',[-6,-11.4,9.6]]],
   storm:[['storm','雨水口',[2.613,9.66,6.092]],['storm','雨水管',[9,4,10.2]]],
   tide:[['tide','排水口',[61.2,3.5,8.8]],['tide','水泵',[54.6,3,9.9]]],
   outfall:[['outfall','水泵',[56.2,3,9.9]],['outfall','雨水口',[2.6,9.7,6.1]]],
@@ -31,7 +31,11 @@ const corner:Point[]=[
   ['tap','水管',[37,5.98,10.2]],
   ['outfall','泵站',[56.2,11.4,9.8]],
 ]
-const station:Point[]=[['metro','盾构隧道',[-6.5,-8,10]],['metro','站台',[-18,-11.4,9.6]]]
+/** An upright screen shows less of each side, so some names stand somewhere else. */
+const narrow:typeof parts={
+  metro:[['metro','盾构隧道',[19.5,-8,10]],['metro','站台',[5,-11.4,9.6]]],
+  pile:[['pile','岩石',[-37.4,-20.2,10]],['pile','软土',[-37,-1.4,10]]],
+}
 export function pointsFor(p:Guide,upright=false):Point[]{
   if(p.detail||p.step==='street')return []
   if(p.step==='return')return upright?corner:landmarks
@@ -41,7 +45,7 @@ export function pointsFor(p:Guide,upright=false):Point[]{
   }
   const step=watchpoint(p)
   if(step==='metro'&&p.step!=='metro')return [[p.step,gate[1],gate[2]]]
-  const list=upright&&step==='metro'?station:parts[step]??[]
+  const list=(upright&&narrow[step])||parts[step]||[]
   if(canClear(p))return [[p.step,'清走落叶',parts.storm![0][2]],[p.step,...parts.storm![1].slice(1)] as Point]
   if(step==='tide'&&actionReached(p))return list.slice(0,1).map(([,name,at])=>[p.step,name,at])
   return list.map(([,name,at])=>[p.step,name,at])
