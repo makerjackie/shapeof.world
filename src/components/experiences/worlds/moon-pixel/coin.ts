@@ -60,6 +60,8 @@ void main() {
   vec3 worn = normalize(vec3(n.x, n.y, n.z) + mat3(TURN) * bend * top); vec3 r = reflect(-v, worn);
   float dull = noise(mm * .42 + 7.) * .6 + noise(mm * 1.7) * .4, rubbed = smoothstep(.15, .8, h) * top + (1. - top) * .7; vec3 copper = mix(vec3(.40, .185, .105), vec3(.98, .55, .345), clamp(.22 + .62 * rubbed + .34 * (dull - .4), 0., 1.));
   float hollow = 1. - .55 * clamp(texture2D(uRelief, uv, 3.6).r - h, 0., 1.) * top; vec3 c = copper * (around(r) * 1.12 + vec3(.050, .044, .046)) * hollow; c *= mix(1., under(vW, uBall), top * ${onCoin(id) ? '1.' : '0.'});
+  // The edge turns towards the visitor and the dark lawn; a little of the sky keeps it copper.
+  c += copper * (1. - top) * vec3(.16, .120, .100) * clamp(.6 - n.x * .5, .2, 1.);
   gl_FragColor = vec4(c, 1.);
 }`.replace('mat3(TURN)', 'mat3(cos(uTurn), 0., -sin(uTurn), 0., 1., 0., sin(uTurn), 0., cos(uTurn))').replace('uniform vec4 uBall;', 'uniform vec4 uBall; uniform float uTurn;') })))
       metal.material.uniforms.uTurn = { value: .20 }; metal.rotation.y = .20; metal.position.set(rest.coinX, BEAD, z + rest.coinZ); this.group.add(metal)
