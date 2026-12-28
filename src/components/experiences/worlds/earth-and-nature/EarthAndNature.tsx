@@ -1,478 +1,580 @@
 import './styles/EarthAndNature.css'
 
-import { ArrowRight } from '@phosphor-icons/react'
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { ArrowCounterClockwise, CloudRain, HandPalm, Info, Mountains, PencilSimpleLine } from '@phosphor-icons/react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { DoHint, useFiveBeats, type Beat } from '~/components/experiences/five-beat'
-import { Action, WorldTitle } from '~/components/experiences/world-ui'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { Card, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { readNumber, readOption } from '~/lib/share-state'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 
+import { GRID, PALM_M, RAIN_MAX, RAIN_MIN } from './landscape-model'
+import { LandscapeScene, type Shot } from './landscape-scene'
+import { SAMPLE_YEARS, STILL, type Drive, type Frame, type Ground } from './simulation'
 import {
-  GRID,
-  RAIN_MAX,
-  RAIN_MIN,
-  createLandscape,
-  maxHeight,
-  paintHardRock,
-  pressUplift,
-  step,
-  type Landscape,
-} from './landscape-model'
-import { LandscapeScene } from './landscape-scene'
+  CATCH_UP_SPEED,
+  GROWN_YEARS,
+  HOLD_SPEED,
+  RAIN_SETTLE_YEARS,
+  REST_SPEED,
+  REST_YEARS,
+  STEPS,
+  VALLEYS_YEARS,
+  growthLately,
+  hasStalled,
+  type StepId,
+} from './story'
+import { openValley } from './valley'
 
-/** 时间比例：按住 1 秒 = 20 万年。 */
-const YEARS_PER_SECOND = 200_000
-/** 一帧最多前进的年数，掉帧时不让一步跨太大。 */
-const MAX_STEP_YEARS = 8_000
-/** 手掌的半径（格子）：约 9 公里。 */
-const PALM_CELLS = 22
-const ROCK_BRUSH_CELLS = 2.6
-/** 按满一百五十万年，进入“看”：到这时山顶已经长不动了（模型里约 4,400 米封顶）。 */
-const SEE_AT_YEARS = 1_500_000
-const HALF_MILLION = 500_000
+const WORLD_ID = 'earth-and-nature'
+type Chapter = 'valley' | 'push' | 'rain' | 'free'
+type Hand = 'uplift' | 'rock'
+
+const CENTRE = [(GRID - 1) / 2, (GRID - 1) / 2] as const
 /** 泰山主峰海拔（米），拿来比山高。 */
 const MOUNT_TAI_M = 1545
 /** 北京市面积（平方米），拿来比冲走的岩石。 */
 const BEIJING_M2 = 16_410e6
-const HISTORY_SAMPLES = 160
-/** 开场那条山脉：抬升 180 万年，先算好一段，剩下的边算边给人看。 */
-const OPENING_YEARS = 1_800_000
-const OPENING_STEP = 15_000
-const OPENING_READY = 600_000
 
-type Tool = 'uplift' | 'rock'
+/** 每一步的镜头。竖屏离得远一些，在 look() 里再调。 */
+const SHOTS: Record<StepId, Shot> = {
+  open: { x: 1.5, z: 0.5, y: 1.4, turn: -6, down: 15.5, far: 29 },
+  push: { x: 0, z: 1, y: 0.9, turn: 4, down: 30, far: 31 },
+  limit: { x: 0, z: 0, y: 1.9, turn: 9, down: 17, far: 25 },
+  rain: { x: 0, z: 0, y: 1.9, turn: 3, down: 18, far: 27 },
+  rest: { x: 0, z: 0, y: 1.7, turn: -7, down: 17, far: 26 },
+  free: { x: 0, z: 0.5, y: 1.2, turn: 4, down: 26, far: 31 },
+}
+/** 地还平着的时候，站高一点往下看；山长起来，镜头跟着放低。 */
+const OVER_PLAIN = { y: 0.2, down: 30, far: 30 }
 
-/** 沿一条斜线抬升一段时间，雨同时在刻：开场和海报里的山脉。 */
-function growRange(landscape: Landscape, until: number): Landscape {
-  while (landscape.years < until) {
-    for (let k = 0; k <= 12; k += 1) {
-      const t = k / 12
-      pressUplift(landscape, GRID * (0.34 + 0.34 * t), GRID * (0.62 - 0.22 * t), PALM_CELLS * 0.8, 0.6)
-    }
-    step(landscape, OPENING_STEP)
-  }
-  return landscape
+type Live = {
+  step: StepId
+  done: boolean
+  hand: Hand
+  rain: number
+  /** 手指按着的屏幕位置。 */
+  press: { x: number; y: number } | null
+  keyPress: boolean
+  /** 替他按着：按到这一步做完为止。 */
+  auto: boolean
+  /** 地一直在这里往上推（格点）。 */
+  at: readonly [number, number]
+  /** 快进到这个年份，好让这一步接得上。 */
+  catchUp: number
+  /** 时间停在这个年份。 */
+  until: number
+  /** 改雨量时的年份和山高。 */
+  changed: { years: number; summit: number } | null
+  playing: boolean
+  zoom: number
+  spin: number
 }
 
 function isCaptureMode(): boolean {
   return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('capture') === '1'
 }
 
-type Readout = {
-  years: number
-  summit: number
-  erodedM3: number
-  history: Array<number>
-}
-
 export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const { locale } = useI18n()
   const en = locale === 'en'
-
-  const rootRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const cardRef = useRef<HTMLDivElement>(null)
-  const topRef = useRef<HTMLDivElement>(null)
-  const hintRef = useRef<HTMLDivElement>(null)
-  const handRef = useRef<HTMLDivElement>(null)
-
-  const { beat, goto } = useFiveBeats(controls, { start: 'ask' })
-  const [tool, setTool] = useState<Tool>('uplift')
-  const [rain, setRain] = useState(1)
-  const [paused, setPaused] = useState(false)
-  const [pressing, setPressing] = useState(false)
-  const [released, setReleased] = useState(false)
-  /** 头 50 万年和最近 50 万年各长高多少米。 */
-  const [growth, setGrowth] = useState({ first: 0, last: 0 })
-  const [autoPushing, setAutoPushing] = useState(false)
-  const [readout, setReadout] = useState<Readout>({ years: 0, summit: 0, erodedM3: 0, history: [] })
-  const [webglFailed, setWebglFailed] = useState(false)
-
+  const incoming = useIncomingShareState()
   const [capture] = useState(isCaptureMode)
-  const [initialLandscape] = useState(() => growRange(createLandscape(), capture || worldPrefersReducedMotion() ? OPENING_YEARS : OPENING_READY))
-  const landscapeRef = useRef<Landscape>(initialLandscape)
-  const live = useRef({
-    beat: 'ask' as Beat,
-    tool: 'uplift' as Tool,
-    rain: 1,
-    paused: false,
-    press: null as { x: number; y: number } | null,
+
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const titleRef = useRef<HTMLDivElement>(null)
+  const peakRef = useRef<HTMLDivElement>(null)
+  const heightRef = useRef<HTMLElement>(null)
+  const hintRef = useRef<HTMLDivElement>(null)
+  const sceneRef = useRef<LandscapeScene | null>(null)
+  const valleyRef = useRef<ReturnType<typeof openValley> | null>(null)
+  const frameRef = useRef<Frame | null>(null)
+  const groundRef = useRef<Ground | null>(null)
+
+  const [step, setStep] = useState<StepId>(() => (capture ? 'open' : readOption(incoming, 'step', STEPS, 'open')))
+  const [done, setDone] = useState(false)
+  const [hand, setHand] = useState<Hand>('uplift')
+  const [rain, setRain] = useState(() => readNumber(incoming, 'rain', 1, { min: RAIN_MIN, max: RAIN_MAX }))
+  const [playing, setPlaying] = useState(false)
+  const [card, setCard] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [facts, setFacts] = useState({ years: 0, summit: 0, erodedM3: 0, history: [] as ReadonlyArray<number> })
+  const [fall, setFall] = useState({ from: 0, to: 0 })
+
+  const live = useRef<Live>({
+    step,
+    done: false,
+    hand: 'uplift',
+    rain,
+    press: null,
     keyPress: false,
-    /** 点了“按不住？”以后，替他一直按住地块中心，直到进入“看”。 */
-    autoPress: false,
-    history: [] as Array<number>,
-    /** 上一次给山顶曲线取样时的模拟年份。 */
-    lastSample: 0,
-    interacted: false,
-    /** 山顶在平地、50 万年、100 万年时的高度。 */
-    marks: [] as Array<number>,
-    capture,
+    auto: false,
+    at: CENTRE,
+    catchUp: 0,
+    until: Infinity,
+    changed: null,
+    playing: false,
+    zoom: 1,
+    spin: 0,
   })
 
-  useEffect(() => {
-    live.current.beat = beat
-    live.current.tool = tool
-    live.current.rain = rain
-    live.current.paused = paused
-  }, [beat, tool, rain, paused])
+  const finish = useCallback((value: boolean) => {
+    if (live.current.done === value) return
+    live.current.done = value
+    setDone(value)
+  }, [])
 
-  const markInteraction = useCallback(() => {
-    if (live.current.interacted) return
-    live.current.interacted = true
-    controls.registerInteraction()
-  }, [controls])
+  const pickRain = useCallback((value: number) => {
+    live.current.rain = value
+    setRain(value)
+  }, [])
 
-  // 场景和动画循环：模拟一直在跑，雨一直在下。
+  /** 换一块地。手、雨和进度都从头来。 */
+  const begin = useCallback((ground: Ground, catchUp = 0) => {
+    const state = live.current
+    groundRef.current = ground
+    frameRef.current = null
+    state.at = CENTRE
+    state.catchUp = catchUp
+    state.until = Infinity
+    state.changed = null
+    valleyRef.current?.start(ground, STILL)
+  }, [])
+
+  /** 走到某一步：先把别处留下的收干净，再把地备好。 */
+  const go = useCallback((next: StepId, saved?: { years: number; at: readonly [number, number]; rain: number }) => {
+    const state = live.current
+    const frame = frameRef.current
+    const own = groundRef.current === 'flat' && frame !== null
+    const mild = state.rain === 1
+    state.step = next
+    state.auto = false
+    state.press = null
+    state.keyPress = false
+    state.playing = false
+    state.hand = 'uplift'
+    state.spin = 0
+    state.zoom = 1
+    state.until = Infinity
+    state.changed = null
+    setStep(next)
+    setHand('uplift')
+    setPlaying(false)
+    setCard(false)
+    finish(false)
+    pickRain(1)
+
+    if (next === 'open') {
+      if (groundRef.current !== 'range') begin('range')
+    } else if (next === 'push' || next === 'free') {
+      if (!own || frame.years > 0) begin('flat')
+    } else if (next === 'limit') {
+      if (!own || !mild || frame.years < VALLEYS_YEARS * 0.6) begin('flat', VALLEYS_YEARS * 1.2)
+    } else if (!own || !mild || frame.years < GROWN_YEARS || frame.summit < 2600) {
+      if (own && mild && frame.years < GROWN_YEARS && frame.years > 0) state.catchUp = GROWN_YEARS
+      else begin('flat', GROWN_YEARS)
+    }
+    if (saved && saved.years > 0 && next !== 'open') {
+      begin('flat', saved.years)
+      state.at = saved.at
+      pickRain(saved.rain)
+    }
+  }, [begin, finish, pickRain])
+
+  // 打开页面：从链接里说的那一步开始。
+  const opened = useRef(false)
   useEffect(() => {
     const canvas = canvasRef.current
-    const root = rootRef.current
+    const root = canvas?.parentElement
     if (!canvas || !root) return
     let scene: LandscapeScene
     try {
-      scene = new LandscapeScene(canvas, GRID)
+      scene = new LandscapeScene(canvas, frame => valleyRef.current?.giveBack(frame))
     } catch {
-      setWebglFailed(true)
+      setFailed(true)
       return
     }
-    let reducedMotion = worldPrefersReducedMotion()
-    const stopObserving = observeWorldReducedMotion(() => {
-      reducedMotion = worldPrefersReducedMotion()
+    sceneRef.current = scene
+    const valley = openValley(frame => {
+      frameRef.current = frame
+      scene.receive(frame)
     })
+    valleyRef.current = valley
+    groundRef.current = null
+    const cell = (key: string) => readNumber(incoming, key, CENTRE[0], { min: GRID * 0.12, max: GRID * 0.88 })
+    go(live.current.step, opened.current ? undefined : {
+      years: readNumber(incoming, 'age', 0, { min: 0, max: 400 }) * 10_000,
+      at: [cell('x'), cell('y')],
+      rain: readNumber(incoming, 'rain', 1, { min: RAIN_MIN, max: RAIN_MAX }),
+    })
+    opened.current = true
 
+    let still = worldPrefersReducedMotion()
+    const stopObserving = observeWorldReducedMotion(() => { still = worldPrefersReducedMotion() })
     const resize = () => scene.resize(root.clientWidth, root.clientHeight)
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(root)
 
-    let frameId = 0
+    let request = 0
     let last = performance.now()
-    let lastReadout = 0
-    let glow = 0
+    let lastFacts = 0
+    let sent = ''
+    let ring = 0
+    let clock = 0
     const tick = (now: number) => {
-      // rAF 的时间戳可能比 performance.now() 稍早，第一帧会是负数。
-      const seconds = Math.max(0, Math.min(0.05, (now - last) / 1000))
+      request = requestAnimationFrame(tick)
+      const seconds = Math.max(0, Math.min(0.25, (now - last) / 1000))
       last = now
+      clock += seconds
       const state = live.current
-      const landscape = landscapeRef.current
+      const frame = frameRef.current
+      const years = frame?.years ?? 0
 
-      let pushing = false
-      const target = state.press
-        ? scene.pick(state.press.x, state.press.y)
-        : state.keyPress || state.autoPress
-          ? { gx: (GRID - 1) / 2, gy: (GRID - 1) / 2 }
-          : null
-      if (state.beat === 'ask' && landscape.years < OPENING_YEARS) growRange(landscape, landscape.years + OPENING_STEP)
-      if (target && state.beat !== 'ask') {
-        if (state.tool === 'rock' && state.beat === 'lab') paintHardRock(landscape, target.gx, target.gy, ROCK_BRUSH_CELLS)
-        else {
-          pressUplift(landscape, target.gx, target.gy, PALM_CELLS)
-          pushing = true
-        }
+      // 手在哪里。
+      const touching = state.press ? scene.pick(state.press.x, state.press.y) : null
+      const holding = touching !== null || state.keyPress || state.auto
+      if (touching && state.hand === 'uplift') state.at = touching
+      if (state.catchUp > 0 && frame && years >= state.catchUp - 1) {
+        state.catchUp = 0
+        state.changed = null
+        if (state.step === 'rest') state.until = years + REST_YEARS
       }
 
-      // 五拍里时间只在按住的时候走（按住 1 秒 = 20 万年），一松手就停；
-      // “看”和“懂”停住，结论卡上的读数和“看”的时候一样。实验室里时间一直走。
-      const advancing = state.beat === 'lab' || (state.beat === 'do' && pushing)
-      if (!state.paused && !state.capture && advancing) {
-        const years = Math.min(MAX_STEP_YEARS, YEARS_PER_SECOND * seconds)
-        step(landscape, years, state.rain)
-        if (landscape.years - state.lastSample >= 20_000) {
-          state.lastSample = landscape.years
-          state.history.push(maxHeight(landscape))
-          if (state.history.length > HISTORY_SAMPLES) state.history.shift()
-        }
+      // 时间：按住才走；“下雨”那一步一直有东西在推，“松手”那一步没人推。
+      let drive: Drive = STILL
+      if (state.catchUp > 0) drive = { push: state.at, rock: null, rain: state.rain, speed: CATCH_UP_SPEED, until: state.catchUp }
+      else if (state.step === 'rain') drive = { push: state.at, rock: null, rain: state.rain, speed: HOLD_SPEED * 1.4, until: state.changed ? state.changed.years + RAIN_SETTLE_YEARS * 2.4 : holding ? Infinity : years }
+      else if (state.step === 'rest') drive = { push: null, rock: null, rain: 1, speed: REST_SPEED, until: state.until }
+      else if (state.step === 'free' && state.hand === 'rock') drive = { push: null, rock: touching, rain: state.rain, speed: state.playing ? HOLD_SPEED : 0, until: Infinity }
+      else if (state.step !== 'open') drive = { push: holding ? state.at : null, rock: null, rain: state.rain, speed: holding || state.playing ? HOLD_SPEED : 0, until: Infinity }
+      const wanted = JSON.stringify(drive)
+      if (wanted !== sent) {
+        sent = wanted
+        valley.drive(drive)
       }
 
-      if (state.beat === 'do' && landscape.years >= state.marks.length * HALF_MILLION) state.marks.push(maxHeight(landscape))
-      if (state.beat === 'do' && landscape.years >= SEE_AT_YEARS) {
-        state.beat = 'see'
-        setGrowth({ first: state.marks[1] - state.marks[0], last: maxHeight(landscape) - state.marks[2] })
-        if (state.autoPress) {
-          state.autoPress = false
-          setAutoPushing(false)
-          setPressing(false)
+      // 这一步做完了没有。
+      if (frame && state.catchUp === 0 && !state.done) {
+        if (state.step === 'push' && years >= VALLEYS_YEARS) finish(true)
+        if (state.step === 'limit' && hasStalled(frame.history)) finish(true)
+        if (state.step === 'rain' && state.changed && years >= state.changed.years + RAIN_SETTLE_YEARS) {
+          setFall({ from: state.changed.summit, to: frame.summit })
+          finish(true)
         }
-        goto('see')
+        if (state.step === 'rest' && Number.isFinite(state.until) && years >= state.until - 1) finish(true)
       }
+      if (state.auto && state.done) state.auto = false
 
-      const wantGlow = state.capture || state.beat === 'see' ? 1 : 0
-      glow += (wantGlow - glow) * Math.min(1, seconds * 3)
-
-      const card = cardRef.current
-      const top = topRef.current
-      scene.render(landscape, {
-        riverGlow: glow,
-        focus: glow,
-        opening: state.beat === 'ask' ? 1 : 0,
+      // 画面。
+      const width = root.clientWidth
+      const height = root.clientHeight
+      const running = drive.speed > 0 && years < drive.until
+      const rising = state.step === 'open' && (!frame || years < 2_100_000)
+      const upright = width / height < 0.8
+      const aim = SHOTS[state.step]
+      const grown = state.step === 'open' ? 1 : Math.min(1, (frame?.summit ?? 0) / 3400)
+      // 雨少的时候山会高出很多，镜头退一点。
+      const tall = 1 + Math.max(0, (frame?.summit ?? 0) - 4300) / 6500
+      const mix = (plain: number, peak: number) => plain + (peak - plain) * grown * grown * (3 - 2 * grown)
+      const wander = state.step === 'open' && !still ? Math.sin(clock * 0.07) * 5 : 0
+      const inset = titleRef.current?.getBoundingClientRect()
+      const showRing = state.step !== 'open' && !state.done && state.step !== 'rest' && state.step !== 'rain'
+      const wantRing = holding ? 1 : showRing && state.catchUp === 0 ? 0.75 : 0
+      ring += (wantRing - ring) * Math.min(1, seconds * 6)
+      const pulse = still || holding ? 0 : (clock % 1.8) / 1.8
+      scene.render({
+        shot: {
+          ...aim,
+          y: mix(OVER_PLAIN.y, aim.y) * tall,
+          turn: aim.turn + state.spin + wander,
+          far: mix(OVER_PLAIN.far, aim.far) * tall * state.zoom * (upright ? 1.22 : width / height < 1.45 ? 1.1 : 1),
+          down: mix(OVER_PLAIN.down, aim.down) + (upright ? 3 : 0),
+        },
+        inset: {
+          top: upright && inset ? Math.max(60, inset.bottom - root.getBoundingClientRect().top) : 40,
+          bottom: state.step === 'rain' || state.step === 'free' ? 150 : 90,
+          left: upright ? 0 : width * (state.step === 'open' ? 0.2 : 0.14),
+        },
+        storm: rising ? 0.8 : running ? (state.step === 'rain' || state.step === 'free' ? 0.45 + Math.min(1, state.rain / 2.2) * 0.55 : state.step === 'rest' ? 0.6 : 0.8) : 0,
         rain: state.rain,
-        bottomInset: card?.offsetHeight ? card.offsetHeight + 24 : 30,
-        // 手机上标题在画面上方，电脑上在左边，不占高度。
-        topInset: top && root.clientWidth <= 720 ? top.getBoundingClientRect().bottom - root.getBoundingClientRect().top : 90,
-        reducedMotion,
+        hand: touching && state.hand === 'rock' ? touching : state.at,
+        handShow: capture ? 0 : ring * (holding ? 1 : 1 - pulse * pulse),
+        handRadiusKm: state.hand === 'rock' ? 1.05 : holding ? 3.1 : 1.6 + pulse * 2,
+        flow: state.step === 'push' && state.done && !holding ? 1 : state.step === 'push' ? 0.35 : 0,
+        lines: holding && state.hand === 'uplift' ? ring : 0,
+        still,
       }, seconds)
 
-      // “按住这里”：贴在地块中心，没按的时候才出现。
-      const hint = hintRef.current
-      if (hint) {
-        const show = state.beat === 'do' && !state.press && !state.keyPress && !state.autoPress
-        hint.hidden = !show
+      const peak = peakRef.current
+      if (peak) {
+        const show = frame !== null && state.step !== 'open' && frame.summit > 260
+        peak.hidden = !show
         if (show) {
-          const centre = (GRID - 1) / 2
-          const at = scene.project(centre, centre, landscape.height[Math.round(centre) * GRID + Math.round(centre)])
-          hint.style.transform = `translate(${at.x}px, ${at.y}px)`
+          const at = scene.project(...frame.peak, 0.12)
+          peak.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`
+          if (heightRef.current) heightRef.current.textContent = Math.round(frame.summit).toLocaleString(en ? 'en' : 'zh-CN')
         }
       }
-      const hand = handRef.current
-      if (hand) {
-        hand.hidden = !state.press
-        if (state.press) hand.style.transform = `translate(${state.press.x}px, ${state.press.y}px)`
+      const hint = hintRef.current
+      if (hint) {
+        const show = (state.step === 'push' || state.step === 'free') && !holding && !state.done && state.catchUp === 0 && years < 1
+        hint.hidden = !show
+        if (show) {
+          const at = scene.project(...CENTRE)
+          hint.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`
+        }
       }
-
-      if (now - lastReadout > 180) {
-        lastReadout = now
-        setReadout({
-          years: landscape.years,
-          summit: maxHeight(landscape),
-          erodedM3: landscape.erodedM3,
-          history: state.history.slice(),
-        })
+      if (frame && now - lastFacts > 250) {
+        lastFacts = now
+        setFacts(before => (before.years === frame.years && before.history.length === frame.history.length ? before : { years: frame.years, summit: frame.summit, erodedM3: frame.erodedM3, history: frame.history }))
       }
-      frameId = requestAnimationFrame(tick)
     }
-    frameId = requestAnimationFrame(tick)
+    request = requestAnimationFrame(tick)
 
     return () => {
-      cancelAnimationFrame(frameId)
+      cancelAnimationFrame(request)
       observer.disconnect()
       stopObserving()
+      valley.close()
       scene.dispose()
+      sceneRef.current = null
+      valleyRef.current = null
+      frameRef.current = null
     }
-  }, [goto])
+  }, [capture, en, finish, go, incoming])
 
-  // 拖不动（按不住）的人：点一下，替他按住地块中心。
-  const autoPush = () => {
-    live.current.autoPress = true
-    setAutoPushing(true)
-    setPressing(true)
-    markInteraction()
+  useShareCapture(useCallback(() => sceneRef.current?.capture() ?? null, []))
+  useShareableState({
+    state: {
+      step,
+      ...(rain !== 1 ? { rain } : {}),
+      ...((step === 'limit' || step === 'rain' || step === 'free') && facts.years > 0
+        ? { age: Math.min(400, Math.round(facts.years / 10_000)), x: Math.round(live.current.at[0]), y: Math.round(live.current.at[1]) }
+        : {}),
+    },
+  })
+
+  // 一根手指按住是推地；两根手指，或者鼠标右键，是转和缩放。
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const turning = useRef(false)
+  const place = (event: ReactPointerEvent) => {
+    const rect = canvasRef.current!.getBoundingClientRect()
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
-
-  const pointerPosition = (event: ReactPointerEvent) => {
-    const rect = canvasRef.current?.getBoundingClientRect()
-    return rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : null
-  }
-
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (live.current.beat === 'ask') return
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
       // 合成事件或已经结束的指针没法捕获，按下照样生效。
     }
-    live.current.press = pointerPosition(event)
-    setReleased(false)
-    setPressing(true)
-    markInteraction()
+    const at = place(event)
+    pointers.current.set(event.pointerId, at)
+    const state = live.current
+    turning.current = pointers.current.size > 1 || event.button === 2 || state.step === 'open' || state.step === 'rest' || !sceneRef.current?.pick(at.x, at.y)
+    state.press = turning.current ? null : at
+    if (!turning.current) state.auto = false
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!live.current.press) return
-    live.current.press = pointerPosition(event)
+    const before = pointers.current.get(event.pointerId)
+    if (!before) return
+    const at = place(event)
+    const state = live.current
+    if (turning.current) {
+      const others = [...pointers.current].filter(([id]) => id !== event.pointerId).map(([, p]) => p)
+      const share = 1 / (others.length + 1)
+      state.spin = Math.max(-32, Math.min(32, state.spin - (at.x - before.x) * 0.16 * share))
+      if (others.length > 0) {
+        const was = Math.hypot(before.x - others[0].x, before.y - others[0].y)
+        const is = Math.hypot(at.x - others[0].x, at.y - others[0].y)
+        zoom(was / Math.max(1, is))
+      }
+    } else state.press = at
+    pointers.current.set(event.pointerId, at)
   }
-  const onPointerUp = () => {
-    if (!live.current.press) return
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    pointers.current.delete(event.pointerId)
     live.current.press = null
-    setReleased(true)
-    setPressing(false)
   }
+  const zoom = (by: number) => { live.current.zoom = Math.max(0.55, Math.min(1.25, live.current.zoom * by)) }
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault()
+      zoom(Math.exp(event.deltaY * 0.0012))
+    }
+    canvas.addEventListener('wheel', wheel, { passive: false })
+    return () => canvas.removeEventListener('wheel', wheel)
+  }, [])
 
-  // 键盘：聚焦画布后按住空格，等于按住地块中心。
+  // 键盘：聚焦画面后按住空格，等于按住地面。
   const onKeyDown = (event: ReactKeyboardEvent<HTMLCanvasElement>) => {
-    if (event.key !== ' ' || live.current.beat === 'ask') return
+    if (event.key !== ' ' || live.current.step === 'open' || live.current.step === 'rest') return
     event.preventDefault()
     live.current.keyPress = true
-    setPressing(true)
-    markInteraction()
   }
-  const onKeyUp = (event: ReactKeyboardEvent<HTMLCanvasElement>) => {
-    if (event.key !== ' ') return
-    live.current.keyPress = false
-    setReleased(true)
-    setPressing(false)
-  }
+  const letGo = () => { live.current.keyPress = false }
 
-  const restart = () => {
-    landscapeRef.current = createLandscape()
-    live.current.history = []
-    live.current.lastSample = 0
-    live.current.marks = []
-  }
-
-  const startFlat = () => {
-    markInteraction()
-    restart()
-    setTool('uplift')
-    setRain(1)
-    setPaused(false)
-    setReleased(false)
-    goto('do')
-  }
-
-  const formatYears = (years: number) => {
-    if (en) {
-      if (years < 1_000_000) return `${Math.round(years / 1000).toLocaleString('en')} thousand years`
-      return `${(years / 1_000_000).toFixed(1)} million years`
+  const changeRain = (value: number) => {
+    const state = live.current
+    const frame = frameRef.current
+    if (state.step === 'rain' && frame && state.catchUp === 0) {
+      // 从改动前的山高算起；连着拖的时候只记第一次。
+      const settled = !state.changed || frame.years > state.changed.years + RAIN_SETTLE_YEARS
+      state.changed = { years: frame.years, summit: settled ? frame.summit : state.changed!.summit }
+      finish(false)
     }
-    if (years < 100_000_000) return `${Math.round(years / 10_000).toLocaleString('zh-CN')} 万年`
-    return `${(years / 100_000_000).toFixed(2)} 亿年`
+    pickRain(value)
   }
-  const formatMetres = (metres: number) => `${Math.round(metres).toLocaleString(en ? 'en' : 'zh-CN')} m`
-  const taiRatio = (readout.summit / MOUNT_TAI_M).toFixed(1)
-  const beijingMetres = Math.round(readout.erodedM3 / BEIJING_M2)
-  const metres = (value: number) => Math.round(value / 10) * 10
-  const slowed = growth.last < growth.first * 0.8
+  const pour = () => {
+    const from = live.current.rain
+    const begun = performance.now()
+    const more = () => {
+      if (live.current.step !== 'rain') return
+      const t = worldPrefersReducedMotion() ? 1 : Math.min(1, (performance.now() - begun) / 900)
+      changeRain(Math.round((from + (RAIN_MAX - from) * t * t * (3 - 2 * t)) * 20) / 20)
+      if (t < 1) requestAnimationFrame(more)
+    }
+    more()
+  }
+  const press = () => { live.current.auto = true }
 
-  const sparkline = (() => {
-    const values = readout.history
-    if (values.length < 2) return null
-    const top = Math.max(500, ...values) * 1.1
-    const points = values
-      .map((value, index) => `${((index / (HISTORY_SAMPLES - 1)) * 100).toFixed(1)},${(30 - (value / top) * 28).toFixed(1)}`)
-      .join(' ')
-    return (
-      <svg className="ean-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-        <polyline points={points} />
-      </svg>
-    )
-  })()
+  const metres = (value: number) => `${(Math.round(value / 10) * 10).toLocaleString(en ? 'en' : 'zh-CN')} ${tx('米')}`
+  const lately = growthLately(facts.history)
+  const steps = useMemo<Step<Chapter>[]>(() => [
+    { id: 'open', chapter: 'valley', title: tx('雨刻出山谷'), enter: () => go('open'), seconds: 9 },
+    { id: 'push', chapter: 'push', title: tx('按住地面，把它推高'), enter: () => go('push'), show: press, seconds: 6 },
+    { id: 'limit', chapter: 'push', title: tx('一直按，它会一直长吗？'), enter: () => go('limit'), show: press, seconds: 7 },
+    { id: 'rain', chapter: 'rain', title: tx('把雨下大'), enter: () => go('rain'), show: pour, seconds: 7 },
+    { id: 'rest', chapter: 'rain', title: tx('松手以后'), enter: () => go('rest'), seconds: 16 },
+    { id: 'free', chapter: 'free', title: tx('推一座你自己的山'), enter: () => go('free'), seconds: 12 },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [tx, go])
 
-  const stats = (
-    <div className="ean-stats" aria-live="off">
-      <div>
-        <small>{tx('已过去')}</small>
-        <strong>{formatYears(readout.years)}</strong>
-      </div>
-      <div>
-        <small>{tx('最高峰')}</small>
-        <strong>{formatMetres(readout.summit)}</strong>
-        <em>≈ {taiRatio} {tx('座泰山')}</em>
-      </div>
-      <div className="ean-stats-chart">
-        <small>{tx('山顶高度的变化')}</small>
-        {sparkline}
-      </div>
-    </div>
-  )
+  const words: Record<StepId, { title: string; text: string }> = {
+    open: { title: tx('雨刻出山谷'), text: tx('没有人画过它们。推起一块地，看雨自己动手。') },
+    push: done
+      ? { title: tx('这些河，没有人画'), text: tx('雨水往低处流，汇得越多，冲得越深。山谷就长成了树枝的样子。') }
+      : { title: tx('按住地面，把它推高'), text: tx('雨一直在下。按住 1 秒，就过去 20 万年。') },
+    limit: done
+      ? { title: tx('山长到头了'), text: tx('山越高越陡，雨削得越快。现在你推多少，雨就削掉多少。') }
+      : { title: tx('一直按，它会一直长吗？'), text: tx('按住别松手，盯着山顶的数字。') },
+    rain: done
+      ? { title: fall.to < fall.from ? tx('雨越大，山越矮') : tx('雨越小，山越高'), text: `${tx('地底下推得一样快，山顶却从')} ${metres(fall.from)} ${tx('变成了')} ${metres(fall.to)}${tx('。')}` }
+      : { title: tx('把雨下大'), text: tx('地还在往上推，快慢不变。只动雨量，看山顶。') },
+    rest: done
+      ? { title: tx('山，是推着才高的'), text: tx('没人再推，雨就把它磨成了丘陵。真的山慢得多，阿巴拉契亚山脉已经磨了三亿年。') }
+      : { title: tx('松手以后'), text: tx('没有东西再推它了，雨还在下。') },
+    free: { title: hand === 'rock' ? tx('画一道硬岩') : tx('推一座你自己的山'), text: hand === 'rock' ? tx('在河上画一笔，再让时间走，看河怎么过去。') : tx('按在哪里，山就长在哪里。') },
+  }
+  const { title, text } = words[step]
 
   return (
-    <div ref={rootRef} className={`oss-experience ean-experience is-${beat}${pressing ? ' is-pressing' : ''}${capture ? ' is-capture' : ''}`}>
+    <WorldStage id={WORLD_ID} label={tx('雨刻出山谷')} controls={controls} shade="none">
       <canvas
         ref={canvasRef}
         className="ean-canvas"
+        data-step={step}
         tabIndex={0}
-        aria-label={tx('一块正在下雨的地。按住地面把它推高；聚焦后也可以按住空格键。')}
+        aria-label={tx('一片正在下雨的山地。按住地面把它推高；聚焦后也可以按住空格键。')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onContextMenu={event => event.preventDefault()}
         onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
+        onKeyUp={letGo}
+        onBlur={letGo}
       />
-      {webglFailed && <p className="ean-fallback">{tx('这台设备没能启动三维画面。换一个浏览器，或者打开硬件加速再试。')}</p>}
-
-      <div ref={hintRef} className="ean-hint" hidden aria-hidden="true">
-        <span className="ean-hint-ring" />
-        <span className="ean-hint-text">{tx('按住这里，把地推高')}</span>
-      </div>
-      <div ref={handRef} className="ean-hand" hidden aria-hidden="true">
-        <span className="ean-hand-ring" />
-        <span className="ean-hand-text">
-          {tool === 'rock' && beat === 'lab' ? tx('你在画硬岩') : tx('你的手：把地往上推')}
-        </span>
-      </div>
-
-      <div ref={topRef} className="ean-title">
-        {beat === 'ask' && (
-          <WorldTitle title={tx('雨怎么刻出这些山谷？')} text={tx('没有人画过它们。从一块平地推起，看雨自己动手。')}>
-            <Action primary icon={ArrowRight} onClick={startFlat}>{tx('从一块平地开始')}</Action>
-          </WorldTitle>
-        )}
-        {beat === 'do' && <WorldTitle title={tx('按住地面，把它推高')} text={tx('雨一直在下。按住 1 秒，就过去 20 万年。')} />}
-        {beat === 'see' && (
-          <WorldTitle
-            title={slowed ? tx('山长到头了') : tx('山谷是雨自己刻的')}
-            text={slowed
-              ? <>{tx('头 50 万年长高')} {metres(growth.first).toLocaleString(en ? 'en' : 'zh-CN')} {tx('米，最近 50 万年只长')} {metres(growth.last).toLocaleString(en ? 'en' : 'zh-CN')} {tx('米。山越高越陡，雨削得越狠，最后推多少就削多少。')}</>
-              : tx('你一直在推，雨也一直在削。山越高越陡，雨削得越狠。')}
-          >
-            <Action primary icon={ArrowRight} onClick={() => goto('lab')}>{tx('换个雨量试试')}</Action>
-            <Action onClick={startFlat}>{tx('从平地重来')}</Action>
-          </WorldTitle>
-        )}
-        {beat === 'lab' && (
-          <WorldTitle
-            title={tool === 'rock' ? tx('在河谷上画一道硬岩') : tx('雨越大，山越矮')}
-            text={tool === 'rock' ? tx('看河流怎样对付它。') : tx('拖动降雨，再推一座山，比比能长多高。')}
+      {failed && <p className="ean-fallback">{tx('这台设备没能启动三维画面。换一个浏览器，或者打开硬件加速再试。')}</p>}
+      {!capture && (
+        <>
+          <div ref={peakRef} className="ean-peak" hidden>
+            <span><b ref={heightRef} />{tx('米')}</span>
+          </div>
+          <div ref={hintRef} className="ean-hint" hidden aria-hidden="true"><span>{tx('按住这里')}</span></div>
+          <div ref={titleRef} className="ean-title">
+            <WorldTitle key={`${step}${done}${hand}`} opening={step === 'open'} title={title} text={text} />
+          </div>
+          {(step === 'rain' || step === 'free') && (
+            <Transport
+              label={tx('雨量')}
+              min={RAIN_MIN}
+              max={RAIN_MAX}
+              step={0.05}
+              value={rain}
+              onChange={changeRain}
+              start={tx('雨量')}
+              readout={rain < 0.6 ? tx('干旱') : rain < 1.4 ? tx('普通') : rain < 2.2 ? tx('多雨') : tx('季风')}
+              {...(step === 'free' ? {
+                playing,
+                playLabel: playing ? tx('让时间停下') : tx('让时间走'),
+                onPlay: () => { live.current.playing = !playing; setPlaying(!playing) },
+              } : {})}
+            />
+          )}
+          {step === 'free' && (
+            <Tabs
+              label={tx('手指的作用')}
+              tabs={[{ id: 'uplift', label: tx('推高地面') }, { id: 'rock', label: tx('画硬岩') }]}
+              value={hand}
+              onChange={(next: Hand) => { live.current.hand = next; setHand(next) }}
+            />
+          )}
+          {card && (
+            <Card title={tx('这座山')} onClose={() => setCard(false)} closeLabel={tx('关闭')}>
+              <Chart history={facts.history} label={tx('山顶高度的变化')} />
+              <dl className="ean-facts">
+                <div><dt>{tx('已经过去')}</dt><dd>{en ? `${(facts.years / 1e6).toFixed(2)} million years` : `${Math.round(facts.years / 10_000).toLocaleString('zh-CN')} 万年`}</dd></div>
+                <div><dt>{tx('最近 50 万年长高')}</dt><dd>{metres(lately)}</dd></div>
+                <div><dt>{tx('和泰山比')}</dt><dd>{(facts.summit / MOUNT_TAI_M).toFixed(1)} {tx('倍高')}</dd></div>
+                <div><dt>{tx('冲进海里的岩石')}</dt><dd>{tx('够把北京市埋进')} {Math.round(facts.erodedM3 / BEIJING_M2).toLocaleString(en ? 'en' : 'zh-CN')} {tx('米深')}</dd></div>
+              </dl>
+              <p className="ean-note">{tx('地形是用河流侵蚀模型算出来的，不是真实地点。画面里高度放大了 1.35 倍，细小的冲沟是示意。')}</p>
+            </Card>
+          )}
+          <Tools>
+            {step !== 'open' && <Tool icon={Info} label={tx('这座山')} pressed={card} onClick={() => setCard(value => !value)} />}
+            {step !== 'open' && <Tool icon={ArrowCounterClockwise} label={tx('从平地重来')} onClick={() => go(step === 'free' ? 'free' : 'push')} />}
+          </Tools>
+          <StepBar
+            world={WORLD_ID}
+            label={tx('选择看哪一段')}
+            chapters={[
+              { id: 'valley', label: tx('山谷'), icon: Mountains },
+              { id: 'push', label: tx('推高'), icon: HandPalm },
+              { id: 'rain', label: tx('下雨'), icon: CloudRain },
+              { id: 'free', label: tx('自己来'), icon: PencilSimpleLine },
+            ]}
+            steps={steps}
+            now={step}
+            shown={done}
           />
-        )}
-      </div>
+        </>
+      )}
+    </WorldStage>
+  )
+}
 
-      <div ref={cardRef} className="ean-card" aria-live="polite" hidden={beat === 'ask'}>
-        {beat === 'do' && (
-          <DoHint
-            hint={pressing ? tx('别松手') : released ? tx('继续按住，山还没长成') : tx('按住地面不放')}
-            tail={tx('，手指可以拖动。')}
-            fallback={autoPushing ? undefined : { label: tx('按不住？点这里替你按住'), onClick: autoPush }}
-          >
-            {stats}
-          </DoHint>
-        )}
-
-        {beat === 'see' && (
-          <>
-            <p>{tx('这些河也没人画。雨水往低处流，汇得越多冲得越狠，就刻出了树枝一样的山谷。')}</p>
-            {stats}
-            <p className="ean-note">{tx('河流冲刷模型（Whipple & Tucker 1999）。地形是算出来的，高度放大 2.6 倍。')}</p>
-          </>
-        )}
-
-        {beat === 'lab' && (
-          <>
-            <div className="ean-tools" role="group" aria-label={tx('手指的作用')}>
-              <button type="button" aria-pressed={tool === 'uplift'} onClick={() => setTool('uplift')}>{tx('推高地面')}</button>
-              <button type="button" aria-pressed={tool === 'rock'} onClick={() => setTool('rock')}>{tx('画一道硬岩')}</button>
-            </div>
-            <label className="ean-slider">
-              <span>{tx('降雨')}</span>
-              <input
-                type="range"
-                min={RAIN_MIN}
-                max={RAIN_MAX}
-                step={0.05}
-                value={rain}
-                onChange={(event) => setRain(Number(event.target.value))}
-              />
-              <output>
-                {rain < 0.6 ? tx('干旱') : rain < 1.4 ? tx('普通') : rain < 2.2 ? tx('多雨') : tx('季风')} · ×{rain.toFixed(1)}
-              </output>
-            </label>
-            {stats}
-            <p className="ean-note">
-              {tx('冲进海里的岩石，已经够把整个北京市铺高')} {beijingMetres.toLocaleString(en ? 'en' : 'zh-CN')} {tx('米。')}
-            </p>
-            <div className="ean-row">
-              <button type="button" className="ean-ghost" onClick={() => setPaused((value) => !value)}>
-                {paused ? tx('继续') : tx('暂停')}
-              </button>
-              <button type="button" className="ean-ghost" onClick={restart}>{tx('换一块新地')}</button>
-              <button type="button" className="ean-skip" onClick={startFlat}>{tx('从头再走一遍')}</button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+/** 山顶高度随时间的变化。 */
+function Chart({ history, label }: { history: ReadonlyArray<number>; label: string }) {
+  const { locale } = useI18n()
+  const top = Math.max(1000, Math.ceil(Math.max(0, ...history) / 1000) * 1000)
+  const span = Math.max(50, history.length - 1)
+  const points = history.map((value, index) => `${((index / span) * 100).toFixed(2)},${(60 - (value / top) * 56).toFixed(2)}`).join(' ')
+  const age = span * SAMPLE_YEARS
+  return (
+    <figure className="ean-chart">
+      <svg viewBox="0 0 100 60" preserveAspectRatio="none" role="img" aria-label={label}><polyline points={points} /></svg>
+      <figcaption>
+        <span>{label}</span>
+        <span>{top.toLocaleString(locale === 'en' ? 'en' : 'zh-CN')} m · {locale === 'en' ? `${(age / 1e6).toFixed(1)} Myr` : `${Math.round(age / 10_000)} 万年`}</span>
+      </figcaption>
+    </figure>
   )
 }
