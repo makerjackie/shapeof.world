@@ -95,7 +95,7 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
 
   // ---- the hall: far, and amber like the rooms where chips are really made, so that the machine stands black before it
   const dusk = /* glsl */ `vec3 dusk(vec3 d) { float h = d.y; vec3 c = mix(vec3(.0050, .0034, .0036), vec3(.150, .078, .024), exp(-pow((h - .05) * 3.9, 2.)) * (.40 + .60 * smoothstep(-.9, .8, d.x))); return c * mix(.10, 1., smoothstep(-.26, .03, h)); }`
-  const ground = new Mesh(keep(new PlaneGeometry(44, 24)), keep(new MeshStandardMaterial({ color: '#34373e', roughness: 0.3, metalness: 0 }))); ground.rotation.x = -Math.PI / 2; ground.position.set(0, floor, -2); group.add(ground)
+  const ground = new Mesh(keep(new PlaneGeometry(44, 24)), keep(new MeshStandardMaterial({ color: '#38301f', roughness: 0.34, metalness: 0, envMapIntensity: 0.5 }))); ground.rotation.x = -Math.PI / 2; ground.position.set(0, floor, -2); group.add(ground)
   ;(ground.material as MeshStandardMaterial).onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;')
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${noise}\n${dusk}\nvarying vec3 vSpot;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
