@@ -20,6 +20,8 @@ function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number
   const x = (at: number) => 8 + at / PLOT.beat * (w - 16)
   const y = (at: number) => h * (.76 - ecgAt(at, PLOT) * .5)
   const size = h >= 66 ? 14 : 12
+  // The bracket leaves room for its number, even on a very short curve.
+  const top = Math.max(h * .3, size + 6)
   c.clearRect(0, 0, w, h)
   c.lineJoin = c.lineCap = 'round'
   const line = (from: number, to: number, color: string, width: number) => {
@@ -37,7 +39,7 @@ function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number
     const from = x(PLOT.shut), to = x(PLOT.stop)
     for (const at of [PLOT.shut, PLOT.stop]) {
       c.beginPath()
-      c.moveTo(x(at), marks.paired ? h * .3 : y(at) + 5)
+      c.moveTo(x(at), marks.paired ? top : y(at) + 5)
       c.lineTo(x(at), h)
       c.strokeStyle = ms >= at ? '#ffb19b' : '#ffb19b80'
       c.lineWidth = 1.5
@@ -45,13 +47,13 @@ function drawTrace(c: CanvasRenderingContext2D, w: number, h: number, ms: number
     }
     if (marks.paired) {
       c.beginPath()
-      c.moveTo(from, h * .3)
-      c.lineTo(to, h * .3)
+      c.moveTo(from, top)
+      c.lineTo(to, top)
       c.stroke()
       c.font = '600 ' + size + FONT
       c.textAlign = 'center'
       c.fillStyle = '#ffc3b1'
-      c.fillText(INTERVAL + ' ms', (from + to) * .5, h * .3 - 5)
+      c.fillText(INTERVAL + ' ms', (from + to) * .5, top - 5)
     }
   }
   if (wave) {
