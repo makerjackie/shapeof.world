@@ -755,7 +755,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         store.magnify = approach(store.magnify, store.view === 'drop' ? 1 : 0, 2.6, dt, reduced)
         store.reveal = approach(store.reveal, store.revealTarget, store.revealTarget ? 2.2 : 9, dt, reduced)
         store.beside = approach(store.beside, store.besideTarget, 4, dt, reduced)
-        if (store.magnify > 0.6) store.front = reduced ? THROUGH : Math.min(THROUGH, store.front + dt * 3.4)
+        if (store.magnify > 0.86) store.front = reduced ? THROUGH : Math.min(THROUGH, store.front + dt * 3.4)
         if (store.walk !== store.walkTarget) {
           const stepM = reduced ? Infinity : WALK_SPEED * dt
           store.walk = Math.abs(store.walkTarget - store.walk) <= stepM
@@ -800,8 +800,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         }
         const sceneAlpha = 1 - smoothstep(0.15, 0.85, store.magnify)
         const nearEye = smoothstep(0.86, 1, store.orbit)
-        // The magnified drop covers the whole sky: nothing to paint behind it.
-        if (store.magnify < 0.999) {
+        // The magnified drop covers the whole sky: nothing to paint behind it, once it has its picture of the meadow.
+        if (store.magnify < 0.999 || (store.view === 'drop' && glassRef.current?.wantsField)) {
           const weather = {
             camera, eye, sunElevation: store.sunElevation, bow: bowWeight, second: store.showSecondary, time: clock, still: reduced,
             drops: sceneAlpha * (1 - 0.78 * bowWeight), profile: store.profile, reveal: store.reveal, painted: store.painted,
@@ -870,9 +870,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
           const key = [store.order, store.impact.toFixed(4), store.beside.toFixed(3), store.step === 'angle' ? faceVersion : '-', store.flood].join('/')
           if (key !== strandKey) {
             strandKey = key
-            const beams: Beam[] = [{ order: store.order, impact: store.impact, gain: store.flood ? .3 : 1 }]
+            const beams: Beam[] = [{ order: store.order, impact: store.impact, gain: store.flood ? .5 : 1 }]
             if (store.beside > .01) beams.push({ order: 1, impact: EDGE[1].impact, gain: .5 * store.beside })
-            strandData = strands({ beams, face: store.step === 'angle' ? { order: 1, level: store.face, gain: store.flood ? 1.1 : .75 } : undefined }, !!glassRef.current)
+            strandData = strands({ beams, face: store.step === 'angle' ? { order: 1, level: store.face, gain: store.flood ? .4 : .26 } : undefined }, !!glassRef.current)
           }
           const veil = smoothstep(0.12, 0.7, store.magnify)
           const drawn = glassRef.current?.draw({ ...place, width, height, veil, strands: strandData, front: store.front, time: clock, still: reduced })

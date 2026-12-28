@@ -62,7 +62,7 @@ export const STRAND = 13
 export const HALF = .055
 /** Where the light comes from, and how far it is followed after it leaves. */
 export const COMES = 4.4, GOES = 4.6
-export const FACE = 26
+export const FACE = 24
 export const faceImpact = (i: number) => .012 + (i + .5) / FACE * .972
 /** Half the thickness of one thin ray, in drop radii. */
 const THIN = .0062
@@ -142,7 +142,7 @@ export function strands({ beams, face }: Light, fine = true): Float32Array {
         }
         // The colours of one ray stay joined while they part.
         const next = ends[c + 1] ?? ends[c - 1], wide = Math.max(THIN * 1.6, Math.hypot(next[0] - ends[c][0], next[1] - ends[c][1]) * .6)
-        add(ray.path[ray.path.length - 1], [ends[c][0], ends[c][1]], s, s + GOES, level * KEPT[face.order], level * KEPT[face.order] * THIN / wide, inks[c].rgb, THIN, wide)
+        add(ray.path[ray.path.length - 1], [ends[c][0], ends[c][1]], s, s + GOES, level * KEPT[face.order], level * KEPT[face.order] * THIN / wide * .8, inks[c].rgb, THIN, wide)
       })
     }
   }

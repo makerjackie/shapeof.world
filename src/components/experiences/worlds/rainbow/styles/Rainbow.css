@@ -29,6 +29,10 @@
   .wk[data-shade='side']:has(.rb-experience[data-view='drop'])::before { background: linear-gradient(180deg, rgba(3, 9, 17, .72), rgba(3, 9, 18, .25) 28%, transparent 49%, transparent 74%, rgba(2, 8, 20, .62) 96%); }
 }
 
+/* The note about the colours starts at the left, clear of the light that leaves the drop. */
+.wk:has(.rb-experience[data-view='drop']) .wk-transport > p { padding-left: 14px; text-align: left; }
+@container (max-width: 720px) { .wk:has(.rb-experience[data-view='drop']) .wk-transport > p { padding: 0; text-align: center; } }
+
 /* A single sun slider, with a reset at the same place on every attempt. */
 .rb-experience[data-step='aim'] .rb-canvas { cursor: ns-resize; }
 .wk .rb-sun > div { gap: 10px; padding: 0 6px 0 16px; }

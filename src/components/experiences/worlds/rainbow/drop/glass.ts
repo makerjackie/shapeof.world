@@ -69,10 +69,13 @@ void main() {
   /* the wet meadow, far behind the lens */
   vec3 c = soft(vec2(.5) + (uv - .5) * .92, 5.2);
   float low = dot(c, vec3(.3, .5, .2));
-  c = mix(vec3(low), c, 1.5) * vec3(.82, .84, .83);
+  c = mix(vec3(low), c, 1.08) * vec3(.84, .90, .84);
   c *= .47 - .22 * smoothstep(.2, 1.1, length((uv - vec2(.56, .55)) * vec2(1.1, 1.)));
   c += warm * .15 * exp(-dot((uv - vec2(1.05, .86)) * vec2(1.3, 1.6), (uv - vec2(1.05, .86)) * vec2(1.3, 1.6)) * 2.2);
   /* other drops on their way down, out of focus */
+  /* none of them behind the words */
+  float words = uRes.x > uRes.y ? smoothstep(.32, .40, uv.x) : 1. - smoothstep(.66, .74, uv.y);
+  words = uRes.x > uRes.y ? max(words, 1. - smoothstep(.58, .68, uv.y)) : words;
   for (int i = 0; i < 13; i++) {
     float f = float(i) + 3., near = hash(f * 1.7);
     vec2 at = vec2(hash(f) * 1.08 - .04, fract(hash(f * 2.3) - uTime * (.006 + .016 * near)) * 1.36 - .18);
@@ -80,7 +83,7 @@ void main() {
     if (d > 1.) continue;
     float disc = 1. - smoothstep(.93, 1., d), ring = smoothstep(.6, .96, d) * disc;
     vec3 tint = soft(vec2(at.x, 1. - at.y), 4.6) * 1.25 + warm * .035;
-    c += tint * (disc * .22 + ring * .42) * (.4 + .6 * hash(f * 5.1));
+    c += tint * (disc * .22 + ring * .42) * (.4 + .6 * hash(f * 5.1)) * words;
   }
 
   vec3 beam = light(uv, 0.);
@@ -123,7 +126,7 @@ void main() {
     water += warm * pow(far, 7.) * smoothstep(.72, .985, r) * .5;
     water += vec3(.85, .93, 1.) * smoothstep(.93, 1., r) * .05;
     /* and the beam lights the water around it */
-    water += beam * 1.4 + halo * 1.7 + glow(uv, 6.4) * .5;
+    water += beam * 1.4 + halo * 1.5 + glow(uv, 6.4) * .32;
   }
   c = mix(air, water, inside);
   c = 1. - exp(-c * 1.55);
