@@ -19,7 +19,7 @@ export class Atom {
     this.table = new T.DataTexture(data, n, 1, T.RedFormat, T.HalfFloatType); this.table.minFilter = this.table.magFilter = T.LinearFilter; this.table.needsUpdate = true
     this.order = this.core.map((_, i) => i).sort((a, b) => this.core[a].p[2] - this.core[b].p[2])
     const atoms = NEAR.slice(0, MANY).sort((a, b) => a[2] - b[2])
-    this.fill = new Fill(/* glsl */`uniform sampler2D uTable; uniform vec2 uReach, uTilt; uniform float uCell, uPeak, uBohr, uFm, uX, uTime, uCloud, uCore, uStar, uSpecks, uWarm, uShow; uniform vec4 uAtoms[${MANY}]; uniform vec3 uCool[${MANY}], uHot[${MANY}]; uniform vec4 uBits[12];
+    this.fill = new Fill(/* glsl */`uniform sampler2D uTable; uniform vec2 uReach, uTilt; uniform float uSink, uCell, uPeak, uBohr, uFm, uX, uTime, uCloud, uCore, uStar, uSpecks, uWarm, uShow; uniform vec4 uAtoms[${MANY}]; uniform vec3 uCool[${MANY}], uHot[${MANY}]; uniform vec4 uBits[12];
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1.)), f.x), f.y); }
 // Points that hang on real distances from the middle, so they stream outwards as one falls in. Rings of cells, twice as many each time there is room.
@@ -32,7 +32,7 @@ float specks(vec2 s, float d, float much) {
   return sum;
 }
 void main() {
-  vec2 s = (vUv * 2. - 1.) * uReach; vec3 c = vec3(.0030, .0034, .0125); float d = length(s);
+  vec2 s = (vUv * 2. - 1.) * uReach + vec2(0., uSink); vec3 c = vec3(.0030, .0034, .0125); float d = length(s);
   if (uCloud > 0.) {
     // Brightest where an electron is likeliest to be met. The scale follows the view, so that there is always a middle and a rim.
     vec2 p = s * uBohr * .5; vec3 light = vec3(0.);
@@ -56,13 +56,13 @@ void main() {
   }
   if (uStar > 0.) { float r = max(5.4 / uFm, .0030); c += vec3(1., .76, .46) * uStar * (4. * exp(-d * d / (r * r)) + .00028 / (d * d + r * r * .6) + .0016 / (d + .05)); }
   o = vec4(c * uShow, uShow);
-}`, { uTable: { value: this.table }, uReach: { value: new T.Vector2() }, uTilt: { value: new T.Vector2() }, uCell: { value: 0.05 }, uPeak: { value: 1 }, uBohr: { value: 1 }, uFm: { value: 1 }, uX: { value: 0 }, uTime: { value: 0 }, uCloud: { value: 0 }, uCore: { value: 0 }, uStar: { value: 0 }, uSpecks: { value: 0 }, uWarm: { value: 0 }, uShow: { value: 0 },
+}`, { uTable: { value: this.table }, uReach: { value: new T.Vector2() }, uTilt: { value: new T.Vector2() }, uSink: { value: 0 }, uCell: { value: 0.05 }, uPeak: { value: 1 }, uBohr: { value: 1 }, uFm: { value: 1 }, uX: { value: 0 }, uTime: { value: 0 }, uCloud: { value: 0 }, uCore: { value: 0 }, uStar: { value: 0 }, uSpecks: { value: 0 }, uWarm: { value: 0 }, uShow: { value: 0 },
       uAtoms: { value: atoms.map(a => new T.Vector4(...(a.slice(0, 3).map(v => (v * 1e-12) / BOHR) as [number, number, number]), 1.7 / RADIUS[a[3]])) }, uCool: { value: atoms.map(a => new T.Vector3(...COOL[a[3]])) }, uHot: { value: atoms.map(a => new T.Vector3(...WARM[a[3]])) }, uBits: { value: this.order.map(i => new T.Vector4(...this.core[i].p, this.core[i].proton ? 1 : 0)) } }, over)
   }
   private lined(b: number) { return column(Math.max(b, 1e-3)) / this.whole }
-  draw(l: { x: number; f: number; ax: number; ay: number; side: number; tilt: readonly [number, number]; time: number; calm: boolean }, show: number) {
+  draw(l: { x: number; f: number; ax: number; ay: number; side: number; /** How far below the middle, in sides of the picture. */ sink: number; tilt: readonly [number, number]; time: number; calm: boolean }, show: number) {
     const { x, f } = l, u = this.fill.u
-    u.uReach.value.set(l.ax, l.ay); u.uTilt.value.set(...l.tilt); u.uBohr.value = f / BOHR; u.uFm.value = f / 1e-15; u.uX.value = x; u.uCell.value = 88 / l.side; u.uTime.value = l.calm ? 3 : l.time; u.uShow.value = show
+    u.uReach.value.set(l.ax, l.ay); u.uSink.value = l.sink * 2; u.uTilt.value.set(...l.tilt); u.uBohr.value = f / BOHR; u.uFm.value = f / 1e-15; u.uX.value = x; u.uCell.value = 88 / l.side; u.uTime.value = l.calm ? 3 : l.time; u.uShow.value = show
     // It grows dim on the way in: the same few electrons, over an emptiness that only gets larger.
     u.uCloud.value = 0.03 * smooth(-13.0, -12.0, x) + 0.17 * smooth(-12.3, -11.1, x) + 0.8 * smooth(-11.3, -9.8, x); u.uPeak.value = Math.max(this.lined((f / BOHR) * 0.13), 0.9); u.uWarm.value = smooth(-9.58, -9.24, x)
     u.uSpecks.value = hill(-13.9, -13.0, -10.0, -9.5, x); u.uStar.value = smooth(-13.45, -12.4, x) ** 2 * (1 - smooth(-10.5, -9.75, x)); u.uCore.value = 1 - smooth(-12.5, -12.15, x); this.fill.draw(this.gl)
