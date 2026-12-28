@@ -213,7 +213,7 @@ void main() {
 
   /* The valley, painted twice: in the sun and under cloud. */
   vec2 g = (px - uStrip.xy) / uStrip.zw; g.x = 1. - abs(1. - mod(g.x, 2.)); float land = 0., deep = 1.; vec3 near = vec3(0.);
-  float gs = -gx * 40., light = sunAt(gs), wet = rainAt(gs); vec3 air = mix(vec3(.965, .845, .665), vec3(.70, .775, .82), ramp(1.5, -2.5, p.x)); air = mix(air, vec3(.40, .47, .54), (1. - light) * .8);
+  float gs = -gx * 40., light = sunAt(gs), wet = rainAt(gs) * mix(1., ramp(0., 80., gs), uKind); vec3 air = mix(vec3(.965, .845, .665), vec3(.70, .775, .82), ramp(1.5, -2.5, p.x)); air = mix(air, vec3(.40, .47, .54), (1. - light) * .8);
   if (g.y > 0. && g.y < 1.) {
     vec4 a = texture(uSunny, g); vec3 b = texture(uDull, g).rgb, e = texture(uExtra, g).rgb; land = a.a * ramp(.006, .03, g.y); deep = e.r;
     float patchy = cloudNoise(vec3(g.x * 1.6, g.y * 1.1, .15)).a - .5, l = sunAt(gs + patchy * 60.);
@@ -241,7 +241,7 @@ void main() {
   if (fall > .002 && p.y < base + .8 && p.y > -.75) {
     /* Broad curtains, folds in them, and the drops themselves. */
     float broad = cloudNoise(vec3(lean * .20, .5, uTime * .006)).a - .5, folds = cloudNoise(vec3(lean * .62, p.y * .035 + uTime * .02, .31)).a - .5, fine = cloudNoise(vec3(lean * 1.9, p.y * .07 + uTime * .16, .77)).a - .5;
-    float dense = pow(fall, .55) * ramp(base + .7, base - .15, p.y) * ramp(-.75, -.1, p.y) * sat(mix(1.12, .80, uKind) + 1.1 * broad + 1.0 * folds + .5 * fine) * mix(1., .80, uKind);
+    float dense = pow(fall, .55) * ramp(base + .7, base - .15, p.y) * ramp(-.75, -.1, p.y) * sat(mix(1.12, .80, uKind) + 1.1 * broad + 1.0 * folds + .5 * fine) * mix(1., .80 * ramp(0., 1.9, -lean), uKind);
     vec3 grey = mix(vec3(.095, .135, .185), vec3(.22, .285, .355), sat(p.y * .18) + uKind * .72); grey = mix(grey, vec3(.55, .63, .69), sat(.22 + 2.1 * folds + 1.3 * fine) * mix(.36, .42, uKind) + .16 * exp(-abs(p.y) * 3.2));
     c = mix(c, grey + uFlash * .16, sat(dense) * mix(.62, .97, behind));
     for (float i = 0.; i < 2.; i++) {
