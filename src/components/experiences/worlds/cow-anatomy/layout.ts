@@ -34,7 +34,7 @@ export const GAP = 44
 const SPREAD = 1 + (GAP * (SHARES.length - 1)) / PLATE.w
 
 export function shapeOf(w: number, h: number): Shape {
-  return w <= 720 || w / h <= .9 ? 'tall' : h <= 510 ? 'low' : 'wide'
+  return h <= 510 && w > h ? 'low' : w <= 720 || w / h <= .9 ? 'tall' : 'wide'
 }
 
 /** The largest animal that fits a frame, `ax` and `ay` say where it leans, 0–1. */
@@ -48,7 +48,7 @@ export function layout(step: StepId, box: Box): Place {
   const { w: W, h: H, top, floor, edge, text } = box, shape = shapeOf(W, H)
   const nothing = { shape, dial: null, dish: 0, dishes: [], plate: null }
   if (shape === 'tall') {
-    const names = step === 'parts' ? 19 : 0, gap = 8, side = Math.max(14, W * .04)
+    const names = step === 'parts' ? 22 : 0, gap = 8, side = Math.max(14, W * .04)
     const d = Math.min(104, (W - 2 * side - 5 * gap) / 6, (floor - top) * .105), wide = 6 * d + 5 * gap, from = (W - wide) / 2
     const first = floor - 12 - 2 * (d + names) - gap
     const dishes = [...row(6, from, first + d / 2, d, gap), ...row(5, from, first + d / 2 + d + names + gap, d, gap)]
@@ -64,16 +64,16 @@ export function layout(step: StepId, box: Box): Place {
     if (step === 'parts') return { ...nothing, dish: d, dishes, cow: fit(4, text + 8, W - 4, first - 12, .5, .5) }
     const w = Math.max(W * 1.9, 0), y = text + (floor - text) * .4
     const s = Math.min(W * .46, (floor - text) * .4)
-    return { ...nothing, cow: { x: W * .5 - w * .262, y: y - w * .175, w }, plate: { x: W - side - s, y: floor - 14 - s, s } }
+    return { ...nothing, cow: { x: W * .5 - w * .262, y: y - w * .175, w }, plate: { x: W - side - s, y: floor - 64 - s, s } }
   }
   const low = shape === 'low', column = low ? Math.min(250, W * .36) : Math.max(290, Math.min(430, W * .27)), x0 = edge + column + (low ? 8 : 20), x1 = W - (low ? 14 : edge * .55)
   if (step === 'whole') return { ...nothing, cow: fit(low ? W * .2 : W * .05, top + (low ? 0 : 6), x1, floor - 6, .86, .5) }
   if (step === 'cut') {
-    const gap = low ? 6 : 12, room = low ? x1 - x0 : W - 2 * edge, d = Math.max(30, Math.min((floor - top) * (low ? .15 : .135), (room - 10 * gap) / 11, 124)), wide = 11 * d + 10 * gap
-    const from = low ? x0 + (room - wide) / 2 : (W - wide) / 2, y = floor - (low ? 4 : 12) - d
-    const s = Math.max(76, Math.min(column, y - text - (low ? 10 : 36), 380))
-    return { ...nothing, dish: d, dishes: row(11, from, y + d / 2, d, gap), cow: fit(x0, top + 6, x1, y - (low ? 6 : 16), .6, .4),
-      dial: { x: edge - (low ? 0 : s * .04), y: text + (y - text - s) * (low ? .2 : .45), s } }
+    const gap = low ? 6 : 12, from = low ? x0 : edge + column * .82, room = x1 - from, d = Math.max(30, Math.min((floor - top) * (low ? .15 : .135), (room - 10 * gap) / 11, 124)), wide = 11 * d + 10 * gap
+    const y = floor - (low ? 4 : 12) - d
+    const s = Math.max(76, Math.min(column, (low ? y - 10 : floor - 36) - text, 380))
+    return { ...nothing, dish: d, dishes: row(11, from + (room - wide) / 2, y + d / 2, d, gap), cow: fit(x0, top + 6, x1, y - (low ? 6 : 16), .6, .4),
+      dial: { x: edge - (low ? 0 : s * .04), y: text + ((low ? y : floor) - text - s) * (low ? .2 : .45), s } }
   }
   if (step === 'share') return { ...nothing, cow: fit(x0, top + (low ? 30 : 64), x1, floor - (low ? 4 : 18), .6, .5, SPREAD) }
   if (step === 'parts') return { ...nothing, cow: fit(x0, top + (low ? 2 : 14), x1, floor - (low ? 6 : 20), .6, .5) }

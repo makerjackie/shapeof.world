@@ -10,7 +10,7 @@ export type WallState = {
   cow: { x: number; y: number; w: number }
   /** Column the knife has reached. */
   knife: number
-  /** For each region, how far it has gone from the wall, 0–1. Index 0 is unused. */
+  /** For each number on the map, how far that piece has gone from the wall, 0–1. */
   gone: Float32Array
   /** How much the animal is shown divided by weight, or as a map of cuts, 0–1 each. */
   share: number
@@ -32,7 +32,7 @@ in vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 uSize; uniform float uDpr, uTile, uKnife, uShare, uMap, uGap, uPick, uFade, uLit; uniform vec3 uCow; uniform vec2 uLamp;
-uniform float uGone[12]; uniform float uCuts[7]; uniform vec3 uReady;
+uniform float uGone[16]; uniform float uCuts[7]; uniform vec3 uReady;
 uniform sampler2D tHide, tMuscle, tBone, tIds;
 out vec4 color;
 const vec2 P = vec2(${PLATE.w}., ${PLATE.h}.);
@@ -40,20 +40,25 @@ float hash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 bool inside(vec2 p) { return p.x > 0. && p.y > 0. && p.x < P.x && p.y < P.y; }
-vec3 plate(sampler2D t, vec2 p, float ready) { return inside(p) && ready > 0. ? mix(vec3(1), texture(t, p / P, -.5).rgb, ready) : vec3(1); }
+// The size of a pixel is given by hand: guessed by the card, it is wrong wherever a branch begins, and draws a line there.
+vec3 plate(sampler2D t, vec2 p, float ready) { float d = .7 * P.x / (uCow.z * uDpr); return ready > 0. ? mix(vec3(1), textureGrad(t, p / P, vec2(d / P.x, 0), vec2(0, d / P.y)).rgb, ready) : vec3(1); }
 // The map has hard edges, so its answers are blended between the four nearest points.
+int number(ivec2 at) { return int(texelFetch(tIds, clamp(at, ivec2(0), ivec2(999, 625)), 0).r * 15.9375 + .5); }
+// A long cut comes off in two pieces and is one cut again on the map of names; 12 is the neck around its best part.
+int cutOf(int id) { return id > 12 ? id - 6 : id == 12 ? 0 : id; }
 float gone(vec2 p) {
-  float tail = smoothstep(0., 130., uKnife - 60. - p.x), sum = 0.; vec2 u = p * .5 - .5, f = fract(u); ivec2 b = ivec2(floor(u));
-  for (int i = 0; i < 4; i++) { ivec2 o = ivec2(i & 1, i >> 1); int id = int(texelFetch(tIds, clamp(b + o, ivec2(0), ivec2(999, 625)), 0).r * 12.75 + .5);
+  float tail = smoothstep(0., 130., uKnife - 60. + 260. * smoothstep(1890., 1988., uKnife) - p.x), sum = 0.; vec2 u = p * .5 - .5, f = fract(u); ivec2 b = ivec2(floor(u));
+  for (int i = 0; i < 4; i++) { ivec2 o = ivec2(i & 1, i >> 1); int id = number(b + o);
     sum += (id < 2 ? tail : uGone[id]) * (o.x == 1 ? f.x : 1. - f.x) * (o.y == 1 ? f.y : 1. - f.y); }
   return sum;
 }
 float picked(vec2 p) {
   if (uPick > 10.5) { float c = cos(${(TRIPE.turn * Math.PI / 180).toFixed(4)}), s = sin(${(TRIPE.turn * Math.PI / 180).toFixed(4)}); vec2 d = p - vec2(${TRIPE.x}., ${TRIPE.y}.); d = vec2(d.x * c + d.y * s, d.y * c - d.x * s) / vec2(${TRIPE.rx}., ${TRIPE.ry}.); return 1. - smoothstep(.98, 1.02, length(d)); }
-  float sum = 0.; vec2 u = p * .5 - .5, f = fract(u); ivec2 b = ivec2(floor(u));
-  for (int i = 0; i < 4; i++) { ivec2 o = ivec2(i & 1, i >> 1); float id = floor(texelFetch(tIds, clamp(b + o, ivec2(0), ivec2(999, 625)), 0).r * 12.75 + .5);
-    sum += (abs(id - uPick) < .5 ? 1. : 0.) * (o.x == 1 ? f.x : 1. - f.x) * (o.y == 1 ? f.y : 1. - f.y); }
-  return sum;
+  // Seen large, so its edge is drawn with a softer brush: nine points, weighted.
+  float sum = 0.; vec2 u = p * .5; ivec2 b = ivec2(floor(u)); vec2 f = fract(u) - .5; int pick = int(uPick + .5);
+  vec3 wx = vec3(.5 * (.5 - f.x) * (.5 - f.x), .75 - f.x * f.x, .5 * (.5 + f.x) * (.5 + f.x)), wy = vec3(.5 * (.5 - f.y) * (.5 - f.y), .75 - f.y * f.y, .5 * (.5 + f.y) * (.5 + f.y));
+  for (int i = 0; i < 9; i++) { ivec2 o = ivec2(i % 3, i / 3); if (cutOf(number(b + o - 1)) == pick) sum += wx[o.x] * wy[o.y]; }
+  return smoothstep(.06, .94, sum);
 }
 float luma(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
 vec3 wash(vec3 print, vec3 c) { float l = luma(print); return l < .46 ? mix(c * .2, c, l / .46) : mix(c, mix(c, vec3(1), .78), (l - .46) / .54); }
@@ -61,7 +66,7 @@ vec3 back(vec3 print) { return mix(vec3(1), mix(vec3(luma(print)), print, .4), .
 void main() {
   vec2 at = vec2(gl_FragCoord.x, uSize.y * uDpr - gl_FragCoord.y) / uDpr, p = (at - uCow.xy) / uCow.z * P.x;
   vec3 hide = plate(tHide, p, uReady.x), print = hide;
-  if (uShare < 1. && inside(p)) {
+  if (uShare < 1.) {
     vec3 muscle = plate(tMuscle, p, uReady.y);
     float px = P.x / uCow.z, cut = smoothstep(-px, px, uKnife - p.x);
     if (cut > 0.) print = mix(hide, mix(muscle, plate(tBone, p, uReady.z), gone(p)), cut);
@@ -75,6 +80,7 @@ void main() {
       if (in_ <= 0. || !inside(q)) continue;
       vec3 h = plate(tHide, q, uReady.x), c = i == 5 ? plate(tMuscle, q, uReady.y) : i == 3 ? plate(tBone, q, uReady.z) : i == 2 ? h : wash(h, i == 0 ? vec3(.62, .43, .47) : i == 1 ? vec3(.50, .60, .60) : vec3(.90, .73, .42));
       float body = 1. - smoothstep(.86, .97, i == 3 ? c.b : h.b), face = 1. - smoothstep(0., 2.2 * px, min(q.x - from, to - q.x));
+      if (i < 2 || i == 4) c = mix(vec3(1), c, body);
       c = mix(c, c * .42, face * body);
       if (uPick > -.5 && abs(float(i) - uPick) > .5) c = mix(c, back(c), uFade);
       piece = mix(piece, c, in_);

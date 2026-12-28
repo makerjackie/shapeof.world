@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { translateExperienceText } from '~/i18n/experience'
 import { cuts, NECK_KG, primals } from './cow-data'
 import { layout, shapeOf, STEPS, type Box } from './layout'
-import { behind, isCut, KNIFE, meatBehind, REGIONS } from './regions'
+import { cutAt, isCut, KNIFE, meatBehind, meatIn, PIECES, REGIONS } from './regions'
 import { columnAt, divisions, helpings, LIVE_KG, servings, shareKg, SHARES, STEER_LB, yearsOfHelpings } from './yield-model'
 
 describe('from cow to meat', () => {
@@ -42,8 +42,8 @@ describe('the divided cow', () => {
 
 describe('the knife', () => {
   it('starts with nothing cut and ends with all eleven in their dishes', () => {
-    expect(REGIONS.filter(region => isCut(region, KNIFE.start))).toHaveLength(0)
-    expect(REGIONS.filter(region => isCut(region, KNIFE.end))).toHaveLength(11)
+    expect(PIECES.filter(piece => isCut(piece, KNIFE.start))).toHaveLength(0)
+    expect(new Set(PIECES.filter(piece => isCut(piece, KNIFE.end)).map(piece => piece.cut)).size).toBe(11)
   })
   it('weighs more meat the further it goes, from none to all', () => {
     const steps = Array.from({ length: 60 }, (_, i) => meatBehind(KNIFE.start + (KNIFE.end - KNIFE.start) * i / 59))
@@ -51,9 +51,22 @@ describe('the knife', () => {
     expect(steps.at(-1)).toBeCloseTo(1, 6)
     expect(steps.every((part, i) => !i || part >= steps[i - 1])).toBe(true)
   })
-  it('does not weigh the tongue as meat', () => {
-    expect(meatBehind(REGIONS[0].x[1])).toBe(0)
-    expect(behind(REGIONS[0], REGIONS[0].x[1])).toBe(1)
+  it('puts the tongue in its dish without weighing it', () => {
+    const tongue = PIECES.find(piece => piece.cut === 'tongue')!
+    expect(isCut(tongue, tongue.x[1])).toBe(true)
+    expect(meatBehind(tongue.x[1])).toBe(0)
+  })
+  it('moves the scale only when a piece of meat has come off', () => {
+    for (let column = KNIFE.start; column < KNIFE.end; column++) {
+      const off = PIECES.filter(piece => piece.x[1] === column + 1).reduce((sum, piece) => sum + meatIn(piece), 0)
+      expect(meatBehind(column + 1) - meatBehind(column)).toBeCloseTo(off, 9)
+    }
+  })
+  it('numbers the pieces as the map does and finds the cut under a tap', () => {
+    expect(PIECES.map(piece => piece.id)).toEqual(PIECES.map((_, i) => i + 1))
+    REGIONS.forEach((region, i) => expect(PIECES[i].cut).toBe(region.id))
+    expect(cutAt(0)).toBeUndefined()
+    expect(cutAt(14 * 16)).toBe('flank')
   })
 })
 

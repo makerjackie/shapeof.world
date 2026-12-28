@@ -12,13 +12,19 @@ Use case: scientific-educational. Asset type: ONE sprite atlas for an interactiv
 
 # The cow, its muscles and its skeleton
 
-`plate-hide-v1.webp`, `plate-muscle-v1.webp`, `plate-bone-v1.webp` (2000 px wide) and the smaller `-s` versions (1100 px) are made from three lithographs by Hermann Dittrich (1868-1946) for W. Ellenberger and H. Baum, *Handbuch der Anatomie der Tiere fuer Kuenstler*, volume II, *Das Rind*, Leipzig (Wikimedia Commons gives 1889 and 1911-1925). Scans: University of Wisconsin Digital Collections. Public domain:
+`plate-hide-v1.webp`, `plate-muscle-v1.webp`, `plate-bone-v1.webp` (2000 px wide) and the smaller `-s` versions (1100 px) are made from three lithographs by Hermann Dittrich (1868-1946) for W. Ellenberger and H. Baum, *Handbuch der Anatomie der Tiere fuer Kuenstler*, volume II, *Das Rind*, 3rd edition, Dieterich'sche Verlagsbuchhandlung, Leipzig (Wikimedia Commons gives 1889 and 1911-1925). They are not generated images. Scans: University of Wisconsin Digital Collections.
+
+Licence: public domain. Wikimedia Commons marks all three files PD-Art (author's life plus 70 years) with the Creative Commons Public Domain Mark 1.0; checked 2026-12-29. No attribution is required, we give it anyway:
 
 - https://commons.wikimedia.org/wiki/File:Das_Rind,_Tafel_1.jpg (the living animal)
 - https://commons.wikimedia.org/wiki/File:Das_Rind,_Tafel_II.jpg (muscles)
 - https://commons.wikimedia.org/wiki/File:Das_Rind,_Tafel_3.jpg (skeleton)
 
-Changes: the three plates aligned to one another; paper tone, reference letters, leader lines and a library stamp removed; coloured by us (the originals are black on cream). On the muscle plate the head, horns, hooves and tail tip are taken from the first plate, so the head keeps its coat. The animal drawn is a dairy cow; the weights on the page are those of a fed beef steer.
+Changes: the three plates aligned to one another; paper tone, reference letters, leader lines and a library stamp removed; coloured by us (the originals are black on cream). On the muscle plate the head, horns, hooves and tail tip are taken from the first plate, so the head keeps its coat. The library stamp lay across the near hind foot on the skeleton plate; the small bones there were filled in from their surroundings and are not exact. No other bone was touched: the plate still shows the 7 neck vertebrae, 13 ribs and 6 lumbar vertebrae numbered on the original. The animal drawn is a dairy cow; the weights on the page are those of a fed beef steer.
+
+# Map of the cuts
+
+`src/components/experiences/worlds/cow-anatomy/regions.png` was drawn for this page over the muscle plate, after table 2 and figure A.19 of the Chaozhou standard DB4451/T 9-2024. The figure itself is not copied.
 
 # Knife and scale
 

@@ -41,15 +41,15 @@ export function CowAnatomy({ controls, worldId = 'cow-anatomy' }: { controls: Ex
     { id: 'cut', chapter: 'cut', title: tx('把刀往右推'), enter: () => enter('cut'), show: () => { setDone(true); table.current?.cut(); setColumn(KNIFE.end) }, seconds: 9 },
     { id: 'share', chapter: 'share', title: tx('不到一半是肉'), enter: () => enter('share') },
     { id: 'parts', chapter: 'parts', title: tx('哪块肉，长在哪里？'), enter: () => enter('parts') },
-    { id: 'neck', chapter: 'parts', title: tx('最稀罕的脖仁，只有一两斤'), enter: () => enter('neck') },
+    { id: 'neck', chapter: 'parts', title: tx('一头牛，脖仁只有一两斤'), enter: () => enter('neck') },
   ]
   const item = cutOf(cut), primal = primals[item.primal]
   const words = {
     whole: { title: <>{tx('一头牛，')}<br />{tx('能变成多少肉？')}</>, text: copy.opening(l) },
-    cut: done ? { title: copy.cutDone(l), text: copy.meals(l) } : { title: tx('把刀往右推'), text: tx('刀走到哪，哪一段就装进盘子。旁边的秤只称肉。') },
+    cut: done ? { title: copy.cutDone(l), text: copy.meals(l) } : { title: tx('把刀往右推'), text: tx('每切下一块，秤就往上走。牛舌和百叶是内脏，不称。') },
     share: { title: tx('不到一半是肉'), text: share ? copy.share(l, share) : tx('按重量，把牛分成六份。点一份，看它去了哪里。') },
     parts: { title: tx('哪块肉，长在哪里？'), text: tx('点一块看看。名字是潮汕牛肉火锅店的叫法。') },
-    neck: { title: tx('最稀罕的脖仁，只有一两斤'), text: copy.neck(l) },
+    neck: { title: tx('一头牛，脖仁只有一两斤'), text: copy.neck(l) },
   }[step]
   return (
     <WorldStage id={worldId} label={tx('一头牛，能变成多少肉？')} controls={controls} shade="none">
@@ -62,7 +62,7 @@ export function CowAnatomy({ controls, worldId = 'cow-anatomy' }: { controls: Ex
             <i className="ca-food" aria-hidden="true" style={{ backgroundPosition: `${item.atlas[0] / 3 * 100}% ${item.atlas[1] / 2 * 100}%` }} />
             <h3>{tx(item.label)}</h3>
             <p>{tx(item.texture)}{l === 'zh' ? '，' : ', '}{tx('涮')} {tx(item.time)}</p>
-            <p>{primal.share === null ? tx('算内脏，不算在肉里。') : copy.primal(l, tx(primal.label), primal.share)}</p>
+            <p>{primal.share === null ? <>{tx(item.where)}{l === 'zh' ? '。' : '. '}{tx('算内脏，不算在肉里。')}</> : copy.primal(l, tx(item.where), tx(primal.label), primal.share)}</p>
           </div>
         ) : step === 'neck' ? <p className="ca-small">{tx('这是行业里的说法，不是统计数字。')}</p> : undefined} />
       <Tools><Tool icon={Info} label={tx('这些数字从哪来')} pressed={asking} onClick={() => setAsking(true)} /></Tools>
@@ -70,9 +70,9 @@ export function CowAnatomy({ controls, worldId = 'cow-anatomy' }: { controls: Ex
         chapters={[{ id: 'whole', label: tx('看牛'), icon: Cow }, { id: 'cut', label: tx('动刀'), icon: Knife }, { id: 'share', label: tx('分份'), icon: ChartPieSlice }, { id: 'parts', label: tx('部位'), icon: MapPinArea }]} steps={steps} />
       {asking && (
         <Explain title={tx('这些数字从哪来')} closeLabel={tx('关闭')} onClose={() => setAsking(false)}>
-          <p>{tx('按美国育肥肉牛的典型值，换算到 600 公斤。中国的本地黄牛个头小，出肉也少一些。')}</p>
+          <p>{tx('按美国育肥肉牛的典型值，换算到 600 公斤。牛的肥瘦、修得多干净，都能让肉差出几十公斤。中国的本地黄牛个头小，出肉也少一些。')}</p>
           <p>{copy.table(l)}</p>
-          <p>{tx('画出自一百多年前的德国解剖挂图，画的是一头奶牛，颜色是后来上的。部位的分界是餐饮分法的示意，不是每块肌肉的边。')}</p>
+          <p>{tx('画出自一百多年前的德国解剖挂图，画的是一头奶牛，颜色是后来上的。部位照潮州的牛肉火锅标准来画，分界是示意，不是每块肌肉的边。')}</p>
           <p>{tx('盘子里的肉片是 AI 画的。涮几秒说的是口感，吃之前要确认熟透。')}</p>
         </Explain>
       )}

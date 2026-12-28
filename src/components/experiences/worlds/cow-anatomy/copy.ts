@@ -26,8 +26,8 @@ export const copy = {
     fat: `Fat, ${kg.fat} kg. Rendered into tallow, the base of many a hotpot.`,
     meat: `Meat, ${kg.meat} kg. The largest of the six, and still only two fifths.`,
   })[name],
-  primal: (l: Locale, label: string, share: number) => l === 'zh' ? `长在${label}。这一带占全身骨肉的 ${Math.round(share)}%。` : `From the ${label}, which makes up ${Math.round(share)}% of the carcass.`,
-  neck: (l: Locale) => l === 'zh' ? `${LIVE_KG} 公斤的牛，脖仁只有 ${NECK_KG.low} 到 ${NECK_KG.high} 公斤，够涮 ${dunks.low} 到 ${dunks.high} 次。`
+  primal: (l: Locale, where: string, label: string, share: number) => l === 'zh' ? `${where}。${label}一带占全身骨肉的 ${Math.round(share)}%。` : `${where}. The ${label} as a whole is ${Math.round(share)}% of the carcass.`,
+  neck: (l: Locale) => l === 'zh' ? `${LIVE_KG} 公斤的牛，只出 ${NECK_KG.low} 到 ${NECK_KG.high} 公斤，够涮 ${dunks.low} 到 ${dunks.high} 次。`
     : `A ${LIVE_KG} kg animal has only ${NECK_KG.low} to ${NECK_KG.high} kg of it, enough for ${dunks.low} to ${dunks.high} dips in the hotpot.`,
   table: (l: Locale) => l === 'zh'
     ? `肉 ${kg.meat}、肥油 ${kg.fat}、骨头 ${kg.bone}、皮 ${kg.hide}、内脏和头蹄 ${kg.offal}、水分和其他 ${kg.other}，加起来 ${LIVE_KG} 公斤，都取整到 5 公斤。`

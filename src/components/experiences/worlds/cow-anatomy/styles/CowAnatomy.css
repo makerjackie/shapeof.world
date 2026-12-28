@@ -23,6 +23,8 @@
 .ca-world[data-flat] .ca-wall { display: none; }
 .ca-air, .ca-lines, .ca-dishes, .ca-regions, .ca-shares { pointer-events: none; }
 .ca-dishes, .ca-regions, .ca-shares { inset: 0; }
+/* What is on its way passes over the dishes and under the knife. */
+.ca-air { z-index: 2; }
 .ca-probe { visibility: hidden; left: var(--wk-edge); top: var(--wk-top); bottom: calc(var(--wk-rail) + 59px); width: 1px; }
 .ca-flat img { position: absolute; left: 0; top: 0; width: 100%; mix-blend-mode: multiply; }
 .ca-flat img:last-child { clip-path: inset(0 0 0 calc(var(--ca-knife, 0) * 100%)); }
@@ -31,6 +33,7 @@
 /* The knife, the dishes and the scale lie on the tiles under the same lamp. */
 .ca-knife { left: 0; top: 0; z-index: 3; will-change: transform; opacity: 0; visibility: hidden; transition: opacity var(--wk-move), visibility 0s var(--wk-move); outline-offset: -8px; border-radius: 30px; }
 .ca-world[data-step='cut'] .ca-knife { opacity: 1; visibility: visible; transition-delay: .35s, 0s; }
+.ca-knife[data-byhand] { outline: none; }
 .ca-knife img { display: block; width: 100%; height: 100%; }
 .ca-grip { position: absolute; left: 63%; top: 34%; display: grid; place-items: center; width: 58px; height: 34px; margin-left: -29px; border-radius: 30px; background: var(--wk-accent); box-shadow: 0 5px 14px #3d241045; transition: opacity var(--wk-quick), scale var(--wk-quick); }
 .ca-grip svg { width: 34px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -50,10 +53,11 @@
 .ca-dial text { fill: #3a2f27; font: 600 13px var(--wk-font); text-anchor: middle; }
 .ca-hand path { fill: #8e2f22; stroke: none; }
 .ca-hand circle { fill: #8e2f22; }
-.ca-dial p { left: 0; right: 0; top: 63%; text-align: center; line-height: 1; }
-.ca-dial strong { font: 900 calc(var(--s) * .105)/1 var(--ca-serif); font-variant-numeric: tabular-nums; }
-.ca-dial small { color: var(--wk-soft); font-size: 13px; }
+.ca-dial p { left: 0; right: 0; top: 62.5%; text-align: center; line-height: 1; }
+.ca-dial strong { font: 900 calc(var(--s) * .092)/1 var(--ca-serif); font-variant-numeric: tabular-nums; }
+.ca-dial small { display: block; margin-top: 2px; color: var(--wk-soft); font-size: 13px; }
 .ca-dial[data-small] p { left: 104%; top: 36%; right: auto; white-space: nowrap; text-align: left; }
+.ca-dial[data-small] small { display: inline; }
 .ca-dial[data-small] strong { font-size: clamp(30px, calc(var(--s) * .38), 54px); }
 
 /* Lines and names printed on the animal. */
@@ -63,12 +67,12 @@
 .wk .ca-region, .wk .ca-share { position: absolute; opacity: 0; visibility: hidden; }
 .ca-regions[data-on] .ca-region { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--wk-move) .9s; }
 .ca-world:not([data-shape='tall']) .ca-region { min-height: 40px; padding: 0 5px; translate: -50% -50%; }
-.ca-region span { padding: 5px 10px 6px; border-radius: 4px; background: #fffaf0f0; color: #2a211b; box-shadow: 0 1px 4px #4d351640; font-size: 14px; font-weight: 600; line-height: 1.15; transition: background var(--wk-quick), color var(--wk-quick); }
+.ca-region span { padding: 5px 10px 6px; border-radius: 4px; background: #fffaf0f0; color: #2a211b; box-shadow: 0 1px 4px #4d351640; font-size: 16px; font-weight: 600; line-height: 1.15; transition: background var(--wk-quick), color var(--wk-quick); }
 .ca-region[aria-pressed='true'] span { background: var(--wk-accent); color: #fff; }
-.ca-world[data-shape='low'] .ca-region span { padding: 3px 6px; font-size: 12px; }
+.ca-world[data-shape='low'] .ca-region span { padding: 2px 5px 3px; font-size: 13px; }
 .ca-world[data-shape='low'] .ca-region { min-height: 30px; padding: 0 2px; }
 .ca-world[data-shape='tall'] .ca-region { align-items: flex-end; border-radius: 12px; }
-.ca-world[data-shape='tall'] .ca-region span { padding: 1px 5px 2px; background: none; box-shadow: none; font-size: 12px; }
+.ca-world[data-shape='tall'] .ca-region span { padding: 1px 5px 3px; background: none; box-shadow: none; font-size: 14px; white-space: nowrap; }
 .ca-world[data-shape='tall'] .ca-region[aria-pressed='true'] span { background: var(--wk-accent); }
 .ca-dish[data-picked] { scale: 1.1; z-index: 1; }
 .wk .ca-share { align-items: flex-start; opacity: 1; visibility: visible; pointer-events: auto; animation: ca-in .5s 1.3s backwards; }
@@ -82,7 +86,7 @@
 /* Words. */
 .wk .ca-title { text-shadow: 0 0 3px var(--ca-glow), 0 0 10px var(--ca-glow), 0 0 22px var(--ca-glow); }
 .wk .ca-title :is(h1, h2) { font-family: var(--ca-serif); font-weight: 900; letter-spacing: 0; }
-.wk .ca-title > p:not(.wk-kicker) { color: #44382e; font-size: 15px; line-height: 1.75; }
+.wk .ca-title > p:not(.wk-kicker) { color: #44382e; font-size: 15px; line-height: 1.75; text-wrap: pretty; }
 .wk .ca-title::after { display: none; }
 .wk .ca-title.is-opening { top: auto; bottom: calc(var(--wk-rail) + 59px + 5.5cqh); left: var(--wk-edge); max-width: 34cqw; transform: none; }
 .wk .ca-title.is-opening h1 { margin: 0 0 14px; font-size: clamp(42px, 4.1cqw, 88px); line-height: 1.18; }
@@ -99,7 +103,11 @@
 .wk:has(> .ca-world) .wk-steps-marks button::before { background: #1f5d4c38; }
 .wk:has(> .ca-world) .wk-next { color: #fff; }
 .wk:has(> .ca-world) .wk-tools .wk-round { background: var(--wk-glass); border: 1px solid var(--wk-rule); box-shadow: 0 2px 8px #5b45281f; }
-.wk:has(> .ca-world) .wk-explain-card :is(h2, p) { color: var(--wk-ink); }
+.wk:has(> .ca-world) .wk-explain { background: #3b2c1c73; }
+.wk:has(> .ca-world) .wk-explain-card { padding: 28px 32px 22px; background: linear-gradient(180deg, #fffcf5, #f7f0e2); box-shadow: 0 24px 60px #3b2c1c59, inset 0 0 0 1px #7a695026; color: #44382e; font-size: 15px; }
+.wk:has(> .ca-world) .wk-explain-card h2 { margin: 0 44px 14px 0; color: var(--wk-ink); }
+.wk:has(> .ca-world) .wk-explain-card p { margin: 0 0 12px; color: #44382e; line-height: 1.75; }
+.wk:has(> .ca-world) .wk-explain-card .wk-round:hover { background: #1f5d4c14; }
 @media (hover: hover) {
   .wk:has(> .ca-world) :is(.wk-round:enabled, .wk-steps-tab:not([data-here]) > button):hover { background: #1f5d4c14; }
   .ca-region:not([aria-pressed='true']):hover span { background: #e3efe9; }
@@ -115,6 +123,7 @@
   .ca-pick .ca-food { display: none; }
   .ca-pick h3 { font-size: 20px; }
   .ca-pick p { font-size: 13px; line-height: 1.6; }
+  .wk:has(> .ca-world) .wk-explain-card { padding: 22px 20px 14px; }
   .ca-share span { font-size: 12px; }
   .ca-share strong { font-size: 28px; }
   .ca-share small { font-size: 12px; }
