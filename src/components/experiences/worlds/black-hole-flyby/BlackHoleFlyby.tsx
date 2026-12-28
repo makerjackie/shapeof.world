@@ -426,7 +426,7 @@ function Choice<Id extends string>({ label, options, value, onChange }: { label:
 }
 
 /** Who took the pictures of the Milky Way. Not marked as an overlay on purpose: it stays when the controls are hidden.
- * Phones have no room for it below the buttons. There it waits in the card, and returns to the picture without controls. */
+ * Phones have no room for it below the buttons. They show it on the first page and in front of the Milky Way, and keep it in the card. */
 function Credit({ tx }: { tx: Tx }) {
   const link = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>
   return (

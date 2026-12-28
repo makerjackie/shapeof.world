@@ -374,7 +374,7 @@ describe('words', () => {
     for (const part of ['ESO/S. Brunier', 'ESO/S. Guisard', 'www.eso.org/~sguisard', 'CC BY 4.0', '有改动']) expect(credit).toContain(part)
     expect(credit).not.toContain('data-experience-overlay')
     expect(world).toContain('\n      <Credit tx={tx} />\n')
-    // Phones hide that line below the buttons, so the card has to carry it as well.
+    // Phones drop that line on most stops, so the card has to carry it as well.
     const card = world.slice(world.indexOf('{panel && !failed && ('), world.indexOf('<StepBar'))
     expect(card).toContain('<Credit tx={tx} />')
   })
