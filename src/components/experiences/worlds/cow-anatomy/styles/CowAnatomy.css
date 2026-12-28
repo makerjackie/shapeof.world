@@ -1,267 +1,139 @@
-/* One live scene in the middle; the question on top; one card at the bottom says what to do and what came of it. */
-.ca-world {
-	--ca-bg: #17110e;
-	--ca-ink: #f4eadb;
-	--ca-muted: #b9a895;
-	--ca-line: rgba(244, 234, 219, 0.16);
-	--ca-card: rgba(32, 24, 19, 0.92);
-	--ca-accent: #ffd166;
-	--ca-meat: #cf4b40;
-	--ca-good: #7fd8a4;
-	--ca-miss: #ff9b85;
-	--beat-ink: var(--ca-ink);
-	--beat-muted: var(--ca-muted);
-	--beat-line: var(--ca-line);
-	--beat-accent: var(--ca-accent);
-	--beat-good: var(--ca-good);
-	--beat-miss: var(--ca-miss);
-	position: absolute;
-	inset: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	padding: var(--experience-safe-top, 78px) max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px))
-		max(16px, env(safe-area-inset-left, 0px));
-	overflow: hidden;
-	background: radial-gradient(ellipse at 50% 35%, #2a1d16 0, var(--ca-bg) 70%);
-	color: var(--ca-ink);
-	font-family: var(--font-sans, 'Manrope'), 'PingFang SC', 'Microsoft YaHei', sans-serif;
-	color-scheme: dark;
+/* A butcher's shop with white glazed tiles, one warm lamp and bottle-green trim. The only strong
+   colour on the page is the animal; the green is for everything that can be pressed. */
+/* Noto Serif SC Black, only the characters of this page's titles. A new character in a title needs a new cut, see SOURCE.md. */
+@font-face { font-family: 'Cow Heavy'; src: url('./heavy.woff2') format('woff2'); font-weight: 900; font-display: swap; }
+.experience-page:has(.ca-world) {
+  --world-accent: #1f5d4c; --experience-ink: #3b2f26; --experience-ink-strong: #241b15; --experience-hover: #3b2f2614;
+  --experience-icon-shadow: 0 0 0 transparent; --experience-brand-shadow: none; --experience-shade: 0;
+  background: #e4dbcb;
 }
-.ca-world * {
-	box-sizing: border-box;
+.wk:has(> .ca-world) {
+  --wk-ink: #2a211b; --wk-soft: #65574a; --wk-accent: #1f5d4c; --wk-rule: #7a695038; --wk-behind: none;
+  --wk-glass: linear-gradient(180deg, #fffdf8f2, #f8f2e6f2); --wk-glass-shadow: 0 10px 26px #5b45281f, 0 1px 2px #5b45282b;
+  --ca-glow: #f7f0e3; --ca-serif: 'Cow Heavy', 'Songti SC', 'Noto Serif SC', var(--serif, Georgia), serif;
+  color-scheme: light; background: #e9e0d0;
 }
-.ca-world button {
-	font: inherit;
-	color: inherit;
-	cursor: pointer;
-	border: 0;
-	background: none;
-}
-.ca-world button:focus-visible,
-.ca-scene:focus-visible,
-.ca-region:focus-visible {
-	outline: 2px solid var(--ca-accent);
-	outline-offset: 3px;
+.ca-world { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; background: repeating-linear-gradient(90deg, #cfc4b2 0 1.5px, transparent 1.5px 90px), repeating-linear-gradient(#cfc4b2 0 1.5px, transparent 1.5px 90px), radial-gradient(circle at 60% 10%, #fbf5ea, #d8cdb9); }
+.ca-world[data-step='cut'] { cursor: grab; touch-action: pan-y; }
+.ca-world[data-held] { cursor: grabbing; }
+.ca-world > * { position: absolute; }
+.wk .ca-wall, .wk .ca-air { left: 0; top: 0; width: 100%; height: 100%; }
+.ca-wall { opacity: 0; transition: opacity var(--wk-move); }
+.ca-world[data-ready] .ca-wall { opacity: 1; }
+.ca-world[data-flat] .ca-wall { display: none; }
+.ca-air, .ca-lines, .ca-dishes, .ca-regions, .ca-shares { pointer-events: none; }
+.ca-dishes, .ca-regions, .ca-shares { inset: 0; }
+.ca-probe { visibility: hidden; left: var(--wk-edge); top: var(--wk-top); bottom: calc(var(--wk-rail) + 59px); width: 1px; }
+.ca-flat img { position: absolute; left: 0; top: 0; width: 100%; mix-blend-mode: multiply; }
+.ca-flat img:last-child { clip-path: inset(0 0 0 calc(var(--ca-knife, 0) * 100%)); }
+.ca-flat img:first-child { clip-path: inset(0 calc(100% - var(--ca-knife, 0) * 100%) 0 0); }
+
+/* The knife, the dishes and the scale lie on the tiles under the same lamp. */
+.ca-knife { left: 0; top: 0; z-index: 3; will-change: transform; opacity: 0; visibility: hidden; transition: opacity var(--wk-move), visibility 0s var(--wk-move); outline-offset: -8px; border-radius: 30px; }
+.ca-world[data-step='cut'] .ca-knife { opacity: 1; visibility: visible; transition-delay: .35s, 0s; }
+.ca-knife img { display: block; width: 100%; height: 100%; }
+.ca-grip { position: absolute; left: 63%; top: 34%; display: grid; place-items: center; width: 58px; height: 34px; margin-left: -29px; border-radius: 30px; background: var(--wk-accent); box-shadow: 0 5px 14px #3d241045; transition: opacity var(--wk-quick), scale var(--wk-quick); }
+.ca-grip svg { width: 34px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ca-world[data-held] .ca-grip { scale: .92; }
+.ca-dish { position: absolute; opacity: 0; transition: opacity var(--wk-move); }
+.ca-dish[data-on] { opacity: 1; transition-delay: .5s; }
+.ca-dish::before { content: ''; position: absolute; inset: 9% 6% 1%; border-radius: 50%; box-shadow: 0 5px 12px #4d351666, 0 1px 3px #4d351666; }
+.ca-dish b, .ca-food { position: absolute; inset: 0; background: url('/assets/worlds/cow-anatomy/fresh-cuts-atlas-v1.webp') 0 0 / 400% 300%; }
+.ca-dish b + b { opacity: 0; }
+.ca-dial { opacity: 1; animation: ca-in .5s .3s backwards; }
+@keyframes ca-in { from { opacity: 0; } }
+.ca-dial > * { position: absolute; }
+.ca-dial img { inset: 0; width: 100%; height: 100%; }
+.ca-dial svg { overflow: visible; border-radius: 50%; background: radial-gradient(circle at 42% 30%, #fffdf6, #f6eeddf2 62%, #dccfb9); box-shadow: inset 5px 7px 12px #5a42256b, inset -2px -2px 5px #fff9; }
+.ca-dial path { stroke: #3a2f27; stroke-width: 1; }
+.ca-dial path.is-long { stroke-width: 2.4; }
+.ca-dial text { fill: #3a2f27; font: 600 13px var(--wk-font); text-anchor: middle; }
+.ca-hand path { fill: #8e2f22; stroke: none; }
+.ca-hand circle { fill: #8e2f22; }
+.ca-dial p { left: 0; right: 0; top: 63%; text-align: center; line-height: 1; }
+.ca-dial strong { font: 900 calc(var(--s) * .105)/1 var(--ca-serif); font-variant-numeric: tabular-nums; }
+.ca-dial small { color: var(--wk-soft); font-size: 13px; }
+.ca-dial[data-small] p { left: 104%; top: 36%; right: auto; white-space: nowrap; text-align: left; }
+.ca-dial[data-small] strong { font-size: clamp(30px, calc(var(--s) * .38), 54px); }
+
+/* Lines and names printed on the animal. */
+.ca-lines { overflow: visible; opacity: 0; transition: opacity var(--wk-quick); fill: none; stroke: #fff8ec; stroke-width: 5; stroke-linejoin: round; }
+.ca-world[data-step='parts'] .ca-lines { opacity: .92; transition: opacity var(--wk-move) .9s; }
+.ca-lines .is-leader { stroke: #3a2f27; stroke-width: 2.5; }
+.wk .ca-region, .wk .ca-share { position: absolute; opacity: 0; visibility: hidden; }
+.ca-regions[data-on] .ca-region { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--wk-move) .9s; }
+.ca-world:not([data-shape='tall']) .ca-region { min-height: 40px; padding: 0 5px; translate: -50% -50%; }
+.ca-region span { padding: 5px 10px 6px; border-radius: 4px; background: #fffaf0f0; color: #2a211b; box-shadow: 0 1px 4px #4d351640; font-size: 14px; font-weight: 600; line-height: 1.15; transition: background var(--wk-quick), color var(--wk-quick); }
+.ca-region[aria-pressed='true'] span { background: var(--wk-accent); color: #fff; }
+.ca-world[data-shape='low'] .ca-region span { padding: 3px 6px; font-size: 12px; }
+.ca-world[data-shape='low'] .ca-region { min-height: 30px; padding: 0 2px; }
+.ca-world[data-shape='tall'] .ca-region { align-items: flex-end; border-radius: 12px; }
+.ca-world[data-shape='tall'] .ca-region span { padding: 1px 5px 2px; background: none; box-shadow: none; font-size: 12px; }
+.ca-world[data-shape='tall'] .ca-region[aria-pressed='true'] span { background: var(--wk-accent); }
+.ca-dish[data-picked] { scale: 1.1; z-index: 1; }
+.wk .ca-share { align-items: flex-start; opacity: 1; visibility: visible; pointer-events: auto; animation: ca-in .5s 1.3s backwards; }
+.wk .ca-share:active { transform: none; }
+.ca-share span { display: grid; justify-items: center; align-content: end; height: 60px; color: var(--wk-ink); font-size: 15px; font-weight: 600; line-height: 1.2; white-space: normal; text-align: center; }
+.ca-share strong { font: 900 40px/1.1 var(--ca-serif); }
+.ca-share small { font: 600 15px var(--wk-font); }
+.ca-share[aria-pressed='true'] span { color: var(--wk-accent); }
+.ca-plate { filter: drop-shadow(0 18px 22px #4d351640); }
+
+/* Words. */
+.wk .ca-title { text-shadow: 0 0 3px var(--ca-glow), 0 0 10px var(--ca-glow), 0 0 22px var(--ca-glow); }
+.wk .ca-title :is(h1, h2) { font-family: var(--ca-serif); font-weight: 900; letter-spacing: 0; }
+.wk .ca-title > p:not(.wk-kicker) { color: #44382e; font-size: 15px; line-height: 1.75; }
+.wk .ca-title::after { display: none; }
+.wk .ca-title.is-opening { top: auto; bottom: calc(var(--wk-rail) + 59px + 5.5cqh); left: var(--wk-edge); max-width: 34cqw; transform: none; }
+.wk .ca-title.is-opening h1 { margin: 0 0 14px; font-size: clamp(42px, 4.1cqw, 88px); line-height: 1.18; }
+.wk .ca-title.is-opening > p:not(.wk-kicker) { font-size: clamp(15px, 1.2cqw, 20px); }
+.wk .ca-title > .ca-small { margin-top: 6px; color: var(--wk-soft); font-size: 13px; }
+.ca-pick { position: relative; margin-top: 18px; }
+.ca-pick .ca-food { position: relative; inset: auto; display: block; width: min(24cqw, 34cqh, 320px); aspect-ratio: 1; margin: 0 0 12px -8px; filter: drop-shadow(0 12px 14px #4d351640); }
+.ca-pick h3 { font: 900 26px/1.3 var(--ca-serif); }
+.ca-pick p { color: #44382e; font-size: 14px; line-height: 1.7; }
+
+/* The shared bar and buttons, on a light page. */
+.wk:has(> .ca-world) :is(.wk-steps-tab > button, .wk-steps-tab[data-here] > button) { color: var(--wk-ink); }
+.wk:has(> .ca-world) .wk-steps-tab[data-here] { background: #1f5d4c17; }
+.wk:has(> .ca-world) .wk-steps-marks button::before { background: #1f5d4c38; }
+.wk:has(> .ca-world) .wk-next { color: #fff; }
+.wk:has(> .ca-world) .wk-tools .wk-round { background: var(--wk-glass); border: 1px solid var(--wk-rule); box-shadow: 0 2px 8px #5b45281f; }
+.wk:has(> .ca-world) .wk-explain-card :is(h2, p) { color: var(--wk-ink); }
+@media (hover: hover) {
+  .wk:has(> .ca-world) :is(.wk-round:enabled, .wk-steps-tab:not([data-here]) > button):hover { background: #1f5d4c14; }
+  .ca-region:not([aria-pressed='true']):hover span { background: #e3efe9; }
+  .ca-share:hover span { color: var(--wk-accent); }
 }
 
-.ca-question {
-	display: grid;
-	gap: 8px;
-	justify-items: center;
-	text-align: center;
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk .ca-title, .wk .ca-title.is-opening { top: calc(var(--wk-top) + 8px); bottom: auto; max-width: 88cqw; }
+  .wk .ca-title h2 { margin: 4px 0 4px; font-size: 25px; }
+  .wk .ca-title.is-opening h1 { margin: 4px 0 8px; font-size: clamp(38px, 11cqw, 74px); }
+  .wk .ca-title > p:not(.wk-kicker) { font-size: 14px; line-height: 1.6; }
+  .ca-pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 6px; }
+  .ca-pick .ca-food { display: none; }
+  .ca-pick h3 { font-size: 20px; }
+  .ca-pick p { font-size: 13px; line-height: 1.6; }
+  .ca-share span { font-size: 12px; }
+  .ca-share strong { font-size: 28px; }
+  .ca-share small { font-size: 12px; }
+  .wk:has(> .ca-world:is([data-step='cut'], [data-step='parts'])) .wk-tools { right: 5cqw; bottom: calc(var(--wk-rail) + 76px); }
 }
-.ca-question h1 {
-	margin: 0;
-	font-family: var(--font-serif, 'Noto Serif SC'), 'Songti SC', serif;
-	font-weight: 900;
-	font-size: clamp(26px, 5.4vw, 44px);
-	line-height: 1.2;
-	text-wrap: balance;
+@container (max-height: 510px) and (orientation: landscape) {
+  .ca-probe { bottom: calc(var(--wk-rail) + 44px); }
+  .wk .ca-title { top: calc(var(--wk-top) - 2px); max-width: min(250px, 36cqw); }
+  .wk .ca-title h2 { font-size: 20px; }
+  .wk .ca-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.55; }
+  .wk .ca-title.is-opening { bottom: calc(var(--wk-rail) + 52px); max-width: 44cqw; }
+  .wk .ca-title.is-opening h1 { margin: 0 0 6px; font-size: 33px; }
+  .wk .ca-title.is-opening > p:not(.wk-kicker) { max-width: 200px; font-size: 12px; }
+  .ca-pick { margin-top: 6px; }
+  .ca-pick .ca-food { width: 92px; margin-bottom: 4px; }
+  .ca-pick h3 { font-size: 17px; }
+  .ca-pick p { font-size: 12px; line-height: 1.5; }
+  .ca-share span { height: 60px; font-size: 12px; }
+  .ca-share strong { font-size: 22px; }
+  .ca-share small { font-size: 12px; }
 }
-
-.ca-stage {
-	position: relative;
-	flex: 1;
-	min-height: 0;
-	display: grid;
-	place-items: center;
-}
-/* Absolute, so the canvas's own pixel size can never push the card off screen. */
-.ca-scene {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	touch-action: none;
-	display: block;
-}
-.ca-scene-active {
-	cursor: ew-resize;
-}
-
-.ca-card {
-	align-self: center;
-	width: min(600px, 100%);
-	display: grid;
-	gap: 10px;
-	padding: 16px 18px;
-	background: var(--ca-card);
-	border: 1px solid var(--ca-line);
-	border-radius: 18px;
-}
-.ca-card p {
-	margin: 0;
-	line-height: 1.6;
-}
-/* `.ca-world button` resets borders and backgrounds, so the shared buttons restate theirs here. */
-.ca-big-line {
-	font-size: 18px;
-	font-weight: 700;
-}
-.ca-world .beat-conclusion {
-	font-family: var(--font-serif, 'Noto Serif SC'), 'Songti SC', serif;
-	font-size: clamp(22px, 4.6vw, 30px);
-}
-.ca-src {
-	font-size: 12px;
-	color: var(--ca-muted);
-}
-.ca-row {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 10px;
-}
-.ca-world .beat-primary {
-	background: var(--ca-accent);
-	color: #14110a;
-	font-weight: 700;
-}
-.ca-world .ca-ghost {
-	justify-self: start;
-	min-height: 40px;
-	padding: 8px 14px;
-	border: 1px solid var(--ca-line);
-	border-radius: 99px;
-	color: var(--ca-muted);
-}
-.ca-world .beat-next {
-	border: 1px solid color-mix(in srgb, var(--ca-accent) 40%, transparent);
-	background: rgba(255, 209, 102, 0.08);
-	font-weight: 700;
-}
-.ca-world .beat-next small {
-	font-weight: 500;
-}
-
-/* Lab: the cuts map and one cut at a time. */
-.ca-cow-map {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-}
-.ca-region {
-	cursor: pointer;
-	outline: none;
-}
-.ca-region-fill {
-	fill-opacity: 0.55;
-	stroke: #ffe9d0;
-	stroke-width: 1.4;
-	stroke-linejoin: round;
-	transition: fill-opacity 0.18s;
-}
-.ca-region:hover .ca-region-fill {
-	fill-opacity: 0.8;
-}
-.ca-region.selected .ca-region-fill {
-	fill: var(--ca-accent);
-	fill-opacity: 0.88;
-}
-.ca-map-label text {
-	fill: #fff8ee;
-	text-anchor: middle;
-	paint-order: stroke;
-	stroke: rgba(30, 14, 8, 0.55);
-	stroke-width: 3px;
-	stroke-linejoin: round;
-}
-.ca-map-label.selected text {
-	fill: #1d150f;
-	stroke: none;
-}
-.ca-map-label-outside text,
-.ca-map-label-outside.selected text {
-	fill: var(--ca-ink);
-}
-.ca-region-number {
-	font-size: 12px;
-	opacity: 0.7;
-}
-.ca-region-name {
-	font-size: 17px;
-	font-weight: 700;
-}
-.ca-region-name[data-locale='en'] {
-	font-size: 13px;
-}
-.ca-map-caption {
-	position: absolute;
-	right: 0;
-	bottom: 0;
-	left: 0;
-	margin: 0;
-	color: var(--ca-muted);
-	font-size: 12px;
-	text-align: center;
-	pointer-events: none;
-}
-.ca-cut {
-	display: grid;
-	grid-template-columns: auto 1fr;
-	gap: 10px 14px;
-	align-items: start;
-}
-.ca-plate {
-	width: clamp(92px, 22vw, 140px);
-	aspect-ratio: 1;
-	border-radius: 14px;
-	background-color: #f0e8d7;
-	background-image: url('/assets/worlds/cow-anatomy/fresh-cuts-atlas-v1.webp');
-	background-size: 400% 300%;
-	background-position: var(--plate-x) var(--plate-y);
-	background-repeat: no-repeat;
-}
-.ca-cut-copy {
-	display: grid;
-	gap: 6px;
-}
-.ca-cut-copy h2 {
-	margin: 0;
-	font-size: 22px;
-}
-.ca-cut-copy h2 small {
-	margin-left: 6px;
-	font-size: 14px;
-	font-weight: 500;
-	color: var(--ca-muted);
-}
-.ca-cut .ca-ghost {
-	grid-column: 1 / -1;
-}
-
-@media (max-width: 620px) {
-	.ca-world {
-		gap: 6px;
-	}
-	.ca-card {
-		padding: 14px;
-		gap: 8px;
-	}
-	.ca-cut {
-		grid-template-columns: 72px 1fr;
-	}
-	.ca-plate {
-		width: 72px;
-		border-radius: 10px;
-	}
-	.ca-cut-copy h2 {
-		font-size: 20px;
-	}
-	.ca-region-name {
-		font-size: 24px;
-	}
-	.ca-region-name[data-locale='en'] {
-		font-size: 22px;
-	}
-	.ca-region-number {
-		display: none;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.ca-region-fill {
-		transition: none;
-	}
-}
+@media (prefers-reduced-motion: reduce) { .ca-world *, .ca-share, .ca-dial { animation: none !important; transition-delay: 0s !important; } }

@@ -1,45 +1,35 @@
-import { LIVE_KG, PERSON_KG, yieldKg, yieldShares } from './yield-model';
+import { NECK_KG } from './cow-data'
+import { HELPING_G, helpings, LIVE_KG, servings, shareKg, yearsOfHelpings, type Share } from './yield-model'
 
-type Locale = 'zh' | 'en';
-const kg = yieldKg();
-const meatPercent = Math.round(yieldShares().meat * 100);
-const people = Math.round(kg.meat / PERSON_KG);
+type Locale = 'zh' | 'en'
+const kg = shareKg(), meals = helpings(kg.meat), years = yearsOfHelpings(kg.meat), dunks = servings(NECK_KG.low, NECK_KG.high)
+const number = (value: number) => value.toLocaleString('en-US')
 
 /** Sentences that carry numbers. Static labels go through tx(). */
 export const copy = {
-	firstCut: (l: Locale) =>
-		l === 'zh'
-			? `第一刀：皮、头、蹄、血和内脏，${kg.offal} kg。`
-			: `Cut one: hide, head, feet, blood and organs, ${kg.offal} kg.`,
-	secondCut: (l: Locale) =>
-		l === 'zh'
-			? `第二刀：骨头、肥油、修下的边角和风干掉的水，${kg.trim} kg。`
-			: `Cut two: bone, fat, trimmings and water lost while it chills, ${kg.trim} kg.`,
-	result: (l: Locale) =>
-		l === 'zh'
-			? `${LIVE_KG} kg 的牛，最后只切出约 ${kg.meat} kg 肉，约 ${meatPercent}%。`
-			: `A ${LIVE_KG} kg cow ends up as about ${kg.meat} kg of meat, about ${meatPercent}%.`,
-	feel: (l: Locale) =>
-		l === 'zh'
-			? `${kg.meat} kg 肉，差不多是 ${people} 个你（按一个人 ${PERSON_KG} kg 算）。`
-			: `${kg.meat} kg of meat weighs about as much as ${people} of you (at ${PERSON_KG} kg each).`,
-	pile: (l: Locale, which: 'offal' | 'trim' | 'meat') => {
-		const zh = { offal: '皮、头、蹄、血、内脏', trim: '骨头、肥油、水', meat: '肉' }[which];
-		const en = { offal: 'Hide, head, guts', trim: 'Bone, fat, water', meat: 'Meat' }[which];
-		return `${l === 'zh' ? zh : en} · ${kg[which]} kg`;
-	},
-	cowLabel: (l: Locale) => (l === 'zh' ? `一头牛 · ${LIVE_KG} kg` : `One cow · ${LIVE_KG} kg`),
-	youLabel: (l: Locale) => (l === 'zh' ? `你 · ${PERSON_KG} kg` : `You · ${PERSON_KG} kg`),
-	primalShare: (l: Locale, label: string, share: number) =>
-		l === 'zh'
-			? `长在${label}这一大块里；整块${label}占整片牛（带骨）的 ${share}%。`
-			: `It sits in the ${label}; the whole ${label} is ${share}% of the carcass (bone in).`,
-	neckSource: (l: Locale, low: number, high: number, sourceKg: number, cowKg: number) =>
-		l === 'zh'
-			? `脖仁产量是行业说法（澎湃号，2024：${sourceKg} kg 的牛约 ${low}–${high} kg），这里按 ${cowKg} kg 等比换算，不是统计数据。`
-			: `The neck yield is an industry estimate (The Paper contributor column, 2024: about ${low}–${high} kg from a ${sourceKg} kg cow), scaled here to ${cowKg} kg. It is not a statistic.`,
-	neckAmount: (l: Locale, low: number, high: number, cowKg: number, dunksLow: number, dunksHigh: number) =>
-		l === 'zh'
-			? `一头 ${cowKg} kg 的牛，脖仁只有约 ${low}–${high} kg，够涮 ${dunksLow}–${dunksHigh} 次。`
-			: `A ${cowKg} kg cow has only about ${low}–${high} kg of neck, enough for ${dunksLow}–${dunksHigh} dunks.`,
-};
+  opening: (l: Locale) => l === 'zh' ? `这头牛 ${LIVE_KG} 公斤。拿起刀，从头推到尾看看。` : `This one weighs ${LIVE_KG} kg. Take the knife from head to tail and see.`,
+  cutDone: (l: Locale) => l === 'zh' ? `切完了，肉有 ${kg.meat} 公斤` : `All cut: ${kg.meat} kg of meat`,
+  meals: (l: Locale) => l === 'zh' ? `每顿吃 ${HELPING_G} 克，够吃 ${number(meals)} 顿。一天一顿，能吃${'零一二三四五六七八九'[years]}年多。`
+    : `At ${HELPING_G} g a meal that is ${number(meals)} meals. One a day would last you more than ${['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][years]} years.`,
+  share: (l: Locale, name: Share) => (l === 'zh' ? {
+    offal: `内脏和头蹄，${kg.offal} 公斤。牛舌、毛肚、牛肝、牛蹄，不少也端上了桌。`,
+    other: `水分和其他，${kg.other} 公斤。胃里没消化完的草料就有几十公斤，再加上血和放凉时跑掉的水。`,
+    hide: `皮，${kg.hide} 公斤。大多做成皮鞋、皮带和沙发。`,
+    bone: `骨头，${kg.bone} 公斤。能熬汤，也能做明胶，软糖就靠它弹起来。`,
+    fat: `肥油，${kg.fat} 公斤。炼成牛油，火锅底料里就有它。`,
+    meat: `肉，${kg.meat} 公斤。六份里最大的一份，也只占四成。`,
+  } : {
+    offal: `Organs, head and feet, ${kg.offal} kg. Tongue, tripe, liver and trotters: a good part of it is eaten too.`,
+    other: `Water and the rest, ${kg.other} kg. Tens of kilos are grass and feed still in the stomachs. Then there is blood, and water lost as the meat cools.`,
+    hide: `Hide, ${kg.hide} kg. Most of it becomes shoes, belts and sofas.`,
+    bone: `Bone, ${kg.bone} kg. It makes stock, and gelatine, which gives gummy sweets their bounce.`,
+    fat: `Fat, ${kg.fat} kg. Rendered into tallow, the base of many a hotpot.`,
+    meat: `Meat, ${kg.meat} kg. The largest of the six, and still only two fifths.`,
+  })[name],
+  primal: (l: Locale, label: string, share: number) => l === 'zh' ? `长在${label}。这一带占全身骨肉的 ${Math.round(share)}%。` : `From the ${label}, which makes up ${Math.round(share)}% of the carcass.`,
+  neck: (l: Locale) => l === 'zh' ? `${LIVE_KG} 公斤的牛，脖仁只有 ${NECK_KG.low} 到 ${NECK_KG.high} 公斤，够涮 ${dunks.low} 到 ${dunks.high} 次。`
+    : `A ${LIVE_KG} kg animal has only ${NECK_KG.low} to ${NECK_KG.high} kg of it, enough for ${dunks.low} to ${dunks.high} dips in the hotpot.`,
+  table: (l: Locale) => l === 'zh'
+    ? `肉 ${kg.meat}、肥油 ${kg.fat}、骨头 ${kg.bone}、皮 ${kg.hide}、内脏和头蹄 ${kg.offal}、水分和其他 ${kg.other}，加起来 ${LIVE_KG} 公斤，都取整到 5 公斤。`
+    : `Meat ${kg.meat}, fat ${kg.fat}, bone ${kg.bone}, hide ${kg.hide}, organs, head and feet ${kg.offal}, water and the rest ${kg.other}: ${LIVE_KG} kg in all, each to the nearest 5 kg.`,
+}

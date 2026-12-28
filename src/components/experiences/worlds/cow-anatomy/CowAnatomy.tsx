@@ -1,152 +1,81 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import type { ExperienceControls } from '~/components/ExperienceShell';
-import { BeatResult, Conclusion, DoHint, useFiveBeats } from '~/components/experiences/five-beat';
-import { useI18n } from '~/i18n/index';
-import { useExperienceI18n } from '~/i18n/experience';
-import { ClientOnly } from '~/components/ClientOnly';
-import { worldPath } from '~/lib/world-urls';
-import { copy } from './copy';
-import { NECK_KG, NECK_SOURCE_KG, cuts, primals } from './cow-data';
-import { CowMap } from './CowMap';
-import { CowScene } from './CowScene';
-import { servings } from './yield-model';
-import './styles/CowAnatomy.css';
+import { useRef, useState } from 'react'
+import { ChartPieSlice, Cow, Info, Knife, MapPinArea } from '@phosphor-icons/react'
 
-/** The next question on the size path: from a cow taken apart to your own body. */
-const NEXT_WORLD_ID = 'human-atlas';
+import type { ExperienceControls } from '~/components/ExperienceShell'
+import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
+import { useI18n } from '~/i18n'
+import { useExperienceI18n } from '~/i18n/experience'
+import { readNumber, readOption } from '~/lib/share-state'
+import { useWorldReducedMotion } from '~/lib/world-motion'
+import { StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '../../world-kit'
+import { Explain } from '../../world-ui'
+import { copy } from './copy'
+import { cutOf, cuts, primals, type CutId } from './cow-data'
+import { STEPS, type StepId } from './layout'
+import { KNIFE } from './regions'
+import { Table, type TableHandle } from './Table'
+import { SHARES, type Share } from './yield-model'
+import './styles/CowAnatomy.css'
+
+type Chapter = 'whole' | 'cut' | 'share' | 'parts'
+const cutIds = cuts.map(cut => cut.id) as [CutId, ...CutId[]]
 
 export function CowAnatomy({ controls, worldId = 'cow-anatomy' }: { controls: ExperienceControls; worldId?: string }) {
-	const tx = useExperienceI18n();
-	const { locale } = useI18n();
-	const l = locale === 'en' ? 'en' : 'zh';
-	const { beat, goto, restart: replay } = useFiveBeats(controls, { start: 'do' });
-	const [stage, setStage] = useState(0);
-	const lab = beat === 'lab';
-	const [cutId, setCutId] = useState('neck');
-	const interact = controls.registerInteraction;
-	const cut = cuts.find((c) => c.id === cutId)!;
-	const primal = primals[cut.primal];
-	const neckDunks = servings(NECK_KG.low, NECK_KG.high);
+  const tx = useExperienceI18n(), { locale } = useI18n(), l = locale === 'en' ? 'en' : 'zh', reduced = useWorldReducedMotion()
+  const incoming = useIncomingShareState(), table = useRef<TableHandle>(null)
+  const [step, setStep] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'whole'))
+  const [cut, setCut] = useState<CutId>(() => step === 'neck' ? 'neck' : readOption(incoming, 'cut', cutIds, 'loin'))
+  const [share, setShare] = useState<Share | null>(() => { const name = readOption(incoming, 'part', [...SHARES, 'none'] as const, 'none'); return name === 'none' ? null : name })
+  const [done, setDone] = useState(false), [column, setColumn] = useState(() => step === 'cut' ? readNumber(incoming, 'knife', KNIFE.start, { min: KNIFE.start, max: KNIFE.end }) : KNIFE.start)
+  const [asking, setAsking] = useState(false)
+  useShareableState({ state: { step, ...(step === 'cut' && column > KNIFE.start ? { knife: column } : {}), ...(step === 'parts' ? { cut } : {}), ...(step === 'share' && share ? { part: share } : {}) } })
 
-	function cutOnce() {
-		setStage((s) => Math.min(2, s + 1));
-	}
-	useEffect(() => {
-		if (stage !== 2 || beat !== 'do') return;
-		const timer = window.setTimeout(() => goto('see'), 1100);
-		return () => window.clearTimeout(timer);
-	}, [stage, beat, goto]);
-	function restart() {
-		interact();
-		setStage(0);
-		replay();
-	}
-
-	return (
-		<div className={`ca-world ${lab ? 'ca-lab' : ''}`} data-world={worldId}>
-			<header className="ca-question" data-experience-overlay="true">
-				<h1>{tx(lab ? '最贵的脖仁，一头牛有多少？' : '一头牛，能变成多少肉？')}</h1>
-			</header>
-
-			<div className="ca-stage">
-				{lab ? (
-					<>
-						<CowMap
-							selected={cut.id}
-							onSelect={(id) => {
-								interact();
-								setCutId(id);
-							}}
-						/>
-						<p className="ca-map-caption">{tx('餐饮分区示意 · 非精确肌肉边界')}</p>
-					</>
-				) : (
-					<ClientOnly fallback={null}>
-						<CowScene stage={stage} knifeActive={beat === 'do' && stage < 2} showMeat={stage === 2} onCut={cutOnce} onInteract={interact} />
-					</ClientOnly>
-				)}
-			</div>
-
-			<section className="ca-card" aria-live="polite">
-				{lab ? (
-					<div className="ca-cut">
-						<div
-							className="ca-plate"
-							role="img"
-							aria-label={tx(cut.label)}
-							style={{ '--plate-x': `${(cut.atlas[0] / 3) * 100}%`, '--plate-y': `${(cut.atlas[1] / 2) * 100}%` } as CSSProperties}
-						/>
-						<div className="ca-cut-copy">
-							<h2>
-								{tx(cut.label)} <small>{tx(cut.texture)}</small>
-							</h2>
-							{cut.id === 'neck' && (
-								<p className="ca-big-line">{copy.neckAmount(l, NECK_KG.low, NECK_KG.high, NECK_KG.cowKg, neckDunks.low, neckDunks.high)}</p>
-							)}
-							<p>
-								{primal.share === null
-									? tx('它不算「肉」：第一刀就和皮、头、内脏一起被拿走了。')
-									: copy.primalShare(l, tx(primal.label), primal.share)}
-							</p>
-							<p className="ca-src">
-								{tx(cut.timeLabel)} · {tx('潮州地方标准 DB4451/T 9—2024。口感秒数不是安全线，吃之前要熟透。')}
-							</p>
-							{cut.id === 'neck' && <p className="ca-src">{copy.neckSource(l, NECK_SOURCE_KG.low, NECK_SOURCE_KG.high, NECK_SOURCE_KG.cowKg, NECK_KG.cowKg)}</p>}
-							<p className="ca-src">{tx('点牛身上的其他部位看看。')}</p>
-						</div>
-						<button className="ca-ghost" onClick={restart}>
-							{tx('再切一头牛')}
-						</button>
-					</div>
-				) : beat === 'do' ? (
-					<>
-						{stage === 1 && <p>{copy.firstCut(l)}</p>}
-						{stage === 2 ? (
-							<p>{copy.secondCut(l)}</p>
-						) : (
-							<DoHint
-								hint={tx(stage === 0 ? '在牛身上向右拖刀，切第一刀。' : '再向右拖一刀：剔骨、去肥油。')}
-								fallback={{
-									label: tx('拖不动？点这里切一刀'),
-									onClick: () => {
-										interact();
-										cutOnce();
-									},
-								}}
-							/>
-						)}
-					</>
-				) : beat === 'see' ? (
-					<BeatResult
-						next={{ label: `${tx('原来如此')} →`, onClick: () => goto('know') }}
-					>
-						<p className="ca-big-line">{copy.result(l)}</p>
-						<p>{copy.feel(l)}</p>
-						<p className="ca-src">{tx('剩下的红块就是肉，一块 1 公斤。左边是第一刀拿走的，右边是第二刀拿走的。')}</p>
-					</BeatResult>
-				) : (
-					<Conclusion
-						sentence={tx('一头牛，不到一半能变成肉。')}
-						source={tx('田纳西大学推广处 PB1829')}
-						next={{ href: worldPath(NEXT_WORLD_ID, l), question: tx('身体里的器官、骨骼和血管，究竟怎样叠在一起？') }}
-					>
-						<div className="ca-row">
-							<button
-								className="ca-ghost"
-								onClick={() => {
-									interact();
-									goto('lab');
-								}}
-							>
-								{tx('实验室：最贵的脖仁，一头牛有多少？')}
-							</button>
-							<button className="ca-ghost" onClick={restart}>
-								{tx('再切一次')}
-							</button>
-						</div>
-					</Conclusion>
-				)}
-			</section>
-		</div>
-	);
+  function enter(next: StepId) {
+    controls.registerInteraction()
+    setAsking(false); setDone(false); setShare(null); setCut(next === 'neck' ? 'neck' : 'loin')
+    if (next === 'whole' || next === 'cut') { table.current?.set(KNIFE.start); setColumn(KNIFE.start) }
+    setStep(next)
+  }
+  const steps: Step<Chapter>[] = [
+    { id: 'whole', chapter: 'whole', title: tx('一头牛，能变成多少肉？'), enter: () => enter('whole') },
+    { id: 'cut', chapter: 'cut', title: tx('把刀往右推'), enter: () => enter('cut'), show: () => { setDone(true); table.current?.cut(); setColumn(KNIFE.end) }, seconds: 9 },
+    { id: 'share', chapter: 'share', title: tx('不到一半是肉'), enter: () => enter('share') },
+    { id: 'parts', chapter: 'parts', title: tx('哪块肉，长在哪里？'), enter: () => enter('parts') },
+    { id: 'neck', chapter: 'parts', title: tx('最稀罕的脖仁，只有一两斤'), enter: () => enter('neck') },
+  ]
+  const item = cutOf(cut), primal = primals[item.primal]
+  const words = {
+    whole: { title: <>{tx('一头牛，')}<br />{tx('能变成多少肉？')}</>, text: copy.opening(l) },
+    cut: done ? { title: copy.cutDone(l), text: copy.meals(l) } : { title: tx('把刀往右推'), text: tx('刀走到哪，哪一段就装进盘子。旁边的秤只称肉。') },
+    share: { title: tx('不到一半是肉'), text: share ? copy.share(l, share) : tx('按重量，把牛分成六份。点一份，看它去了哪里。') },
+    parts: { title: tx('哪块肉，长在哪里？'), text: tx('点一块看看。名字是潮汕牛肉火锅店的叫法。') },
+    neck: { title: tx('最稀罕的脖仁，只有一两斤'), text: copy.neck(l) },
+  }[step]
+  return (
+    <WorldStage id={worldId} label={tx('一头牛，能变成多少肉？')} controls={controls} shade="none">
+      <Table ref={table} step={step} cut={cut} share={share} reduced={reduced} start={step === 'cut' ? column : step === 'whole' ? KNIFE.start : KNIFE.end}
+        onCut={id => { controls.registerInteraction(); setCut(id) }} onShare={setShare} onDone={() => setDone(true)}
+        onHold={() => { controls.registerInteraction(); setColumn(table.current!.column()) }} />
+      <WorldTitle opening={step === 'whole'} className={`ca-title is-${step}`} title={words.title} text={words.text}
+        more={step === 'parts' ? (
+          <div className="ca-pick" aria-live="polite">
+            <i className="ca-food" aria-hidden="true" style={{ backgroundPosition: `${item.atlas[0] / 3 * 100}% ${item.atlas[1] / 2 * 100}%` }} />
+            <h3>{tx(item.label)}</h3>
+            <p>{tx(item.texture)}{l === 'zh' ? '，' : ', '}{tx('涮')} {tx(item.time)}</p>
+            <p>{primal.share === null ? tx('算内脏，不算在肉里。') : copy.primal(l, tx(primal.label), primal.share)}</p>
+          </div>
+        ) : step === 'neck' ? <p className="ca-small">{tx('这是行业里的说法，不是统计数字。')}</p> : undefined} />
+      <Tools><Tool icon={Info} label={tx('这些数字从哪来')} pressed={asking} onClick={() => setAsking(true)} /></Tools>
+      <StepBar world={worldId} label={tx('一头牛的去向')} now={step} shown={done}
+        chapters={[{ id: 'whole', label: tx('看牛'), icon: Cow }, { id: 'cut', label: tx('动刀'), icon: Knife }, { id: 'share', label: tx('分份'), icon: ChartPieSlice }, { id: 'parts', label: tx('部位'), icon: MapPinArea }]} steps={steps} />
+      {asking && (
+        <Explain title={tx('这些数字从哪来')} closeLabel={tx('关闭')} onClose={() => setAsking(false)}>
+          <p>{tx('按美国育肥肉牛的典型值，换算到 600 公斤。中国的本地黄牛个头小，出肉也少一些。')}</p>
+          <p>{copy.table(l)}</p>
+          <p>{tx('画出自一百多年前的德国解剖挂图，画的是一头奶牛，颜色是后来上的。部位的分界是餐饮分法的示意，不是每块肌肉的边。')}</p>
+          <p>{tx('盘子里的肉片是 AI 画的。涮几秒说的是口感，吃之前要确认熟透。')}</p>
+        </Explain>
+      )}
+    </WorldStage>
+  )
 }

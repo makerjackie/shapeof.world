@@ -10,8 +10,16 @@ Conversion: cwebp, quality 88, method 6; original dimensions and alpha preserved
 
 Use case: scientific-educational. Asset type: ONE sprite atlas for an interactive Chaoshan beef hotpot food atlas. Create a single landscape 4:3 contact sheet, exactly FOUR equal columns by THREE equal rows, twelve equal SQUARE cells edge to edge with no gutters, borders, text, numbers or labels. Each cell has the identical uniform flat warm ivory background #f0e8d7 and a centered small round celadon-white porcelain plate viewed exactly overhead, plate occupying 85% of each cell, entirely inside cell. Premium editorial food photography, soft consistent natural light, appetizing realistic fresh RAW paper-thin meat slices arranged loosely in a fan of five slices, translucent irregular delicate edges, wet subtle highlights, no thick steaks, no garnishes, no utensils. Every plate separate. Cell contents left to right top to bottom: row1: thin pink beef tongue slices with very fine dense texture; delicately heavily marbled red neck beef slices; fine-grained shoulder beef slices with light marbling; shoulder beef slices with a SINGLE narrow pale connective tissue seam across each slice. Row2: pale ivory-yellow chest fat/connective tissue slices (no red lean meat); red fore shank slices with irregular pale branching connective tissue web; elongated red loin slices with delicate thin fat edge; red and white layered flank slices. Row3: lean red hindquarter slices; red hind shank slices with a prominent irregular branching connective tissue web; pale gray-beige omasum tripe leaf sheets with fine parallel layered folds, NOT honeycomb tripe; one empty matching porcelain plate. Maintain strict grid and identical plate size for CSS sprite extraction. No anatomy diagram, no clinical gore, no text anywhere. This is illustrative food imagery, not a claim of measured histology.
 
-# Shorthorn photo
+# The cow, its muscles and its skeleton
 
-`shorthorn-v1.webp` (1320 px wide, transparent) is cut out of "Shorthorn Bull", a photograph signed Strohmeyer (H. A. Strohmeyer) on a coloured slide issued by the Province of Ontario Picture Bureau, probably in the 1920s. Held by the Community Archives of Belleville and Hastings County, who released the scan under the Public Domain Mark; Wikimedia Commons lists it as PD-Canada: https://commons.wikimedia.org/wiki/File:Shorthorn_Bull_(22803759305).jpg
+`plate-hide-v1.webp`, `plate-muscle-v1.webp`, `plate-bone-v1.webp` (2000 px wide) and the smaller `-s` versions (1100 px) are made from three lithographs by Hermann Dittrich (1868-1946) for W. Ellenberger and H. Baum, *Handbuch der Anatomie der Tiere fuer Kuenstler*, volume II, *Das Rind*, Leipzig (Wikimedia Commons gives 1889 and 1911-1925). Scans: University of Wisconsin Digital Collections. Public domain:
 
-Changes: background removed, picture flipped to face left, two specks on the slide covered with coat from just below, shadows lifted and the red-brown of the coat brought up.
+- https://commons.wikimedia.org/wiki/File:Das_Rind,_Tafel_1.jpg (the living animal)
+- https://commons.wikimedia.org/wiki/File:Das_Rind,_Tafel_II.jpg (muscles)
+- https://commons.wikimedia.org/wiki/File:Das_Rind,_Tafel_3.jpg (skeleton)
+
+Changes: the three plates aligned to one another; paper tone, reference letters, leader lines and a library stamp removed; coloured by us (the originals are black on cream). On the muscle plate the head, horns, hooves and tail tip are taken from the first plate, so the head keeps its coat. The animal drawn is a dairy cow; the weights on the page are those of a fed beef steer.
+
+# Knife and scale
+
+`knife-v1.webp` and `dial-v1.webp` were modelled and rendered for this page in Blender. The figures and the hand on the scale are drawn by the page.

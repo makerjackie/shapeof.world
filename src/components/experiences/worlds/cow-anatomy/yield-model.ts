@@ -1,73 +1,55 @@
 /**
- * From a live steer to meat, scaled from one published worked example:
- * University of Tennessee Extension PB1829, as reprinted by UNL BeefWatch (2020):
- * a 1,400 lb steer gives an 880 lb carcass and about 570 lb of trimmed meat
- * (a mix of boneless and bone-in steaks and roasts).
+ * What a fed beef steer turns into, by weight. Two sources, both percent of live weight in the end:
+ *
+ * - South Dakota State University Extension, "How Much Meat Can You Expect from a Fed Steer?":
+ *   1,200 lb alive, a 750 lb carcass, and from it 490 lb of boneless trimmed beef, 150 lb of fat, 110 lb of bone.
+ * - What leaves before the carcass is weighed: FAO, "Slaughterhouses" (X6114E), table 3, and for the hide the
+ *   FAO range for cattle of 6–8% (X6552E). Whatever those two do not cover is "water and the rest":
+ *   blood, feed still in the stomachs, water lost on the way.
  */
-export const SOURCE_LIVE_LB = 1400;
-export const SOURCE_CARCASS_LB = 880;
-export const SOURCE_MEAT_LB = 570;
+export const STEER_LB = { live: 1200, carcass: 750, meat: 490, fat: 150, bone: 110 } as const
+export const BEFORE_CARCASS_PERCENT = { offal: 16, hide: 7.5 } as const
 
-/** The cow on screen. */
-export const LIVE_KG = 600;
-/** The "you" standing beside it, a round adult weight used only for comparison. */
-export const PERSON_KG = 60;
+/** The animal on the wall. */
+export const LIVE_KG = 600
+/** One helping of raw boneless beef, a round figure for comparison. */
+export const HELPING_G = 100
 
-export type Fate = 'offal' | 'trim' | 'meat';
+/** From the head to the tail, the order in which the animal is divided on the page. */
+export const SHARES = ['offal', 'other', 'hide', 'bone', 'fat', 'meat'] as const
+export type Share = (typeof SHARES)[number]
 
-/** Share of live weight that ends in each pile. */
-export function yieldShares() {
-	const carcass = SOURCE_CARCASS_LB / SOURCE_LIVE_LB;
-	const meat = SOURCE_MEAT_LB / SOURCE_LIVE_LB;
-	return { offal: 1 - carcass, trim: carcass - meat, meat };
+const near5 = (kg: number) => Math.round(kg / 5) * 5
+
+/** To the nearest five kilograms: the sources are averages and say so. The last group closes the sum. */
+export function shareKg(live = LIVE_KG): Record<Share, number> {
+  const of = (lb: number) => near5((live * lb) / STEER_LB.live)
+  const meat = of(STEER_LB.meat), fat = of(STEER_LB.fat), bone = of(STEER_LB.bone)
+  const hide = near5((live * BEFORE_CARCASS_PERCENT.hide) / 100), offal = near5((live * BEFORE_CARCASS_PERCENT.offal) / 100)
+  return { offal, other: live - meat - fat - bone - hide - offal, hide, bone, fat, meat }
 }
 
-/** Whole-kilogram piles that always add back up to the live weight. */
-export function yieldKg(live = LIVE_KG) {
-	const share = yieldShares();
-	const offal = Math.round(live * share.offal);
-	const meat = Math.round(live * share.meat);
-	return { offal, trim: live - offal - meat, meat };
-}
+export const helpings = (kg: number) => Math.floor((kg * 1000) / HELPING_G)
+/** One helping a day, in whole years. */
+export const yearsOfHelpings = (kg: number) => Math.floor(helpings(kg) / 365)
 
-/** Hotpot servings, using the Chaozhou standard's 100–125 g per dunk. */
+/** Hotpot dunks at 100–125 g each, from the Chaozhou standard. */
 export function servings(kgLow: number, kgHigh: number) {
-	return { low: Math.floor((kgLow * 1000) / 125), high: Math.floor((kgHigh * 1000) / 100) };
+  return { low: Math.floor((kgLow * 1000) / 125), high: Math.floor((kgHigh * 1000) / 100) }
 }
 
-export function seeded(index: number, seed: number) {
-	const n = Math.sin(index * 127.1 + seed * 311.7) * 43758.5453123;
-	return n - Math.floor(n);
+/** Running total of the picture's own area from left to right, at every 2.5%: `AREA[n]` is the column where n / 40 of the animal lies behind. */
+export const AREA = [0, 143, 219, 295, 372, 444, 506, 562, 610, 652, 688, 718, 752, 791, 831, 863, 894, 934, 986, 1038, 1089, 1140, 1190, 1239, 1287, 1336, 1387, 1440, 1494, 1544, 1586, 1623, 1658, 1691, 1727, 1766, 1807, 1842, 1871, 1907, 1962] as const
+
+/** The column that has this much of the animal, 0–1, on its left. */
+export function columnAt(part: number) {
+  const at = Math.max(0, Math.min(1, part)) * (AREA.length - 1), i = Math.min(AREA.length - 2, Math.floor(at))
+  return AREA[i] + (AREA[i + 1] - AREA[i]) * (at - i)
 }
 
-export type Cell = { x: number; y: number };
-
-/** In front of the line from behind the ear to the throat, or below the hocks. */
-export const isHeadOrFoot = (c: Cell) => c.y > 455 || (c.y < 225 && c.x + (c.y - 101) * 0.44 < 230);
-/** The top of the animal in the photo, from the neck to the rump. */
-const backLine = (x: number) => 101 + Math.max(0, Math.min(1, (x - 230) / 310)) * 64;
-
-/**
- * Decide which block of the cow leaves in which cut. Head, feet and the
- * belly (where the organs sit) go first; bone and fat are taken from the spine
- * and scattered through the body; what is left is meat.
- */
-export function assignFates(cells: ReadonlyArray<Cell>, live = LIVE_KG): Array<Fate> {
-	const kg = yieldKg(live);
-	const total = cells.length;
-	const offalCount = Math.round((total * kg.offal) / live);
-	const trimCount = Math.round((total * kg.trim) / live);
-	const fates: Array<Fate> = cells.map(() => 'meat');
-	const offalScore = (c: Cell, i: number) => {
-		if (isHeadOrFoot(c)) return 10 + seeded(i, 1);
-		const dx = (c.x - 512) / 150;
-		const dy = (c.y - 292) / 74;
-		return 4 - Math.hypot(dx, dy) + seeded(i, 2) * 0.4;
-	};
-	const order = cells.map((c, i) => i).sort((a, b) => offalScore(cells[b], b) - offalScore(cells[a], a));
-	order.slice(0, offalCount).forEach((i) => (fates[i] = 'offal'));
-	const trimScore = (c: Cell, i: number) => (c.y < backLine(c.x) + 26 ? 0.6 : 0) + seeded(i, 3);
-	const rest = order.slice(offalCount).sort((a, b) => trimScore(cells[b], b) - trimScore(cells[a], a));
-	rest.slice(0, trimCount).forEach((i) => (fates[i] = 'trim'));
-	return fates;
+/** Where the animal is divided so that each piece has the area its weight says: seven columns for six pieces. */
+export function divisions(live = LIVE_KG) {
+  const kg = shareKg(live)
+  let sum = 0
+  return [0, ...SHARES.map(name => Math.round(columnAt((sum += kg[name]) / live)))]
 }
