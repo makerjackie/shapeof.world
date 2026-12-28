@@ -9,11 +9,13 @@ function mirrored(right: ReadonlyArray<Pt>): Array<Pt> {
   return [...right, ...left]
 }
 
-const PERSON_BODY = mirrored([
-  [0.03, 0.86], [0.1, 0.835], [0.132, 0.81], [0.148, 0.74], [0.155, 0.62], [0.152, 0.5], [0.142, 0.462],
-  [0.126, 0.466], [0.122, 0.56], [0.112, 0.7], [0.1, 0.74], [0.098, 0.64], [0.094, 0.53], [0.099, 0.49],
-  [0.092, 0.3], [0.084, 0.06], [0.098, 0.012], [0.094, 0], [0.034, 0], [0.032, 0.05], [0.028, 0.28], [0.012, 0.47], [0, 0.48],
-])
+/** Somebody standing with their arms down, right half from neck to crotch. */
+const PERSON_HALF: ReadonlyArray<Pt> = [
+  [0.021, 0.89], [0.025, 0.858], [0.066, 0.838], [0.106, 0.816], [0.125, 0.772], [0.134, 0.7], [0.141, 0.625], [0.15, 0.55],
+  [0.151, 0.495], [0.154, 0.458], [0.143, 0.42], [0.131, 0.432], [0.129, 0.475], [0.126, 0.52], [0.113, 0.63], [0.098, 0.728],
+  [0.089, 0.66], [0.083, 0.6], [0.092, 0.53], [0.096, 0.47], [0.091, 0.39], [0.077, 0.285], [0.077, 0.2], [0.055, 0.062],
+  [0.078, 0.016], [0.07, 0], [0.032, 0], [0.025, 0.04], [0.023, 0.1], [0.022, 0.2], [0.019, 0.29], [0.011, 0.42], [0, 0.462],
+]
 
 const TOWER = mirrored([
   [0.06, 0], [0.06, 0.16], [0.047, 0.17], [0.047, 0.33], [0.036, 0.345], [0.036, 0.5], [0.026, 0.515],
@@ -53,32 +55,30 @@ export function hatch(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
   ctx.stroke()
 }
 
+/** One smooth closed outline through all points. */
+function outline(ctx: CanvasRenderingContext2D, points: ReadonlyArray<Pt>, map: Mapper) {
+  const at = (i: number) => points[(i + points.length) % points.length]
+  ctx.moveTo(...map(...at(0)))
+  points.forEach((p, i) => {
+    const before = at(i - 1), next = at(i + 1), after = at(i + 2)
+    ctx.bezierCurveTo(...map(p[0] + (next[0] - before[0]) / 6, p[1] + (next[1] - before[1]) / 6), ...map(next[0] - (after[0] - p[0]) / 6, next[1] - (after[1] - p[1]) / 6), ...map(...next))
+  })
+  ctx.closePath()
+}
+
 export function drawPerson(ctx: CanvasRenderingContext2D, baseX: number, baseY: number, heightPx: number, ink: string, alpha: number) {
   if (alpha <= 0.01 || heightPx < 6) return
   const map: Mapper = (x, y) => [baseX + x * heightPx, baseY - y * heightPx]
   ctx.save()
   ctx.globalAlpha *= alpha
+  ctx.fillStyle = ink
   ctx.beginPath()
-  trace(ctx, PERSON_BODY, map)
-  const [hx, hy] = map(0, 0.928)
-  ctx.moveTo(hx + heightPx * 0.066, hy)
-  ctx.arc(hx, hy, heightPx * 0.066, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(8, 12, 10, 0.92)'
+  outline(ctx, mirrored(PERSON_HALF), map)
   ctx.fill()
-  ctx.save()
-  ctx.clip()
-  ctx.strokeStyle = ink
-  ctx.globalAlpha *= 0.42
-  ctx.lineWidth = Math.max(0.6, heightPx * 0.004)
-  hatch(ctx, baseX - heightPx * 0.2, baseY - heightPx, heightPx * 0.4, heightPx, Math.max(2.4, heightPx * 0.014))
-  ctx.restore()
+  const [hx, hy] = map(0, 0.934)
   ctx.beginPath()
-  trace(ctx, PERSON_BODY, map)
-  ctx.moveTo(hx + heightPx * 0.066, hy)
-  ctx.arc(hx, hy, heightPx * 0.066, 0, Math.PI * 2)
-  ctx.strokeStyle = ink
-  ctx.lineWidth = Math.max(0.8, heightPx * 0.005)
-  ctx.stroke()
+  ctx.ellipse(hx, hy, heightPx * 0.047, heightPx * 0.065, 0, 0, Math.PI * 2)
+  ctx.fill()
   ctx.restore()
 }
 
@@ -89,7 +89,7 @@ export function drawTower(ctx: CanvasRenderingContext2D, baseX: number, baseY: n
   ctx.globalAlpha *= alpha
   ctx.beginPath()
   trace(ctx, TOWER, map)
-  ctx.fillStyle = 'rgba(8, 12, 10, 0.9)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.94)'
   ctx.fill()
   ctx.save()
   ctx.clip()
@@ -119,7 +119,7 @@ export function drawMountain(ctx: CanvasRenderingContext2D, baseX: number, baseY
   ctx.globalAlpha *= alpha
   ctx.beginPath()
   trace(ctx, MOUNTAIN, map)
-  ctx.fillStyle = 'rgba(8, 12, 10, 0.88)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.94)'
   ctx.fill()
   ctx.save()
   ctx.clip()
@@ -142,7 +142,7 @@ export function drawStation(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.save()
   ctx.globalAlpha *= alpha
   ctx.strokeStyle = ink
-  ctx.fillStyle = 'rgba(8, 12, 10, 0.9)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.94)'
   ctx.lineWidth = Math.max(0.8, size * 0.08)
   ctx.beginPath()
   ctx.moveTo(x - size, y)
@@ -180,7 +180,7 @@ export function drawGlobe(
   if (r > 3 && haloPx > 0.5) {
     const atmosphere = ctx.createRadialGradient(cx, cy, Math.max(0, r - haloPx * 0.2), cx, cy, r + haloPx)
     atmosphere.addColorStop(0, glow)
-    atmosphere.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    atmosphere.addColorStop(1, 'rgba(247, 238, 220, 0)')
     ctx.fillStyle = atmosphere
     ctx.beginPath()
     ctx.arc(cx, cy, r + haloPx, 0, Math.PI * 2)
@@ -188,7 +188,7 @@ export function drawGlobe(
   }
   ctx.beginPath()
   ctx.arc(cx, cy, r, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(6, 9, 8, 0.96)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.96)'
   ctx.fill()
   if (r < 3) {
     ctx.fillStyle = ink

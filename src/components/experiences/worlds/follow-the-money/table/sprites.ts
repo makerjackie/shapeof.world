@@ -1,0 +1,25 @@
+import wood from '../art/wood.webp'
+import hereOpen from '../art/chef-open.webp'
+import hereHold from '../art/chef-hold.webp'
+import hereThumb from '../art/chef-thumb.webp'
+import upOpen from '../art/farmer-open.webp'
+import upHold from '../art/farmer-hold.webp'
+import upThumb from '../art/farmer-thumb.webp'
+import firmOpen from '../art/company-open.webp'
+import firmHold from '../art/company-hold.webp'
+import firmThumb from '../art/company-thumb.webp'
+import taxOpen from '../art/tax-open.webp'
+import taxHold from '../art/tax-hold.webp'
+import taxThumb from '../art/tax-thumb.webp'
+import abroadOpen from '../art/abroad-open.webp'
+import abroadHold from '../art/abroad-hold.webp'
+import abroadThumb from '../art/abroad-thumb.webp'
+import scissorsA from '../art/scissors-a.webp'
+import scissorsB from '../art/scissors-b.webp'
+import meal from '../art/meal.webp'
+import fuel from '../art/fuel.webp'
+import phone from '../art/phone.webp'
+
+export const WOOD: string = wood
+export const SPRITES = { hereOpen, hereHold, hereThumb, upOpen, upHold, upThumb, firmOpen, firmHold, firmThumb, taxOpen, taxHold, taxThumb, abroadOpen, abroadHold, abroadThumb, scissorsA, scissorsB } as Record<string, string>
+export const PICTURES = { meal, fuel, phone } as Record<'meal' | 'fuel' | 'phone', string>
