@@ -85,10 +85,3 @@ export function driveAt(s:number){
   }
   return (a+b)*.5
 }
-export const landmarks={
-  entrance:driveAt(startZ-ramps[0].z),
-  middle:driveAt(startZ-ramps[0].z+run*.5),
-  trench:driveAt(startZ-6.83),
-  aisle:driveAt(approach+arc+.5*aisle),
-  parking:1,
-}

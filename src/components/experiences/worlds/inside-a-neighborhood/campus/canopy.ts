@@ -30,6 +30,8 @@ export function vegetation(g:Holder,reserve:Reserve) {
     [-36.55,-32,12.2,44.5],[-46.9,-45.1,12.2,44.5],
     [42.6,53.4,12.76,23.56],[3.62,11.94,7.35,12.78],[-33.45,-25.2,-37.46,-32.06],
     [-3.2,8.5,-14.24,-10.78],
+    // The square by the south gate, the parcel lockers, the pump, its pipe, and the cut of soil.
+    [-7.6,18.6,37.6,46.6],[-11.2,.6,25,31.6],[4.4,22.8,5.9,11.4],[20.4,22.6,10,54],[-35.4,-27.5,14.4,23],
   ]
   const free=(x:number,z:number,r:number)=>!beds.some(([a,b,c,d])=>x+r>a&&x-r<b&&z+r>c&&z-r<d)&&reserve(x,z,r)
   const site=(x:number,z:number,h:number,autumn=false)=>{

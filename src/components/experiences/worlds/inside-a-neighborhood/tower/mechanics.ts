@@ -59,18 +59,6 @@ export function flights(floor:number){
   })
 }
 
-export const raftTop=-5.25, raftBase=-6.85, toe=-29.35
-export const pileX=Array.from({length:8},(_,i)=>-4.5+i*3)
-export const pileZ=Array.from({length:5},(_,i)=>-9.3+i*3)
-export const pileRadius=.45
-export const belowLiftPit=(x:number,z:number)=>z<-8&&x>=1.5&&x<=7.5
-
-/** The last 0.1 m of the shaft is within the raft. */
-export const shaftTop=raftBase+.10
-
-export const structureY={top:ROOF-.06,undercroft:first-.18,roof:machineSlab+2.98}
 export const stairX=[-4.34,16.34]
 export const lift2X=6.84
 export const rear=-10.8, front=-7.61, facing=-4.50
-export const floorStep=.18, slab=.12, finish=.06
-export const targetJoint:P=[5.9,-.12,-1.25]

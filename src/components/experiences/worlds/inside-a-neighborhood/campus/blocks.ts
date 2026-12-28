@@ -1,9 +1,12 @@
 import * as T from 'three'
-import { bake, box, group, mat, mesh, rod, shade } from '../kit'
+import { bake, box, group, mat, rod, shade } from '../kit'
+import { homeHours, roomHours, type Hours } from '../day'
 import { HEIGHT, neighbours, type Frame,type P } from '../plan'
-import { Faces, ink, random, steel, type Holder } from './drawing'
+import { Panes, windowGlass } from '../windows'
+import { ink, random, steel, type Holder } from './drawing'
 
-const floors=[19,21,18,20]
+export const floors=[19,21,18,20]
+const dark:Hours=[30,30,30,30]
 const glass=[0x385362,0x406370,0x35505e,0x5c797d,0x687e82,0x2e4755]
 const cream=0xe5e0d5,tan=0xc9bda8,stone=0xb2b4a8,frame=0x32464c,copper=0xaa8258
 
@@ -37,11 +40,9 @@ class Prefab{
  * 3.10 m, with a stable distribution of drawn shades and rooms lit at dusk. */
 export function neighbourhood(parent:Holder){
   const g=group(parent,undefined,'neighbour'), stonework=group(g)
-  const bays=new Prefab(),fine=new Prefab(), panes=new Faces(), warm=new Faces()
+  const bays=new Prefab(),fine=new Prefab(), panes=new Panes()
   const rnd=random(3919)
-  const glazed=mat(0xffffff,.248,.31,{vertexColors:true})
-  const dusk=mat(0xffffff,.255,.27,{vertexColors:true,emissive:0xffb456,emissiveIntensity:0})
-  dusk.userData.live=true
+  let first=48
   for(const [j,[x,,z]] of neighbours.entries()){
     const h=.45+floors[j]*HEIGHT, front=z+6.2, rear=z-6.2
     const mass=group(stonework,[x,0,z])
@@ -69,21 +70,22 @@ export function neighbourhood(parent:Holder){
     }
     box(mass,[0,h/2,6.37],[.627,h+.713,.558],0xb39979)
     box(mass,[0,h/2,-6.61],[1.365,h,1.13],cream)
-    const pane=(cy:number,cx:number,cz:number,w:number,height:number,orientation:'x'|'z',sign:number,lit=false)=>{
+    const pane=(cy:number,cx:number,cz:number,w:number,height:number,orientation:'x'|'z',sign:number,hours=dark)=>{
       const p=(dx:number,dy:number):P=>orientation==='z'?[cx+dx*sign,cy+dy,cz]:[cx,cy+dy,cz-dx*sign]
       const tint=glass[Math.floor(rnd()*glass.length)]
-      const inside=lit?warm:panes
-      inside.quad(p(-w/2,-height/2),p(w/2,-height/2),p(w/2,height/2),p(-w/2,height/2),tint,.756,1.4)
+      panes.add([p(-w/2,-height/2),p(w/2,-height/2),p(w/2,height/2),p(-w/2,height/2)],tint,hours,
+        hours===dark||rnd()<.2?0:.1+rnd()*.62,rnd())
     }
     for(let i=0;i<floors[j];i++){
       const y=.45+i*HEIGHT
       if(i===0||i%5===0||i===floors[j]-1)bays.add(x,y+.03,z,22.943,.263,13.055,tan)
       for(const side of [-1,1]){
-        const lit=rnd()>.55
+        const home=first+i*2+(side<0?0:1)
+        let room=0
         for(const [dx,w] of [[1.511,1.926],[5.15,4.28],[8.644,1.765]]){
           const X=x+side*dx, balcony=dx===5.15
           const height=balcony?2.56:1.857,cy=y+1.616
-          pane(cy,X,front+.093,w,height,'z',1,lit&&rnd()>.187)
+          pane(cy,X,front+.093,w,height,'z',1,balcony?homeHours(home):roomHours(home,++room))
           fine.add(X,cy,front+.139,.085,height,.096,frame)
           if(i%5===0)fine.add(X,cy+.033,front+.175,w,.056,.123,ink)
           if(balcony){
@@ -103,18 +105,19 @@ export function neighbourhood(parent:Holder){
         }
         for(const dz of [-4.357,-1.278,2.877]){
           const a=dz===2.877?2.598:1.758
-          pane(y+1.68,x+side*11.458,z+dz,a,1.927,'x',side,lit&&rnd()>.67)
+          pane(y+1.68,x+side*11.458,z+dz,a,1.927,'x',side,roomHours(home,++room))
           fine.add(x+side*11.51,y+1.672,z+dz,.106,1.966,.071,frame)
           bays.add(x+side*11.489,y+.674,z+dz,.256,.119,a+.19,tan)
         }
         for(const offset of [6.805,9.371]) {
-          pane(y+1.703,x+offset*side,rear-.117,1.927,1.66,'z',-1,lit&&rnd()>.452)
+          pane(y+1.703,x+offset*side,rear-.117,1.927,1.66,'z',-1,roomHours(home,++room))
           fine.add(x+offset*side,y+1.653,rear-.17,.066,1.763,.08,ink)
           bays.add(x+offset*side,y+.825,rear-.152,2.144,.141,.351,frame)
         }
         bays.add(x+2.26*side,y+.172,rear-.751,2.02,.211,.06,tan)
       }
     }
+    first+=floors[j]*2
     // Flashings, outdoor units, elevator overruns and parapet.
     box(mass,[0,h+.023,0],[23.047,.281,13.444],0xcec5b3)
     box(mass,[0,h+.375,0],[22.458,.55,12.99],base)
@@ -134,10 +137,8 @@ export function neighbourhood(parent:Holder){
   bake(stonework);bays.finish(g)
   const trim=group(g)
   fine.finish(trim)
-  mesh(g,panes.geometry(),glazed,[0,0,0],'neighbour')
-  mesh(g,warm.geometry(),dusk,[0,0,0],'neighbour')
+  panes.build(g,windowGlass())
   return (v:Frame)=>{
     trim.visible=!v.mobile||v.distance<108
-    dusk.emissiveIntensity=(v.grid?v.night:0)*1.68
   }
 }

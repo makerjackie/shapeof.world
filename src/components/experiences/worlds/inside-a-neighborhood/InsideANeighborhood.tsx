@@ -1,115 +1,107 @@
-import {useEffect, useReducer, useState} from 'react'
-import { ArrowCounterClockwise, ArrowUUpLeft, Compass, Crosshair, Buildings, CarProfile, Circuitry, HouseLine, Pause, Play, SlidersHorizontal, Sparkle, SpeakerHigh, SpeakerSlash, Stack } from '@phosphor-icons/react'
+import { useCallback, useState } from 'react'
+import { ArrowCounterClockwise, ArrowsVertical, HouseLine, Info, Lightning, Moon, Package, Plant, Power, Stack, Sun, SunHorizon, Trash } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
-import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
-import { readOption } from '~/lib/share-state'
-import { useI18n } from '~/i18n'
-import { GardenReplay, trialSummary } from './ui/GardenReplay'
-import { PanelView } from './ui/Panel'
-import { words, Metrics } from './ui/common'
-import { readings, headline, position } from './ui/readings'
+import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
-import { tour,order,manual,duration,seconds,type Chapter,type StepId } from './tour'
-import { useAcoustics } from './acoustics'
-import { Scene } from './Scene'
-import { restore,save } from './share'
+import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
+import { useWorldReducedMotion } from '~/lib/world-motion'
+import { clock, litHomes, partOfDay } from './day'
+import { limitOf, start, timed, type Guide, type Live } from './director'
+import { evening, topRide } from './evening'
+import { gardenAt, gardenRetention } from './garden-replay'
+import { bound, GENERATOR_DELAY } from './model'
+import { Scene, type Reading } from './Scene'
+import { describe, restore } from './share'
+import { useCompoundSound } from './sound'
+import { homeward, steps, story, type StepId } from './story'
+import { motion, nearestFloor } from './tower/mechanics'
 import './styles/inside-a-neighborhood.css'
 
-const act:Partial<Record<StepId,string>>={
-  water:'打开花洒',pressure:'只靠市政水压',socket:'剖开插座',power:'同时打开',packet:'播放视频',wifi:'移到书房',bell:'按门铃',
-  charge:'让更多车充电',plug:'拔掉塞子',outage:'模拟停电',storm:'下暴雨',
-}
-const chapters=[
-  {id:'home',label:'家里',icon:HouseLine},
-  {id:'lines',label:'追踪',icon:Circuitry},
-  {id:'building',label:'楼里',icon:Buildings},
-  {id:'below',label:'地下',icon:CarProfile},
-  {id:'events',label:'联动',icon:Sparkle},
-] as const
-const id='inside-a-neighborhood'
-export function InsideANeighborhood({controls}:{controls:ExperienceControls}){
-  const tx=useExperienceI18n()
-  const l=words(useI18n().locale==='en'),{t}=l
-  const incoming=useIncomingShareState()
-  const [j]=useState(()=>restore(incoming,readOption(incoming,'step',order,'home')))
-  const [,refresh]=useReducer(n=>n+1,0)
-  j.touch=()=>{j.inputRevision++;refresh()}
-  const toggleSound=useAcoustics(j)
-  const item=tour[j.step]
-  useEffect(()=>{
-    const key=(e:KeyboardEvent)=>{
-      if(e.key!=='Escape'||e.defaultPrevented)return
-      if(j.placingPhone){j.detail='';j.touch()}
-      else if(j.panel||j.choosing){j.panel='';j.selected='';j.choosing=false;j.touch()}
-      else if(j.saved)j.back()
-      else if(j.detached)j.changeView()
-      else return
-      e.preventDefault();e.stopPropagation()
-    }
-    window.addEventListener('keydown',key,true)
-    return ()=>window.removeEventListener('keydown',key,true)
-  },[j])
-  const steps:Step<Chapter>[]=order.map(k=>({
-    id:k,chapter:tour[k].chapter,title:tx(tour[k].title),
-    enter:()=>j.enter(k),show:manual.includes(k)?()=>j.perform():undefined,
-    seconds:seconds[k]??(duration[k]??5)+2,
-  }))
-  const opening=j.step==='home'&&!j.saved&&!j.choosing
-  const ui={j,l}
-  const kicker=opening?tx('从十二楼的客厅出发'):tx(chapters.find(c=>c.id===item.chapter)!.label)
-  const copy=headline(ui,{title:tx(item.title),text:tx(item.text)},kicker)
-  const metrics=readings(ui)
-  const metric=metrics[0], title=j.selected?l.name(j.selected):copy.title
-  const reading=metric&&typeof metric[1]==='string'?metric[0]+' '+metric[1]:''
-  const linkState=metrics[2]?.[1]
-  const summary=!j.selected&&j.activeFocus==='wifi'&&typeof linkState==='string'?
-    'Wi-Fi '+metric[1]+' · '+linkState:reading?title+' · '+reading:title
-  const snapshot=save(j)
-  const trail=useStormJourney('garage',j.trial?snapshot:null, incoming)
-  useShareableState({state:trail.state??snapshot,summary:j.trial?trialSummary(ui):summary})
-  const label=tx('拆开一座小区')
-  const timed=j.timed && (j.shown||!!j.saved) && !j.choosing && !(j.step==='measure'&&!j.saved&&j.measure!=='height'&&j.measure!=='wall')
-  const manualNow=j.isManual&&!j.shown&&!j.saved
-  const walking=j.activeFocus==='stroll'
-  const steel=j.activeFocus==='rebar'
-  const lab=()=>j.togglePanel(j.activePlace==='sample'?'section':j.step==='free'&&!j.saved?'systems':'lab')
-  return <WorldStage id={id} label={label} controls={controls} shade="side">
-    <Scene journey={j}/>
-    {j.trial&&<GardenReplay {...ui} links={trail.links} toggleSound={toggleSound}/>}
-    {!j.trial&&!j.panel&&<WorldTitle key={j.step} opening={opening} title={copy.title} text={copy.text} kicker={copy.kicker}
-      more={!opening&&!j.choosing&&<Metrics rows={metrics}/>}>
-      {manualNow && <Action outline icon={Play} onClick={()=>j.perform()}>{tx(act[j.step]!)}</Action>}
-      {j.step==='storm'&&!j.saved&&<Action onClick={()=>j.setTrial()}>{t('同一场雨，换种地面','Compare garden soils')}</Action>}
-      {walking&&<Action outline icon={Stack} onClick={()=>j.stroll()}>
-        {j.activePlace==='site'?t('看脚下的车库','Look below'):t('回到小路','Back to path')}
-      </Action>}
-      {steel&&<Action outline icon={j.detail==='tie'?Buildings:Crosshair} onClick={()=>{
-        j.detail=j.detail==='tie'?'barTower':'tie';j.changeView()
-      }}>{j.detail==='tie'?t('拉远看整栋楼','Zoom out to tower'):t('放大钢筋交点','Zoom to the bars')}</Action>}
-      {steel&&<Action icon={SlidersHorizontal} onClick={lab}>{tx('动手试试')}</Action>}
-      {!opening&&!manualNow&&!walking&&!steel&&<Action outline icon={SlidersHorizontal} onClick={lab}>{
-        j.placingPhone?t('放好并比较','Compare here'):j.choosing?t('选择位置','Pick a region'):j.activePlace==='sample'?t('换个地方','Other sections'):
-        j.ridingNow?t('沿线探索','Route controls'):j.step==='free'&&!j.saved?tx('自由透视'):tx('动手试试')}</Action>}
-      {j.step==='drive'&&!j.saved&&<Action icon={j.activeFocus==='lane'?CarProfile:Compass} onClick={()=>j.seeLane(j.activeFocus!=='lane')}>
-        {j.activeFocus==='lane'?t('回到驾驶座','Driver view'):t('俯看路线','Route view')}
-      </Action>}
-      {j.step==='evening'&&!j.saved&&<Action icon={j.wholeEvening?HouseLine:Buildings} onClick={()=>j.showEvening(!j.wholeEvening)}>{j.wholeEvening?t('跟着家人','With the family'):t('透视整栋楼','See the tower')}</Action>}
-      {j.saved&&<Action icon={ArrowUUpLeft} onClick={()=>j.back()}>{t('回到原处','Go back')}</Action>}
-      {j.detached&&!j.saved&&!opening&&<Action icon={Crosshair} onClick={()=>j.changeView()}>{t('跟随镜头','Follow')}</Action>}
-    </WorldTitle>}
-    <PanelView {...ui}/>
-    {timed&&<Transport value={j.progress} label={tx('进度')} playing={j.playing&&!j.paused} onPlay={()=>j.play()}
-      playLabel={tx(j.playing&&!j.paused?'暂停':'播放')} onChange={v=>j.seek(v)} readout={position(ui)} />}
-    <Hint>{tx('拖动旋转 · 双指或滚轮缩放')}</Hint>
-    {!j.trial&&<Tools>
-      <Tool icon={Compass} label={t('自由探索','Explore')} pressed={j.panel==='explore'} onClick={()=>j.togglePanel('explore')}/>
-      <Tool icon={Stack} pressed={j.panel==='systems'} label={tx('自由透视')} onClick={()=>j.togglePanel('systems')}/>
-      <Tool icon={j.sound?SpeakerHigh:SpeakerSlash} pressed={j.sound} label={tx('环境声')} onClick={toggleSound}/>
-      <Tool icon={j.paused?Play:Pause} label={tx(j.paused?'继续':'暂停')} pressed={j.paused} onClick={()=>{j.paused=!j.paused;j.touch()}}/>
-      <Tool icon={ArrowCounterClockwise} label={tx('一键复原')} onClick={()=>j.enter('home')}/>
+const icons = { water: Power, lift: ArrowsVertical, garden: Stack, parcel: Package, waste: Trash, storm: Plant, windows: Lightning } as const
+const id = 'inside-a-neighborhood'
+
+export function InsideANeighborhood({ controls }: { controls: ExperienceControls }) {
+  const tx = useExperienceI18n(), incoming = useIncomingShareState(), reduced = useWorldReducedMotion()
+  const [p, set] = useState<Guide>(() => { const g = restore(incoming); return reduced ? { ...g, running: false } : g })
+  const [live, report] = useState<Reading>(() => ({ visit: p.visit, hour: story[p.step].hour, t: p.t, action: p.acted ? 1 : 0, cut: 0, done: false }))
+  const audio = useCompoundSound()
+  const { step, acted, detail } = p, site = story[step]
+  // The scene may still be reporting the step before this one.
+  const now = live.visit === p.visit ? live : { ...live, hour: site.hour, t: p.t, action: 0, cut: 0, done: false }
+  const onReport = useCallback((visit: number, l: Live) => report({ visit, hour: l.hour, t: l.t, action: l.action, cut: l.cut, done: l.done }), [])
+
+  const enter = (to: StepId) => set(c => { const next = start(to, c.visit + 1); return reduced ? { ...next, running: false } : next })
+  const inspect = () => set(c => ({ ...c, detail: !c.detail }))
+  function act() {
+    audio.cue(step === 'parcel' ? 'door' : step === 'waste' ? 'lid' : step === 'storm' ? 'soil' : step === 'lift' ? 'chime' : 'switch')
+    set(c => {
+      const again = story[c.step].again
+      const next = { ...c, trial: c.trial + 1, acted: again || !c.acted, hold: undefined, detail: false }
+      if (c.step !== 'storm') return next
+      // The same rain from the first drop, on the other soil.
+      return { ...next, soil: c.soil ? 0 : 1, t: 0, seek: c.seek + 1, running: !reduced }
+    })
+  }
+  const seek = (t: number) => set(c => ({ ...c, t, seek: c.seek + 1, running: false }))
+  const play = () => set(c => {
+    const from = !c.running && now.t >= limitOf(c.step) ? 0 : now.t
+    return { ...c, t: from, seek: c.seek + 1, running: !c.running || now.done, hold: undefined }
+  })
+  const reset = () => { audio.cue('reset'); enter(step) }
+
+  const part = evening(now.t).state
+  const soaking = step === 'storm' && acted
+  const busy = !!site.action && acted && now.action < .9 && !soaking
+  const text = step === 'evening' ? homeward[part] : acted && site.after && !busy ? site.after : site.description
+  const time = tx(partOfDay(now.hour)) + ' ' + clock(now.hour)
+  const rain = gardenAt(p.soil, step === 'storm' ? now.t : 0)
+  const ride = motion(topRide(now.action).liftY, 0), floor = (y: number) => tx('{n} 楼').replace('{n}', String(Math.max(1, nearestFloor(y))))
+  const homes = (n: number) => tx('{n} 户').replace('{n}', String(n))
+  const rows: [string, string][] | undefined =
+    step === 'water' ? acted ? [[tx('街上的水压'), '0.28 MPa'], [tx('够得着'), floor(25.3)]] : [[tx('泵送到'), floor(72)]] :
+    step === 'lift' ? [[tx('轿厢'), floor(ride.cabin)], [tx('对重'), floor(ride.counterweight)]] :
+    step === 'garden' && acted ? [[tx('车库深'), tx('5.2 米')], [tx('车位'), tx('186 个')]] :
+    step === 'storm' ? [[tx('草地留住'), gardenRetention(p.soil) + '%'], [tx('漫进车库'), Math.round(rain.overLps) + ' L/s']] :
+    step === 'windows' ? acted ? [[tx('亮灯'), homes(0)], [tx('备用发电机'), tx(now.cut > GENERATOR_DELAY ? '接手了' : '正在启动')]] : [[tx('亮灯'), homes(litHomes(now.hour))]] :
+    step === 'night' ? [[tx('亮灯'), homes(litHomes(now.hour))]] : undefined
+
+  const state = describe(p, now.t)
+  const trail = useStormJourney('garage', step === 'storm' ? state : null, incoming)
+  useShareableState({ state: trail.state ?? state, summary: time + ' · ' + tx(text) })
+  const chapters = [
+    { id: 'dawn', label: tx('清早'), icon: SunHorizon }, { id: 'day', label: tx('白天'), icon: Sun },
+    { id: 'dusk', label: tx('傍晚'), icon: HouseLine }, { id: 'night', label: tx('夜里'), icon: Moon },
+  ] as const
+  const minute = (t: number) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+
+  return <WorldStage id={id} label={tx('走进一个小区')} controls={controls} shade="none">
+    <Scene guide={p} audio={audio} report={onReport} hold={view => set(c => ({ ...c, hold: view }))} />
+    <WorldTitle key={step} opening={step === 'home'} kicker={time} title={tx(site.title)} text={tx(text)}>
+      {site.action && <>
+        <Action outline icon={icons[step as keyof typeof icons]} onClick={act}>{tx(acted && site.undo ? site.undo : site.action)}</Action>
+        {step === 'storm' && trail.links}
+      </>}
+    </WorldTitle>
+    {detail && <Card kicker={tx('再说一点')} title={tx(site.title)} onClose={inspect} closeLabel={tx('关闭说明')}><p>{tx(site.note)}</p></Card>}
+    {rows && !detail && <Readout className="nh-meter" rows={rows} />}
+    {timed(step) && !detail && <Transport min={0} max={limitOf(step)} step={step === 'evening' ? .002 : step === 'storm' ? 1 : .05}
+      label={tx(step === 'evening' ? '回家的路' : step === 'storm' ? '这场雨下到' : '几点了')} value={bound(now.t, 0, limitOf(step))} onChange={seek}
+      playing={p.running && !now.done} onPlay={play} playLabel={tx(now.done ? '重放' : p.running ? '暂停' : '继续')}
+      readout={step === 'evening' ? tx(['下坡', '充电', '车库', '电梯', '走廊', '进门', '客厅', '客厅', '浴室', '厨房', '电视'][part]) : step === 'storm' ? minute(now.t) + ' / 15:00' : clock(now.hour)} />}
+    <StepBar world={id} label={tx('选择时刻')} chapters={chapters} now={step} shown={p.trial > 0}
+      steps={steps.map(s => ({
+        id: s.id, chapter: s.chapter, title: tx(s.title), enter: () => enter(s.id), show: story[s.id].action ? act : undefined,
+        seconds: s.id === 'evening' ? 84 : s.id === 'night' ? 32 : s.id === 'storm' ? 32 : s.id === 'windows' ? 16 : s.id === 'lift' ? 13 : s.id === 'home' ? 9 : 8,
+      }))} />
+    {step !== 'home' && !detail && <Tools>
+      <Tool icon={Info} label={tx('再说一点')} onClick={inspect} />
+      <Tool icon={ArrowCounterClockwise} label={tx('重来')} onClick={reset} />
     </Tools>}
-    <StepBar world={id} label={tx('选择看哪里')} chapters={chapters.map(c=>({...c,label:tx(c.label)}))} steps={steps} now={j.step} shown={j.shown}/>
+    {step === 'home' && <Hint>
+      <span className="nh-mouse">{tx('拖动旋转 · 滚轮缩放')}</span>
+      <span className="nh-touch">{tx('拖动旋转 · 双指缩放')}</span>
+    </Hint>}
   </WorldStage>
 }

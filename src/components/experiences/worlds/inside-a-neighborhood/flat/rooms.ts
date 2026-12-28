@@ -2,7 +2,7 @@ import * as T from 'three'
 import { ball, box, group, mat, mesh, pipe, rod, shade } from '../kit'
 import type { P } from '../plan'
 import {
-  ash, book, brass, chalk, cup, cushion, disc, ink, ivory, library, oak, plant, profile, random, sheet, table,
+  ash, book, brass, chalk, cup, cushion, disc, ink, ivory, library, oak, plant, profile, random, table,
   TAU, walnut, surface, type Host, type Palette,
 } from './forms'
 

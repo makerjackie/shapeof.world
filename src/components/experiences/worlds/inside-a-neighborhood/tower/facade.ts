@@ -1,13 +1,16 @@
 import * as T from 'three'
-import { bake, box, group, mat } from '../kit'
+import { group, mat } from '../kit'
+import { homeHours, roomHours, type Hours } from '../day'
 import { floorY, HEIGHT, LEVELS, ROOF, type Frame, type P } from '../plan'
-import { frontBays, mirror, sideBays } from './frame'
-import { lift2X, liftX, stairX } from './mechanics'
-import { brass, dark, graphite, lamp, oak, pale, Panels, random, shadow, steel, stone } from './palette'
+import { Slabs, windowGlass } from '../windows'
+import { frontBays, mirror, sideBays } from './bays'
+import { stairX } from './mechanics'
+import { brass, dark, graphite, lamp, oak, pale, Panels, random, shadow, stone } from './palette'
 
 const wall=0xe4e0d6, battens=0x986e46, rim=0x352d28
 const sky=[0x566f7d,0x647f8c,0x394f5e,0x55737c,0x778987]
-const room=[0x8c7155,0x8d7e70,0x94765d,0x6d6761,0x9c8f72]
+/** Landings are lit all night, one lamp per floor. */
+const landing: Hours = [17.9, 28.5, 4.5, 6.6]
 
 function bushes(parent:T.Group,locations:P[],rng:()=>number){
   const leaves=[0x486342,0x5a724d,0x739259,0x637b45,0x87a063]
@@ -32,18 +35,17 @@ function bushes(parent:T.Group,locations:P[],rng:()=>number){
 /** A concrete frame behind recessed bronze reveals. All joints register with the apartment. */
 export function envelope(parent:T.Group) {
   const base=group(parent,undefined,'tower')
-  const mass=new Panels(), glass=new Panels(), frame=new Panels(), warm=new Panels()
+  const mass=new Panels(), glass=new Slabs(), frame=new Panels()
   const extra=new Panels(), glassRail=new Panels(), lightBands=new Panels()
   const leaves:P[]=[]
   const rng=random(72635)
   const tints=()=>sky[Math.floor(rng()*sky.length)]
-  const amber=()=>room[Math.floor(rng()*room.length)]
   const granite=0x676b68
   const total=LEVELS*HEIGHT, halfway=ROOF-total*.5
   const near=group(base)
-  // Window sashes, flashed recesses and interior curtains. Cool daylight and warm evening
-  // windows use the same fixed apartments so that a power cut is visually continuous.
-  function window(parent:Panels,y:number,a:number,b:number,sill:number,head:number,plane:number,sign:number,side:boolean,bays:number,lit:boolean){
+  // Window sashes and flashed recesses. Every pane knows the household behind it, so the
+  // same rooms light up each evening and go dark together in a power cut.
+  function window(parent:Panels,y:number,a:number,b:number,sill:number,head:number,plane:number,sign:number,side:boolean,bays:number,hours:Hours){
     const unit=(b-a)/bays, center=(a+b)*.5, h=head-sill, cy=y+(sill+head)*.5
     function bar(target:Panels,x:number,Y:number,offset:number,w:number,H:number,d:number,fill:number){
       const z=plane+sign*offset
@@ -52,13 +54,11 @@ export function envelope(parent:T.Group) {
     }
     bar(parent,center,cy,-.056,b-a+.096,h+.111,.062,graphite)
     const tint=tints()
+    const cloth=rng()>.24?.12+rng()*.6:0, hue=rng()
     for(let i=0;i<bays;i++){
-      const x=a+unit*(i+.5), light=lit&&(rng()>.19||bays===1)
-      bar(light?warm:glass,x,cy,.003,unit-.046,h-.063,.036,light?amber():tint)
-      if(rng()>.44){
-        const w=unit*(.1+rng()*.32)
-        bar(extra,x+(unit-w)*.452,cy,.027,w,h-.119,.013,light?0x997f68:0x53656c)
-      }
+      const x=a+unit*(i+.5), z=plane+sign*.003, w=unit-.046, H=h-.063
+      if(side)glass.add(z,cy,x,.036,H,w,tint,hours,cloth,hue)
+      else glass.add(x,cy,z,w,H,.036,tint,hours,cloth,hue)
       if(i>0)bar(frame,a+unit*i,cy,.048,.049,h,.073,dark)
       if(i===0&&bays>1)bar(extra,x,y+sill+h*.693,.048,unit-.037,.047,.073,dark)
     }
@@ -115,13 +115,15 @@ export function envelope(parent:T.Group) {
     const y=floorY(f), band=f%6===1, high=f>LEVELS-2
     // The wall columns stop at the actual clear openings. No false windows on blind side walls.
     for(const west of [true,false]){
-      let start=-6
+      const home=(f-1)*2+(west?0:1)
+      let start=-6, room=0
       for(const [a,b,sill,head] of frontBays){
+        const hours=sill?roomHours(home,++room):homeHours(home)
         mass.add(mirror((a+start)*.5,west),y+1.408,4.452,a-start,HEIGHT,.292,wall,'facade')
         const center=mirror((a+b)*.5,west)
         if(sill)mass.add(center,y+sill*.5-.090,4.438,b-a,sill+.18,.314,wall,'facade')
         mass.add(center,y+(head+2.956)*.5,4.438,b-a,2.956-head,.314,high?pale:stone,'facade')
-        window(frame,y,west?a:12-b,west?b:12-a,sill,head,4.462,1,false,sill?3:4,rng()>.47)
+        window(frame,y,west?a:12-b,west?b:12-a,sill,head,4.462,1,false,sill?3:4,hours)
         start=b
       }
       mass.add(mirror((6+start)*.5,west),y+1.408,4.452,6-start,HEIGHT,.292,wall,'facade')
@@ -132,7 +134,7 @@ export function envelope(parent:T.Group) {
         mass.add(x,y+1.406,(edge+a)*.5,.297,HEIGHT,a-edge,stone,'facade')
         mass.add(x,y+sill*.5-.089,(a+b)*.5,.297,sill+.18,b-a,pale,'facade')
         mass.add(x,y+(head+2.959)*.5,(a+b)*.5,.297,2.959-head,b-a,wall,'facade')
-        window(frame,y,a,b,sill,head,plane,side,true,2,rng()>.59)
+        window(frame,y,a,b,sill,head,plane,side,true,2,roomHours(home,++room))
         edge=b
       }
       mass.add(mirror(-5.95,west),y+1.404,(edge+4.50)*.5,.297,HEIGHT,4.50-edge,wall,'facade')
@@ -143,7 +145,7 @@ export function envelope(parent:T.Group) {
       mass.add(sx,y+.181,-10.717,3.26,.721,.306,stone,'facade')
       mass.add(sx,y+2.637,-10.717,3.26,.639,.306,stone,'facade')
       for(const d of [-1,1])mass.add(sx+d*1.358,y+1.435,-10.717,.54,1.866,.306,wall,'facade')
-      window(frame,y,sx-1.091,sx+1.091,.521,2.349,-10.774,-1,false,2,rng()>.75)
+      window(frame,y,sx-1.091,sx+1.091,.521,2.349,-10.774,-1,false,2,landing)
       lightBands.add(sx,y+.804,-10.89,1.894,.048,.051,0xf7d2a5,'stairs')
       balcony(y,.3,west)
     }
@@ -152,7 +154,7 @@ export function envelope(parent:T.Group) {
         const cx=(a+b)*.5
         mass.add(cx,y+.441,-10.71,b-a,1.239,.273,wall,'facade')
         mass.add(cx,y+2.743,-10.71,b-a,.434,.273,wall,'facade')
-        window(frame,y,a,b,1.053,2.58,-10.751,-1,false,n,rng()>.53)
+        window(frame,y,a,b,1.053,2.58,-10.751,-1,false,n,landing)
       }
     }else{
       mass.add(11.618,y+1.428,-10.727,6.384,HEIGHT,.298,pale,'facade')
@@ -185,51 +187,17 @@ export function envelope(parent:T.Group) {
   for(const x of [.3,11.7])mass.add(x,.159,5.235,4.173,.311,1.414,granite,'slab')
 
   // Small, readably different silhouettes at the balcony line.
-  const windowLight=lamp(0xffffff,0xffbe6c,0)
   const emergencyLight=lamp(0xffffff,0xffc165,0)
   const trimMat=mat(0xffffff,.51,.12)
-  const glazing=mat(0xffffff,.179,.49)
   const handrail=mat(0xffffff,.196,.21,{transparent:true,opacity:.43,depthWrite:false})
-  mass.build(base); frame.build(base,trimMat); glass.build(base,glazing,false)
-  warm.build(base,windowLight,false); glassRail.build(base,handrail,false)
+  mass.build(base); frame.build(base,trimMat); glass.build(base,windowGlass(true))
+  glassRail.build(base,handrail,false)
   extra.build(near,trimMat,false); lightBands.build(base,emergencyLight,false)
   bushes(near,leaves,rng)
-  const home=group(base,undefined,'living')
-  const picked=lamp(0xdeac6a,0xffbb59,.21)
-  for(let i=0;i<4;i++)box(home,[-1.275+i*1.05,1.29,4.501],[.992,2.431,.011],picked)
-  bake(home)
   return (v:Frame)=>{
-    near.visible=v.distance<(v.mobile?105:178)
-    windowLight.emissiveIntensity=v.grid?1.72*v.night:0
-    windowLight.color.setHex(v.grid?0xfffbf1:0x515965)
-    emergencyLight.emissiveIntensity=v.grid||v.emergency?.54+v.night*1.64:0
+    near.visible=v.distance<(v.mobile?150:300)
+    const spare=v.grid?.2+v.night*.9:v.emergency?1.7:0
+    emergencyLight.emissiveIntensity=spare
     emergencyLight.color.setHex(v.grid||v.emergency?0xffdfa0:0x44494e)
-    home.visible=v.place==='tower'&&v.powered.lights
-    home.position.y=v.y; picked.emissiveIntensity=.63+1.93*v.night
   }
-}
-
-/** The interior revealed when the section plane crosses the envelope. */
-export function typicalFloors(parent:T.Group){
-  const tile=new Panels()
-  for(let i=1;i<=LEVELS;i++){
-    const y=floorY(i)
-    for(const west of [true,false]){
-      const x=mirror(0,west)
-      tile.add(x,y-.03,-.05,11.72,.06,8.71,i%2?0xbc9873:0xb19774,'living')
-      tile.add(mirror(4.25,west),y+1.283,-1.25,3.31,2.569,.10,pale,'partition')
-      tile.add(mirror(-3.965,west),y+1.351,1.05,3.679,2.702,.10,pale,'partition')
-      tile.add(mirror(-3.965,west),y+1.351,-1.25,3.679,2.702,.10,pale,'partition')
-      tile.add(mirror(-2.15,west),y+1.326,1.484,.10,2.656,3.116,pale,'partition')
-      tile.add(mirror(4.641,west),y+.287,2.014,2.146,.567,1.879,0xe0d8c8,'bedroom')
-      tile.add(mirror(4.219,west),y+.593,2.012,.94,.068,1.85,i%3?0x6e8682:0x9e795a,'bedroom')
-      tile.add(mirror(1.607,west),y+.311,1.99,.943,.622,2.167,0xd9c9ac,'living')
-      tile.add(mirror(1.973,west),y+.628,1.99,.236,.382,2.167,0xbaab8e,'living')
-      tile.add(mirror(-3.886,west),y+.438,-3.967,3.164,.878,.592,0x817b70,'kitchen')
-      tile.add(mirror(5.29,west),y+.246,-3.354,.844,.494,1.622,stone,'tub')
-      tile.add(x,y+1.109,-4.493,1.103,2.218,.091,oak,'door')
-    }
-    for(const x of [liftX,lift2X])tile.add(x,y+1.1,-7.61,1.123,2.199,.082,steel,'lift')
-  }
-  return tile.build(parent)
 }

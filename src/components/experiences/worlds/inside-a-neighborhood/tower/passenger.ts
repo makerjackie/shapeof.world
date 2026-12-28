@@ -9,6 +9,8 @@ import { brass, dark, ink, stone } from './palette'
 
 const skin=0xbf8260, cheeks=0xd09973, hair=0x2b201c, cloth=0xe0a242, jeans=0x364a5a
 const seam=0xb47732, rubber=0xede2ca
+/** Clothes other than the ones the two residents of the twelfth floor wear. */
+export type Wear={cloth:number;pants:number;bag?:boolean;cap?:number}
 
 /** Revolved oval sections vary the jacket, straps and trousers along each segment. */
 function fabric(g:T.Group,sections:[number,number,number,number][],color:number) {
@@ -87,7 +89,7 @@ function smock(rig:T.Group){
   bake(top)
 }
 
-function jacket(rig:T.Group){
+function jacket(rig:T.Group,cloth:number,seam:number){
   const coat=group(rig)
   fabric(coat,[
     [.011,.14,.14,.008],[.036,.362,.239,0],[.083,.396,.254,0],[.12,.376,.247,-.002],
@@ -111,10 +113,10 @@ function jacket(rig:T.Group){
 const down=new T.Vector3(0,-1,0)
 const upper=.412, sole=.086
 
-function limbs(actor:T.Group,s:number,cook:boolean,parent:T.Group){
-  const pants=cook?cotton:jeans
-  const shirt=cook?linen:cloth
-  const cuff=cook?0xc89c71:seam
+function limbs(actor:T.Group,s:number,cook:boolean,parent:T.Group,wear?:Wear){
+  const pants=wear?.pants??(cook?cotton:jeans)
+  const shirt=wear?.cloth??(cook?linen:cloth)
+  const cuff=wear?wear.cloth:cook?0xc89c71:seam
   const thigh=group(actor), shin=group(actor), shoe=group(actor)
   fabric(thigh,[[-.459,.011,.018,0],[-.426,.133,.128,.004],[-.356,.136,.151,0],
     [-.161,.153,.188,-.003],[-.048,.166,.198,0],[.019,.142,.149,0]],pants)
@@ -151,7 +153,7 @@ function limbs(actor:T.Group,s:number,cook:boolean,parent:T.Group){
   const patch=shade(actor,[0,.004,0],.25,.37,.48)
   for(const part of [thigh,shin,shoe,arm,sleeve])bake(part)
   let remote:ReturnType<typeof control>|undefined
-  const phone=!cook&&s===1?box(sleeve,[.042,-.245,.023],[.014,.146,.072],ink,.006):undefined
+  const phone=!cook&&!wear&&s===1?box(sleeve,[.042,-.245,.023],[.014,.146,.072],ink,.006):undefined
   if(phone)phone.rotation.x=.12
   const reach=new T.Vector3(), elbow=new T.Vector3(),target=new T.Vector3()
 
@@ -205,15 +207,19 @@ function limbs(actor:T.Group,s:number,cook:boolean,parent:T.Group){
 }
 
 /** One resident rig shared by the lift cutaway and the evening journey. */
-export function resident(parent:T.Group,cook=false) {
+export function resident(parent:T.Group,cook=false,wear?:Wear) {
   const actor=group(parent),rig=group(actor), body=group(rig)
   actor.name=cook?'Cook':'Resident'
-  ball(body,[0,0,-.01],[.337,.207,.231],cook?cotton:jeans)
+  ball(body,[0,0,-.01],[.337,.207,.231],wear?.pants??(cook?cotton:jeans))
   if(cook)smock(body)
-  else jacket(body)
-  const pack=cook?undefined:daypack(body)
+  else jacket(body,wear?.cloth??cloth,wear?wear.cloth:seam)
+  const pack=cook||wear&&!wear.bag?undefined:daypack(body)
   const head=face(body,cook)
-  const animate=[limbs(rig,-1,cook,actor),limbs(rig,1,cook,actor)]
+  if(wear?.cap!==undefined){
+    ball(head,[0,.064,-.012],[.222,.15,.226],wear.cap,undefined,18)
+    box(head,[0,.062,.128],[.158,.014,.112],wear.cap,.006)
+  }
+  const animate=[limbs(rig,-1,cook,actor,wear),limbs(rig,1,cook,actor,wear)]
   shade(actor,[0,.002,0],.84,.59,.36)
   return (y:number,t:number,pose:Action,visible=true,level=y,owner='passenger')=>{
     actor.visible=visible

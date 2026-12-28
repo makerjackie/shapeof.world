@@ -4,7 +4,6 @@ import { bound, catchment, options, PUMP_LPS, stormStart, stormStep, type Storm 
 export type Surface = 0 | 1
 export const spots = ['site', 'ramp', 'sump'] as const
 export type Spot = typeof spots[number]
-export type GarageTrial = { soil: Surface; spot: Spot }
 export const trialSpeed = 30
 export const peakSample = 480
 
