@@ -1,44 +1,81 @@
-.world-document{position:relative;width:100%;height:100%;isolation:isolate}
-.world-immersive #app,.world-immersive .workspace,.world-immersive #stage{width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;display:block!important}
-.world-immersive .topbar,.world-immersive .panel-rail,.world-immersive .transport,.world-immersive .bottom-signature,.world-immersive .mobile-tools,.world-immersive .stage-heading,.world-immersive .stage-tools,.world-immersive .stage-caption,.world-immersive .scene-footnote,.world-immersive #introCard,.world-immersive #exitCinema,.world-immersive #worldLabels,.world-immersive .zoom-tools,.world-immersive .compass,.world-immersive #sectionRuler,.world-immersive #railBackdrop{display:none!important}
-/* The weather first. The two side panels stay folded: the drawer the launch kit uses on small screens
-   opens them at every width. The site header already has the name, the language and full screen. */
-#introCard,.brand,.language-btn[data-language-toggle]:not(.dialog-actions *),#fullscreenBtn,#guideBtn,#captureBtn,.header-actions .separator,.bottom-signature,.stage-heading .eyebrow,.stage-heading h2 span{display:none!important}
-@media(min-width:801px) and (min-height:521px){
- #app{position:relative}
- .topbar{position:absolute;inset:0 0 auto;height:74px;border:0;background:none;justify-content:flex-end;pointer-events:none}
- .topbar button{pointer-events:auto}
- .view-tabs{position:absolute;left:50%;top:16px;transform:translateX(-50%)}
- .workspace{display:block;margin:0;flex:1;min-height:0}
- #stage{width:100%;height:100%;border:0;border-radius:0}
- .stage-heading{top:26px;left:32px}
- .stage-tools{top:80px;right:24px;flex-direction:column}
- .stage-tools .tour-btn span{display:none}
- .stage-tools .tour-btn{width:32px;padding:0;justify-content:center}
- .stage-caption{left:32px;right:auto;max-width:560px;bottom:166px;background:none}
- .scene-footnote{left:32px;right:24px;bottom:138px;color:#9db4a8}
- .scene-footnote>span:last-child{display:flex!important;color:#9db4a8}
- .zoom-tools{right:24px;bottom:200px}
- .compass{right:20px;bottom:290px}
- .transport{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(1080px,calc(100% - 48px));margin:0}
- .mobile-tools{position:absolute;display:flex;left:auto;right:112px;top:20px;gap:7px;z-index:7}
- .mobile-tools button,.mobile-tools button[data-rail=right]{display:flex;min-height:36px;padding:7px 13px;border-radius:19px;border:1px solid #b2c2b533;background:#0a171ee0;color:#cfe0d5;font-size:12px}
- .panel-rail:not(.open){display:none}
- .panel-rail.open{display:flex;position:absolute;top:70px;bottom:140px;width:318px;padding:0 14px 14px;z-index:22;background:#12272df2;border:1px solid #6aa2bc50;border-radius:14px;box-shadow:0 18px 60px #0008}
- .left-rail.open{left:24px;right:auto}.right-rail.open{right:24px;left:auto}
- .panel-rail.open .drawer-header{display:block;position:sticky;top:0;min-height:39px;height:39px;flex:none;margin:0 -10px -1px;background:#12272d;z-index:12}
- .panel-rail.open .rail-close{display:block;position:absolute;top:3px;right:1px}
- #railBackdrop:not([hidden]){position:absolute;inset:0;background:none;backdrop-filter:none;z-index:20}
+/* An afternoon in late summer, seen from the side. The light comes from the picture; the words stay thin on top of it. */
+.experience-page:has(.fs) { --world-accent: #ffc861; }
+.wk:has(.fs) { --wk-accent: #ffc861; --wk-behind: none; --fs-cold: #2f6fb0; --fs-warm: #cf4a34; --fs-serif: var(--serif, 'Songti SC', 'Noto Serif SC', Georgia, serif); }
+.wk:has(.fs) .wk-title { text-shadow: 0 1px 2px #12202c99, 0 0 22px #12202cb0; }
+.wk:has(.fs) .wk-title :is(h1, h2) { font-family: var(--fs-serif); font-weight: 600; letter-spacing: 0; }
+.wk:has(.fs) .wk-title > p { color: #f3f6f7; }
+.fs { position: absolute; inset: 0; background: #7c93a4; }
+.fs::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(74% 78% at 0 6%, #16293a8c, #16293a4d 46%, transparent 76%); transition: opacity var(--wk-camera); }
+.fs[data-step='open']::after { background: radial-gradient(64% 92% at 0 46%, #16293a94, #16293a57 48%, transparent 78%); }
+.experience-page[data-overlays-hidden='true'] .fs::after { opacity: 0; }
+.fs-picture { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fs[data-free] .fs-picture { cursor: grab; }
+.fs .fs-picture[data-held] { cursor: grabbing; }
+.fs-failed { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+/* Going to the window and back is a cut, softened. */
+.fs-turn { position: absolute; inset: 0; background: #dfe6e6; pointer-events: none; opacity: 0; animation: fs-turn .7s var(--wk-ease); }
+@keyframes fs-turn { from { opacity: 1; } }
+
+/* The window: one square picture of a frame, cut in nine, so the wood keeps its width on every screen. */
+.fs-frame { position: absolute; inset: 0; pointer-events: none; filter: brightness(var(--day)) saturate(calc(.6 + .4 * var(--day))); transition: filter .5s; }
+.fs-frame::before { content: ''; position: absolute; inset: 0; border-style: solid; border-color: transparent; border-width: 5cqh 5.4cqw 15.5cqh; border-image: var(--frame) 156 156 176 stretch; }
+.fs-frame::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, #0e0a08b0, transparent 13%), linear-gradient(90deg, #0e0a0870, transparent 7%, transparent 93%, #0e0a0870); }
+.fs-frame img { position: absolute; bottom: 12.4cqh; }
+.fs-frame .is-plant { right: 7.2cqw; height: 34cqh; }
+.fs-frame .is-tea { left: 9cqw; width: 15.5cqw; }
+
+.fs-marks { position: absolute; inset: 0; pointer-events: none; }
+.fs-marks > * { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; }
+.fs-air { display: grid; justify-items: center; width: 0; white-space: nowrap; text-shadow: 0 1px 3px #1a2b3a80, 0 0 14px #1a2b3a80; }
+.fs-air b { font: 600 clamp(18px, 1.65cqw, 26px)/1.25 var(--fs-serif); letter-spacing: .12em; margin-right: -.12em; }
+.fs-air span { font-size: 13px; opacity: .94; }
+.fs-air.is-warm { color: #5d3512; text-shadow: 0 0 10px #fff1d2, 0 0 22px #fff1d2; }
+.fs-slope { width: 0; height: 0; transform-origin: 0 0; }
+.fs-slope span { position: absolute; left: 0; top: 9px; translate: -50% 0; white-space: nowrap; font-size: 13px; font-weight: 560; font-variant-numeric: tabular-nums; text-shadow: 0 0 4px #1a2b3acc, 0 0 12px #1a2b3acc; }
+.fs-slope i { margin-left: 12px; font-style: normal; font-weight: 450; opacity: .9; }
+.fs-town { width: 0; height: 0; }
+.fs-town p { position: absolute; left: 0; bottom: 14px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 12px; border-radius: 12px; white-space: nowrap; color: #fff; background: #142331c7; box-shadow: 0 2px 12px #14202c40; }
+.fs-town p::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 14px; margin-left: -1px; background: linear-gradient(#142331c7, #14233130); }
+.fs-town strong { font: 600 clamp(24px, 2.1cqw, 32px)/1.1 var(--fs-serif); font-variant-numeric: lining-nums tabular-nums; }
+.fs-town span { font-size: 14px; font-weight: 520; }
+.fs-handle { display: grid; place-items: center; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: var(--fs-cold); border: 2.5px solid #fff; box-shadow: 0 3px 14px #14202c70; pointer-events: auto; cursor: grab; touch-action: none; transition: box-shadow var(--wk-quick), scale var(--wk-quick); }
+.fs[data-kind='warm'] ~ .fs-marks .fs-handle { background: var(--fs-warm); }
+.fs-handle::before { content: ''; position: absolute; inset: -2.5px; border-radius: 50%; border: 2px solid #fff; opacity: 0; pointer-events: none; }
+.fs-handle[data-idle]::before { animation: fs-call 2.2s infinite ease-out; }
+@keyframes fs-call { 0%, 25% { opacity: .85; scale: 1; } 90%, 100% { opacity: 0; scale: 1.6; } }
+.fs-handle:is(:hover, [data-held]) { scale: 1.08; }
+.fs-handle[data-held] { cursor: grabbing; box-shadow: 0 0 0 7px #ffffff4d, 0 3px 14px #14202c70; }
+.wk .fs-handle:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.fs-mark { width: 30px; height: 30px; fill: #fff; }
+
+.fs-choice { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 82px); display: flex; gap: 14px; transform: translateX(-50%); }
+.wk .fs-choice button { min-width: 132px; height: 56px; padding: 0 24px 0 16px; border-radius: 40px; font-size: 17px; font-weight: 600; }
+.wk .fs-choice .fs-mark { width: 30px; height: 30px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: var(--fs-cold); }
+.wk .fs-choice .fs-mark.is-warm { background: var(--fs-warm); }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .fs::after, .fs[data-step='open']::after { background: linear-gradient(180deg, #16293ac7, #16293a75 24%, transparent 42%); }
+  .wk:has(.fs) .wk-title h1 { font-size: clamp(38px, 11.4cqw, 68px); }
+  .fs-air span, .fs-slope i { font-size: 12px; }
+  .fs-slope span { font-size: 12px; }
+  .fs-handle { width: 52px; height: 52px; margin: -26px; }
+  .fs-choice { bottom: calc(var(--wk-rail) + 74px); gap: 10px; }
+  .fs-frame::before { border-width: 3cqh 6.2cqw 14.5cqh; }
+  .fs-frame img { bottom: 12cqh; }
+  .fs-frame .is-plant { right: 3cqw; height: 19cqh; }
+  .fs-frame .is-tea { display: none; }
 }
-@media(max-width:1000px) and (min-width:801px) and (min-height:521px){.view-tabs{left:auto;right:auto;margin-left:180px;transform:none;left:0}.mobile-tools{top:66px;right:70px}}
-@media(max-width:800px) and (min-height:521px){
- .topbar{height:0;padding:0;border:0;background:none}
- .header-actions{display:none}
- .view-tabs{top:10px}
- .stage-heading{top:62px}
- .stage-tools{top:62px}.stage-tools :is(#tourBtn,#cinemaBtn){display:none}
- .chapter-state,.scene-footnote{display:none!important}
- .stage-caption{bottom:12px}
- .left-rail.open,.right-rail.open{top:20px}
- #railBackdrop:not([hidden]){inset:0 0 152px}
+@container (max-height: 510px) and (orientation: landscape) {
+  .fs-air span { display: none; }
+  .fs-frame::before { border-width: 5cqh 3.4cqw 17cqh; }
+  .fs-frame .is-tea { display: none; }
+  .fs-air b { font-size: 15px; }
+  .fs-town strong { font-size: 20px; }
+  .fs-town p { padding: 3px 10px; gap: 7px; bottom: 9px; }
+  .fs-town p::after { height: 9px; }
+  .fs-town span, .fs-slope span { font-size: 12px; }
+  .fs-handle { width: 44px; height: 44px; margin: -22px; }
+  .fs-choice { bottom: calc(var(--wk-rail) + 50px); }
+  .wk .fs-choice button { height: 44px; min-width: 104px; font-size: 14px; }
 }
+@media (prefers-reduced-motion: reduce) { .fs-turn, .fs-handle::before { animation: none !important; } }
