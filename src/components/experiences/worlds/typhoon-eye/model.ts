@@ -219,7 +219,7 @@ export const flightStageAt = (s: number): FlightStage => (s < 0.3 ? 'space' : s 
  */
 export function cloudVeil(s: number) {
   const deck = smooth(0.292, 0.305, s) * (1 - smooth(0.315, 0.332, s))
-  const rim = smooth(0.784, eyeStart - 0.001, s) * (1 - smooth(eyeStart + 0.004, 0.817, s))
+  const rim = smooth(0.7885, eyeStart - 0.001, s) * (1 - smooth(eyeStart + 0.002, 0.812, s))
   return 0.49 * deck + rim
 }
 
@@ -394,6 +394,8 @@ export function senses(at: number) {
     spray: low * smooth(28, 58, windAt(radius)),
     low,
     wall,
+    /** Nothing left to see but the cloud and rain at the window. */
+    deep: at < eyeStart ? smooth(0.731, 0.748, at) : 0,
     inEye: smooth(0.79, 0.806, at),
     wind: windAt(radius),
   }
