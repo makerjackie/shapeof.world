@@ -33,14 +33,10 @@ export default {
     difficulty: 'standard',
     lane: 'structure',
     renderer: 'kakeya-needle',
-    experiencePolicy: {
-      entryMode: 'guided',
-      guideStyle: 'story',
-      shellMode: 'standard',
-    },
+    experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
     duration: 360,
     evidence: 'modeled',
-    accent: '#8fd0ff',
+    accent: '#b23a22',
     related: [],
     sources: [
       {
@@ -52,6 +48,16 @@ export default {
         label: 'Wikipedia — 三尖内摆线（deltoid）',
         labelEn: 'Wikipedia — Deltoid curve',
         url: 'https://en.wikipedia.org/wiki/Deltoid_curve',
+      },
+      {
+        label: 'Besicovitch（1928）— 要多小就能多小',
+        labelEn: 'Besicovitch (1928) — On Kakeya’s problem and a similar one',
+        url: 'https://doi.org/10.1007/BF01171101',
+      },
+      {
+        label: 'Poly Haven — 林地纹理（CC0）',
+        labelEn: 'Poly Haven — Forest ground texture (CC0)',
+        url: 'https://polyhaven.com/a/forest_leaves_04',
       },
       {
         label: 'Wang & Zahl（2025）— 三维挂谷集的维数',
