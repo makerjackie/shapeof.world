@@ -48,6 +48,10 @@ const SHEETS: Record<ModeId, Look> = {
   wall: { size: [4, 0.56, 0, 0], azure: 1, fill: 'wall' },
 }
 const LENS = 0.235, ZOOM = 7
+/** How far a hand may turn and tilt the table, in radians: a loose sheet, and a strip that runs off the page. */
+const LOOSE = { yaw: 0.2, tilt: 0.2 }, STRIP = { yaw: 0.07, tilt: 0.14 }
+/** Pulls harder the closer it comes to the limit. */
+const soft = (v: number, most: number) => most * Math.tanh(v / most)
 
 export class Theatre {
   readonly stage: Stage
@@ -79,6 +83,9 @@ export class Theatre {
   private stroke: Point[] = []
   /** A finger is on the sheet. */
   private inking = false
+  /** A finger is turning the table, and for how long none has. */
+  private turning = false
+  private rest = 0
   /** A stroke has only just begun. */
   get busy() { return this.inking }
   private main: ReturnType<Ink['sheet']>
@@ -209,7 +216,7 @@ export class Theatre {
     this.measured -= delta; if (this.measured > 0 && this.placed) return; this.measured = 0.15; const root = this.host.parentElement, box = this.host.getBoundingClientRect(); if (!root || !box.height) return
     const find = (name: string) => { const r = root.querySelector(name)?.getBoundingClientRect(); return r?.height ? r : undefined }, y = (v: number) => (v - box.top) / box.height, x = (v: number) => (v - box.left) / box.width
     this.page.bare = !!root.closest('[data-overlays-hidden=true]'); if (this.page.bare) { this.page.free = { left: 0, right: 1, top: 0.05, bottom: 0.95 }; this.under = 0.12; return }
-    const words = find('.wk-title'), bar = find('.wk-transport') ?? find('.wk-modes'), strip = find('.wk-tabs'), gap = 10 / box.height, p = this.page
+    const words = find('.wk-title'), bar = find('.wk-transport') ?? find('.wk-steps'), strip = find('.wk-tabs'), gap = 10 / box.height, p = this.page
     const top = strip ? y(strip.bottom) + gap : 0.08, bottom = bar ? y(bar.top) - gap : 1; p.free = p.narrow ? { left: 0, right: 1, top: words ? Math.min(0.6, y(words.bottom) + gap) : 0.1, bottom } : { left: words ? Math.min(0.44, x(words.right) + 0.012) : 0, right: 1, top, bottom }
     this.under = words && !p.narrow ? Math.min(0.5, y(words.bottom) + gap) : p.free.top
   }
@@ -243,9 +250,15 @@ export class Theatre {
     if (l.mode !== this.mode) { stage.fade -= delta / 0.24; if (stage.fade <= 0 || l.still) { stage.fade = 0; this.enter(l.mode); this.placed = false } } else stage.fade = Math.min(1, stage.fade + delta / 0.55)
     if (!l.still) this.seconds += delta; this.run(delta); this.measure(delta)
     const v = this.view(), key = JSON.stringify([v.box.map(q => q.toFixed(2)), v.yaw, v.tilt, v.room.map(r => r.toFixed(3)), page.wide, page.tall]); if (key !== this.key || !this.aimed) { this.key = key; this.aimed = frame(v, page.wide / page.tall); this.railTo = this.railFor(v) }
-    const f = this.aimed, cut = now || !this.placed || l.still, k = cut ? 1 : 1 - Math.exp(-2.6 * delta), h = l.hand; this.rail = mix(this.rail, this.railTo, k); h.yaw = clamp(h.yaw, -0.6, 0.6); h.tilt = clamp(h.tilt, -v.tilt * RAD, 58 * RAD - v.tilt * RAD)
+    const f = this.aimed, cut = now || !this.placed || l.still, k = cut ? 1 : 1 - Math.exp(-2.6 * delta), h = l.hand; this.rail = mix(this.rail, this.railTo, k); const limit = this.rolling ? STRIP : LOOSE; h.yaw = clamp(h.yaw, -1.6 * limit.yaw, 1.6 * limit.yaw); h.tilt = clamp(h.tilt, -1.6 * limit.tilt, 1.6 * limit.tilt)
+    // Let go, and the table comes back to rest by itself.
+    this.rest = this.turning ? 0 : this.rest + delta; if (this.rest > 0.35 || (l.still && this.rest)) { const back = l.still ? 0 : Math.exp(-1.5 * delta); h.yaw *= back; h.tilt *= back }
+    // The rail over a strip would swing down across the title on one side, so that side gives way less.
+    const yaw = soft(h.yaw, this.rolling && h.yaw < 0 ? 0.012 : limit.yaw), tilt = Math.max(-v.tilt * RAD, soft(h.tilt, limit.tilt))
+    // Turned or not, the sheet stays inside the free part of the page, clear of the words and the bar.
+    const turned = Math.abs(yaw) + Math.abs(tilt) > 0.0005 ? frame({ ...v, yaw: v.yaw + yaw / RAD, tilt: v.tilt + tilt / RAD }, page.wide / page.tall) : f
     eye.at.lerp(f.at, k); eye.yaw = mix(eye.yaw, v.yaw * RAD, k); eye.tilt = mix(eye.tilt, v.tilt * RAD, k); eye.far = mix(eye.far, f.far, k); eye.x = mix(eye.x, f.x, k); eye.y = mix(eye.y, f.y, k)
-    camera.fov = v.fov; camera.aspect = page.wide / page.tall; place(camera, eye.at, eye.yaw + h.yaw + (l.still ? 0 : Math.sin(this.seconds * 0.21) * 0.012), eye.tilt + h.tilt, eye.far / h.zoom); camera.setViewOffset(page.wide, page.tall, (-eye.x * page.wide) / 2, (eye.y * page.tall) / 2, page.wide, page.tall); camera.updateMatrixWorld()
+    camera.fov = v.fov; camera.aspect = page.wide / page.tall; place(camera, eye.at, eye.yaw + yaw + (l.still ? 0 : Math.sin(this.seconds * 0.21) * 0.012), eye.tilt + tilt, (eye.far * turned.far) / f.far / h.zoom); camera.setViewOffset(page.wide, page.tall, (-(eye.x + turned.x - f.x) * page.wide) / 2, ((eye.y + turned.y - f.y) * page.tall) / 2, page.wide, page.tall); camera.updateMatrixWorld()
     const edge = page.low && this.rolling ? v.box[0] : -4; if (this.rolling) { look.uSize.value.x = (4 - edge) / 2; look.uSize.value.z = (4 + edge) / 2 } this.edge = edge
     this.write(); this.moveLens(delta); this.placed = true; const flood = this.mode !== 'draw' ? 1 : this.whole ? this.filled : 0; look.uFill.value = this.mode === 'draw' ? ease((flood - 0.45) / 0.55) : ease(this.filled); look.uAzure.value = this.mode === 'draw' ? (flood > 0 ? 1 : 0) : SHEETS[this.mode].azure; look.uFlood.value = flood; look.uMarks.value = ease((this.amount.slice(0, 40).reduce((s, a) => s + a, 0) - 5) / 12)
     // Close-ups get a finer picture of a smaller piece of the sheet.
@@ -301,9 +314,9 @@ export class Theatre {
       if (held === 'wheel') { const a = around(e), d = ((a - angle + 3 * Math.PI) % TAU) - Math.PI, t = performance.now(), step = d / TAU / this.gear, dt = Math.max(4, t - when) / 1000, pace = this.rolling ? this.roll.pace : 1 / 34; angle = a; when = t; this.clock += step; if (this.first < 1) this.first = clamp(Math.max(this.first, this.clock)); this.speed = clamp(mix(this.speed, step / dt / pace, 0.4), -24, 24); return }
       if (held === 'lens') { const p = this.below(e, 0.3); this.lens.dx += p.x - angle; this.lens.dy = clamp(this.lens.dy + p.y - gap, -0.4, 0.4); this.lens.free = true; angle = p.x; gap = p.y; return }
       const h = live.hand; if (down.size === 2) { const [a, b] = [...down.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (gap) h.zoom = clamp((h.zoom * d) / gap, 0.8, 3.2); gap = d; return }
-      h.yaw -= (e.clientX - before.x) * 0.0042; h.tilt -= (e.clientY - before.y) * 0.0036
+      this.turning = true; h.yaw -= (e.clientX - before.x) * 0.0042; h.tilt -= (e.clientY - before.y) * 0.0036
     }
-    const lift = (e: PointerEvent) => { if (!down.delete(e.pointerId)) return; gap = 0; if (down.size) return; if (held === 'pen' && this.inking) this.finish(); this.told.held = false; this.lens.held = false; held = 'eye' }
+    const lift = (e: PointerEvent) => { if (!down.delete(e.pointerId)) return; gap = 0; this.turning = false; if (down.size) return; if (held === 'pen' && this.inking) this.finish(); this.told.held = false; this.lens.held = false; held = 'eye' }
     const wheel = (e: WheelEvent) => { e.preventDefault(); live.hand.zoom = clamp(live.hand.zoom * Math.exp(-e.deltaY * 0.0012), 0.8, 3.2) }
     const hold = (e: TouchEvent) => { if (e.cancelable) e.preventDefault() }
     canvas.addEventListener('pointerdown', press); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('touchstart', hold, { passive: false }); canvas.addEventListener('touchmove', hold, { passive: false })
