@@ -125,7 +125,7 @@ export function Building(props: Props) {
     }
     const trail0 = latest.current.trail !== null, zhou = crowd.hero(), told = s.stop !== 'hospital' && s.stop !== 'rooms', counts = crowd.count(s.minute)
     // How urgent, and how long in a chair so far: a column over everyone who has seen the triage nurse. It stops growing when they are called.
-    const waiting = s.stop === 'triage' ? crowd.figures.filter(f => f.path && f.shown > .4 && s.minute >= f.path.sit && s.minute < (f.path.id === URGENT || f.path.id === ZHOU ? f.path.scan?.[0] ?? f.path.decided : f.path.enter + 12) && f.path.enter > startOf('triage')) : []
+    const waiting = s.stop === 'triage' ? crowd.figures.filter(f => f.path && f.shown > .4 && s.minute >= f.path.sit && (f.sit > .5 || s.minute >= f.path.enter) && s.minute < (f.path.id === URGENT || f.path.id === ZHOU ? f.path.scan?.[0] ?? f.path.decided : f.path.enter + 12) && f.path.enter > startOf('triage')) : []
     let column = 0
     for (let i = 0; i < CHIPS; i++) {
       const f = waiting[i], el = get('chip' + i), path = f?.path
