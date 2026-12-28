@@ -33,7 +33,7 @@ export type Playback = { playing: boolean; play: () => void; seek: (value: numbe
 export function Visit({ page, live, toggle, playback }: { page: Extract<View, { mode: 'visit' }>; live: Live; toggle: () => void; playback: Playback }) {
   const tx = useExperienceI18n(), { body, more, orbit } = page, { playing, play, seek } = playback
   if (orbit && body === 'earth') return <Gap live={live} playback={playback} />
-  if (orbit && hasMoons(body)) {
+  if (orbit && body !== 'earth' && hasMoons(body)) {
     const days = live.orbit * revolution(body)
     const titles = { jupiter: '四圈、两圈、一圈', saturn: '内圈跑得更快', neptune: '逆行的海卫一' }
     const stories = {
