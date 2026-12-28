@@ -6,7 +6,7 @@
  */
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { clamp, dice, ease, mix, release, type Stuff } from './studio'
+import { clamp, dice, ease, LITHIUM, mix, release, type Stuff } from './studio'
 
 /** Drawing units in 0.1 nm. */
 const U = 1.51, L = 1.42 * U, EMPTY = 3.35 * U, FULL = 3.7 * U, SHEETS = 7, ROOMS = SHEETS - 1
@@ -47,6 +47,9 @@ export type Scene = {
 export class Lattice {
   readonly scene = new T.Scene()
   readonly count: number
+  /** Everything but the graphite and its lithium, and of that the parts that lie farther out. */
+  private rest: T.Object3D[] = []
+  private outer: T.Object3D[] = []
   /** What is going on in the wire: +1 discharging, -1 charging. */
   way = -1
   arrived = 0
@@ -62,16 +65,16 @@ export class Lattice {
   private wire: T.CatmullRomCurve3
   private run = 0
   private flux = 0
-  private liquid: T.MeshPhysicalMaterial
   private arrow: T.Mesh
   private tip = 0
+  private grown = -1
   private badge: T.Mesh
   private icons: [T.Texture, T.Texture]
   private roll = dice(17)
   private time = 0
   private m = new T.Matrix4()
-  private grey = new T.Color(.3, .27, .24)
-  private red = new T.Color(1, 1, 1)
+  private grey = new T.Color(.16, .12, .115)
+  private red = LITHIUM.clone()
   private sun: T.DirectionalLight
 
   constructor(s: Stuff, light: boolean) {
@@ -100,7 +103,12 @@ export class Lattice {
     for (const mesh of [metal, oxygens]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh) }
 
     // Foils on the outside, and the separator: a film full of holes.
-    const depth = NEAR - FAR + 4, mid = (NEAR + FAR) / 2; for (const [x, stuff] of [[-EDGE - LONG - 4.6, s.copper], [EDGE + LONG + 2.4, s.aluminium]] as const) { const foil = add(new T.BoxGeometry(3.4, HIGH * 2, depth), stuff); foil.position.set(x, 0, mid) }
+    // At this size a foil is balls too: metal atoms, packed as close as they go. 0.256 nm between copper atoms, 0.286 nm between aluminium atoms.
+    const mid = (NEAR + FAR) / 2; for (const [side, from, d] of [[-1, s.copper, 2.56 * U], [1, s.aluminium, 2.86 * U]] as const) {
+      const spots: Array<[number, number, number]> = []; for (let l = 0; l < 2; l++) for (let j = 0; j * d * .866 < HIGH * 2; j++) for (let i = 0; i * d < NEAR - FAR + 3; i++) spots.push([side * (EDGE + LONG + 2.6 + l * d * .816), j * d * .866 - HIGH + (l ? d * .289 : 0), FAR - 1.5 + ((j + l) % 2 ? d / 2 : 0) + i * d])
+      const skin = from.clone(); skin.bumpMap = null; skin.roughness = .2; const wall = own(new T.InstancedMesh(new T.SphereGeometry(d / 2, light ? 14 : 20, light ? 10 : 14), skin, spots.length), skin) as T.InstancedMesh
+      spots.forEach(([x, y, z], k) => put(wall, k, x, y, z, 1)); wall.castShadow = wall.receiveShadow = true; wall.frustumCulled = false; scene.add(wall); this.outer.push(wall)
+    }
     const nets: T.BufferGeometry[] = [], tube = (pts: T.Vector3[], r: number, steps: number, sides: number) => nets.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), steps, r, sides)), step = light ? 6 : 4.7
     for (const [layer, x] of [-1.7, 1.7].entries()) {
       const shift = layer * step / 2, wave = (y: number, z: number) => .5 * Math.sin(y * .31 + z * 1.7 + layer * 2)
@@ -108,14 +116,13 @@ export class Lattice {
       for (let y = -HIGH + 1.5 + shift * .6; y < HIGH; y += step * .55) tube(Array.from({ length: 12 }, (_, k) => { const z = FAR - 2 + k * (NEAR - FAR + 3.4) / 11; return new T.Vector3(x + wave(y, z) * .5, y + .6 * Math.sin(z * .62 + y * 2.3), z) }), .24 + .12 * roll(), 34, 5)
     }
     const net = make({ color: new T.Color(.9, .92, .94), roughness: .55 }), film = add(mergeGeometries(nets), net); film.userData.own = net; nets.forEach(g => g.dispose())
-    this.liquid = make({ color: new T.Color(.62, .82, .93), roughness: .1, transparent: true, opacity: .1, depthWrite: false, side: T.DoubleSide }); const pool = add(new T.BoxGeometry(EDGE * 2 - 1, HIGH * 2 - 1, depth - 2), this.liquid, scene, false); pool.position.set(0, 0, mid); pool.renderOrder = 3; pool.userData.own = this.liquid
 
     // The way round for the electrons.
     const X = EDGE + LONG + 2.4, V = (x: number, y: number) => new T.Vector3(x, y, mid); this.wire = new T.CatmullRomCurve3([V(-X - 2.2, HIGH - 1), V(-X - 2.2, WIRE - 5), V(-X + 2, WIRE - .8), V(-X + 10, WIRE), V(-10, WIRE), V(10, WIRE), V(X - 10, WIRE), V(X - 4, WIRE - .8), V(X, WIRE - 5), V(X, HIGH - 1)], false, 'centripetal'); this.wire.arcLengthDivisions = 300
-    add(new T.TubeGeometry(this.wire, 200, .62, 12), s.copper); this.beads = new T.InstancedMesh(new T.SphereGeometry(1.02, 14, 10), s.plastic, 34); this.beads.frustumCulled = false; this.beads.castShadow = true; scene.add(this.beads)
+    this.outer.push(add(new T.TubeGeometry(this.wire, 200, .62, 12), s.copper)); this.beads = new T.InstancedMesh(new T.SphereGeometry(1.02, 14, 10), s.plastic, 34); this.beads.frustumCulled = false; this.beads.castShadow = true; scene.add(this.beads)
     this.icons = [icon('bolt'), icon('wheel')]; const face = new T.MeshPhysicalMaterial({ color: 0xffffff, map: this.icons[0], roughness: .35, envMap: env }), rim = add(new T.CylinderGeometry(6, 6, 2.2, 64).rotateX(Math.PI / 2), s.white); rim.position.set(0, WIRE, mid + .4); this.badge = own(new T.Mesh(new T.CircleGeometry(5.6, 64), face), face); this.badge.position.set(0, WIRE, mid + 1.56); scene.add(this.badge)
     const shape = new T.Shape(); shape.moveTo(-13, -.42); shape.lineTo(9.4, -.42); shape.lineTo(9.4, -2.1); shape.lineTo(14, 0); shape.lineTo(9.4, 2.1); shape.lineTo(9.4, .42); shape.lineTo(-13, .42); shape.closePath()
-    const flat = new T.MeshBasicMaterial({ color: new T.Color(.92, .02, .13), transparent: true, side: T.DoubleSide }); this.arrow = add(new T.ShapeGeometry(shape), flat, scene, false); this.arrow.userData.own = flat; this.arrow.position.set(0, -HIGH - 4.6, NEAR)
+    const flat = new T.MeshBasicMaterial({ color: new T.Color(.92, .02, .13), transparent: true, side: T.DoubleSide }); this.arrow = add(new T.ShapeGeometry(shape), flat, scene, false); this.arrow.userData.own = flat; this.arrow.position.set(0, -HIGH - 4.6, NEAR); this.outer.push(this.beads, rim, this.badge, this.arrow)
 
     // Lithium.
     const homes = graphiteSites(), aways = cathodeSites(); this.count = Math.min(homes.length, aways.length - 12)
@@ -123,17 +130,20 @@ export class Lattice {
     // The ones nearest the door are the first that the crust catches.
     this.ions.map((_, k) => k).sort((a, b) => homes[b].x - homes[a].x || roll() - .5).forEach((k, rank) => { this.ions[k].stuck = (rank + 1) / this.count })
     for (let k = 0; k < 26; k++) this.streamers.push({ s: (k + .5 * roll()) / 26, z: mix(FAR + 3, NEAR - 1.5, roll()), a: Math.floor(roll() * ROOMS), b: Math.floor(roll() * (SLABS - 1)), wave: roll() * 40, speed: .8 + .4 * roll() })
-    const fixed = aways.length - this.count, ball = new T.SphereGeometry(1, light ? 16 : 24, light ? 12 : 16); this.balls = new T.InstancedMesh(ball, s.lithium, this.count + this.streamers.length + fixed); for (let k = 0; k < this.balls.count; k++) this.balls.setColorAt(k, this.red); this.balls.castShadow = true; this.balls.frustumCulled = false; scene.add(this.balls)
+    const fixed = aways.length - this.count, ball = new T.SphereGeometry(1, light ? 16 : 24, light ? 12 : 16), skin = s.lithium.clone(); skin.color.set(1, 1, 1); this.balls = own(new T.InstancedMesh(ball, skin, this.count + this.streamers.length + fixed), skin) as T.InstancedMesh; for (let k = 0; k < this.balls.count; k++) this.balls.setColorAt(k, this.red); this.balls.castShadow = true; this.balls.frustumCulled = false; scene.add(this.balls)
     aways.slice(this.count).forEach((a, k) => put(this.balls, this.count + this.streamers.length + k, a.x, oxideY(a.floor), a.z, 1.12))
     const bubble = make({ color: new T.Color(.55, .8, .95), roughness: .08, transparent: true, opacity: .3, depthWrite: false, clearcoat: 1 }); this.halos = own(new T.InstancedMesh(new T.SphereGeometry(1, 20, 14), bubble, this.count + this.streamers.length), bubble) as T.InstancedMesh; this.halos.frustumCulled = false; this.halos.renderOrder = 4; scene.add(this.halos)
     // The crust that grows where graphite meets the liquid.
-    for (let k = 0; k < (light ? 420 : 760); k++) { const out = roll() ** 1.6; this.crumbs.push([-EDGE + 1.1 + out * 4.6, (roll() - .5) * SHEETS * EMPTY * 1.02, mix(FAR + .5, NEAR - .2, roll()), .55 + .75 * roll(), out * .82 + .14 * roll()]) }
-    const rind = make({ color: 0xffffff, roughness: .78 }); this.crust = own(new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), rind, this.crumbs.length), rind) as T.InstancedMesh; const tint = new T.Color(); this.crumbs.forEach((_, k) => { const v = roll(); this.crust.setColorAt(k, tint.setRGB(mix(.17, .4, v), mix(.16, .36, v), mix(.1, .25, v))) }); this.crust.castShadow = this.crust.receiveShadow = true; this.crust.frustumCulled = false; scene.add(this.crust)
+    for (let k = 0; k < (light ? 900 : 1900); k++) { const out = roll() ** 1.5; this.crumbs.push([-EDGE + .7 + out * 4.8, (roll() - .5) * SHEETS * EMPTY * 1.03, mix(FAR + .5, NEAR - .2, roll()), .34 + .5 * roll() ** 2, out * .82 + .14 * roll()]) }
+    const rind = make({ color: 0xffffff, roughness: .62, flatShading: true }); this.crust = own(new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), rind, this.crumbs.length), rind) as T.InstancedMesh; const tint = new T.Color(); this.crumbs.forEach((_, k) => { const v = roll(); this.crust.setColorAt(k, tint.setRGB(mix(.07, .34, v * v), mix(.052, .23, v * v), mix(.036, .12, v * v))) }); this.crust.castShadow = this.crust.receiveShadow = true; this.crust.frustumCulled = false; scene.add(this.crust)
 
     const sun = this.sun = new T.DirectionalLight(0xfffaf2, 2.6); sun.position.set(-46, 78, 74); sun.castShadow = true; sun.shadow.mapSize.setScalar(light ? 1024 : 2048); sun.shadow.radius = 3.5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .12; Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 52, bottom: -46, near: 20, far: 220 }); scene.add(sun)
+    const kept = new Set<T.Object3D>([...this.sheets, this.balls, this.halos, sun]); this.rest = scene.children.filter(o => !kept.has(o))
     this.tick(0, { soc: .2, pace: 1, cold: 0, lost: 0, stream: 0, many: 0 }, true)
   }
 
+  /** 'sheets' leaves only the graphite, 'door' also what is right in front of it. */
+  show(what: 'sheets' | 'door' | 'all') { for (const o of this.rest) o.visible = what !== 'sheets'; if (what === 'door') for (const o of this.outer) o.visible = false }
   /** Where a floor of the graphite is at this moment; it opens as lithium moves in. */
   floor(k: number) { return this.floorY[k] }
   /** Someone who has just moved in, for the name in the picture. */
@@ -182,13 +192,14 @@ export class Lattice {
       balls.setMatrixAt(this.count + k, m.makeScale(r, r, r).setPosition(p)); if (on) shell(p.x)
     })
     balls.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true; if (balls.instanceColor) balls.instanceColor.needsUpdate = true; halos.count = shells
-    ;(halos.material as T.MeshPhysicalMaterial).opacity = mix(.26, .5, cold); this.liquid.opacity = mix(.08, .42, cold); this.liquid.color.setRGB(mix(.62, .8, cold), mix(.82, .92, cold), mix(.93, 1, cold)); this.liquid.roughness = mix(.1, .75, cold)
+    ;(halos.material as T.MeshPhysicalMaterial).opacity = mix(.26, .5, cold);
 
     // The wire carries one electron for every ion.
     if (stream) this.way = stream; const wanted = stream ? .3 * pace : Math.min(1.4, moving / 13); this.flux = still ? 0 : mix(this.flux, wanted, 1 - Math.exp(-delta * 6)); this.run = (this.run + delta * .11 * this.flux * this.way + 1) % 1
     for (let k = 0; k < this.beads.count; k++) { const q = (k / this.beads.count + this.run) % 1, r = Math.abs(q - .5) < .078 ? 0 : 1; this.wire.getPointAt(q, p); this.beads.setMatrixAt(k, m.makeScale(r, r, r).setPosition(p)) } this.beads.instanceMatrix.needsUpdate = true
     this.tip = mix(this.tip, this.flux > .02 ? 1 : 0, still ? 1 : 1 - Math.exp(-delta * 7)); this.arrow.scale.set(this.way * Math.max(.001, this.tip), 1, 1); (this.arrow.material as T.MeshBasicMaterial).opacity = this.tip; const face = this.badge.material as T.MeshPhysicalMaterial, want = this.icons[this.way > 0 ? 1 : 0]; if (face.map !== want) face.map = want; if (this.way > 0) this.badge.rotation.z -= delta * this.flux * 5; else this.badge.rotation.z = 0
-    this.crumbs.forEach(([x, cy, z, r, born], k) => { const s = r * ease(born, born + .16, lost * 4.4); this.crust.setMatrixAt(k, m.makeScale(s, s * .8, s).setPosition(x - .7, cy, z)) }); this.crust.visible = lost > .001; this.crust.instanceMatrix.needsUpdate = true
+    if (Math.abs(lost - this.grown) > 1e-4 || lost !== this.grown && !lost) { this.grown = lost; this.crumbs.forEach(([x, cy, z, r, born], k) => { const s = r * ease(born, born + .16, lost * 4.4); this.crust.setMatrixAt(k, m.makeScale(s, s * .8, s).setPosition(x - .7, cy, z)) }); this.crust.instanceMatrix.needsUpdate = true }
+    this.crust.visible &&= lost > .001
   }
   get moving() { return this.flux }
   dispose() { this.sun.shadow.dispose(); this.icons.forEach(t => t.dispose()); release(this.scene) }

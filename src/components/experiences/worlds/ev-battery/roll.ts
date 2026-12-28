@@ -1,7 +1,7 @@
 /** One cell, in millimetres: the steel can comes off, and the 79 cm of foil inside unrolls. The layers have their measured thickness. */
 import * as T from 'three'
 import { CELL, CORE_MM, TURN } from './model'
-import { clamp, ease, mix, release, type Stuff } from './studio'
+import { clamp, ease, mix, release, rolledMetal, type Stuff } from './studio'
 
 const R = CELL.canMm / 2, ROLL = CELL.rollMm / 2, LOW = 2.4, TOP = 65.6, num = (v: number) => v.toFixed(5)
 /** How much of the strip is pulled out, of 790 mm. */
@@ -84,7 +84,7 @@ export class Roll {
     const ink = new T.MeshPhysicalMaterial({ map: this.mark, transparent: true, opacity: .62, roughness: .6, metalness: .4, envMap: s.steel.envMap, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), words = new T.Mesh(new T.CylinderGeometry(R + .012, R + .012, 11, 64, 1, true, -.95, 2.1), ink); words.position.y = 17; words.userData.own = ink; this.can.add(words)
 
     // What is still wound up. Its top is drawn turn by turn; the rest is the bare copper of the last turn.
-    const copper = s.copper.clone(); copper.roughness = .3
+    const copper = rolledMetal(s.copper, 7, .07), silver = rolledMetal(s.aluminium, 9, .1)
     this.side = solid(new T.CylinderGeometry(1, 1, TOP - LOW, round, 1, true).translate(0, (TOP + LOW) / 2, 0), copper, this.wound); this.side.userData.own = copper
     const face = new T.MeshPhysicalMaterial({ roughness: .5, metalness: 0, envMap: s.steel.envMap })
     face.onBeforeCompile = shader => {
@@ -97,11 +97,11 @@ export class Roll {
 
     // The four sheets that come off it, from the outside in. Near their ends both foils are bare: that is where the current leaves.
     const n = light ? 110 : 170, sheet = (fan: number, curl: number, short: number, list: Array<[T.Material, number, number, number, number, number]>) => this.sheets.push({ fan, curl, short, line: new Float32Array(POINTS * 3), strips: list.map(([m, a, b, low, high, bare]) => { const strip = new Strip(m, n, a, b, low, high); this.free.add(strip.mesh); return { strip, bare } }) })
-    sheet(1, 1.5, 0, [[s.copper, -.028, .028, LOW, TOP, 0], [s.graphite, .028, .112, LOW + .6, TOP - .6, 62], [s.graphite, -.112, -.028, LOW + .6, TOP - .6, 70]])
-    sheet(.32, .25, 26, [[s.separator, -.022, .022, LOW - 1, TOP + 1.1, 0]])
-    sheet(-.3, -.55, 8, [[s.aluminium, -.028, .028, LOW, TOP, 0], [s.cathode, .028, .103, LOW + 1.2, TOP - 1.2, 66], [s.cathode, -.103, -.028, LOW + 1.2, TOP - 1.2, 58]])
-    sheet(-1, -.9, 40, [[s.separator, -.022, .022, LOW - 1, TOP + 1.1, 0]])
-    this.group.add(this.can, this.wound, this.free)
+    sheet(1, .5, 152, [[copper, -.028, .028, LOW, TOP, 0], [s.graphite, .028, .112, LOW + 1.1, TOP - 1.1, 46], [s.graphite, -.112, -.028, LOW + 1.1, TOP - 1.1, 50]])
+    sheet(.34, .3, 112, [[s.separator, -.022, .022, LOW - 1, TOP + 1.1, 0]])
+    sheet(-.34, -.2, 36, [[silver, -.028, .028, LOW, TOP, 0], [s.cathode, .028, .103, LOW + 1.3, TOP - 1.3, 44], [s.cathode, -.103, -.028, LOW + 1.3, TOP - 1.3, 40]])
+    sheet(-1, -.5, 0, [[s.separator, -.022, .022, LOW - 1, TOP + 1.1, 0]])
+    this.sheets[2].strips[0].strip.mesh.userData.own = silver; this.group.add(this.can, this.wound, this.free)
   }
 
   /** `bare` 0 to 1 takes the can off; `out` 0 to 1 pulls the strip. */
@@ -114,7 +114,7 @@ export class Roll {
       const long = Math.max(3, pulled - sheet.short * ease(.1, .9, out)), step = long / (POINTS - 1), { line } = sheet; let x = 0, z = outer - .05 - k * .1, t = 0
       for (let i = 0; i < POINTS; i++) {
         const u = i / (POINTS - 1), s = u * long / PULLED, open = ease(.04, 1, s) * s
-        t = -.62 * Math.sin(s * 3.5) * ease(0, .25, s) + .5 * s * s - sheet.fan * -.42 * open * out + sheet.curl * ease(.72, 1.06, s) * out
+        t = 1.02 * Math.sin(s * 6.1) * ease(0, .12, s) + sheet.fan * .2 * open * out + sheet.curl * ease(.82, 1.04, u) * .5 * out
         line[i * 3] = x; line[i * 3 + 1] = z; line[i * 3 + 2] = t; x += Math.cos(t) * step; z += Math.sin(t) * step
       }
       for (const { strip, bare: naked } of sheet.strips) strip.lay(line, POINTS, 0, clamp(1 - naked * ease(.2, .7, out) / long, .02, 1))

@@ -3,14 +3,15 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CELL, CELLS, PACK } from './model'
-import { ease, mix, release, type Stuff } from './studio'
+import { contact, ease, release, type Stuff } from './studio'
 
 export const MODULES = 4, ROWS = 11, COLUMNS = CELLS / MODULES / ROWS
 const DX = .0216, DZ = .0225, HIGH = CELL.heightMm / 1000, WIDE = .285, FLOOR = .021
 /** The module that is lifted out, and the cell that is taken from it. */
 const OUT = 3, PICK = { row: ROWS - 1, column: 61 }
 const LONG = COLUMNS * DX, LENGTH = LONG + .15, WIDTH = MODULES * WIDE + .13
-export const CLOSED: [number, number, number] = [0, .07, 0]
+/** How far the lid stands open at the start, in radians: enough to see that something glitters inside. */
+const AJAR = .5
 const cellX = (row: number, column: number) => (column - (COLUMNS - 1) / 2) * DX + (row % 2 ? DX / 4 : -DX / 4), cellZ = (row: number) => (row - (ROWS - 1) / 2) * DZ
 const moduleZ = (k: number) => (k - (MODULES - 1) / 2) * WIDE
 /** How far the module has come out of the tray, and the cell out of the module, `d` steps into the battery. */
@@ -57,7 +58,7 @@ export class Pack {
     tray.add(s.frame, box(LENGTH, .008, WIDTH), 0, .006, 0)
     for (const side of [-1, 1]) {
       tray.add(s.frame, box(LENGTH + .05, .098, .046, .007), 0, .051, side * (WIDTH / 2 + .02)); tray.add(s.frame, box(.046, .098, WIDTH, .007), side * (LENGTH / 2 + .003), .051, 0)
-      tray.add(s.plastic, box(LENGTH + .03, .006, .012, .002), 0, .102, side * (WIDTH / 2 + .02)); tray.add(s.plastic, box(.012, .006, WIDTH + .03, .002), side * (LENGTH / 2 + .003), .102, 0)
+      tray.add(s.plastic, box(LENGTH + .052, .0035, .0475, .001), 0, .066, side * (WIDTH / 2 + .02)); tray.add(s.plastic, box(.0475, .0035, WIDTH + .002, .001), side * (LENGTH / 2 + .003), .066, 0); tray.add(s.plastic, box(LENGTH + .03, .006, .012, .002), 0, .102, side * (WIDTH / 2 + .02)); tray.add(s.plastic, box(.012, .006, WIDTH + .03, .002), side * (LENGTH / 2 + .003), .102, 0)
       for (let k = 0; k < 7; k++) { const x = (k - 3) * LENGTH / 6.6; tray.add(s.frame, box(.085, .02, .052, .008), x, .028, side * (WIDTH / 2 + .064)); tray.add(s.steel, rod(.0125, .012, 6), x, .043, side * (WIDTH / 2 + .07)); tray.add(s.plastic, rod(.0165, .003), x, .039, side * (WIDTH / 2 + .07)) }
     }
     for (let k = 1; k < MODULES; k++) tray.add(s.frame, box(LONG + .06, .062, .016, .003), 0, .04, moduleZ(k) - WIDE / 2)
@@ -68,7 +69,13 @@ export class Pack {
     tray.build(pack)
 
     // Modules. Every group of 44 cells shares a pair of copper strips; the strips hand the current to the next group.
-    const small = smallCell(light ? 14 : 22), metal = new T.MeshPhysicalMaterial({ color: 0xffffff, metalness: .92, roughness: .25, vertexColors: true, envMap: s.steel.envMap }), at = new T.Matrix4(), turn = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1)
+    const small = smallCell(light ? 14 : 22), metal = new T.MeshPhysicalMaterial({ color: 0xffffff, metalness: .92, roughness: .25, vertexColors: true, envMap: s.steel.envMap, envMapIntensity: 1.1 }), at = new T.Matrix4(), turn = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1)
+    // Far away a cell is a few pixels wide. Its bright rim and dark ring then melt into one tone, or four thousand of them would glitter.
+    metal.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCell;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = position;')
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCell;').replace('#include <color_fragment>', `#include <color_fragment>
+float coarse = smoothstep(.0005, .0022, max(length(dFdx(vCell.xz)), length(dFdy(vCell.xz)))) * step(${(HIGH * .93).toFixed(4)}, vCell.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55, .57, .6), .7 * coarse);`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), .6 * coarse));')
+    }
     for (let k = 0; k < MODULES; k++) {
       const kit = new Kit(), group = new T.Group(); group.position.set(0, FLOOR, moduleZ(k)); pack.add(group); this.modules.push(group)
       const w = ROWS * DZ + .012
@@ -94,14 +101,15 @@ export class Pack {
     lid.build(this.lid); this.sticker = label()
     const tag = new T.MeshPhysicalMaterial({ map: this.sticker, roughness: .5, envMap: s.paint.envMap }), plate = new T.Mesh(new T.PlaneGeometry(.2, .1).rotateX(-Math.PI / 2).rotateY(0), tag); plate.position.set(LENGTH / 2 - .22, Y + .0302, moduleZ(3)); plate.userData.own = tag; plate.receiveShadow = true; this.lid.add(plate); pack.add(this.lid)
 
-    const floor = new T.Mesh(new T.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new T.ShadowMaterial({ color: 0x32414e, opacity: .34 })); floor.receiveShadow = true; floor.userData.own = floor.material; this.scene.add(floor)
+    this.scene.add(contact(LENGTH + .02, WIDTH + .06, .045, .5)); const floor = new T.Mesh(new T.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new T.ShadowMaterial({ color: 0x32414e, opacity: .34 })); floor.receiveShadow = true; floor.userData.own = floor.material; this.scene.add(floor)
     const sun = new T.DirectionalLight(0xfffbf4, 2.5); sun.position.set(-1.3, 2.7, 1.1); sun.castShadow = true; sun.shadow.mapSize.setScalar(light ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.bias = -.0004; sun.shadow.normalBias = .004
     Object.assign(sun.shadow.camera, { left: -1.7, right: 1.7, top: 1.5, bottom: -1.5, near: .5, far: 6 }); this.scene.add(sun)
   }
   /** Sets every part where it belongs `d` steps into the battery. */
   set(d: number) {
-    const lift = ease(.06, .95, d); this.lid.position.set(-.1 * lift, .95 * lift ** 1.3, -.55 * lift ** 1.5); this.lid.rotation.x = -.16 * lift; this.lid.visible = d < .97
-    const { y, z } = rise(d), out = this.modules[OUT]; out.position.set(0, FLOOR + y, moduleZ(OUT) + z); void mix
+    // The lid turns about its far edge, then leaves.
+    const lift = ease(.1, .95, d), tilt = AJAR + .4 * lift, edge = -WIDTH / 2 - .04, Y = .105; this.lid.rotation.x = -tilt; this.lid.position.set(-.1 * lift, Y - Y * Math.cos(tilt) - edge * Math.sin(tilt) + 1.1 * lift ** 1.4, edge - edge * Math.cos(tilt) + Y * Math.sin(tilt) - .5 * lift ** 1.5); this.lid.visible = d < .97
+    const { y, z } = rise(d), out = this.modules[OUT]; out.position.set(0, FLOOR + y, moduleZ(OUT) + z);
   }
   dispose() { release(this.scene); this.sticker.dispose() }
 }

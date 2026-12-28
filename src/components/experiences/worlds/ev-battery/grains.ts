@@ -6,7 +6,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CELL } from './model'
-import { clamp, dice, ease, mix, release, type Stuff } from './studio'
+import { clamp, dice, ease, mix, release, rolledMetal, type Stuff } from './studio'
 
 /** Where each layer starts and ends, from the middle of the separator. Graphite is on the left. */
 export const STACK = (() => { const s = CELL.separator / 2, c = s + CELL.cathode, a = c + CELL.aluminium, g = s + CELL.graphite, u = g + CELL.copper; return { copper: [-u, -g], graphite: [-g, -s], separator: [-s, s], cathode: [s, c], aluminium: [c, a] } as const })()
@@ -53,9 +53,9 @@ export class Grains {
 
   constructor(private s: Stuff, light: boolean) {
     const roll = this.roll; for (const k of LAYERS) { this.layers[k] = new T.Group(); this.scene.add(this.layers[k]) }
-    const sheet = (k: typeof LAYERS[number], m: T.Material, over: number) => { const [a, b] = STACK[k], w = b - a, mesh = new T.Mesh(new T.BoxGeometry(w, 2 * HALF + over * 2, DEEP + over), m); mesh.position.set((a + b) / 2, 0, -DEEP / 2 + over / 2 - 1); mesh.castShadow = mesh.receiveShadow = true; this.layers[k].add(mesh) }
-    sheet('copper', s.copper, 5); sheet('aluminium', s.aluminium, 5)
-    const web = s.separator.clone(); web.map = s.pressed; web.bumpMap = s.pressed; web.bumpScale = 3.2; web.roughness = .72; sheet('separator', web, 9); this.layers.separator.children[0].userData.own = web
+    const sheet = (k: typeof LAYERS[number], m: T.Material, over: number) => { const [a, b] = STACK[k], w = b - a, mesh = new T.Mesh(new T.BoxGeometry(w, 2 * HALF + over * 2, DEEP + over), m); mesh.position.set((a + b) / 2, 0, -DEEP / 2 + over / 2 - 1); mesh.castShadow = mesh.receiveShadow = true; mesh.userData.own = m; this.layers[k].add(mesh) }
+    sheet('copper', rolledMetal(s.copper, 15, .13), 5); sheet('aluminium', rolledMetal(s.aluminium, 17, .13), 5)
+    const web = s.separator.clone(); web.map = s.pores; web.bumpMap = s.pores; web.bumpScale = 5; web.roughness = .7; sheet('separator', web, 9)
 
     /** Fills a layer with grains, but only where they can be seen. */
     const fill = (k: 'graphite' | 'cathode', size: number) => { const [a, b] = STACK[k], out: number[][] = [], step = size * .84; for (let x = a + size * .45; x < b - size * .2; x += step) for (let y = HALF - size * .5; y > -HALF + size * .3; y -= step * .86) for (let z = -size * .5; z > -DEEP + size * .4; z -= step) { const hidden = x > a + size * 1.9 && x < b - size * 1.9 && y < HALF - size * 2.1 && y > -HALF + size * 1.4 && z < -size * 2.1 && z > -DEEP + size * 2; if (hidden) continue; const j = () => (roll() - .5) * size * .46; out.push([Math.min(b - size * .4, Math.max(a + size * .4, x + j())), y + j(), Math.min(-size * .3, z + j()), size * (.5 + .22 * roll())]) } return out }
@@ -67,7 +67,7 @@ export class Grains {
 
     this.ions = new T.InstancedMesh(new T.SphereGeometry(1, 16, 12), s.lithium, SWIM); this.ions.count = 0; this.ions.frustumCulled = false; this.ions.castShadow = true; this.scene.add(this.ions)
     for (let k = 0; k < SWIM; k++) this.swim.push({ s: roll(), y: 0, z: 0, to: 0, speed: 1, wave: roll() * 9 })
-    this.swim.forEach(i => this.send(i, .3))
+    this.swim.forEach(i => { this.send(i, .3); i.s = roll() })
     const sun = this.sun = new T.DirectionalLight(0xfff8ec, 2.7); sun.position.set(-150, 230, 200); sun.castShadow = true; sun.shadow.mapSize.setScalar(light ? 1024 : 2048); sun.shadow.radius = 4; sun.shadow.bias = -.0006; sun.shadow.normalBias = .5; Object.assign(sun.shadow.camera, { left: -210, right: 210, top: 150, bottom: -150, near: 40, far: 620 }); this.scene.add(sun)
     const floor = new T.Mesh(new T.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2).translate(0, -HALF - 9, 0), new T.ShadowMaterial({ color: 0x3d3a36, opacity: .26 })); floor.receiveShadow = true; floor.userData.own = floor.material; this.scene.add(floor)
     this.set(1); this.paint(0, 0)
@@ -86,7 +86,7 @@ export class Grains {
   /** Moves the ions on; `flow` 0 to 1 is how many come through at once. */
   tick(delta: number, soc: number, flow: number, size = 1.55) {
     const m = new T.Matrix4(), from = STACK.cathode[0] + 46, want = Math.round(SWIM * flow); let n = 0
-    this.swim.forEach((i, k) => {
+    if (flow) this.swim.forEach((i, k) => {
       if (k >= want && i.s <= 0) return
       i.s += delta * i.speed * mix(.16, .42, flow) * (60 / (from - i.to)); if (i.s >= 1) { this.send(i, soc); if (k >= want) return }
       const s = i.s, x = mix(from, i.to, s), r = size * ease(0, .1, s) * (1 - ease(.93, 1, s)), squeeze = Math.exp(-(((x - 0) / 13) ** 2))

@@ -60,6 +60,7 @@ export class Studio {
   readonly backdrop = new Backdrop()
   /** Off on slow computers. */
   soft = true
+  private widest = 8
   private rooms: T.WebGLRenderTarget
   private copy = new Fill('uniform sampler2D uFrom; uniform float uPart; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(uFrom, vUv).rgb, uPart); }', { uFrom: { value: null }, uPart: { value: 1 } }, { transparent: true, blending: T.NormalBlending })
   private finish: Fill
@@ -74,8 +75,11 @@ export class Studio {
     this.light = target({ samples: supported?.find(n => n <= samples) ?? 0, depthTexture: new T.DepthTexture(2, 2) })
     this.old = target({ depthBuffer: false })
     this.rooms = this.build(); this.room = this.rooms.texture
-    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uDepth; uniform vec2 uPixel, uClip; uniform float uSeed, uFocus, uOpen, uMost; varying vec2 vUv;
+    this.finish = new Fill(/* glsl */`uniform sampler2D uLight, uDepth; uniform vec2 uPixel, uClip; uniform float uSeed, uFocus, uOpen, uMost, uGrow; varying vec2 vUv;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float weave(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+/** One stray bright point must not become a coloured star when it is out of focus. */
+vec3 seen(vec2 p) { vec3 c = texture2D(uLight, p).rgb; return any(isnan(c)) ? vec3(0.) : clamp(c, 0., 5.); }
 float away(vec2 p) { float d = texture2D(uDepth, p).r; return uClip.x * uClip.y / max(uClip.y - d * (uClip.y - uClip.x), 1e-9); }
 float blur(float z) { return clamp(abs(z - uFocus) / z * uOpen, 0., uMost); }
 /** Khronos PBR Neutral: keeps the colour of a material on white. */
@@ -85,21 +89,23 @@ vec3 neutral(vec3 c) {
   float n = 1. - .0576 / (p + .24 - .76); c *= n / p; return mix(c, vec3(n), 1. - 1. / (.15 * (p - n) + 1.));
 }
 void main() {
-  vec3 c = texture2D(uLight, vUv).rgb;
+  vec3 c = seen(vUv);
   if (uOpen > 0.) {
-    float z = away(vUv), own = blur(z), total = 1., r = 1.25, a = hash(gl_FragCoord.xy) * 6.28;
-    for (int i = 0; i < 44; i++) {
+    // A pixel on the edge of a sharp thing is part of that thing. Blurring it with what lies behind would undo the antialiasing.
+    float z = away(vUv); vec2 e = uPixel; z = min(min(z, min(away(vUv + vec2(e.x, 0.)), away(vUv - vec2(e.x, 0.)))), min(away(vUv + vec2(0., e.y)), away(vUv - vec2(0., e.y))));
+    float own = blur(z), total = 1., r = sqrt(uGrow), a = weave(gl_FragCoord.xy) * 6.28;
+    for (int i = 0; i < 56; i++) {
       if (r > uMost) break;
       a += 2.39996; vec2 at = vUv + vec2(cos(a), sin(a)) * uPixel * r; float far = away(at), s = blur(far);
       if (far > z) s = min(s, own * 2.);
-      c += mix(c / total, texture2D(uLight, at).rgb, smoothstep(r - .7, r + .7, s)); total += 1.; r += 1.25 / r;
+      c += mix(c / total, seen(at), smoothstep(r - .7, r + .7, s)); total += 1.; r += uGrow / r;
     }
     c /= total;
   }
   c = neutral(max(c, 0.));
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
   gl_FragColor = vec4(c + (hash(gl_FragCoord.xy + uSeed) - .5) / 170., 1.);
-}`, { uLight: { value: this.light.texture }, uDepth: { value: this.light.depthTexture }, uPixel: { value: new T.Vector2() }, uClip: { value: new T.Vector2(.1, 10) }, uSeed: { value: 0 }, uFocus: { value: 1 }, uOpen: { value: 0 }, uMost: { value: 8 } })
+}`, { uLight: { value: this.light.texture }, uDepth: { value: this.light.depthTexture }, uPixel: { value: new T.Vector2() }, uClip: { value: new T.Vector2(.1, 10) }, uSeed: { value: 0 }, uFocus: { value: 1 }, uOpen: { value: 0 }, uMost: { value: 8 }, uGrow: { value: .5 } })
   }
 
   /** What metal sees when it looks round the room. */
@@ -122,7 +128,7 @@ void main() {
   resize(width: number, height: number, ratio: number) {
     this.gl.setPixelRatio(ratio); this.gl.setSize(width, height, false)
     const w = this.gl.domElement.width, h = this.gl.domElement.height
-    this.light.setSize(w, h); this.old.setSize(w, h); this.finish.material.uniforms.uPixel.value.set(1 / w, 1 / h); this.finish.material.uniforms.uMost.value = Math.min(13, Math.max(5, h / 130))
+    this.light.setSize(w, h); this.old.setSize(w, h); this.finish.material.uniforms.uPixel.value.set(1 / w, 1 / h); this.widest = Math.min(13, Math.max(5, h / 130))
   }
   /** Lays the old picture over the new one. */
   melt(part: number) { const u = this.copy.material.uniforms; u.uFrom.value = this.old.texture; u.uPart.value = part; this.gl.setRenderTarget(this.light); this.copy.draw(this.gl) }
@@ -132,7 +138,7 @@ void main() {
   /** `open` is how strongly things blur away from `focus`, in pixels of a 900 pixel high picture. */
   show(camera: T.PerspectiveCamera, focus: number, open: number) {
     const { gl } = this, u = this.finish.material.uniforms
-    u.uClip.value.set(camera.near, camera.far); u.uFocus.value = focus; u.uOpen.value = this.soft ? open * gl.domElement.height / 900 : 0; u.uSeed.value = (u.uSeed.value + 1.37) % 97
+    u.uClip.value.set(camera.near, camera.far); u.uFocus.value = focus; const wide = this.soft ? open * gl.domElement.height / 900 : 0, most = Math.min(this.widest, wide); u.uOpen.value = wide; u.uMost.value = most; u.uGrow.value = most * most / 2 / clamp(most * 6, 10, 50); u.uSeed.value = (u.uSeed.value + 1.37) % 97
     gl.setRenderTarget(null); this.finish.draw(gl)
   }
   dispose() { this.light.depthTexture?.dispose(); this.light.dispose(); this.old.dispose(); this.rooms.dispose(); this.copy.dispose(); this.finish.dispose(); this.backdrop.dispose(); this.gl.dispose() }
@@ -146,7 +152,7 @@ export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const ease = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 
 /** Noise that repeats, `across` times wider than high, for foil that was rolled and paper that was pressed. */
-export function grainMap(size: number, columns: number, rows: number, octaves: number, seed: number) {
+export function grainMap(size: number, columns: number, rows: number, octaves: number, seed: number, darkest = 0) {
   const roll = dice(seed), data = new Uint8Array(size * size * 4), sum = new Float32Array(size * size)
   for (let o = 0, w = 1; o < octaves; o++, w *= .5) {
     const nx = columns << o, ny = rows << o, grid = Float32Array.from({ length: nx * ny }, roll)
@@ -156,22 +162,22 @@ export function grainMap(size: number, columns: number, rows: number, octaves: n
     }
   }
   const top = 2 - 2 ** (1 - octaves)
-  sum.forEach((v, k) => { const c = clamp(v / top) * 255; data.set([c, c, c, 255], k * 4) })
+  sum.forEach((v, k) => { const c = mix(darkest, 1, clamp(v / top)) * 255; data.set([c, c, c, 255], k * 4) })
   const map = new T.DataTexture(data, size, size); map.wrapS = map.wrapT = T.RepeatWrapping; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true; return map
 }
 
 /** The materials of a battery, the same in every room. The one saturated colour is lithium; it is the red a lithium salt gives a flame. */
-export const LITHIUM = new T.Color(.83, .008, .085)
+export const LITHIUM = new T.Color(.86, .008, .07)
 export type Stuff = ReturnType<typeof stuff>
 export function stuff(room: T.Texture) {
-  const rolled = grainMap(256, 3, 40, 4, 5), pressed = grainMap(256, 14, 14, 4, 9), maps = [rolled, pressed]
+  const rolled = grainMap(256, 3, 40, 4, 5), pressed = grainMap(256, 14, 14, 4, 9), pores = grainMap(256, 22, 22, 3, 12, .62), maps = [rolled, pressed, pores]
   const make = (p: T.MeshPhysicalMaterialParameters) => new T.MeshPhysicalMaterial({ envMap: room, envMapIntensity: 1, ...p })
   const all = {
-    copper: make({ color: new T.Color(.96, .52, .29), metalness: 1, roughness: .26, bumpMap: rolled, bumpScale: .35 }),
+    copper: make({ color: new T.Color(1, .47, .22), metalness: 1, roughness: .24, envMapIntensity: 1.25, bumpMap: rolled, bumpScale: .35 }),
     aluminium: make({ color: new T.Color(.86, .88, .9), metalness: 1, roughness: .24, bumpMap: rolled, bumpScale: .35 }),
     frame: make({ color: new T.Color(.74, .77, .8), metalness: 1, roughness: .42 }),
     steel: make({ color: new T.Color(.68, .7, .72), metalness: 1, roughness: .2 }),
-    paint: make({ color: new T.Color(.64, .68, .72), metalness: .35, roughness: .42, clearcoat: .35, clearcoatRoughness: .35 }),
+    paint: make({ color: new T.Color(.4, .44, .48), metalness: .82, roughness: .36, clearcoat: .5, clearcoatRoughness: .22 }),
     graphite: make({ color: new T.Color(.036, .037, .042), metalness: .35, roughness: .5, bumpMap: pressed, bumpScale: .9 }),
     cathode: make({ color: new T.Color(.028, .03, .046), metalness: 0, roughness: .86, bumpMap: pressed, bumpScale: 1.1 }),
     separator: make({ color: new T.Color(.93, .94, .95), roughness: .52, sheen: .5, sheenRoughness: .4, bumpMap: pressed, bumpScale: .2 }),
@@ -179,8 +185,28 @@ export function stuff(room: T.Texture) {
     white: make({ color: new T.Color(.88, .9, .92), roughness: .4 }),
     blue: make({ color: new T.Color(.09, .24, .42), roughness: .4 }),
     cable: make({ color: new T.Color(.92, .25, .02), roughness: .38, clearcoat: .4 }),
-    lithium: make({ color: LITHIUM, roughness: .2, clearcoat: 1, clearcoatRoughness: .08, emissive: LITHIUM, emissiveIntensity: .22 }),
+    lithium: make({ color: LITHIUM, roughness: .24, clearcoat: .7, clearcoatRoughness: .1, envMapIntensity: .85 }),
   }
-  return { ...all, rolled, pressed, dispose() { Object.values(all).forEach(m => m.dispose()); maps.forEach(m => m.dispose()) } }
+  return { ...all, rolled, pressed, pores, dispose() { Object.values(all).forEach(m => m.dispose()); maps.forEach(m => m.dispose()) } }
+}
+/** The same metal as rolled foil: never quite flat, so the room bends in it and one sees that it is metal. `size` is the length of a wave. */
+export function rolledMetal(from: T.MeshPhysicalMaterial, size: number, amount: number) {
+  const m = from.clone(), u = { uLie: { value: 1 / size }, uLieBy: { value: amount } }; m.bumpMap = null
+  m.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, u)
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLie; uniform float uLie;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = position * uLie;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLie; uniform float uLieBy;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+vec3 lie = vLie; normal = normalize(normal + uLieBy * vec3(sin(lie.y * 1.1 + 1.7 * sin(lie.x * .37 + lie.z * .31)), sin(lie.x * .8 + lie.z * .9 + 1.3 * sin(lie.y * .6)), sin(lie.z * 1.3 - lie.x * .7 + lie.y * .4)));`)
+  }
+  return m
+}
+/** The dark line where a box stands on the floor. */
+export function contact(w: number, d: number, soft: number, strength: number) {
+  const m = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uHalf: { value: new T.Vector2(w / 2, d / 2) }, uSoft: { value: soft }, uBy: { value: strength } },
+    vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform vec2 uHalf; uniform float uSoft, uBy; varying vec2 vAt; void main() { float d = length(max(abs(vAt) - uHalf, 0.)); gl_FragColor = vec4(.1, .14, .18, uBy * exp(-d / uSoft) * smoothstep(8., 3., d / uSoft)); }',
+  })
+  const mesh = new T.Mesh(new T.PlaneGeometry(w + soft * 16, d + soft * 16).rotateX(-Math.PI / 2), m); mesh.userData.own = m; return mesh
 }
 export const release = (root: T.Object3D) => root.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); if (o instanceof T.InstancedMesh) o.dispose(); const m = o.userData.own as T.Material | undefined; m?.dispose() } })

@@ -36,7 +36,7 @@
 .wk:has(> .ev-stage) .wk-card-body a { color: #a5183a; }
 .wk:has(> .ev-stage) .wk-transport { font-variant-numeric: tabular-nums; }
 .wk:has(> .ev-stage) .wk-transport > div { padding-inline: 20px; }
-.wk:has(> .ev-stage) .wk-transport > p { color: var(--wk-soft); text-shadow: none; }
+.wk:has(> .ev-stage) .wk-transport > p { width: fit-content; margin-inline: auto; padding: 2px 11px; border-radius: 12px; background: #ffffffb3; color: #47525c; text-shadow: none; }
 .wk:has(> .ev-stage) .wk-transport span { color: var(--wk-soft); }
 .wk:has(> .ev-stage) .wk-transport output { color: var(--wk-ink); font-weight: 600; }
 .wk:has(> .ev-stage) .wk-slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--ev-lithium) var(--filled), #33424f33 var(--filled)); }
@@ -76,8 +76,7 @@
 /* Names in ink, a hairline to the thing itself. */
 .ev-marks { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
 .ev-marks > span {
-  position: absolute; padding: 2px 5px; color: #1c2126; font-size: 13px; font-weight: 560; line-height: 1.35; white-space: nowrap; transform: translate(-50%, -50%); transition: opacity var(--wk-quick);
-  text-shadow: 0 0 3px #fff, 0 0 7px #fff, 0 0 12px #fffc;
+  position: absolute; padding: 2px 8px; border-radius: 5px; background: #ffffffd9; color: #1c2126; font-size: 13px; font-weight: 560; line-height: 1.4; white-space: nowrap; transform: translate(-50%, -50%); transition: opacity var(--wk-quick);
 }
 .ev-marks > span[data-off=true] { opacity: 0; }
 .ev-marks > span::before { content: ''; position: absolute; left: calc(50% + var(--x0, 0px)); top: calc(50% + var(--y0, 0px)); width: var(--lead, 0); height: 1px; background: #1c2126; box-shadow: 0 0 2px #fff; transform: rotate(var(--angle, 0rad)); transform-origin: 0 50%; }

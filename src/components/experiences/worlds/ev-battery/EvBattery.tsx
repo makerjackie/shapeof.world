@@ -35,6 +35,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null)
   const theatre = useRef<Theatre | null>(null), sound = useRef<Sound | null>(null)
   const { muted } = useSiteBgm(), quiet = useRef(muted), calm = useWorldReducedMotion(), unlocked = useRef(false)
+  const [touch] = useState(() => window.matchMedia?.('(pointer: coarse)').matches ?? false)
   // The large title belongs to the first view, not to a slider dragged back to its start.
   const opening = ui.step === 'pack' && !ui.held, dive = viewOf(ui) === 'dive'
   const change = useCallback((patch: Partial<Live>, tried = true) => {
@@ -150,7 +151,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
         { id: 'inside', label: tx('钻进去'), icon: MagnifyingGlassPlus }, { id: 'move', label: tx('充放电'), icon: ArrowsLeftRight }, { id: 'winter', label: tx('冬天'), icon: Snowflake },
         { id: 'fast', label: tx('快充'), icon: Lightning }, { id: 'age', label: tx('变老'), icon: ClockCounterClockwise },
       ]} />
-      {!broken && opening && <Hint>{tx('拖动转一转 · 滚轮放大')}</Hint>}
+      {!broken && opening && <Hint>{tx(touch ? '拖动转一转 · 双指放大' : '拖动转一转 · 滚轮放大')}</Hint>}
       {!sheet && <Tools>
         <Tool icon={Question} label={tx('为什么')} onClick={inspect} />
         {!broken && <Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() }, ui.tried)} />}

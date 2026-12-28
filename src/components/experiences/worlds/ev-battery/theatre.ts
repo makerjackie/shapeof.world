@@ -2,18 +2,18 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { Fine } from '~/lib/fine-screen'
-import { GAP, Grains, HALF, LAYERS, STACK } from './grains'
+import { DEEP, GAP, Grains, HALF, LAYERS, STACK } from './grains'
 import { depthOf, still, viewOf, type Live, type View } from './lab'
 import type { Spot } from './labels'
-import { EDGE, HIGH, Lattice, WIRE } from './lattice'
+import { EDGE, Lattice, LONG, WIRE } from './lattice'
 import { ageing, plugged, stranded, WARM, COLD, flow } from './model'
-import { cellAt, CLOSED, moduleAt, Pack } from './pack'
+import { cellAt, moduleAt, Pack } from './pack'
 import { incomingAmps } from './recovery'
 import { Roll } from './roll'
 import { air, clamp, ease, mix, mixAir, Studio, stuff, type Stuff } from './studio'
 
 /** What the camera looks at: a middle, a direction, and how much of the world has to fit into the free part of the page. */
-type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; h: number }
+type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; h: number; /** Half sizes of the thing itself. With them the camera goes exactly as far back as it takes to show all of it. */ half?: [number, number, number] }
 /** The free part of the page, as shares of it. */
 type Room = { x: number; y: number; w: number; h: number }
 type Eye = { x: number; y: number; z: number; yaw: number; pitch: number; away: number; sx: number; sy: number }
@@ -25,11 +25,11 @@ const AIR = {
   ice: air('#dbeaf4', '#8fb2ca', '#f2f9fd'), gold: air('#fbf3e2', '#dcc08c', '#fffaf0'), old: air('#f1efea', '#c5c0b6', '#fcfbf8'),
 }
 const KEYS: Array<(d: number, tall: boolean) => Pose> = [
-  (_, tall) => ({ x: CLOSED[0], y: CLOSED[1], z: CLOSED[2], yaw: tall ? .98 : .86, pitch: .4, w: tall ? 2.02 : 2.3, h: 1.02 }),
-  (_, tall) => ({ x: 0, y: .07, z: 0, yaw: tall ? .98 : .95, pitch: .74, w: tall ? 1.95 : 2.2, h: 1.35 }),
-  (d, tall) => { const [x, y, z] = moduleAt(Math.min(2, Math.max(d, 1.9))); return { x: x + (tall ? .42 : .3), y: y - .02, z, yaw: 1.02, pitch: .5, w: tall ? .92 : 1.35, h: .62 } },
+  (_, tall) => ({ x: .1, y: .24, z: 0, yaw: tall ? .34 : .6, pitch: tall ? .52 : .42, w: 1, h: 1, half: [1.22, .24, .62] }),
+  (_, tall) => ({ x: .02, y: .06, z: 0, yaw: tall ? .4 : .8, pitch: tall ? .86 : .78, w: 1, h: 1, half: [1.14, .05, .64] }),
+  (d, tall) => { const [x, y, z] = moduleAt(Math.min(2, Math.max(d, 1.9))); return { x: x + (tall ? .4 : .12), y: y - .02, z, yaw: tall ? .84 : 1.02, pitch: tall ? .56 : .46, w: 1, h: 1, half: [tall ? .66 : .96, .07, .16] } },
   (d) => { const [x, y, z] = cellAt(Math.min(3, Math.max(d, 2.9))); return { x, y: y + .036, z, yaw: 1.13, pitch: .2, w: .068, h: .098 } },
-  (_, tall) => { const [x, y, z] = cellAt(3); return { x: x + (tall ? .066 : .082), y: y + .034, z: z + (tall ? .04 : .034), yaw: tall ? 1.02 : 1.24, pitch: tall ? .6 : .5, w: tall ? .155 : .2, h: .115 } },
+  (_, tall) => { const [x, y, z] = cellAt(3); return { x: x + .11, y: y + .032, z: z + .012, yaw: tall ? 1.1 : 1.3, pitch: tall ? .9 : .66, w: 1, h: 1, half: [.122, .036, .036] } },
 ]
 const DIVE = (): Pose => { const [x, y, z] = cellAt(3); return { x: x + .0042, y: y + .0656, z: z + .0032, yaw: 1.3, pitch: .72, w: .0011, h: .0008 } }
 
@@ -139,7 +139,7 @@ export class Theatre {
     const box = this.host.getBoundingClientRect(), at = (q: string) => { const e = root.querySelector<HTMLElement>(q), r = e?.getBoundingClientRect(); return r && r.width > 2 ? { l: (r.left - box.left) / W, r: (r.right - box.left) / W, t: (r.top - box.top) / H, b: (r.bottom - box.top) / H } : null }
     const title = at('.wk-title'), rail = at('.wk-transport') ?? at('.wk-steps'), low = rail ? rail.t - .012 : .86, head = 52 / H, card = at('.wk-card')
     if (this.narrow) { const top = card && card.t < .4 ? card.b + .01 : title ? title.b + .012 : head; const floor = card && card.t >= .4 ? Math.min(low, card.t - .01) : low; this.wanted = { x: .5, y: (top + floor) / 2, w: .97, h: Math.max(.2, floor - top) } }
-    else { const left = title ? mix(title.l, title.r, .93) : .06, right = card ? card.l - .01 : .985; this.wanted = { x: (left + right) / 2, y: (head + low) / 2 + .005, w: Math.max(.25, right - left), h: low - head } }
+    else { const left = title ? title.r + .008 : .06, right = card ? card.l - .01 : .985; this.wanted = { x: (left + right) / 2, y: (head + low) / 2 + .005, w: Math.max(.25, right - left), h: low - head } }
   }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
@@ -158,7 +158,18 @@ export class Theatre {
 
   /** The camera for a pose, in the free part of the page. */
   private aim(p: Pose, room = this.room): Eye {
-    const aspect = this.wide / this.tall; return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, away: Math.max(p.w / (2 * HALF_TAN * aspect * room.w), p.h / (2 * HALF_TAN * room.h)), sx: room.x * 2 - 1, sy: 1 - room.y * 2 }
+    const aspect = this.wide / this.tall; if (p.half) return this.whole(p, p.half, room); return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, away: Math.max(p.w / (2 * HALF_TAN * aspect * room.w), p.h / (2 * HALF_TAN * room.h)), sx: room.x * 2 - 1, sy: 1 - room.y * 2 }
+  }
+  /** The nearest camera that still sees every corner of a box inside the free part of the page. */
+  private whole({ x, y, z, yaw, pitch }: Pose, [hx, hy, hz]: [number, number, number], room: Room): Eye {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), tan = HALF_TAN * this.wide / this.tall, points: Array<[number, number, number]> = []
+    for (const a of [-hx, hx]) for (const b of [-hy, hy]) for (const c of [-hz, hz]) points.push([a * sy - c * cy, -a * sp * cy + b * cp - c * sp * sy, a * cy * cp + b * sp + c * sy * cp])
+    let away = 4 * Math.hypot(hx, hy, hz) / Math.min(1, this.wide / this.tall), u = 0, v = 0
+    for (let k = 0; k < 9; k++) {
+      let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity; for (const [px, py, deep] of points) { const d = Math.max(away * .1, away - deep), qx = (px - u) / d, qy = (py - v) / d; l = Math.min(l, qx); r = Math.max(r, qx); b = Math.min(b, qy); t = Math.max(t, qy) }
+      u += (l + r) / 2 * away; v += (b + t) / 2 * away; away *= Math.max((r - l) / 2 / (tan * room.w), (t - b) / 2 / (HALF_TAN * room.h))
+    }
+    return { x: x + u * sy - v * sp * cy, y: y + v * cp, z: z - u * cy - v * sp * sy, yaw, pitch, away, sx: room.x * 2 - 1, sy: 1 - room.y * 2 }
   }
   /** From one place to a much smaller one: every second brings the camera nearer by the same factor. */
   private between(a: Eye, b: Eye, t: number): Eye {
@@ -196,7 +207,7 @@ export class Theatre {
     const tall = this.narrow, { gl } = this.studio
     if (d < 4.62) {
       const k = Math.min(4, Math.floor(d)), pose = (n: number) => this.aim(n > 4 ? DIVE() : KEYS[n](d, tall)), t = d - k, eye = this.drift(this.between(pose(k), pose(k + 1), k === 4 ? ease(0, 1, t / .62) : ease(0, 1, t)), d > 3.4 ? .05 : .045), bare = ease(3.12, 3.72, d), out = ease(3.36, 3.99, d)
-      this.eye = eye; this.look(eye, 1 - .8 * ease(4.1, 4.5, d)); mixAir(this.tint, AIR.pack, AIR.roll, ease(2.9, 3.7, d)); this.backdrop(); this.open = mix(mix(1, 26, ease(1.4, 2, d)), 30, ease(2.4, 3, d)); if (d > 3.2) this.open = 20
+      this.eye = eye; this.look(eye, 1 - .8 * ease(4.1, 4.5, d)); mixAir(this.tint, AIR.pack, AIR.roll, ease(2.9, 3.7, d)); this.backdrop(); this.open = mix(mix(mix(3, 5, ease(.4, 1, d)), 10, ease(1.4, 2, d)), 30, ease(2.4, 3, d)); if (d > 3.2) this.open = mix(20, 9, ease(3.4, 4, d))
       const { group } = this.roll, [x, y, z] = cellAt(d); group.position.set(x, y, z); group.scale.setScalar(.001); this.roll.set(bare, out); const white = ease(3.02, 3.26, d)
       if (white < 1) { this.pack.set(d); if (group.parent !== this.pack.scene) this.pack.scene.add(group); this.render(this.pack.scene) }
       if (white > 0) { if (white < 1) this.studio.keep(); const table = this.place(); if (group.parent !== table) table.add(group); this.render(table); if (white < 1) this.studio.melt(1 - white) }
@@ -204,16 +215,16 @@ export class Theatre {
     }
     if (d < 5.6) {
       const apart = ease(4.68, 5, d) * (1 - .5 * ease(5.05, 5.5, d)), g = this.grains; g.set(apart); g.paint(.04 * ease(5.2, 5.5, d), 0); g.tick(this.live.still ? 0 : delta, 0, 0)
-      const wide = (STACK.aluminium[1] - STACK.copper[0]) + 4 * GAP * apart, from = this.aim({ x: 8, y: 0, z: -40, yaw: 1.3, pitch: .5, w: 900, h: 700 }), here = this.aim({ x: (STACK.aluminium[1] + STACK.copper[0]) / 2, y: 0, z: -42, yaw: 1.9, pitch: .3, w: wide * (tall ? 1.02 : 1.2), h: 178 }), flake = this.aim({ x: g.middle('graphite') + 24, y: 12, z: -3, yaw: 1.72, pitch: .16, w: 15, h: 12 })
+      const wide = (STACK.aluminium[1] - STACK.copper[0]) + 4 * GAP * apart, from = this.aim({ x: 8, y: 0, z: -40, yaw: 1.3, pitch: .5, w: 900, h: 700 }), here = this.aim({ x: (STACK.aluminium[1] + STACK.copper[0]) / 2, y: 0, z: -DEEP / 2, yaw: tall ? 2.02 : 1.9, pitch: tall ? .42 : .3, w: 1, h: 1, half: [wide / 2, HALF + 6, DEEP / 2] }), flake = this.aim({ x: g.middle('graphite') + 24, y: 12, z: -3, yaw: 1.72, pitch: .16, w: 15, h: 12 })
       const eye = this.drift(d < 5 ? this.between(from, here, ease(4.55, 5, d)) : this.between(here, flake, ease(0, 1, (d - 5) / .6))); this.eye = eye; this.look(eye); mixAir(this.tint, AIR.roll, AIR.grains, ease(4.6, 4.9, d)); this.backdrop(); this.open = mix(5, 14, ease(5.1, 5.5, d)); this.render(g.scene); return
     }
     this.home(d, delta)
   }
   /** Between the sheets. */
   private home(d: number, delta: number) {
-    const arrive = ease(5.6, 6, d), l = this.lattice, still = this.live.still
+    const arrive = ease(5.6, 6, d), l = this.lattice, still = this.live.still; l.show('sheets')
     l.tick(still ? 0 : delta, { soc: mix(.03, .66, ease(5.78, 5.96, d)), pace: 1, cold: 0, lost: 0, stream: 0, many: 0 }, still || this.view !== 'dive'); this.took(l)
-    const eye = this.drift(this.between(this.aim({ x: -EDGE - 7, y: 2, z: 4, yaw: 1.72, pitch: .16, w: 210, h: 160 }), this.aim({ x: -EDGE - (this.narrow ? 7.5 : 8.5), y: .4, z: 6, yaw: 1.32, pitch: .2, w: this.narrow ? 30 : 41, h: 31 }), arrive), .06); this.eye = eye; this.look(eye); mixAir(this.tint, AIR.grains, AIR.lattice, arrive); this.backdrop(); this.open = 9; this.render(l.scene)
+    const eye = this.drift(this.between(this.aim({ x: -EDGE - 7, y: 2, z: 4, yaw: 1.72, pitch: .16, w: 210, h: 160 }), this.aim({ x: -EDGE - LONG / 2, y: 0, z: 0, yaw: 1.3, pitch: .2, w: 1, h: 1, half: this.narrow ? [LONG * .4, 17, 8] : [LONG / 2 + 1, 16.5, 11] }), arrive), .06); this.eye = eye; this.look(eye); mixAir(this.tint, AIR.grains, AIR.lattice, arrive); this.backdrop(); this.open = 9; this.render(l.scene)
   }
   private took(l: Lattice) { this.arrived += l.arrived; l.arrived = 0; this.busy = l.moving }
 
@@ -223,31 +234,31 @@ export class Theatre {
     if (view === 'winter') { soc = stranded(soft.temp); stream = 1; many = 16; pace = flow(soft.temp) }
     if (view === 'age') soc = live.still ? .55 : .5 + .44 * Math.sin(this.seconds * .62)
     if (view === 'regen' && live.recovery) { const { peak } = live.recovery.selected, amps = incomingAmps(peak); soc = peak.soc; stream = amps > 0 ? -1 : 0; many = Math.ceil(amps / 11); pace = clamp(.45 + amps / 190, .4, 1.4) }
-    l.tick(dt, { soc, pace, cold, lost, stream, many }, live.still || !this.eye); this.took(l); if (view === 'move' && live.still) l.way = live.way
-    const whole: Pose = { x: -.8, y: 5.4, z: 0, yaw: Math.PI / 2 - (narrow ? .16 : .24), pitch: .16, w: narrow ? 91 : 102, h: 78 }, near: Pose = narrow ? { x: -EDGE - 5, y: 0, z: 4, yaw: 1.3, pitch: .17, w: 47, h: 45 } : { x: -7, y: 1, z: 2, yaw: 1.28, pitch: .17, w: 74, h: 50 }
+    l.show(view === 'age' ? 'door' : 'all'); l.tick(dt, { soc, pace, cold, lost, stream, many }, live.still || !this.eye); this.took(l); if (view === 'move' && live.still) l.way = live.way
+    const whole: Pose = { x: -.8, y: 5.4, z: 0, yaw: Math.PI / 2 - (narrow ? .16 : .24), pitch: .16, w: 1, h: 1, half: [EDGE + LONG + 5, 36, narrow ? 4 : 9] }, near: Pose = { x: narrow ? -EDGE - 5 : -EDGE - 9, y: 0, z: 0, yaw: 1.28, pitch: .17, w: 1, h: 1, half: narrow ? [15, 17.5, 8] : [22, 17.5, 10] }
     const to = this.aim(view === 'age' ? near : whole), a = this.eye ??= to, q = live.still ? 1 : 1 - Math.exp(-delta * 4.2); for (const key of Object.keys(to) as Array<keyof Eye>) a[key] = mix(a[key], to[key], q)
     this.look(this.drift(a, .05)); mixAir(this.tint, AIR.lattice, view === 'age' ? AIR.old : AIR.ice, view === 'age' ? ease(0, 10, soft.years) : cold); this.backdrop(); this.open = 3.5; this.render(l.scene)
   }
   /** Plugged in: the front of the graphite is full long before the back is. */
   private fast(delta: number) {
     const g = this.grains, { soft, live, narrow } = this; g.set(0); g.paint(soft.soc, clamp(soft.kw / 190)); g.tick(live.still ? 0 : Math.min(delta, .05), soft.soc, clamp(soft.kw / 250, .035, 1))
-    const to = this.aim(narrow ? { x: -34, y: 1, z: -14, yaw: 1.5, pitch: .2, w: 124, h: 118 } : { x: -14, y: 0, z: -24, yaw: 1.42, pitch: .24, w: 214, h: 132 }), a = this.eye ??= to, q = live.still ? 1 : 1 - Math.exp(-delta * 4.2); for (const key of Object.keys(to) as Array<keyof Eye>) a[key] = mix(a[key], to[key], q)
+    const to = this.aim(narrow ? { x: -34, y: 2, z: -20, yaw: 1.5, pitch: .24, w: 1, h: 1, half: [70, HALF + 8, 20] } : { x: (STACK.aluminium[1] + STACK.copper[0]) / 2, y: 2, z: -DEEP / 2, yaw: 1.44, pitch: .22, w: 1, h: 1, half: [(STACK.aluminium[1] - STACK.copper[0]) / 2, HALF + 8, DEEP / 2] }), a = this.eye ??= to, q = live.still ? 1 : 1 - Math.exp(-delta * 4.2); for (const key of Object.keys(to) as Array<keyof Eye>) a[key] = mix(a[key], to[key], q)
     this.look(this.drift(a, .045)); mixAir(this.tint, AIR.grains, AIR.gold, soft.soc * .85); this.backdrop(); this.open = 6; this.render(g.scene)
   }
 
   private spot = new T.Vector3()
-  private at(x: number, y: number, z: number, seen = true): Spot { const p = this.spot.set(x, y, z).project(this.camera); return [(p.x + 1) * .5 * this.wide, (1 - p.y) * .5 * this.tall, seen && p.z > -1 && p.z < 1 && Math.abs(p.x) <= 1.02 && Math.abs(p.y) <= 1.02] }
+  private at(x: number, y: number, z: number, seen = true, side = 0): Spot { const p = this.spot.set(x, y, z).project(this.camera); return [(p.x + 1) * .5 * this.wide, (1 - p.y) * .5 * this.tall, seen && p.z > -1 && p.z < 1 && Math.abs(p.x) <= 1.02 && Math.abs(p.y) <= 1.02, side] }
   private name(view: View) {
     if (this.turn < .75 || this.bare) return this.onPlace('', [])
     if (view === 'dive') {
-      if (this.depth > 4.86 && this.depth < 5.12) { const g = this.grains; return this.onPlace('layers', LAYERS.map(k => this.at(g.middle(k), HALF + 4, k === 'separator' ? 4 : -8))) }
+      if (this.depth > 4.86 && this.depth < 5.12) { const g = this.grains; return this.onPlace('layers', LAYERS.map(k => this.at(g.middle(k), HALF + (k === 'graphite' || k === 'cathode' ? 0 : 5), -DEEP + 6))) }
       if (this.depth > 5.93) return this.onPlace('home', [this.at(...this.lattice.spot('lithium')), this.at(...this.lattice.spot('sheet'))]); return this.onPlace('', [])
     }
-    if (view === 'grains') return this.onPlace('fast', [this.at(STACK.graphite[1] - 8, HALF - 3, 0), this.at(STACK.graphite[0] + 9, HALF - 3, 0), this.at(STACK.separator[0], HALF + 5, 3, !this.narrow)])
+    if (view === 'grains') return this.onPlace('fast', [this.at(STACK.graphite[1] - 14, HALF, -DEEP * .6), this.at(STACK.graphite[0] + 14, HALF, -DEEP * .6), this.at(0, HALF + 7, -DEEP * .6, !this.narrow)])
     const l = this.lattice, s = this.soft
     if (view === 'winter') return this.onPlace('winter', [this.at(...l.spot('stuck'), stranded(s.temp) > .035), this.at(...l.spot('liquid'), s.temp < 8)])
     if (view === 'age') return this.onPlace('age', [this.at(...l.spot('crust'), s.years > .8)])
-    this.onPlace('move', [this.at(-EDGE - 15, -HIGH + 5, 10), this.at(EDGE + 15, -HIGH + 5, 10), this.at(-24, WIRE, 0)])
+    this.onPlace('move', [this.at(-EDGE - LONG / 2, -17.5, 10, true, 1), this.at(EDGE + LONG / 2, -22, 10, true, 1), this.at(-24, WIRE, 0)])
   }
 
   /** The picture without the page, for a shared card. */
