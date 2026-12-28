@@ -1,0 +1,64 @@
+/* Two side rooms behind the cabinet: the detective's riddles and the collection. */
+.pm-room-page { position: absolute; z-index: 1; inset: 0; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--wk-top) + 8px) clamp(24px, 6cqw, 130px) calc(var(--wk-rail) + 59px + 40px); scrollbar-width: thin; scrollbar-color: #8a694273 transparent; animation: pm-fade var(--wk-move); }
+.pm-world[data-out] .pm-room-page { opacity: 0; transition: opacity var(--wk-move); }
+.pm-room-page h2 { font: 600 clamp(26px, 2.6cqw, 44px)/1.3 var(--pm-serif); text-wrap: balance; }
+
+.pm-album > header { margin: 10px 0 18px; }
+.pm-album > header p { margin-top: 6px; color: var(--wk-soft); font-size: 15px; }
+.pm-album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-top: 20px; }
+.wk .pm-album-grid button { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0; padding: 12px 6px 10px; border-radius: 10px; background: linear-gradient(#f8f0e0, #fffbf3 60%); box-shadow: inset 0 3px 5px -3px #5a3b1a59, 0 0 0 1px #8a69422e; line-height: 1.3; }
+.pm-album-grid span { display: grid; place-items: center; width: 100%; aspect-ratio: 1.15; }
+.pm-album-grid .pm-piece { width: 100%; height: 100%; object-fit: contain; }
+.pm-album-grid .pm-piece[data-print] { width: auto; height: 84%; aspect-ratio: 1; object-fit: cover; }
+.pm-album-grid b { margin-top: 6px; font-size: 16px; font-weight: 640; }
+.pm-album-grid i { color: var(--wk-soft); font-size: 12px; font-style: normal; }
+.wk .pm-album-grid button[data-collected='false'] { background: #8a69421a; box-shadow: none; }
+.pm-album-grid button[data-collected='false'] .pm-piece { opacity: .16; filter: brightness(0); }
+
+.pm-detective { display: grid; justify-items: center; gap: 22px; max-width: 1040px; margin: 0 auto; }
+.pm-mystery-question { text-align: center; }
+.pm-mystery-question > span { color: var(--wk-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pm-mystery-question h2 { margin: 4px 0 6px; }
+.pm-mystery-question p { color: var(--wk-soft); }
+.pm-mystery-specimens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; width: 100%; }
+.wk .pm-mystery-specimens button { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; min-width: 0; padding: 18px 12px 14px; border-radius: 14px; background: linear-gradient(#f3e8d3, #fffbf3 55%); box-shadow: inset 0 7px 9px -6px #5a3b1a73, 0 0 0 1px #8a69422e; white-space: normal; }
+.wk .pm-mystery-specimens button[data-correct='true'] { box-shadow: 0 0 0 2px var(--wk-accent), 0 14px 30px #5a3b1a33; }
+.wk .pm-mystery-specimens button:disabled { opacity: .42; cursor: default; }
+.pm-mystery-image { position: relative; width: 100%; height: clamp(110px, 27cqh, 320px); display: grid; place-items: center; }
+.pm-mystery-image .pm-piece { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 8px #5a3b1a40); }
+.pm-mystery-name { font-size: 16px; }
+.pm-mystery-name b { margin-right: 7px; font-weight: 640; }
+.pm-mystery-pick { display: flex; align-items: center; gap: 5px; min-height: 26px; color: var(--wk-soft); font-size: 13px; }
+.pm-mystery-specimens [data-correct='true'] .pm-mystery-pick { color: var(--wk-accent); }
+.wk .pm-mystery-pick svg { width: 15px; height: 15px; }
+.pm-mystery-feedback { min-height: 52px; max-width: 620px; font-size: 15px; line-height: 1.7; text-align: center; }
+.pm-mystery-feedback strong { color: var(--wk-accent); font-weight: 640; }
+.pm-detective > footer { display: flex; gap: 12px; }
+.wk .pm-detective > footer button { min-height: 44px; padding: 0 20px; border: 1px solid #8a694280; border-radius: 30px; background: #fffaf0; font-size: 14px; }
+.wk .pm-detective > footer button svg { width: 17px; height: 17px; color: var(--wk-accent); }
+.wk .pm-detective > footer button:disabled { opacity: .45; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .pm-room-page { top: var(--wk-top); padding: 0 5.2cqw calc(var(--wk-rail) + 58px + 34px); mask: linear-gradient(#000 calc(100% - var(--wk-rail) - 64px), #0000 calc(100% - var(--wk-rail) - 30px)); }
+  .pm-album-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+  .pm-detective { gap: 16px; }
+  .pm-mystery-specimens { gap: 8px; }
+  .wk .pm-mystery-specimens button { padding: 12px 4px 8px; border-radius: 11px; }
+  .pm-mystery-image { height: clamp(100px, 22cqh, 260px); }
+  .pm-mystery-name { font-size: 14px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .pm-room-page { padding: calc(var(--wk-top) - 4px) 26px calc(var(--wk-rail) + 56px); }
+  .pm-detective { gap: 8px; }
+  .pm-mystery-question { margin-top: -34px; }
+  .pm-mystery-question h2 { font-size: 20px; margin: 0; }
+  .pm-mystery-question p { display: none; }
+  .pm-mystery-image { height: 68px; }
+  .wk .pm-mystery-specimens button { gap: 1px; padding: 8px 6px 5px; }
+  .pm-mystery-pick { min-height: 18px; }
+  .pm-mystery-feedback { min-height: 0; font-size: 13px; line-height: 1.5; }
+  .pm-detective:not(:has(.pm-mystery-feedback:empty)) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 24px; }
+  :is(.pm-mystery-question, .pm-mystery-specimens) { grid-column: 1 / -1; }
+  .pm-mystery-feedback:not(:empty) { justify-self: start; text-align: left; }
+  .wk .pm-detective > footer button:disabled { display: none; }
+}

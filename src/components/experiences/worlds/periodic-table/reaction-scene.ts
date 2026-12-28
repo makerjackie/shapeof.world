@@ -8,16 +8,16 @@ const TAU=Math.PI*2
  * No frame counters or randomness, so pause, resize and backward seeking preserve the scene. */
 export function drawReactionScene(ctx:CanvasRenderingContext2D,width:number,height:number,experiment:ExhibitExperiment,time:number,symbol:string){
  const t=clampProgress(time),p=smooth(.18,.9,t),effect=experiment.effect
- const scale=Math.min(width/(width<420?440:600),height/300)
+ const scale=Math.min(width/(width<420?400:450),height/300)
  ctx.clearRect(0,0,width,height);ctx.save();ctx.translate(width/2-300*scale,(height-300*scale)/2);ctx.scale(scale,scale)
  const ellipse=(x:number,y:number,rx:number,ry:number,fill:string|CanvasGradient)=>{ctx.beginPath();ctx.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,TAU);ctx.fillStyle=fill;ctx.fill()}
  const circle=(x:number,y:number,r:number,fill:string|CanvasGradient)=>ellipse(x,y,r,r,fill)
  const line=(points:number[],color:string,lineWidth=1)=>{ctx.beginPath();ctx.moveTo(points[0],points[1]);for(let i=2;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.stroke()}
  const halo=(x:number,y:number,r:number,color:string)=>{const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#ffffff00');circle(x,y,r,g)}
- const ring=(x:number,y:number,r:number,alpha:number)=>{ctx.save();ctx.globalAlpha=alpha;ctx.beginPath();ctx.ellipse(x,y,r,r*.22,0,0,TAU);ctx.strokeStyle='#dcf5e7';ctx.lineWidth=1.2;ctx.stroke();ctx.restore()}
+ const ring=(x:number,y:number,r:number,alpha:number)=>{ctx.save();ctx.globalAlpha=alpha;ctx.beginPath();ctx.ellipse(x,y,r,r*.22,0,0,TAU);ctx.strokeStyle='#ffe9c9';ctx.lineWidth=1.2;ctx.stroke();ctx.restore()}
  // The engraved platform and lighting are display furniture, not atomic orbits.
  for(let i=0;i<3;i++)ring(300,260,180+i*14,.08)
- const shadow=ctx.createRadialGradient(300,265,5,300,265,180);shadow.addColorStop(0,'#081c1970');shadow.addColorStop(1,'#081c1900');ellipse(300,265,180,23,shadow)
+ const shadow=ctx.createRadialGradient(300,265,5,300,265,180);shadow.addColorStop(0,'#140b0599');shadow.addColorStop(1,'#140b0500');ellipse(300,265,180,23,shadow)
 
  if(effect==='decay'){
   for(let i=0;i<100;i++){
@@ -37,7 +37,7 @@ export function drawReactionScene(ctx:CanvasRenderingContext2D,width:number,heig
   halo(x,y,145,`rgba(255,99,33,${power*.25})`)
   ctx.lineCap='round';ctx.lineJoin='round'
   const tube=()=>{ctx.beginPath();ctx.moveTo(238,52);ctx.lineTo(238,205);ctx.bezierCurveTo(238,259,362,259,362,205);ctx.lineTo(362,52)}
-  tube();ctx.strokeStyle='#90aaa088';ctx.lineWidth=19;ctx.stroke()
+  tube();ctx.strokeStyle='#b9ab9888';ctx.lineWidth=19;ctx.stroke()
   tube();ctx.strokeStyle=`rgba(237,243,223,${.15+.72*power})`;ctx.lineWidth=13;ctx.stroke()
   ctx.save();tube();ctx.strokeStyle=`rgba(255,86,27,${power})`;ctx.shadowColor='#ff713a';ctx.shadowBlur=22*power;ctx.lineWidth=9;ctx.stroke()
   tube();ctx.strokeStyle=`rgba(255,187,111,${power*.9})`;ctx.lineWidth=3;ctx.stroke();ctx.restore()
@@ -48,15 +48,15 @@ export function drawReactionScene(ctx:CanvasRenderingContext2D,width:number,heig
   const wet=effect==='bubbles'||effect==='deposit'||effect==='still',arrival=smooth(.02,.25,t)
   if(wet){
    const fluid=ctx.createLinearGradient(0,135,0,252)
-   fluid.addColorStop(0,effect==='deposit'?'#73bcd4':experiment.color??'#c4ddd3');fluid.addColorStop(1,effect==='deposit'?'#478797':'#92b7a7')
+   fluid.addColorStop(0,effect==='deposit'?'#73bcd4':experiment.color??'#d5e6ea');fluid.addColorStop(1,effect==='deposit'?'#478797':'#86aab6')
    ctx.beginPath();ctx.moveTo(152,136);ctx.lineTo(159,235);ctx.bezierCurveTo(175,270,425,270,441,235);ctx.lineTo(448,136);ctx.closePath();ctx.fillStyle=fluid;ctx.globalAlpha=.78;ctx.fill();ctx.globalAlpha=1
    if(effect==='deposit'){ctx.save();ctx.globalAlpha=p*.8;ctx.fillStyle=experiment.color??'#dbe5df';ctx.fill();ctx.restore()}
-   ellipse(300,137,148,25,effect==='deposit'?`rgba(138,221,240,${.4*(1-p)})`:'#deeee63d')
+   ellipse(300,137,148,25,effect==='deposit'?`rgba(138,221,240,${.4*(1-p)})`:'#eef7fa4d')
    // Water displaced by entering the specimen: a short, damped surface response.
    const ripple=smooth(.17,.65,t)
    if(ripple>0&&ripple<1)for(let i=0;i<3;i++)ring(300,139,12+ripple*100+i*15,(1-ripple)*.24)
   }else{
-   ellipse(300,250,150,19,'#657f71');ellipse(300,245,147,17,'#c4cbb8');ring(300,245,140,.26)
+   ellipse(300,250,150,19,'#7d5f3d');ellipse(300,245,147,17,'#dccaa9');ring(300,245,140,.26)
    if(effect==='melt'||effect==='oxide')ellipse(300,253,102,6,`rgba(242,175,89,${smooth(.02,.35,t)*.3})`)
   }
   if(effect==='bubbles'){
@@ -106,9 +106,9 @@ export function drawReactionScene(ctx:CanvasRenderingContext2D,width:number,heig
   }
   if(wet){
    // Foreground glass/reflection stays in front of the specimen.
-   ctx.strokeStyle='#a9c7b78c';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(300,132,151,27,0,0,TAU);ctx.stroke();ctx.beginPath();ctx.moveTo(149,132);ctx.lineTo(156,237);ctx.bezierCurveTo(166,273,434,273,444,237);ctx.lineTo(451,132);ctx.stroke()
-   line([160,147,165,224],'#edfbe590',3);line([436,154,432,216],'#d0f0df55',1.5)
-   for(let i=0;i<4;i++)line([425,174+i*15,433,174+i*15],'#c3ddcc80',1)
+   ctx.strokeStyle='#e4eef08c';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(300,132,151,27,0,0,TAU);ctx.stroke();ctx.beginPath();ctx.moveTo(149,132);ctx.lineTo(156,237);ctx.bezierCurveTo(166,273,434,273,444,237);ctx.lineTo(451,132);ctx.stroke()
+   line([160,147,165,224],'#ffffff90',3);line([436,154,432,216],'#ffffff55',1.5)
+   for(let i=0;i<4;i++)line([425,174+i*15,433,174+i*15],'#f0f6f880',1)
   }
  }
  ctx.restore()

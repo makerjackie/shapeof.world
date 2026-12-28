@@ -105,7 +105,7 @@ describe('atom view continuity', () => {
   const draw = vi.mocked(paintProbabilityCloud), cloud = draw.mock.lastCall![1]
   render(3, true); advance()
   act(() => host.querySelector('.pm-atom-touch')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
-  advance(); click('放大观察'); advance()
+  advance()
   expect(draw.mock.lastCall![1]).toBe(cloud)
   expect(draw.mock.lastCall![2].y).toBe(20)
   expect(vi.getTimerCount()).toBe(0)

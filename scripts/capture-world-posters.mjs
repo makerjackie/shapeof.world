@@ -174,12 +174,6 @@ for (const id of ids) {
     if (worldId === 'double-pendulum') {
       clickText(/^释放$|^Release$/i)
     }
-    if (worldId === 'periodic-table') {
-      // This DOM museum wall is ready before an inspector creates a canvas.
-      // The full-table view preserves all 118 exhibits in portrait captures.
-      document.querySelector('.pm-map-zoom[aria-pressed="true"]')?.click()
-      document.querySelector('.pm-feature-choices button')?.click()
-    }
     if (worldId === 'gravitational-waves') {
       clickText(/^播放$|^Play$/i)
     }

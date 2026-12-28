@@ -1,47 +1,42 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState } from '~/components/experiences/useShareableState'
-import { useExperienceI18n } from '~/i18n/experience'
-import { readOption, readPattern } from '~/lib/share-state'
-import { SpectrumLab } from './SpectrumLab'
-import { cabinetFirst, rememberVisit } from './museum-entry'
+import { useI18n } from '~/i18n'
+import { readOption } from '~/lib/share-state'
+import { WorldStage } from '../../world-kit'
+import type { Gas } from './Desk'
+import { opensAtBench } from './museum-entry'
+import { PeriodicTable as Cabinet } from './PeriodicTable'
 
-// Keep the photos, element records and 118 tiles off the first experiment's critical path.
-const Cabinet = lazy(() => import('./PeriodicTable').then(m => ({ default: m.PeriodicTable })))
+// The lamp bench is a side room; its code comes when somebody asks for a light.
+const SpectrumLab = lazy(() => import('./SpectrumLab').then(m => ({ default: m.SpectrumLab })))
 
 export function PeriodicTable({ controls }: { controls: ExperienceControls }) {
-  const tx = useExperienceI18n()
+  const { locale } = useI18n()
   const incoming = useIncomingShareState()
-  const entry = readOption(incoming, 'step', ['table', 'tubes', 'scan', 'sign'] as const, '')
   const capture = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('capture') === '1'
-  const [cabinet, setCabinet] = useState(() => cabinetFirst(entry, capture))
-  const [visitedCabinet, setVisitedCabinet] = useState(cabinet)
-  const [candidate, setCandidate] = useState<'Ne'>()
-  const [exhibit, setExhibit] = useState(() => !capture && entry === 'table'
-    ? readPattern(incoming, 'el', /^[A-Z][a-z]?$/, '') || undefined : undefined)
+  const [bench, setBench] = useState(() => opensAtBench(readOption(incoming, 'step', ['table', 'tubes', 'scan', 'sign'] as const, ''), capture))
+  /** The cabinet stays as it was left, with the same element still out, while the visitor is at the bench. */
+  const [cabinet, setCabinet] = useState(!bench)
+  const [gas, setGas] = useState<Gas>()
+  const [wanted, setWanted] = useState<{ symbol: Gas }>()
 
-  useEffect(() => {
-    if (!capture) rememberVisit()
-  }, [capture])
-
-  function browse(element?: 'Ne') {
+  function browse(symbol?: Gas) {
     controls.registerInteraction()
-    setExhibit(element)
-    setVisitedCabinet(true)
+    setWanted(symbol && { symbol })
     setCabinet(true)
+    setBench(false)
   }
-  function compare(element?: 'Ne') {
+  function light(from?: Gas) {
     controls.registerInteraction()
-    setExhibit(undefined)
-    setCandidate(element)
-    setCabinet(false)
+    setWanted(undefined)
+    setGas(from)
+    setBench(true)
   }
-  return <>
-    {visitedCabinet && <Suspense fallback={<p role="status">{tx('正在打开元素展柜…')}</p>}>
-      <Cabinet controls={controls} active={cabinet} onSpectrum={compare} exhibit={exhibit}/>
-    </Suspense>}
-    {!cabinet && <SpectrumLab controls={controls} fresh={visitedCabinet} initialCandidate={candidate} onBrowse={browse}/>}
-  </>
+  return <WorldStage id="periodic-table" controls={controls} label={locale === 'en' ? 'The periodic table' : '元素周期表'} shade="none">
+    {cabinet && <Cabinet controls={controls} active={!bench} wanted={wanted} onSpectrum={light}/>}
+    {bench && <Suspense fallback={<div className="sl-wait"/>}><SpectrumLab fresh={cabinet} from={gas} onBrowse={browse}/></Suspense>}
+  </WorldStage>
 }
 
 export { PeriodicTable as worldRenderer }

@@ -1,6 +1,6 @@
 export const specimenOrder = ['Cu', 'S', 'Si', 'Bi', 'Hg', 'Br', 'O', 'Og']
 export const specimens: Record<string, {page:string; title:string; caption:string; text:string; color:string; size:string}> = {
- Cu:{page:'copper',title:'电线里的暖红色',caption:'天然铜块 · 单质标本',text:'这块天然铜重 44 克。铜能被拉成细线，也善于导电，因此常见于电线和电机。矿石中的铜通常需要提炼，这里展示的是天然铜块。',color:'#ae6846',size:'1 × 2.5 × 3.5 cm'},
+ Cu:{page:'copper',title:'电线里的暖红色',caption:'天然铜块 · 单质标本',text:'这块铜重 44 克，从地里出来时就是金属。大多数铜没有这么省事，要从矿石里炼出来。',color:'#ae6846',size:'1 × 2.5 × 3.5 cm'},
  S:{page:'sulfur',title:'黄色，是硫自己的颜色',caption:'天然硫晶体 · 单质标本',text:'这枚天然硫晶体重 5 克。硫可以以单质形式存在于自然界；黄铁矿虽然也含硫，却是铁与硫的化合物，不能当成同一种标本。',color:'#c0a03b',size:'2 × 2 × 3 cm'},
  Si:{page:'silicon',title:'芯片的起点，有金属般的光泽',caption:'高纯硅块 · 单质标本',text:'高纯硅呈灰色，表面有金属般的光泽。它用于半导体芯片。沙子中常见的石英是二氧化硅，不能把沙粒当成纯硅。',color:'#6b7d8b',size:'2 × 2 cm'},
  Bi:{page:'bismuth',title:'一层氧化膜，让金属有了彩虹',caption:'铋晶体 · 表面带氧化膜',text:'照片里的台阶状晶体由铋形成，表面覆盖氧化膜。彩色来自表面薄膜的光学效应，不代表铋内部也是彩虹色。',color:'#8e7592',size:'2 × 3 cm'},

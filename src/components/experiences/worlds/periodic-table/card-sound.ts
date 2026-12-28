@@ -5,9 +5,12 @@ export class CardSound {
  private context:AudioContext|null=null
  private voices:OscillatorNode[]=[]
  private revision=0
- play(stars:number){this.playCue(stars)}
- switchPower(on:boolean){this.playCue(0,on)}
- private playCue(stars:number,power?:boolean){
+ /** A specimen leaves the shelf: a soft touch of glass. */
+ lift(){this.playCue('lift')}
+ /** And is put back: wood. */
+ settle(){this.playCue('settle')}
+ switchPower(on:boolean){this.playCue(on?'on':'off')}
+ private playCue(cue:'lift'|'settle'|'on'|'off'){
   if(document.hidden||isWorldPaused()||isWorldAudioMuted())return
   try{
    const context=this.context??=new AudioContext()
@@ -24,15 +27,10 @@ export class CardSound {
      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();this.voices=this.voices.filter(v=>v!==oscillator)}
      this.voices.push(oscillator)
     }
-    if(power!==undefined){
-     // The switch feedback is a short, abstract relay click.
-     tone(power?1160:575,now,.045,.035)
-     return
-    }
-    tone(196,now,.45,.035);tone(392,now+.15,.55,.025)
-    const notes=[784,988,1175,1568,1976]
-    for(let i=0;i<stars;i++){tone(notes[i],now+.53+i*.09,.65,.03);tone(notes[i]*2,now+.53+i*.09,.3,.006)}
-    tone(392,now+1.92,.45,.018)
+    // The switch feedback is a short, abstract relay click.
+    if(cue==='on'||cue==='off')tone(cue==='on'?1160:575,now,.045,.035)
+    else if(cue==='lift'){tone(1318,now,.5,.018);tone(1976,now+.07,.6,.012)}
+    else {tone(174,now+.34,.16,.05);tone(262,now+.35,.09,.02)}
    }).catch(()=>{})
   }catch{/* Audio is optional when the browser has no usable output context. */}
  }
