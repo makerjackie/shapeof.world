@@ -147,9 +147,10 @@ export function Building(props: Props) {
       const half = el.offsetWidth / 2, need = half + (name?.offsetWidth ?? 0) / 2 + 6
       let x = p.x
       if (tag && Math.abs(tag.y - 18 - p.y + 13) < 34 && Math.abs(tag.x - p.x) < need) {
-        // To the right of his name, unless the other count already stands there.
+        // To the right of his name, unless the other count already stands there and the left has room.
+        const left = tag.x - need
         x = tag.x + need
-        if (x !== inside(x, half) || (id === 'queue' && x + half * 2 > home)) x = tag.x - need
+        if (left === inside(left, half) && (x !== inside(x, half) || (id === 'queue' && counts.stuck > 0 && x + half * 2 > home))) x = left
       }
       aside[id] += (x - p.x - aside[id]) * (latest.current.reduced ? 1 : .18)
       el.style.transform = `translate(${(p.x + aside[id]).toFixed(1)}px,${p.y.toFixed(1)}px)`
