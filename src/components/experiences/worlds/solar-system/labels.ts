@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { BODY_IDS, type BodyId } from './bodies'
 import type { Box, Frame } from './frame'
-import type { Slots, View } from './layout'
+import { inRow, type Slots, type View } from './layout'
 
 type Label = {
   holder: HTMLElement
@@ -52,7 +52,7 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
     const { x, y, r } = p
     const measuring = view.mode === 'real' && view.step === 'signal'
     const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : measuring ? 22 : 14
-    const row = view.mode === 'real' && view.step === 'row'
+    const row = inRow(view)
     const wide = (row || measuring) && frame.w < frame.h
     // Keep the Moon's tap area off the draggable ruler, particularly in portrait.
     const side = measuring ? Number(id === 'moon') : row ? BODY_IDS.indexOf(id) % 2 : 0

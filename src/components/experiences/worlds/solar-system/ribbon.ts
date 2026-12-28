@@ -3,9 +3,9 @@ import * as T from 'three'
 /**
  * Antialiased ribbons in screen pixels. WebGL hairlines become nearly
  * invisible at high pixel ratios. The same strip serves a closed orbit, a
- * fading tail, and a pulse across the Earth–Moon baseline.
+ * fading tail, and the ruler between the Earth and the Moon.
  */
-export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 'light' | 'measure') {
+export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 'measure') {
   const loop = kind === 'orbit', n = loop ? count + 1 : count
   const geometry = new T.BufferGeometry()
   const attr = (size: number) => new T.BufferAttribute(new Float32Array(n * 2 * size), size)
@@ -42,8 +42,6 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
       dir /= max(length(dir), .000001);
       #ifdef MEASURE_STRIP
         float radius = 12.;
-      #elif defined(LIGHT_STRIP)
-        float radius = 6.;
       #else
         float radius = 2.7;
       #endif
@@ -65,15 +63,6 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
       vec3 c = tint;
       #ifdef TAIL_STRIP
         a = (1. - smoothstep(.0, 1.38, offset) + .33 * exp(-offset * .98)) * pow(1. - v.x, 1.45);
-      #endif
-      #ifdef LIGHT_STRIP
-        float px = max(fwidth(v.x), .0001);
-        float dist = (pulse - v.x) / px;
-        float r = length(vec2(dist, v.y));
-        float trail = smoothstep(-1., 2., dist) * exp(-max(0., dist) * px * 8.);
-        float flash = exp(-r * .54) + 1. - smoothstep(1., 2.2, r);
-        c = mix(c, vec3(1.), min(1., flash));
-        a = min(1., a * (.24 + 1.45 * trail) + flash);
       #endif
       #ifdef MEASURE_STRIP
         // A blue flash runs up to the Moon. Gold is where light would
@@ -111,7 +100,7 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
   })
   const mesh = new T.Mesh(geometry, material)
   mesh.frustumCulled = false
-  mesh.renderOrder = kind === 'measure' ? 4 : kind === 'light' ? 3 : loop ? 0 : 1
+  mesh.renderOrder = kind === 'measure' ? 4 : loop ? 0 : 1
   const commit = () => {
     for (let i = 0; i < n; i++) {
       const a = 3 * (i % count)

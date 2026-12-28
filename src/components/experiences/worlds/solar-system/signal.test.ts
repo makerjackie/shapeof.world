@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { aimAtPair, arrange, HALF, makeSlots, sizeOf } from './layout'
-import { EARTH_MOON_KM, UNIT_KM } from './model'
+import { arrival, EMPTY, retreat, settled } from './gap'
+import { arrange, HALF, makeSlots, sizeOf } from './layout'
+import { EARTH_MOON_KM, ROW, rowPlaces, rowWidth, UNIT_KM } from './model'
 import { advancePulse, errorMs, estimateAt, guessSeconds, MARKER_SCALE, MAX_GUESS, MIN_GUESS, SIGNAL_TIME } from './signal'
 import { publish, readTour } from './tour'
 
@@ -48,21 +49,37 @@ describe('the Earth–Moon light ruler', () => {
       expect(slots.moon.r).toBeCloseTo(sizeOf('moon'))
     })
   }
-  it('keeps a whole Earth–Moon pair in the old orbit shot, at every viewing angle and zoom', () => {
+  it('shows the whole empty way to the Moon at one scale, then fits every planet into it', () => {
     const { live, flight } = read(), slots = makeSlots()
-    for (const [w, h] of [[320, 424], [835, 440]]) {
-      const frame = { w, h, clean: false, x: .5, y: .5, blocks: [] }
-      for (let i = 0; i <= 24; i++) {
-        live.orbit = i / 24
-        const home = arrange(slots, { mode: 'visit', body: 'earth', orbit: true, more: false }, live, frame, h, flight)
-        for (const zoom of [home.limits.zoom[0], .875, 1, 1.5]) {
-          const target = aimAtPair(home.target, slots.moon.p, zoom)
-          const radius = home.away * zoom * Math.sin(Math.atan(HALF * Math.min(1, w / h)))
-          for (const { p, r } of [slots.earth, slots.moon]) {
-            expect(target.distanceTo(p) + r).toBeLessThan(radius)
-          }
+    const look = (w: number, h: number, at: number) => {
+      live.orbit = at
+      return arrange(slots, { mode: 'visit', body: 'earth', orbit: true, more: false }, live, { w, h, clean: false, x: .5, y: .5, blocks: [] }, h, flight)
+    }
+    for (const [w, h] of [[320, 424], [835, 440], [1100, 620], [600, 190]]) {
+      let away = 0
+      for (let i = 0; i <= 50; i++) {
+        const at = i / 50, home = look(w, h, at)
+        expect(home.away).toBeGreaterThanOrEqual(away); away = home.away
+        expect(slots.earth.r).toBe(1)
+        expect(slots.moon.r).toBeCloseTo(sizeOf('moon'))
+        expect(slots.earth.p.distanceTo(slots.moon.p) * UNIT_KM).toBeCloseTo(EARTH_MOON_KM, 6)
+        if (at < EMPTY) for (const id of ROW) expect(slots[id].on).toBe(false)
+        // From the moment the camera stops, both ends stay in the frame.
+        if (retreat(at) === 1) for (const { p, r } of [slots.earth, slots.moon]) {
+          expect(Math.abs(p.x - home.target.x) + r).toBeLessThan(home.away * HALF * w / h)
+          expect(Math.abs(p.y - home.target.y) + r).toBeLessThan(home.away * HALF)
         }
       }
+      expect(settled(1)).toBe(ROW.length)
+      expect(arrival(1, ROW.length - 1)).toBe(1)
+      // In place, no two globes touch and none is resized.
+      const row = [slots.earth, ...ROW.map(id => slots[id]), slots.moon], places = rowPlaces()
+      ROW.forEach((id, i) => {
+        expect(slots[id].r).toBeCloseTo(sizeOf(id))
+        expect(row[i + 1].p.distanceTo(slots.earth.p) * UNIT_KM).toBeCloseTo(places[id], 3)
+        const before = i ? rowWidth(ROW[i - 1]) / 2 : UNIT_KM
+        expect(row[i + 1].p.distanceTo(row[i].p) * UNIT_KM).toBeGreaterThan(before + rowWidth(id) / 2)
+      })
     }
   })
   it('restores a frozen measurement via the existing share format, bounding hostile parameters', () => {

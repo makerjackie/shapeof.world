@@ -5,9 +5,8 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { BODIES, PLANET_IDS, type PlanetId } from './bodies'
+import { settled } from './gap'
 import { keyOf, type View } from './layout'
-import { SIGNAL_TIME } from './signal'
-import { ORBIT_SECONDS } from './satellites'
 import { VoyagerScore } from './voyager/score'
 
 export type SoundFrame = {
@@ -107,8 +106,9 @@ function bus(context: AudioContext) {
         if (progress === 1 && flash < 1) pulse(536, .061, .42)
         flash = progress
       } else if (scene?.mode === 'visit' && scene.orbit && scene.body === 'earth') {
-        const n = Math.floor(progress * ORBIT_SECONDS / SIGNAL_TIME)
-        if (moving && n > flash) pulse(536, .061, .42)
+        // One soft note for every planet that finds its place.
+        const n = settled(progress)
+        if (moving && n > flash) pulse(211 + 45 * n, .061, .62)
         flash = n
       } else flash = 0
       if (nearest !== neighbour && nearest && t - last > .5) pulse(211 + 45 * PLANET_IDS.indexOf(nearest), .055, .48)
