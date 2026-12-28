@@ -123,13 +123,17 @@ export function Building(props: Props) {
     const trail0 = latest.current.trail !== null, zhou = crowd.hero(), told = s.stop !== 'hospital' && s.stop !== 'rooms', counts = crowd.count(s.minute)
     const name = get('zhou'), tag = put(name, zhou.x, zhou.y + (zhou.lie > .5 ? 1.32 : zhou.sit > .5 ? 1.45 : 1.88), zhou.z, zhou.shown > .4 && s.stop !== 'rooms', 0, true)
     // Two counts and the clock, never more. Close to Zhou's bed they would only be in the way.
-    const far = engine.metres() * wide > 16
+    const far = engine.metres() * wide > 16, home = engine.project(beds.x, beds.y, beds.z).x
     for (const [id, spot, on] of [['queue', seats, s.stop !== 'exam' && (far || s.stop === 'triage') && counts.queue > 0], ['stuck', beds, far && s.stop !== 'triage' && s.stop !== 'exam' && counts.stuck > 0]] as const) {
       const el = get(id), p = put(el, spot.x, s.stop === 'triage' ? 2 : spot.y, spot.z, told && on && !trail0)
       if (!p || !el) { aside[id] = 0; continue }
       const half = el.offsetWidth / 2, need = half + (name?.offsetWidth ?? 0) / 2 + 6
       let x = p.x
-      if (tag && Math.abs(tag.y - 18 - p.y + 13) < 34 && Math.abs(tag.x - p.x) < need) { x = tag.x + (p.x >= tag.x ? need : -need); if (x !== inside(x, half)) x = tag.x - (x - tag.x) }
+      if (tag && Math.abs(tag.y - 18 - p.y + 13) < 34 && Math.abs(tag.x - p.x) < need) {
+        // To the right of his name, unless the other count already stands there.
+        x = tag.x + need
+        if (x !== inside(x, half) || (id === 'queue' && s.stop !== 'triage' && x + half * 2 > home)) x = tag.x - need
+      }
       aside[id] += (x - p.x - aside[id]) * (latest.current.reduced ? 1 : .18)
       el.style.transform = `translate(${(p.x + aside[id]).toFixed(1)}px,${p.y.toFixed(1)}px)`
     }
@@ -154,7 +158,7 @@ export function Building(props: Props) {
     put(get('answer'), at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0, !!blood?.answer)
     for (const door of latest.current.doors) put(get('door-' + door.id), door.x, FLOORS[door.floor] + door.y, -3.4, true)
     const picked = latest.current.picked, who = picked === null ? null : crowd.figures.find(f => f.path?.id === picked)
-    put(get('picked'), who?.x ?? 0, (who?.y ?? 0) + (who && who.lie > .5 ? .75 : .95), who?.z ?? 0, !!who && who.shown > .4)
+    put(get('picked'), who?.x ?? 0, (who?.y ?? 0) + (who && who.lie > .5 ? .75 : .95), who?.z ?? 0, !!who && who !== zhou && who.shown > .4)
   }
   if (failure) return <p className="hospital-failed" role="alert">{props.failed}</p>
   return (

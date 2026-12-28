@@ -5,7 +5,6 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { clock, CLOSES, type Change } from './model'
 import { partsOf } from './story'
 
-const names = { chair: '候诊', care: '看病', bed: '等床', ward: '住进病房' } as const
 export function useSpan() {
   const tx = useExperienceI18n()
   /** 12 小时 31 分 */
@@ -25,12 +24,10 @@ export function NightLine({ minute, change, running, onScrub, onPlay }: {
       <button type="button" className="wk-round" aria-label={tx(running ? '暂停' : done ? '重播' : '继续播放')} onClick={onPlay}>
         {running ? <Pause weight="fill" aria-hidden="true" /> : done ? <ArrowCounterClockwise weight="bold" aria-hidden="true" /> : <Play weight="fill" aria-hidden="true" />}
       </button>
-      <div className="hospital-track" data-compare={change !== 'none' || undefined}>
+      <div className="hospital-track">
         {parts.map(p => {
           const seen = Math.min(1, Math.max(0, (minute - p.from) / (p.to - p.from)))
-          return <i key={p.id} data-part={p.id} data-seen={seen > 0 || undefined} style={{ left: at(p.from) + '%', width: at(p.to) - at(p.from) + '%', '--seen': seen } as CSSProperties}>
-            {p.to - p.from > 300 && p.id === 'bed' && seen >= 1 && <span>{tx(names.bed)} {span(p.to - p.from)}</span>}
-          </i>
+          return <i key={p.id} data-part={p.id} style={{ left: at(p.from) + '%', width: at(p.to) - at(p.from) + '%', '--seen': seen } as CSSProperties} />
         })}
         {change !== 'none' && <em style={{ left: at(usual[2].from) + '%', width: at(usual[2].to) - at(usual[2].from) + '%' }}>{(change === 'bed') && <span>{tx('原来等床')} {span(usual[2].to - usual[2].from)}</span>}</em>}
         <b style={{ left: at(minute) + '%' }} />

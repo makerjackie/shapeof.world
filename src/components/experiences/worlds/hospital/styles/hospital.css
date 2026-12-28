@@ -60,10 +60,8 @@
 .hospital-track > i[data-part='bed'] { height: 10px; margin-top: -5px; }
 .hospital-track > i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #e8e4da; transform: scaleX(var(--seen)); transform-origin: 0 0; }
 .hospital-track > i[data-part='bed']::before, .hospital-track > i[data-part='chair']::before { background: var(--wk-accent); }
-.hospital-track > i[data-part='bed'] > span { position: absolute; left: 50%; top: -17px; transform: translateX(-50%); white-space: nowrap; line-height: 1; }
 .hospital-track > em { top: calc(50% + 11px); height: 2px; background: #e8e4da80; }
 .hospital-track > em > span { position: absolute; right: 0; top: -31px; white-space: nowrap; line-height: 1; color: var(--wk-soft); }
-.hospital-track[data-compare] > i > span { display: none; }
 .hospital-track > b { position: absolute; top: 50%; width: 3px; height: 22px; margin: -11px 0 0 -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px #10161b; }
 .hospital-track .wk-slider { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .hospital-track:has(:focus-visible) { outline: 2px solid var(--wk-accent); outline-offset: 2px; border-radius: 8px; }
@@ -130,7 +128,7 @@
   .hospital-stage .hospital-title h1 { max-width: 5.08em; font-size: clamp(26px, 4.35cqw, 37px); margin: 0 0 8px; }
   .hospital-stage .wk-card, .hospital-stage:has(.hospital-line) .wk-card, .wk:has(.wk-transport) .hospital-stage .wk-card { left: max(16px, env(safe-area-inset-left, 0px) + 6px); right: auto; top: calc(var(--wk-top) - 6px); bottom: auto; width: 286px; max-height: calc(100cqh - var(--wk-top) - 52px); }
   .hospital-stage:has(.wk-card) .hospital-title { display: none; }
-  .hospital-track > i[data-part='bed'] > span, .hospital-track > em > span { display: none; }
+  .hospital-track > em > span { display: none; }
   .hospital-stage .hospital-title h2 { font-size: 19px; margin: 4px 0; line-height: 1.24; }
   .hospital-stage .wk-actions { margin-top: 8px; }
   .hospital-stage .hospital-title .wk-action.is-outline { min-height: 33px; font-size: 12px; padding-inline: 12px; }
