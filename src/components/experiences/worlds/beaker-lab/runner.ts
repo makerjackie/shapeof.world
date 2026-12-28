@@ -1,12 +1,12 @@
 import {
-  checkDose, clamp, commit, current, defaultReagent, doseVolume, elapse, EPS, MIN_DOSE_ML, prepare, scarcePartner, undo,
+  checkDose, clamp, commit, current, defaultReagent, doseVolume, elapse, EPS, MIN_DOSE_ML, prepare, reagents, scarcePartner, undo,
   type Bench, type CupId, type Dose, type Event, type Refusal, type Strength, type Vessel,
 } from './bench'
 import { CAPACITY_ML, FEED_MOLAR, type Experiment, type Reagent } from './model'
 import { atStep, chapter, example, featured, focusOf, freshLens, hasShown, type Place, type Stop } from './tour'
 import type { SoundEvent, Track } from './frame'
 
-export type Panel = 'bench' | 'compare' | 'facts' | 'particle' | 'reactions' | null
+export type Panel = 'facts' | 'reactions' | null
 export type Message = Refusal | 'undone' | 'reset' | 'stirred' | 'clear' | 'paused' | 'saved' | 'divided' | 'changed'
 export interface Setup extends Place {
   paused: boolean
@@ -18,7 +18,7 @@ export interface Setup extends Place {
   aim: number
 }
 type Flight = { dose: Dose; start: number; duration: number }
-type Stream = { dose: Dose; count: number; next: number; demo: boolean }
+type Stream = { dose: Dose; count: number; next: number; demo: boolean; then?: { dose: Dose; count: number } }
 export function initial(): Setup {
   return {
     bench: prepare(), cup: 'A', focus: null, lens: freshLens('snow'), paused: false, slow: false,
@@ -38,6 +38,8 @@ export interface View extends Setup {
 const zoomSeconds = .86
 export const filmSeconds = 5.6
 const cadence = .48
+/** One tilt of a bottle: a few equal portions that run together into one stream. */
+export const POUR = 3
 
 /**
  * One clock drives the scene, chemistry, UI, sound and hit tests. Controls can
@@ -51,7 +53,18 @@ export class Runner {
   reduced = false
   message: Message | null = null
   private messageTime = 0
-  private freezeAt = Infinity
+  /** Seconds a hand needs to bring a bottle over the beaker, and the time between portions.
+   * The scene sets both. A bare runner pours at once, so the ledger can be tested on its own. */
+  travel = 0
+  beat = cadence
+  /** Where each bottle is: 0 on the bench, 1 over the beaker. */
+  reach: Partial<Record<Reagent, number>> = {}
+  /** Bench time when the stream left the lip, and when it ended. */
+  pour: { from: number; until: number; reagent: Reagent } | null = null
+  /** The bottle under a finger, before anything is poured. */
+  private held: Reagent | null = null
+  private rest = 0
+  private marks: number[] = []
   private nextBubble = 0
   private demo = false
   private uiTime = 0
@@ -68,7 +81,7 @@ export class Runner {
   /** Once sediment, stirring and any open-system gas exchange have finished,
    * only the hanging drop moves. Frozen B can never keep the clock awake. */
   get quiet() {
-    if (this.busy) return false
+    if (this.busy || this.carrying) return false
     const { A, B, comparison, time } = this.bench
     const settled = (v: Vessel) => time - v.stirred >= 10 &&
       (!v.changes.length || time - v.at >= (v.reading.gas > 0 ? 120 : 25))
@@ -99,11 +112,13 @@ export class Runner {
     this.extra = []
     this.flight = null
     this.stream = null
-    this.freezeAt = Infinity
     this.demo = false
+    if (this.pour) this.pour.until = Math.min(this.pour.until, this.bench.time)
   }
   restore(setup: Setup) {
     this.cancel()
+    this.pour = null
+    this.marks = []
     this.state = setup
     this.panel = null
     this.nextBubble = 0
@@ -132,6 +147,13 @@ export class Runner {
     this.state.reagent = reagent
     this.signal(this.invalid() === 'unmodeled' ? 'unmodeled' : null)
   }
+  /** Take a bottle off the bench. It starts to move at once; pouring comes with tip() or startFlow(). */
+  grab(id: string | null) {
+    const reagent = reagents.find(r => r === id) ?? null
+    this.held = reagent
+    if (reagent && reagent !== this.state.reagent) this.choose(reagent)
+    this.notify()
+  }
   amount(ml: number) {
     if (!Number.isFinite(ml)) return
     this.state.amount = doseVolume(ml)
@@ -148,7 +170,6 @@ export class Runner {
   invalid(dose = this.dose()) { return checkDose(this.bench, this.state.cup, dose) }
   pause() {
     if (this.state.lens.open) return this.playFilm()
-    this.freezeAt = Infinity
     this.state.paused = !this.state.paused
     if (this.flowing) this.stopFlow()
     this.signal(this.state.paused ? 'paused' : null)
@@ -156,7 +177,6 @@ export class Runner {
   speed() {
     this.state.slow = !this.state.slow
     this.state.paused = false
-    this.freezeAt = Infinity
     this.signal()
   }
   setIndicator(on: boolean) { this.state.indicator = on; this.signal() }
@@ -168,7 +188,14 @@ export class Runner {
   private release(dose: Dose) {
     const problem = this.invalid(dose)
     if (problem) { this.cancel(); this.signal(problem); return false }
-    this.flight = { dose: { ...dose }, start: this.bench.time, duration: this.reduced ? .07 : .31 }
+    const now = this.bench.time
+    const lead = this.reduced ? 0 : this.travel * (1 - (this.reach[dose.reagent] ?? 0))
+    this.flight = { dose: { ...dose }, start: now + lead, duration: this.reduced ? .07 : .31 }
+    // Each portion runs on until the next would start, so a series is one unbroken stream.
+    const until = now + lead + this.beat + .04
+    if (this.pour?.reagent === dose.reagent && this.pour.until >= now) this.pour.until = until
+    else this.pour = { from: now + lead, until, reagent: dose.reagent }
+    this.rest = .45
     return true
   }
   private land(audible: boolean) {
@@ -179,12 +206,8 @@ export class Runner {
     if (s.bench === b) { this.cancel(); this.signal('full'); return }
     s.bench = b
     const after = b[s.cup]!.reading
-    if (audible) this.play('drop', .32 + .32 * Math.sqrt(dose.ml))
+    if (audible) this.play('pour', .32 + .32 * Math.sqrt(dose.ml))
     if (after.generated > v.reading.generated) this.nextBubble = b.time + .1
-    // A single, first visible cloud waits for inspection. Holding the tube or
-    // tapping repeatedly takes control of the clock and bypasses the stop.
-    if (this.stop === 'snow' && !this.stream && !this.extra.length && v.reading.solid === 0 && after.solid > 0)
-      this.freezeAt = b.time + 1.32
     if (!this.stream && !this.extra.length) this.demo = false
     const noVisibleChange = s.bench.mode === 'blank' ||
       (s.bench.mode === 'snow' && after.solid < 1e-10 && v.reading.solid < 1e-10)
@@ -196,29 +219,47 @@ export class Runner {
     const dose = this.dose(reagent, ml)
     const invalid = this.invalid(dose)
     if (invalid) { this.signal(invalid); return }
+    if (!this.busy) this.marks.push(this.bench.log.length)
     this.stream = null
     this.demo = false
-    this.freezeAt = Infinity
     this.state.paused = false
     if (this.flight) {
       if (this.extra.length < 12) this.extra.push(dose)
     } else this.release(dose)
     this.signal()
   }
-  private batch(dose: Dose, count: number, demo: boolean) {
+  private batch(dose: Dose, count: number, demo: boolean, then?: { dose: Dose; count: number }) {
     const problem = this.invalid(dose)
     if (problem) { this.signal(problem); return }
     this.cancel()
     this.state.paused = false
     this.demo = demo
+    this.marks.push(this.bench.log.length)
     this.release(dose)
-    if (count > 1) this.stream = { dose, count: count - 1, next: this.bench.time + cadence, demo }
+    if (count > 1 || then) this.stream = { dose, count: count - 1, next: this.flight!.start + this.beat, demo, then }
     this.signal()
+  }
+  /** Tilt a bottle once. Tilting the same one again before it is put back keeps it running. */
+  tip(reagent = this.state.reagent) {
+    if (this.state.lens.open) return
+    if (this.busy && !this.demo && this.state.reagent === reagent && !this.flowing) {
+      this.marks.push(this.bench.log.length + (this.stream?.count ?? 0) + 1)
+      const flight = this.flight
+      if (this.stream) this.stream.count += POUR
+      else if (flight) this.stream = { dose: flight.dose, count: POUR, next: flight.start + this.beat, demo: false }
+      return
+    }
+    this.state.reagent = reagent
+    const dose = this.dose(reagent)
+    const problem = this.invalid(dose)
+    if (problem) { this.signal(problem); return }
+    const room = CAPACITY_ML - this.bench[this.state.cup]!.reading.volume
+    this.batch(dose, Math.max(1, Math.min(POUR, Math.floor((room + EPS) / dose.ml))), false)
   }
   startFlow() {
     if (this.state.lens.open) return
     if (this.flight && !this.demo) {
-      this.stream = { dose: this.dose(), count: Infinity, next: this.flight.start + cadence, demo: false }
+      this.stream = { dose: this.dose(), count: Infinity, next: this.flight.start + this.beat, demo: false }
       this.state.paused = false
       this.signal()
     } else this.batch(this.dose(), Infinity, false)
@@ -263,9 +304,12 @@ export class Runner {
     this.edit({ type: 'strength', value })
   }
   undo() {
-    const released = this.flight?.start
+    const released = this.flight ? Math.min(this.flight.start, this.bench.time) : undefined
     this.cancel()
+    const mark = this.marks.pop() ?? Infinity
     this.state.bench = released === undefined ? undo(this.bench) : { ...this.bench, time: released }
+    // One tilt is one step back, however many portions it ran to.
+    while (this.bench.log.length > mark) this.state.bench = undo(this.bench)
     if (!this.bench.B || this.bench.comparison === 'snapshot') this.state.cup = 'A'
     const a = this.bench[this.state.cup]!.reading
     if ((this.bench.mode === 'snow' && !a.solid) || (this.bench.mode === 'gas' && !a.generated) ||
@@ -274,7 +318,7 @@ export class Runner {
       this.state.inclusive = false
     }
     this.state.lens = freshLens(this.bench.mode)
-    this.state.paused = true
+    this.state.paused = false
     this.panel = null
     this.nextBubble = 0
     this.signal('undone')
@@ -291,14 +335,14 @@ export class Runner {
     } else {
       s.lens.open = false
       s.lens.playing = false
+      s.paused = false
       if (this.reduced) s.lens.zoom = 0
     }
     this.play('zoom', open ? .7 : .35)
     this.signal()
   }
-  follow(track: Track, card = true) {
+  follow(track: Track) {
     this.state.lens.track = track
-    this.panel = card ? 'particle' : null
     this.signal()
   }
   seek(progress: number) {
@@ -331,7 +375,7 @@ export class Runner {
       if (again) this.saved.clear()
       else {
         const s = this.state
-        this.saved.set(s.bench.mode, { ...s, lens: { ...s.lens }, paused: s.paused || this.busy || Number.isFinite(this.freezeAt) })
+        this.saved.set(s.bench.mode, { ...s, lens: { ...s.lens }, paused: false })
         const prior = this.saved.get(mode)
         this.saved.delete(mode)
         if (prior && atStep(prior) === stop) {
@@ -355,12 +399,12 @@ export class Runner {
       (stop === 'dilute' && a.added.base > 0))
     if (!keep) {
       const bench = example(stop)
-      this.state = { ...initial(), bench, lens: freshLens(mode), paused: mode === 'snow' && stop !== mode }
+      this.state = { ...initial(), bench, lens: freshLens(mode), paused: false }
       this.nextBubble = 0
     } else {
       if (s.lens.open) this.zoom(false)
       if (this.frozen && !['carbon', 'ions'].includes(stop)) s.cup = 'A'
-      s.paused = keepPaused || mode === 'snow' || (fromMicro && stop === mode)
+      s.paused = keepPaused
       s.slow = false
     }
     this.state.focus = focusOf(stop)
@@ -377,19 +421,23 @@ export class Runner {
     this.panel = null
     if (this.frozen) this.state.cup = 'A'
     if (stop === 'balance') { this.boundary(true); return }
-    if ((stop === 'limit' || stop === 'dilute') && !this.bench.B) this.edit({ type: 'snapshot' })
     const a = this.bench[this.state.cup]!.reading
     const room = CAPACITY_ML - a.volume
     if (room < MIN_DOSE_ML - EPS) { this.signal('full'); return }
     const reagent = featured(stop)
-    const target = stop === 'limit' ? Math.ceil((a.calcium - a.carbonate) / FEED_MOLAR - 1e-6) + 4
-      : stop === 'supply' || stop === 'gas' ? 3 : stop === 'ph' ? Math.round(a.acid / FEED_MOLAR)
-      : stop === 'dilute' || stop === 'blank' ? 4 : 1
+    const target = stop === 'limit' ? Math.ceil((a.calcium - a.carbonate) / FEED_MOLAR - 1e-6) + 2
+      : stop === 'ph' ? Math.round((a.acid - a.base) / FEED_MOLAR) + 3 : stop === 'back' ? Math.round(a.base / FEED_MOLAR)
+      : stop === 'gas' ? Math.ceil((a.bicarbonate - a.acid) / FEED_MOLAR) : stop === 'dilute' || stop === 'blank' ? 4 : POUR
     const ml = Math.min(stop === 'dilute' || stop === 'blank' ? 5 : 1, Math.floor((room + EPS) * 20) / 20)
     this.state.reagent = reagent
     this.state.amount = ml
     this.state.slow = false
-    this.batch(this.dose(reagent, ml), Math.max(1, Math.min(target, Math.floor((room + EPS) / ml))), true)
+    const count = Math.max(1, Math.min(target, Math.floor((room + EPS) / ml)))
+    const spare = Math.floor((room - count * ml + EPS) / ml)
+    // First more of the same until the snow stops, then the other bottle.
+    if (stop === 'limit' && target <= 2) this.batch(this.dose('calcium', ml), Math.min(4, Math.floor((room + EPS) / ml)), true)
+    else this.batch(this.dose(reagent, ml), count, true, stop === 'limit' && spare > 0 ?
+      { dose: this.dose('calcium', ml), count: Math.min(4, spare) } : undefined)
   }
 
   tick(dt: number) {
@@ -407,6 +455,7 @@ export class Runner {
         }
       }
     } else if (!s.paused) this.advance(dt * (s.slow ? .25 : 1), true)
+    this.carry(dt)
     this.uiTime += dt
     if (this.uiTime >= (lens.open ? .065 : .14)) {
       this.uiTime = 0
@@ -414,8 +463,25 @@ export class Runner {
     }
   }
 
+  /** Hands keep their own pace: slow motion and a paused beaker do not hold a bottle in mid-air. */
+  private carry(dt: number) {
+    const hold = this.busy && !this.state.paused
+    if (!hold) this.rest = Math.max(0, this.rest - dt)
+    const step = this.travel > 0 && !this.reduced ? dt / this.travel : 1
+    for (const id of new Set([...Object.keys(this.reach) as Reagent[], this.state.reagent])) {
+      const want = this.held ? id === this.held :
+        id === (this.flight?.dose.reagent ?? this.state.reagent) && (hold || this.rest > 0)
+      const at = this.reach[id] ?? 0
+      const next = want ? Math.min(1, at + step) : Math.max(0, at - step * .8)
+      if (next) this.reach[id] = next
+      else delete this.reach[id]
+    }
+  }
+  /** Bottles still on the move keep the scene awake. */
+  get carrying() { return !!this.held || Object.keys(this.reach).length > 0 }
+
   private advance(dt: number, audible: boolean) {
-    const end = Math.min(this.freezeAt, this.bench.time + dt)
+    const end = this.bench.time + dt
     while (this.bench.time < end) {
       const next = this.flight ? this.flight.start + this.flight.duration : this.stream?.next ?? Infinity
       const now = Math.max(this.bench.time, Math.min(end, next))
@@ -427,15 +493,16 @@ export class Runner {
         if (extra) this.release(extra)
       } else if (this.stream) {
         const stream = this.stream
+        if (stream.count <= 0 && stream.then) {
+          // The second bottle of a demonstration. It travels while the first one goes back.
+          Object.assign(stream, stream.then, { then: undefined })
+          this.state.reagent = stream.dose.reagent
+        }
         if (!this.release(stream.dose)) break
-        stream.next = now + cadence
-        if (--stream.count <= 0) this.stream = null
+        stream.next = this.flight!.start + this.beat
+        if (--stream.count <= 0 && !stream.then) this.stream = null
+        else if (stream.count <= 0) stream.next += .5
       } else break
-    }
-    if (this.bench.time >= this.freezeAt) {
-      this.freezeAt = Infinity
-      this.state.paused = true
-      if (audible) this.signal()
     }
     if (audible && this.bench.mode === 'gas' && !this.frozen && this.bench.time >= this.nextBubble) {
       const gas = current(this.bench, this.state.cup).reading.gas

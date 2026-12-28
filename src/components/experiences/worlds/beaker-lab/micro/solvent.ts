@@ -7,15 +7,15 @@ import { surfaceY } from './molecules'
  * two H sites. No off-plane molecule is selectable or contributes to the ledger. */
 function softSphere(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, oxygen: boolean, blur: number) {
   const light = ctx.createRadialGradient(x, y, 0, x, y, r)
-  light.addColorStop(0, oxygen ? '#052338' : '#406677')
-  light.addColorStop(.45 - .29 * blur, oxygen ? '#071c2b' : '#537d8f')
-  light.addColorStop(.7 - .21 * blur, oxygen ? '#755157' : '#8fbccd')
-  light.addColorStop(1, oxygen ? '#bd666300' : '#b3ddf000')
+  light.addColorStop(0, oxygen ? '#1d3f30' : '#7fa38c')
+  light.addColorStop(.45 - .29 * blur, oxygen ? '#24483a' : '#9dbda5')
+  light.addColorStop(.7 - .21 * blur, oxygen ? '#8d6a56' : '#c9dcc6')
+  light.addColorStop(1, oxygen ? '#c27f6400' : '#dcecd400')
   ctx.fillStyle = light
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r)
   const glint = ctx.createRadialGradient(x - .24 * r, y - .34 * r, 0, x - .24 * r, y - .34 * r, .55 * r)
-  glint.addColorStop(0, '#dbf8ff')
-  glint.addColorStop(1, '#95eaff00')
+  glint.addColorStop(0, '#fbfff0')
+  glint.addColorStop(1, '#eafadb00')
   ctx.fillStyle = glint
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r)
 }

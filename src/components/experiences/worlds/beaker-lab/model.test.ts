@@ -199,11 +199,18 @@ describe('Acid, indicator and water', () => {
     const basic = add(createSample('ph'), 'base', 9)
     expect(inspect(add(basic, 'water', 20)).ph).toBeLessThan(inspect(basic).ph!)
     expect(inspect(add(emptySample('ph'), 'water', 20)).ph).toBeCloseTo(7, 10)
-    expect(indicator(4.4)).toBe('#f33e57')
-    expect(indicator(5.2)).toBe('#ffa53a')
-    expect(indicator(6.0)).toBe('#ffe052')
+    // Red cabbage: pink in acid, violet in between, blue near neutral, green in base.
+    const rgb = (ph: number) => [1, 3, 5].map(i => parseInt(indicator(ph).slice(i, i + 2), 16))
+    const [pink, violet, blue, green] = [2.6, 5, 7, 10].map(rgb)
+    expect(pink[0]).toBeGreaterThan(1.3 * Math.max(pink[1], pink[2]))
+    expect(violet[1]).toBeLessThan(Math.min(violet[0], violet[2]))
+    expect(blue[2]).toBeGreaterThan(Math.max(blue[0], blue[1]))
+    expect(green[1]).toBeGreaterThan(Math.max(green[0], green[2]))
     expect(titrate(0).color).not.toBe(titrate(6).color)
-    expect(titrate(8).color).toBe(titrate(40).color)
+    expect(titrate(8).color).not.toBe(titrate(16).color)
+    // Past the ends of the chart the colour no longer tells one pH from another.
+    expect(indicator(12.4)).toBe(indicator(13.5))
+    expect(indicator(.5)).toBe(indicator(2))
   })
 
   it('dilutes a clear salt solution without creating or losing ions', () => {

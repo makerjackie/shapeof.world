@@ -1,6 +1,7 @@
 import { setGuideAutoplay } from '~/components/experiences/GuideTour'
 import { hitMicro } from './micro'
-import { aimAt, hitCup, hitDropper, localPoint } from './layout'
+import { hitBottle } from './glass'
+import { aimAt, hitCup, localPoint } from './layout'
 import type { LabFrame, Point } from './frame'
 import type { Reactor } from './atlas-runner'
 import type { Runner } from './runner'
@@ -18,6 +19,7 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner | Reactor, get:
     const h = hand
     hand = null
     if (h?.held) r.stopFlow()
+    if (h?.kind === 'drop') r.grab(null)
     if (h && canvas.hasPointerCapture(h.id)) canvas.releasePointerCapture(h.id)
     canvas.removeAttribute('data-hold')
   }
@@ -28,26 +30,28 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner | Reactor, get:
     if (!e.isPrimary || e.button !== 0 || hand) return
     // A finger often starts a stir on the Pin over the liquid. Capture from
     // either target, retaining the native button for keyboard activation.
-    const onPin = e.target instanceof Element && !!e.target.closest('.wk-pin')
-    if (e.target !== canvas && !onPin) return
+    const over = e.target instanceof Element ? e.target : null
+    const onPin = !!over?.closest('.wk-pin')
+    const name = over?.closest<HTMLElement>('.bl-bottle')?.dataset.id
+    if (e.target !== canvas && !onPin && !name) return
     takeOver()
     const p = local(e)
     const f = get(), c = f.active
-    const other = f.cups.find(cup => cup.id !== c.id && hitCup(cup, p))
-    if (!r.state.lens.open && other) { r.select(other.id); return }
-    if (r.panel && !r.state.lens.open && !hitCup(c, p) && !hitDropper(c, p)) { r.toggle(null); return }
-    const kind = r.state.lens.open ? 'lens' : onPin ? 'cup' : hitDropper(c, p) && !c.frozen ? 'drop' : hitCup(c, p) ? 'cup' : null
+    const taken = r.state.lens.open || onPin ? undefined : name ?? hitBottle(f.bottles ?? [], p)?.id
+    if (r.panel && !r.state.lens.open && !hitCup(c, p) && !taken) { r.toggle(null); return }
+    const kind = r.state.lens.open ? 'lens' : onPin ? 'cup' : taken ? 'drop' : hitCup(c, p) ? 'cup' : null
     if (!kind) return
     e.preventDefault()
     canvas.setPointerCapture(e.pointerId)
     hand = { id: e.pointerId, kind, started: e.timeStamp, tip: c.tip.x, from: p, moved: false, held: false }
     if (kind === 'drop') {
       canvas.dataset.hold = 'true'
+      r.grab(taken!)
       hold = window.setTimeout(() => {
-        if (!hand || hand.moved) return
+        if (!hand) return
         hand.held = true
         r.startFlow()
-      }, 340)
+      }, 300)
     }
   }
   const move = (e: PointerEvent) => {
@@ -55,7 +59,7 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner | Reactor, get:
     const p = local(e), f = get()
     if (!hand) {
       const link = r.state.lens.open ? 'reactionId' in r || !!hitMicro(f, p.x, p.y) :
-        f.cups.some(c => hitCup(c, p)) || hitDropper(f.active, p)
+        hitCup(f.active, p) || !!hitBottle(f.bottles ?? [], p)
       canvas.style.cursor = link ? 'pointer' : 'default'
       return
     }
@@ -80,22 +84,22 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner | Reactor, get:
   const up = (e: PointerEvent) => {
     if (!hand || e.pointerId !== hand.id) return
     const h = hand, f = get(), p = local(e)
+    if (h.kind === 'drop' && !h.held) r.tip()
     clear()
-    if (h.kind === 'drop') {
-      if (!h.held && p.x >= 0 && p.x <= f.width && p.y >= 0 && p.y <= f.height) r.drop()
-    } else if (!h.moved && h.kind === 'lens') {
+    if (h.kind === 'drop' || h.moved) return
+    if (h.kind === 'lens') {
       const track = 'reactionId' in r ? null : hitMicro(f, p.x, p.y)
       if (track && !('reactionId' in r)) r.follow(track)
       else if (r.panel) r.toggle(null)
       else r.playFilm()
-    } else if (!h.moved && h.kind === 'cup') {
+    } else {
       if ('reactionId' in r) {
         if (r.doses) r.zoom(true)
-        else if (!r.frozen) r.drop()
+        else if (!r.frozen) r.tip()
         return
       }
       const v = r.bench[r.state.cup]!
-      if (!v.changes.length && !r.frozen && r.bench.mode === 'snow') r.drop()
+      if (!v.changes.length && !r.frozen) r.tip()
       else r.zoom(true)
     }
   }
@@ -114,7 +118,7 @@ export function attachInput(canvas: HTMLCanvasElement, r: Runner | Reactor, get:
     else if (ch === 'p') r.pause()
     else if (ch === 'm') r.zoom(true)
     else if (ch === 'z' && !r.state.lens.open) r.undo()
-    else if (ch === 'd' && !r.state.lens.open) r.drop()
+    else if (ch === 'd' && !r.state.lens.open) r.tip()
     else if (ch === 's' && !r.state.lens.open) r.edit({ type: 'stir', cup: r.state.cup })
     else return
     takeOver()

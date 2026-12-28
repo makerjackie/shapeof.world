@@ -13,6 +13,11 @@ function go(r: Runner, secs = 1, step = .02) {
 function drop(b: Bench, ml = 1): Bench {
   return commit(b, { type: 'add', cup: 'A', reagent: 'carbonate', x: .2, ml })
 }
+/** The picture without the hand: a bottle goes back to its place even while the beaker is held still. */
+function beaker(r: Runner, view: Parameters<typeof frameFor>[1] = port) {
+  const { bottles, ...rest } = frameFor(r, view)
+  return { ...rest, bottles: bottles?.map(b => ({ ...b, reach: 0 })) }
+}
 const port = { width: 1440, height: 900, dpr: 1, locale: 'zh', quality: 'high', clean: false } as const
 
 describe('adaptive drawing', () => {
@@ -158,9 +163,7 @@ describe('event ledger', () => {
     expect(r.quiet).toBe(true)
     r.drop()
     expect(r.quiet).toBe(false)
-    go(r, 2)
-    r.pause()
-    go(r, 26)
+    go(r, 28)
     expect(r.quiet).toBe(true)
     let updates = 0
     r.notify = () => { updates++ }
@@ -271,7 +274,8 @@ describe('event ledger', () => {
     expect(r.shown).toBe(false)
     r.drop()
     go(r, 2)
-    expect(r.state.paused).toBe(true)
+    // The snow goes on falling: nothing stops the beaker but the visitor.
+    expect(r.state.paused).toBe(false)
     expect(r.view().reading.solidMg).toBeCloseTo(.14095, 4)
     expect(r.view().reading.solid).toBeLessThan(r.view().reading.carbonate)
     const after = restore(decodeShareState(encodeShareState(publish(r.state))))
@@ -314,8 +318,9 @@ describe('one control leads through every stop', () => {
     const r = new Runner()
     r.show()
     go(r, 2)
-    expect(r.state.paused).toBe(true)
+    expect(r.state.paused).toBe(false)
     const first = r.bench
+    expect(first.A.changes).toHaveLength(3)
     r.enter('ions')
     go(r, 8)
     expect(r.state.lens.progress).toBe(1)
@@ -323,16 +328,22 @@ describe('one control leads through every stop', () => {
     r.enter('limit')
     expect(r.bench).toBe(first)
     go(r, 1)
-    expect(r.bench.time).toBe(first.time)
+    expect(r.bench.A.changes).toEqual(first.A.changes)
     r.show()
     go(r, 7)
-    expect(r.bench.A.reading.solidMg).toBeCloseTo(23.934, 2)
-    expect(r.bench.B!.reading.solidMg).toBeCloseTo(2.832, 2)
+    // One beaker tells it all: more of the same until the snow stops, then the other bottle.
+    const poured = r.bench.A.changes
+    expect(poured.map(d => d.reagent)).toEqual([...Array(10).fill('carbonate'), ...Array(4).fill('calcium')])
+    expect(poured[9].solid).toBeLessThan(.08 * poured[3].solid)
+    expect(poured[10].solid).toBeGreaterThan(.8 * poured[3].solid)
+    expect(poured[13].solid).toBeLessThan(.08 * poured[3].solid)
+    expect(r.bench.A.reading.solidMg).toBeGreaterThan(29)
+    expect(r.bench.B).toBeUndefined()
     r.enter('supply')
     r.show()
     go(r, 2)
     expect(r.bench.A.reading.solidMg).toBeGreaterThan(31)
-    for (const [id] of route.slice(4)) {
+    for (const [id] of route.slice(3)) {
       r.enter(id)
       if (!r.shown) r.show()
       go(r, 9)
@@ -357,7 +368,7 @@ describe('one control leads through every stop', () => {
     expect(r.bench).toBe(sample)
     expect(r.state.amount).toBe(2.75)
     expect(r.state.aim).toBe(-.24)
-    expect(r.state.paused).toBe(true)
+    expect(r.state.paused).toBe(false)
     r.zoom(true)
     r.seek(.23)
     r.follow('Na')
@@ -395,9 +406,9 @@ describe('one control leads through every stop', () => {
     go(r, 1)
     expect(r.bench.time).toBeCloseTo(.25)
     r.pause()
-    const frame = frameFor(r, port)
+    const frame = beaker(r)
     go(r, 2)
-    expect(frameFor(r, port)).toEqual(frame)
+    expect(beaker(r)).toEqual(frame)
     r.pause()
     go(r, 10)
     expect(r.bench.A.changes).toHaveLength(8)
@@ -422,8 +433,9 @@ describe('camera and public samples', () => {
   it('maps CSS coordinates independently of DPR, and changes cup on narrow screens', () => {
     const r = new Runner()
     r.enter('supply')
+    r.edit({ type:'snapshot' })
     const wide = frameFor(r, port)
-    expect(wide.cups.length).toBe(2)
+    expect(wide.cups.map(c => c.id)).toEqual(['A'])
     const narrow = frameFor(r, { ...port, width: 390, height: 844, dpr: 3 })
     expect(narrow.cups.length).toBe(1)
     const p = localPoint(107.5, 231, { left: 10, top: 20, width: 195, height: 422 } as DOMRect, narrow)
@@ -465,13 +477,17 @@ describe('camera and public samples', () => {
 describe('interaction and share regressions', () => {
   const copy = (r: Runner) => new Runner(restore(decodeShareState(encodeShareState(publish(r.state)))))
 
-  it('freezes an aimed first drop and reports the final frame exactly once stopped', () => {
+  it('holds an aimed drop still while paused and reports the last frame of the film', () => {
     const r = new Runner()
     r.aim(-.22)
     r.drop()
     go(r, 3)
-    expect(r.state.paused).toBe(true)
-    expect(frameFor(r, port).active.impacts.at(-1)!.age).toBeCloseTo(1.32)
+    r.pause()
+    const held = frameFor(r, port).active.impacts.at(-1)!
+    expect(held.x).toBe(-.22)
+    expect(held.age).toBeCloseTo(3 - .31)
+    go(r, 2)
+    expect(frameFor(r, port).active.impacts.at(-1)!.age).toBe(held.age)
     r.zoom(true)
     let end = r.view()
     r.notify = () => { end = r.view() }
@@ -490,10 +506,11 @@ describe('interaction and share regressions', () => {
     r.enter('limit')
     r.show()
     let impacts = 0
-    r.sound = e => { if (e.kind === 'drop') impacts++ }
-    r.enter('supply')
+    r.sound = e => { if (e.kind === 'pour') impacts++ }
+    r.enter('ions')
     expect(impacts).toBe(0)
-    expect(r.bench.A.reading.solidMg).toBeCloseTo(23.934, 2)
+    expect(r.busy).toBe(false)
+    expect(r.bench.A.reading.solidMg).toBeGreaterThan(29)
   })
 
   it('cancels an in-flight dose back at its actual release, before any gas loss since then', () => {
@@ -526,7 +543,7 @@ describe('interaction and share regressions', () => {
     expect(fresh.state.lens.progress).toBeCloseTo(.73)
     fresh.zoom(false)
     expect(fresh.stop).toBe('limit')
-    expect(fresh.bench.A.changes).toHaveLength(12)
+    expect(fresh.bench.A.changes).toHaveLength(14)
     expect(fresh.bench.A.changes.map(e => e.solid)).toEqual(r.bench.A.changes.map(e => e.solid))
     expect(fresh.bench.B?.reading.solid).toEqual(r.bench.B?.reading.solid)
     expect(replay('snow',1,fresh.bench.log,fresh.bench.time)).toEqual(fresh.bench)

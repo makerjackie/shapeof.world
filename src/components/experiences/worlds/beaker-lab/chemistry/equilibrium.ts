@@ -101,14 +101,24 @@ export function acetate(acid: number, base: number, salt: number) {
   })
 }
 
-/** Methyl red. Piecewise sRGB illustration of the specified 4.4–6.0 range. */
+/** Red cabbage water, one colour for every step of pH. The names of the colours are from Flinn Scientific,
+ * publication 10963, figure 1. The sRGB values are ours. */
+const cabbage: ReadonlyArray<readonly [ph: number, rgb: readonly [number, number, number]]> = [
+  [2, [214, 38, 92]], // dark pink
+  [3, [222, 62, 128]], // rose
+  [4, [186, 84, 178]], // lavender
+  [5, [138, 68, 184]], // purple
+  [6, [94, 78, 196]], // blue-violet
+  [7, [56, 96, 200]], // blue
+  [8, [34, 128, 184]], // blue-green
+  [9, [28, 146, 148]], // teal
+  [10, [42, 158, 98]], // emerald
+  [11, [138, 178, 52]], // greenish yellow
+  [12, [186, 194, 52]],
+]
 export function indicator(ph: number) {
-  const t = Math.min(1, Math.max(0, (ph - 4.4) / 1.6))
-  const red = [243, 62, 87]
-  const orange = [255, 165, 58]
-  const yellow = [255, 224, 82]
-  const a = t < 0.5 ? red : orange
-  const b = t < 0.5 ? orange : yellow
-  const f = t < 0.5 ? 2 * t : 2 * t - 1
-  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * f).toString(16).padStart(2, '0')).join('')
+  const at = Math.min(12, Math.max(2, Number.isFinite(ph) ? ph : 7))
+  const i = Math.min(cabbage.length - 2, Math.floor(at) - 2)
+  const [low, a] = cabbage[i], b = cabbage[i + 1][1]
+  return '#' + a.map((v, k) => Math.round(v + (b[k] - v) * (at - low)).toString(16).padStart(2, '0')).join('')
 }

@@ -131,12 +131,12 @@ function sediment(p: Pen, v: View, quantity: number) {
   p.lineTo(-456, -17)
   p.closePath()
   p.fillStyle = down(p, level, -37, [
-    [0, color?.shade ?? '#6db0bc'], [.62, color?.body ?? '#e4ffff'], [1, color?.shade ?? '#9ec3d1'],
+    [0, color?.shade ?? '#a9bbae'], [.62, color?.body ?? '#fbfbf4'], [1, color?.shade ?? '#c6d1c7'],
   ])
   p.fill()
   oval(p, 0, level, 454, 76, down(p, level - 80, level + 78, [
-    [0, color?.shade ?? '#3b738c57'], [.54, color?.body ?? '#b7e3ebb0'],
-    [.92, color?.edge ?? '#ffffffd4'], [1, color?.body ?? '#b5dce8d6'],
+    [0, color?.shade ?? '#6d877757'], [.54, color?.body ?? '#e6ece2b8'],
+    [.92, color?.edge ?? '#ffffffd4'], [1, color?.body ?? '#eaefe4dc'],
   ]))
   // Speckled top surface of the settled bed, projected onto the same ellipse.
   for (let i = 0; i < (v.low ? 90 : 359); i++) {
@@ -146,14 +146,14 @@ function sediment(p: Pen, v: View, quantity: number) {
     const x = 443 * distance * Math.cos(a)
     const y = level + 74 * distance * Math.sin(a)
     const size = .81 + 3.4 * noise(key + 2)
-    oval(p, x, y, size * 1.4, size * .62, i % 4 ? (color?.edge ?? '#f2ffff6e') : (color?.shade ?? '#3255715e'))
+    oval(p, x, y, size * 1.4, size * .62, i % 4 ? (color?.edge ?? '#ffffff78') : (color?.shade ?? '#54705f4e'))
   }
   for (let i = 0; i < (v.low ? 95 : 351); i++) {
     const key = v.cup.seed + i * 93
     const x = 884 * (noise(key) - .5)
     const y = surface(x) - 10 * noise(key + 1) ** 3 + 4
     const size = .61 + 3.1 * noise(key + 2)
-    oval(p, x, y, size * 1.36, size, i % 6 ? (color?.body ?? '#ecffffb8') : (color?.shade ?? '#53839ba6'))
+    oval(p, x, y, size * 1.36, size, i % 6 ? (color?.body ?? '#fdfdf7c4') : (color?.shade ?? '#8aa090a0'))
   }
   p.restore()
 }
@@ -181,12 +181,12 @@ function suspension(p: Pen, v: View, amount: number, front: number, drift: numbe
   p.closePath()
   p.clip()
   const mist = color ? color.body + 'c9' : undefined
-  glow(p, cx - 125, center, 669, height * .72, mist ?? '#d0f0f97a')
-  glow(p, cx + 175, center + height * .21, 675, height * .58, mist ?? '#e6ffff8e')
-  glow(p, cx + 74, top + height * .75, 577, height * .57, mist ?? '#e6ffff89')
+  glow(p, cx - 125, center, 669, height * .72, mist ?? '#eef3e87a')
+  glow(p, cx + 175, center + height * .21, 675, height * .58, mist ?? '#fafbf38e')
+  glow(p, cx + 74, top + height * .75, 577, height * .57, mist ?? '#fafbf389')
   if (front > 0) {
     p.globalAlpha = strength * smooth(0, .19, front)
-    glow(p, cx - 71, top + height * .32, 741, height * .373, mist ?? '#dcfaff6b')
+    glow(p, cx - 71, top + height * .32, 741, height * .373, mist ?? '#f4f6ec6b')
   }
   for (let i = 0; i < (low ? 123 : 421); i++) {
     const k = cup.seed + i * 329
@@ -199,6 +199,18 @@ function suspension(p: Pen, v: View, amount: number, front: number, drift: numbe
     p.globalAlpha = Math.sqrt(strength) * (.4 + .58 * z) * smooth(0, .19, q)
     const size = (1.38 + 3.6 * r) * (color?.fleck ?? 1)
     oval(p, x, py, size, size * .8, color?.edge ?? '#ffffff')
+  }
+  // Grains cling together and come down as flakes, rocking from side to side.
+  if (!cup.reaction || color?.fleck == null || color.fleck <= 1) for (let i = 0; i < (low ? 26 : 84); i++) {
+    const k = cup.seed + i * 613 + 77
+    const r = noise(k + 1), near = noise(k + 4)
+    const q = (noise(k + 2) + (.075 + .06 * r) * t) % 1
+    const sway = Math.sin(t * (.9 + near) + k) * (14 + 16 * r)
+    const x = clamp(cx + (noise(k) - .5) * 780 + sway, -440, 440), py = top + height * (.04 + 1.02 * q)
+    const size = 3.4 + 5.2 * r * (.5 + near)
+    p.globalAlpha = Math.sqrt(strength) * (.5 + .5 * near) * smooth(0, .12, q) * (1 - smooth(.94, 1, q))
+    glow(p, x, py, size * 2.1, size * 1.7, (color?.edge ?? '#ffffff').slice(0, 7) + '66')
+    for (let j = 0; j < 4; j++) oval(p, x + (noise(k + 10 + j) - .5) * size * 1.7, py + (noise(k + 20 + j) - .5) * size * 1.2, size * (.34 + .3 * noise(k + 30 + j)), size * .3, color?.edge ?? '#ffffff')
   }
   p.restore()
 }

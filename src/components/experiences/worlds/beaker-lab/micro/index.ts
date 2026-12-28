@@ -39,7 +39,7 @@ function leaders(ctx: CanvasRenderingContext2D, view: View) {
     const start = (anchor.r + 2) / length
     if (inset + start >= 1) continue
     const selected = label === view.target
-    ctx.strokeStyle = selected ? '#ffda89bc' : '#d1f1f680'
+    ctx.strokeStyle = selected ? '#ffda89bc' : '#f3f9e6a0'
     ctx.lineWidth = selected ? 1.3 : .85
     ctx.beginPath()
     ctx.moveTo(anchor.x + start * dx, anchor.y + start * dy)
@@ -74,10 +74,10 @@ function annotations(ctx: CanvasRenderingContext2D, view: View) {
     const selected = label === target
     const { x, y, marker, size } = label
     ctx.font = (selected ? 650 : 550) + ' ' + size + 'px system-ui, sans-serif'
-    ctx.strokeStyle = marker.track === 'Ca' ? '#052138' : '#03111bd4'
+    ctx.strokeStyle = '#17301fe0'
     ctx.lineWidth = Math.max(2.5, size * .2)
     ctx.strokeText(marker.formula, x, y)
-    ctx.fillStyle = selected ? '#ffdf97' : '#e2f5fa'
+    ctx.fillStyle = selected ? '#ffe3a0' : '#fdfbef'
     ctx.fillText(marker.formula, x, y)
   }
 }

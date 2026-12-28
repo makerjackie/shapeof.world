@@ -6,7 +6,7 @@ const pigment: Record<Element, RGB> = {
   Ca: [64, 195, 242], C: [67, 86, 111], O: [240, 88, 63], H: [228, 242, 252],
   Na: [176, 128, 249], Cl: [81, 223, 162],
 }
-const cool = [181, 241, 255]
+const cool = [226, 244, 224]
 const warm = [255, 206, 145]
 const square = (v: number) => v * v
 const bound = (v: number) => Math.min(1, Math.max(0, v))
@@ -63,7 +63,7 @@ export function materials() {
       gradient.addColorStop(0, '#fff')
       gradient.addColorStop(.19, 'rgb(' + rgb.join(',') + ')')
       gradient.addColorStop(.74, 'rgb(' + rgb.map(v => Math.round(v * .39)).join(',') + ')')
-      gradient.addColorStop(1, '#b1daf0')
+      gradient.addColorStop(1, '#dcecd8')
       ctx.fillStyle = gradient
       ctx.beginPath()
       ctx.arc(x, y, r, 0, Math.PI * 2)
@@ -93,15 +93,15 @@ function connector(ctx: CanvasRenderingContext2D, view: View, link: Link) {
   if (contact) {
     const gap = Math.max(2.3, view.c.radius * .013)
     ctx.setLineDash([.2, gap])
-    ctx.strokeStyle = '#c3f7ff'
+    ctx.strokeStyle = '#f3fbe4'
     ctx.lineWidth = Math.max(1.2, gap * .55)
   } else {
     ctx.lineWidth = width
     const gradient = ctx.createLinearGradient(a.x - nx / 2, a.y - ny / 2, a.x + nx / 2, a.y + ny / 2)
-    gradient.addColorStop(0, '#263d50')
-    gradient.addColorStop(.3, '#50768b')
-    gradient.addColorStop(.7, '#dcebf6')
-    gradient.addColorStop(1, '#608da5')
+    gradient.addColorStop(0, '#34463c')
+    gradient.addColorStop(.3, '#6f887a')
+    gradient.addColorStop(.7, '#f2f6ea')
+    gradient.addColorStop(1, '#8ba596')
     ctx.strokeStyle = gradient
   }
   for (const sign of double ? [-.76, .76] : [0]) {

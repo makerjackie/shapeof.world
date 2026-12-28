@@ -261,6 +261,21 @@ export function createSound() {
       })
       ring(f, f * .998, .256, .035, .0004, .0005)
       ring(f * 2.31, f * 2.304, .141, .026, .0002, .0004)
+    } else if (kind === 'pour') {
+      // A thin stream breaking the surface: a run of small closing cavities over soft turbulence.
+      const base = 520 + 260 * strength
+      layer(.56, add => {
+        add(0, 330, .02, .012, .42)
+        add(.02, 1480, .006, .008, .40)
+        for (let i = 0; i < 13; i++) {
+          const at = .012 + i * .034 + .018 * random()
+          const hz = base * (.8 + 1.5 * random() ** 1.6)
+          const swell = Math.sin(Math.PI * Math.min(1, (i + 1.4) / 13))
+          add(at, hz, .02 + 15 / hz, (.018 + .02 * random()) * (.35 + .65 * swell))
+          add(at + .002, hz * 1.9, .007, .007, .008)
+        }
+      })
+      ring(196, 118, .2, .045, .004)
     } else if (kind === 'stir') {
       const tap = .12 + .14 * random()
       const f = 1240 - 208 * strength + 107 * random()
