@@ -50,8 +50,8 @@ function Bench({ locale, controls }: { locale: Locale; controls: ExperienceContr
     boxes.forEach((box, i) => {
       const el = marks.current[i]
       if (!el) return
-      const name = nameOf(state.goods, HANDS[i], locale).length * (locale === 'zh' ? 13 : 7), row = box.w > box.h, room = row ? box.h : box.w
-      const beside = row ? room < 15 : room < Math.max(name, prices[i].length * 7.5) + 3, { x, y, dx, dy } = beside ? box.end : { x: box.x, y: box.y, dx: 0, dy: 0 }
+      const name = nameOf(state.goods, HANDS[i], locale).length * (locale === 'zh' ? 13 : 7), row = box.w > box.h, room = row ? box.h : box.w, wide = root.current?.dataset.shape === 'wide'
+      const beside = wide ? room < (row ? 36 : 46) : row ? room < 15 : room < Math.max(name, prices[i].length * 7.5) + 3, { x, y, dx, dy } = beside ? box.end : { x: box.x, y: box.y, dx: 0, dy: 0 }
       const move = `translate(${(x + dx * 9).toFixed(1)}px, ${(y + dy * 9).toFixed(1)}px) translate(${(dx * 50 - 50).toFixed(0)}%, ${(dy * 50 - 50).toFixed(0)}%) rotate(${(beside ? 0 : box.turn).toFixed(1)}deg)`, stamp = `${move}${box.on.toFixed(2)} ${room.toFixed(1)}`
       if (el.dataset.stamp === stamp) return
       el.dataset.stamp = stamp

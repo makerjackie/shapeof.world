@@ -63,16 +63,17 @@ export function layoutFor(w: number, h: number, top: number, shop: boolean, cutt
   const rail = clamp(h * .041, 14, 58) + 59, title = clamp(h * .165, 128, 190), gap = clamp(h * .12, 84, 150)
   const nw = Math.min(w * .6, (h - top - title - gap - rail) * NOTE_ASPECT), nh = nw / NOTE_ASPECT
   const free = h - top - rail - nh, y = top + Math.max(title, free * .5) + nh / 2, x = w / 2, m = (w - nw) / 2
-  const hold = { x: 0, y: -.42 }
+  // The hands hold their strips out over the middle of the table, side by side, big enough to compare.
+  const hold = { x: 0, y: -.42 }, low1 = y + nh * .3
   const spots: Array<Omit<Reach, 'meet' | 'shrink'>> = [
-    { arm: 186, park: { x: m * .56, y: y - nh * .2 }, turn: 6, hold: { x: -.38, y: 0 } },
-    { arm: 238, park: { x: m * .66, y: h - Math.max(150, h * .2) }, turn: 13, hold },
-    { arm: -58, park: { x: w - m * .66, y: h - Math.max(150, h * .2) }, turn: -13, hold },
-    { arm: -3, park: { x: w - m * .56, y: y - nh * .02 }, turn: 84, hold },
-    { arm: 15, park: { x: w - m * .5, y: y - nh * .5 }, turn: 97, hold },
+    { arm: 186, park: { x: x - nw * .565, y: y - nh * .02 }, turn: 5, hold: { x: -.38, y: 0 } },
+    { arm: 276, park: { x: x - nw * .2, y: low1 }, turn: -3, hold },
+    { arm: 284, park: { x: x + nw * .115, y: low1 }, turn: 4, hold },
+    { arm: -4, park: { x: Math.min(w - m * .34, x + nw * .665), y: y + nh * .13 }, turn: 86, hold },
+    { arm: 8, park: { x: Math.min(w - m * .34, x + nw * .665), y: y - nh * .2 }, turn: 94, hold },
   ]
   return {
     w, h, shape: 'wide', lying: true, note: { x, y, w: nw, h: nh }, hand: clamp(nw * .135, 74, 170), scissors: clamp(nw * .066, 38, 84), bowl: { x: x + nw / 2 + nw * .075, y: y + nh * .42, size: nw * .35 },
-    hands: spots.map((s) => { const d = dir(s.arm), r = nw * .13; return { ...s, meet: { x: s.park.x - d.x * r, y: s.park.y - d.y * r }, shrink: .6 } }),
+    hands: spots.map((s) => { const d = dir(s.arm), r = nw * .13; return { ...s, meet: { x: s.park.x - d.x * r, y: s.park.y - d.y * r }, shrink: .74 } }),
   }
 }

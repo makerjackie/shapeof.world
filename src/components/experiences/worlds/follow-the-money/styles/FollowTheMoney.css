@@ -22,7 +22,7 @@
 /* The words sit on the note's top left corner. */
 .wk .ftm > .wk-title { left: var(--note-x); top: auto; bottom: calc(100% - var(--note-y) + 24px); max-width: var(--note-w); transform: none; text-shadow: 0 1px 2px #2a1305b3, 0 1px 12px #2a130599; }
 .wk .ftm > .wk-title::after { display: none; }
-.wk .ftm > .wk-title :is(h1, h2) { margin: 0 0 8px; font-family: var(--ftm-serif); font-weight: 700; letter-spacing: 0; line-height: 1.25; }
+.wk .ftm > .wk-title :is(h1, h2) { margin: 0 0 8px; font-family: var(--ftm-serif); font-weight: 700; letter-spacing: 0; line-height: 1.25; text-wrap: balance; }
 .wk .ftm > .wk-title h1 { font-size: clamp(42px, 4.2cqw, 76px); }
 .wk .ftm > .wk-title h2 { font-size: clamp(28px, 2.7cqw, 44px); }
 .wk .ftm > .wk-title > p { color: #fdeed6; font-size: clamp(15px, 1.15cqw, 20px); line-height: 1.6; }
@@ -40,17 +40,20 @@
 .ftm-mark[data-row][data-slim] { flex-direction: row; align-items: baseline; gap: 7px; font-size: 13px; line-height: 1; }
 .ftm-mark[data-row][data-slim] b { font-size: 16px; line-height: 1; }
 .ftm-mark[data-beside] { color: #fff4df; text-shadow: 0 1px 3px #2a1305cc; }
+/* A thin strip on a wide table: its label stands next to it, as large as the others. */
+.ftm[data-shape='wide'] .ftm-mark[data-beside] { gap: 9px; font-size: 17px; }
+.ftm[data-shape='wide'] .ftm-mark[data-beside] b { font-size: clamp(24px, 2.1cqw, 40px); }
 
 .wk .ftm-cut { position: absolute; left: 50%; bottom: 8px; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wk .ftm-cut:focus-visible { width: auto; height: 44px; bottom: calc(var(--wk-rail) + 72px); padding: 0 20px; border-radius: 30px; background: #452a17; clip-path: none; transform: translateX(-50%); z-index: 3; }
-.wk .ftm-basis { position: absolute; left: var(--note-x); top: calc(var(--note-y) + var(--note-h) + 12px); max-width: var(--note-w); color: #f6e0c0; font-size: 12px; line-height: 1.4; pointer-events: none; text-shadow: 0 1px 3px #2a1305cc; }
+.wk .ftm-basis { position: absolute; left: var(--note-x); top: calc(var(--note-y) + var(--note-h) + 12px); max-width: var(--note-w); color: #f6e0c0; font-size: 12px; line-height: 1.4; text-wrap: balance; pointer-events: none; text-shadow: 0 1px 3px #2a1305cc; }
 
 .ftm-shop { position: absolute; right: calc(100% - var(--note-x) - var(--note-w)); bottom: calc(100% - var(--note-y) + 20px); display: flex; gap: clamp(8px, 1cqw, 18px); }
-.wk .ftm-shop button { flex-direction: column; gap: 4px; width: clamp(86px, 7.6cqw, 132px); padding: 8px 4px 7px; border-radius: 16px; font-size: 14px; font-weight: 550; text-shadow: 0 1px 3px #2a1305cc; }
-.ftm-shop img { display: block; width: auto; height: clamp(74px, 6.6cqw, 116px); filter: drop-shadow(0 7px 6px #2a130573); transition: transform var(--wk-move) var(--wk-ease); }
+.wk .ftm-shop button { flex-direction: column; gap: 4px; width: clamp(86px, 7.6cqw, 132px); padding: 11px 4px 7px; border-radius: 16px; font-size: 14px; font-weight: 550; text-shadow: 0 1px 3px #2a1305cc; }
+.ftm-shop img { display: block; width: auto; height: clamp(70px, 6.2cqw, 110px); filter: drop-shadow(0 7px 6px #2a130573); transition: transform var(--wk-move) var(--wk-ease); }
 .ftm-shop button:not([aria-pressed='true']) img { opacity: .92; }
 .wk .ftm-shop button[aria-pressed='true'] { background: #fff0d02e; box-shadow: inset 0 0 0 1.5px #ffdfae; }
-.ftm-shop button[aria-pressed='true'] img { transform: translateY(-3px) scale(1.06); }
+.ftm-shop button[aria-pressed='true'] img { transform: scale(1.05); }
 @media (hover: hover) { .ftm-shop button:hover img { transform: translateY(-4px) scale(1.04); } }
 
 .wk .ftm-back { position: absolute; left: var(--wk-edge); top: calc(var(--wk-top) + 10px); height: 44px; padding: 0 18px 0 12px; border-radius: 30px; background: #452a17; color: #fff6e6; font-size: 14px; }
@@ -85,8 +88,8 @@
   .ftm[data-at='swap'] > .wk-title { max-width: 87cqw !important; }
   .wk .ftm-basis { left: var(--wk-start); right: 160px; top: auto; bottom: calc(var(--wk-rail) + 70px); max-width: none; }
   .ftm-shop { left: 4cqw; right: 4cqw; bottom: calc(100% - var(--note-y) + 10px); justify-content: space-between; gap: 6px; }
-  .wk .ftm-shop button { flex: 1; width: auto; gap: 2px; padding: 5px 2px; font-size: 13px; }
-  .ftm-shop img { height: clamp(48px, 7.6cqh, 80px); }
+  .wk .ftm-shop button { flex: 1; width: auto; gap: 3px; padding: 8px 2px 5px; font-size: 13px; }
+  .ftm-shop img { height: clamp(46px, 7.2cqh, 78px); }
   .ftm[data-at='stack'] > .wk-title { top: calc(var(--wk-top) + 62px); max-width: 87cqw; }
   .wk:has(.ftm) .wk-card { width: auto; max-height: 62cqh; }
 }

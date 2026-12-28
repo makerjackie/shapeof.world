@@ -20,7 +20,7 @@ export type Telling = { title: string; text: string; basis?: string }
 /** What the page says now. An amount never breaks away from its unit in a title. */
 export function tell(t: Table, locale: Locale): Telling {
   const told = words(t, locale)
-  return { ...told, title: told.title.replace(/(\d) (元|美元)/g, '$1\u00a0$2') }
+  return { ...told, title: told.title.replace(/(\d) (元|美元)/g, '$1\u00a0$2').replace(/(税|国外|tax|abroad) (?=[\d¥$])/g, '$1\u00a0') }
 }
 
 function words(t: Table, locale: Locale): Telling {
