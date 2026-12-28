@@ -69,10 +69,10 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
   useShareCapture(useCallback(() => flock.current?.snapshot() ?? null, []))
 
   const words: Record<StepId, readonly [title: string, text: string]> = {
-    sky: [tx('谁在指挥这群鸟？'), tx('傍晚，成千上万只椋鸟回到湖边。它们聚成一团，一起转弯，从不散架。')],
+    sky: [tx('谁在指挥这群鸟？'), tx('傍晚，成千上万只椋鸟回到湖边过夜，聚成一团，一起转弯，拉长了又合拢。')],
     falcon: done
       ? [tx('裂开，绕过去，再合上'), tx('没有谁喊口令。离鹰近的先躲，旁边的跟着躲。')]
-      : [tx('放一只鹰进去'), tx('在天上划一下。手指到哪，鹰到哪。')],
+      : [tx('放一只鹰进去'), tx('在天上划一下，鹰就跟着你飞。')],
     follow: done
       ? [tx('方向没了，散成一锅粥'), tx('鸟还是那些鸟，只是谁也不看邻居往哪飞。')]
       : [tx('跟着邻居飞'), tx('每只鸟都朝身边几只的方向飞。关掉这一条，看看会怎样。')],
@@ -84,7 +84,7 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       : [tx('落在外面就靠拢'), tx('同伴都在一边，就往那边靠一点。关掉这一条，看看会怎样。')],
     seven: done
       ? [tx('没有谁在指挥'), tx('一只拐弯，看着它的几只跟上，再传给看着它们的几只。谁都只看身边六七只，一整群就转过来了。')]
-      : [tx('每只鸟只看身边六七只'), tx('在罗马，研究者给鸟群拍立体照片，量出每只鸟跟的是最近的六七只。隔得近还是远，都是这个数。')],
+      : [tx('每只鸟只看身边六七只'), tx('在罗马，研究者给鸟群拍立体照片，算出每只鸟平均只跟最近的六七只。鸟群挤还是松，都一样。')],
   }
   const show: Partial<Record<StepId, () => void>> = {
     falcon: () => { flock.current?.fly(); did() },

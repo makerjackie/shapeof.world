@@ -32,13 +32,15 @@ vec3 pose(vec3 v, vec3 dir, float bank) {
 export const BIRD_V = `
 uniform sampler2D uPos, uVel, uNews; uniform usampler2D uNa, uNb; uniform int uWide, uFocus;
 uniform float uSize, uNear, uFocusZ, uLinks, uHaze, uFar, uNewsAt, uTime;
+/** Where the words are, in pixels of the page, and how tall the row of buttons at the top is. */
+uniform vec4 uQuiet; uniform vec2 uPage; uniform float uHead;
 ${CAMERA}${BIRD_BODY}
 out float vInk; out float vGlow;
 void main() {
   ivec2 p = ivec2(gl_InstanceID % uWide, gl_InstanceID / uWide);
   vec4 P = texelFetch(uPos, p, 0), V = texelFetch(uVel, p, 0);
   float z = uEye.z - P.z; vec4 mid = seen(P.xyz);
-  float ink = 1. - uHaze * smoothstep(uFar * .72, uFar * 1.5, z); vGlow = 0.;
+  float ink = 1. - uHaze * smoothstep(uFar * .72, uFar * 1.5, z), own = fract(float(gl_InstanceID) * .61803); vGlow = 0.; bool named = false;
   if (uNear > 0.) {
     // Close to one bird: the air between it and the camera clears, and the rest of the flock goes pale behind it.
     float layer = smoothstep(uFocusZ - 2., uFocusZ - .6, z) * mix(.05, .5, exp(-max(z - uFocusZ - .6, 0.) * .24));
@@ -46,21 +48,27 @@ void main() {
     if (uFocus >= 0 && dot(apart, apart) < 30.) {
       uvec4 a = texelFetch(uNa, f, 0), b = texelFetch(uNb, f, 0);
       uint had[7] = uint[7](a.x, a.y, a.z, a.w, b.x, b.y, b.z);
-      if (gl_InstanceID == uFocus) { layer = 1.; vGlow = 1.; }
-      for (int k = 0; k < 7; k++) if (int(had[k]) == gl_InstanceID) { layer = 1.; vGlow = .6 * clamp(uLinks - float(k), 0., 1.); }
+      if (gl_InstanceID == uFocus) { layer = 1.; vGlow = 1.; named = true; }
+      for (int k = 0; k < 7; k++) if (int(had[k]) == gl_InstanceID) { layer = 1.; named = true; vGlow = .6 * clamp(uLinks - float(k), 0., 1.); }
     }
     ink = mix(ink, layer, smoothstep(.55, 1., uNear)); vGlow *= smoothstep(.3, .9, uNear);
   }
+  // Whoever is right in front of the camera would only be a dark shape across the picture.
+  if (uNear > 0. && !named) ink *= smoothstep(min(6., uFocusZ * .6), min(15., uFocusZ * .95), z);
   if (uNewsAt >= 0.) {
     float age = uNewsAt - texelFetch(uNews, p, 0).x;
     if (age >= 0.) vGlow = max(vGlow, smoothstep(0., .06, age) * .6 * exp(-age * 1.2));
   }
   if (z < .6 || ink < .02 || abs(mid.x) > mid.w * 1.2 || abs(mid.y) > mid.w * 1.2) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float turn = P.w * 6.2832, own = fract(float(gl_InstanceID) * .61803);
+  // Behind the words and the buttons the flock thins out bird by bird, so both can be read and nothing is cut in two.
+  vec2 page = vec2(mid.x / mid.w * .5 + .5, .5 - mid.y / mid.w * .5) * uPage, off = max(max(uQuiet.xy - page, page - uQuiet.zw), 0.) / vec2(64., 44.);
+  float air = smoothstep(0., 1., length(off)) * smoothstep(uHead * .55, uHead * 1.5, page.y), keep = named ? 1. : smoothstep(own - .1, own + .1, air * 1.2 - .1);
+  if (keep < .02) { gl_Position = vec4(2., 2., 2., 1.); return; }
+  float turn = P.w * 6.2832;
   // Now and then they hold their wings out and glide.
   float work = mix(.2, 1., smoothstep(-.35, .15, sin(uTime * (.8 + own * .5) + own * 40.)));
   vec3 v = beat(sin(turn) * work, sin(turn - 1.1) * .55 * work - .12);
-  float s = uSize * (.9 + .2 * own);
+  float s = uSize * (.9 + .2 * own) * keep;
   gl_Position = seen(P.xyz + pose(v * s, normalize(V.xyz), V.w)); vInk = ink;
 }`
 
@@ -126,7 +134,7 @@ void main() {
 }`
 
 export const SCENE_F = `${NOISE}
-uniform sampler2D uLayer, uSky; uniform vec2 uRes, uF, uShift; uniform float uTime, uHeight, uNear, uPixel, uCalm; uniform vec3 uGlow; uniform vec2 uSlide; uniform vec4 uQuiet; uniform float uHead; out vec4 o;
+uniform sampler2D uLayer, uSky; uniform vec2 uRes, uF, uShift; uniform float uTime, uHeight, uNear, uPixel, uCalm; uniform vec3 uGlow; uniform vec2 uSlide; out vec4 o;
 vec3 sky(float az, float e, float blur) { return textureLod(uSky, vec2(az / ${(SKY.side * 2).toFixed(2)} + .5, (e - ${SKY.low.toFixed(2)}) / ${(SKY.high - SKY.low).toFixed(2)}), blur).rgb; }
 /** Trees on the far shore, as a height above the water. */
 float line(float x) { return noise(vec2(x, 3.5)); }
@@ -136,13 +144,9 @@ vec3 ink(vec3 back, vec2 l) {
   float g = clamp(l.y / max(l.x, .001), 0., 1.); vec3 c = mix(back * .10 + vec3(.040, .030, .052), uGlow, min(g / .6, 1.));
   return mix(back, mix(c, vec3(1., .965, .915), smoothstep(.66, .95, g)), clamp(l.x, 0., 1.));
 }
-/** The flock thins out behind the words and the row of buttons at the top, so both can be read. */
-float quiet(vec2 at) {
-  vec2 d = max(max(uQuiet.xy - at, at - uQuiet.zw), 0.) / vec2(90., 46.); return mix(.10, 1., smoothstep(0., 1., length(d))) * smoothstep(uHead * .55, uHead * 1.35, at.y);
-}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes, ndc = uv * 2. - 1.; vec2 t = (ndc - uShift) / uF; vec3 dir = normalize(vec3(t, -1.));
-  float az = atan(t.x), e = asin(dir.y), px = 2. / (uF.y * uRes.y); vec4 layer = texture(uLayer, uv); layer.xy *= quiet(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uPixel); vec3 c, haze = vec3(.560, .430, .480);
+  float az = atan(t.x), e = asin(dir.y), px = 2. / (uF.y * uRes.y); vec4 layer = texture(uLayer, uv); vec3 c, haze = vec3(.560, .430, .480);
   if (t.y >= 0.) {
     c = sky(az, e, 0.);
     float trees = smoothstep(px, -px, e - shore(az)); c = mix(c, mix(haze, c, .42), trees);

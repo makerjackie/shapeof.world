@@ -19,7 +19,8 @@
 .wk:has(> .bf-sky) .wk-title > p:not(.wk-kicker) { color: #2c2736; font-size: 15px; line-height: 1.75; }
 .wk:has(> .bf-sky) .wk-title.is-opening { top: calc(var(--wk-top) + 5cqh); max-width: 60cqw; transform: none; }
 .wk:has(> .bf-sky) .wk-title.is-opening h1 { margin: 0 0 14px -.03em; font-size: clamp(42px, min(5.4cqw, 9cqh), 112px); }
-.wk:has(> .bf-sky) .wk-title.is-opening > p { max-width: 25em; }
+.wk:has(> .bf-sky) .wk-title.is-opening > p { max-width: 27em; }
+.wk:has(> .bf-sky) .wk-title.is-opening > p:lang(zh) { max-width: 22.4em; }
 .wk:has(> .bf-sky) .wk-action.is-outline { border-color: #1a172273; background: #fff1e72e; color: #1a1722; }
 .wk:has(> .bf-sky) :is(.wk-steps-tab > button, .wk-steps-back) { color: #3f3848; }
 .wk:has(> .bf-sky) .wk-steps-tab[data-here] { background: #1a172212; }

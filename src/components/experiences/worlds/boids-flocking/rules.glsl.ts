@@ -75,6 +75,8 @@ uniform float uDt, uTime, uFollow, uSpace, uStay, uCruise, uNewsAt, uWander, uGu
 uniform vec4 uGain;
 /** Where they like to be: the middle, and how far they stray before they turn home. */
 uniform vec3 uHome, uReach; uniform float uOwn; uniform vec4 uHawk; uniform vec3 uHawkV; uniform vec3 uWay;
+/** The far camera, the size of the page in pixels, and the right and lower edge of the words on it. */
+uniform vec3 uEye; uniform vec2 uF, uShift, uPage, uWords; uniform float uShy;
 layout(location = 0) out vec4 oPos; layout(location = 1) out vec4 oVel;
 float n3(vec3 p) {
   vec3 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); uvec3 u = uvec3(ivec3(i) + 4096);
@@ -108,6 +110,13 @@ void main() {
   vec3 h = (P.xyz - uHome) / uReach - spot * uOwn; float out1 = length(h.xz);
   if (out1 > .2) { vec2 back = -h.xz / out1; turn.xz += back * smoothstep(.2, .95, out1) * (11. + 13. * max(0., -dot(back, ahead.xz))); }
   turn.y -= h.y * 7. + ahead.y * 4.;
+
+  // The words are printed on the sky at the top left. A bird about to fly behind them bends right, or down, whichever is nearer.
+  if (uShy > .01) {
+    vec3 soon = P.xyz + V.xyz * .6; vec2 s = (soon.xy - uEye.xy) * uF / max(uEye.z - soon.z, 1.) + uShift;
+    vec2 deep = uWords - vec2(s.x * .5 + .5, .5 - s.y * .5) * uPage; float in1 = min(deep.x, deep.y);
+    if (in1 > 0.) turn += vec3(deep.y, -deep.x, 0.) / length(deep) * smoothstep(0., .12 * min(uPage.x, uPage.y), in1) * 52. * uShy;
+  }
 
   // Every bird has its own small mistakes, and the evening air moves in slow swells.
   float beat = uTime * (1.1 + unit(own)) + unit(mixed(own)) * 64.; uint tick = uint(beat); float w = fract(beat); w = w * w * (3. - 2. * w);

@@ -43,6 +43,8 @@ export class Flock {
   private view: View; private shown = { x: 0.6, y: 0.44 }; private step: StepId
   private rules: Rules = { follow: true, space: true, stay: true }
   private strength = { follow: 1, space: 1, stay: 1 }
+  /** 1 just after they are told to stay together again, 0 once they have had time to. */
+  private gather = 0
   private time = 40; private frameAt = 0; private raf = 0; private seed = 1
   private watch: ResizeObserver
   /** The last look at some of the birds, a few frames old. */
@@ -91,6 +93,7 @@ export class Flock {
   /** Sets the scene for a step. */
   set(step: StepId, rules: Rules) {
     if (step !== this.step && this.step === 'seven') { this.close.on = false; this.news.at = -1 }
+    if (rules.stay && !this.rules.stay) this.gather = 1
     this.step = step; this.rules = rules; this.view = viewFor(this.width, this.height, this.count, step)
   }
 
@@ -185,7 +188,8 @@ export class Flock {
     const frame = makeFrame(gl, [this.skyMap]); gl.viewport(0, 0, big, 1024); gl.disable(gl.BLEND); gl.bindVertexArray(this.bare)
     use(gl, this.programs.sky, { uRes: [big, 1024] }); gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.deleteFramebuffer(frame); gl.bindTexture(gl.TEXTURE_2D, this.skyMap); gl.generateMipmap(gl.TEXTURE_2D)
-    for (let i = 0; i < 420; i++) this.live(1 / 40)
+    // Until they are out in the open sky beside the words.
+    for (let i = 0; i < 510; i++) this.live(1 / 30)
     this.ready = true
   }
 
@@ -233,13 +237,15 @@ export class Flock {
     }
 
     for (const rule of ['follow', 'space', 'stay'] as const) this.strength[rule] = this.rules[rule] ? Math.min(1, this.strength[rule] + dt * 1.6) : Math.max(0, this.strength[rule] - dt * 5)
-    const t = this.time, size = Math.cbrt(uCount / 16384), far = this.view.reach.map(r => r * k.wide), s = k.swing, loose = 1 - this.strength.stay
+    const t = this.time, size = Math.cbrt(uCount / 16384), far = this.view.reach.map(r => r * k.wide), s = k.swing, loose = 1 - this.strength.stay, home = smooth(0, 0.6, this.gather)
+    this.gather = Math.max(0, this.gather - dt / 4.2)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.body[1 - this.at])
     use(gl, programs.fly, {
       ...base, uPos: this.pos[this.at], uVel: this.vel[this.at], uNa: this.na[this.atSeven], uNb: this.nb[this.atSeven], uNews: this.heard[this.atNews],
-      uDt: dt, uTime: t, uFollow: this.strength.follow, uSpace: this.strength.space, uStay: this.strength.stay, uCruise: k.cruise * Math.min(1, 0.35 + 0.65 * size), uNewsAt: this.news.at, uWander: k.wander, uGain: [k.follow, k.stay, k.space, k.room], uGust: k.gust * (1 - loose),
+      uDt: dt, uTime: t, uFollow: this.strength.follow, uSpace: this.strength.space, uStay: this.strength.stay, uCruise: k.cruise * Math.min(1, 0.35 + 0.65 * size) * (1 + home * 0.5), uNewsAt: this.news.at, uWander: k.wander, uGain: [k.follow, k.stay * (1 + home), k.space, k.room], uGust: k.gust * (1 - loose) * (1 - home * 0.6),
       uHome: [Math.sin(t * 0.21) * far[0] * 0.34 * s, Math.sin(t * 0.34 + 1) * far[1] * 0.3 * s, Math.cos(t * 0.27) * far[2] * 0.2 * s],
-      uReach: far.map(r => r * (1 + loose * 0.5)), uOwn: mix(0.2, 1.05, loose), uHawk: [...this.hawk.p, this.hawk.reach], uHawkV: this.hawk.v, uWay: this.news.way,
+      uReach: far.map(r => r * (1 + loose * 0.5) * (1 - home * 0.4)), uOwn: mix(0.2, 1.05, loose), uHawk: [...this.hawk.p, this.hawk.reach], uHawkV: this.hawk.v, uWay: this.news.way,
+      ...this.lens(), uPage: [this.width, this.height], uWords: [this.quiet.box[2] + 26, this.quiet.box[3] + 22], uShy: this.close.on ? 0 : 1 - this.close.k,
     })
     gl.drawArrays(gl.TRIANGLES, 0, 3); this.at = 1 - this.at
   }
@@ -277,10 +283,14 @@ export class Flock {
     const { close, sample, view, news } = this, ease = still ? 1 : 1 - Math.exp(-dt * 3.4)
     this.shown.x += (view.x - this.shown.x) * ease; this.shown.y += (view.y - this.shown.y) * ease
     if (news.out > 0 && news.at >= 0 && (news.out -= dt) <= 0) close.on = false
-    if (close.on && close.focus < 0 && sample.fresh) {
-      // Somebody near the middle, on this side of the flock.
+    if (close.on && close.focus < 0 && sample.fresh && this.gather < 0.38) {
+      // Somebody near the middle, on this side of the flock, with company around.
       let best = 1e9
-      for (let i = 0; i < WIDE; i++) { const [x, y, z] = sample.pos.subarray(i * 4), d = Math.hypot(x - sample.middle[0], (y - sample.middle[1]) * 1.6, z - sample.middle[2] - 4); if (d < best) { best = d; close.focus = this.row * WIDE + i; close.at = [x, y, z]; close.v = [...sample.vel.subarray(i * 4, i * 4 + 3)] as V3 } }
+      for (let i = 0; i < WIDE; i++) {
+        const [x, y, z] = sample.pos.subarray(i * 4), near = Array.from({ length: WIDE }, (_, j) => Math.hypot(sample.pos[j * 4] - x, sample.pos[j * 4 + 1] - y, sample.pos[j * 4 + 2] - z)).sort((a, b) => a - b)
+        const d = Math.hypot(x - sample.middle[0], (y - sample.middle[1]) * 1.6, z - sample.middle[2] - 4) * 0.6 + near[6] * 1.5
+        if (d < best) { best = d; close.focus = this.row * WIDE + i; close.at = [x, y, z]; close.v = [...sample.vel.subarray(i * 4, i * 4 + 3)] as V3 }
+      }
     }
     const ready = close.on && close.focus >= 0
     close.k = still ? Number(ready) : clamp(close.k + dt * (ready ? 1 / 2.1 : -1 / 2.4))
@@ -293,7 +303,7 @@ export class Flock {
     if (news.at > 9) news.at = -1
   }
 
-  /** Finds out where the words are. The flock thins out behind them. */
+  /** Finds out where the words are. The flock flies around them, and thins out behind them. */
   private clear(dt: number) {
     const { quiet } = this
     if (quiet.wait-- <= 0) {
@@ -302,6 +312,12 @@ export class Flock {
       quiet.goal = words?.width ? [words.left - box.left, words.top - box.top, words.right - box.left, words.bottom - box.top] : [-400, -400, -300, -300]
     }
     for (let i = 0; i < 4; i++) quiet.box[i] += (quiet.goal[i] - quiet.box[i]) * (1 - Math.exp(-dt * 5))
+  }
+
+  /** The camera on the shore. It never turns, so the horizon stays where it is. */
+  private lens() {
+    const { view, shown } = this, uF = [2 * view.metre * AWAY / this.width, 2 * view.metre * AWAY / this.height], uShift = [shown.x * 2 - 1, 1 - 2 * view.horizon]
+    return { uF, uShift, uEye: [0, -(1 - 2 * shown.y - uShift[1]) / uF[1] * AWAY, AWAY] }
   }
 
   /** Asks the graphics card where some of the birds are, without waiting for the answer. */
@@ -327,8 +343,7 @@ export class Flock {
 
   private draw() {
     const { gl, programs, layer, view, close, hawk } = this; if (!layer || !this.skyMap) return
-    // One camera for all steps: it never turns, so the horizon stays where it is.
-    const uF = [2 * view.metre * AWAY / this.width, 2 * view.metre * AWAY / this.height], uShift = [this.shown.x * 2 - 1, 1 - 2 * view.horizon]
+    const { uF, uShift } = this.lens()
     const rise = (1 - 2 * this.shown.y - uShift[1]) / uF[1], lake = -rise * AWAY - EYE, near = close.k * close.k * (3 - 2 * close.k)
     const away = AWAY * (Math.min(view.near, AWAY) / AWAY) ** near, to = smooth(0, 0.62, near)
     const at = close.at.map(v => v * to), uEye = [at[0], at[1] - rise * away, at[2] + away], camera = { uEye, uF, uShift }
@@ -337,7 +352,7 @@ export class Flock {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     const flock = { uPos: this.pos[this.at], uVel: this.vel[this.at], uNa: this.na[this.atSeven], uNb: this.nb[this.atSeven], uWide: WIDE, uFocus: close.focus, uLinks: close.links, uNear: near }
     const shape = near > 0.45 ? this.shapes.near : this.shapes.far
-    use(gl, programs.bird, { ...camera, ...flock, uNews: this.heard[this.atNews], uNewsAt: this.news.at, uTime: this.time, uSize: this.k.size * mix(1, 0.64, near), uFocusZ: away, uHaze: this.k.haze, uFar: AWAY })
+    use(gl, programs.bird, { ...camera, ...flock, uNews: this.heard[this.atNews], uNewsAt: this.news.at, uTime: this.time, uSize: this.k.size * mix(1, 0.64, near), uFocusZ: away, uHaze: this.k.haze, uFar: AWAY, uQuiet: this.quiet.box, uPage: [this.width, this.height], uHead: this.quiet.head })
     gl.bindVertexArray(shape.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, shape.count, this.count)
     if (near > 0.7 && close.focus >= 0) { use(gl, programs.link, { ...camera, ...flock, uRes: [layer.w, layer.h], uPixel: this.pixel }); gl.bindVertexArray(this.bare); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 7) }
     if (hawk.mode !== 'none' && near < 0.5) {
@@ -350,7 +365,7 @@ export class Flock {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, layer.samples); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, layer.frame); gl.blitFramebuffer(0, 0, layer.w, layer.h, 0, 0, layer.w, layer.h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
 
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, layer.w, layer.h); gl.bindVertexArray(this.bare)
-    use(gl, programs.scene, { uLayer: layer.texture, uSky: this.skyMap, uRes: [layer.w, layer.h], uF, uShift, uTime: this.time, uHeight: uEye[1] - lake, uNear: near, uPixel: this.pixel, uCalm: 1, uGlow: GLOW, uQuiet: this.quiet.box, uHead: this.quiet.head, uSlide: [uEye[0], uEye[2] - AWAY] })
+    use(gl, programs.scene, { uLayer: layer.texture, uSky: this.skyMap, uRes: [layer.w, layer.h], uF, uShift, uTime: this.time, uHeight: uEye[1] - lake, uNear: near, uPixel: this.pixel, uCalm: 1, uGlow: GLOW, uSlide: [uEye[0], uEye[2] - AWAY] })
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 }

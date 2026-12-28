@@ -50,8 +50,8 @@ export function viewFor(width: number, height: number, count: number, step: Step
   const size = Math.cbrt(count / 16384)
   const reach = upright ? [22 * size, 15 * size, 19 * size] as const : [27 * size, 11 * size, 19 * size] as const
   const metre = upright ? Math.min(width * 0.96 / (reach[0] * 2.7), height * 0.42 / (reach[1] * 2.6)) : Math.min(width * 0.72 / (reach[0] * 2.7), height * (lying ? 0.54 : 0.5) / (reach[1] * 2.7))
-  const x = upright ? 0.5 : step === 'sky' ? 0.61 : lying ? 0.62 : 0.58
-  const y = upright ? (step === 'sky' ? 0.44 : 0.46) : lying ? 0.4 : 0.42
+  const x = upright ? 0.5 : step === 'sky' ? 0.63 : lying ? 0.63 : 0.6
+  const y = upright ? (step === 'sky' ? 0.45 : step === 'seven' ? 0.52 : 0.47) : lying ? 0.41 : 0.43
   const room = upright ? Math.min(width * 0.5, height * 0.22) : Math.min(width * 0.26, height * (lying ? 0.32 : 0.3))
   return { x, y, horizon: upright ? 0.715 : lying ? 0.71 : 0.72, metre, near: (metre * AWAY * 1.45) / room, reach }
 }
