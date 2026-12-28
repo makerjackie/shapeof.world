@@ -1,8 +1,8 @@
 /**
  * Walks the money page in a real browser: every step, old and new share links, keyboard, touch, less motion, sound,
- * and whether every label has a place of its own at five page sizes.
+ * and whether every label has a place of its own at six page sizes.
  * Needs a server that is already running on this computer:
- * BASE_URL=http://127.0.0.1:47324 SOW_OUT=... node .../verify-browser.mjs      (FTM_CASE=walk,links runs only those)
+ * BASE_URL=http://127.0.0.1:47324 SOW_OUT=... node .../verify-browser.mjs      (FTM_CASE=walk,links runs only those; FTM_SIZES=low,small limits the last check)
  */
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -45,8 +45,8 @@ async function walk(size, lang, options) {
   const p = await open(size, lang, '', options); await at(p, 'note'); await next(p); await at(p, 'first'); assert(await p.locator('.ftm[data-cutting]').count(), 'nothing is cut yet')
   await next(p); await says(p, 'cuts:1'); await next(p); await at(p, 'rest'); await next(p); await says(p, 'cuts:4')
   await next(p); await at(p, 'whole'); const sum = (await p.locator('.ftm-mark b').allInnerTexts()).reduce((a, b) => a + Number(b), 0); assert(Math.abs(sum - 100) < .001, `the five amounts make ${sum}`)
-  await next(p); await at(p, 'swap'); assert.equal(await p.locator('.ftm-heap:visible, .ftm-heap-tool:visible, .wk-title .wk-action:visible').count(), 0, 'nothing extra before something is bought')
-  await next(p); await says(p, 'buy:fuel'); const pile = p.locator('.ftm-heap:visible, .ftm-heap-tool:visible, .wk-title .wk-action:visible'); assert.equal(await pile.count(), 1, 'one way to the stack')
+  await next(p); await at(p, 'swap'); assert.equal(await p.locator('.ftm-heap:visible, .ftm-heap-tool:visible').count(), 0, 'nothing extra before something is bought')
+  await next(p); await says(p, 'buy:fuel'); const pile = p.locator('.ftm-heap:visible, .ftm-heap-tool:visible'); assert.equal(await pile.count(), 1, 'one way to the stack')
   await pile.click(); await at(p, 'stack'); await p.waitForTimeout(1200); await shot(p, `stack-${size[0]}-${lang}`); if (lang === 'en') assert(!/\p{Script=Han}/u.test(await p.locator('.wk').innerText()), 'left in Chinese')
   await p.locator('.ftm-back').click(); await at(p, 'swap'); assert.equal(await p.evaluate(() => window.cues), 0, 'silent while the page is muted'); await p.close()
 }
@@ -58,10 +58,10 @@ async function hands() {
     await p.waitForTimeout(900); await p.mouse.move(r.x + r.w * .28, r.y + r.h + 30); await p.mouse.down(); for (let i = 1; i <= 24; i++) { await p.mouse.move(r.x + r.w * .28, r.y + r.h + 30 - r.h * 1.1 * i / 24); await p.waitForTimeout(20) } await p.mouse.up()
   }
   await pull(); await says(p, 'cuts:1'); await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('ArrowRight'); await at(p, 'rest')
-  await p.locator('.ftm-cut').focus(); await p.keyboard.press('Enter'); await says(p, 'cuts:4'); await p.locator('.wk-tools button').nth(1).click(); await says(p, 'cuts:3')
+  await p.locator('.ftm-cut').focus(); await p.keyboard.press('Enter'); await says(p, 'cuts:4'); await p.locator('.wk-tools button:visible').nth(1).click(); await says(p, 'cuts:3')
   await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('ArrowLeft'); await at(p, 'first'); await p.goBack(); await at(p, 'rest')
   await visit(p, 'zh', 'at:swap'); const seen = new Set([await title(p)]); for (const goods of ['fuel', 'phone', 'meal']) { await p.locator(`.ftm-shop [data-goods=${goods}]`).focus(); await p.keyboard.press('Enter'); await says(p, 'buy:' + goods); seen.add(await title(p)) } assert.equal(seen.size, 4)
-  await p.locator('.wk-tools button').first().click(); await p.locator('.wk-card').waitFor(); await p.locator('.wk-card-head button').click(); assert.equal(await p.locator('.wk-card').count(), 0); await p.close()
+  await p.locator('.wk-tools button:visible').first().click(); await p.locator('.wk-card').waitFor(); await p.locator('.wk-card-head button').click(); assert.equal(await p.locator('.wk-card').count(), 0); await p.close()
   const t = await open([390, 844], 'zh', 'at:swap'); await t.locator('.ftm-shop [data-goods=phone]').tap(); await says(t, 'buy:phone'); await t.close()
 }
 
@@ -90,13 +90,13 @@ async function sound() {
 /** Every label, button and line of words has a place of its own, inside the page. */
 async function fit() {
   const wrong = []
-  for (const [name, size] of Object.entries({ desktop: [1440, 900], phone: [390, 844], small: [360, 640], landscape: [844, 390], low: [667, 375] })) for (const lang of ['zh', 'en']) {
+  for (const [name, size] of Object.entries({ desktop: [1440, 900], laptop: [1024, 700], phone: [390, 844], small: [360, 640], landscape: [844, 390], low: [667, 375] }).filter(([name]) => !process.env.FTM_SIZES || process.env.FTM_SIZES.split(',').includes(name))) for (const lang of ['zh', 'en']) {
     const p = await open(size, lang, ''), look = async state => {
       await p.waitForTimeout(state === 'cut' ? 3400 : 1500)
       const found = await p.evaluate(() => {
         const items = [], add = (n, el, pad = 0) => { const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2) items.push({ n, l: r.left + pad, r: r.right - pad, t: r.top + pad, b: r.bottom - pad }) }
         for (const el of document.querySelectorAll('.ftm-mark')) if (+el.style.opacity > .5) add('label ' + el.innerText.replace(/\s+/g, ' '), el, 1)
-        for (const el of document.querySelectorAll('.wk-title :is(h1, h2, p, .wk-action)')) add('words', el, 1)
+        for (const el of document.querySelectorAll('.wk-title :is(h1, h2, p)')) add('words', el, 1)
         for (const [n, s] of [['source', '.ftm-basis'], ['shop', '.ftm-shop button'], ['stack', '.ftm-heap'], ['bar', '.wk-steps'], ['round button', '.wk-tools button'], ['header', '.experience-header button, .experience-header a']]) for (const el of document.querySelectorAll(s)) add(n, el)
         const bad = []; items.forEach((a, i) => { if (a.l < 0 || a.r > innerWidth || a.t < 0 || a.b > innerHeight) bad.push(a.n + ' leaves the page'); items.slice(i + 1).forEach(b => { if (a.n !== b.n && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) bad.push(a.n + ' x ' + b.n) }) })
         const s = document.querySelector('.ftm').style, top = parseFloat(s.getPropertyValue('--note-y')), left = parseFloat(s.getPropertyValue('--note-x')); for (const a of items) if (a.n === 'words' && a.b > top + 2 && a.r > left + 2) bad.push('words on the note')
@@ -106,7 +106,7 @@ async function fit() {
     await look('note'); await visit(p, lang, 'at:rest,cuts:4'); await look('cut'); await visit(p, lang, 'at:whole'); await look('whole'); await visit(p, lang, 'at:swap'); await look('meal')
     for (const goods of ['fuel', 'phone']) { await p.locator(`.ftm-shop [data-goods=${goods}]`).click(); await look(goods) } await p.close()
   }
-  assert.deepEqual(wrong, [])
+  assert(!wrong.length, '\n' + wrong.join('\n'))
 }
 
 const only = process.env.FTM_CASE?.split(','), run = async (name, work) => {

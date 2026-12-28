@@ -28,9 +28,8 @@
 .wk .ftm > .wk-title h1 { font-size: clamp(42px, 4.2cqw, 76px); }
 .wk .ftm > .wk-title h2 { font-size: clamp(28px, 2.7cqw, 44px); }
 .wk .ftm > .wk-title > p { color: #fdeed6; font-size: clamp(15px, 1.15cqw, 20px); line-height: 1.6; }
-.wk .ftm .wk-actions { margin-top: 12px; }
-.ftm[data-at='swap'] > .wk-title { max-width: calc(var(--note-w) * .6) !important; }
-.wk .ftm .wk-action.is-outline { border-color: #ffe3b88c; background: #452a1780; }
+/* The three things to buy stand to the right of the words. */
+.ftm[data-at='swap'] > .wk-title { max-width: calc(var(--note-w) - 3 * clamp(86px, 7.6cqw, 132px) - 2 * clamp(8px, 1cqw, 18px) - 24px) !important; }
 
 /* Names and amounts, printed on the strips. */
 .ftm-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -53,10 +52,14 @@
 /* While hands reach in from below, the source keeps to the corner beside them. */
 .ftm[data-shape='wide']:is([data-at='first'], [data-at='rest']) .ftm-basis { max-width: calc(var(--note-w) * .23); }
 
-.wk .ftm-heap { position: absolute; left: 4cqw; top: calc(var(--note-y) + var(--note-h) * .5); display: none; flex-direction: column; gap: 7px; box-sizing: border-box; width: calc(var(--note-x) - 4cqw - 12px); max-width: 132px; padding: 12px 1px 11px; border: 1px solid #ffe3b88c; border-radius: 16px; background: #452a1780; color: #fff6e6; font-size: 13px; font-weight: 550; line-height: 1.35; text-align: center; white-space: normal; word-break: keep-all; transform: translateY(-50%); }
-.wk .ftm-heap svg { width: 24px; height: 24px; color: #ffbf6b; }
-.ftm[data-shape='tall'] .ftm-heap { display: flex; }
-.ftm[data-shape]:not([data-shape='wide']) > .wk-title .wk-actions { display: none; }
+/* A label under the first strips takes the line below the note; the source moves one down. */
+.ftm[data-shape='wide']:is([data-at='whole'], [data-at='swap']):has(.ftm-mark:is([data-hand='here'], [data-hand='up'])[data-beside]) .ftm-basis { top: calc(var(--note-y) + var(--note-h) + 50px); }
+
+.wk .ftm-heap { position: absolute; right: calc(100% - var(--note-x) - var(--note-w)); top: calc(var(--note-y) + var(--note-h) + 44px); gap: 9px; height: 44px; padding: 0 20px 0 16px; border: 1px solid #ffe3b88c; border-radius: 30px; background: #452a17a6; color: #fff6e6; font-size: 15px; font-weight: 550; }
+.wk .ftm-heap:hover { background: #452a17e6; }
+.wk .ftm-heap svg { width: 22px; height: 22px; color: #ffbf6b; }
+.wk .ftm[data-shape='tall'] .ftm-heap { left: 2.6cqw; right: auto; top: calc(var(--note-y) + var(--note-h) * .5); flex-direction: column; gap: 7px; box-sizing: border-box; width: calc(var(--note-x) - 2.6cqw - 9px); max-width: 132px; height: auto; padding: 12px 1px 11px; border-radius: 16px; font-size: 13px; line-height: 1.35; text-align: center; white-space: normal; word-break: keep-all; transform: translateY(-50%); }
+.wk .ftm[data-shape='low'] .ftm-heap { display: none; }
 .wk .ftm-heap-tool { display: none; color: #ffbf6b; }
 .wk:has(.ftm[data-shape='low']) .ftm-heap-tool { display: inline-flex; }
 
@@ -114,13 +117,13 @@
 /* Phones held sideways: words in a column on the left. */
 @container (max-height: 510px) and (orientation: landscape) {
   .wk .ftm > .wk-title, .wk .ftm > .wk-title.is-opening { left: 26px; top: calc(var(--wk-top) + 2px); bottom: auto; max-width: calc(var(--note-x) - 46px); }
-  .wk .ftm > .wk-title h1 { font-size: clamp(22px, 3.1cqw, 26px); } .wk .ftm > .wk-title h2 { font-size: 20px; }
-  .wk .ftm > .wk-title > p { font-size: 13px; line-height: 1.5; }
+  .wk .ftm > .wk-title h1 { font-size: clamp(22px, 3.1cqw, 26px); } .wk .ftm > .wk-title h2 { margin-bottom: 4px; font-size: 20px; line-height: 1.2; }
+  .wk .ftm > .wk-title > p { font-size: 13px; line-height: 1.4; }
   .ftm[data-at='swap'] > .wk-title { max-width: calc(var(--note-x) - 46px) !important; }
   .wk .ftm-basis { left: 26px; top: auto; bottom: calc(var(--wk-rail) + 52px); max-width: calc(var(--note-x) - 46px); }
   .ftm-shop { left: 22px; right: auto; bottom: calc(var(--wk-rail) + 92px); gap: 3px; }
   .wk .ftm-shop button { width: auto; min-width: 58px; padding: 4px 5px; font-size: 12px; }
-  .ftm-shop img { height: 40px; }
-  .ftm[data-at='stack'] > .wk-title { top: calc(var(--wk-top) + 48px); max-width: 38cqw; }
+  .ftm-shop img { height: 36px; }
+  .ftm[data-at='stack'] > .wk-title { top: calc(var(--wk-top) + 48px); max-width: 34cqw; }
   .wk .ftm-back { height: 36px; top: calc(var(--wk-top) + 2px); left: 20px; }
 }

@@ -2,7 +2,7 @@ import { ArrowCounterClockwise, ArrowUUpLeft, ArrowsLeftRight, CaretLeft, Info, 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { decodeShareState, SHARE_STATE_PARAM, withShareState } from '~/lib/share-state'
 import { useWorldReducedMotion } from '~/lib/world-motion'
@@ -45,9 +45,9 @@ function Bench({ locale, controls }: { locale: Locale; controls: ExperienceContr
   latest.current = { view, t }
 
   // Names and amounts ride on the strips; the scene says where, once per frame. One that does not fit goes to the strip's free end,
-  // or to the opposite end when its neighbour's label is already there, and never past the edge of the page.
+  // a little to the side or at the opposite end when its neighbour's label is already there, and never past the edge of the page.
   const place = useCallback((boxes: Box[]) => {
-    const { t: state } = latest.current, prices = pricesOf(state.land, state.goods), wide = root.current?.dataset.shape === 'wide', taken = [-1e4, -1e4]
+    const { t: state } = latest.current, prices = pricesOf(state.land, state.goods), shape = root.current?.dataset.shape, wide = shape === 'wide', gap = shape === 'low' ? 5 : 9, taken = [-1e4, -1e4]
     boxes.forEach((box, i) => {
       const el = marks.current[i]
       if (!el) return
@@ -57,10 +57,12 @@ function Bench({ locale, controls }: { locale: Locale; controls: ExperienceContr
       if (beside && !row && Math.abs(dy) > .7) {
         const half = (name * (wide ? 1.3 : 1) + prices[i].length * (wide ? 16 : 8) + 9) / 2
         x = Math.min(x, page.current - half - 10)
-        if (x - half < taken[dy > 0 ? 1 : 0] + 8) { x = Math.min(2 * box.x - box.end.x, page.current - half - 10); y = 2 * box.y - box.end.y; dx = -dx; dy = -dy }
+        const short = taken[dy > 0 ? 1 : 0] + 8 - (x - half)
+        if (short > 0 && short < 30) x += short
+        else if (short > 0) { x = Math.min(2 * box.x - box.end.x, page.current - half - 10); y = 2 * box.y - box.end.y; dx = -dx; dy = -dy }
         taken[dy > 0 ? 1 : 0] = x + half
       }
-      const move = `translate(${(x + dx * 9).toFixed(1)}px, ${(y + dy * 9).toFixed(1)}px) translate(${(dx * 50 - 50).toFixed(0)}%, ${(dy * 50 - 50).toFixed(0)}%) rotate(${(beside ? 0 : box.turn).toFixed(1)}deg)`, stamp = `${move}${box.on.toFixed(2)} ${room.toFixed(1)}`
+      const move = `translate(${(x + dx * gap).toFixed(1)}px, ${(y + dy * gap).toFixed(1)}px) translate(${(dx * 50 - 50).toFixed(0)}%, ${(dy * 50 - 50).toFixed(0)}%) rotate(${(beside ? 0 : box.turn).toFixed(1)}deg)`, stamp = `${move}${box.on.toFixed(2)} ${room.toFixed(1)}`
       if (el.dataset.stamp === stamp) return
       el.dataset.stamp = stamp
       el.style.transform = move; el.style.opacity = box.on.toFixed(2)
@@ -151,13 +153,11 @@ function Bench({ locale, controls }: { locale: Locale; controls: ExperienceContr
             {HANDS.map((hand, i) => <div key={hand} ref={(el) => { marks.current[i] = el }} className="ftm-mark" data-hand={hand}><span>{nameOf(t.goods, hand, locale)}</span><b>{prices[i]}</b></div>)}
           </div>
           {cutting && <button type="button" className="ftm-cut" onClick={cutAll}>{line('裁一刀', 'Make the cut')}</button>}
-          <WorldTitle key={`${t.at}${t.cuts}${t.goods}${t.tried}`} opening={t.at === 'note'} title={words.title} text={words.text}>
-            {pile && <Action outline icon={Stack} onClick={heap}>{heaped}</Action>}
-          </WorldTitle>
+          <WorldTitle key={`${t.at}${t.cuts}${t.goods}${t.tried}`} opening={t.at === 'note'} title={words.title} text={words.text} />
           {t.at === 'swap' && <div className="ftm-shop" role="group" aria-label={line('这 100 元买什么', 'What to buy with it')} data-experience-overlay="true">
             {GOODS.map((goods) => <button key={goods} type="button" aria-pressed={t.goods === goods} data-goods={goods} onClick={() => act((now) => buy(now, goods))}><img src={PICTURES[goods]} alt="" /><span>{goodsName(goods, locale)}</span></button>)}
           </div>}
-          {/* A phone has no room for it under the words: upright it lies beside the note, sideways it joins the round buttons. */}
+          {/* A side road: under the note on a wide table, beside it on an upright phone, among the round buttons on a phone held sideways. */}
           {pile && <button type="button" className="ftm-heap" data-experience-overlay="true" onClick={heap}><Stack aria-hidden="true" /><span>{locale === 'zh' ? <>把一辈子的钱<wbr />叠起来</> : heaped}</span></button>}
           {words.basis && <p className="ftm-basis" data-experience-overlay="true">{words.basis}</p>}
         </>}

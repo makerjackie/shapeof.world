@@ -1,3 +1,4 @@
+import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
 
 /** Scissors through paper, a strip in the air, a hand closing. All made from filtered noise; no recordings. */
@@ -7,7 +8,7 @@ export class PaperSound {
   private last = 0
 
   play(cue: 'snip' | 'fly' | 'take' | 'back') {
-    if (document.hidden || isWorldPaused() || isWorldAudioMuted()) return
+    if (document.hidden || isWorldPaused() || isWorldAudioMuted() || getSiteBgmController().isMuted()) return
     try {
       const context = (this.context ??= new AudioContext())
       if (context.state !== 'running') { void context.resume().catch(() => {}); if (cue !== 'snip') return }

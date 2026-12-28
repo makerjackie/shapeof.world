@@ -35,7 +35,7 @@ export function Stack({ land, locale, reduced }: { land: Land; locale: Locale; r
       const box = el.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = box.width, h = box.height
       if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr) }
       c.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const view = Math.exp(NEAR + (FAR - NEAR) * z.now), narrow = w <= 720 || w / h < .9, low = h <= 510 && !narrow
+      const view = Math.exp(NEAR + (FAR - NEAR) * z.now), low = h <= 510 && w > h, narrow = !low && (w <= 720 || w / h < .9)
       // A roll of bill paper on the table: the roll at the top, the paper running down out of sight.
       const l = narrow ? w * .05 : w * .42, r = narrow ? w * .95 : w * .94, roll = narrow ? h * .315 : low ? 62 : 92, thick = narrow ? 34 : low ? 24 : 48
       c.clearRect(0, 0, w, h); c.save(); c.shadowColor = 'rgba(30, 12, 2, .55)'; c.shadowBlur = 26 * dpr; c.shadowOffsetX = 10 * dpr; c.shadowOffsetY = 10 * dpr

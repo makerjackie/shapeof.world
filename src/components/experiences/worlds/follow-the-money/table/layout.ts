@@ -48,9 +48,9 @@ export function layoutFor(w: number, h: number, top: number, shop: boolean, cutt
     }
   }
   if (low) {
-    const left = Math.max(236, w * .315), nw = Math.min(w - left - 20, (h - top - 82) * NOTE_ASPECT), nh = nw / NOTE_ASPECT
+    const left = Math.max(236, w * .315), nw = Math.min(w - left - 20, (h - top - 92) * NOTE_ASPECT), nh = nw / NOTE_ASPECT
     // Thin strips have their labels under the note, so it stays clear of the bar.
-    const x = left + (w - 20 - left) / 2, y = Math.min(top + (h - top - 58) / 2 - 2, h - 80 - nh / 2)
+    const x = left + (w - 20 - left) / 2, y = Math.min(top + (h - top - 58) / 2 - 2, h - 90 - nh / 2)
     // From above and from below in turn, each strip held where it lay.
     const spots: Array<[at: number, arm: number, turn: number]> = [[.14, -94, 3], [.458, 86, -3], [.735, -86, 2], [.865, 92, -3], [.965, -84, 4]]
     return {
