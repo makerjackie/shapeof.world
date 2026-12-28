@@ -6,7 +6,7 @@ import {
 } from './geometry'
 import { FLOOR as H, CT_X, CT_Z, LAB_X, PHARMACY_X, TAU } from './model'
 
-import { clinicalFloor, wallFrames, capsuleBadge } from './finishes'
+import { clinicalFloor, wallFrames } from './finishes'
 import { paintMonitor, standBy } from './monitor'
 import { stand, bed, monitor, surgicalLight, theatreTable, theatreCart, bedsideCabinet } from './ward'
 
@@ -118,45 +118,6 @@ function partition(b: Parts, x: number, d = 5.6, glass = false) {
   if (glass) for (let k = 0; k < 2; k++) b.box(ivory, x, 1.51 + k * .08, z, .18, .052, d)
 }
 
-/** The tracking window opens only in front of the carrier. Evaluate the
- * silhouette at the depth of the tube, so an orbit, pan or narrow viewport
- * cannot displace the aperture. The far wall and the glass riser stay intact. */
-function cutRiser(meshes: T.Object3D[]) {
-  const port = new T.Vector4()
-  const center = new T.Vector3()
-  for (const obj of meshes) {
-    if (!(obj instanceof T.Mesh) || obj.name === 'glass') continue
-    const mat: T.Material = obj.material
-    mat.onBeforeCompile = shader => {
-      shader.uniforms.riser = { value: port }
-      shader.vertexShader = 'varying vec3 riserView;\n' + shader.vertexShader.replace(
-        '#include <project_vertex>', '#include <project_vertex>\nriserView = mvPosition.xyz;',
-      )
-      shader.fragmentShader = 'varying vec3 riserView; uniform vec4 riser;\n' + shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        [
-          '#include <clipping_planes_fragment>',
-          'float cutRim = 0.;',
-          'if (riser.w > 0. && riserView.z > riser.z - 0.035) {',
-          '  vec2 screen = riserView.xy * riser.z / min(-0.001, riserView.z);',
-          '  float gap = length(screen - riser.xy) - riser.w;',
-          '  if (gap < 0.) discard;',
-          '  cutRim = 1. - smoothstep(0., 0.018, gap);',
-          '}',
-        ].join('\n'),
-      ).replace('#include <dithering_fragment>', [
-        '#include <dithering_fragment>',
-        'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .72, .56), cutRim);',
-      ].join('\n'))
-    }
-    mat.customProgramCacheKey = () => 'hospital-carrier-cut'
-  }
-  return (camera: T.Camera, pod: T.Vector3, radius: number) => {
-    center.copy(pod).applyMatrix4(camera.matrixWorldInverse)
-    port.set(center.x, center.y, center.z, center.z < 0 ? radius : 0)
-  }
-}
-
 export function createRoom(floor: number, chinese: boolean) {
   const root = new T.Group()
   root.position.y = H * floor
@@ -168,13 +129,10 @@ export function createRoom(floor: number, chinese: boolean) {
     graphics.label(text, x, y, z + .034, w * .93, .365, '#f2fff8')
   }
   const screens: ReturnType<typeof screen>[] = []
-  let report: ReturnType<typeof screen> | undefined
   const vital = (x: number, y: number, z: number) => {
     monitor(b, x, y, z)
     screens.push(screen(root, x - .026, y, z + .111, .587, .379, c => paintMonitor(c, 0)))
   }
-  const fascia = new Parts()
-  const signs = new Graphics()
   // The missing wall is the public side. The back wall, corridor and side glazing
   // stay in place, so a close-up still lives inside the hospital.
   b.box('#95a8af', -1.321, -.205, -.25, 27.958, .332, 9.96)
@@ -198,11 +156,11 @@ export function createRoom(floor: number, chinese: boolean) {
   }
 
   const zones = floor === 0
-    ? [[-14.95, -5.18, '#e5d4bf'], [-5.18, 4.25, '#e9dfce'], [4.25, 12.65, '#d3e0d7']] as const
+    ? [[-14.95, -5.18, '#dcd8ce'], [-5.18, 4.25, '#dcd8ce'], [4.25, 12.65, '#d6d5cc']] as const
     : floor === 1
-    ? [[-14.95, -4.64, '#cee1e0'], [-4.64, 3.22, '#d7dfd7'], [3.22, 12.65, '#a9cacf']] as const
-    : [[-14.95, -4.64, '#83b4ae'], [-4.64, 3.22, '#e6dacc'], [3.22, 12.65, '#e7d9bd']] as const
-  const floorMesh = clinicalFloor(root, floor, zones)
+    ? [[-14.95, -4.64, '#d3d8d7'], [-4.64, 3.22, '#d7d8d2'], [3.22, 12.65, '#c3cbcc']] as const
+    : [[-14.95, -4.64, '#a9b9b4'], [-4.64, 3.22, '#ddd8cd'], [3.22, 12.65, '#dfd6c2']] as const
+  clinicalFloor(root, floor, zones)
   for (const [start, end, col] of zones) {
     const mid = (start + end) / 2
     b.box(col, mid, -.019, -.935, end - start, .038, 7.69)
@@ -211,12 +169,12 @@ export function createRoom(floor: number, chinese: boolean) {
     for (const d of [-2.92, 1.25]) {
       b.box('#d4e5e5', mid, 3.725, d, end - start - 1.02, .103, .39)
       b.box('#deffff', mid, 3.661, d, end - start - 1.18, .036, .293, 'lamp')
-      lights.add(mid, 3.61, d, end - start, .675, '#a3e8ec', false)
+      lights.add(mid, 3.61, d, end - start, .675, '#e6eeec', false)
     }
     for (const x of [start + .17, end - .17]) {
       b.box('#b3cace', x, 1.92, -4.636, .312, 3.842, .296)
     }
-    lights.add(mid, .01, -.6, end - start + 1.8, 6.4, floor === 0 ? '#ffdaa2' : '#94d0ef')
+    lights.add(mid, .01, -.6, end - start + 1.8, 6.4, floor === 1 ? '#d6e2e4' : '#f0dcb8')
   }
 
   b.box('#d6dfdf', 0, -.019, 3.765, 30.2, .038, 1.71)
@@ -226,94 +184,9 @@ export function createRoom(floor: number, chinese: boolean) {
   b.box('#bef4f4', 0, -.292, 4.787, 30.561, .031, .072, 'lamp')
   b.box(ink, 0, -.359, 4.709, 30.64, .079, .2, 'alloy')
   for (let j = -14; j < 15; j += 2) b.box(rail, j, -.184, 4.831, .012, .18, .01)
-  // A narrow slab above each open room. Hidden on the focused floor only.
-  fascia.box('#d2e0dc', -1.321, 3.879, -.22, 27.998, .153, 9.784)
-  fascia.box('#d2e0dc', 13.994, 3.879, -2.524, 2.609, .153, 5.372)
-  fascia.box('#d2e0dc', 13.994, 3.879, 3.619, 2.609, .153, 2.226)
-  fascia.box('#bfced2', 0, 3.714, 4.47, 30.49, .35, .443)
-  fascia.box('#e3fbf5', 0, 3.543, 4.673, 30.16, .039, .068, 'lamp')
-  for (const x of [-14.92, -4.9, 3.829, 12.573, 15]) {
-    fascia.box('#e1ece6', x, 1.86, 4.5, .206, 3.726, .237)
-    fascia.box('#728887', x, .24, 4.518, .238, .47, .253, 'alloy')
-  }
-  const names = [
-    [words('采血区', 'SAMPLES'), words('门诊大厅', 'OUTPATIENTS'), words('药房', 'PHARMACY')],
-    [words('检验科', 'LABORATORY'), words('候检区', 'WAITING'), words('CT 室', 'CT SCAN')],
-    [words('手术室', 'OPERATING'), words('护士站', 'NURSES'), words('住院病房', 'WARD')],
-  ][floor]
-  const colors = [['#bd694d', '#237678', '#307572'], ['#297a89', '#507489', '#305e7e'], ['#287376', '#ae7342', '#985e37']][floor]
-  for (let i = 0; i < 3; i++) {
-    const x = [-10.03, -.54, 8][i]
-    const sw = chinese ? 3.18 : 4.18
-    fascia.soft(colors[i], x, 3.652, 4.736, sw, .687, .123, .051)
-    signs.label(names[i], x + .105, 3.651, 4.802, sw - .624, .519)
-    fascia.box('#e1fcf3', x - sw * .45, 3.661, 4.803, .042, .343, .01, 'lamp')
-  }
-  const ceiling = fascia.finish(root)
-  signs.finish(ceiling)
   for (const x of [-4.67, 3.94]) partition(b, x, 6.305, true)
 
   if (floor === 0) {
-    // Phlebotomy and pneumatic carrier dock.
-    door(b, -13.703, -4.539)
-    cupboard(b, -9, -4.295, 9, true)
-    counter(b, -9.027, -.04, 6.384, '#b47855')
-    shadow(-9.027, -.04, 9.321, 2.65)
-    for (let i = 0; i < 3; i++) {
-      const x = -11.077 + 2.017 * i
-      stool(b, x, 1.024)
-      stool(b, x, -.992)
-      b.soft('#709caa', x, 1.029, .259, .546, .105, .243, .051)
-      terminal(b, x + .476, .97, -.162, Math.PI - .14, .86)
-      b.box('#dce5dd', x - .392, 1.013, -.125, .338, .064, .207)
-      for (let j = 0; j < 6; j++) {
-        b.cyl('#5a4851', x - .5 + .044 * j, 1.069, -.143, .016, .114, 'enamel', undefined, 8)
-        b.cyl(j % 2 ? '#ae8da9' : '#fa9761', x - .5 + .044 * j, 1.131, -.143, .019, .019, 'enamel', undefined, 8)
-      }
-      badge('0' + (i + 1), x, .653, .431, .654, '#506c71')
-    }
-    // The enlarged tube rests in a small rubber-lined sample socket.
-    b.cyl(rail, -10.339, .975, .325, .064, .01, 'alloy', undefined, 36)
-    b.cyl(steel, -10.339, .986, .325, .052, .013, 'alloy', undefined, 36)
-    b.cyl(ink, -10.339, .994, .325, .043, .004, 'matte', undefined, 36)
-    b.loop(steel, -10.339, 1.003, .325, .031, .01, 'alloy', X)
-    capsuleBadge(b, -13.359, .161, .46)
-    wallFrames(b, -12.304, 1.805, -4.597, '#528d9f', 1)
-    b.soft('#cddfdf', -13.363, .742, .02, .953, 1.461, .87, .084)
-    b.box(rail, -13.363, 1.215, .466, .807, .377, .056)
-    b.box(signal, -13.552, 1.22, .498, .171, .055, .021, 'lamp')
-    b.cyl(rail, -13.362, .661, .442, .319, .06, 'alloy', X, 38)
-    b.cyl(ink, -13.362, .661, .476, .263, .031, 'matte', X, 38)
-    b.loop('#7cdbd1', -13.362, .661, .5, .242, .013, 'lamp')
-    b.soft(steel, -13.362, .352, .56, .572, .049, .278, .023, 'alloy')
-    b.box(steel, -13.362, 2.586, -.058, .165, 2.594, .1, 'alloy')
-    b.soft(rail, -13.363, .065, .02, 1.009, .127, .92, .033, 'alloy')
-    b.cyl(steel, -13.363, 1.535, .21, .221, .141, 'alloy')
-    b.cyl('#78bace', -13.363, (1.56 + H) / 2, .21, .219, H - 1.56, 'glass')
-    for (const yy of [1.646, 2.917, 3.751]) b.cyl(rail, -13.363, yy, .21, .23, .065, 'alloy')
-    // Waiting and front desk.
-    door(b, -3.301, -4.545, 1.297, '#a9bdc5')
-    plant(b, -4.054, 0, -.059, 1.27)
-    plant(b, .37, 0, -3.247, 1.3)
-    counter(b, -1.358, -2.283, 3.68, teal, 1.064)
-    terminal(b, -2.21, 1.064, -2.236, Math.PI, 1.113)
-    b.cross(ivory, -1.412, .607, -1.805, .388, .063)
-    b.box(oak, -1.24, 2.325, -4.567, 2.439, 2.85, .08)
-    badge(words('门 诊', 'CLINIC'), -1.219, 2.313, -4.462, 1.86)
-    seats(b, -1.747, .363, 5)
-    shadow(-1.747, .363, 5.94, 1.352)
-    // A17 returns to a clinician with the verified result.
-    partition(b, .566, 5.608, true)
-    cupboard(b, 2.176, -4.289, 4, false)
-    wallFrames(b, 3.052, 2.131, -4.597, teal, 2)
-    const clock = panel(root, texture(256, 256, clockFace), 1.934, 2.479, -4.574, .639, .639)
-    clock.renderOrder = 1
-    counter(b, 2.456, -.167, 2.294, '#be9675', .782)
-    terminal(b, 1.886, .782, -.169, 0, 1.415, true)
-    report = screen(root, 1.886, 1.238, -.103, .776, .459, c => paintReport(c, false))
-    stool(b, 2.839, -1.187, .507)
-    b.box(blue, 2.839, .804, -1.391, .468, .631, .053)
-    shadow(2.363, -.167, 3.38, 2.081)
     // Outpatient pharmacy.
     b.box('#adc7bd', 8.309, 1.935, -4.489, 8.125, 3.796, .135)
     b.cross('#f6fff9', 8.188, 2.961, -4.344, .653, .106)
@@ -326,18 +199,6 @@ export function createRoom(floor: number, chinese: boolean) {
     b.box('#439197', -9.236, 2.187, -4.622, 7.995, 1.55, .062)
     for (let i = 0; i < 9; i++) b.box('#c9e8e3', -13.026 + .932 * i, 2.226, -4.59, .821, 1.179, .12, 'glass')
     stool(b, LAB_X + 2.768, 1.39, .478)
-    b.cyl('#6eafbf', -13.363, .62, .21, .22, 1.235, 'glass')
-    b.cyl(rail, -13.363, .094, .21, .245, .14, 'alloy')
-    b.soft(ivory, -13.27, .529, .201, .71, .938, .794, .059)
-    b.soft(rail, -13.27, .069, .201, .788, .131, .832, .042, 'alloy')
-    b.box(steel, -13.36, .616, -.162, .45, 1.223, .11, 'alloy')
-    for (let k = 0; k < 2; k++) b.loop(rail, -13.363, .989 + k * .197, .21, .207, .028, 'alloy', X, 36)
-    b.cyl(rail, -13.263, .394, .61, .197, .074, 'alloy', X, 24)
-    b.cyl(ink, -13.263, .394, .647, .161, .021, 'matte', X, 24)
-    b.loop('#5dccc5', -13.263, .394, .66, .147, .01, 'lamp')
-    b.box(steel, -13.263, .213, .69, .384, .033, .27, 'alloy')
-    b.box('#263e4d', -13.22, .748, .604, .52, .218, .015)
-    b.box(signal, -13.235, .759, .616, .256, .019, .012, 'lamp')
     shadow(LAB_X, .221, 10.873, 4.065)
     door(b, -2.921, -4.56, 1.405)
     wallFrames(b, -.767, 1.991, -4.597, '#5a8295', 3)
@@ -359,7 +220,7 @@ export function createRoom(floor: number, chinese: boolean) {
     b.box('#ffaf6a', 11.378, 2.577, -4.312, .42, .103, .042, 'lamp')
     shadow(CT_X, CT_Z, 5.37, 3.871)
     shadow(CT_X, CT_Z + 1.697, 2.19, 5.163)
-    lights.add(CT_X, 1.815, -4.455, 7.011, 4.461, '#70ecfe', false)
+    lights.add(CT_X, 1.815, -4.455, 7.011, 4.461, '#dbe6e6', false)
   }
   if (floor === 2) {
     // Operating theatre with two offset lamp heads, table, monitor and anaesthesia cart.
@@ -378,7 +239,7 @@ export function createRoom(floor: number, chinese: boolean) {
     monitor(b, x - 2.157, 1.65, z - .352)
     screen(root, x - 2.183, 1.65, z - .241, .587, .379, c => standBy(c, chinese))
     stand(b, x + 1.64, z - .413, 2.04, false)
-    lights.add(x, .018, z, 5.42, 5.935, '#abfaff')
+    lights.add(x, .018, z, 5.42, 5.935, '#eef4ee')
     // Nursing station. Slatted wall, terminal, supplies.
     cupboard(b, -.611, -4.202, 10, true)
     counter(b, -.446, .172, 6.422, oak)
@@ -411,15 +272,10 @@ export function createRoom(floor: number, chinese: boolean) {
   for (const obj of opaque) obj.receiveShadow = true
   lights.finish(root, false, .266)
   shadows.finish(root, true, .76)
-  const track = floor === 1 ? cutRiser([floorMesh, ...fixtures.children]) : undefined
-  let tick = -1, delivered = false
+  let tick = -1
   return {
-    root, ceiling, track,
-    update(t: number, ready: boolean, local: boolean) {
-      for (const obj of opaque) obj.castShadow = local
-      if (report && ready !== delivered) {
-        delivered = ready; paintReport(report.ctx, ready); report.tex.needsUpdate = true
-      }
+    root,
+    update(t: number) {
       if (screens.length && tick !== Math.floor(t * 18)) {
         tick = Math.floor(t * 18)
         for (let i = 0; i < screens.length; i++) {
@@ -427,24 +283,5 @@ export function createRoom(floor: number, chinese: boolean) {
         }
       }
     },
-  }
-}
-
-function paintReport(c: CanvasRenderingContext2D, ready: boolean) {
-  c.fillStyle = '#0c2636'; c.fillRect(0, 0, 512, 320)
-  c.fillStyle = ready ? '#6ce9c9' : '#fac48b'
-  c.fillRect(0, 0, 512, 13)
-  c.font = '600 78px Helvetica, sans-serif'; c.fillText('A17', 36, 109)
-  c.strokeStyle = c.fillStyle; c.lineWidth = 11
-  c.beginPath(); c.arc(427, 76, 47, 0, TAU); c.stroke()
-  c.beginPath()
-  if (ready) {
-    c.moveTo(400, 75); c.lineTo(422, 95); c.lineTo(455, 58)
-  } else { c.moveTo(426, 46); c.lineTo(426, 77); c.lineTo(449, 84) }
-  c.stroke()
-  for (let i = 0; i < 5; i++) {
-    c.fillStyle = '#567785'; c.fillRect(34, 146 + i * 31, 113, 10)
-    c.fillStyle = ready ? '#bcddd9' : '#214153'
-    c.fillRect(170, 146 + i * 31, [164, 249, 97, 224, 185][i], 10)
   }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { quiet } from '../quiet'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 export type XYZ = [number, number, number]
@@ -38,7 +39,7 @@ export class Batch {
     const offset = this.positions.length / 3
     const points = source.attributes.position
     const normals = source.attributes.normal
-    this.tint.setHex(color)
+    quiet(this.tint.setHex(color))
     this.rotation.setFromEuler(this.angles.set(rx, ry, rz))
     for (let i = 0; i < points.count; i++) {
       const n = this.normal.fromBufferAttribute(normals, i)
@@ -63,7 +64,7 @@ export class Batch {
     const u = this.point.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])
     const v = this.normal.set(c[0] - a[0], c[1] - a[1], c[2] - a[2])
     const n = u.cross(v).normalize()
-    this.tint.setHex(color)
+    quiet(this.tint.setHex(color))
     for (const p of [a, b, c, d]) this.vertex(p[0], p[1], p[2], n.x, n.y, n.z)
     this.indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
@@ -76,7 +77,7 @@ export class Batch {
       const h = hi - lo, dr = r1 - r0, length = Math.hypot(h, dr)
       if (!(length > 0) || (!r0 && !r1)) continue
       const offset = this.positions.length / 3
-      this.tint.setHex(shade ?? 0xffffff)
+      quiet(this.tint.setHex(shade ?? 0xffffff))
       for (let k = 0; k < n; k++) {
         const angle = k * Math.PI * 2 / n
         const s = Math.sin(angle), c = Math.cos(angle)

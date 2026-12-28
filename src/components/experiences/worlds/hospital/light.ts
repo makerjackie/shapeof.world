@@ -7,17 +7,17 @@ import { clamp } from './model'
 function softboxes() {
   const map = texture(384, 192, (c, w, h) => {
     const sky = c.createLinearGradient(0, 0, 0, h)
-    sky.addColorStop(0, '#b8d6e5')
-    sky.addColorStop(.48, '#55728b')
-    sky.addColorStop(.5, '#192b3e')
-    sky.addColorStop(.72, '#656c6b')
-    sky.addColorStop(1, '#2b3642')
+    sky.addColorStop(0, '#dfe4e4')
+    sky.addColorStop(.48, '#8b9598')
+    sky.addColorStop(.5, '#3a4044')
+    sky.addColorStop(.72, '#77766f')
+    sky.addColorStop(1, '#3f4142')
     c.fillStyle = sky; c.fillRect(0, 0, w, h)
     for (const [x, y, dx, dy] of [[15, 32, 78, 32], [142, 24, 51, 51], [280, 41, 29, 49], [315, 48, 41, 14]]) {
       c.fillStyle = '#fff4e2'; c.fillRect(x, y, dx, dy)
     }
     for (let i = 0; i < 17; i++) {
-      c.fillStyle = i % 3 ? '#89b1bc' : '#e4ede6'; c.fillRect(i * 22, 90, 5, 24)
+      c.fillStyle = i % 3 ? '#b7bfbf' : '#ece9e0'; c.fillRect(i * 22, 90, 5, 24)
     }
   })
   map.mapping = T.EquirectangularReflectionMapping
@@ -28,13 +28,13 @@ export function setLights(scene: T.Scene) {
   const env = softboxes()
   scene.environment = env
   scene.environmentIntensity = .48
-  scene.fog = new T.Fog(0x1b334b, 51, 153)
-  const ambient = new T.HemisphereLight(0xebf8ff, 0xc1a997, 1.025)
+  scene.fog = new T.Fog(0x2b3136, 51, 153)
+  const ambient = new T.HemisphereLight(0xf4f5f2, 0xb9aa9a, 1.12)
   const key = new T.DirectionalLight(0xfff1dc, 2.03)
   key.position.set(-5, 8, 4)
-  const fill = new T.DirectionalLight(0xb4e1ff, .827)
+  const fill = new T.DirectionalLight(0xdfe9ea, .8)
   fill.position.set(6, 4, 1)
-  const rim = new T.DirectionalLight(0x9fe5ff, 1.172)
+  const rim = new T.DirectionalLight(0xe4ecec, .95)
   rim.position.set(3, 4, -6)
   // Only the current room and mobile objects cast. A slab on the next
   // storey should never mask the room lights by shadowing the floor below.
@@ -47,19 +47,18 @@ export function setLights(scene: T.Scene) {
   const aim = new T.Vector3()
   const offset = new T.Vector3(-9, 14, 6.3)
   scene.add(ambient, key, key.target, fill, rim)
-  function frame(cam: T.PerspectiveCamera, distance: number, all: boolean) {
+  function frame(cam: T.PerspectiveCamera, distance: number) {
     cam.getWorldDirection(aim).multiplyScalar(distance).add(cam.position)
-    if (all) aim.set(0, 5.86, 1.783)
     key.target.position.copy(aim)
     key.position.copy(aim).add(offset)
     const shadow = key.shadow.camera
-    const radius = all ? 24 : clamp(distance * .79, 3.783, 24)
+    const radius = clamp(distance * .79, 3.783, 24)
     shadow.left = shadow.bottom = -radius
     shadow.top = shadow.right = radius
     shadow.near = .1; shadow.far = 61
     shadow.updateProjectionMatrix()
-    key.shadow.normalBias = all ? .047 : .013
-    key.shadow.radius = all ? 1.77 : 3.15
+    key.shadow.normalBias = .013
+    key.shadow.radius = 3.15
   }
   return { env, frame, key }
 }
@@ -121,13 +120,13 @@ const fragment = [
   '  float mist=smoothstep(12.,58.,distanceToFocus)*indoors;',
   '  float ao=cornerShade(p,n);',
   '  vec3 c=base*(vec3(1.)-ao*vec3(1.,.94,.87));',
-  '  c=mix(c,c*vec3(.31,.424,.52),mist);',
+  '  c=mix(c,c*vec3(.40,.42,.44),mist);',
   '  if (gallery<.5 && -p.z>focus+140.) {',
-  '    vec3 sky = mix(vec3(.006,.015,.03),vec3(.034,.083,.127),(1.-smoothstep(.18,.99,coord.y)));',
-  '    c=mix(sky,vec3(.0042,.012,.022),indoors*.73);',
+  '    vec3 sky = mix(vec3(.012,.014,.016),vec3(.06,.066,.07),(1.-smoothstep(.18,.99,coord.y)));',
+  '    c=mix(sky,vec3(.010,.012,.014),indoors*.73);',
   '  }',
   '  c*=1.-.227*perimeter;',
-  '  c*=mix(vec3(1.022,1.003,.973),vec3(.945,.992,1.035),smoothstep(.13,.86,coord.y)*.571)*(1.-gallery)+gallery;',
+  '  c*=mix(vec3(1.02,1.003,.975),vec3(.975,.996,1.012),smoothstep(.13,.86,coord.y)*.571)*(1.-gallery)+gallery;',
   '  c=max(vec3(0.),c);',
   '  gl_FragColor=vec4(c,1.);',
   '  #include <colorspace_fragment>',

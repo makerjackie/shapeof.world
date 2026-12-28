@@ -15,7 +15,7 @@ export function clinicalFloor(
     const scale = w / width
     ctx.scale(scale, h / depth)
     ctx.translate(-start, -rear)
-    ctx.fillStyle = '#bdcecc'
+    ctx.fillStyle = '#cfcfc8'
     ctx.fillRect(start, rear, width, depth)
     const falloff = (x: number, z: number, radiusX: number, radiusZ: number, c: string, opacity: number) => {
       ctx.save()
@@ -60,7 +60,7 @@ export function clinicalFloor(
     for (const left of [-14.2, -7.35, 2.134, 9.887]) {
       for (let i = 0; i < 3; i++) {
         const x = left + i * .195, z = 3.646
-        ctx.strokeStyle = level === 2 ? '#976c42' : '#32757b'; ctx.lineWidth = .042
+        ctx.strokeStyle = '#8d8a80'; ctx.lineWidth = .042
         ctx.beginPath(); ctx.moveTo(x, z - .146); ctx.lineTo(x + .119, z)
         ctx.lineTo(x, z + .146); ctx.stroke()
       }
@@ -107,10 +107,4 @@ export function wallFrames(b: Parts, x: number, y: number, z: number, accent: Ti
       for (const s of [-1, 1]) b.ball(accent, xx + s * .047, y + .072, z + .066, .069, .157, .016, 'matte', [0, 0, s * .125])
     }
   }
-}
-
-/** A handle and a narrow window on the two sides of the pneumatic terminal. */
-export function capsuleBadge(b: Parts, x: number, y: number, z: number) {
-  b.soft(rail, x, y, z, .146, .045, .034, .016, 'alloy')
-  for (const s of [-1, 1]) b.cyl(steel, x + s * .054, y, z + .019, .006, .009, 'alloy', X, 8)
 }

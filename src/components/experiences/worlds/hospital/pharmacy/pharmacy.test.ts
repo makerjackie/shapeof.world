@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Box3, Group, InstancedMesh, Mesh } from 'three'
-import { createCart, createPharmacy } from './index'
+import { createPharmacy } from './index'
 import { dispense, PICK } from './motion'
 
 function geometryBudget(group: Group) {
@@ -56,17 +56,5 @@ describe('Hospital pharmacy', () => {
     expect(bounds.max.y).toBeLessThanOrEqual(3)
     expect(bounds.min.z).toBeGreaterThanOrEqual(-1.9)
     expect(bounds.max.z).toBeLessThanOrEqual(1.9)
-  })
-
-  it('fits the service lift with ground contact', () => {
-    const cart = createCart()
-    const budget = geometryBudget(cart)
-    expect(budget.triangles).toBeLessThanOrEqual(6000)
-    expect(budget.batches).toBeLessThanOrEqual(5)
-    const bounds = new Box3().setFromObject(cart)
-    expect(bounds.min.y).toBeCloseTo(0)
-    expect(bounds.max.y).toBeCloseTo(1.25, 1)
-    expect(bounds.max.x - bounds.min.x).toBeLessThan(0.66)
-    expect(bounds.max.z - bounds.min.z).toBeLessThan(0.88)
   })
 })

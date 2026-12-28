@@ -43,7 +43,7 @@ export function operatingLights() {
   root.add(threads)
   const shaft = new T.Object3D()
   const base = new T.Vector3(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0)
-  const cyan = new T.Color(0x70efef), amber = new T.Color(0xffba55)
+  const open = new T.Color(0xf3efe2), amber = new T.Color(0xff9a3c)
   const spot = place(root, new T.Mesh(new T.PlaneGeometry(.692, .692), new T.MeshBasicMaterial({
     map: glowMap(), color: 0xfff9dd, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
   })), ...target)
@@ -68,7 +68,7 @@ export function operatingLights() {
         shaft.scale.y = axis.length()
         shaft.quaternion.setFromUnitVectors(up, axis.normalize()); shaft.updateMatrix()
         threads.setMatrixAt(i, shaft.matrix)
-        threads.setColorAt(i, pass ? cyan : amber)
+        threads.setColorAt(i, pass ? open : amber)
       })
       spot.material.opacity = .095 + .857 * lit / lightCount
       threads.instanceMatrix.needsUpdate = true

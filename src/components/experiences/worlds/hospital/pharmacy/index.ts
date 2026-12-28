@@ -8,8 +8,6 @@ import { dispense, PICK } from './motion'
 import { lit, powder } from './parts'
 import { fillRacks } from './stock'
 
-export { createCart } from './cart'
-
 /** A fictional outpatient dispensary. The pack is tracked from physical stock through release.
  * The visual scale and route are explanatory, the scanner is not a substitute for human review.
  */
