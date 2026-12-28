@@ -42,8 +42,9 @@
 - “山长到头了”：这块地上量到最近 30 万年长高的不到推上去的 15% 才这么说，约 120–150 万年。
 - “雨越大，山越矮”：抬升一样快时，侵蚀更容易的山停在更低的高度，这是河流功率模型的直接结果（Whipple & Tucker 1999）。真实的山里雨水是否说了算争论过很久，喜马拉雅的数据支持它：同样的地形，雨多的流域侵蚀更快：
   Adams, B. A. et al. (2020). Climate controls on erosion in tectonically active landscapes. *Science Advances* 6(42), eaaz3166. https://doi.org/10.1126/sciadv.aaz3166
+  这篇论文拟合出来的是 n ≈ 2.2、可蚀性和雨量成正比，和这里用的 n = 1、可蚀性按雨量的平方根变不一样。河道的起伏在平衡时按 (U/K)^(1/n) 算，雨量变成三倍，前者剩约 0.61，后者剩约 0.58，相差不大。所以“变矮”靠得住，具体矮多少米只是这个模型的结果。
   Whipple, K. X. (2009). The influence of climate on the tectonic evolution of mountain belts. *Nature Geoscience* 2, 97–104. https://doi.org/10.1038/ngeo413 （综述里也说理论和模型的证据比野外的强）
-- “松手以后”：模型里三百多万年就磨成丘陵，因为没有算地壳减轻以后的回弹。真实的例子是阿巴拉契亚山脉：5 亿到 3 亿年前形成，当年的山峰“大概”和今天从喜马拉雅到阿尔卑斯那一带一样高，此后 3 亿年里慢慢磨矮：
+- “松手以后”：从“下雨”那一步走过来，松的就是刚才那座山；直接打开这一步，先快进推出一座。模型里三百多万年就磨成丘陵，因为没有算地壳减轻以后的回弹。真实的例子是阿巴拉契亚山脉：5 亿到 3 亿年前形成，当年的山峰“大概”和今天从喜马拉雅到阿尔卑斯那一带一样高，此后 3 亿年里慢慢磨矮：
   U.S. National Park Service. Convergent Plate Boundaries—Collisional Mountain Ranges. https://www.nps.gov/subjects/geology/plate-tectonics-collisional-mountain-ranges.htm
 
 ## 换算用的数字

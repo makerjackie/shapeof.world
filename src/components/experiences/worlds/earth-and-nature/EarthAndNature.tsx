@@ -174,6 +174,9 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
       if (!own || frame.years > 0) begin('flat')
     } else if (next === 'limit') {
       if (!own || !mild || frame.years < VALLEYS_YEARS * 0.6) begin('flat', VALLEYS_YEARS * 1.2)
+    } else if (next === 'rest' && own && frame.years >= GROWN_YEARS && frame.summit >= 2600) {
+      // 松手，松的是刚才那座山，不另外换一座。
+      state.until = frame.years + REST_YEARS
     } else if (!own || !mild || frame.years < GROWN_YEARS || frame.summit < 2600) {
       if (own && mild && frame.years < GROWN_YEARS && frame.years > 0) state.catchUp = GROWN_YEARS
       else begin('flat', GROWN_YEARS)
