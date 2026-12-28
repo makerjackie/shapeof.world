@@ -6,10 +6,10 @@ import { dayAt, placeOf, spanFor } from './model'
 import { orbitalPeriodDays, orbitPathPoints } from './orbital-model'
 import { MAX_GUESS, SIGNAL_TIME } from './signal'
 import { ribbon } from './ribbon'
-import { hasMoons, moonPoint, revolution, TRACKS } from './satellites'
+import { hasMoons, moonPoint, revolution, TRACKS, wakeDays } from './satellites'
 
 const p = new T.Vector3()
-const SEGMENTS = 240, TAIL = 28
+const SEGMENTS = 240, TAIL = 28, WAKE = 72
 // Make room past both ends for the glow, even at the slider limit.
 const margin = .12, span = MAX_GUESS + 2 * margin
 const along = (seconds: number) => (seconds + margin) / span
@@ -23,7 +23,7 @@ export function makePaths() {
   group.add(ruler.mesh)
   const lines = [...PLANET_IDS, ...MOON_IDS].map(id => {
     const colour = new T.Color(id === 'earth' ? '#57baff' : BODIES[id].tone).lerp(new T.Color('#cfe1fb'), .41)
-    const line = ribbon(SEGMENTS, colour, 'orbit'), arc = ribbon(TAIL, colour, 'tail')
+    const line = ribbon(SEGMENTS, colour, 'orbit'), arc = ribbon(id in TRACKS ? WAKE : TAIL, colour, 'tail')
     group.add(line.mesh, arc.mesh)
     return { id, arc, line }
   })
@@ -52,7 +52,7 @@ export function makePaths() {
       line.mesh.visible = arc.mesh.visible = !!host !== planet && world[id].on
       if (!line.mesh.visible) continue
       line.set(width, height, alpha * (planet ? id === view.centre ? .67 : .32 : .425))
-      arc.set(width, height, alpha)
+      arc.set(width, height, alpha, planet ? 1 : 2.1)
       if (stamp !== key) {
         if (id in TRACKS) {
           const moon = id as keyof typeof TRACKS
@@ -66,10 +66,11 @@ export function makePaths() {
         line.commit()
       }
       if (time === last && stamp === key) continue
-      for (let j = 0; j < TAIL; j++) {
+      // Every moon trails the way it came in the same stretch of time, so a longer tail means a faster orbit.
+      const points = id in TRACKS ? WAKE : TAIL, wake = view.mode === 'visit' && hasMoons(view.body) ? wakeDays(view.body) : 0
+      for (let j = 0; j < points; j++) {
         if (id in TRACKS) {
-          const moon = id as keyof typeof TRACKS
-          moonPoint(p, moon, time - TRACKS[moon].days * j / TAIL * .29)
+          moonPoint(p, id as keyof typeof TRACKS, time - wake * j / points)
         } else {
           const body = id as keyof typeof ORBITS
           p.set(...placeOf(body, time - orbitalPeriodDays(ORBITS[body]) * j / TAIL * .17, long)).multiplyScalar(10)

@@ -50,7 +50,7 @@
   opacity: .72; border-radius: 50%; box-shadow: 0 0 9px #6797d556; transform: translate(-50%, -50%);
 }
 .ss-name[data-aim][data-dot]::before { opacity: 1; box-shadow: 0 0 0 5px #feb45513, 0 0 9px #feb45566; }
-.ss-name .wk-pin { position: absolute; left: -21px; top: -17px; width: 42px; height: 34px; pointer-events: auto; }
+.ss-name .wk-pin { position: absolute; left: -22px; top: -19px; width: 44px; height: 38px; pointer-events: auto; }
 .ss-name .wk-pin::before, .ss-name .wk-pin::after { display: none; }
 .wk .ss-name .wk-pin span, .ss-name > span, .ss-name small {
   position: absolute; left: 50%; top: 50%; bottom: auto; padding: 0; border: 0; background: none; font: inherit;

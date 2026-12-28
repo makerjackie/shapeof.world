@@ -23,7 +23,7 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
   geometry.setIndex(index)
   const uniforms = {
     size: { value: new T.Vector2(1, 1) }, tint: { value: colour },
-    opacity: { value: 1 }, pulse: { value: 0 }, estimate: { value: 0 }, arrival: { value: 1 }, origin: { value: 0 }, ratio: { value: 1 },
+    opacity: { value: 1 }, pulse: { value: 0 }, estimate: { value: 0 }, arrival: { value: 1 }, origin: { value: 0 }, ratio: { value: 1 }, wide: { value: 1 },
   }
   const material = new T.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, depthTest: kind !== 'measure', side: T.DoubleSide, forceSinglePass: true, toneMapped: false,
@@ -32,6 +32,7 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
     #include <common>
     #include <logdepthbuf_pars_vertex>
     uniform vec2 size;
+    uniform float wide;
     attribute vec3 around;
     attribute vec2 along;
     varying vec2 v;
@@ -43,7 +44,7 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
       #ifdef MEASURE_STRIP
         float radius = 12.;
       #else
-        float radius = 2.7;
+        float radius = 2.7 * wide;
       #endif
       p.xy += vec2(-dir.y, dir.x) * along.y * radius * 2. / size * p.w;
       gl_Position = p;
@@ -54,15 +55,15 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
     #include <common>
     #include <logdepthbuf_pars_fragment>
     uniform vec3 tint;
-    uniform float pulse, opacity, estimate, arrival, origin, ratio;
+    uniform float pulse, opacity, estimate, arrival, origin, ratio, wide;
     varying vec2 v;
     void main() {
       #include <logdepthbuf_fragment>
-      float offset = abs(v.y);
+      float offset = abs(v.y) / wide;
       float a = .76 * (1. - smoothstep(.0, 1.05, offset)) + .16 * exp(-offset * 1.13);
       vec3 c = tint;
       #ifdef TAIL_STRIP
-        a = (1. - smoothstep(.0, 1.38, offset) + .33 * exp(-offset * .98)) * pow(1. - v.x, 1.45);
+        a = (1. - smoothstep(.0, 1.38, offset) + .33 * exp(-offset * .98)) * pow(1. - v.x, 1.45 / wide);
       #endif
       #ifdef MEASURE_STRIP
         // A blue flash runs up to the Moon. Gold is where light would
@@ -115,7 +116,7 @@ export function ribbon(count: number, colour: T.Color, kind: 'orbit' | 'tail' | 
   }
   return {
     mesh, source, uniforms, commit,
-    set(width: number, height: number, opacity: number) { uniforms.size.value.set(width, height); uniforms.opacity.value = opacity },
+    set(width: number, height: number, opacity: number, wide = 1) { uniforms.size.value.set(width, height); uniforms.opacity.value = opacity; uniforms.wide.value = wide },
     dispose() { geometry.dispose(); material.dispose() },
   }
 }

@@ -119,6 +119,8 @@ the same rings.
   [near 4:2:1 resonance](https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/).
   Satellite radius multipliers on the orbit views are 8
   for the Galilean moons, 28 for Enceladus, 5 for Titan and 2 for Triton.
+  All bright tails in one system cover the same stretch of time (`wakeDays`
+  in `satellites.ts`), so their lengths can be compared directly.
   In the Jupiter close-up
   Io’s shadow is projected using its real radius and orbit at 400× speed.
   Satellite centre crossings approximate eclipses. The shading omits

@@ -37,8 +37,8 @@ export function Visit({ page, live, toggle, playback }: { page: Extract<View, { 
     const days = live.orbit * revolution(body)
     const titles = { jupiter: '四圈、两圈、一圈', saturn: '内圈跑得更快', neptune: '逆行的海卫一' }
     const stories = {
-      jupiter: '木卫三绕一圈，木卫二约两圈，木卫一约四圈。木卫四没有参加这组共振。',
-      saturn: '土卫六绕行一次，内侧的土卫二已飞了将近 12 圈。拖动滑块，看它们何时相遇。',
+      jupiter: '木卫三绕一圈，木卫二约两圈，木卫一约四圈。尾巴是同一段时间里走过的路，越长越快。木卫四不在这组节拍里。',
+      saturn: '土卫六绕行一次，内侧的土卫二已飞了将近 12 圈。两条尾巴是同一段时间里走过的路。',
       neptune: '从北极上空看，海王星逆时针自转，海卫一却顺时针公转。它的轨道倾角约 157°。',
     }
     const scales = {

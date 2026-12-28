@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BODIES, BODY_IDS, MOON_IDS, PLANET_IDS } from './bodies'
+import { SYSTEMS, TRACKS, wakeDays } from './satellites'
 import { CENTRES, daysSince2000, gap, placeOf, ranking, ROW, rowPlaces, rowRoom, rowWidth, watch, type Centre } from './model'
 
 const start = daysSince2000(Date.UTC(2026, 11, 23))
@@ -39,4 +40,12 @@ describe('the row between the Earth and the Moon', () => {
 it('gives every moon a parent and a distance outside it', () => {
   expect(BODY_IDS).toHaveLength(1 + PLANET_IDS.length + 1 + MOON_IDS.length)
   for (const id of MOON_IDS) expect(BODIES[id].away!).toBeGreaterThan(BODIES[BODIES[id].parent!].km)
+})
+
+it('draws the tails of the moons over one stretch of time, and never a whole lap', () => {
+  for (const system of SYSTEMS) for (const id of MOON_IDS) {
+    if (BODIES[id].parent !== system) continue
+    expect(wakeDays(system) / TRACKS[id].days, id).toBeGreaterThan(.05)
+    expect(wakeDays(system) / TRACKS[id].days, id).toBeLessThan(.9)
+  }
 })
