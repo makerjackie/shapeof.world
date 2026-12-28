@@ -231,6 +231,13 @@
   .wk .wk-transport .wk-round { width: 32px; height: 32px; }
   .wk-card { top: calc(var(--wk-top) - 4px); right: 18px; width: 280px; max-height: calc(100cqh - var(--wk-top) - 50px); padding: 12px 15px; transform: none; }
 }
+/* The same buttons, small to look at on a phone held sideways, but with more room around them for a finger. */
+@media (pointer: coarse) {
+  @container (max-height: 510px) and (orientation: landscape) {
+    .wk :is(.wk-tools, .wk-transport) .wk-round, .wk .wk-steps-back, .wk .wk-next { position: relative; }
+    .wk :is(.wk-tools, .wk-transport) .wk-round::before, .wk :is(.wk-steps-back, .wk-next)::before { content: ''; position: absolute; inset: -6px -3px; }
+  }
+}
 /* Not wide enough to centre the steps and keep four tools beside them: share the row out between the two. */
 @container (min-width: 641px) and (max-width: 900px) and (max-height: 510px) and (orientation: landscape) {
   .wk-steps { --w: min(570px, 100cqw - 178px); left: calc(max(18px, (100cqw - 160px - var(--w)) / 2) + var(--w) / 2); width: var(--w); }

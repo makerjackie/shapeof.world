@@ -46,6 +46,7 @@
 /* The smallest of them: the words keep to the left and the tabs to the right, so that neither lies over the walker or the person. */
 @container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
   .wk:has(.cm-stage) .wk-title { max-width: 44cqw; }
+  .wk .cm-count { bottom: calc(var(--wk-rail) + 100px); max-width: 44cqw; }
   .wk:has(.cm-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) - 4px); }
   .wk:has(.cm-stage) .wk-tabs { left: 74%; }
   .cm-word { right: 18px; bottom: auto; left: auto; } .cm-word p { display: block; grid-column: 1 / -1; text-align: center; } .cm-word output { grid-column: 1 / -1; grid-row: auto; text-align: center; } .cm-letters { grid-template-columns: none; }
