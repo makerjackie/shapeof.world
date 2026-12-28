@@ -88,6 +88,7 @@ async function fit() {
       const box = s => [...document.querySelectorAll(s)].map(e => { const r = document.createRange(); r.selectNodeContents(e); const q = e.matches('.wk-tabs, .wk-transport > *') ? e.getBoundingClientRect() : r.getBoundingClientRect(); return { s, l: q.left, r: q.right, t: q.top + 2, b: q.bottom - 2 } }).filter(b => b.r - b.l > 2)
       const now = box('.el-now')[0], bad = now.l < 0 || now.r > innerWidth ? ['off the page'] : []
       for (const o of [...box('.wk-title :is(h1, h2)'), ...box('.wk-title > p'), ...box('.wk-tabs'), ...box('.wk-transport > *')]) if (Math.min(now.r, o.r) - Math.max(now.l, o.l) > 1 && Math.min(now.b, o.b) - Math.max(now.t, o.t) > 1) bad.push(o.s)
+      const parts = box('.el-now > *'); parts.forEach((a, i) => parts.slice(i + 1).forEach(b => { if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 5) bad.push('itself') }))
       return bad
     }); if (clash.length) wrong.push(`${name} ${lang} queue on ${clash}`)
     await visit(p, lang, 'step:pick'); await p.waitForTimeout(500)

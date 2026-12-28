@@ -138,7 +138,7 @@
   .wk .el-choices button { height: 36px; gap: 8px; padding: 0 10px 0 5px; border-radius: 10px; font-size: 12px; }
   .el-choices b { width: 25px; height: 25px; font-size: 13px; }
   /* The queue is counted beside the words: under them the slider would cover it. */
-  .wk .el-world .wk-title .el-now { position: absolute; left: calc(100% + 12px); top: 0; margin: 0; display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 6px; white-space: nowrap; }
+  .wk .el-world .wk-title .el-now { position: absolute; left: calc(100% + 12px); top: 0; width: max-content; margin: 0; display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 6px; white-space: nowrap; }
   .el-now small:first-child { grid-column: 1 / -1; }
   .el-now small { font-size: 13px; }
   .el-now b { min-width: 0; font-size: 40px; }
