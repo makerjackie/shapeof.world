@@ -117,6 +117,10 @@
   .wk:has(> .bh-stage[data-step='see']) .wk-hint { bottom: calc(var(--wk-rail) + 121px); }
   .wk:has(> .bh-stage[data-step='sky']) .wk-hint { display: none; }
 }
+@container (max-width: 380px) and (max-aspect-ratio: 9/10) {
+  /* The English line breaks once more here. */
+  .wk:has(> .bh-stage[data-step='see']) .wk-hint:lang(en) { bottom: calc(var(--wk-rail) + 137px); }
+}
 @container (max-width: 360px) or (max-height: 670px) {
   .bh-facts { gap: 2px 8px; margin-top: 7px; }
   .bh-facts dd { font-size: 17px; }
