@@ -50,20 +50,16 @@
   .wk:has(.ecl-stage[data-mode='tilt'])::before { background: linear-gradient(180deg, rgba(2, 5, 12, .9), rgba(2, 5, 12, .74) 26%, transparent 42%), linear-gradient(0deg, rgba(1, 4, 9, .85) 12%, transparent 30%); }
   .wk:has(.ecl-stage) .wk-kicker { font-size: 12px; letter-spacing: .06em; }
   .wk:has(.ecl-stage[data-mode='chase'])::before { background: linear-gradient(180deg, rgba(3, 9, 17, .88), rgba(3, 9, 18, .66) 25%, transparent 46%), linear-gradient(0deg, rgba(2, 8, 20, .85) 6%, transparent 37%); }
-  .wk:has(.ecl-stage) .wk-tabs button { height: 44px; padding: 0 clamp(5px, 10cqw - 26px, 13px); }
   .wk:has(.ecl-stage) .wk-transport .wk-round, .wk:has(.ecl-stage) .wk-tools .wk-round { width: 44px; height: 44px; }
   .wk:has(.ecl-stage) .wk-transport > div { padding-left: 5px; gap: 10px; }
-  .wk:has(.ecl-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 66px); }
   .ecl-stage[data-mode='tilt'] + .ecl-marks .ecl-mark[data-wide] { width: 100px; margin-left: -50px; }
   .ecl-stage[data-mode='tilt'][data-step='far'] + .ecl-marks .ecl-mark[data-arrow]::before { content: '↑ '; }
   .ecl-facts { gap: 4px 22px; }
   .ecl-facts dd { font-size: 18px; }
   .wk:has(.ecl-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 10px; gap: 8px 22px; }
-  .wk:has(.ecl-stage) .wk-title:not(.is-opening) .is-primary { min-height: 44px; padding: 0 18px; }
   .ecl-stage[data-mode='play']::after { left: 0; top: 54.5%; width: 100%; border: 0; border-top: 1px solid #ffffff2e; background: none; }
   .wk:has(.ecl-stage) .wk-title.is-opening { max-width: 91cqw; }
   .wk:has(.ecl-stage) .wk-title.is-opening .wk-actions { gap: 8px 14px; }
-  .wk:has(.ecl-stage) .wk-title.is-opening .is-primary { gap: 8px; padding: 0 16px; }
   .ecl-picks { grid-template-columns: 1.6fr 1fr; gap: 8px; width: 100%; }
   .ecl-picks select { padding: 0 25px 0 10px; font-size: 13px; background-position: right 9px center; }
   /* The telescope button stays within reach of the thumb beside the globe. */
@@ -71,7 +67,6 @@
   .wk:has(.ecl-stage[data-mode='play']) .wk-tools .wk-round { background: #0e1825cc; border: 1px solid var(--wk-rule); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk:has(.ecl-stage) .wk-tabs { left: auto; right: 18px; transform: none; }
   .ecl-facts { gap: 4px 16px; }
   .ecl-facts dd { font-size: 15px; }
   .ecl-picks { grid-template-columns: 1.7fr 1fr; gap: 8px; }

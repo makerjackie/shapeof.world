@@ -22,6 +22,8 @@ export type Live = {
   at: number
   run: number
   step: StepId
+  /** 0 the Moon stands beside the Earth, 1 it is out at its true distance. */
+  stretch: number
   year: number
   from: 'moon' | 'earth'
   lunar: number
@@ -37,6 +39,10 @@ export const still = (): Hand => ({ yaw: 0, pitch: 0, zoom: 1 })
 
 export const PICTURES = { day: '/assets/solar-system/earth-bmng-4k.webp', night: '/assets/solar-system/earth-night.webp', moon: '/assets/solar-system/moon-lroc-2k.webp', cloud: '/assets/earth-spin-orbit/clouds-nasa-2k.webp', stars: '/assets/solar-system/v2/stars.bin' }
 
+/** Where the Moon stands at first, Earth radii from the Earth's centre. */
+const BESIDE = 4.3
+/** The Moon waits beside the Earth, goes out, and is there a little before the end. */
+const outAt = (stretch: number) => ease(T.MathUtils.clamp((stretch - .28) / .6, 0, 1))
 const RAD = Math.PI / 180, ease = (k: number) => k * k * (3 - 2 * k), mix = T.MathUtils.lerp
 const storyCache = new Map<string, Story | null>()
 /** The show for one eclipse seen from one place; null where the Moon never touches the Sun. */
@@ -133,7 +139,7 @@ export class Theatre {
   /** The Earth, its pictures and the stars behind it, made the first time an act needs them. */
   private outside(): Space {
     if (this.space) return this.space
-    const s = this.space = new Space({ time: 0, eclipse: null, camera: nearEarth(8, 0, .5, .5), track: 0, cones: 0, dusk: 0, chain: 0, orbit: 0, rays: 0, flat: 0, clouds: .8, night: 1, glow: 1, tilt: 1, pin: null, pinSize: .02 })
+    const s = this.space = new Space({ time: 0, eclipse: null, camera: nearEarth(8, 0, .5, .5), track: 0, cones: 0, dusk: 0, chain: 0, orbit: 0, rays: 0, flat: 0, clouds: .8, night: 1, glow: 1, tilt: 1, apart: 1, pin: null, pinSize: .02 })
     for (const name of ['day', 'night', 'cloud', 'moon'] as const) this.loader.load(PICTURES[name], map => { if (this.closed) return; s.picture(name, map); if (name === 'day') this.sample(map.image as HTMLImageElement) })
     if (this.stars.length) this.farStars(s)
     return s
@@ -208,10 +214,11 @@ export class Theatre {
 
   private paint(delta: number) {
     const l = this.live, { narrow, short } = this, aspect = this.wide / this.tall
-    const act = l.mode === 'tilt' ? 'tilt' : l.mode === 'moon' ? `moon-${l.from}` : l.mode, changed = act !== this.key
+    const act = l.mode === 'tilt' ? 'tilt' : l.mode === 'moon' ? `moon-${l.from}` : l.mode, afresh = l.mode === 'tilt' && l.step === 'far' && this.stepKey !== 'far', changed = act !== this.key || afresh
     if (changed) {
       if (this.key) this.stage.dissolve(l.still ? .01 : this.key === 'under' && act === 'chase' ? 1.5 : .9)
-      this.key = act; this.since = 0; this.from = null; this.camera = null; l.hand = still(); l.globe = still()
+      this.key = act; this.since = 0; this.from = null; this.camera = null; this.stepKey = ''; l.hand = still(); l.globe = still()
+      if (afresh && this.space) Object.assign(this.space.state, { cones: 0, chain: 0, orbit: 0, rays: 0, dusk: 0 })
       this.sky.blink(); this.lunar?.blink(); this.sight = l.scope ? 1 : 0; this.flat = l.step === 'flat' ? 1 : 0
       this.far = l.still ? .56 : .24
     }
@@ -230,7 +237,7 @@ export class Theatre {
       s.span = (l.from === 'moon' ? (narrow ? 7.2 : 9.4) : (narrow ? 7.4 : 4.4)) / l.hand.zoom; s.ax = narrow ? .5 : .62; s.lift = narrow ? 1.75 : 3.2; s.grain = narrow ? 1.9 : 1; s.ay = l.from === 'moon' ? (narrow ? .775 : .74) : narrow ? .56 : .46
       shot = [{ painter: n, pane: WHOLE }]
     } else {
-      const space = this.outside(), s = space.state
+      const space = this.outside(), s = space.state; s.apart = 1
       let aim: Camera, travel = l.still ? .01 : 1.6
       if (l.mode === 'chase') {
         s.time = chaseTime(l.run); s.eclipse = ECLIPSES['2027']; s.track = 1; s.cones = s.dusk = s.chain = s.orbit = s.rays = 0; s.clouds = .55; s.tilt = 1; s.pin = null
@@ -245,15 +252,17 @@ export class Theatre {
         this.flat = l.still ? (l.step === 'flat' ? 1 : 0) : T.MathUtils.damp(this.flat, l.step === 'flat' ? 1 : 0, 2.2, delta)
         s.flat = ease(T.MathUtils.clamp(this.flat * 1.01, 0, 1)); s.time = far ? widest().time : yearTime(l.step, l.year)
         const fast = (now: number, to: number) => l.still ? to : T.MathUtils.damp(now, to, 2.4, delta)
-        const out = far && this.since > (l.still ? 0 : 3.6)
-        s.cones = fast(s.cones, far ? 1 : 0); s.dusk = fast(s.dusk, full ? 1 : 0); s.chain = fast(s.chain, out ? 1 : 0); s.orbit = fast(s.orbit, far ? 1 : 0); s.rays = fast(s.rays, far ? 0 : 1)
-        const moon = placeAt(s.time).moon
-        if (far) { aim = sideOn(moon, narrow, aspect, narrow ? .36 : .76, narrow ? .5 : .53, narrow ? .65 : .62); if (!this.from && !this.camera && !l.still) { this.from = nearEarth(3.4, -.9, aim.ax, aim.ay); this.since = 0 } travel = this.from && !this.camera ? 5 : travel }
+        const moon = placeAt(s.time).moon, pull = far ? outAt(l.stretch) : 1, there = pull > .97, away = moon.length()
+        if (far) { s.apart = (BESIDE / away) ** (1 - pull); moon.multiplyScalar(s.apart) }
+        s.cones = fast(s.cones, far && there ? 1 : 0); s.dusk = fast(s.dusk, full ? 1 : 0); s.orbit = fast(s.orbit, far && there ? 1 : 0); s.rays = fast(s.rays, far ? 0 : 1)
+        // Earth after Earth falls into the gap right behind the Moon.
+        s.chain = far && !there && !l.still ? Math.max(0, away * s.apart / 80 - .035) : fast(s.chain, far ? 1 : 0)
+        if (far) aim = sideOn(moon, narrow, aspect, mix(narrow ? .28 : .40, narrow ? .36 : .76, pull), mix(narrow ? .5 : .57, narrow ? .5 : .53, pull), narrow ? .65 : .62)
         else if (full) aim = nearShadow(narrow ? 23.5 : 17, 60.5, narrow ? .5 : .62, narrow ? .54 : .44)
         else aim = nearEarth(narrow ? 21 : 15.5, 0, narrow ? .5 : .62, narrow ? .565 : .47)
         aim = turned(aim, l.hand.yaw * RAD, l.hand.pitch * RAD, l.hand.zoom)
         const step = `${l.step === 'flat' ? 'new' : l.step}`
-        if (step !== this.stepKey) { if (this.stepKey && this.camera) { this.from = this.camera; this.since = 0; this.long = 2.2 } else this.long = far && !l.still ? 5 : travel; this.stepKey = step }
+        if (step !== this.stepKey) { if (this.stepKey && this.camera) { this.from = this.camera; this.since = 0; this.long = 2.2 } else this.long = 0; this.stepKey = step }
         travel = this.long
       }
       const k = this.from && travel ? T.MathUtils.clamp(this.since / travel, 0, 1) : 1
@@ -291,11 +300,11 @@ export class Theatre {
     const at = new Map<string, { x: number; y: number; hidden?: boolean } | null>()
     if (l.mode === 'chase') for (const p of ALONG) at.set(p.id, space.spotOn(space.onGround(p.lat, p.lon)))
     if (l.mode === 'tilt' && l.step === 'far') {
-      const moon = space.moonAt, up = new T.Vector3(0, 1, 0)
+      const moon = space.moonAt, up = new T.Vector3(0, 1, 0), near = 1 - outAt(l.stretch), out = near < .03
       // Upright on a phone, so the names go beside the things instead of above them.
       const beside = (point: T.Vector3, right: number) => { const p = space.spotOn(point); return p && { ...p, x: p.x + right, y: p.y - .02 } }
-      if (this.narrow) { at.set('earth', beside(up.clone().multiplyScalar(0), .13)); at.set('moon', beside(moon, .155)); at.set('gap', beside(moon.clone().multiplyScalar(.5), .23)) }
-      else { at.set('earth', space.spotOn(up.clone().multiplyScalar(-1.4))); at.set('moon', space.spotOn(moon.clone().addScaledVector(up, -.7))); at.set('gap', space.spotOn(moon.clone().multiplyScalar(.5).addScaledVector(up, 6))) }
+      if (this.narrow) { at.set('earth', beside(up.clone().multiplyScalar(0), .13 + .15 * near)); at.set('moon', beside(moon, .155 + .02 * near)); at.set('gap', out ? beside(moon.clone().multiplyScalar(.5), .23) : null) }
+      else { at.set('earth', space.spotOn(up.clone().multiplyScalar(-1.4))); at.set('moon', space.spotOn(moon.clone().addScaledVector(up, -.7))); at.set('gap', out ? space.spotOn(moon.clone().multiplyScalar(.5).addScaledVector(up, 6)) : null) }
       at.set('miss', space.spotOn(up.clone().multiplyScalar(widest().miss)))
     }
     if (l.mode === 'tilt' && l.step !== 'far') { at.set('earth', space.spotOn(new T.Vector3(0, l.step === 'full' ? 0 : -1.25, 0))); at.set('shade', space.spotOn(new T.Vector3(this.narrow ? 63 : 67, .1, 0))) }

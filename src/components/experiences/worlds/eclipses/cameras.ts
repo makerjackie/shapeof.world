@@ -42,9 +42,10 @@ export function overPlace(out: Vector3, far: number, ax: number, ay: number): Ca
   return { eye: out.clone().normalize().multiplyScalar(far), look: new Vector3(), up: UP.clone(), fov: 30, ax, ay }
 }
 
-/** Part of the way from one view to another; distances shrink and grow by the same share each moment. */
+/** Part of the way from one view to another; distances shrink and grow by the same share each moment, and the eye slides in step with them, so what both views show never leaves the pane. */
 export function between(a: Camera, b: Camera, k: number): Camera {
-  const look = a.look.clone().lerp(b.look, k), da = a.eye.clone().sub(a.look), db = b.eye.clone().sub(b.look), long = Math.exp(Math.log(da.length()) * (1 - k) + Math.log(db.length()) * k)
+  const da = a.eye.clone().sub(a.look), db = b.eye.clone().sub(b.look), la = da.length(), lb = db.length(), long = Math.exp(Math.log(la) * (1 - k) + Math.log(lb) * k)
+  const look = a.look.clone().lerp(b.look, Math.abs(Math.log(lb / la)) > .2 ? (long - la) / (lb - la) : k)
   return { eye: da.normalize().lerp(db.normalize(), k).normalize().multiplyScalar(long).add(look), look, up: a.up.clone().lerp(b.up, k).normalize(), fov: a.fov + (b.fov - a.fov) * k, ax: a.ax + (b.ax - a.ax) * k, ay: a.ay + (b.ay - a.ay) * k }
 }
 

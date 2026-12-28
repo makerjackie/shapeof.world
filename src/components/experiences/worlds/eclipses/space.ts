@@ -107,6 +107,8 @@ export type SpaceState = {
   /** Extra glow on the lit Earth. */
   glow: number
   tilt: number
+  /** Share of its true distance at which the Moon is drawn. */
+  apart: number
   /** 1 lays the Moon's path flat for the year's shadows. */
   flat: number
   pin: { lat: number; lon: number } | null
@@ -282,7 +284,7 @@ export class Space implements Painter {
     cam.setViewOffset(width, height, -(c.ax - .5) * width, -(c.ay - .5) * height, width, height); cam.updateMatrixWorld()
     this.size.set(width / ratio, height / ratio)
     earthTurn(s.time, this.turn); this.earth.matrix.copy(this.turn); this.earth.matrixWorldNeedsUpdate = true
-    const place = placeAt(s.time, s.tilt, this.moonAt), g = this.globe.material.uniforms, back = this.turn.clone().invert()
+    const place = placeAt(s.time, s.tilt), g = this.globe.material.uniforms, back = this.turn.clone().invert()
     const drop: Shadow = s.eclipse ? shadowAt(s.eclipse, s.time) : this.dayShadow(place.moon, place.sun, back)
     g.uAxis.value.set(...drop.axis); g.uEast.value.set(...drop.east); g.uNorth.value.set(...drop.north); g.uCone.value.set(drop.l1, drop.l2, 0, 0); g.uOff.value.set(drop.x, drop.y); g.uTan.value.set(drop.f1, drop.f2)
     g.uEye.value.copy(cam.position).applyMatrix4(back); g.uGlow.value = s.glow
@@ -291,11 +293,12 @@ export class Space implements Painter {
     this.nearIn = T.MathUtils.damp(this.nearIn, this.nearReady && s.eclipse?.id === '2027' ? 1 : 0, 3, delta); g.uNearOn.value = this.nearIn
     g.uCloudOn.value = this.cloudy ? s.clouds : 0; g.uNightOn.value = s.night
     if (s.pin) { const p = groundPoint(s.pin.lat, s.pin.lon), l = Math.hypot(...p); g.uSpot.value.set(p[0] / l, p[1] / l, p[2] / l); g.uPin.value = s.pinSize } else g.uPin.value = 0
+    this.moonAt.copy(place.moon).multiplyScalar(s.apart)
     const far = cam.position.length(); this.air.material.uniforms.uThick.value = T.MathUtils.clamp(1.02 + far * .006, 1.03, 1.12)
-    this.moon.position.copy(place.moon); this.moon.lookAt(0, 0, 0); this.moon.rotateY(-Math.PI / 2)
+    this.moon.position.copy(this.moonAt); this.moon.lookAt(0, 0, 0); this.moon.rotateY(-Math.PI / 2)
     const axis = place.moon.clone().add(new T.Vector3(place.sun, 0, 0)), sunMoon = axis.length(); axis.divideScalar(sunMoon)
     const across = new T.Quaternion().setFromUnitVectors(new T.Vector3(1, 0, 0), axis)
-    for (const m of [this.umbra, this.penumbra]) { m.position.copy(place.moon); m.quaternion.copy(across) }
+    for (const m of [this.umbra, this.penumbra]) { m.position.copy(this.moonAt); m.quaternion.copy(across) }
     this.umbra.scale.set(umbraLength(R_MOON, sunMoon) / umbraLength(R_MOON), 1, 1)
     this.umbra.material.uniforms.uAlpha.value = s.cones * .62; this.umbra.visible = s.cones > .01
     this.penumbra.material.uniforms.uAlpha.value = s.cones * .15; this.penumbra.visible = s.cones > .01
