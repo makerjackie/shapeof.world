@@ -1,0 +1,59 @@
+/* Early morning on the mountain: dark green ink on bright haze, one accent, the red of an alpine heath. */
+.experience-page[data-world-id='vegetation-atlas'] {
+  --experience-ink: #2c4038; --experience-ink-strong: #15261f; --experience-hover: rgb(30 66 48 / .12);
+  --experience-icon-shadow: 0 0 0 transparent; --experience-brand-shadow: none; --experience-shade: 0;
+  --world-accent: #c23f2b;
+}
+.wk:has(.va-world) {
+  --wk-ink: #14261e; --wk-soft: #40564b; --wk-accent: #b93a26; --wk-rule: #ffffff80;
+  --wk-glass: linear-gradient(180deg, #fbfdf7e0, #eef4eae0); --wk-glass-shadow: 0 8px 26px #0f2b1e2e, 0 1px 2px #0f2b1e24;
+  color-scheme: light;
+}
+.va-world { position: absolute; inset: 0; background: linear-gradient(#a9c6cf, #f1e6cb 58%, #6f8f6c); }
+.va-world canvas { width: 100%; height: 100%; opacity: 0; cursor: grab; transition: opacity .9s var(--wk-ease); }
+.va-world canvas:active { cursor: grabbing; }
+.va-world[data-ready] canvas { opacity: 1; }
+.va-failed { position: absolute; left: 50%; top: 50%; width: min(300px, 80cqw); transform: translate(-50%, -50%); text-align: center; }
+
+.wk:has(.va-world) .wk-title { --wk-behind: none; text-shadow: 0 0 18px #fdf6e2b8, 0 0 3px #fdf6e280; }
+.wk:has(.va-world) .wk-title > p:not(.wk-kicker) { color: #22382d; font-weight: 480; }
+
+/* The ruler. */
+.va-rail { position: absolute; right: var(--wk-edge); top: calc(var(--wk-top) + 46px); bottom: calc(var(--wk-rail) + 96px); width: 44px; cursor: ns-resize; touch-action: none; user-select: none; transition: opacity var(--wk-move); }
+.va-track { position: absolute; right: 8px; top: 0; bottom: 0; width: 5px; }
+.va-track i { position: absolute; left: 0; width: 5px; overflow: visible; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1px #ffffff73; clip-path: inset(1px -120px 1px -200px); }
+.va-track [data-belt='0'] { --c: #7ba23a; } .va-track [data-belt='1'] { --c: #24553c; } .va-track [data-belt='2'] { --c: #b7c95f; } .va-track [data-belt='3'] { --c: #c9a15b; }
+.va-track span { position: absolute; right: 17px; top: 50%; color: #fff; font-size: 13px; font-style: normal; font-weight: 520; line-height: 1; white-space: nowrap; transform: translateY(-50%); text-shadow: 0 0 3px #10261ccc, 0 1px 8px #10261c; opacity: .72; transition: opacity var(--wk-quick); }
+.va-rail:is([data-belt='0'] [data-belt='0'], [data-belt='1'] [data-belt='1'], [data-belt='2'] [data-belt='2'], [data-belt='3'] [data-belt='3']) span { opacity: 0; }
+.va-at { position: absolute; right: -5px; bottom: var(--at); display: grid; justify-items: end; gap: 1px; padding: 7px 24px 7px 13px; border-radius: 22px; background: #fbfdf7f0; box-shadow: 0 5px 18px #0f2b1e40; color: var(--wk-ink); line-height: 1.15; white-space: nowrap; transform: translateY(50%); font-variant-numeric: tabular-nums; }
+.va-at::after { content: ''; position: absolute; right: 7px; top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--wk-accent); transform: translateY(-50%); }
+.va-at b { font-size: 16px; font-weight: 640; } .va-at small { color: var(--wk-soft); font-size: 12px; }
+.va-rail[data-quiet] { opacity: 0; pointer-events: none; }
+
+/* The kit's controls in pale morning glass. */
+.wk:has(.va-world) .wk-steps-tab > button { color: var(--wk-soft); }
+.wk:has(.va-world) .wk-steps-tab[data-here] { background: #1d4a331c; }
+.wk:has(.va-world) .wk-steps-tab[data-here] > button { color: var(--wk-ink); }
+.wk:has(.va-world) .wk-steps-marks button::before { background: #1d4a3338; }
+.wk:has(.va-world) .wk-next { color: #fff9ef; }
+.wk:has(.va-world) .wk-next:hover { background: color-mix(in srgb, var(--wk-accent), #000 12%); }
+.wk:has(.va-world) :is(.wk-round, .wk-steps-tab:not([data-here]) > button):hover { background: #1d4a331f; }
+.wk:has(.va-world) .wk-next:focus-visible { outline-color: #fff9ef; }
+.wk:has(.va-world) .wk-transport span { color: var(--wk-ink); }
+.wk:has(.va-world) .wk-transport output { color: var(--wk-ink); font-weight: 600; }
+.wk:has(.va-world) .wk-slider { height: 34px; }
+.wk:has(.va-world) .wk-slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #1d4a3340 var(--filled)); }
+.wk:has(.va-world) .wk-slider::-moz-range-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #1d4a3340 var(--filled)); }
+.wk:has(.va-world) .wk-slider::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8.5px; box-shadow: 0 1px 4px #0f2b1e80, 0 0 0 4px #fbfdf7; }
+.wk:has(.va-world) .wk-transport > p { color: #fff; text-shadow: 0 0 4px #10261c, 0 1px 10px #10261c; }
+.wk:has(.va-world) .wk-hint { color: #fff; text-shadow: 0 0 4px #10261ccc, 0 1px 9px #10261c; }
+.wk:has(.va-world) .wk-hint::after { display: none; }
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .va-rail { right: 10px; top: 40%; bottom: calc(var(--wk-rail) + 118px); }
+  .va-track span { display: none; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .va-rail { right: 14px; top: calc(var(--wk-top) + 18px); bottom: calc(var(--wk-rail) + 62px); }
+  .va-track span { font-size: 12px; }
+}
