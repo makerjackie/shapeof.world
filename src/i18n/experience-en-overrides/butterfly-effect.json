@@ -11,7 +11,7 @@
   "气象学家洛伦茨让计算机把同一段天气再算一遍。起点一样，两条线就该一模一样。": "Meteorologist Edward Lorenz has his computer run the same weather again. Same start, so the two lines should match.",
   "他只抄了三位小数": "He typed in only three decimals",
   "重算要先把起点敲进去。旧打印纸上印的是 0.506，机器里存的其实是 0.506127，差了不到千分之一。": "He has to type in the start again. The printout says 0.506. The computer had 0.506127. They differ by less than a thousandth.",
-  "头一个月，两条线叠在一起。第二个月，就各走各的，成了两种天气。差的只是起点上那不到千分之一。": "For a month the lines run as one. In the second they part and become different weather. All for less than a thousandth at the start.",
+  "模型里，头一个月两条线叠在一起，第二个月就各走各的，成了两种天气。只因起点差了不到千分之一。": "In the model they run as one for a month, then part into different weather. All for less than a thousandth at the start.",
   "线的高低，是空气翻滚的快慢和方向。这是他 1963 年的三方程小模型，1961 年那套更大，有十二个量。": "Height is how fast, and which way, the air turns over. His small model of 1963; the 1961 one had twelve variables.",
   "那就多抄几位": "So copy more digits",
   "起点每准十倍，两条线也只多同行十来天。抄得再细，早晚还是会分开。": "A start ten times better buys only twelve days or so. However many digits you copy, the lines still part.",

@@ -215,7 +215,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
 
       {at === 'open' && <WorldTitle key="open" opening kicker={tx('1961 年冬天 · 麻省理工学院')} title={tx('蝴蝶效应')} text={tx('气象学家洛伦茨让计算机把同一段天气再算一遍。起点一样，两条线就该一模一样。')} />}
       {at === 'copy' && <WorldTitle key={told ? 'copy-done' : 'copy'} title={tx('他只抄了三位小数')} text={told
-        ? tx('头一个月，两条线叠在一起。第二个月，就各走各的，成了两种天气。差的只是起点上那不到千分之一。')
+        ? tx('模型里，头一个月两条线叠在一起，第二个月就各走各的，成了两种天气。只因起点差了不到千分之一。')
         : tx('重算要先把起点敲进去。旧打印纸上印的是 0.506，机器里存的其实是 0.506127，差了不到千分之一。')}
         more={<small className="bfx-note is-long">{tx('线的高低，是空气翻滚的快慢和方向。这是他 1963 年的三方程小模型，1961 年那套更大，有十二个量。')}</small>} />}
       {at === 'more' && <WorldTitle key={shown ? 'more-done' : 'more'} title={tx('那就多抄几位')} text={shown

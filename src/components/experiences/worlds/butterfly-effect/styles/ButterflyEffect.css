@@ -63,7 +63,7 @@
 :is(.bfx-days span, .bfx-tried, .bfx-parts, .bfx-start)[data-on] { opacity: 1; }
 /* The paper shows a little around words that lie across a line of ink. */
 .bfx-paper { --bfx-halo: 0 0 3px #e6d5b9, 0 0 3px #e6d5b9, 0 0 5px #e6d5b9, 0 0 6px #e6d5b9; text-shadow: var(--bfx-halo); }
-.bfx-days span { width: 7em; margin: -.5em 0 0 -3.5em; color: #6d573b; text-align: center; }
+.bfx-days span { width: 7em; margin: -.5em 0 0 -3.5em; color: #56422b; text-align: center; }
 /* The number each line set out from, in the colour of that line. */
 .bfx-start { display: grid; gap: 3px; color: #2a211b; font-size: 15px; }
 .bfx-start span + span { color: #b02c18; }
