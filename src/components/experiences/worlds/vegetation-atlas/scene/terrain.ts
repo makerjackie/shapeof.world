@@ -126,7 +126,7 @@ function slopeAt(x: number, z: number): number {
   const path = smooth(.05, .3 + .4 * smooth(3950, 4120, s), Math.abs(spur)) * .9 + .1
   h += teeth * smooth(3500, 4130, s) * (1 - smooth(4260, 4540, s)) * path
   // Ribs and gullies down the inner wall, with loose rock heaped smooth at its foot.
-  if (s > 4120 && s < 4560) h += ((crag(23, 51.5) - .5) * 60 + (crag(61 + noise(s / 90, 3.5) * 2, 21.5) - .5) * 52 + (crag(149, 31.5 + s / 260) - .5) * 24) * inner * smooth(2220, 2420, h)
+  if (s > 4120 && s < 4560) h += ((crag(23, 51.5) - .5) * 60 + (crag(61 + noise(s / 90, 3.5) * 2, 21.5) - .5) * 52 + (crag(149, 31.5 + s / 260) - .5) * 24) * inner * smooth(2220, 2420, h) * smooth(70, 320, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z))
   return h
 }
 

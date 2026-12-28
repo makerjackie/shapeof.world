@@ -51,12 +51,13 @@
 .wk:has(.va-world) .wk-slider::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8.5px; box-shadow: 0 1px 4px #0f2b1e80, 0 0 0 4px #fbfdf7; }
 /* Small words over leaves sit on a slip of the same pale glass. */
 .wk:has(.va-world) :is(.wk-transport > p, .wk-hint) { width: fit-content; padding: 6px 11px; border-radius: 14px; background: #f8fbf3e0; color: var(--wk-ink); text-shadow: none; }
-.wk:has(.va-world) .wk-transport > p { margin-inline: auto; }
+.wk:has(.va-world) .wk-transport > p { margin-inline: auto; text-wrap: balance; }
 .wk:has(.va-world) .wk-hint { margin-left: -11px; }
 .wk:has(.va-world) .wk-hint::after { display: none; }
 
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .va-rail { right: 10px; top: 40%; bottom: calc(var(--wk-rail) + 118px); }
+  .wk:has(.wk-transport) .va-rail { bottom: calc(var(--wk-rail) + 164px); }
   .va-track span { display: none; }
 }
 @container (max-height: 510px) and (orientation: landscape) {

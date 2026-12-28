@@ -52,7 +52,7 @@ const woodFragment = /* glsl */`
   void main() {
     vec3 n = normalize(vNormal2), c = vColour;
     // Dark scars across the pale birches, furrows down the others.
-    if (c.r > .3) { float turn = atan(n.z, n.x) * 1.3; c *= mix(1., .42, step(.91, hash(floor(vec2(turn * .8 + hash(vec2(floor(vAt.y * 21.), 3.)) * 3., vAt.y * 21.))))) * (.82 + .3 * hash(floor(vec2(turn * 1.7, vAt.y * 6.)))); }
+    if (c.r > .3) { float turn = atan(n.z, n.x) * 1.3; c *= mix(1., .42, step(.89, hash(floor(vec2(vAt.x * 12. + vAt.z * 4., vAt.y * 20. + turn * .6))))) * (.82 + .3 * hash(floor(vec2(turn * 1.7, vAt.y * 6.)))); }
     else c *= .75 + .5 * hash(floor(vec2(atan(n.z, n.x) * 4., vAt.y * 2.)));
     gl_FragColor = vec4(c * (uSky > .5 ? (.45 + .35 * n.y) * vLight.y : max(0., dot(n, uSun)) * vLight.x), 1.);
   }`

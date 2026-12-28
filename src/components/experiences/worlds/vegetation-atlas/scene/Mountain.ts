@@ -291,7 +291,7 @@ export class Mountain {
 
   /** Ferns, heath, flowers and stones within reach of the path. */
   private meadow() {
-    const { small, coarse } = this, rand = random(9), chunks = new Map<number, number[]>(), stones: number[] = [], total = small ? 52000 : 150000
+    const { small, coarse } = this, rand = random(9), chunks = new Map<number, number[]>(), stones: number[] = [], total = small ? 80000 : 185000
     // Heights beside the path, looked up instead of worked out again for every plant.
     const along = 1060, across = 34, from = -160, to = 4152, deep = -52, wide = 64, strip = new Float32Array(along * across), line = Array.from({ length: along }, (_, i) => crest(mix(from, to, i / (along - 1))))
     for (let i = 0; i < along; i++) for (let j = 0; j < across; j++) strip[i * across + j] = heightAt(line[i].x, line[i].z + deep + wide * j / (across - 1))

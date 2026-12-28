@@ -74,7 +74,7 @@ export const treeVertex = /* glsl */`
     float lone = max(aGround.y, smoothstep(6.5, 7.5, kind) * .9);
     vLit = vec4(aGround.x, mix(smoothstep(.2, .72, y), 1., lone), mix(mix(.3, 1., y), 1., lone * .7), y);
     float hue = fract(aDice.x * 37.7) - .5;
-    vTint = vec3(1. + hue * .34, 1. + hue * .06, 1. - hue * .3) * (.84 + .34 * aDice.y) * (1. + .9 * step(6.5, kind) * smoothstep(250., 800., far));
+    vTint = vec3(1. + hue * .34, 1. + hue * .06, 1. - hue * .3) * (.84 + .34 * aDice.y) * (1. + .4 * step(6.5, kind) * smoothstep(250., 800., far));
     gl_Position = tall < .05 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(at, 1.);
   }`
 export const treeFragment = /* glsl */`
@@ -146,7 +146,7 @@ export const groundFragment = /* glsl */`
       vec4 c = canopy(p, mix(5.6, 3.7, smoothstep(CONIFER - 60., LINE - 60., e))); float side = dot(c.zw, uSun.xz);
       leaf *= mix(1., clamp(.55 + .62 * smoothstep(-.35, .85, c.x) - .5 * side, .2, 1.7), sharp) * (.8 + .4 * mix(.5, c.y, sharp));
     }
-    leaf *= .72 + .6 * patchy;
+    leaf *= (.72 + .6 * patchy) * mix(.66, 1.3, smoothstep(.3, .64, fbm(p / 12. + 3.)));
     vec3 wood = mix(floor_, leaf, far);
     // Above the trees: brown heath, green moss and pale lichen in patches, then gravel, then volcanic rock.
     float mat = onto(vAt, w, 1. / 8.) + rough * .34 + bits * .2; patchy += rough * .3 + bits * .22;
@@ -156,7 +156,7 @@ export const groundFragment = /* glsl */`
     heath *= 1. + 1.6 * rough + 1.6 * bits;
     // Close to, the heath is a mat of small stems with hollows in it.
     vec2 lump = vec2(0.); float close = 1. - smoothstep(.012, .06, px);
-    if (close > .004) { vec2 q = p * 2.7 + rough * 1.5; float k = fbm(q), s = fbm(p * 11.); lump = vec2(k - fbm(q + vec2(.35, 0.)), k - fbm(q + vec2(0., .35))) * close; heath *= 1. + close * (1.7 * (k - .47) + 1.5 * (s - .47)); }
+    if (close > .004) { vec2 q = p * 2.7 + rough * 1.5; float k = fbm(q), s = fbm(p * 11.); lump = vec2(k - fbm(q + vec2(.35, 0.)), k - fbm(q + vec2(0., .35))) * close; heath *= 1. + close * (1.6 * (k - .47) + 2.1 * (s - .47)); }
     vec3 stone = mix(vec3(.125, .115, .105), vec3(.265, .24, .20), smoothstep(.3, .66, onto(vAt, w, 1. / 34.))) * (1. + 2.2 * rough + 1.6 * bits);
     vec2 crag = vec2(0.); float gully = 0.;
     vec2 in_ = (p - uMiddle.xy) * vec2(1., uMiddle.z); float ring = length(in_), pit = 1. - smoothstep(1085., 1150., ring);
@@ -169,6 +169,10 @@ export const groundFragment = /* glsl */`
       rubble = mix(rubble, vec3(.10, .115, .045), smoothstep(.5, .62, big) * .5 * (1. - smoothstep(2380., 2520., vAt.y)));
       stone = mix(stone, mix(rubble, lava, wall) * (1. + 1.2 * rough), pit); crag = vec2(mid - .47, big - .47) * pit * mix(.7, 2.6, wall); gully = pit * smoothstep(.60, .635, fbm(vec2(a / 6. + 3., vAt.y / 420.)) + (mid - .47) * .2 + .05 * smoothstep(2430., 2640., vAt.y)) * smoothstep(2290., 2400., vAt.y);
     }
+    #ifdef FINE
+    // Gravel underfoot at the top.
+    vec4 chip = crowns(p * 8.5 + rough * 2.); float under = 1. - smoothstep(.007, .026, px); stone *= mix(.86, .5 + .55 * (1. - smoothstep(.05, .55, chip.x)) + .5 * (chip.y - .5), under);
+    #endif
     float bare = smoothstep(.45, .62, steep * .95 + (patchy - .47) * .7 + (mat - .47) * .3 + smoothstep(LINE + 260., 2760., vAt.y) * .5 + pit * .34);
     // Low on the mountain only the steepest ground is bare.
     bare *= mix(.22, 1., max(smoothstep(LINE + 90., LINE + 380., vAt.y), smoothstep(.5, .6, steep)));
@@ -264,7 +268,7 @@ export const lowVertex = /* glsl */`
     // Plants keep to patches of their own kind.
     float patch_ = noise(aRoot.xz / 7.); r = fract(patch_ * 2.3 + r * .42);
     if (e < BROAD + 60.) kind = r < .66 ? 0. : r < .74 ? 1. : 2.;
-    else if (e < CONIFER + 40.) kind = r < .4 ? 0. : r < .84 ? 6. : r < .86 ? 1. : 2.;
+    else if (e < CONIFER + 40.) kind = r < .16 ? 0. : r < .9 ? 6. : r < .92 ? 1. : 2.;
     else if (e < LINE) kind = r < .16 ? 2. : r < .2 ? 1. : r < .62 ? 3. : 6.;
     else if (aRoot.y < 2550.) kind = r < .3 ? 3. : r < .6 ? 6. : r < .8 ? 4. : r < .86 ? 2. : r < .95 ? 7. : 5.;
     else kind = r < .08 ? 3. : r < .36 ? 6. : r < .7 ? 4. : r < .76 ? 2. : r < .92 ? 7. : 5.;
@@ -274,7 +278,7 @@ export const lowVertex = /* glsl */`
     tall *= smoothstep(1.2, 2.6, far) * (1. - smoothstep(60., 125., far));
     vec2 side = normalize(vec2(-away.z, away.x)); float x = position.x * tall * .85, y = position.y;
     // Mats spread wide and lie back on the slope; ferns, sedges and poppies stand.
-    float lies = step(2.5, kind) * (1. - step(4.5, kind)) + step(5.5, kind), lean = mix(.2, .72, lies), up = (y - .09) * tall * 1.18; x *= mix(kind > .5 && kind < 1.5 && e > CONIFER ? 1.75 : 1.1, 1.5, lies);
+    float lies = step(2.5, kind) * (1. - step(4.5, kind)) + step(5.5, kind), lean = kind < .5 ? .5 : mix(.2, .72, lies), up = (y - .09) * tall * 1.18; x *= kind < .5 ? 1.45 : mix(kind < 1.5 && e > CONIFER ? 1.75 : 1.1, 1.5, lies);
     vec3 at = aRoot + vec3(side.x * x, up * cos(lean) - .02, side.y * x); at.xz += normalize(away.xz) * up * sin(lean);
     if (aRoot.y < 2600.) at.y += clamp(lie(aRoot.xz, side), -.9, .9) * x * mix(.6, 1., lies);
     at.xz += side * sin(uTime * 2.6 + aRoot.x * .6 + aRoot.z * .4) * uWind * y * y * tall * .05;

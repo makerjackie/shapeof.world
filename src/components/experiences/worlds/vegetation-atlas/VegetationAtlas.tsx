@@ -118,13 +118,14 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
   }, [climb])
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       if (event.target instanceof Element && event.target.closest('input, select, textarea, [role="slider"], [role="dialog"], [role="menu"]')) return
-      if (latest.current.step === 'warm') return
+      if (latest.current.step === 'warm' || canvas.current?.closest('[inert], [data-panel-open="true"]')) return
       event.preventDefault(); climb(0, event.key === 'ArrowUp' ? 50 : -50)
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    // Ahead of the page, where the down arrow means the next world.
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
   }, [climb])
 
   const warm = (value: number) => { ride.current = null; setWarming(value); if (mountain.current) mountain.current.goal.warming = value }
