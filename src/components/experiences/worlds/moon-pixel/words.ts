@@ -28,11 +28,11 @@ export const bareWords = { title: '这才是真的', text: '路桩和路牌都�
 /** Beside each bead, with the Sun as a basketball. */
 export const spotWords: Record<string, { title: string; text: string }> = {
   sun: { title: '把太阳换成一只篮球', text: '放在纽约中央公园的草地上，整个太阳系跟着缩小。光也一样：草上那些小亮点就是光，每秒只爬 5 厘米。往外走，去找行星。' },
-  mercury: { title: '水星，10 米外', text: '一粒细沙，不到 1 毫米。光爬到这里，要 3 分钟。' },
-  venus: { title: '金星，19 米外', text: '一粒芝麻，2 毫米。水星和它之间，是 9 米空草地。' },
+  mercury: { title: '水星，10 米外', text: '一粒细沙，不到 1 毫米，搁在一枚 1 美分硬币上。光爬到这里，要 3 分钟。' },
+  venus: { title: '金星，19 米外', text: '一粒芝麻，2 毫米。水星和它之间，是 9 米空草地。回头看，篮球又小了一圈。' },
   earth: { title: '地球，26 米外', text: '也是一粒芝麻，所有人都住在上面。月球在 6.6 厘米外，人走得最远的一次，离地球 7 厘米。回头看，篮球正好和天上的太阳一样大。' },
-  mars: { title: '火星，39 米外', text: '1.2 毫米。人想去的下一站，离地球最近的时候，也还隔着 9 米。' },
-  jupiter: { title: '木星，134 米外', text: '最大的行星，也只是一颗玻璃弹珠。八颗行星放在一起，一只手就能抓住。' },
+  mars: { title: '火星，39 米外', text: '1.2 毫米。人想去的下一站，离地球最近的时候，也还隔着 9 米多。' },
+  jupiter: { title: '木星，134 米外', text: '最大的行星，也只是一颗玻璃弹珠，比硬币大一点。八颗行星放在一起，一只手就能抓住。' },
 }
 /** On the way up: over the pitch, the district, the harbour, the coast and then space. */
 export const riseWords = [

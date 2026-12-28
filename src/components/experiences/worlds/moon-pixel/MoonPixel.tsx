@@ -22,6 +22,7 @@ import { HOME_PLACE } from './earth'
 import { eyeAway, riseFor, SPOTS, targetsFor, type Spot } from './ground'
 import { AU, AU_KM, BODIES, FILLERS, gapFor, julian, LIGHT_KM, MOON, moonAt, PLANET_IDS, placeOf, rowLength, sayHeight, sayKm, sayTime, sayYears, shrunk, VOYAGER_AU, yearsByCar, type Filler, type PlanetId } from './model'
 import { STOP_IDS } from './route'
+import { sayMillimetres } from './stand'
 import { Theatre, type Live, type ModeId } from './theatre'
 import { bareWords, riseWords, spotWords, stopWords } from './words'
 import './styles/MoonPixel.css'
@@ -49,29 +50,33 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
   useShareableState({ state: ui.mode === 'ride' ? { ...(ui.started ? { at: here } : {}), ...(ui.bare ? { bare: true } : {}) } : ui.mode === 'gap' ? { mode: 'gap', filled: ui.filled.length, apart: Math.round(ui.apart / 100) * 100 } : { mode: 'ball', view: ui.view, ...(ui.view === 'pitch' ? { spot: ui.spot } : ui.view === 'rise' ? { rise: Math.round(ui.rise * 1000) / 1000 } : { lat: Math.round(ui.place.lat * 100) / 100, lon: Math.round(ui.place.lon * 100) / 100 }) } })
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
+  /** Seconds since the visitor came to an empty gap: Mercury and Venus go in by themselves, to show what happens. -1 once a hand has taken over. */
+  const demo = useRef(-1)
   const tick = useCallback((dt: number) => {
     const l = live.current, t = theatre.current, c = clock.current; if (!t) return
+    if (demo.current >= 0 && l.mode === 'gap') { demo.current += dt; const n = l.still ? 2 : demo.current > 2.6 ? 2 : demo.current > 1.4 ? 1 : 0; if (n > l.filled.length) change({ filled: FILLERS.slice(0, n) }); if (n === 2) demo.current = -1 }
     if (l.mode === 'gap' && l.month) { month.current += dt * 1.6; l.apart = Math.min(MOON.far, Math.max(MOON.near, moonAt(month.current))) }
     if (l.mode === 'ball' && l.view === 'rise' && l.month) { l.rise = Math.min(1, l.rise + dt / 26); if (l.rise === 1) l.month = false }
     c.told += dt; if (c.told < .1) return
     c.told = 0; const r = t.road.ride
     look(old => old.s === r.s && old.at === r.at && old.flying === !!r.flight ? old : { s: r.s, speed: r.speed, at: r.at, parked: r.parked, flying: !!r.flight })
     show(old => old.apart === l.apart && old.rise === l.rise && old.started === l.started && old.month === l.month ? old : { ...l })
-  }, [])
+  }, [change])
   const month = useRef(julian(Date.now())), names = useRef<Record<string, string>>({}); for (const id of SPOTS) names.current[id] = id === 'sun' ? tx('太阳') : tx(BODIES[id].name)
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, { disc, limb, sky, city: { a: cityA, b: cityB, c: cityC, d: cityD, e: cityE, shapes, region } }, live.current, english, names.current, marks.current) } catch { setBroken(true); return }
     t.onTick = tick; t.onChange = change; t.onStart = () => change({ started: true })
     t.road.ride.onLand = km => { if (km > 1e6) setLeap({ km, n: ++clock.current.leaps }) }
-    t.gap.onApart = apart => change({ apart, month: false })
-    t.gap.onPick = id => change({ filled: live.current.filled.filter(f => f !== id) })
+    t.gap.onApart = apart => { demo.current = -1; change({ apart, month: false }) }
+    t.gap.onPick = id => { demo.current = -1; change({ filled: live.current.filled.filter(f => f !== id) }) }
     if (first.current && live.current.mode === 'ride') t.road.ride.jump(first.current)
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change, english])
   useEffect(() => { if (!leap) return; const id = setTimeout(() => setLeap(null), 5200); return () => clearTimeout(id) }, [leap])
 
-  const enter = (mode: ModeId) => { if (mode === live.current.mode) { if (mode === 'ride' && live.current.started) home(); return } change({ mode, started: live.current.started || mode !== 'ride' ? live.current.started : false, month: false }) }
+  const fillTwo = () => { demo.current = live.current.filled.length ? -1 : 0 }
+  const enter = (mode: ModeId) => { if (mode === live.current.mode) { if (mode === 'ride' && live.current.started) home(); return } if (mode === 'gap') fillTwo(); change({ mode, started: live.current.started || mode !== 'ride' ? live.current.started : false, month: false }) }
   const home = () => { theatre.current?.road.ride.begin(); change({ mode: 'ride', started: false, bare: false }); setLeap(null) }
   const goTo = (id: string) => { const ride = theatre.current?.road.ride; if (!ride) return; const i = ride.route.findIndex(r => r.id === id); if (!live.current.started) change({ started: true }); ride.go(i) }
   const mark = (id: string, text: string) => <span key={id} className="mp-mark" data-id={id} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}>{text}</span>
@@ -99,7 +104,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
   )
 
   function ballMarks(): [string, string][] {
-    if (ui.view === 'pitch') return [['b-sun', tx('太阳')], ['b-moon', tx('月球')]]
+    if (ui.view === 'pitch') return [['b-sun', tx('太阳')], ['b-moon', tx('月球')], ...(ui.spot === 'sun' ? [] : [['b-planet', `${names.current[ui.spot]} · ${sayMillimetres(ui.spot)} ${tx('毫米')}`] as [string, string]])]
     if (ui.view === 'rise') return [['b-ball', tx('篮球')], ...(['jupiter', 'saturn', 'uranus', 'neptune'] as const).map(id => [`b-${id}`, `${tx(BODIES[id].name)} ${Math.round(shrunk(BODIES[id].au * AU_KM))} ${tx('米')}`] as [string, string]), ['b-voyager', `${tx('旅行者 1 号')} ${(shrunk(VOYAGER_AU * AU_KM) / 1000).toFixed(1)} ${tx('公里')}`]]
     const near = nearest(ui.place); return [['b-ball', `${tx('篮球')}${near.off < 260 ? ` · ${english ? near.city.en : near.city.zh}` : ''}`], ...targetsFor(ui.place).map((t, i) => [`b-next${i}`, english ? t.city.en : t.city.zh] as [string, string])]
   }
@@ -152,7 +157,7 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
     return (
       <>
         <WorldTitle className="mp-ride" title={tx(words.title)} text={tx(words.text)} more={<Facts items={[[tx('离太阳'), sayKm(s * LIGHT_KM, english)], [tx('光走到这里'), sayTime(s, english)], ...(seen.parked ? [] : [[tx('现在的速度'), going ? `${tx('光速')} × ${Math.round(times).toLocaleString('en-US')}` : tx('光速')] as Fact])]} />}>
-          {here === 'neptune' && !seen.flying && <Action primary icon={Timer} onClick={() => change({ mode: 'gap', filled: [] })}>{tx('1.3 秒有多长')}</Action>}
+          {here === 'neptune' && !seen.flying && <Action primary icon={Timer} onClick={() => { change({ mode: 'gap', filled: [] }); fillTwo() }}>{tx('1.3 秒有多长')}</Action>}
           {here === 'end' && !seen.flying ? <Action primary icon={Basketball} onClick={() => change({ mode: 'ball' })}>{tx('把太阳缩成篮球')}</Action>
             : <Action primary={here !== 'neptune'} icon={ArrowUp} onClick={() => theatre.current?.nudge(1)}>{tx('往前飞')}</Action>}
         </WorldTitle>
@@ -162,16 +167,16 @@ export function MoonPixel({ controls }: { controls: ExperienceControls }) {
     )
   }
   function gapView() {
-    const left = gapFor(ui.apart) - rowLength(ui.filled), full = ui.filled.length === 7, fits = left >= 0, waiting = FILLERS.filter(id => !ui.filled.includes(id))
-    const title = full ? (fits ? '七颗行星，全塞进去了' : '塞不下了') : ui.filled.length ? '还有地方' : '地球和月球之间，能塞下什么？'
-    const text = full ? (fits ? '光走这一段，只要 1.3 秒。拖动月球试试：它时近时远，走近的日子就塞不下。算下来，一年里约有 71% 的日子塞得下。' : '月球走近了。每个月它都会靠近一次，这几天，最后一颗行星就没地方放了。') : ui.filled.length ? '大小和距离都是真的。继续往里放。' : '大小和距离都是真的。那道光正在地球和月球之间来回跑，快慢也是真的：单程 1.3 秒。点下面的行星，放进去试试。'
+    const left = gapFor(ui.apart) - rowLength(ui.filled), full = ui.filled.length === 7, fits = left >= 0, two = ui.filled.join() === 'mercury,venus', waiting = FILLERS.filter(id => !ui.filled.includes(id))
+    const title = full ? (fits ? '七颗行星，全塞进去了' : '塞不下了') : ui.filled.length && !two && demo.current < 0 ? '还有地方' : '地球和月球之间，能塞下什么？'
+    const text = full ? (fits ? '光走这一段，只要 1.3 秒。拖动月球试试：它时近时远，走近的日子就塞不下。算下来，一年里约有 71% 的日子塞得下。' : '月球走近了。每个月它都会靠近一次，这几天，最后一颗行星就没地方放了。') : two ? '大小和距离都是真的。水星和金星放进去，还空着一大截。点下面的行星，接着往里放。' : ui.filled.length && demo.current < 0 ? '大小和距离都是真的。继续往里放。' : '大小和距离都是真的。那道光正在地球和月球之间来回跑，快慢也是真的：单程 1.3 秒。点下面的行星，放进去试试。'
     return (
       <>
         <WorldTitle title={tx(title)} text={tx(text)} more={<Facts items={[[tx('地球到月球'), sayKm(ui.apart, english)], [tx(fits ? '还剩' : '还差'), sayKm(Math.abs(left), english)]]} />} />
         {waiting.length > 0
           ? <div className="mp-tray wk-glass" role="group" aria-label={tx('把行星放进去')} data-experience-overlay="true">
-              {waiting.map(id => <button key={id} type="button" onClick={() => change({ filled: [...live.current.filled, id].sort((a, b) => FILLERS.indexOf(a) - FILLERS.indexOf(b)) })}><i data-id={id} />{tx(BODIES[id].name)}</button>)}
-              <button type="button" className="mp-all" onClick={() => change({ filled: [...FILLERS] })}>{tx('全放进去')}</button>
+              {waiting.map(id => <button key={id} type="button" onClick={() => { demo.current = -1; change({ filled: [...live.current.filled, id].sort((a, b) => FILLERS.indexOf(a) - FILLERS.indexOf(b)) }) }}><i data-id={id} />{tx(BODIES[id].name)}</button>)}
+              <button type="button" className="mp-all" onClick={() => { demo.current = -1; change({ filled: [...FILLERS] }) }}>{tx('全放进去')}</button>
             </div>
           : <Transport label={tx('月球离地球多远')} value={ui.apart} min={MOON.near} max={MOON.far} step={100} onChange={apart => change({ apart, month: false })} playing={ui.month} onPlay={() => change({ month: !live.current.month })} playLabel={tx(ui.month ? '暂停' : '播放')} start={tx('最近')} end={tx('最远')} readout={sayKm(ui.apart, english)} />}
         {ui.filled.length > 0 && <Tools><Tool icon={ArrowClockwise} label={tx('拿出来')} onClick={() => change({ filled: [], apart: MOON.mean, month: false })} /></Tools>}

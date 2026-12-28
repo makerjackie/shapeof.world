@@ -41,6 +41,8 @@
 
 .mp-stage[data-mode='ball'] + .mp-marks .mp-mark { translate: -50% -50%; }
 .mp-stage[data-mode='ball'] + .mp-marks .mp-mark[data-id^='b-']:not([data-id='b-sun'], [data-id='b-moon']) { font-size: 14px; font-weight: 550; }
+/* It stands over the letters of the coin, so it brings its own dark ground. */
+.mp-stage[data-mode='ball'] + .mp-marks .mp-mark[data-id='b-planet'] { padding: 3px 10px 4px; border-radius: 20px; background: #120a06c4; font-size: 13px; }
 .mp-stage[data-mode='ball'][data-view='globe'] + .mp-marks .mp-mark { translate: -8px -50%; padding-left: 24px; }
 .mp-stage[data-view='globe'] + .mp-marks .mp-mark::before { content: ''; position: absolute; left: 0; top: 50%; width: 16px; height: 16px; border-radius: 50%; translate: 0 -50%; background: radial-gradient(circle at 34% 30%, #ffd9a0, #ef7a22 60%, #a8420c); box-shadow: 0 0 0 1.5px #0b0503, 0 0 12px #ff8a2c; }
 .mp-stage[data-view='globe'] + .mp-marks .mp-mark[data-id^='b-next']::before { left: 3px; width: 10px; height: 10px; background: radial-gradient(circle at 34% 30%, #fff, #ff8f79 70%); box-shadow: 0 0 0 1.5px #160504, 0 0 9px #ff5a3c; }

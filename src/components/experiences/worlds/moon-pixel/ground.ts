@@ -4,7 +4,8 @@ import { AU_KM, BODIES, clamp, mix, PROXIMA_AWAY, shrunk, smooth, VOYAGER_AU } f
 import { CITIES, nearest, onCircle, type Place } from './cities'
 import { City, type CityFiles } from './city'
 import { EarthView, HOME_PLACE, placeAt, pointOn, R } from './earth'
-import { awayOf, BEAD, Pitch, radiusOf, SPOTS, type Spot } from './pitch'
+import { awayOf, Pitch, SPOTS, type Spot } from './pitch'
+import { BEAD, lensFor, poseFor, restOf } from './stand'
 import type { Frame } from './road'
 import { Soft, type Pictures, type Stage } from './stage'
 import type { Live } from './theatre'
@@ -37,6 +38,12 @@ export class Ground {
   private from = 0
   private to = 0
   private step = 1
+  /** From right up against the planet, 0, back to where it lies on its coin, 1. */
+  private back = 1
+  private rest = 0
+  /** Where the walk began, wherever the eye was at that moment. */
+  private left = { eye: new T.Vector3(), look: new T.Vector3() }
+  private at = { eye: new T.Vector3(), look: new T.Vector3() }
   private lift = 0
   private place: Place = { ...HOME_PLACE }
   private turn = { yaw: 0, pitch: 0 }
@@ -55,25 +62,28 @@ export class Ground {
   private pose(i: number, eye: T.Vector3, look: T.Vector3) {
     const id = SPOTS[i], tall = this.frame.tall
     if (id === 'sun') { eye.set(tall ? .10 : -.22, tall ? .27 : .20, tall ? 1.35 : .92); look.set(tall ? 0 : -.21, tall ? .16 : .20, -1); return }
-    const r = radiusOf(id), z = awayOf(id), d = r * (tall ? 14.5 : 9.6)
-    eye.set(-d * (tall ? .06 : .30), BEAD + d * (tall ? .13 : .10), z + d); look.set(-d * (tall ? .055 : .17), BEAD + d * (tall ? .055 : .075), z - d * .3)
+    const p = poseFor(id, awayOf(id), this.frame, 1 - (1 - this.back) ** 3 * (1 + 3 * this.back), this.turn)
+    eye.set(...p.eye); look.set(-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch)).add(eye)
   }
   update(live: Live, dt: number, time: number) {
     const { camera, far, frame } = this, spot = Math.max(0, SPOTS.indexOf(live.spot)), still = live.still
-    if (spot !== this.to) { this.from = this.walk; this.to = spot; this.step = still ? 1 : 0; this.turn.yaw = this.turn.pitch = 0 }
+    if (spot !== this.to) { this.from = this.walk; this.to = spot; this.step = still ? 1 : 0; this.back = still ? 1 : 0; this.rest = 0; this.turn.yaw = this.turn.pitch = 0; this.left.eye.copy(this.at.eye); this.left.look.copy(this.at.look) }
     if (this.step < 1) this.step = Math.min(1, this.step + dt / (1.5 + Math.min(1.6, Math.abs(this.to - this.from) * .5)))
     const k = this.step * this.step * (3 - 2 * this.step); this.walk = this.step >= 1 ? this.to : mix(this.from, this.to, k)
+    // Up against the planet for a moment, then back until the coin is in sight.
+    if (this.step >= 1 && this.to && (this.rest += dt) > .7) this.back = still ? 1 : Math.min(1, this.back + dt / 2.6)
     // Walking: stand up, step back a little, and crouch again.
     this.pose(this.to, a, b); v.copy(b)
-    if (this.step < 1) { const e = new T.Vector3(), l = new T.Vector3(); this.pose(Math.round(this.from), e, l); const hump = Math.sin(Math.PI * k), z = mix(e.z, a.z, k); a.set(mix(e.x, a.x, k) - hump * .5, mix(e.y, a.y, k) + hump * 1.15, z + hump * 1.1); v.set(mix(l.x, b.x, k), mix(l.y, b.y, k), mix(l.z, b.z, k) - hump * 1.6) }
+    if (this.step < 1) { const { eye: e, look: l } = this.left, hump = Math.sin(Math.PI * k), z = mix(e.z, a.z, k); a.set(mix(e.x, a.x, k) - hump * .5, mix(e.y, a.y, k) + hump * 1.15, z + hump * 1.1); v.set(mix(l.x, b.x, k), mix(l.y, b.y, k), mix(l.z, b.z, k) - hump * 1.6) }
+    this.at.eye.copy(a); this.at.look.copy(v)
     const wantLift = live.view === 'pitch' ? 0 : 1; this.lift = still ? wantLift : clamp(this.lift + Math.sign(wantLift - this.lift) * dt / 1.6)
     const up_ = smooth(0, 1, this.lift), away = live.view === 'globe' ? HIGH * (frame.tall ? 1.45 : 1) : eyeAway(live.rise), tilt = mix(.60, Math.PI / 2 - .0005, smooth(Math.log(900), Math.log(26000), Math.log(away)))
     // --- the camera near the ground
-    camera.fov = far.fov = mix(frame.tall ? 38 : 34, frame.tall ? 50 : 40, up_)
+    camera.fov = far.fov = mix(mix(frame.tall ? 38 : 34, lensFor(frame), clamp(this.walk)), frame.tall ? 50 : 40, up_)
     const yaw = this.turn.yaw + mix(.36, TURNED - Math.PI * 2, smooth(Math.log(700), Math.log(26000), Math.log(away)))
     this.heading = yaw; camera.up.set(0, 1, 0)
     if (up_ < 1) {
-      camera.position.copy(a); camera.lookAt(v); camera.rotateOnWorldAxis(up, -this.turn.yaw * (1 - up_)); camera.rotateX(-this.turn.pitch * (1 - up_))
+      camera.position.copy(a); camera.lookAt(v); if (!this.to) { camera.rotateOnWorldAxis(up, -this.turn.yaw * (1 - up_)); camera.rotateX(-this.turn.pitch * (1 - up_)) }
     }
     if (up_ > 0) {
       const lean = clamp(tilt - this.turn.pitch, .16, Math.PI / 2 - .0005); b.set(Math.sin(yaw) * Math.cos(lean), Math.sin(lean), Math.cos(yaw) * Math.cos(lean)).multiplyScalar(away)
@@ -82,7 +92,7 @@ export class Ground {
     }
     const end = (this.step < 1 && k < .5 ? Math.round(this.from) : this.to) > 0, fly = this.step < 1 ? Math.max(0, 1 - Math.sin(Math.PI * k) * 1.5) : 1
     this.macro = end; this.blur = (end ? .021 : .013) * fly * fly * Math.max(0, 1 - up_ * 3)
-    camera.near = up_ > 0 ? Math.max(.002, camera.position.y * .02) : .002; camera.far = Math.max(7000, away * 4)
+    camera.near = up_ > 0 ? Math.max(.002, camera.position.y * .02) : this.to && this.back < 1 ? .0012 : .002; camera.far = Math.max(7000, away * 4)
     this.focus.set(0, BEAD, this.to ? awayOf(SPOTS[this.to]) : .3)
     this.offset(camera, live); camera.updateMatrixWorld()
     const cu = this.city.uniforms, high = camera.position.y; cu.uRings.value = smooth(25, 130, high) * smooth(400000, 60000, high); cu.uClose.value = 1 - smooth(6, 90, high); cu.uDusk.value = 1
@@ -147,7 +157,7 @@ export class Ground {
     const { width, height } = this.frame, out: { id: string; x: number; y: number; show: boolean }[] = []
     const put = (id: string, at: T.Vector3, camera: T.Camera, show = true, dy = 0) => { v.copy(at).project(camera); out.push({ id, x: (v.x + 1) * width / 2, y: (1 - v.y) * height / 2 + dy, show: show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 }) }
     if (live.view === 'pitch' && this.step > .97) {
-      if (live.spot !== 'sun') { put('b-sun', a.set(0, .24, 0), this.camera, true, live.spot === 'mercury' ? -22 : -14); if (live.spot === 'earth') put('b-moon', this.pitch.moon.group.position, this.camera, true, 14) }
+      if (live.spot !== 'sun') { put('b-sun', a.set(0, .24, 0), this.camera, true, live.spot === 'mercury' ? -22 : -14); if (this.back > .85) { const id = live.spot, r = restOf(id); put('b-planet', a.set(r.x, r.y + r.r, awayOf(id)), this.camera, true, -21) } if (live.spot === 'earth' && this.back > .85) put('b-moon', this.pitch.moon.group.position, this.camera, true, 14) }
     }
     if (live.view === 'rise' && this.lift > .9) {
       const h = this.camera.position.y, ring = (id: string, r: number, low: number, top: number, t = -this.heading) => { put(id, a.set(Math.sin(t) * r, 0, -Math.cos(t) * r), this.camera, h > low && h < top && this.global < .5, r ? -11 : 0) }
