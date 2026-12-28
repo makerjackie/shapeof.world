@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | three.js r152（MIT，`vendor/three.min.js`） | 随包 | 不带入；使用仓库依赖 `three` r183 |
 | Caveat 字体（OFL，`fonts/caveat-600.woff2`） | 随包 | 不带入；和弦名用站点已有的 Cormorant Garamond / Manrope |
-| 图片、音频、字体 | 无 | 无。纹理（云杉面板、指板、玫瑰圈、光斑）和声音全部是程序生成 |
+| 图片、音频、字体 | 无 | 无。纹理（面板、侧板、指板、桌面的木纹，玫瑰圈）和声音全部是程序生成 |
 
 ## 曲目（均为公版）
 
@@ -29,7 +29,7 @@
 | 卡农 | 帕赫贝尔，17 世纪 | Mutopia Project 的三小提琴版 MIDI，逐音核对后移到 C 调 |
 | 绿袖子 | 英格兰民谣 | Mutopia Project 的两份 MIDI |
 | 献给爱丽丝 | 贝多芬，1810 | Mutopia Project 的一份 MIDI |
-| 送别 | 旋律出自奥德韦（J. P. Ordway）1868 年《Dreaming of Home and Mother》，李叔同填词（歌词本世界不显示） | 通行简谱（1 = G），逐小节对照 1907 年日本同曲填词版《旅愁》的公开 MIDI；日文因字数多拆开的音（第 2、6、9 小节等）合回一个音 |
+| 送别 | 旋律出自奥德韦（J. P. Ordway）1868 年《Dreaming of Home and Mother》，李叔同填词；教学那一步显示第一句歌词，作者 1942 年去世，在中国大陆已过保护期 | 通行简谱（1 = G），逐小节对照 1907 年日本同曲填词版《旅愁》的公开 MIDI；日文因字数多拆开的音（第 2、6、9 小节等）合回一个音 |
 
 Mutopia 每首曲子各自标注公版或 Creative Commons；这里没有复制任何一份文件，只核对了音高。
 
@@ -45,25 +45,36 @@ Mutopia 每首曲子各自标注公版或 Creative Commons；这里没有复制�
 | 弦缩短，音升高；弦本身几乎不出声，声音靠琴身 | UNSW Music Acoustics, *How does a guitar work?* |
 | 平均律下 d = s − s/2^(n/12)，常数 17.817，第 12 格在弦长一半处 | Liutaio Mottola, *Calculating Fret Positions* |
 | 半音的频率比是 2 的 12 次方根 | Wikipedia, *Equal temperament* |
+| 一样长的弦，越粗越松，抖得越慢 | 同上，UNSW *How does a guitar work?* |
 | 定弦 G4–C4–E4–A4（回旋定弦）；音乐会尺寸弦长约 38 cm、15–18 品 | Wikipedia, *Ukulele* |
 
-模型边界（也写在 catalog `fieldNotes`）：声音是物理建模合成，琴身共振是按录音调的工程模型，不是某把琴的实测响应；视觉上的弦振动放慢约 100–200 倍、幅度略夸大；沿弦来回的光点只示意两个波被端点反射，速度未按频率换算；琴格按理想公式摆放，未做真实乐器的校准补偿；手指是光点。
+模型边界（也写在 catalog `fieldNotes`）：声音是物理建模合成，琴身共振是按录音调的工程模型，不是某把琴的实测响应；画面里的弦按真实频率的 1/100 摆动，幅度放大，衰减没有放慢；弦在小屏幕上画得比实际粗，保证看得见；琴格按理想公式摆放，未做真实乐器的校准补偿；手指是一颗琥珀色的珠子。
+
+## 主线（2026-12-29 改）
+
+六步：拨弦、一根弦每秒 440 次、按住变短、第 12 格剩一半、四根弦六个音、《送别》第一句。数字和指法都在 `ukulele-lesson.ts`，`ukulele-lesson.test.ts` 锁住：
+
+- 频率 = 440 × 2^((开弦 MIDI − 69 + 格数) / 12)，剩下的弦长 = 2^(−格数/12)，两者乘积不变。
+- 第一句从歌曲数据里取前十四个音，由 G 调移到 C 调，每个音取格数最小的位置，得到四根空弦加 C 弦第 2 格、A 弦第 3 格，一共六处。
+- 合成出来的音用相位法量音高，误差小于 3 音分；峰值小于 1；末尾收到静音。
+- 浏览器只在按下、抬起、点击或按键时允许出声。每一种都会尝试打开声音；手机上手指按下时还不允许，这一声会等到抬手那一刻响。
+
+整首歌的自动演奏、导入 MIDI、四线谱、和弦图和霓虹外观都收进右下角的菜单。
 
 ## 从 three r152 移植时改变的行为（改渲染前先读）
 
 原型在 r152（旧的光照模式）上调好；仓库是 r183。已逐帧对照，同一时刻的平均颜色相差约 2%。
 
-- **灯光单位：** r152 的旧模式把所有灯的强度乘 π，并按 `(1 − d/distance)^decay` 衰减；r183 只有物理单位。这里所有灯 ×π，聚光灯和内腔点光源改用 `decay = 0` 加固定衰减系数（`KEY_FALLOFF`、`INNER_FALLOFF`）。
+- **灯光单位：** 2026-12-29 重写了画面，只剩一盏 `decay = 0` 的聚光灯和很弱的环境光，不再沿用原型的换算系数。
 - **环境光强度：** r163 起，材质没有自己的 `envMap` 时会忽略 `material.envMapIntensity`，改用 `scene.environmentIntensity`。这里给每个受光材质显式设置 `envMap`（`UkuleleScene.applyTheme` 里的 `litMaterials`），保住原先调好的反射强度。
-- **阴影：** `PCFSoftShadowMap` 在 r183 已弃用并会报警，改用 `PCFShadowMap`。乐器静止，阴影图只在开头和换外观时渲染几帧。
+- **阴影：** `PCFSoftShadowMap` 在 r183 已弃用并会报警，改用 `PCFShadowMap`。弦和手指动的时候每帧更新阴影图，静止时不更新。
 - **WebGL 上下文：** 控制器自己创建 `<canvas>`，卸载时释放上下文。React StrictMode 会在同一个元素上挂载两次 effect，复用已丢失上下文的 canvas 会让 three 在读取能力时崩溃。
 
 ## 调试与海报钩子
 
 `window.__uke`（世界挂载时存在，卸载时删除）：
 
-- `poster()`：海报帧，《送别》最后一段副歌的第 10 品旋律音与低音同时亮起，英雄机位，静音静止。`scripts/capture-world-posters.mjs` 里有对应的 `ukulele` 条目。
-- `freeze(songId, seconds, preset)` / `unfreeze()`：静止在歌曲的某一刻（镜头预设 0–4），用于复核帧。
+- `poster()`：整把琴、四根弦都在抖的一刻，静音静止；`unfreeze()` 放开。`scripts/capture-world-posters.mjs` 里有对应的 `ukulele` 条目。
 - `setLook('amber' | 'neon')`：切换外观（会记住）。
 
 竖屏海报是真实的 390×844 捕获，另存为 `scripts/poster-sources/ukulele-mobile.webp` 并登记在 `scripts/generate-mobile-posters.mjs` 的 `sourceOverrides` 里，以免批量重新派生时被横版母图的居中裁切覆盖。

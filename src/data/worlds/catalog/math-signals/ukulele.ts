@@ -13,8 +13,8 @@ export default {
   posterSource: 'WebGL · WebAudio 合成 · 本地构建',
   posterPosition: '50% 58%',
   question: '同样四根弦，为什么按在不同的格上，就弹出不同的音？',
-  hook: '从琴的正上方看一把尤克里里自己弹歌：手指按在哪一格，弦上亮着的那一段就剩多长。',
-  payoff: '弦越短，音越高。每按高一格，能振动的那段弦缩短到前一格的 0.944（约 5.6%），音高升一个半音；所以琴格越靠近琴身越密，第 12 格正好把弦分成两半，音高升一个八度。',
+  hook: '拨一根弦，再按住它往上走：弦当场变短，抖得更快，声音更高。按到第 12 格，正好剩一半。',
+  payoff: '弦越短，音越高。每按高一格，能振动的那段弦缩短到前一格的 0.944（约 5.6%），音高升一个半音；所以琴格越靠近琴身越密，第 12 格正好把弦分成两半，音高升一个八度。《送别》的第一句，只要四根空弦，再按两个地方。',
   topicLabel: '乐器与音高',
   translations: {
     en: {
@@ -23,8 +23,8 @@ export default {
       posterHook: 'One fret higher: 5.6% shorter string, one semitone up.',
       posterSource: 'WebGL · WebAudio synthesis · local build',
       question: 'Why does pressing a different fret make the same string play a different note?',
-      hook: 'Watch a ukulele play itself from directly above. Wherever a finger presses, the glowing part of the string is the part that can still vibrate.',
-      payoff: 'A shorter string sounds higher. Each fret leaves 0.944 of the vibrating length (5.6% shorter) and raises the note by a semitone, so frets crowd together toward the body, and the 12th fret splits the string in half: one octave up.',
+      hook: 'Pluck a string, then press it and move up: it gets shorter, swings faster and sounds higher. At fret 12 exactly half of it is left.',
+      payoff: 'A shorter string sounds higher. Each fret leaves 0.944 of the vibrating length (5.6% shorter) and raises the note by a semitone, so frets crowd together toward the body, and the 12th fret splits the string in half: one octave up. The first line of the Chinese song “Farewell” needs only the four open strings and two pressed places.',
       topicLabel: 'instruments and pitch',
     },
   },
@@ -47,8 +47,8 @@ export default {
       label: '吉他如何发声（新南威尔士大学音乐声学）',
       labelEn: 'How does a guitar work? (UNSW Music Acoustics)',
       url: 'https://newt.phys.unsw.edu.au/music/guitar/guitarintro.html',
-      note: '弦缩短音就升高；弦本身几乎不出声，由琴身把振动送进空气。',
-      noteEn: 'Shortening the string raises the pitch; the string alone makes hardly any sound and the body carries the vibration into the air.',
+      note: '弦缩短音就升高；同样长的弦，越粗越松，音越低；弦本身几乎不出声，由琴身把振动送进空气。',
+      noteEn: 'Shortening the string raises the pitch; at the same length a heavier or looser string sounds lower; the string alone makes hardly any sound and the body carries the vibration into the air.',
     },
     {
       label: '琴格位置的计算（Liutaio Mottola）',
@@ -85,13 +85,6 @@ export default {
       note: '《送别》旋律的出处。',
       noteEn: 'The source of the tune of Songbie (Farewell).',
     },
-    {
-      label: '茉莉花（Wikipedia）',
-      labelEn: 'Mo Li Hua (Wikipedia)',
-      url: 'https://en.wikipedia.org/wiki/Mo_Li_Hua',
-      note: '这首民歌的年代与最早的记谱。',
-      noteEn: 'The age of the folk song and its earliest notation.',
-    },
   ],
   fieldNotes: [
     {
@@ -115,14 +108,14 @@ export default {
     {
       label: '哪些是真的，哪些放慢或简化了',
       labelEn: 'What is real, and what is slowed or simplified',
-      body: '琴格位置、定弦和各格的音高按真实尺寸与平均律计算。声音是程序合成的：每个音由一组逐渐衰减的泛音叠成，再经过一组调过的琴身共振，不是录音，也不是某把琴的实测响应。弦的振动被放慢了约 100 到 200 倍才看得清（真实的 A 弦每秒振动 440 次，画面里每秒摆动 2 到 5 次），幅度也略有夸大；沿弦来回的光点示意拨弦产生的两个波被两端反射，它的速度只为看清而取。真实乐器会把琴桥略微后移来校准音准，这里的琴格按理想公式摆放。手指画成光点，不是手的模型。伴奏和指法由程序编排。',
-      bodyEn: 'Fret positions, the tuning and the pitch at every fret are computed from real dimensions and equal temperament. The sound is synthesised: each note is a stack of decaying overtones passed through a set of tuned body resonances. It is not a recording, nor the measured response of any particular instrument. The string’s motion is slowed by roughly 100 to 200 times so it can be seen (a real A string vibrates 440 times a second; here it swings 2 to 5 times a second), and its size is slightly exaggerated. The light travelling along the string stands for the two waves a pluck sends out and the end reflections; its speed was chosen to be readable. Real instruments shift the saddle slightly to correct intonation; the frets here follow the ideal formula. Fingers are drawn as points of light, not as a model of a hand. The accompaniment and fingering are arranged by a program.',
+      body: '琴格位置、定弦和各格的音高按真实尺寸与平均律计算。声音是程序合成的：每个音由一组逐渐衰减的泛音叠成，再经过一组调过的琴身共振，不是录音，也不是某把琴的实测响应。弦的振动放慢了 100 倍才看得清（真实的 A 弦每秒振动 440 次，画面里每秒 4.4 次），幅度放大到看得见；声音消失的快慢没有放慢。弦旁边的曲线画的是百分之一秒里的摆动，横向按真实频率计算。真实乐器会把琴桥略微后移来校准音准，这里的琴格按理想公式摆放。手指画成一颗琥珀色的珠子，不是手的模型。伴奏和指法由程序编排。',
+      bodyEn: 'Fret positions, the tuning and the pitch at every fret are computed from real dimensions and equal temperament. The sound is synthesised: each note is a stack of decaying overtones passed through a set of tuned body resonances. It is not a recording, nor the measured response of any particular instrument. The string’s motion is slowed 100 times so it can be seen (a real A string vibrates 440 times a second; here it swings 4.4 times a second), and its size is enlarged. How fast the note dies away is not slowed. The curve beside the string shows its swing during one hundredth of a second, drawn from the real frequency. Real instruments shift the saddle slightly to correct intonation; the frets here follow the ideal formula. A finger is drawn as an amber bead, not as a model of a hand. The accompaniment and fingering are arranged by a program.',
     },
     {
       label: '曲子与乐谱',
       labelEn: 'The songs and their scores',
-      body: '五首曲子都是公版：卡农（帕赫贝尔）、绿袖子（英格兰民谣）、献给爱丽丝（贝多芬）、茉莉花（中国民歌，据记载清乾隆年间已流传）、送别（奥德韦曲，李叔同填词）。旋律的音高和节奏对照公版乐谱与公开 MIDI 逐音核对，并移到尤克里里弹得出的音域；伴奏与指法由程序编排，所以这是一份自动编排的演奏，不是某位演奏者的录音。导入的 MIDI 只在你的浏览器里处理，不会上传。',
-      bodyEn: 'All five songs are in the public domain: Canon (Pachelbel), Greensleeves (English folk tune), Für Elise (Beethoven), Jasmine Flower (Chinese folk song, recorded as already in circulation in the Qianlong era) and Songbie (tune by Ordway, words by Li Shutong). Melody pitches and rhythms were checked note by note against public-domain scores and open MIDI files, then moved into a range a ukulele can play. The accompaniment and fingering are arranged by a program, so this is an automatic arrangement, not a recording of a player. A MIDI file you import is processed in your browser and never uploaded.',
+      body: '四首曲子都是公版：卡农（帕赫贝尔）、绿袖子（英格兰民谣）、献给爱丽丝（贝多芬）、送别（奥德韦曲，李叔同填词）。教第一句用的是 C 调，四根空弦正好都用得上；整首编排用的是 G 调。旋律的音高和节奏对照公版乐谱与公开 MIDI 逐音核对，并移到尤克里里弹得出的音域；伴奏与指法由程序编排，所以这是一份自动编排的演奏，不是某位演奏者的录音。导入的 MIDI 只在你的浏览器里处理，不会上传。',
+      bodyEn: 'All four songs are in the public domain: Canon (Pachelbel), Greensleeves (English folk tune), Für Elise (Beethoven) and Songbie, or Farewell (tune by Ordway, words by Li Shutong). The first line is taught in C, where all four open strings come in useful; the whole song is arranged in G. Melody pitches and rhythms were checked note by note against public-domain scores and open MIDI files, then moved into a range a ukulele can play. The accompaniment and fingering are arranged by a program, so this is an automatic arrangement, not a recording of a player. A MIDI file you import is processed in your browser and never uploaded.',
     },
   ],
   presentation: 'full-bleed',

@@ -1,66 +1,90 @@
-// The imperative half of the world: owns the scene, the audio player, the render loop and the HUD text.
-// The React component is only the view; it receives UI state through `onUi` and calls the methods below.
+// The imperative half of the world: the scene, the sound, the frame loop and what a touch on the strings means.
+// The React component is the view; it gets UI state through `onUi` and calls the methods below.
 //
-// States:  intro   -> a silent preview of one song loops behind the song list (no sound until the visitor asks)
-//          playing -> a song is sounding        paused -> the visitor paused it
-//          ended   -> the song finished; after a moment we return to `intro`
+// The lesson runs through six steps (see STEPS). The song player opens on top of the last one from the menu, and
+// going to any step closes it.
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
+
 import { arrange, type Arrangement, type Song } from './ukulele-arranger'
 import { UkulelePlayer } from './ukulele-audio'
+import { FRET_COUNT, SCALE_LENGTH, fretZ, stringX } from './ukulele-geometry'
+import { LESSON_STRING, LINE, OCTAVE, OPEN_PLACES, PLACES, fingerZ, fretAt, lineArrangement, openHz, stringHz } from './ukulele-lesson'
 import { MAX_MIDI_BYTES, parseMidi, songFromMidi } from './ukulele-midi'
-import { UkuleleScene } from './ukulele-scene'
+import { UkuleleScene, type Shot } from './ukulele-scene'
 import { SONGS } from './ukulele-songs'
 import { drawChordBox, drawTab, TAB_DESIGN_WIDTH, TAB_PROGRESS_BAND } from './ukulele-tab'
 import { THEMES, type ThemeId } from './ukulele-theme'
+import { drawTrace } from './ukulele-trace'
 
-export type Phase = 'intro' | 'playing' | 'paused' | 'ended'
+export const STEPS = ['open', 'one', 'press', 'half', 'four', 'song'] as const
+export type StepId = (typeof STEPS)[number]
 
 export type Toast = { text: string; bad: boolean }
 
 export type UiState = {
-  phase: Phase
-  songIndex: number
-  songs: Array<Song>
+  step: StepId
+  /** What the visitor (or the button on their behalf) has done, per step. */
+  done: Partial<Record<StepId, boolean>>
+  /** The finger on the lesson string, and the note heard last. */
+  fret: number
+  hz: number
+  /** Which of PLACES have been touched. */
+  tried: ReadonlyArray<number>
+  /** The first line: how many notes have sounded, whether the visitor is playing it, whether they finished it. */
+  notes: number
+  turn: boolean
+  finished: boolean
+  /** The song player, when it is open. */
+  song: number
+  playing: boolean
+  time: number
+  songs: ReadonlyArray<Song>
   /** Song length in seconds, parallel to `songs`. */
-  durations: Array<number>
+  durations: ReadonlyArray<number>
+  tab: boolean
   muted: boolean
   look: ThemeId
-  railOpen: boolean
   toast: Toast | null
   /** The browser could not start WebGL. */
   failure: 'webgl' | null
 }
 
-export type HudNodes = {
-  title: HTMLElement
-  section: HTMLElement
-  bar: HTMLElement
-  chord: HTMLElement
-  diagram: HTMLCanvasElement
+export const INITIAL_UI: UiState = {
+  step: 'open', done: {}, fret: 0, hz: 0, tried: [], notes: 0, turn: false, finished: false,
+  song: -1, playing: false, time: 0, songs: SONGS, durations: SONGS.map(() => 0),
+  tab: false, muted: false, look: 'amber', toast: null, failure: null,
+}
+
+/** The parts of the page that follow the picture from frame to frame. */
+export type Marks = {
+  root: HTMLElement
+  trace: HTMLCanvasElement | null
+  handle: HTMLElement | null
+  ruler: SVGSVGElement | null
+  left: HTMLElement | null
+  rest: HTMLElement | null
+  places: ReadonlyArray<HTMLElement | null>
+  tab: HTMLCanvasElement | null
+  diagram: HTMLCanvasElement | null
 }
 
 export type ControllerDeps = {
   canvas: HTMLCanvasElement
-  tab: HTMLCanvasElement
-  hud: HudNodes
-  /** The bottom controls and the song list; their height decides how far the picture is lifted. */
-  layout: { bottom: HTMLElement; rail: HTMLElement }
+  marks: () => Marks | null
   /** Always returns the current translator (it changes with the language). */
   tx: () => (text: string) => string
   onUi: (patch: Partial<UiState>) => void
   registerInteraction: () => void
   finish: () => void
-  reducedMotion: () => boolean
-  initialLook: ThemeId
+  look: ThemeId
 }
 
 const STORE_LOOK = 'oneworld:ukulele:look'
 const STORE_IMPORTS = 'oneworld:ukulele:imports'
-const END_PAUSE_MS = 3200
+const ALL = [0, 1, 2, 3]
+const A = LESSON_STRING
 
-/** The silent preview loops these bars of the first song. */
-const DEMO_SONG = 0
-const DEMO_FROM_BAR = 9
-const DEMO_BARS = 4
+const SHOTS: Record<StepId, Shot> = { open: 'whole', one: 'string', press: 'string', half: 'string', four: 'neck', song: 'neck' }
 
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 
@@ -92,80 +116,73 @@ function toBase64(bytes: Uint8Array): string {
 }
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
 
+type Grip =
+  | { kind: 'finger' }
+  | { kind: 'pull'; s: number; up: number; x0: number }
+  | { kind: 'strum'; x: number }
+
 export class UkuleleController {
   private d: ControllerDeps
   private scene: UkuleleScene
   private player = new UkulelePlayer()
   private songs: Array<Song> = SONGS.slice()
   private arrangements = new Map<string, Arrangement>()
-  private phase: Phase = 'intro'
-  private songIndex = -1
-  private arr: Arrangement | null = null
-  private demoArr: Arrangement
-  private demoFrom = 0
-  private demoLen = 1
-  private demoT0 = 0
-  private lastDemoT = 0
-  private look: ThemeId
-  private muted = false
-  private railOpen = true
+  private line = lineArrangement()
+  private ui: UiState
+
+  /** What the player is sounding, and the last event of it each string has shown. */
+  private score: Arrangement | null = null
+  private seen = [-1, -1, -1, -1]
+  private heard = { s: A, f: 0, at: -99, vel: 0 }
+  private grip: Grip | null = null
+  private timers = new Set<ReturnType<typeof setTimeout>>()
+  private toastTimer: ReturnType<typeof setTimeout> | null = null
+  private nextIdle = 0
+  private touched = false
+  private posed = false
+  private chord = ''
+
   private raf = 0
   private last = 0
-  private endTimer: ReturnType<typeof setTimeout> | null = null
-  private toastTimer: ReturnType<typeof setTimeout> | null = null
+  private now = 0
   private disposed = false
-  /** Test and poster hook: render one fixed moment of a song, silently (see `freeze`). */
-  private frozen: { arr: Arrangement; time: number; preset: number } | null = null
-  private lastSection = -1
-  /** True while `player.start` is still waiting for the audio context to wake (pause has nothing to pause yet). */
-  private starting = false
-  private hudCache = { title: '', section: '', bar: '', chord: '' }
   private frameEma = 1 / 60
   private nextAdapt = 0
   private pr: number
   private readonly prMax: number
   private width = 0
   private height = 0
-  private shift = 0
-  private shiftTarget = 0
-  private frames = 0
 
   constructor(deps: ControllerDeps) {
     this.d = deps
-    this.look = deps.initialLook
+    this.ui = { ...INITIAL_UI, look: deps.look }
+    const small = window.matchMedia('(pointer: coarse)').matches
     this.prMax = Math.min(window.devicePixelRatio || 1, 2)
     this.pr = this.prMax
-    this.scene = new UkuleleScene(deps.canvas, THEMES[this.look])
+    this.scene = new UkuleleScene(deps.canvas, THEMES[deps.look], { small })
     try {
-      this.songs.forEach((s) => this.arrangements.set(s.id, arrange(s, 7)))
-      this.demoArr = this.arrangements.get(this.songs[DEMO_SONG].id)!
-      const barT = this.demoArr.song.beatsPerBar * this.demoArr.spb
-      this.demoFrom = (DEMO_FROM_BAR - 1) * barT
-      this.demoLen = DEMO_BARS * barT
-
       this.loadImports()
-      this.scene.setArrangement(this.demoArr)
-      this.scene.snapCamera(1)
       this.player.onEnd = () => this.handleEnd()
-      this.publishSongs()
-      this.d.onUi({ phase: 'intro', songIndex: -1, muted: false, look: this.look, railOpen: true })
-
+      this.set({ look: deps.look, songs: this.songs.slice(), durations: this.songs.map((s) => this.arrangementFor(s).duration) })
       document.addEventListener('visibilitychange', this.onVisibility)
       this.last = performance.now()
-      this.demoT0 = this.last / 1000
+      this.now = this.last / 1000
     } catch (error) {
       this.scene.dispose() // never leave a WebGL context behind
       throw error
     }
+    // the open strings are worked out ahead, so the very first pluck sounds at once
+    ;[A, 0, 1, 2].forEach((s, i) => this.later(500 + i * 260, () => this.player.prepare(s, 0), true))
     this.raf = requestAnimationFrame(this.frame)
   }
 
-  // ---- lifecycle ------------------------------------------------------------------------------
+  // ---- lifecycle --------------------------------------------------------------------------------
   dispose() {
     this.disposed = true
     cancelAnimationFrame(this.raf)
     document.removeEventListener('visibilitychange', this.onVisibility)
-    if (this.endTimer) clearTimeout(this.endTimer)
+    this.cancel()
+    this.keep.forEach(clearTimeout)
     if (this.toastTimer) clearTimeout(this.toastTimer)
     this.player.dispose()
     this.scene.dispose()
@@ -176,14 +193,404 @@ export class UkuleleController {
     else this.player.resumeFromSystem()
   }
 
-  /** Called by the component's ResizeObserver, in CSS pixels. */
+  /** In CSS pixels. */
   resize(w: number, h: number) {
     if (w < 2 || h < 2) return
     this.width = w
     this.height = h
-    // a tall, narrow stage gets a wider view: 1.14x at phone proportions, none from about 3:4 up
-    this.scene.setFovScale(1 + 0.14 * clamp((0.75 - w / h) / 0.25, 0, 1))
     this.scene.resize(w, h, this.pr)
+  }
+
+  private set(patch: Partial<UiState>) {
+    this.ui = { ...this.ui, ...patch }
+    this.d.onUi(patch)
+  }
+
+  private keep = new Set<ReturnType<typeof setTimeout>>()
+  /** Something to do in a moment. Leaving the step forgets it, unless `always`. */
+  private later(ms: number, act: () => void, always = false) {
+    const set = always ? this.keep : this.timers
+    const id = setTimeout(() => {
+      set.delete(id)
+      if (!this.disposed) act()
+    }, ms)
+    set.add(id)
+  }
+  private cancel() {
+    this.timers.forEach(clearTimeout)
+    this.timers.clear()
+  }
+
+  // ---- the lesson -------------------------------------------------------------------------------
+  /** Go to a step from anywhere: stop what is playing, take the fingers off, frame the picture. */
+  setStep(step: StepId, opts: { fret?: number; quiet?: boolean } = {}) {
+    this.cancel()
+    this.stopScore()
+    this.grip = null
+    this.scene.setHold(null)
+    const same = SHOTS[step] === SHOTS[this.ui.step] && this.ui.song < 0
+    const fret = step === 'press' ? (opts.fret ?? 0) : step === 'half' ? (opts.fret ?? 0) : 0
+    ALL.forEach((s) => this.scene.setFret(s, 0))
+    this.scene.setFret(A, fret)
+    this.scene.setShot(SHOTS[step])
+    this.scene.setFocus(step === 'one' || step === 'press' || step === 'half' ? [A] : ALL)
+    this.set({ step, song: -1, playing: false, time: 0, fret, hz: stringHz(A, fret), notes: 0, turn: false, finished: false, tried: step === 'four' ? [] : this.ui.tried, done: { ...this.ui.done, [step]: false } })
+    this.heard = { s: A, f: fret, at: -99, vel: 0 }
+    const settle = same ? 260 : 900
+    if (step === 'one' && !opts.quiet) this.later(settle, () => this.strike(A, 0, 0.9))
+    if (step === 'press' && !opts.quiet) for (let f = 1; f <= OCTAVE; f++) this.later(900 + f * 130, () => this.player.prepare(A, f))
+    if (step === 'song' && !opts.quiet) this.later(settle, () => this.playLine())
+    this.nextIdle = this.now + (step === 'open' ? 0.4 : 4)
+  }
+
+  /** The button's way of doing the thing to try here. */
+  show() {
+    const { step } = this.ui
+    this.cancel()
+    if (step === 'press') {
+      ;[2, 4, 5, 7].forEach((f, i) => this.later(i * 620, () => this.press(f, 0.85)))
+      this.finishStep('press')
+    } else if (step === 'half') {
+      ;[3, 7, 10, 12].forEach((f, i) => this.later(i * 330, () => this.press(f, 0.8)))
+      this.later(3 * 330 + 60, () => this.compare())
+    } else if (step === 'four') {
+      const todo = PLACES.map((_, i) => i).filter((i) => !this.ui.tried.includes(i))
+      todo.forEach((i, k) => this.later(k * 520, () => this.touch(i)))
+      if (todo.length === 0) this.finishStep('four')
+    }
+  }
+
+  private finishStep(step: StepId) {
+    if (!this.ui.done[step]) this.set({ done: { ...this.ui.done, [step]: true } })
+  }
+
+  /** Sound a string and let it swing, both at once. */
+  private strike(s: number, f: number, vel: number, up?: number) {
+    this.player.strike(s, f, vel)
+    this.swing(s, f, vel, up)
+  }
+  private swing(s: number, f: number, vel: number, up?: number) {
+    this.scene.setFret(s, f)
+    this.scene.pluck(s, vel, this.now, up)
+    this.heard = { s, f, at: this.now, vel }
+    this.nextIdle = this.now + 5
+    if (this.ui.song < 0) this.set({ hz: stringHz(s, f) })
+  }
+
+  /** The lesson finger goes to fret `f` and the string sounds there. */
+  press(f: number, vel = 0.8) {
+    const fret = clamp(Math.round(f), 0, FRET_COUNT)
+    this.set({ fret })
+    this.strike(A, fret, vel)
+    if (this.ui.step === 'press' && fret > 0 && !this.ui.done.press) this.later(700, () => this.finishStep('press'))
+  }
+
+  /** At the halfway fret: this note, the open one, this note again. The ear hears why it is called the same. */
+  private compare() {
+    if (this.ui.done.half) return
+    this.finishStep('half')
+    this.later(950, () => this.press(0, 0.85))
+    this.later(1900, () => this.press(OCTAVE, 0.85))
+  }
+
+  /** One of the marked places on the first frets. */
+  touch(index: number) {
+    const place = PLACES[index]
+    if (!place) return
+    if (this.ui.step === 'song' && !this.ui.turn) {
+      this.cancel()
+      this.stopScore()
+      this.set({ turn: true, notes: 0, finished: false })
+    }
+    this.strike(place.s, place.f, 0.85)
+    this.flash(index)
+    if (this.ui.step === 'four' && !this.ui.tried.includes(index)) {
+      const tried = [...this.ui.tried, index]
+      this.set({ tried })
+      if (tried.length === PLACES.length) this.finishStep('four')
+    }
+    if (this.ui.step === 'song' && !this.ui.finished && LINE[this.ui.notes]?.place === index) {
+      const notes = this.ui.notes + 1
+      this.set({ notes, finished: notes === LINE.length })
+      if (notes === LINE.length) this.d.finish()
+    }
+  }
+
+  private flash(index: number) {
+    const dot = this.d.marks()?.places[index]
+    if (dot) {
+      dot.classList.remove('is-hit')
+      void dot.offsetWidth // restart the CSS animation
+      dot.classList.add('is-hit')
+    }
+  }
+
+  /** The first line of Songbie, on the places just learned. */
+  playLine() {
+    this.cancel()
+    this.set({ turn: false, finished: false, notes: 0 })
+    this.startScore(this.line)
+  }
+
+  // ---- playing from a score ---------------------------------------------------------------------
+  private startScore(arr: Arrangement, from = 0) {
+    this.stopScore()
+    this.scene.setFocus(ALL)
+    try {
+      this.player.load(arr)
+    } catch {
+      this.showToast(this.d.tx()('这个浏览器没能启动声音。'), true)
+      return
+    }
+    this.score = arr
+    this.seen = [-1, -1, -1, -1]
+    void this.player.start(from).catch(() => undefined)
+  }
+
+  private stopScore() {
+    if (!this.score) return
+    this.score = null
+    this.player.stop()
+    ALL.forEach((s) => this.scene.setFret(s, 0))
+  }
+
+  /** Show every note of the score as it is heard. */
+  private follow() {
+    const arr = this.score
+    if (!arr || this.player.state !== 'playing') return
+    const t = this.player.time
+    for (const s of ALL) {
+      const list = arr.perString[s]
+      let i = this.seen[s]
+      while (i + 1 < list.length && list[i + 1].t <= t) i++
+      // the finger arrives a moment before the note does
+      const next = list[i + 1]
+      if (next && next.t - t < 0.09) this.scene.setFret(s, next.f)
+      if (i === this.seen[s]) continue
+      this.seen[s] = i
+      const e = list[i]
+      if (t - e.t > 0.2) continue // after a jump
+      this.swing(s, e.f, e.vel)
+      if (arr === this.line) {
+        this.flash(LINE[e.id].place)
+        this.set({ notes: e.id + 1 })
+      }
+    }
+  }
+
+  private handleEnd() {
+    if (this.disposed) return
+    if (this.score === this.line) {
+      this.stopScore()
+      this.later(500, () => this.set({ turn: true, notes: 0 }))
+      return
+    }
+    this.set({ playing: false, time: this.score?.duration ?? 0 })
+    this.d.finish()
+  }
+
+  // ---- the song player ----------------------------------------------------------------------------
+  openSong(index: number) {
+    const song = this.songs[index]
+    if (!song || this.disposed) return
+    this.d.registerInteraction()
+    this.cancel()
+    const arr = this.arrangementFor(song)
+    this.scene.setShot('string')
+    this.chord = ''
+    this.startScore(arr)
+    this.set({ step: 'song', song: index, playing: true, time: 0, turn: false, notes: 0, finished: false })
+  }
+
+  async togglePlay() {
+    if (this.ui.song < 0 || !this.score) return
+    this.d.registerInteraction()
+    if (this.player.state === 'playing') {
+      await this.player.pause()
+      this.set({ playing: false })
+    } else if (this.player.state === 'paused') {
+      await this.player.resume()
+      this.set({ playing: true })
+    } else {
+      this.startScore(this.score)
+      this.set({ playing: true })
+    }
+  }
+
+  async seek(t: number) {
+    const arr = this.score
+    if (!arr || this.ui.song < 0) return
+    this.seen = [-1, -1, -1, -1]
+    this.set({ time: t })
+    if (this.player.state === 'ended') {
+      this.startScore(arr, t)
+      this.set({ playing: true })
+    } else await this.player.seek(clamp(t, 0, arr.duration))
+  }
+
+  /** The strip under the tablature also moves through the song. */
+  tabPointer(clientX: number, clientY: number, tab: HTMLCanvasElement) {
+    const r = tab.getBoundingClientRect()
+    const k = r.width / TAB_DESIGN_WIDTH
+    if (!this.score || clientY - r.top < r.height - TAB_PROGRESS_BAND * k) return
+    void this.seek(clamp((clientX - r.left - 14 * k) / (r.width - 28 * k), 0, 1) * this.score.duration).catch(() => undefined)
+  }
+
+  toggleTab() {
+    this.chord = ''
+    this.set({ tab: !this.ui.tab })
+  }
+
+  toggleMute() {
+    this.d.registerInteraction()
+    this.player.setVolume(this.ui.muted ? 0.9 : 0)
+    this.set({ muted: !this.ui.muted })
+  }
+
+  setLook(look: ThemeId) {
+    if (look === this.ui.look) return
+    writeStore(STORE_LOOK, look)
+    this.scene.applyTheme(THEMES[look])
+    this.chord = '' // redraw the chord box in the new colours
+    this.set({ look })
+  }
+
+  nextLook() {
+    this.d.registerInteraction()
+    this.setLook(this.ui.look === 'amber' ? 'neon' : 'amber')
+  }
+
+  // ---- touching the strings -------------------------------------------------------------------------
+  /** Any press or key: sound becomes possible from here on. */
+  unlock() {
+    this.touched = true
+    this.player.unlock()
+  }
+
+  private stringNear(x: number, z: number, within: number): number {
+    let best = -1
+    let gap = within
+    for (const s of ALL) {
+      const d = Math.abs(x - stringX(s, z))
+      if (d < gap) {
+        gap = d
+        best = s
+      }
+    }
+    return best
+  }
+
+  pointerDown(px: number, py: number) {
+    const p = this.scene.pick(px, py)
+    if (!p) return
+    const { step, song } = this.ui
+    if (song >= 0) {
+      void this.togglePlay().catch(() => undefined)
+      return
+    }
+    const alone = step === 'one' || step === 'press' || step === 'half'
+    const reach = 26 * this.scene.scale
+    const overBoard = p.z < fretZ(FRET_COUNT) + 0.002
+    if ((step === 'press' || step === 'half') && overBoard) {
+      this.cancel()
+      this.grip = { kind: 'finger' }
+      this.press(fretAt(p.z), 0.85)
+      return
+    }
+    if (p.z > 0.004 || p.z < -SCALE_LENGTH - 0.02) {
+      if (step === 'one') this.strike(A, 0, 0.9)
+      return
+    }
+    const s = alone ? A : this.stringNear(p.x, p.z, Math.max(reach, 0.0065))
+    if (s < 0) {
+      this.grip = { kind: 'strum', x: p.x }
+      return
+    }
+    const f = alone ? this.ui.fret : (step === 'four' || step === 'song') && overBoard ? fretAt(p.z) : 0
+    const zB = f > 0 ? fretZ(f) : -SCALE_LENGTH
+    // on the board a tap presses and plucks; over the body the string can be drawn aside and let go
+    if (!alone && overBoard) {
+      this.strike(s, f, 0.8)
+      return
+    }
+    if (alone && Math.abs(p.x - stringX(A, p.z)) > reach * 1.5) {
+      this.strike(A, f, 0.9)
+      return
+    }
+    this.scene.setFret(s, f)
+    this.grip = { kind: 'pull', s, up: clamp((p.z - zB) / -zB, 0.1, 0.9), x0: p.x }
+    this.scene.setHold({ s, up: this.grip.up, dx: 0.0006 })
+  }
+
+  pointerMove(px: number, py: number) {
+    const grip = this.grip
+    const p = grip && this.scene.pick(px, py)
+    if (!grip || !p) return
+    if (grip.kind === 'finger') {
+      const f = fretAt(p.z)
+      if (f !== this.ui.fret) this.press(f, 0.72)
+    } else if (grip.kind === 'pull') {
+      const dx = p.x - grip.x0
+      if (Math.abs(dx) > 0.0095) {
+        // pulled too far: it slips off the finger, and the finger goes on to the next string
+        this.letGo(1)
+        this.grip = { kind: 'strum', x: p.x }
+      } else this.scene.setHold({ s: grip.s, up: grip.up, dx })
+    } else {
+      for (const s of ALL) {
+        const at = stringX(s, clamp(p.z, -0.12, 0))
+        if ((grip.x - at) * (p.x - at) < 0) this.strike(s, 0, 0.8)
+      }
+      grip.x = p.x
+    }
+  }
+
+  pointerUp() {
+    const grip = this.grip
+    if (!grip) return
+    if (grip.kind === 'pull') this.letGo(0.85)
+    this.grip = null
+    if (grip.kind === 'finger') this.settle()
+  }
+
+  /** The finger has come to rest. */
+  settle() {
+    if (this.ui.step === 'half' && this.ui.fret === OCTAVE) this.compare()
+  }
+
+  private letGo(vel: number) {
+    if (this.grip?.kind !== 'pull') return
+    const { s, up } = this.grip
+    this.scene.setHold(null)
+    const alone = this.ui.step === 'press' || this.ui.step === 'half'
+    this.strike(s, alone ? this.ui.fret : 0, vel, up)
+  }
+
+  /** 1 to 4 pluck a string, up and down move the finger, M is the sound. Returns true when the key was used. */
+  handleKey(event: KeyboardEvent): boolean {
+    const digit = /^(?:Digit|Numpad)([1-4])$/.exec(event.code)
+    const { step, song, fret } = this.ui
+    if (digit && song < 0) {
+      const s = +digit[1] - 1
+      this.strike(s, s === A && (step === 'press' || step === 'half') ? fret : 0, 0.85)
+      return true
+    }
+    if ((event.code === 'ArrowUp' || event.code === 'ArrowDown') && (step === 'press' || step === 'half')) {
+      this.nudge(event.code === 'ArrowUp' ? 1 : -1)
+      return true
+    }
+    if (event.code === 'KeyM') {
+      this.toggleMute()
+      return true
+    }
+    return false
+  }
+
+  /** Move the finger by some frets from the keyboard. */
+  nudge(by: number) {
+    this.cancel()
+    this.press(this.ui.fret + by)
+    if (this.ui.step === 'half') this.later(500, () => this.settle())
   }
 
   // ---- songs ------------------------------------------------------------------------------------
@@ -197,10 +604,7 @@ export class UkuleleController {
   }
 
   private publishSongs() {
-    this.d.onUi({
-      songs: this.songs.slice(),
-      durations: this.songs.map((s) => this.arrangementFor(s).duration),
-    })
+    this.set({ songs: this.songs.slice(), durations: this.songs.map((s) => this.arrangementFor(s).duration) })
   }
 
   private loadImports() {
@@ -246,7 +650,6 @@ export class UkuleleController {
       this.addSong(song)
       const kept = this.persistImport(title, bytes)
       this.publishSongs()
-      this.openRail(true)
       this.showToast(kept ? `${tx('已导入')} ${title}` : `${tx('已导入')} ${title} · ${tx('文件较大，刷新后不会保留')}`, false)
     } catch (error) {
       this.showToast(tx(error instanceof Error ? error.message : '导入失败'), true)
@@ -270,8 +673,8 @@ export class UkuleleController {
     const i = this.songs.findIndex((s) => s.id === id && s.imported)
     if (i < 0) return
     const song = this.songs[i]
-    if (this.songIndex === i) this.backToIntro()
-    else if (this.songIndex > i) this.songIndex--
+    if (this.ui.song === i) this.setStep('song', { quiet: true })
+    else if (this.ui.song > i) this.set({ song: this.ui.song - 1 })
     this.songs.splice(i, 1)
     this.arrangements.delete(song.id)
     try {
@@ -281,244 +684,30 @@ export class UkuleleController {
       /* ignore */
     }
     this.publishSongs()
-    this.d.onUi({ songIndex: this.songIndex })
   }
 
-  // ---- transport --------------------------------------------------------------------------------
-  async playSong(index: number) {
-    const song = this.songs[index]
-    if (!song || this.disposed) return
-    this.d.registerInteraction()
-    if (this.endTimer) clearTimeout(this.endTimer)
-    const arr = this.arrangementFor(song)
-    try {
-      this.player.load(arr) // creates the audio context here, inside the visitor's gesture
-    } catch {
-      this.showToast(this.d.tx()('这个浏览器没能启动声音。'), true)
-      return
-    }
-    this.arr = arr
-    this.songIndex = index
-    this.phase = 'playing'
-    this.lastSection = -1
-    this.scene.setArrangement(arr)
-    this.d.onUi({ phase: 'playing', songIndex: index, railOpen: false })
-    this.railOpen = false
-    this.starting = true
-    try {
-      await this.player.start(0)
-    } catch {
-      if (this.disposed) return
-      this.showToast(this.d.tx()('这个浏览器没能启动声音。'), true)
-      this.backToIntro()
-    } finally {
-      this.starting = false
-    }
-  }
-
-  async togglePlay() {
-    this.d.registerInteraction()
-    if (this.phase === 'intro') {
-      await this.playSong(Math.max(0, this.songIndex))
-    } else if (this.phase === 'playing') {
-      if (this.starting) return
-      await this.player.pause()
-      if (this.phase === 'playing' && this.player.state === 'paused') {
-        this.phase = 'paused'
-        this.d.onUi({ phase: 'paused' })
-      }
-    } else if (this.phase === 'paused') {
-      await this.player.resume()
-      this.phase = 'playing'
-      this.d.onUi({ phase: 'playing' })
-    } else if (this.phase === 'ended') {
-      await this.restart()
-    }
-  }
-
-  async restart() {
-    this.d.registerInteraction()
-    if (this.phase === 'intro' || !this.arr) {
-      await this.playSong(Math.max(0, this.songIndex))
-      return
-    }
-    if (this.endTimer) clearTimeout(this.endTimer)
-    this.lastSection = -1
-    if (this.phase === 'ended') await this.playSong(this.songIndex)
-    else {
-      await this.player.seek(0)
-      if (this.phase === 'paused') await this.player.resume()
-      this.phase = 'playing'
-      this.d.onUi({ phase: 'playing' })
-    }
-  }
-
-  async seekFraction(fraction: number) {
-    if (!this.arr || this.phase === 'intro') return
-    this.d.registerInteraction()
-    this.leaveEnded()
-    await this.player.seek(clamp(fraction, 0, 1) * this.arr.duration)
-  }
-
-  async seekBy(seconds: number) {
-    if (!this.arr || this.phase === 'intro') return
-    this.d.registerInteraction()
-    this.leaveEnded()
-    await this.player.seek(clamp(this.player.time, 0, this.arr.duration) + seconds)
-  }
-
-  /** Seeking in a finished song plays it again: drop the pending "back to the list" and show it as playing. */
-  private leaveEnded() {
-    if (this.phase !== 'ended') return
-    if (this.endTimer) clearTimeout(this.endTimer)
-    this.phase = 'playing'
-    this.d.onUi({ phase: 'playing' })
-  }
-
-  /** Clicking the instrument: start the first song from the preview, or play / pause. */
-  canvasClick() {
-    this.safely(this.togglePlay())
-  }
-
-  /** Fire-and-forget an async action; a rejection (the audio context closing under us) is not worth reporting. */
-  private safely(action: Promise<unknown>) {
-    action.catch(() => undefined)
-  }
-
-  toggleMute() {
-    this.d.registerInteraction()
-    this.muted = !this.muted
-    this.player.setVolume(this.muted ? 0 : 0.9)
-    this.d.onUi({ muted: this.muted })
-  }
-
-  setLook(look: ThemeId) {
-    if (look === this.look) return
-    this.look = look
-    writeStore(STORE_LOOK, look)
-    this.scene.applyTheme(THEMES[look])
-    this.hudCache.chord = '' // redraw the chord box in the new colours
-    this.d.onUi({ look })
-  }
-
-  nextLook() {
-    this.d.registerInteraction()
-    this.setLook(this.look === 'amber' ? 'neon' : 'amber')
-  }
-
-  openRail(open: boolean) {
-    this.railOpen = open
-    this.d.onUi({ railOpen: open })
-  }
-
-  toggleRail() {
-    this.openRail(!this.railOpen)
-  }
-
-  private handleEnd() {
-    if (this.disposed) return
-    this.phase = 'ended'
-    this.d.onUi({ phase: 'ended' })
-    this.d.finish()
-    this.endTimer = setTimeout(() => {
-      if (this.phase === 'ended') this.backToIntro()
-    }, END_PAUSE_MS)
-  }
-
-  private backToIntro() {
-    if (this.disposed) return
-    this.player.stop()
-    this.phase = 'intro'
-    this.songIndex = -1
-    this.arr = null
-    this.lastSection = -1
-    this.scene.setArrangement(this.demoArr)
-    this.demoT0 = performance.now() / 1000
-    this.railOpen = true
-    this.d.onUi({ phase: 'intro', songIndex: -1, railOpen: true })
-  }
-
-  /**
-   * Hold one moment of a song on screen, silently and still, with a chosen camera preset. Used for
-   * deterministic review frames and the poster capture; `unfreeze()` returns to the normal flow.
-   */
-  freeze(songId: string, time: number, preset: number) {
-    const song = this.songs.find((s) => s.id === songId)
-    if (!song) return false
-    const arr = this.arrangementFor(song)
-    this.frozen = { arr, time, preset }
-    this.scene.setArrangement(arr)
-    this.scene.snapCamera(preset)
-    this.hudCache = { title: '', section: '', bar: '', chord: '' }
-    this.d.onUi({ railOpen: false })
-    this.railOpen = false
+  // ---- pictures for posters ------------------------------------------------------------------------
+  /** Hold one good moment still: the whole instrument with its strings swinging. `unpose()` lets it go on. */
+  pose() {
+    this.setStep('open')
+    this.scene.snapCamera()
+    ALL.forEach((s) => this.scene.pluck(s, 1, this.now - 0.12 - s * 0.05))
+    this.posed = true
     return true
   }
-
-  unfreeze() {
-    this.frozen = null
-    this.scene.setArrangement(this.phase === 'intro' || !this.arr ? this.demoArr : this.arr)
-    this.lastSection = -1
-  }
-
-  /**
-   * The poster frame: the last chorus of Songbie at a melody note on fret 10 with the bass lit under it,
-   * hero camera (headstock, neck and soundhole together, so it reads as a ukulele at a glance).
-   */
-  poster() {
-    return this.freeze('songbie', 39.5, 1)
-  }
-
-  /** Keyboard shortcuts. Returns true when the key was handled. */
-  handleKey(event: KeyboardEvent): boolean {
-    switch (event.code) {
-      case 'Space':
-        this.safely(this.togglePlay())
-        return true
-      case 'ArrowLeft':
-        this.safely(this.seekBy(-5))
-        return true
-      case 'ArrowRight':
-        this.safely(this.seekBy(5))
-        return true
-      case 'KeyR':
-        this.safely(this.restart())
-        return true
-      case 'KeyM':
-        this.toggleMute()
-        return true
-      case 'KeyT':
-        this.nextLook()
-        return true
-      default: {
-        const m = /^Digit([1-9])$/.exec(event.code)
-        if (m && this.songs[+m[1] - 1]) {
-          this.safely(this.playSong(+m[1] - 1))
-          return true
-        }
-        return false
-      }
-    }
-  }
-
-  /** The progress strip at the bottom of the tab canvas seeks; the rest of the tab is just picture. */
-  tabPointer(clientX: number, clientY: number): boolean {
-    const r = this.d.tab.getBoundingClientRect()
-    const k = r.width / TAB_DESIGN_WIDTH
-    if (clientY - r.top < r.height - TAB_PROGRESS_BAND * k) return false
-    this.safely(this.seekFraction((clientX - r.left - 14 * k) / (r.width - 28 * k)))
-    return true
+  unpose() {
+    this.posed = false
   }
 
   // ---- toast ------------------------------------------------------------------------------------
   private showToast(text: string, bad: boolean) {
     if (this.disposed) return
     if (this.toastTimer) clearTimeout(this.toastTimer)
-    this.d.onUi({ toast: { text, bad } })
-    this.toastTimer = setTimeout(() => this.d.onUi({ toast: null }), 3600)
+    this.set({ toast: { text, bad } })
+    this.toastTimer = setTimeout(() => this.set({ toast: null }), 3600)
   }
 
-  // ---- frame loop -------------------------------------------------------------------------------
+  // ---- frames -----------------------------------------------------------------------------------
   /** Render resolution adapts to the machine: step the ratio down when frames run long, back up when there is room. */
   private adapt(now: number, rawDt: number) {
     if (document.visibilityState !== 'visible' || !this.width) return
@@ -541,99 +730,103 @@ export class UkuleleController {
       this.step(nowMs)
     } catch (error) {
       console.error('[ukulele] render failed', error)
-      this.d.onUi({ failure: 'webgl' })
+      this.set({ failure: 'webgl' })
       return
     }
     this.raf = requestAnimationFrame(this.frame)
   }
 
   private step(nowMs: number) {
-    const rawDt = (nowMs - this.last) / 1000
+    const dt = (nowMs - this.last) / 1000
     this.last = nowMs
-    if (nowMs > 4000) this.adapt(nowMs, rawDt)
-    const reduced = this.d.reducedMotion()
+    if (nowMs > 4000) this.adapt(nowMs, dt)
+    if (!this.posed) this.now += clamp(dt, 0, 0.1)
+    const calm = worldPrefersReducedMotion()
 
-    let arr: Arrangement
-    let time: number
-    let playing: number
-    if (this.frozen) {
-      arr = this.frozen.arr
-      time = this.frozen.time
-      playing = 1
-    } else if (this.phase === 'intro' || !this.arr) {
-      arr = this.demoArr
-      if (reduced) {
-        // a still frame: strings at rest, nothing moving
-        time = -1
-        playing = 0
-      } else {
-        time = ((nowMs / 1000 - this.demoT0) % this.demoLen) + this.demoFrom
-        if (time < this.lastDemoT) this.scene.setArrangement(arr) // looped: forget which notes were already seen
-        this.lastDemoT = time
-        playing = 1
+    this.follow()
+    this.idle(calm)
+    this.scene.render(this.now, dt, calm)
+    this.place(calm)
+    if (this.ui.song >= 0 && this.player.state === 'playing') {
+      const t = Math.max(0, this.player.time)
+      if (Math.abs(t - this.ui.time) > 0.25) this.set({ time: t })
+    }
+  }
+
+  /** Nobody has touched it for a while: a string moves by itself, without a sound, to say that it can. */
+  private idle(calm: boolean) {
+    const { step, song } = this.ui
+    if (this.posed || calm || this.now < this.nextIdle || this.grip || this.score || song >= 0) return
+    if (step === 'open') {
+      ALL.forEach((s) => this.later(s * 170, () => { if (!this.touched && this.ui.step === 'open') this.scene.pluck(s, 0.75, this.now) }, true))
+      this.nextIdle = this.now + (this.touched ? 60 : 3.6)
+    } else if (step === 'one' || step === 'press' || step === 'half') {
+      this.scene.pluck(A, 0.6, this.now)
+      this.heard = { s: A, f: this.ui.fret, at: this.now, vel: 0.6 }
+      this.nextIdle = this.now + 5
+    }
+  }
+
+  /** Put the marks on the page where the instrument is on the screen. */
+  private place(calm: boolean) {
+    const m = this.d.marks()
+    if (!m) return
+    const { scene } = this
+    const { step, song, fret } = this.ui
+    const theme = THEMES[this.ui.look]
+    const at = (el: HTMLElement | SVGElement | null, [x, y]: readonly [number, number]) => {
+      if (el) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+    }
+
+    // the free space beside the neck, for the words and the trace
+    const edge = scene.upright ? scene.project(-0.021, 0.004, -0.3)[0] : scene.project(-0.0225, 0.004, -0.27)[1]
+    m.root.style.setProperty('--uke-beside', `${edge.toFixed(1)}px`)
+
+    at(m.handle, scene.fingerPoint(A))
+    PLACES.forEach((p, i) => {
+      const z = fingerZ(p.f)
+      at(m.places[i], scene.project(stringX(p.s, z), 0.0046, z))
+    })
+
+    if (m.ruler) {
+      const x = 0.0405
+      const a = scene.project(x, 0.002, -SCALE_LENGTH)
+      const b = scene.project(x, 0.002, fretZ(fret))
+      const c = scene.project(x, 0.002, 0)
+      const set = (name: string, p: readonly [number, number], q: readonly [number, number]) => {
+        const line = m.ruler!.querySelector(`[data-line="${name}"]`)
+        line?.setAttribute('x1', p[0].toFixed(1))
+        line?.setAttribute('y1', p[1].toFixed(1))
+        line?.setAttribute('x2', q[0].toFixed(1))
+        line?.setAttribute('y2', q[1].toFixed(1))
       }
-    } else {
-      arr = this.arr
-      time = this.player.time
-      playing = this.player.state === 'playing' ? 1 : 0
+      const tick = (name: string, p: readonly [number, number]) =>
+        set(name, scene.upright ? [p[0] - 5, p[1]] : [p[0], p[1] - 5], scene.upright ? [p[0] + 5, p[1]] : [p[0], p[1] + 5])
+      set('off', a, b)
+      set('on', b, c)
+      tick('a', a)
+      tick('b', b)
+      tick('c', c)
+      at(m.left, [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2])
+      at(m.rest, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
     }
-    this.updateHud(arr, time)
-    this.updateViewShift(rawDt, reduced)
-    this.scene.render({ time, beat: Math.max(0, time) / arr.spb, clock: nowMs / 1000, playing, reducedMotion: reduced }, rawDt)
-    drawTab(this.d.tab, arr, time, THEMES[this.look])
-  }
 
-  /** Lift the picture by about a fifth of the space the bottom controls take (and the song list, when it docks there). */
-  private updateViewShift(dt: number, reduced: boolean) {
-    if (!this.height) return
-    if (this.frames++ % 12 === 0) {
-      const { bottom, rail } = this.d.layout
-      const docked = this.width < 900 && this.railOpen // on wide screens the list sits at the side
-      const covered = bottom.offsetHeight + (docked ? rail.offsetHeight : 0)
-      this.shiftTarget = clamp((0.22 * covered) / this.height, 0, 0.08)
+    if (m.trace) {
+      const { s, f, at: t0, vel } = this.heard
+      drawTrace(m.trace, {
+        hz: stringHz(s, f),
+        compare: step === 'press' || step === 'half' ? openHz(s) : 0,
+        age: this.now - t0, vel, calm, accent: theme.hud.accent, ink: theme.hud.ink,
+      })
     }
-    const k = reduced ? 1 : 1 - Math.exp(-clamp(dt, 0, 0.1) * 4)
-    this.shift += (this.shiftTarget - this.shift) * k
-    this.scene.setViewShift(this.shift)
-  }
-
-  private updateHud(arr: Arrangement, time: number) {
-    const tx = this.d.tx()
-    const song = arr.song
-    const beat = Math.max(0, time) / arr.spb
-    const bar = Math.min(song.bars, Math.floor(beat / song.beatsPerBar) + 1)
-    const chord = arr.chordAt(beat)
-    const si = arr.sectionIndexAt(bar)
-    const { hud } = this.d
-    const c = this.hudCache
-
-    const title = tx(song.title)
-    if (title !== c.title) {
-      c.title = title
-      hud.title.textContent = title
-    }
-    const section = tx(song.sections[si]?.name ?? '')
-    if (section !== c.section) {
-      c.section = section
-      hud.section.textContent = section
-    }
-    const barText = `${tx('小节')} ${String(bar).padStart(2, '0')} / ${song.bars}`
-    if (barText !== c.bar) {
-      c.bar = barText
-      hud.bar.textContent = barText
-    }
-    if (chord !== c.chord) {
-      c.chord = chord
-      hud.chord.textContent = chord
-      hud.chord.classList.remove('is-pop')
-      void hud.chord.offsetWidth // restart the CSS animation
-      hud.chord.classList.add('is-pop')
-      drawChordBox(hud.diagram, chord, THEMES[this.look])
-    }
-    if (si !== this.lastSection) {
-      this.lastSection = si
-      // each section gets its own camera; the silent preview stays on the hero shot
-      if (!this.frozen) this.scene.setPreset(this.phase === 'intro' ? 1 : si)
+    if (song >= 0 && this.ui.tab && this.score) {
+      const t = this.player.time
+      if (m.tab) drawTab(m.tab, this.score, t, theme)
+      const chord = this.score.chordAt(Math.max(0, t) / this.score.spb)
+      if (m.diagram && chord !== this.chord) {
+        this.chord = chord
+        drawChordBox(m.diagram, chord, theme)
+      }
     }
   }
 }
