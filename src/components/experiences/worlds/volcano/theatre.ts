@@ -120,7 +120,7 @@ export class Theatre {
     this.raf = requestAnimationFrame(loop); void this.enter(live.view)
   }
   private get level() { return this.levels[this.shown ?? this.live.view] }
-  get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
+  get narrow() { return (this.wide <= 720 && this.tall > 510) || this.wide / this.tall < 0.9 }
   private get flat() { return this.tall < 480 }
   private get aspect() { return this.wide / this.tall }
   private inPipe(view: View | null) { return view === 'lid' || view === 'dive' }
