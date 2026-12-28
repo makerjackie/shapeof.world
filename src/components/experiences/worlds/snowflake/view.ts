@@ -13,6 +13,8 @@ const TALL: Record<ModeId | 'open' | 'picked', Shot> = {
 }
 export function shots(mode: ModeId, narrow: boolean, aspect: number, opening: boolean, bare: boolean, picked: boolean, short: boolean): Shot {
   const key = mode === 'watch' && opening ? 'open' : mode === 'fall' && picked ? 'picked' : mode, s = (narrow ? TALL : WIDE)[key]
+  // On a small phone the weather map takes the lower half: the crystal stands beside the words instead of behind the map.
+  if (narrow && short && !bare && mode === 'grow') return { ...s, x: 0.42, y: 0.2, size: 0.4 }
   if (narrow) return { ...s, size: bare ? 0.88 : s.size / 1.16, y: bare ? 0 : s.y }
   // A phone on its side: the tabs are close to the crystal.
   if (short && !bare && mode === 'arms') return { ...s, x: 0.34, y: -0.02, size: 0.52 }

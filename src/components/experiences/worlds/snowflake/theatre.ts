@@ -132,7 +132,7 @@ export class Theatre {
     if (this.picked && l.picked < 0 && this.shown !== this.picked.flake) { this.picked.flake.dispose(); this.picked = null }
     const f = this.shown; if (f) f.age = f === this.picked?.flake ? LIFE : Math.min(l.age, f.ready)
 
-    const to = shots(l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, l.picked >= 0, this.tall < 480), k = quick || !this.aim ? 1 : 1 - Math.exp(-delta * 2.6), a = this.aim ??= { ...to }
+    const to = shots(l.mode, this.narrow, this.wide / this.tall, this.opening, this.bare, l.picked >= 0, this.tall < (this.narrow ? 720 : 480)), k = quick || !this.aim ? 1 : 1 - Math.exp(-delta * 2.6), a = this.aim ??= { ...to }
     for (const key of ['x', 'y', 'size', 'yaw', 'pitch', 'sway'] as const) a[key] = mix(a[key], to[key], k)
     this.rested = this.holding ? 0 : this.rested + delta
     if (this.rested > 1.1) { const back = l.still ? 0 : Math.exp(-delta * 1.5 * ease(1.1, 2, this.rested)); l.hand.yaw *= back; l.hand.pitch *= back }
