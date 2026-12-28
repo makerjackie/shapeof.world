@@ -116,6 +116,13 @@ export const LINE_OHMS = 2 * LINE.km * LINE.ohmsPerKm / LINE.bundle
 export const lineLoss = (volts: number, watts: number = LINE.watts, ohms: number = LINE_OHMS) => Math.min(1, watts * ohms / volts ** 2)
 /** Below this voltage the line cannot carry the power at all. */
 export const leastVolts = (watts: number = LINE.watts, ohms: number = LINE_OHMS) => Math.sqrt(watts * ohms)
+/**
+ * The slider of the line starts at the lowest voltage that can carry this power and ends at 1.6 million volts, in equal
+ * ratios. Below the start nothing arrives whatever one does, so every push of it changes what reaches the town.
+ */
+export const SLIDER = { low: leastVolts(), high: 1.6e6 } as const
+export const voltsAt = (slide: number) => SLIDER.low * (SLIDER.high / SLIDER.low) ** Math.min(1, Math.max(0, slide))
+export const sliderAt = (volts: number) => Math.min(1, Math.max(0, Math.log(volts / SLIDER.low) / Math.log(SLIDER.high / SLIDER.low)))
 /** Years an electron needs from the dam to Shanghai, always walking forward at full load. */
 export function walkYears() {
   const speed = drift(LINE.amperes, LINE.bundle * LINE.aluminium, ELECTRONS.aluminium)

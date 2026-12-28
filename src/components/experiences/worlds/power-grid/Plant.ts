@@ -13,7 +13,7 @@ type Head = { mats: string[]; parts: Record<string, Part> }
 const LOOKS: Record<string, readonly [number, number, number, number, number]> = {
   silicon: [.035, .037, .042, .42, .6], wedge: [.34, .22, .09, .5, 0], copper: [.86, .37, .17, .3, 1], cap: [.23, .035, .02, .35, 0], yellow: [.80, .40, .02, .38, 0], frame: [.10, .17, .20, .45, 0],
   steel: [.30, .31, .33, .35, .9], dark: [.05, .052, .058, .45, .7], mark: [.6, .6, .6, .4, 0], concrete: [.40, .385, .36, .85, 0], cut: [.52, .47, .40, .9, 0], floor: [.20, .245, .235, .3, 0], wall: [.50, .47, .42, .8, 0],
-  roof: [.10, .11, .125, .8, 0], grate: [.09, .095, .10, .6, .5], cover: [.50, .13, .03, .45, 0], cabinet: [.42, .45, .46, .5, 0], pipe: [.12, .22, .28, .4, 0], cloth: [.045, .10, .24, .85, 0], skin: [.55, .32, .20, .6, 0],
+  roof: [.10, .11, .125, .8, 0], grate: [.09, .095, .10, .6, .5], cover: [.50, .13, .03, .45, 0], cabinet: [.42, .45, .46, .5, 0], pipe: [.12, .22, .28, .4, 0], cloth: [.050, .078, .135, .95, 0], skin: [.55, .32, .20, .6, 0],
   helmet: [.75, .10, .02, .3, 0], boot: [.03, .025, .02, .7, 0], glass: [0, 0, 0, .1, 0], lamp: [0, 0, 0, .5, 0],
 }
 const WZ = -15.2, WIDE = 2048
@@ -55,6 +55,8 @@ void main() {
   else if (vMat == M_floor) { float tile = max(line(vAt.x / 2.4, .004), line(vAt.y / 2.4, .004)); base *= (1. - .4 * tile) * (.92 + .16 * cloud(vAt.xy * .7)); rough = .16 + .12 * cloud(vAt.xy * 2.); shine = 1.6; float ring = abs(length(vAt.xy) - 13.3); base = mix(base, vec3(.75, .42, .03), smoothstep(.09, .07, ring) * .9); }
   else if (vMat == M_cut) { vec2 q = vAt.xz; float near = clamp(16. / d, 0., 1.), stone = noise(q * 11.) * .5 + noise(q * 27.) * .5; base *= .80 + .26 * cloud(q * vec2(.22, .5)) + .13 * near * near * (smoothstep(.45, .75, stone) - .5); base *= 1. - .25 * line(vAt.z / 3., .006); light *= 1. - smoothstep(20., 43., abs(vAt.x)) * .85; light *= 1. - smoothstep(-15., -25., vAt.z) * .8; }
   else if (vMat == M_concrete || vMat == M_wall) { vec2 q = vec2(abs(n.y) > .7 ? vAt.x : atan(vAt.y, vAt.x) * 12., vAt.z); base *= .84 + .3 * cloud(q * vec2(1.1, .35)); base *= 1. - .22 * max(line(q.x / 2.7, .006), line(q.y / 2.1, .006)); }
+  else if (vMat == M_cloth) { vec2 q = vec2(vLocal.x + vLocal.y, vLocal.z); base *= .62 + .75 * cloud(q * vec2(7., 4.)); shine = .3; }
+  else if (vMat == M_skin) shine = .5;
   else if (vMat == M_grate) { base *= .7 + .6 * line(vAt.x * 14., .2); }
   else if (vMat == M_glass) { float h = clamp((vAt.z - 17.5) / 11., 0., 1.); glow = mix(vec3(1.55, .62, .28), vec3(.26, .34, .66), smoothstep(0., .85, h)) * (1.1 + .25 * noise(vAt.xz * .5)); }
   else if (vMat == M_lamp) glow = vec3(7., 4.6, 2.6);
