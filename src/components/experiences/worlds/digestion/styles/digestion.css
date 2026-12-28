@@ -94,7 +94,6 @@
   .digestion-failed p { top: 32%; right: 12cqw; }
 }
 @container (max-height: 690px) and (orientation: portrait) {
-  .digestion-pin:nth-child(2) .wk-pin span { top: 44px; bottom: auto; }
   .digestion-failed[data-still="true"] p { bottom: calc(var(--wk-rail) + 154px); }
 }
 
@@ -263,4 +262,8 @@
   .wk:has(.digestion-scene) .wk-transport { width: 49cqw; left: min(73%, 75.5% - var(--digestion-inset) - 6px); }
   .wk:has(.digestion-scene) .wk-transport > div { gap: 7px; padding-inline: 6px 12px; }
   .wk:has(.digestion-scene) .wk-transport output { min-width: 34px; }
+}
+/* Under the pin here, so the label clears the food tabs. */
+@container (max-height: 690px) and (orientation: portrait) {
+  .wk .digestion-pin:nth-child(2) .wk-pin span { bottom: auto; top: 34px; }
 }
