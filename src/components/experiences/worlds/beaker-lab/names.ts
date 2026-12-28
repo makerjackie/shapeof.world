@@ -7,7 +7,7 @@ export const formulas: Record<Reagent, string> = {
 /** What is written on the bottles. Household names where the substance has one. */
 export const labels: Record<Reagent, { zh: string; en: string }> = {
   calcium: { zh: '氯化钙', en: 'Calcium chloride' },
-  carbonate: { zh: '碳酸钠', en: 'Washing soda' },
+  carbonate: { zh: '碳酸钠', en: 'Sodium carbonate' },
   bicarbonate: { zh: '小苏打', en: 'Baking soda' },
   acid: { zh: '醋酸', en: 'Acetic acid' },
   base: { zh: '氢氧化钠', en: 'Sodium hydroxide' },

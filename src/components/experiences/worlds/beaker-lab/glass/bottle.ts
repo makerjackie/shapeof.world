@@ -87,7 +87,7 @@ function label(p: Pen, b: BottleFrame, s: number, locale: LabFrame['locale']) {
   p.fillStyle = '#1c2f45'
   p.textAlign = 'center'
   p.textBaseline = 'middle'
-  const room = 2 * w - 26
+  const room = 2 * w - (s > .36 ? 44 : 26) // clear of the inner line
   const write = (text: string, y: number, size: number, weight: number, family: string) => {
     p.font = weight + ' ' + size + 'px ' + family
     p.fillText(text, 0, y)
