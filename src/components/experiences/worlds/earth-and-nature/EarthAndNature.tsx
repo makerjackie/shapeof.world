@@ -200,6 +200,7 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
     }
     sceneRef.current = scene
     const valley = openValley(frame => {
+      opened.current = true
       frameRef.current = frame
       scene.receive(frame)
     })
@@ -211,7 +212,6 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
       at: [cell('x'), cell('y')],
       rain: readNumber(incoming, 'rain', 1, { min: RAIN_MIN, max: RAIN_MAX }),
     })
-    opened.current = true
 
     let still = worldPrefersReducedMotion()
     const stopObserving = observeWorldReducedMotion(() => { still = worldPrefersReducedMotion() })
@@ -226,6 +226,7 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
     let sent = ''
     let ring = 0
     let clock = 0
+    let titleBottom = 0
     const tick = (now: number) => {
       request = requestAnimationFrame(tick)
       const seconds = Math.max(0, Math.min(0.25, (now - last) / 1000))
@@ -276,13 +277,14 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
       const running = drive.speed > 0 && years < drive.until
       const rising = state.step === 'open' && (!frame || years < 2_100_000)
       const upright = width / height < 0.8
+      const short = height <= 510 && !upright
       const aim = SHOTS[state.step]
-      const grown = state.step === 'open' ? 1 : Math.min(1, (frame?.summit ?? 0) / 3400)
+      // 松手以后镜头不抬高，留在低处看它变矮。
+      const grown = state.step === 'open' || (state.step === 'rest' && state.catchUp === 0) ? 1 : Math.min(1, (frame?.summit ?? 0) / 3400)
       // 雨少的时候山会高出很多，镜头退一点。
       const tall = 1 + Math.max(0, (frame?.summit ?? 0) - 4300) / 6500
       const mix = (plain: number, peak: number) => plain + (peak - plain) * grown * grown * (3 - 2 * grown)
       const wander = state.step === 'open' && !still ? Math.sin(clock * 0.07) * 5 : 0
-      const inset = titleRef.current?.getBoundingClientRect()
       const showRing = state.step !== 'open' && !state.done && state.step !== 'rest' && state.step !== 'rain'
       const wantRing = holding ? 1 : showRing && state.catchUp === 0 ? 0.75 : 0
       ring += (wantRing - ring) * Math.min(1, seconds * 6)
@@ -292,14 +294,16 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
           ...aim,
           y: mix(OVER_PLAIN.y, aim.y) * tall,
           turn: aim.turn + state.spin + wander,
-          far: mix(OVER_PLAIN.far, aim.far) * tall * state.zoom * (upright ? 1.22 : width / height < 1.45 ? 1.1 : 1),
+          far: mix(OVER_PLAIN.far, aim.far) * tall * state.zoom * (upright ? 1.22 : width / height < 1.45 || short ? 1.1 : 1),
           down: mix(OVER_PLAIN.down, aim.down) + (upright ? 3 : 0),
         },
         inset: {
-          top: upright && inset ? Math.max(60, inset.bottom - root.getBoundingClientRect().top) : 40,
-          bottom: state.step === 'rain' || state.step === 'free' ? 150 : 90,
-          left: upright ? 0 : width * (state.step === 'open' ? 0.2 : 0.14),
+          top: upright ? Math.max(60, titleBottom) : short && state.step === 'free' ? 96 : 40,
+          bottom: short ? 96 : state.step === 'rain' || state.step === 'free' ? 150 : 90,
+          left: upright ? 0 : width * (state.step === 'open' ? 0.2 : 0.14) * (short ? 2.1 : 1),
         },
+        peak: frame && state.step !== 'open' && frame.summit > 260 ? frame.peak : null,
+        headroom: upright ? titleBottom + 74 : short ? 112 : 128,
         storm: rising ? 0.8 : running ? (state.step === 'rain' || state.step === 'free' ? 0.45 + Math.min(1, state.rain / 2.2) * 0.55 : state.step === 'rest' ? 0.6 : 0.8) : 0,
         rain: state.rain,
         hand: touching && state.hand === 'rock' ? touching : state.at,
@@ -329,9 +333,11 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
           hint.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`
         }
       }
-      if (frame && now - lastFacts > 250) {
+      if (now - lastFacts > 250) {
         lastFacts = now
-        setFacts(before => (before.years === frame.years && before.history.length === frame.history.length ? before : { years: frame.years, summit: frame.summit, erodedM3: frame.erodedM3, history: frame.history }))
+        const title = titleRef.current?.firstElementChild?.getBoundingClientRect()
+        titleBottom = title ? title.bottom - root.getBoundingClientRect().top : 0
+        if (frame) setFacts(before => (before.years === frame.years && before.history.length === frame.history.length ? before : { years: frame.years, summit: frame.summit, erodedM3: frame.erodedM3, history: frame.history }))
       }
     }
     request = requestAnimationFrame(tick)

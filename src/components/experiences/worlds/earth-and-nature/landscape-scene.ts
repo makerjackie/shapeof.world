@@ -14,7 +14,7 @@ import type { Frame } from './simulation'
 export const TALL = 1.35
 /** 地块的宽度（公里）。 */
 export const SPAN_KM = ((GRID - 1) * CELL_M) / 1000
-const RAINDROPS = 620
+const RAINDROPS = 900
 
 /** 镜头：看着地块上的哪一点（公里），从哪个方向（度，0 是正南往北看），俯角（度），离多远（公里）。 */
 export type Shot = { x: number; z: number; y: number; turn: number; down: number; far: number }
@@ -35,6 +35,9 @@ export type SceneView = {
   /** 把河画得更清楚。 */
   flow: number
   still: boolean
+  /** 山顶在哪个格点；画面往下让，它离上边至少这么多像素，好放得下读数。 */
+  peak: readonly [number, number] | null
+  headroom: number
 }
 
 /** 地块的网格：中间一格一格，外面一圈平的海一直铺到天边。 */
@@ -95,6 +98,7 @@ export class LandscapeScene {
   private slow = 0
   private shot: Shot | null = null
   private shift = { x: 0, y: 0 }
+  private nudge = 0
   private storm = 0
   private time = 0
   private drawNoise: () => void
@@ -276,9 +280,13 @@ export class LandscapeScene {
     const { left, top, bottom } = view.inset
     this.shift.x += (-left / 2 - this.shift.x) * ease
     this.shift.y += ((bottom - top) / 2 - this.shift.y) * ease
-    camera.setViewOffset(width, height, this.shift.x, this.shift.y, width, height)
-    camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    camera.setViewOffset(width, height, this.shift.x, this.shift.y, width, height)
+    const over = view.peak ? view.headroom - this.project(...view.peak).y : 0
+    this.nudge += (Math.max(0, Math.min(height * 0.3, over)) - this.nudge) * ease
+    if (this.nudge > 0.5) camera.setViewOffset(width, height, this.shift.x, this.shift.y - this.nudge, width, height)
+    // 雾从山的背后开始：手机上镜头离得远，山也不会发白。
+    this.uniforms.uHaze.value = 0.42 / far
     this.uniforms.uCam.value.copy(camera.position)
     this.uniforms.uLook.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
   }

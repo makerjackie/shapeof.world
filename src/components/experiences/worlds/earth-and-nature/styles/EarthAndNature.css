@@ -25,6 +25,7 @@
 .wk:has(> .ean-canvas) .wk-tabs [aria-pressed='true'] { background: #1c252712; }
 .wk:has(> .ean-canvas) .wk-transport :is(span, output) { color: #3d474a; }
 .wk:has(> .ean-canvas) .wk-transport .wk-round { background: #24574a1f; }
+.wk:has(> .ean-canvas) .wk-transport > div:not(:has(.wk-round)) { padding-left: 20px; }
 .wk:has(> .ean-canvas) .wk-card-body { color: #333e40; }
 .wk:has(> .ean-canvas) .wk-tools .wk-round { background: var(--wk-glass); box-shadow: 0 2px 10px #1c252724; }
 .wk:has(> .ean-canvas) .wk-slider { --wk-track: #1c252733; }
@@ -32,6 +33,7 @@
 .wk:has(> .ean-canvas) .wk-slider::-moz-range-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #1c252733 var(--filled)); }
 @media (hover: hover) {
   .wk:has(> .ean-canvas) :is(.wk-round:enabled, .wk-tabs button, .wk-steps-tab:not([data-here]) > button):hover { background: #1c252712; }
+  .wk:has(> .ean-canvas) .wk-tools .wk-round:hover { background: #fff; }
   .wk:has(> .ean-canvas) .wk-next:hover { background: #1b463b; }
 }
 
@@ -58,4 +60,9 @@
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk:has(> .ean-canvas) .wk-title.is-opening { top: calc(var(--wk-top) + 14px); }
   .ean-peak b { font-size: 21px; }
+}
+/* 手机横着拿：字只能压在山上，给它垫一层雾。 */
+@container (max-height: 510px) and (orientation: landscape) {
+  .ean-title::before { content: ''; position: absolute; inset: 0 42% 0 0; background: linear-gradient(90deg, #dfe3e2e0, #dfe3e2b8 45%, #dfe3e200); pointer-events: none; }
+  .ean-peak b { font-size: 20px; }
 }

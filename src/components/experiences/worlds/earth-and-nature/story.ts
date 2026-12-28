@@ -18,7 +18,7 @@ export const GROWN_YEARS = 1_500_000
 /** 改了雨量以后，过这么久山高就稳定下来。 */
 export const RAIN_SETTLE_YEARS = 900_000
 /** “松手以后”看多久。 */
-export const REST_YEARS = 3_200_000
+export const REST_YEARS = 2_400_000
 
 const LATELY_YEARS = 500_000
 

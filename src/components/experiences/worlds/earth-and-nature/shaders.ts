@@ -234,8 +234,9 @@ vec3 water(vec3 ray, float shade, float ripple) {
 }
 void main() {
   bool inside = vUv.x > 0. && vUv.y > 0. && vUv.x < 1. && vUv.y < 1.;
-  vec4 H = inside ? texture(uRelief, vUv) : vec4(-32., 8., 0., 0.);
-  vec4 L = inside ? texture(uLight, vUv) : vec4(0., 0., 1., 1.);
+  // 先取样再挑：在分支里取样，边界上会挑错粗细，天边就多出一排短线。
+  vec4 H = texture(uRelief, vUv), L = texture(uLight, vUv);
+  if (!inside) { H = vec4(-32., 8., 0., 0.); L = vec4(0., 0., 1., 1.); }
   float h = H.r + H.g;
   vec3 ray = vPos - uCam; float far = length(ray); ray /= far;
   vec3 n = vec3(L.x, sqrt(max(1. - dot(L.xy, L.xy), .02)), L.y), sun = vec3(1., .84, .64) * uKey * mix(1., .16, uStorm);
@@ -247,17 +248,19 @@ void main() {
   vec4 b = vec4(texture(uNoise, p3 * .121 + a.rg * .05).rg, texture(uNoise, p * .107 + .3).rg);
   vec3 c = vec3(texture(uNoise, p2 * .27).b, texture(uNoise, p3 * .23 + .6).b, texture(uNoise, p * .19 + .1).b);
   vec3 e = vec3(texture(uNoise, p * .25).a, texture(uNoise, p2 * .29 + .2).a, texture(uNoise, p3 * .22 + .7).a);
+  // 近处才看得见的细纹：树冠、石头。
+  vec2 grit = (vec2(texture(uNoise, p * .83).a, texture(uNoise, p2 * 1.07 + .4).a) - .5) * smoothstep(48., 14., far);
   vec3 color;
   float land = smoothstep(-1.2, 1.2, h + (c.r - .5) * 5.);
   if (land > 0.) {
     float soil = max(H.a, 0.), hard = clamp(-H.a * .5, 0., 1.), rough = c.b - .5;
     // 从下往上：河边的湿草、林子、高处的草坡、岩石和碎石、雪。
     float line = 1750. + (a.r - .5) * 1100. + (b.g - .5) * 500.;
-    float wood = smoothstep(line + 160., line - 260., h) * smoothstep(1.15, .72, slope + rough * .3) * smoothstep(.47, .60, b.r * .36 + a.g * .24 + c.r * .22 + e.g * .10 + H.b * .15 + smoothstep(.06, .45, slope) * .20);
-    vec3 grass = mix(vec3(.148, .162, .080), vec3(.222, .200, .122), smoothstep(.3, .7, a.b * .5 + c.g * .5));
+    float wood = smoothstep(line + 160., line - 260., h) * smoothstep(1.15, .72, slope + rough * .3) * smoothstep(.45, .64, b.r * .30 + a.g * .30 + c.r * .15 + e.g * .10 + H.b * .30 + smoothstep(.06, .45, slope) * .22 + grit.x * .16);
+    vec3 grass = mix(vec3(.148, .162, .080), vec3(.205, .190, .108), smoothstep(.25, .75, a.b * .6 + c.g * .4));
     grass = mix(grass, vec3(.215, .19, .125), smoothstep(1300., 2500., h));
     grass = mix(grass, vec3(.115, .15, .065), H.b * .5 * smoothstep(700., 100., h));
-    vec3 trees = mix(vec3(.034, .052, .031), vec3(.064, .080, .040), c.r) * (.55 + e.r * .95);
+    vec3 trees = mix(vec3(.036, .056, .030), vec3(.068, .088, .040), c.r) * (.6 + e.r * .8 + grit.x * 1.3);
     vec3 stone = mix(vec3(.150, .138, .128), vec3(.285, .262, .238), smoothstep(.25, .75, c.g * .6 + e.g * .4));
     // 岩层：一道一道，稍微斜着。
     stone *= .86 + .28 * smoothstep(.35, .65, texture(uNoise, vec2(h * .0021 + p.x * .02, h * .0009 + p.y * .013)).g);
@@ -267,7 +270,11 @@ void main() {
     vec3 ground = mix(grass, loose, scree);
     ground = mix(ground, trees, wood * (1. - bare));
     ground = mix(ground, stone, max(bare, hard * .9));
-    ground = mix(ground, vec3(.17, .175, .21) * (.7 + e.g * .6), hard * .85);
+    // 画上去的硬岩：深色，一块一块裂开，边缘不齐。
+    hard = smoothstep(.34, .52, hard + (c.g - .5) * .35 + (e.b - .5) * .25);
+    float crack = smoothstep(.0, .10, abs(c.r - .5)) * smoothstep(.0, .08, abs(c.b - .5));
+    ground = mix(ground, vec3(.092, .095, .102) * (.55 + e.g * .7) * (.45 + .55 * crack), hard * .92);
+    ground *= 1. + grit.y * .7;
     // 冲出来的砂石：山脚的扇子，河两边的滩。
     float fan = smoothstep(.10, .8, soil * (.55 + b.b * .9)) * smoothstep(.16, .05, slope);
     float bar = smoothstep(.62, .95, H.b + (c.r - .5) * .25) * smoothstep(1300., 300., h) * smoothstep(.3, .1, slope);
@@ -276,7 +283,7 @@ void main() {
     float snowline = 2750. + (a.b - .5) * 500. + (c.r - .5) * 420. - (1. - open) * 700.;
     float snow = smoothstep(-120., 170., h - snowline) * smoothstep(1.25, .8, slope + rough * .5);
     ground = mix(ground, vec3(.86, .885, .92), snow);
-    vec3 bump = vec3(c.r - .5, 0., c.g - .5) * .5 + vec3(e.r - .5, 0., e.g - .5) * .7;
+    vec3 bump = vec3(c.r - .5, 0., c.g - .5) * .5 + vec3(e.r - .5, 0., e.g - .5) * .7 + vec3(grit.x, 0., grit.y) * .9;
     vec3 m = normalize(n + bump * mix(mix(.35, 1.1, wood), .9, bare) * (1. - snow * .8) * smoothstep(60., 14., far));
     vec3 sky = mix(vec3(.50, .63, .80), vec3(.50, .56, .62), uStorm) * uFill, below = sky * vec3(.42, .36, .28);
     vec3 fill = (mix(below, sky, .5 + .5 * m.y) + sky * max(dot(m, vec3(.66, .30, .69)), 0.) * .42) * open * open;
@@ -300,8 +307,8 @@ void main() {
     color = mix(sea, color, land);
   }
   if (uLines > .01 && inside) {
-    float d = length(p - uHand.xy), near = smoothstep(7., 2.5, d), k = h / 100., px = max(fwidth(k), 1e-4), l = abs(fract(k - .5) - .5) / px, big = abs(fract(k / 5. - .5) - .5) / (px / 5.);
-    float line = max(smoothstep(1.3, .3, l) * .20 * smoothstep(.5, .1, px), smoothstep(1.4, .4, big) * .38);
+    float d = length(p - uHand.xy), near = smoothstep(5.2, 2.2, d), k = heightKm(vUv, 2.6) * 10. / uTall, px = max(fwidth(k), 1e-4), l = abs(fract(k - .5) - .5) / px, big = abs(fract(k / 5. - .5) - .5) / (px / 5.);
+    float line = max(smoothstep(1.3, .3, l) * .15 * smoothstep(.4, .1, px), smoothstep(1.4, .4, big) * .32);
     color = mix(color, vec3(1.), line * near * uLines * land);
   }
   if (uHand.w > .01) {
@@ -322,9 +329,9 @@ void main() {
     float floorKm = inside ? heightKm(vUv, 5.2) : 0., up = vPos.y - floorKm * .82, dip = max(-ray.y, .16);
     vec2 q = p - ray.xz * .5;
     float puff = texture(uNoise, q * .034 + uTime * vec2(.0016, .0007)).r * .58 + texture(uNoise, q * .11 - uTime * vec2(.0031, .001)).g * .42;
-    float where = .16 + .84 * smoothstep(.08, .55, floorKm) + .35 * smoothstep(26., 44., far);
+    float where = .04 + .80 * smoothstep(.10, .60, floorKm) + .55 * smoothstep(30., 52., far);
     float through = (max(-up, 0.) + exp(-max(up, 0.) * 7.) / 7.) / dip;
-    float thick = through * smoothstep(.42, .72, puff) * where * uMist * 3.4 * (1. - smoothstep(44., 80., far));
+    float thick = through * smoothstep(.42, .72, puff) * where * uMist * 2.9 * (1. - smoothstep(44., 80., far));
     vec3 white = mix(vec3(.58, .65, .72), vec3(1.02, .95, .86), (.25 + .75 * shade) * (1. - uStorm) * .85) * mix(1., .80, uStorm);
     color = mix(color, mix(white, air, smoothstep(24., 60., far)), 1. - exp(-thick));
   }
@@ -341,7 +348,7 @@ out float vNear;
 void main() {
   float near = .35 + drop.z * drop.z, y = fract(drop.y - uTime * (1.5 + near * 2.1)) * 2.8 - 1.4, len = .05 + near * .15;
   vec2 dir = normalize(vec2(uSlant, -1.)), side = vec2(-dir.y, dir.x);
-  vec2 at = vec2((drop.x * 2.5 - 1.25) * uAspect, y) + dir * position.y * len + side * position.x * (.0011 + near * .0011);
+  vec2 at = vec2((drop.x * 2.5 - 1.25) * uAspect, y) + dir * position.y * len + side * position.x * (.0007 + near * .0009);
   vAlong = position.y; vNear = near;
   gl_Position = vec4(at.x / uAspect, at.y, 0., 1.);
 }

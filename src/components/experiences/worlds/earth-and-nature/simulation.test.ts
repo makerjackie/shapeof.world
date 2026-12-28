@@ -41,6 +41,6 @@ describe('the land behind the picture', () => {
     expect(frame.land[0]).toBeLessThan(0)
     expect(frame.summit).toBeGreaterThan(800)
     expect(Math.hypot(frame.peak[0] - middle[0], frame.peak[1] - middle[1])).toBeLessThan(30)
-    expect(Math.max(...frame.river.map(Math.abs))).toBeLessThan(2)
+    expect(frame.river.reduce((most, value) => Math.max(most, Math.abs(value)), 0)).toBeLessThan(2)
   })
 })
