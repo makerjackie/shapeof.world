@@ -26,7 +26,7 @@ function route(x: Vector, w: Maps): DepthGate {
 }
 
 function compute(
-  layer: number, input: Vector, id: number, weight: number, muted: boolean, inspect = false,
+  layer: number, input: Vector, id: number, weight: number, muted: boolean, inspect = false, blocked?:number,
 ): DepthExpert {
   const w1: number[][] = [], w3: number[][] = [], w2: number[][] = []
   const gate = expertProjection(layer, id, 0, input, inspect ? w1 : undefined)
@@ -34,14 +34,15 @@ function compute(
   const clampedGate = gate.map(x => Math.min(x, spec.clamp))
   const clampedUp = up.map(x => Math.min(spec.clamp, Math.max(-spec.clamp, x)))
   const silu = clampedGate.map(x => activate('silu', x))
-  const product = clampedUp.map((v, i) => v * silu[i])
+  const effective = blocked===undefined ? silu : silu.map((v,i)=>i===blocked?0:v)
+  const product = clampedUp.map((v, i) => v * effective[i])
   const weighted = product.map(x => weight * x)
   const projected = expertProjection(layer, id, 2, weighted, inspect ? w2 : undefined)
   // This is the intervention site. No coefficients, selected IDs or routing
   // weights change here. Later blocks see the changed residual streams.
   const output = muted ? new Array<number>(spec.width).fill(0) : projected
   return { id, weight, shared: id === spec.sharedId, muted, input, w1, w3, w2,
-    gate, up, clampedGate, clampedUp, silu, product, weighted, projected, output }
+    gate, up, clampedGate, clampedUp, silu, effective, blocked:blocked??null, product, weighted, projected, output }
 }
 
 function combine(contributions: readonly Vector[], shared: Vector) {
@@ -55,29 +56,31 @@ function combine(contributions: readonly Vector[], shared: Vector) {
 
 /** Replay by removing exactly one already computed contribution. Re-sum the
  * survivors in forward order instead of subtracting from a rounded sum. */
-export function silence(l: DepthLayer, id: number) {
+export function silence(l: DepthLayer, id: number, channel?:number) {
   const contributions = l.contributions.slice()
   let shared = l.shared
-  const zero = new Array<number>(spec.width).fill(0)
-  if (id === spec.sharedId) shared = zero
+  const replacement = channel===undefined ? new Array<number>(spec.width).fill(0) :
+    compute(l.id,l.expertInput,id,id===spec.sharedId?1:l.gate.weights[l.gate.selected.indexOf(id)],false,false,channel).output
+  if (id === spec.sharedId) shared = replacement
   else {
     const j = l.gate.selected.indexOf(id)
     if (j < 0) throw new RangeError('expert not selected at this layer and position')
-    contributions[j] = zero
+    contributions[j] = replacement
   }
   return { contributions, shared, ffn: combine(contributions, shared) }
 }
 
 export function dispatch(
-  layer: number, input: Vector, w: Maps, muted: number | null,
+  layer: number, input: Vector, w: Maps, muted: number | null, channel?:number,
 ) {
   const gate = route(input, w)
   if (muted !== null && muted !== spec.sharedId && !gate.selected.includes(muted)) {
     throw new RangeError('expert not selected at this layer and position')
   }
   const contributions = gate.selected.map((id, i) =>
-    compute(layer, input, id, gate.weights[i], id === muted).output)
-  const shared = compute(layer, input, spec.sharedId, 1, muted === spec.sharedId).output
+    compute(layer, input, id, gate.weights[i], id===muted&&channel===undefined,false,id===muted?channel:undefined).output)
+  const shared = compute(layer, input, spec.sharedId, 1, muted===spec.sharedId&&channel===undefined,false,
+    muted===spec.sharedId?channel:undefined).output
   return { gate, contributions, shared, ffn: combine(contributions, shared) }
 }
 
@@ -86,7 +89,8 @@ export function depthExpert(layer: DepthLayer, id: number): DepthExpert {
   const rank = layer.gate.selected.indexOf(id)
   if (rank < 0 && id !== spec.sharedId) throw new RangeError('expert not selected')
   const weight = id === spec.sharedId ? 1 : layer.gate.weights[rank]
-  return compute(layer.id, layer.expertInput, id, weight, id === layer.muted, true)
+  return compute(layer.id, layer.expertInput, id, weight, id === layer.muted, true,
+    layer.blocked?.expert===id?layer.blocked.channel:undefined)
 }
 
 /** One of all 384 scored candidates. Shared expert 384 bypasses this router. */

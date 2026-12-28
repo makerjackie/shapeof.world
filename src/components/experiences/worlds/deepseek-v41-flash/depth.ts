@@ -25,6 +25,7 @@ export function createSweep() {
     })
     const current=cutLayer<0 ? original : model.run({...request,mute:{
       layer:cutLayer,expert:branchAt(original.layers[cutLayer],s.dropRank),
+      ...(s.ablate>=0?{channel:s.ablate}:{}),
     }})
     const outputs=current.layers.map(l=>l.output)
     const different=other || cutLayer>=0
@@ -57,7 +58,7 @@ export function depthView(comparison:Sweep,s:Setup) {
   const winner=head[index].candidate
   const initial=before.choices.find(t=>t.id===winner.id)!
   const graph:DepthGraph={
-    view:s.depth===4?2:s.depth||1,outputs,differences,cut:cutLayer,muted:current.muted?.expert??-1,
+    view:s.depth===4?2:s.depth||1,outputs,differences,cut:cutLayer,muted:current.muted?.channel===undefined?(current.muted?.expert??-1):-1,
     input:layer.input,afterAttention:layer.afterAttention,expertInput:layer.expertInput,
     branches,expert,hidden:current.hidden,head,target:winner.id,channel:s.channel,
   }
@@ -74,7 +75,7 @@ export function useDepth(s:Setup,lang:Lang) {
   // Keep a stable prefix while scrubbing through 40 layers. A selection changes
   // the view only. It may not recompute the intervention or the fitted head.
   const request=useMemo(()=>active?{lang,s}:null,
-    [active,lang,s.scene,s.cut,s.pick,s.tail,s.against,s.dropRank,s.temp,s.seed])
+    [active,lang,s.scene,s.cut,s.pick,s.tail,s.against,s.dropRank,s.ablate,s.temp,s.seed])
   const comparison=useMemo(()=>request?engine.evaluate(request.s,request.lang):null,[engine,request])
   useEffect(()=>{if(!active)engine.clear()},[engine,active])
   useEffect(()=>()=>engine.clear(),[engine])
@@ -92,7 +93,8 @@ export function depthRecords(d:DepthLens,s:Setup,key:string) {
   const run=d.current
   add('depthIds',run.ids,'text IDs')
   add('depthEntry',run.embedding,'12 values')
-  if(run.muted)add('depthMute',[run.muted.expert,run.position],'expert, position',run.muted.layer)
+  if(run.muted?.channel!==undefined)add('depthSilence',[run.muted.expert,run.position,run.muted.channel+1],'expert, position, dimension',run.muted.layer)
+  else if(run.muted)add('depthMute',[run.muted.expert,run.position],'expert, position',run.muted.layer)
   if(d.other)add('depthOther',d.before.ids,'text IDs',null,d.before)
   for(const l of run.layers){
     if(l.id===s.layer){

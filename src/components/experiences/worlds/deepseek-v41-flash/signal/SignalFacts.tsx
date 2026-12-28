@@ -6,6 +6,8 @@ import { selectStep } from './order'
 import { describe, names } from './words'
 import { rowName } from './path'
 import { Datum, liveDimension, type SignalProps } from './SignalControls'
+import { LivePlot } from './LivePlot'
+import { Impact } from './Unit'
 import { sum } from './plot'
 
 /** Keep the drawing in sight. All links can also be reached by range or
@@ -30,10 +32,12 @@ export function SignalFacts({ui,d,q}:SignalProps) {
     <Datum q={q}/>
     <p>{story.note}</p>
     <code>{story.formula}</code>
+    <LivePlot ui={ui} d={d} q={q}/>
     {activate && <button type="button" className="ds-match ds-signal-plot"
       onClick={()=>{set({channel:x});ui.explain('silu')}}>
       {line('把第 '+(x+1)+' 维放到激活曲线上','Plot coordinate '+(x+1)+' on SiLU')}<CaretRight/>
     </button>}
+    {activate&&<Impact ui={ui} d={d}/>}
     <Learn ui={ui} ids={story.ids}/>
     <div className="ds-eval"><span>{line('当前节点','Selected node')}</span><b>{q.label} = {numeric(col.values[q.i],7)}</b></div>
     <Range name={line('逐条连线','All wires')} value={f.edge+1} min={1} max={net.edges.length}

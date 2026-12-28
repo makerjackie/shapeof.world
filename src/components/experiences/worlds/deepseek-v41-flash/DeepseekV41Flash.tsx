@@ -7,6 +7,7 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Pin, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { detailSteps } from './signal/steps'
 import { Bench } from './Bench'
 import { Evidence } from './Controls'
 import { Inspector } from './Inspector'
@@ -34,9 +35,10 @@ function Journey({ controls }: { controls: ExperienceControls }) {
   const ui = useSession(locale === 'en' ? 'en' : 'zh')
   const { w, lab, copy, reduced } = ui
   const { s, stage } = lab
-  const steps: Step<Chapter>[] = stops.map(at => ({
+  const primary: Step<Chapter>[] = stops.map(at => ({
     id: at, chapter: chapters[at], title: w[at], enter: () => ui.go(at), show: ui.show, seconds: at === 'tokens' ? 5 : 6,
   }))
+  const {steps,now}=detailSteps(ui,primary)
   const hasNetwork = !!lab.scene.explore?.entrance || ['machine','board','flow','neurons'].includes(s.at)
   const opening = s.at === 'tokens' && !s.shown && s.pick < 0
   const gap = locale === 'en' ? ' ' : ''
@@ -99,7 +101,7 @@ function Journey({ controls }: { controls: ExperienceControls }) {
       {ui.details && <Inspector ui={ui} />}
     </div>
     <StepBar world={WORLD} label={w.guide} chapters={tabs.map(item => ({ ...item, label:w[item.id] }))}
-      steps={steps} now={s.at} shown={s.shown} />
+      steps={steps} now={now} shown={s.shown} />
   </WorldStage>
 }
 

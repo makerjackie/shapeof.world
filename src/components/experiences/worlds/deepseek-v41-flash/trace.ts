@@ -14,6 +14,8 @@ const glossary: Record<string, Gloss> = {
   depthIds:['文字前缀','Text prefix','只列因果可见的文字 ID。','Only visible text IDs enter this pass.',8],
   depthEntry:['入口向量','Entry vector','共享的词元查表，再做归一化。','Normalize the token vector before forking.',4],
   depthOther:['对照句','Other context','另一句的文字 ID，仅用来比较。','Text IDs for the separate reference pass.',8],
+  depthSilence:['只关一个激活值','Block one activation','依次为专家编号、词元位置和 SiLU 之后被置零的分量。分量从 1 起，384 表示共享专家。',
+    'Expert ID, text position and the one-based post-SiLU coordinate set to zero. Expert 384 is shared.',3],
   depthMute:['在这一层静音','Mute at this layer','专家编号和词元位置。384 表示共享专家。','Expert ID and token position. 384 is shared.',2],
   depthInput:['这一层的输入','Layer input','读入的十二个分量，尚未写入本层条件记忆。','Twelve values before any conditional memory update in this layer.',4],
   depthGates:['查表写入门值','Memory gates','四路的写入强度。查表数值来自教学模型。','One write factor per stream. Synthetic table values.',4],

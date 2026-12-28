@@ -18,6 +18,7 @@ export const depthSpec = {
 
 export interface DepthMute {
   layer: number
+  channel?: number // if present, silence exactly one post-SiLU coordinate, 0…11
   expert: number // one of the six actually selected IDs, or 384 (shared)
 }
 
@@ -136,7 +137,8 @@ export interface DepthLayer extends Layer {
   shared: Vector // shared expert's 12 contributions
   ffn: Vector // sum of all seven branches
   output: Vector // equals expertHC.nextRead
-  muted: number | null // targeted expert at THIS layer
+  blocked?: {expert:number;channel:number} // one post-SiLU value only
+  muted: number | null // whole expert removed at THIS layer
 }
 
 export interface DepthExpert {
@@ -152,7 +154,9 @@ export interface DepthExpert {
   up: Vector
   clampedGate: Vector
   clampedUp: Vector
-  silu: Vector
+  silu: Vector // activation before any intervention
+  effective: Vector // actually multiplied into the up branch
+  blocked: number | null
   product: Vector
   weighted: Vector // multiply by routing weight before W2
   projected: Vector // unmuted W2 output

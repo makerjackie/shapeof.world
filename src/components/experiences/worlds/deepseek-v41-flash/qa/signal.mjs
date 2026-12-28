@@ -80,7 +80,58 @@ async function exercise(device,lang){
      const slider=q(spin)
      const max=Number(await slider.getAttribute('max'))
      await set(spin,max)
+
+     if(name==='phase'){
+       await tap('.ds-signal-term')
+       const pair='.ds-dialog .ds-live-pairs button'
+       const input='.ds-dialog .ds-live-rope input'
+       const old=Number(await q(input).inputValue())
+       const endpoint=async i=>q(pair).nth(i).evaluate(b=>Object.fromEntries(Object.entries(b.dataset).map(([k,v])=>[k,+v])))
+       for(const p of [0,1,old]){
+         await set(input,p)
+         for(const j of [0,1,2]){
+           await tap(pair,j)
+           const r=await endpoint(j)
+           assert.equal(r.pair,[0,16,31][j])
+           eq(r.x*Math.cos(r.angle)-r.y*Math.sin(r.angle),r.u)
+           eq(r.x*Math.sin(r.angle)+r.y*Math.cos(r.angle),r.v)
+           eq(Math.hypot(r.x,r.y),Math.hypot(r.u,r.v))
+           if(!p)eq(r.angle,0)
+           if(!j)eq(r.angle,p)
+           eq((await numbers(page)).y,r.u)
+         }
+       }
+       await frame('positions')
+       await close()
+       await set(spin,2)
+       const direct=await numbers(page)
+       eq(direct.x,direct.y)
+       await set(spin,12)
+     }
+     if(name==='query'){
+       await tap('.ds-signal-term')
+       const terms=q('.ds-dialog .ds-live-dot .ds-live-bars button')
+       assert.equal(await terms.count(),6)
+       for(let j=0;j<6;j++){
+         await tap('.ds-dialog .ds-live-dot .ds-live-bars button',j)
+         const term=Number(await terms.nth(j).getAttribute('data-value'))
+         eq(term,(await numbers(page)).z)
+       }
+       await close()
+     }
      if(name==='gate'){
+       await tap('.ds-signal-term')
+       const gates=q('.ds-dialog .ds-live-gate .ds-live-bars button')
+       assert.equal(await gates.count(),12)
+       for(let j=0;j<12;j++){
+         await tap('.ds-dialog .ds-live-gate .ds-live-bars button',j)
+         const value=Number(await gates.nth(j).getAttribute('data-value'))
+         const live=await numbers(page)
+         eq(live.y,value)
+         eq(live.x/(1+Math.exp(-live.x)),value)
+       }
+       await frame('12-gates')
+       await close()
        assert.equal(await slider.inputValue(),'12')
        const after=await numbers(page)
        eq(after.x/(1+Math.exp(-after.x)),after.y)

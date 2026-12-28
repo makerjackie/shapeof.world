@@ -17,3 +17,16 @@ export const selectStep=(signal:number)=>({ signal,node:-1,edge:-1,keyRow:-1,sho
 export function zoomTo(layer:number,name:SignalName='entry') {
   return { depth:4 as const, ...selectStep(Math.max(0,orderFor(layer).indexOf(name))) }
 }
+
+/** A linear address for inspection only. Parallel branches are not timed
+ * and reading an inherited index does not insert another computation. */
+export const addresses=layers.flatMap(({id:layer})=>
+  orderFor(layer).map((name,signal)=>({name,layer,signal})))
+export const tourLength=addresses.length
+export function locateStep(layer:number,signal:number){
+  return addresses.findIndex(v=>v.layer===layer&&v.signal===signal)
+}
+export function visitStep(i:number){
+  const {layer,signal}=addresses[Math.max(0,Math.min(Math.round(i),tourLength-1))]
+  return {depth:4 as const,layer,...selectStep(signal)}
+}

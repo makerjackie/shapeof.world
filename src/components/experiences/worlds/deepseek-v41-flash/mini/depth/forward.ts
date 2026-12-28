@@ -34,14 +34,16 @@ function traverse(
     const attnHC = finish(attn, attention.projection)
     const expert = prepare(carry(attnHC), w.expertHC)
     const muted = mute?.layer === layer.id ? mute.expert : null
-    const branches = dispatch(layer.id, expert.normalized, w, muted)
+    const channel=mute?.layer===layer.id?mute.channel:undefined
+    const branches = dispatch(layer.id, expert.normalized, w, muted, channel)
     const expertHC = finish(expert, branches.ffn)
     state = carry(expertHC)
     if (capture) {
       detail.push({
         ...layer, position, input, memory: lookup?.memory ?? null,
         attnHC, attnInput: attn.normalized, attention, afterAttention: attnHC.nextRead,
-        expertHC, expertInput: expert.normalized, ...branches, output: state.read, muted,
+        expertHC, expertInput: expert.normalized, ...branches, output: state.read, muted:channel===undefined?muted:null,
+        ...(channel!==undefined && muted!==null?{blocked:{expert:muted,channel}}:{}),
       })
     }
   }
@@ -70,10 +72,11 @@ export function replay(
   const at = baseline.layers[mute.layer]
   const c = cursor(history, at.position, ids[at.position])
   restoreBanks(c, baseline.cache, at.kv, at.attention.selection)
-  const branches = silence(at, mute.expert)
+  const branches = silence(at, mute.expert,mute.channel)
   const expertHC = finish(at.expertHC, branches.ffn)
   const detail = baseline.layers.slice(0, mute.layer)
-  detail.push({ ...at, ...branches, expertHC, output: expertHC.nextRead, muted: mute.expert })
+  detail.push({ ...at, ...branches, expertHC, output: expertHC.nextRead, muted:mute.channel===undefined?mute.expert:null,
+    ...(mute.channel!==undefined?{blocked:{expert:mute.expert,channel:mute.channel}}:{}) })
   const result = traverse(c, ids, carry(expertHC), mute.layer + 1, true, detail)
   return { embedding: baseline.embedding, ...result }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { UnitSearch } from './signal/UnitSearch'
 import { ArrowRight } from '@phosphor-icons/react'
 import { Tabs } from '~/components/experiences/world-kit'
 import { expertName, type DepthLens } from './depth'
@@ -49,7 +50,19 @@ function useMeasures(d:DepthLens){
   return rows
 }
 
-export function DepthScan({ui,d}:{ui:Session;d:DepthLens}) {
+export function DepthScan(props:{ui:Session;d:DepthLens}){
+  const [one,select]=useState(false)
+  const {line}=props.ui.copy
+  return <>
+    <div className="ds-chips ds-scan-types">
+      <button type="button" aria-pressed={!one} onClick={()=>select(false)}>{line('关一个专家','Mute one expert')}</button>
+      <button type="button" className="ds-one-gate" aria-pressed={one} onClick={()=>select(true)}>{line('只关一个数','Mute one value')}</button>
+    </div>
+    {one?<UnitSearch {...props}/>:<ExpertScan {...props}/>}
+  </>
+}
+
+function ExpertScan({ui,d}:{ui:Session;d:DepthLens}) {
   const {copy:{line},set,close}=ui
   const rows=useMeasures(d)
   const [pin,choose]=useState(-1)
@@ -65,7 +78,7 @@ export function DepthScan({ui,d}:{ui:Session;d:DepthLens}) {
   const value=(item:Effect)=>metric==='flipped'?item.flipped?line('改变','Flip'):line('不变','Same'):
     metric==='distance'?pct(item.distance):String(item.changed)
   function apply(item:Effect) {
-    set({depth:1,layer:item.layer,branchRank:item.slot,against:item.layer,dropRank:item.slot,outputRow:-1,
+    set({depth:1,layer:item.layer,branchRank:item.slot,against:item.layer,ablate:-2,dropRank:item.slot,outputRow:-1,
       shown:true,focus:false})
     close()
   }

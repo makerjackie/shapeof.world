@@ -49,8 +49,8 @@ export function describe(d:DepthLens,s:Setup,q:Circuit) {
       t('每个输出加了六个乘积。','Each output sums six products.'),
       'Q₀ = Wᵦ · Qₐ\nWᵦ ∈ ℝ¹²ˣ⁶',['query','rms'])
     case 'phase':return step(t('位置 '+l.position+' 怎样改变查询？','What does position '+l.position+' change?'),
-      t('前六维原样通过。后六维两两配对，按所在位置转动。看一对数怎样各自分给同一对输出。',
-        'The first six coordinates pass through. Each pair in the last six rotates by an angle that depends on position. Follow the crossed wires.'),
+      t('前六维保持原值，后六维两两成对。位置决定转角。点算式看金色原向量如何转到青色。',
+        'The first six coordinates stay fixed. Position rotates the other three pairs. Open the formula to see the gold vector turn to teal.'),
       t('每对交叉线对应一次旋转。','Each crossing pair is a rotation.'),
       'x′ = x cos φ − y sin φ\ny′ = x sin φ + y cos φ\np = '+l.position+' · i ∈ {'+depthSpec.rotaryPairs.join(', ')+'}',['rope',...(l.id>=2?['yarn'] as const:[])])
     case 'local':return step(t('给附近的词留一份记录','Leave a local memory'),
@@ -110,12 +110,12 @@ export function describe(d:DepthLens,s:Setup,q:Circuit) {
         'Inspect the top seven of 384. Rank by s + b and weight by s alone. Seventh place gets zero. The shared expert bypasses this step.'),
       t('看第六名和刚落选的第七名。','Compare ranks six and seven.'),
       's = √softplus(Wx)\nTop 6(s + b) → λᵢ = 1.5 sᵢ / Σ₆ s',['route','softplus','expert'])
-    case 'gate':return step(t(tag+' 的一道激活函数','Inside '+tag+' · SiLU'),
+    case 'gate':return step(t(tag+' 的门开了多少？','Inside '+tag+' · SiLU'),
       t('同一组输入经过门投影，超过 10 的值截到 10，再经过 SiLU。点输出球，把这个值放到曲线上。',
         'The gate projection is capped at 10 before SiLU. Select an output sphere to plot its value on the curve.'),
       t('选一维，在曲线上找它。','Pick a coordinate and see its curve.'),
-      'g = min(10, W₁x)\nSiLU(g) = g σ(g)',['silu','sigmoid','swiglu'])
-    case 'up':return step(t(tag+' 同时算另一支',tag+' · The parallel branch'),
+      'g = min(10, W₁x)\nSiLU(g) = g σ(g)'+(e.blocked===null?'':'\nG'+(e.blocked+1)+' ← 0'),['silu','sigmoid','swiglu'])
+    case 'up':return step(t(tag+' 的另一条支路',tag+' · The parallel branch'),
       t('输入与刚才相同，换一组权重。它与门投影并行计算，数值限制在 −10 到 10 之间。',
         'Start from the same input with a different matrix. This runs in parallel with the gate and clips the result to [−10, 10].'),
       t('输入相同，换一组权重。','Same input, different matrix.'),
@@ -123,7 +123,7 @@ export function describe(d:DepthLens,s:Setup,q:Circuit) {
     case 'product':return step(t('两支相乘，决定放过多少','The gate controls what passes'),
       t('把刚才两路的同一维相乘，再乘 '+tag+' 的混合系数 '+numeric(e.weight,4)+'。','Multiply corresponding gate and up values. Then apply '+tag+'’s mixture coefficient '+numeric(e.weight,4)+'.'),
       t('先逐维相乘，再加权。','Multiply, then apply the expert weight.'),
-      'h = SiLU(g) ⊙ u\nv = λ h',['swiglu','silu','sum'])
+      (e.blocked===null?'h = SiLU(g)':'h = mask ⊙ SiLU(g)')+' ⊙ u\nv = λ h',['swiglu','silu','sum'])
     case 'down':return step(t(tag+' 的输出去哪了？',tag+' · Back to the layer'),
       e.muted?t('保留这里算出的值，再把送入求和的贡献设为零。你可以恢复这条支路。','The projection is calculated, then zeroed before summation. You can restore it.'):
       t('用回投影矩阵的每一行，重新组合十二个加权激活值。这是这一位专家的贡献。','Each row of the down projection combines twelve weighted activations. It gives one coordinate of this expert’s contribution.'),

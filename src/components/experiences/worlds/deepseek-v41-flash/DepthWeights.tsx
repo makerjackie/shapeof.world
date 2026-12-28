@@ -99,6 +99,7 @@ export function ExpertMath({ui,d}:Detail) {
         aria-pressed={s.branchRank===branchRank}>{expertName(id)}</button>)}</div>
     <div className="ds-eval"><span>{e.shared?line('共享专家','Shared'):line('路由专家','Routed')+' #'+e.id}</span>
       <b>λ = {numeric(e.weight,6)}</b></div>
+    {e.blocked!=null&&<p>{line('已把第 '+(e.blocked+1)+' 维的 SiLU 输出临时置零。只改变这一项，专家仍参与加权。','SiLU output '+(e.blocked+1)+' is zeroed before multiplication. This expert still participates.')}</p>}
     {e.muted&&<p>{line('临时关闭。下面保留实际算出的投影，写入合计前将它设为零。',
       'Muted. We keep the projection below for inspection and zero it before the sum.')}</p>}
     <Tabs label={line('专家投影','Expert projection')} value={path}
@@ -109,7 +110,7 @@ export function ExpertMath({ui,d}:Detail) {
       terms={weights.map((w,j)=>w*input[j])}/>
     {path!=='w2'?<>
       <h4>{line('两路相乘，再乘系数','Multiply both branches and then weight')}</h4>
-      <code className="ds-explicit-gate">{'g = min(10, '+numeric(e.gate[i],5)+')\nu = clip('+numeric(e.up[i],5)+', −10, 10)\nSiLU(g) = '+numeric(e.silu[i],6)+'\nSiLU(g) × u ≈ '+numeric(e.product[i],6)+'\nλ × SiLU(g) × u ≈ '+numeric(e.weighted[i],6)}</code>
+      <code className="ds-explicit-gate">{'g = min(10, '+numeric(e.gate[i],5)+')\nu = clip('+numeric(e.up[i],5)+', −10, 10)\nSiLU(g) = '+numeric(e.silu[i],6)+(e.blocked===i?' → 0':'')+'\nh × u ≈ '+numeric(e.product[i],6)+'\nλ × h × u ≈ '+numeric(e.weighted[i],6)}</code>
       <SignedCells ui={ui} tag="SiLU" items={e.silu} value={i} select={choose}/>
       <small>{line('每格是一个 SiLU 输出。点任一维，把门值代入下面的激活曲线。','Each cell is a SiLU output. Pick one coordinate to inspect its gate on the activation curve.')}</small>
       <button type="button" className="ds-match ds-depth-silu" onClick={()=>{

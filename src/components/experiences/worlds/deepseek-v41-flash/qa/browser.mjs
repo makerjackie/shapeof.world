@@ -10,7 +10,7 @@ export const devices = {
   desktop: {width:1440,height:900}, phone:{width:390,height:844}, wide:{width:844,height:390},
   small:{width:320,height:568}, short:{width:375,height:667}, tablet:{width:768,height:1024},
   laptop:{width:1280,height:720}, mini:{width:667,height:375}, compact:{width:360,height:640},
-  widescreen:{width:1920,height:1080}, landscape:{width:740,height:360}, fold:{width:600,height:760}, panel:{width:606,height:630},
+  widescreen:{width:1920,height:1080}, landscape:{width:740,height:360}, fold:{width:600,height:760}, panel:{width:606,height:630}, panelreal:{width:713,height:680},
 }
 export const logs = []
 export const issues = []

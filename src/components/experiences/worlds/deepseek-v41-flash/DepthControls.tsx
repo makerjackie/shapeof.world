@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowUUpLeft, ArrowBendDownRight, CaretRight, Graph, Shuffle } from '@phosphor-icons/react'
 import { Tabs, Transport } from '~/components/experiences/world-kit'
 import { SignalEntry, SignalControls } from './signal/SignalControls'
+import { UnitEntry } from './signal/Unit'
 import { ContextTabs, Range } from './Controls'
 import { expertName, type DepthLens } from './depth'
 import { MAX_TAIL, pct, visible } from './model'
@@ -46,7 +47,7 @@ function Branches({ui,d}:Detail) {
         const muted=d.layer.muted===id
         return <button type="button" key={rank} aria-pressed={active} data-branch={id} data-off={muted||undefined}
           onClick={()=>active ? s.depth===1 ? set({depth:2,shown:true}) : ui.open() : set({branchRank:rank,shown:true})}>
-          <span>{expertName(id)}</span><small>{muted ? line('已关','Off') : weight.toFixed(3)}</small>
+          <span>{expertName(id)}</span><small>{d.layer.blocked?.expert===id?'G'+(d.layer.blocked.channel+1)+' ×0':muted ? line('已关','Off') : weight.toFixed(3)}</small>
         </button>
       })}
     </div>
@@ -57,10 +58,10 @@ function Branches({ui,d}:Detail) {
         <strong>{pct(d.winner.p)}</strong><CaretRight/>
       </button>
       {r.muted ? <button type="button" className="ds-inline ds-unmute-expert"
-        onClick={()=>set({against:-2,shown:true})}><ArrowUUpLeft/>
-        {line('恢复 ','Restore ')}L{r.muted.layer} {expertName(r.muted.expert)}
+        onClick={()=>set({against:-2,ablate:-2,shown:true})}><ArrowUUpLeft/>
+        {line('恢复 ','Restore ')}L{r.muted.layer} {r.muted.channel===undefined?expertName(r.muted.expert):'G'+(r.muted.channel+1)}
       </button> : <button type="button" className="ds-inline ds-mute-expert"
-        onClick={()=>set({against:s.layer,dropRank:s.branchRank,outputRow:-1,shown:true})}>
+        onClick={()=>set({against:s.layer,ablate:-2,dropRank:s.branchRank,outputRow:-1,shown:true})}>
         {line('关掉 ','Mute ')}{expertName(d.branch.id)}
       </button>}
     </div>
@@ -76,7 +77,7 @@ function Readout({ui,d}:Detail) {
   const i=s.channel, row=d.index, r=d.current
   const id=s.outputRow>=0?d.winner:r.draw
   const append=()=>set({tail:[...s.tail,id.id],pick:-1,layer:0,depth:1,outputRow:-1,choice:-1,
-    manual:false,against:-2,branchRank:0,shown:true,focus:false,split:0})
+    manual:false,against:-2,ablate:-2,branchRank:0,shown:true,focus:false,split:0})
   return <>
     <div className="ds-deep-words" role="group" aria-label={line('选择候选词','Choose a candidate')}>
       {d.head.map(({candidate:c},j)=><button type="button" key={c.id} aria-pressed={row===j} data-word={j}
@@ -100,7 +101,7 @@ function Readout({ui,d}:Detail) {
           {visible(id.text)}
         </button>:
         <button type="button" className="ds-inline ds-depth-end" onClick={()=>set({pick:-1,tail:[],manual:false,choice:-1,
-          against:-2,outputRow:-1,depth:1,layer:0})}>{line('回到句尾','Original end')}</button>}
+          against:-2,ablate:-2,outputRow:-1,depth:1,layer:0})}>{line('回到句尾','Original end')}</button>}
     </div>
     <p className="ds-support">T = {s.temp} · {line('种子 ','Seed ')}{s.seed} · {line('下一轮恢复全部专家。','All experts return on the next pass.')}</p>
   </>
@@ -121,10 +122,11 @@ export function DepthControls({ui,d}:Detail) {
     </div>
     <div className="ds-runline ds-depth-context">
       <ContextTabs ui={ui}/>
-      {view===2&&d.canCompare?<SignalEntry ui={ui}/>:<span className="ds-depth-token">{visible(input.tokens[input.selected].text)}</span>}
+      {view===2&&d.canCompare?<SignalEntry ui={ui}/>:view===1&&d.canCompare&&!d.other&&
+        (!d.current.muted||d.current.muted.channel!==undefined)?<UnitEntry ui={ui} d={d}/>:<span className="ds-depth-token">{visible(input.tokens[input.selected].text)}</span>}
       {view===2&&!d.canCompare?<SignalEntry ui={ui}/>:view!==3 && d.canCompare ?
         <button type="button" className="ds-inline ds-other-sentence" aria-pressed={d.other}
-          onClick={()=>set({against:d.other?-2:-1,depth:1,shown:true,outputRow:-1})}>
+          onClick={()=>set({against:d.other?-2:-1,ablate:-2,depth:1,shown:true,outputRow:-1})}>
           {d.other?line('看原值','Raw values'):line('对比两句','Compare')}
         </button> :
         <button type="button" className="ds-inline ds-read-settings" onClick={ui.open}>

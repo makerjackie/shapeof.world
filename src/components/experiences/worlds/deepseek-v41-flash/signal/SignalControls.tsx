@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CaretRight, Graph, ListNumbers } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowRight, CaretDown, CaretRight, Graph, ListNumbers } from '@phosphor-icons/react'
 import { Transport } from '~/components/experiences/world-kit'
 import { pct, visible } from '../model'
 import { Range } from '../Controls'
@@ -6,8 +6,10 @@ import type { Session } from '../session'
 import type { DepthLens } from '../depth'
 import { expertName } from '../depth'
 import { numeric } from '../wire'
+import { LivePlot } from './LivePlot'
+import { Ripple, SwitchUnit } from './Unit'
 import { names, describe } from './words'
-import { selectStep, zoomTo } from './order'
+import { locateStep, selectStep, tourLength, visitStep, zoomTo } from './order'
 import type { Circuit } from './path'
 import '../styles/signal.css'
 
@@ -29,7 +31,7 @@ export function Datum({q}:{q:Circuit}) {
 
 export function liveDimension(q:Circuit,k:number){
   if(q.name==='gate'||q.name==='up'||q.name==='product')return q.link.j
-  if(q.name==='down')return q.link.i
+  if(q.name==='down')return q.link.j
   return k
 }
 
@@ -53,7 +55,9 @@ export function SignalControls({ui,d,q}:SignalProps) {
     if(curved)set({channel:dim})
     ui.explain(id)
   }
-  const end=q.order.length-1
+  const tour=s.tour
+  const address=tour?locateStep(s.layer,index):index
+  const end=(tour?tourLength:order.length)-1
   const keys=name==='index'?line('索引位置','Indexed key'):line('读取位置','Read row')
   return <>
     <div className="ds-runline ds-signal-nav" data-signal={name}>
@@ -67,12 +71,27 @@ export function SignalControls({ui,d,q}:SignalProps) {
       </label>
       <button type="button" className="ds-inline ds-next-stage" onClick={jump}>{nextLabel} <ArrowRight/></button>
     </div>
-    <Transport label={line('逐步看本层计算','Operations in this layer')} value={index} max={end} step={1}
-      playing={running} onPlay={play} playLabel={running?line('暂停','Pause'):line('从本层输入开始播放','Play from the layer input')}
-      start={line('层内','Layer')} readout={index+1+' / '+order.length}
-      onChange={n=>set(selectStep(n),'signal-step',n/end)}/>
+    <div className="ds-signal-track">
+      <label className="ds-walk-mode">
+        {tour?tour===2?line('快放','Fast'):line('全程','Full'):line('单层','Layer')}<CaretDown/>
+        <select aria-label={line('播放范围和速度','Playback range and speed')} value={tour}
+          onChange={e=>set({tour:Number(e.currentTarget.value) as 0|1|2,shown:true})}>
+          <option value={0}>{line('本层 · ','This layer · ')+order.length+line(' 步',' steps')}</option>
+          <option value={1}>{line('全程 · ','All layers · ')+tourLength+line(' 步',' steps')}</option>
+          <option value={2}>{line('全程快放 · ','All layers, fast · ')+tourLength+line(' 步',' steps')}</option>
+        </select>
+      </label>
+      <Transport label={tour?line('全网计算位置','Step across all layers'):line('逐步看本层计算','Operations in this layer')}
+        value={address} max={end} step={1} playing={running} onPlay={play}
+        playLabel={running?line('暂停','Pause'):tour?line('从这里播到读出','Continue to readout'):line('从本层输入开始播放','Play from the layer input')}
+        readout={address+1+' / '+(end+1)}
+        onChange={n=>set(tour?visitStep(n):selectStep(n),'signal-step',n/end)}/>
+    </div>
     <div className="ds-signal-axis">
-      {row?<Range name={keys} min={1} max={q.size} value={q.row+1} show={q.here}
+      {name==='phase'?<Range name={line('查询分量','Query axis')} min={1} max={12}
+        value={q.link.j+1} show={'Q'+(q.link.j+1)}
+        set={n=>set({channel:n-1,node:999+n,edge:-1},'signal-coordinate',n/12)}/>:
+        row?<Range name={keys} min={1} max={q.size} value={q.row+1} show={q.here}
         set={n=>set({keyRow:n-1,node:-1,edge:-1},'signal-key',n/q.size)}/>:
         q.axis==='branch' && (name==='sum'||name==='router')?
           <Range name={line('专家','Expert')} min={1} max={7} value={s.branchRank+1} show={expert}
@@ -80,20 +99,22 @@ export function SignalControls({ui,d,q}:SignalProps) {
           <Range name={line('分量','Coordinate')} min={1} max={12} value={dim+1} show={String(dim+1)}
             set={n=>set({channel:n-1,node:-1,edge:-1},'signal-coordinate',n/12)}/>}
     </div>
-    <button type="button" className="ds-assembly ds-signal-term" onClick={open} data-link={q.focus.edge}>
+    {curved&&d.current.muted?.channel!==undefined?<Ripple ui={ui} d={d}/>:<button type="button" className="ds-assembly ds-signal-term" onClick={open} data-link={q.focus.edge}>
       <span>{q.start} → {q.end}</span><Datum q={q}/><CaretRight/>
-    </button>
+    </button>}
     <div className="ds-runline ds-signal-more">
       <button type="button" className="ds-quiet ds-signal-guide" onClick={read}>
-        {curved?line('看 SiLU 曲线','Plot SiLU'):line('看原理','How it works')}<CaretRight/>
+        {curved?line('SiLU 曲线','Plot SiLU'):line('看原理','How it works')}<CaretRight/>
       </button>
       {q.axis==='branch'&&name!=='sum'&&name!=='router'?
         <button type="button" className="ds-inline ds-switch-branch" onClick={()=>set({branchRank:(s.branchRank+1)%7,node:-1,edge:-1})}>
           {line('换专家 ','Expert ')}{expert} ↻</button>:
         <button type="button" className="ds-inline ds-signal-results" onClick={()=>set({depth:3,shown:true})}>
           {visible(d.winner.text)} · {pct(d.winner.p)}<CaretRight/></button>}
+      {curved&&<SwitchUnit ui={ui} d={d} dim={dim}/>}
     </div>
-    <p className="ds-support">{line('球是数值。点球看输入，点线看它贡献多少。点算式核对完整一行。',
+    <div className="ds-inline-visual"><LivePlot ui={ui} d={d} q={q}/></div>
+    <p className="ds-support">{tour?line('全程可以跨层拖动。并行支路依次展示，播放速度不反映运行耗时。','Scrub across all layers. Parallel branches are shown in sequence. Playback speed is independent of runtime.'):line('球是数值。点球看输入，点线看它贡献多少。点算式核对完整一行。',
       'Each sphere stores a value. Select a sphere for its inputs or a wire for its contribution. Open the expression to see the complete row.')}</p>
   </>
 }

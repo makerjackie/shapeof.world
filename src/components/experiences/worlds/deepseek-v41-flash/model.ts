@@ -36,6 +36,7 @@ export type Setup = {
   cursor: number
   layer: number
   depth: 0 | 1 | 2 | 3 | 4 // architecture, overview, one layer, head, signal path
+  tour: 0 | 1 | 2 // a single layer, the entire path or the entire path at higher speed
   signal: number // index into this layer’s own operation order
   branchRank: number // 0..5 routed, 6 shared in the narrow 40-layer experiment
   against: number // -2 intact, -1 other sentence, 0..39 layer receiving an intervention
@@ -66,7 +67,7 @@ export type Setup = {
 export const initial: Setup = {
   at: 'tokens', shown: false, scene: 0, cut: 0, pick: -1, future: false,
   image: false, crop: 100, marker: 1, patch: -1, cached: false, long: false, split: 0, cursor: 65_535,
-  depth:0, signal:0, branchRank:0, against:-2, dropRank:0, outputRow:-1,
+  depth:0, tour:0, signal:0, branchRank:0, against:-2, dropRank:0, outputRow:-1,
   layer: 20, unit: -1, part: 0, point: 0, op: 'head', node: -1, edge: -1, channel: 0, tiny: -1,
   keyRow: -1, globalKey: false, ablate:-2, gain: 1, bias: 1, expert: -1, temp: 1, seed: 19, manual: false, choice: -1, tail: [], focus: false,
 }
@@ -80,7 +81,7 @@ export function stageOf(s: Setup): Stage {
 export function enter(s: Setup, at: Stop): Setup {
   const exploring = at === 'machine' || at === 'board' || at === 'flow' || at === 'neurons'
   const next:Setup = { ...s, at, shown: false, focus: false, pick: exploring ? s.pick : -1, future: false, gain: 1, ablate:-2,
-    depth:0, signal:0, against:-2, branchRank:0, dropRank:0,outputRow:-1 }
+    depth:0, tour:0, signal:0, against:-2, branchRank:0, dropRank:0,outputRow:-1 }
   if (exploring && s.at !== 'machine' && s.at !== 'board' && s.at !== 'flow' && s.at !== 'neurons') {
     next.unit = -1
     next.part = 0
@@ -194,7 +195,8 @@ export function publish(s: Setup, lang: Lang, local: boolean): ShareState {
       if(!local){
         const detail=[s.branchRank,s.against,s.dropRank,s.outputRow,s.channel].join('.')
         if(detail!=='0.-2.0.-1.0')data.d=detail
-        if(s.depth===4)data.z=[s.signal,s.node,s.edge,s.keyRow].join('.')
+        if(s.against>=0 && s.ablate>=0)data.ab=s.ablate
+        if(s.depth===4)data.z=[s.signal,s.node,s.edge,s.keyRow].join('.')+(s.tour?'.'+s.tour:'')
       }
     }
     if (s.at === 'flow' && !local && s.point) data.f = s.point
@@ -232,7 +234,7 @@ export function restore(params: Record<string, string>, lang: Lang): Setup {
   const cursor = (at === 'neurons' ? readPattern(params, 'n', /^(-?\d{1,5}\.){6}\d{1,3}$/, '') : '').split('.').map(Number)
   const depth = at==='machine' ? int('depth',0,0,4) as Setup['depth'] : 0
   const layer = at==='engram' ? Number(readOption(params,'layer',['1','14'],'1')) : int('layer',20,0,39)
-  const [position,pin,wire,bank] = (depth===4?readPattern(params,'z',/^\d{1,2}(\.-?\d{1,4}){3}$/,'0.-1.-1.-1'):'0.-1.-1.-1')
+  const [position,pin,wire,bank,speed] = (depth===4?readPattern(params,'z',/^\d{1,2}(\.-?\d{1,4}){3}(\.[12])?$/,'0.-1.-1.-1'):'0.-1.-1.-1')
     .split('.').map(Number)
   const signal = depth===4 ? Math.min(position,orderFor(layer).length-1) : 0
   const [node,edge,channel,tiny,keyRow,globalKey,gain]=cursor.length===7?cursor:[pin,wire,0,-1,bank,-1,100]
@@ -240,12 +242,12 @@ export function restore(params: Record<string, string>, lang: Lang): Setup {
     (depth ? readPattern(params,'d',/^[0-6]\.(-[12]|[0-9]|[1-3][0-9])\.[0-6]\.(-1|[0-5])\.([0-9]|1[01])$/,'0.-2.0.-1.0'):'0.-2.0.-1.0')
       .split('.').map(Number)
   const unit = !depth && u>=0 && u<=DRAFT && !isBlock(u) ? u : -1
-  const ablate = (tiny>=0 && tiny<=8 && ['expert','mix','head'].includes(op))
+  const ablate = depth && against>=0?Number(readPattern(params,'ab',/^(?:[0-9]|1[01])$/,'-2')) : (tiny>=0 && tiny<=8 && ['expert','mix','head'].includes(op))
     ? Number(readPattern(params,'ab',/^(?:-1|[0-9]|1[01])$/,'-2')) : -2
   const validHead = (node===-1 || (node>=0 && node<=12) || (node>=1000 && node<=1005)) &&
     edge>=-1 && edge<78 && gain>=0 && gain<=200
   return {
-    depth,signal,branchRank,against,dropRank,outputRow,
+    depth,tour:speed===1||speed===2?speed:0,signal,branchRank,against,dropRank,outputRow,
     point: at === 'flow' ? int('f',0,0,12) : 0,
     unit, part: Math.min(unit===-1?8:stations(unit).length-1,part), op,
     node: node>=0 && node<6000 && node%1000<13 ? node : -1, edge: edge>=0 && edge<512 ? edge : -1,

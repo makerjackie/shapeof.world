@@ -165,11 +165,11 @@ export function DepthFacts(props:Detail&Pages){
         <button key={key} type="button" aria-pressed={page===key} data-page={key} onClick={()=>change(key)}>{name}</button>
       )}
     </div>
-    <div className="ds-eval ds-depth-active"><span>{here} · #{d.current.position}</span><b>{page==='effects'? '40 × 7':
+    <div className="ds-eval ds-depth-active"><span>{here} · #{d.current.position}</span><b>{page==='effects'? '40 × 7 × 12':
       page==='output'?'H → 6':'L'+s.layer+' · '+d.layer.kind+(page==='experts'?' · '+expertName(d.branch.id):'')}</b></div>
     {page!=='effects' && d.different && <small>{d.other?
       line('对照为另一句相同 ID 的位置。','Reference is the other context for the same ID.'):
-      line('已静音 ','Muted ')+ 'L'+d.cutLayer+' '+expertName(d.graph.muted)}</small>}
+      line('已关闭 ','Muted ')+ 'L'+d.cutLayer+' '+expertName(d.current.muted!.expert)+(s.ablate>=0?' · SiLU['+(s.ablate+1)+']':'')}</small>}
     {page!=='wire' && page!=='effects' && page!=='output'&& <LayerControl ui={ui}/>}
     {page==='wire'&&ui.lab.signal?<SignalFacts ui={ui} d={d} q={ui.lab.signal}/>:page==='layers'?<Trajectory {...props}/>:page==='attention'?<AttentionMath ui={ui} d={d}/>:
       page==='experts'?<ExpertMath ui={ui} d={d}/>:page==='output'?<Output ui={ui} d={d}/>:<DepthScan ui={ui} d={d}/>}

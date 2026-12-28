@@ -200,7 +200,8 @@ export function useSession(lang: Lang) {
     }
     const first = walk(s,true)
     if (!first) return
-    if (paused.current!==s || !walk(s)) change(first,'gather',.4,'walk')
+    if(s.depth===4&&s.tour)change({...s,shown:true},'gather',.4,'walk')
+    else if (paused.current!==s || !walk(s)) change(first,'gather',.4,'walk')
     run(true)
   }
   const advance = useCallback((next:Setup|null)=>{
@@ -237,7 +238,7 @@ export function useSession(lang: Lang) {
         if(row>=0)set({depth:3,outputRow:row,shown:true})
       }
       if(what==='token' && index>=0 && index<lab.input.ids.length)
-        set({pick:index,choice:-1,manual:false,against:-2,outputRow:-1,depth:details?s.depth:1,shown:true})
+        set({pick:index,choice:-1,manual:false,against:-2,ablate:-2,outputRow:-1,depth:details?s.depth:1,shown:true})
       return
     }
     if (what==='module') {

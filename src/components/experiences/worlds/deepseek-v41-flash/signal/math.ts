@@ -177,7 +177,7 @@ export function signalMath(d:DepthLens,name:SignalName,k:number,row:number,branc
       const q=p.col('Q₀',a.qRaw)
       const t=p.col('Q',a.q)
       p.rotate(q,t,l.id,l.position)
-      p.see(t,k)
+      p.see(t,k<6?k+6:k)
       break
     }
     case 'local': {
@@ -227,7 +227,12 @@ export function signalMath(d:DepthLens,name:SignalName,k:number,row:number,branc
       p.map(g,upper,'min(10,x)')
       const result=p.col('SiLU',e.silu)
       p.map(upper,result,'SiLU')
-      p.see(result,k)
+      if(e.blocked!==null){
+        const off=p.col('Mask',e.effective,'value',{active:e.effective.map((_,j)=>j!==e.blocked)})
+        p.muted=true
+        p.diag(result,off,e.effective.map((_,j)=>j===e.blocked?0:1))
+        p.see(k===e.blocked?off:result,k)
+      }else p.see(result,k)
       break
     }
     case 'up': {
@@ -239,7 +244,7 @@ export function signalMath(d:DepthLens,name:SignalName,k:number,row:number,branc
       break
     }
     case 'product': {
-      const g=p.col('SiLU',e.silu)
+      const g=p.col(e.blocked===null?'SiLU':'Mask',e.effective,'value',{active:e.effective.map((_,j)=>j!==e.blocked)})
       const u=p.col('g×u',e.product)
       p.diag(g,u,e.clampedUp,'product')
       p.diag(u,p.col('×λ',e.weighted),e.weight)

@@ -32,13 +32,15 @@ function validate(r: DepthRequest) {
     !Number.isInteger(mute.expert) || mute.expert < 0 || mute.expert > spec.sharedId)) {
     throw new RangeError('invalid intervention')
   }
+  if(mute?.channel!==undefined && (!Number.isInteger(mute.channel)||mute.channel<0||mute.channel>=spec.expertWidth))
+    throw new RangeError('invalid post-SiLU dimension')
   return position
 }
 
 function report(r: DepthRequest, ids: readonly number[], body: DepthPass): DepthRun {
   const { lang, temperature = 1, seed = 19 } = r
   const position = ids.length - 1
-  const muted = r.mute ? { layer: r.mute.layer, expert: r.mute.expert } : null
+  const muted = r.mute ? { ...r.mute } : null
   const { embedding, layers, scale, hidden } = body
   const readout = depthReadout(lang)
   const terms = readout.map(row => row.map((w, i) => w * hidden[i]))
@@ -96,13 +98,13 @@ export function createDepth() {
       altered = undefined
     }
     let body: DepthPass = latest.body
-    const muted = r.mute ? { layer: r.mute.layer, expert: r.mute.expert } : null
+    const muted = r.mute ? { ...r.mute } : null
     if (muted) {
       const { layer, expert } = muted
       if (expert !== spec.sharedId && !body.layers[layer].gate.selected.includes(expert)) {
         throw new RangeError('expert not selected at this layer and position')
       }
-      if (!altered || altered.mute.layer !== layer || altered.mute.expert !== expert) {
+      if (!altered || altered.mute.layer !== layer || altered.mute.expert !== expert || altered.mute.channel !== muted.channel) {
         // One isolated position, same causal prefix. All later layers see the
         // new result, including their own routers and global projections.
         altered = { mute: { ...muted }, body: replay(history, ids, latest.body, muted) }
