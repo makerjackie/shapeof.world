@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { zoomTo } from './signal/order'
 import { Range } from './Controls'
 import { numeric } from './wire'
 import type { Session } from './session'
@@ -58,5 +59,5 @@ export function Terms({ui,inputs,weights,terms,tag}:{ui:Session;inputs:Vec;weigh
 export function LayerControl({ui}:Pick<Detail,'ui'>) {
   const {copy:{line},lab:{s},set}=ui
   return <Range min={0} max={39} value={s.layer} name={line('层号','Layer')} show={'L'+s.layer}
-    set={layer=>set({layer,shown:true},'inspect-depth',layer/39)}/>
+    set={layer=>set({...ui.lab.signal?zoomTo(layer,ui.lab.signal.name):{},layer,shown:true},'inspect-depth',layer/39)}/>
 }

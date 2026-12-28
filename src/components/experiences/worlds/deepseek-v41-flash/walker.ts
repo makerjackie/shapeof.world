@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { orderFor, selectStep } from './signal/order'
 import { networkOps, type NetworkOp } from './mini/network-types'
 import type { Setup } from './model'
 import { DRAW, ENTRY, machineIndex, nextUnit, stations, unitAt } from './pathway'
@@ -14,6 +15,10 @@ export function walk(s:Setup, restart=false):Setup | null {
   const index = machineIndex(s)
   switch(s.at) {
     case 'machine':
+      if(s.depth===4){
+        const index=restart?0:s.signal+1
+        return index<orderFor(s.layer).length ? {...next,...selectStep(index)} : null
+      }
       if (s.depth) {
         if (!restart && s.depth===3) return null
         if (!restart && s.layer===39) return {...next,depth:3,channel:0}
@@ -40,7 +45,7 @@ export function useWalk(s:Setup, running:boolean, advance:(state:Setup|null)=>vo
     if (!running) return
     const unit = machineIndex(s)
     const hold = s.at==='machine' && s.depth ?
-      s.depth===3?1750:[0,1,2,8,14,19,20,24,28,32,36,39,s.against].includes(s.layer)?1160:445
+      s.depth===4?3050:s.depth===3?1750:[0,1,2,8,14,19,20,24,28,32,36,39,s.against].includes(s.layer)?1160:445
       : s.at==='neurons' || s.at==='board' ? 2550 : s.at==='flow' ? 1830 :
       [0,1,2,4,5,11,17,23,27,31,35,39,42,43,44].includes(unit) ? 1500 : 440
     let timer = 0

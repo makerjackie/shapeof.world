@@ -1,4 +1,5 @@
 import type { Panorama } from './mini/panorama'
+import type { DrawFrame } from './signal/plot'
 import type { NetworkFrame } from './mini/network-types'
 
 /** Integration contract. Positions and layers are zero-based. All spans are half-open. */
@@ -84,6 +85,7 @@ export interface DepthGraph {
 }
 export interface Explore {
   depth?: DepthGraph
+  signal?: DrawFrame
   entrance?: { router: NetworkFrame; mix: NetworkFrame }
   module: number
   modules: readonly MachineModule[]

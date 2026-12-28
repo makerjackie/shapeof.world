@@ -7,6 +7,7 @@ import { isBlock, machineIndex, machineModules, machineWeight, stations } from '
 import { networkFrame } from './mini/network'
 import { muteExpert } from './mini/intervention'
 import { panorama } from './mini/panorama'
+import { selectSignal } from './signal/path'
 import { probe } from './wire'
 import { depthRecords, useDepth } from './depth'
 import { makeVision, sampleCache, slotOf, type Picture } from './picture'
@@ -46,6 +47,7 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
     return () => window.cancelIdleCallback(pending)
   }, [sample, local, expectImage, s.image])
   const depth = useDepth(s,lang)
+  const signal=useMemo(()=>depth&&s.depth===4?selectSignal(depth,s):null,[depth,s])
   const vision = useMemo(() => s.image && !s.depth ? makeVision(local ?? sample.read(), s.crop) : null,
     [s.image, s.crop, local, sample, s.depth])
   const slots = vision?.grid.count ?? 0
@@ -145,7 +147,8 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
     modules: stage==='board' ? parts : stage==='machine' ? machineModules(!!slots) : [],
     module: stage==='board' ? partIndex : stage==='flow' || opening ? s.point : unit,
     entrance:frames.entrance, depth:depth?.graph,
-    flow, net:wire?.net ?? base, node:wire?.focus.node ?? -1, edge:wire?.focus.edge ?? -1,
+    flow, net:wire?.net ?? base, signal:signal?.net,
+    node:signal?.focus.node ?? wire?.focus.node ?? -1, edge:signal?.focus.edge ?? wire?.focus.edge ?? -1,
   } : undefined
 
   const scene: Omit<SceneProps, 'onPick' | 'reset' | 'reduced'> = {
@@ -170,7 +173,7 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
   return {
     lang, s, key, input, stage, step, anchor, final, run, position, attention, imageWeight,
     choices, choice, next, drawn, gate, expert, rank, length, minPrompt, ced, layer, sparse, compare, scene,
-    unit, parts, part, partIndex, flow, point, wire, intervention, depth,
+    unit, parts, part, partIndex, flow, point, wire, intervention, depth, signal,
     vision, cell, imageSlot, slots, imageEffect, local: !!local && s.image,
   }
 }

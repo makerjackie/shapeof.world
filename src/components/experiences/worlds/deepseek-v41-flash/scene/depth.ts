@@ -1,11 +1,13 @@
 import type { DepthGraph, SceneProps } from '../contract'
 import { arc, badge, bank, bead, finish, fraction, lead, panel, relative, type Panel } from './depth-parts'
+import { signalOrder, type SignalName } from '../signal/order'
 import { stack } from './depth-stack'
 import { chip, cyan, gold, ice, mint, navy, peak, periwinkle, piece, plate, polarity } from './parts'
 import { add, clamp, curve, type Pick, type V } from './space'
 
 const muted=0x697c8e
 const neutral=0x6598b2
+const step=(name:SignalName):Pick=>['module',signalOrder.indexOf(name)]
 const branch=(id:number):Pick=>['expert',id]
 const target=(id:number):Pick=>['candidate',id]
 const node=(i:number):Pick=>['node',i]
@@ -27,15 +29,15 @@ function bundle(view:Panel, bank:V[], port:V, inbound:boolean, time:[number,numb
 function layerLabels(view:Panel, p:SceneProps) {
   const zh=p.lang==='zh'
   const v=view.tall ? 5.133 : 4.919
-  const heading=(u:number,text:string,width:number,color:number)=>badge(view,[u,v,.13],
-    text,view.tall ? Math.min(1.73,width) : width,.815,color)
-  heading(-9.68,zh ? '输入' : 'Input',1.79,0x175955)
-  heading(-6.09,zh ? '注意后' : 'After',1.756,0x175955)
-  heading(-4.128,'RMS',1.481,navy)
-  heading(5.264,'Σ',.89,0x44477e)
-  heading(9.43,zh ? '输出' : 'Out',1.75,0x44477e)
+  const heading=(u:number,text:string,width:number,color:number,name:SignalName)=>badge(view,[u,v,.13],
+    text,view.tall ? Math.min(1.73,width) : width,.815,color,step(name))
+  heading(-9.68,zh ? '输入' : 'Input',1.79,0x175955,'entry')
+  heading(-6.09,zh ? '注意后' : 'After',1.756,0x175955,'carry')
+  heading(-4.128,'RMS',1.481,navy,'router')
+  heading(5.264,'Σ',.89,0x44477e,'sum')
+  heading(9.43,zh ? '输出' : 'Out',1.75,0x44477e,'send')
   const mark='L'+p.layer+' · 6 + 1'
-  badge(view,[.27,view.tall ? 5.96 : v,.18],mark,view.tall ? 2.77 : 4.16,.873,0x454981)
+  badge(view,[.27,view.tall ? 5.96 : v,.18],mark,view.tall ? 2.77 : 4.16,.873,0x454981,step('gate'))
 }
 
 /** Branch values are already weighted. Build the sum in the original
@@ -53,8 +55,8 @@ function layer(p:SceneProps, graph:DepthGraph, aspect:number) {
   const output=series(graph.outputs[p.layer],9.43,.313,.976)
   const attn:V=[-7.83,-.132,.479], hc:V=[7.378,-.132,.411]
   const zh=p.lang==='zh'
-  badge(view,attn,zh ? '注意力' : 'Attn',1.815,.865,0x16655a)
-  badge(view,hc,'mHC',1.725,.867,0x474c90)
+  badge(view,attn,zh ? '注意力' : 'Attn',1.815,.865,0x16655a,step('prepare'))
+  badge(view,hc,'mHC',1.725,.867,0x474c90,step('mix'))
   bundle(view,input,attn,true,[.048,.152])
   bundle(view,after,attn,false,[.152,.231])
   bundle(view,sums,hc,true,[.762,.868])

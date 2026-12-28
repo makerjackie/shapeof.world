@@ -15,6 +15,7 @@ const duration = .58
 /** A cutaway, an activation panorama and a single layer have distinct saved
  * orbits even when they belong to the same narrative step. */
 export function viewKey(p: SceneProps) {
+  if (p.stage==='machine' && p.explore?.signal) return 'depthSignal'
   if (p.stage==='machine' && p.explore?.depth) return 'depth'+p.explore.depth.view
   return p.stage==='tokens' && p.explore?.entrance && p.explore.net && p.explore.flow
     ? 'neuralOpening' : p.stage
@@ -51,7 +52,8 @@ export function depart(frame: Frame, model: Assembly, old: SceneProps, next: Sce
     size: b.size[0] * frame.scale, elapsed: 0,
   }
   if (old.stage==='machine' && next.stage==='machine') {
-    const source=old.explore?.depth?.view ?? 0, destination=next.explore?.depth?.view ?? 0
+    const source=old.explore?.signal ? 2.5 : old.explore?.depth?.view ?? 0
+    const destination=next.explore?.signal ? 2.5 : next.explore?.depth?.view ?? 0
     if (destination>source) {
       const [u,v]=project(frame,model.lookAt ?? part.at)
       flight.opening=tap ?? [u/frame.width,v/frame.height]

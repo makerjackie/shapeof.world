@@ -29,7 +29,7 @@ export function Inspector({ ui }: Props) {
   const { close, lab, w, copy: { line } } = ui
   const { s, input } = lab
   const item = input.tokens[input.selected]
-  const [page,toPage]=useState<Page>(s.depth===2?'experts':s.depth===3?'output':'layers')
+  const [page,toPage]=useState<Page>(s.depth===4?'wire':s.depth===2?'experts':s.depth===3?'output':'layers')
   const change=(next:Page)=>{
     toPage(next)
     const card=dialog.current?.querySelector<HTMLElement>('.wk-card')

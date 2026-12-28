@@ -1,4 +1,4 @@
-import type { NetworkFrame } from '../mini/network-types'
+import type { DrawFrame } from '../signal/plot'
 
 export function nodeKey(column: number, index: number) {
   return 1000 * column + index
@@ -7,7 +7,7 @@ export function nodeKey(column: number, index: number) {
 /** Resolve a user's tap without ever inventing a connection. A node tap selects
  * its strongest incoming contribution (or outgoing if it is an input), while an
  * explicit wire tap is anchored at its destination. Both IDs are zero-based. */
-export function resolveFocus(net: NetworkFrame, node = -1, edge = -1): {node:number; edge:number} {
+export function resolveFocus(net: DrawFrame, node = -1, edge = -1): {node:number; edge:number} {
   const { columns, edges, op } = net
   const forced = edges[edge]
   if (forced) {

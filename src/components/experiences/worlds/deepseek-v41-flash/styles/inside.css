@@ -77,7 +77,7 @@
   .ds41 .ds-support { display:none; }
   .wk .ds41 .ds-launch .wk-action.is-outline { font-size:13px; min-height:36px; padding:0 12px; }
 }
-@container (max-height:735px) and (max-width:720px), (max-height:535px) {
+@container ((max-height:735px) and (max-width:720px)) or (max-height:535px) {
   .wk .ds41 .wk-transport > div { height:37px; gap:6px; padding-right:9px; }
   .wk .ds41 .wk-transport .wk-round { width:29px; height:29px; }
   .wk .ds41 .wk-transport span,.wk .ds41 .wk-transport output { font-size:12px; }
@@ -193,7 +193,7 @@
 .ds41 .ds-path-links { display:inline-flex; align-items:center; gap:clamp(10px,1.4cqw,22px); flex:none; }
 .wk .ds41 .ds-path-links button { gap:5px; padding-inline:0; white-space:nowrap; }
 .wk .ds41 .ds-path-links .ds-start-depth svg { color:var(--wk-accent); width:13px; height:13px; }
-@container (max-width:380px), (orientation:landscape) and (max-width:1100px) {
+@container (max-width:380px) or ((orientation:landscape) and (max-width:1100px)) {
   .wk .ds41 .ds-path-links button { gap:2px; font-size:12px; }
   .wk .ds41 .ds-path-links button svg { display:none; }
   .ds41 .ds-path-links { gap:12px; }

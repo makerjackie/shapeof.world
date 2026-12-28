@@ -4,6 +4,7 @@ import { Tabs } from '~/components/experiences/world-kit'
 import { Evidence, Range } from './Controls'
 import { AttentionMath, TokenStrip } from './DepthAttention'
 import { CoordinatesTable, LayerControl, norm2, vec, type Detail } from './DepthCells'
+import { SignalFacts } from './signal/SignalFacts'
 import { DepthScan } from './DepthScan'
 import { ExpertMath, Projection } from './DepthWeights'
 import { depthCounts } from './mini/depth'
@@ -12,7 +13,7 @@ import { difference, pct, pretty, visible } from './model'
 import { Learn } from './Operators'
 import { numeric } from './wire'
 
-export type Page='layers'|'attention'|'experts'|'output'|'effects'
+export type Page='wire'|'layers'|'attention'|'experts'|'output'|'effects'
 type Pages={page:Page;change:(value:Page)=>void}
 
 export function Method({ui,d}:Detail){
@@ -158,6 +159,7 @@ export function DepthFacts(props:Detail&Pages){
   return <>
     <Evidence type="mini">{line('独立微型网络 · 40 层 · 12 维 · 仅文字','Separate miniature · 40 layers · 12D · text')}</Evidence>
     <div className="ds-chips ds-depth-pages">
+      {ui.lab.signal && <button type="button" data-page="wire" aria-pressed={page==='wire'} onClick={()=>change('wire')}>{line('连线','Wire')}</button>}
       {([['layers',line('层间','Path')],['attention',line('注意力','Attention')],['experts',line('专家','Expert')],
         ['output',line('读出','Head')],['effects',line('干预图','Effects')]] as const).map(([key,name])=>
         <button key={key} type="button" aria-pressed={page===key} data-page={key} onClick={()=>change(key)}>{name}</button>
@@ -168,8 +170,8 @@ export function DepthFacts(props:Detail&Pages){
     {page!=='effects' && d.different && <small>{d.other?
       line('对照为另一句相同 ID 的位置。','Reference is the other context for the same ID.'):
       line('已静音 ','Muted ')+ 'L'+d.cutLayer+' '+expertName(d.graph.muted)}</small>}
-    {page!=='effects' && page!=='output'&& <LayerControl ui={ui}/>}
-    {page==='layers'?<Trajectory {...props}/>:page==='attention'?<AttentionMath ui={ui} d={d}/>:
+    {page!=='wire' && page!=='effects' && page!=='output'&& <LayerControl ui={ui}/>}
+    {page==='wire'&&ui.lab.signal?<SignalFacts ui={ui} d={d} q={ui.lab.signal}/>:page==='layers'?<Trajectory {...props}/>:page==='attention'?<AttentionMath ui={ui} d={d}/>:
       page==='experts'?<ExpertMath ui={ui} d={d}/>:page==='output'?<Output ui={ui} d={d}/>:<DepthScan ui={ui} d={d}/>}
   </>
 }

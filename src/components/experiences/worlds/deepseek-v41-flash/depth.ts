@@ -57,7 +57,7 @@ export function depthView(comparison:Sweep,s:Setup) {
   const winner=head[index].candidate
   const initial=before.choices.find(t=>t.id===winner.id)!
   const graph:DepthGraph={
-    view:s.depth||1,outputs,differences,cut:cutLayer,muted:current.muted?.expert??-1,
+    view:s.depth===4?2:s.depth||1,outputs,differences,cut:cutLayer,muted:current.muted?.expert??-1,
     input:layer.input,afterAttention:layer.afterAttention,expertInput:layer.expertInput,
     branches,expert,hidden:current.hidden,head,target:winner.id,channel:s.channel,
   }

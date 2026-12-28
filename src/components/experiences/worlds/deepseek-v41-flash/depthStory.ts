@@ -2,6 +2,7 @@ import type { Words } from './copy'
 import { expertName, type DepthLens } from './depth'
 import type { Lab } from './lab'
 import { pct, visible } from './model'
+import { describe } from './signal/words'
 import { numeric } from './wire'
 
 export function depthStory(l:Lab,d:DepthLens,w:Words) {
@@ -10,6 +11,15 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
   const line=(a:string,b:string)=>lang==='en'?b:a
   const phrase=visible(input.tokens[input.selected].text)
   const top=visible(r.choices[0].text)
+  if(l.signal){
+    const q=l.signal
+    const {title,note,short}=describe(d,s,q)
+    const label='L'+s.layer+' · '+(q.index+1)+' / '+q.order.length
+    const link=q.start+' → '+q.end
+    const summary=label+' · '+title+' · '+link
+    return {title,text:note,short,narrow:label,caption:[w.mini,label+' · '+link],
+      summary,cinema:line('40 层微型实算','40-layer miniature')+' · '+label+' · '+title}
+  }
   const id=layer.id
   const which=(id<20?line('编码','Encoder '):line('解码','Decoder '))+(id%20+1)
   const selected='L'+id+' · '+which
@@ -31,8 +41,8 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
     ? line('把最后的向量归一化。每个候选各有 12 个乘积，相加就是它的分数。点一个词或一条线看算式。',
       'Normalize the final state. Each candidate score sums 12 products. Pick a word or wire to inspect it.')
     : !opening
-    ? line('注意力先读入信息。六个入选专家和共享专家 S 分别计算，合起来写回四路。再点已选专家，拆开它的矩阵。',
-      'Attention reads first. Six routed experts and S write their sum into four streams. Tap the selected expert again to inspect its matrices.')
+    ? line('点「追踪这一层」，从输入一路看到输出。也可以点图中的注意力、专家或 mHC，直接打开那道计算。',
+      'Trace the layer from input to output, or tap Attn, an expert or mHC to go directly to a calculation.')
     : d.other
     ? line('显示当前句减去另一句。入口一样，前文和位置可能不同。','Current minus other context. The embedding matches, but context and position can change. ')+compare
     : r.muted
@@ -40,7 +50,7 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
     : line('每层留下一组 12 个数。拖动选层，关掉一个专家，看变化能传多远。',
         'Every layer leaves twelve numbers. Scrub to a layer and mute one expert to see how far the change travels.')
   const short=head?line('点候选词或连线看乘积。','Pick a word or a wire.')
-    :!opening?line('再点选中专家，查看每个乘积。','Tap the selected expert to see its math.')
+    :!opening?line('点「追踪这一层」查看每一步。','Trace this layer, one operation at a time.')
     :d.different?shift+compare:line('拖动选层，再关掉一位专家。','Pick a layer and mute an expert.')
   const here=head?'H'+(s.channel+1)+' → '+label:selected
   const caption=head?here+' · '+pct(winner.p):d.different?

@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUUpLeft, ArrowBendDownRight, CaretRight, Graph, Shuffle } from '@phosphor-icons/react'
 import { Tabs, Transport } from '~/components/experiences/world-kit'
+import { SignalEntry, SignalControls } from './signal/SignalControls'
 import { ContextTabs, Range } from './Controls'
 import { expertName, type DepthLens } from './depth'
 import { MAX_TAIL, pct, visible } from './model'
@@ -108,6 +109,7 @@ function Readout({ui,d}:Detail) {
 export function DepthControls({ui,d}:Detail) {
   const {lab:{s,input},copy:{line},set,go}=ui
   const view=s.depth
+  if(ui.lab.signal)return <SignalControls ui={ui} d={d} q={ui.lab.signal}/>
   return <>
     <div className="ds-runline ds-depth-views">
       <button type="button" className="ds-quiet ds-end-depth" onClick={()=>go('machine',{unit:-1,shown:true})}>
@@ -119,8 +121,8 @@ export function DepthControls({ui,d}:Detail) {
     </div>
     <div className="ds-runline ds-depth-context">
       <ContextTabs ui={ui}/>
-      <span className="ds-depth-token">{visible(input.tokens[input.selected].text)}</span>
-      {view!==3 && d.canCompare ?
+      {view===2&&d.canCompare?<SignalEntry ui={ui}/>:<span className="ds-depth-token">{visible(input.tokens[input.selected].text)}</span>}
+      {view===2&&!d.canCompare?<SignalEntry ui={ui}/>:view!==3 && d.canCompare ?
         <button type="button" className="ds-inline ds-other-sentence" aria-pressed={d.other}
           onClick={()=>set({against:d.other?-2:-1,depth:1,shown:true,outputRow:-1})}>
           {d.other?line('看原值','Raw values'):line('对比两句','Compare')}

@@ -32,7 +32,7 @@ function build(p: SceneProps, aspect: number): Assembly {
       lens(rack, p, aspect)
       return rack
     }
-    case 'machine': return p.explore?.depth ? depth(p,p.explore.depth,aspect) : machine(p,aspect)
+    case 'machine': return p.explore?.signal ? neurons(p,aspect) : p.explore?.depth ? depth(p,p.explore.depth,aspect) : machine(p,aspect)
     case 'board': return board(p, aspect)
     case 'flow': return flow(p, aspect)
     case 'neurons': return neurons(p, aspect)

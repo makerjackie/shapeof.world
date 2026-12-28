@@ -10,6 +10,7 @@ import { localPicture, type Picture } from './picture'
 import { useSonifier, type Cue } from './sound'
 import { story } from './story'
 import { machineIndex, unitAt } from './pathway'
+import { signalOrder, zoomTo } from './signal/order'
 import { operatorAt, useWalk, walk } from './walker'
 import type { OperatorId } from './evidence/operators'
 
@@ -211,6 +212,15 @@ export function useSession(lang: Lang) {
   const onPick: SceneProps['onPick'] = (what, index) => {
     if(lab.depth) {
       const d=lab.depth
+      const q=lab.signal
+      if(q && (what==='node'||what==='edge')){
+        const selected=what==='node'?q.focus.node:q.focus.edge
+        if(index===selected)open()
+        else if(what==='edge'&&q.net.edges[index])set({...q.pair(index),shown:true})
+        else if(what==='node')set({node:index,edge:-1,shown:true})
+        return
+      }
+      if(what==='module' && signalOrder[index]){set(zoomTo(s.layer,signalOrder[index]));return}
       if(what==='layer' && index>=0 && index<40)
         set({layer:index,depth:index===s.layer?2:1,shown:true})
       if(what==='expert'){

@@ -1,5 +1,6 @@
 import type { SceneProps } from '../contract'
-import type { NetworkColumn, NetworkFrame } from '../mini/network-types'
+import type { DrawFrame } from '../signal/plot'
+import type { NetworkColumn } from '../mini/network-types'
 import { chip, gold, ice, light, navy, neutral, newModel, path, peak, plate, polarity, solid } from './parts'
 import { openWidth } from './backbone'
 import { nodeKey, resolveFocus } from './select'
@@ -28,7 +29,7 @@ interface Pin {
   magnitude: number
 }
 
-function contacts(net: NetworkFrame, width: number, words: number, height: number) {
+function contacts(net: DrawFrame, width: number, words: number, height: number) {
   // A slight physical stagger separates neighbouring contacts on short screens.
   const n = net.columns.length
   const total = width - words - 1.5
@@ -60,7 +61,7 @@ function contacts(net: NetworkFrame, width: number, words: number, height: numbe
   })
 }
 
-function readout(m: Assembly, p: SceneProps, net: NetworkFrame, width: number, node: number, edge: number, side: boolean, height: number) {
+function readout(m: Assembly, p: SceneProps, net: DrawFrame, width: number, node: number, edge: number, side: boolean, height: number) {
   const y = -height / 2 - 1.08
   const scale = width / 9.6, right = width / 2 + 2.61
   const location = (x: number): V => side ? [right,x < 0 ? 1.11 : x > 1 ? -2.57 : -.73,.51] : [x * scale,y,.51]
@@ -106,7 +107,7 @@ export function neurons(p: SceneProps, aspect: number): Assembly {
   const side = aspect >= 2.23
   const m = side ? newModel(.16,.12,-.009) : newModel(.23, .14, -.031)
   const explore = p.explore
-  const net = explore?.net
+  const net = explore?.signal ?? explore?.net
   if (!net?.columns.length) {
     chip(m, p, [0, 0, 0], 2.48)
     return m

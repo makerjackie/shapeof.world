@@ -28,7 +28,7 @@ const depth:Record<1|2|3,Pair>={
 /** Only the type of view changes this label. No layer, channel, live value,
  * filenames or local content is announced while the user scrubs or rotates. */
 export function sceneLabel(p:SceneProps) {
-  const description=p.stage==='machine' && p.explore?.depth ? depth[p.explore.depth.view]
+  const description=p.explore?.signal ? scenes.neurons : p.stage==='machine' && p.explore?.depth ? depth[p.explore.depth.view]
     : p.stage==='tokens' && p.explore?.entrance ? entrance
     : scenes[p.stage]
   return p.lang==='zh'

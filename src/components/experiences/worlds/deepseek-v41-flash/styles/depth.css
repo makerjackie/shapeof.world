@@ -79,7 +79,7 @@
   .wk .ds41 .ds-depth-result :is(.ds-depth-append,.ds-unmute-expert) svg { display:none; }
   .wk .ds41 .ds-depth-context .ds-depth-token { max-width:20%; }
 }
-@container (max-width:720px) and (orientation:portrait), (max-aspect-ratio:9/10) {
+@container ((max-width:720px) and (orientation:portrait)) or (max-aspect-ratio:9/10) {
   .wk .ds41[data-lens=true][data-depth] .ds-bench > .ds-depth-result { display:flex; }
   .wk .ds41[data-lens=true][data-depth] .ds-bench > .ds-depth-term { display:flex; }
 }
@@ -90,7 +90,7 @@
 @container (max-height:780px) {
   .wk .ds41[data-depth] :is(.ds-more,.ds-support) { display:none; }
 }
-@container (max-height:620px) and (max-width:390px), (max-height:422px) and (orientation:landscape) {
+@container ((max-height:620px) and (max-width:390px)) or ((max-height:422px) and (orientation:landscape)) {
   .wk .ds41[data-depth="3"] .ds-depth-context { display:none; }
   .wk .ds41[data-depth="3"] .ds-bench { gap:2px; }
   .wk .ds41[data-depth="3"] .ds-runline.ds-depth-result { min-height:28px; }
