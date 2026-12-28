@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useIncomingShareState } from '~/components/experiences/useShareableState'
 import { isWorldPaused } from '~/lib/world-playback'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
@@ -8,6 +8,7 @@ import { atCrank, scrubTransmission, sparkCue } from './driveline'
 import { journey, setup, type Place, type Setup } from './journey'
 import type { SystemId } from './parts'
 import { createBrakeState } from './brake-model'
+import { Descent, readDescentView, type DescentView } from './descent'
 
 type Update = Partial<Setup>
 const ease = (t: number) => t * t * (3 - 2 * t)
@@ -24,6 +25,13 @@ export function useDrive() {
 	})
 	const [s, set] = useState(initial.s)
 	const [cut, setCut] = useState(0)
+	const [descentView, inspectDescent] = useState<DescentView | undefined>(() =>
+		initial.s.place === 'descent' ? readDescentView(incoming) : undefined,
+	)
+	const descent = useMemo(
+		() => s.place === 'descent' ? new Descent(initial.s.place === 'descent' ? incoming : {}, cut === 0) : undefined,
+		[s.place, initial, incoming, cut],
+	)
 	const requestedShot = useRef(0),
 		previous = useRef<Setup>(s)
 	const [restart, setRestart] = useState(0)
@@ -84,7 +92,8 @@ export function useDrive() {
 				next = setup(place, bench)
 			previous.current = before
 			next.assembly = assembly
-			next.paused = reduced || capture
+			next.paused ||= reduced || capture
+			inspectDescent(undefined)
 			if (!reset && place === 'gear' && before.place === 'bank') next.crank = angleRef.current
 			if (!reset && place === 'brake' && before.place === 'turn') {
 				next.wheel = before.wheel
@@ -179,12 +188,28 @@ export function useDrive() {
 
 	const show = useCallback(() => {
 		const now = latest.current
+		if (now.place === 'descent' && descent) {
+			descent.seek(reduced ? descent.end : 0)
+			update({ shown: true, paused: reduced })
+			return
+		}
 		update({ shown: true, paused: reduced })
 		if (now.place === 'bay') animate(1.45, (t) => ({ rpm: Math.round(800 + 2400 * t) }))
 		if (now.place === 'gear') update({ gear: 3, shown: true })
 		if (now.place === 'diff') animate(1.3, (t) => ({ wheel: Math.round(540 * t) }))
 		if (now.place === 'brake') update({ pedal: 300, shown: true })
-	}, [animate, reduced, update])
+	}, [animate, reduced, update, descent])
+	const finishDescent = useCallback(() => {
+		if (latest.current.place === 'descent') update({ paused: true }, true)
+	}, [update])
+	const seekDescent = (seconds: number) => {
+		descent?.seek(seconds)
+		finishDescent()
+	}
+	const play = () => {
+		if (descent?.ended) descent.seek(0)
+		update({ paused: !s.paused }, !!descent)
+	}
 	const replay = useCallback(() => {
 		const old = latest.current
 		if (old.place === 'brake' || old.place === 'spring') {
@@ -211,6 +236,12 @@ export function useDrive() {
 		departure: previous.current,
 		requestedShot,
 		m,
+		descent,
+		descentView,
+		inspectDescent,
+		seekDescent,
+		finishDescent,
+		play,
 		capture,
 		reduced,
 		enter,

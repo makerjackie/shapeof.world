@@ -91,9 +91,10 @@ function cover(parent:T.Group) {
 	badge([[0,-49],[-53,38],[53,38]],19,shadow)
 	badge([[0,-40],[-44,33],[44,33]],19.35,0xffb421)
 	badge([[2,-24],[-9,3],[2,3],[-5,26],[14,-4],[3,-4],[11,-24]],19.7,shadow)
-	const panel = lid.mount(parent,'Lift-off inverter lid')
+	const finish=pbr()
+	const panel = lid.mount(parent,'Lift-off inverter lid',finish)
 	panel.position.set(1322.5,509,-148)
-	return panel
+	return {panel,finish}
 }
 
 function dcLink(board:Machining) {
@@ -217,7 +218,7 @@ export function inverter(parent: T.Group) {
 	const part = group(parent,'Three-phase traction inverter')
 	part.userData.evPart = 'inverter'
 	basePlate(part)
-	const lid=cover(part)
+	const {panel:lid,finish}=cover(part)
 	const board=new Machining(), cables=new Machining()
 	dcLink(board)
 	driverBoard(board)
@@ -227,7 +228,8 @@ export function inverter(parent: T.Group) {
 	})
 	cables.mount(part,'Three motor leads',pbr(.17,.46))
 	const internal=board.mount(part,'DC link, three half bridges and gate drivers',pbr(.41,.34))
-	return ({motorAngle, torque, open, field}: DrivePose) => {
+	return ({motorAngle, torque, open, field, recovery=0}: DrivePose) => {
+		finish.emissive.setRGB(.017*recovery,.204*recovery,.135*recovery)
 		const a=T.MathUtils.smoothstep(open,0,.32)
 		const b=T.MathUtils.smoothstep(open,.16,1)
 		lid.position.y=509+41*a

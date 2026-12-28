@@ -56,6 +56,10 @@ function tire(tread: Skin, walls: Skin) {
 	for (let i=0;i<96;i++) {
 		walls.patch(0x2b2d31,1,1,(u,v) => P(tau*i/96+.023*u+.035*v,.321+v*.011,.1205-.002*v))
 	}
+	// Six moulded triangles on the shoulder point to the tread wear bars.
+	for (let i=0;i<6;i++) {
+		walls.patch(0x45474a,1,1,(u,v) => P(tau*i/6+(u-.5)*.033*(1-v),.303+.012*v,.121))
+	}
 }
 
 function spoke(dark: Skin, cut: Skin, angle: number, dir: number) {
@@ -78,6 +82,11 @@ function wheel(dark: Skin, cut: Skin) {
 	turn(dark,graphite,[[.259,.111],[.248,.113],[.238,.104],[.236,.063],[.232,.021],[.239,-.084],[.25,-.111],[.26,-.113]],76)
 	turn(cut,alloy,[[.264,.107],[.261,.111],[.256,.1115],[.253,.1095]],76)
 	turn(cut,edge,[[.26,-.113],[.257,-.114],[.251,-.114]],68)
+	// One valve per rim gives an asymmetric phase reference when scrubbing.
+	const [vx,vy] = P(.192,.242,0)
+	boss(dark,black,vx,vy,[[.0073,.093],[.0073,.106],[.0049,.108]],12)
+	boss(cut,0xb5a38a,vx,vy,[[.0049,.108],[.0049,.116]],12)
+	boss(dark,graphite,vx,vy,[[.0056,.116],[.0056,.122],[.0047,.123],[0,.123]],10)
 	turn(dark,0x323940,[[.08,.073],[.083,.081],[.079,.098],[.063,.106],[.038,.104],[.032,.099],[0,.099]],52)
 	turn(cut,edge,[[.039,.104],[.036,.107],[.034,.107]],40)
 	turn(dark,black,[[.034,.105],[.03,.108],[0,.108]],40)
@@ -326,7 +335,7 @@ export function createWheels() {
 	const discs = [batch('rotors',rotor,.76,.316),batch('hubs',hat,.71,.305)]
 	const colorDisc = thermalPaint(discs[0].material)
 	const fixed = batch('calipers',caliper,.36,.293), friction = batch('pads',pads,.36,.51)
-	// Only the front left brake is brought up to the inspection lens. Retain the same base disk on all four.
+	// Only one front brake is brought up to the lens. All four share the swept finish.
 	const relief = new Mesh(fine.geometry(),new MeshStandardMaterial({
 		vertexColors:true,side:DoubleSide,metalness:.73,roughness:.298,
 	}))
@@ -338,10 +347,10 @@ export function createWheels() {
 	root.add(relief,clip)
 	const all = [...rims,...discs,fixed,friction]
 	const m = new Matrix4(), flipped = new Matrix4().makeRotationY(Math.PI)
-	let angle = NaN, gap = NaN, pressure = NaN, focus = NaN
-	function update(angleRad: number, brake01: number, explode01: number, close = 0, brakeC = 23) {
-		colorDisc(brakeC, close)
-		const moving = angleRad !== angle || gap !== explode01 || focus !== close
+	let angle = NaN, gap = NaN, pressure = NaN, focus = NaN, lensSide = 1
+	function update(angleRad: number, brake01: number, explode01: number, close = 0, brakeC = 23, side = 1, map = close) {
+		colorDisc(brakeC, map)
+		const moving = angleRad !== angle || gap !== explode01 || focus !== close || lensSide !== side
 		const braking = pressure !== brake01 || gap !== explode01
 		if (!moving && !braking) return
 		angle = angleRad
@@ -349,10 +358,15 @@ export function createWheels() {
 		focus = close
 		pressure = brake01
 		relief.visible = clip.visible = close>.01
+		lensSide = side
 		if (relief.visible) {
-			clip.position.set(-1.45,.36,.812+.075*gap)
+			// Use precisely the same transforms as the selected disc and
+			// caliper below, even on the opposite side of the car.
+			clip.position.set(-1.45,.36,side*(.812+.075*gap))
 			relief.position.copy(clip.position)
-			relief.rotation.z = angle
+			const flip = side < 0 ? Math.PI : 0
+			clip.rotation.set(0,flip,side < 0 ? .46-Math.PI : 0,'ZYX')
+			relief.rotation.set(0,flip,angle,'ZYX')
 		}
 		for (let i=0;i<4;i++) {
 			const x = i < 2 ? -1.45 : 1.45, s = i%2 ? -1 : 1
@@ -360,7 +374,7 @@ export function createWheels() {
 			if (moving) {
 				m.makeRotationZ(angle)
 				if (s < 0) m.multiply(flipped)
-				m.setPosition(x,.36,s*(.812+.45*gap+(i===0?1.42*focus:0)))
+				m.setPosition(x,.36,s*(.812+.45*gap+(i<2 && s===side ? 1.42*focus : 0)))
 				for (const g of rims) g.setMatrixAt(i,m)
 				m.setPosition(x,.36,s*z)
 				for (const g of discs) g.setMatrixAt(i,m)

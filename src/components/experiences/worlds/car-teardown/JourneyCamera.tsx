@@ -6,6 +6,7 @@ import { isWorldPaused } from '~/lib/world-playback'
 import { assemblyFrame, explodedAssemblyBounds, explodedAssemblyPoints } from './assembly-framing'
 import { momentCamera, planCamera, posterLens, travel, type CameraRequest, type Lens } from './camera-plan'
 import { resolveHit } from './part-hit'
+import { inspectionLens } from './cabin-view'
 import type { SceneProps } from './Scene'
 
 const buttons = {
@@ -68,9 +69,10 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		bottom.forEach((el) => observer.observe(el))
 		measure()
 		return () => observer.disconnect()
-	}, [gl, clean, width, height, p.place, p.captureMode, p.selectedPart, p.assembly, p.selected])
+	}, [gl, clean, width, height, p.place, p.captureMode, p.selectedPart, p.assembly, p.selected, p.descentView])
 	const request: CameraRequest = {
 		place: p.place,
+		descentView: p.descentView,
 		width,
 		height,
 		selected: p.selected,
@@ -116,7 +118,7 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		a.visible = v.z > -1 && v.z < 1
 	}, 0.41)
 	const followGear = p.place === 'gear' && p.alternate
-	const key = [p.place, p.cue, followGear && p.gear, p.selected, p.assembly?.id, p.selectedPart, p.alternate, clean, width, height].join(
+	const key = [p.place, p.cue, followGear && p.gear, p.selected, p.assembly?.id, p.selectedPart, p.alternate, p.descentView, clean, width, height].join(
 		'|',
 	)
 	const assemblyKey = p.place === 'workshop' && p.assembly ? [p.selected, p.assembly.id, width, height, clean].join('|') : undefined
@@ -209,7 +211,8 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 				const span = anchor?.span ?? radius * 0.135
 				const available = Math.min((width / height) * (room ? 0.85 : 0.56), room?.fraction ?? 0.56)
 				const d = T.MathUtils.clamp(span / (0.65 * available), radius * 0.425, radius * 0.975)
-				f.focus = { at: sep, goal: { ...goal, target: world.clone(), offset: goal.offset.clone().setLength(d) } }
+				const detail = p.selected === 'body' ? inspectionLens(part, world, goal, width / height, room?.fraction) : undefined
+				f.focus = { at: sep, goal: detail ?? { ...goal, target: world.clone(), offset: goal.offset.clone().setLength(d) } }
 			}
 		}
 		if (part && f.focus) goal = { ...f.focus.goal, cy: room?.cy ?? f.focus.goal.cy }

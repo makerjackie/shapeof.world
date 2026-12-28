@@ -1,15 +1,12 @@
 // Run against the development server. Scene inspection is intentionally absent from production.
 // CAR_BASE_URL=http://127.0.0.1:3221 node .../tools/verify-replay.mjs
-import { chromium } from 'playwright'
+import { evidence as out, launchBrowser, localPage, origin as base } from './car-browser.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const base = new URL(process.env.CAR_BASE_URL || 'http://127.0.0.1:3221').origin
-const out = process.env.CAR_EVIDENCE_DIR || '.local/car-evidence'
-const exe = process.env.CAR_CHROMIUM
-const browser = await chromium.launch(exe ? { executablePath: exe } : { channel: 'chrome' })
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US', reducedMotion: 'no-preference' })
+const browser = await launchBrowser()
+const page = await localPage(browser, { viewport: { width: 1440, height: 900 }, locale: 'en-US', reducedMotion: 'no-preference' })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => {
@@ -17,11 +14,13 @@ page.on('console', (m) => {
 })
 const steps = [
 	'bay', 'bay-show', 'spark', 'piston', 'bank', 'gear', 'gear-show', 'shaft', 'diff', 'diff-show',
-	'tyre', 'turn', 'brake', 'brake-show', 'spring', 'layers', 'workshop', 'restore', 'whole',
+	'tyre', 'turn', 'brake', 'brake-show', 'descent', 'descent-show', 'spring', 'layers', 'workshop', 'restore', 'whole',
 ]
 
 async function move(step, pause) {
-	await page.locator('.ct-world .wk-next').click({ timeout: 8000 })
+	// The last Next may continue into another world. Keep the three
+	// resource checks in one renderer through the local Start again action.
+	await page.locator(step === 'whole' ? '.ct-world .wk-title .wk-actions button' : '.ct-world .wk-next').click({ timeout: 8000 })
 	await page.waitForFunction((step) => {
 		const state = document.querySelector('.ct-world').dataset
 		return state.step + (state.shown === 'true' ? '-show' : '') === step
@@ -55,7 +54,7 @@ function inspect() {
 // Wait until the gearbox hides the bank, allow one spark to pass, then
 // press Next. At the first exposure there is heat, but no electrical arc.
 async function checkWake() {
-	await page.goto(base + '/car-teardown?step=bank&paused=1&crank=500&rpm=800', { waitUntil: 'domcontentloaded' })
+	await page.goto(base + '/car-teardown?qa=1&step=bank&paused=1&crank=500&rpm=800', { waitUntil: 'domcontentloaded' })
 	await page.waitForFunction(() => window.__carScene?.getObjectByName('combustion-1')?.userData.phase === 500, null, {
 		timeout: 45000,
 	})
@@ -110,7 +109,7 @@ function assertWake({ angle, hidden, rpm, chambers }) {
 const rounds = []
 let wake
 try {
-	await page.goto(base + '/car-teardown', { waitUntil: 'domcontentloaded' })
+	await page.goto(base + '/car-teardown?qa=1', { waitUntil: 'domcontentloaded' })
 	await page.waitForSelector('.ct-world[data-frame=true]', { timeout: 45000 })
 	assert.ok(await page.evaluate(() => window.__carScene && !!window.__carRenderer), 'Use the development server for verify-replay')
 	for (let i = 0; i < 3; i++) {

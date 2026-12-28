@@ -10,6 +10,7 @@ import { VEHICLE_SPEC as S } from './vehicle-spec'
 type Source = Pick<
 	SceneProps,
 	| 'place'
+	| 'descent'
 	| 'selected'
 	| 'cutaway'
 	| 'engineView'
@@ -37,14 +38,14 @@ export function motorFrame(p: Source, distance?: number): MotorFrame {
 	const pair = t.gear === 4 || t.gear === 'N' ? undefined : gearbox.gears[t.gear]
 	const engine = p.selected === 'powertrain'
 	const single = engine && p.engineView === 'section' && p.cutaway !== 'bank'
-	const shaft = p.place === 'shaft'
+	const shaft = p.place === 'shaft' || !!p.descent
 	const axle = p.selected === 'steering'
 	const tyre = axle && p.place !== 'diff'
 	const stopping = p.selected === 'brakes'
 	const bump = p.selected === 'chassis'
 	const rpmRange = (p.rpm - S.engine.idleRpm) / (S.engine.redlineRpm - S.engine.idleRpm)
 	return {
-		view: engine
+		view: p.descent ? 'overrun' : engine
 			? single
 				? 'single'
 				: 'engine'
@@ -64,10 +65,11 @@ export function motorFrame(p: Source, distance?: number): MotorFrame {
 										? 'panel'
 										: 'body',
 		angle: p.angleRef.current,
-		rpm: p.rpm,
+		rpm: p.descent?.frame.ice.rpm ?? p.rpm,
+		overrunDegrees: p.descent?.pose.angle,
 		slowdown: p.slowdown,
 		distance: distance ?? (single ? 0.45 : engine ? 1.5 : p.selected ? 2.4 : 6),
-		throttle: Math.min(1, Math.max(0, p.throttle ?? rpmRange)),
+		throttle: p.descent ? 0 : Math.min(1, Math.max(0, p.throttle ?? rpmRange)),
 		explode: p.explode,
 		parts: p.partsExplode,
 		gear: t.gear,
@@ -124,6 +126,7 @@ class MotorAudio {
 	private inPage = true
 	private touched = false
 	private sleeping = false
+	private overrun = false
 
 	/** A shared link, script or readiness callback cannot unlock the audio. */
 	gesture = (e: Event) => {
@@ -159,13 +162,13 @@ class MotorAudio {
 		}
 	}
 
-	private reset(sleep: boolean) {
+	private reset(sleep: boolean, cut = false) {
 		const c = this.context
 		if (!c || !this.level) return
 		const now = c.currentTime
 		const gain = this.level.gain
 		gain.cancelScheduledValues(now)
-		const immediate = document.hidden || isWorldPaused() || c.state !== 'running'
+		const immediate = cut || document.hidden || isWorldPaused() || c.state !== 'running'
 		if (immediate) gain.setValueAtTime(0, now)
 		else gain.setTargetAtTime(0, now, 0.002)
 		const stop = immediate ? now : now + 0.014
@@ -218,6 +221,11 @@ class MotorAudio {
 	frame(p: Source, dt: number, distance?: number) {
 		const c = this.context
 		if (!c || c.state !== 'running' || this.sleeping) return
+		if (!!p.descent !== this.overrun) {
+			// A firing buffer or pressure pulse never crosses a change of rig.
+			this.overrun = !!p.descent
+			this.reset(false, true)
+		}
 		if (p.captureMode || p.pausedRef.current || !this.inPage || !this.focused || blocked()) {
 			if (this.voice) this.reset(false)
 			return

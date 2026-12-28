@@ -43,6 +43,8 @@ The central lower dashboard, steering assembly and pedals are translated rearwar
 
 Core block/head/cover envelope versus every source car triangle is checked during preparation. At this installation no body/hood/dashboard triangle crosses those envelopes after the central controls are moved. This conservative geometry check is not a full collision sweep over every hose, wire or suspension travel.
 
+The body inspection cards isolate complete meshes for the steering wheel, dashboard and footwell. Menu and share targets use the installed GLB's node bounds. Four staggered seat backs are visible in the upholstery meshes grouped by finish. The driver sits on the centre line and the 0 km/h on the dashboard is a fixed texture. Along the car's transverse axis, `InteriorSteeringWheel02` spans about 340 mm and `InteriorPedalBrake` about 160 mm. The clear coat, tinted reflections, seat fabric, rim and rubber roughness are exhibit finishes. Existing texture and mesh data are shared across the views.
+
 ## How to read the animation
 
 The same crank angle drives the flywheel, pulley, firing sequence, pins, rods and pistons. The original 45° CAD bind pose has been removed. Each rod keeps 175 mm between its bore centres as the crank turns. The camshafts turn at half speed through the 20 and 40 tooth sprockets. The 260 timing links move with their sprockets. The accessory pulley speed ratio is 78/38.
@@ -76,6 +78,22 @@ Suspension solves a two-degree-of-freedom quarter car with unilateral road conta
 Body and electrical views describe placement and purpose; no structural stress, crash rating, battery chemistry or electric-current solution is calculated. Source CarConcept material allocation is unknown; old authored safety-cage strength colors are not shown as measured CarConcept metallurgy.
 
 Harness branches, connector positions and lamp optics illustrate function. The alternator fan shares the pulley axis and uses a crank-to-pulley radius ratio of 78∶38. The scene does not solve the electrical circuit, fuse trip curves, starter engagement or lamp photometry.
+
+## Matched downhill replay
+
+The two cars start at 72 km/h on a −6% grade. Measure along the grade from the crest to the centre of the car. A stop in 136–152 m counts. The trace ends on stopping, reaching 210 m or completing 20 s. The 1,945 kg loaded mass, equivalent rotating mass, road loads and total requested tyre force are identical across powertrains. The separate hydraulic bench retains 1,550 kg. See the [common longitudinal model](../../../../lib/drive-compare/vehicle.ts), [solver](../../../../lib/drive-compare/descent.ts) and [EV notes](../electric-car/SOURCE.md).
+
+For a request `u` in [0, 1], compute `F = 1945 × 7.4 × u` N. Fourth is direct. The final ratio is 41/11. The rolling radius of this cutaway is 0.383759 m. Straight travel gives equal half-shaft speeds. The spider gears orbit and have zero spin relative to the carrier. With positive demand and a prop shaft at or above 800 rpm, the wheels drive the crank with fuel cut. The absolute negative mean effective pressure is `80 + 0.02 n` kPa at `n` rpm. Multiply by the model's displacement in litres and divide by `4π` for torque in N·m. The tyre force due to this torque is capped at F. On release or below threshold the ideal clutch opens, the crank stops at its last angle and the output train keeps turning with the wheels. This example omits slip transients, idle fuel and extra inertia at engagement. Engine motoring makes no ignition sound.
+
+Friction brakes make up the balance. The existing caliper geometry gives a common equivalent line pressure. Aggregate heat capacity is 15 kJ/K across all four discs. Both initial and ambient temperatures are 23 °C. The cooling law is `(T − 23) × (0.045 + 0.003 v)` kW with `v` in m/s. Orange is a 23–60 °C false colour scale for the four-disc mean. Clearance is enlarged 20×. Temperature reflects cooling while friction work counts all heat generated.
+
+Requests use 2% increments at 9 Hz. Physics advances at 90 Hz. Work in Wh is the sum of force times actual travel in each step divided by 3,600. Initial kinetic energy plus the work of gravity equals kinetic energy left, drag, rolling resistance, engine absorption and friction heat. The gasoline rig recovers zero traction energy. The EV result is an independent comparison. Scrubbing looks up an earlier frame in the recomputed trace. At slow speeds the gears and crank interpolate travel between adjacent frames before wrapping any angles.
+
+Two near wheels are removed to expose the rotors and calipers. Independent front uprights connect to a static cradle. Rear shafts enter the differential. Blue marks the path of engine braking, while the copper gears orbit with the carrier. The short arrows in the caliper section indicate clamping forces. Pedal angle represents total demand. Line pressure represents only the friction share. There is no load transfer or post-stop holding pressure. The reference EV starts at 26 °C. Its default initial charge is 62%. Links from the EV retain both the cursor and the selected initial charge (62% or 98%). Both references have the same mechanical trajectory.
+
+The two disc readings use the same time and the same four-rotor heat capacity. Gasoline disc heat less electric disc heat equals EV wheel work entering regeneration less engine braking work. The independent EV-side check adds conversion and auxiliary energy to net battery gain (recovered less consumed). Each displayed value rounds separately to 0.1 Wh. Mean rotor temperature in °C also accounts for cooling.
+
+Pumping and friction follow the interpretation in [FHWA-RD-98-030, Appendix A, eq. A-96](https://rosap.ntl.bts.gov/view/dot/88343/dot_88343_DS1.pdf#page=128). The torque approximation adapts [Lee, 2009, §3.3.4, eqs. 3.27–28](https://vtechworks.lib.vt.edu/bitstream/handle/10919/29005/ETD_PhD_Dissertation_Jeongwoo_Lee.pdf#page=43) to the measured 2.49 L displacement. For deceleration fuel cutoff see [Argonne ANL/ESD-19/9, §4.3.2.5](https://downloads.regulations.gov/NHTSA-2018-0067-12631/attachment_2.pdf#page=43). The engagement threshold, brake blending, thermal mass and cooling law are illustrative choices. All existing geometry, textures and synthetic audio retain their respective licences.
 
 ## Principle references
 

@@ -28,6 +28,21 @@ const state = (patch: Partial<MotorFrame> = {}): MotorFrame => ({
 })
 
 describe('crank-synchronous mechanical sound', () => {
+	it('motors the engine without replaying a spark, combustion or a delayed valve event on the descent', () => {
+		const clock = new CrankEvents()
+		const f = state({ view: 'overrun', rpm: 1800, slowdown: 1, angle: 0, overrunDegrees: 0, throttle: 0 })
+		expect(clock.between(f, 1 / 30)).toEqual([])
+		const pulses = clock.between({ ...f, angle: 540, overrunDegrees: 540 }, .05)
+		expect(pulses.some(e => e.kind === 'seat')).toBe(true)
+		expect(pulses.every(e => e.kind !== 'fire' && e.kind !== 'spark')).toBe(true)
+		expect(clock.between({ ...f, angle: 540, overrunDegrees: 540 }, .05)).toEqual([])
+		expect(clock.between({ ...f, rpm: 0 }, .05)).toEqual([])
+		const resumed = new CrankEvents()
+		expect(resumed.between({ ...f, angle: 540, overrunDegrees: 1980 }, .05)).toEqual([])
+		const buffer = new MotorBuffer()
+		expect(buffer.prepare(f, 1200).repeat).toBe(false)
+		expect(buffer.prepare({ ...f, rpm: 0 }, 1200).repeat).toBe(false)
+	})
 	it('fires 1, 3, 4, 2 every 0.5 s at 2400 rpm slowed ×40, even through wraps', () => {
 		const clock = new CrankEvents(),
 			f = state(),
@@ -101,6 +116,7 @@ describe('crank-synchronous mechanical sound', () => {
 			return l.reduce((sum, x) => sum + x * x, 0)
 		}
 		const cases: [MotorFrame, Partial<MotorFrame>][] = [
+			[state({ view: 'overrun', speedKmh: 72 }), { pressureBar: 60, padContact: 1 }],
 			[state({ view: 'gearbox' }), { shift: 'engage-clutch', gear: 1 }],
 			[state({ view: 'brake', pressureBar: 68 }), { padContact: 1 }],
 			[state({ view: 'bump' }), { frontRoad: 0.02 }],

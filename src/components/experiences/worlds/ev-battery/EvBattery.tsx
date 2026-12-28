@@ -10,9 +10,10 @@ import { experiment, focus, restore, scrub, setup, share, STEPS, still, type Liv
 import { placeLabels } from './labels'
 import { atDistance, charging, COLD, CRUISE_KW, CUT_OFF, FULL_KW, heating, NIGHT, parked, powerAt, push, THIEVES, trip, WARM } from './model'
 import { TINTS } from './miles'
+import { BrakeReading, LimitReading, RecoveryDiagram, recoverySummary, RecoveryView } from './RecoveryView'
 import { Sound } from './sound'
 import { Theatre, type MarkSet } from './theatre'
-import { chargePages, chargeWords, heatPages, helpNames, insidePages, insideWords, milesPages, nightPages, thiefNames, thiefPages, type Page } from './words'
+import { chargePages, chargeWords, heatPages, helpNames, insidePages, insideWords, milesPages, nightPages, recoveryPages, thiefNames, thiefPages, type Page } from './words'
 import './styles/ev-battery.css'
 
 const HELPS = [['plug',Plug],['seats',Seat],['pump',Fire]] as const
@@ -32,14 +33,17 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
   if (!live.current) live.current = restore(incoming,worldPrefersReducedMotion())
   const [ui,show] = useState<Live>(()=>({ ...live.current }))
   const [sheet,setSheet] = useState<Sheet|null>(null)
+  const opener = useRef<HTMLElement|null>(null)
   const [names,setNames] = useState<MarkSet>('')
   const [broken,setBroken] = useState(false)
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const scope = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null)
   const theatre = useRef<Theatre|null>(null), sound = useRef<Sound|null>(null)
   const { muted } = useSiteBgm(), quiet = useRef(muted), calm = useWorldReducedMotion()
+  const unlocked = useRef(false)
   const present = focus(ui), opening = present === 'clock' && ui.hours === 0 && !ui.tried && !ui.playing
   const tried = useRef<StepId>(present)
+  const press = useRef<{ since:number; latched:boolean }|null>(null)
   const change = useCallback((patch:Partial<Live>,didTry=true)=>{
     const l = live.current
     Object.assign(l,patch)
@@ -48,10 +52,13 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
     show({ ...l })
   },[])
   const enter = (id:StepId) => {
+    press.current = null
+    opener.current = null
     setSheet(null)
     change(setup(id,live.current),false)
   }
   const perform = () => {
+    opener.current = null
     setSheet(null)
     change(experiment(live.current))
   }
@@ -62,19 +69,30 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
   // The site speaker is the sole switch. An old signal must not survive backgrounding or unmount.
   useEffect(()=>{
     quiet.current = muted
-    if (muted) sound.current?.setOn(false)
-    else if (navigator.userActivation?.hasBeenActive) sound.current?.start()
+    if (muted || host.current?.closest('[data-panel-open=true]')) sound.current?.setOn(false)
+    else if (unlocked.current) sound.current?.start()
   },[muted])
   useEffect(()=>{
+    if (broken) return
     const player = sound.current = new Sound()
-    let unlocked = !!navigator.userActivation?.hasBeenActive
-    const wake = () => {
-      unlocked = true
-      if (!quiet.current) player.start()
+    // Gesture ownership stays with this visit. A previous world may have
+    // activated the browser already, but it cannot start this sound graph.
+    const covered = () => host.current?.closest('[data-panel-open=true]')
+    const wake = (event:Event) => {
+      if (!event.isTrusted) return
+      unlocked.current = true
+      if (!quiet.current && !covered()) { player.start(); theatre.current?.invalidate() }
     }
     const visibility = () => {
-      if (document.hidden) player.setOn(false)
-      else if (unlocked && !quiet.current) player.start()
+      if (document.hidden) {
+        player.setOn(false)
+        if (press.current) {
+          press.current = null
+          live.current.pedal = false
+          show({ ...live.current })
+        }
+      }
+      else if (unlocked.current && !quiet.current && !covered()) player.start()
     }
     visibility()
     window.addEventListener('pointerdown',wake)
@@ -89,22 +107,40 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
       player.dispose()
       sound.current = null
     }
-  },[])
+  },[broken])
   useEffect(()=>{
     const l = live.current
-    l.still = calm
-    if (calm) l.playing = false
+    l.still = calm || broken
+    if (l.still) l.playing = false
+    if (broken && l.mode === 'charge' && l.warmed && !l.chargeHeld) l.chargingTemp = 35
     show({ ...l })
-  },[calm])
+  },[calm,broken])
 
   useEffect(()=>{
-    const l = live.current
+    const l = live.current, target = canvas.current!
+    if (broken) {
+      const resume = () => setBroken(false)
+      target.addEventListener('webglcontextrestored',resume)
+      return ()=>target.removeEventListener('webglcontextrestored',resume)
+    }
+    const failed = (event?:Event) => {
+      event?.preventDefault()
+      delete target.dataset.ready
+      sound.current?.setOn(false)
+      setNames('')
+      setBroken(true)
+    }
     let t: Theatre
-    try { t = new Theatre(canvas.current!,host.current!,l) }
-    catch { setBroken(true); return }
+    try { t = new Theatre(target,host.current!,l) }
+    catch { failed(); return }
     theatre.current = t
+    target.addEventListener('webglcontextlost',failed)
     let elapsed = 0, set:MarkSet = '', wasMeter = false
     const trace:number[] = []
+    t.onPanel = open=>{
+      if (open) sound.current?.setOn(false)
+      else if (unlocked.current && !quiet.current) sound.current?.start()
+    }
     t.onTick = dt=>scrub(l,dt)
     t.onHand = ()=>show({ ...l })
     t.onFrame = dt=>{
@@ -112,14 +148,14 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
       sound.current?.update(l,step,dt,m?.amps ?? 0,t.now.held,m?.arrived ?? 0,m?.blocked ?? 0)
       if (m) { m.arrived = 0; m.blocked = 0 }
       if (scope.current && step === 'pedal') {
-        if (!wasMeter) trace.length = 0
+        if (!wasMeter || l.still) trace.length = 0
         trace.push(t.now.volts)
         if (trace.length > 260) trace.shift()
         draw(scope.current,trace)
         wasMeter = true
       } else wasMeter = false
       elapsed += dt
-      if (elapsed < .085) return
+      if (elapsed < .085 && (!l.still || l.playing)) return
       elapsed = 0
       if (step !== tried.current) {
         tried.current = step
@@ -132,16 +168,41 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
       if (next !== set) { set = next; setNames(next) }
       if (marks.current && marks.current.dataset.set === next) placeLabels(marks.current,spots)
     }
-    return ()=>{ t.dispose(); theatre.current = null }
-  },[])
+    return ()=>{
+      target.removeEventListener('webglcontextlost',failed)
+      t.dispose()
+      theatre.current = null
+    }
+  },[broken])
   useEffect(()=>{
     if (!theatre.current) return
     theatre.current.opening = opening
     theatre.current.carded = !!sheet
-  },[opening,sheet])
+    theatre.current.layout()
+  },[opening,sheet,ui,names,tx,muted,broken])
 
   useEffect(()=>{
-    if (!sheet) return
+    const root = host.current?.parentElement
+    if (!sheet) {
+      const source = opener.current
+      opener.current = null
+      if (source && root) {
+        // A projected label can disappear when the camera moves in the card.
+        const target = source.isConnected && source.getClientRects().length
+          ? source : root.querySelector<HTMLElement>('.wk-tools button')
+        target?.focus({ preventScroll:true })
+      }
+      return
+    }
+    const card = root?.querySelector('.wk-card')
+    const body = card?.querySelector<HTMLElement>('.wk-card-body')
+    if (body) {
+      body.scrollTop = 0
+      body.tabIndex = body.scrollHeight>body.clientHeight ? 0 : -1
+    }
+    if (opener.current && !card?.contains(document.activeElement)) {
+      card?.querySelector<HTMLElement>('.wk-card-head button')?.focus({ preventScroll:true })
+    }
     const close = (event:KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       const page = host.current?.closest('.experience-page')
@@ -174,6 +235,7 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
       return [step,degree(l.temp),(h.input+h.seats).toFixed(2)+' kW'].join(' · ')
     }
     if (l.mode === 'charge') {
+      if (l.recovery) return recoverySummary(l.recovery,tx)
       const request = powerAt(l.power)
       return [step,degree(l.chargingTemp),charging(request,l.chargingTemp,l.limit).actual.toFixed(1)+' kW'].join(' · ')
     }
@@ -187,7 +249,14 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
   const duration = clock(ui.hours,19)
   const cold = parked(ui.temp,ui.hours)
   const computed = (help=ui.help)=>trip(ui.temp,ui.way,help,ui.hours)
-  const info = () => setSheet({ pages:PAGES[ui.mode],at:0 })
+  const openSheet = (value:Sheet) => {
+    const trigger = document.activeElement
+    opener.current = trigger instanceof HTMLElement && trigger.matches(':focus-visible') &&
+      host.current?.parentElement?.contains(trigger) ? trigger : null
+    setSheet(value)
+  }
+  const inspect = (at:number) => openSheet({ pages:ui.recovery ? recoveryPages : PAGES[ui.mode],at })
+  const info = () => inspect(0)
   const temperature = (name:string) => (
     <div className="ev-temperature">
       <span aria-hidden="true">{name}</span>
@@ -215,8 +284,7 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
     if (ui.mode === 'miles') change({ road:ui.road >= 1 ? 0 : ui.road,playing })
     if (ui.mode === 'inside') change({ deep:ui.deep >= 1 ? 0 : ui.deep,playing,pedal:false })
   }
-  const playback = { playing:ui.playing,onPlay:play,playLabel:tx(ui.playing?'暂停':'播放'),onChange:seek }
-  const press = useRef<{ since:number; latched:boolean }|null>(null)
+  const playback = { playing:ui.playing,onPlay:broken ? undefined : play,playLabel:tx(ui.playing?'暂停':'播放'),onChange:seek }
   const down = () => {
     if (press.current) return
     press.current = { since:performance.now(), latched:live.current.pedal }
@@ -233,27 +301,32 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
   return (
     <WorldStage id="ev-battery" label={tx('冬天，电动车为什么跑不远？')} controls={controls}>
       <div className="ev-stage" ref={host} data-mode={ui.mode} data-focus={present}>
-        <canvas ref={canvas} aria-hidden="true" />
+        <canvas ref={canvas} aria-hidden="true" hidden={broken}/>
+        {broken && <div className="ev-broken" role="status">
+          {ui.recovery && <RecoveryDiagram value={ui.recovery}/>}
+          {tx('三维不可用，仍可调节参数查看读数。')}
+        </div>}
       </div>
-      {broken && <p className="ev-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       {names && <div className="ev-marks" ref={marks} data-set={names} data-experience-overlay="true">{annotations()}</div>}
       {ui.mode === 'night' && nightView()}
       {ui.mode === 'miles' && roadView()}
       {ui.mode === 'heat' && heatView()}
       {ui.mode === 'inside' && cellView()}
-      {ui.mode === 'charge' && chargeView()}
+      {ui.mode === 'charge' && (ui.recovery
+        ? <RecoveryView value={ui.recovery} onChange={recovery=>change({ recovery })} swap={perform}/>
+        : chargeView())}
       {sheet && sheetView(sheet)}
       <StepBar world="ev-battery" label={tx('选择体验')} steps={steps} now={present} shown={ui.tried} chapters={[
         {id:'night',label:tx('雪夜'),icon:CarProfile},
         {id:'miles',label:tx('续航'),icon:Path},
         {id:'heat',label:tx('供暖'),icon:Fire},
         {id:'inside',label:tx('电芯'),icon:MagnifyingGlassPlus},
-        {id:'charge',label:tx('快充'),icon:BatteryCharging},
+        {id:'charge',label:tx('充电'),icon:BatteryCharging},
       ]}/>
-      <Hint>{tx('拖动转一转 · 滚轮放大')}</Hint>
+      {!broken && <Hint>{tx('拖动转一转 · 滚轮放大')}</Hint>}
       {!sheet && <Tools>
         <Tool icon={Question} label={tx('模型与实测')} onClick={info}/>
-        <Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={()=>change({ hand:still() },ui.tried)}/>
+        {!broken && <Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={()=>change({ hand:still() },ui.tried)}/>}
       </Tools>}
     </WorldStage>
   )
@@ -369,10 +442,10 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
       <WorldTitle title={tx(word.title)} text={tx(word.text)} kicker={sizes}
         more={end ? <>
           <Facts items={[[tx('单节电压'),result.volts.toFixed(2),'V'],[tx('输出'),Math.round(result.kilowatts),kw]]}/>
-          <div className="ev-scope">
+          {!broken && <div className="ev-scope">
             <canvas ref={scope} aria-hidden="true"/>
             <small>{tx('下限 2.5 V')}</small>
-          </div>
+          </div>}
           {temperature(tx('电芯'))}
         </> : undefined}>
         {end && <button type="button" className="ev-pedal" data-action="pedal" aria-pressed={ui.pedal}
@@ -387,7 +460,7 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
         {!end && <Action outline icon={MagnifyingGlassPlus} onClick={()=>seek(jump)}>{button}</Action>}
       </WorldTitle>
       <Transport {...playback} label={tx('电池剖面')} value={ui.deep} start={tx('整车')} end={tx('离子')}
-        note={end ? tx('按住加速，轻点可保持。粒子大小和间距为示意。') : tx('自由拖动，或播放完整剖切过程')}/>
+        note={broken ? undefined : end ? tx('按住加速，轻点可保持。粒子大小和间距为示意。') : tx('自由拖动，或播放完整剖切过程')}/>
     </>
   }
 
@@ -427,7 +500,7 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
 
   function breakdown(at:number) {
     const pages = THIEVES.map(k=>thiefPages[k])
-    setSheet({ pages,at,route:true })
+    openSheet({ pages,at,route:true })
   }
   function annotations() {
     const plain = (items:string[],tone:string[]=[])=>items.map((name,i)=>
@@ -435,6 +508,12 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
     if (names === 'layers') return plain(['铜箔','石墨','隔膜','正极','铝箔'])
     if (names === 'gap') return plain(['石墨','隔膜','正极','电子走外面','锂离子走里面'],['','','','blue','orange'])
     if (names === 'fill') return plain(['石墨','隔膜','正极','','金属锂'],['','','','','blue'])
+    if (names === 'regen' && ui.recovery) return <>
+      <button type="button" data-off="true" data-tone="orange" onClick={()=>inspect(1)}>{tx('石墨')}</button>
+      <span data-off="true">{tx('隔膜')}</span>
+      <span data-off="true">{tx('正极')}</span>
+      <button type="button" data-off="true" data-tone="blue" onClick={info}>{tx('车轮制动')}</button>
+    </>
     if (names === 'thermal') return plain(['车外换热器','压缩机','暖风','电池包','加热丝'],['blue','','orange','','orange'])
     if (names === 'cut') return plain(['端盖','卷芯'])
     if (names === 'temperatures') return <>
@@ -456,6 +535,8 @@ export function EvBattery({ controls }:{ controls:ExperienceControls }) {
     const kicker = s.route ? Math.max(0,Math.round(computed().lost[THIEVES[s.at]]))+' '+km : (s.at+1)+' / '+s.pages.length
     return <Card kicker={kicker} title={tx(page.title)} onClose={()=>setSheet(null)} closeLabel={tx('关闭')}
       onPrevious={()=>turn(-1)} onNext={()=>turn(1)} previousLabel={tx('上一个')} nextLabel={tx('下一个')}>
+      {s.pages === recoveryPages && !s.at && ui.recovery && <BrakeReading value={ui.recovery}/>}
+      {s.pages === recoveryPages && s.at === 1 && ui.recovery && <LimitReading value={ui.recovery}/>}
       <p>{tx(page.text)}</p>
       {page.url && <a href={page.url} target="_blank" rel="noreferrer">{tx(page.source!)}</a>}
     </Card>
@@ -490,5 +571,8 @@ function draw(canvas: HTMLCanvasElement, values: number[]) {
   if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k) }
   const y = (v: number) => h - 8 - ((v - 2.3) / (4.5 - 2.3)) * (h - 14); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); const floor = y(CUT_OFF)
   g.strokeStyle = '#ff5a4c'; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(0, floor); g.lineTo(w, floor); g.stroke(); g.setLineDash([])
-  const low = values.length > 0 && values[values.length - 1] < CUT_OFF + 0.06; g.strokeStyle = low ? '#ff8f7d' : '#9be8ff'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); values.forEach((v, i) => { const x = w - (values.length - 1 - i) * (w / 260); if (i) g.lineTo(x, y(v)); else g.moveTo(x, y(v)) }); g.stroke()
+  const low = values.length > 0 && values[values.length - 1] < CUT_OFF + 0.06; g.strokeStyle = low ? '#ff8f7d' : '#9be8ff'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath()
+  if (values.length === 1) { g.moveTo(0,y(values[0])); g.lineTo(w,y(values[0])) }
+  else values.forEach((v, i) => { const x = w - (values.length - 1 - i) * (w / 260); if (i) g.lineTo(x, y(v)); else g.moveTo(x, y(v)) })
+  g.stroke()
 }

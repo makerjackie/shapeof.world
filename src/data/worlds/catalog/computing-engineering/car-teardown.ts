@@ -13,8 +13,8 @@ export default {
 	posterSource: '开放许可车身与 CAD 分件 · 实时机构模拟',
 	posterPosition: '50% 50%',
 	question: '一粒火花，怎么让后轮转起来？',
-	hook: '把一辆后驱双门概念车拆成七个系统，再拆到零件。看四个缸轮流做功、齿轮换挡、车轮转向、卡钳夹紧和悬架过坎。',
-	payoff: '燃气推动活塞，连杆让曲轴转动。同样的发动机转速下，从一挡升到三挡，后轮转得更快，扭矩放大得更少。转弯时，差速器让外侧车轮多走一段路。',
+	hook: '把后驱双门车拆成七个系统。看四个缸轮流做功，换一次挡，再重放一段下坡，看看后轮怎样反过来带动活塞。',
+	payoff: '燃气推动活塞，连杆带动曲轴。下坡制动时，后轮也能通过差速器和变速箱带动曲轴。发动机泵气和摩擦消耗一部分能量，刹车片与盘面摩擦把其余制动功转成热。',
 	topicLabel: '汽车机构',
 	translations: {
 		en: {
@@ -24,9 +24,9 @@ export default {
 				'Dive into a firing cylinder. Follow the crank to the rear wheels, shift, turn and take the car apart.',
 			posterSource: 'Openly licensed body and CAD parts · Calculated mechanisms',
 			question: 'How does a spark turn the rear wheels?',
-			hook: 'Split a rear-wheel-drive concept coupe into seven systems, then into parts. Watch cylinders fire, gears shift, wheels steer, brakes clamp and suspension cross a bump.',
+			hook: 'Split a rear-wheel-drive coupe into seven systems. Watch the cylinders fire, shift gears, then replay a descent and see the wheels drive the pistons.',
 			payoff:
-				'Expanding gases push a piston, and a connecting rod turns the crank. At the same engine speed, third gear gives faster wheels and less torque multiplication than first. In a turn the differential lets the outer wheel travel farther.',
+				'Expanding gases push the pistons to turn the crank. Under braking the rear wheels can turn it through the differential and gearbox. Pumping air and overcoming engine friction take part of the braking work. The pads and discs turn the rest into heat.',
 			topicLabel: 'Automotive mechanisms',
 		},
 	},
@@ -133,6 +133,20 @@ export default {
 			note: '液压制动与制动力矩。踏板力、主缸直径和摩擦系数为代表值。',
 			noteEn: 'Background reading on hydraulic brakes and brake torque. Pedal force, bore sizes and friction are representative choices.',
 		},
+		{
+			label: 'Lee · 发动机倒拖阻力',
+			labelEn: 'Lee · Engine motoring losses',
+			url: 'https://vtechworks.lib.vt.edu/bitstream/handle/10919/29005/ETD_PhD_Dissertation_Jeongwoo_Lee.pdf#page=43',
+			note: '弗吉尼亚理工大学，2009。按第 3.3.4 节式 3.27 和 3.28 近似倒拖阻力矩，排量换为本演示车的 2.49 升。',
+			noteEn: 'Virginia Tech, 2009. Section 3.3.4, equations 3.27 and 3.28, adapted to the 2.49 L displacement of this model.',
+		},
+		{
+			label: '阿贡国家实验室 · 减速断油',
+			labelEn: 'Argonne National Laboratory · Deceleration fuel cutoff',
+			url: 'https://downloads.regulations.gov/NHTSA-2018-0067-12631/attachment_2.pdf#page=43',
+			note: 'ANL/ESD-19/9 第 4.3.2.5 节介绍减速时的断油条件。演示中的转速门槛与离合逻辑为教学设定。',
+			noteEn: 'ANL/ESD-19/9 §4.3.2.5 describes fuel cutoff. The rpm threshold and clutch logic here are teaching assumptions.',
+		},
 	],
 	fieldNotes: [
 		{
@@ -148,6 +162,12 @@ export default {
 			bodyEn: '1. At 800 rpm, shift from first to third. The rear wheels go from 56.8 to 137.0 rpm. How do the tooth counts 15→39 and 26→28 give a factor of 2.41? What happens to ideal torque gain?\n2. Turn the steering wheel 540° left. The inner front wheel turns 36.0° and the outer 25.7°. Trace their paths, then compare rear wheel speeds at the differential.\n3. Keep the bump at 50 mm. Change the damper from soft to firm. Which peaks first, the wheel or the body? How does damping change the rebound?',
 		},
 		{
+			label: '同一次制动，能量去了哪里？',
+			labelEn: 'Where did the braking energy go?',
+			body: '两车在同一条 −6% 的坡道上从 72 km/h 开始，以车中心是否停在 136–152 m 内判定。统一车重 1,945 kg、等效转动惯量、风阻、滚阻和轮端制动请求。重放带入踏板记录、对照电量和时刻，停点和能量重新计算。\n点开发动机，倒拖时间轴。制动时，传动轴达到 800 转/分，后轮通过四挡带动不喷油的发动机。低于这一转速或松开制动时，模型断开离合，发动机停转。没有计算怠速耗油或接合瞬态。留意车还在走、制动请求不变时，摩擦制动怎样接手。\n点开制动盘，对照同一秒的电车。起始电池温度为 26 °C，默认电量 62%，从近满电的车进入则是 98%。橙色色标表示四盘平均温度，范围为 23–60 °C。kW 是瞬时功率，Wh 是从坡顶累计的能量。要从两车盘热差算出电池回收量，还要计入发动机制动、电驱损耗和辅助用电。',
+			bodyEn: 'Both cars start at 72 km/h on a −6% grade. The centre must stop between 136 and 152 m. The two runs use the same 1,945 kg mass, reflected inertia, drag, rolling resistance and requested wheel force. A replay carries the pedal trace, battery choice and time cursor. The simulation recomputes the stop and the energy totals.\nOpen the engine and scrub back. Under braking at a prop shaft speed of at least 800 rpm, the wheels turn the unfuelled engine in direct fourth. Below this speed or on release the model opens the clutch and stops the engine. Idle fuel and engagement transients are omitted. With the car still moving, watch hydraulic pressure rise as the pads take over.\nOpen the disc to compare the EV at the same instant. Its battery starts at 26 °C and 62% charge, or 98% if selected on the hill. Orange maps mean disc temperature from 23 to 60 °C. Power is shown in kW and energy since the start in Wh. Engine braking, conversion losses and auxiliary loads help explain the difference between brake heat avoided and energy stored.',
+		},
+		{
 			label: '声音怎样跟上动作',
 			labelEn: 'Sound and timing',
 			body: '首次操作后，浏览器按曲轴相位、点火提前角和齿轮转角实时合成机械声。慢放会拉开单次冲击之间的间隔。制动、过坎和拆装声跟随动作。音色和听音位置用于示意，未使用实车录音。顶部声音开关可静音。',
@@ -156,8 +176,8 @@ export default {
 		{
 			label: '哪些地方做了简化',
 			labelEn: 'What the model simplifies',
-			body: '给油直接设定转速。火焰展示传播顺序，未计算缸压、温度或发动机扭矩。结合套按设定时序滑动，四挡直连。转弯采用低速无侧滑的理想阿克曼几何。各实验可单独设定车速。\n制动间隙放大 20 倍，油路亮线表示传压顺序。制动距离从踩踏板开始算，减速度上限为 1 g，未模拟 ABS 控制。悬架采用允许车轮离地的两自由度四分之一车模型。拆开后仍让零件同步运动以便观察，分离距离和顺序仅用于展示。请勿用作维修或驾驶依据。',
-			bodyEn: 'The throttle sets rpm directly. Flames show propagation without solving pressure, temperature or engine torque. Sleeve timing is prescribed. Fourth gear is direct. Turns assume low speed and ideal Ackermann steering without side slip. Each experiment can set its own speed.\nPad gaps are enlarged 20×. The line highlight shows the pressure sequence. Distance starts at pedal application, with a 1 g deceleration cap and no ABS controller. A two-degree-of-freedom quarter-car model allows wheel lift. Separated parts keep moving in sync for study. The sequence and spacing are illustrative. Do not use this model for servicing or driving decisions.',
+			body: '给油直接设定转速。火焰展示传播顺序，未计算缸压、温度或燃烧扭矩。结合套按设定时序滑动，四挡直连。转弯采用低速无侧滑的理想阿克曼几何。\n制动间隙放大 20 倍，油路亮线表示传压顺序。单独的液压实验采用 1,550 kg 的参考车，距离从踩踏板开始算，减速度上限为 1 g，未模拟 ABS 控制。悬架采用允许车轮离地的两自由度四分之一车模型。拆开后仍让零件同步运动以便观察，分离距离和顺序仅用于展示。请勿用作维修或驾驶依据。',
+			bodyEn: 'The throttle sets rpm directly. Flames show propagation without solving pressure, temperature or combustion torque. Sleeve timing is prescribed. Fourth gear is direct. Turns assume low speed and ideal Ackermann steering without side slip.\nPad gaps are enlarged 20×. The line highlight shows the pressure sequence. The separate hydraulic bench uses a 1,550 kg reference car. Distance starts at pedal application, with a 1 g deceleration cap and no ABS controller. A two-degree-of-freedom quarter-car model allows wheel lift. Separated parts keep moving in sync for study. The sequence and spacing are illustrative. Do not use this model for servicing or driving decisions.',
 		},
 	],
 	provenance: {origin: 'human-led'},

@@ -260,6 +260,10 @@ function RearDrive({ stateRef, xray }: Clock & { xray: boolean }) {
 		ringMaterial = useTorqueMaterial('final-drive-ring', stateRef)
 	const halfMaterials = [useTorqueMaterial('halfshaft-1', stateRef), useTorqueMaterial('halfshaft-2', stateRef)]
 	const resources = useMemo(createDifferentialResources, [])
+	const planetMaterial = useMemo(() => new T.MeshStandardMaterial({
+		...STEEL, color: '#d58b43', emissive: '#bc6729', emissiveIntensity: 0.11, metalness: 0.68, roughness: 0.34,
+	}), [])
+	useOwnedResource(planetMaterial)
 	const carrierEnd = useOwnedGeometry(() =>
 		createAnnulus(DG.carrierRadius, DG.carrierRadius - DG.carrierWall, DG.carrierWall).rotateY(HALF_PI),
 	)
@@ -388,7 +392,7 @@ function RearDrive({ stateRef, xray }: Clock & { xray: boolean }) {
 								key={side}
 								rotation-x={-side * HALF_PI}
 								geometry={resources.planet}
-								material={diffMaterial}
+								material={planetMaterial}
 								userData={{ partId: `drivetrain-planet-${i + 1}` }}
 							/>
 						))}

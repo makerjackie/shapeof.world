@@ -23,6 +23,8 @@ export type TransmissionState = {
 	sleevePositions: SleevePositions
 	/** Unwrapped radians. Only advanceTransmission owns this clock. */
 	inputAngle: number
+	/** Crank/flywheel side during the coupled road replay, radians. */
+	engineAngle?: number
 	layshaftAngle: number
 	outputAngle: number
 	wheelAngle: number

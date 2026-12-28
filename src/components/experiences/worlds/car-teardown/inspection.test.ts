@@ -1,4 +1,6 @@
 import {describe, expect, it} from 'vitest'
+import {Vector3} from 'three'
+import {bodySubject, inspectionLens, visibleInSection} from './cabin-view'
 import {TEARDOWN_PARTS} from './teardown-registry'
 import {PART_NOTES} from './part-notes'
 import {engineGroupOf} from './mesh-parts'
@@ -99,6 +101,52 @@ describe('part inspection', () => {
 			expect(conceptBodyGroupOf(name)).toBe(matches[0].id)
 		}
 		for (const group of CONCEPT_BODY_GROUPS) expect(BODY_NODES.some((name) => group.nodes.test(name)), group.id).toBe(true)
+	})
+
+	it('keeps the actual selected interior nodes visible through each reversible cut', () => {
+		for (const {id} of CONCEPT_BODY_GROUPS) {
+			const subject = bodySubject(id)
+			if (!subject) continue
+			if (subject.node) {
+				expect(BODY_NODES).toContain(subject.node)
+				expect(conceptBodyGroupOf(subject.node)).toBe(id)
+			}
+			for (const name of BODY_NODES) {
+				const part = conceptBodyGroupOf(name)!
+				const kind = name.startsWith('Interior') ? 'interior' : 'body'
+				expect(visibleInSection('', part, name, kind)).toBe(true)
+				if (part === id) expect(visibleInSection(id, part, name, kind)).toBe(true)
+			}
+		}
+		expect(visibleInSection('body-pedals', 'body-dashboard', 'InteriorDashMid', 'interior')).toBe(false)
+		expect(visibleInSection('body-pedals', 'body-steering-wheel', 'InteriorSteeringBase', 'interior')).toBe(true)
+		for (const card of ['body-pedals', 'body-steering-wheel', 'body-dashboard']) {
+			for (const name of ['InteriorFloor', 'InteriorFloormats']) {
+				expect(visibleInSection(card, 'body-cabin', name, 'interior')).toBe(true)
+			}
+		}
+		const seats = CONCEPT_BODY_GROUPS.find(({id}) => id === 'body-seats')!
+		expect(seats.count).toBe(4)
+		expect(seats.partIds).toHaveLength(seats.count)
+		expect(visibleInSection('body-dashboard', 'body-steering-wheel', 'InteriorSteeringWheel02', 'interior')).toBe(true)
+		expect(visibleInSection('body-seats', 'body-roof', 'BodyRoofPanel', 'body')).toBe(false)
+		expect(visibleInSection('body-glazing', 'body-roof', 'BodyRoofPanel', 'body')).toBe(true)
+	})
+
+	it('frames the measured cockpit after lifting the interior and honours the side actually picked', () => {
+		const lens = {offset: new Vector3(6, 4, 7), target: new Vector3(), cx: .61, cy: .45}
+		for (const aspect of [390/844, 844/390, 1440/900]) {
+			const anchor = new Vector3(.365, .65 + 1.26, 0)
+			const wheel = inspectionLens('body-steering-wheel', anchor, lens, aspect, aspect < 1 ? .34 : undefined)!
+			expect(wheel.target).toEqual(anchor)
+			expect(wheel.target).not.toBe(anchor)
+			expect(wheel.offset.x).toBeLessThan(0)
+			expect(wheel.offset.length()).toBeLessThan(lens.offset.length() * .425)
+			for (const side of [-1, 1]) {
+				const door = inspectionLens('body-doors', new Vector3(0, .6, side), lens, aspect)!
+				expect(Math.sign(door.offset.z)).toBe(side)
+			}
+		}
 	})
 
 	it('reproduces the poster crop so the poster dissolves into the live first frame', () => {

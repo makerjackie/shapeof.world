@@ -211,6 +211,20 @@ function doorCards(l: Layers, s: number) {
 	}
 }
 
+/** Parked tandem blades follow the bowed lower windscreen. Keeping the
+ * pivots on the cowl leaves the seals and the swept edge visible in a macro. */
+function wipers(l: Layers) {
+	for (const [u0,u1,x] of [[.87,-.056,-1.063],[.042,-.857,-1.103]]) {
+		const blade = (t:number, lift:number) => deck(x+.018*t-.007*Math.sin(t*Math.PI),lerp(u0,u1,t),lift)
+		l.trim.tube(SEAL,.005,22,t=>blade(t,.006),6)
+		l.trim.tube(0x252f39,.006,22,t=>blade(t,.013),6)
+		l.trim.tube(0x0d1318,.008,12,t=>deck(lerp(-1.145,x+.002,t),lerp(u0,.5*(u0+u1),t),.014+.009*t),6)
+		l.trim.tube(BLACK,.011,6,t=>blade(.46+.08*t,.019),6)
+		l.trim.tube(0x222a31,.012,3,t=>deck(-1.145,u0,.001+.021*t),10)
+		l.alloy.tube(0x5c6873,.005,2,t=>deck(-1.145,u0,.022+.002*t),6)
+	}
+}
+
 function roof(l: Layers, gate: Layers) {
 	// Soft-touch cowl between the instrument panel and the base of the laminated windscreen.
 	l.trim.patch(0x171d24,32,4,(u,v) => {
@@ -645,6 +659,7 @@ export function createShell() {
 	const supports = liftSupports(root,hatch.position)
 	root.add(interiorMirror(fixed.trim,fixed.alloy,fixed.light))
 	roof(fixed,gate)
+	wipers(fixed)
 	front(fixed)
 	rear(fixed,gate)
 	socket(socketParts,lid,status,fixed)

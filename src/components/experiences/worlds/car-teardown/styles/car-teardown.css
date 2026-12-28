@@ -855,6 +855,11 @@
 	.ct-world .wk-card {
 		width: 36cqw;
 	}
+	.ct-world .ct-descent .wk-card-head > span {
+		font-size: 11px;
+		line-height: 1.15;
+		white-space: normal;
+	}
 	.ct-world .ct-deck .ct-select select {
 		padding: 0 15px 0 4px;
 	}
@@ -893,4 +898,346 @@
 .ct-world .wk-steps-tabs[data-dragging] {
 	scroll-snap-type: none;
 	cursor: grabbing;
+}
+
+/* A common Wh scale for the two brake paths. The EV comparison sits
+   below the divider; it is not a third destination in this car. */
+.ct-world .ct-descent .wk-kicker {
+	letter-spacing: .02em;
+}
+.ct-descent .ct-destinations {
+	width: min(100%, 312px);
+	display: grid;
+	margin-top: clamp(10px, 2.4cqh, 28px);
+	font-size: 14px;
+}
+.ct-descent .ct-short-gap {
+	display: none;
+}
+.ct-descent .ct-speed {
+	display: flex;
+	gap: 6px;
+	justify-content: space-between;
+	align-items: center;
+	color: var(--wk-ink);
+	font-weight: 600;
+}
+.ct-descent .ct-speed button {
+	min-height: 34px;
+	font-size: 13px;
+	color: #d9c1a1;
+}
+.ct-descent .ct-destinations > button {
+	--ct-tone: #96d5fb;
+	position: relative;
+	display: flex;
+	gap: 6px;
+	min-height: 46px;
+	border-bottom: 2px solid var(--wk-rule);
+	color: var(--wk-soft);
+}
+.ct-descent .ct-destinations > [data-look='disc'] {
+	--ct-tone: #ffb274;
+}
+.ct-descent .ct-destinations > button span {
+	text-align: left;
+}
+.ct-descent .ct-destinations > button small,
+.ct-descent .ct-request {
+	display: block;
+	font-size: 12px;
+	line-height: 1.4;
+	color: #d0d9e0;
+	font-weight: 450;
+}
+.ct-descent .ct-request {
+	grid-column: 1 / -1;
+}
+.ct-destinations > button strong {
+	margin-left: auto;
+	font-weight: 560;
+	font-size: clamp(15px, 1.32cqw, 22px);
+	color: var(--ct-tone);
+}
+.ct-destinations > button i {
+	position: absolute;
+	left: 0;
+	bottom: -2px;
+	height: 2px;
+	background: var(--ct-tone);
+}
+.ct-descent .ct-destinations-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	column-gap: 8px;
+}
+.ct-descent .ct-destinations-foot button,
+.ct-descent .ct-matched-ev {
+	min-height: 40px;
+	font-size: 13px;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.ct-descent .ct-matched-ev {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: #99e7cf;
+}
+.ct-descent .ct-destinations button svg,
+.ct-descent .ct-matched-ev svg {
+	width: 15px;
+	height: 15px;
+}
+.ct-world .ct-descent-pins {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 1;
+}
+.ct-world .ct-descent-pins .wk-pin {
+	position: absolute;
+	left: -20px;
+	top: -20px;
+	visibility: hidden;
+	pointer-events: auto;
+	transition: none;
+}
+.ct-world .ct-descent-pins .wk-pin:first-child {
+	--wk-accent: #96d5fb;
+}
+.ct-world .ct-descent-pins .wk-pin:last-child {
+	--wk-accent: #e3c7a3;
+}
+.ct-world .ct-descent .wk-card-body {
+	display: block;
+}
+.ct-world .ct-descent .wk-card-body dl {
+	margin: 10px 0 0;
+	color: var(--wk-soft);
+}
+.ct-world .ct-descent .wk-card-body dd {
+	color: var(--wk-accent);
+	white-space: nowrap;
+}
+.ct-world .ct-clutch[data-engaged='true'] {
+	color: #96d5fb;
+}
+.ct-world .ct-descent .wk-card-body dl.ct-shaft {
+	display: flex;
+	gap: 3px;
+	justify-content: space-between;
+	margin: 8px 0;
+	font-size: clamp(11px, 3cqw, 13px);
+	line-height: 1.45;
+	font-variant-numeric: tabular-nums;
+}
+.ct-world .wk-card .ct-shaft div {
+	display: block;
+	text-align: center;
+	margin: 0;
+}
+.ct-world .wk-card .ct-shaft dd {
+	text-align: center;
+}
+.ct-world .ct-cutoff {
+	display: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	margin: 9px 0;
+}
+.ct-world .ct-cutoff .wk-action.is-outline {
+	min-height: 36px;
+	padding-inline: 12px;
+	font-size: 13px;
+}
+@container (min-width: 360px) and (min-height: 650px) {
+	.ct-world .ct-cutoff {
+		display: flex;
+	}
+}
+@container (max-width: 650px) and (orientation: landscape) {
+	.ct-world .ct-descent .wk-card-body dl.ct-shaft {
+		font-size: 11px;
+		gap: 1px;
+	}
+}
+.ct-world .ct-heat {
+	width: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+	color: var(--wk-soft);
+}
+.ct-world .ct-heat :is(th, td) {
+	padding: 4px 0;
+	text-align: right;
+	font-weight: 500;
+}
+.ct-world .ct-heat th:first-child {
+	text-align: left;
+}
+.ct-world .ct-heat thead {
+	font-size: 12px;
+	border-bottom: 1px solid var(--wk-rule);
+}
+.ct-world .ct-heat tbody tr:first-child {
+	color: #ffbf87;
+}
+.ct-world .ct-heat tbody tr:last-child {
+	color: #99e7cf;
+}
+.ct-world .ct-descent .wk-card-body :is(dl, a) + p {
+	margin-top: 10px;
+}
+@media (hover:hover) {
+	.ct-descent .ct-destinations button:hover,
+	.ct-descent .ct-matched-ev:hover {
+		color: #fff;
+	}
+}
+@container (orientation: portrait) {
+	.ct-descent .ct-destinations {
+		width: 100%;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 12px;
+		margin-top: 8px;
+		font-size: 12px;
+	}
+	.ct-descent .ct-speed,
+	.ct-descent .ct-destinations-foot {
+		grid-column: 1 / -1;
+	}
+	.ct-descent .ct-speed {
+		margin-bottom: 0;
+	}
+	.ct-descent .ct-speed button {
+		min-height: 28px;
+		font-size: 12px;
+	}
+	.ct-descent .ct-destinations > button {
+		flex-wrap: wrap;
+		gap: 2px;
+		padding: 5px 0;
+		justify-content: start;
+		min-height: 38px;
+	}
+	.ct-descent .ct-destinations > button span {
+		width: 100%;
+		text-align: left;
+	}
+	.ct-descent .ct-destinations > button small {
+		display: inline;
+		white-space: nowrap;
+	}
+	.ct-descent .ct-destinations > button strong {
+		margin-left: 0;
+	}
+	.ct-descent .ct-destinations > button svg {
+		margin-left: auto;
+	}
+	.ct-world .ct-descent .wk-card {
+		max-height: 37cqh;
+	}
+}
+@container (max-height: 560px) and (orientation: landscape) {
+	.ct-world .ct-descent .wk-title:not(.is-opening) {
+		/* The rear rotor sits just beyond the text on a short phone. */
+		--wk-behind: none;
+		top: var(--wk-top);
+		width: 33cqw;
+		max-width: 33cqw;
+	}
+	.ct-descent .wk-title .wk-kicker {
+		display: none;
+	}
+	.ct-world .ct-descent .wk-title h2 {
+		font-size: 18px;
+		margin: 0 0 3px;
+	}
+	.ct-world .ct-descent .ct-destinations {
+		margin-top: 4px;
+		font-size: 12px;
+	}
+	.ct-world .ct-descent .ct-destinations button,
+	.ct-world .ct-descent .ct-matched-ev {
+		min-height: 31px;
+		font-size: 12px;
+	}
+	.ct-world .ct-descent .ct-destinations > button strong {
+		font-size: 14px;
+	}
+	.ct-descent .ct-destinations > button small {
+		font-size: 11px;
+		line-height: 1.1;
+	}
+	.ct-descent .ct-request {
+		display: none;
+	}
+	.ct-world .ct-speed {
+		margin: 0;
+	}
+	.ct-world[data-step='descent'] .ct-deck {
+		left: auto;
+		right: var(--wk-edge);
+		width: 58cqw;
+		transform: none;
+	}
+	.ct-world[data-step='descent'] .ct-range {
+		flex: 1;
+		gap: 4px;
+		margin: 0;
+	}
+	.ct-world[data-step='descent'] .ct-range .wk-slider {
+		flex: 1;
+		min-width: 30px;
+	}
+	.ct-world[data-step='descent'] .ct-range output {
+		min-width: 3.1em;
+	}
+}
+@container (max-width: 370px) and (orientation: portrait) {
+	.ct-descent .ct-destinations > button small {
+		display: block;
+	}
+	.ct-descent .ct-destinations-foot {
+		column-gap: 4px;
+	}
+	.ct-descent .ct-destinations-foot button,
+	.ct-descent .ct-matched-ev {
+		font-size: 12px;
+	}
+	.ct-descent .ct-request {
+		display: none;
+	}
+}
+@container (max-width: 740px) and (orientation: landscape) {
+	.ct-world[data-step='descent'] .ct-range > span,
+	.ct-world .ct-destinations svg {
+		display: none;
+	}
+	.ct-world .ct-descent .ct-destinations-foot {
+		column-gap: 4px;
+	}
+	.ct-world .ct-descent .ct-destinations-foot button,
+	.ct-world .ct-descent .ct-matched-ev {
+		font-size: 11px;
+	}
+}
+@container (max-height: 360px) and (orientation: landscape) {
+	.ct-world .ct-descent .wk-title:not(.is-opening) > p:not(.wk-kicker) {
+		display: none;
+	}
+	.ct-world .ct-descent .wk-title:not(.is-opening) h2 {
+		font-size: 16px;
+		line-height: 1.15;
+	}
+	.ct-world .ct-descent .ct-short-gap {
+		display: block;
+		color: var(--wk-accent);
+		font-weight: 550;
+		font-size: 13px;
+	}
 }

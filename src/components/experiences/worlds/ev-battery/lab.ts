@@ -1,6 +1,8 @@
 /** Shared experiment state. The clock, road, section and electrical probes use one live object. */
 import { readBoolean, readNumber, readOption, readPattern, type ShareState } from '~/lib/share-state'
+import { DEMO_INPUT, HILL, readInputs, shareInputs } from '~/lib/drive-compare'
 import { COLD, NIGHT, NO_HELP, trip, WARM, type Help, type Way } from './model'
+import { adjustRecovery, compareRecovery, HIGH_C, LOW_C, type Recovery } from './recovery'
 
 const MODES = ['night', 'miles', 'heat', 'inside', 'charge'] as const
 export type ModeId = (typeof MODES)[number]
@@ -18,6 +20,9 @@ export type Live = {
   /** From the whole car to the space between electrodes. */
   deep: number
   pedal: boolean
+  /** Keep the visitor's braking decisions available on a return from another chapter. */
+  descent: readonly number[]
+  recovery: Recovery | null
   /** Charging request on a log slider, and the state of the simulated battery controller. */
   power: number
   warmed: boolean
@@ -45,6 +50,7 @@ export const STEPS = [
   ['cell', 'inside', '剖开一节电芯'],
   ['foil', 'inside', '辨认五层材料'],
   ['pedal', 'inside', '踩下加速踏板'],
+  ['regen', 'charge', '比较下坡制动回收'],
   ['protect', 'charge', '观察冷车限流'],
   ['metal', 'charge', '看析锂模型'],
   ['warm', 'charge', '比较预热后的功率'],
@@ -56,7 +62,7 @@ export function focus(l: Live): StepId {
   if (l.mode === 'night') return l.scan ? 'scan' : 'clock'
   if (l.mode === 'miles') return l.help.plug ? 'grid' : l.way === 'city' ? 'traffic' : 'drive'
   if (l.mode === 'heat') return l.help.seats ? 'seats' : l.help.pump ? 'pump' : 'heater'
-  if (l.mode === 'charge') return l.warmed ? 'warm' : l.limit ? 'protect' : 'metal'
+  if (l.mode === 'charge') return l.recovery ? 'regen' : l.warmed ? 'warm' : l.limit ? 'protect' : 'metal'
   return l.deep < .36 ? 'pack' : l.deep < .77 ? 'cell' : l.deep < .921 ? 'foil' : 'pedal'
 }
 
@@ -66,7 +72,9 @@ export function restore(incoming: Record<string,string>, calm: boolean): Live {
   const mode = selected || 'night'
   const help = readPattern(incoming, 'help', /^[01]{3}$/, '000')
   const read = (key: string, value: number, min: number, max: number) => readNumber(incoming,key,value,{ min, max })
-  const warmed = readBoolean(incoming, 'warmed', false)
+  const probe = mode === 'charge' && readBoolean(incoming,'regen',false)
+  const descent = probe ? readInputs(incoming) : DEMO_INPUT
+  const warmed = !probe && readBoolean(incoming, 'warmed', false)
   const measured = (key:string) => Number.isFinite(readNumber(incoming,key,NaN))
   const deep = read('deep', mode === 'inside' && calm ? 1 : 0, 0, 1)
   return {
@@ -79,12 +87,15 @@ export function restore(incoming: Record<string,string>, calm: boolean): Live {
     road: read('road', 1, 0, 1),
     deep,
     pedal: mode === 'inside' && deep >= .921 && readBoolean(incoming,'pedal',false),
+    descent,
+    recovery: probe ? compareRecovery(descent,read('soc',HILL.soc,0,1),read('cellTemp',HILL.packC,LOW_C,HIGH_C),
+      readOption(incoming,'axis',['soc','temp'] as const,'soc')) : null,
     power: read('power',0,0,1),
     warmed,
-    limit: warmed || readBoolean(incoming,'limit',mode !== 'charge' || !measured('power')),
+    limit: probe || warmed || readBoolean(incoming,'limit',mode !== 'charge' || !measured('power')),
     chargingTemp: read('cellTemp', warmed ? 35 : -10, -10, 35),
-    chargeHeld: mode === 'charge' && measured(warmed ? 'cellTemp' : 'metal'),
-    metal: read('metal',0,0,1),
+    chargeHeld: !probe && mode === 'charge' && measured(warmed ? 'cellTemp' : 'metal'),
+    metal: probe ? 0 : read('metal',0,0,1),
     hand: { yaw: read('yaw',0,-3.2,3.2), pitch: read('pitch',0,-.6,1), zoom: read('zoom',1,.6,3.5) },
     playing: !calm && mode === 'inside' && !measured('deep'),
     still: calm,
@@ -95,6 +106,10 @@ export function restore(incoming: Record<string,string>, calm: boolean): Live {
 /** Timelines resume paused at the measured instant. Sound and motion preferences belong to the viewer. */
 export function share(l: Live): ShareState {
   const { mode, temp, hours, scan, way, help, road, deep, pedal, power, warmed, limit, chargingTemp, metal, tried } = l
+  if (mode === 'charge' && l.recovery) {
+    const { selected, axis, input } = l.recovery
+    return { mode, regen:true, soc:selected.startSoc, cellTemp:selected.startC, axis, tried, ...l.hand, ...shareInputs(input) }
+  }
   const flags = [help.plug,help.seats,help.pump].map(Number).join('')
   return {
     mode, temp, hours, tried, ...l.hand,
@@ -109,7 +124,7 @@ export function setup(id: StepId, from: Live): Partial<Live> {
   const mode = STEPS.find(([name]) => name === id)![1]
   // Preserve deliberately selected parking durations and road parameters across related experiments.
   const hours = from.mode === 'night' && (from.playing || (!from.tried && from.hours === 0)) ? NIGHT : from.hours
-  const reset = { mode, hours, hand:still(), playing:false, pedal:false, tried:false, scan:false, metal:0, chargeHeld:false }
+  const reset = { mode, hours, hand:still(), playing:false, pedal:false, tried:false, scan:false, metal:0, chargeHeld:false, recovery:null }
   switch (id) {
     case 'clock': return { ...reset, hours:0, temp:COLD, help:{ ...NO_HELP }, way:'fast' }
     case 'scan': return { ...reset, scan:true, hours:from.mode === 'night' ? hours : NIGHT }
@@ -124,6 +139,7 @@ export function setup(id: StepId, from: Live): Partial<Live> {
     case 'cell': return { ...reset, deep:.4 }
     case 'foil': return { ...reset, deep:.801 }
     case 'pedal': return { ...reset, deep:1, temp:COLD }
+    case 'regen': return { ...reset, recovery:compareRecovery(from.descent), limit:true, warmed:false }
     case 'protect': return { ...reset, power:0, limit:true, warmed:false, chargingTemp:-10 }
     case 'metal': return { ...reset, power:0, limit:false, warmed:false, chargingTemp:-10 }
     case 'warm': return { ...reset, power:1, limit:true, warmed:true, chargingTemp:from.still ? 35 : -10 }
@@ -165,6 +181,11 @@ export function experiment(l: Live): Partial<Live> {
     case 'cell': return { deep:.575, playing:false }
     case 'foil': return { deep:.855, playing:false }
     case 'pedal': return { deep:1, pedal:!l.pedal, playing:false }
+    case 'regen': {
+      const r = l.recovery!
+      // Demonstrate one change even when entering from a near-full shared link.
+      return { recovery:adjustRecovery(r, 'soc', r.selected.startSoc === HILL.near ? HILL.soc : HILL.near) }
+    }
     case 'protect':
     case 'metal': return { power:l.power < .8 ? 1 : 0, chargeHeld:false }
     case 'warm': return { power:l.power < .8 ? 1 : .59, chargeHeld:false }

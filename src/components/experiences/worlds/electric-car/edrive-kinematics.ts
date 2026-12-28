@@ -18,11 +18,16 @@ export type DrivePose = {
 	motorC?: number
 	temperatureMap?: number
 	measureGap?: boolean
+	recovery?: number
 	split: number
 	open: number
 	cut: number
 	field: number
 }
+
+/** A visual level, compressed for legibility. Only net chemical input
+ * lights the descent probe. A stopped shaft and a full pack are both dark. */
+export const recoveryLevel = (kw: number) => Math.sqrt(Math.max(0,Math.min(1,kw/60)))
 
 export function electricalPhase(angle: number, torque: number) {
 	// Ideal quadrature current. Negative torque reverses the current vector,

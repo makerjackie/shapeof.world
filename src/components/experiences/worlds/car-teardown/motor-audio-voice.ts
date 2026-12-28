@@ -14,7 +14,9 @@ export type MotorFrame = {
 	rpm: number
 	slowdown: number
 	throttle: number
-	view: 'body' | 'panel' | 'engine' | 'single' | 'gearbox' | 'shaft' | 'axle' | 'wheel' | 'brake' | 'bump'
+	view: 'body' | 'panel' | 'engine' | 'single' | 'gearbox' | 'shaft' | 'axle' | 'wheel' | 'brake' | 'bump' | 'overrun'
+	/** The variable-speed replay reports actual angular travel through each cut. */
+	overrunDegrees?: number
 	distance: number
 	explode: number
 	parts: number
@@ -43,9 +45,15 @@ export class CrankEvents {
 	private angle?: number
 	private sinceSpark = Infinity
 	private advance?: number
+	private overrunDegrees?: number
 
 	between(f: MotorFrame, dt: number): Pulse[] {
-		const span = (6 * f.rpm * dt) / f.slowdown
+		// On a resumed or freshly opened downhill replay there is no
+		// previous angle. Never synthesize valve events from before the seek.
+		const span = f.overrunDegrees !== undefined
+			? f.overrunDegrees - (this.overrunDegrees ?? f.overrunDegrees)
+			: (6 * f.rpm * dt) / f.slowdown
+		this.overrunDegrees = f.overrunDegrees
 		if (!Number.isFinite(span) || span <= 0 || span > E.redlineRpm * 0.6 || !Number.isFinite(f.angle)) return []
 		// A replay can seek back to before ignition and resume in one render.
 		// It starts a new passage; a mere change in advance does not.
@@ -69,9 +77,11 @@ export class CrankEvents {
 		for (const c of E.firingOrder) {
 			// A close microphone in the section suppresses the other three cylinders.
 			const level = (f.view === 'single' && c !== 1 ? 0.1 : 1) * [0, 1, 0.95, 0.98, 0.91][c]
-			cross('spark', -advance, level, c)
-			cross('fire', 4, level, c)
-			cross('exhaust', E.timing.exhaust.open, level, c)
+			if (f.view !== 'overrun') {
+				cross('spark', -advance, level, c)
+				cross('fire', 4, level, c)
+			}
+			cross('exhaust', E.timing.exhaust.open, f.view === 'overrun' ? level * 0.15 : level, c)
 			cross('seat', E.timing.intake.close, level * 0.51, c)
 			cross('seat', E.timing.exhaust.close, level * 0.36, c)
 		}
@@ -98,7 +108,7 @@ export function meshPulsePhase(radians: number, teeth: number) {
 function mechanismEvents(events: Pulse[], f: MotorFrame, p: MotorFrame, dt: number) {
 	const hit = (kind: PulseName, level: number, at = 0.5) => events.push({ kind, level, at })
 	if (p.view !== f.view) return
-	if (f.view === 'gearbox' || f.view === 'shaft' || f.view === 'axle') {
+	if (f.view === 'gearbox' || f.view === 'shaft' || f.view === 'axle' || f.view === 'overrun') {
 		if (f.shift !== p.shift && f.view === 'gearbox') {
 			if (f.shift === 'return-neutral') hit('notch', 0.93)
 			if (f.shift === 'neutral') hit('clunk', 0.69)
@@ -115,7 +125,7 @@ function mechanismEvents(events: Pulse[], f: MotorFrame, p: MotorFrame, dt: numb
 		teeth(p.primary, f.primary, 0.33)
 		if (f.gear === p.gear) teeth(p.secondary, f.secondary, 0.48)
 	}
-	if (f.view === 'brake') {
+	if (f.view === 'brake' || f.view === 'overrun') {
 		if (p.pressureBar === 0 && f.pressureBar > 0) hit('pedal', 0.89)
 		if (p.padContact < 0.9 && f.padContact >= 0.9) hit('pad', 0.48 + 0.4 * clamp(f.pressureBar / 100))
 		if (p.pressureBar > 0 && f.pressureBar === 0) hit('pedal', 0.44)
@@ -239,10 +249,11 @@ export class MotorVoice {
 		const load = 0.68 + 0.48 * f.throttle
 		const single = f.view === 'single'
 		const engine = single || f.view === 'engine'
-		const gearbox = f.view === 'gearbox' || f.view === 'shaft'
+		const overrun = f.view === 'overrun'
+		const gearbox = f.view === 'gearbox' || f.view === 'shaft' || overrun
 		const axle = f.view === 'axle'
 		const wheel = f.view === 'wheel'
-		const road = axle || wheel || f.view === 'brake' || f.view === 'bump'
+		const road = axle || wheel || f.view === 'brake' || f.view === 'bump' || overrun
 		const close = 1 / (1 + 0.23 * f.distance)
 		const opened = f.view === 'body' ? f.explode : f.parts
 		const amplitude =
@@ -251,14 +262,15 @@ export class MotorVoice {
 		const slow = engine ? 1 - clamp((slowRpm - 120) / 300) : 0
 		const speed = clamp(Math.sqrt(Math.abs(f.speedKmh) / 90))
 		const tyre = ((wheel ? 0.88 : axle ? 0.38 : road ? 0.61 : gearbox ? 0.16 : 0) * speed) / Math.pow(f.slowdown, 0.2)
-		const rubbing = f.view === 'brake' ? clamp(f.pressureBar / 95) * speed * f.padContact : 0
+		const rubbing = f.view === 'brake' || overrun ? clamp(f.pressureBar / 95) * speed * f.padContact : 0
 		const travel = Math.abs(f.explode - p.explode) + Math.abs(f.parts - p.parts)
 		const turn = axle || wheel ? Math.abs(f.steerAngle - p.steerAngle) / 3500 : 0
 		const movement = f.view === p.view ? clamp((travel + turn) / Math.max(0.001, dt)) : 0
 		const flow = Math.abs(Math.sin((f.angle * Math.PI) / 180))
 		const intake = valveLift(f.angle, 'intake') / E.timing.intake.maxLift
 		const venting = valveLift(f.angle, 'exhaust') / E.timing.exhaust.maxLift
-		const air = amplitude * (single && slowRpm < 180 ? 0.012 + flow * (intake * 0.33 + venting * 0.2) : 0.09 + 0.24 * clamp(slowRpm / 2700))
+		const air = overrun ? f.clutch * (0.07 + 0.16 * flow * intake) * clamp(slowRpm / 800)
+			: amplitude * (single && slowRpm < 180 ? 0.012 + flow * (intake * 0.33 + venting * 0.2) : 0.09 + 0.24 * clamp(slowRpm / 2700))
 		// Perspective follows the current part. At the contact patch, suppress
 		// gear chatter and gently modulate tyre noise with the two wheel phases.
 		const tyreL = wheel ? 1 + 0.14 * Math.sin(TAU * f.secondary) : 1

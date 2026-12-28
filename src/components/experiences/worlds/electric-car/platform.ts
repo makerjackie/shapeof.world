@@ -326,27 +326,37 @@ export function createPlatform() {
     [[1.72,.513,.018],[1.531,.467,.173],[1.45,.437,.39],[1.45,.43,.728]],
   ]
   const flux = paths.map((path,i)=>energyTrace(path,i? .038:.05,[7,2,3,3][i]))
-  root.add(...flux.map(t=>t.mesh))
+  // The descent is observed through the opposite side. Keep the long
+  // segment over the exposed cells instead of under the remaining carpet.
+  const nearBus=energyTrace(paths[0].map(([x,y,z]):Point=>[x,y,x<1.1?-z:z]),.037,7)
+  nearBus.mesh.name='Recovery to cells'
+  root.add(...flux.map(t=>t.mesh),nearBus.mesh)
   let phase=0,fan=0,water=0
-  function update(s:CarState,dt:number,time:number,open:number,energy:number,thermal:number,showCells:boolean,pull:number,map=0) {
+  function update(s:CarState,dt:number,time:number,open:number,energy:number,thermal:number,showCells:boolean,pull:number,map=0,recovery?:number) {
+    const descent=recovery!==undefined
     const reversed=s.dcKW<0 || s.charging
     const live=clamp(Math.sqrt(Math.abs(s.dcKW)/100))
     pack.colorCells(s.packC,map)
-    pack.update(open,clamp(live+energy*.25+(s.charging? .5:0)),showCells,reversed,time,pull)
+    pack.update(open,recovery??clamp(live+energy*.25+(s.charging? .5:0)),showCells,reversed,time,pull)
     // Below the auxiliary load the pack receives no net recovered energy.
     const on=live>.015 && (!reversed||s.power<-.05)
-    if(on) phase+=dt*(.82+1.28*live)*(reversed?-1:1)
+    if(!descent&&on)phase+=dt*(.82+1.28*live)*(reversed?-1:1)
+    // No history from a previous playback survives a seek. The travelling
+    // ticks show direction, their intensity follows accepted power.
+    const offset=descent?-1.36*s.elapsed:phase
+    const signal=recovery??(on?energy:0)
     const color=reversed?0x49ffc7:0xffb544
-    for(const t of power) t.set(phase,on ? .35+.5*live : 0,color)
-    for(const t of flux) t.set(phase,on?energy:0,reversed)
+    for(const t of power)t.set(offset,recovery??(on?.35+.5*live:0),color)
+    for(const [i,t] of flux.entries())t.set(offset,descent&&i===0?0:signal,reversed)
+    nearBus.set(offset,recovery??0,true)
     water+=dt*(.75+2.8*s.cooling)
     const flow=thermal*clamp(s.cooling*12)
-    for(const t of hoses) t.set(water,flow*.49)
+    for(const t of hoses)t.set(water,flow*.49)
     supply.set(water,flow,false,0x239dff)
     returnLine.set(water,flow,false,0xff523c)
-    fan+=dt*(s.cooling*24+s.speed*.21)
-    for(const f of front.fans) f.rotation.x=fan
-    return phase
+    if(!descent)fan+=dt*(s.cooling*24+s.speed*.21)
+    for(const f of front.fans)f.rotation.x=descent?s.distance*.21:fan
+    return offset
   }
   return {root,pack:pack.root,rails,front:front.root,section,update}
 }

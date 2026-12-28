@@ -36,10 +36,11 @@ const keys=['x','y','z','yaw','pitch','span','radius','centreX','centreY'] as co
 export const wrap=(a:number)=>T.MathUtils.euclideanModulo(a+Math.PI,tau)-Math.PI
 const flat = new T.Vector3()
 const facing = new T.Vector3()
+const axle = new T.Vector3(0,0,1)
 
 /** Frame the full projected vehicle within the space left by World Kit. A lens
  * shift keeps the body parallel to the film plane even with a left-hand title. */
-function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean,split:number):Lens {
+function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean,split:number,card:number):Lens {
   const {id,view}=s
   const close=s.detail
   const gap=close&&id==='motor'
@@ -163,9 +164,63 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
       distance*=1+.04*Math.sin(auto*.37)
     }
   }
+  if(s.downhill) {
+    // Keep the car moving left to right, like the overview. The near-side
+    // cut, brake inspection and exterior all keep the same screen direction.
+    if(!clean) {
+      centreX=tall?.46:short?.622:.616
+      centreY=tall?.486:short?.38:.444
+      roomX=tall?.848:short?.512:.568
+      roomY=tall?.31:short?.395:.474
+      if (tall && h < 768) {
+        // A short phone still needs room for both rows above the vehicle
+        // and a separate line of tools below it.
+        const room=fade(h,568,744)
+        centreX=lerp(.482,.46,room)
+        centreY=disc?.482:lerp(.502,.486,room)
+        roomX=lerp(.78,.848,room)
+        roomY=lerp(.19,.31,room)
+      } else if(short && h < 385) {
+        const room=fade(h,320,385)
+        roomY=lerp(.30,.395,room)
+      } else if (!tall && !short && h < 720) {
+        const room=fade(h,510,720)
+        centreY=lerp(.38,.444,room)
+        roomY=lerp(.36,.474,room)
+      }
+    }
+    if(disc) {
+      // Aim at the outboard swept face, in the pitched car's coordinates.
+      origin.set(-1.45,.36,-.931).applyAxisAngle(axle,-Math.atan(s.grade/100))
+      from.set(-.46,.28,-1)
+      width=.548;height=.474;distance=.82
+      if(tall&&!clean)roomX=.726
+    } else {
+      const half=s.skin===1, tray=s.skin===2
+      origin.set(-.05,tray?.365:half?.614:.774,0)
+      from.set(tray?-.32:half?-.41:-.535,tray?.756:half?.483:.167,-1)
+      width=tray?5.35:half?5.21:4.96
+      height=tray?3.14:half?3.04:2.40
+      distance=8.64
+      if(clean) { roomX=.79;roomY=.717 }
+    }
+    // The part card replaces the dashboard. Leave a clear view of the
+    // highlighted hardware on the right or, on a phone, above the card.
+    // Only the lens changes here. Keep the visitor's orbit and the clock.
+    if (card && !clean) {
+      const below=w/h<=.9 || (w<=720 && h>510)
+      const margin=short?18/w:.04
+      const reserved=margin+Math.min(360/w,short?.51:.36)
+      const shift=fade(card)
+      centreX=lerp(centreX,below?.5:(1+reserved)*.5,shift)
+      centreY=lerp(centreY,below?.277:short?.45:.48,shift)
+      roomX=lerp(roomX,below?.86:(1-reserved)*.90,shift)
+      roomY=lerp(roomY,below?.285:short?.49:.584,shift)
+    }
+  }
   from.normalize()
   const homeYaw=Math.atan2(from.x,from.z),homePitch=Math.asin(from.y)
-  const yaw=homeYaw+view.yaw, pitch=clamp(homePitch+view.pitch,interior?-.41:gap?-.506:.025,interior?1.048:1.525)
+  const yaw=homeYaw+view.yaw, pitch=clamp(homePitch+view.pitch,interior?-.41:gap?-.506:s.downhill?.095:.025,interior?1.048:1.525)
   let span=Math.max(width/(roomX*w/h),height/roomY)
   if(interior) {
     // In-cabin controls pan around one fixed eye. They never orbit through the roof.
@@ -198,21 +253,37 @@ export class Director {
   private phase=1
   private shot=''
   private seconds=1.35
+  private inset=0
+  private targetInset=0
+  get reframing(){return this.inset!==this.targetInset}
   readonly eye=new T.PerspectiveCamera(38,1,.014,185)
   get settled(){return this.phase>=1}
 
-  update(s:Visit,dt:number,w:number,h:number,lift:number,calm:boolean,clean:boolean,epoch:number,split=s.open) {
-    const revision=s.id+'-'+epoch+'-'+Number(s.detail)+'-'+(s.id==='plug'?s.skin:0)
+  update(s:Visit,dt:number,w:number,h:number,lift:number,calm:boolean,clean:boolean,epoch:number,split=s.open,card=false) {
+    const revision=s.id+'-'+epoch+'-'+Number(s.detail)+'-'+(s.id==='plug'||s.downhill?s.skin:0)+'-'+Number(!!s.downhill)
     const changed=revision!==this.shot
     if(changed) {
       this.previous=this.pose?{...this.pose}:undefined
-      this.seconds=within(s.id)||isMotor(s.id)?1.43:1.21
+      this.seconds=s.downhill?.65:within(s.id)||isMotor(s.id)?1.43:1.21
       this.shot=revision
       this.phase=this.previous&&!calm?0:1
     }
     if(!s.paused&&!calm&&!s.view.manual) s.lensTime+=dt
-    const goal=compose(s,w,h,lift,calm?0:s.lensTime,clean,split)
-    this.phase=calm||s.view.manual?1:Math.min(1,this.phase+dt/this.seconds)
+    this.targetInset=s.downhill&&card&&!clean?1:0
+    this.inset=calm||clean||!s.downhill ? this.targetInset :
+      clamp(this.targetInset,this.inset-dt/.28,this.inset+dt/.28)
+    const goal=compose(s,w,h,lift,calm?0:s.lensTime,clean,split,this.inset)
+    // A brief, interruptible move from the front quarter to the marked
+    // road. The user still owns t=0. A link, a retry and a clean capture
+    // all open on the requested pose, as does reduced motion.
+    if (!this.pose && !calm && !clean && !s.view.manual && s.hill?.source==='ready'
+        && !s.hill.previous && !s.detail && !s.skin) {
+      this.previous={ ...goal,yaw:goal.yaw+.27,pitch:goal.pitch+.045,
+        radius:goal.radius*Math.sqrt(1.07),span:goal.span*1.07 }
+      this.seconds=1.15
+      this.phase=0
+    }
+    this.phase=calm||s.view.manual||s.downhill&&clean?1:Math.min(1,this.phase+dt/this.seconds)
     const begin=this.previous
     if(begin&&this.phase<1) {
       const mix=fade(this.phase)
@@ -230,13 +301,14 @@ export class Director {
     cam.lookAt(flat)
     cam.fov=T.MathUtils.radToDeg(2*Math.atan(goal.span/(2*goal.radius)))
     cam.near=clamp(goal.radius*.012,.00072,.084)
+    cam.far=s.downhill?356:185
     cam.setViewOffset(w,h,(.5-goal.centreX)*w,(.5-goal.centreY)*h,w,h)
     cam.updateMatrixWorld()
   }
   take(s:Visit,w:number,h:number,lift:number,clean:boolean,split=s.open) {
     if(!this.pose||s.view.manual) return
     s.view.manual=true
-    const home=compose(s,w,h,lift,0,clean,split)
+    const home=compose(s,w,h,lift,0,clean,split,this.inset)
     s.view.yaw=wrap(this.pose.yaw-home.yaw)
     s.view.pitch=this.pose.pitch-home.pitch
     s.view.zoom=clamp(this.pose.span/home.span,.275,2.65)

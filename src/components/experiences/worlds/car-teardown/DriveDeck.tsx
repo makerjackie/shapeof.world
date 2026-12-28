@@ -16,7 +16,7 @@ const strokes: [Stroke, number, string, string][] = [
 	['exhaust', 270, '排气', 'Exhaust'],
 ]
 const degrees = (value: number) => ((Math.abs(value) * 180) / Math.PI).toFixed(1) + '°'
-function useDial(active: boolean) {
+export function useDial(active: boolean) {
 	const [, tick] = useReducer((n) => n + 1, 0)
 	useEffect(() => {
 		if (!active) return
@@ -192,6 +192,23 @@ function Crank({ drive }: { drive: Drive }) {
 	return <Range name={t('曲轴', 'Crank')} value={drive.angleRef.current} max={720} unit="°" change={(crank) => drive.update({ crank })} />
 }
 
+function Timeline({ drive }: { drive: Drive }) {
+	const t = useT()
+	useDial(!drive.s.paused)
+	const run = drive.descent!
+	const end = Math.ceil(run.end * 100) / 100
+	return (
+		<Range
+			name={t('时间', 'Time')}
+			value={run.ended ? end : run.time}
+			max={end}
+			step={0.01}
+			readout={run.time.toFixed(2) + ' s'}
+			change={drive.seekDescent}
+		/>
+	)
+}
+
 export function DriveDeck({ drive }: { drive: Drive }) {
 	const t = useT(),
 		{ s, update, enter } = drive
@@ -283,6 +300,9 @@ export function DriveDeck({ drive }: { drive: Drive }) {
 				)),
 			)
 			break
+		case 'descent':
+			control = <Timeline drive={drive} />
+			break
 		case 'spring':
 			control = (
 				<Range
@@ -351,8 +371,8 @@ export function DriveDeck({ drive }: { drive: Drive }) {
 		<div className="ct-deck wk-glass" data-experience-overlay="true">
 			<Tool
 				icon={s.paused ? Play : Pause}
-				label={s.paused ? t('继续播放', 'Resume') : t('暂停', 'Pause')}
-				onClick={() => update({ paused: !s.paused })}
+				label={drive.descent?.ended ? t('重放下坡', 'Replay descent') : s.paused ? t('继续播放', 'Resume') : t('暂停', 'Pause')}
+				onClick={drive.play}
 			/>
 			{control}
 			{more}

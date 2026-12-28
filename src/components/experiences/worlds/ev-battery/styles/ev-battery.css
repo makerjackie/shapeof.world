@@ -3,7 +3,19 @@
 .ev-stage canvas { width: 100%; height: 100%; cursor: grab; }
 .ev-stage canvas:not([data-ready]) { opacity: 0; }
 .ev-stage canvas:active { cursor: grabbing; }
-.ev-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+.ev-broken {
+  position: absolute; left: 66%; top: 44%; width: min(40cqw,420px); transform: translate(-50%,-50%);
+  color: #d0dbe7; font-size: 13px; line-height: 1.45; text-align: center; pointer-events: none;
+}
+.ev-broken svg { display: block; width: 100%; height: min(22cqh,140px); margin-bottom: 14px; }
+@container (orientation: portrait) {
+  .ev-broken { left: 50%; top: 58%; width: 74cqw; font-size: 12px; }
+  .ev-broken svg { height: min(13cqh,110px); margin-bottom: 7px; }
+}
+@container (max-height: 610px) {
+  .ev-broken { font-size: 11px; }
+  .ev-broken svg { height: 12cqh; margin-bottom: 5px; }
+}
 .wk:has(> .ev-stage) :is(.wk-title, .wk-hint)::after { --soft: blur(3px) brightness(.72); }
 .wk:has(> .ev-stage) .wk-title { width: min(31cqw, 400px); max-width: none; }
 .wk:has(> .ev-stage) .wk-title.is-opening { width: 39cqw; top: 43%; }
@@ -48,6 +60,36 @@
 .ev-scope { position: relative; margin-top: 10px; width: min(100%,305px); height: 74px; border-radius: 10px; overflow: hidden; background: #040c19a1; }
 .ev-scope canvas { width: 100%; height: 100%; }
 .ev-scope small { position: absolute; left: 8px; bottom: 14px; font-size: 11px; line-height: 1; color: #ffada3; }
+
+/* The two coloured lengths and the grey losses split one instant of
+   mechanical braking. The header above them is energy for the whole run. */
+.ev-probe-at {
+  display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 12px;
+  font-variant-numeric: tabular-nums; color: #cbdce5;
+}
+.ev-probe-at > span { font-weight: 600; color: #ecf5ff; }
+.ev-probe-at > [data-limited=true] { color: #ffb28e; }
+.ev-probe .ev-facts { margin-top: 4px; }
+.ev-probe .ev-facts > div:first-child dd { color: #93efe0; }
+.ev-probe .ev-facts > div:nth-child(2) dd { color: #ffaf86; }
+.ev-probe .ev-budget { margin: 8px 0; gap: 0; }
+.ev-probe .ev-budget i:first-child { background: #82e3d4; }
+.ev-probe .ev-budget i:nth-child(2) { background: #ff9a64; }
+.ev-probe .ev-budget i:nth-child(3) { background: #96a8b6; }
+.ev-braking-ledger { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ev-braking-ledger > div { display: flex; justify-content: space-between; gap: 8px; }
+.ev-braking-ledger > div:first-child { padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--wk-rule); }
+.ev-braking-ledger dd { margin: 0; white-space: nowrap; }
+.ev-limits { width: 100%; border-collapse: collapse; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ev-limits :is(th,td) { padding: 2px 0; white-space: nowrap; }
+.ev-limits th { font-weight: 500; }
+.ev-limits th:first-child { text-align: left; }
+.ev-limits td { padding-left: 6px; }
+.ev-limits thead { border-bottom: 1px solid var(--wk-rule); }
+.ev-limits tbody tr:last-child { border-top: 1px solid var(--wk-rule); }
+.ev-limits [data-changed=true] td:first-of-type { color: #ffb28e; }
+.ev-marks[data-set=regen] [data-tone=blue] { color: #afe4ff; }
+.ev-marks[data-set=regen] [data-tone=orange] { color: #ffc59a; }
 
 /* Dashed leaders stop at the edge of the text and the real projected point. */
 .ev-marks { position: absolute; inset: 0; overflow: clip; pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -123,6 +165,7 @@
   .ev-row { gap: 5px; }
 }
 @container ((max-height: 690px) and (orientation: portrait)) or (max-width: 356px) {
+  .wk:has(> .ev-stage) .ev-probe::after { --b: 8px; }
   .wk:has(> .ev-stage) :is(.wk-title,.wk-title.is-opening) { top: calc(var(--wk-top) + 5px); left: 4.7cqw; }
   .wk:has(> .ev-stage) .wk-title.is-opening h1,
   .wk:has(> .ev-stage) .wk-title.is-opening h1:lang(en) { margin: 0 0 5px; font-size: 24px; }
@@ -221,6 +264,7 @@
 }
 @container (max-width: 370px) and (orientation: portrait) {
   .wk:has(> .ev-stage) .wk-card-body { font-size: 13px; line-height: 1.55; }
+  .wk:has(> .ev-stage[data-focus='regen']):has(.wk-card) .wk-card { max-height: min(52cqh,350px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(> .ev-stage):has(.wk-card) .wk-card {
@@ -231,4 +275,23 @@
   .wk:has(> .ev-stage) .wk-card-body {
     font-size: 12px; line-height: 1.48;
   }
+}
+@container (max-width: 850px) or (max-height: 550px) {
+  .ev-probe .ev-facts { gap: 14px; margin-top: 2px; }
+  .ev-probe-at { margin-top: 7px; font-size: 12px; }
+  .ev-probe .ev-budget { margin: 4px 0; }
+  .ev-probe .ev-temperature { gap: 9px; margin-top: 0; }
+  .ev-probe .ev-temperature output { min-width: 40px; }
+  .ev-probe .ev-temperature > span { font-size: 12px; }
+}
+@container (max-height: 390px) or (max-width: 368px) {
+  .ev-limits, .ev-braking-ledger { font-size: 12px; line-height: 1.35; }
+  .ev-limits :is(th,td) { padding-block: 0; }
+  .ev-probe .ev-facts { gap: 11px; }
+  .ev-probe .ev-facts dd { font-size: 15px; }
+  .ev-probe .ev-facts small { font-size: 11px; margin-left: 2px; }
+  .ev-probe .ev-budget { margin: 3px 0; }
+  .ev-probe-at { gap: 8px; margin-top: 4px; }
+  .ev-probe .ev-temperature .wk-slider { height: 27px; }
+  .wk:has(> .ev-stage) .ev-probe .wk-actions { margin-top: 4px; }
 }

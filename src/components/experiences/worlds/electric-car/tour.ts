@@ -1,4 +1,5 @@
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { advanceHill, type Trial } from './hill'
 import { CAR, createCar, stepCar, type CarState, type DriveInput } from './model'
 
 export const ROUTE = [
@@ -41,6 +42,7 @@ export type Bearing = { yaw:number; pitch:number; zoom:number; manual:boolean }
 export const bearing = ():Bearing=>({yaw:0,pitch:0,zoom:1,manual:false})
 export type Visit = {
   id:Stop; tried:boolean; paused:boolean; pins:boolean
+  downhill?:boolean; hill?:Trial
   car:CarState; view:Bearing
   open:number; skin:number; detail:boolean
   pedal:number; grade:number; cruise:number; full:boolean; trial:boolean; generator:boolean
@@ -163,6 +165,7 @@ function charge(s:Visit,input:DriveInput,seconds:number) {
 
 export function advance(s:Visit,seconds:number,gripping=false) {
   if(s.paused) return
+  if(s.hill) return advanceHill(s, seconds)
   const dt=Math.max(0,Math.min(.125,seconds))
   if(s.id==='gears'&&s.detail) {
     // A kinematic turn counter on a disconnected bench. One common angle

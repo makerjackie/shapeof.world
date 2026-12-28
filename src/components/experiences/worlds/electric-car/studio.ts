@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clamp, type Point } from './fabrication'
+import { createPass, grain, passSurface } from './mountain-pass'
 
 /** A moving sweep, two broad light cards and two long strips reflected in the
  * body panels. Values are scene-linear luminance, independent of canvas size. */
@@ -47,30 +48,23 @@ function softboxes(renderer:T.WebGLRenderer) {
 const vertex=`
   varying vec3 world;
   varying vec3 local;
+  uniform float descent;
   void main(){
     local=position;
-    world=(modelMatrix*vec4(position,1.)).xyz;
+    #ifndef SKY
+      // Let the banks run below the shoulder. The studio's full-width floor
+      // would otherwise intersect the hillside and cut across tree trunks.
+      if(descent>.5) local.xy*=vec2(1.79,3.29/150.);
+    #endif
+    world=(modelMatrix*vec4(local,1.)).xyz;
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+    #ifdef SKY
+      gl_Position.z=gl_Position.w;
+    #endif
   }`
-const grain=`
-  float hash(vec2 p) {
-    vec3 r=fract(p.xyx*vec3(.1031,.1030,.0973));
-    r+=dot(r,r.yzx+33.33);
-    return fract((r.x+r.y)*r.z);
-  }
-  float noise(vec2 p) {
-    vec2 f=fract(p);
-    vec2 i=floor(p);
-    f=f*f*(3.-2.*f);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
-  }
-  float band(float v,float edge,float wide) {
-    return 1.-smoothstep(edge,edge+wide,abs(v));
-  }
-`
 const sky=`
   varying vec3 world;
-  uniform float outside, distanceM;
+  uniform float outside, distanceM, descent;
   ${grain}
   float ridge(vec2 p) {
     return noise(p)*.046+noise(p*2.87+8.)*.019+
@@ -81,6 +75,23 @@ const sky=`
     float y=d.y;
     vec2 bank=normalize(d.xz+vec2(.000001));
     float glow=smoothstep(.14,1.,dot(d,normalize(vec3(1.,.085,-.46))));
+    if(descent>.5) {
+      // The same low sun as the rock and tarmac, with a small warm disc
+      // and long filaments of high cloud in the cold sky above it.
+      float sun=max(0.,dot(d,normalize(vec3(.276,.076,1.))));
+      float haze=exp(-8.5*abs(y-.061));
+      vec3 c=mix(vec3(.52,.64,.72),vec3(.051,.121,.215),smoothstep(.0,.31,y));
+      vec2 uv=vec2(4.7*(bank.x+.36*bank.y),y*45.);
+      float sheet=noise(uv)*.61+noise(uv*2.6+7.)*.28+noise(uv*6.9+2.)*.11;
+      float backLight=pow(sun,8.)*haze;
+      c=mix(c,vec3(1.,.626,.409),backLight*.85);
+      c+=vec3(.23,.186,.176)*(sheet-.48)*haze;
+      c+=vec3(.322,.298,.254)*pow(sun,419.);
+      c+=vec3(.39,.42,.34)*smoothstep(.99988,.99996,sun);
+      c=mix(vec3(.134,.214,.289),c,smoothstep(-.045,.023,y));
+      gl_FragColor=vec4(c+(hash(gl_FragCoord.xy)-.5)/255.,1.);
+      return;
+    }
     vec3 top=vec3(.039,.075,.124);
     vec3 fog=vec3(.43,.62,.736);
     vec3 photo=mix(fog,top,smoothstep(-.07,.39,y));
@@ -110,6 +121,7 @@ const ground=`
   uniform sampler2D mirrored;
   uniform mat4 reflectView;
   ${grain}
+  ${passSurface}
   void main(){
     vec2 p=vec2(local.x,-local.y);
     float r=length(p), z=abs(p.y);
@@ -120,7 +132,19 @@ const ground=`
     c+=vec3(.104,.16,.206)*exp(-.072*dot(p,p));
     float glow=pow(max(0.,dot(d,normalize(vec3(1.,-.18,-.5)))),9.);
     vec2 lane=vec2((p.x-distanceM)*.5,p.y*16.);
-    if(outside>.001) {
+    if(descent>.5) {
+      float sun=max(0.,dot(d,normalize(vec3(.276,-.076,1.))));
+      c=pavement(p,distanceM-p.x,near,pow(sun,25.));
+      float verge=band(z-3.1,.123,.068);
+      c+=vec3(.064,.078,.083)*verge;
+      c*=1.-.52*band(z-3.24,.005,.028);
+      if(p.y>0.) {
+        float posts=mod(distanceM-p.x-.276*(2.97-z)+1.5,3.)-1.5;
+        float penumbra=band(posts,.047,.086);
+        c*=1.-.44*exp(-abs(2.93-z)*11.);
+        c*=1.-.31*penumbra*smoothstep(.34,2.8,z);
+      }
+    } else if(outside>.001) {
       float brushed=noise(lane)*.022+noise(lane*5.)*.015;
       brushed+=.019*noise(lane*vec2(.63,.49));
       vec3 road=vec3(.085,.127,.173)+vec3(.092,.126,.16)*near + brushed;
@@ -134,7 +158,7 @@ const ground=`
       road+=vec3(.099,.051,.026)*glow*(.4+noise(lane*vec2(.48,.32)))*smoothstep(.5,5.,z);
       c=mix(c,road,outside);
     }
-    c+=horizon*mix(vec3(.135,.17,.191),vec3(.146,.186,.206)+glow*.13,outside);
+    c+=(1.-descent*.68)*horizon*mix(vec3(.135,.17,.191),vec3(.146,.186,.206)+glow*.13,outside);
     float distant=smoothstep(18.,73.,r);
     if(distant>0.) {
       float sun=smoothstep(.14,1.,dot(d,normalize(vec3(1.,.085,-.46))));
@@ -143,16 +167,22 @@ const ground=`
       c=mix(c,mix(stage,arc,outside),distant);
     }
     if(r<6.) {
-      vec4 clip=reflectView*vec4(world,1.);
-      vec2 uv=clip.xy/clip.w*.5+.5;
-      float rough=.0020+abs(p.y)*.0017;
-      uv+=rough*(vec2(noise(p*vec2(11.,165.)),noise(p*vec2(40.,110.)))-.5);
-      vec4 m=texture2D(mirrored,uv,1.35);
-      float e=smoothstep(.0,.055,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
-      c=mix(c,sqrt(max(m.rgb,vec3(.0)))+.012,m.a*e*reflection*(1.-smoothstep(2.,5.,r)));
+      if(reflection>.0) {
+        vec4 clip=reflectView*vec4(world,1.);
+        vec2 uv=clip.xy/clip.w*.5+.5;
+        float rough=.0020+abs(p.y)*.0017;
+        uv+=rough*(vec2(noise(p*vec2(11.,165.)),noise(p*vec2(40.,110.)))-.5);
+        vec4 m=texture2D(mirrored,uv,1.35);
+        float e=smoothstep(.0,.055,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
+        c=mix(c,sqrt(max(m.rgb,vec3(.0)))+.012,m.a*e*reflection*(1.-smoothstep(2.,5.,r)));
+      }
       vec2 q=abs(p)/vec2(2.27,.927);
       float shadow=pow(q.x,4.)+pow(q.y,4.);
       vec2 tyre=vec2((abs(p.x)-1.45)/.31,(z-.812-spread*.45)/.155);
+      if(descent>.5) {
+        vec2 shadowAxis=(p+vec2(.26,.92))/vec2(2.43,1.05);
+        c*=1.-.38*exp(-.94*dot(shadowAxis*shadowAxis,shadowAxis*shadowAxis));
+      }
       c*=1.-.73*exp(-.6*shadow);
       c*=1.-.86*exp(-dot(tyre,tyre));
       c*=1.-.57*exp(-.15*dot(tyre,tyre));
@@ -183,23 +213,39 @@ export function createStudio(renderer:T.WebGLRenderer,scene:T.Scene,small:boolea
     minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true,depthBuffer:true,
   })
   const eye=new T.PerspectiveCamera()
+  let pass:ReturnType<typeof createPass>|undefined
   const uniforms={
+    descent:{value:0},stations:{value:new T.Vector3()},
     outside:{value:1},distanceM:{value:0},spread:{value:0},reflection:{value:.37},
     beam:{value:1},stop:{value:0},station:{value:0},mirrored:{value:mirror.texture},reflectView:{value:new T.Matrix4()},
   }
   const dome = new T.Mesh(new T.SphereGeometry(90,36,24),new T.ShaderMaterial({
-    vertexShader:vertex,fragmentShader:sky,side:T.BackSide,uniforms,depthWrite:false,toneMapped:false,
+    vertexShader:vertex,defines:{SKY:1},fragmentShader:sky,side:T.BackSide,uniforms,depthWrite:false,toneMapped:false,
   }))
-  dome.renderOrder=-4
+  // Draw the sky behind opaque geometry without shading the whole frame.
+  dome.renderOrder=10
   const floor=new T.Mesh(new T.PlaneGeometry(300,300),new T.ShaderMaterial({
     vertexShader:vertex,fragmentShader:ground,uniforms,toneMapped:false,
   }))
+  floor.renderOrder=4
   floor.rotation.x=-Math.PI/2
   floor.position.y=-.004
   scene.add(dome,floor)
   const n=new T.Vector3(), gaze=new T.Vector3(),up=new T.Vector3()
   let delay=0
-  function render(camera:T.PerspectiveCamera,pitch:number,dt:number,outside:number,distance:number,spread:number,body:number,braking:number,station:number,reflect:boolean,force=false) {
+  function render(camera:T.PerspectiveCamera,pitch:number,dt:number,outside:number,distance:number,spread:number,body:number,braking:number,station:number,reflect:boolean,force=false,downhill=false) {
+    if(downhill&&!pass) {
+      pass=createPass(small)
+      scene.add(pass.root)
+      uniforms.stations.value.copy(pass.stations)
+    }
+    uniforms.descent.value=downhill?1:0
+    if(pass) {
+      pass.root.visible=downhill
+      if(downhill)pass.place(distance,pitch,camera)
+    }
+    // Rough asphalt has no planar mirror. Avoid a second full vehicle pass.
+    reflect=reflect&&!downhill
     floor.rotation.set(-Math.PI/2,0,pitch,'ZXY')
     uniforms.outside.value=outside
     uniforms.distanceM.value=distance

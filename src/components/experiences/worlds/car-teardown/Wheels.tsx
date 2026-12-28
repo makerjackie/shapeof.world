@@ -189,7 +189,7 @@ function ProceduralWheel({
 
 export function Wheel(props: Parameters<typeof ProceduralWheel>[0]) {
 	const asset = useCarAsset()
-	return asset ? <ConceptWheel asset={asset} {...props} /> : <ProceduralWheel {...props} />
+	return asset ? <ConceptWheel asset={asset} inspectFinish {...props} /> : <ProceduralWheel {...props} />
 }
 
 export function Wheels({

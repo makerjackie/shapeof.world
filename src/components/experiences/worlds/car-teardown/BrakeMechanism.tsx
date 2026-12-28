@@ -14,6 +14,11 @@ type Point = [number, number, number]
 type StateRef = RefObject<BrakeState>
 const AXIS_X: Point = [0, 0, -Math.PI / 2]
 const AXIS_Z: Point = [Math.PI / 2, 0, 0]
+// The demonstration reads the mean temperature of the four discs. A
+// false-colour coating shows a modest temperature rise without suggesting
+// that a 50 °C rotor would glow. The hub and machined grooves stay metallic.
+const COLD = new T.Color(S.materials.aluminum.color)
+const WARM = new T.Color('#e38642')
 
 function Cylinder({
 	position,
@@ -53,12 +58,14 @@ function Rotor({front, stateRef, index}: {front: boolean; stateRef: StateRef; in
 			roughness: 0.52,
 			envMapIntensity: 1.15,
 		})
-		return {...rotorGeometry(front), disc}
+		return {...rotorGeometry(front), disc, hatFinish: disc.clone()}
 	}, [front])
 	useOwnedGroup(resources)
 	// Negative world-Z rotation rolls a wheel toward the vehicle's +X nose.
 	useFrame(() => {
 		if (rotating.current) rotating.current.rotation.z = -stateRef.current.wheelAngle
+		const heat = T.MathUtils.clamp(((stateRef.current.discC ?? 23) - 23) / 37, 0, 1)
+		resources.disc.color.copy(COLD).lerp(WARM, heat)
 	})
 	const radius = spec.diameter / 2
 	return (
@@ -77,7 +84,7 @@ function Rotor({front, stateRef, index}: {front: boolean; stateRef: StateRef; in
 					<meshStandardMaterial {...S.materials.steel} color="#565b61" />
 				</mesh>
 			)}
-			<mesh geometry={resources.hat} material={resources.disc} position={[0, 0, -B.rotorHatDepth / 3]} castShadow />
+			<mesh geometry={resources.hat} material={resources.hatFinish} position={[0, 0, -B.rotorHatDepth / 3]} castShadow />
 			{Array.from({length: 5}, (_, i) => {
 				const a = (i / 5) * Math.PI * 2
 				return (
@@ -324,7 +331,10 @@ function HydraulicHardware({stateRef, compact = false}: {stateRef: StateRef; com
 		abs = B.absPosition,
 		pivot = B.pedalPivot
 	useFrame(() => {
-		if (pedal.current) pedal.current.rotation.z = (-stateRef.current.pedalForceN / B.maxPedalForceN) * B.pedalMaxAngle
+		const request = stateRef.current.request ?? stateRef.current.pedalForceN / B.maxPedalForceN
+		// The hanging arm points down (−Y). Positive rotation about +Z
+		// moves the footplate toward the booster at the front of the car.
+		if (pedal.current) pedal.current.rotation.z = request * B.pedalMaxAngle
 	})
 	return (
 		<>
@@ -442,7 +452,7 @@ function HydraulicHardware({stateRef, compact = false}: {stateRef: StateRef; com
 }
 
 /** Vehicle coordinates: rotor axes lie on ±Z; no explosion transform here. */
-export function BrakeMechanism({stateRef, closeup, assembly}: {stateRef: StateRef; closeup: boolean; assembly?: string}) {
+export function BrakeMechanism({stateRef, closeup, assembly, stand = false}: {stateRef: StateRef; closeup: boolean; assembly?: string; stand?: boolean}) {
 	const amount = useTeardownProgress()
 	const detail = closeup && amount < 0.01
 	const wheels = [
@@ -464,7 +474,7 @@ export function BrakeMechanism({stateRef, closeup, assembly}: {stateRef: StateRe
 					return (
 						<group key={id}>
 							<group position={[axle.x, S.wheels.radius, z]} scale={[1, 1, side]}>
-								<BrakeCorner front={axle.front} stateRef={stateRef} index={index} closeup={detail} compact={!!assembly} />
+								<BrakeCorner front={axle.front} stateRef={stateRef} index={index} closeup={detail} compact={!!assembly || stand} />
 							</group>
 							{!detail && !assembly && (
 								<PressureLine

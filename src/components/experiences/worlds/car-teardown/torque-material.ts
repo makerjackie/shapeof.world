@@ -6,6 +6,8 @@ import { VEHICLE_SPEC as S } from './vehicle-spec'
 
 const STEEL = S.materials.steel
 const AMBER = new T.Color('#f58835')
+const OVERRUN = new T.Color('#619fcd')
+const RING = new T.Color('#4c7497')
 const DRIVE_COLOR = new T.Color('#e9ab5f')
 const SYNC_COLOR = new T.Color('#a78652')
 const COOL_STEEL = new T.Color('#98a8b8')
@@ -33,9 +35,12 @@ export function useTorqueMaterial(id: string, stateRef: RefObject<TransmissionSt
 	useEffect(() => () => material.dispose(), [material])
 	useFrame(() => {
 		const active = pathFor(stateRef.current).has(id)
-		material.emissive.copy(AMBER)
-		material.emissiveIntensity = active ? (vertexColors ? 0.27 : 0.36) * stateRef.current.clutchEngagement : 0
-		material.color.copy(active ? DRIVE_COLOR : bronze ? SYNC_COLOR : COOL_STEEL)
+		const braking = stateRef.current.engineAngle !== undefined
+		material.emissive.copy(braking ? OVERRUN : AMBER)
+		const intensity = braking ? .125 : vertexColors ? .27 : .36
+		material.emissiveIntensity = active ? intensity * stateRef.current.clutchEngagement : 0
+		const steel = id === 'final-drive-ring' ? RING : OVERRUN
+		material.color.copy(active ? braking ? steel : DRIVE_COLOR : bronze ? SYNC_COLOR : COOL_STEEL)
 		material.metalness = active ? 0.68 : 0.82
 		material.roughness = active ? 0.28 : 0.36
 	})

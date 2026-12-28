@@ -1,7 +1,7 @@
 import { Component, useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ArrowCounterClockwise, CarProfile, GearSix, Lightning, Stack, SteeringWheel, Crosshair } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { useShareCapture, useShareableState } from '~/components/experiences/useShareableState'
+import { useShareCapture, useShareableState, type ShareableStateInput } from '~/components/experiences/useShareableState'
 import { Action, Hint, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { initialAssets, trackAssets } from './asset-config'
 import { CarScene, type AnchorMap } from './Scene'
@@ -11,12 +11,28 @@ import { chapterNames, journey, sequence, systemAt, systemNames, publishSetup, t
 import { usePartText } from './localized-parts'
 import { extraPose } from './share-pose'
 import { useChapterPan } from './use-chapter-pan'
-import { useDrive } from './use-drive'
-import { DriveDeck, Instruments } from './DriveDeck'
+import { useDrive, type Drive } from './use-drive'
+import { DriveDeck, Instruments, useDial } from './DriveDeck'
+import { DescentPanel } from './DescentPanel'
 import { PartInspector, SystemPicker, type PartAnchors } from './EnginePartsUI'
 import './styles/car-teardown.css'
 
 const icons = { car: CarProfile, fire: Lightning, drive: GearSix, road: SteeringWheel, strip: Stack }
+
+function ShareSnapshot({ drive, ...standard }: ShareableStateInput & { drive: Drive }) {
+	const { descent, descentView, s } = drive
+	const translate = usePartText()
+	useDial(!!descent && !s.paused)
+	const f = descent?.frame
+	const heat = translate({ zh: '制动盘', en: 'Brake heat' })
+	useShareableState(descent && f ? {
+		state: descent.share(s.shown, s.slow, descentView),
+		summary: f.metres.toFixed(1) + ' m · ' + heat + ' ' + f.ice.frictionWh.toFixed(1) + ' Wh',
+		question: translate(journey.descent.title),
+	} : standard)
+	return null
+}
+
 class SceneBoundary extends Component<{ children: ReactNode; error: ReactNode }, { failed: boolean }> {
 	state = { failed: false }
 	static getDerivedStateFromError() {
@@ -60,6 +76,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 	const partAnchorsRef = useRef<PartAnchors>({}),
 		anchorsRef = useRef<AnchorMap>({})
 	const captureRef = useRef<(() => string | null) | null>(null)
+	const descentPins = useRef<HTMLDivElement>(null)
 	const distanceRef = useRef(7),
 		spinFromRef = useRef<number | null>(null)
 	const captureFrame = useCallback(() => captureRef.current?.() ?? null, [])
@@ -98,7 +115,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 		title: translate(journey[id].title),
 		enter: () => enter(id),
 		show: journey[id].after ? drive.show : undefined,
-		seconds: id === 'spark' || id === 'workshop' ? 9 : 6,
+		seconds: id === 'descent' && drive.descent && s.shown ? drive.descent.end + 2 : id === 'spark' || id === 'workshop' ? 9 : 6,
 	}))
 	const chapters = (Object.keys(chapterNames) as Chapter[]).map((id) => ({ id, label: translate(chapterNames[id]), icon: icons[id] }))
 	const title = bench ? translate(assembly?.name ?? systemNames[s.bench]) : translate(shot.title)
@@ -179,7 +196,6 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 			}
 		}
 	}
-	useShareableState({ state: { ...publishSetup(s), ...pose }, summary: shareSummary(), question: translate(journey.whole.text) })
 	useShareCapture(captureFrame)
 	const error = (
 		<div role="alert" className="ct-error">
@@ -192,6 +208,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 
 	return (
 		<WorldStage id="car-teardown" controls={controls} label={translate(journey.whole.title)} shade="ends">
+			<ShareSnapshot drive={drive} state={{ ...publishSetup(s), ...pose }} summary={shareSummary()} question={translate(journey.whole.text)} />
 			<div
 				className="ct-world"
 				{...panChapters}
@@ -212,6 +229,10 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 				<SceneBoundary error={error}>
 					<CarScene
 						place={place}
+						descent={drive.descent}
+						descentView={drive.descentView}
+						descentPins={descentPins}
+						onDescentEnd={drive.finishDescent}
 						previous={drive.previous}
 						departure={drive.departure}
 						cue={drive.cut + focus}
@@ -234,10 +255,10 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 						partsExplode={s.parts}
 						gear={s.gear}
 						assembly={assembly}
-						transmissionView={place === 'shaft' ? 'path' : 'gearbox'}
+						transmissionView={place === 'shaft' || place === 'descent' ? 'path' : 'gearbox'}
 						transmissionRef={drive.transmissionRef}
 						engineView={place === 'bay' ? 'bay' : bench ? 'assembly' : 'section'}
-						cutaway={place === 'bank' || place === 'shaft' ? 'bank' : 'single'}
+						cutaway={place === 'bank' || place === 'shaft' || place === 'descent' ? 'bank' : 'single'}
 						partAnchorsRef={partAnchorsRef}
 						selectedPart={s.part || null}
 						hoveredPart={hovered}
@@ -268,7 +289,8 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 				{(failed || lost) && error}
 				{!capture && (
 					<>
-						{!s.part && (
+						{drive.descent && <DescentPanel drive={drive} title={title} text={text} pins={descentPins} />}
+						{!s.part && !drive.descent && (
 							<WorldTitle
 								key={place}
 								opening={opening}
