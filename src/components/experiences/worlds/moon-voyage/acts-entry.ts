@@ -40,6 +40,28 @@ export class EntryAct extends SpaceAct {
     this.near.scene.add(this.cabin, this.rig.group, this.splash.root)
   }
   get ready() { return this.maps }
+  private get dawn() { return this.t.store.surroundings('dawn', [.164, .264, .462], [.74, .65, .58], [.045, .115, .166]) }
+
+  private passes = 0
+  /** The glowing gas, the cloth and the sea are first needed in the middle of the fall. Build them while the ship is
+   * still coasting home: the reflections, then the programs, and once the driver has had time to link those, one draw
+   * of everything into a corner of the light buffer, which the next frame clears. */
+  prime() {
+    const { stage: { gl, light } } = this.t, n = this.near, pass = this.passes++
+    if (pass === 0) n.scene.environment = this.dawn
+    else if (pass === 1) { gl.compile(n.scene, n.camera); this.ocean.compile(gl) }
+    else if (pass === 45) {
+      const hidden: T.Object3D[] = []
+      n.scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true } })
+      n.camera.position.set(0, 9, 60); n.camera.lookAt(0, 9, 0); n.lens()
+      light.scissor.set(0, 0, 2, 2); light.scissorTest = true
+      gl.setRenderTarget(light); gl.clearDepth(); gl.render(n.scene, n.camera)
+      this.ocean.draw(gl, n.camera, n.shift, vec(0, 1, 0), 4000, -20, 0)
+      light.scissorTest = false; light.scissor.set(0, 0, light.width, light.height)
+      for (const o of hidden) o.visible = false
+    }
+    return pass >= 45
+  }
 
   frame(m: Moment) {
     const { get, at, narrow } = m
@@ -78,7 +100,7 @@ export class EntryAct extends SpaceAct {
     n.fill.intensity = mix(.68 + .44 * e.heat, 1.47, dawn)
     n.sun.intensity = mix(.38, 1.57, dawn)
     n.light(sun.clone().setY(mix(sun.y, .34, dawn)).normalize(), vec(0, 1, 0))
-    n.scene.environment = store.surroundings('dawn', [.164, .264, .462], [.74, .65, .58], [.045, .115, .166])
+    n.scene.environment = this.dawn
     n.scene.environmentIntensity = mix(.125 + .08 * e.heat, .68, dawn)
     n.scene.environmentRotation.set(0, 0, 0)
     stage.exposure = .94 + .25 * dawn
