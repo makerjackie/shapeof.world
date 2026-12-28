@@ -4,6 +4,13 @@
   "tailAbsorb": 12,
   "bucketCount": 256,
   "total": 78,
+  "heroWorldIds": [
+    "city-cutaway",
+    "supermarket",
+    "black-hole-flyby",
+    "scale-of-everything",
+    "tiangong"
+  ],
   "pageCount": 2,
   "categories": [
     {

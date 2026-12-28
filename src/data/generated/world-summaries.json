@@ -1325,14 +1325,14 @@
     "title": "时间的机芯",
     "posterTitle": "时间的机芯",
     "posterHook": "没有电池，也没有芯片。把手上的机械表一层层拆开，看它怎么走。",
-    "question": "没有电池，机械表是怎么走的？",
+    "question": "表已经上弦，秒针为什么还不走？",
     "topicLabel": "机械钟表",
     "translations": {
       "en": {
         "title": "The machinery of time",
         "posterTitle": "The machinery of time",
         "posterHook": "No battery, no chip. Take a mechanical watch off the wrist and apart, layer by layer.",
-        "question": "How does a mechanical watch run without a battery?",
+        "question": "The spring is wound. Why is the seconds hand still?",
         "topicLabel": "Mechanical horology"
       }
     },
@@ -2133,7 +2133,7 @@
     "renderer": "digestion",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 150,
+    "duration": 161,
     "evidence": "modeled",
     "accent": "#ffd185",
     "posterPosition": "50% 50%"
@@ -2146,15 +2146,15 @@
     "posterDesktop": "/assets/posters/desktop/electric-car.webp",
     "title": "拆开一辆新能源汽车",
     "posterTitle": "拆开一辆新能源汽车",
-    "posterHook": "掀开车身，沿着橙色高压线，走进旋转的电机。",
-    "question": "从踩下电门到松开电门，车轮和电池之间发生了什么？",
+    "posterHook": "停进绿区，再用近满电的车重放同一次制动。",
+    "question": "同一段下坡，能多收回多少电？",
     "topicLabel": "纯电汽车",
     "translations": {
       "en": {
         "title": "Inside an electric car",
         "posterTitle": "Inside an electric car",
-        "posterHook": "Lift the body and follow the orange cables into a spinning motor.",
-        "question": "What happens between the battery and the wheels when you press the pedal and lift off?",
+        "posterHook": "Stop in the bay, then replay your braking with a nearly full pack.",
+        "question": "How much more energy can you recover on the same hill?",
         "topicLabel": "Electric cars"
       }
     },
@@ -2162,7 +2162,7 @@
     "renderer": "electric-car",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 240,
+    "duration": 270,
     "evidence": "modeled",
     "accent": "#83ecdc",
     "posterPosition": "50% 50%"

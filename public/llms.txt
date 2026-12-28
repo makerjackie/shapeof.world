@@ -28,7 +28,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [The Leaning Earth / 歪着转的地球](https://shapeof.world/earth-spin-orbit): Summer heat is not about being closer to the Sun. Stand the axis up and the seasons vanish.
 - [How does a phone beat an earthquake? / 地震还没到，手机怎么先响了？](https://shapeof.world/earthquake): Bend the ground until it snaps, then watch a phone ring ahead of the big shake.
 - [Stand in the Moon’s shadow / 站进月亮的影子里](https://shapeof.world/eclipses): Broad day turns dark in seconds and a corona lights up around the Sun. Chase the shadow and see why it does not come every month.
-- [Inside an electric car / 拆开一辆新能源汽车](https://shapeof.world/electric-car): Lift the body and follow the orange cables into a spinning motor.
+- [Inside an electric car / 拆开一辆新能源汽车](https://shapeof.world/electric-car): Stop in the bay, then replay your braking with a nearly full pack.
 - [Dive into a tunnel built of equations / 钻进一条由公式铺成的隧道](https://shapeof.world/equation-wormhole): White-hot typeset equations spiral toward a black mouth. Tap any one of them to read the problem it once solved.
 - [How do you draw a line thinner than a virus? / 比病毒还细的线，怎么画？](https://shapeof.world/euv-lithography): Hit a drop of tin in mid-air with a laser, then follow its light until it prints a pattern on silicon.
 - [Why do electric cars lose range in the cold? / 冬天，电动车为什么跑不远？](https://shapeof.world/ev-battery): Leave an EV at −20°C overnight and measure its range at dawn.
