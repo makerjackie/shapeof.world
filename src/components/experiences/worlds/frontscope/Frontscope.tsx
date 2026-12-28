@@ -86,11 +86,11 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
       const edge = tall ? 40 : 52, x = clamp(foot - hold.x, edge, width - edge); put(handle.current, x, ground - hold.y, id === 'open' ? 0 : 1); handle.current?.toggleAttribute('data-edge', foot - hold.x > width - edge + 2)
       put(tag.current, clamp(town, 70, width - 70), ground - shown.strip * .30 - (low ? 2 : 8), id === 'open' ? 0 : 1)
       // The name of the cold air lies low in it. The town keeps its place; on wide screens the name steps aside.
-      const inside = blend > .5 ? (tall ? 5.6 : 8.8) : (tall ? 3.3 : 5.2), want = Math.max(foot - Math.max(inside * up, tall ? 118 : 0), tall ? 46 : 64), wx = foot + (tall ? 3.2 : 4.6) * up
+      const inside = blend > .5 ? (tall ? 5.6 : 8.8) : (tall ? 3.3 : 5.2), want = Math.max(foot - Math.max(inside * up, tall ? 118 : 0), tall ? 58 : 64), wx = foot + (tall ? 3.2 : 4.6) * up
       const beside = 118, off = want - town, aside = !tall && Math.abs(off) < beside, cx = aside ? town + (off < 0 ? -beside : beside) : want
-      put(cold.current, cx, ground - (blend > .5 ? (tall ? .9 : 1.9) : (tall ? 1.55 : 2.6)) * up, id === 'open' || cx < 40 ? 0 : ramp(1.5, 2.5, (foot - cx) / up) * (aside ? ramp(4, 26, Math.abs(off)) : 1))
+      put(cold.current, cx, tall ? ground + 18 : ground - (blend > .5 ? 1.9 : 2.6) * up, id === 'open' || cx < 40 ? 0 : ramp(1.5, 2.5, (foot - cx) / up) * (aside ? ramp(4, 26, Math.abs(off)) : 1))
       put(warm.current, Math.min(wx, width - 58), ground - (tall ? 5.7 : 4.1) * up, id === 'open' ? 0 : ramp(width + (tall ? -16 : 30), width - 50, wx) * (id === 'warm' || tall ? 1 : ramp(.4, 1.8, Math.abs(wx - town) / up)))
-      const back = blend > .5 ? (tall ? 6.4 : 11.5) : (tall ? 4.4 : 7.4), high = surface(shown.kind, back * LIFT), nx = clamp(foot - back * up, tall ? 74 : 150, width - 90), d = (foot - nx) / up
+      const back = blend > .5 ? (tall ? 6.4 : 11.5) : (tall ? 4.4 : 7.4), high = surface(shown.kind, back * LIFT), nx = clamp(foot - back * up, tall ? 92 : 150, width - 90), d = (foot - nx) / up
       put(note.current, nx, ground - (blend > .5 ? .2667 : .8) * d * up, id === 'open' || high < .1 ? 0 : ramp(1.6, 2.6, d) * ramp(tall ? 14 : 24, tall ? 12 : 21, d), blend > .5 ? 14.9 : 38.7)
     }
     sound.current?.update(rain(shown.kind, s), Math.abs(wind(shown.kind, s)) * .7, shown.place === 'window'); film({ shown })
@@ -136,7 +136,7 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
   const wet = hours > .25 ? `${tx('雨下了')} ${Math.max(1, Math.round(hours))} ${tx(Math.round(hours) > 1 ? '小时' : '个小时')}` : ''
   const words = useMemo<Record<StepId, { title: string; text: string }>>(() => ({
     open: { title: tx('冷空气来了'), text: tx('它又冷又重，贴着地面往前钻。暖空气没处去，只能顺着它往上爬。') },
-    push: { title: tx('把冷空气往前推'), text: done.push ? tx('暖空气被铲上天，越升越冷，水汽凝成云，又落成雨。冷锋的坡陡，云堆得高，雨来得猛，停得也快：大约 4 小时。') : tx('抓住那道斜线，推过小镇。看看暖空气被铲起来，天上会长出什么。') },
+    push: { title: tx('把冷空气往前推'), text: done.push ? tx('暖空气被铲上天，越升越冷，水汽凝成云，落成雨。小镇不到一小时就凉了 9 度。冷锋的坡陡，雨来得猛，停得也快：大约 4 小时。') : tx('抓住那道斜线，推过小镇。看看暖空气被铲起来，天上会长出什么。') },
     warm: { title: tx('换暖空气来推'), text: done.warm ? tx('坡缓了三倍，暖空气慢慢往上爬。云铺出去 800 公里，雨细细地下了十来个小时，雨停了，天也暖了。') : tx('还是这道线，坡放平了。这回往左拉，让暖空气赶走冷空气。') },
     window: { title: tx('从窗口往外看'), text: done.window ? tx('冷锋来的时候，云像一堵墙，从天边越长越高。看见它，雨往往一两个小时就到。') : tx('还是这个小镇，冷锋正从远处过来。往后拨时间，看天怎么变。') },
     guess: { title: tx('换一天，猜猜谁要来'), text: !answer ? tx('薄云蒙住整片天，太阳套着一圈光。来的是冷锋，还是暖锋？') : `${tx(answer === 'warm' ? '猜对了，是暖锋。' : '这回是暖锋。冷锋来时，天边会有一堵云墙。')}${tx('坡顶那层薄冰云总是先到，光环就是它画的。云一层层变低、变灰，大约半天后，雨来了。')}` },
@@ -158,7 +158,7 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
         <p ref={cold} className="fs-air is-cold"><b>{tx('冷空气')}</b><span>{tx('重，贴着地面')}</span></p>
         <p ref={warm} className="fs-air is-warm"><b>{tx('暖空气')}</b><span>{tx('轻，往上走')}</span></p>
         <p ref={note} className="fs-slope"><span>{tx('真实坡度')} 1:{Math.round(1 / FRONTS[kind].slope)}<i>{tx('这里竖直放大 40 倍')}</i></span></p>
-        <div ref={tag} className="fs-town"><p><strong>{Math.round(temperature(kind, s))}°</strong><span>{wet && sky !== 'clear' && sky !== 'mild' ? wet : said[sky]}</span></p></div>
+        <div ref={tag} className="fs-town" data-chill={temperature(kind, s) < 20 || undefined}><p><strong>{Math.round(temperature(kind, s))}°</strong><span>{wet && sky !== 'clear' && sky !== 'mild' ? wet : said[sky]}</span></p></div>
         <div ref={handle} className="fs-handle" role="slider" tabIndex={step === 'open' ? -1 : 0} aria-label={tx(kind === 'cold' ? '把冷空气往右推' : '让暖空气往左推')} aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={Math.round(100 * clamp((at - range(step)[0]) / ((range(step)[1] - range(step)[0]) || 1)))} aria-valuetext={`${Math.round(temperature(kind, s))}°，${said[sky]}`} data-idle={!done[step] || undefined} onKeyDown={keys} {...hand}><Mark kind={kind} /></div>
       </div>}

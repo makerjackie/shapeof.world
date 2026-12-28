@@ -32,6 +32,11 @@ describe('the two fronts', () => {
     expect(temperature('warm', -95)).toBeGreaterThan(temperature('warm', 400) + 6)
   })
 
+  it('cools the town by nine degrees within the first hour of a cold front', () => {
+    expect(temperature('cold', -10) - temperature('cold', 26)).toBeCloseTo(9, 1)
+    expect((26 + 10) / FRONTS.cold.speed).toBeLessThan(1)
+  })
+
   it('turns the wind as a cold front goes through', () => {
     expect(wind('cold', -100)).toBeLessThan(0)
     expect(wind('cold', 60)).toBeGreaterThan(0)

@@ -153,7 +153,7 @@ void main() {
   vec2 at = vec2(px.x - uFoot, uGround - px.y) / uUp; vec4 c = vec4(0.);
   if (at.y > .2) {
     /* A long lens a little above the ground: we see the undersides, and one tower behind the other. */
-    vec3 eye = vec3((uView.x * .5 - uFoot) / uUp, 1.6, -30.), ray = (vec3(at, 0.) - eye) / 30.;
+    vec3 eye = vec3((uView.x * .5 - uFoot) / uUp * .45, 1.6, -30.), ray = (vec3(at, 0.) - eye) / 30.;
     float len = length(ray), T = 1., z = -.2, dz = 7.8 / float(uSteps), fold, spare; vec3 L = vec3(0.);
     z += dz * fract(dither(gl_FragCoord.xy) + uAge * .618034);
     for (int i = 0; i < uSteps; i++) {
@@ -169,7 +169,7 @@ void main() {
           /* Straight sunlight, and what has bounced about inside. The underside of a rain cloud gets neither. */
           float direct = exp(-tau * 2.5), about = exp(-tau * .55), under = ramp(3.7, 1.1, h) * step(.7, b.z);
           glow = sat(direct * .84 + about * mix(.30, .17, step(.7, b.z))) * mix(1., .26, under);
-          shade = mix(vec3(.225, .27, .33), vec3(.55, .625, .725), ramp(1., 7., h)) * mix(.74, 1.14, fold) + vec3(.075, .045, .02) * about * (1. - under);
+          shade = mix(vec3(.225, .27, .33), vec3(.55, .625, .725), ramp(1., 7., h)) * mix(.74, 1.14, fold) + vec3(.075, .045, .02) * about * (1. - under) + vec3(.16, .115, .06) * (1. - step(.7, b.z));
         } else {
           bool ice = b.z < -.5; float deep = ice ? sat((9.9 - h) * .55) : sat(b.z + (fold - .5) * .5);
           glow = mix(mix(.86, .62, deep), mix(.93, .05, ramp(-.05, .72, deep)), uKind);
@@ -188,7 +188,6 @@ void main() {
 /** Puts the side view together: sky, valley, cold air, clouds, rain, and the line between the two airs. */
 export const SIDE = `${COMMON}${AIR}
 uniform sampler2D uClouds, uSunny, uDull, uExtra; uniform vec4 uStrip; uniform float uSlide, uPuffs, uFlash, uWind, uLine; out vec4 o;
-float strands(vec2 p) { return cloudNoise(vec3(p * vec2(.9, .05), .31)).a * .6 + cloudNoise(vec3(p * vec2(2.3, .09), .77)).a * .4; }
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes, px = vec2(uv.x, 1. - uv.y) * uView;
@@ -239,12 +238,12 @@ void main() {
 
   /* Rain hangs from the cloud down to the fields and leans with the wind. */
   float lean = p.x - p.y * mix(.20, -.05, uKind) * (uWind + .2), fall = rainAt(-lean * 40.), base = mix(max(1.35, front + .1), .95 + .33 * max(-p.x, 0.), uKind);
-  if (fall > .002 && p.y < base + .8 && p.y > -.5) {
+  if (fall > .002 && p.y < base + .8 && p.y > -.75) {
     /* Broad curtains, folds in them, and the drops themselves. */
     float broad = cloudNoise(vec3(lean * .20, .5, uTime * .006)).a - .5, folds = cloudNoise(vec3(lean * .62, p.y * .035 + uTime * .02, .31)).a - .5, fine = cloudNoise(vec3(lean * 1.9, p.y * .07 + uTime * .16, .77)).a - .5;
-    float dense = pow(fall, .55) * ramp(base + .7, base - .15, p.y) * ramp(-.5, .15, p.y) * sat(mix(1.02, .80, uKind) + 1.1 * broad + 1.0 * folds + .5 * fine) * mix(1., .80, uKind);
-    vec3 grey = mix(vec3(.125, .170, .225), vec3(.27, .34, .41), sat(p.y * .16) + uKind * .62); grey = mix(grey, vec3(.55, .63, .69), sat(.22 + 2.1 * folds + 1.3 * fine) * .42 + .30 * exp(-abs(p.y) * 3.2));
-    c = mix(c, grey + uFlash * .16, sat(dense) * mix(.46, .95, behind));
+    float dense = pow(fall, .55) * ramp(base + .7, base - .15, p.y) * ramp(-.75, -.1, p.y) * sat(mix(1.12, .80, uKind) + 1.1 * broad + 1.0 * folds + .5 * fine) * mix(1., .80, uKind);
+    vec3 grey = mix(vec3(.095, .135, .185), vec3(.22, .285, .355), sat(p.y * .18) + uKind * .72); grey = mix(grey, vec3(.55, .63, .69), sat(.22 + 2.1 * folds + 1.3 * fine) * mix(.36, .42, uKind) + .16 * exp(-abs(p.y) * 3.2));
+    c = mix(c, grey + uFlash * .16, sat(dense) * mix(.62, .97, behind));
     for (float i = 0.; i < 2.; i++) {
       vec2 q = vec2(px.x + px.y * mix(.20, -.05, uKind) * (uWind + .2) + i * 1.7, px.y) / vec2(3.4 + i * 1.3, 58. + i * 26.); float col = floor(q.x), r = fract(sin(col * 12.9898 + i * 4.1) * 43758.5453), f = fract(q.y - uTime * (5.2 + 2.2 * r) + r * 9.), n = fract(sin(col * 78.233 + floor(q.y - uTime * (5.2 + 2.2 * r) + r * 9.) * 3.7) * 9375.85);
       c += vec3(.62, .70, .76) * step(.60, n) * ramp(0., .5, f) * ramp(1., .8, f) * ramp(.5, .15, abs(fract(q.x) - .5)) * sat(dense) * .20;
@@ -262,7 +261,7 @@ void main() {
   }
 
   /* Trees and houses this side of the section stand in front of everything. */
-  if (land > 0.) { float nearer = ramp(.425, .385, deep) * land; c = mix(c, mix(near, steel, cold * .10 + wet * .22), nearer * .93); }
+  if (land > 0.) { float nearer = ramp(.425, .385, deep) * land; c = mix(c, mix(near, mix(steel, vec3(.30, .365, .43), wet), cold * .10 + wet * .46), nearer * .93); }
 
   /* The front. */
   float edge = abs(gap + roll * .6) * uUp, on = ramp(.05, -.02, p.x) * ramp(-.05, .05, p.y) * uLine * (1. - ramp(9., 11.5, p.y));

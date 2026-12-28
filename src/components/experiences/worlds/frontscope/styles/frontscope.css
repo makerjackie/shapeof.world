@@ -36,7 +36,8 @@
 .fs-town { width: 0; height: 0; }
 .fs-town p { position: absolute; left: 0; bottom: 14px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 12px; border-radius: 12px; white-space: nowrap; color: #fff; background: #142331c7; box-shadow: 0 2px 12px #14202c40; }
 .fs-town p::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 14px; margin-left: -1px; background: linear-gradient(#142331c7, #14233130); }
-.fs-town strong { font: 600 clamp(24px, 2.1cqw, 32px)/1.1 var(--fs-serif); font-variant-numeric: lining-nums tabular-nums; }
+.fs-town strong { font: 600 clamp(24px, 2.1cqw, 32px)/1.1 var(--fs-serif); font-variant-numeric: lining-nums tabular-nums; color: #ffdca3; transition: color .4s; }
+.fs-town[data-chill] strong { color: #b5dcff; }
 .fs-town span { font-size: 14px; font-weight: 520; }
 .fs-handle { display: grid; place-items: center; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: var(--fs-cold); border: 2.5px solid #fff; box-shadow: 0 3px 14px #14202c70; pointer-events: auto; cursor: grab; touch-action: none; transition: box-shadow var(--wk-quick), scale var(--wk-quick); }
 .fs[data-kind='warm'] ~ .fs-marks .fs-handle { background: var(--fs-warm); }
@@ -66,6 +67,8 @@
   .fs-frame .is-tea { display: none; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.fs) .wk-title.is-opening { max-width: 43cqw; }
+  .wk:has(.fs) .wk-title.is-opening h1 { font-size: clamp(38px, 7.6cqw, 62px); }
   .fs-air span { display: none; }
   .fs-frame::before { border-width: 5cqh 3.4cqw 17cqh; }
   .fs-frame .is-tea { display: none; }
