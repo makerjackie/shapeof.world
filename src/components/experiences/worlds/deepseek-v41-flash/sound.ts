@@ -78,7 +78,7 @@ export function useSonifier() {
     if (muted) { cues.close(); return }
     const activate = (e: Event) => {
       if (!e.isTrusted || !(e.target instanceof Element)) return
-      if (e.target.closest('.ds41, .dsp, .wk-steps, .wk-tools, .ds41-tools, .experience-cinema-toggle') ||
+      if (e.target.closest('.dsp, .wk-steps, .wk-tools, .experience-cinema-toggle') ||
         (e instanceof KeyboardEvent && e.target === document.body && ['ArrowLeft', 'ArrowRight', ' '].includes(e.key))) cues.unlock()
     }
     const close = () => cues.close()

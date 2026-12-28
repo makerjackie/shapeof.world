@@ -1,4 +1,4 @@
-import type { Lang } from '../contract'
+import type { Lang } from '../topic'
 import { finish, view, type Page } from './state'
 
 /** The picture on a share card: the sentence as it stands, in the type of the page.

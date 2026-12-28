@@ -56,13 +56,15 @@ export function weave(svg: SVGSVGElement) {
   let source: Element | null = null, frame = 0, last = 0, still = 0, calm = false, shape = ''
   function draw(time: number) {
     frame = 0
-    const dt = Math.min(.05, (time - last) / 1000 || .016)
+    const dt = Math.min(.05, Math.max(0, time - last) / 1000)
     last = time
     let moving = false, next = ''
     if (source?.isConnected) {
-      const origin = svg.getBoundingClientRect(), from = box(source, origin), room = Math.min(150, origin.height * (origin.height < 510 ? .11 : .13))
+      const origin = svg.getBoundingClientRect(), from = box(source, origin), high = origin.height, free = Math.min(150, high < 380 ? 31 : high < 510 ? high * .11 : high < 700 ? 44 : high * .13)
       const list = [...strands.values()].filter(s => s.to?.isConnected)
       const order = list.map(s => box(s.to!, origin)).map((b, i) => ({ b, s: list[i] })).sort((p, q) => q.b.x - p.b.x)
+      // With a line of words above, the arcs stay in the gap below it.
+      const above = order.filter(o => o.s.kind === 'word' && o.b.bottom < from.top + 4), room = Math.min(free, ...above.map(o => from.top - o.b.bottom + (o.b.bottom - o.b.top) * .1 - 4))
       order.forEach(({ b, s }) => {
         // Strands of one kind leave the word side by side.
         const alike = order.filter(o => o.s.kind === s.kind), place = alike.length > 1 ? alike.findIndex(o => o.s === s) / (alike.length - 1) : .5

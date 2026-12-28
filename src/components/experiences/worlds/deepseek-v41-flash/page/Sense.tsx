@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
-import type { Lang } from '../contract'
+import type { Lang } from '../topic'
 
 /** Two outlines share one measure of red ink. The more likely meaning holds more of it. Drawn for this page. */
 const drawings = {

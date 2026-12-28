@@ -8,7 +8,7 @@ export function seat(id: number) {
   const row = Math.floor(id / COLUMNS), col = id % COLUMNS, off = (col - (COLUMNS - 1) / 2) / COLUMNS
   return { x: 30 + col * 24 + (row % 2 ? 12 : 0), y: 26 + row * 25 + off * off * 46 }
 }
-const person = (x: number, y: number, k = 1) => {
+export const person = (x: number, y: number, k = 1) => {
   const n = (v: number) => +v.toFixed(1)
   return `M${n(x - 4.4 * k)} ${n(y - 4 * k)}a${n(4.4 * k)} ${n(4.4 * k)} 0 1 0 ${n(8.8 * k)} 0a${n(4.4 * k)} ${n(4.4 * k)} 0 1 0 ${n(-8.8 * k)} 0Z`
     + `M${n(x - 8 * k)} ${n(y + 10 * k)}c0 ${n(-11 * k)} ${n(16 * k)} ${n(-11 * k)} ${n(16 * k)} 0Z`

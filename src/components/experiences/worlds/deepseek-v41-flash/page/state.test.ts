@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { stops } from '../model'
+import { depths, isUnder, moved } from '../deep/state'
 import { lexicon } from '../reader/corpus'
 import { side, tell, type Deed } from './copy'
-import { enter, finish, finished, initial, isDeep, MOST, page, publish, restore, scenes, units, view, type Page } from './state'
+import { enter, finish, finished, initial, MOST, page, publish, restore, scenes, units, view, type Page } from './state'
 
 const langs = ['zh', 'en'] as const
 const trip = (p: Page, lang: typeof langs[number]) => restore(decodeShareState(encodeShareState(publish(p, lang))), lang)
 
 describe('links', () => {
-  it('tells the page from the deeper view by the name of the step', () => {
-    for (const at of stops) expect(isDeep({ at })).toBe(true)
-    for (const at of scenes) expect(isDeep({ at })).toBe(false)
-    expect(isDeep({})).toBe(false)
+  it('tells the page from what lies under it by the name of the step', () => {
+    for (const at of [...depths, ...Object.keys(moved)]) expect(isUnder({ at })).toBe(true)
+    for (const at of scenes) expect(isUnder({ at })).toBe(false)
+    expect(isUnder({})).toBe(false)
   })
 
   it('brings back every sentence as it was left', () => {

@@ -1,10 +1,9 @@
 import { readBoolean, readOption, readPattern, type ShareState } from '~/lib/share-state'
-import type { Lang } from '../contract'
-import { stops } from '../model'
+import type { Lang } from '../topic'
 import { read, type Reading } from '../reader'
 import { lexicon } from '../reader/corpus'
 
-/** The five steps of the page. None of these names is a stop of the deeper view, so old links still tell the two apart. */
+/** The five steps of the page. None of these names is used under the page, so links tell the two apart. */
 export const scenes = ['two', 'same', 'look', 'ask', 'write'] as const
 export type Scene = typeof scenes[number]
 
@@ -113,6 +112,3 @@ export function restore(data: Record<string, string>, lang: Lang): Page {
   const hole = verb < 0 && at !== 'look' ? 0 : verb
   return { at, verb: hole, gone, tail, shown: at === 'write' ? finished(lang, tail) : readBoolean(data, 'shown', false) }
 }
-
-/** Anything a link of the first version says belongs to the deeper view. */
-export const isDeep = (data: Record<string, string>) => (stops as readonly string[]).includes(data.at)

@@ -1,6 +1,6 @@
 /** Every sentence the small reader ever saw. Written by hand for this page, no outside text.
  * IDs come from the pinned DeepSeek-V4.1-Flash tokenizer. The page shows the same words. */
-import type { Lang } from '../contract'
+import type { Lang } from '../topic'
 
 export const lexicon: Record<Lang, Record<string, number>> = {
   zh: {

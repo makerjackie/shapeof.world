@@ -1,7 +1,7 @@
 /** The small reader behind the page: one look back, one round of experts, one next word.
  * It has the same moves as the real model and nothing else in common with it: about 22,000 numbers,
  * learnt from the short sentences in corpus.ts. See SOURCE.md. */
-import type { Lang } from '../contract'
+import type { Lang } from '../topic'
 import { lexicon, senses } from './corpus'
 import { bytes, ids, scales, spec } from './weights'
 
@@ -51,6 +51,8 @@ export interface Reading {
   next: { id: number; text: string; p: number }[]
   /** Of the words that settle the meaning, the share on the side of sense a: fruit, or the river. */
   lean: number
+  /** What it holds of the last word after looking back, before any expert is asked. */
+  state: Float64Array
 }
 
 /** Reads a sentence from the first word to the last and says what the last word makes of it. */
@@ -80,7 +82,7 @@ export function read(lang: Lang, words: readonly number[]): Reading {
   const next = Object.entries(lexicon[lang]).map(([text, id]) => ({ id, text, p: p[row.get(id)!] })).sort((a, b) => b.p - a.p)
   const side = (list: string[]) => next.reduce((s, n) => s + (list.includes(n.text) ? n.p : 0), 0)
   const a = side(senses[lang].a), b = side(senses[lang].b)
-  return { look, experts: called, next, lean: a / (a + b) }
+  return { look, experts: called, next, lean: a / (a + b), state: h }
 }
 
 export { spec }

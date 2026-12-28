@@ -1,6 +1,0 @@
-export { createMini } from './model'
-export { IMAGE_START, IMAGE_ROW, IMAGE_END, miniSpec, backbone } from './spec'
-export { candidates, draw, vocabulary, sampleRoll, sampleTrace } from './sampling'
-export { cedPlan, sparsePlan } from './plans'
-export { routeGate, workedGate } from './gate'
-export { memoryBuckets } from './memory'

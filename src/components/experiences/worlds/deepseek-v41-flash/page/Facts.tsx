@@ -1,7 +1,7 @@
 import { MagnifyingGlassPlus } from '@phosphor-icons/react'
 import { useEffect } from 'react'
 import { Action, Card } from '~/components/experiences/world-kit'
-import type { Lang } from '../contract'
+import type { Lang } from '../topic'
 import { sentences } from '../reader/corpus'
 
 const SNAPSHOT = 'https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/tree/314113f8a7dadb388215396ba5fbee2c610a04d6'
