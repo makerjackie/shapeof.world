@@ -107,10 +107,10 @@
   "把彩虹拖过窗线": "Drag a bow across the sightline",
   "里面那道更亮。外面那道更淡，颜色顺序还正好反过来。": "The inner bow is brighter. The outer one is fainter, and its colours run the other way.",
   "白光进去，颜色出来": "White light goes in, colours come out",
-  "这是一颗雨滴，从侧面看。阳光折进水里，在背面弹回来，再折出去。每种颜色折得不一样多，白光就散开了。": "A raindrop, seen from the side. Sunlight bends into the water, bounces off the back and bends again on its way out. Each colour bends by its own amount, so white light fans out.",
+  "这是一颗雨滴，从侧面看。阳光折进水里，在背面弹回来，再折出去。每种颜色折得不一样多，白光就散开了。": "A raindrop, seen from the side. Sunlight bends going in, bounces off the back and bends going out. Each colour bends by its own amount.",
   "阳光照亮整颗雨滴时，很多条光挤在 42° 附近出来。这个方向最亮，彩虹就在这里。": "When sunlight fills the whole drop, many rays crowd out near 42°. That direction is the brightest, and that is where the rainbow is.",
   "多弹一次，颜色就反过来": "One more bounce turns the colours round",
-  "从下面进来的光在里面弹两次，约 51° 才出来。看两把扇子：弹一次的，红在下面；弹两次的，红在上面。": "Light that enters below bounces twice and leaves at about 51°. Compare the two fans: after one bounce red is at the bottom, after two it is on top.",
+  "从下面进来的光在里面弹两次，约 51° 才出来。看两把扇子：弹一次的，红在下面；弹两次的，红在上面。": "Light from below bounces twice and leaves near 51°. One bounce puts red at the bottom of the fan, two put it on top.",
   "拿着这颗雨滴，把彩虹画出来": "Take this drop and paint the rainbow",
   "拖着它在天上走。一颗雨滴只送给你一种颜色，是哪种，要看它离你的影子有多少度。": "Drag it across the sky. One drop sends you one colour at a time. Which one depends on how many degrees it is from your shadow.",
   "满天雨滴都在送光。离你影子 42° 的，连成里面那道；51° 的，连成外面那道。": "Now every drop is sending light. Those 42° from your shadow join into the inner bow, those at 51° into the outer one.",
@@ -137,11 +137,11 @@
   "最大": "at most",
   "最小": "at least",
   "怎么拖，都过不了 42°": "Drag as you like, never past 42°",
-  "把光从中间往边上拖，它出来的角度越来越大。到了 42° 就上不去了，再拖反而变小。": "Drag the beam from the middle towards the edge. The angle at which it leaves grows, stops at 42°, then shrinks again.",
+  "把光从中间往边上拖，它出来的角度越来越大。到了 42° 就上不去了，再拖反而变小。": "Drag the beam from the middle to the edge. The angle it leaves at grows, stops at 42°, then shrinks again.",
   "两道彩虹中间，天更暗": "The sky is darker between the bows",
   "里圈的里面、外圈的外面，雨滴都多送来一点光。中间这一带没有，所以看上去更暗。它叫亚历山大暗带。": "Inside the inner bow and outside the outer one, raindrops send a little extra light. The strip between gets none of it, so it looks darker. It is called Alexander’s band.",
   "太阳越高，彩虹越低。升到 45°，里面那道已经沉到地平线下，外面那道还剩一小段。": "The higher the Sun, the lower the rainbow. At 45° the inner bow has sunk below the horizon and a small piece of the outer one is left.",
   "雨滴小到像雾，每种颜色都会散得更宽，叠在一起就成了白色。这叫雾虹。把雨滴调大，颜色又会分开。": "When drops are as small as fog, every colour spreads wider and they overlap into white. This is a fogbow. Make the drops bigger and the colours part again.",
   "从侧面看，彩虹总是围着你影子的方向。往前走，送光的雨滴换了一批，角度没有变，所以永远走不到彩虹脚下。": "Seen from the side, the rainbow always circles the direction of your shadow. Walk on and other drops send you light at the same angle, so you never reach its foot.",
-  "为了看清楚，颜色之间的夹角放大到 4 倍，弹回来的光也画亮了。": "For clarity the colours spread four times wider than in water, and the light that bounces is drawn brighter."
+  "颜色的夹角放大了 4 倍，弹回来的光也画亮了。": "Colours spread 4 times wider than real, and bounces are drawn brighter."
 }

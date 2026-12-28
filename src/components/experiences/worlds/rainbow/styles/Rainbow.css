@@ -33,6 +33,14 @@
 .wk:has(.rb-experience[data-view='drop']) .wk-transport > p { padding-left: 14px; text-align: left; }
 @container (max-width: 720px) { .wk:has(.rb-experience[data-view='drop']) .wk-transport > p { padding: 0; text-align: center; } }
 
+/* Little room: the words keep to the left of the drop, and the note about the colours is left to the world's notes. */
+@container (max-height: 510px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.rb-experience) .wk-title:not(.is-opening) { max-width: 33cqw; }
+}
+@container (max-height: 699px) and (max-aspect-ratio: 9/10) {
+  .wk:has(.rb-experience[data-view='drop']) .wk-transport > p { display: none; }
+}
+
 /* A single sun slider, with a reset at the same place on every attempt. */
 .rb-experience[data-step='aim'] .rb-canvas { cursor: ns-resize; }
 .wk .rb-sun > div { gap: 10px; padding: 0 6px 0 16px; }

@@ -355,7 +355,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   let maskTexture: WebGLTexture | null = null, shownMask = ''
   let profileTexture: WebGLTexture | null = null, noiseTexture: WebGLTexture | null = null, shownProfile: RainbowProfile | null = null
   let bladeShape: WebGLVertexArrayObject | null = null, rainShape: WebGLVertexArrayObject | null = null, plain: WebGLVertexArrayObject | null = null
-  let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0
+  let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0, retries = 0, gaveUp = 0
   const fine = new Fine(0.5)
   let stillKey = ''
   let verySlowFrames = 0
@@ -458,9 +458,15 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
 
   return {
     draw({ camera, eye, sunElevation, bow, second, time, still, drops: rainAlpha, profile, reveal = 1, painted }: WeatherFrame) {
-      if (useDiagram || gl.isContextLost() || !programs.length) return false
       /* a machine that cannot keep up gets fewer pixels, not fewer frames */
       const now = performance.now(), gap = now - last
+      // A short hiccup must not cost the visitor the whole sky: try again, twice at most.
+      if (useDiagram && retries < 2 && now - gaveUp > 6000) {
+        retries++
+        useDiagram = false
+        verySlowFrames = last = 0
+      }
+      if (useDiagram || gl.isContextLost() || !programs.length) return false
       // The normal budget loop discards gaps above 200 ms. If the driver
       // cannot even draw ten frames a second, use the cached CPU sky.
       // Skip first paints, still frames and pauses in a background tab.
@@ -468,6 +474,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
         verySlowFrames++
         if (verySlowFrames >= 5) {
           useDiagram = true
+          gaveUp = now
           return false
         }
       } else verySlowFrames = 0

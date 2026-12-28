@@ -11,7 +11,7 @@ export type Spot = {
   /** Round it: 0 is straight up, in degrees. */
   round: number
 }
-export const FIRST: Spot = { deg: 24, round: 0 }
+export const FIRST: Spot = { deg: 24, round: 38 }
 const DEG = Math.PI / 180
 
 export function spotAt(camera: Camera, sun: number, x: number, y: number): Spot {

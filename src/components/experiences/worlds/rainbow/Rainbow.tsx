@@ -667,6 +667,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       }
       sightKey = ''
       nc.clearRect(0, 0, camera.width, camera.height)
+      // On a phone held sideways the words of the page fill the sky, and there is no room for names.
+      if (camera.height < 511 && camera.width > camera.height) return
       if (!store.labels || alpha < 0.1 || store.orbit < 0.98 || store.profile.primaryDeg < 1) return
       const portrait = camera.height > camera.width
       if (portrait && storyAge-- <= 0) {
@@ -1178,7 +1180,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       {inDrop(step) && (
         <Transport label={tx('光从哪里进去')} value={impact} min={LOW} max={HIGH} step={0.005} start={tx('中间')} end={tx('边上')}
           playing={scanning && !reducedMotion} onPlay={scan} playLabel={reducedMotion ? tx('换一条光线') : tx(scanning ? '暂停' : '从中间扫到边上')}
-          readout={`${leaves(impact, step === 'twice' ? 2 : 1).toFixed(1)}°`} note={tx('为了看清楚，颜色之间的夹角放大到 4 倍，弹回来的光也画亮了。')} onChange={applyImpact} />
+          readout={`${leaves(impact, step === 'twice' ? 2 : 1).toFixed(1)}°`} note={tx('颜色的夹角放大了 4 倍，弹回来的光也画亮了。')} onChange={applyImpact} />
       )}
       {step === 'paint' && (
         <Transport label={tx('离你的影子有多少度')} value={spot.deg} min={14} max={62} step={0.1} start={tx('离影子')}

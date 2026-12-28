@@ -11,13 +11,17 @@ const DEG = Math.PI / 180
 /** The camera is tilted so that this is how steeply the sunlight comes down in the picture: both beams stay long. */
 const SLANT = 20
 
+/** Little room: words, drop and controls have to share a short page. */
+export const tight = (width: number, height: number) => height < (height > width ? 700 : 511)
+
 export function dropPlace(width: number, height: number): Place {
+  const short = tight(width, height)
   if (height > width) {
-    const radius = Math.min(width * .36, height * .168)
-    return { cx: Math.max(width * .41, radius + 18), cy: height * (height < 700 ? .475 : .5), radius, sun: SLANT }
+    const radius = Math.min(width * .36, height * (short ? .145 : .168))
+    return { cx: Math.max(width * .41, radius + 18), cy: height * (short ? .55 : .5), radius, sun: SLANT }
   }
-  const radius = Math.min(height * .27, width * .19)
-  return { cx: width * .5, cy: height * (height < 511 ? .42 : .455), radius, sun: SLANT }
+  const radius = Math.min(height * (short ? .255 : .27), width * .19)
+  return { cx: width * (short ? .64 : .5), cy: height * (short ? .42 : .455), radius, sun: SLANT }
 }
 
 /** The way the light travels, on a page whose y goes up. */
