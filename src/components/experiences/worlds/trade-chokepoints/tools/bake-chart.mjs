@@ -38,7 +38,6 @@ const cuts = {
   panama: [.1, [[-79.93, 9.5], [-79.88, 9.2], [-79.68, 9.08], [-79.52, 8.8]]],
   bosporus: [.055, [[29.0, 40.95], [29.0, 41.04], [29.08, 41.13], [29.15, 41.3]]],
   dardanelles: [.06, [[25.95, 39.98], [26.18, 40.03], [26.38, 40.13], [26.4, 40.22], [26.7, 40.4], [27.0, 40.5]]],
-  kiel: [.05, [[8.9, 53.88], [9.35, 54.08], [9.75, 54.32], [10.2, 54.42]]],
 }
 
 /* ------------------------------------------------------------ source data -- */
@@ -173,7 +172,7 @@ for (const [id, sheet] of Object.entries(sheets)) {
   }
   fields[id] = { ...sheet, width, height, scale, field }
   const save = (name, data, quality) => sharp(data, { raw: { width, height, channels: 1 } }).webp({ quality, effort: 6, smartSubsample: false }).toFile(join(out, 'art', `${id}-${name}.webp`))
-  const sizes = await Promise.all([save('shore', edge, world ? 78 : 80), save('tone', tone, world ? 66 : 62), save('light', light, world ? 60 : 62)])
+  const sizes = await Promise.all([save('shore', edge, world ? 88 : 95), save('tone', tone, world ? 66 : 62), save('light', light, world ? 60 : 62)])
   console.log(id, `${width}x${height}`, sizes.map(({ size }) => `${Math.round(size / 1024)}k`).join(' '))
   if (preview) { await mkdir(preview, { recursive: true }); for (const [name, data] of [['shore', edge], ['tone', tone], ['light', light]]) await sharp(data, { raw: { width, height, channels: 1 } }).resize({ width: 1400, withoutEnlargement: true }).jpeg().toFile(join(preview, `${id}-${name}.jpg`)) }
 }
@@ -202,15 +201,31 @@ function smooth(points) {
   line.push(p.at(-1))
   return line.map(([x, y]) => [x, latOf(y)])
 }
-const edges = legs.map(({ a, b, via, gate, at, canal }) => {
+/** Nudges a line off the land, towards the middle of the channel where it is narrow. */
+function afloat(line) {
+  const p = line.map(q => [...q]), want = .3
+  for (let n = 0; n < 60; n++) {
+    let moved = 0
+    for (let i = 1; i < p.length - 1; i++) {
+      const [x, y] = p[i], free = room(x, y)
+      if (free >= want) continue
+      const e = .03, gx = room(x + e, y) - room(x - e, y), gy = room(x, y + e) - room(x, y - e), l = Math.hypot(gx, gy), step = Math.min(.03, (want - free) * .2)
+      if (l > 1e-4 && room(x + gx / l * step, y + gy / l * step) > free) { p[i] = [x + gx / l * step, y + gy / l * step]; moved++ }
+      p[i] = [0, 1].map(k => p[i][k] * .7 + (p[i - 1][k] + p[i + 1][k]) * .15)
+    }
+    if (!moved) break
+  }
+  return p
+}
+const edges = legs.map(({ a, b, via, gate, at }) => {
   const end = [...places[b]], first = [...places[a]], near = lon => { while (end[0] - lon > 180) end[0] -= 360; while (end[0] - lon < -180) end[0] += 360 }
   near(via.at(-1)[0]); while (first[0] - via[0][0] > 180) first[0] -= 360; while (first[0] - via[0][0] < -180) first[0] += 360
-  const line = smooth([first, ...via, end]), run = [0]
+  const line = afloat(smooth([first, ...via, end])), run = [0]
   for (let i = 1; i < line.length; i++) run.push(run[i - 1] + km(line[i - 1], line[i]))
   const total = run.at(-1), wanted = d => { let i = 1; while (i < run.length - 1 && run[i] < d) i++; const t = (d - run[i - 1]) / (run[i] - run[i - 1] || 1); return [0, 1].map(n => line[i - 1][n] + (line[i][n] - line[i - 1][n]) * t) }
   // Closely spaced points near land, wide ones at sea.
   const points = []; let d = 0
-  while (d < total) { const p = wanted(d), free = room(...p); points.push([...p, free, d]); d += clamp(free * 60, gate || canal ? 9 : 25, 260) }
+  while (d < total) { const p = wanted(d), free = room(...p); points.push([...p, free, d]); d += clamp(free * 60, gate ? 9 : 25, 260) }
   points.push([...wanted(total), room(...wanted(total)), total])
   const dry = points.filter(p => p[2] < 0)
   if (dry.length) console.log(`  dry: ${a}-${b}`, dry.map(p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).slice(0, 14).join('  '))

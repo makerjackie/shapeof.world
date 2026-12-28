@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { about, change, headline, KM_A_DAY } from './facts'
+import { about, change, headline, KM_A_DAY, late } from './facts'
 import { EDGES, GATES, homeward, LANES, PLACES, voyage, type GateId } from './network'
 
 const shut = (...gates: GateId[]) => new Set<GateId>(gates)
@@ -29,9 +29,13 @@ describe('sea lanes', () => {
     expect(Math.abs(miles('SHA', 'RTM') / 10_600 - 1)).toBeLessThan(.04)
     expect(Math.abs(miles('SHA', 'RTM', 'suez') / 13_800 - 1)).toBeLessThan(.04)
   })
+  it('measures Shenzhen to Rotterdam within 4% of the 10,000 and 13,000 nautical miles UNCTAD gives', () => {
+    expect(Math.abs(miles('SZX', 'RTM') / 10_000 - 1)).toBeLessThan(.04)
+    expect(Math.abs(miles('SZX', 'RTM', 'suez') / 13_000 - 1)).toBeLessThan(.04)
+  })
   it('takes the real ways round', () => {
     expect(through('SHA', 'RTM')).toEqual(['malacca', 'bab', 'suez'])
-    expect(places('SHA', 'RTM', 'suez')).toContain('CAP')
+    for (const port of ['SZX', 'SHA', 'SIN']) expect(places(port, 'RTM', 'suez')).toContain('CAP')
     // With Malacca shut a ship for Europe goes between the islands of Indonesia and still uses Suez.
     expect(through('SHA', 'RTM', 'malacca')).toEqual(['bab', 'suez'])
     expect(through('SHA', 'NYC')).toEqual(['panama'])
@@ -48,7 +52,7 @@ describe('sea lanes', () => {
       const closed = new Set(GATES.filter((_, i) => bits >> i & 1))
       for (const { from, to } of LANES) {
         const now = voyage(from, to, closed), back = voyage(to, from, closed)
-        expect(now?.km ?? Infinity).toBeGreaterThanOrEqual(voyage(from, to, shut())!.km - 1e-6)
+        expect(homeward(to, closed).get(from)?.cost ?? Infinity).toBeGreaterThanOrEqual(homeward(to, shut()).get(from)!.cost - 1e-6)
         expect(Math.abs((now?.km ?? 0) - (back?.km ?? 0))).toBeLessThan(1e-6)
         if (now) for (const { edge } of now.legs) expect(edge.gate && closed.has(edge.gate)).toBeFalsy()
       }
@@ -58,13 +62,12 @@ describe('sea lanes', () => {
 })
 
 describe('readouts', () => {
-  it('turns distance into days and fuel', () => {
+  it('makes 31 days into 41, ten days late, as UNCTAD has it', () => {
     const suez = change(lane('cn-nwe'), shut('suez'))
     expect(suez.after! - suez.before).toBeCloseTo(suez.km / KM_A_DAY, 6)
-    expect(suez.after! - suez.before).toBeGreaterThan(8)
-    expect(suez.after! - suez.before).toBeLessThan(12)
-    expect(suez.fuel).toBeGreaterThan(500)
-    expect(suez.fuel).toBeLessThan(1100)
+    expect([suez.before, suez.after!].map(Math.round)).toEqual([31, 41])
+    expect(late(suez)).toBe(10)
+    expect(late(change(lane('gulf-cn'), shut('hormuz')))).toBeNull()
   })
   it('talks about a voyage that used the gate shut last', () => {
     expect(headline(shut('suez', 'panama'), 'panama')!.lane.id).toBe('cn-usec')

@@ -34,10 +34,10 @@ vec4 grain(vec2 p, float px) {
 }
 float inkAt(float x, float w) { return 1. - smoothstep(w * .5 - .5, w * .5 + .7, abs(x)); }
 vec3 wash(float t) {
-  vec3 c = mix(vec3(.914, .945, .882), vec3(.773, .890, .863), smoothstep(0., .13, t));
-  c = mix(c, vec3(.624, .812, .827), smoothstep(.12, .40, t));
-  c = mix(c, vec3(.494, .725, .773), smoothstep(.36, .72, t));
-  return mix(c, vec3(.412, .655, .722), smoothstep(.70, 1., t));
+  vec3 c = mix(vec3(.925, .945, .910), vec3(.812, .890, .886), smoothstep(0., .13, t));
+  c = mix(c, vec3(.706, .827, .851), smoothstep(.12, .40, t));
+  c = mix(c, vec3(.608, .757, .804), smoothstep(.36, .72, t));
+  return mix(c, vec3(.525, .690, .753), smoothstep(.70, 1., t));
 }
 void main() {
   vec2 p = vP;
@@ -70,7 +70,7 @@ void main() {
   float swell = a + b - 1.;
   float open = smoothstep(4., 26., off);
   sea += swell * .05 * open;
-  sea = mix(sea, vec3(1.), smoothstep(.30, .42, swell) * .34 * open);
+  sea = mix(sea, vec3(1.), smoothstep(.16, .62, swell) * .16 * open);
 
   // Land
   float h = here.g;
@@ -147,20 +147,20 @@ void main() { gl_FragColor = uShadow > .5 ? vec4(.07, .16, .20, .30 * uFade) : v
 export const wakeVertex = `${place}
 varying vec2 vQ; varying float vPace, vSeed;
 void main() {
-  vQ = vec2(mix(-3.6, .56, uv.x), (uv.y - .5) * 1.5); vPace = way.x * smoothstep(.2, .9, way.y); vSeed = way.z;
+  vQ = vec2(mix(-2.7, .56, uv.x), (uv.y - .5) * 1.1); vPace = way.x * smoothstep(.2, .9, way.y); vSeed = way.z;
   vec2 q = turned(vQ, at.z) * at.w * way.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(at.x + q.x, 0., -at.y + q.y, 1.);
 }`
 /** Foam from the bow, the two arms of the wake, and the churned water astern. */
 export const wakeFragment = `varying vec2 vQ; varying float vPace, vSeed; uniform sampler2D uGrain; uniform float uTime, uFade;
 void main() {
-  float back = .44 - vQ.x, v = abs(vQ.y), life = 1. - clamp(back / 3.9, 0., 1.);
+  float back = .44 - vQ.x, v = abs(vQ.y), life = 1. - clamp(back / 3.05, 0., 1.);
   vec4 n = texture2D(uGrain, vec2(vQ.x * .32 + uTime * .22, vQ.y * .5 + vSeed * 9.)), m = texture2D(uGrain, vec2(vQ.x * .11 + uTime * .08, vQ.y * .35 + vSeed * 5.));
-  float arm = .045 + back * .155, wide = .022 + back * .034;
+  float arm = .05 + back * .115, wide = .03 + back * .05;
   float arms = smoothstep(wide, 0., abs(v - arm)) * smoothstep(-.04, .10, back) * life * life * (.45 + n.r * .95);
-  float churn = smoothstep(.115 + back * .02, .02, v) * smoothstep(.82, 1.05, back) * pow(life, 1.35) * (.35 + m.g * 1.05);
+  float churn = smoothstep(.12 + back * .03, .02, v) * smoothstep(.82, 1.05, back) * pow(life, 1.35) * (.35 + m.g * 1.05);
   float skirt = smoothstep(.055, .0, v - .105) * smoothstep(-.03, .06, back) * smoothstep(1.12, .9, back) * .6;
-  float a = clamp(arms * .95 + churn * .95 + skirt, 0., 1.) * clamp(vPace, 0., 1.);
+  float a = clamp(arms * .62 + churn * 1.05 + skirt, 0., 1.) * clamp(vPace, 0., 1.);
   if (a < .01) discard;
   gl_FragColor = vec4(1., 1., .985, a * .92 * uFade);
 }`

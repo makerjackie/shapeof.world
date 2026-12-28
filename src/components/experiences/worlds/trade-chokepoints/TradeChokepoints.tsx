@@ -10,7 +10,7 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readOption } from '~/lib/share-state'
 import { useWorldReducedMotion } from '~/lib/world-motion'
-import { about, byOil, change, headline, OIL, type Change } from './facts'
+import { about, byOil, change, headline, late, OIL, type Change } from './facts'
 import { GATES, LANES, latitude, PLACES, voyage, type Closed, type GateId } from './network'
 import { GATE_SPOT, Stage, type Frame } from './stage'
 
@@ -57,16 +57,20 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   const [last, setLast] = useState<GateId | null>(() => [...closed].at(-1) ?? null)
   const [near, setNear] = useState<GateId | null>(() => { const id = readOption(incoming, 'near', GATES, 'suez'); return step === 'all' && incoming.near === id ? id : null })
   const [table, setTable] = useState(false)
+  /** Suez is shut close by; once the line has formed the camera draws back to show the way round Africa. */
+  const [away, setAway] = useState(() => step === 'suez' && closed.has('suez'))
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [hours, setHours] = useState(24)
   const done = step === 'suez' ? closed.has('suez') : step === 'stuck' ? !closed.has('suez') : step === 'hormuz' ? closed.has('hormuz') : false
 
   const gateName: Record<GateId, string> = { suez: tx('苏伊士运河'), panama: tx('巴拿马运河'), malacca: tx('马六甲海峡'), hormuz: tx('霍尔木兹海峡'), bab: tx('曼德海峡'), bosporus: tx('博斯普鲁斯海峡'), danish: tx('丹麦海峡') }
   const gateShort: Record<GateId, string> = { suez: tx('苏伊士'), panama: tx('巴拿马'), malacca: tx('马六甲'), hormuz: tx('霍尔木兹'), bab: tx('曼德'), bosporus: tx('博斯普鲁斯'), danish: tx('丹麦') }
-  const placeName: Record<string, string> = { SHA: tx('上海'), TYO: tx('东京'), LAX: tx('洛杉矶'), NYC: tx('纽约'), HOU: tx('休斯敦'), RTM: tx('鹿特丹'), PIR: tx('雅典'), PRI: tx('圣彼得堡'), RAS: tx('波斯湾'), ODS: tx('黑海'), BON: tx('尼日利亚'), SAN: tx('桑托斯'), PHE: tx('澳大利亚'), SIN: tx('新加坡'), CAP: tx('好望角') }
+  const placeName: Record<string, string> = { SHA: tx('上海'), SZX: tx('深圳'), TYO: tx('东京'), LAX: tx('洛杉矶'), NYC: tx('纽约'), HOU: tx('休斯敦'), RTM: tx('鹿特丹'), PIR: tx('雅典'), PRI: tx('圣彼得堡'), RAS: tx('波斯湾'), ODS: tx('黑海'), BON: tx('尼日利亚'), SAN: tx('桑托斯'), PHE: tx('澳大利亚'), SIN: tx('新加坡'), CAP: tx('好望角') }
   const detour: Record<GateId, string> = {
     suez: tx('绕好望角'), bab: tx('绕好望角'), hormuz: tx('没有海路，管道只能运走一小部分'), malacca: tx('走龙目海峡或巽他海峡'), panama: tx('走苏伊士，或绕好望角'), bosporus: tx('没有海路'), danish: tx('小船走基尔运河，大船没路'),
   }
+
+  const gates: readonly GateId[] = step === 'open' ? [] : step === 'all' ? GATES : step === 'hormuz' ? ['hormuz'] : ['suez']
 
   /* ------------------------------------------------------------- the picture */
   useEffect(() => {
@@ -108,7 +112,8 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     const show = (frame: Frame) => made.look(made.fit(frame), seconds)
     if (step === 'open') { show(wide ? { w: -72, e: 138, s: -44, n: 62, fill: true } : { w: -13, e: 127, s: -52, n: 73, top, bottom }); return }
     if (near) { const [w, e, s, n] = CLOSE[near]; show({ w, e, s, n, left, right: 16, top, bottom }); return }
-    if (step === 'suez') show(wide ? { w: -20, e: 128, s: -42, n: 57, left, top, bottom } : { w: -13, e: 127, s: -44, n: 60, top, bottom })
+    if (step === 'suez' && !away) show(wide ? { w: 21, e: 47, s: 18.5, n: 37.5, left, right: 16, top, bottom } : { w: 27.5, e: 40.5, s: 18, n: 35.5, top, bottom })
+    else if (step === 'suez') show(wide ? { w: -20, e: 128, s: -42, n: 57, left, top, bottom } : { w: -13, e: 127, s: -44, n: 60, top, bottom })
     else if (step === 'stuck') show(wide ? { w: 30, e: 35.8, s: 28.5, n: 32.5, left, top, bottom } : { w: 30.9, e: 34.2, s: 28.9, n: 32.1, top, bottom })
     else if (step === 'hormuz') show({ w: 48, e: 62, s: 21, n: 30.8, left, right: 16, top, bottom })
     else if (wide) show({ w: -96, e: 146, s: -52, n: 66, left, top, bottom })
@@ -121,7 +126,13 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   }
   const aimRef = useRef(aim)
   aimRef.current = aim
-  useLayoutEffect(() => { aimRef.current() }, [step, near, state, last])
+  useLayoutEffect(() => { aimRef.current() }, [step, near, state, last, away])
+  const shutNow = closed.has('suez')
+  useEffect(() => {
+    if (step !== 'suez' || !shutNow) { setAway(false); return }
+    const timer = window.setTimeout(() => setAway(true), 4600)
+    return () => window.clearTimeout(timer)
+  }, [step, shutNow])
 
   /* ------------------------------------------------------------------ steps */
   const go = useCallback((id: StepId) => {
@@ -142,19 +153,21 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   useEffect(() => {
     const made = stage.current
     if (!made) return
-    made.gatesWanted = step !== 'open'
+    made.gates = gates
     made.stick(step === 'stuck' && !done, step === 'stuck' && done)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, done, state])
-  const news = useMemo<Change | null>(() => step === 'suez' ? change(HERO, closed) : step === 'hormuz' ? change(GULF, closed) : step === 'all' ? headline(closed, last) : null, [step, closed, last])
+  const news = useMemo<Change | null>(() => step === 'suez' ? change(HERO, away ? closed : NONE) : step === 'hormuz' ? change(GULF, closed) : step === 'all' ? headline(closed, last) : null, [step, closed, last, away])
   useEffect(() => {
     if (!news || step === 'stuck') { stage.current?.course(null, null); return }
-    const { from, to } = news.lane, usual = voyage(from, to, NONE), now = voyage(from, to, closed)
+    const { from, to } = news.lane, usual = voyage(from, to, NONE), now = step === 'suez' && !away ? usual : voyage(from, to, closed)
     stage.current?.course(usual, now && usual && Math.abs(now.km - usual.km) < 1 ? usual : now)
+  // `news` already says what `closed` means here.
   }, [news, closed, step, state])
 
   const steps: Step<Chapter>[] = [
     { id: 'open', chapter: 'sea', title: tx('看船'), enter: () => go('open') },
-    { id: 'suez', chapter: 'suez', title: tx('关上苏伊士'), enter: () => go('suez'), show: () => toggle('suez'), seconds: 11 },
+    { id: 'suez', chapter: 'suez', title: tx('关上苏伊士'), enter: () => go('suez'), show: () => toggle('suez'), seconds: 14 },
     { id: 'stuck', chapter: 'suez', title: tx('2021 年真的堵过'), enter: () => go('stuck'), show: () => toggle('suez'), seconds: 9 },
     { id: 'hormuz', chapter: 'hormuz', title: tx('绕不开的门'), enter: () => go('hormuz'), show: () => toggle('hormuz'), seconds: 10 },
     { id: 'all', chapter: 'all', title: tx('七道门，随你关'), enter: () => go('all') },
@@ -193,14 +206,15 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     if (gate === 'bosporus') return tx('黑海只有这一个出口，粮食和石油都等在里面。')
     return tx('小船改走德国的基尔运河。大油轮太深，过不去。')
   }
+  const delay = news ? late(news) ?? 0 : 0
   const words: Record<StepId, { title: string; text: string }> = {
     open: { title: tx('关掉一条海峡，世界要多绕多远？'), text: tx('跨国买卖的货物，按重量算，八成以上坐船。') },
-    suez: done ? { title: tx('整个非洲，都得绕过去'), text: tx('船先堵在门口，再一条条掉头，去绕好望角。2024 年红海不太平，很多船真的这样绕过。') } : { title: tx('从上海到鹿特丹，走苏伊士最近'), text: tx('红闸门立在苏伊士运河上。点一下，把它关上。') },
-    stuck: done ? { title: tx('拖开了，船又走起来'), text: tx('等在两头的 422 条船，到 4 月 3 日才全部通过。') } : { title: tx('2021 年，一条船就堵住了它'), text: tx('长赐号，400 米长，3 月 23 日横在运河里，一卡就是 6 天。点它一下，拖开。') },
-    hormuz: done ? { title: tx('没有别的路，只能等'), text: tx('2026 年真的断过。2 月每天过 129 条船，3 月只剩 6 条。') } : { title: tx('有的门，绕都没处绕'), text: tx('波斯湾只有霍尔木兹这一个出口，平常全球五分之一的石油从这里过。关上它。') },
+    suez: away ? { title: tx('你买的东西，晚到 {n} 天').replace('{n}', String(delay)), text: tx('船一条条掉头，去绕整个非洲。2024 年红海不太平，很多船真的这样绕过。') }
+      : done ? { title: tx('门口堵起来了'), text: tx('后面的船还在来。') } : { title: tx('去欧洲，走苏伊士最近'), text: tx('红栏杆立在运河上。点一下，把它拉上。') },
+    stuck: done ? { title: tx('拖开了，船又走起来'), text: tx('等在两头的 422 条船，到 4 月 3 日才全部通过。') } : { title: tx('2021 年，它真的堵过'), text: tx('长赐号，400 米长，3 月 23 日横在运河里，一卡就是 6 天。点它一下，拖开。') },
+    hormuz: done ? { title: tx('没有别的路，只能等'), text: tx('里面的船出不来，外面的船进不去。2026 年真的断过：2 月每天过 129 条船，3 月只剩 6 条。') } : { title: tx('有的门，绕都没处绕'), text: tx('波斯湾只有霍尔木兹这一个出口，平常全球五分之一的石油从这里过。拉上它。') },
     all: last && closed.has(last) ? { title: `${gateName[last]}${locale === 'en' ? ' ' : ''}${tx('关上了')}`, text: story(last) } : { title: tx('七道门，随你关'), text: tx('关一道，再关一道。看哪几道一关，船就真的到不了。') },
   }
-  const gates: readonly GateId[] = step === 'open' ? [] : step === 'all' ? GATES : step === 'hormuz' ? ['hormuz'] : ['suez']
   const target = near ?? last ?? (step === 'hormuz' ? 'hormuz' : 'suez')
   const pin = (lon: number, lat: number, lift = 0) => (node: HTMLElement | null) => node ? stage.current?.pin(node, lon, lat, lift) : undefined
 
@@ -210,7 +224,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
       {news.after === null ? <b className="is-cut">{tx('到不了')}</b> : (
         <b>{news.km > 1 && <><s>{Math.round(news.before)}</s><i aria-hidden="true">→</i></>}<Rolling from={news.before} to={news.after} show={value => String(Math.round(value))} /><em>{tx('天')}</em></b>
       )}
-      {news.after !== null && news.km > 1 && <p><span>{tx('多走')} <strong><Rolling from={0} to={news.km} show={number} /></strong> {tx('公里')}</span><span>{tx('多烧约')} <strong><Rolling from={0} to={news.fuel} show={number} /></strong> {tx('吨油')}</span></p>}
+      {step === 'all' && news.after !== null && news.km > 1 && <p>{tx('多走约')} <strong><Rolling from={0} to={news.km} show={number} /></strong> {tx('公里')}</p>}
     </div>
   )
 
@@ -223,8 +237,8 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
 
       {state === 'ready' && (
         <div className="tc-pins" data-experience-overlay="true">
-          {news && [news.lane.from, news.lane.to].map(id => <span key={id} ref={pin(...PLACES[id])} className="tc-port"><i />{placeName[id]}</span>)}
-          {(step === 'suez' || step === 'all') && <span ref={pin(18.4, -34.5)} className="tc-port is-cape"><i />{placeName.CAP}</span>}
+          {news && (step !== 'suez' || away) && [news.lane.from, news.lane.to].map(id => <span key={id} ref={pin(...PLACES[id])} className="tc-port"><i />{placeName[id]}</span>)}
+          {((step === 'suez' && away) || step === 'all') && <span ref={pin(18.4, -34.5)} className="tc-port is-cape"><i />{placeName.CAP}</span>}
           {gates.map(gate => {
             const spot = GATE_SPOT[gate]
             return (
@@ -238,7 +252,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
         </div>
       )}
 
-      <WorldTitle key={`${step}${done ? '+' : ''}${step === 'all' ? last ?? '' : ''}`} opening={step === 'open'} title={words[step].title} text={words[step].text} more={reading || undefined} />
+      <WorldTitle key={`${step}${done ? '+' : ''}${away ? '>' : ''}${step === 'all' ? last ?? '' : ''}`} opening={step === 'open'} title={words[step].title} text={words[step].text} more={reading || undefined} />
 
       {step === 'all' && (
         <div className="tc-foot tc-chips" role="group" aria-label={tx('七道门')} data-experience-overlay="true">
@@ -252,7 +266,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
             {byOil.map(gate => <tr key={gate}><th scope="row">{gateName[gate]}<small>{detour[gate]}</small></th><td>{OIL[gate].toFixed(1)}</td></tr>)}
           </tbody></table>
           <p>{tx('单位是百万桶一天，2025 年上半年，美国能源信息署。苏伊士含旁边的输油管。')}</p>
-          <p>{tx('航线画的是主干航道，不是每条船的真实轨迹。船和运河都画大了。天数按每小时 14 海里一直走来算，不含排队和靠港。油耗按国际海事组织统计的同类船平均值估算。')}</p>
+          <p>{tx('航线画的是主干航道，不是每条船的真实轨迹。船和运河都画大了。天数按每小时 13.3 海里一直走来算，和联合国贸发会议 2024 年给的深圳到鹿特丹 31 天、41 天对得上，不含排队和靠港。')}</p>
         </Card>
       )}
 

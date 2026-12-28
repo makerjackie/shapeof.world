@@ -107,8 +107,11 @@ export class Stage {
   private patch: string | null = null
   private closed: Closed = new Set()
   private swing = Object.fromEntries(GATES.map(gate => [gate, 0])) as Record<GateId, number>
-  private gatesShown = 0
-  gatesWanted = false
+  private speed = Object.fromEntries(GATES.map(gate => [gate, 0])) as Record<GateId, number>
+  private seen = Object.fromEntries(GATES.map(gate => [gate, 0])) as Record<GateId, number>
+  /** The gates that stand on the chart now. */
+  gates: readonly GateId[] = []
+  private jolt = 0
   private courses: { mesh: Mesh<BufferGeometry, ShaderMaterial>; length: number; drawn: number; alpha: number; want: number }[] = []
   private words: { mesh: Mesh<PlaneGeometry, ShaderMaterial>; near: number }[] = []
   private pins = new Map<HTMLElement, { x: number; y: number; lift: number }>()
@@ -158,7 +161,6 @@ export class Stage {
     const still = { uTime: time, uCalm: { value: 0 }, uFade: { value: 1 } }
     const gateSolid = new ShaderMaterial({ vertexShader: glsl.shipVertex, fragmentShader: glsl.shipFragment, uniforms: { ...still, uShadow: { value: 0 } }, side: DoubleSide, transparent: true })
     const gateShade = new ShaderMaterial({ vertexShader: glsl.shipVertex, fragmentShader: glsl.shipFragment, uniforms: { ...still, uShadow: { value: 1 } }, side: DoubleSide, transparent: true, depthFunc: LessDepth })
-    this.shared.push(still.uFade)
     this.gateBar = instanced(bar(), GATES.length * 2); this.gatePosts = instanced(posts(), GATES.length * 2)
     for (const geometry of [this.gatePosts, this.gateBar]) { add(geometry, gateShade, 6); add(geometry, gateSolid, 8) }
     const large = instanced(hull('container', true), 1)
@@ -264,7 +266,9 @@ export class Stage {
   private aim() {
     const { x, y, ppu } = this.view, far = this.height / 2 / ppu / Math.tan(this.camera.fov / 2 * RAD), { camera, tilt } = this
     camera.position.set(x, far * Math.cos(tilt), -y + far * Math.sin(tilt)); camera.near = far * .35; camera.far = far * 3
-    camera.lookAt(x, 0, -y); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+    const drop = this.jolt * Math.sin(this.jolt * 9) * 5 / ppu
+    camera.position.z += drop
+    camera.lookAt(x, 0, -y + drop); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
   }
 
   /* ---------------------------------------------------------------- what is on it -- */
@@ -273,11 +277,13 @@ export class Stage {
   /** Starts the sea afresh with these gates shut, out of sight, and brings it back. */
   restart(closed: Closed, hold = false, days = 0) {
     const run = () => {
-      this.closed = closed; this.fleet.hold = hold; this.fleet.set(closed, hold ? 11 : 7)
-      if (days) this.fleet.settle(days, this.scale)
+      this.closed = closed; this.fleet.hold = hold; this.fleet.set(closed, hold ? 16 : 7)
+      // The line is laid out for the view the camera is on its way to.
+      if (days) this.fleet.settle(days, this.scaleAt((this.move?.to ?? this.view).ppu))
       this.wantFade = 1
     }
-    if (this.fade > .05 && !this.calm && this.ready) { this.wantFade = 0; this.after = run } else run()
+    if (this.calm || !this.ready) this.fade = 0
+    this.wantFade = 0; this.after = run
   }
   private after: (() => void) | null = null
   stick(on: boolean, freed = false) { this.ever.want = on ? 1 : 0; if (on) { this.ever.free = freed ? 1 : 0; this.ever.km = 0 } else if (freed) this.ever.free = Math.max(this.ever.free, .001) }
@@ -332,6 +338,8 @@ export class Stage {
     if (this.slow > 1.6 && this.dpr > 1 && !document.hidden) { this.slow = 0; this.dpr = Math.max(1, this.dpr - .35); this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(this.width, this.height, false); this.uniforms.uView.value.set(this.width * this.dpr, this.height * this.dpr) }
     this.advance(dt); this.draw()
   }
+  /** One second is a day at sea; close up time runs slower, so that ships cross the picture at the same speed. */
+  private scaleAt(ppu: number): Scale { return { ppu, rate: Math.min(1, 9.5 / ppu), length: Math.min(150, (this.phone ? 17.5 : 21) * (ppu / 4) ** .42) } }
   private advance(dt: number) {
     this.clock += dt
     if (this.move) {
@@ -344,16 +352,21 @@ export class Stage {
       if (this.move.t >= 1) { this.view = { ...to }; this.move = null }
     }
     const { ppu } = this.view
-    // One second is a day at sea; close up time runs slower, so that ships cross the picture at the same speed.
-    const rate = Math.min(1, 9.5 / ppu), length = Math.min(150, (this.phone ? 17.5 : 20) * (ppu / 4) ** .42)
     const before = this.scale.rate
-    this.scale = { ppu, length, rate }
+    this.scale = this.scaleAt(ppu)
+    const { rate } = this.scale
     if (Math.abs(Math.log(rate / before)) > .001 || this.clock === dt) this.onScale?.(this.scale)
     this.fade += Math.sign(this.wantFade - this.fade) * Math.min(Math.abs(this.wantFade - this.fade), dt / .22)
     if (this.fade <= 0 && this.after) { const { after } = this; this.after = null; after() }
     this.fleet.step(dt, this.calm ? { ...this.scale, rate: rate * .35 } : this.scale)
-    for (const gate of GATES) { const want = this.closed.has(gate) && !(gate === 'suez' && this.ever.want) ? 1 : 0; this.swing[gate] += (want - this.swing[gate]) * (1 - Math.exp(-dt / (want ? .085 : .16))) }
-    this.gatesShown += ((this.gatesWanted ? 1 : 0) - this.gatesShown) * (1 - Math.exp(-dt / .18))
+    for (const gate of GATES) { const want = this.closed.has(gate) && !(gate === 'suez' && this.ever.want) ? 1 : 0; 
+      this.seen[gate] += ((this.gates.includes(gate) ? 1 : 0) - this.seen[gate]) * (1 - Math.exp(-dt / .16))
+      if (!want || this.calm) { this.swing[gate] += (want - this.swing[gate]) * (1 - Math.exp(-dt / .16)); this.speed[gate] = 0; continue }
+      // The bar falls, strikes the post and bounces a little.
+      this.speed[gate] += 26 * dt; this.swing[gate] += this.speed[gate] * dt
+      if (this.swing[gate] >= 1) { if (this.speed[gate] > 3 && this.seen[gate] > .5) this.jolt = 1; this.swing[gate] = 1; this.speed[gate] *= this.speed[gate] > 1 ? -.32 : 0 }
+    }
+    this.jolt *= Math.exp(-dt / .11)
     const { ever } = this
     ever.shown += (ever.want - ever.shown) * (1 - Math.exp(-dt / .25))
     if (ever.free > 0) { ever.free = Math.min(1, ever.free + dt / 1.5); if (ever.free >= 1) { ever.km += dt * rate * 420; if (ever.km > 150) ever.want = 0 } }
@@ -385,7 +398,7 @@ export class Stage {
     this.aim()
     const { ppu, x: middle } = this.view, half = this.width / 2 / ppu * 1.35 + 6, unit = this.scale.length / ppu
     this.uniforms.uPpu.value = ppu; this.uniforms.uTime.value = this.clock
-    this.shared[0].value = this.fade; this.shared[1].value = this.gatesShown
+    this.shared[0].value = this.fade
     let wakes = 0
     const wakeAt = this.wake.getAttribute('at') as InstancedBufferAttribute, wakeWay = this.wake.getAttribute('way') as InstancedBufferAttribute
     for (const craft of this.crafts) {
@@ -409,18 +422,18 @@ export class Stage {
     }
     ever.geometry.instanceCount = ever.shown > .02 ? 1 : 0
     this.wake.instanceCount = wakes; wakeAt.needsUpdate = wakeWay.needsUpdate = true
-    const long = Math.min(120, (this.phone ? 34 : 42) * (ppu / 4) ** .26) / ppu
+    const long = Math.min(120, (this.phone ? 40 : 52) * (ppu / 4) ** .26) / ppu
     let n = 0
     for (const gate of GATES) {
-      const spot = GATE_SPOT[gate], across = Math.atan2(spot.dy, spot.dx) + Math.PI / 2, open = 1 - this.swing[gate], show = gate === 'suez' ? 1 - ever.shown : 1
-      for (let x = spot.x + Math.ceil((middle - half - spot.x) / 360) * 360; x < middle + half && n < GATES.length * 2; x += 360, n++) {
+      const spot = GATE_SPOT[gate], across = Math.atan2(spot.dy, spot.dx) + Math.PI / 2, open = 1 - this.swing[gate], show = this.seen[gate] * (gate === 'suez' ? 1 - ever.shown : 1)
+      if (show > .02) for (let x = spot.x + Math.ceil((middle - half - spot.x) / 360) * 360; x < middle + half && n < GATES.length * 2; x += 360, n++) {
         const hx = x - Math.cos(across) * long / 2, hy = spot.y - Math.sin(across) * long / 2
         for (const [geometry, angle] of [[this.gateBar, across + open * 1.75], [this.gatePosts, across]] as const) {
           ;(geometry.getAttribute('at') as InstancedBufferAttribute).setXYZW(n, hx, hy, angle, long); (geometry.getAttribute('way') as InstancedBufferAttribute).setXYZW(n, 0, show, 0, geometry === this.gateBar ? open * .45 : 1e-3)
         }
       }
     }
-    for (const geometry of [this.gateBar, this.gatePosts]) { geometry.instanceCount = this.gatesShown > .02 ? n : 0; geometry.getAttribute('at').needsUpdate = geometry.getAttribute('way').needsUpdate = true }
+    for (const geometry of [this.gateBar, this.gatePosts]) { geometry.instanceCount = n; geometry.getAttribute('at').needsUpdate = geometry.getAttribute('way').needsUpdate = true }
     for (const { mesh, near } of this.words) mesh.material.uniforms.uAlpha.value = .62 * smooth((ppu - 2) / 1) * (1 - smooth((ppu - near * .55) / (near * .5)))
     this.renderer.render(this.scene, this.camera)
     const at = new Vector3()

@@ -46,21 +46,26 @@ for (const edge of EDGES) {
 export const endOf = ({ edge, dir }: Leg) => dir > 0 ? edge.b : edge.a
 
 export const keyOf = (closed: Closed) => GATES.reduce((bits, gate, i) => closed.has(gate) ? bits | 1 << i : bits, 0)
-type Tree = Map<string, { km: number; leg?: Leg }>
+/**
+ * Panama is only chosen when it saves a good deal: a ship books, pays and waits, and the largest, 400 metres long,
+ * do not fit its locks (366 metres at most). In kilometres, and only for choosing; distances are never padded.
+ */
+const BOTHER: Partial<Record<GateId, number>> = { panama: 2500 }
+type Tree = Map<string, { km: number; cost: number; leg?: Leg }>
 const trees = new Map<string, Tree>()
 /** For every place: how far it is to `to` with these gates shut, and which leg to take first. */
 export function homeward(to: string, closed: Closed): Tree {
   const key = `${to}/${keyOf(closed)}`, known = trees.get(key)
   if (known) return known
-  const tree: Tree = new Map([[to, { km: 0 }]]), open = new Set([to])
+  const tree: Tree = new Map([[to, { km: 0, cost: 0 }]]), open = new Set([to])
   while (open.size) {
     let here = '', best = Infinity
-    for (const node of open) if (tree.get(node)!.km < best) { best = tree.get(node)!.km; here = node }
+    for (const node of open) if (tree.get(node)!.cost < best) { best = tree.get(node)!.cost; here = node }
     open.delete(here)
     for (const leg of ways.get(here) ?? []) {
       if (leg.edge.gate && closed.has(leg.edge.gate)) continue
-      const node = endOf(leg), km = best + leg.edge.km
-      if (km < (tree.get(node)?.km ?? Infinity)) { tree.set(node, { km, leg: { edge: leg.edge, dir: leg.dir > 0 ? -1 : 1 } }); open.add(node) }
+      const node = endOf(leg), cost = best + leg.edge.km + (leg.edge.gate ? BOTHER[leg.edge.gate] ?? 0 : 0)
+      if (cost < (tree.get(node)?.cost ?? Infinity)) { tree.set(node, { km: tree.get(here)!.km + leg.edge.km, cost, leg: { edge: leg.edge, dir: leg.dir > 0 ? -1 : 1 } }); open.add(node) }
     }
   }
   trees.set(key, tree)
@@ -90,7 +95,7 @@ export function along(edge: Edge, s: number, out: Spot) {
 export type Lane = { id: string; from: string; to: string; cargo: Cargo; weight: number }
 /** Trunk routes. `weight` only decides how many ships are drawn on each; it is not a count of real ones. */
 export const LANES: readonly Lane[] = [
-  { id: 'cn-nwe', from: 'SHA', to: 'RTM', cargo: 'container', weight: 1 },
+  { id: 'cn-nwe', from: 'SZX', to: 'RTM', cargo: 'container', weight: 1 },
   { id: 'sg-nwe', from: 'SIN', to: 'RTM', cargo: 'container', weight: .5 },
   { id: 'cn-med', from: 'SHA', to: 'PIR', cargo: 'container', weight: .5 },
   { id: 'cn-usec', from: 'SHA', to: 'NYC', cargo: 'container', weight: .62 },

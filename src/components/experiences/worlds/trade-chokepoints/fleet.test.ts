@@ -61,6 +61,15 @@ describe('fleet', () => {
     fleet.hold = false; fleet.set(shut()); run(fleet, 5)
     expect(fleet.waiting).toBe(0)
   })
+  it('fills the Persian Gulf with ships that cannot leave once Hormuz is shut', () => {
+    const fleet = new Fleet(340), inside = () => fleet.ships.filter(ship => ship.gate === 'hormuz' && ship.dir > 0 && ship.waited > 0).length
+    run(fleet, 3)
+    fleet.set(shut('hormuz')); run(fleet, 8)
+    const early = inside()
+    run(fleet, 30)
+    expect(inside()).toBeGreaterThanOrEqual(Math.max(8, early))
+    expect(fleet.ships.filter(ship => ship.gate === 'hormuz' && ship.edge.gate === 'hormuz' && (ship.s - ship.edge.gateAt) * ship.dir > 0)).toHaveLength(0)
+  })
   it('keeps every ship afloat with everything shut', () => {
     const fleet = new Fleet(250)
     fleet.set(shut('suez', 'bab', 'hormuz', 'malacca', 'panama', 'bosporus', 'danish')); run(fleet, 60)
