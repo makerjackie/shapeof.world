@@ -179,8 +179,8 @@ export class Assembly {
     }
     if (l.af) this.specimens.hide()
     else this.specimens.update(id, drive, this.facing, tall, t, still, this.extra)
-    // Beside the words, the whole board has to fit, or its corner runs under them.
-    if (id === 'chip' && !tall) this.extra.expandByPoint(this.corner.set(-3.3, 2.7, .3)).expandByPoint(this.corner.set(3.3, 7, .3))
+    // The whole board has to fit, or its corner runs under the words or the buttons.
+    if (id === 'chip') this.extra.expandByPoint(this.corner.set(-3.3, 2.7, .3)).expandByPoint(this.corner.set(3.3, 7, .3))
   }
   update(l: Live, apart: number, book: number, t: number, dt: number, room: Room, hot: PartId | null) {
     const { tall, low, full: clean } = room
