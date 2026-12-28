@@ -17,7 +17,8 @@ export function restore(link:Record<string,string>) {
   if(experiment(step)) {
     p.gate=readBoolean(link,'gate',false)
     p.away=!p.gate&&readBoolean(link,'away',false)
-    const free=link.t===undefined && ['rain','run','d','well','pump','qp','qi','qg'].some(key=>link[key]!==undefined)
+    const hasTime=Object.hasOwn(link,'t')
+    const free=!hasTime && ['rain','run','d','well','pump','qp','qi','qg'].some(key=>Object.hasOwn(link,key))
     if (free) {
       p.rain=readNumber(link,'rain',p.rain,{min:0,max:160})
       p.running=readBoolean(link,'run',true)
@@ -37,7 +38,7 @@ export function restore(link:Record<string,string>) {
         return Number.isFinite(value)?value:undefined
       }
       // A bare experiment link starts the rain. A shared time stays still.
-      p.running=link.t===undefined
+      p.running=!hasTime
       p=timed(p,readNumber(link,'t',0,{min:0,max:STORM_SECONDS}),
         mark('c')??(step==='storm' && p.acted?0:undefined),
         mark('l')??(step==='tide' && p.acted?0:undefined))

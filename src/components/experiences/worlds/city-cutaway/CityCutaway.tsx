@@ -8,7 +8,7 @@ import { useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
-import { useStormEntry, useStormJourney } from '~/lib/storm-to-garage/journey'
+import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import {
@@ -33,7 +33,7 @@ const actionIcon = {
 
 export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   const tx=useExperienceI18n()
-  const incoming=useStormEntry('city')
+  const incoming=useIncomingShareState()
   const reduced=useWorldReducedMotion()
   const [p,set]=useState(()=>{
     const entry=restore(incoming)
@@ -67,7 +67,7 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
     {id:'storm',label:tx('暴雨'),icon:CloudRain},
   ] as const
   const state=describe(p,water)
-  const trail=useStormJourney('city',replay?state:null)
+  const trail=useStormJourney('city',replay?state:null, incoming)
   useShareableState({
     state:trail.state??state,
     summary:replay?timeLabel(replay.second)+' · '+description:description,

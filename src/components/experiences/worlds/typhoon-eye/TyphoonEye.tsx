@@ -5,7 +5,7 @@ import { useArrivedFromShare, useShareableState } from '~/components/experiences
 import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
-import { useStormEntry, useStormJourney } from '~/lib/storm-to-garage/journey'
+import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, probeRadius, probeReach, probeStart, probeStops, probeTask, settledWind, smooth, waveHeight, windAt, type FlightStage, type LoopStage, type Probe } from './model'
@@ -47,7 +47,7 @@ const atTemperature = (v: number) => temperatures[v < 24.5 ? 2 : v < 27.8 ? 1 : 
 
 export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
-  const incoming = useStormEntry('eye')
+  const incoming = useIncomingShareState()
   const arrived = useArrivedFromShare()
   const calm = useWorldReducedMotion()
   const [mode, setMode] = useState<ModeId>(() => readOption(incoming, 'mode', modes, 'look'))
@@ -73,7 +73,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
           : mode === 'cut' ? { air: Math.round(loop * 1000) / 1000 }
             : mode === 'tune' ? { sea, wind: Math.round(wind) } : {}),
   }
-  const trail = useStormJourney('eye', windState)
+  const trail = useStormJourney('eye', windState, incoming)
   useShareableState({ state: trail.state ?? windState })
 
   const [demonstrating, setDemonstrating] = useState(false)

@@ -3,7 +3,7 @@ import { ArrowCounterClockwise, ArrowUUpLeft, Compass, Crosshair, Buildings, Car
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
-import { useStormEntry, useStormJourney } from '~/lib/storm-to-garage/journey'
+import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { readOption } from '~/lib/share-state'
 import { useI18n } from '~/i18n'
 import { GardenReplay, trialSummary } from './ui/GardenReplay'
@@ -32,7 +32,7 @@ const id='inside-a-neighborhood'
 export function InsideANeighborhood({controls}:{controls:ExperienceControls}){
   const tx=useExperienceI18n()
   const l=words(useI18n().locale==='en'),{t}=l
-  const incoming=useStormEntry('garage')
+  const incoming=useIncomingShareState()
   const [j]=useState(()=>restore(incoming,readOption(incoming,'step',order,'home')))
   const [,refresh]=useReducer(n=>n+1,0)
   j.touch=()=>{j.inputRevision++;refresh()}
@@ -67,7 +67,7 @@ export function InsideANeighborhood({controls}:{controls:ExperienceControls}){
   const summary=!j.selected&&j.activeFocus==='wifi'&&typeof linkState==='string'?
     'Wi-Fi '+metric[1]+' · '+linkState:reading?title+' · '+reading:title
   const snapshot=save(j)
-  const trail=useStormJourney('garage',j.trial?snapshot:null)
+  const trail=useStormJourney('garage',j.trial?snapshot:null, incoming)
   useShareableState({state:trail.state??snapshot,summary:j.trial?trialSummary(ui):summary})
   const label=tx('拆开一座小区')
   const timed=j.timed && (j.shown||!!j.saved) && !j.choosing && !(j.step==='measure'&&!j.saved&&j.measure!=='height'&&j.measure!=='wall')

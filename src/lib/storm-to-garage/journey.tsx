@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 
-import { ShareStateContext, useIncomingShareState } from '~/components/experiences/useShareableState'
+import { ShareStateContext, useIncomingShareState as useShellShareState } from '~/components/experiences/useShareableState'
 import { useI18n } from '~/i18n'
 import { decodeShareState, encodeShareState, SHARE_STATE_PARAM, withShareState, type ShareState } from '~/lib/share-state'
 import { parseWorldPath } from '~/lib/world-urls'
@@ -27,13 +27,18 @@ function forgetFrame() {
   try { sessionStorage.removeItem(reloadKey) } catch { /* Storage disabled. */ }
 }
 
-export function useStormEntry(stop: Stop) {
-  const incoming = useIncomingShareState()
+// Resolve once per mount. The renderer and its cross-world links must use
+// the same bookmark, including on Back/Reload and on a bare route link.
+export function useIncomingShareState() {
+  const incoming = useShellShareState()
   return useMemo(() => {
     if (typeof window === 'undefined') return incoming
+    const worldId = parseWorldPath(window.location.pathname)?.worldId
+    const stop = (Object.keys(worlds) as Stop[]).find(key => worlds[key] === worldId)
+    if (!stop) return incoming
     const search = new URLSearchParams(window.location.search)
     return entryFor(stop, restoredOnReload(stop, search) ?? incoming, search.get('path'))
-  }, [stop, incoming])
+  }, [incoming])
 }
 
 // The shell reads the live share state on demand. Also bookmark a settled
@@ -98,9 +103,8 @@ function useCheckpoint(stop: Stop, packed: string, markers: string) {
   return save
 }
 
-export function useStormJourney(stop: Stop, current: ShareState | null) {
+export function useStormJourney(stop: Stop, current: ShareState | null, incoming: Record<string, string>) {
   const { locale } = useI18n()
-  const incoming = useStormEntry(stop)
   const journey = journeyAt(stop, current, incoming)
   const markers = [current?.step, current?.c, current?.l, current?.mode].join('_')
   const save = useCheckpoint(stop, journey ? encodeShareState(journey.state) : '', markers)
