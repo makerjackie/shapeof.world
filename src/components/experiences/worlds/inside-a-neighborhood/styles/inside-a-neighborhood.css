@@ -1,4 +1,5 @@
 @import './controls.css';
+@import './garden-replay.css';
 .nh-scene { position:absolute; inset:0; width:100%; height:100%; background:#111c25; touch-action:none; }
 .nh-warmup { position:absolute; inset:0; overflow:hidden; pointer-events:none; background:#0e171f; }
 .nh-warmup img { position:absolute; top:47.5%; left:67.4%; transform:translate(-50%,-50%); width:min(82cqw,142cqh); height:auto; mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); }

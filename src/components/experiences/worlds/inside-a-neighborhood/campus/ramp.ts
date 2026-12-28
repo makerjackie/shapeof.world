@@ -3,6 +3,7 @@ import { bake, box, group, mat, mesh, pipe, rod, type Ink } from '../kit'
 import { B1,hub,type Frame,type P } from '../plan'
 import { arrow, chalk, glow, honey, ink, limit, plate, sea, steel, stencil, surface, type Holder } from './drawing'
 import { carPose, ramps, rampY, run } from './drive'
+import { crestSheet, poolMask } from './crest-sheet'
 
 type Ramp = (typeof ramps)[number]
 const road=0x666f73, sand=0xd8ccb7
@@ -204,11 +205,11 @@ function pumpWell(g:Holder,well:Holder,active:Ink) {
   return (v:Frame)=>{
     available.emissiveIntensity=v.drainPower?1.82:0
     const h=.064+v.sump
-    lid.visible=v.rain<1&&v.focus!=='sump'&&v.focus!=='sumpPower'&&v.selected!=='sump'
+    lid.visible=v.rain<1&&v.focus!=='sump'&&v.focus!=='sumpPower'&&v.selected!=='sump'&&!(v.focus==='sumpWide'&&v.pumpLps!==undefined)
     pool.scale.y=h;pool.position.y=bottom+h*.5+.047
     pool.visible=v.sump>.002
     for(const [i,{ring,waterline}] of rings.entries()){
-      ring.visible=v.sump>.01&&v.rain>0
+      ring.visible=v.sump>.01&&(v.rain>0||(v.pumpLps??0)>0)
       if(!ring.visible)continue
       const q=(v.time*1.37+i*.5)%1
       ring.position.set(x-.43,bottom+h+.052,z-.48)
@@ -224,6 +225,7 @@ export function rampsAndPit(base:Holder,surfaceRoot:Holder) {
   for(const r of ramps)retaining(walls,r,light)
   const gate=entrance(surfaceRoot)
   const sump=pumpWell(walls,details,state)
+  let crest:ReturnType<typeof crestSheet>|undefined
   const slick=mat(0x7899ae,.145,.16,{transparent:true,opacity:.42,depthWrite:false})
   const water=mat(0x4d9fae,.127,.29,{transparent:true,opacity:.56,depthWrite:false})
   for(let i=0;i<run;i++)slab(wet,ramps[0],i,i+1,0,6.891,.017,.007,slick,'sump')
@@ -237,16 +239,21 @@ export function rampsAndPit(base:Holder,surfaceRoot:Holder) {
   bake(walls);bake(wet)
   return (v:Frame)=>{
     light.emissiveIntensity=v.grid?.85:v.emergency?.51:0
-    state.emissiveIntensity=v.pumping?2.1:0
+    state.emissiveIntensity=(v.pumpLps??0)>10?3.2:v.pumping?2.1:0
     const height=Math.max(0,v.flood)
     flood.visible=height>.0001
+    if(flood.visible&&!water.map){water.map=poolMask();water.needsUpdate=true}
     flood.position.y=B1+.032+height
     const size=limit(.12+Math.sqrt(height*61))
     flood.scale.set(11*size,10*size,1)
-    wet.visible=v.rain>0||v.wet>.01
+    // The teaching storm can spill down the ramp after the last drop.
+    // The free tour keeps its original rain-driven texture.
+    const flow=limit(v.rampLps===undefined?v.rain/118:v.rampLps/65)
+    wet.visible=flow>0||v.wet>.01
     if(wet.visible) {
       slick.opacity=.41*limit(v.wet+.05)
-      const n=Math.ceil(110*limit(v.rain/118))
+      flowing.opacity=v.rampLps===undefined?.65:.52+.37*flow
+      const n=Math.ceil(110*flow)
       streams.count=n
       for(let i=0;i<n;i++){
         const off=i%2?1:-1, lane=.48+((i*1.157)%2.89)
@@ -259,6 +266,8 @@ export function rampsAndPit(base:Holder,surfaceRoot:Holder) {
       }
       streams.instanceMatrix.needsUpdate=true
     }
+    if(v.crestLps)crest??=crestSheet(details)
+    crest?.(v)
     sump(v)
     gate(v)
   }

@@ -69,6 +69,20 @@ export function windAt(radius: number, wind = megi.wind) {
 export type Probe = { radius: number; angle: number }
 export const probeReach = 60
 export const probeStart: Probe = { radius: megi.windRadius, angle: -0.36 }
+
+/** Enter *near* the target, so a shared point and a fresh attempt use the
+ * same rule. Simply entering the 8–22 km band doesn't constitute a find. */
+export const probeStops = [
+  { id: 'centre', start: 5, goal: 0 },
+  { id: 'peak', start: 10, goal: megi.windRadius },
+  { id: 'outer', start: 29, goal: 54 },
+] as const
+export function probeTask(radius: number) {
+  const stop = probeStops[radius < 8 ? 0 : radius < 22 ? 1 : 2]
+  return { ...stop, reached: stop.id === 'outer' ? radius >= stop.goal : radius === stop.goal }
+}
+export const probeRadius = (r: number) => clamp(Math.round(2 * r) / 2, 0, probeReach)
+
 export function windMap(width: number, height: number) {
   const portrait = width / height < 0.9
   const low = height <= 510 && !portrait
@@ -82,7 +96,10 @@ export function locateProbe(x: number, y: number, width: number, height: number)
   const dx = x - centreX, dz = y - centreY
   const distance = Math.hypot(dx, dz)
   if (distance < 6) return { radius: 0, angle: 0 }
-  return { radius: clamp(Math.round(2 * distance / scale) / 2, 0, probeReach), angle: Math.atan2(dz, dx) }
+  // On a short phone half a kilometre can be less than one pixel. Make
+  // the peak tangible on the map, but keep every half step on the slider.
+  const nearPeak = Math.abs(distance - megi.windRadius * scale) <= Math.min(3, 1.5 * scale)
+  return { radius: nearPeak ? megi.windRadius : probeRadius(distance / scale), angle: Math.atan2(dz, dx) }
 }
 
 /** How open the eye is: ragged storms have none. */
@@ -186,6 +203,11 @@ export function heatLoop(at: number): { radius: number; height: number; temperat
 export const flightStages = ['space', 'bands', 'sea', 'wall', 'eye'] as const
 /** Cross the inner edge just as the densest part of the wall fills the view. */
 export const eyeStart = 0.797
+/** A deliberate look up within the open eye. The normal tour still follows
+ * the original horizon. Dragging the scene can look beyond either pose. */
+export const eyePitch = (at: number, normal: number, sky: boolean) =>
+  sky ? mix(normal, 35, smooth(eyeStart + 0.012, 0.904, at)) : normal
+
 export type FlightStage = (typeof flightStages)[number]
 export const flightStops: Record<FlightStage, number> = { space: 0, bands: 0.42, sea: 0.62, wall: 0.755, eye: 0.985 }
 export const flightStageAt = (s: number): FlightStage => (s < 0.3 ? 'space' : s < 0.555 ? 'bands' : s < 0.728 ? 'sea' : s < eyeStart ? 'wall' : 'eye')
@@ -323,6 +345,9 @@ export function cutView(at: number, aspect: number, lens: number, offset: number
  * outflow need short-lived material coordinates: two moving generations,
  * half a period apart. Each is invisible when its coordinates renew. */
 export const wallTurn = (megi.wind / (1000 * megi.windRadius)) * 2.4
+// The shell carries broad illumination. Four independently transported
+// strata of small billows remain distinct over arbitrarily many revolutions.
+export const eyeLayerRates = [1.16, 1.04, 0.92, 0.80] as const
 export function lightingPhase(time: number) {
   const period = 5.6
   const age = time % period
@@ -331,6 +356,7 @@ export function lightingPhase(time: number) {
     old: ((age + period / 2) % period) - period / 2,
     share: smooth(0, 1, Math.abs(2 * age / period - 1)),
     turn: (time * wallTurn) % (2 * Math.PI),
+    bands: eyeLayerRates.map(rate => (time * wallTurn * rate) % (2 * Math.PI)),
   }
 }
 

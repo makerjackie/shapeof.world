@@ -1,11 +1,11 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { MathUtils, Matrix4, PerspectiveCamera, TextureLoader, Vector2, Vector3, Vector4 } from 'three'
+import { MathUtils, Matrix4, PerspectiveCamera, Vector2, Vector3, Vector4 } from 'three'
 import { useFine } from '~/components/experiences/world-kit/fine'
 import { freeRoom } from '~/components/experiences/world-kit/FitView'
-import { worldPrefersReducedMotion } from '~/lib/world-motion'
+import { useWorldReducedMotion } from '~/lib/world-motion'
 import { Airflow } from './Airflow'
-import { between, clamp, cloudVeil, cutView, eyeOpening, eyeStart, eyeStops, eyeSun, flight, gust, heatLoop, mapHeight, megi, nextWind, parcelTurn, plates, senses, smooth, windAt, windMap, windRadiusFor, type PlateId, type Probe } from './model'
+import { between, clamp, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, eyeSun, flight, gust, heatLoop, mapHeight, megi, nextWind, parcelTurn, plates, senses, smooth, windAt, windMap, windRadiusFor, type PlateId, type Probe } from './model'
 import { Plates } from './plates'
 import { Rain, type Shower } from './Rain'
 import type { ShotName, StormSound } from './sound'
@@ -15,11 +15,9 @@ import { WindTrails } from './WindMap'
 
 export type ModeId = 'look' | 'fly' | 'wind' | 'cut' | 'tune'
 /** Values that change every frame. The controls write targets, the scene moves toward them. `wait` holds the flight while the next picture loads. */
-export type Live = { mode: ModeId; ambient: boolean; close: boolean; flight: number; loop: number; sea: number; wind: number; hours: number; probe: Probe; playing: boolean; seek: number; wait: boolean }
+export type Live = { mode: ModeId; ambient: boolean; close: boolean; sky: boolean; flight: number; loop: number; sea: number; wind: number; hours: number; probe: Probe; playing: boolean; seek: number; wait: boolean }
 
-const files = ['storm', 'relief', 'land', 'near', 'wide'].map(name => `/assets/typhoon-eye/v1/${name}.webp`)
-
-type Kit = { plates: Plates; stage: Stage; storm: StormRenderer | null; asked: boolean; closed: boolean }
+type Kit = { plates: Plates; stage: Stage; storm: StormRenderer | null }
 
 /** Rises from one point to the top and falls to the other. */
 const hump = (from: number, top: number, to: number, at: number) => smooth(from, top, at) * (1 - smooth(top, to, at))
@@ -37,7 +35,7 @@ const views = {
 /** How far each view may be turned before the picture runs out: sideways, down, up, nearer, farther. */
 const reach = { look: [Infinity, 0.33, 1.13, 0.15, 3.3], cut: [0.11, 0.062, 0.074, 0.55, 1.08], tune: [Infinity, 0.98, 0.5, 0.17, 2.1] } as const
 
-export function Scene({ mode, live, view, sound, onTick }: { mode: ModeId; live: RefObject<Live>; view: number; sound: RefObject<StormSound | null>; onTick: (delta: number) => void }) {
+export function Scene({ mode, live, view, sound, onAtlas, onTick }: { mode: ModeId; live: RefObject<Live>; view: number; sound: RefObject<StormSound | null>; onAtlas: (observed: boolean) => void; onTick: (delta: number) => void }) {
   // Slow computers get a softer picture instead of a jerky one.
   const [sharp, setSharp] = useState(1.5)
   const [dpr, watch, finer] = useFine([1, sharp], 0.36)
@@ -45,38 +43,25 @@ export function Scene({ mode, live, view, sound, onTick }: { mode: ModeId; live:
   return (
     <Canvas className="typhoon-canvas" dpr={dpr} camera={{ fov: 34, near: 0.05, far: 20000 }} gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>
       {watch}
-      <Storm mode={mode} live={live} view={view} sound={sound} onTick={onTick} onSlow={soften} />
+      <Storm mode={mode} live={live} view={view} sound={sound} onAtlas={onAtlas} onTick={onTick} onSlow={soften} />
     </Canvas>
   )
 }
 
-function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live: RefObject<Live>; view: number; sound: RefObject<StormSound | null>; onTick: (delta: number) => void; onSlow: () => void }) {
+function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: ModeId; live: RefObject<Live>; view: number; sound: RefObject<StormSound | null>; onAtlas: (observed: boolean) => void; onTick: (delta: number) => void; onSlow: () => void }) {
   const { gl, camera, size, scene } = useThree()
-  const light = Math.min(size.width, size.height) < 520
+  const light = Math.min(size.width, size.height) < 520 || navigator.hardwareConcurrency <= 4
   const kit = useRef<Kit | null>(null)
   useLayoutEffect(() => {
-    const made: Kit = { plates: new Plates(gl, light), stage: new Stage(gl), storm: null, asked: false, closed: false }
+    const made: Kit = { plates: new Plates(gl, light), stage: new Stage(gl), storm: null }
     kit.current = made
-    return () => { made.closed = true; made.plates.dispose(); made.stage.dispose(); made.storm?.dispose(); kit.current = null }
+    return () => { made.plates.dispose(); made.stage.dispose(); made.storm?.dispose(); kit.current = null }
     // Quality is chosen once; it then follows the frame rate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl])
-  /** The land and the storm are separate. Only the weather crosses the coast. */
-  const callStorm = () => {
-    const made = kit.current
-    if (!made || made.asked) return
-    made.asked = true
-    const loader = new TextureLoader()
-    Promise.all(files.map(file => loader.loadAsync(file))).then(textures => {
-      if (made.closed) { textures.forEach(texture => texture.dispose()); return }
-      const [storm, relief, land, near, wide] = textures
-      made.storm = new StormRenderer(gl, { storm, relief, land, near, wide }, light)
-    }).catch(() => { setTimeout(() => { made.asked = false }, 3000) })
-  }
-
-  const calm = useMemo(() => worldPrefersReducedMotion(), [])
+  const calm = useWorldReducedMotion()
   const drag = useRef({ yaw: 0, pitch: 0, zoom: 1, vyaw: 0, vpitch: 0, held: false, touched: false })
-  const move = useRef({ ready: false, seek: 0, mode, still: 0, clock: 0, wallTime: 0, version: 0, volume: false, sink: false, width: 0, height: 0 })
+  const move = useRef({ ready: false, seek: 0, mode, still: 0, clock: 0, wallTime: 0, version: 0, reference: 0, observed: false, volume: false, sink: false, width: 0, height: 0 })
   const look = useRef<StormLook>({ wind: megi.wind, wall: 9.5, eye: 1, tall: 1, cut: 1e5, tint: 0, cirrus: 1, glow: 0, sea: megi.sea, seaShow: 0, map: 0, air: 1, haze: 1, sun: new Vector3(...eyeSun), sunPower: 3, exposure: 0.8, glass: 0, mist: 0, spray: 0, near: 0, gale: 50, blow: new Vector2(1, 0), mixed: 0, swell: 1, going: new Vector3(0, 0, 1), flash: new Vector4(0, 0, 0, 0), speed: 1 })
   const shower = useRef<Shower>({ amount: 0, flow: new Vector3(), light: 1, still: false })
   const bolt = useRef({ next: 1.9, gustNext: 4, lastFlight: 0, clock: 0 })
@@ -178,7 +163,7 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
       dragged.zoom = clamp(dragged.zoom, 0.55, 1.16)
       lens = MathUtils.lerp(MathUtils.lerp(near, wide, smooth(0, 0.2, s)), sky, inside) * dragged.zoom
       // Space is a full globe, so a look out of the side window cannot leave the view.
-      const base = MathUtils.degToRad(path.pitch)
+      const base = MathUtils.degToRad(eyePitch(s, path.pitch, values.sky))
       dragged.pitch = clamp(dragged.pitch, -1.50 - base, 1.50 - base)
       const heading = path.heading - dragged.yaw, pitch = base + dragged.pitch
       // Bumps grow toward the eyewall and stop at its inner edge.
@@ -314,11 +299,9 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
         rain: felt.rain * 0.75 * (0.8 + 0.3 * blowing),
         sea: felt.low * 0.8 * (1 - 0.8 * eye),
         eye: eye * 0.72,
-      }, 0.72 * eye, toWall)
+      }, 0.72 * eye, toWall, Math.min(1, felt.wind / megi.wind))
     } else if (mode === 'wind') {
-      const amount = windAt(values.probe.radius) / megi.wind
-      const heart = 1 - smooth(3, 13, values.probe.radius)
-      player?.update({ high: 0.14, band: amount * 0.57, wall: amount ** 2 * howl * 0.82, rain: amount ** 2 * 0.56, sea: 0.15 + 0.25 * amount, eye: heart * 0.78 }, heart * 0.7, -Math.cos(values.probe.angle))
+      player?.probe(values.probe.radius, values.probe.angle)
     } else if (mode === 'cut') {
       // Listen from the moving parcel. Spray gives way to rain in the wall,
       // then the distant gale falls behind as the air reaches the top.
@@ -360,7 +343,17 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
       moving.volume = volume
       made.storm?.forget()
     }
-    if (volume) callStorm()
+    if (volume) {
+      const storm = made.storm ??= new StormRenderer(gl, light)
+      // Only the storm's centre is visible on the gauge. Distant cloud
+      // and the continents must never hold up the first reading.
+      storm.requestMaps(mode !== 'wind' || size.width / size.height > 4)
+      if (moving.reference !== storm.revision) {
+        moving.reference = storm.revision
+        moving.still = 0
+        if (storm.observed && !moving.observed && !calm) stage.jump()
+      }
+    }
     // A slow texture link must never strand a visitor at the eyewall.
     if (fallback) {
       state.air = mode === 'cut' ? 0.19 : 0.66
@@ -418,6 +411,10 @@ function Storm({ mode, live, view, sound, onTick, onSlow }: { mode: ModeId; live
     gl.render(scene, camera)
     gl.autoClear = before
     if (drewStorm) made.storm?.presented()
+    if (volume && !stage.changing && made.storm?.mapped && !moving.observed) {
+      moving.observed = true
+      onAtlas(true)
+    }
   }, 1)
 
   return <>{mode === 'wind' && <WindTrails still={calm} few={light} />}<Airflow shown={mode === 'cut'} live={live} /><Rain shower={shower} few={light} /></>

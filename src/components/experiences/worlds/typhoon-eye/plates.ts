@@ -18,12 +18,12 @@ precision highp float;
 in vec2 uv; in float far;
 uniform mat4 uView; uniform vec3 uAt, uCam; uniform vec4 uWindow;
 uniform float uSection, uPhase, uClock;
-out vec3 vPlace; out float vFar;
+out vec3 vPlace, vShell; out float vFar;
 void main(){
   float a = mix(uWindow.x,uWindow.y,uv.x), e = mix(uWindow.z,uWindow.w,uv.y);
   vec3 d = vec3(cos(e)*sin(a),sin(e),-cos(e)*cos(a));
   vPlace = uAt+d*far;
-  vFar = far;
+  vFar = far; vShell = vPlace;
   float h = vPlace.y+dot(vPlace.xz,vPlace.xz)/12742.;
   float r = max(.1,length(vPlace.xz));
   // Billows rise with the air, while the sea and the section plane keep
@@ -44,6 +44,10 @@ void main(){
     float invRange = (b+sqrt(b*b+gap))/gap;
     float c = cos(uPhase), s = sin(uPhase);
     mat2 spin = mat2(c,-s,s,c);
+    // Anchor the small-scale material in world kilometres, before camera
+    // translation or parallax. Range discontinuities cannot stretch it.
+    vShell = uAt+d/invRange;
+    vShell.xz = spin*vShell.xz;
     vec3 offset = uAt;
     offset.xz = spin*offset.xz;
     offset -= uCam;
@@ -68,9 +72,9 @@ void main(){
  * Low layers spiral in, the eyewall rises, upper air spills away. */
 const fragment = /* glsl */ `
 precision highp float;
-in vec3 vPlace; in float vFar;
+in vec3 vPlace, vShell; in float vFar;
 uniform sampler2D uPicture, uBefore;
-uniform vec3 uAt, uTurn; uniform vec4 uWindow;
+uniform vec3 uAt, uTurn; uniform vec4 uWindow, uBands;
 uniform float uFresh, uSection, uClock;
 out vec4 color;
 
@@ -95,6 +99,20 @@ float noiseAt(vec2 p){
   vec2 i = floor(p), s = fract(p); s *= s*(3.-2.*s);
   return mix(mix(randomAt(i),randomAt(i+vec2(1.,0.)),s.x),
     mix(randomAt(i+vec2(0.,1.)),randomAt(i+1.),s.x),s.y);
+}
+// Trace four strata independently. Mixing neighbouring fields instead of
+// interpolating their angles bounds shear, even after many complete turns.
+// Sample the cylinder in Cartesian coordinates to avoid a longitude seam.
+float billow(vec2 ring, int layer){
+  float a = uBands[layer], c = cos(a), s = sin(a);
+  vec2 q = mat2(c,s,-s,c)*ring + vec2(17.,7.)*float(layer);
+  return .66*noiseAt(q)+.34*noiseAt(q*2.41)-.5;
+}
+float eyeDetail(vec3 p){
+  float k = clamp((p.y-1.)/5.,0.,3.);
+  int i = min(2,int(k));
+  vec2 ring = p.xz/max(.1,length(p.xz))*(34.+2.25*p.y);
+  return mix(billow(ring,i),billow(ring,i+1),smoothstep(0.,1.,k-float(i)));
 }
 vec3 water(vec3 lit, float r, float speed){
   float a = .029*uClock, c = cos(a), s = sin(a);
@@ -125,8 +143,8 @@ void main(){
   float drift = sin(dot(vPlace,vec3(1.94,.82,-.25))-.65*uClock);
   float inward = high*.19 - low*.088*strength;
   float ascent = (1.-high)*(1.-low)*(.026+.122*rising);
-  // For an intact eye the bulk spin has already been applied to the geometry.
-  float speed = (uSection>.5 ? .40-.20*high : .025+.070*low)*strength;
+  // The intact eye has a broad rotating shell. Add only local shear.
+  float speed = (uSection>.5 ? .40-.20*high : .052-.09*smoothstep(.5,16.5,height)+.024*low)*strength;
   vec2 flow = radial*inward + along*speed;
   if(uSection>.5){
     // Out of the section face the air would leave the image; turn its
@@ -138,10 +156,16 @@ void main(){
   }
   vec3 transport = vec3(flow.x,ascent,flow.y)*cloud*(.95+.13*drift);
   vec3 cell = vec3(drift,breeze,drift*breeze)*cloud*mix(.015,.05,uSection);
+  float detail = 0.;
+  if(uSection<.5 && cloud>0.){
+    detail = eyeDetail(vShell)*cloud;
+    cell.y += .048*detail;
+  }
   // Each generation is transparent while its material coordinates renew.
   vec3 a = incident(vPlace-transport*uTurn.x+cell);
   vec3 b = incident(vPlace-transport*uTurn.y+cell);
   vec3 c = mix(a,b,uTurn.z);
+  c += .40*detail*smoothstep(.12,.32,c.g)*min(c,1.-c);
   if(uSection>.5){
     float ocean = (1.-smoothstep(.12,.80,abs(height)))*(1.-smoothstep(.24,.46,c.g));
     if(ocean>0.) c = mix(c,water(c,r,strength),ocean*.88);
@@ -179,7 +203,7 @@ export class Plates {
         glslVersion: GLSL3, vertexShader: vertex, fragmentShader: fragment, side: DoubleSide,
         uniforms: {
           uView: u(new Matrix4()), uAt: u(new Vector3(...at)), uCam: u(new Vector3()), uWindow: u(new Vector4(left * rad, right * rad, top * rad, bottom * rad)), uSection: u(id === 'cut' ? 1 : 0),
-          uPicture: u(null), uBefore: u(null), uFresh: u(1), uPhase: u(0), uClock: u(0), uTurn: u(new Vector3()),
+          uPicture: u(null), uBefore: u(null), uFresh: u(1), uPhase: u(0), uClock: u(0), uTurn: u(new Vector3()), uBands: u(new Vector4()),
         },
       })
       const mesh = new Mesh(new BufferGeometry(), material)
@@ -271,9 +295,10 @@ export class Plates {
       u.uFresh.value = Math.min(1, u.uFresh.value + delta / 0.7)
       if (u.uFresh.value === 1) { (u.uBefore.value as Texture | null)?.dispose(); u.uBefore.value = null }
     }
-    const { young, old, share, turn } = lightingPhase(clock)
+    const { young, old, share, turn, bands } = lightingPhase(clock)
     u.uTurn.value.set(young, old, share)
     u.uPhase.value = turn
+    u.uBands.value.fromArray(bands)
     u.uClock.value = clock
     for (const [key, other] of this.store) other.mesh.visible = key === id
     this.gl.setRenderTarget(target)

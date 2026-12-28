@@ -1,3 +1,7 @@
+import type { ExperienceTextTranslator } from '~/i18n/experience'
+import { responses } from './model'
+import { timeLabel, type Replay } from './replay'
+
 export const steps = [
   {
     id: 'street', chapter: 'street',
@@ -134,20 +138,20 @@ export const steps = [
   {
     id: 'storm', chapter: 'storm',
     title: '雨水口被落叶挡住了',
-    description: '调一调雨量，再清走落叶。路面积水和泵站用电，哪一个先变？',
+    description: '清走落叶，看入口流量和路面水深，哪个先变？',
     kicker: '暴雨实验 · 时间 ×30',
-    action: '调度清障',
-    after: '雨水口通了。水可以更快流进地下，集水池达到启泵水位才会抽水。',
+    action: '清走落叶',
+    after: '入口通了，水还得有地方去。下一步，追到河边。',
     undo: '让落叶堆回去',
     note: '按 4,320 平方米汇水区演算。道路先蓄水，再向周围漫流。交通减速和入口挡板是这个街区的演示规则，不能作通行依据。',
   },
   {
     id: 'tide', chapter: 'storm',
     title: '入口通了，还积水？',
-    description: '换一场雨。入口已经通了，涨潮却让外排变慢。试试退潮。',
+    description: '同一场雨，高潮压住了排口。只改潮位，再看路面。',
     kicker: '强降雨 · 时间 ×30',
     action: '对比低潮',
-    after: '落差恢复了。只有排出去的水多过新流进来的水，积水才会减少。',
+    after: '外排先加快。路面要退水，流入雨水口的水还得超过新增径流。',
     undo: '对比高潮',
     note: '集水池最多存 16 立方米。存到 8 立方米启泵，降到 3.2 立方米停泵。调低潮位只改变排水能力，不会把积水直接抹去。',
   },
@@ -168,3 +172,39 @@ export type Chapter = (typeof steps)[number]['chapter']
 export type Stop = { id: StepId; chapter: Chapter; title: string; description: string; kicker: string; note: string; action?: string; after?: string; undo?: string }
 export const ids = steps.map(s => s.id)
 export const story = Object.fromEntries(steps.map(s => [s.id, s])) as Record<StepId, Stop>
+
+/** Use measured differences in the paused caption. Before the event, the
+ * two traces legitimately coincide. Pump timing is the first 1 s reading. */
+export function pausedFinding(replay: Replay, tide: boolean, tx: ExperienceTextTranslator) {
+  const { second, baseline, changed } = replay
+  const mark = tide ? replay.lowAt : replay.clearAt
+  if (!changed || mark === undefined) return
+  if (second < mark) {
+    return tx(tide ? 'B 组在 {time} 退潮，此前两组相同。' : 'B 组在 {time} 清障，此前两组相同。')
+      .replace('{time}', timeLabel(mark))
+  }
+  const a = baseline[second], b = changed[second]
+  const extra = tide ? b.outletRate - a.outletRate : b.inletRate - a.inletRate
+  if (second === mark && extra > 0) {
+    return tx(tide ? '水深没变，B 组每秒多排 {flow} 升水。' : '水深没变，B 组入口每秒多收 {flow} 升水。')
+      .replace('{flow}', String(Math.round(extra * 1000)))
+  }
+  const shallower = responses(a).depthMm - responses(b).depthMm
+  if (shallower <= 0) {
+    if (responses(a).spill && responses(b).spill) return tx('两组都漫过了路缘，水深上限为 190 mm。')
+    return tx('水深暂时一样，看看集水池里差了多少水。')
+  }
+  if (tide) {
+    return tx(b.pumpRate > 0 ? '低潮组浅 {depth} mm，泵还在抽水。' : '低潮组浅 {depth} mm，此刻只靠重力排水。')
+      .replace('{depth}', String(shallower))
+  }
+  const first = changed.find(row => row.pumping)
+  if (first && second < first.time) {
+    return tx('B 组约在 {time} 蓄到 8 m³，泵才会启动。').replace('{time}', timeLabel(first.time))
+  }
+  if (first) {
+    return tx('B 组约在 {time} 启泵，此刻比 A 组浅 {depth} mm。')
+      .replace('{time}', timeLabel(first.time)).replace('{depth}', String(shallower))
+  }
+  return tx('清障组比堵塞组浅 {depth} mm。').replace('{depth}', String(shallower))
+}

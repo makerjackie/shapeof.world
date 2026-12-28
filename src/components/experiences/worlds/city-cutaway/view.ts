@@ -117,12 +117,22 @@ export function travelling(from:View, to:View, leg:Leg, t:number): View {
   const control=mid.map((v,i)=>v+(v-tangent[i])*.48) as View
   return blend(blend(from,control,f),blend(control,to,f),f)
 }
-export function aim(camera:PerspectiveCamera, shot:View, w:number, h:number) {
+export function aim(camera:PerspectiveCamera, shot:View, w:number, h:number, replay?:StepId, tide=1) {
   const [x,y,z,yaw,pitch,span,extent]=shot
   const aspect=w/h
   const portrait=aspect<.96
-  const side=portrait?0:mix(.055,.127,smooth(.96,1.59,aspect))
-  const low=portrait?.058:0
+  // On a phone the storm plot occupies the lower third in portrait and
+  // the right edge in landscape. Leave the grate and outlet tappable.
+  const side=portrait?0:replay && h<=700?-.026:mix(.055,.127,smooth(.96,1.59,aspect))
+  let low=portrait?(replay?-.078:.058):replay==='tide' && h<=510?(h<=345?-.13:-.11):0
+  if(portrait && replay && w<=520){
+    // At these narrow aspect ratios the framing is set by the view's
+    // horizontal extent. Projected offsets from centre scale with width.
+    // Keep a fingertip clear of the plot, following the active outlet.
+    const offset=replay==='tide'?mix(.217,-.043,tide):replay==='metro'?.122:.072
+    const reserve=h<=735?338:380
+    low=Math.min(low,.5-(reserve+offset*w)/h)
+  }
   const dy=Math.max(span,extent/aspect)
   const r=dy/(2*Math.tan(Math.PI*camera.fov/360))
   camera.setViewOffset(w,h,-w*side,-h*low,w,h)

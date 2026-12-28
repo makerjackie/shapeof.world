@@ -15,6 +15,7 @@ import { isEdge } from './boundary/lens'
 import { terminalPoints } from './terminals/lens'
 import { envelopePoints } from './envelope/lens'
 import { select } from './selection'
+import { gardenRetention } from './garden-replay'
 
 type Screen=[number,number]
 const NS='http://www.w3.org/2000/svg'
@@ -112,9 +113,18 @@ export function createIndicators(root:HTMLElement,j:Journey,rig:Rig,en:boolean){
     if(!portrait&&height<=510){
       const half=size(label)/2,min=width*(width<740?.46:.42)+half
       const right=width-half-6
-      if(hx<min&&dx<0)hx=x-dx
+      if(hx<min&&dx<0&&!j.trial)hx=x-dx
       hx=bound(hx,min,right)
       hy=bound(hy,64,height*(rig.room.y+rig.room.height/2)-(rig.room.height<.6?24:9))
+    }
+    if(j.trial){
+      const half=size(label)/2
+      const min=portrait?half+6:Math.max(width*.35,width*(rig.room.x-rig.room.width/2))+half
+      hx=bound(hx,min,width-half-6)
+      const corner=rig.room.tools
+      let end=height*(rig.room.y+rig.room.height/2)-14
+      if(corner&&hx+half>corner.left-3)end=Math.min(end,corner.top-16)
+      hy=bound(hy,height*(rig.room.y-rig.room.height/2)+14,end)
     }
     tag(p,label,hx,hy,color,key)
   }
@@ -215,7 +225,22 @@ export function createIndicators(root:HTMLElement,j:Journey,rig:Rig,en:boolean){
     const k=v.focus, y=v.y
     const lift=(p:P):P=>[p[0],p[1]+y,p[2]]
     const dx=small?63:113
-    if(v.place==='sample')layerLabels(v)
+    if(j.trial){
+      const soil=j.trial.soil
+      if(k==='storm'){
+        by([-39,.12,44],t('车库入口','Ramp'),-dx*.88,15,blue,'ramp')
+        by([15,0,20],t('园地留雨 ','Garden holds ')+gardenRetention(soil)+'%',dx,-35,accent,'garden')
+      }else if(k==='ramp'){
+        const crest=portrait&&width<350?t('越坎 ','Spill '):t('漫过坡顶 ','Over crest ')
+        by([-40.75,.08,44.4],crest+(v.crestLps??0).toFixed(1)+' L/s',-dx,29,blue)
+        by([-40.75,-2.83,23.2],t('去集水坑','See sump'),dx,-26,accent,'sump')
+      }else if(k==='sumpWide'){
+        // Keep the two leaders on opposite sides on narrow screens.
+        const direction=portrait||width<950?-1:1
+        by([-35,-5.82,9.6],t('泵排 ','Pump ')+(v.pumpLps??0).toFixed(0)+' L/s',direction*dx,-34,blue)
+        by([-39,-5.2,6.83],t('坡底 ','Ramp foot ')+(v.flood*1000).toFixed(1)+' mm',-direction*dx*.8,25,accent,'ramp')
+      }
+    }else if(v.place==='sample')layerLabels(v)
     else if(isMember(k))member(k,y,dx)
     else if(k==='envelope')wallSection(v)
     else if(k==='measure')measure(v)

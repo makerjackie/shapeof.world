@@ -4,7 +4,8 @@ import { appliances, BATTERY_SECONDS, bound, circuits, GENERATOR_DELAY, phones, 
 import { order, samples, type StepId } from './tour'
 import { names, type Track } from './routes'
 import type { P,Place } from './plan'
-import { readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { spots } from './garden-replay'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 
 const locations:Place[]=['flat','tower','core','garage','drive','site','footing','sample']
 const knobs=['grid','emergencySet','zone','plug','sockets','fiber','ont','radio','local'] as const
@@ -40,6 +41,7 @@ const vec=(key:string|undefined,ranges:number[],fallback:number[])=>{
 }
 const id=(s:string|undefined)=>s&&/^[a-zA-Z][a-zA-Z0-9-]{0,26}$/.test(s)&&!(s in Object.prototype)&&s!=='prototype'?s:''
 export function save(j:Journey):ShareState{
+  if(j.trial)return {step:'storm',t:j.d.rain.duration,soil:j.trial.soil,spot:j.trial.spot,hold:+j.paused}
   const {o,d,pose}=j
   const settings=flags([...knobs.map(k=>o[k]),...appliances.map(k=>o.on[k]),...taps.map(k=>o.open[k]),o.valveClosed,o.alarmSignal,o.heatedHead])
   const mode=flags([j.shown,j.playing,j.paused,j.glass,j.detached,j.traceOnly,j.xrayOverride!==undefined,j.xrayOverride,!!j.saved,j.waitingForPump])
@@ -76,6 +78,16 @@ export function save(j:Journey):ShareState{
 export function restore(source:Record<string,string>,step=readOption<StepId>(source,'step',order,'home')){
   const j=new Journey()
   if(!source.step)return j
+  // Legacy snapshots carry the full free experiment, including stored water.
+  if(step==='storm' && source.t!==undefined && source.state===undefined){
+    j.setTrial({
+      t:readNumber(source,'t',0,{min:0,max:STORM_SECONDS}),
+      soil:readBoolean(source,'soil',false)?1:0,
+      spot:readOption(source,'spot',spots,'ramp'),
+      hold:readBoolean(source,'hold',true),
+    })
+    return j
+  }
   j.enter(step)
   const {o,d}=j
   const numeric=(k:string,min:number,max:number,def:number)=>readNumber(source,k,def,{min,max})

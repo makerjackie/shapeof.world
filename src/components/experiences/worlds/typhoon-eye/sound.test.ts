@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { StormSound } from './sound'
+import { probeSound, StormSound } from './sound'
 
 function audioFixture() {
   const start = vi.fn(), stop = vi.fn(), close = vi.fn(async () => undefined)
@@ -9,6 +9,8 @@ function audioFixture() {
   const document = { hidden: false }
   class FakeContext {
     currentTime = 2
+    sampleRate = 8000
+    createBuffer(_channels: number, size: number) { return { getChannelData: () => new Float32Array(size) } }
     state = 'running'
     close = close
     createGain() { return { ...node(), gain: control() } }
@@ -52,6 +54,63 @@ describe('storm sound', () => {
     expect(sound.report.on).toBe(true)
     sound.dispose()
     expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('gives the strongest steady howl at the same point as the meter', () => {
+    for (let r = 0; r < 60; r += 0.5) {
+      const a = probeSound(r), b = probeSound(r + 0.5)
+      expect(a.levels.wall < b.levels.wall).toBe(r < 14)
+      expect(a.levels.rain < b.levels.rain).toBe(r < 14)
+    }
+    expect(probeSound(0).levels.wall).toBe(0)
+    expect(probeSound(14).levels.wall).toBeCloseTo(0.9)
+    expect(probeSound(14).muffle).toBe(0)
+    expect(probeSound(0).muffle).toBeGreaterThan(0.5)
+  })
+
+  it('uses just one local wind loop while the clips load, even through a rapid mute', async () => {
+    const { start, stop } = audioFixture()
+    const sound = new StormSound()
+    sound.probe(14, 0)
+    expect(start).not.toHaveBeenCalled()
+    sound.start(); sound.prepare(false)
+    sound.probe(10, 0); sound.probe(14, 0)
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(sound.report.preview).toBe(true)
+    sound.setOn(false)
+    expect(stop).toHaveBeenCalledTimes(1)
+    sound.start(); sound.probe(14, 0)
+    expect(start.mock.calls[1][0]).toBeGreaterThanOrEqual(stop.mock.calls[0][0])
+    await vi.waitFor(() => expect(sound.report.loaded).toHaveLength(6))
+    sound.probe(14, 0); sound.probe(0, 0)
+    expect(stop).toHaveBeenCalledTimes(2)
+    expect(sound.report.preview).toBe(false)
+    expect(sound.report.playing).toContain('wall')
+    sound.dispose()
+  })
+
+  it('defers thunder until flight and cancels old loops on a rapid mute or a visibility change', async () => {
+    const { fetch, start, stop, close } = audioFixture()
+    const sound = new StormSound()
+    sound.start(); sound.prepare(false)
+    await vi.waitFor(() => expect(sound.report.loaded).toHaveLength(6))
+    const mix = probeSound(14)
+    const update = () => sound.update(mix.levels, mix.muffle, 0)
+    update(); update()
+    expect(sound.report.playing).toHaveLength(5)
+    expect(start).toHaveBeenCalledTimes(5)
+    sound.setOn(false); sound.setOn(false); update()
+    expect(stop).toHaveBeenCalledTimes(5)
+    expect(sound.report.playing).toEqual([])
+    sound.start(); update(); update()
+    expect(start).toHaveBeenCalledTimes(10)
+    expect(start.mock.calls[5][0]).toBeGreaterThanOrEqual(stop.mock.calls[0][0])
+    expect(fetch).toHaveBeenCalledTimes(6)
+    sound.prepare()
+    await vi.waitFor(() => expect(sound.report.loaded).toHaveLength(11))
+    sound.dispose(); sound.start(); update()
+    expect(close).toHaveBeenCalledOnce()
+    expect(sound.report).toMatchObject({ on: false, state: 'none', playing: [], strikes: 0 })
   })
 
   it('keeps the remaining layers and retries a failed clip after a delay', async () => {

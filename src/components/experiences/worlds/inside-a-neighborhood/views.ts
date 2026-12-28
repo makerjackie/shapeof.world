@@ -159,6 +159,7 @@ export function mainLens(j:Journey,v:Frame):Lens {
   if(k==='roofVent')return fixture(j.layout.p.roofVent,[.515,.42,1],2.84,2.45,47,6)
   if(k==='louvre')return fixture([-22.55,1.27,-11.1],[.453,.27,1],3.83,3.73,51,7.55)
   if(k==='blower')return fixture([-29,-2.482,-7.99],[.48,-.4,1],2.624,1.89,60,3.73)
+  if(k==='ramp'&&j.trial)return lens([-40.75,-1.55,32],[.78,1.06,1],28,22,40)
   if(k==='ramp')return lens([-40,-1.4,34],[.76,.56,1],27,21,43)
   if(k==='ceiling'){
     const u=smooth(t,.24,1)

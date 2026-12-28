@@ -75,8 +75,15 @@ export interface Frame {
   camera:P; target:P; distance:number; span?:number; mobile:boolean; paused:boolean
   grid:boolean; emergency:boolean; backup:boolean; battery:number; pump:boolean; fan:boolean; powered:Record<Appliance,boolean>
   evs:number; rain:number; wet:number; street:number; sump:number; pumping:boolean; drainPower:boolean; flood:number; pressure:number
+  crestLps?:number; rampLps?:number; pumpLps?:number
   flows:Record<Tap,number>; flushL:number; bathL:number; drainLps:number; clog:number; seal:number
   phone?:string; phoneAt?:P; router:Router; network:boolean; wifi:number; bell:boolean; entryReply:boolean; video:boolean; tvVideo:boolean; ontPowered:boolean;gateSignal:number
   load:number; furniture:number; force:number; person:number; progress:number
+}
+// The vehicle, stalls and utility rooms can be built independently of the
+// surface. Keep the lazy loader in lockstep with the underground cutaway.
+export function garageVisible(v:Frame) {
+  return v.focus==='lane'||v.place==='garage'||v.place==='drive'||v.camera[1]<-1.5||
+    !!(v.mask&CH.below)||v.cut>0||v.rise>0
 }
 export type Assembly = {root:Group; update:(v:Frame)=>void; dispose?:()=>void}

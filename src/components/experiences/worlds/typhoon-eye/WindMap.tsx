@@ -89,7 +89,7 @@ export function WindProbe({ probe, unit, onMove }: { probe: Probe; unit: string;
   const r = probe.radius * scale
   const x = centreX + r * Math.cos(probe.angle), y = centreY + r * Math.sin(probe.angle)
   return (
-    <div className="typhoon-probe" ref={surface} aria-hidden="true"
+    <div className="typhoon-probe" data-peak={probe.radius === megi.windRadius || undefined} ref={surface} aria-hidden="true"
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0) return
         event.currentTarget.setPointerCapture(event.pointerId)

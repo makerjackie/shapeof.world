@@ -276,7 +276,9 @@ function streetAudio(c: AudioContext) {
       if (scene === 'furnace') hit(438,121,.39,1.31,-.1,.7,0,.166)
     }
 
-    const liveFlow=fraction((frame.waterFlow??1)*4.5)
+    // Keep the blocked grate, running pump and open outfall audible at
+    // distinct levels, including the upper half of the discharge range.
+    const liveFlow=Math.sqrt(fraction(frame.waterFlow??1))
     const hydro = drain ? .171 : tap ? .012+.11*tap : storm ? (scene==='tide'?.17:.092)*liveFlow : scene === 'slice' ? .066 : .009
     water(Math.max(0,hydro + .054*pumping + .013*(storm?liveFlow:1)*Math.sin(now*1.855)), tap ? 1523 : drain ? 516 : 261, -.16)
     if (now > nextGlug && (drain || tap > .2 || (storm && liveFlow>.11))) {
@@ -329,13 +331,14 @@ export class CitySound {
 
   private sync = () => {
     if (this.framePaused || document.hidden || isWorldPaused() || getSiteBgmController().isMuted() || isWorldAudioMuted()) {
-      if (this.bus?.c.state === 'running') void this.bus.c.suspend().catch(() => {})
+      if (this.bus) void this.bus.c.suspend().catch(() => {})
       return
     }
     if (!this.touched || typeof AudioContext === 'undefined') return
     try {
       const { c } = this.bus ??= streetAudio(new AudioContext({latencyHint:'interactive'}))
-      if (c.state !== 'running') void c.resume().catch(() => {})
+      // Explicitly set intent even when a previous suspend has not settled.
+      void c.resume().catch(() => {})
     } catch {
       // Web Audio is optional on browsers with restricted playback.
     }
@@ -377,10 +380,11 @@ export class CitySound {
       this.framePaused=!!frame.paused
       this.sync()
     }
-    if (this.framePaused) return
+    if (this.framePaused || getSiteBgmController().isMuted()) return
     if (this.bus?.c.state === 'running' && !document.hidden && !isWorldPaused() && !isWorldAudioMuted()) this.bus.update(frame)
   }
   cue(kind: Cue) {
+    if (this.framePaused || getSiteBgmController().isMuted()) return
     if (this.bus?.c.state === 'running' && !document.hidden && !isWorldPaused() && !isWorldAudioMuted()) this.bus.cue(kind)
   }
 }

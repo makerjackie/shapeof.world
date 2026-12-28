@@ -9,7 +9,7 @@ import type { Journey } from './journey'
 import { hitPart } from './batches'
 import { clearKit } from './kit'
 import { createFlat } from './flat'
-import { applianceShot, emergencyUnit, type Assembly, type Frame, type P } from './plan'
+import { applianceShot, emergencyUnit, garageVisible, type Assembly, type Frame, type P } from './plan'
 import { Rig,measureRoom } from './rig'
 import { isMember } from './supports'
 import { probeHeight } from './model'
@@ -39,7 +39,7 @@ function clipAt(v:Frame,j:Journey,plane:T.Plane) {
   plane.normal.set(0,0,0).setComponent(axis,-sign)
   plane.constant=sign*centre+radius*(1-2*Math.min(.997,v.cut))
 }
-type Unit=Detail|'flat'|'campus'|'tower'|'sample'|'weather'|'walk'
+type Unit=Detail|'flat'|'campus'|'carPark'|'tower'|'sample'|'weather'|'walk'
 function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>void,rebuild:()=>void,firstFrame:()=>void){
   const root=canvas.closest<HTMLElement>('.wk')!
   const coarse=matchMedia('(pointer: coarse)').matches
@@ -51,10 +51,12 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
   const light=studio(renderer,scene,low)
   const compositorPass=compositor(renderer,low)
   let effects=!!compositorPass
-  const flat=createFlat()
-  const parts:Partial<Record<Unit,Assembly>>={flat}
+  // Storm deep links open at street or B1 level. Do not build the living
+  // room or compile its materials until the visitor actually goes upstairs.
+  const flat=j.step==='storm'?undefined:createFlat()
+  const parts:Partial<Record<Unit,Assembly>>=flat?{flat}:{}
   const loading=new Set<Unit>()
-  const glass={flat:new XRay(),campus:new XRay(),tower:new XRay()}
+  const glass={flat:new XRay(),campus:new XRay(),carPark:new XRay(),tower:new XRay()}
   const active=new Set<Unit>()
   const pending=()=>{for(const name of active)if(loading.has(name))return true;return false}
   let warmed=false,waitingAt=-1,showingWait=false
@@ -94,7 +96,8 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
   rig.orbit.addEventListener('change',wake)
   const paths=createFlows(j,renderer)
   const indicators=createIndicators(root,j,rig,en)
-  scene.add(flat.root,paths.root)
+  if(flat)scene.add(flat.root)
+  scene.add(paths.root)
   // Direct-to-screen GPUs compile different programs from the HDR path.
   // Submit link jobs in advance, leaving the driver several frames before
   // the first draw needs their uniforms. Do not wait on a timer that can
@@ -103,7 +106,7 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
   let primers=0,nextPrime=0
   // A discarded development mount can be released before the first frame.
   // Never start an asynchronous link on that short-lived renderer.
-  if(parallel)queueMicrotask(()=>{if(!disposed&&!released)light.prime(flat.root,rig.camera,true)})
+  if(parallel&&flat)queueMicrotask(()=>{if(!disposed&&!released)light.prime(flat.root,rig.camera,true)})
   function primeCampus(stamp:number,v:Frame){
     const shell=parts.campus
     if(!parallel||primers>=2||!shell||stamp<nextPrime||v.cut||v.ghost||active.has('campus'))return
@@ -125,7 +128,9 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
   function load(unit:Unit) {
     if(parts[unit]||loading.has(unit))return
     loading.add(unit)
-    const work=unit==='weather'?import('./weather').then(m=>m.createWeather()):
+    const work=unit==='flat'?Promise.resolve().then(createFlat):
+      unit==='carPark'?import('./campus').then(m=>m.createCarPark()):
+      unit==='weather'?import('./weather').then(m=>m.createWeather()):
       unit==='walk'?import('./promenade').then(m=>m.createPromenade()):
       unit==='safety'?import('./safety').then(m=>m.createSafety(j)):
       unit==='terminals'?import('./terminals').then(m=>m.createTerminals(j)):
@@ -183,7 +188,7 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
     if(j.paused&&idle>.35&&rig.elapsed>1)return
     lastInput=j.inputRevision
     idle+=dt
-    if(projectionDirty||stamp-report>220){
+    if(projectionDirty||rig.rev!==j.revision||stamp-report>220){
       rig.room=measureRoom(root)
       projectionDirty=false;report=stamp
     }
@@ -199,7 +204,10 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
       if(v.place==='flat'||(v.person>0&&(v.focus==='hall'||v.focus==='door')))active.add('flat')
       if(v.person>0)active.add('walk')
       if(v.place!=='flat'&&v.place!=='sample')active.add('tower')
-      if(v.place==='garage'||v.place==='site'||v.place==='drive')active.add('campus')
+      if(v.place==='garage'||v.place==='site'||v.place==='drive'){
+        active.add('campus')
+        if(garageVisible(v))active.add('carPark')
+      }
       if(v.rain>0&&(active.has('campus')||v.place==='tower'))active.add('weather')
     }
     for(const unit of active)load(unit)
@@ -215,7 +223,7 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
       warmed=true
       // Load only the shared architecture here. Individual devices are
       // still built on demand, after the visitor selects a close-up.
-      load('campus');load('tower')
+      load('campus');load('carPark');load('tower')
     }
     const key=[v.place,v.focus,v.y,j.revision,j.panel].join('|')
     if(key!==previous){previous=key;needsShadow=true;projectionDirty=true;fine.rest()}
@@ -329,7 +337,7 @@ function mount(canvas:HTMLCanvasElement,j:Journey,en:boolean,fail:(e:unknown)=>v
         render(frame,camera)
         return canvas.toDataURL('image/png')
       }finally{
-        // The share sheet pauses the animation, including its next redraw.
+        // Restore the screen composition immediately, even on a paused replay.
         render(frame)
       }
     },

@@ -130,14 +130,14 @@ function grate(parent:T.Group) {
   })
   const leaves = fallen(top)
   const floodMaterial = new T.ShaderMaterial({
-    uniforms: { time:{value:0}, reach:{value:0}, level:{value:0}, intake:{value:0}, wheel:{value:0}, speed:{value:1} },
+    uniforms: { time:{value:0}, reach:{value:0}, level:{value:0}, intake:{value:0}, phase:{value:0}, wheel:{value:0}, speed:{value:1} },
     vertexShader: `
       varying vec2 v;
       void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }
     `,
     fragmentShader: `
       varying vec2 v;
-      uniform float time, reach, level, intake, wheel, speed;
+      uniform float time, reach, level, intake, phase, wheel, speed;
       // Spreading disturbance behind each tyre, clipped by the pool itself.
       float displacement(float x,float z,float shatter){
         float behind=max(0.,-x);
@@ -160,7 +160,7 @@ function grate(parent:T.Group) {
         vec2 toSlot=max(vec2(0.),abs(drain)-vec2(.536,.27));
         float r = length(toSlot);
         float pull = (1.-smoothstep(.04,1.34,r))*intake;
-        float current = pull*sin((r+.035*gust)*41.+time*10.8);
+        float current = pull*sin((r+.035*gust)*41.+phase*10.8);
         vec2 contact=vec2(metres.x-1.-wheel,abs(metres.y-1.23)-.805);
         float wake=0.;
         if(abs(contact.x)<5.6) {
@@ -183,13 +183,14 @@ function grate(parent:T.Group) {
   pool.rotation.x = -PI/2
   pool.position.set(-1,0,6.03)
   parent.add(pool)
-  return (t:number,water:number,blocked:number,car:number,slow:number) => {
+  return (t:number,water:number,blocked:number,car:number,slow:number,flow:number,phase:number) => {
     leaves.visible = blocked>.02
     leaves.position.set(-.32*(1-blocked), Math.max(.041,water+.002)+.59*(1-blocked), -.16*(1-blocked))
     leaves.scale.setScalar(Math.max(.001,blocked))
     pool.visible=water>.018
     pool.position.y=water+.001
-    floodMaterial.uniforms.intake.value=(1-.948*blocked)*smooth(.011,.058,water)
+    floodMaterial.uniforms.intake.value=flow*smooth(.011,.058,water)
+    floodMaterial.uniforms.phase.value=phase
     floodMaterial.uniforms.wheel.value=car
     floodMaterial.uniforms.speed.value=1-.72*slow
     floodMaterial.uniforms.time.value=t
@@ -290,7 +291,7 @@ export function buildStreet(surface:T.Group, distant:T.Group, map:T.Texture, mob
   const inlet = grate(surface)
   return {
     road, base, rain: wet.rain, lamp:lamp.light,
-    update(t:number, distance:number, cut:number, rain:number, water:number, blocked:number, lit:number, tap:number, slow:number, dpr:number, x:number, z:number) {
+    update(t:number, distance:number, cut:number, rain:number, water:number, blocked:number, lit:number, tap:number, slow:number, dpr:number, x:number, z:number, flow:number, phase:number) {
       const carX=crossingX(distance)
       surface.position.y=LIFT*cut
       architecture.update(t,cut)
@@ -298,7 +299,7 @@ export function buildStreet(surface:T.Group, distant:T.Group, map:T.Texture, mob
       car.update(distance,t,slow,rain)
       spray(carX,water,dpr,slow)
       basin(t,tap)
-      inlet(t,water,blocked,carX,slow)
+      inlet(t,water,blocked,carX,slow,flow,phase)
       wet.update(t,rain,x,z)
       road.update(t,carX,water,rain,lit)
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coreRate, driftAt, innerRadius, outerRadius, outerRate, renewalAngle, shearAt, vortexPhase } from './vortex'
-import { between, cloudVeil, cutView, eyeOpening, eyeStart, eyeStops, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeReach, pressureFor, risingAir, senses, settledWind, lightingPhase, wallTurn, waveHeight, windAt, windMap } from './model'
+import { between, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, flight, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeRadius, probeReach, probeStops, probeTask, pressureFor, risingAir, senses, settledWind, lightingPhase, eyeLayerRates, wallTurn, waveHeight, windAt, windMap } from './model'
 
 const after = (wind: number, sea: number, hours: number) => nextWind(wind, sea, hours)
 
@@ -29,7 +29,7 @@ describe('the storm', () => {
 
 describe('cloud motion', () => {
   const turn = Math.PI * 2
-  const speed = (r: number) => outerRate * driftAt(r) + (coreRate - outerRate) * shearAt(r)
+  const speed = (r: number, h = 0) => outerRate * driftAt(r, h) + (coreRate - outerRate) * shearAt(r, h)
 
   it('moves in one direction with no fixed annulus or sudden jump to the distant cloud map', () => {
     expect(speed(0)).toBeCloseTo(coreRate)
@@ -42,13 +42,46 @@ describe('cloud motion', () => {
   })
 
   // Angles of both cloud generations for a point at r, as in traceAt().
-  const trace = (r: number, seconds: number) => {
+  const trace = (r: number, seconds: number, h = 0) => {
     const { drift, shear, blend, outerBlend } = vortexPhase(seconds)
     const far = r > outerRadius
-    const angle = drift * driftAt(r) + shear * shearAt(r)
-    const separation = far ? turn * driftAt(r) : renewalAngle * shearAt(r)
+    const angle = drift * driftAt(r, h) + shear * shearAt(r, h)
+    const separation = far ? turn * driftAt(r, h) : renewalAngle * shearAt(r, h)
     return { a: angle, b: angle - separation, weight: far ? outerBlend : blend }
   }
+
+  it.each([14, 50, 110, 360])('separates low, middle, high and ice cloud at r = %i km over a complete turn', r => {
+    const heights = [1, 8, 14, 16.4]
+    const speeds = heights.map(h => speed(r, h))
+    for (let i = 1; i < speeds.length; i++) expect(speeds[i]).toBeLessThan(speeds[i - 1])
+    // An east-facing sample should move north even as generations change.
+    // Match each surviving generation across a reset, never the one renewing.
+    const dt = 0.25
+    for (const h of heights) {
+      let min = Infinity, max = -Infinity, total = 0
+      for (let t = 0; t < 900; t += dt) {
+        const a = trace(r, t, h), b = trace(r, t + dt, h)
+        const delta = b.a - (b.weight < a.weight ? a.b : a.a)
+        const angle = Math.atan2(Math.sin(delta), Math.cos(delta))
+        min = Math.min(min, angle)
+        max = Math.max(max, angle)
+        total += angle
+      }
+      expect(min).toBeGreaterThan(0)
+      expect(max).toBeCloseTo(min, 8)
+      expect(total).toBeGreaterThan(turn)
+      expect(total).toBeCloseTo(speed(r, h) * 900, 7)
+    }
+  })
+
+  it('matches the two advection fields at every height and keeps the outer bands moving', () => {
+    for (const h of [0, 1, 8, 14, 16.4, 18]) {
+      expect(speed(outerRadius - 0.001, h)).toBeCloseTo(speed(outerRadius + 0.001, h), 10)
+      expect(speed(1100, h)).toBeGreaterThan(0)
+      expect(speed(innerRadius, h)).toBeGreaterThan(speed(90, h))
+      expect(speed(90, h)).toBeGreaterThan(speed(outerRadius, h))
+    }
+  })
 
   it('advects both generations at exactly the reprojection velocity as they blend', () => {
     for (const r of [14, 22, 35, 55, 115, 250, 500, 725, 950]) {
@@ -146,6 +179,28 @@ describe('wind probe', () => {
     }
     expect(locateProbe(2 * w, -h, w, h).radius).toBe(probeReach)
   })
+  it('credits a goal only when the probe actually reaches it, including a shared point', () => {
+    for (const { start, goal, id } of probeStops) {
+      expect(probeTask(start)).toMatchObject({ id, reached: false })
+      expect(probeTask(goal)).toMatchObject({ id, reached: true })
+    }
+    for (const r of [8, 10, 13.5, 14.5, 21.5]) expect(probeTask(r)).toMatchObject({ id: 'peak', reached: false })
+    expect(probeTask(60)).toMatchObject({ id: 'outer', reached: true })
+    expect(probeRadius(-100)).toBe(0)
+    expect(probeRadius(200)).toBe(60)
+    expect(probeRadius(13.51)).toBe(13.5)
+    expect(probeRadius(14.48)).toBe(14.5)
+  })
+
+  it('gives the map a small magnetic target without rounding the adjacent slider steps', () => {
+    const { centreX, centreY, scale } = windMap(844, 390)
+    for (const offset of [-1, 0, 1]) {
+      expect(locateProbe(centreX + megi.windRadius * scale + offset, centreY, 844, 390).radius).toBe(megi.windRadius)
+    }
+    expect(probeRadius(14.5)).toBe(14.5)
+    expect(probeRadius(13.5)).toBe(13.5)
+  })
+
   it('peaks at the eyewall and falls off on both sides', () => {
     for (let r = 0; r < probeReach; r += 0.5) {
       const diff = windAt(r + 0.5) - windAt(r)
@@ -162,6 +217,15 @@ describe('arrival in the eye', () => {
     expect(cloudVeil(eyeStart)).toBe(1)
     expect(cloudVeil(eyeStops[0][1])).toBeLessThan(0.25)
     for (const stage of flightStages) expect(cloudVeil(flightStops[stage])).toBe(0)
+  })
+
+  it('looks up only after entering the eye and preserves the original horizon view', () => {
+    for (const at of [0, 0.45, 0.778, eyeStart]) {
+      expect(eyePitch(at, flight(at).pitch, true)).toBe(flight(at).pitch)
+    }
+    expect(eyePitch(1, flight(1).pitch, false)).toBe(flight(1).pitch)
+    expect(eyePitch(1, flight(1).pitch, true)).toBe(35)
+    expect(eyePitch(0.86, 15, true)).toBeGreaterThan(22)
   })
 
   it('comes out of the wall below the rim and ends well inside, looking at the wall and the sky', () => {
@@ -197,6 +261,20 @@ describe('pictures along the way', () => {
       for (const [id] of stops) expect(Math.abs((a[id] ?? 0) - (b[id] ?? 0))).toBeLessThan(0.2)
     }
   })
+  it('wraps each eye-wall detail layer without flipping or halting at the seam', () => {
+    const tau = Math.PI * 2, dt = 0.015
+    for (const [i, rate] of eyeLayerRates.entries()) {
+      const spin = rate * wallTurn
+      expect(spin).toBeGreaterThan(0)
+      if (i > 0) expect(rate).toBeLessThan(eyeLayerRates[i - 1])
+      for (const turns of [1, 2, 12, 100]) {
+        const at = turns * tau / spin
+        const a = lightingPhase(at - dt).bands[i], b = lightingPhase(at + dt).bands[i]
+        expect(Math.atan2(Math.sin(b - a), Math.cos(b - a))).toBeCloseTo(2 * dt * spin, 9)
+      }
+    }
+  })
+
   it('turns continuously around the eye, including both material renewals', () => {
     const dt = 0.0001
     expect(wallTurn).toBeGreaterThan(0.01)
