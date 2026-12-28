@@ -14,7 +14,9 @@ export type Names = Map<BodyId, Label>
 type Mark = { id: BodyId; x: number; y: number; r: number; distance: number }
 const a = new Vector3()
 const overlap = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
-const dirs = [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const
+const dirs = [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 1], [0, -1]] as const
+/** The outer edge of Saturn's rings, in radii of the planet. The last two places above are beyond it. */
+const RINGS = 2.38
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
 const blocksMark = (b: Box, p: Mark) => {
   const x = clamp(p.x, b.left, b.right), y = clamp(p.y, b.top, b.bottom)
@@ -59,14 +61,14 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
     const preferred = (wide ? 2 : 0) + side
     // Retain the chosen side during a size change. Reconsider it if the
     // device rotates or a previous chapter supplied a different placement.
-    // The rings of Saturn cross the middle of every side, so its name goes to a corner.
+    // The rings of Saturn cross its sides, so its name goes beyond them, or to a corner when they lie across a phone.
     const ringed = row && id === 'saturn'
     const previous = (!measuring || entry.rulerVertical === wide) && !(ringed && Number(entry.last) < 4) ? entry.last : undefined
-    const choices = [previous, ...(ringed ? wide ? [5, 4, 6, 7] : [4, 5, 7, 6] : [preferred]), ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
+    const choices = [previous, ...(ringed ? wide ? [5, 4, 6, 7] : [8, 9, 4, 5] : [preferred]), ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
     let placed = false
     for (const i of choices) {
       if (i === undefined) continue
-      const [dx, dy] = dirs[i], gap = Math.max(r, selected && inner ? 18 : 3) * (i >= 4 ? .76 : 1)
+      const [dx, dy] = dirs[i], gap = Math.max(r, selected && inner ? 18 : 3) * (i >= 8 ? RINGS : i >= 4 ? .76 : 1)
       const cx = x + dx * (gap + w + 3), cy = y + dy * (gap + h + 3)
       const b = { left: cx - w, top: cy - h, right: cx + w, bottom: cy + h }
       if (b.left < 2 || b.right > width - 2 || b.bottom > height || b.top < 0 || occupied.some(block => overlap(b, block))) continue
