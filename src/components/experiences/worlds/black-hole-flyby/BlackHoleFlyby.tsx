@@ -283,6 +283,7 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
             <p>{tx('飞船长约 90 米，画面按比例放大了飞船。船身随吸积盘和星光实时变亮、变暗。')}</p>
             <p>{tx('太空里听不见声音。引擎、气流和低鸣由程序合成，随镜头和飞行状态变化。')}</p>
           </details>
+          <Credit tx={tx} />
         </Card>
       )}
 
@@ -424,7 +425,8 @@ function Choice<Id extends string>({ label, options, value, onChange }: { label:
   )
 }
 
-/** Who took the pictures of the Milky Way. Not marked as an overlay on purpose: it stays when the controls are hidden. */
+/** Who took the pictures of the Milky Way. Not marked as an overlay on purpose: it stays when the controls are hidden.
+ * Phones have no room for it below the buttons. There it waits in the card, and returns to the picture without controls. */
 function Credit({ tx }: { tx: Tx }) {
   const link = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>
   return (
@@ -458,7 +460,7 @@ function Labels({ spots: found, size, bend, tint, tx }: { spots: Spots; size: { 
     to.y = target
     return true
   })
-  for (const item of visible) item.to.x = Math.min(item.to.x, w - 20 - Math.max(wide(item.title, phone ? 13 : 14), wide(item.note ?? '', phone ? 11 : 12)))
+  for (const item of visible) item.to.x = Math.min(item.to.x, w - 20 - Math.max(wide(item.title, phone ? 13 : 14), wide(item.note ?? '', 12)))
   return (
     <div className="bh-labels" data-experience-overlay="true" aria-hidden="true">
       <svg width={w} height={h}>{visible.map(({ key, from, to }) => <g key={key}><line x1={from.x} y1={from.y} x2={to.x} y2={to.y} /><circle cx={from.x} cy={from.y} r={3.5} /></g>)}</svg>

@@ -63,12 +63,13 @@
 .bh-labels [data-tone='warm'] b { color: #ffd77d; }
 .bh-labels [data-tone='cool'] b { color: #8ec9ff; }
 .wk .bh-labels .is-shadow { transform: translate(-50%, -50%); text-align: center; }
-.bh-labels .is-shadow span { font-size: 11px; }
 @keyframes bh-in { from { opacity: 0; } }
 
-.wk .bh-credit { position: absolute; right: var(--wk-edge); bottom: 8px; z-index: 2; margin: 0; color: #e8e6e0b8; font-size: 11px; line-height: 1.5; text-align: right; text-shadow: 0 0 5px #000, 0 1px 2px #000; }
+.wk .bh-credit { position: absolute; right: var(--wk-edge); bottom: 8px; z-index: 2; margin: 0; color: #e8e6e0b8; font-size: 12px; line-height: 1.5; text-align: right; text-shadow: 0 0 5px #000, 0 1px 2px #000; }
 .bh-credit a { color: inherit; text-decoration: none; white-space: nowrap; }
 .bh-credit a:hover { color: #fff; text-decoration: underline; }
+.wk .wk-card .bh-credit { position: static; padding-top: 10px; border-top: 1px solid var(--wk-rule); color: var(--wk-soft); line-height: 1.65; text-align: left; text-shadow: none; }
+.wk .wk-card .bh-credit a { text-decoration: underline; text-decoration-color: #ffffff40; text-underline-offset: 3px; }
 
 @container (max-width: 1240px) {
   .wk:has(.bh-stage):has(.wk-transport) .wk-tools { bottom: calc(var(--wk-rail) + 82px); }
@@ -87,13 +88,11 @@
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk:has(.bh-stage) .wk-title:not(.is-opening) { max-width: 88cqw; }
   .bh-facts { margin-top: 10px; gap: 4px 16px; }
-  .bh-facts dt { font-size: 11px; }
   .bh-facts dd { font-size: 19px; }
-  .bh-facts small { margin-left: 3px; font-size: 11px; }
+  .bh-facts small { margin-left: 3px; }
   .wk .bh-labels b { font-size: 13px; }
-  .bh-labels span { font-size: 11px; }
   .wk:has(.bh-stage) {
-    --wk-rail: calc(40px + env(safe-area-inset-bottom, 0px));
+    --wk-rail: calc(15px + env(safe-area-inset-bottom, 0px));
     --bh-side: max(3cqw, 50cqw - 267.5px);
     --bh-width: 94px;
   }
@@ -114,11 +113,10 @@
   .wk:has(.bh-stage):has(> .wk-card) .wk-tools { display: none; }
   .wk:has(.bh-stage):has(> .wk-card) .wk-transport { right: var(--bh-side); }
   .wk:has(.bh-stage):has(.wk-transport) .wk-card { bottom: calc(var(--wk-rail) + 124px); }
-  .wk .bh-credit { left: 4cqw; right: 4cqw; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); font-size: 10px; line-height: 1.35; text-align: center; text-wrap: balance; }
+  .wk > .bh-credit { display: none; left: 4cqw; right: 4cqw; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); line-height: 1.35; text-align: center; text-wrap: balance; }
 }
 @container (max-width: 360px) or (max-height: 670px) {
   .bh-facts { gap: 2px 8px; margin-top: 7px; }
-  .bh-facts dt, .bh-facts small { font-size: 11px; }
   .bh-facts dd { font-size: 17px; }
   .wk .bh-camera { padding: 0; width: 42px; justify-content: center; }
   .wk .bh-camera svg { display: block; }
@@ -126,7 +124,7 @@
   .wk:has(.bh-camera) { --bh-width: 138px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk:has(.bh-stage) { --wk-rail: calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .wk:has(.bh-stage) { --wk-rail: max(7px, env(safe-area-inset-bottom, 0px)); }
   .wk:has(.bh-stage[data-step]) .wk-title { left: max(var(--wk-start), env(safe-area-inset-left, 0px) + 8px); top: calc(var(--wk-top) - 8px); max-width: clamp(260px, 38cqw, 380px); transform: none; }
   .wk:has(.bh-stage) .wk-title .wk-actions { margin-top: 6px; }
   .bh-facts { width: max-content; max-width: min(86cqw, 405px); }
@@ -141,8 +139,11 @@
   .wk:has(.bh-stage) .wk-transport > div:has(button) { padding-left: 4px; }
   .wk:has(.bh-stage) .wk-card { left: auto; width: min(280px, 47cqw); }
   .wk:has(.bh-stage):has(.wk-transport) .wk-card { bottom: calc(var(--wk-rail) + 102px); }
-  .wk .bh-credit { left: 14px; right: 14px; bottom: calc(3px + env(safe-area-inset-bottom, 0px)); font-size: 10px; line-height: 1.3; text-align: center; }
+  .wk > .bh-credit { display: none; left: 14px; right: 14px; bottom: calc(4px + env(safe-area-inset-bottom, 0px)); line-height: 1.3; text-align: center; }
 }
+/* Without the controls there is room again, and without a live picture there is no card to look it up in. */
+.wk:has(.bh-stage > img) { --wk-rail: calc(46px + env(safe-area-inset-bottom, 0px)); }
+.experience-page[data-overlays-hidden='true'] .wk > .bh-credit, .wk > .bh-stage:has(> img) ~ .bh-credit { display: block; }
 @media (prefers-reduced-motion: reduce) { .bh-labels { animation: none; } }
 
 /* The selected ray occupies the title's corner. Keep the disc clear and the
