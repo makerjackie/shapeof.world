@@ -1,4 +1,4 @@
-import type { ShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, readPattern, type ShareState } from '~/lib/share-state'
 import { clamp, type CupId } from './bench'
 import { reaction, type ReactionId, type Reaction } from './chemistry/atlas'
 import type { CupFrame, Impact, LabFrame, Reagent, SoundEvent } from './frame'
@@ -258,35 +258,39 @@ export class Reactor {
   }
 }
 
-export function reactorFrom(data:Record<string,string>) {
-  const id=ids.find(x=>x===data.rx)
+export function reactorFrom(params: Record<string, string>) {
+  const id = readOption<ReactionId | ''>(params, 'rx', ids, '')
   if (!id) return null
-  const lab=new Reactor(id)
-  const parse=(k:string,fallback:number)=>Number.isFinite(+data[k]) ? +data[k] : fallback
-  function read(n:string,stock:string,p:string) {
-    const s=empty()
-    const rx=reaction(lab.reactionId,parse(n,0),parse(stock,8))
-    s.stock=rx.stock
-    s.dye=data[p+'off']!=='1'
-    s.aim=clamp(parse(p+'x',.09),-.32,.32)
-    const unpack=(key:string,i:number,fallback:number)=>{
-      const v=data[p+key]?.slice(i*2,i*2+2)
-      return v && /^[0-9a-z]{2}$/.test(v) ? parseInt(v,36) : fallback
+  const lab = new Reactor(id)
+  const count = (key: string, fallback: number) => readNumber(params, key, fallback, { min: 0, max: 24 })
+
+  function read(doses: number, stock: string, prefix: string) {
+    const s = empty()
+    const rx = reaction(lab.reactionId, doses, readNumber(params, stock, 8))
+    s.stock = rx.stock
+    s.dye = !readBoolean(params, prefix + 'off', false)
+    s.aim = readNumber(params, prefix + 'x', .09, { min: -.32, max: .32 })
+    // A drop occupies exactly two base-36 digits. Never use a partial pair.
+    const pairs = (key: string) => readPattern(params, prefix + key, /^(?:[0-9a-z]{2}){1,24}$/, '')
+    const gaps = pairs('gaps'), path = pairs('path')
+    const unpack = (source: string, i: number, fallback: number) =>
+      source.length >= 2 * (i + 1) ? parseInt(source.slice(i * 2, i * 2 + 2), 36) : fallback
+    for (let i = 0; i < rx.doses; i++) {
+      if (i) s.time += clamp(unpack(gaps, i, 4) / 10, .1, 129.5)
+      s.log.push({ at: s.time, x: clamp((unpack(path, i, 100 + 100 * s.aim) - 100) / 100, -.32, .32) })
     }
-    for (let i=0;i<rx.doses;i++) {
-      if (i) s.time+=clamp(unpack('gaps',i,4)/10,.1,129.5)
-      s.log.push({at:s.time,x:clamp((unpack('path',i,100+100*s.aim)-100)/100,-.32,.32)})
-    }
-    s.time+=clamp(parse(p+'age',1.24),0,90)
+    s.time += readNumber(params, prefix + 'age', 1.24, { min: 0, max: 90 })
     return s
   }
-  lab.A=read('n','stock','')
-  if (data.b!=null) lab.B=read('b','bs','b')
-  lab.state.cup=lab.B && data.side==='B' ? 'B' : 'A'
-  lab.state.paused=data.hold==='1'
-  lab.state.slow=data.slow==='1'
-  if (lab.doses && data.micro==='1') Object.assign(lab.state.lens,{
-    open:true,zoom:1,playing:data.play==='1',progress:clamp(parse('p',.65)),
+  lab.A = read(count('n', 0), 'stock', '')
+  const paired = count('b', NaN)
+  if (Number.isFinite(paired)) lab.B = read(paired, 'bs', 'b')
+  lab.state.cup = lab.B ? readOption<CupId>(params, 'side', ['A', 'B'], 'A') : 'A'
+  lab.state.paused = readBoolean(params, 'hold', false)
+  lab.state.slow = readBoolean(params, 'slow', false)
+  if (lab.doses && readBoolean(params, 'micro', false)) Object.assign(lab.state.lens, {
+    open: true, zoom: 1, playing: readBoolean(params, 'play', false),
+    progress: readNumber(params, 'p', .65, { min: 0, max: 1 }),
   })
   return lab
 }
