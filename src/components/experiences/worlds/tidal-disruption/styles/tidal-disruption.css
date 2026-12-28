@@ -143,7 +143,7 @@
 .td-ring b { font-weight: 560; font-variant-numeric: tabular-nums; }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   /* The notes on what is calculated and what is not stay in reach beside a time bar. */
-  .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 124px); }
+  .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 137px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { bottom: calc(var(--wk-rail) + 2px); }
