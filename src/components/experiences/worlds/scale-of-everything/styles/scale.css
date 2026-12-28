@@ -56,7 +56,8 @@
 .se-knob { right: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--wk-accent); box-shadow: 0 0 0 5px #ffd08a30, 0 2px 8px #0008; pointer-events: none; }
 .se-knob span { position: absolute; right: 88px; top: 50%; padding: 5px 11px; border-radius: 20px; background: #0a101bcc; color: #fff; font-size: 13px; font-weight: 560; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; transform: translateY(-50%); }
 
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+/* Upright phones. A small phone on its side is narrow too, but follows the sideways rules below. */
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .wk:has(.se-stage)::before, .wk:has(.se-stage[data-opening])::before { background: linear-gradient(180deg, rgba(4, 7, 14, .88), rgba(5, 9, 17, .66) 24%, rgba(5, 9, 17, .22) 37%, transparent 45%, transparent 66%, rgba(4, 7, 14, .78) 92%); }
   .wk:has(.se-stage) .wk-title.is-opening, .wk:has(.se-stage) .wk-title:not(.is-opening), .wk:has(.se-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: calc(100cqw - 2 * var(--wk-start)); }
   .wk .se-rule { left: 14px; right: 14px; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); flex-direction: row-reverse; width: auto; height: 62px; }
