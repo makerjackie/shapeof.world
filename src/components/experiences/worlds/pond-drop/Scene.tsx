@@ -14,7 +14,7 @@ import { Pin } from '~/components/experiences/world-kit'
 import { bodyFrame, bodyPoint, grooveTurn } from './body'
 import { createCell, partPlace, parts, type PartId } from './Cell'
 import { createBackdrop, createDrop } from './Drop'
-import { bacterium, between, clamp, guestHalfHeight, guestSlow, halfHeights, innerSlow, lastStation, magnification, mix, paramecium, slowdown, smooth, type Subject } from './model'
+import { bacterium, between, clamp, guestHalfHeight, guestSlow, halfHeights, innerSlow, lastStation, magnification, mix, paramecium, slowdown, smooth, tripSeconds, virusShare, type Subject } from './model'
 import { createOptics } from './optics'
 import { createWater, portraitHalf } from './Water'
 import { createBacterium, motorSeat, roots } from './Bacterium'
@@ -48,15 +48,14 @@ export type Lens = {
 const deeper = new Set<Subject>(['euglena'])
 export const createLens = (zoom: number, back = false, visit: Subject = 'paramecium', inside = false): Lens => ({ zoom, visit: zoom > 1 ? 'paramecium' : visit, inside: inside && zoom === 1 && deeper.has(visit), poke: false, near: 0, reach: 3, trip: null, yaw: 0, pitch: 0, aimYaw: 0, aimPitch: 0, paused: false, back })
 
-/** Travels to a station; longer trips take longer, but never drag. */
+/** Travels to a station. */
 export function travel(lens: Lens, to: number, seconds?: number) {
-  const distance = Math.abs(to - lens.zoom)
   lens.near = 0
   lens.inside = false
   // The way down starts at the Paramecium, so a visitor elsewhere flies back to it first.
   const wait = to > 1 && lens.visit !== 'paramecium' ? flight * 0.8 : 0
   if (wait) lens.visit = 'paramecium'
-  lens.trip = { from: lens.zoom, to, seconds: seconds ?? 1.2 + 3.2 * distance ** 0.7, spent: -wait }
+  lens.trip = { from: lens.zoom, to, seconds: seconds ?? tripSeconds(lens.zoom, to), spent: -wait }
   lens.aimYaw = 0
   lens.aimPitch = 0
 }
@@ -446,8 +445,8 @@ function Lab({ lens, opening, onRead, pins, picked, onPick, onSlow }: Props & { 
       germ.bend(now.germRoll, now.round, loose)
       germ.carry(now.drift, seconds)
       germ.phages.act(passed, peek)
-      germ.phages.show.value = 1 - open
-      germ.phages.mesh.visible = open < 1
+      germ.phages.show.value = Math.max(peek, virusShare(zoom))
+      germ.phages.mesh.visible = germ.phages.show.value > 0
     }
     if (motor.group.visible) {
       motor.group.matrix.compose(seatAt.clone().applyQuaternion(germFace).add(germPlace), germFace.clone().multiply(seatFace), new Vector3(0.001, 0.001, 0.001))

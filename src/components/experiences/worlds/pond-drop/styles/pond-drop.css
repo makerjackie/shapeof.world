@@ -1,5 +1,5 @@
 /* Only what the shared controls do not cover: the stage that takes gestures, and the microscope's scale bar. */
-.pond-stage { position: absolute; inset: 0; background: #020408; cursor: grab; touch-action: none; }
+.pond-stage { position: absolute; inset: 0; background: #030b07; cursor: grab; touch-action: none; }
 .pond-stage:active { cursor: grabbing; }
 .pond-ruler { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 142px); display: flex; align-items: center; gap: 14px; color: var(--wk-soft); font-size: 12.5px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 1px 6px #000; transform: translateX(-50%); }
 .pond-ruler b { margin-left: -5px; color: var(--wk-ink); font-weight: 560; }
@@ -7,5 +7,8 @@
 @container (max-height: 660px) and (min-width: 721px) { .pond-ruler { bottom: calc(var(--wk-rail) + 126px); } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) { .pond-ruler { bottom: calc(var(--wk-rail) + 150px); gap: 11px; font-size: 12px; } .wk:has(.wk-card) :is(.pond-ruler, .wk-title > p, .wk-title .wk-actions) { display: none; } }
 @container (max-height: 510px) and (orientation: landscape) { .pond-ruler { bottom: 102px; font-size: 11px; }  .wk:has(.wk-card) :is(.pond-ruler, .wk-title > p, .wk-title .wk-actions) { display: none; } .wk:has(.pond-stage[data-place='paramecium']) .wk-title { top: calc(var(--wk-top) + 24px); } }
+/* The shade behind the words is pond water too, not night. */
+.wk[data-shade='side']:has(.pond-stage)::before { background: linear-gradient(180deg, rgba(3, 13, 8, .5), transparent 104px), linear-gradient(90deg, rgba(3, 14, 9, .7), rgba(5, 17, 10, .3) 26%, transparent 53%), linear-gradient(0deg, rgba(2, 10, 7, .82), transparent 34%); }
+.wk[data-shade='ends']:has(.pond-stage)::before { background: linear-gradient(0deg, rgba(3, 14, 9, .74), transparent 31%, transparent 70%, rgba(3, 13, 8, .56)); }
 /* On an upright phone the shaft of the motor runs up behind the words. */
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .pond-stage::after { content: ''; position: absolute; inset: 0 0 auto; height: 42%; background: linear-gradient(180deg, #03060cf2 55%, transparent); opacity: 0; pointer-events: none; transition: opacity .8s; } .pond-stage[data-place='motor']::after { opacity: 1; } .wk:has(.wk-card) .pond-stage::after { height: 25%; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .pond-stage::after { content: ''; position: absolute; inset: 0 0 auto; height: 42%; background: linear-gradient(180deg, #051009f2 55%, transparent); opacity: 0; pointer-events: none; transition: opacity .8s; } .pond-stage[data-place='motor']::after { opacity: 1; } .wk:has(.wk-card) .pond-stage::after { height: 25%; } }

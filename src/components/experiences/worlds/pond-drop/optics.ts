@@ -1,6 +1,7 @@
 /**
  * How the picture is lit. A dark-field microscope lights the sample only from
- * the sides, so empty water stays black and every edge that bends light glows.
+ * the sides, so empty water stays dark and every edge that bends light glows.
+ * The dark is the green of the pond, not black: that is our choice, so that nobody forgets where they are.
  * Here each thing adds light according to how steeply its surface turns away,
  * and blurs with its distance from the plane in focus.
  */
@@ -40,10 +41,10 @@ export const optics = /* glsl */ `
     return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
-  // Light comes in from all sides, warm on one and blue on the other, as in the photographs.
+  // Light comes in from all sides, warm on one and cool on the other, as in the photographs.
   vec3 sideLight(vec2 facing) {
     float warm = smoothstep(-.75, .95, dot(facing, normalize(vec2(-.62, .78))));
-    return mix(vec3(.20, .42, 1.), vec3(1., .86, .58), warm);
+    return mix(vec3(.18, .56, .84), vec3(1., .86, .58), warm);
   }
 `
 
