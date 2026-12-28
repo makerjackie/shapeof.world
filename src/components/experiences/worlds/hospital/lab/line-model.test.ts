@@ -1,4 +1,4 @@
-import { Box3, Mesh, Vector3 } from 'three'
+import { Box3, InstancedMesh, Mesh, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { createLab, createTube } from './index'
 import { LAB, sampleX } from './path'
@@ -59,6 +59,22 @@ describe('A17 specimen line', () => {
       update(2, p)
       expect(sample.getWorldPosition(new Vector3()).distanceTo(spring.getWorldPosition(new Vector3()))).toBeLessThan(1e-6)
     }
+  })
+
+  it('adds only unmarked tubes ahead of A17, reusing a single draw and clearing it on exit', () => {
+    const { root, update, sample } = createLab()
+    const name = 'Other orders ahead of A17'
+    expect(root.getObjectByName(name)).toBeUndefined()
+    update(0, LAB.depart, 4)
+    const queue = root.getObjectByName(name) as InstancedMesh
+    expect(queue.isInstancedMesh).toBe(true)
+    expect(queue.count).toBe(4)
+    update(0, LAB.depart, 13)
+    expect(queue.count).toBe(13)
+    expect(root.getObjectByName(name)).toBe(queue)
+    expect(root.getObjectByName('A17')).toBe(sample)
+    update(0, LAB.parked)
+    expect(queue.visible).toBe(false)
   })
 
   it('fits the allocated bench and batches details into a bounded number of draws', () => {

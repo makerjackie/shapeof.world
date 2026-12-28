@@ -247,9 +247,10 @@ void main() {
 /** Valve leaflets and their cords: thin white skin that lets light through. */
 export function membraneMaterial(outlet: boolean): T.ShaderMaterial {
   return new T.ShaderMaterial({
-    side: T.DoubleSide, uniforms: { ...base(), uBlood: beat.blood, uGate: outlet ? beat.outlet : beat.inlet },
+    side: T.DoubleSide, uniforms: { ...base(), uBlood: beat.blood, uGate: outlet ? beat.outlet : beat.inlet, uFocus: { value: 0 } },
     vertexShader: VERTEX.replace('uniform float uSqueeze', 'attribute vec3 aMove; uniform float uGate, uSqueeze').replace('vOut = mix(normal, aNormal2.xyz, uSqueeze)', `float gate = ${outlet ? 'uGate' : '1. - uGate'}; vHere += aMove * gate; vOut = mix(normal, aNormal2.xyz, gate)`),
     fragmentShader: `
+uniform float uFocus;
 ${VARY}
 ${EDGE_GLSL}${LAMP_GLSL}${FILM_GLSL}${NOISE}${BLOOD_GLSL}
 void main() {
@@ -264,6 +265,11 @@ void main() {
   // The collagen reflects a little light even through this translucent
   // blood. Keep the free edges and the fine chordae legible as they close.
   leaf += vec3(.08, .04, .022) * grazing * exp(-down / 30.);
-  gl_FragColor = vec4(mix(leaf, soaked(leaf, vHere, vShade.y), .72) * (1. - dusk(vHere, vWas)), 1.);
+  // Warm, directional light on the moving membranes. Retain the original
+  // cut, occlusion and wet reflections, even deep in the left ventricle.
+  vec3 seen = mix(leaf, soaked(leaf, vHere, vShade.y), .72 - .38 * uFocus);
+  float lamp = .24 + .51 * max(0., dot(n, normalize(vec3(.35, .76, .46)))) + .42 * grazing;
+  seen += uFocus * vec3(.60, .33, .105) * lamp * (1. + .2 * thread);
+  gl_FragColor = vec4(seen * (1. - dusk(vHere, vWas)), 1.);
 }` })
 }

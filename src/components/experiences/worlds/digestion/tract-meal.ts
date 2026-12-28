@@ -137,7 +137,7 @@ export function makeBolus() {
     root.quaternion.setFromUnitVectors(axis, direction)
     root.scale.set(size, size * (colon ? 1.2 : 1), size)
   }
-  return { root, place, setColor }
+  return { root, place, setColor, direction }
 }
 
 /**

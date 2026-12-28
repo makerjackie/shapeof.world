@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { pigment, type Lens } from './lens'
-import { field, glow, group, loop, part, random, relief, sheet, soft, specks, turn, v3, erythrocyte } from './tissue'
+import { dioxide, field, glow, group, loop, part, random, relief, sheet, soft, specks, turn, v3, erythrocyte } from './tissue'
 import { pulseAt, ramp } from './model'
 
 const { cos, sin, pow } = Math
@@ -52,10 +52,20 @@ export function makeBlood(): Lens {
     coat.place(i,.18*b*cos(i*2.39996),.18*h,.18*b*sin(i*2.39996),.022)
   }
   coat.update()
-  const beads = field(cargo,new T.SphereGeometry(.079,16,12),mat,6)
-  const others = field(root,new T.IcosahedronGeometry(1,1),mat,56,'cargo')
+  const beads = field(cargo,new T.SphereGeometry(.064,16,12),mat,6)
+  const dim = soft('#f1ad76',{roughness:.41,emissive:'#744226',emissiveIntensity:.23})
+  const others = field(root,new T.IcosahedronGeometry(1,1),dim,56,'cargo')
+  // In the venous close-up one passing red cell surrounds the tagged
+  // molecule. Fade the near wall so the transition can be seen inside.
+  const membrane = cellMat.clone()
+  membrane.transparent = true
+  membrane.depthWrite = false
+  const carrier = part(root,cells.cloud.geometry,membrane,'redCell')
+  const teal = new T.Color('#94eee4'), gold = new T.Color('#ffcb63'), plain = new T.Color(0xffffff)
+  let showSkeleton: boolean | undefined
   const aura = glow(cargo,'#ffbf54',1.36,.72)
   const tracer = v3()
+  const gas = dioxide(cargo,.125,true)
   return {
     root, mist: {color:'#692130',near:6.9,far:26},
     shot: () => ({ eye:[.2,.43,6.25], look:[.02,.16,-.39], dive:[.24,.45,-.96] }),
@@ -83,25 +93,45 @@ export function makeBlood(): Lens {
       plates.update()
       dust.rotation.z = time*.065
       dust.position.z = sin(time*.65)*1.2
-      const fat = nutrient === 'fat', rings = nutrient === 'starch'
-      mat.color.set(pigment[nutrient])
-      mat.emissive.copy(mat.color)
-      aura.material.color.copy(mat.color)
+      const fat = nutrient === 'fat', rings = nutrient === 'starch' && !f.returning
+      gas.root.visible = !!f.returning
+      if (f.returning) gas.bicarbonate(ramp(1,2,age))
+      // Keep other solutes quiet and distinguish carbon 3 from the five
+      // teal carbons in the same order as the membrane close-up.
+      mat.color.set(rings ? '#ffffff' : pigment[nutrient])
+      mat.emissive.set(rings ? '#165550' : pigment[nutrient])
+      dim.color.set(f.tracing ? '#c58972' : pigment[nutrient])
+      aura.material.color.set(pigment[nutrient])
+      if (showSkeleton !== rings) {
+        showSkeleton = rings
+        for (let i=0; i<6; i++) beads.cloud.setColorAt(i, rings ? i===0 ? gold : teal : plain)
+        beads.cloud.instanceColor!.needsUpdate = true
+      }
       droplet.visible = coat.cloud.visible = fat
-      beads.cloud.visible = !fat
+      beads.cloud.visible = !fat && !f.returning
       beads.cloud.count = rings ? 6 : nutrient === 'fibre' ? 2 : 3
       for (let i = 0; i < beads.cloud.count; i++) {
         const a = i*turn/beads.cloud.count, r = rings ? .136 : .083
         if (rings) {
           const j = [2,1,0,3,4,5][i]
-          beads.place(i,.097*(j-2.5),j%2 ? .035:-.035,.025*sin(j*2),1)
-        } else beads.place(i,r*cos(a),r*sin(a),i%2 ? .023:-.023,1)
+          beads.place(i,.137*(j-2.5),j%2 ? .041:-.041,.025*sin(j*2),1)
+        } else beads.place(i,r*cos(a),r*sin(a),i%2 ? .023:-.023,1.23)
       }
       beads.update()
       cargo.position.set(.13+.36*sin(.76*time),.12+.29*sin(1.27*time),.53 + .7*cos(.56*time))
       cargo.rotation.set(.28*sin(.48*time),.57*cos(.74*time),time*.3)
       tracer.copy(cargo.position)
-      if (rings) tracer.add(v3(-.0485,-.035,.025*sin(4)).applyQuaternion(cargo.quaternion))
+      if (rings) tracer.add(v3(-.0685,-.041,.025*sin(4)).applyQuaternion(cargo.quaternion))
+      carrier.visible = !!f.returning
+      if (f.returning) {
+        const inside = ramp(.08,.96,age) * (1-ramp(2,2.92,age))
+        carrier.position.copy(tracer)
+        carrier.position.x += -1.92*(1-ramp(.04,1,age)) + 2.42*ramp(2,3.7,age)
+        carrier.position.z -= .78*(1-inside)
+        carrier.rotation.set(1.21+.25*sin(.85*age), .26*age, -.21+.19*sin(age))
+        carrier.scale.setScalar(1.04)
+        membrane.opacity = .97-.54*inside
+      }
       for (let i = 0; i < 56; i++) {
         const t = loop(i/56+.081*course), z = 6.2-18*t
         const a = i*2.37+.12*sin(time+i), r = .65+1.37*(1+sin(2*i))

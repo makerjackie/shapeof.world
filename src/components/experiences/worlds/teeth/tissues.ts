@@ -203,6 +203,13 @@ const skin = `
     #endif
     vec3 color = lightbox(n,v,pigment,polish,ao);
     #ifndef CERAMIC
+      // In the cavity close-up a cool rim and a narrow specular reflection
+      // keep the glazed surface readable on a phone. No extra render pass.
+      if(uDamage>.32 && uAccess<.5) {
+        float graz = 1.-sat(dot(v,n));
+        float sheen = panel(reflect(-v,n),normalize(vec3(.74,.62,.48)),vec2(.09,.38),.085);
+        color += enamel*ao*(vec3(.014,.051,.079)*graz*graz + vec3(.065,.074,.083)*sheen);
+      }
       color = damage(p,color,grain0);
       // Follow one continuous branch of the fissure. A travelling glint
       // moves from the cheek to the pit and takes the reverse path in the bite.
@@ -268,6 +275,12 @@ const crossSection = `
     vec3 rim=mix(vec3(.732,.81,.859),vec3(.963,.965,.927),smoothstep(.0,.34,thickness));
     rim+=grain0+.029*rod+.021*fineLines(thickness*26.+coarse.r);
     rim -= vec3(.147,.161,.174)*bell(value.g*13.);
+    if(uDamage>.32 && uAccess<.5) {
+      // A translucent-looking enamel margin frames warmer exposed dentin.
+      // Keep the actual tissue boundary and the loss field unchanged.
+      rim += vec3(-.055,.013,.054)*bell((thickness-.19)*3.8);
+      ivory *= vec3(1.,.948,.887);
+    }
     rim = mix(vec3(.81,.685,.53)+grain0,rim,neck);
     vec3 color=mix(ivory,rim,enamel);
     color*=1.-.079*bell(value.g*19.)-.078*outer;

@@ -28,23 +28,30 @@ import {
   type Step,
 } from '~/components/experiences/world-kit'
 import { Explain } from '~/components/experiences/world-ui'
+import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
+import { worldPath } from '~/lib/world-urls'
 import { isWorldPaused } from '~/lib/world-playback'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { Scene } from './Scene'
+import { PitRulers, WidthResult, mm } from './Prediction'
 import { landmarks } from './exhibit'
 import { useFoley, type FoleyCue } from './foley'
 import { canClose, demos, explain, guidedVisit, repeatable, track } from './guide'
 import {
   CHAPTERS,
+  ENTRANCE,
   NEUTRAL,
   SEATED,
   SHOTS,
+  WIDTH_RANGE,
   arrive,
   clamp,
   decayStage,
   publish,
   restore,
+  snapWidth,
   type Chapter,
   type Part,
   type Shot,
@@ -85,6 +92,7 @@ const articles = [
 type Run = { shot: Shot; from: number; to: number; elapsed: number; seconds: number; again: boolean }
 
 export function Teeth({ controls }: { controls: ExperienceControls }) {
+  const { locale } = useI18n()
   const tx = useExperienceI18n(),
     incoming = useIncomingShareState(),
     reduced = useWorldReducedMotion()
@@ -97,9 +105,11 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
     [playing, setPlaying] = useState(false)
   const run = useRef<Run | null>(null),
     last = useRef(v.value)
-  const { play } = useFoley()
+  const { play, silence } = useFoley()
   const { shot, part } = v,
     opening = shot === 'whole',
+    predicting = shot === 'predict' && !v.done,
+    result = shot === 'predict' && v.done && v.value >= 0.999,
     { chapter, title } = scenes[shot]
   const pins = landmarks(v),
     focus = part ? anatomy[part] : null,
@@ -109,6 +119,10 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
       const prev = last.current
       const passed = (point: number) => prev < point && t >= point
       if (id === 'slice' || id === 'canals') play('slice', Math.min(0.74, 0.19 + Math.abs(t - prev) * 4))
+      if (id === 'predict') {
+        if (passed(0.999)) play('dentin')
+        else if (Math.abs(t - prev) > 0.0001) play('slice', 0.32)
+      }
       if (id === 'cavity' && decayStage(t) !== decayStage(prev)) play('decay', 0.68)
       if (id === 'filling' && passed(SEATED.filling)) play('fill')
       if (id === 'endo' && passed(0.09)) play('clean')
@@ -142,6 +156,12 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
   const manual = (t: number) => {
     stop()
     move(shot, t)
+  }
+  const predict = (width: number) => {
+    if (!predicting) return
+    const guess = snapWidth(width)
+    if (guess !== v.guess) play('enamel', 0.32)
+    setVisit((s) => s.shot === 'predict' && !s.done ? { ...s, guess, part: null } : s)
   }
   const demonstrate = (state: Visit, full = false) => {
     const id = state.shot,
@@ -202,6 +222,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
 
   function enter(id: Shot) {
     stop()
+    silence()
     const next = arrive(id)
     if (id === 'contact' && shot === 'arches') next.value = v.value
     last.current = next.value
@@ -248,13 +269,21 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
     seconds: Math.max(6, (demos[id] ?? 0) + 2.4),
   }))
   const summary = part ? tx(anatomy[part].name) : tx(title)
+  const detail = shot === 'predict' && v.guess !== null
+    ? tx('预测') + ' ' + mm(v.guess)
+    : progress?.readout ? tx(progress.readout) : ''
   useShareableState({
     state: publish(v, hand, labels),
-    summary: [summary, progress?.readout ? tx(progress.readout) : ''].filter(Boolean).join(' · '),
+    summary: [summary, detail].filter(Boolean).join(' · '),
   })
   const closed = shot === 'slice' ? v.value < 0.45 : !v.section
   const showThird = shot === 'endo' && v.value >= 0.999 && v.section && !v.through
   const clickable = canClose(shot) || shot === 'contact'
+  const nextBite = () => {
+    const query = new URLSearchParams({ [SHARE_STATE_PARAM]: encodeShareState({ step: 'trace', t: 0 }) })
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa') === '1') query.set('qa', '1')
+    return worldPath('digestion', locale) + '?' + query
+  }
   const kicker = shot === 'implant' ? '缺牙修复示例' : kickers[chapter]
   return (
     <WorldStage id="teeth" label={tx('拆开一口牙')} controls={controls} shade="none">
@@ -269,6 +298,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
         onPick={pick}
         onHand={setHand}
         onSlide={manual}
+        onPredict={predict}
         onHold={stop}
       />
       <div
@@ -279,8 +309,12 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
         data-through={v.through}
         data-playing={playing}
         data-protect={v.protect}
+        data-predict={shot === 'predict' ? (predicting ? 'guess' : result ? 'result' : 'cut') : undefined}
+        data-guess={v.guess ?? undefined}
         data-experience-overlay="true"
       >
+        {/* A retry must not inherit the last section's projected positions while the camera returns. */}
+        {labels && shot === 'predict' && !part && <PitRulers key={reset} {...v} />}
         {labels && shot === 'slice' && !part && (
           <div className="teeth-gauge" hidden aria-hidden="true">
             <span>{tx('约 4.8 毫米')}</span>
@@ -295,15 +329,34 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
             </div>
           ))}
       </div>
-      {!focus && (
+      {!focus && result && <WidthResult guess={v.guess} retry={() => enter('predict')} />}
+      {!focus && !result && (
         <WorldTitle
           key={shot}
           className="teeth-words"
           opening={opening}
-          kicker={opening ? tx('下颌第一恒磨牙') : tx(kicker)}
+          kicker={opening ? tx('下颌第一恒磨牙') : shot === 'predict' ? tx('长期龋坏示例') : tx(kicker)}
           title={tx(title)}
-          text={tx(explain(v))}
+          text={predicting
+            ? tx('洞口约 {w}。').replace('{w}', mm(ENTRANCE.mm)) + ' ' + tx(explain(v))
+            : tx(explain(v))}
         >
+          {opening && (
+            <Action outline icon={Scissors} onClick={() => enter('predict')}>
+              {tx('猜洞宽')}
+            </Action>
+          )}
+          {shot === 'predict' && (
+            predicting ? (
+              <Action outline icon={Scissors} onClick={() => demonstrate({ ...v, guess: v.guess ?? ENTRANCE.mm })}>
+                {tx('剖开核对')}
+              </Action>
+            ) : (
+              <Action outline icon={ArrowCounterClockwise} onClick={() => enter('predict')}>
+                {tx('再猜一次')}
+              </Action>
+            )
+          )}
           {clickable &&
             (shot === 'mineral' ? (
               <Action
@@ -317,9 +370,12 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
                 {tx(v.protect ? '看反复产酸' : '看矿物质回补')}
               </Action>
             ) : shot === 'contact' ? (
-              <Action outline icon={ArrowCounterClockwise} onClick={() => enter('fissure')}>
-                {tx('重看这条沟')}
-              </Action>
+              <>
+                <Action outline icon={ArrowCounterClockwise} onClick={() => enter('fissure')}>
+                  {tx('重看这条沟')}
+                </Action>
+                <a className="teeth-meal" href={nextBite()}>{tx('跟一口面往下走')} →</a>
+              </>
             ) : (
               <Action outline icon={showThird ? StackSimple : Scissors} onClick={section}>
                 {tx(showThird ? '找第三条根管' : closed ? '回到剖面' : '查看外表')}
@@ -340,16 +396,29 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
         >
           <p>
             {tx(
-              shot === 'endo' && part === 'resin'
+              predicting && part === 'lesion'
+                ? '这个小洞是长期变化的示例。改变预测时，洞口和里面的形状都不变。'
+                : shot === 'endo' && part === 'resin'
                 ? '橙色材料封闭根管，蓝色材料填补髓室和咬合面上的开口。实际颜色和修复方式会有差异。'
                 : focus.text,
             )}
           </p>
         </Card>
       )}
-      {progress && (
+      {predicting && (
+        <Transport
+          {...WIDTH_RANGE}
+          label={tx('预测内部洞宽')}
+          start={tx('预测')}
+          value={v.guess ?? ENTRANCE.mm}
+          readout={mm(v.guess ?? ENTRANCE.mm)}
+          onChange={predict}
+        />
+      )}
+      {!predicting && progress && (
         <Transport
           label={tx(progress.label)}
+          step={shot === 'predict' ? 0.01 : undefined}
           value={v.value}
           onChange={manual}
           onPlay={() => (playing ? stop() : demonstrate(v))}
@@ -395,6 +464,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
             {tx('牙冠宽约 11 毫米，冠高约 7.5 毫米，根长约 14 毫米。剖面沿根管略弯，血管、神经和牙周膜为便于辨认而加粗。')}
           </p>
           <p>{tx('滑杆只控制演示。四种修复分别举例，可以组合使用。种植示例从缺牙开始，省略手术和愈合过程。')}</p>
+          <p>{tx('洞宽取自同一模型的中央剖面，在洞口和下方 1.5 毫米处量两壁间距。褐色还包括周围受影响的组织。')}</p>
           <p>{tx('结构和进程为教学示意。牙齿形态和病程因人而异，诊断与治疗选择需要牙医检查。')}</p>
           <p className="teeth-citations">
             {articles.map(([name, url]) => (

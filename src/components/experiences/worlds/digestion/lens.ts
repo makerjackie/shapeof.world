@@ -21,6 +21,10 @@ export interface Frame {
   /** Illustrative elapsed hours after the meal, 0-24, for 'fates'. */
   hours: number
   reduced: boolean
+  /** Project the location through the closed outer wall when following C. */
+  tracing?: boolean
+  /** On the return trip blood carries inorganic carbon, not food. */
+  returning?: boolean
   /** Currently selected subject. */
   focus: string | null
 }
@@ -40,8 +44,9 @@ export type Lens = {
   mist?: { color: string; near: number; far: number }
   shot: (beat: Beat) => Shot
   frame: (f: Frame) => void
-  /** Optional moving tracked carbon marker centre in root coordinates. */
-  marker?: (out: Vector3) => boolean
+  /** Centre and optional forward tangent in the same local coordinates.
+   * Leave the tangent at zero when there is no clear direction of travel. */
+  marker?: (out: Vector3, tangent?: Vector3) => boolean
   /** Clean up exceptional resources only. Engine disposes all geometry, textures, materials. */
   dispose?: () => void
 }

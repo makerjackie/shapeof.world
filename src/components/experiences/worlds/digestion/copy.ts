@@ -63,7 +63,7 @@ export const story = {
     seconds: 13,
     place: '肺泡 · 气体交换示意',
     title: '一口面，一口气',
-    line: '一顿饭，有的留在体内，有的随尿液或粪便排出。这颗碳在肺里变回 CO₂，跟着呼气回到空气中。',
+    line: '一部分留在身体里，一部分随尿液或粪便排出。这颗碳在肺里变回 CO₂，在吃完很久后随呼气离开。',
   },
 } as const
 
@@ -339,8 +339,8 @@ export const ui = {
   hint: '拖动旋转 · 滚轮缩放 · 点选观察',
   touch: '拖动旋转 · 双指缩放',
   loading: '正在调整镜头',
-  fallback: '三维画面暂时无法显示。',
-  retry: '重新载入',
+  fallback: '文字模式',
+  retry: '重试三维',
   starch: '面条中的淀粉',
   protein: '牛肉中的蛋白质',
   fat: '汤里的长链脂肪',

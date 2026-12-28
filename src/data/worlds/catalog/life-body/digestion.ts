@@ -12,7 +12,7 @@ export default {
   posterHook: '从一碗牛肉面，追到呼出的一口气。',
   posterSource: '人体生理学与碳同位素示踪研究 · 原创三维示意',
   question: '一口面里的碳，怎么会从肺里出来？',
-  hook: '夹一口面，剖开胃和小肠，钻进绒毛和血流。把餐后的一天快进，再让肌肉动起来。',
+  hook: '点面条上的金点，标出这颗碳第一次变成二氧化碳的时刻。可以从肺倒查，也可以快进餐后的一天。',
   payoff: '食物的原子有的成为身体的一部分，有的暂存起来。细胞氧化养分时，一部分碳会变成二氧化碳，随着呼气离开。',
   topicLabel: '消化与代谢',
   translations: {
@@ -22,7 +22,7 @@ export default {
       posterHook: 'From a bowl of beef noodles to the air you breathe out.',
       posterSource: 'Human physiology and carbon tracer studies · Original 3D illustration',
       question: 'How can carbon from a noodle leave through your lungs?',
-      hook: 'Take a bite, open up the gut and dive into a villus and the bloodstream. Fast-forward a day and put your muscles to work.',
+      hook: 'Tap the gold dot on a noodle. Mark when that carbon first becomes CO₂. Trace back from the lungs or fast-forward a day after the meal.',
       payoff: 'Some atoms from food become part of you. Others go into storage. As cells oxidize nutrients, some carbon leaves in the carbon dioxide you exhale.',
       topicLabel: 'Digestion and metabolism',
     },
@@ -34,10 +34,10 @@ export default {
   renderer: 'digestion',
   experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
   audioPolicy: 'world-owned-with-site-mute',
-  duration: 150,
+  duration: 161,
   evidence: 'modeled',
   accent: '#ffd185',
-  related: ['heartbeat', 'human-atlas', 'cell-machines'],
+  related: ['teeth', 'heartbeat', 'human-atlas', 'cell-machines'],
   sources: [
     {
       label: '美国国立糖尿病、消化与肾病研究所 · 消化系统',
@@ -125,6 +125,13 @@ export default {
       noteEn: 'The example follows carbon 3 of glucose, which can be released as CO₂ when pyruvate is oxidatively decarboxylated.',
     },
     {
+      label: 'Buescher 等，2015 · 碳原子的位置',
+      labelEn: 'Buescher et al. (2015) · Carbon positions',
+      url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4552607/',
+      note: '糖酵解时葡萄糖第 3、4 号碳分别对应两份丙酮酸的羧基碳。此处只追其中一颗。',
+      noteEn: 'Glycolysis maps glucose carbons 3 and 4 to the carboxyl carbons of the two pyruvates. We follow one of them.',
+    },
+    {
       label: 'Evans 与 Fung，1972 · 红细胞的几何形态',
       labelEn: 'Evans & Fung (1972) · Erythrocyte geometry',
       url: 'https://doi.org/10.1016/0026-2862(72)90069-6',
@@ -138,7 +145,12 @@ export default {
       bodyEn: 'Each food contains many nutrients. Follow starch from noodles, protein from beef, long-chain fat from broth or fiber from greens. The ending follows one possible oxidative path of a carbon from noodle starch.',
     },
     {
-      label: '两种时钟', labelEn: 'Two clocks',
+      label: '一颗碳的 42 秒', labelEn: 'One carbon in 42 seconds',
+      body: '金点代表一粒葡萄糖的第 3 号碳。先在肌细胞的线粒体里随二氧化碳分出，再随血液运到肺。这里选了经碳酸氢根运输的路线，另一些碳可能先储存起来。演示秒只标画面位置，全程没有固定倍速。真实的消化吸收可花数小时。',
+      bodyEn: 'Gold marks carbon 3 in one glucose molecule. It leaves as CO₂ in a muscle mitochondrion, then travels to the lungs. We show bicarbonate transport. Other carbons may enter storage. Seconds mark positions in the animation. The time scale varies and actual digestion and absorption can take hours.',
+    },
+    {
+      label: '局部循环和餐后一天', labelEn: 'Local loops and the day after a meal',
       body: '局部动作会重放。食管用约 6 秒推进，胃的约 20 秒混合波按 4 倍速演示。时间轴每秒走 2 小时，时点是叙事示意。真实过程相互重叠，运动、食物与个体都会影响结果。',
       bodyEn: 'Local actions replay. A swallow takes about 6 s here. A 20 s gastric wave plays at 4×. The illustrative timeline advances 2 hours per second. Real processes overlap and vary with the meal, activity and individual.',
     },

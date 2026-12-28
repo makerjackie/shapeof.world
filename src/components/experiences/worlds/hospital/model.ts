@@ -1,4 +1,5 @@
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { buildClock, locationOf, waits, type CaseClock, type PickedWait } from './case-clock'
 
 /** The story clock (seconds on screen) is independent of the queue experiment (minutes).
  * All positions, times and capacities except the cited instrument references are invented. */
@@ -26,7 +27,7 @@ export function randomSeed(seed: number) {
 }
 
 export const sequence = [
-  'hospital', 'identity', 'fork', 'lab', 'report',
+  'hospital', 'identity', 'fork', 'lab', 'report', 'timeline',
   'ct', 'projections', 'stack',
   'pharmacy', 'supply', 'ward', 'theatre',
   'load', 'capacity', 'network',
@@ -34,13 +35,13 @@ export const sequence = [
 export type Stop = typeof sequence[number]
 export type Chapter = 'enter' | 'sample' | 'imaging' | 'supply' | 'manage'
 export const chapters: Record<Stop, Chapter> = {
-  hospital: 'enter', identity: 'sample', fork: 'sample', lab: 'sample', report: 'sample',
+  hospital: 'enter', identity: 'sample', fork: 'sample', lab: 'sample', report: 'sample', timeline: 'sample',
   ct: 'imaging', projections: 'imaging', stack: 'imaging',
   pharmacy: 'supply', supply: 'supply', ward: 'supply', theatre: 'supply',
   load: 'manage', capacity: 'manage', network: 'manage',
 }
 export const durations: Partial<Record<Stop, number>> = {
-  fork: 10, lab: 14, report: 8, pharmacy: 11, supply: 14, network: 32,
+  fork: 10, lab: 14, report: 8, timeline: 18, pharmacy: 11, supply: 14, network: 32,
 }
 export const reportReceipt = .784
 export const replayReceipt = (durations.fork! + durations.lab! + durations.report! * reportReceipt) / durations.network!
@@ -86,6 +87,9 @@ export type Story = {
   layer: number
   cut: number
   arrivals: number
+  /** The other side of the 48/h comparison, including a custom demand slider value. */
+  comparison: number
+  pick: PickedWait
   booked: number
   exhibit: Exhibit | ''
   camera: View
@@ -94,10 +98,10 @@ export type Story = {
 
 export function enter(step: Stop, revision = 0): Story {
   return {
-    step, p: step === 'projections' ? 2 / 179 : 0,
-    running: !!durations[step], demonstrated: false,
+    step, p: step === 'projections' ? 2 / 179 : step === 'timeline' ? 1 : 0,
+    running: !!durations[step] && step !== 'timeline', demonstrated: false,
     focus: 'both', layer: 0.51, cut: 1,
-    arrivals: step === 'capacity' ? 96 : 48,
+    arrivals: step === 'capacity' ? 96 : 48, comparison: 96, pick: '',
     booked: 0, exhibit: '', camera: { ...home }, revision,
   }
 }
@@ -106,7 +110,10 @@ export function enter(step: Stop, revision = 0): Story {
  * A second quick press during the crowd demo means "finish and continue". */
 export function advance(s: Story, next: Stop, showing = false) {
   const target = enter(next, s.revision + 1)
-  if (s.step === 'load' && next === 'capacity') {
+  if (next === 'timeline' && (isExperiment(s.step) || s.step === 'timeline')) {
+    target.arrivals = s.arrivals
+    target.comparison = s.arrivals === 48 ? s.comparison : s.arrivals
+  } else if (s.step === 'load' && next === 'capacity') {
     target.arrivals = showing ? 96 : s.arrivals
     target.booked = s.booked
   } else if (s.step === 'capacity' && next === 'load') {
@@ -126,10 +133,20 @@ export function restore(link: Record<string, string>): Story {
   state.focus = step === 'fork' ? readOption(link, 'focus', focusModes, 'both') : 'both'
   state.layer = unit('z', state.layer)
   state.cut = wide(step) ? unit('cut', 1) : 1
-  state.arrivals = Math.round(readNumber(link, 'rate', state.arrivals, { min: 24, max: 132 }) / 6) * 6
+  const rate = (key: string, fallback: number) => Math.round(readNumber(link, key, fallback, { min: 24, max: 132 }) / 6) * 6
+  state.arrivals = rate('rate', state.arrivals)
   state.booked = Math.round(readNumber(link, 'booked', 0, { min: 0, max: 65 }) / 5) * 5
   state.demonstrated = readBoolean(link, 'done', false)
   state.exhibit = readOption(link, 'item', ['', ...exhibits] as const, '')
+  if (step === 'timeline') {
+    const pair = state.arrivals === 48 ? rate('pair', 96) : state.arrivals
+    state.comparison = pair === 48 ? 96 : pair
+    state.pick = readOption(link, 'pick', ['', ...waits, 'demo'] as const, '')
+    state.p = unit('p', locationOf(caseClock(state.arrivals), state.pick))
+    state.running = readBoolean(link, 'play', false) && state.p < 1
+    state.demonstrated = !!state.pick
+    state.exhibit = ''
+  }
   state.camera = {
     yaw: readNumber(link, 'yaw', 0, { min: -TAU, max: TAU }),
     pitch: readNumber(link, 'pitch', 0, { min: -1.4, max: 1.4 }),
@@ -149,6 +166,11 @@ export function publish(s: Story): ShareState {
   if (s.step === 'stack') out.z = s.layer
   if (wide(s.step)) out.cut = s.cut
   if (isExperiment(s.step)) { out.rate = s.arrivals; out.booked = s.booked }
+  if (s.step === 'timeline') {
+    out.rate = s.arrivals
+    if (s.arrivals === 48 && s.comparison !== 96) out.pair = s.comparison
+    if (s.pick) out.pick = s.pick
+  }
   if (s.exhibit) out.item = s.exhibit
   const { yaw, pitch, zoom, panX, panY } = s.camera
   if (yaw || pitch || zoom !== 1 || panX || panY) Object.assign(out, { yaw, pitch, zoom, x: panX, y: panY })
@@ -241,4 +263,25 @@ export function simulate(arrivals: number, booked: number): Demand {
 
 export function queueAt(lane: Lane, minute: number) {
   return lane.visits.filter(v => v.ready <= minute && minute < v.start).length
+}
+
+// At most 19 schedules. Rendering, the guide and the published clock must all
+// use the same single-case timestamps, independent of the CT booking slider.
+const clocks = new Map<number, CaseClock>()
+export function caseClock(arrivals: number) {
+  const { count } = workload(arrivals, 0)
+  const cached = clocks.get(count)
+  if (cached) return cached
+  const clock = buildClock(simulate(count, 0).rows.analysis)
+  clocks.set(count, clock)
+  return clock
+}
+
+export function inspectWait(s: Story, pick: PickedWait, arrivals = s.arrivals): Story {
+  return {
+    ...s, pick, arrivals, comparison: arrivals === 48 ? s.comparison : arrivals,
+    p: locationOf(caseClock(arrivals), pick),
+    running: false, demonstrated: !!pick, revision: s.revision + 1,
+    camera: pick && pick === s.pick ? s.camera : { ...home },
+  }
 }

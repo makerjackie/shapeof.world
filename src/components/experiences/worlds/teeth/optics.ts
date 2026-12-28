@@ -7,6 +7,7 @@ export const aperture: Partial<Record<Shot, number>> = {
   fissure: 0.042,
   pulp: 0.031,
   mineral: 0.041,
+  predict: 0.032,
   cavity: 0.032,
   filling: 0.019,
   contact: 0.048,

@@ -77,12 +77,18 @@ function bubble(n: number) {
 // A capillary plexus has many cross-connections rather than latitude bands.
 // Connect adjacent triangles of an irregular spherical mesh by their dual
 // edges, then embed all junctions and curved segments in the same wall.
-function lace(count:number, width:number, quality:number, radius=1.011) {
+function lace(siteCount:number, width:number, quality:number, radius=1.011) {
   const seed=random(1605)
-  const segments=network(count,seed)
+  const segments=network(siteCount,seed)
   const venous=new T.Color('#545898'), arterial=new T.Color('#db3e51'), color=new T.Color()
-  const verts:number[]=[], normals:number[]=[], colors:number[]=[], index:number[]=[]
-  const sides=quality>2?6:5
+  const sides=quality>2?6:5, count=segments.length*(quality+1)*sides
+  const verts=new T.BufferAttribute(new Float32Array(count*3),3)
+  const normals=new T.BufferAttribute(new Float32Array(count*3),3)
+  const colors=new T.BufferAttribute(new Float32Array(count*3),3)
+  const Indices=count>65535?Uint32Array:Uint16Array
+  const index=new Indices(segments.length*quality*sides*6)
+  const ring=Array.from({length:sides},(_,i)=>({x:cos(turn*i/sides),y:sin(turn*i/sides)}))
+  let vertex=0, at=0
   const direction=v3(), tangent=v3(), sideways=v3(), normal=v3(), p=v3()
   const from=v3(), to=v3(), axis=v3(), radial=v3()
   const surfaceAt=(s:T.Vector3,out:T.Vector3)=>surface(s.x,s.y,s.z,out,radius)
@@ -107,25 +113,25 @@ function lace(count:number, width:number, quality:number, radius=1.011) {
       const r=mix(size,width*1.17,(2*t-1)**4)
       // Overlap short ends at bifurcations, keeping the light continuous.
       p.addScaledVector(tangent,(j===0?-.58:j===quality?.58:0)*r)
-      const start=verts.length/3
-      for(let i=0;i<sides;i++){
-        const a=turn*i/sides
-        radial.copy(normal).multiplyScalar(cos(a)).addScaledVector(sideways,sin(a))
-        verts.push(p.x+radial.x*r,p.y+radial.y*r,p.z+radial.z*r)
-        normals.push(radial.x,radial.y,radial.z)
-        colors.push(color.r,color.g,color.b)
+      const start=vertex
+      for(let i=0;i<sides;i++,vertex++){
+        radial.copy(normal).multiplyScalar(ring[i].x).addScaledVector(sideways,ring[i].y)
+        verts.setXYZ(vertex,p.x+radial.x*r,p.y+radial.y*r,p.z+radial.z*r)
+        normals.setXYZ(vertex,radial.x,radial.y,radial.z)
+        colors.setXYZ(vertex,color.r,color.g,color.b)
         if(j<quality){
-          const left=start+i, right=start+(i+1)%sides
-          index.push(left,right,left+sides,right,right+sides,left+sides)
+          const right=start+(i+1)%sides
+          index[at++]=vertex; index[at++]=right; index[at++]=vertex+sides
+          index[at++]=right; index[at++]=right+sides; index[at++]=vertex+sides
         }
       }
     }
   }
   const bed=new T.BufferGeometry()
-  bed.setAttribute('position',new T.Float32BufferAttribute(verts,3))
-  bed.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
-  bed.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  bed.setIndex(index)
+  bed.setAttribute('position',verts)
+  bed.setAttribute('normal',normals)
+  bed.setAttribute('color',colors)
+  bed.setIndex(new T.BufferAttribute(index,1))
   return bed
 }
 
@@ -281,8 +287,7 @@ export function makeBreath():Lens {
   }
   nuclei.update()
   const tracer=group(centre,'carbon')
-  const seed=part(tracer,new T.SphereGeometry(.077,24,16),soft('#ffe8a7',{emissive:'#ff9d23',emissiveIntensity:.81}),'carbon')
-  const molecule=dioxide(tracer,.094)
+  const molecule=dioxide(tracer,.094,true)
   const aura=glow(tracer,'#ffd977',1.16,.57)
   const dust=specks(root,6.2,1136,'#d8fff6',.47,.077)
   const air=field(centre,new T.SphereGeometry(1,9,6),new T.MeshBasicMaterial({
@@ -298,7 +303,7 @@ export function makeBreath():Lens {
   ])
   const marker = v3(), rnd=random(38)
   const breeze=Array.from({length:105},()=>({w:rnd(),a:rnd()*turn,u:rnd(),r:.005+.012*rnd()}))
-  let alive=false
+  let alive=false, fraction=0
   return {
     root, mist:{color:'#174157',near:8.9,far:14.1},
     shot:()=>({eye:[.61,.82,8.21],look:[.02,.04,.16],dive:[.1,.46,.16]}),
@@ -317,12 +322,12 @@ export function makeBreath():Lens {
       dust.rotation.y=.017*f.time
       const release=ramp(1.08,1.83,t)
       const u=t<1.63 ? .259*ramp(0,1.63,t) : t<3 ? mix(.259,.515,ramp(1.63,3,t)) : mix(.515,1,ramp(3,5.6,t))
+      fraction = u
       path.getPoint(u,tracer.position)
       tracer.position.x+=.021*sin(7.4*t)
       tracer.rotation.set(t*.36,.37*cos(t*2),1.12*sin(.85*t)-.35)
       tracer.scale.setScalar(ramp(.01,.39,t)*(1-ramp(5,5.56,t)))
-      seed.scale.setScalar(1-release)
-      molecule.scale.setScalar(release)
+      molecule.bicarbonate(1-release)
       aura.material.opacity=.53+.14*sin(t*3.45)
       alive=t>.12&&t<5.31
       marker.copy(tracer.position).multiply(centre.scale).add(centre.position).add(acinus.position)
@@ -335,6 +340,10 @@ export function makeBreath():Lens {
       }
       air.update()
     },
-    marker(out){out.copy(marker);return alive},
+    marker(out,tangent) {
+      out.copy(marker)
+      if (tangent) path.getTangent(fraction,tangent).multiply(centre.scale)
+      return alive
+    },
   }
 }

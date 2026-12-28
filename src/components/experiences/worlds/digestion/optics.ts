@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Beat } from './lens'
+import type { Beat, Lens } from './lens'
 
 const sky: Record<Beat, [string, string, string]> = {
   meal: ['#150e10','#71422c','#2b3230'],
@@ -52,6 +52,61 @@ export function backdrop() {
     uniforms.light.value = .85 + .15 * Math.sin(time*.57)
   }
   return { plane, set }
+}
+
+// A single render on an empty geometry range initializes the material with
+// its real instancing, lights and clipping planes, without painting a surface.
+// The idle camera lives only in the digestion renderer. The visible camera
+// never selects this layer.
+const idleLayer = 31
+type Stage = Pick<T.WebGLRenderer, 'getRenderTarget' | 'setRenderTarget' | 'render'>
+
+export function prepareSurfaces(renderer: Stage, scene: T.Scene, lens: Lens, fog: T.Fog, buffer: () => T.WebGLRenderTarget) {
+  const queue: T.Mesh[] = []
+  const materials = new Set<T.Material>()
+  const lamps: T.Light[] = []
+  // Only the shared room lights and the incoming set. Including the
+  // previous shot's lights would compile a second, unused shader variant.
+  for (const node of scene.children) if (node instanceof T.Light) lamps.push(node)
+  lens.root.traverseVisible(node => {
+    if (node instanceof T.Light) lamps.push(node)
+    if (!(node instanceof T.Mesh) || Array.isArray(node.material) || !node.material.visible || materials.has(node.material)) return
+    materials.add(node.material)
+    queue.push(node)
+  })
+  const eye = new T.PerspectiveCamera()
+  eye.layers.set(idleLayer)
+  return (deadline: Pick<IdleDeadline, 'timeRemaining'>) => {
+    if (!queue.length || deadline.timeRemaining() <= 7) return !!queue.length
+    const target = renderer.getRenderTarget(), mist = scene.fog, shown = lens.root.visible
+    const masks = lamps.map(light => light.layers.mask)
+    try {
+      renderer.setRenderTarget(buffer())
+      scene.fog = lens.mist ? fog : null
+      lens.root.visible = true
+      for (const lamp of lamps) lamp.layers.enable(idleLayer)
+      while (queue.length && deadline.timeRemaining() > 7) {
+        const mesh = queue.shift()!, range = mesh.geometry.drawRange
+        const mask = mesh.layers.mask, cull = mesh.frustumCulled, count = range.count
+        try {
+          range.count = 0
+          mesh.layers.set(idleLayer)
+          mesh.frustumCulled = false
+          renderer.render(scene,eye)
+        } finally {
+          range.count = count
+          mesh.layers.mask = mask
+          mesh.frustumCulled = cull
+        }
+      }
+    } finally {
+      lamps.forEach((light,i) => { light.layers.mask = masks[i] })
+      lens.root.visible = shown
+      scene.fog = mist
+      renderer.setRenderTarget(target)
+    }
+    return !!queue.length
+  }
 }
 
 /** One linear-light pass. Only the out-of-focus parts sample the aperture.
@@ -202,5 +257,9 @@ export function optics(renderer: T.WebGLRenderer) {
     uniforms.stop.value = Math.min(dims.x,dims.y) / 700 * blur
     renderer.render(screen, camera)
   }
-  return { draw, finish, dispose() { image.dispose(); behind?.dispose(); ao.dispose(); occPlane.geometry.dispose(); occlusion.dispose(); material.dispose(); quad.geometry.dispose() } }
+  let surface: T.WebGLRenderTarget | undefined
+  function prepare(scene: T.Scene, lens: Lens, fog: T.Fog) {
+    return prepareSurfaces(renderer,scene,lens,fog,() => surface ??= buffer(false))
+  }
+  return { draw, finish, prepare, dispose() { surface?.dispose(); image.dispose(); behind?.dispose(); ao.dispose(); occPlane.geometry.dispose(); occlusion.dispose(); material.dispose(); quad.geometry.dispose() } }
 }

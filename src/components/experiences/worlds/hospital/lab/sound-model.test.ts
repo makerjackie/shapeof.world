@@ -43,6 +43,20 @@ afterEach(() => {
 })
 
 describe('Hospital Foley', () => {
+  it('cuts pending sounds on pause and prevents a jump across a contact from replaying it', () => {
+    const { audio, stop } = fixture()
+    audio.unlock()
+    audio.cue('vehicle')
+    audio.update(0, { zone: 'lab', progress: LAB.read - .001 })
+    audio.interrupt()
+    audio.interrupt()
+    expect(stop).toHaveBeenCalledOnce()
+    const cue = vi.spyOn(audio, 'cue')
+    audio.update(.05, { zone: 'lab', progress: LAB.read })
+    expect(cue).not.toHaveBeenCalled()
+    audio.close()
+  })
+
   it('waits for sound activation, gates hidden or muted playback, and releases once', () => {
     const f = fixture()
     f.audio.cue('lift')
@@ -67,6 +81,21 @@ describe('Hospital Foley', () => {
     f.audio.close()
     f.audio.close()
     expect(f.close).toHaveBeenCalledOnce()
+  })
+
+  it('ends in-flight effects before closing or reopening the mix', () => {
+    const f = fixture()
+    f.audio.unlock()
+    f.audio.cue('report')
+    f.audio.close()
+    f.audio.close()
+    expect(f.stop).toHaveBeenCalledOnce()
+    expect(f.close).toHaveBeenCalledOnce()
+    f.audio.unlock()
+    f.audio.cue('click')
+    f.audio.close()
+    expect(f.stop).toHaveBeenCalledTimes(2)
+    expect(f.close).toHaveBeenCalledTimes(2)
   })
 
   it('sounds contacts on continuous forward travel, without replaying a seek or scene jump', () => {

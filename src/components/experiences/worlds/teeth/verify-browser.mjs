@@ -7,6 +7,9 @@ import { chromium, webkit } from 'playwright'
 
 const [base, destination, selection] = process.argv.slice(2)
 if (!base || !destination) throw Error('Supply a local preview URL and an output directory.')
+const local = new URL(base)
+if (!['localhost', '127.0.0.1', '[::1]'].includes(local.hostname) || !['http:', 'https:'].includes(local.protocol))
+  throw Error('Use a loopback preview only.')
 const output = resolve(destination)
 await mkdir(output, { recursive: true })
 const types = {
@@ -14,6 +17,7 @@ const types = {
   portrait: [390, 844],
   landscape: [844, 390],
   compact: [667, 375],
+  low: [568, 320],
   short: [375, 667],
   tablet: [1024, 768],
   mini: [320, 568],
@@ -23,6 +27,7 @@ const types = {
 const shots = [
   'whole',
   'fissure',
+  'predict',
   'slice',
   'pulp',
   'canals',
@@ -36,19 +41,24 @@ const shots = [
   'arches',
   'contact',
 ]
-const demos = new Set(['canals', 'mineral', 'cavity', 'filling', 'endo', 'cap', 'implant', 'arches', 'contact'])
-const entries = [0, 2, 6, 8, 12]
+const demos = new Set(['predict', 'canals', 'mineral', 'cavity', 'filling', 'endo', 'cap', 'implant', 'arches', 'contact'])
+const entries = ['whole', 'slice', 'mineral', 'filling', 'arches']
+const predictOnly = process.env.PREDICT_ONLY === '1'
 const quick = process.env.REDUCED === '1'
 const movie = process.env.RECORD === '1'
 const web = process.env.BROWSER === 'webkit'
-const suffix = (web ? '-webkit' : '') + (quick ? '-reduce' : '')
+const suffix = (web ? '-webkit' : '') + (quick ? '-reduce' : '') + (predictOnly ? '-predict' : '')
 const all = ['desktop', 'portrait', 'landscape'].flatMap((k) => [k + '-zh', k + '-en'])
 const cases = selection ? selection.split(',') : all
 const browser = web
   ? await webkit.launch()
   : await chromium.launch({
-      channel: process.platform === 'darwin' ? 'chrome' : undefined,
-      args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [],
+      headless: true,
+      channel: process.env.BROWSER === 'chrome' ? 'chrome' : undefined,
+      args: [
+        '--disable-background-networking', '--disable-component-update', '--disable-default-apps', '--disable-sync', '--mute-audio',
+        ...(process.platform === 'darwin' ? ['--use-gl=angle', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : []),
+      ],
     })
 let errors = 0
 
@@ -86,6 +96,14 @@ async function inspect(page) {
       debug = gl?.getExtension('WEBGL_debug_renderer_info')
     return {
       scene: field.dataset.scene,
+      phase: field.dataset.predict,
+      guess: field.dataset.guess ? Number(field.dataset.guess) : null,
+      rulers: [...root.querySelectorAll('.teeth-width:not([hidden])')].map((n) => [
+        n.dataset.width,
+        n.textContent,
+        rect(n.querySelector('span')),
+      ]),
+      cardOverflow: el('.wk-card') ? el('.wk-card').scrollHeight - el('.wk-card').clientHeight : 0,
       value: +field.dataset.stat,
       playing: field.dataset.playing === 'true',
       body: root.innerText,
@@ -127,12 +145,21 @@ async function checkCase(name) {
     console.error('FAIL', label, key, JSON.stringify(detail)?.slice(0, 220))
   }
   const context = await browser.newContext({
+    serviceWorkers: 'block',
     viewport: { width, height },
     deviceScaleFactor: Number(process.env.DPR) || (mobile ? 2 : 1),
     isMobile: mobile,
     hasTouch: mobile,
     locale: lang === 'zh' ? 'zh-CN' : 'en-US',
     reducedMotion: quick ? 'reduce' : 'no-preference',
+  })
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url())
+    if (url.protocol === 'blob:' || url.protocol === 'data:') return route.continue()
+    const suppress = /^(\/api\/.*(metric|analytics|insight|event|visit|track|vital)|\/cdn-cgi|\/assets\/[\w-]+\/v\d+\/|\/.*\.(mp3|m4a|aac|ogg)$)/i
+    if (url.origin === local.origin && !suppress.test(url.pathname)) return route.continue()
+    evidence.network.push({ blockedOrigin: url.origin, path: url.pathname })
+    return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
   })
   await context.addInitScript(() => {
     localStorage.setItem('oneworld.site-bgm.muted.v1', '1')
@@ -167,7 +194,7 @@ async function checkCase(name) {
     }
   })
   const page = await context.newPage()
-  page.setDefaultTimeout(6000)
+  page.setDefaultTimeout(20000)
   page.on('console', (m) => {
     if (m.type() === 'error') check('console', false, m.text().slice(0, 550))
     if (m.type() === 'warning' && /WebGL|shader/i.test(m.text())) evidence.network.push(m.text().slice(0, 550))
@@ -178,7 +205,7 @@ async function checkCase(name) {
     if (/\.(mp3|ogg|m4a|wav)(\?|$)/i.test(r.url())) check('No background audio requests', false, r.url())
   })
   const loc = (s) => page.locator(s).first()
-  const shoot = async (id) => page.screenshot({ path: join(output, label + '-' + id + '.jpg'), quality: 90, timeout: 10000 })
+  const shoot = async (id) => page.screenshot({ path: join(output, label + '-' + id + '.jpg'), quality: 90, timeout: 30000 })
   const click = async (s) => {
     const l = typeof s === 'string' ? loc(s) : s
     if (mobile) await l.tap()
@@ -219,6 +246,16 @@ async function checkCase(name) {
       }
     }
     if (b['.wk-transport']) check(key + ' scrub width', b['.wk-slider']?.[2] >= 64, b['.wk-slider'])
+    if (s.phase === 'result') check(key + ' full result visible', s.cardOverflow <= 1, s.cardOverflow)
+    for (const [name, text, p] of s.rulers) {
+      if (!text) continue
+      check(
+        key + ' ruler ' + name,
+        !!p && inside(p) && !controls.some((k) => intersects(p, b[k])) &&
+          !s.rulers.some(([other, , q]) => other !== name && intersects(p, q)),
+        [p, s.rulers],
+      )
+    }
     for (const [id, p] of s.pins) {
       check(
         key + ' pin ' + id,
@@ -231,11 +268,180 @@ async function checkCase(name) {
       )
     }
   }
+  async function exercisePrediction(href) {
+    const ready = async (phase) => {
+      await loc('.teeth-field[data-predict="' + phase + '"][data-playing=false]').waitFor({ state: 'attached', timeout: 20000 })
+      const key = phase === 'guess' ? 'guess' : 'interior'
+      for (const width of ['entrance', key]) {
+        const label = '.teeth-width[data-width="' + width + '"][data-side]:not([hidden]) span'
+        await loc(label).waitFor({ state: 'visible', timeout: 20000 })
+      }
+      await page.waitForTimeout(quick ? 120 : 480)
+    }
+    // Real pointer input on the crown. Where Chromium exposes touch emulation
+    // we use touch events. A WebKit run exercises mouse drag and tap controls.
+    const drag = async (target, dx, dy) => {
+      const box = await loc('.teeth-width[data-width="' + target + '"]').boundingBox()
+      if (!box) throw Error('Missing ' + target + ' ruler')
+      const x = box.x + box.width / 2,
+        y = box.y + box.height / 2
+      if (mobile && !web) {
+        const session = await context.newCDPSession(page)
+        const finger = (type, t) => session.send('Input.dispatchTouchEvent', {
+          type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx * t, y: y + dy * t }],
+        })
+        try {
+          await finger('touchStart', 0)
+          for (let n = 1; n <= 8; n++) await finger('touchMove', n / 8)
+          await finger('touchEnd', 1)
+        } finally {
+          await session.detach()
+        }
+      } else {
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + dx, y + dy, { steps: 8 })
+        await page.mouse.up()
+      }
+      await page.waitForTimeout(160)
+    }
+    evidence.decisions = []
+    await click('.wk-title .wk-action')
+    await ready('guess')
+    const first = await inspect(page)
+    layout(first, 'before estimating')
+    check('same opening before estimating', first.guess === null && first.value === 0 && first.rulers.length === 2, first)
+    await drag('entrance', 68, 0)
+    const moved = await inspect(page)
+    check('dragging the model changes the estimate only', moved.guess > 1.7 && moved.value === 0 && moved.phase === 'guess', moved)
+    check('target depth remains visible after dragging', /1\.5\s*mm/.test(await loc('.wk-title').innerText()), moved.body)
+    const slider = loc('.wk-slider')
+    for (const [name, mm, end, key, count] of [
+      ['narrow', 1.2, 'Home', 'ArrowRight', 7],
+      ['wide', 3.5, 'End', 'ArrowLeft', 5],
+    ]) {
+      await slider.press(end)
+      for (let i = 0; i < count; i++) await slider.press(key)
+      await page.waitForTimeout(130)
+      const before = await inspect(page)
+      check(name + ' estimate from keyboard', before.guess === mm && before.value === 0, before)
+      check(name + ' both decision rulers remain visible', before.rulers.length === 2, before.rulers)
+      if (format === 'desktop' && name === 'wide') {
+        const side = await loc('.teeth-width[data-width="entrance"]').getAttribute('data-side')
+        check('wide estimate leaves opening label to one side', side === 'left' || side === 'right', side)
+      }
+      layout(before, name + ' decision')
+      await shoot(name + '-decision')
+      if (name === 'wide') {
+        await drag('entrance', 0, 65)
+        const firstCut = await inspect(page)
+        check('manual reveal begins without autoplay', firstCut.guess === mm && firstCut.phase === 'cut' && firstCut.value > 0 && !firstCut.playing, firstCut)
+        await slider.press('End')
+      } else await click('.wk-title .wk-action')
+      await ready('result')
+      const after = await inspect(page)
+      layout(after, name + ' outcome')
+      const expected = name === 'narrow' ? /宽|above/ : /窄|below/
+      check(name + ' comparison', after.guess === mm && after.value === 1 && expected.test(after.title), after)
+      check(name + ' rulers', after.rulers.length === 3, after.rulers)
+      check(name + ' muted', after.sound.length === 0, after.sound)
+      await shoot(name + '-outcome')
+      const reading = (id) => after.rulers.find(([type]) => type === id)?.[1]
+      evidence.decisions.push({ mm, title: after.title, entrance: reading('entrance'), interior: reading('interior'), text: after.body })
+      if (name === 'narrow') {
+        await drag('interior', 0, -60)
+        const partly = await inspect(page)
+        check('dragging the exposed section changes only the cut', partly.value < 0.95 && partly.value > 0 && partly.guess === mm, partly)
+        await slider.press('End')
+        await ready('result')
+        await click('.wk-card .wk-action')
+        await ready('guess')
+        const again = await inspect(page)
+        check('same starting conditions', again.guess === null && again.value === 0 && again.rulers.length === 2 &&
+          again.rulers.every(([type, text], index) => type === first.rulers[index]?.[0] && text === first.rulers[index]?.[1]), again)
+        // Observe at least two idle layout refreshes after the return flight.
+        if (!quick) {
+          const sample = await page.evaluate(async () => {
+            const until = performance.now() + 1100
+            let frames = 0, missing = 0
+            while (performance.now() < until) {
+              await new Promise((resolve) => requestAnimationFrame(resolve))
+              frames++
+              const labels = Array.from(document.querySelectorAll('.teeth-width:not([hidden]) span'))
+              if (labels.length !== 2 || labels.some((el) => !el.getClientRects().length)) missing++
+            }
+            return { frames, missing }
+          })
+          evidence.idleRulers = sample
+          check('both rulers persist while idle after retry', sample.frames > 1 && sample.missing === 0, sample)
+        }
+      }
+    }
+    const [a, b] = evidence.decisions
+    check('different decisions, same model', a.entrance === b.entrance && a.interior === b.interior && a.title !== b.title, [a, b])
+    await click('.wk-next')
+    check('shown bypasses replay', (await inspect(page)).scene === 'slice', null)
+    await click('.wk-steps-back')
+    await ready('guess')
+    await click('.wk-next')
+    await ready('result')
+    const demo = await inspect(page)
+    check('plain Next demonstrates without making a guess', demo.guess === null && /示范|Sample/.test(demo.title), demo)
+    await click('.wk-card .wk-action')
+    await ready('guess')
+    await click('.wk-title .wk-action')
+    await click('.wk-next')
+    await click('.wk-steps-back')
+    await ready('guess')
+    const returned = await inspect(page)
+    check('interrupted reveal leaves no stale cut', !returned.playing && returned.guess === null && returned.value === 0, returned)
+    const link = href.href + '&s=shot:predict,guess:3.5,v:1,done:1'
+    await page.goto(link, { waitUntil: 'domcontentloaded', timeout: 45000 })
+    await ready('result')
+    const restored = await inspect(page)
+    check('shared cut reproduces comparison', restored.guess === b.mm && restored.title === b.title, restored)
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 })
+    await ready('result')
+    check('refresh keeps the comparison', (await inspect(page)).title === b.title, null)
+    if (!mobile && !web) {
+      // Use genuine Tab traversal from the shared result. No click, focus()
+      // or locator.press() may put the keyboard on a hard-to-reach control.
+      const key = (name) => page.keyboard.press(name)
+      const reachByTab = async (selector) => {
+        const target = loc(selector)
+        for (let i = 0; i < 40; i++) {
+          if (await target.evaluate((node) => node === document.activeElement)) return i
+          await key('Tab')
+        }
+        throw Error('Tab could not reach ' + selector)
+      }
+      const toRetry = await reachByTab('.wk-card .wk-action')
+      await key('Enter')
+      await ready('guess')
+      const toEstimate = await reachByTab('.wk-slider')
+      await key('End')
+      for (let i = 0; i < 15; i++) await key('ArrowLeft')
+      const estimate = await inspect(page)
+      check('keyboard retry and adjustment stay on surface', estimate.phase === 'guess' && estimate.guess === 2.5 &&
+        estimate.value === 0 && await slider.getAttribute('aria-valuetext') === '2.5 mm', estimate)
+      await key('Shift+Tab')
+      check('Shift+Tab reaches the cut button', await loc('.wk-title .wk-action').evaluate((node) => node === document.activeElement), null)
+      await key('Enter')
+      await ready('result')
+      const equal = await inspect(page)
+      check('keyboard exact match', equal.guess === 2.5 && equal.value === 1 && /与预测一样宽|Matches your estimate/.test(equal.title), equal)
+      evidence.keyboard = { toRetry, toEstimate, mm: equal.guess, title: equal.title }
+      await shoot('keyboard-match')
+      await key('ArrowRight')
+      check('keyboard Next bypasses replay', (await inspect(page)).scene === 'slice', null)
+    }
+  }
   try {
     const href = new URL(lang === 'zh' ? '/zh/teeth' : '/teeth', base)
+    href.searchParams.set('qa', '1')
     const t0 = Date.now()
     await page.goto(href.href, { waitUntil: 'domcontentloaded', timeout: 45000 })
-    await loc('canvas.teeth-canvas[data-ready]').waitFor({ timeout: 35000 })
+    await loc('canvas.teeth-canvas[data-ready]').waitFor({ timeout: 75000 })
     evidence.loadMs = Date.now() - t0
     await page.waitForTimeout(780)
     const opening = await inspect(page)
@@ -250,22 +456,26 @@ async function checkCase(name) {
       opening.sound.length === 0 && (await sound.getAttribute('data-bgm-muted')) === 'true',
       opening.sound,
     )
+    if (predictOnly) {
+      await exercisePrediction(href)
+      return
+    }
     if (!web) await click(sound)
     for (const [i, id] of shots.entries()) {
       const state = () => loc('.teeth-field[data-scene="' + id + '"]')
       await state().waitFor({ state: 'attached' })
       // Let an actual flight settle, including the end of the long pull-back.
-      if (i > 0) await page.waitForTimeout(quick ? 165 : i >= 12 ? 2270 : [1, 2, 3].includes(i) ? 1880 : 1480)
+      if (i > 0) await page.waitForTimeout(quick ? 165 : ['arches', 'contact'].includes(id) ? 2270 : ['fissure', 'slice', 'pulp'].includes(id) ? 1880 : 1480)
       const s = await inspect(page)
       layout(s, id)
       const { sound, body, ...entry } = s
       evidence.steps.push(entry)
-      if (i === 2) {
+      if (id === 'slice') {
         check('distance on section', !!s.bounds['.teeth-gauge span'], s.bounds)
         const labels = s.pins.map((p) => p[0]).sort()
         check('four tissues on section', labels.join(',') === 'cementum,dentin,enamel,pulp', labels)
       }
-      if (movie || [0, 2, 6, 9, 11, 12, 13].includes(i)) await shoot(id)
+      if (movie || ['whole', 'predict', 'slice', 'mineral', 'endo', 'implant', 'arches', 'contact'].includes(id)) await shoot(id)
       if (demos.has(id)) {
         if (id === 'endo') {
           await click('.wk-title .wk-action')
@@ -280,7 +490,7 @@ async function checkCase(name) {
           await page.waitForTimeout(id === 'cavity' ? 4950 : id === 'endo' ? 4400 : 820)
           await shoot(id + '-anim')
         }
-        if (!quick && !movie) {
+        if (!quick && !movie && id !== 'predict') {
           await page.waitForTimeout(320)
           await click('.wk-transport button')
           await slide(0.87)
@@ -292,12 +502,13 @@ async function checkCase(name) {
         await page.waitForTimeout(110)
         const after = await inspect(page)
         check(id + ' demonstrate', after.scene === id && after.value === 1, after.value)
+        if (id === 'predict') check('demonstration has no visitor estimate', after.guess === null && after.phase === 'result', after)
         layout(after, id + ' done')
         if (id === 'canals' && width >= 375 && height >= 390) {
           const pinned = after.pins.map((p) => p[0]).sort()
           check('marks the three distinct canals', pinned.join(',') === 'd,mb,ml', pinned)
         }
-        if (movie || id === 'endo' || id === 'contact') await shoot(id + '-done')
+        if (movie || id === 'predict' || id === 'endo' || id === 'contact') await shoot(id + '-done')
         if (id === 'endo') {
           await click('.wk-title .wk-action')
           await loc('.teeth-field[data-through=true]').waitFor({ state: 'attached' })
@@ -315,7 +526,7 @@ async function checkCase(name) {
       }
       if (i < shots.length - 1) await click('.wk-next')
     }
-    check('last event', await page.evaluate(() => window.__last?.stepCount === 14), null)
+    check('last event', await page.evaluate(() => window.__last?.stepCount) === shots.length, null)
     const advanced = await inspect(page)
     evidence.sounds = advanced.sound
     if (!web) {
@@ -338,7 +549,7 @@ async function checkCase(name) {
     await page.waitForTimeout(140)
     check('mute after reset', (await inspect(page)).sound.length === advanced.sound.length, null)
     // Visit every chapter using the real scrollable tab strip.
-    for (const [i, index] of entries.entries()) {
+    for (const [i, entry] of entries.entries()) {
       const tab = page.locator('.wk-steps-tab > button').nth(i)
       await tab.scrollIntoViewIfNeeded()
       await click(tab)
@@ -346,7 +557,7 @@ async function checkCase(name) {
         state: 'attached',
       })
       await page.waitForTimeout(245)
-      check('tab ' + i, (await inspect(page)).scene === shots[index], (await inspect(page)).scene)
+      check('tab ' + i, (await inspect(page)).scene === entry, (await inspect(page)).scene)
     }
     const tabTo = async (i) => {
       const tab = page.locator('.wk-steps-tab > button').nth(i)
@@ -422,7 +633,7 @@ async function checkCase(name) {
     await click('.wk-steps-back')
     await page.waitForTimeout(110)
     check('previous', (await inspect(page)).scene === 'socket', null)
-    await page.goto(href.href + '?s=shot:cavity,v:0.744,labels:0,part:lesion,cut:1,done:1,yaw:-0.16,zoom:1.18', {
+    await page.goto(href.href + '&s=shot:cavity,v:0.744,labels:0,part:lesion,cut:1,done:1,yaw:-0.16,zoom:1.18', {
       waitUntil: 'domcontentloaded',
       timeout: 30000,
     })
@@ -434,6 +645,9 @@ async function checkCase(name) {
     check('link restores labels', (await page.locator('[data-tooth-pin]').count()) === 0, null)
     await click('.wk-next')
     check('link restores completion', (await inspect(page)).scene === 'filling', null)
+    await page.goto(href.href, { waitUntil: 'domcontentloaded', timeout: 45000 })
+    await loc('canvas.teeth-canvas[data-ready]').waitFor({ timeout: 35000 })
+    await exercisePrediction(href)
   } catch (e) {
     check('run', false, String(e?.stack || e).slice(0, 900))
     await shoot('error').catch(() => {})

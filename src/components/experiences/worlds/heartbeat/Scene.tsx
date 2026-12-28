@@ -5,13 +5,15 @@ import { Bloom, EffectComposer, SMAA } from '@react-three/postprocessing'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject } from 'react'
 import * as T from 'three'
 import { useShareCapture } from '~/components/experiences/useShareableState'
-import { isWorldPaused } from '~/lib/world-playback'
+import { isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
+import { useWorldReducedMotion } from '~/lib/world-motion'
 import { Landmarks, ProjectLandmarks } from './Landmarks'
 import type { PinId, Shot } from './content'
 import type { View } from './Heart'
 import { Wires } from './Signal'
 import { Body, useWarmHeart } from './Body'
 import { Film } from './tone'
+import { limitedHeart, lowerHeartDensity } from './quality'
 import { Tour, type Trip } from './Tour'
 import { film } from '~/components/experiences/world-kit/film'
 
@@ -76,7 +78,10 @@ function useStageRoom(mode: Mode, shotKey: string, card: boolean) {
 /** Flies the camera to each stop, then leaves it to the visitor. Following a cell, it carries the visitor's angle along. */
 type Controller = MutableRefObject<ComponentRef<typeof OrbitControls> | null>
 function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: { controls: Controller; card: boolean; view: MutableRefObject<View>; mode: Mode; shot: Shot; shotKey: string; reset: number; trip: MutableRefObject<Trip>; spin: MutableRefObject<boolean> }) {
-  const { camera, scene, size } = useThree(), room = useStageRoom(mode, shotKey, card)
+  const reduced = useWorldReducedMotion()
+  const { camera, scene, size, invalidate } = useThree(), room = useStageRoom(mode, shotKey, card)
+  useLayoutEffect(() => { if (shotKey === 'sounds') invalidate() }, [room, shotKey, invalidate])
+  const lastFit = useRef<{ distance: number; key: string; reset: number } | null>(null)
   const cutFrame = useRef(shotKey === 'rooms' ? 1 - T.MathUtils.smoothstep(view.current.open, .45, .90) : 0)
   const flight = useRef<{ t: number; from: T.Vector3; to: T.Vector3; a: T.Vector3; b: T.Vector3 } | null>(null), shift = useRef<{ x: number; y: number } | null>(null), first = useRef(true), sway = useRef(0), aim = useMemo(() => new T.Vector3(), [])
   useEffect(() => { sway.current = 0 }, [mode, reset])
@@ -84,10 +89,17 @@ function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: {
     if (!(camera instanceof T.PerspectiveCamera)) return
     const half = Math.tan(T.MathUtils.degToRad(camera.fov / 2)), distance = Math.max(shot.radius / (half * room.height), shot.radius * (shot.wide ?? 1) / (half * size.width / size.height * room.width))
     const to = new T.Vector3(...shot.from).normalize().multiplyScalar(distance), orbit = controls.current, target = new T.Vector3(...shot.at)
-    if (first.current || !orbit) { camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
+    // Following one leaflet should not undo the visitor's rotation or
+    // magnification each time a translated caption wraps onto another line.
+    const was = lastFit.current
+    if (orbit && shotKey === 'sounds' && was?.key === shotKey && was.reset === reset) {
+      to.copy(flight.current?.to ?? camera.position.clone().sub(orbit.target)).multiplyScalar(distance / was.distance)
+    }
+    lastFit.current = { distance, key: shotKey, reset }
+    if (first.current || !orbit || reduced) { flight.current = null; camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
     else flight.current = { t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target }
     // Reframe on orientation changes and major layout changes, never during a pinch.
-  }, [camera, shot, shotKey, reset, room.width, room.height, size.width, size.height])
+  }, [camera, shot, shotKey, reset, room.width, room.height, size.width, size.height, reduced])
   useFrame((_, delta) => {
     if (!(camera instanceof T.PerspectiveCamera)) return
     const orbit = controls.current, f = flight.current, dt = Math.min(delta, .1)
@@ -104,11 +116,12 @@ function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: {
       if (f.t === 1) { flight.current = null; orbit.update() }
     } else if (orbit) {
       if (mode === 'follow') { const by = aim.sub(orbit.target).multiplyScalar(1 - Math.exp(-4.5 * dt)); orbit.target.add(by); camera.position.add(by) }
-      else if (shotKey === 'front' && spin.current) { const was = sway.current; sway.current += dt; camera.position.sub(orbit.target).applyAxisAngle(UP, (Math.sin(sway.current * .16) - Math.sin(was * .16)) * .55).add(orbit.target) }
+      else if (!reduced && shotKey === 'front' && spin.current) { const was = sway.current; sway.current += dt; camera.position.sub(orbit.target).applyAxisAngle(UP, (Math.sin(sway.current * .16) - Math.sin(was * .16)) * .55).add(orbit.target) }
     }
     const x = (room.x - .5) * size.width, y = (room.y - .5) * size.height, now = shift.current ??= { x, y }
-    now.x = T.MathUtils.damp(now.x, x, 3.5, delta)
-    now.y = T.MathUtils.damp(now.y, y, 3.5, delta)
+    now.x = reduced ? x : T.MathUtils.damp(now.x, x, 3.5, delta)
+    now.y = reduced ? y : T.MathUtils.damp(now.y, y, 3.5, delta)
+    if (shotKey === 'sounds' && (flight.current || Math.abs(now.x - x) + Math.abs(now.y - y) > .1)) invalidate()
     // Halfway through the cut the arch stands much taller than the rooms.
     // Follow the same damping as the section plane. Work in model millimetres
     // so a visitor's own zoom and angle remain independent of this framing.
@@ -126,13 +139,66 @@ function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: {
   return <OrbitControls ref={controls} makeDefault enablePan={false} enableDamping dampingFactor={.07} minDistance={90} maxDistance={2200} minPolarAngle={.1} maxPolarAngle={3.04} onStart={() => { flight.current = null; spin.current = false }} />
 }
 
-function Clock({ onTick }: { onTick: (dt: number) => void }) { useFrame((_, delta) => { onTick(!document.hidden && !isWorldPaused() ? Math.min(delta, .1) : 0) }, -5); return null }
+/** A comparison frame parked on a valve only needs another draw after
+ * an interaction, a restored tab, or a visible change in the 3D scene. */
+function Clock({ onTick }: { onTick: (dt: number) => void }) {
+  const { invalidate, frameloop } = useThree()
+  useLayoutEffect(() => { if (frameloop === 'demand') invalidate() })
+  useEffect(() => {
+    if (frameloop !== 'demand') return
+    const wake = () => invalidate()
+    const unsubscribe = subscribeWorldPlayback({ onResume: wake })
+    document.addEventListener('visibilitychange', wake)
+    return () => {
+      unsubscribe()
+      document.removeEventListener('visibilitychange', wake)
+    }
+  }, [frameloop, invalidate])
+  useFrame(({ gl }, delta) => {
+    onTick(!document.hidden && !isWorldPaused() && !gl.getContext().isContextLost() ? Math.min(delta, .1) : 0)
+  }, -5)
+  return null
+}
 
-export function Scene({ view, trip, mode, shot, shotKey, reset, spin, pins, picked, pinName, onPick, onTick }: {
-  view: MutableRefObject<View>; trip: MutableRefObject<Trip>; mode: Mode; shot: Shot; shotKey: string; reset: number; spin: MutableRefObject<boolean>
+/** Keep the post-processing passes mounted across clock and caption changes.
+ * The composer removes and rebuilds its depth targets if children change.
+ * Retire lost GPU objects before the restored context takes over. */
+function Finish({ pipeline, simple }: { pipeline: MutableRefObject<ComponentRef<typeof EffectComposer> | null>; simple: boolean }) {
+  const gl = useThree(s => s.gl), invalidate = useThree(s => s.invalidate)
+  const [generation, replace] = useState(0)
+  const layers = useMemo(() => {
+    const film = new Film()
+    const node = (
+      <EffectComposer key={generation} ref={pipeline} stencilBuffer multisampling={simple ? 0 : 4}>
+        <Bloom mipmapBlur intensity={.32} luminanceThreshold={1.1} luminanceSmoothing={.6} radius={.62} />
+        <primitive object={film} />
+        <SMAA />
+      </EffectComposer>
+    )
+    return { film, node }
+  }, [generation, pipeline, simple])
+  useEffect(() => () => layers.film.dispose(), [layers])
+  useLayoutEffect(() => {
+    const canvas = gl.domElement
+    const lost = () => pipeline.current?.dispose()
+    const restore = () => { replace(n => n + 1); invalidate() }
+    canvas.addEventListener('webglcontextlost', lost)
+    canvas.addEventListener('webglcontextrestored', restore)
+    return () => {
+      canvas.removeEventListener('webglcontextlost', lost)
+      canvas.removeEventListener('webglcontextrestored', restore)
+    }
+  }, [gl, invalidate, pipeline])
+  return layers.node
+}
+
+export function Scene({ view, trip, mode, resting, shot, shotKey, reset, spin, pins, picked, pinName, onPick, onTick }: {
+  view: MutableRefObject<View>; trip: MutableRefObject<Trip>; mode: Mode; resting: boolean; shot: Shot; shotKey: string; reset: number; spin: MutableRefObject<boolean>
   pins: readonly PinId[]; picked: PinId | null; pinName: (id: PinId) => string; onPick: (id: PinId) => void; onTick: (dt: number) => void
 }) {
-  const simple = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches, []), [sharp, setSharp] = useState(2), film_ = useMemo(() => new Film(), [])
+  const limited = useMemo(() => typeof navigator !== 'undefined' && limitedHeart(navigator), [])
+  const simple = useMemo(() => limited || (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches), [limited])
+  const [sharp, setSharp] = useState(limited ? 1 : 2)
   const layer = useRef<HTMLDivElement>(null), controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const composer = useRef<ComponentRef<typeof EffectComposer>>(null)
   // WebGL discards the last frame. Redraw it only if a share card asks for it.
@@ -174,14 +240,17 @@ export function Scene({ view, trip, mode, shot, shotKey, reset, spin, pins, pick
       pipeline.render(0)
     }
   }, [mode, shot, view, trip]))
-  useEffect(() => () => film_.dispose(), [film_])
   useWarmHeart(mode === 'open' || mode === 'follow')
-  const [dpr, watching] = useFine([1, sharp], 0.5)
+  const [dpr, watching, finer] = useFine([Math.min(1, sharp), sharp], limited ? 0 : .5)
   return (
     <>
-      <Canvas className={mode === 'follow' ? 'hb-circuit' : undefined} dpr={dpr} camera={{ fov: 24, near: 10, far: 3000 }} gl={{ antialias: false, stencil: true, powerPreference: 'high-performance' }}>
+      <Canvas frameloop={resting ? 'demand' : 'always'} className={mode === 'follow' ? 'hb-circuit' : undefined} dpr={dpr} camera={{ fov: 24, near: 10, far: 3000 }} gl={{ antialias: false, stencil: true, powerPreference: 'high-performance' }}>
         {watching}
-        <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />
+        <PerformanceMonitor iterations={8}
+          onDecline={({ averages }) => {
+            if (!finer && !('__film' in globalThis)) setSharp(d => lowerHeartDensity(d, window.devicePixelRatio, averages))
+          }}
+          onIncline={() => { if (sharp < 1) setSharp(1) }} />
         <color attach="background" args={['#020203']} />
         <Suspense fallback={null}>
           <Clock onTick={onTick} />
@@ -191,11 +260,7 @@ export function Scene({ view, trip, mode, shot, shotKey, reset, spin, pins, pick
           <ProjectLandmarks layer={layer} ids={pins} picked={picked} />
         </Suspense>
         <Rig controls={controls} card={!!picked} view={view} mode={mode} shot={shot} shotKey={shotKey} reset={reset} trip={trip} spin={spin} />
-        <EffectComposer ref={composer} stencilBuffer multisampling={simple ? 0 : 4}>
-          <Bloom mipmapBlur intensity={.32} luminanceThreshold={1.1} luminanceSmoothing={.6} radius={.62} />
-          <primitive object={film_} />
-          <SMAA />
-        </EffectComposer>
+        <Finish pipeline={composer} simple={simple} />
       </Canvas>
       <Landmarks layer={layer} ids={pins} name={pinName} picked={picked} onPick={onPick} />
     </>

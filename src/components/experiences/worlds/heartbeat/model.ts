@@ -85,6 +85,16 @@ export function poseAt(ms: number, t: Times): Pose {
 }
 export const volumeAt = (ms: number, t: Times) => FULL - STROKE * squeezeAt(ms, t)
 
+/** A qualitative pressure gradient, not reconstructed pressure readings. In
+ * this ideal one-way model a reversal closes the valve, without regurgitation.
+ * The short stretch with the inlet open but almost no flow is intentional. */
+export function leftHeartAt(ms: number, t: Times) {
+  const x = since(ms, t), pose = poseAt(ms, t)
+  const stage = x < t.eject ? 'compress' : x < t.stop ? 'eject' : x < t.fill ? 'relax' : 'fill'
+  const flow = pose.out > 0 ? 'out' : pose.through > 0 ? 'in' : 'still'
+  return { stage, flow, volume: FULL - STROKE * pose.squeeze, inlet: pose.inlet, outlet: pose.outlet } as const
+}
+
 /** Lead II as a sum of bell curves, in millivolts. Drawn to match the clock above, not recorded from a person. */
 export function ecgAt(ms: number, t: Times): number {
   let v = 0

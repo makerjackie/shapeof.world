@@ -45,7 +45,7 @@ function visible(id: PinId, p: T.Vector3) {
 /** All markers project in a single pass, after the camera and walls move.
  * Measure text only on layout changes, never during a heartbeat. */
 export function ProjectLandmarks({ layer, ids, picked }: Pick<Props, 'layer' | 'ids' | 'picked'>) {
-  const { width, height } = useThree(s => s.size)
+  const { width, height } = useThree(s => s.size), invalidate = useThree(s => s.invalidate)
   const marks = useRef<Mark[]>([]), controls = useRef<Box[]>([])
   const point = useRef(new T.Vector3())
   useLayoutEffect(() => {
@@ -71,13 +71,14 @@ export function ProjectLandmarks({ layer, ids, picked }: Pick<Props, 'layer' | '
         item.w = item.label.offsetWidth
         item.h = item.label.offsetHeight
       }
+      invalidate()
     }
     const observer = new ResizeObserver(measure)
     items.forEach(a => observer.observe(a.label))
     bars.forEach(b => observer.observe(b))
     measure()
     return () => { observer.disconnect(); marks.current = [] }
-  }, [layer, ids, picked, width, height])
+  }, [layer, ids, picked, width, height, invalidate])
 
   useFrame(({ camera }) => {
     if (!marks.current.length || layer.current?.dataset.selection !== (picked ?? '')) return

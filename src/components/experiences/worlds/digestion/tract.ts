@@ -85,7 +85,7 @@ export function makeTract(): Lens {
   const chyme = makeChyme(texture), bolus = makeBolus()
   const glands = makeGlands(texture), tail = appendix(), water = makeWater(largeRows)
   root.add(esophagus.mesh, stomach.mesh, pylorus.mesh, bowel.mesh, colon.mesh, tail, water.beads, glands.root, chyme.root, bolus.root)
-  const marker = new Vector3()
+  const marker = new Vector3(), heading = new Vector3()
   let visible = false
 
   function frame(f: Frame) {
@@ -136,14 +136,20 @@ export function makeTract(): Lens {
     } else {
       bolus.place(largeRows, colonic, .212 - .044 * colonic, 'fibre', true)
     }
+    if (f.tracing) {
+      if (churn) {
+        chyme.recirculate(heading, peristalsis-.20)
+        heading.sub(bolus.root.position)
+      } else heading.copy(bolus.direction)
+    }
     marker.copy(bolus.root.position)
     marker.z += bolus.root.scale.x * .91
-    visible = bolus.root.visible && bolus.root.scale.x > .035
+    visible = (!!f.tracing || bolus.root.visible) && bolus.root.scale.x > .035
   }
   return {
     root,
     frame,
     shot(beat) { return shots[beat as keyof typeof shots] ?? shots.stomach },
-    marker(out) { out.copy(marker); return visible },
+    marker(out, tangent) { out.copy(marker); tangent?.copy(heading); return visible },
   }
 }

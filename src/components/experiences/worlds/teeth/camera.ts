@@ -55,6 +55,7 @@ export function aim(v: Visit, time: number, free: boolean, amount = Number(v.sec
       return view(0, -4.14, 0, -0.31 + drift, 0.245, -0.022, 20.25, 26.98)
     case 'mineral':
       return view(-0.46, 5.24, 0.1, 0.36 + drift, 0.71 + drift, 0.051, 6.77, 6.22)
+    case 'predict':
     case 'cavity':
       return view(-0.34, 3.36, 0.05, -0.18 + drift, mix(0.82, 0.37, amount), -0.03, 11.8, 10.6)
     case 'filling':

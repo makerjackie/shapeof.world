@@ -1,8 +1,8 @@
-import { PerspectiveCamera, Vector3 } from 'three'
+import { Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { distanceAt, occlusal, onSection } from './anatomy'
 import { buildAnatomy, type PreparedAnatomy } from './contours'
-import { CANALS, MOLAR, ROOF, SHOTS, arrive, canalAt, sectionZ, toothState, type Visit } from './model'
+import { CANALS, ENTRANCE, INTERIOR, MOLAR, ROOF, SHOTS, arrive, canalAt, sectionZ, toothState, type Visit } from './model'
 import { cutGeometry, shellGeometry } from './surface'
 import { createExhibit, landmarks } from './exhibit'
 
@@ -49,6 +49,43 @@ describe('the section and the shell come from one anatomical field', () => {
     }
     expect(Math.abs(roof - ROOF)).toBeLessThan(0.2)
     expect(Math.abs(top - roof - MOLAR.roofDepth)).toBeLessThan(0.2)
+  })
+
+  it('measures the rendered walls of one unchanged cavity while moving the cut or revising the prediction', () => {
+    const exhibit = createExhibit(field, model)
+    const inspect = (value: number, guess: number) => {
+      const v = { ...arrive('predict'), value, guess, done: value > 0 }
+      exhibit.update(v, 0, toothState(v).cut, 0, 0, 0, null, 900)
+      exhibit.scene.updateMatrixWorld(true)
+      const walls: Mesh[] = []
+      exhibit.scene.traverseVisible((object) => {
+        if (object instanceof Mesh && object.userData.part === 'lesion') walls.push(object)
+      })
+      expect(walls.length).toBe(1)
+      return walls[0]
+    }
+    try {
+      const before = inspect(0, 1.2)
+      const initial = before.geometry.getAttribute('position').array.slice()
+      for (const [value, guess] of [[0.75, 1.2], [1, 1.2], [0, 3.5], [1, 3.5]]) {
+        const wall = inspect(value, guess)
+        expect(wall).toBe(before)
+        expect(wall.geometry.getAttribute('position').array.every((v, i) => v === initial[i])).toBe(true)
+      }
+      // This checks the actual triangulated wall, independently of pitSpan's
+      // analytic intersection. Allow less than half a displayed tenth of a mm.
+      for (const { left, right, y, z } of [ENTRANCE, INTERIOR]) {
+        const ray = new Raycaster(new Vector3(-5, y, z), new Vector3(1, 0, 0))
+        const hits = ray.intersectObject(before, false)
+        expect(hits.length).toBeGreaterThanOrEqual(2)
+        expect(Math.abs(hits[0].point.x - left)).toBeLessThan(0.05)
+        expect(Math.abs(hits[hits.length - 1].point.x - right)).toBeLessThan(0.05)
+      }
+      expect(distanceAt(field, INTERIOR.left, INTERIOR.y, INTERIOR.z, 1)).toBeLessThan(0)
+      expect(distanceAt(field, INTERIOR.right, INTERIOR.y, INTERIOR.z, 1)).toBeLessThan(0)
+    } finally {
+      exhibit.dispose()
+    }
   })
 
   it('seals the cut against the irregular enamel around the intact central groove', () => {

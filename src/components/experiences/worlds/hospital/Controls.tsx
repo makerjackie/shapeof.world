@@ -4,7 +4,8 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { SLICE_COUNT, sliceIndex } from './imaging/layers'
 import { lightCount, visibleLightCount } from './operating'
 import { ANGLES } from './tomography'
-import { durations, followCase, isExperiment, replayReceipt, reportReceipt, simulate, stations, type Story } from './model'
+import { caseClock, durations, followCase, isExperiment, replayReceipt, reportReceipt, simulate, stations, type Story } from './model'
+import { wallClock } from './case-clock'
 
 export type Update = (patch: Partial<Story>) => void
 
@@ -85,6 +86,8 @@ export function Waiting({ state }: { state: Story }) {
   const report = useMemo(() => simulate(state.arrivals, state.booked), [state.arrivals, state.booked])
   const names = { desk: tx('挂号'), analysis: tx('检验'), scanner: 'CT', dispense: tx('取药') }
   const max = Math.max(8, report.rows[report.worst].mean)
+  const visible = caseClock(state.arrivals).total
+  const minutes = (visible - caseClock(48).total) / 60
   return (
     <section className="hospital-queues" aria-label={tx('模拟等待时间')}>
       <small>{tx('模拟 · 平均排队时间（分钟）')}</small>
@@ -99,6 +102,9 @@ export function Waiting({ state }: { state: Story }) {
           </li>
         })}
       </ol>
+      <small className="hospital-receipt">A17 · {tx('诊室可见')} <b>{wallClock(visible)}</b>
+        {minutes !== 0 && <span> +{minutes} {tx('分钟')}</span>}
+      </small>
     </section>
   )
 }

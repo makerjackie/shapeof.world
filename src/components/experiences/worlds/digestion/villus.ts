@@ -285,7 +285,7 @@ export function makeVillus(): Lens {
   under.position.set(-.18,1.36,.59)
   hero.add(under)
   const p = v3()
-  let show = true
+  let show = true, phase = 0
   return {
     root, mist: {color:'#381728',near:6.65,far:11.1}, shot: () => ({ eye:[.63,.6,5.95],look:[.05,.29,0],dive:[.29,.6,.19] }),
     frame(f) {
@@ -302,7 +302,7 @@ export function makeVillus(): Lens {
       mat.color.set(pigment[f.nutrient])
       mat.emissive.copy(mat.color)
       beacon.material.color.copy(mat.color)
-      const at = loop(age/5.7+.026)
+      const at = phase = loop(age/5.7+.026)
       for (let i = 0; i < 17; i++) {
         const u = loop(at+i/17)
         lane.getPointAt(u,p)
@@ -315,9 +315,14 @@ export function makeVillus(): Lens {
         cargo.place(i,p.x,p.y,p.z,r,fibre ? r*2.5 : r,r,0,i+t,i+.58*t)
       }
       cargo.update()
-      show = at>.012 && at<.986 && (fibre || at<.23 || f.cut>.42)
+      show = at>.012 && at<.986 && (fibre || at<.23 || f.cut>.42 || !!f.tracing)
       beacon.visible = show
     },
-    marker(out) { hero.updateWorldMatrix(true,false); out.copy(beacon.position).applyMatrix4(hero.matrixWorld); return show },
+    marker(out, tangent) {
+      hero.updateWorldMatrix(true,false)
+      out.copy(beacon.position).applyMatrix4(hero.matrixWorld)
+      if (tangent) capillary.getTangentAt(phase,tangent).transformDirection(hero.matrixWorld)
+      return show
+    },
   }
 }

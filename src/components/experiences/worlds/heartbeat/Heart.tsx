@@ -18,6 +18,8 @@ export type View = {
   ready: boolean; tracking: boolean
   /** 0 empty … 1 filled with blood. */
   blood: number
+  /** A reading light on the existing left-sided leaflets, never an extra mesh. */
+  focus: 'mitral' | 'aortic' | 'both' | null
 }
 export const useHeart = () => useLoader(HeartLoader, assetUrl(HEART_URL)) as HeartData
 

@@ -28,23 +28,34 @@ type Trace = (u: number, v: number, p: T.Vector3, ink: T.Color) => void
 /** A stitched parametric surface. At u=0 and 1, use a common seam normal
  * but retain independent UVs. Colours are baked for cavity occlusion. */
 export function sheet(nx: number, ny: number, trace: Trace, stitch = true) {
-  const geo = new T.BufferGeometry(), pos: number[] = [], uv: number[] = [], tri: number[] = [], color: number[] = []
-  const p = v3(), ink = new T.Color(), row = nx + 1
+  // A dense wall has a known grid. Write directly into its final attributes
+  // instead of growing four JS arrays and copying them all on a camera cut.
+  const geo = new T.BufferGeometry(), row = nx + 1, count = row * (ny + 1)
+  const pos = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  const color = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  const uv = new T.BufferAttribute(new Float32Array(count * 2), 2)
+  const Indices = count > 65535 ? Uint32Array : Uint16Array
+  const tri = new Indices(nx * ny * 6)
+  const p = v3(), ink = new T.Color()
+  let at = 0
   for (let j = 0; j <= ny; j++) {
     for (let i = 0; i <= nx; i++) {
       const u = i / nx, v = j / ny
-      trace(u, v, p, ink.set(0xffffff))
-      pos.push(p.x, p.y, p.z)
-      uv.push(u, v)
-      color.push(ink.r, ink.g, ink.b)
+      trace(u, v, p, ink.setRGB(1,1,1))
       const k = j * row + i
-      if (i < nx && j < ny) tri.push(k, k + 1, k + row, k + 1, k + row + 1, k + row)
+      pos.setXYZ(k,p.x,p.y,p.z)
+      uv.setXY(k,u,v)
+      color.setXYZ(k,ink.r,ink.g,ink.b)
+      if (i < nx && j < ny) {
+        tri[at++] = k; tri[at++] = k + 1; tri[at++] = k + row
+        tri[at++] = k + 1; tri[at++] = k + row + 1; tri[at++] = k + row
+      }
     }
   }
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('color', new T.Float32BufferAttribute(color, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setIndex(tri)
+  geo.setAttribute('position',pos)
+  geo.setAttribute('color',color)
+  geo.setAttribute('uv',uv)
+  geo.setIndex(new T.BufferAttribute(tri,1))
   geo.computeVertexNormals()
   if (stitch) {
     const normals = geo.getAttribute('normal'), right = v3()
@@ -86,17 +97,18 @@ export function soft(tint: T.ColorRepresentation, opts: T.MeshStandardMaterialPa
  * Shared within a lens, never across independently disposed scenes. */
 export function relief(seed: number, xrepeat: number, yrepeat: number) {
   const size = 128, data = new Uint8Array(size * size)
-  const rnd = random(seed)
+  const rnd = random(seed), n = new Float32Array(size * size)
   for (let period = 4; period <= size; period *= 2) {
-    const n = Float32Array.from({ length: period ** 2 }, () => rnd())
-    const sample = (a: number, b: number) => n[(a % period) + period * (b % period)]
-    const amplitude = 67 * (4 / period) ** .35
+    for (let i=0; i<period*period; i++) n[i] = rnd()
+    // Octaves are powers of two. Keep the same wrapping and seed sequence.
+    const mask = period - 1, amplitude = 67 * (4 / period) ** .35
     for (let j = 0; j < size; j++) {
       const y = j * period / size, b = Math.floor(y)
+      const top = b*period, bottom = ((b+1) & mask)*period
       for (let i = 0; i < size; i++) {
-        const x = i * period / size, a = Math.floor(x)
+        const x = i * period / size, a = Math.floor(x), next = (a+1) & mask
         data[i + j * size] += Math.round(amplitude * mix(
-          mix(sample(a, b), sample(a+1, b), x-a), mix(sample(a, b+1), sample(a+1, b+1), x-a), y-b,
+          mix(n[top+a], n[top+next], x-a), mix(n[bottom+a], n[bottom+next], x-a), y-b,
         ))
       }
     }
@@ -168,23 +180,45 @@ export function specks(parent: T.Object3D, radius: number, count: number, tint: 
 }
 
 /** A linear O=C=O molecule. Only its carbon carries the gold tracer. */
-export function dioxide(parent: T.Object3D, radius: number) {
+export function dioxide(parent: T.Object3D, radius: number, hydrate = false) {
   const g = group(parent, 'co2')
   const c = soft('#ffd178', { emissive: '#dd7c21', emissiveIntensity: .68, roughness: .28 })
   const oxygen = soft('#eb5a4c', { roughness: .32 })
   const bond = soft('#ffe5b5', { roughness: .44 })
   const ball = new T.SphereGeometry(1, 26, 18)
-  part(g, ball, c).scale.setScalar(radius)
-  for (const side of [-1, 1]) {
-    const o = part(g, ball, oxygen)
+  const core = part(g, ball, c)
+  core.scale.setScalar(radius)
+  function oxygenArm(side: number) {
+    const arm = group(g)
+    const o = part(arm, ball, oxygen)
     o.position.x = 2.3 * radius * side
     o.scale.setScalar(radius * .88)
-    const b = part(g, new T.CylinderGeometry(.17*radius, .17*radius, 1.1*radius, 10), bond)
+    const b = part(arm, new T.CylinderGeometry(.17*radius, .17*radius, 1.1*radius, 10), bond)
     b.rotation.z = Math.PI * .5
     b.position.x = side * 1.16 * radius
+    return arm
+  }
+  const left = oxygenArm(-1), right = oxygenArm(1)
+  // A bicarbonate symbol has a third oxygen and a small white H. Preserve
+  // the centre throughout. Bond order, water and ion partners are omitted.
+  const hydroxyl = hydrate ? oxygenArm(1) : null
+  if (hydroxyl) {
+    hydroxyl.rotation.z = -Math.PI / 2
+    const h = part(hydroxyl, ball, soft('#f4fbff', {roughness:.26}))
+    h.position.set(3.12 * radius, .82 * radius, 0)
+    h.scale.setScalar(.56*radius)
   }
   glow(g, '#ffac36', radius * 7, .56)
-  return g
+  return {
+    root:g, core, left, right,
+    bicarbonate(amount: number) {
+      if (!hydroxyl) return
+      hydroxyl.visible = amount > .001
+      hydroxyl.scale.setScalar(amount)
+      left.rotation.z = -amount * Math.PI / 6
+      right.rotation.z = amount * Math.PI / 6
+    },
+  }
 }
 
 /** A smooth biconcave surface of revolution, not a torus. One unit is a radius. */

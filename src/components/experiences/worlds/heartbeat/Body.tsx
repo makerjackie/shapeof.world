@@ -7,6 +7,8 @@ import { Blood } from './Blood'
 import { CUTS, moveCut, type View } from './Heart'
 import { opened } from './lamps'
 import { poseAt, timesAt } from './model'
+import { limitedHeart } from './quality'
+import { CYCLE } from './sounds'
 import { capMaterial, counter, insideMaterial, junctionUniforms, membraneMaterial, readSection, readSkins, skinMaterial, upright } from './skin'
 
 /** A file read whole and turned into something to draw. */
@@ -36,13 +38,14 @@ export function useWarmHeart(inside: boolean) {
 const dress = (t: T.Texture, color: boolean, gl: T.WebGLRenderer) => { t.flipY = false; t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t }
 /** Loads finer pictures in the background and puts each in its place once the graphics card has it. */
 function useFiner(material: T.ShaderMaterial, list: readonly (readonly [slot: string, file: string, color: boolean])[]) {
-  const { gl } = useThree()
+  const { gl, invalidate } = useThree()
   useEffect(() => {
+    if (limitedHeart(navigator) || gl.capabilities.maxTextureSize < 2048) return
     let here = true; const loader = new T.TextureLoader(), mine: T.Texture[] = []
-    for (const [slot, file, color] of list) loader.load(at(file), t => { if (!here) return t.dispose(); gl.initTexture(dress(t, color, gl)); mine.push(t); material.uniforms[slot].value = t })
+    for (const [slot, file, color] of list) loader.load(at(file), t => { if (!here) return t.dispose(); gl.initTexture(dress(t, color, gl)); mine.push(t); material.uniforms[slot].value = t; invalidate() })
     return () => { here = false; mine.forEach(t => t.dispose()) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [material, gl])
+  }, [material, gl, invalidate])
 }
 
 /** Warm only the small textures and sections. Defer the high-resolution
@@ -57,12 +60,11 @@ export function Body({ view, simple }: { view: MutableRefObject<View>; simple: b
   useEffect(() => {
     if (inside) return
     if (requested) { setInside(true); return }
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
-    if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
+    if (limitedHeart(navigator)) return
     const timer = setTimeout(loadInside, 2500)
     return () => clearTimeout(timer)
   }, [inside, requested])
-  useFrame((_, delta) => {
+  useFrame(({ frameloop, invalidate }, delta) => {
     const v = view.current, t = timesAt(v.rate), pose = poseAt(v.ms, t)
     beat.squeeze.value = pose.squeeze; beat.kick.value = pose.kick; beat.inlet.value = pose.inlet; beat.outlet.value = pose.outlet
     beat.now.value = ((v.ms % t.beat) + t.beat) % t.beat; beat.back.value = Math.min(t.stop + 30, t.beat)
@@ -71,6 +73,13 @@ export function Body({ view, simple }: { view: MutableRefObject<View>; simple: b
     const cut = CUTS[v.cut]
     if (!v.ready || !v.tracking) moveCut(cut.n, T.MathUtils.lerp(cut.closed, cut.open, v.ready ? v.open : 0), delta, 6.5)
     const c = beat.cut.value; opened.value = T.MathUtils.smoothstep(94 - c.w, 0, 30); upright.value = T.MathUtils.smoothstep(c.z, .55, .85)
+    // Damping still has to finish if we landed directly on a held valve.
+    // Stop once the remaining cut offset and blend changes are subpixel.
+    if (frameloop === 'demand' && v.ready && (
+      Math.abs(c.w - cut.open) > .0001 ||
+      Math.abs(c.x - cut.n.x) + Math.abs(c.y - cut.n.y) + Math.abs(c.z - cut.n.z) > .00001 ||
+      Math.abs(beat.blood.value - v.blood) > .0005 || beat.tour.value > .0005 || beat.wave.value > .0005
+    )) invalidate()
   }, -4)
   return <><Outside simple={simple} />{(inside || requested) && <Suspense fallback={null}><Inside view={view} simple={simple} /></Suspense>}</>
 }
@@ -82,7 +91,7 @@ function Outside({ simple }: { simple: boolean }) {
 }
 const VALVES = ['mitral', 'tricuspid', 'aortic', 'pulmonary'] as const, SHEET = new T.PlaneGeometry(300, 300, 60, 150), FORWARD = new T.Vector3(0, 0, 1), turn = new T.Quaternion(), way = new T.Vector3()
 function Inside({ view, simple }: { view: MutableRefObject<View>; simple: boolean }) {
-  const { gl } = useThree(), skin = useLoader(Skins, at('skin.bin')).get('outer')!, all = useLoader(Skins, at('inside.bin')), section = useLoader(Cuts, at('section.bin')), group = useRef<T.Group>(null)
+  const { gl, invalidate } = useThree(), skin = useLoader(Skins, at('skin.bin')).get('outer')!, all = useLoader(Skins, at('inside.bin')), section = useLoader(Cuts, at('section.bin')), group = useRef<T.Group>(null)
   const pictures = useLoader(T.TextureLoader, INNER)
   useLayoutEffect(() => {
     const v = view.current
@@ -90,22 +99,39 @@ function Inside({ view, simple }: { view: MutableRefObject<View>; simple: boolea
     junctionUniforms.uJunctionAt.value.copy(section.bodyAt)
     junctionUniforms.uJunctionSize.value.copy(section.bodySize)
     v.ready = true
+    invalidate()
     return () => { v.ready = false; junctionUniforms.tJunction.value = null }
-  }, [section, view])
+  }, [section, view, invalidate])
   const kit = useMemo(() => {
     const [rooms, outlet, bump, grainA, grainB] = pictures.map((t, i) => dress(t, i < 2, gl)), across = { uX: { value: new T.Vector3(1, 0, 0) }, uY: { value: new T.Vector3(0, 1, 0) } }
-    return { across, wall: insideMaterial(rooms, outlet, bump), cap: capMaterial(section, grainA, grainB, across), up: counter(T.BackSide), down: counter(T.FrontSide), inlet: membraneMaterial(false), outlet: membraneMaterial(true) }
+    return {
+      across, wall: insideMaterial(rooms, outlet, bump), cap: capMaterial(section, grainA, grainB, across),
+      up: counter(T.BackSide), down: counter(T.FrontSide),
+      mitral: membraneMaterial(false), tricuspid: membraneMaterial(false),
+      aortic: membraneMaterial(true), pulmonary: membraneMaterial(true),
+    }
   }, [pictures, section, gl])
   useFiner(kit.wall, simple || gl.capabilities.maxTextureSize < 4096 ? [['tBump', 'inner-bump-2048.webp', false]] : [['tRooms', 'inner-rooms-2048.webp', true], ['tOutlet', 'inner-outlet-2048.webp', true], ['tBump', 'inner-bump-4096.webp', false]])
   useEffect(() => () => Object.values(kit).forEach(m => { if (m instanceof T.Material) m.dispose() }), [kit])
   useFrame(() => {
+    const { focus, ms } = view.current
+    // A chosen gate stays lit. The other leaflet can still announce its
+    // own closure without moving the camera or clearing the selection.
+    const light = (gate: 'mitral' | 'aortic', at: number) => {
+      if (!focus) return 0
+      if (focus === gate) return 1
+      const idle = focus === 'both' ? .23 : 0
+      return T.MathUtils.lerp(1, idle, T.MathUtils.smoothstep(Math.abs(at - ms), 25, 80))
+    }
+    kit.mitral.uniforms.uFocus.value = light('mitral', CYCLE.shut)
+    kit.aortic.uniforms.uFocus.value = light('aortic', CYCLE.stop)
     const c = beat.cut.value; if (group.current) group.current.visible = c.w < 94; way.set(c.x, c.y, c.z); turn.setFromUnitVectors(FORWARD, way)
     kit.across.uX.value.set(1, 0, 0).applyQuaternion(turn); kit.across.uY.value.set(0, 1, 0).applyQuaternion(turn)
   }, -2)
   const inner = all.get('inner')!
   return <group ref={group} visible={false}>
     <mesh geometry={inner} material={kit.wall} frustumCulled={false} />
-    {VALVES.map(v => <mesh key={v} geometry={all.get(v)} material={v === 'mitral' || v === 'tricuspid' ? kit.inlet : kit.outlet} frustumCulled={false} />)}
+    {VALVES.map(v => <mesh key={v} geometry={all.get(v)} material={kit[v]} frustumCulled={false} />)}
     {[skin, inner].flatMap((g, i) => [kit.up, kit.down].map((m, j) => <mesh key={`${i}${j}`} geometry={g} material={m} renderOrder={1} frustumCulled={false} />))}
     <Blood view={view} simple={simple} sheet={SHEET} section={section} across={kit.across} />
     <mesh geometry={SHEET} material={kit.cap} renderOrder={2} frustumCulled={false} />

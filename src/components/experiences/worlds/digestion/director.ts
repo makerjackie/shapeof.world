@@ -1,28 +1,30 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Fine } from '~/lib/fine-screen'
+import { isWorldPaused } from '~/lib/world-playback'
 import { film } from '~/components/experiences/world-kit/film'
 import { freeRoom } from '~/components/experiences/world-kit/FitView'
 import type { Beat, Frame, Lens, Shot } from './lens'
 import { beats, clamp, ease, neutral, pinPoints, ramp, sample, transport, type View, type Visit } from './model'
 import { backdrop, optics } from './optics'
+import { isReturning, shotAt, type Trace } from './trace'
 import { glow, mix, v3 } from './tissue'
 
-const make = {
-  meal: () => import('./meal').then(m => m.makeMeal()),
-  mouth: () => import('./mouth').then(m => m.makeMouth()),
-  tract: () => import('./tract').then(m => m.makeTract()),
-  villus: () => import('./villus').then(m => m.makeVillus()),
-  blood: () => import('./blood').then(m => m.makeBlood()),
-  fates: () => import('./fates').then(m => m.makeFates()),
-  uptake: () => import('./uptake').then(m => m.makeUptake()),
-  cell: () => import('./cell').then(m => m.makeCell()),
-  breath: () => import('./breath').then(m => m.makeBreath()),
+const load = {
+  meal: () => import('./meal').then(m => m.makeMeal),
+  mouth: () => import('./mouth').then(m => m.makeMouth),
+  tract: () => import('./tract').then(m => m.makeTract),
+  villus: () => import('./villus').then(m => m.makeVillus),
+  blood: () => import('./blood').then(m => m.makeBlood),
+  fates: () => import('./fates').then(m => m.makeFates),
+  uptake: () => import('./uptake').then(m => m.makeUptake),
+  cell: () => import('./cell').then(m => m.makeCell),
+  breath: () => import('./breath').then(m => m.makeBreath),
 }
-type SetName = keyof typeof make
+type SetName = keyof typeof load
 type Reel = { lens: Lens; beat: Beat; shot: Shot; frame: Frame; view: View }
 type Passage = { from: Reel; time: number; duration: number; reverse: boolean; same: boolean }
-export type Live = Visit & { focus: string | null; reduced: boolean; reset: number }
+export type Live = Visit & { focus: string | null; reduced: boolean; reset: number; trace?: Trace }
 function setFor(b: Beat): SetName {
   return b === 'swallow' || b === 'stomach' || b === 'intestine' || b === 'colon' ? 'tract' : b
 }
@@ -80,6 +82,32 @@ function framing(w: number, h: number, beat: Beat, clean: boolean, stage: HTMLEl
   // controls and wrapped text. Frame within the actual remaining band.
   // The day view has pins above and below the organs. On a tall phone
   // the status bar and home indicator also consume part of that band.
+  const panel = !clean && stage?.querySelector<HTMLElement>('.digestion-record')
+  if (panel && stage) {
+    const lower = stage.querySelector<HTMLElement>('.digestion-rail')
+    const bottom = lower?.offsetTop || h*.75
+    const edge = panel.offsetTop + panel.offsetHeight
+    // Preserve room for a fingertip and the bottom tools. These bounds
+    // belong only to the carbon challenge, never to the free tour.
+    const bounds = {
+      left: upright ? 23 : panel.offsetLeft + panel.offsetWidth + 22,
+      top: upright ? edge+22 : Math.max(82, panel.offsetTop+17),
+      right: w - (upright ? 61 : 26),
+      bottom: bottom - 22,
+    }
+    if (upright) {
+      const gap = Math.max(62, bottom-edge)
+      const scale = beat === 'cell' ? h<690 ? 2.4 : 1.26 : meal ? 1.08 : 1.02
+      const size = Math.min(fit, (gap-5)/h * scale)
+      return { x: h < 690 ? .46 : x, y: (edge+.49*gap)/h, fit: size, bounds }
+    }
+    const compact = sideways || h < 656
+    if (compact) {
+      const top = sideways ? 38 : 54
+      return { x: .704, y: (top + bottom)*.5/h, fit: Math.min(fit, (bottom-top)*1.1/h), bounds }
+    }
+    return { x: .656, y: .438, fit: Math.min(fit, bottom*.9/h), bounds }
+  }
   if (stage && upright && !clean && (h < 820 || time)) {
     const title = stage.querySelector<HTMLElement>('.digestion-title')
     const lower = stage.querySelector<HTMLElement>(time ? '.wk-transport' : '.wk-tools')
@@ -92,7 +120,7 @@ function framing(w: number, h: number, beat: Beat, clean: boolean, stage: HTMLEl
       y = Math.min(.68, (top+.51*gap)/h)
     }
   }
-  return { x, y, fit }
+  return { x, y, fit, bounds: undefined }
 }
 
 /** A fine locator follows the selected ingredient in three dimensions.
@@ -103,10 +131,10 @@ function locator() {
     const x=i%size+.5-size/2, y=Math.floor(i/size)+.5-size/2
     const d=Math.hypot(x,y)
     const rim=Math.abs(d-42)
-    const alpha=Math.max(1-ramp(4,10,rim),1-ramp(11,14,d))
-    const lit=Math.max(1-ramp(1.5,3.7,rim),1-ramp(7.5,9,d))
-    const glow = .062 + .938*lit
-    pixels.set([255*glow,201*glow,91*glow,255*alpha*(lit*.44+.55)],i*4)
+    const alpha=Math.max(1-ramp(6,10,rim),1-ramp(12,16,d))
+    const lit=Math.max(1-ramp(2,4,rim),1-ramp(7.5,10,d))
+    const glow = .005 + .995*lit
+    pixels.set([255*glow,190*glow,64*glow,255*alpha],i*4)
   }
   const map=new T.DataTexture(pixels,size,size)
   map.minFilter = map.magFilter = T.LinearFilter
@@ -145,6 +173,7 @@ export class Director {
   private lastView = neutral()
   private size = { w: 0, h: 0, ratio: 0 }
   private screen = { x: .5, y: .5, fit: .8 }
+  private bounds: ReturnType<typeof framing>['bounds']
   private detail = 1
   private pressure = 0
   private visibleSet?: T.Group
@@ -155,9 +184,15 @@ export class Director {
   private needs = true
   private stationary = 0
   private loading = 0
+  private anticipated = -1
+  private idle?: number
   private point = v3()
+  private projected = v3()
+  private tangent = v3()
+  private traceMode = false
   private firstReady = false
   onPin: (index: number, x: number, y: number, shown: boolean) => void = () => {}
+  onMarker: (x: number, y: number, shown: boolean, angle?: number) => void = () => {}
   onLoad: (busy: boolean) => void = () => {}
   onFailure: (err: unknown) => void = () => {}
   onView: (v: View) => void = () => {}
@@ -180,7 +215,66 @@ export class Director {
 
   private discard(lens: Lens) { lens.dispose?.(); free(lens.root) }
 
+  private remember(id: SetName, lens: Lens) {
+    this.cache.delete(id)
+    this.cache.set(id,lens)
+    // The incoming lens must share the normal three-set budget.
+    if (this.cache.size > 3) {
+      const [name, old] = this.cache.entries().next().value!
+      this.discard(old)
+      this.cache.delete(name)
+    }
+  }
+
+  // Only uninterrupted playback can predict the very next cut. Do not
+  // allocate a lens for an abandoned time, a paused tab or a data saver.
+  private prepare(live: Live) {
+    const { trace, beat, reset } = live
+    if (!trace || trace.preview || live.reduced || !window.requestIdleCallback ||
+        this.loading === this.anticipated || this.detail < 1 || this.pressure > 4) return
+    const id = setFor(shotAt(trace.time + .54*trace.pace).beat)
+    if (this.cache.has(id)) return
+    const ticket = this.anticipated = this.loading
+    const hints = navigator as Navigator & { deviceMemory?: number; connection?: {saveData?: boolean} }
+    if (hints.connection?.saveData || (hints.deviceMemory ?? 8) <= 4 || hints.hardwareConcurrency <= 4) return
+    const wanted = () => {
+      // A seek, pause or pace change advances reset. The public clock
+      // rounds to tenths, so it can lag the actual frame at a cut.
+      const now = this.readLive?.()
+      return !this.disposed && ticket === this.loading && now?.beat === beat && now.reset === reset &&
+        now.playing && !now.reduced && !!now.trace && !now.trace.preview &&
+        !document.hidden && !isWorldPaused()
+    }
+    void load[id]().then(build => {
+      if (!wanted() || this.cache.has(id)) return
+      this.idle = window.requestIdleCallback(() => {
+        this.idle = undefined
+        if (!wanted() || this.cache.has(id)) return
+        let lens: Lens | undefined
+        try {
+          lens = build()
+          const advance = this.finish.prepare(this.scene,lens,this.fog)
+          lens.root.visible = false
+          this.scene.add(lens.root)
+          this.remember(id,lens)
+          const warm = (deadline: IdleDeadline) => {
+            this.idle = undefined
+            if (!wanted() || this.pressure > 4 || this.cache.get(id) !== lens) return
+            try {
+              if (advance(deadline)) this.idle = window.requestIdleCallback(warm)
+            } catch { /* The visible pass still initializes any remaining materials. */ }
+          }
+          this.idle = window.requestIdleCallback(warm)
+        } catch {
+          // A real visit still uses switchTo and its normal fallback.
+          if (lens && this.cache.get(id) !== lens) this.discard(lens)
+        }
+      })
+    }).catch(() => { /* A failed speculative import must not interrupt the current chapter. */ })
+  }
+
   private async switchTo(live: Live) {
+    if (this.idle !== undefined) { window.cancelIdleCallback(this.idle); this.idle = undefined }
     const beat = live.beat, id = setFor(beat), ticket = ++this.loading
     this.request = beat
     this.lastView = { ...live.view }
@@ -188,11 +282,12 @@ export class Director {
     if (!lens) {
       const timer = window.setTimeout(() => { if (!this.disposed && this.loading === ticket) this.onLoad(true) }, 240)
       try {
-        lens = await make[id]()
-        if (this.disposed || ticket !== this.loading) { this.discard(lens); return }
+        const build = await load[id]()
+        if (this.disposed || ticket !== this.loading) return
         // Keep gestures, pause and section changes made while fetching this set.
         live = this.readLive?.() ?? live
-        if (live.beat !== beat) { this.request = undefined; this.discard(lens); return }
+        if (live.beat !== beat) { this.request = undefined; return }
+        lens = build()
         lens.root.visible = false
         this.scene.add(lens.root)
       } catch (err) {
@@ -201,18 +296,11 @@ export class Director {
       } finally { window.clearTimeout(timer) }
     }
     this.onLoad(false)
-    this.cache.delete(id)
-    this.cache.set(id,lens)
-    // Keep two neighbouring scales warm and bound the GPU memory of long visits.
-    while (this.cache.size > 3) {
-      const [name, old] = this.cache.entries().next().value!
-      this.discard(old)
-      this.cache.delete(name)
-    }
+    this.remember(id,lens)
     const from = this.r
     const same = !!from && from.lens === lens
     const owned = live.view.anchor !== undefined || live.view.yaw || live.view.pitch || live.view.zoom !== 1
-    this.travel = from && !owned && !live.reduced && from.beat !== beat ? {
+    this.travel = from && !owned && !live.reduced && !live.trace && !this.traceMode && from.beat !== beat ? {
       from, same, reverse: beats.indexOf(beat) < beats.indexOf(from.beat), time: 0,
       duration: same ? 1.22 : beat === 'blood' || beat === 'villus' || beat === 'uptake' || beat === 'cell' ? 1.65 : 1.39,
     } : undefined
@@ -223,13 +311,16 @@ export class Director {
       frame: {
         beat, dt: 0, time: this.playingTime, age: live.at, work: live.work, hours: live.hours,
         focus: live.focus, reduced: live.reduced, nutrient: sample(beat, live.pick),
-        effort: Number(live.exercise), cut: same && from ? from.frame.cut : open,
+        effort: Number(live.exercise), cut: same && from && !live.trace ? from.frame.cut : open,
+        tracing: !!live.trace, returning: live.trace ? isReturning(live.trace.time) : false,
       },
     }
     this.resetId = live.reset
     this.lastView = { ...live.view }
     this.needs = true
-    this.fine.rest()
+    // A continuous trace is a single run. Its short shots can end before
+    // Fine has accumulated enough samples to react to sustained stalls.
+    if (!live.trace || !live.playing) this.fine.rest()
   }
 
   private resize() {
@@ -338,7 +429,8 @@ export class Director {
       (beat === 'villus' || beat === 'cell' || beat === 'breath')
     const shown = reveal ? { ...frame, cut: frame.cut * ramp(.49,.99,amount) } : frame
     lens.frame(shown)
-    const traced = !!lens.marker?.(this.point)
+    const tangent = this.traceMode ? this.tangent.setScalar(0) : undefined
+    const traced = !!lens.marker?.(this.point,tangent)
     if (traced) { lens.root.updateMatrix(); this.point.applyMatrix4(lens.root.matrix) }
     this.tracer.visible = traced && !(beat==='meal' && this.clean)
     const trip = this.travel
@@ -381,20 +473,52 @@ export class Director {
         this.onPin(j,px,py,amount>.8 && px>33 && px<w-33 && py>62 && py<h-62)
       }
     }
+    if (!old) {
+      const ndc = this.projected.copy(this.point).project(eye)
+      let px = (.5+.5*ndc.x)*w, py = (.5-.5*ndc.y)*h
+      const b = this.bounds
+      if (traced && b) {
+        // Even at maximum pinch, preserve the user's chosen orbit and
+        // magnification while following the atom into the next frame.
+        const close = ramp(1,2.7,reel.view.zoom)
+        const side = Math.max(0,Math.min(68,(b.right-b.left)*.2))*close
+        const end = Math.max(0,Math.min(60,(b.bottom-b.top)*.24))*close
+        const nextX = clamp(px,b.left+side,Math.max(b.left+side,b.right-side))
+        const nextY = clamp(py,Math.min(b.top+end,b.bottom-end),b.bottom-end)
+        if (px !== nextX || py !== nextY) {
+          // Offset the film gate, never the marker or molecule.
+          eye.setViewOffset(w,h,(.5-x)*w+px-nextX,(.5-y)*h+py-nextY,w,h)
+          px = nextX
+          py = nextY
+        }
+      }
+      let angle: number | undefined
+      if (traced && tangent && tangent.lengthSq() > 1e-9) {
+        // Project both points through the final camera, including any film
+        // offset. Panning the view must not change the direction of flow.
+        ndc.copy(this.point).project(eye)
+        const next = tangent.transformDirection(lens.root.matrix).multiplyScalar(.08).add(this.point).project(eye)
+        const dx = (next.x-ndc.x)*w, dy = (ndc.y-next.y)*h
+        if (dx*dx+dy*dy > 1) angle = Math.round(Math.atan2(dy,dx)*180/Math.PI)
+      }
+      this.onMarker(px,py,traced && amount>.74 && ndc.z<1 && px>=18 && px<=w-18 && py>=44 && py<=h-60,angle)
+    }
     if (traced) {
       const radius = Math.max(.001, this.point.distanceTo(eye.position) * .65 / eye.zoom)
       const px = clamp(.063*h, 33, 72)
       this.tracer.position.copy(this.point)
       this.tracer.scale.setScalar(radius * px / h * (1 + .082*Math.cos(frame.time*3.8)))
       this.halo.material.opacity = beat === 'meal' ? .94 : .96
-      this.tag.visible = beat==='meal'
-      this.tag.scale.setScalar(clamp(.041*Math.min(w,h),26,46)/px)
+      this.tag.visible = beat==='meal' || this.traceMode
+      this.tag.scale.setScalar(clamp(.046*Math.min(w,h),31,48)/px)
     }
     this.sky.set(beat,x,y,w/h,frame.time)
     if (!old) film({ camera: eye, focus: this.target, root: lens.root, frame: shown, renderer: this.renderer, travel: amount })
     this.finish.draw(this.scene,eye,old)
     return sphere.radius
   }
+
+  readyFor(beat: Beat) { return this.r?.beat === beat && this.request === beat }
 
   tick(live: Live, seconds: number, redraw = false) {
     if (this.disposed) return
@@ -405,20 +529,30 @@ export class Director {
     const dt = clamp(seconds,0,.08)
     const f = reel.frame
     const ready = reel.beat === live.beat
-    const drift = dt * (live.playing ? 1 : 0)
+    const drift = dt * (live.playing && ready ? 1 : 0)
     this.playingTime += drift
+    if (!ready && (this.traceMode || live.trace)) {
+      this.onMarker(0,0,false)
+      return
+    }
     if (ready) {
       if (live.reset !== this.resetId) {
         this.resetId = live.reset
         this.travel = undefined
-        this.lastView = neutral()
-        reel.view.anchor = undefined
+        this.lastView = { ...live.view }
+        reel.view = { ...live.view }
         this.needs = true
         f.age = live.at
         f.work = live.work
         this.playingTime = live.clock
       }
+      if (this.traceMode !== !!live.trace) {
+        this.traceMode = !!live.trace
+        this.travel = undefined
+        this.needs = true
+      }
       if (f.reduced !== live.reduced || f.focus !== live.focus || f.hours !== live.hours || f.nutrient !== sample(f.beat, live.pick)) this.needs = true
+      f.tracing = !!live.trace
       f.focus = live.focus
       f.nutrient = sample(f.beat, live.pick)
       f.hours = live.hours
@@ -440,8 +574,22 @@ export class Director {
     // glucose and bicarbonate in view before either reaction starts.
     const entrance = this.travel ? ramp(.35,.86,this.travel.time/this.travel.duration) : 1
     f.dt = drift*(.1+.9*entrance)
-    f.age += f.dt
-    f.work += f.dt*f.effort
+    if (live.trace) {
+      // Frame selection is reversible. Do not also advance the local loop
+      // or a resumed scrub would show two different molecules at one time.
+      const returning = isReturning(live.trace.time)
+      if (f.age !== live.at || f.returning !== returning) this.needs = true
+      f.returning = returning
+      f.age = live.at
+      f.work = live.work
+      f.time = this.playingTime = live.clock
+      this.travel = undefined
+    } else {
+      if (f.returning) this.needs = true
+      f.returning = false
+      f.age += f.dt
+      f.work += f.dt*f.effort
+    }
     if (live.reduced) this.travel = undefined
     if (this.travel) {
       this.travel.time += dt
@@ -451,10 +599,11 @@ export class Director {
     const { w, h } = this.size
     this.clean = hide
     const room = framing(w,h,reel.beat,hide,this.canvas.parentElement)
+    this.bounds = room.bounds
     for (const k of ['x','y','fit'] as const) {
       if (room[k] === this.screen[k]) continue
       this.needs = true
-      this.screen[k] = !this.framingReady || live.reduced || Math.abs(room[k]-this.screen[k]) < .0002 ?
+      this.screen[k] = !this.framingReady || live.reduced || !!live.trace || Math.abs(room[k]-this.screen[k]) < .0002 ?
         room[k] : T.MathUtils.damp(this.screen[k],room[k],6,dt)
     }
     this.framingReady = true
@@ -480,7 +629,8 @@ export class Director {
       this.firstReady = true
       this.canvas.dataset.beat = f.beat
     }
-    if (this.travel || !drift || seconds > .18) return
+    if (this.travel || !drift || (!live.trace && seconds > .18)) return
+    if (live.trace && seconds < .035) this.prepare(live)
     this.fine.tick(seconds)
     // Downshift on a sustained GPU stall, never on a single lazy import.
     if (!this.fine.on && this.detail > .63) {
@@ -544,7 +694,9 @@ export class Director {
     return this.canvas.toDataURL('image/jpeg',.92)
   }
   dispose() {
+    if (this.disposed) return
     this.disposed = true
+    if (this.idle !== undefined) window.cancelIdleCallback(this.idle)
     for (const l of this.cache.values()) this.discard(l)
     this.cache.clear()
     this.finish.dispose()

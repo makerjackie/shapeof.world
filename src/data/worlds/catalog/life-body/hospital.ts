@@ -12,7 +12,7 @@ export default {
   posterHook: '你在等报告。刚抽走的那管血，去了哪里？',
   posterSource: '原创医院剖面 · CT 断层重建 · 排队模拟',
   question: '一管血离开采血台后，怎样变成医生屏幕上的一份报告？',
-  hook: '跟着橙衣患者和 A17 样本分头走。剖开 CT，拼出一副胸廓，再把每小时来院人数翻一倍。',
+  hook: '沿 A17 的时间线找出最长的等待，再把客流翻倍，看诊室晚多久收到报告。还能剖开 CT，拼出一副胸廓。',
   payoff: '试管留在检验科，回到诊室的是核验过的结果。人的路线、物品的路线和信息的路线在这里交汇。最耽误时间的环节，也会随着来院人数和设备占用而变化。',
   topicLabel: '医院运作',
   translations: {
@@ -22,7 +22,7 @@ export default {
       posterHook: 'While you wait for a report, where does your blood sample go?',
       posterSource: 'Cutaway hospital · CT reconstruction · Queue simulation',
       question: 'How does a tube of blood turn into a report on a doctor’s screen?',
-      hook: 'Follow the patient in orange and sample A17 along separate routes. Open a CT scanner, assemble a chest in 3D, then double the number of arrivals.',
+      hook: 'Find the longest wait on A17’s timeline. Double arrivals and see when the report reaches the clinic. Open a CT scanner and assemble a chest in 3D.',
       payoff: 'The tube stays in the lab. The verified result returns to the clinic. The paths of people, supplies and information meet here. As demand and scanner availability change, so does the longest wait.',
       topicLabel: 'Hospital operations',
     },
@@ -137,6 +137,12 @@ export default {
       labelEn: 'A fictional hospital',
       body: 'A17 是故事代号，实际工作需要完整的身份和申请核对。路线、移载夹具、显示屏、声音和运行速度都是示意。检验管放大 3 倍，发光的路线帮助追踪。不同医院的流程可能不同，验血、CT 与取药是三段独立案例。',
       bodyEn: 'A17 is a story identifier. Real staff verify patient identity and the order. Routes, the transfer gripper, displays, sounds and timing are illustrative. The tube is enlarged threefold. Lab work, CT and dispensing are separate examples and vary by hospital.',
+    },
+    {
+      label: 'A17 的两段等待',
+      labelEn: 'A17’s two waits',
+      body: '固定 08:30 送出，3 分钟运输与接收，复用客流实验的检验队列，另算单份处理 6 分钟。假设每 5 分钟开始一轮核验，核验 1 分钟，电子报告 30 秒后在诊室可见。示例时长均为虚构，患者端开放时间另计。',
+      bodyEn: 'A17 leaves at 08:30. After three minutes in transit and reception it joins the simulated intake queue. Processing takes six minutes. A one-minute review starts every five minutes. The report reaches the clinic 30 seconds later. These times are invented and do not describe patient access.',
     },
     {
       label: '从投影到 96 层胸腔',
