@@ -13,7 +13,7 @@ export default {
   posterPosition: '50% 52%',
   question: '全楼平均等得更短，我也会更快上车吗？',
   hook: '早高峰，三部电梯接不过来。先替四楼那位派一部，再看同一批人换一种派法，队伍会短多少。',
-  payoff: '谁近派谁、先算总数、照顾久等的、先问几楼，四种派法用的都是同一批人。平均变短的时候，看看是谁被忘在了楼上。',
+  payoff: '谁近派谁、算好再派、照顾久等的、先问几楼，四种派法用的都是同一批人。平均变短的时候，看看是谁被忘在了楼上。',
   topicLabel: '电梯调度',
   translations: {
     en: {
@@ -23,7 +23,7 @@ export default {
       posterSource: 'Lift dispatch · Discrete-event simulation',
       question: 'If the average wait falls, will I get on sooner?',
       hook: 'Rush hour, and three lifts cannot keep up. Send one for the woman on four, then watch the same crowd under a different rule.',
-      payoff: 'Nearest lift, lowest total, patience, or asking first: four rules, one and the same crowd. When the average falls, see who was forgotten upstairs.',
+      payoff: 'Nearest lift, doing the sums, patience, or asking first: four rules, one and the same crowd. When the average falls, see who was forgotten upstairs.',
       topicLabel: 'Lift dispatch',
     },
   },

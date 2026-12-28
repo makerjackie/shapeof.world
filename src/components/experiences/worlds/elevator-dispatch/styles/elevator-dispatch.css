@@ -63,10 +63,10 @@
 .el-who p { position: relative; transform: translate(-50%, calc(-100% - 9px)); padding: 6px 11px; border-radius: 8px; background: #fffaf0f5; color: var(--wk-ink); font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; box-shadow: 0 3px 12px #3a2a1633; font-variant-numeric: tabular-nums; }
 .el-who p::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); }
 .el-who[data-her] p { background: var(--wk-accent); color: #fff8ec; }
-.wk .el-lift { pointer-events: auto; width: 0; height: 0; }
+.wk .el-lift { pointer-events: auto; display: grid; place-items: center; width: 56px; height: 56px; margin: -28px 0 0 -28px; padding: 0; background: none; box-shadow: none; }
+.wk .el-lift:disabled { pointer-events: none; opacity: 1; }
 .wk .el-lift:active { transform: none; }
-.el-lift span { position: absolute; display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid #fffaf0; border-radius: 50%; background: var(--el-green); color: #fff8ec; font-size: 16px; font-weight: 680; box-shadow: 0 3px 12px #1c282566; transition: transform var(--wk-quick), background var(--wk-quick), opacity var(--wk-quick); }
-.el-lift span::before { content: ''; position: absolute; inset: -12px; }
+.el-lift span { display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid #fffaf0; border-radius: 50%; background: var(--el-green); color: #fff8ec; font-size: 16px; font-weight: 680; box-shadow: 0 3px 12px #1c282566; transition: transform var(--wk-quick), background var(--wk-quick), opacity var(--wk-quick); }
 .el-lift:is(:hover:enabled, :focus-visible) span { transform: scale(1.14); }
 .el-lift:enabled span { animation: el-call 2.4s var(--wk-ease) infinite; }
 .el-lift:disabled span { width: 26px; height: 26px; border-width: 1.5px; font-size: 13px; }
@@ -92,6 +92,8 @@
 .wk .el-world .wk-title .el-now { margin-top: 22px; }
 .el-now b { font: 680 clamp(48px, 5cqw, 84px)/1 var(--wk-font); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .el-now small { font-size: 15px; }
+.el-now b { min-width: 1.15em; text-align: center; animation: el-switch var(--wk-move) var(--wk-ease); }
+@keyframes el-switch { from { color: var(--wk-accent); transform: scale(1.18); } }
 
 .el-spread { display: grid; gap: 9px; }
 .el-spread div { display: grid; gap: 1px; }
@@ -147,5 +149,5 @@
   .el-sum b { min-width: 0; font-size: 25px; }
   .el-sum small { font-size: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .el-lift span { animation: none !important; } }
-:root[data-app-reduced-motion='true'] .el-lift span { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .el-lift span, .el-now b { animation: none !important; } }
+:root[data-app-reduced-motion='true'] :is(.el-lift span, .el-now b) { animation: none !important; }

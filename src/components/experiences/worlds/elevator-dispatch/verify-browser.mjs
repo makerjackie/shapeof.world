@@ -48,7 +48,7 @@ async function walk(size, lang, options) {
   await next(p); await at(p, 'compare'); await end(p); const [near, total] = await numbers(p); assert(near > total + 15, `nearest ${near}, total ${total}`)
   await next(p); await at(p, 'forgot'); assert.equal(await data(p, 'fair'), null); await next(p); assert.equal(await data(p, 'fair'), 'true')
   await next(p); await at(p, 'ask'); await end(p); const [without, asked] = await numbers(p); assert(asked > without + 15, `delivered ${without}, asked first ${asked}`)
-  await next(p); await at(p, 'lab'); const before = await p.locator('.el-now b').innerText(); await p.locator('.wk-tabs button').first().click(); assert.notEqual(await p.locator('.el-now b').innerText(), before)
+  await next(p); await at(p, 'lab'); const before = await p.locator('.el-now b').innerText(); await p.locator('.wk-tabs button').last().click(); await p.waitForTimeout(300); const after = await p.locator('.el-now b').innerText(); assert(Number(after) < Number(before) * .7, `queue ${before}, asked first ${after}`)
   await next(p); await at(p, 'end'); if (lang === 'en') assert(!/\p{Script=Han}/u.test(await p.locator('.wk').innerText()), 'left in Chinese')
   assert.equal(await p.evaluate(() => window.cues), 0, 'silent while the page is muted'); await shot(p, `end-${size[0]}-${lang}`); await p.close()
 }
@@ -68,10 +68,10 @@ async function links() {
   await visit(p, 'zh', 'seed:27,step:report'); await at(p, 'compare')
   await visit(p, 'zh', 'step:lab,rule:zone,seed:24'); await at(p, 'lab'); assert.equal(await p.locator('.wk-tabs [aria-pressed="true"]').innerText(), '先问几楼')
   await visit(p, 'zh', 'step:nowhere,sent:99,rush:9000,rule:fake'); await at(p, 'lobby')
-  await visit(p, 'zh', 'step:lab,rule:nearest,rush:100'); const words = await p.locator('.el-now').innerText()
+  await visit(p, 'zh', 'step:lab,rule:nearest,rush:100'); const chosen = () => p.locator('.wk-tabs [aria-pressed="true"]').innerText(), rush = () => p.locator('.wk-transport output, .wk-transport').last().innerText(), words = [await chosen(), await rush()]
   await p.locator('.experience-share-button:visible').first().click(); await p.locator('.moment-card-actions button.btn-secondary').first().click(); await p.waitForFunction(() => window.copied)
   const packed = new URL(await p.evaluate(() => window.copied)).searchParams.get('s'); assert(packed && packed.length < 100 && packed.includes('rush:100') && packed.includes('rule:nearest'), packed); await shot(p, 'share')
-  await p.goto('about:blank'); await visit(p, 'zh', packed); await at(p, 'lab'); assert.equal(await p.locator('.el-now').innerText(), words); await p.close()
+  await p.goto('about:blank'); await visit(p, 'zh', packed); await at(p, 'lab'); assert.deepEqual([await chosen(), await rush()], words); await p.close()
 }
 
 async function sound() {

@@ -57,13 +57,15 @@ export function flight(d: number, v = SPEED, a = ACCEL, j = JERK): Flight {
   flights.set(key, made)
   return made
 }
-const gap = (a: number, b: number) => Math.abs(LEVELS[a - 1] - LEVELS[b - 1])
-export const travel = (a: number, b: number) => a === b ? 0 : START + flight(gap(a, b)).time
+/** Every flight between two floors, worked out once: the rules ask for these thousands of times a second. */
+const hops = LEVELS.map(a => LEVELS.map(b => flight(Math.max(.001, Number(Math.abs(a - b).toFixed(3))))))
+const hop = (a: number, b: number) => hops[a - 1][b - 1]
+export const travel = (a: number, b: number) => a === b ? 0 : START + hop(a, b).time
 
 export function height(leg: Leg, t: number): number {
   const a = LEVELS[leg.from - 1]
   if (leg.kind !== 'move') return a
-  return a + Math.sign(leg.to - leg.from) * flight(gap(leg.from, leg.to)).at(t - leg.begin - START)
+  return leg.to === leg.from ? a : a + Math.sign(leg.to - leg.from) * hop(leg.from, leg.to).at(t - leg.begin - START)
 }
 
 // ---- the group
@@ -117,7 +119,7 @@ export function simulate(demand: readonly Request[], rule: Rule, options: Option
     return t + travel(f, floor)
   }
   const calm = (c: Car) => !c.riders.length && (c.state === 'rest' || c.state === 'move' && !stopping(c))
-  const stopping = (c: Car) => { const f = flight(gap(c.floor, c.target)); return now - c.begin - START > f.time / 2 }
+  const stopping = (c: Car) => { const f = hop(c.floor, c.target); return now - c.begin - START > f.time / 2 }
 
   // ---- rules
   const forced = options.send
@@ -162,7 +164,7 @@ export function simulate(demand: readonly Request[], rule: Rule, options: Option
     const when = cars.map(c => use.map(({ k }) => eta(c, Math.abs(k), Math.sign(k) as -1 | 1, none)))
     const clear = cars.map(c => { let f = c.floor, t = 0; const to = c.riders.map(p => p.to); if (to.length) { const far = c.dir > 0 ? Math.max(...to) : Math.min(...to); t = eta(c, far, c.dir || 1, none) + DWELL + CLOSE; f = far } else if (c.state === 'move') { t = Math.max(0, c.until - now); f = c.target } return { t, f } })
     let best = Infinity, plan: number[] = [-1, -1, -1]
-    const pick = [-1, -1, -1]
+    const pick = [-1, -1, -1], busy = use.map(({ k, list }) => errand(Math.abs(k), Math.sign(k), list.length))
     const score = () => {
       let cost = 0
       const done = cars.map((_, i) => {
@@ -171,7 +173,7 @@ export function simulate(demand: readonly Request[], rule: Rule, options: Option
         cost += price(list, arrive + OPEN, fair)
         // Stopping on the way down makes everyone already inside late.
         if (cars[i].riders.length) cost += cars[i].riders.length * STOP_COST
-        return { t: arrive + errand(f, Math.sign(k), list.length), f: k < 0 ? 1 : Math.ceil((f + FLOORS) / 2) }
+        return { t: arrive + busy[pick[i]], f: k < 0 ? 1 : Math.ceil((f + FLOORS) / 2) }
       })
       for (let q = 0; q < use.length; q++) {
         if (pick.includes(q)) continue
@@ -179,7 +181,7 @@ export function simulate(demand: readonly Request[], rule: Rule, options: Option
         if (forced && use[q].list.some(p => p.id === forced.id)) cost += 1e6
         let b = 0, at = Infinity
         done.forEach((x, i) => { const t = x.t + travel(x.f, Math.abs(use[q].k)); if (t < at) { at = t; b = i } })
-        cost += price(use[q].list, at + OPEN + 3, fair); done[b] = { t: at + errand(Math.abs(use[q].k), Math.sign(use[q].k), use[q].list.length), f: use[q].k < 0 ? 1 : FLOORS - 2 }
+        cost += price(use[q].list, at + OPEN + 3, fair); done[b] = { t: at + busy[q], f: use[q].k < 0 ? 1 : FLOORS - 2 }
       }
       return cost
     }
@@ -267,7 +269,7 @@ export function simulate(demand: readonly Request[], rule: Rule, options: Option
       // Already moving: a closer stop is fine while the car could still brake for it, a farther one until it starts to brake.
       const want = nextStop({ ...c, dir: Math.sign(c.target - c.floor) as -1 | 1 }), goal = want?.floor
       if (!goal || goal === c.target || Math.sign(goal - c.floor) !== Math.sign(c.target - c.floor)) return
-      const s = now - c.begin - START, a = flight(gap(c.floor, c.target)), b = flight(gap(c.floor, goal))
+      const s = now - c.begin - START, a = hop(c.floor, c.target), b = hop(c.floor, goal)
       if (s < b.time / 2 - .6 && Math.abs(a.at(s) - b.at(s)) < .05) { const last = legs[c.id].at(-1)!; last.to = goal; c.target = goal; c.until = c.begin + travel(c.floor, goal); last.t1 = c.until }
     }
   }

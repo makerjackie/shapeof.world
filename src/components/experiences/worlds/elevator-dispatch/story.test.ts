@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { act, direct, heatOf, lobbySpot, SHAFTS } from './cast'
 import { carAt, LEVELS, rules } from './model'
 import type { Seat } from './scene/data'
-import { delivered, facts, HEAVY, HER, longest, many, meanWait, runOf, sendings, stepIds, USUAL } from './story'
+import { delivered, facts, HEAVY, HER, LAB, longest, many, meanWait, queueAt, runOf, sendings, stepIds, USUAL } from './story'
 import { viewOf } from './views'
 
 const seats: Seat[] = [1, 2, 3, 4, 5, 6, 7].flatMap(f => [-9, -7.6, 7.3, 9.5].map((x, i) => ({ f, x, z: i % 2 ? -4 : -1.3, face: i % 2 ? -1 as const : 1 as const, sit: 1 as const })))
@@ -24,6 +24,15 @@ describe('what the page says is what the model did', () => {
   })
   it('asking first brings more people up in the heavy morning', () => {
     const [a, b] = (['total', 'ask'] as const).map(r => delivered(runOf(HEAVY.seed, HEAVY.rush, r), HEAVY.from, HEAVY.until)); expect(b).toBeGreaterThan(a + 12)
+  })
+  it('switching the rule in the lab shortens the queue of that very minute, and a bigger crowd lengthens it', () => {
+    const queue = (rule: typeof rules[number], rush: number, t: number) => queueAt(runOf(LAB.seed, rush, rule, LAB.length), t)
+    for (let t = LAB.from; t <= LAB.until; t += 60) { expect(queue('nearest', LAB.rush, t)).toBeGreaterThan(queue('ask', LAB.rush, t) * 1.8); expect(queue('nearest', LAB.rush, t)).toBeGreaterThan(queue('total', LAB.rush, t)); expect(queue('nearest', 110, t)).toBeGreaterThan(queue('nearest', 60, t) + 25) }
+    expect([queue('nearest', 90, 660), queue('total', 90, 660), queue('fair', 90, 660), queue('ask', 90, 660)]).toEqual([62, 27, 27, 20])
+    expect(runOf(LAB.seed, 90, 'ask', LAB.length).people.map(p => p.at)).toEqual(runOf(LAB.seed, 90, 'nearest', LAB.length).people.map(p => p.at))
+  })
+  it('the two pictures side by side set in while the queues part, not before anybody has come', () => {
+    for (const [m, a, b] of [[USUAL, 'nearest', 'total'], [HEAVY, 'total', 'ask']] as const) { expect(m.start).toBeGreaterThan(m.from + 60); expect(m.until - m.start).toBeGreaterThan(180); expect(queueAt(runOf(m.seed, m.rush, a), m.until - 60)).toBeGreaterThan(queueAt(runOf(m.seed, m.rush, b), m.until - 60)) }
   })
   it('a stop costs about twelve seconds, the whole way up about twenty', () => { expect(Math.round(facts.stop)).toBe(12); expect(Math.round(facts.express)).toBe(21) })
 })

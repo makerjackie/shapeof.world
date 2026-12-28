@@ -7,19 +7,23 @@ export type StepId = typeof stepIds[number]
 export const oldSteps: Record<string, StepId> = { ride: 'pick', report: 'compare' }
 
 /** An ordinary busy morning (its averages are close to those of 160 others) and one with half as many people again. */
-export const USUAL = { seed: 157, rush: 75, from: 60, until: 425 } as const
-export const HEAVY = { seed: 53, rush: 110, from: 60, until: 480 } as const
+export const USUAL = { seed: 157, rush: 75, from: 60, until: 425, /** the picture sets in where the two queues begin to part */ start: 215 } as const
+export const HEAVY = { seed: 53, rush: 110, from: 60, until: 480, start: 235 } as const
+/** The visitor's own turn: the ordinary morning with a fifth more people, looked at once the queues have had time to grow. */
+export const LAB = { seed: 157, rush: 90, from: 480, until: 840, length: 900 } as const
 const LENGTH = 620
 const kept = new Map<string, Run>()
-export function runOf(seed: number, rush: number, rule: Rule): Run {
-  const key = [seed, rush, rule].join('/'), old = kept.get(key); if (old) return old
-  const run = simulate(morning(seed, rush, LENGTH), rule); if (kept.size > 14) kept.delete(kept.keys().next().value!)
+export function runOf(seed: number, rush: number, rule: Rule, length = LENGTH): Run {
+  const key = [seed, rush, rule, length].join('/'), old = kept.get(key); if (old) return old
+  const run = simulate(morning(seed, rush, length), rule); if (kept.size > 14) kept.delete(kept.keys().next().value!)
   kept.set(key, run); return run
 }
 
 /** Everybody who came between `from` and `t`: how long they have waited so far, on average. */
 export function meanWait(run: Run, from: number, t: number) { let n = 0, sum = 0; for (const p of run.people) if (p.at >= from && p.at <= t) { n++; sum += Math.min(p.board, t) - p.at } return n ? sum / n : 0 }
 export const delivered = (run: Run, from: number, t: number) => run.people.reduce((n, p) => n + (p.from === 1 && p.exit >= from && p.exit <= t ? 1 : 0), 0)
+/** How many stand in the lobby at this moment. */
+export const queueAt = (run: Run, t: number) => run.people.reduce((n, p) => n + (p.from === 1 && p.at <= t && p.board > t ? 1 : 0), 0)
 /** Whoever waited longest. */
 export const longest = (run: Run, from: number, until: number) => run.people.filter(p => p.at >= from && p.at < until).reduce((a, b) => a.wait >= b.wait ? a : b)
 
