@@ -44,10 +44,14 @@ void main() {
   if (uCore > 0.) {
     vec2 p = s * uFm * .5; vec3 light = vec3(0.); float cover = 0.;
     for (int i = 0; i < 12; i++) {
-      vec4 b = uBits[i]; float t0 = uTime * (.9 + .11 * float(i)) + float(i) * 2.4; vec2 at = b.xy + uTilt * b.z * 1.6 + vec2(sin(t0), cos(t0 * .83 + 1.)) * .12, q = p - at; float r = length(q) / .98; if (r > 1.75) continue;
-      // Matter that thins out towards the rim, as measured: no skin, no shine.
-      float body = 1. - exp(-3.6 * exp(-r * r * r * 1.9)), h = sqrt(max(1.35 - r * r * .55, 0.)), side = .5 + .5 * dot(normalize(vec3(q, h)), vec3(-.62, .28, .73)), stir = .86 + .28 * noise(q * 1.7 + vec2(uTime * .22, float(i) * 9.));
-      vec3 e = (b.w > .5 ? vec3(.70, .255, .095) : vec3(.105, .175, .44)) * (.10 + .92 * side * side) * stir * (1. - .35 * smoothstep(.35, 1.3, r)) * (.72 + .09 * b.z); light = light * (1. - body) + e * body; cover = 1. - (1. - cover) * (1. - body); }
+      vec4 b = uBits[i]; float t0 = uTime * (.9 + .11 * float(i)) + float(i) * 2.4; vec2 at = b.xy + uTilt * b.z * 1.6 + vec2(sin(t0), cos(t0 * .83 + 1.)) * .12, q = p - at; float r = length(q) / .98; if (r > 1.5) continue;
+      // Full in the middle and gone within a short way at the rim: no skin, no shine, yet one can count them. The lit side, the churning inside and the shade of those in front are a sketch.
+      float r2 = r * r, body = 1. - exp(-4.2 * exp(-r2 * r2 * r2 * 1.35)), h = sqrt(max(1.12 - r2, .02)), side = .5 + .5 * dot(normalize(vec3(q, h)), vec3(-.55, .42, .72));
+      vec2 w = q * 1.5 + vec2(sin(t0 * .6), cos(t0 * .5)) * .35; float churn = noise(w * 1.1 + float(i) * 9. + uTime * .25) * .62 + noise(mat2(.8, .6, -.6, .8) * w * 1.9 - uTime * .3 + float(i) * 5.) * .38;
+      vec3 tint = b.w > .5 ? vec3(.86, .27, .085) : vec3(.10, .20, .56), e = tint * (.07 + 1.02 * side * side) * (.70 + .62 * churn) * (1. - .42 * smoothstep(.55, 1.15, r)) * clamp(.74 + .17 * b.z, .34, 1.2);
+      e += (b.w > .5 ? vec3(1., .52, .22) : vec3(.30, .52, 1.)) * pow(churn, 4.) * exp(-r2 * 2.2) * .40;
+      // Whoever is in front keeps the light off the one behind.
+      light *= 1. - .62 * smoothstep(1.62, .75, r); light = light * (1. - body) + e * body; cover = 1. - (1. - cover) * (1. - body); }
     c = c * (1. - cover * uCore) + (light + vec3(.50, .20, .30) * exp(-dot(p, p) / 22.) * .035) * uCore;
   }
   if (uStar > 0.) { float r = max(5.4 / uFm, .0030); c += vec3(1., .76, .46) * uStar * (4. * exp(-d * d / (r * r)) + .00028 / (d * d + r * r * .6) + .0016 / (d + .05)); }
