@@ -98,10 +98,13 @@ void main(){
     glow += vec3(.12,.27,.93) * (33.*baseLight);
     // Organic smoke and cooled soot scatter the orange light close to
     // the fire and become a cool grey as it thins and rises.
-    float cloud = local.w*(.35+4.6*steam);
+    // Steam rises as a rounded column, never out to the walls of the grid.
+    vec2 off = p.xz+.16*coarse.xz;
+    float column = (1.-smoothstep(.20,.57,length(off)*(1.12-.12*height)))*(1.-smoothstep(1.25,1.78,p.y+.3*coarse.y));
+    float cloud = local.w*(.35+4.6*steam)*mix(1.,column,min(1.,steam*3.));
     float ash = (cloud+soot*1.19) * (1.-redHeat) * max(.08,1.+detail*mix(2.5,1.5,steam));
-    vec3 reflected = vec3(.045,.058,.087)*(1.+1.5*steam*night)
-      + (fire*vec3(.053,.027,.009)*(1.+2.2*steam) + afterglow*vec3(.018,.003,.0004)*steam)/(.16+p.y*p.y);
+    vec3 reflected = mix(vec3(.045,.058,.087),vec3(.052,.060,.070),min(1.,steam*2.))*(1.+1.5*steam*night)
+      + (fire*mix(vec3(.053,.027,.009),vec3(.050,.032,.0155),min(1.,steam*2.))*(1.+.9*steam) + afterglow*vec3(.018,.003,.0004)*steam)/(.16+p.y*p.y);
     float extinction = 2.6*soot + ash*1.9;
     light += tr * advance * (glow + reflected*ash);
     tr *= exp(-advance*extinction);
@@ -184,6 +187,9 @@ void main() {
   vec4 haze = .25*(texture(volumeTex,uv+volumeTexel*vec2(.75,.25))+texture(volumeTex,uv+volumeTexel*vec2(-.25,.75))
     +texture(volumeTex,uv+volumeTexel*vec2(-.75,-.25))+texture(volumeTex,uv+volumeTexel*vec2(.25,-.75)));
   vec3 light = radiance(haze.rgb)*2.;
+  // The densest flame stays gold instead of burning out to white.
+  float peak = max(light.r,light.g);
+  light *= peak > 2.1 ? (2.1+(peak-2.1)*.10)/peak : 1.;
   // The additional lower-frequency lobes scatter light around the hot
   // core. Sample only the volume so distant scenery stays in focus.
   float level = clamp(log2(min(screen.x,screen.y)/476.),0.,1.75);
@@ -221,12 +227,12 @@ out float radius;
 ` + cameraGLSL + sectionGLSL + `
 void main(){
   vec4 start = project(pos);
-  vec4 end = project(pos - speed*.010);
+  vec4 end = project(pos - speed*(sizes.x < 0. ? .021 : .010));
   z = start.w;
   vec2 len = (start.xy/start.w-end.xy/end.w)*screen*.5;
   float drop = length(len);
   float width = clamp(sizes.y*(sizes.x < 0. ? .00034 : .0005)*screen.y/(halfFov*max(.1,z)),.5,3.);
-  float side = min(60.,drop+10.*width);
+  float side = min(sizes.x < 0. ? 120. : 60.,drop+10.*width);
   trail = len / side;
   radius = width/side;
   float b = smoothstep(710.,1690.,sizes.x);
@@ -234,7 +240,7 @@ void main(){
   if (sizes.x < 0.) {
     // Falling water: no light of its own, a cold edge and what the fire gives it.
     float near = dot(pos-vec3(0.,.25,0.),pos-vec3(0.,.25,0.));
-    ember = vec3(.085,.100,.120)*night + vec3(1.,.60,.33)*(fire*.15+.03*afterglow)/(.34+near);
+    ember = vec3(.055,.072,.094)*night + vec3(1.,.74,.52)*(fire*.045+.012*afterglow)/(.34+near);
   }
   gl_PointSize = side;
   gl_Position = start;

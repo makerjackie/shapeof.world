@@ -180,10 +180,8 @@
   "换成一支蜡烛": "Swap it for a candle",
   "没有重力的烛火": "A candle without gravity",
   "把重力调小": "Turn down gravity",
-  "重力小了，热气升得慢，火苗变得又胖又懒。": "With less gravity the hot gas rises slowly, and the flames grow fat and lazy.",
   "失重": "None",
   "地球": "Earth",
-  "这里没算分子扩散。真正失重的火苗，看那支蜡烛。": "Molecular diffusion isn’t included. For a truly weightless flame, see the candle.",
   "没有上下，烛火变成蓝色圆顶": "With no up or down, the flame becomes a blue dome",
   "热气不再往上走，空气只能慢慢渗进来。按 NASA 在太空里做的实验画成。": "Hot gas no longer rises, so air can only seep in. Drawn from NASA experiments in orbit.",
   "拿掉重力": "Take gravity away",
@@ -213,5 +211,6 @@
   "木柴里面没有算。冒烟、起火、盖灭、浇凉的快慢是照资料里的先后顺序编排的，比真实快得多。": "The inside of the wood is not simulated. Smoking, catching, smothering and cooling follow the order given in the sources, far faster than in real life.",
   "“拿走碳粒”是个假想实验。蓝光调亮过。水滴、炭的明暗、树林和星空只为好看。": "Taking the carbon away is a thought experiment, and the blue light is brightened. The water drops, the glow of the coals, the trees and the stars are scenery.",
   "切面上的读数是模拟值，不是实测。亮度还取决于视线穿过多厚的火焰。": "Readings on the slice come from the simulation, not from a real fire. Brightness also depends on how much flame you are looking through.",
-  "现在用的是精细网格。它不画添上的木柴、盖子和水。": "You are using the fine grid. It doesn’t draw the added log, the cover or the water."
+  "现在用的是精细网格。它不画添上的木柴、盖子和水。": "You are using the fine grid. It doesn’t draw the added log, the cover or the water.",
+  "重力小了，热气升得慢，火苗变得又胖又懒。真正失重的火苗，去看那支蜡烛。": "With less gravity the hot gas rises slowly, and the flames grow fat and lazy. For a truly weightless flame, see the candle."
 }

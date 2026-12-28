@@ -265,7 +265,7 @@ export function FireScene({ step, done, home, actions, onStep, onDone, controls,
         <Action outline onClick={() => act()}>{tx(words.action)}</Action>
       </WorldTitle>
       : <WorldTitle key={pins ? 'pins' : step} title={tx(pins ? '点开火中的八个位置' : STOPS.find(s => s.id === step)!.title)}
-        text={step === 'gravity' ? tx('重力小了，热气升得慢，火苗变得又胖又懒。') : undefined}>
+        text={step === 'gravity' ? tx('重力小了，热气升得慢，火苗变得又胖又懒。真正失重的火苗，去看那支蜡烛。') : undefined}>
         <Action outline onClick={leave}>{tx('回到火边')}</Action>
       </WorldTitle>)}
     {!covered && stage === 3 && <Tools>
@@ -288,7 +288,7 @@ export function FireScene({ step, done, home, actions, onStep, onDone, controls,
     }}/>}
     {!closer && !covered && step === 'meters' && <PowerCard data={meters} onClose={leave}/>}
     {step === 'gravity' && !covered && <Transport label={tx('重力')} min={0} max={1} step={.1} value={conditions.gravity}
-      start={tx('失重')} end={tx('地球')} readout={conditions.gravity.toFixed(1) + ' g'} note={tx('这里没算分子扩散。真正失重的火苗，看那支蜡烛。')}
+      start={tx('失重')} end={tx('地球')} readout={conditions.gravity.toFixed(1) + ' g'}
       onChange={gravity => { interact(); runtime.current?.setGravity(gravity); setConditions(c => ({ ...c, gravity })); play(false) }}/>}
     {blue && !covered && !main && <p className="cf-blue-badge">{tx('蓝光增强显示')} ×40</p>}
     {notes && <ModelNotes gpu={fire.gpu} onClose={() => setNotes(false)}/>}
