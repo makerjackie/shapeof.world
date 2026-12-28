@@ -63,8 +63,8 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   const [hours, setHours] = useState(24)
   const done = step === 'suez' ? closed.has('suez') : step === 'stuck' ? !closed.has('suez') : step === 'hormuz' ? closed.has('hormuz') : false
 
-  const gateName: Record<GateId, string> = { suez: tx('苏伊士运河'), panama: tx('巴拿马运河'), malacca: tx('马六甲海峡'), hormuz: tx('霍尔木兹海峡'), bab: tx('曼德海峡'), bosporus: tx('博斯普鲁斯海峡'), danish: tx('丹麦海峡') }
-  const gateShort: Record<GateId, string> = { suez: tx('苏伊士'), panama: tx('巴拿马'), malacca: tx('马六甲'), hormuz: tx('霍尔木兹'), bab: tx('曼德'), bosporus: tx('博斯普鲁斯'), danish: tx('丹麦') }
+  const gateName: Record<GateId, string> = { suez: tx('苏伊士运河'), panama: tx('巴拿马运河'), malacca: tx('马六甲海峡'), hormuz: tx('霍尔木兹海峡'), bab: tx('曼德海峡'), bosporus: tx('博斯普鲁斯海峡'), danish: tx('波罗的海出口') }
+  const gateShort: Record<GateId, string> = { suez: tx('苏伊士'), panama: tx('巴拿马'), malacca: tx('马六甲'), hormuz: tx('霍尔木兹'), bab: tx('曼德'), bosporus: tx('博斯普鲁斯'), danish: tx('波罗的海') }
   const placeName: Record<string, string> = { SHA: tx('上海'), SZX: tx('深圳'), TYO: tx('东京'), LAX: tx('洛杉矶'), NYC: tx('纽约'), HOU: tx('休斯敦'), RTM: tx('鹿特丹'), PIR: tx('雅典'), PRI: tx('圣彼得堡'), RAS: tx('波斯湾'), ODS: tx('黑海'), BON: tx('尼日利亚'), SAN: tx('桑托斯'), PHE: tx('澳大利亚'), SIN: tx('新加坡'), CAP: tx('好望角') }
   const detour: Record<GateId, string> = {
     suez: tx('绕好望角'), bab: tx('绕好望角'), hormuz: tx('没有海路，管道只能运走一小部分'), malacca: tx('走龙目海峡或巽他海峡'), panama: tx('走苏伊士，或绕好望角'), bosporus: tx('没有海路'), danish: tx('小船走基尔运河，大船没路'),
@@ -220,9 +220,9 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   const pin = (lon: number, lat: number, lift = 0) => (node: HTMLElement | null) => node ? stage.current?.pin(node, lon, lat, lift) : undefined
 
   const reading: ReactNode = news && (
-    <div className="tc-read" key={`${news.lane.id}-${news.after === null ? 'cut' : Math.round(news.km)}`} aria-live="polite">
+    <div className="tc-read" key={`${news.lane.id}-${news.after === null ? 'cut' : Math.round(news.km)}${done && !away ? '!' : ''}`} aria-live="polite">
       <small>{route(news)}</small>
-      {news.after === null ? <b className="is-cut">{tx('到不了')}</b> : (
+      {step === 'suez' && done && !away ? <b className="is-cut"><s>{Math.round(news.before)}</s>{tx('走不了')}</b> : news.after === null ? <b className="is-cut">{tx('到不了')}</b> : (
         <b>{news.km > 1 && <><s>{Math.round(news.before)}</s><i aria-hidden="true">→</i></>}<Rolling from={news.before} to={news.after} show={value => String(Math.round(value))} /><em>{tx('天')}</em></b>
       )}
       {step === 'all' && news.after !== null && news.km > 1 && <p>{tx('多走约')} <strong><Rolling from={0} to={news.km} show={number} /></strong> {tx('公里')}</p>}

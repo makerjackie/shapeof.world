@@ -39,7 +39,7 @@
 .tc-read s { color: #8d7b68; font-size: .62em; font-weight: 600; text-decoration-thickness: 2px; }
 .tc-read i { color: var(--wk-accent); font: 500 .46em/1 var(--wk-font); }
 .tc-read em { font: 600 16px/1 var(--wk-font); }
-.tc-read .is-cut { color: var(--wk-accent); font-size: clamp(36px, 3.1cqw, 50px); line-height: 1.3; }
+.tc-read .is-cut { color: var(--wk-accent); font-size: clamp(36px, 3.1cqw, 50px); line-height: 1.44; } .tc-read .is-cut s { font-size: .8em; }
 .wk .tc-read p { font-size: 14px; line-height: 1.6; color: #4a3d31; }
 .tc-read strong { color: var(--wk-ink); font-weight: 680; }
 
