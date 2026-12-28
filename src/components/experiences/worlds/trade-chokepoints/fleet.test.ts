@@ -43,13 +43,14 @@ describe('fleet', () => {
     expect(leaks).toBe(0)
   })
   it('sends the Suez fleet round Africa, and back again when the canal opens', () => {
-    const fleet = new Fleet(340), round = () => fleet.ships.filter(ship => ship.port <= 0 && ship.x > -20 && ship.x < 45 && ship.y < -12).length
-    run(fleet, 4)
+    const fleet = new Fleet(340)
+    /** Ships off southern Africa, on average over twenty days. */
+    const round = () => { let sum = 0, n = 0; run(fleet, 20, () => { sum += fleet.ships.filter(ship => ship.port <= 0 && ship.x > -20 && ship.x < 45 && ship.y < -12).length; n++ }); return sum / n }
     const usual = round()
-    fleet.set(shut('suez')); run(fleet, 45)
+    fleet.set(shut('suez')); run(fleet, 25)
     expect(round()).toBeGreaterThan(usual * 1.8)
-    fleet.set(shut()); run(fleet, 60)
-    expect(round()).toBeLessThan(usual * 1.5)
+    fleet.set(shut()); run(fleet, 45)
+    expect(round()).toBeLessThan(usual * 1.4)
   })
   it('holds the line while a ship is stuck', () => {
     const fleet = new Fleet(340)

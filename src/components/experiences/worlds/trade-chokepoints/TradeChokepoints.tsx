@@ -70,7 +70,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     suez: tx('绕好望角'), bab: tx('绕好望角'), hormuz: tx('没有海路，管道只能运走一小部分'), malacca: tx('走龙目海峡或巽他海峡'), panama: tx('走苏伊士，或绕好望角'), bosporus: tx('没有海路'), danish: tx('小船走基尔运河，大船没路'),
   }
 
-  const gates: readonly GateId[] = step === 'open' ? [] : step === 'all' ? GATES : step === 'hormuz' ? ['hormuz'] : ['suez']
+  const gates: readonly GateId[] = step === 'open' ? [] : step === 'all' ? GATES : step === 'hormuz' ? ['hormuz'] : step === 'stuck' && done ? [] : ['suez']
 
   /* ------------------------------------------------------------- the picture */
   useEffect(() => {
@@ -96,7 +96,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   useEffect(() => {
     const zh = locale !== 'en', font = zh ? "'Songti SC', 'STSong', 'Noto Serif SC', serif" : "'Cormorant Garamond', Georgia, serif"
     stage.current?.write([
-      { text: tx('印度洋'), lon: 75, lat: -17, wide: zh ? 26 : 38 }, { text: tx('大西洋'), lon: -34, lat: 27, wide: zh ? 24 : 36, turn: 0 }, { text: tx('南大西洋'), lon: -14, lat: -29, wide: zh ? 26 : 34 },
+      { text: tx('印度洋'), lon: 75, lat: -17, wide: zh ? 26 : 38 }, { text: tx('大西洋'), lon: -34, lat: 27, wide: zh ? 24 : 36, turn: 0 }, { text: tx('南大西洋'), lon: -15, lat: -20, wide: zh ? 26 : 34 },
       { text: tx('太平洋'), lon: -150, lat: 6, wide: zh ? 30 : 44 }, { text: tx('太平洋'), lon: 158, lat: 14, wide: zh ? 24 : 34 },
     ], font)
   }, [locale, tx])
@@ -106,11 +106,11 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     const made = stage.current, box = root.current?.getBoundingClientRect()
     if (!made || !box) return
     const rect = (name: string) => root.current!.closest('.wk')?.querySelector(name)?.getBoundingClientRect()
-    const title = rect('.wk-title'), bar = rect('.wk-steps'), read = rect('.tc-foot'), wide = box.width > 720 && box.width / box.height > .9
+    const title = rect('.wk-title'), bar = rect('.wk-steps'), read = rect('.tc-foot'), wide = box.width / box.height > .9 && (box.width > 720 || box.height <= 510)
     const bottom = bar ? box.bottom - Math.min(bar.top, !wide && read?.height ? read.top : bar.top) + 10 : 90
     const left = wide && title ? title.right - box.left + 22 : 12, top = wide ? 62 : (title ? title.bottom - box.top : 200) + 8
     const show = (frame: Frame) => made.look(made.fit(frame), seconds)
-    if (step === 'open') { show(wide ? { w: -72, e: 138, s: -44, n: 62, fill: true } : { w: -13, e: 127, s: -52, n: 73, top, bottom }); return }
+    if (step === 'open') { show(wide ? { w: -62, e: 134, s: -40, n: 60, fill: true } : { w: -13, e: 127, s: -52, n: 73, top, bottom }); return }
     if (near) { const [w, e, s, n] = CLOSE[near]; show({ w, e, s, n, left, right: 16, top, bottom }); return }
     if (step === 'suez' && !away) show(wide ? { w: 21, e: 47, s: 18.5, n: 37.5, left, right: 16, top, bottom } : { w: 27.5, e: 40.5, s: 18, n: 35.5, top, bottom })
     else if (step === 'suez') show(wide ? { w: -20, e: 128, s: -42, n: 57, left, top, bottom } : { w: -13, e: 127, s: -44, n: 60, top, bottom })
@@ -153,7 +153,8 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   useEffect(() => {
     const made = stage.current
     if (!made) return
-    made.gates = gates
+    // The Ever Given is the gate of her own step.
+    made.gates = step === 'stuck' ? [] : gates
     made.stick(step === 'stuck' && !done, step === 'stuck' && done)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, done, state])
@@ -237,8 +238,8 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
 
       {state === 'ready' && (
         <div className="tc-pins" data-experience-overlay="true">
-          {news && (step !== 'suez' || away) && [news.lane.from, news.lane.to].map(id => <span key={id} ref={pin(...PLACES[id])} className="tc-port"><i />{placeName[id]}</span>)}
-          {((step === 'suez' && away) || step === 'all') && <span ref={pin(18.4, -34.5)} className="tc-port is-cape"><i />{placeName.CAP}</span>}
+          {news && (step !== 'suez' || away) && [news.lane.from, news.lane.to].map(id => <span key={id} ref={pin(...PLACES[id])} className="tc-port" data-side={PLACES[id][0] > 100 || PLACES[id][0] < -90 ? 'l' : undefined}><i /><b>{placeName[id]}</b></span>)}
+          {((step === 'suez' && away) || step === 'all') && <span ref={pin(18.4, -34.5)} className="tc-port is-cape"><i /><b>{placeName.CAP}</b></span>}
           {gates.map(gate => {
             const spot = GATE_SPOT[gate]
             return (
@@ -266,7 +267,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
             {byOil.map(gate => <tr key={gate}><th scope="row">{gateName[gate]}<small>{detour[gate]}</small></th><td>{OIL[gate].toFixed(1)}</td></tr>)}
           </tbody></table>
           <p>{tx('单位是百万桶一天，2025 年上半年，美国能源信息署。苏伊士含旁边的输油管。')}</p>
-          <p>{tx('航线画的是主干航道，不是每条船的真实轨迹。船和运河都画大了。天数按每小时 13.3 海里一直走来算，和联合国贸发会议 2024 年给的深圳到鹿特丹 31 天、41 天对得上，不含排队和靠港。')}</p>
+          <p>{tx('航线画的是主干航道，不是每条船的真实轨迹。船和运河都画大了。天数按每小时 13.5 海里一直走来算，和联合国贸发会议 2024 年给的深圳到鹿特丹 31 天、41 天对得上，不含排队和靠港。')}</p>
         </Card>
       )}
 

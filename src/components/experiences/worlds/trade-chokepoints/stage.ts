@@ -273,11 +273,11 @@ export class Stage {
 
   /* ---------------------------------------------------------------- what is on it -- */
   setCalm(calm: boolean) { this.calm = calm; this.uniforms.uCalm.value = calm ? 0 : 1 }
-  shut(closed: Closed) { this.closed = closed; this.fleet.set(closed, this.phone ? 6 : 7) }
+  shut(closed: Closed) { this.closed = closed; this.fleet.set(closed, this.phone ? 7 : 9) }
   /** Starts the sea afresh with these gates shut, out of sight, and brings it back. */
   restart(closed: Closed, hold = false, days = 0) {
     const run = () => {
-      this.closed = closed; this.fleet.hold = hold; this.fleet.set(closed, hold ? 16 : 7)
+      this.closed = closed; this.fleet.hold = hold; this.fleet.set(closed, hold ? 16 : 8)
       // The line is laid out for the view the camera is on its way to.
       if (days) this.fleet.settle(days, this.scaleAt((this.move?.to ?? this.view).ppu))
       this.wantFade = 1
@@ -339,7 +339,7 @@ export class Stage {
     this.advance(dt); this.draw()
   }
   /** One second is a day at sea; close up time runs slower, so that ships cross the picture at the same speed. */
-  private scaleAt(ppu: number): Scale { return { ppu, rate: Math.min(1, 9.5 / ppu), length: Math.min(150, (this.phone ? 17.5 : 21) * (ppu / 4) ** .42) } }
+  private scaleAt(ppu: number): Scale { return { ppu, rate: Math.min(1, 9.5 / ppu), length: Math.min(150, (this.phone ? 18.5 : 24) * (ppu / 4) ** .4) } }
   private advance(dt: number) {
     this.clock += dt
     if (this.move) {
@@ -422,7 +422,7 @@ export class Stage {
     }
     ever.geometry.instanceCount = ever.shown > .02 ? 1 : 0
     this.wake.instanceCount = wakes; wakeAt.needsUpdate = wakeWay.needsUpdate = true
-    const long = Math.min(120, (this.phone ? 40 : 52) * (ppu / 4) ** .26) / ppu
+    const long = Math.min(120, (this.phone ? 40 : 52) * (this.gates.length > 1 ? .84 : 1) * (ppu / 4) ** .26) / ppu
     let n = 0
     for (const gate of GATES) {
       const spot = GATE_SPOT[gate], across = Math.atan2(spot.dy, spot.dx) + Math.PI / 2, open = 1 - this.swing[gate], show = this.seen[gate] * (gate === 'suez' ? 1 - ever.shown : 1)

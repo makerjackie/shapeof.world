@@ -34,6 +34,8 @@ export type Scale = {
 
 const OPEN: Closed = new Set()
 const GATE_EDGE = Object.fromEntries(EDGES.filter(edge => edge.gate).map(edge => [edge.gate!, { edge }])) as Record<GateId, { edge: Edge }>
+/** The port inside each sea that has only one way out. */
+const INNER: Partial<Record<GateId, string>> = { hormuz: 'RAS', bosporus: 'ODS', danish: 'PRI' }
 const spot: Spot = { x: 0, y: 0, dx: 1, dy: 0, room: 1 }
 const turn = (from: number, to: number) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d }
 /** Kilometres to the end of the leg the ship is on. */
@@ -116,12 +118,14 @@ export class Fleet {
   }
 
   /** Opens and shuts gates. The nearest `line` ships on each side go on to the gate and wait there. */
-  set(closed: Closed, line = 7) {
+  set(closed: Closed, line = 8) {
     const added = [...closed].filter(gate => !this.closed.has(gate)), opened = [...this.closed].some(gate => !closed.has(gate))
     const before = this.closed, soon = new Map<Ship, number>()
     this.closed = closed
+    // Each ship answers to the first shut gate on its course.
+    const first = this.ships.filter(ship => !ship.gate).map(ship => added.map(gate => ({ ship, gate, km: this.ahead(ship, gate) })).sort((a, b) => a.km - b.km)[0])
     for (const gate of added) {
-      const near = this.ships.filter(ship => !ship.gate).map(ship => ({ ship, km: this.ahead(ship, gate) })).filter(({ km }) => km < 9000).sort((a, b) => a.km - b.km), sides: Record<string, number> = {}
+      const near = first.filter(item => item.gate === gate && item.km < 9000).sort((a, b) => a.km - b.km), sides: Record<string, number> = {}
       for (const { ship, km } of near) {
         const side = this.sideOf(ship, gate), n = sides[side] = (sides[side] ?? 0) + 1
         // Nothing within a day can stop short and turn at once; the rest follow until the line is long enough.
@@ -139,6 +143,15 @@ export class Fleet {
       if (!ship.gate) ship.news = opened && !added.length ? this.random() * 1.6 : Math.min(soon.get(ship) ?? 9, .15 + this.random() * 2.2)
     }
     this.left = {}
+    // Seen from close by, a few ships from the far side of the world start again inside a sea that has no other way out, so that it fills while one watches.
+    if (this.scale.rate < .35) for (const gate of added) if (INNER[gate]) this.fill(gate, INNER[gate], line)
+  }
+  private fill(gate: GateId, port: string, count: number) {
+    const far = this.ships.filter(ship => !ship.gate && ship.port <= 0 && (ship.from === port || ship.to === port) && Math.hypot(ship.x - GATE_EDGE[gate].edge.x[0], ship.y - GATE_EDGE[gate].edge.y[0]) > 30)
+    far.slice(0, count).forEach((ship, i) => {
+      if (ship.from !== port) { ship.to = ship.from; ship.from = port }
+      ship.port = .2 + i * .95; ship.size = 0; ship.news = 0
+    })
   }
   /** Which side of the gate a ship is coming from. */
   private sideOf(ship: Ship, gate: GateId) {
@@ -171,7 +184,7 @@ export class Fleet {
       const degree = 111.2 * Math.cos(latitude(along(edge, edge.gateAt, spot).y) * Math.PI / 180)
       for (let rank = 0, back = 0; rank < line.length; back += 1.24) {
         // As many side by side as the water there allows: one in a canal, up to three in the roads outside.
-        const stop = (.78 + back) * width * degree, at = edge.gateAt - way * stop, room = along(edge, Math.min(edge.km, Math.max(0, at)), spot).room
+        const stop = ((this.hold ? 1.36 : .78) + back) * width * degree, at = edge.gateAt - way * stop, room = along(edge, Math.min(edge.km, Math.max(0, at)), spot).room
         const abreast = Math.min(this.hold ? 3 : line.length > 7 ? 2 : 1, 1 + Math.floor(room * 1.3 / (width * .42)))
         for (let k = 0; k < abreast && rank < line.length; k++, rank++) {
           const { ship, km } = line[rank], off = km - stop - k * .16 * width * degree, pace = KM_A_DAY * scale.rate
@@ -239,7 +252,7 @@ export class Fleet {
     const heading = Math.atan2(spot.dy * ship.dir, spot.dx * ship.dir)
     const width = scale.length / scale.ppu
     // Ships keep to the right, in files; in a strait the files close up.
-    const free = Math.max(0, spot.room * .62), keep = Number.isNaN(inLine) ? Math.min(free, width * (.2 + ship.file * .34)) : Math.max(-Math.max(free, width * .05), Math.min(Math.max(free, width * .05), inLine))
+    const free = Math.max(0, spot.room * .62), keep = Number.isNaN(inLine) ? Math.max(width * .105, Math.min(free, width * (.2 + ship.file * .44))) : Math.max(-Math.max(free, width * .05), Math.min(Math.max(free, width * .05), inLine))
     if (Number.isNaN(ship.heading)) { ship.heading = heading; ship.side = keep }
     const swing = turn(ship.heading, heading), most = 3.1 * dt
     ship.heading += Math.max(-most, Math.min(most, swing * (1 - Math.exp(-dt / .13))))

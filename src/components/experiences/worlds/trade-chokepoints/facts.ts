@@ -2,10 +2,10 @@
 import { GATES, LANES, voyage, type Closed, type GateId, type Lane } from './network'
 
 /**
- * Steady speed used for every voyage: the pace that lies behind the 31 and 41 days UNCTAD gives for Shenzhen to Rotterdam
+ * Steady speed used for every voyage: about the pace that lies behind the 31 and 41 days UNCTAD gives for Shenzhen to Rotterdam
  * (Review of Maritime Transport 2024, chapter 2). Waiting and port calls are left out.
  */
-export const KNOTS = 13.3
+export const KNOTS = 13.5
 export const KM_A_DAY = KNOTS * 1.852 * 24
 
 /** Oil through each gate, million barrels a day, first half of 2025 (Panama: US fiscal year 2025). EIA, World Oil Transit Chokepoints, table 1, 3 March 2026. Suez includes the SUMED pipeline. */
