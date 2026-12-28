@@ -130,8 +130,8 @@
   .ca-share strong { font-size: 28px; }
   .ca-share small { font-size: 12px; }
   /* Between two short names there is no room for both to be centred. */
-  .ca-share[data-part='hide'] span { translate: -4px; }
-  .ca-share[data-part='bone'] span { translate: 3px; }
+  .ca-share[data-part='hide'] span { translate: -1px; }
+  .ca-share[data-part='bone'] span { translate: 5px; }
   .wk:has(> .ca-world[data-shape='tall']:is([data-step='cut'], [data-step='parts'])) .wk-tools { right: 5cqw; bottom: calc(var(--wk-rail) + 76px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
