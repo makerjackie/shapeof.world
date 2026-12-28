@@ -63,7 +63,7 @@ export function drawPerson(ctx: CanvasRenderingContext2D, baseX: number, baseY: 
   const [hx, hy] = map(0, 0.928)
   ctx.moveTo(hx + heightPx * 0.066, hy)
   ctx.arc(hx, hy, heightPx * 0.066, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(8, 12, 10, 0.92)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.94)'
   ctx.fill()
   ctx.save()
   ctx.clip()
@@ -89,7 +89,7 @@ export function drawTower(ctx: CanvasRenderingContext2D, baseX: number, baseY: n
   ctx.globalAlpha *= alpha
   ctx.beginPath()
   trace(ctx, TOWER, map)
-  ctx.fillStyle = 'rgba(8, 12, 10, 0.9)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.94)'
   ctx.fill()
   ctx.save()
   ctx.clip()
@@ -119,7 +119,7 @@ export function drawMountain(ctx: CanvasRenderingContext2D, baseX: number, baseY
   ctx.globalAlpha *= alpha
   ctx.beginPath()
   trace(ctx, MOUNTAIN, map)
-  ctx.fillStyle = 'rgba(8, 12, 10, 0.88)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.94)'
   ctx.fill()
   ctx.save()
   ctx.clip()
@@ -142,7 +142,7 @@ export function drawStation(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.save()
   ctx.globalAlpha *= alpha
   ctx.strokeStyle = ink
-  ctx.fillStyle = 'rgba(8, 12, 10, 0.9)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.94)'
   ctx.lineWidth = Math.max(0.8, size * 0.08)
   ctx.beginPath()
   ctx.moveTo(x - size, y)
@@ -180,7 +180,7 @@ export function drawGlobe(
   if (r > 3 && haloPx > 0.5) {
     const atmosphere = ctx.createRadialGradient(cx, cy, Math.max(0, r - haloPx * 0.2), cx, cy, r + haloPx)
     atmosphere.addColorStop(0, glow)
-    atmosphere.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    atmosphere.addColorStop(1, 'rgba(247, 238, 220, 0)')
     ctx.fillStyle = atmosphere
     ctx.beginPath()
     ctx.arc(cx, cy, r + haloPx, 0, Math.PI * 2)
@@ -188,7 +188,7 @@ export function drawGlobe(
   }
   ctx.beginPath()
   ctx.arc(cx, cy, r, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(6, 9, 8, 0.96)'
+  ctx.fillStyle = 'rgba(247, 238, 220, 0.96)'
   ctx.fill()
   if (r < 3) {
     ctx.fillStyle = ink

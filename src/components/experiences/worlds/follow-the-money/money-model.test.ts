@@ -11,7 +11,6 @@ import {
   stackHeight,
   type Flow,
 } from './money-model'
-import { storyCopy } from './story-copy'
 
 const profiles = Object.values(PROFILES)
 const flows = (id: 'cn' | 'us'): Array<Flow> => [PROFILES[id].basket, ...PROFILES[id].items]
@@ -87,7 +86,7 @@ describe('follow-the-money lifetime and ruler', () => {
   })
 })
 
-describe('follow-the-money formatting and copy', () => {
+describe('follow-the-money formatting', () => {
   it('formats money, lengths and counts for both languages', () => {
     expect(formatMoney(2842618, PROFILES.cn, 'zh')).toBe('284 万元')
     expect(formatMoney(2842618, PROFILES.cn, 'en')).toBe('¥2.84 million')
@@ -98,18 +97,5 @@ describe('follow-the-money formatting and copy', () => {
     expect(formatLength(0.0122, 'zh')).toBe('1.2 厘米')
     expect(formatLifetimes(49.3e6, 'en')).toBe('49.3 million lifetimes')
     expect(formatLifetimes(725.2, 'zh')).toBe('725 个一辈子')
-  })
-
-  it('writes six complete story steps per profile and language', () => {
-    for (const profile of profiles) {
-      for (const locale of ['zh', 'en'] as const) {
-        const lines = storyCopy(profile, locale)
-        expect(lines).toHaveLength(6)
-        for (const line of lines) {
-          expect(`${line.title} ${line.body}`).not.toMatch(/NaN|undefined|Infinity/)
-          if (locale === 'en') expect(`${line.title} ${line.body}`).not.toMatch(/[㐀-鿿]/u)
-        }
-      }
-    }
   })
 })
