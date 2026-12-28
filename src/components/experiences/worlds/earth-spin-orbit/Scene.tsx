@@ -111,7 +111,8 @@ function Director({ view, live, labels, reset, still, words, onTick, onPick, onS
     const wheel = (e: WheelEvent) => { e.preventDefault(); props.current.onHand(); hand.current.toZoom *= Math.exp(T.MathUtils.clamp(e.deltaY, -60, 60) * (e.ctrlKey ? .012 : .0022)) }
     const keys = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input,textarea,[role=slider]')) return
-      const h = hand.current, step = { ArrowLeft: [-9, 0], ArrowRight: [9, 0], ArrowUp: [0, 7], ArrowDown: [0, -7] }[e.key]
+      // Plain left and right belong to the bar at the bottom, which goes from step to step.
+      const h = hand.current, step = !e.shiftKey && /Left|Right/.test(e.key) ? undefined : { ArrowLeft: [-9, 0], ArrowRight: [9, 0], ArrowUp: [0, 7], ArrowDown: [0, -7] }[e.key]
       if (step) { h.toYaw += step[0]; h.toPitch += step[1]; e.preventDefault() } else if (e.key === '+' || e.key === '=') h.toZoom *= .86; else if (e.key === '-') h.toZoom *= 1.16
     }
     el.addEventListener('pointerdown', press); el.addEventListener('pointermove', move); el.addEventListener('pointerup', lift); el.addEventListener('pointercancel', lift)
@@ -142,7 +143,7 @@ function Director({ view, live, labels, reset, still, words, onTick, onPick, onS
     const f = free.current, page = gl.domElement.closest('.wk')
     if ((f.wait -= dt) <= 0 && page) {
       f.wait = .2; const from_ = gl.domElement.getBoundingClientRect().top, edge = (q: string, side: 'top' | 'bottom') => { const r = page.querySelector(q)?.getBoundingClientRect(); return r && r.height ? r[side] - from_ : undefined }
-      f.toTop = edge('.wk-title', 'bottom') ?? size.height * .1; f.toBottom = (edge('.eo-note', 'top') ?? edge('.wk-transport', 'top') ?? edge('.wk-modes', 'top') ?? size.height) - 6
+      f.toTop = edge('.wk-title', 'bottom') ?? size.height * .1; f.toBottom = (edge('.eo-note', 'top') ?? edge('.wk-transport', 'top') ?? edge('.wk-steps', 'top') ?? size.height) - 6
       f.toBare = page.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true' ? 1 : 0
       if (!f.bottom || still) { f.top = f.toTop; f.bottom = f.toBottom; f.bare = f.toBare }
     }

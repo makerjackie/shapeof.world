@@ -65,6 +65,23 @@ float shadow(vec3 g) {
   for (int i = 0; i < 40; i++) { vec3 p = g + uSun * t; float d = person(p).x; k = min(k, 9. * d / t + .02); t += clamp(d, .03, .6); if (d < .004 || p.y > 1.8) break; }
   return clamp(k, 0., 1.);
 }
+/*
+ * Grass. The visitor turns the head but never walks, so the tufts stand in rings round the feet, each
+ * ring a little behind the last. A line of sight meets the tips of the near rings before the ground.
+ */
+vec4 meadow(vec3 d, float q, float lush, vec3 glow) {
+  const float RING = .0125; float az = atan(d.x, -d.z) / 6.2831853 + .5, first = floor(log(q) / RING), high = mix(.045, .125, lush), hidden = 0.; vec3 c = vec3(0.);
+  for (int i = 11; i > 0; i--) {
+    float ring = first + float(i), root = exp(ring * RING), wide = max(.0078, 5.2 / uFocal) + .016 * root, x = az * floor(6.2831853 / wide), cell = floor(x);
+    float r = hash(vec3(cell, ring, 3.)), s = hash(vec3(ring, cell, 8.)), t = (root * (1. + RING * (s - .5)) - q) / (root * high * (.42 + .58 * r));
+    if (t <= 0. || t >= 1.) continue;
+    float bend_ = (r - .5) * .62 + sin(uTime * 1.1 + az * 60. + ring * .05) * .07, off = abs(x - cell - .5 - (s - .5) * .46 - bend_ * t * t), w = .23 * pow(1. - t, .7) + .02, soft = 1.1 / (wide * uFocal);
+    float on = (1. - smoothstep(w, w + soft, off)) * step(r, .35 + lush * 1.2) * (1. - hidden);
+    vec3 leaf = mix(vec3(.052, .098, .020), vec3(.150, .200, .048), fract(s * 7.3)); leaf = mix(vec3(.31, .25, .125) * (.7 + .5 * s), leaf, step(.10 + .85 * (1. - lush), fract(r * 11.7)));
+    c += on * leaf * (.30 + 1.05 * t) * (1. + glow * t); hidden += on; if (hidden > .97) break;
+  }
+  return vec4(c, hidden);
+}
 void main() {
   vec2 q = (gl_FragCoord.xy / uSize - .5) * uSize; q = (q - uCentre) / (2. * uFocal); float k = dot(q, q);
   vec3 d = (2. * q.x * uRight + 2. * q.y * uUp + (1. - k) * uAhead) / (1. + k);
@@ -90,7 +107,14 @@ void main() {
     float far = uEye / max(-d.y, 1e-4); vec3 g = d * far; vec2 p = g.xz; float fade = exp(-far / 60.);
     float n1 = fbm(vec3(p * .35, 1.)), n2 = fbm(vec3(p * 2.3, 4.)), n3 = noise(vec3(p * 17., 2.)); float n4 = noise(vec3(p * 74., 7.)), fine = exp(-far / 7.), grit = mix(.5, n2 * .5 + n3 * .3 + n4 * .2, fade); grit += (n4 - .5) * .35 * fine;
     vec3 albedo, n = vec3(0., 1., 0.); float wet = 0.;
-    if (uKind < .5) {
+    if (uKind < .5 && uGreen > .03) {
+      // Sown in winter, a meadow in summer. Beyond thirty metres only the colour is left.
+      float broad = fbm(vec3(p * vec2(.045, .06), 3.)), close_ = exp(-pow(far / 30., 2.)), lush = smoothstep(0., .75, uGreen), into = max(dot(normalize(d.xz), normalize(uSun.xz + 1e-5)), 0.);
+      vec3 sward = mix(mix(vec3(.19, .165, .085), vec3(.135, .125, .062), broad), mix(vec3(.066, .108, .026), vec3(.112, .142, .038), smoothstep(.25, .7, broad)), lush);
+      vec4 grass = close_ > .02 ? meadow(d, -d.y / length(d.xz), lush, vec3(1.5, 1.3, .25) * pow(into, 4.) * (1.05 - uSun.y)) : vec4(0.);
+      albedo = mix(sward, grass.rgb * (.72 + .7 * broad) + sward * .34 * (1. - grass.a), close_) * (.9 + .25 * grit * exp(-far / 40.));
+      n = normalize(vec3((n2 - .47) * .35 * fade, 1., 0.));
+    } else if (uKind < .5) {
       albedo = mix(mix(vec3(.30, .235, .125), vec3(.215, .165, .095), n1), mix(vec3(.085, .135, .032), vec3(.155, .185, .055), n1), uGreen) * (.62 + .85 * grit);
       float row = fract(dot(p, vec2(.94, .34)) * 1.25 + (n2 - .5) * .25), crop = smoothstep(.16, .30, row) * smoothstep(.84, .70, row) * exp(-far / 26.); // sown in rows
       albedo = mix(albedo * mix(1., .72, exp(-far / 26.)), mix(vec3(.20, .215, .075), vec3(.10, .175, .035), uGreen) * (.55 + .95 * grit), crop * mix(.55, .92, uGreen));

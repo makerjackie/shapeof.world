@@ -66,6 +66,8 @@ void main() {
   vec3 light = textureLod(uMap, at, 0.).rgb; light = mix(vec3(dot(light, vec3(.3, .5, .2))), light, .35);
   float near = dot(d, uSun) * .5 + .5;
   vec3 deep = mix(vec3(.0050, .0105, .0270), vec3(.0095, .0215, .0510), pow(near, 1.4));
+  // Round the year the picture is warm, like lamplight on a brown wall, and the Milky Way steps back.
+  deep = mix(deep, mix(vec3(.0150, .0088, .0078), vec3(.0400, .0215, .0140), pow(1. - abs(d.y + .42), 3.)), uWarm); light *= 1. - .6 * uWarm;
   gl_FragColor = vec4(deep + light * light * vec3(.036, .042, .060) * uReady + uWarm * vec3(.012, .006, .002) * pow(near, 5.), 1.);
   #include <colorspace_fragment>
   gl_FragColor.rgb += (grain(gl_FragCoord.xy) - .5) / 255.;

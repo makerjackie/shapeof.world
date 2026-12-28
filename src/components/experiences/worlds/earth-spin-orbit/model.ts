@@ -141,6 +141,14 @@ export function riseAndSet(epoch: number, place: Zone & { lat: number }): { rise
   return { rise, set, up: height(start + DAY / 2) > 0 }
 }
 
+/** The part of a local day with a clear shadow: from a quarter of an hour after sunrise to as long before sunset. */
+export function daylight(start: number, place: Zone & { lat: number }): [from: number, to: number] {
+  const key = `${start}/${place.lat}/${place.lon}`, known = light.get(key); if (known) return known
+  const { rise, set } = riseAndSet(start + DAY / 2, place), out: [number, number] = rise !== null && set !== null && set > rise ? [rise + HOUR / 4, set - HOUR / 4] : [start, start + DAY]
+  if (light.size > 60) light.clear(); light.set(key, out); return out
+}
+const light = new Map<string, [number, number]>()
+
 /** How far the ground at a latitude is carried in one turn, on the real, slightly flattened Earth (WGS 84). */
 export function carriedKm(lat: number): number {
   const p = lat * RAD, e2 = .00669438

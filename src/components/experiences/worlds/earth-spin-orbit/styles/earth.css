@@ -54,8 +54,8 @@
 
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .eo-wave { width: min(92cqw, 510px); height: 62px; bottom: calc(var(--wk-rail) + 144px); }
-  .wk .eo-note { left: 0; right: 0; bottom: calc(var(--wk-rail) + 238px); max-width: none; text-align: center; font-size: 11px; }
-  .eo-season span { padding: 4px 9px; font-size: 11.5px; }
+  .wk .eo-note { left: 0; right: 0; bottom: calc(var(--wk-rail) + 238px); max-width: none; text-align: center; font-size: 12px; }
+  .eo-season span { padding: 4px 9px; font-size: 12px; }
   .eo-city { font-size: 12px; }
   .wk .eo-arc { font-size: 13px; }
 }
