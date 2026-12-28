@@ -67,14 +67,14 @@ function* chamber(kit: Kit) {
 }
 
 /** A mirror: a thick block of dark polished glass in a slim belt, held by three pairs of struts on a ring, on an arm from the wall. */
-function mirror(kit: Kit, i: number) {
+function mirror(glass: Kit, kit: Kit, i: number) {
   const s = stops[i]!, face = facing(i), axis: P3 = [face.x, face.y, 0], at: P3 = [s.x, s.y, 0], faceted = s.id === 'field' || s.id === 'pupil', deep = s.id === 'shrink' ? 1.12 : 1, bowl = faceted ? 0.02 : 0.09
   const r = s.wide * 1.08, R = r + 0.018, thick = 0.04 + s.wide * 0.24, dip = r * bowl, scale: P3 = [1, 1, deep], edge = 0.007, held = s.id === 'shrink' ? frameFace : back + 0.02
   const curve = Array.from({ length: 11 }, (_, k): P2 => { const q = 1 - k / 10; return [r * q, dip * (q * q - 1) + dip * 0.5] })
   const place = (a: number, rr: number, h: number): P3 => [s.x + face.y * Math.sin(a) * rr + face.x * h, s.y - face.x * Math.sin(a) * rr + face.y * h, -Math.cos(a) * rr * deep], down: P3 = [-face.x, -face.y, 0]
-  kit.turn(faceted ? 'dark' : 'glass', at, axis, [[0, -thick], [R - edge, -thick], [R, -thick + edge], [R, dip * 0.5 - edge], [R - edge, dip * 0.5], ...curve], 84, scale)
-  if (!faceted) kit.turn('coat', at, axis, curve.map(([a, b]): P2 => [a, b + 0.0012]), 84, scale)
-  kit.turn('mill', at, axis, [[R + 0.001, -thick * 0.78], [R + 0.013, -thick * 0.78], [R + 0.016, -thick * 0.74], [R + 0.016, -thick * 0.5], [R + 0.013, -thick * 0.46], [R + 0.001, -thick * 0.46]], 84, scale)
+  glass.turn(faceted ? 'dark' : 'glass', at, axis, [[0, -thick], [R - edge, -thick], [R, -thick + edge], [R, dip * 0.5 - edge], [R - edge, dip * 0.5], ...curve], 84, scale)
+  if (!faceted) glass.turn('coat', at, axis, curve.map(([a, b]): P2 => [a, b + 0.0012]), 84, scale)
+  glass.turn('mill', at, axis, [[R + 0.001, -thick * 0.78], [R + 0.013, -thick * 0.78], [R + 0.016, -thick * 0.74], [R + 0.016, -thick * 0.5], [R + 0.013, -thick * 0.46], [R + 0.001, -thick * 0.46]], 84, scale)
   // The ring behind it, turned and drilled.
   const ring = R * 0.98, low = -thick - 0.016, hole = R * 0.42; kit.turn('mill', at, axis, [[hole, low - 0.024], [ring - 0.004, low - 0.024], [ring, low - 0.02], [ring, low - 0.004], [ring - 0.004, low], [hole, low], [hole, low - 0.024]], 84, scale)
   const n = Math.round(14 + s.wide * 50); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; if (kit.fine || k % 2) kit.screw(place(a, ring - 0.013, low - 0.024), down, 0.0052); if (kit.fine) kit.rod('black', place(a, R + 0.0155, -thick * 0.62), new Vector3(...place(a, 1, 0)).sub(new Vector3(...at)), 0.001, 0.0042, 0.0042, 8) }
@@ -103,9 +103,9 @@ function optics(kit: Kit) {
   for (const [x, y] of [[0.16, 2.42], [1.5, 2.5], [1.44, 1.42]] as const) { kit.rod('dark', [x, y, frameFace], [0, 0, 1], 0.05, 0.05, 0.044, 28); kit.turn('steel', [x, y, frameFace + 0.05], [0, 0, 1], [[0, 0], [0.034, 0], [0.034, 0.012], [0.028, 0.018], [0, 0.018]], 28); kit.screw([x, y, frameFace + 0.068], [0, 0, 1], 0.014) }
 }
 
-function* light(kit: Kit) {
+function* light(glass: Kit, kit: Kit) {
   const A: P3 = [sourceAxis.x, sourceAxis.y, 0], C = stops[0]!, on = (h: number, r = 0, z = 0): P3 => [C.x + sourceAxis.x * h + sourceAxis.y * r, C.y + sourceAxis.y * h - sourceAxis.x * r, z], place = kit.turned([C.x, C.y, 0], A)
-  const half = (stuff: Stuff, profile: P2[], parts = 60) => kit.add(stuff, new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), kit.fine ? parts : 32, Math.PI / 2, Math.PI), place, 'turned')
+  const half = (stuff: Stuff, profile: P2[], parts = 60, into = kit) => into.add(stuff, new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), kit.fine ? parts : 32, Math.PI / 2, Math.PI), place, 'turned')
   const area = (o: P2[]) => o.reduce((sum, [x, y], k) => { const [u, v] = o[(k + 1) % o.length]!; return sum + x * v - u * y }, 0)
   /** The face of a cut: bright, just off the saw. */
   const section = (outline: P2[]) => { for (const s of [1, -1]) { const shape = new ShapeGeometry(new Shape(outline.map(([r, h]) => new Vector2(r * s, h)))); if (s < 0 !== area(outline) < 0) { const n = shape.attributes.normal!; for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, 0, 1) } kit.add('mill', shape, kit.turned([C.x, C.y, 0.001], A), 'x') } }
@@ -118,7 +118,7 @@ function* light(kit: Kit) {
   for (let h = 0.62; h < 1.56; h += 0.052) { const r = 0.436 - (h - 0.535) * 0.2636 + 0.012; half('steel', Array.from({ length: 9 }, (_, k): P2 => { const a = -k / 8 * Math.PI * 2; return [r + Math.cos(a) * 0.0095, h + Math.sin(a) * 0.0095] }), 48) }
   yield
   const bowl = (from: number, to: number, off: number) => Array.from({ length: 33 }, (_, k): P2 => { const a = mix(from, to, k / 32), r = 0.36 / (1 + 0.8 * Math.cos(a)) + off; return [Math.sin(a) * r, 0.2 - Math.cos(a) * r] })
-  half('bowl', bowl(0.235, 1.34, 0), 90); const shell: P2[] = [...bowl(0.235, 1.34, 0.0015), ...bowl(0.235, 1.34, 0.034).reverse()]; half('dark', closed(shell)); section(shell)
+  half('bowl', bowl(0.235, 1.34, 0), 90, glass); const shell: P2[] = [...bowl(0.235, 1.34, 0.0015), ...bowl(0.235, 1.34, 0.034).reverse()]; half('dark', closed(shell)); section(shell)
   const lid: P2[] = [[0.12, -0.13], [0.46, -0.13], [0.46, -0.1], [0.12, -0.1]]; half('mill', closed(lid)); section(lid); for (let k = 0; k < 13; k++) { const a = Math.PI * (0.04 + k / 13); kit.screw(on(-0.13, Math.cos(a) * 0.43, -Math.sin(a) * 0.43), [-A[0], -A[1], 0], 0.011) }
   // The way in of the laser.
   kit.turn('steel', on(-1.6), A, [[0.07, 0], [0.07, 1.44], [0.1, 1.44], [0.1, 1.47]], 48); for (const h of [-0.2, -0.42, -0.62]) kit.flange('mill', on(h), A, 0.118, 0.07, 0.024, 12); for (let h = -0.38; h < -0.2; h += 0.02) kit.turn('steel', on(h), A, [[0.071, 0], [0.09, 0.006], [0.09, 0.009], [0.071, 0.015]], 40)
@@ -172,11 +172,12 @@ function* hall(kit: Kit) {
   kit.box('mill', [3.56, 0.36, -0.12], [0.46, 0.036, 0.5], 0.008); kit.box('panel', [3.52, -0.05, -0.12], [0.36, 0.8, 0.42], 0.012, 0, null); kit.box('amber', [3.56, 0.56, -0.12], [0.36, 0.33, 0.36], 0.03); kit.box('amber', [3.56, 0.735, -0.12], [0.16, 0.02, 0.16], 0.008); for (let k = 0; k < 25; k++) kit.rod('steel', [3.56, 0.425 + k * 0.01, -0.12], [0, 1, 0], 0.0011, 0.15, 0.15, 40)
 }
 
-export function* buildChassis(kit: Kit): Generator<void, Tiles[]> {
+/** What the light touches goes into one box, the mirrors; everything else into another, so that it can be kept dark. */
+export function* buildChassis(glass: Kit, kit: Kit): Generator<void, Tiles[]> {
   yield* chamber(kit); yield
-  for (let i = entry + 1; i < stops.length - 1; i++) if (stops[i]!.id !== 'mask') { mirror(kit, i); yield }
+  for (let i = entry + 1; i < stops.length - 1; i++) if (stops[i]!.id !== 'mask') { mirror(glass, kit, i); yield }
   optics(kit); yield
-  yield* light(kit); yield
+  yield* light(glass, kit); yield
   yield* below(kit); yield
   yield* hall(kit)
   // The two mirrors made of hundreds of little ones.

@@ -14,8 +14,6 @@ export type Place = {
   group: Object3D
   near: number
   far: number
-  /** Soft shadows in corners, for places built of solid parts. */
-  corners?: number
   /** Called when the place comes on and goes off the screen. */
   enter?(): void
   leave?(): void

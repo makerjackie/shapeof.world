@@ -1,16 +1,17 @@
 /** The whole machine cut open, and the way of the light through it. Metres; the light is folded in the plane z = 0. */
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
-  Object3D, PCFShadowMap, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer,
+  Object3D, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three'
 import { buildChassis, floor } from './chassis'
 import { createFigure } from './figure'
 import { clamp, mix, seeded, smooth } from './math'
 import { noise } from './noise'
 import { createKit, type Kit } from './parts'
-import { along, entry, facing, plasma, sourceAxis, stops } from './path'
+import { left, perMirror } from './model'
+import { along, bounced, entry, facing, plasma, sourceAxis, stops } from './path'
 import type { Place, Size } from './places'
-import { createGleam, createStuffs, createSurroundings } from './studio'
+import { createGleam, createShade, createStuffs, createSurroundings } from './studio'
 
 export type Filling = 'vacuum' | 'air' | 'glass'
 export type MachineReport = { at: number; playing: boolean; whole: boolean; filling: Filling; fields: number; rush: boolean }
@@ -33,24 +34,23 @@ export function stages(time: number) {
 
 /** Built in small steps, so that it can be made while something else is on the screen; it comes with the last one. */
 export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) {
-  const group = new Group(), gleam = createGleam(), stuffs = createStuffs(gleam, detail), around = createSurroundings(gl), kit = createKit(detail), random = seeded(11), trash: { dispose(): void }[] = [around, ...Object.values(stuffs)]
-  gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap
+  const group = new Group(), gleam = createGleam(), stuffs = createStuffs(gleam, detail), shade = createShade(gleam), around = createSurroundings(gl), mirrors = createKit(detail), housing = createKit(detail, false), random = seeded(11), trash: { dispose(): void }[] = [around, shade, ...Object.values(stuffs)]
   const keep = <T extends { dispose(): void }>(one: T) => { trash.push(one); return one }
-  const solid = function* (into: Group, pieces: Kit) {
+  const solid = function* (into: Group, pieces: Kit, dark = false) {
     for (const { stuff, shape, places } of pieces.join()) {
-      const mesh = places ? new InstancedMesh(keep(shape), stuffs[stuff], places.length) : new Mesh(keep(shape), stuffs[stuff]), clear = stuff === 'amber' || stuff === 'screen'; places?.forEach((place, i) => (mesh as InstancedMesh).setMatrixAt(i, place))
-      mesh.castShadow = !clear && !places; mesh.receiveShadow = stuff !== 'screen'; if (stuff === 'amber') mesh.renderOrder = 4; into.add(mesh); yield
+      const mesh = places ? new InstancedMesh(keep(shape), stuffs[stuff], places.length) : new Mesh(keep(shape), dark && stuff !== 'screen' ? shade : stuffs[stuff]); places?.forEach((place, i) => (mesh as InstancedMesh).setMatrixAt(i, place))
+      into.add(mesh); yield
     }
   }
   yield
 
   // ---- what stands still
-  const tiles = yield* buildChassis(kit); yield
+  const tiles = yield* buildChassis(mirrors, housing); yield
   for (const { stop, shape, spots, loose } of tiles) {
     const s = stops[stop]!, face = facing(stop), turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(face.x, face.y, 0)), mesh = new InstancedMesh(keep(shape), stuffs.coat, spots.length), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), one = new Vector3(1, 1, 1), axis = new Vector3()
-    spots.forEach(([x, z], k) => { axis.set(random() - 0.5, 0, random() - 0.5).normalize(); q.setFromAxisAngle(axis, random() * loose).premultiply(turn); p.set(x, 0.006, z).applyQuaternion(turn); m.compose(p.add(new Vector3(s.x, s.y, 0)), q, one); mesh.setMatrixAt(k, m) }); mesh.receiveShadow = true; group.add(mesh)
+    spots.forEach(([x, z], k) => { axis.set(random() - 0.5, 0, random() - 0.5).normalize(); q.setFromAxisAngle(axis, random() * loose).premultiply(turn); p.set(x, 0.006, z).applyQuaternion(turn); m.compose(p.add(new Vector3(s.x, s.y, 0)), q, one); mesh.setMatrixAt(k, m) }); group.add(mesh)
   }
-  yield* solid(group, kit)
+  yield* solid(group, mirrors); yield* solid(group, housing, true)
 
   // ---- what moves: two wafers and the mask
   const waferPaint = keep(new ShaderMaterial({
@@ -91,11 +91,11 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
   yield
 
   // ---- someone to measure it by
-  const suit = keep(yield* createFigure(detail < 1 ? 0.016 : 0.0115)), figure = new Mesh(suit, keep(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, color: '#c2c8d2', envMapIntensity: 0.55 }))); figure.position.set(3.02, floor, 0.98); figure.rotation.y = -Math.PI * 0.62; figure.castShadow = figure.receiveShadow = true; group.add(figure); yield
+  const suit = keep(yield* createFigure(detail < 1 ? 0.016 : 0.0115)), figure = new Mesh(suit, shade); figure.position.set(3.02, floor, 0.98); figure.rotation.y = -Math.PI * 0.62; group.add(figure); yield
 
-  // ---- the hall: dark, far, and amber where the lamps are
-  const dusk = /* glsl */ `vec3 dusk(vec3 d) { float h = d.y; vec3 c = mix(vec3(.0052, .0050, .0066), vec3(.032, .022, .014), exp(-pow((h - .03) * 5.2, 2.)) * (.45 + .55 * smoothstep(-.9, .8, d.x))); return c * mix(.30, 1., smoothstep(-.30, .02, h)); }`
-  const ground = new Mesh(keep(new PlaneGeometry(44, 24)), keep(new MeshStandardMaterial({ color: '#34373e', roughness: 0.3, metalness: 0 }))); ground.rotation.x = -Math.PI / 2; ground.position.set(0, floor, -2); ground.receiveShadow = true; group.add(ground)
+  // ---- the hall: far, and amber like the rooms where chips are really made, so that the machine stands black before it
+  const dusk = /* glsl */ `vec3 dusk(vec3 d) { float h = d.y; vec3 c = mix(vec3(.0050, .0034, .0036), vec3(.150, .078, .024), exp(-pow((h - .05) * 3.9, 2.)) * (.40 + .60 * smoothstep(-.9, .8, d.x))); return c * mix(.10, 1., smoothstep(-.26, .03, h)); }`
+  const ground = new Mesh(keep(new PlaneGeometry(44, 24)), keep(new MeshStandardMaterial({ color: '#34373e', roughness: 0.3, metalness: 0 }))); ground.rotation.x = -Math.PI / 2; ground.position.set(0, floor, -2); group.add(ground)
   ;(ground.material as MeshStandardMaterial).onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;')
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${noise}\n${dusk}\nvarying vec3 vSpot;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -106,10 +106,11 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
   const hall = new Mesh(keep(new SphereGeometry(26, 32, 20)), keep(new ShaderMaterial({ side: BackSide, depthWrite: false, vertexShader: 'varying vec3 vP; void main() { vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: /* glsl */ `varying vec3 vP; ${dusk}
     void main() { vec3 d = normalize(vP - cameraPosition); float a = atan(d.x, -d.z), h = d.y; vec3 c = dusk(d);
       // Lamps in long rows, far down the hall and out of focus.
-      for (int i = 0; i < 3; i++) { float k = float(i), up = .17 + k * .075, row = abs(h - up - .012 * sin(a * 2. + k)); float gap = smoothstep(.5, .34, abs(fract(a * (2.6 - k * .5) + k * .37) - .5)); c += vec3(1., .66, .32) * (.050 - k * .012) * smoothstep(.016 + k * .008, 0., row) * gap; }
+      for (int i = 0; i < 3; i++) { float k = float(i), up = .17 + k * .075, row = abs(h - up - .012 * sin(a * 2. + k)); float gap = smoothstep(.5, .34, abs(fract(a * (2.6 - k * .5) + k * .37) - .5)); c += vec3(1., .66, .32) * (.19 - k * .045) * smoothstep(.016 + k * .008, 0., row) * gap; }
       gl_FragColor = vec4(c, 1.); }` }))); hall.renderOrder = -5; group.add(hall)
-  const key = new DirectionalLight('#f3f1ff', 2.1); key.position.set(-3.6, 6.8, 5.2); key.target.position.set(-0.6, 0.8, 0); key.castShadow = true; key.shadow.mapSize.set(detail < 1 ? 1024 : 2048, detail < 1 ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -5.5, right: 5.2, top: 4.2, bottom: -3.4, near: 1, far: 18 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = 5
-  const fill = new HemisphereLight('#c9d2ea', '#2a2436', 0.22); group.add(key, key.target, fill); yield
+  // Only the mirrors, the mask and the wafers take this light, just enough to see what they are.
+  const key = new DirectionalLight('#f3f1ff', 0.5); key.position.set(-3.6, 6.8, 5.2); key.target.position.set(-0.6, 0.8, 0)
+  const fill = new HemisphereLight('#c9d2ea', '#2a2436', 0.06); group.add(key, key.target, fill); yield
 
   // ---- the light itself: one soft body from mirror to mirror
   const down: P3 = [sourceAxis.y, -sourceAxis.x, 0], points: number[] = [], normals: number[] = [], ways: number[] = [], broad: number[] = [], index: number[] = [], n = 40
@@ -121,16 +122,16 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
   }
   const body = keep(new BufferGeometry()); body.setAttribute('position', new BufferAttribute(new Float32Array(points), 3)); body.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3)); body.setAttribute('way', new BufferAttribute(new Float32Array(ways), 1)); body.setAttribute('broad', new BufferAttribute(new Float32Array(broad), 1)); body.setIndex(index)
   const beam = keep(new ShaderMaterial({
-    uniforms: { uFront: { value: last }, uClock: { value: 0 }, uStrength: { value: 1 } }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
+    uniforms: { uFront: { value: last }, uClock: { value: 0 }, uStrength: { value: 1 }, uGain: { value: 1 } }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
     vertexShader: 'attribute float way, broad; varying float vWay, vBroad; varying vec3 vN, vP; void main() { vWay = way; vBroad = broad; vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: /* glsl */ `${noise} uniform float uFront, uClock, uStrength; varying float vWay, vBroad; varying vec3 vN, vP;
+    fragmentShader: /* glsl */ `${noise} uniform float uFront, uClock, uStrength, uGain; varying float vWay, vBroad; varying vec3 vN, vP;
       void main() {
         vec3 v = normalize(cameraPosition - vP); float across = abs(dot(normalize(vN), v)), body = across * across * (.55 + .45 * across), core = pow(across, 7.); float hit = floor(vWay + 1e-4), t = fract(vWay);
-        float power = pow(.7, max(0., hit - ${entry}.) * .62); float lit = smoothstep(uFront + .02, uFront - .02, vWay), lead = exp(-pow((vWay - uFront) / .11, 2.)) * step(uFront, ${last}. - .05);
+        float power = pow(${perMirror}, max(0., hit - ${entry}.)) * uGain; float lit = smoothstep(uFront + .02, uFront - .02, vWay), lead = exp(-pow((vWay - uFront) / .11, 2.)) * step(uFront, ${last}. - .05);
         float dust = .78 + .44 * cloud(vP * 7. + vec3(0., 0., uClock * .25)) * cloud(vP * 19. - uClock * .2); float pulse = .9 + .1 * sin(vWay * 21. - uClock * 5.);
-        vec3 c = mix(vec3(.16, .07, 1.), vec3(.34, .17, 1.), power) * (.18 + .42 * power) * lit * dust * pulse + vec3(.75, .6, 1.) * lead * .55;
-        // The narrower it gets, the denser: brightest at the focus and where it comes to a small mirror.
-        float dense = clamp(.125 / (vBroad + .035), .5, 2.4); c = c * dense + vec3(.62, .50, 1.) * core * lit * (.3 + .7 * power) * dense * .17;
+        vec3 c = mix(vec3(.24, .10, 1.), vec3(.36, .19, 1.), min(1., power)) * .66 * power * lit * dust * pulse + vec3(.75, .6, 1.) * lead * .42 * max(.2, power);
+        // Denser where it is narrow, but never so much that it hides what the mirrors take: side by side, one stretch is always seven tenths of the one before.
+        float dense = clamp(.125 / (vBroad + .035), .88, 1.12); c = c * dense + vec3(.62, .50, 1.) * core * lit * power * dense * .22;
         c += vec3(.10, .07, .3) * .10 * (1. - lit); gl_FragColor = vec4(c * body * uStrength, 1.);
       }`,
   }))
@@ -147,15 +148,15 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
   const glare = new Mesh(disc, keep(flare.clone())); glare.scale.setScalar(0.2); glare.position.copy(lensAt); glare.renderOrder = 9; glare.visible = false; group.add(glare)
 
   const state = { at: last as number, playing: false, whole: true, filling: 'vacuum' as Filling, time: 0, rush: false, run: 0 }
-  const look = new Vector3(-0.5, 1.42, 0), eye = new Vector3(), holder = new Object3D(); let clock = 0
+  const look = new Vector3(-0.5, 1.42, 0), eye = new Vector3(), holder = new Object3D(); let clock = 0, gain = 1
   const reach = () => state.filling === 'vacuum' ? last : state.filling === 'air' ? 0.004 : where
   const api = {
-    group, surroundings: around.texture, near: 0.05, far: 60, corners: 0.22, state,
+    group, surroundings: around.texture, near: 0.05, far: 60, state,
     seek(p: number) { state.at = clamp(p, 0, last); state.playing = false; state.whole = false },
     /** Lets the light run on from where it is, or from the start. */
     play(anew = false) { if (anew || state.at >= last - 0.01) state.at = 0; state.playing = true; state.whole = false },
     overview() { Object.assign(state, { whole: true, playing: false, at: last, filling: 'vacuum', rush: false }) },
-    enter() { api.overview(); scene.environment = around.texture; scene.environmentIntensity = 1 },
+    enter() { api.overview(); scene.environment = around.texture; scene.environmentIntensity = 0.3 },
     leave() { scene.environment = null },
     shot(size: Size) {
       if (state.whole) { look.set(size.upright ? -0.35 : -0.5, size.upright ? 1.3 : 1.42, 0); return { at: look, tall: size.upright ? 11.4 : size.low ? 4.9 : 5.6, yaw: size.upright ? 0.5 : 0.3, pitch: 0.1, x: size.upright ? 0.5 : 0.55, y: size.upright ? 0.54 : 0.5, fov: 30, pace: 1.7, turn: [0.75, 0.16, 0.6] as const, near: [-0.25, 1.5] as const } }
@@ -167,9 +168,10 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
       clock = (clock + delta) % 512; beam.uniforms.uClock!.value = clock; eye.copy(camera.position)
       if (state.playing) { const pace = state.at < entry ? 0.55 : 0.85; state.at = Math.min(last, state.at + delta * pace); if (state.at >= last) { state.playing = false; state.run = 0 } }
       else if (!state.whole && state.at >= last && state.run >= 0) { state.run += delta; if (state.run > 60) state.run = -1 }
-      const far = reach(), shown = Math.min(state.at, far); beam.uniforms.uFront!.value = shown; beam.uniforms.uStrength!.value = state.whole ? 1.6 : 1.45
+      const far = reach(), shown = Math.min(state.at, far); beam.uniforms.uFront!.value = shown; beam.uniforms.uStrength!.value = state.whole ? 1.9 : 1.6
       const flick = 0.92 + 0.08 * Math.sin(clock * 9); flare.uniforms.uPower!.value = (state.filling === 'air' ? 0.5 : 1) * flick; lens.visible = glare.visible = state.filling === 'glass'; (glare.material as ShaderMaterial).uniforms.uPower!.value = shown >= where - 0.02 ? 0.8 * flick : 0
-      gleam.set(shown, flick)
+      // Close by, the eye gets used to the dark, but only in part: what is ahead is always dimmer than what lies behind.
+      gain += ((state.whole ? 1 : left(bounced(shown)) ** -0.25) - gain) * (1 - Math.exp(-delta * 1.6)); beam.uniforms.uGain!.value = gain; gleam.set(shown, flick * gain)
       for (let i = 0; i < 26; i++) { const d = ((i / 26 + clock * 0.35) % 1) * 0.5 - 0.25; holder.position.set(plasma.x + down[0] * d, plasma.y + down[1] * d, 0); holder.scale.setScalar(d > 0.002 ? 0.001 : 1); holder.updateMatrix(); dots.setMatrixAt(i, holder.matrix) } dots.instanceMatrix.needsUpdate = true
       state.time += delta * (state.rush ? 1 : 0.09); const now = stages(state.time), w = stops[last]!
       exposing.position.set(w.x + now.wafer.x, w.y, now.wafer.z); measuring.position.set(1.88 + Math.sin(state.time * 1.7) * 0.05, w.y, -0.05 + Math.sin(state.time * 2.9) * 0.06); maskStage.position.x = stops[6]!.x + now.mask
