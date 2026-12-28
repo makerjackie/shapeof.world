@@ -495,8 +495,8 @@ export const elementStories: Readonly<Record<string, {title:string; titleEn:stri
   "Bi": {
     "title": "金属表面长出彩虹",
     "titleEn": "A rainbow grown on metal",
-    "uses": "铋用于低熔点合金。台阶晶体的彩虹来自表面氧化膜，不代表内部也是彩色。",
-    "usesEn": "Bismuth is used in low-melting alloys. Its stepped crystals gain rainbow colours from surface oxide films, not coloured interiors."
+    "uses": "铋和锡、镉做成的合金很容易熔化，所以用在保险丝、焊料和火灾报警器里。",
+    "usesEn": "Alloys of bismuth with tin or cadmium melt easily, so they go into fuses, solders and fire detectors."
   },
   "Po": {
     "title": "居里夫人用祖国给它起名",

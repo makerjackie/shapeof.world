@@ -67,3 +67,19 @@ it('dims what a search leaves out and marks what has been taken out', () => {
   expect(cell('Cu').dataset.dim).toBe('true')
   expect(cell('Au').dataset.out).toBe('true')
 })
+
+it('follows the mouse, but not one left resting where a menu was closed', () => {
+  vi.useFakeTimers()
+  try {
+    draw(72)
+    document.elementFromPoint = (x: number) => cell(x < 50 ? 'Au' : 'Cu')
+    const mouse = (type: string, x: number) => Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 5 }), { pointerType: 'mouse' })
+    act(() => { window.dispatchEvent(mouse('pointerdown', 10)); cell('Au').dispatchEvent(mouse('pointerover', 10)); vi.advanceTimersByTime(200) })
+    expect(preview.symbol).toBe('Bi')
+    act(() => { cell('Cu').dispatchEvent(mouse('pointerover', 80)); vi.advanceTimersByTime(200) })
+    expect(preview.symbol).toBe('Cu')
+  } finally {
+    vi.useRealTimers()
+    delete (document as Partial<Document>).elementFromPoint
+  }
+})

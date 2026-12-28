@@ -35,7 +35,7 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
   const grid = useRef<HTMLDivElement>(null)
   /** Cases too small for a fingertip: sliding over them picks, a second tap takes the element out. */
   const [slim, setSlim] = useState(false)
-  const before = useRef<string | null>(null), wait = useRef(0)
+  const before = useRef<string | null>(null), wait = useRef(0), pressed = useRef('')
   const latest = useRef({ slim, preview, onPreview, onChoose })
   latest.current = { slim, preview, onPreview, onChoose }
 
@@ -48,7 +48,12 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
     watch.observe(node)
     return () => watch.disconnect()
   }, [])
-  useEffect(() => () => clearTimeout(wait.current), [])
+  useEffect(() => {
+    // A menu that closes leaves the mouse resting on some case. That is not a visitor pointing at it.
+    const down = (event: globalThis.PointerEvent) => { pressed.current = `${event.clientX},${event.clientY}` }
+    window.addEventListener('pointerdown', down, true)
+    return () => { clearTimeout(wait.current); window.removeEventListener('pointerdown', down, true) }
+  }, [])
 
   const under = (x: number, y: number) => {
     const symbol = document.elementFromPoint(x, y)?.closest<HTMLElement>('.pm-cell')?.dataset.element
@@ -88,7 +93,7 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
       onPointerDownCapture={ev => { before.current = latest.current.preview.symbol; if (slim && ev.isPrimary && (ev.target as HTMLElement).closest('.pm-cell')) { onTouched(); slide(ev) } }}
       onPointerMove={ev => { if (slim && ev.isPrimary && ev.buttons && (ev.target as HTMLElement).closest('.pm-cell')) slide(ev) }}
       onPointerOver={ev => {
-        if (slim || ev.pointerType !== 'mouse') return
+        if (slim || ev.pointerType !== 'mouse' || pressed.current === `${ev.clientX},${ev.clientY}`) return
         clearTimeout(wait.current)
         const e = under(ev.clientX, ev.clientY)
         if (e && !(matches && !matches.has(e.symbol))) wait.current = window.setTimeout(() => { onTouched(); onPreview(e) }, 60)

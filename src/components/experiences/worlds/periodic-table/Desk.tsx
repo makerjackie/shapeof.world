@@ -3,12 +3,11 @@ import { ArrowLeft, ArrowUpRight, Atom, CaretLeft, CaretRight, Flask, Lightbulb 
 import { useExperienceI18n } from '~/i18n/experience'
 import { Action } from '../../world-kit'
 import { cabinetTransform, type CabinetBounds } from './cabinet-motion'
-import { completeElementData } from './complete-element-data'
 import { displayImageFor } from './display-images'
 import { chineseNames, elements, familyOf, sourceFor, type Element } from './element-model'
 import { elementStories } from './element-stories'
 import { isotopesFor } from './isotopes'
-import { phase, ROOM, short } from './looks'
+import { factsOf, phase, ROOM, short } from './looks'
 import { materialProperties } from './material-properties'
 import type { ElementPhotoKind } from './photo-data'
 import { isPrint, photoOf, Piece } from './picture'
@@ -57,7 +56,7 @@ export function Desk({ e, en, pane, from, to, reduced, active, cue, focus, disco
   done.current = onClosed
 
   const story = elementStories[e.symbol], photo = photoOf(e), about = specimens[e.symbol], reaction = synthesisReactions[e.symbol]
-  const facts = completeElementData[e.symbol], checked = materialProperties[e.symbol], painted = displayImageFor(e.symbol)
+  const facts = factsOf(e.symbol), checked = materialProperties[e.symbol], painted = displayImageFor(e.symbol)
   const experiments = experimentsFor(e.symbol)
   const name = (of: Element) => en ? of.name : chineseNames[of.atomicNumber - 1]
   const previous = elements[(e.atomicNumber + 116) % 118], next = elements[e.atomicNumber % 118]
@@ -93,9 +92,8 @@ export function Desk({ e, en, pane, from, to, reduced, active, cue, focus, disco
     { id: 'data', label: say('数据', 'Data') }, { id: 'source', label: say('来源', 'Sources') },
   ] as { id: Pane; label: string }[]
 
-  const state = checked || facts?.melt != null ? phase(e.symbol, ROOM) : 'unknown'
+  const state = facts?.melt != null ? phase(e.symbol, ROOM) : 'unknown'
   const now = { solid: say('固体', 'Solid'), liquid: say('液体', 'Liquid'), gas: say('气体', 'Gas'), unknown: '' }[state]
-  const melt = checked?.melt ?? facts?.melt, density = checked?.density ?? facts?.density
   const caption = en ? photo.captionEn : photo.caption
   const story2 = reaction ? (en ? reaction.contextEn : reaction.context)
     : photo.kind === 'specimen' && !about?.text ? '' : about?.text && !['apparatus', 'observation', 'sample', 'mineral'].includes(photo.kind) ? tx(about.text) : caption
@@ -166,8 +164,8 @@ export function Desk({ e, en, pane, from, to, reduced, active, cue, focus, disco
           {checked && <><h3>{say('它是怎么被认识的', 'How people came to know it')}</h3><p>{tx(checked.discovery)}</p></>}
           {!reaction && now && <dl className="pm-three">
             {row(say('室温下', 'At room temperature'), now)}
-            {row(say('熔点', 'Melts at'), melt != null ? short(melt) : null, '°C')}
-            {row(say('密度', 'Density'), density != null ? short(density) : null, 'g/cm³')}
+            {row(say('熔点', 'Melts at'), facts?.melt != null ? short(facts.melt) : null, '°C')}
+            {row(say('密度', 'Density'), facts?.density != null ? short(facts.density) : null, 'g/cm³')}
           </dl>}
         </> : pane === 'data' ? <><dl className="pm-data">
           {row(say('原子序数', 'Atomic number'), e.atomicNumber)}

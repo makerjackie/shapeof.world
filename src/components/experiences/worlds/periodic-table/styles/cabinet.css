@@ -309,5 +309,8 @@
   .pm-heat .wk-slider { height: 28px; }
   .pm-panel { right: 12px; bottom: calc(var(--wk-rail) + 46px); width: 290px; max-height: calc(100cqh - var(--wk-top) - 60px); overflow-y: auto; }
   .wk .pm-panel > div:not(.pm-chips) button { min-height: 40px; }
+  .pm-panel[data-panel='looks'] { display: grid; grid-template: auto 1fr / 196px 1fr; column-gap: 8px; width: 540px; }
+  .pm-panel[data-panel='looks'] > div:first-child { grid-row: 1 / 3; align-content: start; }
+  .pm-panel[data-panel='looks'] .pm-chips { align-content: start; }
   .pm-panel ul { grid-auto-flow: row; }
 }

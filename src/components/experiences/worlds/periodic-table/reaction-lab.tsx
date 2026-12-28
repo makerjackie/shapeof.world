@@ -10,6 +10,9 @@ import {useReactionPlayback} from './reaction-playback'
 import {reactionPresentation} from './reaction-presentation'
 
 /** The stage is the picture; everything to choose, scrub and read stands beside it (below it on a phone). */
+/** The serif face has no small figures of its own, so H₂O and Cu²⁺ are set with real sub- and superscripts. */
+const formula=(text:string)=>text.split(/([₀-₉]+|[²³⁺]+)/).map((part,i)=>i%2===0?part:/[₀-₉]/.test(part)?<sub key={i}>{part.normalize('NFKC')}</sub>:<sup key={i}>{part.normalize('NFKC')}</sup>)
+
 export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,active=true,cue=0,onTried,onSpectrum,onPower}:{
  symbol:string;reduced:boolean;active?:boolean;onInteract:()=>void;onDiscovery:(id:string)=>void
  discoveries:ReadonlySet<string>
@@ -57,7 +60,7 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
    <canvas ref={canvas} aria-label={experimentText(experiment,'title',locale)} role="img"/>
    {neon?<button className="pm-neon-power" type="button" aria-pressed={powered} aria-label={tx('氖气管电源')} onClick={togglePower}>
      <span><Power aria-hidden="true"/>{powered?(en?'Switch off':'关灯'):(en?'Switch on':'接通电源')}</span>
-    </button>:<p className="pm-lab-cue" key={`${choice}-${beat}`}>{beat==='ready'?`${symbol} + ${presentation.glyph}`:beat==='contact'?'':presentation.cue}</p>}
+    </button>:<p className="pm-lab-cue" key={`${choice}-${beat}`}>{beat==='ready'?<>{symbol}{experiment.effect!=='decay'&&<> + {formula(presentation.glyph)}</>}</>:beat==='contact'?'':presentation.cue}</p>}
    <small>{neon?(en?'Illustration':'示意'):en?'Illustration, time sped up':'示意，时间压缩过'}</small>
   </div>
   <div className="pm-lab-side">

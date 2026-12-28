@@ -53,7 +53,12 @@
   .pm-mystery-question { margin-top: -34px; }
   .pm-mystery-question h2 { font-size: 20px; margin: 0; }
   .pm-mystery-question p { display: none; }
-  .pm-mystery-image { height: 92px; }
-  .wk .pm-mystery-specimens button { padding: 8px 6px; }
-  .pm-mystery-feedback { min-height: 24px; font-size: 13px; }
+  .pm-mystery-image { height: 68px; }
+  .wk .pm-mystery-specimens button { gap: 1px; padding: 8px 6px 5px; }
+  .pm-mystery-pick { min-height: 18px; }
+  .pm-mystery-feedback { min-height: 0; font-size: 13px; line-height: 1.5; }
+  .pm-detective:not(:has(.pm-mystery-feedback:empty)) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 24px; }
+  :is(.pm-mystery-question, .pm-mystery-specimens) { grid-column: 1 / -1; }
+  .pm-mystery-feedback:not(:empty) { justify-self: start; text-align: left; }
+  .wk .pm-detective > footer button:disabled { display: none; }
 }

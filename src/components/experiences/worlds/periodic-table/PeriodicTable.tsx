@@ -238,7 +238,7 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
   const share: Record<string, string | number> = { step: 'table', ...look !== 'all' && { look }, ...look === 'family' && { at: preview.symbol },
     ...look === 'heat' && { t: readTemperature(celsius) }, ...open && { el: open.e.symbol }, ...open && pane !== 'story' && { pane } }
 
-  const choice = (next: Look, label: string) => <button key={next} type="button" aria-pressed={look === next} onClick={() => light(next, next === 'family' ? 'Na' : undefined)}>{label}</button>
+  const choice = (next: Look, label: string) => <button key={next} type="button" aria-pressed={look === next} onClick={() => light(next, next === 'family' ? 'Na' : next === 'react' ? 'Mg' : measureOf(next)?.first)}>{label}</button>
   const enter = (next: Room) => { interact(); setPanel(null); setOpen(null); setLanding(undefined); setRoom(next) }
 
   return <div className="pm-frame" hidden={!active} inert={!active}>

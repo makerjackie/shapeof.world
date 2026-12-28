@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { elements, sameFamily } from './element-model'
-import { celsiusAt, ember, isLit, kinOf, measures, phase, placeOf, prints, readTemperature, ROOM, shades, short, valueOf } from './looks'
+import { celsiusAt, ember, factsOf, isLit, kinOf, measures, phase, placeOf, prints, readTemperature, ROOM, shades, short, valueOf } from './looks'
+import { elementPhotos } from './photo-data'
 
 const by = (symbol: string) => elements.find(e => e.symbol === symbol)!
 const at = (celsius: number, state: string) => elements.filter(e => phase(e.symbol, celsius) === state).map(e => e.symbol)
@@ -67,6 +68,17 @@ describe('families and measures', () => {
     expect(top('ionization')[0]).toBe('He')
     expect(top('boil')).toEqual(['Re', 'W'])
     expect(top('melt')).toContain('W')
+  })
+  it('opens each view on a piece from its darkest corner, never on an empty case', () => {
+    for (const { id, first } of measures) {
+      expect(elementPhotos[first].kind, id).not.toBe('diagram')
+      expect(shades(id).get(first), id).toBeGreaterThan(.75)
+    }
+  })
+  it('gives one figure per element wherever it is shown', () => {
+    expect([factsOf('Cu')!.density, valueOf(by('Cu'), 'density')]).toEqual([8.96, 8.96])
+    expect([factsOf('Bi')!.density, valueOf(by('Bi'), 'density')]).toEqual([9.79, 9.79])
+    expect(factsOf('Os')!.density).toBe(22.57)
   })
   it('shades from 0 to 1 and prints short numbers', () => {
     for (const { id } of measures) for (const shade of shades(id).values()) { expect(shade).toBeGreaterThanOrEqual(0); expect(shade).toBeLessThanOrEqual(1) }

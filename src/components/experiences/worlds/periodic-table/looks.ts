@@ -1,29 +1,36 @@
-import { completeElementData } from './complete-element-data'
+import { completeElementData, type CompleteElementData } from './complete-element-data'
 import { elements, familyOf, type Element } from './element-model'
+import { materialProperties } from './material-properties'
 import { elementPhotos } from './photo-data'
 import { experimentSymbols } from './reaction-model'
 
-/** Ways to light the same cabinet. Numbers come from complete-element-data (PubChem) and CIAAW weights. */
+/** PubChem covers all 118. The few checked one by one against RSC use those figures, so every view shows the same number. */
+export function factsOf(symbol: string): CompleteElementData | undefined {
+  const all = completeElementData[symbol], checked = materialProperties[symbol]
+  return all && checked ? { ...all, melt: checked.melt, boil: checked.boil, density: checked.density } : all
+}
+
+/** Ways to light the same cabinet. Weights come from CIAAW, the rest from factsOf. `first` is the piece on show when a view opens. */
 export const measures = [
-  { id: 'melt', zh: '熔点', en: 'Melting point', unit: '°C',
+  { id: 'melt', zh: '熔点', en: 'Melting point', unit: '°C', first: 'W',
     note: '颜色越深，越难熔化。最深的那片在中间，钨就在里面。',
     noteEn: 'The darker the case, the harder it is to melt. The darkest patch is in the middle, around tungsten.' },
-  { id: 'boil', zh: '沸点', en: 'Boiling point', unit: '°C',
+  { id: 'boil', zh: '沸点', en: 'Boiling point', unit: '°C', first: 'Re',
     note: '颜色越深，越难变成气体。最难的是铼和钨。',
     noteEn: 'The darker the case, the harder it is to boil away. Rhenium and tungsten hold out longest.' },
-  { id: 'density', zh: '密度', en: 'Density', unit: 'g/cm³',
+  { id: 'density', zh: '密度', en: 'Density', unit: 'g/cm³', first: 'Os',
     note: '同样大小，颜色越深的越重。锇和铱排在最前。',
     noteEn: 'Size for size, darker is heavier. Osmium and iridium lead.' },
-  { id: 'weight', zh: '原子量', en: 'Atomic weight', unit: '',
+  { id: 'weight', zh: '原子量', en: 'Atomic weight', unit: '', first: 'U',
     note: '一格一格往后走，原子几乎一路变重。',
     noteEn: 'Case after case, the atoms get heavier almost all the way.' },
-  { id: 'atomicRadius', zh: '原子大小', en: 'Atom size', unit: 'pm',
+  { id: 'atomicRadius', zh: '原子大小', en: 'Atom size', unit: 'pm', first: 'Cs',
     note: '颜色越深，原子个头越大。大个子都挤在左下角。（范德华半径）',
     noteEn: 'Darker means a bigger atom. The largest crowd the lower left. (Van der Waals radius)' },
-  { id: 'electronegativity', zh: '电负性', en: 'Electronegativity', unit: '',
+  { id: 'electronegativity', zh: '电负性', en: 'Electronegativity', unit: '', first: 'F',
     note: '颜色越深，越会把电子往自己这边拉。氟最强。（鲍林标度）',
     noteEn: 'Darker means a stronger pull on shared electrons. Fluorine pulls hardest. (Pauling scale)' },
-  { id: 'ionization', zh: '电离能', en: 'Ionisation energy', unit: 'eV',
+  { id: 'ionization', zh: '电离能', en: 'Ionisation energy', unit: 'eV', first: 'He',
     note: '颜色越深，越不肯交出电子。最不肯的是氦。',
     noteEn: 'Darker means harder to take an electron away. Helium clings the most.' },
 ] as const
@@ -34,7 +41,7 @@ export const looks: readonly Look[] = ['all', 'family', 'heat', 'react', ...meas
 
 export function valueOf(e: Element, id: MeasureId): number | null {
   if (id === 'weight') return Number(e.atomicMass.replace(/[[\]]/g, ''))
-  return completeElementData[e.symbol]?.[id] ?? null
+  return factsOf(e.symbol)?.[id] ?? null
 }
 /** Whole numbers from 100 up, then two or three figures. */
 export function short(value: number): string {
@@ -56,7 +63,7 @@ const sublimes: Record<string, number> = { C: 3825, As: 616 }
 /** The state each element settles into at this temperature and ordinary pressure, not the time it takes. */
 export function phase(symbol: string, celsius: number): Phase {
   if (sublimes[symbol] !== undefined) return celsius < sublimes[symbol] ? 'solid' : 'gas'
-  const { melt, boil } = completeElementData[symbol] ?? {}
+  const { melt, boil } = factsOf(symbol) ?? {}
   // Nobody has held a piece of the heaviest ones; and without a boiling point there is no telling how long a melt lasts.
   if (melt == null || elementPhotos[symbol].kind === 'diagram') return 'unknown'
   if (celsius < melt) return 'solid'
