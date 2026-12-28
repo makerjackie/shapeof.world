@@ -23,6 +23,26 @@ void main() {
   colour = vec4(mix(vec3(.13, .075, .045), c, uReady), 1.);
 }`
 
+/* ---------------------------------------------------------------- the holes that pull the paper along */
+/** Two strips along the edges of the paper. The holes belong to the paper, so they travel with the ink. */
+export const HOLES_VERTEX = /* glsl */ `
+in vec3 position; uniform mat4 uCamera; uniform vec2 uLift; out vec2 vAt;
+void main() {
+  float s = clamp((position.x + uLift.x) / uLift.x, 0., 1.);
+  vAt = position.xy; gl_Position = uCamera * vec4(position.xy, .032 + (uLift.y - .02) * s * s * (3. - 2. * s), 1.);
+}`
+export const HOLES_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform float uRight, uPer, uShow; uniform vec2 uClip; in vec2 vAt; out vec4 colour;
+void main() {
+  // Past the end of the roll, or under the bail.
+  if (vAt.x < uClip.x || abs(vAt.x + .13) < .085) discard;
+  vec2 p = vec2((fract((vAt.x + uRight * uPer) / .127) - .5) * .127, abs(vAt.y) - 1.372);
+  float pixel = max(fwidth(vAt.y), 1e-4), hole = clamp((.0205 - length(p)) / pixel + .5, 0., 1.);
+  float lip = clamp((.0205 - length(p + vec2(0., vAt.y > 0. ? .006 : -.006))) / pixel + .5, 0., 1.);
+  colour = vec4(mix(vec3(1.), mix(vec3(.46, .33, .23), vec3(.30, .19, .12), lip), hole * uShow), 1.);
+}`
+
 /* ---------------------------------------------------------------- the sheet the butterfly stands on */
 export const SHEET_VERTEX = /* glsl */ `
 in vec3 position; uniform mat4 uCamera; uniform vec3 uCentre; out vec2 vAt;
@@ -39,13 +59,13 @@ void main() {
   // The grain fades where a pixel covers more paper than one fibre.
   float close = smoothstep(.02, .004, max(fwidth(vAt.x), fwidth(vAt.y)));
   float tooth = mix(.5, noise(vAt * 150.) * .6 + noise(vAt * 330.) * .4, close); fibre *= smoothstep(.05, .01, max(fwidth(vAt.x), fwidth(vAt.y)));
-  vec3 c = mix(vec3(.905, .815, .640), vec3(.945, .872, .720), cloud);
+  vec3 c = mix(vec3(.905, .828, .690), vec3(.942, .880, .762), cloud);
   // The pool of lamplight, and the room falling away around it.
   float lamp = exp(-dot(p - vec2(-1.4, .6), p - vec2(-1.4, .6)) * .021);
   float edge = smoothstep(.36, 1.02, length(q * vec2(1.05, 1.1)));
   c *= mix(vec3(.80, .735, .655), vec3(1.035, 1.015, .97), lamp);
   c *= mix(vec3(1.), vec3(.76, .67, .56), edge);
-  c *= 1. - .05 * smoothstep(.36, .75, fibre) + (tooth - .5) * .05;
+  c *= 1. - .022 * smoothstep(.36, .75, fibre) + (tooth - .5) * .045;
   // A few flecks of darker pulp.
   vec2 cell = floor(vAt * 7.); float fleck = hash(cell);
   c *= 1. - .16 * step(.985, fleck) * smoothstep(.11, .03, length(fract(vAt * 7.) - .5 - (vec2(hash(cell + 3.), hash(cell + 9.)) - .5) * .6));
@@ -74,12 +94,12 @@ vec3 place(vec4 p) {
 void main() {
   vec3 here = place(cur);
   vec4 a = uCamera * vec4(place(prev), 1.), b = uCamera * vec4(here, 1.), c = uCamera * vec4(place(next), 1.);
-  vec2 way = (c.xy / c.w - a.xy / a.w) * uSize; float long = length(way);
-  way = long > 1e-5 ? way / long : vec2(1, 0);
+  vec2 way = (c.xy / c.w - a.xy / a.w) * uSize; float far = length(way);
+  way = far > 1e-5 ? way / far : vec2(1, 0);
   float side = float(gl_VertexID & 1) * 2. - 1.;
   vSpeed = length(next.xyz - prev.xyz);
   // A pen that moves fast leaves less ink.
-  float width = uWidth * mix(1.28, .72, smoothstep(.25, 2.1, vSpeed));
+  float width = uWidth * mix(1.26, .8, smoothstep(.25, 2.1, vSpeed));
   vHalf = width * .5; float reach = vHalf + 1.2 + uShadow * width;
   b.xy += vec2(-way.y, way.x) * side * reach / uSize * 2. * b.w;
   vSide = side * reach; vTime = cur.w; vAlong = uHead - (uRight - cur.w) * uPer; vDepth = here.x - uCentre.x;

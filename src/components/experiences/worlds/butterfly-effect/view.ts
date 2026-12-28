@@ -19,8 +19,8 @@ export const PLATES = {
 export const HALF = 1.45, RISE = 2.6, TOP = 1.17
 /** The newest line shows just before the bail that holds the paper down. */
 export const HEAD = -.27
-/** Half the width of the ink: 20 units of x, the widest the weather swings. */
-export const REACH = { wide: 1.08, tall: 1.02 } as const
+/** Half the width of the ink: 20 units of x, the widest the weather swings. On a phone the days need room beside it. */
+export const REACH = { wide: 1.08, tall: .92 } as const
 
 export function lift(x: number) {
   const s = Math.min(1, Math.max(0, (x + RISE) / RISE))
@@ -82,12 +82,14 @@ export function paperLength(page: Page, pose: Pose & { kind: Kind }) {
 /** The butterfly stands where the middle of the strip was, half its height above the paper. */
 export const WINGS = { wide: new Vector3(-4.7, 0, 1.42), tall: new Vector3(-2.3, 0, 1.42) } as const
 export const WINGS_FAR = 11
+/** Where it is looked at from: the side that shows both wings open. */
+export const YAW = -.85, PITCH = .36
 
 /** Looking along the paper: x keeps its place from side to side, and what was time is now depth. */
 export function wingsPose(page: Page, yaw: number, pitch: number, zoom: number): Pose {
   const { width, height } = page, kind = kindOf(page), low = height <= 510
   const room = kind === 'tall' ? { x: .5, y: .545, w: .94, h: .46 } : low ? { x: .66, y: .47, w: .56, h: .74 } : { x: .635, y: .475, w: .62, h: .74 }
-  const scale = Math.min(room.w * width / 3.1, room.h * height / 3.3) * zoom
+  const size = REACH[kind] / REACH.wide, scale = Math.min(room.w * width / (3.4 * size), room.h * height / (2.8 * size)) * zoom
   // Never so low that the far edge of the sheet comes into view.
   pitch = Math.max(pitch, Math.atan(room.y * height / (scale * WINGS_FAR)) + .07)
   const away = new Vector3(Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch))

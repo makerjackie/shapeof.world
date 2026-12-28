@@ -1,13 +1,13 @@
 /** Draws the desk, the paper and the ink. The page tells it which moment to show; it moves there and keeps things going. */
 import {
-  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, GLSL3, InterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace,
+  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, GLSL3, InterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace,
   Matrix4, Mesh, NoBlending, NormalBlending, PlaneGeometry, Points, Quaternion, RawShaderMaterial, Scene, SrcColorFactor, Texture, Vector2, Vector3, Vector4, WebGLRenderer, ZeroFactor, Camera, type IUniform,
 } from 'three'
 
 import { Fine } from '~/lib/fine-screen'
 import { STEP, type Run } from './lorenz'
-import { DROP_FRAGMENT, DROP_VERTEX, LINE_FRAGMENT, LINE_VERTEX, PLATE_FRAGMENT, PLATE_VERTEX, SHEET_FRAGMENT, SHEET_VERTEX } from './shaders'
-import { between, deskPose, HEAD, lift, paperLength, PLATES, project, REACH, RISE, TOP, WINGS, wingsPose, type Kind, type Page, type Pose } from './view'
+import { DROP_FRAGMENT, DROP_VERTEX, HOLES_FRAGMENT, HOLES_VERTEX, LINE_FRAGMENT, LINE_VERTEX, PLATE_FRAGMENT, PLATE_VERTEX, SHEET_FRAGMENT, SHEET_VERTEX } from './shaders'
+import { between, deskPose, HALF, HEAD, lift, paperLength, PITCH, PLATES, project, REACH, RISE, TOP, WINGS, wingsPose, YAW, type Kind, type Page, type Pose } from './view'
 
 const BLACK = new Vector3(.085, .075, .085), RED = new Vector3(.70, .10, .065)
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -16,6 +16,14 @@ const ease = (v: number) => v * v * (3 - 2 * v)
 const settle = (v: number) => 1 - (1 - v) ** 3
 
 type Uniforms = Record<string, IUniform>
+
+/** The two edges of the paper, from far off the page to the typewriter. */
+function edges() {
+  const across = [-HALF, -1.28, 1.28, HALF], along = 72, from = -14, to = .06, spots: number[] = [], index: number[] = []
+  for (let i = 0; i <= along; i += 1) for (const y of across) spots.push(from + (to - from) * i / along, y, 0)
+  for (let i = 0; i < along; i += 1) for (const j of [0, 2]) { const a = i * 4 + j; index.push(a, a + 4, a + 1, a + 1, a + 4, a + 5) }
+  const geometry = new BufferGeometry(); geometry.setAttribute('position', new BufferAttribute(new Float32Array(spots), 3)); geometry.setIndex(index); return geometry
+}
 
 /** Lines of ink in one mesh. Each point is two corners; a corner finds its neighbours by reading the same buffer a little earlier and later. */
 class Lines {
@@ -37,7 +45,7 @@ class Lines {
     }
     geometry.setIndex(new BufferAttribute(index, 1))
     this.mesh = new Mesh(geometry, new RawShaderMaterial({
-      glslVersion: GLSL3, uniforms, vertexShader: LINE_VERTEX, fragmentShader: LINE_FRAGMENT, depthTest: false, depthWrite: false, transparent: true,
+      glslVersion: GLSL3, uniforms, vertexShader: LINE_VERTEX, fragmentShader: LINE_FRAGMENT, side: DoubleSide, depthTest: false, depthWrite: false, transparent: true,
       blending: CustomBlending, blendEquation: AddEquation, blendSrc: ZeroFactor, blendDst: SrcColorFactor,
     }))
     this.mesh.frustumCulled = false
@@ -97,6 +105,8 @@ export type InkOptions = {
 const IDLE = .82, DRAWING = 2.6
 /** The butterfly keeps this much of each line. */
 const KEEP = 78
+/** A little blank paper after the last day of the forecasts, so that they end in view. */
+const SPARE = 1.05
 
 export class Ink {
   private renderer: WebGLRenderer
@@ -109,6 +119,7 @@ export class Ink {
   private plateUniforms: Uniforms
   private sheet: Mesh<PlaneGeometry, RawShaderMaterial>
   private plate: Mesh<PlaneGeometry, RawShaderMaterial>
+  private holes: Mesh<BufferGeometry, RawShaderMaterial>
   private black!: Lines
   private red!: Lines
   private shadows: Mesh<BufferGeometry, RawShaderMaterial>[] = []
@@ -137,8 +148,8 @@ export class Ink {
   private show = { black: 1, red: 1, many: 0 }
   private reveal = { red: 1e3, many: 1e3 }
   private parts = 0
-  private yaw = 0
-  private pitch = .44
+  private yaw = YAW
+  private pitch = PITCH
   private zoom = 1
   private touched = false
   private sway = 0
@@ -158,10 +169,11 @@ export class Ink {
     const flat = { glslVersion: GLSL3, depthTest: false, depthWrite: false } as const
     this.plate = new Mesh(new PlaneGeometry(2, 2), new RawShaderMaterial({ ...flat, uniforms: this.plateUniforms, vertexShader: PLATE_VERTEX, fragmentShader: PLATE_FRAGMENT, blending: NoBlending }))
     this.sheet = new Mesh(new PlaneGeometry(2, 2), new RawShaderMaterial({ ...flat, uniforms: { uCamera: this.shared.uCamera, uCentre: this.shared.uCentre, uSize: this.shared.uSize, uShow: { value: 0 } }, vertexShader: SHEET_VERTEX, fragmentShader: SHEET_FRAGMENT, transparent: true, blending: NormalBlending }))
+    this.holes = new Mesh(edges(), new RawShaderMaterial({ ...flat, side: DoubleSide, uniforms: { ...this.shared, uShow: { value: 0 }, uClip: { value: new Vector2(-1e3, 0) } }, vertexShader: HOLES_VERTEX, fragmentShader: HOLES_FRAGMENT, transparent: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: ZeroFactor, blendDst: SrcColorFactor }))
     const dots = new BufferGeometry()
     dots.setAttribute('position', new BufferAttribute(new Float32Array(6), 3)); dots.setAttribute('ink', new BufferAttribute(new Float32Array([...BLACK.toArray(), ...RED.toArray()]), 3))
     this.drops = new Points(dots, new RawShaderMaterial({ ...flat, uniforms: { uCamera: this.shared.uCamera, uSizePx: { value: 10 }, uAlpha: { value: 0 } }, vertexShader: DROP_VERTEX, fragmentShader: DROP_FRAGMENT, transparent: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: ZeroFactor, blendDst: SrcColorFactor }))
-    ;[this.plate, this.sheet, this.drops].forEach((mesh, i) => { mesh.frustumCulled = false; mesh.renderOrder = [0, 1, 6][i]; this.scene.add(mesh) })
+    ;[this.plate, this.holes, this.sheet, this.drops].forEach((mesh, i) => { mesh.frustumCulled = false; mesh.renderOrder = [0, .5, 1, 6][i]; this.scene.add(mesh) })
     this.resize()
     this.tick = this.tick.bind(this)
     this.frame = requestAnimationFrame(this.tick)
@@ -208,8 +220,8 @@ export class Ink {
       else { this.printed = false; this.move = { t: 0, long: 5.6, back: .5, right: [Math.min(this.right, whole * 1.35), whole], span: [this.span, whole] } }
     }
     if (next.at === 'more') { to(this.units(next.days), this.units(next.days), .9); this.part(next.parts, quick) }
-    if (next.at === 'wings') { this.end = Math.min(this.right, KEEP); if (quick) this.end = KEEP; if (before.at !== 'wings') { this.yaw = 0; this.pitch = .44; this.zoom = 1; this.touched = false; this.sway = 0 } }
-    if (next.at === 'cast') { to(next.units, next.units, .8); this.reveal.many = quick ? 1e3 : -.5 }
+    if (next.at === 'wings') { this.end = Math.min(this.right, KEEP); if (quick) this.end = KEEP; if (before.at !== 'wings') this.upright() }
+    if (next.at === 'cast') { to(next.units * SPARE, next.units * SPARE, .8); this.reveal.many = quick ? 1e3 : -.5 }
     if (quick) { this.stand = next.at === 'wings' ? 1 : 0; this.show = this.wanted() }
   }
   /** The place where the copy leaves the first run has moved: draw the red line afresh from there. */
@@ -222,7 +234,7 @@ export class Ink {
   /** Turning the butterfly by hand. */
   turn(dx: number, dy: number) { this.touched = true; this.yaw -= dx * .0062; this.spin = -dx * .0062; this.pitch = clamp(this.pitch + dy * .005, .3, 1.4); this.dirty = true }
   closer(by: number) { this.touched = true; this.zoom = clamp(this.zoom * by, .6, 3.2); this.dirty = true }
-  upright() { this.touched = false; this.sway = 0; this.yaw = 0; this.pitch = .44; this.zoom = 1; this.dirty = true }
+  upright() { this.touched = false; this.sway = 0; this.yaw = YAW; this.pitch = PITCH; this.zoom = 1; this.dirty = true }
   get standing() { return this.stand }
 
   /** Where a day appears on the page, and how far the paper has passed it. `cross` runs from -1 to 1 over the width of the paper. */
@@ -306,7 +318,7 @@ export class Ink {
         busy = true
         this.end += dt * DRAWING * clamp((this.stand - .35) * 2)
         if (this.runs && this.end > this.runs.black.length / 3 * STEP - 1) this.end = KEEP
-        if (this.touched) { this.yaw += this.spin * .5; this.spin *= Math.exp(-dt * 6) } else { this.sway += dt; this.yaw = Math.sin(this.sway * .21) * .55 }
+        if (this.touched) { this.yaw += this.spin * .5; this.spin *= Math.exp(-dt * 6) } else { this.sway += dt; this.yaw = YAW + Math.sin(this.sway * .24) * .3 }
       }
     }
     return busy
@@ -327,7 +339,8 @@ export class Ink {
     const ratio = this.size.x / width, plate = PLATES[kind]
     const w = plate.across * desk.scale / width, h = plate.high * desk.scale / height
     ;(this.plateUniforms.uBox.value as Vector4).set(desk.cx / width - w / 2, 1 - desk.cy / height - h / 2, 1 / w, 1 / h)
-    this.plate.visible = k < .4; this.sheet.visible = k > 0
+    this.plate.visible = this.holes.visible = k < .4; this.sheet.visible = k > 0
+    this.holes.material.uniforms.uShow.value = this.plateUniforms.uReady.value; (this.holes.material.uniforms.uClip.value as Vector2).x = kind === 'tall' ? -4.07 : -1e3
     this.sheet.material.uniforms.uShow.value = ease(clamp(k / .34))
 
     ;(shared.uCentre.value as Vector3).copy(WINGS[kind])
@@ -336,12 +349,12 @@ export class Ink {
     ;(shared.uLamp.value as Vector2).set(-.5, -.34)
 
     const dense = clamp((this.span - 16) / 18), pen = clamp(desk.scale / 124, .8, 1.5) * ratio
-    const wide = (1 - k) * (2.1 - .55 * dense) * pen + k * 1.75 * clamp(width / 1100, .8, 1.4) * ratio
+    const wide = (1 - k) * (2.2 - .4 * dense) * pen + k * 1.75 * clamp(width / 1100, .8, 1.4) * ratio
     const from = k > 0 ? Math.max(0, this.end - KEEP) : 0, to = k > 0 ? this.end : this.right + .01
     const strip = Math.max(from, k > 0 ? 0 : this.right - (this.span / this.long) * 14)
     for (const [i, line] of [this.black, this.red].entries()) {
       const u = line.uniforms, red = i === 1, seen = red ? this.show.red : this.show.black
-      u.uWidth.value = wide * (red ? 1 + .55 * (1 - k) : 1); u.uAlpha.value = seen * (red ? .94 : 1)
+      u.uWidth.value = wide * (red ? 1 + .42 * (1 - k) : 1); u.uAlpha.value = seen * (red ? .94 : 1)
       ;(u.uTime.value as Vector2).set(from, red ? Math.min(to, this.reveal.red) : to); (u.uClip.value as Vector2).x = kind === 'tall' ? -4.07 : -1e3
       line.mesh.visible = seen > .005; line.between(strip, to, STEP)
       const shadow = this.shadows[i]
@@ -374,7 +387,7 @@ export class Ink {
   dispose() {
     cancelAnimationFrame(this.frame)
     this.black?.dispose(); this.red?.dispose(); this.many?.dispose(); for (const s of this.shadows) s.material.dispose()
-    for (const m of [this.plate, this.sheet, this.drops]) { m.geometry.dispose(); m.material.dispose() }
+    for (const m of [this.plate, this.holes, this.sheet, this.drops]) { m.geometry.dispose(); m.material.dispose() }
     for (const t of Object.values(this.loaded)) t?.dispose()
     this.renderer.dispose()
   }

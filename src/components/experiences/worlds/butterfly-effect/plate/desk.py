@@ -40,7 +40,8 @@ def ramp(tree, stops):
     return n
 
 def wood():
-    m, b, t = material('wood', (.2, .1, .05), .38, coat=.25)
+    m, b, t = material('wood', (.2, .1, .05), .4, coat=.3)
+    b.inputs['Coat Roughness'].default_value = .42   # rubbed oil: lights leave a sheen, never a mirror image
     link = t.links.new
     where = node(t, 'ShaderNodeTexCoord'); turn = node(t, 'ShaderNodeMapping')
     turn.inputs['Rotation'].default_value = (0, 0, 0 if WIDE else math.pi / 2)
@@ -51,11 +52,11 @@ def wood():
         n = node(t, 'ShaderNodeTexNoise', Scale=scale, Detail=detail, Roughness=.6, Distortion=distortion)
         link(s.outputs['Vector'], n.inputs['Vector']); return n
     # Broad figure: the rings of the tree, cut lengthwise.
-    slow = stretched(.07, .5, 1.1, 3, .35)
-    rings = node(t, 'ShaderNodeMath', operation='MULTIPLY'); rings.inputs[1].default_value = 11
+    slow = stretched(.032, .62, 1.1, 2.4, .1)
+    rings = node(t, 'ShaderNodeMath', operation='MULTIPLY'); rings.inputs[1].default_value = 15
     link(slow.outputs['Fac'], rings.inputs[0])
     wave = node(t, 'ShaderNodeMath', operation='FRACT'); link(rings.outputs[0], wave.inputs[0])
-    figure = ramp(t, [(0., (.12, .052, .022)), (.35, (.215, .1, .045)), (.8, (.29, .145, .068)), (1., (.14, .062, .027))])
+    figure = ramp(t, [(0., (.118, .056, .028)), (.4, (.165, .081, .040)), (.82, (.205, .106, .053)), (1., (.125, .060, .030))])
     link(wave.outputs[0], figure.inputs['Fac'])
     fibre = stretched(.35, 26, 3.2, 5)
     streak = ramp(t, [(.32, (.52, .5, .48)), (.62, (1.12, 1.1, 1.06))]); link(fibre.outputs['Fac'], streak.inputs['Fac'])
@@ -294,19 +295,19 @@ else:
     lamp(-5.7, 2.1, 3.4, (math.radians(-16), math.radians(-20), 0), (-1.2, 2.6, 1.1))
 
 # ---------------------------------------------------------------- light: one lamp, and the last of a winter afternoon
-def area(at, to, size, power, colour, shape='DISK'):
+def area(at, to, size, power, colour, shape='DISK', mirror=True):
     d = bpy.data.lights.new('l', 'AREA'); d.shape = shape; d.size = size; d.energy = power; d.color = colour
     o = bpy.data.objects.new('l', d); scene.collection.objects.link(o); o.location = at
-    o.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); return o
+    o.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); o.visible_glossy = mirror; return o
 WARM, COLD = (1., .69, .4), (.56, .7, 1.)
 if WIDE:
     area((-1.95, 2.52, 3.36), (-3.5, .1, 0), 1.1, 560, WARM)
-    area((-14, 3, 13), (-6, 0, 0), 7, 620, COLD)
-    area((-5, -9, 12), (-5, 0, 0), 8, 260, (1., .84, .66))
+    area((-14, 3, 13), (-6, 0, 0), 7, 620, COLD, 'SQUARE')
+    area((-5, -9, 12), (-5, 0, 0), 8, 260, (1., .84, .66), 'DISK', False)
 else:
     area((-5.62, 2.04, 3.36), (-2.7, .0, 0), 1.1, 560, WARM)
-    area((-9, -8, 12), (-3, 0, 0), 7, 480, COLD)
-    area((3, 6, 12), (-3, 0, 0), 8, 260, (1., .84, .66))
+    area((-9, -8, 12), (-3, 0, 0), 7, 480, COLD, 'SQUARE')
+    area((3, 6, 12), (-3, 0, 0), 8, 260, (1., .84, .66), 'DISK', False)
 world = bpy.data.worlds.new('w'); scene.world = world; world.use_nodes = True
 bg = next(n for n in world.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (.35, .28, .22, 1); bg.inputs[1].default_value = .1
 

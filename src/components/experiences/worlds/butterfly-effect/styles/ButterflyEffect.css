@@ -61,6 +61,8 @@
 .experience-page[data-overlays-hidden='true'] .bfx-paper { display: block; }
 .bfx-days span, .bfx-tried, .bfx-parts, .bfx-start { position: absolute; left: 0; top: 0; opacity: 0; font: 700 14px/1 var(--bfx-type); white-space: nowrap; }
 :is(.bfx-days span, .bfx-tried, .bfx-parts, .bfx-start)[data-on] { opacity: 1; }
+/* The paper shows a little around words that lie across a line of ink. */
+.bfx-paper { --bfx-halo: 0 0 3px #e6d5b9, 0 0 3px #e6d5b9, 0 0 5px #e6d5b9, 0 0 6px #e6d5b9; text-shadow: var(--bfx-halo); }
 .bfx-days span { width: 7em; margin: -.5em 0 0 -3.5em; color: #6d573b; text-align: center; }
 /* The number each line set out from, in the colour of that line. */
 .bfx-start { display: grid; gap: 3px; color: #2a211b; font-size: 15px; }
@@ -75,7 +77,7 @@
 .bfx[data-kind='tall'] .bfx-days span { margin-left: -1.4em; text-align: left; }
 .bfx[data-kind='tall'] .bfx-parts::before { left: auto; right: 0; top: -1px; width: var(--long); height: 2px; }
 .bfx[data-kind='tall'] .bfx-parts span { left: auto; right: 0; top: 6px; }
-.bfx[data-kind='tall'] .bfx-start { justify-items: end; translate: -100% 0; }
+.bfx[data-kind='tall'] .bfx-start { justify-items: end; translate: -100% calc(-100% - 12px); }
 .bfx[data-kind='tall'] .bfx-tried::before { left: auto; right: 0; top: -.75px; width: 11px; height: 1.5px; }
 .bfx[data-kind='tall'] .bfx-tried span { left: auto; right: 15px; top: -.5em; transform: none; }
 
@@ -113,7 +115,8 @@
   .bfx-slip { bottom: calc(var(--wk-rail) + 116px); height: 58px; padding: 16px 16px 0; }
   .bfx-number { font-size: min(29px, 6.9cqw); }
   .bfx-again { bottom: calc(var(--wk-rail) + 124px); }
-  .bfx-slip small { position: absolute; left: 50%; top: calc(100% + 8px); margin: 0; color: #f3e2c2; transform: translateX(-50%); }
+  .bfx-slip small { margin: -10px 0 0 12px; font-size: 13px; }
+  .bfx-slip[data-open] small { position: absolute; left: 4px; top: calc(100% + 10px); margin: 0; color: #f3e2c2; font-size: 14px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(> .bfx) .wk-title.is-opening, .wk:has(> .bfx) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 8px); max-width: 74cqw; }

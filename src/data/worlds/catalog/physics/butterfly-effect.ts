@@ -55,6 +55,13 @@ export default {
         noteEn: 'The lines are drawn with the three equations in this paper.',
       },
       {
+        label: 'Ghys《洛伦茨吸引子：混沌的范例》（2013）',
+        labelEn: 'Ghys, “The Lorenz Attractor, a Paradigm for Chaos” (2013)',
+        url: 'https://perso.ens-lyon.fr/ghys/articles/lorenzparadigm-english.pdf',
+        note: '引了洛伦茨 1972 年演讲“巴西的蝴蝶扇动翅膀，会在得克萨斯引起龙卷风吗？”：小扰动不会让龙卷风变多或变少，顶多改变先后。',
+        noteEn: 'Quotes Lorenz’s talk of 1972, “Does the Flap of a Butterfly’s Wings in Brazil Set Off a Tornado in Texas?”: minuscule disturbances make tornados neither more nor less frequent; the most they may do is change their order.',
+      },
+      {
         label: 'MIT Technology Review《蝴蝶效应起飞时》（2011）',
         labelEn: 'MIT Technology Review, “When the Butterfly Effect Took Flight” (2011)',
         url: 'https://www.technologyreview.com/2011/02/22/196987/when-the-butterfly-effect-took-flight/',

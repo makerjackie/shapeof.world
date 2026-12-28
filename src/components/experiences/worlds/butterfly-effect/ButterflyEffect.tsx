@@ -41,6 +41,8 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
   const [morning, setMorning] = useState(() => Math.round(readNumber(incoming, 'day', 0, { min: 0, max: MORNINGS.length - 1 })))
   const [done, setDone] = useState<StepId[]>(() => places > FEWEST && at === 'more' ? ['more'] : [])
   const [about, setAbout] = useState(false)
+  /** The second run has come to its end, so what became of it can be told. */
+  const [printed, setPrinted] = useState(false)
   const [failed, setFailed] = useState(false)
   const { typewriter, sound, toggle } = useTypewriter()
   const canvas = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), days = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null)
@@ -97,7 +99,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
     try {
       pen = new Ink(element, {
         plates: { wide: deskWide, tall: deskTall }, room: Math.round((36 + TAIL) / STEP) + 1, dayLength: DAYS, reduced,
-        onDraw: place, onDay: day => { if (day % 2 === 0) sounds.current.play('key', day % 6 === 0 ? 1 : .55) }, onPrinted: () => sounds.current.play('bell'),
+        onDraw: place, onDay: day => { if (day % 2 === 0) sounds.current.play('key', day % 6 === 0 ? 1 : .55) }, onPrinted: () => { sounds.current.play('bell'); setPrinted(true) },
       })
     } catch { setFailed(true); return }
     ink.current = pen
@@ -120,11 +122,13 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
     if (kept && id !== 'wings') { setKept(null); keep.current = null }
     if (id !== at) setDone(list => list.filter(step => step !== id))
     setPlaces(n); setTried(id === 'more' ? [n] : []); if (id === 'cast') setMorning(0)
-    setAt(id); live.current.at = id
+    setAt(id); live.current.at = id; setPrinted(false)
     if (!pen) return
     load(pen, id, n, 0); pen.go(moment(id, n))
   }
 
+  /** Enough places tried to see the pattern; what it means is said only then. */
+  const ENOUGH = 4
   const copy = useCallback((n: number) => {
     const next = Math.min(MOST, Math.max(FEWEST, n))
     setPlaces(now => {
@@ -134,7 +138,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
     })
     setTried(list => list.includes(next) ? list : [...list, next])
   }, [])
-  function copyByHand(n: number) { controls.registerInteraction(); stop(); copy(n); if (n !== FEWEST) setDone(list => list.includes('more') ? list : [...list, 'more']) }
+  function copyByHand(n: number) { controls.registerInteraction(); stop(); copy(n); if (new Set([...tried, n]).size >= ENOUGH) setDone(list => list.includes('more') ? list : [...list, 'more']) }
   /** For anyone who has not tried: one place more at a time, to the last. */
   function showDigits() {
     setDone(list => [...list, 'more']); stop()
@@ -160,7 +164,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
     { id: 'wings', chapter: 'wings', title: tx('墨线站起来，是一只蝴蝶'), enter: () => go('wings'), seconds: 12 },
     { id: 'cast', chapter: 'cast', title: tx('所以预报要算五十一遍'), enter: () => go('cast'), show: another, seconds: 8 },
   ]
-  const shown = done.includes(at)
+  const shown = done.includes(at), told = printed || reduced || failed
 
   const hand = useRef(new Map<number, { x: number; y: number }>())
   const down = (event: PointerEvent) => { if (at !== 'wings') return; event.currentTarget.setPointerCapture(event.pointerId); hand.current.set(event.pointerId, { x: event.clientX, y: event.clientY }) }
@@ -199,19 +203,23 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
       </div>
 
       {at === 'open' && <WorldTitle key="open" opening kicker={tx('1961 年冬天 · 麻省理工学院')} title={tx('蝴蝶效应')} text={tx('气象学家洛伦茨让计算机把同一段天气再算一遍。起点一样，两条线就该一模一样。')} />}
-      {at === 'copy' && <WorldTitle key="copy" title={tx('他只抄了三位小数')} text={tx('起点是照旧打印纸敲进去的：纸上印着 0.506，机器里存的是 0.506127。头一个月，两条线还叠在一起；第二个月，就各走各的了。')} more={<small className="bfx-note">{tx('图上是他 1963 年的三方程小模型。1961 年用的那套更大，有十二个量。')}</small>} />}
+      {at === 'copy' && <WorldTitle key={told ? 'copy-done' : 'copy'} title={tx('他只抄了三位小数')} text={told
+        ? tx('头一个月，两条线叠在一起。第二个月，就各走各的，成了两种天气。差的只是起点上那不到千分之一。')
+        : tx('重算要先把起点敲进去。旧打印纸上印的是 0.506，机器里存的其实是 0.506127，差了不到千分之一。')}
+        more={<small className="bfx-note">{tx('线的高低，是空气翻滚的快慢和方向。这是他 1963 年的三方程小模型，1961 年那套更大，有十二个量。')}</small>} />}
       {at === 'more' && <WorldTitle key={shown ? 'more-done' : 'more'} title={tx('那就多抄几位')} text={shown
-        ? tx('每多抄一位，起点准十倍，两条线也只多同行十来天。抄得再细，早晚还是会分开。')
-        : tx('拖动纸条上的红线，决定抄到第几位，看两条线能一起走多久。')} />}
+        ? tx('起点每准十倍，两条线也只多同行十来天。抄得再细，早晚还是会分开。')
+        : tx('多抄一位，起点就准十倍。两条线能多走十倍的日子吗？拖动纸条上的红线试试。')} />}
       {at === 'wings' && <WorldTitle key={kept ? 'kept' : 'wings'} title={tx(kept ? '你打开的是这一只' : '墨线站起来，是一只蝴蝶')} text={kept
         ? tx('这是旧版里存下的形状，现在用墨画出来。它也一样：起点差一点点，路就越走越远。')
-        : tx('两条线各走各的，却谁也没离开这个形状。它叫洛伦茨吸引子。算法一步都没变，只是没法老早就知道，下一圈会绕到哪一边。')} />}
+        : tx('两条线各走各的，却谁也没离开这个形状。它叫洛伦茨吸引子。规则一步都没变，只是没法老早就知道，下一圈会绕到哪边翅膀。')}
+        more={kept ? undefined : <small className="bfx-note">{tx('“巴西的蝴蝶扇扇翅膀，得克萨斯就起龙卷风”是个比喻，来自他 1972 年的演讲题目。他说自己也答不上来：小扰动顶多改变先后，不会让龙卷风变多。')}</small>} />}
       {at === 'cast' && <WorldTitle key={shown ? 'cast-done' : 'cast'} title={tx('所以预报要算五十一遍')} text={shown
         ? tx('有的日子三四天就散，有的能稳十来天。研究估计，就算起点再量准十倍，也最多多管五天。两周以外的某一天下不下雨，谁也说不准。')
         : tx('起点永远量不准，就把它稍微挪一挪，算上 51 遍。线还挤在一起，就敢说准；散开了，只能说可能性。')} more={<small className="bfx-note">{tx('示意：还是那个小模型，不是真的天气。')}</small>} />}
       {at === 'cast' && <div className="bfx-again" data-experience-overlay="true"><Action icon={ArrowsClockwise} outline onClick={another}>{tx('换一天再报')}</Action></div>}
 
-      {(at === 'copy' || at === 'more') && <Slip key={at} places={places} open={at === 'more'} onChange={copyByHand} label={tx('抄到小数点后第几位')} value={tx('抄 {n} 位，第 {day} 天分开').replace('{n}', String(places)).replace('{day}', String(parts))}
+      {(at === 'copy' || at === 'more') && <Slip key={'slip-' + at} places={places} open={at === 'more'} onChange={copyByHand} label={tx('抄到小数点后第几位')} value={tx('抄 {n} 位，第 {day} 天分开').replace('{n}', String(places)).replace('{day}', String(parts))}
         note={at === 'copy' ? tx('划掉的三位，纸上没印') : tx('抄 {n} 位').replace('{n}', String(places))} />}
 
       {about && <Card kicker={tx('出处')} title={tx('哪些有据，哪些是示意')} closeLabel={tx('关闭')} onClose={() => setAbout(false)}>

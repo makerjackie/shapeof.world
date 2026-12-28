@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { decimal, solve, STEP, type Run } from './lorenz'
 import { drawn, shapeIn, step, thrown, oldShape } from './old-links'
 import { strike } from './sound'
-import { deskPose, HALF, HEAD, kindOf, lift, paperLength, PLATES, project, RISE, TOP } from './view'
+import { deskPose, HALF, HEAD, kindOf, lift, paperLength, PITCH, PLATES, project, REACH, RISE, TOP, WINGS, wingsPose, YAW } from './view'
 import { AHEAD, copied, DAYS, FEWEST, forecast, goOn, KNOWN, LONG, MEMBERS, MORNINGS, MOST, NEAR, partsOn, START } from './weather'
 
 const gap = (a: Run, b: Run, from: number, to: number) => {
@@ -92,6 +92,30 @@ describe('ink on the picture of the desk', () => {
         expect(x, name).toBeGreaterThan(0); expect(x, name).toBeLessThan(width); expect(y, name).toBeGreaterThan(0); expect(y, name).toBeLessThan(height)
       }
       expect(paperLength({ width, height }, pose), name).toBeGreaterThan(3.6)
+    }
+  })
+})
+
+describe('the butterfly', () => {
+  it('shows both wings open, whole, and clear of the bar', () => {
+    const run = goOn(1, 1, 20, 60).slice(3 * 5 / STEP)
+    for (const [width, height] of [[1440, 900], [390, 844], [360, 640], [844, 390], [667, 375]]) {
+      const page = { width, height }, kind = kindOf(page), scale = REACH[kind] / 20, name = `${width}×${height}`
+      for (const yaw of [YAW - .3, YAW, YAW + .3]) {
+        const pose = wingsPose(page, yaw, PITCH, 1), wing = (side: number) => {
+          let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
+          for (let i = 0; i < run.length; i += 3) if (run[i] * side > 0) {
+            const [x, y] = project(pose, WINGS[kind].x + run[i + 1] * scale, run[i] * scale, .1 + run[i + 2] * scale)
+            left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
+          }
+          return { left, right, top, bottom, wide: right - left }
+        }
+        const a = wing(-1), b = wing(1)
+        expect(Math.min(a.wide, b.wide), name).toBeGreaterThan(Math.max(a.wide, b.wide) * .7)
+        expect(Math.min(a.left, b.left), name).toBeGreaterThan(0); expect(Math.max(a.right, b.right), name).toBeLessThan(width)
+        expect(Math.min(a.top, b.top), name).toBeGreaterThan(0); expect(Math.max(a.bottom, b.bottom), name).toBeLessThan(height - 60)
+        expect(Math.max(a.right, b.right) - Math.min(a.left, b.left), name).toBeGreaterThan(width * (kind === 'tall' ? .7 : .35))
+      }
     }
   })
 })
