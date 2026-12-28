@@ -2,17 +2,18 @@ import { Link } from '@tanstack/react-router'
 import { ArrowRight } from '@phosphor-icons/react'
 
 import { WorldCard } from '~/components/WorldCard'
+import type { HomeRelease } from '~/data/home-release'
 import type { HomeField } from '~/data/home-fields'
 import type { WorldSummary } from '~/data/world-summaries'
 import { useI18n } from '~/i18n'
-import { heroPoster, shelfPoster } from '~/lib/home-hero'
+import { shelfPoster } from '~/lib/home-hero'
 
 /** One field of the home page: a big picture and up to four smaller ones beside it. */
-export function HomeShelf({ field, count, worldById, isNew, visited }: {
-  field: HomeField
+export function HomeShelf({ field, count, worldById, release, visited }: {
+  field: HomeField & { hasLead: boolean }
   count: number
   worldById: ReadonlyMap<string, WorldSummary>
-  isNew: (id: string) => boolean
+  release?: HomeRelease
   visited: ReadonlySet<string>
 }) {
   const { t, locale, worldText } = useI18n()
@@ -22,8 +23,8 @@ export function HomeShelf({ field, count, worldById, isNew, visited }: {
   })
   if (!worlds.length) return null
   const [lead, ...rest] = worlds
-  const label = (world: WorldSummary) => isNew(world.id)
-    ? <em className="home-new">{t('home.fresh.added')}</em>
+  const label = (world: WorldSummary) => release?.ids.includes(world.id)
+    ? <em className="home-new">{t(release.newIds.includes(world.id) ? 'home.fresh.added' : 'home.fresh.updated')}</em>
     : undefined
   return (
     <section className="home-section home-shelf" id={`home-${field.id}`} aria-labelledby={`home-${field.id}-title`} data-count={rest.length}>
@@ -34,7 +35,8 @@ export function HomeShelf({ field, count, worldById, isNew, visited }: {
         </Link>}
       </header>
       <div className="home-shelf-grid">
-        <WorldCard world={lead} size="large" className="home-shelf-lead" image={shelfPoster(lead.id)} imageLarge={heroPoster(lead.id)}
+        {/* A desktop at 2x otherwise requests a 2560px poster for every nearby shelf. */}
+        <WorldCard world={lead} size="large" className="home-shelf-lead" image={field.hasLead ? shelfPoster(lead.id) : undefined}
           label={label(lead) ?? worldText(lead, 'posterHook')} viewed={visited.has(lead.id)} />
         <div className="home-shelf-rest">
           {rest.map((world) => (

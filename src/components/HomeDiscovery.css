@@ -1,3 +1,10 @@
+/* A history restoration must finish before the next gesture. An animated
+   restore can otherwise carry a directory offset into a newly opened shelf. */
+html:has(.home-landing),
+html:has(.worlds-page) {
+  scroll-behavior: auto;
+}
+
 /* ------------------------------------------------------------------
  * Home page tokens
  * ---------------------------------------------------------------- */
@@ -48,11 +55,6 @@ html[lang^='zh'] .home-page {
   --home-display-tracking: 0;
   --home-title-tracking: 0;
   --home-label-tracking: .08em;
-}
-
-@media (max-width: 720px) {
-  .home-page {
-      }
 }
 
 /* ------------------------------------------------------------------
@@ -156,277 +158,6 @@ html[lang^='zh'] .home-page {
 }
 
 /* ------------------------------------------------------------------
- * Hero: one world fills the screen; a row of pictures swaps it
- * ---------------------------------------------------------------- */
-.home-page .home-hero {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: clamp(28px, 5vh, 56px);
-  block-size: auto;
-  min-block-size: min(100svh, 1240px);
-  padding: 120px 7.5vw 36px;
-  background: #02040a;
-}
-
-.home-page .home-hero::before,
-.home-page .home-hero::after {
-  content: none;
-}
-
-.home-hero-picture,
-.home-hero-picture img {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-}
-
-.home-hero-picture {
-  opacity: 0;
-  transition: opacity .7s ease;
-}
-
-.home-hero-picture[data-active='true'] { opacity: 1; }
-
-.home-hero-picture img {
-  object-fit: cover;
-  object-position: 60% 42%;
-}
-
-/* Keeps the words readable whichever world is on show. */
-.home-hero-picture::after {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, rgb(2 4 10 / .72), transparent 56%),
-    linear-gradient(transparent 52%, rgb(2 4 10 / .84));
-  content: '';
-}
-
-.home-page .home-hero-copy {
-  max-inline-size: 640px;
-}
-
-/* What the site is, in one quiet line; the world on show gets the big type. */
-html[lang] .home-page .home-hero-copy h1 {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  align-items: baseline;
-  margin: 0 0 22px;
-  font-family: var(--home-font-ui);
-  font-size: var(--home-type-body);
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: 0;
-}
-
-.home-page .home-hero-copy h1 span {
-  color: var(--site-on-dark-muted);
-  font-weight: 400;
-}
-
-.home-hero-world { animation: home-rise .6s cubic-bezier(.2, .7, .2, 1) both; }
-
-.home-page .home-hero-world h2 {
-  max-inline-size: 11em;
-  margin: 0;
-  font-family: var(--home-face-display, var(--serif, 'Noto Serif SC', serif));
-  font-size: var(--home-type-display);
-  font-weight: 500;
-  line-height: var(--home-display-leading);
-  letter-spacing: var(--home-display-tracking);
-  text-wrap: balance;
-}
-
-.home-page .home-hero-world p {
-  text-wrap: pretty;
-  max-inline-size: 30em;
-  margin: 18px 0 30px;
-  color: var(--site-on-dark-muted);
-  font-family: var(--home-font-ui);
-  font-size: var(--home-type-lead);
-  line-height: 1.6;
-}
-
-.home-page .home-hero-actions {
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-}
-
-.home-page .home-hero-actions :focus-visible {
-  outline: 2px solid var(--home-gold);
-  outline-offset: 5px;
-}
-
-.home-page .home-hero-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.home-page .home-hero-primary svg {
-  flex: 0 0 18px;
-}
-
-.home-page .home-hero-random:disabled {
-  opacity: .65;
-  cursor: wait;
-}
-
-/* Secondary hero action: a quiet text button. */
-.home-page .home-hero-random {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-block-size: 44px;
-  padding-block: 10px;
-  padding-inline: 0;
-  border: none;
-  background: none;
-  color: var(--site-on-dark);
-  font-family: var(--home-font-ui);
-  font-size: var(--home-type-support);
-  cursor: pointer;
-}
-
-.home-page .home-hero-random svg {
-  inline-size: 18px;
-  block-size: 18px;
-  flex: 0 0 18px;
-}
-
-.home-exploration-error {
-  padding: 16px 7.5vw 0;
-  color: var(--home-ink);
-  font-size: var(--home-type-support);
-}
-
-.home-resume {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 44px;
-  margin-top: 6px;
-  color: var(--site-on-dark-muted);
-  font-family: var(--home-font-ui);
-  font-size: var(--home-type-support);
-  text-decoration: none;
-}
-
-.home-resume strong { color: var(--site-on-dark); font-weight: 500; }
-.home-resume:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
-
-.home-hero-picks {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.home-hero-picks button {
-  position: relative;
-  aspect-ratio: 16 / 7;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / .16);
-  border-radius: var(--radius-card);
-  background: none;
-  color: #fff;
-  cursor: pointer;
-  transition: border-color .2s;
-}
-
-.home-hero-picks img {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
-  opacity: .72;
-  transition: opacity .2s;
-}
-
-.home-hero-picks span {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 26px 12px 9px;
-  background: linear-gradient(transparent, rgb(2 4 10 / .88));
-  font-family: var(--home-font-ui);
-  font-size: var(--home-type-support);
-  font-weight: 500;
-  line-height: 1.35;
-  text-align: start;
-}
-
-.home-hero-picks button[aria-pressed='true'] { border-color: var(--home-gold); }
-.home-hero-picks button[aria-pressed='true'] img { opacity: 1; }
-.home-hero-picks button:focus-visible { outline: 2px solid var(--home-gold); outline-offset: 3px; }
-
-@media (hover: hover) {
-  .home-hero-picks button:hover img { opacity: 1; }
-  .home-page .home-hero-random:hover,
-  .home-resume:hover { color: var(--site-accent); }
-}
-
-/* Phones on their side: words on the left, pictures as a thin row. */
-@media (max-height: 500px) and (orientation: landscape) {
-  .home-page .home-hero { gap: 14px; padding-block: 72px 16px; }
-  .home-page .home-hero-copy { max-inline-size: 52vw; }
-  html[lang] .home-page .home-hero-copy h1 { margin-bottom: 8px; font-size: var(--home-type-support); }
-  .home-page .home-hero-world h2 { font-size: 32px; }
-  .home-page .home-hero-world p { margin: 8px 0 12px; font-size: var(--home-type-support); }
-  .home-hero-picks button { aspect-ratio: auto; block-size: 54px; }
-  .home-hero-picks span { font-size: var(--home-type-label); }
-}
-
-@media (max-width: 900px) {
-  .home-page .home-hero { padding-inline: 6vw; }
-}
-
-/* Upright phones: the subject on top, words below it, pictures that slide sideways. */
-@media (max-width: 720px) and (orientation: portrait) {
-  .home-page .home-hero {
-    gap: 22px;
-    min-block-size: min(100svh, 860px);
-    padding-block-end: 22px;
-  }
-
-  /* The tall posters keep their subject in the middle; lift it clear of the words. */
-  .home-hero-picture img { object-position: 50% 40%; transform: translateY(-9%); }
-
-  .home-hero-picture::after {
-    background: linear-gradient(rgb(2 4 10 / .4), transparent 20%, transparent 46%, rgb(2 4 10 / .86) 68%, #02040a 90%);
-  }
-
-  html[lang] .home-page .home-hero-copy h1 { margin-bottom: 12px; font-size: var(--home-type-support); }
-  .home-page .home-hero-world h2 { font-size: 38px; }
-  .home-page .home-hero-world p { margin: 10px 0 18px; font-size: var(--home-type-body); }
-
-  .home-hero-picks {
-    display: flex;
-    margin-inline: -6vw;
-    padding-inline: 6vw;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .home-hero-picks button { flex: 0 0 132px; aspect-ratio: 16 / 10; }
-  .home-hero-picks span { font-size: var(--home-type-label); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-page .home-hero .site-header,
-  .home-page .home-hero-copy h1,
-  .home-hero-world,
-  .home-page .home-hero-actions { animation: none; }
-  .home-hero-picture { transition: none; }
-}
-
-/* ------------------------------------------------------------------
  * Shelves: one big picture, four smaller ones; every other one mirrored
  * ---------------------------------------------------------------- */
 .home-landing > .home-section { padding-block: clamp(44px, 5vw, 76px) 0; }
@@ -436,6 +167,10 @@ html[lang] .home-page .home-hero-copy h1 {
 .home-landing > .home-films-section { padding-block-end: clamp(56px, 6vw, 96px); }
 
 .home-section-more { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; }
+
+.home-landing > .home-shelf {
+  scroll-margin-block-start: calc(40px + env(safe-area-inset-top, 0px));
+}
 
 .home-shelf-grid {
   display: grid;
@@ -455,7 +190,11 @@ html[lang] .home-page .home-hero-copy h1 {
 
 /* The words sit on the picture, so the pictures do the talking. */
 .home-shelf .work-card { position: relative; min-block-size: 0; }
-.home-shelf .work-card-media { flex: 1; min-block-size: 0; }
+.home-shelf .work-card-media {
+  flex: 1;
+  min-block-size: 0;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--world-accent) 20%, var(--home-stage)), var(--home-stage));
+}
 .home-shelf .work-card-media img { transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
 .home-shelf .work-card-viewed { inset: var(--space-3) var(--space-3) auto auto; }
 
@@ -690,6 +429,31 @@ html[lang] .home-page .home-hero-copy h1 {
     max-inline-size: 100%;
   }
 }
+
+/* One compact control replaces the category rail while the release is open. */
+.worlds-page .release-search {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.release-chooser, .release-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.release-chooser { justify-content: space-between; }
+.release-all {
+  min-block-size: 44px;
+  font: 500 var(--home-type-support)/1.3 var(--home-font-ui);
+  white-space: nowrap;
+  color: var(--home-muted);
+  text-decoration: none;
+}
+
+.release-all svg { inline-size: 16px; block-size: 16px; }
+.release-all:is(:hover, :focus-visible) { color: var(--home-gold); }
+.worlds-page .release-grid .work-card { opacity: 1; transform: none; transition-delay: 0s; }
 
 /* The category bar sticks under the viewport top while the grid scrolls. */
 .home-filter-bar {
@@ -1307,3 +1071,33 @@ html[lang] .home-page .home-hero-copy h1 {
 .search-more { margin-top: 48px; }
 .search-more > .section-title { margin: 0 0 20px; }
 .home-search-empty { padding: 32px 20px; border-radius: var(--radius-card); text-align: center; }
+
+.worlds-page .directory-release-log {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: 12px;
+  font: 500 var(--home-type-support)/1.4 var(--home-font-ui);
+  color: var(--home-gold);
+  text-decoration: none;
+}
+
+.directory-release-log time { color: var(--home-muted); font-variant-numeric: tabular-nums; }
+.directory-release-log:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+.worlds-page .work-card-media:not(:has(img)) { background: radial-gradient(at 25% 10%, var(--world-accent), var(--home-surface)); }
+
+@media (max-width: 540px) {
+  .worlds-page.home-page > .home-section .home-section-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .worlds-page .home-sort button { padding-inline: 9px; }
+  .release-all { font-size: var(--home-type-label); }
+  .worlds-page .release-search:has(.sr-only) { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 360px) {
+  .worlds-page .release-kinds button { padding-inline: 6px; }
+  .release-all { gap: 3px; }
+}

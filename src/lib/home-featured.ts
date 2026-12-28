@@ -39,3 +39,11 @@ export function selectHomeFeaturedIds({
   ].filter((id) => available.has(id))
   return rotate(ordered, page * HOME_FEATURED_COUNT).slice(0, HOME_FEATURED_COUNT)
 }
+
+/** The homepage draw combines the editor's picks and the current public release.
+ * The shared featured collection and its ranking stay unchanged.
+ */
+export function homeRandomIds(publicIds: readonly string[], releaseIds: readonly string[] = []) {
+  const available = new Set(publicIds)
+  return [...new Set([...releaseIds, ...recommendedWorldIds])].filter((id) => available.has(id))
+}

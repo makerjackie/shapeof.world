@@ -1,11 +1,12 @@
 /**
- * The shelves on the home page, in reading order. The first world of a shelf
- * gets the big picture, so put the best-looking one there. The complete list
- * lives at /worlds; `categoryId` is where "see all" lands.
+ * Editorial defaults and the number of places on each shelf. A pictured lead
+ * and its category stay available between releases. The compiler can bring
+ * new works into these places without changing the complete /worlds list.
  */
 export type HomeField = {
   id: string
   categoryId: string
+  alsoFrom?: readonly string[]
   title: { zh: string; en: string }
   worldIds: readonly string[]
 }
@@ -32,7 +33,7 @@ export const homeFields: readonly HomeField[] = [
     worldIds: ['llm-inside', 'neural-playground', 'cnn-vision'],
   },
   {
-    id: 'matter', categoryId: 'chem-materials', title: { zh: '机器与物质', en: 'Machines & matter' },
+    id: 'matter', categoryId: 'chem-materials', alsoFrom: ['computing-engineering'], title: { zh: '机器与物质', en: 'Machines & matter' },
     worldIds: ['watch-movement', 'euv-lithography', 'ev-battery', 'power-grid', 'phone-elements'],
   },
   {
