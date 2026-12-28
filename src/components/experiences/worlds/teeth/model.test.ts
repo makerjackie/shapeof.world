@@ -82,7 +82,7 @@ describe('a reversible visit', () => {
     const pitch = (amount: number) => aim(cavity, 0, true, amount).pitch
     expect(pitch(0.5)).toBeCloseTo((pitch(1) + pitch(0)) * 0.5)
     for (const shot of ['cap', 'filling', 'implant'] as const) {
-      expect(explain({ ...arrive(shot), value: 0.89 })).toBe(scenes[shot].body)
+      expect(explain({ ...arrive(shot), value: 0.58 })).toBe(scenes[shot].body)
       expect(explain({ ...arrive(shot), value: 1 })).not.toBe(scenes[shot].body)
     }
   })

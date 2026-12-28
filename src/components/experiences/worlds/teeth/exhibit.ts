@@ -17,12 +17,13 @@ import {
   ramp,
   sectionZ,
   toothState,
+  repairing,
   treatment,
   type Part,
   type Shot,
   type Visit,
 } from './model'
-import { assembly, cavity, filling, implantParts, restoration } from './restorations'
+import { assembly, cavity, curingLamp, filling, implantParts, restoration } from './restorations'
 import { support } from './support'
 import { cutGeometry, shellGeometry } from './surface'
 import { tissueMaterial, tissueUniforms } from './tissues'
@@ -112,13 +113,14 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
   const implant = implantParts(u)
   const hole = cavity(u),
     plug = filling(u),
-    access = filling(u, true)
+    access = filling(u, true),
+    lamp = curingLamp(u)
   const prosthesis = new T.Group()
   prosthesis.add(mount, implant.fixture, implant.abutment, implantCrown.crown)
   implantCrown.core.geometry.dispose()
   for (const child of implantCrown.core.children) if (child instanceof T.Mesh) child.geometry.dispose()
   implantCrown.core.material.dispose()
-  natural.add(skin, section, pulp, vessels, hole.wall, plug, access, ceramic.core, ceramic.crown, bone, dust.plumes)
+  natural.add(skin, section, pulp, vessels, hole.wall, plug, access, lamp, ceramic.core, ceramic.crown, bone, dust.plumes)
   scene.add(bg.sheet, natural, prosthesis, arch.group)
   const cast = new T.Raycaster()
   let active: Shot = 'whole',
@@ -210,6 +212,8 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
       case 'bone':
         return v3(5.61, -10.45, sectionZ(5.61, -10.45, 1))
       case 'resin':
+        if (active === 'filling' && plug.position.y < 0.01) return current.section ? atCut(-0.46, 3.92) : v3(-0.46, 5.39, 0.1)
+        if (active === 'endo' && current.section && !current.through && t > 0.995) return atCut(-0.46, 3.6)
         return v3(-0.46, active === 'endo' ? Math.min(3.78, u.uEdges.value.z - 0.25) : 4.14 + plug.position.y, 1.29)
       case 'seal': {
         const y = Math.min(-6.16, u.uEdges.value.y - 0.3)
@@ -309,8 +313,17 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
     }
     hole.update()
     if (v.through && ghost > 0.42) hole.wall.visible = false
+    const repair = repairing(active === 'filling' ? t : 0)
     plug.visible = active === 'filling'
-    plug.position.y = 4.53 * (1 - t)
+    plug.position.y = 4.53 * (1 - repair.placed)
+    plug.material.uniforms.clip.value = 1.9 * (1 - repair.trimmed)
+    // The access of a root canal is closed the same way, flush with the cut.
+    const closed = active === 'endo' ? (v.through ? 0 : ramp(0.94, 0.995, t)) : repair.trimmed
+    access.material.uniforms.clip.value = 1.9 * (1 - closed)
+    u.uFill.value = Number((active === 'filling' || active === 'endo') && closed > 0.999)
+    u.uCure.value = repair.light
+    lamp.visible = repair.lamp > 0.002
+    lamp.position.set(-0.46, 8.15 + 10.5 * (1 - repair.lamp), 0.1)
     access.visible = active === 'endo' && s.coreEdge > -0.09
     access.scale.y = clamp((s.coreEdge + 0.098) / 6.256, 0.001, 1)
     access.position.y = -0.098 * (1 - access.scale.y)
@@ -324,7 +337,7 @@ export function createExhibit(data: Uint8Array, prepared?: { exterior: Contour; 
     cast.setFromCamera(new T.Vector2(x, y), camera)
     const objects: T.Mesh[] = []
     scene.traverseVisible((o) => {
-      if (o instanceof T.Mesh && o !== bg.sheet) objects.push(o)
+      if (o instanceof T.Mesh && o !== bg.sheet && o.parent !== lamp) objects.push(o)
     })
     const cut = u.uCut.value
     for (const hit of cast.intersectObjects(objects, false)) {

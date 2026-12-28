@@ -263,6 +263,17 @@ export function compareWidth(guess: number | null) {
 export const CLEAN_END = 0.43,
   SEAL_END = 0.82
 export const SEATED = { filling: 0.95, cap: 0.965, implant: 0.96 } as const
+/** The paste goes in, the section trims it flush, then a blue lamp comes
+ * down, sets it and leaves. All four follow the same slider. */
+export const PLACED = 0.6
+export function repairing(t: number) {
+  return {
+    placed: ramp(0, PLACED, t),
+    trimmed: ramp(PLACED, 0.68, t),
+    lamp: ramp(0.64, 0.75, t) * (1 - ramp(0.93, 1, t)),
+    light: ramp(0.74, 0.78, t) * (1 - ramp(0.9, 0.94, t)),
+  }
+}
 export function treatment(t: number) {
   const clean = ramp(0, CLEAN_END, t)
   const seal = ramp(CLEAN_END, SEAL_END, t)

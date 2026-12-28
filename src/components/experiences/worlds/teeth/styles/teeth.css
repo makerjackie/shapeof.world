@@ -80,7 +80,7 @@
 .teeth-gauge span {
   position:absolute; top:50%; left:-1px; transform:translate(-50%,-50%) rotate(var(--level));
   background:#fbebcbf5; border:1px solid #80664480; padding:3px 6px; border-radius:5px;
-  font:600 clamp(11px,.93cqw,15px)/1.36 var(--wk-font); font-variant-numeric:tabular-nums; color:#34281e;
+  font:600 clamp(12px,.93cqw,15px)/1.36 var(--wk-font); font-variant-numeric:tabular-nums; color:#34281e;
   white-space:nowrap;
 }
 .teeth-anchor { --lead:clamp(44px,5.1cqw,98px); position:absolute; top:0; left:0; width:0; height:0; will-change:transform; }
@@ -107,7 +107,7 @@
 .wk:has(.teeth-canvas) .wk-card { box-sizing:border-box; left:var(--wk-edge); right:auto; top:calc(var(--wk-top) + 29px); width:min(29cqw,368px); transform:none; }
 .wk:has(.teeth-canvas) .wk-card-head span { color:var(--wk-accent); }
 .wk:has(.teeth-canvas) .wk-explain-card { overscroll-behavior:contain; }
-.wk:has(.teeth-canvas) .wk-transport > p { color:#edf5f5; text-shadow:0 1px 2px #010a10,0 0 8px #020d13,0 0 3px #030e15; }
+.wk:has(.teeth-canvas) .wk-transport > p { width:fit-content; margin-inline:auto; padding:2px 10px; border-radius:99px; background:#07151dbf; color:#edf5f5; }
 .teeth-citations { display:flex; flex-wrap:wrap; gap:9px 20px; }
 .teeth-citations a { color:#f6c581; text-underline-offset:4px; }
 .teeth-error { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; z-index:8; }

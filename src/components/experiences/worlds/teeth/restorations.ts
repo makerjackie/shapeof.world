@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { DX, NX, NY, X0, Y0, Z0, occlusal } from './anatomy'
 import { clamp, mix, pitCenter, pitRadius, ramp, square, type Part } from './model'
-import { studio, tissueMaterial, type TissueUniforms } from './tissues'
+import { cutLine, studio, tissueMaterial, type TissueUniforms } from './tissues'
 
 const TAU = Math.PI * 2
 
@@ -47,6 +47,8 @@ function alloy(u: TissueUniforms, pigment: string, gloss: number, highlightId: n
       tint: { value: new T.Color(pigment).convertLinearToSRGB() },
       spec: { value: gloss },
       id: { value: highlightId },
+      /** How far the piece still stands proud of the section. */
+      clip: { value: 9 },
     },
     defines: kind === 'metal' ? { METAL: 1 } : kind === 'resin' ? { RESIN: 1 } : kind === 'core' ? { CORE: 1 } : {},
     side: T.DoubleSide,
@@ -61,16 +63,24 @@ function alloy(u: TissueUniforms, pigment: string, gloss: number, highlightId: n
       }`,
     fragmentShader: `
       varying vec3 vN,vPos,vV;
-      uniform float spec,id,uHover;
+      uniform float spec,id,uHover,uCut,uCure,clip;
       uniform vec3 tint;
       uniform sampler2D grain;
       float sat(float x){return clamp(x,0.,1.);}
       ${studio}
+      ${cutLine}
       void main() {
         vec3 p=vPos,n=normalize(vN),v=normalize(vV);
+        #ifdef RESIN
+          if(p.z>cutAt(p.xy)+clip)discard;
+        #endif
         if(dot(n,v)<0.)n=-n;
         vec3 micro=speckle(p,.39);
         vec3 base=tint+.021*micro.r+.022*speckle(p,.018).y;
+        #ifdef RESIN
+          // Built up like the tooth around it: a dense body under a clearer top.
+          base*=mix(vec3(.985,.93,.83),vec3(1.,1.,.985),smoothstep(3.9,5.,p.y));
+        #endif
         vec3 color=lightbox(normalize(n+micro*.018),v,base,spec,1.);
         #ifdef METAL
           vec3 r=reflect(-v,n);
@@ -86,7 +96,11 @@ function alloy(u: TissueUniforms, pigment: string, gloss: number, highlightId: n
           color*=.67+.33*smoothstep(.24,1.16,p.y);
         #endif
         #ifdef RESIN
-          color+=vec3(.024,.082,.12);
+          float grazing=1.-sat(dot(n,v));
+          // The paste scatters light, so its shaded side stays ivory, never steel grey.
+          color=mix(color,base*(.80+.20*smoothstep(-.4,.9,n.y+.5*n.z)),.62);
+          color+=vec3(.05,.045,.034)*grazing*grazing;
+          color=curing(color,p,uCure);
         #endif
         gl_FragColor=vec4(highlight(color,id),1.);
       }`,
@@ -134,21 +148,21 @@ export function cavity(u: TissueUniforms) {
   return { wall, update }
 }
 
-/** The upper surface is sampled from the original furrow. A contrasting
- * tint lets a visitor identify the filling in the seated position. */
+/** The upper surface is sampled from the original furrow. Tooth-coloured,
+ * so the seated filling is told apart by its seam and its label. */
 export function filling(u: TissueUniforms, endo = false) {
   const depth = endo ? 5.48 : 2.9
   const g = rings(80, 41, (a, j) => {
     const side = j < 24,
       d = side ? depth * (1 - square(j / 24)) : 0
-    const r = pitRadius(a, d, depth, endo ? 2 : 1, 0, 0) * (side ? 1 : Math.max(0.0001, (41 - j) / 17))
+    const r = pitRadius(a, d, depth, endo ? 2 : 1, 0, 0) * (side ? 1 : Math.max(0.0001, (41 - j) / 17)) + (j <= 24 ? 0.035 * ramp(0.5, 0, d) : 0)
     const x = -0.46 + (Math.sin(a) * r) / 0.9,
       z = 0.1 + (Math.cos(a) * r) / 1.11
     const surface = occlusal(x, z).height
     const y = side ? 5.38 - d + ramp(1.18, 0, d) * (surface - 5.38) : surface
     return [x, y + 0.017, z]
   })
-  return tag(g, alloy(u, endo ? '#b8cdca' : '#9ac8cb', 0.79, 9, 'resin'), 'resin')
+  return tag(g, alloy(u, '#f0e6d2', 0.72, 9, 'resin'), 'resin')
 }
 
 /** Match the ledge to the real, slightly asymmetric section of the neck. */
@@ -327,4 +341,56 @@ export function assembly(t: number) {
     cap: 11.7 * (1 - ramp(0.48, 1, t)),
     spin: clamp(t / 0.4) * TAU,
   }
+}
+
+/** The tip of a curing lamp: a glass guide in a dark sleeve. It comes down
+ * over the crown only while the filling is being set. */
+export function curingLamp(u: TissueUniforms) {
+  const lamp = new T.Group()
+  const path = new T.CatmullRomCurve3([
+    new T.Vector3(0, 0, 0),
+    new T.Vector3(0, 2.4, 0),
+    new T.Vector3(0.5, 5.2, -0.7),
+    new T.Vector3(2.4, 8.6, -2.9),
+    new T.Vector3(5.6, 11.4, -6.4),
+  ])
+  const material = new T.ShaderMaterial({
+    uniforms: { uCure: u.uCure, grain: u.grain, uHover: u.uHover },
+    vertexShader: `
+      varying vec3 vN,vV; varying vec2 vUv;
+      void main(){
+        vUv=uv; vN=mat3(modelMatrix)*normal;
+        vec4 world=modelMatrix*vec4(position,1.);
+        vV=cameraPosition-world.xyz;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader: `
+      varying vec3 vN,vV; varying vec2 vUv;
+      uniform float uCure,uHover;
+      uniform sampler2D grain;
+      float sat(float x){return clamp(x,0.,1.);}
+      ${studio}
+      void main(){
+        vec3 n=normalize(vN),v=normalize(vV);
+        if(dot(n,v)<0.)n=-n;
+        float glass=1.-smoothstep(.155,.165,vUv.x);
+        vec3 color=lightbox(n,v,mix(vec3(.055,.062,.068),vec3(.20,.27,.31),glass),.94,1.);
+        float f=1.-sat(dot(n,v));
+        color+=uCure*glass*(vec3(.10,.36,.92)*(1.-3.4*vUv.x)+vec3(.35,.46,.4)*f*f);
+        gl_FragColor=vec4(color,1.);
+      }`,
+  })
+  const sleeve = new T.Mesh(new T.TubeGeometry(path, 60, 2.35, 40), material)
+  const face = new T.Mesh(
+    new T.CircleGeometry(2.35, 48).rotateX(Math.PI / 2),
+    new T.ShaderMaterial({
+      uniforms: { uCure: u.uCure },
+      side: T.DoubleSide,
+      vertexShader: 'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 q;uniform float uCure;
+        void main(){float r=dot(q,q);gl_FragColor=vec4(mix(vec3(.13,.17,.19),mix(vec3(.86,.97,1.),vec3(.16,.5,1.),smoothstep(.1,1.,r)),uCure),1.);}`,
+    }),
+  )
+  lamp.add(sleeve, face)
+  return lamp
 }

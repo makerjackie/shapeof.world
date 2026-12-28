@@ -17,6 +17,8 @@ export function tissueUniforms(data: Uint8Array) {
     uDamage: { value: 0 },
     uLesion: { value: new T.Vector4() },
     uAccess: { value: 0 },
+    uFill: { value: 0 },
+    uCure: { value: 0 },
     uCore: { value: 0 },
     uEdges: { value: new T.Vector3(2.83, -14.2, FLOOR) },
     uTrim: { value: 0 },
@@ -27,11 +29,21 @@ export function tissueUniforms(data: Uint8Array) {
 }
 export type TissueUniforms = ReturnType<typeof tissueUniforms>
 
+/** The slightly curved section. Restorations that are cut with the tooth share it. */
+export const cutLine = `
+  float cutAt(vec2 p) {
+    float m = sat((-p.y - .9) / 13.1);
+    float d = sat((-p.y - .9) / 12.14);
+    float plane = mix(1.30 - 1.02*m + .08*sin(m * 5.), -.16 + .21*d, smoothstep(-2.16,.58,p.x));
+    return (1. - uCut)*5.65 + mix(plane, .02, smoothstep(-1.4, 3.7, p.y));
+  }
+`
+
 const common = `
   uniform float uCut, uGhost, uPhase, uDamage, uAccess, uTrim, uHover, uBone, uBite;
   uniform vec4 uLesion;
   uniform vec3 uEdges;
-  uniform float uCore, uPath, uElapsed;
+  uniform float uCore, uPath, uElapsed, uFill, uCure;
   const float chamberFloor = ${FLOOR.toFixed(3)};
   uniform highp sampler3D volume;
   uniform sampler2D grain;
@@ -40,12 +52,7 @@ const common = `
   float sat(float v) {return clamp(v, 0., 1.);}
   float sq(float x) {return x*x;}
   float bell(float x) {return exp(-x*x);}
-  float cutAt(vec2 p) {
-    float m = sat((-p.y - .9) / 13.1);
-    float d = sat((-p.y - .9) / 12.14);
-    float plane = mix(1.30 - 1.02*m + .08*sin(m * 5.), -.16 + .21*d, smoothstep(-2.16,.58,p.x));
-    return (1. - uCut)*5.65 + mix(plane, .02, smoothstep(-1.4, 3.7, p.y));
-  }
+  ${cutLine}
   vec4 tissue(vec3 p) {
     vec4 c = texture(volume, (p-origin)/span);
     return vec4((c.rgb*255. - 128.)/56., c.a);
@@ -98,6 +105,12 @@ export const studio = `
     vec3 over=max(vec3(0.),color-.828);
     return min(color,vec3(.828)) + .172*(1.-exp(-over*5.81));
   }
+  // Light for setting the filling enters from above and spreads through the crown.
+  vec3 curing(vec3 color, vec3 p, float amount) {
+    vec3 q=(p-vec3(-.46,6.3,.1))*vec3(.86,1.,.86);
+    float reach=amount*exp(-.082*dot(q,q));
+    return mix(color, color*vec3(.22,.52,1.02)+vec3(.02,.17,.46)*reach, min(1.,1.25*reach));
+  }
   vec3 highlight(vec3 color, float id) {
     return mix(color,vec3(1.,.81,.46),.20*(1.-step(.3,abs(uHover-id))));
   }
@@ -114,7 +127,7 @@ export const studio = `
 // The advancing front (stain) and the missing surface (hole) are distinct.
 const lesion = `
   // Mirrors pitCenter and pitRadius in model.ts. Only pathological cavities
-  // have variable walls. The blue restorations use the prepared profile.
+  // have variable walls. The restorations use the prepared profile.
   vec2 pitCoords(vec3 p) {
     float d=5.38-p.y;
     float t=uAccess<.5?smoothstep(-.3,2.9,d):0.;
@@ -137,6 +150,11 @@ const lesion = `
     if(d>=depth)return false;
     vec2 uv=pitCoords(p);
     return length(uv)<radiusAt(atan(uv.x,uv.y+.000001),d,depth);
+  }
+  float pitEdge(vec3 p) {
+    float d = 5.38-p.y, depth=depthLimit();
+    vec2 uv=pitCoords(p);
+    return min(radiusAt(atan(uv.x,uv.y+.000001),d,depth)-length(uv), .7*(depth-d));
   }
   vec3 damage(vec3 p, vec3 color, vec3 grains) {
     if(uDamage<.02 || uAccess>.5 || p.y<.16) return color;
@@ -227,6 +245,7 @@ const skin = `
         color=mix(color,vec3(1.,.73,.28),a)+vec3(.19,.143,.049)*a;
       }
       color = highlight(color,enamel>.5?1.:5.);
+      color = curing(color,p,uCure);
       color += uBite*vec3(.041,.067,.067)*smoothstep(1.6,6.8,p.y);
     #else
       color = highlight(color,12.);
@@ -246,7 +265,8 @@ const crossSection = `
     vec4 value=tissue(p);
     // A fraction of a voxel overlaps the smoothed shell at grazing angles.
     float overlap = ${SECTION_FIT.rim} + ${SECTION_FIT.groove} * smoothstep(${SECTION_FIT.start},${SECTION_FIT.end},value.a);
-    if (value.r>overlap || inPit(p)) discard;
+    bool filled=inPit(p);
+    if (value.r>overlap || (filled && uFill<.5)) discard;
     vec3 v=normalize(vView);
     vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
     vec3 fine=speckle(p,.21), coarse=speckle(p,.034), dots=speckle(p,.86);
@@ -261,14 +281,16 @@ const crossSection = `
     float angle=atan(p.x,p.y+2.76);
     float grain0 = (fine.x*.041+coarse.y*.065+dots.z*.031);
     float key = sat(normal.z*.7+normal.y*.52-normal.x*.55);
-    vec3 ivory=mix(vec3(.765,.621,.441),vec3(.944,.817,.586),.43+.57*key);
+    vec3 ivory=mix(vec3(.742,.632,.482),vec3(.927,.842,.672),.43+.57*key);
     float waves=fineLines(14.1*value.g+.85*coarse.x+3.*p.x+.5*sin(p.y*5.2));
     float tubules = fineLines(407.*angle+2.5*sin(p.y*1.69)+1.08*sin(p.x*5.)+3.*coarse.x);
     float lateral = fineLines(68.*p.y + 3.8*p.x + sin(1.24*p.x)*2.7 + coarse.z*2.);
     float striae = mix(lateral,tubules,s);
     float nearPulp = bell((value.b-.017)*1.45);
     ivory += grain0+.008*waves+.017*striae;
-    ivory *= vec3(1.,.975,.938)-vec3(.173,.222,.181)*nearPulp;
+    ivory *= vec3(1.,.981,.952)-vec3(.112,.206,.196)*nearPulp;
+    // Denser towards the crown, a little darker and warmer down the root.
+    ivory *= mix(vec3(.80,.755,.70),vec3(1.),smoothstep(-13.6,1.6,p.y));
     ivory += .054*bell((value.g+.17)*6.);
     // The enamel rods fan out towards the curved free edge.
     float rod=fineLines((p.x*outDir.y-p.y*outDir.x)*18.+4.*coarse.y);
@@ -287,21 +309,46 @@ const crossSection = `
     color+=.05*sat(normal.y+.25)*bell(thickness*6.);
     color*=.89+.114*key;
     color=damage(p,color,fine);
+    if(filled) {
+      // Tooth-coloured composite in layers: a denser body, a clearer top.
+      float skin0=smoothstep(4.05,4.62,p.y+.13*sin(p.x*3.1)+.06*coarse.x);
+      vec3 paste=mix(vec3(.885,.79,.632),vec3(.918,.892,.822),skin0)+.5*grain0;
+      paste*=1.-.045*bell((p.y-3.38+.16*p.x)*22.)-.04*bell((p.y-4.3-.12*p.x)*22.);
+      float seam=1.-smoothstep(.014,.062,pitEdge(p));
+      color=mix(paste,vec3(.60,.56,.50),.6*seam)*(.9+.11*key);
+    }
+    // A polished cut under one broad lamp, so the face is not a flat print.
+    vec3 polished=normalize(normal+.05*fine+.05*coarse+vec3(.0,.012*striae,.0));
+    vec3 mirror=reflect(-v,polished);
+    float lamp=pow(sat(dot(mirror,normalize(vec3(-.34,.66,.67)))),7.);
+    color+=lamp*mix(vec3(.102,.094,.078),vec3(.132,.141,.147),enamel);
+    color*=1.-.17*sat(dot(p.xy-vec2(-1.,2.4),vec2(.62,-.5))*.075);
     float wall=smoothstep(-.073,-.003,value.b);
     if(wall<1.) {
       float halo=smoothstep(-.56,.0,value.b);
-      vec3 bed=mix(vec3(.86,.302,.24),vec3(.51,.092,.095),.27+coarse.r*.18+.47*halo);
-      bed+=grain0;
+      // Soft tissue sits lower than the cut dentin: it takes a shadow under the
+      // lit rim, a wet glint at the far side and a loose, uneven colour inside.
+      vec4 e=tissue(p+vec3(.09,0.,0.))-tissue(p-vec3(.09,0.,0.));
+      vec4 g=tissue(p+vec3(0.,.09,0.))-tissue(p-vec3(0.,.09,0.));
+      vec2 lip=normalize(vec2(e.b,g.b)+.0001);
+      float shade=dot(lip,normalize(vec2(-.55,.83)));
+      float mottle=.5+.5*sin(3.1*p.x+2.3*sin(1.7*p.y+4.*coarse.y)+6.*coarse.z);
+      vec3 bed=mix(vec3(.80,.262,.228),vec3(.46,.066,.082),.24+.26*mottle+coarse.r*.3+.34*halo);
+      bed+=1.25*grain0+.05*dots.y;
+      bed*=1.-.46*smoothstep(-.42,-.02,value.b)*sat(.35+shade);
+      bed+=vec3(.30,.15,.13)*bell((value.b+.10)*13.)*sat(-shade-.1);
+      bed+=vec3(.16,.085,.075)*pow(sat(dot(mirror,normalize(vec3(-.3,.6,.72)))),24.)*(.6+2.*fine.y);
       float clean = smoothstep(uEdges.x-.054,uEdges.x+.054,p.y);
       float seal = 1.-smoothstep(uEdges.y-.042,uEdges.y+.042,p.y);
       float core = smoothstep(chamberFloor-.04,chamberFloor+.04,p.y)*(1.-smoothstep(uEdges.z-.03,uEdges.z+.03,p.y))*step(.001,uCore);
       bed=mix(bed,vec3(.32,.18,.113)*(1.-.47*halo)+grain0,clean);
       bed=mix(bed,vec3(.981,.584,.243)*(1.-.29*halo)+grain0,seal);
-      bed=mix(bed,vec3(.494,.829,.891)*(1.-.27*halo)+grain0,core);
+      bed=mix(bed,vec3(.905,.893,.842)*(1.-.2*halo)+.6*grain0,core);
       bed=highlight(bed,core>.5?9.:seal>.5?10.:3.);
       color=mix(bed,color,wall);
     }
-    if(wall>.5)color=highlight(color,enamel>.5 ? (neck>.5?1.:5.) : 2.);
+    if(wall>.5)color=highlight(color,filled?9.:enamel>.5 ? (neck>.5?1.:5.) : 2.);
+    color=curing(color,p,uCure);
     gl_FragColor=vec4(color,1.-uGhost);
   }
 `
@@ -318,7 +365,7 @@ const pulp = `
     float pulse=.5+.5*sin(uPhase*3.7-.67*p.y);
     vec3 color = mix(vec3(.628,.116,.115),vec3(.942,.359,.277),.61+.19*pulse+grain0.z*.31);
     if(filled) color=vec3(.997,.566,.209)+grain0.x*.053;
-    if(core) color=vec3(.494,.829,.891)+grain0.x*.05;
+    if(core) color=vec3(.905,.893,.842)+grain0.x*.05;
 
     color = lightbox(n,v,color,filled?.51:.81, .93);
     // The same anatomical division is used for ray picking in channelAt().

@@ -35,13 +35,13 @@ export const scenes: Record<Shot, { chapter: Chapter; title: string; body: strin
   predict: {
     chapter: 'decay',
     title: '小洞里面有多宽？',
-    body: '横拖牙面，用虚线估计下方 1.5 mm 处的洞宽。',
+    body: '白斑再坏下去，会破成洞。这个洞口约 {w}。横拖牙面，猜猜往下 1.5 mm 处有多宽。',
   },
-  cavity: { chapter: 'decay', title: '小洞下面有多深？', body: '拖动进程，看看同一条沟下面发生了什么。' },
+  cavity: { chapter: 'decay', title: '它是怎么一步步变大的？', body: '拖动进程，看看同一条沟下面发生了什么。' },
   filling: {
     chapter: 'repair',
     title: '补牙，补在哪里？',
-    body: '牙医处理局部龋坏后，用材料补回缺损。向下拖蓝色填料，看看它能填到哪一层。',
+    body: '牙医处理局部龋坏后，用接近牙色的材料补回缺损。向下拖这块填料，看看它能填到哪一层。',
   },
   endo: {
     chapter: 'repair',
@@ -95,8 +95,8 @@ export const anatomy: Record<Part, { name: string; text: string }> = {
     name: '窝沟龋',
     text: '龋坏可以在釉质下面向两侧扩展。这里用褐色标记病变范围，一旦成洞，缺掉的外形不能靠再矿化长回来。',
   },
-  resin: { name: '充填材料', text: '蓝色是为了看清边界。实际材料可以接近牙色。这里把填料整体移开，展示它占据的空间。' },
-  seal: { name: '根管充填', text: '清洁、消毒后，牙医用材料充填并封闭根管，再修复牙冠部分。橙色和蓝色区分两处材料。' },
+  resin: { name: '充填材料', text: '树脂材料可以调到接近牙色，分层填进去，再用蓝光照硬。这里先把它整块移开，好看清它占多大地方。' },
+  seal: { name: '根管充填', text: '清洁、消毒后，牙医用材料充填并封闭根管，再修复牙冠部分。橙色和乳白色区分两处材料。' },
   stump: { name: '保留的牙体', text: '修复冠下面，天然牙根还在。修整后的牙体为冠留出空间，也给它提供支撑。' },
   porcelain: {
     name: '人工牙冠',
