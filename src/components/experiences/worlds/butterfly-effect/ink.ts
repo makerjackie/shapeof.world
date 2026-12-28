@@ -7,7 +7,7 @@ import {
 import { Fine } from '~/lib/fine-screen'
 import { STEP, type Run } from './lorenz'
 import { DROP_FRAGMENT, DROP_VERTEX, HOLES_FRAGMENT, HOLES_VERTEX, LINE_FRAGMENT, LINE_VERTEX, PLATE_FRAGMENT, PLATE_VERTEX, SHEET_FRAGMENT, SHEET_VERTEX } from './shaders'
-import { between, deskPose, HALF, HEAD, lift, paperLength, PITCH, PLATES, project, REACH, RISE, TOP, WINGS, wingsPose, YAW, type Kind, type Page, type Pose } from './view'
+import { between, deskPose, HALF, HEAD, lift, paperLength, PITCH, PLATES, project, REACH, RISE, ROLL, TOP, WINGS, wingsPose, YAW, type Kind, type Page, type Pose } from './view'
 
 const BLACK = new Vector3(.085, .075, .085), RED = new Vector3(.70, .10, .065)
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -105,6 +105,8 @@ export type InkOptions = {
 const IDLE = .82, DRAWING = 2.6
 /** The butterfly keeps this much of each line. */
 const KEEP = 78
+/** Where the ink goes under the roll. */
+const UNDER = .28 - ROLL
 /** A little blank paper after the last day of the forecasts, so that they end in view. */
 const SPARE = 1.05
 
@@ -241,7 +243,7 @@ export class Ink {
   spot(day: number, cross: number, dayLength = this.options.dayLength): { x: number; y: number; on: boolean } {
     const a = HEAD - (this.right - day / dayLength) * this.long / this.span
     const [x, y] = project(this.desk, a, cross * 1.45, lift(a))
-    return { x, y, on: a <= HEAD + .02 && a >= (this.desk.kind === 'tall' ? -4.04 : -13) }
+    return { x, y, on: a <= HEAD + .02 && a >= (this.desk.kind === 'tall' ? .31 - ROLL : -13) }
   }
   get kind() { return this.desk.kind }
   /** The day at the typewriter, and how many days lie on the paper. */
@@ -340,7 +342,7 @@ export class Ink {
     const w = plate.across * desk.scale / width, h = plate.high * desk.scale / height
     ;(this.plateUniforms.uBox.value as Vector4).set(desk.cx / width - w / 2, 1 - desk.cy / height - h / 2, 1 / w, 1 / h)
     this.plate.visible = this.holes.visible = k < .4; this.sheet.visible = k > 0
-    this.holes.material.uniforms.uShow.value = this.plateUniforms.uReady.value; (this.holes.material.uniforms.uClip.value as Vector2).x = kind === 'tall' ? -4.07 : -1e3
+    this.holes.material.uniforms.uShow.value = this.plateUniforms.uReady.value; (this.holes.material.uniforms.uClip.value as Vector2).x = kind === 'tall' ? UNDER : -1e3
     this.sheet.material.uniforms.uShow.value = ease(clamp(k / .34))
 
     ;(shared.uCentre.value as Vector3).copy(WINGS[kind])
@@ -355,7 +357,7 @@ export class Ink {
     for (const [i, line] of [this.black, this.red].entries()) {
       const u = line.uniforms, red = i === 1, seen = red ? this.show.red : this.show.black
       u.uWidth.value = wide * (red ? 1 + .42 * (1 - k) : 1); u.uAlpha.value = seen * (red ? .94 : 1)
-      ;(u.uTime.value as Vector2).set(from, red ? Math.min(to, this.reveal.red) : to); (u.uClip.value as Vector2).x = kind === 'tall' ? -4.07 : -1e3
+      ;(u.uTime.value as Vector2).set(from, red ? Math.min(to, this.reveal.red) : to); (u.uClip.value as Vector2).x = kind === 'tall' ? UNDER : -1e3
       line.mesh.visible = seen > .005; line.between(strip, to, STEP)
       const shadow = this.shadows[i]
       shadow.visible = k > .1 && seen > .005
@@ -363,7 +365,7 @@ export class Ink {
     }
     if (this.many) {
       const u = this.many.uniforms
-      u.uWidth.value = 1.55 * pen; u.uAlpha.value = .5 * this.show.many; (u.uTime.value as Vector2).set(-1, this.reveal.many); (u.uClip.value as Vector2).x = kind === 'tall' ? -4.07 : -1e3
+      u.uWidth.value = 1.55 * pen; u.uAlpha.value = .5 * this.show.many; (u.uTime.value as Vector2).set(-1, this.reveal.many); (u.uClip.value as Vector2).x = kind === 'tall' ? UNDER : -1e3
       this.many.mesh.visible = this.show.many > .005 && k < .3
     }
     this.drops.visible = k > .6 && !!this.runs

@@ -144,12 +144,13 @@ def lathe(profile, mat, at=(0, 0, 0), sides=96, tilt=None):
 bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0)); put(bpy.context.object, WOOD)
 
 HALF, RISE, TOP = 1.45, 2.6, 1.17   # half the width of the paper; where it starts to climb; the top of the platen
+ROLL = 3.55                         # on a phone the finished part winds up this far from the platen
 def lift(x):
     """Height of the paper above the desk. `view.ts` has the same line."""
     s = min(1, max(0, (x + RISE) / RISE)); return .02 + (TOP - .02) * s * s * (3 - 2 * s)
 def sheet():
     verts, faces = [], []
-    start = -16. if WIDE else -4.35
+    start = -16. if WIDE else -ROLL
     nx, ny = 420, 24
     for i in range(nx + 1):
         x = start + (0 - start) * i / nx

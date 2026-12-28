@@ -146,8 +146,8 @@ export function shapeIn(search: URLSearchParams): Shape | null {
 }
 
 /** Two runs of a shape from starts a hair apart, placed and sized like the butterfly so that the same pen can draw them. */
-export function drawn(shape: Shape, units = 150): [Run, Run] {
-  const { slope, seed, pace } = shape, stride = STEP * pace / 3, parts = Math.max(1, Math.ceil(stride / shape.dt)), dt = stride / parts
+export function drawn(shape: Shape, units = 150, slower = 1): [Run, Run] {
+  const { slope, seed, pace } = shape, stride = STEP * pace / 3 / slower, parts = Math.max(1, Math.ceil(stride / shape.dt)), dt = stride / parts
   const p = { ...seed }
   for (let i = 0; i < 8 / STEP * parts; i += 1) step(slope, p, dt)
   if (!inside(p)) Object.assign(p, seed)
@@ -166,6 +166,11 @@ export function drawn(shape: Shape, units = 150): [Run, Run] {
   for (let i = 0; i < runs[0].length; i += 1) { const k = i % 3, v = runs[0][i]; if (v < low[k]) low[k] = v; if (v > high[k]) high[k] = v }
   const usual = shape.scale / .15, fit = Math.min(...[38, 48, 40].map((room, k) => room / Math.max(high[k] - low[k], 1e-6)))
   const size = Math.min(usual * 3, fit), middle = [0, 0, 25]
+  // A shape that runs too fast would be drawn in straight pieces: draw less of it, with more points to a turn.
+  let way = 0
+  for (let i = 3; i < runs[0].length; i += 3) way += Math.hypot(runs[0][i] - runs[0][i - 3], runs[0][i + 1] - runs[0][i - 2], runs[0][i + 2] - runs[0][i - 1])
+  const piece = way * size / (runs[0].length / 3)
+  if (slower === 1 && piece > .6) return drawn(shape, units, piece / .45)
   for (const out of runs) for (let i = 0; i < out.length; i += 1) { const k = i % 3; out[i] = (out[i] - (low[k] + high[k]) / 2) * size + middle[k] }
   return runs
 }

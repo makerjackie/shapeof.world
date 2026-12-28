@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { decimal, solve, STEP, type Run } from './lorenz'
 import { drawn, shapeIn, step, thrown, oldShape } from './old-links'
 import { strike } from './sound'
-import { deskPose, HALF, HEAD, kindOf, lift, paperLength, PITCH, PLATES, project, REACH, RISE, TOP, WINGS, wingsPose, YAW } from './view'
+import { deskPose, HALF, HEAD, kindOf, lift, paperLength, PITCH, PLATES, project, REACH, RISE, ROLL, TOP, WINGS, wingsPose, YAW } from './view'
 import { AHEAD, copied, DAYS, FEWEST, forecast, goOn, KNOWN, LONG, MEMBERS, MORNINGS, MOST, NEAR, partsOn, START } from './weather'
 
 const gap = (a: Run, b: Run, from: number, to: number) => {
@@ -76,6 +76,7 @@ describe('ink on the picture of the desk', () => {
   it('uses the numbers the picture was rendered with', () => {
     const script = readFileSync(resolve(import.meta.dirname, 'plate/desk.py'), 'utf8')
     expect(script).toContain(`HALF, RISE, TOP = ${HALF}, ${RISE}, ${TOP}`)
+    expect(script).toContain(`ROLL = ${ROLL} `)
     for (const { target, across, high } of Object.values(PLATES)) {
       expect(script).toContain(`Vector((${target.x}, ${String(target.y).replace(/^0\./, '.')}, ${target.z}))`)
       expect(script).toContain(`${across}, ${high},`)
@@ -91,7 +92,7 @@ describe('ink on the picture of the desk', () => {
         const [x, y] = project(pose, HEAD, side * HALF, lift(HEAD))
         expect(x, name).toBeGreaterThan(0); expect(x, name).toBeLessThan(width); expect(y, name).toBeGreaterThan(0); expect(y, name).toBeLessThan(height)
       }
-      expect(paperLength({ width, height }, pose), name).toBeGreaterThan(3.6)
+      expect(paperLength({ width, height }, pose), name).toBeGreaterThan(2.9)
     }
   })
 })
@@ -114,7 +115,7 @@ describe('the butterfly', () => {
         expect(Math.min(a.wide, b.wide), name).toBeGreaterThan(Math.max(a.wide, b.wide) * .7)
         expect(Math.min(a.left, b.left), name).toBeGreaterThan(0); expect(Math.max(a.right, b.right), name).toBeLessThan(width)
         expect(Math.min(a.top, b.top), name).toBeGreaterThan(0); expect(Math.max(a.bottom, b.bottom), name).toBeLessThan(height - 60)
-        expect(Math.max(a.right, b.right) - Math.min(a.left, b.left), name).toBeGreaterThan(width * (kind === 'tall' ? .7 : .35))
+        expect(Math.max(a.right, b.right) - Math.min(a.left, b.left), name).toBeGreaterThan(width * (kind === 'tall' ? .7 : .3))
       }
     }
   })
@@ -142,9 +143,11 @@ describe('links from before', () => {
   })
 
   it('draws every old shape about as large as the butterfly, and two starts of it still part', { timeout: 60_000 }, () => {
-    for (const query of ['attractor=lorenz', 'attractor=rossler', 'attractor=aizawa', 'attractor=thomas', 'attractor=lorenz&p=rho:99', 'seed=42', 'seed=7']) {
+    for (const query of ['attractor=lorenz', 'attractor=rossler', 'attractor=aizawa', 'attractor=thomas', 'attractor=lorenz&p=rho:99', 'seed=42', 'seed=7', 'seed=305']) {
       const [a, b] = drawn(shapeIn(new URLSearchParams(query))!), size = [0, 1, 2].map(k => { let low = Infinity, high = -Infinity; for (let i = k; i < a.length; i += 3) { low = Math.min(low, a[i]); high = Math.max(high, a[i]) } return high - low })
       expect(a.every(Number.isFinite), query).toBe(true); expect(Math.max(...size), query).toBeGreaterThan(20); expect(Math.max(...size), query).toBeLessThan(50)
+      let way = 0; for (let i = 3; i < a.length; i += 3) way += Math.hypot(a[i] - a[i - 3], a[i + 1] - a[i - 2], a[i + 2] - a[i - 1])
+      expect(way / (a.length / 3), query).toBeLessThan(.7)
       if (query !== 'seed=7') expect(gap(a, b, 0, 150), query).toBeGreaterThan(4)
     }
   })

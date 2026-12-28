@@ -82,7 +82,7 @@ in vec4 prev, cur, next;
 uniform mat4 uCamera; uniform vec3 uCentre; uniform vec2 uSize;
 uniform float uRight, uPer, uHead, uScale, uFold, uRise, uWidth, uShadow, uCross;
 uniform vec2 uLift, uLamp;
-out float vTime, vAlong, vSide, vHalf, vSpeed, vDepth;
+out float vTime, vAlong, vSide, vHalf, vSpeed, vDepth, vSoft;
 float lift(float x) { float s = clamp((x + uLift.x) / uLift.x, 0., 1.); return .02 + (uLift.y - .02) * s * s * (3. - 2. * s); }
 vec3 place(vec4 p) {
   float a = uHead - (uRight - p.w) * uPer;
@@ -97,6 +97,10 @@ void main() {
   vec2 way = (c.xy / c.w - a.xy / a.w) * uSize; float far = length(way);
   way = far > 1e-5 ? way / far : vec2(1, 0);
   float side = float(gl_VertexID & 1) * 2. - 1.;
+  // A wide soft shadow would pile up on itself where the line turns on the spot, so it gives way there.
+  vec2 in2 = (b.xy / b.w - a.xy / a.w) * uSize, out2 = (c.xy / c.w - b.xy / b.w) * uSize;
+  float turned = length(normalize(out2 + 1e-5) - normalize(in2 + 1e-5)) / max(far * .25, 1e-3) * uWidth * .5;
+  vSoft = 1. / (1. + 2.2 * turned * turned);
   vSpeed = length(next.xyz - prev.xyz);
   // A pen that moves fast leaves less ink.
   float width = uWidth * mix(1.26, .8, smoothstep(.25, 2.1, vSpeed));
@@ -108,13 +112,13 @@ void main() {
 export const LINE_FRAGMENT = /* glsl */ `
 precision highp float;
 uniform vec3 uInk; uniform float uAlpha, uShadow, uFold, uHead, uAge; uniform vec2 uTime, uClip;
-in float vTime, vAlong, vSide, vHalf, vSpeed, vDepth; out vec4 colour;
+in float vTime, vAlong, vSide, vHalf, vSpeed, vDepth, vSoft; out vec4 colour;
 ${NOISE}
 void main() {
   if (vTime < uTime.x || vTime > uTime.y) discard;
   if (uFold < .02 && (vAlong > uHead || vAlong < uClip.x)) discard;
   float a;
-  if (uShadow > 0.) a = exp(-vSide * vSide / (vHalf * vHalf) * .8);
+  if (uShadow > 0.) a = exp(-vSide * vSide / (vHalf * vHalf) * .8) * vSoft;
   else {
     // The edge of the line is a little uneven, and a dry stroke skips on the tooth of the paper.
     float grain = noise(vec2(vTime * 210., vSide * .9 + 40.)), wobble = (noise(vec2(vTime * 90., sign(vSide) * 9.)) - .5) * .5;

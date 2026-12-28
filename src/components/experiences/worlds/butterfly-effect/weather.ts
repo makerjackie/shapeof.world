@@ -17,7 +17,7 @@ export const FORECAST_DAYS = 3 / doubling
 
 export const FEWEST = 3, MOST = 12
 /** Days in view: when three places are copied, and when many are. */
-export const NEAR = 75, LONG = 176
+export const NEAR = 75, LONG = 186
 const UNITS = 36
 /** The two lines count as parted when they are this far from each other, on a scale where the weather swings by forty. */
 const APART = 2

@@ -23,6 +23,8 @@ type Chapter = 'again' | 'digits' | 'wings' | 'cast'
 /** How far the lines go on for the butterfly, in units of model time. */
 const TAIL = 190
 
+const METAPHOR = '“巴西的蝴蝶扇扇翅膀，得克萨斯就起龙卷风”是个比喻，来自他 1972 年的演讲题目。他说自己也答不上来：小扰动顶多改变先后，不会让龙卷风变多。'
+
 const tails = new WeakMap<Run, Run>()
 /** A run with a long tail, for drawing the shape. */
 function long(run: Run) {
@@ -63,12 +65,19 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
     box.toggleAttribute('data-standing', pen.standing > .04)
     box.dataset.kind = pen.kind
     if (pen.standing > .04) return
-    for (const mark of marks.current?.children ?? []) if (mark instanceof HTMLElement) {
-      const { x, y, on } = pen.spot(Number(mark.dataset.day), Number(mark.dataset.cross), length)
+    const all = [...marks.current?.children ?? []].filter(mark => mark instanceof HTMLElement), tall = pen.kind === 'tall'
+    const red = all.find(mark => mark.dataset.reach), line = red && pen.spot(Number(red.dataset.day), .97, length)
+    for (const mark of all) {
+      const { x, y, on: seen } = pen.spot(Number(mark.dataset.day), Number(mark.dataset.cross), length)
+      // On a phone the words under the red line take the place of the next mark.
+      const on = seen && !(tall && line && mark.classList.contains('bfx-tried') && y > line.y - 7 && y < line.y + 27)
       mark.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; mark.toggleAttribute('data-on', on)
       if (mark.dataset.reach) {
         const end = pen.spot(Number(mark.dataset.day), Number(mark.dataset.reach), length)
         mark.style.setProperty('--long', Math.hypot(end.x - x, end.y - y).toFixed(1) + 'px')
+        // Close to the typewriter there is no room after the line, so its words go before it.
+        const head = pen.spot(pen.day(length), .97, length), words = mark.firstElementChild instanceof HTMLElement ? mark.firstElementChild : mark
+        mark.toggleAttribute('data-late', tall ? head.y - y < 27 : head.x - x < words.offsetWidth + 12)
       }
     }
     // The days typed along the edge go by with the paper.
@@ -76,7 +85,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
     ;[...days.current?.children ?? []].forEach((mark, i) => {
       if (!(mark instanceof HTMLElement)) return
       const day = first + i * gap, { x, y, on } = pen.spot(day, pen.kind === 'tall' ? -.86 : -.87, length)
-      if (mark.dataset.day !== String(day)) { mark.dataset.day = String(day); mark.textContent = dayName(day) }
+      if (mark.dataset.day !== String(day) || mark.dataset.kind !== pen.kind) { mark.dataset.day = String(day); mark.dataset.kind = pen.kind; mark.textContent = tall && i ? String(day) : dayName(day) }
       mark.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; mark.toggleAttribute('data-on', on)
     })
   }, [])
@@ -195,7 +204,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
           <div ref={days} className="bfx-days">{Array.from({ length: 12 }, (_, i) => <span key={i} />)}</div>
           <div ref={marks}>
             {(at === 'copy' || at === 'more') && <b key="start" className="bfx-start" data-day="1" data-cross=".93"><span>{at === 'copy' ? START.slice(0, 2 + KNOWN) : START.slice(0, 2 + MOST) + '…'}</span><span>{START.slice(0, 2 + places)}</span></b>}
-            {(at === 'copy' || at === 'more') && <b key="parts" className="bfx-parts" data-day={parts} data-cross=".97" data-reach="-.97"><span>{dayName(parts)}</span></b>}
+            {(at === 'copy' || at === 'more') && <b key="parts" className="bfx-parts" data-day={parts} data-cross=".97" data-reach="-.97"><span>{tx('第 {n} 天分开').replace('{n}', String(parts))}</span></b>}
             {at === 'more' && tried.filter(n => n !== places).map(n => <i key={n} className="bfx-tried" data-day={partsOn(n)} data-cross=".97"><span>{tx('{n} 位').replace('{n}', String(n))}</span></i>)}
             {cast && <b key="sure" className="bfx-parts" data-day={Math.max(1, cast.sure).toFixed(1)} data-cross=".97" data-reach="-.97"><span>{tx('大约能报到第 {n} 天').replace('{n}', String(Math.max(1, Math.round(cast.sure))))}</span></b>}
           </div>
@@ -206,14 +215,14 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
       {at === 'copy' && <WorldTitle key={told ? 'copy-done' : 'copy'} title={tx('他只抄了三位小数')} text={told
         ? tx('头一个月，两条线叠在一起。第二个月，就各走各的，成了两种天气。差的只是起点上那不到千分之一。')
         : tx('重算要先把起点敲进去。旧打印纸上印的是 0.506，机器里存的其实是 0.506127，差了不到千分之一。')}
-        more={<small className="bfx-note">{tx('线的高低，是空气翻滚的快慢和方向。这是他 1963 年的三方程小模型，1961 年那套更大，有十二个量。')}</small>} />}
+        more={<small className="bfx-note is-long">{tx('线的高低，是空气翻滚的快慢和方向。这是他 1963 年的三方程小模型，1961 年那套更大，有十二个量。')}</small>} />}
       {at === 'more' && <WorldTitle key={shown ? 'more-done' : 'more'} title={tx('那就多抄几位')} text={shown
         ? tx('起点每准十倍，两条线也只多同行十来天。抄得再细，早晚还是会分开。')
         : tx('多抄一位，起点就准十倍。两条线能多走十倍的日子吗？拖动纸条上的红线试试。')} />}
       {at === 'wings' && <WorldTitle key={kept ? 'kept' : 'wings'} title={tx(kept ? '你打开的是这一只' : '墨线站起来，是一只蝴蝶')} text={kept
         ? tx('这是旧版里存下的形状，现在用墨画出来。它也一样：起点差一点点，路就越走越远。')
         : tx('两条线各走各的，却谁也没离开这个形状。它叫洛伦茨吸引子。规则一步都没变，只是没法老早就知道，下一圈会绕到哪边翅膀。')}
-        more={kept ? undefined : <small className="bfx-note">{tx('“巴西的蝴蝶扇扇翅膀，得克萨斯就起龙卷风”是个比喻，来自他 1972 年的演讲题目。他说自己也答不上来：小扰动顶多改变先后，不会让龙卷风变多。')}</small>} />}
+        more={kept ? undefined : <small className="bfx-note is-long">{tx(METAPHOR)}</small>} />}
       {at === 'cast' && <WorldTitle key={shown ? 'cast-done' : 'cast'} title={tx('所以预报要算五十一遍')} text={shown
         ? tx('有的日子三四天就散，有的能稳十来天。研究估计，就算起点再量准十倍，也最多多管五天。两周以外的某一天下不下雨，谁也说不准。')
         : tx('起点永远量不准，就把它稍微挪一挪，算上 51 遍。线还挤在一起，就敢说准；散开了，只能说可能性。')} more={<small className="bfx-note">{tx('示意：还是那个小模型，不是真的天气。')}</small>} />}
@@ -225,7 +234,8 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
       {about && <Card kicker={tx('出处')} title={tx('哪些有据，哪些是示意')} closeLabel={tx('关闭')} onClose={() => setAbout(false)}>
         <p>{tx('洛伦茨自己写过这件事：他照打印纸敲进一行数，去走廊那头喝了杯咖啡，一小时后回来，机器已经算完两个月的天气，和原来的对不上了。')}</p>
         <p>{tx('0.506127 和“1961 年冬天”来自格雷克 1987 年的书，麻省理工和美国物理学会也这样讲。洛伦茨那段回忆里没写具体数字和日期。')}</p>
-        <p>{tx('画面上的线来自他 1963 年论文里的三方程小模型。1961 年那次用的是另一套，有十二个量。')}</p>
+        <p>{tx('画面上的线来自他 1963 年论文里的三方程小模型，线的高低是空气翻滚的快慢和方向。1961 年那次用的是另一套，有十二个量。')}</p>
+        <p>{tx(METAPHOR)}</p>
         <p>{tx('天数按他记下的“差别大约四天翻一倍”折算。第六位以后的数字是我们补的。')}</p>
         <p>{tx('预报那一步也是小模型的示意。欧洲中期天气预报中心真的一次算 51 遍，往后算 15 天。中纬度每天的天气，现在大约能报十天，极限估计在两周左右。')}</p>
       </Card>}

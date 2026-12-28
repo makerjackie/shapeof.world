@@ -17,6 +17,8 @@ export const PLATES = {
 
 /** Half the width of the paper, where it begins to climb to the typewriter, and how high the platen stands. */
 export const HALF = 1.45, RISE = 2.6, TOP = 1.17
+/** On a phone the finished part winds itself up this far from the platen. */
+export const ROLL = 3.55
 /** The newest line shows just before the bail that holds the paper down. */
 export const HEAD = -.27
 /** Half the width of the ink: 20 units of x, the widest the weather swings. On a phone the days need room beside it. */
@@ -54,11 +56,11 @@ export function deskPose(page: Page): Pose & { kind: Kind; scale: number } {
   const low = height <= 510, upright = kind === 'tall'
   // On a phone the platen lies just above the slip of paper, and the far end of the strip under the words.
   const foot = Math.min(height * .8, height - 182), roll = height * (height < 700 ? .345 : .29)
-  const scale = upright ? Math.max((foot - roll) / 4.35, width / plate.across, height / plate.high) : Math.max(height * (low ? .15 : .142), width / (low ? 14.2 : 12.4))
+  const scale = upright ? Math.max((foot - roll) / ROLL, width / plate.across, height / plate.high) : Math.max(height * (low ? .15 : .142), width / (low ? 14.2 : 12.4))
   const pose: Pose = { target: plate.target, turn: turnOf(plate.away, plate.up), far: FAR, focal: scale * FAR, cx: 0, cy: 0 }
   if (!upright) {
     pose.cx = width - 1.2 * scale - project(pose, 0, 0, TOP)[0]
-    pose.cy = height * .58 - project(pose, -5, 0, 0)[1]
+    pose.cy = height * (low ? .605 : .58) - project(pose, -5, 0, 0)[1]
   } else {
     pose.cx = width / 2
     pose.cy = foot - project(pose, 0, 0, TOP)[1]
@@ -72,7 +74,7 @@ export function deskPose(page: Page): Pose & { kind: Kind; scale: number } {
 
 /** How much paper lies before the typewriter, from the first day in view to the newest. */
 export function paperLength(page: Page, pose: Pose & { kind: Kind }) {
-  if (pose.kind === 'tall') return 4.02 + HEAD
+  if (pose.kind === 'tall') return ROLL - .33 + HEAD
   const edge = Math.max(16, page.width * .024)
   let long = 4
   while (long < 11 && project(pose, HEAD - long - .1, 0, 0)[0] > edge) long += .1
