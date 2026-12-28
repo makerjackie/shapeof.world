@@ -15,6 +15,7 @@
 .ftm[data-cutting] .ftm-table { cursor: grab; }
 .ftm[data-grab] .ftm-table { cursor: grabbing; }
 .ftm-roll { cursor: ns-resize; }
+.ftm[data-at='stack'] { background: radial-gradient(ellipse 80% 90% at 60% 45%, #7a451c73, #3f1f0ad9), url('../art/wood.webp') center / cover; }
 /* The pool of light under the lamp: bright in the middle, brown in the corners. */
 .ftm-light { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 74% 78% at 50% 50%, #ffdf9e1f, #ffdf9e00 58%), radial-gradient(ellipse 88% 92% at 50% 52%, #2a130500 44%, #2a13056b 82%, #2a1305a8); }
 
@@ -29,16 +30,16 @@
 .ftm[data-at='swap'] > .wk-title { max-width: calc(var(--note-w) * .6) !important; }
 .wk .ftm .wk-action.is-outline { border-color: #ffe3b88c; background: #452a1780; }
 
-/* Names and amounts, printed on the strips or left behind where a strip lay. */
+/* Names and amounts, printed on the strips. */
 .ftm-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.ftm-mark { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff4df; font-size: 15px; line-height: 1.2; white-space: nowrap; opacity: 0; text-shadow: 0 1px 3px #2a1305a6; will-change: transform; }
+.ftm-mark { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #43200f; font-size: 15px; line-height: 1.2; white-space: nowrap; opacity: 0; will-change: transform; }
 .ftm-mark b { font: 700 clamp(17px, calc(var(--room) * .27), 58px)/1.05 var(--ftm-serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em; }
-.ftm[data-painted] .ftm-mark { color: #43200f; text-shadow: none; }
 .ftm-mark[data-slim] { font-size: 13px; }
 .ftm-mark[data-slim] b { font-size: clamp(15px, calc(var(--room) * .42), 28px); }
 .ftm-mark[data-row] b { font-size: clamp(17px, calc(var(--room) * .36), 50px); }
 .ftm-mark[data-row][data-slim] { flex-direction: row; align-items: baseline; gap: 7px; font-size: 13px; line-height: 1; }
 .ftm-mark[data-row][data-slim] b { font-size: 16px; line-height: 1; }
+.ftm-mark[data-beside] { color: #fff4df; text-shadow: 0 1px 3px #2a1305cc; }
 
 .wk .ftm-cut { position: absolute; left: 50%; bottom: 8px; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wk .ftm-cut:focus-visible { width: auto; height: 44px; bottom: calc(var(--wk-rail) + 72px); padding: 0 20px; border-radius: 30px; background: #452a17; clip-path: none; transform: translateX(-50%); z-index: 3; }
@@ -53,9 +54,7 @@
 @media (hover: hover) { .ftm-shop button:hover img { transform: translateY(-4px) scale(1.04); } }
 
 .wk .ftm-back { position: absolute; left: var(--wk-edge); top: calc(var(--wk-top) + 10px); height: 44px; padding: 0 18px 0 12px; border-radius: 30px; background: #452a17; color: #fff6e6; font-size: 14px; }
-.ftm[data-at='stack'] > .wk-title { left: var(--wk-edge); top: calc(var(--wk-top) + 78px); bottom: auto; max-width: min(34cqw, 460px); text-shadow: none; }
-.wk .ftm[data-at='stack'] > .wk-title h2 { color: #3b2212; }
-.wk .ftm[data-at='stack'] > .wk-title > p { color: #5b3c24; }
+.ftm[data-at='stack'] > .wk-title { left: var(--wk-edge); top: calc(var(--wk-top) + 78px); bottom: auto; max-width: min(34cqw, 460px); }
 .ftm[data-at='stack'] .wk-transport > p { color: #5b3c24; text-shadow: none; }
 
 /* The card is a slip of bill paper. */
@@ -84,7 +83,7 @@
   .wk .ftm > .wk-title h2 { font-size: clamp(23px, 6.3cqw, 40px); }
   .wk .ftm > .wk-title > p { font-size: 15px; line-height: 1.5; }
   .ftm[data-at='swap'] > .wk-title { max-width: 87cqw !important; }
-  .wk .ftm-basis { left: var(--wk-start); right: 118px; top: auto; bottom: calc(var(--wk-rail) + 68px); max-width: none; }
+  .wk .ftm-basis { left: var(--wk-start); right: 160px; top: auto; bottom: calc(var(--wk-rail) + 70px); max-width: none; }
   .ftm-shop { left: 4cqw; right: 4cqw; bottom: calc(100% - var(--note-y) + 10px); justify-content: space-between; gap: 6px; }
   .wk .ftm-shop button { flex: 1; width: auto; gap: 2px; padding: 5px 2px; font-size: 13px; }
   .ftm-shop img { height: clamp(48px, 7.6cqh, 80px); }

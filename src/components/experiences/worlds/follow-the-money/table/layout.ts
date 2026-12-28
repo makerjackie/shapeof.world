@@ -23,6 +23,8 @@ export type Layout = {
   /** Pixels per decimetre of hand and of scissors. */
   hand: number
   scissors: number
+  /** The bowl that holds down a corner of the note before anything is cut. */
+  bowl: { x: number; y: number; size: number }
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -31,28 +33,30 @@ const dir = (deg: number): Point => ({ x: Math.cos(deg * Math.PI / 180), y: -Mat
 export function layoutFor(w: number, h: number, top: number, shop: boolean, cutting: boolean): Layout {
   const low = h <= 510 && w > h, tall = !low && (w <= 720 || w / h <= .9)
   if (tall) {
-    const head = top + clamp(h * .2, 124, 190) + (shop ? clamp(h * .125, 78, 116) : 0), foot = 84
+    const head = top + clamp(h * .2, 124, 190) + (shop ? clamp(h * .125, 78, 116) : 0), foot = 134
     const nh = Math.min(h - head - foot, w * .72 * NOTE_ASPECT), nw = nh / NOTE_ASPECT
-    const scissors = clamp(nw * .17, 30, 60), hand = clamp(nh * .15, 52, 120)
-    const x = w / 2 - (cutting ? Math.min((w - nw) / 2 - 14, scissors * 1.05) : 0), y = head + (h - head - foot - nh) * .4 + nh / 2
-    const side = [180, 0, 180, 0, 180], at = [.16, .44, .72, .78, .9]
+    const scissors = clamp(nw * .17, 30, 60), hand = clamp(nh * .15, 50, 120)
+    const x = w / 2 - (cutting ? Math.min((w - nw) / 2 - 14, scissors * .95) : 0), y = head + (h - head - foot - nh) * .4 + nh / 2
+    // Hands come in from both sides and hold their strips where these lay, one under the other.
+    const rows: Array<[at: number, lift: number]> = [[.14, .01], [.458, .035], [.75, .05], [.882, .03], [.95, 0]]
     return {
-      w, h, shape: 'tall', lying: false, note: { x, y, w: nw, h: nh }, hand, scissors,
-      hands: side.map((arm, i) => {
-        const s = arm ? 1 : -1, meet = { x: w / 2 - s * w * .2, y: y + (at[i] - .5) * nh }
-        return { arm: arm + s * 9, meet, park: { x: meet.x - s * (w * .3 + nw * .8), y: meet.y + 26 }, turn: s * 5, hold: { x: -.42 * s, y: 0 }, shrink: .74 }
+      w, h, shape: 'tall', lying: false, note: { x, y, w: nw, h: nh }, hand, scissors, bowl: { x: x + nw / 2 + nw * .16, y: y + nh * .3, size: nw * .68 },
+      hands: rows.map(([at, lift], i) => {
+        const s = i % 2 ? 1 : -1, park = { x: w / 2 + s * w * .25, y: y + (at - .5 - lift) * nh }
+        return { arm: (i % 2 ? 0 : 180) + s * [9, 7, -8, 5, -4][i], meet: { x: park.x - s * w * .06, y: park.y }, park, turn: [3, -4, -2, 2, 1][i], hold: { x: .42 * s, y: 0 }, shrink: .62 }
       }),
     }
   }
   if (low) {
     const left = Math.max(236, w * .315), nw = Math.min(w - left - 20, (h - top - 62) * NOTE_ASPECT * .97), nh = nw / NOTE_ASPECT
     const x = left + (w - 20 - left) / 2, y = top + (h - top - 58) / 2 - 2
-    const arms = [-96, 84, -84, 0, 14], at = [.14, .45, .74, .88, .95]
+    // From above and from below in turn, each strip held where it lay.
+    const spots: Array<[at: number, arm: number, turn: number]> = [[.14, -94, 3], [.458, 86, -3], [.735, -86, 2], [.865, 92, -3], [.965, -84, 4]]
     return {
-      w, h, shape: 'low', lying: true, note: { x, y, w: nw, h: nh }, hand: clamp(nh * .28, 44, 70), scissors: clamp(nh * .16, 24, 40),
-      hands: arms.map((arm, i) => {
-        const d = dir(arm), meet = { x: x + (at[i] - .5) * nw + (i > 2 ? 30 : 0), y: y - d.y * -nh * .16 }
-        return { arm, meet, park: { x: meet.x + d.x * h * 1.1, y: meet.y + d.y * h * 1.1 }, turn: i === 1 ? -4 : 5, hold: i > 2 ? { x: .3, y: 0 } : { x: 0, y: i === 1 ? .42 : -.42 }, shrink: .72 }
+      w, h, shape: 'low', lying: true, note: { x, y, w: nw, h: nh }, hand: clamp(nh * .24, 40, 66), scissors: clamp(nh * .16, 24, 40), bowl: { x: x + nw * .47, y: y + nh * .36, size: nh * .62 },
+      hands: spots.map(([at, arm, turn]) => {
+        const up = arm > 0 ? 1 : -1, park = { x: x + (at - .5) * nw, y: y - up * nh * .27 }
+        return { arm, meet: { x: park.x, y: park.y + up * nh * .06 }, park, turn, hold: { x: 0, y: .42 * up }, shrink: .64 }
       }),
     }
   }
@@ -64,11 +68,11 @@ export function layoutFor(w: number, h: number, top: number, shop: boolean, cutt
     { arm: 186, park: { x: m * .56, y: y - nh * .2 }, turn: 6, hold: { x: -.38, y: 0 } },
     { arm: 238, park: { x: m * .66, y: h - Math.max(150, h * .2) }, turn: 13, hold },
     { arm: -58, park: { x: w - m * .66, y: h - Math.max(150, h * .2) }, turn: -13, hold },
-    { arm: 4, park: { x: w - m * .5, y: y + nh * .04 }, turn: 38, hold },
-    { arm: 52, park: { x: w - m * .52, y: top + h * .085 }, turn: -22, hold: { x: 0, y: .42 } },
+    { arm: -3, park: { x: w - m * .56, y: y - nh * .02 }, turn: 84, hold },
+    { arm: 15, park: { x: w - m * .5, y: y - nh * .5 }, turn: 97, hold },
   ]
   return {
-    w, h, shape: 'wide', lying: true, note: { x, y, w: nw, h: nh }, hand: clamp(nw * .135, 74, 170), scissors: clamp(nw * .067, 40, 84),
+    w, h, shape: 'wide', lying: true, note: { x, y, w: nw, h: nh }, hand: clamp(nw * .135, 74, 170), scissors: clamp(nw * .066, 38, 84), bowl: { x: x + nw / 2 + nw * .075, y: y + nh * .42, size: nw * .35 },
     hands: spots.map((s) => { const d = dir(s.arm), r = nw * .13; return { ...s, meet: { x: s.park.x - d.x * r, y: s.park.y - d.y * r }, shrink: .6 } }),
   }
 }

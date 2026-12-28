@@ -29,7 +29,7 @@ export function FollowTheMoney({ controls }: { controls: ExperienceControls }) {
 
 function viewOf(t: Table, locale: Locale): View {
   const cutting = t.at === 'first' || t.at === 'rest'
-  return { cuts: t.cuts, reach: reach(t.at), home: !cutting, painted: t.at === 'whole' || t.at === 'swap', parts: partsOf(t.land, t.goods), land: t.land, locale, shop: t.at === 'swap', aside: cutting }
+  return { cuts: t.cuts, reach: reach(t.at), away: HANDS.map((_, i) => away(t, i)), home: !cutting, painted: t.at === 'whole' || t.at === 'swap', parts: partsOf(t.land, t.goods), land: t.land, locale, shop: t.at === 'swap', aside: cutting }
 }
 
 function Bench({ locale, controls }: { locale: Locale; controls: ExperienceControls }) {
@@ -44,21 +44,22 @@ function Bench({ locale, controls }: { locale: Locale; controls: ExperienceContr
   const view = useMemo(() => viewOf(t, locale), [t, locale]), latest = useRef({ view, t })
   latest.current = { view, t }
 
-  // Labels ride on the strips; the scene says where, once per frame.
-  const place = useCallback((boxes: Box[], out: number[], lying: boolean) => {
-    const { view: now, t: state } = latest.current
+  // Names and amounts ride on the strips; the scene says where, once per frame. One that does not fit goes to the strip's free end.
+  const place = useCallback((boxes: Box[]) => {
+    const { t: state } = latest.current, prices = pricesOf(state.land, state.goods)
     boxes.forEach((box, i) => {
       const el = marks.current[i]
       if (!el) return
-      const gone = away(state, i), on = gone ? Math.min(1, Math.max(0, (out[i] - .3) / .3)) : now.painted ? Math.min(1, Math.max(0, 1 - out[i] * 2.6)) : 0
-      const stamp = `${box.x.toFixed(1)} ${box.y.toFixed(1)} ${box.w.toFixed(1)} ${box.h.toFixed(1)} ${on.toFixed(2)}`
+      const name = nameOf(state.goods, HANDS[i], locale).length * (locale === 'zh' ? 13 : 7), row = box.w > box.h, room = row ? box.h : box.w
+      const beside = row ? room < 15 : room < Math.max(name, prices[i].length * 7.5) + 3, { x, y, dx, dy } = beside ? box.end : { x: box.x, y: box.y, dx: 0, dy: 0 }
+      const move = `translate(${(x + dx * 9).toFixed(1)}px, ${(y + dy * 9).toFixed(1)}px) translate(${(dx * 50 - 50).toFixed(0)}%, ${(dy * 50 - 50).toFixed(0)}%) rotate(${(beside ? 0 : box.turn).toFixed(1)}deg)`, stamp = `${move}${box.on.toFixed(2)} ${room.toFixed(1)}`
       if (el.dataset.stamp === stamp) return
       el.dataset.stamp = stamp
-      el.style.transform = `translate(${box.x.toFixed(1)}px, ${box.y.toFixed(1)}px) translate(-50%, -50%)`; el.style.opacity = String(on)
-      el.style.setProperty('--room', `${(lying ? box.w : box.h).toFixed(1)}px`)
-      el.toggleAttribute('data-slim', lying ? box.w < 84 : box.h < 46); el.toggleAttribute('data-row', !lying)
+      el.style.transform = move; el.style.opacity = box.on.toFixed(2)
+      el.style.setProperty('--room', `${room.toFixed(1)}px`)
+      el.toggleAttribute('data-slim', beside || (row ? room < 46 : room < 84)); el.toggleAttribute('data-row', row || beside); el.toggleAttribute('data-beside', beside)
     })
-  }, [])
+  }, [locale])
   const settle = useCallback((layout: Layout) => {
     const { note, shape } = layout, style = root.current?.style
     if (!style) return

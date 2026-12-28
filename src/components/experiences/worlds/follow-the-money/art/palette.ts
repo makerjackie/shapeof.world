@@ -1,36 +1,11 @@
-/**
- * Banknote inks. The world is drawn in the language of security printing:
- * fine engraved lines on dark ink-green, cream paper and a few intaglio colours.
- */
+/** Printing inks of the sample tickets. */
 export type ProfileId = 'cn' | 'us'
 /** Where money ends up. China splits surplus into profit and depreciation; the U.S. tables do not. */
 export type Dest = 'wages' | 'profit' | 'depreciation' | 'surplus' | 'tax' | 'imports'
 
-export const INK = {
-  ground: '#0b100e',
-  groundDeep: '#040706',
-  paper: '#efe4cc',
-  paperShade: '#d8c8a4',
-  gold: '#d9b56c',
-  goldDim: 'rgba(217, 181, 108, 0.32)',
-  cream: '#f4ecda',
-  creamDim: 'rgba(244, 236, 218, 0.55)',
-  line: 'rgba(244, 236, 218, 0.18)',
-} as const
-
-export const NOTE_INK: Record<ProfileId, { ink: string; deep: string; tint: string; glow: string }> = {
-  cn: { ink: '#b4313d', deep: '#6d1626', tint: '#f3d6cf', glow: '#ff9b84' },
-  us: { ink: '#2c6a4c', deep: '#173d2b', tint: '#d8e6d2', glow: '#9fdcb5' },
-}
-
-/** One ink per destination; each is legible on the dark ground and on paper. */
-export const DEST_INK: Record<Dest, string> = {
-  wages: '#f0b54e',
-  profit: '#5fbf94',
-  surplus: '#5fbf94',
-  depreciation: '#9fb0c4',
-  tax: '#b28ef0',
-  imports: '#4fb0e0',
+export const NOTE_INK: Record<ProfileId, { ink: string; deep: string; tint: string }> = {
+  cn: { ink: '#b4313d', deep: '#6d1626', tint: '#f3d6cf' },
+  us: { ink: '#2c6a4c', deep: '#173d2b', tint: '#d8e6d2' },
 }
 
 export function rgba(hex: string, alpha: number): string {

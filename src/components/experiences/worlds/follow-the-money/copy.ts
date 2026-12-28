@@ -1,6 +1,6 @@
 import type { Locale } from './money-model'
 import { averageTax, HANDS, pricesOf, type Goods, type Hand } from './split'
-import { CUTS, type Table } from './state'
+import type { Table } from './state'
 
 type Two = readonly [zh: string, en: string]
 const say = (locale: Locale, [zh, en]: Two) => (locale === 'zh' ? zh : en)
@@ -17,7 +17,13 @@ export const goodsName = (goods: Goods, locale: Locale) => say(locale, GOODS_NAM
 
 export type Telling = { title: string; text: string; basis?: string }
 
+/** What the page says now. An amount never breaks away from its unit in a title. */
 export function tell(t: Table, locale: Locale): Telling {
+  const told = words(t, locale)
+  return { ...told, title: told.title.replace(/(\d) (元|美元)/g, '$1\u00a0$2') }
+}
+
+function words(t: Table, locale: Locale): Telling {
   const cn = t.land === 'cn'
   const price = Object.fromEntries(pricesOf(t.land, t.goods).map((value, i) => [HANDS[i], value])) as Record<Hand, string>
   const sum = (a: Hand, b: Hand) => (Number(price[a]) + Number(price[b])).toFixed(1)
@@ -60,7 +66,7 @@ export function tell(t: Table, locale: Locale): Telling {
   const average = averageTax(t.land)
   if (t.goods === 'meal') return {
     title: t.tried ? line(`吃饭，${yuan(sum('here', 'up'))}成了工资`, `A meal: ${yuan(sum('here', 'up'))} becomes pay`) : line(`同样 ${hundred}，换一样东西`, `Same ${hundred}, different purchase`),
-    text: t.tried ? line(`税是 ${yuan(price.tax)}。买的所有东西平均下来，每 100 元里有 ${average} 元。`.replace(/100 元里有 (\S+) 元/, cn ? '100 元里有 $1 元' : '100 美元里有 $1 美元'), `Tax is ${yuan(price.tax)}. Across everything people buy, it averages ${yuan(average)}.`)
+    text: t.tried ? line(`税是 ${yuan(price.tax)}。买的所有东西平均下来，每 ${hundred}里有 ${yuan(average)}。`, `Tax is ${yuan(price.tax)}. Across everything people buy, it averages ${yuan(average)}.`)
       : line('点一箱油，看这张钱怎么变。', 'Pick the gas can and watch the note change.'), basis }
   if (t.goods === 'fuel') return {
     title: cn ? line(`加油，${yuan(price.abroad)}去了国外`, `Gas: ${yuan(price.abroad)} goes abroad`) : line(`加油，${yuan(price.firm)}归老板`, `Gas: owners keep ${yuan(price.firm)}`),
@@ -75,4 +81,3 @@ export function tell(t: Table, locale: Locale): Telling {
 export const stepName = (at: Table['at'], locale: Locale) => say(locale, {
   note: ['一张一百元', 'One hundred'], first: ['第一刀', 'The first cut'], rest: ['裁到底', 'Cut it all'], whole: ['拼回去', 'Back together'], swap: ['换一样东西', 'Buy something else'],
 }[at] as unknown as Two)
-export const lastCut = CUTS

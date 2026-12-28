@@ -9,14 +9,15 @@ import type { Locale } from '../money-model'
 import { HANDS, type Land } from '../split'
 import { layoutFor, type Layout } from './layout'
 import { dash, noteArt } from './note-art'
-import { SPRITES, WOOD } from './sprites'
+import { PICTURES, SPRITES, WOOD } from './sprites'
 import { TINTS } from './tints'
 
 const NU = 7, NV = 22, FOV = 26, SPEED = 1 / 1.75, BACK = 1 / 1.05
-export type View = { cuts: number; reach: number; home: boolean; painted: boolean; parts: readonly number[]; land: Land; locale: Locale; shop: boolean; aside: boolean }
-export type Box = { x: number; y: number; w: number; h: number }
+export type View = { cuts: number; reach: number; away: readonly boolean[]; home: boolean; painted: boolean; parts: readonly number[]; land: Land; locale: Locale; shop: boolean; aside: boolean }
+/** Where a strip lies on the screen, how far it is turned, how strongly its label shows, and its free end for labels that do not fit on it. */
+export type Box = { x: number; y: number; w: number; h: number; turn: number; on: number; end: { x: number; y: number; dx: number; dy: number } }
 type Cue = 'snip' | 'fly' | 'take' | 'back'
-type Events = { onCut: () => void; onStrips: (boxes: Box[], out: number[], lying: boolean) => void; onLayout: (layout: Layout) => void; onCue: (cue: Cue) => void; onGrab: (busy: boolean) => void }
+type Events = { onCut: () => void; onStrips: (boxes: Box[]) => void; onLayout: (layout: Layout) => void; onCue: (cue: Cue) => void; onGrab: (busy: boolean) => void }
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -37,6 +38,8 @@ export class TableScene {
   private strips: Strip[] = []
   private blades: T.Mesh[] = []
   private scissors = new T.Group()
+  private bowl: T.Mesh
+  private served = 0
   private line: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
   private art = new Map<string, T.CanvasTexture>()
   private loader = new T.TextureLoader()
@@ -62,7 +65,7 @@ export class TableScene {
     gl.setClearColor('#6d4526'); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap
     this.scene.add(new T.AmbientLight('#ffe9cf', 1.02), this.lamp, this.lamp.target)
     this.lamp.castShadow = true
-    this.table = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshLambertMaterial({ color: '#c08a63' })); this.table.receiveShadow = true; this.scene.add(this.table)
+    this.table = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshLambertMaterial({ color: '#e7c7c0' })); this.table.receiveShadow = true; this.scene.add(this.table)
     this.texture(WOOD, (map) => { map.wrapS = map.wrapT = T.MirroredRepeatWrapping; this.table.material.map = map; this.table.material.needsUpdate = true; this.fit() })
     const plane = new T.PlaneGeometry(1, 1)
     const sprite = (url: string, cast = true) => {
@@ -82,11 +85,12 @@ export class TableScene {
           .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.931, .854, .716), uFade) * uTint;')
       }
       const mesh = new T.Mesh(geometry, material); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; this.scene.add(mesh)
-      const group = new T.Group(), palm = sprite(SPRITES[`${hand}Open`]), fist = sprite(SPRITES[`${hand}Hold`]), thumb = sprite(SPRITES[`${hand}Thumb`])
+      const group = new T.Group(), palm = sprite(SPRITES[`${hand}Open`]), fist = sprite(SPRITES[`${hand}Hold`]), thumb = sprite(SPRITES[`${hand}Thumb`], false)
       group.add(palm, fist, thumb); group.visible = false; this.scene.add(group)
       this.strips.push({ mesh, tint, fade, g: 0, goal: 0, wait: 0, paint: 0, open: 0, hand: group, palm, fist, thumb, peek: 0 })
     })
     this.blades = [sprite(SPRITES.scissorsB), sprite(SPRITES.scissorsA)]; this.scissors.add(...this.blades); this.scissors.visible = false; this.scene.add(this.scissors)
+    this.bowl = sprite(PICTURES.meal); this.served = view.home && !view.painted ? 1 : 0; this.scene.add(this.bowl)
     const dashes = new T.CanvasTexture(dash('#7c2416')); dashes.wrapT = T.RepeatWrapping; dashes.colorSpace = T.SRGBColorSpace
     this.line = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: dashes, transparent: true, depthWrite: false })); this.scene.add(this.line)
     this.cut.done = view.cuts; this.set(view, true)
@@ -105,7 +109,7 @@ export class TableScene {
     if (this.cut.done !== view.cuts || view.home) Object.assign(this.cut, { done: view.cuts, at: 0, want: 0, auto: false, ready: false })
     let order = 0
     this.strips.forEach((strip, i) => {
-      const goal = !view.home && (view.cuts >= 4 || i < view.cuts) ? 1 : 0
+      const goal = view.away[i] ? 1 : 0
       if (goal !== strip.goal) { strip.goal = goal; strip.wait = this.still ? 0 : order++ * (goal ? .16 : .09); if (goal && !now) this.on.onCue('fly') }
       if (now) { strip.g = goal; strip.paint = goal || view.painted ? 1 : 0 }
     })
@@ -202,7 +206,7 @@ export class TableScene {
     const across = L.lying ? note.h : note.w, tip = cut.at
     const tx = L.lying ? mx - note.w / 2 + next * note.w : mx + note.w / 2 - tip * note.w, ty = L.lying ? my - note.h / 2 + tip * note.h : my + note.h / 2 - next * note.h
     const waiting = active && cut.at < .01 && !this.drag, nudge = waiting && !still ? Math.max(0, Math.sin(cut.rest * 2.1 - 1)) ** 3 : 0
-    const reachIn = L.scissors * 1.25 - nudge * L.scissors * .16, px = L.lying ? tx : tx + reachIn, py = L.lying ? ty - reachIn : ty
+    const reachIn = L.scissors * .85 - nudge * L.scissors * .16, px = L.lying ? tx : tx + reachIn, py = L.lying ? ty - reachIn : ty
     if (active && !cut.ready) { if (cut.show < .02) { cut.x = px + (L.lying ? 40 : 190); cut.y = py - (L.lying ? 260 : 60) } cut.ready = Math.hypot(cut.x - px, cut.y - py) < 26 || still }
     cut.show = still ? (active ? 1 : 0) : mix(cut.show, active && this.strips.every((s) => s.g < .02 || s.g > .3) ? 1 : active ? cut.show : 0, 1 - Math.exp(-dt * 9))
     const glide = still || cut.at > .01 ? 1 : 1 - Math.exp(-dt * 6.5)
@@ -219,26 +223,29 @@ export class TableScene {
       this.line.position.set(L.lying ? tx : mx - note.w / 2 + len / 2, L.lying ? my + note.h / 2 - len / 2 : ty, 9); this.line.material.map!.repeat.set(1, len / 17)
     }
 
+    // The bowl stands on a corner of the note until the cutting starts.
+    const here = view.home && !view.painted ? 1 : 0
+    this.served = still ? here : mix(this.served, here, 1 - Math.exp(-dt * (here ? 4 : 7)))
+    this.bowl.visible = this.served > .004
+    if (this.bowl.visible) { const { x, y, size } = L.bowl, off = (1 - this.served) * (L.w - x + size); this.bowl.scale.set(size * BOWL, size, 1); this.bowl.position.set(x - L.w / 2 + off, L.h / 2 - y, 24) }
+
     // Strips and hands.
-    const boxes: Box[] = [], left: number[] = []
+    const boxes: Box[] = []
     this.strips.forEach((strip, i) => {
       if (strip.wait > 0) strip.wait -= dt
       else { const was = strip.g; strip.g = still ? strip.goal : clamp(strip.g + (strip.goal ? dt * SPEED : -dt * BACK)); if (strip.goal && was < .56 && strip.g >= .56) this.on.onCue('take') }
       const colour = strip.goal ? part(strip.g, .6, .95) : view.painted ? 1 : 0
       strip.paint = still ? colour : strip.goal ? Math.max(strip.paint, colour) : mix(strip.paint, colour, 1 - Math.exp(-dt * 6))
-      strip.tint.value.set('#fff').lerp(WASH[i], strip.paint); strip.fade.value = strip.paint * (view.home ? .74 : .3)
+      strip.tint.value.set('#fff').lerp(WASH[i], strip.paint); strip.fade.value = strip.paint * (view.home ? .74 : .62)
       if (active && i === cut.done) strip.open = cut.at; else if (!strip.goal) strip.open = 0
       strip.peek = active && (i === cut.done || (i === 4 && cut.done === 3)) ? part(cut.at, .3, 1) : 0
-      this.bend(strip, i, active && i === cut.done + 1 ? cut.at : 0)
-      const a = this.edge(i), b = this.edge(i + 1), css = { x: mx + L.w / 2, y: L.h / 2 - my }
-      boxes.push(L.lying ? { x: css.x - note.w / 2 + (a + b) / 2 * note.w, y: css.y, w: (b - a) * note.w, h: note.h } : { x: css.x, y: css.y - note.h / 2 + (a + b) / 2 * note.h, w: note.w, h: (b - a) * note.h })
-      left.push(strip.g)
+      boxes.push(this.bend(strip, i, active && i === cut.done + 1 ? cut.at : 0))
     })
-    this.on.onStrips(boxes, left, L.lying)
+    this.on.onStrips(boxes)
   }
 
   /** Puts one strip where its number says, curls it, and brings its hand along. */
-  private bend(strip: Strip, i: number, nextTo: number) {
+  private bend(strip: Strip, i: number, nextTo: number): Box {
     const { layout: L, time: t } = this, { note } = L, R = L.hands[i], lying = L.lying, [mx, my] = this.middle()
     const a = this.edge(i), b = this.edge(i + 1), long = lying ? note.w : note.h, wide = lying ? note.h : note.w, own = (b - a) * long, g = strip.g
     const fly = ease(part(g, 0, .55)), pull = ease(part(g, .62, 1)), held = part(g, .5, .6), up = Math.sin(Math.PI * fly), k = mix(1, R.shrink, fly), turn = mix(0, R.turn, fly) * RAD, cos = Math.cos(turn), sin = Math.sin(turn)
@@ -246,7 +253,7 @@ export class TableScene {
     // The strip hangs from the fingers: work back from the point they hold to its middle.
     const fw = (lying ? own : wide) * R.shrink, fh = (lying ? wide : own) * R.shrink, rc = Math.cos(R.turn * RAD), rs = Math.sin(R.turn * RAD), gx = R.hold.x * fw, gy = R.hold.y * fh
     const fromCss = (p: { x: number; y: number }) => [p.x - L.w / 2, L.h / 2 - p.y] as const, [ex, ey] = fromCss(R.meet), [qx, qy] = fromCss(R.park)
-    const fx = mix(ex, qx, pull), fy = mix(ey, qy, pull), cx = mix(hx, fx - (rc * gx - rs * gy), fly), cy = mix(hy, fy - (rs * gx + rc * gy), fly) + up * L.h * .03
+    const fx = mix(ex, qx, pull), fy = mix(ey, qy, pull), cx = mix(hx, fx - (rc * gx - rs * gy), fly), cy = mix(hy, fy - (rs * gx + rc * gy), fly) - (lying ? up * L.h * .035 : 0)
     const position = strip.mesh.geometry.attributes.position as T.BufferAttribute, uv = strip.mesh.geometry.attributes.uv as T.BufferAttribute, S = note.h / 420, open = strip.open * (1 - fly), order = i === 4 ? 1 : 0
     for (let v = 0, n = 0; v <= NV; v++) for (let u = 0; u <= NU; u++, n++) {
       const U = u / NU, V = v / NV, X = a + (b - a) * U, o = Math.max(0, open - V), q = Math.max(0, nextTo - V)
@@ -257,17 +264,25 @@ export class TableScene {
       const corner = (Math.abs(X - .5) * 2) ** 3 * (Math.abs(V - .5) * 2) ** 2
       z += (1 - fly) * (1.2 + corner * (9 + 5 * Math.sin(t * .9 + X * 3)) * S)
       if (up > .001) z += up * (150 + 34 * Math.sin(V * 4.4 + t * 6.5 + i) + 16 * Math.sin(U * 3.2 - t * 4.2)) * S
-      if (fly > .5) z += part(fly, .5, 1) * (6 + 5 * Math.sin(V * 3 + i)) * (1 - held * .5)
+      if (fly > .5) z += part(fly, .5, 1) * (6 + (6 + 5 * Math.sin(V * 3 + i)) * (1 - held * .5))
       const dc = (V - .5) * wide, x = lying ? da : -dc, y = lying ? dc : -da
       position.setXYZ(n, cx + k * (cos * x - sin * y), cy + k * (sin * x + cos * y), z)
       uv.setXY(n, lying ? X : 1 - V, lying ? V : 1 - X)
     }
     position.needsUpdate = uv.needsUpdate = true; strip.mesh.geometry.computeVertexNormals()
 
+    // For the label. A strip turned past 45 degrees is read along its length.
+    const lw = (lying ? own : wide) * k, lh = (lying ? wide : own) * k, deg = R.turn * fly, onSide = Math.abs(deg) > 45, away = fly > .5
+    const alongY = away ? Math.abs(R.hold.y) > Math.abs(R.hold.x) : lying, ux = alongY ? 0 : away ? -Math.sign(R.hold.x) : 1, uy = alongY ? (away ? -Math.sign(R.hold.y) : -1) : 0
+    const box: Box = {
+      x: cx + L.w / 2, y: L.h / 2 - cy, w: onSide ? lh : lw, h: onSide ? lw : lh, turn: onSide ? Math.sign(deg) * 90 - deg : -deg, on: strip.paint * (strip.goal ? 1 : 1 - part(g, .02, .3)),
+      end: { x: cx + (cos * ux * lw - sin * uy * lh) / 2 + L.w / 2, y: L.h / 2 - cy - (sin * ux * lw + cos * uy * lh) / 2, dx: cos * ux - sin * uy, dy: -(sin * ux + cos * uy) },
+    }
+
     // The hand comes in open, closes on the strip and draws back.
     const inside = Math.max(out(part(g, 0, .4)), strip.peek * .62), hand = strip.hand
-    hand.visible = inside > .002 && (L.shape === 'wide' || g < .998)
-    if (!hand.visible) return
+    hand.visible = inside > .002
+    if (!hand.visible) return box
     const arm = R.arm * RAD, far = L.hand * 4.6 * (1 - inside), closed = held > .5, s = L.hand, spin = arm + Math.PI / 2, flip = i % 2 ? -1 : 1
     const breath = this.still ? 0 : Math.sin(t * 1.1 + i * 1.7) * 1.6
     const wx = fx + Math.cos(arm) * (far + breath), wy = fy + Math.sin(arm) * (far + breath), ox = GRIP.x * s * flip, oy = GRIP.y * s
@@ -281,6 +296,7 @@ export class TableScene {
       const px = FRAME.x * s * flip, py = FRAME.y * s, X = hand.position.x + Math.cos(spin) * px - Math.sin(spin) * py, Y = hand.position.y + Math.sin(spin) * px + Math.cos(spin) * py, dx = X * keep - hand.position.x, dy = Y * keep - hand.position.y
       mesh.position.set(Math.cos(spin) * dx + Math.sin(spin) * dy, -Math.sin(spin) * dx + Math.cos(spin) * dy, j === 2 ? z : 5)
     })
+    return box
   }
 
   /** The table as it looks now, for the share card. */
@@ -297,4 +313,6 @@ export class TableScene {
 const WASH = TINTS.map((c) => new T.Color(c))
 /** The painted hands: the frame around the wrist and the point where thumb and fingers meet, in decimetres. */
 const FRAME = { w: 6.4 * 1400 / 2480, h: 6.4, x: .15, y: -1 }
+/** Width of the painted bowl for one of height. */
+const BOWL = 271 / 300
 const GRIP = { x: -.12, y: .86 }
