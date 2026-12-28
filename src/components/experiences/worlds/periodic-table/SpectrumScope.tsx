@@ -33,11 +33,9 @@ export function SpectrumScope({ round, select, en }: {
   }
   const read = (en ? 'Original ' : '原灯 ') + nm.toFixed(2) + ' nm'
     + (pair ? ' · ' + tube + ' ' + pair.other.toFixed(2) + ' nm · Δ ' + pair.delta.toFixed(2) + ' nm' : '')
+  const verdict = !pair ? (en ? 'Switch on a tube below it' : '点亮一支灯管来比') : pair.delta === 0 ? (en ? 'lines up' : '对上了') : (en ? `off by ${Math.max(1, Math.round(pair.delta))} nm` : '错开 ' + Math.max(1, Math.round(pair.delta)) + ' nm')
   return <div className="sl-scope">
-    <div className="sl-labels">
-      <span>{en ? 'Original' : '原灯'}<b>{nm.toFixed(2)}</b></span>
-      <span>{en ? 'Tube ' : '灯管 '}{tube}<b>{pair ? pair.other.toFixed(2) : '—'}</b></span>
-    </div>
+    <div className="sl-labels"><span>{en ? 'Old sign' : '旧招牌'}</span><span>{slot < 0 ? '' : (en ? 'Tube ' : '灯管 ') + tube}</span></div>
     <div className="sl-traces" role="slider" tabIndex={0} aria-label={en ? 'Scan the original lines' : '逐线移动观察窗'}
       aria-valuemin={1} aria-valuemax={reference.length} aria-valuenow={line + 1} aria-valuetext={read}
       onKeyDown={e => {
@@ -61,16 +59,13 @@ export function SpectrumScope({ round, select, en }: {
           style={{ left: xPercent(value) + '%', color: paint(value) }}/>)}
       </div>)}
       <div className="sl-ticks" aria-hidden="true">
-        {[400,500,600,700].map(v => <span key={v}>{v}</span>)}
+        {[400, 500, 600, 700].map(v => <span key={v}>{v}</span>)}
       </div>
       <div className="sl-slit" style={{ left: (drag ?? xPercent(nm)) + '%' } as CSSProperties}>
         <ArrowsHorizontal aria-hidden="true"/>
       </div>
     </div>
-    <div className="sl-unit">nm</div>
-    <output className="sl-delta" aria-live="polite">
-      {pair ? 'Δ ' + pair.delta.toFixed(2) + ' nm' : (en ? 'Power a tube' : '点一下灯管')}
-    </output>
-    <small>{en ? 'Drag · selected lines' : '拖动观察窗 · 仅选取代表谱线'}</small>
+    <p className="sl-note">{en ? 'A few lines of each gas. Colour and brightness are illustrative.' : '只选了几条亮线，颜色和亮度是示意。'}</p>
+    <output className="sl-delta" aria-live="polite" data-match={pair ? pair.delta === 0 : undefined}>{pair && <b>{Math.round(nm)} nm</b>}{verdict}</output>
   </div>
 }

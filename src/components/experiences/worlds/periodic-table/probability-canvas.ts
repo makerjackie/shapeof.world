@@ -21,7 +21,7 @@ export function paintProbabilityCloud(canvas: HTMLCanvasElement, cloud: Probabil
   const xx = x * cy + z * sy, zz = -x * sy + z * cy
   return [width / 2 + xx * scale, height / 2 + (y * cx - zz * sx) * scale]
  }
- ctx.strokeStyle = '#71876b30'; ctx.lineWidth = .7; ctx.font = '10px Georgia, serif'; ctx.fillStyle = '#72846e'
+ ctx.strokeStyle = '#8a694240'; ctx.lineWidth = .7; ctx.font = '12px Georgia, serif'; ctx.fillStyle = '#6a5843'
  for (let axis = 0; axis < 3; axis++) {
   const end = [0, 0, 0]; end[axis] = cloud.radius * 1.12
   const [x, y] = project(end[0], end[1], end[2])
@@ -29,7 +29,7 @@ export function paintProbabilityCloud(canvas: HTMLCanvasElement, cloud: Probabil
   ctx.fillText('xyz'[axis], x + 5, y + 3)
  }
  const plane = offset * cloud.radius, dot = Math.max(.9, Math.min(1.45, Math.min(width, height) / 430))
- ctx.fillStyle = cut === 'slice' ? 'rgba(39,86,51,.65)' : 'rgba(39,86,51,.32)'
+ ctx.fillStyle = cut === 'slice' ? 'rgba(130,58,20,.65)' : 'rgba(130,58,20,.34)'
  const positions = cloud.positions
  for (let i = 0; i < positions.length; i += 3) {
   const x = positions[i], y = positions[i + 1], z = positions[i + 2]

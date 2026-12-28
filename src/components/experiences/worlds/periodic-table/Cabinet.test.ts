@@ -1,0 +1,69 @@
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Cabinet } from './Cabinet'
+import { elements, type Element } from './element-model'
+
+const by = (symbol: string) => elements.find(e => e.symbol === symbol)!
+let host: HTMLDivElement, root: Root, preview: Element
+const chosen: string[] = []
+
+/** `size` is what the browser would measure for one case. */
+function draw(size: number, extra: Partial<Parameters<typeof Cabinet>[0]> = {}) {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(size)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(size)
+  const render = () => root.render(createElement(Cabinet, {
+    look: 'all', preview, celsius: 20, en: false, nameOf: e => e.name, matches: null, opening: false, inert: false,
+    onPreview: e => { preview = e; render() }, onChoose: e => { chosen.push(e.symbol) }, onTouched: () => {}, children: null, ...extra,
+  }))
+  act(render)
+}
+const cell = (symbol: string) => host.querySelector<HTMLButtonElement>(`.pm-cell[data-element="${symbol}"]`)!
+const tap = (symbol: string) => act(() => cell(symbol).click())
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  chosen.length = 0
+  preview = by('Bi')
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('shows all 118 cases and takes a piece out at the first click', () => {
+  draw(72)
+  expect(host.querySelectorAll('.pm-cell')).toHaveLength(118)
+  tap('Au')
+  expect(chosen).toEqual(['Au'])
+})
+
+it('lets a fingertip pick first where the cases are tiny, and takes out what is already picked', () => {
+  draw(20)
+  tap('Au')
+  expect(chosen).toEqual([])
+  expect(cell('Au').dataset.here).toBe('true')
+  tap('Au')
+  expect(chosen).toEqual(['Au'])
+})
+
+it('walks between cases with the arrow keys and keeps them away from the step bar', () => {
+  draw(72)
+  act(() => cell('Bi').focus())
+  const key = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })
+  act(() => { cell('Bi').dispatchEvent(key) })
+  expect(key.defaultPrevented).toBe(true)
+  expect((document.activeElement as HTMLElement).dataset.element).toBe('Sb')
+})
+
+it('dims what a search leaves out and marks what has been taken out', () => {
+  draw(72, { matches: new Set(['Fe']), out: 'Au' })
+  expect(cell('Fe').dataset.dim).toBeUndefined()
+  expect(cell('Cu').dataset.dim).toBe('true')
+  expect(cell('Au').dataset.out).toBe('true')
+})

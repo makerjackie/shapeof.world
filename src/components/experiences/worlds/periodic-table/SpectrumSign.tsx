@@ -15,13 +15,13 @@ export const light: Record<Gas, string> = { Ne: '#ff5326', He: '#ffc185', H: '#f
 export function SpectrumSign({ gas }: { gas?: Gas }) {
   const id = useId()
   const url = (key: string) => 'url(#' + id + key + ')'
-  const glow = gas ? light[gas] : '#7894a7'
+  const glow = gas ? light[gas] : '#a08c74'
   return <div className="sl-sign" data-lit={!!gas} style={{ '--sl-glow': glow } as CSSProperties} aria-hidden="true">
     <svg viewBox="0 0 530 196" fill="none" strokeLinecap="round" strokeLinejoin="round">
       <defs>
         <linearGradient id={id + 'panel'} x1="0" y1="0" x2=".2" y2="1">
-          <stop stopColor="#3e5965"/><stop offset=".29" stopColor="#193642"/>
-          <stop offset="1" stopColor="#0c1c27"/>
+          <stop stopColor="#6b4632"/><stop offset=".29" stopColor="#40271a"/>
+          <stop offset="1" stopColor="#22140d"/>
         </linearGradient>
         <linearGradient id={id + 'rim'} x2=".8" y2="1">
           <stop stopColor="#d4be9b"/><stop offset=".32" stopColor="#807869"/>
@@ -29,22 +29,22 @@ export function SpectrumSign({ gas }: { gas?: Gas }) {
         </linearGradient>
         <g id={id + 'tube'}><path d={lettering}/><path d={star}/><path d={trim} strokeDasharray="185 9 212 8"/></g>
       </defs>
-      <path d="M55 63Q55 46 75 47H431Q470 44 470 107T443 164H86Q54 171 48 150" stroke="#020911" strokeWidth="19"/>
+      <path d="M55 63Q55 46 75 47H431Q470 44 470 107T443 164H86Q54 171 48 150" stroke="#0d0704" strokeWidth="19"/>
       {[125,400].map(x => <g key={x} transform={'translate('+x+' 0)'}>
-        <path d="M0 -180V33" stroke="#071318" strokeWidth="7"/>
-        <path d="M-2 -180V33" stroke="#66828a" strokeWidth="1.4"/>
+        <path d="M0 -180V33" stroke="#120a06" strokeWidth="7"/>
+        <path d="M-2 -180V33" stroke="#8c7458" strokeWidth="1.4"/>
         <circle cy="23" r="8" stroke={url('rim')} strokeWidth="4"/>
       </g>)}
-      <rect x="43" y="31" width="441" height="146" rx="35" fill="#04090e" stroke="#2d3840" strokeWidth="5"/>
+      <rect x="43" y="31" width="441" height="146" rx="35" fill="#0f0805" stroke="#403124" strokeWidth="5"/>
       <rect x="44" y="23" width="440" height="148" rx="35" fill={url('panel')} stroke={url('rim')} strokeWidth="6"/>
-      <rect x="50" y="29" width="428" height="136" rx="29" stroke="#a6ccda" strokeOpacity=".26"/>
+      <rect x="50" y="29" width="428" height="136" rx="29" stroke="#ffd9ae" strokeOpacity=".26"/>
       {[72, 164, 251, 357, 437].map(x => <g key={x}>
-        <circle cx={x} cy="165" r="2.3" fill="#050d10"/><circle cx={x} cy="164" r="1.5" fill="#9b937f"/>
+        <circle cx={x} cy="165" r="2.3" fill="#0d0704"/><circle cx={x} cy="164" r="1.5" fill="#9b937f"/>
       </g>)}
-      <path d="M158 139V125H214M216 136V150H266V138M318 56H382M376 138H442" stroke="#0a1017" strokeWidth="4"/>
-      <use href={'#'+id+'tube'} stroke="#020b12" strokeWidth="10" transform="translate(2 5)"/>
-      <use href={'#'+id+'tube'} stroke="#526978" strokeWidth="8"/>
-      <use href={'#'+id+'tube'} stroke="#9aafba" strokeOpacity=".76" strokeWidth="2" transform="translate(-1 -1)"/>
+      <path d="M158 139V125H214M216 136V150H266V138M318 56H382M376 138H442" stroke="#140c07" strokeWidth="4"/>
+      <use href={'#'+id+'tube'} stroke="#0e0704" strokeWidth="10" transform="translate(2 5)"/>
+      <use href={'#'+id+'tube'} stroke="#75675a" strokeWidth="8"/>
+      <use href={'#'+id+'tube'} stroke="#c8b8a4" strokeOpacity=".76" strokeWidth="2" transform="translate(-1 -1)"/>
       <g className="sl-current">
         <use href={'#'+id+'tube'} stroke={glow} strokeWidth="13" style={{ filter: 'blur(8px)' }}/>
         <use href={'#'+id+'tube'} stroke={glow} strokeWidth="9"/>

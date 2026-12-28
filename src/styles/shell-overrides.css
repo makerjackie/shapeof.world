@@ -509,7 +509,6 @@ body.experience-shell-active {
   --experience-safe-top: calc(56px + env(safe-area-inset-top, 0px) + 6px);
 }
 .experience-page[data-world-id='periodic-table'] .experience-discovery-nav {position:static;opacity:1;pointer-events:auto}
-.experience-page[data-world-id='periodic-table']:has(.pm-inspector) .experience-header{visibility:hidden;opacity:0;pointer-events:none}
 @media(max-width:720px){
  .experience-page[data-world-id='periodic-table'],.experience-page[data-world-id='periodic-table'] .experience-stage{--experience-header-h:64px;--experience-safe-top:calc(64px + env(safe-area-inset-top,0px) + 4px)}
 }

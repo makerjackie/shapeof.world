@@ -47,7 +47,7 @@ it('switches neon directly in reduced motion, ignores rapid repeats and lets the
     expect(power.getAttribute('aria-pressed')).toBe('false')
     expect(onPower).toHaveBeenLastCalledWith(false)
     expect(host.querySelector('.pm-lab-result')?.textContent).toBe('')
-    click(host.querySelector<HTMLButtonElement>('.pm-neon-heading button')!)
+    click(host.querySelector<HTMLButtonElement>('.pm-try button')!)
     expect(onSpectrum).toHaveBeenCalledTimes(1)
   } finally {
     act(() => root.unmount())

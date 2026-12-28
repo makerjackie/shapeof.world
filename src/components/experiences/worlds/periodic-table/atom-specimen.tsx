@@ -2,7 +2,7 @@
  * src/modules/atom3d.ts at 6f76f56078ed6cd388493e080e77bad6b026645f. MIT; see upstream-LICENSE.txt.
  * Particle projection and nucleus packing are counting illustrations, not a simulation.
  */
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useExperienceI18n } from '~/i18n/experience'
 import { nucleusGeometry, rotatePoint, shellPoint, type Point3 } from './atom-geometry'
 import { completeElementData } from './complete-element-data'
@@ -26,15 +26,17 @@ const circleAt = (node: SVGCircleElement, point: Point3, radius: number, scale: 
  node.setAttribute('r', (radius * scale).toFixed(3))
 }
 
-export function AtomSpecimen({ shells, symbol, reduced, activeShell, onInteract, atomicNumber, massNumber, onShellChange }: {
+export function AtomSpecimen({ shells, symbol, reduced, activeShell, onInteract, atomicNumber, massNumber, onShellChange, children }: {
  shells: number[]; symbol: string; reduced: boolean; activeShell: number | null; onInteract: () => void
  atomicNumber?: number; massNumber?: number; onShellChange?: (shell: number | null) => void
+ /** More about this atom, after its own controls. */
+ children?: ReactNode
 }) {
  const tx = useExperienceI18n(), id = useId().replace(/:/g, '')
  const cloudCanvas = useRef<HTMLCanvasElement>(null), surface = useRef<HTMLDivElement>(null)
  const [mode, setMode] = useState<AtomMode>(() => { try { return localStorage.getItem(VIEW_KEY) === 'cloud' ? 'cloud' : 'structure' } catch { return 'structure' } })
  const [zoomPercent, setZoomPercent] = useState(100)
- const [expanded, setExpanded] = useState(false), [selection, setSelection] = useState<CloudSelection>(null)
+ const [selection, setSelection] = useState<CloudSelection>(null)
  const configuration = useMemo(() => electronConfiguration(symbol), [symbol])
  const cloud = useMemo(() => mode === 'cloud' ? sampleProbabilityCloud(configuration, selection) : null, [mode, configuration, selection])
  const orbital = selection ? configuration.find(s => s.key === selection.subshell) : null
@@ -188,7 +190,7 @@ export function AtomSpecimen({ shells, symbol, reduced, activeShell, onInteract,
  useEffect(() => {
   options.current = { reduced, paused, activeShell, focus, mode, cloud }
   requestDraw.current()
- }, [reduced, paused, activeShell, focus, mode, cloud, expanded])
+ }, [reduced, paused, activeShell, focus, mode, cloud])
 
  useEffect(() => {
   if (activeShell !== null) { setFocus(null); pose.current.x = 0; pose.current.y = 0; requestDraw.current() }
@@ -197,10 +199,7 @@ export function AtomSpecimen({ shells, symbol, reduced, activeShell, onInteract,
  const choose = (kind: Particle) => { onInteract(); onShellChange?.(null); setFocus(current => current === kind ? null : kind) }
  const switchMode = (next: AtomMode) => { onInteract(); setMode(next); try { localStorage.setItem(VIEW_KEY, next) } catch { /* Storage can be unavailable in a private window. */ } }
  const chooseShell = (index: number) => { onInteract(); setFocus(null); onShellChange?.(activeShell === index ? null : index); requestDraw.current() }
- const expand = () => { onInteract(); setExpanded(!expanded); surface.current?.focus({ preventScroll: true }) }
- return <div className={`pm-atom-exhibit pm-atom-studio${expanded ? ' is-expanded' : ''}`} data-focus={focus ?? 'all'} data-mode={mode} data-cut="full" data-zoom={zoomPercent}>
-  <div className="pm-atom-toolbar"><b><sup>{massNumber ?? ''}</sup>{symbol}</b><div className="pm-atom-modes" role="group" aria-label={tx('原子视图')}><button aria-pressed={mode === 'structure'} onClick={() => switchMode('structure')}>{tx('结构示意')}</button><button aria-pressed={mode === 'cloud'} onClick={() => switchMode('cloud')}>{tx('电子云')}</button></div><button className="pm-atom-expand" aria-expanded={expanded} onClick={expand}>{tx(expanded ? '收起观察' : '放大观察')}</button></div>
-  {mode === 'cloud' && <div className="pm-cloud-selection"><label>{tx('观察对象')}<select value={selection?.subshell ?? 'all'} onChange={e => { onInteract(); setSelection(e.target.value === 'all' ? null : { subshell: e.target.value, m: e.target.value.endsWith('p') ? 1 : 0 }) }}><option value="all">{tx('整体电子云')}</option>{configuration.map(s => <option key={s.key} value={s.key}>{s.key} · {tx('单轨道')}</option>)}</select></label>{orbital && orbital.l > 0 && <label>{tx('轨道形状')}<select value={selection!.m} onChange={e => { onInteract(); setSelection({ subshell: orbital.key, m: Number(e.target.value) }) }}>{basisNames[orbital.l].map((name, i) => <option key={i} value={i - orbital.l}>{name}</option>)}</select></label>}</div>}
+ return <div className="pm-atom-studio" data-focus={focus ?? 'all'} data-mode={mode} data-cut="full" data-zoom={zoomPercent}>
   <div ref={surface} className="pm-atom-touch" tabIndex={0} role="group" aria-label={tx('原子视图：方向键旋转，加减号缩放')}
    onPointerDown={e => { if (e.button !== 0) return; onInteract(); e.currentTarget.focus({ preventScroll: true }); e.currentTarget.setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }) }}
    onPointerMove={e => { const previous = pointers.current.get(e.pointerId); if (!previous) return; const other = [...pointers.current.entries()].find(([id]) => id !== e.pointerId)?.[1]; if (other) { const old = Math.hypot(previous.x - other.x, previous.y - other.y), next = Math.hypot(e.clientX - other.x, e.clientY - other.y); if (old > 0) pose.current.scale = clampScale(pose.current.scale * next / old) } else { pose.current.y += (e.clientX - previous.x) * .5; pose.current.x -= (e.clientY - previous.y) * .5 } pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); setZoomPercent(Math.round(pose.current.scale*100)); requestDraw.current() }}
@@ -209,21 +208,28 @@ export function AtomSpecimen({ shells, symbol, reduced, activeShell, onInteract,
    <canvas ref={cloudCanvas} className="pm-probability-canvas" aria-hidden="true"/>
    <svg className="pm-atom-scene" viewBox="-184 -184 368 368" aria-hidden="true">
     <defs>
-     <radialGradient id={`${id}-proton`} cx="30%" cy="25%" r="72%"><stop stopColor="#e5efd7"/><stop offset=".42" stopColor="#819a70"/><stop offset="1" stopColor="#344e3d"/></radialGradient>
-     <radialGradient id={`${id}-neutron`} cx="30%" cy="25%" r="72%"><stop stopColor="#fff9e9"/><stop offset=".42" stopColor="#c8c3ab"/><stop offset="1" stopColor="#797f6c"/></radialGradient>
-     <radialGradient id={`${id}-electron`} cx="30%" cy="25%" r="72%"><stop stopColor="#fff6cf"/><stop offset=".4" stopColor="#c7a151"/><stop offset="1" stopColor="#785326"/></radialGradient>
+     <radialGradient id={`${id}-proton`} cx="30%" cy="25%" r="72%"><stop stopColor="#ffdcc2"/><stop offset=".42" stopColor="#bf6a3f"/><stop offset="1" stopColor="#6b3013"/></radialGradient>
+     <radialGradient id={`${id}-neutron`} cx="30%" cy="25%" r="72%"><stop stopColor="#fffaf0"/><stop offset=".42" stopColor="#cbbfa8"/><stop offset="1" stopColor="#85775f"/></radialGradient>
+     <radialGradient id={`${id}-electron`} cx="30%" cy="25%" r="72%"><stop stopColor="#fff6cf"/><stop offset=".4" stopColor="#d3a33c"/><stop offset="1" stopColor="#7d5417"/></radialGradient>
     </defs>
     <g className="pm-atom-rings" ref={rings}/><g className="pm-atom-particles" ref={scene}/>
    </svg>
   </div>
-  {mode === 'structure' ? <>
-  <div className="pm-atom-shell-picker" role="group" aria-label={tx('电子层')}><button aria-pressed={activeShell === null} onClick={() => { onInteract(); onShellChange?.(null); setFocus(null) }}>{tx('全部')}</button>{shells.map((count, i) => <button key={i} aria-pressed={activeShell === i} aria-label={`${tx('电子层')} ${i + 1}: ${count}`} onClick={() => chooseShell(i)}>{'KLMNOPQ'[i]}<small>{count}</small></button>)}</div>
-  {activeShell !== null && <p className="pm-atom-selection-note" aria-live="polite">{'KLMNOPQ'[activeShell]} · {tx('电子数')} <b>{shells[activeShell]}</b></p>}
-  <div className="pm-atom-ledger" aria-label={tx('点选粒子，观察它的位置')}>
-   {(['proton', 'neutron', 'electron'] as const).map(kind => <button key={kind} data-kind={kind} aria-pressed={focus === kind} onClick={() => choose(kind)}><i aria-hidden="true"/><span>{tx(kind === 'proton' ? '质子' : kind === 'neutron' ? '中子' : '电子')}</span><b key={`${kind}-${kind === 'proton' ? protons : kind === 'neutron' ? neutrons : electrons}`}>{kind === 'proton' ? protons : kind === 'neutron' ? neutrons ?? '—' : electrons}</b></button>)}
+  <div className="pm-atom-side">
+   <div className="pm-atom-modes" role="group" aria-label={tx('原子视图')}><button type="button" aria-pressed={mode === 'structure'} onClick={() => switchMode('structure')}>{tx('结构示意')}</button><button type="button" aria-pressed={mode === 'cloud'} onClick={() => switchMode('cloud')}>{tx('电子云')}</button></div>
+   {mode === 'structure' ? <>
+    <div className="pm-atom-ledger" aria-label={tx('点选粒子，观察它的位置')}>
+     {(['proton', 'neutron', 'electron'] as const).map(kind => <button type="button" key={kind} data-kind={kind} aria-pressed={focus === kind} onClick={() => choose(kind)}><b key={`${kind}-${kind === 'neutron' ? neutrons : protons}`}>{kind === 'proton' ? protons : kind === 'neutron' ? neutrons ?? '—' : electrons}</b><span><i aria-hidden="true"/>{tx(kind === 'proton' ? '质子' : kind === 'neutron' ? '中子' : '电子')}</span></button>)}
+    </div>
+    <div className="pm-chips pm-atom-shell-picker" role="group" aria-label={tx('电子层')}><button type="button" aria-pressed={activeShell === null} onClick={() => { onInteract(); onShellChange?.(null); setFocus(null) }}>{tx('全部')}</button>{shells.map((count, i) => <button type="button" key={i} aria-pressed={activeShell === i} aria-label={`${tx('电子层')} ${i + 1}: ${count}`} onClick={() => chooseShell(i)}>{'KLMNOPQ'[i]}{activeShell === i && <small>{count}</small>}</button>)}</div>
+   </> : <div className="pm-cloud-selection"><label>{tx('观察对象')}<select value={selection?.subshell ?? 'all'} onChange={e => { onInteract(); setSelection(e.target.value === 'all' ? null : { subshell: e.target.value, m: e.target.value.endsWith('p') ? 1 : 0 }) }}><option value="all">{tx('整体电子云')}</option>{configuration.map(s => <option key={s.key} value={s.key}>{s.key} · {tx('单轨道')}</option>)}</select></label>{orbital && orbital.l > 0 && <label>{tx('轨道形状')}<select value={selection!.m} onChange={e => { onInteract(); setSelection({ subshell: orbital.key, m: Number(e.target.value) }) }}>{basisNames[orbital.l].map((name, i) => <option key={i} value={i - orbital.l}>{name}</option>)}</select></label>}</div>}
+   <div className="pm-atom-actions">
+    <button type="button" aria-label={tx('缩小原子')} disabled={zoomPercent <= 65} onClick={() => zoomBy(-.25)}>−</button><button type="button" aria-label={tx('放大原子')} disabled={zoomPercent >= 320} onClick={() => zoomBy(.25)}>+</button>
+    {mode === 'structure' && !reduced && <button type="button" disabled={activeShell !== null || focus === 'proton' || focus === 'neutron'} aria-pressed={paused} onClick={() => { onInteract(); setPaused(!paused) }}>{tx(paused ? '继续运动' : '暂停运动')}</button>}
+    <button type="button" onClick={() => { onInteract(); pose.current = { ...INITIAL }; setZoomPercent(100); requestDraw.current() }}>{tx('复位')}</button>
+   </div>
+   {mode === 'structure' ? <p className="pm-fine">{tx('分层计数示意，非真实轨道；尺寸不按比例。')}</p> : <><p className="pm-fine">{tx('疏密表示概率，点不代表电子。')} {tx(selection ? '单轨道，非整个原子。' : '整体为按电子数加权的球平均密度。')}</p><details className="pm-cloud-model"><summary>{tx('模型说明')} · {symbol === 'H' ? 'H' : tx('多电子近似')}</summary><p>{tx(symbol === 'H' ? '氢：非相对论解析解，固定核。' : '类氢屏蔽近似，未计电子关联和相对论效应。')}</p>{completeElementData[symbol]?.configPredicted && <p>{tx('此电子排布包含理论预测。')}</p>}<p>{tx('分布静态；金点为核。自动缩放，大小不可比较。')}</p><a href="https://openstax.org/books/university-physics-volume-3/pages/8-1-the-hydrogen-atom" target="_blank" rel="noreferrer">{tx('来源')} ↗</a></details></>}
+   {children}
   </div>
-  </> : <div className="pm-cloud-tools"><p>{tx('疏密表示概率，点不代表电子。')}</p></div>}
-  <div className="pm-atom-actions"><div className="pm-atom-zoom" role="group" aria-label={tx('原子缩放')}><button aria-label={tx('缩小原子')} disabled={zoomPercent<=65} onClick={()=>zoomBy(-.25)}>−</button><output>{zoomPercent}%</output><button aria-label={tx('放大原子')} disabled={zoomPercent>=320} onClick={()=>zoomBy(.25)}>+</button></div><div className="pm-atom-controls">{mode === 'structure' && <button disabled={reduced || activeShell !== null || focus === 'proton' || focus === 'neutron'} aria-pressed={paused} onClick={() => { onInteract(); setPaused(!paused) }}>{tx(reduced ? '已减少动态效果' : paused ? '继续运动' : '暂停运动')}</button>}<button onClick={() => { onInteract(); pose.current = { ...INITIAL }; setZoomPercent(100); requestDraw.current() }}>{tx('复位')}</button></div></div><p className="pm-atom-gesture">{tx('拖动旋转 · 滚轮或双指缩放')}</p>
-  {mode === 'structure' ? <small>{tx('分层计数示意，非真实轨道；尺寸不按比例。')}</small> : <><small>{tx(selection ? '单轨道，非整个原子。' : '整体为按电子数加权的球平均密度。')}</small><details className="pm-cloud-model"><summary>{tx('模型说明')} · {symbol === 'H' ? 'H' : tx('多电子近似')}</summary><p>{tx(symbol === 'H' ? '氢：非相对论解析解，固定核。' : '类氢屏蔽近似，未计电子关联和相对论效应。')}</p>{completeElementData[symbol]?.configPredicted && <p>{tx('此电子排布包含理论预测。')}</p>}<p>{tx('分布静态；金点为核。自动缩放，大小不可比较。')}</p><a href="https://openstax.org/books/university-physics-volume-3/pages/8-1-the-hydrogen-atom" target="_blank" rel="noreferrer">{tx('来源')} ↗</a></details></>}
  </div>
 }
