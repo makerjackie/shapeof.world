@@ -244,7 +244,7 @@ export class Theatre {
     for (const [id, up] of [['red', top], ['green', green > 0 ? green : Math.min(green, -1.3)]] as const) {
       const mark = this.marks.get(id); if (!mark) continue
       const p = level.clone().multiplyScalar(Math.cos(up * RAD)).addScaledVector(v.up, Math.sin(up * RAD)), z = p.dot(v.ahead), at = (0.5 - (p.dot(v.over) / z / v.slope + v.shift.y) / 2) * this.tall
-      mark.style.transform = `translateY(${at.toFixed(1)}px)`; mark.style.visibility = top > 1 && up < 70 && z > 0 && at > this.tall * (this.narrow ? 0.575 : 0.12) && at < this.tall * 0.79 ? 'visible' : 'hidden'
+      mark.style.transform = `translateY(${at.toFixed(1)}px)`; mark.style.visibility = top > 1 && up < 70 && z > 0 && at > this.tall * (this.narrow ? 0.575 : 0.12) && at < this.tall * (this.tall < 700 ? 0.68 : 0.79) ? 'visible' : 'hidden'
     }
   }
 

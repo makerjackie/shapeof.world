@@ -65,3 +65,8 @@
   .aur-section figcaption { display: none; }
   .aur-ruler { top: 25cqh; height: 44cqh; }
 }
+/* A small phone held sideways: wider lines, and no drawing under them. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.aur-facts) .wk-title { max-width: 41cqw; }
+  .aur-section { display: none; }
+}
