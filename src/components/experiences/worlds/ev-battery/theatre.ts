@@ -212,7 +212,7 @@ export class Theatre {
   private dive(d: number, delta: number) {
     const tall = this.narrow, { gl } = this.studio
     if (d < 4.62) {
-      const k = Math.min(4, Math.floor(d)), pose = (n: number) => this.aim(n > 4 ? DIVE() : KEYS[n](d, tall)), t = d - k, eye = this.drift(this.between(pose(k), pose(k + 1), k === 4 ? ease(0, 1, t / .62) : ease(0, 1, t)), d > 3.4 ? .05 : .045), bare = ease(3.12, 3.72, d), out = ease(3.36, 3.99, d)
+      const k = Math.min(4, Math.floor(d)), low = this.tall < 480 ? .13 : .2, /* On a short screen the far cells would run into the words. */ pose = (n: number) => this.aim(n > 4 ? DIVE() : n === 3 ? { ...KEYS[3](d, tall), pitch: low } : KEYS[n](d, tall)), t = d - k, eye = this.drift(this.between(pose(k), pose(k + 1), k === 4 ? ease(0, 1, t / .62) : ease(0, 1, t)), d > 3.4 ? .05 : .045), bare = ease(3.12, 3.72, d), out = ease(3.36, 3.99, d)
       this.eye = eye; this.look(eye, 1 - .8 * ease(4.1, 4.5, d)); mixAir(this.tint, AIR.pack, AIR.roll, ease(2.9, 3.7, d)); this.backdrop(); this.open = mix(mix(mix(3, 5, ease(.4, 1, d)), 10, ease(1.4, 2, d)), 30, ease(2.4, 3, d)); if (d > 3.2) this.open = mix(20, 9, ease(3.4, 4, d))
       const { group } = this.roll, [x, y, z] = cellAt(d); group.position.set(x, y, z); group.scale.setScalar(.001); this.roll.set(bare, out); const white = ease(3.02, 3.26, d)
       if (white < 1) { this.pack.set(d); if (group.parent !== this.pack.scene) this.pack.scene.add(group); const alone = ease(.1, .46, d); this.pack.dress(alone < 1); this.render(this.pack.scene); if (alone > 0 && alone < 1) { this.studio.keep(); this.pack.dress(false); this.render(this.pack.scene); this.studio.melt(1 - alone) } }
