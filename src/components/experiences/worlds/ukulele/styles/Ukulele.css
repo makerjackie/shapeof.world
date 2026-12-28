@@ -71,6 +71,10 @@
 .uke-place[data-next] i { border-color: var(--uke-accent); }
 .uke-place[data-next] i::after { content: ''; position: absolute; inset: -8px; border: 2px solid var(--uke-accent); border-radius: 50%; animation: uke-next 1.5s ease-out infinite; }
 @keyframes uke-next { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+/* the tune, drawn from place to place as it is played */
+.uke-thread { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 3px rgba(20, 8, 0, .9)); }
+.uke-thread path { fill: none; stroke: #ffc98a; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 1 1.2; stroke-dashoffset: 1.1; opacity: 0; }
+.uke-thread path[data-on] { stroke-dashoffset: 0; opacity: calc(1 - var(--age, 0) * .14); transition: stroke-dashoffset .26s ease-out, opacity var(--wk-move); }
 .uke-place.is-hit i { animation: uke-hit .7s ease-out; }
 .uke-place[data-pressed].is-hit i { animation-name: uke-under; }
 @keyframes uke-under { from, 60% { opacity: 0; } }
@@ -154,4 +158,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .uke-world .uke-handle i, .uke-world .uke-place i, .uke-world .uke-place i::after { animation: none !important; }
+  .uke-world .uke-thread path { transition: none; }
 }

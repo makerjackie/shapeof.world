@@ -64,6 +64,7 @@ export type Marks = {
   left: HTMLElement | null
   rest: HTMLElement | null
   places: ReadonlyArray<HTMLElement | null>
+  thread: SVGSVGElement | null
   tab: HTMLCanvasElement | null
   diagram: HTMLCanvasElement | null
 }
@@ -383,7 +384,7 @@ export class UkuleleController {
     if (this.disposed) return
     if (this.score === this.line) {
       this.stopScore()
-      this.later(500, () => this.set({ turn: true, notes: 0 }))
+      this.later(1500, () => this.set({ turn: true, notes: 0 })) // long enough to look at the whole thread
       return
     }
     this.set({ playing: false, time: this.score?.duration ?? 0 })
@@ -768,6 +769,25 @@ export class UkuleleController {
     }
   }
 
+  /** The way the tune goes from place to place. Each stretch bows to its own left, so there and back do not coincide. */
+  private weave(thread: SVGSVGElement, spots: ReadonlyArray<readonly [number, number]>) {
+    const key = spots.join()
+    if (thread.dataset.at === key) return
+    thread.dataset.at = key
+    LINE.slice(1).forEach((n, i) => {
+      const [ax, ay] = spots[LINE[i].place]
+      const [bx, by] = spots[n.place]
+      const long = Math.hypot(bx - ax, by - ay)
+      const path = thread.children[i]
+      if (long < 34) return path?.setAttribute('d', '')
+      const ux = (bx - ax) / long
+      const uy = (by - ay) / long
+      const bow = Math.min(26, long * 0.2)
+      const end = 14 // stops at the rim of the mark
+      path?.setAttribute('d', `M${(ax + ux * end).toFixed(1)} ${(ay + uy * end).toFixed(1)}Q${((ax + bx) / 2 + uy * bow).toFixed(1)} ${((ay + by) / 2 - ux * bow).toFixed(1)} ${(bx - ux * end).toFixed(1)} ${(by - uy * end).toFixed(1)}`)
+    })
+  }
+
   /** Put the marks on the page where the instrument is on the screen. */
   private place(calm: boolean) {
     const m = this.d.marks()
@@ -784,10 +804,9 @@ export class UkuleleController {
     m.root.style.setProperty('--uke-beside', `${edge.toFixed(1)}px`)
 
     at(m.handle, scene.fingerPoint(A))
-    PLACES.forEach((p, i) => {
-      const z = fingerZ(p.f)
-      at(m.places[i], scene.project(stringX(p.s, z), 0.0046, z))
-    })
+    const spots = PLACES.map((p) => scene.project(stringX(p.s, fingerZ(p.f)), 0.0046, fingerZ(p.f)))
+    spots.forEach((p, i) => at(m.places[i], p))
+    if (m.thread) this.weave(m.thread, spots)
 
     if (m.ruler) {
       const x = 0.0405

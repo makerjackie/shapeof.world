@@ -46,6 +46,7 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
   const traceRef = useRef<HTMLCanvasElement>(null)
   const handleRef = useRef<HTMLDivElement>(null)
   const rulerRef = useRef<SVGSVGElement>(null)
+  const threadRef = useRef<SVGSVGElement>(null)
   const leftRef = useRef<HTMLSpanElement>(null)
   const restRef = useRef<HTMLSpanElement>(null)
   const placeRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -75,7 +76,7 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
 
     const marks = (): Marks => ({
       root, trace: traceRef.current, handle: handleRef.current, ruler: rulerRef.current, left: leftRef.current, rest: restRef.current,
-      places: placeRefs.current, tab: tabRef.current, diagram: diagramRef.current,
+      places: placeRefs.current, thread: threadRef.current, tab: tabRef.current, diagram: diagramRef.current,
     })
     let ctl: UkuleleController
     try {
@@ -284,6 +285,13 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
 
           {places && (
             <div className="uke-places" data-experience-overlay="true" role="group" aria-label={tx('这句歌用到的位置')}>
+              {step === 'song' && (
+                <svg ref={threadRef} className="uke-thread" aria-hidden="true">
+                  {LINE.slice(1).map((_, i) => (
+                    <path key={i} pathLength={1} data-on={ui.notes > i + 1 || undefined} style={{ '--age': Math.min(4, Math.max(0, ui.notes - i - 2)) } as CSSProperties} />
+                  ))}
+                </svg>
+              )}
               {PLACES.map((p, i) => (
                 <button key={i} type="button" ref={(node) => { placeRefs.current[i] = node }} className="uke-place" hidden={i >= shownPlaces}
                   data-tried={(step === 'song' ? true : ui.tried.includes(i)) || undefined} data-next={i === next || undefined} data-pressed={p.f > 0 || undefined}
