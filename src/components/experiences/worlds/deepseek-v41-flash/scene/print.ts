@@ -12,7 +12,7 @@ function typeset(ctx: CanvasRenderingContext2D, print: Print, shape: number, foi
   const text = (title: string, size: number, y: number, isMono: boolean, bold: number) => {
     const family = isMono ? mono : regular
     ctx.font = bold + ' ' + size + 'px ' + family
-    const available = tileW * ratio * .81
+    const available = tileW * ratio * (print.large ? .866 : .81)
     const allowed = Math.min(size, size * available / Math.max(1, ctx.measureText(title).width))
     if (size !== allowed) ctx.font = bold + ' ' + allowed + 'px ' + family
     ctx.fillText(title, 0, y)
@@ -21,9 +21,9 @@ function typeset(ctx: CanvasRenderingContext2D, print: Print, shape: number, foi
   ctx.textBaseline = 'middle'
   ctx.fillStyle = css(print.ink ?? (foil ? 0x341a0c : 0xedfbff))
   if (print.detail) {
-    text(print.title, 89, -26, print.mono ?? false, 700)
-    text(print.detail, 40, 51, true, 600)
-  } else text(print.title, 96, 0, print.mono ?? false, 640)
+    text(print.title, print.large ? 97 : 89, -26, print.mono ?? false, 700)
+    text(print.detail, print.large ? 48 : 40, 51, true, 600)
+  } else text(print.title, print.large ? 125 : 96, 0, print.mono ?? false, print.large ? 700 : 640)
 }
 
 /** Hardware and software paths use this same local typographic atlas. No external fonts. */

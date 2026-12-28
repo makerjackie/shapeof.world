@@ -6,7 +6,13 @@ import { records } from './lab'
 import { traceText } from './trace'
 import { pct, pieceInfo, pretty, sum, visible } from './model'
 import type { Session } from './session'
-import { Evidence } from './Bench'
+import { Evidence } from './Controls'
+import { BoardFacts, MachineFacts } from './MachineFacts'
+import { MiniBudget, FlowFacts, WireFacts } from './NetworkFacts'
+import { Learn, Library, Principle } from './Operators'
+import { operators } from './evidence/operators'
+import { tr } from './pathway'
+import './styles/microscope.css'
 
 interface Props { ui: Session }
 const snapshot = 'https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/tree/' + revision
@@ -31,11 +37,19 @@ export function Inspector({ ui }: Props) {
       if (prev instanceof HTMLElement && prev.isConnected) prev.focus({ preventScroll:true })
     }
   }, [])
-  const code = s.at === 'tokens' ? 'ID ' + item.id : w[s.at]
+  useEffect(() => {
+    const card = dialog.current?.querySelector<HTMLElement>('.wk-card')
+    if (card) card.scrollTop=0
+    if (ui.topic) dialog.current?.querySelector<HTMLElement>('.ds-back-facts')?.focus({preventScroll:true})
+    else dialog.current?.querySelector<HTMLButtonElement>('.wk-card-head button')?.focus({preventScroll:true})
+  },[ui.topic])
+  const code = ui.topic ? tr(lab.lang,operators[ui.topic].name) : s.at === 'tokens' ? 'ID ' + item.id : w[s.at]
   return <dialog ref={dialog} className="ds-dialog" data-experience-overlay="true" aria-label={w.info}
     onCancel={e => {e.preventDefault(); close()}} onClick={e => { if (e.target === e.currentTarget) close() }}>
     <Card kicker={'DeepSeek-V4.1-Flash  ·  ' + w.info} title={code} onClose={close} closeLabel={w.close}>
+      {ui.topic ? <Principle key={ui.topic} ui={ui} id={ui.topic}/> : <>
       <Facts ui={ui} />
+      <Library ui={ui}/>
       <details>
         <summary>{w.appendix}</summary>
         <Architecture ui={ui} />
@@ -49,6 +63,7 @@ export function Inspector({ ui }: Props) {
           'The local window has 128 slots. Text can also attend to up to eight global entries. Both paths share one softmax. We sum weights by position and downweight repeated image swatches.')}</p>
         <p>{line('每种语言用 17 段自制短语拟合线性输出，词表只含 6 个候选。多接几步可能不通顺。温度只改变分布。注意力反映一次加权，不能单独解释输出。',
           'A linear readout learns from 17 short phrases per language. Six possible endings limit fluency. Temperature changes only the distribution. Attention alone cannot explain an output.')}</p>
+        <MiniBudget ui={ui}/>
         <code>d = {miniSpec.width} · k = {miniSpec.global} · MoE {miniSpec.experts} → {miniSpec.active} + {miniSpec.shared}</code>
       </details>
       <Trace ui={ui} />
@@ -62,8 +77,31 @@ export function Inspector({ ui }: Props) {
         <a href={snapshot} target="_blank" rel="noreferrer">{w.sourceCode} ↗</a>
         <a href="https://arxiv.org/abs/2609.19969" target="_blank" rel="noreferrer">{w.report} ↗</a>
       </details>
+      </>}
     </Card>
   </dialog>
+}
+
+/** Use the same reference as the rendered ticks. Keep unrounded values for the difference. */
+function Coordinates({ ui }: Props) {
+  const { lab: { scene, step }, copy: { line, activeLabel, referenceLabel } } = ui
+  const ref = scene.reference
+  if (!ref) return null
+  return <section className="ds-coordinates">
+    <details>
+      <summary>{line('逐根核对右侧 H 的金刻度', 'Check the gold marks on H')}</summary>
+      <p>{line('从左到右依次编号。柱子和短刻度共用零线，向下为负。左侧 E 按同一编号查表，各维相同。',
+        'Read left to right. Bars and marks use the same zero line. Down is negative. The two E vectors match because the ID is the same.')}</p>
+      <table>
+        <thead><tr><th scope="col">H</th><th scope="col">{activeLabel}</th><th scope="col">{referenceLabel}</th>
+          <th scope="col">{line('相差', 'Abs. gap')}</th></tr></thead>
+        <tbody>{step.hidden.map((v,i) => <tr key={i}>
+          <th scope="row">{i+1}</th><td>{v.toFixed(3)}</td><td>{ref.hidden[i].toFixed(3)}</td>
+          <td>{Math.abs(v - ref.hidden[i]).toFixed(3)}</td>
+        </tr>)}</tbody>
+      </table>
+    </details>
+  </section>
 }
 
 /** Both rows refer to the shared ending, even when an earlier query is selected. */
@@ -127,6 +165,10 @@ function Facts({ ui }: Props) {
   const { w, lab, set, copy:{line} } = ui
   const { s, position, lang, input, step, choices, compare, attention, slots, imageWeight, vision, cell,
     imageSlot, ced, layer, sparse, gate, expert, rank } = lab
+  if (s.at==='machine') return <MachineFacts ui={ui}/>
+  if (s.at==='board') return <BoardFacts ui={ui}/>
+  if (s.at==='flow') return <FlowFacts ui={ui}/>
+  if (s.at==='neurons') return <WireFacts ui={ui}/>
   const p = input.tokens[input.selected]
   const span = input.selected <= input.end ? pieceInfo(lang, s.scene, input.cut + input.selected) : null
   const selectedRows = lookupRows(step.ngram, layer.id === 1 ? 1 : 14)
@@ -146,14 +188,15 @@ function Facts({ ui }: Props) {
   if (s.at === 'context' && compare) return <>
     <Evidence type="mini">{w.mini} · {visible(p.text)} · ID {p.id}</Evidence>
     <Row label={line('此处可见', 'Visible here')}>{position + 1} / {lab.run.steps.length}</Row>
-    <p>{line('金线粗细按当前片段分给每个位置的注意力绘制。这里只裁去开头的 ID，不改写剩下的片段。',
-      'The width of each gold line maps to attention from the selected token. Trimming removes leading IDs and keeps the remaining pieces intact.')}</p>
+    <p>{line('下方弧线粗细按当前片段分给每个位置的注意力绘制。这里只裁去开头的 ID，不改写剩下的片段。',
+      'The width of each arc below the token maps to attention from the selected token. Trimming removes leading IDs and keeps the remaining pieces intact.')}</p>
     {slots > 0 && <Row label={w.imageSpan}>{pct(imageWeight)}</Row>}
     <div className="ds-weights">{input.tokens.map((t,i) =>
       <div key={i}><span>{visible(t.text)}</span><b>{pct(attention[i])}</b></div>)}</div>
     <Row label={w.experts}>{step.gate.selected.map((id,i) => '#' + id + ' × ' + step.gate.weights[i].toFixed(3)).join('  ')}</Row>
     <code>E = [{vector(step.embedding)}]</code>
     <code>H = [{vector(step.hidden)}]</code>
+    <Coordinates ui={ui} />
     <Endings ui={ui} />
     {s.future && <Row label={line('只改后文重新计算', 'Fresh pass without full stop')}>ΔH = {compare.suffix.toFixed(8)}</Row>}
     <ImageEffect ui={ui} />
@@ -224,6 +267,7 @@ function Facts({ ui }: Props) {
   </>
   if (s.at === 'moe') return <>
     <Evidence type="architecture">{w.architecture} · Gate.forward</Evidence>
+    <Learn ui={ui} ids={['route','softplus','silu','swiglu']}/>
     <p>{line('对文本先算 s = √softplus(z)。按 s + b 的前六名挑专家，再取入选者原分 s 归一化并乘 1.5。图像位置有另一套挑选偏置。',
       'For text, s = √softplus(z). The six highest s + b scores win. Normalize their original s values, then multiply by 1.5. Image slots use separate selection biases.')}</p>
     <Evidence type="mini">{w.mini} · {line('独立门控算例', 'Separate worked gate')}</Evidence>
@@ -238,6 +282,7 @@ function Facts({ ui }: Props) {
   </>
   if (s.at === 'engram') return <>
     <Evidence type="verified">{w.verified} · Engram L{s.layer}</Evidence>
+    <Learn ui={ui} ids={['engramHash','engram','sigmoid']}/>
     <code>ID  {step.ngram.join(' → ')}</code>
     <p>{line('从当前词往回取 2、3、4 个相邻片段。每种长度有 8 个哈希头。以下是公开规则算出的零起行号，未读取表值。',
       'Look back two, three and four tokens, including this token. Each order has eight hash heads. These zero-based addresses follow public rules. Table values are unavailable.')}</p>

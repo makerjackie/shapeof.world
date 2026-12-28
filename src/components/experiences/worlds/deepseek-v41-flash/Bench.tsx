@@ -1,40 +1,13 @@
-import { ArrowBendDownRight, ArrowUUpLeft, CaretRight, DotsThree, ImageSquare, Shuffle } from '@phosphor-icons/react'
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { ArrowBendDownRight, ArrowUUpLeft, CaretRight, DotsThree, Graph, ImageSquare, Shuffle, Stack } from '@phosphor-icons/react'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { Action, Slider, Tabs } from '~/components/experiences/world-kit'
-import type { Source } from './contract'
+import { ContextTabs, Evidence, Range } from './Controls'
 import { lookupRows } from './evidence'
 import { ANCHOR, MAX_POSITION, MAX_TAIL, pct, pieceInfo, pretty, visible, type Setup } from './model'
 import type { Session } from './session'
+import { Exploration } from './Exploration'
 
 type WithUI = { ui: Session }
-export function Evidence({ type, children }: { type: Source; children: ReactNode }) {
-  return <span className="ds-proof" data-evidence={type}>{children}</span>
-}
-
-function Range({ name, value, min, max, show, step = 1, set }: {
-  name: string; value: number; min: number; max: number; show?: string; step?: number; set: (value: number) => void
-}) {
-  const text = show ?? pretty(value)
-  return <label className="ds-range">
-    <span>{name}</span>
-    <Slider label={name} min={min} max={max} value={value} step={step} readout={text} onChange={set} />
-    <output>{text}</output>
-  </label>
-}
-
-function ContextTabs({ ui }: WithUI) {
-  const { lab: { s }, w, alter } = ui
-  return <Tabs label={w.scene} value={s.scene ? '1' : '0'}
-    tabs={[{id:'0', label:w.fruit}, {id:'1', label:w.phone}]}
-    onChange={value => {
-      const scene = value === '1' ? 1 : 0
-      if (s.scene === scene) return
-      // Switching the scene after picking the common ending is itself the experiment.
-      const at = s.at === 'tokens' && s.shown ? 'context' : s.at
-      alter({ scene, at, shown: at !== 'tokens', focus: at !== 'tokens' })
-    }} />
-}
-
 function Pieces({ ui }: WithUI) {
   const { lab: { s, input, attention, slots }, w, onPick, alter } = ui
   const { raw, selected, cut, end } = input
@@ -68,7 +41,9 @@ function Reading({ ui }: WithUI) {
   return <>
     <div className="ds-runline">
       <ContextTabs ui={ui} />
-      {first ? <span className="ds-subtle">{tokens.length}{line(' 个文字片段', ' text tokens')}</span>
+      {first ? <button className="ds-inline ds-enter-machine" type="button" onClick={()=>ui.go('machine')}>
+          <Stack />{line('拆开 40 层','Open 40 layers')}<CaretRight />
+        </button>
         : <button type="button" className="ds-inline" aria-pressed={s.future} onClick={() => set({ future: !s.future, pick: -1, shown: true })}>
           {s.future ? w.removeAfter : '+ ' + w.after}</button>}
     </div>
@@ -80,8 +55,13 @@ function Reading({ ui }: WithUI) {
         <small>{span.end - span.start} B</small>
         <CaretRight />
       </button>}
-    {first && !slots && <button type="button" className="ds-quiet" onClick={() => ui.go('crop')}><ImageSquare />{line('在前面加张图', 'Put an image first')}</button>}
-    {first && !!slots && <button type="button" className="ds-quiet" onClick={() => alter({ image: false })}><ArrowUUpLeft />{w.onlyText}</button>}
+    {first && <div className="ds-runline ds-gateways">
+      {!slots ? <button type="button" className="ds-quiet" onClick={() => ui.go('crop')}><ImageSquare />{line('在前面加张图', 'Add an image')}</button>
+        : <button type="button" className="ds-quiet" onClick={() => alter({ image: false })}><ArrowUUpLeft />{w.onlyText}</button>}
+      <button type="button" className="ds-inline ds-enter-flow" onClick={()=>ui.go('flow',{point:0})}>
+        <Graph />{line('追踪神经网络','Trace the network')}<CaretRight />
+      </button>
+    </div>}
     {!first && rows && <>
       <Range name={w.prefix} value={end} min={0} max={raw.ids.length - 1}
         show={end + ' / ' + (raw.ids.length - 1)}
@@ -276,6 +256,7 @@ function Sampling({ ui }: WithUI) {
 export function Bench({ ui }: WithUI) {
   const { lab: { s } } = ui
   const content = { tokens:Reading, context:Reading, crop:ImageInput, merge:ImageInput,
+    machine:Exploration, board:Exploration, flow:Exploration, neurons:Exploration,
     ced:ReadingLoad, sparse:Sparse, moe:Routing, engram:Lookup, sample:Sampling, again:Sampling }
   const Content = content[s.at]
   return <section className="ds-bench" data-experience-overlay="true" aria-label={ui.w[s.at]}>

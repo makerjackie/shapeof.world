@@ -77,7 +77,7 @@ try {
       await shot(page,key+'-fresh',850)
       await press('.ds-sentence [data-end]')
       await hit(q('.ds-runline .wk-tabs button').nth(1))
-      const chapters=['context','crop','merge','ced','sparse','moe','engram','sample','again']
+      const chapters=['context','crop','merge','machine','board','ced','sparse','moe','engram','flow','neurons','sample','again']
       for(const [idx,at] of chapters.entries()) {
         if(idx>0) {
           await press('.wk-next')

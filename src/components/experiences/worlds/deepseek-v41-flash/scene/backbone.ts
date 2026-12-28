@@ -9,25 +9,29 @@ interface Rack {
 }
 
 /** Physical spacing is deliberately exaggerated. The source of every connection is Layer. */
-function backbone(m: Assembly, p: SceneProps, opening: boolean, wide: boolean): Rack {
+export const openWidth = (aspect: number) => clamp(3.49 + (aspect - 2.22) * 1.22,3.49,5.1)
+
+function backbone(m: Assembly, p: SceneProps, opening: boolean, wide: boolean, across = 0): Rack {
   const r: Rack = { right: [], left: [], front: [] }
   const { layers, layer } = p
   const selected = layers[layer]
   const n = layers.length, half = n / 2
-  const w = opening ? (wide ? 5.3 : 4.3) : 2.08
-  const d = opening ? 3.85 : 1.7
-  const pitch = opening ? (wide ? .132 : .158) : .129
+  const w = across || (opening ? (wide ? 5.3 : 4.3) : 2.08)
+  const d = across ? 3.05 : opening ? 3.85 : 1.7
+  const pitch = across ? .183 : opening ? (wide ? .132 : .158) : .129
   const split = opening ? 1.05 : .44
   const stride = opening ? (wide ? 1.06 : .42) : 0
   const x = opening ? 0 : -2.75
   for (const item of layers) {
     const { id, kind, engram } = item
     const side = id < half ? -1 : 1
-    const y = side * split + (id - (side === 1 ? half : half - 1)) * pitch
+    const y = across
+      ? (id % half + .5 - half / 2) * pitch + .21 * side
+      : side * split + (id - (side === 1 ? half : half - 1)) * pitch
     const isActive = !opening && layer === id
     const shared = !opening && (selected?.kv === id || selected?.index === id)
     const rest = opening ? 0 : isActive ? .38 : shared ? .21 : 0
-    const off = opening ? stride * side + .12 * (id - half) / half : x
+    const off = across ? side * (across / 2 + 1.78) : opening ? stride * side + .12 * (id - half) / half : x
     const paint = side < 0 ? 0x28bba9 : 0x737eda
     const keyed = kind === 'Full' || kind === 'Reindex'
     const color = isActive ? gold : shared ? mint : tint(paint, keyed ? 1.33 : opening ? .97 : .65)
@@ -57,15 +61,17 @@ function backbone(m: Assembly, p: SceneProps, opening: boolean, wide: boolean): 
 
 export function opening(p: SceneProps, aspect: number): Assembly {
   const wide = aspect > 1.08
-  const m = newModel(wide ? .55 : .43, .365, wide ? -.165 : -.045)
-  const rack = backbone(m, p, true, wide)
+  // A low pane has enough space for two full banks side by side.
+  const across = aspect >= 2.18 ? openWidth(aspect) : 0
+  const m = across ? newModel(.249,.312,-.021) : newModel(wide ? .55 : .43, .365, wide ? -.165 : -.045)
+  const rack = backbone(m, p, true, wide, across)
   const last = rack.right.length - 1
   if (last < 1) return m
   const split = Math.floor((last + 1) / 2)
   // A single moving pulse successively visits the 40 layers in order.
   const lower = rack.front[split - 1], upper = rack.front[split]
-  const entry: V = [-.09, .88, 3.12]
-  const chipSize = p.focus ? 3.15 : 2.79
+  const entry: V = across ? [.75,.84,3.12] : [-.09, .88, 3.12]
+  const chipSize = p.focus ? 3.15 : across ? 3 : 2.79
   const start = add(entry, [0, -.30 * chipSize, -.25])
   const first = rack.front[0]
   const chain = [
@@ -95,8 +101,10 @@ export function opening(p: SceneProps, aspect: number): Assembly {
   const cork = p.layers.find(l => l.id === split)
   const seam: V = [0, .04, -.31]
   if (cork) {
-    const a = rack.right[split - 1], b = rack.right[split]
-    const trunk = curve(a, add(a, [.31, 1.65, .7]), add(b, [1.09, -1.12, .63]), b)
+    const a = rack.right[split - 1], b = across ? rack.left[split] : rack.right[split]
+    const trunk = across
+      ? curve(a,add(a,[2.53,.82,.41]),add(b,[-1.16,-.64,.39]),b)
+      : curve(a, add(a, [.31, 1.65, .7]), add(b, [1.09, -1.12, .63]), b)
     path(m, trunk, cyan, 2.62, true, .2)
     light(m, b, 2.2, mint, .5)
     light(m, a, 2.4, cyan, .4)

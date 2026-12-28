@@ -18,7 +18,25 @@ export interface State {
   frame?: ImageFrame
 }
 
+interface AttentionFlow {
+  q: Vector
+  k: Vector
+  v: Vector
+  p: Vector
+  context: Vector
+}
+
+/** Existing intermediate vectors of one forward step. No UI or graph objects. */
+interface FeatureFlow {
+  input: Vector
+  enc: AttentionFlow
+  dec: AttentionFlow
+  decoder: Vector
+  parts: readonly Vector[] // weighted contributions: shared, rank 1, rank 2
+}
+
 export interface FeatureStep extends MiniStep {
+  readonly flow: FeatureFlow
   encoder: Vector
   buckets: Vector
   globalPositions: Vector
@@ -27,11 +45,13 @@ export interface FeatureStep extends MiniStep {
 
 function matrix(seed: number) {
   const w = Array.from({ length: d }, (_, i) => fixed(seed + i, d, scale))
-  return (x: Vector) => {
+  const apply = (x: Vector) => {
     const out = new Array<number>(d)
     for (let i = 0; i < d; i++) out[i] = dot(w[i], x)
     return out
   }
+  // Retain the actual rows for the optional, read-only network microscope.
+  return Object.assign(apply, { rows: w as readonly Vector[] })
 }
 
 const q0 = matrix(3000), k0 = matrix(3020), v0 = matrix(3040)
@@ -40,8 +60,10 @@ const kg = matrix(3120), vg = matrix(3140)
 const shade = fixed(3160, d)
 const light = fixed(3161, d)
 
+export function lexicalRow(id: number) { return fixed(4000 + id, d) }
+
 function embed(id: number, image: boolean) {
-  if (!image) return norm(fixed(4000 + id, d))
+  if (!image) return norm(lexicalRow(id))
   if (id > 1) return norm(fixed(3170 + id, d)) // independent delimiters
   return norm(shade.map((x, i) => x + id * light[i]))
 }
@@ -111,10 +133,10 @@ function attend(
     if (weights !== probs) weights[j] += probs[i]
     for (let c = 0; c < d; c++) out[c] += probs[i] * value[c]
   }
-  return { out, weights, globalPositions }
+  return { out, weights, globalPositions, probs }
 }
 
-interface ImageFrame { window: Pair; previous?: ImageFrame }
+interface ImageFrame { local: Pair; window: Pair; previous?: ImageFrame }
 type Readout = (hidden: Vector) => Vector
 
 /** The one-layer decoder projects all K/V directly from encoder states. Hence
@@ -133,9 +155,16 @@ class ImageStep implements FeatureStep {
   #position: number
   #frame: ImageFrame
   #head: Readout
-  #result?: { attention: Vector; hidden: Vector; gate: Gate; logits: Vector }
+  #input: Vector
+  #query: Vector
+  #context: Vector
+  #result?: { attention: Vector; hidden: Vector; gate: Gate; logits: Vector; flow: FeatureFlow }
 
-  constructor(embedding: Vector, encoder: Vector, position: number, frame: ImageFrame, head: Readout) {
+  constructor(embedding: Vector, encoder: Vector, position: number, frame: ImageFrame, head: Readout,
+    input: Vector, query: Vector, context: Vector) {
+    this.#input = input
+    this.#query = query
+    this.#context = context
     this.embedding = embedding
     this.encoder = encoder
     this.attentionStart = Math.max(0, position + 1 - miniSpec.window)
@@ -146,23 +175,33 @@ class ImageStep implements FeatureStep {
 
   #read() {
     if (this.#result) return this.#result
-    const rows: Pair[] = []
+    const rows: ImageFrame[] = []
     let frame: ImageFrame | undefined = this.#frame
     while (frame && rows.length < miniSpec.window) {
-      rows.push(frame.window)
+      rows.push(frame)
       frame = frame.previous
     }
     rows.reverse()
     const query = rotate(q1(this.encoder), this.#position)
-    const attention = softmax(rows.map(row => dot(query, row.k) * scale))
-    const residual = norm(this.encoder.map((x, j) =>
-      x + rows.reduce((sum, row, i) => sum + attention[i] * row.v[j], 0)))
-    const { out, gate } = mix(residual, true)
+    const attention = softmax(rows.map(row => dot(query, row.window.k) * scale))
+    const context = this.encoder.map((_, j) =>
+      rows.reduce((sum, row, i) => sum + attention[i] * row.window.v[j], 0))
+    const decoder = norm(this.encoder.map((x, j) => x + context[j]))
+    const { out, gate, parts } = mix(decoder, true)
     const hidden = norm(out)
-    this.#result = { attention, hidden, gate, logits: this.#head(hidden) }
+    // The image encoder reuses one scratch buffer. Only an inspected image
+    // row needs its up-to-128 probabilities recovered from the cached Q/K.
+    const p = softmax(rows.map(row => dot(this.#query, row.local.k) * scale))
+    const flow = {
+      input: this.#input, decoder, parts,
+      enc: { q: this.#query, ...this.#frame.local, p, context: this.#context },
+      dec: { q: query, ...this.#frame.window, p: attention, context },
+    }
+    this.#result = { attention, hidden, gate, logits: this.#head(hidden), flow }
     return this.#result
   }
 
+  get flow() { return this.#read().flow }
   get hidden() { return this.#read().hidden }
   get attention() { return this.#read().attention }
   get gate() { return this.#read().gate }
@@ -171,7 +210,7 @@ class ImageStep implements FeatureStep {
 
 /** A single scratch buffer holds at most 128 logits. Preserving the order of
  * all reductions makes this fast path numerically identical to dense prefill. */
-function encodeImage(states: readonly State[], query: Vector, current: Pair, x: Vector, scratch: Float64Array) {
+function encodeImage(states: readonly State[], query: Vector, current: Pair, scratch: Float64Array) {
   const pos = states.length
   const start = Math.max(0, pos + 1 - miniSpec.window)
   let peak = -Infinity
@@ -193,7 +232,7 @@ function encodeImage(states: readonly State[], query: Vector, current: Pair, x: 
     const weight = scratch[j - start] / total
     for (let c = 0; c < d; c++) out[c] += weight * value[c]
   }
-  return norm(x.map((a, i) => a + out[i]))
+  return out
 }
 
 function noHead(): Vector { return [] }
@@ -210,27 +249,29 @@ export function append(
   const x = norm(memory.h)
   const local = { k: rotate(k0(x), pos), v: v0(x) }
   const query = rotate(q0(x), pos)
-  let encoder: Vector
-  if (image && scratch) {
-    encoder = encodeImage(states, query, local, x, scratch)
-  } else {
-    const context = attend(states, query, imageCount, local)
-    encoder = norm(x.map((a, i) => a + context.out[i]))
-  }
+  const eager = image && scratch ? undefined : attend(states, query, imageCount, local)
+  const context = eager ? eager.out : encodeImage(states, query, local, scratch!)
+  const encoder = norm(x.map((a, i) => a + context[i]))
   const window = { k: rotate(k1(encoder), pos), v: v1(encoder) }
   const global = { k: rotate(kg(encoder), pos), v: vg(encoder) }
   let step: FeatureStep
   let frame: ImageFrame | undefined
-  if (image && scratch) {
-    frame = { window, previous: states[pos - 1]?.frame }
-    step = new ImageStep(embedding, encoder, pos, frame, head)
+  if (!eager) {
+    frame = { local, window, previous: states[pos - 1]?.frame }
+    step = new ImageStep(embedding, encoder, pos, frame, head, x, query, context)
   } else {
-    const read = attend(states, rotate(q1(encoder), pos), imageCount, window, global)
-    const residual = norm(encoder.map((a, i) => a + read.out[i]))
-    const { out, gate } = mix(residual, image)
+    const decQuery = rotate(q1(encoder), pos)
+    const read = attend(states, decQuery, imageCount, window, global)
+    const decoder = norm(encoder.map((a, i) => a + read.out[i]))
+    const { out, gate, parts } = mix(decoder, image)
     const hidden = norm(out)
+    const flow = {
+      input: x, decoder, parts,
+      enc: { q: query, ...local, p: eager.probs, context },
+      dec: { q: decQuery, ...window, p: read.probs, context: read.out },
+    }
     step = {
-      embedding, hidden, gate, encoder, ngram, buckets: memory.buckets,
+      embedding, hidden, gate, encoder, ngram, flow, buckets: memory.buckets,
       memoryGate: memory.gate, attention: read.weights, globalPositions: read.globalPositions,
       attentionStart: image ? pos + 1 - read.weights.length : 0, logits: head(hidden),
     }
@@ -239,3 +280,5 @@ export function append(
   states.push(state)
   return state
 }
+
+export { q0, k0, v0, q1, k1, v1, kg, vg, rotate }

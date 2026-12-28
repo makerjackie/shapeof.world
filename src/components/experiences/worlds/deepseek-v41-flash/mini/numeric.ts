@@ -19,8 +19,12 @@ export function dot(a: Vector, b: Vector) {
   return s
 }
 
+export function rmsScale(x: Vector) {
+  return 1 / Math.sqrt(dot(x, x) / x.length + 1e-20)
+}
+
 export function norm(x: Vector) {
-  const f = 1 / Math.sqrt(dot(x, x) / x.length + 1e-20)
+  const f = rmsScale(x)
   return x.map(v => v * f)
 }
 

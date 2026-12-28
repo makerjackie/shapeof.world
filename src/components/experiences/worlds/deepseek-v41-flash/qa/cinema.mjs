@@ -15,7 +15,7 @@ try {
   await shot(page,'still',700)
   await q('.experience-cinema-toggle:visible').click()
   const start=Date.now()
-  for (const at of ['tokens','context','crop','merge','ced','sparse','moe','engram','sample','again']) {
+  for (const at of ['tokens','context','crop','merge','machine','board','ced','sparse','moe','engram','flow','neurons','sample','again']) {
     for (const shown of [false,true]) {
       const key=at+'-'+Number(shown)
       await q('.experience-page[data-guide-autoplay=true] .ds41[data-at='+at+'][data-shown='+shown+']').waitFor({timeout:15000})
@@ -58,6 +58,6 @@ try {
   await report({timeline,frames})
   await browser.close()
 }
-assert.equal(timeline.length,20)
+assert.equal(timeline.length,28)
 assert.deepEqual(traffic,{outside:0,metrics:0})
 assert.equal(issues.length,0)

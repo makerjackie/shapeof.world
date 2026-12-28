@@ -1,3 +1,4 @@
+import { inside } from './inside'
 import type { Lab } from './lab'
 import type { Words } from './copy'
 import { pct, pretty, visible } from './model'
@@ -10,7 +11,15 @@ export function story(l: Lab, w: Words) {
   const same = en ? '▁bank' : '苹果'
   const id = input.raw.ids.at(-1)!
   const done = s.shown
+  const atEnding = input.selected === input.end
+  const referenceLabel = s.future ? line('加句号前', 'Before “.”') : s.scene ? w.fruit : w.phone
+  const activeLabel = s.future ? line('加句号后', 'After “.”') : s.scene ? w.phone : w.fruit
   function line(zh: string, english: string) { return en ? english : zh }
+  const deep = inside(l,w)
+  if (deep) return {
+    ...deep, referenceLabel, activeLabel, line,
+    summary:l.local ? line('分享将使用自制样图，本地图片留在本机。', 'The link uses a drawing. Your photo stays on this device.') : deep.summary,
+  }
   function title() {
     if (s.at === 'tokens') {
       if (!done && s.pick < 0) return line('为什么两次都是苹果，它却能接出不同的话？', 'Why can the same “bank” lead to different words?')
@@ -18,6 +27,7 @@ export function story(l: Lab, w: Words) {
       return line('一小段文字，一个编号', 'One piece, one ID')
     }
     if (s.at === 'context') {
+      if (!atEnding) return line('这个片段看得到哪里？', 'How far can this token see?')
       if (s.future) return line('后来的句号，改不了前面', 'A full stop cannot change the past')
       return done ? line('编号没变，表示变了吗？', 'Same ID. Same state?') : line('把前文换一换', 'Change the earlier words')
     }
@@ -32,6 +42,7 @@ export function story(l: Lab, w: Words) {
   }
   function text() {
     switch (s.at) {
+      case 'machine': case 'board': case 'flow': case 'neurons': return w[s.at]
       case 'tokens': {
         if (!done && s.pick < 0) return s.scene
           ? line('点中句尾的「苹果」，再把手机换成果篮。', 'Pick “bank” at the end. Then switch to the river.')
@@ -41,10 +52,10 @@ export function story(l: Lab, w: Words) {
           'Both endings use ID ' + id + ', including the space. Switch to ' + (s.scene ? w.fruit : w.phone) + ' and compare what comes next.')
       }
       case 'context':
-        if (s.future) return line('句号在右边。重算后，「苹果」的向量差是 ' + compare?.suffix.toFixed(3) + '。这条规则叫因果遮罩。', 'Only the ending changed. A causal mask keeps the state at “bank” unchanged.')
-        if (input.selected !== input.end) return line('选中的片段只能看见自己和左边。金线越粗，这一路分到的注意力越多。', 'A token sees itself and the tokens to its left. A thicker line carries more attention.')
-        if (!compare?.after) return line('现在两边的输入相同。把前文拉回来，再看右边的表示。', 'The two inputs now match. Restore earlier tokens and watch the state on the right.')
-        return line('左边 E 是查表起点，右边 H 已读过前文。拖动前文长度，看它更倾向接哪个片段。', 'E is the starting vector. H includes earlier words. Drag the slider to see the next-token odds change.')
+        if (!atEnding) return line('它只能看见自己和左边。下方弧线越粗，分到的注意力越多。点回「苹果」对照两句。', 'Thicker arcs carry more attention. Only this token and earlier ones are visible. Pick “bank” to compare.')
+        if (s.future) return line('金刻度标出加句号前的值。两边都重合，因果遮罩让「苹果」看不到后来的句号。', 'Gold marks show the values before the full stop. Both sides match. A causal mask hides later tokens from “bank”.')
+        if (!compare?.after) return line('两句的输入相同了，右边的柱子也对上了金刻度。把前文拖回来试试。', 'The inputs now match. Every bar meets its gold mark. Drag the earlier words back in.')
+        return line('金刻度标出「' + referenceLabel + '」那句的值。左边 E 重合，右边 H 有了差别。把「保留前文」拖到 0 试试。', 'Gold marks show the ' + referenceLabel.toLowerCase() + ' sentence. E matches, but H has changed. Drag the slider to zero.')
       case 'crop':
         if (!l.local && s.crop >= 56 && s.crop <= 60) return line('试着在 60% 和 58% 之间来回拖。裁得更窄时，缩放规则反而会多添一行。', 'Compare 60% with 58%. A narrower crop adds a row because the image gets scaled up.')
         return line('每小块宽高各 14 像素。拖动裁切，看看留下多少格。', 'Each patch is 14 pixels square. Crop the picture and watch the grid change.')
@@ -77,8 +88,9 @@ export function story(l: Lab, w: Words) {
     }
   }
   const compact = {
+    machine:[w.architecture,w.machine], board:[w.architecture,w.board], flow:[w.mini,w.flow], neurons:[w.mini,w.neurons],
     tokens: [w.tokenized, visible(phrase.text) + '  ·  ID ' + phrase.id],
-    context: [w.mini, s.future ? line('加句号', 'Added “.”') + '   ΔH ' + compare?.suffix.toFixed(3)
+    context: [w.mini, !atEnding ? visible(phrase.text) + '  ·  ID ' + phrase.id : s.future ? line('加句号', 'Added “.”') + '   ΔH ' + compare?.suffix.toFixed(3)
       : same + '   ΔE ' + (compare?.before.toFixed(2) ?? '') + '   ΔH ' + (compare?.after.toFixed(2) ?? '')],
     crop: [w.verified, (vision?.grid.width ?? 0) / 14 + ' × ' + (vision?.grid.height ?? 0) / 14 + line(' 块', ' patches')],
     merge: [w.verified, w.imageSpan + '  ' + vision?.grid.count],
@@ -91,12 +103,14 @@ export function story(l: Lab, w: Words) {
   }
   const shortNote = () => {
     switch (s.at) {
+      case 'machine': case 'board': case 'flow': case 'neurons': return text()
       case 'tokens':
         return done ? line('同为 ' + id + ' 号。切换前文试试。', 'Same ID ' + id + '. Switch contexts.') : text()
       case 'context':
-        if (s.future) return line('后来的句号不改变较早的表示。', 'The full stop has no earlier effect.')
-        if (input.selected !== input.end) return line('每个片段只能看自己和左边。', 'Each token sees itself and its left.')
-        return line('拖动前文。E 固定，H 随上下文变。', 'Drag to see H change. E stays fixed.')
+        if (!atEnding) return line('只能看自己和左边。点回「苹果」对照。', 'Only earlier words and this token are visible.')
+        if (s.future) return line('与加句号前的金刻度重合。', 'Every bar still meets its gold mark.')
+        if (!compare?.after) return line('两边都重合了。拖回前文试试。', 'All marks match. Restore the prefix.')
+        return line('金刻度是另一句。拖到 0 看右边。', 'Gold marks show the other sentence. Drag to 0.')
       case 'crop':
         return !l.local && s.crop >= 56 && s.crop <= 60
           ? line('60% 改到 58%，缩放多出一行。','60% → 58% adds a row after scaling.')
@@ -117,6 +131,7 @@ export function story(l: Lab, w: Words) {
     }
   }
   const narrow = s.at === 'sparse' ? 'Top ' + sparse.hits.length + ' / 512'
+    : s.at === 'context' && !atEnding ? 'ID ' + phrase.id
     : s.at === 'context' && !s.future ? 'ΔE ' + compare?.before.toFixed(0) + '  ·  ΔH ' + compare?.after.toFixed(2)
       : s.at === 'moe' ? '384 → 6 + 1'
         : s.at === 'again' ? 'n = ' + l.run.steps.length
@@ -134,7 +149,7 @@ export function story(l: Lab, w: Words) {
     if (s.at === 'ced') return 'CED · ' + w.prompt + ' ' + pretty(ced.prompt) + ' · ' + w.replay + ' ' + ced.replay
     return compact[s.at].join(' · ')
   }
-  return { title: title(), text: text(), short:shortNote(), caption: compact[s.at], summary:summary(), narrow, line }
+  return { referenceLabel, activeLabel, title: title(), text: text(), short:shortNote(), caption: compact[s.at], summary:summary(), narrow, line }
 }
 
 /** The site's cinema mode hides the bench. Describe the actual state there
@@ -142,6 +157,8 @@ export function story(l: Lab, w: Words) {
 export function narration(l: Lab, w: Words) {
   const { s, lang, input, choices, ced, layer, sparse, next, compare, vision, slots, step } = l
   const line = (zh:string, en:string) => lang === 'zh' ? zh : en
+  const deep = inside(l,w)
+  if (deep) return deep.cinema
   const word = input.tokens[input.selected]
   const label = visible(word.text)
   const sentence = input.tokens.map(t => t.text).join('')

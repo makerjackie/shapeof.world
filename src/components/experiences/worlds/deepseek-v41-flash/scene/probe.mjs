@@ -7,8 +7,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
+import { inspect, panel } from './inspect.mjs'
 
 const dir = process.argv[2]
+const explore = process.argv.includes('--explore')
 assert(dir, 'Pass an output directory')
 await mkdir(dir, { recursive: true })
 const origin = 'http://127.0.0.1:47112'
@@ -107,11 +109,23 @@ async function test(width, height, fallback) {
   const result = { init, width, height, fallback, clicks: [], times: [] }
   probes.push(result)
   assert.equal(init.renderer, fallback ? 'canvas2d' : 'webgl2')
-  result.capture = await page.evaluate(async () => {
+  if (explore) await inspect(page, result, dir, errors)
+  if (explore && width === 900 && !fallback) {
+    await panel(page,result,dir,errors)
+    await panel(page,result,dir,errors,'expanded')
+  }
+  if (explore && width === 390) await panel(page,result,dir,errors,'portrait')
+  if (explore && fallback) await panel(page,result,dir,errors,'portraitSoft')
+  result.capture = await page.evaluate(async explore => {
     const q = window.probe
+    if (explore) q.set('tokens')
+    // Wait until the initial layout/observer notifications have committed.
+    await q.settle()
+    await q.settle()
     const { frames, queued, scale } = q.counters
     const png = q.view.capture()
-    const same = png !== null && png === q.view.capture()
+    if (!png) throw new Error('Empty capture ' + JSON.stringify({ frames, queued, scale }))
+    const same = png === q.view.capture()
     const redraw = q.counters.frames === frames + 2
     const still = q.counters.queued === queued && q.counters.scale === scale
     const image = new Image()
@@ -131,7 +145,7 @@ async function test(width, height, fallback) {
     await q.settle()
     const flightRejected = q.view.capture() === null
     return { beforeDraw: q.beforeDraw, same, redraw, still, size, opaque, visible, sky, staleRejected, flightRejected }
-  })
+  }, explore)
   assert(Object.values(result.capture).every(Boolean), 'synchronous capture lifecycle')
   for (const [stage, what, id] of samples) {
     const spot = await page.evaluate(async ([stage, what, id]) => {
@@ -194,10 +208,12 @@ async function test(width, height, fallback) {
     result.gestureRatio = (await scale()) / before
     assert(result.gestureRatio > 1, 'wheel or pinch zoom')
   }
-  for (const stage of ['tokens', 'vision', 'moe', 'sparse']) {
-    const sample = await page.evaluate(async stage => {
+  const stages = ['tokens', 'vision', 'moe', 'sparse']
+  if (explore) stages.push('neurons', 'machine', 'flow', 'board')
+  for (const stage of stages) {
+    const sample = await page.evaluate(async ({stage, explore}) => {
       const q = window.probe
-      q.set(stage, { reduced: false, reset: q.props.reset + 1 })
+      q.set(stage, { ...(explore && (['neurons','machine','tokens','flow','board'].includes(stage)) ? q.sample(stage, stage === 'neurons' ? 'encQ' : 'head') : {}), reduced: false, reset: q.props.reset + 1 })
       await q.settle()
       const writes = q.counters.writes
       q.counters.times.length = 0
@@ -208,7 +224,7 @@ async function test(width, height, fallback) {
         stage, intervals: dt.length, p50: percentile(.5), p95: percentile(.95),
         uploadsDuringPlayback: q.counters.writes - writes,
       }
-    }, stage)
+    }, {stage, explore})
     result.times.push(sample)
     if (sample.uploadsDuringPlayback || sample.intervals < 1) errors.push({width, fallback, sample})
   }
@@ -250,6 +266,7 @@ try {
   const args = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
   browser = await chromium.launch({ channel: 'chrome', args }).catch(() => chromium.launch({args}))
   for (const [w, h, weak] of [[900,700,false],[390,365,false],[900,700,true]]) await test(w, h, weak)
+  if (explore) await test(375,200,false)
 } catch (e) {
   errors.push(e.stack)
 } finally {

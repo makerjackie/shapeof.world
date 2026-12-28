@@ -119,7 +119,7 @@ async function exercise(device,lang) {
     await page.reload({waitUntil:'domcontentloaded'})
     await q('.ds41[data-at=crop][data-shown=true]').waitFor({timeout:20000})
     assert.equal(await q('.ds-bench input[type=range]').inputValue(),'58')
-    for(const at of ['merge','ced','sparse','moe','engram','sample','again']){
+    for(const at of ['merge','machine','board','ced','sparse','moe','engram','flow','neurons','sample','again']){
       await q('.wk-next').click()
       await q('.ds41[data-at='+at+'][data-shown=false]').waitFor()
       await q('.wk-next').click()

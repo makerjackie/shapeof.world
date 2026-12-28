@@ -1,6 +1,6 @@
 import type { SceneProps, Stage } from '../contract'
 import { assemble } from './assemble'
-import { arrive, depart, type Flight } from './transit'
+import { arrive, depart, unfold, type Flight } from './transit'
 import { gpu, type Painter } from './hardware'
 import { software } from './software'
 import { axes, clamp, dot, fit, guided, rayPick, type Assembly, type Frame, type Pose } from './space'
@@ -63,6 +63,7 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
   let frame: Frame
   let pose: Pose | undefined
   let flight: Flight | undefined
+  let pickOrigin: { point: [number,number]; expires: number } | undefined
   let currentZoom = 1
   let cameraX = 0, cameraY = 0
   let reset = first.reset
@@ -112,7 +113,7 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
     if (!dirty && low && elapsed < 31) { schedule(); return }
     previous = stamp
     // Downgrade once after sustained missed frames; ignore page transitions and background pauses.
-    if (!low && elapsed < 260) {
+    if (!low && !p.reduced && elapsed < 260) {
       slow = clamp(slow + (elapsed > 41 ? 2 : -1), 0, 36)
       if (slow === 36) { low = true; resizeBuffer() }
     }
@@ -144,11 +145,12 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
       ? { ...base, ...basis, scale: base.scale * currentZoom, x: base.x + cameraX, y: base.y + cameraY }
       : guided(fit(model, width, height, pose), currentZoom, cameraX, cameraY)
     if (flight && !p.reduced) {
+      frame = unfold(frame,model,flight)
       frame.carry = arrive(frame, model, flight)
       if (frame.carry) flight.elapsed += dt
       else flight = undefined
     }
-    painter.paint(frame, p.reduced ? -1 : time)
+    painter.paint(frame, p.reduced ? -1 : time * (model.rate ?? 1))
     dirty = false
     if (!p.reduced) schedule()
   }
@@ -158,7 +160,7 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
     // complete frame synchronously, without advancing the clock or queueing a draw.
     if (closed || dirty || !frame || flight || !width || !height || !canvas.isConnected || gl?.isContextLost()) return null
     try {
-      painter.paint(frame, p.reduced ? -1 : time)
+      painter.paint(frame, p.reduced ? -1 : time * (model.rate ?? 1))
       const png = cover(canvas)
       return gl?.isContextLost() ? null : png
     } catch {
@@ -176,7 +178,9 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
       reset = next.reset
     }
     if (frame && model && (p.stage !== next.stage || (next.stage === 'vision' && p.imageStep !== next.imageStep))) {
-      flight = depart(frame, model, p, next)
+      const tap = pickOrigin && pickOrigin.expires >= performance.now() ? pickOrigin.point : undefined
+      flight = depart(frame, model, p, next, tap)
+      pickOrigin = undefined
       cancel()
     }
     if (next.reduced || p.reset !== next.reset) flight = undefined
@@ -207,6 +211,8 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
 
   function adjust(dx: number, dy: number, factor = 1, focal?: Finger, pan?: Finger) {
     const v = view()
+    pickOrigin = undefined
+    if (flight) flight.elapsed = Math.max(flight.elapsed,.36)
     v.used = true
     v.yaw = clamp(v.yaw - dx * .0072, -1.01 - model.pose.yaw, 1.02 - model.pose.yaw)
     v.pitch = clamp(v.pitch + dy * .006, -.37 - model.pose.pitch, .83 - model.pose.pitch)
@@ -256,7 +262,7 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
     const pos = local(e)
     if (!fingers.has(e.pointerId)) {
       if (e.pointerType === 'mouse') {
-        canvas.style.cursor = rayPick(frame, model.blocks, pos.x, pos.y) ? 'pointer' : 'grab'
+        canvas.style.cursor = rayPick(frame, model.blocks, pos.x, pos.y, model.paths) ? 'pointer' : 'grab'
       }
       return
     }
@@ -284,14 +290,21 @@ export function mountScene(host: HTMLElement, first: SceneProps) {
     if (fingers.size > 0) { drag = fingers.values().next().value; return }
     canvas.style.cursor = 'grab'
     if (e.type === 'pointerup' && !moved && down && distance(down, pos) <= 6) {
-      const result = rayPick(frame, model.blocks, pos.x, pos.y)
-      if (result) p.onPick(...result)
+      const result = rayPick(frame, model.blocks, pos.x, pos.y, model.paths, e.pointerType === 'touch')
+      if (result) {
+        if (['module','layer','edge','node'].includes(result[0])) {
+          pickOrigin = { point:[pos.x / width,pos.y / height], expires:performance.now() + 330 }
+        }
+        p.onPick(...result)
+      }
     }
     drag = down = undefined
   }
   function cancel() {
     for (const id of fingers.keys()) if (canvas?.hasPointerCapture(id)) canvas.releasePointerCapture(id)
     fingers.clear()
+    pickOrigin = undefined
+    if (canvas) canvas.style.cursor = 'grab'
     moved = true
     pinch = 0
     previousMidpoint = undefined

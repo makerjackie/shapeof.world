@@ -9,13 +9,17 @@ import { chapters, demonstrate, edit, enter, feedback, initial, prefixFor, publi
 import { localPicture, type Picture } from './picture'
 import { useSonifier, type Cue } from './sound'
 import { story } from './story'
+import { machineIndex, unitAt } from './pathway'
+import { operatorAt, useWalk, walk } from './walker'
+import type { OperatorId } from './evidence/operators'
 
 const publicCover = () => '/assets/posters/' + WORLD + '.webp'
 type Move = 'push' | 'replace' | 'restore'
 
 /** Only chapter jumps add history entries. Dragging and demonstrations update in place. */
 function useLocation(s: Setup, lang: Lang, local: boolean, summary: string, capture: () => string, open: (s: Setup) => void) {
-  const packed = useShareableState({ state: publish(s, lang, local), summary })
+  const packed = useShareableState({ state: publish(s, lang, local),
+    summary:local?'DeepSeek-V4.1-Flash':summary })
   useShareCapture(local ? publicCover : capture)
   const move = useRef<Move>('restore')
   const pending = useRef<string | null>(null)
@@ -69,9 +73,16 @@ export function useSession(lang: Lang) {
   const [local, setLocal] = useState<Picture | null>(null)
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   const [details, inspect] = useState(false)
+  const [topic, setTopic] = useState<OperatorId>()
+  const [running, run] = useState(false)
+  const paused = useRef<Setup | null>(null)
+  const stop = useCallback(() => { run(false) },[])
   const [reset, refresh] = useState(0)
   const history = useRef<Setup[]>([])
   const group = useRef('')
+  // Coalesce updates from one pointer gesture only. A second click or a new
+  // slider drag must be individually reversible even on the same control.
+  const beginGesture = useCallback(()=>{ group.current='' },[])
   const request = useRef(0)
   const w = useWords()
   const reduced = useWorldReducedMotion()
@@ -83,6 +94,8 @@ export function useSession(lang: Lang) {
   const move = useLocation(s, lang, lab.local, copy.summary, capture, next => {
     inspect(false)
     history.current = []
+    run(false)
+    paused.current = null
     request.current++
     setStatus('idle')
     setLocal(null)
@@ -90,6 +103,10 @@ export function useSession(lang: Lang) {
   })
 
   const change = (next: Setup, cue: Cue = 'pick', value = .5, key = '', chapter = false) => {
+    if (key !== 'walk') {
+      run(false)
+      paused.current = null
+    }
     if (local && !next.image) {
       // Removing a private image drops its in-memory source and any image-dependent undo states.
       setLocal(null)
@@ -111,13 +128,14 @@ export function useSession(lang: Lang) {
     const changed = fields.scene == null ? fields : {cut: prefixFor(s, lang, fields.scene), ...fields}
     change(edit(s, changed), key ? 'edit' : 'gather', value, key)
   }
-  const go = (to: Stop) => {
+  const go = (to: Stop, fields:Partial<Setup>={}) => {
     inspect(false)
     request.current++
     setStatus('idle')
-    const next = enter(s, to)
+    const next = { ...enter(s, to), ...fields }
     if (to === 'again' && s.choice < 0) next.choice = lab.drawn.id
-    change(next, to === 'tokens' ? 'back' : 'gather', .55, '', chapters[s.at] !== chapters[to])
+    change(next, to === 'tokens' ? 'back' : 'gather', .55, '', chapters[s.at] !== chapters[to] ||
+      (s.at!==to && (to==='board' || to==='neurons' || to==='flow' || to==='machine')))
   }
   const show = () => {
     inspect(false)
@@ -125,6 +143,8 @@ export function useSession(lang: Lang) {
   }
   const commit = () => change(feedback(s, lab.next), 'gather', lab.next.p)
   const undo = () => {
+    run(false)
+    paused.current = null
     const past = history.current.pop()
     if (!past) return
     group.current = ''
@@ -136,6 +156,8 @@ export function useSession(lang: Lang) {
     cues.play('back')
   }
   const restart = () => {
+    run(false)
+    paused.current = null
     move.current = 'replace'
     inspect(false)
     request.current++
@@ -166,7 +188,45 @@ export function useSession(lang: Lang) {
     }
   }
   useEffect(() => () => { request.current++ }, [])
+  const play = () => {
+    if (running) {
+      paused.current=s
+      run(false)
+      return
+    }
+    const first = walk(s,true)
+    if (!first) return
+    if (paused.current!==s || !walk(s)) change(first,'gather',.4,'walk')
+    run(true)
+  }
+  const advance = useCallback((next:Setup|null)=>{
+    if (!next) { run(false); paused.current=null; return }
+    move.current = 'replace'
+    assign(next)
+  },[move])
+  useWalk(s,running,advance)
   const onPick: SceneProps['onPick'] = (what, index) => {
+    if (what==='module') {
+      if (s.at==='machine') {
+        if (machineIndex(s)===index) go('board')
+        else set({...unitAt(index),part:0,shown:true})
+      }
+      if (s.at==='board') {
+        if (index===lab.partIndex) explain(lab.part.ops[0])
+        else set({part:index,shown:true})
+      }
+      if (s.at==='flow') {
+        const point=lab.flow?.points[index]
+        if (point) go('neurons',{...operatorAt(point.op), point:index, tiny:point.expert??-1})
+      }
+      return
+    }
+    if (what==='node' || what==='edge') {
+      const selection = { node:what==='node'?index:-1, edge:what==='edge'?index:-1, gain:1 }
+      if (s.at!=='neurons') go('neurons',{...operatorAt('head'), ...selection})
+      else set({...selection,shown:true})
+      return
+    }
     if (what === 'token') {
       const n = Math.min(index, lab.input.tokens.length - 1)
       if (n < 0) return
@@ -179,8 +239,10 @@ export function useSession(lang: Lang) {
       set({ pick: n, shown: s.shown || (s.at === 'tokens' && n === lab.input.end), focus: true }, '', (n + 1) / lab.input.tokens.length)
     }
     if (what === 'layer') {
-      if (s.at === 'tokens' || s.at === 'again') {
-        change({ ...enter(s, 'ced'), layer: index, focus: true }, 'pick', index / 39, '', true)
+      if (s.at === 'tokens' || s.at === 'again' || s.at==='machine' && s.unit===-1 && s.layer===index) {
+        go('board',{ layer:index, unit:-1,part:0 })
+      } else if (s.at==='machine') {
+        set({ unit:-1,layer:index,part:0,shown:true })
       } else set({ layer: index, focus: true, shown: s.shown || s.at === 'sparse' })
     }
     if (what === 'expert') set({ expert: index, focus: true }, '', index / 383)
@@ -201,8 +263,9 @@ export function useSession(lang: Lang) {
   }
   const draw = () => change({ ...s, choice: lab.drawn.id, manual: false, shown: true, focus: true }, 'draw', lab.drawn.p)
   const close = useCallback(() => inspect(false), [])
-  const open = () => { inspect(true); cues.play('pick', .35) }
-  return { lab, w, copy, set, alter, go, show, onPick, commit, draw, load, status, details, open, close,
+  const open = () => { run(false); setTopic(undefined); inspect(true); cues.play('pick', .35) }
+  const explain = (operator:OperatorId) => { run(false); setTopic(operator); inspect(true); cues.play('pick',.6) }
+  return { lab, beginGesture, play, running, stop, topic, explain, setTopic, w, copy, set, alter, go, show, onPick, commit, draw, load, status, details, open, close,
     captureRef: lab.local ? undefined : captureRef, undo, canUndo: history.current.length > 0, restart, toggle, muted, reduced, reset }
 }
 export type Session = ReturnType<typeof useSession>

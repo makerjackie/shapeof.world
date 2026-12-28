@@ -36,3 +36,5 @@ export function addMemory(embedding: Vector, ngram: Vector) {
   const h = embedding.map((x, i) => x + gate * (a.value[i] + b.value[i] + c.value[i]))
   return { h, gate, buckets }
 }
+
+export { table as memoryTable }

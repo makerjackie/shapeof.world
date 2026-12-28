@@ -41,11 +41,36 @@ export function software(ctx: CanvasRenderingContext2D): Painter {
     ctx.fill()
   }
 
+  function orb(x: number, y: number, r: number, b: Block, seconds: number) {
+    const t = b.phase == null || seconds < 0 ? 1 : ((seconds * .34 - b.phase + 1.5) % 1 - .5)
+    const glow = Math.exp(-144 * t * t) * .23
+    const energy = .66 + .34 * (b.energy ?? .6)
+    const gradient = ctx.createRadialGradient(x - r * .32, y - r * .38, 0, x, y, r)
+    gradient.addColorStop(0, '#ecffff')
+    gradient.addColorStop(.16, css(tint(b.color, 1.28 * energy + glow)))
+    gradient.addColorStop(.67, css(tint(b.color, .83 * energy + glow)))
+    gradient.addColorStop(.91, css(tint(b.color, .52 * energy + glow)))
+    gradient.addColorStop(1, css(tint(b.color, 1.14 * energy + glow)))
+    ctx.fillStyle = gradient
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, 2 * Math.PI)
+    ctx.fill()
+    if (!b.ring && !b.hot) return
+    for (const [f, color] of [[.78, 0x102031], [.92, b.ring ?? 0xffce74]]) {
+      ctx.strokeStyle = css(color)
+      ctx.lineWidth = r * .16
+      ctx.beginPath()
+      ctx.arc(x, y, r * f, 0, 2 * Math.PI)
+      ctx.stroke()
+    }
+  }
+
   function drawBlock(frame: Frame, source: Block, seconds: number) {
     const b = movingBlock(frame, source)
     const { at, size, color, photo } = b
     const [w, h, depth] = size
     const [cx, cy] = project(frame, at)
+    if (b.surface === 'orb') return orb(cx, cy, .5 * w * frame.scale, b, seconds)
     const r = frame.scale * Math.max(w, h, depth)
     if (cx + r < 0 || cx - r > frame.width || cy + r < 0 || cy - r > frame.height) return
     const pos = (x: number, y: number, z: number) => project(frame, add(at, [w * x * .5, h * y * .5, depth * z * .5]))
@@ -158,26 +183,31 @@ export function software(ctx: CanvasRenderingContext2D): Painter {
       const ordered = paintOrder(model.blocks, frame.near)
       const opacity = frame.carry?.amount ?? 1
       ctx.globalAlpha = .43 + .57 * opacity
-      for (const block of ordered) if (!block.carry && !block.mark) drawBlock(frame, block, seconds)
+      for (const block of ordered) if (!block.carry && !block.mark && block.surface !== 'orb') drawBlock(frame, block, seconds)
       ctx.globalAlpha = opacity
       ctx.lineCap = 'round'
       for (const path of model.paths) {
+        ctx.globalAlpha = opacity * (path.opacity ?? 1)
         const projected = path.points.map(p => project(frame, p))
         ctx.beginPath()
         projected.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))
-        ctx.lineWidth = path.width
+        const density = path.pick?.[0] === 'edge' || path.pick?.[0] === 'module' ? Math.max(.7, Math.min(1, .57 + .43 * height / 620)) : 1
+        ctx.lineWidth = path.width * density
         ctx.strokeStyle = css(path.color) + 'bd'
         ctx.stroke()
         if (!path.moving || seconds < 0) continue
-        const f = (seconds * .34 + (path.phase ?? 0)) % 1 * (projected.length - 1)
+        const [first, last] = path.interval ?? [0, 1]
+        const travel = (seconds * .34 + (path.phase ?? 0)) % 1
+        if (travel < first || travel > last || last <= first) continue
+        const f = (travel - first) / (last - first) * (projected.length - 1)
         const start = projected[Math.floor(f)], end = projected[Math.ceil(f)]
         const t = f % 1
         ctx.beginPath()
-        ctx.arc((1 - t) * start[0] + t * end[0], (1 - t) * start[1] + t * end[1], 1 + path.width, 0, Math.PI * 2)
+        ctx.arc((1 - t) * start[0] + t * end[0], (1 - t) * start[1] + t * end[1], (1 + path.width) * density, 0, Math.PI * 2)
         ctx.fillStyle = '#ffe4b7'
         ctx.fill()
       }
-      for (const block of ordered) if (block.mark || block.carry) {
+      for (const block of ordered) if (block.mark || block.carry || block.surface === 'orb') {
         ctx.globalAlpha = block.carry ? 1 : .44 + .56 * opacity
         drawBlock(frame, block, seconds)
       }

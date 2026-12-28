@@ -71,8 +71,12 @@ function fit(lang: Lang) {
   return vocabulary[lang].map((_, c) => matrix.map(row => row[size + c]))
 }
 
+export function fittedHead(lang: Lang): readonly Vector[] {
+  return heads[lang] ??= fit(lang)
+}
+
 export function logitsFor(lang: Lang, hidden: Vector) {
-  const weights = heads[lang] ??= fit(lang)
+  const weights = fittedHead(lang)
   const x = [...hidden, 1]
   return weights.map(w => dot(w, x))
 }

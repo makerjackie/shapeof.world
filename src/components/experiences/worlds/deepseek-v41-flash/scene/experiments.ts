@@ -3,34 +3,46 @@ import { pct } from '../percent'
 import { chip, cobalt, cyan, dim, gold, ice, light, mint, navy, newModel, path, periwinkle, piece, plate, solid } from './parts'
 import { add, clamp, curve, tint, type Assembly, type V } from './space'
 
-function vector(m: Assembly, x: number, y: number, values: readonly number[], hue: number, label: string, max: number) {
-  const width = 3.56, step = width / values.length
+function vector(m: Assembly, x: number, width: number, values: readonly number[], hue: number, label: string,
+  max: number, reference?: readonly number[], y = 1.26) {
+  const step = width / values.length
+  const height = (v: number) => v / max * 1.35
   const axis: V = [x, y, -.09]
   solid(m, axis, [width + .2, .046, .23], hue)
   values.forEach((v, i) => {
-    const delta = v / max * 1.35
-    const origin = add(axis, [(i + .5) * step - width / 2, delta / 2, 0])
+    const delta = height(v)
+    const dx = (i + .5) * step - width / 2
+    const origin = add(axis, [dx, delta / 2, 0])
     if (v !== 0) solid(m, origin, [step * .66, Math.abs(delta), .15], tint(hue, v < 0 ? .64 : .93))
+    // A short tick gives the other signed value, even if it is zero. Keep
+    // the tick just in front of the bar face on the same coordinate scale.
+    if (reference) solid(m, add(axis, [dx, height(reference[i]), .102]), [step * .84, .05, .045], 0xffcf72)
   })
   plate(m, [x, y + 1.65, 0], [1.97, .53, .12], { title: label, mono: true }, tint(hue, .4))
 }
-export function context(p: SceneProps): Assembly {
-  const m = newModel(.135, .19, -.03)
+export function context(p: SceneProps, aspect: number): Assembly {
+  const m = newModel(.11, .14, -.018)
+  // On short viewports spend spare width on spacing and wider touch targets.
+  // The vertical calibration never depends on the values or token count.
+  const tall = aspect < .94
+  const spread = clamp(aspect / 1.55,1,1.55)
+  const centre = tall ? 0 : 2.24 * spread, width = tall ? 6.76 : 3.56 * spread
   // RMS normalisation bounds each coordinate by sqrt(d). Never rescale E in
   // response to a new H or token count. The two vectors share one fixed ruler.
-  m.bounds = [[0, .17, .04], [9.48, 6.26, 1.37]]
+  m.bounds = tall ? [[0,.36,.04],[8.84,11.55,1.52]] : [[0,.17,.04],[9.48 * spread,6.26,1.37]]
   const max = Math.sqrt(Math.max(1, p.embedding.length))
-  vector(m, -2.24, 1.26, p.embedding, mint, 'E · ' + p.embedding.length, max)
-  vector(m, 2.24, 1.26, p.hidden, periwinkle, 'H · ' + p.hidden.length, max)
-  const at: V = [0, -.27, 1.12]
+  vector(m, -centre, width, p.embedding, mint, 'E · ' + p.embedding.length, max,p.reference?.embedding,tall ? 3.84 : 1.26)
+  vector(m, centre, width, p.hidden, periwinkle, 'H · ' + p.hidden.length, max,p.reference?.hidden,tall ? .46 : 1.26)
+  const at: V = [0,tall ? -1.93 : -.27,1.12]
   const target = add(at, [0, -.51, -.28])
   m.lookAt = [0, .48, .25]
   const count = p.tokens.length + (p.imageWeight ? 1 : 0)
-  const stride = Math.min(1.64, 9.05 / count)
-  const y = -2.5
+  const stride = Math.min(1.64,(tall ? 8.16 : 9.05) / count) * spread
+  const y = tall ? -4.61 : -2.5
   const source = (index: number, weight: number) => {
     const x = stride * (index - (count - 1) * .5)
-    const offset: V = [x, y + x * x * .023, x * x * -.043 + .23]
+    const arc = (x / spread) ** 2
+    const offset: V = [x, y + arc * .023, arc * -.043 + .23]
     if (weight > 0) {
       path(m, curve(offset, add(offset, [0, 1.4, .23]), add(target, [.2 * x, -.75, -.1]), target),
         tint(gold, .59 + .41 * Math.sqrt(weight)), .65 + weight * 7.9, true, 0)
@@ -51,32 +63,42 @@ export function context(p: SceneProps): Assembly {
       selected ? gold : dead ? dim : 0x205874, ['token', i], selected)
     if (weight > 0) solid(m, add(offset, [0, -.43, .11]), [stride * .89 * weight, .065, .075], gold)
   })
-  path(m, curve([-2.23, 1.26, 0], [-.83, 1.26, .23], [-1.2, -.36, 0], at), mint, 1.94, true)
-  path(m, curve(at, [1.25, -.36, 0], [.88, 1.26, .23], [2.23, 1.26, 0]), periwinkle, 1.94, true)
+  if (tall) {
+    path(m,curve([-3.42,3.84,0],[-4.47,3.7,.28],[-4.64,-1.92,.32],at),mint,1.94,true)
+    path(m,curve(at,[4.14,-1.91,.32],[4.2,.36,.21],[3.42,.46,0]),periwinkle,1.94,true)
+  } else {
+    path(m,curve([-centre,1.26,0],[-.83 * spread,1.26,.23],[-1.2,-.36,0],at),mint,1.94,true)
+    path(m,curve(at,[1.25,-.36,0],[.88 * spread,1.26,.23],[centre,1.26,0]),periwinkle,1.94,true)
+  }
   chip(m, p, at, 1.9)
   light(m, [0, -.6, -.15], 5.1, gold, .17)
   return m
 }
 
 /** A worked 384→6 route is deliberately separate from the small 8→2 forward pass. */
-export function experts(p: SceneProps): Assembly {
+export function experts(p: SceneProps, tall = false): Assembly {
   const m = newModel(-.155, .18, .025)
   const step = .34
-  const cols = 24
+  const cols = tall ? 16 : 24
   const { scores, selected, bias, weights } = p.gate
   const rows = Math.ceil(scores.length / cols)
   const ranks = scores.map((s, i) => s + bias[i])
   const high = Math.max(...ranks), low = Math.min(...ranks)
-  const center: V = [-.74, .16, -.79]
+  const center: V = tall ? [0,.1,-.79] : [-.74,.16,-.79]
   solid(m, add(center, [0, 0, -.19]), [(cols + .76) * step, (rows + .76) * step, .24], 0x101e31, { back: true })
-  const sum: V = [4.45, .41, 1.31]
-  const shared: V = [4.61, -2.04, .17]
-  const token: V = [4.38, 2.56, .67]
+  const sum: V = tall ? [-1.39,-4.91,1.31] : [4.45,.41,1.31]
+  const shared: V = tall ? [1.55,-4.97,.17] : [4.61,-2.04,.17]
+  const token: V = tall ? [-1.44,5.19,.67] : [4.38,2.56,.67]
   chip(m, p, token, 1.83, false)
   plate(m, sum, [1.4, 1.04, .54], { title: 'Σ' }, 0x985e25)
   plate(m, shared, [1.93, .88, .37], { title: '+ 1' }, 0x147060)
-  path(m, [shared, sum], mint, 2.2, true)
-  path(m, curve(token, add(token, [1.68, -.17, .21]), add(shared, [1.52, .24, .18]), shared), mint, 1.21, true)
+  const sumPort = add(sum,tall ? [0,.5,.09] : [-.67,.02,.07])
+  const split = add(token,tall ? [0,-.56,.01] : [-.81,-.13,.01])
+  path(m,tall ? [add(shared,[-.94,0,0]),add(sum,[.67,0,0])] : [shared,sum],mint,2.2,true)
+  const branch = tall
+    ? [token,[-3.68,5.06,.48],[-3.68,-5.95,.43],[1.55,-5.95,.41],shared] as V[]
+    : curve(token,add(token,[1.68,-.17,.21]),add(shared,[1.52,.24,.18]),shared)
+  path(m,branch,mint,1.21,true)
   for (let i = 0; i < scores.length; i++) {
     const active = selected.indexOf(i)
     const picked = i === p.expert
@@ -91,9 +113,9 @@ export function experts(p: SceneProps): Assembly {
     const port = add(at, [0, 0, depth / 2])
     if (active !== -1) {
       const weight = weights[active]
-      path(m, curve(token, add(token, [-1.23, .71, .27]), add(port, [.24, .34, .81]), port), 0x78abc9, .84, true)
-      path(m, curve(port, add(port, [.47, .24, 2.3]), add(sum, [-1.25, at[1] * .6, 1.1]), sum),
-        gold, .51 + weight * 6.8, true, .05 * active)
+      path(m,curve(split,add(split,tall ? [0,-.81,.36] : [-.77,.71,.27]),add(port,[.24,.34,.81]),port),0x78abc9,.84,true)
+      const join = add(sumPort,tall ? [at[0]*.38,.71,.28] : [-.91,at[1]*.6,.61])
+      path(m,curve(port,add(port,[.47,.24,2.3]),join,sumPort),gold,.51+weight*6.8,true,.05*active)
       light(m, port, .72, gold, .63)
     }
     if (picked) {
@@ -102,7 +124,7 @@ export function experts(p: SceneProps): Assembly {
       const r = step * .51
       const rim: V = [port[0], port[1], port[2] + .069]
       path(m, [add(rim, [-r,r,0]), add(rim, [r,r,0]), add(rim, [r,-r,0]), add(rim, [-r,-r,0]), add(rim, [-r,r,0])], ice, 1.8)
-      const label: V = [4.25, -3.17, .9]
+      const label: V = tall ? [1.48,5.2,.9] : [4.25,-3.17,.9]
       plate(m, label, [2.1, .84, .23], { title: '#' + i, mono: true }, 0x1f7089, ['expert', i])
       path(m, curve(port, add(port, [0, .4, 1.2]), add(label, [-.96, -.16, .65]), label), ice, 1.45)
     }
@@ -161,22 +183,22 @@ export function lookup(p: SceneProps): Assembly {
   return m
 }
 
-export function output(p: SceneProps): Assembly {
+export function output(p: SceneProps, tall = false): Assembly {
   const m = newModel(.18, .22, -.025)
-  const origin: V = [-2.98, .12, .19]
+  const origin: V = tall ? [-1.18,5.75,.19] : [-2.98,.12,.19]
   chip(m, p, origin, 2.03)
   const n = p.candidates.length
   const max = Math.max(1e-6, ...p.candidates.map(c => c.p))
   p.candidates.forEach((candidate, i) => {
     const selected = p.choice === candidate.id
-    const y = ((n - 1) / 2 - i) * 1.04
-    const at: V = [1.18, y, selected ? .17 : -.22 + .028 * Math.abs(y)]
-    const a = add(origin, [.86, 0, 0]), b = add(at, [-1.01, 0, 0])
+    const y = ((n - 1) / 2 - i) * (tall ? 1.43 : 1.04)
+    const at: V = [tall ? -.39 : 1.18, y, selected ? .17 : -.22 + .028 * Math.abs(y)]
+    const a = add(origin,[tall ? -.86 : .86,0,0]), b = add(at,[-1.01,0,0])
     const ink = selected ? gold : candidate.p ? cyan : dim
-    if (candidate.p > 0 || selected) path(m, curve(a, add(a, [.97, 0, .85]), add(b, [-.92, 0, .56]), b),
+    if (candidate.p > 0 || selected) path(m,curve(a,add(a,[tall ? -1.2 : .97,0,.85]),add(b,[tall ? -1.87 : -.92,0,.56]),b),
       ink, .5 + candidate.p * 7.45, true)
     const ratio = candidate.p / max
-    plate(m, at, [2.4, .86, selected ? .33 : .24],
+    plate(m,at,[2.4,tall ? 1.14 : .86,selected ? .33 : .24],
       { title: piece(candidate.text), detail: pct(candidate.p) },
       selected ? gold : tint(0x267993, .55 + .45 * ratio), ['candidate', candidate.id], selected)
     // Bar length measured against 1, not the most likely word.

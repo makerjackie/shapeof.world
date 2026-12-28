@@ -6,12 +6,13 @@ import type { ImageGrid, SceneProps } from '../contract'
 
 export type V = [number, number, number]
 export type Pick = Parameters<SceneProps['onPick']>
-export type Surface = 'metal' | 'board' | 'foil' | 'enamel' | 'screen'
+export type Surface = 'metal' | 'board' | 'foil' | 'enamel' | 'screen' | 'orb'
 export interface Print {
   title: string
   detail?: string
   ink?: number
   mono?: boolean
+  large?: boolean // Larger x-height for small, single-line schematic labels.
 }
 export interface Photo {
   // Normalized source rectangle, top-left origin.
@@ -30,6 +31,9 @@ export interface Block {
   // Where this plate sits in the sequential walkthrough (0..1).
   phase?: number
   hot?: boolean
+  // Spherical nodes use equal dimensions. Energy is normalised within one column.
+  energy?: number
+  ring?: number
   carry?: boolean
   back?: boolean
 }
@@ -38,6 +42,9 @@ export interface Path {
   color: number
   width: number
   moving?: boolean
+  opacity?: number
+  interval?: [number, number] // fraction of one traversal spent on this path
+  pick?: Pick
   phase?: number
 }
 export interface Aura { at: V; size: number; color: number; strength: number }
@@ -48,6 +55,7 @@ export interface Assembly {
   lights: Aura[]
   pose: Pose
   magnify: number
+  rate?: number // presentation clock for long traversals
   // A fixed ruler keeps two readings comparable even when their panel contents change.
   bounds?: [V, V]
   lookAt?: V
@@ -154,19 +162,65 @@ export function movingBlock(frame: Frame, b: Block): Block {
   return { ...b, at: add(add(pivot, shift), scaled), size: mul(b.size, magnification) }
 }
 
-export function rayPick(frame: Frame, blocks: Block[], px: number, py: number): Pick | undefined {
+// Screen-space distance to the actual projected polyline. Opaque bodies and
+// their contact pads take precedence over wires passing behind them.
+function wirePick(frame: Frame, paths: Path[], px: number, py: number, touch: boolean) {
+  let choice: Pick | undefined
+  let best = Infinity
+  for (const line of paths) {
+    if (!line.pick || !line.points.length || line.opacity === 0) continue
+    const tolerance = (touch ? 8 : 4) + .65 * line.width
+    const start = line.points[0]
+    let x = dot(start, frame.right), y = dot(start, frame.up)
+    const vx = (px - frame.width * .5) / frame.scale + frame.x
+    const vy = (frame.height * .5 - py) / frame.scale + frame.y
+    for (let i = 1; i < line.points.length; i++) {
+      const end = line.points[i]
+      const u = dot(end, frame.right), v = dot(end, frame.up)
+      const dx = u - x, dy = v - y, a = vx - x, b = vy - y
+      const t = clamp((a * dx + b * dy) / Math.max(1e-12, dx * dx + dy * dy), 0, 1)
+      const d = Math.hypot(a - dx * t, b - dy * t) * frame.scale
+      // Near crossings, prefer visible/highlighted wires over faint context.
+      const rank = d - .72 * (line.opacity ?? 1) - .16 * line.width
+      if (d <= tolerance && rank < best) {
+        choice = line.pick
+        best = rank
+      }
+      x = u
+      y = v
+    }
+  }
+  return choice
+}
+
+export function rayPick(frame: Frame, blocks: Block[], px: number, py: number, paths?: Path[], touch = false): Pick | undefined {
   const x = (px - frame.width / 2) / frame.scale + frame.x
   const y = (frame.height / 2 - py) / frame.scale + frame.y
   const origin = add(mul(frame.right, x), mul(frame.up, y))
   const dir = frame.near
   let pick: Pick | undefined
   let depth = -Infinity
-  let nearest = 11
+  let nearest = touch ? 14 : 11
   let padded: Pick | undefined
   for (const part of blocks) {
     const block = movingBlock(frame, part)
     const { at, size, photo } = block
     if (!block.pick) continue
+    if (block.surface === 'orb') {
+      // Orthographic ray/sphere intersection matches the analytic GPU surface,
+      // including two partially occluded neurons on the same projected line.
+      const dx = dot(at, frame.right) - x, dy = dot(at, frame.up) - y
+      const d2 = dx * dx + dy * dy
+      const r2 = .25 * size[0] * size[0]
+      if (d2 <= r2) {
+        const near = dot(at, dir) + Math.sqrt(r2 - d2)
+        if (near > depth) { depth = near; pick = block.pick }
+      } else {
+        const d = Math.sqrt(d2) * frame.scale
+        if (d < nearest) { nearest = d; padded = block.pick }
+      }
+      continue
+    }
     let low = -Infinity, high = Infinity
     for (let axis = 0; axis < 3; axis++) {
       const d = dir[axis], delta = at[axis] - origin[axis], half = size[axis] * .5
@@ -193,5 +247,26 @@ export function rayPick(frame: Frame, blocks: Block[], px: number, py: number): 
       if (distance < nearest) { nearest = distance; padded = block.pick }
     }
   }
-  return pick ?? padded
+  return pick ?? padded ?? (paths ? wirePick(frame, paths, px, py, touch) : undefined)
+}
+
+/** Adapt a planar instrument in model space. Photos, spheres and the physical
+ * token retain their proportions, including all of its edge contacts. */
+export function stretchPanel(m: Assembly, sx: number, sy: number) {
+  const scale = ([x,y,z]: V): V => [x*sx,y*sy,z]
+  const token = m.blocks.find(b => b.carry && b.mark)
+  const [x,y] = token?.at ?? [0,0]
+  const move = (v: V): V => [v[0]+x*(sx-1),v[1]+y*(sy-1),v[2]]
+  const attach = (v: V): V => token && Math.abs(v[0]-x) < token.size[0]/2
+    && Math.abs(v[1]-y) < token.size[1]/2 ? move(v) : scale(v)
+  for (const b of m.blocks) {
+    b.at = b.carry ? move(b.at) : scale(b.at)
+    if (b.carry) continue
+    if (b.surface !== 'orb' && !b.photo) b.size = scale(b.size)
+    if (b.mark) b.mark = { ...b.mark,large:true }
+  }
+  for (const path of m.paths) path.points = path.points.map(attach)
+  for (const aura of m.lights) aura.at = attach(aura.at)
+  if (m.lookAt) m.lookAt = scale(m.lookAt)
+  if (m.bounds) m.bounds = [scale(m.bounds[0]),scale(m.bounds[1])]
 }

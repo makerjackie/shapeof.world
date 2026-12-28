@@ -1,6 +1,6 @@
 import { Letterpress } from './print'
 import { rgb, type Assembly, type Frame, type V } from './space'
-import { haloFragment, haloVertex, pathFragment, pathVertex, solidFragment, solidVertex } from './shaders'
+import { haloFragment, haloVertex, orbFragment, orbVertex, pathFragment, pathVertex, solidFragment, solidVertex } from './shaders'
 
 export interface Painter {
   update: (assembly: Assembly, picture: HTMLCanvasElement | null) => void
@@ -128,6 +128,15 @@ export function gpu(gl: WebGL2RenderingContext): Painter {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    // A long engraved label is minified much more along the short axis.
+    // Anisotropic filtering avoids smearing digits across neighbouring ones.
+    if (index === 0) {
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic')
+      if (aniso) {
+        const limit = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)
+        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1,Math.min(8,limit)))
+      }
+    }
     return (image?: HTMLCanvasElement | null) => {
       gl.activeTexture(gl.TEXTURE0 + index)
       gl.bindTexture(gl.TEXTURE_2D, tex)
@@ -143,7 +152,8 @@ export function gpu(gl: WebGL2RenderingContext): Painter {
   }
   try {
     const bodies = batch(solidVertex, solidFragment, unitPrism(), [3, 3], [3, 3, 3, 4, 4, 2])
-    const fibers = batch(pathVertex, pathFragment, square, [2], [3, 3, 3, 4])
+    const fibers = batch(pathVertex, pathFragment, square, [2], [3, 3, 3, 4, 2])
+    const spheres = batch(orbVertex, orbFragment, square, [2], [3, 3, 3, 4])
     const halos = batch(haloVertex, haloFragment, square, [2], [3, 3, 2])
     const lettering = texture(0), photo = texture(1)
     gl.useProgram(bodies.id)
@@ -160,7 +170,13 @@ export function gpu(gl: WebGL2RenderingContext): Painter {
         if (press.update(blocks)) lettering(press.canvas)
         if (remembered !== picture) { photo(picture); remembered = picture }
         const data: number[] = []
+        const orbs: number[] = []
         for (const b of blocks) {
+          if (b.surface === 'orb') {
+            orbs.push(...b.at, ...rgb(b.color), ...rgb(b.ring ?? (b.hot ? 0xffce74 : 0)),
+              .5 * b.size[0], b.energy ?? .6, b.phase ?? -1, b.hot ? 1 : 0)
+            continue
+          }
           const grid = b.photo?.grid
           const side = b.photo?.step === 0 ? 14 : 42
           const rect = b.photo?.uv ?? (b.mark ? press.rect(b) : [0, 0, 0, 0])
@@ -168,12 +184,15 @@ export function gpu(gl: WebGL2RenderingContext): Painter {
             b.phase ?? -1, b.photo ? 2 : b.mark ? 1 : 0, ...rect, grid ? grid.width / side : 0, grid ? grid.height / side : 0)
         }
         bodies.write(data)
+        spheres.write(orbs)
         const segments: number[] = []
         for (const line of paths) {
           const n = line.points.length - 1
+          const [start, end] = line.interval ?? [0, 1]
           for (let i = 0; i < n; i++) {
-            segments.push(...line.points[i], ...line.points[i + 1], ...rgb(line.color), i / n, (i + 1) / n,
-              line.width, line.moving ? line.phase ?? 0 : -1)
+            segments.push(...line.points[i], ...line.points[i + 1], ...rgb(line.color),
+              start + (end - start) * i / n, start + (end - start) * (i + 1) / n,
+              line.width, line.moving ? line.phase ?? 0 : -1, line.opacity ?? 1, line.pick?.[0] === 'edge' || line.pick?.[0] === 'module' ? 1 : 0)
           }
         }
         fibers.write(segments)
@@ -191,6 +210,9 @@ export function gpu(gl: WebGL2RenderingContext): Painter {
         gl.disable(gl.BLEND)
         bodies.render(frame, seconds)
         gl.enable(gl.BLEND)
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+        spheres.render(frame, seconds)
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
         gl.depthMask(false)
         fibers.render(frame, seconds)
         gl.depthMask(true)

@@ -41,19 +41,30 @@ const experts = Array.from({ length: miniSpec.experts + 1 }, (_, i) => ({
   down: fixed(2420 + i, miniSpec.width, 0.42),
 }))
 
+/** Same operation order in both live execution and inspection. */
+export function expertContribution(weight: number, down: number, value: number, g: number) {
+  return weight * down * value * g / (1 + Math.exp(-g))
+}
+
 function addExpert(out: number[], x: Vector, id: number, weight: number) {
   const e = experts[id]
+  const part = new Array<number>(x.length)
   for (let i = 0; i < x.length; i++) {
     const g = x[i] * e.gate[i]
     const value = x[(i + 1) % x.length] * e.up[i]
-    out[i] += weight * e.down[i] * value * g / (1 + Math.exp(-g))
+    part[i] = expertContribution(weight, e.down[i], value, g)
+    out[i] += part[i]
   }
+  return part
 }
 
 export function mix(x: Vector, image: boolean) {
   const gate = routeGate(small.map(w => dot(w, x)), image ? imageBias : textBias, miniSpec.active)
   const out = x.slice()
-  addExpert(out, x, miniSpec.experts, 1)
-  gate.selected.forEach((id, i) => addExpert(out, x, id, gate.weights[i]))
-  return { out, gate }
+  const parts = [addExpert(out, x, miniSpec.experts, 1)]
+  gate.selected.forEach((id, i) => parts.push(addExpert(out, x, id, gate.weights[i])))
+  return { out, gate, parts }
 }
+
+// The inspector reads the exact projection and expert rows used by mix().
+export { small as miniRouter, experts as expertWeights }

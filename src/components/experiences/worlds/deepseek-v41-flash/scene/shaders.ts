@@ -164,17 +164,20 @@ layout(location=1) in vec3 a;
 layout(location=2) in vec3 b;
 layout(location=3) in vec3 color;
 layout(location=4) in vec4 stepData;
+layout(location=5) in vec2 strength;
 out vec3 tint;
 out vec2 xy;
-flat out float phase;
+flat out float phase, opacity;
 void main() {
   vec3 p = toClip(a), q = toClip(b);
   vec2 axis = (q.xy-p.xy)/invViewport;
   vec2 normal = vec2(-axis.y,axis.x)/max(.0001,length(axis));
   vec3 position = mix(p,q,edge.x);
-  position.xy += normal * stepData.z * edge.y * invViewport * 4.8;
+  float density = mix(1.,clamp(.57+.43/(620.*invViewport.y),.7,1.),strength.y);
+  position.xy += normal * stepData.z * edge.y * invViewport * 4.8 * density;
   xy = vec2(mix(stepData.x,stepData.y,edge.x),edge.y);
   phase = stepData.w;
+  opacity = strength.x;
   tint = color;
   gl_Position = vec4(position,1.);
 }`
@@ -182,7 +185,7 @@ void main() {
 export const pathFragment = header + `
 in vec3 tint;
 in vec2 xy;
-flat in float phase;
+flat in float phase, opacity;
 out vec4 frag;
 void main() {
   float travel = phase < 0. || time < 0. ? 0. : fract(time*.34+phase);
@@ -191,7 +194,7 @@ void main() {
   float core = (1.-smoothstep(.08,.29,d));
   float glow = exp(-d*d*4.2);
   vec3 c = mix(tint,vec3(1.,.99,.86),wave);
-  frag = vec4(c, reveal * (.47+wave*.46) * (core+.31*glow));
+  frag = vec4(c, opacity * reveal * (.47+wave*.46) * (core+.31*glow));
 }`
 
 export const haloVertex = header + `
@@ -219,4 +222,62 @@ void main() {
   float falloff = exp(-d*6.) + .31*exp(-d*62.);
   float feather = 1. - smoothstep(.82,1.,max(abs(clipPosition.x),abs(clipPosition.y)));
   frag = vec4(ink.rgb,ink.a*falloff*reveal*feather);
+}`
+
+// Orthographic sphere from the front intersection of a camera ray. The world
+// radius determines the fragment depth, so light fibres can pass behind or in
+// front of a contact as the viewer rotates the circuit.
+export const orbVertex = header + `
+layout(location=0) in vec2 corner;
+layout(location=1) in vec3 centre;
+layout(location=2) in vec3 color;
+layout(location=3) in vec3 surround;
+layout(location=4) in vec4 settings;
+out vec2 uv;
+flat out float zCentre;
+flat out vec3 tint, ring;
+flat out vec4 config;
+void main() {
+  vec3 p = toClip(centre);
+  uv = vec2(2.*corner.x-1.,corner.y) * 1.16;
+  p.xy += 2. * uv * invViewport * settings.x * scale;
+  zCentre = p.z;
+  config = settings;
+  tint = color;
+  ring = surround;
+  gl_Position = vec4(p,1.);
+}`
+
+export const orbFragment = header + `
+in vec2 uv;
+flat in float zCentre;
+flat in vec3 tint, ring;
+flat in vec4 config;
+out vec4 frag;
+void main() {
+  float r = length(uv);
+  float aa = clamp(fwidth(r)*.62,.005,.16);
+  if (r > 1.+aa) discard;
+  float z = sqrt(max(0.,1.-r*r));
+  gl_FragDepth = .5+.5*(zCentre-.041*config.x*z);
+  vec3 normal = normalize(rightAxis*uv.x+upAxis*uv.y+nearAxis*z);
+  vec3 key = normalize(vec3(-.47,.76,.54));
+  float light = max(dot(normal,key),0.);
+  float fresnel = (1.-z)*(1.-z);
+  vec3 refl = reflect(-nearAxis,normal);
+  float reflection = pow(max(dot(refl,key),0.),22.);
+  float strip = exp(-pow(abs(refl.y+.58)*9.,2.)) * (.48+.42*refl.x);
+  float wave = config.z < 0. || time < 0. ? 0. : exp(-pow(abs(fract(time*.34-config.z+.5)-.5)*12.,2.));
+  float charge = .66+.34*config.y;
+  vec3 base = tint * (charge*(.42+.53*light+.25*z)+.28*fresnel+.24*wave);
+  vec3 spec = vec3(.96,1.,1.) * (.76*reflection+.19*strip+.18*fresnel);
+  vec3 col = base + spec;
+  if (dot(ring,ring) > .001) {
+    float dark = smoothstep(.66-aa,.74+aa,r);
+    float edge = smoothstep(.83-aa,.83+aa,r);
+    col *= 1.-dark*.72;
+    col = mix(col, ring * (.97+.22*light) + .14*spec, edge);
+  }
+  float presence = mix(.32,1.,smoothstep(0.,.75,reveal));
+  frag = vec4(col * presence,1.-smoothstep(1.-aa,1.+aa,r));
 }`

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Lang, MiniInput } from '../contract'
 import { examples } from '../evidence/manifest'
 import { training } from './head'
-import { candidates, createMini, IMAGE_END, IMAGE_ROW, IMAGE_START, memoryBuckets, miniSpec } from './index'
+import { candidates, createMini, IMAGE_END, IMAGE_ROW, IMAGE_START, memoryBuckets, miniSpec, vocabulary } from './index'
 
 const tolerance = 1e-10
 const total = (values: readonly number[]) => values.reduce((p, q) => p + q, 0)
@@ -33,6 +33,22 @@ describe('12-D miniature model · no checkpoint activations', () => {
     const prompts = examples[lang].map(row => row.ids.join('/'))
     for (const row of training[lang]) expect(prompts).not.toContain(row.slice(0, -1).join('/'))
     expect(last({ ...input(lang, 0), key: 'different-public-label' })).toEqual(a)
+  })
+
+  it('uses explicit overlapping fragments and covers all six labels in each language', () => {
+    for (const lang of ['zh', 'en'] as const) {
+      const labels = vocabulary[lang].map(t => t.id)
+      const known = new Set([...examples[lang].flatMap(t => t.ids), ...labels])
+      const prompts = examples[lang].map(t => t.ids.join('/'))
+      const rows = training[lang]
+      expect(rows).toHaveLength(17)
+      expect(rows.every(row => row.length >= 2 && row.every(id => known.has(id)))).toBe(true)
+      expect(new Set(rows.map(row => row.at(-1)))).toEqual(new Set(labels))
+      const prefixes = rows.map(row => row.slice(0, -1).join('/'))
+      // Overlap is intentional. These demonstrations measure no held-out accuracy.
+      expect(prompts.every(s => prefixes.some(t => s.endsWith('/' + t)))).toBe(true)
+      expect(new Set(prefixes).size).toBeLessThan(rows.length)
+    }
   })
 
   it('anchors a frozen forward example to 1e-10 absolute error', () => {

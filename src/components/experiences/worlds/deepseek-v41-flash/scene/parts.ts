@@ -4,6 +4,9 @@ import { add, type Assembly, type Block, type Pick, type Print, type V } from '.
 export const mint = 0x57f7d2, cyan = 0x45cefb, periwinkle = 0x9c9aff, gold = 0xffb443
 export const ice = 0xe3fbff, navy = 0x18374d, cobalt = 0x4275c3, dim = 0x1a2e42
 export const darkInk = 0x341a0c
+export const neutral = 0x66819a
+export const polarity = (v: number) => v > 0 ? mint : v < 0 ? 0xff806f : neutral
+export const peak = (values: readonly number[]) => Math.max(Number.EPSILON, ...values.map(Math.abs))
 
 export function newModel(yaw = .28, pitch = .24, roll = 0): Assembly {
   return { blocks: [], paths: [], lights: [], pose: { yaw, pitch, roll }, magnify: 1 }

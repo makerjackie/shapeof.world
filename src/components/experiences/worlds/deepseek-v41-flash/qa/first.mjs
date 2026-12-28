@@ -11,12 +11,12 @@ try {
     const key = device+'-'+lang
     try {
       await openWorld(page,lang)
-      for (let i=0;i<20;i++) {
+      for (let i=0;i<28;i++) {
         const at = await page.locator('.ds41').getAttribute('data-at')
         const name = key+'-'+String(i).padStart(2,'0')+'-'+at
         await shot(page,name,i?110:650)
         frames[name] = await rects(page)
-        if(i<19) {
+        if(i<27) {
           const button = page.locator('.wk-next')
           if (['desktop','laptop','widescreen'].includes(device)) await button.click({timeout:4000})
           else await button.tap({timeout:4000})

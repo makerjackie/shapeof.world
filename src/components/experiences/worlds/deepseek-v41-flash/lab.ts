@@ -3,6 +3,11 @@ import type { Lang, MiniInput, SceneProps, TraceRecord } from './contract'
 import { examples, imageTokenId, layers, lookupRows } from './evidence'
 import { candidates, cedPlan, createMini, draw, sampleTrace, sparsePlan, workedGate } from './mini'
 import { ANCHOR, MAX_POSITION, difference, stageOf, sum, textInput, type Setup } from './model'
+import { isBlock, machineIndex, machineModules, machineWeight, stations } from './pathway'
+import { networkFrame } from './mini/network'
+import { muteExpert } from './mini/intervention'
+import { panorama } from './mini/panorama'
+import { probe } from './wire'
 import { makeVision, sampleCache, slotOf, type Picture } from './picture'
 
 /** Do not count drawing another frame or moving the camera as a new model run. */
@@ -88,7 +93,7 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
       ? createMini().run({ lang, ids: raw.ids.slice(cut), image: vision?.features, key }).steps[slots + end]
       : anchor
     return {
-      other, altIds,
+      other, altIds, baseline,
       before: difference(anchor.embedding, other.embedding),
       after: difference(anchor.hidden, other.hidden),
       suffix: difference(anchor.hidden, baseline.hidden),
@@ -98,8 +103,41 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
   }, [stage, lang, cut, end, anchor, slots, s.future, s.scene, s.temp, raw, key, otherTrack, vision])
   useEffect(() => () => { track.clear(); otherTrack.clear() }, [track, otherTrack])
 
+  // A selected wire is a lens on the cached computation. Model coefficients and
+  // the original logits stay fixed while a visitor drags the what-if slider.
+  const unit = machineIndex(s)
+  const parts = stations(unit)
+  const partIndex = Math.min(s.part, parts.length-1)
+  const part = parts[partIndex]
+  const op = stage === 'neurons' ? s.op : 'head'
+  const frames = useMemo(() => {
+    const request = {
+      run, lang, position, imageCount:slots, op, temperature:s.temp, seed:s.seed, manual:s.manual?s.choice:undefined,
+      expert:s.tiny<0?undefined:s.tiny, channel:s.channel, keyPosition:s.keyRow<0?undefined:Math.min(position,s.keyRow),
+      branch:s.globalKey?'global' as const:'local' as const,
+    }
+    if (stage === 'flow') return { flow:panorama(request) }
+    if (stage==='neurons' && (op==='expert'||op==='mix'||op==='head') && s.ablate>=-1 &&
+        (s.tiny===8 || step.gate.selected.includes(s.tiny))) {
+      const intervention = muteExpert(request,s.tiny,s.ablate)
+      return { base:intervention.after[op], intervention }
+    }
+    if (stage === 'neurons' || stage === 'tokens') return { base:networkFrame(request) }
+    return {}
+  }, [run,lang,position,slots,op,step,s.ablate,s.temp,s.seed,s.manual,s.choice,s.tiny,s.channel,s.keyRow,s.globalKey,stage])
+  const { base, flow, intervention } = frames
+  const point = flow?.points[s.point] ?? flow?.points[0]
+  const wire = useMemo(() => base && stage==='neurons'
+    ? probe(base,lang,s.node,s.edge,s.gain,s.temp,s.seed) : undefined, [base,lang,s.node,s.edge,s.gain,s.temp,s.seed,stage])
+  const explore = stage==='machine' || stage==='board' || stage==='flow' || base ? {
+    modules: stage==='board' ? parts : stage==='machine' ? machineModules(!!slots) : [],
+    module: stage==='board' ? partIndex : stage==='flow' ? s.point : unit,
+    flow, net:wire?.net ?? base, node:wire?.focus.node ?? -1, edge:wire?.focus.edge ?? -1,
+  } : undefined
+
   const scene: Omit<SceneProps, 'onPick' | 'reset' | 'reduced'> = {
-    stage, lang, layers, layer: s.layer, tokens, selected, attention, hidden: step.hidden,
+    stage, lang, layers, layer: s.layer, explore, tokens, selected, attention, hidden: step.hidden,
+    reference: selected === end && compare ? (s.future ? compare.baseline : compare.other) : undefined,
     embedding: step.embedding, gate, candidates: choices, choice: choice?.id ?? null,
     grid: vision?.grid ?? null, picture: vision?.picture ?? null,
     imageStep: s.at === 'crop' ? 0 : s.at === 'merge' && !s.shown ? 1 : 2,
@@ -111,6 +149,7 @@ export function useLab(s: Setup, lang: Lang, local: Picture | null) {
   return {
     lang, s, key, input, stage, step, anchor, final, run, position, attention, imageWeight,
     choices, choice, next, drawn, gate, expert, rank, length, ced, layer, sparse, compare, scene,
+    unit, parts, part, partIndex, flow, point, wire, intervention,
     vision, cell, imageSlot, slots, imageEffect, local: !!local && s.image,
   }
 }
@@ -149,6 +188,31 @@ export function records(lab: Lab): TraceRecord[] {
     const { entry, delta, without, withImage } = lab.imageEffect
     add('mini', 'imagePrefix', [entry, delta, lab.imageWeight, withImage.id, without.p, withImage.p],
       'ΔE, ΔH, attention, id, p(text), p(image + text)', 'image removal also shifts text positions')
+  }
+  if (stage === 'machine' || stage === 'board') {
+    const ix = isBlock(lab.unit) ? layer.id : null
+    add('architecture','logicalParameters',[lab.unit,machineWeight(lab.unit)],'module, scalars',
+      'logical shapes, excludes quantizer metadata, tied tensors counted once',ix)
+    if (stage==='board') add('architecture','stationParameters',[lab.partIndex,lab.part.parameters],
+      'station, scalars','counts weight ownership, not active weights',ix)
+  }
+  if (stage==='flow' && lab.point) {
+    add('mini','flowPoint',[s.point,...lab.point.value],'step, values','miniature forward path, zero-based point')
+  }
+  if (stage==='neurons' && lab.wire?.wire) {
+    const a=lab.wire, e=a.wire
+    add('mini','wire',[a.focus.edge,e.from,e.i,e.to,e.j,a.source!.values[e.i],e.term,a.target!.values[e.j]],
+      'edge, c, i, c′, j, source, term, target',e.kind+' on '+a.net.op,a.net.layer)
+    if (lab.intervention) {
+      const {expert,coordinate,weight,before,after}=lab.intervention
+      add('mini','mask',[expert,coordinate,weight,before.scale,after.scale],'id, coordinate, λ, 1/RMS, 1/RMS′','temporary mask after SiLU',1)
+      add('mini','mutedState',after.hidden,'12 values','hidden state for temporary expert mask',1)
+      add('mini','mutedReadout',after.choices.flatMap(x=>[x.id,x.logit,x.p]),'id, logit, p','only this temporary intervention')
+    } else if (a.affected) {
+      add('mini','readoutEdit',[a.base.edges[a.focus.edge].weight,s.gain,e.weight,a.affected.id,a.affected.p],
+        'w, factor, w′, id, p','temporary readout intervention only')
+      add('mini','editedDistribution',a.adjusted.flatMap(x=>[x.id,x.p]),'(id, p)','temporary readout intervention only')
+    }
   }
   if (stage === 'ced') {
     add('illustration', 'boundedReplay', [ced.prompt, ced.replay, ced.skipped, ced.decode], 'tokens',

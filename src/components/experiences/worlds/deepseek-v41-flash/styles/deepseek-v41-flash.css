@@ -63,8 +63,10 @@
 }
 .ds-key small, .ds41 small, .ds-subtle { color: var(--ds-muted); font-size: 12px; line-height: 1.55; }
 .ds-encoder, .ds-decoder { display: inline-flex; align-items: center; gap: 8px; }
-.ds-encoder { color: var(--ds-teal); }
-.ds-decoder { color: var(--ds-blue); }
+.ds-encoder, .ds-entry { color: var(--ds-teal); }
+.ds-decoder, .ds-hidden { color: var(--ds-blue); }
+.ds-reference { display:inline-flex; align-items:center; gap:6px; color:#ffcf72; }
+.ds-reference::before { content:''; width:14px; height:3px; border-radius:1px; background:currentColor; }
 .ds-encoder::before, .ds-decoder::before { content:''; height: 8px; width: 14px; border: 1px solid; border-radius: 2px; box-shadow: 0 2px 0 -1px currentColor; transform: skew(-18deg); }
 .ds-caption { position: absolute; bottom: 0; left: 1.5%; display: flex; align-items: center; height: 46px; }
 .wk .ds-caption button:not(.wk-pin) { display: flex; flex-wrap: wrap; justify-content: flex-start; column-gap: 14px; row-gap: 0; min-height: 42px; padding: 5px 0; font-size: 13px; }
@@ -438,9 +440,18 @@
 }
 
 .ds-contrast { display:grid; gap:9px; }
+.ds-coordinates table { table-layout:fixed; }
+.ds-coordinates th:first-child { width:12%; }
+.ds-coordinates :is(th,td):nth-child(3) { color:#ffcf72; }
+@container (max-width:365px) {
+  .ds-key { gap:8px; }
+  .ds-reference { gap:4px; }
+  .ds-reference::before { width:10px; }
+  .ds41 .ds-coordinates :is(th,td) { padding-inline:2px; }
+}
 .wk .ds41 .ds-match { justify-self:start; min-height:37px; height:auto; padding:5px 12px; white-space:normal; font-size:13px; color:var(--wk-accent); border:1px solid #f6c4756e; border-radius:14px; }
-.ds-contrast table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; text-align:right; }
-.ds-contrast :is(th,td) { padding:5px; border-bottom:1px solid var(--ds-rule); }
-.ds-contrast th { font-weight:560; }
-.ds-contrast th:first-child { text-align:left; }
+:is(.ds-contrast,.ds-coordinates) table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; text-align:right; }
+:is(.ds-contrast,.ds-coordinates) :is(th,td) { padding:5px; border-bottom:1px solid var(--ds-rule); }
+:is(.ds-contrast,.ds-coordinates) th { font-weight:560; }
+:is(.ds-contrast,.ds-coordinates) th:first-child { text-align:left; }
 .ds-contrast td[data-best=true] { color:var(--wk-accent); }

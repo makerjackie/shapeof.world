@@ -92,6 +92,11 @@ def reference_grids(snapshot, runtime):
 TEXT = {
     "num_hidden_layers": "n_layers", "hidden_size": "dim", "num_attention_heads": "n_heads",
     "head_dim": "head_dim", "vocab_size": "vocab_size", "max_position_embeddings": None,
+    "num_key_value_heads": None, "q_lora_rank": "q_lora_rank", "qk_rope_head_dim": "rope_head_dim",
+    "o_groups": "o_groups", "o_lora_rank": "o_lora_rank", "rms_norm_eps": "norm_eps",
+    "rope_theta": "rope_theta", "compress_rope_theta": "compress_rope_theta", "rope_scaling": None,
+    "moe_intermediate_size": "moe_inter_dim", "hidden_act": None, "swiglu_limit": "swiglu_limit",
+    "tie_word_embeddings": None, "attention_bias": None,
     "sliding_window": "window_size", "kv_source_layer_ids": "kv_source_layers",
     "index_source_layer_ids": "index_source_layers", "index_n_heads": "index_n_heads",
     "index_head_dim": "index_head_dim", "index_topk": "index_topk",
@@ -101,7 +106,12 @@ TEXT = {
     "n_shared_experts": "n_shared_experts", "scoring_func": "score_func", "norm_topk_prob": None,
     "routed_scaling_factor": "route_scale", "engram_layer_ids": "engram_layer_ids",
     "engram_max_ngram_size": "engram_max_ngram_size", "engram_n_heads": "engram_n_heads",
-    "hc_mult": "hc_mult", "num_nextn_predict_layers": "n_mtp_layers",
+    "engram_num_embeddings": "engram_num_embeddings", "engram_head_dim": "engram_head_dim",
+    "engram_vocab_size": "engram_vocab_size", "engram_pad_token_id": "engram_pad_id",
+    "engram_compressed_vocab_size": "engram_compressed_vocab_size",
+    "hc_mult": "hc_mult", "hc_sinkhorn_iters": "hc_sinkhorn_iters", "hc_eps": "hc_eps",
+    "num_nextn_predict_layers": "n_mtp_layers",
+    "dspark_markov_rank": "dspark_markov_rank", "dspark_noise_token_id": "dspark_noise_token_id",
     "dspark_block_size": "dspark_block_size", "dspark_target_layer_ids": "dspark_target_layer_ids",
     "dspark_n_routed_experts": "dspark_n_routed_experts",
     "dspark_num_experts_per_tok": "dspark_n_activated_experts",
@@ -111,6 +121,7 @@ VISION = {
     "num_attention_heads": "vision_n_heads", "patch_size": "vision_patch_size",
     "downsample_ratio": "vision_downsample_ratio", "max_image_tokens": "vision_max_n_token",
     "min_pixels": "vision_min_pixels", "max_wh_ratio": "vision_max_wh_ratio",
+    "intermediate_size": "vision_inter_dim", "rope_theta": "vision_rope_theta",
 }
 REVISION = "314113f8a7dadb388215396ba5fbee2c610a04d6"
 
@@ -129,6 +140,10 @@ def manifest(cfg, runtime, samples):
         f"export const imageTokenId = {cfg['image_token_id']}",
     ]
     assert cfg["image_token_id"] == runtime["image_token_id"]
+    assert cfg["text_config"]["rope_scaling"] == {
+        "rope_type": "yarn", "factor": runtime["rope_factor"], "beta_fast": runtime["beta_fast"],
+        "beta_slow": runtime["beta_slow"], "original_max_position_embeddings": runtime["original_seq_len"],
+    }
     for name, mapping in [("text", TEXT), ("vision", VISION)]:
         config = cfg[name + "_config"]
         lines.extend(["", "export const " + name + " = {"])

@@ -1,5 +1,5 @@
 import {
-  ArrowCounterClockwise, ArrowUUpLeft, CirclesThreePlus, Database, ImageSquare, MagnifyingGlassMinus,
+  ArrowCounterClockwise, ArrowUUpLeft, Graph, Stack, ImageSquare, MagnifyingGlassMinus,
   MagnifyingGlassPlus, PenNib, SpeakerHigh, SpeakerSlash, TextT,
 } from '@phosphor-icons/react'
 import { memo, type SyntheticEvent } from 'react'
@@ -7,7 +7,8 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Pin, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
-import { Bench, Evidence } from './Bench'
+import { Bench } from './Bench'
+import { Evidence } from './Controls'
 import { Inspector } from './Inspector'
 import { Scene } from './Scene'
 import { setGuideAutoplay } from '~/components/experiences/GuideTour'
@@ -15,10 +16,11 @@ import { useSession, type Session } from './session'
 import { narration } from './story'
 import { chapters, stops, WORLD, type Chapter } from './model'
 import './styles/deepseek-v41-flash.css'
+import './styles/inside.css'
 
 const tabs = [
-  {id:'read', icon:TextT}, {id:'look', icon:ImageSquare}, {id:'store', icon:Database},
-  {id:'route', icon:CirclesThreePlus}, {id:'write', icon:PenNib},
+  {id:'read', icon:TextT}, {id:'look', icon:ImageSquare}, {id:'store', icon:Stack},
+  {id:'route', icon:Graph}, {id:'write', icon:PenNib},
 ] as const
 
 export function DeepseekV41Flash({ controls }: { controls: ExperienceControls }) {
@@ -35,23 +37,26 @@ function Journey({ controls }: { controls: ExperienceControls }) {
   const steps: Step<Chapter>[] = stops.map(at => ({
     id: at, chapter: chapters[at], title: w[at], enter: () => ui.go(at), show: ui.show, seconds: at === 'tokens' ? 5 : 6,
   }))
+  const hasNetwork = ['machine','board','flow','neurons'].includes(s.at)
   const opening = s.at === 'tokens' && !s.shown && s.pick < 0
   const gap = locale === 'en' ? ' ' : ''
   const title = opening ? <>
     {tx('为什么两次都是')}{gap}<em>{tx('苹果')}</em>{locale === 'en' ? gap : '，'}<wbr />{tx('它却能接出不同的话？')}
   </> : copy.title
   const material = s.at === 'tokens' || stage === 'vision' ? 'verified'
-    : s.at === 'sparse' ? 'illustration' : s.at === 'ced' ? 'architecture' : 'mini'
+    : s.at === 'sparse' ? 'illustration' : s.at === 'ced' || s.at==='machine' || s.at==='board' ? 'architecture' : 'mini'
   function takeControl(e: SyntheticEvent) {
+    if (ui.running) ui.stop()
     if (e.currentTarget.closest('[data-guide-autoplay="true"]')) setGuideAutoplay(WORLD, false)
   }
   return <WorldStage id={WORLD} label={tx('拆开 DeepSeek-V4.1-Flash')} controls={controls} shade="none">
-    <div className="ds41" data-at={s.at} data-language={lab.lang} data-shown={s.shown}
+    <div className="ds41" data-at={s.at} data-language={lab.lang} data-shown={s.shown} data-lens={hasNetwork&&s.focus||undefined}
+      onPointerDownCapture={ui.beginGesture} onKeyDownCapture={e=>{if(!e.repeat)ui.beginGesture()}}
       data-local={lab.local || undefined} data-calm={reduced || undefined} data-focus={s.focus || undefined}>
       <div className="ds-page">
         <div className="ds-column">
           <WorldTitle key={s.at + '-' + s.shown} opening={opening}
-            kicker={opening ? 'DeepSeek-V4.1-Flash' : ('0' + (tabs.findIndex(t => t.id === chapters[s.at]) + 1)) + '  /  ' + w[chapters[s.at]]}
+            kicker={opening ? 'DeepSeek-V4.1-Flash  ·  ' + copy.line('主干约 5520 亿参数','552B backbone') : ('0' + (tabs.findIndex(t => t.id === chapters[s.at]) + 1)) + '  /  ' + w[chapters[s.at]]}
             title={title} text={<>
               <span className="ds-hands">
                 <span className="ds-normal">{copy.text}</span>
@@ -101,20 +106,36 @@ function Journey({ controls }: { controls: ExperienceControls }) {
 /** Opening a dialog must not rebuild the same GPU buffers just before capture.
  * The setup is immutable. A picture, language or motion preference may change independently. */
 const Cutaway = memo(function Cutaway({ ui }: { ui: Session }) {
-  return <Scene {...ui.lab.scene} captureRef={ui.captureRef} onPick={ui.onPick} reset={ui.reset} reduced={ui.reduced} />
+  const {scene,parts,partIndex} = ui.lab
+  const topic = ui.details ? ui.topic : undefined
+  const nearest = !topic || parts[partIndex].ops.includes(topic) ? partIndex : parts.findIndex(p=>p.ops.includes(topic))
+  const explore = scene.stage==='board' && scene.explore && nearest>=0 && nearest!==partIndex
+    ? {...scene.explore,module:nearest} : scene.explore
+  return <Scene {...scene} explore={explore} captureRef={ui.captureRef} onPick={ui.onPick} reset={ui.reset} reduced={ui.reduced} />
 }, ({ui:a}, {ui:b}) =>
+  (a.lab.stage!=='board' || (a.details&&a.topic)===(b.details&&b.topic)) &&
   a.lab.s === b.lab.s && a.lab.vision === b.lab.vision && a.lab.lang === b.lab.lang &&
   a.captureRef === b.captureRef && a.reset === b.reset && a.reduced === b.reduced)
 
 function Key({ui}: {ui:Session}) {
-  const {w, lab:{stage,s}, copy:{line}} = ui
+  const {w, lab:{stage,s,scene}, copy:{line,referenceLabel}} = ui
   const structure = stage === 'tokens' || stage === 'ced' || stage === 'sparse'
-  const information = structure
+  const information = stage==='machine'
+    ? <><span className="ds-entry">{w.encode} 20</span><span className="ds-hidden">{w.decode} 20</span><small>ViT 32 · DSpark 3</small></>
+    : stage==='board' ? <><span className="ds-entry">{line('上游','Input')}</span><span className="ds-reference">{line('当前部件','Selected')}</span><span className="ds-hidden">{line('下游','Output')}</span></>
+    : stage==='neurons' || stage==='flow' ? <>
+        <span className="ds-entry">{line('正值','Positive')}</span><span className="ds-negative">{line('负值','Negative')}</span>
+        <small>{stage==='flow'?line('微型模型 · 1 + 1 层','Mini · 1 + 1 layers'):line('微型模型 · 12 维','Mini · 12D')}</small>
+      </>
+    : structure
     ? <><span className="ds-encoder">{w.encode} 20</span><span className="ds-decoder">{w.decode} 20</span></>
     : stage === 'vision' ? line('图像格点实算 · 亮度示意', 'Computed grid · brightness example')
       : stage === 'moe' ? line('示例分数 · 另有 1 共享', 'Example scores · 1 shared')
         : stage === 'engram' ? line('教学小表 · 3 个地址', '3 miniature table addresses')
-          : stage === 'context' ? 'E  ' + w.entry + '   /   H  ' + w.hidden
+          : stage === 'context' ? <>
+              <span className="ds-entry">E  {w.entry}</span><span className="ds-hidden">H  {w.hidden}</span>
+              {scene.reference && <span className="ds-reference">{referenceLabel}</span>}
+            </>
             : line('小词表 · 6 个候选', 'Tiny vocabulary · 6 choices')
   return <div className="ds-key" data-experience-overlay="true">
     {structure && <small>{w.illustration}</small>}{information}

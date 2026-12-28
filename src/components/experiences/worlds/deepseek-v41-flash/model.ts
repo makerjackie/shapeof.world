@@ -2,18 +2,21 @@ import { readBoolean, readNumber, readOption, readPattern, type ShareState } fro
 import type { Candidate, Lang, Stage } from './contract'
 import { byteSpan, examples } from './evidence'
 import { vocabulary } from './mini'
+import { networkOps, type NetworkOp } from './mini/network-types'
+import { DRAFT, isBlock, stations } from './pathway'
 
 export const WORLD = 'deepseek-v41-flash'
 export const MAX_POSITION = 1_048_575
 export const ANCHOR = 42
 // The site wire format allows 64 characters in a single value, one digit per choice.
 export const MAX_TAIL = 64
-export const stops = ['tokens', 'context', 'crop', 'merge', 'ced', 'sparse', 'moe', 'engram', 'sample', 'again'] as const
+export const stops = ['tokens', 'context', 'crop', 'merge', 'machine', 'board', 'ced', 'sparse', 'moe', 'engram', 'flow', 'neurons', 'sample', 'again'] as const
 export type Stop = typeof stops[number]
 export type Chapter = 'read' | 'look' | 'store' | 'route' | 'write'
 export const chapters: Record<Stop, Chapter> = {
   tokens: 'read', context: 'read', crop: 'look', merge: 'look', ced: 'store',
-  sparse: 'store', moe: 'route', engram: 'route', sample: 'write', again: 'write',
+  machine: 'store', board: 'store', sparse: 'store', moe: 'route', engram: 'route', flow: 'route', neurons: 'route',
+  sample: 'write', again: 'write',
 }
 export type Setup = {
   at: Stop
@@ -31,6 +34,18 @@ export type Setup = {
   split: number // count of prompt tokens, 0 = keep one position for decoding
   cursor: number
   layer: number
+  unit: number // -1 means the current backbone layer, otherwise an auxiliary module
+  part: number // zero-based station within the opened module
+  point: number // selected operation in the miniature overview
+  op: NetworkOp
+  node: number
+  edge: number
+  channel: number
+  tiny: number // mini expert ID, distinct from the 384-way example
+  keyRow: number
+  globalKey: boolean
+  ablate: number // -2 off, -1 whole branch, 0..11 one post-SiLU channel
+  gain: number // temporary multiplier for one fitted edge in the head microscope
   bias: number
   expert: number
   temp: number
@@ -44,7 +59,8 @@ export type Setup = {
 export const initial: Setup = {
   at: 'tokens', shown: false, scene: 0, cut: 0, pick: -1, future: false,
   image: false, crop: 100, marker: 1, patch: -1, cached: false, long: false, split: 0, cursor: 65_535,
-  layer: 20, bias: 1, expert: -1, temp: 1, seed: 19, manual: false, choice: -1, tail: [], focus: false,
+  layer: 20, unit: -1, part: 0, point: 0, op: 'head', node: -1, edge: -1, channel: 0, tiny: -1,
+  keyRow: -1, globalKey: false, ablate:-2, gain: 1, bias: 1, expert: -1, temp: 1, seed: 19, manual: false, choice: -1, tail: [], focus: false,
 }
 
 export function stageOf(s: Setup): Stage {
@@ -54,7 +70,17 @@ export function stageOf(s: Setup): Stage {
 }
 
 export function enter(s: Setup, at: Stop): Setup {
-  const next = { ...s, at, shown: false, focus: false, pick: -1, future: false }
+  const exploring = at === 'machine' || at === 'board' || at === 'flow' || at === 'neurons'
+  const next = { ...s, at, shown: false, focus: false, pick: exploring ? s.pick : -1, future: false, gain: 1, ablate:-2 }
+  if (exploring && s.at !== 'machine' && s.at !== 'board' && s.at !== 'flow' && s.at !== 'neurons') {
+    next.unit = -1
+    next.part = 0
+  }
+  if (at === 'neurons') {
+    next.node = next.edge = next.tiny = next.keyRow = -1
+    next.globalKey = false
+    next.op = 'head'
+  }
   if (at === 'crop' || at === 'merge') {
     if (!s.image) return { ...next, image: true, choice: -1, tail: [], split: 0 }
   }
@@ -71,11 +97,12 @@ export function enter(s: Setup, at: Stop): Setup {
 
 /** Edits always invalidate the continuation, independently of the KV implementation. */
 export function edit(s: Setup, change: Partial<Setup>): Setup {
-  return { ...s, cut: change.scene == null ? s.cut : 0, pick: -1, choice: -1, manual: false, split: 0, tail: [], patch: -1, marker: 1, ...change }
+  return { ...s, cut: change.scene == null ? s.cut : 0, pick: -1, choice: -1,
+    ablate:-2, gain:1, node:-1, edge:-1, tiny:-1, keyRow:-1, manual: false, split: 0, tail: [], patch: -1, marker: 1, ...change }
 }
 
 export function feedback(s: Setup, candidate: Candidate): Setup {
-  return { ...s, at: 'again', shown: true, focus: true, pick: -1,
+  return { ...s, at: 'again', ablate:-2, gain:1, shown: true, focus: true, pick: -1,
     choice: -1, manual: false, tail: [...s.tail, candidate.id].slice(-MAX_TAIL), split: 0, future: false }
 }
 
@@ -86,6 +113,12 @@ export function demonstrate(s: Setup, candidate: Candidate): Setup {
     case 'context': return edit(done, { scene: s.scene ? 0 : 1, focus: true })
     case 'crop': return edit(done, { image: true, crop: s.crop > 70 ? 58 : 100 })
     case 'merge': return { ...done, image: true, focus: true }
+    case 'machine': return { ...done, unit:-1, layer:s.layer === 14 && s.unit === -1 ? 20 : 14, part:0 }
+    case 'board': return { ...done, part:s.unit === -1 ? (s.part===7 ? 1 : 7) : 1 }
+    case 'flow': return { ...done, point: s.point === 6 ? 11 : 6 }
+    case 'neurons': return s.ablate!==-2 ? {...done,ablate:-2,gain:1}
+      : s.op === 'head' ? { ...done, gain:s.gain === 0 ? 1 : 0 }
+      : { ...done, op:'head', node:-1, edge:-1, gain:1 }
     case 'ced': return { ...done, long: true, split: 4095, layer: 20 }
     case 'sparse': return { ...done, layer: s.layer === 24 ? 25 : 24, focus: true }
     case 'moe': return { ...done, bias: s.bias ? 0 : 1, expert: -1, focus: true }
@@ -140,6 +173,22 @@ export function publish(s: Setup, lang: Lang, local: boolean): ShareState {
   for (const k of ['shown', 'scene', 'cut', 'pick', 'future', 'image', 'crop', 'patch', 'marker', 'cached', 'long', 'split', 'cursor', 'layer', 'bias', 'expert', 'temp', 'seed', 'focus'] as const) {
     if (safe[k] !== initial[k]) data[k] = safe[k]
   }
+  if (s.at === 'machine' || s.at === 'board' || s.at === 'flow' || s.at === 'neurons') {
+    // Keep the site's 24-key limit even after a long continuation. No image-derived
+    // coordinate, key selection or what-if coefficient is written for a private input.
+    if (s.unit !== -1 || s.part !== 0) data.u = s.unit + '.' + s.part
+    if (s.at === 'flow' && !local && s.point) data.f = s.point
+    if (s.at === 'neurons') {
+      data.op = s.op
+      if (!local) {
+        if(s.ablate!==-2 && ['expert','mix','head'].includes(s.op)) data.ab=s.ablate
+        const cursor = [s.node, s.edge, s.channel, s.tiny, s.keyRow, Number(s.globalKey), Math.round(s.gain*100)]
+        if (cursor.join('.') !== '-1.-1.0.-1.-1.0.100') data.n = cursor.join('.')
+      }
+    }
+    // These selections are local to other experiments, with no bearing on the open calculation.
+    for (const k of ['cursor','bias','expert','cached','long','split','marker','patch','future']) delete data[k]
+  }
   const index = (id: number) => vocabulary[lang].findIndex(t => t.id === id)
   if (safe.choice >= 0 && index(safe.choice) >= 0) data.c = index(safe.choice)
   if (safe.manual && safe.choice >= 0) data.m = true
@@ -155,9 +204,25 @@ export function restore(params: Record<string, string>, lang: Lang): Setup {
   const vocab = vocabulary[lang]
   const tail = chapters[at] === 'read' ? [] : [...readPattern(params, 't', /^[0-5]{1,64}$/, '')].map(d => vocab[Number(d)].id)
   const code = readPattern(params, 'c', /^[0-5]$/, '')
-  const choice = code && chapters[at] === 'write' ? vocab[Number(code)].id : -1
+  const choice = code && (chapters[at] === 'write' || at === 'flow' || at === 'neurons') ? vocab[Number(code)].id : -1
   const shown = readBoolean(params, 'shown', false) && (at !== 'sample' || choice >= 0) && (at !== 'again' || !!tail.length)
+  const inside = at === 'machine' || at === 'board' || at === 'flow' || at === 'neurons'
+  const [u, part] = (inside ? readPattern(params, 'u', /^-?\d{1,2}\.\d$/, '-1.0') : '-1.0').split('.').map(Number)
+  const op = at === 'neurons' ? readOption(params, 'op', networkOps, 'head') : 'head'
+  const cursor = (at === 'neurons' ? readPattern(params, 'n', /^(-?\d{1,5}\.){6}\d{1,3}$/, '') : '').split('.').map(Number)
+  const [node, edge, channel, tiny, keyRow, globalKey, gain] = cursor.length === 7 ? cursor : [-1,-1,0,-1,-1,0,100]
+  const unit = u>=0 && u<=DRAFT && !isBlock(u) ? u : -1
+  const ablate = (tiny>=0 && tiny<=8 && ['expert','mix','head'].includes(op))
+    ? Number(readPattern(params,'ab',/^(?:-1|[0-9]|1[01])$/,'-2')) : -2
+  const validHead = (node===-1 || (node>=0 && node<=12) || (node>=1000 && node<=1005)) &&
+    edge>=-1 && edge<78 && gain>=0 && gain<=200
   return {
+    point: at === 'flow' ? int('f',0,0,12) : 0,
+    unit, part: Math.min(unit===-1?8:stations(unit).length-1,part), op,
+    node: node>=0 && node<6000 && node%1000<13 ? node : -1, edge: edge>=0 && edge<512 ? edge : -1,
+    channel: Math.max(0,Math.min(11,channel)), tiny: tiny>=0 && tiny<=8 ? tiny : -1,
+    keyRow:keyRow>=0 && keyRow<=1200 ? keyRow : -1, globalKey:globalKey===1,
+    ablate, gain:op==='head' && validHead && ablate===-2 ? gain/100 : 1,
     at, shown, scene, pick: int('pick', -1, -1, maxCut + tail.length),
     cut: at === 'tokens' ? 0 : int('cut', 0, 0, maxCut),
     future: at === 'context' && readBoolean(params, 'future', false),

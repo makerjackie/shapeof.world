@@ -1,7 +1,10 @@
+import type { Panorama } from './mini/panorama'
+import type { NetworkFrame } from './mini/network-types'
+
 /** Integration contract. Positions and layers are zero-based. All spans are half-open. */
 export type Lang = 'zh' | 'en'
 export type Source = 'architecture' | 'verified' | 'mini' | 'illustration'
-export type Stage = 'tokens' | 'context' | 'vision' | 'ced' | 'sparse' | 'moe' | 'engram' | 'sample'
+export type Stage = 'tokens' | 'context' | 'vision' | 'ced' | 'sparse' | 'moe' | 'engram' | 'sample' | 'machine' | 'board' | 'flow' | 'neurons'
 export interface TraceRecord {
   order: number
   input: string // stable public sample key, never local pixels, filenames or private text
@@ -56,7 +59,21 @@ export interface MiniRun {
   reused: number
   trace: readonly TraceRecord[]
 }
+export interface MachineModule {
+  tag: string
+  from: readonly number[]
+  kind: string
+}
+export interface Explore {
+  module: number
+  modules: readonly MachineModule[]
+  net?: NetworkFrame
+  flow?: Panorama
+  node: number // column × 1000 + node, -1 follows the data
+  edge: number // -1 selects a leading contribution
+}
 export interface SceneProps {
+  explore?: Explore
   stage: Stage
   lang: Lang
   layers: readonly Layer[]
@@ -66,6 +83,8 @@ export interface SceneProps {
   attention: readonly number[] // same length as tokens
   hidden: readonly number[]
   embedding: readonly number[]
+  // Only compare the shared token. The reference is another miniature forward pass.
+  reference?: Pick<MiniStep, 'embedding' | 'hidden'>
   gate: Gate // 384-way worked example
   candidates: readonly Candidate[]
   choice: number | null // candidate id
@@ -90,5 +109,5 @@ export interface SceneProps {
   imageWeight?: number
   imageSlot?: number
   features?: readonly number[]
-  onPick: (what: 'token' | 'layer' | 'expert' | 'patch' | 'slot' | 'position' | 'candidate', index: number) => void
+  onPick: (what: 'token' | 'layer' | 'expert' | 'patch' | 'slot' | 'position' | 'candidate' | 'module' | 'node' | 'edge', index: number) => void
 }
