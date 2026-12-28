@@ -56,7 +56,7 @@ export function weave(svg: SVGSVGElement) {
   let source: Element | null = null, frame = 0, last = 0, still = 0, calm = false, shape = ''
   function draw(time: number) {
     frame = 0
-    const dt = Math.min(.05, (time - last) / 1000 || .016)
+    const dt = Math.min(.05, Math.max(0, time - last) / 1000)
     last = time
     let moving = false, next = ''
     if (source?.isConnected) {

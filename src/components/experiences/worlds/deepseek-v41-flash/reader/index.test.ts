@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Lang } from '../contract'
-import { text } from '../evidence'
+import type { Lang } from '../topic'
+import { config } from '../config'
 import { lexicon, sentences } from './corpus'
 import { read, spec } from './index'
 
@@ -10,7 +10,7 @@ const en = (verb: string) => of('en', 'Grand', 'ma', verb, ' to', ' the', ' bank
 
 describe('the small reader', () => {
   it('has as many routed experts as one real layer, and calls as many', () => {
-    expect([spec.experts, spec.active]).toEqual([text.n_routed_experts, text.num_experts_per_tok])
+    expect([spec.experts, spec.active]).toEqual([config.n_routed_experts, config.num_experts_per_tok])
   })
 
   it('turns the shared word round when one earlier word changes', () => {

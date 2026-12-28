@@ -1,0 +1,102 @@
+/* Under the page: the same paper, ink and red, drawn on a canvas that fills the stage. The drawing keeps to .dsu-room,
+   so every size of screen only has to say where that room is. */
+.dsu-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dsu-room { position: absolute; left: var(--dsp-x); right: var(--dsp-x); top: max(39cqh, var(--words) + 26px); bottom: calc(var(--wk-rail) + 84px); }
+.dsu:is([data-at='stack'], [data-at='pick']) .dsu-room { border-radius: 8px; touch-action: none; cursor: grab; }
+.dsu .dsu-room[data-held] { cursor: grabbing; }
+.wk .dsu .wk-title { max-width: min(37cqw, 540px); }
+
+/* The way back up is the sentence itself, small, where the other steps have their name. */
+.wk .dsu .wk-kicker { letter-spacing: 0; }
+.wk .dsu .wk-kicker::before { display: none; }
+.wk .dsu .dsu-up { position: relative; gap: 8px; min-height: 36px; margin: -10px 0 -4px; padding: 0 14px 0 11px; border: 1.5px solid #17181a26; border-radius: 9px; background: #fff; color: var(--ink); font: 900 15px/1 'Shape Heavy', 'Songti SC', 'Noto Serif SC', Georgia, serif; white-space: pre; }
+.wk .dsu .dsu-up svg { width: 15px; height: 15px; color: var(--ink); }
+.dsu-up em { margin-left: -8px; color: var(--red); font-style: normal; }
+.dsu[data-lang='en'] .dsu-up em { margin-left: 0; }
+.dsu .dsu-up::after { content: ''; position: absolute; inset: -6px; }
+@media (hover: hover) { .wk .dsu .dsu-up:hover { border-color: var(--ink); } }
+
+/* Which layer is open. It rides beside its sheet. */
+.dsu-layer { position: absolute; left: 0; top: 0; width: max-content; margin-left: -18px !important; color: var(--ink); font: 900 17px/1 'Shape Heavy', 'Songti SC', 'Noto Serif SC', Georgia, serif; pointer-events: none; transform: translate(-100%, -50%); transition: opacity .25s; }
+.dsu-layer b { font-size: 46px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.dsu-layer[data-through='true'] { opacity: 0; }
+
+/* The sentence over the drawing. Its last word is where the red lines leave from. */
+.dsu-line, .dsu-end { font-family: 'Shape Heavy', 'Songti SC', 'Noto Serif SC', Georgia, serif; font-weight: 900; line-height: 1.12; white-space: nowrap; pointer-events: none; }
+.dsu-line { position: absolute; right: calc(var(--dsp-x) + 5cqw); bottom: calc(100cqh - max(39cqh, var(--words) + 26px) + 4.4cqh); font-size: min(4.6cqw, 8.6cqh); }
+.dsu-words { display: inline-flex; }
+.dsu[data-lang='en'] .dsu-words { gap: .26em; }
+.dsu-words [data-from] { color: var(--red); }
+.dsu-got { display: inline-block; margin-left: .06em; animation: dsu-land .5s var(--wk-ease); }
+.dsu[data-lang='en'] .dsu-got { margin-left: .26em; }
+.dsu[data-lang='en'] .dsu-line { font-size: min(3.1cqw, 6.6cqh); }
+@keyframes dsu-land { from { opacity: 0; translate: 0 .3em; } }
+.dsu-end { position: absolute; right: calc(var(--dsp-x) + 2.6cqw); bottom: calc(var(--wk-rail) + 66px); font-size: min(3.4cqw, 5.6cqh); }
+.dsu-end b { display: block; animation: dsu-land .6s .5s var(--wk-ease) backwards; }
+.dsu[data-at='path'] .dsu-room { bottom: calc(var(--wk-rail) + 84px + 6.6cqh); }
+.dsu .dsp-tray { left: auto; right: calc(var(--dsp-x) + 5cqw); top: calc(var(--wk-top) + 3cqh); }
+.dsu .dsp-tray button[aria-pressed='true'] { border: 1.5px solid var(--ink); background: var(--ink); color: #fff; }
+.dsu .dsp-tray button { cursor: pointer; }
+
+/* How long the text is, and how much of it gets studied. */
+.dsu-long { position: absolute; right: var(--dsp-x); top: calc(var(--wk-top) + 6.4cqh); width: min(36cqw, 620px); }
+.dsu-long p { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; color: var(--wk-soft); font-size: 15px; }
+.dsu-long b { color: var(--ink); font: 900 min(2.5cqw, 40px)/1 'Shape Heavy', 'Songti SC', 'Noto Serif SC', Georgia, serif; font-variant-numeric: tabular-nums; }
+.dsu-long .dsu-red, .dsu-long .dsu-red b { color: var(--red); }
+.wk .dsu-long .wk-slider { display: block; height: 36px; }
+.dsu[data-at='far'] .dsu-room { top: max(37cqh, var(--words) + 22px); }
+
+/* The stack stands beside the words. */
+.dsu[data-at='stack'] .dsu-room { left: 43cqw; right: 5cqw; top: calc(var(--wk-top) + 6px); bottom: calc(var(--wk-rail) + 82px); }
+
+/* The page turns. It lies over the drawing and under the buttons; the words wait until it is over. */
+.dsu-leaf { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.dsu-leaf-front { position: absolute; inset: 0; background: #f4f5f3; }
+.dsu-leaf svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dsu[data-leaf='over'] :is(.wk-title, .dsp-source, .dsu-layer) { animation: dsu-later .5s .85s backwards !important; }
+@keyframes dsu-later { from { opacity: 0; } }
+.dsu-wait { position: absolute; inset: 0; background: #f4f5f3; }
+
+.dsu-size { display: grid; gap: 9px; margin: 0; }
+.dsu-size > div { display: grid; grid-template-columns: 6.2em 1fr; gap: 10px; line-height: 1.5; }
+.dsu-size dt { color: var(--wk-soft); }
+.dsu-size dd { margin: 0; color: #17181a; font-weight: 560; font-variant-numeric: tabular-nums; }
+
+/* Upright phones: words, then the drawing, then what can be pressed. */
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
+  .wk .dsu .wk-title { max-width: 87cqw; }
+  .wk .dsu .wk-title h2 { margin-top: 10px; }
+  .dsu-room, .dsu[data-at='far'] .dsu-room { left: 5cqw; right: 5cqw; top: calc(var(--words) + 14px); bottom: calc(var(--wk-rail) + 118px); }
+  .dsu[data-at='stack'] .dsu-room { left: 15cqw; right: 2cqw; top: calc(var(--words) + 8px); bottom: calc(var(--wk-rail) + 116px); }
+  .dsu-layer { margin-left: -9px !important; font-size: 13px; }
+  .dsu-layer b { display: block; margin: 3px 0 0; font-size: 30px; }
+  .dsu-long { left: 6.6cqw; right: 6.6cqw; top: auto; bottom: calc(var(--wk-rail) + 116px); width: auto; }
+  .dsu-long p { margin-bottom: 0; font-size: 14px; }
+  .dsu-long b { font-size: 21px; }
+  .dsu[data-at='far'] .dsu-room { bottom: calc(var(--wk-rail) + 194px); }
+  .dsu-line, .dsu[data-lang='en'] .dsu-line { left: 50%; right: auto; top: calc(var(--words) + 12px); bottom: auto; font-size: min(8.6cqw, 5cqh); transform: translateX(-50%); }
+  .dsu[data-lang='en'] .dsu-line { font-size: min(6.6cqw, 4.4cqh); }
+  .dsu[data-at='pick'] .dsu-room { top: calc(var(--words) + 24px + min(8.6cqw, 5cqh) * 1.12); }
+  .dsu[data-at='path'] .dsu-room { top: calc(var(--words) + 34px + min(8.6cqw, 5cqh) * 1.12); bottom: calc(var(--wk-rail) + 222px); }
+  .dsu .dsp-tray { left: 10px; right: 10px; top: auto; bottom: calc(var(--wk-rail) + 118px); }
+  .dsu-end { right: 9cqw; bottom: calc(var(--wk-rail) + 174px); font-size: 25px; }
+}
+/* Phones held sideways: words left, drawing right. */
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk .dsu .wk-title, .wk .dsu[data-at] .wk-title { max-width: 39cqw; top: calc(var(--wk-top) - 10px); }
+  .wk .dsu .wk-title h2 { margin-top: 9px; }
+  .wk .dsu .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.5; }
+  .dsu-room, .dsu[data-at='far'] .dsu-room { left: 44cqw; right: 4cqw; top: calc(var(--wk-top) + 44px); bottom: calc(var(--wk-rail) + 82px); }
+  .dsu[data-at='stack'] .dsu-room { left: 50cqw; right: 3cqw; top: calc(var(--wk-top) - 14px); bottom: calc(var(--wk-rail) + 50px); }
+  .dsu-layer { margin-left: -12px !important; font-size: 13px; }
+  .dsu-layer b { font-size: 30px; }
+  .dsu-long { right: 4cqw; top: calc(var(--wk-top) - 8px); width: 52cqw; }
+  .dsu-long p { margin-bottom: 0; font-size: 13px; }
+  .dsu-long b { font-size: 19px; }
+  .dsu-line, .dsu[data-lang='en'] .dsu-line { right: 4cqw; top: calc(var(--wk-top) - 2px); bottom: auto; font-size: 25px; }
+  .dsu .dsp-tray { left: 44cqw; right: auto; top: calc(var(--wk-top) - 7px); bottom: auto; gap: 4px; }
+  .wk .dsu .dsp-tray button { min-width: 0; height: 36px; padding: 0 8px; font-size: 15px; }
+  .dsu[data-at='path'] .dsu-room { bottom: calc(var(--wk-rail) + 90px); }
+  .dsu-end { right: 5cqw; bottom: calc(var(--wk-rail) + 82px); font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .dsu * { animation: none !important; } }

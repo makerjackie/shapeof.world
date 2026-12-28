@@ -1,4 +1,4 @@
-import type { Lang } from '../contract'
+import type { Lang } from '../topic'
 import { type Page, type Scene, page, view } from './state'
 
 export type Line = (zh: string, en: string) => string

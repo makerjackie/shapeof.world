@@ -3,18 +3,20 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useI18n } from '~/i18n'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Action, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
-import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { decodeShareState, SHARE_STATE_PARAM, withShareState } from '~/lib/share-state'
+import { useIncomingShareState, useShareCapture } from '~/components/experiences/useShareableState'
 import { useWorldReducedMotion } from '~/lib/world-motion'
-import type { Lang } from '../contract'
-import { WORLD } from '../model'
+import type { Lang } from '../topic'
+import { isUnder } from '../deep/state'
 import { useSonifier, type Cue } from '../sound'
+import { WORLD } from '../topic'
+import { useAddress } from './address'
 import { source as sources, tell, type Deed } from './copy'
 import { Crowd } from './Crowd'
 import { Facts } from './Facts'
 import { postcard } from './postcard'
 import { Sense } from './Sense'
-import { enter, finish, finished, initial, isDeep, page, publish, restore, scenes, textOf, view, type Page, type Scene, type Unit } from './state'
+import { Sentence } from './Sentence'
+import { enter, finish, finished, initial, page, publish, restore, scenes, textOf, view, type Page, type Scene, type Unit } from './state'
 import { weave, type Sight } from './threads'
 import './page.css'
 import { useWordsEnd } from './useWordsEnd'
@@ -22,61 +24,6 @@ import { useWordsEnd } from './useWordsEnd'
 const chapterOf = { two: 'read', same: 'read', look: 'look', ask: 'ask', write: 'write' } as const
 type Chapter = typeof chapterOf[Scene]
 const EASE = 'cubic-bezier(.22, .8, .3, 1)'
-
-/** The address follows the page. A new step can be left with the browser's back button. */
-function useAddress(p: Page, lang: Lang, open: (p: Page) => void) {
-  const packed = useShareableState({ state: publish(p, lang) })
-  const scene = useRef(p.at), restoring = useRef(true), latest = useRef(open)
-  latest.current = open
-  useEffect(() => {
-    const path = location.pathname
-    const back = () => {
-      if (location.pathname !== path) return
-      const data = decodeShareState(new URL(location.href).searchParams.get(SHARE_STATE_PARAM))
-      if (isDeep(data)) return
-      restoring.current = true
-      latest.current(restore(data, lang))
-    }
-    window.addEventListener('popstate', back)
-    return () => window.removeEventListener('popstate', back)
-  }, [lang])
-  useEffect(() => {
-    const moved = scene.current !== p.at
-    scene.current = p.at
-    if (restoring.current) { restoring.current = false; return }
-    const url = withShareState(location.href, packed)
-    if (url === location.href) return
-    try { history[moved ? 'pushState' : 'replaceState'](history.state, '', url) } catch { /* Sharing still works without it. */ }
-  }, [packed, p.at])
-}
-
-function Sentence({ lang, row, list, gaze, editable, typed, hint, onGrab, onTap }: {
-  lang: Lang
-  row: 'a' | 'b'
-  list: readonly Unit[]
-  gaze?: readonly number[]
-  editable?: boolean
-  /** How many words of the ending are on the page so far. */
-  typed?: number
-  hint: (u: Unit) => string
-  onGrab?: (e: PointerEvent<HTMLButtonElement>, u: Unit) => void
-  onTap?: (u: Unit) => void
-}) {
-  const one = (u: Unit, i: number) => {
-    const fixed = !editable || u.kind === 'word' || u.kind === 'tail'
-    return <span key={u.key} className="dsp-unit" data-kind={u.kind} data-key={u.key} data-gone={u.gone || undefined} data-lead={u.text.startsWith(' ') || (lang === 'en' && u.kind === 'verb' && u.gone) || undefined}
-      data-hidden={u.kind === 'tail' && typed !== undefined && +u.key.slice(4) >= typed || undefined} style={gaze ? { '--gaze': Math.min(1, .16 + gaze[i] * 2.4) } as CSSProperties : undefined}>
-      {fixed ? <span className="dsp-text">{u.text.trim()}</span>
-        : <button type="button" className="dsp-text" aria-label={hint(u)} title={hint(u)} onPointerDown={e => { if (!u.gone) onGrab?.(e, u) }} onClick={() => onTap?.(u)}>{u.text.trim() || '？'}</button>}
-      <small className="dsp-id" aria-hidden="true">{u.ids.join(' ')}</small>
-    </span>
-  }
-  const front = list.filter(u => u.kind !== 'tail').length
-  return <p className="dsp-line" data-row={row} lang={lang === 'zh' ? 'zh-CN' : 'en'}>
-    <span className="dsp-front">{list.slice(0, 2).map(one)}<br className="dsp-fold" />{list.slice(2, front).map((u, i) => one(u, i + 2))}</span>
-    <span className="dsp-tail">{list.slice(front).map((u, i) => one(u, i + front))}<i className="dsp-caret" /></span>
-  </p>
-}
 
 /** The same word twice, printed one over the other. Pull them apart and they fall back into one. */
 function Pair({ text, id, reduced, label, grab }: {
@@ -106,13 +53,14 @@ function Pair({ text, id, reduced, label, grab }: {
   </div>
 }
 
-export function PaperPage({ controls, onDeep }: { controls: ExperienceControls; onDeep: () => void }) {
+interface Props { controls: ExperienceControls; onDeep: () => void; /** The way down is in sight. */ onNear?: () => void }
+export function PaperPage(props: Props) {
   const { locale } = useI18n()
   const lang = locale === 'en' ? 'en' : 'zh'
-  return <Sheet key={lang} lang={lang} controls={controls} onDeep={onDeep} />
+  return <Sheet key={lang} lang={lang} {...props} />
 }
 
-function Sheet({ lang, controls, onDeep }: { lang: Lang; controls: ExperienceControls; onDeep: () => void }) {
+function Sheet({ lang, controls, onDeep, onNear }: Props & { lang: Lang }) {
   const line = useCallback((zh: string, en: string) => lang === 'zh' ? zh : en, [lang])
   const incoming = useIncomingShareState()
   const [p, assign] = useState(() => restore(incoming, lang))
@@ -129,8 +77,13 @@ function Sheet({ lang, controls, onDeep }: { lang: Lang; controls: ExperienceCon
   const writing = useRef(0)
   const { verbs } = page[lang]
 
-  useAddress(p, lang, next => { stop(); past.current = []; inspect(false); remember({ before: null, deed: null }); assign(next) })
+  useAddress(publish(p, lang), p.at, data => {
+    if (isUnder(data)) return
+    stop(); past.current = []; inspect(false); remember({ before: null, deed: null }); assign(restore(data, lang))
+  })
   useWordsEnd(root, p.at)
+  const near = p.at === 'write' || facts
+  useEffect(() => { if (near) onNear?.() }, [near, onNear])
   const capture = useCallback(() => postcard(lang, latest.current), [lang])
   const latest = useRef(p)
   latest.current = p
