@@ -8,7 +8,7 @@ export function useStage(stage: RefObject<HTMLDivElement | null>, control: RefOb
     const fingers = new Map<number, { x: number; y: number }>(); let apart = 0
     const now = () => control.current, spread = () => { const [a, b] = [...fingers.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0 }
     const point = (event: PointerEvent) => { const box = target.getBoundingClientRect(); now().pointer = { x: (event.clientX - box.left) / box.width * 2 - 1, y: 1 - (event.clientY - box.top) / box.height * 2 }; return box }
-    const drag = (event: PointerEvent) => { const box = target.getBoundingClientRect(), width = box.width, height = box.height, { back } = sky({ width, height, upright: width <= 720 || width / height < 0.9, low: height <= 510 && width > height }, now().set.side); now().set.moon = Math.min(1, Math.max(0, back(event.clientX - box.left))) }
+    const drag = (event: PointerEvent) => { const box = target.getBoundingClientRect(), width = box.width, height = box.height, { back } = sky({ width, height, upright: (width <= 720 && height > 510) || width / height < 0.9, low: height <= 510 && width > height }, now().set.side); now().set.moon = Math.min(1, Math.max(0, back(event.clientX - box.left))) }
     const down = (event: PointerEvent) => { fingers.set(event.pointerId, { x: event.clientX, y: event.clientY }); target.setPointerCapture(event.pointerId); apart = spread(); point(event); if (now().set.place === 'blind' && !now().set.found) { now().set.hold = true; drag(event) } }
     const move = (event: PointerEvent) => {
       const before = fingers.get(event.pointerId); if (event.pointerType === 'mouse' || before) point(event)
