@@ -1,10 +1,10 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { ArrowCounterClockwise, Barcode, GridNine, Lightbulb, Plug, Power, Shuffle, Star } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { useIncomingShareState, useShareableState } from '../../useShareableState'
-import { Action, Card, StepBar, WorldStage, WorldTitle, type Step } from '../../world-kit'
+import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
+import { Action, Card, StepBar, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
-import { encodeShareState } from '~/lib/share-state'
+import { encodeShareState, readOption } from '~/lib/share-state'
 import { worldPath } from '~/lib/world-urls'
 import { another, connect, inspect, orders, restore, share, start, type Round, type Stage } from './SpectrumModel'
 import { SpectrumScope } from './SpectrumScope'
@@ -30,7 +30,7 @@ export function SpectrumLab({ controls, onBrowse, fresh, initialCandidate }: {
   const { step, tried, slot, line } = round
   const { play, stop } = useRelay()
   const [via, setVia] = useState<'ready' | 'demo' | 'player' | 'link'>(() =>
-    initialCandidate ? 'player' : !fresh && incoming.step ? 'link' : 'ready')
+    initialCandidate ? 'player' : !fresh && readOption(incoming, 'step', ['tubes', 'scan', 'sign'] as const, '') ? 'link' : 'ready')
   const demo = via === 'demo'
   const lock = useRef(0)
   const [mono, setMono] = useState(false)

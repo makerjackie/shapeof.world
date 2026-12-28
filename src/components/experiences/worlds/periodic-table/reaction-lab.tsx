@@ -1,7 +1,7 @@
 import {elementPlayText} from './element-play-text'
 import {useEffect,useId,useRef,useState,type CSSProperties} from 'react'
 import {ArrowClockwise,ArrowUpRight,Play,Pause,Check,Sparkle,Power} from '@phosphor-icons/react'
-import {Action} from '../../world-kit'
+import {Action} from '~/components/experiences/world-kit'
 import {useI18n} from '~/i18n'
 import {useExperienceI18n} from '~/i18n/experience'
 import {experimentsFor,experimentText,clampProgress,type ExhibitEffect} from './reaction-model'

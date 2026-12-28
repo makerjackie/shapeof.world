@@ -1498,7 +1498,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         </div>
       )}
 
-      <StepBar shown={step === 'bows' && !!observed} world={WORLD_ID} label={tx('彩虹控制')} steps={steps} now={step} chapters={[
+      <StepBar world={WORLD_ID} shown={step === 'bows' && !!observed} label={tx('彩虹控制')} steps={steps} now={step} chapters={[
         { id: 'sky', label: tx('看彩虹'), icon: Bow },
         { id: 'drop', label: tx('进水滴'), icon: Drop },
         { id: 'change', label: tx('变一变'), icon: SlidersHorizontal },
