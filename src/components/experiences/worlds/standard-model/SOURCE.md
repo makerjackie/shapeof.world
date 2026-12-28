@@ -34,7 +34,7 @@ Yang 等，2018，《物理评论快报》121，212001（<https://doi.org/10.110
 ## 一路上的说法
 
 - 约三十万亿个人体细胞：Sender 等，2016，<https://doi.org/10.1371/journal.pbio.1002533>。
-- 表皮大约一个月换一遍：常见说法是 4 到 6 周，因人、因部位而不同。
+- 表皮一两个月换一遍：成年人实测约 39 到 75 天，因人、因部位而不同，综述见 <https://arxiv.org/abs/1312.1401>。常说的“28 天”偏短。
 - 细胞里数量最多的分子是水；成年人身体约六成是水：USGS，<https://www.usgs.gov/water-science-school/science/water-you-water-and-human-body>。
 - 细胞里挤满蛋白质，每立方微米几百万个：Milo 与 Phillips，《Cell Biology by the Numbers》，<https://book.bionumbers.org/how-many-proteins-are-in-a-cell/>。
 - 氧原子的范德华直径约 0.304 纳米，氧-16 原子核带边约 7 飞米，相差约四万三千倍。105 米的球场对应约 2.4 毫米，一粒芝麻。

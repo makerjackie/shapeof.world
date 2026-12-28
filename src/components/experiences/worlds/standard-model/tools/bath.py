@@ -1,6 +1,6 @@
 """The bathroom floor of the opening: hexagon tiles, a mechanical scale, two feet, a bottle of water.
 
-  Blender -b -P bath.py -- OUT_DIR MESH_DIR [--w 3000] [--samples 192] [--only day,bare,orb] [--close x0,x1,y0,y1] [--foot]
+  Blender -b -P bath.py -- OUT_DIR MESH_DIR [--w 3000] [--samples 192] [--only day,bare,orb] [--close x0,x1,y0,y1] [--foot] [--no-nails]
 
 Three pictures from one camera, so the page can cross from one to the other:
   day   morning light, somebody standing on the scale
@@ -191,7 +191,7 @@ bm2 = nt.nodes.new('ShaderNodeBump'); bm2.inputs['Strength'].default_value = .30
 nt.links.new(geo.outputs['Position'], fine.inputs['Vector']); nt.links.new(geo.outputs['Position'], fine2.inputs['Vector']); nt.links.new(fine.outputs['Distance'], bm.inputs['Height']); nt.links.new(fine2.outputs['Fac'], bm2.inputs['Height']); nt.links.new(bm2.outputs['Normal'], bm.inputs['Normal']); nt.links.new(bm.outputs['Normal'], b.inputs['Normal'])
 STAND = 0.0497
 info = {}
-nail, *_ = principled('nail', srgb('#f3cdba'), 0.22, Subsurface_Weight=0.35, Subsurface_Scale=0.002, Coat_Weight=0.4, Coat_Roughness=0.10)
+nail, *_ = principled('nail', srgb('#eebfa9'), 0.24, Subsurface_Weight=0.35, Subsurface_Scale=0.002, Coat_Weight=0.4, Coat_Roughness=0.10)
 TOES = ((.0498, .0074, .0082), (.0742, .0046, .0046), (.0893, .0040, .0040), (.1040, .0037, .0036), (.1131, .0030, .0029))   # middle, half width, half length
 def toenails(ob, side, front):
     """The mesh has no nails. Each one here is a thin patch that follows the top of its toe."""
@@ -207,7 +207,8 @@ def toenails(ob, side, front):
                 u, v = i / n * 2 - 1, j / n * 2 - 1; q = (abs(u) ** 3.4 + abs(v) ** 3.4) ** (1 / 3.4); m_ = max(abs(u), abs(v)); s = m_ / q if q > 0 else 0
                 x, y = mid + u * s * w2 * (1 - .10 * (1 - v) / 2), back + v * s * l2; co, no = top(x, y)
                 if co is None: co, no = Vector((x, y, STAND + .008)), Vector((0, 0, 1))
-                vs.append(co + no * (.00042 - .00062 * m_ ** 5))
+                if no.z < 0: no = -no                     # the mesh is inside out
+                vs.append(co + no * (.00036 - .00056 * m_ ** 6))
         for j in range(n):
             for i in range(n): o = j * (n + 1) + i; fs.append((o, o + 1, o + n + 2, o + n + 1))
         into(mesh('nail', vs, fs, nail, True), people)
@@ -227,7 +228,7 @@ for side in (-1, 1):
     q = [m @ p for p in pts]; front = max(v.y for v in q)
     col.data.foreach_set('value', [max(0, min(.55, (v.y - front + .055) / .055 * .5)) + max(0, .3 * (1 - (v.z - STAND) / .012)) for v in q])
     sub = ob.modifiers.new('s', 'SUBSURF'); sub.levels = 2; sub.render_levels = 3
-    toenails(ob, side, front)
+    if '--no-nails' not in argv: toenails(ob, side, front)
 print('FEET', info)
 
 # pyjama legs: loose cloth tubes with folds, from the ankle up and out of the picture

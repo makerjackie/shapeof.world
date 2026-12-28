@@ -77,11 +77,13 @@ vec3 room(vec2 px, float day, float feet, float lit) {
     if (feet < .999) c += lin(texture(uBare, uv).rgb) * (1. - feet);
     c *= day * uDawn;
   }
-  if (lit > .001) c += lin(texture(uLit, uv).rgb) * lit;
-  if (uGlow > .001) {
-    float skin = smoothstep(.02, .14, lin(texture(uDay, uv).rgb).r - lin(texture(uBare, uv).rgb).r) * (1. - smoothstep(.070, .080, abs(uv.x - .5)));
-    vec3 q = vec3(uv * vec2(11., 11. * uAspect), uT * .10); float churn = texture(uNoise, q).r * .6 + texture(uNoise, q * 2.3 + .3).g * .4;
-    c += vec3(1., .33, .075) * skin * uGlow * (.10 + 1.15 * smoothstep(.42, .78, churn));
+  // The feet are where the day picture is brighter than the same floor with nobody on it.
+  float glow = min(uGlow * 1.6, 1.); vec3 lookat = glow > .001 ? lin(texture(uDay, uv).rgb) : vec3(0.); float seen = lookat.r;
+  float skin = glow > .001 ? smoothstep(.02, .12, seen - lin(texture(uBare, uv).rgb).r) * (1. - smoothstep(.070, .080, abs(uv.x - .5))) * smoothstep(1.7, 2.3, seen / max(lookat.b, .001)) : 0.;
+  if (lit > .001) c += lin(texture(uLit, uv).rgb) * lit * (1. - skin * glow) * mix(1., exp(-dot((uv - vec2(.5, .53)) * vec2(1., uAspect), (uv - vec2(.5, .53)) * vec2(1., uAspect)) / .0052) * (1. - smoothstep(.54, .66, uv.y)), glow);
+  if (skin > .001) {
+    vec3 q = vec3(uv * vec2(7., 7. * uAspect), uT * .055); float churn = texture(uNoise, q).r * .7 + texture(uNoise, q * 2.1 + .3).g * .3;
+    c += mix(vec3(.95, .25, .055), vec3(1.25, .62, .20), smoothstep(.40, .72, churn)) * skin * uGlow * (.30 + .75 * smoothstep(.30, .72, churn)) * (.35 + 1.1 * seen);
   }
   // the needle, laid on the dial of the picture
   vec2 d = uv - uDial; float det = uDialX.x * uDialY.y - uDialX.y * uDialY.x;
@@ -116,8 +118,8 @@ vec3 plate(vec3 c, sampler2D t, vec4 a, vec2 px) {
 float dust(vec2 px) {
   float sum = 0.;
   for (int k = 0; k < 4; k++) {
-    float f = fract(uZoom * .8 + float(k) * .25), big = 46. * exp2(f * 5.2); vec2 g = (px - uC) / big + float(k) * 17.3, id = floor(g), at = hash2(id) * .8 + .1;
-    float d = length(g - id - at) * big, s = (1.0 + 2.4 * f) * max(min(uRes.x, uRes.y) / 900., .8); sum += sin(3.1416 * f) * (1. - smoothstep(s * .3, s * 1.6, d)) * step(.22, hash(id + 3.7));
+    float f = fract(uZoom * .8 + float(k) * .25), big = 34. * exp2(f * 5.2); vec2 g = (px - uC) / big + float(k) * 17.3, id = floor(g), at = hash2(id) * .8 + .1;
+    float d = length(g - id - at) * big, s = (1.2 + 2.8 * f) * max(min(uRes.x, uRes.y) / 900., .8); sum += sin(3.1416 * f) * (1. - smoothstep(s * .3, s * 1.6, d)) * step(.22, hash(id + 3.7));
   }
   return sum;
 }
@@ -166,7 +168,7 @@ void main() {
     float core = 1. - smoothstep(r - 1.2, r + .6, d); vec2 q = (px - b.xy) / r; float z = sqrt(max(1. - dot(q, q), 0.)), shade = .42 + .58 * max(dot(vec3(q.x, -q.y, z), normalize(vec3(-.45, .6, .7))), 0.);
     c *= 1. - uBeads * uEnergy * .80 * exp(-pow(d / (r * 1.9), 4.));
     c += hue * uBeads * (1. - uEnergy) * .16 * exp(-d * d / (r * r * 9.));
-    c = mix(c, hue * (.16 + .72 * shade) + .30 * pow(max(dot(vec3(q.x, -q.y, z), normalize(vec3(-.40, .55, .75))), 0.), 24.), core * uBeads);
+    if (d < r + 2.) c = mix(c, hue * (.16 + .72 * shade) + .30 * pow(clamp(dot(vec3(q.x, -q.y, z), normalize(vec3(-.40, .55, .75))), 0., 1.), 24.), core * uBeads);
   }
   c += vec3(1.0, .66, .34) * uFlash;
   c = mix(c, .82 + .18 * tanh((c - .82) / .18), step(.82, c));

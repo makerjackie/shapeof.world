@@ -31,7 +31,7 @@ export type StepId = typeof STEPS[number]
 type Chapter = 'weight' | 'energy' | 'wall'
 
 /** Which ink the words need on the picture behind them. */
-const night = (step: StepId, level: Level) => step === 'take' || (step === 'dive' && level !== 'foot')
+const night = (step: StepId, level: Level) => step === 'take' || step === 'full' || (step === 'dive' && level !== 'foot')
 
 export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   controls: ExperienceControls; en: boolean; step: StepId; particle: ParticleId | null
@@ -42,7 +42,7 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   const [facts, setFacts] = useState(false), [broken, setBroken] = useState(false), [ready, setReady] = useState(false), [pressed, setPressed] = useState(false)
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), hum = useRef<Hum | null>(null)
   const kg = useRef<HTMLParagraphElement>(null), bottle = useRef<HTMLSpanElement>(null), width = useRef<HTMLElement>(null), number = useRef<HTMLElement>(null)
-  const now = useRef(step), english = useRef(en); now.current = step; english.current = en
+  const sideways = useRef(false), now = useRef(step), english = useRef(en); now.current = step; english.current = en
   useShareCapture(useCallback(() => stage.current?.snapshot() ?? null, []))
 
   // The speaker button in the top bar also works for this world's own sound.
@@ -63,7 +63,8 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
     s.onFrame = ({ kg: weight, places, log, speed, energy }) => {
       const at = now.current
       if (number.current) { const text = sayKg(Math.max(weight, 0)); if (number.current.textContent !== text) number.current.textContent = text }
-      if (kg.current) kg.current.style.transform = `translate(${places.dial[0].toFixed(1)}px, ${(places.dial[1] - places.dial[2] - 14).toFixed(1)}px)`
+      // Over the dial, or beside it on a phone held sideways.
+      if (kg.current) kg.current.style.transform = sideways.current ? `translate(${(places.dial[0] - places.dial[2] - 58).toFixed(1)}px, ${(places.dial[1] + 10).toFixed(1)}px)` : `translate(${places.dial[0].toFixed(1)}px, ${(places.dial[1] - places.dial[2] - 14).toFixed(1)}px)`
       if (bottle.current) bottle.current.style.transform = `translate(${places.bottle[0].toFixed(1)}px, ${places.bottle[1].toFixed(1)}px)`
       if (width.current) { const text = sayWidth(log, english.current); if (width.current.textContent !== text) width.current.textContent = text }
       hum.current?.update(at === 'wall' ? 0 : energy, at === 'take' ? 1 : at === 'full' ? 0.35 : at === 'dive' ? Math.min(Math.max((-13.6 - log) / 1, 0), 1) : 0, at === 'dive' ? speed : 0)
@@ -89,11 +90,12 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
     const fit = () => {
       const w = box.clientWidth, h = box.clientHeight, frame = box.getBoundingClientRect(), root = box.parentElement!; if (!w || !h) return
       const title = root.querySelector('.wk-title')?.getBoundingClientRect(), bar = root.querySelector('.wk-steps')?.getBoundingClientRect(), hold = root.querySelector('.smw-hold')?.getBoundingClientRect()
-      const upright = w <= 720 || w / h < 0.9, low = h <= 510, floor = (hold && upright ? hold.top : bar?.top ?? frame.bottom) - frame.top - (low ? 8 : 18), top = low ? 44 : 76
+      const low = h <= 510 && w > h, upright = !low && (w <= 720 || w / h < 0.9), floor = (hold && upright ? hold.top : bar?.top ?? frame.bottom) - frame.top - (low ? 8 : 18), top = low ? 46 : 76
+      sideways.current = low
       const words = title ? title.right - frame.left : 0
       if (step === 'dive') return stage.current?.resize(w, h, upright ? { left: 0, right: w, top: h * 0.32, bottom: floor } : { left: w * 0.3, right: w, top: top * 0.6, bottom: floor })
       stage.current?.resize(w, h, upright ? { left: w * 0.05, right: w * 0.95, top: (title ? title.bottom - frame.top : 120) + (step === 'take' ? 74 : 34), bottom: floor }
-        : { left: Math.max(step === 'scale' ? w * 0.46 : w * 0.34, low ? words + 14 : 0), right: w * 0.97, top: step === 'take' ? top + (low ? 40 : 70) : top, bottom: floor })
+        : { left: Math.max(step === 'scale' ? w * 0.46 : w * 0.34, low ? words + 14 : 0), right: w * 0.97, top: step === 'take' && !low ? top + 70 : top, bottom: floor })
     }
     fit(); const watch = new ResizeObserver(fit); watch.observe(box); const title = box.parentElement!.querySelector('.wk-title'); if (title) watch.observe(title)
     return () => watch.disconnect()

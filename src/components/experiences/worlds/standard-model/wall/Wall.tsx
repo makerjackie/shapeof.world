@@ -40,7 +40,7 @@ export function Wall({ en, open, onOpen, title, text }: { en: boolean; open: Par
               return (
                 <button key={id} type="button" data-id={id} aria-label={en ? p.nameEn : p.name} style={{ '--c': column, '--r': line } as CSSProperties} onClick={() => onOpen(id)}>
                   <span className="smp-frame"><span><img src={image} alt="" loading="lazy" decoding="async" style={{ objectPosition: crop[0], transform: `scale(${crop[1]})`, transformOrigin: crop[0] }} /></span></span>
-                  <span className="smp-plate"><i>{p.symbol}</i><b>{en ? p.nameEn.replace(/ (quark|boson)$/, '') : p.name.replace(/玻色子$/, '')}</b></span>
+                  <span className="smp-plate"><i>{p.symbol}</i><b>{en ? p.nameEn.replace(/ quark$/, '').replace(/^Higgs boson$/, 'Higgs') : p.name.replace(/斯玻色子$/, '斯')}</b></span>
                 </button>
               )
             })}

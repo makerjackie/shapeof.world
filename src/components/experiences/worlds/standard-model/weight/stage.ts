@@ -109,8 +109,9 @@ export class Stage {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return { picture, proton, ball: { texture, frame: target, size } }
   }
-  private plain(mips: boolean) {
-    const gl = this.gl; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  /** `floor`: the tiles go on past the edge of the picture, mirrored. */
+  private plain(mips: boolean, floor = false) {
+    const gl = this.gl, edge = floor ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, edge); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, edge)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
   }
   private at(p: WebGLProgram, name: string) { let m = this.where.get(p); if (!m) this.where.set(p, m = new Map()); if (!m.has(name)) m.set(name, this.gl.getUniformLocation(p, name)); return m.get(name)! }
@@ -123,7 +124,7 @@ export class Stage {
     const image = new Image(); image.crossOrigin = 'anonymous'; image.src = this.art[name]; await image.decode()
     if (this.gone || this.lost) return
     const gl = this.gl, t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
-    this.plain(true); gl.generateMipmap(gl.TEXTURE_2D); this.textures.set(name, t); if (name === 'day') { this.onReady(); this.wake() }
+    this.plain(true, name === 'day' || name === 'bare' || name === 'lit'); gl.generateMipmap(gl.TEXTURE_2D); this.textures.set(name, t); if (name === 'day') { this.onReady(); this.wake() }
   }
 
   /** `room` is the part of the page, in CSS pixels, that words and buttons leave free. */
@@ -158,7 +159,7 @@ export class Stage {
   private settle() { const t = this.goal(); this.daylight = t.daylight; this.feet = t.feet; this.inside = t.inside; this.pose = t.pose }
   private goal() {
     const { scene } = this, low = this.scene === 'take'
-    return { daylight: low ? mix(0.12, 0.034, this.energy) : 1, feet: low ? 0 : 1, inside: scene === 'scale' || scene === 'dive' ? 0 : 1, pose: low ? 1 : 0 }
+    return { daylight: low ? mix(0.12, 0.034, this.energy) : scene === 'full' ? 0.13 : 1, feet: low ? 0 : 1, inside: scene === 'scale' || scene === 'dive' ? 0 : 1, pose: low ? 1 : 0 }
   }
 
   wake = () => { if (!this.pending && !this.gone && !this.lost && !document.hidden) { this.last = 0; this.pending = requestAnimationFrame(this.tick) } }
@@ -241,12 +242,12 @@ export class Stage {
     const p = this.picture, u = (name: string) => this.at(p, name), set = (name: string, ...v: number[]) => { const at = u(name); if (v.length === 1) gl.uniform1f(at, v[0]); else if (v.length === 2) gl.uniform2f(at, v[0], v[1]); else if (v.length === 3) gl.uniform3f(at, v[0], v[1], v[2]); else gl.uniform4f(at, v[0], v[1], v[2], v[3]) }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.useProgram(p)
     const bind = (unit: number, name: string, t: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u(name), unit) }
-    gl.uniform1i(u('uNoise'), 7); set('uGlow', this.textures.has('bare') ? this.glow * inside * (0.62 + 0.10 * Math.sin(this.clock * 1.9)) : 0)
+    gl.uniform1i(u('uNoise'), 7); set('uGlow', this.textures.has('bare') ? this.glow * inside * (0.86 + 0.10 * Math.sin(this.clock * 1.4)) : 0)
     bind(0, 'uDay', day); bind(1, 'uBare', this.textures.get('bare') ?? day); bind(2, 'uLit', this.textures.get('lit') ?? day); bind(3, 'uBall', this.ball.texture)
     set('uRes', this.canvas.width, this.canvas.height); set('uT', this.clock % 100); set('uBox', box.left * k, box.top * k, box.wide * k); set('uAspect', frame.aspect)
     const flicker = 1 + 0.05 * Math.sin(this.inner * 2.3) + 0.03 * Math.sin(this.inner * 5.1)
     const room = this.inside === 0 ? 0 : inside, dim = this.daylight
-    set('uRoom', dim, this.feet, this.textures.has('lit') ? this.energy ** 1.15 * flicker * (1 - bloom) * 1.05 : 0, room)
+    set('uRoom', dim, this.feet, this.textures.has('lit') ? this.energy ** 1.15 * flicker * Math.max((1 - bloom) * 0.78, this.glow * 0.42) : 0, room)
     const cold = smooth(0.5, 0.05, dim); set('uDawn', mix(1, 0.72, cold), mix(1, 0.86, cold), mix(1, 1.10, cold))
     set('uDial', frame.centre[0], frame.centre[1]); set('uDialX', frame.right[0] - frame.centre[0], (frame.right[1] - frame.centre[1])); set('uDialY', frame.up[0] - frame.centre[0], (frame.up[1] - frame.centre[1]))
     const angle = (-90 - (270 - frame.zero) - Math.max(this.kg, -1.5) * frame.perKg) * Math.PI / 180; set('uHand', angle, frame.marks * 0.93 / frame.unit, 0)

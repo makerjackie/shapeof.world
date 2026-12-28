@@ -10,7 +10,7 @@ export const opening = {
 
 export const levels: Record<Level, { title: Words; text: Words }> = {
   foot: { title: ['从脚背钻进去', 'In through the foot'], text: ['一路往里，看看重量藏在哪儿。', 'Keep going in, and see where the weight is hiding.'] },
-  skin: { title: ['皮肤', 'Skin'], text: ['最外面这一层，你大约每个月就换一遍。', 'You replace this outer layer about once a month.'] },
+  skin: { title: ['皮肤', 'Skin'], text: ['最外面这一层，你一两个月就换一遍。', 'You replace this outer layer every month or two.'] },
   cell: { title: ['细胞', 'Cells'], text: ['你有大约三十万亿个。红的是细胞核，DNA 就卷在里面。', 'You have about thirty trillion. The red ball is the nucleus, with your DNA coiled inside.'] },
   protein: { title: ['蛋白质', 'Proteins'], text: ['细胞里挤满了它们。你做的每一件事，都是它们在干活。', 'Every cell is packed with them. Whatever you do, they do the work.'] },
   molecule: { title: ['水', 'Water'], text: ['你一大半是水。红的是氧，白的是氢。', 'More than half of you. Red is oxygen, white is hydrogen.'] },
