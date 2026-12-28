@@ -85,10 +85,11 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
     if (shown.place === 'side') {
       const edge = tall ? 40 : 52, x = clamp(foot - hold.x, edge, width - edge); put(handle.current, x, ground - hold.y, id === 'open' ? 0 : 1); handle.current?.toggleAttribute('data-edge', foot - hold.x > width - edge + 2)
       put(tag.current, clamp(town, 70, width - 70), ground - shown.strip * .30 - (low ? 2 : 8), id === 'open' ? 0 : 1)
-      const inside = tall ? 3.3 : 5.2, want = Math.max(foot - (blend > .5 ? inside * 1.7 : inside) * up, tall ? 46 : 64), wx = foot + (tall ? 2.4 : 4.6) * up
-      // The town keeps its place; the name of the air steps aside.
-      const beside = tall ? 78 : 118, off = want - town, cx = id !== 'open' && Math.abs(off) < beside ? town + (off < 0 ? -beside : beside) : want
-      put(cold.current, cx, ground - (tall ? 1.5 : 1.9) * up - blend * .1 * up, id === 'open' || cx < 40 ? 0 : ramp(1.5, 2.5, (foot - cx) / up) * (Math.abs(off) < beside ? ramp(4, 26, Math.abs(off)) : 1)); put(warm.current, Math.min(wx, width - 58), ground - 4.1 * up, id === 'open' ? 0 : ramp(width + 30, width - 50, wx) * (id === 'warm' ? 1 : ramp(.4, 1.8, Math.abs(wx - town) / up)))
+      // The name of the cold air lies low in it. The town keeps its place; on wide screens the name steps aside.
+      const inside = blend > .5 ? (tall ? 5.6 : 8.8) : (tall ? 3.3 : 5.2), want = Math.max(foot - Math.max(inside * up, tall ? 118 : 0), tall ? 46 : 64), wx = foot + (tall ? 3.2 : 4.6) * up
+      const beside = 118, off = want - town, aside = !tall && Math.abs(off) < beside, cx = aside ? town + (off < 0 ? -beside : beside) : want
+      put(cold.current, cx, ground - (blend > .5 ? (tall ? .9 : 1.9) : (tall ? 1.55 : 2.6)) * up, id === 'open' || cx < 40 ? 0 : ramp(1.5, 2.5, (foot - cx) / up) * (aside ? ramp(4, 26, Math.abs(off)) : 1))
+      put(warm.current, Math.min(wx, width - 58), ground - (tall ? 5.7 : 4.1) * up, id === 'open' ? 0 : ramp(width + (tall ? -16 : 30), width - 50, wx) * (id === 'warm' || tall ? 1 : ramp(.4, 1.8, Math.abs(wx - town) / up)))
       const back = blend > .5 ? (tall ? 6.4 : 11.5) : (tall ? 4.4 : 7.4), high = surface(shown.kind, back * LIFT), nx = clamp(foot - back * up, tall ? 74 : 150, width - 90), d = (foot - nx) / up
       put(note.current, nx, ground - (blend > .5 ? .2667 : .8) * d * up, id === 'open' || high < .1 ? 0 : ramp(1.6, 2.6, d) * ramp(tall ? 14 : 24, tall ? 12 : 21, d), blend > .5 ? 14.9 : 38.7)
     }

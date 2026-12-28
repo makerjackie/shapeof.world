@@ -1,6 +1,6 @@
 /** Draws the picture: loads the painted valley, keeps the clouds at a size the computer can manage, and moves things smoothly. */
 import { clamp, journey, layout, mix, ramp, skyAt, sunshine, townAt, wind, type Kind, type Layout } from './model'
-import { CLOUDS, GLASS, NOISE, SIDE, SKY, SMOKE, SMOKE_VERTEX, VERTEX, WALL } from './shaders'
+import { CELLS, CLOUDS, GLASS, NOISE, SHAPE, SIDE, SKY, SMOKE, SMOKE_VERTEX, VERTEX, WALL } from './shaders'
 import { CHIMNEYS, STRIP, VIEW } from './valley'
 
 export type Place = 'side' | 'window'
@@ -22,6 +22,9 @@ export class Picture {
   private images: Record<string, WebGLTexture> = {}
   private noise: WebGLTexture
   private clouds: Target[] = []
+  /** The solid form of the cold front's cloud, and how grown it was when last worked out. */
+  private shape: WebGLTexture | null = null
+  private shaped = -1
   private scene: Target | null = null
   private raf = 0
   private last = 0
@@ -75,7 +78,7 @@ export class Picture {
   stop() {
     this.gone = true; cancelAnimationFrame(this.raf); this.canvas.removeEventListener('webglcontextlost', this.lost)
     // The page may put a new picture on the same canvas at once, so the context itself stays usable.
-    const { gl } = this; for (const image of [this.noise, ...Object.values(this.images)]) gl.deleteTexture(image)
+    const { gl } = this; for (const image of [this.noise, this.shape, ...Object.values(this.images)]) gl.deleteTexture(image)
     for (const target of [...this.clouds, this.scene]) if (target) { gl.deleteTexture(target.image); gl.deleteFramebuffer(target.frame) }
     for (const { id } of this.programs.values()) gl.deleteProgram(id)
     gl.deleteBuffer(this.buffer); gl.deleteVertexArray(this.arrays); gl.deleteVertexArray(this.empty)
@@ -124,6 +127,19 @@ export class Picture {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(frame); return image
   }
 
+  private form(common: Record<string, number | readonly number[]>) {
+    const { gl } = this, [w, h, n] = CELLS, grow = this.now.grow
+    if (this.now.blend > .995 || (this.shape && Math.abs(grow - this.shaped) < .0015)) return
+    if (!this.shape) {
+      this.shape = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_3D, this.shape); gl.texStorage3D(gl.TEXTURE_3D, 1, this.half ? gl.RGBA16F : gl.RGBA8, w, h, n)
+      for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, key, value)
+    }
+    const frame = gl.createFramebuffer()!, p = this.program('shape', SHAPE); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.viewport(0, 0, w, h)
+    this.use(p, { ...common, uKind: 0, uCells: CELLS }, {})
+    for (let i = 0; i < n; i++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.shape, 0, i); gl.uniform1f(p.at('uLayer'), i); gl.drawArrays(gl.TRIANGLES, 0, 3) }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(frame); this.shaped = grow
+  }
+
   private load(set: 'strip' | 'view') {
     const { gl } = this
     for (const part of ['Sun', 'Dull', 'Extra'] as const) {
@@ -157,7 +173,7 @@ export class Picture {
       if (typeof v === 'number') { if (key === 'uSteps') gl.uniform1i(at, v); else gl.uniform1f(at, v) } else if (v.length === 2) gl.uniform2f(at, v[0], v[1]); else if (v.length === 3) gl.uniform3f(at, v[0], v[1], v[2]); else gl.uniform4f(at, v[0], v[1], v[2], v[3])
     }
     let unit = 0
-    for (const key in images) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(key === 'uNoise' ? gl.TEXTURE_3D : gl.TEXTURE_2D, images[key]); gl.uniform1i(p.at(key), unit++) }
+    for (const key in images) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(key === 'uNoise' || key === 'uShape' ? gl.TEXTURE_3D : gl.TEXTURE_2D, images[key]); gl.uniform1i(p.at(key), unit++) }
   }
 
   private frame = (stamp: number) => {
@@ -198,8 +214,8 @@ export class Picture {
     const { gl } = this, [share, steps] = LEVELS[this.level], cw = Math.round(l.width * share * (l.tall ? 1.25 : 1)), ch = Math.round(l.height * share * (l.tall ? 1.25 : 1)), { blend, s } = this.now
     const a = this.target(this.clouds[0], cw, ch, this.half), b = this.target(this.clouds[1], cw, ch, this.half); this.clouds = [b, a]
     const keep = this.fresh ? 0 : this.t < 1 ? .55 : Math.abs(moved) > .3 ? .66 : .9, puffs = mix(mix(1, .75, blend), .8, ramp(0, 200, s))
-    gl.bindFramebuffer(gl.FRAMEBUFFER, b.frame); gl.viewport(0, 0, cw, ch)
-    this.use(this.program('clouds', CLOUDS), { ...common, uRes: [cw, ch], uPuffs: puffs, uSteps: steps, uShift: [-moved / l.width, 0], uKeep: keep }, { uNoise: this.noise, uBefore: a.image }); gl.drawArrays(gl.TRIANGLES, 0, 3)
+    this.form(common); gl.bindFramebuffer(gl.FRAMEBUFFER, b.frame); gl.viewport(0, 0, cw, ch)
+    this.use(this.program('clouds', CLOUDS), { ...common, uRes: [cw, ch], uPuffs: puffs, uSteps: steps, uShift: [-moved / l.width, 0], uKeep: keep }, { uNoise: this.noise, uShape: this.shape ?? this.noise, uBefore: a.image }); gl.drawArrays(gl.TRIANGLES, 0, 3)
     const sw = l.strip * STRIP.aspect
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h)
     const strip = [town - sw * STRIP.town, l.ground - l.strip * STRIP.ground, sw, l.strip] as const, blow = mix(wind('cold', s), wind('warm', s), blend)

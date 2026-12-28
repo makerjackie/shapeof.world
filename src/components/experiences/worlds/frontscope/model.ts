@@ -102,8 +102,8 @@ export function layout(width: number, height: number) {
 export type Layout = ReturnType<typeof layout>
 
 /** Where the town stands, as a share of the width. */
-export const TOWN = { open: { wide: .81, tall: .74 }, cold: { wide: .6, tall: .62 }, warm: { wide: .33, tall: .4 } } as const
-export const townAt = (stand: keyof typeof TOWN, l: Layout) => l.width * TOWN[stand][l.tall ? 'tall' : 'wide']
+export const TOWN = { open: { wide: .81, tall: .74, low: .89 }, cold: { wide: .6, tall: .62 }, warm: { wide: .33, tall: .4 } } as const
+export const townAt = (stand: keyof typeof TOWN, l: Layout) => l.width * (stand === 'open' && l.low && !l.tall ? TOWN.open.low : TOWN[stand][l.tall ? 'tall' : 'wide'])
 
 /** How far the front can be pushed, from the first picture to the last, in kilometres of cold air over the town. */
 export function journey(kind: Kind, l: Layout): readonly [start: number, end: number] {
@@ -112,7 +112,7 @@ export function journey(kind: Kind, l: Layout): readonly [start: number, end: nu
 }
 
 /** The first picture: the front half way across, the town still in the sun. */
-export const opening = (l: Layout) => (l.width * (l.tall ? .47 : .645) - townAt('open', l)) / l.along
+export const opening = (l: Layout) => (l.width * (l.tall ? .47 : l.low ? .74 : .645) - townAt('open', l)) / l.along
 
 /** Where the hand holds the front, in CSS pixels left of its foot and above the ground. */
 export function grip(kind: Kind, l: Layout) {

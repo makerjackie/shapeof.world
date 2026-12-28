@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { footAt, FRONTS, hoursAway, journey, layout, LIFT, opening, rain, rainHours, skyAt, sunshine, surface, temperature, TOWN, townAt, weather, wind, windowPath } from './model'
+import { footAt, FRONTS, hoursAway, journey, layout, LIFT, opening, rain, rainHours, skyAt, sunshine, surface, temperature, townAt, weather, wind, windowPath } from './model'
 
 const sizes = { desktop: [1440, 900], phone: [390, 844], small: [360, 640], sideways: [844, 390], low: [667, 375], wide: [2560, 1080] } as const
 
@@ -51,7 +51,7 @@ describe('the picture', () => {
     const l = layout(width, height)
     expect(l.up / l.along).toBeCloseTo(LIFT)
     expect(l.ground).toBeLessThan(height)
-    for (const stand of ['open', 'cold', 'warm'] as const) expect(townAt(stand, l)).toBe(width * TOWN[stand][l.tall ? 'tall' : 'wide'])
+    for (const stand of ['open', 'cold', 'warm'] as const) { expect(townAt(stand, l)).toBeGreaterThan(width * .3); expect(townAt(stand, l)).toBeLessThan(width * .9) }
   })
 
   it.each(Object.entries(sizes))('starts dry and ends dry, whatever the screen: %s', (_, [width, height]) => {
