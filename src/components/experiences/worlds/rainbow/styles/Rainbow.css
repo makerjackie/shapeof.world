@@ -86,7 +86,7 @@
     width: min(27cqw, 272px); padding: 9px 12px; max-height: calc(100cqh - var(--wk-top) - 110px);
   }
   .wk:has(.rb-sun) .wk-card h3 { font-size: 14px; margin-bottom: 4px; }
-  .wk:has(.rb-sun) .wk-card-body { font-size: 12px; gap: 4px; }
+  .wk:has(.rb-sun) .wk-card-body { font-size: 12px; line-height: 1.4; gap: 4px; }
   .rb-samples { flex-wrap: wrap; gap: 2px 8px; }
   .wk .rb-sun .wk-slider { height: 34px; }
 }

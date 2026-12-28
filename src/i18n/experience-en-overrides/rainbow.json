@@ -54,7 +54,7 @@
   "回到元素展柜": "Back to the elements",
   "两处标记都在地平线下": "Both marks below the horizon",
   "换一道虹，方块和圆点谁在上面？": "Try the other bow. Which mark is higher?",
-  "水滴把阳光分成连续色带，长波在上。": "Drops spread sunlight into a continuous band. Longer waves are higher here.",
+  "水滴把阳光分成连续色带，长波在上。": "One continuous band, longer waves on top.",
   "多一次内反射，短波的方块移到上方。": "One extra reflection puts the shorter waves on top.",
   "升高太阳看副虹，降低太阳看主虹。": "Raise the Sun for the secondary bow or lower it for the primary.",
   "把彩虹拖过窗线": "Drag a bow across the sightline",
@@ -70,7 +70,7 @@
   "只留一束光": "Back to one beam",
   "照亮整颗雨滴": "Light the whole drop",
   "重新画一次": "Paint it again",
-  "让满天雨滴都亮": "Light every drop",
+  "让满天雨滴都亮": "Light them all",
   "光从哪里进去": "Where the light enters",
   "中间": "Middle",
   "边上": "Edge",
@@ -95,6 +95,6 @@
   "里圈的里面、外圈的外面，雨滴都多送来一点光。中间这一带没有，所以看上去更暗。它叫亚历山大暗带。": "Inside the inner bow and outside the outer one, raindrops send a little extra light. The strip between gets none of it, so it looks darker. It is called Alexander’s band.",
   "太阳越高，彩虹越低。升到 45°，里面那道已经沉到地平线下，外面那道还剩一小段。": "The higher the Sun, the lower the rainbow. At 45° the inner bow has sunk below the horizon and a small piece of the outer one is left.",
   "雨滴小到像雾，每种颜色都会散得更宽，叠在一起就成了白色。这叫雾虹。把雨滴调大，颜色又会分开。": "When drops are as small as fog, every colour spreads wider and they overlap into white. This is a fogbow. Make the drops bigger and the colours part again.",
-  "从侧面看，彩虹总是围着你影子的方向。往前走，送光的雨滴换了一批，角度没有变，所以永远走不到彩虹脚下。": "Seen from the side, the rainbow always circles the direction of your shadow. Walk on and other drops send you light at the same angle, so you never reach its foot.",
-  "颜色的夹角放大了 4 倍，弹回来的光也画亮了。": "Colours spread 4 times wider than real, and bounces are drawn brighter."
+  "从侧面看，彩虹总是围着你影子的方向。往前走，送光的雨滴换了一批，角度没有变，所以永远走不到彩虹脚下。": "The bow circles your shadow's direction. Walk on, and new drops send light at the same angle. You never reach its foot.",
+  "颜色的夹角放大了 4 倍，弹回来的光也画亮了。": "Colours spread 4 times wider than real, bounces brighter."
 }

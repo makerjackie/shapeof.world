@@ -96,19 +96,21 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
     }
     const last = path[path.length - 1], [ox, oy] = at([last[0] * 1.16, last[1] * 1.14])
     ctx.globalAlpha = alpha * shown(path.length - 1)
-    text(words.out, ox - (tall ? 4 : 10), oy + 6, base, '#fff4dc', 'center')
+    // On a short page the slider is right below the drop, so this word goes above the colours instead.
+    if (!short) text(words.out, ox - (tall ? 4 : 10), oy + 6, base, '#fff4dc', 'center')
   }
 
   // The two ends of the colours, written where they have come apart.
-  const span = tall ? (short ? .8 : 1.3) : short ? 1.9 : 1.68
+  const span = (which: Order, nm: number) => (tall ? (short ? (which === 2 ? 1.1 : nm === RED ? .52 : 1.25) : 1.3) : short ? 1.9 : 1.68)
   const ends = (which: Order, height2: number, level: number) => {
     ctx.globalAlpha = alpha * level
     for (const [nm, name] of [[RED, words.red], [VIOLET, words.violet]] as const) {
       const { from, out: way } = outOf(height2, which, nm)
       // Beside the fan, on the side where this colour is.
       const outside = (nm === RED) === (which === 1) ? 1 : -1
-      const [x, y] = at([from[0] + way[0] * span, from[1] + way[1] * span])
-      const [vx, vy] = at([from[0] + way[0] * (span + 1), from[1] + way[1] * (span + 1)])
+      const along = span(which, nm)
+      const [x, y] = at([from[0] + way[0] * along, from[1] + way[1] * along])
+      const [vx, vy] = at([from[0] + way[0] * (along + 1), from[1] + way[1] * (along + 1)])
       const long = Math.hypot(vx - x, vy - y), away = (small ? 16 : 22)
       text(name, x - (vy - y) / long * away * outside, y + (vx - x) / long * away * outside, base, ink(nm))
     }
@@ -143,7 +145,9 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
     const mid = turn(deg * .5), big = small ? 25 : 36
     ctx.globalAlpha = level
     text(`${Math.round(deg)}°`, cx + Math.cos(mid) * arc * .66, cy + Math.sin(mid) * arc * .66, big, '#ffe6b0', 'center', 700)
-    text(words.back, cx + back[0] * long, cy + back[1] * long - 14, small ? 12 : 13, 'rgba(255, 244, 220, .92)', tall ? 'right' : 'center', 600)
+    const line = cy + back[1] * long - 14
+    // Never under the page's own buttons: on a low page the step before has already named this line.
+    if (tall || line > 60) text(words.back, cx + back[0] * long, line, small ? 12 : 13, 'rgba(255, 244, 220, .92)', tall ? 'right' : 'center', 600)
     // The turning point, once it has been found: light never leaves beyond it.
     const edge = EDGE[order].deg, been = order === 1 ? notes.found > edge - 1.2 : notes.found > 0 && notes.found < edge + 1.6
     if (been) {
@@ -154,7 +158,8 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
       ctx.lineWidth = 3
       ctx.strokeStyle = '#ff9d7a'
       ctx.stroke()
-      if (Math.abs(deg - edge) > 3.2) text(`${order === 1 ? words.most : words.least} ${Math.round(edge)}°`, cx + x * (arc + 26), cy + y * (arc + 26) + 6, small ? 12 : 14, '#ffc0a4', 'center', 650)
+      // Two fans and their words leave no room for it on a small page.
+      if (Math.abs(deg - edge) > 3.2 && !(small && order === 2)) text(`${order === 1 ? words.most : words.least} ${Math.round(edge)}°`, cx + x * (arc + 26), cy + y * (arc + 26) + 6, small ? 12 : 14, '#ffc0a4', 'center', 650)
     }
   }
   /** A word beside a fan, on the side of its violet edge. */
@@ -168,12 +173,15 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
   }
   if (show === 'path') {
     ends(order, impact, shown(path.length - 1, 1.1))
-    if (!tall && !short) beside(order, impact, 2.35, words.eye, shown(path.length - 1, 1.6))
+    if (short) beside(order, impact, tall ? .7 : .62, words.out, shown(path.length - 1))
+    else if (!tall) beside(order, impact, 2.35, words.eye, shown(path.length - 1, 1.6))
   }
   if (show === 'both') {
     ends(2, impact, shown(path.length - 1, 1.1))
-    ends(1, EDGE[1].impact, 1)
-    beside(1, EDGE[1].impact, tall ? .7 : .62, words.once, 1)
+    // On a small page the second fan swings across the first one's words, which step aside for it.
+    const clear = small ? Math.min(1, Math.max(0, (66 - deg) / 6)) : 1
+    ends(1, EDGE[1].impact, clear)
+    beside(1, EDGE[1].impact, tall ? .7 : .62, words.once, clear)
     beside(2, impact, tall ? .5 : .7, words.twice, shown(path.length - 1, .6))
   }
   const [sx, sy] = at([-far - (tall ? 0 : .1), sense * (impact - sense * (small ? .24 : .19))])
