@@ -81,7 +81,8 @@
 .pg-lens b { display: inline-block; padding: 2px 10px; border-radius: 10px; background: #0b111a94; font-weight: 560; }
 .pg-lens[data-off] { opacity: 0; }
 
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+/* Upright phones. A small phone on its side is narrow too, but follows the sideways rules below. */
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .wk .pg-board ~ .wk-title.is-opening > p:not(.wk-kicker) { max-width: none; }
   .pg-label[data-name='man'] { display: block; }
   .pg-label[data-name='guard'] { display: none; }
@@ -112,4 +113,5 @@
   .pg-lens { top: calc(40cqh + min(12.5cqh, 118px) + 6px); }
   .pg-label[data-name='guard'] { display: none; }
 }
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) { .wk:has(.pg-board) .wk-title:not(.is-opening) { max-width: 40cqw; } }
 @media (prefers-reduced-motion: reduce) { .pg-knob i, .pg-still, .pg-still img { animation: none; } }
