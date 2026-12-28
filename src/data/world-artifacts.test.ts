@@ -19,7 +19,9 @@ import firstSeen from './generated/world-first-seen.json'
 import { changelogReleases } from './changelog'
 import { buildHomeRelease } from './home-release'
 import { decemberReleaseFixture } from './home-release.fixture'
-import { heroPoster, HERO_WORLD_IDS, shelfPoster } from '../lib/home-hero'
+import { homePicks } from './home-curation'
+import { rootCategories } from './content-graph'
+import { heroPoster, HERO_WORLD_IDS } from '../lib/home-hero'
 import { recommendedWorldIds } from './home-recommended'
 
 describe('World artifact contract', () => {
@@ -45,7 +47,7 @@ describe('World artifact contract', () => {
 
   it('keeps the preloaded hero, rendered home selection and actual posters in sync', () => {
     const shelf: HomeShelfArtifact = JSON.parse(readFileSync(resolve(directory, 'home-shelf.json'), 'utf8'))
-    const onPage = [...HERO_WORLD_IDS, ...(shelf.fields ?? []).flatMap((field) => field.worldIds)]
+    const onPage = [...HERO_WORLD_IDS, ...homePicks.map((pick) => pick.id)]
     expect(shelf.release).toEqual(release)
     expect(onPage).toEqual(shelf.worlds.map((world) => world.id))
     expect(new Set(onPage).size).toBe(onPage.length)
@@ -54,23 +56,27 @@ describe('World artifact contract', () => {
     for (const id of HERO_WORLD_IDS) {
       for (const tall of [true, false]) {
         const poster = heroPoster(id, tall)
-        if (worldArtifactManifest.heroFallback === 'text') expect(poster).toBeUndefined()
-        else expect(poster && existsSync(resolve(directory, '../..' + poster)), id).toBe(true)
+        expect(poster && existsSync(resolve(directory, '../..' + poster)), id).toBe(true)
       }
     }
     expect(heroPoster(undefined)).toBeUndefined()
-    for (const field of shelf.fields ?? []) {
-      if (field.hasLead) expect(existsSync(resolve(directory, '../..' + shelfPoster(field.worldIds[0])))).toBe(true)
-    }
+    // The compact list of subjects still leads to every public world.
+    expect(shelf.subjects.map(({ id }) => id)).toEqual(rootCategories.filter(({ id }) => shelf.subjects.some((item) => item.id === id)).map(({ id }) => id))
+    const reachable = new Set(shelf.subjects.flatMap(({ id, count }) => {
+      const { pageCount } = worldArtifactManifest.categories.find((item) => item.id === id)!
+      const ids = Array.from({ length: pageCount }, (_, index) => {
+        const page: Array<{ id: string }> = JSON.parse(readFileSync(resolve(directory, '../..' + worldCatalogPagePath(index + 1, id)), 'utf8'))
+        return page.map((world) => world.id)
+      }).flat()
+      expect(ids).toHaveLength(count)
+      return ids
+    }))
+    expect(reachable).toEqual(new Set(publicIds))
     if (releaseManifest.version === decemberReleaseFixture.manifest.version) {
       expect(releaseManifest).toMatchObject(decemberReleaseFixture.manifest)
       expect(release).toEqual(buildHomeRelease(decemberReleaseFixture).release)
-      expect(HERO_WORLD_IDS[0]).toBe('city-cutaway')
-      expect(HERO_WORLD_IDS).toContain('black-hole-flyby')
-      expect(shelf.fields).toHaveLength(8)
-      expect(onPage).toHaveLength(41)
-      expect(release.newIds.every((id) => onPage.includes(id))).toBe(true)
-      expect(release.updatedIds.filter((id) => onPage.includes(id)).length).toBeGreaterThan(7)
+      expect(HERO_WORLD_IDS[0]).toBe('moon-voyage')
+      expect(onPage).toHaveLength(17)
     }
   })
 

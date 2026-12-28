@@ -1,64 +1,83 @@
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { curateHome } from './home-curation'
+import { curateHome, heroPicks, homePicks, homeSpreads } from './home-curation'
 import { buildHomeRelease, releaseSelection } from './home-release'
-import { decemberReleaseFixture, futureMissingPosterId, futureReleaseFixture } from './home-release.fixture'
+import { decemberReleaseFixture, futureReleaseFixture } from './home-release.fixture'
+import { worldSummaries } from './world-summaries'
 import { homeRandomIds } from '../lib/home-featured'
+import { heroPoster, pickPoster } from '../lib/home-hero'
 
-function select(input: typeof decemberReleaseFixture | typeof futureReleaseFixture, missing: string[] = []) {
-  const { release } = buildHomeRelease(input)
-  const hasArt = (id: string) => !missing.includes(id)
-  const picked = curateHome({
-    release, publicIds: new Set(input.publicIds), hasThumb: hasArt, hasHero: hasArt, hasCard: hasArt,
-    belongsTo: (_, category) => category === 'life-body',
-  })
-  return { ...picked, release }
-}
+const asset = (path: string) => resolve(import.meta.dirname, '../../public' + path)
+const publicIds = new Set(worldSummaries.map((world) => world.id))
+const editorial = [...heroPicks, ...homePicks]
 
-describe('edition and editorial picks', () => {
-  it('gives the December edition two launches, one major and two classics', () => {
-    const { hero, release } = select(decemberReleaseFixture)
-    expect(hero[0]).toBe('city-cutaway')
-    expect(hero.filter((id) => release.newIds.includes(id))).toHaveLength(2)
-    expect(hero.filter((id) => release.updatedIds.includes(id))).toEqual(['black-hole-flyby'])
-    expect(hero.filter((id) => !release.ids.includes(id))).toHaveLength(2)
-    expect(homeRandomIds(decemberReleaseFixture.publicIds, release.ids)).toEqual(expect.arrayContaining([...release.ids]))
+describe('editorial picks', () => {
+  it('shows each public work once, and nothing that is still in the making', () => {
+    const ids = editorial.map(({ id }) => id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids.filter((id) => !publicIds.has(id))).toEqual([])
+    expect(heroPicks).toHaveLength(5)
+    expect(homePicks).toHaveLength(12)
+    const making: Array<{ id: string }> = JSON.parse(readFileSync(asset('/generated/world-artifacts/making.json'), 'utf8'))
+    for (const id of ['elevator-dispatch', 'beaker-lab', 'deepseek-v41-flash']) expect(making.map((world) => world.id)).toContain(id)
+    expect(making.filter(({ id }) => ids.includes(id))).toEqual([])
   })
 
-  it('uses the same selector for unknown ids, preserving missing-cover links in the shared directory', () => {
-    const { hero, fields, release } = select(futureReleaseFixture, [futureMissingPosterId])
-    expect(hero).toEqual(['wind', 'sail', 'orbit', 'dawn', 'lamp'])
-    const picks = [...hero, ...fields.flatMap((field) => field.worldIds)]
-    expect(picks).not.toContain(futureMissingPosterId)
-    expect(picks).not.toContain('draft')
-    expect(picks).toContain('ace')
-    expect(new Set(picks).size).toBe(picks.length)
+  it('has a line in both languages for every cover and every rewritten introduction', () => {
+    for (const { id, line } of editorial) {
+      if (!line) continue
+      expect(line.zh, id).toMatch(/[\u4e00-\u9fff]/u)
+      expect(line.en, id).not.toMatch(/[\u4e00-\u9fff]/u)
+      expect(line.zh + line.en, id).not.toMatch(/[—–]/u)
+    }
+    expect(heroPicks.every((pick) => pick.line)).toBe(true)
+  })
+
+  it('has a picture of the right shape for every place, and opens lighter than the storm street did', () => {
+    for (const { id, shape } of homePicks) {
+      const files = shape === 'full' ? [heroPoster(id)!, heroPoster(id, true)!] : [pickPoster(id)]
+      for (const file of files) expect(existsSync(asset(file)), file).toBe(true)
+      if (shape !== 'full') expect(statSync(asset(files[0])).size, id).toBeLessThan(80_000)
+    }
+    for (const spread of homeSpreads) {
+      for (const { shape } of spread.picks) expect(shape === 'full').toBe(spread.kind === 'full')
+    }
+    const weight = (tall: boolean) => statSync(asset(heroPoster(heroPicks[0].id, tall)!)).size
+    expect(weight(false)).toBeLessThan(statSync(asset(heroPoster('city-cutaway')!)).size)
+    expect(weight(true)).toBeLessThan(statSync(asset(heroPoster('city-cutaway', true)!)).size)
+  })
+
+  it('leaves out a work that is no longer public or has lost its posters, keeping the order of the rest', () => {
+    const gone = new Set([heroPicks[0].id, homePicks[3].id])
+    const { hero, picks } = curateHome((id) => !gone.has(id))
+    expect(hero).toEqual(heroPicks.slice(1).map(({ id }) => id))
+    expect(picks).toEqual(homePicks.filter((_, index) => index !== 3).map(({ id }) => id))
+    expect(curateHome(() => false)).toEqual({ hero: [], picks: [] })
+  })
+})
+
+describe('the current edition', () => {
+  it('stays reachable through the directory and the random draw, whatever the editor picks', () => {
+    const { release } = buildHomeRelease(futureReleaseFixture)
     expect(releaseSelection('release', release)?.ids).toHaveLength(6)
     expect(releaseSelection('release-new', release)?.ids).toEqual(['zinc', 'wind', 'sail', 'ace'])
     expect(releaseSelection('release-updated', release)?.ids).toEqual(['orbit', 'bridge'])
     expect(releaseSelection('life-body', release)).toBeUndefined()
+    const december = buildHomeRelease(decemberReleaseFixture).release
+    expect(homeRandomIds(decemberReleaseFixture.publicIds, december.ids)).toEqual(expect.arrayContaining([...december.ids]))
   })
 
   it('opens the current issue if a shared filter has no results in a later release', () => {
-    const { release } = select(futureReleaseFixture)
+    const { release } = buildHomeRelease(futureReleaseFixture)
     const updatesOnly = { ...release, newIds: [], ids: release.updatedIds }
     const launchesOnly = { ...release, updatedIds: [], ids: release.newIds }
     expect(releaseSelection('release-new', updatesOnly)).toEqual(releaseSelection('release', updatesOnly))
     expect(releaseSelection('release-updated', launchesOnly)).toEqual(releaseSelection('release', launchesOnly))
     expect(releaseSelection('unknown', launchesOnly)).toBeUndefined()
-  })
-
-  it('shrinks gracefully for empty, short and entirely unpictured editions', () => {
-    const fixture = { ...decemberReleaseFixture, manifest: { ...decemberReleaseFixture.manifest, changelogIds: [] } }
-    const { release, hero } = select(fixture)
-    expect(releaseSelection('release', release)).toBeUndefined()
-    expect(hero[0]).toBe('black-hole-flyby')
-    expect(select({ ...fixture, publicIds: [] }).hero).toEqual([])
-    expect(select({ ...fixture, publicIds: ['a', 'a', 'b'] }).hero).toEqual(['a', 'b'])
-    expect(select({ ...fixture, publicIds: ['a', 'b'] }, ['a', 'b'])).toMatchObject({ hero: ['a'], heroFallback: 'text' })
-    expect(curateHome({
-      release, publicIds: new Set(['a', 'b']), hasThumb: (id) => id === 'b',
-      hasHero: () => false, hasCard: () => false, belongsTo: () => false,
-    })).toMatchObject({ hero: ['b'], heroFallback: 'thumbnail' })
-    expect(select(decemberReleaseFixture, ['city-cutaway']).hero).not.toContain('city-cutaway')
+    const { release: empty } = buildHomeRelease({
+      ...decemberReleaseFixture, manifest: { ...decemberReleaseFixture.manifest, changelogIds: [] },
+    })
+    expect(releaseSelection('release', empty)).toBeUndefined()
   })
 })

@@ -308,16 +308,7 @@ function slimHomeBootstrapWorld(world) {
 
 const hasPoster = (id, size = '') => existsSync(join(root, 'public/assets/posters', size, id + '.webp'))
 const hasThumb = (id) => hasPoster(id, 'thumb')
-const { hero, fields, heroFallback } = curateHome({
-  release, publicIds, hasThumb,
-  hasHero: (id) => hasPoster(id) && hasPoster(id, 'mobile'),
-  hasCard: (id) => hasPoster(id, 'card'),
-  belongsTo: (id, categoryId) => {
-    const world = summaryById.get(id)
-    return [world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])]
-      .some((membership) => categoryAncestors(membership).has(categoryId))
-  },
-})
+const { hero, picks } = curateHome((id) => publicIds.has(id) && hasPoster(id) && hasPoster(id, 'mobile') && hasThumb(id))
 const initialPageIds = (paginate(sortedSummaries.recommended)[0] ?? []).map((world) => world.id)
 writeJson(join(artifactDirectory, 'home-bootstrap.json'), {
   worlds: [...bootstrapIds].map((worldId) => slimHomeBootstrapWorld(summaryById.get(worldId))).filter(Boolean),
@@ -326,10 +317,14 @@ writeJson(join(artifactDirectory, 'home-bootstrap.json'), {
   missingThumbnails: [...publicIds].filter((id) => !hasThumb(id)),
 })
 
-const homeWorldIds = [...new Set([...hero, ...fields.flatMap((field) => field.worldIds)])]
 writeJson(join(artifactDirectory, 'home-shelf.json'), {
-  worlds: homeWorldIds.map((id) => slimHomeShelfWorld(summaryById.get(id))),
-  fields, release,
+  worlds: [...hero, ...picks].map((id) => slimHomeShelfWorld(summaryById.get(id))),
+  subjects: categories
+    .filter((category) => !category.primaryParentId && category.publication === 'public')
+    .sort((left, right) => left.order - right.order)
+    .map(({ id, title, titleEn }) => ({ id, title: { zh: title, en: titleEn }, count: categoryEntries.find((entry) => entry.id === id).count }))
+    .filter(({ count }) => count),
+  release,
 })
 
 writeJson(join(artifactDirectory, 'curated.json'), {
@@ -394,7 +389,7 @@ const manifest = {
   tailAbsorb,
   bucketCount,
   total: summaries.length,
-  heroWorldIds: hero, heroFallback,
+  heroWorldIds: hero,
   pageCount: allPages.length,
   categories: categoryEntries.sort((left, right) => left.id.localeCompare(right.id)),
   fallbackWorlds: sortedSummaries.recommended

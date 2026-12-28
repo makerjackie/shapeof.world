@@ -1,17 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { rootCategories } from '~/data/content-graph'
-import { homeFields } from '~/data/home-fields'
-import { worldSummaries } from '~/data/world-summaries'
-import { HERO_WORLD_IDS, shelfPoster } from '~/lib/home-hero'
-
 const source = readFileSync(resolve(import.meta.dirname, 'WorldsDirectory.tsx'), 'utf8')
 const home = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.tsx'), 'utf8')
-const shelf = readFileSync(resolve(import.meta.dirname, 'HomeShelf.tsx'), 'utf8')
+const hero = readFileSync(resolve(import.meta.dirname, 'HomeHero.tsx'), 'utf8')
+const picks = readFileSync(resolve(import.meta.dirname, 'HomePicks.tsx'), 'utf8')
 const journey = readFileSync(resolve(import.meta.dirname, 'PathJourney.tsx'), 'utf8')
-const styles = ['HomeDiscovery.css', 'HomeHero.css'].map((name) =>
+const styles = ['HomeDiscovery.css', 'HomeHero.css', 'HomePicks.css'].map((name) =>
   readFileSync(resolve(import.meta.dirname, name), 'utf8'),
 ).join('\n')
 
@@ -37,27 +33,28 @@ const valueOf = (selector: string, property: string) =>
 describe('home world directory policy', () => {
   it('does not fetch desktop experience posters on the first homepage paint', () => {
     expect(source).not.toContain('posterDesktop ?? world.poster')
-    expect(shelf).not.toContain('imageLarge=')
+    // Below the first screen every picture waits until it is close.
+    expect(picks).toContain("loading: 'lazy'")
+    expect(picks).toContain("fetchPriority: 'low'")
+    expect(picks.match(/<img /g)).toHaveLength(picks.match(/\{\.\.\.lazy\}/g)!.length)
     expect(source).not.toContain('srcSet={`${worldThumbnail(world)} 1x')
   })
 
-  it('shows a selection by field on the home page and keeps the full list on its own page', () => {
-    expect(home.indexOf('<HomeHero')).toBeLessThan(home.indexOf('<HomeShelf'))
-    expect(home.indexOf('<HomeShelf')).toBeLessThan(home.indexOf('<HomeFilms'))
+  it('reads as cover, picks, subjects and films, and keeps the full list on its own page', () => {
+    const order = ['<HomeHero', '<ReleaseLink {', '<HomePicks', 'className="home-subjects"', '<HomeFilms', '<SiteFooter'].map((part) => home.indexOf(part))
+    expect(order.every((at, index) => at > (order[index - 1] ?? 0))).toBe(true)
+    // The release is a quiet line under the cover, never the cover itself.
+    expect(hero).not.toMatch(/release|storm|city-cutaway/i)
     expect(home).toContain('to="/worlds"')
     expect(home).not.toContain('home-filter')
     expect(source).toContain('id="home-worlds"')
   })
 
-  it('gives every shelf public worlds that no other shelf repeats', () => {
-    const ids = homeFields.flatMap((field) => field.worldIds)
-    expect(new Set(ids).size).toBe(ids.length)
-    for (const id of [...ids, ...HERO_WORLD_IDS]) expect(worldSummaries.some((world) => world.id === id), id).toBe(true)
-    for (const field of homeFields) expect(rootCategories.some((item) => item.id === field.categoryId), field.id).toBe(true)
-  })
-
-  it('has a light picture for the big card of every shelf (ONEWORLD_POSTER_KIND=card node scripts/generate-thumb-posters.mjs)', () => {
-    for (const { worldIds: [id] } of homeFields) expect(existsSync(resolve(import.meta.dirname, `../../public${shelfPoster(id)}`)), id).toBe(true)
+  it('only drifts, pushes in or slides when the system allows motion', () => {
+    for (const name of ['home-hero-push', 'home-hero-words', 'home-spread-drift']) {
+      const use = styles.search(new RegExp(`animation: ${name}`))
+      expect(styles.lastIndexOf('@media', use), name).toBe(styles.lastIndexOf('@media (prefers-reduced-motion: no-preference)', use))
+    }
   })
 
   it('lets accordion storyboards follow pointer intent while standalone routes keep stable cards', () => {
@@ -145,7 +142,7 @@ describe('home world directory policy', () => {
 
   it('restricts homepage random discovery to public approved works', () => {
     expect(home).toContain('await loadExplorationIds()')
-    expect(home).toContain('homeRandomIds(ids, release?.ids)')
+    expect(home).toContain('homeRandomIds(ids, shelf.release?.ids)')
     expect(home).toContain('selectUnvisitedId(candidates, visited,')
     expect(home).toContain("collection: 'featured'")
   })
@@ -173,7 +170,9 @@ describe('home world directory policy', () => {
       expect(valueOf('.home-page', token), token).toBe(target)
     }
     // Headlines draw from the scale rather than literal sizes.
-    expect(valueOf('.home-page .home-hero-world h2', 'font-size')).toBe('var(--home-type-display)')
+    expect(valueOf('.home-page .home-hero-world h2', 'font-size')).toBe('var(--home-type-cover)')
+    expect(valueOf('.home-spread--full .home-pick-copy > strong', 'font-size')).toBe('var(--home-type-spread)')
+    expect(valueOf('.home-pick-copy > strong', 'font-size')).toBe('var(--home-type-section-title)')
     expect(valueOf('.home-page > .home-section .home-section-head h2', 'font-size')).toBe('var(--home-type-section-title)')
     expect(valueOf('.path-accordion-name strong', 'font-size')).toBe('var(--home-type-feature-title)')
     expect(valueOf('.path-storyboard-copy strong', 'font-size')).toBe('var(--home-type-card-title)')
