@@ -107,7 +107,7 @@ export function curtainWall() {
         vec3 inside = vec3(.24,.225,.195) * (.5+.6*back.y) * (.55+.7*seed) + .10*ceiling;
         inside *= 1.-.5*shelf;
         inside += vec3(.95,.84,.62) * strip * uPower;
-        inside *= .62 + .38*uPower;
+        inside *= .34 + .66*uPower;
         inside = mix(inside, vec3(.66,.63,.56)*(.86+.12*sin(f.y*82.)*(1.-smoothstep(.02,.09,cellWidth.y))), curtain);
         room = mix(room, inside, detail);
       }

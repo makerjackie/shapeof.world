@@ -82,7 +82,9 @@
 .city-lines figcaption span:last-child { margin-left: auto; color: #4d4a43; font-variant-numeric: tabular-nums; }
 
 .wk:has(.city-scene) .wk-title h2:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
-.wk:has(.city-scene) .storm-journey a { color: #a93413; text-shadow: none; }
+.wk:has(.city-scene) .storm-journey a { min-height: 38px; padding: 0 13px; border-radius: 22px; background: #fffcf5e6; color: #a93413; text-shadow: none; }
+.wk:has(.city-scene) .storm-journey { gap: 6px; }
+.wk:has(.city-scene) .storm-journey a + a::before { content: none; }
 
 @container ((max-width: 720px) or (max-aspect-ratio: 9/10)) and (min-height: 511px) {
   .wk:has(.city-scene) .wk-title::after { --x: 60px; --t: 90px; --b: 30px; background: linear-gradient(#f6f3ecf2 40%, #f6f3ec00); }

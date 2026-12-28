@@ -9,7 +9,7 @@ export type Layer = (typeof layers)[number]
 
 const lead: Partial<Record<StepId, Partial<Record<Layer, number>>>> = {
   lamp: { power:0, street:0, road:.2, office:0, river:.4 },
-  tap: { water:0, sewer:0, street:.66, road:.62, soil:.55 },
+  tap: { water:0, sewer:0, street:.78, road:.62, soil:.55 },
   pile: { office:0, pile:0, soil:.10, rock:0, street:.6, road:.7 },
   metro: { metro:0, soil:.5, rock:.5, street:.42, road:.6, power:.35 },
   storm: { storm:0, street:.3, road:0, river:.3, soil:.6 },
@@ -60,8 +60,9 @@ export function spotlight() {
       const cast = lead[stage]
       const f = snap ? 1 : 1 - Math.exp(-dt * 5.2)
       for (const id of layers) {
-        const dead = stage === 'lamp' && id === 'power' ? .8 * (1 - live) : 0
-        const goal = dead || (stage === 'slice' && at ? (id === at ? 0 : pale[id] ?? .86) : cast ? cast[id] ?? .84 : 0)
+        // Without mains the whole street goes grey. The metro has its own supply and keeps its colour.
+        const dead = stage !== 'lamp' ? 0 : id === 'power' ? .8 * (1 - live) : id === 'street' ? .62 * (1 - live) : id === 'metro' ? .84 * live : 0
+        const goal = stage === 'lamp' && id === 'metro' ? dead : dead || (stage === 'slice' && at ? (id === at ? 0 : pale[id] ?? .86) : cast ? cast[id] ?? .84 : 0)
         const next = level[id].value + (goal - level[id].value) * f
         level[id].value = Math.abs(goal - next) < .002 ? goal : next
       }

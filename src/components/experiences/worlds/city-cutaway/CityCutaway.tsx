@@ -52,9 +52,10 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
 
   const title=walking?floor.name:step==='tide' && grateBlocked(p)?'雨水口还被落叶挡着':site.title
   const action=replay && ended && !replay.changed?'从头再下一遍':acted&&site.undo?site.undo:site.action
-  const filling=step==='outfall'&&acted&&here.fullness<.97
+  const flooding=step==='outfall'&&acted&&here.barrier<=.5
+  const rising=here.fullness<.97?'泵停了。雨水还在往井里灌，水面一路往上涨。':'井和管子都满了，水从雨水口冒回路上，车慢了下来。'
   const finding=replay && !p.running ? pausedFinding(replay,step==='tide',tx) : undefined
-  const description=finding??tx(walking?floor.line:filling?'泵停了。雨水还在往井里灌，水面一路往上涨。':reached && site.after?site.after:site.description)
+  const description=finding??tx(walking?floor.line:flooding?rising:reached && site.after?site.after:site.description)
   const kicker=walking?tx('地下 {n} 米').replace('{n}',floor.metres<10?floor.metres.toFixed(1):floor.metres.toFixed(0)):tx(site.kicker)
 
   const chapters=[

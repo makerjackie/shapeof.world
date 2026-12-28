@@ -128,7 +128,7 @@ export class Street {
       `)
       p.fragmentShader = 'varying vec3 vSpot;\nuniform float uShops;\n' + p.fragmentShader.replace('#include <opaque_fragment>', `
         float recess = step(vSpot.z, -15.1) * step(vSpot.y, 3.1);
-        outgoingLight *= 1. - .72 * recess * (1. - uShops);
+        outgoingLight *= 1. - .91 * recess * (1. - uShops);
         #include <opaque_fragment>
       `)
     }

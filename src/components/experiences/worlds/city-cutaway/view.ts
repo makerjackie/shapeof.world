@@ -9,7 +9,7 @@ export type View = [number, number, number, number, number, number, number]
 export const maxSpan=296, maxExtent=300
 
 const wide: Record<StepId, View> = {
-  street: [6, 1.5, -8, -.44, .30, 84, 196],
+  street: [4.5, 1.5, -8, -.44, .30, 86, 203],
   slice: [2, -5.6, 4, -.14, .13, 45, 92],
   lamp: [4, 10.6, 2, -.30, .20, 22, 52],
   tap: [-6, 6.8, 9, -.34, .13, 12.4, 15],
@@ -18,7 +18,7 @@ const wide: Record<StepId, View> = {
   storm: [4.6, 7.2, 7.6, -.40, .30, 11.4, 15],
   tide: [60, 6.2, 7, .34, .15, 17, 25],
   outfall: [32, 3.4, 2, .30, .20, 38, 92],
-  return: [9, 1, -8, .40, .32, 80, 182],
+  return: [15, 1, -8, .40, .32, 84, 200],
 }
 /** An upright phone shows a slice of the same picture, not a smaller one. */
 const tall: Record<StepId, View> = {
