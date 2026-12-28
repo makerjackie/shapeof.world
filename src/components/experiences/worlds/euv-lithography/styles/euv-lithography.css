@@ -34,3 +34,9 @@
   .wk .euv-choice button { height: 30px; padding: 0 12px; font-size: 12px; }
   .euv-ruler { right: 18px; bottom: 56px; font-size: 11px; }
 }
+/* The smallest phones on their side: words to the left, tabs to the right, the light between them. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.euv-stage) .wk-title { max-width: 40cqw; }
+  .wk:has(.euv-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) - 4px); }
+  .wk:has(.euv-stage) .wk-tabs { left: 74%; }
+}

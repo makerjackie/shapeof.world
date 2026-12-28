@@ -61,7 +61,7 @@ function Room({ control, onRead, onSlow, simple }: Props & { onSlow: (dpr: numbe
       }
     } else now.out = 0
     now.risen += raw
-    const place = world.get(now.place!), room: Size = { width: size.width, height: size.height, upright: size.width <= 720 || size.width / size.height < 0.9, low: size.height <= 510 && size.width > size.height }
+    const place = world.get(now.place!), room: Size = { width: size.width, height: size.height, upright: size.width / size.height < (size.width <= 720 ? 1.3 : 0.9), low: size.height <= 510 && size.width > size.height }
     place.update(control.current.paused ? 0 : delta, eye, room)
     const shot = place.shot(room)
     film({ camera: eye, rig, place, shot, control: control.current, delta })
