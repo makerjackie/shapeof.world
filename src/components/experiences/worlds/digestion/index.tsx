@@ -29,7 +29,7 @@ const inside: Record<Beat, readonly Note[]> = {
   swallow: ['esophagus','bolus','stomach'], stomach: ['stomach','chyme','pylorus','liver','bile','pancreas'],
   intestine: ['intestine','chyme','juices','bile','pancreas','liver'], colon: ['colon','ferment','residue','appendix'],
   villus: ['villus','brush','epithelium','capillary','lacteal'],
-  blood: ['vessel','redCell','platelet','cargo'], fates: [],
+  blood: ['brush','epithelium','capillary','redCell','vessel','lacteal','cargo'], fates: [],
   uptake: ['glut','lipidHead','carbon'],
   cell: ['carbon','cytosol','mitochondrion','membrane','cristae','atp','co2'],
   breath: ['alveolus','capillary','co2','airway'],
@@ -275,8 +275,8 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
     beat==='mouth' || beat==='stomach' || beat==='intestine' || beat==='villus' || beat==='blood' ? bite[beat] :
     beat==='uptake' && exercise ? ui.uptakeRun :
     beat==='cell' && phase===2 ? ui.cellMore : story[beat].line
-  const canChoose = opening || beat==='villus' || day
-  const canRun = beat==='blood'||beat==='uptake'||(day && (pick==='fat'||pick==='starch'))
+  const canChoose = opening || chapter[beat]==='absorb' || day
+  const canRun = beat==='uptake'||(day && (pick==='fat'||pick==='starch'))
   const progress = beat==='uptake' ? [ui.collect,ui.bound,ui.release][phase] :
     beat==='cell' ? [ui.one,ui.two,ui.three][phase] : [ui.bicarb,ui.gas,ui.out][phase]
   const reading = `${hours} ${tx(ui.unit)}`

@@ -4,6 +4,7 @@ import { Fine } from '~/lib/fine-screen'
 import { isWorldPaused } from '~/lib/world-playback'
 import { film } from '~/components/experiences/world-kit/film'
 import { freeRoom } from '~/components/experiences/world-kit/FitView'
+import { crossing } from './crossing'
 import type { Beat, Frame, Lens, Shot } from './lens'
 import { beats, clamp, ease, neutral, pinPoints, ramp, sample, transport, type View, type Visit } from './model'
 import { backdrop, optics } from './optics'
@@ -68,12 +69,12 @@ function framing(w: number, h: number, beat: Beat, clean: boolean, stage: HTMLEl
   const room = freeRoom(w, h, true), ratio = w/h
   const sideways = h <= 510 && ratio > 1
   const upright = !sideways && (w <= 720 || ratio < .9)
-  const close = beat === 'blood' || beat === 'mouth'
+  const close = beat === 'mouth'
   const time = beat === 'fates'
   const meal = beat === 'meal'
   const x = clean || upright ? .5 : sideways ? .684 : meal ? room.x + .016 : .633
   let y = clean ? .49 : upright ? (meal ? .56 : .526) : sideways ? .485 : time ? .423 : .472
-  const span = close ? 1.02 : beat === 'swallow' || beat === 'villus' || beat === 'uptake' || beat === 'breath' ? 1.06 : 1.32
+  const span = beat === 'blood' ? (upright ? .76 : 1.06) : close ? 1.02 : beat === 'swallow' || beat === 'villus' || beat === 'uptake' || beat === 'breath' ? 1.06 : 1.32
   const height = clean ? .97 : sideways ? (time ? .58 : .74) : upright ? (time ? .425 : .515) : time ? .67 : .81
   const width = clean ? .986 : upright ? .974 : meal ? .615 : close ? .73 : .677
   const scale = meal ? (upright ? 1.115 : 1.035) : upright && beat === 'mouth' ? .862 : 1
@@ -147,7 +148,7 @@ function locator() {
 const deltaAngle = (a: number, b: number) => Math.atan2(Math.sin(b-a),Math.cos(b-a))
 const autofocus: Record<Beat, number> = {
   meal: 1.75, mouth: 2.2, swallow: .7, stomach: 1.1, intestine: 1.25, colon: 1.25, villus: 6.1,
-  blood: 3.1, fates: .85, uptake: 2.6, cell: 3.5, breath: 3,
+  blood: 4.2, fates: 1.5, uptake: 2.6, cell: 3.5, breath: 3,
 }
 export class Director {
   private renderer: T.WebGLRenderer
@@ -307,7 +308,7 @@ export class Director {
     const open = Number(live.open)
     if (!live.playing) this.playingTime = live.clock
     this.r = {
-      lens, beat, shot: lens.shot(beat), view: { ...live.view },
+      lens, beat, shot: lens.shot(beat, !!live.trace && isReturning(live.trace.time)), view: { ...live.view },
       frame: {
         beat, dt: 0, time: this.playingTime, age: live.at, work: live.work, hours: live.hours,
         focus: live.focus, reduced: live.reduced, nutrient: sample(beat, live.pick),
@@ -373,6 +374,19 @@ export class Director {
       look.y += .116*wave
       sphere.theta += .148*wave
       sphere.radius *= 1-.095*wave
+    } else if (drift && reel.beat === 'blood' && !f.returning) {
+      // Lean in while the molecule crosses the single layer of cells, then
+      // let the stream lead the eye along the vessel before drawing back.
+      const t = age % crossing.period
+      const near = ramp(.9,2.9,t)*(1-ramp(6.4,8.8,t))
+      const along = ramp(5,7.7,t)*(1-ramp(8.2,10,t))
+      // Fat goes down behind the vessel instead. Look below it for the lymph duct.
+      const duct = f.nutrient === 'fat' ? along : 0
+      look.x += 1.25*along-.34*near-.8*duct
+      look.y += .42*near-.95*along-1.7*duct
+      sphere.radius *= 1-.23*near
+      sphere.theta += .1*along-.07*near
+      sphere.phi += .05*near
     } else if (drift && reel.beat === 'stomach') {
       // Follow the wave into the antrum, then open the frame again.
       const t = age % 5, wave = ramp(.5,3.65,t)*(1-ramp(3.68,5,t))
@@ -512,7 +526,7 @@ export class Director {
       this.tag.visible = beat==='meal' || this.traceMode
       this.tag.scale.setScalar(clamp(.046*Math.min(w,h),31,48)/px)
     }
-    this.sky.set(beat,x,y,w/h,frame.time)
+    this.sky.set(frame.returning ? 'vein' : beat,x,y,w/h,frame.time)
     if (!old) film({ camera: eye, focus: this.target, root: lens.root, frame: shown, renderer: this.renderer, travel: amount })
     this.finish.draw(this.scene,eye,old)
     return sphere.radius
@@ -579,13 +593,14 @@ export class Director {
       // or a resumed scrub would show two different molecules at one time.
       const returning = isReturning(live.trace.time)
       if (f.age !== live.at || f.returning !== returning) this.needs = true
+      if (f.returning !== returning) reel.shot = reel.lens.shot(reel.beat, returning)
       f.returning = returning
       f.age = live.at
       f.work = live.work
       f.time = this.playingTime = live.clock
       this.travel = undefined
     } else {
-      if (f.returning) this.needs = true
+      if (f.returning) { this.needs = true; reel.shot = reel.lens.shot(reel.beat) }
       f.returning = false
       f.age += f.dt
       f.work += f.dt*f.effort

@@ -41,8 +41,9 @@ export interface Shot {
 
 export type Lens = {
   root: Group
-  mist?: { color: string; near: number; far: number }
-  shot: (beat: Beat) => Shot
+  readonly mist?: { color: string; near: number; far: number }
+  /** The way home shows the same step from inside a vein. */
+  shot: (beat: Beat, returning?: boolean) => Shot
   frame: (f: Frame) => void
   /** Centre and optional forward tangent in the same local coordinates.
    * Leave the tangent at zero when there is no clear direction of travel. */

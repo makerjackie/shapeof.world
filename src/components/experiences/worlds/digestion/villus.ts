@@ -201,12 +201,12 @@ function folds(root: T.Group, detail: T.DataTexture) {
   part(root,baseSheet,soft('#b65e5f',{vertexColors:true,bumpMap:detail,bumpScale:.13,side:T.DoubleSide}),'villus')
   const copies = sheet(32,38,(u,v,p,c) => {
     surface(p,turn*u,v,.012*sin(turn*6*u+23*v)+.028*sin(turn*3*u-4*v))
-    const r = (.27+.62*v) * (1+.07*sin(24*v+18*u))
-    c.setRGB(r,r*.76,r*.68)
+    const r = (.3+.66*v) * (1+.07*sin(24*v+18*u))
+    c.setRGB(r,r*.8,r*.75)
     p.y -= base
   })
   // Clusters of neighbouring absorptive cells, with gently undulating edges.
-  // The repeated relief is lit in the same space as the exposed tip.
+  // Fine creases run across the finger, as they do on a living villus.
   const dim = 192, cells = new Uint8Array(dim*dim*4)
   const jitter = random(779)
   const seeds = Array.from({length:16*16}, () => [jitter()*.67,jitter()*.67,.6+jitter()*.33])
@@ -219,17 +219,18 @@ function folds(root: T.Group, detail: T.DataTexture) {
       if (r<min) { second=min;min=r;value=seed[2] }
       else if (r<second) second=r
     }
-    const h=(.799+.201*ramp(0,.31,second-min))*(1-.143*min)*(.5+.5*value)
+    const fold=.5+.5*sin(turn*(3*j/dim+.16*sin(turn*i/dim)+.07*sin(turn*(2*i/dim+j/dim))))
+    const h=(.9+.1*ramp(0,.31,second-min))*(1-.07*min)*(.76+.24*value)*(.8+.2*pow(fold,.6))
     cells.set([Math.round(235*h),Math.round(218*h),Math.round(212*h),255],4*(j*dim+i))
   }
   const pores = new T.DataTexture(cells,dim,dim)
   pores.wrapS=pores.wrapT=T.RepeatWrapping
-  pores.repeat.set(2,2.15)
+  pores.repeat.set(3,4)
   pores.generateMipmaps=true
   pores.minFilter=T.LinearMipmapLinearFilter
   pores.magFilter=T.LinearFilter
   pores.needsUpdate=true
-  const flesh = soft('#ee9a84',{vertexColors:true,map:pores,bumpMap:pores,bumpScale:.018,roughness:.52})
+  const flesh = soft('#f3a08c',{vertexColors:true,map:pores,bumpMap:pores,bumpScale:.03,roughness:.6})
   const warm = flesh.onBeforeCompile, time = { value:0 }
   flesh.onBeforeCompile = (s,renderer) => {
     warm.call(flesh,s,renderer)
@@ -253,7 +254,7 @@ function folds(root: T.Group, detail: T.DataTexture) {
     const b = .72+.35*rnd()
     const tall = j === 0 ? .65+rnd()*.24 : .57+.55*rnd()
     forest.place(count,x,base-.17,z,b,tall,b,(rnd()-.5)*.28,rnd()*turn,(rnd()-.5)*.22)
-    const haze = .45 / (1+.42*Math.max(0,j))
+    const haze = .66 / (1+.46*Math.max(0,j))
     forest.cloud.setColorAt(count++,color.setRGB(haze,haze*(.83+.21*rnd()),haze*(1+.14*j)))
   }
   forest.cloud.count = count
@@ -268,7 +269,7 @@ export function makeVillus(): Lens {
   hero.position.y = -base
   const open = lining(hero,grain)
   const flow = vessels(hero,grain), forest = folds(root,grain)
-  const bits = specks(root,5,470,'#ffd4b3',.53,.115)
+  const bits = specks(root,5,150,'#ffd4b3',.4,.1)
   const streams = {
     capillary: [[-.57,2.25,.43],[-.21,1.97,.20],[-.04,1.72,.04],[.065,1.47,.10],[.293,1.23,.135],
       [.363,.887,.14],[.272,.52,.16],[.356,.13,.13],[.421,-.28,.126],[.28,-.80,.19],[.34,-1.39,.23],[.49,-1.78,.29]],
@@ -287,7 +288,7 @@ export function makeVillus(): Lens {
   const p = v3()
   let show = true, phase = 0
   return {
-    root, mist: {color:'#381728',near:6.65,far:11.1}, shot: () => ({ eye:[.63,.6,5.95],look:[.05,.29,0],dive:[.29,.6,.19] }),
+    root, mist: {color:'#381728',near:6.65,far:11.1}, shot: () => ({ eye:[.63,.6,5.95],look:[.05,.29,0],dive:[-.02,1.5,.2] }),
     frame(f) {
       const t = f.time, age = f.age, fat = f.nutrient === 'fat', fibre = f.nutrient === 'fibre'
       const swing = sin(1.54*t)*.5+.5

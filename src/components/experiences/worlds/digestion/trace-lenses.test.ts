@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
+import { makeBlood } from './blood'
 import { makeBreath } from './breath'
 import { makeCell } from './cell'
 import type { Lens } from './lens'
@@ -21,7 +22,7 @@ function sample(lens: Lens, t: number, cut = 1) {
 
 describe('projected carbon', () => {
   for (const [make, time] of [
-    [makeVillus,11.8], [makeCell,24], [makeCell,28], [makeCell,30], [makeBreath,38.5],
+    [makeVillus,11.8], [makeBlood,14.7], [makeCell,24], [makeCell,28], [makeCell,30], [makeBreath,38.5],
   ] as const) {
     it('retraces the same point and forward tangent at '+time+' s, including through a closed section', () => {
       const lens = make()

@@ -227,7 +227,7 @@
   .wk:has(.digestion-scene) .digestion-title {
     top: calc(var(--wk-top) + 3px);
   }
-  .wk .digestion-title .wk-kicker { font-size: 11px; letter-spacing: .02em; gap: 9px; }
+  .wk .digestion-title .wk-kicker { font-size: 12px; letter-spacing: .02em; gap: 9px; }
   .wk .digestion-title .wk-actions { gap: 7px; }
   .wk .digestion-title .digestion-effort button { padding-inline: 9px; font-size: 13px; }
   .wk .digestion-title .wk-action.is-outline { padding-inline: 10px; gap: 7px; }
@@ -253,7 +253,7 @@
 }
 @container (max-height: 510px) and (max-width: 735px) and (orientation: landscape) {
   .wk:has(.digestion-scene) .digestion-title.is-opening { top: 49%; }
-  .wk .digestion-title .wk-kicker { font-size: 11px; line-height: 1.27; letter-spacing: 0; gap: 7px; }
+  .wk .digestion-title .wk-kicker { font-size: 12px; line-height: 1.27; letter-spacing: 0; gap: 7px; }
   .wk .digestion-title .wk-actions { margin-top: 6px; gap: 5px; }
   .wk .digestion-title .wk-action.is-outline { padding-inline: 10px; gap: 6px; }
   .wk .digestion-title .digestion-effort .wk-tabs button { padding-inline: 8px; }
