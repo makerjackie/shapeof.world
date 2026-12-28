@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { particleIds } from '../particle-data'
 import { ORDER, PRINTS } from './prints'
@@ -8,7 +10,7 @@ describe('the wall', () => {
     expect([...ORDER].sort()).toEqual([...particleIds].sort())
     expect(Object.keys(PRINTS).sort()).toEqual([...particleIds].sort())
     expect(new Set(Object.values(PRINTS).map(p => p.image)).size).toBe(17)
-    for (const id of ORDER) expect(existsSync(new URL(`./prints/${id}.webp`, import.meta.url)), id).toBe(true)
+    for (const id of ORDER) expect(existsSync(join(dirname(fileURLToPath(import.meta.url)), 'prints', `${id}.webp`)), id).toBe(true)
   })
   it('says whose every photograph is, and says so when a picture is drawn', () => {
     for (const [id, p] of Object.entries(PRINTS)) {

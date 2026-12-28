@@ -3,8 +3,8 @@ import { bodyKg, leftoverKg } from './weight-model'
 
 /** Seconds, and the width of the picture in powers of ten of a metre. */
 const WAY: readonly (readonly [number, number])[] = [
-  [0, -0.26], [1.5, -0.95], [2.9, -2.1], [4.2, -3.1], [5.5, -3.95], [6.7, -4.6], [7.5, -6.5], [8.3, -7.15], [9.1, -8.0], [10.1, -8.65],
-  [11.3, -9.3], [12.4, -9.85], [13.4, -11.4], [14.4, -13.4], [15.6, -14.02], [16.8, -14.3], [18, -14.68],
+  [0, -0.26], [1.5, -0.95], [2.9, -2.1], [4.2, -3.1], [5.5, -3.95], [6.5, -4.72], [7.6, -5.05], [8.2, -6.5], [8.8, -7.02], [10.2, -7.42], [11, -8.3],
+  [11.9, -8.75], [13, -9.3], [14.1, -9.85], [15, -11.4], [16, -13.4], [17.2, -14.02], [18.4, -14.3], [19.6, -14.68],
 ]
 export const SECONDS = WAY[WAY.length - 1][0]
 export const FAR = WAY[0][1], NEAR = WAY[WAY.length - 1][1]
@@ -21,10 +21,10 @@ export function widthAt(s: number): number {
   return y0 * (1 + 2 * u) * (1 - u) ** 2 + slopes[i - 1] * h * u * (1 - u) ** 2 + y1 * u * u * (3 - 2 * u) + slopes[i] * h * u * u * (u - 1)
 }
 
-export const LEVELS = ['foot', 'skin', 'cell', 'molecule', 'atom', 'nucleus', 'proton'] as const
+export const LEVELS = ['foot', 'skin', 'cell', 'protein', 'molecule', 'atom', 'nucleus', 'proton'] as const
 export type Level = typeof LEVELS[number]
 /** Each level begins where the picture is this wide. */
-const BEGINS: Record<Level, number> = { foot: 9, skin: -1.05, cell: -3.45, molecule: -6.6, atom: -9.35, nucleus: -13.75, proton: -14.42 }
+const BEGINS: Record<Level, number> = { foot: 9, skin: -1.05, cell: -3.45, protein: -6.2, molecule: -8.0, atom: -9.35, nucleus: -13.75, proton: -14.3 }
 export function levelAt(log: number): Level {
   let at: Level = 'foot'
   for (const level of LEVELS) if (log <= BEGINS[level]) at = level

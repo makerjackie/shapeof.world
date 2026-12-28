@@ -11,12 +11,12 @@ export const PROTON = `#version 300 es
 precision highp float; precision highp sampler3D;
 in vec2 v; out vec4 o;
 uniform sampler3D uNoise; uniform float uT, uE; uniform vec3 uQ[3]; uniform int uSteps;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 float seg(vec3 p, vec3 a, vec3 b) { vec3 d = b - a; float h = clamp(dot(p - a, d) / dot(d, d), 0., 1.); return length(p - a - d * h); }
 vec3 heat(float x) {
-  vec3 c = mix(vec3(.16, .018, .012), vec3(.86, .16, .035), smoothstep(.0, .36, x));
-  c = mix(c, vec3(1.35, .56, .12), smoothstep(.28, .62, x));
-  return mix(c, vec3(1.7, 1.28, .72), smoothstep(.60, 1., x));
+  vec3 c = mix(vec3(.20, .026, .022), vec3(.80, .15, .060), smoothstep(.0, .36, x));
+  c = mix(c, vec3(1.15, .47, .15), smoothstep(.30, .68, x));
+  return mix(c, vec3(1.42, 1.06, .66), smoothstep(.68, 1.05, x));
 }
 void main() {
   vec2 q = (v - .5) * 2.4; float r2 = dot(q, q);
@@ -27,17 +27,18 @@ void main() {
     vec3 p = vec3(q, z); z -= dz;
     float r = length(p);
     vec3 w = texture(uNoise, p * .23 + vec3(.0, uT * .017, uT * .021)).rgb - .5;
-    vec3 s = p * .40 + w * .62;
+    vec3 s = p * .44 + w * .24;
     float a = texture(uNoise, s + vec3(uT * .011, -uT * .015, uT * .009)).r, b = texture(uNoise, s * 2.1 - vec3(0., uT * .031, uT * .02) + w * .4).g;
     float f = a * .62 + b * .38, edge = 1. - smoothstep(.60 + .3 * a, 1.06, r);
-    float lump = smoothstep(mix(.80, .47, uE), mix(.98, .74, uE), f) * edge;
+    float lump = smoothstep(mix(.80, .45, uE), mix(.98, .76, uE), f) * edge;
+    float skin = exp(-pow((r - .985) / .055, 2.));
     vec3 pw = p + w * .34;
     float tube = min(seg(pw, mid, uQ[0]), min(seg(pw, mid, uQ[1]), seg(pw, mid, uQ[2])));
     float cord = exp(-tube * tube * 46.) * (.35 + b) * edge;
-    float haze = .10 * edge;
+    float haze = .12 * edge + .34 * skin;
     float dense = (lump * 2.3 + cord * 2.6 + haze) * uE;
     float take = 1. - exp(-dense * dz * 3.1);
-    sum += through * take * heat(clamp(lump * .58 + cord * .62 + (b - .42) * .55 + (1. - r) * .10, 0., 1.)) * (.6 + 1.05 * lump + 1.5 * cord);
+    sum += through * take * heat(clamp(lump * .58 + cord * .62 + (b - .42) * .42 + (1. - r) * .06 + skin * .20, 0., 1.)) * (.55 + .72 * lump + 1.0 * cord);
     through *= 1. - take * .72;
   }
   sum *= .18 + 1.02 * uE;
@@ -45,9 +46,9 @@ void main() {
 }`
 
 export const PICTURE = `#version 300 es
-precision highp float;
+precision highp float; precision highp sampler3D;
 in vec2 v; out vec4 o;
-uniform vec2 uRes; uniform float uT;
+uniform vec2 uRes; uniform float uT; uniform sampler3D uNoise; uniform float uGlow;
 uniform sampler2D uDay, uBare, uLit, uBall, uP0, uP1;
 uniform vec3 uBox;      // the bathroom picture: left, top, width in pixels
 uniform float uAspect;
@@ -77,6 +78,11 @@ vec3 room(vec2 px, float day, float feet, float lit) {
     c *= day * uDawn;
   }
   if (lit > .001) c += lin(texture(uLit, uv).rgb) * lit;
+  if (uGlow > .001) {
+    float skin = smoothstep(.02, .14, lin(texture(uDay, uv).rgb).r - lin(texture(uBare, uv).rgb).r) * (1. - smoothstep(.070, .080, abs(uv.x - .5)));
+    vec3 q = vec3(uv * vec2(11., 11. * uAspect), uT * .10); float churn = texture(uNoise, q).r * .6 + texture(uNoise, q * 2.3 + .3).g * .4;
+    c += vec3(1., .33, .075) * skin * uGlow * (.10 + 1.15 * smoothstep(.42, .78, churn));
+  }
   // the needle, laid on the dial of the picture
   vec2 d = uv - uDial; float det = uDialX.x * uDialY.y - uDialX.y * uDialY.x;
   vec2 p = vec2(d.x * uDialY.y - d.y * uDialY.x, uDialX.x * d.y - uDialX.y * d.x) / det;
@@ -111,7 +117,7 @@ float dust(vec2 px) {
   float sum = 0.;
   for (int k = 0; k < 4; k++) {
     float f = fract(uZoom * .8 + float(k) * .25), big = 46. * exp2(f * 5.2); vec2 g = (px - uC) / big + float(k) * 17.3, id = floor(g), at = hash2(id) * .8 + .1;
-    float d = length(g - id - at) * big, s = .8 + 1.5 * f; sum += sin(3.1416 * f) * (1. - smoothstep(s * .4, s * 1.5, d)) * step(.42, hash(id + 3.7));
+    float d = length(g - id - at) * big, s = (1.0 + 2.4 * f) * max(min(uRes.x, uRes.y) / 900., .8); sum += sin(3.1416 * f) * (1. - smoothstep(s * .3, s * 1.6, d)) * step(.22, hash(id + 3.7));
   }
   return sum;
 }
@@ -129,9 +135,9 @@ void main() {
     if (uAir.x > .001) {
       float r = length(px - uC) / span;
       vec3 coral = mix(vec3(.86, .20, .10), vec3(.93, .36, .20), smoothstep(.9, .1, r)), night = mix(vec3(.030, .012, .016), vec3(.012, .005, .008), smoothstep(.0, .9, r));
-      vec3 wine = mix(vec3(.30, .05, .045), vec3(.16, .022, .028), smoothstep(.0, .8, r));
+      vec3 wine = mix(vec3(.40, .070, .050), vec3(.15, .020, .026), smoothstep(.0, .85, r));
       vec3 air = mix(mix(coral, wine, smoothstep(.0, .55, uAir.y)), night, smoothstep(.35, 1., uAir.y));
-      air += dust(px) * uAir.z * mix(vec3(.55, .16, .09), vec3(.50, .24, .13), uAir.y);
+      air += dust(px) * uAir.z * mix(vec3(1.0, .42, .24), vec3(.62, .31, .17), uAir.y);
       inside = mix(inside, air, uAir.x);
     }
     if (uAir.w > 0.) {
@@ -156,10 +162,11 @@ void main() {
     if (r < 1.2) { vec4 t = texture(uBall, vec2(q.x, -q.y) / 2.4 + .5); c = c * (1. - t.a * .86 * uOrb.w) + t.rgb * t.rgb * 4. * uOrb.w; }
   }
   if (uBeads > .001) for (int i = 0; i < 3; i++) {
-    vec4 b = uQuark[i]; float d = length(px - b.xy), r = b.z; vec3 hue = i == 2 ? vec3(1., .40, .22) : vec3(1., .74, .36);
+    vec4 b = uQuark[i]; float d = length(px - b.xy), r = b.z; vec3 hue = i == 2 ? vec3(1., .34, .20) : vec3(1., .86, .62);
     float core = 1. - smoothstep(r - 1.2, r + .6, d); vec2 q = (px - b.xy) / r; float z = sqrt(max(1. - dot(q, q), 0.)), shade = .42 + .58 * max(dot(vec3(q.x, -q.y, z), normalize(vec3(-.45, .6, .7))), 0.);
-    c += hue * uBeads * (.18 + 1.1 * uEnergy) * exp(-d * d / (r * r * 7.)) * .55;
-    c = mix(c, hue * (.34 * shade + mix(.10, 1.5, uEnergy) * (.45 + .55 * z)) + .30 * pow(z, 12.) * vec3(1., .9, .7), core * uBeads);
+    c *= 1. - uBeads * uEnergy * .80 * exp(-pow(d / (r * 1.9), 4.));
+    c += hue * uBeads * (1. - uEnergy) * .16 * exp(-d * d / (r * r * 9.));
+    c = mix(c, hue * (.16 + .72 * shade) + .30 * pow(max(dot(vec3(q.x, -q.y, z), normalize(vec3(-.40, .55, .75))), 0.), 24.), core * uBeads);
   }
   c += vec3(1.0, .66, .34) * uFlash;
   c = mix(c, .82 + .18 * tanh((c - .82) / .18), step(.82, c));

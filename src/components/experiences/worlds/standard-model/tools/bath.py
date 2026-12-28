@@ -1,6 +1,6 @@
 """The bathroom floor of the opening: hexagon tiles, a mechanical scale, two feet, a bottle of water.
 
-  Blender -b -P bath.py -- OUT_DIR MESH_DIR [--w 3000] [--samples 192] [--only day,bare,orb] [--close x0,x1,y0,y1]
+  Blender -b -P bath.py -- OUT_DIR MESH_DIR [--w 3000] [--samples 192] [--only day,bare,orb] [--close x0,x1,y0,y1] [--foot]
 
 Three pictures from one camera, so the page can cross from one to the other:
   day   morning light, somebody standing on the scale
@@ -191,6 +191,26 @@ bm2 = nt.nodes.new('ShaderNodeBump'); bm2.inputs['Strength'].default_value = .30
 nt.links.new(geo.outputs['Position'], fine.inputs['Vector']); nt.links.new(geo.outputs['Position'], fine2.inputs['Vector']); nt.links.new(fine.outputs['Distance'], bm.inputs['Height']); nt.links.new(fine2.outputs['Fac'], bm2.inputs['Height']); nt.links.new(bm2.outputs['Normal'], bm.inputs['Normal']); nt.links.new(bm.outputs['Normal'], b.inputs['Normal'])
 STAND = 0.0497
 info = {}
+nail, *_ = principled('nail', srgb('#f3cdba'), 0.22, Subsurface_Weight=0.35, Subsurface_Scale=0.002, Coat_Weight=0.4, Coat_Roughness=0.10)
+TOES = ((.0498, .0074, .0082), (.0742, .0046, .0046), (.0893, .0040, .0040), (.1040, .0037, .0036), (.1131, .0030, .0029))   # middle, half width, half length
+def toenails(ob, side, front):
+    """The mesh has no nails. Each one here is a thin patch that follows the top of its toe."""
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update(); tree = BVHTree.FromObject(ob, bpy.context.evaluated_depsgraph_get())
+    def top(x, y): return tree.ray_cast(Vector((x, y, 1)), Vector((0, 0, -1)))[:2]
+    for x_, w2, l2 in TOES:
+        mid = side * x_; tip = front + .002
+        while tip > front - .08 and (top(mid, tip)[0] is None or top(mid, tip)[0].z < STAND + .0045): tip -= .0004
+        back = tip - .0028 - l2; vs, fs, n = [], [], 18
+        for j in range(n + 1):
+            for i in range(n + 1):
+                u, v = i / n * 2 - 1, j / n * 2 - 1; q = (abs(u) ** 3.4 + abs(v) ** 3.4) ** (1 / 3.4); m_ = max(abs(u), abs(v)); s = m_ / q if q > 0 else 0
+                x, y = mid + u * s * w2 * (1 - .10 * (1 - v) / 2), back + v * s * l2; co, no = top(x, y)
+                if co is None: co, no = Vector((x, y, STAND + .008)), Vector((0, 0, 1))
+                vs.append(co + no * (.00042 - .00062 * m_ ** 5))
+        for j in range(n):
+            for i in range(n): o = j * (n + 1) + i; fs.append((o, o + 1, o + n + 2, o + n + 1))
+        into(mesh('nail', vs, fs, nail, True), people)
 for side in (-1, 1):
     fs = [f for f in BF if all(P[i][0] * side > 0 and P[i][2] < .16 for i in f)]
     ids = sorted({i for f in fs for i in f}); at_ = {i: k for k, i in enumerate(ids)}
@@ -207,6 +227,7 @@ for side in (-1, 1):
     q = [m @ p for p in pts]; front = max(v.y for v in q)
     col.data.foreach_set('value', [max(0, min(.55, (v.y - front + .055) / .055 * .5)) + max(0, .3 * (1 - (v.z - STAND) / .012)) for v in q])
     sub = ob.modifiers.new('s', 'SUBSURF'); sub.levels = 2; sub.render_levels = 3
+    toenails(ob, side, front)
 print('FEET', info)
 
 # pyjama legs: loose cloth tubes with folds, from the ankle up and out of the picture
@@ -303,10 +324,12 @@ NZ = TOP - .004
 json.dump({
     'aspect': ASPECT, 'centre': px((DIAL.x, DIAL.y, NZ)), 'right': px((DIAL.x + .05, DIAL.y, NZ)), 'up': px((DIAL.x, DIAL.y + .05, NZ)), 'unit': .05, 'marks': FR, 'rim': RIM,
     'zero': 270 - (360 - SWEEP) / 2, 'perKg': SWEEP / MAXKG, 'orb': px(ORB), 'orbEdge': px(ORB + Vector((ORB_R, 0, 0))), 'platform': px((0, -.008, .05)), 'left': px((-.1525, 0, .046)), 'rightEdge': px((.1525, 0, .046)),
-    'bottle': px((.232, -.01, .03)), 'instep': px((.062, -.085, STAND + .045)), 'metre': [px((0, 0, 0)), px((1, 0, 0))],
+    'bottle': px((.232, -.01, .03)), 'instep': px((.066, -.052, STAND + .034)), 'metre': [px((0, 0, 0)), px((1, 0, 0))],
 }, open(os.path.join(OUT, 'frame.json'), 'w'), indent=1)
 
 scene.render.image_settings.file_format = 'PNG'; scene.render.image_settings.color_mode = 'RGB'; scene.render.image_settings.color_depth = '16' if W > 1500 else '8'
+if '--foot' in argv:               # a square of 0.24 m round the place where the dive goes in, four times as fine
+    u_, v_ = px((.066, -.052, STAND + .034)); h_ = .0625; r_ = scene.render; r_.use_border = r_.use_crop_to_border = True; r_.border_min_x, r_.border_max_x, r_.border_min_y, r_.border_max_y = u_ - h_, u_ + h_, 1 - v_ - h_ / ASPECT, 1 - v_ + h_ / ASPECT
 if '--close' in argv:              # only a window of the picture, to look at details: x0,x1,y0,y1 from the bottom left
     x0, x1, y0, y1 = map(float, opt('--close', '').split(',')); r_ = scene.render; r_.use_border = r_.use_crop_to_border = True; r_.border_min_x, r_.border_max_x, r_.border_min_y, r_.border_max_y = x0, x1, y0, y1
 def shoot(name, day, feet, bottle, ball):

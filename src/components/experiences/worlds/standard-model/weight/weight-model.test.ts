@@ -20,7 +20,7 @@ describe('weight model', () => {
 	})
 
 	it('shares out the whole proton', () => {
-		expect(Object.values(protonMassParts).reduce((a, b) => a + b)).toBe(100)
+		expect(Object.values<number>(protonMassParts).reduce((a, b) => a + b, 0)).toBe(100)
 	})
 
 	it('names every u/d triple', () => {

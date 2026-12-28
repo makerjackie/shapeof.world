@@ -10,11 +10,11 @@ import { bodyKg } from './weight-model'
 export type Scene = 'scale' | 'dive' | 'take' | 'full'
 export type Room = { left: number; top: number; right: number; bottom: number }
 export type Places = { dial: [number, number, number]; bottle: [number, number]; ball: [number, number, number] }
-export type Art = Record<'day' | 'bare' | 'lit' | 'skin1' | 'skin2' | 'cell1' | 'cell2' | 'crowd' | 'water1' | 'water2', string>
+export type Art = Record<'day' | 'bare' | 'lit' | 'near' | 'skin1' | 'skin2' | 'cell1' | 'cell2' | 'crowd' | 'water1' | 'water2', string>
 
 /** Metres across the bathroom picture at the floor; the same number as in tools/bath.py. */
 const REGION = 1.92, PROTON_RADIUS = 0.84e-15
-const PLATES = [['skin1', 3.4e-2], ['skin2', 2.4e-3], ['cell1', 1.5e-4], ['cell2', 1.4e-5], ['crowd', 1e-7], ['water1', 5e-9], ['water2', 8e-10]] as const
+const PLATES = [['near', 0.125 * REGION], ['skin1', 3.4e-2], ['skin2', 2.4e-3], ['cell1', 1.5e-4], ['cell2', 1.4e-5], ['crowd', 1e-7], ['water1', 5e-9], ['water2', 8e-10]] as const
 /** What has to be in view: left, bottom, right, top in metres round the middle of the platform. */
 const ALONE = [-0.172, -0.170, 0.172, 0.318], WITH_BOTTLE = [-0.172, -0.170, 0.285, 0.318]
 
@@ -77,14 +77,14 @@ export class Stage {
   private seconds = 0; private auto = false; private pace = 1; private level: Level = 'foot'; private speed = 0
   private energy = 1; private holding = false; private drain = 0; private emptied = false
   private daylight = 1; private feet = 1; private inside = 0; private pose = 0; private flash = 0; private burst = 0
-  private kg = 0; private swing = 0; private nucleus = oxygenNucleus(); private lost = false
+  private kg = 0; private swing = 0; private glow = 0; private nucleus = oxygenNucleus(); private lost = false
 
   private canvas = document.createElement('canvas')
 
   constructor(host: HTMLElement, private art: Art) {
     const canvas = this.canvas, gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' })
     if (!gl) throw new Error('No WebGL 2')
-    this.gl = gl; host.append(canvas)
+    this.gl = gl; host.appendChild(canvas)
     const made = this.build(); this.picture = made.picture; this.proton = made.proton; this.ball = made.ball
     canvas.addEventListener('webglcontextlost', this.onLost); canvas.addEventListener('webglcontextrestored', this.onBack)
     document.addEventListener('visibilitychange', this.wake)
@@ -117,7 +117,7 @@ export class Stage {
 
   /** The opening picture first; the others in the order in which they are needed. */
   private async fetchArt() {
-    for (const names of [['day'], ['skin1', 'skin2', 'cell1'], ['cell2', 'crowd', 'water1', 'water2'], ['bare', 'lit']] as (keyof Art)[][]) await Promise.all(names.map(name => this.fetchOne(name).catch(() => {})))
+    for (const names of [['day'], ['near', 'skin1', 'skin2', 'cell1'], ['cell2', 'crowd', 'water1', 'water2'], ['bare', 'lit']] as (keyof Art)[][]) await Promise.all(names.map(name => this.fetchOne(name).catch(() => {})))
   }
   private async fetchOne(name: keyof Art) {
     const image = new Image(); image.crossOrigin = 'anonymous'; image.src = this.art[name]; await image.decode()
@@ -158,7 +158,7 @@ export class Stage {
   private settle() { const t = this.goal(); this.daylight = t.daylight; this.feet = t.feet; this.inside = t.inside; this.pose = t.pose }
   private goal() {
     const { scene } = this, low = this.scene === 'take'
-    return { daylight: low ? mix(0.052, 0.034, this.energy) : 1, feet: low ? 0 : 1, inside: scene === 'scale' || scene === 'dive' ? 0 : 1, pose: low ? 1 : 0 }
+    return { daylight: low ? mix(0.12, 0.034, this.energy) : 1, feet: low ? 0 : 1, inside: scene === 'scale' || scene === 'dive' ? 0 : 1, pose: low ? 1 : 0 }
   }
 
   wake = () => { if (!this.pending && !this.gone && !this.lost && !document.hidden) { this.last = 0; this.pending = requestAnimationFrame(this.tick) } }
@@ -181,7 +181,7 @@ export class Stage {
     const drift = 1 - Math.exp(-dt * 3.2); for (const side of ['left', 'top', 'right', 'bottom'] as const) this.room[side] = mix(this.room[side], this.goalRoom[side], drift)
     const before = widthAt(this.seconds)
     if (this.auto) {
-      if (this.calm && this.pace === 1) { const stops = [0, 3, 5.6, 10.1, 12.4, 15.6, SECONDS]; this.still += dt; if (this.still > 2.6) { this.still = 0; this.seconds = stops.find(s => s > this.seconds + 0.05) ?? SECONDS } }
+      if (this.calm && this.pace === 1) { const stops = [0, 3, 5.6, 7.3, 9.6, 12.4, 15, 17.6, SECONDS]; this.still += dt; if (this.still > 2.6) { this.still = 0; this.seconds = stops.find(s => s > this.seconds + 0.05) ?? SECONDS } }
       else this.seconds = clamp(this.seconds + dt * this.pace, 0, SECONDS)
       if (this.pace > 0 && this.seconds >= SECONDS) { this.auto = false; this.onArrive() }
       if (this.pace < 0 && this.seconds <= 0) this.auto = false
@@ -196,6 +196,7 @@ export class Stage {
     const goal = this.goal(), later = this.burst > 0 && this.burst < 1.25, ease = (rate: number) => this.calm ? 1 : 1 - Math.exp(-dt * rate)
     if (!later) { this.daylight = mix(this.daylight, goal.daylight, ease(this.scene === 'take' ? 3 : 1.9)); this.feet = mix(this.feet, goal.feet, ease(this.scene === 'take' ? 6 : 2.6)); this.pose = mix(this.pose, goal.pose, ease(3)) }
     this.inside = mix(this.inside, goal.inside, ease(goal.inside ? 2.6 : 5)); if (Math.abs(this.inside - goal.inside) < 0.002) this.inside = goal.inside
+    this.glow = mix(this.glow, this.scene === 'full' && !later ? 1 : 0, ease(this.scene === 'full' ? 1.1 : 6))
     this.flash = this.burst > 0 ? 0.30 * Math.exp(-(((this.burst - 1.35) / 0.42) ** 2)) : 0
     // The pointer is a weight on a spring; somebody alive is never quite still on it.
     const on = this.scene === 'take' || this.burst > 0 ? kgAt(this.energy) : bodyKg, alive = this.scene === 'take' ? 0 : 0.13 * Math.sin(this.clock * 1.7) + 0.09 * Math.sin(this.clock * 3.9)
@@ -233,13 +234,14 @@ export class Stage {
 
     if ((orb.on > 0.002 || (this.inside < 1 && log < -13)) && this.textures.size) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.ball.frame); gl.viewport(0, 0, this.ball.size, this.ball.size); gl.useProgram(this.proton)
-      gl.uniform1i(this.at(this.proton, 'uNoise'), 7); gl.uniform1f(this.at(this.proton, 'uT'), this.inner); gl.uniform1f(this.at(this.proton, 'uE'), this.energy); gl.uniform1i(this.at(this.proton, 'uSteps'), this.ball.size > 400 ? 22 : 16)
+      gl.uniform1i(this.at(this.proton, 'uNoise'), 7); gl.uniform1f(this.at(this.proton, 'uT'), this.inner); gl.uniform1f(this.at(this.proton, 'uE'), this.energy); gl.uniform1i(this.at(this.proton, 'uSteps'), this.ball.size > 400 ? 28 : 18)
       gl.uniform3fv(this.at(this.proton, 'uQ[0]'), new Float32Array(q.flat())); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     }
 
     const p = this.picture, u = (name: string) => this.at(p, name), set = (name: string, ...v: number[]) => { const at = u(name); if (v.length === 1) gl.uniform1f(at, v[0]); else if (v.length === 2) gl.uniform2f(at, v[0], v[1]); else if (v.length === 3) gl.uniform3f(at, v[0], v[1], v[2]); else gl.uniform4f(at, v[0], v[1], v[2], v[3]) }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.useProgram(p)
     const bind = (unit: number, name: string, t: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u(name), unit) }
+    gl.uniform1i(u('uNoise'), 7); set('uGlow', this.textures.has('bare') ? this.glow * inside * (0.62 + 0.10 * Math.sin(this.clock * 1.9)) : 0)
     bind(0, 'uDay', day); bind(1, 'uBare', this.textures.get('bare') ?? day); bind(2, 'uLit', this.textures.get('lit') ?? day); bind(3, 'uBall', this.ball.texture)
     set('uRes', this.canvas.width, this.canvas.height); set('uT', this.clock % 100); set('uBox', box.left * k, box.top * k, box.wide * k); set('uAspect', frame.aspect)
     const flicker = 1 + 0.05 * Math.sin(this.inner * 2.3) + 0.03 * Math.sin(this.inner * 5.1)
@@ -258,7 +260,7 @@ export class Stage {
     if (over < 0 || under < 0) { bind(4, 'uP0', day); bind(5, 'uP1', day) }
     plate('uA', 4, 'uP0', under); plate('uB', 5, 'uP1', over)
     set('uBath', under >= 1 || (over >= 0 && here[over] >= 1 && sizes[over] >= full) ? 0 : 1)
-    set('uAir', smooth(-9.42, -9.80, log), smooth(-9.75, -11.7, log), smooth(-9.6, -10.3, log) * (1 - smooth(-13.6, -14.1, log)), smooth(-10.4, -11.6, log) * (1 - smooth(-13.15, -13.55, log)))
+    set('uAir', smooth(-9.42, -9.75, log), smooth(-9.55, -10.9, log), smooth(-9.45, -9.9, log) * (1 - smooth(-13.6, -14.1, log)), smooth(-10.4, -11.6, log) * (1 - smooth(-13.15, -13.55, log)))
     const nuc = smooth(-13.1, -13.5, log) * (1 - smooth(-14.42, -14.60, log)); set('uNucleus', nuc)
     if (nuc > 0) {
       const fm = per * 1e-15, order = this.nucleus.map((b, i) => ({ b, i })).sort((a, c) => a.b.z - c.b.z), data = new Float32Array(64)
@@ -267,11 +269,11 @@ export class Stage {
     }
     gl.uniform1i(u('uNucleons'), 16)
     set('uOrb', orb.x * k, orb.y * k, orb.r * k, orb.on); set('uEnergy', this.energy); set('uFlash', this.flash); set('uBeads', orb.on)
-    const beads = new Float32Array(12); q.forEach((b, i) => { const x = orb.x + b[0] * orb.r, y = orb.y - b[1] * orb.r, fx = floor[0] + bed[i][0] * s.each, fy = floor[1] - bed[i][1] * s.each; beads.set([mix(x, fx, lying) * k, mix(y, fy, lying) * k, Math.max(orb.r * mix(0.046, 0.040, lying) * (1 + 0.16 * b[2] * (1 - lying)), 3) * k, 0], i * 4) })
+    const beads = new Float32Array(12); q.forEach((b, i) => { const x = orb.x + b[0] * orb.r, y = orb.y - b[1] * orb.r, fx = floor[0] + bed[i][0] * s.each, fy = floor[1] - bed[i][1] * s.each; beads.set([mix(x, fx, lying) * k, mix(y, fy, lying) * k, Math.max(orb.r * mix(0.056, 0.050, lying) * (1 + 0.16 * b[2] * (1 - lying)), 3) * k, 0], i * 4) })
     gl.uniform4fv(u('uQuark[0]'), beads); gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     const dial = point(frame.centre, box), bottle = point(frame.bottle, box)
-    this.onFrame({ kg: this.kg, log, speed: this.speed, energy: this.energy, places: { dial: [dial[0], dial[1], frame.rim / frame.unit * Math.abs(frame.right[0] - frame.centre[0]) * box.wide], bottle: [bottle[0], bottle[1]], ball: [orb.x, orb.y, orb.r] } })
+    this.onFrame({ kg: this.kg, log, speed: this.speed, energy: this.energy, places: { dial: [dial[0], dial[1], frame.rim / frame.unit * Math.abs(frame.right[0] - frame.centre[0]) * box.wide], bottle: [bottle[0], bottle[1] - 0.125 * s.each], ball: [orb.x, orb.y, orb.r] } })
   }
   snapshot(): string | null { try { this.draw(); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
   dispose() {

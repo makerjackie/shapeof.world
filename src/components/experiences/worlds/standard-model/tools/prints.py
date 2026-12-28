@@ -1,5 +1,5 @@
-"""Three prints for which no free photograph exists, drawn from what the detectors really record, and one real curve.
-Run: <Blender>/python/bin/python3 prints.py OUT charm-counts.json   (needs numpy only; writes .ppm and .svg)"""
+"""Four prints for which no free photograph exists, drawn from what the detectors really record, and one real curve.
+Run: <Blender>/python/bin/python3 prints.py OUT charm-counts.json [vtau,ve,tau,c,t]   (needs numpy only; writes .ppm and .svg)"""
 import json, sys
 import numpy as np
 OUT, COUNTS = sys.argv[1], sys.argv[2]
@@ -89,4 +89,28 @@ def curve():
     lines = ''.join(f'<path d="M{x0} {y0-j*h/5:.1f}h{w}" stroke="#40362d" stroke-width="1" opacity=".16"/>' for j in range(1, 6))
     open(f'{OUT}/c.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><rect width="{W}" height="{H}" fill="#efe8da"/>{lines}<g font-family="Helvetica" font-size="38" fill="#40362d">{ticks}<text x="{x0+w}" y="{y0+66}" text-anchor="end">GeV</text></g><path d="M{x0-8} {y0+5}h{w+16}" stroke="#40362d" stroke-width="4"/>{"".join(s)}</svg>')
 
-emulsion(); ring(); pair(); curve()
+def shower():
+    "Top: a pair of them, seen along the beam. Each falls apart at once; what is left is four sprays of tracks and one lone muon."
+    rng2 = np.random.default_rng(11); img = np.zeros((H, W, 3), np.float32); cx, cy = 600, 480
+    d = np.hypot(xx-cx, yy-cy); ang = np.arctan2(yy-cy, xx-cx)
+    for r, v in ((30, .30), (58, .20), (92, .16), (150, .11), (210, .11), (270, .11), (330, .16)): img += (v*np.exp(-((d-r)/.9)**2))[..., None]*np.array([.75, .62, .50])
+    def line(a, bend, length, col, r=1.15, v=.75):
+        layer = np.zeros((H, W), np.float32)
+        for x, y in arc(cx, cy, a, length, bend, .7): dot(layer, x, y, r, v)
+        return np.minimum(layer, 1.6)[..., None]*np.array(col)
+    amber, cream, coral = (1.0, .60, .20), (1.0, .88, .66), (1.0, .40, .24)
+    jets = ((-.50, .10, 15, amber), (1.02, .12, 13, coral), (2.36, .09, 12, amber), (-2.28, .13, 14, coral)); towers = np.zeros(72)
+    for a, spread, n, col in jets:
+        for k in range(n):
+            q = a+rng2.normal()*spread; img += line(q, rng2.normal()*.0011, 330, col if k % 3 else cream, 1.0+.5*rng2.random(), .30+.4*rng2.random()); towers[int((q % 6.2832)/6.2832*72)] += .4+rng2.random()
+    for _ in range(26): img += line(rng2.random()*6.283, rng2.normal()*.010, 60+rng2.random()*230, (.62, .55, .52), .8, .22)
+    img += line(3.02, .00012, 640, (1.0, .95, .84), 2.0, .85)
+    for k in range(72):
+        if towers[k] < .5: continue
+        m = (d > 342)*(d < 342+min(towers[k], 4.2)*27)*(np.abs(((ang-(k+.5)*6.2832/72+3.1416) % 6.2832)-3.1416) < .036); img += (m*.80)[..., None]*np.array([1.0, .48, .16])
+    img += (.9*np.exp(-(d/7)**2))[..., None]*np.array([1.0, .9, .7])
+    img += np.array([.020, .015, .016])*(1.2-d/900)[..., None]; img += rng2.standard_normal((H, W, 1))*.006; save('t', 1-np.exp(-1.5*np.clip(img, 0, None)))
+
+pick = sys.argv[3].split(',') if len(sys.argv) > 3 else ['vtau', 've', 'tau', 'c', 't']
+for name, draw in (('vtau', emulsion), ('ve', ring), ('tau', pair), ('c', curve), ('t', shower)):
+    if name in pick: draw()

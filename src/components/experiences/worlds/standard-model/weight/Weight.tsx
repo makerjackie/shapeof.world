@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Key, type PointerEvent as Touch } from 'react'
-import { ArrowCounterClockwise, ArrowDown, Footprints, FrameCorners, Info, Lightning, Scales } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowDown, ArrowsHorizontal, FrameCorners, Info, Lightning, Scales } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
@@ -15,6 +15,7 @@ import { drawn, full, levels, opening, take, wall, type Words } from './words'
 import day from './art/day.webp'
 import bare from './art/bare.webp'
 import lit from './art/lit.webp'
+import near from './art/near.webp'
 import skin1 from './art/skin1.webp'
 import skin2 from './art/skin2.webp'
 import cell1 from './art/cell1.webp'
@@ -24,13 +25,13 @@ import water1 from './art/water1.webp'
 import water2 from './art/water2.webp'
 import './weight.css'
 
-const ART = { day, bare, lit, skin1, skin2, cell1, cell2, crowd, water1, water2 }
+const ART = { day, bare, lit, near, skin1, skin2, cell1, cell2, crowd, water1, water2 }
 export const STEPS = ['scale', 'dive', 'take', 'full', 'wall'] as const
 export type StepId = typeof STEPS[number]
 type Chapter = 'weight' | 'energy' | 'wall'
 
 /** Which ink the words need on the picture behind them. */
-const night = (step: StepId, level: Level) => step === 'take' || (step === 'dive' && LEVELS.indexOf(level) >= LEVELS.indexOf('atom'))
+const night = (step: StepId, level: Level) => step === 'take' || (step === 'dive' && level !== 'foot')
 
 export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   controls: ExperienceControls; en: boolean; step: StepId; particle: ParticleId | null
@@ -40,7 +41,7 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   const [level, setLevel] = useState<Level>('foot'), [arrived, setArrived] = useState(false), [empty, setEmpty] = useState(false)
   const [facts, setFacts] = useState(false), [broken, setBroken] = useState(false), [ready, setReady] = useState(false), [pressed, setPressed] = useState(false)
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), hum = useRef<Hum | null>(null)
-  const kg = useRef<HTMLParagraphElement>(null), bottle = useRef<HTMLSpanElement>(null), width = useRef<HTMLSpanElement>(null), number = useRef<HTMLElement>(null)
+  const kg = useRef<HTMLParagraphElement>(null), bottle = useRef<HTMLSpanElement>(null), width = useRef<HTMLElement>(null), number = useRef<HTMLElement>(null)
   const now = useRef(step), english = useRef(en); now.current = step; english.current = en
   useShareCapture(useCallback(() => stage.current?.snapshot() ?? null, []))
 
@@ -53,7 +54,8 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
     return () => { window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); player.dispose(); hum.current = null }
   }, [])
 
-  useEffect(() => {
+  // Made before anything else in the page asks for it, so that a link to a later step opens on that step.
+  useLayoutEffect(() => {
     let s: Stage
     try { s = stage.current = new Stage(host.current!, ART) } catch (error) { console.error(error); setBroken(true); return }
     s.calm = worldPrefersReducedMotion(); if (import.meta.env.DEV) (window as unknown as { __weight?: Stage }).__weight = s
@@ -66,6 +68,7 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
       if (width.current) { const text = sayWidth(log, english.current); if (width.current.textContent !== text) width.current.textContent = text }
       hum.current?.update(at === 'wall' ? 0 : energy, at === 'take' ? 1 : at === 'full' ? 0.35 : at === 'dive' ? Math.min(Math.max((-13.6 - log) / 1, 0), 1) : 0, at === 'dive' ? speed : 0)
     }
+    if (now.current !== 'wall') s.go(now.current as Scene, { fresh: true })
     return () => { s.dispose(); stage.current = null }
   }, [])
   useEffect(() => { if (stage.current) stage.current.calm = calm }, [calm])
@@ -89,8 +92,8 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
       const upright = w <= 720 || w / h < 0.9, low = h <= 510, floor = (hold && upright ? hold.top : bar?.top ?? frame.bottom) - frame.top - (low ? 8 : 18), top = low ? 44 : 76
       const words = title ? title.right - frame.left : 0
       if (step === 'dive') return stage.current?.resize(w, h, upright ? { left: 0, right: w, top: h * 0.32, bottom: floor } : { left: w * 0.3, right: w, top: top * 0.6, bottom: floor })
-      stage.current?.resize(w, h, upright ? { left: w * 0.05, right: w * 0.95, top: (title ? title.bottom - frame.top : 120) + 34, bottom: floor }
-        : { left: Math.max(step === 'scale' ? w * 0.46 : w * 0.34, low ? words + 14 : 0), right: w * 0.97, top: step === 'take' ? top + (low ? 12 : 34) : top, bottom: floor })
+      stage.current?.resize(w, h, upright ? { left: w * 0.05, right: w * 0.95, top: (title ? title.bottom - frame.top : 120) + (step === 'take' ? 74 : 34), bottom: floor }
+        : { left: Math.max(step === 'scale' ? w * 0.46 : w * 0.34, low ? words + 14 : 0), right: w * 0.97, top: step === 'take' ? top + (low ? 40 : 70) : top, bottom: floor })
     }
     fit(); const watch = new ResizeObserver(fit); watch.observe(box); const title = box.parentElement!.querySelector('.wk-title'); if (title) watch.observe(title)
     return () => watch.disconnect()
@@ -100,7 +103,13 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   useEffect(() => {
     const box = host.current; if (!box || step !== 'dive') return
     const wheel = (e: WheelEvent) => { e.preventDefault(); const lines = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1; stage.current?.nudge(Math.min(Math.max(e.deltaY * lines, -200), 200) * -0.006); controls.registerInteraction() }
-    box.addEventListener('wheel', wheel, { passive: false }); return () => box.removeEventListener('wheel', wheel)
+    let y: number | null = null
+    const down = (e: PointerEvent) => { if (e.button) return; y = e.clientY; box.setPointerCapture(e.pointerId) }
+    const move = (e: PointerEvent) => { if (y === null || Math.abs(e.clientY - y) < 1) return; stage.current?.nudge((y - e.clientY) * 0.016); y = e.clientY }
+    const up = () => { y = null }
+    const key = (e: KeyboardEvent) => { if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.defaultPrevented || document.querySelector('dialog[open]')) return; e.preventDefault(); stage.current?.nudge(e.key === 'ArrowUp' ? 0.6 : -0.6) }
+    box.addEventListener('wheel', wheel, { passive: false }); box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); window.addEventListener('keydown', key)
+    return () => { box.removeEventListener('wheel', wheel); box.removeEventListener('pointerdown', down); box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up); window.removeEventListener('keydown', key) }
   }, [step])
 
   const hold = (on: boolean) => { setPressed(on); stage.current?.hold(on) }
@@ -120,7 +129,7 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   ]
   const steps: Step<Chapter>[] = [
     { id: 'scale', chapter: 'weight', title: say(opening.title), enter: () => onStep('scale') },
-    { id: 'dive', chapter: 'weight', title: en ? 'All the way into a proton' : '一路钻进质子', enter: () => onStep('dive'), show: () => stage.current?.rush(), seconds: 19 },
+    { id: 'dive', chapter: 'weight', title: en ? 'All the way into a proton' : '一路钻进质子', enter: () => onStep('dive'), show: () => stage.current?.rush(), seconds: 21 },
     { id: 'take', chapter: 'energy', title: say(take.title), enter: () => onStep('take'), show: () => stage.current?.empty(), seconds: 8 },
     { id: 'full', chapter: 'energy', title: say(full.title), enter: () => onStep('full') },
     { id: 'wall', chapter: 'wall', title: say(wall.title), enter: () => onStep('wall') },
@@ -130,7 +139,7 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
 
   return (
     <WorldStage id="standard-model" label={en ? 'What your weight is made of' : '你的体重从哪儿来'} controls={controls} shade="none">
-      <div ref={host} className="smw-stage" data-ready={ready || undefined} data-step={step} data-tone={night(step, level) ? 'night' : 'day'} data-pressed={pressed || undefined} hidden={step === 'wall'} {...holding} />
+      <div ref={host} className="smw-stage" data-ready={ready || undefined} data-step={step} data-inside={(step === 'dive' && level !== 'foot') || undefined} data-tone={night(step, level) ? 'night' : 'day'} data-pressed={pressed || undefined} hidden={step === 'wall'} {...holding} />
       {broken && step !== 'wall' && <p className="smw-broken" role="status">{en ? 'This device cannot draw the picture. The words and the wall still work.' : '这台设备画不出这个画面。文字和粒子墙还能看。'}</p>}
       {step === 'wall' && <Wall en={en} open={particle} onOpen={id => { controls.registerInteraction(); onParticle(id) }} title={say(wall.title)} text={say(wall.text)} />}
       {step !== 'wall' && (
@@ -138,14 +147,14 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
           more={note && <p className="smw-note">{say(note)}</p>} />
       )}
       {step === 'take' && <>
-        <p ref={kg} className="smw-kg" data-experience-overlay="true" aria-hidden="true"><strong ref={number}>60</strong><span>{en ? 'kg' : '公斤'}</span></p>
+        <p ref={kg} className="smw-kg" data-experience-overlay="true" aria-hidden="true"><span><strong ref={number}>60</strong>{en ? 'kg' : '公斤'}</span></p>
         <span ref={bottle} className="smw-bottle" data-on={empty || undefined} data-experience-overlay="true"><b>{say(take.bottle)}</b></span>
         <div className="smw-hold" data-experience-overlay="true" data-pressed={pressed || undefined} {...holding} {...keys}>
           {empty ? <Action outline icon={ArrowCounterClockwise} onClick={restart}>{say(take.again)}</Action> : <Action outline icon={ArrowDown} onClick={() => {}}>{say(take.button)}</Action>}
         </div>
         <span className="smw-heard" role="status">{empty ? (en ? '0.67 kilograms' : '0.67 公斤') : ''}</span>
       </>}
-      {step === 'dive' && <p className="smw-width" data-experience-overlay="true"><Footprints aria-hidden="true" />{en ? 'This picture is ' : '画面宽 '}<span ref={width} />{en ? ' wide' : ''}</p>}
+      {step === 'dive' && <p className="smw-width" data-experience-overlay="true"><ArrowsHorizontal aria-hidden="true" /><span>{en ? 'Picture width' : '画面宽'}</span><b ref={width} /></p>}
       <StepBar world="standard-model" label={en ? 'Steps' : '步骤'} chapters={chapters} steps={steps} now={step} shown={step === 'dive' ? arrived : step === 'take' ? empty : false} />
       <Tools>
         {step !== 'wall' && <Tool icon={Info} label={en ? 'How the numbers were worked out' : '这些数是怎么算的'} onClick={() => setFacts(true)} />}

@@ -35,7 +35,8 @@ Yang 等，2018，《物理评论快报》121，212001（<https://doi.org/10.110
 
 - 约三十万亿个人体细胞：Sender 等，2016，<https://doi.org/10.1371/journal.pbio.1002533>。
 - 表皮大约一个月换一遍：常见说法是 4 到 6 周，因人、因部位而不同。
-- 细胞里数量最多的分子是水。
+- 细胞里数量最多的分子是水；成年人身体约六成是水：USGS，<https://www.usgs.gov/water-science-school/science/water-you-water-and-human-body>。
+- 细胞里挤满蛋白质，每立方微米几百万个：Milo 与 Phillips，《Cell Biology by the Numbers》，<https://book.bionumbers.org/how-many-proteins-are-in-a-cell/>。
 - 氧原子的范德华直径约 0.304 纳米，氧-16 原子核带边约 7 飞米，相差约四万三千倍。105 米的球场对应约 2.4 毫米，一粒芝麻。
 - 氧-16 里八颗电子的质量占整个原子约 0.03%。
 - 质子的电荷半径 0.84 飞米。
@@ -64,7 +65,6 @@ Yang 等，2018，《物理评论快报》121，212001（<https://doi.org/10.110
 | 上夸克 | HD.6B.235 | U.S. Department of Energy | 公有领域 |
 | 下夸克 | Science 270 007 005 | U.S. Department of Energy | 公有领域 |
 | 奇夸克 | Bubble Chamber-172A，1959 | Lawrence Berkeley National Laboratory | 公有领域 |
-| 顶夸克 | CDF Top Event | Fermilab | 公有领域 |
 | 底夸克 | Science 270 010 005 | U.S. Department of Energy | 公有领域 |
 | 电子 | Bubble Chamber-315A，1957 | Lawrence Berkeley National Laboratory | 公有领域 |
 | μ 子 | HD.6D.638 | U.S. Department of Energy | 公有领域 |
@@ -78,7 +78,8 @@ Yang 等，2018，《物理评论快报》121，212001（<https://doi.org/10.110
 每张的原页面链接在 `wall/prints.ts`，页面上点开照片也能看到。
 
 - 粲夸克那张是真数据：CMS 2010 年公开的双 μ 子事例，CC0，<https://opendata.cern.ch/record/700>，由 `tools/prints.py` 画成。
-- τ 子、电子中微子、τ 中微子没找到许可清楚的照片，用 `tools/prints.py` 按探测器会记下的样子画，页面上写明是示意图。
+- 顶夸克、τ 子、电子中微子、τ 中微子没找到许可清楚的照片，用 `tools/prints.py` 按探测器会记下的样子画，页面上写明是示意图。维基共享上有一张 CDF 顶夸克事例，许可一栏只写“US gov”，而 Fermilab 由承包商运营，依据不牢，没有用。
+- Gargamelle 那张：CERN 文献服务器的原记录写明 CC-BY-4.0，<https://cds.cern.ch/record/39468>。1962 年火花室那张：同年公开的哥伦比亚大学报告，没有版权声明（PD-US-no notice）。
 
 墙上的说法：
 

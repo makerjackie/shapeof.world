@@ -40,7 +40,7 @@ def lamp(kind, loc, size, power, color=(1, 1, 1), at=(0, 0, 0)):
     o = link(bpy.data.objects.new('l', l)); o.location = loc; o.rotation_euler = (Vector(loc) - Vector(at)).to_track_quat('Z', 'Y').to_euler(); return o
 def camera(dist, field, fstop=None, focus=None, at=(0, 0, 0), tilt=0):
     c = bpy.data.cameras.new('c'); o = link(bpy.data.objects.new('c', c)); bpy.context.scene.camera = o
-    at = Vector(at); o.location = at + Vector((0, -math.sin(tilt) * dist, math.cos(tilt) * dist)); o.rotation_euler = (o.location - at).to_track_quat('Z', 'Y').to_euler()
+    at = Vector(at); o.location = at + Vector((0, -math.sin(tilt) * dist, math.cos(tilt) * dist)); o.rotation_euler = ((o.location - at).to_track_quat('Z', 'Y').to_matrix().to_4x4() @ Matrix.Rotation(math.pi, 4, 'Z')).to_euler()  # +y is up, so the light comes from the upper left
     c.sensor_width = 36; c.lens = 36 * dist / field; c.clip_start = dist * .001; c.clip_end = dist * 100
     if fstop: c.dof.use_dof = True; c.dof.focus_distance = focus or dist; c.dof.aperture_fstop = fstop
     return o
@@ -72,29 +72,40 @@ def from_bmesh(bm, name, mat, smooth=True):
 
 # ---- skin: one surface, seen twice. Millimetres. -----------------------------------------------------
 def skin():
-    s = fresh((.95, .90, .85), .55)
+    s = fresh((.95, .90, .85), .42); rnd = random.Random(4)
     m, n, b, out = material('skin')
     pos = n('ShaderNodeNewGeometry')
-    big = n('ShaderNodeTexNoise', pos, None, .16, 3); warp = n('ShaderNodeTexNoise', pos, None, 1.1, 3, out=1)
-    p = n('ShaderNodeVectorMath', pos, n('ShaderNodeVectorMath', warp, (.55, .55, .55), operation='MULTIPLY'), operation='ADD')
-    p = n('ShaderNodeMapping', p, None, (0, 0, .5), (1.0, .72, 1))
+    big = n('ShaderNodeTexNoise', pos, None, .11, 3); warp = n('ShaderNodeTexNoise', pos, None, 1.1, 3, out=1); wide = n('ShaderNodeTexNoise', pos, None, .16, 2, out=1)
+    p = n('ShaderNodeVectorMath', pos, n('ShaderNodeVectorMath', warp, (.42, .42, .42), operation='MULTIPLY'), operation='ADD')
+    p = n('ShaderNodeVectorMath', p, n('ShaderNodeVectorMath', wide, (2.6, 2.6, 0), operation='MULTIPLY'), operation='ADD')
+    p = n('ShaderNodeMapping', p, None, (0, 0, .62), (1.0, .56, 1))
     def grooves(scale, sharp): return n('ShaderNodeMapRange', n('ShaderNodeTexVoronoi', p, None, scale, feature='DISTANCE_TO_EDGE'), 0, sharp, 0, 1, interpolation_type='SMOOTHERSTEP')
-    a, c, d = grooves(1.35, .13), grooves(3.6, .10), grooves(28, .07)
-    flakes = n('ShaderNodeTexVoronoi', p, None, 28, out=1)
-    hair = n('ShaderNodeMapRange', n('ShaderNodeTexVoronoi', pos, None, .28), .012, .07, 0, 1, interpolation_type='SMOOTHSTEP')
+    a, c, d = grooves(1.9, .075), grooves(4.6, .055), grooves(30, .06)
+    flakes = n('ShaderNodeTexVoronoi', p, None, 30, out=1)
     def bump(h, strength, dist, nrm=None):
         k = n.t.nodes.new('ShaderNodeBump'); k.inputs['Strength'].default_value = strength; k.inputs['Distance'].default_value = dist; n.link(h, k.inputs['Height'])
         if nrm: n.link(nrm, k.inputs['Normal'])
         return k.outputs[0]
-    k = bump(a, .75, .085); k = bump(c, .55, .034, k); k = bump(d, .5, .0045, k); k = bump(flakes, .3, .0035, k); k = bump(hair, .6, .06, k); k = bump(n('ShaderNodeTexNoise', pos, None, 2.2, 5), .25, .05, k)
+    k = bump(n('ShaderNodeTexNoise', pos, None, .13, 2), .5, 1.1); k = bump(a, .6, .030, k); k = bump(c, .5, .012, k); k = bump(d, .45, .0030, k); k = bump(flakes, .25, .0022, k); k = bump(n('ShaderNodeTexNoise', pos, None, 2.6, 5), .25, .045, k)
     n.link(k, b.inputs['Normal'])
-    col = n('ShaderNodeMix', big, None, None, data_type='RGBA', out=2); mix = col.node; mix.inputs[6].default_value = (*srgb('#e8bf9f'), 1); mix.inputs[7].default_value = (*srgb('#d99b7c'), 1)
-    dark = n('ShaderNodeMix', a, data_type='RGBA', out=2); dk = dark.node; dk.inputs[6].default_value = (*srgb('#c98468'), 1); n.link(col, dk.inputs[7])
-    n.link(dark, b.inputs['Base Color']); b.inputs['Roughness'].default_value = .40; b.inputs['Subsurface Weight'].default_value = .5; b.inputs['Subsurface Scale'].default_value = .8; b.inputs['Subsurface Radius'].default_value = (1, .35, .18)
+    col = n('ShaderNodeMix', big, None, None, data_type='RGBA', out=2); mix = col.node; mix.inputs[6].default_value = (*srgb('#ecc3a4'), 1); mix.inputs[7].default_value = (*srgb('#dd9f80'), 1)
+    dark = n('ShaderNodeMix', a, data_type='RGBA', out=2); dk = dark.node; dk.inputs[6].default_value = (*srgb('#dda488'), 1); n.link(col, dk.inputs[7])
+    n.link(dark, b.inputs['Base Color']); b.inputs['Roughness'].default_value = .36; b.inputs['Subsurface Weight'].default_value = .45; b.inputs['Subsurface Scale'].default_value = .5; b.inputs['Subsurface Radius'].default_value = (1, .35, .18)
     bpy.ops.mesh.primitive_plane_add(size=60); bpy.context.object.data.materials.append(m)
-    lamp('AREA', (-60, 42, 22), 16, 34000, (1, .84, .66)); lamp('AREA', (50, -30, 50), 60, 9000, (.82, .90, 1))
+    # a few fine hairs, none of them near the way in
+    hm, n, b, out = material('hair'); b.inputs['Base Color'].default_value = (*srgb('#8a5d3c'), 1); b.inputs['Roughness'].default_value = .35
+    for _ in range(34):
+        x, y = rnd.uniform(-19, 19), rnd.uniform(-19, 19)
+        if math.hypot(x, y) < 4.5: continue
+        cu = bpy.data.curves.new('hair', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = .022; cu.bevel_resolution = 2; sp = cu.splines.new('BEZIER'); sp.bezier_points.add(2)
+        way = math.radians(-62) + rnd.gauss(0, .22); long = rnd.uniform(3.2, 6.5); sway = rnd.gauss(0, .5)
+        for q, t in zip(sp.bezier_points, (0, .5, 1)):
+            q.co = (x + math.cos(way) * long * t - math.sin(way) * sway * t * t, y + math.sin(way) * long * t + math.cos(way) * sway * t * t, 1.5 * math.sin(t * 2.3) - .02); q.handle_left_type = q.handle_right_type = 'AUTO'; q.radius = 1 - .85 * t
+        cu.materials.append(hm); link(bpy.data.objects.new('hair', cu))
+    lamp('AREA', (-60, 42, 26), 9, 66000, (1, .86, .70)); lamp('AREA', (50, -30, 50), 60, 7000, (.82, .90, 1))
     cam = camera(120, FIELD['skin1'] * 1e3)
     if 'skin1' in ONLY: shoot('skin1')
+    dk.inputs[6].default_value = (*srgb('#d3957a'), 1)
     cam.data.lens = 36 * 120 / (FIELD['skin2'] * 1e3)
     if 'skin2' in ONLY: shoot('skin2')
 
@@ -121,6 +132,8 @@ def cells():
     bean = bmesh.new(); bmesh.ops.create_icosphere(bean, subdivisions=4, radius=1)
     for v in bean.verts: v.co.x *= 2.1; v.co.y += .16 * v.co.x ** 2
     bean_me = from_bmesh(bean, 'mito', mito)
+    pale, n, b, out = material('pale'); b.inputs['Base Color'].default_value = (*srgb('#ffe9cf'), 1); b.inputs['Roughness'].default_value = .35; b.inputs['Subsurface Weight'].default_value = .5; b.inputs['Subsurface Scale'].default_value = .03; fogged(n, b.outputs[0], out, 24, 42, BG, .95, 1.2)
+    bead = bmesh.new(); bmesh.ops.create_icosphere(bead, subdivisions=3, radius=1); bead_me = from_bmesh(bead, 'bead', pale)
     for i, c in enumerate(pts):
         if math.hypot(c.x, c.y) > 13.5: continue
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=5.4)
@@ -135,17 +148,22 @@ def cells():
         r = ob.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = .11 if c.length < 6 else .2; sm = ob.modifiers.new('s', 'SMOOTH'); sm.iterations = 9 if c.length < 6 else 5; sm.factor = .7
         nr = rnd.uniform(.56, .68); off = Vector((.42, .30, -.35)) if i == 0 else Vector((rnd.uniform(-.25, .25), rnd.uniform(-.25, .25), rnd.uniform(-.2, .2)))
         o = link(bpy.data.objects.new('core', core_me)); o.location = c + off; o.scale = (nr, nr * .92, nr * .85); o.rotation_euler = (rnd.random() * 6, rnd.random() * 6, rnd.random() * 6)
-        for _ in range(34 if i == 0 else 7):
-            v = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized() * rnd.uniform(.72, .98)
-            if (v - off).length < nr + .1 or (i == 0 and v.z > .15 and math.hypot(v.x, v.y) < .35): continue
+        for _ in range(120 if i == 0 else 7):
+            v = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized() * rnd.uniform(.42 if i == 0 else .72, .98)
+            if (v - off).length < nr + .07 or (i == 0 and v.z > .15 and math.hypot(v.x, v.y) < .35): continue
             t = link(bpy.data.objects.new('mito', bean_me)); q = rnd.uniform(.030, .045); t.location = c + v; t.scale = (q, q, q); t.rotation_euler = (rnd.random() * 6, rnd.random() * 6, rnd.random() * 6)
+        for _ in range(420 if i == 0 else 0):
+            v = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized() * rnd.uniform(.35, 1.0)
+            if (v - off).length < nr + .03 or (v.z > .1 and math.hypot(v.x, v.y) < .16): continue
+            t = link(bpy.data.objects.new('bead', core_me if rnd.random() < .25 else bead_me)); q = rnd.uniform(.006, .017); t.location = c + v; t.scale = (q, q, q)
     lamp('AREA', (-14, 16, 16), 10, 5200, (1, .86, .68)); lamp('AREA', (12, -10, -20), 24, 9000, (1, .60, .45)); lamp('AREA', (16, 6, 14), 14, 1800, (.86, .92, 1))
     camera(26, FIELD['cell1'] * 1e5, 1.1 * .5, 26)
     if 'cell1' in ONLY: shoot('cell1')
     if 'cell2' in ONLY:
         for o in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(o)
         for o in [o for o in bpy.data.objects if o.name.startswith('cell') and (o.location.z > 1 or o.location.length < .1)]: o.hide_render = True
-        camera(9, FIELD['cell2'] * 1e5, .9, 9, (0, 0, .1)); shoot('cell2')
+        s.world.node_tree.nodes['Background'].inputs[1].default_value = 1.35; lamp('AREA', (-5, 6, 7), 3, 900, (1, .90, .76))
+        camera(9, FIELD['cell2'] * 1e5, 1.4, 9, (0, 0, .1)); shoot('cell2')
 
 # ---- what fills a cell: big molecules, shoulder to shoulder. One unit is ten nanometres. --------------------
 def crowd():
