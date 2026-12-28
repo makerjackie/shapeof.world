@@ -375,7 +375,12 @@ async function journey(device, lang, weak) {
       await page.keyboard.press('ArrowLeft')
       await stage('tokens',false)
     }
-    await tap('.ds-quiet')
+    // Opening the structural map and adding an image now share a visual style.
+    // Check the actual image action so a changed layout cannot silently redirect this path.
+    const addImage = '.ds-gateways .ds-quiet'
+    assert.equal(await q(addImage).count(),1)
+    assert.match(await q(addImage).innerText(),/在前面加张图|Add an image/)
+    await tap(addImage)
     await stage('crop')
     const file = q('.ds-runline input[type=file]')
     await file.setInputFiles({name:'private-file-name.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg/>')})
