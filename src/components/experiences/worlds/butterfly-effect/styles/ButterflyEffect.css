@@ -131,6 +131,10 @@
   .wk:has(> .bfx) .wk-title.is-opening h1 { margin: 5px 0 4px; font-size: 42px; letter-spacing: -.045em; white-space: nowrap; }
   .wk:has(> .bfx) .wk-title > p:not(.wk-kicker), .wk:has(> .bfx) .wk-title.is-opening > p:not(.wk-kicker) { line-height: 1.5; }
   .bfx-note { margin-top: 4px; }
+  /* A narrow strip: Chinese needs no gaps around its numbers, and neighbouring marks step aside for each other. */
+  .bfx-paper:lang(zh) { word-spacing: -.55em; }
+  .bfx[data-kind='tall'] .bfx-days span { margin-left: -.25em; }
+  .bfx[data-kind='tall'] .bfx-tried[data-aside] span { right: 26px; }
 }
 /* A phone held sideways: the words on the left, the slip or the button beside them, and the whole strip below left free. */
 @container (max-height: 510px) and (orientation: landscape) {

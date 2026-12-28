@@ -207,7 +207,7 @@ export function ButterflyEffect({ controls }: { controls: ExperienceControls }) 
           <div ref={marks}>
             {(at === 'copy' || at === 'more') && <b key="start" className="bfx-start" data-day="1" data-cross=".93"><span>{at === 'copy' ? START.slice(0, 2 + KNOWN) : START.slice(0, 2 + MOST) + '…'}</span><span>{START.slice(0, 2 + places)}</span></b>}
             {(at === 'copy' || at === 'more') && <b key="parts" className="bfx-parts" data-day={parts} data-cross=".97" data-reach="-.97"><span>{tx('第 {n} 天分开').replace('{n}', String(parts))}</span></b>}
-            {at === 'more' && tried.filter(n => n !== places).map(n => <i key={n} className="bfx-tried" data-day={partsOn(n)} data-cross=".97"><span>{n === Math.min(...tried.filter(m => m !== places)) ? tx('{n} 位').replace('{n}', String(n)) : n}</span></i>)}
+            {at === 'more' && tried.filter(n => n !== places).map((n, _, all) => <i key={n} className="bfx-tried" data-day={partsOn(n)} data-cross=".97" data-aside={n % 2 === 0 && n !== Math.min(...all) ? '' : undefined}><span>{n === Math.min(...all) ? tx('{n} 位').replace('{n}', String(n)) : n}</span></i>)}
             {cast && <b key="sure" className="bfx-parts" data-day={Math.max(1, cast.sure).toFixed(1)} data-cross=".97" data-reach="-.97"><span>{tx('大约能报到第 {n} 天').replace('{n}', String(Math.max(1, Math.round(cast.sure))))}</span></b>}
           </div>
         </div>
