@@ -77,7 +77,7 @@ export class Pack {
     metal.onBeforeCompile = shader => {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCell;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = position;')
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCell;').replace('#include <color_fragment>', `#include <color_fragment>
-float coarse = smoothstep(.0005, .0022, max(length(dFdx(vCell.xz)), length(dFdy(vCell.xz)))) * step(${(HIGH * .93).toFixed(4)}, vCell.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .48, .51), .88 * coarse);`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), .85 * coarse));')
+float coarse = smoothstep(.0005, .0022, max(length(dFdx(vCell.xz)), length(dFdy(vCell.xz)))) * step(${(HIGH * .93).toFixed(4)}, vCell.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .48, .51), .88 * coarse);`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 skyward = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); normal = mix(normal, skyward, .85 * coarse); normal = dot(normal, normal) > 1e-4 ? normalize(normal) : skyward;')
     }
     for (let k = 0; k < MODULES; k++) {
       const kit = new Kit(), group = new T.Group(); group.position.set(0, FLOOR, moduleZ(k)); pack.add(group); this.modules.push(group)

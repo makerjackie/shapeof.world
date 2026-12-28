@@ -27,7 +27,7 @@ const AIR = {
 const KEYS: Array<(d: number, tall: boolean) => Pose> = [
   (_, tall) => { const [y, z] = lidEdge(); return { x: .04, y: .05, z: 0, yaw: tall ? .5 : .62, pitch: tall ? .5 : .4, w: 1, h: 1, half: [1.18, .05, .68], out: [[-1.18, y - .05, z], [1.18, y - .05, z]] } },
   (_, tall) => ({ x: tall ? -.1 : -.17, y: .06, z: tall ? .04 : .1, yaw: tall ? .4 : .74, pitch: tall ? .8 : .62, w: 1, h: 1, half: [tall ? .95 : .92, .05, tall ? .56 : .5] }),
-  (d, tall) => { const [x, y, z] = moduleAt(Math.min(2, Math.max(d, 1.9))); return { x: x + (tall ? .4 : .12), y: y - .02, z, yaw: tall ? .84 : 1.02, pitch: tall ? .56 : .46, w: 1, h: 1, half: [tall ? .66 : .96, .07, .16] } },
+  (d, tall) => { const [x, y, z] = moduleAt(Math.min(2, Math.max(d, 1.9))); return { x: x + (tall ? .4 : .02), y: y - .02, z, yaw: tall ? .84 : 1.02, pitch: tall ? .56 : .46, w: 1, h: 1, half: [tall ? .66 : 1.06, .07, .16] } },
   (d) => { const [x, y, z] = cellAt(Math.min(3, Math.max(d, 2.9))); return { x, y: y + .036, z, yaw: 1.13, pitch: .2, w: .068, h: .098 } },
   (_, tall) => { const [x, y, z] = cellAt(3); return { x: x + (tall ? .104 : .11), y: y + .032, z: z + .012, yaw: tall ? 1.08 : 1.3, pitch: tall ? .62 : .58, w: 1, h: 1, half: [tall ? .104 : .122, .036, .036] } },
 ]
@@ -142,7 +142,7 @@ export class Theatre {
     this.invalidate(); const root = this.host.parentElement, W = this.wide, H = this.tall
     if (!root || this.bare) { this.wanted = { x: .5, y: .5, w: .92, h: .86 }; return }
     const box = this.host.getBoundingClientRect(), at = (q: string) => { const e = root.querySelector<HTMLElement>(q), r = e?.getBoundingClientRect(); return r && r.width > 2 ? { l: (r.left - box.left) / W, r: (r.right - box.left) / W, t: (r.top - box.top) / H, b: (r.bottom - box.top) / H } : null }
-    const title = at('.wk-title'), rail = at('.wk-transport') ?? at('.wk-steps'), low = rail ? rail.t - .012 : .86, head = 52 / H, card = at('.wk-card')
+    const title = at('.wk-title'), rail = at('.wk-transport') ?? (this.narrow ? at('.wk-hint') : null) ?? at('.wk-steps'), low = rail ? rail.t - .012 : .86, head = 52 / H, card = at('.wk-card')
     if (this.narrow) { const top = card && card.t < .4 ? card.b + .01 : title ? title.b + .012 : head; const floor = card && card.t >= .4 ? Math.min(low, card.t - .01) : low; this.wanted = { x: .5, y: (top + floor) / 2, w: .97, h: Math.max(.2, floor - top) } }
     else { const left = title ? title.r + .008 : .06, right = card ? card.l - .01 : .985; this.wanted = { x: (left + right) / 2, y: (head + low) / 2 + .005, w: Math.max(.25, right - left), h: low - head } }
   }
@@ -256,7 +256,7 @@ export class Theatre {
   private name(view: View) {
     if (this.turn < .75 || this.bare) return this.onPlace('', [])
     if (view === 'dive') {
-      if (this.depth > 4.86 && this.depth < 5.12) { const g = this.grains; return this.onPlace('layers', LAYERS.map(k => this.at(g.middle(k), HALF + (k === 'graphite' || k === 'cathode' ? 0 : 5), -DEEP + 6))) }
+      if (this.depth > 4.86 && this.depth < 5.12) { const g = this.grains; return this.onPlace('layers', LAYERS.map(k => { const pile = k === 'graphite' || k === 'cathode'; if (pile && this.narrow) return this.at(g.middle(k), -HALF + 3, 0, true, 1); const top = this.at(g.middle(k), HALF + (pile ? 0 : 5), -DEEP + 6); return top[1] < 86 ? this.at(g.middle(k), HALF * .45, 0) : top })) }
       if (this.depth > 5.93) return this.onPlace('home', [this.at(...this.lattice.spot('lithium')), this.at(...this.lattice.spot('sheet'))]); return this.onPlace('', [])
     }
     if (view === 'grains') return this.onPlace('fast', [this.at(STACK.graphite[1] - 14, HALF, -DEEP * .6), this.at(STACK.graphite[0] + 14, HALF, -DEEP * .6), this.at(0, HALF + 7, -DEEP * .6, !this.narrow)])

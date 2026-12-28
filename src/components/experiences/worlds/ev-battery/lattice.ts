@@ -102,7 +102,7 @@ export class Lattice {
     const centres: Array<[number, number]> = []; for (let i = 0; i * A * .866 < LONG - 3; i++) for (let j = 0; j < 7; j++) { const z = NEAR - 1.6 - (j + (i % 2) / 2) * A; if (z > FAR + 1) centres.push([EDGE + 2.4 + i * A * .866, z]) }
     const oxide = make({ color: new T.Color(.14, .2, .29), roughness: .34, metalness: .1, clearcoat: .5, clearcoatRoughness: .3, side: T.DoubleSide }), metal = own(new T.InstancedMesh(octa, oxide, centres.length * SLABS), oxide) as T.InstancedMesh, oxygen = make({ color: new T.Color(.8, .84, .88), roughness: .35 }), oxygens = own(new T.InstancedMesh(new T.SphereGeometry(.56, 12, 8), oxygen, centres.length * SLABS * 2), oxygen) as T.InstancedMesh
     let n = 0; for (let k = 0; k < SLABS; k++) for (const [x, z] of centres) { const y = (k - (SLABS - 1) / 2) * PITCH; put(metal, n, x, y, z, 1); put(oxygens, n * 2, x + A / Math.sqrt(3), y + h, z, 1); put(oxygens, n * 2 + 1, x - A / Math.sqrt(3), y - h, z, 1); n++ }
-    for (const mesh of [metal, oxygens]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh) }
+    for (const mesh of [metal, oxygens]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh); this.outer.push(mesh) }
 
     // Foils on the outside, and the separator: a film full of holes.
     // At this size a foil is balls too: metal atoms, packed as close as they go. 0.256 nm between copper atoms, 0.286 nm between aluminium atoms.

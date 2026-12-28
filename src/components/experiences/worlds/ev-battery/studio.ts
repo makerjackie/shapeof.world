@@ -81,7 +81,8 @@ float weave(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00
 /** One stray bright point must not become a coloured star when it is out of focus. */
 vec3 seen(vec2 p) { vec3 c = texture2D(uLight, p).rgb; return any(isnan(c)) ? vec3(0.) : clamp(c, 0., 5.); }
 float away(vec2 p) { float d = texture2D(uDepth, p).r; return uClip.x * uClip.y / max(uClip.y - d * (uClip.y - uClip.x), 1e-9); }
-float blur(float z) { return clamp(abs(z - uFocus) / z * uOpen, 0., uMost); }
+/** How far a point spreads, in pixels. Less than one is nothing: a few samples cannot draw it and only fray the edges. */
+float blur(float z) { float s = min(abs(z - uFocus) / z * uOpen, uMost); return s * smoothstep(.8, 2., s); }
 /** Khronos PBR Neutral: keeps the colour of a material on white. */
 vec3 neutral(vec3 c) {
   float x = min(c.r, min(c.g, c.b)), o = x < .08 ? x - 6.25 * x * x : .04; c -= o;
@@ -89,7 +90,7 @@ vec3 neutral(vec3 c) {
   float n = 1. - .0576 / (p + .24 - .76); c *= n / p; return mix(c, vec3(n), 1. - 1. / (.15 * (p - n) + 1.));
 }
 void main() {
-  vec3 c = seen(vUv);
+  vec3 c = any(isnan(texture2D(uLight, vUv).rgb)) ? max(seen(vUv + vec2(uPixel.x, 0.)), seen(vUv - vec2(uPixel.x, 0.))) : seen(vUv);
   if (uOpen > 0.) {
     float z = away(vUv), near = z; vec2 to = vec2(0.);
     for (int k = 0; k < 4; k++) { vec2 d = (k == 0 ? vec2(1., 0.) : k == 1 ? vec2(-1., 0.) : k == 2 ? vec2(0., 1.) : vec2(0., -1.)) * uPixel; float n = away(vUv + d); if (n < near) { near = n; to = d; } }
