@@ -2,13 +2,13 @@ import {existsSync, mkdirSync, statSync} from 'node:fs'
 import {basename, resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
 
-import {homeFields} from '../src/data/home-fields.ts'
+import {homePicks} from '../src/data/home-curation.ts'
 import {isPublicWorldSource, readArchivedWorldIds, readWorldCatalogFiles} from './lib/world-catalog-source.mjs'
 
 /**
  * 生成目录卡 384×256 缩略图，以及首页知识星球用的 128×86 小图。
  * 源图与桌面海报一致（world catalogue 的 poster 字段），按 posterPosition 裁剪。
- * 首页每一栏的大图另有一张 1080×675 的 card。
+ * 首页代表作（home-curation.ts 的 homePicks）按版面另有一张 card：横图 1080×675，方图 900×900，竖图 720×1080。
  * ONEWORLD_POSTER_KIND=thumb|orb|card 只生成其中一种。
  */
 const root = resolve(import.meta.dirname, '..')
@@ -32,17 +32,20 @@ const variants = [
     quality: '58',
     warnBytes: 6_000,
   },
-  {
-    // The big picture of each home page shelf; phones never need the 2560-pixel poster.
-    name: 'card',
+  // The home page's picks, one file each in the shape its place on the page asks for.
+  ...[
+    { name: 'wide', width: 1080, height: 675 },
+    { name: 'square', width: 900, height: 900 },
+    // Cut from the phone poster, which already frames its subject upright.
+    { name: 'tall', width: 720, height: 1080, from: (poster) => poster.replace('/posters/', '/posters/mobile/') },
+  ].map((variant) => ({
+    ...variant,
     directory: resolve(root, 'public/assets/posters/card'),
-    width: 1080,
-    height: 675,
     quality: '70',
     warnBytes: 80_000,
-    only: new Set(homeFields.map((field) => field.worldIds[0])),
-  },
-].filter((variant) => !kind || kind === variant.name)
+    only: new Set(homePicks.filter((pick) => pick.shape === variant.name).map((pick) => pick.id)),
+  })),
+].filter((variant) => !kind || kind === basename(variant.directory))
 
 const cropOverrides = {
   // The trajectory comparison occupies the upper half of the globe; a closer
@@ -53,6 +56,9 @@ const cropOverrides = {
   // leaves empty stage on the left for overlays.
   // 峡谷四球竞速的中段轨迹集中在画面中上：收紧裁剪让四条彩色轨迹在缩略图里可辨。
 }
+
+// The phone poster of the periodic table opens with a specimen card; keep the cells below it.
+const tallGravity = {'periodic-table': 'South'}
 
 const posterPattern = /\{\n\s+id: '([^']+)'[\s\S]*?\n\s+poster: '([^']+)'[\s\S]*?\n\s+posterPosition: '([^']+)'/g
 const archivedIds = readArchivedWorldIds(root)
@@ -97,9 +103,10 @@ for (const poster of posters) {
     continue
   }
 
-  const crop = cropOverrides[poster.id]
   for (const variant of variants) {
     if (variant.only && !variant.only.has(poster.id)) continue
+    const crop = variant.from ? undefined : cropOverrides[poster.id]
+    const picture = variant.from ? resolve(root, 'public', variant.from(poster.poster).replace(/^\/+/, '')) : source
     const output = resolve(variant.directory, `${poster.id}.webp`)
     runMagick(crop
       ? [
@@ -114,10 +121,10 @@ for (const poster of posters) {
           output,
         ]
       : [
-          source,
+          picture,
           '-filter', 'Lanczos',
           '-resize', `${variant.width}x${variant.height}^`,
-          '-gravity', imageGravity(poster.position),
+          '-gravity', variant.from ? tallGravity[poster.id] ?? 'Center' : imageGravity(poster.position),
           '-extent', `${variant.width}x${variant.height}`,
           '-strip',
           '-define', 'webp:method=6',

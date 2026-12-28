@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowRight } from '@phosphor-icons/react'
+import { ArrowRight, Shuffle } from '@phosphor-icons/react'
 
 import { HomeFilms } from '~/components/HomeFilms'
 import { HomeHero } from '~/components/HomeHero'
-import { HomeShelf } from '~/components/HomeShelf'
+import { HomePicks } from '~/components/HomePicks'
 import { SiteFooter } from '~/components/SiteFooter'
 import type { FilmCatalogItem } from '~/data/films'
-import { homeFields } from '~/data/home-fields'
+import type { HomeRelease } from '~/data/home-release'
 import { worldArtifactManifest, type HomeShelfArtifact } from '~/data/world-artifacts'
 import { useI18n } from '~/i18n'
 import { useLocalizedRouteSeo } from '~/i18n/seo'
@@ -15,7 +15,7 @@ import { trackEvent } from '~/lib/analytics'
 import { useChinaSite } from '~/lib/china-site'
 import { loadExplorationIds, selectUnvisitedId } from '~/lib/exploration'
 import { homeRandomIds } from '~/lib/home-featured'
-import { HERO_WORLD_IDS, restoreHomePosition, saveHomePosition } from '~/lib/home-hero'
+import { restoreHomePosition, saveHomePosition } from '~/lib/home-hero'
 import { useResumeWorld } from '~/lib/use-resume-world'
 import { parseWorldPath, worldRoute } from '~/lib/world-urls'
 import { useAtlas } from '~/state/atlas'
@@ -24,16 +24,27 @@ import './HomeDiscovery.css'
 
 const RETURN_POSITION_KEY = 'oneworld.home.return.v1'
 
-export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; films: FilmCatalogItem[] }) {
+function ReleaseLink({ newIds, updatedIds }: HomeRelease) {
   const { t } = useI18n()
+  const counts = [
+    newIds.length && t('home.release.new', { value: newIds.length }),
+    updatedIds.length && t('home.release.updated', { value: updatedIds.length }),
+  ].filter(Boolean)
+  if (!counts.length) return null
+  return (
+    <Link to="/worlds" search={{ category: 'release' }} className="home-release">
+      <strong>{t('home.release')}</strong> {counts.join(t('home.release.and'))}<ArrowRight aria-hidden="true" />
+    </Link>
+  )
+}
+
+export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; films: FilmCatalogItem[] }) {
+  const { t, locale } = useI18n()
   useLocalizedRouteSeo('home')
   const navigate = useNavigate()
   const inChina = useChinaSite()
   const worldById = useMemo(() => new Map(shelf.worlds.map((world) => [world.id, world])), [shelf.worlds])
-  const heroWorlds = useMemo(() => HERO_WORLD_IDS.flatMap((id) => {
-    const world = worldById.get(id)
-    return world ? [world] : []
-  }), [worldById])
+  const { total } = worldArtifactManifest
 
   const { ready: atlasReady, visited, lastVisitedWorldId } = useAtlas()
   const visitedSet = useMemo(() => new Set(atlasReady ? visited : []), [atlasReady, visited])
@@ -64,12 +75,6 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
 
   useEffect(() => restoreHomePosition(RETURN_POSITION_KEY), [])
 
-  const release = shelf.release
-  const fields = useMemo(() => shelf.fields?.flatMap(({ id, worldIds, hasLead }) => {
-    const field = homeFields.find((item) => item.id === id)
-    return field ? [{ ...field, worldIds, hasLead }] : []
-  }) ?? homeFields.map((field) => ({ ...field, hasLead: true })), [shelf.fields])
-
   const visitRandomWorld = async () => {
     if (choosingRandom.current || !atlasReady) return
     choosingRandom.current = true
@@ -78,10 +83,11 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
     try {
       // A flaky connection may still have the server-rendered list of public picks.
       const ids = await loadExplorationIds().catch(() => [...worldById.keys()])
-      const candidates = homeRandomIds(ids, release?.ids)
+      const candidates = homeRandomIds(ids, shelf.release?.ids)
       const id = selectUnvisitedId(candidates, visited, candidates.length > 1 ? lastId : undefined)
       if (!id) return setRandomError(true)
       trackEvent({ event: 'random_world_click', value: id })
+      saveHomePosition(RETURN_POSITION_KEY)
       // The mirror has only the standard world file, without a collection toolbar.
       await navigate({ to: worldRoute, params: { worldId: id }, search: inChina ? {} : { collection: 'featured' } })
     } catch { setRandomError(true) }
@@ -91,23 +97,35 @@ export function HomeDiscovery({ shelf, films }: { shelf: HomeShelfArtifact; film
   return (
     <main className="home-page home-landing" onClickCapture={(event) => {
       const link = (event.target as Element).closest('a')
-      if (link && parseWorldPath(link.pathname) && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey
+        && (parseWorldPath(link.pathname) || link.closest('.home-subjects, .home-release'))) {
         saveHomePosition(RETURN_POSITION_KEY)
       }
     }}>
-      <HomeHero worlds={heroWorlds} total={worldArtifactManifest.total} onRandom={visitRandomWorld}
-        randomBusy={!atlasReady || randomBusy} resumeWorld={resumeWorld}
-        release={release && { newCount: release.newIds.length, updatedCount: release.updatedIds.length }} />
-      {randomError && <p role="alert" className="home-exploration-error">{t('exploration.loadError')}</p>}
+      <HomeHero worldById={worldById} total={total} resumeWorld={resumeWorld} />
 
-      {fields.map((field) => (
-        <HomeShelf key={field.id} field={field} worldById={worldById} release={release} visited={visitedSet}
-          count={worldArtifactManifest.categories.find((item) => item.id === field.categoryId)?.count ?? 0} />
-      ))}
+      <div className="home-intro">
+        <h2>{t('home.intro', { value: total })}</h2>
+        {shelf.release && <ReleaseLink {...shelf.release} />}
+      </div>
 
-      {heroWorlds.length > 0 && <div className="home-all">
-        <Link to="/worlds" className="btn-secondary">{t('home.all', { value: worldArtifactManifest.total })}<ArrowRight aria-hidden="true" /></Link>
-      </div>}
+      <HomePicks worldById={worldById} visited={visitedSet} />
+
+      <section className="home-subjects" aria-labelledby="home-subjects-title">
+        <h2 id="home-subjects-title">{t('home.subjects')}</h2>
+        <ul>
+          {shelf.subjects.map(({ id, title, count }) => (
+            <li key={id}><Link to="/worlds" search={{ category: id }}>{title[locale]} <small>{count}</small></Link></li>
+          ))}
+        </ul>
+        <div className="home-subjects-more">
+          <Link to="/worlds" className="btn-secondary">{t('home.all', { value: total })}<ArrowRight aria-hidden="true" /></Link>
+          <button type="button" className="btn-text home-random" onClick={visitRandomWorld} disabled={!atlasReady || randomBusy}>
+            <Shuffle aria-hidden="true" />{t('home.random')}
+          </button>
+          {randomError && <p role="alert">{t('exploration.loadError')}</p>}
+        </div>
+      </section>
 
       <HomeFilms films={films} />
       <SiteFooter />

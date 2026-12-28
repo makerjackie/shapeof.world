@@ -20,8 +20,7 @@ export type WorldArtifactManifest = {
   pageCount: number
   categories: ReadonlyArray<WorldArtifactManifestCategory>
   fallbackWorlds: ReadonlyArray<WorldSummary>
-  heroWorldIds?: readonly string[]
-  heroFallback?: 'thumbnail' | 'text'
+  heroWorldIds: readonly string[]
 }
 
 export type WorldCatalogSort = 'recommended' | 'newest' | 'catalogue'
@@ -100,8 +99,9 @@ export type HomeBootstrapArtifact = {
 /** Only the worlds the home page shows, so the page itself stays small. */
 export type HomeShelfArtifact = {
   worlds: ReadonlyArray<WorldSummary>
+  /** Every top-level category that has a public world, with how many. */
+  subjects: readonly { id: string; title: { zh: string; en: string }; count: number }[]
   release?: HomeRelease
-  fields?: readonly { id: string; worldIds: readonly string[]; hasLead: boolean }[]
 }
 
 export type CuratedWorldArtifacts = {

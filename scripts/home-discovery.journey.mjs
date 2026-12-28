@@ -51,7 +51,9 @@ assert.ok(cases.every(key => matrix.includes(key)), 'Unknown viewport or unsuppo
 const grid = '.worlds-page .work-card-grid'
 const cards = grid + ' a.work-card'
 const primary = '.home-hero-primary'
-const releaseLink = '.home-hero a[href*="category=release"]'
+const releaseLink = 'a.home-release'
+const picked = 'a.home-pick'
+const making = ['elevator-dispatch', 'beaker-lab', 'deepseek-v41-flash']
 const sortKey = 'oneworld.home.sort.v1'
 const shot = (page, key, phase) => page.screenshot({ path: join(out, key + '-' + phase + '.png'), animations: 'disabled' })
 
@@ -80,8 +82,10 @@ async function visibleImages(page) {
 // Record actual hit targets before any locator action can scroll the document.
 async function readHome(page) {
   await page.locator(primary).waitFor()
+  // The dev server alone sends every world's styles at once, even the ones meant for a shadow root, until the client attaches.
+  await page.waitForFunction(() => !document.querySelector('[data-tanstack-router-dev-styles]'))
   await visibleImages(page)
-  return page.evaluate(({ primary, releaseLink }) => {
+  return page.evaluate(({ primary, releaseLink, making }) => {
     const target = link => {
       if (!link) return null
       const { top, right, bottom, left } = link.getBoundingClientRect()
@@ -91,26 +95,31 @@ async function readHome(page) {
         usable: top >= -1 && bottom <= innerHeight + 1 && left >= -1 && right <= innerWidth + 1 && link.contains(hit),
       }
     }
-    const cover = document.querySelector('.home-hero-picture[data-active="true"] img') ??
+    const cover = document.querySelector('.home-hero-picture img') ??
       document.querySelector('.home-hero-preview')
     const picks = [...document.querySelectorAll('.home-hero-picks button')].map(button => ({
       id: new URL(button.querySelector('img').src).pathname.split('/').at(-1).replace(/\.webp$/, ''),
       ...target(button),
     }))
-    const shelves = [...document.querySelectorAll('.home-shelf')].map(section => ({
-      title: section.querySelector('h2').innerText, y: section.getBoundingClientRect().top,
-      ids: [...section.querySelectorAll('a.work-card')].map(link => link.pathname.split('/').at(-1)),
+    const works = [...document.querySelectorAll('a.home-pick')].map(link => ({
+      id: link.pathname.split('/').at(-1), y: link.getBoundingClientRect().top,
+      title: link.querySelector('strong').innerText, line: link.querySelector('strong + span').innerText,
+    }))
+    const subjects = [...document.querySelectorAll('.home-subjects li a')].map(link => ({
+      id: new URL(link.href).searchParams.get('category'), count: Number(link.querySelector('small').innerText),
+      height: link.getBoundingClientRect().height,
     }))
     return {
       lang: document.documentElement.lang, scrollY, width: document.documentElement.scrollWidth,
       primary: target(document.querySelector(primary)), release: target(document.querySelector(releaseLink)),
-      picks: picks.map(pick => pick.id), visiblePicks: picks.filter(pick => pick.usable).map(pick => pick.id), shelves,
+      picks: picks.map(pick => pick.id), visiblePicks: picks.filter(pick => pick.usable).map(pick => pick.id), works, subjects,
+      making: [...document.links].map(link => link.pathname.split('/').at(-1)).filter(id => making.includes(id)),
       cover: cover?.naturalWidth ? new URL(cover.currentSrc).pathname : null,
       previewPriority: document.querySelector('.home-hero-preview')?.fetchPriority,
       fullPictures: document.querySelectorAll('.home-hero-picture img').length,
       canvasCount: document.querySelectorAll('.home-hero canvas').length,
     }
-  }, { primary, releaseLink })
+  }, { primary, releaseLink, making })
 }
 
 async function directoryCards(page) {
@@ -163,16 +172,10 @@ async function newest(page, prefix, row) {
   }
 }
 
+// Shared storm links predate the current cover and must keep opening at the same moment.
 async function openStorm(page, prefix, row) {
-  const action = new URL(row.home.primary.href, origin)
-  if (currentEdition) assert.equal(action.pathname, prefix + '/city-cutaway')
-  if (action.pathname !== prefix + '/city-cutaway') return
-  assert.equal(action.searchParams.get('s'), 'step:storm')
   const start = Date.now()
-  await page.locator(primary).click()
-  // The storm clock adds its time to s as soon as the renderer is mounted.
-  await page.waitForURL(url => url.pathname === action.pathname &&
-    url.searchParams.get('s')?.split(',').includes('step:storm'))
+  await open(page, prefix + '/city-cutaway?s=step:storm')
   const scene = page.locator('canvas[data-scene="storm"][data-ready="true"]')
   const title = page.locator('.wk-title')
   const clear = title.getByRole('button', { name: /^(清走落叶|Clear the leaves|重放并清障|Replay clear)$/ })
@@ -215,6 +218,80 @@ async function openStorm(page, prefix, row) {
   await page.locator(primary).waitFor()
 }
 
+/** Every cover opens, by keyboard, by pointer and by swipe, and only one picture is left once it has faded in. */
+async function changeCover(page, prefix, row) {
+  const { picks } = row.home
+  const buttons = page.locator('.home-hero-picks button')
+  const settled = async id => {
+    await page.waitForFunction(({ primary, href }) => document.querySelector(primary)?.pathname === href,
+      { primary, href: prefix + '/' + id })
+    await page.waitForFunction(() => document.querySelectorAll('.home-hero-art').length === 1 &&
+      document.querySelector('.home-hero-picture img')?.naturalWidth > 0)
+    assert.equal(await page.locator('.home-hero').getAttribute('data-world'), id)
+  }
+  // Going back from a shared link is a full page load.
+  await attached(page)
+  await buttons.first().press('ArrowRight')
+  await settled(picks[1])
+  await buttons.nth(1).press('End')
+  await settled(picks.at(-1))
+  assert.ok(await buttons.last().evaluate(el => el === document.activeElement))
+  await buttons.last().press('Home')
+  await settled(picks[0])
+  if (row.key.startsWith('phone')) {
+    const swipe = (from, to) => page.evaluate(([from, to]) => {
+      const hero = document.querySelector('.home-hero')
+      const at = x => new Touch({ identifier: 1, target: hero, clientX: x, clientY: 400 })
+      hero.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [at(from)], changedTouches: [at(from)] }))
+      hero.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [at(to)] }))
+    }, [from, to])
+    await swipe(300, 120)
+    await settled(picks[1])
+    await swipe(120, 300)
+    await settled(picks[0])
+    // The browser's own back gesture starts at the edge.
+    await swipe(6, 200)
+    await page.waitForTimeout(200)
+    assert.equal(await page.locator('.home-hero').getAttribute('data-world'), picks[0])
+  }
+  for (const [index, id] of picks.entries()) {
+    await buttons.nth(index).click()
+    await settled(id)
+    await shot(page, row.key, 'cover-' + id)
+  }
+  // Back keeps the chosen cover; a new visit starts with the first one.
+  await page.locator(primary).click()
+  await page.waitForURL(url => url.pathname === prefix + '/' + picks.at(-1))
+  await page.goBack()
+  await settled(picks.at(-1))
+  await open(page, prefix || '/')
+  await settled(picks[0])
+}
+
+/** Leave from a work, a subject and the release line, and come back to the same place each time. */
+async function leaveAndReturn(page, prefix, row) {
+  row.returns = []
+  await attached(page)
+  const doors = [
+    [page.locator(picked).nth(6), url => url.pathname === prefix + '/' + row.home.works[6].id],
+    [page.locator(picked).last(), url => url.pathname === prefix + '/' + row.home.works.at(-1).id],
+    [page.locator('.home-subjects li a').first(), url => url.searchParams.get('category') === row.home.subjects[0].id],
+  ]
+  for (const [link, there] of doors) {
+    await link.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }))
+    const from = await paintedScrollY(page)
+    await link.click()
+    await page.waitForURL(there)
+    await page.waitForTimeout(400)
+    await page.goBack()
+    await page.locator(primary).waitFor()
+    await page.waitForFunction(() => !sessionStorage.getItem('oneworld.home.return.v1'))
+    const back = await paintedScrollY(page)
+    row.returns.push({ from, back })
+    assert.ok(Math.abs(from - back) <= 2, `Back landed at ${back}, not ${from}`)
+  }
+}
+
 async function releaseCards(page, prefix, category = 'release', ids = expected) {
   await page.waitForURL(url => url.pathname === prefix + '/worlds' && url.searchParams.get('category') === category)
   // SSR already includes the complete set. Wait for the client to attach before clicking or going back.
@@ -230,32 +307,27 @@ async function releaseCards(page, prefix, category = 'release', ids = expected) 
 async function discover(page, prefix, row) {
   const { home } = row
   if (!expected.length) return assert.equal(home.release, null)
-  assert.ok(home.release?.usable, 'Release link is clipped or obscured')
+  assert.ok(home.release.top >= sizes[row.key.split('-')[0]][1] - 1, 'The release belongs below the cover')
   assert.deepEqual(home.release.label.match(/\d+/g)?.map(Number),
     [additions.length, expected.length - additions.length].filter(Boolean), 'Incorrect release counts')
   assert.ok(home.canvasCount <= 1)
   if (currentEdition) {
     assert.equal(home.previewPriority, 'high', 'The small real cover must not wait behind scripts')
     assert.equal(home.fullPictures, 1, 'Only the current pick needs its large poster')
-    const picksAndShelves = [...home.picks, ...home.shelves.flatMap(shelf => shelf.ids)]
-    assert.equal(picksAndShelves.length, 41)
-    assert.equal(new Set(picksAndShelves).size, 41)
-    assert.ok(additions.every(id => picksAndShelves.includes(id)))
-    assert.equal(home.picks.filter(id => additions.includes(id)).length, 2)
-    assert.equal(home.picks.filter(id => expected.includes(id)).length, 3)
-    assert.ok(home.picks.includes('black-hole-flyby'))
-    assert.ok(home.shelves.every(shelf => shelf.y >= sizes[row.key.split('-')[0]][1] - 1))
+    const shown = [...home.picks, ...home.works.map(work => work.id)]
+    assert.equal(shown.length, 17)
+    assert.equal(new Set(shown).size, 17)
+    assert.ok(shown.every(id => publicIds.has(id)))
+    assert.equal(home.picks[0], 'moon-voyage')
+    assert.equal(home.primary.href.split('?')[0], prefix + '/moon-voyage')
+    assert.ok(home.works.every(work => work.title && work.line && work.y >= sizes[row.key.split('-')[0]][1] - 1))
+    assert.equal(home.subjects.length, 10)
+    assert.ok(home.subjects.every(subject => subject.count > 0 && subject.height >= 44), 'A subject is empty or too small to tap')
   }
   await page.waitForFunction(() => sessionStorage.getItem('oneworld.analytics.qa') === '1')
   await openStorm(page, prefix, row)
-  if (home.picks.length > 1) {
-    const picks = page.locator('.home-hero-picks button')
-    await picks.first().press('ArrowRight')
-    await page.waitForFunction(({ primary, href }) => document.querySelector(primary)?.pathname === href,
-      { primary, href: prefix + '/' + home.picks[1] })
-    await picks.nth(1).press('Home')
-    assert.equal(await page.locator(primary).getAttribute('href'), home.primary.href)
-  }
+  if (home.picks.length > 1) await changeCover(page, prefix, row)
+  await leaveAndReturn(page, prefix, row)
   await page.evaluate(key => localStorage.setItem(key, 'catalogue'), sortKey)
   await page.locator(releaseLink).click()
   row.release = await releaseCards(page, prefix)
@@ -400,20 +472,17 @@ async function checkFreshVisits(page, prefix, row) {
     const path = directory ? prefix + '/worlds?category=release' : prefix || '/'
     const ready = async () => {
       if (directory) await releaseCards(page, prefix)
-      else await page.locator('.home-hero-random:enabled').waitFor()
+      else await page.locator('.home-random:enabled').waitFor()
     }
     await open(page, path)
     await ready()
-    const links = page.locator(directory ? cards : '.home-shelf a.work-card')
-    const index = await links.evaluateAll((items, ids) =>
-      items.findLastIndex(link => ids.includes(link.pathname.split('/').at(-1))), expected)
-    assert.ok(index >= 0)
-    const link = links.nth(index)
+    const link = page.locator(directory ? cards : picked).nth(-5)
     await link.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
     const from = await page.evaluate(() => scrollY)
     assert.ok(from > 0)
     await link.click()
-    await page.locator('.experience-page nav[data-step]').waitFor()
+    // Not every world has steps, but each one has a page of its own.
+    await page.locator('.experience-page[data-world-id]').waitFor()
     await open(page, path)
     await ready()
     await visibleImages(page)
@@ -443,7 +512,7 @@ async function checkReturning(page, prefix, row) {
   await open(page, prefix || '/')
   await resume.waitFor()
   const random = async () => {
-    await page.locator('.home-hero-random').click()
+    await page.locator('.home-random').click()
     return page.locator('.experience-page').getAttribute('data-world-id')
   }
   row.unseenPick = await random()
@@ -455,6 +524,10 @@ async function checkReturning(page, prefix, row) {
   assert.notEqual(row.replay, target, 'Replayed the most recent world')
   assert.ok(publicIds.has(row.replay) && [...expected, ...recommendedWorldIds].includes(row.replay))
 }
+
+// The server's page answers links at once, but keys, swipes and the saved position need the client.
+const attached = page => page.waitForFunction(() =>
+  Object.keys(document.querySelector('.home-hero-picks button') ?? {}).some(key => key.startsWith('__reactProps')))
 
 function assertClean(row) {
   assert.deepEqual(row.errors, [], 'Uncaught page errors')
@@ -475,8 +548,9 @@ async function runCase(browser, row) {
   })
   await context.route('**/*', route => {
     const url = new URL(route.request().url())
+    // The dev server also hands out a small module for each imported sound.
     if (url.origin !== origin.origin || url.pathname === '/api/event' || route.request().resourceType() === 'media' ||
-      /\.(mp3|m4a|ogg|opus|flac|wav|aac)$/i.test(url.pathname)) {
+      (route.request().resourceType() !== 'script' && /\.(mp3|m4a|ogg|opus|flac|wav|aac)$/i.test(url.pathname))) {
       row.blocked++
       return route.fulfill({ status: 204 })
     }
@@ -510,34 +584,38 @@ async function runCase(browser, row) {
     assert.ok(home.width <= width + 1, 'Unexpected horizontal scroll')
     assert.ok(home.cover, 'Hero poster did not load')
     assert.ok(home.primary?.usable, 'Primary link is clipped or obscured')
-    if (currentEdition) {
+    if (mode !== 'baseline') {
+      assert.deepEqual(home.visiblePicks, home.picks, 'A cover button is clipped or obscured')
+      assert.deepEqual(home.making, [], 'An unfinished world is linked from the home page')
+    }
+    if (currentEdition && mode !== 'baseline') {
       assert.equal(new Set(home.picks).size, 5)
-      assert.equal(home.shelves.length, 8)
+      assert.equal(home.works.length, 12)
     }
     if (size === 'returning') {
       await checkReturning(page, prefix, row)
       return assertClean(row)
     }
     if (mode !== 'baseline') await discover(page, prefix, row)
-    if (home.shelves.length) {
-      const showcase = home.shelves.findIndex(shelf => shelf.ids.some(id => additions.includes(id)))
-      const shelf = page.locator('.home-shelf').nth(Math.max(0, showcase))
-      const landed = await shelf.evaluate(node => {
-        node.scrollIntoView({ behavior: 'instant', block: 'start' })
-        return scrollY
-      })
-      await visibleImages(page)
-      const lead = shelf.locator('.home-shelf-lead img')
-      await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await lead.elementHandle(), { timeout: 12_000 })
-      row.shelfCover = await lead.evaluate(img => new URL(img.currentSrc).pathname)
-      row.scrollY = await paintedScrollY(page)
-      if (mode !== 'baseline') {
-        assert.ok(Math.abs(row.scrollY - landed) <= 1, 'Browser back moved the newly selected shelf')
-        assert.ok(await shelf.locator('h2').evaluate(el =>
-          el.getBoundingClientRect().top >= document.querySelector('.site-header').getBoundingClientRect().bottom - 1),
-        'Shelf heading under the fixed header')
+    if (home.works.length) {
+      // Read the page from top to bottom: every picture loads before it is needed and nothing moves.
+      const height = await page.evaluate(() => document.documentElement.scrollHeight)
+      const step = sizes[size][1]
+      for (let y = step, index = 1; y < height; y += step, index++) {
+        await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), y)
+        await page.waitForTimeout(200)
+        await visibleImages(page)
+        await shot(page, row.key, 'page-' + String(index).padStart(2, '0'))
       }
-      await shot(page, row.key, 'scroll')
+      // On a phone the last spread slides sideways, and its pictures wait for that.
+      for (const pick of await page.locator('.home-spread--strip a.home-pick').all()) {
+        await pick.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'start', behavior: 'instant' }))
+        await page.waitForTimeout(200)
+        await visibleImages(page)
+      }
+      row.height = height
+      assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), height, 'A late picture changed the page height')
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('.home-pick img')].every(img => img.naturalWidth > 0)), 'A pick has no picture')
     }
     if (size === 'phone' || size === 'desktop') await newest(page, prefix, row)
     if (mode === 'full' && size === 'narrow') await checkFallbacks(page, prefix, row)
