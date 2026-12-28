@@ -12,14 +12,14 @@ import { ageing, COLD, LONGEST, MOVED_KG, OLDEST, plugged, THIEVES, trip, WARM }
 import { BrakeReading, LimitReading, recoverySummary, RecoveryView } from './RecoveryView'
 import { Sound } from './sound'
 import { Theatre, type MarkSet } from './theatre'
-import { pageAt, pagesOf, recoveryPages, thiefNames, WIDTHS, wordsOf, type Page } from './words'
+import { across, pageAt, pagesOf, recoveryPages, thiefNames, wordsOf, type Page } from './words'
 import './styles/ev-battery.css'
 
 type Fact = [name: string, value: string | number, unit: string]
 type Sheet = { pages: Page[]; at: number }
 const LABELS: Record<Exclude<MarkSet, ''>, string[]> = {
   layers: ['铜箔', '石墨', '隔膜', '正极', '铝箔'], home: ['锂离子', '一层碳原子'], move: ['石墨', '正极', '电子走外面'],
-  winter: ['困在石墨里的锂', '变稠的电解液'], fast: ['靠近隔膜的石墨', '靠近铜箔的石墨', '隔膜'], age: ['壳'],
+  winter: ['困在石墨里的锂', '变稠的电解液'], fast: ['靠近隔膜的石墨', '靠近铜箔的石墨', '隔膜'], age: ['壳', '困在壳里的锂'],
 }
 const degree = (t: number) => Math.round(t) + '°C', percent = (x: number) => Math.round(x * 100)
 
@@ -32,6 +32,8 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   const opener = useRef<HTMLElement | null>(null)
   const [names, setNames] = useState<MarkSet>('')
   const [broken, setBroken] = useState(false)
+  /** How wide the picture is while diving, in words. */
+  const [scale, setScale] = useState<ReturnType<typeof across> | null>(null)
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null)
   const theatre = useRef<Theatre | null>(null), sound = useRef<Sound | null>(null)
   const { muted } = useSiteBgm(), quiet = useRef(muted), calm = useWorldReducedMotion(), unlocked = useRef(false)
@@ -81,6 +83,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
     let elapsed = 0, now: MarkSet = ''
     t.onPanel = open => { if (open) sound.current?.setOn(false); else if (unlocked.current && !quiet.current) sound.current?.start() }
     t.onTick = delta => run(l, delta)
+    t.onScale = metres => setScale(old => { const next = across(metres); return old && old.line === next.line && old.n === next.n ? old : next })
     t.onHand = () => show({ ...l })
     t.onFrame = delta => {
       sound.current?.update(l, t.arrived, t.busy); t.arrived = 0; elapsed += delta; if (elapsed < .085 && !l.still) return
@@ -113,7 +116,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   const fill = (line: string) => tx(line).replace('{n}', String(words.n ?? '')).replace('{m}', String(words.m ?? ''))
   function facts(): Fact[] {
     switch (ui.step) {
-      case 'move': return [[tx('电量'), percent(ui.charge), '%'], [tx('住进石墨的锂'), (MOVED_KG * ui.charge).toFixed(1), tx('千克')]]
+      case 'move': return [[tx('住进石墨的锂'), (MOVED_KG * ui.charge).toFixed(1), tx('千克')]]
       case 'winter': { const t = trip(ui.temp); return [[tx('满电能开'), Math.round(t.left), km], [tx('暖气拿走'), Math.max(0, Math.round(t.lost.heat)), km], [tx('冷电池少给'), Math.max(0, Math.round(t.lost.battery)), km]] }
       case 'fast': { const p = plugged(ui.minutes); return [[tx('电量'), percent(p.soc), '%'], [tx('充电功率'), Math.round(p.kw), tx('千瓦')]] }
       case 'age': return [[tx('满电能开'), Math.round(trip(WARM).left * ageing(ui.years)), km]]
@@ -123,6 +126,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   function summary() {
     if (ui.step === 'regen' && ui.recovery) return recoverySummary(ui.recovery, tx)
     const list = facts(), name = tx(STEPS.find(([id]) => id === ui.step)![2])
+    if (ui.step === 'move') list.unshift([tx('电量'), percent(ui.charge), '%'])
     if (ui.step === 'winter') list.unshift([tx('室外'), Math.round(ui.temp), '°C'])
     if (ui.step === 'fast') list.unshift([tx('充电'), Math.round(ui.minutes), tx('分钟')])
     return [name, ...list.map(([label, value, unit]) => label + ' ' + value + ' ' + unit)].join(' · ')
@@ -133,7 +137,6 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
     setSheet({ pages: pagesOf(ui), at: pageAt(ui) })
   }
   const list: Step<Chapter>[] = steps(ui).map(([id, chapter, title]) => ({ id, chapter, title: tx(title), enter: () => enter(id), show: viewOf({ ...ui, step: id }) === 'dive' ? undefined : perform, seconds: id === 'move' || id === 'fast' ? 10 : 7 }))
-  const width = WIDTHS[ui.step]
 
   return (
     <WorldStage id="ev-battery" label={tx('电动车电池')} controls={controls} shade="none">
@@ -160,7 +163,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   )
 
   function slider(): ReactNode {
-    if (dive) return <Transport label={tx('钻多深')} value={ui.deep} max={6} step={.01} onChange={set} start={tx('电池包')} end={tx('锂离子')} note={width && tx(width)} readout={undefined} />
+    if (dive) return <Transport label={tx('钻多深')} value={ui.deep} max={6} step={.01} onChange={set} start={tx('电池包')} end={tx('锂离子')} note={scale && !broken ? tx(scale.line).replace('{n}', String(scale.n)) : undefined} readout={undefined} />
     switch (ui.step) {
       case 'move': return <Transport label={tx('电量')} value={ui.charge} step={.01} onChange={set} start={tx('空')} end={tx('满')} readout={percent(ui.charge) + '%'} note={tx('离子放大了，两边的距离缩短了')} />
       case 'winter': return <Transport label={tx('室外温度')} value={ui.temp} min={COLD} max={WARM} step={1} onChange={set} start={tx('冷')} end={tx('暖')} readout={degree(ui.temp)} note={tx('时速 100 公里，在外面停了一夜。模型估算')} />

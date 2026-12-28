@@ -91,9 +91,9 @@ vec3 neutral(vec3 c) {
 void main() {
   vec3 c = seen(vUv);
   if (uOpen > 0.) {
-    // A pixel on the edge of a sharp thing is part of that thing. Blurring it with what lies behind would undo the antialiasing.
-    float z = away(vUv); vec2 e = uPixel; z = min(min(z, min(away(vUv + vec2(e.x, 0.)), away(vUv - vec2(e.x, 0.)))), min(away(vUv + vec2(0., e.y)), away(vUv - vec2(0., e.y))));
-    float own = blur(z), total = 1., r = sqrt(uGrow), a = weave(gl_FragCoord.xy) * 6.28;
+    float z = away(vUv), near = z; vec2 to = vec2(0.);
+    for (int k = 0; k < 4; k++) { vec2 d = (k == 0 ? vec2(1., 0.) : k == 1 ? vec2(-1., 0.) : k == 2 ? vec2(0., 1.) : vec2(0., -1.)) * uPixel; float n = away(vUv + d); if (n < near) { near = n; to = d; } }
+    float own = blur(z), total = 1., r = sqrt(uGrow), a = weave(gl_FragCoord.xy) * 6.28; vec3 was = c;
     for (int i = 0; i < 56; i++) {
       if (r > uMost) break;
       a += 2.39996; vec2 at = vUv + vec2(cos(a), sin(a)) * uPixel * r; float far = away(at), s = blur(far);
@@ -101,6 +101,8 @@ void main() {
       c += mix(c / total, seen(at), smoothstep(r - .7, r + .7, s)); total += 1.; r += uGrow / r;
     }
     c /= total;
+    // A pixel on the rim of a sharp thing holds a part of that thing. Blurring it all with what lies behind would undo the antialiasing.
+    if (own - blur(near) > 1.) { vec3 thing = seen(vUv + to), back = seen(vUv - to), d = thing - back; c = mix(c, thing, clamp(dot(was - back, d) / max(dot(d, d), 1e-3), 0., 1.)); }
   }
   c = neutral(max(c, 0.));
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
@@ -114,6 +116,8 @@ void main() {
     const add = (g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, rx = 0, ry = 0) => { const mesh = new T.Mesh(g, m); mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, 0); scene.add(mesh); made.push(mesh) }
     add(new T.BoxGeometry(20, 12, 20), shine(.62, 0xf1f5f8), 0, 3, 0)
     add(new T.PlaneGeometry(20, 20), shine(.42, 0xe8ecef), 0, -2.9, 0, Math.PI / 2)
+    // The polished floor throws the lamps back. Foil seen from above mirrors nothing else.
+    for (const [z, w, v] of [[-5.6, 1.5, 1.7], [-3.4, 1.6, .06], [-1.2, 1, 1.25], [2.2, 2, .08], [4.6, 1.5, 1.8], [7.2, 1.6, .1]]) add(new T.PlaneGeometry(20, w), shine(v, 0xf4f7fa), 0, -2.88, z, Math.PI / 2); for (const [x, w, v] of [[-6.4, 1.3, 1.6], [6, 1.5, .07], [2.4, .8, 1.3]]) add(new T.PlaneGeometry(w, 20), shine(v, 0xfff8ee), x, -2.86, 0, Math.PI / 2)
     // Two long boxes overhead, one tall window to the left, a warm card low on the right.
     add(new T.PlaneGeometry(15, 2.6), shine(9), 0, 8.4, -2.6, Math.PI / 2); add(new T.PlaneGeometry(15, 1.5), shine(7), 0, 8.4, 3.4, Math.PI / 2)
     add(new T.PlaneGeometry(6, 7), shine(4.6, 0xf3f9ff), -9.4, 3, 1.5, 0, Math.PI / 2); add(new T.PlaneGeometry(3, 5), shine(3.2, 0xfff4e6), 9.4, 1.6, -4, 0, Math.PI / 2)
@@ -208,5 +212,14 @@ export function contact(w: number, d: number, soft: number, strength: number) {
     fragmentShader: 'uniform vec2 uHalf; uniform float uSoft, uBy; varying vec2 vAt; void main() { float d = length(max(abs(vAt) - uHalf, 0.)); gl_FragColor = vec4(.1, .14, .18, uBy * exp(-d / uSoft) * smoothstep(8., 3., d / uSoft)); }',
   })
   const mesh = new T.Mesh(new T.PlaneGeometry(w + soft * 16, d + soft * 16).rotateX(-Math.PI / 2), m); mesh.userData.own = m; return mesh
+}
+/** The joints of a clean floor laid in square tiles, fading out with distance. */
+export function tiles(size: number, reach: number) {
+  const m = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uSize: { value: size }, uReach: { value: reach } },
+    vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float uSize, uReach; varying vec2 vAt; void main() { vec2 p = vAt / uSize + .5, w = fwidth(p), d = abs(fract(p) - .5), l = 1. - smoothstep(vec2(.003), vec2(.003) + w * 1.4, .5 - d); l *= min(vec2(1.), .009 / w); gl_FragColor = vec4(.2, .28, .35, max(l.x, l.y) * .5 * exp(-dot(vAt, vAt) / uReach / uReach)); }',
+  })
+  const mesh = new T.Mesh(new T.PlaneGeometry(reach * 5, reach * 5).rotateX(-Math.PI / 2).translate(0, .0006, 0), m); mesh.userData.own = m; return mesh
 }
 export const release = (root: T.Object3D) => root.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); if (o instanceof T.InstancedMesh) o.dispose(); const m = o.userData.own as T.Material | undefined; m?.dispose() } })

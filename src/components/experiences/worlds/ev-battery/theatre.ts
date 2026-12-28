@@ -5,15 +5,15 @@ import { Fine } from '~/lib/fine-screen'
 import { DEEP, GAP, Grains, HALF, LAYERS, STACK } from './grains'
 import { depthOf, still, viewOf, type Live, type View } from './lab'
 import type { Spot } from './labels'
-import { EDGE, Lattice, LONG, WIRE } from './lattice'
+import { EDGE, Lattice, LONG, NM, WIRE } from './lattice'
 import { ageing, plugged, stranded, WARM, COLD, flow } from './model'
-import { cellAt, moduleAt, Pack } from './pack'
+import { cellAt, lidEdge, moduleAt, Pack } from './pack'
 import { incomingAmps } from './recovery'
 import { Roll } from './roll'
 import { air, clamp, ease, mix, mixAir, Studio, stuff, type Stuff } from './studio'
 
 /** What the camera looks at: a middle, a direction, and how much of the world has to fit into the free part of the page. */
-type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; h: number; /** Half sizes of the thing itself. With them the camera goes exactly as far back as it takes to show all of it. */ half?: [number, number, number] }
+type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; h: number; /** Half sizes of the thing itself. With them the camera goes exactly as far back as it takes to show all of it. */ half?: [number, number, number]; /** Corners that stick out of that box. */ out?: Array<[number, number, number]> }
 /** The free part of the page, as shares of it. */
 type Room = { x: number; y: number; w: number; h: number }
 type Eye = { x: number; y: number; z: number; yaw: number; pitch: number; away: number; sx: number; sy: number }
@@ -25,11 +25,11 @@ const AIR = {
   ice: air('#dbeaf4', '#8fb2ca', '#f2f9fd'), gold: air('#fbf3e2', '#dcc08c', '#fffaf0'), old: air('#f1efea', '#c5c0b6', '#fcfbf8'),
 }
 const KEYS: Array<(d: number, tall: boolean) => Pose> = [
-  (_, tall) => ({ x: .1, y: .24, z: 0, yaw: tall ? .34 : .6, pitch: tall ? .52 : .42, w: 1, h: 1, half: [1.22, .24, .62] }),
-  (_, tall) => ({ x: .02, y: .06, z: 0, yaw: tall ? .4 : .8, pitch: tall ? .86 : .78, w: 1, h: 1, half: [1.14, .05, .64] }),
+  (_, tall) => { const [y, z] = lidEdge(); return { x: .04, y: .05, z: 0, yaw: tall ? .5 : .62, pitch: tall ? .5 : .4, w: 1, h: 1, half: [1.18, .05, .68], out: [[-1.18, y - .05, z], [1.18, y - .05, z]] } },
+  (_, tall) => ({ x: tall ? -.1 : -.17, y: .06, z: tall ? .04 : .1, yaw: tall ? .4 : .74, pitch: tall ? .8 : .62, w: 1, h: 1, half: [tall ? .95 : .92, .05, tall ? .56 : .5] }),
   (d, tall) => { const [x, y, z] = moduleAt(Math.min(2, Math.max(d, 1.9))); return { x: x + (tall ? .4 : .12), y: y - .02, z, yaw: tall ? .84 : 1.02, pitch: tall ? .56 : .46, w: 1, h: 1, half: [tall ? .66 : .96, .07, .16] } },
   (d) => { const [x, y, z] = cellAt(Math.min(3, Math.max(d, 2.9))); return { x, y: y + .036, z, yaw: 1.13, pitch: .2, w: .068, h: .098 } },
-  (_, tall) => { const [x, y, z] = cellAt(3); return { x: x + .11, y: y + .032, z: z + .012, yaw: tall ? 1.1 : 1.3, pitch: tall ? .9 : .66, w: 1, h: 1, half: [.122, .036, .036] } },
+  (_, tall) => { const [x, y, z] = cellAt(3); return { x: x + (tall ? .104 : .11), y: y + .032, z: z + .012, yaw: tall ? 1.08 : 1.3, pitch: tall ? .62 : .58, w: 1, h: 1, half: [tall ? .104 : .122, .036, .036] } },
 ]
 const DIVE = (): Pose => { const [x, y, z] = cellAt(3); return { x: x + .0042, y: y + .0656, z: z + .0032, yaw: 1.3, pitch: .72, w: .0011, h: .0008 } }
 
@@ -43,6 +43,7 @@ export class Theatre {
   private _lattice?: Lattice
   /** A white place for the single cell. */
   private table?: T.Scene
+  private lamp?: T.DirectionalLight
   private get pack() { if (!this._pack) { this._pack = new Pack(this.stuff, this.light); this.studio.backdrop.into(this._pack.scene) } return this._pack }
   private get roll() { return this._roll ??= new Roll(this.stuff, this.light) }
   private get grains() { if (!this._grains) { this._grains = new Grains(this.stuff, this.light); this.studio.backdrop.into(this._grains.scene) } return this._grains }
@@ -53,6 +54,8 @@ export class Theatre {
   onFrame: (delta: number) => void = () => {}
   onPanel: (open: boolean) => void = () => {}
   onPlace: (set: MarkSet, spots: Spot[]) => void = () => {}
+  /** How wide the picture is where the camera looks, in metres, on the way down. */
+  onScale: (metres: number) => void = () => {}
   /** How many ions got home since the page last asked, and how busy the wire is. */
   arrived = 0
   busy = 0
@@ -81,6 +84,8 @@ export class Theatre {
   private tint = air('#ffffff', '#ffffff', '#ffffff')
   private focus = 1
   private open = 0
+  private scale = 0
+  private wasDeep = -1
   private warmTimer = 0
   private watch: ResizeObserver
   private overlays?: MutationObserver
@@ -124,7 +129,7 @@ export class Theatre {
   private place() {
     if (!this.table) {
       const s = this.table = new T.Scene(); this.studio.backdrop.into(s)
-      const sun = new T.DirectionalLight(0xfff9f0, 2.4); sun.position.set(-.1, .22, .13); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.light ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.bias = -.0004; sun.shadow.normalBias = .0002
+      const sun = this.lamp = new T.DirectionalLight(0xfff9f0, 2.4); sun.shadow.autoUpdate = false; sun.position.set(-.1, .22, .13); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.light ? 1024 : 2048); sun.shadow.radius = 5; sun.shadow.bias = -.0004; sun.shadow.normalBias = .0002
       Object.assign(sun.shadow.camera, { left: -.2, right: .3, top: .2, bottom: -.2, near: .02, far: .7 }); const [x, y, z] = cellAt(3); sun.position.add(new T.Vector3(x + .05, y, z)); sun.target.position.set(x + .05, y, z); s.add(sun, sun.target)
       const floor = new T.Mesh(new T.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), new T.ShadowMaterial({ color: 0x4a3f34, opacity: .36 })); floor.position.set(x, y - .0004, z); floor.receiveShadow = true; s.add(floor)
     }
@@ -158,12 +163,12 @@ export class Theatre {
 
   /** The camera for a pose, in the free part of the page. */
   private aim(p: Pose, room = this.room): Eye {
-    const aspect = this.wide / this.tall; if (p.half) return this.whole(p, p.half, room); return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, away: Math.max(p.w / (2 * HALF_TAN * aspect * room.w), p.h / (2 * HALF_TAN * room.h)), sx: room.x * 2 - 1, sy: 1 - room.y * 2 }
+    const aspect = this.wide / this.tall; if (p.half) return this.whole(p, p.half, room, p.out); return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, away: Math.max(p.w / (2 * HALF_TAN * aspect * room.w), p.h / (2 * HALF_TAN * room.h)), sx: room.x * 2 - 1, sy: 1 - room.y * 2 }
   }
   /** The nearest camera that still sees every corner of a box inside the free part of the page. */
-  private whole({ x, y, z, yaw, pitch }: Pose, [hx, hy, hz]: [number, number, number], room: Room): Eye {
+  private whole({ x, y, z, yaw, pitch }: Pose, [hx, hy, hz]: [number, number, number], room: Room, out: Array<[number, number, number]> = []): Eye {
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), tan = HALF_TAN * this.wide / this.tall, points: Array<[number, number, number]> = []
-    for (const a of [-hx, hx]) for (const b of [-hy, hy]) for (const c of [-hz, hz]) points.push([a * sy - c * cy, -a * sp * cy + b * cp - c * sp * sy, a * cy * cp + b * sp + c * sy * cp])
+    const add = (a: number, b: number, c: number) => points.push([a * sy - c * cy, -a * sp * cy + b * cp - c * sp * sy, a * cy * cp + b * sp + c * sy * cp]); for (const a of [-hx, hx]) for (const b of [-hy, hy]) for (const c of [-hz, hz]) add(a, b, c); for (const p of out) add(...p)
     let away = 4 * Math.hypot(hx, hy, hz) / Math.min(1, this.wide / this.tall), u = 0, v = 0
     for (let k = 0; k < 9; k++) {
       let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity; for (const [px, py, deep] of points) { const d = Math.max(away * .1, away - deep), qx = (px - u) / d, qy = (py - v) / d; l = Math.min(l, qx); r = Math.max(r, qx); b = Math.min(b, qy); t = Math.max(t, qy) }
@@ -193,7 +198,7 @@ export class Theatre {
     this.view = view; if (view === 'dive') this.depth = quick ? goal : l.held ? mix(this.depth, goal, k(9)) : this.depth + clamp(goal - this.depth, -delta * .95, delta * .62) * Math.min(1, .25 + far * 5); else this.depth = goal
     this.turn = quick ? 1 : Math.min(1, this.turn + delta / .5)
     const soft = this.soft; soft.charge = mix(soft.charge, l.charge, k(9)); soft.temp = mix(soft.temp, l.temp, k(6)); soft.years = mix(soft.years, l.years, k(7)); const at = plugged(l.minutes); soft.kw = mix(soft.kw, at.kw, k(5)); soft.soc = mix(soft.soc, at.soc, k(8))
-    if (view === 'dive') this.dive(this.depth, delta); else if (view === 'grains') this.fast(delta); else this.move(view, delta)
+    if (view === 'dive') { this.dive(this.depth, delta); const now = 2 * this.focus * HALF_TAN * this.wide / this.tall * (this.depth < 4.62 ? 1 : this.depth < 5.6 ? 1e-6 : NM * 1e-9), q = this.scale ? k(6) : 1; this.scale = Math.exp(mix(Math.log(this.scale || now), Math.log(now), q)); this.onScale(this.scale) } else if (view === 'grains') this.fast(delta); else this.move(view, delta)
     if (this.turn < 1) this.studio.melt(1 - ease(0, 1, this.turn))
     film({ theatre: this, live: l, seconds: this.seconds, eye: this.eye })
     this.studio.show(this.camera, this.focus, this.open); this.name(view); if (this.canvas.dataset.ready !== 'true') this.canvas.dataset.ready = 'true'
@@ -210,7 +215,7 @@ export class Theatre {
       this.eye = eye; this.look(eye, 1 - .8 * ease(4.1, 4.5, d)); mixAir(this.tint, AIR.pack, AIR.roll, ease(2.9, 3.7, d)); this.backdrop(); this.open = mix(mix(mix(3, 5, ease(.4, 1, d)), 10, ease(1.4, 2, d)), 30, ease(2.4, 3, d)); if (d > 3.2) this.open = mix(20, 9, ease(3.4, 4, d))
       const { group } = this.roll, [x, y, z] = cellAt(d); group.position.set(x, y, z); group.scale.setScalar(.001); this.roll.set(bare, out); const white = ease(3.02, 3.26, d)
       if (white < 1) { this.pack.set(d); if (group.parent !== this.pack.scene) this.pack.scene.add(group); this.render(this.pack.scene) }
-      if (white > 0) { if (white < 1) this.studio.keep(); const table = this.place(); if (group.parent !== table) table.add(group); this.render(table); if (white < 1) this.studio.melt(1 - white) }
+      if (white > 0) { if (white < 1) this.studio.keep(); const table = this.place(); if (group.parent !== table) { table.add(group); this.wasDeep = -1 } if (this.lamp && this.wasDeep !== d) { this.lamp.shadow.needsUpdate = true; this.wasDeep = d } this.render(table); if (white < 1) this.studio.melt(1 - white) }
       return void gl
     }
     if (d < 5.6) {
@@ -257,7 +262,7 @@ export class Theatre {
     if (view === 'grains') return this.onPlace('fast', [this.at(STACK.graphite[1] - 14, HALF, -DEEP * .6), this.at(STACK.graphite[0] + 14, HALF, -DEEP * .6), this.at(0, HALF + 7, -DEEP * .6, !this.narrow)])
     const l = this.lattice, s = this.soft
     if (view === 'winter') return this.onPlace('winter', [this.at(...l.spot('stuck'), stranded(s.temp) > .035), this.at(...l.spot('liquid'), s.temp < 8)])
-    if (view === 'age') return this.onPlace('age', [this.at(...l.spot('crust'), s.years > .8)])
+    if (view === 'age') return this.onPlace('age', [this.at(...l.spot('crust'), s.years > .8), this.at(...l.spot('caught'), s.years > 2, 2)])
     this.onPlace('move', [this.at(-EDGE - LONG / 2, -17.5, 10, true, 1), this.at(EDGE + LONG / 2, -22, 10, true, 1), this.at(-24, WIRE, 0)])
   }
 

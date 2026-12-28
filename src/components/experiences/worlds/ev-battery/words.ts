@@ -36,8 +36,12 @@ export function wordsOf(l: Live): Line {
   }
 }
 
-/** Roughly how wide the picture is, in things one can say. */
-export const WIDTHS: Partial<Record<Live['step'], string>> = { open: '画面宽约 2 米', module: '画面宽约 1 米', cell: '画面高约 10 厘米', roll: '画面宽约 20 厘米', layers: '画面宽约 0.3 毫米', home: '画面宽约 3 纳米' }
+const SCALES: Array<[metres: number, from: number, line: string]> = [[1, .9, '画面宽约 {n} 米'], [.01, .009, '画面宽约 {n} 厘米'], [.001, 9e-5, '画面宽约 {n} 毫米'], [1e-6, 9e-8, '画面宽约 {n} 微米'], [1e-9, 0, '画面宽约 {n} 纳米']]
+/** How wide the picture is, as roughly as one would say it. */
+export function across(metres: number): { line: string; n: number } {
+  const [unit, , line] = SCALES.find(([, from]) => metres >= from)!, v = metres / unit, ten = 10 ** Math.floor(Math.log10(v)), off = (k: number) => Math.abs(Math.log(k * ten / v))
+  return { line, n: Number(([1, 1.5, 2, 3, 4, 5, 6, 8, 10].reduce((a, b) => off(b) < off(a) ? b : a) * ten).toPrecision(2)) }
+}
 
 const insidePages: Page[] = [
   { title: '这是哪辆车的电池？', text: '一块虚构的电池，按常见的圆柱电芯搭出来：96 串 44 并，共 4,224 节 21700 电芯，76 千瓦时。模组外形、冷却管和铜条是示意，节数和电芯尺寸是真的。' },

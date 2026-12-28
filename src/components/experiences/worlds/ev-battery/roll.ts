@@ -84,7 +84,7 @@ export class Roll {
     const ink = new T.MeshPhysicalMaterial({ map: this.mark, transparent: true, opacity: .62, roughness: .6, metalness: .4, envMap: s.steel.envMap, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), words = new T.Mesh(new T.CylinderGeometry(R + .012, R + .012, 11, 64, 1, true, -.95, 2.1), ink); words.position.y = 17; words.userData.own = ink; this.can.add(words)
 
     // What is still wound up. Its top is drawn turn by turn; the rest is the bare copper of the last turn.
-    const copper = rolledMetal(s.copper, 7, .07), silver = rolledMetal(s.aluminium, 9, .1)
+    const copper = rolledMetal(s.copper, 19, .1), silver = rolledMetal(s.aluminium, 21, .1), coat = s.graphite.clone(); coat.bumpScale = .3
     this.side = solid(new T.CylinderGeometry(1, 1, TOP - LOW, round, 1, true).translate(0, (TOP + LOW) / 2, 0), copper, this.wound); this.side.userData.own = copper
     const face = new T.MeshPhysicalMaterial({ roughness: .5, metalness: 0, envMap: s.steel.envMap })
     face.onBeforeCompile = shader => {
@@ -97,11 +97,11 @@ export class Roll {
 
     // The four sheets that come off it, from the outside in. Near their ends both foils are bare: that is where the current leaves.
     const n = light ? 110 : 170, sheet = (fan: number, curl: number, short: number, list: Array<[T.Material, number, number, number, number, number]>) => this.sheets.push({ fan, curl, short, line: new Float32Array(POINTS * 3), strips: list.map(([m, a, b, low, high, bare]) => { const strip = new Strip(m, n, a, b, low, high); this.free.add(strip.mesh); return { strip, bare } }) })
-    sheet(1, .5, 152, [[copper, -.028, .028, LOW, TOP, 0], [s.graphite, .028, .112, LOW + 1.1, TOP - 1.1, 46], [s.graphite, -.112, -.028, LOW + 1.1, TOP - 1.1, 50]])
+    sheet(1, .5, 152, [[copper, -.028, .028, LOW, TOP, 0], [coat, .028, .112, LOW + 1.1, TOP - 1.1, 46], [coat, -.112, -.028, LOW + 1.1, TOP - 1.1, 50]])
     sheet(.34, .3, 112, [[s.separator, -.022, .022, LOW - 1, TOP + 1.1, 0]])
     sheet(-.34, -.2, 36, [[silver, -.028, .028, LOW, TOP, 0], [s.cathode, .028, .103, LOW + 1.3, TOP - 1.3, 44], [s.cathode, -.103, -.028, LOW + 1.3, TOP - 1.3, 40]])
     sheet(-1, -.5, 0, [[s.separator, -.022, .022, LOW - 1, TOP + 1.1, 0]])
-    this.sheets[2].strips[0].strip.mesh.userData.own = silver; this.group.add(this.can, this.wound, this.free)
+    this.sheets[2].strips[0].strip.mesh.userData.own = silver; this.sheets[0].strips[1].strip.mesh.userData.own = coat; this.group.add(this.can, this.wound, this.free)
   }
 
   /** `bare` 0 to 1 takes the can off; `out` 0 to 1 pulls the strip. */

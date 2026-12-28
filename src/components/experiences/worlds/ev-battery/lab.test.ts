@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { DIVE, experiment, restore, run, setup, share, slide, steps, STEPS, viewOf, type Live, type StepId } from './lab'
 import { COLD, LONGEST, OLDEST, WARM } from './model'
+import { across } from './words'
 
 const at = (id: StepId, still = false) => { const l = restore({}, still); return Object.assign(l, setup(id, l)) }
 
@@ -69,5 +70,11 @@ describe('links', () => {
     expect(l.temp).toBe(COLD); expect(l.hand).toEqual({ yaw: 0, pitch: 1, zoom: .6 })
     expect(restore({ step: 'winter', temp: 'bad' }, false).temp).toBe(WARM); expect(restore({ step: 'nowhere' }, false).step).toBe('pack')
     expect(restore({ step: 'fast', minutes: '900' }, false).minutes).toBe(LONGEST); expect(restore({ step: 'move', charge: '0' }, false).charge).toBe(0)
+  })
+})
+
+describe('how wide the picture is', () => {
+  it('says it in the unit one would use, with one figure', () => {
+    for (const [metres, n, unit] of [[4.2, 4, '米'], [.93, 1, '米'], [.31, 30, '厘米'], [.0046, 5, '毫米'], [.00048, .5, '毫米'], [15e-6, 15, '微米'], [14e-9, 15, '纳米'], [3.3e-9, 3, '纳米']] as const) { const it = across(metres); expect(it.n).toBe(n); expect(it.line).toBe('画面宽约 {n} ' + unit) }
   })
 })

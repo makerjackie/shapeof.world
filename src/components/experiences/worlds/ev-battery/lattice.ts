@@ -8,9 +8,9 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clamp, dice, ease, LITHIUM, mix, release, type Stuff } from './studio'
 
-/** Drawing units in 0.1 nm. */
+/** Drawing units in 0.1 nm, and nanometres in one drawing unit. */
 const U = 1.51, L = 1.42 * U, EMPTY = 3.35 * U, FULL = 3.7 * U, SHEETS = 7, ROOMS = SHEETS - 1
-export const EDGE = 11.5, LONG = 29, FAR = -11, NEAR = 10.5
+export const NM = .1 / U, EDGE = 11.5, LONG = 29, FAR = -11, NEAR = 10.5
 const A = 2.87 * U, PITCH = 4.73 * U, SLABS = 6
 export const HIGH = 24, WIRE = 37
 /** Where a full graphite would hold its lithium: the middle of every third hexagon. Floors fill two at a time apart, as they do in graphite. */
@@ -68,6 +68,8 @@ export class Lattice {
   private arrow: T.Mesh
   private tip = 0
   private grown = -1
+  /** A lithium in the crust that is easy to see. */
+  private held: [number, number, number] = [0, 0, 0]
   private badge: T.Mesh
   private icons: [T.Texture, T.Texture]
   private roll = dice(17)
@@ -115,7 +117,7 @@ export class Lattice {
       for (let z = FAR - 1 + shift; z < NEAR + 1.6; z += step) tube(Array.from({ length: 11 }, (_, k) => { const y = -HIGH + k * HIGH / 5; return new T.Vector3(x + wave(y, z) * .5, y, z + wave(y, z + 3)) }), .62, 40, 7)
       for (let y = -HIGH + 1.5 + shift * .6; y < HIGH; y += step * .55) tube(Array.from({ length: 12 }, (_, k) => { const z = FAR - 2 + k * (NEAR - FAR + 3.4) / 11; return new T.Vector3(x + wave(y, z) * .5, y + .6 * Math.sin(z * .62 + y * 2.3), z) }), .24 + .12 * roll(), 34, 5)
     }
-    const net = make({ color: new T.Color(.9, .92, .94), roughness: .55 }), film = add(mergeGeometries(nets), net); film.userData.own = net; nets.forEach(g => g.dispose())
+    const net = make({ color: new T.Color(.9, .92, .94), roughness: .55 }), film = add(mergeGeometries(nets), net); film.userData.own = net; this.outer.push(film); nets.forEach(g => g.dispose())
 
     // The way round for the electrons.
     const X = EDGE + LONG + 2.4, V = (x: number, y: number) => new T.Vector3(x, y, mid); this.wire = new T.CatmullRomCurve3([V(-X - 2.2, HIGH - 1), V(-X - 2.2, WIRE - 5), V(-X + 2, WIRE - .8), V(-X + 10, WIRE), V(-10, WIRE), V(10, WIRE), V(X - 10, WIRE), V(X - 4, WIRE - .8), V(X, WIRE - 5), V(X, HIGH - 1)], false, 'centripetal'); this.wire.arcLengthDivisions = 300
@@ -147,11 +149,12 @@ export class Lattice {
   /** Where a floor of the graphite is at this moment; it opens as lithium moves in. */
   floor(k: number) { return this.floorY[k] }
   /** Someone who has just moved in, for the name in the picture. */
-  spot(kind: 'lithium' | 'sheet' | 'stuck' | 'crust' | 'liquid' | 'film' | 'electron' | 'cathode'): [number, number, number] {
+  spot(kind: 'lithium' | 'sheet' | 'stuck' | 'crust' | 'caught' | 'liquid' | 'film' | 'electron' | 'cathode'): [number, number, number] {
     if (kind === 'sheet') return [-EDGE - 17, this.sheets[SHEETS - 1].position.y + .4, NEAR]
     if (kind === 'liquid') return [5.6, HIGH - 5, NEAR]
     if (kind === 'film') return [0, HIGH - 1, NEAR]
     if (kind === 'crust') return [-EDGE + 3.4, -SHEETS * EMPTY / 2 + 6, NEAR]
+    if (kind === 'caught') return this.held
     if (kind === 'electron') return [-27, WIRE, (NEAR + FAR) / 2]
     if (kind === 'cathode') return [EDGE + LONG - 7, SLABS * PITCH / 2 - 1, NEAR]
     const inside = this.ions.filter(i => i.at > .98 && i.home.z > NEAR - 6), one = inside[kind === 'stuck' ? Math.min(2, inside.length - 1) : inside.length - 1]
@@ -180,10 +183,10 @@ export class Lattice {
     let y = 0; const at: number[] = [0]; for (let k = 0; k < ROOMS; k++) { y += mix(EMPTY, FULL, ease(0, .6, load[k] / Math.max(1, most[k]))); at.push(y) }
     this.sheets.forEach((g, k) => { g.position.y = at[k] - y / 2; g.position.x = 0 }); for (let k = 0; k < ROOMS; k++) this.floorY[k] = (at[k] + at[k + 1]) / 2 - y / 2
 
-    const p = new T.Vector3(), { m, balls, halos } = this; let shells = 0
+    const p = new T.Vector3(), { m, balls, halos } = this; let shells = 0; this.held = [-EDGE + 4, 0, FAR]
     const shell = (x: number) => { const inside = clamp((EDGE - Math.abs(x)) / 3.4); if (inside <= .02) return; const r = mix(2.35, 2.95, cold) * ease(0, 1, inside); halos.setMatrixAt(shells++, m.makeScale(r, r, r).setPosition(p)) }
     this.ions.forEach((i, k) => {
-      const caught = i.stuck <= lost && i.at === 1; if (caught) { const c = this.crumbs[(k * 7) % 200]; p.set(c[0] + .5, c[1], Math.min(NEAR, c[2] + 1)) } else this.place(i, i.at, p)
+      const caught = i.stuck <= lost && i.at === 1; if (caught) { const c = this.crumbs[(k * 7) % 200]; p.set(c[0] + .5, c[1], Math.min(NEAR, c[2] + 1)); if (p.y > 0 && p.y < 11 && p.z > this.held[2]) this.held = [p.x, p.y, p.z] } else this.place(i, i.at, p)
       const r = 1.34, jit = i.at === 1 && !caught ? .1 * (1 - cold) : 0; m.makeScale(r, r, r).setPosition(p.x + jit * Math.sin(this.time * 5 + i.wave), p.y + jit * Math.cos(this.time * 4 + i.wave), p.z); balls.setMatrixAt(k, m); balls.setColorAt(k, caught ? this.grey : this.red); if (!caught && i.at > 0 && i.at < 1) shell(p.x)
     })
     this.streamers.forEach((s, k) => {

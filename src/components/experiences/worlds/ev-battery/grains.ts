@@ -4,7 +4,7 @@
  * lithium turns from black to blue, red and gold, and the grains beside the separator do so first.
  */
 import * as T from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CELL } from './model'
 import { clamp, dice, ease, mix, release, rolledMetal, type Stuff } from './studio'
 
@@ -34,9 +34,9 @@ function flake(roll: () => number, plates: number, sides: number) {
 }
 /** A cathode grain: a ball grown together from many small crystals. */
 function ball(roll: () => number, detail: number) {
-  const g = new T.IcosahedronGeometry(1, detail), at = g.getAttribute('position') as T.BufferAttribute, seeds = Array.from({ length: 74 }, () => new T.Vector3(roll() - .5, roll() - .5, roll() - .5).normalize()), v = new T.Vector3()
+  const rough = new T.IcosahedronGeometry(1, detail); rough.deleteAttribute('uv'); rough.deleteAttribute('normal'); const g = mergeVertices(rough, 1e-4), at = g.getAttribute('position') as T.BufferAttribute, seeds = Array.from({ length: 74 }, () => new T.Vector3(roll() - .5, roll() - .5, roll() - .5).normalize()), v = new T.Vector3()
   for (let k = 0; k < at.count; k++) { v.fromBufferAttribute(at, k).normalize(); let a = 9, b = 9; for (const s of seeds) { const d = v.distanceTo(s); if (d < a) { b = a; a = d } else if (d < b) b = d } v.multiplyScalar(.93 + .1 * Math.min(1, (b - a) * 5)); at.setXYZ(k, v.x, v.y, v.z) }
-  g.computeVertexNormals(); return g
+  rough.dispose(); g.computeVertexNormals(); return g
 }
 
 export class Grains {
@@ -50,6 +50,7 @@ export class Grains {
   private sun: T.DirectionalLight
   /** How far apart the layers are now, for the names. */
   gap = GAP
+  private set_ = false
 
   constructor(private s: Stuff, light: boolean) {
     const roll = this.roll; for (const k of LAYERS) { this.layers[k] = new T.Group(); this.scene.add(this.layers[k]) }
@@ -63,17 +64,17 @@ export class Grains {
     const carbon = new T.MeshPhysicalMaterial({ color: 0xffffff, metalness: .72, roughness: .34, envMap: s.steel.envMap, flatShading: false }), oxide = s.cathode.clone(); oxide.bumpMap = null; oxide.color.setRGB(.034, .038, .062); oxide.roughness = .62
     const variants = [0, 1, 2].map(() => flake(roll, light ? 5 : 7, light ? 11 : 15)), all = fill('graphite', FLAKE)
     variants.forEach((g, n) => { const own = all.filter((_, k) => k % 3 === n), mesh = new T.InstancedMesh(g, carbon, own.length), [a, b] = STACK.graphite, depth: number[] = [], luck: number[] = []; own.forEach(([x, y, z, r], k) => { e.set((roll() - .5) * 1.1, roll() * 6.28, (roll() - .5) * 1.25 + .28); mesh.setMatrixAt(k, m.compose(new T.Vector3(x, y, z), q.setFromEuler(e), new T.Vector3(r * 1.12, r * 1.5, r * 1.12))); mesh.setColorAt(k, STAGES[0][1]); depth.push(clamp((b - x) / (b - a))); luck.push(roll() - .5) }); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; if (!n) mesh.userData.own = carbon; this.layers.graphite.add(mesh); this.flakes.push({ mesh, depth, luck }) })
-    const balls = fill('cathode', BALL), round = ball(roll, light ? 5 : 9), mesh = new T.InstancedMesh(round, oxide, balls.length); balls.forEach(([x, y, z, r], k) => mesh.setMatrixAt(k, m.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(roll() * 6, roll() * 6, roll() * 6)), new T.Vector3(r, r, r)))); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.own = oxide; this.layers.cathode.add(mesh)
+    const balls = fill('cathode', BALL), round = ball(roll, light ? 7 : 10), mesh = new T.InstancedMesh(round, oxide, balls.length); balls.forEach(([x, y, z, r], k) => mesh.setMatrixAt(k, m.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(roll() * 6, roll() * 6, roll() * 6)), new T.Vector3(r, r, r)))); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.own = oxide; this.layers.cathode.add(mesh)
 
-    this.ions = new T.InstancedMesh(new T.SphereGeometry(1, 16, 12), s.lithium, SWIM); this.ions.count = 0; this.ions.frustumCulled = false; this.ions.castShadow = true; this.scene.add(this.ions)
+    this.ions = new T.InstancedMesh(new T.SphereGeometry(1, 16, 12), s.lithium, SWIM); this.ions.count = 0; this.ions.frustumCulled = false; this.scene.add(this.ions)
     for (let k = 0; k < SWIM; k++) this.swim.push({ s: roll(), y: 0, z: 0, to: 0, speed: 1, wave: roll() * 9 })
     this.swim.forEach(i => { this.send(i, .3); i.s = roll() })
-    const sun = this.sun = new T.DirectionalLight(0xfff8ec, 2.7); sun.position.set(-150, 230, 200); sun.castShadow = true; sun.shadow.mapSize.setScalar(light ? 1024 : 2048); sun.shadow.radius = 4; sun.shadow.bias = -.0006; sun.shadow.normalBias = .5; Object.assign(sun.shadow.camera, { left: -210, right: 210, top: 150, bottom: -150, near: 40, far: 620 }); this.scene.add(sun)
+    const sun = this.sun = new T.DirectionalLight(0xfff8ec, 2.7); sun.position.set(-150, 230, 200); sun.castShadow = true; sun.shadow.mapSize.setScalar(light ? 1024 : 2048); sun.shadow.radius = 4; sun.shadow.bias = -.0006; sun.shadow.normalBias = .5; sun.shadow.autoUpdate = false; Object.assign(sun.shadow.camera, { left: -210, right: 210, top: 150, bottom: -150, near: 40, far: 620 }); this.scene.add(sun)
     const floor = new T.Mesh(new T.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2).translate(0, -HALF - 9, 0), new T.ShadowMaterial({ color: 0x3d3a36, opacity: .26 })); floor.receiveShadow = true; floor.userData.own = floor.material; this.scene.add(floor)
     this.set(1); this.paint(0, 0)
   }
   /** `apart` 1 pulls the five layers from each other, 0 puts them as they are in the cell. */
-  set(apart: number) { this.gap = GAP * apart; for (const k of LAYERS) this.layers[k].position.x = APART[k] * this.gap }
+  set(apart: number) { if (this.gap === GAP * apart && this.set_) return; this.set_ = true; this.sun.shadow.needsUpdate = true; this.gap = GAP * apart; for (const k of LAYERS) this.layers[k].position.x = APART[k] * this.gap }
   middle(k: typeof LAYERS[number]) { return (STACK[k][0] + STACK[k][1]) / 2 + APART[k] * this.gap }
 
   /** Colours the graphite for a charge between 0 and 1. */
