@@ -50,9 +50,9 @@ describe('the stopped watch', () => {
     expect(wheelAngle(wheel('escape'), b) - wheelAngle(wheel('escape'), a)).toBeCloseTo(-96 * Math.PI / 180, 8)
   })
 
-  it('only routes plain visits and explicit repair links to the stopped watch', () => {
-    expect(readTrial(decodeShareState(''))?.trial).toEqual(freshTrial())
-    for (const packed of ['on:no', 'mode:whole', 'mode:apart', 'mode:how,step:lock', 'view:contact,free:1',
+  it('only routes explicit repair links to the stopped watch', () => {
+    expect(readTrial(decodeShareState('mode:repair'))?.trial).toEqual(freshTrial())
+    for (const packed of ['', 'on:no', 'mode:whole', 'mode:apart', 'mode:how,step:lock', 'view:contact,free:1',
       'mode:bad,view:train,free:1', 'mode:repair%20,view:contact', 'mode:REPAIR,beat:8']) {
       expect(readTrial(decodeShareState(packed)), packed).toBeNull()
     }

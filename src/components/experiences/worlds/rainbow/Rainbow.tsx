@@ -85,7 +85,7 @@ type ViewId = 'drop' | 'sky'
 
 const CHAPTERS = ['sky', 'drop', 'change', 'walk'] as const
 type Chapter = (typeof CHAPTERS)[number]
-const STEPS = ['bows', 'once', 'twice', 'gap', 'sun', 'mist', 'walk'] as const
+const STEPS = ['bows', 'once', 'twice', 'gap', 'sun', 'aim', 'mist', 'walk'] as const
 type StepId = (typeof STEPS)[number]
 
 type SceneStore = {
@@ -137,7 +137,11 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const notesRef = useRef<HTMLCanvasElement>(null)
   const closeupRef = useRef<{ cx: number; cy: number; radius: number; rotation: number } | null>(null)
   const incoming = useIncomingShareState()
-  const [step, setStep] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'bows'))
+  const [step, setStep] = useState<StepId>(() => {
+    const named = readOption(incoming, 'step', STEPS, 'bows')
+    // Links made while the sightline was the opening carry the Sun's height.
+    return named === 'bows' && 'sun' in incoming ? 'aim' : named
+  })
 
   // It opens on the rainbow itself.
   const [view, setView] = useState<ViewId>('sky')
@@ -181,7 +185,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     geometryTarget: 0,
     rays: 0,
     raysTarget: 0,
-    windowOpen: step === 'bows',
+    windowOpen: step === 'aim',
     observed: false,
     labels: false,
     showSecondary: true,
@@ -1301,7 +1305,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const onPointerDown = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!event.isPrimary || event.button !== 0) return
     const box = event.currentTarget.getBoundingClientRect()
-    const camera = step === 'bows' ? buildCamera({
+    const camera = step === 'aim' ? buildCamera({
       eye: [0, EYE_HEIGHT_M, 0], orbit: 1, sunElevationDeg: START_SUN, width: box.width, height: box.height,
     }) : undefined
     drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY - box.top, orbit: scene.current.orbitTarget, sun: scene.current.sunTarget, camera }
@@ -1365,23 +1369,26 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     scene.current.labels = radiusMm >= 0.04
   }
 
-  const chapterOf: Record<StepId, Chapter> = { bows: 'sky', once: 'drop', twice: 'drop', gap: 'drop', sun: 'change', mist: 'change', walk: 'walk' }
+  const chapterOf: Record<StepId, Chapter> = { bows: 'sky', once: 'drop', twice: 'drop', gap: 'drop', sun: 'change', aim: 'change', mist: 'change', walk: 'walk' }
   const words: Record<StepId, { title: string; text: string }> = {
-    bows: {
-      title: tx('彩虹为什么会有两道？'),
-      text: observed && sighting(sunElevation).crossing
-        ? tx('换一道虹，方块和圆点谁在上面？')
-        : tx('上下拖动彩虹，让弧顶穿过 20° 观察窗。'),
-    },
+    // The world's one question, in everyday words: the same line as the poster.
+    bows: { title: tx('彩虹为什么会有两道？'), text: tx('里面那道更亮。外面那道更淡，颜色顺序还正好反过来。') },
     once: { title: tx('一道彩虹，一次反射'), text: tx('阳光进入水滴时分开颜色，在内壁反射一次，再折出水面。跟着亮点走：标着 1 的地方就是反射。许多光线集中在约 42° 的方向，形成主虹。') },
     twice: { title: tx('外面那道，多反射了一次'), text: tx('另一部分光在水滴里反射两次才出来。跟着亮点数 1、2：多一次反射，留下的光更少，亮边移到约 51°，颜色也反过来。这就是副虹。') },
     gap: { title: tx('两道彩虹，把暗带夹在中间'), text: tx('回到天空：主虹内侧和副虹外侧都有额外的雨滴散射光，两圈之间却少了这部分光，于是显得更暗。这圈较暗的天空叫亚历山大暗带，并不是完全没有光。') },
     sun: { title: tx('太阳升高，两道彩虹一起下沉'), text: tx('把太阳从 12° 升到 45°。主虹先落到地平线下，外圈还剩一小段。能不能看见彩虹，要看太阳有多高、那个方向有没有水滴，不能只看是不是正午。') },
+    aim: {
+      title: tx('把彩虹拖过窗线'),
+      text: observed && sighting(sunElevation).crossing
+        ? tx('换一道虹，方块和圆点谁在上面？')
+        : tx('上下拖动彩虹，让弧顶穿过 20° 观察窗。'),
+    },
     mist: { title: tx('雨滴变小，彩虹渐渐发白'), text: tx('把水滴缩到雾滴大小，光的波动效应让色带变宽、互相重叠，彩虹便淡成白色的雾虹。把水滴调大，颜色又会分开。') },
     walk: { title: tx('你走一步，换一批雨滴送光'), text: tx('从侧面看，彩虹围绕你的头影方向。你向前走，送光的雨滴换了，角度却几乎不变，所以总也走不到彩虹脚下。底部的方向键可以让你自己试。') },
   }
   const enter: Record<StepId, () => void> = {
-    bows: () => {
+    bows: () => { applyView('sky'); applySecondary(true); scene.current.labels = true },
+    aim: () => {
       applyView('sky')
       applySecondary(true)
       // A replay must restore the observer as well as the Sun, even if
@@ -1417,7 +1424,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     go(step)
-    if (step === 'bows') {
+    if (step === 'aim') {
       const sun = readNumber(incoming, 'sun', NaN, { min: 0, max: MAX_SUN })
       if (Number.isFinite(sun)) observeSun(sun, 'shared')
     }
@@ -1425,14 +1432,14 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     if (step === 'mist') setDropRadiusMm(readNumber(incoming, 'size', 0.01, { min: 0.005, max: 2 }))
   }, [])
   useShareableState({
-    state: step === 'sun' || (step === 'bows' && observed)
+    state: step === 'sun' || (step === 'aim' && observed)
       ? { step, sun: sunElevation }
       : step === 'mist' ? { step, size: dropRadiusMm } : { step },
   })
 
   const steps: Step<Chapter>[] = STEPS.map((id) => ({
     id, chapter: chapterOf[id], title: words[id].title, enter: () => go(id), seconds: 9,
-    ...(id === 'bows' ? { show: () => observeSun(22, 'demo') } : {}),
+    ...(id === 'aim' ? { show: () => observeSun(22, 'demo') } : {}),
   }))
   const bowTop = bowTopElevationDeg(sunElevation, PRIMARY_DEG)
   const rainDistance = CURTAIN_X_M - position[0]
@@ -1463,14 +1470,14 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       </div>
       <canvas ref={notesRef} className="rb-notes" data-experience-overlay="true" aria-hidden="true" />
 
-      <WorldTitle key={step} title={words[step].title} text={words[step].text}
-        more={step === 'bows' && observed ? <a className="rb-return" href={table}><ArrowLeft aria-hidden="true" />{tx('回到元素展柜')}</a> : undefined}>
+      <WorldTitle key={step} opening={step === 'bows'} title={words[step].title} text={words[step].text}
+        more={step === 'aim' && observed ? <a className="rb-return" href={table}><ArrowLeft aria-hidden="true" />{tx('回到元素展柜')}</a> : undefined}>
         {step === 'gap' && <Action outline icon={showSecondary ? EyeSlash : Eye} onClick={() => applySecondary(!showSecondary)}>{tx(showSecondary ? '去掉外面那道' : '放回外面那道')}</Action>}
         {step === 'walk' && <Action outline icon={UserFocus} onClick={() => lookAside(!aside)}>{tx(aside ? '从自己眼里看' : '从侧面看')}</Action>}
       </WorldTitle>
 
-      {step === 'bows' && (
-        <SunWindow sun={sunElevation} observed={observed} change={observeSun} reset={() => go('bows')} />
+      {step === 'aim' && (
+        <SunWindow sun={sunElevation} observed={observed} change={observeSun} reset={() => go('aim')} />
       )}
       {(step === 'once' || step === 'twice') && (
         <Transport label={tx('入射位置')} value={Math.abs(impact)} min={0.03} max={0.985} step={0.005} start={tx('中心')} end={tx('边缘')}
@@ -1498,13 +1505,13 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         </div>
       )}
 
-      <StepBar world={WORLD_ID} shown={step === 'bows' && !!observed} label={tx('彩虹控制')} steps={steps} now={step} chapters={[
+      <StepBar world={WORLD_ID} shown={step === 'aim' && !!observed} label={tx('彩虹控制')} steps={steps} now={step} chapters={[
         { id: 'sky', label: tx('看彩虹'), icon: Bow },
         { id: 'drop', label: tx('进水滴'), icon: Drop },
         { id: 'change', label: tx('变一变'), icon: SlidersHorizontal },
         { id: 'walk', label: tx('走过去'), icon: PersonSimpleWalk },
       ]} />
-      {step !== 'bows' && <Hint>{tx(view === 'drop' ? '拖动光线，换个地方照进去' : '左右拖动换个角度')}</Hint>}
+      {step !== 'aim' && <Hint>{tx(view === 'drop' ? '拖动光线，换个地方照进去' : '左右拖动换个角度')}</Hint>}
     </WorldStage>
   )
 }

@@ -15,7 +15,7 @@ const elapsed = (v: Visit, seconds: number, fps: number) => {
 
 describe('downhill controls', () => {
   it('validates hill entry without capturing older steps or accepting malformed decisions', () => {
-    expect(readHillStep({})).toBe('descent')
+    expect(readHillStep({})).toBe('')
     for (const step of ['descent','compare']) expect(readHillStep({ step })).toBe(step)
     for (const step of ['brake','plug','car','COMPARE','constructor','compare,brake']) {
       expect(readHillStep({ step })).toBe('')

@@ -13,7 +13,7 @@ export default {
   posterHook: '从一条窝沟钻进牙髓，拉远看 28 颗牙怎样一起咬合。',
   posterSource: '牙体解剖与影像测量 · 原创实时三维示意',
   question: '表面只有一个小洞，牙齿里面发生了什么？',
-  hook: '先猜小洞里有多宽，拖动同一颗磨牙的剖面核对。再看龋坏如何发展，拆开填料、修复冠和种植体，最后合上整口牙。',
+  hook: '沿一颗磨牙的窝沟剖开牙釉质、牙本质和牙髓。拖动龋坏进程，拆看填料、修复冠和种植体，再把整口牙慢慢合上。',
   payoff:
     '牙冠上的小洞下面，病变可能已经在牙本质里铺开。补牙、根管治疗、牙冠和种植修复涉及的结构不同。模型简化了形态、过程和相对运动，诊疗要由牙医评估。',
   topicLabel: '牙齿与咬合',
@@ -24,7 +24,7 @@ export default {
       posterHook: 'Follow a groove into the pulp, then pull back to see how 28 teeth fit together.',
       posterSource: 'Dental anatomy and imaging studies · Original real-time 3D model',
       question: 'What can a tiny hole hide inside a tooth?',
-      hook: 'Estimate the width beneath a tiny opening, then move the cut through the same molar. Explore decay, take apart a filling, crown and implant, then close a full bite.',
+      hook: 'Cut through a molar to see enamel, dentin and pulp. Scrub through decay, lift a filling, a crown and an implant apart, then close a full bite.',
       payoff:
         'Decay can spread into dentin beneath a tiny opening. Fillings, root canal treatment, crowns and implants involve different structures. Anatomy, time and jaw motion are simplified. A dentist must assess treatment needs.',
       topicLabel: 'Teeth and bite',

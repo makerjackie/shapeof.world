@@ -78,12 +78,12 @@ export type Chapter = (typeof CHAPTERS)[number]
 export const SHOTS = [
   'whole',
   'fissure',
-  'predict',
   'slice',
   'pulp',
   'canals',
   'socket',
   'mineral',
+  'predict',
   'cavity',
   'filling',
   'endo',

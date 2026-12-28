@@ -222,10 +222,9 @@ export function hillShare(s: Visit): ShareState {
   }
 }
 
-/** Empty visits open at the top. The original car tour still owns every
- * other named step, including the older full-charge comparison. */
+/** A plain visit opens on the car. Only a link that names the hill starts
+ * there; the tour owns every other step, including the older full-charge one. */
 export function readHillStep(args: Record<string,string>) {
-  if (!Object.keys(args).length) return 'descent'
   return readOption(args, 'step', ['descent', 'compare'] as const, '')
 }
 

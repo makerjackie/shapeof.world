@@ -1878,16 +1878,16 @@
     },
     "electric-car": {
       "question": {
-        "zh": "同一段下坡，能多收回多少电？",
-        "en": "How much more energy can you recover on the same hill?"
+        "zh": "从踩下电门到松开电门，车轮和电池之间发生了什么？",
+        "en": "What happens between the battery and the wheels when you press the pedal and lift off?"
       },
       "hook": {
-        "zh": "调节制动力，让车停进绿区。用近满电的车重跑，再掀开车身，沿着高压线查看电池、逆变器和电机。",
-        "en": "Brake to a stop in the green bay. Repeat with a nearly full pack, then lift the body and follow the cables from the battery to the inverter and motor."
+        "zh": "抬起车壳和座舱，拆开底盘下的电池，从逆变器走进旋转的电机。上坡、松电门、踩刹车，再接上快充。",
+        "en": "Lift the body and cabin. Open the pack and follow the inverter into the spinning motor. Drive uphill, lift off, brake and connect a fast charger."
       },
       "payoff": {
-        "zh": "车轮可以带动电机发电。电池接近满电时，能接受的功率可能变小。本模型由制动盘补足制动力，停车点相同，盘上的热量却可能不同。",
-        "en": "The wheels can drive the motor as a generator. A nearly full pack can limit the power it accepts. Here, the discs make up any missing braking force. The car stops in the same place, but the discs may get hotter."
+        "zh": "动力电池、逆变器、电机和减速器把能量送到后轮。制动时，电机也能发电。回不去的能量，有一部分变成了热。",
+        "en": "The battery, inverter, motor and reduction gears deliver energy to the wheels. On braking the motor can generate electricity, but some energy escapes as heat."
       },
       "topicLabel": {
         "zh": "纯电汽车",
@@ -2357,16 +2357,16 @@
     },
     "watch-movement": {
       "question": {
-        "zh": "表已经上弦，秒针为什么还不走？",
-        "en": "The spring is wound. Why is the seconds hand still?"
+        "zh": "没有电池，机械表是怎么走的？",
+        "en": "How does a mechanical watch run without a battery?"
       },
       "hook": {
-        "zh": "搓动表冠，打开后盖，沿着咬合的齿找出卡住的地方。修好后，定格一声滴答，看看哪块红宝石接住了轮齿。",
-        "en": "Wind the crown, open the back and follow the meshing teeth to the jam. Start the watch, then freeze a tick to see a ruby catch a tooth."
+        "zh": "把手腕上的表摘下来转一圈，从表镜到底盖一层层拆开，再跟着力气走一遍：发条、齿轮、擒纵、摆轮、指针。",
+        "en": "Take the watch off, turn it round and open it from crystal to case back. Then follow the power: mainspring, gears, escapement, balance, hands."
       },
       "payoff": {
-        "zh": "挡销卡住了四轮，连同轴的小秒针也停了。拔销后轻拨摆轮，擒纵叉每秒锁放 8 次。走过两拍，擒纵轮转过一齿，小秒针走了四分之一秒。",
-        "en": "The stop traps the fourth wheel. Its arbor carries the seconds hand. Pull out the stop and nudge the balance. Eight beats a second resume. In two beats the escape wheel moves one tooth and the hand advances a quarter of a second."
+        "zh": "发条出力，齿轮传力，一把小叉子守着门，每次只放走半个齿。滴答声就是齿撞上红宝石的声音，摆轮每秒让它响 8 次，指针把数好的时间指给你看。",
+        "en": "A spring supplies the power, gears carry it, and a small fork guards the gate, letting half a tooth through at a time. The tick is a tooth hitting a ruby. The balance makes it happen eight times a second, and the hands show the count."
       },
       "topicLabel": {
         "zh": "机械钟表",
@@ -9027,8 +9027,8 @@
         "en": "What can a tiny hole hide inside a tooth?"
       },
       "hook": {
-        "zh": "先猜小洞里有多宽，拖动同一颗磨牙的剖面核对。再看龋坏如何发展，拆开填料、修复冠和种植体，最后合上整口牙。",
-        "en": "Estimate the width beneath a tiny opening, then move the cut through the same molar. Explore decay, take apart a filling, crown and implant, then close a full bite."
+        "zh": "沿一颗磨牙的窝沟剖开牙釉质、牙本质和牙髓。拖动龋坏进程，拆看填料、修复冠和种植体，再把整口牙慢慢合上。",
+        "en": "Cut through a molar to see enamel, dentin and pulp. Scrub through decay, lift a filling, a crown and an implant apart, then close a full bite."
       },
       "payoff": {
         "zh": "牙冠上的小洞下面，病变可能已经在牙本质里铺开。补牙、根管治疗、牙冠和种植修复涉及的结构不同。模型简化了形态、过程和相对运动，诊疗要由牙医评估。",
@@ -10575,8 +10575,8 @@
         "en": "Where does the outer rainbow come from, and why is it fainter and reversed, with darker sky between the two arcs?"
       },
       "hook": {
-        "zh": "把两道虹先后拖过同一条窗线，比较两种波长的光谁在上面。再走进水滴，追踪阳光反射一次和两次的路径。",
-        "en": "Bring each bow to the same sightline. Which wavelength is higher? Step inside a drop to follow sunlight through one reflection or two."
+        "zh": "先看天空里的双彩虹，再走进水滴，比较一次和两次反射。改变太阳高度与水滴大小，看彩虹下沉，或淡成白色的雾虹。",
+        "en": "Start with a double rainbow, then enter a drop to compare one reflection with two. Change the Sun’s height and the drop size to lower the bows or blend their colours into a pale fogbow."
       },
       "payoff": {
         "zh": "主虹来自水滴内的一次反射，副虹来自两次反射。多一次反射让外圈更淡、颜色反转；两圈之间缺少这两类光路送来的光，形成较暗的亚历山大暗带。",

@@ -126,5 +126,7 @@
   "换一道虹，方块和圆点谁在上面？": "Try the other bow. Which mark is higher?",
   "水滴把阳光分成连续色带，长波在上。": "Drops spread sunlight into a continuous band. Longer waves are higher here.",
   "多一次内反射，短波的方块移到上方。": "One extra reflection puts the shorter waves on top.",
-  "升高太阳看副虹，降低太阳看主虹。": "Raise the Sun for the secondary bow or lower it for the primary."
+  "升高太阳看副虹，降低太阳看主虹。": "Raise the Sun for the secondary bow or lower it for the primary.",
+  "把彩虹拖过窗线": "Drag a bow across the sightline",
+  "里面那道更亮。外面那道更淡，颜色顺序还正好反过来。": "The inner bow is brighter. The outer one is fainter, and its colours run the other way."
 }

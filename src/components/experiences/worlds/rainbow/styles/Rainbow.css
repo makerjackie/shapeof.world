@@ -13,8 +13,15 @@
 .wk .rb-walk > div { gap: 6px; padding: 0 8px; }
 .wk .rb-walk output { min-width: 108px; text-align: center; }
 
+/* The opening question sits in the empty corner of the sky, clear of both bows. */
+@container (min-aspect-ratio: 9/10) and (min-height: 511px) {
+  .wk:has(.rb-experience[data-step='bows']) .wk-title.is-opening { top: calc(var(--wk-top) + 22px); max-width: 25cqw; transform: none; }
+  .wk:has(.rb-experience[data-step='bows']) .wk-title.is-opening h1 { margin-top: 0; font-size: clamp(42px, 3.5cqw, 68px); }
+  .wk:has(.rb-experience[data-step='bows']) .wk-title.is-opening > p { max-width: 20cqw; font-size: clamp(14px, 1.05cqw, 19px); }
+}
+
 /* A single sun slider, with a reset at the same place on every attempt. */
-.rb-experience[data-step='bows'] .rb-canvas { cursor: ns-resize; }
+.rb-experience[data-step='aim'] .rb-canvas { cursor: ns-resize; }
 .wk .rb-sun > div { gap: 10px; padding: 0 6px 0 16px; }
 .wk .rb-sun > div > svg { flex: none; width: 21px; height: 21px; color: var(--wk-accent); }
 .wk .rb-sun .wk-slider { height: 42px; }

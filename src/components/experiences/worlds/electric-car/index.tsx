@@ -402,23 +402,25 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     sync()
   }
   const chapters=[
-    {id:'hill',label:tx('下坡'),icon:FlagCheckered},
     {id:'strip',label:tx('拆车'),icon:Stack},
     {id:'road',label:tx('试驾'),icon:SteeringWheel},
+    {id:'hill',label:tx('下坡'),icon:FlagCheckered},
     {id:'energy',label:tx('补能'),icon:BatteryCharging},
     {id:'space',label:tx('空间'),icon:Seat},
   ] as const
   type Group=Exclude<Chapter,'drive'>|'hill'
-  const steps:Step<Group>[]=[
+  // It opens on the whole car. The hill comes once braking has shown that
+  // the motor can charge the pack.
+  const hillSteps:Step<Group>[]=[
     {id:'descent',chapter:'hill',title:tx('下坡到站'),enter:()=>enterHill('descent'),
       show:()=>editHill(s=>demoHill(s,reduced)),seconds:ui.tried?14:7},
     {id:'compare',chapter:'hill',title:tx('近满电，重放这次制动'),enter:()=>enterHill('compare'),seconds:15},
-    ...ROUTE.map(([stop,chapter,heading]):Step<Group>=>({
-      id:stop,chapter:chapter==='drive'?'strip':chapter,title:tx(heading),enter:()=>enter(stop),
-      show:hasShow(stop)?perform:undefined,
-      seconds:stop==='plug'||stop==='lift'?11:stop==='gears'?9:7,
-    })),
   ]
+  const steps:Step<Group>[]=ROUTE.flatMap(([stop,chapter,heading]):Step<Group>[]=>[{
+    id:stop,chapter:chapter==='drive'?'strip':chapter,title:tx(heading),enter:()=>enter(stop),
+    show:hasShow(stop)?perform:undefined,
+    seconds:stop==='plug'||stop==='lift'?11:stop==='gears'?9:7,
+  },...(stop==='brake'?hillSteps:[])])
   const play={playing:!ui.paused,onPlay:pause,playLabel:tx(ui.paused?'继续':'暂停')}
   const backToSpeed=()=>{
     const s=live.current

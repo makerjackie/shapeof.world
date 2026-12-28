@@ -341,11 +341,6 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
             ? tx('洞口约 {w}。').replace('{w}', mm(ENTRANCE.mm)) + ' ' + tx(explain(v))
             : tx(explain(v))}
         >
-          {opening && (
-            <Action outline icon={Scissors} onClick={() => enter('predict')}>
-              {tx('猜洞宽')}
-            </Action>
-          )}
           {shot === 'predict' && (
             predicting ? (
               <Action outline icon={Scissors} onClick={() => demonstrate({ ...v, guess: v.guess ?? ENTRANCE.mm })}>

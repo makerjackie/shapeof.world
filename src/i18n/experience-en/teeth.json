@@ -240,8 +240,6 @@
   "充填根管": "Fill canals",
   "开口": "Access",
   "牙釉质包住牙冠，牙骨质包住牙根。打开剖面，再看里面的结构。": "Enamel covers the crown. Cementum covers the roots. Open the section to see inside.",
-  "先猜牙面的小洞里有多宽，再剖开这颗磨牙核对。": "Estimate the width under a tiny opening, then slice the molar to check.",
-  "猜洞宽": "Estimate the width",
   "小洞里面有多宽？": "How wide is it inside?",
   "洞口约 {w}。": "The opening is about {w}.",
   "横拖牙面，用虚线估计下方 1.5 mm 处的洞宽。": "Drag across the tooth to estimate the width 1.5 mm below the opening.",
@@ -263,7 +261,6 @@
   "这个洞在牙釉质下变宽了。只看洞口，猜不准里面的范围。": "This hole widens under enamel. Others can differ.",
   "我来预测": "Try an estimate",
   "再猜一次": "Try again",
-  "换回完好的磨牙。穿过白色牙釉质和淡黄牙本质，从中央窝到髓室顶约 4.8 毫米。": "Back to the intact molar. Through white enamel and pale yellow dentin, it’s about 4.8 mm from the central pit to the chamber roof.",
   "顺着开头的小沟，向脸颊一侧看。合上时，上磨牙的一枚牙尖正对下磨牙的颊沟。": "Follow that first groove toward the cheek. As the teeth meet, a cusp of the upper molar lines up with this groove.",
   "根管已充填。现在用蓝色材料修复髓室和上方的开口。": "The canals are filled. The blue material now fills the chamber and closes the opening above it.",
   "清洁、消毒后，牙医用橙色所示的材料填实根管。": "After cleaning and disinfection, the dentist fills the canals. Here the filling is shown in orange.",
@@ -294,5 +291,7 @@
   "转到侧面，第三条也露出来了。橙色标出根管里的材料，蓝色标出髓室和开口处的修复。": "From the side you can see the third canal. Orange shows the canal fillings. Blue marks the restored chamber and opening.",
   "找第三条根管": "Find the third canal",
   "重看这条沟": "Revisit the groove",
-  "跟一口面往下走": "Follow a bite"
+  "跟一口面往下走": "Follow a bite",
+  "牙面的小沟，离牙髓有多远？": "How far is it from a groove to the pulp?",
+  "从中央窝向下，穿过白色的牙釉质、淡黄的牙本质，约 4.8 毫米就到这颗牙的髓室顶。": "From the central pit, pass through white enamel and pale yellow dentin. The roof of this pulp chamber is about 4.8 mm down."
 }

@@ -210,14 +210,14 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     work.start()
   }
   const steps: Step<ModeId | 'repair'>[] = [
-    { id: 'stalled', chapter: 'repair', title: tx('秒针怎么停了？'), enter: startTrial, show: () => work.windCrown() },
-    { id: 'trace', chapter: 'repair', title: tx('力传到哪里了？'), enter: () => { if (!trial) startTrial(); work.find() }, show: work.demonstrate, seconds: 9 },
-    { id: 'contact', chapter: 'repair', title: tx('两拍走一齿'), enter: () => { if (!trial) startTrial(); work.contact() }, show: () => work.step(2) },
     { id: 'worn', chapter: 'whole', title: tx('时间的机芯'), enter: () => whole(true) },
     { id: 'held', chapter: 'whole', title: tx('转着看一圈'), enter: () => whole(false), show: turnOver },
     { id: 'apart', chapter: 'apart', title: tx('一块表，拆成这么多层'), enter: spread, seconds: 9 },
     { id: 'part', chapter: 'apart', title: tx(PIECE_TEXT[piece ?? SHOWN_PIECE].name), enter: lift },
     ...STEPS.map(id => ({ id, chapter: 'how' as const, title: tx(TOUR[id].title), enter: () => go(id), show: TOUR[id].act ? perform : undefined, seconds: 9 })),
+    { id: 'stalled', chapter: 'repair', title: tx('秒针怎么停了？'), enter: startTrial, show: () => work.windCrown() },
+    { id: 'trace', chapter: 'repair', title: tx('力传到哪里了？'), enter: () => { if (!trial) startTrial(); work.find() }, show: work.demonstrate, seconds: 9 },
+    { id: 'contact', chapter: 'repair', title: tx('两拍走一齿'), enter: () => { if (!trial) startTrial(); work.contact() }, show: () => work.step(2) },
   ]
   const toggle = () => {
     if (running) ticker.quiet()
@@ -317,8 +317,8 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
         </>
       )}
       <StepBar world="watch-movement" label={tx('选择看哪里')} steps={steps} now={here} shown={finished} chapters={[
-        { id: 'repair', label: tx('修表'), icon: Wrench },
         { id: 'whole', label: tx('整块表'), icon: WatchIcon }, { id: 'apart', label: tx('拆开看'), icon: Stack }, { id: 'how', label: tx('怎么走的'), icon: GearSix },
+        { id: 'repair', label: tx('修表'), icon: Wrench },
       ]} />
       {((!trial && (mode === 'whole' || (mode === 'apart' && piece))) || trial?.view === 'dial') && <Hint>{tx(mode === 'whole' && worn ? '拖动换个角度 · 滚轮或双指缩放' : '拖动转一圈 · 滚轮或双指缩放')}</Hint>}
       <Tools>

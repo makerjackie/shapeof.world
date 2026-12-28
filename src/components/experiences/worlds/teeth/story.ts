@@ -9,21 +9,16 @@ export const chapters: Record<Chapter, string> = {
 }
 
 export const scenes: Record<Shot, { chapter: Chapter; title: string; body: string }> = {
-  whole: { chapter: 'look', title: '拆开一口牙', body: '先猜牙面的小洞里有多宽，再剖开这颗磨牙核对。' },
+  whole: { chapter: 'look', title: '拆开一口牙', body: '牙面的小沟，离牙髓有多远？' },
   fissure: {
     chapter: 'look',
     title: '牙尖之间，藏着一条沟',
     body: '这是下颌第一恒磨牙。五个牙尖负责磨碎食物，交会的窝沟也容易留下牙菌斑。',
   },
-  predict: {
-    chapter: 'look',
-    title: '小洞里面有多宽？',
-    body: '横拖牙面，用虚线估计下方 1.5 mm 处的洞宽。',
-  },
   slice: {
     chapter: 'inside',
     title: '从窝沟剖进去',
-    body: '换回完好的磨牙。穿过白色牙釉质和淡黄牙本质，从中央窝到髓室顶约 4.8 毫米。',
+    body: '从中央窝向下，穿过白色的牙釉质、淡黄的牙本质，约 4.8 毫米就到这颗牙的髓室顶。',
   },
   pulp: { chapter: 'inside', title: '牙里有一团软组织', body: '红色的是牙髓。血管带来养分，金色的神经纤维能传递痛觉信号。' },
   canals: { chapter: 'inside', title: '两条牙根，几条根管？', body: '从正面看，狭长的通道似乎只有两条。试着让牙体变透明。' },
@@ -36,6 +31,11 @@ export const scenes: Record<Shot, { chapter: Chapter; title: string; body: strin
     chapter: 'decay',
     title: '一块白斑的来路',
     body: '细菌利用糖产酸，金色小点表示流失的矿物质。常吃甜食，釉质可能来不及补回，出现白斑。',
+  },
+  predict: {
+    chapter: 'decay',
+    title: '小洞里面有多宽？',
+    body: '横拖牙面，用虚线估计下方 1.5 mm 处的洞宽。',
   },
   cavity: { chapter: 'decay', title: '小洞下面有多深？', body: '拖动进程，看看同一条沟下面发生了什么。' },
   filling: {

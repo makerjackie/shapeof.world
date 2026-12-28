@@ -12,7 +12,7 @@ export default {
     posterSource: '浏览器内实时几何光学 · 斯涅尔定律与菲涅尔透过率 · 水的色散按 Huibers 经验式计算 · 从侧面到第一视角的连续镜头',
     posterPosition: '50% 45%',
     question: '外面那道彩虹从哪里来，为什么更淡、颜色相反，两圈之间还更暗？',
-    hook: '把两道虹先后拖过同一条窗线，比较两种波长的光谁在上面。再走进水滴，追踪阳光反射一次和两次的路径。',
+    hook: '先看天空里的双彩虹，再走进水滴，比较一次和两次反射。改变太阳高度与水滴大小，看彩虹下沉，或淡成白色的雾虹。',
     payoff: '主虹来自水滴内的一次反射，副虹来自两次反射。多一次反射让外圈更淡、颜色反转；两圈之间缺少这两类光路送来的光，形成较暗的亚历山大暗带。',
     topicLabel: '几何光学',
     translations: {
@@ -22,7 +22,7 @@ export default {
         posterHook: 'The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.',
         posterSource: 'Real-time in-browser geometric optics · Snell\'s law with Fresnel throughput · water dispersion after Huibers · one continuous camera from side view to first person',
         question: 'Where does the outer rainbow come from, and why is it fainter and reversed, with darker sky between the two arcs?',
-        hook: 'Bring each bow to the same sightline. Which wavelength is higher? Step inside a drop to follow sunlight through one reflection or two.',
+        hook: 'Start with a double rainbow, then enter a drop to compare one reflection with two. Change the Sun’s height and the drop size to lower the bows or blend their colours into a pale fogbow.',
         payoff: 'One internal reflection makes the primary bow; two make the secondary. The extra reflection makes the outer bow fainter and reverses its colours. Less light from these two paths reaches the gap, forming Alexander’s dark band.',
         topicLabel: 'Geometric optics',
       },
