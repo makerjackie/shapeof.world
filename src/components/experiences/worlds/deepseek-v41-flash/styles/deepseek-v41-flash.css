@@ -1,3 +1,5 @@
+/* The cutaway keeps its own light. The page before it is paper, with the world's red. */
+.wk:has(> .ds41) { --wk-accent: #ffc873; }
 /* This world reflows the shared kit within a single unobstructed viewport.
    Warm = selected, teal = causal encoder, periwinkle = decoder. */
 .ds41 {
@@ -456,3 +458,13 @@
 :is(.ds-contrast,.ds-coordinates) th { font-weight:560; }
 :is(.ds-contrast,.ds-coordinates) th:first-child { text-align:left; }
 .ds-contrast td[data-best=true] { color:var(--wk-accent); }
+
+/* Way back to the five steps, beside the site's mark like a breadcrumb. */
+.wk .ds-return { position: absolute; left: calc(var(--ds-margin) + 186px); top: 11px; gap: 5px; height: 36px; padding: 0 15px 0 10px; border: 1px solid #a9d9ec4d; border-radius: 20px; background: #06131dcc; color: #dbe9f1; font-size: 13px; }
+.wk .ds-return svg { width: 15px; height: 15px; }
+@media (hover: hover) { .wk .ds-return:hover { border-color: #ffc873; color: #ffe1ad; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .wk .ds-return { left: 66px; } }
+@container (max-height: 510px) and (orientation: landscape) { .wk .ds-return { left: 232px; top: 8px; height: 32px; } }
+/* The site's bar spans the whole width above it. Only its own buttons should catch a press. */
+.experience-page:has(.ds-return) .experience-header { pointer-events: none; }
+.experience-page:has(.ds-return) .experience-header :is(a, button, summary) { pointer-events: auto; }

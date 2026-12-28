@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { chromium, webkit, firefox } from 'playwright'
 import { strict as assert } from 'node:assert'
 
-export const origin = 'http://127.0.0.1:47112'
+export const origin = process.env.DS12_ORIGIN ?? 'http://127.0.0.1:47112'
 export const id = 'deepseek-v41-flash'
 export const devices = {
   desktop: {width:1440,height:900}, phone:{width:390,height:844}, wide:{width:844,height:390},
@@ -64,7 +64,8 @@ export async function prepare(browser, device='desktop', options={}) {
   page.on('response',r=>{ if(r.status()>=400) logs.push({device,status:r.status(),url:r.url().slice(0,200)}) })
   return page
 }
-export async function openWorld(page,lang,shared='') {
+/** These checks are about the cutaway. Without a link the world opens on the five steps, see page/. */
+export async function openWorld(page,lang,shared='at:tokens') {
   const search = new URLSearchParams({qa:'1',ghost:'0'})
   if(shared) search.set('s',shared)
   const url = origin + (lang==='zh'?'/zh/':'/') + id + '?' + search

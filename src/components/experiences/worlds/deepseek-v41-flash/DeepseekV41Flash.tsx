@@ -1,5 +1,5 @@
 import {
-  ArrowCounterClockwise, ArrowUUpLeft, Graph, Stack, ImageSquare, MagnifyingGlassMinus,
+  ArrowCounterClockwise, ArrowUUpLeft, CaretLeft, Graph, Stack, ImageSquare, MagnifyingGlassMinus,
   MagnifyingGlassPlus, PenNib, SpeakerHigh, SpeakerSlash, TextT,
 } from '@phosphor-icons/react'
 import { memo, type SyntheticEvent } from 'react'
@@ -24,12 +24,12 @@ const tabs = [
   {id:'route', icon:Graph}, {id:'write', icon:PenNib},
 ] as const
 
-export function DeepseekV41Flash({ controls }: { controls: ExperienceControls }) {
+export function DeepseekV41Flash({ controls, onBack }: { controls: ExperienceControls; onBack?: () => void }) {
   const {locale} = useI18n()
-  return <Journey key={locale} controls={controls} />
+  return <Journey key={locale} controls={controls} onBack={onBack} />
 }
 
-function Journey({ controls }: { controls: ExperienceControls }) {
+function Journey({ controls, onBack }: { controls: ExperienceControls; onBack?: () => void }) {
   const tx = useExperienceI18n()
   const { locale } = useI18n()
   const ui = useSession(locale === 'en' ? 'en' : 'zh')
@@ -55,6 +55,7 @@ function Journey({ controls }: { controls: ExperienceControls }) {
     <div className="ds41" data-at={s.at} data-depth={s.depth||undefined} data-language={lab.lang} data-shown={s.shown} data-lens={hasNetwork&&s.focus||undefined}
       onPointerDownCapture={ui.beginGesture} onKeyDownCapture={e=>{if(!e.repeat)ui.beginGesture()}}
       data-local={lab.local || undefined} data-calm={reduced || undefined} data-focus={s.focus || undefined}>
+      {onBack && <button type="button" className="ds-return" data-experience-overlay="true" onClick={onBack}><CaretLeft aria-hidden="true" />{copy.line('回到「同一个苹果」', 'Back to “bank”')}</button>}
       <div className="ds-page">
         <div className="ds-column">
           <WorldTitle key={s.at + '-' + s.shown} opening={opening}
