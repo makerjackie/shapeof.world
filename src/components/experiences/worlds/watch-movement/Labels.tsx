@@ -5,8 +5,9 @@ import { Pin } from '~/components/experiences/world-kit'
 import type { Mark, PieceId } from './content'
 import { gripFor, useDrag, type Adjust } from './drag'
 import { around, caption, nearest, upright, type Position, type Rect, type Size } from './layout'
+import type { Press } from './repair'
 import type { Stage } from './stages'
-import { follow, type Parts } from './Watch'
+import { follow, type Parts, type View } from './Watch'
 
 type Tag = {
   mark: Mark
@@ -38,7 +39,7 @@ export function useLabels() {
 
 export function Labels({ board, stage, marks, measure, picked, hover, names, onPick, onAdjust }: {
   board: Sheet; stage: Stage; marks: Mark[]; measure: (size: Size, space: Margins) => void
-  picked: PieceId | null; hover: PieceId | null; names: (mark: Mark) => string; onPick: (piece: PieceId) => void; onAdjust: Adjust
+  picked: PieceId | null; hover: PieceId | null; names: (mark: Mark) => string; onPick: (piece: PieceId, mark: Mark, point?: Press) => void; onAdjust: Adjust
 }) {
   const host = useRef<HTMLDivElement>(null), drag = useDrag(stage)
   useLayoutEffect(() => {
@@ -62,18 +63,21 @@ export function Labels({ board, stage, marks, measure, picked, hover, names, onP
         const rect = { left: Math.floor(b.left - page.left), top: Math.floor(b.top - page.top), right: Math.ceil(b.right - page.left), bottom: Math.ceil(b.bottom - page.top) }
         // The shared title rises by eight pixels. Reserve its complete path,
         // including both narrow side gutters on an upright screen.
-        if (element instanceof HTMLElement && element.matches('.wk-title:not(.is-opening)')) {
+        if (element instanceof HTMLElement && element.matches('.wk-title:not(.is-opening), .wm-clue')) {
           rect.top = element.offsetTop
           rect.bottom = rect.top + element.offsetHeight + 8
           if (upright(page)) { rect.left = 0; rect.right = page.width }
           else rect.right += 8
         }
         taken.push(rect)
-        if (element === header || (element.classList.contains('wk-title') && upright(page))) top = Math.max(top, rect.bottom)
+        if (element === header || (element.matches('.wk-title, .wm-clue') && upright(page))) top = Math.max(top, rect.bottom)
         if (element.matches('.wk-transport, .wk-steps, .wk-hint')) bottom = Math.min(bottom, rect.top)
+        // In portrait the tools sit above the rail. Keep the bottom of the
+        // balance clear of those four touch targets on the open movement.
+        if (upright(page) && element.matches('.wk-tools') && root.querySelector('.wm-meter')) bottom = Math.min(bottom, rect.top)
       }
       if (header) add(header)
-      root.querySelectorAll('.wk-title, .wk-tools, .wk-steps, .wk-transport, .wk-transport > p, .wk-hint').forEach(add)
+      root.querySelectorAll('.wk-title, .wm-clue, .wk-tools, .wk-steps, .wk-transport, .wk-transport > p, .wk-hint').forEach(add)
       for (const t of tags) t.size = { width: t.title.offsetWidth, height: t.title.offsetHeight }
       board.current = { tags, taken, size: page, pivot: board.current.pivot }
       // During a rotation the DOM can resize a frame ahead of the WebGL
@@ -86,7 +90,7 @@ export function Labels({ board, stage, marks, measure, picked, hover, names, onP
       resize.disconnect()
       resize.observe(root)
       if (header) resize.observe(header)
-      root.querySelectorAll('.wk-title, .wk-tools, .wk-steps, .wk-transport, .wk-hint').forEach(el => resize.observe(el))
+      root.querySelectorAll('.wk-title, .wm-clue, .wk-tools, .wk-steps, .wk-transport, .wk-hint').forEach(el => resize.observe(el))
       for (const t of tags) resize.observe(t.title)
       bounds()
     }
@@ -100,19 +104,23 @@ export function Labels({ board, stage, marks, measure, picked, hover, names, onP
     }
   }, [board, marks, measure])
 
+  const adjustment = (m: Mark) => gripFor(stage === 'held' && m.part === 'crown' ? 'spring' : stage, m.part)
   return <div ref={host} className="wm-labels" data-experience-overlay="true">
     <div aria-hidden="true">{marks.map(m => <i key={m.part + m.piece} />)}</div>
     <div>{marks.map(m => <div key={stage + m.part + m.piece} className="wm-mark" data-part={m.part}
-      data-adjust={gripFor(stage, m.part)}
+      data-adjust={adjustment(m)}
       onPointerDown={e => {
-        const grip = gripFor(stage, m.part)
+        const grip = adjustment(m)
         if (grip && e.isPrimary && e.button === 0) drag.adjust(e.nativeEvent, grip, onAdjust)
       }}
       onClickCapture={e => {
-        if (e.detail && gripFor(stage, m.part) && drag.moved.current) e.stopPropagation()
+        if (e.detail && adjustment(m) && drag.moved.current) e.stopPropagation()
       }}
       data-hand={m.piece === 'hands' && (stage === 'hours' || stage === 'hands') || undefined}>
-      <Pin label={names(m)} always={picked ? picked === m.piece : m.always || hover === m.piece} onClick={() => onPick(m.piece)} />
+      <Pin label={names(m)} always={picked ? picked === m.piece : m.always || hover === m.piece} onClick={(event?: React.MouseEvent) => {
+        const point = event?.detail ? { clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp } : undefined
+        onPick(m.piece, m, point)
+      }} />
     </div>)}</div>
   </div>
 }
@@ -124,6 +132,14 @@ function placeName(tag: Tag, center: Position, size: Size, taken: Rect[], spread
   if (!dot) return false
   const x = Math.ceil(label.width / 2), y = Math.ceil(label.height / 2)
   const wanted = caption(dot, center, label, size.width < 760 || size.height < 520)
+  if (tag.mark.part === 'stop') {
+    // Preserve the whole handle as a physical target. At maximum zoom the
+    // caption can always find space above or below even on a narrow phone.
+    const r = Math.min(size.width * .115, size.height * .118)
+    taken.push(around(dot, r, r))
+    wanted.x = dot.x - r - x - 24
+    wanted.y = dot.y + (dot.y < center.y ? -.4 : .4) * r
+  }
   // The open watch is a column or a row. Keep the words either side of it.
   if (spread) {
     if (upright(size)) {
@@ -148,7 +164,7 @@ function placeName(tag: Tag, center: Position, size: Size, taken: Rect[], spread
 
 /** Project after both the watch and the orbit rig have moved. Reserve the dots
  * before any words, so a long English label can never cover a neighbouring part. */
-export function ProjectLabels({ board, watch, parts }: { board: Sheet; watch: RefObject<Group | null>; parts: RefObject<Parts> }) {
+export function ProjectLabels({ board, watch, parts, view }: { view: RefObject<View>; board: Sheet; watch: RefObject<Group | null>; parts: RefObject<Parts> }) {
   const p = useMemo(() => new Vector3(), [])
   useFrame(({ camera, controls }) => {
     const group = watch.current, sheet = board.current
@@ -157,6 +173,7 @@ export function ProjectLabels({ board, watch, parts }: { board: Sheet; watch: Re
     camera.updateMatrixWorld()
     for (const t of sheet.tags) {
       const m = t.mark
+      if (m.part === 'stop' && !view.current.stopReady) { t.projected = undefined; continue }
       const v = follow(parts.current, m.part, m.at, !!m.turns, p).applyMatrix4(group.matrixWorld).project(camera)
       // A part outside the lens has no screen point to identify.
       t.projected = Math.abs(v.z) > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1

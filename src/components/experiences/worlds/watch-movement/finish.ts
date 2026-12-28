@@ -10,7 +10,10 @@ type Grain = 'none' | 'perlage' | 'stripes' | 'spiral' | 'circle' | 'line' | 'ra
 type Cloth = 'skin' | 'leather' | 'wool'
 type Look = { color: string; rough: number; grain?: Grain; spread?: number; scratch?: number; gem?: boolean; metal?: number; cloth?: Cloth; glass?: boolean }
 /** Set per part: how far it has dissolved, how far it steps back, how strongly it is pointed out. */
-export type Tone = { fade: { value: number }; dim: { value: number }; glow: { value: number } }
+export type Tone = {
+  fade: { value: number }; dim: { value: number }; glow: { value: number }
+  contact?: { value: T.Vector3 }; witness?: { value: T.Vector3 }
+}
 
 const LOOKS: Record<string, Look> = {
   plate: { color: '#737881', rough: .31, grain: 'perlage', spread: .13, scratch: .42 },
@@ -132,18 +135,32 @@ const CLOTHS: Record<Cloth, string> = {
     normal = bumped(normal, (smoothstep(0., .8, loops) * .22 + fuzz * .12) * near1);`,
 }
 
-function finish(name: string, look: Look): T.Material {
+function finish(name: string, look: Look, part?: string): T.Material {
   const metal = look.metal ?? 1, tone: Tone = { fade: { value: 0 }, dim: { value: 0 }, glow: { value: 0 } }
   const material = new T.MeshPhysicalMaterial({ color: look.color, metalness: metal, roughness: look.rough, name })
   material.userData.tone = tone
   if (look.gem) { material.ior = 1.76; material.clearcoat = 0 }
-  // Clear glass only adds what it mirrors.
-  if (look.glass) { material.blending = T.AdditiveBlending; material.transparent = true; material.depthWrite = false; material.ior = 1.6 }
+  // Coated crystal. Retain its edge reflection without whitening the face
+  // when the narrow lamp passes across the dial.
+  if (look.glass) {
+    material.blending = T.AdditiveBlending; material.transparent = true; material.depthWrite = false
+    material.ior = 1.6; material.specularIntensity = .6
+  }
+  // The gold needle narrows to 0.10 mm. A satin top keeps it visible against
+  // the dark subdial even at an angle where the polished side reflects black.
+  if (part === 'secondHand' && name === 'gold') {
+    material.roughness = .23; material.metalness = .7
+    material.emissive.set('#ce891a'); material.emissiveIntensity = .32
+  }
+  if (part === 'escape' || (part === 'fork' && look.gem)) tone.contact = { value: new T.Vector3() }
+  if (part === 'escape' && name === 'steel') tone.witness = { value: new T.Vector3() }
   if (look.cloth === 'skin') material.vertexColors = true
   if (look.cloth === 'wool') { material.sheen = .6; material.sheenRoughness = .6; material.sheenColor.set('#8fa0b8') }
   const grain = look.grain ?? 'none', cloth = look.cloth
-  material.customProgramCacheKey = () => `watch-${grain}-${look.gem ? 'gem' : look.glass ? 'glass' : cloth ?? 'metal'}`
+  material.customProgramCacheKey = () => `watch-${grain}-${look.gem ? 'gem' : look.glass ? 'glass' : cloth ?? 'metal'}${tone.witness ? '-tooth' : tone.contact ? '-lock' : ''}`
   material.onBeforeCompile = shader => {
+    if (tone.contact) shader.uniforms.uContact = tone.contact
+    if (tone.witness) shader.uniforms.uWitness = tone.witness
     shader.uniforms.uSpread = { value: look.spread ?? 0 }
     shader.uniforms.uScratch = { value: look.scratch ?? 0 }
     shader.uniforms.uBand = { value: 2.55 }
@@ -156,6 +173,8 @@ function finish(name: string, look: Look): T.Material {
       .replace('#include <common>', `#include <common>
 varying vec3 vPart; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ;
 uniform float uSpread, uScratch, uBand, uShade, uFade, uDim, uGlow;
+${tone.contact ? 'uniform vec3 uContact;' : ''}
+${tone.witness ? 'uniform vec3 uWitness;' : ''}
 float hash1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
 float line1(float x) { float i = floor(x), f = fract(x); return mix(hash1(i), hash1(i + 1.), f * f * (3. - 2. * f)); }
 /** Scratches of three widths; each fades out before it can shimmer. */
@@ -193,8 +212,18 @@ diffuseColor.rgb *= shade * (1. + mark * .3);`)
              totalEmissiveRadiance += (ruby + flash) * (.74 + .26 * edge) * (1. - .4 * rim);`
           : grain === 'none'
             ? 'radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);'
-            : `for (int k = -3; k <= 3; k++) { float t = float(k) / 3.;
-              radiance += getIBLRadiance(geometryViewDir, normalize(geometryNormal + fanDir * t * uSpread * grainStrength), material.roughness + .03) * (.25 - .13 * abs(t)) * .807; }`))
+            : `
+#if NUM_DIR_LIGHT_SHADOWS > 0
+              for (int k = -3; k <= 3; k++) { float t = float(k) / 3.;
+                radiance += getIBLRadiance(geometryViewDir, normalize(geometryNormal + fanDir * t * uSpread * grainStrength), material.roughness + .03) * (.25 - .13 * abs(t)) * .807; }
+#else
+              // In the shadowless pass use one broader reflection. Tilt it
+              // across the same grooves to keep the grain visible on rotation.
+              float spread = uSpread * grainStrength;
+              vec3 satin = normalize(geometryNormal + fanDir * dot(geometryViewDir, fanDir) * spread * .65);
+              radiance += getIBLRadiance(geometryViewDir, satin, min(1., material.roughness + spread * .53));
+#endif
+`))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
   // Whatever hides the lamp also hides it from the mirror finish.
@@ -209,13 +238,25 @@ ${cloth === 'skin' ? `// Light travels a little way under the skin and comes out
       .replace('#include <opaque_fragment>', `${look.glass ? '' : `outgoingLight *= 1. - uDim;
 float facing = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.);
 outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.32, 1.12, .78), uGlow) + vec3(1., .56, .17) * uGlow * (.035 + facing * .5);`}
+${tone.contact ? `// A small pool of warm light on the two touching faces.
+float contactRadius = length(vPart.xy - uContact.xy);
+float contact = uContact.z * (1. - smoothstep(.025, .215, contactRadius));
+outgoingLight *= mix(vec3(1.), vec3(1.08, .83, .46), contact);
+outgoingLight += contact * vec3(.74, .29, .042);` : ''}
+${tone.witness ? `// A blued witness dot with a slim, bright rim on one tooth.
+float dMark = length(vPart.xy - uWitness.xy);
+float aaMark = max(.001, .5 * fwidth(dMark));
+float ink = 1. - smoothstep(.071 - aaMark, .071 + aaMark, dMark);
+float lip = smoothstep(.05 - aaMark, .05 + aaMark, dMark);
+vec3 spotColour = mix(vec3(.012, .105, .39), vec3(.88, .87, .78), lip);
+outgoingLight = mix(outgoingLight, spotColour, ink * uWitness.z);` : ''}
 #include <opaque_fragment>`)
   }
   return material
 }
 
 /** Every part gets its own copies, so it can dissolve, step back or light up on its own; the programs are shared. */
-export function makeFinish(name: string): T.Material { return finish(name, LOOKS[name] ?? LOOKS.satin) }
+export function makeFinish(name: string, part?: string): T.Material { return finish(name, LOOKS[name] ?? LOOKS.satin, part) }
 export const toneOf = (material: T.Material) => material.userData.tone as Tone
 
 /** A dark room with soft lamps, drawn once and reflected by every surface. */
@@ -240,7 +281,8 @@ export function makeStudio(renderer: T.WebGLRenderer): T.WebGLRenderTarget {
   lamp(16, 16, [0, -9, .5], .55, '#dfe8f6', .9)         // soft floor, for whoever looks from below
   lamp(.62, 8, [-9.8, 3.5, -3.6], 6.2, '#fff3dc', .6)   // picks out the edge of a screw or jewel
   lamp(8, .75, [1, 8, 6], 3.2, '#d5ebff', .65)         // reflected in the near side of the crystal
-  const pmrem = new T.PMREMGenerator(renderer), target = pmrem.fromScene(room, 0, .1, 60, { size: 512 })
+  const cores = typeof navigator === 'undefined' ? 0 : navigator.hardwareConcurrency
+  const pmrem = new T.PMREMGenerator(renderer), target = pmrem.fromScene(room, 0, .1, 60, { size: cores > 0 && cores <= 4 ? 256 : 512 })
   pmrem.dispose()
   room.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose() } })
   return target

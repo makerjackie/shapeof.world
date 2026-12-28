@@ -120,3 +120,78 @@
   background: linear-gradient(#050a1188, #050a11ef 45% 65%, #050a1188),
     url('/assets/posters/phone-elements.webp') center / cover;
 }
+
+/* A small resolution target, always driven by the same rays as the sensor.
+ * Hold space for the clue and action so selecting a part never shifts the lens. */
+.wk .pe-focus { width: min(30cqw, 400px); min-height: 232px; }
+.wk .pe-focus .wk-kicker { gap: 11px; letter-spacing: .02em; }
+.wk .pe-focus .wk-kicker::before { display: none; }
+.wk .pe-focus .wk-kicker button { background: #ddeaf614; }
+.wk .pe-focus .wk-kicker strong { display: block; color: #fff; font-weight: 540; font-size: 16px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.wk .pe-focus .pe-target {
+  flex: none; display: block; font-size: clamp(50px, 5cqw, 72px);
+  width: 1em; height: 1em; overflow: hidden; border-radius: 50%;
+  border: 1px solid #ffb96c; box-shadow: 0 0 0 3px #172330, 0 0 0 4px #ffb96c44;
+}
+.wk .pe-focus .pe-target[data-sharp] { border-color: #81e3fc; box-shadow: 0 0 0 3px #172330, 0 0 0 4px #81e3fc55; }
+.wk .pe-target > span { display: block; width: 100%; height: 100%; font-size: inherit; background: repeating-conic-gradient(#e9f7ff 0 10deg, #182433 10deg 20deg); }
+.pe-focus h2 small { font-size: .56em; color: var(--wk-accent); }
+.wk .pe-focus .wk-card {
+  position: static; display: flex; align-items: baseline; gap: 9px;
+  transform: none; width: 100%; max-height: none; box-sizing: border-box; overflow: visible;
+  border-radius: 12px; padding: 8px 11px; backdrop-filter: none;
+}
+.wk .pe-focus .wk-card-head { display: none; }
+.wk .pe-focus .wk-card h3 { flex: none; font-size: 14px; color: var(--wk-accent); margin: 0; }
+.wk .pe-focus .wk-card-body { line-height: 1.48; }
+.pe-probe { position: absolute; top: 0; left: 0; translate: -50% -50%; }
+.wk .pe-probe .wk-pin { width: auto; min-width: 56px; height: 44px; border-radius: 18px; }
+.wk .pe-probe .wk-pin::before, .wk .pe-probe .wk-pin::after { display: none; }
+.wk .pe-probe .wk-pin span { position: static; transform: none; border-radius: 22px; padding: 8px 13px; }
+.wk .pe-probe:is([data-selected], :hover) .wk-pin span { color: #ffd195; border-color: #ffbd69; background: #271c15ed; }
+@container (min-height: 511px) {
+  .wk:has(.pe-focus .wk-card) .wk-transport > p { display: block; }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk .pe-focus { width: calc(100cqw - 2 * var(--wk-start)); min-height: 201px; }
+  .wk .pe-focus .pe-target { font-size: 52px; }
+  .wk .pe-focus .wk-actions { margin-top: 7px; }
+  .wk .pe-focus .wk-card { padding: 6px 10px; }
+  .wk .pe-focus .wk-card-body { font-size: 13px; }
+  .wk:has(.pe-focus) .wk-transport > div { gap: 9px; padding-left: 15px; }
+}
+@container (max-width: 400px) and (max-height: 690px) {
+  /* On a short phone give the magnet its own row, level with the
+     diagnosis. Keep the same free space when the clue changes. */
+  .wk:has(.pe-stage) .wk-title.pe-focus {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: max-content minmax(44px, auto) auto;
+    min-height: 146px; column-gap: 5px; align-items: center; align-content: start;
+  }
+  .wk .pe-focus .wk-kicker { grid-column: 1 / -1; }
+  .wk:has(.pe-stage) .wk-title.pe-focus h2 { grid-area: 2 / 1; margin: 0; font-size: clamp(17px, 5cqw, 20px); }
+  .wk .pe-focus > :is(p:not(.wk-kicker), div[aria-live]) { grid-column: 1 / -1; grid-row: 3; }
+  .wk:has(.pe-stage) .pe-focus .wk-actions { grid-area: 2 / 2; margin: 0; }
+  .wk:has(.pe-stage) .pe-focus .wk-action { min-height: 36px; font-size: 12px; padding-inline: 10px; }
+  .wk .pe-focus .wk-action svg { display: none; }
+  .wk .pe-focus .pe-target { font-size: 45px; }
+  .wk .pe-probe .wk-pin span { padding: 7px 9px; font-size: 12px; }
+  .wk:has(.pe-stage) .wk-title.is-opening .wk-actions { margin-top: 6px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk .pe-focus { width: 36cqw; min-height: 164px; }
+  .wk .pe-focus .wk-kicker { gap: 7px; }
+  .wk .pe-focus .wk-kicker strong { font-size: 14px; }
+  .wk .pe-focus .pe-target { font-size: 45px; }
+  .wk .pe-focus .wk-card { gap: 6px; padding: 6px 9px; }
+  .wk .pe-focus .wk-card :is(h3, .wk-card-body) { font-size: 12px; }
+  .wk .pe-probe .wk-pin span { padding: 6px 9px; font-size: 12px; }
+}
+@container (orientation: landscape) and (min-width: 640px) and (min-height: 365px) and (max-height: 510px) {
+  /* Use the empty space under the clue for the scale note, without taking
+     any height from the actual lens or changing its framing. */
+  .wk:has(.pe-focus) .wk-transport > p {
+    display: block; position: absolute; top: 50%; left: calc(50% - 67cqw + var(--wk-edge));
+    width: 36cqw; transform: translateY(-50%); margin: 0; text-align: start; line-height: 1.4;
+  }
+}

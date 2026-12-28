@@ -1,9 +1,9 @@
 /** Each original component remains a real, pickable mesh. Exploded views move
  * that same mesh around its own centre. Distances are in centimetres. */
 import * as T from 'three'
-import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, screws, speaker, type Diagram, type V3 } from './circuits'
+import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, OPTICS_GAP, screws, speaker, visibleOptic, type Diagram, type V3 } from './circuits'
 import type { Room } from './frame'
-import { ease, mix, type Live } from './model'
+import { ease, mix, type Live, type OpticPart } from './model'
 import { PARTS, type PartName, type Phone } from './phone'
 import type { Screen } from './screen'
 import type { Facing } from './studio'
@@ -56,7 +56,7 @@ const shots: Record<PartId, Shot> = {
   frame: { keep: ['frame', 'screws'], pivot: [0, 0, .5], yaw: -.73, pitch: -.38, roll: -.17, diagram: screws },
   board: { keep: ['board', 'chips', 'bits', 'shield'], pivot: [0, 4.78, .4], yaw: -.31, pitch: -.61, roll: -.14 },
   chip: { keep: ['board', 'chips', 'bits'], pivot: [-.55, 4.05, .64], yaw: .38, pitch: -.85, roll: -.21, diagram: joints },
-  camera: { keep: ['camera', 'lens'], pivot: [0, 5.62, -.52], yaw: Math.PI - .51, pitch: -.19, roll: -.085, diagram: cameraOptics },
+  camera: { keep: ['camera', 'lens'], pivot: [0, 5.54, -1.05], yaw: Math.PI - .78, pitch: -.31, roll: -.052, diagram: cameraOptics },
   battery: { keep: ['battery'], pivot: [0, -.72, .67], yaw: -.22, pitch: -.19, roll: .035, diagram: battery },
   coil: { keep: ['coil'], pivot: [.71, -.7, -1.4], yaw: Math.PI - .93, pitch: .12, roll: .18, diagram: chargingCoils },
   motor: { keep: ['motor', 'mass', 'motorlid'], pivot: [2.22, -5.75, .38], yaw: -.46, pitch: -.79, roll: -.14 },
@@ -80,13 +80,23 @@ export class Assembly {
   constructor(private phone: Phone, private screen: Screen) {
     this.meshes = PARTS.map(id => phone.parts[id].mesh)
   }
+  get opticAnchors() { return this.diagrams.get('camera')?.anchors }
+  /** Only a visible, named surface is a target. A ray behind the camera
+   * plate should not pick a hidden magnet on its far side. */
+  probe(ray: T.Raycaster): OpticPart | null {
+    const d = this.diagrams.get('camera')
+    if (!d?.group.visible) return null
+    const { camera, lens } = this.phone.parts
+    return visibleOptic(ray, d.group, camera.mesh, lens.mesh)
+  }
   private pose(pivot: V3, yaw: number, pitch: number, roll: number, fill: number) {
     const v = this.facing
     v.yaw = yaw; v.pitch = pitch; v.roll = roll; v.fill = fill; v.centre.set(...pivot)
   }
   /** Board, lens and motor use the original moving geometry plus just the
    * necessary internals. Build those internals only on first inspection. */
-  private detail(id: PartId, drive: number, t: number, dt: number, still: boolean, tall: boolean) {
+  private detail(id: PartId, l: Live, t: number, dt: number, tall: boolean) {
+    const { drive, still } = l
     const p = this.phone.parts, shot = shots[id]
     this.pose(shot.pivot, shot.yaw, shot.pitch, shot.roll ?? 0, .9)
     if (shot.diagram) {
@@ -98,7 +108,7 @@ export class Assembly {
       }
       d.group.visible = true
       this.extra.min.set(...d.min); this.extra.max.set(...d.max)
-      d.update(drive, t, dt, still)
+      d.update(drive, t, dt, still, l)
     }
     const u = this.screen.material.uniforms
     switch (id) {
@@ -125,9 +135,8 @@ export class Assembly {
         p.screws.mesh.position.z = .26 + 3.3 * drive
         break
       case 'camera':
-        p.lens.mesh.position.z = -.44 - lensTravel(drive)
-        this.facing.yaw -= .15 * drive
-        this.facing.fill = tall ? .96 : 1.03
+        p.lens.mesh.position.z = -.44 - lensTravel(drive, l.af === 'out', l.seat) - OPTICS_GAP
+        this.facing.fill = l.af ? (tall ? 1.10 : 1.14) : 1.04
         break
       case 'board': {
         const m = p.shield.mesh, centre = p.shield.middle
@@ -204,7 +213,7 @@ export class Assembly {
     }
     const film = phone.parts.touch.mesh.material as T.ShaderMaterial
     film.uniforms.uOn.value = .14 + .95 * apart
-    if (inspect) this.detail(inspect, l.drive, t, dt, l.still, tall)
+    if (inspect) this.detail(inspect, l, t, dt, tall)
     else if (l.mode === 'pull') {
       this.pose([0, 0, 0], book ? -.078 : .22, -.04, 0, .91)
     } else {

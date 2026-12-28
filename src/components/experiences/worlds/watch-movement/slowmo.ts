@@ -4,7 +4,7 @@
  * the moments that matter and says by how much.
  */
 import { stageMarks } from './escapement'
-import { amplitude, crossing, DEFAULT_SETTINGS, initialState, REFERENCE_HZ, type WatchState } from './model'
+import { amplitude, crossing, DEFAULT_SETTINGS, initialState, REFERENCE_HZ, replayAt, type WatchState } from './model'
 
 export const BEAT_SECONDS = 1 / (REFERENCE_HZ * 2)
 export const STEPS = ['push', 'kick', 'lock'] as const
@@ -71,10 +71,22 @@ export function progress(state: WatchState): number {
   const { beat, side, s } = place(state), f = film(side)
   return ((beat % 2) + timeOf(f, s) / f.length) / 2
 }
-export function seek(state: WatchState, value: number): WatchState {
+function position(state: WatchState, value: number, firstPair: number) {
   const v = Math.max(0, Math.min(.99999, value)) * 2, half = Math.floor(v), side = half ? 'exit' : 'entry', f = film(side)
-  const pair = Math.max(1, Math.floor(place(state).beat / 2)), at = pair * 2 + half + phaseAt(f, (v - half) * f.length)
+  const pair = Math.max(firstPair, Math.floor(place(state).beat / 2))
+  return pair * 2 + half + phaseAt(f, (v - half) * f.length)
+}
+export function seek(state: WatchState, value: number): WatchState {
+  if (state.jammed || !Number.isFinite(value)) return state
+  const at = position(state, value, 1)
   return { ...state, beats: Math.floor(at), phase: at - Math.floor(at) }
+}
+/** The workshop starts at the middle of beat zero. Clamp its earliest
+ * position there instead of silently jumping the visitor ahead a tooth. */
+export function seekReplay(state: WatchState, value: number): WatchState {
+  if (state.jammed || !Number.isFinite(value)) return state
+  const at = Math.max(0, position(state, value, 0)), beat = Math.floor(at)
+  return replayAt(state, beat, at - beat)
 }
 /** The step being told. The last one stays up while the balance swings out and back. */
 export function stepAt(state: WatchState): Step {

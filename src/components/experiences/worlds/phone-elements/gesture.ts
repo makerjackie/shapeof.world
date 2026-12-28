@@ -12,6 +12,8 @@ export type Hands = {
   change: () => void
   visit: (s: Stop) => void
   demo: () => void
+  lens: (ray: T.Raycaster) => void
+  diagnose: () => void
   draw: (x: number, y: number) => void
   mine: () => Mining | undefined
 }
@@ -19,7 +21,8 @@ export type Hands = {
 export function hands(el: HTMLCanvasElement, l: Live, camera: T.PerspectiveCamera, phone: Phone, actions: Hands) {
   const down = new Map<number, [number, number]>()
   const r = new T.Raycaster(), ndc = new T.Vector2(), into = new T.Matrix4()
-  let travel = 0, gap = 0, drawing = false, last = 0
+  let travel = 0, gap = 0, drawing = false, last = 0, pressedOn = ''
+  const surface = () => [l.mode, l.opening, l.closing, l.part, l.af, l.pull, l.gone, l.rock].join()
   const setRay = (e: PointerEvent) => {
     const box = el.getBoundingClientRect()
     ndc.set(2 * (e.clientX - box.left) / box.width - 1, 1 - 2 * (e.clientY - box.top) / box.height)
@@ -45,10 +48,22 @@ export function hands(el: HTMLCanvasElement, l: Live, camera: T.PerspectiveCamer
     return part ? partOf(part.object.name as PartName) : null
   }
   function tap(e: PointerEvent) {
+    if (l.af) {
+      if (l.af === 'out') { setRay(e); actions.lens(r) }
+      return
+    }
     if (l.mode === 'open' && !l.part) {
       const id = hit(e)
       if (id) actions.visit({ kind: 'detail', id })
       return
+    }
+    if (l.mode === 'pull') {
+      const id = hit(e)
+      if (!id) return
+      if (l.pull === 'nd' && l.gone) {
+        if (id === 'camera') actions.diagnose()
+        return
+      }
     }
     const m = actions.mine()
     if (l.mode === 'weigh' && m?.bench.ready) {
@@ -65,6 +80,7 @@ export function hands(el: HTMLCanvasElement, l: Live, camera: T.PerspectiveCamer
     actions.stop()
     el.setPointerCapture(e.pointerId)
     down.set(e.pointerId, [e.clientX, e.clientY])
+    if (down.size === 1) pressedOn = surface()
     travel = down.size > 1 ? 8 : 0
     drawing = down.size === 1 && ((l.mode === 'pull' && l.pull === 'in') || l.part === 'touch') && draw(e)
     gap = 0
@@ -78,6 +94,7 @@ export function hands(el: HTMLCanvasElement, l: Live, camera: T.PerspectiveCamer
       }
       return
     }
+    if (pressedOn !== surface()) { travel = 8; return }
     const h = l.hand, dx = e.clientX - was[0], dy = e.clientY - was[1]
     travel += Math.hypot(dx, dy)
     down.set(e.pointerId, [e.clientX, e.clientY])
@@ -93,8 +110,12 @@ export function hands(el: HTMLCanvasElement, l: Live, camera: T.PerspectiveCamer
     }
   }
   function lift(e: PointerEvent) {
-    if (!down.delete(e.pointerId)) return
-    if (!down.size && travel < 7 && e.type === 'pointerup' && !drawing) tap(e)
+    const was = down.get(e.pointerId)
+    if (!was) return
+    down.delete(e.pointerId)
+    if (pressedOn !== surface()) return
+    travel += Math.hypot(e.clientX - was[0], e.clientY - was[1])
+    if (!down.size && travel <= 4 && e.type === 'pointerup' && !drawing) tap(e)
     actions.change()
     gap = 0
   }
@@ -110,7 +131,7 @@ export function hands(el: HTMLCanvasElement, l: Live, camera: T.PerspectiveCamer
     const h = l.hand
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') h.yaw += e.key === 'ArrowLeft' ? -.14 : .14
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') h.pitch = clamp(h.pitch + (e.key === 'ArrowUp' ? -.12 : .12), -1.5, 1.5)
-    else if (e.key === 'Enter' || e.key === ' ') actions.demo()
+    else if (e.key === 'Enter' || e.key === ' ') { if (!l.af) actions.demo() }
     else if (e.key === '0') l.hand = still()
     else h.zoom = clamp(h.zoom * (e.key === '-' ? .9 : 1.11), .55, 3.6)
     actions.change()

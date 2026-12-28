@@ -121,7 +121,8 @@ export const drives: Partial<Record<PartId, Drive>> = {
 
 export const stuff: Record<Stuff, { name: string; text: string }> = {
   glass: { name: '玻璃', text: '正面一块，背面一块。' }, aluminium: { name: '铝', text: '中框、骨架，还有电池里的铝箔。' }, plastic: { name: '塑料', text: '支架、垫片、电线的皮。' }, copper: { name: '铜', text: '线路、线圈，还有电池里的铜箔。' }, cobalt: { name: '钴', text: '几乎全在电池里。' }, iron: { name: '铁', text: '螺丝、铁皮，还有磁铁。' }, graphite: { name: '石墨', text: '铅笔芯里也是它。电池充满时，锂离子嵌在石墨层之间。' },
-  zinc: { name: '锌', text: '多半和铜混在一起。' }, nickel: { name: '镍', text: '可用在合金和接触件的镀层里。' }, lithium: { name: '锂', text: '锂在电池里以离子形式工作。这里按金属锂的密度来比较体积。' }, chromium: { name: '铬', text: '钢里加入足量铬，表面会形成一层保护膜，能提高耐腐蚀性。' }, silicon: { name: '硅', text: '芯片的主要半导体材料是硅。' }, tin: { name: '锡', text: '把几百个零件焊在板上。' }, magnesium: { name: '镁', text: '能和铝组成轻合金。' }, rare: { name: '稀土', text: '几乎都在磁铁里，钕最多。' },
+  zinc: { name: '锌', text: '多半和铜混在一起。' }, nickel: { name: '镍', text: '可用在合金和接触件的镀层里。' }, lithium: { name: '锂', text: '锂在电池里以离子形式工作。这里按金属锂的密度来比较体积。' }, chromium: { name: '铬', text: '钢里加入足量铬，表面会形成一层保护膜，能提高耐腐蚀性。' }, silicon: { name: '硅', text: '芯片的主要半导体材料是硅。' }, tin: { name: '锡', text: '把几百个零件焊在板上。' }, magnesium: { name: '镁', text: '能和铝组成轻合金。' },
+  rare: { name: '稀土', text: '这是整机的稀土总量，约 96% 在磁铁里。估算 40.7 公斤岩石时没有计入稀土。' },
   silver: { name: '银', text: '到这里，一样东西就只有一小粒了。' }, gallium: { name: '镓', text: '金属镓在约 30 ℃ 就会熔化。这里的镓用于化合物半导体。' }, germanium: { name: '锗', text: '一种可以调节导电性能的半导体材料。' }, indium: { name: '铟', text: '整块屏幕认手指，靠的就是这么一点。' }, tantalum: { name: '钽', text: '钽电容能在小体积里存储电荷。' }, palladium: { name: '钯', text: '不到 1 毫克。' }, gold: { name: '金', text: '金珠直径约 0.85 毫米。旁边的芝麻约长 3.1 毫米，米粒约长 6.5 毫米。' },
 }
 export const weighWords = { all: { title: '一部手机，摊开是这些', text: '按密度换算每堆的体积。大堆每粒约 0.1 克，微量材料各缩成一粒。拖动滑杆，看看最后那粒金。' } } as const
@@ -141,7 +142,7 @@ export const leftOut: readonly Words[] = [
   { title: '330 公斤和 19 公斤', text: '两种算法。330 公斤只是金矿石，1 克金要这么多。算上剥掉的废石，1 克金要动大约 3 吨石头，一部手机里的 6.3 毫克，就是 19 公斤。' },
   { title: '旧手机真能变成金吗', text: '它们也能回到生产线上。这里按每部 6.3 毫克金计算，比较材料的含金量。实际能回收多少，还要看收集率和工艺。' },
   { title: '少一种元素，哪一处先失效', text: '这些是假设实验。我们让一种材料失去原本的作用，暂不计其他连锁反应。有些厂商会改用其他材料，例如无钴电池。' },
-  { title: '画出来的部分', text: '整机按常见结构建模。拆开距离、镜片和马达行程都已放大。电池剖面、芯片焊点、磁场和声波是原理示意。22 堆材料按密度换算体积，未列出电解液、胶等。' },
+  { title: '画出来的部分', text: '整机按常见结构建模。相机用焦距 4 毫米的薄透镜示意，失去磁力时镜片停在远焦位。拆开距离、镜片和马达行程已放大。电池剖面、芯片焊点、磁场和声波为示意。22 堆材料按密度换算体积，未列出电解液、胶等。' },
 ]
 
 /** Same order as ORE with the combined remainder at the end. */

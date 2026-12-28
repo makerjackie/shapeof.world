@@ -1,13 +1,14 @@
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import { PIECE_ACT, PIECE_TEXT, STEPS, TOUR, type PieceId, type StepId } from './content'
 import { crossing, DEFAULT_SETTINGS, handSeconds, initialState, setHands, type WatchState } from './model'
+import { stepLock } from './repair'
 import { cue, seek, type Step } from './slowmo'
 import { SHELF, type Stage } from './stages'
 
 const MODES = ['whole', 'apart', 'how'] as const
 const PIECES = Object.keys(PIECE_TEXT) as PieceId[]
 export type ModeId = (typeof MODES)[number]
-export type Focus = { step: Step; exit: boolean } | null
+export type Focus = { step: Step; exit: boolean; landing?: boolean } | null
 /** Angles relative to the shot, zoom relative to the space on this screen. */
 export type Bearing = { turn: number; tilt: number; range: number }
 /** A demonstration in progress, not another clock for the gear train. */
@@ -59,7 +60,7 @@ function readAct(q: Params, place: Place): Act | null {
   return t < 1 ? { kind, t, seconds, from, to } : null
 }
 
-export function restore(q: Params): Moment {
+export function restore(q: Params, reduced = false): Moment {
   const mode = readOption(q, 'mode', MODES, 'whole')
   const worn = readOption(q, 'on', ['yes', 'no'] as const, 'yes') === 'yes'
   const step = readOption(q, 'step', STEPS, 'spring')
@@ -95,7 +96,13 @@ export function restore(q: Params): Moment {
   }
   if (stage === 'escape') {
     running = readBoolean(q, 'playing', false)
-    if (isSlowStep(step)) {
+    // Decimal link rounding can move a landing to just before the impact.
+    // A frozen contact stores the beat and solves the contact again on arrival.
+    if (provided('beat') && readBoolean(q, 'frozen', false) && state.reserve > 0) {
+      state = stepLock(state, 0)
+      focus = { step: 'lock', exit: crossing(state, DEFAULT_SETTINGS).side === 'exit', landing: true }
+      running = false
+    } else if (isSlowStep(step)) {
       if (!provided('beat')) {
         // A chapter link plays the cue. A shared instant keeps its exact beat and stone.
         const c = cue(state, step)
@@ -107,6 +114,16 @@ export function restore(q: Params): Moment {
         if (provided('hold')) hold = readNumber(q, 'hold', 0, { min: 0, max: 6 })
       }
     }
+  }
+  if (reduced) {
+    // Share the pose, not an instruction to start a film. A plain "lock"
+    // link opens on contact, while a saved beat must keep its exact phase.
+    if (stage === 'escape' && step === 'lock' && !provided('beat')) {
+      state = stepLock(state, 0)
+      focus = { step, exit: crossing(state, DEFAULT_SETTINGS).side === 'exit', landing: true }
+      hold = null
+    }
+    return { ...place, back, open, shown, rate, loose: loose && stage === 'train', focus, hold, act: null, state, running: false, bearing, spin: false }
   }
   return { ...place, back, open, shown, rate, loose, focus, hold, act, state, running, bearing, spin }
 }
@@ -129,6 +146,7 @@ export function publish(m: Moment): ShareState {
     if (s.pulled) packed.pulled = s.pulled
     if (m.rate) packed.rate = m.rate
     if (m.focus) packed.focus = m.focus.exit ? 'exit' : 'entry'
+    if (m.focus?.landing && !m.running) packed.frozen = true
     if (m.running) packed.playing = true
     if (m.hold !== null) packed.hold = m.hold
     if (act) Object.assign(packed, { act: act.kind, from: act.from, to: act.to, progress: act.t, duration: act.seconds })

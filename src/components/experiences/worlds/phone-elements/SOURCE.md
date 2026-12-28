@@ -91,8 +91,6 @@ are substitutes: batteries without cobalt, other clear conductors, other emitter
 
 The diagrams in `circuits.ts` and `assembly.ts` illustrate common architectures.
 Their distances, current markers, wavefronts and mechanical rates are exaggerated.
-The four ray segments on each camera module indicate a common image point. Lens
-travel uses a normalised thin lens with object distance 15 to 2.6 focal lengths.
 The coil alignment changes the field illustration and does not predict charging
 power. The moving battery dots indicate inward and outward paths. They do not count
 ions or electrons. During discharge the lithium ions cross the separator from the
@@ -101,10 +99,45 @@ Current arrows reverse on charge. The camera actuator, solder grid and haptic
 mechanism depict working principles and do not match a specific device layout.
 
 - [University of Washington · Inside a lithium-ion battery](https://www.cei.washington.edu/research/energy-storage/lithium-ion-battery/)
-- [Alps Alpine · Lens-drive actuators](https://tech.alpsalpine.com/e/products/category/actuators/)
+- [Alps Alpine · Autofocus actuator, page 2](https://www.alpsalpine.com/cms.media/eu_news_20150708_info_a3e99ca222.pdf)
 - [Wireless Power Consortium · How Qi works](https://www.wirelesspowerconsortium.com/knowledge-base/magnetic-induction/how-qi-works/)
 - [Precision Microdrives · Horizontal linear resonant actuators](https://www.precisionmicrodrives.com/understanding-horizontal-linear-resonant-actuators)
 - [Georgia State University · How a voice coil moves a speaker](https://hyperphysics.phy-astr.gsu.edu/hbase/Audio/spk.html)
+
+### Looking into the out-of-focus camera
+
+The cutaway keeps the two original lens centres in `tools/phone.py`. Opposed
+magnet blocks flank a moving copper coil. See Figure 1 and section II of
+[Hsu and Tzou, Modeling and Design of a Voice-Coil Motor for Auto-Focusing Digital Cameras](https://ir.lib.nycu.edu.tw/server/api/core/bitstreams/ef972543-7525-4325-b73b-0204bdec1908/content).
+The parked orange blocks represent disabling the field of the NdFeB magnets.
+This is a reversible thought experiment. A real magnet retains a field at a
+distance. The illustrated device assumes a return spring holds the unpowered
+lens at infinity focus. Other designs, including the bidirectional Alps unit
+above, can have another rest position. Its quoted 300 µm positive stroke gives
+an example of the scale. These drawings and numbers are our own.
+
+`focusAt` uses the [thin-lens equation, OpenStax University Physics III §2.4](https://openstax.org/books/university-physics-volume-3/pages/2-4-thin-lenses).
+The focal length is 4 mm, the sensor stays fixed and the object distance
+measured from the lens is 60 mm divided by the slider setting (infinite at
+zero). At 60 mm the image distance is 60/14 mm. This requires 2/7 mm, about
+286 µm, of lens travel. With no field, the lens stays put and marginal rays
+land 1/15 of their original radius away from the sensor centre. A subject at
+infinity needs no travel in either case. A real camera has finite depth of
+field, multiple lenses, feedback and other possible faults.
+
+The cutaway displays the 286 µm stroke as 5.9 mm (20.65×) with extra air
+between components. Over 0.55 seconds the magnets first slide into the
+frame and then the lens advances. The timing separates the two actions for
+inspection. It does not measure a phone's autofocus speed. Reduced motion
+and shared results go straight to the settled state.
+
+An extra fixed 4.8 mm gap in the cutaway keeps the beam visible behind the
+coil at both settings. The four rays and their translucent envelope meet at
+the sensor when focused. The enlarged spot and radial target show the same
+miss distance. No camera image, external texture, sound file or new downloaded
+model is used. The 517 mg mass represents all measured rare earths in the
+phone, including the Nd in its magnets. This model does not estimate the
+mass of Nd in a single camera.
 
 ## What is drawn
 
@@ -145,3 +178,10 @@ uses `apart`, `intro` and `close`. The removal experiments use `pull` and `out`.
 `walk` is the position along the material bench. `rock`, `ore` and `phones` choose
 the quarry experiment. `yaw`, `pitch`, `zoom` and `tried` preserve the view and
 which action the Next button should perform. Links reopen paused.
+
+Only `mode:open,part:camera` accepts the optional `af:out` or `af:in` for
+the magnet test. An out-of-focus link can include `probe:lens`, `probe:coil`
+or `probe:magnet` to reopen the selected clue. The refit, retry and target
+distance controls keep the same camera. The return button remembers the
+previous view for the current visit. A link opens directly on the experiment,
+so its return button leads to the whole phone.

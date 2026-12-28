@@ -1,10 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import { opened, PARTS, partsOf, pieceOf, placeOf, SHELF, TALL_REACH } from './stages'
+import { opened, PARTS, partsOf, pieceOf, placeOf, proofPlace, repairPlace, SHELF, TALL_REACH } from './stages'
 
 /** Whole rings and discs that would cut through each other if they changed places, from the dial side to the back. */
 const STACK = ['crystal', 'bezel', 'minuteHand', 'hourHand', 'secondHand', 'markers', 'dial', 'hourWheel', 'minuteWheel', 'cannon', 'plate', 'barrelBridge', 'balanceCock', 'caseBody', 'caseBack']
 
 describe('taking the watch apart', () => {
+  it('shows a continuous path from the small seconds to the oscillator after repair', () => {
+    for (const part of ['secondHand', 'fourth', 'escape', 'fork', 'balance', 'hairspring', 'collet']) {
+      expect(proofPlace(part)).toMatchObject({ x: 0, y: 0, z: 0, fade: 0 })
+    }
+    expect(proofPlace('plate')).toMatchObject({ z: 0, fade: 1 })
+    expect(proofPlace('dial').fade).toBe(1)
+    expect(placeOf('seconds', 'balance', 0, false).fade).toBe(1)
+    for (const spring of ['hairspring', 'collet']) {
+      expect(repairPlace(spring, 1).fade).toBe(0)
+      expect(placeOf('train', spring, 1, false).fade).toBe(1)
+    }
+  })
+  it('lifts only the covers during diagnosis, keeping the train together while scrubbing in either direction', () => {
+    for (const part of PARTS) {
+      expect(repairPlace(part, 0)).toEqual(placeOf('held', part, 0, false))
+      const retainedSpring = part === 'hairspring' || part === 'collet'
+      expect(repairPlace(part, 1).fade).toBe(retainedSpring ? 0 : placeOf('train', part, 1, false).fade)
+    }
+    for (let i = 0; i <= 100; i++) {
+      const at = (name: string) => repairPlace(name, Math.abs(50 - i) / 50)
+      for (const p of ['barrel', 'mainspring', 'arbor', 'center', 'third', 'fourth', 'escape', 'fork', 'balance', 'hairspring', 'collet']) {
+        expect(at(p)).toMatchObject({ x: 0, y: 0, z: 0, fade: 0 })
+      }
+      for (const path of [
+        ['caseBack', 'screws', 'ratchet', 'barrelBridge', 'barrelLid'],
+        ['caseBack', 'screwsTrain', 'regulator', 'balanceCock', 'hairspring'],
+        ['caseBack', 'screwsTrain', 'trainBridge', 'fourth'],
+      ]) for (let j = 1; j < path.length; j++) expect(at(path[j - 1]).z).toBeGreaterThanOrEqual(at(path[j]).z)
+    }
+  })
   it('starts closed and never lets one layer overtake another', () => {
     for (const reach of [1, TALL_REACH]) {
       for (const part of PARTS) { const { x, y, z, fade } = opened(part, 0, reach); expect(Math.abs(x) + Math.abs(y) + Math.abs(z) + fade).toBe(0) }

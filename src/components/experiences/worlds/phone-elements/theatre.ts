@@ -8,7 +8,7 @@ import { hands } from './gesture'
 import { Labels } from './labels'
 import { surroundings } from './light'
 import { Mining, type MiningFiles } from './mining'
-import { clamp, ease, mix, type Live, type Stop } from './model'
+import { clamp, ease, mix, type Live, type OpticPart, type Stop } from './model'
 import { Phone } from './phone'
 import { glassCoat, Screen, touchCoat } from './screen'
 import { Stage } from './stage'
@@ -37,6 +37,7 @@ export class Theatre {
   private last = 0
   private seconds = 0
   private key = ''
+  private inspecting = false
   private closed = false
   private failed = false
   private fine: boolean
@@ -65,6 +66,9 @@ export class Theatre {
   onChange: () => void = () => {}
   onStop: () => void = () => {}
   onDemo: () => void = () => {}
+  onDiagnose: () => void = () => {}
+  onProbe: (part: OpticPart) => void = () => {}
+  onSound: () => void = () => {}
   onState: (state: Loading) => void = () => {}
   onRefresh: () => void = () => {}
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, private files: Files, readonly live: Live, marks: ReadonlyMap<string, HTMLElement>) {
@@ -89,6 +93,11 @@ export class Theatre {
       stop: () => this.onStop(), change: () => this.onChange(), focus: id => { this.focus = id },
       mine: () => this.mining,
       visit: s => { if (this.ready) this.onVisit(s) }, demo: () => { if (this.ready) this.onDemo() },
+      diagnose: () => { if (this.ready) this.onDiagnose() },
+      lens: ray => {
+        const part = this.ready && this.assembly?.probe(ray)
+        if (part) this.onProbe(part)
+      },
       draw: (x, y) => {
         if (live.part === 'touch') {
           live.tried = true
@@ -165,6 +174,7 @@ export class Theatre {
       this.stage.fade = this.live.still ? 1 : Math.min(1, this.stage.fade + dt * 3.1)
       if (!this.live.still && !this.live.held) this.seconds += dt
       this.paint(this.live.held ? 0 : dt)
+      this.onSound()
       this.report('ready')
     } catch (e) { this.issue(e) }
   }
@@ -186,7 +196,9 @@ export class Theatre {
     // little above the glass or below the motor. Leave those side lanes clear.
     const sideGap = room.low && !room.full && !room.guide && !l.part && l.mode === 'open' && !l.closing
       ? 112 * ease(.34, .84, this.apart) : 0
-    const fit = sideGap ? { ...room, width: Math.max(room.width * .56, room.width - sideGap) } : room
+    const strip = l.af && !room.guide && !room.full ? Math.min(room.low ? 30 : 41, room.height * .32) : 0
+    const fit = strip ? { ...room, height: room.height - strip, y: room.y + strip / 2 }
+      : sideGap ? { ...room, width: Math.max(room.width * .56, room.width - sideGap) } : room
     this.lens.frame(this.camera, fit, this.wide, this.tall, f.fill, l.hand.zoom, dt, instant)
   }
   private padding = new T.Vector3(2.4, 2.5, 1.1)
@@ -196,10 +208,14 @@ export class Theatre {
     const room = this.room.room, gl = stage.gl, studio = l.mode === 'open' || l.mode === 'pull'
     const key = l.mode === 'pull' ? 'pull-' + l.pull : l.part || l.mode
     const switched = this.key !== key
+    const returnToCall = this.inspecting && key === 'pull-nd' && l.gone
+    this.inspecting = !!l.af
     if (switched) {
       if (this.key && !l.still) stage.cut()
       this.key = key; this.focus = null
-      faults.rest(); this.screen.clearTouches()
+      if (returnToCall) faults.restoreMissedCall()
+      else faults.rest()
+      this.screen.clearTouches()
       this.studio.set(studio)
     }
     if (mining) mining.group.visible = !studio
@@ -216,7 +232,7 @@ export class Theatre {
     } else mining?.draw(l, room, gl, camera, rig, this.wide, this.tall, dt, switched)
     film({ live: l, theatre: this, camera, delta: dt })
     gl.setRenderTarget(stage.light); gl.clear(); gl.render(this.scene, camera); stage.show(camera, studio)
-    this.labels.draw(l, room, this.wide, this.tall, stage.fade > .6 && stage.keep < .29, this.apart, this.phone, faults, mining)
+    this.labels.draw(l, room, this.wide, this.tall, stage.fade > .6 && stage.keep < .29, this.apart, this.phone, faults, mining, assembly.opticAnchors)
   }
   /** The shared MomentCard takes a centred 1080 by 918 crop. Render the
    * current pose inside that crop, independent of the title's screen offset.

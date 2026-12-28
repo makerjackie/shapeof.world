@@ -3,7 +3,7 @@ import { SLAB } from './bench'
 import { inBox, type Rect, type Room } from './frame'
 import type { Faults } from './faults'
 import type { Mining } from './mining'
-import { clamp, ease, heapAt, type Live } from './model'
+import { clamp, ease, heapAt, opticParts, type Live, type OpticPart } from './model'
 import type { PartName, Phone } from './phone'
 import type { PartId } from './words'
 
@@ -42,13 +42,12 @@ export class Labels {
     if (transform !== el.style.transform) el.style.transform = transform
     el.style.opacity = on.toFixed(2)
     el.style.visibility = 'visible'
-    if (point) {
-      const line = el.querySelector('i')
-      if (line) {
-        const dx = point.x - x, dy = point.y - y
-        line.style.width = Math.hypot(dx, dy).toFixed(1) + 'px'
-        line.style.transform = 'rotate(' + Math.atan2(dy, dx).toFixed(4) + 'rad)'
-      }
+    const line = el.querySelector('i')
+    if (line && line.hidden === !!point) line.hidden = !point
+    if (line && point) {
+      const dx = point.x - x, dy = point.y - y
+      line.style.width = Math.hypot(dx, dy).toFixed(1) + 'px'
+      line.style.transform = 'rotate(' + Math.atan2(dy, dx).toFixed(4) + 'rad)'
     }
   }
   private parts(phone: Phone, room: Room, on: number) {
@@ -125,13 +124,55 @@ export class Labels {
       if (b.valid) this.put('old-phones', b.x, b.y - 28, 50, 23, 1)
     }
   }
-  draw(l: Live, room: Room, width: number, height: number, visible: boolean, apart: number, phone: Phone, faults: Faults, mine?: Mining) {
+  /** The pins stay in reach as the lens turns. Leaders end on the actual
+   * surfaces and disappear when zooming takes a part out of the frame. */
+  private cameraPins(l: Live, room: Room, phone: Phone, anchors: Record<OpticPart, T.Vector3>) {
+    const { x, y, width, height } = room
+    const top = y - height / 2
+    const wide = width > height * 1.32 && width > 360
+    const tight = height < 140 || width < 225
+    const span = Math.min(width / 2 - 41, height * .68)
+    const parts = opticParts.map(id => ({ id, ...this.project(phone.group.localToWorld(this.w.copy(anchors[id]))) }))
+    parts.sort((a, b) => a.x - b.x)
+    for (const [i, p] of parts.entries()) {
+      if (!p.valid) continue
+      const point = inBox({ x: 0, y: 0, width: this.width, height: this.height }, p.x, p.y) ? p : undefined
+      // Keep the space between the two lenses clear for the light rays.
+      // On portrait screens tuck the outer labels beside the ribbon cables.
+      const high = clamp(p.y - height * .19, top + 23, top + Math.max(23, height * .145))
+      if (l.af === 'in') {
+        if (p.id === 'magnet') this.put('af-weight', x, high, 94, 21, 1, point)
+        continue
+      }
+      const side = i - 1
+      let px = x, py = high
+      if (tight) {
+        px += side * width / 3
+        py = top + 23
+      } else if (!side) {
+        px = clamp(p.x, x - width * .145, x + width * .145)
+      } else if (wide) {
+        px += side * (i === 0 ? span : Math.min(span, height * .54))
+        py = clamp(p.y + height * (i === 0 ? .04 : .24), y - height * .10, y + height * .32)
+      } else {
+        px += side * (width / 2 - 41)
+        py = y + Math.min(height * .31, width * .37)
+      }
+      this.put('af-' + p.id, px, py, Math.min(40, width / 6 - 2), 21, 1, point)
+    }
+  }
+  draw(l: Live, room: Room, width: number, height: number, visible: boolean, apart: number, phone: Phone, faults: Faults, mine?: Mining, anchors?: Record<OpticPart, T.Vector3>) {
     this.active.clear()
     this.width = width; this.height = height
     this.occupied = [...room.blocked]
     if (visible && !room.full && !room.guide) {
       if (l.mode === 'open' && !l.part && !l.closing && apart > .6)
         this.parts(phone, room, ease(.61, .91, apart))
+      if (l.af && anchors) this.cameraPins(l, room, phone, anchors)
+      if (l.mode === 'pull' && l.pull === 'nd' && l.gone) {
+        const anchor = this.project(phone.parts.camera.mesh.localToWorld(this.w.set(1.42, 5.95, .14)))
+        if (anchor.valid) this.put('af-camera', room.x + room.width / 2 - 64, room.y - room.height / 2 + 24, 63, 22, 1, anchor)
+      }
       if (l.mode === 'pull' && faults.out > .67) {
         const p = this.project(phone.group.localToWorld(this.w.copy(faults.lumpAt)))
         if (p.valid && (!room.tall || room.height > 370)) this.put('lump', p.x, p.y - 36, 71, 23, ease(.67, 1, faults.out))

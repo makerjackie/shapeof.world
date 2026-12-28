@@ -1,21 +1,27 @@
-import { ArrowCounterClockwise, ArrowsClockwise, CaretLeft, CaretRight, GearSix, Play, SpeakerHigh, SpeakerSlash, Stack, Watch as WatchIcon, X } from '@phosphor-icons/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowCounterClockwise, ArrowsClockwise, CaretLeft, CaretRight, GearSix, Play, Wrench, Eye, SpeakerHigh, SpeakerSlash, Stack, Watch as WatchIcon, X } from '@phosphor-icons/react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { useAfterPaint } from '~/components/experiences/world-kit/after-paint'
 import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { subscribeWorldPlayback } from '~/lib/world-playback'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { useExperienceI18n } from '~/i18n/experience'
 import { BEATING, CHAPTER_NAMES, PIECE_ACT, PIECE_TEXT, STEPS, TOUR, type Mark, type PieceId, type StepId } from './content'
 import { advance, carry, CROWN_TURNS, crossing, dailyRate, DEFAULT_SETTINGS, frequency, handSeconds, pull, RESERVE_HOURS, runFree, setHands, settle, wind, type WatchState } from './model'
 import type { Adjust, Turn } from './drag'
 import { Scene } from './Scene'
 import { atTime, isSlowStep, lengthFor, publish, restore, stageOf, stateFor, stepOf, type Act, type Focus, type ModeId } from './share'
-import { cue, progress, realSeconds, seek, slowdown } from './slowmo'
+import { cue, progress, realSeconds, seekReplay, slowdown } from './slowmo'
 import { useTicker } from './sound'
 import { SHELF } from './stages'
 import './styles/watch-movement.css'
+import './styles/workshop.css'
 import type { View } from './Watch'
+import { elapsedOnDial, lockFocus, publishTrial, readTrial, trialShown, trialStage, trialStep } from './challenge'
+import { stepLock } from './repair'
+import { useWorkshop } from './useWorkshop'
+import { LockControls, tapMark, trialMarks, WorkshopPanel } from './WorkshopPanel'
 
 /** Outside the close-up the balance is shown five times slower than life, so the eye can follow it. */
 const SLOW = 5
@@ -24,7 +30,8 @@ const SHOWN_PIECE: PieceId = 'balance'
 
 export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), incoming = useIncomingShareState()
-  const [initial] = useState(() => restore(incoming))
+  const [entry] = useState(() => readTrial(incoming))
+  const [initial] = useState(() => restore(entry ? { mode: 'whole', on: 'no' } : incoming, worldPrefersReducedMotion()))
   const [mode, setMode] = useState(initial.mode), [worn, setWorn] = useState(initial.worn)
   const [step, setStep] = useState(initial.step), [open, setOpen] = useState(initial.open)
   const [piece, setPiece] = useState(initial.piece), [hover, setHover] = useState<PieceId | null>(null)
@@ -35,16 +42,28 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const [done, setDone] = useState<string[]>(initial.shown ? [stepOf(initial)] : [])
   const place = { mode, worn, step, piece }
   const chapter = TOUR[step].chapter, stage = stageOf(place)
-  const state = useRef(initial.state), bearing = useRef(initial.bearing)
+  const state = useRef(entry?.state ?? initial.state), bearing = useRef(entry?.bearing ?? initial.bearing)
   /** Running so fast that the small seconds is a blur. */
   const rush = busy && (mode === 'how' ? step === 'minutes' || step === 'hands' : piece === 'hands')
-  /** What the picture shows: one frame behind the words, so that a press is answered at once. */
-  const scene = useAfterPaint({ stage, focus, back, reset, picked: piece }, [stage, focus?.step, focus?.exit, back, reset, piece].join())
   const view = useRef<View>({ stage, traveling: false, open, loose, settings: { ...DEFAULT_SETTINGS, length: lengthFor(rate) }, picked: piece, hover: null, rush: false })
-  view.current.stage = scene.stage; view.current.loose = loose; view.current.picked = scene.picked; view.current.hover = hover; view.current.rush = rush; if (!busy) view.current.open = open
-  const act = useRef(initial.act), hold = useRef(initial.hold), spin = useRef(initial.spin), last = useRef(0)
+  const work = useWorkshop(entry, state, view, ticker), { trial } = work, repairing = !!trial
+  const act = useRef(initial.act), hold = useRef(initial.hold), spin = useRef(entry ? false : initial.spin), last = useRef(0)
   const [now, setNow] = useState(() => read(state.current))
-  const here = stepOf(place), finished = done.includes(here), film = mode === 'how' && chapter === 'escape'
+  const here = trial ? trialStep(trial) : stepOf(place)
+  const finished = trial ? trialShown(trial) : done.includes(here)
+  const film = !repairing && mode === 'how' && chapter === 'escape'
+  const touring = useAfterPaint({ stage, focus, back, reset, picked: piece }, [stage, focus?.step, focus?.exit, back, reset, piece].join())
+  const scene = trial ? {
+    stage: trialStage(trial), focus: trial.locked ? lockFocus(state.current) : null,
+    back: false, reset, picked: null,
+  } : touring
+  // Labels only change when the case clears the wheel, or the selection changes.
+  const pins = useMemo(() => trial ? trialMarks(trial) : undefined,
+    [trial?.view, trial?.selected, trial?.outcome, !!trial && trial.open >= .8])
+  view.current.stage = scene.stage; view.current.loose = loose; view.current.picked = scene.picked
+  view.current.hover = hover; view.current.rush = rush; view.current.reduced = work.reduced
+  view.current.repair = trial ? { selected: trial.selected, pick: work.pick, open: trial.open, tooth: trial.tooth, reduced: work.reduced } : undefined
+  if (!busy) view.current.open = open
   const tour = TOUR[step], told = finished && tour.after ? tour.after : tour, hours = Math.round(now.reserve * RESERVE_HOURS)
   const subject = piece ? PIECE_TEXT[piece].name : stage === 'balance' && finished ? '快慢针' : mode === 'whole' ? back ? '背面能看见它在走' : '时间的机芯'
     : mode === 'apart' ? '一块表，拆成这么多层' : told.title
@@ -52,19 +71,24 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     : stage === 'balance' && finished ? drift(rate, tx) : film ? now.slow.toLocaleString('en-US') + '×'
       : mode === 'how' && chapter === 'hands' ? clock(now.time) : stage === 'apart' ? Math.round(open * 100) + '%' : ''
   useShareableState({
-    state: publish({ ...place, back, open, shown: finished, focus, rate, loose, running, hold: hold.current, act: act.current,
+    state: trial ? publishTrial(trial, state.current, bearing.current) : publish({ ...place, back, open, shown: finished, focus, rate, loose, running, hold: hold.current, act: act.current,
       state: state.current, bearing: bearing.current, spin: spin.current }),
-    summary: [tx(subject), detail].filter(Boolean).join(' · '),
+    summary: trial ? state.current.jammed ? tx('秒针怎么停了？') : tx('秒针走了') + ' · +' + elapsedOnDial(state.current).toFixed(2) + ' s'
+      : [tx(subject), detail].filter(Boolean).join(' · '),
   })
   // The watch on the wrist shows the visitor's own time.
   useEffect(() => {
-    if (mode !== 'whole') return
-    const align = () => { if (!document.hidden) state.current = onTime(state.current) }
+    if (repairing || mode !== 'whole') return
+    const align = () => { if (!document.hidden && !view.current.repair) state.current = onTime(state.current) }
     align()
     document.addEventListener('visibilitychange', align)
     const off = subscribeWorldPlayback({ onResume: align })
     return () => { document.removeEventListener('visibilitychange', align); off() }
-  }, [mode, worn])
+  }, [mode, worn, repairing])
+
+  useEffect(() => {
+    if (work.reduced) { ticker.quiet(); setRunning(false) }
+  }, [work.reduced, ticker])
 
   const tick = useCallback((dt: number) => {
     const v = view.current, a = act.current
@@ -74,16 +98,17 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     let s = state.current
     if (a) {
       const before = atTime(a)
-      a.t = Math.min(1, a.t + dt / a.seconds)
+      a.t = v.reduced ? 1 : Math.min(1, a.t + dt / a.seconds)
       const at = atTime(a)
-      ticker.demo(a, before, at, dt)
+      if (v.reduced) ticker.handle(a.kind === 'wind' ? 'ratchet' : 'set', at > before)
+      else ticker.demo(a, before, at, dt)
       if (a.kind === 'wind') s = wind(s, (at - s.reserve) * CROWN_TURNS)
       else if (a.kind === 'loose') s = runFree(s, at)
       else if (a.kind === 'run') s = carry(s, at - before)
       else { v.open = at; setOpen(at) }
       if (a.t === 1) { act.current = null; setBusy(false); if (a.kind === 'loose' || a.kind === 'run') s = settle(s); if (a.kind === 'run') setLoose(false); if (a.kind === 'open') v.open = a.to }
     }
-    const slow = v.stage === 'escape', moving = slow || v.stage === 'balance' ? running : !v.loose
+    const slow = v.stage === 'escape', moving = slow || v.stage === 'balance' ? running : !v.loose && !v.reduced
     if (moving && a?.kind !== 'loose' && a?.kind !== 'run') {
       const before = s
       s = advance(s, slow ? realSeconds(s, Math.min(dt, hold.current ?? dt)) : v.stage === 'balance' || v.stage === 'apart' || (v.stage === 'part' && v.picked && BEATING.has(v.picked)) ? dt / SLOW : dt, v.settings)
@@ -97,16 +122,17 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   }, [running, ticker])
 
   const start = (a: Omit<Act, 't'>) => { act.current = { ...a, t: 0 }; setBusy(true) }
-  const stop = () => { if (act.current?.kind === 'run' || act.current?.kind === 'loose') state.current = settle(state.current); if (act.current?.kind === 'run') setLoose(false); act.current = null; hold.current = null; setBusy(false) }
+  const stop = () => { ticker.quiet(); if (act.current?.kind === 'run' || act.current?.kind === 'loose') state.current = settle(state.current); if (act.current?.kind === 'run') setLoose(false); act.current = null; hold.current = null; setBusy(false) }
   /** What every step begins with: nothing picked, nothing running that should not, and the watch wound. */
   const clear = (next: string) => {
-    stop(); setPiece(null); setHover(null); setFocus(null); setLoose(false); setRate(0); bearing.current = null; view.current.settings = DEFAULT_SETTINGS; setDone(d => d.filter(x => x !== next))
+    work.leave(); stop(); setPiece(null); setHover(null); setFocus(null); setLoose(false); setRate(0); bearing.current = null; view.current.settings = DEFAULT_SETTINGS; setDone(d => d.filter(x => x !== next))
     if (state.current.reserve < .3) state.current = { ...state.current, reserve: .76 }
   }
   const whole = (on: boolean) => { clear('held'); setMode('whole'); setWorn(on); setBack(false); spin.current = true }
   const turnOver = () => { ticker.handle('seat', !back); setDone(d => d.includes('held') ? d : [...d, 'held']); bearing.current = null; spin.current = false; setBack(b => !b); setReset(n => n + 1) }
   const spread = () => {
     clear('apart'); setMode('apart')
+    if (work.reduced) { view.current.open = 1; setOpen(1); return }
     const from = mode === 'apart' ? view.current.open : 0; view.current.open = from; setOpen(from)
     if (from < 1) start({ kind: 'open', from, to: 1, seconds: 5.5 * Math.max(.2, 1 - from) })
   }
@@ -117,8 +143,11 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     const to = TOUR[next].chapter
     if (to !== chapter || mode !== 'how' || next === step) state.current = stateFor(to, state.current)
     if (isSlowStep(next)) {
-      const c = cue(state.current, next); state.current = c.state; hold.current = c.until; setRunning(true)
-      setFocus({ step: next, exit: crossing(c.state, DEFAULT_SETTINGS).side === 'exit' })
+      const c = cue(state.current, next), landing = work.reduced && next === 'lock'
+      state.current = landing ? stepLock(c.state, 0) : c.state
+      hold.current = landing ? null : c.until
+      setRunning(!work.reduced)
+      setFocus(landing ? lockFocus(state.current) : { step: next, exit: crossing(c.state, DEFAULT_SETTINGS).side === 'exit' })
     } else setRunning(false)
     setNow(read(state.current))
   }
@@ -128,7 +157,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     if (step === 'train') { setLoose(true); start({ kind: 'loose', from: state.current.reserve, to: 0, seconds: 7 }) }
     if (step === 'balance') {
       state.current = stateFor('balance', state.current)
-      setRate(0); view.current.settings = DEFAULT_SETTINGS; setRunning(true)
+      setRate(0); view.current.settings = DEFAULT_SETTINGS; setRunning(!work.reduced)
       ticker.handle('set', true)
     }
     // The fork and balance could not keep up, so they step aside while the train is run forward.
@@ -138,7 +167,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     if (step === 'hands') start({ kind: 'run', from: 0, to: 12 * 3600, seconds: 16 })
   }
   /** Picks one piece up, away from all the others. */
-  const inspect = (next: PieceId | null) => { ticker.handle('seat', !!next); stop(); setHover(null); spin.current = true; setPiece(next) }
+  const inspect = (next: PieceId | null) => { stop(); ticker.handle('seat', !!next); setHover(null); spin.current = true; setPiece(next) }
   const beside = (by: number) => inspect(SHELF[(SHELF.indexOf(piece!) + by + SHELF.length) % SHELF.length])
   const demo = piece && PIECE_ACT[piece]
   const show = () => {
@@ -151,29 +180,39 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const setWind = (value: number) => {
     if (act.current) stop()
     ticker.handle('ratchet', value > state.current.reserve)
-    state.current = { ...state.current, reserve: Math.min(1, value) }
+    state.current = { ...state.current, reserve: Math.max(0, Math.min(1, value)) }
     setNow(read(state.current))
     setDone(d => d.includes('spring') ? d : [...d, 'spring'])
   }
   const regulate = (value: number) => {
     const x = Math.max(-1, Math.min(1, value))
     ticker.handle('set', x > rate)
-    setRate(x); setRunning(true)
+    setRate(x); if (!work.reduced) setRunning(true)
     view.current.settings = { ...DEFAULT_SETTINGS, length: lengthFor(x) }
     setDone(d => d.includes('balance') ? d : [...d, 'balance'])
   }
   const adjust: Adjust = (which, amount) => {
+    if (trial) { if (which === 'crown') work.windCrown(amount); return }
     if (which === 'crown') setWind(state.current.reserve + amount)
     else regulate((1 - view.current.settings.length) / .28 + amount)
   }
   const turn: Turn = (seconds, dragging) => {
+    if (trial) return
     if (act.current) stop()
     if (Math.abs(seconds) >= 1) ticker.handle('set', seconds > 0)
     state.current = pull(state.current, seconds)
     setNow(read(state.current))
     if (!dragging) setDone(d => d.includes(step) ? d : [...d, step])
   }
-  const steps: Step<ModeId>[] = [
+  const startTrial = () => {
+    clear('stalled'); setBack(false); setRunning(false); spin.current = false
+    setMode('whole'); setWorn(false); setReset(n => n + 1)
+    work.start()
+  }
+  const steps: Step<ModeId | 'repair'>[] = [
+    { id: 'stalled', chapter: 'repair', title: tx('秒针怎么停了？'), enter: startTrial, show: () => work.windCrown() },
+    { id: 'trace', chapter: 'repair', title: tx('力传到哪里了？'), enter: () => { if (!trial) startTrial(); work.find() }, show: work.demonstrate, seconds: 9 },
+    { id: 'contact', chapter: 'repair', title: tx('两拍走一齿'), enter: () => { if (!trial) startTrial(); work.contact() }, show: () => work.step(2) },
     { id: 'worn', chapter: 'whole', title: tx('时间的机芯'), enter: () => whole(true) },
     { id: 'held', chapter: 'whole', title: tx('转着看一圈'), enter: () => whole(false), show: turnOver },
     { id: 'apart', chapter: 'apart', title: tx('一块表，拆成这么多层'), enter: spread, seconds: 9 },
@@ -181,41 +220,77 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     ...STEPS.map(id => ({ id, chapter: 'how' as const, title: tx(TOUR[id].title), enter: () => go(id), show: TOUR[id].act ? perform : undefined, seconds: 9 })),
   ]
   const toggle = () => {
+    if (running) ticker.quiet()
     if (!running && hold.current === null) setFocus(null)
     setRunning(!running)
   }
   useEffect(() => {
-    if (!piece) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setPiece(null) } }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [piece])
+    if (!piece && !trial?.selected) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], .experience-page[data-overlays-hidden="true"]')) return
+      if (e.target instanceof Element && e.target !== document.body && !e.target.closest('[data-world-id="watch-movement"] .wk')) return
+      e.preventDefault()
+      if (trial) { if (trial.outcome) work.look('proof'); else work.clearPick() }
+      else setPiece(null)
+    }
+    // Let the selected part handle Escape before the shell's window
+    // listener sends focus to the site navigation.
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [piece, trial?.selected, trial?.outcome])
+  const moveLock = (by: -2 | -1 | 0 | 1 | 2) => {
+    const before = state.current, s = stepLock(before, by)
+    if (by && before === s) return
+    stop(); setRunning(false)
+    state.current = s
+    setFocus(lockFocus(s)); setNow(read(s))
+    if (by > 0) ticker.land(crossing(s, DEFAULT_SETTINGS).side === 'entry')
+  }
+  // Paused scenes still publish a new pose when the visitor orbits or zooms.
+  // There is no extra render while a stationary watch waits for the next tap.
+  const cameraSample = useRef({ dt: 0, key: '' })
+  const onTick = (dt: number) => {
+    if (trial) work.tick(dt)
+    else tick(dt)
+    const sample = cameraSample.current
+    if (!trial || trial.playing || view.current.traveling || (sample.dt += dt) < .1) return
+    sample.dt = 0
+    const pose = bearing.current
+    const key = pose ? [pose.turn, pose.tilt, pose.range].map(x => x.toFixed(5)).join() : ''
+    if (sample.key !== key) {
+      sample.key = key
+      setNow(read(state.current))
+    }
+  }
   const names = useCallback((m: Mark) => [m.name ?? PIECE_TEXT[m.piece].name, m.label].filter(t => t !== undefined).map(t => tx(t)).join(' · '), [tx])
   return (
     <WorldStage id="watch-movement" label={tx('时间的机芯')} controls={controls} shade="side">
-      <Scene {...scene} bearing={bearing} state={state} view={view} open={open} quiet={rush && stage === 'hands'} spin={spin} hover={hover} onTick={tick} names={names} onPick={mode === 'apart' ? inspect : setPiece} onHover={setHover} onTurn={turn} onAdjust={adjust} />
-      {mode === 'whole' && worn && (
+      <Scene {...scene} trial={trial} pins={pins} bearing={bearing} state={state} view={view} open={open} quiet={rush && stage === 'hands'} spin={spin} hover={hover}
+        onTick={onTick} names={names} onPick={trial ? (_, m, point) => { if (m) tapMark(work, m, point) } : mode === 'apart' ? inspect : setPiece}
+        onHover={setHover} onTurn={turn} onAdjust={adjust} />
+      {trial && <WorkshopPanel work={work} trial={trial} state={state.current} />}
+      {!trial && mode === 'whole' && worn && (
         <WorldTitle opening kicker={tx('没有电池，也没有芯片')} title={tx('时间的机芯')} text={tx('手上这块表，只靠一根卷起来的钢片，每秒走 8 小步。它现在走的，就是你的时间。')} />
       )}
-      {mode === 'whole' && !worn && (
+      {!trial && mode === 'whole' && !worn && (
         <WorldTitle key={`held-${back}`} kicker={tx('拿在手里')} title={tx(back ? '背面能看见它在走' : '转着看一圈')} text={tx(back ? '底盖中间是透明的。来回荡的那个金色圆环，就是整块表的节拍器。' : '拖动就能转。表盘右上角开了一扇窗，里面一直在动。')}>
           <Action outline icon={ArrowsClockwise} onClick={turnOver}>{tx(back ? '看正面' : '看背面')}</Action>
         </WorldTitle>
       )}
-      {mode === 'apart' && piece && (
+      {!trial && mode === 'apart' && piece && (
         <WorldTitle key={piece} title={tx(PIECE_TEXT[piece].name)} text={<>{tx(PIECE_TEXT[piece].text)}{BEATING.has(piece) && <small className="wm-note">{tx('画面放慢 5 倍。')}</small>}</>}
           kicker={<span className="wm-shelf">{tx('单独看')} {SHELF.indexOf(piece) + 1} / {SHELF.length}<button type="button" className="wk-round" aria-label={tx('上一个')} title={tx('上一个')} onClick={() => beside(-1)}><CaretLeft /></button><button type="button" className="wk-round" aria-label={tx('下一个')} title={tx('下一个')} onClick={() => beside(1)}><CaretRight /></button></span>}>
           {demo && <Action outline icon={Play} onClick={show}>{tx(demo.act)}</Action>}
         </WorldTitle>
       )}
-      {mode === 'apart' && !piece && (
+      {!trial && mode === 'apart' && !piece && (
         <>
           <WorldTitle key="apart" kicker={tx('从表镜到底盖')} title={tx('一块表，拆成这么多层')} text={tx('点一下任何零件，把它单独拿出来，转着看、放大看。拖动滑块，可以装回去再拆开。')} />
           <Transport label={tx('拆开多少')} value={open} start={tx('合上')} end={tx('拆开')} playing={busy} playLabel={tx(open > .5 ? '合上' : '拆开')}
-            onPlay={() => { if (busy) return stop(); start({ kind: 'open', from: open, to: open > .5 ? 0 : 1, seconds: 4.5 }) }} onChange={v => { ticker.handle('set', v > open); stop(); view.current.open = v; setOpen(v) }} />
+            onPlay={() => { if (busy) return stop(); start({ kind: 'open', from: open, to: open > .5 ? 0 : 1, seconds: 4.5 }) }} onChange={v => { stop(); ticker.handle('set', v > open); view.current.open = v; setOpen(v) }} />
         </>
       )}
-      {mode === 'how' && (
+      {!trial && mode === 'how' && (
         <>
           {/* A part replaces just the explanation. Keep the working mechanism
               and its controls exposed, even on a short landscape screen. */}
@@ -226,24 +301,31 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
               ? <>{tx(told.title)} <span className="wm-period">{Math.round(1000 / frequency(view.current.settings))} ms</span></>
               : tx(told.title)}
             text={tx(piece ? PIECE_TEXT[piece].text : told.text)}>
+            {film && <LockControls state={state.current} move={moveLock} />}
             {tour.act && <Action outline icon={finished ? ArrowCounterClockwise : Play} onClick={() => { if (finished) { stop(); setLoose(false); if (step === 'train') state.current = stateFor('train', state.current) } perform() }}>{tx(finished && !piece ? '再来一次' : tour.act)}</Action>}
           </WorldTitle>
           {step === 'spring' && <Transport label={tx('发条卷紧了多少')} value={now.reserve} start={tx('松')} end={tx('紧')} readout={`${tx('还能走')} ${hours} ${tx('小时')}`}
             onChange={setWind} />}
-          {step === 'train' && finished && <Transport label={tx('还剩多少力气')} value={now.reserve} start={tx('空')} end={tx('满')} readout={`${hours} ${tx('小时')}`} note={tx('放光要多久为示意。')} onChange={v => { ticker.handle('ratchet', v > state.current.reserve); stop(); state.current = settle(runFree({ ...state.current, reserve: Math.max(v, state.current.reserve) }, v)); setNow(read(state.current)) }} />}
+          {step === 'train' && finished && <Transport label={tx('还剩多少力气')} value={now.reserve} start={tx('空')} end={tx('满')} readout={`${hours} ${tx('小时')}`} note={tx('放光要多久为示意。')} onChange={v => { stop(); ticker.handle('ratchet', v > state.current.reserve); state.current = settle(runFree({ ...state.current, reserve: Math.max(v, state.current.reserve) }, v)); setNow(read(state.current)) }} />}
           {(step === 'hours' || step === 'hands') && <Transport label={tx('拨到几点')} value={now.time} max={12} step={1 / 60} start={tx('0 点')} end={tx('12 点')} readout={clock(now.time)}
             onChange={v => turn((v - read(state.current).time) * 3600)} />}
           {film && <Transport label={tx('一滴一答的进度')} value={now.at} start={tx('滴')} end={tx('答')} readout={`${tx('放慢')} ${now.slow.toLocaleString('en-US')}×`} playing={running} onPlay={toggle} playLabel={tx(running ? '暂停' : '播放')}
-            onChange={v => { hold.current = null; setFocus(null); setRunning(false); state.current = seek(state.current, v); setNow(read(state.current)) }} note={piece ? undefined : tx('挡住视线的零件已移开。齿落下那一瞬的快慢为示意。')} />}
+            onChange={v => { ticker.quiet(); hold.current = null; setFocus(null); setRunning(false); state.current = seekReplay(state.current, v); setNow(read(state.current)) }} note={piece ? undefined : tx('挡住视线的零件已移开。齿落下那一瞬的快慢为示意。')} />}
           {step === 'balance' && finished && <Transport label={tx('快慢针')} min={-1} max={1} step={.01} value={rate} start={tx('慢')} end={tx('快')} readout={drift(rate, tx)} note={tx('画面放慢 5 倍。真表只能微调，这里的范围放大了很多。')}
+            playing={running} onPlay={toggle} playLabel={tx(running ? '暂停' : '播放')}
             onChange={v => regulate(Math.abs(v) < .04 ? 0 : v)} />}
         </>
       )}
       <StepBar world="watch-movement" label={tx('选择看哪里')} steps={steps} now={here} shown={finished} chapters={[
+        { id: 'repair', label: tx('修表'), icon: Wrench },
         { id: 'whole', label: tx('整块表'), icon: WatchIcon }, { id: 'apart', label: tx('拆开看'), icon: Stack }, { id: 'how', label: tx('怎么走的'), icon: GearSix },
       ]} />
-      {(mode === 'whole' || (mode === 'apart' && piece)) && <Hint>{tx(mode === 'whole' && worn ? '拖动换个角度 · 滚轮或双指缩放' : '拖动转一圈 · 滚轮或双指缩放')}</Hint>}
+      {((!trial && (mode === 'whole' || (mode === 'apart' && piece))) || trial?.view === 'dial') && <Hint>{tx(mode === 'whole' && worn ? '拖动换个角度 · 滚轮或双指缩放' : '拖动转一圈 · 滚轮或双指缩放')}</Hint>}
       <Tools>
+        {trial?.outcome && !state.current.jammed && <Tool icon={trial.view === 'face' ? Eye : WatchIcon} label={tx(trial.view === 'face' ? '查看整个轮系' : '看表盘')}
+          onClick={() => work.look(trial.view === 'face' ? 'proof' : 'face')} />}
+        {trial?.outcome && !state.current.jammed && trial.view !== 'train' && trial.view !== 'contact' &&
+          <Tool icon={GearSix} label={tx('再看四轮')} onClick={() => work.look('train')} />}
         <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx('滴答声')} onClick={toggleSound} />
         <Tool icon={ArrowCounterClockwise} label={tx('复位')} onClick={() => { setFocus(null); setBack(false); bearing.current = null; setReset(n => n + 1) }} />
       </Tools>
