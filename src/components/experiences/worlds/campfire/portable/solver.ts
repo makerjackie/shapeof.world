@@ -1,5 +1,6 @@
 import { SIM_DEFAULTS as P } from '../engine/sim.js'
 import { CALIBRATED_SOURCE as source, EARTH_BUOYANCY } from '../calibration'
+import { gustEnvelope, WIND_X, WIND_Z } from '../wind'
 import { FUEL_PLANE, HEAT_OF_COMBUSTION } from '../measurements'
 import { AGE, BED, D, F, Grid, HEAT, ROOM, S, SMOKE, STRIDE, T, U, V, W, clamp, interpolate, ramp } from './grid'
 
@@ -47,7 +48,7 @@ export class Plume {
     const { grid, field: from, previous: to, rhs, time } = this
     const { n, h, dx, emitter, coal, phase, edge, solid } = grid
     const fuel = clamp(this.fuel, 0, 2), gravity = clamp(this.gravity)
-    const wind = Math.sin(Math.PI * clamp((this.gustUntil - time) / 8))
+    const wind = gustEnvelope(this.gustUntil - time)
     const stride = dt / dx
     const fuelLoss = Math.exp(-P.fuelDissip * dt), dilution = Math.exp(-P.vitDecay * dt)
     const smokeLoss = Math.exp(-P.smokeDissip * dt), drag = Math.exp(-.45 * dt)
@@ -66,8 +67,8 @@ export class Plume {
       if (outside) {
         // Fresh air enters through the lateral boundaries of the domain.
         to.fill(0, p, p + STRIDE)
-        to[p + U] = -1.4 * wind
-        to[p + W] = .5 * wind
+        to[p + U] = WIND_X * wind
+        to[p + W] = WIND_Z * wind
       } else {
         interpolate(grid, from, a, b, c, to, p, HEAT)
       }
@@ -137,9 +138,9 @@ export class Plume {
         w += wobble * Math.cos(time * 7.3 + x * dx * 18 - y * dx * 12)
       }
       const relax = Math.min(1, dt * (4 - 3.4 * edge[i]))
-      to[p + U] = u * drag + (-wind * 1.4 - u) * relax
+      to[p + U] = u * drag + (wind * WIND_X - u) * relax
       to[p + V] = (v + EARTH_BUOYANCY * gravity * temp * .001 * dt) * drag
-      to[p + W] = w * drag + (wind * .5 - w) * relax
+      to[p + W] = w * drag + (wind * WIND_Z - w) * relax
       rhs[i] = Math.min(P.expansion * q / hot, 60) * dx
       burnt += burntHere / t0
       thermal += q / (temp + ROOM)

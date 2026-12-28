@@ -9,7 +9,7 @@ export type CampfireRuntime = {
   setSound(on: boolean): Promise<boolean>
   setOccluded(on: boolean): void
   setFuel(factor: number): void
-  gust(): void
+  gust(): number
   stopWind(): void
   setGravity(g: number): void
   setBlue(on: boolean): void

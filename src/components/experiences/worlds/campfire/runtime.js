@@ -6,6 +6,7 @@ import { Sparks } from './engine/sparks.js';
 import { makeNoiseTexture, makeCurlTexture } from './engine/noise.js';
 import { buildCampfire, packLogs, packStones } from './engine/scene.js';
 import { createView } from './interaction';
+import { GUST_SECONDS, gustEnvelope, WIND_X, WIND_Z } from './wind';
 import { FireSound } from './sound';
 import { Section } from './section.js';
 import { Meters } from './meters.js';
@@ -81,7 +82,7 @@ export async function createCampfire(canvas, { signal, onProgress, onReading, on
       a.id==='smoke'?(instruments?instruments.smoke:a.position):a.id==='spark'?(instruments?.spark.count?instruments.spark.position:null):
       a.id==='tip'?(meters.tipPosition!==undefined?meters.tipPosition:(instruments?instruments.tipPosition:a.position)):a.position]));
     const simStep=(dt,prof)=>{
-      if(state.gustUntil>0){const remaining=state.gustUntil-sim.time;const strength=remaining>0?Math.sin(Math.PI*Math.min(1,remaining/8)):0;sim.params.windX=-1.4*strength;sim.params.windZ=.5*strength;sim.params.gust=strength;if(remaining<=0)state.gustUntil=0;}
+      if(state.gustUntil>0){const remaining=state.gustUntil-sim.time;const strength=gustEnvelope(remaining);sim.params.windX=WIND_X*strength;sim.params.windZ=WIND_Z*strength;sim.params.gust=strength;if(remaining<=0)state.gustUntil=0;}
       const enc=device.createCommandEncoder();sim.step(enc,dt,prof);sparks.rate=state.fuel;sparks.params.gravity=state.gravity;sparks.step(enc,dt);device.queue.submit([enc.finish()]);
     };
     const halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b);}return r;};
@@ -178,7 +179,7 @@ export async function createCampfire(canvas, { signal, onProgress, onReading, on
         if(!active){sparks.bursts=[];sparks.carry=0;}
         meters.history.resetFrequency();
       },
-      gust(){audio.cue('gust',.81);state.gustUntil=sim.time+8;meters.history.resetFrequency();},
+      gust(){state.gustUntil=sim.time+GUST_SECONDS;meters.history.resetFrequency();return state.gustUntil;},
       stopWind(){
         if(state.gustUntil>sim.time)meters.history.resetFrequency();
         state.gustUntil=0;

@@ -47,7 +47,7 @@ function createPass(gl: GL, vs: string, fs: string) {
 export const createGL: SurfaceConstructor = (canvas, grid) => {
   const gl = canvas.getContext('webgl2', {
     alpha: false, depth: false, stencil: false, antialias: false,
-    powerPreference: 'default', preserveDrawingBuffer: false,
+    powerPreference: 'default', preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: true,
   })
   if (!gl) throw new Error('WebGL2 unavailable')
   const passes = [] as ReturnType<typeof createPass>[]

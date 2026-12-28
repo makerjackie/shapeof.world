@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Pause, Play } from '@phosphor-icons/react'
 import { useExperienceI18n } from '~/i18n/experience'
 import { CANDLE_REGIONS, FRAME, type CandleRegion } from './model'
@@ -6,18 +6,22 @@ import { useCandleSound } from './useCandleSound'
 import { CandleStage } from './CandleStage'
 import { WorldTitle } from '~/components/experiences/world-ui'
 import type { CandleStep } from '../journey'
+import { useWorldReducedMotion } from '~/lib/world-motion'
 import { useShareableState } from '~/components/experiences/useShareableState'
 
-export default function CandleScene({ step, select, startPaused, onPause }: {
+export default function CandleScene({ step, select, startPaused, onPause, audioGesture }: {
+  audioGesture: RefObject<boolean>
   step: CandleStep; select(step: CandleStep): void; startPaused: boolean; onPause(paused: boolean): void
 }) {
   const tx = useExperienceI18n()
   const micro = step === 'micro'
   const region: CandleRegion = micro ? 'whole' : step
-  const [paused,setPaused] = useState(startPaused)
+  const calm = useWorldReducedMotion()
+  const [paused,setPaused] = useState(startPaused || calm)
+  useEffect(() => { if (calm) setPaused(true) },[calm])
   const [ready,setReady] = useState(false)
   const [failed,setFailed] = useState(false)
-  useCandleSound(step,paused || !ready)
+  useCandleSound(step,paused || !ready,audioGesture)
   useShareableState({ state: { at:step, hold:paused }, summary: tx(micro ? '微重力下的烛火' : '烛火的各层') })
   const stage=useRef<HTMLDivElement>(null),[size,setSize]=useState({w:0,h:0})
   const data=CANDLE_REGIONS.find(r=>r.id===region)!

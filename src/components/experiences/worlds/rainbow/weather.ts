@@ -340,18 +340,22 @@ function makeNoise() {
 }
 
 type Slots = Record<string, WebGLUniformLocation | null>
-export type WeatherFrame = { camera: Camera; eye: Vec3; sunElevation: number; bow: number; second: boolean; time: number; drops: number; profile: RainbowProfile }
+export type WeatherFrame = { camera: Camera; eye: Vec3; sunElevation: number; bow: number; second: boolean; time: number; still: boolean; drops: number; profile: RainbowProfile }
 
 export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' })
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' })
   if (!gl) return null
   const phone = matchMedia('(pointer: coarse)').matches
   const blades = phone ? 16000 : 44000, tile = phone ? 13 : 21
+  const buffers: WebGLBuffer[] = []
   let programs: Array<{ program: WebGLProgram; slots: Slots }> = []
   let profileTexture: WebGLTexture | null = null, noiseTexture: WebGLTexture | null = null, shownProfile: RainbowProfile | null = null
   let bladeShape: WebGLVertexArrayObject | null = null, rainShape: WebGLVertexArrayObject | null = null, plain: WebGLVertexArrayObject | null = null
   let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0
   const fine = new Fine(0.5)
+  let stillKey = ''
+  let verySlowFrames = 0
+  let useDiagram = false
 
   const build = (vertex: string, fragment: string, names: string[] = []) => {
     const program = gl.createProgram()!
@@ -361,9 +365,11 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       gl.compileShader(shader)
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`rainbow weather: ${gl.getShaderInfoLog(shader)}`)
       gl.attachShader(program, shader)
+      gl.deleteShader(shader)
     }
     names.forEach((name, i) => gl.bindAttribLocation(program, i, name))
     gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('rainbow weather: shader link failed')
     gl.useProgram(program)
     const slots: Slots = {}
     for (const name of ['uRes', 'uView', 'uFocal', 'uBow', 'uSecond', 'uTime', 'uStep', 'uPos', 'uRight', 'uUp', 'uFwd', 'uEye', 'uSun', 'uProfile', 'uNoise', 'uCentre', 'uTile', 'uQuiet']) slots[name] = gl.getUniformLocation(program, name)
@@ -375,7 +381,9 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   const instanced = (data: Float32Array, sizes: number[]) => {
     const shape = gl.createVertexArray()!
     gl.bindVertexArray(shape)
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+    const buffer = gl.createBuffer()!
+    buffers.push(buffer)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
     const stride = sizes.reduce((a, b) => a + b, 0) * 4
     let offset = 0
@@ -419,16 +427,30 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   }
 
   const lost = (event: Event) => event.preventDefault()
-  const restored = () => { profileTexture = null; start() }
+  const restored = () => {
+    profileTexture = null
+    buffers.length = 0
+    try { start() } catch { programs = [] }
+  }
+  try { start() } catch { return null }
   canvas.addEventListener('webglcontextlost', lost)
   canvas.addEventListener('webglcontextrestored', restored)
-  start()
 
   return {
-    draw({ camera, eye, sunElevation, bow, second, time, drops: rainAlpha, profile }: WeatherFrame) {
-      if (gl.isContextLost()) return
+    draw({ camera, eye, sunElevation, bow, second, time, still, drops: rainAlpha, profile }: WeatherFrame) {
+      if (useDiagram || gl.isContextLost() || !programs.length) return false
       /* a machine that cannot keep up gets fewer pixels, not fewer frames */
       const now = performance.now(), gap = now - last
+      // The normal budget loop discards gaps above 200 ms. If the driver
+      // cannot even draw ten frames a second, use the cached CPU sky.
+      // Skip first paints, still frames and pauses in a background tab.
+      if (last && !still && !fine.on && !document.hidden && gap > 100 && gap < 2000) {
+        verySlowFrames++
+        if (verySlowFrames >= 5) {
+          useDiagram = true
+          return false
+        }
+      } else verySlowFrames = 0
       last = now
       if (fine.tick(gap / 1000) || fine.on) slow = seen = 0
       else if (gap < 200) { slow += gap; seen++ }
@@ -438,6 +460,11 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       }
       const ratio = fine.ratio(camera.width, camera.height, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget / (camera.width * camera.height))))
       const w = Math.round(camera.width * ratio), h = Math.round(camera.height * ratio)
+      // With motion reduced, no rain, cloud or grass field should be
+      // resubmitted to the GPU until the visitor changes something.
+      const key = still && !fine.on ? [w, h, camera.focal, ...camera.position, ...camera.forward, ...eye, sunElevation, bow, second, rainAlpha, time].join('/') : ''
+      if (key && key === stillKey && shownProfile === profile) return true
+      stillKey = key
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
       gl.viewport(0, 0, w, h)
       if (shownProfile !== profile) showProfile(profile)
@@ -483,10 +510,12 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       }
       gl.bindVertexArray(null)
       fine.show(gl)
+      return true
     },
     close() {
       canvas.removeEventListener('webglcontextlost', lost)
       canvas.removeEventListener('webglcontextrestored', restored)
+      for (const buffer of buffers) gl.deleteBuffer(buffer)
       for (const { program } of programs) gl.deleteProgram(program)
       for (const texture of [profileTexture, noiseTexture]) gl.deleteTexture(texture)
       for (const shape of [plain, rainShape, bladeShape]) gl.deleteVertexArray(shape)

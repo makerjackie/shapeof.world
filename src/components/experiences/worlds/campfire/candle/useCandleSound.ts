@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { useSiteBgm } from '~/lib/site-bgm'
 import type { CandleStep } from '../journey'
 
@@ -60,10 +60,9 @@ function air(ctx: AudioContext) {
   }
 }
 
-export function useCandleSound(step: CandleStep, paused: boolean) {
+export function useCandleSound(step: CandleStep, paused: boolean, interacted: RefObject<boolean>) {
   const { muted } = useSiteBgm()
   const sound = useRef<ReturnType<typeof air> | null>(null)
-  const interacted = useRef(false)
   useEffect(() => () => {
     sound.current?.dispose()
     sound.current = null
@@ -71,12 +70,16 @@ export function useCandleSound(step: CandleStep, paused: boolean) {
   useEffect(() => {
     const sync = () => {
       const active = !document.hidden && !muted && !paused
-      if (active && !sound.current && (interacted.current || navigator.userActivation?.hasBeenActive)) {
+      if (active && !sound.current && interacted.current) {
         try { sound.current = air(new AudioContext()) } catch { return }
       }
       sound.current?.sync(step, active)
     }
-    const wake = () => { interacted.current = true; sync() }
+    const wake = (event: Event) => {
+      if (!event.isTrusted || document.hidden) return
+      interacted.current = true
+      sync()
+    }
     sync()
     window.addEventListener('pointerdown', wake, { capture:true, passive:true })
     window.addEventListener('keydown', wake, true)
@@ -86,5 +89,5 @@ export function useCandleSound(step: CandleStep, paused: boolean) {
       window.removeEventListener('keydown', wake, true)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [step, paused, muted])
+  }, [step, paused, muted, interacted])
 }

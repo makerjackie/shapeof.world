@@ -38,7 +38,7 @@ export function drawReactionScene(ctx:CanvasRenderingContext2D,width:number,heig
   ctx.lineCap='round';ctx.lineJoin='round'
   const tube=()=>{ctx.beginPath();ctx.moveTo(238,52);ctx.lineTo(238,205);ctx.bezierCurveTo(238,259,362,259,362,205);ctx.lineTo(362,52)}
   tube();ctx.strokeStyle='#90aaa088';ctx.lineWidth=19;ctx.stroke()
-  tube();ctx.strokeStyle='#edf3df';ctx.lineWidth=13;ctx.stroke()
+  tube();ctx.strokeStyle=`rgba(237,243,223,${.15+.72*power})`;ctx.lineWidth=13;ctx.stroke()
   ctx.save();tube();ctx.strokeStyle=`rgba(255,86,27,${power})`;ctx.shadowColor='#ff713a';ctx.shadowBlur=22*power;ctx.lineWidth=9;ctx.stroke()
   tube();ctx.strokeStyle=`rgba(255,187,111,${power*.9})`;ctx.lineWidth=3;ctx.stroke();ctx.restore()
   line([233,58,233,203],'#ffffff88',1.5);line([357,58,357,203],'#ffffff66',1.5)

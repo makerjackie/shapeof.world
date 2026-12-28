@@ -1,9 +1,12 @@
 import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react'
 import { ArrowCounterClockwise, Pause, Play } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { Slider, WorldTitle } from '~/components/experiences/world-ui'
+import { Action, Slider, WorldTitle } from '~/components/experiences/world-kit'
+import { useWorldReducedMotion } from '~/lib/world-motion'
 import { useShareableState } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
+import type { Observation } from './thermal'
+import { ThermalWindow } from './components/ThermalWindow'
 import { AnatomyCard, AnatomyPins } from './components/AnatomyOverlay'
 import { ExperimentPanel, type Experiment } from './components/ExperimentPanel'
 import { InspectionPanel } from './components/InspectionPanel'
@@ -18,7 +21,11 @@ import type { CampfireRuntime } from './runtime.js'
 import { useFireRuntime, type Quality } from './useFireRuntime'
 
 type Props = {
+  audioGesture: RefObject<boolean>
   step: FlameStep
+  observation: Observation
+  onRead(nm: number): void
+  onReset(): void
   home: RefObject<Setup>
   navigate: RefObject<((next: FlameStep) => void) | null>
   onStep(step: FlameStep): void
@@ -26,12 +33,19 @@ type Props = {
   onCover(open: boolean): void
 }
 
-export function FireScene({ step, home, navigate, onStep, controls, onCover }: Props) {
+export function FireScene({ step, home, navigate, onStep, controls, onCover, observation, onRead, onReset, audioGesture }: Props) {
   const tx = useExperienceI18n()
   const [entry] = useState(() => home.current)
   const heldBeforeComparison = useRef(entry.paused)
   const [speed,setSpeed] = useState(entry.speed)
-  const [paused,setPaused] = useState(entry.paused)
+  const calm = useWorldReducedMotion()
+  const [paused,setPaused] = useState(entry.paused || calm)
+  useEffect(() => {
+    if (calm) {
+      setPaused(true)
+      heldBeforeComparison.current = true
+    }
+  },[calm])
   const [enhance,setBlue] = useState(entry.blue)
   const blue = enhance || step === 'root'
   const [slice,setSlice] = useState(entry.at === step ? entry.slice : { ...INITIAL_SLICE })
@@ -47,14 +61,15 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
   const station = stationAt(step)
   const pins = step === 'pins' || !!station
   const lab = labAt(step)
+  const spectrum = step === 'spectrum'
   const metersOpen = step === 'meters'
   const covered = !!molecule || notes
   const interact = controls.registerInteraction
   const setup: Setup = {
     at:step, paused, speed, blue:enhance, slice, fuel:experiment.fuel, gravity:experiment.gravity,
-    probe:reading?.position,
+    probe:reading?.position, observation:spectrum ? observation : undefined,
   }
-  const fire = useFireRuntime({ setup, covered, onInteract:interact, onReading:setReading, onReady(engine) {
+  const fire = useFireRuntime({ setup, covered, audioGesture, onInteract:interact, onReading:setReading, onReady(engine) {
     // Never compare two readings from different simulation instances.
     revision.current++
     setPair(null)
@@ -69,7 +84,8 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
     } else if (station) engine.selectAnnotation(station)
     else if (pins) engine.setAnnotations(true)
     else if (step === 'section') inspect(engine)
-    if (step === 'wind') engine.gust()
+    if (step === 'wind' && !paused) startWind(engine)
+    else stopWind()
     if (restoring && entry.pose) engine.setPose(entry.pose)
   } })
   const { runtime, meters, stage, failure } = fire
@@ -91,7 +107,7 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
   }
   const gravity = (value: number, resume = true) => {
     interact()
-    runtime.current?.stopWind()
+    stopWind()
     runtime.current?.setGravity(value)
     setExperiment(e => ({ ...e, gravity:value, event:'gravity' }))
     if (resume) play(false)
@@ -156,11 +172,18 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
     const result = runtime.current?.selectAnnotation(station,true)
     if (result) { setSlice(result.slice); onStep('section') }
   }
+  function startWind(engine: CampfireRuntime) {
+    const windUntil = engine.gust()
+    setExperiment(e => ({ ...e, event:'wind', windUntil }))
+  }
+  function stopWind() {
+    runtime.current?.stopWind()
+    setExperiment(e => e.windUntil ? { ...e, windUntil:0, event:'none' } : e)
+  }
   const gust = () => {
     interact()
-    runtime.current?.gust()
     play(false)
-    setExperiment(e => ({ ...e, event:'wind' }))
+    if (runtime.current) startWind(runtime.current)
   }
 
   function move(next: FlameStep) {
@@ -168,6 +191,7 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
     interact()
     revision.current++
     const engine = runtime.current
+    if (step !== next || next === 'supply') stopWind()
     const nextStation = stationAt(next)
     const section = next === 'section' || next === 'compare'
     onStep(next)
@@ -183,19 +207,15 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
     else if (next === 'pins') engine?.setAnnotations(true)
     else if (next === 'section' && engine) inspect(engine)
     else if (next === 'compare' && engine) void compare(engine)
-    else if (next === 'wind') {
-      engine?.gust()
-      setExperiment(e => ({ ...e, event:'wind' }))
-    }
+    else if (next === 'wind' && engine && !paused) startWind(engine)
     else if (next === 'gravity') gravity(.2,false)
     else if (next === 'supply') {
-      engine?.stopWind()
       setExperiment(e => ({ ...e, event:'none' }))
     }
     else if (next === 'watch') engine?.resetCamera()
   }
   useImperativeHandle(navigate,() => move)
-  const compact = slice.enabled || !!station || metersOpen || lab
+  const compact = spectrum || slice.enabled || !!station || metersOpen || lab
   const toggle = () => { interact(); play(!paused) }
   const playLabel = tx(paused ? '继续燃烧' : '暂停燃烧')
   const playButton = <button type="button" className="wk-round cf-play" aria-label={playLabel} title={playLabel} onClick={toggle}>
@@ -210,7 +230,8 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
       <PlaneControls slice={slice} move={offset => update({ offset })}/>
       {pins && <AnatomyPins active={station} onSelect={move}/>}
     </div>
-    {!molecule && <WorldTitle title={tx('篝火')} text={tx('最亮的地方一定最热吗？')}>
+    {!molecule && <WorldTitle key={'title-' + step} title={tx('篝火')} text={spectrum ? undefined : tx('最亮的地方一定最热吗？')}>
+      {step === 'watch' && <Action outline onClick={() => move('spectrum')}>{tx('看火星的光谱')}</Action>}
       {playButton}
       <label className="cf-speed">{tx('时间')}<Slider label={tx('时间')} min={.1} step={.1} value={speed}
         onChange={v => { interact(); setSpeed(v) }}/><output>{speed.toFixed(1)}×</output></label>
@@ -241,13 +262,15 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
     </div>
     {failure ? <aside className="cf-loading" role="alert">{tx('点火未完成')}<button onClick={fire.restart}>{tx('再试一次')}</button></aside>
       : stage<3 && <div className="cf-loading" role="status"><span>{modeTitle}</span><progress max={3} value={stage}/><small>{stage} / 3</small></div>}
+    {spectrum && !covered && <ThermalWindow observation={observation} sparkK={meters?.spark.temperature}
+      onRead={onRead} onReset={onReset} onClose={() => move('watch')}/>}
     {slice.enabled && !lab && !molecule && <InspectionPanel key={step} slice={slice} reading={reading} saved={saved}
       paused={paused} blue={blue} onSlice={update} onSave={save} onClear={() => setSaved(null)}
       onBlue={() => setBlue(!enhance)}
       pair={step === 'compare' ? pair : null} onCompare={position} onModel={() => setNotes(true)} onMolecules={() => { interact(); if (reading) setMolecule({ ...reading }) }}/>}
     {station && <AnatomyCard id={station} reading={reading} data={meters} onClose={() => move('pins')} onSection={section}/>}
-    {lab && <ExperimentPanel key={step} step={step} airVisible={slice.enabled} value={experiment} data={meters} reading={reading}
-      onFuel={fuel} onGust={gust} onGravity={gravity} onAir={() => {
+    {lab && stage === 3 && !failure && <ExperimentPanel key={step} step={step} airVisible={slice.enabled} value={experiment} data={meters} reading={reading}
+      onFuel={fuel} onGust={gust} onStill={stopWind} onGravity={gravity} onAir={() => {
         update({ ...INITIAL_SLICE, enabled:!slice.enabled, field:'air', horizontal:true, offset:.3 })
         setExperiment(e => ({ ...e,event:'wind' }))
       }} onMeters={() => move('meters')}/>}
@@ -255,7 +278,7 @@ export function FireScene({ step, home, navigate, onStep, controls, onCover }: P
     {blue && !covered && <p className="cf-blue-badge">{tx('蓝光增强显示')} ×40</p>}
     {notes && <ModelNotes gpu={fire.gpu} onClose={() => setNotes(false)}/>}
     {molecule && <MoleculePanel initial={stationForReading(molecule)} reading={molecule} onClose={() => setMolecule(null)}/>}
-    {!pins && !lab && !metersOpen && !covered && <p className="cf-gesture" data-experience-overlay="true">
+    {!pins && !lab && !spectrum && !metersOpen && !covered && <p className="cf-gesture" data-experience-overlay="true">
       {tx(slice.enabled ? '点剖面读数 · 拖动旋转 · 双指缩放' : '拖动旋转 · 滚动或双指缩放')}</p>}
     {fire.audioError && <p className="cf-audio-error" role="status">{tx('声音未能开启，请再点一次。')}</p>}
     <span className="cf-time" data-experience-overlay="true">t {(meters?.time ?? fire.stats.time).toFixed(1)} s</span>

@@ -1,6 +1,10 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, MagnifyingGlass, X, Plus, Minus, Shuffle, Check, Flask } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
+import { Action } from '../../world-kit'
+import { useShareableState } from '../../useShareableState'
+import { useWorldReducedMotion } from '~/lib/world-motion'
+import { subscribeWorldPlayback } from '~/lib/world-playback'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useI18n } from '~/i18n'
 import { elementStories } from './element-stories'
@@ -36,6 +40,7 @@ import './styles/game-details.css'
 import './styles/viewport.css'
 import './styles/collection-game.css'
 import './styles/element-dossier.css'
+import './styles/neon.css'
 import {CardRating,cardRating} from './card-rating'
 import {CardSound} from './card-sound'
 import {useSiteBgm} from '~/lib/site-bgm'
@@ -53,7 +58,6 @@ const ReactionLab=lazy(()=>loadReactionLab().then(m=>({default:m.ReactionLab})))
 const ElementDetective=lazy(()=>loadElementDetective().then(m=>({default:m.ElementDetective})))
 const AtomSpecimen=lazy(()=>loadAtomSpecimen().then(m=>({default:m.AtomSpecimen})))
 const CardAlbum=lazy(()=>loadCardAlbum().then(m=>({default:m.CardAlbum})))
-const preloadLaterViews=()=>{for(const load of [loadAtomSpecimen,loadReactionLab,loadElementDetective,loadCardAlbum])void load().catch(()=>undefined)}
 
 const tableViews = [
  {id:'table',label:'完整周期表'},
@@ -66,13 +70,29 @@ const tableViews = [
  {id:'ionization',label:'第一电离能'},
 ] as const
 
-export function PeriodicTable({controls}:{controls:ExperienceControls}) {
+function CabinetShare({element}:{element?:string}) {
+ useShareableState({state:element?{step:'table',el:element}:{step:'table'}})
+ return null
+}
+
+export function PeriodicTable({controls,active=true,exhibit,onSpectrum}:{
+ controls:ExperienceControls
+ active?:boolean
+ exhibit?:string
+ onSpectrum?:(element?:'Ne')=>void
+}) {
  const capture=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('capture')==='1'
  const tx=useExperienceI18n()
  const {muted}=useSiteBgm()
  const sound=useRef<CardSound|null>(null)
  useEffect(()=>{if(muted)sound.current?.dispose()},[muted])
- useEffect(()=>{const stop=()=>{if(document.hidden)sound.current?.dispose()};document.addEventListener('visibilitychange',stop);return()=>{sound.current?.dispose();document.removeEventListener('visibilitychange',stop)}},[])
+ useEffect(()=>{
+  const stop=()=>sound.current?.dispose()
+  const hide=()=>{if(document.hidden)stop()}
+  const unsubscribe=subscribeWorldPlayback({onPause:stop})
+  document.addEventListener('visibilitychange',hide)
+  return()=>{stop();unsubscribe();document.removeEventListener('visibilitychange',hide)}
+ },[])
  const {locale}=useI18n()
  const [view,setView]=useState<typeof tableViews[number]['id']>('table')
  const isHeatmap=view!=='table'
@@ -105,7 +125,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
  const [tab,setTab]=useState('story')
  const [zoom,setZoom]=useState(false)
  const [original,setOriginal]=useState(false)
- const [reduced,setReduced]=useState(false)
+ const reduced=useWorldReducedMotion()
  const origin=useRef<CabinetBounds|null>(null)
  const trigger=useRef<HTMLButtonElement|null>(null)
  const focusReturn=useRef<HTMLButtonElement|null>(null)
@@ -116,36 +136,44 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
  const returnDestination=useRef<HTMLButtonElement|null>(null)
  const opened=useRef(false)
  const root=useRef<HTMLDivElement>(null)
- // Every element dialog mounts the atom and experiment views, so fetch those as
- // the table mounts; the detective and album follow once the page is idle, or
- // as soon as the visitor reaches for the table.
+ const returnFocus=useRef<HTMLElement|null>(null)
+ function compare(symbol?:'Ne'){
+  sound.current?.dispose()
+  returnFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null
+  onSpectrum?.(symbol)
+ }
+ // Keep search, zoom, scroll and an open experiment intact during a detour to the spectroscope.
+ // Opening a shared specimen is silent and never registers an interaction.
+ useLayoutEffect(()=>{
+  if(!active)return
+  const target=exhibit?elements.find(e=>e.symbol===exhibit):undefined
+  if(target&&target!==selected){
+   if(hoverTimer.current)clearTimeout(hoverTimer.current)
+   origin.current=null
+   trigger.current=root.current?.querySelector<HTMLButtonElement>(`.pm-cell[data-element="${target.symbol}"]`)??null
+   opened.current=false
+   setFilter('all');setQuery('');setFamily(false);setView('table')
+   collect(target);setSelected(target);setAnchor(target);setPreview(target)
+   setTab(experimentSymbols.has(target.symbol)?'lab':'story')
+  }else returnFocus.current?.focus({preventScroll:true})
+  returnFocus.current=null
+ },[active,exhibit])
  useEffect(()=>{
-  for(const load of [loadAtomSpecimen,loadReactionLab])void load().catch(()=>undefined)
-  const idle=window.requestIdleCallback?.bind(window)
-  let idleHandle=0
-  const timer=window.setTimeout(()=>{if(idle)idleHandle=idle(preloadLaterViews,{timeout:4000});else preloadLaterViews()},1200)
-  const reach=()=>preloadLaterViews()
   const node=root.current
-  node?.addEventListener('pointerdown',reach,{once:true,capture:true})
-  node?.addEventListener('keydown',reach,{once:true,capture:true})
-  return()=>{window.clearTimeout(timer);if(idleHandle)window.cancelIdleCallback?.(idleHandle);node?.removeEventListener('pointerdown',reach,{capture:true});node?.removeEventListener('keydown',reach,{capture:true})}
- },[])
- useEffect(()=>{
-  const node=root.current
-  if(!node||reduced)return
-  let frame=0,active:HTMLElement|null=null,x=0,y=0
-  const reset=()=>{if(active){active.style.removeProperty('--glass-rx');active.style.removeProperty('--glass-ry');active.style.removeProperty('--glass-light')}active=null}
+  if(!active||!node||reduced)return
+  let frame=0,tilted:HTMLElement|null=null,x=0,y=0
+  const reset=()=>{if(tilted){tilted.style.removeProperty('--glass-rx');tilted.style.removeProperty('--glass-ry');tilted.style.removeProperty('--glass-light')}tilted=null}
   const move=(event:PointerEvent)=>{
    if(event.pointerType!=='mouse')return
    const target=(event.target as HTMLElement).closest<HTMLElement>('.pm-cell')
-   if(target!==active){reset();active=target}
-   if(!active)return
+   if(target!==tilted){reset();tilted=target}
+   if(!tilted)return
    x=event.clientX;y=event.clientY
-   if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(!active)return;const b=active.getBoundingClientRect();const px=Math.max(-1,Math.min(1,2*(x-b.left)/b.width-1)),py=Math.max(-1,Math.min(1,2*(y-b.top)/b.height-1));active.style.setProperty('--glass-rx',`${-py*5}deg`);active.style.setProperty('--glass-ry',`${px*5}deg`);active.style.setProperty('--glass-light',`${50+px*35}%`)})
+   if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(!tilted)return;const b=tilted.getBoundingClientRect();const px=Math.max(-1,Math.min(1,2*(x-b.left)/b.width-1)),py=Math.max(-1,Math.min(1,2*(y-b.top)/b.height-1));tilted.style.setProperty('--glass-rx',`${-py*5}deg`);tilted.style.setProperty('--glass-ry',`${px*5}deg`);tilted.style.setProperty('--glass-light',`${50+px*35}%`)})
   }
   node.addEventListener('pointermove',move);node.addEventListener('pointerleave',reset)
   return()=>{cancelAnimationFrame(frame);reset();node.removeEventListener('pointermove',move);node.removeEventListener('pointerleave',reset)}
- },[reduced,selected])
+ },[active,reduced,selected])
  // On a phone the table is wider than the screen. It opens at its colourful right end, where the specimen on show also sits.
  useLayoutEffect(()=>{
   const node=tableScroll.current
@@ -170,7 +198,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
  const only=matches.length===1?matches[0]:null
  const preview=only??lastPreview
  useLayoutEffect(()=>{
-  if(!only||filter==='seen'||filter==='hunt')return
+  if(!active||!only||filter==='seen'||filter==='hunt')return
   const scroller=tableScroll.current
   const tile=scroller?.querySelector<HTMLButtonElement>(`.pm-cell[data-element="${only.symbol}"]`)
   if(!scroller||!tile)return
@@ -193,7 +221,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
   })
   resize.observe(scroller)
   return ()=>resize.disconnect()
- },[only,tableZoom,filter,reduced])
+ },[active,only,tableZoom,filter,reduced])
  function choose(e:Element,node:HTMLButtonElement) {
   if(!muted&&!reduced)(sound.current??=new CardSound()).play(cardRating(e.symbol))
   setNewDiscovery(!collection.has(e.symbol))
@@ -229,11 +257,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
   if(!selected&&focusReturn.current){focusReturn.current.focus({preventScroll:true});focusReturn.current=null}
  },[selected])
  useEffect(()=>{
-  const m=matchMedia('(prefers-reduced-motion: reduce)');const update=()=>setReduced(m.matches)
-  update();m.addEventListener('change',update);return()=>{m.removeEventListener('change',update)}
- },[])
- useEffect(()=>{
-  if(!selected)return
+  if(!active||!selected)return
   const onKey=(event:KeyboardEvent)=>{
    if(extracting&&!event.repeat&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();sound.current?.dispose();setExtracting(false);closeButton.current?.focus({preventScroll:true});return}
    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();const expanded=dialog.current?.querySelector<HTMLButtonElement>('.pm-atom-studio.is-expanded .pm-atom-expand');if(expanded)expanded.click();else close()}
@@ -256,7 +280,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
  const illustration=selected?displayImageFor(selected.symbol):undefined
  const reaction=selected?synthesisReactions[selected.symbol]:undefined
  const caption=photo?(locale==='en'?photo.captionEn:photo.caption):''
- const kindLabel=(kind:string)=>tx(kind==='specimen'?'单质标本':kind==='discharge'?'放电实拍':kind==='mineral'?'含元素矿物':kind==='compound'?'化合物':kind==='sample'?'实验样品':kind==='observation'?'实验观测':kind==='diagram'?'合成示意':'研究关联图像')
+ const kindLabel=(kind:string)=>tx(kind==='specimen'?'单质标本':kind==='discharge'?'气体放电':kind==='mineral'?'含元素矿物':kind==='compound'?'化合物':kind==='sample'?'实验样品':kind==='observation'?'实验观测':kind==='diagram'?'合成示意':'研究关联图像')
  const properties=selected?completeElementData[selected.symbol]:undefined
  const editorial=selected?materialProperties[selected.symbol]:undefined
  const referenceIsotopes=selected?isotopesFor(selected.atomicNumber):[]
@@ -279,9 +303,14 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
  }
 
 
- return <div className={`pm-world${selected&&!closing?' is-inspecting':''}${closing?' is-returning':''}${extracting?' is-extracting':''}`} ref={root} data-capture={capture} data-locale={locale}>
+ return <div hidden={!active} className={active?`pm-world${selected&&!closing?' is-inspecting':''}${closing?' is-returning':''}${extracting?' is-extracting':''}`:undefined} ref={root} data-capture={capture} data-locale={locale}>
+  {active&&<CabinetShare element={selected?.symbol}/>}
   <div className="pm-room" data-view={filter} inert={Boolean(selected)}>
-   <header className="pm-heading" data-experience-overlay="true"><div><span className="pm-kicker">{tx('物质的收藏 · 001—118')}</span><h1>{tx('元素周期表')}</h1></div><span className="pm-edition">{tx('元素收藏')}<small>{tx('已发现')} {collection.size} / 118</small></span></header>
+   <header className="pm-heading" data-experience-overlay="true">
+    <div><span className="pm-kicker">{tx('物质的收藏 · 001—118')}</span><h1>{tx('元素周期表')}</h1></div>
+    {onSpectrum&&<Action outline onClick={()=>compare()}>{tx('光谱挑战')}</Action>}
+    <span className="pm-edition">{tx('元素收藏')}<small>{tx('已发现')} {collection.size} / 118</small></span>
+   </header>
    <nav className="pm-toolbar" data-experience-overlay="true" aria-label={tx('展厅视图')}>
     <div className="pm-tabs"><button aria-pressed={filter==='all'} onClick={()=>{interact();setFilter('all')}}>{tx('全部展品')}</button><button aria-pressed={filter==='hunt'} onClick={()=>{interact();setFilter('hunt')}}><MagnifyingGlass size={14}/>{tx('元素侦探')}</button><button aria-pressed={filter==='play'} onClick={()=>{interact();setFilter('play')}}><Flask size={14}/>{tx('可做实验')}</button><button aria-pressed={filter==='seen'} onClick={()=>{interact();setFilter('seen')}}>{tx('元素卡册')} <small>{collection.size}</small></button></div><label className="pm-view-select"><span>{tx('展厅视图')}</span><select aria-label={tx('展厅视图')} value={view} onChange={e=>{interact();setView(e.target.value as typeof view)}}>{tableViews.map(v=><option key={v.id} value={v.id}>{tx(v.label)}</option>)}</select></label><button className="pm-random" onClick={randomExhibit} title={tx('随机取出')}><Shuffle size={15}/><span>{tx('随机取出')}</span></button>
     <label className="pm-search"><MagnifyingGlass size={16}/><input aria-label={tx('搜索元素')} placeholder={tx('名称 / 符号 / 序数')} value={query} onKeyDown={ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();if(only){const node=root.current?.querySelector<HTMLButtonElement>(`${filter==='seen'?'.pm-album-grid button':'.pm-cell'}[data-element="${only.symbol}"]`);if(node)choose(only,node)}}}} onChange={ev=>{interact();setQuery(ev.target.value)}}/>{query&&<button aria-label={tx('清除搜索')} onClick={()=>setQuery('')}><X size={15}/></button>}</label>
@@ -334,7 +363,7 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
    </div>
    <div className="pm-no-results" hidden={filter==='seen'||elements.some(e=>match(e))} role="status">{tx('没有匹配的展品')}<button onClick={()=>{setQuery('');setFilter('all');setFamily(false)}}>{tx('显示全部')}</button></div><footer className="pm-footer" data-experience-overlay="true"><span>{tx('点击展柜，取出观察')} <ArrowUpRight size={13}/></span><button aria-pressed={family} onClick={()=>{interact();setFamily(!family)}}>{tx(family?'显示全部':'点亮同族')} · {anchor.symbol}</button><small aria-live="polite">{tx('已观察变化')} {discoveries.size} · {tx('AI 展示图参考实拍，标本不按比例。')}</small></footer>
   </div>
-  {selected&&<div ref={dialog} className={`pm-inspector${closing?' is-closing':''}`} role="dialog" aria-modal="true" aria-labelledby="pm-detail-title">
+  {selected&&<div ref={dialog} className={active?`pm-inspector${closing?' is-closing':''}`:undefined} role="dialog" aria-modal="true" aria-labelledby="pm-detail-title">
    <button className="pm-backdrop" tabIndex={-1} aria-label={tx('返回展厅')} onClick={close}/>
    {extracting&&!closing&&<button className="pm-reveal-skip" ref={node=>node?.focus({preventScroll:true})} aria-label={locale==='en'?'Skip reveal':'跳过揭晓动画'} onClick={event=>{event.stopPropagation();sound.current?.dispose();setExtracting(false);closeButton.current?.focus({preventScroll:true})}}/>}
    <div className="pm-folio" data-tab={tab} data-stars={cardRating(selected.symbol)}>
@@ -353,7 +382,12 @@ export function PeriodicTable({controls}:{controls:ExperienceControls}) {
    </div>
    <section className="pm-reading" data-experience-overlay="true">
     <div className="pm-detail-tabs">{(experimentSymbols.has(selected.symbol)?['lab','story','electrons','data','source']:['story','electrons','data','source']).map((v)=><button key={v} aria-pressed={tab===v} onClick={()=>{interact();setTab(v)}}>{tx(({story:'观察与用途',lab:'变化实验',electrons:'同位素与排布',data:'物性',source:'来源'} as Record<string,string>)[v])}</button>)}</div>
-    <div className="pm-details" hidden={tab!=='lab'}><Suspense fallback={null}><ReactionLab active={tab==='lab'&&!extracting&&!closing} key={selected.symbol} symbol={selected.symbol} reduced={reduced} onInteract={interact} onDiscovery={discover} discoveries={discoveries}/></Suspense></div>
+    {experimentSymbols.has(selected.symbol)&&<div className="pm-details" hidden={tab!=='lab'}><Suspense fallback={null}>
+     <ReactionLab active={active&&tab==='lab'&&!extracting&&!closing} key={selected.symbol}
+      symbol={selected.symbol} reduced={reduced} onInteract={interact} onDiscovery={discover} discoveries={discoveries}
+      onSpectrum={onSpectrum?()=>compare('Ne'):undefined}
+      onPower={on=>{if(!muted)(sound.current??=new CardSound()).switchPower(on)}}/>
+    </Suspense></div>}
     {tab==='lab'?null:tab==='story'?<div className="pm-copy"><h3>{tx('关于这件展品')}</h3><p>{reaction?(locale==='en'?reaction.contextEn:reaction.context):photo&&(!s?.text||['apparatus','observation','sample','mineral'].includes(photo.kind))?caption:tx(s?.text??'原子序数等于质子数，它确定了元素的身份。选择同族元素，可以比较它们在表中的位置。')}</p>{reaction&&<div className="pm-reaction-record"><h3>{tx('代表性合成反应')}</h3><p className="pm-reaction-equation">{reactionText(reaction)}</p><p>{tx('两个原子核融合，再逸出中子；图中演示的是一次成功反应。')}</p><div><span>{tx('质子数守恒')}</span><b>{reaction.target.protons} + {reaction.beam.protons} = {reaction.product.protons}</b></div><div><span>{tx('核子数守恒')}</span><b>{reaction.target.mass} + {reaction.beam.mass} = {reaction.product.mass} + {reaction.neutrons}</b></div><small>{tx('棕色代表质子，青色代表中子。一次动画只展示一种合成通道，不代表每次碰撞都能成功；反应产物随后仍可能衰变。')}</small><a href={reaction.sourceUrl} target="_blank" rel="noreferrer">{tx('查看实验依据')} <ArrowUpRight size={14}/></a></div>}{!editorial&&properties&&<div className="pm-story-properties"><h3>{tx('物性')}</h3><dl><div><dt>{tx('熔点')}</dt><dd>{properties.melt??'—'} <small>°C</small></dd></div><div><dt>{tx('沸点')}</dt><dd>{properties.boil??'—'} <small>°C</small></dd></div><div><dt>{tx('密度')}</dt><dd>{properties.density??'—'} <small>g/cm³</small></dd></div></dl><p>{tx('数值随压力、温度与同素异形体而异；详见来源。')}</p><h3>{tx('基态电子排布')}</h3><div className="pm-configuration">{properties.config?.split(/(\d+[spdf]\d+)/g).map((part,i)=>{const orbital=part.match(/^(\d+[spdf])(\d+)$/);return orbital?<span key={i}>{orbital[1]}<sup>{orbital[2]}</sup> </span>:part})??'—'}</div>{properties.configPredicted&&<small>{tx('此电子排布包含理论预测。')}</small>}</div>}{editorial&&<><h3>{tx('发现的足迹')}</h3><p>{tx(editorial.discovery)}</p></>}{editorial&&<div className="pm-quick-facts"><div><span>{tx('熔点')}</span><b>{editorial.melt??'—'}°C</b></div><div><span>{tx('20°C 时')}</span><b>{tx(materialPhase(selected.symbol,20))}</b></div><div><span>{tx('密度')}</span><b>{editorial.density??'—'}<small> g/cm³</small></b></div></div>}<span className="pm-small-note">{tx(reaction?'按已发表反应绘制；形状、颜色、距离与时间均为示意，非实拍。':photo?.kind==='apparatus'?'照片展示与该元素直接相关的研究装置；具体关系见图注。':photo?.kind==='observation'?'照片记录实验中的观测信号，不能据此推断单质的常态外观。':photo?.kind==='compound'||photo?.kind==='mineral'||photo?.kind==='sample'?'照片展示含有这种元素的材料或实验样品，不能据此推断纯净单质的外观。':illustration?'展示图由真实照片生成；切换到原图，可查看实际标本。':'真实照片；展柜与布光为界面设计，标本不按同一比例展示。')}</span></div>:tab==='data'?<dl className="pm-data"><div><dt>{tx('原子序数')}</dt><dd>{selected.atomicNumber}</dd></div><div><dt>{tx(selected.massKind==='isotope'?'同位素质量数':'标准原子量')}</dt><dd>{selected.atomicMass}</dd></div><div><dt>{tx('周期')}</dt><dd>{selected.period}</dd></div><div><dt>{tx('族')}</dt><dd>{selected.group??'—'}</dd></div>{properties&&<><div><dt>{tx('熔点')}</dt><dd>{properties.melt??'—'} °C</dd></div><div><dt>{tx('沸点')}</dt><dd>{properties.boil??'—'} °C</dd></div><div><dt>{tx('密度')}</dt><dd>{properties.density??'—'} g/cm³</dd></div><div><dt>{tx('电负性（鲍林标度）')}</dt><dd>{properties.electronegativity??'—'}</dd></div><div><dt>{tx(selected.atomicNumber>=104?'氧化态（含预测）':'参考氧化态')}</dt><dd>{properties.oxidation??'—'}</dd></div></>}<div><dt>{tx('范德华半径')}</dt><dd>{properties?.atomicRadius??'—'} pm</dd></div><div><dt>{tx('第一电离能')}</dt><dd>{properties?.ionization??'—'} eV</dd></div><div><dt>{tx('测量条件')}</dt><dd>{tx(selected.symbol==='C'?'碳在常压下升华；所列熔沸点不能作为常压加热顺序。':selected.symbol==='He'?'氦的熔点需要加压条件，常压下不能这样凝固。':selected.symbol==='As'?'砷在常压下升华；所列熔点约对应 28 个大气压。':'数值随压力、温度与同素异形体而异；详见来源。')}</dd></div>{s?.page&&<div><dt>{tx('原图标注尺寸')}</dt><dd>{s.size}</dd></div>}</dl>:tab==='electrons'?<div className="pm-electrons">{properties?.shells?<>
 
     <h3>{tx('选择同位素')}</h3><div className="pm-isotopes">{isotopeOptions.map(i=><button key={i.mass} aria-pressed={mass===i.mass} onClick={()=>{interact();setMassChoice(i.mass)}}><sup>{i.mass}</sup>{selected.symbol}</button>)}</div>

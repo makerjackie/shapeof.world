@@ -12,7 +12,7 @@ export default {
   posterSource: '真实照片参考 · AI 展示图 · PubChem · NIST',
   posterPosition: '50% 50%',
   question: '元素符号背后，物质是什么模样？',
-  hook: '在 118 个展柜间漫游，取出展品，探索用途；让金属析出铜、温暖镓、点亮氖，再放大电子云。',
+  hook: '试一支灯管，沿着四条亮线找回旧招牌的光。也可以直接搜索 118 种元素，点亮氖或放大电子云。',
   payoff: '元素可以呈现为晶体、液体或气体；发光照片需要说明条件，超重元素不能被虚构成宏观标本。',
   topicLabel: '元素与物态',
   translations: { en: {
@@ -21,7 +21,7 @@ export default {
     posterHook: 'Lift an exhibit. Discover a transformation.',
     posterSource: 'Photo-referenced AI images · PubChem · NIST',
     question: 'What does matter look like behind an element symbol?',
-    hook: 'Explore 118 museum cases and discover what elements do. Deposit copper, warm gallium, light up neon, then zoom into an electron cloud.',
+    hook: 'Match four spectral lines to relight an old sign. Or browse all 118 elements, light up neon and explore an electron cloud.',
     payoff: 'Elements take solid, liquid and gaseous forms. Glowing photographs need context; superheavy elements must not be given invented bulk specimens.',
     topicLabel: 'Elements and physical states',
   }},
@@ -36,6 +36,9 @@ export default {
   accent: '#9a7947',
   related: ['phone-elements'],
   sources: [
+    {label:'NIST · 氖的强谱线',labelEn:'NIST · Strong lines of neon',url:'https://physics.nist.gov/PhysRefData/Handbook/Tables/neontable2.htm'},
+    {label:'NIST · 氦的强谱线',labelEn:'NIST · Strong lines of helium',url:'https://physics.nist.gov/PhysRefData/Handbook/Tables/heliumtable2.htm'},
+    {label:'NIST · 氢的强谱线',labelEn:'NIST · Strong lines of hydrogen',url:'https://physics.nist.gov/PhysRefData/Handbook/Tables/hydrogentable2.htm'},
     {label:'RSC · 118 种元素的用途与历史',labelEn:'RSC · Uses and history of all 118 elements',url:'https://periodic-table.rsc.org/'},
     {label:'RSC Education · 金属置换反应',labelEn:'RSC Education · Metal displacement reactions',url:'https://edu.rsc.org/cpd/displacement-reactions/4011106.article'},
     {label:'RSC Education · 加热铜',labelEn:'RSC Education · Heating copper in air',url:'https://edu.rsc.org/reactants-and-products/heating-copper-in-air/408.article'},

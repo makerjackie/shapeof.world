@@ -12,3 +12,53 @@
 .wk .rb-walk { width: max-content; }
 .wk .rb-walk > div { gap: 6px; padding: 0 8px; }
 .wk .rb-walk output { min-width: 108px; text-align: center; }
+
+/* A single sun slider, with a reset at the same place on every attempt. */
+.rb-experience[data-step='bows'] .rb-canvas { cursor: ns-resize; }
+.wk .rb-sun > div { gap: 10px; padding: 0 6px 0 16px; }
+.wk .rb-sun > div > svg { flex: none; width: 21px; height: 21px; color: var(--wk-accent); }
+.wk .rb-sun .wk-slider { height: 42px; }
+.wk .rb-sun output { min-width: 43px; color: var(--wk-accent); font-weight: 650; }
+.wk .rb-return { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; color: var(--wk-accent); font-size: 13px; text-underline-offset: 4px; }
+.wk .rb-return svg { width: 16px; height: 16px; }
+.wk:has(.rb-sun) .wk-card {
+  box-sizing: border-box; width: min(31cqw, 315px); padding: 14px 17px;
+  top: calc(var(--wk-top) + 30px); transform: none; font-variant-numeric: tabular-nums;
+}
+.wk:has(.rb-sun) .wk-card-head { display: none; }
+.wk:has(.rb-sun) .wk-card h3 { margin: 0 0 6px; font-size: 16px; }
+.wk:has(.rb-sun) .wk-card-body { gap: 5px; font-size: 13px; line-height: 1.5; }
+.rb-samples { display: flex; justify-content: space-between; gap: 4px; color: var(--wk-soft); white-space: nowrap; }
+.rb-samples b { margin-inline-start: 2px; color: var(--wk-accent); }
+@container (max-width: 940px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.rb-sun) .wk-card {
+    width: min(90cqw, 390px); left: 50%; right: auto; top: auto; bottom: calc(var(--wk-rail) + 150px); transform: translateX(-50%); padding: 10px 14px;
+  }
+}
+@container (max-width: 380px) {
+  .wk .rb-sun > div { gap: 7px; padding-left: 10px; }
+  .wk .rb-sun > div > svg { display: none; }
+  .wk:has(.rb-sun) .wk-title h2 { font-size: 19px; }
+  .wk:has(.rb-sun) .wk-card h3 { margin-bottom: 3px; font-size: 14px; }
+  .wk:has(.rb-sun) .wk-card-body { font-size: 12px; }
+  .wk .rb-walk > div { gap: 1px; padding-inline: 4px; }
+  .wk .rb-walk output { min-width: 85px; font-size: 12px; }
+}
+@container (max-height: 680px) and (orientation: portrait) {
+  .wk:has(.rb-sun) .wk-title { top: var(--wk-top); }
+  .wk:has(.rb-sun) .wk-title h2 { margin: 3px 0; font-size: 19px; }
+  .wk:has(.rb-sun) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.45; }
+  .wk:has(.rb-sun) .wk-card { padding: 7px 12px; bottom: calc(var(--wk-rail) + 134px); }
+  .wk .rb-sun { bottom: calc(var(--wk-rail) + 72px); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.rb-sun) .wk-title { max-width: 26cqw; }
+  .wk:has(.rb-sun) .wk-card {
+    right: 12px; left: auto; top: var(--wk-top); bottom: auto; transform: none;
+    width: min(27cqw, 272px); padding: 9px 12px; max-height: calc(100cqh - var(--wk-top) - 110px);
+  }
+  .wk:has(.rb-sun) .wk-card h3 { font-size: 14px; margin-bottom: 4px; }
+  .wk:has(.rb-sun) .wk-card-body { font-size: 12px; gap: 4px; }
+  .rb-samples { flex-wrap: wrap; gap: 2px 8px; }
+  .wk .rb-sun .wk-slider { height: 34px; }
+}
