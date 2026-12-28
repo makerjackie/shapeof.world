@@ -85,7 +85,7 @@ export class Theatre {
   private sharpen(by: number) { this.quality = clamp(this.quality * by, 0.35, 1); this.counted = 0; this.slow = 0; const { placed } = this; this.fit(); this.placed = placed }
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
-    Object.assign(this.page, { wide: box.width, tall: box.height, pace: (this.page.light ? 0.03 : 0.012) / this.quality, narrow: box.width < 720 || box.width / box.height < 0.9 })
+    Object.assign(this.page, { wide: box.width, tall: box.height, pace: (this.page.light ? 0.03 : 0.012) / this.quality, narrow: box.width < 720 && box.width < box.height * 1.3 || box.width / box.height < 0.9 })
     const budget = (this.page.light ? 1.2e6 : 3.2e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1.5, 2), Math.sqrt(budget / (box.width * box.height)))
     this.stage.resize(box.width, box.height, ratio); this.placed = false
   }
@@ -101,7 +101,7 @@ export class Theatre {
   private measure(delta: number) {
     this.measured -= delta; if (this.measured > 0 && this.placed) return; this.measured = 0.15; const root = this.host.parentElement, box = this.host.getBoundingClientRect(); if (!root || !box.height) return
     const find = (name: string) => { const r = root.querySelector(name)?.getBoundingClientRect(); return r?.height ? r : undefined }, y = (v: number) => (v - box.top) / box.height, x = (v: number) => (v - box.left) / box.width
-    const words = find('.wk-title'), card = find('.wk-card'), bar = find('.np-bar') ?? find('.wk-transport') ?? find('.wk-modes'), strip = find('.wk-tabs'), gap = 12 / box.height, p = this.page; p.bare = !words
+    const words = find('.wk-title'), card = find('.wk-card'), bar = find('.np-bar') ?? find('.wk-transport') ?? find('.wk-steps'), strip = find('.wk-tabs'), gap = 12 / box.height, p = this.page; p.bare = !words
     p.free = p.narrow ? { left: 0, right: 1, top: words ? Math.min(0.6, y(words.bottom) + gap) : 0.1, bottom: (card ?? bar) ? y((card ?? bar)!.top) - gap : 0.86 } : { left: words ? Math.min(0.42, x(words.right) + 0.012) : 0, right: card ? x(card.left) - 0.012 : 1, top: strip ? y(strip.bottom) + gap : 0.08, bottom: bar ? y(bar.top) - gap : 1 }
   }
 

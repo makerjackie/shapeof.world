@@ -12,6 +12,12 @@
 .np-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 13px; font-weight: 480; }
 /* Names of the two boards, placed on them by the picture itself. */
 .np-name { position: absolute; left: 0; top: 0; padding: 0 0 5px 2px; color: #d7e0ea; font-size: 13px; line-height: 1.4; pointer-events: none; visibility: hidden; white-space: nowrap; text-shadow: 0 1px 6px #000; }
+/* The size of the network folds away behind its name; the row of paints makes room for the three sizes. */
+.wk .np-size { position: relative; gap: 5px; height: 28px; margin: -4px 0 -4px 10px; padding: 0 9px 0 11px; border-radius: 20px; background: #d2e5ff1c; color: #e8f0f8; font-size: 13px; pointer-events: auto; }
+.wk .np-size::after { content: ''; position: absolute; inset: -9px -8px; }
+.wk .np-size svg { width: 11px; height: 11px; transition: transform var(--wk-quick); }
+.wk .np-size[aria-expanded='true'] { color: var(--wk-accent); }
+.wk .np-size[aria-expanded='true'] svg { transform: rotate(180deg); }
 .wk .np-link { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; text-decoration: none; }
 .np-original { position: absolute; right: var(--wk-edge); top: calc(var(--wk-top) + 22px); margin: 0; width: 112px; pointer-events: none; }
 .np-original img { display: block; width: 100%; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff24, 0 12px 30px #000a; }
@@ -50,5 +56,4 @@
   .np-paint { width: 23px; height: 23px; }
   .np-brush { width: 28px; }
   .np-sizes button { height: 36px; padding: 8px 11px 0; font-size: 13px; }
-  .np-paints + .np-sizes small { display: none; }
 }
