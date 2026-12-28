@@ -13,8 +13,8 @@
 .wk:has(.mv-stage) .is-opening > p:not(.wk-kicker) { color: #f2f6fa; text-shadow: 0 1px 2px #000, 0 0 10px #000, 0 0 26px #000, 0 0 40px #000; }
 .wk:has(.mv-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -150px -190px -130px -260px; z-index: -1; background: radial-gradient(closest-side, rgba(4, 12, 24, .62), rgba(4, 12, 24, .54) 32%, rgba(4, 12, 24, .32) 58%, rgba(4, 12, 24, .1) 82%, transparent); pointer-events: none; }
 
-.mv-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; }
-.mv-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
+.mv-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; width: 100%; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000a, 0 0 9px #0009; }
+.mv-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; white-space: nowrap; }
 .mv-facts dd { min-width: 62px; margin: 0; font-size: 24px; font-weight: 580; line-height: 1.3; letter-spacing: -.015em; white-space: nowrap; }
 .mv-facts small { margin-left: 5px; color: var(--wk-soft); font-size: 12px; font-weight: 450; letter-spacing: 0; }
 .mv-facts [data-state='bad'] dd { color: #ff8a78; }
@@ -104,6 +104,9 @@
   .wk:has(.mv-stage) .mv-said { bottom: calc(var(--wk-rail) + 145px); max-width: 69cqw; font-size: 16px; }
   .mv-said span { display: block; margin: 0 0 1px; font-size: 12px; }
   .mv-weights > div { width: 100%; height: 13px; }
+  /* One narrow column beside the rocket. By the last pieces the colours are familiar and the picture needs the room. */
+  .mv-weights figcaption { flex-direction: column; width: max-content; }
+  .mv-weights:is([data-at='lm'], [data-at='sm'], [data-at='cm']) figcaption { display: none; }
   .mv-stick { left: 5cqw; bottom: calc(var(--wk-rail) + 74px); width: 116px; height: 116px; }
   .wk .mv-burn { right: 5cqw; bottom: calc(var(--wk-rail) + 78px); width: 108px; height: 108px; }
   .wk .mv-keys { display: none; }

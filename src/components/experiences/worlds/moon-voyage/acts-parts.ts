@@ -32,7 +32,7 @@ function poseAt(id: PieceId, stop: number): Pose {
 /** Height of what is still standing at each stop, and how far the eye must see. */
 const tall = [110, 110, 66, 41, 18.4, 11, 3.9]
 /** Height of the picture in metres at each stop. */
-const seen = { desk: [147, 70, 104, 65, 30, 18.5, 14], phone: [322, 125, 200, 125, 56, 33, 21] }
+const seen = { desk: [147, 70, 104, 65, 30, 18.5, 14], phone: [322, 132, 200, 125, 64, 33, 21] }
 
 /** A person 1.8 m tall in a white suit, for size. */
 function person() {
