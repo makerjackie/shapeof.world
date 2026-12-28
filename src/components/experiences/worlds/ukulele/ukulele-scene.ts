@@ -586,12 +586,12 @@ export class UkuleleScene {
     const f = r.fret
     const zB = f > 0 ? fretZ(f) : -S
     const thin = STRING_RADIUS[i]
+    const alone = this.focus.filter(Boolean).length === 1
     // never thinner than the screen can show, and the one that matters a little stouter
     const rad = Math.max(thin, this.cam.scale * (alone && this.focus[i] ? 1.25 : 0.7))
     const Bx = stringX(i, zB)
     const By = f > 0 ? Y_FRET + rad : Y_NUT
     const Cx = stringX(i, 0)
-    const alone = this.focus.filter(Boolean).length === 1
 
     const swing = r.swing
     const age = swing ? Math.max(0, now - swing.at) : 99
