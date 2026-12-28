@@ -296,6 +296,9 @@ export class Theatre {
   private look(delta: number, key: string) {
     const l = this.live, s = l.bare && key === 'pass-paper' ? { ...SHOTS[key], yaw: -6, pitch: 2, tall: [3.0, 0, -0.17] as const } : SHOTS[key], tall = this.narrow, low = this.tall <= 510 && !tall, c = this.shot, hand = l.hand, fast = this.set && !l.still ? 1 - Math.exp(-delta * 2.6) : 1, quick = this.set && !l.still ? 1 - Math.exp(-delta * 9) : 1
     const open = l.opening && !tall ? 1 : 0, bare = this.host.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true', aside = tall ? s.tall[1] : bare ? s.aside * 0.45 : s.aside + open * 0.07, lift = tall ? (bare ? 0 : s.tall[2] - (l.opening ? 0.12 : 0)) : s.lift, far = tall ? s.tall[0] * clamp(0.56 / (this.wide / this.tall), 0.94, 1.15) : s.far * (low ? 1.12 : 1) * clamp(1.5 / (this.wide / this.tall), 1, 1.25)
+    // Left alone, the view finds its own way back.
+    this.rested = this.holding ? 0 : this.rested + delta
+    if (this.rested > 1.6 && (hand.yaw || hand.pitch)) { const back = l.still ? 0 : Math.exp(-delta * 1.3 * ease((this.rested - 1.6) / 1.2)); hand.yaw = Math.abs(hand.yaw) < 0.02 ? 0 : hand.yaw * back; hand.pitch = Math.abs(hand.pitch) < 0.02 ? 0 : hand.pitch * back }
     if (!this.set) { c.yaw = s.yaw; c.pitch = s.pitch }
     c.at.lerp(new T.Vector3(...s.at), fast); c.fov = mix(c.fov, s.fov, fast); c.far = mix(c.far, far * (key === 'fold-room' ? 1 - 0.30 * ease(l.fold) : key === 'fold-paper' ? 1 - 0.22 * ease(l.fold) : 1), fast); c.x = mix(c.x, aside, fast); c.y = mix(c.y, lift, fast); c.yaw = mix(c.yaw, s.yaw + hand.yaw, quick); c.pitch = mix(c.pitch, s.pitch + hand.pitch, quick)
     this.set = true
@@ -333,6 +336,15 @@ export class Theatre {
     return null
   }
   onHand: (what: 'duck' | 'turn' | 'look') => void = () => {}
+  private holding = false
+  /** Seconds since a hand last turned the room. */
+  private rested = 9
+  /** Turns the room by hand, heavier towards the end. The sheet is never seen from the side, where it would only be a line. */
+  private swing(yaw: number, pitch: number) {
+    const l = this.live, h = l.hand, s = SHOTS[`${l.mode}-${l.place}`], paper = l.place === 'paper' && !l.bare, [left, right, low, high] = paper ? [-60 - s.yaw, 16 - s.yaw, -6 - s.pitch, 34 - s.pitch] : [-38, 38, -12, 30]
+    const push = (at: number, by: number, a: number, b: number) => clamp(at + by * clamp((by > 0 ? b - at : at - a) / 14, 0.06, 1), a, b)
+    h.yaw = push(h.yaw, yaw, left, right); h.pitch = push(h.pitch, pitch, low, high)
+  }
   private hands() {
     const { canvas } = this, down = new Map<number, { x: number; y: number }>(); let gap = 0, what: 'duck' | 'turn' | null = null, grip = [0, 0]
     const scale = (k: number) => { const h = this.live.hand; h.zoom = clamp(h.zoom * k, 0.75, 2.4) }
@@ -348,9 +360,9 @@ export class Theatre {
       if (down.size === 2) { const [a, b] = [...down.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (gap) scale(d / gap); gap = d; return }
       if (what === 'duck') { const p = this.point(e.clientX, e.clientY, this.duckPlane()); this.held = [p[0] + grip[0], p[1] + grip[1]]; return }
       if (what === 'turn') { l.turn = (((l.turn + dx / 620) % 1) + 1) % 1; l.tip = clamp(l.tip + dy / 190, -1.55, 1.55); return }
-      const per = 0.24 * (this.narrow ? 1.5 : 1); l.hand.yaw = clamp(l.hand.yaw - dx * per, -48, 48); l.hand.pitch = clamp(l.hand.pitch + dy * per * 0.8, -14, 40)
+      const per = 0.24 * (this.narrow ? 1.5 : 1); this.holding = true; this.swing(-dx * per, dy * per * 0.8)
     }
-    const lift = (e: PointerEvent) => { down.delete(e.pointerId); gap = 0; if (!down.size) { what = null; this.held = null } }, wheel = (e: WheelEvent) => { e.preventDefault(); scale(Math.exp(-e.deltaY * 0.0011)) }
+    const lift = (e: PointerEvent) => { down.delete(e.pointerId); gap = 0; this.holding = false; if (!down.size) { what = null; this.held = null } }, wheel = (e: WheelEvent) => { e.preventDefault(); scale(Math.exp(-e.deltaY * 0.0011)) }
     canvas.addEventListener('pointerdown', press); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('wheel', wheel, { passive: false })
     return () => { canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointercancel', lift); canvas.removeEventListener('wheel', wheel) }
   }
