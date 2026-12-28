@@ -39,7 +39,7 @@ export function planCamera(req: CameraRequest): Lens {
 	// horizontal span so a width-limited assembly never gets smaller.
 	const stageWidth = tall ? 0.94 : clean ? 0.92 : side ? 0.6 : aspect < 1.24 ? 0.76 : 0.67
 	const cx = clean || tall ? 0.5 : side ? 0.655 : aspect < 1.24 ? 0.568 : 0.608
-	const cy = clean ? 0.5 : tall ? (opening ? 0.555 : 0.485) : opening ? 0.515 : side ? 0.419 : 0.444
+	const cy = clean ? 0.5 : tall ? (opening ? (height <= 660 ? 0.618 : 0.555) : 0.485) : opening ? 0.515 : side ? 0.419 : 0.444
 	const Y = S.wheels.radius,
 		front = S.dimensions.frontAxleX,
 		rear = S.dimensions.rearAxleX
@@ -53,7 +53,7 @@ export function planCamera(req: CameraRequest): Lens {
 			return set(
 				[0.04, 0.52 + 0.95 * t, 0],
 				tall ? [1.7, 0.8 + 0.3 * t, 0.62] : [0.87, 0.26 + 0.55 * t, 1.15],
-				(tall ? 3.55 : 4.84) + 0.62 * t,
+				(tall ? (height <= 660 ? 3.95 : 3.55) : 4.84) + 0.62 * t,
 				2.46 + 1.67 * t,
 				6.0,
 				clean || tall ? 0.5 : 0.63,
@@ -74,7 +74,8 @@ export function planCamera(req: CameraRequest): Lens {
 				const sleeve = req.gear === 4 || req.gear === 3 ? '3-4' : req.gear === 'R' || req.gear === 5 ? '5-R' : '1-2'
 				return set([G.sleeves[sleeve].x, 0.295, -0.002], [0.49, 0.41, 1], 0.23, 0.152, 0.244)
 			}
-			return tall
+			// Between two lines of words and a two-row shifter there is only a wide slot left.
+			return tall && floor > 0.46
 				? set([0.86, 0.275, 0], [1, 0.86, 0.62], 0.6, 0.78, 0.8)
 				: set([0.872, 0.275, 0], [0.24, 0.5, 1], 0.86, 0.34, 0.8)
 		case 'descent':
@@ -128,7 +129,7 @@ export function planCamera(req: CameraRequest): Lens {
 				2.79 + 2.06 * t,
 				5.95,
 				tall || clean ? 0.5 : side ? 0.64 : 0.585,
-				clean ? 0.5 : tall ? (height <= 630 ? 0.384 : 0.435) : side ? 0.356 : 0.391,
+				clean ? 0.5 : tall ? (height <= 630 ? 0.384 : 0.435) : side ? 0.392 : 0.391,
 			)
 		case 'workshop':
 			switch (selected) {

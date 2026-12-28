@@ -1,5 +1,5 @@
 import { useEffect, useReducer, type ReactNode } from 'react'
-import { ArrowsIn, ArrowsOut, CaretDown, Pause, Play } from '@phosphor-icons/react'
+import { ArrowsIn, ArrowsOut, CaretDown, Pause, Play, SkipBack } from '@phosphor-icons/react'
 import { Slider, Tool } from '~/components/experiences/world-kit'
 import { SpringTrace } from './SpringTrace'
 import { usePartText } from './localized-parts'
@@ -77,7 +77,7 @@ export function Instruments({ drive }: { drive: Drive }) {
 			content = (
 				<>
 					{row(t('后轮转速', 'Rear wheels'), rpm(tx.wheelRpm))}
-					{row(t('扭矩（不计损耗）', 'Torque (no losses)'), shifting ? t('换挡中', 'Shifting') : gain === undefined ? t('断开', 'None') : '×' + Math.abs(gain).toFixed(1))}
+					{row(t('扭矩（不计损耗）', 'Torque (ideal)'), shifting ? t('换挡中', 'Shifting') : gain === undefined ? t('断开', 'None') : '×' + Math.abs(gain).toFixed(1))}
 				</>
 			)
 			break
@@ -107,7 +107,7 @@ export function Instruments({ drive }: { drive: Drive }) {
 					<>
 						{row(t('转速', 'Speed'), rpm(now[0]))}
 						{row(
-							stop === 'halfshaft' || stop === 'wheel' ? t('每侧扭矩', 'Torque, each side') : t('扭矩（不计损耗）', 'Torque (no losses)'),
+							stop === 'halfshaft' || stop === 'wheel' ? t('每侧扭矩', 'Torque, each side') : t('扭矩（不计损耗）', 'Torque (ideal)'),
 							now[1] ? '×' + now[1].toFixed(1) : t('断开', 'None'),
 						)}
 					</>
@@ -163,9 +163,11 @@ function Range({
 	step = 1,
 	change,
 	readout,
+	note,
 	children,
 }: {
 	name: string
+	note?: string
 	value: number
 	unit?: string
 	max: number
@@ -178,7 +180,10 @@ function Range({
 	const shown = readout ?? value.toFixed(0) + unit
 	return (
 		<div className="ct-range" data-marked={!!children}>
-			<span className="ct-range-name">{name}</span>
+			<span className="ct-range-name">
+				<span>{name}</span>
+				{note && <small>{note}</small>}
+			</span>
 			<div className="ct-track">
 				<Slider label={name} readout={shown} value={value} min={min} max={max} step={step} onChange={change} />
 				{children}
@@ -216,7 +221,8 @@ function Walk({ drive, onWalk }: { drive: Drive; onWalk?: () => void }) {
 	}
 	return (
 		<Range
-			name={t('力走到', 'The push reaches')}
+			name={t('力走到', 'Push is at')}
+			note={t('慢 ' + drive.s.slow + ' 倍', drive.s.slow + '× slower')}
 			value={walk}
 			max={WALK_END}
 			step={0.05}
@@ -359,8 +365,8 @@ export function DriveDeck({ drive, onWalk }: { drive: Drive; onWalk?: () => void
 	const replay = s.place === 'spark' || s.place === 'brake' || s.place === 'spring' || s.place === 'shaft'
 	const views: Partial<Record<typeof s.place, [string, string]>> = {
 		gear: [t('看结合套', 'See the sleeve'), t('看全貌', 'See it all')],
-		turn: [t('看连杆', 'See the linkage'), t('看俯视图', 'See from above')],
-		brake: [t('看油路', 'See the fluid lines'), t('看卡钳', 'See the caliper')],
+		turn: [t('看连杆', 'Linkage'), t('看俯视图', 'From above')],
+		brake: [t('看油路', 'Fluid lines'), t('看卡钳', 'Caliper')],
 	}
 	const view = views[s.place]?.[Number(s.alternate)]
 	const replayLabel = s.place === 'shaft' ? t('从头走', 'From the start') : s.place === 'spring' ? t('再过一次', 'Again') : t('再来一次', 'Again')
@@ -377,8 +383,9 @@ export function DriveDeck({ drive, onWalk }: { drive: Drive; onWalk?: () => void
 			{control}
 			{more}
 			{replay && (
-				<button type="button" className="ct-caption" onClick={drive.replay}>
-					{replayLabel}
+				<button type="button" className="ct-caption ct-again" aria-label={replayLabel} onClick={drive.replay}>
+					<SkipBack />
+					<span>{replayLabel}</span>
 				</button>
 			)}
 			{view && (

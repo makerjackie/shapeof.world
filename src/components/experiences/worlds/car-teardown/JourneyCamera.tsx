@@ -162,7 +162,7 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 				time: 0,
 				assemblyKey,
 				fitted,
-				duration: snap ? 0 : p.selectedPart ? 0.78 : followGear ? 0.65 : p.place === 'spark' ? 1.52 : p.place === 'shaft' ? 1.85 : 1.32,
+				duration: snap ? 0 : p.selectedPart ? 0.78 : followGear ? 0.65 : p.place === 'spark' ? (p.previous === 'layers' ? 1.95 : 1.52) : p.place === 'shaft' ? 1.85 : 1.32,
 			}
 		}
 		if (p.interactionRef.current) {

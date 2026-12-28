@@ -65,7 +65,7 @@
 .ct-world .wk-title.is-opening { max-width: 36cqw; }
 .ct-world .wk-title h1 { font-size: clamp(42px, 5cqw, 94px); line-height: 1.12; letter-spacing: -.04em; }
 .ct-world .wk-title:lang(zh) h1 { max-width: 4.1em; }
-.ct-world .wk-title:lang(en) h1 { max-width: 8em; }
+.ct-world .wk-title:lang(en) h1 { max-width: 8em; font-size: clamp(42px, 4.2cqw, 80px); }
 /* The closing sentence is longer than the opening one and shares the page with the car. */
 .ct-world[data-step='restore'] .wk-title > p:not(.wk-kicker) { max-width: 15em; }
 .ct-world .wk-title:not(.is-opening) { max-width: min(26cqw, 372px); }
@@ -76,6 +76,11 @@
 .ct-world[data-beat='1'] .wk-title :is(h2, p, .ct-meters) { animation: ct-stop-odd .42s var(--wk-ease); }
 @keyframes ct-stop-even { from { opacity: 0; translate: 0 7px; } }
 @keyframes ct-stop-odd { from { opacity: 0; translate: 0 7px; } }
+
+/* Old links still look down into the engine bay, the one dark picture here. */
+.experience-page:has(.ct-world[data-step='bay']) { --experience-ink: #efe9df; --experience-ink-strong: #fff; --experience-hover: #ffffff1f; }
+.ct-world[data-step='bay'] .wk-title { --wk-ink: #fcf8f1; --wk-soft: #ded6ca; --wk-rule: #ffffff40; color: var(--wk-ink); }
+.wk:has(.ct-world[data-step='bay']) .wk-title > p:not(.wk-kicker) { color: #ebe4d9; }
 
 /* Readings: a small name, a large number, a hairline. Three at the very most. */
 .ct-world .ct-meters { display: grid; margin-top: clamp(16px, 3.2cqh, 36px); max-width: 272px; }
@@ -95,6 +100,7 @@
 .ct-world .ct-deck .wk-round:first-child { color: var(--wk-ink); background: #2a21170f; }
 .ct-world .ct-range { display: flex; align-items: center; gap: 14px; margin: 0 8px; white-space: nowrap; min-width: 0; }
 .ct-world .ct-range output { min-width: 4.4em; color: var(--wk-ink); font-size: 14px; font-weight: 600; text-align: right; }
+.ct-world .ct-range-name small { margin-left: 9px; padding-left: 9px; border-left: 1px solid var(--wk-rule); color: var(--wk-soft); font-size: 12px; }
 .ct-world .ct-track { position: relative; display: flex; align-items: center; min-width: 0; width: clamp(180px, 20cqw, 330px); }
 .ct-world .ct-track .wk-slider { height: 40px; }
 .ct-world .ct-range[data-marked='true'] .ct-track { width: clamp(300px, 32cqw, 520px); }
@@ -112,6 +118,7 @@
 .ct-world .ct-gears button { min-width: 46px; height: 44px; padding: 0 12px; border-radius: 30px; font-size: 15px; color: var(--wk-soft); }
 .ct-world .ct-gears button[aria-pressed='true'] { background: #fff; color: var(--wk-accent); font-weight: 680; box-shadow: 0 1px 6px #3b2a1a2e; }
 .ct-world .ct-caption { min-height: 40px; padding: 0 14px; border: 1px solid var(--wk-rule) !important; border-radius: 40px; font-size: 13px; }
+.ct-world .ct-again svg { display: none; width: 17px; height: 17px; }
 .ct-world .ct-caption[aria-pressed='true'] { color: var(--wk-accent); }
 .ct-world .ct-select { position: relative; display: inline-flex; align-items: center; border-radius: 30px; color: var(--wk-soft); font-size: 13px; }
 .ct-world .ct-select select { min-height: 42px; padding: 0 25px 0 10px; border: 0; border-radius: inherit; appearance: none; background: transparent; color: inherit; font: inherit; cursor: pointer; text-overflow: ellipsis; }
@@ -124,7 +131,9 @@
 /* Seven systems: callouts in the margin, or a plain row of names. */
 .ct-world .ct-systems { position: absolute; }
 .ct-world .ct-systems svg { display: none; }
-.ct-world .ct-systems[data-callouts='true'] { inset: 0; pointer-events: none; }
+.ct-world .ct-systems[data-callouts='true'] { inset: 0; pointer-events: none; transition: opacity .45s, visibility .45s; }
+/* The names step out once there is something to point at, not across the nose of a closed car. */
+.ct-world .ct-systems[data-callouts='true'][data-apart='false'] { opacity: 0; visibility: hidden; }
 .ct-world .ct-systems[data-callouts='true'] svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .ct-systems path { fill: none; stroke: #3b2f2266; stroke-width: 1; transition: stroke .2s; }
 .ct-systems path[data-on] { stroke: var(--wk-accent); stroke-width: 1.6; }
@@ -219,7 +228,7 @@
 .ct-world .ct-systems:not([data-callouts='true']) button { min-height: 40px; padding: 0 14px; border: 1px solid var(--wk-rule); border-radius: 22px; background: #f8f5efb8; font-size: 14px; }
 
 /* Phones and upright tablets: words on top, the part in the middle, one control at the thumb. */
-@container (max-width: 720px) or (max-aspect-ratio: 92 / 100) {
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 92 / 100) {
 	.wk:has(.ct-world) { --ct-rail: calc(var(--wk-rail) + 67px); --ct-deck: 56px; }
 	.ct-world :is(.wk-title, .wk-title:not(.is-opening), .wk-title.is-opening) { top: calc(var(--wk-top) + 8px); left: 6cqw; width: 88cqw; max-width: none; transform: none; }
 	.ct-world .wk-title:is(:lang(zh), :lang(en)) h1 { max-width: none; font-size: clamp(42px, 11cqw, 68px); }
@@ -232,9 +241,12 @@
 	.ct-world .ct-deck { width: min(94cqw, 560px); gap: 6px; }
 	.ct-world .ct-range { flex: 1; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin: 0 6px 0 4px; }
 	.ct-world .ct-range .ct-range-name { font-size: 12px; }
+	.ct-world .wk-action.is-outline { background: #f8f5efe0; }
 	.ct-world .ct-range output { min-width: 0; font-size: 13px; }
 	.ct-world :is(.ct-track, .ct-range[data-marked='true'] .ct-track) { order: 3; flex: 0 0 100%; width: 100%; }
-	.ct-world .ct-track .wk-slider { height: 30px; margin-top: -3px; }
+	.ct-world .ct-track .wk-slider { height: 36px; margin: -6px 0 -3px; }
+	.ct-world .ct-range:has(.ct-marks) .wk-slider { height: 36px; margin: -5px 0 -2px; }
+	.ct-world .ct-marks { margin-top: 0; }
 	.ct-world .ct-gears { flex: 1; gap: 0; }
 	.ct-world .ct-gears button { flex: 1; min-width: 0; padding: 0; }
 	.ct-world .ct-pickers { gap: 5px; width: 94cqw; }
@@ -251,16 +263,23 @@
 	.ct-descent button.ct-meter { min-height: 44px; padding-bottom: 5px; }
 	.ct-descent .ct-links { margin-top: 0; width: 100%; }
 	.ct-descent .ct-links button { min-height: 36px; }
+	.ct-world[data-step='restore'] .wk-title > p:not(.wk-kicker) { max-width: none; }
+	.ct-world .wk-hint { max-width: none; white-space: nowrap; }
 	/* Keep the stage the same height at every stop, whatever the length of the sentence. */
 	.ct-world[data-step='shaft'] .wk-title { min-height: 122px; }
 }
-/* Two controls do not fit beside each other on a phone. */
+/* Two controls do not fit beside each other on a phone. English words are longer still. */
 @container (max-width: 560px) and (orientation: portrait) {
+	.ct-world .ct-again:lang(en) { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+	.ct-world .ct-again:lang(en) svg { display: block; }
+	.ct-world .ct-again:lang(en) span { display: none; }
+	.ct-world .ct-range-name:lang(en):has(small) span { display: none; }
+	.ct-world .ct-range-name:lang(en) small { margin: 0; padding: 0; border: 0; }
 	.ct-world .ct-deck:has(.ct-gears) { flex-wrap: wrap; border-radius: 26px; }
 	.ct-world .ct-gears { order: -1; flex: 0 0 100%; }
 	.ct-world[data-step='gear'] .wk-tools { bottom: calc(var(--ct-rail) + 114px) !important; }
 	.ct-world .ct-deck:has(.ct-gears) :is(.ct-caption, .ct-select) { margin-left: auto; }
-	.ct-world[data-step='spring'] .ct-select, .ct-world[data-step='brake'] .ct-select, .ct-world[data-step='spark'] .ct-select, .ct-world[data-step='piston'] .ct-select { display: none; }
+	.ct-world:is([data-step='spring'], [data-step='turn']) .ct-select, .ct-world[data-step='brake'] .ct-select, .ct-world[data-step='spark'] .ct-select, .ct-world[data-step='piston'] .ct-select { display: none; }
 }
 @container (max-height: 700px) and (orientation: portrait) {
 	.ct-descent .ct-links { display: none; }
@@ -277,7 +296,10 @@
 	.wk:has(.ct-world) { --ct-rail: calc(var(--wk-rail) + 52px); --ct-deck: 44px; }
 	.ct-world .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 2px); left: var(--wk-start); max-width: 31cqw; }
 	.ct-world .wk-title.is-opening { left: 4cqw; max-width: 38cqw; }
-	.ct-world .wk-title h1 { font-size: clamp(32px, 5cqw, 42px); }
+	.ct-world .wk-title .wk-kicker { white-space: nowrap; }
+	.ct-world[data-step='layers'] .wk-title { max-width: 42cqw; }
+	.ct-world[data-step='restore'] .wk-title > p:not(.wk-kicker) { max-width: 22em; }
+	.ct-world .wk-title h1 { font-size: 42px; line-height: 1.08; }
 	.ct-world .wk-title:not(.is-opening) h2 { font-size: 21px; line-height: 1.2; margin: 0 0 4px; }
 	.ct-world .wk-title:not(.is-opening) > p { font-size: 13px; line-height: 1.45; }
 	.ct-world .ct-meters { margin-top: 4px; max-width: 220px; }
@@ -289,7 +311,10 @@
 	.ct-world .ct-gears button { min-width: 38px; height: 36px; padding: 0 8px; }
 	.ct-world .ct-caption { min-height: 36px; padding: 0 10px; }
 	.ct-world .ct-select select { min-height: 36px; }
-	.ct-world .ct-range:has(.ct-marks) .wk-slider { height: 24px; margin-top: 0; }
+	.ct-world .ct-track .wk-slider { height: 36px; }
+	.ct-world .ct-range:has(.ct-marks) .wk-slider { height: 28px; margin: -2px 0; }
+	.ct-world .ct-marks { margin-top: 0; }
+	.ct-world .wk-tools button { min-width: 40px; min-height: 40px; }
 	.ct-world .ct-systems:not([data-callouts='true']) { top: calc(var(--wk-top) + 62px); left: var(--wk-start); gap: 4px; }
 	.ct-world .ct-systems:not([data-callouts='true']) button { min-height: 36px; padding: 0 10px; font-size: 13px; }
 	.ct-world .ct-pickers { top: calc(var(--wk-top) + 64px); bottom: auto; left: var(--wk-start); flex-direction: column; align-items: flex-start; gap: 4px; transform: none; }
@@ -302,7 +327,11 @@
 	.ct-descent .ct-links { display: none; }
 }
 @container (max-height: 385px) and (orientation: landscape) {
+	.ct-world .wk-title:not(.is-opening) { max-width: 36cqw; }
+	.ct-world[data-step='layers'] .wk-title { max-width: 42cqw; }
 	.ct-world .wk-title:not(.is-opening) h2 { font-size: 19px; }
+	.ct-world .wk-title:lang(en) h1 { font-size: 36px; }
+	.ct-descent button.ct-meter { min-height: 32px; }
 	.ct-world .ct-range-name { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

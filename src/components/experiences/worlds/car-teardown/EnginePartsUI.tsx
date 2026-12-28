@@ -90,7 +90,7 @@ export function SystemPicker({ drive, anchorsRef }: { drive: Drive; anchorsRef: 
 		high.current = id
 	}
 	return (
-		<nav ref={nav} className="ct-systems" data-experience-overlay="true" aria-label={t('七大系统', 'Seven systems')}>
+		<nav ref={nav} className="ct-systems" data-apart={s.explode > 0.42} data-experience-overlay="true" aria-label={t('七大系统', 'Seven systems')}>
 			<svg aria-hidden="true">
 				{systems.map((sys) => (
 					<g key={sys}>

@@ -233,7 +233,8 @@ function Contents(current: SceneProps) {
 			w.current = p.reducedMotion || p.captureMode ? p.walk : T.MathUtils.damp(w.current, p.walk, 9, Math.min(delta, 0.06))
 			if (Math.abs(w.current - p.walk) < 0.0005) w.current = p.walk
 		}
-		forceUniforms.uForceFront.value = p.place === 'shaft' ? forceFront(w.current) : 99
+		// Pulled apart, nothing pushes anything: the shafts go back to bare steel.
+		forceUniforms.uForceFront.value = p.place === 'shaft' ? forceFront(w.current) : p.place === 'layers' ? -1 : 99
 		forceUniforms.uForceColor.value.set(p.descent ? DRIVEN : FORCE)
 		// The R3F root can commit one frame after the controls. Never
 		// advance a newly cued angle with the outgoing shot's speed.
@@ -311,7 +312,7 @@ function Contents(current: SceneProps) {
 			firstFrames.current = -1
 			p.onFirstFrame()
 		}
-		if (shellLift.current) shellLift.current.position.y = clearing ? 3.4 * T.MathUtils.smoothstep(phase.current, 0, 0.36) : 0
+		if (shellLift.current) shellLift.current.position.y = clearing ? 3.4 * T.MathUtils.smoothstep(phase.current, 0, 0.44) : 0
 		if (turntable.current) {
 			const spinFrom = p.spinFromRef.current
 			const moving = spinFrom !== null && !p.selected && p.explode === 0 && !p.interactionRef.current && !paused && !p.reducedMotion
@@ -478,7 +479,7 @@ function Contents(current: SceneProps) {
 			/>
 			{/* A kicker from behind keeps the tyres and the black trim off the paper. */}
 			<directionalLight position={[-4.5, 3.2, -4]} intensity={1.1} color="#fff8ef" />
-			<group position={pulling ? rebase : [0, 0, 0]}>
+			<group position={(p.place === 'layers' && rebase) || [0, 0, 0]}>
 				<Studio
 					contact={contact}
 					mobile={size.width < 900}
@@ -532,7 +533,7 @@ function Contents(current: SceneProps) {
 												angleRef={p.angleRef}
 												rpm={p.rpm}
 												fuelCut={!!p.descent}
-												push={p.descent ? 'driven' : p.place === 'shaft' ? 'walk' : 'stroke'}
+												push={p.descent ? 'driven' : 'stroke'}
 												stateRef={p.transmissionRef}
 												mode={p.place === 'shaft' || p.descent ? 'section' : p.selected ? p.engineView : 'assembly'}
 												cutaway={parked ? 'bank' : p.cutaway}

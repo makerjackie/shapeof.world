@@ -10,7 +10,7 @@ import { systemOffset } from './parts'
  * No snapshot or pre-rendered layer is needed for the move. */
 const hold: Partial<Record<Place, Partial<Record<Place, number>>>> = {
 	bay: { spark: 0.46 },
-	layers: { spark: 0.5 },
+	layers: { spark: 0.6 },
 	bank: { gear: 0.84 },
 	gear: { bank: 0.32 },
 	shaft: { diff: 0.59 },

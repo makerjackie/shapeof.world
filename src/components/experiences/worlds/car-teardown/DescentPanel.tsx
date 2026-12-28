@@ -229,8 +229,8 @@ export function DescentPanel({ drive, title, text, pins }: {
 							<span>{t('车速', 'Speed')}</span>
 							<strong role={replay.ended ? 'status' : undefined}>{speedKmh.toFixed(1)} km/h</strong>
 						</span>
-						{meter('engine', t('发动机带走', 'Taken by the engine'), ice.engineWh)}
-						{meter('disc', t('刹车盘带走', 'Taken by the brakes'), ice.frictionWh)}
+						{meter('engine', t('发动机带走', 'Into the engine'), ice.engineWh)}
+						{meter('disc', t('刹车盘带走', 'Into the brakes'), ice.frictionWh)}
 						<div className="ct-links">
 							<button type="button" data-look="axle" onClick={() => open('axle')}>{labels.axle}</button>
 							<button type="button" data-look="energy" onClick={() => open('energy')}>{labels.energy}</button>

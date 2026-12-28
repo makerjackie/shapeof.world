@@ -97,7 +97,7 @@ export const journey = {
 		'drivetrain',
 		b('一条红线，从火花到车轮', 'One red line, from spark to wheel'),
 		b('红色的零件都在传力。拖滑杆，再走一遍。', 'Every red part is passing the push along. Drag the slider to walk it again.'),
-		10,
+		20,
 	),
 	diff: shot(
 		'drive',

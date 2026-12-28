@@ -24,9 +24,8 @@ const rearPair = [-0.017]
 const bothPairs = [-0.017, 0.017]
 const steel = { color: '#9e9b97', metalness: 0.85, roughness: 0.28 }
 type Mode = 'bay' | 'section' | 'assembly'
-/** Who is doing the pushing: each cylinder on its power stroke, the whole line during the walk to the
- * wheels, or the wheels themselves with the fuel cut. */
-type Push = 'stroke' | 'walk' | 'driven'
+/** Who is doing the pushing: each cylinder on its power stroke, or the wheels with the fuel cut. */
+type Push = 'stroke' | 'driven'
 const ramp = (a: number, b: number, x: number) => T.MathUtils.smoothstep(x, a, b)
 /** The gas pushes from firing until the exhaust valve opens near the bottom. Degrees of this cylinder's own cycle. */
 export const strokePush = (cycle: number) => ramp(0, 9, cycle) * (1 - ramp(158, 178, cycle))
@@ -318,8 +317,8 @@ export function CadEngine({
 		}
 		const states = cylinders.map((c) => cylinderState(angleRef.current, c, rpm))
 		const engaged = stateRef?.current.clutchEngagement ?? 1
-		const pushes = states.map((state, i) =>
-			!section ? 0 : push === 'driven' ? engaged : push === 'walk' && i === 0 ? 1 : strokePush(state.cycleAngle),
+		const pushes = states.map((state) =>
+			!section ? 0 : push === 'driven' ? engaged : strokePush(state.cycleAngle),
 		)
 		// Between two pushes the flywheel keeps the shaft going, so the bank's crank stays lit.
 		const shaft = !section ? 0 : push === 'driven' ? engaged : single ? pushes[0] : 1
