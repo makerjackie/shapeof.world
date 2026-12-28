@@ -53,6 +53,11 @@ export default {
       url: 'https://doi.org/10.1007/s00035-014-0124-0'
     },
     {
+      label: '气象知识 2023·长白山顶常年西风',
+      labelEn: 'Meteorological Knowledge 2023 · West wind on the Changbai summit',
+      url: 'http://www.qxzs.org.cn/lsqk/2023/2023_6/2021_1_wz/202401/t20240103_5988073.html'
+    },
+    {
       label: 'Jump 等 2009·高度与纬度的换算',
       labelEn: 'Jump et al. 2009 · Altitude for latitude',
       url: 'https://doi.org/10.1016/j.tree.2009.06.007'
@@ -72,8 +77,8 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is a sketch',
-      body: '各带的高度、气温和苔原面积来自论文和实测地形。水平距离压短了，山脊的走向是编的，八种树代表了更多的树。雪是初夏背阴处的残雪，长白山没有终年不化的雪线。',
-      bodyEn: 'The heights of the belts, the temperatures and the area of tundra come from papers and measured terrain. Distances are shortened, the spurs are invented, and eight kinds of tree stand for many more. The snow is what is left in the shade in early summer: this mountain has no permanent snowline.'
+      body: '各带的高度、气温和苔原面积来自论文和实测地形。水平距离压短了，山脊的走向是编的，八种树代表了更多的树。岳桦往东歪，是按山顶常年的西风画的。雪是初夏背阴处的残雪，长白山没有终年不化的雪线。',
+      bodyEn: 'The heights of the belts, the temperatures and the area of tundra come from papers and measured terrain. Distances are shortened, the spurs are invented, and eight kinds of tree stand for many more. The birches lean east because the wind at the top blows from the west all year. The snow is what is left in the shade in early summer: this mountain has no permanent snowline.'
     },
     {
       label: '苔原面积怎么算',

@@ -10,12 +10,12 @@ import { useWorldReducedMotion } from '~/lib/world-motion'
 import { openLink, type StepId } from './links'
 import { BELTS, FOOT, kilometresNorth, MAX_WARMING, METRES_PER_DEGREE, temperature, TOP, treeline, tundraLeft } from './model'
 import { moveRail, Rail } from './Rail'
-import { Mountain } from './scene/Mountain'
+import { LINE, Mountain } from './scene/Mountain'
 import './styles/vegetation-atlas.css'
 
 const WORLD_ID = 'vegetation-atlas'
 type Chapter = 'climb' | 'line' | 'north'
-const LINE_VIEW = 1975, START = 820
+const START = 820
 
 export function VegetationAtlas({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), { locale } = useI18n(), still = useWorldReducedMotion()
@@ -73,7 +73,7 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
     ride.current = null
     setStep(next); setWarming(at?.warming ?? 0); setClimbed(false)
     if (!scene) return
-    const height = at?.height ?? (next === 'foot' ? FOOT : next === 'climb' ? START : next === 'line' || next === 'warm' ? LINE_VIEW : TOP)
+    const height = at?.height ?? (next === 'foot' ? FOOT : next === 'climb' ? START : next === 'line' || next === 'warm' ? LINE : TOP)
     Object.assign(scene.goal, { height, warming: at?.warming ?? 0, turn: 0, tilt: 0 }); setHeight(Math.round(height / 10) * 10)
     if (next === 'climb' && height > 1900) setClimbed(true)
     scene.look(next === 'foot' ? 'foot' : next === 'warm' ? 'far' : 'climb', jump)
@@ -136,11 +136,11 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
     foot: { title: tx('爬一座山，树会换几批？'), text: tx('这是长白山。山脚是望不到头的大森林，山顶一棵树也没有。') },
     climb: climbed
       ? { title: tx('换了三批，然后没有树了'), text: tx('阔叶林、针叶林、岳桦林，一批比一批矮。过了 2000 米，只剩贴着地长的小灌木和花。') }
-      : { title: tx('往上拖，爬上去'), text: tx('每往上 100 米，气温降约 0.6 度，树就换一批。') },
-    line: { title: tx('到 2000 米，树停住了'), text: tx('挡住树的是冷。世界各地的高山上，生长季平均降到 6 度上下，树就再也长不上去。') },
+      : { title: tx('往上拖，爬上去'), text: tx('每往上 100 米，气温降约 0.6 度。冷到一定程度，树就换一批。') },
+    line: { title: tx('到 2000 米，树停住了'), text: tx('挡住树的是冷。世界各地的高山上，生长季平均降到 6 度上下，树就长不上去了。最后这批岳桦，被常年的西风压得贴着地长。') },
     warm: warming < .25
       ? { title: tx('气候要是暖几度呢？'), text: tx('现在的树线在 2000 米。调暖一点，看它往哪儿走。') }
-      : { title: tx(rounded ? '暖 {n} 度，苔原只剩 {p}%' : '暖 {n} 度，苔原没有了').replace('{n}', warming.toFixed(1).replace('.0', '')).replace('{p}', String(rounded)), text: tx('树一路往上长，山却越往上越小。退到山顶的花，再没有更高的地方可去。') },
+      : { title: tx(rounded ? '暖 {n} 度，苔原只剩约 {p}%' : '暖 {n} 度，苔原没有了').replace('{n}', warming.toFixed(1).replace('.0', '')).replace('{p}', String(rounded)), text: tx('树一路往上长，山却越往上越小。退到山顶的花，再没有更高的地方可去。') },
     north: { title: tx('爬这座山，等于往北走 1700 多公里'), text: tx('在平地上，要走那么远才会冷这么多。山顶开着的仙女木，也开在北极。') },
   }
   const chapterOf: Record<StepId, Chapter> = { foot: 'climb', climb: 'climb', line: 'line', warm: 'line', north: 'north' }

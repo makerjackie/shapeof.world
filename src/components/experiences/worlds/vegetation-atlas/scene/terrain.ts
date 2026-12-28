@@ -11,7 +11,7 @@ const CREST = 1300, SPACING = 820, FOOT = 5250
 /** Metres walked towards the crater, and the height of the spurs there. */
 const PROFILE: readonly (readonly [number, number])[] = [
   [-5200, 560], [-2600, 610], [-900, 672], [-200, 712], [300, 810], [900, 1015], [1500, 1290], [2100, 1610], [2700, 1945],
-  [3200, 2240], [3650, 2480], [4000, 2655], [4150, 2702], [4200, 2640], [4300, 2400], [4430, 2200], [4580, 2090], [6400, 2040],
+  [3200, 2240], [3650, 2480], [4000, 2655], [4150, 2702], [4200, 2630], [4275, 2470], [4370, 2325], [4500, 2215], [4680, 2110], [4820, 2050], [6400, 2030],
 ]
 const slopes = PROFILE.map(([, h], i) => {
   const a = PROFILE[Math.max(0, i - 1)], b = PROFILE[Math.min(PROFILE.length - 1, i + 1)]
@@ -54,6 +54,22 @@ const fbm = (x: number, y: number, octaves: number) => {
   for (let i = 0; i < octaves; i++) { sum += (noise(x, y) - .5) * size; x = x * 2.03 + 17.1; y = y * 2.03 - 9.7; size *= .5 }
   return sum
 }
+/** Noise that repeats every 32 steps, 16 dots to a step: four sizes added together, and one size alone. */
+export function noisePicture() {
+  const n = 512, picture = new Float32Array(n * n * 2)
+  for (let octave = 0; octave < 4; octave++) {
+    const cells = 32 << octave, step = cells / n, weight = .5 ** (octave + 1), points = Float32Array.from({ length: cells * cells }, (_, i) => lattice(i % cells + octave * 977, Math.floor(i / cells) - octave * 613))
+    for (let y = 0; y < n; y++) {
+      const v = y * step, j = Math.floor(v), f = v - j, q = f * f * (3 - 2 * f), r0 = j * cells, r1 = (j + 1) % cells * cells
+      for (let x = 0; x < n; x++) {
+        const u = x * step, i = Math.floor(u), g = u - i, p = g * g * (3 - 2 * g), i1 = (i + 1) % cells
+        const a = points[r0 + i], b = points[r0 + i1], c = points[r1 + i], d = points[r1 + i1], value = a + (b - a) * p + (c - a) * q + (a - b - c + d) * p * q, k = (y * n + x) * 2
+        picture[k] += value * weight; if (!octave) picture[k + 1] = value
+      }
+    }
+  }
+  return { size: n, picture }
+}
 export const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 const width = (d: number) => .35 + .65 * d / FOOT
 
@@ -68,7 +84,27 @@ export function crest(s: number) {
   return { x: CENTRE.x - Math.sqrt(Math.max(0, d * d - dz * dz)), z }
 }
 
+/** Where the climb ends: a small shelf on the rim that looks down on the lake. `f` runs forward, `g` to the right. */
+const OUT = 4143, FACE = 64 * Math.PI / 180
+export const LOOKOUT = { ...crest(OUT), turn: 64, fx: Math.sin(FACE), fz: -Math.cos(FACE) }
+export function outlook(x: number, z: number) {
+  const dx = x - LOOKOUT.x, dz = z - LOOKOUT.z
+  return { r: Math.hypot(dx, dz), f: dx * LOOKOUT.fx + dz * LOOKOUT.fz, g: -dx * LOOKOUT.fz + dz * LOOKOUT.fx }
+}
+/** The shelf itself: level where you stand, higher to both sides, then a slope of broken rock. */
+function shelf(f: number, g: number) {
+  const lip = Math.min(25, 7.5 + .075 * g * g) + (noise(g / 5 + 40, 3.5) - .5) * 4, over = Math.max(0, f - lip)
+  return 2691 - .05 * Math.max(0, f) + .9 * smooth(2, 15, Math.abs(g)) + (noise(f / 6 + 9, g / 6) - .5) * .8 - over * .92 * smooth(-2, 9, over)
+}
+
 export function heightAt(x: number, z: number): number {
+  const { r, f, g } = outlook(x, z)
+  if (r > 118) return slopeAt(x, z)
+  if (r < 30) return shelf(f, g)
+  const h = slopeAt(x, z)
+  return h + (shelf(f, g) - h) * (1 - smooth(30, 118, r))
+}
+function slopeAt(x: number, z: number): number {
   const { s, spur } = place(x, z)
   const own = 1 - smooth(.1, .42, Math.abs(spur))
   // The far spurs wander; the one underfoot stays straight.
@@ -81,14 +117,16 @@ export function heightAt(x: number, z: number): number {
   let h = profile(s) + (lift - cut * valley) * (1 - inner)
   // Side gullies on the flanks, and the broken teeth of the rim.
   const rough = fbm(x / 420, z / 420, 5)
-  h += rough * (46 + 90 * smooth(2300, 3400, s)) * (1 - .86 * own * (1 - inner)) * (1 - smooth(4430, 4540, s))
+  h += rough * (46 + 90 * smooth(2300, 3400, s)) * (1 - .86 * own * (1 - inner)) * (1 - smooth(4450, 4620, s))
   const flank = Math.abs(noise(x / 190 + 31, spur * 2.6) - .5) * 2
   h -= (1 - flank) * 26 * valley * smooth(0, 1200, s) * (1 - inner)
   const angle = Math.atan2((z - CENTRE.z) * CENTRE.squash, x - CENTRE.x)
   const crag = (k: number, seed: number) => 1 - Math.abs(noise(angle * k, seed) * 2 - 1)
-  const teeth = (crag(4.3, 2.5) ** 1.6 - .42) * 190 + (crag(13, 8.5) - .5) * 95 + (crag(37, 4.5) - .5) * 34
+  const teeth = (crag(4.3, 2.5) ** 1.6 - .42) * 190 + (crag(13, 8.5) - .5) * 95 + (crag(37, 4.5) - .5) * 40 + (crag(103, 14.5) - .5) * 20
   const path = smooth(.02, .3, Math.abs(spur)) * .9 + .1
   h += teeth * smooth(3500, 4130, s) * (1 - smooth(4260, 4540, s)) * path
+  // Ribs and gullies down the inner wall, with loose rock heaped smooth at its foot.
+  if (s > 4120 && s < 4560) h += ((crag(23, 51.5) - .5) * 60 + (crag(61 + noise(s / 90, 3.5) * 2, 21.5) - .5) * 52 + (crag(149, 31.5 + s / 260) - .5) * 24) * inner * smooth(2220, 2420, h)
   return h
 }
 

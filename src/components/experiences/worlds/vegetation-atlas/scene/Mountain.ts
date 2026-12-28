@@ -4,15 +4,21 @@ import { FOOT } from '../model'
 import { Album } from './bake'
 import * as glsl from './shaders'
 import { pose, type Shot, type V } from './camera'
-import { CENTRE, crest, heightAt, LAKE, random, reach, smooth, sunlit } from './terrain'
-import { grow, growLow, LOW, SPECIES, VARIANTS } from './trees'
+import { CENTRE, crest, heightAt, LAKE, LOOKOUT, noise, noisePicture, outlook, random, reach, smooth, sunlit } from './terrain'
+import { grow, growLow, LOW, SPECIES, TIP, VARIANTS } from './trees'
 
+/** The height the treeline is looked at from. */
+export const LINE = 1975
 const RAD = Math.PI / 180, clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t
 const SUN_AT = { turn: 9 * RAD, up: 21 * RAD }
 const SUN: V = [Math.sin(SUN_AT.turn) * Math.cos(SUN_AT.up), Math.sin(SUN_AT.up), -Math.cos(SUN_AT.turn) * Math.cos(SUN_AT.up)]
 /** The sun as a tree sees it when the camera looks at that tree on the way up. */
 const SIDE: V = [-.5, .36, -.79]
 const REGION = { x: -4200, z: -9200, w: 13400, d: 14200 }
+/** How far out from the lake's centre the finer mesh of the crater reaches. */
+const PIT = 1330, MIDDLE = { uMiddle: { value: new THREE.Vector3(CENTRE.x, CENTRE.z, CENTRE.squash) } }
+/** The land, lowered under the finely modelled ground at the top. */
+const sunk = (x: number, z: number) => heightAt(x, z) - 3 * (1 - smooth(60, 88, outlook(x, z).r))
 
 const PAINT = {
   linden: { dark: [.062, .112, .02], light: [.092, .175, .032], through: [.17, .33, .04] },
@@ -23,12 +29,13 @@ const PAINT = {
   fir: { dark: [.018, .042, .03], light: [.042, .08, .052], through: [.055, .095, .045] },
   larch: { dark: [.075, .125, .032], light: [.11, .19, .05], through: [.21, .35, .07] },
   erman: { dark: [.08, .135, .028], light: [.112, .19, .045], through: [.21, .36, .055] },
+  dwarf: { dark: [.07, .125, .028], light: [.105, .18, .045], through: [.2, .34, .055] },
 } as const
 const LOW_PAINT = {
   fern: { dark: [.06, .115, .02], light: [.1, .18, .03], through: [.17, .3, .04] },
   shrub: { dark: [.05, .095, .02], light: [.08, .15, .03], through: [.15, .27, .04] },
   sedge: { dark: [.1, .125, .035], light: [.16, .175, .065], through: [.26, .28, .09] },
-  rhododendron: { dark: [.03, .062, .02], light: [.065, .11, .032], through: [.13, .19, .03], flower: [.86, .8, .5] },
+  rhododendron: { dark: [.03, .062, .02], light: [.065, .11, .032], through: [.13, .19, .03], flower: [.84, .79, .46] },
   dryas: { dark: [.05, .085, .03], light: [.09, .13, .045], through: [.16, .22, .05], flower: [.9, .9, .84] },
   poppy: { dark: [.06, .1, .035], light: [.1, .15, .05], through: [.18, .25, .05], flower: [.88, .76, .22] },
   bilberry: { dark: [.055, .085, .035], light: [.115, .12, .05], through: [.23, .22, .06] },
@@ -50,7 +57,7 @@ export class Mountain {
   private readonly uniforms = {
     uSun: { value: new THREE.Vector3(...SUN) }, uSunCol: { value: new THREE.Color(3.35, 2.75, 2) }, uSkyCol: { value: new THREE.Color(.72, .92, 1.08) },
     uHazeCool: { value: new THREE.Color(.47, .62, .68) }, uHazeWarm: { value: new THREE.Color(1.0, .80, .53) }, uZenith: { value: new THREE.Color(.17, .36, .56) },
-    uAir: { value: new THREE.Vector4(.00003, .00018, 420, 0) }, uTime: { value: 0 }, uWind: { value: .4 }, uWarm: { value: 0 }, uMist: { value: 1 }, uUnder: { value: 0 },
+    uAir: { value: new THREE.Vector4(.00003, .00018, 420, 0) }, uTime: { value: 0 }, uWind: { value: .4 }, uWarm: { value: 0 }, uMist: { value: 1 }, uUnder: { value: 0 }, uNoise: { value: null as THREE.Texture | null },
   }
   private readonly small: boolean
   private readonly mist: THREE.Mesh[] = []
@@ -89,6 +96,8 @@ export class Mountain {
   async build() {
     const pause = () => new Promise<void>(done => setTimeout(done, 0)), { small, scene } = this
     this.resize()
+    const { size, picture } = noisePicture(), grain = new THREE.DataTexture(Uint16Array.from(picture, v => THREE.DataUtils.toHalfFloat(v)), size, size, THREE.RGFormat, THREE.HalfFloatType)
+    grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.magFilter = grain.minFilter = THREE.LinearFilter; grain.needsUpdate = true; this.uniforms.uNoise.value = grain
     const [w, h] = small ? [256, 384] : [512, 768]
     const album = this.album = new Album(this.renderer, SPECIES.length, VARIANTS, w, h, SIDE)
     for (const [column, species] of SPECIES.entries()) for (let row = 0; row < VARIANTS; row++) {
@@ -96,7 +105,7 @@ export class Mountain {
     }
     album.finish()
     const low = this.lowAlbum = new Album(this.renderer, LOW.length, 1, small ? 192 : 288, small ? 288 : 432, SIDE)
-    for (const [column, kind] of LOW.entries()) { low.add(growLow(kind, small ? .8 : 1, SIDE), column, 0, LOW_PAINT[kind]); await pause(); if (this.gone) return }
+    for (const [column, kind] of LOW.entries()) { low.add(growLow(kind, small ? .8 : 1, SIDE), column, 0, LOW_PAINT[kind], TIP); await pause(); if (this.gone) return }
     low.finish()
 
     this.ground(); await pause(); if (this.gone) return
@@ -107,6 +116,8 @@ export class Mountain {
     lake.position.set(CENTRE.x, LAKE, CENTRE.z); scene.add(lake)
     this.forest(); await pause(); if (this.gone) return
     this.meadow(); await pause(); if (this.gone) return
+    this.crater(); await pause(); if (this.gone) return
+    this.lookout(); await pause(); if (this.gone) return
     for (const [i, y] of [0, 26, 54, 84].entries()) {
       if (small && i === 3) continue
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000).rotateX(-Math.PI / 2), this.material(glsl.cloudVertex, glsl.cloudFragment, { transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uHeights: { value: this.field }, uRegion: { value: new THREE.Vector4(REGION.x, REGION.z, REGION.w, REGION.d) }, uLayer: { value: i / 3 } } }))
@@ -125,16 +136,81 @@ export class Mountain {
       const t = j / (nz - 1) * 2 - 1, a = Math.abs(t), out = t < 0 ? -(260 * a + 8600 * a ** 3.1) : 260 * a + 4300 * a ** 3.1
       for (let i = 0; i < nx; i++) {
         const x = xs[i], z = crest(clamp(x, -900, 4150)).z + out, k = j * nx + i
-        points[k * 3] = x; points[k * 3 + 1] = heightAt(x, z); points[k * 3 + 2] = z
+        points[k * 3] = x; points[k * 3 + 1] = sunk(x, z); points[k * 3 + 2] = z
       }
     }
-    for (let j = 0, k = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, c = a + nx; index[k++] = a; index[k++] = c; index[k++] = a + 1; index[k++] = a + 1; index[k++] = c; index[k++] = c + 1 }
+    // The crater has a finer mesh of its own.
+    const inside = (k: number) => Math.hypot(points[k * 3] - CENTRE.x, (points[k * 3 + 2] - CENTRE.z) * CENTRE.squash) < PIT - 45
+    for (let j = 0, k = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, c = a + nx; if (inside(a) && inside(a + 1) && inside(c) && inside(c + 1)) continue; index[k++] = a; index[k++] = c; index[k++] = a + 1; index[k++] = a + 1; index[k++] = c; index[k++] = c + 1 }
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(points, 3)); geometry.setIndex(new THREE.BufferAttribute(index, 1)); geometry.computeVertexNormals()
     this.coarse = this.sample()
     for (let k = 0; k < nx * nz; k++) sun[k] = sunlit(this.coarse, points[k * 3], points[k * 3 + 1], points[k * 3 + 2], SUN)
     geometry.setAttribute('aSun', new THREE.BufferAttribute(sun, 1))
-    const land = new THREE.Mesh(geometry, this.material(glsl.groundVertex, glsl.groundFragment)); land.frustumCulled = false; land.renderOrder = 2; this.scene.add(land)
+    const land = new THREE.Mesh(geometry, this.soil = this.material(glsl.groundVertex, glsl.groundFragment, { uniforms: MIDDLE })); land.frustumCulled = false; land.renderOrder = 2; this.scene.add(land)
+  }
+  private soil!: THREE.ShaderMaterial
+  /** A ring of land: `rows` circles of `across` points, joined up. */
+  private ring(across: number, rows: number, at: (turn: number, out: number) => V, sun: (p: V) => number, material: THREE.Material, bank?: (p: V) => number) {
+    const n = across * rows, points = new Float32Array(n * 3), light = new Float32Array(n), index = new Uint32Array((across - 1) * (rows - 1) * 6), snow = bank && new Float32Array(n)
+    for (let j = 0, k = 0; j < rows; j++) for (let i = 0; i < across; i++, k++) { const p = at(i / (across - 1), j / (rows - 1)); points.set(p, k * 3); light[k] = sun(p); if (snow && bank) snow[k] = bank(p) }
+    for (let j = 0, q = 0; j < rows - 1; j++) for (let i = 0; i < across - 1; i++) { const k = j * across + i; for (const v of [k, k + 1, k + across, k + across, k + 1, k + across + 1]) index[q++] = v }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(points, 3)); geometry.setIndex(new THREE.BufferAttribute(index, 1)); geometry.computeVertexNormals()
+    geometry.setAttribute('aSun', new THREE.BufferAttribute(light, 1)); if (snow) geometry.setAttribute('aBank', new THREE.BufferAttribute(snow, 1))
+    const mesh = new THREE.Mesh(geometry, material); mesh.renderOrder = 2; this.scene.add(mesh)
+    return mesh
+  }
+  /** The walls around the lake. */
+  private crater() {
+    const { small, coarse } = this
+    this.ring(small ? 340 : 620, small ? 44 : 76, (t, out) => { const a = t * Math.PI * 2, d = mix(690, PIT, out), x = CENTRE.x + Math.cos(a) * d, z = CENTRE.z + Math.sin(a) * d / CENTRE.squash; return [x, sunk(x, z), z] }, p => sunlit(coarse, p[0], p[1], p[2], SUN), this.soil)
+  }
+  /** The last few steps, modelled finely: low mounds, a drift of old snow, stones that throw shadows, and what flowers here. */
+  private lookout() {
+    const { small, coarse } = this, rand = random(21), to = (f: number, g: number): [number, number] => [LOOKOUT.x + LOOKOUT.fx * f - LOOKOUT.fz * g, LOOKOUT.z + LOOKOUT.fz * f + LOOKOUT.fx * g]
+    /** Metres of snow on the ground, below zero where there is none. */
+    const bank = (f: number, g: number) => {
+      const q = (g - 5.2 - .42 * f - 1.1 * Math.sin(f * .5 + 1)) / (2.3 + .13 * Math.max(0, f)), ragged = (noise(f / 2.7 + 3, g / 2.7) - .5) * .5 + (noise(f / .9, g / .9 + 8) - .5) * .12
+      return Math.min(.55, Math.max(.5 * (1 - q * q) + ragged, (noise(f / 5 + 31, g / 5) - .8) * 1.5 + ragged * .4))
+    }
+    const level = (x: number, z: number) => {
+      const { r, f, g } = outlook(x, z), near = 1 - smooth(45, 95, r)
+      return heightAt(x, z) + near * ((noise(x / 2.6, z / 2.6) - .5) * .36 + (noise(x / .8 + 5, z / .8) - .5) * .12 + Math.max(0, bank(f, g)))
+    }
+    const stones: number[] = [], solid: number[][] = []
+    const stone = (f: number, g: number, size: number) => { const [x, z] = to(f, g), y = level(x, z); stones.push(x, y + size * .12, z, size, rand(), rand(), rand(), 1); solid.push([x, y + size * .3, z, size * .8]) }
+    for (const [f, g, size] of [[8.6, -5.6, .95], [9.6, -7.2, .6], [7.1, -4.3, .28], [12.4, 6.4, .7], [5.2, 2.2, .2], [6.3, 1.2, .34], [4.3, -2.6, .16]]) stone(f, g, size)
+    for (let i = 0; i < (small ? 70 : 150); i++) { const f = 2.4 + 24 * rand() ** 1.2, g = (rand() - .5) * (6 + f * 1.7); if (bank(f, g) < .12) stone(f, g, .035 + .5 * rand() ** 5) }
+    // Shade from the ground's own mounds, then from the stones.
+    const light = (x: number, y: number, z: number) => {
+      const { r } = outlook(x, z); let sun = 1
+      if (r < 40) for (let i = 0, t = .28; i < 8; i++, t *= 1.6) sun = Math.min(sun, clamp(.55 + (y + .02 + SUN[1] * t - level(x + SUN[0] * t, z + SUN[2] * t)) / (.02 + t * .1), 0, 1))
+      if (r < 32 && sun > 0) for (const s of solid) { const a = s[0] - x, b = s[1] - y, c = s[2] - z, t = a * SUN[0] + b * SUN[1] + c * SUN[2]; if (t > 0 && t < 6) sun = Math.min(sun, smooth(s[3] * .72, s[3] * 1.08, Math.sqrt(Math.max(0, a * a + b * b + c * c - t * t)))) }
+      const far = smooth(40, 90, r); return far > 0 ? mix(sun, sunlit(coarse, x, y, z, SUN), far) : sun
+    }
+    this.ring(small ? 170 : 300, small ? 96 : 170, (t, out) => {
+      const turn = LOOKOUT.turn * RAD + Math.PI * Math.sign(t - .5) * Math.abs(t * 2 - 1) ** 1.6, r = .5 * 224 ** out, x = LOOKOUT.x + Math.sin(turn) * r, z = LOOKOUT.z - Math.cos(turn) * r
+      return [x, level(x, z), z]
+    }, p => light(...p), this.material(glsl.groundVertex, glsl.groundFragment, { defines: { FINE: 1 }, uniforms: { ...MIDDLE, uLook: { value: new THREE.Vector2(LOOKOUT.x, LOOKOUT.z) } } }), p => { const { f, g } = outlook(p[0], p[2]); return bank(f, g) })
+    this.boulders(stones)
+    const bed: number[] = []
+    for (let i = 0; i < (small ? 3000 : 7000); i++) {
+      const turn = LOOKOUT.turn * RAD + (rand() - .5) * 2.7, r = 1.7 + 25 * rand() ** 1.5, x = LOOKOUT.x + Math.sin(turn) * r, z = LOOKOUT.z - Math.cos(turn) * r, { f, g } = outlook(x, z)
+      if (bank(f, g) > -.03) continue
+      const y = level(x, z); bed.push(x, y, z, rand(), rand(), 0, rand(), light(x, y + .06, z), .72 + .6 * rand(), 0)
+    }
+    const mesh = this.stand(bed, this.low, 1); this.beds.push(mesh); this.scene.add(mesh)
+  }
+  /** Broken lava, faceted by a few flat cuts. */
+  private boulders(list: number[]) {
+    const rock = new THREE.IcosahedronGeometry(1, this.small ? 2 : 3), at = rock.getAttribute('position'), rand = random(33), p = new THREE.Vector3()
+    const cuts = Array.from({ length: 13 }, () => { const y = rand() * 2 - 1, a = rand() * 6.2832, r = Math.sqrt(1 - y * y); return [new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), mix(.52, .82, rand())] as const })
+    for (let i = 0; i < at.count; i++) { p.fromBufferAttribute(at, i); for (const [n, h] of cuts) { const d = p.dot(n) - h; if (d > 0) p.addScaledVector(n, -d) } p.multiplyScalar(1.12 + .05 * Math.sin(p.x * 9 + p.y * 5) * Math.sin(p.z * 8 + 1)); at.setXYZ(i, p.x, p.y, p.z) }
+    rock.computeVertexNormals()
+    const geometry = new THREE.InstancedBufferGeometry(), data = new THREE.InstancedInterleavedBuffer(new Float32Array(list), 8); geometry.index = rock.index; geometry.setAttribute('position', at); geometry.setAttribute('normal', rock.getAttribute('normal')); geometry.instanceCount = list.length / 8
+    geometry.setAttribute('aRoot', new THREE.InterleavedBufferAttribute(data, 4, 0)); geometry.setAttribute('aDice', new THREE.InterleavedBufferAttribute(data, 4, 4))
+    const mesh = new THREE.Mesh(geometry, this.material(glsl.stoneVertex, glsl.stoneFragment)); mesh.frustumCulled = false; mesh.renderOrder = 1; this.scene.add(mesh)
   }
   private coarse!: (x: number, z: number) => number
   private grid!: Float32Array
@@ -178,20 +254,32 @@ export class Mountain {
     }
     // Small birches stand closer together.
     for (let i = 0; i < (small ? 5000 : 15000); i++) { const s = reach(mix(1660, 2060, rand())), c = crest(s), z = c.z - 9 - 190 * rand() ** 1.4, x = c.x + (rand() - .5) * 12; places.push([x, heightAt(x, z), z, .92]) }
+    // The birches that the third step is about, set out by hand in front of where it looks from.
+    const heroes: number[][] = []
+    {
+      const { at, to } = pose('climb', LINE, false), facing = Math.atan2(to[0] - at[0], at[2] - to[2])
+      for (const [far, turn, size] of [[12.5, -11, 1.3], [17, -21, 1.35], [15.5, 3, 1.05], [22, -4, 1.4], [25, -15, 1.3], [27, 6, 1.1], [33, 1, 1.25], [36, -9, 1.3], [44, 5, 1.1], [30, -26, 1.4], [20, -31, 1.3]]) {
+        const a = facing + turn * RAD, x = at[0] + Math.sin(a) * far, z = at[2] - Math.cos(a) * far
+        heroes.push([x, heightAt(x, z), z, size])
+      }
+    }
+    const field = { uHeights: { value: this.field }, uRegion: { value: new THREE.Vector4(REGION.x, REGION.z, REGION.w, REGION.d) } }
     const album = this.album!, material = this.material(glsl.treeVertex, glsl.treeFragment, {
       side: THREE.DoubleSide, alphaToCoverage: true,
-      uniforms: { uSunMap: { value: album.sun.texture }, uSkyMap: { value: album.sky.texture }, uNear: { value: new THREE.Vector2(9, 17) }, uGrid: { value: new THREE.Vector4(1 / SPECIES.length, 1 / VARIANTS, 1 / album.sun.width, 1 / album.sun.height) } },
+      uniforms: { ...field, uSunMap: { value: album.sun.texture }, uSkyMap: { value: album.sky.texture }, uNear: { value: new THREE.Vector2(9, 17) }, uGrid: { value: new THREE.Vector4(1 / SPECIES.length, 1 / VARIANTS, 1 / album.sun.width, 1 / album.sun.height) } },
     })
-    for (const [x, y, z, size] of places) {
+    for (const [n, [x, y, z, size]] of [...heroes, ...places].entries()) {
       const open = clamp((y - (coarse(x + 60, z) + coarse(x - 60, z) + coarse(x, z + 60) + coarse(x, z - 60)) / 4) / 11, 0, 1), k = key(x, z)
       let list = chunks.get(k); if (!list) chunks.set(k, list = [])
-      list.push(x, y, z, rand(), rand(), rand(), rand(), sunlit(coarse, x, y + 12, z, SUN), open, size)
+      if (n < heroes.length) list.push(x, y, z, .3, (n * .37 + .1) % 1, -1, .5, 1, 1, size)
+      else list.push(x, y, z, rand(), rand(), rand(), rand(), sunlit(coarse, x, y + 12, z, SUN), open, size)
     }
     for (const list of chunks.values()) this.scene.add(this.stand(list, material, 30))
     this.trees = places.length
   }
   trees = 0
   private readonly beds: THREE.Mesh[] = []
+  private low!: THREE.ShaderMaterial
   private stand(list: number[], material: THREE.Material, high: number) {
     const geometry = this.quad(list.length / 10), data = new THREE.InstancedInterleavedBuffer(new Float32Array(list), 10), box = new THREE.Box3()
     for (let i = 0; i < list.length; i += 10) { box.expandByPoint(new THREE.Vector3(list[i], list[i + 1] - 1, list[i + 2])); box.expandByPoint(new THREE.Vector3(list[i], list[i + 1] + high, list[i + 2])) }
@@ -210,21 +298,16 @@ export class Mountain {
     for (let n = 0; n < total; n++) {
       const u = rand() * (along - 1.001), i = Math.floor(u), p = u - i, off = rand() < .86 ? -46 * rand() ** 1.7 : 9 * rand(), v = (off - deep) / wide * (across - 1), j = Math.floor(v), q = v - j, k = i * across + j
       const y = (strip[k] * (1 - q) + strip[k + 1] * q) * (1 - p) + (strip[k + across] * (1 - q) + strip[k + across + 1] * q) * p, x = mix(line[i].x, line[i + 1].x, p), z = mix(line[i].z, line[i + 1].z, p) + off, c = Math.floor(x / 90)
+      if (outlook(x, z).r < 31) continue
       let list = chunks.get(c); if (!list) chunks.set(c, list = [])
       list.push(x, y, z, rand(), rand(), rand(), rand(), 0, .7 + .6 * rand(), 0)
       if (y > 1980 && rand() < .008 + .05 * smooth(2150, 2600, y)) stones.push(x, y, z, .1 + 1.2 * rand() ** 4.5, rand(), rand(), rand(), 1)
     }
     for (const list of chunks.values()) { let sun = 1; for (let i = 0; i < list.length; i += 10) { if (i % 80 === 0) sun = sunlit(coarse, list[i], list[i + 1] + 3, list[i + 2], SUN); list[i + 7] = sun } }
-    const album = this.lowAlbum!, material = this.material(glsl.lowVertex, glsl.treeFragment, { side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { uSunMap: { value: album.sun.texture }, uSkyMap: { value: album.sky.texture }, uGrid: { value: new THREE.Vector4(1 / LOW.length, 1, 1 / album.sun.width, 1 / album.sun.height) } } })
+    const album = this.lowAlbum!, material = this.low = this.material(glsl.lowVertex, glsl.treeFragment, { side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { uHeights: { value: this.field }, uRegion: { value: new THREE.Vector4(REGION.x, REGION.z, REGION.w, REGION.d) }, uSunMap: { value: album.sun.texture }, uSkyMap: { value: album.sky.texture }, uGrid: { value: new THREE.Vector4(1 / LOW.length, 1, 1 / album.sun.width, 1 / album.sun.height) } } })
     for (const list of chunks.values()) { const bed = this.stand(list, material, 2); this.beds.push(bed); this.scene.add(bed) }
-    const rock = new THREE.IcosahedronGeometry(1, small ? 2 : 3), at = rock.getAttribute('position')
-    for (let i = 0; i < at.count; i++) { const x = at.getX(i), y = at.getY(i), z = at.getZ(i), k = .82 + .26 * Math.sin(x * 2.7 + 1) * Math.cos(z * 3.1 + y * 2) + .1 * Math.sin(y * 7 + x * 5) * Math.sin(z * 8); at.setXYZ(i, x * k, y * k, z * k) }
-    rock.computeVertexNormals()
-    for (let i = 0; i < stones.length; i += 8) stones[i + 1] -= stones[i + 3] * .1
-    const geometry = new THREE.InstancedBufferGeometry(); geometry.index = rock.index; geometry.setAttribute('position', at); geometry.setAttribute('normal', rock.getAttribute('normal')); geometry.instanceCount = stones.length / 8
-    const data = new THREE.InstancedInterleavedBuffer(new Float32Array(stones), 8)
-    geometry.setAttribute('aRoot', new THREE.InterleavedBufferAttribute(data, 4, 0)); geometry.setAttribute('aDice', new THREE.InterleavedBufferAttribute(data, 4, 4))
-    const mesh = new THREE.Mesh(geometry, this.material(glsl.stoneVertex, glsl.stoneFragment)); mesh.frustumCulled = false; mesh.renderOrder = 1; this.scene.add(mesh)
+    for (let i = 0; i < stones.length; i += 8) stones[i + 1] += stones[i + 3] * .08
+    this.boulders(stones)
   }
 
   private pose(shot: Shot) { return pose(shot, this.now.height, this.size[0] < this.size[1]) }
@@ -307,7 +390,7 @@ export class Mountain {
   dispose() {
     this.gone = true
     this.scene.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
-    this.album?.dispose(); this.lowAlbum?.dispose(); this.field?.dispose(); this.picture?.dispose(); this.beams?.forEach(b => b.dispose())
+    this.album?.dispose(); this.lowAlbum?.dispose(); this.field?.dispose(); this.uniforms.uNoise.value?.dispose(); this.picture?.dispose(); this.beams?.forEach(b => b.dispose())
     this.plate.geometry.dispose(); this.beam.dispose(); this.last.dispose(); this.renderer.dispose()
   }
 }

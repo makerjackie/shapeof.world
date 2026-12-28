@@ -1,13 +1,15 @@
 /**
  * Trees grown from rules, one recipe per species, so each has the outline it has on Changbai Mountain: round lindens,
- * tall Korean pines with ragged tops, spires of spruce and fir, light larches, and the bent, many-stemmed birches of
- * the treeline. Every leaf quad carries how much sun and sky reaches it, worked out once inside the crown.
+ * tall Korean pines with ragged tops, spires of spruce and fir, light larches, and the birches of the treeline, which
+ * creep along the ground and all point away from the wind. Every leaf quad carries how much sun and sky reaches it, worked out once inside the crown.
  */
 import { random } from './terrain'
 
-export const SPECIES = ['linden', 'oak', 'birch', 'pine', 'spruce', 'fir', 'larch', 'erman'] as const
+export const SPECIES = ['linden', 'oak', 'birch', 'pine', 'spruce', 'fir', 'larch', 'erman', 'dwarf'] as const
 export type Species = (typeof SPECIES)[number]
 export const VARIANTS = 3
+/** The picture of a creeping birch: half its width, where its root stands, its height and the height of the tree in it. */
+export const DWARF = { half: 2.9, root: 2.05, high: 3.3, tall: 2.6 } as const
 
 /** x y z · normal · long axis · width height · sun sky · hue · kind (0 leaves, 1 spray, 2 tuft, 3 flower) */
 export const LEAF = 15
@@ -25,6 +27,8 @@ export class Plant {
   wood: number[] = []
   /** Top of the picture in metres; the picture is two thirds as wide as it is high. */
   frame = 1
+  /** Half the width of the picture, where that is not a third of its height. */
+  half?: number
   /** How much of the frame the plant's own height takes. */
   constructor(readonly tall: number, readonly rand: () => number) {}
 
@@ -86,7 +90,7 @@ export class Plant {
   }
 }
 
-const BARK = { linden: [.085, .07, .055], oak: [.06, .048, .038], birch: [.62, .58, .52], pine: [.16, .085, .055], spruce: [.075, .06, .05], fir: [.1, .09, .08], larch: [.12, .08, .06], erman: [.6, .5, .4] } satisfies Record<Species, V>
+const BARK = { linden: [.085, .07, .055], oak: [.06, .048, .038], birch: [.62, .58, .52], pine: [.16, .085, .055], spruce: [.075, .06, .05], fir: [.1, .09, .08], larch: [.12, .08, .06], erman: [.6, .5, .4], dwarf: [.66, .57, .46] } satisfies Record<Species, V>
 
 function broadleaf(kind: 'linden' | 'oak' | 'birch', rand: () => number, dense: number) {
   const tall = kind === 'birch' ? 20 : 24, p = new Plant(tall, rand), bark = BARK[kind], slim = kind === 'birch'
@@ -167,7 +171,7 @@ function erman(rand: () => number, dense: number, bent: number) {
   const tall = mix(9.5, 3.4, bent), p = new Plant(tall, rand), stems = bent > .7 ? 5 : bent > .3 ? 4 : 3, wide = mix(3.3, 2.9, bent)
   p.frame = Math.max(tall * 1.06, wide * 3.5)
   for (let i = 0; i < stems; i++) {
-    const a = i / stems * 6.2832 + rand(), out = mix(.5, 1, rand()) * wide * .55, lean = mix(.4, .8, bent)
+    const a = i / stems * 6.2832 + rand(), out = mix(.5, 1, rand()) * wide * .55, lean = -mix(.4, 1.1, bent)
     const knee: V = [Math.cos(a) * out * .8 + lean * .3, tall * mix(.3, .42, rand()), Math.sin(a) * out * .7], top: V = [Math.cos(a) * out + lean, tall * mix(.68, .92, rand()), Math.sin(a) * out]
     const line = p.bough([Math.cos(a) * .14, -.1, Math.sin(a) * .14], knee, mix(.1, -.5, bent), mix(.15, .085, bent), .085, BARK.erman, 7), up = p.bough(line[5], top, (rand() - .3) * .6, .085, .035, BARK.erman, 6)
     const ends: V[] = [top, up[3], up[4]]
@@ -177,14 +181,55 @@ function erman(rand: () => number, dense: number, bent: number) {
   return p
 }
 
+/**
+ * Erman's birch where trees give up. Snow and wind press the stems down: they leave the ground almost flat, creep away
+ * from the wind and lift only at their ends, under a crown shaved into a wedge. Points to -x; its root is at DWARF.root.
+ */
+function dwarf(rand: () => number, dense: number, variant: number) {
+  const p = new Plant(DWARF.tall, rand), high = [2.6, 2.15, 1.75][variant], long = [3.5, 4.1, 3.7][variant], stems = [4, 5, 5][variant], bark = BARK.dwarf
+  p.frame = DWARF.high; p.half = DWARF.half
+  // The wind cuts the crown low on its own side and lets it rise in the lee.
+  const roof = (q: number) => high * mix(.34, 1, Math.min(1, Math.max(0, q * 1.35)) ** .8) * (1 - .3 * Math.max(0, q - .8) / .4)
+  for (let i = 0; i < stems; i++) {
+    const reach = long * mix(.66, 1, (i + rand() * .6) / stems), rise = mix(.55, .95, rand()), side = (i - (stems - 1) / 2) * .5 + (rand() - .5) * .3, wave = rand() * 6.28, points: V[] = []
+    for (let k = 0; k <= 11; k++) {
+      const t = k / 11, up = .3 * (1 - Math.exp(-7 * t)) + .06 * Math.sin(t * 8 + wave) * Math.min(1, t * 4) + .5 * Math.max(0, (t - .45) / .55) ** 1.5
+      points.push([DWARF.root - reach * t - .08 * Math.sin(t * 11 + wave), high * up * rise - .06, side * t ** .7 * 1.5 + .12 * Math.sin(t * 9 + wave * 2)])
+    }
+    p.limb(points, mix(.085, .13, rand()), .03, bark, 7)
+    const ends: V[] = [points[11]]
+    for (let k = 0; k < 11; k++) {
+      const from = points[3 + Math.min(8, Math.floor(k * .8))], q = (DWARF.root - from[0]) / long, go = mix(.25, .95, rand()), x = from[0] - go, top = roof(q + go / long)
+      const end: V = [x, Math.max(from[1] + .12, top * mix(.6, .97, Math.sqrt(rand()))), from[2] + (rand() - .5) * 1.5]
+      p.bough(from, end, .16, .032, .009, bark, 4); ends.push(end)
+    }
+    // Dead wood on the side the wind comes from.
+    for (let k = 0; k < 3; k++) { const from = points[1 + k], end: V = [from[0] - mix(.1, .5, rand()), from[1] + high * mix(.16, .4, rand()), from[2] + (rand() - .5) * .5]; p.bough(from, end, .08, .02, .005, [.3, .27, .24], 3) }
+    for (const end of ends) {
+      const wide = mix(.26, .5, rand()), tone = .42 + rand() * .32
+      for (let m = 0; m < 105 * dense; m++) {
+        const d = p.sphere(), r = rand() ** .45, w = p.sphere()
+        if (d[1] < -.2 && rand() < .75) continue
+        // Leaves stream out behind the twig.
+        const x = end[0] + d[0] * r * wide * 1.5 - .12, y = Math.min(high * 1.05, end[1] + d[1] * r * wide * .46)
+        if (Math.abs(x) > DWARF.half - .12) continue
+        p.leaf([x, y, end[2] + d[2] * r * wide], [d[0] * .5 + w[0] * .7, .6 + d[1] * .6 + w[1] * .5, d[2] * .6 + w[2] * .7], [-.6 + w[0], w[1] * .5, w[2]], mix(.13, .2, rand()), mix(.1, .15, rand()), Math.min(1, Math.max(0, tone + (rand() - .5) * .7 + d[1] * .2)), 0)
+      }
+    }
+  }
+  return p
+}
+
 export function grow(species: Species, variant: number, dense: number, sun: V): Plant {
   const rand = random(SPECIES.indexOf(species) * 977 + variant * 131 + 17)
-  const p = species === 'pine' ? pine(rand, dense) : species === 'erman' ? erman(rand, dense, variant / 2)
+  const p = species === 'pine' ? pine(rand, dense) : species === 'erman' ? erman(rand, dense, variant / 2) : species === 'dwarf' ? dwarf(rand, dense, variant)
     : species === 'spruce' || species === 'fir' || species === 'larch' ? spire(species, rand, dense) : broadleaf(species, rand, dense)
   return p.light(sun, species === 'spruce' || species === 'fir' ? .5 : species === 'pine' ? .55 : species === 'larch' ? .42 : .6)
 }
 
 /** Low plants, in the order they sit in their picture. */
+/** Mats are drawn from a little above, the way a walker sees them. */
+export const TIP = .42
 export const LOW = ['fern', 'shrub', 'sedge', 'rhododendron', 'dryas', 'poppy', 'bilberry', 'cushion'] as const
 
 export function growLow(kind: (typeof LOW)[number], dense: number, sun: V): Plant {
@@ -208,9 +253,9 @@ export function growLow(kind: (typeof LOW)[number], dense: number, sun: V): Plan
     for (let s = 0; s < 3; s++) { const t = (s + .5) / 3; p.leaf([Math.cos(a) * (r + lean * t * t), high * t * (1 - .12 * t), Math.sin(a) * (r + lean * t * t)], [Math.cos(a), .35, Math.sin(a)], [Math.cos(a) * lean * t * 2, high, Math.sin(a) * lean * t * 2], high * .42, .019, rand(), 4) }
   }
   if (kind === 'rhododendron') for (let i = 0; i < 34; i++) {
-    const a = i * 2.4, r = wide * Math.sqrt((i + .5) / 34), y = .5 * (1 - (r / wide) ** 2 * .72) + rand() * .08, c: V = [Math.cos(a) * r, y, Math.sin(a) * r]
+    const a = i * 2.4, r = wide * .74 * Math.sqrt((i + .5) / 34), y = .46 * (1 - (r / wide) ** 2 * 1.1) * mix(.7, 1.15, rand()) + .04, c: V = [Math.cos(a) * r, y, Math.sin(a) * r]
     for (let m = 0; m < 26 * dense; m++) { const b = rand() * 6.2832, q = .03 + rand() * .07; p.leaf([c[0] + Math.cos(b) * q, y - rand() * .16, c[2] + Math.sin(b) * q], [Math.cos(b) * .6, .8, Math.sin(b) * .6], [Math.cos(b), .15, Math.sin(b)], .1, .042, rand() * .8, 0) }
-    if (i % 2 === 0 || rand() < .3) for (let m = 0; m < 17; m++) { const d = p.sphere(); p.leaf([c[0] + d[0] * .055, y + .05 + Math.abs(d[1]) * .05, c[2] + d[2] * .055], [d[0], Math.abs(d[1]) + .4, d[2]], p.sphere(), .05, .046, .3 + rand() * .7, 3) }
+    if (i % 3 === 1) for (let m = 0; m < 8; m++) { const d = p.sphere(); p.leaf([c[0] + d[0] * .042, y + .03 + Math.abs(d[1]) * .035, c[2] + d[2] * .042], [d[0], Math.abs(d[1]) + .4, d[2]], p.sphere(), .036, .032, .3 + rand() * .7, 3) }
   }
   if (kind === 'dryas' || kind === 'bilberry' || kind === 'cushion') {
     for (let m = 0; m < 1250 * dense; m++) { const a = rand() * 6.2832, r = wide * 1.02 * Math.sqrt(rand()), y = (kind === 'bilberry' ? .34 : .17) * (1 - (r / wide) ** 2 * .8) * mix(.35, 1, rand()); const d = p.sphere(); p.leaf([Math.cos(a) * r, y, Math.sin(a) * r], [d[0], 1, d[2]], d, .062, .03, rand() * .9, 0) }

@@ -5,8 +5,8 @@ import { LEAF, WOOD, type Plant } from './trees'
 type Paint = { dark: readonly number[]; light: readonly number[]; through: readonly number[]; flower?: readonly number[] }
 
 const place = /* glsl */`
-  uniform vec4 uFrame; // half width, height, depth
-  vec4 flatten(vec3 p) { return vec4(p.x / uFrame.x, p.y / uFrame.y * 2. - 1., -p.z / uFrame.z, 1.); }
+  uniform vec4 uFrame; // half width, height, depth, tilt towards the viewer
+  vec4 flatten(vec3 p) { float s = sin(uFrame.w), c = cos(uFrame.w); p = vec3(p.x, p.y * c - p.z * s + s * uFrame.x * .93, p.y * s + p.z * c); return vec4(p.x / uFrame.x, p.y / uFrame.y * 2. - 1., -p.z / uFrame.z, 1.); }
 `
 const leafVertex = /* glsl */`
   attribute vec3 iAt, iNormal, iAlong; attribute vec2 iSize, iLight, iLook;
@@ -18,7 +18,7 @@ const leafVertex = /* glsl */`
   }`
 const leafFragment = /* glsl */`
   varying vec2 vUv, vLight, vLook; varying vec3 vNormal2;
-  uniform vec3 uSun, uDark, uLight, uThrough, uFlower; uniform float uSky;
+  uniform vec3 uSun, uDark, uLight, uThrough, uFlower; uniform float uSky; uniform vec4 uFrame;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   void main() {
     float seed = vLook.x * 91.7, shape = -1.;
@@ -37,7 +37,7 @@ const leafFragment = /* glsl */`
     if (shape < 0.) discard;
     vec3 n = normalize(vNormal2), albedo = mix(uDark, uLight, vLook.x), glow = uThrough * (.7 + .5 * vLook.x);
     if (vLook.y > 2.5 && vLook.y < 3.5) { albedo = mix(uFlower * vec3(1., .82, .35), uFlower, step(.1, vLook.x)); glow = albedo; }
-    float face = dot(n, uSun), same = face * n.z;
+    float face = dot(n, uSun), same = face * dot(n, vec3(0., sin(uFrame.w), cos(uFrame.w)));
     vec3 sun = (same > 0. ? albedo : glow) * (abs(face) * .9 + .1) * vLight.x;
     vec3 sky = albedo * (.3 + .7 * abs(n.y)) * vLight.y;
     gl_FragColor = vec4(uSky > .5 ? sky : sun, 1.);
@@ -52,7 +52,7 @@ const woodFragment = /* glsl */`
   void main() {
     vec3 n = normalize(vNormal2), c = vColour;
     // Dark scars across the pale birches, furrows down the others.
-    if (c.r > .3) c *= mix(1., .32, step(.8, hash(floor(vec2(vAt.x * 3. + vAt.z * 2., vAt.y * 5.)))));
+    if (c.r > .3) { float turn = atan(n.z, n.x) * 1.3; c *= mix(1., .42, step(.86, hash(floor(vec2(turn + vAt.y * .7, vAt.y * 17.))))) * (.82 + .3 * hash(floor(vec2(turn * 1.7, vAt.y * 6.)))); }
     else c *= .75 + .5 * hash(floor(vec2(atan(n.z, n.x) * 4., vAt.y * 2.)));
     gl_FragColor = vec4(c * (uSky > .5 ? (.45 + .35 * n.y) * vLight.y : max(0., dot(n, uSun)) * vLight.x), 1.);
   }`
@@ -102,9 +102,9 @@ export class Album {
     this.quad.frustumCulled = false
   }
 
-  add(plant: Plant, column: number, row: number, paint: Paint) {
+  add(plant: Plant, column: number, row: number, paint: Paint, tilt = 0) {
     const { renderer, scene, camera, leaf, bark, tile, w, h } = this, before = renderer.getRenderTarget(), auto = renderer.autoClear
-    leaf.uniforms.uFrame.value.set(plant.frame / 3, plant.frame, plant.frame, 0)
+    leaf.uniforms.uFrame.value.set(plant.half ?? plant.frame / 3, plant.frame * (tilt ? 1.12 : 1), Math.max(plant.frame, 4), tilt)
     leaf.uniforms.uDark.value.setRGB(...paint.dark as [number, number, number]); leaf.uniforms.uLight.value.setRGB(...paint.light as [number, number, number]); leaf.uniforms.uThrough.value.setRGB(...paint.through as [number, number, number])
     if (paint.flower) leaf.uniforms.uFlower.value.setRGB(...paint.flower as [number, number, number])
     const leaves = new THREE.Mesh(leafGeometry(plant), leaf), wood = new THREE.Mesh(woodGeometry(plant), bark)
