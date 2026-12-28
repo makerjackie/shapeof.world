@@ -157,6 +157,17 @@ describe('the flight', () => {
     expect(wall.mist).toBeGreaterThan(0.9)
     expect(eye.inEye).toBe(1)
   })
+  it('has nothing but the wall at the window from the stop there to the way out', () => {
+    for (const at of [0, flightStops.bands, flightStops.sea, eyeStart, flightStops.eye]) expect(senses(at).deep).toBe(0)
+    let last = 0
+    for (let at = 0.73; at < eyeStart - 0.001; at += 0.001) {
+      expect(senses(at).deep).toBeGreaterThanOrEqual(last)
+      last = senses(at).deep
+    }
+    expect(senses(flightStops.wall).deep).toBe(1)
+    // The white of the way out covers the change from this picture to the next.
+    expect(last * cloudVeil(eyeStart - 0.001)).toBe(1)
+  })
   it('raises waves two or three storeys high', () => {
     expect(waveHeight(50)).toBeGreaterThan(6)
     expect(waveHeight(50)).toBeLessThan(11)

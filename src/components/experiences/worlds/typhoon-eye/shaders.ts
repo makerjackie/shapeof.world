@@ -697,8 +697,10 @@ void main(){
     float fog = 1.-exp(-min(column,3.)*uSpray*4.4*(.2+1.8*ss(.17,.72,rush))); vec3 day = dayBelow(p,insideEye(length(p.xz))); back = mix(back, day*1.08, fog); }
   back = back*clear+haze; }
   vec3 col = back*c.a+c.rgb;
-  if(uDeep>0.){ // Four taps between the pixels of the smaller picture hide the pattern of its grain.
-    vec2 g = .8/vec2(textureSize(uInside,0)); vec4 wall = .25*(texture(uInside,uv+g)+texture(uInside,uv-g)+texture(uInside,uv+vec2(g.x,-g.y))+texture(uInside,uv+vec2(-g.x,g.y))); col = mix(col,wall.rgb,uDeep); c.a = mix(c.a,wall.a,uDeep); }
+  if(uDeep>0.){ // The grain of the smaller picture evens out over any 3 x 3 of its pixels.
+    vec2 g = 1./vec2(textureSize(uInside,0)); vec4 wall = vec4(0.);
+    for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) wall += texture(uInside,uv+g*vec2(x,y))/9.;
+    col = mix(col,wall.rgb,uDeep); c.a = mix(c.a,wall.a,uDeep); }
   if(uGlass>.01){ // Sheets of rain swept along by the gusts, at three distances.
     vec2 with = normalize(vec2(o.z,-o.x)+1e-4); float blown = uTime*.058, sheet = 0.;
     for(int i=0;i<3;i++){ float far = .035*exp2(float(i)*1.25); if(hit>0.&&hit<far) break; vec3 at = o+d*far; float a = dot(at.xz,with)-blown, b = dot(at.xz,vec2(-with.y,with.x));
