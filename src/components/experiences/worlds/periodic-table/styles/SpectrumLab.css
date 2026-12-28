@@ -66,7 +66,7 @@
   .sl-bench { top: calc(var(--wk-top) + 48px); bottom: calc(var(--wk-rail) + 62px); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px 5%; }
   .sl-links { display: none; }
 }
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .wk .sl-back { left: calc(5.2cqw - 10px); top: calc(var(--wk-top) - 2px); }
   .sl-bench { inset: calc(var(--wk-top) + 44px) 5.2cqw calc(var(--wk-rail) + 58px + 14px); grid-template: 'copy' auto 'sign' minmax(80px, 1.15fr) 'rack' 74px 'scope' minmax(178px, 1.2fr) 'controls' 46px / 100%; gap: clamp(8px, 1.5cqh, 20px); }
   .sl-copy { min-height: 92px; align-self: start; }

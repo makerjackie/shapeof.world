@@ -83,11 +83,12 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
   }
 
   // Colour follows the heat in small steps, so a drag does not repaint 118 cases on every frame.
-  const warmth = celsiusAt(Math.round(placeOf(celsius) * 140) / 140)
+  const warmth = celsiusAt(Math.round(placeOf(celsius) * 70) / 70)
+  const glow = Math.round(Math.max(0, Math.min(1, (warmth - 480) / 1120)) * 20) / 20
   const measure = measureOf(look)
   const shade = measure ? shades(measure.id) : null
   return <div className="pm-room" inert={inert} data-look={measure ? 'measure' : look} data-opening={opening || undefined}
-    style={look === 'heat' ? { '--ember': ember(warmth), '--glow': Math.max(0, Math.min(1, (warmth - 480) / 1120)) } as CSSProperties : undefined}>
+    style={look === 'heat' ? { '--ember': ember(warmth), '--glow': glow } as CSSProperties : undefined}>
     <div ref={grid} className="pm-cabinet" data-slim={slim || undefined} role="group" aria-label={en ? 'The 118 elements' : '118 种元素'}
       onKeyDown={arrows}
       onPointerDownCapture={ev => { before.current = latest.current.preview.symbol; if (slim && ev.isPrimary && (ev.target as HTMLElement).closest('.pm-cell')) { onTouched(); slide(ev) } }}

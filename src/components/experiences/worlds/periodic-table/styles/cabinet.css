@@ -213,7 +213,7 @@
 
 /* Upright phones and tablets: one piece large in the middle, the whole cabinet under the thumb,
    and what the piece is called in the gap above the metals. */
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .pm-cabinet {
     --f: 5px; --gap: 9px; --w: calc(100cqw - 2 * 5px - 2 * var(--f)); --c: calc(var(--w) / 18); --r: clamp(26px, min(var(--c) * 1.5, 3.6cqh), 78px);
     --low: calc(6 * var(--r) + var(--gap)); top: var(--wk-top); bottom: calc(var(--wk-rail) + 58px + 11px + var(--f)); align-content: end;
@@ -313,4 +313,19 @@
   .pm-panel[data-panel='looks'] > div:first-child { grid-row: 1 / 3; align-content: start; }
   .pm-panel[data-panel='looks'] .pm-chips { align-content: start; }
   .pm-panel ul { grid-auto-flow: row; }
+}
+/* The smallest ones: the bay between the two towers holds a title and one short line, the piece only its name. */
+@container (max-width: 760px) and (max-height: 510px) and (orientation: landscape) {
+  .pm-bay { column-gap: 10px; }
+  .wk .pm-bay :is(h1, h2) { font-size: 19px; line-height: 1.12; white-space: normal; text-wrap: balance; }
+  .wk .pm-bay h2 { font-size: 16px; }
+  .wk .pm-bay h2 + p { display: none; }
+  .wk .pm-hero { grid-template-columns: calc(2.4 * var(--r)) minmax(0, 1fr); gap: 8px; }
+  .pm-caption strong { font-size: 16px; }
+  .pm-caption > span { display: none; }
+  .pm-heat output { font-size: 21px; }
+  .pm-heat .wk-slider { height: 22px; }
+  .pm-heat p { line-height: 1.2; }
+  .pm-caption em { font-size: 12px; }
+  .pm-row-note b { display: none; }
 }

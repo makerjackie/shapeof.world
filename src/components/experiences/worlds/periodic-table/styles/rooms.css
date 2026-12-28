@@ -38,7 +38,7 @@
 .wk .pm-detective > footer button svg { width: 17px; height: 17px; color: var(--wk-accent); }
 .wk .pm-detective > footer button:disabled { opacity: .45; }
 
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .pm-room-page { top: var(--wk-top); padding: 0 5.2cqw calc(var(--wk-rail) + 58px + 34px); mask: linear-gradient(#000 calc(100% - var(--wk-rail) - 64px), #0000 calc(100% - var(--wk-rail) - 30px)); }
   .pm-album-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
   .pm-detective { gap: 16px; }

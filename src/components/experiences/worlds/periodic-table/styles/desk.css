@@ -120,7 +120,7 @@
   .pm-name { padding-top: 0; }
 }
 /* Upright phones: one page to scroll, the piece first. */
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .pm-desk { top: var(--wk-top); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 0 5.2cqw calc(var(--wk-rail) + 58px + 34px); scrollbar-width: none; mask: linear-gradient(#000 calc(100% - var(--wk-rail) - 64px), #0000 calc(100% - var(--wk-rail) - 30px)); }
   .pm-desk::before { left: -10%; top: 0; width: 120%; height: 62%; }
   .pm-desk > * { flex: none; }

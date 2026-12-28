@@ -231,6 +231,11 @@
   .wk .wk-transport .wk-round { width: 32px; height: 32px; }
   .wk-card { top: calc(var(--wk-top) - 4px); right: 18px; width: 280px; max-height: calc(100cqh - var(--wk-top) - 50px); padding: 12px 15px; transform: none; }
 }
+/* Not wide enough to centre the steps and keep four tools beside them: share the row out between the two. */
+@container (min-width: 641px) and (max-width: 900px) and (max-height: 510px) and (orientation: landscape) {
+  .wk-steps { --w: min(570px, 100cqw - 178px); left: calc(max(18px, (100cqw - 160px - var(--w)) / 2) + var(--w) / 2); width: var(--w); }
+  .wk:has(.wk-steps) .wk-tools { bottom: calc(var(--wk-rail) + 2px); }
+}
 @container (max-width: 640px) and (max-height: 510px) and (orientation: landscape) {
   .wk-steps { width: calc(100cqw - 102px); }
   .wk:has(.wk-steps) .wk-tools { bottom: calc(var(--wk-rail) + 56px); }
