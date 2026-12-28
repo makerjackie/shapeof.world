@@ -201,7 +201,7 @@ export function createSection(control: Control, gl: WebGLRenderer, scene: Scene,
       gl.autoClear = false; gl.render(overlay, flat); gl.autoClear = auto
     },
     pins(camera: PerspectiveCamera, size: Parameters<Place['shot']>[0]) {
-      if (size.low) return []
+      if (size.low || (size.upright && size.height < 720)) return [] // no room beside the readings
       // The names stand in the dark beside the eye, each with a line to its part.
       const long = control.set.length - rest.length, flat_ = (x: number, y: number, z: number) => { spot.set(x, y, z).project(camera); return { x: (spot.x + 1) / 2 * size.width, y: (1 - spot.y) / 2 * size.height } }
       const names: readonly (readonly [id: string, side: 'left' | 'right' | 'before', name: readonly [number, number, number], part: readonly [number, number, number]])[] = size.upright
