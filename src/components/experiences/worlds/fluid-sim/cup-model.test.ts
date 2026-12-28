@@ -12,11 +12,13 @@ function onPage(view: ReturnType<typeof viewOf>, height: number, { x, y }: Spot)
 describe('viewOf', () => {
   for (const [name, [w, h]] of Object.entries(PAGES)) for (const shot of ['both', 'coffee', 'play'] as Shot[]) {
     it(`never shows the edge of the picture on ${name}, ${shot}`, () => {
-      const view = viewOf(w, h, shot), { box } = LAYOUTS[view.layout]
+      const view = viewOf(w, h, shot), { box, over } = LAYOUTS[view.layout]
       expect(view.left).toBeGreaterThanOrEqual(box.x0 - 1e-6)
       expect(view.bottom).toBeGreaterThanOrEqual(box.y0 - 1e-6)
       expect(view.left + w / view.scale).toBeLessThanOrEqual(box.x1 + 1e-6)
-      expect(view.bottom + h / view.scale).toBeLessThanOrEqual(box.y1 + 1e-6)
+      expect(view.bottom + h / view.scale).toBeLessThanOrEqual(box.y1 + over + 1e-6)
+      // Only behind the header may the mirrored wood show.
+      expect((view.bottom + h / view.scale - box.y1) * view.scale).toBeLessThan(76)
     })
     it(`keeps the liquid on the page, above the bar, on ${name}, ${shot}`, () => {
       const view = viewOf(w, h, shot), place = LAYOUTS[view.layout]
@@ -26,6 +28,8 @@ describe('viewOf', () => {
         expect(at.x + view.scale).toBeLessThanOrEqual(w)
         expect(at.y - view.scale).toBeGreaterThan(40)
         expect(at.y + view.scale).toBeLessThan(h - (h < 510 ? 44 : 76))
+        // On upright pages the words stand above the cups.
+        if (view.layout === 'tall') expect(at.y - 1.2 * view.scale).toBeGreaterThan(h < 700 ? 214 : 196)
       }
     })
   }

@@ -46,27 +46,32 @@ void main () {
   // Snow does not break along a ruler: look for the edge a little to one side, here this way, there that way.
   vec2 stray = (vec2(drift(p * 17.), drift(p * 17. + 40.)) - .5) * .034 + (vec2(bumps(p * 90.), bumps(p * 90. + 17.)) - .5) * .009;
   vec2 at = uv + stray * crumble / (2. * frame.zw);
-  vec2 sharp = texture(mask, at).rg * .4 + (texture(mask, at + vec2(texel.x, 0.)).rg + texture(mask, at - vec2(texel.x, 0.)).rg
-    + texture(mask, at + vec2(0., texel.y)).rg + texture(mask, at - vec2(0., texel.y)).rg) * .15;
-  vec2 around = texture(wide, uv).rg;
-  float bare = smoothstep(.18, .72, sharp.r) * (1. - fresh);
+  float sharp = texture(mask, at).r * .4 + (texture(mask, at + vec2(texel.x, 0.)).r + texture(mask, at - vec2(texel.x, 0.)).r
+    + texture(mask, at + vec2(0., texel.y)).r + texture(mask, at - vec2(0., texel.y)).r) * .15;
+  // A line drawn in the snow is steadier.
+  float line = texture(mask, uv + stray * .22 * crumble / (2. * frame.zw)).g;
+  float around = texture(wide, uv).r;
+  // Strips thinner than a pixel stay as pale as they are thin.
+  float bare = mix(sharp, smoothstep(.18, .72, sharp), smoothstep(.1, .5, crumble)) * (1. - fresh);
   // The surface: long soft drifts, ripples from the wind, a very little grain.
-  float top = .046 + .052 * (drift(p * 1.15 + 11.) - .5) + .007 * (drift(p * 3.4) - .5)
+  float top = .046 + .060 * (drift(p * 1.15 + 11.) - .5) + .007 * (drift(p * 3.4) - .5)
     + .0016 * sin(p.x * 21. + p.y * 8. + 8. * drift(p * 1.9)) * smoothstep(.4, .7, drift(p * 1.1 + 4.)) + .00045 * (bumps(p * 70.) - .5);
   // Snow pushed aside lies in a bank along the edge, in clods.
-  float clods = drift(p * 15. + 2.), near = smoothstep(0., .5, around.r) * (1. - fresh);
-  top += near * (.012 + .040 * smoothstep(.3, .75, clods) + .008 * bumps(p * 48.)) * mix(.45, 1., crumble);
-  top -= .016 * smoothstep(.15, .8, sharp.g) * (1. - fresh);
+  float clods = drift(p * 15. + 2.), near = smoothstep(0., .5, around) * (1. - fresh);
+  top += near * (.012 + .040 * smoothstep(.3, .75, clods) + .008 * bumps(p * 48.)) * mix(.3, 1., crumble);
+  top -= .016 * smoothstep(.1, .7, line) * (1. - fresh);
+  // Between fine strips the snow lies lower, or their floor would never see the light.
+  top *= mix(.42, 1., crumble);
   float ground = .004 * drift(p * 26.);
   // A dusting stays behind, more of it near the edge.
-  float dust = smoothstep(.62, .88, drift(p * 27. + 5.) + .26 * (1. - smoothstep(.45, 1., around.r)) * crumble);
+  float dust = smoothstep(.62, .88, drift(p * 27. + 5.) + .26 * (1. - smoothstep(.45, 1., around)) * crumble);
   float lies = mix(1., dust * .8, bare);
   colour = vec4(mix(top, ground + dust * .003, bare), lies, bare, 1.);
 }`
 
 const light = `#version 300 es
 precision highp float; precision highp sampler2D; in vec2 uv; uniform sampler2D relief; uniform sampler2D ground; uniform sampler2D trees;
-uniform vec4 frame; uniform vec2 texel; uniform vec4 pole; uniform vec2 thick; uniform float time; uniform float px; out vec4 colour;
+uniform vec4 frame; uniform vec2 texel; uniform vec4 pole; uniform vec2 thick; uniform float time; uniform float px; uniform float crumble; out vec4 colour;
 ${noise}
 const vec3 SUN = vec3(-.745, .515, .424);
 const float LENGTH = .5;
@@ -111,8 +116,8 @@ void main () {
 
   vec3 earth = pow(texture(ground, p * 1.25 + .31).rgb, vec3(1.15));
   earth = mix(vec3(dot(earth, vec3(.3, .5, .2))), earth, .74) * vec3(.95, .93, .92);
-  earth *= sky * .62 + warm * (facing * 2.05 * sun + .05);
-  vec3 col = mix(earth, white, smoothstep(.1, .8, snow));
+  earth *= sky * .98 + warm * (facing * 1.85 * sun + .08);
+  vec3 col = mix(earth, white, mix(snow, smoothstep(.1, .8, snow), smoothstep(.1, .5, crumble)));
 
   // The pole: a peeled trunk, with a red head.
   vec2 q = p - pole.xy; float s = dot(q, along), side = dot(q, vec2(-along.y, along.x));
@@ -277,9 +282,9 @@ export function fallSnow(canvas: HTMLCanvasElement) {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
       stale = true
     },
-    /** All white again. `fine` keeps the edges that follow straight, for strips thinner than a clod of snow. */
-    smooth(fine = false) {
-      crumble = fine ? 0.12 : 1
+    /** All white again. `rough` 0..1 is how much the edges that follow crumble: little for strips thinner than a clod. */
+    smooth(rough = 1) {
+      crumble = rough
       gl.bindFramebuffer(gl.FRAMEBUFFER, drawn!.buffer)
       gl.clearColor(0, 0, 0, 1)
       gl.clear(gl.COLOR_BUFFER_BIT)
@@ -340,6 +345,7 @@ export function fallSnow(canvas: HTMLCanvasElement) {
       gl.uniform2f(lights.at('thick'), 0.0165, 0.05)
       gl.uniform1f(lights.at('time'), seconds)
       gl.uniform1f(lights.at('px'), perPixel)
+      gl.uniform1f(lights.at('crumble'), crumble)
       cover(null)
     },
   }

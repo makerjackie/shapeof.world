@@ -29,7 +29,7 @@ const HALF_WIDTH = 0.0165
 /** Seconds: one half turn, the wait before the snow comes back, new snow filling everything in. */
 const TURN = 7, WAIT = 3.4, SNOWFALL = 1.6
 /** Strips step: seconds for one round of cutting and sliding, and how many times each heap is cut. */
-const ROUND = 1.5
+const ROUND = 1.25
 const CUTS = { strips: 6, finer: 10 } as const
 const TICK = 1 / 60
 
@@ -40,7 +40,7 @@ function cameraFor(width: number, height: number, step: StepId): Camera {
   const upright = width / height < 0.9, low = height < 510
   // One scale for every step, so that the shapes can be compared: the curve is widest, the strips highest.
   const free = upright
-    ? { left: 14, right: width - 14, top: height * (height < 700 ? 0.33 : 0.3), bottom: height - 118 }
+    ? { left: 14, right: width - 14, top: height * (height < 700 ? 0.37 : 0.3), bottom: height - 118 }
     : low ? { left: width * 0.34, right: width - 14, top: 48, bottom: height - 50 }
       : { left: width * 0.34, right: width - 40, top: 74, bottom: height - 122 }
   const scale = Math.min((free.right - free.left) / 1.36, (free.bottom - free.top) / 1.28)
@@ -201,11 +201,11 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
 
     /** Cut each triangle in two, slide, cut again; then show the pole finding its way through. */
     function pile(at: 'strips' | 'finer') {
-      const first = at === 'finer' ? CUTS.strips : 0, final = CUTS[at], start = at === 'finer' ? 0.6 : 1.4
+      const first = at === 'finer' ? CUTS.strips : 0, final = CUTS[at], start = at === 'finer' ? 0.6 : 1.2
       const rounds = Math.min(final - first, Math.max(0, (t - start) / ROUND)), whole = Math.floor(rounds), part = ease((rounds - whole) / 0.8)
       const cuts = Math.min(final, first + whole + (rounds > whole ? 1 : 0)), stage = rounds === final - first ? final : cuts - 1 + part
       if (stage !== drawnCuts) {
-        snow!.smooth(true)
+        snow!.smooth(0.1 + 0.5 * Math.exp(-Math.max(0, stage) / 3))
         snow!.clear(heapCorners(cuts, rounds > whole ? part : 1))
         drawnCuts = stage
         const before = STRIP_TENTHS[Math.max(0, cuts - 1)], now = STRIP_TENTHS[cuts]

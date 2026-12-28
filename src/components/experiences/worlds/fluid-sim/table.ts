@@ -40,6 +40,12 @@ const tableShader = `
   const vec2 HANDLE = vec2(0.3746, 0.9272);
   const vec2 SUN = vec2(1.334, 0.770);
 
+  // Above its top edge the picture is mirrored.
+  vec2 place(vec2 p) {
+    vec2 t = (p - box.xy) / box.zw;
+    return vec2(t.x, 1.0 - abs(1.0 - t.y));
+  }
+
   // xy: how far the reflection shivers. z: how much milk is here.
   vec3 drink(vec2 q, float d, sampler2D dyes, sampler2D flows) {
     vec2 at = 0.5 + q * ${FIELD.toFixed(2)};
@@ -115,9 +121,9 @@ const tableShader = `
     vec3 thin = vec3(0.86, 0.60, 0.36);
     if (da < 1.02) here = drink(a, da, uDye0, uFlow0);
     if (db < 1.02) { here = drink(b, db, uDye1, uFlow1); thin = vec3(1.0, 0.84, 0.56); }
-    vec3 col = texture2D(uTable, (P + here.xy - box.xy) / box.zw).rgb;
+    vec3 col = texture2D(uTable, place(P + here.xy)).rgb;
     if (db < 1.02) col = honey(col, b + here.xy, db);
-    vec3 lit = texture2D(uMilk, (P - box.xy) / box.zw).rgb;
+    vec3 lit = texture2D(uMilk, place(P)).rgb;
     col = mix(col, lit * mix(thin, vec3(1.0, 0.985, 0.955), smoothstep(0.2, 1.0, here.z)), here.z);
     col = spoonOver(col, P, spoon1, cup1);
     col = spoonOver(col, P, spoon0, cup0);

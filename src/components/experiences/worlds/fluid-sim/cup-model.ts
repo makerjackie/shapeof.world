@@ -8,6 +8,8 @@ export type Spot = { x: number; y: number }
 export type Layout = {
   /** Edges of the baked picture. */
   box: { x0: number; x1: number; y0: number; y1: number }
+  /** How much more wood there is above it: the picture mirrored, behind the site's header on short phones. */
+  over: number
   coffee: Spot
   honey: Spot
   /** Where the two spoons lie when nobody is stirring, and how far they are turned there. The second waits past the edge of most pages. */
@@ -19,14 +21,14 @@ export type Layout = {
 export const LAYOUTS = {
   /** Cups side by side. */
   wide: {
-    box: { x0: -5.6, x1: 4.6, y0: -3.1, y1: 3.1 },
+    box: { x0: -5.6, x1: 4.6, y0: -3.1, y1: 3.1 }, over: 0,
     coffee: { x: -1.5, y: 0 }, honey: { x: 1.5, y: 0 },
     rest: [{ x: -0.12, y: 0.98, turn: -0.68 }, { x: 3.7, y: -0.5, turn: 0 }],
     lean: -0.12,
   },
   /** Upright phones: honey below the coffee. */
   tall: {
-    box: { x0: -2.9, x1: 2.9, y0: -4.4, y1: 5 },
+    box: { x0: -2.9, x1: 2.9, y0: -4.4, y1: 5 }, over: 1.1,
     coffee: { x: -0.42, y: 1.3 }, honey: { x: 0.42, y: -1.3 },
     rest: [{ x: 1.14, y: 1.02, turn: 0 }, { x: 2.5, y: -1, turn: 0 }],
     lean: -0.5,
@@ -44,28 +46,28 @@ export type View = { layout: keyof typeof LAYOUTS; /** px per unit */ scale: num
 
 /**
  * Fits what matters into the part of the page that the words and the bar leave free, and never shows
- * the edge of the picture.
+ * the edge of the picture (or, above it, of its mirror image).
  */
 export function viewOf(width: number, height: number, shot: Shot): View {
   const w = Math.max(1, width), h = Math.max(1, height)
-  const layout = w / h < 0.9 ? 'tall' : 'wide', { box, coffee, honey } = LAYOUTS[layout], low = h < 510
+  const layout = w / h < 0.9 ? 'tall' : 'wide', { box, over, coffee, honey } = LAYOUTS[layout], low = h < 510
   const free = layout === 'tall'
-    ? { left: 8, right: w - 8, top: h * ((h < 700 ? 0.3 : 0.25) + (shot === 'play' ? 0.055 : 0)), bottom: h - 92 }
+    ? { left: 8, right: w - 8, top: h * (h < 700 ? 0.345 : shot === 'play' ? 0.305 : 0.25), bottom: h - 92 }
     : low
-      ? { left: w * 0.3, right: w - 14, top: 52, bottom: h - 46 }
+      ? { left: w * 0.33, right: w - 14, top: 52, bottom: h - 46 }
       : { left: w * (shot === 'coffee' ? 0.36 : 0.27), right: w - 26, top: 78, bottom: h - 112 }
   // Cup, rim and a little air; handles may leave the page.
   const reach = layout === 'tall' && shot === 'coffee' ? 1.24 : 1.32
   const cups = shot === 'coffee' ? [coffee] : [coffee, honey]
   const x0 = Math.min(...cups.map(c => c.x)) - reach, x1 = Math.max(...cups.map(c => c.x)) + reach
   const y0 = Math.min(...cups.map(c => c.y)) - reach, y1 = Math.max(...cups.map(c => c.y)) + reach
-  const cover = Math.max(w / (box.x1 - box.x0), h / (box.y1 - box.y0))
+  const cover = Math.max(w / (box.x1 - box.x0), h / (box.y1 + over - box.y0))
   const scale = Math.max(cover, Math.min((free.right - free.left) / (x1 - x0), (free.bottom - free.top) / (y1 - y0)))
   const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
   return {
     layout, scale,
     left: clamp((x0 + x1) / 2 - (free.left + free.right) / 2 / scale, box.x0, box.x1 - w / scale),
-    bottom: clamp((y0 + y1) / 2 - (h - (free.top + free.bottom) / 2) / scale, box.y0, box.y1 - h / scale),
+    bottom: clamp((y0 + y1) / 2 - (h - (free.top + free.bottom) / 2) / scale, box.y0, box.y1 + over - h / scale),
   }
 }
 

@@ -63,4 +63,8 @@
   .kn-snow::after { background: linear-gradient(180deg, rgba(243, 247, 253, .93), rgba(243, 247, 253, .8) 22%, transparent 36%); }
   .kn-swept { margin-top: 11px; }
 }
+/* Short phones: the words move up, the snow down. */
+@container (max-aspect-ratio: 9/10) and (max-height: 700px) {
+  .wk:has(.kn-snow) .wk-title, .wk:has(.kn-snow) .wk-title.is-opening { top: calc(var(--wk-top) - 10px); }
+}
 @media (prefers-reduced-motion: reduce) { .kn-canvas { transition: none; } }

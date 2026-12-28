@@ -44,4 +44,8 @@
       linear-gradient(0deg, rgba(26, 12, 5, .55), transparent 18%);
   }
 }
+/* Short phones: the words move up, the cups down. */
+@container (max-aspect-ratio: 9/10) and (max-height: 700px) {
+  .wk:has(.fl-table) .wk-title, .wk:has(.fl-table) .wk-title.is-opening { top: calc(var(--wk-top) - 10px); }
+}
 @media (prefers-reduced-motion: reduce) { .fl-canvas { transition: none; } }
