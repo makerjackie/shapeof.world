@@ -114,7 +114,7 @@ export function depthStory(l:Lab,d:DepthLens,w:Words) {
     !opening?selected+' · '+expertName(d.graph.expert):
     d.other?line('同一个编号，哪里开始变？','Same ID. Where does it change?'):
     r.muted?line('关掉 '+dropped+' 之后','After muting '+dropped):
-    line('跟着「'+phrase+'」走过 40 层','Follow “'+phrase+'” through 40 layers')
+    line('跟着「'+phrase+'」走过 40 层','“'+(input.tokens[input.selected].text.trim()||phrase)+'” in 40 layers')
   const difference=d.deltas[id]
   const compare=line('有 '+changed+' 层换了入选专家。',changed+' layers changed their expert sets.')
   const flip=r.muted&&d.before.choices[0].id!==r.choices[0].id

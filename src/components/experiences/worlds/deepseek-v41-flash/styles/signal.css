@@ -233,3 +233,16 @@
 @container (max-width:392px) {
   .ds41 .ds-dialog .ds-shard-file code { padding:7px; }
 }
+
+.ds41 .ds-dialog .ds-relative {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding-block:11px;
+  border-top:1px solid var(--ds-rule); border-bottom:1px solid var(--ds-rule);
+}
+.ds41 .ds-dialog .ds-relative .ds-graph { width:100%; max-width:408px; height:auto; margin:auto; }
+.ds41 .ds-dialog .ds-relative .ds-range { min-width:0; }
+.ds41 .ds-dialog .ds-relative .ds-eval { flex-wrap:wrap; gap:3px; }
+
+@container (max-width:360px) and (max-height:615px) {
+  .wk .ds41[data-depth="1"][data-language=en] .wk-title h2 { font-size:17px; line-height:1.2; margin:2px 0; }
+  .wk .ds41[data-language=en] .ds-depth-score:not(:has(>span)) b { flex-basis:auto; }
+}

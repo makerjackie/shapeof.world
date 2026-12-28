@@ -102,6 +102,33 @@ async function exercise(device,lang){
          }
        }
        await frame('positions')
+       await tap(pair,0)
+       const proof='.ds-dialog .ds-relative'
+       const values=()=>q(proof).evaluate(e=>({
+         reference:Number(e.dataset.initial), score:Number(e.dataset.score),
+         distance:Number(e.dataset.gap), pair:e.dataset.xy.split(',').map(Number),
+       }))
+       const sliders=q(proof+' input')
+       const a=await values()
+       eq(a.score,a.reference)
+       await sliders.nth(0).fill('7')
+       const b=await values()
+       eq(b.score,b.reference)
+       assert.notDeepEqual(a.pair,b.pair)
+       const dot=({pair:[x,y,r,s]})=>x*r+y*s
+       eq(dot(a),dot(b))
+       await sliders.nth(1).fill('1')
+       const c=await values()
+       assert.notEqual(c.score,c.reference)
+       assert.equal(c.distance,b.distance+1)
+       await sliders.nth(0).fill('0')
+       eq(c.score,(await values()).score)
+       await q(proof).scrollIntoViewIfNeeded()
+       await frame('relative')
+       await sliders.nth(2).fill(await sliders.nth(2).getAttribute('max'))
+       await sliders.nth(1).fill('0')
+       assert.equal((await values()).distance,0)
+       stats.relative=[a,b,c]
        await close()
        await set(spin,2)
        const direct=await numbers(page)
@@ -159,7 +186,7 @@ async function exercise(device,lang){
        const after=await numbers(page)
        eq(values.reduce((s,x)=>s+x,0),after.y)
        stats.sums.push([name,values.length,after.y])
-       const ctrl=q('.ds-dialog .ds-range input').first()
+       const ctrl=q('.ds-dialog .ds-range input:is([aria-label="逐条连线"],[aria-label="All wires"])')
        await ctrl.fill(await ctrl.getAttribute('max'))
        await close()
      }

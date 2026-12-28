@@ -6,6 +6,7 @@ import { selectStep } from './order'
 import { describe, names } from './words'
 import { rowName } from './path'
 import { Datum, liveDimension, type SignalProps } from './SignalControls'
+import { Relative } from './Relative'
 import { Reference } from './SignalSource'
 import { LivePlot } from './LivePlot'
 import { Impact } from './Unit'
@@ -38,6 +39,7 @@ export function SignalFacts({ui,d,q}:SignalProps) {
       onClick={()=>{set({channel:x});ui.explain('silu')}}>
       {line('把第 '+(x+1)+' 维放到激活曲线上','Plot coordinate '+(x+1)+' on SiLU')}<CaretRight/>
     </button>}
+    {q.name==='phase'&&<Relative ui={ui} d={d} pair={Math.max(0,Math.floor((q.link.j-6)/2))} key={s.layer}/>}
     <Reference ui={ui} d={d} q={q}/>
     {activate&&<Impact ui={ui} d={d}/>}
     <Learn ui={ui} ids={story.ids}/>

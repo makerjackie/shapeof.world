@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import { Tabs } from '~/components/experiences/world-kit'
+import { Relative } from './signal/Relative'
 import { Range } from './Controls'
 import { CoordinatesTable, Terms, vec, type Detail } from './DepthCells'
 import { rotation } from './evidence/operations'
@@ -73,6 +74,9 @@ export function AttentionMath({ui,d}:Detail){
     <div className="ds-eval"><span>{line('查询的旋转','Query rotation')}</span><b>RoPE · L{d.layer.id}</b></div>
     <Rotary ui={ui} d={d}/>
     <TokenStrip ui={ui} d={d}/>
+    <details><summary>{line('只改位置，比较注意力分数','Test the effect of relative position')}</summary>
+      <Relative ui={ui} d={d} key={d.layer.id}/>
+    </details>
     <Learn ui={ui} ids={d.layer.id>=2?['query','kv','rope','yarn']:['query','kv','rope']}/>
     <h4>{line('它读了哪些位置？','Which positions were read?')}</h4>
     <div className="ds-eval">
