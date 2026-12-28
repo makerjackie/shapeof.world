@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+
+import { Fleet, type Ship } from './fleet'
+import type { GateId } from './network'
+
+const scale = { ppu: 7, length: 25, rate: 1 }
+const shut = (...gates: GateId[]) => new Set<GateId>(gates)
+const run = (fleet: Fleet, seconds: number, watch?: () => void) => { for (let t = 0; t < seconds; t += 1 / 30) { fleet.step(1 / 30, scale); watch?.() } }
+const has = (ship: Ship) => [ship.x, ship.y, ship.heading, ship.pace, ship.size].every(Number.isFinite)
+/** Ships that crossed a gate between two moments. */
+const side = (ship: Ship) => Math.sign(ship.s - ship.edge.gateAt)
+
+describe('fleet', () => {
+  it('sails several hundred ships without losing one', () => {
+    const fleet = new Fleet(340)
+    expect(fleet.ships.length).toBeGreaterThan(300)
+    run(fleet, 60)
+    expect(fleet.ships.every(has)).toBe(true)
+    expect(fleet.ships.filter(ship => ship.port <= 0 && ship.pace > .5).length).toBeGreaterThan(fleet.ships.length * .85)
+  })
+  it('first piles up at a gate that shuts, then turns round one by one', () => {
+    const fleet = new Fleet(340)
+    run(fleet, 4)
+    fleet.set(shut('suez'))
+    let most = 0
+    const counts: number[] = []
+    run(fleet, 26, () => { most = Math.max(most, fleet.waiting); counts.push(fleet.waiting) })
+    expect(most).toBeGreaterThanOrEqual(5)
+    expect(fleet.waiting).toBe(0)
+    // Never more than a couple leave at the same moment.
+    for (let i = 1; i < counts.length; i++) expect(counts[i - 1] - counts[i]).toBeLessThanOrEqual(2)
+  })
+  it('lets no ship through a shut gate', () => {
+    const fleet = new Fleet(340)
+    run(fleet, 3)
+    fleet.set(shut('suez', 'panama', 'hormuz'))
+    let before = fleet.ships.map(ship => ({ edge: ship.edge, side: side(ship) })), leaks = 0
+    run(fleet, 40, () => {
+      const now = fleet.ships.map(ship => ({ edge: ship.edge, side: side(ship) }))
+      now.forEach((ship, i) => { if (ship.edge.gate && fleet.closed.has(ship.edge.gate) && ship.edge === before[i].edge && ship.side * before[i].side < 0) leaks++ })
+      before = now
+    })
+    expect(leaks).toBe(0)
+  })
+  it('sends the Suez fleet round Africa, and back again when the canal opens', () => {
+    const fleet = new Fleet(340), round = () => fleet.ships.filter(ship => ship.port <= 0 && ship.x > -20 && ship.x < 45 && ship.y < -12).length
+    run(fleet, 4)
+    const usual = round()
+    fleet.set(shut('suez')); run(fleet, 45)
+    expect(round()).toBeGreaterThan(usual * 1.8)
+    fleet.set(shut()); run(fleet, 60)
+    expect(round()).toBeLessThan(usual * 1.5)
+  })
+  it('holds the line while a ship is stuck', () => {
+    const fleet = new Fleet(340)
+    fleet.hold = true; fleet.set(shut('suez'), 11); fleet.settle(14, scale)
+    const { waiting } = fleet
+    expect(waiting).toBeGreaterThanOrEqual(12)
+    run(fleet, 10)
+    expect(fleet.waiting).toBeGreaterThanOrEqual(waiting)
+    fleet.hold = false; fleet.set(shut()); run(fleet, 5)
+    expect(fleet.waiting).toBe(0)
+  })
+  it('keeps every ship afloat with everything shut', () => {
+    const fleet = new Fleet(250)
+    fleet.set(shut('suez', 'bab', 'hormuz', 'malacca', 'panama', 'bosporus', 'danish')); run(fleet, 60)
+    expect(fleet.ships.every(has)).toBe(true)
+  })
+})
