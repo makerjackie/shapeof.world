@@ -17,6 +17,11 @@
 .wk:has(> .ean-canvas) .wk-title::after { display: none; }
 .wk:has(> .ean-canvas) .wk-title > p:not(.wk-kicker) { color: #2e393b; font-size: 15px; line-height: 1.7; }
 .wk:has(> .ean-canvas) .wk-title.is-opening { top: calc(var(--wk-top) + 5cqh); transform: none; }
+/* 英文标题长一倍，排成一行，小字就还在天上，不压到山脊。 */
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk:has(> .ean-canvas) .wk-title.is-opening { max-width: 62cqw; }
+  .wk:has(> .ean-canvas) .wk-title.is-opening:lang(en) h1 { font-size: clamp(38px, 4.5cqw, 94px); }
+}
 .wk:has(> .ean-canvas) :is(.wk-steps-tab > button, .wk-steps-back) { color: #3d474a; }
 .wk:has(> .ean-canvas) .wk-steps-tab[data-here] { background: #1c25270f; }
 .wk:has(> .ean-canvas) .wk-steps-tab[data-here] > button { color: #1c2527; }
@@ -41,7 +46,7 @@
 .ean-peak, .ean-hint { position: absolute; z-index: 2; top: 0; left: 0; pointer-events: none; will-change: transform; }
 .ean-peak[hidden], .ean-hint[hidden] { display: none; }
 .ean-peak::before { content: ''; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 34px; background: #1c2527; }
-.ean-peak span { position: absolute; bottom: 36px; left: 0; display: flex; align-items: baseline; gap: 4px; transform: translateX(-50%); color: #1c2527; font-size: 14px; font-weight: 560; white-space: nowrap; text-shadow: 0 0 10px #e9ecea, 0 0 3px #e9ecea; }
+.ean-peak span { position: absolute; bottom: 36px; left: 0; display: flex; align-items: baseline; gap: 4px; transform: translateX(-50%); color: #1c2527; font-size: 14px; font-weight: 560; white-space: nowrap; text-shadow: 0 0 2px #eef1efd9, 0 0 7px #eef1ef, 0 0 16px #eef1ef, 0 0 26px #eef1efb8; }
 .ean-peak b { font-size: 24px; font-weight: 640; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .ean-hint span { position: absolute; top: -13px; left: 0; padding: 5px 12px; border-radius: 20px; background: #1c2527e0; color: #fff; font-size: 13px; line-height: 1.3; white-space: nowrap; transform: translateX(-50%); }
 
@@ -61,8 +66,11 @@
   .wk:has(> .ean-canvas) .wk-title.is-opening { top: calc(var(--wk-top) + 14px); }
   .ean-peak b { font-size: 21px; }
 }
-/* 手机横着拿：字只能压在山上，给它垫一层雾。 */
+/* 手机横着拿：字排在左边一窄条里，山让到右边，字后面停一团雾。 */
 @container (max-height: 510px) and (orientation: landscape) {
-  .ean-title::before { content: ''; position: absolute; inset: 0 42% 0 0; background: linear-gradient(90deg, #dfe3e2e0, #dfe3e2b8 45%, #dfe3e200); pointer-events: none; }
+  .ean-title::before { content: ''; position: absolute; inset: 0 34% 0 0; background: radial-gradient(100% 92% at 0 32%, #e4e8e7f5 0 44%, #e4e8e7c7 62%, #e4e8e75c 82%, #e4e8e700); pointer-events: none; }
+  .wk:has(> .ean-canvas) .ean-title .wk-title { top: calc(var(--wk-top) - 2px); max-width: 35cqw; }
+  .wk:has(> .ean-canvas) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.55; }
+  .wk:has(> .ean-canvas) .wk-tabs { top: auto; bottom: calc(var(--wk-rail) + 104px); left: var(--wk-edge); transform: none; }
   .ean-peak b { font-size: 20px; }
 }

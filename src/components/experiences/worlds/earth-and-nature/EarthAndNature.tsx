@@ -298,12 +298,13 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
           down: mix(OVER_PLAIN.down, aim.down) + (upright ? 3 : 0),
         },
         inset: {
-          top: upright ? Math.max(60, titleBottom) : short && state.step === 'free' ? 96 : 40,
+          top: upright ? Math.max(60, titleBottom) : 40,
           bottom: short ? 96 : state.step === 'rain' || state.step === 'free' ? 150 : 90,
-          left: upright ? 0 : width * (state.step === 'open' ? 0.2 : 0.14) * (short ? 2.1 : 1),
+          left: upright ? 0 : width * (state.step === 'open' ? (short ? 0.5 : 0.2) : short ? 0.4 : 0.14),
         },
         peak: frame && state.step !== 'open' && frame.summit > 260 ? frame.peak : null,
-        headroom: upright ? titleBottom + 74 : short ? 112 : 128,
+        // 读数在山顶上面 72 像素高，还要让开顶栏；“自己来”那一步，中间多一排切换。
+        headroom: upright ? titleBottom + 74 : short ? 124 : state.step === 'free' ? 220 : 136,
         storm: rising ? 0.8 : running ? (state.step === 'rain' || state.step === 'free' ? 0.45 + Math.min(1, state.rain / 2.2) * 0.55 : state.step === 'rest' ? 0.6 : 0.8) : 0,
         rain: state.rain,
         hand: touching && state.hand === 'rock' ? touching : state.at,
@@ -471,7 +472,7 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
       ? { title: tx('山长到头了'), text: tx('山越高越陡，雨削得越快。现在你推多少，雨就削掉多少。') }
       : { title: tx('一直按，它会一直长吗？'), text: tx('按住别松手，盯着山顶的数字。') },
     rain: done
-      ? { title: fall.to < fall.from ? tx('雨越大，山越矮') : tx('雨越小，山越高'), text: `${tx('地底下推得一样快，山顶却从')} ${metres(fall.from)} ${tx('变成了')} ${metres(fall.to)}${tx('。')}` }
+      ? { title: fall.to < fall.from ? tx('雨越大，山越矮') : tx('雨越小，山越高'), text: `${tx('地底下推得一样快，山顶却从')} ${metres(fall.from)} ${tx('变成了')} ${metres(facts.summit)}${tx('。')}` }
       : { title: tx('把雨下大'), text: tx('地还在往上推，快慢不变。只动雨量，看山顶。') },
     rest: done
       ? { title: tx('山，是推着才高的'), text: tx('没人再推，雨就把它磨成了丘陵。真的山慢得多，阿巴拉契亚山脉已经磨了三亿年。') }
@@ -537,7 +538,7 @@ export function EarthAndNature({ controls }: { controls: ExperienceControls }) {
               <Chart history={facts.history} label={tx('山顶高度的变化')} />
               <dl className="ean-facts">
                 <div><dt>{tx('已经过去')}</dt><dd>{en ? `${(facts.years / 1e6).toFixed(2)} million years` : `${Math.round(facts.years / 10_000).toLocaleString('zh-CN')} 万年`}</dd></div>
-                <div><dt>{tx('最近 50 万年长高')}</dt><dd>{metres(lately)}</dd></div>
+                <div><dt>{lately < 0 ? tx('最近 50 万年变矮') : tx('最近 50 万年长高')}</dt><dd>{metres(Math.abs(lately))}</dd></div>
                 <div><dt>{tx('和泰山比')}</dt><dd>{(facts.summit / MOUNT_TAI_M).toFixed(1)} {tx('倍高')}</dd></div>
                 <div><dt>{tx('冲进海里的岩石')}</dt><dd>{tx('够把北京市埋进')} {Math.round(facts.erodedM3 / BEIJING_M2).toLocaleString(en ? 'en' : 'zh-CN')} {tx('米深')}</dd></div>
               </dl>

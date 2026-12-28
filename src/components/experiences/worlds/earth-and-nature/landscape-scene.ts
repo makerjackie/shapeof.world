@@ -299,8 +299,6 @@ export class LandscapeScene {
       this.blend = view.still ? 1 : Math.min(1, this.blend + seconds / this.interval)
       this.stale = true
     }
-    const tweak = (globalThis as unknown as { __ean?: { u?: Record<string, number | number[]>; shot?: Partial<Shot> } }).__ean // DEBUG
-    if (tweak?.shot) view = { ...view, shot: { ...view.shot, ...tweak.shot } } // DEBUG
     this.aim(view, seconds)
     this.storm += (view.storm - this.storm) * (view.still ? 1 : 1 - Math.exp(-seconds * (view.storm > this.storm ? 3 : 1.1)))
     uniforms.uTime.value = this.time
@@ -314,7 +312,6 @@ export class LandscapeScene {
     uniforms.uAspect.value = this.viewport.width / this.viewport.height
     this.rain.visible = this.storm > 0.02
     this.rain.geometry.instanceCount = Math.round(RAINDROPS * Math.min(1, 0.16 + view.rain * 0.28))
-    if (tweak?.u) for (const [key, value] of Object.entries(tweak.u)) { if (Array.isArray(value)) uniforms[key].value.fromArray(value).normalize(); else uniforms[key].value = value } // DEBUG
     if (this.stale && this.frames.length > 0) {
       this.stale = false
       this.prepare()
