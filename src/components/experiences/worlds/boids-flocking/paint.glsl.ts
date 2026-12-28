@@ -61,7 +61,7 @@ void main() {
   }
   if (z < .6 || ink < .02 || abs(mid.x) > mid.w * 1.2 || abs(mid.y) > mid.w * 1.2) { gl_Position = vec4(2., 2., 2., 1.); return; }
   // Behind the words and the buttons the flock thins out bird by bird, so both can be read and nothing is cut in two.
-  vec2 page = vec2(mid.x / mid.w * .5 + .5, .5 - mid.y / mid.w * .5) * uPage, off = max(max(uQuiet.xy - page, page - uQuiet.zw), 0.) / vec2(64., 44.);
+  vec2 page = vec2(mid.x / mid.w * .5 + .5, .5 - mid.y / mid.w * .5) * uPage, off = max(max(uQuiet.xy - page, page - uQuiet.zw), 0.) / mix(vec2(64., 44.), vec2(210., 130.), smoothstep(0., .25, uNear));
   float air = smoothstep(0., 1., length(off)) * smoothstep(uHead * .55, uHead * 1.5, page.y), keep = named ? 1. : smoothstep(own - .1, own + .1, air * 1.2 - .1);
   if (keep < .02) { gl_Position = vec4(2., 2., 2., 1.); return; }
   float turn = P.w * 6.2832;

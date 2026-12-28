@@ -39,7 +39,10 @@
   .wk:has(> .bf-sky) .wk-title.is-opening h1 { margin: 6px 0 8px; font-size: clamp(34px, 10.4cqw, 68px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk:has(> .bf-sky) .wk-title.is-opening { top: calc(var(--wk-top) + 2px); max-width: 40cqw; }
+  .wk:has(> .bf-sky) .wk-title:is(*, .is-opening) { max-width: 39cqw; }
+  .wk:has(> .bf-sky) .wk-title.is-opening { top: calc(var(--wk-top) - 4px); }
   .wk:has(> .bf-sky) .wk-title.is-opening h1 { margin: 4px 0 8px; font-size: 33px; }
-  .wk:has(> .bf-sky) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.55; }
+  .wk:has(> .bf-sky) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.5; }
+  .bf-note { margin-top: 6px; line-height: 1.45; }
+  .wk:has(> .bf-sky) .wk-actions { margin-top: 10px; }
 }

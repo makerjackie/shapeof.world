@@ -45,6 +45,17 @@ describe('the picture', () => {
     }
   })
 
+  it('moves the flock down when the words above it run long', () => {
+    for (const [w, h, words] of [[390, 844, 230], [360, 640, 215], [360, 640, 285]] as const) {
+      const view = viewFor(w, h, WIDE * ROWS[rowsFor(w, h, true)], 'sky', words), half = view.reach[1] * view.metre
+      expect(view.y * h - half).toBeGreaterThan(words)
+      expect(view.y * h + half).toBeLessThan(view.horizon * h * 1.02)
+      // The one bird stands between the words and the buttons.
+      const one = viewFor(w, h, 8192, 'seven', words, true).y * h
+      expect(one).toBeGreaterThan(words + 60); expect(one).toBeLessThan(h - 150)
+    }
+  })
+
   it('gives every bird two wings that match, and a body between them', () => {
     for (const { points, count } of [STARLING, STARLING_NEAR, FALCON]) {
       expect(points.length).toBe(count * 5); expect(count % 3).toBe(0)

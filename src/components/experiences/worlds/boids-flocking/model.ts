@@ -43,17 +43,22 @@ export type View = {
   reach: readonly [x: number, y: number, z: number]
 }
 
-/** Leaves room for the words: beside the flock on a wide screen, above it on an upright one. */
-export function viewFor(width: number, height: number, count: number, step: StepId): View {
-  const upright = width / height < 0.9, lying = height <= 510
+/**
+ * Leaves room for the words: beside the flock on a wide screen, above it on an upright one. `words` is where they
+ * end, in pixels from the top; `one` is true while the camera is with a single bird.
+ */
+export function viewFor(width: number, height: number, count: number, step: StepId, words = 0, one = false): View {
+  const upright = width / height < 0.9, lying = height <= 510, horizon = upright ? 0.715 : lying ? 0.71 : 0.72
   // The same air around every bird: fewer birds, smaller flock.
   const size = Math.cbrt(count / 16384)
   const reach = upright ? [22 * size, 15 * size, 19 * size] as const : [27 * size, 11 * size, 19 * size] as const
-  const metre = upright ? Math.min(width * 0.96 / (reach[0] * 2.7), height * 0.42 / (reach[1] * 2.6)) : Math.min(width * 0.72 / (reach[0] * 2.7), height * (lying ? 0.54 : 0.5) / (reach[1] * 2.7))
-  const x = upright ? 0.5 : step === 'sky' ? 0.63 : lying ? 0.63 : 0.6
-  const y = upright ? (step === 'sky' ? 0.45 : step === 'seven' ? 0.52 : 0.47) : lying ? 0.41 : 0.43
+  const sky = horizon * height - words - 10
+  const metre = upright ? Math.min(width * 0.96 / (reach[0] * 2.7), height * 0.42 / (reach[1] * 2.6), Math.max(sky, 120) / (reach[1] * 2.05)) : Math.min(width * 0.72 / (reach[0] * 2.7), height * (lying ? 0.54 : 0.5) / (reach[1] * 2.7))
+  const x = upright ? 0.5 : lying ? 0.7 : step === 'sky' ? 0.63 : 0.6
+  const between = (low: number, high: number, y: number) => Math.min(high, Math.max(low, y))
+  const y = upright ? (one ? between(0.5, 0.7, (words + height - 84) / 2 / height) : between(0.45, 0.6, (horizon - sky / 2 / height))) : lying ? 0.41 : 0.43
   const room = upright ? Math.min(width * 0.5, height * 0.22) : Math.min(width * 0.26, height * (lying ? 0.32 : 0.3))
-  return { x, y, horizon: upright ? 0.715 : lying ? 0.71 : 0.72, metre, near: (metre * AWAY * 1.45) / room, reach }
+  return { x, y, horizon, metre, near: (metre * AWAY * 1.45) / room, reach }
 }
 
 /** How much the birds agree on where to go: 0 every way at once, 1 all the same way. `v` holds x, y, z, and one more for each. */

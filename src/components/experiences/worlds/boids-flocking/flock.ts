@@ -94,7 +94,7 @@ export class Flock {
   set(step: StepId, rules: Rules) {
     if (step !== this.step && this.step === 'seven') { this.close.on = false; this.news.at = -1 }
     if (rules.stay && !this.rules.stay) this.gather = 1
-    this.step = step; this.rules = rules; this.view = viewFor(this.width, this.height, this.count, step)
+    this.step = step; this.rules = rules; this.quiet.wait = 0
   }
 
   /** Flies up to one bird in the middle of the flock. */
@@ -166,7 +166,7 @@ export class Flock {
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
     const { gl } = this; this.width = box.width; this.height = box.height
-    this.view = viewFor(this.width, this.height, this.count, this.step)
+    this.stand()
     const most = Math.sqrt(5.4e6 / (box.width * box.height)); this.pixel = Math.max(Math.min(1, devicePixelRatio), Math.min(devicePixelRatio || 1, 2, most) * this.finer)
     const w = Math.max(2, Math.round(box.width * this.pixel)), h = Math.max(2, Math.round(box.height * this.pixel))
     if (this.layer?.w === w && this.layer.h === h) return
@@ -176,7 +176,7 @@ export class Flock {
     gl.bindRenderbuffer(gl.RENDERBUFFER, soft); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number), gl.RGBA8, w, h)
     gl.bindFramebuffer(gl.FRAMEBUFFER, samples); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, soft)
     this.layer = { texture, frame, soft, samples, w, h }
-    const upright = w / h < 0.9, lying = box.height <= 510, made = reeds(w / h, upright ? 0.25 : lying ? 0.4 : 0.36, upright ? 0.12 : lying ? 0.1 : 0.075)
+    const upright = w / h < 0.9, lying = box.height <= 510, made = reeds(w / h, upright ? 0.25 : lying ? 0.3 : 0.36, upright ? 0.12 : lying ? 0.1 : 0.075)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.shapes.reed.buffer); gl.bufferData(gl.ARRAY_BUFFER, made.points, gl.STATIC_DRAW); this.shapes.reed.count = made.count
     if (this.ready) this.draw()
   }
@@ -310,9 +310,13 @@ export class Flock {
       const box = this.canvas.getBoundingClientRect(), words = this.host.parentElement?.querySelector('.wk-title')?.getBoundingClientRect()
       quiet.wait = 10; quiet.head = this.height <= 510 ? 42 : 56
       quiet.goal = words?.width ? [words.left - box.left, words.top - box.top, words.right - box.left, words.bottom - box.top] : [-400, -400, -300, -300]
+      this.stand()
     }
     for (let i = 0; i < 4; i++) quiet.box[i] += (quiet.goal[i] - quiet.box[i]) * (1 - Math.exp(-dt * 5))
   }
+
+  /** Where the flock belongs in the picture, now that the words are where they are. */
+  private stand() { this.view = viewFor(this.width, this.height, this.count, this.step, Math.max(0, this.quiet.goal[3]), this.close.on) }
 
   /** The camera on the shore. It never turns, so the horizon stays where it is. */
   private lens() {
