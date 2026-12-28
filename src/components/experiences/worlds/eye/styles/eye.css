@@ -38,3 +38,9 @@
   .wk:has(.ey-stage) .wk-readout { inset: auto 14px 12px auto; width: 138px; min-width: 0; font-size: 12px; gap: 6px; }
   .wk:has(.ey-stage) .wk-readout:lang(zh) { white-space: nowrap; }
 }
+/* The smallest phones held sideways: the slider makes room for the readings, and the words for the names and the lamp. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.ey-stage):has(.wk-readout) .wk-transport { left: 18px; width: calc(100cqw - 184px); transform: none; }
+  .wk:has(.ey-stage[data-place='retina']) .wk-title { max-width: 44cqw; }
+  .wk:has(.ey-stage[data-place='blind']) .wk-title { top: calc(var(--wk-top) - 4px); max-width: 34cqw; }
+}

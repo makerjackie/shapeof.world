@@ -57,6 +57,6 @@ export function layout({ width: w, height: h, upright, low }: Size): { eye: { x:
 /** The sky of the last place: where the star stands, how far the moon can be from it, and how large it is. In pixels. */
 export function sky({ width: w, height: h, upright, low }: Size, side: Settings['side']) {
   const s = side === 'right' ? 1 : -1, across = upright ? 0.41 : 0.31, star = 0.5 - s * across
-  const y = upright ? h * 0.58 : low ? h * 0.62 : h * 0.60, reach = w * (upright ? 0.80 : 0.72), least = upright ? 0.5 : 0.34
+  const y = upright ? h * 0.58 : low ? h * (w < 720 ? 0.70 : 0.62) : h * 0.60, reach = w * (upright ? 0.80 : 0.72), least = upright ? 0.5 : 0.34
   return { star: { x: w * star, y }, /** Distance for a moon at `k`, from 0 to 1. */ away: (k: number) => s * reach * (least + (1 - least) * k), back: (x: number) => ((x - w * star) * s / reach - least) / (1 - least), r: upright ? w * 0.056 : Math.min(58, w * 0.038) }
 }
