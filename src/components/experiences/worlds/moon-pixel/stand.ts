@@ -21,7 +21,7 @@ export type Pose = { eye: [number, number, number]; yaw: number; pitch: number; 
 /** Places in the picture, as parts of its width and height: the ball far behind, and the coin in front. */
 const PLACES = { wide: { ball: [.735, .285], coin: [.60, .655], span: .40, fov: 44 }, low: { ball: [.80, .30], coin: [.66, .62], span: .34, fov: 44 }, tall: { ball: [.70, .425], coin: [.5, .625], span: .78, fov: 58 } } as const
 const placesFor = (v: View) => v.tall ? PLACES.tall : v.height < 520 ? PLACES.low : PLACES.wide
-export const lensFor = (v: View) => placesFor(v).fov
+export const lensFor = (v: View): number => placesFor(v).fov
 /** Pixels for something as wide as it is far away. */
 export const focal = (v: View, fov = lensFor(v)) => v.height / 2 / Math.tan(fov * Math.PI / 360)
 /** `back` runs from 0, up against the planet, to 1, where it is seen on its coin. Turning goes round the coin, which stays where it is. */
