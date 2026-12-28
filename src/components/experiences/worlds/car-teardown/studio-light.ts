@@ -16,13 +16,13 @@ const strips: readonly Light[] = [
 	// Flags first, lights over them.
 	{ az: 196, el: 24, w: 46, h: 40, soft: 9, rgb: [0.05, 0.047, 0.044] },
 	{ az: -52, el: 22, w: 40, h: 36, soft: 9, rgb: [0.06, 0.056, 0.052] },
-	{ az: 92, el: 16, w: 20, h: 28, soft: 8, rgb: [0.12, 0.112, 0.104] },
+	{ az: 88, el: 13, w: 62, h: 13, soft: 7, rgb: [0.13, 0.122, 0.114] },
 	{ az: 205, el: 30, w: 13, h: 30, soft: 3, rgb: [5.2, 5.1, 5] },
 	{ az: -46, el: 28, w: 11, h: 28, soft: 3, rgb: [4.2, 4.15, 4.1] },
-	{ az: 128, el: 30, w: 9, h: 24, soft: 3, rgb: [3.6, 3.5, 3.35] },
-	{ az: 52, el: 34, w: 15, h: 13, soft: 5, rgb: [2.6, 2.5, 2.38] },
+	// One long light on the visitor's side. It runs along the shoulder of the car as a single clean line.
+	{ az: 88, el: 31, w: 66, h: 6, soft: 2, rgb: [4.4, 4.3, 4.15] },
 ]
-const paper = [0.66, 0.63, 0.59] as const
+const paper = [0.5, 0.475, 0.445] as const
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
 	return t * t * (3 - 2 * t)

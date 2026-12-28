@@ -109,7 +109,8 @@ try {
 	await gear(4)
 	await next.click()
 	await wait('shaft')
-	await gear(4)
+	// The walk from the piston to the road always tells the story of first gear.
+	await gear(1)
 
 	await load('brake', 'alt:1,bspd:80,slow:10')
 	for (let i = 0; i < 3; i++) {
@@ -118,7 +119,7 @@ try {
 		const released = await pedal('Home')
 		assert(released.distanceM > pressed.distanceM && released.speedKmh < pressed.speedKmh)
 	}
-	await stage.locator('.ct-deck').getByRole('button', { name: 'Replay', exact: true }).click()
+	await stage.locator('.ct-deck').getByRole('button', { name: 'Again', exact: true }).click()
 	await page.waitForFunction(() => {
 		const b = window.__carScene.userData.carInspection.brake
 		return b.speedKmh === 80 && b.distanceM === 0 && b.pressureBar === 0

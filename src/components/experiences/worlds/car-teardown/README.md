@@ -10,7 +10,7 @@ Red has one meaning: this metal is carrying the push of the burning gas. `force.
 
 In the two-turn step, drag the red ring to turn the crank by hand (`CrankHandle.tsx`). The slider does the same for keyboards.
 
-In a cylinder view, scrubbing the crank stops at the chosen angle. The four stroke buttons select useful inspection angles. In the gearbox, inspect a sleeve while changing gear. The selector moves four times more slowly in close-up. In the exploded car, tap a visible system or select it from the rail. At the parts bench, choose the assembly and pick a part in 3D or from its list. Previous, next and related-part buttons follow the catalogued relationships. Select an enclosed part and press Reveal part to separate the assembly. The split distances are illustrative. Tapping a repeated component pins the point touched on that instance. A menu selection or link uses a representative instance for the same part number.
+In a cylinder view, scrubbing the crank stops at the chosen angle. The four strokes are written under the stretch of the slider they cover. In the gearbox, inspect a sleeve while changing gear. The selector moves four times more slowly in close-up. In the exploded car, tap a visible system or select it from the rail. At the parts bench, choose the assembly and pick a part in 3D or from its list. Previous, next and related-part buttons follow the catalogued relationships. Select an enclosed part and press Reveal part to separate the assembly. The split distances are illustrative. Tapping a repeated component pins the point touched on that instance. A menu selection or link uses a representative instance for the same part number.
 
 At the body bench the seats, cockpit controls and pedals have separate cutaways. Close the card to restore the exterior. Door and mirror shots use the side actually touched. The steering wheel, central display and brake pedal each use a named mesh from the model for their menu and share targets.
 
@@ -88,7 +88,7 @@ The focused replay checks direct links, four inspection cards, the displayed hea
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-descent.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce 568x320-en-reduce
 ```
 
-The tour script checks the order of all 21 states, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
+The tour script checks the order of all 19 states, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
 
 ```sh
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-journey.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce

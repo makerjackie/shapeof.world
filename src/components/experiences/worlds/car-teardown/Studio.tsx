@@ -16,7 +16,7 @@ export const STAGE = {
 
 /** Unlit paper: a pool of light under the subject. Vertex colours are linear. */
 export function createStageFloor() {
-	const rings = new T.RingGeometry(0.001, STAGE.fade + 12, 128, 72)
+	const rings = new T.RingGeometry(0.001, STAGE.fade + 12, 128, 160)
 	const positions = rings.getAttribute('position')
 	const colors = new Float32Array(positions.count * 3)
 	const floor = new T.Color(STAGE.floor),
@@ -51,7 +51,7 @@ export function Studio({
 		<>
 			{/* Studio surfaces live on layer 2: the main camera sees them; shadow capture and picking do not. */}
 			<mesh geometry={floor} rotation-x={-Math.PI / 2} position-y={G.floorY} onUpdate={(mesh) => mesh.layers.set(2)}>
-				<meshBasicMaterial vertexColors toneMapped={false} depthWrite />
+				<meshBasicMaterial vertexColors toneMapped={false} depthWrite dithering />
 			</mesh>
 			{contact > 0 && <StudioShadows mobile={mobile} moving={shadowMoving} revision={revision} pose={shadowPose} strength={contact} />}
 		</>

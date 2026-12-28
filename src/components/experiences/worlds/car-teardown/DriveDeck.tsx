@@ -11,11 +11,11 @@ import { VEHICLE_SPEC as S, type Stroke } from './vehicle-spec'
 import type { Drive } from './use-drive'
 
 /** In crank order, so that the four words sit under the stretch of the slider they name. */
-const strokes: [Stroke, number, string, string][] = [
-	['power', 65, '做功', 'Power'],
-	['exhaust', 270, '排气', 'Exhaust'],
-	['intake', 450, '吸气', 'Intake'],
-	['compression', 630, '压缩', 'Compress'],
+const strokes: [Stroke, string, string][] = [
+	['power', '做功', 'Power'],
+	['exhaust', '排气', 'Exhaust'],
+	['intake', '吸气', 'Intake'],
+	['compression', '压缩', 'Compress'],
 ]
 const degrees = (value: number) => ((Math.abs(value) * 180) / Math.PI).toFixed(1) + '°'
 export function useDial(active: boolean) {
@@ -193,11 +193,11 @@ function Crank({ drive }: { drive: Drive }) {
 	const angle = drive.angleRef.current
 	return (
 		<Range name={t('曲轴', 'Crank')} value={angle} max={720} unit="°" change={(crank) => drive.update({ crank })}>
-			<div className="ct-marks" role="group" aria-label={t('跳到冲程', 'Jump to stroke')}>
-				{strokes.map(([stroke, at, zh, en]) => (
-					<button key={stroke} type="button" aria-pressed={strokeAt(angle) === stroke} onClick={() => drive.update({ crank: at })}>
+			<div className="ct-marks" aria-hidden="true">
+				{strokes.map(([stroke, zh, en]) => (
+					<span key={stroke} data-now={strokeAt(angle) === stroke}>
 						{t(zh, en)}
-					</button>
+					</span>
 				))}
 			</div>
 		</Range>

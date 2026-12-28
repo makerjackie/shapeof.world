@@ -13,8 +13,8 @@ page.on('console', (m) => {
 	if (m.type() === 'error') errors.push(m.text().slice(0, 320))
 })
 const steps = [
-	'bay', 'bay-show', 'spark', 'piston', 'bank', 'gear', 'gear-show', 'shaft', 'diff', 'diff-show',
-	'tyre', 'turn', 'brake', 'brake-show', 'descent', 'descent-show', 'spring', 'layers', 'workshop', 'restore', 'whole',
+	'layers', 'spark', 'piston', 'bank', 'gear', 'gear-show', 'shaft', 'diff', 'diff-show',
+	'tyre', 'turn', 'brake', 'brake-show', 'descent', 'descent-show', 'spring', 'workshop', 'restore', 'whole',
 ]
 
 async function move(step, pause) {
@@ -115,7 +115,7 @@ try {
 	for (let i = 0; i < 3; i++) {
 		// Try both an unhurried tour and clicking through mid-preparation.
 		const wait = {
-			bay: 1150, spark: 1150, piston: i === 0 ? 1550 : 100, bank: i === 1 ? 1750 : 280,
+			spark: 1150, piston: i === 0 ? 1550 : 100, bank: i === 1 ? 1750 : 280,
 			gear: 2100, 'gear-show': 780, shaft: 1460, diff: 1700, spring: 1200,
 			layers: 2100, workshop: 1540, restore: 1950, whole: 1450,
 		}

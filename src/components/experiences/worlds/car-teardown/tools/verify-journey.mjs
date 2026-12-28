@@ -10,8 +10,7 @@ const devices = process.argv.slice(2)
 if (!devices.length) devices.push('1440x900-zh', '390x844-en', '844x390-zh', '1366x820-en')
 const steps = [
 	'whole',
-	'bay',
-	'bay-show',
+	'layers',
 	'spark',
 	'piston',
 	'bank',
@@ -27,7 +26,6 @@ const steps = [
 	'descent',
 	'descent-show',
 	'spring',
-	'layers',
 	'workshop',
 	'restore',
 ]
@@ -79,8 +77,7 @@ function layoutIssues() {
 		'.wk-steps-tab > button',
 		'.wk-card-head button',
 		'.wk-card-foot button',
-		'.ct-segments button',
-		'.ct-destinations :is(button,a)',
+		'.ct-meters :is(button,a)',
 	]
 	for (const el of document.querySelectorAll(controls.join(','))) {
 		const r = el.getBoundingClientRect()

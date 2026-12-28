@@ -123,7 +123,8 @@ export function useDrive() {
 			if (place === 'spark' && next.paused) next.crank = 18
 			// Without motion the whole line is already red and the slider is there to walk it by hand.
 			if (place === 'shaft' && next.paused) next.walk = WALK_END
-			walkRef.current = next.walk
+			// On the way out the line stays as it was until the camera has left.
+			if (place === 'shaft') walkRef.current = next.walk
 			if (place === 'workshop' && bench === 'brakes') next.bspd = 0
 			if (place === 'workshop' && bench === 'steering') next.wheel = 180
 			if (!reset && !next.paused) {

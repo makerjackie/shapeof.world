@@ -7,6 +7,7 @@ import { VEHICLE_SPEC as S } from './vehicle-spec'
 const x = S.engine.cylinder1X + 0.016
 const axis = new T.Vector3(x, S.engine.crankY, 0)
 const RADIUS = 0.112
+const SWEEP = Math.PI * 0.74
 /** Fingers are wide: anything from the pin to just outside the ring takes hold of the crank. */
 const REACH = 0.165
 
@@ -22,7 +23,7 @@ export function CrankHandle({ angleRef, turn }: { angleRef: RefObject<number>; t
 	}, [turn])
 	const parts = useMemo(() => {
 		// Two open arcs that end in arrow heads: this thing turns, and it turns this way.
-		const arc = new T.TorusGeometry(RADIUS, 0.0028, 12, 72, Math.PI * 0.78)
+		const arc = new T.TorusGeometry(RADIUS, 0.0028, 12, 72, SWEEP)
 		const head = new T.ConeGeometry(0.0105, 0.024, 24)
 		const grip = new T.CylinderGeometry(0.0155, 0.0155, 0.02, 40)
 		const red = new T.MeshStandardMaterial({ color: FORCE, metalness: 0.1, roughness: 0.42 })
@@ -92,7 +93,7 @@ export function CrankHandle({ angleRef, turn }: { angleRef: RefObject<number>; t
 					<group key={start} rotation-x={start}>
 						{/* The torus lies in the plane of the cut, seen from the nose of the car. */}
 						<mesh geometry={parts.arc} material={parts.red} rotation={[0, Math.PI / 2, 0]} />
-						<mesh geometry={parts.head} material={parts.red} position={[0, 0, RADIUS]} rotation-x={Math.PI} />
+						<mesh geometry={parts.head} material={parts.red} position={[0, Math.sin(SWEEP) * RADIUS, -Math.cos(SWEEP) * RADIUS]} rotation-x={SWEEP} />
 					</group>
 				))}
 				<mesh geometry={parts.grip} material={parts.red} position={[0.004, RADIUS, 0]} rotation-z={Math.PI / 2} />

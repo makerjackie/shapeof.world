@@ -25,7 +25,7 @@ export const SYSTEMS: {
 		id: 'electrical',
 		name: '电气',
 		nameEn: 'Electrical',
-		anchor: [-0.8, 0.58, 0.59],
+		anchor: [1.35, 0.62, 0.59],
 		direction: 'left',
 	},
 	{
@@ -46,14 +46,14 @@ export const SYSTEMS: {
 		id: 'drivetrain',
 		name: '传动',
 		nameEn: 'Drivetrain',
-		anchor: [-0.4, 0.36, 0],
+		anchor: [0.72, 0.32, 0],
 		direction: 'left',
 	},
 	{
 		id: 'chassis',
 		name: '底盘悬架',
 		nameEn: 'Chassis & suspension',
-		anchor: [-1.425, 0.55, 0.7],
+		anchor: [1.425, 0.66, 0.62],
 		direction: 'left',
 	},
 	{

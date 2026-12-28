@@ -98,6 +98,7 @@ function ProceduralWheel({
 	poseRef?: RefObject<WheelPose>
 	spinRef?: RefObject<number>
 	driven?: boolean
+	walkRef?: RefObject<number>
 }) {
 	const spin = useRef<THREE.Group>(null)
 	const pose = useRef<THREE.Group>(null)
@@ -198,9 +199,11 @@ export function Wheels({
 	rearSpinRef,
 	axle: axleFilter,
 	driven,
+	walkRef,
 }: {
 	explode?: number
 	driven?: boolean
+	walkRef?: RefObject<number>
 	rearSpinRef?: RefObject<number>
 	axle?: 'front' | 'rear'
 }) {
@@ -210,7 +213,7 @@ export function Wheels({
 				.filter((axle) => !axleFilter || axle === axleFilter)
 				.flatMap((axle) =>
 					([-1, 1] as const).map((side) => (
-						<Wheel key={`${axle}-${side}`} axle={axle} side={side} explode={explode} rearSpinRef={rearSpinRef} driven={driven} />
+						<Wheel key={`${axle}-${side}`} axle={axle} side={side} explode={explode} rearSpinRef={rearSpinRef} driven={driven} walkRef={walkRef} />
 					)),
 				)}
 		</group>

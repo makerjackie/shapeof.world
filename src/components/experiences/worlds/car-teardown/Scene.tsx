@@ -67,9 +67,9 @@ export type SceneProps = {
 	mechanisms: Mechanisms
 	explode: number
 	partsExplode: number
-	/** Position of the slider along the way from the piston to the road. */
 	/** The visitor turns the crank by hand. */
 	onTurnCrank: (degrees: number) => void
+	/** Position of the slider along the way from the piston to the road. */
 	walk: number
 	/** The same position, eased. Camera and colour read this one, so they arrive together. */
 	walkRef: RefObject<number>
@@ -137,7 +137,8 @@ function Contents(current: SceneProps) {
 			canvas.removeEventListener('webglcontextrestored', restored)
 		}
 	}, [gl, motor, p.onLost])
-	const turntable = useRef<T.Group>(null),
+	const shellLift = useRef<T.Group>(null),
+		turntable = useRef<T.Group>(null),
 		rearSpin = useRef(0),
 		studioPose = useRef(0),
 		shadowPose = useRef(0),
@@ -148,9 +149,11 @@ function Contents(current: SceneProps) {
 	const base: [number, number, number] = p.selected && !seating ? [0, 0, 0] : [...systemOffset('powertrain', p.explode)]
 	if (p.selected === 'powertrain' || pulling) base[1] += 0.27 * T.MathUtils.smoothstep(p.partsExplode, 0.04, 0.7)
 	const needDetails = p.explode > 0.001 || p.selected !== null || p.place === 'layers'
+	// On the way down to the engine the bodywork keeps rising, clear of the lens and of the words.
+	const clearing = p.place === 'layers' && current.place === 'spark'
 	const onFloor = p.place === 'whole' || p.place === 'restore' || p.place === 'layers' || p.place === 'bay'
 	// The car stands on the paper. A part held up on its own only leaves a soft patch under it.
-	const contact = p.selected === 'body' || onFloor || p.place === 'shaft' || p.place === 'descent' ? 0.62 : p.place === 'tyre' || p.place === 'spring' || p.place === 'turn' ? 0 : 0.4
+	const contact = p.selected === 'body' || onFloor || p.place === 'descent' ? 0.55 : p.place === 'tyre' || p.place === 'spring' || p.place === 'turn' ? 0 : 0.26
 	const shadowBucket = (t: number) => (t === 0 || t === 1 ? t : (Math.floor(t * 5) + 0.5) / 5)
 	// Keep the closed car free of the hidden transmission, suspension and CAD assemblies.
 	const mechanismsShown = p.selected !== null || p.explode > 0.002
@@ -226,8 +229,10 @@ function Contents(current: SceneProps) {
 	useFrame(({ camera, clock }, delta) => {
 		flash.intensity = 0
 		const w = p.walkRef
-		w.current = p.reducedMotion || p.captureMode ? p.walk : T.MathUtils.damp(w.current, p.walk, 9, Math.min(delta, 0.06))
-		if (Math.abs(w.current - p.walk) < 0.0005) w.current = p.walk
+		if (p.place === 'shaft') {
+			w.current = p.reducedMotion || p.captureMode ? p.walk : T.MathUtils.damp(w.current, p.walk, 9, Math.min(delta, 0.06))
+			if (Math.abs(w.current - p.walk) < 0.0005) w.current = p.walk
+		}
 		forceUniforms.uForceFront.value = p.place === 'shaft' ? forceFront(w.current) : 99
 		forceUniforms.uForceColor.value.set(p.descent ? DRIVEN : FORCE)
 		// The R3F root can commit one frame after the controls. Never
@@ -306,6 +311,7 @@ function Contents(current: SceneProps) {
 			firstFrames.current = -1
 			p.onFirstFrame()
 		}
+		if (shellLift.current) shellLift.current.position.y = clearing ? 3.4 * T.MathUtils.smoothstep(phase.current, 0, 0.36) : 0
 		if (turntable.current) {
 			const spinFrom = p.spinFromRef.current
 			const moving = spinFrom !== null && !p.selected && p.explode === 0 && !p.interactionRef.current && !paused && !p.reducedMotion
@@ -481,36 +487,38 @@ function Contents(current: SceneProps) {
 					shadowMoving={() => false}
 				/>
 				<group ref={turntable} onClick={p.place === 'layers' && !pulling ? openAt : undefined}>
-					{car && showBody && (
-						<ConceptBody
-							asset={car}
-							amount={bay ? 0 : p.selected === 'body' ? p.partsExplode : p.explode}
-							hood={bay}
-							dive={bay && current.place === 'spark' ? phase : undefined}
-							inspection={{
-								active: p.selected === 'body',
-								hovered: p.hoveredPart,
-								selected: p.selectedPart,
-								anchorsRef: p.partAnchorsRef,
-								onHover: p.onHoverPart,
-								onSelect: p.onSelectPart,
-							}}
-						/>
-					)}
-					{car &&
-						showWheels &&
-						(['front', 'rear'] as const).flatMap((axle) =>
-							([-1, 1] as const).map((side) => (
-								<ConceptWheel
-									key={axle + side}
-									asset={car}
-									axle={axle}
-									side={side}
-									explode={bay ? 0 : layerProgress(p.explode, 0.65)}
-									rearSpinRef={p.explode > 0 && !bay ? rearSpin : undefined}
-								/>
-							)),
+					<group ref={shellLift}>
+						{car && showBody && (
+							<ConceptBody
+								asset={car}
+								amount={bay ? 0 : p.selected === 'body' ? p.partsExplode : p.explode}
+								hood={bay}
+								dive={bay && current.place === 'spark' ? phase : undefined}
+								inspection={{
+									active: p.selected === 'body',
+									hovered: p.hoveredPart,
+									selected: p.selectedPart,
+									anchorsRef: p.partAnchorsRef,
+									onHover: p.onHoverPart,
+									onSelect: p.onSelectPart,
+								}}
+							/>
 						)}
+						{car &&
+							showWheels &&
+							(['front', 'rear'] as const).flatMap((axle) =>
+								([-1, 1] as const).map((side) => (
+									<ConceptWheel
+										key={axle + side}
+										asset={car}
+										axle={axle}
+										side={side}
+										explode={bay ? 0 : layerProgress(p.explode, 0.65)}
+										rearSpinRef={p.explode > 0 && !bay ? rearSpin : undefined}
+									/>
+								)),
+							)}
+					</group>
 					<group name="mechanisms" visible={mechanismsShown} onUpdate={guardHiddenGroup}>
 						<AnimationScope.Provider value={mechanismsShown}>
 							{engine && mechanismsShown && (!p.selected || p.selected === 'powertrain' || p.place === 'shaft' || p.descent || parked) && (

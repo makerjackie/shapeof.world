@@ -5,7 +5,7 @@ import { VEHICLE_SPEC as S, STEERING_GEOMETRY as DG } from './vehicle-spec'
  * One colour means one thing in this world: red metal is carrying the push of the burning gas.
  * Everything else keeps its own finish. The same red is the paint of the car and the accent of the page.
  */
-export const FORCE = '#d63a17'
+export const FORCE = '#cf2f0e'
 /** Coasting downhill the wheels turn the engine. The same parts, the other way round, in slate blue. */
 export const DRIVEN = '#2f6088'
 
@@ -93,8 +93,8 @@ export function carryForce(material: T.MeshStandardMaterial, { base, axis = [0, 
 				forceAt += uForceHub * length(vForceAt.xy - uForceShape.zw);
 				float forceLit = (1. - smoothstep(uForceFront - uForceShape.y, uForceFront, forceAt)) * uForceLoad;
 				diffuseColor.rgb = mix(diffuseColor.rgb, uForceColor, forceLit * .96);
-				metalnessFactor = mix(metalnessFactor, .32, forceLit);
-				roughnessFactor = mix(roughnessFactor, .34, forceLit);
+				metalnessFactor = mix(metalnessFactor, .46, forceLit);
+				roughnessFactor = mix(roughnessFactor, .31, forceLit);
 				totalEmissiveRadiance += uForceColor * (forceLit * .10 + 3.2 * forceLit * (1. - forceLit) * step(uForceFront, 50.));`,
 			)
 	}

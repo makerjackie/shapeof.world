@@ -170,7 +170,7 @@ export const VEHICLE_SPEC = {
 	explosion: {
 		duration: 1.6,
 		stagger: 0.08,
-		body: [0, 2.2, 0] as const,
+		body: [0, 2.42, 0] as const,
 		electrical: [0, .83, .18] as const,
 		powertrain: [1.17, .73, .12] as const,
 		steering: [.38, .61, .54] as const,

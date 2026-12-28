@@ -114,7 +114,7 @@ export const journey = {
 		'drive',
 		'steering',
 		b('轮胎往后推，车往前走', 'The tire pushes back, the car goes forward'),
-		b('轮胎向后推地面，地面就把车向前推。', 'The tire pushes the road backward, so the road pushes the car forward.'),
+		b('白箭头：轮胎向后推地面。红箭头：地面把车向前推，力气一样大。', 'White arrow: the tire pushes the road backward. Red arrow: the road pushes the car forward, just as hard.'),
 		5,
 	),
 	turn: shot(

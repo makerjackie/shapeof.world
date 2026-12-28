@@ -9,6 +9,7 @@ import { createBrakeState } from './brake-model'
 import { type SuspensionState } from './suspension-model'
 import { VEHICLE_SPEC as S, SUSPENSION_GEOMETRY as G } from './vehicle-spec'
 import { bumpAtX, tyreMark } from './rolling-model'
+import { FORCE } from './force'
 
 const R = S.wheels.radius
 const {
@@ -91,6 +92,37 @@ function TestRoad(p: Test) {
 	return <mesh rotation-x={-Math.PI / 2} geometry={road.surface} material={road.asphalt} receiveShadow />
 }
 
+/** A flat arrow on the road, pointing along +X from its own origin. */
+function arrow(length: number) {
+	const shape = new T.Shape()
+	const half = 0.019,
+		head = 0.052,
+		neck = length - 0.12
+	shape.moveTo(0, -half)
+	shape.lineTo(neck, -half)
+	shape.lineTo(neck, -head)
+	shape.lineTo(length, 0)
+	shape.lineTo(neck, head)
+	shape.lineTo(neck, half)
+	shape.lineTo(0, half)
+	return new T.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false })
+}
+/** Action and reaction at the contact patch: the same length, the same line, opposite ways. */
+function ContactForces() {
+	const geometry = useMemo(() => arrow(0.42), [])
+	useEffect(() => () => geometry.dispose(), [geometry])
+	return (
+		<group position={[0, 0.004, 0.212]} name="contact-forces">
+			<mesh geometry={geometry} rotation-x={-Math.PI / 2} position-x={0.03}>
+				<meshStandardMaterial color={FORCE} roughness={0.5} />
+			</mesh>
+			<mesh geometry={geometry} rotation={[-Math.PI / 2, 0, Math.PI]} position-x={-0.03}>
+				<meshStandardMaterial color="#f4eee4" roughness={0.6} />
+			</mesh>
+		</group>
+	)
+}
+
 export function RollingWheel({ steer }: { steer: RefObject<SteeringState> }) {
 	const brake = useRef(createBrakeState(0)),
 		spin = useRef(0),
@@ -105,6 +137,7 @@ export function RollingWheel({ steer }: { steer: RefObject<SteeringState> }) {
 			<Wheel axle="rear" side={1} spinRef={spin} />
 			<group position={[rearAxleX, 0, rearTrack / 2]}>
 				<TestRoad steer={steer} />
+				<ContactForces />
 				<group position={[0, R, 0.026]}>
 					<BrakeCorner front={false} index={4} stateRef={brake} compact />
 				</group>
