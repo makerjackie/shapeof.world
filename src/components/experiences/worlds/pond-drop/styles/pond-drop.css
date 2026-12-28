@@ -12,3 +12,6 @@
 .wk[data-shade='ends']:has(.pond-stage)::before { background: linear-gradient(0deg, rgba(3, 14, 9, .74), transparent 31%, transparent 70%, rgba(3, 13, 8, .56)); }
 /* On an upright phone the shaft of the motor runs up behind the words. */
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) { .pond-stage::after { content: ''; position: absolute; inset: 0 0 auto; height: 42%; background: linear-gradient(180deg, #051009f2 55%, transparent); opacity: 0; pointer-events: none; transition: opacity .8s; } .pond-stage[data-place='motor']::after { opacity: 1; } .wk:has(.wk-card) .pond-stage::after { height: 25%; } }
+/* On its side the motor stands right of the words: keep them, and the bar that measures it, on the left. */
+@container (max-height: 510px) and (orientation: landscape) { .wk:has(.pond-stage[data-place='motor']) .pond-ruler { left: calc(var(--wk-start, 26px)); transform: none; } }
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) { .wk:has(.pond-stage[data-place='motor']) .wk-title { max-width: 52cqw; } .wk:has(.pond-stage) .wk-modes { margin-left: -16px; } }

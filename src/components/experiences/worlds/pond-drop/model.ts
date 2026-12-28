@@ -112,6 +112,8 @@ export const tripSeconds = (from: number, to: number) => {
   const distance = Math.abs(to - from)
   return Math.min(from, to) > lastStation - 1.3 ? 2.6 * Math.max(0.5, distance) : 1.2 + 3.2 * distance ** 0.7
 }
+/** On a phone held sideways the motor stands to the right of its words, so it can use nearly all of the height. */
+export const besideWords = { x: 0.7, y: 0.45, width: 0.5, height: 0.76 }
 /** How much of the viruses is left on the skin: they are gone before the lens is close enough for them to stand beside the motor. */
 export const virusShare = (zoom: number) => 1 - smooth(3.03, 3.3, zoom)
 

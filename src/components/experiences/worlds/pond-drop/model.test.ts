@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
 import { arcAt, arcLength, bodyFrame, bodyPoint, girth, plantCilia, seeded, tAtArc } from './body'
-import { bacterium, between, bodyLengthsPerSecond, euglena, guestHalfHeight, halfHeights, hangingDrop, lastStation, nearestStation, paramecium, phage, residents, ringSlices, scaleBar, slowdown, stations, statorTeeth, statorTurn, tardigrade, tripSeconds, virusShare, volvox, vorticella } from './model'
+import { bacterium, besideWords, between, bodyLengthsPerSecond, euglena, guestHalfHeight, halfHeights, hangingDrop, lastStation, nearestStation, paramecium, phage, residents, ringSlices, scaleBar, slowdown, stations, statorTeeth, statorTurn, tardigrade, tripSeconds, virusShare, volvox, vorticella } from './model'
 import { measured, middleLine, motorSeat, roots } from './Bacterium'
 import { fullness } from './Cell'
 import { plastidShare } from './Chloroplast'
@@ -186,8 +186,8 @@ it('unpacks the motor from its small file', () => {
 it('has the motor alone in the picture, half of it high, by the time it is named', () => {
   // From the hook above the outer skin down to the end of the gear below the inner one.
   const tall = 0.056, share = (zoom: number, aspect: number, room: { width: number; height: number }, tilt: number) => tall / 2 / between(halfHeights(aspect, room, tilt), zoom)
-  for (const [aspect, room, tilt] of [[1.6, { width: 0.76, height: 0.86 }, 0.31], [844 / 390, { width: 0.7, height: 0.62 }, 0.31], [390 / 844, { width: 0.98, height: 0.6 }, 1.06], [360 / 640, { width: 0.98, height: 0.6 }, 1.06]] as const) {
-    expect(share(lastStation, aspect, room, tilt)).toBeGreaterThan(aspect < 1 ? 0.3 : 0.39)
+  for (const [aspect, room, tilt] of [[1.6, { width: 0.76, height: 0.86 }, 0.31], [844 / 390, besideWords, 0.31], [667 / 375, besideWords, 0.31], [390 / 844, { width: 0.98, height: 0.6 }, 1.06], [360 / 640, { width: 0.98, height: 0.6 }, 1.06]] as const) {
+    expect(share(lastStation, aspect, room, tilt)).toBeGreaterThan(aspect < 1 ? 0.3 : 0.47)
     // While it is still small the words are about the bacterium, and once they are about the motor no virus stands beside it.
     for (let zoom = 3; zoom <= lastStation; zoom += 0.05) {
       if (nearestStation(zoom) === 'motor') { expect(share(zoom, aspect, room, tilt)).toBeGreaterThan(0.1); expect(virusShare(zoom)).toBe(0) }

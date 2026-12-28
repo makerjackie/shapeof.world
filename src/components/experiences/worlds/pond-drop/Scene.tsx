@@ -14,7 +14,7 @@ import { Pin } from '~/components/experiences/world-kit'
 import { bodyFrame, bodyPoint, grooveTurn } from './body'
 import { createCell, partPlace, parts, type PartId } from './Cell'
 import { createBackdrop, createDrop } from './Drop'
-import { bacterium, between, clamp, guestHalfHeight, guestSlow, halfHeights, innerSlow, lastStation, magnification, mix, paramecium, slowdown, smooth, tripSeconds, virusShare, type Subject } from './model'
+import { bacterium, besideWords, between, clamp, guestHalfHeight, guestSlow, halfHeights, innerSlow, lastStation, magnification, mix, paramecium, slowdown, smooth, tripSeconds, virusShare, type Subject } from './model'
 import { createOptics } from './optics'
 import { createWater, portraitHalf } from './Water'
 import { createBacterium, motorSeat, roots } from './Bacterium'
@@ -274,14 +274,14 @@ function Lab({ lens, opening, onRead, pins, picked, onPick, onSlow }: Props & { 
     const tilt = upright ? mix(1.06, 0.36, now.open) : 0.31
     const outside = freeRoom(size.width, size.height, opening), inside = freeRoom(size.width, size.height, false)
     // A phone on its side has little height: the cell sits beside the words, the cilia below them.
-    const low = !upright && size.height < 510, deep = smooth(1.1, 1.9, zoom)
+    const low = !upright && size.height < 510, deep = smooth(1.1, 1.9, zoom), beside = low ? smooth(3.3, 3.95, zoom) * (1 - now.open) : 0
     const wide = upright ? { width: 0.98, height: mix(0.6, 0.3, now.open) } : low ? { width: mix(0.7, 0.58, now.open), height: 0.62 } : { width: mix(0.76, 0.62, now.open), height: mix(0.76, 0.86, smooth(560, 760, size.height)) }
     // There the tabs sit on top of anything round, so a neighbour moves out to the side of them.
     const aside = low ? (to === 'paramecium' ? 0 : arrived) + (from === 'paramecium' ? 0 : 1 - arrived) : 0
     const wanted = {
-      x: mix(outside.x, upright ? 0.5 : mix(mix(low ? mix(0.57, 0.79, aside * (1 - within * 0.72)) : 0.5, to === 'volvox' ? 0.51 : to === 'diatom' ? 0.43 : 0.34, now.open), 0.5, deep), smooth(0, 0.6, zoom)),
-      y: mix(outside.y, low ? mix(mix(0.4, 0.45, now.open), 0.52, deep) : mix(inside.y, 0.36, upright ? now.open : 0), smooth(0, 0.6, zoom)),
-      heights: halfHeights(aspect, outside, tilt).map((height, i) => i === 0 ? height : halfHeights(aspect, wide, tilt)[i]!),
+      x: mix(outside.x, upright ? 0.5 : mix(mix(mix(low ? mix(0.57, 0.79, aside * (1 - within * 0.72)) : 0.5, to === 'volvox' ? 0.51 : to === 'diatom' ? 0.43 : 0.34, now.open), 0.5, deep), besideWords.x, beside), smooth(0, 0.6, zoom)),
+      y: mix(outside.y, low ? mix(mix(mix(0.4, 0.45, now.open), 0.52, deep), besideWords.y, beside) : mix(inside.y, 0.36, upright ? now.open : 0), smooth(0, 0.6, zoom)),
+      heights: halfHeights(aspect, outside, tilt).map((height, i) => i === 0 ? height : halfHeights(aspect, low && i === lastStation ? besideWords : wide, tilt)[i]!),
     }
     now.room ??= wanted
     now.room.x = MathUtils.damp(now.room.x, wanted.x, 5, delta)
