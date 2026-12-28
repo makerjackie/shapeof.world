@@ -33,7 +33,7 @@ const dir = (deg: number): Point => ({ x: Math.cos(deg * Math.PI / 180), y: -Mat
 export function layoutFor(w: number, h: number, top: number, shop: boolean, cutting: boolean): Layout {
   const low = h <= 510 && w > h, tall = !low && (w <= 720 || w / h <= .9)
   if (tall) {
-    const head = top + clamp(h * .2, 124, 190) + (shop ? clamp(h * .125, 78, 116) : 0), foot = 134
+    const head = top + clamp(h * .2, 132, 190) + (shop ? clamp(h * .125, 84, 116) : 0), foot = 138
     const nh = Math.min(h - head - foot, w * .72 * NOTE_ASPECT), nw = nh / NOTE_ASPECT
     const scissors = clamp(nw * .17, 30, 60), hand = clamp(nh * .15, 50, 120)
     const x = w / 2 - (cutting ? Math.min((w - nw) / 2 - 14, scissors * .95) : 0), y = head + (h - head - foot - nh) * .4 + nh / 2
@@ -48,8 +48,9 @@ export function layoutFor(w: number, h: number, top: number, shop: boolean, cutt
     }
   }
   if (low) {
-    const left = Math.max(236, w * .315), nw = Math.min(w - left - 20, (h - top - 62) * NOTE_ASPECT * .97), nh = nw / NOTE_ASPECT
-    const x = left + (w - 20 - left) / 2, y = top + (h - top - 58) / 2 - 2
+    const left = Math.max(236, w * .315), nw = Math.min(w - left - 20, (h - top - 82) * NOTE_ASPECT), nh = nw / NOTE_ASPECT
+    // Thin strips have their labels under the note, so it stays clear of the bar.
+    const x = left + (w - 20 - left) / 2, y = Math.min(top + (h - top - 58) / 2 - 2, h - 80 - nh / 2)
     // From above and from below in turn, each strip held where it lay.
     const spots: Array<[at: number, arm: number, turn: number]> = [[.14, -94, 3], [.458, 86, -3], [.735, -86, 2], [.865, 92, -3], [.965, -84, 4]]
     return {

@@ -275,7 +275,8 @@ export class TableScene {
     const lw = (lying ? own : wide) * k, lh = (lying ? wide : own) * k, deg = R.turn * fly, onSide = Math.abs(deg) > 45, away = fly > .5
     const alongY = away ? Math.abs(R.hold.y) > Math.abs(R.hold.x) : lying, ux = alongY ? 0 : away ? -Math.sign(R.hold.x) : 1, uy = alongY ? (away ? -Math.sign(R.hold.y) : -1) : 0
     const box: Box = {
-      x: cx + L.w / 2, y: L.h / 2 - cy, w: onSide ? lh : lw, h: onSide ? lw : lh, turn: onSide ? Math.sign(deg) * 90 - deg : -deg, on: strip.paint * (strip.goal ? 1 : 1 - part(g, .02, .3)),
+      // On a phone the fingers cover one end of the strip; the label keeps to the other.
+      x: cx + L.w / 2 - (L.shape === 'tall' ? R.hold.x * lw * .16 * fly : 0), y: L.h / 2 - cy, w: onSide ? lh : lw, h: onSide ? lw : lh, turn: onSide ? Math.sign(deg) * 90 - deg : -deg, on: strip.paint * (strip.goal ? 1 : 1 - part(g, .02, .3)),
       end: { x: cx + (cos * ux * lw - sin * uy * lh) / 2 + L.w / 2, y: L.h / 2 - cy - (sin * ux * lw + cos * uy * lh) / 2, dx: cos * ux - sin * uy, dy: -(sin * ux + cos * uy) },
     }
 

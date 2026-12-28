@@ -23,6 +23,8 @@
 .wk .ftm > .wk-title { left: var(--note-x); top: auto; bottom: calc(100% - var(--note-y) + 24px); max-width: var(--note-w); transform: none; text-shadow: 0 1px 2px #2a1305b3, 0 1px 12px #2a130599; }
 .wk .ftm > .wk-title::after { display: none; }
 .wk .ftm > .wk-title :is(h1, h2) { margin: 0 0 8px; font-family: var(--ftm-serif); font-weight: 700; letter-spacing: 0; line-height: 1.25; text-wrap: balance; }
+/* Chinese titles turn after a comma or a space, never inside a word. */
+.wk .ftm:lang(zh) > .wk-title :is(h1, h2) { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
 .wk .ftm > .wk-title h1 { font-size: clamp(42px, 4.2cqw, 76px); }
 .wk .ftm > .wk-title h2 { font-size: clamp(28px, 2.7cqw, 44px); }
 .wk .ftm > .wk-title > p { color: #fdeed6; font-size: clamp(15px, 1.15cqw, 20px); line-height: 1.6; }
@@ -40,13 +42,23 @@
 .ftm-mark[data-row][data-slim] { flex-direction: row; align-items: baseline; gap: 7px; font-size: 13px; line-height: 1; }
 .ftm-mark[data-row][data-slim] b { font-size: 16px; line-height: 1; }
 .ftm-mark[data-beside] { color: #fff4df; text-shadow: 0 1px 3px #2a1305cc; }
-/* A thin strip on a wide table: its label stands next to it, as large as the others. */
-.ftm[data-shape='wide'] .ftm-mark[data-beside] { gap: 9px; font-size: 17px; }
-.ftm[data-shape='wide'] .ftm-mark[data-beside] b { font-size: clamp(24px, 2.1cqw, 40px); }
+/* A thin strip on a wide table: its label stands next to it, or along it, as large as the others. */
+.ftm[data-shape='wide'] .ftm-mark:is([data-beside], [data-row][data-slim]) { gap: 9px; font-size: 17px; }
+.ftm[data-shape='wide'] .ftm-mark:is([data-beside], [data-row][data-slim]) b { font-size: clamp(24px, 2.1cqw, 40px); }
 
 .wk .ftm-cut { position: absolute; left: 50%; bottom: 8px; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wk .ftm-cut:focus-visible { width: auto; height: 44px; bottom: calc(var(--wk-rail) + 72px); padding: 0 20px; border-radius: 30px; background: #452a17; clip-path: none; transform: translateX(-50%); z-index: 3; }
 .wk .ftm-basis { position: absolute; left: var(--note-x); top: calc(var(--note-y) + var(--note-h) + 12px); max-width: var(--note-w); color: #f6e0c0; font-size: 12px; line-height: 1.4; text-wrap: balance; pointer-events: none; text-shadow: 0 1px 3px #2a1305cc; }
+
+/* While hands reach in from below, the source keeps to the corner beside them. */
+.ftm[data-shape='wide']:is([data-at='first'], [data-at='rest']) .ftm-basis { max-width: calc(var(--note-w) * .23); }
+
+.wk .ftm-heap { position: absolute; left: 4cqw; top: calc(var(--note-y) + var(--note-h) * .5); display: none; flex-direction: column; gap: 7px; box-sizing: border-box; width: calc(var(--note-x) - 4cqw - 12px); max-width: 132px; padding: 12px 1px 11px; border: 1px solid #ffe3b88c; border-radius: 16px; background: #452a1780; color: #fff6e6; font-size: 13px; font-weight: 550; line-height: 1.35; text-align: center; white-space: normal; word-break: keep-all; transform: translateY(-50%); }
+.wk .ftm-heap svg { width: 24px; height: 24px; color: #ffbf6b; }
+.ftm[data-shape='tall'] .ftm-heap { display: flex; }
+.ftm[data-shape]:not([data-shape='wide']) > .wk-title .wk-actions { display: none; }
+.wk .ftm-heap-tool { display: none; color: #ffbf6b; }
+.wk:has(.ftm[data-shape='low']) .ftm-heap-tool { display: inline-flex; }
 
 .ftm-shop { position: absolute; right: calc(100% - var(--note-x) - var(--note-w)); bottom: calc(100% - var(--note-y) + 20px); display: flex; gap: clamp(8px, 1cqw, 18px); }
 .wk .ftm-shop button { flex-direction: column; gap: 4px; width: clamp(86px, 7.6cqw, 132px); padding: 11px 4px 7px; border-radius: 16px; font-size: 14px; font-weight: 550; text-shadow: 0 1px 3px #2a1305cc; }
@@ -86,22 +98,28 @@
   .wk .ftm > .wk-title h2 { font-size: clamp(23px, 6.3cqw, 40px); }
   .wk .ftm > .wk-title > p { font-size: 15px; line-height: 1.5; }
   .ftm[data-at='swap'] > .wk-title { max-width: 87cqw !important; }
-  .wk .ftm-basis { left: var(--wk-start); right: 160px; top: auto; bottom: calc(var(--wk-rail) + 70px); max-width: none; }
+  .wk .ftm-basis { left: var(--wk-start); right: 160px; top: auto; bottom: calc(var(--wk-rail) + 65px); max-width: none; }
   .ftm-shop { left: 4cqw; right: 4cqw; bottom: calc(100% - var(--note-y) + 10px); justify-content: space-between; gap: 6px; }
   .wk .ftm-shop button { flex: 1; width: auto; gap: 3px; padding: 8px 2px 5px; font-size: 13px; }
   .ftm-shop img { height: clamp(46px, 7.2cqh, 78px); }
   .ftm[data-at='stack'] > .wk-title { top: calc(var(--wk-top) + 62px); max-width: 87cqw; }
   .wk:has(.ftm) .wk-card { width: auto; max-height: 62cqh; }
 }
+/* Short phones: a smaller question, so that it stays off the note. */
+@container (max-height: 719px) and (max-aspect-ratio: 9/10) {
+  .wk .ftm > .wk-title, .wk .ftm > .wk-title.is-opening { top: calc(var(--wk-top) + 5px); }
+  .wk .ftm > .wk-title h1 { font-size: 28px; }
+  .wk .ftm > .wk-title > p { font-size: 14px; line-height: 1.45; }
+}
 /* Phones held sideways: words in a column on the left. */
 @container (max-height: 510px) and (orientation: landscape) {
   .wk .ftm > .wk-title, .wk .ftm > .wk-title.is-opening { left: 26px; top: calc(var(--wk-top) + 2px); bottom: auto; max-width: calc(var(--note-x) - 46px); }
-  .wk .ftm > .wk-title h1 { font-size: 26px; } .wk .ftm > .wk-title h2 { font-size: 20px; }
+  .wk .ftm > .wk-title h1 { font-size: clamp(22px, 3.1cqw, 26px); } .wk .ftm > .wk-title h2 { font-size: 20px; }
   .wk .ftm > .wk-title > p { font-size: 13px; line-height: 1.5; }
   .ftm[data-at='swap'] > .wk-title { max-width: calc(var(--note-x) - 46px) !important; }
   .wk .ftm-basis { left: 26px; top: auto; bottom: calc(var(--wk-rail) + 52px); max-width: calc(var(--note-x) - 46px); }
-  .ftm-shop { left: 22px; right: auto; bottom: calc(var(--wk-rail) + 84px); gap: 4px; }
-  .wk .ftm-shop button { width: 66px; padding: 4px 2px; font-size: 12px; }
+  .ftm-shop { left: 22px; right: auto; bottom: calc(var(--wk-rail) + 92px); gap: 3px; }
+  .wk .ftm-shop button { width: auto; min-width: 58px; padding: 4px 5px; font-size: 12px; }
   .ftm-shop img { height: 40px; }
   .ftm[data-at='stack'] > .wk-title { top: calc(var(--wk-top) + 48px); max-width: 38cqw; }
   .wk .ftm-back { height: 36px; top: calc(var(--wk-top) + 2px); left: 20px; }
