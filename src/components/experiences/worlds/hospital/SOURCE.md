@@ -9,8 +9,8 @@
 - [英国皇家急诊医学院《急诊拥挤：概览与工具包》，2015 年 12 月](https://rcem.ac.uk/wp-content/uploads/2021/10/ED_Crowding_Overview_and_Toolkit_Dec2015.pdf)（已读原文）。第 9 页：“The most common cause of crowding is exit block.” 出口堵塞指急诊已经评估完的人，因为下游没有空位而离不开急诊，最常见的原因是医院缺床位。同一份文件还说，急诊加大面积短期能缓解，但出口仍堵时“the bigger department will become a bigger crowded department”；主因是出口堵塞时，改善分诊和快速评估“only marginal benefit”。这三句对应「放急诊」「先抽血」两种改法的结果。
 - [英国皇家急诊医学院 2025 年急诊拥挤指引](https://rcem.ac.uk/wp-content/uploads/2025/04/Emergency-Department-Crowding.pdf)（已读原文）。急诊流出受阻“overwhelmingly”是缺少住院床位；接收急诊的医院床位使用率应在 85% 左右。
 - [Jones 等，Emergency Medicine Journal 2022;39(3)](https://doi.org/10.1136/emermed-2021-211572)，依据[研究新闻稿](https://www.eurekalert.org/news-releases/940252)引用。英格兰 2016 至 2018 年 5,249,891 次急诊入院，到急诊 5 小时后仍未住上院，30 天内死亡的风险随时间大致直线上升。观察性研究，画面里写明是相关，不等于因果。
-- [Forster 等，Academic Emergency Medicine 2003;10(2):127-133](https://doi.org/10.1111/j.1553-2712.2003.tb00029.x)（只读到摘要）。一家 500 床教学医院，床位使用率每高 10 个百分点，住院病人在急诊多停留约 18 分钟。也有研究没有重复出这个关系，所以画面不引用具体数字。
-- [Rowe 等，Academic Emergency Medicine 2011;18(12):1349-57](https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1553-2712.2011.01081.x)（只读到摘要）。分诊护士先开检查，一项随机试验里平均早离开约 37 分钟，纳入研究少、质量弱。画面只演示「早知道结果，没早上楼」，不引用这个数字。
+- [Forster 等，Academic Emergency Medicine 2003;10(2):127-133](https://doi.org/10.1111/j.1553-2712.2003.tb00029.x)（原文页打不开，只看到检索结果里的摘录，没有核对全文）。一家 500 床教学医院，床位使用率每高 10 个百分点，住院病人在急诊多停留约 18 分钟。也有研究没有重复出这个关系，所以画面不引用具体数字。
+- [Rowe 等，Academic Emergency Medicine 2011;18(12):1349-57](https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1553-2712.2011.01081.x)（原文页打不开，只看到检索结果里的摘录，没有核对全文）。分诊护士先开检查，一项随机试验里平均早离开约 37 分钟，纳入研究少、质量弱。画面只演示「早知道结果，没早上楼」，不引用这个数字。
 
 ## 分诊
 

@@ -44,7 +44,7 @@ for kind, target in (('man', 1500), ('woman', 1500), ('staff', 1500), ('elder', 
     bpy.ops.object.modifier_apply(modifier='r'); bpy.ops.object.modifier_apply(modifier='s'); m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = target / (2 * len(ob.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
     f = kind == 'woman'; hem = {'man': .8, 'woman': .5, 'staff': .66, 'elder': .6}[kind]; neck = 1.5 if kind != 'elder' else 1.552
     # Hems, cuffs and hairlines are real cuts through the mesh, so two materials meet in a clean line.
-    bm = bmesh.new(); bm.from_mesh(ob.data); flat = [(hem + .004, 0), (.092, 0), (.872, 0), (neck, 0)] + {'man': [(1.585, 0), (1.7, 0)], 'woman': [(1.7, 0)], 'staff': [(1.672, 0), (1.55, 0)], 'elder': [(1.67, 0), (1.56, 0)]}[kind]
+    bm = bmesh.new(); bm.from_mesh(ob.data); flat = [(hem - .014, 0), (.092, 0), (.872, 0), (neck, 0)] + {'man': [(1.585, 0), (1.7, 0)], 'woman': [(1.7, 0)], 'staff': [(1.672, 0), (1.55, 0)], 'elder': [(1.67, 0), (1.56, 0)]}[kind]
     for co, no, low in [((0, h, 0), (0, 1, 0), -1) for h, _ in flat] + [((0, 0, {'man': -.012, 'woman': .02, 'staff': -.02, 'elder': -.03}[kind]), (0, 0, 1), 1.5)]:
         fs = [q for q in bm.faces if q.calc_center_median().y > low]; geom = list({e for q in fs for e in q.edges} | {w for q in fs for w in q.verts}) + fs
         bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, dist=.0015)
@@ -58,7 +58,7 @@ for kind, target in (('man', 1500), ('woman', 1500), ('staff', 1500), ('elder', 
         w1 = np.where(isarm, ss(ax - .07, ax - .01, abs(x)), 1 - ss(.8, .98, y)); w2 = np.where(isarm, 1 - ss(1.09, 1.18, y), 1 - ss(.42, .54, y))
         skirt = (~isarm) & (y > hem - .02) & (y < .98); w2 = np.where(skirt, w2 * .35, w2)
         if kind != 'man': w1 = np.where(skirt, w1 * (1 - .25 * ss(.55, .9, 1.45 - y)), w1)
-        part = np.zeros(len(v)); part[(y < hem + .004) & ~isarm] = 1; part[(y < .092) & ~isarm] = 4; part[isarm & (y < .872)] = 2; part[y > neck] = 2
+        part = np.zeros(len(v)); part[(y < hem - .014) & ~isarm] = 1; part[(y < .092) & ~isarm] = 4; part[isarm & (y < .872)] = 2; part[y > neck] = 2
         if kind == 'elder': part[y > 1.67] = 3; part[(y > 1.56) & (y <= 1.67) & (z < -.03)] = 5
         elif kind == 'staff': part[y > 1.672] = 3; part[(y > 1.55) & (y <= 1.672) & (z < -.02)] = 5
         elif f: part[(y > 1.5) & ((z < .02) | (y > 1.7))] = 3

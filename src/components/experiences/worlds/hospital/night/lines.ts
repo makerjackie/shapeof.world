@@ -27,7 +27,7 @@ export function bloodOf(change: Change, minute: number) {
   const z = nightOf(change).paths[ZHOU], c = cases[ZHOU], drawn = change === 'early' ? z.sit - 2 : z.enter + c.see, back = z.decided - c.decide
   if (minute < drawn || minute > back + 14) return null
   const x = change === 'early' ? -10.9 : bays[Math.min(z.bay, bays.length - 1)] + .95
-  const way: Point[] = [[x, 1.05, -5.6], [x, 3.45, -5.6], [-6.4, 3.45, -5.6], [-6.4, 4.98, -4.6]]
+  const way: Point[] = [[x, 1.05, -5.6], [x, 3.45, -5.6], [-2.9, 3.45, -5.6], [-2.9, 5.0, -5.4]]
   const k = minute < drawn + 14 ? (minute - drawn) / 14 : minute < back ? 1 : 1 - (minute - back) / 14
   return { way, k, answer: minute >= back, waiting: minute >= drawn + 14 && minute < back }
 }

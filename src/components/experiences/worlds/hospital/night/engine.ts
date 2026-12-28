@@ -4,7 +4,7 @@ import { createCrowd, type Crowd, type Figure } from './crowd'
 import { hourAt } from './hours'
 import { bays, extraBay, FLOORS, LIFT, lightAt, wardOf } from './places'
 import { BEDS, type Night } from './model'
-import { earthMaterial, peopleMaterial, propsMaterial, shadowMaterial, shared, shellMaterial, skyMaterial, trolleyMaterial } from './shaders'
+import { cityMaterial, earthMaterial, peopleMaterial, propsMaterial, shadowMaterial, shared, shellMaterial, skyMaterial, trolleyMaterial } from './shaders'
 
 export type View = { yaw: number; pitch: number; zoom: number; x: number; y: number }
 export const still: View = { yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 }
@@ -17,6 +17,9 @@ export type Frame = {
 }
 const PLANE = -3, FOV = 17
 const lampOf = [4, 0, 4, 3, 1, 1]
+/** The probes lie on the floor. Under a bed they are in its shadow, so whoever lies on one borrows the light beside it. */
+const BESIDE = -3.1
+const soften = (v: number) => v > .5 ? .5 + (v - .5) * .3 : v
 
 /** Many copies of one shape. Every frame writes where each stands and how. */
 function copies(shape: T.BufferGeometry, material: T.Material, max: number, sizes: Record<string, number>) {
@@ -42,6 +45,7 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
   shared.lightMap.value = building.light
   const add = (g: T.BufferGeometry, m: T.Material, order = 0) => { const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh); return mesh }
   const sky = add(new T.PlaneGeometry(2, 2), skyMaterial(), -5), shellMat = shellMaterial(), propsMat = propsMaterial(), folk = peopleMaterial(), metal = trolleyMaterial()
+  add(city(), cityMaterial(), -4)
   add(building.shapes.shell, shellMat); for (const id of ['lower', 'middle', 'upper'] as const) add(building.shapes[id], propsMat)
   const ground = new T.BufferGeometry(), soil: number[] = []
   for (const [x0, y0, x1, y1] of [[-140, -70, -12.3, -.5], [12.3, -70, 140, -.5], [-12.3, -70, 12.3, -4.4]]) soil.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y0, 0, x1, y1, 0, x0, y1, 0)
@@ -59,7 +63,7 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
   function put(f: Figure) {
     if (f.shown < .03) return
     const lying = f.lie > .5, g = groups[lying ? 'lying' : f.build], i = g.next(), { data } = g
-    lightAt(f.floor, f.x, f.z, light, 0)
+    lightAt(f.floor, f.x, lying ? Math.max(f.z, BESIDE) : f.z, light, 0); light[0] = soften(light[0])
     data.spot.set([f.x, f.y + (lying ? f.lift : 0), f.z], i * 3)
     data.turn.set([f.yaw, lying ? f.flip : 1, lying ? 1 : 0, !lying && f.build === 'elder' ? .1 : 0], i * 4)
     data.pose.set([f.phase, lying ? 0 : f.walk, lying ? 0 : f.sit, lying ? 0 : f.work], i * 4)
@@ -71,7 +75,7 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
     if (f.cart) cart(f.x, f.y, f.z, f.floor)
   }
   function cart(x: number, y: number, z: number, floor: number) {
-    const i = carts.next(); lightAt(floor, x, z, light, 0)
+    const i = carts.next(); lightAt(floor, x, Math.max(z, BESIDE), light, 0)
     carts.data.spot.set([x, y, z], i * 3); carts.data.lit.set(light, i * 3); carts.data.lamp[i] = lampOf[floor]
     const s = shades.next(); shades.data.spot.set([x, FLOORS[floor], z], s * 3); shades.data.size.set([2.3, 1.05, Math.abs(y - FLOORS[floor]) < .1 ? .5 : 0], s * 3)
   }
@@ -83,7 +87,7 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
     eye.ox += (room.x - .5 - eye.ox) * k; eye.oy += (room.y - .5 - eye.oy) * k; eye.set = true
     aim.set(eye.x, eye.y, PLANE)
     camera.position.set(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), Math.cos(eye.yaw) * Math.cos(eye.pitch)).multiplyScalar(eye.d).add(aim)
-    camera.near = Math.max(.5, eye.d - 30); camera.far = eye.d + 60
+    camera.near = Math.max(.5, eye.d - 30); camera.far = eye.d + 130
     camera.setViewOffset(W, H, -eye.ox * W, -eye.oy * H, W, H); camera.lookAt(aim); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
   }
   function size(photo: boolean) {
@@ -105,7 +109,7 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
     const rider = crowd.update(night, minute, Math.min(dt, .1), frame.still)
     const hour = hourAt(minute)
     shared.lamps.value.forEach((l, i) => l.fromArray(hour.lamps, i * 3)); shared.time.value = clock
-    shared.above.value.fromArray(hour.above).divideScalar(255); shared.horizon.value.fromArray(hour.horizon).divideScalar(255); shared.earth.value.fromArray(hour.earth).divideScalar(255)
+    shared.awake.value = hour.awake; shared.above.value.fromArray(hour.above).divideScalar(255); shared.horizon.value.fromArray(hour.horizon).divideScalar(255); shared.earth.value.fromArray(hour.earth).divideScalar(255)
     look(frame)
     v.set(0, 0, -60).project(camera); (sky.material as T.ShaderMaterial).uniforms.line.value = v.y * .5 + .5
     const all = [...Object.values(groups), carts, shades]
@@ -135,6 +139,22 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
 }
 export type BuildingView = ReturnType<typeof createBuilding>
 
+/** The town behind, as flat shapes in the haze. Its windows go out one by one. */
+function city() {
+  const at: number[] = [], kind: number[] = []
+  let seed = 11
+  const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
+  const sheet = (x0: number, y0: number, x1: number, y1: number, z: number, k: number) => { at.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z); for (let i = 0; i < 6; i++) kind.push(k) }
+  for (let x = -96; x < 96;) {
+    const w = 5 + random() * 9, h = 5 + random() ** 2 * 13, z = -58 - random() * 26
+    sheet(x, -14, x + w, h, z, -1)
+    if (random() < .4) sheet(x + w * .3, h, x + w * .62, h + 1.6, z, -1)
+    for (let row = h - 1.2; row > .5; row -= 1.25) for (let u = x + .7; u < x + w - .8; u += .95) if (random() < .24) sheet(u, row, u + .4, row + .56, z + .1, random())
+    x += w * (.8 + random() * .5)
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('kind', new T.Float32BufferAttribute(kind, 1))
+  return g
+}
 function cabin() {
   const g = new T.BoxGeometry(2.08, 2.36, 1.9), n = g.attributes.normal, p = g.attributes.position, c = new Float32Array(p.count * 3)
   // The inside of a lit box, open at the front.

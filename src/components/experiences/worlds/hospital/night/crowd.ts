@@ -75,7 +75,7 @@ export function createCrowd(night: Night) {
     p.id === ZHOU ? RED : coats[(p.id * 5) % coats.length], placeOf({ at: 'away' }), p.id === ZHOU ? '#5b5751' : hairs[p.id % 4]))
   const residents = night.residents.map(r => walker('r' + r.ward, r.ward % 2 ? 'woman' : 'man', coats[(r.ward * 3 + 1) % coats.length], placeOf({ at: 'ward', n: r.ward }), hairs[r.ward % 4]))
   for (const w of residents) { w.spot = 'ward'; settle(w) }
-  const white = '#e9e7df', scrub = '#b7c4c4', green = '#7fa296', navy = '#8b979d'
+  const white = '#e9e7df', scrub = '#b7c4c4', green = '#5c8a7e', navy = '#8b979d'
   const duty: Walker[] = [
     walker('triage', 'staff', scrub, { floor: 1, x: -11.72, z: -4.05, yaw: T / 2, pose: 'work' }),
     walker('doctor1', 'staff', white, { floor: 1, x: -2, z: -3.7, yaw: T, pose: 'work' }),

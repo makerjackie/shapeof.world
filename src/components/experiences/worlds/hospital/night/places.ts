@@ -19,7 +19,8 @@ export type Place = {
 export const lane = (floor: number) => floor === 1 ? -.95 : -1.3
 
 export const extraBay = { floor: 1, x: -7.1, z: -1.75 }
-export const wardOf = (n: number) => n === BEDS ? { floor: 4, x: layout.extra[0], z: layout.extra[1], flip: 1 }
+/** The bed put up on the ward stands in front of the nurses' desk, where it can be seen whole. */
+export const wardOf = (n: number) => n === BEDS ? { floor: 4, x: layout.extra[0], z: -2.2, flip: 1 }
   : { floor: n < 6 ? 4 : 5, x: bays[n % 6], z: layout.bedZ, flip: n % 2 ? -1 : 1 }
 
 export function placeOf(spot: Spot): Place {

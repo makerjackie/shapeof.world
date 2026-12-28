@@ -122,7 +122,7 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
             onView={view => write({ ...night.current, view })} onReset={() => go(at.stop)} onDoor={id => { audio.cue('door'); setOpen({ door: id as Door }) }}
             onPerson={id => { if (id !== null) audio.cue('click'); setOpen(id === null ? null : { person: id < 0 ? ZHOU : id }) }} />
           <WorldTitle key={at.stop + at.change + (late ? 1 : 0)} className="hospital-title" opening={opening}
-            kicker={lined ? clock(at.minute) : undefined} title={tx(said.title)} text={text}>
+            title={tx(said.title)} text={text}>
             {at.stop === 'change' && <Tabs label={tx('改一样')} value={at.change} onChange={choose} tabs={order.map(id => ({ id: id as Change, label: tx(results[id].tab) }))} />}
           </WorldTitle>
           {lined && <NightLine minute={at.minute} change={at.change} running={at.running} onScrub={minute => write({ ...night.current, minute, running: false })}

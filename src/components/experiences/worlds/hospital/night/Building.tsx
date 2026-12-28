@@ -30,7 +30,8 @@ type Props = {
   label: string
   failed: string
 }
-const seats = { x: -8.1, y: 2.72, z: -3 }, beds = { x: 1.4, y: 3.05, z: -3 }
+const seats = { x: -8.1, y: 2.6, z: -6 }, beds = { x: 1.4, y: 2.9, z: -6 }
+const aside = { queue: 0, stuck: 0 }
 
 export function Building(props: Props) {
   const tx = useExperienceI18n(), reduced = useWorldReducedMotion()
@@ -107,16 +108,30 @@ export function Building(props: Props) {
   function annotate(root: HTMLElement, engine: BuildingView, s: NightState) {
     const crowd = engine.crowd(), get = (name: string) => root.querySelector<HTMLElement>(`[data-mark="${name}"]`)
     if (!crowd) return
-    const put = (el: HTMLElement | null, x: number, y: number, z: number, on: boolean, dy = 0) => {
-      if (!el) return
+    const wide = root.clientWidth, inside = (x: number, half: number) => Math.min(wide - half - 8, Math.max(half + 8, x))
+    const put = (el: HTMLElement | null, x: number, y: number, z: number, on: boolean, dy = 0, keep = false) => {
+      if (!el) return null
       el.toggleAttribute('data-on', on)
-      if (!on) return
-      const p = engine.project(x, y, z); el.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y + dy).toFixed(1)}px)`
+      if (!on) return null
+      const p = engine.project(x, y, z); p.y += dy
+      // Whoever walks off the picture takes the name along; a label at the edge only leans inwards.
+      if (keep && p.x > -4 && p.x < wide + 4) p.x = inside(p.x, el.offsetWidth / 2)
+      el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`
+      return p
     }
     const trail0 = latest.current.trail !== null, zhou = crowd.hero(), told = s.stop !== 'hospital' && s.stop !== 'rooms', counts = crowd.count(s.minute)
-    put(get('zhou'), zhou.x, zhou.y + (zhou.lie > .5 ? 1.32 : zhou.sit > .5 ? 1.45 : 1.88), zhou.z, zhou.shown > .4 && s.stop !== 'rooms')
-    put(get('queue'), seats.x, seats.y, seats.z, told && counts.queue > 0 && !trail0)
-    put(get('stuck'), beds.x, beds.y, beds.z, (s.stop === 'board' || s.stop === 'morning' || s.stop === 'change') && counts.stuck > 0 && !trail0)
+    const name = get('zhou'), tag = put(name, zhou.x, zhou.y + (zhou.lie > .5 ? 1.32 : zhou.sit > .5 ? 1.45 : 1.88), zhou.z, zhou.shown > .4 && s.stop !== 'rooms', 0, true)
+    // Two counts and the clock, never more. Close to Zhou's bed they would only be in the way.
+    const far = engine.metres() > 1 / 62
+    for (const [id, spot, on] of [['queue', seats, s.stop !== 'exam' && (far || s.stop === 'triage') && counts.queue > 0], ['stuck', beds, far && s.stop !== 'triage' && s.stop !== 'exam' && counts.stuck > 0]] as const) {
+      const el = get(id), p = put(el, spot.x, far ? spot.y : 2, spot.z, told && on && !trail0)
+      if (!p || !el) { aside[id] = 0; continue }
+      const half = el.offsetWidth / 2, need = half + (name?.offsetWidth ?? 0) / 2 + 6
+      let x = p.x
+      if (tag && Math.abs(tag.y - 18 - p.y + 13) < 34 && Math.abs(tag.x - p.x) < need) { x = tag.x + (p.x >= tag.x ? need : -need); if (x !== inside(x, half)) x = tag.x - (x - tag.x) }
+      aside[id] += (x - p.x - aside[id]) * (latest.current.reduced ? 1 : .18)
+      el.style.transform = `translate(${(p.x + aside[id]).toFixed(1)}px,${p.y.toFixed(1)}px)`
+    }
     for (const [name, n] of [['queue', counts.queue], ['stuck', counts.stuck]] as const) { const b = get(name)?.querySelector('b'); if (b && b.textContent !== String(n)) b.textContent = String(n) }
     const up = s.stop === 'board' || s.stop === 'morning' || s.stop === 'change' ? crowd.boarders(s.minute) : []
     for (let i = 0; i < 7; i++) { const f = up[i]; put(get('up' + i), f?.x ?? 0, (f?.y ?? 0) + 1.22, f?.z ?? 0, !!f && f !== zhou) }
@@ -127,7 +142,7 @@ export function Building(props: Props) {
       const rest = trail?.rests.find(q => q.id === id), dot = lines.querySelector(`[data-line="${id}"]`)!
       dot.setAttribute('r', rest ? (Math.sqrt(rest.minutes) * .95).toFixed(1) : '0')
       if (rest) { const q = engine.project(...rest.at); dot.setAttribute('cx', q.x.toFixed(1)); dot.setAttribute('cy', q.y.toFixed(1)) }
-      put(get('wait-' + id), rest?.at[0] ?? 0, rest?.at[1] ?? 0, rest?.at[2] ?? 0, !!rest, rest ? -Math.sqrt(rest.minutes) * .95 - 8 : 0)
+      put(get('wait-' + id), rest?.at[0] ?? 0, rest?.at[1] ?? 0, rest?.at[2] ?? 0, !!rest, rest ? -Math.sqrt(rest.minutes) * .95 - 8 : 0, true)
     }
     const blood = s.stop === 'exam' || (s.stop === 'change' && s.change === 'early') ? bloodOf(s.change, s.minute) : null, tube = lines.querySelector('[data-line="tube"]')!, drop = lines.querySelector('[data-line="drop"]')!
     tube.setAttribute('d', blood ? line(blood.way) : '')

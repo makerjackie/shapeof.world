@@ -10,7 +10,7 @@
 
 /* Words over the building sit on the sky or the ground, never on a panel. */
 .hospital-stage:not([data-room])::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(90deg, #0a0f14c4, #0a0f1466 24%, transparent 40%), linear-gradient(180deg, #070b0f8c, transparent 96px), linear-gradient(0deg, #070b0fa6, transparent 132px); }
+  background: linear-gradient(90deg, #0a0f1499, #0a0f1459 24%, transparent 40%), linear-gradient(180deg, #070b0f80, transparent 92px), linear-gradient(0deg, #070b0f99, transparent 120px); }
 .hospital-stage[data-room]::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, #0a0d10b8, #0a0d104d 27%, transparent 48%), linear-gradient(180deg, #070a0d80, transparent 104px), linear-gradient(0deg, #070a0dc2, transparent 32%); }
 .experience-page[data-overlays-hidden='true'] .hospital-stage::before { display: none; }
@@ -18,7 +18,6 @@
 .hospital-stage .hospital-title h1 { max-width: 5.08em; line-height: 1.14; text-wrap: pretty; }
 .hospital-stage .hospital-title h1:lang(en) { max-width: 5.4em; }
 .hospital-stage .hospital-title > p:not(.wk-kicker) { max-width: 23em; text-wrap: pretty; }
-.hospital-stage .hospital-title .wk-kicker { font-variant-numeric: tabular-nums; }
 .hospital-stage .wk-title .wk-tabs { position: relative; inset: auto; transform: none; pointer-events: auto; width: max-content; max-width: 100%; }
 .hospital-stage .wk-title .wk-tabs button { padding-inline: 14px; }
 .hospital-stage .wk-tools button { background: #0b1116a6; border: 1px solid #e3e6e52e; }
@@ -41,9 +40,9 @@
 @keyframes hospital-rise { 50% { transform: translateY(-4px); } }
 .hospital-marks > .hospital-ring { width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 1.5px solid #fffaf0; }
 .hospital-count, .hospital-wait, .hospital-blood { font-size: 13px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: #fffaf0; text-shadow: 0 0 4px #0b1116, 0 1px 8px #0b1116; }
-.hospital-count b { margin-left: 3px; font-size: 24px; font-weight: 620; letter-spacing: -.02em; }
+.hospital-count b { margin-left: 2px; font-size: 19px; font-weight: 640; letter-spacing: -.02em; vertical-align: -1px; }
 .hospital-wait, .hospital-count { translate: -50% -100%; }
-.hospital-wait { padding: 5px 9px; border-radius: 6px; background: #0b1116d9; text-shadow: none; font-weight: 560; }
+.hospital-wait, .hospital-count { padding: 5px 9px; border-radius: 6px; background: #0b1116d9; text-shadow: none; font-weight: 560; }
 .hospital-blood { translate: 11px -50%; }
 .wk .hospital-marks > .hospital-name { padding: 5px 9px; border-radius: 7px; background: var(--wk-accent); color: #1b0d09; font-size: 13px; line-height: 1.1; font-weight: 640; translate: -50% calc(-100% - 7px); pointer-events: auto; transition: opacity .2s; }
 .wk .hospital-marks > .hospital-name::before { content: ''; position: absolute; inset: -9px -10px -14px; }
@@ -53,7 +52,7 @@
 /* The whole night on one thin line. */
 .hospital-line { position: absolute; z-index: 3; left: 50%; bottom: calc(var(--wk-rail) + 76px); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: min(700px, 100cqw - 224px); height: 50px; padding: 0 18px 0 7px; border-radius: 30px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .wk .hospital-line > .wk-round { flex: none; width: 36px; height: 36px; background: #f2eee61c; }
-.hospital-line > output { flex: none; min-width: 40px; text-align: right; font-size: 14px; }
+.hospital-line > output { flex: none; min-width: 46px; text-align: right; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .hospital-track { position: relative; flex: 1; height: 100%; }
 .hospital-track > i, .hospital-track > em { position: absolute; top: 50%; height: 4px; margin-top: -2px; font-style: normal; }
 .hospital-track > i { background: #e8e4da38; border-radius: 2px; }
@@ -62,11 +61,18 @@
 .hospital-track > i[data-part='bed']::before, .hospital-track > i[data-part='chair']::before { background: var(--wk-accent); }
 .hospital-track > i[data-part='bed'] > span { position: absolute; left: 50%; top: -17px; transform: translateX(-50%); white-space: nowrap; line-height: 1; }
 .hospital-track > em { top: calc(50% + 11px); height: 2px; background: #e8e4da80; }
-.hospital-track > em > span { position: absolute; right: 0; top: -19px; white-space: nowrap; line-height: 1; color: var(--wk-soft); }
+.hospital-track > em > span { position: absolute; right: 0; top: -31px; white-space: nowrap; line-height: 1; color: var(--wk-soft); }
 .hospital-track[data-compare] > i > span { display: none; }
 .hospital-track > b { position: absolute; top: 50%; width: 3px; height: 22px; margin: -11px 0 0 -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px #10161b; }
 .hospital-track .wk-slider { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .hospital-track:has(:focus-visible) { outline: 2px solid var(--wk-accent); outline-offset: 2px; border-radius: 8px; }
+
+/* On a wide screen the line stands in the column of words, and the building has the rest to itself. */
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .hospital-line { left: var(--wk-edge); transform: none; width: min(440px, 33cqw); }
+  /* The choices sit inside the words here, so the heading need not make room for them. */
+  .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: calc(var(--wk-top) + 30px); }
+}
 
 /* Rooms behind the doors. */
 .hospital-target { position: absolute; left: -20px; top: -20px; pointer-events: auto; }
@@ -88,6 +94,7 @@
   .hospital-stage:not([data-room])::before { background: linear-gradient(180deg, #0a0f14d1, #0a0f1494 24%, transparent 36%), linear-gradient(0deg, #070b0fd1, transparent 25%); }
   .hospital-stage[data-room]::before { background: linear-gradient(180deg, #0a0d10c2, #0a0d1066 24%, transparent 38%), linear-gradient(0deg, #070a0de0, transparent 34%); }
   .hospital-stage .hospital-title { max-width: 89cqw; }
+  .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: calc(var(--wk-top) + 14px); }
   .hospital-stage .hospital-title h1 { font-size: clamp(29px, 8.65cqw, 56px); max-width: none; }
   .hospital-stage .hospital-title h1:lang(en) { max-width: 100%; }
   .hospital-stage .hospital-title > p:not(.wk-kicker) { max-width: 100%; line-height: 1.5; }
@@ -98,6 +105,7 @@
   .wk:has(.hospital-line) .wk-tools { bottom: calc(var(--wk-rail) + 128px); }
   .hospital-stage .wk-tools button { width: 37px; height: 37px; }
   .hospital-stage:has(.wk-transport) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 160px); }
+  .hospital-stage:has(.wk-transport > p) .wk-tools { bottom: calc(var(--wk-rail) + 184px); }
   .hospital-stage .wk-card { max-height: 38cqh; }
   .hospital-stage:has(.hospital-line) .wk-card { bottom: calc(var(--wk-rail) + 130px); }
   .hospital-slice { width: min(29cqw, 168px); top: 50%; right: 5cqw; }
@@ -105,18 +113,19 @@
   .hospital-slice .wk-slider { display: block; height: 27px; }
 }
 @container (max-height: 740px) and (orientation: portrait) {
-  .hospital-stage .hospital-title { top: calc(var(--wk-top) + 5px); }
+  .hospital-stage .hospital-title, .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: calc(var(--wk-top) + 5px); }
   .hospital-stage .hospital-title h2 { font-size: 21px; margin: 5px 0; }
   .hospital-stage .hospital-title > p:not(.wk-kicker) { font-size: 13px; }
   .hospital-stage .wk-transport { bottom: calc(var(--wk-rail) + 68px); }
   .hospital-stage .wk-transport > div { height: 46px; }
   .hospital-stage:has(.wk-transport) .wk-tools { bottom: calc(var(--wk-rail) + 144px); }
+  .hospital-stage:has(.wk-transport > p) .wk-tools { bottom: calc(var(--wk-rail) + 164px); }
   .hospital-stage .wk-actions { margin-top: 6px; }
   .hospital-line { bottom: calc(var(--wk-rail) + 60px); height: 44px; }
   .wk:has(.hospital-line) .wk-tools { bottom: calc(var(--wk-rail) + 110px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .hospital-stage .hospital-title, .hospital-stage .hospital-title.is-opening { top: max(54px, var(--wk-top)); left: max(22px, env(safe-area-inset-left, 0px) + 8px); max-width: 31cqw; transform: none; }
+  .hospital-stage .hospital-title, .hospital-stage .hospital-title.is-opening, .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: max(54px, var(--wk-top)); left: max(22px, env(safe-area-inset-left, 0px) + 8px); max-width: 31cqw; transform: none; }
   .hospital-stage .hospital-title h1 { font-size: clamp(26px, 4.35cqw, 37px); margin: 0 0 8px; }
   .hospital-stage .hospital-title h2 { font-size: 19px; margin: 4px 0; line-height: 1.24; }
   .hospital-stage .wk-actions { margin-top: 8px; }
@@ -132,6 +141,6 @@
   .hospital-stage .wk-transport > div { height: 36px; font-size: 12px; }
   .hospital-slice { width: min(18cqw, 33cqh); top: 43%; right: 62px; }
   .hospital-slice label { gap: 4px; margin-top: 0; font-size: 12px; }
-  .hospital-count b { font-size: 19px; }
+  .hospital-count b { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .hospital-up svg { animation: none; } }

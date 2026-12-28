@@ -3,7 +3,7 @@ import * as T from 'three'
 export const shared = {
   lamps: { value: Array.from({ length: 6 }, () => new T.Vector3()) },
   lightMap: { value: null as T.Texture | null },
-  time: { value: 0 },
+  time: { value: 0 }, awake: { value: 0 },
   above: { value: new T.Vector3() }, horizon: { value: new T.Vector3() }, earth: { value: new T.Vector3() },
 }
 const decode = 'vec3 place(vec3 p) { return p * 64. - vec3(32., 8., 32.); }\nvec3 linear(vec3 c) { return c * c * (c * .305306 + .682171) + c * .012523; }\n'
@@ -38,7 +38,7 @@ void main() { vec3 p = place(position); at = vec2(uv.x, 1. - uv.y); colour = lin
 void main() {
   vec3 m = pow(texture2D(lightMap, at).rgb, vec3(2.2));
   vec3 light = m.r * lamp + m.g * lamps[2] + m.b * lamps[5];
-  if (cut > 8.5) light = lamps[5] * .62 + vec3(.012, .013, .015);
+  if (cut > 8.5) light = lamps[5] * .66 + vec3(.02, .022, .026);
   gl_FragColor = vec4(develop(colour * light), 1.);
 }`,
   })
@@ -120,6 +120,19 @@ export function skyMaterial() {
     vertexShader: 'varying vec2 q; void main() { q = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1., 1.); }',
     fragmentShader: `varying vec2 q; uniform vec3 above; uniform vec3 horizon; uniform float line;
 void main() { float k = smoothstep(0., 1., clamp((q.y - line) / .78, 0., 1.)); vec3 c = mix(horizon, above, pow(k, .62)); gl_FragColor = vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., 1.); }`,
+  })
+}
+/** Buildings far off: the colour of the haze at the foot, a little darker than the sky at the top. */
+export function cityMaterial() {
+  return new T.ShaderMaterial({
+    side: T.DoubleSide, uniforms: { above: shared.above, horizon: shared.horizon, awake: shared.awake },
+    vertexShader: 'attribute float kind; varying float k; varying float y; void main() { k = kind; y = position.y; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying float k; varying float y; uniform vec3 above; uniform vec3 horizon; uniform float awake;
+void main() {
+  vec3 c = mix(horizon * .96, mix(horizon, above, .5) * .86, smoothstep(-3., 13., y));
+  if (k >= 0.) c = mix(c, mix(c, vec3(.86, .68, .44), .62), smoothstep(k, k + .03, awake));
+  gl_FragColor = vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., 1.);
+}`,
   })
 }
 export function earthMaterial() {

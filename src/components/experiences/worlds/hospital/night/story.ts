@@ -96,7 +96,8 @@ export function roomFor(stop: NightStop, w: number, h: number, hidden: boolean):
     return h < 700 ? { x: .5, y: .535, w: .98, h: .4 } : { x: .5, y: .525, w: .98, h: .47 }
   }
   if (low) return { x: .665, y: stop === 'hospital' || stop === 'rooms' ? .47 : .42, w: .63, h: stop === 'hospital' || stop === 'rooms' ? .74 : .62 }
-  return stop === 'hospital' || stop === 'rooms' ? { x: .655, y: .475, w: .65, h: .78 } : { x: .655, y: .455, w: .65, h: .7 }
+  // The night line stands on the left, under the words, so the building gets the full height.
+  return { x: .655, y: .48, w: .65, h: .8 }
 }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const soft = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
@@ -104,15 +105,15 @@ const soft = (a: number, b: number, x: number) => { const k = Math.min(1, Math.m
 export function shotFor(stop: NightStop, minute: number, hero: { x: number; y: number }, upright: boolean): Shot {
   const p = shareOf(stop, minute)
   switch (stop) {
-    case 'hospital': return { x: -.6, y: 7.5, w: 26.5, h: 25, yaw: -.13, pitch: .085 }
-    case 'triage': return upright ? { x: -8.6, y: 1.8, w: 8.2, h: 7.4, yaw: .06, pitch: .15 } : { x: -7.7, y: 1.8, w: 11.6, h: 5.4, yaw: .08, pitch: .15 }
-    case 'exam': return upright ? { x: Math.min(6.4, Math.max(-1, hero.x)), y: mix(-.2, 0, p), w: 11, h: 9.6, yaw: 0, pitch: .13 } : { x: 3.1, y: -.1, w: 18.6, h: 8.7, yaw: -.05, pitch: .12 }
+    case 'hospital': return { x: upright ? 0 : -.4, y: upright ? 7.8 : 8.3, w: upright ? 24.9 : 26, h: 26, yaw: -.13, pitch: .085 }
+    case 'triage': return upright ? { x: -8.6, y: 1.8, w: 8.2, h: 7.4, yaw: .06, pitch: .15 } : { x: -5.5, y: 1.8, w: 15.2, h: 5.4, yaw: .06, pitch: .14 }
+    case 'exam': return upright ? { x: 2.7, y: 1.9, w: 13.4, h: 12.6, yaw: 0, pitch: .12 } : { x: 0, y: 1.9, w: 26, h: 13, yaw: -.05, pitch: .11 }
     case 'board': {
       const out = soft(.1, .34, p)
-      return { x: mix(hero.x + (upright ? 0 : .8), 0, out), y: mix(1.6, 9.2, out), w: mix(upright ? 6 : 8, 25, out), h: mix(4.6, 20.6, out), yaw: mix(.05, -.07, out), pitch: mix(.16, .09, out) }
+      return { x: mix(hero.x + (upright ? 0 : .4), 0, out), y: mix(1.6, upright ? 8.6 : 8.3, out), w: mix(upright ? 6 : 9.5, 25, out), h: mix(4.6, upright ? 21 : 26, out), yaw: mix(.05, -.07, out), pitch: mix(.16, .09, out) }
     }
-    case 'morning': case 'change': return { x: 0, y: 9.2, w: 25, h: 20.6, yaw: -.07, pitch: .09 }
-    case 'rooms': return { x: 0, y: 7.4, w: 25.4, h: 24.6, yaw: .06, pitch: .09 }
+    case 'morning': case 'change': return { x: 0, y: upright ? 8.6 : 8.3, w: 25, h: upright ? 21 : 26, yaw: -.07, pitch: .09 }
+    case 'rooms': return { x: 0, y: 8.1, w: 25.2, h: 26, yaw: .06, pitch: .09 }
   }
 }
 export { clock }
