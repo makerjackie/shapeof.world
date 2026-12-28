@@ -10,8 +10,8 @@ import {useReactionPlayback} from './reaction-playback'
 import {reactionPresentation} from './reaction-presentation'
 
 /** The stage is the picture; everything to choose, scrub and read stands beside it (below it on a phone). */
-/** The serif face has no small figures of its own, so H₂O and Cu²⁺ are set with real sub- and superscripts. */
-const formula=(text:string)=>text.split(/([₀-₉]+|[²³⁺]+)/).map((part,i)=>i%2===0?part:/[₀-₉]/.test(part)?<sub key={i}>{part.normalize('NFKC')}</sub>:<sup key={i}>{part.normalize('NFKC')}</sup>)
+/** The serif face has no small figures of its own, so H₂O, Cu²⁺ and ²²²Rn are set with real sub- and superscripts. */
+const formula=(text:string)=>text.split(/([₀-₉]+|[²³¹⁴-⁹⁰⁺⁻]+)/).map((part,i)=>i%2===0?part:/[₀-₉]/.test(part)?<sub key={i}>{part.normalize('NFKC')}</sub>:<sup key={i}>{part.normalize('NFKC')}</sup>)
 
 export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,active=true,cue=0,onTried,onSpectrum,onPower}:{
  symbol:string;reduced:boolean;active?:boolean;onInteract:()=>void;onDiscovery:(id:string)=>void
@@ -37,7 +37,8 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
  useEffect(()=>{const c=canvas.current;if(!c)return;const ro=new ResizeObserver(()=>render.current());ro.observe(c);const io=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting));io.observe(c);return()=>{ro.disconnect();io.disconnect()}},[])
  const neon=experiment?.id==='Ne-power'
  const powered=progress>.13
- const start=()=>{onInteract();onTried?.();playback.play()}
+ /** On a phone the button can sit below the picture: bring the picture back before it moves. */
+ const start=()=>{onInteract();onTried?.();canvas.current?.parentElement?.scrollIntoView({block:'nearest',behavior:reduced?'auto':'smooth'});playback.play()}
  const setPower=(on:boolean)=>{onInteract();onTried?.();if(on)playback.seek(1);else playback.reset();onPower?.(on)}
  function togglePower(){
   // Keep a held keyboard key or a burst of taps from flashing the tube.
@@ -56,7 +57,7 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
  const predictions:Record<ExhibitEffect,string>={bubbles:words.bubbles,deposit:words.deposit,oxide:words.oxide,burn:words.burn,melt:words.melt,glow:words.glow,still:words.still,decay:words.decay}
  const alternatives:Record<ExhibitEffect,ExhibitEffect[]>={bubbles:['still','bubbles','melt'],deposit:['deposit','still','bubbles'],oxide:['melt','oxide','still'],burn:['still','melt','burn'],melt:['bubbles','melt','still'],glow:['burn','still','glow'],still:['bubbles','deposit','still'],decay:['still','decay','glow']}
  return <section className="pm-lab" data-running={running} data-beat={beat} data-effect={experiment.effect} style={{'--reaction-color':presentation.color} as CSSProperties} aria-labelledby={`${id}-title`}>
-  <div className="pm-lab-stage">
+  <div className="pm-lab-stage" style={{scrollMarginTop:16}}>
    <canvas ref={canvas} aria-label={experimentText(experiment,'title',locale)} role="img"/>
    {neon?<button className="pm-neon-power" type="button" aria-pressed={powered} aria-label={tx('氖气管电源')} onClick={togglePower}>
      <span><Power aria-hidden="true"/>{powered?(en?'Switch off':'关灯'):(en?'Switch on':'接通电源')}</span>
@@ -77,7 +78,7 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
    <div className="pm-lab-result" aria-live="polite">{finished&&<>
     {!neon&&<><b>{experimentText(experiment,'result',locale)}</b>
      {guess&&<p>{guess===experiment.effect?words.predictionCorrect:words.predictionDifferent}</p>}
-     {experiment.equation!=='—'&&<p className="pm-equation">{experiment.equation}</p>}
+     {experiment.equation!=='—'&&<p className="pm-equation">{formula(experiment.equation)}</p>}
      <p>{experimentText(experiment,'explanation',locale)}</p></>}
     <a href={experiment.source} target="_blank" rel="noreferrer">{tx('查看现象依据')}<ArrowUpRight aria-hidden="true"/></a>
    </>}</div>

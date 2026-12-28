@@ -13,7 +13,7 @@ export function drawReactionScene(ctx: CanvasRenderingContext2D, width: number, 
   ctx.save()
   const tall = effect === 'deposit' || effect === 'still' || effect === 'burn'
   const scale = Math.min(width / (effect === 'bubbles' ? 540 : 500), height / (tall ? 540 : 470))
-  const base = effect === 'decay' ? .5 : tall ? .83 : effect === 'melt' ? .66 : .74
+  const base = effect === 'decay' ? .5 : tall ? .8 : effect === 'melt' ? .66 : .74
   ctx.translate(width / 2, height * base)
   ctx.scale(scale, scale)
   const view = [width / scale + 2, -height * base / scale - 1, height * (1 - base) / scale + 1] as const
@@ -221,24 +221,25 @@ function metal(p: Pen, symbol: string) {
 }
 const lean = -.26
 /** Dry above the water, wider and shifted below it, the way a beaker of water shows a spoon. */
-function immersed(p: Pen, x: number, y: number, draw: () => void) {
+function immersed(p: Pen, x: number, y: number, draw: () => void, angle = lean) {
   p.save()
   p.beginPath(); p.rect(-200, -v0, 400, v0 + 60); p.clip()
   p.translate(x + 7, y)
   p.scale(1.24, 1)
-  p.rotate(lean)
+  p.rotate(angle)
   draw()
   p.restore()
 }
 const v0 = beaker.level
 
 function inBeaker(p: Pen, [width, top, bottom]: Window, symbol: string, t: number, rgb: string, color: number, below: (arrived: number) => void, over: (arrived: number) => void) {
-  const v = beaker, arrive = smooth(.02, .16, t), y = mix(-304, -122, arrive), x = 6
+  // It waits slanted above the rim, clear of the words, and swings upright before it goes in.
+  const v = beaker, turn = smooth(0, .07, t), arrive = smooth(.04, .17, t), angle = mix(1.1, lean, turn), y = mix(-322, -122, arrive), x = mix(40, 6, turn)
   room(p, width, top, bottom, 196, 1)
   footing(p, v, rgb, color)
   behind(p, v)
-  const dry = () => { p.save(); p.translate(x, y); p.rotate(lean); metal(p, symbol); p.restore() }
-  water(p, v, rgb, color, () => { if (arrive > .2) { immersed(p, x, y, () => metal(p, symbol)); below(arrive) } })
+  const dry = () => { p.save(); p.translate(x, y); p.rotate(angle); metal(p, symbol); p.restore() }
+  water(p, v, rgb, color, () => { if (arrive > .2) { immersed(p, x, y, () => metal(p, symbol), angle); below(arrive) } })
   surface(p, v, rgb, color, () => {
     const age = (t - .1) / .4
     if (age > 0 && age < 1) for (let i = 0; i < 3; i++) {
@@ -254,7 +255,7 @@ function inBeaker(p: Pen, [width, top, bottom]: Window, symbol: string, t: numbe
   dry()
   p.restore()
   over(arrive)
-  tweezers(p, x - Math.sin(lean) * -118 + 8, y - 118, smooth(.17, .32, t), 1.05)
+  tweezers(p, x + 118 * Math.sin(angle) + 8 * Math.cos(angle), y - 118 * Math.cos(angle), smooth(.18, .32, t), 1.05)
   front(p, v, true)
 }
 
