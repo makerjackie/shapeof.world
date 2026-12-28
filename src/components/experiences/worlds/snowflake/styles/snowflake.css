@@ -64,6 +64,8 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.sf-facts) .wk-title { max-width: 28cqw; }
   .wk:has(.sf-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
+  .wk:has(.sf-facts) .wk-actions:lang(en) { width: 48cqw; }
+  .wk:has(.sf-pad) .sf-facts { width: auto; }
   .sf-facts > div { display: flex; align-items: baseline; gap: 8px; }
   .sf-facts dd { font-size: 16px; }
   .wk:has(.sf-pad) .wk-title { max-width: 40cqw; }
