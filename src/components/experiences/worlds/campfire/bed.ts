@@ -36,6 +36,8 @@ export const LOG_FALL = .55
 /** The log only smokes for this long. Then its gas catches. */
 export const SMOKES = 3.2
 const CATCHES = 1.5
+/** After the flare-up a coat of char holds back the gas, and the fire settles down again. */
+const SETTLES = [SMOKES + 5, SMOKES + 12] as const, SETTLED = .45
 const LID_SECONDS = .85
 export const BUCKET = 1.5
 /** Two buckets put the bed out, one does not. */
@@ -77,7 +79,7 @@ export function effects(bed: Bed): Effects {
   const { log } = bed
   return {
     cover: bed.lid,
-    kindle: log === null ? 0 : ramp(SMOKES, SMOKES + CATCHES, log) * gas(bed),
+    kindle: log === null ? 0 : ramp(SMOKES, SMOKES + CATCHES, log) * (1 - (1 - SETTLED) * ramp(SETTLES[0], SETTLES[1], log)) * gas(bed),
     vapour: log === null ? 0 : ramp(.05, .7, log) * (1 - ramp(SMOKES + .4, SMOKES + 2.4, log)) * bed.heat,
     steam: bed.pour > 0 ? 1 : 0,
   }

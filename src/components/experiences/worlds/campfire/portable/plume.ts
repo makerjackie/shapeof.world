@@ -101,7 +101,7 @@ void main(){
     // Steam rises as a rounded column, never out to the walls of the grid.
     vec2 off = p.xz+.16*coarse.xz;
     float column = (1.-smoothstep(.20,.57,length(off)*(1.12-.12*height)))*(1.-smoothstep(1.25,1.78,p.y+.3*coarse.y));
-    float cloud = local.w*(.35+4.6*steam)*mix(1.,column,min(1.,steam*3.));
+    float cloud = local.w*(.35+3.2*steam)*mix(1.,column*sqrt(column),min(1.,steam*3.));
     float ash = (cloud+soot*1.19) * (1.-redHeat) * max(.08,1.+detail*mix(2.5,1.5,steam));
     vec3 reflected = mix(vec3(.045,.058,.087),vec3(.052,.060,.070),min(1.,steam*2.))*(1.+1.5*steam*night)
       + (fire*mix(vec3(.053,.027,.009),vec3(.050,.032,.0155),min(1.,steam*2.))*(1.+.9*steam) + afterglow*vec3(.018,.003,.0004)*steam)/(.16+p.y*p.y);

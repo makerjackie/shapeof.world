@@ -15,6 +15,10 @@ describe('what hands do to the fire', () => {
     const caught = run(smoking, hands, SMOKES + 2)
     expect(effects(caught).kindle).toBeGreaterThan(.95)
     expect(effects(caught).vapour).toBeLessThan(.05)
+    // Then the flare-up dies down, though the log keeps burning.
+    const later = run(caught, { ...HANDS, log: true }, 12)
+    expect(effects(later).kindle).toBeGreaterThan(.3)
+    expect(effects(later).kindle).toBeLessThan(.6)
     expect(run(caught, HANDS, .1).log).toBeNull()
   })
 
