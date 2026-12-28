@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowsLeftRight, HandTap, Info, Keyboard, SlidersHorizontal, UsersThree } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -10,7 +10,7 @@ import { rules, type Person, type Rule, type Run } from './model'
 import { Stage, type Anchor, type Hit } from './scene/stage'
 import { delivered, facts, HEAVY, HER, longest, many, meanWait, oldSteps, PRESS, runOf, sendings, stepIds, USUAL, type StepId } from './story'
 import { useLiftSound } from './sound'
-import { viewOf } from './views'
+import { isUpright, viewOf } from './views'
 import { Spread } from './Spread'
 import './styles/elevator-dispatch.css'
 
@@ -30,7 +30,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   })
   const [time, setTime] = useState(0), [playing, setPlaying] = useState(true), [who, setWho] = useState<Hit | null>(null), [about, setAbout] = useState(false), [broken, setBroken] = useState(false), [ready, setReady] = useState(false), [moved, setMoved] = useState(false)
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), stage = useRef<Stage | null>(null), latest = useRef(s); latest.current = s
-  const [box, setBox] = useState({ w: 1440, h: 900 })
+  const [box, setBox] = useState({ w: 1440, h: 900 }), root = useRef<HTMLDivElement>(null), [head, setHead] = useState({ key: '', px: 0 })
   const { step } = s, trial = useMemo(() => sendings(), []), sent = s.sent >= 0 ? trial[s.sent] : null
   const usual = useMemo(() => step === 'forgot' ? longest(runOf(USUAL.seed, USUAL.rush, 'total'), USUAL.from, 300) : null, [step]), fairly = usual && runOf(USUAL.seed, USUAL.rush, 'fair').people[usual.id]
 
@@ -56,7 +56,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
   }, [])
   useEffect(() => { if (stage.current) stage.current.still = calm }, [calm])
   const cut = useRef(true)
-  useEffect(() => { const t = stage.current; if (!t) return; t.setView(viewOf(step, box.w, box.h, usual?.from), cut.current); if (ready) cut.current = false }, [step, box, ready, usual])
+  useEffect(() => { const t = stage.current; if (!t) return; t.setView(viewOf(step, box.w, box.h, usual?.from, head.px), cut.current, step === 'lobby' && !isUpright(box.w, box.h) ? { y: 4.4, zoom: .52, sy: .62 } : undefined); if (ready) cut.current = false }, [step, box, ready, usual, head])
   useEffect(() => {
     const t = stage.current; if (!t) return
     t.setPace(scene.pace); t.setRuns(scene.runs); t.from = scene.from; t.until = scene.playing ? scene.until : Infinity; t.loop = scene.loop; t.seek(scene.from); t.playing = scene.playing
@@ -102,30 +102,36 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
     if (step === 'compare') return { title: tx('派之前，先算一算'), text: tx('两栋楼，同一批人，同一分钟。左边谁近派谁。右边先算一遍，怎么派，大家加起来等得最少。') }
     if (step === 'forgot' && usual && fairly) return s.fair ? { title: tx('等久了的人，说话要更响'), text: say('改一条规矩：等过一分钟，他的时间就越算越重。这次 {n} 秒就有车来接，全楼平均只多等 {d} 秒。', { n: sec(fairly.wait), d: sec(meanWait(runOf(USUAL.seed, USUAL.rush, 'fair'), USUAL.from, USUAL.until) - meanWait(runOf(USUAL.seed, USUAL.rush, 'total'), USUAL.from, USUAL.until)) }) }
       : { title: tx('平均短了，有人却被忘了'), text: say('还是右边那栋。{f} 楼这位想下楼，可每次一算，专门停下来接一个人都不划算。', { f: usual.from }) }
-    if (step === 'ask') return { title: tx('进门先说去几楼'), text: tx('人再多一半，怎么算都不够用了。左边进了电梯才按楼层。右边在大堂先按，每部只跑两三层，停得少，回来得快。') }
+    if (step === 'ask') return { title: tx('进门先说去几楼'), text: tx('人再多一半，怎么算都不够用。右边在大堂先按楼层，每部只跑两三层，停得少，回来得快。') }
     if (step === 'lab') return { title: tx('换你来管'), text: tx('选一种派法，再拖一拖人数。多来几个人，队伍会突然收不住。') }
     return { title: tx('电梯慢，慢在停'), text: say('一楼直上八楼只要 {a} 秒，中间每停一站，再加 {b} 秒。让顺路的人坐同一部，整栋楼都快。', { a: sec(facts.express), b: sec(facts.stop) }) }
   }
   const person: Person | null = who && who.person !== null ? scene.runs[who.tower]?.people[who.person] ?? null : null
   const tell = (p: Person) => time < p.board ? say(p.to === 1 ? '下楼 · 等了 {n} 秒' : '去 {f} 楼 · 等了 {n} 秒', { f: p.to, n: Math.max(0, Math.floor(time - p.at)) }) : say(p.to === 1 ? '下楼 · 等了 {n} 秒才上车' : '去 {f} 楼 · 等了 {n} 秒才上车', { f: p.to, n: Math.round(p.wait) })
-  const upright = box.w <= 720 || box.w / box.h < .9, twin = scene.runs.length === 2, opening = step === 'lobby', { title, text } = words(), started = time > scene.from + 25
+  const upright = isUpright(box.w, box.h), twin = scene.runs.length === 2, opening = step === 'lobby', { title, text } = words(), started = time > scene.from + 25
   const tower = (i: number) => step === 'ask' ? { name: tx(i ? '先问几楼' : '先算总数'), before: tx('送上去'), value: delivered(scene.runs[i], HEAVY.from, time), unit: tx('人') } : { name: tx(i ? '先算总数' : '谁近派谁'), before: tx('平均等'), value: Math.round(meanWait(scene.runs[i], USUAL.from, time)), unit: tx('秒') }
+
+  // On an upright page the building begins where the words end. Within one step it only ever moves down.
+  useLayoutEffect(() => {
+    const el = root.current?.querySelector<HTMLElement>('.wk-title'), key = [step, box.w, box.h].join(); if (!el || !upright) return
+    const px = el.offsetTop + el.offsetHeight; setHead(old => old.key === key && old.px >= px ? old : { key, px })
+  }, [step, box, upright, title, text])
 
   return (
     <WorldStage id={ID} label={tx('三部电梯，为什么我还在等？')} controls={controls} shade="none">
-      <div className="el-world" data-step={step} data-ready={ready || undefined} data-sent={s.sent >= 0 ? LIFTS[s.sent] : undefined} data-fair={s.fair || undefined}>
+      <div ref={root} className="el-world" data-step={step} data-ready={ready || undefined} data-sent={s.sent >= 0 ? LIFTS[s.sent] : undefined} data-fair={s.fair || undefined}>
         <div ref={host} className="el-stage"><canvas ref={canvas} role="img" aria-label={say('一栋剖开的八层办公楼，三部电梯正在运人，现在有 {n} 个人在等。', { n: scene.runs[0].people.filter(p => p.at <= time && p.board > time).length })} /></div>
         {twin && <i className="el-seam" style={{ left: `${(viewOf(step, box.w, box.h).cut ?? .5) * 100}%` }} />}
         {broken && <p className="el-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
         <div className="el-marks" data-experience-overlay="true">
-          {ready && twin && scene.runs.map((r, i) => { const v = tower(i); return <div key={step + i} ref={follow({ tower: i, at: [0, 34.1, 0] })} className="el-sum" data-best={i === 1 || undefined}><h3>{v.name}</h3><p><small>{v.before}</small><b>{started ? v.value : 0}</b><small>{v.unit}</small></p></div> })}
-          {ready && step === 'pick' && LIFTS.map((l, i) => <button key={l} ref={follow({ tower: 0, car: i, dy: 3.05 })} type="button" className="el-lift" data-on={s.sent === i || undefined} aria-label={say('派 {l}', { l })} disabled={s.sent >= 0} onClick={() => send(i)}><span>{l}</span></button>)}
+          {ready && twin && scene.runs.map((r, i) => { const v = tower(i); return <div key={step + i} ref={follow({ tower: i, at: [0, 34.1, 0] })} className="el-sum" data-best={i === 1 || undefined}><div><h3>{v.name}</h3><p><small>{v.before}</small><b>{started ? v.value : 0}</b><small>{v.unit}</small></p></div></div> })}
+          {ready && step === 'pick' && LIFTS.map((l, i) => <button key={l} ref={follow({ tower: 0, car: i, dy: 3.05 })} type="button" className="el-lift" data-on={s.sent === i || undefined} data-near={sent && s.sent === i && time > sent.wait - 5 && time < sent.arrive || undefined} aria-label={say('派 {l}', { l })} disabled={s.sent >= 0} onClick={() => send(i)}><span>{l}</span></button>)}
           {ready && step === 'pick' && <div ref={follow({ tower: 0, person: HER })} className="el-who" data-her="true"><p>{sent && time > sent.wait ? say(time > sent.arrive ? '到了' : '在车上') : say('去 8 楼 · 等了 {n} 秒', { n: Math.max(0, Math.floor(time)) })}</p></div>}
           {ready && step === 'forgot' && usual && <div key={String(s.fair)} ref={follow({ tower: 0, person: usual.id })} className="el-who" data-her="true"><p>{tell(scene.runs[0].people[usual.id])}</p></div>}
           {ready && person && !(step === 'pick' && person.id === HER) && !(step === 'forgot' && person.id === usual?.id) && <div key={`${who!.tower}/${person.id}`} ref={follow({ tower: who!.tower, person: person.id })} className="el-who"><p>{tell(person)}</p></div>}
         </div>
         {opening ? <WorldTitle opening title={<Lines text={tx('三部电梯，为什么我还在等？')} />} text={tx('早上八点四十七，整栋楼的人都要上去。')} />
-          : <WorldTitle key={step} title={title} text={text}>{!upright && aside()}</WorldTitle>}
+          : <WorldTitle key={step} title={<Lines text={title} />} text={text}>{!upright && aside()}</WorldTitle>}
         {upright && aside()}
         {step === 'lab' && <Transport label={tx('五分钟来多少人')} value={s.rush} min={40} max={120} step={5} onChange={rush => move({ rush })} start={tx('五分钟来')} readout={say('{n} 人', { n: s.rush })} />}
         {(step === 'compare' || step === 'ask' || step === 'forgot') && !about && <Transport label={tx('时间')} value={Math.min(scene.until, Math.max(scene.from, time))} min={scene.from} max={scene.until} step={1} playing={playing} playLabel={tx(playing ? '暂停' : '播放')} onPlay={() => play(!playing)} onChange={seek} readout={clock(time)} end={say('快放 {n} 倍', { n: scene.pace })} />}
@@ -148,7 +154,7 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
     if (step === 'forgot') return <Tabs label={tx('怎么算')} value={s.fair ? 'fair' : 'total'} onChange={v => move({ step: 'forgot', fair: v === 'fair' })} tabs={[{ id: 'total', label: tx('只算总数') }, { id: 'fair', label: tx('照顾久等的') }]} />
     if (step === 'lab') return <>
       <Tabs<Rule> label={tx('派法')} value={s.rule} onChange={rule => move({ rule })} tabs={rules.map(id => ({ id, label: tx(names[id]) }))} />
-      <p className="el-now" data-experience-overlay="true"><small>{tx('平均等')}</small><b>{Math.round(meanWait(scene.runs[0], 0, Math.max(time, 90)))}</b><small>{tx('秒')}</small></p>
+      <p className="el-now" data-experience-overlay="true"><small>{tx('平均等')}</small><b>{Math.round(meanWait(scene.runs[0], 60, 540))}</b><small>{tx('秒')}</small></p>
     </>
     return null
   }
@@ -163,13 +169,13 @@ export function ElevatorDispatch({ controls }: { controls: ExperienceControls })
       <p>{tx('它省的是停站。早上大家都从大堂往上走，最有用。午饭时上上下下都有人，它反而可能更慢。')}</p>
       <p>{tx('厂商和研究者给的提升从一成到一倍都有，要看楼有多高、人有多少。这里固定分了楼层，真实的系统会边算边改。')}</p>
     </Card>
-    return <Card kicker={tx('这栋楼')} title={tx('人是编的，电梯是真的')} onClose={close} closeLabel={tx('关闭')}>
-      <p>{tx('电梯每秒 1.6 米，开门 1.8 秒，关门 2.9 秒，每人进出 1 秒，一部最多 8 个人。这是英国电梯设计手册里办公楼的常用数。')}</p>
+    return <Card kicker={tx('这栋楼')} title={tx('人是编的，电梯的快慢是真的')} onClose={close} closeLabel={tx('关闭')}>
+      <p>{tx('电梯每秒 1.6 米，开门 1.8 秒，关门 2.9 秒，每人进出 1 秒，都是英国电梯设计手册里办公楼的常用数。轿厢不大，最多进 8 个人。')}</p>
       <p>{tx('谁几点来、去几楼，是按早高峰的样子随机排的。衣服越红，等得越久。人走路的快慢没有跟着快放。')}</p>
     </Card>
   }
 }
 
 /** The page breaks the question after the comma, wherever the language puts it. */
-function Lines({ text }: { text: string }) { const at = text.search(/[，,]/) + 1; return at ? <>{text.slice(0, at)}<wbr /><span className="el-line">{text.slice(at)}</span></> : <>{text}</> }
+function Lines({ text }: { text: string }) { const [, first, gap, rest] = /^(.*?[，,])(\s*)(.+)$/.exec(text) ?? []; return rest ? <><span className="el-line">{first}</span>{gap || <wbr />}<span className="el-line">{rest}</span></> : <>{text}</> }
 const clock = (t: number) => { const s = 8 * 3600 + 43 * 60 + Math.floor(t); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}` }

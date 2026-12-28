@@ -88,7 +88,9 @@ export class Stage {
   }
   setPace(pace: number) { if (pace === this.pace) return; this.pace = pace; this.towers.forEach(t => { if (t.run) t.cast(t.run, pace) }); this.dirty = true }
   seek(t: number) { this.time = t; this.towers.forEach(x => { x.jumped = true }); this.dirty = true }
-  setView(v: Views, cut = false) { this.view = v; this.held = { yaw: 0, pitch: 0, zoom: 1, dx: 0, dy: 0 }; if (cut || this.still) { this.look = null; this.hand = { ...this.held } } this.settle(); this.onRest(false) }
+  /** `from`: begin close to this place and pull back slowly. */
+  setView(v: Views, cut = false, from?: { y: number; zoom: number; sy: number }) { this.view = v; this.ease = 3.4; this.held = { yaw: 0, pitch: 0, zoom: 1, dx: 0, dy: 0 }; if (cut || this.still) { this.look = null; this.hand = { ...this.held } } this.settle(); if (cut && from && !this.still) { this.look = { ...this.aim, y: from.y, scale: this.aim.scale * from.zoom, sy: from.sy * this.height }; this.ease = 1.35 } this.onRest(false) }
+  private ease = 3.4
   get turned() { const h = this.held; return Math.abs(h.yaw) + Math.abs(h.pitch) > .02 || Math.abs(h.zoom - 1) > .02 || Math.abs(h.dx) + Math.abs(h.dy) > .1 }
   straighten() { this.held = { yaw: 0, pitch: 0, zoom: 1, dx: 0, dy: 0 }; this.dirty = true; this.onRest(false) }
 
@@ -153,7 +155,7 @@ export class Stage {
       let go = dt * this.pace; if (this.still) { this.pause += dt; go = 0; if (this.pause > .7) { go = this.pause * this.pace; this.pause = 0; this.towers.forEach(t => { t.jumped = true }) } }
       this.time += go; if (this.time >= this.until) { if (this.loop) this.seek(this.from); else { this.time = this.until; this.playing = false; this.onEnd() } } this.dirty = true
     }
-    const k = this.still ? 1 : 1 - Math.exp(-dt * 3.4), h = this.still ? 1 : 1 - Math.exp(-dt * 12), l = this.look ??= { ...this.aim }
+    const k = this.still ? 1 : 1 - Math.exp(-dt * this.ease), h = this.still ? 1 : 1 - Math.exp(-dt * 12), l = this.look ??= { ...this.aim }
     for (const key of ['x', 'y', 'sx', 'sy', 'sx2'] as const) l[key] += (this.aim[key] - l[key]) * k; l.scale *= (this.aim.scale / l.scale) ** k
     for (const key of ['yaw', 'pitch', 'zoom', 'dx', 'dy'] as const) this.hand[key] += (this.held[key] - this.hand[key]) * h
     this.draw(this.still ? 0 : dt)

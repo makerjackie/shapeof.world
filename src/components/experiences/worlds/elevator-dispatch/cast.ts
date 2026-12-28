@@ -34,6 +34,10 @@ export function laneSpot(rank: number, car: number, id: number): Point {
   const k = rank - 12
   return [SHAFTS[car] + (k % 2 ? 1.02 : -1.02) + a * .2, -3.0 + Math.floor(k / 2) * .52 + b * .1]
 }
+/** The way up from the metro, on the street: where the morning comes from. */
+export const METRO = { x: -33.7, front: -.95, back: -3.4 } as const
+/** Upstairs people come round the side of the lift core, out of its shadow. */
+const BEHIND: Point[] = [[4.5, -5.3], [5.6, -4.9], [5.5, -3.1]]
 const HALL: Point[] = [[-.15, -2.55], [1.5, -2.8], [-1.6, -2.6], [2.9, -2.4], [.6, -1.7], [-2.9, -2.5], [1.9, -1.6], [-1.2, -1.6]]
 const hallSpot = (rank: number, id: number): Point => { const s = HALL[rank % HALL.length]; return [s[0] + (dice(id, 1) - .5) * .3, s[1] + Math.floor(rank / HALL.length) * .5 + (dice(id, 2) - .5) * .2] }
 const INSIDE: Point[] = [[-.72, -5.3], [.72, -5.32], [-.25, -5.38], [.26, -5.28], [.74, -4.62], [-.74, -4.6], [.27, -4.7], [-.27, -4.66]]
@@ -67,7 +71,7 @@ export function direct(run: Run, seats: readonly Seat[], pace: number): Track[] 
     const l = line(e.floor, e.car)
     if (e.kind === 0) {
       const tr = e.who!, rank = l.reduce((a, b) => Math.max(a, b.rank + 1), 0), to = place(rank, tr), side = dice(tr.id, 3) < .5 ? -1 : 1
-      const way: Point[] = e.floor === 1 ? [[-27, -1.5 - dice(tr.id, 4) * 1.6], ...(to[0] > -11 ? [[-11.9, -1.7 - dice(tr.id, 5) * 1.4] as Point, [-9.5, to[1] * .6 - .8] as Point] : []), to] : [[side * 5.55, -5.7], [side * 5.35, -3.2], to]
+      const way: Point[] = e.floor === 1 ? [[METRO.x, -1.6 - dice(tr.id, 4)], [-30.6, -1.5 - dice(tr.id, 4) * 1.6], ...(to[0] > -11 ? [[-11.9, -1.7 - dice(tr.id, 5) * 1.4] as Point, [-9.5, to[1] * .6 - .8] as Point] : []), to] : [...BEHIND.map(([x, z]): Point => [side * x, z]), to]
       const length = span(way), t0 = e.t - length / stroll
       tr.parts.push({ t0, t1: e.t, way, length }); tr.born = t0; l.push({ who: tr, rank })
     } else if (e.kind === 1) {
@@ -97,10 +101,10 @@ export function direct(run: Run, seats: readonly Seat[], pace: number): Track[] 
     slots[slots.indexOf(tr)] = null
     const door: Point = [c + (dice(tr.id, 8) - .5) * .5, DOOR + .2], side = dice(tr.id, 9) < .5 ? -1 : 1, inner = tr.inside[0] + c === end(tr)[0] ? end(tr) : [c + tr.inside[0], tr.inside[1]] as Point, deep = span([inner, door]), leave = Math.min(deep / brisk, 1.6), t0 = t + leave * .5
     tr.parts.push({ t0: t - leave * .5, t1: t0, way: [inner, door], length: deep })
-    if (p.to === 1) { const z = -.9 - dice(tr.id, 4) * .8; go(tr, t0, [[c - .4, -1.6], [-9.5, z], [-12, -1.6], [-28, z]], stroll); tr.gone = tr.parts.at(-1)!.t1; continue }
+    if (p.to === 1) { const z = -.9 - dice(tr.id, 4) * .8; go(tr, t0, [[c - .4, -1.6], [-9.5, z], [-12, -1.6], [-30.4, z], [METRO.x, -2]], stroll); tr.gone = tr.parts.at(-1)!.t1; continue }
     const list = free[p.to - 1], sit = list.pop() ?? null
     if (sit) { tr.sit = sit; const s = Math.sign(sit.x), front = sit.z > -2.5; go(tr, t0, [[c + s * .5, -2.3], [s * 5.4, front ? -.75 : -2.75], [sit.x + sit.face * .1 + (sit.face ? 0 : .1), sit.z + (sit.face ? .62 : .35)], [sit.x, sit.z]], stroll) }
-    else { go(tr, t0, [[c + side * .5, -2.2], [side * 5.35, -3.2], [side * 5.55, -5.7]], stroll); tr.gone = tr.parts.at(-1)!.t1 }
+    else { go(tr, t0, [[c + side * .5, -2.2], ...BEHIND.map(([x, z]): Point => [side * x, z]).reverse()], stroll); tr.gone = tr.parts.at(-1)!.t1 }
   }
   return [...early, ...tracks]
 }
@@ -121,7 +125,7 @@ export const heatOf = (wait: number) => smooth(18, 95, wait)
 /** Where this person is at `t`, or null when out of the picture. */
 export function act(tr: Track, t: number, pace: number, carY: (car: number) => number, late?: Run['late']): Actor | null {
   if (t < tr.born || t > tr.gone) return null
-  const p = tr.person, alpha = Math.min(1, (t - tr.born) / (.5 * pace), (tr.gone - t) / (.5 * pace))
+  const p = tr.person, alpha = Math.min(1, (t - tr.born) / (.4 * pace), (tr.gone - t) / (.4 * pace))
   if (!p) return { track: tr, x: tr.sit!.x, y: LEVELS[tr.sit!.f], z: tr.sit!.z, yaw: tr.sit!.face * Math.PI / 2, moving: 0, clip: 'sit', heat: 0, alpha: 1, seated: true, riding: -1 }
   let i = tr.parts.length - 1; while (i > 0 && tr.parts[i].t0 > t) i--
   const at = along(tr.parts[i], t), rides = t >= p.board && t < p.exit, wait = Math.max(0, Math.min(t, p.board) - p.at)

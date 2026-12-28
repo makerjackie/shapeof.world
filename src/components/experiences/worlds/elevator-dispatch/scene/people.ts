@@ -5,7 +5,7 @@ import { dice } from '../cast'
 import type { ClipName, PeopleData } from './data'
 import { lightGLSL, toneGLSL, type Uniforms } from './light'
 
-const MOST = 220, BONES = 20
+const MOST = 260, BONES = 20
 type Clip = { frames: number; fps: number; stride: number; q: Float32Array; root: Float32Array }
 
 /** Unpacked once, shared by both buildings. */
@@ -56,7 +56,8 @@ export class People {
   constructor(private wardrobe: Wardrobe, shared: Uniforms) {
     this.texture = new T.DataTexture(this.pose, BONES * 2, MOST, T.RGBAFormat, T.FloatType); this.texture.minFilter = this.texture.magFilter = T.NearestFilter
     const uniforms = { ...shared, uPose: { value: this.texture }, uGroup: { value: 0 } }
-    this.material = new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms, vertexShader: /* glsl */`${vertexGLSL}
+    // People come and go through their edges: a share of the samples of each pixel, never a sieve of dots.
+    this.material = new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms, alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor, vertexShader: /* glsl */`${vertexGLSL}
       out vec3 vP, vN, vC; out vec3 vS;
       void main() {
         pose(position, normal, vP, vN); vec3 c = pow(tone.rgb, vec3(2.2)); float g = dot(c, vec3(.3, .6, .1));
@@ -68,7 +69,7 @@ export class People {
       in vec3 vP, vN, vC; in vec3 vS; out vec4 pixel;
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (!gl_FrontFacing) n = -n;
-        float seen = vS.x; if (seen < .99 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > seen) discard;
+        if (vS.x < .04) discard;
         int f = 0; float y = vS.z + .1; if (y > 4.9) f = int((y - 5.) / 3.6 + 1.001);
         float foot = clamp((vP.y - vS.z) / 1.1, 0., 1.);
         vec3 light;
@@ -83,7 +84,7 @@ export class People {
           light += spill(vP, n);
           float rim = pow(1. - max(0., dot(n, v)), 3.) * max(0., .5 - n.x * .6 + n.y * .3); light += vec3(1., .82, .62) * rim * .55;
         }
-        pixel = vec4(develop(vC * light), 1.);
+        pixel = vec4(develop(vC * light), vS.x);
       }` })
     this.depth = new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms, side: T.DoubleSide, vertexShader: `${vertexGLSL} void main() { vec3 a, b; pose(position, normal, a, b); gl_Position = projectionMatrix * viewMatrix * vec4(a, 1.); if (look.w < .5) gl_Position = vec4(2., 2., 2., 1.); }`, fragmentShader: 'precision highp float; out vec4 pixel; void main() { pixel = vec4(1.); }' })
     for (const shape of wardrobe.shapes) {

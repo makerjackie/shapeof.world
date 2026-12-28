@@ -11,7 +11,7 @@ in vec3 place;
 #endif
 out vec3 vP, vN, vC, vT; out vec2 vL; flat out ivec2 vK; out float vH;
 void main() {
-  vP = position; vH = 0.;
+  vP = position; vH = 0.; if (int(kind.x + .5) == 8 && vP.y < -10.) vP.y = -70.; // the ground has no end
 #ifdef LIFT
   vP.xy += place.xy; vH = position.y;
 #endif
@@ -90,7 +90,7 @@ function beams() {
     uv.push(0, 0, strong, 1, 0, strong, 1, b / 12, strong, 0, a / 12, strong); index.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
   // Two panes to a window, and the dark of the frame between them.
-  for (const [from, strong] of [[-11.6, 1], [5, .55]]) for (let k = 0; k < 3; k++) for (const pane of [.30, 1.18]) for (let j = 0; j < 4; j++) { const x = from + k * 2.2 + pane + .18 * j; slice(x, .42, 3.5, strong); slice(x, 3.62, 4.05, strong) }
+  for (const [from, strong] of [[-11.6, 1], [5, .55]]) for (let k = 0; k < 3; k++) for (const pane of [.30, 1.18]) for (let j = 0; j < 2; j++) { const x = from + k * 2.2 + pane + .36 * j; slice(x, .42, 4.05, strong) }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('uv3', new T.Float32BufferAttribute(uv, 3)); g.setIndex(index); return g
 }
 
@@ -114,11 +114,17 @@ export class Building {
     this.shadow = new T.Mesh(this.solid.geometry, new T.MeshBasicMaterial({ side: T.DoubleSide })); this.shadow.frustumCulled = false; this.bin.push(this.shadow.material as T.Material)
     // What the house stands on, cut like everything else.
     const under = new T.BufferGeometry(), corners: number[] = [], bar = (x0: number, x1: number, y0: number, y1: number) => corners.push(x0, y0, .02, x1, y0, .02, x1, y1, .02, x0, y0, .02, x1, y1, .02, x0, y1, .02)
-    bar(-11.9, 11.9, -.95, -.4); for (const x of [-11.2, -7.6, -4.35, -1.45, 1.45, 4.35, 7.6, 11.2]) { bar(x - .3, x + .3, -9.5, -.9); bar(x - .55, x + .55, -1.5, -.9) }
+    bar(-11.9, 11.9, -.95, -.4); bar(-11.7, 11.7, -.5, -.03); for (const x of [-11.2, -7.6, -4.35, -1.45, 1.45, 4.35, 7.6, 11.2]) { bar(x - .3, x + .3, -9.5, -.9); bar(x - .55, x + .55, -1.5, -.9) }
     under.setAttribute('position', new T.Float32BufferAttribute(corners, 3)); this.solid.add(new T.Mesh(under, new T.MeshBasicMaterial({ color: new T.Color().setRGB(...INK) }))); this.bin.push(under)
     this.beams = new T.Mesh(beams(), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { uTime: shared.uTime }, vertexShader: 'attribute vec3 uv3; varying vec3 vU, vP; void main() { vU = uv3; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec3 vU, vP; uniform float uTime;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-      void main() { float e = smoothstep(0., .12, vU.x) * smoothstep(1., .88, vU.x), far = 1. - smoothstep(.0, 1.05, vU.y); float dust = .65 + .7 * noise(vP.xy * vec2(1.1, 1.6) + vec2(uTime * .06, -uTime * .02)); gl_FragColor = vec4(vec3(1., .74, .44) * e * (.25 + .75 * far) * dust * vU.z * .032, 1.); }` })); this.beams.renderOrder = 6; this.bin.push(this.beams.geometry, this.beams.material as T.Material)
+      void main() { float e = smoothstep(0., .10, vU.x) * smoothstep(1., .90, vU.x), far = 1. - smoothstep(.0, 1.05, vU.y);
+        // Everything that lies along one ray has the same q, so the light of all the windows falls into the same slanting streaks.
+        float q = vP.y + vP.x * .45, ray = smoothstep(.36, .66, noise(vec2(q * 2.1, uTime * .05))) * (.7 + .3 * noise(vec2(q * 9., 4.))), dust = .75 + .5 * noise(vP.xy * vec2(1.1, 1.6) + vec2(uTime * .06, -uTime * .02));
+        gl_FragColor = vec4(vec3(1., .76, .47) * e * (.30 + .70 * far) * (.12 + .88 * ray) * dust * vU.z * .085, 1.); }` })); this.beams.renderOrder = 6; this.bin.push(this.beams.geometry, this.beams.material as T.Material)
+    // The lobby's tall windows hold back a little of the bright street, or the sunbeams would drown in it.
+    const glass = new T.BufferGeometry(), pane = (x0: number, x1: number) => [x0, .3, -6.3, x1, .3, -6.3, x1, 4.4, -6.3, x0, .3, -6.3, x1, 4.4, -6.3, x0, 4.4, -6.3]; glass.setAttribute('position', new T.Float32BufferAttribute([...pane(-11.8, -5.05), ...pane(5.05, 11.8)], 3))
+    const window_ = new T.Mesh(glass, new T.MeshBasicMaterial({ color: new T.Color().setRGB(.40, .40, .34), transparent: true, opacity: .42, depthWrite: false })); window_.renderOrder = 1; this.solid.add(window_); this.bin.push(glass, window_.material as T.Material)
   }
   dispose() { this.bin.forEach(x => x.dispose()) }
 }
