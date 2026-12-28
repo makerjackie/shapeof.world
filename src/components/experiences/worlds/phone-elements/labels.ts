@@ -178,7 +178,9 @@ export class Labels {
         const p = this.project(at)
         // Upright, a lump that hangs over the part carries its name on top, so the name never covers the part.
         const above = room.tall && !beside.has(l.part)
-        if (p.valid) this.put('specimen', clamp(p.x, 62, width - 62), above ? Math.max(p.y - reach - 26, room.y - room.height / 2 + 22) : Math.min(p.y + reach + 26, room.y + room.height / 2 - 22), 56, 22, ease(.7, .95, specimens.out))
+        // A name wider than its lump grows away from the part.
+        const aside = above ? 0 : Math.max(0, 58 - reach) * (p.x < room.x ? -1 : 1)
+        if (p.valid) this.put('specimen', clamp(p.x + aside, 62, width - 62), above ? Math.max(p.y - reach - 26, room.y - room.height / 2 + 22) : Math.min(p.y + reach + 26, room.y + room.height / 2 - 22), 56, 22, ease(.7, .95, specimens.out))
       }
       if (l.af && anchors) this.cameraPins(l, room, phone, anchors)
       if (l.mode === 'pull' && l.pull === 'nd' && l.gone) {

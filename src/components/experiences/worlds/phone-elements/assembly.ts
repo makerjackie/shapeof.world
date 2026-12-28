@@ -73,6 +73,7 @@ export class Assembly {
   readonly rear = new T.Vector3()
   readonly front = new T.Vector3()
   readonly extra = new T.Box3()
+  private corner = new T.Vector3()
   readonly facing: Facing = { yaw: 0, pitch: 0, roll: 0, centre: new T.Vector3(), fill: .91 }
   readonly meshes: T.Mesh[]
   readonly specimens: Specimens
@@ -178,6 +179,8 @@ export class Assembly {
     }
     if (l.af) this.specimens.hide()
     else this.specimens.update(id, drive, this.facing, tall, t, still, this.extra)
+    // Beside the words, the whole board has to fit, or its corner runs under them.
+    if (id === 'chip' && !tall) this.extra.expandByPoint(this.corner.set(-3.3, 2.7, .3)).expandByPoint(this.corner.set(3.3, 7, .3))
   }
   update(l: Live, apart: number, book: number, t: number, dt: number, room: Room, hot: PartId | null) {
     const { tall, low, full: clean } = room
