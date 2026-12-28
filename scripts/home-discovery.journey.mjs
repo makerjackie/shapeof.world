@@ -170,10 +170,17 @@ async function openStorm(page, prefix, row) {
   assert.equal(action.searchParams.get('s'), 'step:storm')
   const start = Date.now()
   await page.locator(primary).click()
-  await page.waitForURL(url => url.pathname === action.pathname && url.searchParams.get('s') === 'step:storm')
+  // The storm clock adds its time to s as soon as the renderer is mounted.
+  await page.waitForURL(url => url.pathname === action.pathname &&
+    url.searchParams.get('s')?.split(',').includes('step:storm'))
   const scene = page.locator('canvas[data-scene="storm"][data-ready="true"]')
-  const clear = page.getByRole('button', { name: /^(调度清障|Clear the grate)$/ })
+  const title = page.locator('.wk-title')
+  const clear = title.getByRole('button', { name: /^(清走落叶|Clear the leaves|重放并清障|Replay clear)$/ })
+  const blocked = title.getByRole('button', { name: /^(看堵塞组|View blocked)$/ })
+  const treated = title.getByRole('button', { name: /^(看清障组|View clear)$/ })
+  const selected = group => page.locator('.city-comparison th.city-' + group + '[aria-current="true"]')
   await clear.waitFor()
+  await selected('base').waitFor()
   const controlsMs = Date.now() - start
   await scene.waitFor({ timeout: 45_000 })
   const step = await page.locator('[data-step="storm"] .wk-step-status').textContent()
@@ -181,13 +188,28 @@ async function openStorm(page, prefix, row) {
   row.storm = { step, controlsMs, readyMs: Date.now() - start }
   await shot(page, row.key, 'storm')
   await clear.click()
-  await page.getByRole('button', { name: /^(让落叶堆回去|Block it again)$/ }).waitFor()
-  row.storm.after = await page.locator('.wk-title').innerText()
+  await blocked.waitFor()
+  await selected('test').waitFor()
+  row.storm.after = await title.innerText()
+  // A and B are now two traces of the same rain event, not a reset toggle.
+  await blocked.click()
+  await selected('base').waitFor()
+  await treated.click()
+  await selected('test').waitFor()
+  await page.waitForFunction(() => {
+    const state = new URL(location.href).searchParams.get('s')?.split(',') ?? []
+    return state.includes('act:1') && state.some(part => part.startsWith('c:'))
+  })
+  const clearedAt = () => new URL(page.url()).searchParams.get('s')?.split(',').find(part => part.startsWith('c:'))
+  row.storm.clear = clearedAt()
   if (mode === 'full' && row.key === 'phone-zh') {
     await shot(page, row.key, 'clear')
     await page.reload({ waitUntil: 'domcontentloaded' })
     await scene.waitFor({ timeout: 45_000 })
-    await clear.waitFor()
+    await selected('test').waitFor()
+    await blocked.waitFor()
+    assert.equal(clearedAt(), row.storm.clear, 'Reload lost the moment of clearing the drain')
+    row.storm.restored = true
   }
   await page.goBack()
   await page.locator(primary).waitFor()
