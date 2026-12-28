@@ -81,7 +81,7 @@ export function stepUnder(u: Under, want: { lift: number; thin: boolean }, dt: n
   if (n.torn >= 0) {
     // Torn: the lid is off, the front eats its way down and then stays, fed from below.
     if (want.lift < 0.35) { n.front = n.front + dt * 7; n.gas = near(n.gas, full, 5); n.lid = near(n.lid, LID.low, 4); n.speed = 0; n.lean = near(n.lean, 0, 5); if (n.front > 3.4) return { ...under(), shift: n.shift, gas: n.gas, lid: n.lid }; n.flung += dt * 5; return n }
-    n.torn += dt; n.speed = Math.min(26, n.speed + dt * 34); n.lid = Math.min(60, n.lid + n.speed * dt); n.lean += dt * 0.9; n.gas = near(n.gas, 0.8, 6); n.front = Math.max(-0.75, n.front - dt * (0.6 + 1.5 * Math.min(1, n.torn))); const go = Math.min(1, n.torn / 0.7); n.flung += dt * 7.5 * go; n.shift += dt * 1.5 * go; return n
+    n.torn += dt; n.speed = Math.min(26, n.speed + dt * 34); n.lid = Math.min(60, n.lid + n.speed * dt); n.lean += dt * 0.9; n.gas = near(n.gas, 0.8, 6); n.front = Math.max(-0.75, n.front - dt * (0.6 + 1.5 * Math.min(1, n.torn))); const go = Math.min(1, n.torn / 0.7); n.flung += dt * 9.5 * go; n.shift += dt * 1.9 * go; return n
   }
   const goal = mix(LID.low, LID.high, clamp(want.lift))
   if (want.thin) {

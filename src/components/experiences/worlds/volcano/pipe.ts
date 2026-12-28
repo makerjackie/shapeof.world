@@ -40,7 +40,9 @@ export class Pipe {
     this.texture = new T.DataTexture(this.half, ROWS, 1, T.RGBAFormat, T.HalfFloatType); this.texture.minFilter = this.texture.magFilter = T.LinearFilter
     this.fill = new Fill(/* glsl */`#define PACK_ ${PACK.toFixed(1)}
 #define TEXEL ${pack.fine.toFixed(1)}
-#define CHUNK 1.5
+#define CHUNK 2.1
+/** Everything torn off is drawn out along the way it flies, as in a photograph of something fast. */
+#define FLY .40
 uniform sampler3D uWhere, uNext; uniform sampler2D uStrip; uniform vec4 uView, uSpan, uMove, uMore, uRock; uniform float uTilt, uGlow; uniform vec2 uAspect; out vec4 o;
 ${skyGlsl}${rockGlsl}
 vec4 row(float y) { return texture(uStrip, vec2((y - uSpan.x) / (uSpan.y - uSpan.x), .5)); }
@@ -63,7 +65,7 @@ float gas(vec3 p, float phi, out vec3 n) {
   if (uMore.x > 0.) { vec3 m; float k = FINE * .40, big = bubbles((p - vec3(.3, uMove.z, .1)) * k, min(.28, phi * 2.2), .55, uMore.x * 1.15, m) / k; if (big > g) { g = big; n = m; } } return g;
 }
 /** Above zero between the torn pieces: cracks run where the foam is weakest, then every piece wears round and shrinks. None is sliced by the glass. */
-float gap(vec3 p, float torn) { vec3 q = p - vec3(0., uMove.y, 0.), to, side; float wall, id, room; cell(q * CHUNK, to, side, wall, id, room); float rough = (rn(q * .8) - .5) * .62 + (rn(q * 2.3) - .5) * .26 + (rn(q * 5.1) - .5) * .09, out_ = max(length(p.xz) - .74, 0.); return (length(to) - mix(1.12, mix(.60, .20, id), smoothstep(.0, .75, torn)) + rough * .8 + out_ * out_ * 9. * smoothstep(.05, .5, torn)) * .82 / CHUNK; }
+float gap(vec3 p, float torn) { vec3 q = p - vec3(0., uMove.y, 0.), to, side; q.y *= FLY; float wall, id, room; cell(q * CHUNK, to, side, wall, id, room); float rough = (rn(q * .8) - .5) * .62 + (rn(q * 2.3) - .5) * .26 + (rn(q * 5.1) - .5) * .09, out_ = max(length(p.xz) - .74, 0.); return (length(to) - mix(1.12, mix(.50, .02, id), smoothstep(.0, .85, torn)) + rough * .8 + out_ * out_ * 9. * smoothstep(.05, .5, torn)) * .82 / CHUNK; }
 /** Crystals: little tablets lying every way, packed tight when there are many. Above zero inside one. */
 float crystal(vec3 p, float share, out vec3 n, out float id) {
   vec3 to, side; float wall, room; cell(p * 2.3, to, side, wall, id, room); if (id > share * 1.08) { n = side; return -max(wall, .02) * .4; }
@@ -92,7 +94,9 @@ void main() {
     for (int i = 0; i < ${steps}; i++) {
       if (t > end || clear.r < .015) break; vec3 p = eye + dir * t; vec4 w = row(p.y); float surface = top + (texture(uCells, vec3(p.x * .22, uTime * .02, p.z * .22)).r - .5) * wave + .02 * sin(p.x * 3. + uTime * 1.3), over = p.y - surface, tear = w.y > .001 ? gap(p, w.y) : -1.; bool open = over > 0. || tear > 0.; float l = t - wasT, step_ = .09, spark = 1. - .9 * smoothstep(.34, .5, w.x);
       if (open) {
-        if (w.y > .01 && over < 0.) { vec3 f = vec3(p.x * .34, (p.y - uMove.y * 1.2) * .15, p.z * .34); vec2 m = texture(uNoise, f).rg, m2 = texture(uNoise, f * vec3(2.6, 2.1, 2.6) + .4).rg, m3 = texture(uNoise, f * vec3(6.1, 4.7, 6.1) + .7).rg; float body = m.r * .60 + m.g * .22 + m2.g * .26 + m3.g * .12, ash = smoothstep(.56, .84, body) * smoothstep(.25, .9, w.y) * 7., tau = exp(-ash * l), fire = smoothstep(.62, .40, body + .1) + smoothstep(.62, .8, m3.r) * .6; vec3 lit = mix(vec3(.060, .046, .046), mix(vec3(1.9, .62, .10), vec3(.95, .20, .025), smoothstep(.2, .9, w.y)), clamp(fire, 0., 1.)) * uGlow; light += clear * (1. - tau) * lit; clear *= tau; light += clear * vec3(.9, .24, .03) * uGlow * l * .30 * w.y; }
+        if (w.y > .01 && over < 0.) { vec3 f = vec3(p.x * .34, (p.y - uMove.y * 1.2) * .15, p.z * .34); vec2 m = texture(uNoise, f).rg, m2 = texture(uNoise, f * vec3(2.6, 2.1, 2.6) + .4).rg, m3 = texture(uNoise, f * vec3(6.1, 4.7, 6.1) + .7).rg; float body = m.r * .60 + m.g * .22 + m2.g * .26 + m3.g * .12, ash = smoothstep(.56, .84, body) * smoothstep(.25, .9, w.y) * 7., tau = exp(-ash * l), fire = smoothstep(.62, .40, body + .1) + smoothstep(.62, .8, m3.r) * .6; vec3 lit = mix(vec3(.060, .046, .046), mix(vec3(1.9, .62, .10), vec3(.95, .20, .025), smoothstep(.2, .9, w.y)), clamp(fire, 0., 1.)) * uGlow; light += clear * (1. - tau) * lit; clear *= tau; light += clear * vec3(.9, .24, .03) * uGlow * l * .30 * w.y;
+          // Bright grains rush up faster than the big pieces: each is a line, not a dot, and the jet is fiercest in the middle.
+          float axis = exp(-dot(p.xz, p.xz) * 1.5); vec3 run = vec3(p.x * 1.55, (p.y - uMove.y * 1.55) * .085, p.z * 1.55); float line_ = smoothstep(.60, .86, texture(uNoise, run).g * .72 + texture(uNoise, run * vec3(2.3, 1.7, 2.3) + .37).g * .34); light += clear * (ember(.95) * 5.5 * line_ + vec3(1.5, .52, .09) * .55 * axis) * l * uGlow * smoothstep(.02, .45, w.y); }
         step_ = max(over > 0. ? min(over, .3) : tear, .016) * .75; was = 1.;
       } else {
         if (((wasOpen && !first && wasGap > 0.) || (first && w.y > .42)) && over < 0.) {
