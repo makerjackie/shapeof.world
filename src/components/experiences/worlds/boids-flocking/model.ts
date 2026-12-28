@@ -25,8 +25,8 @@ export function readPlace(incoming: Record<string, string>): { step: StepId; don
 
 /** How many birds: 128 in a row of the texture, as many rows as this device can carry. */
 export const WIDE = 128
-export const ROWS = [128, 96, 64, 44, 30] as const
-export const rowsFor = (width: number, height: number, touch: boolean) => (Math.min(width, height) < 560 || (touch && width < 900) ? 2 : 0)
+export const ROWS = [192, 128, 96, 64, 44, 30] as const
+export const rowsFor = (width: number, height: number, touch: boolean) => (Math.min(width, height) < 560 || (touch && width < 900) ? 3 : 0)
 
 /** Metres from the shore to the middle of the flock, and from the water to the eye. */
 export const AWAY = 110
@@ -48,12 +48,12 @@ export function viewFor(width: number, height: number, count: number, step: Step
   const upright = width / height < 0.9, lying = height <= 510
   // The same air around every bird: fewer birds, smaller flock.
   const size = Math.cbrt(count / 16384)
-  const reach = upright ? [27 * size, 17 * size, 24 * size] as const : [36 * size, 12 * size, 26 * size] as const
-  const metre = upright ? Math.min(width * 0.94 / (reach[0] * 2.5), height * 0.4 / (reach[1] * 2.6)) : Math.min(width * 0.66 / (reach[0] * 2.5), height * (lying ? 0.5 : 0.46) / (reach[1] * 2.5))
-  const x = upright ? 0.5 : step === 'sky' ? 0.63 : lying ? 0.6 : 0.58
-  const y = upright ? (step === 'sky' ? 0.46 : 0.47) : lying ? 0.42 : 0.44
+  const reach = upright ? [22 * size, 15 * size, 19 * size] as const : [27 * size, 11 * size, 19 * size] as const
+  const metre = upright ? Math.min(width * 0.96 / (reach[0] * 2.7), height * 0.42 / (reach[1] * 2.6)) : Math.min(width * 0.72 / (reach[0] * 2.7), height * (lying ? 0.54 : 0.5) / (reach[1] * 2.7))
+  const x = upright ? 0.5 : step === 'sky' ? 0.61 : lying ? 0.62 : 0.58
+  const y = upright ? (step === 'sky' ? 0.44 : 0.46) : lying ? 0.4 : 0.42
   const room = upright ? Math.min(width * 0.5, height * 0.22) : Math.min(width * 0.26, height * (lying ? 0.32 : 0.3))
-  return { x, y, horizon: upright ? 0.735 : lying ? 0.74 : 0.755, metre, near: (metre * AWAY * 1.45) / room, reach }
+  return { x, y, horizon: upright ? 0.715 : lying ? 0.71 : 0.72, metre, near: (metre * AWAY * 1.45) / room, reach }
 }
 
 /** How much the birds agree on where to go: 0 every way at once, 1 all the same way. `v` holds x, y, z, and one more for each. */

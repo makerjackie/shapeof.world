@@ -26,7 +26,7 @@ const FILM = 6.4
 export class Flock {
   readonly canvas = document.createElement('canvas')
   /** Numbers to play with while tuning. */
-  readonly k = { follow: 26, stay: 17, space: 17, room: 1.2, cruise: 10, wander: 15, gust: 13, delay: 0.075, swing: 1, wide: 1, size: 0.76, haze: 0.42, pace: 1 }
+  readonly k = { follow: 26, stay: 17, space: 17, room: 1.2, cruise: 10, wander: 20, gust: 13, delay: 0.1, swing: 1, wide: 1, size: 0.76, haze: 0.42, pace: 1 }
   private gl: WebGL2RenderingContext
   private programs = {} as Record<Name, Program>
   private ready = false
@@ -51,6 +51,7 @@ export class Flock {
   private mail: WebGLBuffer; private row = 0; private turnToRead = 0
   private hawk = { mode: 'none' as 'none' | 'hand' | 'film' | 'away', p: [90, 40, 0] as V3, v: [0, 0, 0] as V3, dir: [-1, 0, 0] as V3, goal: [0, 0, 0] as V3, bank: 0, beat: 0, film: 0, still: 0, reach: 0 }
   private close = { on: false, k: 0, focus: -1, at: [0, 0, 0] as V3, v: [0, 0, 0] as V3, links: 0 }
+  private quiet = { box: [0, 0, 0, 0], goal: [0, 0, 0, 0], head: 60, wait: 0 }
   private news = { at: -1, reset: false, from: 0, way: [0, 0, 1] as V3, out: 0 }
   private slow = { sum: 0, n: 0, skip: 50 }
 
@@ -104,7 +105,7 @@ export class Flock {
   turn() {
     const { v } = this.close, l = Math.hypot(v[0], v[2]) || 1, a = v[2] > 0 ? 1.9 : -1.9
     const x = v[0] / l, z = v[2] / l
-    this.news = { at: 0, reset: true, from: Math.max(0, this.close.focus), way: [x * Math.cos(a) - z * Math.sin(a), 0.12, x * Math.sin(a) + z * Math.cos(a)], out: 0.55 }
+    this.news = { at: 0, reset: true, from: Math.max(0, this.close.focus), way: [x * Math.cos(a) - z * Math.sin(a), 0.12, x * Math.sin(a) + z * Math.cos(a)], out: 0.3 }
     this.close.links = 7
   }
 
@@ -172,7 +173,7 @@ export class Flock {
     gl.bindRenderbuffer(gl.RENDERBUFFER, soft); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number), gl.RGBA8, w, h)
     gl.bindFramebuffer(gl.FRAMEBUFFER, samples); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, soft)
     this.layer = { texture, frame, soft, samples, w, h }
-    const upright = w / h < 0.9, lying = box.height <= 510, made = reeds(w / h, upright ? 0.235 : lying ? 0.36 : 0.33, upright ? 0.125 : lying ? 0.13 : 0.105)
+    const upright = w / h < 0.9, lying = box.height <= 510, made = reeds(w / h, upright ? 0.25 : lying ? 0.4 : 0.36, upright ? 0.12 : lying ? 0.1 : 0.075)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.shapes.reed.buffer); gl.bufferData(gl.ARRAY_BUFFER, made.points, gl.STATIC_DRAW); this.shapes.reed.count = made.count
     if (this.ready) this.draw()
   }
@@ -195,6 +196,7 @@ export class Flock {
     this.pace(passed)
     const still = worldPrefersReducedMotion(), dt = Math.min(passed, 1 / 20) * this.k.pace * (still ? 0.45 : 1)
     this.guide(dt); this.look(Math.min(passed, 1 / 20), still)
+    this.clear(dt)
     const parts = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < parts; i++) this.live(dt / parts)
     this.read(); this.draw()
   }
@@ -231,13 +233,13 @@ export class Flock {
     }
 
     for (const rule of ['follow', 'space', 'stay'] as const) this.strength[rule] = this.rules[rule] ? Math.min(1, this.strength[rule] + dt * 1.6) : Math.max(0, this.strength[rule] - dt * 5)
-    const t = this.time, far = this.view.reach.map(r => r * k.wide), s = k.swing, loose = 1 - this.strength.stay
+    const t = this.time, size = Math.cbrt(uCount / 16384), far = this.view.reach.map(r => r * k.wide), s = k.swing, loose = 1 - this.strength.stay
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.body[1 - this.at])
     use(gl, programs.fly, {
       ...base, uPos: this.pos[this.at], uVel: this.vel[this.at], uNa: this.na[this.atSeven], uNb: this.nb[this.atSeven], uNews: this.heard[this.atNews],
-      uDt: dt, uTime: t, uFollow: this.strength.follow, uSpace: this.strength.space, uStay: this.strength.stay, uCruise: k.cruise, uNewsAt: this.news.at, uWander: k.wander, uGain: [k.follow, k.stay, k.space, k.room], uGust: k.gust * (1 - loose),
+      uDt: dt, uTime: t, uFollow: this.strength.follow, uSpace: this.strength.space, uStay: this.strength.stay, uCruise: k.cruise * Math.min(1, 0.35 + 0.65 * size), uNewsAt: this.news.at, uWander: k.wander, uGain: [k.follow, k.stay, k.space, k.room], uGust: k.gust * (1 - loose),
       uHome: [Math.sin(t * 0.21) * far[0] * 0.34 * s, Math.sin(t * 0.34 + 1) * far[1] * 0.3 * s, Math.cos(t * 0.27) * far[2] * 0.2 * s],
-      uReach: far.map(r => r * (1 + loose * 0.75)), uHawk: [...this.hawk.p, this.hawk.reach], uHawkV: this.hawk.v, uWay: this.news.way,
+      uReach: far.map(r => r * (1 + loose * 0.5)), uOwn: mix(0.2, 1.05, loose), uHawk: [...this.hawk.p, this.hawk.reach], uHawkV: this.hawk.v, uWay: this.news.way,
     })
     gl.drawArrays(gl.TRIANGLES, 0, 3); this.at = 1 - this.at
   }
@@ -250,7 +252,7 @@ export class Flock {
     if (hawk.mode === 'film') {
       hawk.film += dt / FILM
       if (hawk.film >= 1) { this.leave(); goal = hawk.goal } else {
-        const at = hawk.film * (PATH.length - 1), i = Math.floor(at), f = at - i, p = (n: number) => PATH[clamp(n, 0, PATH.length - 1)], size = this.view.reach[0] / 36
+        const at = hawk.film * (PATH.length - 1), i = Math.floor(at), f = at - i, p = (n: number) => PATH[clamp(n, 0, PATH.length - 1)], size = this.view.reach[0] / 30
         goal = [0, 1, 2].map(a => { const [q, r, s, u] = [p(i - 1)[a], p(i)[a], p(i + 1)[a], p(i + 2)[a]]; return (0.5 * (2 * r + (s - q) * f + (2 * q - 5 * r + 4 * s - u) * f * f + (3 * r - q - 3 * s + u) * f * f * f)) * size + sample.middle[a] * (a === 2 ? 1 : 0.8) }) as V3
       }
     } else if (hawk.mode === 'hand') {
@@ -267,7 +269,7 @@ export class Flock {
     if (Math.abs(hawk.dir[0]) < 0.12) hawk.dir[0] = 0.12 * side
     // Belly to the shore, so that its shape can be read.
     hawk.bank += (clamp(-0.85 * hawk.dir[0] + ax * 0.0006, -1.1, 1.1) - hawk.bank) * ease
-    hawk.beat += dt * mix(4.4, 1.6, smooth(18, 45, speed)); hawk.reach += (16 * Math.min(1, this.view.reach[0] / 30) - hawk.reach) * (1 - Math.exp(-dt * 6))
+    hawk.beat += dt * mix(4.4, 1.6, smooth(18, 45, speed)); hawk.reach += (15 * Math.min(1, this.view.reach[0] / 27) - hawk.reach) * (1 - Math.exp(-dt * 6))
   }
 
   /** Moves the camera, and keeps up with the bird it follows. */
@@ -289,6 +291,17 @@ export class Flock {
     close.links = clamp(close.links + dt * (close.k > 0.86 ? 3.6 : 0), 0, 7)
     if (!close.on && close.k === 0 && news.at < 0) close.focus = -1
     if (news.at > 9) news.at = -1
+  }
+
+  /** Finds out where the words are. The flock thins out behind them. */
+  private clear(dt: number) {
+    const { quiet } = this
+    if (quiet.wait-- <= 0) {
+      const box = this.canvas.getBoundingClientRect(), words = this.host.parentElement?.querySelector('.wk-title')?.getBoundingClientRect()
+      quiet.wait = 10; quiet.head = this.height <= 510 ? 42 : 56
+      quiet.goal = words?.width ? [words.left - box.left, words.top - box.top, words.right - box.left, words.bottom - box.top] : [-400, -400, -300, -300]
+    }
+    for (let i = 0; i < 4; i++) quiet.box[i] += (quiet.goal[i] - quiet.box[i]) * (1 - Math.exp(-dt * 5))
   }
 
   /** Asks the graphics card where some of the birds are, without waiting for the answer. */
@@ -337,7 +350,7 @@ export class Flock {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, layer.samples); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, layer.frame); gl.blitFramebuffer(0, 0, layer.w, layer.h, 0, 0, layer.w, layer.h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
 
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, layer.w, layer.h); gl.bindVertexArray(this.bare)
-    use(gl, programs.scene, { uLayer: layer.texture, uSky: this.skyMap, uRes: [layer.w, layer.h], uF, uShift, uTime: this.time, uHeight: uEye[1] - lake, uNear: near, uPixel: this.pixel, uCalm: 1, uGlow: GLOW, uSlide: [uEye[0], uEye[2] - AWAY] })
+    use(gl, programs.scene, { uLayer: layer.texture, uSky: this.skyMap, uRes: [layer.w, layer.h], uF, uShift, uTime: this.time, uHeight: uEye[1] - lake, uNear: near, uPixel: this.pixel, uCalm: 1, uGlow: GLOW, uQuiet: this.quiet.box, uHead: this.quiet.head, uSlide: [uEye[0], uEye[2] - AWAY] })
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 }

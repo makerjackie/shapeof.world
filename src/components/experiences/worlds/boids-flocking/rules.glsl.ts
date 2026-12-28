@@ -74,7 +74,7 @@ uniform float uDt, uTime, uFollow, uSpace, uStay, uCruise, uNewsAt, uWander, uGu
 /** How strongly they follow, lean in and make room, and from how near, in metres. */
 uniform vec4 uGain;
 /** Where they like to be: the middle, and how far they stray before they turn home. */
-uniform vec3 uHome, uReach; uniform vec4 uHawk; uniform vec3 uHawkV; uniform vec3 uWay;
+uniform vec3 uHome, uReach; uniform float uOwn; uniform vec4 uHawk; uniform vec3 uHawkV; uniform vec3 uWay;
 layout(location = 0) out vec4 oPos; layout(location = 1) out vec4 oVel;
 float n3(vec3 p) {
   vec3 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); uvec3 u = uvec3(ivec3(i) + 4096);
@@ -102,12 +102,15 @@ void main() {
   vec3 turn = way * uGain.x * uFollow + lean * uGain.y * uStay, push = room * uGain.z * uSpace;
 
   // Home: over the reeds where they will sleep. They turn back when they stray, and keep their height.
-  vec3 h = (P.xyz - uHome) / uReach; float out1 = length(h.xz);
-  if (out1 > .3) { vec2 back = -h.xz / out1; turn.xz += back * smoothstep(.3, 1.25, out1) * (9. + 7. * max(0., -dot(back, ahead.xz))); }
+  uint own = mixed(uint(me) * 31u + 7u);
+  // Each has a spot of its own that it would rather be over. The others keep it from going there.
+  vec3 spot = vec3(unit(mixed(own + 21u)), unit(mixed(own + 22u)), unit(mixed(own + 23u))) * 2. - 1.;
+  vec3 h = (P.xyz - uHome) / uReach - spot * uOwn; float out1 = length(h.xz);
+  if (out1 > .2) { vec2 back = -h.xz / out1; turn.xz += back * smoothstep(.2, .95, out1) * (11. + 13. * max(0., -dot(back, ahead.xz))); }
   turn.y -= h.y * 7. + ahead.y * 4.;
 
   // Every bird has its own small mistakes, and the evening air moves in slow swells.
-  uint own = mixed(uint(me) * 31u + 7u); float beat = uTime * (1.1 + unit(own)) + unit(mixed(own)) * 64.; uint tick = uint(beat); float w = fract(beat); w = w * w * (3. - 2. * w);
+  float beat = uTime * (1.1 + unit(own)) + unit(mixed(own)) * 64.; uint tick = uint(beat); float w = fract(beat); w = w * w * (3. - 2. * w);
   uint s0 = mixed(own ^ tick), s1 = mixed(own ^ (tick + 1u));
   vec3 r0 = vec3(unit(s0), unit(mixed(s0)), unit(mixed(s0 + 9u))) - .5, r1 = vec3(unit(s1), unit(mixed(s1)), unit(mixed(s1 + 9u))) - .5;
   turn += mix(r0, r1, w) * uWander * vec3(1., .6, 1.);

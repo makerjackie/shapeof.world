@@ -26,6 +26,7 @@
 .wk:has(> .bf-sky) .wk-steps-tab[data-here] > button { color: #1a1722; }
 .wk:has(> .bf-sky) .wk-steps-marks button::before { background: #1a17222e; }
 .wk:has(> .bf-sky) .wk-next { color: #fff8f2; }
+.bf-note { display: block; margin-top: 10px; color: var(--wk-soft); font-size: 12px; line-height: 1.6; }
 .wk:has(> .bf-sky) .wk-hint { color: #f7e4da; text-shadow: 0 1px 3px #1a1018, 0 0 12px #1a1018; }
 @media (hover: hover) {
   .wk:has(> .bf-sky) :is(.wk-round:enabled, .wk-steps-tab:not([data-here]) > button):hover { background: #1a17220f; }

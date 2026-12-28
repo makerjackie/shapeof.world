@@ -77,33 +77,34 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       ? [tx('方向没了，散成一锅粥'), tx('鸟还是那些鸟，只是谁也不看邻居往哪飞。')]
       : [tx('跟着邻居飞'), tx('每只鸟都朝身边几只的方向飞。关掉这一条，看看会怎样。')],
     space: done
-      ? [tx('谁也不让谁，挤成一团'), tx('还在一起飞，可是翅膀都快打在一起了。')]
+      ? [tx('谁也不让谁，挤成一团团'), tx('还在一起飞，可是翅膀都快打在一起了。')]
       : [tx('挨太近就躲开'), tx('离得太近，就往旁边让一点。关掉这一条，看看会怎样。')],
     stay: done
       ? [tx('没人往回靠，慢慢飘散'), tx('方向还差不多，队伍却越拉越稀。')]
       : [tx('落在外面就靠拢'), tx('同伴都在一边，就往那边靠一点。关掉这一条，看看会怎样。')],
     seven: done
-      ? [tx('没有谁在指挥'), tx('一只拐弯，看着它的几只跟上，再传给看着它们的几只。每只只看身边六七只，一整群就转过来了。')]
-      : [tx('每只只看身边六七只'), tx('在罗马，研究者给鸟群拍立体照片，量出每只鸟跟的是最近的六七只。隔得近还是远，都是这个数。')],
+      ? [tx('没有谁在指挥'), tx('一只拐弯，看着它的几只跟上，再传给看着它们的几只。谁都只看身边六七只，一整群就转过来了。')]
+      : [tx('每只鸟只看身边六七只'), tx('在罗马，研究者给鸟群拍立体照片，量出每只鸟跟的是最近的六七只。隔得近还是远，都是这个数。')],
   }
   const show: Partial<Record<StepId, () => void>> = {
     falcon: () => { flock.current?.fly(); did() },
     follow: did, space: did, stay: did,
     seven: () => { flock.current?.turn(); did() },
   }
-  const steps: Step<Chapter>[] = STEPS.map(id => ({ id, chapter: chapterOf[id], title: id === step ? words[id][0] : { sky: tx('谁在指挥这群鸟？'), falcon: tx('放一只鹰进去'), follow: tx('跟着邻居飞'), space: tx('挨太近就躲开'), stay: tx('落在外面就靠拢'), seven: tx('每只只看身边六七只') }[id], enter: () => go(id), show: show[id] && (() => show[id]!()), seconds: 8 }))
+  const steps: Step<Chapter>[] = STEPS.map(id => ({ id, chapter: chapterOf[id], title: id === step ? words[id][0] : { sky: tx('谁在指挥这群鸟？'), falcon: tx('放一只鹰进去'), follow: tx('跟着邻居飞'), space: tx('挨太近就躲开'), stay: tx('落在外面就靠拢'), seven: tx('每只鸟只看身边六七只') }[id], enter: () => go(id), show: show[id] && (() => show[id]!()), seconds: 8 }))
 
   return (
     <WorldStage id={ID} label={tx('谁在指挥这群鸟？')} controls={controls} shade="none">
       <div ref={host} className="bf-sky" data-step={step} data-blank={blank || undefined}
         onPointerDown={event => lead(event, true)} onPointerMove={event => lead(event)} onPointerUp={release} onPointerCancel={release} onPointerLeave={release} />
-      <WorldTitle key={`${step}${done}`} opening={step === 'sky'} title={words[step][0]} text={words[step][1]}>
+      <WorldTitle key={`${step}${done}`} opening={step === 'sky'} title={words[step][0]} text={words[step][1]}
+        more={step === 'sky' || step === 'seven' ? <small className="bf-note">{tx(step === 'sky' ? '画面是按三条规则实时算出的示意，鸟画大了。' : '橙色是标记，拐弯的消息放慢了。')}</small> : undefined}>
         {isRule(step) && <Action outline icon={done ? ArrowCounterClockwise : Prohibit} onClick={() => did(!done)}>{tx(done ? '放回来' : '关掉这一条')}</Action>}
         {step === 'seven' && (done
           ? <Action outline icon={ArrowCounterClockwise} onClick={() => go('seven')}>{tx('回到那只鸟')}</Action>
           : <Action outline icon={ArrowBendUpRight} onClick={show.seven!}>{tx('让它拐个弯')}</Action>)}
       </WorldTitle>
-      {blank ? <Hint>{tx('这台设备的显卡画不了这么多鸟')}</Hint> : (step === 'sky' || step === 'seven') && <Hint>{tx(step === 'sky' ? '按三条规则算出来的示意，鸟画大了' : '颜色是标记，拐弯的消息放慢了')}</Hint>}
+      {blank && <Hint>{tx('这台设备的显卡画不了这么多鸟')}</Hint>}
       <StepBar world={ID} label={tx('选择看什么')} steps={steps} now={step} shown={done} chapters={[
         { id: 'dusk', label: tx('看鸟群'), icon: Bird },
         { id: 'rules', label: tx('关规则'), icon: ToggleLeft },

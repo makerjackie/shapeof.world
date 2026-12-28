@@ -41,18 +41,19 @@ void main() {
   float ink = 1. - uHaze * smoothstep(uFar * .72, uFar * 1.5, z); vGlow = 0.;
   if (uNear > 0.) {
     // Close to one bird: the air between it and the camera clears, and the rest of the flock goes pale behind it.
-    float layer = smoothstep(uFocusZ - 2.2, uFocusZ - .9, z) * mix(.07, 1., exp(-max(z - uFocusZ - .8, 0.) * .3));
-    if (uFocus >= 0) {
-      ivec2 f = ivec2(uFocus % uWide, uFocus / uWide); uvec4 a = texelFetch(uNa, f, 0), b = texelFetch(uNb, f, 0);
+    float layer = smoothstep(uFocusZ - 2., uFocusZ - .6, z) * mix(.05, .5, exp(-max(z - uFocusZ - .6, 0.) * .24));
+    ivec2 f = ivec2(max(uFocus, 0) % uWide, max(uFocus, 0) / uWide); vec3 apart = texelFetch(uPos, f, 0).xyz - P.xyz;
+    if (uFocus >= 0 && dot(apart, apart) < 30.) {
+      uvec4 a = texelFetch(uNa, f, 0), b = texelFetch(uNb, f, 0);
       uint had[7] = uint[7](a.x, a.y, a.z, a.w, b.x, b.y, b.z);
       if (gl_InstanceID == uFocus) { layer = 1.; vGlow = 1.; }
-      for (int k = 0; k < 7; k++) if (int(had[k]) == gl_InstanceID) { layer = 1.; vGlow = .62 * clamp(uLinks - float(k), 0., 1.); }
+      for (int k = 0; k < 7; k++) if (int(had[k]) == gl_InstanceID) { layer = 1.; vGlow = .6 * clamp(uLinks - float(k), 0., 1.); }
     }
     ink = mix(ink, layer, smoothstep(.55, 1., uNear)); vGlow *= smoothstep(.3, .9, uNear);
   }
   if (uNewsAt >= 0.) {
     float age = uNewsAt - texelFetch(uNews, p, 0).x;
-    if (age >= 0.) vGlow = max(vGlow, smoothstep(0., .06, age) * exp(-age * 1.5));
+    if (age >= 0.) vGlow = max(vGlow, smoothstep(0., .06, age) * .6 * exp(-age * 1.2));
   }
   if (z < .6 || ink < .02 || abs(mid.x) > mid.w * 1.2 || abs(mid.y) > mid.w * 1.2) { gl_Position = vec4(2., 2., 2., 1.); return; }
   float turn = P.w * 6.2832, own = fract(float(gl_InstanceID) * .61803);
@@ -82,7 +83,7 @@ void main() {
   float grown = clamp(uLinks - float(k), 0., 1.), t = float(gl_VertexID >> 1), side = float(gl_VertexID & 1) * 2. - 1.;
   vec4 a = seen(mix(A, B, .16)), b = seen(mix(A, B, mix(.16, .84, grown))); vec2 d = normalize((b.xy / b.w - a.xy / a.w) * uRes + 1e-4);
   vec4 q = t > 0. ? b : a; q.xy += vec2(-d.y, d.x) * side * uPixel * .8 / uRes * 2. * q.w; q.z = 0.;
-  gl_Position = grown > 0. ? q : vec4(2., 2., 2., 1.); vInk = .92 * smoothstep(.75, 1., uNear); vGlow = 1.;
+  gl_Position = grown > 0. ? q : vec4(2., 2., 2., 1.); vInk = .9 * smoothstep(.75, 1., uNear); vGlow = .6;
 }`
 
 /** Reeds along the shore, in screen heights. aV: x and y at rest, how much it bends, how dark. aW: which reed. */
@@ -125,15 +126,23 @@ void main() {
 }`
 
 export const SCENE_F = `${NOISE}
-uniform sampler2D uLayer, uSky; uniform vec2 uRes, uF, uShift; uniform float uTime, uHeight, uNear, uPixel, uCalm; uniform vec3 uGlow; uniform vec2 uSlide; out vec4 o;
+uniform sampler2D uLayer, uSky; uniform vec2 uRes, uF, uShift; uniform float uTime, uHeight, uNear, uPixel, uCalm; uniform vec3 uGlow; uniform vec2 uSlide; uniform vec4 uQuiet; uniform float uHead; out vec4 o;
 vec3 sky(float az, float e, float blur) { return textureLod(uSky, vec2(az / ${(SKY.side * 2).toFixed(2)} + .5, (e - ${SKY.low.toFixed(2)}) / ${(SKY.high - SKY.low).toFixed(2)}), blur).rgb; }
 /** Trees on the far shore, as a height above the water. */
 float line(float x) { return noise(vec2(x, 3.5)); }
 float shore(float az) { float a = az * 26. + 40.; return .0038 + .0085 * smoothstep(.3, .85, line(a * .42)) * (.55 + .45 * line(a * 3.1)) + .0022 * line(a * 13.) + .0012 * line(a * 41.); }
-vec3 ink(vec3 back, vec2 l) { vec3 c = mix(back * .10 + vec3(.040, .030, .052), uGlow, clamp(l.y / max(l.x, .001), 0., 1.)); return mix(back, c, clamp(l.x, 0., 1.)); }
+/** Ink, then the one warm colour, then nearly white for the bird in the middle of it all. */
+vec3 ink(vec3 back, vec2 l) {
+  float g = clamp(l.y / max(l.x, .001), 0., 1.); vec3 c = mix(back * .10 + vec3(.040, .030, .052), uGlow, min(g / .6, 1.));
+  return mix(back, mix(c, vec3(1., .965, .915), smoothstep(.66, .95, g)), clamp(l.x, 0., 1.));
+}
+/** The flock thins out behind the words and the row of buttons at the top, so both can be read. */
+float quiet(vec2 at) {
+  vec2 d = max(max(uQuiet.xy - at, at - uQuiet.zw), 0.) / vec2(90., 46.); return mix(.10, 1., smoothstep(0., 1., length(d))) * smoothstep(uHead * .55, uHead * 1.35, at.y);
+}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes, ndc = uv * 2. - 1.; vec2 t = (ndc - uShift) / uF; vec3 dir = normalize(vec3(t, -1.));
-  float az = atan(t.x), e = asin(dir.y), px = 2. / (uF.y * uRes.y); vec4 layer = texture(uLayer, uv); vec3 c, haze = vec3(.560, .430, .480);
+  float az = atan(t.x), e = asin(dir.y), px = 2. / (uF.y * uRes.y); vec4 layer = texture(uLayer, uv); layer.xy *= quiet(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uPixel); vec3 c, haze = vec3(.560, .430, .480);
   if (t.y >= 0.) {
     c = sky(az, e, 0.);
     float trees = smoothstep(px, -px, e - shore(az)); c = mix(c, mix(haze, c, .42), trees);
@@ -149,7 +158,7 @@ void main() {
       float n0 = noise(w); g += vec2(noise(w + vec2(.35, 0.)) - n0, noise(w + vec2(0., .35)) - n0) * amp * keep / .35; f *= 2.1; amp *= .62;
     }
     g *= mix(.35, 1.15, lane) * uCalm; float rough = mix(.010, .034, lane);
-    float re = asin(clamp(dir.y * -1., 0., 1.)) * 1.5 + g.y * 1.6 + rough * .6, ra = az + g.x * .5; re = abs(re);
+    float re = asin(clamp(dir.y * -1., 0., 1.)) * 1.75 + g.y * 1.6 + rough * .6, ra = az + g.x * .5; re = abs(re);
     c = sky(ra, re, 2.5 + lane * 2.);
     // The far trees and the birds, upside down and pulled long by the ripples.
     float trees = smoothstep(.006, -.006, re - shore(ra) * 1.6 - .002); c = mix(c, mix(haze, c, .42), trees * .8);
