@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { distanceAt } from './anatomy'
-import { clamp, mix, ramp, sectionZ, type Gesture, type Shot, type Visit } from './model'
+import { MAIN, clamp, mix, ramp, sectionZ, type Gesture, type Shot, type Visit } from './model'
 
 type Aim = {
   x: number
@@ -30,8 +30,11 @@ function view(
  */
 export function aim(v: Visit, time: number, free: boolean, amount = Number(v.section)): Aim {
   const t = v.value,
-    drift = free ? 0 : Math.sin(time * 0.46) * 0.061
+    // Keep the camera fixed over the two rulers and over the moving parts.
+    drift = free || MAIN.some(id => id === v.shot) ? 0 : Math.sin(time * 0.46) * 0.061
   switch (v.shot) {
+    case 'pit':
+      return view(-0.29, 4.28, 0.08, -0.37, 1.28, -0.11, 12.2, 12.5)
     case 'whole':
       return view(
         0,
@@ -77,8 +80,8 @@ export function aim(v: Visit, time: number, free: boolean, amount = Number(v.sec
 
 export function travelTime(from: Shot, to: Shot) {
   if (from === to) return 0.83
-  if (from === 'arches' || to === 'arches' || from === 'contact' || to === 'contact') return 2.04
-  return to === 'fissure' || to === 'pulp' || to === 'slice' ? 1.66 : 1.27
+  if (from === 'arches' || to === 'arches' || from === 'contact' || to === 'contact') return 1.54
+  return to === 'fissure' || to === 'pulp' || to === 'slice' ? 1.45 : 1.2
 }
 export function ease(t: number) {
   const f = clamp(t)

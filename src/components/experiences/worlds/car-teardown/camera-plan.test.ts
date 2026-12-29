@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { PerspectiveCamera } from 'three'
-import { momentCamera, planCamera, posterLens, travel, type CameraRequest, type Lens } from './camera-plan'
-import { journey, sequence, systems, type Place } from './journey'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { momentCamera, planCamera, travel, type CameraRequest, type Lens } from './camera-plan'
+import { journey, places, sequence, systems, type Place } from './journey'
 import { TRANSMISSION_GEOMETRY as G } from './vehicle-spec'
 
 function request(place: Place, width = 1440, height = 900): CameraRequest {
@@ -21,7 +21,7 @@ describe('Inspection camera', () => {
 			[1440, 900],
 			[2320, 960],
 		]) {
-			for (const place of sequence) {
+			for (const place of places) {
 				const req = request(place, w, h)
 				const lens = planCamera(req)
 				const camera = new PerspectiveCamera(36, w / h, 0.01, 100)
@@ -69,7 +69,7 @@ describe('Inspection camera', () => {
 			[1440, 900],
 			[2520, 1080],
 		]) {
-			for (const place of sequence) {
+			for (const place of places) {
 				const req = request(place, width, height)
 				const lens = planCamera(req)
 				const live = new PerspectiveCamera(36, width / height, 0.01, 100)
@@ -99,7 +99,7 @@ describe('Inspection camera', () => {
 			[390, 844],
 			[1440, 900],
 		]) {
-			let a = posterLens(width, height)
+			let a = planCamera(request('whole', width, height))
 			for (const step of sequence) {
 				const b = planCamera(request(step, width, height))
 				expect(position(travel(a, b, 0)).distanceTo(position(a))).toBeLessThan(1e-7)
@@ -124,6 +124,27 @@ describe('Inspection camera', () => {
 			expect(hidden.cy).toBe(0.5)
 			expect(hidden.cx).toBe(0.5)
 			expect(phone.offset.length()).toBeGreaterThanOrEqual(hidden.offset.length())
+		}
+	})
+	it('leaves room for the held crank handle along its whole orbit above the controls', () => {
+		for (const [width, height, first, last] of [
+			[1440, 900, 68, 734], [844, 390, 48, 270], [667, 375, 48, 255],
+			[390, 844, 151, 668], [360, 640, 168, 467],
+		]) {
+			const window = width < height ? { cy: (first + last) / (2 * height), fraction: (last - first) / height } : undefined
+			const lens = planCamera({ ...request('piston', width, height), window })
+			const c = new PerspectiveCamera(36, width / height, .01, 200)
+			c.position.copy(position(lens))
+			c.lookAt(lens.target)
+			c.setViewOffset(width, height, width * (.5 - lens.cx), height * (.5 - lens.cy), width, height)
+			c.updateMatrixWorld()
+			const screenY = (p: Vector3) => (1 - p.project(c).y) * height / 2
+			expect(screenY(new Vector3(1.72, .678, 0))).toBeGreaterThan(first + 4)
+			for (let a = 0; a < 2 * Math.PI; a += Math.PI / 36) {
+				const r = .112 + .0155 * 1.18
+				const point = new Vector3(1.736, .305 + r * Math.cos(a), r * Math.sin(a))
+				expect(screenY(point)).toBeLessThan(last - 6)
+			}
 		}
 	})
 	it('moves the macro lens to the working sleeve even in direct or reverse drive', () => {

@@ -197,9 +197,9 @@ function arrange({ tags, taken: obstacles, size, pivot }: Board) {
     t.dot = undefined
     if (!projected) { node.style.visibility = 'hidden'; t.line.hidden = true; continue }
     const x = Math.round(projected.x * size.width), y = Math.round(projected.y * size.height)
-    const dot = nearest(size, taken, { x, y }, 15, 15)
+    const dot = nearest(size, taken, { x, y }, 20, 20)
     if (!dot) { node.style.visibility = 'hidden'; t.line.hidden = true; continue }
-    taken.push(around(dot, 15, 15))
+    taken.push(around(dot, 20, 20))
     sx += dot.x; sy += dot.y; count++
     t.dot = dot
     t.optional = !button.hasAttribute('data-always')

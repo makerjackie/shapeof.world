@@ -76,6 +76,7 @@ export function sectionZ(x: number, y: number, amount: number) {
 export const CHAPTERS = ['look', 'inside', 'decay', 'repair', 'bite'] as const
 export type Chapter = (typeof CHAPTERS)[number]
 export const SHOTS = [
+  'pit',
   'whole',
   'fissure',
   'slice',
@@ -93,6 +94,18 @@ export const SHOTS = [
   'contact',
 ] as const
 export type Shot = (typeof SHOTS)[number]
+// The opening shares its cavity with the prediction. The healthy groove
+// and the whole tooth keep their own addresses for existing links.
+export const MAIN = ['pit', 'slice', 'predict', 'cavity', 'filling', 'endo', 'contact'] as const
+export const EXTRAS = SHOTS.filter(id => !MAIN.some(step => step === id))
+export function itinerary(shot: Shot): readonly Shot[] {
+  if (!EXTRAS.includes(shot)) return MAIN
+  const after = shot === 'whole' || shot === 'fissure' ? 'pit'
+    : shot === 'mineral' ? 'predict'
+    : shot === 'cap' || shot === 'implant' || shot === 'arches' ? 'endo' : 'slice'
+  return MAIN.flatMap<Shot>(id => id === after ? [id, shot] : [id])
+}
+
 export const PARTS = [
   'enamel',
   'fissure',
@@ -148,7 +161,7 @@ export function arrive(shot: Shot): Visit {
   }
 }
 export function restore(src: Record<string, string>): { visit: Visit; view: Gesture; labels: boolean } {
-  const shot = readOption(src, 'shot', SHOTS, 'whole')
+  const shot = readOption(src, 'shot', SHOTS, 'pit')
   const state = arrive(shot)
   state.value = readNumber(src, 'v', state.value, { min: 0, max: 1 })
   state.done = readBoolean(src, 'done', false)
@@ -302,9 +315,9 @@ export function toothState({ shot, section, through, value: t, protect }: Visit)
   // The two early paths both start at the same intact surface. Turning back a
   // timeline is replay, never evidence that a hole has regrown.
   const damage =
-    shot === 'predict' ? FIXED_DAMAGE :
+    shot === 'pit' || shot === 'predict' ? FIXED_DAMAGE :
     shot === 'mineral' ? 0.19 + (protect ? -0.17 : 0.124) * t : shot === 'cavity' ? t : filling ? 0.745 : endo ? 1 : 0
-  const outside = shot === 'whole' || shot === 'fissure' || arch || shot === 'cap' || shot === 'implant'
+  const outside = shot === 'pit' || shot === 'whole' || shot === 'fissure' || arch || shot === 'cap' || shot === 'implant'
   const cut = outside || !section ? 0 : shot === 'slice' || shot === 'predict' ? t : shot === 'mineral' ? 0.96 : 1
   return {
     cut,

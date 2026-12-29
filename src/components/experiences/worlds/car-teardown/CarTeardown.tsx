@@ -1,13 +1,15 @@
-import { Component, useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import { Component, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ArrowCounterClockwise, CarProfile, GearSix, Lightning, Stack, SteeringWheel, Crosshair } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareCapture, useShareableState, type ShareableStateInput } from '~/components/experiences/useShareableState'
-import { Action, Hint, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Action, Hint, MoreSteps, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useExperienceI18n } from '~/i18n/experience'
 import { initialAssets, trackAssets } from './asset-config'
 import { CarScene, type AnchorMap } from './Scene'
 import type { PartHit } from './part-hit'
 import { assemblyFor, benchParts } from './subassemblies'
-import { chapterNames, journey, sequence, systemAt, systemNames, setup, publishSetup, walkStops, type Chapter } from './journey'
+import { chapterNames, journey, route, offersDemo, systemAt, systemNames, setup, publishSetup, walkStops, type Chapter } from './journey'
+import { posterFraming } from './poster-framing'
 import { stationAt } from './force'
 import { usePartText } from './localized-parts'
 import { extraPose } from './share-pose'
@@ -21,6 +23,7 @@ import './styles/car-teardown.css'
 const icons = { car: CarProfile, fire: Lightning, drive: GearSix, road: SteeringWheel, strip: Stack }
 
 function ShareSnapshot({ drive, ...standard }: ShareableStateInput & { drive: Drive }) {
+	const tx = useExperienceI18n()
 	const { descent, descentView, s } = drive
 	const translate = usePartText()
 	useDial(!!descent && !s.paused)
@@ -29,7 +32,7 @@ function ShareSnapshot({ drive, ...standard }: ShareableStateInput & { drive: Dr
 	useShareableState(descent && f ? {
 		state: descent.share(s.shown, s.slow, descentView),
 		summary: f.metres.toFixed(1) + ' m · ' + heat + ' ' + f.ice.frictionWh.toFixed(1) + ' Wh',
-		question: translate(journey.descent.title),
+		question: tx(journey.descent.title),
 	} : standard)
 	return null
 }
@@ -44,7 +47,29 @@ class SceneBoundary extends Component<{ children: ReactNode; error: ReactNode },
 	}
 }
 
+function Arrival({ ready }: { ready: boolean }) {
+	const cover = useRef<HTMLDivElement>(null)
+	useLayoutEffect(() => {
+		const el = cover.current
+		if (!el || ready) return
+		const fit = () => {
+			const { clientWidth: w, clientHeight: h } = el
+			if (!w || !h) return
+			const frame = posterFraming(w, h)
+			el.toggleAttribute('data-tall', frame.tall)
+			el.style.backgroundSize = frame.width + 'px auto'
+			el.style.backgroundPosition = frame.left + 'px ' + frame.top + 'px'
+		}
+		fit()
+		const observer = new ResizeObserver(fit)
+		observer.observe(el)
+		return () => observer.disconnect()
+	}, [ready])
+	return <div ref={cover} className="ct-poster" aria-hidden="true" />
+}
+
 export function CarTeardown({ controls }: { controls: ExperienceControls }) {
+	const tx = useExperienceI18n()
 	const drive = useDrive()
 	const { s, enter, update, capture, reduced } = drive
 	const panChapters = useChapterPan(reduced)
@@ -71,6 +96,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 	const selected = systemAt(s),
 		place = s.place,
 		shot = journey[place]
+	const loadMessage = assets.body === 'loading' ? t('载入汽车…', 'Loading car…') : t('载入发动机…', 'Loading engine…')
 	const opening = place === 'whole' || place === 'restore'
 	const bench = place === 'workshop'
 	const assembly = bench ? assemblyFor(selected, s.assembly) : undefined
@@ -78,14 +104,10 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 		anchorsRef = useRef<AnchorMap>({})
 	const captureRef = useRef<(() => string | null) | null>(null)
 	const descentPins = useRef<HTMLDivElement>(null)
-	const distanceRef = useRef(7),
-		spinFromRef = useRef<number | null>(null)
+	const distanceRef = useRef(7)
 	const captureFrame = useCallback(() => captureRef.current?.() ?? null, [])
 	const loaded = useCallback(() => setReady(true), [])
-	const handoff = useCallback(() => {
-		spinFromRef.current = performance.now()
-		setFirst(true)
-	}, [])
+	const handoff = useCallback(() => setFirst(true), [])
 	const { cancel } = drive
 	const turnCrank = useCallback((crank: number) => update({ crank }), [update])
 	const onInteract = useCallback(() => {
@@ -116,18 +138,25 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 		setPick(undefined)
 		partAnchorsRef.current = {}
 	}, [drive.cut])
-	const steps: Step<Chapter>[] = sequence.map((id) => ({
+	const more = [
+		{ id: 'bay', title: tx(journey.bay.title), enter: () => enter('bay') },
+		{ id: 'diff', title: tx(walkStops.final.title), enter: () => enter('diff') },
+		{ id: 'descent', title: tx(journey.descent.title), enter: () => enter('descent') },
+		{ id: 'energy', title: tx('能量去向'), enter: () => enter('descent', 'powertrain', '', false, 'energy') },
+		{ id: 'spring', title: tx('过坎时的悬架'), enter: () => enter('spring') },
+	]
+	const steps: Step<Chapter>[] = route(place).map((id) => ({
 		id,
 		chapter: journey[id].chapter,
-		title: translate(journey[id].title),
+		title: tx(journey[id].title),
 		enter: () => enter(id),
-		show: journey[id].after ? drive.show : undefined,
-		seconds: id === 'descent' && drive.descent && s.shown ? drive.descent.end + 2 : id === 'shaft' ? 25 : id === 'spark' || id === 'workshop' ? 9 : 6,
+		show: offersDemo(id) ? drive.show : undefined,
+		seconds: id === 'descent' && drive.descent && s.shown ? drive.descent.end + 2 : id === 'spark' || id === 'workshop' ? 9 : 6,
 	}))
 	const chapters = (Object.keys(chapterNames) as Chapter[]).map((id) => ({ id, label: translate(chapterNames[id]), icon: icons[id] }))
 	const stop = place === 'shaft' ? stationAt(s.walk) : undefined
-	const title = bench ? translate(assembly?.name ?? systemNames[s.bench]) : translate(stop ? walkStops[stop].title : shot.title)
-	let text = translate(stop ? walkStops[stop].text : s.shown && shot.after ? shot.after : shot.text)
+	const title = bench && s.bench !== 'powertrain' ? translate(assembly?.name ?? systemNames[s.bench]) : tx(stop ? walkStops[stop].title : shot.title)
+	let text = tx(stop ? walkStops[stop].text : s.shown && shot.after ? shot.after : shot.text)
 	if (place === 'diff' && s.shown && !s.wheel)
 		text = t(
 			'回正后，行星齿轮随壳体公转，自转停止。',
@@ -215,8 +244,8 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 	)
 
 	return (
-		<WorldStage id="car-teardown" controls={controls} label={translate(journey.whole.title)} shade="none">
-			<ShareSnapshot drive={drive} state={{ ...publishSetup(s), ...pose }} summary={shareSummary()} question={translate(journey.whole.text)} />
+		<WorldStage id="car-teardown" controls={controls} label={tx(journey.whole.title)} shade="none">
+			<ShareSnapshot drive={drive} state={{ ...publishSetup(s), ...pose }} summary={shareSummary()} question={tx(journey.whole.text)} />
 			<div
 				className="ct-world"
 				{...panChapters}
@@ -254,7 +283,6 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 						angleRef={drive.angleRef}
 						unwrappedAngleRef={drive.unwrappedAngleRef}
 						distanceRef={distanceRef}
-						spinFromRef={spinFromRef}
 						pausedRef={drive.pausedRef}
 						interactionRef={drive.interactionRef}
 						captureRef={captureRef}
@@ -288,16 +316,9 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 						onLost={setLost}
 					/>
 				</SceneBoundary>
-				{!capture && !failed && !lost && (
-					<picture className="ct-poster" aria-hidden="true">
-						<source media="(orientation: portrait)" srcSet="/assets/posters/mobile/car-teardown.webp" />
-						<img src="/assets/posters/desktop/car-teardown.webp" alt="" width={1280} height={800} decoding="sync" />
-					</picture>
-				)}
-				{!capture && loading && !lost && (
-					<div className="ct-wait" role="status">
-						{assets.body === 'loading' ? t('载入汽车…', 'Loading car…') : t('载入发动机…', 'Loading engine…')}
-					</div>
+				{!capture && !failed && !lost && <Arrival ready={first} />}
+				{!capture && loading && !lost && !opening && (
+					<div className="ct-wait" role="status">{loadMessage}</div>
 				)}
 				{(failed || lost) && error}
 				{!capture && (
@@ -321,9 +342,14 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 										{t('重新开始', 'Start again')}
 									</Action>
 								) : undefined}
+								{opening && <MoreSteps title={tx('还想看')} steps={more} />}
 							</WorldTitle>
 						)}
-						{place === 'whole' && <Hint>{t('拖动旋转  ·  滚轮或双指缩放', 'Drag to orbit  ·  Scroll or pinch to zoom')}</Hint>}
+						{opening && loading && !lost && !first ? (
+							<Hint><span role="status">{loadMessage}</span></Hint>
+						) : place === 'whole' && (
+							<Hint>{t('拖动旋转  ·  滚轮或双指缩放', 'Drag to orbit  ·  Scroll or pinch to zoom')}</Hint>
+						)}
 						{!opening && <DriveDeck drive={drive} onWalk={() => grabbed && recenter()} />}
 						{(place === 'layers' || bench) && <SystemPicker drive={drive} anchorsRef={anchorsRef} />}
 						{bench && (
@@ -348,7 +374,7 @@ export function CarTeardown({ controls }: { controls: ExperienceControls }) {
 								<Tool icon={Crosshair} label={t('镜头归位', 'Recenter the view')} onClick={recenter} />
 							</Tools>
 						)}
-						<StepBar world="car-teardown" label={t('拆车路线', 'Car tour')} chapters={chapters} steps={steps} now={place === 'bay' ? 'layers' : place} shown={s.shown} />
+						<StepBar world="car-teardown" label={t('拆车路线', 'Car tour')} chapters={chapters} steps={steps} now={place} shown={s.shown} />
 					</>
 				)}
 			</div>

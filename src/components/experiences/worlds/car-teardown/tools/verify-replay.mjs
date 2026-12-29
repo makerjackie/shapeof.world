@@ -12,18 +12,15 @@ page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => {
 	if (m.type() === 'error') errors.push(m.text().slice(0, 320))
 })
-const steps = [
-	'layers', 'spark', 'piston', 'bank', 'gear', 'gear-show', 'shaft', 'diff', 'diff-show',
-	'tyre', 'turn', 'brake', 'brake-show', 'descent', 'descent-show', 'spring', 'workshop', 'restore', 'whole',
-]
+const steps = ['layers', 'spark', 'piston', 'bank', 'gear', 'shaft', 'tyre', 'turn', 'brake', 'workshop', 'restore', 'whole']
 
 async function move(step, pause) {
 	// The last Next may continue into another world. Keep the three
 	// resource checks in one renderer through the local Start again action.
-	await page.locator(step === 'whole' ? '.ct-world .wk-title .wk-actions button' : '.ct-world .wk-next').click({ timeout: 8000 })
+	await page.locator(step === 'whole' ? '.ct-world .wk-title .wk-actions button:first-child' : '.ct-world .wk-next').click({ timeout: 8000 })
 	await page.waitForFunction((step) => {
 		const state = document.querySelector('.ct-world').dataset
-		return state.step + (state.shown === 'true' ? '-show' : '') === step
+		return state.step === step
 	}, step, { timeout: 8000 })
 	await page.waitForTimeout(pause)
 }
@@ -78,8 +75,7 @@ async function checkWake() {
 					let ahead = 180 - ((angle + 10) % 180)
 					if (ahead < 7) ahead += 180
 					target = hidden + ahead + 26
-					queueMicrotask(next)
-				} else if (!requested && angle >= target && document.querySelector('.ct-world').dataset.shown === 'true') {
+				} else if (!requested && angle >= target) {
 					requested = true
 					queueMicrotask(next)
 				}
@@ -116,14 +112,19 @@ try {
 		// Try both an unhurried tour and clicking through mid-preparation.
 		const wait = {
 			spark: 1150, piston: i === 0 ? 1550 : 100, bank: i === 1 ? 1750 : 280,
-			gear: 2100, 'gear-show': 780, shaft: 1460, diff: 1700, spring: 1200,
+			gear: 1760, shaft: 1680,
 			layers: 2100, workshop: 1540, restore: 1950, whole: 1450,
 		}
 		const row = {}
 		rounds.push(row)
 		for (const step of steps) {
 			await move(step, wait[step] ?? 360)
-			if (['bank', 'gear', 'gear-show', 'shaft', 'whole'].includes(step)) row[step] = await inspect()
+			if (['bank', 'gear', 'shaft', 'whole'].includes(step)) row[step] = await inspect()
+			if (step === 'gear') {
+				await page.locator('.ct-world[data-shown=true]').waitFor()
+				await page.waitForTimeout(650)
+				row['gear-show'] = await inspect()
+			}
 		}
 		assert.ok(row.bank.engine && row.bank.engineVisible)
 		assert.equal(row.bank.engine, row.gear.engine)
@@ -147,6 +148,7 @@ try {
 	assertWake(wake)
 	assert.deepEqual(errors, [])
 } finally {
+	await page.close()
 	await browser.close()
 	mkdirSync(out, { recursive: true })
 	writeFileSync(join(out, 'replay.json'), JSON.stringify({ rounds, wake, errors }, null, 2) + '\n')

@@ -16,7 +16,7 @@
 .wm-ticks i[data-lit] { background: #ffe3a8; box-shadow: 0 0 8px #ffd48666; }
 .wk .wm-lock { display: inline-flex; align-items: center; width: max-content; max-width: 100%; color: var(--wk-ink); border: 1px solid #e6eef859; border-radius: 34px; background: #0a12205e; padding: 2px; }
 .wk .wm-lock button { min-height: 40px; }
-.wk .wm-lock button:not(.wk-round) { padding: 0 10px; color: #f4d49a; }
+.wk .wm-lock button:not(.wk-round) { min-width: 38px; padding: 0 10px; color: #f4d49a; }
 .wk .wm-lock button:disabled { opacity: .33; cursor: default; }
 .wk .wm-work .wk-actions { gap: 8px 13px; }
 .wk .wm-work .wk-round[aria-label]:not(.wm-lock *) { background: #e7f2ff1c; }
@@ -45,27 +45,33 @@
   [data-world-id='watch-movement'] .wk .wm-intro h1 { margin: 7px 0; font-size: clamp(30px, 8.8cqw, 58px); }
   [data-world-id='watch-movement'] .wk .wm-intro > p:not(.wk-kicker) { font-size: clamp(16px, 4cqw, 21px); line-height: 1.46; }
   [data-world-id='watch-movement'] .wk .wm-intro .wk-actions { margin-top: 10px; }
+  [data-world-id='watch-movement'] .wk .wm-work:has(.wm-lock) .wk-action { padding-inline: 10px; }
+  [data-world-id='watch-movement'] .wk .wm-work:has(.wm-lock) .wk-action svg { display: none; }
   .wk .wm-clue { left: var(--wk-start); top: calc(var(--wk-top) + 10px); width: min(87cqw, 490px); }
   .wk .wm-clue .wk-card { padding: 9px 16px 13px; }
-  .wk .wm-clue .wk-card-head { min-height: 28px; }
+  .wk .wm-clue .wk-card-head { min-height: 36px; font-size: 12px; }
   .wk .wm-clue .wk-card h3 { margin: 0 0 3px; font-size: 21px; }
   .wk .wm-clue .wk-card-body { font-size: 14px; line-height: 1.5; gap: 5px; }
-  [data-world-id='watch-movement'] .wk .wm-clue .wk-action { min-height: 35px; padding-inline: 13px; font-size: 14px; }
+  [data-world-id='watch-movement'] .wk .wm-clue .wk-action { min-height: 36px; padding-inline: 13px; font-size: 14px; }
   .wk .wm-meter { margin-top: 9px; gap: 8px; font-size: 13px; }
   .wk .wm-meter strong { padding-inline-start: 8px; }
   [data-world-id='watch-movement'] .wk .wm-work .wk-actions { gap: 6px 9px; margin-top: 9px; }
   [data-world-id='watch-movement'] .wk .wm-work .wk-action { font-size: 14px; padding-inline: 14px; min-height: 39px; }
   [data-world-id='watch-movement'] .wk:has(.wm-clue) .wk-tools { display: flex; }
   [data-world-id='watch-movement'] .wk:has(.wk-tools > :nth-child(3)) .wk-transport { width: min(100cqw - 125px, 510px); }
-  [data-world-id='watch-movement'] .wk:has(.wk-tools > :nth-child(4)) .wk-transport { width: min(100cqw - 164px, 510px); }
+  [data-world-id='watch-movement'] .wk:has(.wk-tools > :nth-child(4)) .wk-transport { width: min(100cqw - 172px, 510px); }
 }
 @container (max-height: 690px) and (max-width: 420px) {
   [data-world-id='watch-movement'] .wk .wm-intro h1 { margin: 5px 0; font-size: 27px; }
   [data-world-id='watch-movement'] .wk .wm-intro > p:not(.wk-kicker) { font-size: 14px; }
   .wk .wm-meter { font-size: 12px; }
-  .wk .wm-lock button { min-height: 34px; font-size: 13px; }
-  .wk .wm-lock .wk-round { width: 35px; height: 35px; }
+  .wk .wm-lock button { min-height: 36px; font-size: 13px; }
+  .wk .wm-lock .wk-round { width: 36px; height: 36px; }
   [data-world-id='watch-movement'] .wk .wm-work .wm-text { font-size: 13px; }
+}
+/* Give the scrubber room alongside the four tools when the watch is repaired. */
+@container (max-width: 389px) and (orientation: portrait) {
+  [data-world-id='watch-movement'] .wk:has(.wm-work .wm-lock) .wk-transport .wk-glass > span { display: none; }
 }
 /* Keep all three actions in one row at 320 px, including English.
    The retry retains its accessible name on a compact toolbar. */
@@ -78,7 +84,7 @@
   [data-world-id='watch-movement'] .wk .wm-work .wm-text svg { width: 19px; height: 19px; }
   [data-world-id='watch-movement'] .wk .wm-work .wk-actions { gap: 5px; }
   [data-world-id='watch-movement'] .wk .wm-lock button:not(.wk-round) { padding: 0 5px; font-size: 12px; }
-  [data-world-id='watch-movement'] .wk .wm-lock .wk-round { width: 34px; height: 36px; min-width: 34px; }
+  [data-world-id='watch-movement'] .wk .wm-lock .wk-round { width: 36px; height: 36px; min-width: 36px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   [data-world-id='watch-movement'] .wk .wm-intro { left: var(--wk-start); max-width: 39cqw; }
@@ -89,17 +95,18 @@
   .wk .wm-clue .wk-card { padding: 8px 13px 12px; }
   .wk .wm-clue .wk-card h3 { margin: 0 0 4px; font-size: 19px; }
   .wk .wm-clue .wk-card-body { font-size: 13px; line-height: 1.43; gap: 6px; }
-  [data-world-id='watch-movement'] .wk .wm-clue .wk-action { font-size: 13px; min-height: 31px; }
+  [data-world-id='watch-movement'] .wk .wm-clue .wk-action { font-size: 13px; min-height: 36px; }
   .wk .wm-meter { margin-top: 6px; gap: 7px; font-size: 12px; }
   .wk .wm-meter strong { padding-inline-start: 6px; }
   .wm-ticks { gap: 2px; }
-  .wk .wm-lock button { min-height: 33px; font-size: 12px; }
-  .wk .wm-lock .wk-round { width: clamp(30px, 5.4cqw, 38px); height: 33px; }
+  .wk .wm-lock button { min-height: 36px; font-size: 12px; }
+  .wk .wm-lock .wk-round { width: clamp(36px, 5.4cqw, 38px); height: 36px; }
   .wk .wm-lock button:not(.wk-round) { padding: 0 5px; }
   [data-world-id='watch-movement'] .wk .wk-steps { left: min(18px, 2cqw); transform: none; width: min(100cqw - 166px, 680px); }
+  [data-world-id='watch-movement'] .wk:has(.wk-tools > :nth-child(4)) .wk-steps { width: min(100cqw - 190px, 660px); }
   [data-world-id='watch-movement'] .wk:has(.wk-tools > :nth-child(3)) .wk-transport { width: min(51cqw, 510px); left: 71%; }
   [data-world-id='watch-movement'] .wk .wm-work .wk-actions { gap: 3px 7px; margin-top: 6px; }
-  [data-world-id='watch-movement'] .wk .wm-work .wm-text { font-size: 13px; min-height: 33px; }
+  [data-world-id='watch-movement'] .wk .wm-work .wm-text { font-size: 13px; min-height: 36px; }
 }
 @container (max-width: 680px) and (orientation: landscape) {
   [data-world-id='watch-movement'] .wk .wm-intro > p:not(.wk-kicker) { font-size: 13px; }

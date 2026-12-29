@@ -31,19 +31,19 @@ export type Mark = { piece: PieceId; part: string; at: [number, number, number];
 export const MARKS: Partial<Record<Stage, Mark[]>> = {
   apart: [
     { piece: 'crystal', part: 'crystal', at: [0, -15.5, -5.4], always: true },
-    { piece: 'hands', part: 'minuteHand', at: [0, 0, -3.8], always: true },
+    { piece: 'hands', part: 'minuteHand', at: [0, 0, -3.8] },
     { piece: 'dial', part: 'dial', at: [0, 13, -2.6], always: true },
     { piece: 'motion', part: 'hourWheel', at: [0, 1.9, -1.8] },
-    { piece: 'plate', part: 'plate', at: [0, 14.6, -.6], always: true },
-    { piece: 'barrel', part: 'barrel', at: [2.8, 10.2, .6], always: true },
+    { piece: 'plate', part: 'plate', at: [0, 14.6, -.6] },
+    { piece: 'barrel', part: 'barrel', at: [2.8, 10.2, .6] },
     { piece: 'train', part: 'fourth', at: [-8.4, -2.6, 1.3] },
     { piece: 'fork', part: 'fork', at: [-1.7, -6.6, 2] },
     { piece: 'bridges', part: 'barrelBridge', at: [3, 13.6, 3] },
     { piece: 'balance', part: 'balance', at: [3.5, -12.7, 2.8], always: true },
     { piece: 'hairspring', part: 'hairspring', at: [3.5, -5.3, 3.3] },
     { piece: 'winding', part: 'ratchet', at: [2.8, 5.2, 3.5] },
-    { piece: 'crown', part: 'crown', at: [21, 0, 1.5], always: true },
-    { piece: 'case', part: 'caseBody', at: [0, 18.5, 1], always: true },
+    { piece: 'crown', part: 'crown', at: [21, 0, 1.5] },
+    { piece: 'case', part: 'caseBody', at: [0, 18.5, 1] },
     { piece: 'back', part: 'caseBack', at: [0, 15.4, 6], always: true },
   ],
   spring: [
@@ -52,11 +52,11 @@ export const MARKS: Partial<Record<Stage, Mark[]>> = {
     { piece: 'mainspring', part: 'mainspring', at: [-.6, 6.6, 1.2], always: true },
   ],
   train: [
-    { piece: 'barrel', part: 'barrel', at: [8.1, 6.0, 1.3], label: '8 小时一圈', always: true },
-    { piece: 'train', part: 'center', at: [2.9, -1.2, 1.8], name: '1 小时一圈', always: true },
-    { piece: 'train', part: 'third', at: [-6.6, 2.1, 1], name: '7 分半一圈', always: true },
-    { piece: 'train', part: 'fourth', at: [-8.1, -3.7, 1.4], name: '1 分钟一圈', always: true },
-    { piece: 'escape', part: 'escape', at: [-4.7, -7.9, 2], label: '不到 4 秒一圈', always: true },
+    { piece: 'barrel', part: 'barrel', at: [8.1, 6.0, 1.3], always: true },
+    { piece: 'train', part: 'center', at: [2.9, -1.2, 1.8], name: '1 小时一圈' },
+    { piece: 'train', part: 'third', at: [-6.6, 2.1, 1], name: '7 分半一圈' },
+    { piece: 'train', part: 'fourth', at: [-8.1, -3.7, 1.4], name: '1 分钟一圈' },
+    { piece: 'escape', part: 'escape', at: [-4.7, -7.9, 2], always: true },
   ],
   balance: [
     { piece: 'balance', part: 'balance', at: [7.5, -6.6, 3], always: true },
@@ -88,56 +88,56 @@ export const MARKS: Partial<Record<Stage, Mark[]>> = {
 /** Standing upright, the names go to the left and the right in turn so they stay apart. */
 export const TALL_MARKS: Mark[] = [
   { piece: 'crystal', part: 'crystal', at: [14, 7, -5.2], always: true },
-  { piece: 'hands', part: 'minuteHand', at: [0, 0, -3.8], always: true },
+  { piece: 'hands', part: 'minuteHand', at: [0, 0, -3.8] },
   { piece: 'dial', part: 'dial', at: [-13, 6, -2.6], always: true },
-  { piece: 'plate', part: 'plate', at: [13.4, 6, -.6], always: true },
+  { piece: 'plate', part: 'plate', at: [13.4, 6, -.6] },
   { piece: 'barrel', part: 'barrel', at: [2.8, 10.2, .6] },
-  { piece: 'train', part: 'fourth', at: [-9, -1.6, 1.3], always: true },
+  { piece: 'train', part: 'fourth', at: [-9, -1.6, 1.3] },
   { piece: 'fork', part: 'fork', at: [-1.7, -6.6, 2] },
-  { piece: 'bridges', part: 'barrelBridge', at: [10, 9, 3], always: true },
+  { piece: 'bridges', part: 'barrelBridge', at: [10, 9, 3] },
   { piece: 'balance', part: 'balance', at: [-.6, -6.6, 2.8], always: true },
   { piece: 'winding', part: 'ratchet', at: [2.8, 8.6, 3.5] },
-  { piece: 'case', part: 'caseBody', at: [15, 10, 0], always: true },
+  { piece: 'case', part: 'caseBody', at: [15, 10, 0] },
   { piece: 'back', part: 'caseBack', at: [-13, 8, 6], always: true },
 ]
 
 export type Chapter = 'spring' | 'train' | 'escape' | 'balance' | 'hands'
-export const CHAPTER_NAMES: Record<Chapter, string> = { spring: '动力', train: '传力', escape: '守门', balance: '节拍', hands: '报时' }
+export const CHAPTER_NAMES: Record<Chapter, string> = { spring: '动力', train: '传力', escape: '守门', balance: '节拍', hands: '三根指针' }
 
 /** One stop of the tour: what to read, and the one thing to do. `after` replaces the text once it is done. */
 export const STEPS = ['spring', 'train', 'gate', 'push', 'kick', 'lock', 'balance', 'seconds', 'minutes', 'hours', 'hands'] as const
 export type StepId = (typeof STEPS)[number]
 export const TOUR: Record<StepId, { chapter: Chapter; title: string; text: string; act?: string; after?: { title: string; text: string } }> = {
   spring: {
-    chapter: 'spring', title: '力气从这里来', text: '发条是一条卷起来的薄钢片。按住右边的表冠向上搓，看发条卷紧，还能走几小时？', act: '拧一拧表冠',
-    after: { title: '它一直想弹开', text: '松手时，小钩子会卡住上弦轮。再向上搓几下表冠，拧满 20 圈能走 40 小时。' },
+    chapter: 'spring', title: '拧紧发条', text: '向上搓右边的表冠。那条越卷越紧的薄钢片，就是发条。', act: '拧一拧表冠',
+    after: { title: '松手，它不会倒转', text: '小钩子卡住上弦轮，不让它倒转。这块表从空到满要拧 20 圈，能走 40 小时。' },
   },
   train: {
-    chapter: 'train', title: '齿轮把力气往后传', text: '发条盒推着一串齿轮转，越往后越快。头一个 8 小时才转一圈，最后一个不到 4 秒。', act: '拿掉刹车试试',
-    after: { title: '一下就放光了', text: '没有东西拦着，40 小时的力气转眼就跑完。所以得有人守门，一次只放一点点。' },
+    chapter: 'train', title: '一轮带一轮', text: '发条带动一串齿轮。第一个转一圈要 8 小时，最后一个只要 3.75 秒。', act: '拿掉刹车试试',
+    after: { title: '发条转眼就松了', text: '移开小叉子，发条就一路松到底。怎样才能让齿轮一步一步走？' },
   },
-  gate: { chapter: 'escape', title: '守门的是这把小叉子', text: '擒纵轮一直想转，被叉子上的红宝石挡住了。你听到的滴答声，就在这里。放慢了一步步看。' },
-  push: { chapter: 'escape', title: '摆轮把门推开', text: '摆轮荡回来，轴上的红宝石钉撞进叉口，把叉子拨向一边。挡着的那块红宝石往外抽，齿就要松开了。' },
-  kick: { chapter: 'escape', title: '齿回推摆轮一把', text: '齿一脱锁，就顺着红宝石的斜面滑过去，顶着叉子反过来推摆轮。摆轮靠这一把补上力气，才不会停。' },
-  lock: { chapter: 'escape', title: '啪，又锁住了', text: '轮子刚转半个齿，另一块红宝石就接住了下一枚齿。这一撞，就是一声“滴”。一秒钟 8 次。' },
+  gate: { chapter: 'escape', title: '小叉子挡住了齿轮', text: '看叉子上的两块红宝石。它们轮流挡住轮齿，挡一次，响一声。' },
+  push: { chapter: 'escape', title: '摆轮推开叉子', text: '摆轮荡回来，红宝石钉拨开叉子。轮齿自由了。' },
+  kick: { chapter: 'escape', title: '轮齿又推了摆轮一把', text: '齿沿着红宝石的斜面滑过，推着叉子往回送力。摆轮靠这一推，接着荡下去。' },
+  lock: { chapter: 'escape', title: '另一块宝石接住了', text: '轮子只转了半个齿，就又被挡住了。这块表每秒这样走 8 步。' },
   balance: {
     chapter: 'balance', title: '打拍子的是摆轮', text: '摆轮连着一圈细弹簧，叫游丝。它停着，门就不开，整块表都停着。', act: '拨它一下',
-    after: { title: '摆轮一来一回', text: '游丝能弹动的部分越短，摆轮来回就越快。左右拖动快慢针或滑块，听滴答声怎么变。' },
+    after: { title: '摆轮来回一次', text: '拖动快慢针，改变细弹簧能伸缩的长度。能动的这段越短，摆轮来回就越快。' },
   },
   seconds: {
-    chapter: 'hands', title: '秒针：把滴答攒起来', text: '小叉子每响 8 下，正好一秒。齿轮把这些小步一下下攒起来，带着小小的秒针走。', act: '快进一分钟',
-    after: { title: '走满一圈，一分钟', text: '秒针就插在这个齿轮的轴上。齿轮转一圈，针也转一圈，中间什么都不用换算。' },
+    chapter: 'hands', title: '秒针怎样数出一秒？', text: '小叉子响 8 下，正好一秒。它每放行一次，秒针就走一小步。', act: '快进一分钟',
+    after: { title: '走满一圈，一分钟', text: '秒针和这个齿轮装在同一根轴上。齿轮转一圈，秒针也转一圈。' },
   },
   minutes: {
-    chapter: 'hands', title: '分针：慢 60 倍', text: '秒针的齿轮，是被正中间的大轮隔着一级推动的。大轮一小时才转一圈，分针就套在它的轴上。', act: '快进一小时',
-    after: { title: '秒针 60 圈，分针 1 圈', text: '齿数早就配好了，两根针永远差 60 倍。金色的弧线，就是分针走过的时间。' },
+    chapter: 'hands', title: '分针一圈要一小时', text: '中间的大轮隔着一个齿轮，带动秒针的轮子。分针装在大轮的轴上，每小时转一圈。', act: '快进一小时',
+    after: { title: '秒针 60 圈，分针 1 圈', text: '齿数决定了秒针转得有多快。沿着金色弧线，分针走一格，秒针就转一圈。' },
   },
   hours: {
-    chapter: 'hands', title: '时针：再慢 12 倍', text: '分针轴上的小齿轮，先推旁边的轮子，再由它推回中间。这么绕一下，就慢了 12 倍，带着时针走。', act: '让分针走一圈',
-    after: { title: '分针一圈，时针一格', text: '一格就是一小时。抓住分针拨一拨，时针会跟着慢慢挪。给手表对时间，拨的就是这里。' },
+    chapter: 'hands', title: '时针一圈要 12 小时', text: '分针轴上的小齿轮带动旁边的轮子，再传回中间。分针转 12 圈，时针才转一圈。', act: '让分针走一圈',
+    after: { title: '分针一圈，时针一格', text: '抓住分针拨一圈，时针就走过一小时。给手表对时间，拨的就是这里。' },
   },
   hands: {
-    chapter: 'hands', title: '合起来，就是时间', text: '短的时针走过了几，就是几点；长的分针指着多少分；小的秒针在数秒。拖动指针，拨到你想要的时间。', act: '让时间跑起来',
+    chapter: 'hands', title: '拨一拨表针', text: '拖动分针，看看时针怎么跟着走。左上角的小秒针还在自己数秒。', act: '让时间跑起来',
     after: { title: '整块表就这样走起来', text: '发条出力，齿轮传力，叉子一格一格放，摆轮打拍子，指针把数好的时间指给你看。' },
   },
 }

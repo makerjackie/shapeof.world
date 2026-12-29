@@ -18,6 +18,7 @@ import {
   Action,
   Card,
   Hint,
+  MoreSteps,
   Pin,
   StepBar,
   Tool,
@@ -30,7 +31,7 @@ import {
 import { Explain } from '~/components/experiences/world-ui'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
+import { encodeShareState, readBoolean, SHARE_STATE_PARAM } from '~/lib/share-state'
 import { worldPath } from '~/lib/world-urls'
 import { isWorldPaused } from '~/lib/world-playback'
 import { useWorldReducedMotion } from '~/lib/world-motion'
@@ -38,14 +39,15 @@ import { Scene } from './Scene'
 import { PitRulers, WidthResult, mm } from './Prediction'
 import { landmarks } from './exhibit'
 import { useFoley, type FoleyCue } from './foley'
-import { canClose, demos, explain, guidedVisit, heading, repeatable, track } from './guide'
+import { canClose, demos, explain, guidedVisit, heading, repeatable, track, waitsForDemo } from './guide'
 import {
   CHAPTERS,
   ENTRANCE,
   NEUTRAL,
   PLACED,
   SEATED,
-  SHOTS,
+  EXTRAS,
+  itinerary,
   WIDTH_RANGE,
   arrive,
   clamp,
@@ -108,7 +110,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
     last = useRef(v.value)
   const { play, silence } = useFoley()
   const { shot, part } = v,
-    opening = shot === 'whole',
+    opening = shot === 'pit' || shot === 'whole',
     predicting = shot === 'predict' && !v.done,
     result = shot === 'predict' && v.done && v.value >= 0.999,
     { chapter } = scenes[shot],
@@ -226,9 +228,14 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
     stop()
     silence()
     const next = arrive(id)
-    if (id === 'contact' && shot === 'arches') next.value = v.value
+    if (id === 'contact') next.value = shot === 'arches' ? v.value : 0
     last.current = next.value
-    setVisit(next)
+    // Let the four processes play on arrival. Direct links restore their
+    // exact frame, and only the width question waits for a guess.
+    if (id === 'cavity' || id === 'filling' || id === 'endo' || id === 'contact') {
+      if (id === 'cavity') next.value = 0
+      demonstrate(next)
+    } else setVisit(next)
     setHand(NEUTRAL)
     setGuide(false)
     setReset((n) => n + 1)
@@ -262,12 +269,13 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
     play('slice', 0.83)
   }
 
-  const steps: Step<Chapter>[] = SHOTS.map((id) => ({
+  const more = EXTRAS.map(id => ({ id, title: tx(scenes[id].title), enter: () => enter(id) }))
+  const steps: Step<Chapter>[] = itinerary(shot).map((id) => ({
     id,
     chapter: scenes[id].chapter,
     title: tx(scenes[id].title),
     enter: () => enter(id),
-    show: demos[id] ? () => demonstrate(guidedVisit(v), id === 'contact' || id === 'mineral') : undefined,
+    show: waitsForDemo(id) ? () => demonstrate(guidedVisit(v), id === 'mineral') : undefined,
     seconds: Math.max(6, (demos[id] ?? 0) + 2.4),
   }))
   const summary = part ? tx(anatomy[part].name) : tx(title)
@@ -283,7 +291,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
   const clickable = canClose(shot) || shot === 'contact'
   const nextBite = () => {
     const query = new URLSearchParams({ [SHARE_STATE_PARAM]: encodeShareState({ step: 'trace', t: 0 }) })
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('qa') === '1') query.set('qa', '1')
+    if (typeof window !== 'undefined' && readBoolean(Object.fromEntries(new URLSearchParams(window.location.search)), 'qa', false)) query.set('qa', '1')
     return worldPath('digestion', locale) + '?' + query
   }
   const kicker = shot === 'implant' ? '缺牙修复示例' : kickers[chapter]
@@ -337,14 +345,15 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
           key={shot}
           className="teeth-words"
           opening={opening}
-          kicker={opening ? tx('下颌第一恒磨牙') : shot === 'predict' ? tx('蛀了很久的一颗牙') : tx(kicker)}
+          kicker={opening ? tx('下颌第一恒磨牙') : shot === 'predict' ? tx('洞宽示意') : tx(kicker)}
           title={tx(title)}
           text={tx(explain(v)).replace('{w}', mm(ENTRANCE.mm))}
         >
+          {shot === 'pit' && <MoreSteps title={tx('还想看')} steps={more} />}
           {shot === 'predict' && (
             predicting ? (
-              <Action outline icon={Scissors} onClick={() => demonstrate({ ...v, guess: v.guess ?? ENTRANCE.mm })}>
-                {tx('剖开核对')}
+              <Action outline icon={Scissors} onClick={() => demonstrate(v)}>
+                {tx(v.guess === null ? '剖开看看' : '剖开核对')}
               </Action>
             ) : (
               <Action outline icon={ArrowCounterClockwise} onClick={() => enter('predict')}>
@@ -366,9 +375,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
               </Action>
             ) : shot === 'contact' ? (
               <>
-                <Action outline icon={ArrowCounterClockwise} onClick={() => enter('fissure')}>
-                  {tx('重看这条沟')}
-                </Action>
+                <MoreSteps title={tx('还想看')} steps={more} />
                 <a className="teeth-meal" href={nextBite()}>{tx('跟一口面往下走')} →</a>
               </>
             ) : (
@@ -433,7 +440,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
         shown={v.done}
         chapters={CHAPTERS.map((id) => ({ id, label: tx(chapters[id]), icon: glyph[id] }))}
       />
-      {!progress && !part && <Hint>{opening ? tx('拖动旋转 · 双指或滚轮缩放') : tx('轻点模型看结构')}</Hint>}
+      {!progress && !part && shot !== 'pit' && <Hint>{opening ? tx('拖动旋转 · 双指或滚轮缩放') : tx('轻点模型看结构')}</Hint>}
       <Tools>
         {!opening && (
           <Tool

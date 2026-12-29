@@ -2,7 +2,7 @@ import type * as T from 'three'
 import {GLTFLoader, type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
-import {carAssetUrl, CAR_ASSET_BYTES, type AssetProgress} from './asset-config'
+import {carAssetUrl, completeGlb, CAR_ASSET_BYTES, type AssetProgress} from './asset-config'
 
 type Progress = (state: AssetProgress) => void
 const received = new Map<string, {loaded: number; total: number}>()
@@ -11,8 +11,8 @@ async function bytes(file: string, phase: AssetProgress['phase'], progress: Prog
 	const url = carAssetUrl(file)
 	let task = pending.get(url)
 	if (!task) {
-		task = (async () => {
-			const response = await fetch(url)
+		const fetchBuffer = async (cache: RequestCache) => {
+			const response = await fetch(url, {cache})
 			if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`)
 			const total = Number(response.headers.get('content-length')) || 0
 			const reader = response.body?.getReader()
@@ -42,6 +42,13 @@ async function bytes(file: string, phase: AssetProgress['phase'], progress: Prog
 				offset += chunk.length
 			}
 			return result.buffer
+		}
+		task = (async () => {
+			const data = await fetchBuffer('default')
+			if (completeGlb(data)) return data
+			const retry = await fetchBuffer('reload')
+			if (!completeGlb(retry)) throw new Error(file + ' is incomplete')
+			return retry
 		})()
 		pending.set(url, task)
 		task.catch(() => pending.delete(url))

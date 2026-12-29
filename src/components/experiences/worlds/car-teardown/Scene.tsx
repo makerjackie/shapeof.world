@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { displayBatches } from './display-batches'
 import { useContinuity } from './continuity'
 import type { PartHit } from './part-hit'
 import { JourneyCamera } from './JourneyCamera'
@@ -97,8 +98,6 @@ export type SceneProps = {
 	onLost: (lost: boolean) => void
 	/** Called once the loaded car and its studio caches have been drawn (the poster hand-off point). */
 	onFirstFrame: () => void
-	/** performance.now() when the idle turntable may start; null holds the poster pose. */
-	spinFromRef: RefObject<number | null>
 	/** Filled with a redraw-and-read of the current frame for the shell's share card. */
 	captureRef?: RefObject<(() => string | null) | null>
 }
@@ -117,6 +116,7 @@ function Contents(current: SceneProps) {
 	const bankReady = useRef(false), chassisReady = useRef(false)
 	const shell = useRef<Element | null>(null)
 	const lostContext = useRef(false)
+	const still = useRef({ view: new T.Matrix4(), projection: new T.Matrix4(), revision: '', width: 0, height: 0 })
 	useEffect(() => {
 		const canvas = gl.domElement
 		shell.current = canvas.closest('.experience-page')
@@ -128,12 +128,18 @@ function Contents(current: SceneProps) {
 		}
 		const restored = () => {
 			lostContext.current = false
+			still.current.revision = ''
 			motor.sync()
 			p.onLost(false)
 		}
+		const refresh = () => { still.current.revision = '' }
+		document.addEventListener('visibilitychange', refresh)
+		window.addEventListener('pageshow', refresh)
 		canvas.addEventListener('webglcontextlost', lost)
 		canvas.addEventListener('webglcontextrestored', restored)
 		return () => {
+			document.removeEventListener('visibilitychange', refresh)
+			window.removeEventListener('pageshow', refresh)
 			canvas.removeEventListener('webglcontextlost', lost)
 			canvas.removeEventListener('webglcontextrestored', restored)
 		}
@@ -141,9 +147,7 @@ function Contents(current: SceneProps) {
 	const shellLift = useRef<T.Group>(null),
 		turntable = useRef<T.Group>(null),
 		rearSpin = useRef(0),
-		studioPose = useRef(0),
-		shadowPose = useRef(0),
-		shadowState = useRef({ revision: '', last: -Infinity, pose: NaN })
+		shadowState = useRef({ revision: '', last: -Infinity })
 	// During the hand-off the engine doesn't jump between two different
 	// world origins. Preserve the previous separation and move the stand
 	// and camera together until the camera has isolated the casting.
@@ -154,6 +158,7 @@ function Contents(current: SceneProps) {
 	const clearing = p.place === 'layers' && current.place === 'spark'
 	const onFloor = p.place === 'whole' || p.place === 'restore' || p.place === 'layers' || p.place === 'bay'
 	// The car stands on the paper. A part held up on its own only leaves a soft patch under it.
+	const shadowOverview = onFloor || p.place === 'descent' || p.place === 'shaft'
 	const contact = p.selected === 'body' || onFloor || p.place === 'descent' ? 0.55 : p.place === 'tyre' || p.place === 'spring' || p.place === 'turn' ? 0 : 0.26
 	const shadowBucket = (t: number) => (t === 0 || t === 1 ? t : (Math.floor(t * 5) + 0.5) / 5)
 	// Keep the closed car free of the hidden transmission, suspension and CAD assemblies.
@@ -173,7 +178,8 @@ function Contents(current: SceneProps) {
 		!!engine,
 	].join('/')
 	const revisionRef = useRef(revision)
-	revisionRef.current = revision
+	const lastEdit = useRef(0)
+	useLayoutEffect(() => { lastEdit.current = performance.now() })
 	const firstFrames = useRef(0)
 	const shadowTime = useRef(-1)
 	const onLoad = useRef(p.onLoad)
@@ -228,6 +234,8 @@ function Contents(current: SceneProps) {
 		return () => window.clearTimeout(timer)
 	}, [car, ahead])
 	useFrame(({ camera, clock }, delta) => {
+		// The lazy components may mount after the asset promise and its first shadow capture.
+		revisionRef.current = revision + '/' + Number(bankReady.current) + Number(chassisReady.current)
 		flash.intensity = 0
 		const w = p.walkRef
 		if (p.place === 'shaft') {
@@ -244,7 +252,7 @@ function Contents(current: SceneProps) {
 		const covered = lostContext.current || shell.current?.getAttribute('data-panel-open') === 'true'
 		const dt = Math.min(delta, 0.06),
 			m = p.mechanisms,
-			paused = covered || p.pausedRef.current || isWorldPaused() || document.hidden
+			paused = covered || p.place === 'layers' || p.pausedRef.current || isWorldPaused() || document.hidden
 		const waitingForRig = !!p.descent && (!engine || !car || !bankReady.current || !chassisReady.current)
 		if (p.descent) {
 			const replay = p.descent
@@ -314,22 +322,6 @@ function Contents(current: SceneProps) {
 			p.onFirstFrame()
 		}
 		if (shellLift.current) shellLift.current.position.y = clearing ? 3.4 * T.MathUtils.smoothstep(phase.current, 0, 0.44) : 0
-		if (turntable.current) {
-			const spinFrom = p.spinFromRef.current
-			const moving = spinFrom !== null && !p.selected && p.explode === 0 && !p.interactionRef.current && !paused && !p.reducedMotion
-			const r = turntable.current.rotation
-			// Start from the poster pose and ease in, so the hand-off never jumps.
-			if (moving) r.y = (r.y + dt * 0.053 * T.MathUtils.smoothstep(performance.now() - spinFrom, 0, 900)) % (2 * Math.PI)
-			else if (p.selected || p.explode > 0.001) {
-				r.y = Math.atan2(Math.sin(r.y), Math.cos(r.y))
-				// Exponential damping never reaches zero (7.9e-38 after 19 s), so the studio caches never
-				// settled. Snap once the residual is invisible.
-				r.y = T.MathUtils.damp(r.y, 0, 7, dt)
-				if (Math.abs(r.y) < 1e-4) r.y = 0
-			}
-		}
-		// The cached contact shadow turns with the car. Running mechanisms do not refresh it.
-		studioPose.current = shadowPose.current = turntable.current?.rotation.y ?? 0
 		// The key light's shadow map only changes when something moves in front of it.
 		const s = shadowState.current
 		const running =
@@ -341,19 +333,16 @@ function Contents(current: SceneProps) {
 				p.selected === 'brakes' ||
 				p.selected === 'chassis' ||
 				(p.selected === null && p.explode > 0))
-		const posed = s.pose !== studioPose.current
 		const scrubbed = p.descent && paused && shadowTime.current !== p.descent.time
 		const due =
 			scrubbed ||
 			revisionRef.current !== s.revision ||
-			(running && clock.elapsedTime - s.last > (onFloor ? 0.18 : 1 / 24)) ||
-			(posed && clock.elapsedTime - s.last > 1 / 12)
+			(running && clock.elapsedTime - s.last > (onFloor ? 0.18 : shadowOverview ? 1 / 16 : 1 / 24))
 		if (due) {
 			shadowTime.current = p.descent?.time ?? -1
 			gl.shadowMap.needsUpdate = true
 			s.revision = revisionRef.current
 			s.last = clock.elapsedTime
-			s.pose = studioPose.current
 		}
 
 		if (p.place === 'layers') {
@@ -397,10 +386,43 @@ function Contents(current: SceneProps) {
 			}
 		}
 	}, -2)
+	const groups = useRef<{ key: string; display: ReturnType<typeof displayBatches> } | undefined>(undefined)
+	useLayoutEffect(() => () => {
+		groups.current?.display.dispose()
+		groups.current = undefined
+	}, [])
 	// Legacy teardown labels run at +0.4. A positive-priority callback takes over
 	// R3F's render loop; keep one explicit final render after those projections.
-	useFrame(({ gl, scene, camera }) => {
-		gl.render(scene, camera)
+	useFrame(({ gl, scene, camera, clock }) => {
+		// Wait for the last contact pass and camera easing, then reuse the frame until the next edit.
+		const last = still.current
+		const { width, height } = gl.domElement
+		const stationary = (!mechanismsShown && !p.selected) || p.place === 'layers' || p.pausedRef.current
+		const parked = stationary && firstFrames.current < 0 && phase.current === 1 &&
+			performance.now() - lastEdit.current > 600 && clock.elapsedTime - shadowState.current.last > 0.3
+		if (parked && !gl.shadowMap.needsUpdate && width === last.width && height === last.height && revisionRef.current === last.revision &&
+			last.view.equals(camera.matrixWorld) && last.projection.equals(camera.projectionMatrix)) return
+		const wide = mechanismsShown && !['spark', 'piston', 'brake', 'tyre', 'gear', 'diff', 'spring'].includes(p.place)
+		const key = wide && turntable.current && gl.extensions.has('WEBGL_multi_draw')
+			? [p.place, p.selected, p.engineView, p.assembly?.id, p.transmissionView, p.descentView, p.alternate,
+				p.cutaway, !!engine, !!car, bankReady.current, chassisReady.current].join('/') : ''
+		if ((groups.current?.key ?? '') !== key) {
+			groups.current?.display.dispose()
+			groups.current = undefined
+			if (key && turntable.current) {
+				turntable.current.updateWorldMatrix(true, true)
+				groups.current = { key, display: displayBatches(scene, turntable.current) }
+			}
+		}
+		if (groups.current) groups.current.display.draw(() => gl.render(scene, camera))
+		else gl.render(scene, camera)
+		last.revision = parked ? revisionRef.current : ''
+		if (parked) {
+			last.width = width
+			last.height = height
+			last.view.copy(camera.matrixWorld)
+			last.projection.copy(camera.projectionMatrix)
+		}
 		if (import.meta.env.DEV) {
 			scene.userData.frameInfo = { calls: gl.info.render.calls, triangles: gl.info.render.triangles }
 			gl.info.reset()
@@ -470,6 +492,7 @@ function Contents(current: SceneProps) {
 				intensity={1.75}
 				color="#fff4e6"
 				castShadow
+				onUpdate={(light) => light.layers.enable(3)}
 				shadow-mapSize={size.width < 900 ? [1024, 1024] : [2048, 2048]}
 				shadow-camera-left={-6}
 				shadow-camera-right={6}
@@ -483,10 +506,9 @@ function Contents(current: SceneProps) {
 			<group position={(p.place === 'layers' && rebase) || [0, 0, 0]}>
 				<Studio
 					contact={contact}
+					overview={shadowOverview}
 					mobile={size.width < 900}
-					shadowPose={shadowPose}
-					revision={revision}
-					shadowMoving={() => false}
+					revision={revisionRef}
 				/>
 				<group ref={turntable} onClick={p.place === 'layers' && !pulling ? openAt : undefined}>
 					<group ref={shellLift}>
@@ -530,6 +552,7 @@ function Contents(current: SceneProps) {
 											<Mounted flag={bankReady} />
 											<CadEngine
 												asset={engine}
+												enclosed={!p.selected}
 												flash={flash}
 												angleRef={p.angleRef}
 												rpm={p.rpm}
@@ -571,7 +594,7 @@ function Contents(current: SceneProps) {
 }
 export function CarScene(p: SceneProps) {
 	// Screens with large pixels are drawn finer for as long as the computer keeps up.
-	const [dpr, watch] = useFine([1, 1.6], 0.5)
+	const [dpr, watch] = useFine([1, 1.6], 0.5, true)
 	return (
 		<Canvas
 			className="ct-canvas"

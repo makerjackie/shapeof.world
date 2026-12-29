@@ -6,7 +6,7 @@ import { mergeOwned, radialGeometry } from './repeated-geometry'
 type GeometrySet = Record<string, T.BufferGeometry>
 const templates = new Map<string, GeometrySet>()
 
-/** Four bounded templates (front/rear rotor and caliper), populated by the car.
+/** Bounded templates (front/rear rotor, near and distant caliper), populated by the car.
  * Scene instances own copies, so unmount/disposal and highlighting remain local.
  * The CPU-only templates never acquire WebGL buffers. */
 function copyTemplate<TSet extends GeometrySet>(key: string, build: () => TSet): TSet {
@@ -59,10 +59,10 @@ export function rotorGeometry(front: boolean) {
 	})
 }
 
-export function caliperGeometry(front: boolean) {
-	return copyTemplate(`caliper-${front}`, () => {
+export function caliperGeometry(front: boolean, overview = false) {
+	return copyTemplate(`caliper-${front}-${overview}`, () => {
 		const spec = front ? S.brakes.front : S.brakes.rear
-		const casting = floatingCaliperBody(front)
+		const casting = floatingCaliperBody(front, overview)
 		return {
 			casting,
 			edges: new T.EdgesGeometry(casting, 52),

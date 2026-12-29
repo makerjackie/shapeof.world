@@ -1,3 +1,4 @@
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import * as T from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -28,7 +29,7 @@ export class PackedLoader extends T.Loader<GLTF> {
   load(url: string, onLoad: (gltf: GLTF) => void, onProgress?: (e: ProgressEvent) => void, onError?: (e: unknown) => void) {
     const file = new T.FileLoader(this.manager); file.setResponseType('arraybuffer')
     file.load(url, data => {
-      unpack(data as ArrayBuffer).then(glb => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(glb, '')).then(gltf => { toMillimetres(gltf.scene); onLoad(gltf) }).catch(e => onError?.(e))
+      Promise.all([unpack(data as ArrayBuffer), MeshoptSimplifier.ready]).then(([glb]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(glb, '')).then(gltf => { toMillimetres(gltf.scene); onLoad(gltf) }).catch(e => onError?.(e))
     }, onProgress, onError)
   }
 }

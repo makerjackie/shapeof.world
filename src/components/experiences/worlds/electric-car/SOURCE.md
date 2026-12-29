@@ -8,13 +8,15 @@
 
 ## 下坡到站 · 同一条制动曲线
 
-[路面、取景、材质与声效](./ROAD-SCENE.md) 与动力学分开。模型文件在 [drive-compare](../../../../lib/drive-compare)。三个主题共用物理模型和少量输入参数，各自负责渲染。交互参考 [Bartosz Ciechanowski 的机械剖面](https://ciechanow.ski/internal-combustion-engine/) 与 [NASA Eyes](https://eyes.nasa.gov/) 的多视角观察。这里选择一部相机、两次重放和两行同步的读数。未引入参考站点的素材、代码或音频。
+[路面、取景、材质与声效](./ROAD-SCENE.md) 与动力学分开。模型文件在 [drive-compare](../../../../lib/drive-compare)。三个主题共用物理模型和少量输入参数，各自负责渲染。交互参考 [Bartosz Ciechanowski 的机械剖面](https://ciechanow.ski/internal-combustion-engine/) 与 [NASA Eyes](https://eyes.nasa.gov/) 的多视角观察。这里用同一条制动曲线做两次重放。现场只显示当前回收量，点开能量账本可以看两行同步的读数。未引入参考站点的素材、代码或音频。
 
 ### 判定与时间
 
 路长 210 m，坡度为 −6%，沿路量距。两台试验车都按 1,945 kg、相同的等效转动惯量、迎风面积、风阻系数、滚阻系数和初速 72 km/h 计算。停止且车身中心在闭区间 [136, 152] m 才算停稳。越过 210 m 时若仍在动就结束，剩余动能仍在账内。20 s 内未停稳也不算停车。这里不计松电门自动制动，零输入可以滑行。制动力是 0 至 1 的请求乘以车重和 7.4 m/s²。模型假设轮胎与制动盘能提供所需制动力，没有模拟路面附着、ABS、制动衰退、侧向运动和驾驶者反应，不能用于真实驾驶。
 
 制动力度以 2% 为一格，每秒采样 9 次，物理模型每秒积分 90 次。手势松开后保持选定的力度。变速播放、相机转动、切换电量和拖回旧时刻不会给车增加功或改变采样频率。实心小车按中心位置放大示意。力度改变时，空心标记在独立副本中沿用同一离散模型预估停车点。预估保留当前采样到下一次有效制动之间的延迟，并假设后续保持该力度，直到真实停车才判定结果。回放画的是制动请求，不导出车速、位置、能量或个人数据。分享参数 p 按百分数记录，在数值后加 x 和持续采样数，末档保持至终点。快速往返时只保留最多 180 个有效选择，用不超过三段的短字符串编码。旧平路满电试验仍用原来的 brake 步骤，和这项下坡实验相互独立。
+
+[两次下坡的初始电量、踏板记录和核算](SOURCES.md)包括旧链接使用的 98% 起步条件。
 
 ### 两本账
 
@@ -32,7 +34,7 @@
 - [现代汽车集团 · 纯电平台布局](https://www.hyundaimotorgroup.com/en/story/CONT0000000000089104) 说明平铺电池、紧凑电驱与车内空间的关系。
 - [Hyundai Australia · IONIQ 6 Specification Guide，第 2 页](https://www.hyundai.com/content/dam/hyundai/au/en/ecomm/ioniq6v1/IONIQ6_Specification_Guide_version1.pdf#page=2) 和 [厂商技术表](https://www.hyundai.com/eu/dam/downloads/sk/dokumenty-na-stiahnutie/technicke-listy/IONIQ%206%2077%20kWh%204x2%20Ultimate%20Red%20Metallic.pdf#page=1) 仅作同级轿车的长度、轴距、功率与容量量级对照。作品采用独立选定的一组教学参数，未用于拟合任何量产车。
 - [橡树岭国家实验室 · 2011 年度报告，印刷页 88](https://info.ornl.gov/sites/publications/files/Pub31483.pdf#page=98) 供 8 极、48 槽永磁同步电机布局参考。[ORNL · 牵引电驱拆解](https://www.osti.gov/servlets/purl/921783#page=20) 供定子、转子和壳体的空间关系参考。
-- [Microchip · PMSM 磁场定向控制](https://ww1.microchip.com/downloads/en/DeviceDoc/TB3220-Sensorless-Field-Oriented-Control-of-PMSM-for-Appliances-DS90003220A.pdf#page=2) 对应三相相位、合成旋转磁场与转子关系。[KHK · 斜齿轮](https://khkgears.net/pdf/helical-tech.pdf#page=2) 对应法向模数、端面模数与螺旋角。两对齿轮采用渐开线齿廓，中心距由分度圆确定，齿根、倒角和轴承结构经过简化。数圈演示时断开动力，每 7.2 秒演示一次 9∶1 的机械角位移，中间轴负号表示反转。用户可拖动末级大齿轮或滑杆直接控制位移，停止计入牵引和电能。
+- [Microchip · PMSM 磁场定向控制](https://ww1.microchip.com/downloads/en/DeviceDoc/TB3220-Sensorless-Field-Oriented-Control-of-PMSM-for-Appliances-DS90003220A.pdf#page=2) 对应三相相位、合成旋转磁场与转子关系。[KHK · 斜齿轮](https://khkgears.net/pdf/helical-tech.pdf#page=2) 对应法向模数、端面模数与螺旋角。两对齿轮采用渐开线齿廓，中心距由分度圆确定，齿根、倒角和轴承结构经过简化。数圈演示时断开动力，每 7.2 秒演示一次 9∶1 的机械角位移，反转的中间轴按圈数的绝对值显示，方向写在读数名里。用户可拖动末级大齿轮或滑杆直接控制位移，停止计入牵引和电能。
 - 示意车长 4.80 m、宽 1.92 m、高 1.54 m。滑轨全程 21 cm，后排空间读数是相对于中位的前座位移差。驾驶员 75 kg，三只箱子各约 55 × 36 × 23 cm、18 kg。后续试驾保留行李和座椅位置。其他工况以独立实验开始，避免上一次滑杆设置悄悄改变下一次对比。
 - 车壳、座舱、封盖、模组和电驱沿展示轨迹分离。只展示主要部件，省略部分线束、固定件和连接工序。后视镜是带视差的反射示意。蓝、红磁体和箭头用来辨认方向，脉冲表示能量转移，视觉速度与亮度不表示电子漂移速度或场强。三相曲线为归一化基波，场向相对转子理想正交，8 极下 90° 电角对应 22.5° 机械角。
 - 气隙从示意基准约 1 mm 放大到约 4 mm。电驱特写按 4% 等效上坡或 6% 等效下坡、24 km/h 匀速展示，以 1/120 时间演示转动，读数和声音按对应实际转速。热实验用 30 倍时钟累计热量和能量，路面与车轮仍以 1 倍运动，避免跳帧。快充在插枪动作完成后按 120 倍时钟积分。满电制动和部分电量制动使用相同起始车速与踏板行程，制动盘摩擦生热累计的是机械摩擦功，不包括回收转换损耗、滚阻和风阻。制动能量条以 100 km/h 的初始动能为分母，包括车身、车轮与转子折算质量，扣掉剩余动能、净回收量、摩擦功的差额列为其他损耗。重新加速后停止本次能量对比。

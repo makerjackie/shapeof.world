@@ -73,7 +73,9 @@ function Gear({ node, stateRef, train }: Clock & { node: GearNode; train: GearSe
 	})
 	return (
 		<group ref={ref} position={[node.x, node.y, node.z]} userData={{ partId: node.id }}>
-			<mesh geometry={geometry} material={material} castShadow />
+			{/* Nothing in this gearbox receives the key shadow. Keep all the teeth
+			    for the eye and leave their outline to the soft floor pass. */}
+			<mesh geometry={geometry} material={material} />
 			{coupling && (
 				<group ref={dogs} position-x={dogX}>
 					<mesh geometry={coupling.ring} material={material} />

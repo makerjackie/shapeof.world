@@ -43,7 +43,7 @@ function Cylinder({
 	)
 }
 
-function Rotor({front, stateRef, index}: {front: boolean; stateRef: StateRef; index: number}) {
+function Rotor({front, stateRef, index, overview}: {front: boolean; stateRef: StateRef; index: number; overview: boolean}) {
 	const rotating = useRef<T.Group>(null),
 		spec = front ? S.brakes.front : S.brakes.rear
 	const resources = useMemo(() => {
@@ -97,14 +97,14 @@ function Rotor({front, stateRef, index}: {front: boolean; stateRef: StateRef; in
 					/>
 				)
 			})}
-			<mesh geometry={resources.grooves}>
+			{!overview && <mesh geometry={resources.grooves}>
 				<meshStandardMaterial color="#93908c" metalness={1} roughness={0.43} />
-			</mesh>
+			</mesh>}
 		</group>
 	)
 }
 
-export function FloatingCaliper({front, stateRef, closeup, index}: {front: boolean; stateRef: StateRef; closeup: boolean; index: number}) {
+export function FloatingCaliper({front, stateRef, closeup, index, overview = false}: {front: boolean; stateRef: StateRef; closeup: boolean; index: number; overview?: boolean}) {
 	const {guideX, guideZ, mountZ, bootZ} = caliperLayout(front)
 	const amount = useTeardownProgress()
 	const body = useRef<T.Group>(null),
@@ -114,7 +114,7 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 		gap = B.padGap * B.gapMagnification
 	const innerZ = -spec.thickness / 2 - gap - B.padThickness / 2
 	const pistonZ = innerZ - B.padThickness / 2 - B.pistonLength / 2
-	const resources = useMemo(() => ({...caliperGeometry(front), xray: caliperXrayMaterial()}), [front])
+	const resources = useMemo(() => ({...caliperGeometry(front, overview), xray: caliperXrayMaterial()}), [front, overview])
 	useOwnedGroup(resources)
 	useFrame(() => {
 		const travel = caliperTravel(stateRef.current)
@@ -148,7 +148,8 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 							position={[guideX, side * B.guidePinOffsetY, bootZ]}
 							userData={{partId: `caliper-boot-${(index - 1) * 2 + (side > 0 ? 2 : 1)}`}}
 						>
-							<mesh geometry={resources.boot}>
+							<mesh geometry={overview ? undefined : resources.boot} rotation-x={overview ? Math.PI / 2 : 0}>
+								{overview && <cylinderGeometry args={[B.guidePinRadius * 2, B.guidePinRadius * 2, B.guidePinRadius * 4, 10]} />}
 								<meshStandardMaterial color="#262523" roughness={0.9} />
 							</mesh>
 						</group>
@@ -474,7 +475,7 @@ export function BrakeMechanism({stateRef, closeup, assembly, stand = false}: {st
 					return (
 						<group key={id}>
 							<group position={[axle.x, S.wheels.radius, z]} scale={[1, 1, side]}>
-								<BrakeCorner front={axle.front} stateRef={stateRef} index={index} closeup={detail} compact={!!assembly || stand} />
+								<BrakeCorner front={axle.front} stateRef={stateRef} index={index} closeup={detail} compact={!!assembly || stand} overview={stand && !detail} />
 							</group>
 							{!detail && !assembly && (
 								<PressureLine
@@ -504,21 +505,23 @@ export function BrakeCorner({
 	index,
 	closeup = false,
 	compact = false,
+	overview = false,
 }: {
 	front: boolean
 	stateRef: StateRef
 	index: number
 	closeup?: boolean
 	compact?: boolean
+	overview?: boolean
 }) {
 	const hub = useMemo(() => brakeRing(B.rotorBoreRadius, B.rotorHatRadius * 0.8, B.rotorHatDepth), [])
 	useOwnedResource(hub)
 	return (
 		<>
 			<TeardownPart id="brake-discs" representative={index % 2 === 0} anchor={[0, 0, 0]}>
-				<Rotor front={front} stateRef={stateRef} index={index} />
+				<Rotor front={front} stateRef={stateRef} index={index} overview={overview} />
 			</TeardownPart>
-			<FloatingCaliper front={front} stateRef={stateRef} index={index} closeup={closeup} />
+			<FloatingCaliper front={front} stateRef={stateRef} index={index} closeup={closeup} overview={overview} />
 			{compact && (
 				<>
 					<TeardownPart id="brake-knuckle">

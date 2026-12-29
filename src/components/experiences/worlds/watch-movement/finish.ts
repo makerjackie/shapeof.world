@@ -166,13 +166,25 @@ function finish(name: string, look: Look, part?: string): T.Material {
     shader.uniforms.uBand = { value: 2.55 }
     shader.uniforms.uShade = studio.shadow
     shader.uniforms.uFade = tone.fade; shader.uniforms.uDim = tone.dim; shader.uniforms.uGlow = tone.glow
+    const batched = !!material.userData.grouped
     shader.vertexShader = shader.vertexShader
+      .replace('#include <color_pars_vertex>', batched ? '#include <color_pars_vertex>\nvarying vec3 vTone;' : '#include <color_pars_vertex>')
+      .replace('#include <color_vertex>', batched ? '#include <color_vertex>\nvTone = vColor.rgb; vColor = vec4(1.);' : '#include <color_vertex>')
       .replace('#include <common>', '#include <common>\nvarying vec3 vPart; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = position; vAxisX = normalize(normalMatrix * vec3(1., 0., 0.)); vAxisY = normalize(normalMatrix * vec3(0., 1., 0.)); vAxisZ = normalize(normalMatrix * vec3(0., 0., 1.));')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vPart = position;
+mat3 basis = normalMatrix;
+#ifdef USE_BATCHING
+  basis *= mat3(batchingMatrix);
+#endif
+vAxisX = normalize(basis[0]);
+vAxisY = normalize(basis[1]);
+vAxisZ = normalize(basis[2]);`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vPart; varying vec3 vAxisX; varying vec3 vAxisY; varying vec3 vAxisZ;
-uniform float uSpread, uScratch, uBand, uShade, uFade, uDim, uGlow;
+uniform float uSpread, uScratch, uBand, uShade;
+${batched ? 'varying vec3 vTone;\n#define uFade vTone.x\n#define uDim vTone.y\n#define uGlow vTone.z' : 'uniform float uFade, uDim, uGlow;'}
 ${tone.contact ? 'uniform vec3 uContact;' : ''}
 ${tone.witness ? 'uniform vec3 uWitness;' : ''}
 float hash1(float x) { return fract(sin(x * 127.1) * 43758.5453); }

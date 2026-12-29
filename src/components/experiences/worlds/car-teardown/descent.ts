@@ -94,6 +94,8 @@ export function descentPose(frame: DriveFrame, next?: DriveFrame, seconds = fram
 export class Descent {
 	readonly input: number[]
 	readonly near: boolean
+	readonly full: boolean
+	readonly startSoc: number
 	readonly run: ReturnType<typeof runDescent>
 	readonly cutoff: ReturnType<typeof clutchCutoff>
 	time = 0
@@ -103,7 +105,10 @@ export class Descent {
 	constructor(incoming: Record<string, string>, restoreTime = true) {
 		this.input = readInputs(incoming)
 		this.near = readBoolean(incoming, 'near', false)
-		this.run = runDescent(this.input, { soc: this.near ? HILL.near : HILL.soc })
+		// Links from the original comparison used 98% for near. Only new full runs start at 100%.
+		this.full = readBoolean(incoming, 'full', false)
+		this.startSoc = this.near ? (this.full ? 1 : HILL.near) : HILL.soc
+		this.run = runDescent(this.input, { soc: this.startSoc })
 		this.cutoff = clutchCutoff(this.run.frames)
 		this.frame = this.run.frames[0]
 		this.pose = descentPose(this.frame)
@@ -137,6 +142,7 @@ export class Descent {
 			step: 'descent',
 			...shareInputs(this.input),
 			...(this.near ? { near: true } : {}),
+			...(this.full ? { full: true } : {}),
 			// All measurement links open still. Round the end upward before
 			// packing, so finite URL precision cannot un-finish a stop.
 			at: this.ended ? Math.ceil(this.end * 1e5) / 1e5 : this.time,

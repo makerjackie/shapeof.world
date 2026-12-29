@@ -9,6 +9,11 @@ export const chapters: Record<Chapter, string> = {
 }
 
 export const scenes: Record<Shot, { chapter: Chapter; title: string; body: string }> = {
+  pit: {
+    chapter: 'look',
+    title: '这个小洞，里面有多大？',
+    body: '两道小沟交会的地方，牙面破了。',
+  },
   whole: { chapter: 'look', title: '拆开一口牙', body: '牙上的一条小沟，离里面的神经有多远？' },
   fissure: {
     chapter: 'look',
@@ -17,8 +22,8 @@ export const scenes: Record<Shot, { chapter: Chapter; title: string; body: strin
   },
   slice: {
     chapter: 'inside',
-    title: '从窝沟剖进去',
-    body: '从中央窝向下，穿过白色的牙釉质、淡黄的牙本质，约 4.8 毫米就到这颗牙的髓室顶。',
+    title: '先剖开一颗好牙',
+    body: '白色的牙釉质下面，是淡黄的牙本质。从沟底往下约 4.8 毫米，就到了红色的牙髓。',
   },
   pulp: { chapter: 'inside', title: '牙里有一团软组织', body: '红色的是牙髓。血管带来养分，金色的神经纤维能传递痛觉信号。' },
   canals: { chapter: 'inside', title: '两条牙根，几条根管？', body: '从正面看，狭长的通道似乎只有两条。试着让牙体变透明。' },
@@ -34,19 +39,19 @@ export const scenes: Record<Shot, { chapter: Chapter; title: string; body: strin
   },
   predict: {
     chapter: 'decay',
-    title: '小洞里面有多宽？',
-    body: '白斑再坏下去，会破成洞。这个洞口约 {w}。横拖牙面，猜猜往下 1.5 mm 处有多宽。',
+    title: '猜猜洞里有多宽',
+    body: '回到开头的小洞，洞口宽 {w}。横拖牙面，猜猜往下 1.5 毫米处有多宽。',
   },
-  cavity: { chapter: 'decay', title: '它是怎么一步步变大的？', body: '拖动进程，看看同一条沟下面发生了什么。' },
+  cavity: { chapter: 'decay', title: '小洞怎么蛀大的？', body: '拖动进程，看看同一条沟下面发生了什么。' },
   filling: {
     chapter: 'repair',
-    title: '补牙，补在哪里？',
-    body: '牙医清掉蛀坏的部分，再用接近牙色的材料补上。向下拖这块填料，看看它能填到哪一层。',
+    title: '补牙，要填到哪里？',
+    body: '牙医先清掉蛀坏的部分，再补上树脂。这里把树脂整块移开给你看。',
   },
   endo: {
     chapter: 'repair',
-    title: '根管治疗，留下牙根',
-    body: '牙髓严重发炎或感染时，牙医可能要清除病变牙髓，清洁并消毒根管。',
+    title: '做根管要拔牙吗？',
+    body: '换个例子，牙髓已经严重发炎或感染。看牙医怎么清理根管。',
   },
   cap: {
     chapter: 'repair',
@@ -66,7 +71,7 @@ export const scenes: Record<Shot, { chapter: Chapter; title: string; body: strin
   contact: {
     chapter: 'bite',
     title: '牙尖落进沟里',
-    body: '顺着开头的小沟，向脸颊一侧看。合上时，上磨牙的一枚牙尖正对下磨牙的颊沟。',
+    body: '沿着开头那条沟看向脸颊一侧。合上牙，上磨牙的一个尖正好对着这条沟。',
   },
 }
 
@@ -92,8 +97,8 @@ export const anatomy: Record<Part, { name: string; text: string }> = {
   gum: { name: '牙龈', text: '牙龈围绕牙颈，覆盖下面的骨。它贴着牙面，帮助保护深处的支持组织。' },
   spot: { name: '早期脱矿', text: '有些早期病变呈白垩色，表面仍然完整。唾液和氟化物能帮助再矿化。白斑也可能有其他原因。' },
   lesion: {
-    name: '窝沟龋',
-    text: '蛀坏的地方会在釉质下面向两侧扩展。这里用褐色标记病变范围，一旦成洞，缺掉的外形不能靠再矿化长回来。',
+    name: '蛀牙',
+    text: '蛀坏的地方可能在釉质下面向两侧扩展。这里用褐色标记病变范围，一旦成洞，缺掉的外形不能靠再矿化长回来。',
   },
   resin: { name: '充填材料', text: '树脂材料可以调到接近牙色，分层填进去，再用蓝光照硬。这里先把它整块移开，好看清它占多大地方。' },
   seal: { name: '根管充填', text: '清洁、消毒后，牙医用材料充填并封闭根管，再修复牙冠部分。橙色和乳白色区分两处材料。' },

@@ -5,7 +5,7 @@ import {TEARDOWN_PARTS} from './teardown-registry'
 import {PART_NOTES} from './part-notes'
 import {engineGroupOf} from './mesh-parts'
 import {conceptBodyGroupOf, CONCEPT_BODY_GROUPS} from './concept-body'
-import {posterFraming, POSTER_FRAME} from './poster-framing'
+import {posterFraming} from './poster-framing'
 
 // Node names as GLTFLoader exposes them (spaces sanitized to underscores), from engine.glb / car.glb.
 const ENGINE_NODES: [string, string][] = [
@@ -149,19 +149,18 @@ describe('part inspection', () => {
 		}
 	})
 
-	it('reproduces the poster crop so the poster dissolves into the live first frame', () => {
-		// The capture viewport itself needs no correction.
-		expect(posterFraming(1600, 1000, false)).toEqual({cx: 800, cy: 500, scale: 1})
-		expect(posterFraming(390, 844, true)).toEqual({cx: 195, cy: 422, scale: 1})
-		// A centred cover stays centred across viewports.
-		const laptop = posterFraming(1440, 900, false)
-		expect(laptop.scale).toBe(1)
-		expect(laptop.cx).toBeCloseTo(720, 6)
-		// Wider than the poster: cover scales by width, so the subject grows by aspect / 1.6.
-		const wide = posterFraming(1920, 1080, false)
-		expect(wide.scale).toBeCloseTo(1920 / 1080 / (POSTER_FRAME.desktop.width / POSTER_FRAME.desktop.height), 6)
-		expect(wide.cy).toBeCloseTo(540, 6)
-		// Taller than the poster: cover scales by height, like the vertical field of view.
-		expect(posterFraming(1280, 1024, false).scale).toBe(1)
+	it('keeps the arriving car clear of the title and covers the screen through the handoff', () => {
+		for (const [w, h, x, y] of [
+			[1440, 900, .63, .515], [1920, 1080, .63, .515], [1280, 1024, .63, .515],
+			[390, 844, .5, .555], [360, 640, .5, .618], [844, 390, .65, .515], [667, 375, .65, .515],
+		]) {
+			const frame = posterFraming(w, h)
+			expect(frame.left + frame.width / 2).toBeCloseTo(w * x, 6)
+			expect(frame.top + frame.height / 2).toBeCloseTo(h * y, 6)
+			expect(frame.left).toBeLessThanOrEqual(0)
+			expect(frame.top).toBeLessThanOrEqual(0)
+			expect(frame.left + frame.width).toBeGreaterThanOrEqual(w)
+			expect(frame.top + frame.height).toBeGreaterThanOrEqual(h)
+		}
 	})
 })

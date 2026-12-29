@@ -12,7 +12,7 @@ import { clamp, ease, mix, type Live, type OpticPart, type Stop } from './model'
 import { Phone } from './phone'
 import { glassCoat, Screen, touchCoat } from './screen'
 import { Stage } from './stage'
-import { FitPhone, LENS, Studio } from './studio'
+import { FitPhone, LENS, Pickup, Studio } from './studio'
 import type { PartId } from './words'
 
 export type Files = MiningFiles & { phone: string; paint: string }
@@ -37,6 +37,10 @@ export class Theatre {
   private last = 0
   private seconds = 0
   private key = ''
+  private pickup?: Pickup
+  private dissolve = .31
+  private resting = ''
+  private restingRoom?: Room
   private inspecting = false
   private closed = false
   private failed = false
@@ -75,7 +79,7 @@ export class Theatre {
     this.low = navigator.hardwareConcurrency <= 4
     this.fine = !this.low && !window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) >= 600
     this.stage = new Stage(canvas, this.low ? 0 : this.fine ? 4 : 2)
-    this.stage.fade = 0
+    this.stage.fade = live.mode === 'rock' ? 1 : 0
     this.env = this.stage.hdr ? surroundings(this.stage.gl) : null
     this.scene.environment = this.env?.texture ?? null
     if (!this.env) {
@@ -124,6 +128,12 @@ export class Theatre {
   private restore = () => { if (!this.closed && this.failed) this.onRefresh() }
   private async open() {
     const { files, phone, screen } = this
+    // Start the rock mesh, skin and ground maps alongside the phone.
+    // The weighing bench still waits for its own chapter.
+    if (this.live.mode === 'rock' || this.live.mode === 'weigh') {
+      this.mining = new Mining(files, this.scene.environment, this.fine)
+      this.mining.prepare(this.live.mode)
+    }
     await phone.open(files.phone, files.paint, this.fine)
     if (this.closed || this.failed) return
     const p = phone.parts, env = this.scene.environment, glass = glassCoat(env)
@@ -138,6 +148,7 @@ export class Theatre {
   private fit() {
     const { width, height } = this.host.getBoundingClientRect()
     if (width < 2 || height < 2) return
+    this.resting = ''
     this.wide = width; this.tall = height
     const budget = (this.low ? .94e6 : this.fine ? 3.1e6 : 1.7e6) * this.quality
     const dpr = clamp(window.devicePixelRatio || 1, this.fine ? 1.25 : 1, this.low ? 1.55 : 2.25)
@@ -170,11 +181,21 @@ export class Theatre {
           return
         }
       }
-      this.adapt(dt)
       this.onTick(dt)
+      const l = this.live, room = this.room.room
+      const still = l.mode === 'rock' && !('__film' in window)
+        ? [l.opening, l.rock, l.ore, l.phones, l.hand.yaw, l.hand.pitch, l.hand.zoom].join() : ''
+      if (still && this.ready && this.restingRoom === room && this.resting === still) {
+        // Muting and resuming the wind do not require a new picture.
+        this.onSound()
+        return
+      }
+      this.adapt(dt)
       this.stage.fade = this.live.still ? 1 : Math.min(1, this.stage.fade + dt * 3.1)
       if (!this.live.still && !this.live.held) this.seconds += dt
       this.paint(this.live.held ? 0 : dt)
+      this.restingRoom = room
+      this.resting = this.stage.keep === 0 && this.stage.fade === 1 && this.mining?.settled ? still : ''
       this.onSound()
       this.report('ready')
     } catch (e) { this.issue(e) }
@@ -207,12 +228,26 @@ export class Theatre {
     const { live: l, stage, camera, rig, mining, faults, assembly } = this
     if (!assembly || !faults) return
     const room = this.room.room, gl = stage.gl, studio = l.mode === 'open' || l.mode === 'pull'
-    const key = l.mode === 'pull' ? 'pull-' + l.pull : l.part || l.mode
+    const key = l.mode === 'rock' && l.opening ? 'pit' : l.mode === 'pull' ? 'pull-' + l.pull : l.part || l.mode
     const switched = this.key !== key
     const returnToCall = this.inspecting && key === 'pull-nd' && l.gone
     this.inspecting = !!l.af
     if (switched) {
-      if (this.key && !l.still) stage.cut()
+      this.dissolve = key === 'pit' || this.key === 'pit' ? .9 : .31
+      this.pickup = undefined
+      this.studio.backdrop()
+      if (!l.still && this.key === 'pit' && key === 'open' && !l.closing && mining) {
+        // Save just the sunlit ground and heap. Including the handset in
+        // the dissolve would leave a second phone standing in the sand.
+        const q = mining.quarry
+        rig.visible = q.block.visible = false
+        q.set.uFoot.value.set(10000, 10000, 1, 0)
+        q.shadows(gl, q.heap.position, 62, 'pickup')
+        gl.setRenderTarget(stage.light); gl.clear(); gl.render(this.scene, camera)
+        this.pickup = new Pickup(camera, rig, stage.cut())
+        stage.keep = 0
+      } else if (this.key && !l.still) stage.cut()
+      else stage.keep = 0
       this.key = key; this.focus = null
       if (returnToCall) faults.restoreMissedCall()
       else faults.rest()
@@ -222,14 +257,20 @@ export class Theatre {
     if (mining) mining.group.visible = !studio
     stage.edge = room.full ? .55 : .15
     stage.glowing = studio ? .71 : 1
-    stage.keep = Math.max(0, stage.keep - dt / .31)
-    this.screen.step(dt, l.still)
+    stage.keep = Math.max(0, stage.keep - dt / this.dissolve)
+    this.screen.step(dt, l.still || !studio)
     const book = l.mode === 'pull' && !['in', 'ir', 'k'].includes(l.pull) ? 1 : 0
     this.apart = mix(this.apart, l.mode === 'open' ? l.apart : 0, l.still || switched ? 1 : 1 - Math.exp(-dt * 16))
     assembly.update(l, this.apart, book, this.seconds, dt, room, this.focus)
     if (studio) {
+      camera.zoom = 1
       this.studio.update(room, this.wide, this.tall, gl.domElement.width, gl.domElement.height, this.seconds)
       this.place(room, dt, book, l.still || switched)
+      if (this.pickup) {
+        const left = this.pickup.move(camera, rig, l.still ? 2 : dt)
+        this.studio.backdrop(this.pickup.background, left * left)
+        if (!left) this.pickup = undefined
+      }
     } else mining?.draw(l, room, gl, camera, rig, this.wide, this.tall, dt, switched)
     film({ live: l, theatre: this, camera, delta: dt })
     gl.setRenderTarget(stage.light); gl.clear(); gl.render(this.scene, camera); stage.show(camera, studio)

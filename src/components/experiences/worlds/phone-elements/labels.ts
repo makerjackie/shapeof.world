@@ -185,7 +185,7 @@ export class Labels {
       if (l.af && anchors) this.cameraPins(l, room, phone, anchors)
       if (l.mode === 'pull' && l.pull === 'nd' && l.gone) {
         const anchor = this.project(phone.parts.camera.mesh.localToWorld(this.w.set(1.42, 5.95, .14)))
-        if (anchor.valid) this.put('af-camera', room.x + room.width / 2 - 64, room.y - room.height / 2 + 24, 63, 22, 1, anchor)
+        if (anchor.valid) this.put('af-camera', room.x + room.width / 2 - 64, room.y - room.height / 2 + (room.low ? 36 : 24), 63, 22, 1, anchor)
       }
       if (l.mode === 'pull' && faults.out > .67) {
         const p = this.project(phone.group.localToWorld(this.w.copy(faults.lumpAt)))

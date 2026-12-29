@@ -1,6 +1,7 @@
 /** Contact-shadow pass adapted from drei (MIT, see DREI-LICENSE.txt). */
+import { shadowOutline } from './shadow-outline'
 import { retain } from './resource-lifetime'
-import { useLayoutEffect, useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurShader.js'
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js'
@@ -9,21 +10,17 @@ import { STUDIO_SPEC as G } from './vehicle-spec'
 
 export function StudioShadows({
 	mobile,
-	moving,
+	overview,
 	revision,
-	pose,
 	strength,
 }: {
 	mobile: boolean
+	overview: boolean
 	strength: number
-	moving: () => boolean
-	revision: string
-	pose: RefObject<number>
+	revision: RefObject<string>
 }) {
-	const group = useRef<T.Group>(null),
-		dirty = useRef(true),
+	const captured = useRef(''),
 		last = useRef(-Infinity),
-		lastPose = useRef(NaN),
 		frame = useRef(0),
 		lastFrame = useRef(-3)
 	const { gl, scene } = useThree()
@@ -33,11 +30,12 @@ export function StudioShadows({
 			blur = new T.WebGLRenderTarget(resolution, resolution)
 		target.texture.generateMipmaps = blur.texture.generateMipmaps = false
 		const camera = new T.OrthographicCamera(-6, 6, 6, -6, 0, 4.5)
+		camera.layers.set(3)
 		camera.position.set(0, G.floorY + 0.004, 0)
 		camera.up.set(0, 0, 1)
 		camera.lookAt(0, 4, 0)
 		camera.updateMatrixWorld()
-		const depth = new T.MeshDepthMaterial({ depthTest: false, depthWrite: false })
+		const depth = new T.MeshDepthMaterial()
 		depth.onBeforeCompile = (shader) => {
 			shader.fragmentShader = shader.fragmentShader.replace(
 				'vec4( vec3( 1.0 - fragCoordZ ), opacity );',
@@ -50,18 +48,18 @@ export function StudioShadows({
 			vertical = new T.ShaderMaterial(VerticalBlurShader)
 		horizontal.depthTest = vertical.depthTest = false
 		const plane = new T.Mesh(geometry, horizontal)
+		plane.layers.set(3)
 		plane.rotation.x = Math.PI / 2
 		plane.position.copy(camera.position)
 		plane.position.y += 0.01
 		plane.updateMatrixWorld()
-		return { target, blur, camera, depth, geometry, horizontal, vertical, plane }
+		return { target, blur, camera, depth, geometry, horizontal, vertical, plane, outline: shadowOutline(depth) }
 	}, [mobile])
-	useEffect(() => {
-		dirty.current = true
-	}, [revision, resources])
+	useLayoutEffect(() => { captured.current = '' }, [resources])
 	useLayoutEffect(
 		() =>
 			retain(resources, () => {
+				resources.outline.dispose()
 				for (const r of [resources.target, resources.blur, resources.depth, resources.geometry, resources.horizontal, resources.vertical])
 					r.dispose()
 			}),
@@ -69,30 +67,25 @@ export function StudioShadows({
 	)
 	useFrame(({ clock }) => {
 		frame.current++
-		if (!group.current) return
-		// The pose is the turntable angle about the vertical axis through the origin, which is also the
-		// capture camera's axis: a turned car casts the same contact image, turned. Rotate the cached
-		// image instead of re-rendering the scene for every degree of the idle turntable.
-		if (Number.isFinite(lastPose.current)) group.current.rotation.y = pose.current - lastPose.current
-		if (
-			(!dirty.current && !moving()) ||
+		// In wide shots the key and the contact shadow share one projection.
+		// A close-up still casts the key from the actual moving components.
+		const refreshKey = overview && gl.shadowMap.needsUpdate
+		if (!refreshKey && (
+			captured.current === revision.current ||
 			frame.current - lastFrame.current < (mobile ? 6 : 3) ||
 			clock.elapsedTime - last.current < (mobile ? 0.2 : 0.1)
-		)
-			return
+		)) return
 		lastFrame.current = frame.current
-		dirty.current = false
+		captured.current = revision.current
 		last.current = clock.elapsedTime
-		lastPose.current = pose.current
 		const r = resources,
 			oldTarget = gl.getRenderTarget(),
 			background = scene.background,
-			override = scene.overrideMaterial,
+			pending = gl.shadowMap.needsUpdate,
 			clear = gl.autoClear
-		group.current.visible = false
-		group.current.rotation.y = 0
+		r.outline.update(scene)
 		scene.background = null
-		scene.overrideMaterial = r.depth
+		gl.shadowMap.needsUpdate = refreshKey
 		gl.autoClear = true
 		gl.setRenderTarget(r.target)
 		gl.render(scene, r.camera)
@@ -112,12 +105,13 @@ export function StudioShadows({
 		blur(2.8 * 0.4)
 		gl.setRenderTarget(oldTarget)
 		scene.background = background
-		scene.overrideMaterial = override
+		gl.shadowMap.needsUpdate = pending && !refreshKey
 		gl.autoClear = clear
-		group.current.visible = true
 	}, 0.7)
 	return (
-		<group ref={group}>
+		<group>
+			<primitive object={resources.outline.solid} />
+			<primitive object={resources.outline.soft} />
 			<mesh position={[0, G.floorY + 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, -1, 1]} onUpdate={(mesh) => mesh.layers.set(2)}>
 				<planeGeometry args={[12, 12]} />
 				<meshBasicMaterial map={resources.target.texture} transparent opacity={strength} depthWrite={false} />

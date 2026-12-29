@@ -110,6 +110,7 @@ void main() {
   /** Holds on to the picture, so that the next view can take its place softly. */
   cut() {
     const b = this.before ??= target({ type: this.light.texture.type }), { gl } = this; b.setSize(this.light.width >> 1, this.light.height >> 1); this.copy.material.uniforms.uFrom.value = this.light.texture; gl.setRenderTarget(b); this.copy.draw(gl); this.finish.material.uniforms.uBefore.value = b.texture; this.keep = 1
+    return b.texture
   }
   show(camera: T.PerspectiveCamera, contact: boolean) {
     const { gl } = this, d = this.down.material.uniforms, u = this.up.material.uniforms, f = this.finish.material.uniforms

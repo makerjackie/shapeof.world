@@ -1,4 +1,4 @@
-import { readBoolean, readNumber, type ShareState } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import { gears, restoreSetup, systemAt, type Setup } from './journey'
 import { advanceTransmission, type TransmissionState } from './transmission-model'
 import { createSteeringState, type SteeringState } from './steering-model'
@@ -58,7 +58,8 @@ export function readDriveLink(incoming: Record<string, string>, query: URLSearch
 		const fallback = readNumber(fields, 'crank', 18, range)
 		s.crank = readNumber(incoming, 'crank', fallback, range)
 	}
-	return { s, pose: poseFromLink(s, { ...fields, ...incoming }) }
+	const source = { ...fields, ...incoming }
+	return { s, source, capture: readBoolean(fields, 'capture', false), pose: poseFromLink(s, source) }
 }
 
 export function poseFromLink(s: Setup, src: Record<string, string>): Pose {
@@ -107,8 +108,12 @@ export function poseFromLink(s: Setup, src: Record<string, string>): Pose {
 			d.outputAngle = angle('out', d.outputAngle)
 			d.shiftElapsed = readNumber(src, 'shift', G.shiftDuration, { min: 0, max: G.shiftDuration })
 			if (d.shiftElapsed < G.shiftDuration) {
-				d.fromGear = gears.find((g) => String(g) === src.from) ?? s.gear
-				d.targetGear = gears.find((g) => String(g) === src.to) ?? s.gear
+				const readGear = (key: string) => {
+					const value = readOption(src, key, gears.map(String), String(s.gear))
+					return gears.find((g) => String(g) === value) ?? s.gear
+				}
+				d.fromGear = readGear('from')
+				d.targetGear = readGear('to')
 				d.gear = d.fromGear
 			}
 			pose.drive = advanceTransmission(d, { requestedGear: s.gear, paused: true, dt: 0, rpm: s.rpm, slowdown: s.slow })

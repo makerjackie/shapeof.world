@@ -83,7 +83,7 @@ export function sectionFaces() {
   // The second of the three cases sits astride the section plane.
   sheet(caseCore,backing,1.557,.683,.555,.224,.036)
   sheet(caseCore,liner,1.557,.683,.527,.195,.029,0,1)
-  const body=edges.finish('Hems'),room=core.finish('Closed cabin sections'),bag=caseCore.finish('Case section')
+  const body=edges.finish('Hems','fixed'),room=core.finish('Closed cabin sections','fixed'),bag=caseCore.finish('Case section','fixed')
   body.userData.evPart='shell'
   room.userData.evPart='cabin'
   bag.userData.evPart='cargo'

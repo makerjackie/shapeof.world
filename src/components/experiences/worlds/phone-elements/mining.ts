@@ -1,8 +1,7 @@
-/** The material bench and open pit share an environment. Both the geometry
- * and the network transfer can wait until someone goes to either chapter. */
+/** The material bench and open pit share a sky and a set of textures. */
 import * as T from 'three'
 import { Bench, SLAB } from './bench'
-import type { Room } from './frame'
+import { pitScale, type Room } from './frame'
 import { clamp, mix, ramp, reclaim, type Live } from './model'
 import { HEAPS } from './numbers'
 import { OldPhones } from './old'
@@ -27,6 +26,7 @@ export class Mining {
   private sorted = 0
   private grown = 1
   private key = ''
+  settled = false
   private focus = new T.Vector3()
   constructor(private files: MiningFiles, env: T.Texture | null, private fine: boolean) {
     this.quarry = new Quarry(fine)
@@ -64,6 +64,14 @@ export class Mining {
       const reach = Math.exp(mix(Math.log(a[3]), Math.log(b[3]), k)) * scale
       return { x: SLAB.x + mix(a[0], b[0], k), y: SLAB.y + mix(a[1], b[1], k), z: SLAB.z + mix(a[2], b[2], k),
         yaw: turn - (tall ? 0 : .06), pitch: tip(mix(a[4], b[4], k)), reach, rx: SLAB.x + half.x - 5.2, ry: SLAB.y + .42, rz: SLAB.z - 1 }
+    }
+    // In the opening shot the handset stands on the near edge of the
+    // pile. The later weight comparison still shows its entire footprint.
+    if (l.opening) return {
+      rx: tall ? 10 : 14, ry: 7.48, rz: tall ? -23 : -30,
+      x: tall ? 2 : -5, y: 7, z: tall ? -55 : -70,
+      yaw: turn + (tall ? -.045 : .15), pitch: tip(tall ? .085 : .064),
+      reach: height / (2 * pitScale(room) * l.hand.zoom),
     }
     const phone = { rx: 30, ry: 7.5, rz: -49 }
     if (l.rock === 'one') return { ...phone, x: 1, y: 11, z: -65, yaw: turn - .054, pitch: tip(.069), reach: fit(45, 26) * scale }
@@ -108,10 +116,16 @@ export class Mining {
     bench.group.visible = weigh
     const goal = this.goal(l, room, height), v = this.v ??= { ...goal }
     const rate = now ? 1 : 1 - Math.exp(-dt * (weigh ? 9 : 6.5))
+    this.settled = this.grown === big && this.sorted === Number(sort)
     for (const k of Object.keys(goal) as (keyof View)[]) {
       v[k] = k === 'reach' ? Math.exp(mix(Math.log(v[k]), Math.log(goal[k]), rate)) : mix(v[k], goal[k], rate)
+      if (Math.abs(goal[k] - v[k]) > .0001) this.settled = false
+      else v[k] = goal[k]
     }
-    const far = v.reach / LENS, cp = Math.cos(v.pitch)
+    // The same perspective on tall and wide screens. Change the field
+    // of view rather than moving the eye through the foreground handset.
+    const far = l.opening ? 100 : v.reach / LENS, cp = Math.cos(v.pitch)
+    c.zoom = l.opening ? far * LENS / v.reach : 1
     c.position.set(v.x + Math.sin(v.yaw) * cp * far, Math.max(1, v.y + Math.sin(v.pitch) * far), v.z + Math.cos(v.yaw) * cp * far)
     c.lookAt(v.x, v.y, v.z)
     c.near = Math.max(.015, far * .04); c.far = 80000
@@ -119,10 +133,15 @@ export class Mining {
     c.updateMatrixWorld()
     g.visible = !(compare || (sort && l.ore) || (weigh && room.tall))
     g.position.set(v.rx, v.ry, v.rz)
-    g.rotation.set(weigh ? -Math.PI / 2 : -.16, -.18, 0, 'YXZ')
+    const yaw = l.opening ? -.56 : -.18
+    g.rotation.set(weigh ? -Math.PI / 2 : l.opening ? -.04 : -.16, yaw, 0, 'YXZ')
+    if (g.visible && !weigh) {
+      const depth = l.opening ? .3 : 1.19
+      s.uFoot.value.set(v.rx + depth * Math.sin(yaw), v.rz + depth * Math.cos(yaw), Math.cos(yaw), -Math.sin(yaw))
+    } else s.uFoot.value.set(10000, 10000, 1, 0)
     const b = q.block
     b.visible = g.visible; b.position.copy(g.position); b.quaternion.copy(g.quaternion)
-    const pose = [v.rx, v.ry, v.rz].map(n => n.toFixed(0)).join()
+    const pose = [yaw, v.rx, v.ry, v.rz].map(n => n.toFixed(2)).join()
     if (weigh) {
       const r = 2 ** Math.ceil(Math.log2(Math.max(.5, v.reach) * 2.4)), step = r * .35
       const mx = Math.round(v.x / step) * step, mz = Math.round(v.z / step) * step

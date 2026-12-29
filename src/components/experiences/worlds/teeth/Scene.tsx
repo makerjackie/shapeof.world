@@ -37,8 +37,8 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
   const lens = macroLens(renderer)
   let macro = aperture[get().visit.shot] ?? 0,
     allowBlur = true
-  const screen = () => layout(stage, get().visit.shot === 'whole')
-  const approaching = opening && get().visit.shot === 'fissure'
+  const screen = () => layout(stage, get().visit.shot === 'pit' || get().visit.shot === 'whole')
+  const approaching = opening && get().visit.shot === 'slice'
   let l = approaching ? layout(stage, true) : screen(),
     fit = l,
     ratio = 0,
@@ -55,8 +55,8 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
     duration = 0,
     from: Frame | null = null
   // If Start was pressed during construction, keep the same continuous
-  // approach from the opening photograph to the groove.
-  let visit = approaching ? arrive('whole') : get().visit,
+  // move from the photograph of the pit to the healthy section.
+  let visit = approaching ? arrive('pit') : get().visit,
     reset = get().reset,
     step = visit.shot,
     previous = toothState(visit)
@@ -127,7 +127,7 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
       from = current
       travel = 0
       // Returning from an open cut must not disclose the answer during flight.
-      if (visit.shot === 'predict' && !visit.done) cut = ghost = 0
+      if (visit.shot === 'pit' || (visit.shot === 'predict' && !visit.done)) cut = ghost = 0
       cutStart = cut
       ghostStart = ghost
       revealStart = reveal
@@ -139,7 +139,10 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
       reset = props.reset
     }
     if (!props.reduced) age += dt
-    if (needsLayout || (!props.reduced && (measure += dt) > 0.42)) {
+    // A stationary surface has no pulsing vessels or moving light. The
+    // observers still wake it for labels, resizes and control changes.
+    const still = step === 'pit' || (step === 'predict' && !visit.done)
+    if (needsLayout || (!props.reduced && !still && (measure += dt) > 0.42)) {
       resize()
       measure = 0
     }
@@ -164,6 +167,7 @@ function start(canvas: HTMLCanvasElement, model: PreparedAnatomy, get: () => Pro
     }
     // Drop the photographic effect before reducing interaction quality.
     const desired = allowBlur && !free ? (aperture[step] ?? 0) : 0
+    if (!dirty && still && !from && l === fit && Math.abs(macro - desired) < 0.0001) return
     macro = mix(macro, desired, props.reduced ? 1 : 1 - Math.exp(-dt * 7))
     const amount = free && step !== 'predict' ? 1 : from || props.reduced || step === 'predict' ? next.cut : cut
     const target = frame(aim(visit, age, free || props.reduced, amount), l, hand)
@@ -497,7 +501,7 @@ function FirstPose({ steady }: { steady: boolean }) {
   useLayoutEffect(() => {
     const node = ref.current!
     const stage = node.closest<HTMLElement>('.wk')!
-    const pose = aim(arrive('whole'), 0, false)
+    const pose = aim(arrive('pit'), 0, false)
     const fit = () => {
       const l = layout(stage, true)
       const scale = Math.min(l.safeWidth / pose.width, l.safeHeight / pose.height)
@@ -516,7 +520,7 @@ function FirstPose({ steady }: { steady: boolean }) {
   }, [])
   return (
     <div className="teeth-first" aria-hidden="true" data-steady={steady} ref={ref}>
-      <img src={arrival} alt="" draggable={false} decoding="sync" width={640} height={956} />
+      <img src={arrival} alt="" draggable={false} decoding="sync" width={732} height={750} />
     </div>
   )
 }
@@ -527,7 +531,7 @@ export function Scene(props: Props) {
     latest = useRef(props)
   const anatomy = useRef<PreparedAnatomy | null>(null)
   const first = useRef(
-    props.visit.shot === 'whole' &&
+    props.visit.shot === 'pit' &&
       !props.visit.part &&
       !props.initial.yaw &&
       !props.initial.pitch &&

@@ -15,6 +15,7 @@ import { useI18n } from '~/i18n'
 import { useRegisterExperienceCapabilities } from '../ExperienceCapabilities'
 import { GUIDE_AUTOPLAY_EVENT, GUIDE_AUTOPLAY_STATE_EVENT, GUIDE_LAST_STEP_EVENT } from '../guide-events'
 import { useNextWorld } from '../next-world'
+import { Action } from '../world-ui'
 import type { Mode } from './index'
 import { chapterStrip, openChapter, press, type Step } from './steps'
 
@@ -185,8 +186,19 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
   )
 }
 
+type Choice = Pick<Step, 'id' | 'title' | 'enter'>
+
+/** Optional stops share the chapter picker, but do not count towards a first visit. */
+export function MoreSteps({ title, steps }: { title: string; steps: readonly Choice[] }) {
+  const [open, setOpen] = useState(false)
+  return <>
+    <Action outline icon={ListBullets} onClick={() => setOpen(true)}>{title}</Action>
+    {open && <StepList title={title} steps={steps} position={-1} close={() => setOpen(false)} />}
+  </>
+}
+
 function StepList({ title, steps, position, close }: {
-  title: string; steps: readonly Step[]; position: number; close: () => void
+  title: string; steps: readonly Choice[]; position: number; close: () => void
 }) {
   const { t } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -212,7 +224,7 @@ function StepList({ title, steps, position, close }: {
           {steps.map((step, i) => (
             <button key={step.id} type="button" aria-current={i === position ? 'step' : undefined}
               onClick={() => { close(); step.enter() }}>
-              <span>{String(i+1).padStart(2, '0')}</span>{step.title}
+              {position >= 0 && <span>{String(i+1).padStart(2, '0')}</span>}{step.title}
             </button>
           ))}
         </div>

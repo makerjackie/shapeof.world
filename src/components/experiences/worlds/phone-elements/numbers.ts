@@ -1,9 +1,9 @@
 /** Every number the page shows, and where it comes from. SOURCE.md has the links. */
 
-/** An average phone sold in 2024, in grams (BGR/DERA Commodity TopNews 77). */
+/** Average of the two best-selling 2024 models, in grams (BGR/DERA Commodity TopNews 77). */
 export const PHONE = { whole: 169, metal: 109, glass: 35, plastic: 25, battery: 46.8 } as const
-/** Metals measured outside the battery, grams (the same study). */
-export const MEASURED = { aluminium: 22.4, copper: 10.7, iron: 8.1, zinc: 2.9, nickel: 2.1, chromium: 1.1, silicon: 0.9, tin: 0.6, magnesium: 0.6, rare: 0.517, silver: 0.05, gallium: 0.027, germanium: 0.018, gold: 0.0063, indium: 0.0055, tantalum: 0.004, palladium: 0.0005 } as const
+/** Grams outside the battery. Use Table 2 for palladium and whole-phone indium. See SOURCES.md. */
+export const MEASURED = { aluminium: 22.4, copper: 10.7, iron: 8.1, zinc: 2.9, nickel: 2.1, chromium: 1.1, silicon: 0.9, tin: 0.6, magnesium: 0.6, rare: 0.517, silver: 0.05, gallium: 0.027, germanium: 0.018, gold: 0.0063, indium: 0.0055, tantalum: 0.004, palladium: 0.0004 } as const
 /** Shares of an ordinary lithium cobalt oxide cell (Duan 2022, quoted by Frontiers in Microbiology 2023); LiCoO2 is 34% of the weight. */
 export const CELL = { oxide: 0.34, graphite: 0.16, copper: 0.07, aluminium: 0.20 } as const
 const ATOM = { lithium: 6.94, cobalt: 58.933, oxygen: 15.999 }, UNIT = ATOM.lithium + ATOM.cobalt + 2 * ATOM.oxygen
