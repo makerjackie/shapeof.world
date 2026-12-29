@@ -5181,6 +5181,272 @@
         "origin": "ai-prototype"
       }
     },
+    "webb-telescope": {
+      "question": {
+        "zh": "六米半的镜子，怎么塞进火箭？",
+        "en": "How do you fit a 6.5 m mirror into a rocket?"
+      },
+      "hook": {
+        "zh": "韦布的主镜宽约 6.5 米，火箭里只给它留了 4.57 米。亲手展开韦布，再用它看一眼尘埃后面的星星。",
+        "en": "Webb’s primary mirror spans about 6.5 metres. The rocket has only 4.57 metres of usable width. Unfold Webb, then look through the dust at hidden stars."
+      },
+      "payoff": {
+        "zh": "温暖的镜子也会发出红外光。韦布躲在五层遮阳膜后面冷下来，才能看清微弱的星光。",
+        "en": "A warm mirror gives off infrared light of its own. Webb cools down behind a five-layer sunshield so it can see faint starlight."
+      },
+      "topicLabel": {
+        "zh": "太空望远镜",
+        "en": "Space telescopes"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪些是示意？",
+            "en": "What is illustrated?"
+          },
+          "body": {
+            "zh": "为了看清内部，这里把整流罩剖成两半。实际装配时，整流罩从上方套下。展开顺序按飞行记录，铰链位置、膜的褶皱和飞行姿态据公开图像估算，暗面提亮。倒拖只是回放，韦布在太空中没有折回去。合镜时的扫光和锁扣声用来提示两翼锁定。",
+            "en": "The two halves open here to reveal the payload. On the ground the fairing was lowered over Webb. The sequence follows flight records. Pivot locations, creases and attitude are estimates from imagery. Shadows are brightened for clarity. Dragging back rewinds the model. Webb never folded back up in space. The moving glint and latch sound mark the wings locking into place."
+          }
+        },
+        {
+          "label": {
+            "zh": "这两面有多冷、多热？",
+            "en": "How hot and cold?"
+          },
+          "body": {
+            "zh": "两个温度分别是模型预测的极值，出现的时刻可能不同。膜间距已放大，亮光示意热辐射从侧面逸出。冻住氮和氧用的是地面气压，太空中没有这样的空气。",
+            "en": "These are separate model extremes. They may occur at different times. Light escaping through the enlarged gaps represents thermal radiation. Freezing air assumes pressure at Earth’s surface."
+          }
+        },
+        {
+          "label": {
+            "zh": "有多少地方经不起一次故障？",
+            "en": "How many single points of failure?"
+          },
+          "body": {
+            "zh": "发射时，工程师列出了 344 处单点故障风险，几乎都与展开有关。到调试时还剩 49 处。这里指一处故障就足以让任务无法完全达到一级要求，后果轻重不一。有些指令可以重发，宇航员却没法飞到那里换零件。",
+            "en": "Engineers counted 344 single points of failure at launch, almost all tied to deployment. By commissioning, 49 remained. Any one could prevent Webb from meeting all of its top-level requirements. Some commands could be sent again, but astronauts cannot reach Webb to replace parts."
+          }
+        },
+        {
+          "label": {
+            "zh": "为什么只拧一个环？",
+            "en": "Why one ring?"
+          },
+          "body": {
+            "zh": "每格代表调一块镜片。实际要先识别各个星像，再排列、叠合，最后多轮微调光程。星芒由镜面轮廓和支架的衍射产生，这里按镜面模型计算。",
+            "en": "Each click stands for adjusting one segment. Engineers identify, arrange and stack the images, then refine the optical paths in several passes. Diffraction from the model aperture and struts produces the spikes shown here."
+          }
+        },
+        {
+          "label": {
+            "zh": "照片里的颜色",
+            "en": "Colour in the photographs"
+          },
+          "body": {
+            "zh": "两张创生之柱对准同一片天，红外波段映射成可见颜色。深场是另一片天，标出的是一座测过光谱的星系。最后按地月平均距离和韦布到地球的大致距离排布，天体和望远镜分别放大。",
+            "en": "The two views of the Pillars line up. Infrared wavelengths are mapped to visible colours. The deep field shows a different patch of sky. The last view uses the Moon’s mean distance and Webb’s approximate distance from Earth, with objects enlarged."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "NASA · 发射",
+            "en": "NASA · Launch"
+          },
+          "url": "https://science.nasa.gov/mission/webb/launch/",
+          "note": {
+            "zh": "阿丽亚娜 5 号整流罩内可用空间的直径。",
+            "en": "The usable diameter inside Ariane 5’s fairing."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 展开记录",
+            "en": "NASA · Deployment Explorer"
+          },
+          "url": "https://webb.nasa.gov/content/webbLaunch/deploymentExplorer.html",
+          "note": {
+            "zh": "结构动作和先后次序，日期对照任务日志。",
+            "en": "Deployment sequence and mechanisms, cross-checked with the mission blog."
+          }
+        },
+        {
+          "label": {
+            "zh": "McElwain 等 · 韦布的光学系统",
+            "en": "McElwain et al. · Webb’s optical telescope"
+          },
+          "url": "https://doi.org/10.1088/1538-3873/acada0",
+          "note": {
+            "zh": "主镜的曲面、镜片间隙和副镜距离。",
+            "en": "Mirror curvature, segment gaps and secondary separation."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 五层遮阳膜",
+            "en": "NASA · The sunshield"
+          },
+          "url": "https://science.nasa.gov/mission/webb/webbs-sunshield/",
+          "note": {
+            "zh": "层间散热，热模型给出的最高温和最低温。",
+            "en": "Radiative cooling and the temperature extremes in the thermal model."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 一颗星的十八个像",
+            "en": "NASA · One star, 18 images"
+          },
+          "url": "https://science.nasa.gov/blogs/webb/2022/02/11/photons-received-webb-sees-its-first-star-18-times/",
+          "note": {
+            "zh": "HD 84406 的初始星像，按镜片分离裁切。",
+            "en": "Initial NIRCam mosaic of HD 84406, cropped to one image per segment."
+          }
+        },
+        {
+          "label": {
+            "zh": "ESA/Webb · 创生之柱",
+            "en": "ESA/Webb · Pillars of Creation"
+          },
+          "url": "https://esawebb.org/images/comparisons/weic2216/",
+          "note": {
+            "zh": "可见光与近红外，旋转裁切。NASA, ESA, CSA, STScI, J. DePasquale, A. Koekemoer, A. Pagan (STScI), ESA/Hubble and the Hubble Heritage Team · CC BY 4.0",
+            "en": "Visible and near infrared, rotated and cropped. NASA, ESA, CSA, STScI, J. DePasquale, A. Koekemoer, A. Pagan (STScI), ESA/Hubble and the Hubble Heritage Team · CC BY 4.0"
+          }
+        },
+        {
+          "label": {
+            "zh": "ESA/Webb · 首张深场照片",
+            "en": "ESA/Webb · First deep field"
+          },
+          "url": "https://esawebb.org/images/weic2209a/",
+          "note": {
+            "zh": "SMACS 0723，裁切。NASA, ESA, CSA, and STScI · CC BY 4.0",
+            "en": "SMACS 0723, cropped. NASA, ESA, CSA, and STScI · CC BY 4.0"
+          }
+        },
+        {
+          "label": {
+            "zh": "CC BY 4.0 · 图像许可",
+            "en": "CC BY 4.0 · Image licence"
+          },
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "label": {
+            "zh": "NASA · 红色星系的光谱",
+            "en": "NASA · Spectra from the deep field"
+          },
+          "url": "https://science.nasa.gov/asset/webb/webbs-first-deep-field-nirspec-msa-emission-spectra/",
+          "note": {
+            "zh": "标出的星系红移为 8.49，光走了约 131 亿年。",
+            "en": "Light from the galaxy at redshift 8.49 travelled for about 13.1 billion years."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 轨道",
+            "en": "NASA · Orbit"
+          },
+          "url": "https://science.nasa.gov/mission/webb/orbit/",
+          "note": {
+            "zh": "韦布围绕日地第二拉格朗日点运行。",
+            "en": "Webb orbits the second Sun–Earth Lagrange point."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 维修任务",
+            "en": "NASA · Servicing missions"
+          },
+          "url": "https://science.nasa.gov/mission/hubble/observatory/hubble-vs-webb/",
+          "note": {
+            "zh": "目前没有前往韦布维修的能力或计划。",
+            "en": "There is currently no way or plan to service Webb at its orbit."
+          }
+        },
+        {
+          "label": {
+            "zh": "Rigby 等 · 韦布调试报告",
+            "en": "Rigby et al. · Webb commissioning"
+          },
+          "url": "https://ntrs.nasa.gov/api/citations/20230010630/downloads/Rigby_2023_PASP_135_048001.pdf#page=6",
+          "note": {
+            "zh": "第 2.7 节及脚注 50 说明飞行前后的单点故障风险。",
+            "en": "Section 2.7 and footnote 50 define the single-point failures counted at launch and during commissioning."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 展开时的应急操作",
+            "en": "NASA · A contingency during deployment"
+          },
+          "url": "https://ntrs.nasa.gov/api/citations/20220013198/downloads/Parrish_Starr_B6-3-1_R2.pdf#page=2",
+          "note": {
+            "zh": "地面没有收到保护罩释放的确认信号，曾重发指令。",
+            "en": "When confirmation did not arrive, the team sent the cover release commands again."
+          }
+        },
+        {
+          "label": {
+            "zh": "Yale BSC5 · 亮星星表",
+            "en": "Yale Bright Star Catalogue"
+          },
+          "url": "https://heasarc.gsfc.nasa.gov/W3Browse/catalog/bsc5p.html",
+          "note": {
+            "zh": "由站内星表提取位置、星等和色调。",
+            "en": "Positions, magnitudes and colours from the site’s catalogue."
+          }
+        },
+        {
+          "label": {
+            "zh": "SAO · 恒星星表",
+            "en": "SAO Star Catalog"
+          },
+          "url": "https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/sao.html"
+        },
+        {
+          "label": {
+            "zh": "NASA · Deep Star Maps 2020",
+            "en": "NASA · Deep Star Maps 2020"
+          },
+          "url": "https://svs.gsfc.nasa.gov/4851/",
+          "note": {
+            "zh": "银河背景由 NASA 戈达德科学可视化工作室 Ernie Wright 制作，含 ESA/Gaia/DPAC 数据。",
+            "en": "Milky Way by Ernie Wright, NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia data from ESA/Gaia/DPAC."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 蓝色弹珠",
+            "en": "NASA · The Blue Marble"
+          },
+          "url": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
+          "note": {
+            "zh": "地球影像取自 NASA Earth Observatory，Reto Stöckli、Robert Simmon 制作。",
+            "en": "Earth by Reto Stöckli and Robert Simmon, NASA Earth Observatory."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 月球表面",
+            "en": "NASA · Moon map"
+          },
+          "url": "https://science.nasa.gov/svs/cgi-moon-kit/",
+          "note": {
+            "zh": "NASA 科学可视化工作室 Ernie Wright，亚利桑那州立大学 LROC。",
+            "en": "Ernie Wright, NASA Scientific Visualization Studio. LROC, Arizona State University."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "deep-time": {
       "question": {
         "zh": "大陆一直在漂，那四亿多年前，你家脚下是什么地方？",
