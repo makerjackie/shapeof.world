@@ -267,7 +267,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   ]
   const stop = steps.find(s => s.id === now)
   const summary = page.mode === 'visit' && !page.orbit
-    ? tx(BODIES[page.body].name) + ' · ' + tx('直径') + ' ' + (2 * BODIES[page.body].km).toLocaleString('en-US') + ' km'
+    ? tx(BODIES[page.body].name) + ' · ' + tx('直径') + ' ' + (2 * BODIES[page.body].km).toLocaleString('en-US') + ' ' + tx('公里')
     : fly ? tx('光速飞行') + ' · ' + tx(f.target ? BODIES[f.target].name : '自由飞行')
       : result ? tx({ mean: '平均最近', closest: '曾经最靠近', share: '最近次数最多' }[metric]) + ' · ' + tx(BODIES[result.id].name)
         : page.mode === 'time' && counted && seen ? tx(BODIES[page.centre].name) + ' · ' + tx('此刻最近') + ' · ' + tx(BODIES[counted.current(l.at).id].name)
