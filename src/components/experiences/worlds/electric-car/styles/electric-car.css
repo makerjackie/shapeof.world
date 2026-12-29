@@ -14,6 +14,9 @@
 .ec-room[data-place="car"] + .ec-shade { background:
     linear-gradient(90deg,rgba(3,11,19,.93),rgba(6,15,24,.70) 19%,rgba(6,14,24,.22) 37%,transparent 50%),
     linear-gradient(180deg,#04101ace,transparent 24%,transparent 64%,#020914eb); }
+.ec-room[data-place="motor"] + .ec-shade { background:
+    linear-gradient(90deg,rgba(3,9,16,.96),rgba(4,11,19,.93) 21%,rgba(5,13,22,.62) 32%,rgba(6,14,24,.18) 42%,transparent 50%),
+    linear-gradient(180deg,#04101ace,transparent 24%,transparent 64%,#020914eb); }
 .ec-room[data-cabin] + .ec-shade { background:
     linear-gradient(90deg,rgba(4,10,18,.91),rgba(6,15,24,.58) 24%,transparent 47%),
     linear-gradient(180deg,#04101ad9,transparent 24%,transparent 64%,#020914df); }
