@@ -7,6 +7,8 @@ const float RAD = PI / 180.0;
 uniform mat3 view, sky;
 uniform vec3 lens, pole, sun, moon;
 uniform vec2 size, turn;
+uniform sampler2D districts;
+uniform float city, galaxyGain;
 uniform float dpr, sunAlt, moonGlow, stack, fade, moment;
 
 float sat(float x) { return clamp(x, 0., 1.); }

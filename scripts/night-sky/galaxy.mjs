@@ -14,12 +14,18 @@ const pixels = Buffer.alloc(n * 3)
 function blur(source, r) {
   const tmp = new Float32Array(n), out = new Float32Array(n), scale = 1 / (2 * r + 1)
   for (let y = 0; y < h; ++y) {
+    // A pixel covers cos(dec) times as much sky east-west as it does
+    // north-south. Filter the high-latitude caps in angular units so a
+    // dense patch at the pole does not turn into radial streaks.
+    const cos = Math.sin(Math.PI * (y + .5) / h)
+    const t = Math.min(1, Math.max(0, (.68 - cos) / .28))
+    const span = Math.min(w/2 - 1, Math.round((r + .5) * (1 + t*t*(3-2*t)*(1/cos-1)) - .5))
     let sum = 0
     const at = x => source[y * w + ((x + w) % w)]
-    for (let x = -r; x <= r; ++x) sum += at(x)
+    for (let x = -span; x <= span; ++x) sum += at(x)
     for (let x = 0; x < w; ++x) {
-      tmp[y * w + x] = sum * scale
-      sum += at(x + r + 1) - at(x - r)
+      tmp[y * w + x] = sum / (2 * span + 1)
+      sum += at(x + span + 1) - at(x - span)
     }
   }
   for (let x = 0; x < w; ++x) {

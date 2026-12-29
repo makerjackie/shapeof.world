@@ -1,0 +1,65 @@
+// Independently drawn, simplified outlines, keyed to the HIP primary entry.
+// Paths, membership and season anchors are listed in SOURCES.md.
+export type Pattern = { zh: string; en: string; anchor: number; paths: number[][]; season?: boolean }
+const dipper = [
+  [54061, 53910, 58001, 59774, 54061],
+  [59774, 62956, 65378, 67301],
+]
+// prettier-ignore
+export const chinese: Pattern[] = [
+  { zh:'参宿',en:'Three Stars',anchor:26311,season:true,
+    paths:[[27989,26727,27366],[26727,26311,25930],[25336,25930,24436]] },
+  { zh:'南河',en:'South River',anchor:37279,season:true,paths:[[36188,37279]] },
+  { zh:'轩辕',en:'Xuanyuan',anchor:49669,season:true,
+    paths:[[46146,46750,47908,48455,46771,50583,49669,47508]] },
+  { zh:'太微右垣',en:'Western Wall',anchor:57757,season:true,paths:[[57757,54879,54872]] },
+  { zh:'轸宿',en:'Chariot',anchor:60965,season:true,paths:[[59803,59316,61359,60965,59803]] },
+  { zh:'角宿',en:'Horn',anchor:65474,season:true,paths:[[65474,66249]] },
+  { zh:'氐宿',en:'Root',anchor:74785,season:true,paths:[[72622,74785,76333]] },
+  { zh:'心宿',en:'Heart',anchor:80763,season:true,paths:[[80112,80763,81266]] },
+  { zh:'箕宿',en:'Winnowing Basket',anchor:89931,season:true,paths:[[88635,89931,90185]] },
+  { zh:'牛宿',en:'Ox',anchor:100345,season:true,paths:[[100345,100064]] },
+  { zh:'虚宿',en:'Emptiness',anchor:106278,season:true,paths:[[106278,104987]] },
+  { zh:'危宿',en:'Rooftop',anchor:109074,season:true,paths:[[109074,109427,107315]] },
+  { zh:'天仓',en:'Celestial Granary',anchor:5364,season:true,paths:[[1562,5364]] },
+  { zh:'娄宿',en:'Bond',anchor:8903,season:true,paths:[[8832,8903,9884]] },
+  { zh:'毕宿',en:'Net',anchor:21421,season:true,paths:[[20889,20205,21421]] },
+  { zh:'室宿',en:'Encampment',anchor:113963,season:true,paths:[[113963,113881]] },
+  { zh:'壁宿',en:'Wall',anchor:1067,season:true,paths:[[1067,677]] },
+  { zh:'北斗',en:'Northern Dipper',anchor:59774,paths:dipper },
+  { zh:'五车',en:'Five Chariots',anchor:24608,paths:[[23015,24608,28360,28380,25428,23015]] },
+  { zh:'河鼓',en:'Drum at the River',anchor:97649,paths:[[98036,97649,97278]] },
+  { zh:'太微左垣',en:'Eastern Wall',anchor:61941,paths:[[60129,61941,63090,63608,64241]] },
+  { zh:'天市右垣',en:'Market Wall',anchor:79593,paths:[[77070,79593,79882,81377]] },
+  { zh:'十字架',en:'Cross',anchor:61084,paths:[[61084,60718],[62434,59747]] },
+]
+// prettier-ignore
+export const western: Pattern[] = [
+  { zh:'猎户座',en:'Orion',anchor:26311,season:true,
+    paths:[[26207,27989,26727,27366,24436,25930,25336,26207],[26727,26311,25930],[26311,26241]] },
+  { zh:'小犬座',en:'Canis Minor',anchor:37279,season:true,paths:[[36188,37279]] },
+  { zh:'长蛇座',en:'Hydra',anchor:46390,season:true,
+    paths:[[42313,42402,42799,43813,43109,42313],[43813,45336,46390,47431,48356,49841,51069,52943]] },
+  { zh:'乌鸦座',en:'Corvus',anchor:60965,season:true,paths:[[59803,59316,61359,60965,59803]] },
+  { zh:'天秤座',en:'Libra',anchor:74785,season:true,paths:[[72622,74785,76333,72622,73714]] },
+  { zh:'天鹰座',en:'Aquila',anchor:97649,season:true,paths:[[98036,97649,97278],[93747,95501,97649],[95501,99473]] },
+  { zh:'摩羯座',en:'Capricornus',anchor:104139,season:true,paths:[[100064,100345,102978,105881,107556,106985,104139,100064]] },
+  { zh:'宝瓶座',en:'Aquarius',anchor:109074,season:true,
+    paths:[[102618,106278,109074,110395,110960,111497],[110960,112961,113136]] },
+  { zh:'鲸鱼座',en:'Cetus',anchor:5364,season:true,paths:[[1562,3419,8102,8645,6537,5364,1562],[6537,12387,12706,14135]] },
+  { zh:'白羊座',en:'Aries',anchor:8903,season:true,paths:[[8832,8903,9884]] },
+  { zh:'金牛座',en:'Taurus',anchor:21421,season:true,paths:[[25428,20889,20455,20205,20894,21421,26451]] },
+  { zh:'狮子座',en:'Leo',anchor:49669,season:true,
+    paths:[[47908,50335,50583,49583,49669,54879,57632,54872,50583],[54879,54872]] },
+  { zh:'室女座',en:'Virgo',anchor:65474,season:true,paths:[[57757,60129,61941,65474,66249],[61941,63090,63608]] },
+  { zh:'天蝎座',en:'Scorpius',anchor:80763,season:true,paths:[
+    [78820,78401,78265],[78401,80112,80763,81266,82396,82514,82729,84143,86228,87073,86670,85927,85696]] },
+  { zh:'人马座',en:'Sagittarius',anchor:89931,season:true,
+    paths:[[88635,89931,90496,92041,92855,93506,90185,89931,92041],[88635,90185],[92855,93864,93506]] },
+  { zh:'飞马座',en:'Pegasus',anchor:113963,season:true,paths:[[677,1067,113963,113881,677],[113963,112029,109427,107315]] },
+  { zh:'大熊座',en:'Ursa Major',anchor:59774,paths:dipper },
+  { zh:'天琴座',en:'Lyra',anchor:91262,paths:[[91262,91971,92791,93194,92420,91971]] },
+  { zh:'天鹅座',en:'Cygnus',anchor:100453,paths:[[102098,100453,95947],[97165,100453,102488]] },
+  { zh:'南十字座',en:'Crux',anchor:61084,paths:[[61084,60718],[62434,59747]] },
+  { zh:'仙后座',en:'Cassiopeia',anchor:4427,paths:[[746,3179,4427,6686,8886]] },
+]

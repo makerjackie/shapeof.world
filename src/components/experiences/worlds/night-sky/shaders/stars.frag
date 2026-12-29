@@ -8,8 +8,9 @@ void main() {
   float b = exposure.y;
   float core = exposure.x * exp(-.5 * r2 / sq(point.y));
   float halo = b * b * .60 / (1. + r2 / sq(dpr * (.85 + .94 * b)));
-  halo += sq(b) * b * .106 * exp(-r2 / sq(dpr * (3. + b*8.)));
+  halo += sq(b*b) * .135 * exp(-r2 / sq(dpr * (3. + b*8.)));
   halo *= 1. - smoothstep(.12, .25, r2 / sq(point.x));
+  halo += pow(b,5.) * .038 * exp(-r2 / sq(dpr * 19.));
   vec3 rgb = tint * (core + halo);
   light = vec4(rgb * exposure.z, 0.);
 }

@@ -1,6 +1,6 @@
 // Representative coordinates from IANA zone.tab. Never request a device location.
 type City = [zone: string, name: string, latitude: number, longitude: number]
-const cities: City[] = [
+export const cities: City[] = [
   ['Asia/Shanghai', '上海', 31.23333, 121.46667],
   ['Asia/Urumqi', '乌鲁木齐', 43.8, 87.58333],
   ['Asia/Tokyo', '东京', 35.65444, 139.74472],

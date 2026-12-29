@@ -1,7 +1,8 @@
 import {
-  BaryState, Body, C_AUDAY, Equator, Illumination, KM_PER_AU, MakeTime, Observer,
+  BaryState, Body, C_AUDAY, Illumination, KM_PER_AU, Observer,
   Refraction, Rotation_EQJ_HOR, SiderealTime, type AstroTime,
 } from 'astronomy-engine'
+import { Epoch, meridianOffset, topocentric } from './ephemeris.ts'
 
 export const RAD = Math.PI / 180
 export const SIDEREAL_MS = 86_164_091
@@ -27,7 +28,7 @@ export function horizontal([x, y, z]: Vec) {
 }
 
 export function skyAt(date: Date, lat: number, lon: number) {
-  const time = MakeTime(date), observer = new Observer(lat, lon, 0)
+  const time = new Epoch(date), observer = new Observer(lat, lon + meridianOffset(time), 0)
   const v = BaryState(Body.Earth, time)
   return {
     time, observer,
@@ -101,7 +102,7 @@ export function catalogue(data: ArrayBuffer, sky: Sky) {
 }
 
 export function bodyAt(sky: Sky, body: Body) {
-  const { vec, dist } = Equator(body, sky.time, sky.observer, false, true)
+  const { vec, dist } = topocentric(body, sky.time, sky.observer)
   const position = rotate(sky.rotation, [vec.x, vec.y, vec.z])
   return { ...horizontal(position), position, dist }
 }
@@ -115,18 +116,20 @@ export function lunarLight(sun: Vec, moon: Vec) {
 }
 
 // A colour index for display only. Magnitudes come from the ephemeris.
-const PLANETS = [[Body.Mercury, .9], [Body.Venus, .8], [Body.Mars, 1.4], [Body.Jupiter, .8], [Body.Saturn, 1]] as const
+export const PLANETS = [[Body.Mercury, .9], [Body.Venus, .8], [Body.Mars, 1.4], [Body.Jupiter, .8], [Body.Saturn, 1]] as const
+export const sunRadius = (au:number) => Math.asin(695700 / (au * KM_PER_AU))
+
 export function lightsAt(sky: Sky) {
   const sun = bodyAt(sky, Body.Sun), moon = bodyAt(sky, Body.Moon)
   const planets = new Float32Array(PLANETS.length * 5)
   PLANETS.forEach(([body, colour], i) => {
-    const { vec } = Equator(body, sky.time, sky.observer, false, true)
+    const { vec } = topocentric(body, sky.time, sky.observer)
     planets.set(unit(vec.x, vec.y, vec.z), i * 5)
     planets.set([Illumination(body, sky.time).mag, colour], i * 5 + 3)
   })
   return {
     sun, moon, planets, ...lunarLight(sun.position, moon.position),
     moonRadius: Math.asin(1737.4 / (moon.dist * KM_PER_AU)),
-    sunRadius: Math.asin(695700 / (sun.dist * KM_PER_AU)),
+    sunRadius: sunRadius(sun.dist),
   }
 }

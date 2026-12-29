@@ -16,10 +16,17 @@ vec3 background(vec3 p, float z, float h) {
   vec3 icrs = spin(raw, -turn.y) * sky;
   // SVS 4851: north up, RA = 0 at centre and increasing to the left.
   vec2 uv = vec2(.5 - atan(icrs.y, icrs.x) / (2.*PI), .5 - asin(clamp(icrs.z,-1.,1.)) / PI);
-  vec3 density = textureLod(galaxy, uv, max(0.,log2(float(textureSize(galaxy,0).x)/(2.*PI*lens.z)))).rgb;
+  // The map has already been low-pass filtered along parallels in
+  // angular units. Do not stretch the mip footprint along meridians.
+  float texels = float(textureSize(galaxy,0).x)/(2.*PI*lens.z);
+  vec3 density = textureLod(galaxy, uv, max(0.,log2(texels))).rgb;
   // Resolve a little of the grain of dense fields, attached to the
   // celestial sphere so that it moves with the dust lanes.
   float fleck = noise(uv * vec2(5120.,2560.)) + .57 * noise(uv * vec2(10752.,5376.));
+  // Longitude converges at the poles. Switch to a tangent-plane
+  // sample here to avoid radiating streaks in the polar Milky Way.
+  float cap = smoothstep(.70,.92,abs(icrs.z));
+  if (cap>0.) fleck = mix(fleck,noise(icrs.xy*820.)+.57*noise(icrs.xy*1712.),cap);
   vec3 band = mix(vec3(dot(density,vec3(.26,.61,.13))), density, .80) * (1. + .17 * fleck);
   float contrast = 1. - .81 * fade;
   float transmission = smoothstep(0.,.19,z) * (.81 + .19 * z);
@@ -77,7 +84,7 @@ void main() {
   dark += vec3(.013,.031,.015) * exp(-sq((z-.16-.037*band)/.093));
   dark += vec3(.032,.023,.022)*veil;
   float darkness = 1. - (1. - stack) * smoothstep(-18.,-12.,sunAlt);
-  vec3 light = dark + background(p,z,h) * darkness * (1. - .86 * lunar) * (1. - veil*.25);
+  vec3 light = dark + background(p,z,h) * galaxyGain * darkness * (1. - .86 * lunar) * (1. - veil*.25);
 
   // Scattered moonlight affects the sky well beyond the limb.
   light += vec3(.18,.238,.308) * lunar * (.56 + .72*edge + 1.4 * exp(-md*3.7));
@@ -90,10 +97,25 @@ void main() {
   dusk += mix(vec3(-.083,-.092,-.135),vec3(.12,.035,.009),toward) * veil;
   if (twilight > .001) dusk += cirrus(v,z,toward,band);
   light = mix(light,dusk,twilight);
-  light = mix(light,vec3(.30,.55,.82) + vec3(.59,.37,.15)*exp(-z*2.7) + .15 * toward,day*.81);
+  // Rayleigh blue deepens toward the zenith. Cirrus picks up forward
+  // scattered light, confined to the layer above the mountains.
+  vec3 noon = vec3(.119,.351,.667) + vec3(.56,.436,.265)*exp(-z*2.4)
+    + vec3(.19,.095,.03)*exp(-z*11.) + .124*toward;
+  if (day > .001) noon += (.074+.098*toward)*veil + .82*cirrus(v,z, .66+.34*toward,band)
+    + .025*band + .057*wind;
+  light = mix(light,noon,day);
+  if (city > 0.) {
+    float u = gl_FragCoord.x/size.x+.038*(band+wind)*(.28+z);
+    float spread = .009 + .038 * z;
+    float glow = textureLod(districts,vec2(u,.5),0.).g * .40;
+    glow += .30 * (textureLod(districts,vec2(u-spread,.5),0.).g + textureLod(districts,vec2(u+spread,.5),0.).g);
+    vec3 urban = vec3(.172,.157,.184) + vec3(.46,.297,.147)*exp(-z*2.36)
+      + vec3(.32,.21,.09)*exp(-z*6.5) + vec3(.104,.082,.065)*(wind+.36*band) + .108*veil;
+    light = mix(light,urban,city*glow*(1.-day)*(.99-.72*twilight));
+  }
   light += (1.-stack) * vec3(1.,.87,.57) * (.10 * exp(-md*24.) + .46 * exp(-md*122.))
     * pow(sat(moonGlow*8.),.23);
-  light += day * vec3(1.,.8,.47) * (.35 * exp(-sd*14.) + 1. - smoothstep(sunRadius, sunRadius+.001, sd));
+  light += day * vec3(1.,.8,.47) * (.26 * exp(-sd*4.1) + .54 * exp(-sd*22.) + .67*exp(-sd*95.) + 1. - smoothstep(sunRadius, sunRadius+.001, sd));
   light = disk(p, light);
   vec2 q = (gl_FragCoord.xy / size - .5);
   light *= 1. - .46*dot(q,q);

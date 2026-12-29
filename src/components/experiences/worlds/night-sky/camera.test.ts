@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { basis, camera, grab, interpolate, unproject, type View } from './camera'
+import { basis, camera, grab, interpolate, project, unproject, type View } from './camera'
 import { direction, dot, lightsAt, rotate, skyAt, wrap, type Vec } from './model'
 import { tonight } from './tonight'
 
@@ -79,6 +79,24 @@ it('frames the belt of Orion and the Galactic centre over the southern horizon i
       const y = v.y - 2*v.focal*dot(m.slice(3,6) as Vec,ray) / (1+dot(m.slice(6,9) as Vec,ray))
       expect(y).toBeGreaterThan(.21)
       expect(y).toBeLessThan(.64)
+    }
+  }
+})
+
+it('keeps a near-zenith Sun and the flat horizon in a single wide frame',()=>{
+  const sky=skyAt(new Date('2026-03-20T12:07:00Z'),0,0)
+  const lights=lightsAt(sky)
+  expect(lights.sun.alt).toBeGreaterThan(89)
+  for (const aspect of [1440/900,844/390,390/844]) {
+    const view=camera(sky,lights,aspect<.9,false)
+    const sun=project(view,aspect,lights.sun.ray)
+    expect(sun.y).toBeGreaterThan(.15)
+    expect(sun.y).toBeLessThan(.56)
+    const horizon=project(view,aspect,direction(view.az,0))
+    expect(horizon.y).toBeCloseTo(aspect<.9?.88:.93,5)
+    for(const side of [0,1]){
+      const p=unproject(view,aspect,1,side*aspect,.4)
+      expect(rotate(basis(view),p)[2]).toBeGreaterThan(0)
     }
   }
 })
