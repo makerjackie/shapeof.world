@@ -97,7 +97,7 @@ export function Supermarket({ controls }: { controls: ExperienceControls }) {
       <div className="sm" data-step={step} data-en={locale === 'en' || undefined}>
         <Scene shop={shop} en={locale === 'en'} audio={audio} notify={notify} trips={trips} missed={missed} slot={slot} />
         <i className="sm-veil" key={step === 'store' ? 'veil-store' : 'veil-shelf'} />
-        <p className="sm-mark" ref={trips} data-kind="trips" aria-hidden={!tally}><b>{tally?.trips ?? 0}</b> {tx('趟补货')}</p>
+        <p className="sm-mark" ref={trips} data-kind="trips" aria-hidden={!tally}><b>{tally?.trips ?? 0}</b> {tx('趟补货').replace(/s$/, tally?.trips === 1 ? '' : 's')}</p>
         <p className="sm-mark" ref={missed} data-kind="missed" aria-hidden={!tally}><b>{tally?.missed ?? 0}</b> {tx('人空手走')}</p>
         <p className="sm-mark" ref={slot} data-kind="slot" aria-hidden={step !== 'store'}>{tx('刚才那格奶')}</p>
         <WorldTitle key={step} opening={step === 'open'} kicker={time ? <>{tx('模拟的一天')} · {clock(shop.t)}</> : undefined} title={title(step)} text={line()}>

@@ -15,18 +15,18 @@ type Shot = { look: [number, number, number]; yaw: number; pitch: number; fov: n
 /** Left, top, right, bottom of the free part of the screen, as fractions. */
 function shotFor(step: StepId, width: number, height: number): Shot {
   const tall = width / height < 0.9, low = !tall && height < 510
-  const side = low ? 0.36 : 0.33
+  const side = low ? 0.36 : 0.33, short = tall && height < 700
   if (step === 'open') return tall
-    ? { look: [0, 0.1, 0], yaw: -0.2, pitch: 0.1, fov: 27, fit: [0.98, 0.52], area: [0.02, 0.32, 0.98, 0.86] }
+    ? { look: [0, 0.1, 0], yaw: -0.2, pitch: 0.1, fov: 27, fit: [0.98, 0.52], area: [0.02, short ? 0.39 : 0.32, 0.98, 0.86] }
     : { look: [0, 0.112, 0], yaw: -0.34, pitch: 0.1, fov: 27, fit: [0.9, low ? 0.36 : 0.44], area: [low ? 0.38 : 0.4, 0.12, 0.985, low ? 0.8 : 0.84] }
   if (step === 'behind') return tall
     ? { look: [0, 0, RACK], yaw: 0, pitch: 0, fov: 56, fit: [1.7, 2.1], area: [0, 0.3, 1, 0.88] }
-    : { look: [0, -0.06, RACK], yaw: 0, pitch: 0, fov: 42, fit: [2.6, 1.9], area: [low ? 0.34 : 0.26, 0.13, 0.98, 0.86] }
+    : { look: [0, -0.06, RACK], yaw: 0, pitch: 0, fov: 42, fit: [2.6, 1.9], area: [low ? 0.34 : 0.26, low ? 0.2 : 0.13, 0.98, 0.86] }
   if (step === 'store') return tall
     ? { look: [0, 1, -5], yaw: -0.17, pitch: 0.23, fov: 40, fit: [4.2, 6], area: [0, 0.3, 1, 0.9] }
     : { look: [0, 1.1, -5], yaw: -0.17, pitch: 0.2, fov: 34, fit: [11, 4.6], area: [0, 0.24, 1, 0.94] }
   return tall
-    ? { look: [0, -0.1, 0], yaw: 0, pitch: 0.09, fov: 26, fit: [0.98, 0.86], area: [0.02, 0.31, 0.98, 0.79] }
+    ? { look: [0, -0.1, 0], yaw: 0, pitch: 0.09, fov: 26, fit: [0.98, 0.84], area: [0.02, short ? 0.35 : 0.31, 0.98, short ? 0.76 : 0.79] }
     : { look: [0.24, 0.13, 0], yaw: -0.1, pitch: 0.11, fov: 26, fit: [1.5, low ? 0.4 : 0.5], area: [side, 0.12, 0.985, low ? 0.74 : 0.76] }
 }
 
@@ -176,7 +176,7 @@ export function createScene(canvas: HTMLCanvasElement, shop: Shop, en: boolean, 
     } else {
       const tally = shop.tally, tall = width / height < 0.9
       const slow = shop.step === 'open' || shop.step === 'behind'
-      const got = cartons.update(shop.lanes, dt, slow, still)
+      const got = cartons.update(shop.lanes, dt, slow, tall && !!tally, still)
       const calling = shop.step === 'watch' && shop.plan.watch ? shop.lanes : null
       const a = shelf.update(!!tally, tall, calling, dt, still)
       const b = shelf.trips.update(tally?.trips ?? 0, dt, still), c = shelf.missed.update(tally?.missed ?? 0, dt, still)

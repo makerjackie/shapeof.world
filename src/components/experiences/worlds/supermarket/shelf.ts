@@ -300,8 +300,8 @@ export function createShelf(en: boolean) {
         missed.group.position.set(0.21, 0, 0)
       } else {
         stacks.position.set((ASIDE[0] + ASIDE[1]) / 2, 0, -0.02)
-        trips.group.position.set(-0.12, 0, 0)
-        missed.group.position.set(0.12, 0, 0)
+        trips.group.position.set(-0.14, 0, 0)
+        missed.group.position.set(0.14, 0, 0)
       }
       let busy = open !== Number(show)
       for (let lane = 0; lane < LANES; lane++) {
