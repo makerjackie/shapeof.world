@@ -136,7 +136,7 @@ for (const id of ids) {
     if (worldId === 'creature-gallery') return stage.querySelectorAll('.cg-cell').length === 34
     if (worldId === 'snowflake-journey') return Boolean(stage.querySelector('.sj-world[data-ready="true"]'))
     if (worldId === 'standard-model') return Boolean(stage.querySelector('.smm-world'))
-    if (worldId === 'tshirt-world') return Boolean(stage.querySelector('svg.et-town'))
+    if (worldId === 'tshirt-world') return Boolean(stage.querySelector('.tsw[data-ready]'))
     return Boolean(stage.querySelector('canvas, iframe, model-viewer, video, .oss-experience') || stage.querySelector('.scoped-world-stage')?.shadowRoot?.querySelector('canvas'))
   }, id, { timeout: 60_000 })
   if (['starry-night', 'cafe-terrace'].includes(id)) {
