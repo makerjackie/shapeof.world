@@ -144,10 +144,10 @@ export function Building(props: Props) {
       if (!on) { el.removeAttribute('data-on'); return null }
       const p = engine.project(x, y, z); p.y += dy
       if (keep) {
-        // As Zhou walks in from the street, don't put his name under
-        // the triage controls on the left of a short landscape screen.
-        const margin = s.stop === 'triage' && screenOf(wide, root.clientHeight) === 'low' ? .35 * wide + el.offsetWidth / 2 : -4
-        if (p.x < margin || p.x > wide + 4) { el.removeAttribute('data-on'); return null }
+        // His route in and out of triage crosses the controls on short phones.
+        const triage = s.stop === 'triage' && screenOf(wide, root.clientHeight) === 'low'
+        const margin = triage ? .38 * wide + el.offsetWidth / 2 : -4
+        if (p.x < margin || p.x > wide + 4 || (triage && p.y > root.clientHeight - 90)) { el.removeAttribute('data-on'); return null }
         p.x = inside(p.x, el.offsetWidth / 2)
       }
       el.toggleAttribute('data-on', true)

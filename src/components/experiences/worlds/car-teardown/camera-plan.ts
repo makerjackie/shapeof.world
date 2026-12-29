@@ -104,6 +104,9 @@ export function planCamera(req: CameraRequest): Lens {
 			return travel(stops[stop](), stops[stop + 1](), walk - stop)
 		}
 		case 'diff':
+			// Look a little further along the axle so the far tube rises clear of the title.
+			if (!tall && !clean)
+				return set([rear, 0.385, 0], [side ? 0.76 : 0.66, 0.72, -1], 0.4, 0.245, 0.48, side ? 0.69 : 0.66, side ? 0.38 : 0.41)
 			return set([rear, 0.385, 0], [0.93, 0.61, -1], 0.355, 0.224, 0.435)
 		case 'tyre':
 			return set([rear + 0.035, Y - 0.04, S.wheels.rearTrack / 2], [-0.51, 0.33, 1.1], 1.35, 1.02, 1.62)

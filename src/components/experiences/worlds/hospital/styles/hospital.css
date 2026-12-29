@@ -145,30 +145,32 @@
   .wk:has(.hospital-line) .wk-tools { bottom: calc(var(--wk-rail) + 110px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .hospital-stage .hospital-title, .hospital-stage .hospital-title.is-opening, .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: max(54px, var(--wk-top)); left: max(22px, env(safe-area-inset-left, 0px) + 8px); max-width: 31cqw; transform: none; }
+  .hospital-stage .hospital-title, .hospital-stage .hospital-title.is-opening, .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: max(54px, var(--wk-top) - 10px); left: max(20px, env(safe-area-inset-left, 0px) + 8px); max-width: 34cqw; transform: none; }
   .hospital-stage:has(.hospital-line) .hospital-title::after { --soft: blur(3px) brightness(.45); --b: 65px; }
   .hospital-stage .hospital-title h1 { max-width: 5.08em; font-size: clamp(26px, 4.35cqw, 37px); margin: 0 0 8px; }
   .hospital-stage .wk-card, .hospital-stage:has(.hospital-line) .wk-card, .wk:has(.wk-transport) .hospital-stage .wk-card { left: max(16px, env(safe-area-inset-left, 0px) + 6px); right: auto; top: calc(var(--wk-top) - 6px); bottom: auto; width: 286px; max-height: calc(100cqh - var(--wk-top) - 52px); }
   .hospital-stage:has(.wk-card) .hospital-title { display: none; }
   .hospital-track > em > span { display: none; }
-  .hospital-stage .hospital-title h2 { font-size: 19px; margin: 4px 0; line-height: 1.24; }
+  .hospital-stage .hospital-title h2 { font-size: clamp(18px, 3cqw, 20px); margin: 4px 0; line-height: 1.2; }
+  .hospital-stage .hospital-title > p:not(.wk-kicker) { line-height: 1.44; }
+  .hospital-stage .hospital-unit { translate: -45% -170%; }
+  .hospital-chip > em { padding-inline: 1px; }
   .hospital-stage .wk-actions { margin-top: 8px; }
   .hospital-stage .hospital-title .wk-action.is-outline { min-height: 33px; font-size: 12px; padding-inline: 12px; }
-  .hospital-stage .wk-title .wk-tabs { display: grid; grid-template-columns: 1fr 1fr; border-radius: 18px; padding: 3px; }
-  .hospital-stage .wk-title .wk-tabs button { height: 30px; padding-inline: 10px; font-size: 12px; }
-  .hospital-line { bottom: calc(var(--wk-rail) + 47px); left: 63%; width: min(62cqw, 480px); height: 36px; gap: 10px; }
+  /* Keep the choices in one row, leaving a separate lane for the clock. */
+  .hospital-stage .wk-title .wk-tabs { flex: none; max-width: none; padding: 3px; }
+  .hospital-stage .wk-title .wk-tabs button { height: 32px; padding-inline: clamp(5px, 1cqw, 12px); font-size: 12px; }
+  .hospital-line { bottom: calc(var(--wk-rail) + 51px); left: 69%; width: min(52cqw, 480px); height: 36px; gap: 10px; }
   .wk .hospital-line > .wk-round { width: 28px; height: 28px; margin-left: -2px; }
-  .hospital-stage .wk-tools, .hospital-stage:has(.wk-transport) .wk-tools { display: flex; flex-direction: column; right: max(9px, env(safe-area-inset-right, 0px) + 6px); bottom: calc(var(--wk-rail) + 90px); }
+  .wk:has(.wk-steps) .hospital-stage .wk-tools { display: flex; flex-direction: column; right: max(9px, env(safe-area-inset-right, 0px) + 6px); bottom: calc(var(--wk-rail) + 90px); }
+  .wk:has(.wk-steps) .hospital-stage[data-stop='board'] .wk-tools { bottom: max(46cqh, var(--wk-rail) + 146px); }
   .hospital-stage .wk-tools button { width: 32px; height: 32px; }
   .hospital-stage .wk-tools button svg { width: 16px; height: 16px; }
-  .hospital-stage .wk-transport { left: 60%; bottom: calc(var(--wk-rail) + 47px); width: min(56cqw, 450px); }
+  .hospital-stage .wk-transport { left: 65%; bottom: calc(var(--wk-rail) + 51px); width: min(54cqw, 450px); }
   .hospital-stage .wk-transport > div { height: 36px; font-size: 12px; }
   .hospital-slice { width: min(18cqw, 33cqh); top: 43%; right: 62px; }
   .hospital-slice label { gap: 4px; margin-top: 0; font-size: 12px; }
   .hospital-count b { font-size: 16px; }
 }
-/* The smallest phones held sideways: the buttons stand higher than the count beside the beds. */
-@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
-  .wk:has(.hospital-line) .hospital-stage .wk-tools { bottom: calc(var(--wk-rail) + 160px); }
-}
+
 @media (prefers-reduced-motion: reduce) { .hospital-up svg { animation: none; } }

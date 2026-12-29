@@ -71,8 +71,12 @@ void main() {
   color=mix(color,cloud,cover*.74);
   color+=smoothstep(.54,.77,cirrus)*mix(vec3(.3,.22,.16),vec3(.5,.19,.12),late)*smoothstep(.04,.24,v);
   float angular=length(d-sun);
-  color+=vec3(6.,3.4,1.1)*(1.-smoothstep(.0085,.011,angular));
-  color+=vec3(2.2,1.1,.4)*exp(-angular*22.);
+  // A bright centre softens into the warm haze. Give the limb at least a pixel at any field of view.
+  float rim=max(.0048,fwidth(angular));
+  float disc=1.-smoothstep(.009-rim,.009+rim,angular);
+  float halo=exp(-angular*angular*1540.);
+  color+=vec3(5.5,3.5,1.7)*disc+vec3(1.45,.73,.31)*halo;
+  color+=vec3(1.85,.88,.27)*exp(-angular*19.);
   vec3 twilight=mix(vec3(.012,.029,.091),vec3(.19,.18,.27)+vec3(.35,.13,.05)*pow(s,5.),exp(-v*7.));
   twilight=mix(twilight,vec3(.075,.105,.17),cover*.5);
   color=mix(color,twilight,night);

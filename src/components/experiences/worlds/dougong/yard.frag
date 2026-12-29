@@ -218,6 +218,7 @@ void main(){
     color+=vec3(.013,.016,.018)*smoothstep(4000.,11840.,-q.z);
   }
   if(material>3.5&&material<4.5)color*=.75;
+  if(material>1.5&&material<2.5)color=mix(vec3(dot(color,vec3(.24,.68,.08))),color,.26);
   // The courtyard runs out into the unfocused garden on the far side of
   // the column. Keep the foreground stones and those against the wall.
   float exterior=max(smoothstep(-2250.,1860.,q.z),smoothstep(760.,3920.,q.x));

@@ -8,7 +8,7 @@ import { Life, type Head } from './life'
 import { FULL, Mitosis, ropes } from './mitosis'
 import { PER_SECOND } from './sea'
 import { body, radiusAt, RADIUS, VOLUME } from './shape'
-import { placeOf, secondAt, stops } from './theatre'
+import { placeOf, roundFor, secondAt, stops } from './theatre'
 import { sayAt, stages, starts, story } from './words'
 
 const raw = new Uint8Array(gunzipSync(readFileSync('src/components/experiences/worlds/cell-division/art/life.bin')))
@@ -53,6 +53,16 @@ describe('being the rope', () => {
     const r = new Round(life, 1, 4), c = r.strays[0]; r.tie(c * 2, 0); r.tie(c * 2 + 1, 0); expect(r.news).toBe('same'); run(r, 60, () => r.news === 'slip'); expect(r.news).toBe('slip'); expect(r.phase).toBe('catch')
   })
   it('never holds more ropes than fit', () => { const m = new Mitosis(5); for (let i = 0; i < 9; i++) m.tie(0, i % 2 as 0 | 1); expect(m.hooks[0].held[0] + m.hooks[0].held[1]).toBeLessThanOrEqual(FULL) })
+  it('counts the current division after a detour through the chart or the recording', () => {
+    const r = new Round(life, 5, 7)
+    expect(roundFor('rope', roundFor('count', r))).toBe(r)
+    r.skip(); run(r, 120, () => r.phase === 'done')
+    expect(r.phase).toBe('done')
+    expect(roundFor('count', r)?.sides()).toEqual(r.sides())
+    expect(roundFor('count', roundFor('watch', r))).toBeNull()
+    expect(roundFor('count', roundFor('now', r))).toBeNull()
+    expect(roundFor('rope', r)).toBeNull()
+  })
   it('goes wrong when it does not wait', () => {
     let wrong = 0; for (let seed = 1; seed <= 3; seed++) { const r = new Round(life, 5, seed); run(r, 2, () => false); r.skip(); run(r, 120, () => r.phase === 'done'); const sides = r.sides(); expect(sides).toHaveLength(92); if (sides.some((s, i) => s === sides[i ^ 1])) wrong++ }
     expect(wrong).toBeGreaterThan(1)

@@ -27,7 +27,9 @@ export function viewOf(step: StepId, w: number, h: number, floor = 1, head = 0):
     const left = low ? .37 : .345, top = px(low ? (w <= 720 ? 62 : 46) + SIGN.flat : 58 + SIGN.tall)
     return { cut: left + .3075, views: [0, 1].map(i => ({ ...whole, y0: -1, y1: ROOF, room: { left: left + i * .315, right: left + .30 + i * .315, top, bottom } })) }
   }
-  const room = { left: low ? .42 : .40, right: .99, top: low ? .13 : .09, bottom }
+  // Keep the lift on the top floor clear of the site controls, including its touch target.
+  const top = low ? px(w <= 720 ? 62 : 54) : .09
+  const room = { left: low ? .42 : .40, right: .99, top, bottom }
   if (step === 'forgot') return { views: [{ x0: -9, x1: 9, y0: near - 4.6, y1: near + 7.6, room: { ...room, left: low ? .50 : .43, bottom: .76 } }] }
   return { views: [{ ...whole, y0: -1.6, room }] }
 }

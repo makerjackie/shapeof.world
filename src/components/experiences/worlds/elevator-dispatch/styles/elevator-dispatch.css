@@ -128,13 +128,22 @@
   .el-now small { font-size: 13px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk .el-world .wk-title:not(.is-opening) { max-width: 34cqw; }
-  .wk .el-world[data-step='end'] .wk-title :is(h1, h2) { font-size: 28px; margin-bottom: 6px; }
-  .wk .el-world .wk-title.is-opening { top: 46%; max-width: 40cqw; transform: translateY(-50%); }
-  .wk:has(.wk-tabs) .el-world .wk-title:has(.wk-tabs) { top: calc(var(--wk-top) - 4px); }
-  .wk .el-world .wk-tools { display: flex; }
-  .el-world .wk-title .wk-actions { margin-top: 10px; }
-  .el-choices { width: 100%; gap: 5px; }
+  .wk .el-world .wk-title { left: max(18px, env(safe-area-inset-left) + 8px); }
+  .wk .el-world .wk-title:not(.is-opening), .wk:has(.wk-tabs) .el-world .wk-title:has(.wk-tabs) { top: calc(var(--wk-top) - 12px); max-width: 33cqw; }
+  .wk .el-world .wk-title > p:not(.wk-kicker) { line-height: 1.42; }
+  .wk .el-world[data-step='pick'] .wk-title, .wk .el-world[data-step='end'] .wk-title { max-width: 46cqw; }
+  .wk .el-world[data-step='end'] .wk-title :is(h1, h2) { font-size: clamp(24px, 4cqw, 28px); margin-bottom: 6px; }
+  .wk .el-world .wk-title.is-opening { top: 46%; max-width: 44cqw; transform: translateY(-50%); }
+  .wk .el-world .wk-title.is-opening h1 { font-size: clamp(27px, 5cqw, 33px); }
+  /* Reserve the bottom row for navigation and the two round tools. */
+  .wk:has(.wk-steps) .el-world .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 6px); }
+  .wk .el-world .wk-card { left: var(--wk-edge); right: auto; bottom: auto; max-height: calc(100cqh - var(--wk-top) - 58px); }
+  .el-world:has(.wk-card) .wk-title { visibility: hidden; }
+  .el-world .wk-title .wk-actions { margin-top: 8px; }
+  .wk .el-world .wk-tabs button { padding-inline: clamp(7px, 1.4cqw, 14px); height: 32px; }
+  .el-world:is([data-step='lab'], [data-step='forgot']) .wk-transport { width: min(53cqw, 500px); left: 70%; }
+  .el-world .wk-transport > div { gap: 9px; padding-right: 12px; font-size: 12px; }
+  .el-choices { width: min(100%, 300px); gap: 5px; }
   .wk .el-choices button { height: 36px; gap: 8px; padding: 0 10px 0 5px; border-radius: 10px; font-size: 12px; }
   .el-choices b { width: 25px; height: 25px; font-size: 13px; }
   /* The queue is counted beside the words: under them the slider would cover it. */
@@ -143,6 +152,18 @@
   .el-now small { font-size: 13px; }
   .el-now b { min-width: 0; font-size: 40px; }
   .wk .el-lift { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+}
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.el-world) .wk-steps { left: calc(50% - 40px); width: min(570px, 100cqw - 110px); }
+}
+@container (max-height: 400px) and (orientation: landscape) {
+  /* Three rows would put lift C underneath the step bar. */
+  .wk .el-world[data-step='pick'] .wk-title { max-width: 49cqw; }
+  .el-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(49cqw, 390px); gap: 4px; }
+  .wk .el-choices button { flex-direction: column; justify-content: center; gap: 4px; height: 73px; padding: 4px; text-align: center; white-space: normal; line-height: 1.2; }
+  .el-choices button span { text-wrap: balance; }
+  .wk .el-world .wk-title .el-now { left: calc(100% + 8px); }
+  .el-now b { font-size: 32px; }
 }
 @container (max-width: 380px) { .wk .el-world[data-step='lab'] .wk-tabs button { font-size: 12px; } .el-now { gap: 4px; } .el-now b { font-size: 34px; } }
 /* Little height: a building's name and its number share one line. */

@@ -507,7 +507,7 @@ async function main(){
   }else if(phase){
    // Keep room for the captions above and the timeline below. On a
    // landscape phone, the limiting dimension is height, not width.
-   const top=small?(height<680?190:227):lateral?45:height<721?68:92
+   const top=small?(height<=725?208:254):lateral?45:height<721?68:92
    const bottom=small?205:lateral?112:height<721?188:239
    const available=Math.max(.272,1-(top+bottom)/height)
    const minRange=1.015*(small?65:91)/available
@@ -520,7 +520,10 @@ async function main(){
   scene.yaw+=t*step
   // Cross the pole on the way back to the dates, without spinning the T.
   scene.pitch=mix(scene.pitch,frame?Math.PI-clamp(pitch+oy,-1.51,1.53):clamp(pitch+oy,-1.51,1.53),t)
-  scene.lift=mix(scene.lift,frame?.lift??0,t);scene.az=mix(scene.az,frame?.az??0,t)
+  // The assembly camera tips down as the lab swings across. Keep the
+  // Earth limb below the phone caption while the station turns.
+  const skyLift=small&&phase?phase.pitch-mix(.40,.46,clamp((height-560)/260)):0
+  scene.lift=mix(scene.lift,frame?.lift??skyLift,t);scene.az=mix(scene.az,frame?.az??0,t)
   scene.roll=mix(scene.roll,roll,t);scene.r=mix(scene.r,r*oz,t);scene.rise=mix(scene.rise,rise,t);scene.shift=mix(scene.shift,shift,t)
   for(let i=0;i<3;i++)scene.t[i]=mix(scene.t[i],target[i],t)
   const eye=cameraFrom(scene.yaw,scene.pitch,scene.r,scene.t)
