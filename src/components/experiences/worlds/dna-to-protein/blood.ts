@@ -18,29 +18,33 @@ const PACE = 12; export const SLOWED = 40
 type Cell = { p: T.Vector3; q: T.Quaternion; way: number; s: number; sick: number; bent: number; seed: number; spin: T.Vector3; stuck: number; ill: number; slip: number; squeeze: number; v: number; room: number }
 const rolls = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 /** The resting shape is the measured one (Evans and Fung 1972), 7.8 across; the sickle is drawn after photographs. */
-const shapes = /* glsl */`
+const shapes = /* glsl */`uniform float uPale;
 vec3 disc(vec3 d) { float r2 = clamp(d.x * d.x + d.z * d.z, 0., 1.); return vec3(d.x * 3.91, d.y * 1.955 * (.207 + 2.003 * r2 - 1.123 * r2 * r2), d.z * 3.91); }
 vec3 sickle(vec3 d, float s) { float t = d.x, thin = pow(clamp(1. - t * t, 0., 1.), .22), long_ = 5.7 + 1.1 * s, a = atan(d.z, d.y); vec3 p = vec3(t * long_, d.y * (1. + .7 * fract(s * 7.3)) * thin, d.z * (1.45 + .7 * fract(s * 3.1)) * thin); p *= vec3(1., 1. + .055 * sin(a * 7. + s * 9.) * thin, 1. + .055 * sin(a * 7. + s * 9.) * thin); p.y += (1.2 + 2.4 * fract(s * 5.7)) * (t * t - .38) + .35 * sin(t * 3. + s * 5.); return p; }
 /* m: how far it has turned into a sickle; w: how hard it is squeezed along the direction f. */
-vec3 body(vec3 d, float m, float s, float wave) { vec3 p = disc(d); p.y += .16 * sin(s * 40. + d.x * 2.) * (d.x * d.x - d.z * d.z) * wave; return mix(p, sickle(d, s), m); }
+vec3 body(vec3 d, float m, float s, float wave) { vec3 p = disc(d); p.y += .16 * sin(s * 40. + d.x * 2.) * (d.x * d.x - d.z * d.z) * wave; return mix(p, sickle(d, s), m) * (1. - .2 * uPale); }
 vec3 squeezed(vec3 p, float w) { if (w <= 0.) return p; float r = length(p.yz), k = mix(1., min(1., 2.75 / 3.9), w); p.yz *= k; p.x = p.x / mix(1., k, .8) - w * .13 * r * r * k + w * .6; return p; }`
 
 export class Blood {
   readonly scene = new T.Scene(); ready = false
   /** How many of the two copies carry the changed letter, how much oxygen there is, and whether the parasite is about. */
-  copies = 2; oxygen = 1; malaria = false
+  copies = 2; oxygen = 1; malaria = false; /** Too little haemoglobin: the cells are small and pale. */ pale = 0
   /** 0: the followed cell floats freely; 1: it is held in place, cut open. */
-  hold = 0; cut = 0; /** Share of the usual speed. */ pace = 1; /** Shape of the followed cell while it is held. */ star = 0; readonly knife = knife(1)
+  hold = 0; cut = 0; /** Share of the usual speed. */ pace = 1; /** Shape of the followed cell while it is held: 0 round, 1 a sickle. */ star = 0; /** Does it turn its face to the eye while it is round? */ face = 0; readonly knife = knife(1)
   /** The share of cells that have turned, and of those that have caught the parasite. */
   turned = 0; infected = 0
   private cells: Cell[] = []; private bin: { dispose(): void }[] = []; private lines = ways.map(w => new T.CatmullRomCurve3(w.map(p => new T.Vector3(p[0], p[1], p[2])), false, 'centripetal')); private along: { p: T.Vector3[]; t: T.Vector3[]; r: number[]; mouth: number; long: number }[]
-  private spot!: T.InstancedBufferAttribute; private turn!: T.InstancedBufferAttribute; private how!: T.InstancedBufferAttribute; private way!: T.InstancedBufferAttribute; private g!: T.InstancedBufferGeometry; private one!: T.Mesh; private u = { uStarve: { value: new T.Vector3() }, uAir: { value: 1 }, uMix: { value: new T.Vector2() } }; private flow = [1, 1, 1]; private random = rolls(23); private gone = false; private bugs: { p: T.Vector3; v: T.Vector3; q: T.Quaternion; s: number }[] = []; private bugSpot!: T.InstancedBufferAttribute; private bugTurn!: T.InstancedBufferAttribute; private bugGeo!: T.InstancedBufferGeometry; private starved = [0, 0, 0]
+  private spot!: T.InstancedBufferAttribute; private turn!: T.InstancedBufferAttribute; private how!: T.InstancedBufferAttribute; private way!: T.InstancedBufferAttribute; private g!: T.InstancedBufferGeometry; private one!: T.Mesh; private u = { uStarve: { value: new T.Vector3() }, uAir: { value: 1 }, uMix: { value: new T.Vector2() }, uPale: { value: 0 } }; private flow = [1, 1, 1]; private random = rolls(23); private gone = false; private bugs: { p: T.Vector3; v: T.Vector3; q: T.Quaternion; s: number }[] = []; private bugSpot!: T.InstancedBufferAttribute; private bugTurn!: T.InstancedBufferAttribute; private bugGeo!: T.InstancedBufferGeometry; private starved = [0, 0, 0]
   constructor(private growth: Growth, private small: boolean) {
     this.along = this.lines.map((c, k) => { const long = c.getLength(), n = Math.round(long * 2), p = c.getSpacedPoints(n), t = p.map((_, i) => c.getTangentAt(i / n)), w = ways[k], m = new T.Vector3(...w[MOUTH].slice(0, 3)), near = p.reduce((b, v, i) => v.distanceTo(m) < p[b].distanceTo(m) ? i : b, 0); return { p, t, r: p.map(v => -outside(v.x, v.y, v.z)), mouth: near / 2, long } })
     const many = small ? 54 : 78, r = this.random
     for (let i = 0; i < many; i++) { const way = i % 3, s = 20 + (this.along[way].long - 30) * ((i + r() * 0.7) / many), c: Cell = { p: new T.Vector3(), q: new T.Quaternion(r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5).normalize(), way, s, sick: 0, bent: 0, seed: r(), spin: new T.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.8), stuck: 0, ill: 0, slip: 0, squeeze: 0, v: 0, room: 99 }; this.enter(c, s); this.cells.push(c) }
     this.cells[0].p.copy(STAR); this.cells[0].s = STAR.x + 150; this.cells[0].seed = 0.35; void this.build().catch(e => console.error(e))
   }
+  /** Fetches the followed cell back to its place: whichever cell is nearest to it takes the part. */
+  call() { const [one] = this.cells; let best = one; for (const c of this.cells) if (c.p.distanceToSquared(STAR) < best.p.distanceToSquared(STAR)) best = c; if (best === one) return; const mine = { p: one.p, q: one.q, way: one.way, s: one.s, sick: one.sick, squeeze: one.squeeze, v: one.v, stuck: one.stuck, slip: one.slip, ill: one.ill }; const { p, q, way, s, sick, squeeze, v, stuck, slip, ill } = best; Object.assign(one, { p, q, way, s, sick, squeeze, v, stuck, slip, ill }); Object.assign(best, mine) }
+  /** Has everything as it is asked for, without the time it takes to get there. */
+  settle() { for (const c of this.cells) c.sick = this.oxygen < this.limit(c) ? 1 : 0; this.cells[0].sick = this.star; this.u.uPale.value = this.pale; this.u.uAir.value = this.oxygen }
   private enter(c: Cell, s: number) { const { p, r } = this.along[c.way], i = clamp(Math.round(s * 2), 0, p.length - 1), a = this.random() * 6.28, o = Math.max(0, r[i] - 3) * Math.sqrt(this.random()); c.s = s; c.p.copy(p[i]).add(this.w.set(0, Math.cos(a) * o, Math.sin(a) * o)); c.stuck = 0; c.slip = 0; c.ill = 0 }
   private async build() {
     const { small, scene } = this, S = pigments
@@ -68,14 +72,14 @@ export class Blood {
   /** The share of oxygen below which a cell turns. With one plain copy it does not happen at what the body offers. */
   private limit(c: Cell) { return this.copies < 2 ? -1 : c.seed < 0.08 ? 2 : 0.12 + c.seed * 0.66 }
   step(dt: number, camera: T.PerspectiveCamera | null) {
-    if (camera) sharpen(this.knife, camera); const { cells, along, v, w } = this, k = Math.min(dt, 0.05); let turned = 0, ill = 0; const blocked = [0, 0, 0]
+    if (camera) sharpen(this.knife, camera); const { cells, along, v, w } = this, k = Math.min(dt, 0.05); this.clock += k; let turned = 0, ill = 0; const blocked = [0, 0, 0]
     this.knife.uKnife.value[0].set(0, 0, 1, CORE.z + (1 - this.cut) * 6.2)
     for (const c of cells) if (c.stuck > 0) blocked[c.way] = 1
-    for (let i = 0; i < 3; i++) { this.flow[i] = mix(this.flow[i], blocked[i] ? 0.03 : 1, 1 - Math.exp(-k * 3)); this.starved[i] = clamp(this.starved[i] + (blocked[i] ? k * 0.22 : -k * 0.3)) } this.u.uStarve.value.set(this.starved[0], this.starved[1], this.starved[2]); this.u.uAir.value = mix(this.u.uAir.value, this.oxygen, 1 - Math.exp(-k * 2)); this.u.uMix.value.set(this.copies, this.star)
+    for (let i = 0; i < 3; i++) { this.flow[i] = mix(this.flow[i], blocked[i] ? 0.03 : 1, 1 - Math.exp(-k * 3)); this.starved[i] = clamp(this.starved[i] + (blocked[i] ? k * 0.22 : -k * 0.3)) } this.u.uStarve.value.set(this.starved[0], this.starved[1], this.starved[2]); this.u.uAir.value = mix(this.u.uAir.value, this.oxygen, 1 - Math.exp(-k * 2)); this.u.uMix.value.set(this.copies, cells[0].bent); this.u.uPale.value = mix(this.u.uPale.value, this.pale, 1 - Math.exp(-k * 2.4))
     // Near a mouth and inside a capillary they go one behind the other: how much room each has ahead.
     const rows: Cell[][] = [[], [], []]; cells.forEach((c, i) => { if ((i || this.hold < 0.5) && c.s > along[c.way].mouth - 9) rows[c.way].push(c) }); for (const row of rows) { row.sort((a, b) => b.s - a.s); row.forEach((c, i) => { c.room = i ? row[i - 1].s - c.s - 2.6 * (row[i - 1].bent + c.bent) : 99 }) }
     cells.forEach((c, i) => {
-      const held = i === 0 ? this.hold : 0, a = along[c.way], j = clamp(Math.floor(c.s * 2), 0, a.p.length - 2), t = a.t[j], r = a.r[j], goal = this.oxygen < this.limit(c) ? 1 : 0; c.sick = held > 0 ? this.star : clamp(c.sick + Math.sign(goal - c.sick) * k * (goal ? 0.75 : 0.6) * (0.6 + c.seed * 0.8)); c.bent = soft(c.sick); if (c.sick > 0.5) turned++
+      const held = i === 0 ? this.hold : 0, a = along[c.way], j = clamp(Math.floor(c.s * 2), 0, a.p.length - 2), t = a.t[j], r = a.r[j], goal = this.oxygen < this.limit(c) ? 1 : 0; c.sick = held > 0 ? clamp(c.sick + clamp(this.star - c.sick, -k * 0.8, k * 0.8)) : clamp(c.sick + Math.sign(goal - c.sick) * k * (goal ? 0.75 : 0.6) * (0.6 + c.seed * 0.8)); c.bent = soft(c.sick); if (c.sick > 0.5) turned++
       if (held > 0) { c.p.lerp(STAR, 1 - Math.exp(-k * 14 * held)); if (held > 0.97) c.p.copy(STAR); c.s = STAR.x + 150; c.v = 0; return }
       // A stiff cell cannot fold itself into the narrow mouth: it catches there for a while.
       const mouth = a.mouth, narrow = clamp((5.8 - r) / 2); c.squeeze = mix(c.squeeze, c.sick < 0.5 && c.s > mouth - 9 ? narrow : 0, 1 - Math.exp(-k * 5))
@@ -98,13 +102,13 @@ export class Blood {
     this.turned = turned / cells.length; this.infected = ill / cells.length; if (!this.g) return
     let at = 0; cells.forEach((c, i) => {
       if (i === 0 && this.cut > 0.001) { this.uSpot.value.set(c.p.x, c.p.y, c.p.z, c.seed); this.uTurn.value.set(lies.x, lies.y, lies.z, lies.w); this.uHow.value.set(c.bent, 0, 0, 1); return }
-      const a = along[c.way], t = a.t[clamp(Math.round(c.s * 2), 0, a.t.length - 1)]; this.q.setFromUnitVectors(X, t); if (i === 0 && this.hold > 0) c.q.slerp(lies, 1 - Math.exp(-k * 12 * this.hold)); this.r.copy(this.q).invert().multiply(c.q); this.spot.setXYZW(at, c.p.x, c.p.y, c.p.z, c.seed); this.turn.setXYZW(at, this.r.x, this.r.y, this.r.z, this.r.w); this.how.setXYZW(at, c.bent, c.squeeze, c.ill, 1); this.way.setXYZW(at, this.q.x, this.q.y, this.q.z, this.q.w); at++
+      const a = along[c.way], t = a.t[clamp(Math.round(c.s * 2), 0, a.t.length - 1)]; this.q.setFromUnitVectors(X, t); if (i === 0 && this.hold > 0) c.q.slerp(this.pose.copy(lies).multiply(this.r.setFromAxisAngle(X, this.face * (1.02 + 0.07 * Math.sin(this.clock * 0.7)) * (1 - c.bent))), 1 - Math.exp(-k * (this.face ? 5 : 12) * this.hold)); this.r.copy(this.q).invert().multiply(c.q); this.spot.setXYZW(at, c.p.x, c.p.y, c.p.z, c.seed); this.turn.setXYZW(at, this.r.x, this.r.y, this.r.z, this.r.w); this.how.setXYZW(at, c.bent, c.squeeze, c.ill, 1); this.way.setXYZW(at, this.q.x, this.q.y, this.q.z, this.q.w); at++
     })
     this.g.instanceCount = at; for (const l of [this.spot, this.turn, this.how, this.way]) l.needsUpdate = true; if (this.one) this.one.visible = this.cut > 0.001
     // ---- parasites drift along and wriggle
     if (this.bugGeo) { this.bugGeo.instanceCount = this.malaria ? this.bugs.length : 0; if (this.malaria) { this.bugs.forEach((b, i) => { const a = along[i % 3]; let j = Math.round((b.p.x + 150) * 2 * 0.98); j = clamp(j, 0, a.p.length - 2); this.time += k * 0.02; b.p.addScaledVector(a.t[j], k * (3 + b.s * 3)); b.p.y += Math.sin(this.time * 9 + b.s * 40) * k * 1.4; const over = outside(b.p.x, b.p.y, b.p.z) + 1.3; if (over > 0) { v.copy(a.p[j]).sub(b.p); v.x = 0; b.p.addScaledVector(v, Math.min(1, over / (v.length() || 1))) } b.p.z = Math.min(1.1, Math.max(b.p.z, 0.1)); if (b.p.x > 60) b.p.copy(a.p[Math.round((40 + b.s * 60) * 2)]); this.q.setFromUnitVectors(X, w.copy(a.t[j]).add(v.set(Math.sin(this.time * 7 + i), Math.cos(this.time * 6 + i * 2), 0).multiplyScalar(0.8)).normalize()); this.bugSpot.setXYZW(i, b.p.x, b.p.y, b.p.z, 0.8 + b.s * 0.3); this.bugTurn.setXYZW(i, this.q.x, this.q.y, this.q.z, this.q.w) }); this.bugSpot.needsUpdate = true; this.bugTurn.needsUpdate = true } }
   }
-  private time = 0; private v = new T.Vector3(); private w = new T.Vector3(); private e = new T.Vector3(); private q = new T.Quaternion(); private r = new T.Quaternion()
+  private time = 0; private clock = 0; private pose = new T.Quaternion(); private v = new T.Vector3(); private w = new T.Vector3(); private e = new T.Vector3(); private q = new T.Quaternion(); private r = new T.Quaternion()
   dispose() { this.gone = true; for (const b of this.bin) b.dispose() }
 }
 const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1)
@@ -118,7 +122,7 @@ const pigments = (() => {
     // vHue: how much of a sickle, how far the parasite has got, its own number.
     cell: /* glsl */`float m = vHue.x, ill = vHue.y; col = mix(${c('#a92638')}, ${c('#db3b2c')}, clamp(uAir * 1.15 - m * .35, 0., 1.)) * (.88 + .14 * vHue.z + .1 * cloud3(vOwn * 4. + vHue.z * 40.) + .08 * cloud3(vOwn * vec3(13., 13., 22.)));
       // The middle is thinner, so more light comes through.
-      col = mix(col, ${c('#f0866a')}, (1. - m) * .55 * smoothstep(.62, .1, length(vOwn.xz))); col = mix(col, ${c('#a3233a')}, m * .35);
+      col = mix(col, ${c('#f0866a')}, (1. - m) * .55 * smoothstep(.62, .1, length(vOwn.xz))); col = mix(col, ${c('#a3233a')}, m * .35); col = mix(col, ${c('#f3a98f')}, uPale * (.35 + .6 * smoothstep(.95, .35, length(vOwn.xz))));
       // Under a sickle's skin the fibres show as ridges.
       if (m > .02) { float a = atan(vOwn.z, vOwn.y); col *= 1. - .2 * m * smoothstep(.25, .9, sin(a * 7. + vHue.z * 9.) * .5 + .5) * smoothstep(1., .7, abs(vOwn.x)); }
       if (ill > 0.) { vec3 at_ = normalize(vec3(.45, .8, .35)); if (vOwn.y < 0.) at_.y = -at_.y; float l = length(vOwn - at_), big = mix(.16, .62, ill), ring = smoothstep(.05, .02, abs(l - big * .8) - .05 * (1. + ill)); vec3 dark_ = vec3(.31, .2, .5); col = mix(col, mix(col, vec3(.62, .46, .74), .75), smoothstep(big, big - .06, l)); col = mix(col, dark_, ring * .9); col = mix(col, dark_ * .7, smoothstep(.1, .06, length(vOwn - at_ - vec3(big * .75, 0., 0.)))); if (ill > .7) col = mix(col, vec3(.22, .12, .2), smoothstep(.09, .05, l)); }`,
