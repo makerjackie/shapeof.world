@@ -84,7 +84,12 @@ export class Carve {
 			e = q.map((p) => vec(p.x + length, p.y, p.z))
 		for (let j = 0; j < corners.length; j++) {
 			const i = (j + 1) % corners.length
-			this.quad(base[j], base[i], end[i], end[j], r && j % 2 === 0 ? tint(ink, 1.135) : ink, [q[j], q[i], e[i], e[j]])
+			this.quad(base[j], base[i], end[i], end[j], r && j % 2 === 0 ? tint(ink, 1.135) : ink, [
+				q[j],
+				q[i],
+				e[i],
+				e[j],
+			])
 		}
 		this.cap(base, along.clone().negate(), tint(ink, 0.84), q)
 		this.cap(end, along, tint(ink, 0.89), e)
@@ -116,9 +121,17 @@ export class Carve {
 			return u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t))
 		})
 		const base = this.random() * 700
-		const ring = (d: number, r: number) => basis.map((o) => a.clone().addScaledVector(axis, d).addScaledVector(o, r))
+		const ring = (d: number, r: number) =>
+			basis.map((o) => a.clone().addScaledVector(axis, d).addScaledVector(o, r))
 		let lo = ring(profile[0][0], profile[0][1])
-		if (caps) this.cap(lo, axis.clone().negate(), tint(ink, 0.76))
+		// Use exactly the same annual-ring coordinates on the cap as on
+		// the barrel. The axis of the cut is the local stock X direction.
+		const endWood = ([distance, radius]: number[]) =>
+			basis.map((_, i) => {
+				const angle = (tau * i) / n
+				return vec(base + distance, Math.cos(angle) * radius, Math.sin(angle) * radius)
+			})
+		if (caps) this.cap(lo, axis.clone().negate(), tint(ink, 0.76), endWood(profile[0]))
 		for (let j = 1; j < profile.length; j++) {
 			const [d, r] = profile[j],
 				[before, r0] = profile[j - 1]
@@ -138,7 +151,7 @@ export class Carve {
 			}
 			lo = hi
 		}
-		if (caps) this.cap(lo, axis, tint(ink, 0.88))
+		if (caps) this.cap(lo, axis, tint(ink, 0.88), endWood(profile[profile.length - 1]))
 	}
 	rod(a: V, b: V, r: number, d: Dye, n = 12, end = r) {
 		this.lathe(
@@ -161,5 +174,53 @@ export class Carve {
 		g.setIndex(this.indices)
 		g.computeBoundingSphere()
 		return g
+	}
+}
+
+// An outer arm has the two broken slopes at the tip, not a rectangular
+// stack. At the further rows the two tiny ears share the upper block.
+export function outerArm(
+	c: Carve,
+	x: number,
+	y: number,
+	z: number,
+	width: number,
+	h: number,
+	d: number,
+	ink: Dye,
+	detail = true,
+) {
+	const a = width * 0.5,
+		b = d * 0.5
+	const r = Math.min(a * 0.41, h * 0.97)
+	const edge = detail
+		? [
+				[-a + r, 0],
+				[a - r, 0],
+				[a - r * 0.55, h * 0.124],
+				[a - r * 0.16, h * 0.381],
+				[a, h * 0.68],
+				[a, h],
+				[-a, h],
+				[-a, h * 0.68],
+				[-a + r * 0.16, h * 0.381],
+				[-a + r * 0.55, h * 0.124],
+			]
+		: [
+				[-a + r, 0],
+				[a - r, 0],
+				[a, h * 0.59],
+				[a, h],
+				[-a, h],
+				[-a, h * 0.59],
+			]
+	const points = (s: number) => edge.map(([u, v]) => vec(x + u, y + v, z + s * b))
+	const pos = points(1),
+		neg = points(-1)
+	c.cap(pos, vec(0, 0, 1), ink)
+	c.cap(neg, vec(0, 0, -1), ink)
+	for (let j = 0; j < pos.length; j++) {
+		const k = (j + 1) % pos.length
+		c.quad(pos[j], pos[k], neg[k], neg[j], tint(ink, j ? 1.035 : 0.89))
 	}
 }

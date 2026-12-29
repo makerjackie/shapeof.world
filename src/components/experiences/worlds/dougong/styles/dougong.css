@@ -8,7 +8,7 @@
   --wk-glass-shadow: 0 6px 28px #080f1438;
   --wk-ink: #fffefa;
   --wk-behind: none;
-  background: #424448 url('../art/shop.webp') center/cover;
+  background: #353b40;
 }
 .dg-bench {
   position: absolute;
@@ -128,8 +128,12 @@
   .wk:has(.dg-bench) .wk-title {
     max-width: 32cqw;
   }
-  .wk:has(.dg-bench) .wk-title > p {
+  .wk:has(.dg-bench) .wk-title :is(p, small) {
     text-wrap: balance;
+  }
+  .wk:has(.dg-bench) .wk-title :is(p, small):lang(zh) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
   .wk:has(.dg-bench) .wk-title small {
     line-height: 1.3;
@@ -149,7 +153,7 @@
 .wk .dg-bench:focus-visible {
   outline-offset: -4px;
 }
-.dg-bench:is([data-view='press'], [data-view='tower']) {
+.dg-bench[data-view='press'] {
   cursor: ns-resize;
 }
 .dg-bench:is([data-view='reach'], [data-view='shake']) {

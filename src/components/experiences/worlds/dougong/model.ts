@@ -21,7 +21,7 @@ export const section = {
  * released. In the last few centimetres of travel the camera pulls back
  * and the separated groups nest closer, leaving the pegs by their seats.
  * At every position, including this return, all relative lifts are >= 0. */
-export const gaps = [0, 149, 238, 723, 339, 498, 645, 504, 442, 237, 245, 452, 344, 260, 254, 246, 578] as const
+export const gaps = [0, 149, 238, 1104, 339, 498, 645, 504, 442, 237, 245, 452, 344, 260, 254, 246, 578] as const
 export const compact = [0, 12, 145, 202, 202, 12, 102, 361, 12, 107, 145, 313, 82, 157, 91, 144, 353] as const
 export const last = gaps.length - 1
 export const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))

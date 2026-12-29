@@ -60,13 +60,20 @@ float shade(vec3 n) {
     dir=rot*dir;
   }
   float rad=min(.024,(3.3 + (block/hits)*995.)/widthMm);
+  // The worktop has a uniform normal and a grain much coarser than a
+  // shadow texel. Reserve the denser kernel for the carved shoulders.
+  #ifdef TABLE
+    const int taps=8;
+  #else
+    const int taps=12;
+  #endif
   float value=0.;
-  for(int i=0;i<12;i++) {
-    vec2 offset=dir*sqrt((float(i)+.5)/12.)*rad;
+  for(int i=0;i<taps;i++) {
+    vec2 offset=dir*sqrt((float(i)+.5)/float(taps))*rad;
     value+=texture(sunShadow,vec3(coord.xy+offset,coord.z+dot(slope,offset)-.00016));
     dir=rot*dir;
   }
-  return value/12.;
+  return value/float(taps);
 }
 // A high side window. The mullion and the edge of the jamb are soft at
 // the work surface, while the joinery itself casts much sharper shadows.

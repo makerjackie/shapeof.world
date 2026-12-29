@@ -5,7 +5,7 @@ import { writeFileSync, readFileSync, mkdirSync, mkdtempSync, rmSync } from 'nod
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { MeshoptEncoder } from 'meshoptimizer/encoder'
-import { Carve, vec, stain, tint, tau } from '../../src/components/experiences/worlds/dougong/carve.ts'
+import { Carve, vec, stain, tint, tau, outerArm as arm } from '../../src/components/experiences/worlds/dougong/carve.ts'
 import { section as w2 } from '../../src/components/experiences/worlds/dougong/model.ts'
 import {
 	stages,
@@ -29,34 +29,37 @@ import {
 
 const tan = Math.tan(Math.PI / 8),
 	sides = [-1, 1]
-const warm = stain(0x976949, 1),
-	rail = stain(0x8b4732, 1),
-	paint = stain(0x9b432d, 1)
-const shelf = stain(0x815237, 1),
-	heart = stain(0x55382d, 1),
-	cut = stain(0x644734, 1)
-const screen = stain(0x73402b, 8),
-	door = stain(0x381f17, 8)
-const slate = stain(0x56565b, 2),
-	tiled = stain(0x656568, 10),
-	blue = stain(0x4b5056, 2),
-	end = stain(0x767275, 2)
-const metal = stain(0x554338, 3),
-	gold = stain(0xac8550, 3),
-	iron = stain(0x493e38, 3),
-	brass = stain(0x856749, 3)
-const base = stain(0x9f9889, 4),
-	ash = stain(0x938d80, 4),
-	stucco = stain(0xab5239, 5)
-const dark = stain(0x2c2220, 5),
-	pale = stain(0xbbac88, 5)
-const floorStone = stain(0x817e7c, 6)
+// Weathered surfaces in diffuse light. Direct light is added by the
+// sunset shader, never baked into the diffuse colours of the timber.
+const warm = stain(0x68594c, 1),
+	rail = stain(0x5c4d45, 1),
+	paint = stain(0x604d43, 1)
+const shelf = stain(0x51443b, 1),
+	heart = stain(0x42382f, 1),
+	cut = stain(0x54473c, 1)
+const screen = stain(0x504137, 8),
+	door = stain(0x2f2825, 8)
+const slate = stain(0x434952, 2),
+	tiled = stain(0x333e47, 10),
+	blue = stain(0x303b40, 2),
+	end = stain(0x5a605f, 2)
+const metal = stain(0x403b36, 3),
+	gold = stain(0x75644d, 3),
+	iron = stain(0x343231, 3),
+	brass = stain(0x544d3f, 3)
+const base = stain(0x817c72, 4),
+	ash = stain(0x756e63, 4),
+	stucco = stain(0x744332, 5)
+const dark = stain(0x251f1c, 5),
+	pale = stain(0x978877, 5)
+const floorStone = stain(0x777571, 6)
 const random = (c, v = 0.12) => 1 + (c.random() - 0.5) * v
 const lerp = (a, b, t) => a + t * (b - a)
 const lift = [1400, 2200, 2140, 1600, 1090, w2.out]
 const radii = stages.map((a) => apothem(a[0]))
 const eaves = stages.map(
-	([, , , , , , , r, f], i) => radii[i] + (i === 5 ? overhang : lift[i] + r * Math.cos(0.425) + f * Math.cos(eave.tip)),
+	([, , , , , , , r, f], i) =>
+		radii[i] + (i === 5 ? overhang : lift[i] + r * Math.cos(0.425) + f * Math.cos(eave.tip)),
 )
 const roofBack = [radii[1] - 51, radii[2] - 208, radii[3] - 265, radii[4] - 312, radii[5] - 126, 1162]
 const wings = [620, 672, 738, 629, 554, 496]
@@ -69,44 +72,6 @@ const section = (c, x, y, z, a, b, d, r, offset = 0) => {
 	c.quad(...lo, tint(r, 0.76))
 	c.box(x, y + d * 0.775, z, a, d * 0.45, b, tint(r, 1.04))
 }
-// An outer arm has the two broken slopes at the tip, not a rectangular
-// stack. At the further rows the two tiny ears share the upper block.
-function arm(c, x, y, z, width, h, d, ink, detail) {
-	const a = width * 0.5,
-		b = d * 0.5
-	const r = Math.min(a * 0.41, h * 0.97)
-	const edge = detail
-		? [
-				[-a + r, 0],
-				[a - r, 0],
-				[a - r * 0.55, h * 0.124],
-				[a - r * 0.16, h * 0.381],
-				[a, h * 0.68],
-				[a, h],
-				[-a, h],
-				[-a, h * 0.68],
-				[-a + r * 0.16, h * 0.381],
-				[-a + r * 0.55, h * 0.124],
-			]
-		: [
-				[-a + r, 0],
-				[a - r, 0],
-				[a, h * 0.59],
-				[a, h],
-				[-a, h],
-				[-a, h * 0.59],
-			]
-	const points = (s) => edge.map(([u, v]) => vec(x + u, y + v, z + s * b))
-	const pos = points(1),
-		neg = points(-1)
-	c.cap(pos, vec(0, 0, 1), ink)
-	c.cap(neg, vec(0, 0, -1), ink)
-	for (let j = 0; j < pos.length; j++) {
-		const k = (j + 1) % pos.length
-		c.quad(pos[j], pos[k], neg[k], neg[j], tint(ink, j ? 1.035 : 0.89))
-	}
-}
-
 function bracket(c, i, x, y, z, isSeat, infill = false, corner = false) {
 	const near = i === 5 && !isSeat
 	const jumps = isSeat ? (i === 5 ? 2 : 3) : stages[i][6]
@@ -150,7 +115,14 @@ function bracket(c, i, x, y, z, isSeat, infill = false, corner = false) {
 			if (k < n) c.box(x, level + 479, out, w + 328, 158, 154, tint(m, 0.84))
 			else {
 				c.box(x, level + 466, out, w + 235, 125, 185, tint(m, 0.88))
-				c.beam(vec(x, level + 167, z - 50), vec(x, level + 131, out + 355), 203, 247, tint(m, 0.94), near ? 12 : 0)
+				c.beam(
+					vec(x, level + 167, z - 50),
+					vec(x, level + 131, out + 355),
+					203,
+					247,
+					tint(m, 0.94),
+					near ? 12 : 0,
+				)
 				c.beam(vec(x, level + 123, out + 292), vec(x, level + 43, out + 579), 194, 134, tint(m, 0.978))
 			}
 		}
@@ -221,13 +193,17 @@ function assembly(c, i, x, y, z, seat = false, twins) {
 		if (k % 2 === 1) c.box(x, top + 1402, outer, 117, 159, 115, shelf)
 	}
 	for (const [h, r, d] of [
-		[513, 173, 90],
-		[751, 81, 87],
+		[443, 149, 102],
+		[794, 88, 107],
 		[1065, 101, 131],
 		[1143, 51, 92],
 	])
 		course(top + h, outer, r, d, rail)
-	for (let k = 0; k < 20; k++) c.box((k - 9.5) * L * 0.1, top + 624, outer, 52, 309, 70, paint)
+	// Panelled lower rails with a narrow open space under the handrail.
+	for (let k = 0; k < count; k++) {
+		const mid = lerp(-L, L, (k + 0.5) / count)
+		c.box(mid, top + 634, outer, (2 * L) / count - 144, 233, 77, tint(rail, random(c, 0.21)))
+	}
 }
 function elevation(c, i, twins) {
 	const [side, bay, level, clear, ,] = stages[i],
@@ -243,7 +219,14 @@ function elevation(c, i, twins) {
 			w = joints[j + 1] - joints[j]
 		const xi = joints[j]
 		if (i !== 5 || xi !== -x) {
-			c.rod(vec(xi, level + 45, r + 40), vec(xi, y, r), col, tint(i ? rail : warm, random(c, 0.28)), 12, col * 0.923)
+			c.rod(
+				vec(xi, level + 45, r + 40),
+				vec(xi, y, r),
+				col,
+				tint(i ? rail : warm, random(c, 0.28)),
+				12,
+				col * 0.923,
+			)
 		}
 		c.box(xi, level + 88, r, col * 2.1, 178, col * 2.04, tint(base, 0.79))
 		if (i === 0) {
@@ -383,7 +366,7 @@ function roof(c, i, fine) {
 		}
 		const start = point(v, 0).add(vec(0, 11, -21))
 		if (i === 5) {
-			const cap = stain(0x56575d, 11)
+			const cap = stain(0x626568, 11)
 			const count = fine ? 20 : 10
 			// Circular eave tile. Store its radial coordinates for the relief.
 			const edge = Array.from({ length: count }, (_, j) =>
@@ -465,7 +448,7 @@ function roof(c, i, fine) {
 
 function finial(c, fine) {
 	const lathe = (profile, dye = iron, n = fine ? 46 : 25) => c.lathe(vec(), vec(0, 1), profile, dye, n)
-	const pedestal = stain(0x715a47, 4)
+	const pedestal = stain(0x4f4539, 4)
 	lathe(
 		[
 			[53840, 1620],
@@ -684,7 +667,7 @@ function court(c) {
 		for (let k = 0; k < 24; k++) {
 			const z = 29026 - k * 306,
 				y = (k * 4400) / 24
-			c.box(0, y * 0.5 + 91, dir * z, size, 182 + y, 305, tint(base, random(c, 0.21)))
+			c.box(0, y * 0.5 + 91, dir * z, size, 182 + y, 305, tint(base, random(c, 0.21)), 10)
 		}
 		for (const s of sides) {
 			c.beam(vec(s * 3935, 32, dir * 29260), vec(s * 3935, 4357, dir * 21855), 478, 294, tint(base, 0.87))
@@ -700,8 +683,8 @@ function court(c) {
 // The setting is illustrative. The platform above uses the survey.
 function cloisters(c) {
 	const dark = stain(0x392b24, 1),
-		roof = stain(0x454346, 2),
-		paint = stain(0x854532, 5)
+		roof = stain(0x383d40, 2),
+		paint = stain(0x69382e, 5)
 	for (const [x, z, w, a] of [
 		[-38200, -13600, 56000, 1],
 		[44300, -20700, 41000, -1],
@@ -717,6 +700,20 @@ function cloisters(c) {
 			panel(-l, l, 0, 3140, 3034 * s, 3034 * s, paint)
 			panel(-l - 580, l + 580, 3105, 3305, 4230 * s, 4230 * s, dark)
 			panel(-l - 580, l + 580, 3305, 4810, s * 4230, 0, roof)
+			// Both gables come into view when the observer moves around the
+			// platform. Close the masonry behind the verge at each end.
+			c.quad(
+				p(l * s, 0, -3034),
+				p(l * s, 0, 3034),
+				p(l * s, 3225, 3034),
+				p(l * s, 3225, -3034),
+				tint(paint, 0.78),
+			)
+			c.beam(p(l * s, 136, -3090), p(l * s, 136, 3090), 192, 272, tint(ash, 0.69))
+			for (const j of [-1, 1]) {
+				c.beam(p(l * s, 269, j * 2980), p(l * s, 3216, j * 2980), 197, 196, dark)
+				c.beam(p((l + 556) * s, 3304, j * 4212), p((l + 556) * s, 4801), 156, 129, slate)
+			}
 			c.beam(p(l * s, 3310, -4180), p(l * s, 3310, 4180), 251, 226, shelf)
 			c.triangle(
 				c.vertex(p(l * s, 3300, 4230), vec(0, 0, s), dark),

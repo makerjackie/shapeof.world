@@ -70,7 +70,7 @@ RGB sky(float x,float y){
 	for(int line=0;line<5;line++){
 		float t=line*.25f;
 		float crest=.093f-.108f*t+.11f*fbm(5.45f*x,4.74f*line+4.86f,10,.566f)
-			+.032f*fbm(26*x,31+line*8.f,6)+.035f*sq((x-.718f)*1.5f);
+			+.032f*fbm(26*x,31+line*8.f,6)+.035f*min(1.3f,sq((x-.718f)*1.5f));
 		float mountain=smooth(.0013f,-.0011f,h-crest);
 		RGB stone=mix(RGB{158,116,102},RGB{49,54,67},t)+RGB{61,37,20}*expf(-sq(2.52f*dist));
 		stone=stone+RGB{13,14,18}*fbm(x*35+2*h,h*41+line,5);
@@ -78,14 +78,27 @@ RGB sky(float x,float y){
 	}
 	return light;
 }
+// In the north view retain the framing of the original sunset. Complete
+// the turn on the blue side of the sky, wrapping the mountain layers too.
+RGB distanceSky(float x,float y){
+	auto c=sky(x,y);
+	auto cool=RGB{c.r*.65f,c.g*.77f,c.b*.97f};
+	return mix(c,cool,smooth(.78f,1.46f,abs(x-.85f)));
+}
+RGB panorama(float f,float y){
+	constexpr float span=3.12f;
+	float x=.5f+(f-.5f)*span;
+	if(f<.176f)return mix(distanceSky(x+span,y),distanceSky(x,y),smooth(.0f,.176f,f));
+	return distanceSky(x,y);
+}
 int main(){
-	constexpr int w=2432,h=1408;
+	constexpr int w=4096,h=1024;
 	vector<unsigned char> out(3*w*h);
 	vector<thread> workers;
 	const int n=clamp((int)thread::hardware_concurrency()/2,2,6);
 	for(int k=0;k<n;k++)workers.emplace_back([&,k]{
 		for(int y=k;y<h;y+=n)for(int x=0;x<w;x++){
-			auto c=sky((x+.5f)/w,1-(y+.5f)/h);
+			auto c=panorama((x+.5f)/w,1-(y+.5f)/h);
 			int offset=(x+y*w)*3;
 			for(float a:{c.r,c.g,c.b})out[offset++]=(unsigned char)clamp(a+hash2(x,y),0.f,255.f);
 		}

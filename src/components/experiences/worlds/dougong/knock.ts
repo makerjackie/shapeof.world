@@ -64,3 +64,22 @@ export function knock(layer: number, rate: number) {
 	for (let i = 0; i < count; i++) signal[i] *= gain * Math.min(1, (count - i) / 256)
 	return signal
 }
+
+// When the last arm bottoms out, the seated assembly and the heavy
+// bench respond together. Add a short body resonance to the dry attack.
+export function lastJoint(rate: number) {
+	const dry = knock(7, rate)
+	const count = Math.ceil(rate * 0.32)
+	const out = new Float32Array(count)
+	for (let i = 0; i < count; i++) {
+		const t = Math.max(0, i / rate - 0.005)
+		const w = t * Math.PI * 2
+		const thunk =
+			(1 - Math.exp(-t * 830)) *
+			(0.229 * Math.sin(98 * w) * Math.exp(-24 * t) +
+				0.166 * Math.sin(167 * w) * Math.exp(-36 * t) +
+				0.075 * Math.sin(247 * w) * Math.exp(-64 * t))
+		out[i] = Math.tanh(1.17 * (dry[i] ?? 0) + thunk) * Math.min(1, (count - i) / 384)
+	}
+	return out
+}

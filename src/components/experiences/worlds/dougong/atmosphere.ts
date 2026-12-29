@@ -74,24 +74,6 @@ export function background(space: Space) {
 			for (let k = 0; k < hit.length; k++) samples[(a + k) % samples.length] += hit[k] * vol
 		}
 	} else {
-		// A wind-driven clapper. Each inharmonic mode beats against a
-		// slightly detuned companion; a quiet second hit follows the first.
-		const mode = (at: number, frequency: number, loss: number, gain: number) => {
-			const start = Math.floor(at * rate)
-			const decay = Math.exp(-loss / rate)
-			const w = (2 * Math.PI * frequency) / rate
-			const feed = 2 * decay * Math.cos(w),
-				feedback = decay * decay
-			let a = Math.sin(w) * gain,
-				b = 0
-			const n = Math.floor(rate * Math.min(5, 7 / loss))
-			for (let j = 0; j < n; j++) {
-				samples[(start + j) % samples.length] += a * Math.min(1, j / 35)
-				const next = feed * a - feedback * b
-				b = a
-				a = next
-			}
-		}
 		for (const [at, strength] of [
 			[0.52, 0.87],
 			[0.896, 0.24],
@@ -103,20 +85,7 @@ export function background(space: Space) {
 		]) {
 			const g = strength * (0.79 + 0.25 * rnd())
 			paint(at, 0.053, (t) => g * (rnd() - 0.5) * 0.045 * Math.exp(-t * 151))
-			for (const [hz, damping, weight] of [
-				[441, 1.67, 0.36],
-				[808, 1.81, 0.72],
-				[1318, 2.23, 0.51],
-				[2049, 2.8, 0.41],
-				[2836, 3.4, 0.38],
-				[3721, 4.9, 0.22],
-				[5324, 10, 0.19],
-			]) {
-				const gain = 0.018 * g * weight
-				mode(at, hz, damping, gain)
-				mode(at + 0.001, hz + 1.5 + hz * 0.003, damping * 0.91, gain * 0.69)
-				mode(at + 0.088, hz, damping * 0.8, gain * 0.16)
-			}
+			strike(samples, rate, at, g)
 		}
 		for (const at of [2.56, 2.836, 3.21, 7.9, 8.27, 9.03, 14.87, 15.06, 15.32, 16.47]) {
 			const len = 0.16 + rnd() * 0.225,
@@ -140,5 +109,49 @@ export function background(space: Space) {
 		samples[j] *= f
 		samples[samples.length - j - 1] *= f
 	}
+	return samples
+}
+
+// A wind-driven clapper. Each inharmonic mode beats against a
+// slightly detuned companion; a quiet second hit follows the first.
+function strike(samples: Float32Array, rate: number, at: number, g: number) {
+	const mode = (at: number, frequency: number, loss: number, gain: number) => {
+		const start = Math.floor(at * rate)
+		const decay = Math.exp(-loss / rate)
+		const w = (2 * Math.PI * frequency) / rate
+		const feed = 2 * decay * Math.cos(w),
+			feedback = decay * decay
+		let a = Math.sin(w) * gain,
+			b = 0
+		const n = Math.min(samples.length - start, Math.floor(rate * Math.min(5, 7 / loss)))
+		for (let j = 0; j < n; j++) {
+			samples[start + j] += a * Math.min(1, j / 35)
+			const next = feed * a - feedback * b
+			b = a
+			a = next
+		}
+	}
+	for (const [hz, damping, weight] of [
+		[441, 1.67, 0.36],
+		[808, 1.81, 0.72],
+		[1318, 2.23, 0.51],
+		[2049, 2.8, 0.41],
+		[2836, 3.4, 0.38],
+		[3721, 4.9, 0.22],
+		[5324, 10, 0.19],
+	]) {
+		const gain = 0.018 * g * weight
+		mode(at, hz, damping, gain)
+		mode(at + 0.001, hz + 1.5 + hz * 0.003, damping * 0.91, gain * 0.69)
+		mode(at + 0.088, hz, damping * 0.8, gain * 0.16)
+	}
+}
+
+// The clapper settles once after the visitor lets go of the tower.
+export function bell(rate: number) {
+	const samples = new Float32Array(Math.ceil(rate * 2.75))
+	strike(samples, rate, 0.037, 0.89)
+	for (let i = samples.length - 1; i >= samples.length - 8192 && i >= 0; i--)
+		samples[i] *= (samples.length - i) / 8192
 	return samples
 }

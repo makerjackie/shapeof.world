@@ -1,7 +1,7 @@
 import { postNorth } from './survey'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { begins, blend, clamp, ease, lifts, movingLayer, overview, type Part } from './model'
-import { pressing, type Pose } from './story'
+import { compression, pressing, inkPlane, type Pose } from './story'
 
 export type Screen = {
 	w: number
@@ -33,7 +33,7 @@ export const anchor = new Vector3(-postNorth.x, -postNorth.y, -postNorth.z)
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 export type Lens = { at: Vector3; distance: number; pitch: number; yaw: number; span: number; cx: number; cy: number }
 const scale = (s: Screen, width: number, height: number) => s.h * Math.max(height / s.height, width / s.width)
-export const levels = (p: Pose) => (p.chapter === 'press' ? pressing(p.action) : lifts(p.pull))
+export const levels = (p: Pose) => (p.chapter === 'press' ? pressing(compression(p)) : lifts(p.pull))
 
 /** At either end of the lift fit the actual projected silhouette, not a
  * sphere: the returning shoulder can be a metre in front of the centre. */
@@ -116,12 +116,19 @@ function close(s: Screen, p: Pose): Lens {
 	const angle = p.yaw - 0.061 * Math.sin(p.pull * 11)
 	const positions = lifts(p.pull)
 	const carry = (i: number, start: number) => positions[i] * (1 - ease((p.pull - start) / (begins(i - 1) - start)))
-	const follow = carry(6, 0.542) + carry(3, 0.752)
+	const follow = carry(6, 0.542) + carry(3, 0.759)
 	const cross = ease((p.pull - 0.441) / 0.08) * (1 - ease((p.pull - 0.576) / 0.075))
 	const short = ease((p.pull - 0.632) / 0.083) * (1 - ease((p.pull - 0.784) / 0.078))
 	const at = v(Math.sin(angle) * z, near(shoulder) + 124 + follow + cross * 108 + short * 57, Math.cos(angle) * z)
 	const width = near(breadth) * (1 - 0.169 * short + 0.044 * cross)
-	const span = scale(s, width * (s.phone ? 0.94 - 0.105 * short : 1), s.phone ? 1200 : 997)
+	// Open the frame while transferring focus to the block below. Its
+	// upper lip should enter before the lower arm leaves the picture.
+	const transfer = ease((p.pull - 0.77) / 0.029) * (1 - ease((p.pull - 0.799) / 0.039))
+	const span = scale(
+		s,
+		width * (s.phone ? 0.94 - 0.155 * short + 0.122 * transfer : 1 - 0.07 * short + 0.35 * transfer),
+		s.phone ? 1200 : 997 - 106 * short + 475 * transfer,
+	)
 	return {
 		at,
 		yaw: angle,
@@ -135,6 +142,9 @@ function close(s: Screen, p: Pose): Lens {
 export const towerSpan = (s: Screen) => scale(s, 45200, 72300)
 function lens(s: Screen, p: Pose, parts: Part[]): Lens {
 	const { phone, cx, cy } = s
+	// The corner of the overhanging roof rises to the left of the post.
+	// On short screens allow for the title's lower edge as well as the base.
+	const headroom = phone ? clamp(cy - (0.5 * s.height) / s.h - 0.247, 0, 0.077) : 0
 	const { chapter, action, tilt: pitch, yaw } = p
 	switch (chapter) {
 		case 'turn':
@@ -148,7 +158,10 @@ function lens(s: Screen, p: Pose, parts: Part[]): Lens {
 		}
 		case 'fit': {
 			const level = clamp(action)
-			const at = v(0, phone ? 226 : 246, phone ? 930 : 561).lerp(v(0, phone ? 440 : 433, phone ? 688 : 576), level)
+			const at = v(0, phone ? 226 : 246, phone ? 930 : 561).lerp(
+				v(0, phone ? 440 : 433, phone ? 688 : 576),
+				level,
+			)
 			const loose = {
 				at,
 				yaw,
@@ -179,35 +192,49 @@ function lens(s: Screen, p: Pose, parts: Part[]): Lens {
 				cx,
 				cy,
 			}
-			return dissolve(work, end, p.finish)
+			const view = dissolve(work, end, p.finish)
+			// A small recoil when the last shoulder touches. Both end poses
+			// (including reduced motion and a shared photo) are at rest.
+			const dip = Math.sin(Math.PI * clamp(Math.sqrt(p.finish) / 0.246)) ** 2
+			view.at.y -= 15 * dip
+			view.span *= 1 - 0.004 * dip
+			return view
 		}
 		case 'press': {
-			const bearing = ease(action / 0.8)
+			const bearing = ease(compression(p) / 0.92)
 			return {
-				at: v(phone ? 593 : 427, blend(1301, 733, bearing), 180),
+				at: v(phone ? 0 : 74, blend(1390, 936, bearing), 114),
 				yaw,
 				pitch,
-				span: scale(s, phone ? 4730 : 4560, blend(5740, 4510, bearing)),
-				distance: 10920,
-				cx,
-				cy,
+				span: scale(s, blend(phone ? 3150 : 3590, phone ? 2500 : 2560, bearing), blend(3900, 2620, bearing)),
+				distance: 8590,
+				cx: phone ? 0.475 : cx,
+				cy: phone ? cy + 0.035 + 0.64 * headroom : cy,
 			}
 		}
 		case 'reach':
-			return { at: v(phone ? 712 : 469, -226, 0), yaw, pitch, span: scale(s, 4450, 6190), distance: 15400, cx, cy }
+			return {
+				at: v(0, -416, 0),
+				yaw,
+				pitch,
+				span: phone ? scale(s, 3870, 6540) : s.low ? (s.h * 4920) / s.height : 7370,
+				distance: phone ? 10780 : 12800,
+				cx: phone ? 0.358 : 0.368,
+				cy: phone ? cy + 0.013 + 0.34 * headroom : 0.415,
+			}
 		case 'shake': {
-			const base = { at: v(0, 459, 0), yaw, pitch, span: scale(s, 3290, 4060), distance: 9600, cx, cy }
-			const focus = yaw - 0.343
-			const joint = v(-467, 1374, 696).applyAxisAngle(v(0, 1, 0), focus)
+			const base = { at: v(0, 459, 0), yaw, pitch, span: scale(s, 2750, 3840), distance: 9600, cx, cy }
+			const focus = Math.atan(inkPlane.slope) - Math.PI / 2
+			const joint = v(inkPlane.x, 1297, inkPlane.z).applyAxisAngle(v(0, 1, 0), focus)
 			return dissolve(
 				base,
 				{
 					at: joint,
 					yaw: focus,
-					pitch: 0.143,
-					span: scale(s, phone ? 943 : 1560, s.low ? 1060 : phone ? 1110 : 925),
-					distance: 3990,
-					cx: phone ? cx : s.low ? 0.721 : 0.701,
+					pitch: 0.196,
+					span: scale(s, phone ? 704 : 1230, s.low ? 781 : phone ? 902 : 767),
+					distance: 3550,
+					cx: phone ? cx : s.low ? 0.639 : 0.596,
 					cy: phone ? cy + 0.027 : cy,
 				},
 				action,
@@ -219,7 +246,9 @@ function lens(s: Screen, p: Pose, parts: Part[]): Lens {
 			const t = action,
 				m = ease((t - 0.29) / 0.71)
 			const centre = v(0, 820, 514).lerp(v(anchor.x, anchor.y + 32750, anchor.z), m)
-			const angle = yaw + 0.34 * (1 - t)
+			// Re-centre the close shot on W2 before the camera would pass
+			// inside a neighbouring roof. The full orbit opens above the bay.
+			const angle = blend(-0.36 + (yaw + 0.36) * 0.32, yaw, ease((t - 0.145) / 0.405)) + 0.34 * (1 - t)
 			centre.x = blend(0, anchor.x, ease((t - 0.169) / 0.504))
 			centre.applyAxisAngle(v(0, 1, 0), angle)
 			const start = scale(s, 4130, 3550),

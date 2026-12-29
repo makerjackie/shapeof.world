@@ -4,9 +4,28 @@ import { Ray, Vector3, Mesh, MeshBasicMaterial, PerspectiveCamera, BufferAttribu
 import { describe, it, expect } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { background, sampleRate, spaceFor } from './atmosphere'
-import { kit, maxSlip, pressing, restore, sequence, share, startPose, Sway, reachAt, fitView } from './story'
-import { groundY, postH, roof, support, wind } from './eaves'
-import { fit, section, last } from './model'
+import {
+	kit,
+	maxSlip,
+	pressing,
+	restore,
+	sequence,
+	share,
+	startPose,
+	Sway,
+	reachAt,
+	fitView,
+	traceDepth,
+	depthTrace,
+	compression,
+	travelToSeat,
+	inkPlane,
+	swayAt,
+	slideFraction,
+	towerArc,
+} from './story'
+import { groundY, postH, roof, support, wind, paving, plinth, limitAt } from './eaves'
+import { fit, section, last, lifts } from './model'
 import {
 	eave,
 	overhang,
@@ -28,7 +47,7 @@ import {
 } from './survey'
 import { unpack } from './pagoda'
 import { firstSeat, reachZ, revealSeat, setback } from './projection'
-import { anchor, screen } from './framing'
+import { anchor, screen, frame, shot } from './framing'
 import { decode } from './decode'
 import { Swifts } from './swifts'
 import { Bench, centreOf, ready, landing, joint } from './assembly'
@@ -101,6 +120,133 @@ describe('seven views of SY5-W2', () => {
 		const p = startPose('shake')
 		p.action = 0.68311
 		expect(restore(decodeShareState(encodeShareState(share(p))))).toEqual(p)
+	})
+	it('uses a reversible depth scale once the stack is fully seated', () => {
+		const restored = (p: ReturnType<typeof startPose>) => restore(decodeShareState(encodeShareState(share(p))))
+		const p = startPose('press')
+		expect(compression(p)).toBe(0)
+		for (let i = 0; i <= 100; i++) {
+			const trace = i / 100
+			const depth = traceDepth(trace)
+			expect(depthTrace(depth)).toBeCloseTo(trace, 10)
+			const held = { ...p, action: 1, trace }
+			expect(restored(held).trace).toBeCloseTo(trace, 4)
+			expect(compression(held)).toBe(1)
+			expect(compression({ ...held, action: depth })).toBe(1)
+			const hand = { ...held, action: Math.round(depth * 10000) / 10000 }
+			if (hand.action < 1) expect(restored(hand).trace).toBeCloseTo(depthTrace(hand.action), 4)
+		}
+		expect(depthTrace(0)).toBe(0)
+		expect(compression({ ...p, action: travelToSeat / 2, trace: 0 })).toBeCloseTo(0.5)
+		expect(restore({ step: 'press', travel: '1', trace: '-1' }).trace).toBe(1)
+		expect(restore({ step: 'press', travel: '1', trace: '100' }).trace).toBe(1)
+		expect(restore({ step: 'press', travel: '.5', trace: 'NaN' }).trace).toBe(-1)
+		expect(restore({ step: 'press', travel: '.5', trace: '.99' }).trace).toBeCloseTo(depthTrace(0.5))
+	})
+	it('keeps both halves of the short lap in view during the demonstration pause', async () => {
+		const data = await decode(asset('w2.bin'))
+		const arms = data.parts.filter((p) => ['short-x', 'short-z'].includes(p.id))
+		expect(arms).toHaveLength(2)
+		const camera = new PerspectiveCamera()
+		const point = new Vector3(),
+			up = new Vector3(0, 1, 0)
+		for (const [w, h] of [
+			[1440, 900],
+			[390, 844],
+			[360, 640],
+			[844, 390],
+			[667, 375],
+		]) {
+			const tools = h - (h <= 510 ? 76 : 111)
+			const view = screen(w, h, 176, tools)
+			for (const pull of [0.763, 0.766]) {
+				const p = { ...startPose('open'), pull }
+				const lens = shot(view, p, data.parts)
+				const y = lifts(pull)
+				frame(camera, view, lens)
+				for (const arm of arms) {
+					let left = w,
+						right = 0,
+						top = h,
+						bottom = 0
+					for (let i = arm.offset; i < arm.offset + arm.count; i++) {
+						point.fromArray(data.position, data.index[i] * 3)
+						point.y += y[arm.level]
+						point.applyAxisAngle(up, lens.yaw).project(camera)
+						left = Math.min(left, (1 + point.x) * w * 0.5)
+						right = Math.max(right, (1 + point.x) * w * 0.5)
+						top = Math.min(top, (1 - point.y) * h * 0.5)
+						bottom = Math.max(bottom, (1 - point.y) * h * 0.5)
+					}
+					expect(left, arm.id + ' left at ' + w).toBeGreaterThan(view.phone ? 0 : w * 0.32)
+					expect(right, arm.id + ' right at ' + w).toBeLessThan(w)
+					expect(top, arm.id + ' top at ' + w).toBeGreaterThan(view.phone ? 176 : 43)
+					expect(bottom, arm.id + ' bottom at ' + w).toBeLessThan(tools)
+				}
+			}
+		}
+	})
+	it('keeps the four resting marks on the same projected plumb line and separates the top mark on the pull', async () => {
+		const data = await decode(asset('w2.bin'))
+		const p = { ...startPose('shake'), action: 1 }
+		const ink = ['ling', 'ling-dou1', 'timu', 'liaoyan'].map((id) => data.parts.find((part) => part.id === id)!)
+		for (const [w, h] of [
+			[1440, 900],
+			[390, 844],
+			[360, 640],
+			[844, 390],
+			[667, 375],
+		]) {
+			const s = screen(w, h, 176, h - (h <= 510 ? 76 : 111))
+			const lens = shot(s, p, data.parts)
+			const camera = new PerspectiveCamera()
+			frame(camera, s, lens)
+			const mark = (part: (typeof ink)[number], slip: number) => {
+				const x = part.max[0],
+					y = (part.max[1] + part.min[1]) * 0.5
+				const z = inkPlane.z + (x - inkPlane.x) * inkPlane.slope
+				expect(z).toBeGreaterThan(part.min[2])
+				expect(z).toBeLessThan(part.max[2])
+				const { angle, rise, travel } = swayAt(slip)
+				const point = new Vector3(x, y, z + travel * slideFraction(part)).applyAxisAngle(
+					new Vector3(1, 0, 0),
+					angle,
+				)
+				point.y += rise
+				point.applyAxisAngle(new Vector3(0, 1, 0), lens.yaw).project(camera)
+				return (w * (point.x + 1)) / 2
+			}
+			const resting = ink.map((part) => mark(part, 0))
+			expect(Math.max(...resting) - Math.min(...resting)).toBeLessThan(0.001)
+			expect(Math.abs(mark(ink[3], -maxSlip) - mark(ink[0], -maxSlip))).toBeGreaterThan(w === 1440 ? 35 : 10)
+		}
+	})
+	it('shows precisely a half turn and clamps old links at either end of the orbit', () => {
+		const left = towerArc(-10),
+			right = towerArc(10)
+		expect(right - left).toBeCloseTo(Math.PI, 12)
+		for (const angle of [-3, 0, 3]) {
+			const p = restore({ step: 'tower', yaw: String(angle) })
+			expect(p.yaw).toBe(towerArc(angle))
+			expect(restore(decodeShareState(encodeShareState(share(p)))).yaw).toBeCloseTo(p.yaw, 4)
+		}
+	})
+	it('uses only the exposed upper face of the courtyard, level with the plinth', () => {
+		const g = paving()
+		const points = g.getAttribute('position')
+		const normals = g.getAttribute('normal')
+		expect(g.index!.count).toBe(6)
+		for (let i = 0; i < points.count; i++) {
+			expect(points.getY(i)).toBe(groundY)
+			expect(normals.getY(i)).toBe(1)
+		}
+		const base = plinth(),
+			stone = base.getAttribute('position')
+		let bottom = Infinity
+		for (let i = 0; i < stone.count; i++) bottom = Math.min(bottom, stone.getY(i))
+		expect(bottom).toBeCloseTo(groundY, 3)
+		g.dispose()
+		base.dispose()
 	})
 	it('picks the near end of a loose arm after a finger narrowly misses its mesh', async () => {
 		const data = await decode(asset('w2.bin'))
@@ -195,6 +341,7 @@ describe('seven views of SY5-W2', () => {
 			const travel = reachAt(j / 100),
 				back = setback(travel)
 			const limit = overhang - back + wind * (groundY - drip - back * Math.tan(eave.slope))
+			expect(limitAt(groundY, back)).toBeCloseTo(limit, 8)
 			if (j === 0) expect(limit).toBeLessThan(0)
 			if (j === 100) expect(limit).toBeGreaterThan(550)
 			expect(limit).toBeGreaterThan(previous)

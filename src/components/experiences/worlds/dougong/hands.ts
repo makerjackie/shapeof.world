@@ -16,7 +16,21 @@ import {
 	type Point,
 } from './assembly'
 import { clamp, dragPull, ease } from './model'
-import { detailAt, done, fitView, kit, kitLayer, startPose, Sway, type Chapter, type Pose } from './story'
+import {
+	detailAt,
+	done,
+	fitView,
+	kit,
+	kitLayer,
+	startPose,
+	towerArc,
+	Sway,
+	traceDepth,
+	depthTrace,
+	travelToSeat,
+	type Chapter,
+	type Pose,
+} from './story'
 import { Workshop, type Change } from './Workshop'
 import { WoodSound } from './sound'
 
@@ -55,11 +69,13 @@ export class Hands {
 	private raf = 0
 	private ready = false
 	private time = 0
+	private lastInput = 0
 	private last = 0
 	private motion?: Motion
 	private change?: Change
 	private began = 0
 	private demo?: number
+	private tracing = false
 	private flight?: Flight
 	private puttingBack?: Flight
 	private returning?: Carry
@@ -67,6 +83,7 @@ export class Hands {
 	private hand?: Carry
 	private selected = -1
 	private sway = new Sway()
+	private orbitStart = 0
 	private gesture: Gesture | null = null
 	private closed = false
 	private published = ''
@@ -106,6 +123,7 @@ export class Hands {
 		// The shell also handles ArrowDown to leave a world. Claim it for
 		// the timber before the shell's bubbling handler sees the event.
 		window.addEventListener('keydown', this.key, { signal, capture: true })
+		window.addEventListener('keyup', this.stopTurning, { signal })
 		document.addEventListener('visibilitychange', this.visibility, { signal })
 		this.stopPlayback = subscribeWorldPlayback({ onPause: this.visibility, onResume: this.visibility })
 		this.stopMotion = observeWorldReducedMotion(this.wake)
@@ -136,6 +154,7 @@ export class Hands {
 		} else this.wake()
 	}
 	private wake = () => {
+		this.lastInput = this.time
 		if (this.raf || !this.ready || this.closed || this.paused) return
 		this.last = performance.now()
 		this.raf = requestAnimationFrame(this.draw)
@@ -171,6 +190,10 @@ export class Hands {
 				this.motion = undefined
 			}
 		}
+		if (this.tracing) {
+			p.trace = calm ? 1 : Math.min(1, p.trace + dt / 3)
+			if (p.trace === 1) this.tracing = false
+		}
 		if (this.demo !== undefined) {
 			const t = calm ? 10 : this.time - this.demo
 			if (p.chapter === 'open') {
@@ -181,13 +204,13 @@ export class Hands {
 				}
 			}
 			if (p.chapter === 'shake') {
-				const x = t > 1.88 ? 0 : Math.sin(t * 11.67) * Math.sin((t * Math.PI) / 1.88) * 256
-				this.sway.move(x - p.base)
+				// Hold the close-up through a full reversal, then let the ink
+				// settle. The near end of the through beam points screen left.
+				const x = Math.sin(t * 7.68) * ease(t / 0.52) * ease((3.38 - t) / 0.52) * 294
+				this.sway.move(p.base - x)
 				p.base = x
-				if (t >= 1.88) {
-					this.demo = undefined
-					this.inspect()
-				}
+				p.action = Math.max(p.action, ease((t - 0.46) / 1.24))
+				if (t >= 3.38) this.demo = undefined
 			}
 		}
 		if (this.flight) {
@@ -202,7 +225,7 @@ export class Hands {
 				if (goal === 'seat') {
 					p.built = index + 1
 					if (p.built === 3) this.view.pinStart = calm ? -1 : this.time
-					this.sound.hit(kitLayer[index])
+					this.sound.hit(p.built === kit.length ? 'last' : kitLayer[index])
 					if (p.built === kit.length) {
 						if (calm) p.finish = p.action = 1
 						else this.glide({ finish: 1, x: 0, y: 0, zoom: 1 }, 1.55)
@@ -210,7 +233,8 @@ export class Hands {
 				} else if (goal === 'lean') {
 					p.lean = index
 					this.sound.hit(kitLayer[index], 0.24)
-					if (index === kit.length - 1 && p.built === index) this.glide({ action: fitView(p.built, p.lean) }, 0.88)
+					if (index === kit.length - 1 && p.built === index)
+						this.glide({ action: fitView(p.built, p.lean) }, 0.88)
 				} else if (p.action > 1) this.glide({ action: 1 }, 0.84)
 			}
 		}
@@ -232,15 +256,32 @@ export class Hands {
 		}
 		this.view.draw(p, calm ? 4.6 : this.time, this.change, this.hand, this.selected, this.returning)
 		this.canvas.toggleAttribute('data-ready', true)
-		const live = this.motion || this.change || this.flight || this.puttingBack || moving || this.demo !== undefined
+		const live =
+			this.tracing ||
+			this.motion ||
+			this.change ||
+			this.flight ||
+			this.puttingBack ||
+			moving ||
+			this.demo !== undefined
+		if (live) this.lastInput = this.time
+		// Allow a short tail for the shower and swifts. A resting chapter
+		// holds its last frame until input, resize or visibility changes.
+		const outdoors = p.chapter === 'reach' || p.chapter === 'tower'
 		this.publish(!live && !this.points.size && this.dirty)
 		if (this.dirty || live || this.points.size) this.publishLink(p)
 		this.dirty = !!live || !!this.points.size
 		if (
 			!this.raf &&
+			// The shell samples twice after its poster has painted. Give it a
+			// short run of identical frames even with reduced motion: WebGL
+			// can discard the back buffer as soon as a frame is composited.
 			(live ||
+				this.time < 0.19 ||
 				(!calm &&
-					(this.time < 4.6 || this.time - this.view.pinStart < 0.26 || p.chapter === 'reach' || p.chapter === 'tower')))
+					(this.time < 4.6 ||
+						this.time - this.view.pinStart < 0.26 ||
+						(outdoors && this.time - this.lastInput < 10))))
 		) {
 			this.last = now
 			this.raf = requestAnimationFrame(this.draw)
@@ -260,6 +301,7 @@ export class Hands {
 	private release() {
 		if (this.hold?.turned) this.pose.lean = this.hold.index
 		this.points.clear()
+		this.keyTurn = false
 		this.hand = undefined
 		this.hold = undefined
 		this.gesture = null
@@ -268,6 +310,7 @@ export class Hands {
 	enter(chapter: Chapter, restart = false) {
 		const old = this.pose
 		this.release()
+		this.tracing = false
 		this.motion = this.demo = this.flight = this.returning = this.puttingBack = undefined
 		this.selected = -1
 		this.sway = new Sway()
@@ -307,6 +350,8 @@ export class Hands {
 				} else this.tryNext(true)
 				break
 			case 'press':
+				this.glide({ action: 1 }, p.trace < 0 ? 1.38 : Math.max(0.42, (1 - p.trace) * 3))
+				break
 			case 'reach':
 				this.glide({ action: 1 }, 1.38)
 				break
@@ -341,6 +386,7 @@ export class Hands {
 		this.gesture = e.shiftKey || e.button === 2 ? 'pan' : null
 		const p = this.pose,
 			{ table, screen } = this.view
+		if (p.chapter === 'tower') this.orbitStart = p.yaw
 		if (this.points.size === 2) {
 			if (this.hold?.turned) p.lean = this.hold.index
 			this.hold = this.hand = undefined
@@ -381,6 +427,13 @@ export class Hands {
 			this.drop(index, this.hand?.place ?? from, turned, returning, false)
 			this.hold = undefined
 		}
+		if (
+			p.chapter === 'tower' &&
+			e.type === 'pointerup' &&
+			this.gesture === 'turn' &&
+			Math.abs(p.yaw - this.orbitStart) > 0.063
+		)
+			this.sound.hit('clapper')
 		if (p.chapter === 'shake' && this.gesture === 'shake') this.inspect()
 		if (p.chapter === 'reach' && this.gesture === 'reach') this.glide({ action: Math.round(p.action) }, 0.31)
 		this.gesture = this.points.size ? 'pan' : null
@@ -424,7 +477,13 @@ export class Hands {
 			from,
 			to,
 			start,
-			duration: demo ? 0.51 : returning ? 0.384 : this.hand?.index === index && start === this.time ? 0.303 : 0.627,
+			duration: demo
+				? 0.51
+				: returning
+					? 0.384
+					: this.hand?.index === index && start === this.time
+						? 0.303
+						: 0.627,
 			goal: returning ? 'return' : good ? 'seat' : 'lean',
 			demo,
 		}
@@ -501,7 +560,8 @@ export class Hands {
 					this.zoom(1, a, b)
 					break
 				case 'turn':
-					p.yaw += dx * unit * (p.chapter === 'tower' ? 0.43 : 1)
+					if (p.chapter === 'tower') p.yaw = towerArc(p.yaw + (dx * Math.PI) / (s.w * 0.69))
+					else p.yaw += dx * unit
 					if (p.chapter === 'turn') p.tilt = clamp(p.tilt + dy * unit * 0.75, 0.046, 1.08)
 					break
 				case 'lift': {
@@ -529,20 +589,36 @@ export class Hands {
 	private slide(dx: number) {
 		const p = this.pose
 		const x = clamp(p.base + dx, -347, 347)
-		this.sway.move(x - p.base)
+		this.sway.move(p.base - x)
 		p.base = x
 	}
 	private inspect() {
 		if (this.pose.action < 1) this.glide({ action: 1, x: 0, y: 0, zoom: 1 }, 1.12, 0.43)
 	}
 	private underLoad(before: number, after: number) {
+		const p = this.pose
+		const end = p.trace < 0 ? 1 : travelToSeat
 		if (after > before)
 			for (const t of [0.36, 0.62, 0.82, 1])
-				if (before < t && after >= t) this.sound.hit(t === 1 ? 2 : 4, t === 1 ? 0.65 : 0.26)
+				if (before < t * end && after >= t * end) this.sound.hit(t === 1 ? 2 : 4, t === 1 ? 0.65 : 0.26)
+		if (p.trace >= 0) p.trace = depthTrace(after)
+		else if (after === 1) {
+			p.trace = 0
+			this.tracing = true
+		}
 	}
 	private push(delta: number) {
 		const p = this.pose
-		const next = clamp(p.action + delta)
+		// Taking over in mid-pulse must start at the very same seat.
+		if (p.action === 1 && p.trace >= 0 && p.trace < 1) {
+			if (delta >= 0 && this.tracing) return
+			this.tracing = false
+			p.action = traceDepth(p.trace)
+		}
+		// A fractional CSS pixel at the end of the first downward stroke
+		// should not leave a closed-looking joint without a load path.
+		const depth = clamp(p.action + delta)
+		const next = p.trace < 0 && depth >= 0.995 ? 1 : depth
 		this.underLoad(p.action, next)
 		p.action = next
 	}
@@ -564,6 +640,13 @@ export class Hands {
 		this.wake()
 	}
 
+	private keyTurn = false
+	private stopTurning = (e: KeyboardEvent) => {
+		if (this.keyTurn && /^[ad]$/i.test(e.key)) {
+			if (this.pose.chapter === 'tower' && !this.paused) this.sound.hit('clapper')
+			this.keyTurn = false
+		}
+	}
 	private key = (e: KeyboardEvent) => {
 		if (
 			!this.ready ||
@@ -607,20 +690,28 @@ export class Hands {
 		else if (p.chapter === 'fit' && p.built < kit.length) {
 			if (k === 'escape') {
 				this.selected = -1
-				if (p.lean >= 0) this.drop(p.lean, ready(this.view.table!.part(p.lean), p.built, true), false, true, false)
+				if (p.lean >= 0)
+					this.drop(p.lean, ready(this.view.table!.part(p.lean), p.built, true), false, true, false)
 			} else if (k === 'enter' || k === 'r') this.tryNext(false)
 			else if (/^[1-5]$/.test(k)) this.selected = Math.max(p.built, Number(k) - 1)
 			else
 				this.selected =
 					this.selected < p.built
 						? p.built
-						: p.built + ((this.selected - p.built + (forward ? 1 : -1) + kit.length - p.built) % (kit.length - p.built))
+						: p.built +
+							((this.selected - p.built + (forward ? 1 : -1) + kit.length - p.built) %
+								(kit.length - p.built))
 		} else if (p.chapter === 'shake') {
 			this.slide(forward ? 191 : -191)
 			this.inspect()
 		} else if (p.chapter === 'reach') this.glide({ action: forward ? 1 : 0 }, 0.68)
-		else if (k === 'a' || k === 'd') p.yaw += forward ? 0.14 : -0.14
-		else if (p.chapter === 'open') {
+		else if (k === 'a' || k === 'd') {
+			const yaw = p.yaw + (forward ? 0.14 : -0.14)
+			if (p.chapter === 'tower') {
+				this.keyTurn ||= p.yaw !== towerArc(yaw)
+				p.yaw = towerArc(yaw)
+			} else p.yaw = yaw
+		} else if (p.chapter === 'open') {
 			const a = p.pull
 			p.pull = clamp(p.pull + (forward ? 0.025 : -0.025))
 			if (!forward) this.sound.seat(a, p.pull)

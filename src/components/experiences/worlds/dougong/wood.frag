@@ -7,11 +7,13 @@ uniform float pressure;
 uniform float closeup;
 uniform float wet;
 uniform float registerCut;
+uniform vec3 inkPlane;
 uniform vec4 footprints[5];
 uniform float plateShadow;
 uniform float clipAt;
 uniform float clipBase;
 varying vec3 timber;
+varying vec3 rest;
 varying vec2 lightUv;
 varying float edge;
 varying float endGrain;
@@ -113,8 +115,8 @@ void main() {
     float gap=smoothstep(-.6*spread,1.+.6*spread,seam-2.);
     float rim=exp(-.5*sq((seam-5.)/(1.5+spread*.22)));
     float scrape=smoothstep(.835,.994,noiseAt(mat2(.018,.103,.009,-.49)*desk).x);
-    float dusk=1.-smoothstep(460.,2280.,abs(P.z));
-    relief+=dusk*(score*.19-.34*(1.-gap)+.07*rim);
+    float wear=1.-smoothstep(460.,2280.,abs(P.z));
+    relief+=wear*(score*.19-.34*(1.-gap)+.07*rim);
     diffuse*=vec3(.413,.455,.495)*(.74+stain-score*.38+scrape*.28)*(.24+.76*gap+.36*rim);
     roughness=.54+score*.23+.33*stain;
     vec2 local=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*(P.xz-vec2(slide,0.));
@@ -148,17 +150,33 @@ void main() {
     float wrap=(1.-smoothstep(w-aa,w+aa,stripe))*min(1.,1.38*w/aa);
     float pigment=mix(.43,1.,smoothstep(.12,.53,fleck.z))*(.71+.29*fleck.y);
     highlight=mark*wrap*pigment;
-    // A carpenter's single snapped line spans the front faces of the
-    // bearing block and the purlin. Each half stays in its own grain.
-    if(abs(registerCut)>.001&&timber.z>77.){
-      float h=timber.y+(registerCut>0.?155.:-60.);
-      float ink=abs(timber.x+467.+.036*h+1.27*(fleck.x-.5)+.364*relief);
-      float bleed=1.-smoothstep(1.21-aa,1.82+aa,ink);
-      float stop=(1.-smoothstep(69.,101.,abs(h)+8.*fleck.g));
-      highlight=abs(registerCut)*stop*bleed*mix(.83,1.19,pigment);
+    // A single inked cord across four shoulders. It crosses the
+    // protruding lip of the dou and stays in rest coordinates on each
+    // piece. Allow for wicking along fibres and slight overspray.
+    if(registerCut>0. && rest.x>322.){
+      float h=rest.y;
+      vec3 drops=noiseAt(rest.zy*vec2(.79,.46)+rest.x*.057).rgb;
+      float grain=vNoise(rest.zy*vec2(.083,.61));
+      float line=rest.z-inkPlane.y-inkPlane.z*(rest.x-inkPlane.x);
+      float chalk=abs(line+grain*2.07+.59*(drops.y-.5));
+      float pixel=clamp(fwidth(line),.041,21.);
+      float width=max(3.75,2.42*pixel)+1.11*grain+.74*relief;
+      float core=1.-smoothstep(width-.6*pixel,width+.62*pixel,chalk);
+      float powder=exp(-sq(chalk/(width*1.52)))*smoothstep(.23,.84,drops.z);
+      float reach=smoothstep(963.,989.,h+grain*17.)*(1.-smoothstep(1631.,1667.,h+grain*21.));
+      float ink=registerCut*reach*sat(.98*core+.51*powder)*(.94+.06*drops.x);
+      diffuse*=1.+.421*registerCut*cut*smoothstep(338.,529.,rest.x);
+      diffuse=mix(diffuse,vec3(.003,.004,.004)*(.75+.55*drops.g+.8*relief),ink);
+      roughness=mix(roughness,.87,ink);
     }
     ambient=mix(ambient,1.,seated*.76);
-    diffuse*=1.-pressure*sat((1.-a.g)*1.8)*.51;
+    diffuse*=1.-pressure*sat((1.-a.g)*1.8)*.17;
+    // At the tower only, grey the raised grain and keep small islands
+    // of pigment in the recesses. Preserve the cut surface in the shop.
+    float trace=smoothstep(.24,.6,vNoise(timber.xy*.007)+.41*relief);
+    vec3 old=mix(diffuse*vec3(.307,.356,.401),vec3(.136,.061,.036),trace*.35);
+    diffuse=mix(diffuse,old,dusk);
+    roughness=mix(roughness,.76,dusk);
     diffuse*=1.-.51*wet;
     roughness*=1.-wet*.43;
     diffuse=mix(diffuse,vec3(.52,.019,.008)*(.37+diffuse.r),highlight);
@@ -173,7 +191,13 @@ void main() {
   vec3 h=normalize(view+sun);
   float ndl=sat(dot(normal,sun));
   float vdn=sat(dot(view,normal));
-  float radiance=mix(daylight(P),1.,max(dusk,rain))*shadow;
+  float bronze=dusk;
+  #ifdef TABLE
+    bronze=wear*.86;
+  #endif
+  // The projecting eave shades direct sunlight on the reference bay.
+  // Keep skylight independent of whether a face points away from the sun.
+  float radiance=mix(daylight(P),1.,max(bronze,rain))*shadow*(1.-.65*dusk);
   float a2=sq(sq(roughness));
   float spec=a2/max(.0001,sq(1.+(a2-1.)*sq(sat(dot(normal,h)))));
   float fresnel=.035+.965*pow(1.-sat(dot(h,view)),5.);
@@ -181,14 +205,14 @@ void main() {
   float sky=sat(.47+.38*normal.y+.16*normal.z);
   vec3 fill=mix(vec3(.125,.123,.127),vec3(.32,.383,.488),sky);
   float ao=.03+.97*pow(ambient,1.61);
-  fill=mix(fill,vec3(.207,.224,.245)*(.63+.49*sky),dusk);
+  fill=mix(fill,vec3(.203,.226,.281)*(.56+.68*sky),dusk);
   vec3 col=diffuse*fill*ao;
   // Soft return from the lit slab, limited to the lower courses.
   col+=diffuse*vec3(.102,.077,.054)*ao*(1.-sky*.47)*exp(-.0014*P.y);
   #if defined(SHAVING)
     col+=vec3(.046,.034,.022)*ambient*(1.-ndl);
   #endif
-  vec3 key=mix(vec3(1.39,1.352,1.320),vec3(1.93,1.12,.525),dusk);
+  vec3 key=mix(vec3(1.39,1.352,1.320),vec3(1.93,1.12,.525),bronze);
   col+=key*radiance*(diffuse*ndl+glint);
   col+=vec3(.138,.009,.001)*highlight;
   col+=vec3(.68,.706,.772)*ao*pow(1.-vdn,3.)*(.028+edge*.049);
@@ -198,16 +222,22 @@ void main() {
   col+=vec3(.208,.219,.256)*broad*ao*(.21+.79*radiance)*(.72-roughness+worn*.53);
   col+=vec3(.124,.129,.135)*worn*pow(1.-vdn,2.)*ao;
   col+=highlight*ao*vec3(.044,.002,0.);
-  col*=mix(vec3(1.),vec3(.68,.79,.92),rain);
-  // The reference set remains in place beneath the fifth eave. The
-  // overhang screens most of the direct sun from this face at dusk.
-  col*=mix(vec3(1.),vec3(1.233,.866,.707)*(.94-.332*radiance),dusk);
+  col*=mix(vec3(1.),vec3(.79,.864,.968),rain);
+  col+=diffuse*rain*vec3(.087,.097,.104)*ao;
+  // Cooler bounce off the open gallery on the weathered timber.
+  col+=dusk*(vec3(.007,.008,.011)+diffuse*vec3(.158,.165,.204)*(.21+.79*ambient));
+  #if !defined(TABLE) && !defined(SHAVING)
+    col+=bearingLight(rest,diffuse,relief);
+  #endif
   #ifdef TABLE
-    col*=(.47+.53*smoothstep(-3200.,-1320.,P.z))*vec3(.844,1.,1.094);
+    vec3 patina=mix(vec3(1.),vec3(1.181,.893,.782)*(.952-.278*radiance),wear);
+    col*=(.47+.53*smoothstep(-3200.,-1320.,P.z))*vec3(.844,1.,1.094)*patina;
   #endif
   float vignette=1.-.245*smoothstep(.19,.8,length(screen-.5));
   float falloff=max(1.-smoothstep(.0,.265,screen.y),smoothstep(.791,1.,screen.y));
   vignette*=1.-.72*falloff*closeup;
+  // Fade out-of-focus timber below the working shoulder on tall screens.
+  vignette*=1.-.8*closeup*(1.-smoothstep(.086,.21,screen.y))*(1.-smoothstep(.7,1.,viewport.x/viewport.y));
   float alpha=1.;
   #ifdef TABLE
     alpha=smoothstep(-3210.,-2810.,desk.y);

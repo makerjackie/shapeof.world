@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Euler, Ray, Vector3 } from 'three'
-import { knock } from './knock'
+import { knock, lastJoint } from './knock'
+import { bell } from './atmosphere'
+import { loadPath, contactUniforms } from './contacts'
 import { Projection, firstSeat, revealSeat, setback } from './projection'
 import { ready, wrongWay, joint, loose, landing, type Place } from './assembly'
 import { screen } from './framing'
-import { kit, kitLayer, slideLevel, maxSlip, swayAt, startPose } from './story'
+import { kit, kitLayer, slideFraction, maxSlip, swayAt, startPose } from './story'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { decode, type Model } from './decode'
 import {
@@ -56,7 +58,7 @@ function surface(part: Part, transform?: (v: Vector3) => void) {
  * footprint. Over this convex polygon, the height difference is affine:
  * its minimum is attained at a vertex. Includes edge-edge intersections,
  * not only timber vertices. Vertical walls bound the adjacent profiles. */
-function clearance(a: Triangle, b: Triangle) {
+function clipped(a: Triangle, b: Triangle) {
 	let poly = a.corners
 	for (let i = 0; i < 3; i++) {
 		const p = b.corners[i],
@@ -71,9 +73,13 @@ function clearance(a: Triangle, b: Triangle) {
 			if (u >= 0) out.push(left)
 			if ((u > 0 && v < 0) || (u < 0 && v > 0)) out.push(left.clone().lerp(right, u / (u - v)))
 		}
-		if (!out.length) return Infinity
+		if (!out.length) return []
 		poly = out
 	}
+	return poly
+}
+function clearance(a: Triangle, b: Triangle) {
+	const poly = clipped(a, b)
 	let min = Infinity
 	const p = b.corners[0],
 		n = b.normal
@@ -285,7 +291,9 @@ describe('SY5-W2', () => {
 					origin = midpoint(timber)
 				const { at, angle, roll } = ready(timber, k, true)
 				const tilt = new Euler(0, angle, roll, 'ZYX')
-				const bottom = surface(timber, (v) => v.sub(origin).applyEuler(tilt).add(at)).filter((t) => t.normal.y < 0)
+				const bottom = surface(timber, (v) => v.sub(origin).applyEuler(tilt).add(at)).filter(
+					(t) => t.normal.y < 0,
+				)
 				let distance = Infinity
 				for (const a of top)
 					for (const b of bottom) {
@@ -354,19 +362,38 @@ describe('SY5-W2', () => {
 		}
 		expect(trials).toBe(96)
 	})
-	it('keeps all cheeks clear over the full travel of the magnified sliding plane', () => {
-		const low = data.parts.filter((p) => p.level < slideLevel)
-		const high = data.parts.filter((p) => p.level >= slideLevel)
-		const total = swayAt(maxSlip)
-		// Applying the same rotation about the bearing edge to both groups
-		// is rigid. Only the upper group's translation changes clearance.
-		expect(total.rise).toBeCloseTo(part('pupai').max[2] * Math.sin(total.angle), 6)
-		for (const a of low)
-			for (const b of high) {
-				if (a.min[0] > b.max[0] || a.max[0] < b.min[0]) continue
-				if (a.min[2] > b.max[2] + total.travel || a.max[2] < b.min[2] - total.travel) continue
-				expect(b.min[1] - a.max[1], a.id + ' against ' + b.id).toBeGreaterThan(0.29)
+	it('keeps the head bearing and both sliding beds clear through the entire enlarged sway', () => {
+		const total = swayAt(-maxSlip)
+		// Every member rocks together. The sole rises just enough that
+		// the outermost point cannot rotate through the plate below it.
+		for (const tilt of [total, swayAt(maxSlip)]) {
+			expect(tilt.rise).toBeCloseTo(part('pupai').max[2] * Math.abs(Math.sin(tilt.angle)), 6)
+			expect(Math.abs(tilt.travel + 2045.95 * Math.sin(tilt.angle))).toBeCloseTo(maxSlip, 6)
+			expect(Math.abs(tilt.travel)).toBeLessThanOrEqual(Math.abs(total.travel))
+		}
+		const overlaps: string[] = []
+		for (const a of data.parts)
+			for (const b of data.parts) {
+				if (a.level > b.level || (a.level === b.level && a.id >= b.id)) continue
+				// Sweep the exact relative displacement in Z. The two sliding
+				// groups travel in the same direction, with one common scale.
+				const range = Math.abs(slideFraction(a) - slideFraction(b)) * Math.abs(total.travel)
+				if (!range || a.min[0] > b.max[0] || a.max[0] < b.min[0]) continue
+				if (a.min[2] > b.max[2] + range || a.max[2] < b.min[2] - range || b.min[1] - a.max[1] > 0.29) continue
+				overlaps.push(a.id + ' / ' + b.id)
+				// Where part bounds overlap at the beam's neck, every point on
+				// a triangle lies below the block or beyond its swept extent.
+				const clear = surface(a).every(
+					(t) =>
+						t.corners.every((v) => v.y < b.min[1] - 0.29) ||
+						t.z1 < b.min[2] - range - 0.29 ||
+						t.z0 > b.max[2] + range + 0.29 ||
+						t.x1 < b.min[0] - 0.29 ||
+						t.x0 > b.max[0] + 0.29,
+				)
+				expect.soft(clear, a.id + ' / ' + b.id).toBe(true)
 			}
+		expect(overlaps.sort()).toEqual(['rufu / qixin', 'rufu / timu'])
 	})
 	it('keeps the cutaway clear while extending the arm and when the outboard set first appears', () => {
 		const projection = new Projection({ ...data })
@@ -488,4 +515,88 @@ describe('SY5-W2', () => {
 		expect(landings(1, 0)).toEqual(Array.from({ length: last }, (_, i) => i + 1))
 		expect(landings(0, 1)).toEqual([])
 	})
+})
+
+// Check the actual shader footprints against a second construction:
+// triangle clipping, independent of the renderer's rectangular grid.
+describe('illuminated bearings', () => {
+	it('follows only downward seats from the two purlins, including split seats around pins', () => {
+		const shots = loadPath(data)
+		const fromRoof = shots.filter((s) => s.high === 'rafters')
+		expect(fromRoof.map((s) => s.low)).toEqual(['chengchuan', 'liaoyan'])
+		expect(fromRoof.flatMap((s) => s.pads)).toHaveLength(12)
+		const expected = new Set(fromRoof.map((s) => s.low))
+		const faces = data.parts
+			.filter((p) => p.grain !== 'y')
+			.sort((a, b) => b.level - a.level)
+			.map((p) => ({
+				p,
+				sides: surface(p).filter((t) => t.normal.x === 0 && t.normal.z === 0),
+			}))
+		const found = new Set<string>()
+		const totals = new Map<string, { lit: number; actual: number }>()
+		for (const high of faces) {
+			if (!expected.has(high.p.id)) continue
+			for (const low of faces) {
+				if (high.p.level <= low.p.level) continue
+				for (const a of low.sides)
+					for (const b of high.sides) {
+						if (
+							a.normal.y < 0 ||
+							b.normal.y > 0 ||
+							a.x0 > b.x1 ||
+							b.x0 > a.x1 ||
+							a.z0 > b.z1 ||
+							b.z0 > a.z1
+						)
+							continue
+						const y = a.corners[0].y,
+							gap = b.corners[0].y - y
+						if (gap <= 0 || gap > 1) continue
+						const poly = clipped(a, b)
+						const area =
+							Math.abs(
+								poly.reduce((sum, p, i) => {
+									const q = poly[(i + 1) % poly.length]
+									return sum + p.x * q.z - q.x * p.z
+								}, 0),
+							) / 2
+						if (area < 1e-5) continue
+						const key = high.p.id + ' / ' + low.p.id
+						expected.add(low.p.id)
+						found.add(key)
+						const patch = shots.find((s) => s.high === high.p.id && s.low === low.p.id && s.y === y)
+						expect(patch, key).toBeDefined()
+						const total = totals.get(key) ?? {
+							actual: 0,
+							lit: patch!.pads.reduce((q, r) => q + (r.x1 - r.x0) * (r.z1 - r.z0), 0),
+						}
+						total.actual += area
+						totals.set(key, total)
+					}
+			}
+		}
+		expect(found.size).toBe(44)
+		expect(shots.length).toBe(2 + found.size)
+		for (const [name, area] of totals) expect(area.lit, name).toBeCloseTo(area.actual, 3)
+		expect(expected.has('pupai')).toBe(true)
+		for (const p of data.parts) {
+			const u = contactUniforms(shots, p.id)
+			expect(u.seatCount.value > 0, p.id).toBe(expected.has(p.id))
+			expect(u.seatCount.value * 4).toBeLessThanOrEqual(u.seats.value.length)
+			expect(u.atPost.value).toBe(Number(p.id === 'pupai'))
+		}
+		for (const id of ['cao', 'luohan', 'man-inner', 'B', 'D-1']) expect(expected.has(id)).toBe(false)
+	})
+	it.each([24000, 44100, 48000])(
+		'lets the last timber and iron clapper ring out at %i Hz without clipping',
+		(rate) => {
+			for (const samples of [lastJoint(rate), bell(rate)]) {
+				const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+				expect(peak).toBeLessThan(1)
+				expect(peak).toBeGreaterThan(0.02)
+				expect(Math.abs(samples.at(-1)!)).toBeLessThan(0.0001)
+			}
+		},
+	)
 })

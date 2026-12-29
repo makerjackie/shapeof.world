@@ -2,6 +2,7 @@ import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import tower from './art/tower.bin?url'
 import canopy from './art/grove.webp?url'
+import sunsetUrl from './art/horizon.webp?url'
 import { courtTrees } from './garden'
 import small from './art/tower-small.bin?url'
 import vertexShader from './tower.vert?raw'
@@ -61,15 +62,25 @@ export class Pagoda {
 	private canopy = new T.Texture()
 	private twins!: T.InstancedMesh
 	private target: T.WebGLRenderTarget
-	readonly sun = new T.Vector3(0.952, 0.194, 0.172).normalize()
-	static async make(phone: boolean, renderer: T.WebGLRenderer, noiseMap: T.Texture, signal: AbortSignal) {
-		const [r, image] = await Promise.all([
+	readonly sun = new T.Vector3(0.974, 0.216, -0.066).normalize()
+	static async make(
+		phone: boolean,
+		renderer: T.WebGLRenderer,
+		noiseMap: T.Texture,
+		horizon: T.Texture,
+		signal: AbortSignal,
+	) {
+		const [r, image, sky] = await Promise.all([
 			fetch(phone ? small : tower, { signal }),
 			new T.ImageLoader().loadAsync(canopy),
+			new T.ImageLoader().loadAsync(sunsetUrl),
 		])
 		if (!r.ok) throw Error('Missing pagoda')
 		const meshes = await unpack(new Uint8Array(await r.arrayBuffer()))
 		if (signal.aborted) return
+		horizon.wrapS = T.RepeatWrapping
+		horizon.image = sky
+		horizon.needsUpdate = true
 		return new Pagoda(phone, renderer, meshes, noiseMap, image)
 	}
 	private constructor(
@@ -133,7 +144,7 @@ export class Pagoda {
 		this.canopy.image = image
 		this.canopy.needsUpdate = true
 		const { opacity, observer } = this.material.uniforms
-		this.group.add(this.birds.mesh, courtTrees(this.canopy, opacity, observer))
+		this.group.add(this.birds.mesh, courtTrees(this.canopy, opacity, observer, this.sun))
 	}
 	frame(camera: T.Camera, time: number, opacity: number, t: number, viewport: T.Vector2, span: number) {
 		const u = this.material.uniforms

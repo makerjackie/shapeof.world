@@ -1,12 +1,14 @@
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
-import { knock } from './knock'
+import { knock, lastJoint } from './knock'
 import { landings } from './model'
-import { background, sampleRate, spaceFor, type Space } from './atmosphere'
+import { background, bell, sampleRate, spaceFor, type Space } from './atmosphere'
 import type { Chapter } from './story'
 
+type Impact = number | 'clapper' | 'last'
 export class WoodSound {
 	private ctx?: AudioContext
-	private bank = new Map<number, AudioBuffer>()
+	private bank = new Map<Impact, AudioBuffer>()
+	private rang = -1
 	private loops = new Map<Space, AudioBuffer>()
 	private rendering?: Worker
 	private building?: Space
@@ -105,7 +107,14 @@ export class WoodSound {
 	}
 	wake() {
 		this.enabled = true
-		if (this.muted || this.paused || document.hidden || isWorldAudioMuted() || isWorldPaused() || !window.AudioContext)
+		if (
+			this.muted ||
+			this.paused ||
+			document.hidden ||
+			isWorldAudioMuted() ||
+			isWorldPaused() ||
+			!window.AudioContext
+		)
 			return
 		try {
 			this.ctx ??= new AudioContext({ latencyHint: 'interactive' })
@@ -123,7 +132,7 @@ export class WoodSound {
 		this.last = ctx.currentTime
 		this.hit(hits.at(-1)!)
 	}
-	hit(level: number, volume = 1) {
+	hit(level: Impact, volume = 1) {
 		const ctx = this.ctx
 		if (
 			!ctx ||
@@ -135,8 +144,17 @@ export class WoodSound {
 			document.hidden
 		)
 			return
+		if (level === 'clapper') {
+			if (ctx.currentTime - this.rang < 0.6) return
+			this.rang = ctx.currentTime
+		}
 		if (!this.bank.has(level)) {
-			const hit = knock(level, ctx.sampleRate)
+			const hit =
+				level === 'last'
+					? lastJoint(ctx.sampleRate)
+					: level === 'clapper'
+						? bell(ctx.sampleRate)
+						: knock(level, ctx.sampleRate)
 			const sound = ctx.createBuffer(1, hit.length, ctx.sampleRate)
 			sound.getChannelData(0).set(hit)
 			this.bank.set(level, sound)
@@ -162,6 +180,6 @@ export class WoodSound {
 		this.bed = undefined
 		this.loops.clear()
 		this.bank.clear()
-		this.last = -1
+		this.last = this.rang = -1
 	}
 }

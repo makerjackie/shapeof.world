@@ -1,5 +1,7 @@
 import { BufferGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Mesh, MeshBasicMaterial } from 'three'
 
+const spacing = [-8140, 3810, 7860] as const
+
 /** Tapered, sickle-shaped wings. The wrist trails the shoulder on the
  * upstroke. Each bird banks into its own path around the octagon. */
 export class Swifts {
@@ -63,8 +65,10 @@ export class Swifts {
 				: k < 5
 					? 57500 + s * 8380
 					: 23370 + r * 5053 + s * 4180
+			// Spread each trio across the sky. Its middle bird clears the
+			// outline of the roof even in the still, reduced-motion view.
 			const a = outer
-				? 1.21 + (Math.PI * 2 * flock) / 9 + (7600 * (t - 4.6) + 3070 * s - 8140 + 8000 * (k % 3)) / arm
+				? 1.21 + (Math.PI * 2 * flock) / 9 + (7600 * (t - 4.6) + 3070 * s + spacing[k % 3]) / arm
 				: (t * (7990 + r * 1630)) / radius + k * 2.408 + Math.sin(t * 0.45 + s * 17) * 0.05
 			const u = Math.cos(a),
 				w = Math.sin(a)

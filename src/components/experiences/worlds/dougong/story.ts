@@ -1,5 +1,5 @@
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
-import { clamp, ease, last } from './model'
+import { clamp, ease, last, type Part } from './model'
 
 export const sequence = ['turn', 'open', 'fit', 'press', 'reach', 'shake', 'tower'] as const
 export type Chapter = (typeof sequence)[number]
@@ -23,14 +23,16 @@ export type Pose = {
 	lean: number
 	finish: number
 	action: number
+	// -1 until first seating. Afterwards the hand can scrub the route.
+	trace: number
 	base: number
 	slip: number
 }
 export function startPose(chapter: Chapter = 'turn'): Pose {
-	const yaw = { turn: -0.635, open: -0.635, fit: -0.49, press: 0.898, reach: 1.178, shake: 1.009, tower: -0.36 }[
+	const yaw = { turn: -0.635, open: -0.635, fit: -0.49, press: 1.004, reach: 0.746, shake: -1.158, tower: -0.36 }[
 		chapter
 	]
-	const tilt = { turn: 0.282, open: 0.2, fit: 0.742, press: 0.123, reach: 0.115, shake: 0.157, tower: 0 }[chapter]
+	const tilt = { turn: 0.282, open: 0.2, fit: 0.742, press: -0.232, reach: -0.061, shake: 0.157, tower: 0 }[chapter]
 	return {
 		chapter,
 		yaw,
@@ -43,6 +45,7 @@ export function startPose(chapter: Chapter = 'turn'): Pose {
 		lean: -1,
 		finish: 0,
 		action: chapter === 'tower' ? 1 : 0,
+		trace: -1,
 		base: 0,
 		slip: 0,
 	}
@@ -56,6 +59,7 @@ export const done = (p: Pose) => {
 		case 'fit':
 			return p.built === kit.length
 		case 'press':
+			return p.action === 1
 		case 'reach':
 			return p.action >= 0.995
 		case 'shake':
@@ -85,8 +89,11 @@ export function share(p: Pose) {
 			state.shift = p.slip
 			state.travel = p.action
 			break
-		case 'reach':
 		case 'press':
+			state.travel = p.action
+			if (p.trace >= 0) state.trace = p.trace
+			break
+		case 'reach':
 		case 'tower':
 			state.travel = p.action
 	}
@@ -96,6 +103,7 @@ export function restore(source: Record<string, string>) {
 	const p = startPose(readOption(source, 'step', sequence, 'turn'))
 	const n = (key: string, def: number, min: number, max: number) => readNumber(source, key, def, { min, max })
 	p.yaw = n('yaw', p.yaw, -Math.PI, Math.PI)
+	if (p.chapter === 'tower') p.yaw = towerArc(p.yaw)
 	p.tilt = n('tilt', p.tilt, -0.25, 1.15)
 	const fixed = p.chapter === 'reach' || (p.chapter === 'fit' && n('built', 0, 0, kit.length) < kit.length)
 	if (fixed) {
@@ -119,8 +127,20 @@ export function restore(source: Record<string, string>) {
 		p.action = n('travel', Number(readBoolean(source, 'moved', false)), 0, 1)
 		p.slip = n('shift', 0, -maxSlip, maxSlip)
 	} else if (['press', 'reach', 'tower'].includes(p.chapter)) p.action = n('travel', p.action, 0, 1)
+	if (p.chapter === 'press') {
+		p.trace = n('trace', p.action === 1 ? 1 : -1, -1, 1)
+		if (p.trace < 0) p.trace = p.action === 1 ? 1 : -1
+		if (p.action < 1 && p.trace >= 0) p.trace = depthTrace(p.action)
+	}
 	return p
 }
+
+// Once the stack is seated the upper part of the return stroke follows
+// the load through closed joints. The rest actually lifts the roof.
+export const travelToSeat = 0.32
+export const depthTrace = (depth: number) => clamp((depth - travelToSeat) / (1 - travelToSeat))
+export const traceDepth = (trace: number) => travelToSeat + clamp(trace) * (1 - travelToSeat)
+export const compression = (p: Pose) => (p.trace < 0 ? p.action : clamp(p.action / travelToSeat))
 
 // Gaps exaggerated eightyfold for the contact study. Grouped by bearing
 // plane, so the two halves of each lap arrive together at their support.
@@ -134,15 +154,29 @@ export function pressing(load: number) {
 	})
 }
 
+// A half-turn between the two unobstructed views down the court.
+export const towerArc = (yaw: number) => clamp(yaw, -2.12, Math.PI - 2.12)
+
+// The ink marks stay on the timber. The vertical marking plane and
+// the sightline meet at the centre of the outer seat.
+export const inkPlane = { x: 616, z: 664.9, slope: 0.287 }
 export const maxSlip = 6.8 * 12
-// Rock about the bearing edge of the plate. Everything from the outer
-// purlin and the two upper pairs of blocks up can translate together on
-// the flat seats. This avoids shearing interlocking cheeks through wood.
-export const slideLevel = 14
+// Look along the row of columns. The load in Fig. 5c of He et al.
+// acts in the direction of the through beam (+Z). The lower sliding
+// bed is under the three blocks of the outer arm, the upper bed is
+// above the insert. The cheek of the neck limits the former to <13 mm.
+export function slideFraction(part: Pick<Part, 'level' | 'id'>) {
+	if (part.level >= 14) return 1
+	if (part.id === 'timu' || part.id === 'qixin' || part.id === 'ling-dou-1' || part.id === 'ling-dou1') return 0.19
+	return 0
+}
 export function swayAt(slip: number) {
 	const s = clamp(slip, -maxSlip, maxSlip)
-	const angle = Math.asin((0.24 * s) / 2045.95)
-	return { angle, rise: 180 * Math.abs(Math.sin(angle)), travel: 0.76 * s }
+	// The test reports more rocking on the push and more interlayer
+	// slip on the pull. These shares are illustrative, not a curve fit.
+	const travel = (s > 0 ? 0.28 : 0.76) * s
+	const angle = Math.asin((s - travel) / 2045.95)
+	return { angle, rise: 180 * Math.abs(Math.sin(angle)), travel }
 }
 export function reachAt(x: number) {
 	const a = clamp(x)
@@ -162,8 +196,10 @@ export class Sway {
 		const next = clamp(this.offset - dx * 0.72, -maxSlip, maxSlip)
 		// The tests show more sliding in the negative direction.
 		if (next < -0.32 * maxSlip) this.set = Math.min(this.set, (next + 0.32 * maxSlip) * 0.215)
-		if (next > 0.45 * maxSlip && this.set < 0)
-			this.set = Math.min(-0.04 * maxSlip, this.set + 0.004 * Math.max(0, next - this.offset))
+		if (next > 0.45 * maxSlip) {
+			if (this.set < 0) this.set = Math.min(-0.04 * maxSlip, this.set + 0.004 * Math.max(0, next - this.offset))
+			else this.set = Math.max(this.set, 0.09 * (next - 0.45 * maxSlip))
+		}
 		this.offset = next
 	}
 	tick(dt: number) {

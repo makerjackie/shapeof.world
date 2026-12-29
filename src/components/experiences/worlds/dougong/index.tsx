@@ -87,31 +87,28 @@ function Dougong({ controls }: { controls: ExperienceControls }) {
 	const fitted = state.built === kit.length
 	const reveal = {
 		start: tx('往上拖，找找各挖掉一半的那两根短木。'),
-		long: tx('横着的木头朝上开口，纵着的朝下。压回去，两个口就咬住了。'),
-		short: tx('这对短木，一根从上挖掉一半，一根从下挖，叠起来正好平。'),
-		pin: tx('这根小木销，一头埋在下面，一头插进上面。'),
+		long: tx('慢慢压回去，看朝上的口怎么接住朝下的口。'),
+		short: tx('往下压。看一上一下两个口怎样合得齐平。'),
+		pin: tx('慢慢压，看这根小木销藏进哪两个孔。'),
 		wide: tx('往下压，看两根短木怎么叠成一层。'),
 	}
 	const body = {
-		turn: tx('这一朵，托着应县木塔第五层的屋檐，快一千年了。'),
+		turn: tx('转一转，看应县木塔第五层檐下的这一朵。'),
 		open: reveal[face],
-		fit: fitted ? tx('两道十字口合上了，木销也藏进去了。') : tx('把木头拖上去。搭歪了，点一下转个向。'),
-		press: tx('把屋檐往下压。椽子压着横木，一层层把分量传到柱子上。'),
-		reach: tx('把斗拱往外拖一跳，看雨落在哪儿。'),
-		shake:
-			state.action > 0.995
-				? tx('再左右摇一摇，看木头上的两段细线怎样错开。')
-				: tx('左右晃动柱脚。木头相互摩擦，停下来时，接头可能还偏着一点。'),
-		tower: tx('应县木塔有480朵斗拱，分54种。近千年来，它经历了多次地震。'),
+		fit: fitted ? tx('转到侧面，找找两根木头合上的那条缝。') : tx('把木头拖上去。搭歪了，点一下转个向。'),
+		press: tx('往下压。看这份重量怎么一层层收到柱子上。'),
+		reach: tx('把屋檐拖出去，盯住柱脚的水痕。'),
+		shake: state.action > 0.995 ? tx('再摇一摇。松手，看墨线还能不能对齐。') : tx('左右摇柱脚，盯住木头上的墨线。'),
+		tower: tx('横着拖，绕塔转半圈。看看每层檐下那一排。'),
 	}
 	const foot = {
 		turn: tx('据测绘复原，部分榫卯为推定'),
 		open: '',
 		fit: '',
-		press: tx('承压示意，装配缝放大80倍'),
-		reach: tx('同一场斜雨下的示意'),
-		shake: tx('位移示意，按试件加载幅度放大12倍'),
-		tower: tx('据测绘比例复原，局部简化'),
+		press: tx('缝放大到80倍，亮的是木头相接的地方'),
+		reach: tx('雨斜着下，角度不变'),
+		shake: tx('把试验中一次推拉的幅度放大到12倍'),
+		tower: tx('全塔480朵，分54种。1056年始建，模型按测绘简化'),
 	}
 	const hints = {
 		turn: (
@@ -122,7 +119,7 @@ function Dougong({ controls }: { controls: ExperienceControls }) {
 		),
 		open: tx('上拖揭开 · 下压合拢'),
 		fit: fitted ? tx('拖动旋转') : tx('拖到槽口 · 轻点转向'),
-		press: tx('下压屋檐 · 上拖抬起'),
+		press: tx('上下拖动屋檐'),
 		reach: tx('左右拖动屋檐'),
 		shake: state.action > 0.995 ? tx('左右拖动') : tx('抓住柱脚左右摇'),
 		tower: tx('上推靠近 · 下拉退远'),
