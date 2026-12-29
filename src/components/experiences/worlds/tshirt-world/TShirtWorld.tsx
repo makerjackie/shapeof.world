@@ -53,7 +53,9 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
       // Beside the chalk on the shop's side, or on the other side once there is too little cloth left.
       const side = x + gap + room > Math.min(edge, now.w) ? -1 : 1
       move(marks.current.chalk, x, y, ` rotate(${turn.toFixed(1)}deg)`)
-      move(marks.current.guess, x + n[0] * gap * side, y + n[1] * gap * side, side > 0 ? ' translate(0, -50%)' : ' translate(-100%, -50%)')
+      // On that other side it moves in closer, or it hangs over the edge of the shirt on a phone.
+      const off = side > 0 ? gap : -(gap - (latest.current.told ? 24 : 6))
+      move(marks.current.guess, x + n[0] * off, y + n[1] * off, side > 0 ? ' translate(0, -50%)' : ' translate(-100%, -50%)')
     }
     move(tag.current, now.tag[0], now.tag[1], ` rotate(${now.turn.toFixed(1)}deg)`)
     if (tag.current) tag.current.style.opacity = now.show.toFixed(2)
@@ -187,7 +189,7 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
         <canvas ref={canvas} className="tsw-table" role="img" {...chalk}
           onPointerMove={(event) => { chalk.onPointerMove(event); const [x] = local(event); scene.current?.lean(Math.max(-1, Math.min(1, (x / (root.current?.clientWidth || 1)) * 2 - 1))) }}
           onClick={(event) => { if (s.at !== 'split') return; const box = root.current!.getBoundingClientRect(), hit = scene.current?.under(event.clientX - box.left, event.clientY - box.top); const id = hit?.id; set((now) => ({ ...now, open: id && id in GROUPS && now.open !== id ? (id as Group) : null })) }}
-          aria-label={line(`米白桌布上平铺着一件蓝色 T 恤，标价 ${euro(total)}。${known ? `工人的工资是红色的一条，${amount}。` : ''}`, `A blue T-shirt lying on a white tablecloth, priced ${euro(total)}. ${known ? `The workers’ pay is the red strip, ${amount}.` : ''}`)} />
+          aria-label={line('米白桌布上平铺着一件蓝色 T 恤，标价 ' + euro(total) + '。' + (known ? '工人的工资是红色的一条，' + amount + '。' : ''), `A blue T-shirt lying on a white tablecloth, priced ${euro(total)}. ${known ? `The workers’ pay is the red strip, ${amount}.` : ''}`)} />
 
         {s.at === 'raise' && (
           <div ref={tape} className="tsw-tape" aria-hidden="true" {...pulling(true)}>
