@@ -51,7 +51,9 @@
   .wk:has(> .sn-sky[data-step='whole']) .wk-title { max-width: 87cqw; }
 }
 @container (max-aspect-ratio: 9/10) and (max-height: 720px) {
-  .sn-sky[data-step='whole'] ~ .wk-title :is(.sn-note, .sn-link) { display: none; }
+  .sn-sky[data-step='whole'] ~ .wk-title :is(.sn-note, .sn-link), .sn-sky[data-step='flat'] ~ .wk-title .sn-note { display: none; }
+  .wk:has(> .sn-sky[data-step='whole']) .wk-title h2 { font-size: 20px; }
+  .wk:has(> .sn-sky[data-step='whole']) .wk-title > p { font-size: 13px; line-height: 1.5; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .sn-sky[data-step='flat']::after { background: linear-gradient(180deg, #050817b8, transparent 78px), radial-gradient(58% 92% at 0% 26%, #050817e0, #05081799 52%, transparent 82%), linear-gradient(0deg, #050817b3, transparent 26%); }
@@ -61,4 +63,10 @@
   .wk:has(> .sn-sky) .wk-title > p:not(.wk-kicker), .wk:has(> .sn-sky) .wk-title.is-opening > p { font-size: 13px; line-height: 1.5; }
   .wk:has(> .sn-sky[data-step='whole']) .wk-title { max-width: 41cqw; }
   .sn-note { margin-top: 5px; font-size: 12px; line-height: 1.45; }
+}
+/* The smallest phones held sideways: the letter is longer in English, and the button has to stay above the bar. */
+@container (max-height: 510px) and (max-width: 720px) and (orientation: landscape) {
+  .wk:has(> .sn-sky[data-step='whole']) .wk-title { max-width: 46cqw; }
+  .wk:has(> .sn-sky[data-step='whole']) .wk-title:lang(en) .sn-note { display: none; }
+  .wk:has(> .sn-sky[data-step='whole']) .wk-title:lang(en) .sn-link { min-height: 28px; margin-top: 2px; }
 }

@@ -15,7 +15,7 @@ The sky on screen is painted again with about thirty thousand strokes, more on a
 ## What the words rest on
 
 - Letter 777 to Theo, between about 31 May and about 6 June 1889: "This morning I saw the countryside from my window a long time before sunrise with nothing but the morning star, which looked very big." https://vangoghletters.org/vg/letters/let777/letter.html (read through the Internet Archive copy of 6 December 2023)
-- The village is not visible from the window: MoMA, collection text for the painting (link above).
+- The village is not visible from the window: MoMA, collection text for the painting (link above). Seen in a search summary only; the page itself could not be opened, so check it before relying on the wording.
 - Brain imaging: P. P. Thakral, L. R. Moo, S. D. Slotnick, "A neural mechanism for aesthetic experience", *NeuroReport* 23 (2012) 310–313, https://doi.org/10.1097/WNR.0b013e328351759f . The reported sense of motion in Van Gogh paintings went with activity in the motion area MT+; how pleasant they were did not. Read in abstract only.
 
 ## The imagined village (`village/`)

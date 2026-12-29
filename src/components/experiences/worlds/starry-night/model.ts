@@ -54,7 +54,7 @@ export function frameFor(width: number, height: number, step: StepId, top = 56):
   }
   if (step === 'whole') {
     // Under the words, and just above the bar.
-    if (upright) { const wide = height < 720 ? 1.3 : 1.07; return fit(wide, 0.5, TALL, 0.5, height - 100) }
+    if (upright) { const wide = height < 720 ? 1.46 : 1.07; return fit(wide, 0.5, TALL, 0.5, height - 100) }
     const high = height - top - (lying ? 80 : 156), wide = Math.min(high / TALL, width * (lying ? 0.5 : 0.62))
     return fit(width / wide, 0.5, TALL / 2, 1 - (wide / 2 + (lying ? 18 : 60)) / width, top + (lying ? 4 : 26) + high / 2)
   }
