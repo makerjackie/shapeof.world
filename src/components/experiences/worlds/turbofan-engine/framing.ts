@@ -1,36 +1,94 @@
 import * as T from 'three'
-import type { EngineView, PartId } from './content'
-import { CORE_PROFILE, NACELLE_PROFILE } from './geometry'
+import { mix } from './model.ts'
 
-/** Fit the displayed silhouette, including separated assemblies; no cycle parameters change. */
-export function engineFrame(view: EngineView, explode: number, selected: PartId | null, stage: number, aspect: number, fov = 38) {
-  const e = Math.max(0, Math.min(1, explode)), points: T.Vector3[] = []
-  const ring = (x: number, r: number, y = 0, z = 0) => {
-    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; points.push(new T.Vector3(x, y + Math.cos(a) * r, z + Math.sin(a) * r)) }
-  }
-  const focus = view === 'front' ? null : selected
-  if (!focus) {
-    for (const [x, r] of NACELLE_PROFILE) ring(x, r, e * 2.4, -e * .6)
-    for (const [x, r] of CORE_PROFILE) ring(x, r, -e * 1.7)
-    ring(-4.65 - e * 2, 2.1); ring(-3.45 - e * 2, 2.1); ring(4.9 + e * 2.2, .7)
-  } else if (focus === 'fan') {
-    ring(-5.13 - e * 2, .45); ring(-4.24 - e * 2, 2.1); ring(-3.45 - e * 2, 2.1)
-  } else if (focus === 'compressor') {
-    const x = -3.04 + Math.max(0, Math.min(8, stage)) * .285 - e * .7
-    ring(x - .25, .94, 0, e * .35); ring(x + .25, .94, 0, e * .35)
-  } else if (focus === 'combustor') {
-    ring(-.45 + e * .4, .84, e * .45, e * .35); ring(1.2 + e * .4, .84, e * .45, e * .35)
-  } else if (focus === 'turbine') {
-    ring(1.15 + e * 1.2, .95); ring(3.6 + e * 1.2, .95)
-  } else { ring(3.3 + e * 2.2, .7); ring(4.95 + e * 2.2, .7) }
-  const target = new T.Box3().setFromPoints(points).getCenter(new T.Vector3())
-  const direction = view === 'front' ? new T.Vector3(-1, .001, .001).normalize() : focus === 'compressor' ? new T.Vector3(.12,.22,1).normalize() : new T.Vector3(-.38, .28, .72).normalize()
-  const right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), direction).normalize(), up = new T.Vector3().crossVectors(direction, right).normalize()
-  const tangent = Math.tan(T.MathUtils.degToRad(fov / 2)) * .86
-  let distance = focus === 'compressor' ? 3.3 : 2.8
-  for (const point of points) {
-    const p = point.clone().sub(target), depth = p.dot(direction)
-    distance = Math.max(distance, depth + Math.abs(p.dot(right)) / (tangent * Math.max(.2, aspect)), depth + Math.abs(p.dot(up)) / tangent)
-  }
-  return { position: target.clone().addScaledVector(direction, distance), target, points, direction, right, up, distance }
+export const SHOTS = ['fan', 'split', 'wake'] as const
+export type Shot = (typeof SHOTS)[number]
+export type Pose = {
+	aim: number
+	height: number
+	distance: number
+	yaw: number
+	pitch: number
+	roll: number
+	centerX: number
+	centerY: number
+	lens: number
+	cut: number
+	wake: number
+}
+
+/** Shift the film back instead of aiming the camera at the text. Keeping
+ * the lens axis on the spinner preserves the circular silhouette. */
+export function pose(shot: Shot, w: number, h: number): Pose {
+	const aspect = w / h
+	const phone = aspect < 0.9 || (w <= 720 && h > 510)
+	const low = h <= 510 && !phone
+	const short = phone && h < 746
+	if (shot === 'fan') {
+		const distance = 7.86
+		const diameter = phone
+			? Math.min(w * 0.965, h * (short ? 0.49 : 0.52))
+			: Math.min(w * 0.523, h * (low ? 0.609 : 0.718))
+		return {
+			aim: 0.41,
+			height: 0,
+			distance,
+			yaw: phone ? (short ? 0.122 : 0.215) : 0.395,
+			pitch: -0.077,
+			roll: 0,
+			centerX: phone ? (short ? 0.519 : 0.523) : 0.671,
+			centerY: phone ? (short ? 0.569 : 0.535) : 0.435,
+			lens: (diameter * (distance - 1.03)) / 3.79,
+			cut: -3,
+			wake: 0,
+		}
+	}
+	if (shot === 'split') {
+		const distance = 11.3
+		const size = phone ? Math.min(w * 0.122, h * 0.073) : Math.min(w * 0.077, low ? h * 0.126 : (h * 0.51 - 79) / 3.31)
+		return {
+			aim: phone ? 2.016 : 2.32,
+			height: 0,
+			distance,
+			yaw: phone ? 1.14 : 1.155,
+			pitch: phone ? 0.545 : 0.127,
+			roll: phone ? -0.429 : 0,
+			centerX: phone ? 0.556 : low ? 0.65 : 0.627,
+			centerY: phone ? (short ? 0.568 : 0.522) : low ? 0.424 : 0.451,
+			lens: size * distance,
+			cut: 9,
+			wake: 0,
+		}
+	}
+	const distance = 10.36
+	return {
+		aim: phone ? 5.44 : 5.54,
+		height: -1.08,
+		distance,
+		yaw: phone ? 2.7 : 2.42,
+		pitch: phone ? 0.558 : 0.45,
+		roll: 0,
+		centerX: phone ? 0.514 : low ? 0.672 : 0.647,
+		centerY: phone ? (short ? 0.618 : 0.569) : low ? 0.494 : 0.511,
+		lens: Math.min(w * (phone ? 0.151 : 0.077), h * (phone ? (short ? 0.073 : 0.088) : low ? 0.111 : 0.124)) * distance,
+		cut: -3,
+		wake: 1,
+	}
+}
+
+export function between(a: Pose, b: Pose, k: number): Pose {
+	const p = { ...a }
+	for (const key of Object.keys(a) as Array<keyof Pose>) p[key] = mix(a[key], b[key], k)
+	return p
+}
+
+export function compose(camera: T.PerspectiveCamera, p: Pose, w: number, h: number) {
+	const { aim, height, distance, yaw, pitch, centerX, centerY, lens } = p
+	const horiz = distance * Math.cos(pitch)
+	camera.position.set(aim - Math.cos(yaw) * horiz, height + distance * Math.sin(pitch), Math.sin(yaw) * horiz)
+	camera.lookAt(aim, height, 0)
+	if (p.roll) camera.rotateZ(p.roll)
+	camera.fov = (360 / Math.PI) * Math.atan((0.5 * h) / lens)
+	camera.setViewOffset(w, h, (0.5 - centerX) * w, (0.5 - centerY) * h, w, h)
+	camera.updateMatrixWorld()
 }

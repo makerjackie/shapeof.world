@@ -1,36 +1,66 @@
 import * as T from 'three'
 import { describe, expect, it } from 'vitest'
-import { engineFrame } from './framing'
-import type { PartId } from './content'
-describe('exhibit camera framing', () => {
- it('keeps the actual silhouette in the frustum for aspect ratios and explosion', () => {
-  const tan = Math.tan(38 * Math.PI / 360)
-  for (const aspect of [.55,.8,1.4,2.5]) for (const e of [0,.5,1]) for (const view of ['cutaway','assembled','shafts','front'] as const) {
-   const f=engineFrame(view,e,null,4,aspect)
-   for (const point of f.points) {
-    const p=point.clone().sub(f.target), depth=f.distance-p.dot(f.direction)
-    expect(depth).toBeGreaterThan(0)
-    expect(Math.abs(p.dot(f.right))/depth).toBeLessThanOrEqual(tan*aspect*.861)
-    expect(Math.abs(p.dot(f.up))/depth).toBeLessThanOrEqual(tan*.861)
-   }
-  }
- })
- it('tracks individual compressor stages and separated assemblies', () => {
-  expect(engineFrame('cutaway',0,'compressor',8,1.5).target.x-engineFrame('cutaway',0,'compressor',0,1.5).target.x).toBeCloseTo(8*.285)
-  for (const id of ['fan','compressor','combustor','turbine','nozzle'] as PartId[]) {
-   const f=engineFrame('cutaway',1,id,4,.6)
-   expect(f.position.toArray().every(Number.isFinite)).toBe(true)
-   expect(f.distance).toBeGreaterThan(2)
-  }
-  expect(engineFrame('cutaway',1,'fan',4,1).target.x).toBeLessThan(engineFrame('cutaway',0,'fan',4,1).target.x)
- })
- it('keeps the front fan outside the chosen compressor row in screen space',()=>{
-  for(const stage of [0,8])for(const e of [0,1]){
-   const f=engineFrame('cutaway',e,'compressor',stage,1.5)
-   const stageLeft=Math.min(...f.points.map(p=>p.clone().sub(f.target).dot(f.right)))
-   const fanRight=Math.max(...Array.from({length:64},(_,i)=>new T.Vector3(-4.24-e*2,Math.cos(i*Math.PI/32)*2.1,Math.sin(i*Math.PI/32)*2.1).sub(f.target).dot(f.right)))
-   expect(fanRight).toBeLessThan(stageLeft-.15)
-  }
- })
+import { AXIS, SEED, seedRadius } from './airway'
+import { between, compose, pose, SHOTS } from './framing'
+import { FAN_RADIUS, LENGTH } from './model'
+import { SHEETS } from './wake'
 
+const sizes = [
+	[1440, 900],
+	[1280, 720],
+	[1600, 900],
+	[1024, 768],
+	[768, 1024],
+	[390, 844],
+	[360, 640],
+	[844, 390],
+	[667, 375],
+]
+describe.each(sizes)('framing at %i × %i', (w, h) => {
+	const camera = new T.PerspectiveCamera()
+	const p = (x: number, y: number, z = 0) => {
+		const c = new T.Vector3(x, y, z).project(camera)
+		return { x: (w * (1 + c.x)) / 2, y: (h * (1 - c.y)) / 2, z: c.z }
+	}
+	const rail = h - (h <= 510 ? 51 : w <= 720 ? 74 : 60 + Math.max(14, 0.041 * h))
+	it('keeps the entire working fan within reach above the controls', () => {
+		compose(camera, pose('fan', w, h), w, h)
+		for (let i = 0; i < 48; i++) {
+			const a = (i * Math.PI) / 24
+			const tip = p(0.67, FAN_RADIUS * Math.cos(a), FAN_RADIUS * Math.sin(a))
+			expect(tip.x).toBeGreaterThan(0)
+			expect(tip.x).toBeLessThan(w)
+			expect(tip.y).toBeGreaterThan(h > w ? 0.27 * h : 48)
+			expect(tip.y).toBeLessThan(rail)
+		}
+	})
+	it('leaves the seed, both paths and the far end of the core in frame', () => {
+		compose(camera, pose('split', w, h), w, h)
+		const inlet = [0.012, 0.047, 0.28, 0.978].map(share => p(SEED, seedRadius(share), 0.08))
+		for (const q of inlet) {
+			expect(q.x).toBeGreaterThan(w < h ? 16 : w * 0.291)
+			expect(q.x).toBeLessThan(w * 0.44)
+			expect(q.y).toBeGreaterThan(54)
+			expect(q.y).toBeLessThan(rail)
+		}
+		expect(inlet[1].y).toBeGreaterThan(inlet[2].y + 15)
+		expect(p(LENGTH, 0).x).toBeLessThan(w - 8)
+		expect(p(-0.045, -AXIS, 1.419).y).toBeLessThan(rail)
+	})
+	it('keeps both sheet anchors clear and the shaft in front of the camera during the move', () => {
+		compose(camera, pose('wake', w, h), w, h)
+		for (const { x, z } of SHEETS) {
+			const anchor = p(x, -AXIS, z)
+			expect(anchor.x).toBeGreaterThan(0)
+			expect(anchor.x).toBeLessThan(w)
+			expect(anchor.y).toBeLessThan(rail)
+		}
+		for (let j = 0; j < SHOTS.length; j++)
+			for (let i = 0; i <= 20; i++) {
+				const a = pose(SHOTS[j], w, h),
+					b = pose(SHOTS[(j + 1) % SHOTS.length], w, h)
+				compose(camera, between(a, b, i / 20), w, h)
+				for (const x of [0, LENGTH]) expect(Math.abs(p(x, 0).z)).toBeLessThan(1)
+			}
+	})
 })
