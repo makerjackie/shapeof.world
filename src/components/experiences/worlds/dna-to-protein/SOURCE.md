@@ -48,21 +48,28 @@
 | 改动 | 界面说的 | 依据 |
 | --- | --- | --- |
 | 同义 | 链子一模一样 | 遗传密码表。真实身体里，同义改动偶尔会影响剪接，这里没有算 |
-| 起点没了 | 多半不会从这里开始，造不出正常的 β 链 | ATG 的多种改动都有 β⁰ 地中海贫血的记录：OMIM 141900、[IntechOpen 87229 的表](https://www.intechopen.com/chapters/87229) |
-| 变成停 | 只接了几颗，没有用 | 遗传密码表；7 或 8 颗的残段不可能是血红蛋白 |
-| GAG→GTG | 镰状血红蛋白 | [WHO](https://www.who.int/news-room/fact-sheets/detail/sickle-cell-disease) |
+| 起点没了 | 造不出正常的 β 链；两份都这样，红细胞又小又淡 | ATG 的多种改动都有 β⁰ 地中海贫血的记录：OMIM 141900、[IntechOpen 87229 的表](https://www.intechopen.com/chapters/87229) |
+| 变成停 | 只接了几颗；两份都这样，红细胞又小又淡 | 遗传密码表；7 或 8 颗的残段不可能是血红蛋白。两份都造不出 β 链是重型 β 地中海贫血，血片上有“small, pale red blood cells”：[默克诊疗手册](https://www.merckmanuals.com/professional/hematology/anemias-caused-by-hemolysis/thalassemias) |
+| GAG→GTG | 第 6 个氨基酸由谷氨酸变成缬氨酸，镰状血红蛋白 | [Sundd 等 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC7053558/)：“GTG is substituted for GAG in the sixth codon of the β-globin gene”；[PMC11755431](https://pmc.ncbi.nlm.nih.gov/articles/PMC11755431/) 写明是第 20 个字母 A 变 T；[WHO](https://www.who.int/news-room/fact-sheets/detail/sickle-cell-disease) |
 | GAG→AAG | 血红蛋白 C，两份都变一般只是轻微贫血 | [StatPearls NBK559043](https://www.ncbi.nlm.nih.gov/books/NBK559043/) |
 | GAG→GCG | 血红蛋白 G-Makassar，有记录的人没有因此生病；小鼠身上试过把致病字母改成它 | [Newby 等 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8266759/)；[PMC11638829](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11638829/) 的引言写了两份都变的人血象正常。人数很少，所以只说「有记录的人」 |
+
+## 什么时候才会弯
+
+镰刀形不是换了字母就一直在那里。血红蛋白 S 要先在组织里交出氧气，才连成纤维，把细胞撑弯；装回氧气，纤维散开，多数细胞又圆了。
+
+- 交出氧气才连成纤维：[Sundd 等 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC7053558/)；[Henry 等 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7334536/)。所以左边换字母、右边变形的那一步，文字写明「刚交出氧气」，画面里的氧气固定在 0.3。
+- 反复弯了又圆，有的最后再也圆不回来：Henry 等 2020 里说的 irreversibly sickled cells。画面里两份都变时，约 8% 的细胞装满氧也还是弯的。
+- 改字母改不了已经长好的红细胞，它没有细胞核。点一下就变，等于换成照新字母长出来的细胞，文字用「再长一个细胞看看」说明，「哪些是示意」里再写一次。
 
 ## 数字
 
 | 说法 | 出处或算法 |
 | --- | --- |
-| 一份约 30 亿个字母，拉直有一米长 | 人的单倍体基因组约 31 亿对；31 亿 × 0.34 纳米 ≈ 1.05 米 |
-| 核糖体一秒接五六颗 | 5.6 颗/秒，小鼠胚胎干细胞，[Ingolia 等 2011](https://pmc.ncbi.nlm.nih.gov/articles/PMC3225288/)。147 ÷ 5.6 ≈ 26 秒 |
-| 慢了 34 倍 | 这里 6 秒接一颗，5.6 × 6 ≈ 34 |
-| 抄写一秒三十来个 | 约 2 千个/分钟，[Jonkers 等 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4001325/)。这里一秒 3 个，慢 11 倍 |
-| 一个红细胞约 2.7 亿个血红蛋白 | 每个细胞约 29 皮克 ÷ 64.5 千道尔顿 ≈ 2.7 亿；[麦吉尔大学](https://www.mcgill.ca/oss/article/health/under-microscope-blood) 同 |
+| 30 亿个字母 | 人的单倍体基因组约 31 亿对 |
+| 约 774 万人带着它生活 | 2021 年的估计，[WHO](https://www.who.int/news-room/fact-sheets/detail/sickle-cell-disease) |
+| 每个孩子有四分之一的可能两份都变 | 爸爸妈妈各带一份时，[美国疾控中心](https://www.cdc.gov/sickle-cell/sickle-cell-trait/index.html) |
+| 镜头里的快慢（界面不写） | 抄写最快时一秒约三十个字母，和真的差不多（约 2 千个/分钟，[Jonkers 等 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4001325/)）；核糖体一秒约一颗，比真的慢五六倍（5.6 颗/秒，[Ingolia 等 2011](https://pmc.ncbi.nlm.nih.gov/articles/PMC3225288/)） |
 | 十四股拧成一根 | [Ferrone 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10046210/)：七对双股，粗约 20 纳米 |
 | 血流慢了 40 倍 | 静息时甲襞毛细血管约 0.5 毫米/秒（[1974 年的测量](https://www.sciencedirect.com/science/article/abs/pii/0026286274900375)，静脉端 0.47），这里约 12 微米/秒 |
 | 疟疾一年约 60 万人 | 2024 年 61 万，95% 在非洲区域，那里约四分之三是五岁以下，[WHO](https://www.who.int/news-room/fact-sheets/detail/malaria) |
@@ -74,9 +81,10 @@
 ## 画的是示意的地方
 
 - **颜色**全是加的，分子没有颜色。四种字母各一个颜色，U 和 T 同色。红色只给链子和血红蛋白，黄色只给变了的那颗。界面左下一直写着「颜色是加的」。
-- **动作**都放慢了，倍数写在画面旁边。镜头从纳米到微米一路放大缩小，经过的分子没有按真实时间走。
+- **并排**：左边是纳米，右边是微米，差了约三千倍，接缝是画出来的。
+- **动作**：血流放慢的倍数写在氧气滑杆上面。镜头从纳米到微米一路放大缩小，经过的分子没有按真实时间走。
 - **拥挤**：真实的细胞质和细胞核里挤满分子，这里清掉了。装满血红蛋白的那一幕按约 5 毫摩尔的密度摆，比较接近真的。
-- **剪接、加帽、加尾**没有画，界面有一句话说明。信使 RNA 是裸的，真实的它身上挂满蛋白。
+- **剪接、加帽、加尾**没有画，「哪些是示意」里有说明。信使 RNA 是裸的，真实的它身上挂满蛋白。
 - **核孔**：信使 RNA 出去时裹着蛋白，这里只画了一条线穿过去。
 - **折叠**：只把散着的链子过渡到最后的样子。血红素和 α 链来的次序是简化的。
 - **纤维**：双股用 2HBS 的实测位置，七对怎么围成一根、一圈 270 纳米是按文献摆的（有的文献把 270 纳米算作半圈）。同一根里各股的错位是大致的。
