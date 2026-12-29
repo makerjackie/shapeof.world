@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import { ease, EVEREST, MAX_DEPTH, SOURCE_X, SOURCE_Y, SOURCE_Z } from './model'
+import { INCIDENT, offset, POST_METRES, POSTS, RIGHT, TOWARDS } from './relief'
 import { readAsset } from './unpack'
 import { planeVertex, seaSurface, type Uniforms, water } from './water'
 import relief from './art/everest.bin?url'
@@ -11,28 +12,30 @@ export async function unpackSummit(data:Uint8Array<ArrayBuffer>) {
   await MeshoptDecoder.ready
   const input = new DataView(data.buffer,data.byteOffset)
   const n = input.getUint16(0,true), metres=input.getUint16(2,true), count=n*n
-  if (n!==257 || metres!==54) throw new Error('Unknown relief')
+  if (n!==POSTS || metres!==POST_METRES) throw new Error('Unknown relief')
   const raw=new Uint8Array(count*4)
   MeshoptDecoder.decodeVertexBuffer(raw,count,4,data.subarray(4))
   const heights = new DataView(raw.buffer)
-  const positions=new Float32Array(3*count), shade=new Float32Array(2*count)
+  const positions=new Float32Array(3*count), shade=new Float32Array(3*count)
   const faces:number[]=[]
   const centre = (n-1)/2
   for(let j=0;j<n;j++) for(let i=0;i<n;i++) {
     const k=j*n+i
     const h = i===centre && j===centre ? EVEREST : heights.getUint16(k*4,true)
-    positions[3*k] = (i-centre)*metres
+    positions[3*k] = offset(i)
     positions[3*k+1] = h
-    positions[3*k+2] = (j-centre)*metres
-    shade[2*k] = raw[4*k+2]/63
-    shade[2*k+1] = raw[4*k+3]/31
+    positions[3*k+2] = offset(j)
+    const surface=raw[4*k+3]
+    shade[3*k] = raw[4*k+2]/63
+    shade[3*k+1] = (surface>>5)/7
+    shade[3*k+2] = (surface&31)/30 - .5
     if (i && j && (h || positions[3*(k-n-1)+1] || positions[3*(k-1)+1] || positions[3*(k-n)+1])) {
       faces.push(k-n-1,k-1,k,k-n-1,k,k-n)
     }
   }
   const g = new T.BufferGeometry().setIndex(faces)
   g.setAttribute('position',new T.BufferAttribute(positions,3))
-  g.setAttribute('irradiance',new T.BufferAttribute(shade,2))
+  g.setAttribute('irradiance',new T.BufferAttribute(shade,3))
   g.computeVertexNormals()
   return g
 }
@@ -45,56 +48,74 @@ const float trenchDepth = ${MAX_DEPTH}.0;
 const float summit = ${EVEREST};
 `
 const vertex=units+ /* glsl */`
-attribute vec2 irradiance;
+attribute vec3 irradiance;
 uniform float uAspect,uCompare;
 varying vec3 pos, N;
-varying vec2 visibility;
+varying vec3 visibility;
 void main(){
-  pos=position;
-  N=normal;
+  const vec2 right=vec2(${RIGHT.join(',')});
+  const vec2 eye=vec2(${TOWARDS.join(',')});
+  pos=vec3(dot(right,position.xz),position.y,dot(eye,position.xz));
+  N=vec3(dot(right,normal.xz),normal.y,dot(eye,normal.xz));
   visibility=irradiance;
   float drop=smoothstep(.16,.908,uCompare);
   float w=(1.+.14*(1.-drop))*bounds.w;
-  float above=position.y/trenchDepth;
-  float x=bounds.x+position.x/trenchDepth*bounds.z*w/uAspect;
+  // A shallow upward view gives the headwall depth. The summit and
+  // entire reference plane stay fixed on the same vertical scale.
+  float tilt=smoothstep(0.,3740.,position.y)*(1.-smoothstep(8420.,summit,position.y));
+  float above=(position.y-.19*pos.z*tilt)/trenchDepth;
+  float x=bounds.x+pos.x/trenchDepth*bounds.z*w/uAspect;
   float y=bounds.y+bounds.z*(1.-above+(1.-drop)*.825);
-  gl_Position=vec4(x*2.-1.,y*2.-1.,-position.z*.00013,1.);
+  gl_Position=vec4(x*2.-1.,y*2.-1.,-pos.z*.000068,1.);
 }`
 const fragment = water + units + /* glsl */`
 varying vec3 pos,N;
-varying vec2 visibility;
+varying vec3 visibility;
 void main() {
   vec2 uv=gl_FragCoord.xy/uFrame;
   float top=bounds.y+bounds.z;
   if (uv.y>=top) discard;
-  vec2 p=vec2(pos.x,pos.y)+pos.z*vec2(.26,.453);
   vec3 n=normalize(N);
-  vec2 faults=vec2(p.x+.24*p.y,p.y-.22*p.x);
-  faults.x += 18.*smoothNoise(p*.0032);
-  float ridge=fBm(faults*vec2(.033,.0036));
-  float snowLine=fBm(faults*vec2(.0061,.003));
-  vec3 frost=random4(faults*.043).rgb-.5;
-  float layer=sin((faults.y+ridge*29.)*.27);
-  vec3 light=normalize(vec3(-.998,.38,.063));
-  n=normalize(n+.43*frost+.13*(random4(p*.14).rgb-.5));
-  float nl=max(.0,dot(n,light));
+  // The snow is on the upright terrain before inversion. Account for
+  // the north-facing lee, more sheltered couloirs and exposed rock ribs.
+  vec2 p=pos.xy+pos.z*vec2(.253,.071);
+  float breakUp=fBm(p*.00274);
+  vec2 q=vec2(p.x-.253*p.y,p.y-.224*p.x)+vec2(116.,134.)*(breakUp-.5);
+  float strata=fBm(q*vec2(.0037,.0175));
+  float spurs=fBm(vec2(p.x+.32*p.y+221.*breakUp,p.y)*vec2(.011,.0054));
+  vec3 grain=random4(q*.039).rgb-.5;
+  float shelf=smoothNoise(q*vec2(.0051,.025)+vec2(41.,spurs));
   float exposure=visibility.x;
-  float steep=clamp(n.y,0.,1.);
-  float upper=smoothstep(2860.,6560.,pos.y);
-  float cover=smoothstep(.626,.815,.68*steep+.55*snowLine+.32*ridge+.087*frost.g+.112*upper-.289);
-  float direct=visibility.y*nl;
-  float bands=1.+.104*layer+frost.x*.49+.73*(ridge-.5);
-  vec3 stone=mix(vec3(.058,.044,.035),vec3(.256,.207,.162),ridge);
-  vec3 albedo=mix(stone,vec3(1.,.996,.946),cover)*bands;
-  vec3 cold=vec3(.156,.26,.401)*exposure*(.26+.51*steep);
-  vec3 sun=vec3(1.18,1.026,.864)*direct;
-  vec3 c=albedo*(cold+sun);
-  c*=.41+.55*upper;
-  float skin=1.-smoothstep(.0,.39,abs(n.z));
-  c+=vec3(.048,.084,.116)*skin*(.28+.67*exposure)*(.133+cover);
-  float haze=exp(-pos.y*.00086);
-  c=mix(c,vec3(.13,.334,.437)*(.46+.43*exposure),.59*haze);
-  c*=.75+.25*smoothstep(.0,2850.,pos.z);
+  float rib=visibility.z;
+  float north=dot(n.xz,vec2(${RIGHT[1]},${TOWARDS[1]}));
+  float level=clamp(n.y,0.,1.);
+  float drift=(breakUp-.5)*.41+(spurs-.5)*.31+(strata-.5)*.47+(shelf-.5)*.245;
+  float climate=smoothstep(2200.,6140.,pos.y+515.*north+1450.*drift);
+  float settled=level+drift*.745+.073*north+.1*(.72-exposure)-.313*rib+.079*grain.x;
+  float cover=climate*smoothstep(.478,.746,settled+.021*climate);
+  float seam=1.-smoothstep(.0,.094,abs(strata-.473));
+  float rubble=spurs*.57+strata*.41+grain.x*.219;
+  vec3 stone=mix(vec3(.026,.025,.028),vec3(.173,.162,.144),rubble);
+  stone*=.48+.38*breakUp-.293*seam+.22*shelf+.72*rib;
+  vec3 snow=vec3(.91,.964,1.)*(.84+.241*strata+.118*grain.g);
+  vec3 albedo=mix(stone,snow,cover);
+
+  vec3 light=normalize(vec3(${INCIDENT.join(',')}));
+  float edge=pow(1.-abs(n.z),3.);
+  vec3 cracks=vec3(spurs-.5,strata-.5,breakUp-.5);
+  n=normalize(n+(grain*.45+cracks*1.049+vec3(.0,shelf-.5,.0)*.53)*(1.-.59*cover));
+  float diffuse=max(0.,dot(n,light)+.053);
+  float direct=diffuse*(.283+.717*visibility.y);
+  vec3 sun=vec3(1.91,1.65,1.24)*direct;
+  vec3 fill=vec3(.09,.205,.371)*(.132+.868*exposure)*(.55+.45*level);
+  vec3 c=albedo*(sun+fill);
+  c+=vec3(.132,.389,.622)*edge*(.174+.826*exposure)*(.59+.41*cover);
+  // Light near the surface scatters into the water between the spurs.
+  float haze=exp(-pos.y*.000578);
+  float distanceInWater=exp(-max(0.,pos.z)*.00024);
+  c*=.67+.33*smoothstep(.0,4100.,pos.y);
+  c=mix(c,vec3(.045,.16,.235)*(.65+.35*exposure),.57*haze+.127*distanceInWater);
+  c+=vec3(.08,.26,.327)*haze*(.32+.54*breakUp);
   float alpha=smoothstep(0.,.12,uCompare)*smoothstep(.0,.013,top-uv.y);
   gl_FragColor=vec4(finish(c),alpha);
 }`
@@ -197,7 +218,7 @@ export class HeightComparison {
     const y=T.MathUtils.lerp(.5+.5*p.y,tall ? .218 : low ? .228 : .178,fixed)
     const x=T.MathUtils.lerp(.5+.5*p.x,tall ? .5 : .62,fixed)
     const top=tall ? .675 : .866
-    this.bounds.value.set(x,y,top-y,tall ? 1.13 : 1.27)
+    this.bounds.value.set(x,y,top-y,tall ? .755 : .91)
     const auto=gl.autoClear
     gl.autoClear=false
     gl.clearDepth()

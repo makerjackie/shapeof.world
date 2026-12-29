@@ -1,14 +1,16 @@
 import * as T from 'three'
+import { ease } from './model'
 import { sequence, Shapes, type XYZ } from './organic'
+import { colonies, type Strip } from './osedax'
 
 export const WHALE_X = -11.65
 
 /** A schematic baleen whale fall, partly disarticulated on its side.
  * The long axis lies across the ROV's field of view. Z+ points to the rostrum. */
-export function skeleton() {
+export function* skeleton() {
   const s = new Shapes(), random = sequence(786445)
   const { sin, cos } = Math
-  const sites: XYZ[] = []
+  const patches: Strip[] = []
 
   // Occipital shield, paired temporal openings, lower jaws and long maxillae.
   s.pebble([-.31,.53,3.19],[.512,.548,.54],1,.189,26)
@@ -34,11 +36,11 @@ export function skeleton() {
       side(.976,.141,4.624),side(.681,.122,5.31),side(.32,.108,5.927),
       side(.134,.091,6.192)],[.173,.173,.141,.128,.115,.081,.068],1,.73,14,39)
     s.shaft([side(.988,.177,3.443),side(.939,.354,3.449),side(.871,.434,3.471)],[.124,.095,.033],1,.71,9)
-    sites.push(side(.54,.76,3.15),side(.347,.672,3.761),side(.92,.301,4.64))
   }
 
   // Vertebral centra have flared end plates, neural spines and paired processes.
   for (let i=0; i<38; i++) {
+    if (i%8===0) yield
     const z = 2.782 - i*(.192+.00135*i) + .042*random()
     const t = i/37
     const x = -.36-.27*sin(7*t)-.623*t*t+.151*t*random()
@@ -47,17 +49,21 @@ export function skeleton() {
     const len = .16+.068*sin(t*4.1)
     const b = .205*sin(i*1.343)+.452+.712*t
     const at = (dx:number,dy:number,dz:number): XYZ => [x+dx*cos(b)-dy*sin(b),y+dx*sin(b)+dy*cos(b),z+dz]
-    s.loft(8,15,1,(j,a,q)=>{
+    const centrum = s.loft(8,15,1,(j,a,q)=>{
       const rd = r*[.14,.89,.995,1.029,.883,.971,1.02,.93,.113][j]*(1+.053*sin(3*a+.76*i)+.042*random())
       return at(rd*cos(a),rd*sin(a),(q-.5)*len+.008*sin(a*2))
     })
-    s.shaft([at(0,.55*r,0),at(.04*r,1.55*r,.016),at(-.12*r,2.73*r,-.046),at(-.29*r,3.12*r,-.11)],[r*.49,r*.65,r*.341,r*.233],1,1.47,8,9)
+    const spine = s.shaft([at(0,.55*r,0),at(.04*r,1.55*r,.016),at(-.12*r,2.73*r,-.046),at(-.29*r,3.12*r,-.11)],[r*.49,r*.65,r*.341,r*.233],1,1.47,8,9)
     for (const f of [-1,1]) {
       s.shaft([at(.44*r*f,0,0),at(1.43*r*f,.33*r,.01),at(2.44*r*f,.43*r,-.032)],[r*.39,r*.38,r*.248],1,1.67,7,6)
     }
-    if (i%3===1) sites.push(at(.41*r,1.2*r,0))
+    if (i>3 && i<33 && i%5!==3) {
+      patches.push({ start:centrum, sides:15, from:1, to:7, count:Math.round(310*r) })
+      if (i%3!==1) patches.push({ start:spine, sides:8, from:4, to:8, count:Math.round(376*r) })
+    }
   }
 
+  yield
   // One side of the rib cage still arches above the sediment. The other side
   // has fallen flat. Several of the outer ribs have broken free and rotated.
   for (let i=0;i<12;i++) {
@@ -71,11 +77,15 @@ export function skeleton() {
       [w-.067,-.031,tip-.125]]
     if(i===6) path.splice(4)
     if(i===9 || i===1) for(const p of path) { p[1]*=.48; p[2]-=.28 }
-    s.shaft(path,[.086,.078,.064,.053,.05,.046,.033],1,.73,12,27)
-    sites.push(high,[.448*w,.96*h,z-.264])
+    const rib=s.shaft(path,[.086,.078,.064,.053,.05,.046,.033],1,.73,12,27)
+    if(i!==3 && i!==10) {
+      const from=5+(i*5)%6, to=i===6 ? 25 : 12+(i*5)%7
+      patches.push({ start:rib, sides:12, from, to, count:116+i%4*28 })
+    }
     s.shaft([[-.581,.27,z],[-.846,.186,z+.081],[-.73-w*.46,.109,z-.043],
       [-.56-w,.061,tip+.122],[-.49-w,.036,tip-.279]],[.093,.065,.053,.048,.034],1,1.13,10,18)
   }
+  yield
   // A blade-like scapula, humerus, radius and ulna, partly buried digits.
   s.loft(10,15,1,(_i,a,t)=>{
     const width = (.075+.549*t)*(1-.85*Math.max(0,t-.85)*6.66)
@@ -97,18 +107,36 @@ export function skeleton() {
     const a=random()*Math.PI*2, r=1.08+random()**2
     s.pebble([r*cos(a),.04,r*sin(a)*2.4],[.045,.038,.066],3,.087,6,a)
   }
-  // Branches of Osedax plumes on exposed bone.
-  for (const [x,y,z] of sites) {
-    const cluster = random()
-    if (cluster < .36) continue
-    const offset = (random()-.5)*.12
-    for(let j=0;j<8+cluster*17;j++){
-      const a=random()*6.283, high=.032+.079*random()**2
-      const p=x+offset+.094*cos(a)*random(), q=z+.13*sin(a)*random()
-      s.shaft([[p,y-.051,q],[p,y+.022,q],[p+.04*cos(a),y+high,q+.05*sin(a)]],[.007,.013,.019,.002],2,.66,5,5)
+  yield
+  const geometry = s.build()
+  yield
+  weather(geometry)
+  geometry.translate(WHALE_X,0,0)
+  yield
+  return { geometry, plumes:colonies(geometry,patches) }
+}
+
+/** A local height envelope for sediment retained between bones. Encode
+ * shelter in the fractional part of the bone material, from 1 to 2.
+ * One pass over the static skeleton; no screen-space grain or stain mask. */
+function weather(geometry:T.BufferGeometry) {
+  const { position:p, kind }=geometry.attributes
+  const stride=96, cells=new Float32Array(stride*233)
+  const cell=(i:number)=>Math.round(46+p.getX(i)*16)+stride*Math.round(116+p.getZ(i)*16)
+  for(let i=0;i<p.count;i++){
+    if(kind.getX(i)===1) {
+      const k=cell(i)
+      cells[k]=Math.max(cells[k],p.getY(i))
     }
   }
-  const geometry = s.build()
-  geometry.translate(WHALE_X,0,0)
-  return geometry
+  const offsets=[-stride-1,-stride,-stride+1,-1,1,stride-1,stride,stride+1]
+  for(let i=0;i<p.count;i++){
+    if(kind.getX(i)!==1) continue
+    const k=cell(i), y=p.getY(i)
+    let cover=0
+    for(const d of offsets) {
+      cover+=ease(.0,.14,cells[k+d]-y)+.52*ease(.0,.24,cells[k+2*d]-y)
+    }
+    kind.setX(i,1+.66*cover/(8*1.52)+.34*ease(.02,.18,cells[k]-y))
+  }
 }

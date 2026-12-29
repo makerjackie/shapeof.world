@@ -56,27 +56,31 @@
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 回收长度（厘米） | 2.75 | 2.60 | 2.95 | 2.60 | 2.55 |
 
-样本有离散。画面只追踪最大水深对应的保留形变。到 650 米用归一化指数曲线降至原线尺寸的 55%，随后平滑过渡至 2,200 米的 52% 和 3,300 米的 51%。没有同一只杯子的实时记录和万米测量，之后保持这个比例，回升不放大。普通杯子的初始高约 11.2 厘米、口径约 9.1 厘米、两道墨线和挂法是建模选择，未声称此次海试带了这个杯子。近景上标有形变示意。
+样本有离散。画面只追踪最大水深对应的保留形变。到 650 米用归一化指数曲线降至原线尺寸的 55%，随后平滑过渡至 2,200 米的 52% 和 3,300 米的 51%。没有同一只杯子的实时记录和万米测量，之后保持这个比例，回升不放大。普通杯子的初始高约 11.2 厘米、口径约 9.1 厘米、两道墨线和挂法是建模选择，未声称此次海试带了这个杯子。两只杯子共用同一截面和墨线。回看时，左杯代表留在母船上的对照，右杯保留已经发生的压缩。两杯等距且底部齐平，近景标有形变示意。
 
 ## 海雪、鲸落与海沟
 
 | 内容 | 依据和边界 |
 | --- | --- |
-| 海雪 | [NOAA，Marine snow](https://oceanservice.noaa.gov/facts/marinesnow.html)。上层有机残骸等下沉，可向深海输送能量。镜头随艇下潜时颗粒相对向上，停下后缓慢下沉。体积、流速和聚集程度是示意。 |
+| 海雪 | [NOAA，Marine snow](https://oceanservice.noaa.gov/facts/marinesnow.html)。上层有机残骸等下沉，可向深海输送能量。镜头随艇下潜时颗粒相对向上，停下后缓慢下沉。近处的絮团放大并做景深模糊，体积、流速和聚集程度为示意。 |
 | 4,000 米的平原 | [NOAA，大洋深海平原](https://oceanexplorer.noaa.gov/ocean-fact/what-are-abyssal-plains/)常见水深约 3,000 至 6,000 米。用一处倾斜边缘让艇能顺着侧面潜到更深处，水平间距及与鲸骨的相对高度有压缩。 |
-| 鲸落 | [NOAA，鲸落](https://oceanservice.noaa.gov/facts/whale-fall.html)、[MBARI，鲸骨群落](https://www.mbari.org/news/whale-falls-islands-of-abundance-and-diversity-in-the-deep-sea/)。鲸骨有机物，包括骨内油脂，可经微生物作用支持食物网数年到数十年。红色簇状物示意 [Osedax 食骨蠕虫](https://www.mbari.org/news/an-inordinate-fondness-for-bone-eating-worms/)，放大了羽状鳃。 |
+| 鲸落 | [NOAA，鲸落](https://oceanservice.noaa.gov/facts/whale-fall.html)、[MBARI，鲸骨群落](https://www.mbari.org/news/whale-falls-islands-of-abundance-and-diversity-in-the-deep-sea/)。鲸骨有机物，包括骨内油脂，可经微生物作用支持食物网数年到数十年。只参考公开影像的形态和颜色。骨面由局部遮蔽、朝向和离底高度控制沉积，露出的边缘磨白，暗褐色过渡和细孔都由程序计算。仅凭颜色不能确定鲸落年限。 |
+| 食骨蠕虫 | 参照 [MBARI 的 Osedax 观察](https://www.mbari.org/news/an-inordinate-fondness-for-bone-eating-worms/)和[雌虫羽鳃近照](https://annualreport.mbari.org/2017/story/uncovering-the-deep-sea-world-of-bone-eating-worms)。外露羽鳃在水流中摆动。用四片细羽表现一株，根部按三角面位置落在肋骨和脊椎上缘。基准长度取 17 至 43 毫米，远处有最小像素宽度。长度、密度、粉红色及摆动幅度为可视化选择。 |
 | 须鲸骨架 | 按 [史密森学会灰鲸骨架](https://ocean.si.edu/ocean-life/marine-mammals/gray-whale-makes-its-way-smithsonian)和 MBARI 鲸落影像推定头骨、下颌、肋骨、前肢和散落的脊椎。总长取约 12 米，骨数、姿态和侵蚀程度是示意，未复原特定个体。 |
-| 海沟 | [伍兹霍尔海洋研究所，深渊带](https://www.whoi.edu/ocean-learning-hub/ocean-topics/how-the-ocean-works/ocean-zones/hadal-zone/)通常从约 6,000 米算起。两侧断崖取意于[马里亚纳海沟地形研究](https://doi.org/10.1029/2001GL013595)。画面压缩了宽度，并非实测剖面。 |
+| 海沟 | [伍兹霍尔海洋研究所，深渊带](https://www.whoi.edu/ocean-learning-hub/ocean-topics/how-the-ocean-works/ocean-zones/hadal-zone/)通常从约 6,000 米算起。两侧断崖取意于[马里亚纳海沟地形研究](https://doi.org/10.1029/2001GL013595)。从侧前方仰视，层理、裂隙、灯在岩面上的落点和岩壁间距为示意。画面压缩了宽度，并非实测剖面。 |
 
 ## 沟底与倒放的珠峰
 
 - [挑战者深渊的最深处](https://oceanservice.noaa.gov/facts/oceandepth.html)约为 10,935 米。场景用奋斗者号本次坐底的 10,909 米比较海拔。以海平面为共同零点，按[中尼联合公布的雪面高程](https://giwmscdntwo.gov.np/media/pdf_upload/sd%20journal%202078_yvrpebb.pdf#page=73)计算，`10,909 − 8,848.86 = 2,060.14 米`，显示到整米。比较忽略潮汐和当地基准面的差异。
-- [尼泊尔旅游部门，登山资料第 17 页](https://giwmscdntwo.gov.np/media/pdf_upload/Facts%202025%20Final_jktttlf.pdf#page=17)给出峰区位置。峰区高程用 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) 的一角秒 Skadi 瓦片 [N27E086](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N27/N27E086.hgt.gz) 和 [N28E086](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N28/N28E086.hgt.gz)。取近峰顶采样点北纬约 27.98889°、东经约 86.92556°，栅格读数为 8,748 米。用 212 米尺度的高斯修正使中心对齐公布的峰顶高程。
-- `node scripts/deep-dive/everest.mjs [瓦片目录]` 按 54 米采样间隔生成 257 × 257 高程网及坡面明暗，输出 `art/everest.bin`。峰顶周围约 2.11 公里内采用修正的高程，向外把山脊延续到示意的海平面山脚。现场标注山体下段示意。纵向高度和差值线共用同一比例，横向宽度随构图调整。山、远处沟壁和艇灯光点是比高用的剖面示意，能同时看清全程的光照不用于光学计算。
+- [尼泊尔旅游部门，登山资料第 17 页](https://giwmscdntwo.gov.np/media/pdf_upload/Facts%202025%20Final_jktttlf.pdf#page=17)给出峰区位置。取 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) 一角秒 Skadi 高程瓦片 [N27E086](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N27/N27E086.hgt.gz)、[N28E086](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N28/N28E086.hgt.gz)、[N27E087](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N27/N27E087.hgt.gz)、[N28E087](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N28/N28E087.hgt.gz)。末两张供山体延伸和边界采样使用。
+- 中心取北纬约 27.98889°、东经约 86.92556° 的近峰顶采样点，原读数 8,748 米。雷达栅格无法分辨很尖的峰顶。只在顶端加 `100.86 exp[−(r/212)²]` 米，`r` 为距中心的水平距离，单位米。由此把中心对齐公布的雪面高程。修正尺度是建模选择。其余高程经双线性插值后取整到米，不表示有一米的测量精度。
+- 以东、北为网格正向，沿山脊和山口手选 24 个方向的边界，避开洛子峰、努子峰等邻峰。边界内共 24,345 个网格点。东侧谷地保留到约 5,386 米，距顶高差约 3,463 米。各坡面在不同高度接入示意段，山口附近较早。对照 [NASA 北坳及山脊影像](https://science.nasa.gov/earth/earth-observatory/north-col-of-mount-everest-48603/)及[英国登山队西南壁照片](https://www.alpinejournal.org.uk/Contents/Contents_1976_files/AJ%201976%203-14%20Boardman%20Everest.pdf#page=2)检查峰形。`detail.test.ts` 对照原始瓦片的独立插值，检查东北脊脊线和两侧、西南壁沟槽横断面及东侧谷底。
+- `node scripts/deep-dive/everest.mjs [瓦片目录]` 生成 257 × 257 网格，中心间距约 27 米，向外逐渐放宽。各点高程、天空可见度、侧光遮挡和坡面凹凸压入 `art/everest.bin`。边界外保留邻谷局部起伏，去除区域海拔趋势，添加不规则支脊后延展至海平面。画面已标注山体下段示意。
+- 镜头从西南偏西看向峰顶。积雪按倒置前的坡度、朝向、凹凸和海拔估计，未重建特定日期的雪况。为显出山体前后关系，山腰做斜投影。水面、峰顶、沟底和差值线共用纵向比例，横向宽度随构图调整。比较画面的山体、沟壁、光束和放大的艇灯用于比高，未套用下潜时的光衰减。
 
 ## 制作与许可
 
 - 运行 `node scripts/deep-dive/build.mjs` 可由本站代码生成艇体、表面细节和阴影，再用 Meshopt 编码并 gzip 压缩为 `art/fendouzhe.bin`。`model.test.ts` 读取实际文件核对边界、索引、法线和材质，也检验光路与拖动换算。
-- 珠峰高程按 [Terrain Tiles 各区域数据及署名说明](https://github.com/tilezen/joerd/blob/master/docs/attribution.md#srtm)使用 SRTM 公有领域数据，参见 [USGS EROS 数据档案](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-digital-elevation-shuttle-radar-topography-mission-srtm)。SRTM data courtesy of the U.S. Geological Survey. Terrain Tiles was accessed on 2026-12-29 from https://registry.opendata.aws/terrain-tiles/. 站内资料页亦有署名。
-- 艇体、水母、泡沫杯、鲸骨、海床、材质、水面和光效均为原创。海浪、入水、开关、艇内震动、坐底和抛载由 Web Audio 的滤波噪声与短衰减振动合成。加载图截自本场景，未使用第三方模型、照片纹理、环境贴图、商标、录音或视频。上列照片与论文只用于核对事实和观察外形。原创代码和内容遵循仓库根目录的 [LICENSING.md](../../../../../LICENSING.md)。
+- 珠峰采用 NASA 与美国国家地理空间情报局（NGA）的 SRTM 数据。按 [Terrain Tiles 各区域数据及署名说明](https://github.com/tilezen/joerd/blob/master/docs/attribution.md#srtm)使用公有领域数据，参见 [USGS EROS 数据档案](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-digital-elevation-shuttle-radar-topography-mission-srtm)。SRTM data courtesy of the U.S. Geological Survey. Terrain Tiles was accessed on 2026-12-29 from https://registry.opendata.aws/terrain-tiles/. 站内资料页亦有署名。
+- 艇体、水母、泡沫杯、鲸骨、海床、材质、水面和光效均为原创。海浪、入水、开关、艇内震动、坐底和抛载由 Web Audio 的滤波噪声与短衰减振动合成。舱内的低敲击与短摩擦分别由不等间距的接触脉冲激发多个衰减振动，再与自制双声道短脉冲响应卷积。越深声响越稀是叙事处理，未根据真实耐压舱声学记录推算。封面与分享图截自本场景，未使用第三方模型、照片纹理、环境贴图、商标、录音或视频。上列照片与论文只用于核对事实和观察外形。原创代码和内容遵循仓库根目录的 [LICENSING.md](../../../../../LICENSING.md)。
 - 使用项目已有的 [Three.js](https://github.com/mrdoob/three/blob/dev/LICENSE)、[meshoptimizer](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md) 和 [Phosphor](https://github.com/phosphor-icons/react/blob/main/LICENSE) 的 MIT 许可版本。未增加运行时依赖。

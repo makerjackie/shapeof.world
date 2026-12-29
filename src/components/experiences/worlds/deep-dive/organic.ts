@@ -7,6 +7,13 @@ export function sequence(seed: number) {
   return () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296)
 }
 
+/** Finish a partially prepared model synchronously on a depth jump. */
+export function finish<T>(model:Generator<void,T>):T {
+  let step=model.next()
+  while(!step.done) step=model.next()
+  return step.value
+}
+
 /** Loft closed contours into one indexed mesh. Nonrepeating cross sections
  * for bone ends, ribs, pebbles and soft tissue. Each contour shares normals. */
 export class Shapes {
@@ -27,6 +34,7 @@ export class Shapes {
         this.index.push(i-sides,i,next,next,next-sides,i-sides)
       }
     }
+    return start
   }
 
   pebble([x,y,z]:XYZ,[w,h,d]:XYZ,kind:number,rough=.15,sides=9,lean=0) {
@@ -45,7 +53,7 @@ export class Shapes {
     const normal = new T.Vector3(), tangent = new T.Vector3(), binormal = new T.Vector3()
     const node = new T.Vector3()
     const offset = this.rand()*72
-    this.loft(sections,sides,kind, (j,a,t) => {
+    return this.loft(sections,sides,kind, (j,a,t) => {
       if (a === 0) {
         curve.getPoint(t,node)
         curve.getTangent(t,tangent)

@@ -2,10 +2,10 @@ import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { isWorldPaused } from '~/lib/world-playback'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
-import { ease, jellyVisible, workLight, SEDIMENT_TIME, SOURCE_X, SOURCE_Y, SOURCE_Z, stopAt, sunlight, travel, type Stop } from './model'
+import { cupReturned, ease, jellyVisible, workLight, SEDIMENT_TIME, SOURCE_X, SOURCE_Y, SOURCE_Z, stopAt, sunlight, travel, type Stop } from './model'
 import { hullFragment, hullVertex } from './paint'
 import { oceanFragment, planeVertex, uniformSet } from './water'
-import { snow } from './snow'
+import { flocs, snow } from './snow'
 import { CloseFocus } from './focus'
 import { Crown } from './crown'
 import { readAsset, unpack } from './unpack'
@@ -42,10 +42,16 @@ export class Dive {
   private u = uniformSet()
   private crown = new Crown(this.u)
   private focus = new CloseFocus()
+  private flakes=flocs(this.u)
   private cup = new Cup(this.u)
+  private pair = 0
   private lights = new Flashes(this.u)
   private bed = new Bed(this.u)
   private trench = new Trench(this.u)
+  private readonly walls = this.prepareWalls()
+  // Prepare the next encounter in short pieces on existing frames. No
+  // additional render loop or timer. A jump finishes only what it needs.
+  private pending?: Generator<void> = this.prepare()
   private landing = new Landing(this.u)
   private mountain = new HeightComparison(this.u)
   private loadingRelief = false
@@ -54,19 +60,29 @@ export class Dive {
 
   constructor(canvas: HTMLCanvasElement, initial: View, private moved: (view: View) => void, private failed: () => void) {
     this.trip = new Journey(initial)
+    this.pair = Number(cupReturned(initial.depth,initial.deepest))
     this.u.uLamp.value = initial.lamp ? 1 : 0
     this.crown.body.add(this.lights.body)
     this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
+    // The custom shaders already apply the display transfer in finish().
+    // Use the same Three.js program variant as the offscreen focus pass.
+    // Both use an sRGB drawing buffer, with no extra material conversion.
+    this.renderer.outputColorSpace = T.LinearSRGBColorSpace
     const screen = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0], 3))
     this.ocean = new T.Mesh(screen, new T.ShaderMaterial({
-      vertexShader: planeVertex, fragmentShader: oceanFragment, uniforms: this.u, depthWrite: false, depthTest: false,
+      vertexShader: planeVertex, fragmentShader: oceanFragment, uniforms: this.u, depthWrite: false,
     }))
-    this.ocean.frustumCulled = false; this.ocean.renderOrder = -1
-    this.scene.add(this.ocean, snow(this.u), this.cup.group, this.crown.body, this.bed.group, this.trench.body, this.landing.body)
+    // The open-water triangle is at the far plane. Test it after the opaque
+    // hull, shelf and walls to avoid integrating beams hidden behind them.
+    this.ocean.frustumCulled = false
+    this.ocean.renderOrder = 1
+    this.scene.add(this.ocean, snow(this.u), this.flakes, this.cup.group, this.crown.body, this.bed.group, this.trench.body, this.landing.body)
     this.renderer.info.autoReset = false
     const resize = () => {
       this.width = Math.max(1, canvas.clientWidth); this.height = Math.max(1, canvas.clientHeight)
-      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1950000 / (this.width*this.height)))
+      const shortLandscape = this.width>this.height && this.height<=510
+      const pixels = shortLandscape ? 1080000 : 1950000
+      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(pixels / (this.width*this.height)))
       this.renderer.setPixelRatio(ratio)
       this.renderer.setSize(this.width, this.height, false)
       this.u.uFrame.value.set(canvas.width, canvas.height)
@@ -140,6 +156,33 @@ export class Dive {
       || hit(-4.47, .58, .33, Math.max(r, .069 * Math.min(this.width, this.height)))
   }
 
+  private *prepareWalls() {
+    yield* this.trench.wallsModel
+    this.renderer.compile(this.trench.body, this.camera, this.scene)
+  }
+
+  private *prepare() {
+    // Link the next materials before the first depth-of-field pass.
+    // No throwaway draws, extra animation frames or changes to visibility.
+    const { renderer, camera, scene } = this
+    this.focus.compile(renderer, camera)
+    yield
+    renderer.compile(this.cup.group, camera, scene)
+    yield
+    // Keep mesh generation off the first frame that allocates the
+    // offscreen target. It is safe to pause at any shallower depth.
+    while (this.depth < 60) yield
+    renderer.compile(this.crown.body, camera, scene)
+    yield
+    yield* this.bed.shelfModel
+    renderer.compile(this.bed.group, camera, scene)
+    yield
+    yield* this.walls
+    yield
+    yield* this.bed.floorModel
+    renderer.compile(this.bed.group, camera, scene)
+  }
+
   private tick = (time: number) => {
     this.frame = 0
     if (document.hidden || isWorldPaused() || !this.boat) return
@@ -147,6 +190,9 @@ export class Dive {
     this.last = time
     this.trip.tick(dt, this.calm, this.mountain.prepared)
     this.sound.update(this.trip.view,this.trip.release)
+    const pair=Number(cupReturned(this.depth,this.trip.view.deepest))
+    this.pair=this.calm ? pair : T.MathUtils.damp(this.pair,pair,6.8,dt)
+    if (Math.abs(this.pair-pair)<.002) this.pair=pair
     this.send()
     const u = this.u
     // The work light comes back on when leaving the jelly in either
@@ -161,6 +207,13 @@ export class Dive {
     if (!this.calm && !still) u.uTime.value += dt
     if (!this.resting || !still || time < this.firstPaint) this.render()
     this.resting = still
+    if (!this.calm && this.pending) {
+      const { phase } = this.trip.view
+      if (phase === 'water' && this.depth > 28 && this.pending.next().done) this.pending = undefined
+      // A shared view of the summit skips descent. Use the same work queue
+      // during ballast release, before the walls enter the ascending shot.
+      if (phase === 'compare' || phase === 'ascent') this.walls.next()
+    }
     if (this.trip.moving) this.active = time+5500
     if (!this.frame && (this.trip.moving || time < this.firstPaint || (!still && !this.calm && time < this.active))) {
       this.frame = requestAnimationFrame(this.tick)
@@ -183,17 +236,19 @@ export class Dive {
     u.uTravel.value = travel(z)
     u.uAltitude.value = clearance(z)
     u.uImpact.value = this.calm ? -1 : trip.touchdown
-    const f = placeCamera(camera,u,w,h,z,rising,lookUp,u.uImpact.value)
+    const f = placeCamera(camera,u,w,h,z,rising,lookUp,u.uImpact.value,this.pair)
     u.uMacro.value = f.cup
     u.uFloor.value = f.floor
     u.uRocks.value = f.rocks
-    u.uShelf.value = f.shelf
-    u.uFlurry.value = f.flurry
+    u.uRim.value = Math.max(f.floor,f.journeyUp,.71*f.rocks,.96*f.flurry,f.pullback)
+    u.uShelf.value = f.shelf*(1-f.journeyUp)
+    u.uFlurry.value = f.flurry*(1-f.journeyUp)
+    this.flakes.visible=u.uFlurry.value>.001
     if (f.shelf > 0) u.uAim.value.set(-11.4-slip(z),Math.min(.76,fallLevel(z)+.51),5.54-view.beam*8.78)
     else u.uAim.value.set(-8.86,-3.19,.58+3.2*Math.sin(z*.0019))
     const gain = 1+4.8*ease(22,240,z)+20*ease(220,570,z)
     u.uDay.value.fromArray(sunlight(z)).multiplyScalar(gain)
-    this.cup.update(view.deepest,time,z)
+    this.cup.update(view.deepest,time,z,f.pair)
     const encounter = this.crown.update(camera,f.tall,f.jelly)
     this.lights.update(z,time)
     film({ depth:z, camera, renderer:this.renderer, scene:this.scene, state:view, impact:trip.touchdown, comparison:lookUp })
@@ -209,7 +264,7 @@ export class Dive {
       const dark = u.uLamp.value === 0 && u.uDay.value.z < 2e-6
       this.focus.render(this.renderer,this.scene,camera,this.crown.body,encounter,dark)
     } else if (f.cup>.63) {
-      this.focus.render(this.renderer,this.scene,camera,this.cup.group,.62*ease(.63,.985,f.cup),false)
+      this.focus.render(this.renderer,this.scene,camera,this.cup.group,(.62+.36*f.pair)*ease(.63,.985,f.cup),false,f.pair)
     } else this.renderer.render(this.scene, camera)
     this.mountain.render(this.renderer,camera,f.tall,f.low)
   }

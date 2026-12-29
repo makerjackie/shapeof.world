@@ -96,7 +96,10 @@ void main(){
   vec3 iron = mix(vec3(.067,.052,.042),vec3(.349,.174,.068),oxidation)+.11*edge;
   float brightness = .26+.61*max(.0,dot(N,L))+.4*pow(max(.0,dot(N,normalize(L+V))),12.);
   vec3 direct = uDay*.54+uLamp*vec3(.346,.30,.258)*(.24+1.9*uFloor);
-  gl_FragColor=vec4(finish(iron*brightness*direct*toCamera(length(cameraPosition-p))),1.);
+  float distanceToEye=length(cameraPosition-p);
+  vec3 colour=iron*brightness*direct*toCamera(distanceToEye);
+  if (uRocks+uFlurry>.0) colour+=shafts(-V,distanceToEye)*smoothstep(.0,.36,uRocks+uFlurry);
+  gl_FragColor=vec4(finish(colour),1.);
 }`
 
 export class Landing {

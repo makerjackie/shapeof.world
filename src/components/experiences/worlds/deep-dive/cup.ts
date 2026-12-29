@@ -5,6 +5,8 @@ import { water, type Uniforms } from './water'
 export const RIM = new T.Vector3(-4.628,.354,.976)
 export const CUP_AIM = RIM.clone().add(new T.Vector3(0,-.053,0))
 
+const HEIGHT=.112, LEFT=-.039, RIGHT=.055
+
 const vertex = /* glsl */`
 varying vec3 local, pos, N;
 void main(){
@@ -14,6 +16,7 @@ void main(){
   gl_Position = projectionMatrix*viewMatrix*vec4(pos,1.);
 }`
 const foam = water + /* glsl */`
+uniform float paired;
 varying vec3 local, pos, N;
 void main() {
   float a = atan(local.x,local.z);
@@ -57,9 +60,17 @@ void main() {
   fill += spotlight(pos)*vec3(1.42,1.08,.914)*(.224+.41*grazing+.129*rim+.249*max(.0,-dot(n,L)));
   fill += uLamp*vec3(.122,.111,.089)*(.4+.67*max(.0,dot(n,normalize(vec3(-.8,.53,.4)))));
   vec3 c = colour*fill*ao*toCamera(length(cameraPosition-pos));
-  gl_FragColor = vec4(finish(sensor(c)),1.);
+  vec3 diffuse = vec3(1.,.947,.855)*(.139+.856*max(0.,dot(n,normalize(vec3(-.79,.687,.38)))));
+  diffuse+=vec3(.168,.212,.264)*(.622+.48*rim+.24*n.y);
+  c=mix(c,colour*diffuse*ao,paired);
+  #ifdef CONTROL_CUP
+    gl_FragColor=vec4(finish(c),paired);
+  #else
+    gl_FragColor=vec4(finish(sensor(c)),1.);
+  #endif
 }`
 const twine = water + /* glsl */`
+uniform float paired;
 varying vec3 local, pos, N;
 void main() {
   vec3 n = normalize(N);
@@ -69,7 +80,33 @@ void main() {
   float fibre = .8+.21*sin(local.y*9400.+local.z*1700.);
   vec3 c = (vec3(.24,.155,.073)*fibre*(.27+.63*max(.0,dot(n,L)))+vec3(.086*spec))
     * (spotlight(pos)+uDay)*toCamera(length(cameraPosition-pos));
-  gl_FragColor = vec4(finish(sensor(c)),1.);
+  gl_FragColor=vec4(finish(sensor(c)),1.-smoothstep(.0,.37,paired));
+}`
+
+// A single work surface, with contact at the rolled foot of each cup.
+// It only exists in the comparison. The reference cup never travels down.
+const worktop=water+/* glsl */`
+uniform float paired, retained;
+varying vec3 local;
+float occlusion(vec2 p,float size) {
+  vec2 v=p/size;
+  float foot=length(v);
+  vec2 s=vec2(.91*v.x-.415*v.y,.415*v.x+.91*v.y);
+  float blur=.025+.24*max(0.,s.x);
+  float shadow=exp(-sq((s.x-.061)/.076)-sq(s.y/blur));
+  return (1.-.69*shadow)*(.21+.79*smoothstep(.026,.041,foot));
+}
+void main() {
+  vec2 p=local.xz;
+  vec2 stroke=vec2(p.x,p.y+.063*p.x);
+  float tooth=random4(stroke*vec2(288.,6300.)).z-.5;
+  float patina=fBm(p*23.)+.19*smoothNoise(p*488.);
+  float a=occlusion(p-vec2(${LEFT},0.),1.)*occlusion(p-vec2(${RIGHT},0.),retained);
+  float bevel=smoothstep(-.145,-.141,p.y)*(1.-smoothstep(-.141,-.137,p.y));
+  vec3 c=mix(vec3(.042,.057,.066),vec3(.097,.119,.128),patina);
+  c+=.062*tooth+.037*bevel+.052*exp(-sq((p.x+.117)*10.));
+  c*=a*exp(-max(.0,p.y)*5.)*(.91+.09*smoothstep(-.146,-.14,p.y));
+  gl_FragColor=vec4(finish(c),paired);
 }`
 
 /** True-scale, hollow rolled rim and recessed foot. The line attaches at
@@ -77,6 +114,10 @@ void main() {
 export class Cup {
   readonly group = new T.Group()
   private pivot = new T.Group()
+  private display = new T.Group()
+  private paired = { value:0 }
+  private retained = { value:1 }
+  private line: T.Mesh
   constructor(u: Uniforms) {
     const points = [
       [0,-109],[24,-109],[26,-109],[26,-111],[27,-112],[29,-112],[30,-111],
@@ -85,13 +126,29 @@ export class Cup {
       [37.9,-9.7],[27.1,-101],[26,-103],[24,-104],[0,-104],
     ].map(([r,y]) => new T.Vector2(r*.001,y*.001))
     const shell = new T.LatheGeometry(points,112)
-    const body = new T.Mesh(shell,new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:foam,side:T.DoubleSide}))
+    const uniforms={...u,paired:this.paired,retained:this.retained}
+    const body = new T.Mesh(shell,new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:foam,side:T.DoubleSide}))
     body.position.z = .041
     this.pivot.position.copy(RIM)
     this.pivot.position.z -= .041
     this.pivot.add(body)
     this.group.add(this.pivot)
-    const rope = new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:twine})
+    const control=new T.Mesh(shell,new T.ShaderMaterial({
+      uniforms,defines:{CONTROL_CUP:1},vertexShader:vertex,fragmentShader:foam,
+      side:T.DoubleSide,transparent:true,
+    }))
+    control.position.x=LEFT
+    control.renderOrder=2
+    const plane=new T.PlaneGeometry(1,.53).rotateX(-Math.PI/2).translate(0,-HEIGHT,.119)
+    const tray=new T.Mesh(plane,new T.ShaderMaterial({
+      uniforms,vertexShader:vertex,fragmentShader:worktop,transparent:true,depthWrite:false,
+    }))
+    tray.renderOrder=1
+    this.display.position.copy(RIM)
+    this.display.add(control,tray)
+    this.display.visible=false
+    this.group.add(this.display)
+    const rope = new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:twine,transparent:true})
     const knots = [
       [-.029,.043,-.152],[-.026,.074,-.148],[-.019,.077,-.125],[-.015,.045,-.124],
       [-.013,.048,-.153],[-.011,.078,-.139],[-.008,.052,-.119],[0,.006,-.034],
@@ -99,14 +156,21 @@ export class Cup {
       [-.007,.009,-.052],[.007,.015,-.047],[-.005,.015,-.053],[.006,.013,-.064],
     ]
     const cord = new T.CatmullRomCurve3(knots.map(p=>new T.Vector3(...p)))
-    const line = new T.Mesh(new T.TubeGeometry(cord,120,.00165,8),rope)
-    line.position.copy(this.pivot.position)
-    this.group.add(line)
+    this.line = new T.Mesh(new T.TubeGeometry(cord,120,.00165,8),rope)
+    this.line.position.copy(this.pivot.position)
+    this.group.add(this.line)
   }
-  update(deepest: number, t: number, depth: number) {
-    const scale = cupScale(deepest)
+  update(deepest: number, t: number, depth: number, pair=0) {
+    this.paired.value=pair
+    this.display.visible=pair>0
+    this.line.visible=pair<.37
+    const scale = this.retained.value = cupScale(deepest)
+    this.pivot.position.copy(RIM)
+    this.pivot.position.x+=RIGHT*pair
+    this.pivot.position.y-=HEIGHT*(1-scale)*pair
+    this.pivot.position.z-=.041*(1-pair+pair*scale)
     this.pivot.scale.set(scale,scale,scale)
-    this.pivot.rotation.z = -.068+.058*Math.sin(t*1.12+depth*.0021)
-    this.pivot.rotation.x = -.087 +.036*Math.cos(t*1.83)+.08*clamp(depth/3000)
+    this.pivot.rotation.z = (-.068+.058*Math.sin(t*1.12+depth*.0021))*(1-pair)
+    this.pivot.rotation.x = (-.087 +.036*Math.cos(t*1.83)+.08*clamp(depth/3000))*(1-pair)
   }
 }

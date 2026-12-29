@@ -5,7 +5,7 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { Action, StepBar, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { useExperienceI18n } from '~/i18n/experience'
-import { atWhale, CUP_TRIAL, ease, GAP, jellyVisible, MAX_DEPTH, PENGUIN, pushed, SCUBA, SNAILFISH, SPERM_WHALE, STOPS, tickAt, TITANIC, type Stop } from './model'
+import { atWhale, CUP_TRIAL, cupCloseUp, cupReturned, ease, GAP, jellyVisible, MAX_DEPTH, pairedView, PENGUIN, pushed, SCUBA, SNAILFISH, SPERM_WHALE, STOPS, tickAt, TITANIC, type Stop } from './model'
 import { here, restore, share } from './journey'
 import { Dive } from './scene'
 import './styles/dive.css'
@@ -31,7 +31,7 @@ export function DeepDive({ controls }: { controls: ExperienceControls }) {
   const onShelf = step === 'plain' && atWhale(z)
   const jelly = step === 'stars' && jellyVisible(z)
   const canLight = step === 'red' || jelly
-  const recovered = deepest > 125 && z < deepest-5
+  const recovered = cupReturned(z,deepest)
   const trial = deepest >= CUP_TRIAL || recovered
   const compared = step === 'compare'
   const home = phase === 'home'
@@ -124,8 +124,10 @@ export function DeepDive({ controls }: { controls: ExperienceControls }) {
   ]
   const shown = step === 'red' ? seen || lit : step === 'cup' ? trial : step === 'stars' ? jelly && (seen || !lit)
     : step === 'plain' ? onShelf && aimed : step === 'return' ? home : false
-  const note = step === 'red' ? tx('采样箱配色示意') : step === 'cup' ? tx('泡沫杯近景 · 形变示意')
+  const note = step === 'red' ? tx('采样箱配色示意') : step === 'cup'
+    ? recovered && pairedView(cupCloseUp(z)) > .6 ? tx('左杯留在船上 · 形变示意') : tx('泡沫杯近景 · 形变示意')
     : jelly ? tx('冠水母近景 · 发光示意') : onShelf ? tx('鲸落示意')
+    : step === 'plain' ? tx('海雪大小示意')
     : step === 'trench' && z < 10800 ? tx('海沟宽度已压缩') : compared ? tx('按海拔比高 · 山体下段示意') : ''
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const grab = hand.current, port = e.currentTarget

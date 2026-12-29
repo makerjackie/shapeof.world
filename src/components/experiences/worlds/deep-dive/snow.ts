@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sequence } from './organic'
 import { type Uniforms, water } from './water'
 
 /** A seeded, three-dimensional column of suspended particles. The near ones are out of focus. */
@@ -73,4 +74,82 @@ export function snow(u: Uniforms) {
   const cloud = new T.Points(g, mat)
   cloud.frustumCulled = false; cloud.renderOrder = 2
   return cloud
+}
+
+/** Larger aggregates live in a repeatable block of water around the lens.
+ * Wrap at the hidden faces of the block. Within it their world positions stay
+ * fixed as the lens passes them. The closest ones drop out of focus. */
+export function flocs(u:Uniforms) {
+  const count=4850
+  const g=new T.BufferGeometry()
+  const data=new Float32Array(count*3)
+  const rand=sequence(1681)
+  for(let i=0;i<data.length;i++) data[i]=rand()
+  g.setAttribute('position',new T.BufferAttribute(data,3))
+  const material=new T.ShaderMaterial({
+    uniforms:u, transparent:true, depthWrite:false,
+    vertexShader:'#define PARTICLE_VERTEX\n'+water+/* glsl */`
+      varying vec4 vFloc;
+      varying vec3 axis;
+      // Look for the part of the illuminated water behind this floc that
+      // silhouettes the translucent clumps. The two work lights overlap.
+      float backlight(vec3 ray,float s) {
+        vec3 v=lampHead*vec3(1.,1.,s)-cameraPosition;
+        vec3 l=floodDirection(s);
+        float a=dot(ray,l), d=dot(ray,v);
+        float along=clamp((a*d-dot(v,l))/max(.001,1.-a*a),1.,19.);
+        vec3 offset=v+along*l-ray*(d+a*along);
+        return exp(-.058*along-dot(offset,offset)/sq(.61+.396*along));
+      }
+      void main() {
+        vec3 span=vec3(26.,22.,26.);
+        vec3 center=cameraPosition+normalize(uRay)*7.6;
+        float sortKey=fract(47.3*position.x+134.2*position.z);
+        float a=6.283*fract(dot(position,vec3(207.93,113.74,289.42)))+uTime*(sortKey-.52)*1.34;
+        vec3 drift=vec3(.14*sin(a),uTravel*104.-uTime*(.041+.064*sortKey),.093*cos(a));
+        vec3 r=fract(position+(drift-center)/span+.5)-.5;
+        vec3 p=center+span*r;
+        vec4 eye=viewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*eye;
+        float d=-eye.z;
+        float fringe=max(max(abs(r.x),abs(r.y)),abs(r.z));
+        float fade=(1.-smoothstep(.36,.49,fringe))*smoothstep(.67,2.07,d);
+        vec3 rd=normalize(p-cameraPosition);
+        float haze=backlight(rd,1.)+backlight(rd,-1.);
+        float size=.011+.202*pow(sortKey,4.27);
+        float width=size*uFrame.y/max(1.,d);
+        float blur=1.-smoothstep(1.1,5.8,d);
+        gl_PointSize=clamp(width*(1.24+blur),2.,max(24.,uFrame.y*.061));
+        float lit=.056+1.04*haze+.56*min(1.,spotlight(p).b);
+        float alpha=fade*lit*sqrt(uFlurry)*(.54+.576*position.x)*(1.-.71*blur);
+        vFloc=vec4(alpha,blur,position.z*81.,sortKey);
+        axis=vec3(cos(a),sin(a),smoothstep(4.,19.,gl_PointSize));
+      }`,
+    fragmentShader:water+/* glsl */`
+      varying vec4 vFloc;
+      varying vec3 axis;
+      void main(){
+        vec2 q=gl_PointCoord*2.-1.;
+        float r=dot(q,q);
+        if(r>1.||vFloc.x<.002) discard;
+        vec2 v=vec2(dot(q,axis.xy),dot(q,vec2(-axis.y,axis.x)));
+        float blur=vFloc.y;
+        float detail=axis.z*(1.-blur);
+        vec2 coord=vec2(vFloc.z,3.14*vFloc.z);
+        float fibre=fBm(v*vec2(6.,11.1)+coord);
+        v.y+=detail*(.14*sin(v.x*6.+coord.y)+.28*(fibre-.5));
+        float rag=exp(-4.7*sq(v.x)-(12.+11.*cos(coord.x))*sq(v.y));
+        vec2 branch=v-vec2(.29*cos(coord.x),.288*sin(coord.y));
+        float core=.86*rag+.92*exp(-23.*dot(branch,branch));
+        float flakes=core*(.133+1.35*smoothstep(.278,.726,fibre));
+        flakes+=.805*smoothstep(.46,.717,fibre)*exp(-3.2*r);
+        float opacity=mix(exp(-3.8*r),flakes*(1.+.52*detail),detail)*(1.-smoothstep(.69,1.,r));
+        vec3 colour=mix(vec3(.677,.814,.841),vec3(1.,.952,.819),vFloc.w);
+        gl_FragColor=vec4(colour,1.-exp(-1.06*opacity*vFloc.x));
+      }`,
+  })
+  const particles=new T.Points(g,material)
+  particles.frustumCulled=false
+  particles.renderOrder=3
+  return particles
 }

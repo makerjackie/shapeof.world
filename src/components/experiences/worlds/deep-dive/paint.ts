@@ -201,14 +201,19 @@ void main() {
   // The top edge of the bright surface reflected in the clear coat.
   float strip = smoothstep(.38,.45,R.y)*(1.-smoothstep(.55,.878,R.y));
   if (id == ${M.fairing}) reflected += strip*vec3(.126,.162,.19)*sky*pow(surfacePatch,1.18);
-  vec3 ambient = (diffuse*(.051+.358*height)*vec3(.70,.925,1.05)+reflected)*sky;
-  vec3 direct = (diffuse*max(dot(uSun,N),0.) + sheen(N,V,uSun,spec,rough)) * sun;
-  // White light reflected off the sample tray and covers onto vertical surfaces.
-  if (p.x < -2.8 && p.y < 1.84) ambient += sky * (.274*diffuse + reflected*.24);
-  if (id == ${M.marker} || id == ${M.red}) ambient += .392*diffuse;
-  if (id == ${M.recess}) ambient += .086 * diffuse * (.2+sky);
-  float pattern = mix(1.,caustics(p.xz-(p.y-1.1)*uSun.xz/uSun.y),exp(-.082*uDepth));
-  vec3 exposed = day*(ambient + direct*pattern*vec3(1.53,1.31,1.12))*(1.-.50*uLamp);
+  // Blue is the last band to go. Skip solar caustics once even that
+  // channel has reached zero at the precision of the shader.
+  vec3 exposed = vec3(0.);
+  if (uDay.b > .0) {
+    vec3 ambient = (diffuse*(.051+.358*height)*vec3(.70,.925,1.05)+reflected)*sky;
+    vec3 direct = (diffuse*max(dot(uSun,N),0.) + sheen(N,V,uSun,spec,rough)) * sun;
+    // White light reflected off the sample tray and covers onto vertical surfaces.
+    if (p.x < -2.8 && p.y < 1.84) ambient += sky * (.274*diffuse + reflected*.24);
+    if (id == ${M.marker} || id == ${M.red}) ambient += .392*diffuse;
+    if (id == ${M.recess}) ambient += .086 * diffuse * (.2+sky);
+    float pattern = mix(1.,caustics(p.xz-(p.y-1.1)*uSun.xz/uSun.y),exp(-.082*uDepth));
+    exposed = day*(ambient + direct*pattern*vec3(1.53,1.31,1.12))*(1.-.50*uLamp);
+  }
   if (uLamp > .001) {
     vec3 L = normalize(vec3(lampHead.xy,sign(p.z)*taskZ)-p);
     vec3 local = spotlight(p);
@@ -228,18 +233,35 @@ void main() {
     exposed += lip*(diffuse+.42*reflected)*vec3(1.5,1.4,1.2);
     if (id == ${M.lamp}) exposed += uLamp * vec3(22.,19.,16.);
   }
-  // A camera white-balanced for the near working plane. This short-path correction is
-  // independent of depth, so it cannot undo the red lost in the vertical water column.
   // The walls and the bed return a little of the work lights. The value
   // falls off along the hull, leaving just the silhouette of the stern.
-  float reflectedLight = (.335*uRocks+.076*uFloor)*uLamp*exp(-.178*max(.0,p.x+3.88));
-  vec3 wallGlow = vec3(.42,.775,1.04)*reflectedLight;
-  vec3 side = normalize(vec3(-.65,-.16,sign(n.z)));
-  float grazing = saturate1(dot(N,side));
-  exposed += wallGlow*sky*(diffuse*(.38+grazing*1.14)+reflected*.47+sheen(N,V,side,spec,rough));
-  exposed *= (1.-.64*uMacro)*(1.-.71*uShelf)*(1.-.62*uFlurry);
+  if (uRocks + uFloor > .0) {
+    float reflectedLight = (.335*uRocks+.076*uFloor)*uLamp*exp(-.178*max(.0,p.x+3.88));
+    vec3 wallGlow = vec3(.42,.775,1.04)*reflectedLight;
+    vec3 side = normalize(vec3(-.65,-.16,sign(n.z)));
+    float grazing = saturate1(dot(N,side));
+    exposed += wallGlow*sky*(diffuse*(.38+grazing*1.14)+reflected*.47+sheen(N,V,side,spec,rough));
+  }
+  // A narrow, cool glancing return from the illuminated sediment and
+  // suspended matter. Leave the broad, unlit flank close to black.
+  if(uRim>.0) {
+    float rim=pow(1.-facing,2.36);
+    float low=pow(saturate1(.5-.5*N.y),3.);
+    float behind=smoothstep(-3.16,1.36,p.x);
+    float strength=uRim*uLamp*(.37+.63*behind)*(.23+.77*sky);
+    float gain=exp(.037*max(.0,uBalance-25.));
+    float lip=smoothstep(3.29,4.27,p.x)*(.061+.16*abs(N.x));
+    vec3 grazingLight=vec3(.416,.673,.766)*(.003+rim*.322+.038*low+lip);
+    exposed*=1.-.49*behind*uRim*facing;
+    exposed+=grazingLight*strength*(vec3(.254)+.56*diffuse+.36*reflected);
+    exposed+=uRim*diffuse*sky*vec3(.031,.048,.064)*uFlurry;
+    exposed*=mix(1.,gain,uRim);
+  }
+  exposed *= (1.-.64*uMacro)*(1.-.71*uShelf*(1.-.82*uRim))*(1.-.205*uFlurry);
   // As the floods turn down, local exposure prioritises the seabed.
   if(id == ${M.marker} || id == ${M.red}) exposed *= 1.-.66*smoothstep(3170.,7160.,uDepth);
+  // A camera white-balanced for the near working plane. This short-path correction is
+  // independent of depth, so it cannot undo the red lost in the vertical water column.
   vec3 path = toCamera(distanceToEye);
   vec3 haze = scatterLight(uDay,(1.-.6*uLamp)*.044*(1.-exp(-b*distanceToEye)));
   gl_FragColor = vec4(finish(sensor(exposed * path * 1.27) + haze + shafts(-V,distanceToEye)),1.);

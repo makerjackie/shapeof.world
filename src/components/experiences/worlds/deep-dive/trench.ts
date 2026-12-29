@@ -1,47 +1,76 @@
 import * as T from 'three'
-import { sequence, Shapes } from './organic'
+import { CLEFT_ANGLE, CLEFT_X } from './model'
+import { finish, sequence, Shapes } from './organic'
 import { water, type Uniforms } from './water'
 
-// Opposite, asymmetric fault scarps. Local dimensions and horizontal
-// separation are compressed to fit a view through the vehicle's light.
-function scarp(side:number) {
-  const w=112,h=294, rand=sequence(side > 0 ? 255 : 1705)
-  const {sin,cos,abs} = Math
-  const p: number[]=[], ao:number[]=[], ix:number[]=[]
-  const lumps=new Shapes()
-  const height = (x:number,y:number) => {
-    const z = x + .22*y
-    const seam = y+.38*x+.19*cos(.68*x)+.32*sin(.57*z+.13*y)
-    const bed = .43*Math.floor(seam*1.35+.22*sin(z*1.78))-.58*seam
-    return .52*cos(y*.36+side)+.64*sin(x*.83-.31*y+.6*sin(y*.48))
-      + .54*abs(sin(.72*z+1.72*side))+.29*abs(cos(2.31*x-.71*y))
-      + bed+.11*sin(z*3.48+.8*cos(y*1.43))+.071*sin(7.61*seam)
-  }
-  for(let j=0;j<=h;j++){
-    for(let i=0;i<=w;i++){
-      const x = -25+34*i/w+.184*(rand()-.5)
-      const y = -58+116*j/h+.174*(rand()-.5)
-      const z = side*(5.73+height(x,y+side*14.5)+.36*(rand()-.5))
+// Opposing fault scarps, built in the local coordinates of the cleft.
+// The relief of a ledge and the finer laminations share the same bedding.
+function* scarp(side:number) {
+  const w=175,h=354, rand=sequence(side>0 ? 255 : 1705)
+  const {sin,cos,abs,floor,max}=Math
+  const p:number[]=[], relief:number[]=[], ix:number[]=[]
+  const chips=new Shapes()
+  for(let j=0;j<=h;j++) {
+    if (j && j%32===0) yield
+    for(let i=0;i<=w;i++) {
+      const x=-23.8+39.1*i/w+.094*(rand()-.5)
+      const y=-57+114*j/h+.124*(rand()-.5)
+      const bed=y+side*(.227*x+.64*cos(.417*x))+.18*sin(.764*x+.355*y)
+      const joint=x+.31*y+.59*sin(y*.54+x*.7)+side*.5
+      const crack=.39*floor(joint*.545+.067*sin(y))-.211*joint
+      const ledge=bed*.637+.53*sin(bed*.58+.47*cos(joint*.52))+.37*crack+.119*joint
+      const lip=(.41+.278*cos(1.47*joint+.31*bed))*(ledge-floor(ledge)-.5)
+      const slab=1.09*sin(.351*x-.158*y+side)+.816*cos(.586*y+.431*joint)
+        +.44*abs(sin(1.296*joint+side*4.))+.162*sin(2.637*x+.385*y)
+      // A near outcrop slips past the camera, well outside the vehicle.
+      const spur=(side>0 ? 1.29 : .58)*Math.exp(-(((x+14.4)/3.5)**2
+        +((y+side*1.92)/4.75)**2))
+      const overhang=.67*sin(.51*y+sin(.234*x))+.45*sin(.32*y+.302*x)
+      const width=6.22+.93*slab+.78*lip+crack+.326*(rand()-.5)+.129*sin(x*3.73+.865*y)-spur
+        +max(0,-x-9)*.226+overhang
+      const z=side*max(x < -8 ? 4.12 : 4.87,width)
       p.push(x,y,z)
-      ao.push(z*side)
+      relief.push(z*side)
       const k=j*(w+1)+i
-      if(i && j) ix.push(k-w-2,k-1,k,k-w-2,k,k-w-1)
-      if (rand()<.017 && Math.abs(x+8)<10) {
-        const f=.18+.48*rand()**1.2
-        lumps.pebble([x,y,z],[f*(1+rand()),f*(.34+rand()*.55),f*.91],.77,.46,7,rand()*.67)
+      if(i && j) {
+        if((i+j)&1) ix.push(k-w-2,k-1,k,k-w-2,k,k-w-1)
+        else ix.push(k-w-2,k-1,k-w-1,k-1,k,k-w-1)
       }
+      if(rand()>.008 || x>6 || x<-19) continue
+      // Short broken shelves with a shallow top and a steep fracture face.
+      const span=.19+.88*rand()**2
+      const thick=span*(.162+.343*rand())
+      const pitch=side*(-.227+.254*sin(.417*x))
+      const shift=.13*(rand()-.5)
+      const cuts=6
+      const corners=Array.from({length:cuts},()=>.68+.45*rand())
+      chips.loft(5,cuts,.67, (band,a,t)=>{
+        const r=[0,.72,.97,1,.912,0][band]*corners[Math.round(a*cuts/(2*Math.PI))]
+        const dx=span*r*cos(a)+t*shift
+        return [x+dx,y+thick*[-1,-.87,-.46,.64,.93,1][band]+pitch*dx+.034*rand(),
+          z+span*(.774*r*sin(a)-.106*side*t)]
+      })
     }
   }
+  yield
   const ground=new T.BufferGeometry().setIndex(ix)
   ground.setAttribute('position',new T.Float32BufferAttribute(p,3))
-  const visibility=ao.map((v,i) => {
-    if (i<w+1 || i+h>=ao.length) return .78
-    const mean=(ao[i-w-1]+ao[i+1]+ao[i-1]+ao[i+w+1])*.25
-    return Math.min(1,Math.max(.12,.7+.82*(mean-v)))
+  const visibility=relief.map((v,i) => {
+    if(i<2*(w+1) || i+2*(w+1)>=relief.length) return .73
+    const near=(relief[i-w-1]+relief[i+1]+relief[i-1]+relief[i+w+1])*.25
+    const far=(relief[i-2*w-2]+relief[i+2]+relief[i-2]+relief[i+2*w+2])*.25
+    return Math.min(1,Math.max(.12,.715+.63*(near-v)+.44*(far-v)))
   })
   ground.setAttribute('kind',new T.Float32BufferAttribute(visibility,1))
+  yield
   ground.computeVertexNormals()
-  return [ground,lumps.build()]
+  yield
+  // Include the frustum bounds in the staged preparation. Otherwise the
+  // first visible frame has to scan both walls while uploading the meshes.
+  const shelves=chips.build()
+  ground.computeBoundingSphere()
+  shelves.computeBoundingSphere()
+  return [ground,shelves]
 }
 
 const vertex = /* glsl */`
@@ -51,7 +80,7 @@ varying float ao;
 void main(){
   local = position;
   p = (modelMatrix*vec4(position,1.)).xyz;
-  n = normal;
+  n = mat3(modelMatrix)*normal;
   ao = kind;
   gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
 }`
@@ -59,64 +88,79 @@ const fragment = water + /* glsl */`
 varying vec3 local, p, n;
 varying float ao;
 void main() {
-  // The eye is on the inward-looking side. Fade before the view reaches
-  // the outboard side on entering or leaving this compressed cross section.
-  float side = sign(p.z);
-  float h = abs(p.y+2.);
-  float band = (1.-smoothstep(7.,15.,h))*uRocks;
-  band *= (1.-smoothstep(-4.5,2.,p.x)) * smoothstep(-24.,-17.,p.x);
-  band *= 1.-smoothstep(3.4,6.8,cameraPosition.z*side);
-  if (band<.003) discard;
-  vec3 eye = cameraPosition-p;
-  float d = length(eye);
-  vec3 V = normalize(eye);
-  vec3 N = normalize(n);
-  if (dot(N,V)<0.) N = -N;
-  vec3 L = normalize(vec3(lampHead.xy,side*lampHead.z)-p);
-  vec2 surface = local.xy + vec2(.65,.42)*local.z;
-  surface.y += .316*local.x+.19*cos(.68*local.x);
-  float flow = fBm(surface*.73);
-  vec2 fault = vec2(surface.x,surface.y+.72*flow);
-  vec3 detail = random4(fault*vec2(22.,52.)).rgb-.5;
-  vec3 grit = random4(surface*163.).xyz-.5;
-  float veins = smoothstep(.87,.971,.5+.5*sin(fault.y*18.3+smoothNoise(fault*6.2)*1.4));
-  float scar = fBm(fault*vec2(2.43,6.48));
-  N = normalize(N+detail*.49+grit*.295);
-  float down = max(.0,N.y);
-  vec3 bed = mix(vec3(.154,.106,.079),vec3(.427,.358,.312),flow);
-  bed = mix(bed,vec3(.58,.509,.415),smoothstep(.3,.954,down));
-  bed *= (.53+scar*.92+detail.x*.46+grit.g*.26)*(.57+.61*ao);
-  bed += vec3(.22,.194,.132)*veins*smoothstep(.51,.794,scar);
-  float edge = max(.0,dot(L,N));
-  vec3 incoming = searchLight(p);
-  incoming *= exp((extinction-extinction.b)*min(8.,length(lampHead-p))*.69);
-  // Grazing light picks out the rims of the fractured ledges.
-  vec3 returning = vec3(.706,.882,.91)*.139*exp(-.011*sq(p.x+7.)-.023*sq(p.y+.5));
-  float mote = pow(max(.0,dot(normalize(V+L),N)),24.);
-  vec3 c = (bed*(.135+.91*edge)+.09*mote)*incoming + bed*returning;
-  c *= ao*(side>0. ? 1.05 : .87);
-  vec3 image = sensor(c*toCamera(d)*vec3(4.06,2.82,2.29))*band;
-  image += shafts(-V,mix(48.,d,band));
+  float side=sign(local.z);
+  float eyeSide=dot(cameraPosition.xz-cleftOrigin,acrossCleft)*side;
+  float band=uRocks*(1.-smoothstep(3.68,6.71,eyeSide));
+  band*=smoothstep(-23.65,-18.9,local.x)*(1.-smoothstep(5.6,14.9,local.x));
+  band*=1.-smoothstep(15.,22.,abs(p.y));
+  if(band<.003) discard;
+  vec3 eye=cameraPosition-p;
+  float d=length(eye);
+  vec3 V=eye/d, N=normalize(n);
+  if(dot(N,V)<0.) N=-N;
+  vec3 L=normalize(vec3(lampHead.xy,side*lampHead.z)-p);
+  vec3 weights=vec3(dot(N.xz,vec2(acrossCleft.y,-acrossCleft.x)),N.y,dot(N.xz,acrossCleft));
+  weights*=weights;
+  vec2 rock=local.xy+vec2(-.674,.238)*abs(local.z);
+  float bedding=local.y+side*(.227*local.x+.64*cos(.417*local.x))+.18*sin(.764*local.x+.355*local.y);
+  float fold=fBm(rock*.62);
+  vec2 q=vec2(rock.x,bedding+.27*fold+.035*local.z);
+  float layer=fBm(q*vec2(1.31,4.74));
+  float scar=fBm(q*vec2(7.12,19.3));
+  float fracture=abs(smoothNoise(rock*vec2(2.1,.64)+1.08*fold)-.468);
+  float split=1.-smoothstep(.003,.036,fracture);
+  vec3 detail=weights.z*random4(vec2(local.x,q.y)*vec2(29.,52.)).rgb
+    +weights.x*random4(vec2(local.z,q.y)*vec2(32.,49.)).rgb
+    +weights.y*random4(local.xz*31.).rgb-.5;
+  vec3 grit=weights.x*random4(local.zy*114.).rgb+weights.z*random4(local.xy*131.).rgb
+    +weights.y*random4(local.xz*123.).rgb-.5;
+  float ridge=.318+.516*fold+.209*detail.r;
+  N=normalize(N+.427*detail+.239*grit);
+  vec3 rockTone=mix(vec3(.087,.062,.048),vec3(.407,.337,.269),smoothstep(.18,.81,layer));
+  float upward=smoothstep(.23,.926,N.y);
+  vec3 bed=mix(rockTone,vec3(.579,.493,.394),upward*(.422+.493*fold));
+  bed*=ridge*(.472+1.07*scar+detail.x*.39+grit.g*.32);
+  bed+=vec3(.138,.117,.092)*smoothstep(.682,.874,scar+.092*grit.r);
+  bed*=1.-split*.53;
+  float edge=max(.0,dot(L,N));
+  vec3 incoming=searchLight(p);
+  incoming*=exp((extinction-extinction.b)*min(10.,length(lampHead-p))*.83);
+  float proximity=exp(-.008*sq(local.x+4.9)-.012*sq(p.y-.53));
+  vec3 returning=vec3(.512,.681,.787)*(.008+.067*proximity);
+  float mote=pow(max(.0,dot(normalize(V+L),N)),22.);
+  vec3 c=(bed*(.165+edge)+.049*mote)*incoming + bed*returning;
+  float adaptation=exp(.037*max(.0,uBalance-26.));
+  c*=ao*adaptation;
+  c*=.26+.74*smoothstep(-17.3,-8.24,local.x);
+  vec3 image=sensor(c*toCamera(d)*vec3(2.26,1.98,1.81))*band;
+  image+=shafts(-V,mix(openWater(),d,band));
   gl_FragColor = vec4(finish(image),1.);
 }`
 
 export class Trench {
   readonly body = new T.Group()
-  constructor(private u:Uniforms) {}
+  constructor(private u:Uniforms) {
+    this.body.position.x=CLEFT_X
+    this.body.rotation.y=T.MathUtils.degToRad(CLEFT_ANGLE)
+  }
+  readonly wallsModel=this.build()
+  private *build() {
+    const mat = new T.ShaderMaterial({uniforms:this.u,vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+    for(const side of [-1,1]) {
+      const group = new T.Group()
+      const rocks=yield* scarp(side)
+      for(const rock of rocks) group.add(new T.Mesh(rock,mat))
+      this.body.add(group)
+      if (side<0) yield
+    }
+  }
   update(z:number) {
     const amount = this.u.uRocks.value
     this.body.visible = amount>0
     if(!this.body.visible) return
-    if(!this.body.children.length) {
-      const mat = new T.ShaderMaterial({uniforms:this.u,vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
-      for(const side of [-1,1]) {
-        const group = new T.Group()
-        for(const rock of scarp(side)) group.add(new T.Mesh(rock,mat))
-        this.body.add(group)
-      }
-    }
-    this.body.position.y = (z-8100)*.0144
-    const gap = (1-amount)*6.6 - 1.14*amount*(.5+.5*Math.sin(z*.0035))
+    if(this.body.children.length<2) finish(this.wallsModel)
+    this.body.position.y = (z-8200)*.0124
+    const gap = (1-amount)*7.7 - .373*amount*(.5+.5*Math.sin(z*.0035))
     this.body.children[0].position.z = -gap
     this.body.children[1].position.z = gap
   }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { EXTINCTION, FLOOD_AXIS, INNER_Z, KD, SCATTERING, SOURCE_X, SOURCE_Y, SOURCE_Z, SUN, TASK_AXIS } from './model'
+import { ACROSS, CLEFT_X, EXTINCTION, FLOOD_AXIS, INNER_Z, KD, SCATTERING, SOURCE_X, SOURCE_Y, SOURCE_Z, SUN, TASK_AXIS } from './model'
 
 function noiseTexture() {
   const data = new Uint8Array(256 * 256 * 4)
@@ -20,7 +20,7 @@ export const uniformSet = () => ({
   uDay: { value: new T.Vector3() }, uLamp: { value: 0 }, uLine: { value: 0 },
   uRight: { value: new T.Vector3() }, uUp: { value: new T.Vector3() }, uRay: { value: new T.Vector3() },
   uBalance: { value: 0 }, uTravel: { value: 0 },
-  uShelf: { value: 0 }, uFlurry: { value: 0 }, uFloor: { value: 0 }, uRocks: { value: 0 },
+  uShelf: { value: 0 }, uFlurry: { value: 0 }, uFloor: { value: 0 }, uRocks: { value: 0 }, uRim: { value: 0 },
   uAim: { value: new T.Vector3() }, uAltitude: { value: 0 }, uImpact: { value: -1 },
   uMacro: { value: 0 }, uCompare: { value: 0 },
   uSun: { value: new T.Vector3(...SUN).normalize() }, uFrame: { value: new T.Vector2() },
@@ -35,11 +35,13 @@ uniform float uTime, uAspect, uDepth, uLamp, uLine;
 uniform vec2 uFrame;
 uniform vec3 uSun, uDay, uRay, uRight, uUp;
 uniform float uBalance, uTravel;
-uniform float uShelf, uFlurry, uFloor, uRocks, uAltitude, uImpact, uMacro, uCompare;
+uniform float uShelf, uFlurry, uFloor, uRocks, uRim, uAltitude, uImpact, uMacro, uCompare;
 uniform vec3 uAim;
 const vec3 kd = vec3(${KD.join(',')});
 const vec3 extinction = vec3(${EXTINCTION.join(',')});
 const float b = ${SCATTERING};
+const vec2 acrossCleft = vec2(${ACROSS.join(',')});
+const vec2 cleftOrigin = vec2(${CLEFT_X},0.);
 const vec3 lampHead = vec3(${SOURCE_X}, ${SOURCE_Y}, ${SOURCE_Z});
 const float taskZ = ${INNER_Z};
 const vec3 floodAxis = normalize(vec3(${FLOOD_AXIS.join(',')}));
@@ -90,7 +92,14 @@ vec3 floodDirection(float side) {
   vec3 head = lampHead*vec3(1.,1.,side);
   vec3 normal = floodAxis*vec3(1.,1.,side);
   vec3 across = normalize(uAim-head);
-  if(uRocks>.0) across=normalize(vec3(-10.+side*.51,-3.1-1.3*side,side*(5.72+.76*sin(.002*uDepth)))-head);
+  if(uRocks>.0) {
+    float pass=uDepth*.00323;
+    vec2 along=vec2(acrossCleft.y,-acrossCleft.x);
+    vec2 foot=cleftOrigin+along*(-7.13-1.42*side+.86*sin(pass+.6*side))
+      +acrossCleft*side*(5.76+.52*sin(1.61*pass));
+    float target=.075+1.414*sin(.763*pass+1.14*side);
+    across=normalize(vec3(foot.x,target,foot.y)-head);
+  }
   return normalize(mix(normal,across, max(uShelf,uRocks)));
 }
 vec3 searchLight(vec3 p) {
@@ -101,7 +110,7 @@ vec3 searchLight(vec3 p) {
     float d = length(q);
     float c = max(.0,dot(normalize(q),floodDirection(s)));
     float cone = smoothstep(.881,.991,c)*(.24+.76*pow(c,14.));
-    l += cone*trans(d)*(91.+128.*uShelf)/(1.+d*d);
+    l += cone*trans(d)*(91.+128.*uShelf+155.*uRocks)/(1.+d*d);
   }
   return l*uLamp;
 }
@@ -113,6 +122,9 @@ vec3 spotlight(vec3 point) {
   return farLight + uLamp * (incident(q, floodAxis, 20.6*(1.-max(uShelf,uRocks)))
     + incident(q + vec3(0.,0.,lampHead.z-taskZ), taskAxis, 23.9));
 }
+// The ray must reach the lamps even when a portrait framing puts the
+// camera farther away than the usual integration distance.
+float openWater() { return max(48.,uBalance+18.); }
 // Integrate single scattering only on the segment inside the actual light cone, up to
 // the first visible surface. Ray and lamp coordinates are in metres in the hull frame.
 vec3 plume(vec3 rd, float hit, vec3 head, vec3 L, float power) {
@@ -135,7 +147,17 @@ vec3 plume(vec3 rd, float hit, vec3 head, vec3 L, float power) {
   float dt = (farT-nearT)/5.;
   for(int j=0;j<5;j++) {
     float t = nearT + dt*(float(j)+.5);
-    sum += incident(o + t*rd, L, power)*toCamera(t);
+    vec3 q=o+t*rd;
+    vec3 stepLight=incident(q,L,power)*toCamera(t);
+    if(uRocks>.0) {
+      float alignment=max(.0,dot(normalize(q),L));
+      float core=pow(alignment,71.);
+      // From below the outer edge of the tool flood is in silhouette.
+      // Let the scattered fringe die before the cone intersection.
+      float falloff=smoothstep(.689,.869,alignment);
+      stepLight*=mix(1.,(.57+2.19*core)*falloff,uRocks);
+    }
+    sum+=stepLight;
   }
   // The apparent brightness of a beam depends on the scattering angle.
   float phase = .092 + .128*sq(saturate1(.5-.5*a));
@@ -148,7 +170,7 @@ vec3 shafts(vec3 rd, float hit) {
     float s = k == 0 ? 1. : -1.;
     vec3 head = vec3(lampHead.xy,lampHead.z*s);
     vec3 lampDir = floodDirection(s);
-    scatter += plume(rd,hit,head,lampDir,28.6+21.*uFlurry+23.*uRocks);
+    scatter += plume(rd,hit,head,lampDir,28.6+21.*uFlurry+39.*uRocks);
     scatter += plume(rd,hit,vec3(head.xy,s*taskZ),taskAxis*vec3(1.,1.,s),29.);
     vec3 aim = head - cameraPosition;
     float along = dot(aim,rd), d = length(aim-along*rd);
@@ -156,6 +178,8 @@ vec3 shafts(vec3 rd, float hit) {
     scatter += vec3(1.,.967,.867) * toCamera(along) * (direct*direct*step(along-.13,hit)) *
       (.48*exp(-5.9*d) + 3.1*exp(-20.*d) + .048*exp(-1.72*d));
   }
+  float distant=max(uRocks,uFlurry);
+  if(distant>.0) scatter*=mix(1.,exp(.038*max(.0,uBalance-25.)),distant);
   return sensor(scatter*vec3(1.,.985,.935))*uLamp*(1.-.66*uShelf)*(1.-.72*uMacro);
 }
 `
@@ -183,16 +207,31 @@ float swell(float x) {
     + .009*(smoothNoise(vec2(x*47.+.86*t,2.+t*.44))-.5)
     + .0036*(smoothNoise(vec2(x*139.-1.18*t,1.-t*.27))-.5);
 }
+// A gap in the moving cloud deck. The brightest facets on the water use
+// the same bearing. Keep the opening clear of the title on a narrow screen.
+float solarBearing() {
+  return mix(.135,-.041,smoothstep(.55,1.13,uAspect));
+}
 vec3 atmosphere(vec2 uv, float h) {
-  float altitude = max(h,0.);
-  vec2 p = vec2((uv.x-.57)*uAspect,altitude);
-  vec2 pos = p*vec2(3.36,12.7) + vec2(uTime*.006,34.1);
-  float cloud = fBm(pos+.8*fBm(pos*1.8)) + .183*(fBm(pos*7.)-.5);
-  float bright = exp(-abs(p.x+.106)*3.9);
-  vec3 sky = mix(vec3(.92, .815, .669), vec3(.059,.334,.607), smoothstep(-.043,.152,altitude));
-  sky = mix(sky, mix(vec3(.989,.94,.846),vec3(.633,.698,.785),smoothstep(.48,.8,cloud))*(1.1+.42*bright),
-    smoothstep(.437,.602,cloud) * smoothstep(-.001,.09,altitude));
-  return sky + vec3(1.,.84,.58)*bright*(.135+.77*exp(-14.*altitude));
+  float altitude=max(h,0.);
+  vec2 p=vec2((uv.x-.5)*uAspect-solarBearing(),altitude);
+  vec2 wind=vec2(.007*uTime,24.17);
+  vec2 pos=p*vec2(4.97,13.25)+wind;
+  float vapour=fBm(pos*.82+1.19*fBm(pos*1.15));
+  float cloud=.78*vapour+.22*fBm(pos*4.68+vapour);
+  vec2 offset=p-vec2(.0,mix(.032,.052,smoothstep(.64,1.22,uAspect)));
+  float r=length(offset);
+  float hole=exp(-dot(offset*vec2(8.6,17.),offset*vec2(8.6,17.)));
+  float shade=smoothstep(.348,.729,cloud-.124*hole);
+  float silhouette=smoothstep(.404,.562,cloud-.136*hole);
+  vec3 sky=mix(vec3(.895,.823,.671),vec3(.038,.32,.648),smoothstep(-.033,.132,altitude));
+  vec3 clouds=mix(vec3(.986,.901,.769),vec3(.17,.297,.415),shade);
+  float edge=1.-smoothstep(.018,.129,abs(cloud-.49));
+  clouds+=vec3(.815,.524,.286)*edge*exp(-r*4.3);
+  sky=mix(sky,clouds,silhouette*smoothstep(.0,.048,altitude));
+  float sun=1.-smoothstep(.0065,.015,r);
+  float glow=(.56*exp(-r*7.2)+1.86*exp(-r*22.3)+sun*6.9)*(1.-.78*shade);
+  return sky+vec3(1.,.704,.335)*glow;
 }
 // Sample the capillary waves at their projected footprint along the horizon.
 // Ordinary isotropic mip filtering here smears the sun glitter into horizontal bars.
@@ -217,15 +256,20 @@ vec3 waves(vec2 uv, float horizon) {
   vec3 fine = waveSlope(turn*plane*94.7+2.1*chop.rg-t*1.72,lod+1.);
   vec2 slope = rolls + turn*waves.rg*.43 + chop.rg*.344 + fine.gb*.241;
   float height = .58*rolls.y+.29*waves.b+.21*chop.b+.103*fine.r;
-  float flash = exp(-abs(x+.039)*7.2);
-  float sun = pow(max(0.,1.-length(slope-vec2(-.39*(x+.039),.143))),11.);
-  float faces = smoothstep(-.093,.071,slope.y + .009);
-  vec3 c = mix(vec3(.008,.078,.106),vec3(.219,.415,.552),faces);
-  c *= .88+.97*height;
-  c += vec3(.88,.92,.91)*(.088+.67*flash)*smoothstep(.121,.276,slope.y);
-  c += vec3(1.,.893,.726) * (7.6*sun + .182*flash) * (.49+.83*flash);
-  vec3 distanceHaze = vec3(.173,.344,.437) + vec3(.38,.29,.18) * flash;
-  c = mix(distanceHaze,c,smoothstep(.0,.033,drop));
+  float crossSun=x-solarBearing();
+  float flash=exp(-abs(crossSun)*6.82);
+  vec2 reflection=slope-vec2(-.39*crossSun,.143);
+  float sun=pow(max(0.,1.-length(reflection)),12.);
+  float crest=smoothstep(.083,.284,height+.48*slope.y+.13*fine.x);
+  float glitter=exp(-sq(reflection.x*14.)-sq((slope.y-.218)*16.));
+  float faces=smoothstep(-.093,.071,slope.y+.009);
+  vec3 c=mix(vec3(.008,.071,.103),vec3(.212,.427,.579),faces);
+  c*=.87+1.12*height;
+  c+=vec3(.88,.92,.91)*(.076+.52*flash)*smoothstep(.121,.276,slope.y);
+  c+=vec3(1.,.868,.656)*(6.64*sun+.196*flash)*(.39+.96*flash);
+  c+=vec3(1.,.781,.426)*(9.*glitter+2.7*crest)*(.044+.948*flash);
+  vec3 distanceHaze=vec3(.146,.337,.449)+vec3(.71,.535,.286)*flash;
+  c=mix(distanceHaze,c,smoothstep(.0,.029,drop));
   return c;
 }
 
@@ -272,21 +316,24 @@ vec3 below(vec2 uv, float h) {
 }
 void main() {
   vec2 uv = vUv;
-  float x = (uv.x-.5)*uAspect;
-  float horizon = uLine+.071;
-  float h = uv.y-uLine-swell(x);
-  vec3 c;
-  if (uDepth > 980.) c = vec3(0.);
-  else if (h > .0) {
-    float skyline = .00086*(smoothNoise(vec2(89.*x,uTime*.43))-.5);
-    c = uv.y > horizon + skyline ? atmosphere(uv, uv.y-horizon) : waves(uv,horizon);
-    float wet = exp(-h*190.);
-    c = mix(c, vec3(.012,.074,.076), wet * .88);
-    c += exp(-sq((h-.003)*494.)) * (.09 + .7*random4(vec2(x*97.,.1*uTime)).r);
-  } else {
-    c = below(uv, h)*(1.-.46*uLamp);
+  vec3 c = vec3(0.);
+  if (uDepth <= 980.) {
+    float x = (uv.x-.5)*uAspect;
+    float horizon = uLine+.071;
+    // Below five metres the split line is outside the viewport and
+    // below() no longer depends on it. Avoid sampling the wave field.
+    float h = uDepth < 5. ? uv.y-uLine-swell(x) : -1.;
+    if (h > .0) {
+      float skyline = .00086*(smoothNoise(vec2(89.*x,uTime*.43))-.5);
+      c = uv.y > horizon + skyline ? atmosphere(uv, uv.y-horizon) : waves(uv,horizon);
+      float wet = exp(-h*190.);
+      c = mix(c, vec3(.012,.074,.076), wet * .88);
+      c += exp(-sq((h-.003)*494.)) * (.09 + .7*random4(vec2(x*97.,.1*uTime)).r);
+    } else {
+      c = below(uv, h)*(1.-.46*uLamp);
+    }
   }
-  c += shafts(normalize(uRay+(uv.x-.5)*uRight+(uv.y-.5)*uUp),48.);
+  c += shafts(normalize(uRay+(uv.x-.5)*uRight+(uv.y-.5)*uUp),openWater());
   c *= 1.-.295*dot(uv-.5,uv-.5);
   gl_FragColor = vec4(finish(c),1.);
 }`

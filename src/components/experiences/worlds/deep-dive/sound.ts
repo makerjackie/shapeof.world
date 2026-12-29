@@ -1,6 +1,7 @@
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
-import { ease, MAX_DEPTH, waterPressureAtm } from './model'
+import { ease, MAX_DEPTH } from './model'
+import { CABIN_SECONDS, cabinResponse, LoadChanges, strain, STRAIN_RATE } from './strain'
 import type { View } from './journey'
 
 // Sound design, not a hydrophone simulation. A breaking crest vanishes as the
@@ -10,9 +11,6 @@ export function waterMix(depth: number) {
   const wash = Math.exp(-Math.sqrt(depth / 115))
   return { cutoff: 122 + 4820*air + 663*wash, gain: .013 + .094*wash + .107*air }
 }
-
-// A few isolated changes in load, not periodic sonar or a pressure gauge.
-const loads = [4.7, 26, 59, 161, 273, 359, 489, 625, 678, 827, 983, 1059]
 
 function surf(ctx: AudioContext) {
   const seconds = 13
@@ -41,12 +39,19 @@ class Mix {
   private tone = this.ctx.createBiquadFilter()
   private motor = this.ctx.createGain()
   private foam = surf(this.ctx)
-  private lastNoise = -3
+  private cabin = this.ctx.createConvolver()
+  private loads: LoadChanges
 
   constructor(view: View) {
     const ctx = this.ctx
     this.output.gain.value = 0
     this.output.connect(ctx.destination)
+    this.loads = new LoadChanges(view.depth)
+    const room = ctx.createBuffer(2, Math.round(CABIN_SECONDS*ctx.sampleRate), ctx.sampleRate)
+    for (let channel=0; channel<2; channel++) room.copyToChannel(cabinResponse(channel, ctx.sampleRate), channel)
+    this.cabin.normalize = false
+    this.cabin.buffer = room
+    this.cabin.connect(this.output)
     const source = ctx.createBufferSource()
     source.buffer = this.foam
     source.loop = true
@@ -113,19 +118,19 @@ class Mix {
       if ((prev.depth<.65) !== (depth<.65)) {
         this.tap(493,.47,1.41,0,true)
         this.tap(132,.26,1.65,.056,true)
-        this.lastNoise=t
+        this.loads.reset(depth,t)
       } else if (v.lamp!==prev.lamp && depth===prev.depth) {
         this.tap(2050,.33,.104,0,true)
         this.tap(448,.026,.107,.021)
-      } else if (t-this.lastNoise > .82) {
-        const i=loads.findIndex(p => waterPressureAtm(prev.depth)<p && waterPressureAtm(depth)>=p)
-        if (i<0) return
-        const hz = 167+(37*i)%143
-        this.tap(hz,.029,.63)
-        this.tap(hz*1.78,.016,.41,.023)
-        this.tap(648,.15,.47,.075,true)
-        if (i%3===1) this.tap(hz*.96,.014,.396,.192)
-        this.lastNoise=t
+      } else {
+        const seed = this.loads.advance(depth,prev.depth,t)
+        if (seed === undefined) return
+        const samples = strain(seed)
+        const source = this.ctx.createBufferSource()
+        source.buffer = this.ctx.createBuffer(1,samples.length,STRAIN_RATE)
+        source.buffer.copyToChannel(samples,0)
+        source.connect(this.cabin)
+        source.start()
       }
     }
   }

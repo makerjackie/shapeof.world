@@ -11,6 +11,26 @@
     radial-gradient(ellipse 46% 63% at 3% 43%, #001a3582, transparent);
 }
 .wk:has(.dive-port[data-dark])::before { opacity: 0; }
+/* On short screens a pull back to the cup can start in the clear
+   strip between the brand and the tools. Only the controls need hits. */
+@media (max-height: 510px) and (orientation: landscape) {
+  .experience-page:has(.dive-port)[data-overlays-hidden="false"] .experience-header {
+    pointer-events: none;
+  }
+  .experience-page:has(.dive-port)[data-overlays-hidden="false"] .experience-header
+    :is(.experience-brand, .experience-header-icon, .locale-toggle-wrap) {
+    pointer-events: auto;
+  }
+}
+/* Keep the horizon between the two sets of header controls sunlit. */
+@media (min-aspect-ratio: 19/20) {
+  .experience-page:has(.dive-port[data-stage="surface"]) .experience-header::before {
+    mask-image: linear-gradient(90deg, #000 14%, transparent 43%, transparent 53%, #000 74%);
+  }
+}
+.wk:has(.dive-port[data-stage="surface"])::before {
+  mask-image: radial-gradient(ellipse 32% 15% at 47% 7%, transparent 6%, #000 91%);
+}
 .dive-port ~ .wk-title { text-shadow: 0 2px 20px #00192266, 0 1px 5px #00131e4f; }
 .dive-port ~ .wk-title:not(.is-opening) { max-width: min(28cqw, 334px); }
 .dive-port ~ .wk-title.is-opening { max-width: 35cqw; }
@@ -38,12 +58,16 @@
 @container (max-width: 1080px) { .dive-note { bottom: calc(var(--wk-rail) + 69px); } }
 @container (max-aspect-ratio: 19/20) or ((max-width: 720px) and (min-height: 511px)) {
   .wk:has(.dive-port)::before { background: linear-gradient(#05244280, #011e3b93 19%, transparent 38%, transparent 77%, #011322ad); }
+  .wk:has(.dive-port[data-stage="surface"])::before {
+    mask-image: radial-gradient(ellipse 38% 8.8% at 80% 25%, transparent 2%, #000 97%);
+  }
   .dive-port ~ .wk-title.is-opening, .dive-port ~ .wk-title:not(.is-opening) {
     max-width: 88cqw; top: var(--wk-top); left: var(--wk-start); transform: none;
   }
   .dive-port ~ .wk-title h1 { font-size: clamp(36px, 10.4cqw, 68px); margin-block: 6px 8px; }
   .dive-port ~ .wk-title h1:lang(en) { font-size: clamp(30px, 8.9cqw, 62px); }
   .dive-port ~ .wk-title > p:not(.wk-kicker) { line-height: 1.48; }
+  .dive-port[data-stage="surface"] ~ .wk-title > p { text-shadow: 0 1px 5px #01131fe6, 0 1px 15px #001922aa; }
   .dive-port ~ .wk-title .wk-actions { margin-top: 10px; }
   .dive-port[data-stage="compare"] ~ .wk-title:not(.is-opening) > p:lang(en) { max-width: 100%; }
   .wk:has(.dive-port) .wk-steps-tabs .wk-steps-tab > button { padding-inline: 3px; }
@@ -108,6 +132,25 @@
 }
 @container (max-height: 510px) {
  .dive-port[data-stage="bottom"] ~ .wk-title h2 { font-size: clamp(30px, 4.4cqw, 40px); }
+}
+/* Let the lamp bracket clear the last word on the return to daylight. */
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 19/20) {
+  .dive-port[data-stage="return"] ~ .wk-title.is-opening h1:lang(en) {
+    font-size: clamp(36px, 4.62cqw, 84px);
+  }
+  .dive-port[data-stage="return"] ~ .wk-title.is-opening > p:lang(en) {
+    max-width: 30cqw;
+  }
+}
+/* Keep both instructions to the left of the opening in the clouds. */
+@container (orientation: portrait) and (max-width: 480px) {
+  .dive-port[data-stage="surface"] ~ .wk-title.is-opening > p {
+    max-width: 13.4em;
+    text-wrap: pretty;
+  }
+  .dive-port[data-stage="surface"] ~ .wk-title.is-opening > p:lang(en) {
+    max-width: 16em;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .dive-port ~ .wk-steps, .wk:has(.dive-port)::before { transition: none; }

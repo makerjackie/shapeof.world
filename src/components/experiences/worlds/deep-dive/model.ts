@@ -76,6 +76,9 @@ export const atWhale = (z: number) => z >= 3400 && z <= 4220
 // other two cups show how much the recovered sizes vary across separate dives.
 // The curve describes retained size. It is not Boyle's law for an ideal gas.
 export const CUP_SAMPLES = [[650, 2.75],[1180, 2.6],[1650, 2.95],[2200, 2.6],[3300, 2.55]] as const
+export const cupCloseUp = (z:number) => ease(27,67,z)*(1-ease(650,804,z))
+export const pairedView = (closeUp:number) => ease(.867,.997,closeUp)
+export const cupReturned = (z:number,deepest:number) => deepest>125 && z<deepest-5
 export function cupScale(deepest: number) {
   const z = Math.max(0, deepest)
   const initial = (1 - Math.exp(-Math.min(z, 650) / 283)) / (1 - Math.exp(-650 / 283))
@@ -96,3 +99,10 @@ export const INNER_Z = 0.386
 export const FLOOD_AXIS = [-1, -.38, .122] as const
 export const TASK_AXIS = [-.46, -.89, -.09] as const
 export const SUN = [-0.42, 0.82, 0.39] as const
+
+// The two walls, camera and the moving lamp targets share this local basis.
+// Along the cleft, +X recedes from the viewer. +Z is the right wall.
+export const CLEFT_ANGLE=34
+export const CLEFT_X=-.78
+const cleft=CLEFT_ANGLE*Math.PI/180
+export const ACROSS=[Math.sin(cleft),Math.cos(cleft)] as const
