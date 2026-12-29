@@ -9,13 +9,6 @@ export const plain: Swatch = [0.988, 0.012, 0.988, 0.012]
 export const white = '#ffffff'
 const pi = Math.PI
 
-export function randomStream(seed: number) {
-  return () => {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-}
-
 export function strip(rect: Swatch, from: number, to: number): Swatch {
   const [u, v, right, top] = rect
   return [u + (right - u) * from, v, u + (right - u) * to, top]
@@ -215,10 +208,4 @@ export class Batch {
     parent.add(mesh)
     return mesh
   }
-}
-
-export function named(name: string) {
-  const group = new THREE.Group()
-  group.name = name
-  return group
 }
