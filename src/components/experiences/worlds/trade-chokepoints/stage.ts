@@ -96,6 +96,8 @@ export class Stage {
   private scene = new Scene()
   private uniforms: Record<string, IUniform>
   private width = 1; private height = 1; private dpr = 1; private phone = false
+  /** How far down the page the top edge of the chart may come, in pixels: as far as the slip of paper on a phone reaches. */
+  private roof = 150
   private view: View = { x: 48, y: 14, ppu: 6 }
   private move: { from: View; to: View; t: number; seconds: number } | null = null
   private crafts: Craft[] = []
@@ -231,11 +233,12 @@ export class Stage {
   fit({ w, e, s, n, left = 0, right = 0, top = 0, bottom = 0, fill = false }: Frame): View {
     const across = this.width - left - right, down = (this.height - top - bottom) / Math.cos(this.tilt), low = mercator(s), high = mercator(n)
     const ppu = Math[fill ? 'max' : 'min'](across / (e - w), down / (high - low))
+    this.roof = this.phone ? Math.max(150, top) : 150
     return this.keep({ x: (w + e) / 2 - (left - right) / 2 / ppu, y: (low + high) / 2 + (top - bottom) / 2 / ppu / Math.cos(this.tilt), ppu })
   }
   private keep(view: View): View {
-    const { s, n } = SHEETS.world, least = Math.max(this.width / 372, this.phone ? this.height * .62 / (n - s) : this.height * .76 / (n - s)), ppu = Math.min(300, Math.max(least, view.ppu))
-    const half = this.height / 2 / ppu / Math.cos(this.tilt), spare = 150 / ppu, low = s - spare + half, high = n + spare - half
+    const { s, n } = SHEETS.world, least = Math.max(this.width / 372, this.phone ? this.height * .55 / (n - s) : this.height * .76 / (n - s)), ppu = Math.min(300, Math.max(least, view.ppu))
+    const half = this.height / 2 / ppu / Math.cos(this.tilt), low = s - 150 / ppu + half, high = n + this.roof / ppu - half
     return { x: view.x, y: low > high ? view.y + ((low + high) / 2 - view.y) * .8 : Math.min(high, Math.max(low, view.y)), ppu }
   }
   look(to: View, seconds = 1.35) {

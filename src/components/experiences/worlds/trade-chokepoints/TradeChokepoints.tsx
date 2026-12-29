@@ -106,14 +106,14 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     const made = stage.current, box = root.current?.getBoundingClientRect()
     if (!made || !box) return
     const rect = (name: string) => root.current!.closest('.wk')?.querySelector(name)?.getBoundingClientRect()
-    const title = rect('.wk-title'), bar = rect('.wk-steps'), read = rect('.tc-foot'), wide = box.width / box.height > .9 && (box.width > 720 || box.height <= 510)
+    const title = rect('.wk-title'), bar = rect('.wk-steps'), read = rect('.tc-foot'), hint = rect('.wk-hint'), wide = box.width / box.height > .9 && (box.width > 720 || box.height <= 510)
     const bottom = bar ? box.bottom - Math.min(bar.top, !wide && read?.height ? read.top : bar.top) + 10 : 90
     const left = wide && title ? title.right - box.left + 22 : 12, top = wide ? 62 : (title ? title.bottom - box.top : 200) + 8
     const show = (frame: Frame) => made.look(made.fit(frame), seconds)
     if (step === 'open') { show(wide ? { w: -62, e: 134, s: -40, n: 60, fill: true } : { w: -13, e: 127, s: -52, n: 73, top, bottom }); return }
     if (near) { const [w, e, s, n] = CLOSE[near]; show({ w, e, s, n, left, right: 16, top, bottom }); return }
     if (step === 'suez' && !away) show(wide ? { w: 21, e: 47, s: 18.5, n: 37.5, left, right: 16, top, bottom } : { w: 27.5, e: 40.5, s: 18, n: 35.5, top, bottom })
-    else if (step === 'suez') show(wide ? { w: -20, e: 128, s: -42, n: 57, left, top, bottom } : { w: -13, e: 127, s: -44, n: 60, top, bottom })
+    else if (step === 'suez') show(wide ? { w: -20, e: 128, s: -42, n: 57, left, top, bottom } : { w: -19, e: 127, s: -39, n: 57, top, bottom: hint?.height ? box.bottom - hint.top + 6 : bottom })
     else if (step === 'stuck') show(wide ? { w: 30, e: 35.8, s: 28.5, n: 32.5, left, top, bottom } : { w: 30.9, e: 34.2, s: 28.9, n: 32.1, top, bottom })
     else if (step === 'hormuz') show({ w: 48, e: 62, s: 21, n: 30.8, left, right: 16, top, bottom })
     else if (wide) show({ w: -96, e: 146, s: -52, n: 66, left, top, bottom })
@@ -279,7 +279,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
           <Tool icon={ArrowCounterClockwise} label={tx('重来')} onClick={() => go(step)} />
         </Tools>
       )}
-      <Hint>{tx('船画大了。画面走 1 秒，海上约')} {hours === 24 ? tx('1 天') : hours === 1 ? tx('1 小时') : `${hours} ${tx('小时')}`}</Hint>
+      <Hint>{tx('船画大了。画面走 1 秒，海上约')} {(hours === 24 ? tx('1 天') : hours === 1 ? tx('1 小时') : `${hours} ${tx('小时')}`).replace(' ', '\u00a0')}</Hint>
       <StepBar world={WORLD_ID} label={tx('选择看哪里')} steps={steps} now={step} shown={done} chapters={[
         { id: 'sea', label: tx('看船'), icon: Compass }, { id: 'suez', label: tx('苏伊士'), icon: ArrowsInLineHorizontal }, { id: 'hormuz', label: tx('霍尔木兹'), icon: LockSimple }, { id: 'all', label: tx('七道门'), icon: SlidersHorizontal },
       ]} />

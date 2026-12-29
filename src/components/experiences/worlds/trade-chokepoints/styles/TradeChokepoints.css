@@ -77,9 +77,10 @@
 .tc-table :is(th, td) { padding: 7px 0; border-bottom: 1px solid #6b4d2e29; vertical-align: top; text-align: left; font-weight: 600; color: #2a221b; line-height: 1.4; }
 .tc-table small { display: block; color: var(--wk-soft); font-size: 12px; font-weight: 450; }
 .tc-table td { text-align: right; font: 700 20px/1.2 var(--tc-serif); font-variant-numeric: lining-nums tabular-nums; }
-.wk .wk-card-body p { font-size: 12px; line-height: 1.6; }
+.wk:has(> .tc) .wk-card-body p { font-size: 12px; line-height: 1.6; }
 @media (hover: hover) {
-  .wk:has(> .tc) :is(.wk-round:enabled, .wk-steps-tab:not([data-here]) > button):hover { background: #fff3d9; }
+  .wk:has(> .tc) .wk-round:enabled:hover { background: #fff3d9; }
+  .wk:has(> .tc) .wk-steps-tab:not([data-here]) > button:hover { background: #fff3d9; }
   .wk:has(> .tc) .wk-next:hover { background: #a92f17; }
 }
 .tc-chips { display: none; }
@@ -97,7 +98,7 @@
   .tc-read b { margin: 0; font-size: 42px; gap: 6px; }
   .tc-read .is-cut { font-size: 34px; }
   .wk .tc-read p { font-size: 13px; line-height: 1.5; }
-  .wk:has(> .tc) .wk-hint { max-width: 48cqw; padding: 4px 8px; border-radius: 3px; background: #f7f0ded9; text-shadow: none; }
+  .wk:has(> .tc) .wk-hint { max-width: 52cqw; padding: 4px 8px; border-radius: 3px; background: #f7f0de; text-shadow: none; }
   .tc-port { font-size: 13px; }
   .tc-gate button > span { padding: 4px 6px; font-size: 12px; }
   .tc-gate[data-side='l'] button > span { right: 44px; } .tc-gate[data-side='r'] button > span { left: 44px; }
@@ -107,7 +108,7 @@
   .wk .tc-chips button[aria-pressed='true'] { background: #bf3a20; color: #fff9ec; box-shadow: 0 3px 9px #6e1b0c4d; }
   .wk:has(> .tc):has(.tc-chips) .wk-tools { bottom: calc(var(--wk-rail) + 124px); }
   .wk:has(> .tc):has(.tc-chips) .wk-hint { display: none; }
-  .wk:has(> .tc):has(.wk-card) .tc-chips { display: none; }
+  .wk:has(> .tc):has(.wk-card) :is(.tc-chips, .tc-read) { display: none; }
 }
 /* Phones held sideways: a narrow slip on the left. */
 @container (max-height: 510px) and (orientation: landscape) {
