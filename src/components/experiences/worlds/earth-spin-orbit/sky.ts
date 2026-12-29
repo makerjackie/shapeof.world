@@ -260,7 +260,7 @@ void main() {
     this.group.visible = show > .002
     if (!this.group.visible) { this.following = NaN; return }
     this.build(v); this.level = v.kind === 'snow'
-    const { width, height } = size, upright = width <= 720 || width / height < .9, sun = sunAt(v.epoch), { alt, az } = lookAtSun(v.place.lat, v.place.lon, sun)
+    const { width, height } = size, upright = (width <= 720 && height > 510) || width / height < .9, sun = sunAt(v.epoch), { alt, az } = lookAtSun(v.place.lat, v.place.lon, sun)
     // A year of single days goes by in small steps, so the Sun glides from one to the next.
     skyDir(az, alt, this.aim); if (v.eight && !still && this.steady) this.sun.lerp(this.aim, 1 - Math.exp(-delta * 16)).normalize(); else this.sun.copy(this.aim)
     this.steady = v.eight
