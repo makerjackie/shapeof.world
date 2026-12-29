@@ -15,7 +15,7 @@
 .wk .se-door span { border-bottom: 1px solid #ffffff52; padding-bottom: 2px; }
 .wk .se-door svg { flex: none; width: 17px; height: 17px; color: var(--wk-accent); transition: transform .2s; }
 .wk .se-door:hover svg { transform: translateX(3px); }
-.wk .wk-title .se-note { width: 100%; margin-top: 4px; color: #d6dde6c4; font-size: 12px; line-height: 1.5; }
+.wk .wk-title .se-note { width: 100%; margin-top: 4px; color: #e9eef4e6; font-size: 12px; line-height: 1.5; text-shadow: 0 0 3px #04060c, 0 1px 6px #04060cd9; }
 
 .se-marks { position: absolute; inset: 0; pointer-events: none; }
 .se-marks > span { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
