@@ -6,29 +6,25 @@ import { useI18n } from '~/i18n'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { bindOrbit } from './framing'
-import { captions, notes } from './content'
-import { type Exhibit, type Stop, type Story, type View, wide, isExperiment, sequence } from './model'
+import { notes } from './content'
+import type { Exhibit, Story, View } from './model'
 import type { HospitalSound } from './sound'
-import { createHospital, type Hotspot } from './world'
+import { createRooms, type Hotspot } from './world'
 
 type Props = {
   audio: HospitalSound
   tick: (dt: number, reduced: boolean) => Story
   onView: (camera: View) => void
-  onPick: (item: Exhibit | Stop) => void
+  onPick: (item: Exhibit) => void
   onReset: () => void
   onStage: boolean
   label: string
 }
-const offsetPins = new Set<Exhibit | Stop>(['tube', 'carrier', 'read', 'dispenser', 'vitals', 'data'])
-
-function describe(item: Exhibit | Stop) {
-  return sequence.includes(item as Stop) ? captions[item as Stop].title : notes[item as Exhibit].title
-}
+const offsetPins = new Set<Exhibit>(['read', 'dispenser', 'vitals'])
 
 export function Scene(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const engine = useRef<ReturnType<typeof createHospital> | null>(null)
+  const engine = useRef<ReturnType<typeof createRooms> | null>(null)
   const hud = useRef<HTMLDivElement>(null)
   const reduced = useWorldReducedMotion()
   const { locale } = useI18n(), tx = useExperienceI18n()
@@ -48,9 +44,9 @@ export function Scene(props: Props) {
   useEffect(() => {
     const canvas = canvasRef.current!
     const page = canvas.closest('.experience-page')
-    let renderer: ReturnType<typeof createHospital>
+    let renderer: ReturnType<typeof createRooms>
     try {
-      renderer = createHospital(canvas, locale === 'zh', current.current.audio)
+      renderer = createRooms(canvas, locale === 'zh', current.current.audio)
       engine.current = renderer
     } catch (e) {
       setFailure(e instanceof Error ? e : new Error(String(e)))
@@ -62,7 +58,7 @@ export function Scene(props: Props) {
       renderer.steer(true); current.current.onView(v)
     }, (x, y) => {
       if (page?.getAttribute('data-overlays-hidden') === 'true') return
-      const limit = wide(story.step) ? Math.min(107, .098 * canvas.clientWidth) : 38
+      const limit = 38
       const rank = renderer.hotspots().map(p => ({ ...p, d: Math.hypot(p.x - x, p.y - y) })).sort((a, b) => a.d - b.d)
       if (rank[0]?.d < limit) current.current.onPick(rank[0].item)
     }, () => current.current.onReset())
@@ -76,7 +72,7 @@ export function Scene(props: Props) {
         story = tick(dt, reduced)
         const hidden = page?.getAttribute('data-overlays-hidden') === 'true'
         renderer.render(story, dt, reduced, hidden)
-        const points = onStage && !hidden && !isExperiment(story.step) && !story.exhibit ? renderer.hotspots() : []
+        const points = onStage && !hidden && !story.exhibit ? renderer.hotspots() : []
         const key = points.map(point => point.item).join('/')
         if (pins !== key) {
           pins = key; setActive(points)
@@ -137,11 +133,11 @@ export function Scene(props: Props) {
   if (failure) throw failure
   return (
     <>
-      <canvas ref={canvasRef} className="hospital-view" role="img" aria-label={props.label} />
+      <canvas ref={canvasRef} className="hospital-view" data-room="true" role="img" aria-label={props.label} />
       <div className="hospital-points" ref={hud} data-experience-overlay="true">
         {active.map(({ item, x, y }) => (
           <span className="hospital-target" key={item} data-part={item} style={{ transform: 'translate(' + x + 'px,' + y + 'px)' }}>
-            <Pin label={tx(describe(item))} onClick={() => props.onPick(item)} />
+            <Pin label={tx(notes[item].title)} onClick={() => props.onPick(item)} />
           </span>
         ))}
       </div>

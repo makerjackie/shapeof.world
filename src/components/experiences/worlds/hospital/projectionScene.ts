@@ -9,9 +9,9 @@ import { ANGLES, createReconstruction } from './tomography'
 export function createDial() {
   const root = new T.Group()
   const b = new Parts()
-  b.cyl('#0a1929', 0, -.156, 0, 2.491, .27, 'enamel', undefined, 96)
+  b.cyl('#1a1f22', 0, -.156, 0, 2.491, .27, 'enamel', undefined, 96)
   b.loop(rail, 0, -.003, 0, 2.471, .05, 'alloy', X, 96)
-  b.loop('#7bbcbe', 0, -.001, 0, 1.925, .013, 'lamp', X, 96)
+  b.loop('#aeb6b6', 0, -.001, 0, 1.925, .013, 'lamp', X, 96)
   b.loop(steel, 0, -.002, 0, 2.117, .019, 'alloy', X, 96)
   for (let i = 0; i < ANGLES; i++) {
     const a = i * TAU / ANGLES
@@ -37,17 +37,17 @@ export function createDial() {
   for (let j = 0; j < 13; j++) lines.set([.168 * (j - 6), .135, -2.158, .168 * (j - 6), .135, 2.158], j * 6)
   const geo = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(lines, 3))
   const beam = new T.LineSegments(geo, new T.LineBasicMaterial({
-    color: 0xffc877, transparent: true, opacity: .277, depthWrite: false,
+    color: 0xffb26a, transparent: true, opacity: .277, depthWrite: false,
   }))
   beam.renderOrder = 4; cradles.add(beam)
   const marks = new T.InstancedMesh(new T.BoxGeometry(.025, .028, .201),
-    new T.MeshBasicMaterial({ color: 0x59efda }), ANGLES * 2)
+    new T.MeshBasicMaterial({ color: 0xe9e6dd }), ANGLES * 2)
   const o = new T.Object3D()
   root.add(marks)
   const render = createReconstruction(drawDensity)
   const pin: V = [0, .126, -2.047]
   const bars = new T.InstancedMesh(new T.BoxGeometry(.079, .021, 1),
-    new T.MeshBasicMaterial({ color: 0x7ef9e5 }), 39)
+    new T.MeshBasicMaterial({ color: 0xf1eee6 }), 39)
   bars.instanceMatrix.setUsage(T.DynamicDrawUsage)
   bars.frustumCulled = false
   cradles.add(bars)

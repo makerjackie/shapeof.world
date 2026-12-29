@@ -1,35 +1,15 @@
-import type { Exhibit, Stop } from './model'
+import type { Exhibit } from './model'
+import type { RoomStop } from './stops'
 
 type Caption = { title: string; text: string; after?: string }
-export const captions: Record<Stop, Caption> = {
-  hospital: {
-    title: '把一座医院变透明',
-    text: '跟着 A17 找出等得最久的一段，再把客流翻倍。',
-  },
-  identity: {
-    title: '记住这个编号',
-    text: '橙衣患者刚抽完血。用虚构编号 A17 追踪这份样本和对应的申请。',
-  },
-  fork: {
-    title: '两条路，从这里分开',
-    text: '橙线跟着人去候诊，红线跟着样本上楼。你想跟谁走？',
-  },
+export const captions: Record<RoomStop, Caption> = {
   lab: {
     title: '一管血的接力',
-    text: '检验科收件，核对条码。载架把样本送往分析仪，结果还要经过核验。',
-  },
-  report: {
-    title: '回到诊室的是什么？',
-    text: '样本留在检验科。沿着绿线回来的，是核验后的 A17 电子报告。',
-  },
-  timeline: {
-    title: 'A17 在哪儿等得最久？',
-    text: '08:30 送出。拖动三条线回看，点选更久的等待。斜纹表示排队。',
-    after: '运输和处理时间固定。人多时，样本可能要排队，结果也可能错过一轮核验。',
+    text: '老周的血样到了检验科。先核对条码，再送进分析仪，结果还要核验。',
   },
   ct: {
     title: '圆环里，谁在转？',
-    text: '隔壁，一位患者正在做 CT。拖开机壳，看看检查床周围藏着什么。',
+    text: '床上躺着一位病人。拖开机壳，看看圆环里藏着什么。',
     after: '球管和对面的探测器一起转。探测器从不同方向记录穿过身体的 X 射线。',
   },
   projections: {
@@ -44,11 +24,7 @@ export const captions: Record<Stop, Caption> = {
   },
   pharmacy: {
     title: '一盒药的最后几米',
-    text: '另一张处方到了药房。机械臂拣出药盒，输送带送到窗口，药师核对后才交付。',
-  },
-  supply: {
-    title: '谁给病房补货？',
-    text: '病区提出需求，库房备好物资。跟着配送车，坐货梯去三楼。',
+    text: '处方到了药房。机械臂拣出药盒，送到窗口，药师核对后才交出去。',
   },
   ward: {
     title: '床边的三条线',
@@ -59,30 +35,12 @@ export const captions: Record<Stop, Caption> = {
     text: '两盏手术灯各有七组光源。把圆片移进光路，还有几束光能照到台面中央？',
     after: '橙色光束被挡住了。其他方向的光仍能到达同一点，影子就变浅了。',
   },
-  load: {
-    title: '多来一倍的人',
-    text: '把一小时的来院人数从 48 调到 96。挂号、检验、CT 和取药，哪里等得最久？',
-    after: '这批人有 {samples} 份检验申请。检验线每小时能接收 {throughput} 份。',
-  },
-  capacity: {
-    title: 'CT 还剩多少空档？',
-    text: '把一些 CT 时段留给其他预约。门诊来的人一样多，最长的队会换地方吗？',
-    after: '{scans} 人做 CT 共需 {minutes} 分钟。这个小时可用 {available} 分钟。',
-  },
-  network: {
-    title: '再看这座医院',
-    text: '人去候诊，样本去检验，信息回到诊室。点一间房，再跟一条路线。',
-  },
 }
 
 export const notes: Record<Exhibit, Caption> = {
-  tube: { title: 'A17 样本管', text: '这里把管子放大了 3 倍。A17 是虚构代号，便于我们一路追踪到报告。' },
-  order: { title: '橙衣患者', text: '检验申请与样本必须对应。真实医院会核对完整的身份信息，画面只保留一个代号。' },
-  carrier: { title: '气动传送筒', text: '密闭的传送筒装着样本，在气压差推动下沿管道移动。也有样本由工作人员送到检验科。' },
   read: { title: '条码阅读器', text: '读到条码，系统就能找到对应的申请。接收时间和设备去向都可以留下记录。' },
   test: { title: '自动分析仪', text: '多份样本可以在同一条线上错开前进。两次进样的间隔与一份样本得到结果的总耗时不同。' },
   release: { title: '结果核验', text: '结果按规则核验，有些需要工作人员复核。采集、接收和出报告，分别记时。' },
-  data: { title: 'A17 电子报告', text: '核验后的结果通过信息系统送回诊室，医生可以调阅。患者端的开放时间因医院而异。' },
   source: { title: 'X 射线球管', text: '橙色扇面标出肉眼看不见的 X 射线路径。机架按每圈 0.5 秒的机型慢放 8 倍。' },
   receiver: { title: '弧形探测器', text: '探测器记录穿透身体后剩下的射线。多排探测器能在一圈里采集多个层面的信息。' },
   bed: { title: '移动检查床', text: '检查床沿孔的轴线移动，配合内部旋转便能扫描一段身体。这里按 70 厘米孔径建模。' },
@@ -90,11 +48,8 @@ export const notes: Record<Exhibit, Caption> = {
   anatomy: { title: '同一位置，两种视图', text: '横断面从脚端向头端看。图左是患者的右侧。96 层来自原创胸腔模型，组织用伪彩区分。' },
   dispenser: { title: '自动拣药柜', text: '系统把取药任务送到对应货位，夹取机构把药盒移到输送带上。这里用无药名的模拟包装。' },
   check: { title: '发药窗口', text: '到达窗口只是完成了搬运。药师还会核对处方与药品，确认后再发出。' },
-  robot: { title: '配送车', text: '库房按病区需求备货，再由配送车或人工推车送达。这里演示的是清洁物资配送。' },
-  lift: { title: '物流电梯', text: '电梯也是共享资源。配送车要等电梯抵达、开门并留出通行空间，才能继续前进。' },
   vitals: { title: '床旁监护仪', text: '绿线是心电，蓝线是脉搏波，黄线是呼吸。指夹用光估算血氧饱和度，显示为蓝色百分数。数值和波形为合成示意。' },
   pump: { title: '输液泵', text: '输液泵能按设定控制液体输送。床旁监护仪负责记录信号。两台机器承担不同任务。' },
   light: { title: '手术无影灯', text: '每个灯头有许多发光单元。不同角度的光彼此补足，可以减轻遮挡造成的阴影。' },
   air: { title: '设备与团队', text: '仪器把多种信号集中显示，医护人员结合现场情况判断。这里展示一间手术室的准备场景。' },
-  limits: { title: '怎么算等待？', text: '从空队列开始，跟踪一小时内来院的人，直到最后一人办完。图表给出各站平均等待，楼层上新增的人和试管表示各站排队峰值。未计急诊优先。' },
 }

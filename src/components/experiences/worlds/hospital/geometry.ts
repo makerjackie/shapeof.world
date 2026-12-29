@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { TAU, randomSeed } from './model'
+import { quiet } from './quiet'
 
 export type V = [number, number, number]
 export type Tint = string | number
@@ -89,7 +90,7 @@ export class Parts {
     normal.getNormalMatrix(world)
     const { position, normal: n } = g.attributes
     const first = bin.positions.length / 3
-    color.set(c)
+    quiet(color.set(c))
     for (let i = 0; i < position.count; i++) {
       vector.fromBufferAttribute(position, i)
       const occlusion = finish === 'lamp' ? 1 : 1 - Math.min(1.3, Math.max(0, .5 - vector.y)) * shade

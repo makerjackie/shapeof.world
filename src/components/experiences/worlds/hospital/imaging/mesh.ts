@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { quiet } from '../quiet'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 export type Point = [number, number, number]
@@ -72,7 +73,7 @@ export class Batch {
   private indices: number[] = []
 
   add(geometry: THREE.BufferGeometry, tint: number, shade?: (x: number, y: number, z: number) => number) {
-    const color = new THREE.Color(tint)
+    const color = quiet(new THREE.Color(tint))
     const p = geometry.getAttribute('position'), n = geometry.getAttribute('normal')
     const start = this.positions.length / 3
     for (let i = 0; i < p.count; i++) {

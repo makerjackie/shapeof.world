@@ -2,16 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { createRig } from './framing'
 import { enter } from './model'
-import { movement } from './routes'
 
 describe('camera handoff', () => {
-  it.each([-1, 1])('takes the same path into registration after orbiting %d turn', (turns) => {
-    const rig = createRig()
-    const reference = createRig()
-    const wide = enter('hospital'), close = enter('identity')
-    const box = new Vector3()
+  it.each([-1, 1])('takes the same path into a room after orbiting %d turn', (turns) => {
+    const rig = createRig(), reference = createRig(), box = new Vector3()
+    const wide = enter('stack'), close = enter('ct')
     const sample = (r: typeof rig, state: typeof close, manual: boolean) => {
-      r.update(state, 0, 1 / 60, [1366, 768, 0], false, false, movement(state.step, 0), box, manual)
+      r.update(state, 0, 1 / 60, [1366, 768, 0], false, false, box, manual)
       return r.camera.getWorldDirection(new Vector3())
     }
     sample(reference, wide, true)
