@@ -79,7 +79,7 @@ function write(s: State, locale: Locale): Words {
     }
     case 'wage': return s.climb
       ? zh
-        ? { title: '按现在的加价规矩，你得多付 1.57', text: '工厂、中间商、品牌、商店都按比例加价。工人多拿 0.27 欧元，别人跟着多拿 1.30。' }
+        ? { title: '按现在的加价规矩，你得多付 1.57 欧元', text: '工厂、中间商、品牌、商店都按比例加价。工人多拿 0.27 欧元，别人跟着多拿 1.30。' }
         : { title: 'With the usual markups, you would pay €1.57 more', text: 'Factory, agent, brand and shop each add a percentage. Workers get €0.27 more, everyone else €1.30.' }
       : zh
         ? { title: '让工资够生活，只多 0.27 欧元', text: '月薪涨到 2.4 倍，够上“亚洲底线工资”的标准。29 欧元变成 29.27，前提是别人一分不多拿。' }
