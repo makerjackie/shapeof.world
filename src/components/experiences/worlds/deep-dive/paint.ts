@@ -1,0 +1,204 @@
+import { M } from './materials'
+import { TUNNELS } from './model'
+import { water } from './water'
+
+export const hullVertex = /* glsl */`
+attribute vec3 detail;
+varying vec3 p, n, part;
+void main() {
+  p = position;
+  n = normal;
+  part = detail;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+}`
+
+export const hullFragment = water + /* glsl */`
+varying vec3 p, n, part;
+
+float edge(float d, float radius) {
+  float aa = max(.001, fwidth(d) * .52);
+  return (1.-smoothstep(radius-aa, radius+aa, abs(d))) * min(1., radius*1.7/aa);
+}
+float cutout(vec2 q, vec2 r) {
+  vec2 d = abs(q) - r;
+  return min(max(d.x, d.y),0.) + length(max(d,vec2(0.)));
+}
+float circular(vec2 v, vec2 pos, float r) { return length(v-pos)-r; }
+
+// Registration of the painted sweep, panels and fasteners in the boat's own frame.
+vec3 paint(inout float rough, inout float metal) {
+  float x = p.x, y = p.y, z = abs(p.z);
+  vec2 v = p.xy;
+  float air = 100.;
+  ${TUNNELS.map(([x, y, r]) => `air = min(air,circular(v,vec2(${x},${y}),${r}));`).join('\n  ')}
+  float bay = cutout(v-vec2(.06,.632),vec2(.791,.262));
+  if (air < 0. || bay < -.01) discard;
+  // White chin between the three windows, sweeping into the green cheek panels.
+  float upper = 2.235 + .52*smoothstep(-3.08,-1.66,x) + .26*smoothstep(-1.66,1.64,x)
+    + .34*smoothstep(1.03,2.18,x-y*.34);
+  float cheek = z - .60 - .23*smoothstep(1.4,2.46,y) + .26*(1.-smoothstep(.54,1.24,y));
+  float green = min(upper-y, max(cheek,x+2.116));
+  vec3 milk = vec3(.862,.843,.788);
+  vec3 colour = mix(milk, vec3(.161,.475,.043), smoothstep(-.008,.008,green));
+  float deck = min(y-3.856,min(x+3.225,2.68-x));
+  colour = mix(colour, vec3(1.,.088,.006), smoothstep(-.005,.005,deck));
+  // Pale reflective band on the shoulders.
+  if (x > -3.44) colour *= 1. - .155 * edge(y-3.477-.052*smoothstep(1.,3.,x), .055) * smoothstep(-3.44,-2.98,x);
+  float aroundBow = x < -1.76 ? .02 + 1.48*atan(z, -x-1.76) : 2.34478 + (x+1.76);
+  float seamX = abs(mod(aroundBow+.537,1.14)-.57);
+  float seamY = min(min(abs(y-1.86),abs(y-2.963)),min(abs(y-3.863),abs(y-.492)));
+  float seam = min(min(seamX,seamY),min(abs(bay),abs(air)));
+  float groove = edge(seam,.0046);
+  float bevel = edge(seam-.012,.0045);
+  colour *= 1.-.84*groove+.21*bevel;
+  // Twin rows of recessed screws with a narrow polished lip, antialiased at distance.
+  vec2 d = vec2(abs(seamX-.026), abs(fract(y*2.9+.2)-.5)/2.9);
+  vec2 e = vec2(abs(fract(aroundBow*2.5+.4)-.5)/2.5, abs(seamY-.026));
+  float radius = min(length(d),length(e));
+  if (abs(n.y)>.91) radius += .05;
+  float fastener = edge(radius,.013);
+  colour *= 1.-.91*fastener;
+  colour += .136 * edge(radius-.009,.0027);
+  rough = mix(rough, .24, fastener);
+  metal = fastener * .68;
+  float slot = min(cutout(vec2(x-.31,y-1.31),vec2(.072,.039)), cutout(vec2(x+.186,y-1.31),vec2(.072,.039)));
+  slot = min(slot, cutout(vec2(x-1.412,y-.68),vec2(.23,.037)));
+  colour *= mix(.023,1.,smoothstep(.0,.014,slot));
+  colour *= .80 + .20*smoothstep(-.001,.019,air);
+  return colour;
+}
+
+vec3 finishOf(int id, inout float rough, inout float metal) {
+  if (id == ${M.fairing}) { rough = .30; return paint(rough,metal); }
+  if (id == ${M.enamel}) return vec3(.73,.745,.694);
+  if (id == ${M.green}) return vec3(.164,.466,.043);
+  if (id == ${M.orange}) return vec3(.98,.144,.018);
+  if (id == ${M.rubber}) { rough = .79; return vec3(.013,.014,.015); }
+  if (id == ${M.graphite}) { rough = .425; metal = .35; return vec3(.038,.041,.044); }
+  if (id == ${M.alloy}) { rough = .36; metal = .63; return vec3(.53,.515,.481); }
+  if (id == ${M.steel}) { rough = .25; metal = .89; return vec3(.53,.531,.514); }
+  if (id == ${M.chrome}) { rough = .135; metal = .99; return vec3(.83,.816,.793); }
+  if (id == ${M.gunmetal}) { rough = .315; metal = .72; return vec3(.178,.166,.157); }
+  if (id == ${M.glass}) { rough = .105; return vec3(.006,.009,.012); }
+  if (id == ${M.gold}) { rough = .27; metal = .9; return vec3(.73,.411,.09); }
+  if (id == ${M.cable}) { rough = .46; return vec3(.071,.083,.087); }
+  if (id == ${M.lamp}) { rough = .22; metal = .64; return vec3(.735,.511,.243); }
+  if (id == ${M.viewport}) { rough = .092; return vec3(.014,.018,.021); }
+  if (id == ${M.bezel}) { rough = .173; metal = .66; return vec3(.13,.128,.115); }
+  if (id == ${M.marker}) { rough = .38; return vec3(1.,.039,.006); }
+  if (id == ${M.vent}) { rough = .52; metal = .5; return vec3(.073,.073,.069); }
+  if (id == ${M.recess}) {
+    rough = .44;
+    return p.y > 2. ? vec3(.694,.683,.642) : vec3(.116,.371,.035);
+  }
+  if (id == ${M.red}) return vec3(.698,.022,.004);
+  return vec3(.324);
+}
+float caustics(vec2 q) {
+  vec2 current = vec2(uTime*.08,uTime*.049);
+  vec2 seed = random4(q*1.02 + current).gb - .5;
+  vec2 f = q*1.84 + .56*seed + current;
+  float a = fBm(f) - fBm(turn*f * 1.12 - 2.*current);
+  float flash = exp(-abs(a)*47.);
+  float crossWave = exp(-abs(a+.197)*41.);
+  return .723 + .74*flash + .325*crossWave + .34*seed.y;
+}
+
+// GGX with Schlick Fresnel and height-correlated masking.
+vec3 sheen(vec3 N, vec3 V, vec3 L, vec3 F, float rough) {
+  vec3 H = normalize(V+L);
+  float nl = saturate1(dot(N,L)), nv = max(dot(N,V),.001);
+  float nh = saturate1(dot(N,H));
+  float a = max(.025,rough*rough);
+  float denom = 1.+(a*a-1.)*nh*nh;
+  float D = a*a / (PI*denom*denom);
+  float G = .5 / (nl*mix(nv,1.,a)+nv*mix(nl,1.,a)+.0001);
+  vec3 fresnel = mix(F,vec3(1.),pow(1.-saturate1(dot(V,H)),5.));
+  return fresnel * min(6.,D*G*nl);
+}
+
+void main() {
+  int id = int(floor(part.x+.5));
+  float sky = .13+.87*part.y/63., sun = part.z/31.;
+  float rough = .33, metal = 0.;
+  vec3 colour = finishOf(id,rough,metal);
+  vec3 view = cameraPosition - p;
+  float distanceToEye = length(view);
+  vec3 V = view / distanceToEye;
+  vec2 uv = p.xy + p.zy * vec2(.83,.19);
+  vec3 grain = random4(uv*338.).xyz - .5;
+  float dirt = smoothNoise(uv*8.8) - .5;
+  float mottling = smoothNoise(uv*36.)-.5;
+  float wear = smoothNoise(uv*vec2(49.,3.4))-.5;
+  rough = max(.072, rough + .091*grain.x + .102*mottling + .065*dirt);
+  colour *= 1.+grain.y*.125 + dirt*.07 + mottling*.066 + wear*.044;
+  vec3 N = normalize(n + grain * (.016 + .058*rough));
+  vec3 R = reflect(-V,N);
+  float facing = saturate1(dot(N,V));
+  vec3 spec = mix(vec3(.032),colour,metal);
+  vec3 diffuse = colour * (1.-metal);
+  vec3 day = uDay*exp(-kd*max(0.,4.13-p.y))*vec3(1.33,1.074,1.08);
+  float height = .5+.5*N.y;
+  vec3 cloud = vec3(.674,.993,1.14);
+  vec3 ref = mix(vec3(.022,.068,.089),cloud*1.32,smoothstep(-.38,.85,R.y));
+  vec2 waterUv = R.xz*vec2(6.2,15.3)+p.xz*.39+vec2(uTime*.087,0.);
+  float surfacePatch = fBm(waterUv);
+  ref += vec3(2.22,2.01,1.75)*smoothstep(.32,.87,R.y)*smoothstep(.26,.76,surfacePatch);
+  ref += vec3(.93,.978,.961) * exp(-abs(R.y-.344)*32.)*(1.-rough);
+  float fresnel = pow(1.-facing,5.) * (1.-rough);
+  vec3 reflected = ref*mix(spec,vec3(1.),fresnel)*sky;
+  if (id == ${M.viewport} || id == ${M.glass}) {
+    // Thick acrylic, a recessed black bore, and the bright crescent of its turned metal seat.
+    reflected *= 1.5;
+    float theta = p.z < 0. ? -.90 : .90;
+    float side = step(.58,abs(p.z));
+    vec3 axis = normalize(vec3(-cos(theta*side),-.286,sin(theta*side)));
+    vec3 q = p - vec3(-3.182+1.574*(1.-cos(theta*side)),1.29,1.481*sin(theta*side));
+    vec2 xy = vec2(dot(q,normalize(cross(axis,vec3(0.,1.,0.)))),q.y);
+    float d = length(xy);
+    float ang = atan(xy.y,xy.x);
+    float cone = .2+.8*pow(abs(cos(ang-.719)),5.);
+    float ring = smoothstep(.076,.094,d)*(1.-smoothstep(.271,.32,d));
+    vec3 inner = vec3(.64,.579,.425)*cone*ring*(.63+.37*edge(d-.255,.078));
+    if (id == ${M.viewport}) {
+      diffuse += .51*inner;
+      diffuse += vec3(.15,.13,.105)*edge(d-.083,.005);
+      diffuse += vec3(.053,.062,.066)*edge(d-.261,.006);
+      diffuse *= .48 + .52*smoothstep(.0,.077,d);
+      reflected += vec3(.255,.324,.418)*smoothstep(.36,.675,surfacePatch)*max(0.,.27+R.y);
+      float line = xy.y-.134+.46*xy.x+.69*d*d + .046*(surfacePatch-.5);
+      float snell = smoothstep(.001,.03,line);
+      reflected += vec3(.228,.448,.565) * snell * (.09+.67*surfacePatch);
+      reflected += vec3(.54,.757,.718)*edge(line,.009)*pow(surfacePatch,2.);
+      // Distorted glint of the wave field on the dome.
+      float caustic = max(0.,.48 - xy.x - .44*d);
+      reflected += vec3(.19,.228,.258) * caustic * caustic * surfacePatch;
+      reflected += vec3(.58,.68,.762)*edge(d-.304,.005)*(.25+.75*cone);
+    }
+  }
+  // The top edge of the bright surface reflected in the clear coat.
+  float strip = smoothstep(.38,.45,R.y)*(1.-smoothstep(.55,.878,R.y));
+  if (id == ${M.fairing}) reflected += strip*vec3(.126,.162,.19)*sky*pow(surfacePatch,1.18);
+  vec3 ambient = (diffuse*(.051+.358*height)*vec3(.70,.925,1.05)+reflected)*sky;
+  vec3 direct = (diffuse*max(dot(uSun,N),0.) + sheen(N,V,uSun,spec,rough)) * sun;
+  // White light reflected off the sample tray and covers onto vertical surfaces.
+  if (p.x < -2.8 && p.y < 1.84) ambient += sky * (.274*diffuse + reflected*.24);
+  if (id == ${M.marker} || id == ${M.red}) ambient += .392*diffuse;
+  if (id == ${M.recess}) ambient += .086 * diffuse * (.2+sky);
+  float pattern = mix(1.,caustics(p.xz-(p.y-1.1)*uSun.xz/uSun.y),exp(-.082*uDepth));
+  vec3 exposed = day*(ambient + direct*pattern*vec3(1.53,1.31,1.12));
+  if (uLamp > .001) {
+    vec3 L = normalize(vec3(lampHead.xy,sign(p.z)*taskZ)-p);
+    vec3 local = spotlight(p);
+    vec3 lamp = diffuse*(.225*sky+.78*max(dot(N,L),.0)) + sheen(N,V,L,spec,rough);
+    exposed += local * lamp * vec3(1.23,1.06,.91) * (.32+.68*sky);
+    float bounce = smoothstep(.0,.93,uLamp)*exp(-1.26*length(p-vec3(-4.42,.84,.25)));
+    exposed += (diffuse+2.*reflected) * bounce * vec3(.576,.447,.372);
+    if (id == ${M.lamp}) exposed += uLamp * vec3(22.,19.,16.);
+  }
+  // A camera white-balanced for the near working plane. This short-path correction is
+  // independent of depth, so it cannot undo the red lost in the vertical water column.
+  vec3 path = toCamera(distanceToEye);
+  vec3 haze = scatterLight(uDay,.044*(1.-exp(-b*distanceToEye)));
+  gl_FragColor = vec4(finish(sensor(exposed * path * 1.27) + haze + shafts(-V,distanceToEye)),1.);
+}`
