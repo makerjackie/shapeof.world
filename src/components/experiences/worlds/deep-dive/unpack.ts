@@ -31,3 +31,12 @@ export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
   g.setIndex(new BufferAttribute(index, 1))
   return g
 }
+
+export async function readAsset(url: string, signal: AbortSignal) {
+  const response = await fetch(url,{ signal })
+  if (!response.ok) throw new Error('Dive asset '+response.status)
+  const data = new Uint8Array(await response.arrayBuffer())
+  return data[0] === 31 && data[1] === 139
+    ? new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+    : data
+}

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { planeVertex } from './water'
 
-/** The animal passes just in front of the port. Rack focus from the vehicle to its bell.
+/** Rack focus from the vehicle to a foreground subject.
  * The camera and its projection stay the same for both passes. */
 export class CloseFocus {
   private far = new T.WebGLRenderTarget(1,1,{ samples: 2, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true })
@@ -30,12 +30,14 @@ export class CloseFocus {
     })
   )
 
-  constructor(animal: T.Group) {
+  constructor() {
     this.screen.frustumCulled = false; this.screen.renderOrder = -1
-    this.scene.add(this.screen,animal)
+    this.scene.add(this.screen)
   }
 
-  render(gl: T.WebGLRenderer, scene: T.Scene, camera: T.Camera, amount: number, dark: boolean) {
+  render(gl: T.WebGLRenderer, scene: T.Scene, camera: T.Camera, subject: T.Group, amount: number, dark: boolean) {
+    scene.remove(subject)
+    this.scene.add(subject)
     // Below the display's black level only the jelly contributes to the image.
     // Avoid both the offscreen pass and a full-screen blur in that case.
     this.screen.visible = !dark
@@ -50,6 +52,8 @@ export class CloseFocus {
       gl.setRenderTarget(null)
     }
     gl.render(this.scene,camera)
+    this.scene.remove(subject)
+    scene.add(subject)
   }
   dispose() {
     this.far.dispose()

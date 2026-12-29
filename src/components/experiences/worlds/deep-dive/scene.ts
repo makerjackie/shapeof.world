@@ -2,24 +2,23 @@ import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
 import { isWorldPaused } from '~/lib/world-playback'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
-import { depthAt, ease, SOURCE_X, SOURCE_Y, SOURCE_Z, stopAt, sunlight, travel } from './model'
+import { ease, jellyVisible, workLight, SEDIMENT_TIME, SOURCE_X, SOURCE_Y, SOURCE_Z, stopAt, sunlight, travel, type Stop } from './model'
 import { hullFragment, hullVertex } from './paint'
 import { oceanFragment, planeVertex, uniformSet } from './water'
 import { snow } from './snow'
 import { CloseFocus } from './focus'
 import { Crown } from './crown'
-import { unpack } from './unpack'
+import { readAsset, unpack } from './unpack'
+import { Cup } from './cup'
+import { DiveSound } from './sound'
+import { Journey, type View } from './journey'
+import { clearance, fallLevel, placeCamera, slip } from './camera'
+import { Flashes } from './flashes'
+import { Bed } from './bed'
+import { Trench } from './trench'
+import { Landing } from './landing'
+import { HeightComparison } from './summit'
 import boatUrl from './art/fendouzhe.bin?url'
-
-async function fetchBoat(signal: AbortSignal) {
-  const response = await fetch(boatUrl, { signal })
-  if (!response.ok) throw new Error('Fendouzhe ' + response.status)
-  const data = new Uint8Array(await response.arrayBuffer())
-  const bytes = data[0] === 31 && data[1] === 139
-    ? new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
-    : data
-  return unpack(bytes)
-}
 
 export class Dive {
   private renderer: T.WebGLRenderer
@@ -36,22 +35,34 @@ export class Dive {
   private last = 0
   private active = 0
   private firstPaint = 0
-  private lamp = false
-  private flight?: { begin: number; start: number; end: number }
+  private resting = false
+  private sound: DiveSound
+  private trip: Journey
+  private sent?: View
   private u = uniformSet()
   private crown = new Crown(this.u)
-  private focus = new CloseFocus(this.crown.body)
-  depth = 0
+  private focus = new CloseFocus()
+  private cup = new Cup(this.u)
+  private lights = new Flashes(this.u)
+  private bed = new Bed(this.u)
+  private trench = new Trench(this.u)
+  private landing = new Landing(this.u)
+  private mountain = new HeightComparison(this.u)
+  private loadingRelief = false
+  get depth() { return this.trip.view.depth }
   private calm = worldPrefersReducedMotion()
 
-  constructor(canvas: HTMLCanvasElement, private moved: (depth: number) => void, failed: () => void) {
+  constructor(canvas: HTMLCanvasElement, initial: View, private moved: (view: View) => void, private failed: () => void) {
+    this.trip = new Journey(initial)
+    this.u.uLamp.value = initial.lamp ? 1 : 0
+    this.crown.body.add(this.lights.body)
     this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
     const screen = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0], 3))
     this.ocean = new T.Mesh(screen, new T.ShaderMaterial({
       vertexShader: planeVertex, fragmentShader: oceanFragment, uniforms: this.u, depthWrite: false, depthTest: false,
     }))
     this.ocean.frustumCulled = false; this.ocean.renderOrder = -1
-    this.scene.add(this.ocean, snow(this.u))
+    this.scene.add(this.ocean, snow(this.u), this.cup.group, this.crown.body, this.bed.group, this.trench.body, this.landing.body)
     this.renderer.info.autoReset = false
     const resize = () => {
       this.width = Math.max(1, canvas.clientWidth); this.height = Math.max(1, canvas.clientHeight)
@@ -62,12 +73,13 @@ export class Dive {
       this.u.uAspect.value = this.width / this.height
       this.invalidate()
     }
+    this.sound = new DiveSound(initial,canvas.parentElement ?? canvas,this.signal.signal)
     this.observer = new ResizeObserver(resize)
     this.observer.observe(canvas)
     resize()
     document.addEventListener('visibilitychange', this.visible, { signal: this.signal.signal })
     this.detach = observeWorldReducedMotion(() => { this.calm = worldPrefersReducedMotion(); this.invalidate() })
-    fetchBoat(this.signal.signal).then(geometry => {
+    readAsset(boatUrl,this.signal.signal).then(unpack).then(geometry => {
       if (this.signal.signal.aborted) { geometry.dispose(); return }
       this.boat = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms: this.u, vertexShader: hullVertex, fragmentShader: hullFragment }))
       this.scene.add(this.boat)
@@ -82,15 +94,37 @@ export class Dive {
     else this.invalidate()
   }
   private invalidate() {
+    this.resting = false
     this.active = performance.now() + 7500
     if (!document.hidden && !this.frame) this.frame = requestAnimationFrame(this.tick)
   }
 
-  light(value: boolean) {
-    if (value === this.lamp) return
-    this.lamp = value
+  private send() {
+    const now = this.trip.view, old = this.sent
+    if (old && now.phase === old.phase && now.lamp === old.lamp && now.seen === old.seen
+      && now.depth === old.depth && now.deepest === old.deepest && now.aimed === old.aimed
+      && now.beam === old.beam && now.target === old.target) return
+    this.sent = { ...now }
+    this.moved(this.sent)
+  }
+  private changed() { this.send(); this.invalidate() }
+  enter(id: Stop) { this.trip.enter(id); this.changed() }
+  light(value: boolean) { this.trip.light(value); this.changed() }
+  sample() { this.trip.sample(); this.changed() }
+  aim(x?: number) { this.trip.aim(x); this.changed() }
+  compare() { this.trip.compare(); this.changed() }
+  ascend() { this.trip.ascend(); this.changed() }
+  drag(depth: number) { this.trip.drag(depth); this.changed() }
+  wake() {
+    if (!jellyVisible(this.depth) || this.trip.view.lamp) return false
+    this.disturb(this.width*.41,this.height*.58)
+    return true
+  }
+  disturb(x: number,y: number) {
+    this.lights.touch(x/this.width,y/this.height,this.calm)
     this.invalidate()
   }
+
   /** Hit the real lamp brackets or the demonstration case in the current projection. */
   onLight(x: number, y: number) {
     if (stopAt(Math.round(this.depth)) === 'surface' || !this.boat) return false
@@ -106,92 +140,90 @@ export class Dive {
       || hit(-4.47, .58, .33, Math.max(r, .069 * Math.min(this.width, this.height)))
   }
 
-  seek(depth: number, glide = false) {
-    if (glide && !this.calm && this.depth !== depth) {
-      this.flight = { begin: performance.now(), start: travel(this.depth), end: travel(depth) }
-    } else {
-      this.flight = undefined
-      this.depth = depth
-      this.moved(depth)
-    }
-    this.invalidate()
-  }
-
   private tick = (time: number) => {
     this.frame = 0
     if (document.hidden || isWorldPaused() || !this.boat) return
-    const dt = this.last ? Math.min(.05, (time - this.last) / 1000) : 1/60
+    const dt = this.last ? Math.min(.085, Math.max(.001,(time-this.last)/1000)) : 1/60
     this.last = time
-    if (this.flight) {
-      const { begin, start, end } = this.flight, t = this.calm ? 1 : ease(0, 1240, time - begin)
-      this.depth = depthAt(start + (end-start) * t)
-      if (t === 1) this.flight = undefined
-      this.moved(this.depth)
-    }
-    const u = this.u, lit = this.lamp ? 1 : 0
-    u.uLamp.value = this.calm ? lit : T.MathUtils.damp(u.uLamp.value, lit, 24, dt)
-    if (Math.abs(u.uLamp.value-lit)<.001) u.uLamp.value = lit
-    if (!this.calm) u.uTime.value += dt
-    this.render()
-    if (!this.frame && (this.flight || time < this.firstPaint || (!this.calm && time < this.active))) this.frame = requestAnimationFrame(this.tick)
+    this.trip.tick(dt, this.calm, this.mountain.prepared)
+    this.sound.update(this.trip.view,this.trip.release)
+    this.send()
+    const u = this.u
+    // The work light comes back on when leaving the jelly in either
+    // direction. The colour experiment has its own independent switch.
+    const lamp = this.trip.view.lamp ? 1 : stopAt(this.depth) === 'stars'
+      ? workLight(this.depth) : 0
+    u.uLamp.value = this.calm ? lamp : T.MathUtils.damp(u.uLamp.value,lamp,25,dt)
+    if (Math.abs(u.uLamp.value-lamp)<.001) u.uLamp.value = lamp
+    const still = (this.trip.view.phase === 'landing' || this.trip.view.phase === 'floor')
+      && (this.calm || this.trip.touchdown >= SEDIMENT_TIME)
+      && !this.trip.view.target && !this.trip.comparison
+    if (!this.calm && !still) u.uTime.value += dt
+    if (!this.resting || !still || time < this.firstPaint) this.render()
+    this.resting = still
+    if (this.trip.moving) this.active = time+5500
+    if (!this.frame && (this.trip.moving || time < this.firstPaint || (!still && !this.calm && time < this.active))) {
+      this.frame = requestAnimationFrame(this.tick)
+    } else this.last = 0
   }
 
   private render() {
-    const { width: w, height: h, depth: z, u, camera } = this
-    const aspect = w/h, tall = aspect < .95 || (w <= 720 && h > 510), low = h <= 510
-    const close = ease(.29,17,z) * (1 - ease(45,230,z))
-    const submerged = ease(0,6,z)
-    const bob = .038 * Math.sin(1.2 * u.uTime.value) * (1 - submerged)
-    const aim = new T.Vector3(-.34 - (tall ? 2.987 : 2.58)*close, 2.05 - (tall ? .536 : .399)*close + bob, 0)
-    // On the way down, let the port approach the outer fringe of the forward lamp.
-    const approach = ease(165,795,z)
-    aim.lerp(new T.Vector3(SOURCE_X, SOURCE_Y, SOURCE_Z), approach)
-    const angle = T.MathUtils.lerp((tall ? 38 : 53) - close*(tall ? 11 : 5), 22, approach)
-    const elevation = T.MathUtils.lerp(.177 + .096*close + .025*submerged,-.116,approach)
-    const d = T.MathUtils.degToRad(angle)
-    const look = new T.Vector3(-Math.cos(d), elevation, Math.sin(d)).normalize()
-    const proportion = tall ? .907 : low ? .536 : .565
-    const span = tall ? 7.54 : 8.82
-    // Keep both the lid and the lamps clear of the caption and the bottom rail.
-    const fitWidth = (span - (tall ? 3.44 : 2.06)*close) / (proportion*aspect)
-    const fitHeight = tall ? 10.10 : (5.24 - .561*close)/(low ? .596 : .648)
-    const frustum = Math.max(fitWidth, fitHeight)
-    camera.aspect = aspect
-    const half = Math.tan(T.MathUtils.degToRad(camera.fov*.5))
-    const range = T.MathUtils.lerp(frustum / (2*half), tall ? 15.2 : 10.25, approach)
-    camera.position.copy(aim).addScaledVector(look, range)
-    camera.lookAt(aim)
-    const regularX = tall ? .54 - .044*close*ease(635,800,h) : .657 - .055*submerged - .065*close
-    const cx = T.MathUtils.lerp(regularX, tall ? .374 : low ? .467 : .337, approach)
-    const release = ease(0,1,z)*(1 - submerged)
-    const regularY = (tall ? .566 + .028*close : low ? .482 : .52) + (low ? .017 : .037)*release - .004*close
-    const cy = T.MathUtils.lerp(regularY, tall ? .374 : .335, approach)
-    camera.setViewOffset(w,h,(.5-cx)*w,(.5-cy)*h,w,h)
-    camera.updateMatrixWorld()
-    film({ depth: z, camera, renderer: this.renderer, scene: this.scene })
-    u.uRight.value.setFromMatrixColumn(camera.matrixWorld,0).multiplyScalar(2*half*aspect)
-    u.uUp.value.setFromMatrixColumn(camera.matrixWorld,1).multiplyScalar(2*half)
-    u.uRay.value.setFromMatrixColumn(camera.matrixWorld,2).negate()
-      .addScaledVector(u.uRight.value,.5-cx).addScaledVector(u.uUp.value,cy-.5)
-    u.uTravel.value = travel(z)
-    u.uBalance.value = range - .1
+    const { width:w, height:h, depth:z, u, camera, trip } = this
+    const view = trip.view, rising = view.phase === 'ascent' || view.phase === 'home'
+    const time = this.calm ? 0 : u.uTime.value
+    if (!this.loadingRelief && (z > 5300 || view.target === 'bottom')) {
+      this.loadingRelief = true
+      this.mountain.load(this.signal.signal).then(ok=>{ if(ok) this.invalidate() }).catch(()=>{
+        if (!this.signal.signal.aborted) this.failed()
+      })
+    }
+    const lookUp = this.mountain.prepared ? ease(0,1,trip.comparison) : 0
+    u.uCompare.value = lookUp
     u.uDepth.value = z
-    const waterline = tall ? .658 - .024*(1 - ease(620,820,h)) : low ? .828 : .798
-    u.uLine.value = waterline + Math.min(1.35, z*.229)
-    const gain = 1 + 4.8 * ease(22,240,z) + 20*ease(220,570,z)
+    u.uTravel.value = travel(z)
+    u.uAltitude.value = clearance(z)
+    u.uImpact.value = this.calm ? -1 : trip.touchdown
+    const f = placeCamera(camera,u,w,h,z,rising,lookUp,u.uImpact.value)
+    u.uMacro.value = f.cup
+    u.uFloor.value = f.floor
+    u.uRocks.value = f.rocks
+    u.uShelf.value = f.shelf
+    u.uFlurry.value = f.flurry
+    if (f.shelf > 0) u.uAim.value.set(-11.4-slip(z),Math.min(.76,fallLevel(z)+.51),5.54-view.beam*8.78)
+    else u.uAim.value.set(-8.86,-3.19,.58+3.2*Math.sin(z*.0019))
+    const gain = 1+4.8*ease(22,240,z)+20*ease(220,570,z)
     u.uDay.value.fromArray(sunlight(z)).multiplyScalar(gain)
-    this.crown.update(camera, z, tall)
+    this.cup.update(view.deepest,time,z)
+    const encounter = this.crown.update(camera,f.tall,f.jelly)
+    this.lights.update(z,time)
+    film({ depth:z, camera, renderer:this.renderer, scene:this.scene, state:view, impact:trip.touchdown, comparison:lookUp })
     this.renderer.info.reset()
+    if (lookUp === 1) {
+      this.mountain.render(this.renderer,camera,f.tall,f.low)
+      return
+    }
+    this.bed.update(this.renderer,z)
+    this.trench.update(z)
+    this.landing.update(trip.release,this.calm)
     if (this.crown.body.visible) {
       const dark = u.uLamp.value === 0 && u.uDay.value.z < 2e-6
-      this.focus.render(this.renderer, this.scene, camera, ease(500,715,z), dark)
+      this.focus.render(this.renderer,this.scene,camera,this.crown.body,encounter,dark)
+    } else if (f.cup>.63) {
+      this.focus.render(this.renderer,this.scene,camera,this.cup.group,.62*ease(.63,.985,f.cup),false)
     } else this.renderer.render(this.scene, camera)
+    this.mountain.render(this.renderer,camera,f.tall,f.low)
+  }
+
+  capture(): string | null {
+    if (!this.boat) return null
+    this.render()
+    return this.renderer.domElement.toDataURL('image/jpeg',.93)
   }
 
   dispose() {
     cancelAnimationFrame(this.frame)
     this.signal.abort(); this.observer.disconnect(); this.detach()
-    this.u.uNoise.value.dispose(); this.focus.dispose()
+    this.u.uNoise.value.dispose(); this.focus.dispose(); this.bed.dispose(); this.mountain.dispose()
     this.scene.traverse(m => { if (m instanceof T.Mesh || m instanceof T.Points) { m.geometry.dispose(); m.material.dispose() } })
     this.renderer.dispose()
   }

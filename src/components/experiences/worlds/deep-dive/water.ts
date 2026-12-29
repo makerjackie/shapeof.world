@@ -20,6 +20,9 @@ export const uniformSet = () => ({
   uDay: { value: new T.Vector3() }, uLamp: { value: 0 }, uLine: { value: 0 },
   uRight: { value: new T.Vector3() }, uUp: { value: new T.Vector3() }, uRay: { value: new T.Vector3() },
   uBalance: { value: 0 }, uTravel: { value: 0 },
+  uShelf: { value: 0 }, uFlurry: { value: 0 }, uFloor: { value: 0 }, uRocks: { value: 0 },
+  uAim: { value: new T.Vector3() }, uAltitude: { value: 0 }, uImpact: { value: -1 },
+  uMacro: { value: 0 }, uCompare: { value: 0 },
   uSun: { value: new T.Vector3(...SUN).normalize() }, uFrame: { value: new T.Vector2() },
 })
 export type Uniforms = ReturnType<typeof uniformSet>
@@ -32,6 +35,8 @@ uniform float uTime, uAspect, uDepth, uLamp, uLine;
 uniform vec2 uFrame;
 uniform vec3 uSun, uDay, uRay, uRight, uUp;
 uniform float uBalance, uTravel;
+uniform float uShelf, uFlurry, uFloor, uRocks, uAltitude, uImpact, uMacro, uCompare;
+uniform vec3 uAim;
 const vec3 kd = vec3(${KD.join(',')});
 const vec3 extinction = vec3(${EXTINCTION.join(',')});
 const float b = ${SCATTERING};
@@ -77,21 +82,43 @@ vec3 toCamera(float d) {
 vec3 incident(vec3 relative, vec3 dir, float strength) {
   float d = length(relative);
   float cone = max(0., dot(relative / max(d,.01), dir));
-  float mask = dir.y > -.6 ? smoothstep(.899,.995,cone) : smoothstep(.82,.97,cone);
-  return trans(d) * (strength * mask * sq(cone) / (.24 + d*d));
+  float mask = dir.y > -.6 ? smoothstep(.899,.995,cone)*sq(cone)
+    : smoothstep(.756,.975,cone)*sq(cone)*.89 + .163*smoothstep(.25,.68,cone);
+  return trans(d) * (strength * mask / (.24 + d*d));
+}
+vec3 floodDirection(float side) {
+  vec3 head = lampHead*vec3(1.,1.,side);
+  vec3 normal = floodAxis*vec3(1.,1.,side);
+  vec3 across = normalize(uAim-head);
+  if(uRocks>.0) across=normalize(vec3(-10.+side*.51,-3.1-1.3*side,side*(5.72+.76*sin(.002*uDepth)))-head);
+  return normalize(mix(normal,across, max(uShelf,uRocks)));
+}
+vec3 searchLight(vec3 p) {
+  vec3 l = vec3(0.);
+  for(int k=0;k<2;k++){
+    float s = k == 0 ? 1. : -1.;
+    vec3 q = p-lampHead*vec3(1.,1.,s);
+    float d = length(q);
+    float c = max(.0,dot(normalize(q),floodDirection(s)));
+    float cone = smoothstep(.881,.991,c)*(.24+.76*pow(c,14.));
+    l += cone*trans(d)*(91.+128.*uShelf)/(1.+d*d);
+  }
+  return l*uLamp;
 }
 vec3 spotlight(vec3 point) {
+  vec3 farLight = vec3(0.);
+  if (uShelf+uRocks>.001) farLight = searchLight(point)*.22;
   point.z = abs(point.z);
   vec3 q = point - lampHead;
-  return uLamp * (incident(q, floodAxis, 10.8)
-    + incident(q + vec3(0.,0.,lampHead.z-taskZ), taskAxis, 22.5));
+  return farLight + uLamp * (incident(q, floodAxis, 20.6*(1.-max(uShelf,uRocks)))
+    + incident(q + vec3(0.,0.,lampHead.z-taskZ), taskAxis, 23.9));
 }
 // Integrate single scattering only on the segment inside the actual light cone, up to
 // the first visible surface. Ray and lamp coordinates are in metres in the hull frame.
 vec3 plume(vec3 rd, float hit, vec3 head, vec3 L, float power) {
   vec3 o = cameraPosition - head;
   float a = dot(rd,L), h = dot(o,L);
-  float c2 = L.y > -.6 ? .807 : .67;
+  float c2 = L.y > -.6 ? .807 : .473;
   float A = c2-a*a, B = c2*dot(rd,o)-h*a, C = c2*dot(o,o)-h*h;
   float det = B*B-A*C;
   if (det <= 0. || (a < 0. && h < 0.)) return vec3(0.);
@@ -110,7 +137,9 @@ vec3 plume(vec3 rd, float hit, vec3 head, vec3 L, float power) {
     float t = nearT + dt*(float(j)+.5);
     sum += incident(o + t*rd, L, power)*toCamera(t);
   }
-  return sum * (b * dt * .083);
+  // The apparent brightness of a beam depends on the scattering angle.
+  float phase = .092 + .128*sq(saturate1(.5-.5*a));
+  return sum * (b * dt * phase);
 }
 vec3 shafts(vec3 rd, float hit) {
   if (uLamp < .001) return vec3(0.);
@@ -118,16 +147,16 @@ vec3 shafts(vec3 rd, float hit) {
   for (int k=0;k<2;k++) {
     float s = k == 0 ? 1. : -1.;
     vec3 head = vec3(lampHead.xy,lampHead.z*s);
-    vec3 lampDir = floodAxis*vec3(1.,1.,s);
-    scatter += plume(rd,hit,head,lampDir,18.);
-    scatter += plume(rd,hit,vec3(head.xy,s*taskZ),taskAxis*vec3(1.,1.,s),16.);
+    vec3 lampDir = floodDirection(s);
+    scatter += plume(rd,hit,head,lampDir,28.6+21.*uFlurry+23.*uRocks);
+    scatter += plume(rd,hit,vec3(head.xy,s*taskZ),taskAxis*vec3(1.,1.,s),29.);
     vec3 aim = head - cameraPosition;
     float along = dot(aim,rd), d = length(aim-along*rd);
     float direct = max(0.,dot(lampDir,-rd));
     scatter += vec3(1.,.967,.867) * toCamera(along) * (direct*direct*step(along-.13,hit)) *
       (.48*exp(-5.9*d) + 3.1*exp(-20.*d) + .048*exp(-1.72*d));
   }
-  return sensor(scatter*vec3(1.,.985,.935))*uLamp;
+  return sensor(scatter*vec3(1.,.985,.935))*uLamp*(1.-.66*uShelf)*(1.-.72*uMacro);
 }
 `
 
@@ -140,15 +169,19 @@ void main() {
 
 // The split-level lens sees open sky, the face of the swell and its rippling underside.
 // Once the port is submerged the waterline travels off the glass in the same shot.
-export const oceanFragment = water + /* glsl */`
+export const seaSurface = water + /* glsl */`
 varying vec2 vUv;
 
+// Three intersecting wave trains seen by the port at the waterline.
 float swell(float x) {
   float t = uTime;
-  float high = sin(9.1*x+.6*t+.57) - .48*cos(13.35*x-.57*t) + .24*cos(23.3*x+1.84*t);
-  return .0183*high + .0041*sin(x*29.+high*2.3-.97*t)
-    + .009*(fBm(vec2(x*15.2+.32*t,1.+t*.16))-.5)
-    + .0027*(smoothNoise(vec2(x*72.2+.73*t,2.+t*.43))-.5);
+  vec2 crest = vec2(x*6.2 + .23*t,-.33*t+.4*x);
+  float high = sin(8.42*x+.78*t+.65) - .56*cos(12.63*x-.54*t+.36);
+  float bend = fBm(crest);
+  float crossSea = cos(x*23.6-1.37*t+3.6*bend) + .61*sin(47.6*x+1.75*t+3.72*high);
+  return .016*high + .0052*crossSea + .023*(bend-.5)
+    + .009*(smoothNoise(vec2(x*47.+.86*t,2.+t*.44))-.5)
+    + .0036*(smoothNoise(vec2(x*139.-1.18*t,1.-t*.27))-.5);
 }
 vec3 atmosphere(vec2 uv, float h) {
   float altitude = max(h,0.);
@@ -169,27 +202,35 @@ vec3 waveSlope(vec2 p, float lod) {
 vec3 waves(vec2 uv, float horizon) {
   float x = (uv.x-.5)*uAspect, t = uTime;
   float drop = max(.0,horizon-uv.y);
-  float s = .082/(drop+.0063);
-  float lod = log2(max(1.,s*.58));
-  vec2 p = vec2(25.*x,11.2)*s + vec2(t*.73,-t*.44);
-  vec2 roll = waveSlope(vec2(8.*x,3.72)*s+vec2(.2*t,-.41*t),lod*.58).xy;
-  vec3 waves = waveSlope(p+.79*roll+sin(p.yx*.57+roll)*.42,lod);
-  vec3 chop = waveSlope(turn*p*vec2(3.21,2.38)+t*.655+waves.rg,lod+.38);
-  vec3 fine = waveSlope(p*9.37+1.9*chop.rg-t*1.24,lod+1.);
-  vec2 slope = .316*roll + waves.rg*.475 + chop.rg*.399 + fine.gb*.236;
-  float swell = .45*roll.y+.27*waves.b+.19*chop.b+.09*fine.r;
+  // The projected pixel footprint grows quadratically with distance.
+  // Filter the three directions separately, so distant ripples merge into the horizon.
+  float s = .078/(drop+.0063);
+  float lod = log2(max(1., s*s*.119*900./uFrame.y));
+  vec2 plane = vec2(2.23*x,1.)*s;
+  vec2 swellUV = vec2(dot(plane,vec2(.85,-.53)),dot(plane,vec2(.53,.85)));
+  vec2 crossUV = vec2(dot(plane,vec2(-.58,-.82)),dot(plane,vec2(.82,-.58)));
+  vec2 swell = waveSlope(swellUV*vec2(3.6,1.9)+vec2(.45*t,-.17*t),lod*.78).rg;
+  vec2 rolls = .36*swell + .23*waveSlope(crossUV*5.3-vec2(.26,.63)*t,lod).gb;
+  vec2 p = vec2(12.3,7.1)*swellUV + rolls*2.1 + vec2(t*.73,-t*.44);
+  vec3 waves = waveSlope(p+.37*sin(p.yx*.64+rolls),lod);
+  vec3 chop = waveSlope(crossUV*vec2(33.1,17.3)+t*.767+waves.rg*1.4,lod+.3);
+  vec3 fine = waveSlope(turn*plane*94.7+2.1*chop.rg-t*1.72,lod+1.);
+  vec2 slope = rolls + turn*waves.rg*.43 + chop.rg*.344 + fine.gb*.241;
+  float height = .58*rolls.y+.29*waves.b+.21*chop.b+.103*fine.r;
   float flash = exp(-abs(x+.039)*7.2);
   float sun = pow(max(0.,1.-length(slope-vec2(-.39*(x+.039),.143))),11.);
   float faces = smoothstep(-.093,.071,slope.y + .009);
   vec3 c = mix(vec3(.008,.078,.106),vec3(.219,.415,.552),faces);
-  c *= .9+.79*swell;
+  c *= .88+.97*height;
   c += vec3(.88,.92,.91)*(.088+.67*flash)*smoothstep(.121,.276,slope.y);
   c += vec3(1.,.893,.726) * (7.6*sun + .182*flash) * (.49+.83*flash);
   vec3 distanceHaze = vec3(.173,.344,.437) + vec3(.38,.29,.18) * flash;
-  c = mix(distanceHaze,c,.15+.85*smoothstep(.0,.019,drop));
+  c = mix(distanceHaze,c,smoothstep(.0,.033,drop));
   return c;
 }
 
+`
+export const oceanFragment = seaSurface + /* glsl */`
 vec3 below(vec2 uv, float h) {
   float x = (uv.x-.5)*uAspect;
   float a = uTime, down = max(-h, 0.);
@@ -209,13 +250,19 @@ vec3 below(vec2 uv, float h) {
   // Rolling caustic folds in the first metre under the surface. Use continuous,
   // axially stretched turbulence to separate the crest from its reflection.
   if (down < .39 && uDepth < 5.) {
-    vec2 p = vec2(x*7.1,2.55)/(.171+down);
-    vec2 flow = vec2(.14,-.08)*a;
-    vec2 fine = waveSlope(p*vec2(3.8,2.7)+flow,.32).rg;
-    float fold = fBm(p + flow + vec2(.39,.58)*fine);
-    float curl = .76*fold + .135*(waveSlope(p*8.+fine,.73).r+.5) + .105*random4(p*1.6).g;
+    // Do not stretch the waterline down the frame. Its underside has a separate
+    // projected wave field that crosses the near crest at an angle.
+    float depthUV = max(.02, .094+uLine-uv.y);
+    vec2 p = vec2(x*4.98,1.87)/(.079+depthUV);
+    p += turn*vec2(.91*sin(x*8.4+uTime*.87),.78*sin(4.8*x-uTime*.53));
+    vec2 flow = vec2(.29,-.18)*a;
+    vec2 surge = waveSlope(turn*p*.476+flow,.09).rb;
+    vec2 fine = waveSlope(p*vec2(3.8,2.7)+flow+2.1*surge,.32).rg;
+    float fold = fBm(turn*p + flow + vec2(.62,.92)*fine + 1.43*surge);
+    float ripple = fBm(vec2(p.y+p.x*.47,p.x-p.y*.62)*vec2(1.34,2.33)-flow);
+    float curl = .48*fold+.29*ripple+.123*(waveSlope(p*8.+fine,.73).r+.5)+.107*random4(p*1.6).g;
     float lightGap = smoothstep(.452,.747,curl);
-    float visible = exp(-22.6*down) * (1.-smoothstep(1.,5.,uDepth));
+    float visible = exp(-down*(21.7+12.*surge.x)) * (1.-smoothstep(1.,5.,uDepth));
     vec3 ripples = sensor(uDay * mix(vec3(.014,.094,.126),vec3(.88,1.21,1.089),lightGap));
     c = mix(c, (.64+.87*hot)*ripples, visible);
     c += sensor(uDay*vec3(.34,.85,.75))*exp(-79.*down)*(.13+.89*fine.x);
@@ -229,14 +276,15 @@ void main() {
   float horizon = uLine+.071;
   float h = uv.y-uLine-swell(x);
   vec3 c;
-  if (h > .0) {
-    float skyline = (random4(vec2(221.*x,uTime*.71)).g-.5)*.0014;
+  if (uDepth > 980.) c = vec3(0.);
+  else if (h > .0) {
+    float skyline = .00086*(smoothNoise(vec2(89.*x,uTime*.43))-.5);
     c = uv.y > horizon + skyline ? atmosphere(uv, uv.y-horizon) : waves(uv,horizon);
     float wet = exp(-h*190.);
     c = mix(c, vec3(.012,.074,.076), wet * .88);
     c += exp(-sq((h-.003)*494.)) * (.09 + .7*random4(vec2(x*97.,.1*uTime)).r);
   } else {
-    c = below(uv, h);
+    c = below(uv, h)*(1.-.46*uLamp);
   }
   c += shafts(normalize(uRay+(uv.x-.5)*uRight+(uv.y-.5)*uUp),48.);
   c *= 1.-.295*dot(uv-.5,uv-.5);

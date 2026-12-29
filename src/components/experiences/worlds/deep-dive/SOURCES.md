@@ -1,6 +1,6 @@
 # 下潜一万米 · 资料与模型
 
-以下链接均于 2026-12-29 查阅。这个场景从海面到水下 1,000 米，压缩了时间。艇在海水中的相对位置、海水透明度和动物相遇都是演示情境，未使用航次实测轨迹、当地光谱剖面或实拍影像。
+以下链接均于 2026-12-29 查阅。场景从海面下潜到这次坐底的 10,909 米，最后抛载上浮。下潜时间、水平距离和部分垂直间隔经过压缩。海水透明度、鲸落位置和动物相遇用于解释过程，未使用航次实测轨迹、当地光谱剖面、实拍影像或现场录音。
 
 ## 奋斗者号
 
@@ -10,6 +10,8 @@
 | 2020 年 11 月 10 日在马里亚纳海沟挑战者深渊坐底 10,909 米 | [中科院声学所，海试记录](https://ioa.cas.cn/webold/kxcb/kpgz/202011/t20201129_5803371.html)和[中科院深海所，运行记录](https://idsse.cas.cn/ptzb/qshq/202608/t20260806_8259330.html) |
 | 白色上壳、绿色下壳、橙红色艇背，前部采样架的装载会改变 | [深海所设备照](https://idsse.cas.cn/ptzb/qshq/202608/t20260806_8259330.html)、[新华社侧面照片](https://www.xinhuanet.com/photo/2021-02/22/c_1127124034_9.htm)和[海试组图](https://www.xinhuanet.com/politics/2020-11/28/c_1126797337.htm) |
 | 三个观察窗，艇首有成组灯具和摄像头，机械手收在采样篮两侧 | [中国科学院大科学装置，奋斗者号前视及斜视照片](https://lssf.cas.cn/en/facilities/ese/hov/equipment/202506/t20250611_5072549.html) |
+| 三人乘艇，落底的沉积物先扬起再落下 | [中国科学院，万米海试报道](https://www.cas.cn/zt/kjzt/fdzhwmhs/fdzh_mtbd/202011/t20201130_4768760.html)记载人数、日期和将近四小时的下潜，[沈阳自动化研究所，潜航员赵洋的回忆](https://www.sia.cas.cn/xwzx/mtjj/202606/t20260601_8211736.html)记载了沉积物的运动。泥云的颜色、速度、2.8 秒的动画和其后 3 秒的静候是叙事安排。 |
+| 携带两组压载铁，抛载后重力减小，艇靠正浮力上升 | [中国科学院，浮力材料与压载系统](https://www.cas.cn/cm/202506/t20250609_5072181.shtml)。两侧压载的位置、分块和脱离动作是外观示意，未模拟海水泵微调。 |
 | 两套液压机械手，各有七个关节，可作六自由度运动 | [中科院，研制团队介绍机械手和云台](https://ecas.cas.cn/dtfb/mtgz/202101/t20210116_4938638.html) |
 
 三轴外包尺寸按整艇参数约束，含艇首采样架、尾推和顶部构件。图中省略了吊放装置、标志和字样。艇壳用分站截面放样，观察窗锥面、推力通道及桨叶、铰链、夹爪、缆线、各灯光轴和面板缝的具体尺寸均从公开外观推定。没有原厂 CAD、配光曲线或油漆反射谱。机械手表现收拢姿态，未复原关节运动学。**红色采样箱是辨色用的示意载荷**，不代表这次海试携带的物品。艇背的橙红涂层也会变暗，工作灯只照亮前方的近物。
@@ -34,12 +36,47 @@
 | 画面 | 依据和取舍 |
 | --- | --- |
 | 深海冠水母 *Atolla wyvillei* | [Naturalis 物种条目](https://ns-zooplankton.linnaeus.naturalis.nl/linnaeus_ng/app/views/species/nsr_taxon.php?id=131575)记录白天开放海区约 500 至 1,500 米，伞径可达 150 毫米，典型个体有 22 根触手、交替分布的 22 个感觉器、44 处伞缘增厚和 8 个生殖腺。模型取伞径约 12 厘米，用冠沟、缘瓣、折叠囊和一根较长触手表现。[MBARI 对冠水母属的记录](https://www.mbari.org/animal/deep-sea-crown-jelly/)给出的深度范围更宽，为 500 至 5,000 米。 |
-| 伞缘闪光 | [WHOI 的冠水母介绍](https://www.whoi.edu/ocean-learning-hub/ocean-facts/atolla-jellyfish/)和 [NOAA Ocean Exploration 的 Medusa 说明](https://oceanexplorer.noaa.gov/wp-content/uploads/2025/04/medusa-lander-exploration-notes.pdf)描述了红色组织、蓝色闪光及环绕传播的警戒信号。光点位置、闪光速度、发光强度和游动周期为示意。镜头在 500 米以后对焦到近处的水母，压缩了相遇过程，未暗示同一个体伴游数百米。 |
-| 水肺潜水纪录 | [吉尼斯世界纪录复核](https://www.guinnessworldrecords.com/news/announcement/deepest-scuba-dive)确认 Ahmed Gabr 下潜 332.35 米，画面取整为 332 米。 |
+| 伞缘闪光 | [WHOI 的冠水母介绍](https://www.whoi.edu/ocean-learning-hub/ocean-facts/atolla-jellyfish/)和 [NOAA Ocean Exploration 的 Medusa 说明](https://oceanexplorer.noaa.gov/wp-content/uploads/2025/04/medusa-lander-exploration-notes.pdf)描述了红色组织、蓝色闪光及环绕传播的警戒信号。光点位置、闪光速度、发光强度和游动周期为示意。镜头在约 800 至 1,400 米的一段对焦到近处的水母，压缩了相遇过程，未暗示同一个体伴游数百米。 |
+| 水肺潜水纪录 | [吉尼斯世界纪录复核](https://www.guinnessworldrecords.com/news/announcement/deepest-scuba-dive)确认 Ahmed Gabr 下潜 332.35 米，画面的米数显示取整。 |
+| 水层闪光 | [Martini 与 Haddock，Scientific Reports 7，45750，2017](https://www.nature.com/articles/srep45750)在加州外海样本中估计约 76% 的观测个体具发光能力。此比例不能外推为全球所有海洋物种的比例。[机械刺激发光观测](https://usglobec.whoi.edu/newsletter/news.pdf.files/news4.pdf#page=11)和 [MBARI 闪光实验](https://www.mbari.org/news/flash-dance-identifying-marine-organisms-by-their-glow/)是手划水层效果的依据。散点只表示受扰时的瞬时发光，不指认物种。 |
 | 帝企鹅 | [澳大利亚南极计划的野外记录](https://www.antarctica.gov.au/science/publications/southern-ocean-ecosystems/13095/)中一次下潜达到 564 米。刻度是独立的深度参照，不代表当地有帝企鹅，也不主张这是物种极限。 |
+| 抹香鲸 | [Guerra 等，2017](https://www.sciencedirect.com/science/article/pii/S0967063717301218)在新西兰凯库拉海底峡谷记录六头雄鲸共 28 次下潜，觅食范围为 284 至 1,433 米。采用该组觅食记录的深端。 |
+| 泰坦尼克号 | [伍兹霍尔海洋研究所，发现沉船 40 周年](https://www.whoi.edu/press-room/news-release/titanic-40th/)给出的北大西洋沉船深度约为 3,800 米。 |
+| 深渊狮子鱼 | [西澳大利亚大学，2023 年观测报告](https://www.uwa.edu.au/news/Article/2023/April/Scientists-break-new-record-after-finding-worlds-deepest-fish)记载在伊豆小笠原海沟拍到水下 8,336 米的狮子鱼科幼鱼（*Pseudoliparis* 属）。这里用拍到的深度，与捕获样品的深度分开。 |
+
+标尺读数是潜水器所在深度，参照物在接近上述水深时出现，来自不同海域。指针不动，未标数字的细分刻度按 `30 log(1+z/150)` 排列，令相同深度变化在深处走得更慢。拖动距离和水深单调对应，两端留出更多行程用于看水线和着底。灯光、压力和珠峰比较都直接使用米。
+
+## 泡沫杯
+
+- 海面以下每多约 10 米，水压约增加一个大气压，见 [NOAA Ocean Service](https://oceanservice.noaa.gov/facts/pressure.html)。`waterPressureAtm` 采用这个教学近似，只估算海水造成的额外压力，忽略密度随压力变化。声音的触发点、强度和频段是设计参数。
+- [NOAA 的泡沫杯演示](https://oceanexplorer.noaa.gov/multimedia/daily-image-media-20210508/)、[德国极地研究船回收后的杯子](https://blogs.helmholtz.de/polarstern/en/2016/03/increasing-pressure/)和 [Science Friday 的 Nautilus 实验](https://www.sciencefriday.com/educational-resources/high-pressure-in-the-deep-ocean/)说明发泡聚苯乙烯的气孔会被压塌，杯子回收后仍比原来小。形变有不可逆的部分，不能据此认定所有泡沫在卸压时都完全不回弹。
+- 2015 年随 Argus 下潜的不同杯子上，原长 5 厘米的线段回收后的长度见[实验数据表](https://www.sciencefriday.com/wp-content/uploads/2016/01/Raw-Foam-Cup-Data.xlsx)。只使用以下测量值，不分发工作簿。
+
+| 最大水深（米） | 650 | 1,180 | 1,650 | 2,200 | 3,300 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 回收长度（厘米） | 2.75 | 2.60 | 2.95 | 2.60 | 2.55 |
+
+样本有离散。画面只追踪最大水深对应的保留形变。到 650 米用归一化指数曲线降至原线尺寸的 55%，随后平滑过渡至 2,200 米的 52% 和 3,300 米的 51%。没有同一只杯子的实时记录和万米测量，之后保持这个比例，回升不放大。普通杯子的初始高约 11.2 厘米、口径约 9.1 厘米、两道墨线和挂法是建模选择，未声称此次海试带了这个杯子。近景上标有形变示意。
+
+## 海雪、鲸落与海沟
+
+| 内容 | 依据和边界 |
+| --- | --- |
+| 海雪 | [NOAA，Marine snow](https://oceanservice.noaa.gov/facts/marinesnow.html)。上层有机残骸等下沉，可向深海输送能量。镜头随艇下潜时颗粒相对向上，停下后缓慢下沉。体积、流速和聚集程度是示意。 |
+| 4,000 米的平原 | [NOAA，大洋深海平原](https://oceanexplorer.noaa.gov/ocean-fact/what-are-abyssal-plains/)常见水深约 3,000 至 6,000 米。用一处倾斜边缘让艇能顺着侧面潜到更深处，水平间距及与鲸骨的相对高度有压缩。 |
+| 鲸落 | [NOAA，鲸落](https://oceanservice.noaa.gov/facts/whale-fall.html)、[MBARI，鲸骨群落](https://www.mbari.org/news/whale-falls-islands-of-abundance-and-diversity-in-the-deep-sea/)。鲸骨有机物，包括骨内油脂，可经微生物作用支持食物网数年到数十年。红色簇状物示意 [Osedax 食骨蠕虫](https://www.mbari.org/news/an-inordinate-fondness-for-bone-eating-worms/)，放大了羽状鳃。 |
+| 须鲸骨架 | 按 [史密森学会灰鲸骨架](https://ocean.si.edu/ocean-life/marine-mammals/gray-whale-makes-its-way-smithsonian)和 MBARI 鲸落影像推定头骨、下颌、肋骨、前肢和散落的脊椎。总长取约 12 米，骨数、姿态和侵蚀程度是示意，未复原特定个体。 |
+| 海沟 | [伍兹霍尔海洋研究所，深渊带](https://www.whoi.edu/ocean-learning-hub/ocean-topics/how-the-ocean-works/ocean-zones/hadal-zone/)通常从约 6,000 米算起。两侧断崖取意于[马里亚纳海沟地形研究](https://doi.org/10.1029/2001GL013595)。画面压缩了宽度，并非实测剖面。 |
+
+## 沟底与倒放的珠峰
+
+- [挑战者深渊的最深处](https://oceanservice.noaa.gov/facts/oceandepth.html)约为 10,935 米。场景用奋斗者号本次坐底的 10,909 米比较海拔。以海平面为共同零点，按[中尼联合公布的雪面高程](https://giwmscdntwo.gov.np/media/pdf_upload/sd%20journal%202078_yvrpebb.pdf#page=73)计算，`10,909 − 8,848.86 = 2,060.14 米`，显示到整米。比较忽略潮汐和当地基准面的差异。
+- [尼泊尔旅游部门，登山资料第 17 页](https://giwmscdntwo.gov.np/media/pdf_upload/Facts%202025%20Final_jktttlf.pdf#page=17)给出峰区位置。峰区高程用 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) 的一角秒 Skadi 瓦片 [N27E086](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N27/N27E086.hgt.gz) 和 [N28E086](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N28/N28E086.hgt.gz)。取近峰顶采样点北纬约 27.98889°、东经约 86.92556°，栅格读数为 8,748 米。用 212 米尺度的高斯修正使中心对齐公布的峰顶高程。
+- `node scripts/deep-dive/everest.mjs [瓦片目录]` 按 54 米采样间隔生成 257 × 257 高程网及坡面明暗，输出 `art/everest.bin`。峰顶周围约 2.11 公里内采用修正的高程，向外把山脊延续到示意的海平面山脚。现场标注山体下段示意。纵向高度和差值线共用同一比例，横向宽度随构图调整。山、远处沟壁和艇灯光点是比高用的剖面示意，能同时看清全程的光照不用于光学计算。
 
 ## 制作与许可
 
 - 运行 `node scripts/deep-dive/build.mjs` 可由本站代码生成艇体、表面细节和阴影，再用 Meshopt 编码并 gzip 压缩为 `art/fendouzhe.bin`。`model.test.ts` 读取实际文件核对边界、索引、法线和材质，也检验光路与拖动换算。
-- 艇体、水母、材质、水面和光效均为原创。加载图截自本场景，未使用第三方模型、照片纹理、环境贴图、商标、录音或视频。上列照片与论文只用于核对事实和观察外形。原创代码和内容遵循仓库根目录的 [LICENSING.md](../../../../../LICENSING.md)。
+- 珠峰高程按 [Terrain Tiles 各区域数据及署名说明](https://github.com/tilezen/joerd/blob/master/docs/attribution.md#srtm)使用 SRTM 公有领域数据，参见 [USGS EROS 数据档案](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-digital-elevation-shuttle-radar-topography-mission-srtm)。SRTM data courtesy of the U.S. Geological Survey. Terrain Tiles was accessed on 2026-12-29 from https://registry.opendata.aws/terrain-tiles/. 站内资料页亦有署名。
+- 艇体、水母、泡沫杯、鲸骨、海床、材质、水面和光效均为原创。海浪、入水、开关、艇内震动、坐底和抛载由 Web Audio 的滤波噪声与短衰减振动合成。加载图截自本场景，未使用第三方模型、照片纹理、环境贴图、商标、录音或视频。上列照片与论文只用于核对事实和观察外形。原创代码和内容遵循仓库根目录的 [LICENSING.md](../../../../../LICENSING.md)。
 - 使用项目已有的 [Three.js](https://github.com/mrdoob/three/blob/dev/LICENSE)、[meshoptimizer](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md) 和 [Phosphor](https://github.com/phosphor-icons/react/blob/main/LICENSE) 的 MIT 许可版本。未增加运行时依赖。

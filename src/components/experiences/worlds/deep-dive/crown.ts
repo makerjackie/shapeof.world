@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ease, EXTINCTION, FLOOD_AXIS, SOURCE_X, SOURCE_Y, SOURCE_Z } from './model'
+import { ease, jellyStrength, EXTINCTION, FLOOD_AXIS, SOURCE_X, SOURCE_Y, SOURCE_Z } from './model'
 import type { Uniforms } from './water'
 
 // Atolla wyvillei. One bell radius is 6 cm. Angles run around the oral–aboral axis.
@@ -58,17 +58,21 @@ function anatomy() {
       points.push(q)
     }
     body(new T.TubeGeometry(new T.CatmullRomCurve3(points), 15, .004+random()*.004, 5), 2)
-    for (let v=0;v<85;v++) {
-      const side = k%2 ? -1 : 1
-      const t = random(), r = .682+.312*t
-      const theta = a+side*(.007+.055*t)+.031*sin(3*a+4*t)+(random()-.5)*.076
-      const p = bell(r,theta)
-      p.z += (random()-.48)*.087
-      point(p, intensity*(.25+random()**2)*(.34+t), .008+random()**2*.041)
+    // A chain of graded emissive organs follows each fold of the margin.
+    // Keep the disc almost empty so the alarm reads as a running ring.
+    for (let row=0;row<2;row++) {
+      const radius = row ? .954 : .684
+      for (let j=0;j<10;j++) {
+        const theta = a+(j-.5)*TAU/(ARMS*20)
+        const p = bell(radius+.011*(random()-.5)+.015*sin(4*theta),theta)
+        const big = row ? j===6 : j===0
+        const d = big ? .051+.048*random() : .013+.027*random()**2
+        point(p, (big ? .88 : .38)*(.68+intensity*.68),d)
+      }
     }
-    for (let j=0;j<18;j++) {
-      const p = bell(.631+random()*.042,a+.026*sin(j*.23))
-      point(p, .11+random()**3, .009+.025*random())
+    for (let j=1;j<6;j++) {
+      const p=bell(.668+.047*j,a+.009*sin(j*.79))
+      point(p,.066+intensity*.211,.008+random()*.039)
     }
   }
 
@@ -82,10 +86,6 @@ function anatomy() {
       return p
     })
     body(new T.TubeGeometry(new T.CatmullRomCurve3(loop), 24, .049, 8), 3)
-  }
-  for (let j=0;j<330;j++) {
-    const a = random()*TAU, r = .59*Math.sqrt(random())
-    point(bell(r,a),.096+random()**3*.51,.006+random()*.028)
   }
 
   // Tapered, independent arms. One conspicuously longer tentacle trails behind the other 21.
@@ -131,7 +131,7 @@ function anatomy() {
 }
 
 const motion = /* glsl */`
-uniform float uTime, uLamp, uEncounter;
+uniform float uTime, uLamp, uEncounter, uBalance;
 uniform vec2 uFrame;
 const float PI = 3.14159265;
 vec3 swim(vec3 p) {
@@ -146,13 +146,16 @@ vec3 swim(vec3 p) {
   p.y += cos(.93*uTime-2.2*below+p.x)*.093*below;
   return p;
 }
-// A propagating alarm display, with a dimmer trail behind each bright wave.
+// The circular coordinate is elapsed time since each photocyte was excited.
+// A short attack and a slower exponential decay move from lappet to lappet.
 float alarm(vec3 p) {
-  float a = atan(p.y,p.x);
-  float t = uTime*2.89-.89*length(p.xy);
-  float flash = .5+.5*cos(a*2.-t);
-  float flicker = .5+.5*sin(a*3.+t*.513);
-  return .21+1.21*pow(flash,2.3)+.34*flicker;
+  float angle = atan(p.y,p.x);
+  float radius = length(p.xy);
+  float phase = (uTime*3.68 - angle - 2.67*(1.-radius)) / (2.*PI);
+  float since = fract(phase+.41);
+  float leading = smoothstep(.0,.026,since)*exp(-since*5.8);
+  float returning = fract(phase-.055);
+  return 1.91*leading + .96*smoothstep(.0,.036,returning)*exp(-returning*7.3);
 }
 `
 const tissueVertex = motion + /* glsl */`
@@ -168,8 +171,9 @@ void main() {
   vec3 q = world.xyz - source;
   float d = length(q);
   float angle = dot(q/d,normalize(vec3(${FLOOD_AXIS.join(',')})));
-  float flux = 10.8*smoothstep(.899,.995,angle)*max(.0,angle)*max(.0,angle)/(.24 + d*d);
-  vIncoming = uLamp * flux * exp(-d*vec3(${EXTINCTION.join(',')}));
+  float flux = 20.6*smoothstep(.899,.995,angle)*max(.0,angle)*max(.0,angle)/(.24 + d*d);
+  const vec3 c = vec3(${EXTINCTION.join(',')});
+  vIncoming = uLamp * flux * exp(-d*c+(c-c.b)*min(d,uBalance));
   vN = normalMatrix * normal;
   gl_Position = projectionMatrix*view;
 }`
@@ -191,24 +195,34 @@ void main() {
   float canal = step(1.5,vKind)*(1.-step(2.5,vKind));
   float sac = step(2.5,vKind)*(1.-step(3.5,vKind));
   float shine = pow(abs(dot(n,normalize(vec3(.63,-.47,.82)))),19.);
+  float vein = pow(.5+.5*cos(phi*88.+r*2.3+sin(phi*9.+r*13.)),8.);
   float pore = texture2D(uNoise, vec2(phi*3.,r*2.2)*.142).g;
   float fold = .5+.5*cos(22.*phi+1.4*r-3.*vP.z+sin(2.4*phi));
   float axial = (1.-smoothstep(.0,.45,r));
   float marrow = mix(.41,1.,pore);
   float light = clamp(.43+.27*n.y-.24*n.x,0.,1.);
-  float flash = (.058+rim*.225+outer*(.008+rib*.21)+.117*edge+.22*shine)*(1.-.47*axial);
-  flash *= 1.-.84*canal-.39*sac;
-  flash += .07*pow(fold,2.)*marrow;
-  flash *= (.39+grain*.59+.32*pore)*(.3+.77*blue);
-  flash = mix(flash, (.126+rim*.22+shine*.17)*(.63+blue*.36)*exp(vP.z*.47),tentacle);
-  vec3 c = vec3(.13,.54,1.)*flash;
-  c += vec3(.33,.563,.71)*shine*rim*.63;
-  // Weak grazing white light on the side facing the vehicle. Red is otherwise hidden.
-  vec3 red = sqrt(vIncoming * 8.) * (1.-smoothstep(-.69,.69,vP.x)) * (.67+.39*grain)*(1.-.58*tentacle-.41*canal);
-  c += vec3(.86,.073,.023)*red*(light+.12*outer+.13*rim+.29*sac+.14*fold);
-  c += vec3(.73,.74,.81)*red*shine*.19;
-  float a = .62+.14*rim+.12*outer + .12*tentacle - .31*canal - .24*sac;
-  gl_FragColor = vec4(c, min(a,.92)*uEncounter);
+  float margin = exp(-abs(r-.932-.024*cos(phi*44.))*28.);
+  float flash = (.064+rim*.265+outer*(.057+rib*.23)+.184*edge+.19*shine+.235*margin)*(1.-.47*axial);
+  flash *= 1.-.58*canal-.49*sac;
+  flash += .04*pow(fold,2.)*marrow;
+  flash *= (.74+grain*.21+.22*pore)*(.42+1.21*blue);
+  flash = mix(flash, (.185+rim*.26+shine*.16)*(.7+blue*.38)*exp(vP.z*.38),tentacle);
+  vec3 c = vec3(.095,.552,1.)*flash;
+  c += vec3(.21,.661,.94)*shine*rim*.45;
+  // Transmission through the thin lappets, deeper crimson in the stacked
+  // radial canals. The pale grazing reflection is on the outer bell only.
+  float lit = smoothstep(.0,.84,uLamp);
+  vec3 incoming = min(vec3(1.14),sqrt(vIncoming*8.65));
+  float thickness = .39+.5*axial+.14*fold+.26*edge+.39*sac;
+  float front = .42+.58*(1.-smoothstep(-.9,1.,vP.x));
+  vec3 pigment = mix(vec3(.94,.219,.145),vec3(.421,.021,.042),min(1.,thickness));
+  vec3 red = pigment*(.48+.35*light+.35*rim+.15*outer+.18*rib+.36*sac+.093*grain)
+    *front*(1.-.39*tentacle-.14*canal);
+  red += vec3(1.,.658,.477)*(shine*.4+rim*.11)*(.41+.59*outer) + vec3(.09,.052,.031)*vein*outer;
+  red += vec3(.22,.033,.02)*(margin+.24*fold+.36*edge);
+  c = c*(1.-.935*lit)+incoming*red;
+  float a = .55+.21*rim+.135*outer+.09*tentacle-.25*canal-.16*sac;
+  gl_FragColor = vec4(c, min(a,.91)*uEncounter);
 }`
 const cellVertex = motion + /* glsl */`
 attribute vec3 speck;
@@ -216,10 +230,10 @@ varying vec3 vGlow;
 void main() {
   vec4 v = modelViewMatrix * vec4(swim(position),1.);
   gl_Position = projectionMatrix*v;
-  float size = .071 * speck.y * uFrame.y * projectionMatrix[1][1] / (-v.z*.78);
+  float size = .104 * speck.y * uFrame.y * projectionMatrix[1][1] / (-v.z*.78);
   gl_PointSize = max(1.,size);
-  float pulse = alarm(position) * (.82+.18*sin(4.75*uTime+speck.z*128.));
-  float intensity = speck.x*pulse*1.14;
+  float pulse = alarm(position);
+  float intensity = speck.x*(.042+.965*pulse)*(1.-.963*uLamp);
   vGlow = uEncounter * intensity * mix(vec3(.019,.364,1.),vec3(.395,.862,1.),speck.z);
 }`
 const cellFragment = /* glsl */`
@@ -227,7 +241,7 @@ varying vec3 vGlow;
 void main() {
   vec2 p = gl_PointCoord*2.-1.;
   float r2 = dot(p,p);
-  float glow = exp(-r2*29.) + .236*exp(-r2*4.8);
+  float glow = exp(-r2*29.) + .287*exp(-r2*4.37);
   gl_FragColor = vec4(vGlow,glow);
 }`
 
@@ -247,20 +261,21 @@ export class Crown {
     this.body.add(sheet,light)
     this.body.scale.setScalar(RADIUS)
   }
-  update(camera: T.PerspectiveCamera, depth: number, tall: boolean) {
-    const progress = ease(500,980,depth), time = this.u.uTime.value
-    this.u.uEncounter.value = ease(500,583,depth)
-    this.body.visible = this.u.uEncounter.value > 0
-    if (!this.body.visible) return
+  update(camera: T.PerspectiveCamera, tall: boolean, progress: number) {
+    const strength = jellyStrength(progress), time = this.u.uTime.value
+    this.u.uEncounter.value = strength
+    this.body.visible = strength > 0
+    if (!this.body.visible) return 0
     // A close pass at the port, in front of the much larger submersible.
     const x = (tall ? .614 : .73) - .067*progress + .008*sin(.47*time)
     const y = (tall ? .659 : .619) - .152*progress + .009*sin(.78*time)
-    const size = (tall ? camera.aspect*.769 : .534)*(.49+.51*progress)
+    const size = (tall ? camera.aspect*.751 : .503)*(.49+.51*progress)
     const dist = RADIUS/(Math.tan(camera.fov*Math.PI/360)*size)
     const port = this.body.position.set(2*x-1,1-2*y,.01).unproject(camera)
     const viewZ = -port.clone().applyMatrix4(camera.matrixWorldInverse).z
     port.sub(camera.position).multiplyScalar(dist/viewZ).add(camera.position)
     const pose = new T.Quaternion().setFromEuler(new T.Euler(-1.244+.178*progress+.065*sin(time*.815),.16+.128*sin(.37*time),-.315+.082*sin(.55*time),'ZXY'))
     this.body.quaternion.copy(camera.quaternion).multiply(pose)
+    return strength
   }
 }

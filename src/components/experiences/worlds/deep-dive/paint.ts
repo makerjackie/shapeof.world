@@ -39,7 +39,7 @@ vec3 paint(inout float rough, inout float metal) {
   float cheek = z - .60 - .23*smoothstep(1.4,2.46,y) + .26*(1.-smoothstep(.54,1.24,y));
   float green = min(upper-y, max(cheek,x+2.116));
   vec3 milk = vec3(.862,.843,.788);
-  vec3 colour = mix(milk, vec3(.161,.475,.043), smoothstep(-.008,.008,green));
+  vec3 colour = mix(milk, vec3(.186,.411,.091), smoothstep(-.008,.008,green));
   float deck = min(y-3.856,min(x+3.225,2.68-x));
   colour = mix(colour, vec3(1.,.088,.006), smoothstep(-.005,.005,deck));
   // Pale reflective band on the shoulders.
@@ -50,7 +50,17 @@ vec3 paint(inout float rough, inout float metal) {
   float seam = min(min(seamX,seamY),min(abs(bay),abs(air)));
   float groove = edge(seam,.0046);
   float bevel = edge(seam-.012,.0045);
-  colour *= 1.-.84*groove+.21*bevel;
+  // Salt collects in the recess. Local chips on the exposed lip catch the light.
+  vec2 plate = vec2(aroundBow,y);
+  float crust = random4(plate*73.+4.8).r;
+  float granule = random4(plate*249.).b;
+  float oxidation = fBm(plate*vec2(6.5,9.1));
+  float fillet = exp(-seam*(32.+24.*crust));
+  float chips = smoothstep(.48,.75,.52*crust+.48*granule) * edge(seam-.012,.012);
+  colour *= 1.-(.25+.55*oxidation)*fillet-.49*groove;
+  colour = mix(colour,vec3(.555,.519,.434),.55*chips);
+  colour += (bevel+.54*chips)*vec3(.19,.186,.162)*(.42+granule);
+  rough += .18*fillet-.28*chips;
   // Twin rows of recessed screws with a narrow polished lip, antialiased at distance.
   vec2 d = vec2(abs(seamX-.026), abs(fract(y*2.9+.2)-.5)/2.9);
   vec2 e = vec2(abs(fract(aroundBow*2.5+.4)-.5)/2.5, abs(seamY-.026));
@@ -59,6 +69,18 @@ vec3 paint(inout float rough, inout float metal) {
   float fastener = edge(radius,.013);
   colour *= 1.-.91*fastener;
   colour += .136 * edge(radius-.009,.0027);
+  // Water drains down from fittings and the lower edges of panels. Vary the
+  // width, run length and lateral drift of each streak in continuous hull space.
+  vec2 runoff = plate*vec2(28.,2.9);
+  runoff.x += .37*(smoothNoise(plate*vec2(4.,6.))-.5)+.12*(crust-.5);
+  float drops = smoothstep(.52,.88,smoothNoise(runoff)*.68+.32*random4(runoff*vec2(3.,1.15)).b);
+  float flow = min(mod(3.863-y+1.05,1.05),mod(2.963-y+1.103,1.103));
+  float leak = exp(-abs(seamX-.025)*39.)*exp(-5.*mod(.5-y*2.9-.2,1.)/2.9);
+  float streak = exp(-abs(e.x+.002*sin(23.*y))*47.)*exp(-6.*flow);
+  float stain = (drops*(.072+.26*exp(-3.8*flow))+.29*leak+.44*streak)*(.51+.75*oxidation);
+  colour *= vec3(1.) - vec3(.82,.95,1.13)*stain*max(.0,1.-abs(n.y));
+  colour *= .92+.143*oxidation;
+  rough += .13*drops + .057*oxidation;
   rough = mix(rough, .24, fastener);
   metal = fastener * .68;
   float slot = min(cutout(vec2(x-.31,y-1.31),vec2(.072,.039)), cutout(vec2(x+.186,y-1.31),vec2(.072,.039)));
@@ -71,7 +93,7 @@ vec3 paint(inout float rough, inout float metal) {
 vec3 finishOf(int id, inout float rough, inout float metal) {
   if (id == ${M.fairing}) { rough = .30; return paint(rough,metal); }
   if (id == ${M.enamel}) return vec3(.73,.745,.694);
-  if (id == ${M.green}) return vec3(.164,.466,.043);
+  if (id == ${M.green}) return vec3(.184,.404,.087);
   if (id == ${M.orange}) return vec3(.98,.144,.018);
   if (id == ${M.rubber}) { rough = .79; return vec3(.013,.014,.015); }
   if (id == ${M.graphite}) { rough = .425; metal = .35; return vec3(.038,.041,.044); }
@@ -89,7 +111,7 @@ vec3 finishOf(int id, inout float rough, inout float metal) {
   if (id == ${M.vent}) { rough = .52; metal = .5; return vec3(.073,.073,.069); }
   if (id == ${M.recess}) {
     rough = .44;
-    return p.y > 2. ? vec3(.694,.683,.642) : vec3(.116,.371,.035);
+    return p.y > 2. ? vec3(.694,.683,.642) : vec3(.136,.352,.067);
   }
   if (id == ${M.red}) return vec3(.698,.022,.004);
   return vec3(.324);
@@ -186,19 +208,39 @@ void main() {
   if (id == ${M.marker} || id == ${M.red}) ambient += .392*diffuse;
   if (id == ${M.recess}) ambient += .086 * diffuse * (.2+sky);
   float pattern = mix(1.,caustics(p.xz-(p.y-1.1)*uSun.xz/uSun.y),exp(-.082*uDepth));
-  vec3 exposed = day*(ambient + direct*pattern*vec3(1.53,1.31,1.12));
+  vec3 exposed = day*(ambient + direct*pattern*vec3(1.53,1.31,1.12))*(1.-.50*uLamp);
   if (uLamp > .001) {
     vec3 L = normalize(vec3(lampHead.xy,sign(p.z)*taskZ)-p);
     vec3 local = spotlight(p);
-    vec3 lamp = diffuse*(.225*sky+.78*max(dot(N,L),.0)) + sheen(N,V,L,spec,rough);
-    exposed += local * lamp * vec3(1.23,1.06,.91) * (.32+.68*sky);
-    float bounce = smoothstep(.0,.93,uLamp)*exp(-1.26*length(p-vec3(-4.42,.84,.25)));
-    exposed += (diffuse+2.*reflected) * bounce * vec3(.576,.447,.372);
+    vec3 lamp = diffuse*(.19*sky+.84*max(dot(N,L),.0)) + sheen(N,V,L,spec,rough);
+    exposed += local * lamp * vec3(1.29,1.11,.91) * (.31+.69*sky);
+    // The broad skirt grazes the elbows. Light returning from the metal rack
+    // makes a softer, warmer pool on the chin and the underside of the housings.
+    vec3 toTray = vec3(-4.38,.855,.52*sign(p.z))-p;
+    float bounce = uLamp*exp(-1.31*length(toTray))*(.27+.88*max(.0,dot(N,normalize(toTray))));
+    exposed += (diffuse+reflected*1.43) * bounce * vec3(1.26,.983,.786);
+    if (metal > .1 && p.y < 2.05 && p.x < -3.1) {
+      vec3 stripLight = vec3(1.,.973,.89)*local*(.046+.41*pow(1.-facing,2.));
+      exposed += stripLight*metal*sky;
+    }
+    vec3 q = p-vec3(lampHead.xy,sign(p.z)*taskZ);
+    float lip = uLamp*.54*exp(-4.65*length(q));
+    exposed += lip*(diffuse+.42*reflected)*vec3(1.5,1.4,1.2);
     if (id == ${M.lamp}) exposed += uLamp * vec3(22.,19.,16.);
   }
   // A camera white-balanced for the near working plane. This short-path correction is
   // independent of depth, so it cannot undo the red lost in the vertical water column.
+  // The walls and the bed return a little of the work lights. The value
+  // falls off along the hull, leaving just the silhouette of the stern.
+  float reflectedLight = (.335*uRocks+.076*uFloor)*uLamp*exp(-.178*max(.0,p.x+3.88));
+  vec3 wallGlow = vec3(.42,.775,1.04)*reflectedLight;
+  vec3 side = normalize(vec3(-.65,-.16,sign(n.z)));
+  float grazing = saturate1(dot(N,side));
+  exposed += wallGlow*sky*(diffuse*(.38+grazing*1.14)+reflected*.47+sheen(N,V,side,spec,rough));
+  exposed *= (1.-.64*uMacro)*(1.-.71*uShelf)*(1.-.62*uFlurry);
+  // As the floods turn down, local exposure prioritises the seabed.
+  if(id == ${M.marker} || id == ${M.red}) exposed *= 1.-.66*smoothstep(3170.,7160.,uDepth);
   vec3 path = toCamera(distanceToEye);
-  vec3 haze = scatterLight(uDay,.044*(1.-exp(-b*distanceToEye)));
+  vec3 haze = scatterLight(uDay,(1.-.6*uLamp)*.044*(1.-exp(-b*distanceToEye)));
   gl_FragColor = vec4(finish(sensor(exposed * path * 1.27) + haze + shafts(-V,distanceToEye)),1.);
 }`
