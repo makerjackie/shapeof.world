@@ -12,7 +12,7 @@ import { gestures } from './gestures'
 import { catchment, type Drainage } from './model'
 import { markers, pointsFor } from './points'
 import type { CitySound } from './sound'
-import type { StepId } from './story'
+import { floorAt, type StepId } from './story'
 import type { View } from './view'
 
 type SceneProps={
@@ -141,7 +141,12 @@ export function Scene(props:SceneProps) {
           if(settings!==previous){
             const refocus=previous.visit!==settings.visit || previous.detail!==settings.detail || watchpoint(settings)!==watchpoint(previous)
             if(refocus)wait=.285
-            if(refocus || !settings.replay || previous.trial!==settings.trial || actionReached(settings)!==actionReached(previous))labels.update()
+            // A scrub moves the depth line at pointer speed. Only the
+            // layer change replaces the pin. ResizeObserver catches wrapping.
+            const newLabel=settings.step==='slice'
+              ? floorAt(settings.depth).layer!==floorAt(previous.depth).layer
+              : !settings.replay || actionReached(settings)!==actionReached(previous)
+            if(refocus || newLabel || previous.trial!==settings.trial)labels.update()
             previous=settings
           }
           const delta=Math.min(seconds,.068)
@@ -215,8 +220,14 @@ export function Scene(props:SceneProps) {
     }
   },[attempt])
 
+  // From a wide angle the west end of the section leaves a clear
+  // margin beside the piles. A close look or an orbit fills it again.
+  const free = !guide.hold && !guide.detail
+  const margin = free && guide.step === 'pile' && !upright
+  const overview = free && (guide.step === 'street' || guide.step === 'return')
   return <>
-    <canvas key={attempt} ref={ref} className="city-scene" aria-label={tx('城市剖面')} data-scene={guide.step} />
+    <canvas key={attempt} ref={ref} className="city-scene" aria-label={tx('城市剖面')} data-scene={guide.step}
+      data-close={!overview && !margin || undefined} data-margin={margin || undefined} />
     <div className="city-points city-map" ref={pins} data-experience-overlay="true">
       {targets.map(([id,name])=><span key={id+name}><Pin label={tx(name)} always onClick={()=>pick(id)}/></span>)}
     </div>

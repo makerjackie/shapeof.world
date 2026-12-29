@@ -254,8 +254,17 @@ export function createTin(detail: number) {
     tap() { if (state.mode === 'play') { if (state.outcome) { if (state.ended > 1.2) api.again() } else api.fire() } },
     shot(size: Size) {
       const far = smooth(6000, 40000, now.tall), fast = state.mode === 'fast'
+      // The slow-motion readout wraps to two rows in English. On short
+      // screens see the spreading sheet more face-on in the remaining gap.
+      const hand = state.mode === 'play'
+      const compact = size.upright && !hand ? 1 - smooth(625, 830, size.height) : 0
+      const tall = mix(1.55 + 0.72 * compact, 1.25 + 0.26 * compact, far)
+      const sideways = size.low && !hand && !size.upright
+      const y = hand ? (size.height < 720 ? 0.63 : 0.56) : 0.51
       return {
-        at: center, tall: now.tall * (size.upright ? mix(1.55, 1.25, far) : 1), yaw: mix(1.0, 0.92, far), pitch: mix(0.16, 0.07, far), x: size.upright ? 0.5 : size.low ? 0.64 : mix(0.655, 0.62, far), y: size.upright ? 0.56 : 0.46, fov: 40, pace: fast ? 2.4 : 9,
+        at: center, tall: now.tall * (size.upright ? tall : sideways ? 1.28 : 1),
+        yaw: mix(sideways ? 0.8 : 1 - 0.29 * compact, 0.92, far), pitch: mix(0.16, 0.07, far),
+        x: size.upright ? 0.5 : size.low ? 0.64 : mix(0.655, 0.62, far), y: size.upright ? y : sideways ? 0.445 : 0.46, fov: 40, pace: fast ? 2.4 : 9,
         turn: [1.1, 0.5, 0.6] as const, near: [-0.5, 0.8] as const,
       }
     },

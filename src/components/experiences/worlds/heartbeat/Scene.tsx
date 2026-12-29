@@ -80,8 +80,9 @@ type Controller = MutableRefObject<ComponentRef<typeof OrbitControls> | null>
 function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: { controls: Controller; card: boolean; view: MutableRefObject<View>; mode: Mode; shot: Shot; shotKey: string; reset: number; trip: MutableRefObject<Trip>; spin: MutableRefObject<boolean> }) {
   const reduced = useWorldReducedMotion()
   const { camera, scene, size, invalidate } = useThree(), room = useStageRoom(mode, shotKey, card)
-  useLayoutEffect(() => { if (shotKey === 'sounds') invalidate() }, [room, shotKey, invalidate])
+  useLayoutEffect(() => { invalidate() }, [room, shotKey, invalidate])
   const lastFit = useRef<{ distance: number; key: string; reset: number } | null>(null)
+  const arch = useRef(0), bend = useMemo(() => new T.Vector3(), [])
   const cutFrame = useRef(shotKey === 'rooms' ? 1 - T.MathUtils.smoothstep(view.current.open, .45, .90) : 0)
   const flight = useRef<{ t: number; from: T.Vector3; to: T.Vector3; a: T.Vector3; b: T.Vector3 } | null>(null), shift = useRef<{ x: number; y: number } | null>(null), first = useRef(true), sway = useRef(0), aim = useMemo(() => new T.Vector3(), [])
   useEffect(() => { sway.current = 0 }, [mode, reset])
@@ -96,32 +97,45 @@ function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: {
       to.copy(flight.current?.to ?? camera.position.clone().sub(orbit.target)).multiplyScalar(distance / was.distance)
     }
     lastFit.current = { distance, key: shotKey, reset }
-    if (first.current || !orbit || reduced) { flight.current = null; camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
+    if (first.current || !orbit || reduced) { arch.current = 0; flight.current = null; camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); first.current = false }
     else flight.current = { t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target }
     // Reframe on orientation changes and major layout changes, never during a pinch.
   }, [camera, shot, shotKey, reset, room.width, room.height, size.width, size.height, reduced])
-  useFrame((_, delta) => {
+  useFrame(({ frameloop }, delta) => {
     if (!(camera instanceof T.PerspectiveCamera)) return
     const orbit = controls.current, f = flight.current, dt = Math.min(delta, .1)
-    if (mode === 'follow') {
+    const tracking = mode === 'follow'
+    const previous = arch.current
+    const swingTo = tracking ? trip.current.arch : 0
+    const framing = arch.current = reduced || !tracking ? swingTo : T.MathUtils.damp(previous, swingTo, 5, dt)
+    if (tracking) {
       const { point, place } = trip.current
       const inside = place !== 'body' && place !== 'lungs'
       const focus = isUpright(size) ? (inside ? .60 : .92) : (inside ? .42 : .78)
       aim.set(...shot.at).lerp(point, focus)
+      // Looking across the crest separates the ascending and descending
+      // aorta. The traveller can still orbit or zoom relative to this view.
+      aim.lerp(bend.set(-5, 43, -25).lerp(point, .18 + .73 * trip.current.descent), framing)
     } else aim.set(...shot.at)
     if (f && orbit) {
       f.t = Math.min(1, f.t + dt / 1.05); if (mode === 'follow') f.b.copy(aim)
       const e = f.t * f.t * f.t * (f.t * (f.t * 6 - 15) + 10), a = new T.Spherical().setFromVector3(f.from), b = new T.Spherical().setFromVector3(f.to), swing = Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta))
-      orbit.target.lerpVectors(f.a, f.b, e); camera.position.copy(orbit.target).add(new T.Vector3().setFromSpherical(new T.Spherical(T.MathUtils.lerp(a.radius, b.radius, e), T.MathUtils.lerp(a.phi, b.phi, e), a.theta + swing * e))); camera.lookAt(orbit.target)
+      orbit.target.lerpVectors(f.a, f.b, e); camera.position.copy(orbit.target).add(new T.Vector3().setFromSpherical(new T.Spherical(T.MathUtils.lerp(a.radius, b.radius, e), T.MathUtils.lerp(a.phi, b.phi, e), a.theta + (swing + framing * .89) * e))); camera.lookAt(orbit.target)
       if (f.t === 1) { flight.current = null; orbit.update() }
     } else if (orbit) {
-      if (mode === 'follow') { const by = aim.sub(orbit.target).multiplyScalar(1 - Math.exp(-4.5 * dt)); orbit.target.add(by); camera.position.add(by) }
+      if (tracking) {
+        const by = aim.sub(orbit.target).multiplyScalar(reduced ? 1 : 1 - Math.exp(-5.5 * dt))
+        if (frameloop === 'demand' && (by.lengthSq() > 1e-6 || Math.abs(framing - swingTo) > .0001)) invalidate()
+        orbit.target.add(by)
+        camera.position.add(by).sub(orbit.target).applyAxisAngle(UP, (framing - previous) * .89).add(orbit.target)
+        camera.lookAt(orbit.target)
+      }
       else if (!reduced && shotKey === 'front' && spin.current) { const was = sway.current; sway.current += dt; camera.position.sub(orbit.target).applyAxisAngle(UP, (Math.sin(sway.current * .16) - Math.sin(was * .16)) * .55).add(orbit.target) }
     }
     const x = (room.x - .5) * size.width, y = (room.y - .5) * size.height, now = shift.current ??= { x, y }
     now.x = reduced ? x : T.MathUtils.damp(now.x, x, 3.5, delta)
     now.y = reduced ? y : T.MathUtils.damp(now.y, y, 3.5, delta)
-    if (shotKey === 'sounds' && (flight.current || Math.abs(now.x - x) + Math.abs(now.y - y) > .1)) invalidate()
+    if (frameloop === 'demand' && (flight.current || Math.abs(now.x - x) + Math.abs(now.y - y) > .1)) invalidate()
     // Halfway through the cut the arch stands much taller than the rooms.
     // Follow the same damping as the section plane. Work in model millimetres
     // so a visitor's own zoom and angle remain independent of this framing.
@@ -132,7 +146,7 @@ function Rig({ mode, shot, shotKey, reset, view, trip, spin, card, controls }: {
     const short = size.height < 390 && !isUpright(size)
     const fit = Math.min(1, available / Math.max(1, scale * (short ? 188 : 170)))
     const lift = (short ? 33 : 25) * scale * fit * amount
-    camera.zoom = T.MathUtils.lerp(1, fit, amount)
+    camera.zoom = T.MathUtils.lerp(1, fit, amount) * (1 + .21 * framing)
     camera.setViewOffset(size.width, size.height, -now.x, -now.y - lift, size.width, size.height)
     film({ camera, orbit, scene, view: view.current, trip: trip.current, delta })
   }, -1)
@@ -163,20 +177,22 @@ function Clock({ onTick }: { onTick: (dt: number) => void }) {
 /** Keep the post-processing passes mounted across clock and caption changes.
  * The composer removes and rebuilds its depth targets if children change.
  * Retire lost GPU objects before the restored context takes over. */
-function Finish({ pipeline, simple }: { pipeline: MutableRefObject<ComponentRef<typeof EffectComposer> | null>; simple: boolean }) {
+function Finish({ pipeline }: { pipeline: MutableRefObject<ComponentRef<typeof EffectComposer> | null> }) {
   const gl = useThree(s => s.gl), invalidate = useThree(s => s.invalidate)
   const [generation, replace] = useState(0)
   const layers = useMemo(() => {
     const film = new Film()
+    // SMAA already smooths the final composite, including the stencil
+    // edges. Avoid a second, four-sample colour and depth target.
     const node = (
-      <EffectComposer key={generation} ref={pipeline} stencilBuffer multisampling={simple ? 0 : 4}>
-        <Bloom mipmapBlur intensity={.32} luminanceThreshold={1.1} luminanceSmoothing={.6} radius={.62} />
+      <EffectComposer key={generation} ref={pipeline} stencilBuffer multisampling={0}>
+        <Bloom mipmapBlur levels={5} intensity={.32} luminanceThreshold={1.1} luminanceSmoothing={.6} radius={.62} />
         <primitive object={film} />
         <SMAA />
       </EffectComposer>
     )
     return { film, node }
-  }, [generation, pipeline, simple])
+  }, [generation, pipeline])
   useEffect(() => () => layers.film.dispose(), [layers])
   useLayoutEffect(() => {
     const canvas = gl.domElement
@@ -240,8 +256,11 @@ export function Scene({ view, trip, mode, resting, shot, shotKey, reset, spin, p
       pipeline.render(0)
     }
   }, [mode, shot, view, trip]))
-  useWarmHeart(mode === 'open' || mode === 'follow')
-  const [dpr, watching, finer] = useFine([Math.min(1, sharp), sharp], limited ? 0 : .5)
+  useWarmHeart(shotKey === 'surface' || mode === 'open' || mode === 'follow')
+  // The full section has a second scene for the liquid, a stencil and
+  // a travelling cut. Start at screen density. Fine can still increase
+  // the resolution when the frame budget allows it.
+  const [dpr, watching, finer] = useFine([Math.min(1, sharp), sharp], 0, true)
   return (
     <>
       <Canvas frameloop={resting ? 'demand' : 'always'} className={mode === 'follow' ? 'hb-circuit' : undefined} dpr={dpr} camera={{ fov: 24, near: 10, far: 3000 }} gl={{ antialias: false, stencil: true, powerPreference: 'high-performance' }}>
@@ -260,7 +279,7 @@ export function Scene({ view, trip, mode, resting, shot, shotKey, reset, spin, p
           <ProjectLandmarks layer={layer} ids={pins} picked={picked} />
         </Suspense>
         <Rig controls={controls} card={!!picked} view={view} mode={mode} shot={shot} shotKey={shotKey} reset={reset} trip={trip} spin={spin} />
-        <Finish pipeline={composer} simple={simple} />
+        <Finish pipeline={composer} />
       </Canvas>
       <Landmarks layer={layer} ids={pins} name={pinName} picked={picked} onPick={onPick} />
     </>

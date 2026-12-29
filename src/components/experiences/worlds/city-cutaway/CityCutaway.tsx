@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowCounterClockwise, Broom, Cake, CloudRain, Drop, Info, PipeWrench, Power, Ruler, Stairs, Train, WaveSine,
 } from '@phosphor-icons/react'
@@ -58,12 +58,6 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   const description=finding??tx(walking?floor.line:flooding?rising:reached && site.after?site.after:site.description)
   const kicker=walking?tx('地下 {n} 米').replace('{n}',floor.metres<10?floor.metres.toFixed(1):floor.metres.toFixed(0)):tx(site.kicker)
 
-  const chapters=[
-    {id:'cut',label:tx('切开'),icon:Cake},
-    {id:'lines',label:tx('管线'),icon:PipeWrench},
-    {id:'deep',label:tx('深处'),icon:Stairs},
-    {id:'rain',label:tx('大雨'),icon:CloudRain},
-  ] as const
   const state=describe(p,water)
   const trail=useStormJourney('city',replay?state:null, incoming)
   useShareableState({
@@ -86,25 +80,42 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
     return ()=>window.clearInterval(timer)
   },[descending,reduced])
 
-  function enter(id:StepId){
+  const enter=useCallback((id:StepId)=>{
     sample(waterAtStart(id))
     set(current=>{
       const next=visitStep(id,current)
       return next.replay && reduced && !current.replay ? {...next,running:false} : next
     })
-  }
+  },[reduced])
   function reset(){
     audio.cue('reset')
     if(!storm)return enter(step)
     sample(waterAtStart(step))
     set(timed({...start(step,p.visit+1),running:!reduced},0,step==='tide'?replay?.clearAt:undefined))
   }
-  function act() {
+  const act=useCallback(()=>{
     audio.cue(step==='storm'?'clear':step==='tap'?'valve':step==='tide'||step==='outfall'?'gate':'switch')
-    if(replay)return set(compareAtCursor)
-    set(current=>({...current,trial:current.trial+1,acted:!current.acted,
+    set(current=>current.replay?compareAtCursor(current):({...current,trial:current.trial+1,acted:!current.acted,
       detail:false,running:true,hold:current.detail?undefined:current.hold}))
-  }
+  },[audio,step])
+
+  // The depth slider and the rain replay can change every frame.
+  // The chapter buttons only change on a new step, action or locale.
+  const shown=p.trial>0
+  const navigation=useMemo(()=>{
+    const chapters=[
+      {id:'cut',label:tx('切开'),icon:Cake},
+      {id:'lines',label:tx('管线'),icon:PipeWrench},
+      {id:'deep',label:tx('深处'),icon:Stairs},
+      {id:'rain',label:tx('大雨'),icon:CloudRain},
+    ] as const
+    return <StepBar world="city-cutaway" label={tx('选择章节')} chapters={chapters} now={step} shown={shown}
+      steps={steps.map(({id,chapter,title:name})=>({
+        id,chapter,title:tx(name),enter:()=>enter(id),show:story[id].after?act:undefined,
+        seconds:id==='street'?10:id==='slice'?DESCENT+2:experiment(id)||id==='outfall'?12:7,
+      }))}/>
+  },[step,shown,enter,act,tx])
+
   const inspect=()=>set(current=>({...current,detail:!current.detail,hold:undefined}))
   const go=(id:StepId)=>{
     if(canClear(p) && id==='storm')act()
@@ -128,7 +139,7 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
       advanceStorm={(visit,seconds)=>set(current=>current.visit===visit && current.replay && current.running
         ?seekStorm(current,current.replay.second+seconds,true):current)}
       pick={go} hold={view=>set(current=>({...current,hold:view}))}/>
-    <WorldTitle key={walking?'slice-'+floor.layer:step} opening={step==='street'}
+    <WorldTitle key={step} opening={step==='street'}
       kicker={kicker} title={tx(title)} text={description}>
       {action&&<>
         <Action outline icon={actionIcon[step as keyof typeof actionIcon]} onClick={act}>{tx(action)}</Action>
@@ -153,11 +164,7 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
       onPlay={()=>set(current=>ended?seekStorm(current,0,true):{...current,running:!current.running})}
       readout={timeLabel(replay.second)+' / '+timeLabel(STORM_SECONDS)}/>}
 
-    <StepBar world="city-cutaway" label={tx('选择章节')} chapters={chapters} now={step} shown={p.trial>0}
-      steps={steps.map(({id,chapter,title:name})=>({
-        id,chapter,title:tx(name),enter:()=>enter(id),show:story[id].after?act:undefined,
-        seconds:id==='street'?10:id==='slice'?DESCENT+2:experiment(id)||id==='outfall'?12:7,
-      }))}/>
+    {navigation}
     {step!=='street'&&!detail&&<Tools>
       <Tool icon={Info} label={tx('再说一点')} onClick={inspect}/>
       <Tool icon={ArrowCounterClockwise} label={tx('重来')} onClick={reset}/>

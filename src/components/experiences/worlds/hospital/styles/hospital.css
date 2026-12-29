@@ -45,6 +45,7 @@
 .hospital-wait, .hospital-count { translate: -50% -100%; }
 .hospital-wait, .hospital-count { padding: 5px 9px; border-radius: 6px; background: #0b1116d9; text-shadow: none; font-weight: 560; }
 .hospital-blood { translate: 11px -50%; }
+.hospital-blood[data-left] { translate: calc(-100% - 11px) -50%; }
 /* A column over each head: the level at the foot, and a minute in the chair adds a little to its height. */
 .hospital-chip { --rank: #4d5c63; display: grid; justify-items: center; translate: -50% -100%; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; }
 .hospital-chip[data-level='3'] { --rank: #1d282f; }
@@ -55,6 +56,7 @@
 .hospital-chip[data-level='2'] > em, .hospital-chip[data-level='1'] > em { color: #1b1303; }
 .hospital-unit { translate: -50% -100%; font-size: 12px; line-height: 1; font-weight: 560; white-space: nowrap; color: #101a20; }
 .wk .hospital-marks > .hospital-name { padding: 5px 9px; border-radius: 7px; background: var(--wk-accent); color: #1b0d09; font-size: 13px; line-height: 1.1; font-weight: 640; translate: -50% calc(-100% - 7px); pointer-events: auto; transition: opacity .2s; }
+.wk .hospital-marks > .hospital-name[data-sample]:not(:focus-visible) { visibility: hidden; opacity: 0; }
 .wk .hospital-marks > .hospital-name::before { content: ''; position: absolute; inset: -9px -10px -14px; }
 .wk .hospital-marks > .hospital-name::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: solid transparent; border-width: 6px 5px 0; border-top-color: var(--wk-accent); }
 .hospital-door { margin: -20px 0 0 -20px; pointer-events: auto; }
@@ -77,6 +79,14 @@
 
 /* On a wide screen the line stands in the column of words, and the building has the rest to itself. */
 @container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  /* A patient may be right under the normal card position. Give the
+     selected room the full width of the picture, including the right bay. */
+  .hospital-stage:not([data-room]):has(.wk-card) .hospital-title { display: none; }
+  .hospital-stage:not([data-room]) .wk-card {
+    left: var(--wk-edge); right: auto; width: min(32cqw, 356px);
+    top: calc(var(--wk-top) + 25px); transform: none;
+    max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 175px);
+  }
   .hospital-line { left: var(--wk-edge); transform: none; width: min(440px, 33cqw); }
   /* The choices sit inside the words here, so the heading need not make room for them. */
   .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: calc(var(--wk-top) + 30px); }
@@ -115,6 +125,7 @@
   .hospital-stage:has(.wk-transport) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 160px); }
   .hospital-stage:has(.wk-transport > p) .wk-tools { bottom: calc(var(--wk-rail) + 184px); }
   .hospital-stage .wk-card { max-height: 42cqh; }
+  .hospital-stage:has(.wk-card) .hospital-door { display: none; }
   .hospital-stage:has(.hospital-line) .wk-card { bottom: calc(var(--wk-rail) + 130px); }
   .hospital-slice { width: min(29cqw, 168px); top: 50%; right: 5cqw; }
   .hospital-slice label { display: block; margin-top: 3px; font-size: 12px; }
@@ -135,6 +146,7 @@
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .hospital-stage .hospital-title, .hospital-stage .hospital-title.is-opening, .wk:has(.wk-tabs) .hospital-stage .hospital-title { top: max(54px, var(--wk-top)); left: max(22px, env(safe-area-inset-left, 0px) + 8px); max-width: 31cqw; transform: none; }
+  .hospital-stage:has(.hospital-line) .hospital-title::after { --soft: blur(3px) brightness(.45); --b: 65px; }
   .hospital-stage .hospital-title h1 { max-width: 5.08em; font-size: clamp(26px, 4.35cqw, 37px); margin: 0 0 8px; }
   .hospital-stage .wk-card, .hospital-stage:has(.hospital-line) .wk-card, .wk:has(.wk-transport) .hospital-stage .wk-card { left: max(16px, env(safe-area-inset-left, 0px) + 6px); right: auto; top: calc(var(--wk-top) - 6px); bottom: auto; width: 286px; max-height: calc(100cqh - var(--wk-top) - 52px); }
   .hospital-stage:has(.wk-card) .hospital-title { display: none; }

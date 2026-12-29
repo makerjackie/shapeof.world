@@ -18,15 +18,56 @@
 .city-scene[data-drag] { cursor: grabbing; }
 .city-fault { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; }
 .city-points { position: absolute; inset: 0; pointer-events: none; }
-/* The page's own buttons stand on the picture; a pale band keeps them readable over cars and pipes. */
-.city-points::before { content: ''; position: absolute; inset: 0 0 auto; height: 96px; background: linear-gradient(#f4f1e9e0, #f4f1e99e 46%, #f4f1e900); }
+/* Start and finish in sunlight on the empty part of the table. In the
+   close views, give white type an area of shade above the section. */
+.experience-page:has(.city-scene:is([data-close], [data-margin])) {
+  --experience-ink: #efefea; --experience-ink-strong: #fff; --experience-hover: #ffffff20;
+  --experience-icon-shadow: 0 1px 4px #111419c2; --experience-brand-shadow: 0 1px 4px #111419;
+}
+.wk:has(.city-scene:is([data-close], [data-margin]))::before {
+  bottom: auto; height: 114px;
+  background: linear-gradient(#0e1216c9, #10141885 47%, transparent);
+}
+.experience-page:has(.city-scene[data-margin]) .experience-brand {
+  --experience-brand-ink: #29251f; --experience-brand-shadow: none;
+}
+.wk:has(.city-scene[data-margin])::before { mask-image: linear-gradient(90deg, transparent 29%, black 41%); }
+/* Anchors avoid the actual text and buttons. Keep their paper labels
+   above the soft edge of the title's shadow on short screens. */
+.wk:not(:has(.wk-step-list, .wk-card)) .city-points { z-index: 3; }
 .city-points > span { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: auto; }
 .city-touch { display: none; }
 @media (pointer: coarse) { .city-mouse { display: none; } .city-touch { display: inline; } }
 
-.wk:has(.city-scene) .wk-title { text-shadow: 0 0 10px #f4f1e9, 0 0 22px #f4f1e9cc; }
-.wk:has(.city-scene) .wk-title::after { --wk-behind: none; background: radial-gradient(closest-side, #f6f3ecd9, #f6f3ec9c 52%, #f6f3ec00); mask: none; backdrop-filter: none; }
+.wk:has(.city-scene) .wk-title { text-shadow: none; }
+.wk:has(.city-scene) .wk-title .wk-kicker { color: #ae3514; }
+.wk:has(.city-scene[data-margin]) .wk-title { max-width: min(27cqw, 380px); }
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 24/25) {
+  .wk:has(.city-scene) .wk-title.is-opening { max-width: 27.5cqw; }
+  .wk:has(.city-scene[data-scene="return"]) .wk-title { max-width: 23cqw; }
+  .wk:has(.city-scene) .wk-title h1 { font-size: min(4.95cqw, 100px); }
+  .wk:has(.city-scene) .wk-title h1:lang(en) { font-size: min(4.55cqw, 96px); }
+}
+.wk:has(.city-scene) .wk-title::after { --wk-behind: none; }
 .wk:has(.city-scene) .wk-title > p:not(.wk-kicker) { color: #37342e; }
+.wk:has(.city-scene[data-close]) .wk-title {
+  color: #fffdf7; text-shadow: 0 1px 4px #121310ad;
+}
+.wk:has(.city-scene[data-close]) .wk-title::after {
+  --x: 144px; --t: 150px; --b: 115px;
+  background: linear-gradient(120deg, #13171df5, #13171dcb 55%, #13171d8f);
+}
+/* The station sign, platform lights and shop fascias can be directly
+   behind a title after an orbit or a close look at a cut face. */
+@container (min-width: 721px) and (min-aspect-ratio: 24/25) {
+  .wk:has(.city-scene[data-close]) .wk-title::after {
+    background: linear-gradient(120deg, #11151afc, #11151ade 57%, #11151a99);
+    mask: radial-gradient(closest-side, #000 48%, #000e 60%, #0009 72%, #0004 84%, transparent);
+  }
+  .wk:has(.city-scene[data-close]):has(.wk-card) .wk-title::after { background: #11151ae6; }
+}
+.wk:has(.city-scene[data-close]) .wk-title .wk-kicker { color: #ffba99; }
+.wk:has(.city-scene[data-close]) .wk-title > p:not(.wk-kicker) { color: #fbf8f1; }
 .wk:has(.city-scene) .wk-hint { color: #4d4a43; text-shadow: 0 0 8px #f4f1e9; }
 .wk:has(.city-scene) .wk-hint::after { content: none; }
 .wk:has(.city-scene) :is(.wk-next, .wk-action.is-primary) { color: #fff; }
@@ -89,7 +130,15 @@
 .wk:has(.city-scene) .storm-journey a + a::before { content: none; }
 
 @container ((max-width: 720px) or (max-aspect-ratio: 9/10)) and (min-height: 511px) {
-  .wk:has(.city-scene) .wk-title::after { --x: 100cqw; --t: 90px; --b: 38px; background: linear-gradient(#f6f3ecf2 40%, #f6f3ec00); }
+  .wk:has(.city-scene) .wk-title { top: calc(var(--wk-top) + 2px); }
+  .wk:has(.city-scene:not([data-scene="slice"])) .wk-kicker { display: none; }
+  .wk:has(.city-scene) .wk-actions { margin-top: 11px; }
+  .wk:has(.city-scene) .wk-title h2 { margin: 8px 0 5px; }
+  .wk:has(.city-scene[data-close]) .wk-title::after {
+    --x: 100cqw; --t: 150px; --b: 54px;
+    background: linear-gradient(#16191dbc, #15191de3 46%, #171b20ae);
+  }
+  .wk:has(.city-scene[data-close]) .wk-title:has(.wk-actions)::after { bottom: -16px; }
   .wk:has(.city-scene) .wk-readout { left: 5cqw; right: auto; bottom: calc(var(--wk-rail) + 70px); display: flex; flex-wrap: wrap; gap: 2px 16px; max-width: calc(90cqw - 96px); padding: 8px 13px; font-size: 13px; }
   .wk:has(.city-scene) .wk-readout > div { gap: 7px; }
   .wk:has(.city-scene) .wk-tools { display: flex; right: 5cqw; bottom: calc(var(--wk-rail) + 68px); }
@@ -111,11 +160,24 @@
     --city-right: env(safe-area-inset-right, 0px);
   }
   .wk:has(.city-scene) .wk-title { left: calc(18px + var(--city-left)); max-width: min(37cqw, 300px); }
-  .wk:has(.city-scene) .wk-title.is-opening { max-width: 46cqw; }
+  .wk:has(.city-scene) .wk-title.is-opening { max-width: 30cqw; }
+  .wk:has(.city-scene) .wk-title h1 { font-size: min(4.8cqw, 33px); }
+  .wk:has(.city-scene) .wk-title h1:lang(en) { font-size: min(4.4cqw, 33px); }
+  .wk:has(.city-scene:is([data-margin],[data-scene="return"])) .wk-title { max-width: 26cqw; }
   .wk:has(.city-scene) .wk-actions { margin-top: 9px; }
   .wk:has(.city-scene) .wk-action.is-outline { min-height: 36px; padding-inline: 14px; font-size: 13px; }
   .wk:has(.city-scene) .wk-readout { left: auto; right: calc(14px + var(--city-right)); top: calc(var(--wk-top) + 2px); bottom: auto; min-width: 128px; padding: 7px 12px; gap: 1px 14px; font-size: 12px; }
   .wk:has(.city-scene) .wk-tools { right: calc(12px + var(--city-right)); bottom: calc(var(--wk-rail) + 48px); }
   .wk:has(.city-scene) .wk-transport { width: min(54cqw, 480px); }
-  .wk:has(.city-scene) .wk-card { right: calc(18px + var(--city-right)); }
+  /* The kit adds three more pixels of touch area on either side. */
+  .wk:has(.city-scene) .wk-tools { gap: 6px; }
+  .wk:has(.city-scene) :is(.wk-tools, .wk-transport) .wk-round { width: 38px; height: 36px; }
+  /* The card already carries the heading. Replace the crowded left
+     column while the explanation is open, leaving the object on the right. */
+  .wk:has(.city-scene):has(.wk-card) .wk-title { display: none; }
+  .wk:has(.city-scene) .wk-card {
+    left: calc(18px + var(--city-left)); right: auto; bottom: auto;
+    width: min(39cqw, 300px);
+    max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 57px);
+  }
 }

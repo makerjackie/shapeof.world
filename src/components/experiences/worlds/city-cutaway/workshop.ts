@@ -110,6 +110,22 @@ function cylinder(n: number) {
 const ball = new T.SphereGeometry(1, 12, 7)
 const wheel = new T.TorusGeometry(1, .085, 7, 24)
 
+/** Opaque parts of one assembly move, cast shadows and change focus
+ * together. Two bytes at each vertex preserve its roughness and metalness
+ * without a separate draw for each finish. Light sources stay separate. */
+function coatedParts() {
+  const mat = new T.MeshStandardMaterial({ vertexColors: true })
+  mat.customProgramCacheKey = () => 'city-coating'
+  mat.onBeforeCompile = shader => {
+    shader.vertexShader = 'attribute vec2 coating; varying vec2 vCoat;\n' + shader.vertexShader
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvCoat = coating;')
+    shader.fragmentShader = 'varying vec2 vCoat;\n' + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vCoat.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vCoat.y;')
+  }
+  return mat
+}
+
 export class Workshop {
   bins = new Map<Finish, Parts>()
   put(geom: T.BufferGeometry, color: number, mat: Finish, pos: T.Vector3, rot: T.Quaternion, scale: T.Vector3) {
@@ -170,11 +186,12 @@ export class Workshop {
     for (const h of [.52, 1.04]) this.rod([a, y + h, z], [b, y + h, z], .04, color)
   }
   finish(parent: T.Object3D) {
+    const opaque: T.BufferGeometry[] = []
     for (const [name, bin] of this.bins) {
       const mat = swatches[name]()
       const loose: T.BufferGeometry[] = []
       for (const [geo, items] of bin) {
-        if (items.length >= 48) {
+        if (items.length >= 48 && geo.attributes.position.count * items.length > 7000) {
           const material = mat.clone()
           material.vertexColors = false
           const mesh = new T.InstancedMesh(geo.clone(), material, items.length)
@@ -210,7 +227,13 @@ export class Workshop {
           bundle.setAttribute('normal', new T.BufferAttribute(ns, 3))
           bundle.setAttribute('color', new T.BufferAttribute(rgb, 3))
           bundle.setIndex(ix)
-          loose.push(bundle)
+          if (mat instanceof T.MeshStandardMaterial) {
+            const coating = new Uint8Array(vertexCount * 2)
+            const r = Math.round(mat.roughness * 255), m = Math.round(mat.metalness * 255)
+            for (let i = 0; i < coating.length; i += 2) { coating[i] = r; coating[i + 1] = m }
+            bundle.setAttribute('coating', new T.BufferAttribute(coating, 2, true))
+            opaque.push(bundle)
+          } else loose.push(bundle)
         }
       }
       if (loose.length) {
@@ -219,6 +242,11 @@ export class Workshop {
         mesh.name = parent.name + ' / ' + name
         parent.add(mesh)
       }
+    }
+    if (opaque.length) {
+      const mesh = new T.Mesh(opaque.length === 1 ? opaque[0] : mergeGeometries(opaque), coatedParts())
+      mesh.name = parent.name + ' / castings'
+      parent.add(mesh)
     }
     this.bins.clear()
   }

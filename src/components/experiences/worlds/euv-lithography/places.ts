@@ -30,8 +30,6 @@ export type Place = {
 export type Reading = { place: PlaceId; tin?: TinReport; light?: MachineReport; print?: PrintReport; size?: SizeReport }
 export type Control = {
   place: PlaceId
-  opening: boolean
-  paused: boolean
   /** Done out of sight, once the picture has gone dark. */
   later: (() => void) | null
   tin: Tin | null

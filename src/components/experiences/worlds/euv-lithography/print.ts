@@ -178,8 +178,8 @@ export function createPrintPlace(detail: number) {
     },
     shot(size: Size) {
       const own = state.pattern === 'own'; look.set(-0.4, 1.7, -1.4)
-      return size.upright ? { at: look, tall: own ? 13.6 : 11.6, yaw: 0.05, pitch: own ? 0.16 : 0.33, x: own ? 0.46 : 0.45, y: own ? 0.625 : 0.52, fov: 46, pace: 2.6, turn: [0.6, 0.3, 0.7] as const, near: [-0.25, 1.4] as const }
-        : { at: look, tall: own ? 8.7 : 7.8, yaw: 0.2, pitch: 0.29, x: size.low ? 0.66 : 0.64, y: own ? 0.455 : 0.42, fov: 46, pace: 2.6, turn: [0.6, 0.3, 0.7] as const, near: [-0.25, 1.4] as const }
+      return size.upright ? { at: look, tall: own ? size.height < 720 ? 17.8 : 16 : 11.6, yaw: 0.05, pitch: own ? 0.16 : 0.33, x: own ? 0.392 : 0.45, y: own ? 0.589 : 0.52, fov: 46, pace: 2.6, turn: [0.6, 0.3, 0.7] as const, near: [-0.25, 1.4] as const }
+        : { at: look, tall: size.low ? 14.4 : own ? 8.7 : 7.8, yaw: 0.2, pitch: 0.29, x: size.low ? 0.62 : 0.64, y: size.low ? 0.503 : own ? 0.455 : 0.42, fov: 46, pace: 2.6, turn: [0.6, 0.3, 0.7] as const, near: [-0.25, 1.4] as const }
     },
     update(delta: number) {
       clock = (clock + delta) % 512; shared.uClock.value = clock; state.time += delta; wait -= delta

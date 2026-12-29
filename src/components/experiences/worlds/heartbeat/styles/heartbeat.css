@@ -127,7 +127,7 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title > p:not(.wk-kicker) { font-size: 14px; line-height: 1.42; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title:not(.is-opening) .wk-kicker { display: none; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-actions { margin-top: 5px; }
-  [data-world-id="heartbeat"] .wk[aria-label] .wk-action { min-height: 31px; font-size: 13px; }
+  [data-world-id="heartbeat"] .wk[aria-label] .wk-action { font-size: 13px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-pin span { font-size: 12px; padding: 3px 5px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title.is-opening { top: calc(var(--wk-top) + 3px); }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title h1 { margin: 7px 0 5px; font-size: 31px; }
@@ -148,14 +148,17 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title:not(.is-opening) .wk-kicker { display: none; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title > p:not(.wk-kicker) { font-size: 14px; line-height: 1.42; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-actions { margin-top: 6px; }
-  [data-world-id="heartbeat"] .wk[aria-label] .wk-action { min-height: 32px; padding: 0 12px; font-size: 13px; }
+  [data-world-id="heartbeat"] .wk[aria-label] .wk-action { min-height: 36px; padding: 0 12px; font-size: 13px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-card { width: var(--hb-width); left: var(--wk-edge); max-height: calc(100cqh - var(--wk-top) - 110px); top: var(--wk-top); }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-pin span { padding: 4px 7px; font-size: 12px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport { left: var(--wk-edge); width: var(--hb-width); }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport > div { height: 39px; padding: 0 9px 0 6px; gap: 6px; }
-  [data-world-id="heartbeat"] .wk[aria-label] .wk-transport .wk-round { width: 31px; height: 31px; }
+  [data-world-id="heartbeat"] .wk[aria-label] .wk-transport .wk-round { width: 36px; height: 36px; }
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-circuit) .wk-transport > p {
+    display: block; font-size: 12px; line-height: 1.2; margin-bottom: 4px;
+  }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.wk-steps) .wk-tools { right: 9px; bottom: 10px; }
-  [data-world-id="heartbeat"] .wk[aria-label] .wk-tools .wk-round { width: 32px; height: 32px; }
+  [data-world-id="heartbeat"] .wk[aria-label] .wk-tools .wk-round { width: 36px; height: 36px; }
   .hb-trace, .hb-shares { left: var(--wk-edge); width: var(--hb-width); transform: none; }
   .hb-trace { bottom: 54px; }
   .hb-trace canvas { height: 50px; }
@@ -163,7 +166,7 @@
   .hb-trace > p { padding: 0 8px 2px 48px; text-align: left; }
   .hb-trace figcaption { min-height: 0; padding: 2px 8px 0 48px; }
   .hb-row, .hb-under { gap: 6px; }
-  .wk .hb-trace .wk-round { width: 34px; height: 34px; }
+  .wk .hb-trace .wk-round { width: 36px; height: 36px; }
   .hb-shares { bottom: 106px; padding: 5px 12px; }
   .hb-shares figcaption { font-size: 12px; }
   .hb-bar { height: 11px; }
@@ -172,6 +175,7 @@
 }
 
 /* A single overlay lets every label avoid the other moving landmarks. */
+[data-world-id="heartbeat"] .wk .wk-card-head button { min-width: 36px; min-height: 36px; }
 .hb-landmarks { position: absolute; inset: 0; pointer-events: none; }
 .hb-pin { position: absolute; top: -20px; left: -20px; visibility: hidden; }
 .hb-pin .wk-pin { pointer-events: auto; }
@@ -203,7 +207,6 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title h1 { font-size: 29px; }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-compact) .wk-actions { display: none; }
   [data-world-id="heartbeat"] .wk[aria-label] .hb-compact { display: inline-flex; }
-  [data-world-id="heartbeat"] .wk[aria-label] .wk-tools .wk-round { width: 30px; height: 30px; }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.wk-steps) .wk-tools { bottom: 55px; right: 7px; flex-direction: column; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport output { min-width: 52px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-card-head { position: absolute; right: 3px; top: 3px; }
@@ -271,9 +274,9 @@
 }
 @container (orientation: landscape) and (max-height: 510px) {
   .hb-under { margin-top: 0; }
-  .hb-sounds { height: 32px; }
+  .hb-sounds { height: 36px; }
   .hb-sound { width: 52px; }
-  [data-world-id="heartbeat"] .wk[aria-label] .hb-sound .wk-action { min-height: 32px; font-size: 14px; }
+  [data-world-id="heartbeat"] .wk[aria-label] .hb-sound .wk-action { min-height: 36px; font-size: 14px; }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card {
     top: calc(var(--wk-top) - 10px); max-height: calc(100cqh - var(--wk-top) - 166px);
   }

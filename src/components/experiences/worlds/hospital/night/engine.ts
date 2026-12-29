@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { Building, Shape } from './assets'
 import { createCrowd, type Crowd, type Figure } from './crowd'
+import { fadeFloors, floorFocus } from './focus'
+import type { NightStop } from './story'
 import { hourAt } from './hours'
 import { bays, extraBay, FLOORS, LIFT, lightAt, wardOf } from './places'
 import { BEDS, type Night } from './model'
@@ -12,7 +14,7 @@ export const still: View = { yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 }
 export type Shot = { x: number; y: number; w: number; h: number; yaw?: number; pitch?: number }
 export type Room = { x: number; y: number; w: number; h: number }
 export type Frame = {
-  night: Night; minute: number; shot: Shot; room: Room; view: View
+  stop: NightStop; picked?: number; night: Night; minute: number; shot: Shot; room: Room; view: View
   dt: number; still: boolean; cut: boolean
 }
 const PLANE = -3, FOV = 17
@@ -50,7 +52,7 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
   const ground = new T.BufferGeometry(), soil: number[] = []
   for (const [x0, y0, x1, y1] of [[-140, -70, -12.3, -.5], [12.3, -70, 140, -.5], [-12.3, -70, 12.3, -4.4]]) soil.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y0, 0, x1, y1, 0, x0, y1, 0)
   ground.setAttribute('position', new T.Float32BufferAttribute(soil, 3)); add(ground, earthMaterial())
-  const lifts = add(cabin(), new T.MeshBasicMaterial({ vertexColors: true }))
+  const liftLight = new T.MeshBasicMaterial({ vertexColors: true }), lifts = add(cabin(), liftLight)
   const groups = Object.fromEntries((['man', 'woman', 'staff', 'elder', 'lying'] as const).map(id => [id, copies(building.shapes[id], folk, 48, person)])) as Record<Exclude<Shape, 'shell' | 'lower' | 'middle' | 'upper' | 'trolley'>, ReturnType<typeof copies>>
   const carts = copies(building.shapes.trolley, metal, 6, { spot: 3, lit: 3, lamp: 1 }), shades = copies(new T.PlaneGeometry(1, 1), shadowMaterial(), 96, { spot: 3, size: 3 })
   shades.mesh.renderOrder = 2
@@ -100,13 +102,14 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
   function render(frame: Frame, photo = false) {
     if (gone || !size(photo)) return
     const { dt, night, minute } = frame
+    fadeFloors(shared.floors.value, floorFocus(frame.stop, night, minute, frame.picked, frame.shot), dt, frame.still || frame.cut)
     if (dt > .001 && dt < .2 && !photo) {
       frames++; spent += dt
       if (spent > 2) { const rate = frames / spent; slow = rate < 42 ? slow + 1 : 0; if (slow > 1 && quality > .6) { quality -= .15; slow = 0 } frames = spent = 0 }
     }
     clock += frame.still ? 0 : dt
     crowd ??= createCrowd(night)
-    const rider = crowd.update(night, minute, Math.min(dt, .1), frame.still)
+    const rider = crowd.update(night, minute, frame.still ? 0 : Math.min(dt, .1), frame.still)
     const hour = hourAt(minute)
     shared.lamps.value.forEach((l, i) => l.fromArray(hour.lamps, i * 3)); shared.time.value = clock
     shared.awake.value = hour.awake; shared.above.value.fromArray(hour.above).divideScalar(255); shared.horizon.value.fromArray(hour.horizon).divideScalar(255); shared.earth.value.fromArray(hour.earth).divideScalar(255)
@@ -119,6 +122,10 @@ export function createBuilding(canvas: HTMLCanvasElement, building: Building) {
     if (night.change === 'bed') { const w = wardOf(BEDS); cart(w.x, FLOORS[w.floor], w.z, w.floor) }
     for (const g of all) g.end()
     cabY = rider ?? (frame.still ? 0 : cabY); lifts.position.y = cabY
+    // The car's interior is a separate vertex-colour mesh in the lift shaft.
+    let floor = 0
+    while (floor + 1 < FLOORS.length && cabY > (FLOORS[floor] + FLOORS[floor + 1]) / 2) floor++
+    liftLight.color.setScalar(1 - shared.floors.value[floor])
     renderer.render(scene, camera)
   }
   const project = (x: number, y: number, z: number) => { v.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H } }
