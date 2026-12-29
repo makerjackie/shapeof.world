@@ -3,14 +3,14 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { BufferAttribute, BufferGeometry, Line, LineBasicMaterial, Quaternion, Vector3, type Group, type Mesh } from 'three'
 import { onGlobe, R } from './geo'
-import { Ground, Stars } from './Ground'
+import { Dawn, Ground, Stars } from './Ground'
 import { useLive, type Live, type Wish } from './live'
 import { ARID } from './model'
 import { Rig, type Shot } from './Rig'
-import { Clouds, Rain, Wind } from './Weather'
+import { Clouds, Curtain, Rain, Wind } from './Weather'
 
 export type Gauge = { id: string; lon: number; lat: number; mm: number; label: string; value: string; tone: 'now' | 'without' | 'other'; quiet?: boolean }
-export type Name = { lon: number; lat: number; text: string; value?: string }
+export type Name = { lon: number; lat: number; text: string; value?: string; /** the value asks for a hand */ ask?: boolean }
 export type SceneProps = {
   wish: Wish
   shot: Shot
@@ -26,7 +26,10 @@ export type SceneProps = {
   names: readonly Name[]
   /** Written every frame so the page can show the running month without re-rendering. */
   clock: RefObject<{ month: number; press: number }>
-  onPlateau?: () => void
+  /** A hand goes down on the plateau (true) or lets go (false). */
+  onPlateau?: (down: boolean) => void
+  /** Rain over Jiangnan as curtains one can see from the side. */
+  curtain: number
 }
 
 /** Everything drawn in 3D. Text and buttons stay in the world component. */
@@ -40,17 +43,19 @@ export function Scene(props: SceneProps) {
   )
 }
 
-function World({ wish, shot, shotKey, beside, drift, clouds, wind, near, gauges, gaugeScale, parallel, names, clock, onPlateau, small }: SceneProps & { small: boolean }) {
+function World({ wish, shot, shotKey, beside, drift, clouds, wind, near, gauges, gaugeScale, parallel, names, clock, onPlateau, curtain, small }: SceneProps & { small: boolean }) {
   const { live, step } = useLive(wish)
   useFrame((_, delta) => { step(delta); clock.current.month = live.month; clock.current.press = live.press }, -1)
   return (
     <>
       <Rig shot={shot} shotKey={shotKey} live={live} beside={beside} drift={drift}
-        onTap={(lon, lat) => { if (lon > 74 && lon < 104 && lat > 26 && lat < 40) onPlateau?.() }} />
-      <Stars />
+        onTap={() => {}} onHold={onPlateau && ((lon, lat, down) => { if (down && !(lon > 70 && lon < 106 && lat > 25 && lat < 42)) return false; onPlateau(down); return true })} />
+      <Stars live={live} />
+      <Dawn live={live} />
       <Ground live={live} small={small} near={near} wet={clouds} />
-      <Rain live={live} small={small} amount={clouds > 0 ? Math.max(.55, clouds) : 0} />
+      <Rain live={live} small={small} amount={curtain ? .4 : clouds > 0 ? Math.max(.55, clouds) : 0} />
       <Clouds live={live} small={small} amount={clouds} />
+      <Curtain live={live} model={wish.model} amount={curtain} />
       <Wind live={live} small={small} amount={wind} />
       <Parallel shown={parallel} />
       {names.map(name => <PlaceName key={name.text} {...name} />)}
@@ -74,9 +79,9 @@ function Parallel({ shown }: { shown: boolean }) {
   return <primitive object={line} />
 }
 
-function PlaceName({ lon, lat, text, value }: Name) {
+function PlaceName({ lon, lat, text, value, ask }: Name) {
   const at = useMemo(() => onGlobe(lon, lat, R * 1.012), [lon, lat])
-  return <Html position={at} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}><div className="nt-name" data-experience-overlay="true">{text}{value && <b>{value}</b>}</div></Html>
+  return <Html position={at} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}><div className={ask ? 'nt-name is-ask' : 'nt-name'} data-experience-overlay="true">{text}{value && <b>{value}</b>}</div></Html>
 }
 
 const tones = { now: '#58b4ff', without: '#ffb468', other: '#a9c4d6' }
