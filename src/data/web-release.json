@@ -1,10 +1,7 @@
 {
-  "version": "2026.12.30.2",
+  "version": "2026.12.30.3",
   "date": "2026-12-30",
   "changelogIds": [
-    "2026-12-30-rocket-landing",
-    "2026-12-30-ear",
-    "2026-12-30-bianzhong",
-    "2026-12-30-lock"
+    "2026-12-30-small-fixes"
   ]
 }

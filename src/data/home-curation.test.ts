@@ -18,7 +18,7 @@ describe('editorial picks', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids.filter((id) => !publicIds.has(id))).toEqual([])
     expect(heroPicks).toHaveLength(5)
-    expect(homePicks).toHaveLength(12)
+    expect(homePicks).toHaveLength(15)
     const making: Array<{ id: string }> = JSON.parse(readFileSync(asset('/generated/world-artifacts/making.json'), 'utf8'))
     for (const id of ['elevator-dispatch', 'beaker-lab', 'deepseek-v41-flash']) expect(making.map((world) => world.id)).toContain(id)
     expect(making.filter(({ id }) => ids.includes(id))).toEqual([])

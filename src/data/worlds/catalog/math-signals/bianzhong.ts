@@ -9,7 +9,7 @@ export default {
   posterMobile: '/assets/posters/mobile/bianzhong.webp',
   posterDesktop: '/assets/posters/desktop/bianzhong.webp',
   posterTitle: '一口钟，怎么有两个音？',
-  posterPosition: '50% 50%',
+  posterPosition: '62% 50%',
   posterHook: '敲正中，再往旁边挪一挪。',
   posterSource: '曾侯乙编钟实测音高 · 三维建模与模态合成',
   question: '一口钟，怎么有两个音？',

@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-30-small-fixes',
+    date: '2026-12-30',
+    title: '首页换上新作，十处小毛病修好了',
+    titleEn: 'New works on the home page, and ten small fixes',
+    body: '首页多了倒扣在海里的珠穆朗玛峰、烧红的编钟和韦布的金镜子。小屏上，尤克里里的曲目能点到最后一首，医院和天宫的文字不再挤在一起。染色体重看一遍后，左右又都是 46 条。',
+    bodyEn: 'The home page now opens onto Everest hung upside down in the sea, a glowing bronze bell and the golden mirror of Webb. On small screens the ukulele song list reaches its last song, and the text in the hospital and Tiangong has room. Replay cell division and both sides count 46 again.',
+    worldIds: ['ukulele', 'hospital', 'tiangong', 'cell-division', 'car-teardown', 'fourth-dimension', 'airport', 'dougong', 'cafe-terrace'],
+  },
+  {
     id: '2026-12-30-rocket-landing',
     date: '2026-12-30',
     title: '四十多米高的火箭，怎么站着回来？',

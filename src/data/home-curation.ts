@@ -71,6 +71,8 @@ export type HomeSpread = {
 export const homeSpreads: readonly HomeSpread[] = [
   { kind: 'full', tint: '#160807', tallY: '92%', picks: [{ id: 'eye', shape: 'full' }] },
   { kind: 'pair', picks: [{ id: 'phone-elements', shape: 'square' }, { id: 'sewing-machine', shape: 'wide' }] },
+  { kind: 'full', tint: '#04151d', picks: [{ id: 'deep-dive', shape: 'full' }] },
+  { kind: 'pair', picks: [{ id: 'bianzhong', shape: 'square' }, { id: 'webb-telescope', shape: 'wide' }] },
   { kind: 'full', tint: '#06231a', picks: [{ id: 'scale-of-everything', shape: 'full' }] },
   { kind: 'full', paper: true, words: 'top', picks: [{ id: 'qingming-scroll', shape: 'full' }] },
   {
