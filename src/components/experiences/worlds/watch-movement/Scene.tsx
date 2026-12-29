@@ -3,7 +3,7 @@ import { useFine } from '~/components/experiences/world-kit/fine'
 import { OrbitControls, PerformanceMonitor } from '@react-three/drei'
 import { DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type DepthOfFieldEffect, type EffectComposer as Composer } from 'postprocessing'
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject, type RefObject } from 'react'
 import * as T from 'three'
 import type { Adjust, Turn } from './drag'
 import { ENTRY_STONE, EXIT_STONE, HEEL_R, PALLET, PIN_R } from './escapement'
@@ -14,6 +14,7 @@ import { useWorldReducedMotion } from '~/lib/world-motion'
 import { useExperienceI18n } from '~/i18n/experience'
 import { trialLens, type Trial } from './challenge'
 import { STOP, type Press } from './repair'
+import { makeStudio } from './finish'
 import { frameSeconds, RenderBudget } from './renderBudget'
 import { MARKS, TALL_MARKS, type Mark, type PieceId } from './content'
 import { BALANCE, FORK, handSeconds, LINE, smallSeconds, wheel, type Point, type WatchState } from './model'
@@ -21,6 +22,9 @@ import { useShareCapture, type ShareCapture } from '~/components/experiences/use
 import type { Bearing, Focus } from './share'
 import { FACING, partsOf, placeOf, type Stage } from './stages'
 import { extent, Watch, type Parts, type View } from './Watch'
+import arrival from './art/arrival.webp'
+import portrait from './art/arrival-tall.webp'
+import landscape from './art/arrival-wide.webp'
 import { film } from '~/components/experiences/world-kit/film'
 
 const line = -LINE * Math.PI / 180, X = new T.Vector3(1, 0, 0), UP = new T.Vector3(0, 1, 0), FORWARD = new T.Vector3(0, 0, 1)
@@ -84,8 +88,11 @@ function shotFor(stage: Stage, upright: boolean, focus: Focus, back: boolean, bo
 function roomFor(stage: Stage, tall: boolean, height: number, focus: Focus, margins: Margins) {
   const { top, bottom } = margins
   if (tall) {
+    // The portrait first frame and the live wrist use this same anchor.
+    // A second line of translated copy must not shift the dial on arrival.
+    if (stage === 'worn') return { x: .5, y: .615, width: .85, height: .53 }
     const h = clamp(bottom - top - .03, .2, .61)
-    const whole = stage === 'worn' || stage === 'held'
+    const whole = stage === 'held'
     return { x: .5, y: clamp((top + bottom) * .5, .44, .74), width: stage === 'apart' ? .91 : .95, height: Math.min(h, whole ? .53 : .47) }
   }
   const small = height <= 510
@@ -108,7 +115,19 @@ const LAMPS: Record<Stage, { turn: number; bearing: number; tip: number }> = {
 }
 /** The lamps walk round with the visitor, a little slower, so no side goes dark and the finishes still move. */
 function Lamps({ stage, sun, reduced }: { stage: Stage; sun: T.DirectionalLight; reduced: boolean }) {
-  const at = useRef<number | null>(null), clock = useRef(0), bearing = useRef<number | null>(null), tip = useRef(LAMPS[stage].tip), roll = useRef(0)
+  // Build the reflection map while the model is in flight, independently
+  // of the movement's first render. Cancel an interrupted mount cleanly.
+  const gl = useThree(s => s.gl), scene = useThree(s => s.scene)
+  useEffect(() => {
+    let live = true, environment: T.WebGLRenderTarget | undefined
+    queueMicrotask(() => {
+      if (!live) return
+      environment = makeStudio(gl)
+      scene.environment = environment.texture
+    })
+    return () => { live = false; scene.environment = null; environment?.dispose() }
+  }, [gl, scene])
+  const at = useRef<number | null>(null), bearing = useRef<number | null>(null), tip = useRef(LAMPS[stage].tip), roll = useRef(0)
   const upright = isUpright(useThree(s => s.size)), sideways = stage === 'apart' && !upright
   const kit = useMemo(() => ({ spin: new T.Quaternion(), part: new T.Quaternion(), euler: new T.Euler(), way: new T.Vector3() }), [])
   useEffect(() => {
@@ -124,10 +143,9 @@ function Lamps({ stage, sun, reduced }: { stage: Stage; sun: T.DirectionalLight;
     bearing.current = last + Math.atan2(Math.sin(now - last), Math.cos(now - last))
     // Laid out sideways, the faces look left and right, so the overhead lamp goes to whichever side is seen.
     const lamp = LAMPS[stage], to = sideways ? .2 * T.MathUtils.clamp(way.x * 2.6, -1, 1) : lamp.turn + (bearing.current - lamp.bearing) * (stage === 'held' ? 1 : .88), over = sideways ? -1.1 * T.MathUtils.clamp(way.x * 2.6, -1, 1) : 0
-    if (!reduced) clock.current += Math.min(delta, .05)
-    else delta = 10
+    if (reduced) delta = 10
     at.current = T.MathUtils.damp(at.current ?? to, to, 2.4, delta); tip.current = T.MathUtils.damp(tip.current, lamp.tip + (stage === 'part' ? Math.max(0, Math.acos(way.y) - .8) : 0), 2.4, delta); roll.current = T.MathUtils.damp(roll.current, over, 2.4, delta)
-    kit.spin.setFromAxisAngle(UP, at.current + Math.sin(clock.current * .32) * (stage === 'escape' ? .035 : .1)).multiply(kit.part.setFromAxisAngle(FORWARD, roll.current)).multiply(kit.part.setFromAxisAngle(X, tip.current))
+    kit.spin.setFromAxisAngle(UP, at.current).multiply(kit.part.setFromAxisAngle(FORWARD, roll.current)).multiply(kit.part.setFromAxisAngle(X, tip.current))
     sun.position.set(-13, 22, -12).multiplyScalar(4.4).applyQuaternion(kit.spin)
     // three negates each angle to undo the turn, so hand it the angles of the inverse, negated.
     const e = kit.euler.setFromQuaternion(kit.spin.invert(), 'XYZ'); scene.environmentRotation.set(-e.x, -e.y, -e.z, 'XYZ')
@@ -135,17 +153,40 @@ function Lamps({ stage, sun, reduced }: { stage: Stage; sun: T.DirectionalLight;
   return null
 }
 
-function Clock({ onTick, onSlow }: { onTick: (dt: number) => void; onSlow?: () => void }) {
+function Clock({ onTick, onSlow, animated, reduced, pose, movement, trial }: {
+  animated: boolean; reduced: boolean; pose: string; movement: WatchState; trial: Trial | null
+  onTick: (dt: number) => void; onSlow?: () => void
+}) {
   const skip = useRef(true), budget = useMemo(() => new RenderBudget(), [])
+  const invalidate = useThree(s => s.invalidate), tail = useRef(0)
+  const orbit = useThree(s => s.controls) as ComponentRef<typeof OrbitControls> | null
+  // Allow a flight and its moving hardware to settle. A shell update alone
+  // (such as hiding the controls) must not restart a stopped movement.
+  useLayoutEffect(() => {
+    tail.current = reduced ? .08 : 1.9
+    invalidate()
+  }, [pose, movement, trial, animated, invalidate, reduced])
   useEffect(() => {
-    const reset = () => { skip.current = true; budget.reset() }
+    if (!orbit) return
+    // OrbitControls also moves the camera directly, including by keyboard.
+    // Give the lamps and the shareable camera pose time to follow it.
+    const follow = () => { tail.current = Math.max(tail.current, reduced ? .13 : .65) }
+    orbit.addEventListener('change', follow)
+    return () => { orbit.removeEventListener('change', follow) }
+  }, [orbit, reduced])
+  useEffect(() => {
+    const reset = () => { skip.current = true; budget.reset(); invalidate() }
     const off = subscribeWorldPlayback({ onResume: reset, onPause: reset })
     document.addEventListener('visibilitychange', reset)
     return () => { off(); document.removeEventListener('visibilitychange', reset) }
-  }, [budget])
+  }, [budget, invalidate])
   useFrame((_, delta) => {
     if (document.hidden || isWorldPaused()) return
-    if (skip.current) { skip.current = false; return }
+    if (skip.current) { skip.current = false; invalidate(); return }
+    if (animated || tail.current > 0) {
+      tail.current -= Math.min(delta, .1)
+      invalidate()
+    } else skip.current = true
     // Preserve real cadence on a slow GPU, without replaying an idle tab.
     if (onSlow && budget.over(delta)) onSlow()
     onTick(frameSeconds(delta))
@@ -217,7 +258,7 @@ function Rig({ stage, focus, back, reset, watch, spin, parts, piece, margins, be
       camera.position.copy(target).add(to); orbit?.target.copy(target); camera.lookAt(target); orbit?.update(); watch.current.quaternion.copy(pose); first.current = false
     } else flight.current = {
       t: 0, from: camera.position.clone().sub(orbit.target), to, a: orbit.target.clone(), b: target, p: watch.current.quaternion.clone(), q: pose.clone(),
-      seconds: lens ? lens === 'tooth' || lens === 'contact' ? .85 : 1.15 : stage === 'escape' && focus ? 1.1 : was.current === stage ? 1.6 : 2.2,
+      seconds: lens ? lens === 'tooth' || lens === 'contact' ? .85 : 1.15 : stage === 'escape' && focus ? 1.1 : was.current === stage ? 1.1 : 1.4,
     }
     view.current.stopReady = false
     view.current.traveling = !!flight.current
@@ -443,13 +484,27 @@ function backdrop() {
   c.putImageData(image, 0, 0); const t = new T.CanvasTexture(canvas); t.colorSpace = T.SRGBColorSpace; return t
 }
 
-export function Scene({ state, view, bearing, stage, open, quiet, focus, back, reset, spin, picked, hover, onTick, names, onPick, onHover, onTurn, onAdjust, trial, pins }: {
-  trial: Trial | null; pins?: Mark[]
+// A resolved loader still has to attach the watch, rig and postprocessing
+// passes. Keep the wrist visible through the first committed 3D frame.
+function FirstFrame({ ready }: { ready: () => void }) {
+  useEffect(() => {
+    let next = 0
+    const first = requestAnimationFrame(() => { next = requestAnimationFrame(ready) })
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(next) }
+  }, [ready])
+  return null
+}
+
+export function Scene({ state, view, bearing, stage, animated, open, quiet, focus, back, reset, spin, picked, hover, onTick, names, onPick, onHover, onTurn, onAdjust, trial, pins }: {
+  animated: boolean; trial: Trial | null; pins?: Mark[]
   bearing: RefObject<Bearing | null>; state: MutableRefObject<WatchState>; view: MutableRefObject<View>; stage: Stage; open: number; focus: Focus; back: boolean; reset: number; spin: MutableRefObject<boolean>
   /** Hides the names while the parts they point at are flying past. */
   quiet: boolean
   picked: PieceId | null; hover: PieceId | null; onHover: (p: PieceId | null) => void; onTurn: Turn; onAdjust: Adjust; onTick: (dt: number) => void; names: (mark: Mark) => string; onPick: (p: PieceId, mark?: Mark, point?: Press) => void
 }) {
+  const [onWrist] = useState(stage === 'worn')
+  const [loaded, setLoaded] = useState(false)
+  const ready = useCallback(() => setLoaded(true), [])
   const lens = trial && trialLens(trial), reduced = useWorldReducedMotion(), tx = useExperienceI18n()
   // A device reporting only one or two hardware threads cannot afford a
   // full pass followed by shader recompilation just to see its first gear.
@@ -471,7 +526,7 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
   // At 1× a second hand or a coil can be narrower than a pixel on a
   // small screen. The performance monitor may still ease the floor to 1.
   const ceiling = lean ? 1 : Math.min(sharp, modest ? 1.55 : 2)
-  const [dpr, watching] = useFine([touch ? 1.35 : 1, ceiling], .5)
+  const [dpr, watching] = useFine([touch ? 1.35 : 1, ceiling], .5, true)
   const composer = useRef<Composer>(null), capture = useRef<ShareCapture>(null)
   // New children make the composer register another EffectPass on each
   // shared effect. Keep the passes for the lifetime of the quality setting.
@@ -487,10 +542,12 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
   ), [lean, simple, view])
   useShareCapture(useCallback(() => capture.current?.() ?? null, []))
   const { board, tall, margins, measure } = useLabels()
+  const pose = [stage, back, reset, open, picked, hover, focus?.step, focus?.exit, focus?.landing,
+    view.current.settings.length, quiet, margins.top, margins.bottom, tall, loaded].join()
   const hide = quiet || (stage === 'apart' && open < .55)
   const marks = useMemo(() => hide ? [] : pins ?? marksFor(stage, focus, tall), [hide, stage, focus, tall, pins])
   return (<>
-    <Canvas shadows={{ type: T.PCFShadowMap }} dpr={dpr} camera={{ fov: 26, near: 1, far: 900 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
+    <Canvas frameloop="demand" shadows={{ type: T.PCFShadowMap }} dpr={dpr} camera={{ fov: 26, near: 1, far: 900 }} gl={{ antialias: false, powerPreference: 'high-performance' }}>
       {watching}
       <PerformanceMonitor flipflops={2} onDecline={() => setSharp(d => Math.max(1, d - .35))} />
       {glow ? <primitive attach="background" object={glow} /> : <color attach="background" args={['#424e60']} />}
@@ -502,12 +559,18 @@ export function Scene({ state, view, bearing, stage, open, quiet, focus, back, r
           <Tracks stage={stage} state={state} proof={lens === 'proof'} reduced={reduced} />
         </Watch>
         <Rig view={view} lens={lens} reduced={reduced} keyboardLabel={tx('方向键旋转，加减键缩放，按 0 复位。')} stage={stage} focus={focus} back={back} reset={reset} watch={watch} spin={spin} parts={parts} piece={picked} margins={margins} bearing={bearing} capture={capture} composer={composer} />
+        {!loaded && <FirstFrame ready={ready} />}
         <ProjectLabels board={board} watch={watch} parts={parts} view={view} />
       </Suspense>
-      <Clock onTick={onTick} onSlow={lean ? undefined : () => setLean(true)} />
+      <Clock pose={pose} movement={state.current} trial={trial} animated={animated} reduced={reduced} onTick={onTick} onSlow={lean ? undefined : () => setLean(true)} />
       <Lamps stage={stage} sun={light} reduced={reduced} />
       {effects}
     </Canvas>
+    {onWrist && <picture className="wm-arrival" aria-hidden="true" data-ready={loaded}>
+      <source media="(max-aspect-ratio: 9/10)" srcSet={portrait} />
+      <source media="(max-height: 510px)" srcSet={landscape} />
+      <img src={arrival} alt="" fetchPriority="high" />
+    </picture>}
     <Labels board={board} stage={stage} marks={marks} measure={measure} picked={picked} hover={hover} names={names} onPick={onPick} onAdjust={onAdjust} />
   </>)
 }

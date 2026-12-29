@@ -210,7 +210,7 @@ function seating(f:ReturnType<typeof alloy>) {
   frame.box(leather,[.949,.843,0],[.153,.531,.51],.068,[0,0,-.226],2)
   frame.box(insert,[.876,.832,0],[.056,.309,.322],.027,[0,0,-.226],2)
   frame.box(leather,[1.014,1.138,0],[.145,.147,.215],.063,undefined,2)
-  const base=frame.finish('cabin'), sliders=front.finish('seats')
+  const base=frame.finish('cabin','fixed'), sliders=front.finish('seats','fixed')
   const shadow=upholsteryShadow()
   for(const s of [-1,1]) {
     const foot=shadow(.851,.676,.77)
@@ -312,10 +312,10 @@ function dashboard(f:ReturnType<typeof alloy>) {
     for(const n of [-1,1]) wheel.box(strip,[.024,.004,s*.112+n*.025],[.003,.003,.007])
     wheel.bar(f.steel,[0,-.038,s*.049],[0,-.145,s*.02],.007)
   }
-  const helm=wheel.finish('steering')
+  const helm=wheel.finish('steering','fixed')
   helm.position.set(-.703,.786,.387); helm.rotation.z=.324
   const cluster=display(768,256), centre=display(720,450)
-  const root=desk.finish('dashboard')
+  const root=desk.finish('dashboard','fixed')
   root.add(helm)
   // Independent suspended pedals. The wider foot plate follows the total
   // requested braking, including the part the generator can handle alone.
@@ -425,7 +425,7 @@ function suitcase(f:ReturnType<typeof alloy>, color:number) {
     a.box(f.black,[.104,.005,.174*s],[.072,.022,.011],.003)
     for(const n of [-1,1]) a.box(f.steel,[.092+n*.021,-.006,.181*s],[.009,.025,.004],.001)
   }
-  return a.finish('case')
+  return a.finish('case','fixed')
 }
 
 export function createCabin() {

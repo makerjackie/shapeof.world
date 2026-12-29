@@ -1,5 +1,5 @@
-import { frameAt, HILL, initialWh, INPUT_HZ } from '~/lib/drive-compare'
-import type { Trial } from './hill'
+import { frameAt, initialWh, INPUT_HZ } from '~/lib/drive-compare'
+import { initialCharge, type Trial } from './hill'
 
 // Match the photo well in MomentCard. Its final 220 pixels fade to black.
 const width = 1080, height = 918, scene = 600, margin = 76
@@ -79,7 +79,7 @@ export function hillCard(
       g.fillStyle = teal
       g.fillRect(margin-25,baseline-32,6,33)
     }
-    text(Math.round(100*(i ? HILL.near : HILL.soc))+'%',columns[0],baseline,44,ink)
+    text(Math.round(100*initialCharge(h, Boolean(i)))+'%',columns[0],baseline,44,ink)
     text(wh(p.recoveredWh),columns[1],baseline,44,teal,true)
     text(wh(p.frictionWh),columns[2],baseline,44,amber,true)
     text(p.brakeC.toFixed(1)+' °C',columns[3],baseline,39,ink,true)

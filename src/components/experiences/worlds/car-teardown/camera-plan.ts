@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { POSTER_FRAME, posterFraming } from './poster-framing'
 import type { Place } from './journey'
 import type { DescentView } from './descent'
 import { WALK_END } from './force'
@@ -7,7 +6,7 @@ import type { SystemId } from './parts'
 import { VEHICLE_SPEC as S, TRANSMISSION_GEOMETRY as G, type Gear } from './vehicle-spec'
 
 type V = [number, number, number]
-export type Lens = { target: T.Vector3; offset: T.Vector3; cx: number; cy: number; crop?: number }
+export type Lens = { target: T.Vector3; offset: T.Vector3; cx: number; cy: number }
 export interface CameraRequest {
 	place: Place
 	descentView?: DescentView
@@ -53,10 +52,10 @@ export function planCamera(req: CameraRequest): Lens {
 			return set(
 				[0.04, 0.52 + 0.95 * t, 0],
 				tall ? [1.7, 0.8 + 0.3 * t, 0.62] : [0.87, 0.26 + 0.55 * t, 1.15],
-				(tall ? (height <= 660 ? 3.95 : 3.55) : 4.84) + 0.62 * t,
+				(tall ? 4.05 : side ? 5.08 : 4.84) + 0.62 * t,
 				2.46 + 1.67 * t,
 				6.0,
-				clean || tall ? 0.5 : 0.63,
+				clean || tall ? 0.5 : side ? 0.65 : 0.63,
 				cy - 0.042 * t,
 			)
 		case 'bay':
@@ -64,10 +63,11 @@ export function planCamera(req: CameraRequest): Lens {
 		case 'spark':
 			return set([1.704, tall ? 0.57 : 0.55, 0], [1, 0.05, 0.074], 0.17, tall ? 0.3 : 0.225, 0.29, tall || clean ? 0.5 : 0.642)
 		case 'piston':
-			return set([1.704, 0.448, 0], [1, 0.053, 0.138], 0.3, 0.508, 0.85)
+			// Fit both cam lobes and the grip's lowest point as it turns through 180°.
+			return set([1.704, 0.426, 0], [1, 0.053, 0.138], 0.3, side ? 0.586 : 0.556, 0.85, cx, side && !clean ? 0.397 : cy)
 		case 'bank':
 			return tall
-				? set([1.556, 0.448, 0], [0.9, 0.32, 1], 0.5, 0.58, 0.9, 0.455)
+				? set([1.556, 0.448, 0], [0.9, 0.32, 1], 0.59, 0.58, 0.9, 0.496)
 				: set([1.556, 0.448, 0], [0.23, 0.144, 1], 0.705, 0.53, 1.04)
 		case 'gear':
 			if (alternate) {
@@ -76,8 +76,8 @@ export function planCamera(req: CameraRequest): Lens {
 			}
 			// Between two lines of words and a two-row shifter there is only a wide slot left.
 			return tall && floor > 0.46
-				? set([0.86, 0.275, 0], [1, 0.86, 0.62], 0.6, 0.78, 0.8)
-				: set([0.872, 0.275, 0], [0.24, 0.5, 1], 0.86, 0.34, 0.8)
+				? set([0.86, 0.275, 0], [1, 0.86, 0.62], 0.7, 0.82, 0.8, 0.425)
+				: set([0.872, 0.275, 0], [0.24, 0.5, 1], 0.934, 0.34, 0.8)
 		case 'descent':
 			if (req.descentView === 'engine') return set([1.55, 0.45, 0], [0.29, 0.14, 1], 0.74, 0.54, 1.06)
 			if (req.descentView === 'axle') return set([rear, Y, 0], [1.13, 0.61, -1], 0.286, 0.217, 0.39)
@@ -92,12 +92,12 @@ export function planCamera(req: CameraRequest): Lens {
 				() => (tall || clean ? set([1.64, 0.49, 0], [0.42, 0.17, 1], 0.25, 0.5, 0.42) : set([1.6, 0.475, 0], [0.26, 0.16, 1], 0.5, 0.42, 0.5)),
 				() => (tall || clean ? set([1.63, 0.455, 0], [0.42, 0.12, 1], 0.25, 0.56, 0.46) : set([1.6, 0.45, 0], [0.28, 0.1, 1], 0.5, 0.43, 0.5)),
 				() => set([1.56, 0.335, 0], tall ? [0.95, 0.42, 1] : [0.38, 0.2, 1], tall ? 0.52 : 0.66, 0.4, 0.62),
-				() => (tall ? set([0.86, 0.275, 0], [1, 0.8, 0.7], 0.58, 0.72, 0.74) : set([0.87, 0.31, 0], [0.24, 0.42, 1], 0.8, 0.33, 0.76, cx, side || clean ? cy : cy + 0.05)), // The long shaft passes below the readings.
+				() => (tall ? set([0.86, 0.275, 0], [1, 0.8, 0.7], 0.72, 0.8, 0.74, 0.425) : set([0.87, 0.31, 0], [0.24, 0.42, 1], 0.8, 0.33, 0.76, cx, side || clean ? cy : cy + 0.05)), // The long shaft passes below the readings.
 				() => (tall ? set([-0.42, 0.33, 0], [1, 0.7, 0.42], 0.72, 1.12, 1.3) : set([-0.42, 0.33, 0], [0.62, 0.36, 1], 1.7, 0.5, 1.2)),
 				() => set([rear, 0.385, 0], [0.93, 0.61, 1], 0.36, 0.24, 0.44),
 				() => (tall ? set([rear, 0.36, 0.41], [1, 0.7, 0.1], 1.15, 0.8, 0.9) : set([rear, 0.36, 0], [1, 0.6, 0.12], 2.1, 0.8, 0.9)),
 				() => set([rear + 0.04, Y, S.wheels.rearTrack / 2 - 0.02], [0.62, 0.24, 1], 0.86, 0.78, 1.2),
-				() => (tall ? set([0.1, 0.3, 0.2], [1.7, 1.1, 0.35], 2, 2.4, 3) : set([0.15, 0.3, 0], [1.5, 0.62, 0.85], 2.8, 1.5, 3)),
+				() => (tall ? set([0.1, 0.3, 0.2], [1.7, 1.1, 0.35], 2.27, 2.6, 3, 0.54) : set([0.15, 0.3, 0], [1.5, 0.62, 0.85], 3.03, 1.58, 3, clean ? 0.5 : side ? 0.682 : 0.638)),
 			]
 			const walk = T.MathUtils.clamp(req.walk ?? WALK_END, 0, WALK_END),
 				stop = Math.min(WALK_END - 1, Math.floor(walk))
@@ -125,7 +125,7 @@ export function planCamera(req: CameraRequest): Lens {
 			return set(
 				[0.3 * t, 0.59 + 0.96 * t, 0],
 				tall ? [1.5 - 0.2 * t, 0.62 - 0.17 * t, 0.8] : [0.82 - 0.15 * t, 0.54 - 0.1 * t, 1.27],
-				tall ? 3.7 + 1.05 * t : 4.6 + 1.2 * t,
+				tall ? 4.05 + 1.42 * t : 4.6 + 1.2 * t,
 				2.79 + 2.06 * t,
 				5.95,
 				tall || clean ? 0.5 : side ? 0.64 : 0.585,
@@ -196,7 +196,6 @@ export function travel(a: Lens, b: Lens, progress: number): Lens {
 		offset,
 		cx: T.MathUtils.lerp(a.cx, b.cx, s),
 		cy: T.MathUtils.lerp(a.cy, b.cy, s),
-		crop: T.MathUtils.lerp(a.crop ?? 1, b.crop ?? 1, s),
 	}
 }
 
@@ -224,13 +223,4 @@ export function momentCamera(source: T.PerspectiveCamera, req: CameraRequest, fo
 	const copy = source.clone()
 	copy.setViewOffset(width * k, height * k, width * (k * 0.5 - 0.5), height * (k * 0.5 - cy), width, height)
 	return copy
-}
-
-/** Match the <picture> media query. A phone on its side needs the wide image. */
-export function posterLens(width: number, height: number): Lens {
-	const mobile = height >= width
-	const reference = mobile ? POSTER_FRAME.mobile : POSTER_FRAME.desktop
-	const crop = posterFraming(width, height, mobile)
-	const cam = planCamera({ ...reference, place: 'whole', selected: null, alternate: false, separation: 0, wheel: 0, clean: true })
-	return { ...cam, crop: crop.scale, cx: crop.cx / width, cy: crop.cy / height }
 }

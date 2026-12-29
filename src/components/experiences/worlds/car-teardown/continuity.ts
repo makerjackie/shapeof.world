@@ -13,7 +13,7 @@ const hold: Partial<Record<Place, Partial<Record<Place, number>>>> = {
 	layers: { spark: 0.6 },
 	bank: { gear: 0.84 },
 	gear: { bank: 0.32 },
-	shaft: { diff: 0.59 },
+	shaft: { diff: 0.59, tyre: 0.66 },
 	diff: { tyre: 0.77 },
 	turn: { brake: 0.65 },
 	spring: { workshop: 0.4 },

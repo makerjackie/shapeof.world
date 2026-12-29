@@ -10,7 +10,10 @@ import {
   INTERIOR,
   MOLAR,
   ROOF,
+  MAIN,
+  EXTRAS,
   SHOTS,
+  itinerary,
   WIDTH_RANGE,
   arrive,
   canalAt,
@@ -31,16 +34,43 @@ import {
 import { aim, blend, ease } from './camera'
 import { assembly } from './restorations'
 import { landmarks } from './exhibit'
-import { demos, explain, guidedVisit, heading, track } from './guide'
+import { demos, explain, guidedVisit, heading, track, waitsForDemo } from './guide'
 import { anatomy, scenes } from './story'
 
 describe('a reversible visit', () => {
-  it('steps through every view, offering a demonstration once at each hands-on stop', () => {
-    const rail = SHOTS.map((id) => ({ id, chapter: scenes[id].chapter, show: demos[id] ? () => {} : undefined }))
-    for (const [i, id] of SHOTS.entries()) {
-      const result = press(rail, id, false)
-      if (demos[id]) expect(result).toBe('show')
-      expect(press(rail, id, true)).toBe(i === rail.length - 1 ? 'leave' : i + 1)
+  it('opens on the same pit without giving away its width, then cuts a healthy tooth', () => {
+    const opening = restore({}).visit
+    expect(heading(opening)).toBe('这个小洞，里面有多大？')
+    expect(toothState(opening)).toEqual(toothState(arrive('predict')))
+    expect(toothState({ ...opening, value: 1 })).toMatchObject({ damage: FIXED_DAMAGE, cut: 0 })
+    expect(toothState(arrive('slice'))).toMatchObject({ damage: 0, cut: 1 })
+    expect([ENTRANCE.mm, INTERIOR.mm]).toEqual([1.2, 2.5])
+  })
+  it('keeps seven stops in the main sequence and restores all previous addresses', () => {
+    expect(MAIN).toEqual(['pit', 'slice', 'predict', 'cavity', 'filling', 'endo', 'contact'])
+    for (const shot of MAIN) expect(itinerary(shot)).toBe(MAIN)
+    expect(EXTRAS).toEqual(['whole', 'fissure', 'pulp', 'canals', 'socket', 'mineral', 'cap', 'implant', 'arches'])
+    for (const shot of EXTRAS) {
+      const { visit, view, labels } = restore(decodeShareState('shot:' + shot + ',v:0.71,done:1,labels:0,zoom:1.4'))
+      expect(visit).toMatchObject({ shot, value: 0.71, done: true })
+      expect(labels).toBe(false)
+      expect(view.zoom).toBe(1.4)
+      const path = itinerary(shot)
+      expect(path.filter(id => id !== shot)).toEqual(MAIN)
+      expect(MAIN).toContain(path[path.indexOf(shot) + 1])
+      expect(publish(visit, view, labels).shot).toBe(shot)
+    }
+    expect(toothState(restore({ shot: 'fissure' }).visit).damage).toBe(0)
+    expect(restore({ shot: 'canals', v: '1', part: 'ml' }).visit.part).toBe('ml')
+  })
+  it('round trips every view and keeps a manual transport for all demonstrations', () => {
+    for (const id of SHOTS) {
+      const rail = itinerary(id).map(step => ({ id: step, chapter: scenes[step].chapter, show: waitsForDemo(step) ? () => {} : undefined }))
+      const i = rail.findIndex(s => s.id === id)
+      const next = i === rail.length - 1 ? 'leave' : i + 1
+      const manual = ['predict', 'canals', 'mineral', 'cap', 'implant', 'arches'].includes(id)
+      expect(press(rail, id, false)).toBe(manual ? 'show' : next)
+      expect(press(rail, id, true)).toBe(next)
       for (const t of [0, 0.25, 0.5, 0.75, 1]) {
         const v = { ...arrive(id), value: t, done: id === 'predict' && t > 0 }
         const hand = { yaw: -1.3, pitch: 0.12, zoom: 1.45 }
@@ -74,7 +104,7 @@ describe('a reversible visit', () => {
       zoom: '23',
       protect: 'true',
     })
-    expect(result.visit).toEqual(arrive('whole'))
+    expect(result.visit).toEqual(arrive('pit'))
     expect(result.view).toEqual({ yaw: 0, pitch: -3, zoom: 3.6 })
   })
   it('moves the cavity lens with the cut, and describes seating at the end', () => {
@@ -87,7 +117,7 @@ describe('a reversible visit', () => {
     }
   })
   it('lets the heading answer its own question once the picture has', () => {
-    for (const shot of ['canals', 'cavity', 'filling', 'implant'] as const) {
+    for (const shot of ['canals', 'cavity', 'filling', 'endo', 'implant'] as const) {
       expect(heading({ ...arrive(shot), value: 0 })).toBe(scenes[shot].title)
       expect(heading({ ...arrive(shot), value: 1 })).not.toBe(scenes[shot].title)
     }

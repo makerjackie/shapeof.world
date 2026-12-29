@@ -12,6 +12,21 @@ export const surface = (color: number, metalness = .22, roughness = .48) =>
   new T.MeshStandardMaterial({color, metalness, roughness})
 export const light = (color: number) => new T.MeshBasicMaterial({color, toneMapped: false})
 
+// One draw for the fixed finishes of a rigid part. Colour stays linear and
+// every face keeps its own metalness and roughness, including the cut edges.
+function fixedFinish() {
+  const paint = new T.MeshStandardMaterial({vertexColors:true})
+  paint.onBeforeCompile = shader => {
+    const varying = 'varying vec2 finishMR;\n'
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n finishMR = uv;')
+    shader.fragmentShader = varying + shader.fragmentShader
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = finishMR.x;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = finishMR.y;')
+  }
+  return paint
+}
+
 /** Each rigid part is batched independently, so a moving lid never takes a cell with it. */
 export class Bench {
   private stock = new Map<T.Material, Map<T.BufferGeometry, T.Matrix4[]>>()
@@ -55,8 +70,10 @@ export class Bench {
   ring(m: T.Material, at: Point, r: number, tube: number, turn?: Point, slices = 36, edges = 8) {
     return this.add(this.shape('t' + [r,tube,slices,edges].join(), () => new T.TorusGeometry(r,tube,edges,slices)), m, at, turn)
   }
-  /** Unique meshes share a vertex buffer per finish. Large repeating runs use instancing. */
-  finish(name: string) {
+  /** Only opt in for plain, fixed surfaces. Temperature colours, moving
+   * covers and programmable finishes need their own materials. */
+  finish(name: string, mode: 'fixed' | 'separate' = 'separate') {
+    const fixed: T.BufferGeometry[] = []
     for (const [material, bin] of this.stock) {
       const parts: T.BufferGeometry[] = []
       for (const [form, matrices] of bin) {
@@ -74,8 +91,24 @@ export class Bench {
       }
       if (!parts.length) continue
       const result = parts.length > 1 ? mergeGeometries(parts) : parts[0]
-      this.group.add(new T.Mesh(result,material))
+      if (mode === 'fixed' && material instanceof T.MeshStandardMaterial && material.envMapIntensity === 1) {
+        const n = result.getAttribute('position').count
+        const rgb = new T.Uint16BufferAttribute(n*3,3,true)
+        const mr = new T.Uint8BufferAttribute(n*2,2,true)
+        const {r,g,b} = material.color
+        for (let i=0;i<n;i++) {
+          rgb.setXYZ(i,r,g,b)
+          mr.setXY(i,material.metalness,material.roughness)
+        }
+        result.setAttribute('color',rgb)
+        result.setAttribute('uv',mr)
+        fixed.push(result)
+      } else this.group.add(new T.Mesh(result,material))
       if (parts.length > 1) for (const part of parts) part.dispose()
+    }
+    if (fixed.length) {
+      this.group.add(new T.Mesh(mergeGeometries(fixed),fixedFinish()))
+      for (const part of fixed) part.dispose()
     }
     this.stock.clear()
     this.forms.clear()

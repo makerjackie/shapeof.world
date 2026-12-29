@@ -1,13 +1,19 @@
-/** The clean capture is centred. Reproduce the shell's object-fit: cover
- * crop as a camera view offset so that the poster and the first live frame
- * agree even on tall phones and wide landscape displays. */
-export const POSTER_FRAME = {
-	desktop: {width: 1600, height: 1000},
-	mobile: {width: 390, height: 844},
-} as const
+import { planCamera } from './camera-plan'
 
-export function posterFraming(width: number, height: number, mobile: boolean) {
-	const f = mobile ? POSTER_FRAME.mobile : POSTER_FRAME.desktop
-	const cover = Math.max(width / f.width, height / f.height)
-	return {cx: width / 2, cy: height / 2, scale: Math.max(1, (cover * f.height) / height)}
+function opening(width: number, height: number) {
+	return planCamera({ width, height, place: 'whole', selected: null, alternate: false, separation: 0, wheel: 0, clean: false })
+}
+
+// tools/render-arrival.mjs captures the same views with extra floor around
+// the optical axis. Match the projected scale and principal point, including
+// the extra headroom on short phones and the title column on wide screens.
+const wide = { lens: opening(1440, 900), height: 900, w: 2520, h: 1620 }
+const portrait = { lens: opening(390, 844), height: 844, w: 480, h: 1200 }
+
+export function posterFraming(width: number, height: number) {
+	const lens = opening(width, height)
+	const tall = lens.cx === 0.5
+	const ref = tall ? portrait : wide
+	const k = (height * ref.lens.offset.length()) / (ref.height * lens.offset.length())
+	return { tall, width: ref.w * k, height: ref.h * k, left: width * lens.cx - ref.w * k / 2, top: height * lens.cy - ref.h * k / 2 }
 }

@@ -55,7 +55,7 @@ async function check(device) {
 	const trace = '0x27-42'
 	const stop = async name => {
 		await slider.press('End')
-		await panel.locator('.ct-meter [role=status]').waitFor()
+		await stage.locator('.ct-deck [role=status]').waitFor()
 		return read(name)
 	}
 	try {
@@ -127,8 +127,11 @@ async function check(device) {
 		}
 		assert.deepEqual(await stop('again'), baseline)
 		await tap(stage.locator('.wk-steps .wk-next'))
-		await step('spring', false)
-		await tap(stage.locator('.wk-steps-back'))
+		await step('workshop', false)
+		await tap(stage.locator('.wk-steps .wk-next'))
+		await step('restore', false)
+		await tap(stage.locator('.wk-actions .wk-action').last())
+		await tap(stage.locator('.wk-step-choices button').filter({ hasText: language === 'zh' ? '谁在推活塞' : 'What moves the pistons' }))
 		await step('descent', false)
 		assert.deepEqual(await read('tour-entry'), report.readings.rewound)
 		await tap(stage.locator('.wk-steps .wk-next'))
@@ -143,7 +146,7 @@ async function check(device) {
 			assert.deepEqual(await read('held'), position)
 		}
 		await tap(stage.locator('.wk-steps .wk-next'))
-		await step('spring', false)
+		await step('workshop', false)
 		await load('step:descent,p:' + trace + ',at:20,look:energy,done:1,discWh:99999')
 		await close.waitFor()
 		assert.deepEqual(await read('reopened'), baseline)

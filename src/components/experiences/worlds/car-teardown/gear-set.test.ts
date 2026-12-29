@@ -27,6 +27,21 @@ describe('the gearbox on the continuous engine-to-shaft shot', () => {
 		train.dispose()
 		expect(freed).toHaveBeenCalledTimes(count + 2)
 	})
+	it('keeps the same dimensions with fewer tooth samples on the downhill rig', () => {
+		const normal = new GearSet(), far = new GearSet(5)
+		let savings = 0
+		for (const node of GEARBOX_GEARS) {
+			const a = normal.gear(node), b = far.gear(node)
+			a.computeBoundingBox()
+			b.computeBoundingBox()
+			expect(a.boundingBox!.min.distanceTo(b.boundingBox!.min)).toBeLessThan(.0002)
+			expect(a.boundingBox!.max.distanceTo(b.boundingBox!.max)).toBeLessThan(.0002)
+			savings += ((a.index?.count ?? a.attributes.position.count) - (b.index?.count ?? b.attributes.position.count)) / 3
+		}
+		expect(savings).toBeGreaterThan(25000)
+		normal.dispose()
+		far.dispose()
+	})
 	it('can jump to a gear before preparation finishes and release a partial train', () => {
 		const train = new GearSet()
 		const node = GEARBOX_GEARS[GEARBOX_GEARS.length - 1]

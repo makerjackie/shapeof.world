@@ -164,7 +164,7 @@ export function Brakes({explode}: {explode: number}) {
 				return (
 					<group key={i} position={[x, S.wheels.radius, dz]}>
 						<group scale-z={side}>
-							<BrakeCorner front={front} stateRef={brakeRef} index={i + 1} />
+							<BrakeCorner overview front={front} stateRef={brakeRef} index={i + 1} />
 						</group>
 					</group>
 				)

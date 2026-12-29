@@ -77,20 +77,24 @@ export function reclaim(n: number) {
 const numberWithin = (raw: Record<string, string>, key: string, fallback: number, min = 0, max = 1) => readNumber(raw, key, fallback, { min, max })
 
 export function readPhone(raw: Record<string, string>, quiet: boolean): Live {
-  const mode = readOption(raw, 'mode', modes, 'open')
+  // A bare visit starts in the pit. Old links (including those without
+  // mode) still describe a phone in the studio, down to the layer spacing.
+  const fresh = Object.keys(raw).length === 0
+  const mode = readOption(raw, 'mode', modes, fresh ? 'rock' : 'open')
   const part = mode === 'open' ? readOption(raw, 'part', [...partIds, ''] as const, '') || null : null
   const af = part === 'camera' ? readOption(raw, 'af', ['out', 'in', ''] as const, '') || null : null
   const probe = af === 'out' ? readOption(raw, 'probe', [...opticParts, ''] as const, '') || null : null
   const closing = mode === 'open' && !part && readBoolean(raw, 'close', false)
-  const opening = mode === 'open' && !part && !closing && readBoolean(raw, 'intro', !('apart' in raw))
   const rock = readOption(raw, 'rock', rockIds, 'one')
+  const opening = mode === 'rock' ? rock === 'one' && readBoolean(raw, 'intro', fresh)
+    : mode === 'open' && !part && !closing && readBoolean(raw, 'intro', !Number.isFinite(readNumber(raw, 'apart', NaN)))
   const hand: Hand = {
     yaw: numberWithin(raw, 'yaw', 0, -Math.PI * 2, Math.PI * 2),
     pitch: numberWithin(raw, 'pitch', 0, -1.5, 1.5),
     zoom: numberWithin(raw, 'zoom', 1, .55, 3.6),
   }
   return {
-    mode, opening, closing, apart: numberWithin(raw, 'apart', opening && !quiet ? .34 : 1), part,
+    mode, opening, closing, apart: numberWithin(raw, 'apart', mode === 'open' && opening && !quiet ? .34 : 1), part,
     drive: numberWithin(raw, 'drive', af ? 1 : 0), af, probe, seat: 1, pull: readOption(raw, 'pull', pullIds, 'nd'),
     gone: readBoolean(raw, 'out', false), walk: numberWithin(raw, 'walk', 0), playing: false, held: false,
     rock, ore: Math.round(numberWithin(raw, 'ore', 0, 0, ORE.length + 1)),
@@ -106,7 +110,7 @@ export function publish(l: Live): ShareState {
   const base = { mode, tried, yaw: precision(hand.yaw % (Math.PI * 2)), pitch: precision(hand.pitch), zoom: precision(hand.zoom) }
   if (mode === 'pull') return { ...base, pull: l.pull, out: l.gone }
   if (mode === 'weigh') return { ...base, walk: precision(l.walk) }
-  if (mode === 'rock') return { ...base, rock: l.rock, ore: l.ore, phones: l.phones }
+  if (mode === 'rock') return { ...base, rock: l.rock, ...(l.opening && { intro: true }), ore: l.ore, phones: l.phones }
   const af = l.part === 'camera' && l.af ? { af: l.af, ...(l.af === 'out' && l.probe ? { probe: l.probe } : {}) } : {}
   return { ...base, intro: l.opening, close: l.closing, apart: precision(l.apart), ...(l.part ? { part: l.part, drive: precision(l.drive) } : {}), ...af }
 }
@@ -119,11 +123,12 @@ export type Stop =
   | { kind: 'quarry'; id: RockId }
 
 export function where(l: Live): Stop {
+  if (l.opening) return { kind: 'intro' }
   if (l.mode === 'pull') return { kind: 'remove', id: l.pull }
   if (l.mode === 'weigh') return { kind: 'weight', index: heapAt(l.walk) }
   if (l.mode === 'rock') return { kind: 'quarry', id: l.rock }
   if (l.part) return { kind: 'detail', id: l.part }
-  return { kind: l.opening ? 'intro' : l.closing ? 'seal' : 'layers' }
+  return { kind: l.closing ? 'seal' : 'layers' }
 }
 
 export const stepKey = (s: Stop) => s.kind === 'weight' ? 'weight-' + (HEAPS[s.index - 1]?.id ?? 'all') : 'id' in s ? s.kind + '-' + s.id : s.kind
@@ -156,8 +161,8 @@ export const guide = (now: string) => sequence.filter(s => way.has(stepKey(s)) |
 
 /** A jump must work from every step, including a direct share link. */
 export function jump(stop: Stop, quiet: boolean): Live {
-  const l = readPhone({}, quiet)
-  l.opening = stop.kind === 'intro'
+  if (stop.kind === 'intro') return readPhone({}, quiet)
+  const l = readPhone({ mode: 'open', intro: '0' }, quiet)
   switch (stop.kind) {
     case 'layers': l.apart = 0; break
     case 'seal': l.apart = 1; l.closing = true; break

@@ -2,6 +2,7 @@ import { useEffect, useReducer, type ReactNode } from 'react'
 import { ArrowsIn, ArrowsOut, CaretDown, Pause, Play, SkipBack } from '@phosphor-icons/react'
 import { Slider, Tool } from '~/components/experiences/world-kit'
 import { SpringTrace } from './SpringTrace'
+import { useExperienceI18n } from '~/i18n/experience'
 import { usePartText } from './localized-parts'
 import { gears, speeds, walkStops } from './journey'
 import { stationAt, stations, WALK_END, type Station } from './force'
@@ -167,7 +168,7 @@ function Range({
 	children,
 }: {
 	name: string
-	note?: string
+	note?: ReactNode
 	value: number
 	unit?: string
 	max: number
@@ -212,7 +213,7 @@ function Crank({ drive }: { drive: Drive }) {
 /** The whole line on one slider. Eight stops, and the last tick stands back to see all of it. */
 function Walk({ drive, onWalk }: { drive: Drive; onWalk?: () => void }) {
 	const t = useT(),
-		txt = usePartText()
+		txt = useExperienceI18n()
 	const { walk } = drive.s
 	const stop = stationAt(walk)
 	const go = (walk: number) => {
@@ -246,6 +247,7 @@ function Timeline({ drive }: { drive: Drive }) {
 	return (
 		<Range
 			name={t('时间', 'Time')}
+			note={<bdi role={run.ended ? 'status' : undefined}>{run.pose.brake.speedKmh.toFixed(1)} km/h</bdi>}
 			value={run.ended ? end : run.time}
 			max={end}
 			step={0.01}

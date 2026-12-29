@@ -135,7 +135,7 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
       distance=lerp(1.17,1.36,compact)+.264*small
       centreX=.545;centreY=.596-.014*small
     } else if(short) {
-      width=1.01;height=.815;distance=1.27;centreY=.462
+      width=1.01;height=.941;distance=1.36;centreY=.488
     } else {
       width=1.01;height=.672;centreY=.491
     }
@@ -152,6 +152,14 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
   }
   if(id==='frame' && tall || id==='heat' && tall) {
     from.set(-1.143,1.341,.605);width=4.07;height=4.47
+  }
+  if (short && !clean && (hero||far)) {
+    centreX=.616
+    roomX=.56
+  }
+  if (id==='motor'&&!close&&!clean) {
+    if (tall) centreY=.54
+    else centreX+=.027
   }
   if(hero||far) {
     if(tall) {

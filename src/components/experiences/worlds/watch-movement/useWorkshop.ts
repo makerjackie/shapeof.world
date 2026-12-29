@@ -47,7 +47,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     const to = t.open < .8 ? 1 : 0
     if (reduced) return open(to)
     if (movie.current?.kind === 'open') { stop(); update({ ...t }); return }
-    movie.current = { kind: 'open', t: 0, from: t.open, to, seconds: 1.8 * Math.max(.2, Math.abs(to - t.open)) }
+    movie.current = { kind: 'open', t: 0, from: t.open, to, seconds: 1.35 * Math.max(.2, Math.abs(to - t.open)) }
     update({ ...t, selected: null })
   }
   const find = () => {
@@ -56,7 +56,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     const next = retryTrial(t ?? freshTrial())
     state.current = next.state
     const play = t?.view === 'dial' && !reduced
-    if (play) movie.current = { kind: 'open', t: 0, from: 0, to: 1, seconds: 2.05 }
+    if (play) movie.current = { kind: 'open', t: 0, from: 0, to: 1, seconds: 1.45 }
     update({ ...next.trial, open: play ? 0 : 1 })
   }
   const retry = () => {
@@ -183,7 +183,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     }
     if (a?.kind === 'show') {
       if (!view.current.traveling) a.t += dt
-      if (reduced || a.t > .82) unblocked(t)
+      if (reduced || a.t > .75) unblocked(t)
       return
     }
     if (!t.playing) return
@@ -191,7 +191,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     const elapsed = t.view === 'contact' ? realSeconds(s, dt) : dt
     state.current = advance(s, elapsed, DEFAULT_SETTINGS)
     ticker.beat(s, state.current, DEFAULT_SETTINGS, dt)
-    if (a?.kind === 'result' && (a.t += dt) > 1.1) {
+    if (a?.kind === 'result' && (a.t += dt) > .7) {
       movie.current = null
       update({ ...t, view: 'proof', selected: null })
     } else if ((since.current += dt) >= .09) {
@@ -207,7 +207,7 @@ export function useWorkshop(entry: TrialEntry | null, state: MutableRefObject<Wa
     live.current = next
     render(next)
   }, [reduced, ticker])
-  return { trial, reduced, opening: movie.current?.kind === 'open', start, leave, find, open, uncover,
+  return { trial, reduced, moving: !!movie.current || !!trial?.playing, opening: movie.current?.kind === 'open', start, leave, find, open, uncover,
     windCrown, pick, clearPick, demonstrate, look, retry, contact, step, play, scrub, tick }
 }
 export type Workshop = ReturnType<typeof useWorkshop>

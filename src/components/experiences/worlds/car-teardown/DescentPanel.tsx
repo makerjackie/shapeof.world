@@ -60,7 +60,7 @@ export function DescentPanel({ drive, title, text, pins }: {
 	const adjacent = (step: number) => views[(views.indexOf(view ?? 'engine') + step + views.length) % views.length]
 	const conditions = HILL.massKg + ' kg · ' + HILL.speedKmh + ' km/h · ' + HILL.grade + '%'
 	const speed = metres(brake.distanceM) + ' · ' + status
-	const evStart = Math.round((replay.near ? HILL.near : HILL.soc) * 100) + '%'
+	const evStart = Math.round(replay.startSoc * 100) + '%'
 	const noBrake = !replay.run.peak.brakeN
 	const { heatGapWh, electricWorkWh } = compareBrakes(f)
 	const gap = wh(Math.abs(heatGapWh))
@@ -69,8 +69,8 @@ export function DescentPanel({ drive, title, text, pins }: {
 		: Math.abs(heatGapWh) < .05
 		? t('两车的制动盘生热相差不到 0.1 Wh。', 'The difference in brake heat is below 0.1 Wh.')
 		: t(
-			'同样制动，燃油车的四个刹车盘比 ' + evStart + ' 起步的电车' + (heatGapWh > 0 ? '多' : '少') + '产生 ' + gap + ' 的热量。',
-			'With the same braking input, the gasoline car’s discs produced ' + gap + (heatGapWh > 0 ? ' more' : ' less') + ' heat than the EV starting at ' + evStart + '.',
+			'和电量 ' + evStart + ' 的电车相比，燃油车刹车盘' + (heatGapWh > 0 ? '多' : '少') + '产生 ' + gap + ' 的热。',
+			'These discs produced ' + gap + (heatGapWh > 0 ? ' more' : ' less') + ' heat than the EV’s at ' + evStart + ' charge.',
 		)
 	const explanation = noBrake
 		? t('全程没踩刹车。发动机没接上，刹车片也没夹紧，车靠惯性滑到底。', 'The brakes were never touched. The engine stayed disconnected and the pads stayed clear. The car simply rolled.')
@@ -130,7 +130,7 @@ export function DescentPanel({ drive, title, text, pins }: {
 	const readings = (rows: [string, string][]) =>
 		<dl>{rows.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
 	const link = (
-		<a className="ct-matched-ev" href={driveLink('electric-car', locale, replay.input, { near: replay.near, at: f.time })}>
+		<a className="ct-matched-ev" href={driveLink('electric-car', locale, replay.input, { near: replay.near, full: replay.full, at: f.time })}>
 			{replay.ended ? t('电车 ', 'EV ') + evStart + t(' 回收 ', ' · ') + wh(f.recoveredWh) : t('换电车重放', 'Replay in EV')}
 			<ArrowUpRight aria-hidden="true" />
 		</a>
@@ -202,7 +202,7 @@ export function DescentPanel({ drive, title, text, pins }: {
 						<p>{t('两块刹车片夹住盘面，间隙放大了 20 倍。盘面越红越热，颜色对应四个盘的平均温度，23 到 60 °C。', 'Two pads grip the disc. The gap is drawn 20 times larger. Redder means hotter, on a scale of 23 to 60 °C for the average of all four discs.')}</p>
 						{link}
 					</> : <>
-						<p>{t('两车采用相同总质量、惯量、路阻和制动请求。燃油车没有牵引电池，回收为零。', 'Both cars share mass, inertia, road load and braking demand. This car has no traction battery and recovers 0 Wh.')}</p>
+						<p>{t('刹车盘把 ' + wh(ice.frictionWh) + ' 变成热，发动机吸收了 ' + wh(ice.engineWh) + '。', 'The discs turned ' + wh(ice.frictionWh) + ' into heat. The engine absorbed ' + wh(ice.engineWh) + '.')}</p>
 						<small>{conditions} · {t('目标', 'Bay')} {HILL.from}–{HILL.to} m</small>
 						{readings([
 							[t('初始动能', 'Initial kinetic'), wh(initial)],
@@ -212,6 +212,7 @@ export function DescentPanel({ drive, title, text, pins }: {
 							[labels.disc, wh(ice.frictionWh)],
 							[t('风阻和滚阻', 'Drag and rolling'), wh(road)],
 						])}
+						<p>{t('两车采用相同总质量、惯量、路阻和制动请求。燃油车没有牵引电池，回收为零。', 'Both cars share mass, inertia, road load and braking demand. This car has no traction battery and recovers 0 Wh.')}</p>
 						<small>{t('对照电车起始 ', 'EV start ')}{evStart} · {HILL.packC} °C<br />
 							{!replay.ended && t('同一时刻电车回收 ', 'EV recovery at this time ') + wh(f.recoveredWh)}
 						</small>
@@ -225,10 +226,6 @@ export function DescentPanel({ drive, title, text, pins }: {
 			) : <>
 				<WorldTitle title={title} text={explanation} more={
 					<div className="ct-meters">
-						<span className="ct-meter">
-							<span>{t('车速', 'Speed')}</span>
-							<strong role={replay.ended ? 'status' : undefined}>{speedKmh.toFixed(1)} km/h</strong>
-						</span>
 						{meter('engine', t('发动机带走', 'Into the engine'), ice.engineWh)}
 						{meter('disc', t('刹车盘带走', 'Into the brakes'), ice.frictionWh)}
 						<div className="ct-links">

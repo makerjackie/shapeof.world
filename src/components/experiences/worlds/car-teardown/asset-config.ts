@@ -17,6 +17,13 @@ export const CAR_ASSET_BYTES: Record<string, number> = {
 	'engine.glb': 685492,
 }
 
+// A truncated GLB can still parse its JSON, then fail much later inside the texture or Draco worker.
+export function completeGlb(data: ArrayBuffer) {
+	if (data.byteLength < 12) return false
+	const header = new DataView(data)
+	return header.getUint32(0, true) === 0x46546c67 && header.getUint32(4, true) === 2 && header.getUint32(8, true) === data.byteLength
+}
+
 type AssetStatus = 'idle' | 'loading' | 'ready' | 'failed'
 export type AssetState = Record<AssetProgress['phase'], AssetStatus>
 export const initialAssets: AssetState = { body: 'loading', mechanisms: 'idle' }

@@ -11,13 +11,17 @@ import type { Place } from './journey'
  * and the long view of the shaft all use the same eight-sample tooth flanks.
  * Only geometry is shared. Each shaft and sleeve keeps its own pose and load. */
 export class GearSet {
+	// The downhill comparison has no gearbox close-up. It still uses all
+	// 13 gears with the same teeth, lead and dimensions.
+	constructor(private readonly samples: 5 | 8 = 8) {}
+
 	private readonly gears = new Map<GearNode, T.BufferGeometry>()
 	private dogs?: { ring: T.BufferGeometry; teeth: T.BufferGeometry }
 
 	gear(node: GearNode) {
 		let part = this.gears.get(node)
 		if (!part) {
-			part = createGearboxGear(node, 8)
+			part = createGearboxGear(node, this.samples)
 			this.gears.set(node, part)
 		}
 		return part
@@ -55,7 +59,8 @@ export class GearSet {
 export function useGearSet(place: Place, inspectingDrive: boolean) {
 	const ahead = place === 'piston' || place === 'bank'
 	const inUse = ahead || inspectingDrive
-	const train = useMemo(() => new GearSet(), [inUse])
+	const detail = place === 'descent' ? 5 : 8
+	const train = useMemo(() => new GearSet(detail), [inUse, detail])
 	useOwnedResource(train)
 	useEffect(() => {
 		if (!ahead) return

@@ -15,8 +15,8 @@ export const pulls: Record<PullId, Pull> = {
     gone: { title: '手机安静了', text: '来电还在闪，但这套马达和喇叭动不了了，镜头也没法自动对焦。' },
   },
   in: {
-    symbol: 'In', number: 49, name: '铟', take: '抽走铟', much: '约 5.5 毫克',
-    works: { title: '划一下屏幕', text: '透明电极能感知你的手指。这里的氧化铟锡用到了约 5.5 毫克铟。' },
+    symbol: 'In', number: 49, name: '铟', take: '抽走铟', much: '屏幕约 0.7 毫克',
+    works: { title: '划一下屏幕', text: '透明的氧化铟锡薄膜能导电，帮手机感知手指的位置。' },
     gone: { title: '屏幕不认手指了', text: '图像还在，触摸信号却传不过去了。再划一次看看。' },
   },
   ir: {
@@ -125,7 +125,7 @@ export const stuff: Record<Stuff, { name: string; text: string }> = {
   glass: { name: '玻璃', text: '正面一块，背面一块。' }, aluminium: { name: '铝', text: '中框、骨架，还有电池里的铝箔。' }, plastic: { name: '塑料', text: '支架、垫片、电线的皮。' }, copper: { name: '铜', text: '线路、线圈，还有电池里的铜箔。' }, cobalt: { name: '钴', text: '几乎全在电池里。' }, iron: { name: '铁', text: '螺丝、铁皮，还有磁铁。' }, graphite: { name: '石墨', text: '铅笔芯里也是它。电池充满时，锂离子嵌在石墨层之间。' },
   zinc: { name: '锌', text: '多半和铜混在一起。' }, nickel: { name: '镍', text: '可用在合金和接触件的镀层里。' }, lithium: { name: '锂', text: '锂在电池里以离子形式工作。这里按金属锂的密度来比较体积。' }, chromium: { name: '铬', text: '钢里加入足量铬，表面会形成一层保护膜，能提高耐腐蚀性。' }, silicon: { name: '硅', text: '芯片的主要半导体材料是硅。' }, tin: { name: '锡', text: '把几百个零件焊在板上。' }, magnesium: { name: '镁', text: '能和铝组成轻合金。' },
   rare: { name: '稀土', text: '这是整机的稀土总量，约 96% 在磁铁里。估算 40.7 公斤岩石时没有计入稀土。' },
-  silver: { name: '银', text: '到这里，一样东西就只有一小粒了。' }, gallium: { name: '镓', text: '金属镓在约 30 ℃ 就会熔化。这里的镓用于化合物半导体。' }, germanium: { name: '锗', text: '一种可以调节导电性能的半导体材料。' }, indium: { name: '铟', text: '整块屏幕认手指，靠的就是这么一点。' }, tantalum: { name: '钽', text: '钽电容能在小体积里存储电荷。' }, palladium: { name: '钯', text: '不到 1 毫克。' }, gold: { name: '金', text: '金珠直径约 0.85 毫米。旁边的芝麻约长 3.1 毫米，米粒约长 6.5 毫米。' },
+  silver: { name: '银', text: '到这里，一样东西就只有一小粒了。' }, gallium: { name: '镓', text: '金属镓在约 30 ℃ 就会熔化。这里的镓用于化合物半导体。' }, germanium: { name: '锗', text: '一种可以调节导电性能的半导体材料。' }, indium: { name: '铟', text: '大部分铟在电路板上，屏幕只用了一小部分。' }, tantalum: { name: '钽', text: '钽电容能在小体积里存储电荷。' }, palladium: { name: '钯', text: '不到 1 毫克。' }, gold: { name: '金', text: '金珠直径约 0.85 毫米。旁边的芝麻约长 3.1 毫米，米粒约长 6.5 毫米。' },
 }
 /** What stands next to the lump once it is out. */
 export const specimenWords = { metal: '单质的样子', stone: '孔雀石', ore: '含铜的矿石' } as const

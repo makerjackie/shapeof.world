@@ -36,6 +36,17 @@ repository licensing policy.
 
 The drag, release and close-up interactions in [Bartosz Ciechanowski’s Mechanical Watch](https://ciechanow.ski/mechanical-watch/) were also studied. No third-party code, art or sounds were copied.
 
+## What this watch tells us
+
+The original chapter titled 报时 followed the hands. The [Fondation Haute Horlogerie account of a minute repeater](https://www.hautehorlogerie.org/en/watches-and-culture/watchmaking-knowledge/encyclopedia/minute-repeater-complications)
+describes a different mechanism. Racks read the time and hammers strike gongs on demand. The model has no striking train. Its ticks come from the escapement. The four dial views are grouped under 三根指针. Their original share keys remain `seconds`, `minutes`, `hours` and `hands`.
+
+The following references were checked on 2026-12-29.
+
+- The [FHH guide to the mechanical watch](https://www.hautehorlogerie.org/en/watches-and-culture/library/how-does-a-mechanical-watch-work) explains how the barrel drives the train and the fork meters the escape wheel. The [balance spring entry](https://www.hautehorlogerie.org/en/watches-and-culture/watchmaking-knowledge/encyclopedia/balance-spring) explains why reducing the working length shortens the period.
+- [Horopedia on counting and transmission](https://horopedia.org/counting-and-transmission-mechanism/) describes a small seconds hand mounted on the fourth wheel. Our fourth wheel makes one turn in 60 seconds. The hour hand takes 12 hours. The wheels in the table below are our own design.
+- The Habring² reference above describes the eight impulses and half-tooth steps of a 4 Hz lever movement. Here 15 teeth require 30 steps. At eight per second a full escape wheel turn takes 3.75 s. Two steps take 0.25 s. The 20-turn crown, 40 h reserve, exaggerated regulator and removable stop are choices for this model. See `tour.test.ts` and `model.test.ts`.
+
 ## The train
 
 Millimetres; plate diameter 30 mm, case 37 mm. Angles are taken from the bridge
@@ -135,13 +146,19 @@ All sounds are made in Web Audio from filtered noise and damped vibrations.
 The pitches, levels, action clicks and accelerated gear sounds are illustrative.
 Fast-forward demonstrations use a reduced number of clicks.
 
+## Loading and rendering
+
+The wrist previews in `art/` are WebP frames from this same model, lighting and camera. The original credit and licensing above apply to all three. Run `scripts/watch-movement/render-arrival.mjs` with the local preview origin and a Playwright endpoint in `BROWSER_WS` to reproduce them. The loading pose is fixed. When the model arrives the hands show local time.
+
+The watch uses the existing [meshoptimizer](https://github.com/zeux/meshoptimizer) package by Arseny Kapoulkine (MIT). Only the shadow pass in wide shots uses simplified outlines. The visible surfaces, hit tests and contact geometry keep their full detail.
+
 ## Shared views
 
 A share card uses the current 3D scene. A link carries the relative viewing
 angle and zoom, selected part, dial setting, spring tension, regulator setting
 and the progress of a demonstration or paused close-up. A watch on the wrist
 or in the hand shows the recipient's local time. Sound follows the recipient's
-own preference.
+own preference. A saved dial pose or running demonstration opens at its own stop. Pressing Next from the last dial view rejoins the stopped-watch experiment. Picking up an isolated part adds just that view after the exploded watch.
 
 ## What is illustrative
 

@@ -41,7 +41,7 @@ describe('Electric car • surface and thermal instruments',()=>{
     const cut=sectionFaces()
     const z=clipOffset(SECTION)
     expect(cut.root.visible).toBe(false)
-    let n=0
+    const finishes: Record<string,number> = {}
     cut.root.traverse(o=>{
       if(!('isMesh' in o)||!('geometry' in o))return
       const g=o.geometry as import('three').BufferGeometry
@@ -49,9 +49,18 @@ describe('Electric car • surface and thermal instruments',()=>{
       expect(g.boundingBox!.min.z).toBeGreaterThan(z-.027)
       expect(g.boundingBox!.max.z).toBeLessThan(z+.027)
       expect(Number.isFinite(g.boundingBox!.max.x)).toBe(true)
-      n++
+      // Each rigid part is now one draw. Count the finishes on its actual
+      // vertices so losing e.g. a layer of seat foam fails the test.
+      const rgb=g.getAttribute('color'), mr=g.getAttribute('uv')
+      expect(rgb.count).toBe(g.getAttribute('position').count)
+      expect(mr.count).toBe(rgb.count)
+      const paints=new Set<string>()
+      for(let i=0;i<rgb.count;i++) {
+        paints.add([rgb.getX(i),rgb.getY(i),rgb.getZ(i),mr.getX(i),mr.getY(i)].join())
+      }
+      finishes[o.parent!.name]=paints.size
       g.dispose()
     })
-    expect(n).toBeGreaterThan(5)
+    expect(finishes).toEqual({'Closed cabin sections':4,Hems:3,'Case section':2})
   })
 })

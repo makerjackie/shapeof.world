@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { balanceWh, DEMO_INPUT, frameAt, HILL, HZ, runDescent } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import {
-  brake, compareHill, demoHill, hillShare, lastAttempt, lateFrames, readHillStep, resetHill,
+  brake, compareHill, cueBraking, demoHill, hillShare, lastAttempt, lateFrames, readHillStep, resetHill,
   restoreHill, returnToFirst, seekHill, swapPack, toggleHill,
 } from './hill'
 import { advance, publish, restore, start, type Visit } from './tour'
@@ -296,4 +296,44 @@ describe('downhill controls', () => {
     expect(old.car.soc).toBe(1)
     expect(old.grade).toBe(0)
   })
+})
+
+it('cues both guided runs at the first braking sample while preserving the original timeline',()=>{
+  const v=fresh()
+  demoHill(v,false)
+  cueBraking(v)
+  expect(v.hill!.frame.time).toBeCloseTo(3)
+  expect(v.hill!.frame.pedal).toBe(.42)
+  advance(v,1)
+  expect(v.hill!.frame.recoveredWh).toBeGreaterThan(0)
+  compareHill(v,false)
+  cueBraking(v)
+  expect(v.hill!.frame.time).toBeCloseTo(3)
+  advance(v,1)
+  expect(v.hill!.frame.recoveredWh).toBe(0)
+  seekHill(v,1)
+  expect(v.hill!.frame.pedal).toBe(0)
+  const still=fresh()
+  demoHill(still,true)
+  cueBraking(still)
+  expect(still.hill!.frame.result).toBe('parked')
+})
+
+it('replays new downhill attempts at 100% but keeps old shared pairs at 98%',()=>{
+  const v=fresh()
+  brake(v,.26)
+  advance(v,20)
+  compareHill(v,true)
+  const h=v.hill!
+  expect(h.first!.last.recoveredWh).toBeCloseTo(129.33,2)
+  expect(h.second!.last).toEqual(runDescent([.26],{soc:1}).last)
+  expect(h.second!.last.metres).toBe(h.first!.last.metres)
+  expect(h.second!.last.frictionWh).toBeGreaterThan(h.first!.last.frictionWh)
+  expect(h.second!.last.recoveredWh).toBe(0)
+  expect(load(v).hill!.second!.last).toEqual(h.second!.last)
+  for(const suffix of ['',',full:foo']) {
+    const old=restoreHill(start('brake'),decodeShareState('step:compare,p:26'+suffix))
+    expect(old.hill!.frame).toEqual(runDescent([.26],{soc:.98}).last)
+    expect(load(old).hill!.frame).toEqual(old.hill!.frame)
+  }
 })

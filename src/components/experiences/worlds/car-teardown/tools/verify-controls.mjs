@@ -109,8 +109,8 @@ try {
 	await gear(4)
 	await next.click()
 	await wait('shaft')
-	// The walk from the piston to the road always tells the story of first gear.
-	await gear(1)
+	// Keep the selected forward gear as the camera opens out to the rear wheels.
+	await gear(4)
 
 	await load('brake', 'alt:1,bspd:80,slow:10')
 	for (let i = 0; i < 3; i++) {
@@ -126,6 +126,11 @@ try {
 	})
 	await pedal('End')
 	await next.click()
+	await wait('workshop')
+	await next.click()
+	await wait('restore')
+	await stage.locator('.wk-actions .wk-action').last().click()
+	await stage.locator('.wk-step-choices button').filter({ hasText: 'What moves the pistons?' }).click()
 	await wait('descent')
 	const active = await position('loaded', 'PageUp', 6)
 	assert(active.pressureBar > 0 && active.discC > 23 && active.speedKmh > 0)
@@ -140,6 +145,7 @@ try {
 	report.errors.push(String(error))
 	throw error
 } finally {
+	await page.close()
 	await browser.close()
 	mkdirSync(evidence, { recursive: true })
 	writeFileSync(join(evidence, 'controls.json'), JSON.stringify(report, null, 2) + '\n')

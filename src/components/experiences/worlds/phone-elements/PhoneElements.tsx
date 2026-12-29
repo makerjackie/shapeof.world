@@ -99,7 +99,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const current = where(ui), now = stepKey(current)
   const title = (s: Stop) => {
     switch (s.kind) {
-      case 'intro': return tx('你的手机是石头变的')
+      case 'intro': return ui.opening && ui.mode === 'open' ? tx('你的手机是石头变的') : tx('这堆石头和手机有什么关系？')
       case 'layers': return tx('把手机一层层拆开')
       case 'seal': return tx('重新合上手机')
       case 'detail': return tx(parts[s.id].title)
@@ -148,6 +148,8 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
   const header = (s: Stop) => {
     switch (s.kind) {
       case 'intro':
+        if (ui.mode === 'rock') return <WorldTitle opening className="pe-pit" title={title(s)}
+          text={tx('拆开手机，找找藏在里面的金属。')} />
         return <WorldTitle opening kicker={tx('一部手机 · 40 公斤石头')} title={title(s)}
           text={tx('把它拆开，看看石头都变成了什么。')} />
       case 'layers': case 'seal':
@@ -233,7 +235,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="phone-elements" label={tx('你的手机是石头变的')} controls={controls}>
-      <div ref={host} className="pe-stage" data-draw={ui.part === 'touch' || ui.mode === 'pull' && ui.pull === 'in' || undefined}>
+      <div ref={host} className="pe-stage" data-pit={ui.opening && ui.mode === 'rock' || undefined} data-draw={ui.part === 'touch' || ui.mode === 'pull' && ui.pull === 'in' || undefined}>
         <canvas ref={canvas} key={retry} tabIndex={0} aria-label={tx('拖动旋转，滚轮或双指缩放。方向键旋转，加减键缩放，按 0 复位。')} />
       </div>
       {!ready && <div className="pe-loading" role={load === 'loading' ? 'status' : 'alert'} data-error={load !== 'loading' || undefined}>

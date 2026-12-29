@@ -4,9 +4,9 @@ Open `/car-teardown` or `/zh/car-teardown`. Both routes use the same scene, numb
 
 ## Tour and controls
 
-Five chapters cover fifteen steps. The old engine bay step left the tour, but `step:bay` still opens it. Next runs the throttle, gear change, cornering, braking and downhill demonstrations if the visitor has yet to try them. A manual adjustment marks that demonstration complete. The step bar also handles keyboard travel and direct chapter jumps. A drag or pinch takes over the camera. Recenter returns it to the current shot.
+The twelve stops follow one spark to the rear wheels. Explore on the opening or closing screen leads to the engine bay, differential, downhill replay, energy balance and suspension. Old URLs open the same experiments. A side visit rejoins the tour at the next main stop. Gear changes and braking are demonstrated within their own screens. Adjusting either control takes over immediately.
 
-Red has one meaning: this metal is carrying the push of the burning gas. `force.ts` patches the working materials and holds the one ruler along which the red travels. On the descent the same parts turn slate blue because the wheels drive the engine. In the power step a slider walks this line through eight stops, from the piston to the rear wheels. It plays by itself once and yields to the first drag or orbit. `step:shaft,walk:3` opens a stop, and a link without `walk` shows the whole line.
+Red shows where the engine transmits force. On the descent the drive path turns blue when the wheels turn the engine. The drivetrain first appears in full. Use From the start or drag along the eight stops to trace the motion more closely. A forward gear selected on the preceding screen stays engaged. `step:shaft,walk:3` opens the gearbox, and a link without `walk` shows the whole line.
 
 In the two-turn step, drag the red ring to turn the crank by hand (`CrankHandle.tsx`). The slider does the same for keyboards.
 
@@ -20,7 +20,7 @@ Open `/car-teardown?qa=1&s=step:descent,p:0x27-42,at:3,done:1` at brake onset. T
 
 Change only `p` to `100` for immediate maximum demand, or `0` to coast all the way. The gasoline cutaway accepts the same bounded pedal trace as the EV, recomputes all results and opens still. The optional `look` field accepts `engine`, `axle`, `disc` and `energy`. The time `at` is in simulated seconds. The `done` flag records stepper progress and carries no claim about who drove the car.
 
-At the finish the description compares total disc heat in Wh. Open the disc to compare cumulative heat and mean temperature, or the energy card to compare the work diverted from the brakes. Both use the EV selected on the hill (62% by default, 98% with `near:1`) at 26 °C. Trips in either direction preserve the time cursor and pack choice. The difference in brake heat equals the work entering the EV's regeneration path minus engine braking. Conversion losses and auxiliary loads affect how much the battery actually stores.
+At the finish the description compares total disc heat in Wh. Open the disc to compare cumulative heat and mean temperature, or the energy card to compare the work diverted from the brakes. Both use the EV selected on the hill (62% by default, 98% with an older `near:1` link, 100% with `near:1,full:1`) at 26 °C. Trips in either direction preserve the time cursor and pack choice. The difference in brake heat equals the work entering the EV's regeneration path minus engine braking. Conversion losses and auxiliary loads affect how much the battery actually stores.
 
 On a roomy screen, open Engine braking and choose **Before clutch opens**, then **After clutch opens**. The two stills are one 90 Hz step apart. Watch the crank stop while the shaft still turns and hydraulic pressure rises under the same demand. The shortcut appears only for an uninterrupted crossing of 800 rpm with an unchanged request. The time slider works on every screen.
 
@@ -57,20 +57,19 @@ Close the final card to compare **87.5 Wh more brake heat** in the gasoline car 
 
 - No transmissive materials. In Three r183 any `transmission > 0` material makes every frame re-render all opaque objects into a multisampled half-float target (twice for double-sided glass, again inside the reflection pass). CarConcept glazing is replaced in `stageGlass` by tinted transparent glass with environment reflections; glass casts no shadow.
 - The bonnet and crank retain their local clipping planes between shots. The studio keeps one short-range point light, driven by the active charge in the single-bore view. The engine bay prepares the actual section materials in advance, with the hidden bore excluded from animation, picking and drawing. This keeps a change in the light or clip count from relinking the material set during the dive.
-- The key light's shadow map is updated on demand (`gl.shadowMap.autoUpdate = false`): on view/assembly changes, up to 24 Hz while a selected mechanism runs, about 5 Hz in the exploded overview and 12 Hz during idle rotation.
-- The set is a warm paper studio. `studio-light.ts` paints the softboxes into a 512 × 256 environment map at start-up, so no HDR file is downloaded. `Studio.tsx` holds the unlit paper floor. There is no floor reflection. The contact shadow is captured once per view and rotated with the turntable; it re-renders only for steering and suspension, where wheels move.
-- As a control or shot takes over, the turntable settles to rest (exponential damping alone never reaches zero and kept both caches refreshing forever).
+- The key light updates its shadow map when a mechanism moves. The floor pass uses two reduced meshes in world coordinates. The key light shares them on wide views. Close-ups keep the original casters. Static shots stop drawing once the camera and contact pass settle. The car rests on the paper until you drag it. The lighting and background are generated locally by `studio-light.ts` and `Studio.tsx`.
+- Where WebGL multi-draw is available, `display-batches.ts` submits moving pieces with compatible finishes together. Their original transforms and ray targets remain independent. The overview omits hardware inside the closed engine and fine rotor grooves. The inspection views use the full assemblies.
 - With the body closed, the engine and chassis are not drawn, shadowed, picked or animated (`mechanisms` group with `guardHiddenGroup` and `AnimationScope`).
-- The 13 gearbox gears share one set of meshes between the close-up and the long view of the shaft. `gear-set.ts` builds one geometry per idle callback during the piston and cylinder bank views. A direct link builds missing pieces on demand. `road-programs.ts` prepares the road, tyre, gear and caliper shaders before the camera reaches the axle.
+- The 13 gearbox gears share one set of meshes between the close-up and the long view of the shaft. The separate downhill assembly samples the same tooth profiles five times per flank. `gear-set.ts` builds one geometry per idle callback during the piston and cylinder bank views. A direct link builds missing pieces on demand. `road-programs.ts` prepares the road, tyre, gear and caliper shaders before the camera reaches the axle.
 - The cylinder bank can sleep between the shaft, descent and exploded views. The descent waits for both lazy assemblies before advancing the clock or synthesizing sound. Its isolated disc view hides the engine and transmission. Closing the car frees the working assembly.
-- Canvas DPR is capped at 1.3 in live views. Capture mode uses up to 3. Short landscape replays disable the title's background blur to keep the rear rotor visible.
+- Live views use the site’s adaptive resolution, starting with a device pixel ratio of 1–1.6. The final averaging pass runs only on newly rendered frames. Capture mode uses up to 3. Short landscape replays disable the title's background blur to keep the rear rotor visible.
 - Picking goes through `pointer-events.ts`: no raycasts while orbiting, 4 mm line tolerance, nearest hit per object, hidden objects skipped. Three's default one-metre line tolerance once produced tens of thousands of hits per move; do not restore it.
 - `animation.tsx` / `visibility.ts`: hidden alternatives keep geometry but skip frame callbacks, world-matrix updates and picking. `RigidBatch` only wraps fixed local transforms.
 - `brake-material.ts`: local guard for r183's anisotropic BRDF denominator (non-finite HDR pixels at grazing angles). Recheck after a Three upgrade.
 
 ## Poster and first frame
 
-Use `pnpm posters car-teardown --base http://127.0.0.1:3221 --query 'capture=1&explode=0' --wait 3800` with a local server. The two clean, centred capture angles are 1600 × 1000 CSS pixels at 1.6× and 390 × 844 at 3×. The live camera matches the cover crop before moving to the introductory composition. Manual control interrupts that move. Reduced motion skips the dolly.
+Use `pnpm posters car-teardown --base http://127.0.0.1:3221 --query 'capture=1&explode=0' --wait 3800` with a local server. The two clean, centred capture angles are 1600 × 1000 CSS pixels at 1.6× and 390 × 844 at 3×. For the in-world loading frames, run `node tools/render-arrival.mjs` here with `CAR_BASE_URL` pointing at a local dev server. These WebPs include extra floor so the car already sits in its interactive position while the models load.
 
 ## Sharing
 
@@ -88,7 +87,7 @@ The focused replay checks direct links, four inspection cards, the displayed hea
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-descent.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce 568x320-en-reduce
 ```
 
-The tour script checks the order of all 19 states, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
+Set `CAR_BROWSER_WS` to a Playwright WebSocket endpoint to reuse an existing browser. The tour script checks the order of the 12 main stops and both in-place demonstrations, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
 
 ```sh
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-journey.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce
