@@ -74,12 +74,14 @@ void main() {
 }` }))
     this.canvas.add(new T.Mesh(keep(new T.PlaneGeometry(ASPECT, 1)), this.flat)); const back = new T.Mesh(keep(new T.BoxGeometry(ASPECT + 0.02, 1.02, 0.03)), keep(new T.MeshBasicMaterial({ color: new T.Color(0.05, 0.055, 0.07) }))); back.position.z = -0.018; this.canvas.add(back); this.scene.add(this.canvas)
   }
+  /** On a phone the wall goes below the canvas, unless the room left by the words is so low that both would shrink to stamps. */
+  private stacked({ narrow, wide, tall, free: f }: Page) { const w = wide * 0.9, h = (f.bottom - f.top) * tall, below = Math.min(w / 1.52, h / 2.03), beside = Math.min(w / 1.97, h / 1.06); return narrow && below * (this.narrow ? 1.25 : 1) >= beside }
   /** The wall is 8 by 8 beside the canvas, or 11 by 6 below it on a phone. One unit is the height of the canvas. */
   private grid() { return this.narrow ? { across: 11, down: 6, high: 0.152, left: -(11 * 0.152 * ASPECT * (1 + GAP)) / 2, top: -0.56, x: 0, y: 0 } : { across: 8, down: 8, high: 0.1265, left: -1.03, top: 0.5, x: 0.52, y: 0 } }
   private slot(i: number) { const g = this.grid(), h = g.high, w = h * ASPECT, p = 1 + GAP; return new T.Vector3(g.left + ((i % g.across) + 0.5) * w * p + (this.narrow ? 0 : 0.012), g.top - (Math.floor(i / g.across) + 0.5) * h * (this.narrow ? 1.06 : 0.99), 0) }
   step(delta: number, live: Live, page: Page, stage: Stage) {
     if (!this.pieces || !this.brush) return true
-    if (this.narrow !== page.narrow) { this.narrow = page.narrow; this.before = '' } stage.glowing = 0.05; this.room.material.uniforms.uWide.value = page.wide / page.tall
+    const below = this.stacked(page); if (this.narrow !== below) { this.narrow = below; this.before = '' } stage.glowing = 0.05; this.room.material.uniforms.uWide.value = page.wide / page.tall
     const want = Math.round(live.laid); this.laid = live.still ? want : Math.abs(want - this.laid) < 0.01 ? want : this.laid + clamp((want - this.laid) * (1 - Math.exp(-5 * delta)), -delta * 60, delta * 60)
     let moving = this.laid !== want; const last = live.pick < 0 && want < WIDTH ? want - 1 : -1
     const near = (from: Float32Array, i: number, to: number, speed: number) => { if (from[i] === to) return; from[i] = live.still || Math.abs(to - from[i]) < 0.01 ? to : mix(from[i], to, 1 - Math.exp(-speed * delta)); moving = true }
@@ -109,7 +111,7 @@ void main() {
   }
   view(_: Live, page: Page): View {
     const f = page.free, h = 0.53
-    return page.narrow ? { points: [...corners(0.76, 0.5), new T.Vector3(0, -0.56 - 6 * 0.152 * 1.06, 0)], yaw: 0, pitch: 0, fov: 24, room: [0.05, 0.95, f.top + 0.01, f.bottom], turn: [-0.3, 0.3, -0.25, 0.25] } : { points: corners(0.985, h, new T.Vector3(-0.045, 0, 0)), yaw: -6, pitch: 2, fov: 26, room: [Math.max(0.335, f.left), Math.min(0.965, f.right), Math.max(0.12, f.top), Math.min(0.79, f.bottom)], turn: [-0.6, 0.6, -0.4, 0.4] }
+    return this.narrow ? { points: [...corners(0.76, 0.5), new T.Vector3(0, -0.56 - 6 * 0.152 * 1.06, 0)], yaw: 0, pitch: 0, fov: 24, room: [0.05, 0.95, f.top + 0.01, f.bottom], turn: [-0.3, 0.3, -0.25, 0.25] } : { points: corners(0.985, h, new T.Vector3(-0.045, 0, 0)), yaw: -6, pitch: 2, fov: 26, room: page.narrow ? [0.05, 0.95, f.top + 0.01, f.bottom] : [Math.max(0.335, f.left), Math.min(0.965, f.right), Math.max(0.12, f.top), Math.min(0.79, f.bottom)], turn: [-0.6, 0.6, -0.4, 0.4] }
   }
   private at(ray: T.Ray) { if (!this.pieces) return -1; const p = ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), 0), new T.Vector3()); if (!p) return -1; const h = this.grid().high * 0.56; for (let i = 0; i < WIDTH; i++) { const s = this.slot(i); if (Math.abs(p.x - s.x) < h * ASPECT && Math.abs(p.y - s.y) < h) return i } return -1 }
   lift(ray: T.Ray, live: Live, moved: number) { if (moved > 7) return; const i = this.at(ray); this.onPick(i === live.pick ? -1 : i) }
