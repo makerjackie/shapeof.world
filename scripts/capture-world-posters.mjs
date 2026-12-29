@@ -140,7 +140,7 @@ for (const id of ids) {
     return Boolean(stage.querySelector('canvas, iframe, model-viewer, video, .oss-experience') || stage.querySelector('.scoped-world-stage')?.shadowRoot?.querySelector('canvas'))
   }, id, { timeout: 60_000 })
   if (['starry-night', 'cafe-terrace'].includes(id)) {
-    await page.locator('.scoped-world-stage').locator(id === 'starry-night' ? '#boot' : '#loading').waitFor({ state: 'hidden', timeout: 90_000 })
+    await page.locator('.experience-stage [data-ready="true"]').first().waitFor({ state: 'attached', timeout: 90_000 })
   }
   if (id === 'human-atlas') {
     await page.waitForSelector('.ha-experience', { timeout: 60_000 })

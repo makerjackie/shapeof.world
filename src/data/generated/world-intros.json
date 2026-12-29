@@ -6190,8 +6190,8 @@
         "en": "Whose income does a lifetime of my spending become?"
       },
       "hook": {
-        "zh": "木桌上一张 100 元。拿剪刀沿虚线裁开，纸条一条条飘到厨师、菜农、老板、税务和国外的手里，最后一分不剩。把这顿饭换成一箱油、一部手机，同一张钱的颜色马上重新分配。",
-        "en": "One hundred on a wooden table. Push the scissors along the dotted line and the strips drift into five hands: the cooks, the growers, the owners, the tax office and suppliers abroad, until nothing is left. Swap the meal for a tank of gas or a phone and the same note changes colour on the spot."
+        "zh": "木桌上一张 100 元。拿剪刀沿虚线裁开，纸条一条条飘到厨师、供货的人、老板、税务和国外的手里，最后一分不剩。把这顿饭换成一箱油、一部手机，同一张钱的颜色马上重新分配。",
+        "en": "One hundred on a wooden table. Push the scissors along the dotted line and the strips drift into five hands: the cooks, the suppliers, the owners, the tax office and sellers abroad, until nothing is left. Swap the meal for a tank of gas or a phone and the same note changes colour on the spot."
       },
       "payoff": {
         "zh": "你花出去的每一分钱，最后都成了别人的工资、企业的利润和折旧、政府的税，或者付给了国外。吃一顿饭，100 元里税是 3.8 元；把城镇居民买的所有东西平均下来，是 6.8 元。",
@@ -6249,8 +6249,8 @@
             "en": "Simplifications"
           },
           "body": {
-            "zh": "每样东西都按全国平均的行业结构来裁，不代表某一家店或某个品牌。中国的商品加了约 17% 的批发零售差价，美国按各商品自己的平均差价。“厨师”“菜农”这些名字只是有代表性的一种人：“菜农”那条是上游所有行业的工资，其中六成归种植和养殖。纸券是自己设计的示意图，不是任何国家的钞票。",
-            "en": "Each purchase is cut by national average industry structure, not one shop or brand. Goods in China carry an average trade margin of about 17%; U.S. goods carry their own. “Cooks” and “growers” name one typical kind of person: the growers’ strip is pay in every upstream industry, and in China six tenths of it goes to farming and fishing. The ticket is an invented design, not the banknote of any country."
+            "zh": "每样东西都按全国平均的行业结构来裁，不代表某一家店或某个品牌。中国的商品加了约 17% 的批发零售差价，美国按各商品自己的平均差价。“厨师”只是有代表性的一种人，服务员也算在里面。“供货的人”那条是上游所有行业的工资，其中六成归种植和养殖。纸券是自己设计的示意图，不是任何国家的钞票。",
+            "en": "Each purchase is cut by national average industry structure, not one shop or brand. Goods in China carry an average trade margin of about 17%; U.S. goods carry their own. “Cooks” stands for everyone on the restaurant payroll, waiters included. The suppliers’ strip is pay in every upstream industry, and in China six tenths of it goes to farming and fishing. The ticket is an invented design, not the banknote of any country."
           }
         }
       ],
@@ -7435,12 +7435,12 @@
         "en": "What happens when one letter of DNA is wrong?"
       },
       "hook": {
-        "zh": "从一个镰刀形的红细胞一路钻进去，找到基因里的那个字母。跟着抄本穿过核孔，看核糖体每读三个字母接上一颗氨基酸。然后亲手换一个字母：有的什么都不变，有的让链子断在半路，有一个会让整个红细胞变形，堵在细血管里。",
-        "en": "Dive into a sickle-shaped red cell and find the letter behind it. Follow the copy out through a pore of the nucleus and see a ribosome join one amino acid for every three letters. Then swap a letter yourself. Some swaps change nothing, some cut the chain short, and one bends the whole cell until it jams in a fine vessel."
+        "zh": "左边是教身体造血红蛋白的那段 DNA，右边是一个红细胞。把一个 A 换成 T，交出氧气的细胞就弯成镰刀；换回来，它又圆了。再跟着这个字母走一趟，看它怎样被抄走、读成一颗氨基酸、粘成硬纤维。最后亲手拿走血里的氧气，看细胞卡在细血管口。",
+        "en": "On one side, the stretch of DNA that tells the body how to make haemoglobin. On the other, a red blood cell. Swap one A for a T, and once the cell has given up its oxygen it bends into a sickle. Swap it back and it is round again. Then follow that letter as it is copied, read as an amino acid and built into a stiff fibre. Finally, take the oxygen out of the blood yourself and watch cells jam at the mouth of a fine vessel."
       },
       "payoff": {
-        "zh": "DNA 先抄成 RNA，核糖体再照着它，三个字母一颗，接出一条蛋白质。镰状细胞病的人，差的只是其中一条链的第 6 个氨基酸。同一个改动，带两份会得镰状细胞病，只带一份反而不容易得重症疟疾，所以它留到了今天。分子的形状和基因的字母都是真的，动作放慢了，颜色是加的。",
-        "en": "DNA is copied into RNA, and a ribosome reads that copy three letters at a time to build a protein. In sickle cell disease only amino acid 6 of one chain is different. Two changed copies cause the disease. A single one makes severe malaria much less likely, and that is why the change is still with us. The molecules and the letters are real, the motion is slowed down and the colours are added."
+        "zh": "DNA 先抄成 RNA，核糖体再照着它，三个字母一颗，接出一条蛋白质。镰状细胞病的人，差的只是其中一条链的第 6 个氨基酸。血红蛋白一交出氧气，这一颗就粘住邻居，连成硬纤维，把细胞撑弯。同一个改动，带两份会得镰状细胞病，只带一份反而不容易得重症疟疾，所以它留到了今天。分子的形状和基因的字母都是真的，动作放慢了，颜色是加的。",
+        "en": "DNA is copied into RNA, and a ribosome reads that copy three letters at a time to build a protein. In sickle cell disease only amino acid 6 of one chain is different. Once the haemoglobin has given up its oxygen, that one sticks to its neighbours, and stiff fibres push the cell out of shape. Two changed copies cause the disease. A single one makes severe malaria much less likely, and that is why the change is still with us. The molecules and the letters are real, the motion is slowed down and the colours are added."
       },
       "topicLabel": {
         "zh": "基因",
@@ -7454,8 +7454,8 @@
             "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "每个分子的形状和大小都来自测出来的结构，这里抹平了细节。每个字母、每颗氨基酸的次序都是真的。颜色是加的，它们比光的波长还小，本来没有颜色。真实的细胞里挤满了别的分子，画面清走了大半。抄本出细胞核之前要剪掉中间两大段，叫剪接，这里没有画。血管和组织是照比例画的示意，血流慢了约四十倍。",
-            "en": "Every molecule has the shape and size of a measured structure, only smoother, and every letter and amino acid is in its true order. The colours are added: these things are smaller than light waves and have none. Real cells are crammed with other molecules, most of which are cleared away here. Before the copy leaves the nucleus two long stretches are cut out of it, which is called splicing and is not shown. The vessel and the tissue are drawn to scale but made up, and the blood runs about forty times slower."
+            "zh": "每个分子的形状和大小都来自测出来的结构，这里抹平了细节。每个字母、每颗氨基酸的次序都是真的。颜色是加的，它们比光的波长还小，本来没有颜色。真实的细胞里挤满了别的分子，画面清走了大半。抄本出细胞核之前要剪掉中间两大段，叫剪接，这里没有画。改字母改不了已经长好的红细胞，它连细胞核都没有了。画面里点一下就变，是把重新长一个细胞的时间省掉了。血管和组织是照比例画的示意，血流慢了约四十倍。",
+            "en": "Every molecule has the shape and size of a measured structure, only smoother, and every letter and amino acid is in its true order. The colours are added: these things are smaller than light waves and have none. Real cells are crammed with other molecules, most of which are cleared away here. Before the copy leaves the nucleus two long stretches are cut out of it, which is called splicing and is not shown. Changing a letter cannot alter a finished red cell, which no longer even has a nucleus. When the cell changes at a tap here, the time it takes to grow a new one has been left out. The vessel and the tissue are drawn to scale but made up, and the blood runs about forty times slower."
           }
         },
         {
@@ -7484,8 +7484,8 @@
             "en": "What other letters would do"
           },
           "body": {
-            "zh": "开头这 27 个字母，每个能换成另外三种，一共 81 种换法，都照遗传密码表核对过。只有很确定的结果才写出后果，其余的只说变成了哪种氨基酸。真实的身体里，字母变了还可能影响抄写和剪接，这里没有算进去。",
-            "en": "Each of these first 27 letters can become three others, 81 changes in all, and every one was checked against the genetic code. Effects are named only where they are well known. For the rest you see which amino acid it becomes and nothing more. In a real body a change may also disturb copying or splicing, which is not covered here."
+            "zh": "开头这 27 个字母，每个能换成另外三种，一共 81 种换法，都照遗传密码表核对过。只有很确定的结果才写出后果，其余的只说变成了哪种氨基酸，细胞先照圆的画。画面里都当作两份基因一起变。真实的身体里，字母变了还可能影响抄写和剪接，这里没有算进去。",
+            "en": "Each of these first 27 letters can become three others, 81 changes in all, and every one was checked against the genetic code. Effects are named only where they are well known. For the rest you see which amino acid it becomes, and the cell is simply drawn round. Both copies of the gene are taken to change together. In a real body a change may also disturb copying or splicing, which is not covered here."
           }
         }
       ],
@@ -7510,6 +7510,50 @@
           "note": {
             "zh": "2021 年全球约 774 万人带着它生活，两份基因都变才发病，只变一份的人通常没有症状。",
             "en": "About 7.74 million people lived with it in 2021. It takes two changed copies. People with one usually have no symptoms."
+          }
+        },
+        {
+          "label": {
+            "zh": "Sundd 等，2019：镰状细胞病是怎么来的",
+            "en": "Sundd et al., 2019: pathophysiology of sickle cell disease"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7053558/",
+          "note": {
+            "zh": "β 珠蛋白基因的第 6 个字组由 GAG 变成 GTG，谷氨酸换成缬氨酸。血红蛋白在组织里交出氧气以后才连成纤维。",
+            "en": "In the sixth codon of the beta-globin gene GAG becomes GTG, so glutamate becomes valine. Fibres form once the haemoglobin has given up its oxygen in the tissues."
+          }
+        },
+        {
+          "label": {
+            "zh": "Henry 等，2020：氧气怎样管着纤维",
+            "en": "Henry et al., 2020: how oxygen controls the fibres"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7334536/",
+          "note": {
+            "zh": "有多少纤维、长得多快，都看氧气。细胞反复变弯又复原，有的最后再也变不回来。",
+            "en": "Oxygen decides how much fibre forms and how fast. Cells sickle and recover over and over, and some end up distorted for good."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国疾控中心：只带一份的人",
+            "en": "CDC: people with one changed copy"
+          },
+          "url": "https://www.cdc.gov/sickle-cell/sickle-cell-trait/index.html",
+          "note": {
+            "zh": "爸爸妈妈各带一份，每个孩子有四分之一的可能得病。只带一份的人通常没有症状，极度缺氧、脱水时例外。",
+            "en": "If both parents carry one copy, each child has a 1 in 4 chance of the disease. Carriers usually have no symptoms, except in rare cases such as extreme lack of oxygen or dehydration."
+          }
+        },
+        {
+          "label": {
+            "zh": "默克诊疗手册：地中海贫血",
+            "en": "Merck Manual: thalassemias"
+          },
+          "url": "https://www.merckmanuals.com/professional/hematology/anemias-caused-by-hemolysis/thalassemias",
+          "note": {
+            "zh": "两份基因都造不出 β 链时，红细胞又小又淡。",
+            "en": "When neither copy of the gene makes beta chains, the red cells are small and pale."
           }
         },
         {
@@ -11516,16 +11560,16 @@
     },
     "cafe-terrace": {
       "question": {
-        "zh": "梵高画框外的街道，通向哪里？",
-        "en": "Where does the street beyond Van Gogh’s frame lead?"
+        "zh": "把黄色抽掉，夜空还会这么蓝吗？",
+        "en": "Take away the yellow. Is the night still this blue?"
       },
       "hook": {
-        "zh": "走过暖黄灯光下的桌椅，转进小巷，再从屋顶回看夜色。",
-        "en": "Walk among tables in warm lamplight, turn into an alley and look back over the rooftops."
+        "zh": "把画里的黄色抽掉，夜空的蓝当场就灰了。他画夜里，为什么不用黑色？",
+        "en": "Take the yellow out of the picture and the blue of the sky goes dull at once. Why did he paint the night without black?"
       },
       "payoff": {
-        "zh": "在行走、环顾与自动巡游中，对照绘画的平面构图和想象空间。",
-        "en": "Walk, look around and follow a camera tour to compare pictorial composition with an imagined three-dimensional space."
+        "zh": "天空的颜色没变，变的是旁边的颜色。黄把蓝衬得更蓝，夜就亮了。",
+        "en": "The sky has not changed, only the colour beside it. Yellow makes the blue look bluer, and the night lights up."
       },
       "topicLabel": {
         "zh": "绘画与空间",
@@ -11539,18 +11583,36 @@
             "en": "Interpretation"
           },
           "body": {
-            "zh": "绘画只给出一个视角。本场景的建筑背面、街巷、河流与可进入的天空包含创作补充，不是原作扫描、历史实景复原或物理模拟。",
-            "en": "A painting shows one viewpoint. Unseen architecture, streets, rivers and the enterable sky include invented extensions. This is not a scan of the original, a historical reconstruction or a physical simulation."
+            "zh": "绘画只给出一个视角。三维街道里的室内、小巷和屋顶是创作补充，不是原作扫描，也不是历史复原。抽掉黄色时，只改画面里偏黄的地方，天空的蓝一点不动。",
+            "en": "A painting shows one viewpoint. The interior, the lane and the rooftops in the 3D street are invented; it is not a scan or a historical reconstruction. When the yellow is taken out, only the warm parts of the picture change. The blue of the sky is left alone."
           }
         }
       ],
       "sources": [
         {
           "label": {
+            "zh": "梵高书信 678，写给妹妹威廉明娜，1888 年 9 月 9 日和约 14 日（梵高博物馆）",
+            "en": "Van Gogh, letter 678 to his sister Willemien, 9 and about 14 September 1888 (Van Gogh Museum)"
+          },
+          "url": "https://vangoghletters.org/vg/letters/let678/letter.html"
+        },
+        {
+          "label": {
+            "zh": "原画图片：维基共享资源（Yorck Project）",
+            "en": "Picture of the painting: Wikimedia Commons (Yorck Project)"
+          },
+          "url": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg",
+          "note": {
+            "zh": "梵高，1888 年。公有领域。原作藏于荷兰奥特洛的克勒勒-米勒博物馆。",
+            "en": "Vincent van Gogh, 1888. Public domain. The original is in the Kröller-Müller Museum, Otterlo, the Netherlands."
+          }
+        },
+        {
+          "label": {
             "zh": "克勒勒-米勒博物馆 · 夜间露天咖啡座",
             "en": "Kröller-Müller Museum · Terrace of a Café at Night"
           },
-          "url": "https://www.krollermuller.nl/en/modern-art-museum-netherlands"
+          "url": "https://www.krollermuller.nl/en/collection/vincent-van-gogh-terrace-of-a-caf-at-night-place-du-forum-km-108-565"
         }
       ],
       "provenance": {
@@ -12117,16 +12179,16 @@
     },
     "starry-night": {
       "question": {
-        "zh": "如果能走进《星月夜》，笔触会有多深？",
-        "en": "What lies behind the brushstrokes of The Starry Night?"
+        "zh": "《星月夜》的颜料早就干了，天为什么还在转？",
+        "en": "The paint dried long ago. Why does the sky still turn?"
       },
       "hook": {
-        "zh": "从柏树旁的木屋起飞，穿过街巷与桥洞，飞进有厚度的星空。",
-        "en": "Launch from the cypress lookout, skim the lanes, pass under the bridge and enter the painted sky."
+        "zh": "伸手划过夜空，笔触就跟着你的方向流；松开，又慢慢流回梵高的旋涡。",
+        "en": "Sweep a hand across the sky and the strokes flow your way. Let go, and they drift back to Van Gogh’s whirl."
       },
       "payoff": {
-        "zh": "沿连续航线穿越画中的想象空间，随时接管飞行，点亮村庄，再对照梵高的原作。",
-        "en": "Follow a continuous flight, take the controls, light the village and compare this imagined space with Van Gogh’s original."
+        "zh": "把每一笔放平，风就停了。原来画里的动，是笔触的方向给的。",
+        "en": "Lay every stroke flat and the wind drops. The movement in the painting comes from the direction of the strokes."
       },
       "topicLabel": {
         "zh": "绘画与空间",
@@ -12136,16 +12198,40 @@
       "fieldNotes": [
         {
           "label": {
-            "zh": "艺术化边界",
-            "en": "Interpretation"
+            "zh": "哪些是量出来的，哪些是加上去的",
+            "en": "What is measured and what is added"
           },
           "body": {
-            "zh": "绘画只给出一个视角。柏树旁的木屋、建筑背面、街巷、河桥和可进入的天空是创作延伸。24 秒航线使用编排的镜头；自由飞行采用简化控制，允许穿过建筑，不是无人机物理模拟、原作扫描或历史实景复原。原作可随时打开对照。",
-            "en": "A painting supplies one viewpoint. The timber lookout, unseen architecture, lanes, river bridge and enterable sky are imagined additions. The 24-second flight is an authored camera path; free flight uses simplified controls and permits passing through buildings. This is not a drone physics simulation, a scan or a historical reconstruction. The original is available for comparison."
+            "zh": "每一笔的方向和颜色从原画照片里量出来，再用约三万笔重新画成天空，不是逐笔描摹梵高的真实笔触。画里的东西本来不动，流动、深浅和飞行都是加上去的。被柏树和山挡住的天空是补画的。",
+            "en": "The direction and colour of the paint are measured from a photograph of the painting, and the sky is then painted again in about thirty thousand strokes. They are not a stroke-by-stroke copy. Nothing in the painting moves: the flow, the depth and the flight are added. The sky behind the cypress and the hills is filled in."
+          }
+        },
+        {
+          "label": {
+            "zh": "想象中的村子",
+            "en": "The imagined village"
+          },
+          "body": {
+            "zh": "绘画只给出一个视角。最后可以走进的三维村子，房屋背面、街巷、河桥都是想象的，不是原作扫描，也不是历史复原。",
+            "en": "A painting supplies one viewpoint. In the 3D village you can enter at the end, the backs of the houses, the lanes and the river bridge are invented. It is not a scan of the painting or a historical reconstruction."
           }
         }
       ],
       "sources": [
+        {
+          "label": {
+            "zh": "梵高书信 777，写给提奥，约 1889 年 5 月 31 日至 6 月 6 日（梵高博物馆）",
+            "en": "Van Gogh, letter 777 to Theo, about 31 May to 6 June 1889 (Van Gogh Museum)"
+          },
+          "url": "https://vangoghletters.org/vg/letters/let777/letter.html"
+        },
+        {
+          "label": {
+            "zh": "看梵高的画时，“在动”的感觉与大脑运动区 MT+ 的活动相关（Thakral 等，NeuroReport，2012）",
+            "en": "Seeing motion in Van Gogh’s paintings goes with activity in the motion area MT+ (Thakral et al., NeuroReport, 2012)"
+          },
+          "url": "https://doi.org/10.1097/WNR.0b013e328351759f"
+        },
         {
           "label": {
             "zh": "纽约现代艺术博物馆 · 梵高《星月夜》",
@@ -12160,8 +12246,8 @@
           },
           "url": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
           "note": {
-            "zh": "梵高，1889 年。公有领域。用来和三维画面对照，月亮和星星的颜色也取自这张图。",
-            "en": "Vincent van Gogh, 1889. Public domain. Shown for comparison with the 3D scene; the colours of the moon and stars are taken from it."
+            "zh": "梵高，1889 年。公有领域。画面里的颜色、每一笔的方向、柏树和村子，都取自这张照片。原作藏于纽约现代艺术博物馆。",
+            "en": "Vincent van Gogh, 1889. Public domain. The colours, the direction of every stroke, the cypress and the village all come from this photograph. The original is in The Museum of Modern Art, New York."
           }
         }
       ],

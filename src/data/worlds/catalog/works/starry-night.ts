@@ -4,10 +4,10 @@ export default {
   id: 'starry-night',
   publication: 'public',
   title: '星月夜·走进笔触',
-  posterTitle: '如果能走进《星月夜》，笔触会有多深？',
+  posterTitle: '《星月夜》的颜料早就干了，天为什么还在转？',
   posterHook: '伸手划过夜空，笔触就跟着你的方向流；松开，又慢慢流回梵高的旋涡。',
   posterSource: '纽约现代艺术博物馆 · 梵高《星月夜》',
-  question: '如果能走进《星月夜》，笔触会有多深？',
+  question: '《星月夜》的颜料早就干了，天为什么还在转？',
   hook: '伸手划过夜空，笔触就跟着你的方向流；松开，又慢慢流回梵高的旋涡。',
   payoff: '把每一笔放平，风就停了。原来画里的动，是笔触的方向给的。',
   topicLabel: '绘画与空间',
@@ -18,10 +18,10 @@ export default {
   translations: {
     en: {
       title: 'Inside The Starry Night',
-      posterTitle: 'What lies behind the brushstrokes of The Starry Night?',
+      posterTitle: 'The paint dried long ago. Why does the sky still turn?',
       posterHook: 'Sweep a hand across the sky and the strokes flow your way. Let go, and they drift back to Van Gogh’s whirl.',
       posterSource: 'MoMA · Vincent van Gogh, The Starry Night',
-      question: 'What lies behind the brushstrokes of The Starry Night?',
+      question: 'The paint dried long ago. Why does the sky still turn?',
       hook: 'Sweep a hand across the sky and the strokes flow your way. Let go, and they drift back to Van Gogh’s whirl.',
       payoff: 'Lay every stroke flat and the wind drops. The movement in the painting comes from the direction of the strokes.',
       topicLabel: 'Painting and space'

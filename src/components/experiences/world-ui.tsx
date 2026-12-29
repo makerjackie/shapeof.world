@@ -26,7 +26,7 @@ export function WorldTitle({ kicker, title, text, opening = false, className = '
   return (
     <header className={`wk-title ${opening ? 'is-opening' : ''} ${className}`.trim()} data-experience-overlay="true">
       {kicker && <p className="wk-kicker">{kicker}</p>}
-      {opening ? <h1>{title}</h1> : <h2>{wordBreaks(title)}</h2>}
+      {opening ? <h1>{wordBreaks(title, 5)}</h1> : <h2>{wordBreaks(title)}</h2>}
       {text && <p>{text}</p>}
       {more}
       {children && <div className="wk-actions">{children}</div>}
@@ -35,8 +35,8 @@ export function WorldTitle({ kicker, title, text, opening = false, className = '
 }
 
 /** Chinese titles break at their punctuation. A stretch wider than the column may also break between two words. */
-const wordBreaks = (title: ReactNode): ReactNode => {
-  if (typeof title !== 'string' || typeof Intl.Segmenter !== 'function' || !title.split(/[，。？！：；、\s]/).some(part => /[\u4e00-\u9fff]/.test(part) && part.length > 10)) return title
+const wordBreaks = (title: ReactNode, longest = 10): ReactNode => {
+  if (typeof title !== 'string' || typeof Intl.Segmenter !== 'function' || !title.split(/[，。？！：；、\s]/).some(part => /[\u4e00-\u9fff]/.test(part) && part.length > longest)) return title
   const words = [...new Intl.Segmenter('zh', { granularity: 'word' }).segment(title)].map(word => word.segment)
   return words.map((word, at) => {
     const before = words[at - 1]

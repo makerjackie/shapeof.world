@@ -975,16 +975,16 @@
     "posterMobile": "/assets/posters/mobile/cafe-terrace.webp",
     "posterDesktop": "/assets/posters/desktop/cafe-terrace.webp",
     "title": "夜间露天咖啡座",
-    "posterTitle": "梵高画框外的街道，通向哪里？",
-    "posterHook": "走过暖黄灯光下的桌椅，转进小巷，再从屋顶回看夜色。",
-    "question": "梵高画框外的街道，通向哪里？",
+    "posterTitle": "把黄色抽掉，夜空还会这么蓝吗？",
+    "posterHook": "把画里的黄色抽掉，夜空的蓝当场就灰了。他画夜里，为什么不用黑色？",
+    "question": "把黄色抽掉，夜空还会这么蓝吗？",
     "topicLabel": "绘画与空间",
     "translations": {
       "en": {
         "title": "Café Terrace at Night",
-        "posterTitle": "Where does the street beyond Van Gogh’s frame lead?",
-        "posterHook": "Walk among tables in warm lamplight, turn into an alley and look back over the rooftops.",
-        "question": "Where does the street beyond Van Gogh’s frame lead?",
+        "posterTitle": "Take away the yellow. Is the night still this blue?",
+        "posterHook": "Take the yellow out of the picture and the blue of the sky goes dull at once. Why did he paint the night without black?",
+        "question": "Take away the yellow. Is the night still this blue?",
         "topicLabel": "Painting and space"
       }
     },
@@ -1062,16 +1062,16 @@
     "posterMobile": "/assets/posters/mobile/starry-night.webp",
     "posterDesktop": "/assets/posters/desktop/starry-night.webp",
     "title": "星月夜·走进笔触",
-    "posterTitle": "如果能走进《星月夜》，笔触会有多深？",
-    "posterHook": "从柏树旁的木屋起飞，穿过街巷与桥洞，飞进有厚度的星空。",
-    "question": "如果能走进《星月夜》，笔触会有多深？",
+    "posterTitle": "《星月夜》的颜料早就干了，天为什么还在转？",
+    "posterHook": "伸手划过夜空，笔触就跟着你的方向流；松开，又慢慢流回梵高的旋涡。",
+    "question": "《星月夜》的颜料早就干了，天为什么还在转？",
     "topicLabel": "绘画与空间",
     "translations": {
       "en": {
         "title": "Inside The Starry Night",
-        "posterTitle": "What lies behind the brushstrokes of The Starry Night?",
-        "posterHook": "Launch from the cypress lookout, skim the lanes, pass under the bridge and enter the painted sky.",
-        "question": "What lies behind the brushstrokes of The Starry Night?",
+        "posterTitle": "The paint dried long ago. Why does the sky still turn?",
+        "posterHook": "Sweep a hand across the sky and the strokes flow your way. Let go, and they drift back to Van Gogh’s whirl.",
+        "question": "The paint dried long ago. Why does the sky still turn?",
         "topicLabel": "Painting and space"
       }
     },

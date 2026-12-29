@@ -4,10 +4,10 @@ export default {
   id: 'cafe-terrace',
   publication: 'public',
   title: '夜间露天咖啡座',
-  posterTitle: '梵高画框外的街道，通向哪里？',
+  posterTitle: '把黄色抽掉，夜空还会这么蓝吗？',
   posterHook: '把画里的黄色抽掉，夜空的蓝当场就灰了。他画夜里，为什么不用黑色？',
   posterSource: '克勒勒-米勒博物馆 · 夜间露天咖啡座',
-  question: '梵高画框外的街道，通向哪里？',
+  question: '把黄色抽掉，夜空还会这么蓝吗？',
   hook: '把画里的黄色抽掉，夜空的蓝当场就灰了。他画夜里，为什么不用黑色？',
   payoff: '天空的颜色没变，变的是旁边的颜色。黄把蓝衬得更蓝，夜就亮了。',
   topicLabel: '绘画与空间',
@@ -18,10 +18,10 @@ export default {
   translations: {
     en: {
       title: 'Café Terrace at Night',
-      posterTitle: 'Where does the street beyond Van Gogh’s frame lead?',
+      posterTitle: 'Take away the yellow. Is the night still this blue?',
       posterHook: 'Take the yellow out of the picture and the blue of the sky goes dull at once. Why did he paint the night without black?',
       posterSource: 'Kröller-Müller Museum · Terrace of a Café at Night',
-      question: 'Where does the street beyond Van Gogh’s frame lead?',
+      question: 'Take away the yellow. Is the night still this blue?',
       hook: 'Take the yellow out of the picture and the blue of the sky goes dull at once. Why did he paint the night without black?',
       payoff: 'The sky has not changed, only the colour beside it. Yellow makes the blue look bluer, and the night lights up.',
       topicLabel: 'Painting and space'
