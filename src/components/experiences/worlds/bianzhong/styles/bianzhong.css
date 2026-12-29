@@ -1,0 +1,97 @@
+.wk:has(.bianzhong-hall) {
+  --wk-accent: #f3c277;
+  --wk-ink: #fff3d8;
+  --wk-rule: #ffe1b03b;
+  --wk-glass: linear-gradient(120deg, #261b17db, #110c09dc);
+  --wk-glass-shadow: 0 7px 36px #0e040452, inset 0 1px #fff0d408;
+  --wk-move: 1s;
+  background: #1c100a url('../art/hall.webp') center / cover;
+}
+.bianzhong-hall { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bianzhong-title.wk-title { text-shadow: 0 1px 16px #130804ad; }
+.bianzhong-title.wk-title :is(h1,h2) {
+  font-family: 'Iowan Old Style', 'Baskerville', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Times New Roman', serif;
+  letter-spacing: -.02em; font-weight: 600; line-height: 1.2;
+}
+.bianzhong-title.wk-title h1 { white-space: pre-line; font-size: clamp(40px,5.14cqw,110px); }
+.bianzhong-title.wk-title h1:lang(en) { font-size: clamp(40px,4.94cqw,108px); line-height: 1.03; }
+.bianzhong-title.wk-title h2 { font-size: clamp(31px,4.02cqw,77px); }
+.bianzhong-title.wk-title > p:not(.wk-kicker) { color: #eee0ca; font-size: clamp(15px,1.28cqw,23px); line-height: 1.7; }
+.bianzhong-rate { margin-top: 12px; color: #e7cda9; font-size: clamp(13px,1.05cqw,19px); }
+.bianzhong-pitches { position: absolute; top: 100%; left: 0; width: max-content; display: flex; gap: 1.45em; margin-top: 1em; align-items: baseline; font-size: clamp(15px,1.24cqw,22px); }
+.bianzhong-pitches span { color: #dfcfbb; transition: color .22s ease; }
+.bianzhong-pitches span[data-lit='true'] { color: var(--wk-accent); }
+.bianzhong-pitches b { font: 500 1.48em/1.25 'Iowan Old Style', 'Baskerville', 'Times New Roman', serif; font-variant-numeric: tabular-nums; }
+.bianzhong-mark {
+  position: absolute; top: -23px; left: -23px;
+  visibility: hidden; z-index: 2;
+}
+.bianzhong-mark[data-ready='true'] { visibility: visible; }
+.bianzhong-mark .wk-pin { width: 46px; height: 46px; }
+.bianzhong-mark .wk-pin::before {
+  width: 23px; height: 23px; background: #5b32077a;
+  box-shadow: 0 0 0 1.5px #ffdb87, inset 0 0 9px #ffbb3f57, 0 0 15px #ee9c268c, 0 1px 10px #130b01be;
+}
+.bianzhong-mark .wk-pin::after { background: #ffe8a8; width: 8px; height: 8px; box-shadow: 0 0 9px #ffb326; }
+.bianzhong-mark[data-active='true'] .wk-pin::before { background: #efb45199; transform: scale(1.14); }
+.bianzhong-mark .wk-pin:is(:hover, :focus-visible)::before { background: #bf80279c; }
+.bianzhong-mark[data-study='true'] .wk-pin::before {
+  background: #281006db; box-shadow: 0 0 0 1.5px #ffefbb, 0 1px 8px #190b03ca;
+}
+.bianzhong-mark[data-study='true'][data-active='true'] .wk-pin::before {
+  background: #381906b0; box-shadow: 0 0 0 1.5px #ffc569, 0 0 14px #ff9a2e;
+}
+.bianzhong-mark[data-study='true'][data-active='true'] .wk-pin::after {
+  background: #fff9ce; box-shadow: 0 0 4px #ffe27a, 0 0 10px 5px #ff9219;
+}
+.bianzhong-mark .wk-pin span { bottom: 46px; background: #1d100bea; color: var(--wk-ink); }
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) and (min-height: 511px) {
+  .bianzhong-title.wk-title:not(.is-opening) { left: var(--wk-start); top: 34.5%; max-width: 30cqw; }
+  .bianzhong-title.wk-title > p { max-width: 32cqw; }
+  .bianzhong-title.wk-title.is-opening > p:lang(en) { max-width: 37cqw; }
+}
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) and (max-aspect-ratio: 13/10) {
+  .bianzhong-title.wk-title h1, .bianzhong-title.wk-title h1:lang(en) { font-size: 4.43cqw; }
+  .bianzhong-title.wk-title.is-opening { max-width: 37cqw; }
+  .bianzhong-title.wk-title:not(.is-opening) { max-width: 34cqw; }
+  .bianzhong-title.wk-title.is-opening > p:lang(en) { max-width: 31cqw; }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.bianzhong-hall)::before { background: linear-gradient(#0f0806c9, #0f0806ab 20%, transparent 34%); }
+  .bianzhong-title.wk-title { max-width: 87cqw; top: calc(var(--wk-top) + 5px); }
+  .bianzhong-title.wk-title h1, .bianzhong-title.wk-title h1:lang(en) { font-size: min(9.8cqw,5.3cqh); }
+  .bianzhong-title.wk-title h2 { font-size: min(7.25cqw,4.3cqh); }
+  .bianzhong-title.wk-title > p:not(.wk-kicker) { font-size: 14px; }
+  .bianzhong-pitches, .bianzhong-rate { margin-top: 6px; font-size: 13px; }
+  .bianzhong-mark .wk-pin::before { width: 20px; height: 20px; }
+}
+@container (max-width: 550px) and (orientation: portrait) {
+  /* Leave the centre clear for the suspension, even when the side goes first. */
+  .bianzhong-pitches { width: calc(100cqw - 2 * var(--wk-start)); font-size: clamp(13px, 3.6cqw, 15px); }
+  .bianzhong-pitches [data-place='side'] { margin-inline-start: auto; }
+  .bianzhong-title.wk-title > p:lang(en) { text-wrap: balance; }
+}
+@container (max-height: 705px) and (orientation: portrait) {
+  .bianzhong-title.wk-title h1:lang(zh) { white-space: normal; font-size: 7.15cqw; }
+  .bianzhong-title.wk-title h1:lang(en) { font-size: 4.46cqh; line-height: 1; }
+  .wk:has(.bianzhong-hall)::before { background: linear-gradient(#0f0806c2, #0f0806c2 28%, transparent 37%); }
+  .bianzhong-title.wk-title { top: calc(var(--wk-top) - 1px); }
+  .bianzhong-title .bianzhong-pitches { margin-top: 4px; }
+  .bianzhong-title.wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.52; }
+  .bianzhong-title.wk-title h2 { font-size: min(6.4cqw,4.1cqh); }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.bianzhong-hall)::before { background: linear-gradient(#090503de, #0905039e 34px, transparent 63px); }
+  .bianzhong-title.wk-title > p:lang(en), .bianzhong-rate:lang(en) { text-wrap: balance; }
+  .bianzhong-title.wk-title, .bianzhong-title.wk-title.is-opening { top: 36%; left: 4cqw; max-width: 42cqw; }
+  .bianzhong-title.wk-title.is-opening { transform: translateY(-35%); }
+  .bianzhong-title.wk-title h1, .bianzhong-title.wk-title h1:lang(en) { font-size: min(4.4cqw,10cqh); }
+  .bianzhong-title.wk-title h2 { font-size: min(3.6cqw,7.2cqh); }
+  .bianzhong-title.wk-title > p:not(.wk-kicker), .bianzhong-pitches, .bianzhong-rate { font-size: 13px; }
+  .bianzhong-pitches, .bianzhong-rate { margin-top: 5px; }
+  .bianzhong-mark .wk-pin::before { width: 18px; height: 18px; }
+}
+@media (hover:none) {
+  .bianzhong-mark .wk-pin:not(:focus-visible) span { display: none; }
+}
+
