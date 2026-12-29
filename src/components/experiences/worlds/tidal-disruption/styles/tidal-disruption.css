@@ -141,6 +141,7 @@
 .td-ring > span { position: absolute; top: 9px; transform: translateX(-62%); }
 .td-ring { color: #ffd9b4; font-size: 13px; white-space: nowrap; text-shadow: 0 1px 5px #000, 0 0 12px #000; }
 .td-ring b { font-weight: 560; font-variant-numeric: tabular-nums; }
+@container (max-width: 720px) and (orientation: portrait) { .td-ring > span { transform: translateX(-50%); } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   /* The notes on what is calculated and what is not stay in reach beside a time bar. */
   .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 137px); }
