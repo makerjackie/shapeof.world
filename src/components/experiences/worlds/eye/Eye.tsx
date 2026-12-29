@@ -52,7 +52,7 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
   const degrees = (d: number) => abroad ? `${d > 0.04 ? '−' : ''}${Math.abs(d).toFixed(1)} D` : `${Math.round(d * 10) * 10} ${tx('度')}`
   const mm = (x: number) => `${x.toFixed(1)} ${tx('毫米')}`
   const level = brightness(set.light), pupil = pupilFor(level), rods = rodShare(level), now = look({ length: set.length, near: set.near, glasses: set.glasses, cornea: laser(set.cut).cornea, pupil: duskPupil }), short = -refraction(set.length), smear = now.blur * 180 / Math.PI
-  const live = reading.place === place ? place : null, flying = control.current.flight > 0, size = reading.size, frame = size && live === 'myopia' ? layout(size) : null, night = size && live === 'blind' ? sky(size, set.side) : null
+  const live = reading.place === place ? place : null, flying = control.current.flight > 0, size = reading.size, frame = size && live === 'myopia' ? layout(size, step === 'glasses') : null, night = size && live === 'blind' ? sky(size, set.side) : null
   const parts: Record<string, { label: string; title: string; text: string }> = {
     spot: { label: tx('黄斑'), title: tx('看清东西，全靠这一小块'), text: tx('最清楚的中心直径约 1.5 毫米，比一粒芝麻还小。你想看哪里，眼球就把哪里转到这上面。') },
     disc: { label: tx('盲点'), title: tx('这里是个洞'), text: tx('约一百万根神经在这里汇成一束，穿出眼球。这里没有感光细胞，落在上面的画面你永远看不到。') },
@@ -100,7 +100,7 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
         {step === 'long' && <>
           {short < 0.12 ? <WorldTitle title={tx('眼睛没坏，是长长了')} text={tx('正常的眼睛，远处的光正好在眼底聚成一点。把眼球拉长一张银行卡的厚度，看看会怎样。')}><Action outline icon={CreditCard} onClick={() => slide('length', rest.length + card)}>{tx('拉长 0.76 毫米')}</Action></WorldTitle>
             : <WorldTitle title={tx('才长 {n} 毫米').replace('{n}', (set.length - rest.length).toFixed(2))} text={smear > moon ? tx('光还聚在老地方，眼底却退后了，一个点就散成一片。现在一盏远处的灯，看着有 {n} 个满月那么宽。').replace('{n}', (smear / moon).toFixed(1)) : tx('光还聚在老地方，眼底却退后了，一个点就散成一片。')}><Action outline icon={Question} onClick={() => setWhy(true)}>{tx('为什么会长长')}</Action></WorldTitle>}
-          {!why && <Transport label={tx('眼球长度')} value={set.length} min={rest.length} max={longest} step={0.01} onChange={length => { rest_(); change({ length }) }} start={tx('正常')} end={tx('高度近视')} readout={mm(set.length)} />}
+          {!why && <Transport label={tx('眼球长度')} value={set.length} min={rest.length} max={longest} step={0.01} onChange={length => { rest_(); change({ length }) }} start={tx('正常')} end={tx('高度近视')} />}
         </>}
         {step === 'near' && <>
           <WorldTitle title={short > 0.5 ? tx('凑近了，反而省力') : tx('看近处，晶状体会鼓')} text={short > 0.5 ? tx('近视的眼睛本来就对着近处，所以看书很清楚，街上才是糊的。') : tx('小肌肉一收，晶状体鼓起来，书清楚了，街上就糊了。远近不能同时看清，脑子会帮你忘掉这件事。')} />
@@ -108,13 +108,13 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
         </>}
         {step === 'glasses' && <>
           <WorldTitle title={now.defocus > 0.12 ? tx('还差一点，再加') : now.effort > 0.25 ? tx('加过头了') : tx('聚点回到眼底')} text={now.defocus > 0.12 ? tx('凹透镜先把光推开一点，再让它进眼睛。推得越开，聚点越靠后。') : now.effort > 0.25 ? tx('看着还是清楚的，可晶状体得一直使劲往回拉。眼镜不是越重越好。') : tx('街上清楚了。眼球还是那么长，摘下眼镜，又会糊。')} />
-          <Transport label={tx('镜片度数')} value={-set.glasses} max={strongest} step={0.05} onChange={x => { rest_(); change({ glasses: -x }) }} start={tx('不戴')} end={degrees(strongest)} readout={degrees(-set.glasses)} note={tx('度数和治疗，问眼科医生')} />
+          <Transport label={tx('镜片度数')} value={-set.glasses} max={strongest} step={0.05} onChange={x => { rest_(); change({ glasses: -x }) }} start={tx('不戴')} end={degrees(strongest)} note={tx('度数和治疗，问眼科医生')} />
         </>}
         {step === 'laser' && <>
           <WorldTitle title={now.defocus > 0.12 ? tx('削的是角膜') : now.effort > 0.25 ? tx('削多了，也不行') : tx('清楚了，眼球没变短')} text={now.defocus > 0.12 ? tx('激光把最前面这层透明的角膜削平一点，光就聚得靠后。') : now.effort > 0.25 ? tx('角膜太平，光聚到了眼底后面，晶状体得一直帮忙。削掉的长不回来。') : tx('只削掉 {n} 微米，一根头发丝粗 70 左右。可眼球还是那么长，高度近视的眼底风险还在，检查不能停。').replace('{n}', String(Math.round(laser(set.cut).depth)))} />
-          <Transport label={tx('削掉多少')} value={set.cut} max={strongest} step={0.05} onChange={cut => { rest_(); change({ cut }) }} start={tx('不削')} end={`${Math.round(laser(strongest).depth)} ${tx('微米')}`} readout={`${Math.round(laser(set.cut).depth)} ${tx('微米')}`} note={tx('只讲原理。能不能做，问眼科医生')} />
+          <Transport label={tx('削掉多少')} value={set.cut} max={strongest} step={0.05} onChange={cut => { rest_(); change({ cut }) }} start={tx('不削')} end={`${Math.round(laser(strongest).depth)} ${tx('微米')}`} note={tx('只讲原理。能不能做，问眼科医生')} />
         </>}
-        {!why && <Readout rows={[step !== 'glasses' && [tx('眼球长'), mm(set.length)], [tx('近视'), short < 0.05 ? tx('没有') : degrees(short)], step !== 'long' && [tx('晶状体出力'), now.effort < 0.05 ? tx('歇着') : degrees2(now.effort)]]} />}
+        {!why && <Readout rows={[(step === 'long' || step === 'near') && [tx('眼球长'), mm(set.length)], [tx('近视'), short < 0.05 ? tx('没有') : degrees(short)], step === 'glasses' && [tx('镜片'), degrees(-set.glasses)], step === 'laser' && [tx('削掉'), `${Math.round(laser(set.cut).depth)} ${tx('微米')}`], step !== 'long' && [tx('晶状体出力'), now.effort < 0.05 ? tx('歇着') : degrees2(now.effort)]]} />}
         {frame && <>
           <span className="ey-tag is-view" style={{ left: frame.view.x, top: frame.view.y + frame.view.r }}>{tx('你看到的')}</span>
           <span className="ey-tag" style={{ left: frame.loupe.x, top: frame.loupe.y + frame.loupe.r }}>{step === 'laser' ? tx('放大看角膜') : tx('放大看眼底')}</span>
