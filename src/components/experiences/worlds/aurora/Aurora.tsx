@@ -101,7 +101,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
     { id: 'green', chapter: 'rise', title: tx(climbWords.green.title), enter: () => rise('green'), seconds: 19 },
     { id: 'red', chapter: 'rise', title: tx(climbWords.red.title), enter: () => rise('red'), seconds: 11 },
     { id: 'station', chapter: 'rise', title: tx(climbWords.station.title), enter: () => rise('station'), seconds: 11 },
-    { id: 'wind', chapter: 'wind', title: tx(windWords.calm.title), enter: () => enter('wind', { windView: 'side', pull: calm ? 1 : 0, kp: 2 }), show: () => change({ kp: 7.5 }), seconds: 14 },
+    { id: 'wind', chapter: 'wind', title: tx(windWords.calm.title), enter: () => enter('wind', { windView: 'side', pull: calm || live.current.mode !== 'rise' || live.current.rise < 0.97 ? 1 : 0, kp: 2 }), show: () => change({ kp: 7.5 }), seconds: 14 },
     { id: 'pole', chapter: 'wind', title: tx(windWords.ring.title), enter: () => view('pole'), seconds: 10 },
     { id: 'storm', chapter: 'wind', title: tx('2024 年 5 月'), enter: () => view('storm'), seconds: 30 },
     { id: 'tromso', chapter: 'where', title: tx('特罗姆瑟'), enter: () => stand('tromso'), seconds: 9 },
@@ -159,7 +159,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
           <Facts items={[
             height < 1 ? [tx('高度'), Math.max(3, Math.round(height * 1000)), tx('米')] : [tx('高度'), height < 10 ? height.toFixed(1) : Math.round(height), tx('公里')],
             [tx('空气比海边稀'), ...large(times)],
-            ...(bump === null ? [] : [[tx('隔多久被撞一次'), ...span(bump)] as Fact]),
+            ...(bump === null || (level !== 'red' && level !== 'station') ? [] : [[tx('红光多久被撞掉'), ...span(bump)] as Fact]),
           ]} />
         </WorldTitle>
         <Ruler height={height} tx={tx} onPick={id => travel(climbTo(levelStop[id]))} />
