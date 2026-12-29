@@ -8,7 +8,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Action, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { Explain } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readOption } from '~/lib/share-state'
+import { readOption, readPattern } from '~/lib/share-state'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 
 import brushClean from './art/brush-clean.webp?url'
@@ -42,7 +42,7 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
   const [done, setDone] = useState(false)
   const [why, setWhy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [deeds] = useState<Deed[]>(() => SHARED.map(key => unpackDeed(incoming[key])).filter(deed => deed !== null))
+  const [deeds] = useState<Deed[]>(() => SHARED.map(key => unpackDeed(readPattern(incoming, key, /^[0-9a-z]{7,39}$/, ''))).filter(deed => deed !== null))
   const [count, setCount] = useState(deeds.length)
   const now = useRef({ step, water })
   now.current = { step, water }
