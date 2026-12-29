@@ -44,7 +44,8 @@
 .wk-title:not(.wk *) { z-index: 6; color: var(--wk-ink); font: 15px/1.5 var(--wk-font); -webkit-font-smoothing: antialiased; }
 .wk-title:not(.wk *)::before { content: ''; position: fixed; z-index: -1; inset: 0 auto auto 0; width: 60vw; height: 80vh; background: var(--guide-stage-shade, radial-gradient(100% 100% at 0 0, rgba(2, 6, 13, .8), rgba(4, 9, 15, .56) 46%, transparent 76%)); pointer-events: none; }
 .wk-title:not(.wk *) h2 { white-space: pre-line; }
-.wk-title:not(.wk *) h2:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
+/* Chinese has no spaces, so a balanced title would break inside a word: break after the comma instead. */
+.wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
 .wk-title:not(.wk *) button:not(.is-primary) { display: inline-flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: inherit; font: 530 14px/1.2 var(--wk-font); cursor: pointer; }
 .wk-title:not(.wk *) small { display: block; margin-top: 10px; color: var(--wk-soft); font-size: 12px; }
 .wk-title:not(.wk *) button.is-primary { display: inline-flex; align-items: center; gap: 9px; border: 0; font: 620 14px/1.2 var(--wk-font); cursor: pointer; }
