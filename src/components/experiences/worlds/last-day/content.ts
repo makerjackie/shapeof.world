@@ -60,7 +60,8 @@ export const AFTER_SCRIPT: Script = [
 ]
 export const CLEAR_LINE: Line = { title: '假如天没黑', text: '撞击点附近照样被毁，可是别处的植物还能长，动物还有得吃。这是一个设想的对照，不是研究结果。' }
 /** The few words written on the time slider. */
-export const MARK_TEXT: Record<EventId, string> = { flash: '火光', p: '轻抖', s: '猛晃', surface: '最强', stones: '石雨', surge: '倒涌', boom: '巨响', tsunami: '海啸', dark: '天亮' }
+export const MARK_TEXT: Record<EventId, string> = { flash: '火光', p: '轻抖', s: '猛晃', surface: '最强', stones: '碎石', surge: '倒涌', boom: '巨响', tsunami: '海啸', dark: '天亮' }
+export const LOCAL_MARK: Partial<Record<PlaceId, Partial<Record<EventId, string>>>> = { tanis: { stones: '玻璃雨' }, india: { boom: '气压' } }
 /** What is still argued about, in the notes card. */
 export const OPEN_QUESTIONS: readonly Line[] = [
   { title: '石头多大', text: '常见的估计是 10 到 15 公里，看假设的速度。这里用 14 公里、每秒 20 公里。' },

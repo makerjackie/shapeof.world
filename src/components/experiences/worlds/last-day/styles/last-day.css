@@ -52,3 +52,5 @@
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) { .ld-marks :is(b, span) { display: none; } .wk:has(.ld-marks) .wk-transport { width: min(92cqw, 510px); } }
 @container (max-height: 510px) and (orientation: landscape) { .ld-marks b { display: none; } .ld-marks span { bottom: 26px; } .wk:has(.ld-marks) .wk-transport { width: min(66cqw, 560px); } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) { .wk:has(.ld-marks)::before { background: linear-gradient(180deg, #120b05c7, #120b05a6 22%, #120b0540 36%, transparent 48%, transparent 70%, #0d0804c7 92%); } }
+@container (max-width: 1280px) { .ld-marks li { font-size: 12px; } }
+@container (max-width: 1040px) { .ld-marks li:not([data-now]) b { display: none; } }

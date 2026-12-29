@@ -6,7 +6,7 @@ import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, 
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
-import { AFTER_SCRIPT, at, CLEAR_LINE, EVENT_TEXT, FALL_SCRIPT, HOLE_SCRIPT, LAYER_TEXT, LOCAL_TEXT, MARK_TEXT, OPEN_QUESTIONS, PLACE_TEXT, type Line } from './content'
+import { AFTER_SCRIPT, at, CLEAR_LINE, EVENT_TEXT, FALL_SCRIPT, HOLE_SCRIPT, LAYER_TEXT, LOCAL_MARK, LOCAL_TEXT, MARK_TEXT, OPEN_QUESTIONS, PLACE_TEXT, type Line } from './content'
 import { Marks } from './Marks'
 import { arrivals, cooling, isEstimate, CRATER, degreesBetween, firstGrains, kmBetween, lightForPlants, PLACE_IDS, PLACES, seismic, TSUNAMI, type PlaceId } from './model'
 import { Scene, type ModeId } from './Scene'
@@ -82,7 +82,7 @@ export function LastDay({ controls }: { controls: ExperienceControls }) {
   const told: Line = mode === 'fall' ? FALL_SCRIPT[at(FALL_SCRIPT, current)] : mode === 'hole' ? HOLE_SCRIPT[at(HOLE_SCRIPT, current)] : mode === 'globe' ? LAYER_TEXT[layer]
     : mode === 'after' ? clear ? CLEAR_LINE : AFTER_SCRIPT[at(AFTER_SCRIPT, current)] : reached < 0 ? PLACE_TEXT[place].before : LOCAL_TEXT[place]?.[events[reached].id] ?? EVENT_TEXT[events[reached].id]
   const when = ({ id, at }: (typeof events)[number]) => isEstimate(place, id) ? `${tx('约')} ${clock(at < 120 ? at : Math.round(at / 10) * 10, tx)}` : clock(at, tx), row = (id: (typeof events)[number]['id']) => tx(LOCAL_TEXT[place]?.[id]?.row ?? EVENT_TEXT[id].row)
-  const marks = useMemo(() => events.map(({ id, at }) => ({ id, at: whereIs(track, at), name: tx(LOCAL_TEXT[place]?.[id]?.row ?? MARK_TEXT[id]),
+  const marks = useMemo(() => events.map(({ id, at }) => ({ id, at: whereIs(track, at), name: tx(LOCAL_MARK[place]?.[id] ?? MARK_TEXT[id]),
     time: id === 'dark' ? tx('随后') : `${isEstimate(place, id) ? `${tx('约')} ` : ''}${at < 100 ? clock(at, tx) : `${(at / 60).toFixed(at < 600 ? 1 : 0)} ${tx('小时')}`}` })), [events, track, place, tx])
   const jump = (minutes: number) => { move(whereIs(track, minutes)); setPlaying(true) }
   const upcoming = mode === 'stand' ? events[reached + 1] : undefined
