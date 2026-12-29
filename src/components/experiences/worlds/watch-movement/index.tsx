@@ -217,7 +217,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     ...STEPS.map(id => ({ id, chapter: 'how' as const, title: tx(TOUR[id].title), enter: () => go(id), show: TOUR[id].act ? perform : undefined, seconds: 9 })),
     { id: 'stalled', chapter: 'repair', title: tx('秒针怎么停了？'), enter: startTrial, show: () => work.windCrown() },
     { id: 'trace', chapter: 'repair', title: tx('力传到哪里了？'), enter: () => { if (!trial) startTrial(); work.find() }, show: work.demonstrate, seconds: 9 },
-    { id: 'contact', chapter: 'repair', title: tx('两拍走一齿'), enter: () => { if (!trial) startTrial(); work.contact() }, show: () => work.step(2) },
+    { id: 'contact', chapter: 'repair', title: tx('响两声，走过一个齿'), enter: () => { if (!trial) startTrial(); work.contact() }, show: () => work.step(2) },
   ]
   const toggle = () => {
     if (running) ticker.quiet()
@@ -298,7 +298,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
             ? <span className="wm-shelf" data-detail={piece}>{tx(CHAPTER_NAMES[chapter])}<button type="button" className="wk-round" aria-label={tx('关闭')} title={tx('关闭')} onClick={() => setPiece(null)}><X /></button></span>
             : tx(CHAPTER_NAMES[chapter])}
             title={piece ? tx(PIECE_TEXT[piece].name) : step === 'balance' && finished
-              ? <>{tx(told.title)} <span className="wm-period">{Math.round(1000 / frequency(view.current.settings))} ms</span></>
+              ? <>{tx(told.title)} <span className="wm-period">{(1 / frequency(view.current.settings)).toFixed(3)} s</span></>
               : tx(told.title)}
             text={tx(piece ? PIECE_TEXT[piece].text : told.text)}>
             {film && <LockControls state={state.current} move={moveLock} />}
@@ -322,10 +322,10 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
       ]} />
       {((!trial && (mode === 'whole' || (mode === 'apart' && piece))) || trial?.view === 'dial') && <Hint>{tx(mode === 'whole' && worn ? '拖动换个角度 · 滚轮或双指缩放' : '拖动转一圈 · 滚轮或双指缩放')}</Hint>}
       <Tools>
-        {trial?.outcome && !state.current.jammed && <Tool icon={trial.view === 'face' ? Eye : WatchIcon} label={tx(trial.view === 'face' ? '查看整个轮系' : '看表盘')}
+        {trial?.outcome && !state.current.jammed && <Tool icon={trial.view === 'face' ? Eye : WatchIcon} label={tx(trial.view === 'face' ? '看全部齿轮' : '看表盘')}
           onClick={() => work.look(trial.view === 'face' ? 'proof' : 'face')} />}
         {trial?.outcome && !state.current.jammed && trial.view !== 'train' && trial.view !== 'contact' &&
-          <Tool icon={GearSix} label={tx('再看四轮')} onClick={() => work.look('train')} />}
+          <Tool icon={GearSix} label={tx('看秒针的轮子')} onClick={() => work.look('train')} />}
         <Tool icon={sound ? SpeakerHigh : SpeakerSlash} pressed={sound} label={tx('滴答声')} onClick={toggleSound} />
         <Tool icon={ArrowCounterClockwise} label={tx('复位')} onClick={() => { setFocus(null); setBack(false); bearing.current = null; setReset(n => n + 1) }} />
       </Tools>
