@@ -53,6 +53,8 @@
 .wk .fs-choice button { min-width: 132px; height: 56px; padding: 0 24px 0 16px; border-radius: 40px; font-size: 17px; font-weight: 600; }
 .wk .fs-choice .fs-mark { width: 30px; height: 30px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: var(--fs-cold); }
 .wk .fs-choice .fs-mark.is-warm { background: var(--fs-warm); }
+/* Nothing to start over before the guess, and the button would sit on the answers. */
+.wk:has(.fs-choice) .wk-tools { display: none; }
 
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .fs::after, .fs[data-step='open']::after { background: linear-gradient(180deg, #16293ac7, #16293a75 24%, transparent 42%); }
