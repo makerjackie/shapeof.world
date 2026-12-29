@@ -195,7 +195,7 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
   const pass = passes as { [K in keyof typeof passes]: Pass }
 
   const area = css.width * css.height, dpr = Math.min(window.devicePixelRatio || 1, 2)
-  const most = touch ? 1.15e6 : 2.3e6, scale = Math.min(2, Math.sqrt(most / area)), shown = Math.min(dpr, Math.sqrt(4.6e6 / area))
+  const most = touch ? 1.2e6 : dpr > 1 ? 3.4e6 : 2.2e6, scale = Math.min(2, Math.sqrt(most / area)), shown = Math.min(dpr, Math.sqrt(4.6e6 / area))
   const W = Math.round(css.width * scale), H = Math.round(css.height * scale), unit = Math.sqrt(area) / 1000
   canvas.width = Math.round(css.width * shown); canvas.height = Math.round(css.height * shown)
   /** One cell of the water sheet, in units, so that water runs equally far on every screen. */

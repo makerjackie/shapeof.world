@@ -87,7 +87,7 @@ export function lift(s: number, water: number, unit: number, seed: number) {
     high = Math.max(high, one) + Math.min(high, one) * .22
   }
   const mid = Math.pow(1 - Math.abs(wave(x / 40, seed + 5) * 2 - 1), 1.6) * mix(5, 17, near), small = wave(x / 10, seed + 9) * mix(1, 8, near)
-  return smooth(0, 60, x) * (high + mid + small) * unit
+  return smooth(0, 105, x) * (high + mid + small) * unit
 }
 
 /** Evenly spaced points along a path. */
@@ -135,12 +135,12 @@ export type Crest = Pt & { s: number; up: number; on: number }
 
 /** The outline and the wash under it, for two neighbouring points of a ridge. `ground` is where a whole mountain stands; without it the foot fades into mist. */
 export function ridgePiece(a: Crest, b: Crest, water: number, depth: number, unit: number, seed: number, t: number, ground?: number): Marks {
-  const look = lookOf(water), hand = (s: number) => .55 + .75 * wave(s / unit / 34, seed + 3)
+  const look = lookOf(water), hand = (s: number) => .3 + 1.15 * wave(s / unit / 30, seed + 3)
   const deep = (p: Crest) => ground === undefined ? (depth * (.45 + .8 * wave(p.s / unit / 105, seed + 7)) + p.up * mix(1.2, .8, water)) * mix(.12, 1, p.on) : Math.max(4, ground - p.y)
   // A wet mountain has no outline: the edge of the wash is its edge.
   const outline = look.ink * (1 - smooth(.3, .72, water))
   return {
-    dabs: outline < .02 ? [] : [{ a, b, wa: look.line * unit * hand(a.s), wb: look.line * unit * hand(b.s), sa: a.s, sb: b.s, ink: outline, water: look.wet * .5, dry: look.dry * .75, seed, t }],
+    dabs: outline < .02 ? [] : [{ a, b, wa: look.line * unit * hand(a.s), wb: look.line * unit * hand(b.s), sa: a.s, sb: b.s, ink: outline, water: look.wet * .5, dry: look.dry * .92, seed, t }],
     falls: [{ a, b, ha: deep(a), hb: deep(b), oa: a.on, ob: b.on, sa: a.s, sb: b.s, ink: mix(.2, .27, water), water: Math.max(.22, look.wet), relief: look.relief, cover: mix(.96, .25, smooth(.1, .8, water)), foot: ground === undefined ? 0 : 1, seed, t, run: mix(1.1, 2.4, water) }],
   }
 }
@@ -171,22 +171,25 @@ export function rock(ridge: readonly Crest[], water: number, deep: number, unit:
     const shade = (u: number, v: number) => { const block = wave(u * 4.2 + wave(v * 3.2, salt + 8) * 1.6, salt + 6); return clamp(.3 + u * .3 + (block - .47) * 1.75 + (.5 - Math.abs(v - .22)) * .12) }
     const foot = (v: number) => ground === undefined ? Math.pow(clamp(1 - v), .8) : 1 - .3 * v
     const run = (u: number, v0: number, long: number, sway: number) => { const pts: Pt[] = [], step = 6 * unit / depth; for (let v = v0; v < v0 + long; v += step) { const q = fall(u + sway * (v - v0), v); if (meets(q, v) && v > .05) break; pts.push(q) } return pts }
+    // Low hills take a finer brush.
+    const slim = clamp(depth / unit / 210, .3, 1), firm = (u: number) => level(peak.x + u * reach(u)).on > .5
     const size = Math.sqrt(Math.max(40 * unit, right - left) * depth) / unit
     // Pale shade first, wet enough to melt together.
     for (let i = 0; i < size / 5; i++) {
-      const u = roll() * 2 - 1, v = Math.pow(roll(), 1.2) * .75, dark = shade(u, v)
-      if (dark < .42 || level(peak.x + u * reach(u)).on < .3) continue
-      const pts = run(u, v, mix(.1, .3, roll()), 0).filter((_, i) => i % 2 === 0)
-      if (pts.length > 1) out.dabs.push(...stroke(pts, belly(mix(5, 13, roll()) * unit), { ink: .13 * dark * foot(v) * mix(.6, 1.2, look.near), water: .34, dry: .12, seed: roll() * 99, at: when(pts[0].x, v * .5), pace: 420 * unit }))
+      const u = roll() * 2 - 1, v = Math.pow(roll(), 1.3) * .55, dark = shade(u, v)
+      if (dark < .42 || !firm(u)) continue
+      const pts = run(u, v, mix(.18, .38, roll()), 0).filter((_, i) => i % 2 === 0)
+      if (pts.length > 2) out.dabs.push(...stroke(pts, belly(mix(5, 13, roll()) * unit * slim), { ink: .13 * dark * foot(v) * mix(.6, 1.2, look.near), water: .34, dry: .12, seed: roll() * 99, at: when(pts[0].x, v * .5), pace: 420 * unit }))
     }
     // The edges of the spurs, broken where the brush lifts.
     const edges = Math.max(3, Math.round((right - left) / unit / 34))
     for (let i = 0; i < edges; i++) {
       let u = clamp((i + .5 + (roll() - .5) * .7) / edges) * 2 - 1, v = 0
+      if (!firm(u)) continue
       const stop = mix(.25, .72, roll())
       while (v < stop) {
         const long = mix(.07, .24, roll()), pts = run(u, v, long, (roll() - .5) * .3)
-        if (pts.length > 2) out.dabs.push(...stroke(pts, nail(mix(1, 2.3, roll()) * unit * mix(1, .7, v)), { ink: look.ink * mix(.55, 1, roll()) * foot(v), water: look.wet * .3, dry: clamp(look.dry * mix(.5, .9, roll())), seed: roll() * 99, at: when(pts[0].x, v) + .1, pace: 420 * unit }))
+        if (pts.length > 2) out.dabs.push(...stroke(pts, nail(mix(1, 2.3, roll()) * unit * slim * mix(1, .7, v)), { ink: look.ink * mix(.55, 1, roll()) * foot(v), water: look.wet * .3, dry: clamp(look.dry * mix(.5, .9, roll())), seed: roll() * 99, at: when(pts[0].x, v) + .1, pace: 420 * unit }))
         v += long * mix(.8, 1.5, roll()); u += (roll() - .5) * .12
       }
     }
@@ -194,11 +197,11 @@ export function rock(ridge: readonly Crest[], water: number, deep: number, unit:
     const count = Math.round(size * mix(1, 3.1, look.texture))
     for (let i = 0; i < count; i++) {
       const u = roll() * 2 - 1, v = Math.pow(roll(), 1.25) * .92, dark = shade(u, v)
-      if (roll() > dark * 1.25 * foot(v) || level(peak.x + u * reach(u)).on < .3) continue
-      const axe = v < .55 && roll() < .22, pts = run(u, v, (axe ? mix(12, 26, roll()) : mix(16, 58, Math.pow(roll(), 1.3))) * unit / depth, (roll() - .5) * .5)
+      if (roll() > dark * 1.25 * foot(v) || !firm(u)) continue
+      const axe = v < .55 && roll() < .22, pts = run(u, v, (axe ? mix(24, 46, roll()) : mix(16, 58, Math.pow(roll(), 1.3))) * unit / depth, (roll() - .5) * .5)
       if (pts.length < 3) continue
-      out.dabs.push(...stroke(pts, nail((axe ? mix(3, 7, roll()) : mix(.5, 1.5, roll())) * unit), {
-        ink: look.ink * (axe ? mix(.2, .5, roll()) : mix(.3, 1, roll() * dark)) * mix(1, .3, v), water: look.wet * .2 + v * .12, dry: clamp(look.dry * (axe ? mix(.75, 1, roll()) : mix(.3, .85, roll()))), seed: roll() * 99, at: when(pts[0].x, v) + .3, pace: 300 * unit }))
+      out.dabs.push(...stroke(pts, nail((axe ? mix(2.6, 5.5, roll()) : mix(.5, 1.5, roll())) * unit * slim), {
+        ink: look.ink * (axe ? mix(.2, .42, roll()) : mix(.3, 1, roll() * dark)) * mix(1, .3, v), water: look.wet * .2 + v * .12, dry: clamp(look.dry * (axe ? mix(.88, 1.08, roll()) : mix(.3, .85, roll()))), seed: roll() * 99, at: when(pts[0].x, v) + .3, pace: 300 * unit }))
     }
   })
   // Moss dots and small trees where the ridge is dark.
@@ -227,10 +230,11 @@ export function pine(x: number, y: number, high: number, water: number, seed: nu
   const swing = lean * high
   for (let i = 0; i <= n; i++) { const k = i / n; trunk.push({ x: x + swing * (Math.sin(k * 2.5) * .62 + k * k * .25) + (roll() - .5) * high * .028, y: y - high * (k * .97 - Math.sin(k * 3.1) * .02) }) }
   const thick = high * .036, brush = (ink: number, dry: number, t: number): Brush => ({ ink: look.ink * ink, water: look.wet * .4, dry: clamp(look.dry * dry), seed: roll() * 99, at: at + t, pace: high * 1.5 })
+  const wetness = clamp((water - .15) / .75)
   // Two dark edges and a pale middle make it round.
   const girth = (k: number) => 1 - k * .75 + .5 * Math.exp(-k * 16), side = (d: number) => trunk.map((p, i) => ({ x: p.x + d * thick * girth(i / n) * mix(.9, 1.1, wave(i * .9 + d * 3, seed + 5)), y: p.y }))
-  out.dabs.push(...stroke(trunk, k => thick * girth(k), { ...brush(.3, .55, 0), water: .12 }))
-  out.dabs.push(...stroke(side(-.85), k => thick * .3 * (1.2 - k * .7), brush(.95, .7, .05)), ...stroke(side(.85), k => thick * .22 * (1.2 - k * .7), brush(.85, .85, .1)))
+  out.dabs.push(...stroke(trunk.slice(1), k => thick * girth(k + .07), { ...brush(.3, .55, 0), water: .12 }))
+  out.dabs.push(...stroke(side(-.85).slice(1), k => thick * .3 * (1.2 - k * .7), brush(.95, .7, .05)), ...stroke(side(.85).slice(1), k => thick * .22 * (1.2 - k * .7), brush(.85, .85, .1)))
   // Bark like fish scales: small open curves, thicker on the side away from the light.
   for (let i = 0; i < 46; i++) {
     const k = Math.pow(roll(), .8) * .85, f = k * n, a = trunk[Math.floor(f)], b = trunk[Math.min(n, Math.floor(f) + 1)], q = f % 1, half = thick * (1 - k * .75), o = (roll() * 1.5 - .62) * half, r0 = half * mix(.22, .42, roll())
@@ -238,19 +242,20 @@ export function pine(x: number, y: number, high: number, water: number, seed: nu
     out.dabs.push(...stroke([{ x: x0 - r0, y: y0 - r0 * .5 }, { x: x0 - r0 * .4, y: y0 + r0 * .45 }, { x: x0 + r0 * .5, y: y0 + r0 * .4 }, { x: x0 + r0, y: y0 - r0 * .6 }], belly(thick * .075), brush(mix(.45, .9, roll()), .6, .2 + k * .4)))
   }
   const fan = (cx: number, cy: number, r: number, t: number, tone = mix(.5, 1.05, roll())) => {
-    const needles = Math.round(mix(13, 20, roll())), open = mix(1.25, 1.55, roll()), tilt = (roll() - .5) * .5
+    const needles = Math.round(mix(13, 20, roll()) * mix(1, .6, wetness)), open = mix(1.25, 1.55, roll()), tilt = (roll() - .5) * .5
     for (let i = 0; i < needles; i++) {
       const a = -Math.PI / 2 + tilt + mix(-open, open, (i + roll() * .6) / needles), l = r * mix(.75, 1.05, roll())
-      out.dabs.push(...stroke([{ x: cx, y: cy }, { x: cx + Math.cos(a) * l * .55, y: cy + Math.sin(a) * l * .55 }, { x: cx + Math.cos(a) * l, y: cy + Math.sin(a) * l + l * .05 }], k => Math.max(.32, high * .0034) * (1.25 - k * .95), { ...brush(mix(.5, 1, roll()) * tone, .25, t), pace: r * 14 }))
+      out.dabs.push(...stroke([{ x: cx, y: cy }, { x: cx + Math.cos(a) * l * .55, y: cy + Math.sin(a) * l * .55 }, { x: cx + Math.cos(a) * l, y: cy + Math.sin(a) * l + l * .05 }], k => Math.max(.32, high * .0034) * (1.25 - k * .95), { ...brush(mix(.5, 1, roll()) * tone * mix(1, .5, wetness), .25, t), water: look.wet * mix(.4, .16, wetness), pace: r * 14 }))
     }
     if (water < .7) out.dabs.push(dot(cx, cy - r * .3, r * .42, r * .7, 0, { ink: .11, water: .3, dry: 0, seed: roll() * 99, at: at + t + .2, pace: 1 }))
   }
   // Roots that hold on to the rock, and a little grass where they go in.
-  for (const [dir, long, dip] of [[-1, 2.6, .9], [1, 2.9, 1.1], [-1, 1.2, 1.5], [1, 1.3, 1.7]] as const) {
-    const a = trunk[0], w = thick * long * mix(.8, 1.2, roll()), pts = [0, .25, .55, .8, 1].map((k): Pt => ({ x: a.x + dir * (thick * .5 * (1 - k) + w * k), y: a.y - thick * .9 * (1 - k) + thick * dip * k * k + (roll() - .5) * thick * .3 }))
-    out.dabs.push(...stroke(pts, k => thick * mix(.42, .07, Math.pow(k, .7)), brush(mix(.7, 1, roll()), .6, .15)))
+  for (const [dir, long, dip] of [[-1, 3.4, .5], [1, 3.8, .75], [-1, 1.9, 1], [1, 2.1, 1.2], [1, .9, 1.5]] as const) {
+    const a = trunk[1], b = trunk[0], w = thick * long * mix(.85, 1.2, roll()), curl = (roll() - .3) * thick * .5
+    const pts = Array.from({ length: 9 }, (_, i): Pt => { const k = i / 8; return { x: mix(a.x, b.x, Math.min(1, k * 1.6)) + dir * (thick * .55 + w * Math.pow(k, 1.5)), y: mix(a.y, b.y + thick * dip * .6, 1 - Math.pow(1 - k, 2.2)) + Math.sin(k * 5 + dir) * thick * .1 + curl * k * k } })
+    out.dabs.push(...stroke(pts, k => thick * mix(.34, .05, Math.pow(k, .6)), brush(mix(.7, 1, roll()), .75, .15)))
   }
-  for (let i = 0; i < 16; i++) { const gx = x + (roll() - .5) * thick * 7, l = thick * mix(.5, 1.5, roll()); out.dabs.push(...stroke([{ x: gx, y: y + thick * .9 }, { x: gx + (roll() - .5) * l * .5, y: y + thick * .9 - l * .6 }, { x: gx + (roll() - .5) * l * 1.6, y: y + thick * .9 - l }], k => thick * .05 * (1.2 - k), brush(mix(.4, .9, roll()), .3, .3))) }
+  for (let i = 0; i < 26; i++) { const gx = x + (roll() + roll() - 1) * thick * 5, l = thick * mix(.5, 1.5, roll()); out.dabs.push(...stroke([{ x: gx, y: y + thick * .9 }, { x: gx + (roll() - .5) * l * .5, y: y + thick * .9 - l * .6 }, { x: gx + (roll() - .5) * l * 1.6, y: y + thick * .9 - l }], k => thick * .05 * (1.2 - k), brush(mix(.4, .9, roll()), .3, .3))) }
   const levels = 7
   for (let i = 0; i < levels; i++) {
     const k = mix(.42, .99, i / (levels - 1)), p = trunk[Math.min(n, Math.round(k * n))], dir: number = i % 2 ? 1 : -1
@@ -261,7 +266,7 @@ export function pine(x: number, y: number, high: number, water: number, seed: nu
     out.dabs.push(...stroke(pts, w => thick * mix(.42, .1, w), brush(.95, .5, t)))
     const r = high * mix(.088, .066, k)
     for (let d = 1; d <= 6; d++) fan(pts[d].x + (roll() - .5) * r * 2.4, pts[d].y - r * mix(.1, 1, roll()), r * mix(.8, 1.2, roll()), t - .05 + d * .05, .3)
-    for (let d = 2; d <= 6; d++) for (let m = 0; m < 2; m++) if (m === 0 || roll() < .7) fan(pts[d].x + (roll() - .5) * r * 1.1, pts[d].y - (m ? r * .62 * roll() : 0), r * mix(.8, 1.1, roll()), t + d * .05)
+    for (let d = 2; d <= 6; d++) for (let m = 0; m < 2; m++) if (m === 0 || roll() < .7 - wetness * .5) fan(pts[d].x + (roll() - .5) * r * 1.1, pts[d].y - (m ? r * .62 * roll() : 0), r * mix(.8, 1.1, roll()), t + d * .05)
   }
   const top = trunk[n]
   for (let m = 0; m < 4; m++) fan(top.x + (m - 1.5) * high * .055, top.y + Math.abs(m - 1.5) * high * .02, high * .066, 1.5)
@@ -349,6 +354,8 @@ export function shore(from: number, to: number, y: number, water: number, unit: 
 }
 
 const at = (paper: Paper, ...points: [number, number][]): Pt[] => points.map(([x, y]) => ({ x: x * paper.width, y: y * paper.height }))
+/** A phone held sideways: the words take the left, so nothing is painted under them. */
+export const isLow = (paper: Paper) => paper.height < 480 && !isTall(paper)
 export const isTall = (paper: Paper) => paper.width < paper.height * .9
 
 /** The picture on the opening page: three distances, one river. */
@@ -367,7 +374,7 @@ export function opening(paper: Paper): Marks {
   return join(
     mountain(at(paper, [.3, .47], [.6, .43], [1.04, .45]), 1, u, 3, 0, 1100, h * .2),
     mountain(at(paper, [.56, .53], [.78, .49], [1.05, .52]), .8, u, 8, .9, 1000, h * .22),
-    mountain(at(paper, [-.03, .66], [.12, .65], [.3, .675]), .7, u, 21, 1.6, 900, h * .06),
+    isLow(paper) ? none() : mountain(at(paper, [-.03, .66], [.12, .65], [.3, .675]), .7, u, 21, 1.6, 900, h * .06),
     mountain(at(paper, [1.05, .62], [.88, .66], [.66, .82]), .05, u, 5, 2.4, 800, h * .4),
     pine(w * .775, h * .77, h * .4, .05, 12, 3.6, -.5),
     boat(w * .4, h * .76, 120 * u, .1, 4, 4.6),

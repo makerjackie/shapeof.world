@@ -6,7 +6,7 @@ import { worldPrefersReducedMotion } from '~/lib/world-motion'
 
 import { makeSheet, TICK, type Sheet } from './ink'
 import { drawSeal } from './seal'
-import { birds, boat, clamp, isTall, kindOf, later, lookOf, mountain, opening, pine, quicker, ridgeOf, ridgePiece, rock, shore, stroke, unitOf, walk, type Deed, type Kind, type Marks, type Pt } from './shanshui'
+import { birds, boat, clamp, isLow, isTall, kindOf, later, lookOf, mountain, opening, pine, quicker, ridgeOf, ridgePiece, rock, shore, stroke, unitOf, walk, type Deed, type Kind, type Marks, type Pt } from './shanshui'
 
 export const STEPS = ['look', 'wet', 'dry', 'mist', 'old', 'own'] as const
 export type StepId = (typeof STEPS)[number]
@@ -190,7 +190,7 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
     }
     carry(dt)
     if (sheet.still) return
-    debt = Math.min(debt + dt, .05)
+    debt = Math.min(debt + dt, TICK * 2.2)
     for (; debt >= TICK; debt -= TICK) for (let i = 0; i < rush; i++) sheet.tick()
     if (!signed && !sheet.busy) sign()
     if (rush > 1 && !sheet.busy) { calm += dt; if (calm > .25) { rush = 1; calm = 0 } }
@@ -260,13 +260,13 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
     /** A few strokes for whoever does not know where to begin: far hills, a near cliff, a pine, a boat, birds. */
     help() {
       if (!sheet) return
-      const tall = isTall(size), turn = Math.random() < .5, x = (v: number) => turn ? 1 - v : v, j = () => (Math.random() - .5) * .05
+      const tall = isTall(size), low = isLow(size), turn = !low && Math.random() < .5, x = (v: number) => turn ? 1 - v : v, j = () => (Math.random() - .5) * .05
       const plan: [number, [number, number][]][] = [
         [.98, tall ? [[-.02, .45], [.5, .43], [1.02, .45]] : [[.12, .5], [.55, .46], [1.02, .48]]],
         [.74, tall ? [[.32, .55], [1.04, .53]] : [[.5, .57], [1.04, .54]]],
         [.05, tall ? [[1.06, .68], [.8, .71], [.46, .8]] : [[1.05, .64], [.84, .68], [.6, .84]]],
         [.05, tall ? [[.72, .75], [.6, .5]] : [[.77, .76], [.7, .4]]],
-        [.1, [[tall ? .24 : .36, .74]]], [.3, [[tall ? .3 : .46, tall ? .36 : .25]]],
+        [.1, [[tall ? .24 : low ? .46 : .36, low ? .6 : .74]]], [.3, [[tall ? .3 : .46, tall ? .36 : .25]]],
       ]
       plan.forEach(([water, points], i) => {
         const dy = j(), deed: Deed = { path: points.map(([a, b]) => ({ x: x(a), y: b + dy * .5 })), water, seed: newSeed() }
@@ -277,10 +277,13 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
     },
     undo() { told.deeds.pop(); told.painted(); enter('own') },
     seal() {
-      // The emptiest of the places where a seal usually goes.
-      const spots = (isTall(size) ? [[.88, .4], [.12, .72], [.88, .7], [.12, .42]] : [[.945, .2], [.06, .74], [.945, .76], [.5, .16]]).map(([x, y]) => ({ x, y }))
-      const lines = told.deeds.flatMap(deed => walk(deed.path, .04)), room = (p: Pt) => Math.min(9, ...lines.map(q => Math.hypot(q.x - p.x, (q.y + .03 - p.y) * 1.3)))
-      const again = !!sealAt; sealAt = spots.reduce((best, one) => room(one) > room(best) + .02 ? one : best)
+      // The emptiest of the places where a seal usually goes: off the strokes, near an edge, clear of the words.
+      const tall = isTall(size), low = isLow(size), side = 44 * unit()
+      const spots = (tall ? [[.88, .36], [.12, .36], [.12, .5], [.88, .5], [.12, .62], [.88, .62], [.12, .73], [.88, .73]]
+        : low ? [[.95, .2], [.95, .4], [.95, .62], [.42, .2], [.42, .62]] : [[.945, .2], [.945, .34], [.945, .62], [.945, .76], [.06, .62], [.06, .74], [.4, .16], [.4, .76]]).map(([x, y]) => px({ x, y }))
+      const drawn = told.deeds.flatMap(deed => { const kind = kindOf(deed.path.map(px), size), reach = kind === 'boat' ? 62 : kind === 'birds' ? 50 : kind === 'pine' ? 46 : 12; return walk(deed.path.map(px), 14).map(q => ({ ...q, reach: reach * unit(), deep: kind === 'mountain' ? (1 - deed.water * .6) * lookOf(deed.water).depth * unit() * .55 : 0 })) })
+      const room = (p: Pt) => Math.min(260 * unit(), ...drawn.map(q => Math.hypot(q.x - p.x, p.y > q.y ? Math.max(0, p.y - q.y - q.deep) : q.y - p.y) - q.reach - side))
+      const again = !!sealAt, best = spots.reduce((a, b) => room(b) > room(a) + 6 * unit() ? b : a); sealAt = share(best)
       if (again) enter('own'); else stamp()
     },
     picture() { if (!sheet) return null; sheet.draw(); const url = canvas.toDataURL('image/jpeg', .94); sheet.touch(); return url },

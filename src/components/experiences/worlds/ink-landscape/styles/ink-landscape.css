@@ -44,8 +44,12 @@
   .ink-old figcaption { position: sticky; left: 0; width: 100cqw; box-sizing: border-box; padding: 0 var(--wk-start); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .ink-old { left: auto; right: 18px; top: calc(var(--wk-top) - 4px); width: min(60cqw, 118cqh); transform: none; }
-  .ink-old figcaption { display: none; }
+  .ink-old { left: auto; right: 18px; top: calc(var(--wk-top) - 4px); width: min(58cqw, 124cqh); transform: none; }
+  .wk:has(.ink-old) .wk-title { max-width: 33cqw; }
+  .ink-old { gap: 5px; }
+  .ink-old figcaption { font-size: 12px; }
+  .wk:has(.ink-paper) .wk-title.is-opening { top: calc(var(--wk-top) - 4px); max-width: 36cqw; }
+  .wk:has(.ink-paper) .wk-title.is-opening h1 { font-size: clamp(24px, 4cqw, 40px); }
 }
 @media (prefers-reduced-motion: reduce) { .ink-old { animation: none; } }
 /* The brush: a rendered picture whose point sits where the ink goes down. */
