@@ -1,391 +1,384 @@
+/**
+ * 雨后清晨的山地：一块地形铺满画面，远处融进雾里。
+ * 单位是公里，y 朝上。高度在画面上放大 TALL 倍，读数和计算都用真实高度。
+ */
 import * as THREE from 'three'
 
-import { CELL_M, HARD_ROCK_FACTOR, RIVER_AREA_M2, type Landscape } from './landscape-model'
+import { Fine } from '~/lib/fine-screen'
 
-/** 场景里一个单位等于 1 公里。地块宽度 = 格子数 × 格子边长。 */
-const KM = 1 / 1000
-/** 垂直夸张：45 公里宽的地块上，2 公里的山要拉高才看得出起伏。 */
-export const VERTICAL_EXAGGERATION = 2.6
-const SLAB_DEPTH = 3.2
-const RAIN_STREAKS = 1400
+import { CELL_M, GRID } from './landscape-model'
+import { LAND, LAND_VERTEX, LIGHT, MIX, NOISE, RAIN, RAIN_VERTEX, RELIEF, SCREEN, SKY } from './shaders'
+import type { Frame } from './simulation'
 
-type Rgb = [number, number, number]
+/** 垂直方向放大的倍数。 */
+export const TALL = 1.35
+/** 地块的宽度（公里）。 */
+export const SPAN_KM = ((GRID - 1) * CELL_M) / 1000
+const RAINDROPS = 900
 
-/** 顶点颜色按线性空间解释，所以把 sRGB 色值先换算过去。 */
-function hex(value: string): Rgb {
-  const colour = new THREE.Color(value)
-  return [colour.r, colour.g, colour.b]
-}
-
-/** 海拔色阶（米）：海滩、低地草木、山林、裸岩、高山碎石、积雪。 */
-const ELEVATION_RAMP: Array<[number, Rgb]> = [
-  [0, hex('#c9b98c')],
-  [4, hex('#7d9455')],
-  [160, hex('#5c7d43')],
-  [650, hex('#42663b')],
-  [1200, hex('#5f6644')],
-  [1750, hex('#7d7362')],
-  [2300, hex('#9a958c')],
-  [2750, hex('#f1f5f8')],
-]
-const RIVER = hex('#4aa8e0')
-const RIVER_GLOW = hex('#8be8ff')
-const HARD_ROCK = hex('#9b8fb8')
-const BARE_ROCK = hex('#85725c')
-const LOG_RIVER = Math.log10(RIVER_AREA_M2)
-const LOG_TRUNK = Math.log10(4e8)
-/** 河流功率 √A·S（米）达到这个值时河道画成全蓝；稳态山脉里约为 U/K = 400。 */
-const STREAM_POWER_FULL = 120
-
-function elevationColour(h: number, out: Rgb) {
-  for (let k = 1; k < ELEVATION_RAMP.length; k += 1) {
-    const [h1, c1] = ELEVATION_RAMP[k]
-    if (h <= h1 || k === ELEVATION_RAMP.length - 1) {
-      const [h0, c0] = ELEVATION_RAMP[k - 1]
-      const t = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)))
-      out[0] = c0[0] + (c1[0] - c0[0]) * t
-      out[1] = c0[1] + (c1[1] - c0[1]) * t
-      out[2] = c0[2] + (c1[2] - c0[2]) * t
-      return
-    }
-  }
-}
-
-/** 侧面的岩层：一张小画布做的条纹纹理，颜色由深到浅。 */
-function strataTexture(): THREE.Texture {
-  const canvas = document.createElement('canvas')
-  canvas.width = 4
-  canvas.height = 128
-  const context = canvas.getContext('2d')
-  if (context) {
-    const bands = ['#5b4634', '#6d5640', '#4a3a2c', '#7a6249', '#5f4a37', '#3f3226', '#6a5341', '#4d3d2f']
-    let y = 0
-    let k = 0
-    while (y < 128) {
-      const height = 6 + ((k * 37) % 13)
-      context.fillStyle = bands[k % bands.length]
-      context.fillRect(0, y, 4, height)
-      y += height
-      k += 1
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.wrapS = THREE.RepeatWrapping
-  texture.wrapT = THREE.ClampToEdgeWrapping
-  return texture
-}
+/** 镜头：看着地块上的哪一点（公里），从哪个方向（度，0 是正南往北看），俯角（度），离多远（公里）。 */
+export type Shot = { x: number; z: number; y: number; turn: number; down: number; far: number }
 
 export type SceneView = {
-  /** 0–1：河网高亮程度（“看”这一拍把河点亮）。 */
-  riverGlow: number
-  /** 0–1：镜头往前推近的程度（“看”这一拍凑近看河网）。 */
-  focus: number
-  /** 0–1：开场镜头，贴近山脉，慢慢绕。 */
-  opening: number
-  /** 降雨倍数，决定雨线的数量和速度。 */
+  shot: Shot
+  /** 控件占掉的上下左右（CSS 像素），画面往空的地方让。 */
+  inset: { top: number; bottom: number; left: number }
+  /** 0 雨停了，1 正在下。 */
+  storm: number
+  /** 降雨倍数，决定雨丝多密。 */
   rain: number
-  /** 底部卡片占掉的高度（CSS 像素），画面相应上移。 */
-  bottomInset: number
-  /** 顶部问题占掉的高度。 */
-  topInset: number
-  reducedMotion: boolean
+  /** 圆圈画在哪个格点，显示多少。 */
+  hand: readonly [number, number] | null
+  handShow: number
+  handRadiusKm: number
+  lines: number
+  /** 把河画得更清楚。 */
+  flow: number
+  still: boolean
+  /** 山顶在哪个格点；画面往下让，它离上边至少这么多像素，好放得下读数。 */
+  peak: readonly [number, number] | null
+  headroom: number
 }
+
+/** 地块的网格：中间一格一格，外面一圈平的海一直铺到天边。 */
+function landGeometry(cells: number): THREE.BufferGeometry {
+  const steps: number[] = [-60, -12, -3, -1, -0.3, -0.06]
+  for (let k = 0; k <= cells; k += 1) steps.push(k / cells)
+  steps.push(1.06, 1.3, 2, 4, 13, 61)
+  const side = steps.length
+  const position = new Float32Array(side * side * 3)
+  for (let y = 0; y < side; y += 1) {
+    for (let x = 0; x < side; x += 1) {
+      const u = steps[x]
+      const v = steps[y]
+      position.set([u, v, u >= 0 && v >= 0 && u <= 1 && v <= 1 ? 1 : 0], (y * side + x) * 3)
+    }
+  }
+  const index = new Uint32Array((side - 1) * (side - 1) * 6)
+  let at = 0
+  for (let y = 0; y < side - 1; y += 1) {
+    for (let x = 0; x < side - 1; x += 1) {
+      const a = y * side + x
+      // 对角线一格一换，山脊不会总朝一边斜。
+      if ((x + y) % 2) index.set([a, a + side, a + 1, a + 1, a + side, a + side + 1], at)
+      else index.set([a, a + side, a + side + 1, a, a + side + 1, a + 1], at)
+      at += 6
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
+  geometry.setIndex(new THREE.BufferAttribute(index, 1))
+  return geometry
+}
+
+type Uniforms = Record<string, THREE.IUniform>
 
 export class LandscapeScene {
   private renderer: THREE.WebGLRenderer
-  private scene = new THREE.Scene()
-  private camera = new THREE.PerspectiveCamera(34, 1, 0.5, 600)
-  private terrain: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
-  private sides: THREE.Mesh
-  private sea: THREE.Mesh
-  private rain: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>
-  private rainDrops: Float32Array
-  private raycaster = new THREE.Raycaster()
-  private size: number
-  private shape: Float32Array
-  private water: Float32Array
-  private scratch: Float32Array
-  private width: number
-  private colourScratch: Rgb = [0, 0, 0]
+  private camera = new THREE.PerspectiveCamera(30, 1, 1, 6000)
+  private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private world = new THREE.Scene()
+  private bench = new THREE.Scene()
+  private sheet: THREE.Mesh<THREE.BufferGeometry, THREE.RawShaderMaterial>
+  private passes: Record<'mix' | 'relief' | 'light', THREE.RawShaderMaterial>
+  private targets: Record<'mix' | 'relief' | 'light', THREE.WebGLRenderTarget>
+  private uniforms: Uniforms
+  private rain: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.RawShaderMaterial>
+  private tables: THREE.DataTexture[]
+  private river: THREE.DataTexture
+  private frames: Frame[] = []
+  private blend = 1
+  private interval = 0.05
+  private sinceFrame = 0
+  private stale = true
   private viewport = { width: 1, height: 1 }
+  private fine = new Fine(0.6)
+  private touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+  private scale = 1
+  private slow = 0
+  private shot: Shot | null = null
+  private shift = { x: 0, y: 0 }
+  private nudge = 0
+  private storm = 0
+  private time = 0
+  private drawNoise: () => void
   private disposables: Array<{ dispose: () => void }> = []
-  /** 卡片高度变化时镜头慢慢跟过去，而不是跳一下。 */
-  private insets: { top: number; bottom: number } | null = null
-  /** 开场镜头的程度和绕过的角度。 */
-  private near: number | null = null
-  private turn = 0
 
-  constructor(canvas: HTMLCanvasElement, size: number) {
-    this.size = size
-    this.shape = new Float32Array(size * size)
-    this.water = new Float32Array(size * size)
-    this.scratch = new Float32Array(size * size)
-    this.width = (size - 1) * CELL_M * KM
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 0.95
-    this.scene.background = new THREE.Color('#0b1218')
-    this.scene.fog = new THREE.Fog('#0b1218', 120, 260)
+  constructor(canvas: HTMLCanvasElement, private giveBack: (frame: Frame) => void) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
+    this.renderer.autoClear = false
+    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
+    const { touch } = this
+    const wide = touch ? 768 : 1280
 
-    this.scene.add(new THREE.HemisphereLight('#cfe4ff', '#3a3024', 1.25))
-    const sun = new THREE.DirectionalLight('#ffe9c4', 3.1)
-    sun.position.set(-40, 30, 10)
-    // 斜照的影子落在谷里，山脊才立得起来。
-    this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFShadowMap
-    sun.castShadow = true
-    sun.shadow.mapSize.set(1024, 1024)
-    sun.shadow.radius = 3
-    sun.shadow.normalBias = 0.25
-    const reach = this.width * 0.72
-    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 110 })
-    this.scene.add(sun)
-
-    // 地表：自己建索引网格，格点 (x, y) 对应场景的 (x, z)。
-    const count = size * size
-    const geometry = new THREE.BufferGeometry()
-    const positions = new Float32Array(count * 3)
-    const colours = new Float32Array(count * 3)
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) {
-        const i = y * size + x
-        positions[i * 3] = (x / (size - 1) - 0.5) * this.width
-        positions[i * 3 + 2] = (y / (size - 1) - 0.5) * this.width
-      }
+    const table = () => {
+      const texture = new THREE.DataTexture(new Float32Array(GRID * GRID * 4), GRID, GRID, THREE.RGBAFormat, THREE.FloatType)
+      texture.minFilter = texture.magFilter = THREE.NearestFilter
+      texture.needsUpdate = true
+      this.disposables.push(texture)
+      return texture
     }
-    const index: Array<number> = []
-    for (let y = 0; y < size - 1; y += 1) {
-      for (let x = 0; x < size - 1; x += 1) {
-        const a = y * size + x
-        index.push(a, a + size, a + 1, a + 1, a + size, a + size + 1)
-      }
+    this.tables = [table(), table()]
+    this.river = table()
+    const target = (size: number, filter: THREE.MagnificationTextureFilter, mips: boolean) => {
+      const made = new THREE.WebGLRenderTarget(size, size, {
+        type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        magFilter: filter,
+        minFilter: mips ? THREE.LinearMipmapLinearFilter : filter,
+        generateMipmaps: mips,
+        depthBuffer: false,
+      })
+      this.disposables.push(made)
+      return made
     }
-    geometry.setIndex(index)
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-    geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3))
-    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 })
-    // 包围球固定成能装下最高的山，每帧就不用重算。
-    geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), this.width)
-    this.terrain = new THREE.Mesh(geometry, material)
-    this.terrain.castShadow = true
-    this.terrain.receiveShadow = true
-    this.scene.add(this.terrain)
+    this.targets = { mix: target(GRID, THREE.NearestFilter, false), relief: target(wide, THREE.LinearFilter, true), light: target(wide, THREE.LinearFilter, false) }
 
-    // 地块下面的岩层：只画四个侧面，顶面被地表盖住。
-    const texture = strataTexture()
-    const sideMaterial = new THREE.MeshStandardMaterial({ map: texture, roughness: 1 })
-    const slab = new THREE.BoxGeometry(this.width, SLAB_DEPTH, this.width)
-    this.sides = new THREE.Mesh(slab, sideMaterial)
-    this.sides.position.y = -SLAB_DEPTH / 2 - 0.01
-    this.scene.add(this.sides)
-
-    // 海：边界格点都是 0 米，海面略高一点，海岸线会随地形变化。
-    const seaGeometry = new THREE.PlaneGeometry(this.width, this.width)
-    seaGeometry.rotateX(-Math.PI / 2)
-    const seaMaterial = new THREE.MeshStandardMaterial({ color: '#2a6f93', transparent: true, opacity: 0.78, roughness: 0.35 })
-    this.sea = new THREE.Mesh(seaGeometry, seaMaterial)
-    this.sea.position.y = 0.012
-    this.scene.add(this.sea)
-
-    // 雨：一根根短线，循环下落。
-    this.rainDrops = new Float32Array(RAIN_STREAKS * 6)
-    for (let k = 0; k < RAIN_STREAKS; k += 1) {
-      const x = (Math.random() - 0.5) * this.width
-      const z = (Math.random() - 0.5) * this.width
-      const y = Math.random() * 22
-      this.rainDrops.set([x, y, z, x - 0.12, y + 0.9, z], k * 6)
+    const noise = new THREE.WebGLRenderTarget(512, 512, {
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      magFilter: THREE.LinearFilter,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      generateMipmaps: true,
+      anisotropy: 4,
+      depthBuffer: false,
+    })
+    this.disposables.push(noise)
+    // 太阳在左前方，低低的：影子拉得长，河面反着光。
+    const sun = new THREE.Vector3(-0.86, 0.40, -0.22).normalize()
+    this.uniforms = {
+      uBefore: { value: this.tables[0] },
+      uAfter: { value: this.tables[1] },
+      uBlend: { value: 1 },
+      uLand: { value: this.targets.mix.texture },
+      uRiver: { value: this.river },
+      uRelief: { value: this.targets.relief.texture },
+      uLight: { value: this.targets.light.texture },
+      uNoise: { value: noise.texture },
+      uSize: { value: GRID },
+      uWide: { value: wide },
+      uCell: { value: CELL_M },
+      uSpan: { value: SPAN_KM },
+      uTall: { value: TALL },
+      uGully: { value: 1 },
+      uReach: { value: touch ? 30 : 44 },
+      uSun: { value: sun },
+      uCam: { value: new THREE.Vector3() },
+      uLook: { value: new THREE.Matrix4() },
+      uTime: { value: 0 },
+      uStorm: { value: 0 },
+      uMist: { value: 1 },
+      uHaze: { value: 0.019 },
+      uKey: { value: 3.5 },
+      uFill: { value: 0.62 },
+      uHand: { value: new THREE.Vector4() },
+      uLines: { value: 0 },
+      uFlow: { value: 0 },
+      uLod: { value: touch ? 1.2 : 0.8 },
+      uShow: { value: 0 },
+      uAspect: { value: 1 },
+      uSlant: { value: 0.09 },
     }
-    const rainGeometry = new THREE.BufferGeometry()
-    rainGeometry.setAttribute('position', new THREE.BufferAttribute(this.rainDrops, 3))
-    this.rain = new THREE.LineSegments(rainGeometry, new THREE.LineBasicMaterial({ color: '#bcd6ea', transparent: true, opacity: 0.32 }))
-    this.scene.add(this.rain)
+    const material = (vertexShader: string, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) => {
+      const made = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: this.uniforms, ...more })
+      this.disposables.push(made)
+      return made
+    }
+    const cover = new THREE.BufferGeometry()
+    cover.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+    const plain = { depthTest: false, depthWrite: false }
+    this.passes = { mix: material(SCREEN, MIX, plain), relief: material(SCREEN, RELIEF, plain), light: material(SCREEN, LIGHT, plain) }
+    this.sheet = new THREE.Mesh(cover, this.passes.mix)
+    this.sheet.frustumCulled = false
+    this.bench.add(this.sheet)
+    this.drawNoise = () => {
+      const made = material(SCREEN, NOISE, plain)
+      made.uniforms = { uWide: { value: 512 } }
+      this.sheet.material = made
+      this.renderer.setRenderTarget(noise)
+      this.renderer.render(this.bench, this.flat)
+      this.renderer.setRenderTarget(null)
+    }
+    this.drawNoise()
 
-    this.disposables.push(geometry, material, texture, sideMaterial, slab, seaGeometry, seaMaterial, rainGeometry, this.rain.material)
+    const sky = new THREE.Mesh(cover, material(SCREEN, SKY, plain))
+    sky.frustumCulled = false
+    sky.renderOrder = -1
+    const geometry = landGeometry(touch ? 288 : 512)
+    const land = new THREE.Mesh(geometry, material(LAND_VERTEX, LAND))
+    land.frustumCulled = false
+
+    const drops = new THREE.InstancedBufferGeometry()
+    drops.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0]), 3))
+    drops.setAttribute('drop', new THREE.InstancedBufferAttribute(Float32Array.from({ length: RAINDROPS * 4 }, () => Math.random()), 4))
+    this.rain = new THREE.Mesh(drops, material(RAIN_VERTEX, RAIN, { ...plain, transparent: true, side: THREE.DoubleSide }))
+    this.rain.frustumCulled = false
+    this.rain.renderOrder = 2
+    this.world.add(sky, land, this.rain)
+    this.disposables.push(cover, geometry, drops)
+    canvas.addEventListener('webglcontextrestored', this.redo)
+  }
+
+  private redo = () => {
+    this.drawNoise()
+    this.stale = true
   }
 
   resize(width: number, height: number) {
+    if (width < 2 || height < 2) return
     this.viewport = { width, height }
+    const usual = Math.min(window.devicePixelRatio || 1, this.touch ? 1.7 : 1.5) * this.scale
+    this.renderer.setPixelRatio(this.fine.ratio(width, height, usual))
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
   }
 
-  /** 让整块地落在问题和底部卡片之间：斜 45° 看过去，像桌上的一块沙盘。 */
-  private frame(view: SceneView, seconds: number) {
+  /** 收到新的一张地形。 */
+  receive(frame: Frame) {
+    const newest = this.frames.at(-1)
+    if (this.frames.length > 1) this.giveBack(this.frames.shift()!)
+    // 换了一块地，也从旧的样子慢慢变过去。
+    this.frames.push(frame)
+    const [before, after] = this.tables
+    before.image.data = (newest ?? frame).land
+    after.image.data = frame.land
+    this.river.image.data = frame.river
+    before.needsUpdate = after.needsUpdate = this.river.needsUpdate = true
+    const jump = newest !== undefined && newest.ground !== frame.ground
+    this.interval = jump ? 0.9 : Math.max(0.03, Math.min(0.2, this.interval * 0.7 + this.sinceFrame * 0.3))
+    this.sinceFrame = 0
+    this.blend = newest ? 0 : 1
+    this.stale = true
+  }
+
+  get newest(): Frame | undefined { return this.frames.at(-1) }
+
+  /** 准备好高低和光影：只在地形变了以后做。 */
+  private prepare() {
+    const { renderer, targets } = this
+    this.uniforms.uBlend.value = this.blend
+    for (const name of ['mix', 'relief', 'light'] as const) {
+      this.sheet.material = this.passes[name]
+      renderer.setRenderTarget(targets[name])
+      renderer.render(this.bench, this.flat)
+    }
+    renderer.setRenderTarget(null)
+  }
+
+  private aim(view: SceneView, seconds: number) {
     const { width, height } = this.viewport
-    const want = { top: view.topInset, bottom: view.bottomInset }
-    if (!this.insets) this.insets = want
-    else {
-      this.insets.top += (want.top - this.insets.top) * 0.08
-      this.insets.bottom += (want.bottom - this.insets.bottom) * 0.08
-    }
-    const { top, bottom } = this.insets
-    const usable = Math.max(120, height - bottom - top)
-    const vertical = THREE.MathUtils.degToRad(this.camera.fov)
-    const portrait = width / height < 0.8
-    this.near = this.near === null ? view.opening : this.near + (view.opening - this.near) * Math.min(1, seconds * 2.2)
-    if (!view.reducedMotion) this.turn += seconds * this.near
-    const near = this.near
-    const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(portrait ? 40 : 32, portrait ? 33 : 21, near))
-    const azimuth = THREE.MathUtils.degToRad(38 + near * (Math.sin(this.turn * 0.12) * 26 - (portrait ? 60 : 8)))
-    // 转了角度以后，地块在屏幕上的宽度接近对角线；高度约为宽度的 sin(仰角) 加上山高。
-    const screenWidth = this.width * 1.42 * (portrait ? 1.32 : 0.92)
-    const screenHeight = this.width * 1.42 * Math.sin(elevation) * 0.82 + 4
-    const tan = Math.tan(vertical / 2)
-    const distance = Math.max(
-      screenWidth / (2 * tan * (width / height)),
-      (screenHeight / (2 * tan)) * (height / usable),
-    ) * (1 - 0.2 * view.focus) * THREE.MathUtils.lerp(1, portrait ? 0.34 : 0.6, near)
-    this.camera.position.set(
-      Math.sin(azimuth) * Math.cos(elevation) * distance,
-      Math.sin(elevation) * distance,
-      Math.cos(azimuth) * Math.cos(elevation) * distance,
-    )
-    this.camera.lookAt(0, 0.8 + near * 1.6, 0)
-    // 雾只用来让远处的海和背景接上，跟着镜头距离走，竖屏离得远也不会变暗。
-    const fog = this.scene.fog as THREE.Fog
-    fog.near = distance * 1.1
-    fog.far = distance * 2.6
-    // 把画面中心挪到可用区域中间。
-    const shift = (bottom - top) / 2
-    // 电脑上标题在左边，开场的山往右让一点。
-    this.camera.setViewOffset(width, height, portrait ? 0 : -width * 0.12 * near, shift, width, height)
-    this.camera.updateProjectionMatrix()
+    const { camera } = this
+    const ease = view.still ? 1 : 1 - Math.exp(-seconds * 3.2)
+    if (!this.shot) this.shot = { ...view.shot }
+    for (const key of ['x', 'y', 'z', 'turn', 'down', 'far'] as const) this.shot[key] += (view.shot[key] - this.shot[key]) * ease
+    const { x, y, z, turn, down, far } = this.shot
+    const tilt = THREE.MathUtils.degToRad(down)
+    const round = THREE.MathUtils.degToRad(turn)
+    camera.fov = width / height < 0.8 ? 40 : 30
+    camera.position.set(x + Math.sin(round) * Math.cos(tilt) * far, y + Math.sin(tilt) * far, z + Math.cos(round) * Math.cos(tilt) * far)
+    camera.lookAt(x, y, z)
+    const { left, top, bottom } = view.inset
+    this.shift.x += (-left / 2 - this.shift.x) * ease
+    this.shift.y += ((bottom - top) / 2 - this.shift.y) * ease
+    camera.updateMatrixWorld()
+    camera.setViewOffset(width, height, this.shift.x, this.shift.y, width, height)
+    const over = view.peak ? view.headroom - this.project(...view.peak).y : 0
+    this.nudge += (Math.max(0, Math.min(height * 0.3, over)) - this.nudge) * ease
+    if (this.nudge > 0.5) camera.setViewOffset(width, height, this.shift.x, this.shift.y - this.nudge, width, height)
+    // 雾从山的背后开始：手机上镜头离得远，山也不会发白。
+    this.uniforms.uHaze.value = 0.42 / far
+    this.uniforms.uCam.value.copy(camera.position)
+    this.uniforms.uLook.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
   }
 
-  /** 3 × 3 的轻微模糊，边界不动。 */
-  private soften(field: Float32Array) {
-    const { size, scratch } = this
-    scratch.set(field)
-    for (let y = 1; y < size - 1; y += 1) {
-      for (let x = 1; x < size - 1; x += 1) {
-        const i = y * size + x
-        field[i] = scratch[i] * 0.25 + (scratch[i - 1] + scratch[i + 1] + scratch[i - size] + scratch[i + size]) * 0.125
-          + (scratch[i - size - 1] + scratch[i - size + 1] + scratch[i + size - 1] + scratch[i + size + 1]) * 0.0625
-      }
+  render(view: SceneView, seconds: number) {
+    const { uniforms } = this
+    this.sinceFrame += seconds
+    if (!view.still) this.time += seconds
+    if (this.blend < 1) {
+      this.blend = view.still ? 1 : Math.min(1, this.blend + seconds / this.interval)
+      this.stale = true
     }
+    this.aim(view, seconds)
+    this.storm += (view.storm - this.storm) * (view.still ? 1 : 1 - Math.exp(-seconds * (view.storm > this.storm ? 3 : 1.1)))
+    uniforms.uTime.value = this.time
+    uniforms.uStorm.value = this.storm * 0.82
+    uniforms.uMist.value = 1 + this.storm * 0.6
+    uniforms.uLines.value = view.lines
+    uniforms.uFlow.value += (view.flow - uniforms.uFlow.value) * (view.still ? 1 : 1 - Math.exp(-seconds * 1.6))
+    if (view.hand) uniforms.uHand.value.set((view.hand[0] / (GRID - 1) - 0.5) * SPAN_KM, (view.hand[1] / (GRID - 1) - 0.5) * SPAN_KM, view.handRadiusKm, view.handShow)
+    else uniforms.uHand.value.w = view.handShow
+    uniforms.uShow.value = view.still ? this.storm * 0.6 : this.storm
+    uniforms.uAspect.value = this.viewport.width / this.viewport.height
+    this.rain.visible = this.storm > 0.02
+    this.rain.geometry.instanceCount = Math.round(RAINDROPS * Math.min(1, 0.16 + view.rain * 0.28))
+    if (this.stale && this.frames.length > 0) {
+      this.stale = false
+      this.prepare()
+    }
+    this.renderer.setRenderTarget(null)
+    this.renderer.clear()
+    this.renderer.render(this.world, this.camera)
+    this.fine.show(this.renderer)
+    if (this.fine.tick(seconds)) this.resize(this.viewport.width, this.viewport.height)
+    this.keepUp(seconds)
   }
 
-  render(landscape: Landscape, view: SceneView, frameSeconds: number) {
-    const { size, height, area, rock, receiver } = landscape
-    const position = this.terrain.geometry.getAttribute('position') as THREE.BufferAttribute
-    const colour = this.terrain.geometry.getAttribute('color') as THREE.BufferAttribute
-    const positions = position.array as Float32Array
-    const colours = colour.array as Float32Array
-    const out = this.colourScratch
-    const glow = view.riverGlow
-    const river: Rgb = [
-      RIVER[0] + (RIVER_GLOW[0] - RIVER[0]) * glow,
-      RIVER[1] + (RIVER_GLOW[1] - RIVER[1]) * glow,
-      RIVER[2] + (RIVER_GLOW[2] - RIVER[2]) * glow,
-    ]
-    // 画的时候把高度和河水都匀开一点：格子之间的小台阶不露出来，模型本身不变。
-    const { shape, water } = this
-    shape.set(height)
-    this.soften(shape)
-    this.soften(shape)
-    for (let i = 0; i < size * size; i += 1) {
-      const h = height[i], r = receiver[i], logArea = Math.log10(area[i]), logRiver = LOG_RIVER - 0.3 * glow
-      water[i] = 0
-      if (logArea <= logRiver || h <= 0.5 || r === i) continue
-      const run = (Math.abs((i % size) - (r % size)) + Math.abs(((i / size) | 0) - ((r / size) | 0))) === 2 ? CELL_M * Math.SQRT2 : CELL_M
-      const power = Math.sqrt(area[i]) * Math.max(0, h - height[r]) / run
-      const cutting = Math.min(1, (power / STREAM_POWER_FULL) * (1 + 1.2 * glow))
-      const width = Math.min(1, (logArea - logRiver) / (LOG_TRUNK - logRiver))
-      water[i] = Math.min(1, cutting * (0.45 + 0.55 * width) * (1 + 0.5 * glow))
-    }
-    this.soften(water)
-    for (let i = 0; i < size * size; i += 1) {
-      const h = height[i]
-      positions[i * 3 + 1] = shape[i] * KM * VERTICAL_EXAGGERATION
-      elevationColour(h, out)
-      // 陡坡上挂不住土，露出岩石。
-      const r = receiver[i]
-      const drop = r === i ? 0 : (h - height[r]) / CELL_M
-      const bare = Math.max(0, Math.min(0.85, (drop - 0.34) * 2.4)) * (h < 2500 ? 1 : 0.35)
-      out[0] += (BARE_ROCK[0] - out[0]) * bare
-      out[1] += (BARE_ROCK[1] - out[1]) * bare
-      out[2] += (BARE_ROCK[2] - out[2]) * bare
-      if (rock[i] < 1) {
-        const t = 0.4 * (1 - rock[i]) / (1 - HARD_ROCK_FACTOR)
-        out[0] += (HARD_ROCK[0] - out[0]) * t
-        out[1] += (HARD_ROCK[1] - out[1]) * t
-        out[2] += (HARD_ROCK[2] - out[2]) * t
-      }
-      // 河只画在“正在下切”的地方：河流功率 √A·S 越大越蓝。低地上水流得慢，颜色就淡。
-      // “看”的时候河更宽、更亮：细一些的支流也画出来，树枝的形状才看得清。
-      const wet = Math.min(1, water[i] * 1.7)
-      out[0] += (river[0] - out[0]) * wet
-      out[1] += (river[1] - out[1]) * wet
-      out[2] += (river[2] - out[2]) * wet
-      colours[i * 3] = out[0]
-      colours[i * 3 + 1] = out[1]
-      colours[i * 3 + 2] = out[2]
-    }
-    position.needsUpdate = true
-    colour.needsUpdate = true
-    this.terrain.geometry.computeVertexNormals()
+  /** 画不过来的设备，少画一些像素。 */
+  private keepUp(seconds: number) {
+    if (this.fine.on || seconds > 0.2) return
+    this.slow = this.slow * 0.97 + (seconds > 0.024 ? 0.03 : 0)
+    if (this.slow < 0.5 || this.scale < 0.6) return
+    this.scale *= 0.84
+    this.slow = 0
+    this.resize(this.viewport.width, this.viewport.height)
+  }
 
-    // 雨：数量和速度跟着降雨倍数走。
-    const visible = Math.round(RAIN_STREAKS * Math.min(1, 0.18 + view.rain * 0.32))
-    this.rain.geometry.setDrawRange(0, visible * 2)
-    this.rain.material.opacity = 0.18 + Math.min(0.3, view.rain * 0.1)
-    if (!view.reducedMotion) {
-      const fall = frameSeconds * (16 + view.rain * 4)
-      for (let k = 0; k < visible; k += 1) {
-        const o = k * 6
-        let y = this.rainDrops[o + 1] - fall
-        if (y < 0) y += 22
-        this.rainDrops[o + 1] = y
-        this.rainDrops[o + 4] = y + 0.9
-      }
-      ;(this.rain.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
-    }
-
-    this.frame(view, frameSeconds)
-    this.renderer.render(this.scene, this.camera)
+  /** 画面上这一点的地面在海拔多少（公里，已放大）。 */
+  private ground(x: number, z: number): number {
+    const land = this.newest?.land
+    if (!land) return 0
+    const gx = (x / SPAN_KM + 0.5) * (GRID - 1)
+    const gy = (z / SPAN_KM + 0.5) * (GRID - 1)
+    if (gx < 0 || gy < 0 || gx > GRID - 1 || gy > GRID - 1) return 0
+    return Math.max(0, land[(Math.round(gy) * GRID + Math.round(gx)) * 4]) * TALL * 0.001
   }
 
   /** 屏幕坐标（相对画布）→ 格点坐标；没点到地块时返回 null。 */
-  pick(x: number, y: number): { gx: number; gy: number } | null {
+  pick(x: number, y: number): readonly [number, number] | null {
     const { width, height } = this.viewport
-    const ndc = new THREE.Vector2((x / width) * 2 - 1, -(y / height) * 2 + 1)
-    this.raycaster.setFromCamera(ndc, this.camera)
-    const hit = this.raycaster.intersectObject(this.terrain, false)[0]
-    let point = hit?.point
-    if (!point) {
-      // 点在地块外沿时，退回到海平面上取最近的格点，手指不会“打滑”。
-      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
-      const target = new THREE.Vector3()
-      if (!this.raycaster.ray.intersectPlane(plane, target)) return null
-      const half = this.width / 2
-      if (Math.abs(target.x) > half * 1.15 || Math.abs(target.z) > half * 1.15) return null
-      point = target
+    const ray = new THREE.Vector3((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
+    if (ray.y > -0.01) return null
+    const at = this.camera.position.clone()
+    const stride = 0.12
+    for (let k = 0; k < 900; k += 1) {
+      at.addScaledVector(ray, stride)
+      if (at.y > this.ground(at.x, at.z)) continue
+      const gx = (at.x / SPAN_KM + 0.5) * (GRID - 1)
+      const gy = (at.z / SPAN_KM + 0.5) * (GRID - 1)
+      const inside = (v: number) => Math.max(GRID * 0.12, Math.min(GRID * 0.88, v))
+      if (gx < -10 || gy < -10 || gx > GRID + 10 || gy > GRID + 10) return null
+      return [inside(gx), inside(gy)]
     }
-    const gx = (point.x / this.width + 0.5) * (this.size - 1)
-    const gy = (point.z / this.width + 0.5) * (this.size - 1)
-    return {
-      gx: Math.max(1, Math.min(this.size - 2, gx)),
-      gy: Math.max(1, Math.min(this.size - 2, gy)),
-    }
+    return null
   }
 
-  /** 格点 → 屏幕坐标，用来放“按住这里”的提示。 */
-  project(gx: number, gy: number, heightM: number): { x: number; y: number } {
-    const point = new THREE.Vector3(
-      (gx / (this.size - 1) - 0.5) * this.width,
-      heightM * KM * VERTICAL_EXAGGERATION,
-      (gy / (this.size - 1) - 0.5) * this.width,
-    ).project(this.camera)
-    return {
-      x: ((point.x + 1) / 2) * this.viewport.width,
-      y: ((1 - point.y) / 2) * this.viewport.height,
-    }
+  /** 格点 → 屏幕坐标。 */
+  project(gx: number, gy: number, lift = 0): { x: number; y: number } {
+    const x = (gx / (GRID - 1) - 0.5) * SPAN_KM
+    const z = (gy / (GRID - 1) - 0.5) * SPAN_KM
+    const point = new THREE.Vector3(x, this.ground(x, z) + lift, z).project(this.camera)
+    return { x: ((point.x + 1) / 2) * this.viewport.width, y: ((1 - point.y) / 2) * this.viewport.height }
+  }
+
+  /** 分享卡片要的当前画面：重画一次，马上读出来。 */
+  capture(): string | null {
+    this.renderer.render(this.world, this.camera)
+    return this.renderer.domElement.toDataURL('image/jpeg', 0.9)
   }
 
   dispose() {
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.redo)
     for (const item of this.disposables) item.dispose()
     this.renderer.dispose()
   }

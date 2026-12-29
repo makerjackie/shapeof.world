@@ -1,291 +1,81 @@
-/* ============================================================
-   Earth & Nature · 雨水雕山（一块被推高、被雨水刻出河谷的地）
-   一整屏活的地块；问题浮在上面，底部一张卡片走完五拍。
-   ============================================================ */
-.ean-experience {
-  --world-accent: #ffd27a;
-  --ean-ink: #eef3ef;
-  --ean-muted: #a7b6b8;
-  --ean-accent: #ffd27a;
-  --ean-river: #8be8ff;
-  --ean-good: #8fe0a8;
-  --ean-miss: #ffa08a;
-  --ean-line: rgba(238, 243, 239, 0.16);
-  --ean-card: rgba(9, 15, 20, 0.84);
-  --beat-ink: var(--ean-ink);
-  --beat-muted: var(--ean-muted);
-  --beat-line: var(--ean-line);
-  --beat-accent: var(--ean-accent);
-  --beat-good: var(--ean-good);
-  --beat-miss: var(--ean-miss);
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: #0b1218;
-  color: var(--ean-ink);
+/* 雨后清晨：灰白的天，深墨色的字，一种松绿。 */
+.experience-page:has(.ean-canvas) {
+  --experience-ink: #3d474a; --experience-ink-strong: #1c2527; --experience-hover: #1c252714;
+  --experience-icon-shadow: 0 0 0 transparent; --experience-brand-shadow: none; --experience-shade: 0;
+  background: #c9cecd;
+}
+.wk:has(> .ean-canvas) {
+  --wk-ink: #1c2527; --wk-soft: #46524f; --wk-accent: #24574a; --wk-rule: #1c252724; --wk-behind: none;
+  --wk-glass: #f7f8f5e8; --wk-glass-shadow: 0 8px 30px #1c25271f;
+  color-scheme: light; background: #c9cecd;
+}
+.wk .ean-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; outline: none; }
+.wk .ean-canvas:is([data-step='open'], [data-step='rest']) { cursor: grab; }
+.wk .ean-canvas:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -4px; }
+
+.wk:has(> .ean-canvas) .wk-title { text-shadow: 0 0 18px #dfe3e2, 0 0 5px #dfe3e2b0; }
+.wk:has(> .ean-canvas) .wk-title::after { display: none; }
+.wk:has(> .ean-canvas) .wk-title > p:not(.wk-kicker) { color: #2e393b; font-size: 15px; line-height: 1.7; }
+.wk:has(> .ean-canvas) .wk-title.is-opening { top: calc(var(--wk-top) + 5cqh); transform: none; }
+/* 英文标题长一倍，排成一行，小字就还在天上，不压到山脊。 */
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk:has(> .ean-canvas) .wk-title.is-opening { max-width: 62cqw; }
+  .wk:has(> .ean-canvas) .wk-title.is-opening:lang(en) h1 { font-size: clamp(38px, 4.5cqw, 94px); }
+  /* 下雨的时候地面发暗，字后面留一团薄雾。 */
+  .ean-title::before { content: ''; position: absolute; inset: 0 45% 45% 0; background: radial-gradient(100% 78% at 0 26%, #dfe4e3c2, #dfe4e39e 34%, #dfe4e34d 66%, #dfe4e300); pointer-events: none; }
+}
+.wk:has(> .ean-canvas) :is(.wk-steps-tab > button, .wk-steps-back) { color: #3d474a; }
+.wk:has(> .ean-canvas) .wk-steps-tab[data-here] { background: #1c25270f; }
+.wk:has(> .ean-canvas) .wk-steps-tab[data-here] > button { color: #1c2527; }
+.wk:has(> .ean-canvas) .wk-steps-marks button::before { background: #1c252729; }
+.wk:has(> .ean-canvas) .wk-next { color: #fff; }
+.wk:has(> .ean-canvas) .wk-tabs [aria-pressed='true'] { background: #1c252712; }
+.wk:has(> .ean-canvas) .wk-transport :is(span, output) { color: #3d474a; }
+.wk:has(> .ean-canvas) .wk-transport .wk-round { background: #24574a1f; }
+.wk:has(> .ean-canvas) .wk-transport > div:not(:has(.wk-round)) { padding-left: 20px; }
+.wk:has(> .ean-canvas) .wk-card-body { color: #333e40; }
+.wk:has(> .ean-canvas) .wk-tools .wk-round { background: var(--wk-glass); box-shadow: 0 2px 10px #1c252724; }
+.wk:has(> .ean-canvas) .wk-slider { --wk-track: #1c252733; }
+.wk:has(> .ean-canvas) .wk-slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #1c252733 var(--filled)); }
+.wk:has(> .ean-canvas) .wk-slider::-moz-range-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #1c252733 var(--filled)); }
+@media (hover: hover) {
+  .wk:has(> .ean-canvas) .wk-round:enabled:hover,
+  .wk:has(> .ean-canvas) .wk-tabs button:hover,
+  .wk:has(> .ean-canvas) .wk-steps-tab:not([data-here]) > button:hover { background: #1c252712; }
+  .wk:has(> .ean-canvas) .wk-tools .wk-round:hover { background: #fff; }
+  .wk:has(> .ean-canvas) .wk-next:hover { background: #1b463b; }
 }
 
-.ean-canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  cursor: pointer;
-  outline: none;
-}
-.ean-experience.is-ask .ean-canvas {
-  cursor: default;
-}
-.ean-canvas:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--ean-accent);
-}
+/* 山顶的高度：一根细线，一个数。全页只有这一个读数。 */
+.ean-peak, .ean-hint { position: absolute; z-index: 2; top: 0; left: 0; pointer-events: none; will-change: transform; }
+.ean-peak[hidden], .ean-hint[hidden] { display: none; }
+.ean-peak::before { content: ''; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 34px; background: #1c2527; }
+.ean-peak span { position: absolute; bottom: 36px; left: 0; display: flex; align-items: baseline; gap: 4px; transform: translateX(-50%); color: #1c2527; font-size: 14px; font-weight: 560; white-space: nowrap; text-shadow: 0 0 2px #eef1efd9, 0 0 7px #eef1ef, 0 0 16px #eef1ef, 0 0 26px #eef1efb8; }
+.ean-peak b { font-size: 24px; font-weight: 640; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.ean-hint span { position: absolute; top: -13px; left: 0; padding: 5px 12px; border-radius: 20px; background: #1c2527e0; color: #fff; font-size: 13px; line-height: 1.3; white-space: nowrap; transform: translateX(-50%); }
 
-.ean-fallback {
-  position: absolute;
-  inset: 40% 16px auto;
-  margin: 0;
-  text-align: center;
-  color: var(--ean-muted);
-}
+.ean-fallback { position: absolute; z-index: 2; inset: 40% 16px auto; text-align: center; }
 
-/* ---------- 地块上的提示：按住这里 / 你的手 ---------- */
-.ean-hint,
-.ean-hand {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  will-change: transform;
-}
-.ean-hint[hidden],
-.ean-hand[hidden] {
-  display: none;
-}
-.ean-hint-ring,
-.ean-hand-ring {
-  position: absolute;
-  width: 74px;
-  height: 74px;
-  margin: -37px 0 0 -37px;
-  border: 2px solid var(--ean-accent);
-  border-radius: 50%;
-}
-.ean-hint-ring {
-  animation: ean-pulse 1.4s ease-out infinite;
-}
-.ean-hand-ring {
-  width: 92px;
-  height: 92px;
-  margin: -46px 0 0 -46px;
-  box-shadow: 0 0 18px rgba(255, 210, 122, 0.45);
-}
-.ean-hint-text,
-.ean-hand-text {
-  position: absolute;
-  top: 48px;
-  left: 0;
-  transform: translateX(-50%);
-  padding: 4px 10px;
-  border-radius: 99px;
-  background: rgba(9, 15, 20, 0.78);
-  color: var(--ean-accent);
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.ean-hand-text {
-  top: -82px;
-}
-@keyframes ean-pulse {
-  0% { transform: scale(0.6); opacity: 1; }
-  100% { transform: scale(1.35); opacity: 0; }
-}
+.ean-chart { margin: 0; }
+.ean-chart svg { display: block; width: 100%; height: 86px; border-bottom: 1px solid #1c252740; }
+.ean-chart polyline { fill: none; stroke: var(--wk-accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ean-chart figcaption { display: flex; justify-content: space-between; gap: 10px; margin-top: 5px; color: var(--wk-soft); font-size: 12px; }
+.ean-facts { display: grid; gap: 6px; margin: 0; }
+.ean-facts div { display: flex; justify-content: space-between; gap: 14px; }
+.ean-facts dt { color: var(--wk-soft); }
+.ean-facts dd { margin: 0; color: var(--wk-ink); font-weight: 560; text-align: right; font-variant-numeric: tabular-nums; }
+.wk .ean-note { color: var(--wk-soft); font-size: 12px; line-height: 1.6; }
 
-/* ---------- 底部卡片 ---------- */
-.ean-card {
-  position: absolute;
-  left: 50%;
-  bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px));
-  transform: translateX(-50%);
-  display: grid;
-  gap: 12px;
-  width: min(560px, calc(100% - 32px));
-  max-height: 58%;
-  overflow-y: auto;
-  padding: 16px 18px;
-  border: 1px solid var(--ean-line);
-  border-radius: 18px;
-  background: var(--ean-card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-sizing: border-box;
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(> .ean-canvas) .wk-title.is-opening { top: calc(var(--wk-top) + 14px); }
+  .ean-peak b { font-size: 21px; }
 }
-/* 量得到标题自己的高度：手机上画面从它下面开始。 */
-.ean-title { position: static; }
-@media (max-width: 720px) {
-  .ean-title { position: absolute; z-index: 6; inset: 0 0 auto; pointer-events: none; }
-  .ean-title .wk-title { position: relative; margin-bottom: 0; }
-}
-.ean-card[hidden] { display: none; }
-.ean-card p {
-  margin: 0;
-  line-height: 1.6;
-}
-.ean-card button,
-.ean-card a {
-  font: inherit;
-  color: inherit;
-}
-/* 五拍外壳的卡片内容：只写和外壳默认不一样的地方。 */
-.ean-experience .beat-skip {
-  display: inline-block;
-  min-height: 0;
-  padding: 0;
-  color: var(--ean-muted);
-  font-size: 13px;
-}
-.ean-skip {
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ean-muted) !important;
-  font-size: 13px !important;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.ean-accent {
-  color: var(--ean-accent);
-  font-weight: 700;
-}
-.ean-note {
-  font-size: 13px;
-  color: var(--ean-muted);
-}
-.ean-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.ean-ghost {
-  padding: 9px 14px;
-  border: 1px solid var(--ean-line);
-  border-radius: 99px;
-  background: none;
-  color: var(--ean-ink);
-  cursor: pointer;
-}
-.ean-card button:focus-visible,
-.ean-card a:focus-visible,
-.ean-card input:focus-visible {
-  outline: 2px solid var(--ean-accent);
-  outline-offset: 2px;
-}
-
-/* ---------- 读数 ---------- */
-.ean-stats {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  gap: 4px 16px;
-  align-items: end;
-  font-variant-numeric: tabular-nums;
-}
-.ean-stats div {
-  display: grid;
-  gap: 1px;
-}
-.ean-stats small {
-  color: var(--ean-muted);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-}
-.ean-stats strong {
-  font-size: 17px;
-}
-.ean-stats em {
-  color: var(--ean-muted);
-  font-size: 12px;
-  font-style: normal;
-}
-.ean-spark {
-  width: 100%;
-  height: 34px;
-}
-.ean-spark polyline {
-  fill: none;
-  stroke: var(--ean-river);
-  stroke-width: 1.6;
-  vector-effect: non-scaling-stroke;
-}
-
-/* ---------- 实验室 ---------- */
-.ean-tools {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--ean-line);
-  border-radius: 99px;
-}
-.ean-tools button {
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 99px;
-  background: none;
-  color: var(--ean-muted);
-  cursor: pointer;
-}
-.ean-tools button[aria-pressed='true'] {
-  background: var(--ean-accent);
-  color: #17120a;
-  font-weight: 700;
-}
-.ean-slider {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-  font-size: 14px;
-}
-.ean-slider input {
-  width: 100%;
-  accent-color: var(--ean-river);
-}
-.ean-slider output {
-  min-width: 6.5em;
-  color: var(--ean-muted);
-  font-size: 13px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 海报取景：只留地块。 */
-.ean-experience.is-capture .ean-title,
-.ean-experience.is-capture .ean-card,
-.ean-experience.is-capture .ean-hint,
-.ean-experience.is-capture .ean-hand {
-  display: none;
-}
-
-@media (max-width: 520px) {
-  .ean-card {
-    padding: 14px;
-    gap: 10px;
-  }
-  .ean-stats {
-    grid-template-columns: auto auto;
-  }
-  .ean-stats-chart {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ean-hint-ring {
-    animation: none;
-  }
+/* 手机横着拿：字排在左边一窄条里，山让到右边，字后面停一团雾。 */
+@container (max-height: 510px) and (orientation: landscape) {
+  .ean-title::before { content: ''; position: absolute; inset: 0 34% 0 0; background: radial-gradient(100% 92% at 0 32%, #e4e8e7f5 0 44%, #e4e8e7c7 62%, #e4e8e75c 82%, #e4e8e700); pointer-events: none; }
+  .wk:has(> .ean-canvas) .ean-title .wk-title { top: calc(var(--wk-top) - 2px); max-width: 35cqw; }
+  .wk:has(> .ean-canvas) .wk-title > p:not(.wk-kicker) { font-size: 13px; line-height: 1.55; }
+  .wk:has(> .ean-canvas) .wk-tabs { top: auto; bottom: calc(var(--wk-rail) + 104px); left: var(--wk-edge); transform: none; }
+  .wk:has(> .ean-canvas) .wk-card { left: auto; }
+  .ean-peak b { font-size: 20px; }
 }
