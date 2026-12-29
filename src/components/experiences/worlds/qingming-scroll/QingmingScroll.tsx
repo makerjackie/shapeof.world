@@ -187,7 +187,7 @@ export function QingmingScroll({ controls }: { controls: ExperienceControls }) {
               {report.beams.map((on, i) => <button key={i} type="button" aria-pressed={on} onClick={() => { setTried(true); engine.current?.pull(i) }}><i aria-hidden="true" /><span>{tx('横木')} {i + 1}</span></button>)}
             </div>
           )}
-          {lesson === 'load' && <Transport label={tx('桥上有多少人')} value={people} min={0} max={400} step={10} start={tx('空')} end={tx('挤满')} readout={`${people} ${tx('人')} · ${bend < 0.095 ? '< 0.1' : bend.toFixed(1)} mm`} onChange={v => { setTried(true); setPeople(v) }} note={tx('毫米数是桥顶被压弯多少，只算木头本身，没算绳结松动。画面里的人比这个数少。')} />}
+          {lesson === 'load' && <Transport label={tx('桥上有多少人')} value={people} min={0} max={400} step={10} start={tx('空')} end={tx('挤满')} readout={`${people} ${tx('人')}`} onChange={v => { setTried(true); setPeople(v) }} note={(bend < 0.095 ? tx('桥顶压弯不到 0.1 毫米。只算木头，没算绳结松动。人画少了一些。') : tx('桥顶压弯约 {n} 毫米。只算木头，没算绳结松动。人画少了一些。').replace('{n}', bend.toFixed(1)))} />}
         </>
       )}
       {mode === 'walk' && (
