@@ -155,4 +155,8 @@
   .hospital-slice label { gap: 4px; margin-top: 0; font-size: 12px; }
   .hospital-count b { font-size: 16px; }
 }
+/* The smallest phones held sideways: the buttons stand higher than the count beside the beds. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.hospital-line) .hospital-stage .wk-tools { bottom: calc(var(--wk-rail) + 160px); }
+}
 @media (prefers-reduced-motion: reduce) { .hospital-up svg { animation: none; } }
