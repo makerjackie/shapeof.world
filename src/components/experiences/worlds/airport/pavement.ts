@@ -24,7 +24,7 @@ export function materialFor(kind: Surface) {
         }
       }
     }
-    const col = concrete ? [151, 153, 152] : grass ? [91, 105, 65] : tile ? [185, 184, 179] : [69, 74, 78]
+    const col = concrete ? [150, 148, 144] : grass ? [88, 103, 56] : tile ? [186, 182, 175] : [70, 71, 73]
     for (let i = 0; i < field.length; i++) {
       for (let c = 0; c < 3; c++) img.data[i * 4 + c] = col[c] + field[i]
       img.data[i * 4 + 3] = 255
@@ -157,7 +157,7 @@ export function lights(parent: T.Object3D, points: { pos: XYZ; color: string; si
 /** The mast at A12 lights the actual service vehicles. A second UV set
  * repeats the pools of the other high masts, 54 m apart, on the concrete
  * without adding a separate dynamic light for every stand. */
-function apronLighting(scene: T.Scene, slab: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>) {
+function apronLighting(scene: T.Scene, slab: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>, soak: (material: T.Material) => void) {
   const map = painted(1152, 224, (g, w, h) => {
     g.scale(w / 290, h / 54)
     g.translate(148, 27)
@@ -186,6 +186,7 @@ function apronLighting(scene: T.Scene, slab: T.Mesh<T.PlaneGeometry, T.MeshStand
   for (let i = 0; i < v.count; i++) uv.setXY(i, v.getX(i) / 290 + .5, v.getY(i) / 54 + .5)
   slab.geometry.setAttribute('uv1', uv)
   const mat = slab.material = slab.material.clone()
+  soak(mat)
   mat.lightMap = map
   mat.lightMapIntensity = 0
   const key = new T.SpotLight('#ffe2b9', 0, 68, .697, .76, 2)
@@ -283,12 +284,13 @@ function windsock(b: Batch, x: number, z: number) {
   }
 }
 
-export function airfield(scene: T.Scene) {
+export function airfield(scene: T.Scene, soak: (material: T.Material) => void) {
   const grass = materialFor('grass'), concrete = materialFor('concrete'), asphalt = materialFor('asphalt')
+  soak(concrete.mat); soak(asphalt.mat)
   const bg = new Batch(), lamps: Parameters<typeof lights>[1] = []
   const white = '#f6f5ec', yellow = '#f9b32f', dark = '#333534', red = '#c94535'
   infield(scene, grass)
-  const lightApron = apronLighting(scene, slab(scene, concrete, -3, 0, 0, 290, 768))
+  const lightApron = apronLighting(scene, slab(scene, concrete, -3, 0, 0, 290, 768), soak)
   const curves = paving(scene, asphalt)
   slab(scene, concrete, 57, -.091, 0, 365, 3138)
   // A continuous taxi lane links the three piers with the parallel taxiway.

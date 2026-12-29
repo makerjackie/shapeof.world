@@ -83,6 +83,9 @@ export function returnTrain(f: number) {
   }
 }
 
+/** The bags leave the sorting hall five minutes before they reach the hold. */
+export const dispatchAt = (m: number, p: Plan) => ramp(m, 13 + p.heldBags, 18 + p.heldBags)
+
 /** The belt stops short until the cargo door is up, then advances the last
  * 1.63 m at sill height. Withdraw the nose before tipping the bed down. */
 export function equipmentAt(m: number, p: Plan) {
@@ -90,7 +93,7 @@ export function equipmentAt(m: number, p: Plan) {
   const advance = 9.37 * envelope(m, .52, 1.53, c - .38, c - .06)
     + 1.63 * envelope(m, 2.3, 2.64, c - .98, c - .75)
   const lift = envelope(m, .86, 1.82, p.catering - .66, p.catering - .01)
-  const tanker = envelope(m, 8, 9.1, p.fuel - .65, p.fuel)
+  const tanker = envelope(m, 8 + p.heldFuel, 9.1 + p.heldFuel, p.fuel - .65, p.fuel)
   return { advance, lift, tanker }
 }
 

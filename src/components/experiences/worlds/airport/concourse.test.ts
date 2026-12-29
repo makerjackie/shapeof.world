@@ -1,48 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { GATE } from './bridge'
-import { BOARD_READ, gateAngle, gateWalk, hallWalk, passage, TRANSIT_READ, WAITING } from './concourse'
+import { BENCHES, BOARD_READ, gateWalk } from './concourse'
+import { checkIn, COUNTER } from './counter'
 
 const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
 
 describe('airport concourse', () => {
-  it('scans at the two physical readers and meets the next shot at the entrance to the queue', () => {
-    expect(hallWalk(TRANSIT_READ).z).toBeCloseTo(-40.5)
+  it('reads the pass at the gate and clears the last post of the queue', () => {
     expect(gateWalk(BOARD_READ).x).toBeCloseTo(38.54, 2)
-    expect(distance(hallWalk(1), gateWalk(0))).toBeCloseTo(0)
-    expect(hallWalk(1).y).toEqual(gateWalk(0).y)
-  })
-  it('keeps the moving lanes, queue and waiting groups separated', () => {
-    const people = WAITING.standing
-    for (const a of people) {
-      expect(people.every(b => b === a || distance(a, b) > 1.17)).toBe(true)
-    }
-    let clearance = Infinity, separation = Infinity, queue = Infinity
+    let barrier = Infinity, queue = Infinity
     for (let i = 0; i <= 250; i++) {
-      const u = i / 250, hero = hallWalk(u), gate = gateWalk(u)
-      for (let j = 0; j < 12; j++) {
-        const p = passage(j, 13 * u)
-        separation = Math.min(separation, distance(hero, p), distance(gate, p))
-        for (const other of people) clearance = Math.min(clearance, distance(p, other))
-      }
-      for (let j = 1; j <= 13; j++) queue = Math.min(queue, distance(gate, gateWalk((u + j / 14) % 1)))
+      const u = i / 250, pos = gateWalk(u)
+      for (const side of [-1, 1]) barrier = Math.min(barrier, distance(pos, { x: 43.32, z: GATE + side * .78 }))
+      for (let j = 1; j <= 13; j++) queue = Math.min(queue, distance(pos, gateWalk((u + j / 14) % 1)))
     }
-    expect(clearance).toBeGreaterThan(.87)
-    expect(separation).toBeGreaterThan(.68)
+    expect(barrier).toBeGreaterThan(.44)
     expect(queue).toBeGreaterThan(1.1)
   })
-  it('opens the transfer gate before the traveller passes and clears the last post at A12', () => {
-    let glass = Infinity, barrier = Infinity
-    for (let i = 0; i <= 500; i++) {
-      const u = i / 500, pos = hallWalk(u)
-      const a = gateAngle(u)
-      for (const side of [-1, 1]) {
-        for (let j = 0; j < 6; j++) {
-          glass = Math.min(glass, distance(pos, { x: 43.19 + side * (.536 - .101 * j * Math.cos(a)), z: -39.27 + .101 * j * Math.sin(a) }))
-        }
-        barrier = Math.min(barrier, distance(pos, { x: 43.32, z: GATE + side * .78 }))
-      }
+  it('leaves the bay with the bag desk free of seats', () => {
+    for (const { x, z } of BENCHES) expect(x > 40 || Math.abs(z - COUNTER.z) > 8).toBe(true)
+  })
+  it('weighs the case where it stops, then takes it all the way through the curtain', () => {
+    expect(checkIn(.3).z).toBeCloseTo(COUNTER.z)
+    expect(checkIn(.3).weighed).toBe(true)
+    expect(checkIn(1).z).toBeLessThan(COUNTER.hatch - .7)
+    let last = Infinity
+    for (let i = 0; i <= 200; i++) {
+      const { z } = checkIn(i / 200)
+      expect(z).toBeLessThanOrEqual(last + 1e-9)
+      last = z
     }
-    expect(glass).toBeGreaterThan(.43)
-    expect(barrier).toBeGreaterThan(.44)
   })
 })
