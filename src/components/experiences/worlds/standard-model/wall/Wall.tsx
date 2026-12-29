@@ -4,7 +4,7 @@ import { Card, WorldTitle } from '~/components/experiences/world-kit'
 import { museumFacts } from '../museum-data'
 import { museumSources, particleDossiers } from '../particle-dossiers'
 import { particles, type ParticleId } from '../particle-data'
-import { ORDER, PRINTS, WALL } from './prints'
+import { LICENCES, ORDER, PRINTS, WALL } from './prints'
 import './wall.css'
 
 const byId = new Map(particles.map(p => [p.id, p]))
@@ -53,7 +53,7 @@ export function Wall({ en, open, onOpen, title, text }: { en: boolean; open: Par
         <Card key={`card-${open}`} kicker={`${at + 1} / ${ORDER.length}`} title={`${en ? particle.nameEn : particle.name}  ${particle.symbol}`} onClose={() => onOpen(null)} closeLabel={en ? 'Back to the wall' : '回到墙前'}
           onPrevious={() => step(-1)} onNext={() => step(1)} previousLabel={en ? 'Previous' : '上一张'} nextLabel={en ? 'Next' : '下一张'}>
           <p className="smp-line">{print.line[en ? 1 : 0]}</p>
-          <p className="smp-shows" data-drawn={print.drawn}>{print.shows[en ? 1 : 0]}{print.page && <> <a href={print.page} target="_blank" rel="noreferrer">{print.credit}, {print.licence}</a></>}</p>
+          <p className="smp-shows" data-drawn={print.drawn}>{print.shows[en ? 1 : 0]}{print.page && <> <a href={print.page} target="_blank" rel="noreferrer">{print.credit}</a>{en ? ', ' : '，'}{print.cut && (en ? 'cropped, ' : '有剪裁，')}{LICENCES[print.licence] ? <a href={LICENCES[print.licence]} target="_blank" rel="noreferrer license">{print.licence}</a> : en ? 'public domain' : '公有领域'}</>}</p>
           <details>
             <summary>{en ? 'More about it' : '再多说一点'}</summary>
             <dl>

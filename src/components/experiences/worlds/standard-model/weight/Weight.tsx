@@ -42,6 +42,8 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
   const [facts, setFacts] = useState(false), [broken, setBroken] = useState(false), [ready, setReady] = useState(false), [pressed, setPressed] = useState(false)
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), hum = useRef<Hum | null>(null)
   const kg = useRef<HTMLParagraphElement>(null), bottle = useRef<HTMLSpanElement>(null), width = useRef<HTMLElement>(null), number = useRef<HTMLElement>(null)
+  /** Something is being pressed; and the press that emptied it has not been let go of yet. */
+  const down = useRef(false), stale = useRef(false)
   const sideways = useRef(false), now = useRef(step), english = useRef(en); now.current = step; english.current = en
   useShareCapture(useCallback(() => stage.current?.snapshot() ?? null, []))
 
@@ -59,7 +61,7 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
     let s: Stage
     try { s = stage.current = new Stage(host.current!, ART) } catch (error) { console.error(error); setBroken(true); return }
     s.calm = worldPrefersReducedMotion(); if (import.meta.env.DEV) (window as unknown as { __weight?: Stage }).__weight = s
-    s.onReady = () => setReady(true); s.onLevel = setLevel; s.onArrive = () => setArrived(true); s.onEmpty = () => { setEmpty(true); setPressed(false) }
+    s.onReady = () => setReady(true); s.onLevel = setLevel; s.onArrive = () => setArrived(true); s.onEmpty = () => { stale.current = down.current; down.current = false; setEmpty(true); setPressed(false) }
     s.onFrame = ({ kg: weight, places, log, speed, energy }) => {
       const at = now.current
       if (number.current) { const text = sayKg(Math.max(weight, 0)); if (number.current.textContent !== text) number.current.textContent = text }
@@ -114,13 +116,18 @@ export function Weight({ controls, en, step, particle, onStep, onParticle }: {
     return () => { box.removeEventListener('wheel', wheel); box.removeEventListener('pointerdown', down); box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up); window.removeEventListener('keydown', key) }
   }, [step])
 
-  const hold = (on: boolean) => { setPressed(on); stage.current?.hold(on) }
+  const hold = (on: boolean) => { down.current = on; setPressed(on); stage.current?.hold(on) }
   const holding = step !== 'take' || empty ? {} : {
     onPointerDown: (e: Touch<HTMLElement>) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); hold(true) },
     onPointerUp: () => hold(false), onPointerCancel: () => hold(false), onLostPointerCapture: () => hold(false),
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   }
-  const keys = step !== 'take' || empty ? {} : {
+  // The press that emptied it ends on a button that now says "put it back". Only a new press counts.
+  const keys = step !== 'take' ? {} : empty ? {
+    onPointerDownCapture: () => { stale.current = false },
+    onKeyDown: (e: Key<HTMLElement>) => { if (e.repeat && (e.key === ' ' || e.key === 'Enter')) e.preventDefault(); else stale.current = false },
+    onClickCapture: (e: React.MouseEvent) => { if (stale.current && e.detail > 0) { stale.current = false; e.preventDefault(); e.stopPropagation() } },
+  } : {
     onKeyDown: (e: Key<HTMLElement>) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) hold(true) } },
     onKeyUp: (e: Key<HTMLElement>) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); hold(false) } }, onBlur: () => hold(false),
   }

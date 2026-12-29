@@ -33,10 +33,15 @@ export type Print = {
   drawn?: true
   credit: string
   licence: string
+  /** We show only part of it. The licences from CERN ask us to say so. */
+  cut?: true
   page?: string
 }
 
 const DOE = 'U.S. Department of Energy', LBNL = 'Lawrence Berkeley National Laboratory', commons = (name: string) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name.replace(/ /g, '_'))}`
+
+/** The full text of the licences that ask for a link to it. */
+export const LICENCES: Record<string, string> = { CC0: 'https://creativecommons.org/publicdomain/zero/1.0/', 'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/', 'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/' }
 
 /** On the wall in this order: quarks, leptons, then what carries the forces, and the Higgs. */
 export const WALL: readonly (readonly ParticleId[])[] = [['u', 'd', 'c', 's', 't', 'b'], ['e', 've', 'mu', 'vmu', 'tau', 'vtau'], ['gluon', 'gamma', 'z', 'w', 'higgs']]
@@ -44,7 +49,7 @@ export const ORDER = WALL.flat()
 
 export const PRINTS: Record<ParticleId, Print> = {
   u: { image: u, shape: 900 / 640, crop: ['60% 80%', 1.15], line: ['你身上最多的两种夸克之一。一个质子里就有两颗。', 'One of the two quarks you are full of. Every proton has two of them.'],
-    shows: ['一颗质子从左边飞进来，撞出 26 颗带电粒子。约 1973 年，费米实验室的气泡室。', 'A proton flies in from the left and knocks out 26 charged particles. Fermilab bubble chamber, about 1973.'], credit: DOE, licence: 'Public domain', page: commons('HD.6B.235 (11069100644).jpg') },
+    shows: ['一颗质子从右边飞进来，撞出 26 颗带电粒子。约 1973 年，费米实验室的气泡室。', 'A proton flies in from the right and knocks out 26 charged particles. Fermilab bubble chamber, about 1973.'], credit: DOE, licence: 'Public domain', page: commons('HD.6B.235 (11069100644).jpg') },
   d: { image: d, shape: 960 / 768, crop: ['50% 50%', 1], line: ['比上夸克重一倍。两颗它加一颗上夸克，就是中子。', 'Twice as heavy as the up quark. Two of these and one up make a neutron.'],
     shows: ['夸克或胶子被撞飞时，留下的是两束粒子。费米实验室 D0 探测器，电脑画出的真实事例。', 'Knock a quark or gluon loose and you get two sprays of particles. A real event at Fermilab’s D0 detector, drawn by computer.'], credit: DOE, licence: 'Public domain', page: commons('U.S. Department of Energy - Science - 270 007 005 (18199230875).jpg') },
   c: { image: c, shape: 1.25, crop: ['50% 50%', 1], line: ['1974 年 11 月，两个实验室在同一天宣布找到了它。', 'In November 1974 two laboratories announced it on the same day.'],
@@ -76,5 +81,5 @@ export const PRINTS: Record<ParticleId, Print> = {
   w: { image: w, shape: 920 / 820, crop: ['30% 40%', 1.2], line: ['没有它，太阳点不着。', 'Without it the Sun would never have lit.'],
     shows: ['一颗西格玛粒子在这里散开，变出了一颗电子或 μ 子。这种变身得靠 W。伯克利气泡室。', 'A sigma particle falls apart here and an electron or muon appears. Only the W can do that. Berkeley bubble chamber.'], credit: LBNL, licence: 'Public domain', page: commons('Bubble chamber event. Leptonic decay of sigma hyperon, with inset caption. Photograph undated. Bubble Chamber-985A - DPLA - 40b6711c67aa2861885802d1adf0b1b7.jpg') },
   higgs: { image: higgs, shape: 960 / 520, crop: ['50% 50%', 1.05], line: ['1964 年有人说它应该存在，2012 年才找到，等了 48 年。', 'Someone said it ought to exist in 1964. It was found in 2012, 48 years later.'],
-    shows: ['绿色那两道是两颗光子，希格斯粒子散开时就会这样。单看一次还说不准，要攒很多次。欧洲核子中心的 CMS 探测器，2012 年。', 'The two green streaks are photons, which is one way a Higgs falls apart. One event proves nothing; it took a great many. CMS detector at CERN, 2012.'], credit: 'CERN, CMS Collaboration (T. McCauley, L. Taylor)', licence: 'CC BY-SA 3.0', page: commons('3D view of an event recorded with the CMS detector in 2012 at a proton-proton centre of mass energy of 8 TeV.png') },
+    shows: ['绿色那两道是两颗光子，希格斯粒子散开时就会这样。单看一次还说不准，要攒很多次。欧洲核子中心的 CMS 探测器，2012 年。', 'The two green streaks are photons, which is one way a Higgs falls apart. One event proves nothing; it took a great many. CMS detector at CERN, 2012.'], credit: 'CERN, CMS Collaboration (T. McCauley, L. Taylor)', licence: 'CC BY-SA 4.0', cut: true, page: 'https://cds.cern.ch/record/1606503' },
 }

@@ -58,31 +58,30 @@ Yang 等，2018，《物理评论快报》121，212001（<https://doi.org/10.110
 
 ## 粒子墙
 
-照片都从维基共享资源取得，下载时逐张看过许可。除剪裁、缩小外没有改动。
+墙上 17 张，12 张是实拍或当年的实验图，1 张是真实数据画的，4 张是自己画的示意图。2026 年 12 月 29 日逐张核对过：打开维基共享的文件页读许可模板，把原图和墙上的图并排比过，确认是同一张；除剪裁和缩小外没有改动。
 
-| 粒子 | 文件 | 作者 | 许可 |
+| 粒子 | 文件和原始出处 | 作者 | 许可，和依据 |
 |---|---|---|---|
-| 上夸克 | HD.6B.235 | U.S. Department of Energy | 公有领域 |
-| 下夸克 | Science 270 007 005 | U.S. Department of Energy | 公有领域 |
-| 奇夸克 | Bubble Chamber-172A，1959 | Lawrence Berkeley National Laboratory | 公有领域 |
-| 底夸克 | Science 270 010 005 | U.S. Department of Energy | 公有领域 |
-| 电子 | Bubble Chamber-315A，1957 | Lawrence Berkeley National Laboratory | 公有领域 |
-| μ 子 | HD.6D.638 | U.S. Department of Energy | 公有领域 |
-| μ 中微子 | Two-neutrino experiment spark chamber event，1962 | Nevis Laboratories, Columbia University | 公有领域 |
-| 胶子 | Science 270 008 005 | U.S. Department of Energy | 公有领域 |
-| 光子 | Science 270 006 005 | U.S. Department of Energy | 公有领域 |
-| W | Bubble Chamber-985A | Lawrence Berkeley National Laboratory | 公有领域 |
-| Z | Leptonic event in Gargamelle bubble chamber，1973 | CERN | CC BY 4.0 |
-| 希格斯 | CMS 2012 双光子候选事例 | T. McCauley、L. Taylor，CMS Collaboration, CERN | CC BY-SA 3.0。`wall/prints/higgs.webp` 是剪裁过的，同样按 CC BY-SA 3.0 提供 |
+| 上夸克 | HD.6B.235，约 1973 年，费米实验室 30 英寸气泡室。[Flickr 11069100644](https://www.flickr.com/photos/departmentofenergy/11069100644/) | U.S. Department of Energy | 公有领域。能源部自己在 Flickr 上标的是 United States Government Work，维基共享的机器人复核过；模板 PD-USGov-DOE |
+| 下夸克 | 270 007 005，D0 探测器。[Flickr 18199230875](https://www.flickr.com/photos/departmentofenergy/18199230875/) | 同上 | 同上 |
+| 底夸克 | 270 010 005，CDF 探测器。[Flickr 18172727566](https://www.flickr.com/photos/departmentofenergy/18172727566/) | 同上 | 同上 |
+| 胶子 | 270 008 005，CDF 探测器。[Flickr 18200405261](https://www.flickr.com/photos/departmentofenergy/18200405261/) | 同上 | 同上 |
+| 光子 | 270 006 005，CDF 探测器。[Flickr 18199235825](https://www.flickr.com/photos/departmentofenergy/18199235825/) | 同上 | 同上 |
+| μ 子 | HD.6D.638，布鲁克海文的火花室。[Flickr 13472281385](https://www.flickr.com/photos/departmentofenergy/13472281385/) | 同上 | 同上 |
+| 奇夸克 | Bubble Chamber-172A，1959 年 7 月 8 日，剪掉了图注。[国家档案馆 22122732](https://catalog.archives.gov/id/22122732) | Lawrence Berkeley National Laboratory | 公有领域。国家档案馆标 No Copyright, United States；模板 PD-US |
+| 电子 | Bubble Chamber-315A，1957 年 8 月 26 日。[国家档案馆 22123398](https://catalog.archives.gov/id/22123398) | 同上 | 公有领域。国家档案馆标 No Copyright, United States；模板 PD-USGov-DOE |
+| W | Bubble Chamber-985A，没有日期，剪掉了图注。[国家档案馆 22123156](https://catalog.archives.gov/id/22123156) | 同上 | 同上 |
+| μ 中微子 | 1962 年 6 月的 Nevis 报告《Observation of High Energy Neutrino Reactions and the Existence of Two Kinds of Neutrinos》。[HathiTrust 102766520](https://catalog.hathitrust.org/Record/102766520) | Nevis Laboratories, Columbia University | 公有领域。维基共享的说明是 1978 年以前在美国发表、没有版权声明（模板 PD-US-no notice）；报告原件没有亲自翻过，旁证是 HathiTrust 对它开放全文 |
+| Z | Gargamelle 气泡室里的轻子事例，1973 年。[CERN 39468](https://cds.cern.ch/record/39468) | CERN | CC BY 4.0，CERN 的记录页自己这样写（官网防机器人，读的是[互联网档案馆 2022 年的存档](https://web.archive.org/web/20220707040343/http://cds.cern.ch/record/39468)） |
+| 希格斯 | CMS 2012 年双光子候选事例，三维图。[CERN 1606503](https://cds.cern.ch/record/1606503) | T. McCauley、L. Taylor，CMS Collaboration, CERN | CC BY-SA 4.0，CERN 的记录页自己这样写（[2023 年的存档](https://web.archive.org/web/20230519095530/http://cds.cern.ch/record/1606503)）。维基共享写的是 3.0，以 CERN 为准。`wall/prints/higgs.webp` 是剪裁过的，同样按 CC BY-SA 4.0 提供 |
+| 粲夸克 | CMS 2010 年的双 μ 子事例，由 `tools/prints.py` 画成。[CERN 开放数据 700](https://opendata.cern.ch/record/700) | CMS Collaboration | 数据 CC0 1.0，记录页写明；图是自己画的 |
+| 顶夸克、τ 子、电子中微子、τ 中微子 | 按探测器会记下的样子画，`tools/prints.py`，页面上写明是示意图 | 自己 | 自己的作品 |
 
-每张的原页面链接在 `wall/prints.ts`，页面上点开照片也能看到。
+页面上点开一张，能看到作者、原页面和许可；知识共享的几张另外链到许可全文，剪裁过的写明有剪裁。
 
-- 粲夸克那张是真数据：CMS 2010 年公开的双 μ 子事例，CC0，<https://opendata.cern.ch/record/700>，由 `tools/prints.py` 画成。
-- 顶夸克、τ 子、电子中微子、τ 中微子没找到许可清楚的照片，用 `tools/prints.py` 按探测器会记下的样子画，页面上写明是示意图。维基共享上有一张 CDF 顶夸克事例，许可一栏只写“US gov”，而 Fermilab 由承包商运营，依据不牢，没有用。
-- Gargamelle 那张：维基共享的文件页写明 CC BY 4.0，来源是 CERN 文献服务器的记录 <https://cds.cern.ch/record/39468>；搜索引擎收录的这条记录页脚也是 CC-BY-4.0（页面本身有防机器人验证，没能直接打开）。
-- 1962 年火花室那张：同年公开的哥伦比亚大学报告，没有版权声明（PD-US-no notice）。
+- 能源部和伯克利实验室的图，权利说明讲的都是美国法律。国家档案馆的说法也只到“在美国没有版权”，别的国家没有逐国核实。
+- 顶夸克：维基共享上有一张 CDF 事例，许可一栏只写“US gov”，查不到能源部自己发布的原页面，而 Fermilab 由承包商运营，依据不牢，没有用。上面几张费米实验室的图不一样，是能源部自己发布并标明的。
 - CERN 的通用媒体条款（<https://copyright.web.cern.ch/>）只允许教育和资讯用途，要署名，不许转给第三方，也不许用在广告里或让人以为 CERN 背书。这个条件配不上可以再分发的代码仓库，所以墙上只用单独标了知识共享许可的两张（Gargamelle、希格斯），都署名并链到原页面。以后要加 CERN 的照片，也先看那一张有没有单独的许可。
-- 能源部和伯克利实验室的几张，在维基共享上标为美国联邦政府作品或国家档案馆藏品，公有领域；照样署名。
 
 墙上的说法：
 

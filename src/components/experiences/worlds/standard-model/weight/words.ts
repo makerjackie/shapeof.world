@@ -22,7 +22,7 @@ export const drawn: Words = ['示意：真的夸克小到量不出大小，也�
 
 export const take = {
   title: ['拿走里面的能量，还剩多重？', 'Take the energy out. How much is left?'],
-  text: ['按住这团光，别松手。', 'Press and hold the light. Don’t let go.'],
+  text: ['按住这团光，别松手。', 'Hold the light. Don’t let go.'],
   button: ['按住，拿走能量', 'Hold to take it out'],
   again: ['还给它，再来一次', 'Put it back'],
   afterTitle: ['只剩 0.67 公斤', 'Only 0.67 kg left'],
