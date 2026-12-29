@@ -1,9 +1,14 @@
-/* The sky and the magnified drop are drawn on two canvases that fill the stage; everything on top comes from world-kit. */
+/* The sky, the big drop and what is written over them are canvases that fill the stage; everything on top comes from world-kit. */
 .rb-experience { position: absolute; inset: 0; background: #04060a; }
-.rb-sky, .rb-canvas, .rb-notes { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rb-sky, .rb-drop, .rb-canvas, .rb-notes { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Dragging picks a ray on the drop, or swings the camera round the scene. */
 .rb-canvas { cursor: grab; }
 .rb-canvas:active { cursor: grabbing; }
+.rb-drop { visibility: hidden; }
+.rb-experience[data-view='drop'] .rb-canvas { cursor: ns-resize; }
+/* The light leaves the drop towards the lower right corner: keep that corner bright. */
+.rb-experience[data-view='drop']::after { background: none; }
+.wk[data-shade='side']:has(.rb-experience[data-view='drop'])::before { background: linear-gradient(180deg, rgba(2, 6, 13, .5), transparent 104px), linear-gradient(90deg, rgba(2, 6, 13, .7), rgba(4, 9, 15, .3) 26%, transparent 53%), linear-gradient(0deg, rgba(1, 5, 10, .34), transparent 22%); }
 .wk .rb-notes[data-experience-overlay] { z-index: 3; pointer-events: none; }
 /* A dark edge, as through a lens. */
 .rb-experience::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(130% 90% at 50% 38%, transparent 58%, rgba(2, 3, 6, .5) 100%); }
@@ -18,6 +23,22 @@
   .wk:has(.rb-experience[data-step='bows']) .wk-title.is-opening { top: calc(var(--wk-top) + 22px); max-width: 25cqw; transform: none; }
   .wk:has(.rb-experience[data-step='bows']) .wk-title.is-opening h1 { margin-top: 0; font-size: clamp(42px, 3.5cqw, 68px); }
   .wk:has(.rb-experience[data-step='bows']) .wk-title.is-opening > p { max-width: 20cqw; font-size: clamp(14px, 1.05cqw, 19px); }
+}
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk[data-shade='side']:has(.rb-experience[data-view='drop'])::before { background: linear-gradient(180deg, rgba(3, 9, 17, .72), rgba(3, 9, 18, .25) 28%, transparent 49%, transparent 74%, rgba(2, 8, 20, .62) 96%); }
+}
+
+/* The note about the colours starts at the left, clear of the light that leaves the drop. */
+.wk:has(.rb-experience[data-view='drop']) .wk-transport > p { padding-left: 14px; text-align: left; }
+@container (max-width: 720px) { .wk:has(.rb-experience[data-view='drop']) .wk-transport > p { padding: 0; text-align: center; } }
+
+/* Little room: the words keep to the left of the drop, and the note about the colours is left to the world's notes. */
+@container (max-height: 510px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.rb-experience) .wk-title:not(.is-opening) { max-width: 33cqw; }
+}
+@container (max-height: 699px) and (max-aspect-ratio: 9/10) {
+  .wk:has(.rb-experience[data-view='drop']) .wk-transport > p { display: none; }
 }
 
 /* A single sun slider, with a reset at the same place on every attempt. */
@@ -65,7 +86,7 @@
     width: min(27cqw, 272px); padding: 9px 12px; max-height: calc(100cqh - var(--wk-top) - 110px);
   }
   .wk:has(.rb-sun) .wk-card h3 { font-size: 14px; margin-bottom: 4px; }
-  .wk:has(.rb-sun) .wk-card-body { font-size: 12px; gap: 4px; }
+  .wk:has(.rb-sun) .wk-card-body { font-size: 12px; line-height: 1.4; gap: 4px; }
   .rb-samples { flex-wrap: wrap; gap: 2px 8px; }
   .wk .rb-sun .wk-slider { height: 34px; }
 }

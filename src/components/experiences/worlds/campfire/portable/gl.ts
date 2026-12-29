@@ -1,4 +1,6 @@
+import { buildCamp } from './camp'
 import { buildHearth, FLOATS_PER_VERTEX, randomFrom } from './hearth'
+import { NEW_LOG } from './layout'
 import { screenVert, surfaceFrag, surfaceVert } from './materials'
 import { finishFrag, particleFrag, particleVert, volumeFrag } from './plume'
 import { forest } from './forest'
@@ -6,6 +8,8 @@ import { textureData } from './measurement'
 import { CrossSection } from './section'
 import type { SurfaceConstructor } from './render'
 
+/** Room for this many drops beside the sparks. */
+export const WATER_DROPS = 900
 type GL = WebGL2RenderingContext
 type Uniforms = Record<string, WebGLUniformLocation | null>
 
@@ -114,7 +118,6 @@ export const createGL: SurfaceConstructor = (canvas, grid) => {
     }
     const surface = target(ground,depth)
     const volume = target(cloud)
-    const { vertices, indices } = buildHearth(grid.hearth)
     const geometry = (sizes: number[], stride: number, data: Float32Array<ArrayBufferLike>, dynamic = false) => {
       const vao = gl.createVertexArray()!
       arrays.push(vao)
@@ -131,12 +134,18 @@ export const createGL: SurfaceConstructor = (canvas, grid) => {
       })
       return { vao, vbo }
     }
-    const mesh = geometry([3,3,3,3],FLOATS_PER_VERTEX,vertices)
-    const ebo = gl.createBuffer()!
-    buffers.push(ebo)
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ebo)
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
-    const sparkBuffer = new Float32Array(160*8)
+    const solids = [buildHearth(grid.hearth), buildCamp()].map(({ vertices, indices }) => {
+      const { vao } = geometry([3,3,3,3],FLOATS_PER_VERTEX,vertices)
+      const ebo = gl.createBuffer()!
+      buffers.push(ebo)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ebo)
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
+      return { vao, count: indices.length }
+    })
+    const hub = NEW_LOG.a.map((v, i) => (v + NEW_LOG.b[i]) / 2)
+    const along = NEW_LOG.b.map((v, i) => v - NEW_LOG.a[i]), flat = Math.hypot(along[0], along[2])
+    const axis = [along[2] / flat, 0, -along[0] / flat]
+    const sparkBuffer = new Float32Array((160 + WATER_DROPS)*8)
     const sparks = geometry([3,3,2],8,sparkBuffer,true)
     gl.bindVertexArray(null)
     let width = 0, height = 0, w = 0, h = 0
@@ -161,9 +170,9 @@ export const createGL: SurfaceConstructor = (canvas, grid) => {
     }
     const section = new CrossSection()
     let timestamp = -1
-    let key = '', lastGround = -1
+    let key = '', lastGround = -1, lastLook = ''
     return {
-      draw(frame, { camera, slice, blue, light, embers, drift }) {
+      draw(frame, { camera, slice, blue, light, embers, drift, look }) {
         resize()
         if (frame.time !== timestamp) {
           activate(1)
@@ -187,19 +196,31 @@ export const createGL: SurfaceConstructor = (canvas, grid) => {
           if (u.afterglow) gl.uniform1f(u.afterglow,embers)
           if (u.section) gl.uniform4f(u.section,+slice.enabled,+slice.horizontal,slice.offset,slice.opacity)
           if (u.cut) gl.uniform1f(u.cut,+(slice.enabled && slice.cut))
+          if (u.night) gl.uniform1f(u.night,look.night)
+          if (u.gust) gl.uniform1f(u.gust,look.gust)
+          if (u.wet) gl.uniform1f(u.wet,look.wet)
           return u
         }
         const viewKey = [width,height,...camera.pos,...camera.fwd,camera.fovY,slice.enabled,slice.cut,slice.horizontal,slice.offset].join('/')
-        if (viewKey !== key || frame.time - lastGround >= .045) {
+        const lookKey = [...look.log,look.lid,look.night].join('/')
+        if (viewKey !== key || lookKey !== lastLook || frame.time - lastGround >= .045) {
           key = viewKey
+          lastLook = lookKey
           lastGround = frame.time
           gl.bindFramebuffer(gl.FRAMEBUFFER,surface)
           gl.viewport(0,0,width,height)
           gl.enable(gl.DEPTH_TEST)
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-          use(terrain)
-          gl.bindVertexArray(mesh.vao)
-          gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0)
+          const s = use(terrain)
+          gl.uniform4fv(s.logPose,look.log)
+          gl.uniform3fv(s.logHub,hub)
+          gl.uniform3fv(s.logAxis,axis)
+          gl.uniform1f(s.lidY,look.lid)
+          gl.uniform1f(s.charred,look.charred)
+          for (const { vao, count } of solids) {
+            gl.bindVertexArray(vao)
+            gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0)
+          }
           gl.bindVertexArray(null)
           gl.disable(gl.DEPTH_TEST)
         }
@@ -207,21 +228,29 @@ export const createGL: SurfaceConstructor = (canvas, grid) => {
         gl.viewport(0,0,w,h)
         const u = use(flame)
         gl.uniform1f(u.stepLength,grid.n > 30 ? .013 : .018)
-        gl.uniform1f(u.blue,blue ? 2 : .05)
+        gl.uniform1f(u.blue,blue ? 2 : .05+(1-look.soot)*1.15)
+        gl.uniform1f(u.shine,look.soot)
+        gl.uniform1f(u.steam,look.steam)
         gl.uniform3fv(u.advection,drift)
         gl.drawArrays(gl.TRIANGLES,0,3)
         gl.bindFramebuffer(gl.FRAMEBUFFER,null)
         activate(4)
         gl.generateMipmap(T2)
         gl.viewport(0,0,width,height)
-        use(present)
+        gl.uniform2f(use(present).volumeTexel,1/w,1/h)
         gl.drawArrays(gl.TRIANGLES,0,3)
-        if (frame.sparks.length) {
+        const drops = Math.min(WATER_DROPS,look.water.length/6)
+        if (frame.sparks.length || drops) {
           let i = 0
           for (const s of frame.sparks) {
             sparkBuffer[i++] = s.x; sparkBuffer[i++] = s.y; sparkBuffer[i++] = s.z
             sparkBuffer[i++] = s.u; sparkBuffer[i++] = s.v; sparkBuffer[i++] = s.w
             sparkBuffer[i++] = s.temperature; sparkBuffer[i++] = s.diameter
+          }
+          for (let j = 0; j < drops*6; j += 6) {
+            sparkBuffer.set(look.water.subarray(j,j+6),i)
+            sparkBuffer[i+6] = -1; sparkBuffer[i+7] = 3.2 + j%5
+            i += 8
           }
           gl.bindBuffer(gl.ARRAY_BUFFER,sparks.vbo)
           gl.bufferSubData(gl.ARRAY_BUFFER,0,sparkBuffer,0,i)
@@ -229,7 +258,7 @@ export const createGL: SurfaceConstructor = (canvas, grid) => {
           use(flecks)
           gl.enable(gl.BLEND)
           gl.blendFunc(gl.ONE,gl.ONE)
-          gl.drawArrays(gl.POINTS,0,frame.sparks.length)
+          gl.drawArrays(gl.POINTS,0,frame.sparks.length + drops)
           gl.disable(gl.BLEND)
           gl.bindVertexArray(null)
         }

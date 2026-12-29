@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { FIELDS } from '../fields'
-import { D, F, Grid, HEAT, ROOM, STRIDE, T, U, V, W } from './grid'
+import { D, F, Grid, HEAT, ROOM, SMOKE, STRIDE, T, U, V, W } from './grid'
 import { fieldAt, inspect, probe, rotation, textureData } from './measurement'
+import { STILL } from '../bed'
+import { buildCamp } from './camp'
 import { buildHearth, FLOATS_PER_VERTEX } from './hearth'
 import { Plume } from './solver'
 import { DT, Stepper, type Advance } from './stepper'
+import { Water } from './water'
 
 const idle = { count: 0, temperature: 0, diameter: 0, position: [0, 0, 0] as [number, number, number] }
 const controls: Advance = { type: 'advance', fuel: 1, gravity: 1, gustUntil: 0, steps: 12, pop: 0, sample: true }
@@ -21,6 +24,22 @@ describe('coarse-grid combustion', () => {
     const materials = new Set<number>()
     for (let i = 9; i < vertices.length; i += FLOATS_PER_VERTEX) materials.add(Math.floor(vertices[i]))
     expect([...materials]).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  it('builds the camp around it as one finite mesh, clear of the camera path', () => {
+    const { vertices, indices } = buildCamp()
+    expect(vertices.every(Number.isFinite)).toBe(true)
+    expect(indices.every(i => i < vertices.length / FLOATS_PER_VERTEX)).toBe(true)
+    const kinds = new Set<number>()
+    let nearest = Infinity
+    for (let i = 0; i < vertices.length; i += FLOATS_PER_VERTEX) {
+      const kind = Math.floor(vertices[i + 9])
+      kinds.add(kind)
+      if (kind === 9) nearest = Math.min(nearest, Math.hypot(vertices[i], vertices[i + 2]))
+    }
+    expect([...kinds].sort((a, b) => a - b)).toEqual([6, 7, 8, 9, 10, 11, 12])
+    // The camera can move 4.6 m away from the fire.
+    expect(nearest).toBeGreaterThan(4.4)
   })
 
   it('keeps probes, heatmaps, and the visual texture in consistent units', () => {
@@ -91,6 +110,40 @@ describe('coarse-grid combustion', () => {
     expect(b.tip).toBe(0)
     expect(b.tipPosition).toBeNull()
     expect(b.root).toBeNull()
+  })
+
+  it('starves under the cover, feeds on a new log and smokes before that', () => {
+    const grid = new Grid(18), sim = new Plume(grid)
+    const run = (steps: number) => {
+      let mean = 0
+      for (let i = 0; i < steps; i++) { sim.step(DT); mean += sim.chemicalKw / steps }
+      return mean
+    }
+    const smoke = () => { let sum = 0; for (let i = 0; i < grid.length; i++) sum += sim.field[i * STRIDE + SMOKE]; return sum }
+    run(40)
+    const base = run(40), haze = smoke()
+    sim.effects = { ...STILL, vapour: 1 }
+    run(40)
+    expect(smoke()).toBeGreaterThan(haze * 2)
+    sim.effects = { ...STILL, kindle: 1 }
+    run(20)
+    expect(run(40)).toBeGreaterThan(base * 1.1)
+    sim.effects = { ...STILL, cover: 1 }
+    run(30)
+    expect(run(20)).toBeLessThan(base * .01)
+    expect(sim.tip).toBe(0)
+    sim.effects = STILL
+    run(40)
+    expect(run(40)).toBeGreaterThan(base * .8)
+  })
+
+  it('throws water that lands on the coals and then stops', () => {
+    const water = new Water()
+    let most = 0
+    for (let i = 0; i < 60; i++) most = Math.max(most, water.advance(DT, true).length / 6)
+    expect(most).toBeGreaterThan(100)
+    for (let i = 0; i < 40; i++) water.advance(DT, false)
+    expect(water.advance(DT, false).length).toBe(0)
   })
 
   it('returns independent transferable fields and correctly spaced observations', () => {

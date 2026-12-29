@@ -1,19 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { isCandle, publishSetup, readHistorySetup, readSetup, STOPS } from './journey'
+import { ANATOMY } from './anatomy'
+import { isCandle, mainStep, nearest, publishSetup, readHistorySetup, readSetup, STEPS, STOPS } from './journey'
 
 describe('shareable campfire experiment', () => {
-  it('restores all chapters, including the old candle link and an explicit choice from the new bar', () => {
+  it('restores every step and aside, including the old candle link', () => {
     expect(readSetup({},true,false).at).toBe('whole')
     expect(readSetup({ at:'gravity' },false,false).gravity).toBe(.2)
     expect(readSetup({ at:'gravity', g:'0' },false,false).gravity).toBe(0)
     expect(readSetup({ at:'watch' },true,false).at).toBe('watch')
     expect(new Set(STOPS.map(s => s.id)).size).toBe(STOPS.length)
-    for (const { id, chapter } of STOPS) {
+    for (const { id } of STOPS) {
       const url = encodeShareState(publishSetup(readSetup({ at:id },false,false)))
-      expect(isCandle(id)).toBe(chapter === 'candle')
       expect(readSetup(decodeShareState(url),false,false).at).toBe(id)
+      expect(STEPS.some(s => s.id === nearest(id))).toBe(true)
+      expect(isCandle(id)).toBe(['whole','core','luminous','outer','micro'].includes(id))
     }
+  })
+  it('still opens links made before the main line was shortened', () => {
+    const old = ['watch','spectrum','pins',...ANATOMY.map(a => a.id),'section','compare','supply','wind','gravity','meters',
+      'whole','core','luminous','outer','micro']
+    for (const at of old) expect(readSetup({ at },false,false).at).toBe(at === 'supply' ? 'log' : at)
+    expect(readSetup({ at:'supply', fuel:'0' },false,false)).toMatchObject({ at:'log', fuel:1, done:false })
+    expect(readSetup({ at:'wind', slice:'1', h:'1', field:'air', offset:'.3' },false,false))
+      .toMatchObject({ at:'section', slice:{ enabled:true, horizontal:true, field:'air', offset:.3 } })
+  })
+  it('brings back what had been done to the fire', () => {
+    for (const { id } of STEPS) {
+      const link = encodeShareState(publishSetup({ ...readSetup({ at:id },false,false), done:true }))
+      expect(readSetup(decodeShareState(link),false,false).done).toBe(id !== 'watch')
+    }
+    expect(readSetup({ at:'section', did:'1' },false,false).done).toBe(false)
+    expect(mainStep('section')).toBeNull()
   })
   it('recovers conditions and the horizontal cut, including a probe and a rotated view', () => {
     const s = readSetup({ at: 'section', fuel:'1.5', g:'.2', h:'1', field:'age', offset:'.72', alpha:'.48',

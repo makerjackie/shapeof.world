@@ -1,5 +1,6 @@
 import { SIM_DEFAULTS as P } from '../engine/sim.js'
 import { CALIBRATED_SOURCE as source, EARTH_BUOYANCY } from '../calibration'
+import { STILL, type Effects } from '../bed'
 import { gustEnvelope, WIND_X, WIND_Z } from '../wind'
 import { FUEL_PLANE, HEAT_OF_COMBUSTION } from '../measurements'
 import { AGE, BED, D, F, Grid, HEAT, ROOM, S, SMOKE, STRIDE, T, U, V, W, clamp, interpolate, ramp } from './grid'
@@ -29,6 +30,7 @@ export class Plume {
   fuel = 1
   gravity = 1
   gustUntil = 0
+  effects: Effects = STILL
   chemicalKw = 0
   thermalKw = 0
   tip = 0
@@ -46,7 +48,10 @@ export class Plume {
   step(dt: number) {
     if (!(dt > 0) || dt > .05) return
     const { grid, field: from, previous: to, rhs, time } = this
-    const { n, h, dx, emitter, coal, phase, edge, solid } = grid
+    const { n, h, dx, emitter, coal, phase, edge, solid, added, rim } = grid
+    const { cover, kindle, vapour, steam } = this.effects
+    // The cover closes the last gap at the end of its way down.
+    const sealed = cover ** 3, smother = Math.exp(-7 * sealed * dt)
     const fuel = clamp(this.fuel, 0, 2), gravity = clamp(this.gravity)
     const wind = gustEnvelope(this.gustUntil - time)
     const stride = dt / dx
@@ -76,7 +81,7 @@ export class Plume {
       let temp = to[p + T], f = to[p + F], d = to[p + D], soot = to[p + S]
       let weightedAge = to[p + AGE], smoke = to[p + SMOKE], tag = to[p + BED]
       let u = to[p + U], v = to[p + V], w = to[p + W]
-      const burnSite = emitter[i], bed = coal[i]
+      const burnSite = emitter[i] + kindle * added[i] * .8, bed = coal[i]
       if (fuel > 0 && (burnSite > 0 || bed > 0)) {
         // Patches remain attached to their log; the release rate, not the
         // position of the fuel, varies as each patch heats and cools.
@@ -84,7 +89,7 @@ export class Plume {
         const patch = .06 + .94 * ramp(-.45, .52, Math.sin(t * 1.45 + .70 * Math.cos(time * 2.1 - t)))
         const pulse = .75 + .25 * Math.cos(time * 6.1 + t * 1.7 + .95 * Math.sin(time * 4.4 + t))
         const wood = burnSite * patch * pulse * 2.3 * woodRate
-        const char = bed * bedRate * (1 + .78 * Math.sin(t * 2.5 + time * 5.1))
+        const char = bed * bedRate * (1 + 1.4 * wind) * (1 + .78 * Math.sin(t * 2.5 + time * 5.1))
         const blend = 1 - Math.exp(-(wood + char) * (ROOM + temp))
         const woodMix = wood / (wood + char + 1e-10)
         const newFuel = (source.fuelSrc * woodMix + source.bedFuel * (1 - woodMix))
@@ -98,11 +103,29 @@ export class Plume {
         v = Math.max(v, P.srcVel * blend)
         smoke += dt * P.smolder * (1 - patch) * burnSite * fuel
       }
+      // White smoke from the heated log: steam and unburnt gas, still too cool to flame.
+      if (vapour > 0 && added[i] > 0) {
+        const k = vapour * added[i]
+        smoke += dt * .34 * k
+        temp = Math.max(temp, 95 * k)
+        v = Math.max(v, .55 * k)
+      }
+      // Water boiling off the coals takes their heat away and drives a cloud upward.
+      if (steam > 0 && (bed > 0 || burnSite > 0)) {
+        const k = steam * Math.min(1, bed + burnSite)
+        smoke += dt * 1.1 * k
+        temp += (100 - temp) * Math.min(1, dt * 16 * k)
+        v = Math.max(v, 1.25 * k)
+      }
+      if (sealed > .5 && rim[i] > 0) {
+        smoke += dt * .035 * rim[i]
+        v = Math.max(v, .22 * rim[i])
+      }
 
       // All fractions are local to this cell. An oxygen-starved parcel
       // cannot release more energy than its entrained air permits.
       const t0 = ROOM + temp
-      const air = Math.max(0, 1 - f - d)
+      const air = Math.max(0, 1 - f - d) * (1 - sealed)
       const age = Math.min(4, dt + weightedAge / Math.max(f + d, .0001))
       const ignition = ramp(P.ignT - 50, P.ignT + 50, t0)
       const burntHere = ignition > 0 ? Math.min(f, air / P.rs) * (1 - Math.exp(-P.kMix * ignition * dt)) : 0
@@ -121,6 +144,7 @@ export class Plume {
       const radiation = clamp(P.radCool * 970 * soot * th * th * (th ** 4 - .00737), 0, 6000)
       const cooling = 1 - ramp(500, 5000, q)
       temp = Math.max(0, hot - ROOM - radiation * dt) * Math.exp(-COOLING * cooling * dt)
+      if (sealed > 0) { temp *= smother; soot *= smother }
       f *= fuelLoss; d *= dilution
       to[p + T] = temp
       to[p + F] = f

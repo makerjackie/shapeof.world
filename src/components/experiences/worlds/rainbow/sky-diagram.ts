@@ -10,9 +10,9 @@ export function skyDiagram() {
   let previous = '', lastProfile: WeatherFrame['profile'] | undefined
   let image: ImageData
 
-  return ({ camera, eye, sunElevation, profile, bow, second }: WeatherFrame) => {
+  return ({ camera, eye, sunElevation, profile, bow, second, reveal = 1, painted }: WeatherFrame) => {
     const { width, height, position: p, right, forward, up, focal } = camera
-    const key = [width, height, ...p, ...forward, ...eye, sunElevation, bow, second].join(',')
+    const key = [width, height, ...p, ...forward, ...eye, sunElevation, bow, second, reveal, reveal < 1 && painted?.version].join(',')
     if (previous === key && lastProfile === profile) return canvas
     const scale = Math.min(1, Math.sqrt(170000 / (width * height)))
     const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale))
@@ -49,7 +49,10 @@ export function skyDiagram() {
         const deg = Math.acos(clamp(cos, -1, 1)) * 180 / Math.PI
         const idx = Math.floor(deg / stepDeg)
         if (idx >= red.length) continue
-        const gain = (second && deg > 48 ? 2.5 : 1) * bow * 194
+        const shown = reveal < 1 && painted
+          ? reveal + (1 - reveal) * painted.data[Math.min(painted.height - 1, Math.floor((row + .5) / h * painted.height)) * painted.width + Math.min(painted.width - 1, Math.floor((col + .5) / w * painted.width))] / 255
+          : reveal
+        const gain = (second && deg > 48 ? 2.5 : 1) * bow * 194 * shown
         pixels[i] += 7 + Math.max(red[idx] - baseRed[idx] * 0.55, 0) * gain
         pixels[i + 1] += 10 + Math.max(green[idx] - baseGreen[idx] * 0.55, 0) * gain
         pixels[i + 2] += 14 + Math.max(blue[idx] - baseBlue[idx] * 0.55, 0) * gain

@@ -1,8 +1,20 @@
 import { ANATOMY, containAnchor, layoutLabels, type AnatomyId } from './anatomy'
 import { INITIAL_SLICE, projectPoint, slicePoint, type Camera, type Reading, type Slice, type Vec3 } from './fields'
 import type { Pose } from './journey'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { orbit } from './engine/camera.js'
 
+/** Where the camera sits for each step, on wide screens and on tall ones. */
+export const VIEWS = {
+  watch: { wide: { yaw: -2.9, pitch: .085, dist: 2.75, ty: .52 }, tall: { yaw: -2.9, pitch: .12, dist: 3.5, ty: .50 } },
+  log: { wide: { yaw: -2.62, pitch: .19, dist: 1.95, ty: .36 }, tall: { yaw: -2.62, pitch: .20, dist: 2.75, ty: .36 } },
+  soot: { wide: { yaw: -2.9, pitch: .12, dist: 2.05, ty: .44 }, tall: { yaw: -2.9, pitch: .14, dist: 2.9, ty: .42 } },
+  wind: { wide: { yaw: -2.9, pitch: .16, dist: 2.1, ty: .38 }, tall: { yaw: -2.9, pitch: .18, dist: 2.95, ty: .36 } },
+  cover: { wide: { yaw: -2.75, pitch: .17, dist: 2.35, ty: .36 }, tall: { yaw: -2.75, pitch: .2, dist: 3.2, ty: .36 } },
+  water: { wide: { yaw: -3.0, pitch: .20, dist: 2.15, ty: .38 }, tall: { yaw: -3.0, pitch: .22, dist: 3, ty: .36 } },
+  /** After the fire: low by the coals, looking up. */
+  night: { wide: { yaw: -2.9, pitch: -.20, dist: 3.1, ty: .84 }, tall: { yaw: -2.9, pitch: -.12, dist: 3.4, ty: .72 } },
+} satisfies Record<string, { wide: Pose; tall: Pose }>
 const limit = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x))
 export type Positions = Record<AnatomyId, Vec3 | null>
 export type ViewHooks = {
@@ -16,6 +28,8 @@ export type ViewHooks = {
   onReading(reading: Reading | null): void
   onError(error: Error): void
   visibleTip?(): [number, number] | null | undefined
+  /** A tap on the picture where no cut is open. */
+  onTap?(): void
 }
 
 /** Both engines use the same orbit, ray-plane intersection, point readings
@@ -23,7 +37,7 @@ export type ViewHooks = {
  * Save button cannot replace the reading. A new click moves it. */
 export function createView(canvas: HTMLCanvasElement, hooks: ViewHooks) {
   const mobile = () => canvas.clientWidth < 721 && canvas.clientWidth < canvas.clientHeight * 1.15
-  const home = () => ({ yaw: -2.9, pitch: .18, dist: mobile() ? 3.05 : 2.05, ty: mobile() ? .39 : .40 })
+  const home = () => (mobile() ? VIEWS.watch.tall : VIEWS.watch.wide)
   const state = {
     ...home(), fov: 38, paused: false, speed: 1, annotations: false,
     activeAnnotation: null as AnatomyId | null, slice: { ...INITIAL_SLICE },
@@ -32,6 +46,25 @@ export function createView(canvas: HTMLCanvasElement, hooks: ViewHooks) {
   const camera = (): Camera => orbit({
     yaw: state.yaw, pitch: state.pitch, dist: state.dist, target: [0, state.ty, 0], fov: state.fov,
   })
+  let flight: { from: Pose; to: Pose; start: number } | null = null
+  const land = () => { flight = null }
+  /** Moves the camera to a view in 1.2 s. A hand on the picture takes over at any time. */
+  const flyTo = (to: Partial<Pose>) => {
+    const { yaw, pitch, dist, ty } = state, end = { yaw, pitch, dist, ty, ...to }
+    if (worldPrefersReducedMotion()) { land(); Object.assign(state,end); hooks.change(); return }
+    end.yaw = yaw + Math.atan2(Math.sin(end.yaw-yaw),Math.cos(end.yaw-yaw))
+    flight = { from: { yaw, pitch, dist, ty }, to: end, start: performance.now() }
+    hooks.change()
+  }
+  const glide = (now: number) => {
+    if (!flight) return
+    const t = limit((now-flight.start)/1200,0,1), k = 1-(1-t)**3
+    for (const key of ['yaw','pitch','dist','ty'] as const) state[key] = flight.from[key]+(flight.to[key]-flight.from[key])*k
+    if (t >= 1) land()
+    hooks.change()
+  }
+  /** Low enough to look up at the sky, never below the ground. */
+  const lowest = () => Math.max(-.3,Math.asin(limit((.14-state.ty)/state.dist,-1,1)))
   let point: Vec3 | null = null, pinned = false, lastProbe = 0, request = 0
   const clear = () => {
     request++
@@ -64,7 +97,7 @@ export function createView(canvas: HTMLCanvasElement, hooks: ViewHooks) {
   const overlay = (cam: Camera) => {
     const { yaw, pitch, dist, ty } = state
     const stamp = [yaw,pitch,dist,ty].join('/')
-    if (!pointers.size && stamp !== lastPose) {
+    if (!pointers.size && !flight && stamp !== lastPose) {
       lastPose = stamp
       hooks.onPose?.({ yaw, pitch, dist, ty })
     }
@@ -152,19 +185,24 @@ export function createView(canvas: HTMLCanvasElement, hooks: ViewHooks) {
     if (other) {
       const a = Math.hypot(old[0]-other[0],old[1]-other[1])
       const b = Math.hypot(e.clientX-other[0],e.clientY-other[1])
-      state.dist = limit(state.dist*a/Math.max(b,1),.72,7)
+      land()
+      state.dist = limit(state.dist*a/Math.max(b,1),.72,4.6)
       gesture.moved = true
     } else if (gesture.moved || Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y) > 4) {
       gesture.moved = true
+      land()
       state.yaw -= (e.clientX-old[0])*.005
-      state.pitch = limit(state.pitch+(e.clientY-old[1])*.004,-.02,1.25)
+      state.pitch = limit(state.pitch+(e.clientY-old[1])*.004,lowest(),1.25)
     }
     pointers.set(e.pointerId,[e.clientX,e.clientY])
     hooks.change()
   },opts)
   const release = (e: PointerEvent) => {
     if (!pointers.delete(e.pointerId)) return
-    if (e.type === 'pointerup' && gesture && !gesture.moved && state.slice.enabled) pick(e,true)
+    if (e.type === 'pointerup' && gesture && !gesture.moved) {
+      if (state.slice.enabled) pick(e,true)
+      else if (!pointers.size) hooks.onTap?.()
+    }
     hooks.change()
     const a = pointers.values().next().value
     gesture = a ? { x: a[0], y: a[1], moved: true } : null
@@ -176,17 +214,20 @@ export function createView(canvas: HTMLCanvasElement, hooks: ViewHooks) {
   canvas.addEventListener('wheel', e => {
     e.preventDefault()
     hooks.onInteract()
-    state.dist = limit(state.dist*Math.exp(e.deltaY*.001),.72,7)
+    land()
+    state.dist = limit(state.dist*Math.exp(e.deltaY*.001),.72,4.6)
     hooks.change()
   }, { ...opts, passive: false })
   canvas.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (!e.key.startsWith('Arrow') && !['+','=','-','Escape'].includes(e.key)) return
+    land()
     if (e.key === 'ArrowLeft') state.yaw -= .12
     else if (e.key === 'ArrowRight') state.yaw += .12
     else if (e.key === 'ArrowUp') state.pitch = limit(state.pitch+.08,-.02,1.25)
-    else if (e.key === 'ArrowDown') state.pitch = limit(state.pitch-.08,-.02,1.25)
-    else if (e.key === '+' || e.key === '=') state.dist = limit(state.dist*.9,.72,7)
-    else if (e.key === '-') state.dist = limit(state.dist*1.1,.72,7)
+    else if (e.key === 'ArrowDown') state.pitch = limit(state.pitch-.08,lowest(),1.25)
+    else if (e.key === '+' || e.key === '=') state.dist = limit(state.dist*.9,.72,4.6)
+    else if (e.key === '-') state.dist = limit(state.dist*1.1,.72,4.6)
     else if (e.key === 'Escape') clear()
     else return
     e.preventDefault()
@@ -194,10 +235,10 @@ export function createView(canvas: HTMLCanvasElement, hooks: ViewHooks) {
     hooks.change()
   },opts)
   const resetCamera = () => {
-    Object.assign(state, home(), state.annotations ? { pitch: .14, dist: mobile() ? 3.25 : 2.82, ty: .5 } : {})
-    hooks.change()
+    flyTo({ ...home(), ...(state.annotations ? { pitch: .14, dist: mobile() ? 3.25 : 2.82, ty: .5 } : {}) })
   }
   const setSlice = (patch: Partial<Slice>) => {
+    land()
     Object.assign(state.slice,patch)
     if (patch.horizontal !== undefined || patch.offset !== undefined || patch.enabled === false) clear()
     if (patch.enabled) {
@@ -215,9 +256,11 @@ export function createView(canvas: HTMLCanvasElement, hooks: ViewHooks) {
     hooks.change()
   }
   return {
+    look: (view: keyof typeof VIEWS) => flyTo(mobile() ? VIEWS[view].tall : VIEWS[view].wide),
     state, camera, overlay, measure, resetCamera, setSlice,
     point: () => point,
-    setPose(pose: Pose) { Object.assign(state,pose); hooks.change() },
+    flyTo, glide,
+    setPose(pose: Pose) { land(); Object.assign(state,pose); hooks.change() },
     setAnnotations(on: boolean) {
       state.annotations = on
       state.activeAnnotation = null
@@ -236,9 +279,8 @@ export function createView(canvas: HTMLCanvasElement, hooks: ViewHooks) {
         state.annotations = true
         state.activeAnnotation = id
         state.slice.enabled = false
-        Object.assign(state,a.camera)
-        if (id === 'tip') state.ty = limit(.4+(position[1]-.8)*.25,.35,.84)
-        if (id === 'smoke') state.ty = limit(position[1]-.12,.35,1.35)
+        flyTo({ ...a.camera, ...(id === 'tip' ? { ty: limit(.4+(position[1]-.8)*.25,.35,.84) }
+          : id === 'smoke' ? { ty: limit(position[1]-.12,.35,1.35) } : {}) })
       }
       if (current || cut) { pinned = true; read(position) }
       hooks.change()

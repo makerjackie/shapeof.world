@@ -2,18 +2,15 @@ import { observeWorldReducedMotion, useWorldReducedMotion, worldPrefersReducedMo
 import './styles/Rainbow.css'
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Drop, Eye, EyeSlash, PersonSimpleWalk, Rainbow as Bow, SlidersHorizontal, UserFocus } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CloudRain, Drop, Eye, EyeSlash, PersonSimpleWalk, Rainbow as Bow, SlidersHorizontal, Sun, UserFocus } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import {
   buildRainbowProfile,
-  exitDirection,
   rainbowAngleDeg,
   sampleGraded,
-  traceDropRay,
   waterRefractiveIndex,
-  wavelengthToRgb,
   type RainbowProfile,
 } from '~/components/experiences/worlds/rainbow/rainbow-optics'
 import {
@@ -43,7 +40,12 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { encodeShareState, readNumber, readOption, SHARE_STATE_PARAM } from '~/lib/share-state'
 import { worldPath } from '~/lib/world-urls'
-import { dragSun, LONG_NM, MAX_SUN, SHORT_NM, sighting, START_SUN, sunSetting } from './observation'
+import { openGlass } from './drop/glass'
+import { EDGE, FACE, faceImpact, leaves, strands, type Beam, type Order } from './drop/light'
+import { drawNotes, drawPlain, type DropWords } from './drop/notes'
+import { dragAcross, dropPlace } from './drop/place'
+import { drawProbe, FIRST, pageAt, Painted, spotAt, type Spot } from './drop/probe'
+import { dragSun, MAX_SUN, sighting, START_SUN, sunSetting } from './observation'
 import { useRainCue } from './rain-cue'
 import { drawSightGlass } from './sight-glass'
 import { skyDiagram } from './sky-diagram'
@@ -51,13 +53,6 @@ import { SunWindow, type Observation } from './SunWindow'
 
 const WORLD_ID = 'rainbow'
 
-/** Three wavelengths are enough to see dispersion without turning the drop into a smear. */
-const TRACED_NM = [LONG_NM, 550, SHORT_NM]
-const TRACED_COLOURS = TRACED_NM.map((nm) => wavelengthToRgb(nm))
-/** Rays traced through the magnified drop; only the upper half, its mirror image adds nothing. */
-const FAN_RAYS = 26
-/** Angular span of the exit-angle gauge beside the magnified drop. */
-const GAUGE_MAX_DEG = 60
 /**
  * How much of the broad backscatter glow survives grading. Low enough that the
  * inside of the bow is a hint rather than a wash, which is also what keeps the
@@ -74,21 +69,22 @@ const SECONDARY_DEG = rainbowAngleDeg(MID_INDEX, 2)
 /** Edges of the primary bow for the ends of the visible band, as quoted in the copy. */
 const RED_DEG = rainbowAngleDeg(waterRefractiveIndex(660), 1)
 const VIOLET_DEG = rainbowAngleDeg(waterRefractiveIndex(400), 1)
-/** Impact parameter of the Descartes ray for mid-spectrum light. */
-const CAUSTIC_IMPACT = Math.sin(Math.acos(Math.sqrt((MID_INDEX * MID_INDEX - 1) / 3)))
-/** The same for light that reflects twice: cos²i = (n² − 1) / (k² + 2k) with k = 2. */
-const SECONDARY_IMPACT = Math.sin(Math.acos(Math.sqrt((MID_INDEX * MID_INDEX - 1) / 8)))
-
-const DEG = Math.PI / 180
+const LOW = .03, HIGH = .985
+/** The light has gone all the way through, in drop radii along its path. */
+const THROUGH = 14
+/** The drop is carried in the sky, down to the foot of the rain. */
+const groundLine = (camera: Camera) => camera.project([CURTAIN_X_M, 3, 0])?.[1] ?? camera.height * .6
+const inDrop = (step: StepId) => step === 'once' || step === 'angle' || step === 'twice'
 
 type ViewId = 'drop' | 'sky'
 
 const CHAPTERS = ['sky', 'drop', 'change', 'walk'] as const
 type Chapter = (typeof CHAPTERS)[number]
-const STEPS = ['bows', 'once', 'twice', 'gap', 'sun', 'aim', 'mist', 'walk'] as const
+const STEPS = ['bows', 'once', 'angle', 'twice', 'paint', 'gap', 'sun', 'aim', 'mist', 'walk'] as const
 type StepId = (typeof STEPS)[number]
 
 type SceneStore = {
+  step: StepId
   view: ViewId
   magnify: number
   orbit: number
@@ -109,12 +105,25 @@ type SceneStore = {
   labels: boolean
   showSecondary: boolean
   scanning: boolean
+  /** Where the light enters the big drop, from its middle (0) to its edge (1). */
   impact: number
-  colourNotes: boolean
-  /** What the magnified drop shows: only its shape, or the rays through it. */
-  dropDetail: 'sphere' | 'rays'
-  /** Which internal-reflection order the inspected ray follows. */
-  inspectOrder: 1 | 2
+  /** How often the light under the hand bounces inside. */
+  order: Order
+  /** The other bow's light beside it, 0..1. */
+  beside: number
+  besideTarget: number
+  /** Light over the whole face of the drop: what is lit, and whether all of it should be. */
+  face: Float32Array
+  flood: boolean
+  /** How far the light has come on its way in, in drop radii. */
+  front: number
+  /** The most extreme angle found by dragging. */
+  found: number
+  /** The drop carried across the sky, and how much of the bow shows without it. */
+  probe: Spot | null
+  reveal: number
+  revealTarget: number
+  painted: Painted
   /** Progress of the compass sweep that draws the bow's circle, 0..1. */
   sweep: number
   sweepTarget: number
@@ -135,7 +144,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const skyRef = useRef<HTMLCanvasElement>(null)
   const weatherRef = useRef<ReturnType<typeof openWeather>>(null)
   const notesRef = useRef<HTMLCanvasElement>(null)
-  const closeupRef = useRef<{ cx: number; cy: number; radius: number; rotation: number } | null>(null)
+  const dropRef = useRef<HTMLCanvasElement>(null)
+  const glassRef = useRef<ReturnType<typeof openGlass>>(null)
   const incoming = useIncomingShareState()
   const [step, setStep] = useState<StepId>(() => {
     const named = readOption(incoming, 'step', STEPS, 'bows')
@@ -150,10 +160,12 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const [dropRadiusMm, setDropRadiusMm] = useState(0.5)
   const [showSecondary, setShowSecondary] = useState(true)
   const [scanning, setScanning] = useState(false)
+  const [flood, setFlood] = useState(false)
+  const [whole, setWhole] = useState(true)
+  const [spot, setSpot] = useState<Spot>(FIRST)
   /** Looking from beside the rain, or through the observer's own eyes. */
   const [aside, setAside] = useState(false)
-  const [impact, setImpact] = useState(0.5)
-  const [exitDeg, setExitDeg] = useState(0)
+  const [impact, setImpact] = useState(EDGE[1].impact)
   /** Observer position mirrored for the readout, metres forward and to the right. */
   const [position, setPosition] = useState<[number, number]>([0, 0])
 
@@ -169,8 +181,11 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     slices: 26,
   }), [deferredRadius, deferredSecondary])
 
+  const painted = useRef<Painted>(null!)
+  painted.current ??= new Painted()
   /** Everything the animation loop reads. Story steps and controls both write here. */
   const scene = useRef<SceneStore>({
+    step,
     view: 'sky',
     magnify: 0,
     orbit: 1,
@@ -190,10 +205,18 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     labels: false,
     showSecondary: true,
     scanning: false,
-    impact: 0.5,
-    colourNotes: false,
-    dropDetail: 'rays',
-    inspectOrder: 1,
+    impact: EDGE[1].impact,
+    order: 1,
+    beside: 0,
+    besideTarget: 0,
+    face: new Float32Array(FACE),
+    flood: false,
+    front: THROUGH,
+    found: 0,
+    probe: null,
+    reveal: 1,
+    revealTarget: 1,
+    painted: painted.current,
     sweep: 1,
     sweepTarget: 1,
     profile,
@@ -201,17 +224,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   })
   scene.current.profile = profile
 
-  const orbitBeforeDrop = useRef(1)
   const applyView = useCallback((next: ViewId) => {
     setView(next)
-    const store = scene.current
-    if (next === 'drop' && store.view !== 'drop') {
-      orbitBeforeDrop.current = store.orbitTarget
-      store.orbitTarget = 0
-    } else if (next === 'sky' && store.view === 'drop') {
-      store.orbitTarget = orbitBeforeDrop.current
-    }
-    store.view = next
+    scene.current.view = next
   }, [])
 
   const applySun = useCallback((next: number) => {
@@ -233,7 +248,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const applySecondary = useCallback((next: boolean) => {
     setShowSecondary(next)
     scene.current.showSecondary = next
-    scene.current.inspectOrder = next ? 2 : 1
   }, [])
 
   const applyGeometry = useCallback((next: boolean) => {
@@ -243,9 +257,24 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const applyImpact = useCallback((next: number) => {
     const store = scene.current
     store.scanning = false
-    store.impact = next
+    store.impact = clamp(next, LOW, HIGH)
     setScanning(false)
-    setImpact(next)
+    setImpact(store.impact)
+  }, [])
+
+  /** Carry the drop to another place in the sky. The sky keeps the colours it has passed. */
+  const carry = useCallback((next: Spot) => {
+    const canvas = canvasRef.current, store = scene.current
+    if (!canvas) return
+    const width = canvas.clientWidth, height = canvas.clientHeight
+    const camera = buildCamera({ eye: [0, EYE_HEIGHT_M, 0], orbit: 1, sunElevationDeg: START_SUN, width, height })
+    const from = store.probe && pageAt(camera, START_SUN, store.probe), to = pageAt(camera, START_SUN, next)
+    store.probe = next
+    setSpot(next)
+    if (!to) return
+    store.painted.fit(width, height)
+    const [ax, ay] = from ?? to
+    store.painted.stroke(ax / width, ay / height, to[0] / width, to[1] / height, clamp(46 / width, .035, .1))
   }, [])
 
   // --- drawing -----------------------------------------------------------
@@ -260,6 +289,14 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   }, [])
 
   useEffect(() => {
+    if (dropRef.current) glassRef.current = openGlass(dropRef.current)
+    return () => {
+      glassRef.current?.close()
+      glassRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const context = canvas.getContext('2d')
@@ -269,19 +306,18 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     const onMotionChange = () => { scene.current.reducedMotion = worldPrefersReducedMotion() }
     const stopObservingMotion = observeWorldReducedMotion(onMotionChange)
 
-    const gaugeCanvas = document.createElement('canvas')
-    const gaugeContext = gaugeCanvas.getContext('2d')
-    if (!gaugeContext) return
-    const gaugeCache = { key: '', canvas: gaugeCanvas, context: gaugeContext }
+    /** What the weather looks like without its bow, kept small: the meadow behind the big drop. */
+    const field = document.createElement('canvas')
+    const names: DropWords = {
+      sun: tx('阳光'), in: tx('折进去'), bounce: tx('弹回来'), again: tx('再弹一次'), out: tx('折出来'), back: tx('回太阳的方向'),
+      eye: tx('去你的眼睛'), red: tx('红'), violet: tx('紫'), once: tx('弹一次'), twice: tx('弹两次'), most: tx('最大'), least: tx('最小'),
+    }
+    let strandKey = '', strandData: Float32Array = new Float32Array(0), faceVersion = 0
     let diagram: ReturnType<typeof skyDiagram> | undefined
     let sketch = false
-    let profileSerial = 0
-    let lastProfile: RainbowProfile | null = null
-
     let raf = 0
     let clock = 0
     let shownImpact = -1
-    let shownExit = -1
     let shownPosition: [number, number] = [0, 0]
     let lastFrame: number | undefined
     const colour: [number, number, number] = [0, 0, 0]
@@ -598,414 +634,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       context.restore()
     }
 
-    /**
-     * The magnified drop. Drawn in the drop's own frame — light travelling along
-     * +x — then rotated to match the sun's slant in the scene, so when the view
-     * pulls back the rays still point the way the scene's sunbeams do.
-     */
-    const drawCloseup = (cx: number, cy: number, radius: number, rotation: number, alpha: number, width: number, height: number) => {
-      if (alpha < 0.01 || radius < 1) return
-      const cosR = Math.cos(rotation)
-      const sinR = Math.sin(rotation)
-      const toScreen = (lx: number, ly: number): [number, number] => [
-        cx + radius * (lx * cosR + ly * sinR),
-        cy + radius * (lx * sinR - ly * cosR),
-      ]
-      const impactOf = (index: number) => 0.03 + (index / (FAN_RAYS - 1)) * 0.955
-      const inspectOrder = store.showSecondary ? store.inspectOrder : 1
-      const sense = inspectOrder === 2 ? -1 : 1
-      const picked = sense * clamp(Math.abs(store.impact), 0.03, 0.985)
-      const orders = [inspectOrder]
-      const reach = Math.min(Math.hypot(width, height) / radius, 40)
-      const fade = alpha
-
-      context.save()
-      context.globalAlpha = fade
-
-      // --- incoming sunlight -------------------------------------------
-      context.save()
-      context.globalCompositeOperation = 'lighter'
-      context.lineWidth = 1
-      const [bx0, by0] = toScreen(-3.8, 0.5)
-      const [bx1, by1] = toScreen(-0.6, 0.5)
-      const beam = context.createLinearGradient(bx0, by0, bx1, by1)
-      beam.addColorStop(0, 'rgba(255, 243, 218, 0)')
-      beam.addColorStop(1, 'rgba(255, 246, 226, 0.6)')
-      context.strokeStyle = beam
-      context.beginPath()
-      for (let i = 0; i < FAN_RAYS; i += 1) {
-        const b = sense * impactOf(i)
-        const entry = traceDropRay(b, MID_INDEX, 1).path[0]
-        context.moveTo(...toScreen(-3.8, b))
-        context.lineTo(...toScreen(entry[0], entry[1]))
-      }
-      context.stroke()
-      context.restore()
-
-      // --- the drop ------------------------------------------------------
-      const [hx, hy] = toScreen(-0.36, 0.4)
-      const shade = context.createRadialGradient(hx, hy, radius * 0.04, cx, cy, radius * 1.04)
-      shade.addColorStop(0, 'rgba(206, 232, 255, 0.28)')
-      shade.addColorStop(0.45, 'rgba(96, 132, 172, 0.12)')
-      shade.addColorStop(0.87, 'rgba(24, 40, 62, 0.1)')
-      shade.addColorStop(1, 'rgba(150, 196, 240, 0.3)')
-      context.beginPath()
-      context.arc(cx, cy, radius, 0, Math.PI * 2)
-      context.fillStyle = shade
-      context.fill()
-      context.strokeStyle = 'rgba(178, 214, 250, 0.5)'
-      context.lineWidth = 1.2
-      context.stroke()
-
-      if (store.dropDetail === 'sphere') {
-        // Only the shape matters here: a glossy sphere with its size named.
-        const [gx, gy] = toScreen(-0.42, 0.46)
-        const gloss = context.createRadialGradient(gx, gy, 0, gx, gy, radius * 0.5)
-        gloss.addColorStop(0, 'rgba(255, 255, 255, 0.55)')
-        gloss.addColorStop(1, 'rgba(255, 255, 255, 0)')
-        context.fillStyle = gloss
-        context.beginPath()
-        context.arc(cx, cy, radius, 0, Math.PI * 2)
-        context.fill()
-        if (radius >= 14) {
-          // Diameter bar under the drop.
-          const [ax, ay] = toScreen(-1, -1.28)
-          const [bx, by] = toScreen(1, -1.28)
-          context.strokeStyle = 'rgba(206, 220, 236, 0.7)'
-          context.lineWidth = 1
-          context.beginPath()
-          context.moveTo(ax, ay)
-          context.lineTo(bx, by)
-          context.stroke()
-          for (const [tx0, ty0] of [[ax, ay], [bx, by]]) {
-            context.beginPath()
-            context.arc(tx0, ty0, 2, 0, Math.PI * 2)
-            context.fillStyle = 'rgba(206, 220, 236, 0.9)'
-            context.fill()
-          }
-          const [lx, ly] = toScreen(0, -1.55)
-          context.font = '600 13px Manrope, system-ui, sans-serif'
-          context.fillStyle = 'rgba(230, 238, 248, 0.92)'
-          context.textAlign = 'center'
-          context.textBaseline = 'middle'
-          context.fillText(tx('直径约 1 毫米'), lx, ly)
-          const sunLabel = toScreen(-3.7, sense * 1.16)
-          context.font = '500 12px Manrope, system-ui, sans-serif'
-          context.fillStyle = 'rgba(206, 220, 236, 0.72)'
-          context.textAlign = 'left'
-          context.fillText(tx('阳光'), clamp(sunLabel[0], 8, width - 60), clamp(sunLabel[1], 90, height - 16))
-        }
-        context.restore()
-        return undefined
-      }
-
-      // --- ray fan -------------------------------------------------------
-      const strokeRay = (b: number, index: number, order: number) => {
-        const traced = traceDropRay(b, index, order)
-        context.moveTo(...toScreen(traced.path[0][0], traced.path[0][1]))
-        for (let hit = 1; hit < traced.path.length; hit += 1) {
-          context.lineTo(...toScreen(traced.path[hit][0], traced.path[hit][1]))
-        }
-        const last = traced.path[traced.path.length - 1]
-        const [dx, dy] = exitDirection(traced)
-        context.lineTo(...toScreen(last[0] + dx * reach, last[1] + dy * reach))
-        return traced
-      }
-      context.save()
-      context.globalCompositeOperation = 'lighter'
-      context.lineWidth = 1
-      for (const order of orders) {
-        const dim = 0.42
-        for (let slice = 0; slice < TRACED_NM.length; slice += 1) {
-          const index = waterRefractiveIndex(TRACED_NM[slice])
-          const [cr, cg, cb] = TRACED_COLOURS[slice]
-          context.strokeStyle = rgba(cr, cg, cb, 0.2 * dim)
-          context.beginPath()
-          for (let ray = 0; ray < FAN_RAYS; ray += 1) strokeRay(sense * impactOf(ray), index, order)
-          context.stroke()
-        }
-      }
-      context.restore()
-
-      // --- the ray under inspection ---------------------------------------
-      context.save()
-      context.globalCompositeOperation = 'lighter'
-      context.lineWidth = 1.9
-      context.lineJoin = 'round'
-      let pickedExitDeg = 0
-      for (let slice = 0; slice < TRACED_NM.length; slice += 1) {
-        const index = waterRefractiveIndex(TRACED_NM[slice])
-        const [cr, cg, cb] = TRACED_COLOURS[slice]
-        context.strokeStyle = rgba(cr, cg, cb, 0.78)
-        context.beginPath()
-        const entry = traceDropRay(picked, index, inspectOrder).path[0]
-        context.moveTo(...toScreen(-3.8, picked))
-        context.lineTo(...toScreen(entry[0], entry[1]))
-        const traced = strokeRay(picked, index, inspectOrder)
-        if (slice === 1) pickedExitDeg = traced.scatterDeg
-        context.stroke()
-      }
-      context.restore()
-      const pathRay = traceDropRay(picked, MID_INDEX, inspectOrder)
-      const pathPoints = [toScreen(-3.8, picked), ...pathRay.path.map(([x, y]) => toScreen(x, y))]
-      const lastHit = pathRay.path[pathRay.path.length - 1]
-      const outgoing = exitDirection(pathRay)
-      pathPoints.push(toScreen(lastHit[0] + outgoing[0] * 3, lastHit[1] + outgoing[1] * 3))
-      const lengths = pathPoints.slice(1).map((p, i) => Math.hypot(p[0] - pathPoints[i][0], p[1] - pathPoints[i][1]))
-      let travel = ((clock * 0.22) % 1) * lengths.reduce((a, b) => a + b, 0)
-      for (let i = 0; i < lengths.length; i += 1) {
-        if (travel <= lengths[i]) {
-          const t = travel / Math.max(lengths[i], 0.001)
-          context.save()
-          context.shadowBlur = 14
-          context.shadowColor = '#fff3ce'
-          context.fillStyle = '#fff9e8'
-          context.beginPath()
-          context.arc(lerp(pathPoints[i][0], pathPoints[i + 1][0], t), lerp(pathPoints[i][1], pathPoints[i + 1][1], t), 3, 0, Math.PI * 2)
-          context.fill()
-          context.restore()
-          break
-        }
-        travel -= lengths[i]
-      }
-      for (let bounce = 1; bounce <= inspectOrder; bounce += 1) {
-        const hit = pathRay.path[bounce]
-        const [x, y] = toScreen(hit[0] * 1.16, hit[1] * 1.16)
-        context.beginPath()
-        context.arc(x, y, 10, 0, Math.PI * 2)
-        context.fillStyle = 'rgba(20, 32, 48, 0.95)'
-        context.fill()
-        context.strokeStyle = 'rgba(255, 219, 152, 0.7)'
-        context.stroke()
-        context.font = '600 12px system-ui'
-        context.fillStyle = '#ffe3a8'
-        context.textAlign = 'center'
-        context.textBaseline = 'middle'
-        context.fillText(String(bounce), x, y)
-      }
-      const entry = traceDropRay(picked, MID_INDEX, inspectOrder).path[0]
-      const [mx, my] = toScreen(entry[0], entry[1])
-      context.beginPath()
-      context.arc(mx, my, 3.4, 0, Math.PI * 2)
-      context.fillStyle = 'rgba(255, 250, 236, 0.96)'
-      context.fill()
-
-      if (radius < 14) {
-        context.restore()
-        return pickedExitDeg
-      }
-
-      // --- the axis straight back at the sun ------------------------------
-      context.save()
-      context.setLineDash([5, 7])
-      context.strokeStyle = 'rgba(196, 214, 236, 0.36)'
-      context.lineWidth = 1
-      context.beginPath()
-      context.moveTo(cx, cy)
-      context.lineTo(...toScreen(-3.1, 0))
-      context.stroke()
-      context.restore()
-
-      // --- exit-angle gauge ----------------------------------------------
-      // An angle gauge, not a screen: the returning rays are a parallel bundle
-      // and never meet at any finite point. Only where they point matters, so
-      // the gauge reads their direction and shows how much light heads each way.
-      const gaugeRadius = radius * 2.3
-      const bandWidth = Math.max(radius * 0.17, 10)
-      const localDir = (deg: number): [number, number] => [-Math.cos(deg * DEG), -Math.sin(deg * DEG)]
-      const gaugePoint = (deg: number, distance: number): [number, number] => {
-        const [lx, ly] = localDir(deg)
-        return toScreen((lx * distance) / radius, (ly * distance) / radius)
-      }
-      const screenAngle = (deg: number) => {
-        const [ax, ay] = gaugePoint(deg, gaugeRadius)
-        return Math.atan2(ay - cy, ax - cx)
-      }
-
-      const a0 = screenAngle(0)
-      const a1 = screenAngle(GAUGE_MAX_DEG)
-      const anticlockwise = ((a1 - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI < 0
-
-      // The band and its pile-up bars only change with the optics profile or
-      // the layout, so they are painted once into a cache and blitted per frame.
-      const gaugeKey = `${radius.toFixed(1)}|${rotation.toFixed(3)}|${cx.toFixed(1)}|${cy.toFixed(1)}|${width}|${height}|${profileSerial}`
-      if (gaugeCache.key !== gaugeKey) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2)
-        if (gaugeCache.canvas.width !== Math.round(width * dpr) || gaugeCache.canvas.height !== Math.round(height * dpr)) {
-          gaugeCache.canvas.width = Math.round(width * dpr)
-          gaugeCache.canvas.height = Math.round(height * dpr)
-        }
-        const gc = gaugeCache.context
-        gc.setTransform(dpr, 0, 0, dpr, 0, 0)
-        gc.clearRect(0, 0, width, height)
-        gc.lineWidth = bandWidth
-        gc.strokeStyle = 'rgba(4, 6, 10, 0.82)'
-        gc.beginPath()
-        gc.arc(cx, cy, gaugeRadius, a0, a1, anticlockwise)
-        gc.stroke()
-        gc.globalCompositeOperation = 'lighter'
-        const steps = 150
-        for (let step = 0; step < steps; step += 1) {
-          const deg = (step / steps) * GAUGE_MAX_DEG
-          sampleGraded(store.profile, deg, colour, GLOW_GAIN)
-          const luma = Math.max(colour[0], colour[1], colour[2])
-          const r = Math.min(Math.pow(colour[0], 0.62) * 262, 255)
-          const g = Math.min(Math.pow(colour[1], 0.62) * 262, 255)
-          const b = Math.min(Math.pow(colour[2], 0.62) * 262, 255)
-          gc.strokeStyle = `rgb(${r}, ${g}, ${b})`
-          gc.lineWidth = bandWidth
-          gc.beginPath()
-          gc.arc(cx, cy, gaugeRadius, screenAngle(deg), screenAngle(((step + 1.4) / steps) * GAUGE_MAX_DEG), anticlockwise)
-          gc.stroke()
-          // Pile-up bars: how many rays leave in this direction.
-          if (luma > 0.02) {
-            const spike = Math.pow(luma, 0.55) * radius * 0.8
-            const inner = gaugePoint(deg, gaugeRadius + bandWidth * 0.5 + 2)
-            const outer = gaugePoint(deg, gaugeRadius + bandWidth * 0.5 + 2 + spike)
-            gc.lineWidth = Math.max((gaugeRadius * GAUGE_MAX_DEG * DEG) / steps, 1)
-            gc.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.55)`
-            gc.beginPath()
-            gc.moveTo(inner[0], inner[1])
-            gc.lineTo(outer[0], outer[1])
-            gc.stroke()
-          }
-        }
-        gc.globalCompositeOperation = 'source-over'
-        gaugeCache.key = gaugeKey
-      }
-      context.drawImage(gaugeCache.canvas, 0, 0, width, height)
-
-      context.strokeStyle = 'rgba(158, 182, 208, 0.36)'
-      context.lineWidth = 1
-      context.beginPath()
-      context.arc(cx, cy, gaugeRadius - bandWidth / 2, a0, a1, anticlockwise)
-      context.stroke()
-      context.beginPath()
-      context.arc(cx, cy, gaugeRadius + bandWidth / 2, a0, a1, anticlockwise)
-      context.stroke()
-
-      // Ticks.
-      context.font = '500 12px Manrope, system-ui, sans-serif'
-      context.fillStyle = 'rgba(186, 205, 226, 0.7)'
-      context.textAlign = 'center'
-      context.textBaseline = 'middle'
-      for (const deg of [0, 20, 60]) {
-        const a = gaugePoint(deg, gaugeRadius - bandWidth / 2 - 2)
-        const b = gaugePoint(deg, gaugeRadius - bandWidth / 2 - 9)
-        context.strokeStyle = 'rgba(186, 205, 226, 0.6)'
-        context.beginPath()
-        context.moveTo(a[0], a[1])
-        context.lineTo(b[0], b[1])
-        context.stroke()
-        const label = gaugePoint(deg, gaugeRadius - bandWidth / 2 - 22)
-        context.fillText(`${deg}°`, label[0], label[1])
-      }
-
-      // The caustic: where the light piles up. On a tall screen the outside of
-      // the gauge runs off the left edge, so the words move inside it.
-      const portrait = height > width
-      const causticIn = gaugePoint(PRIMARY_DEG, gaugeRadius + bandWidth / 2 + radius * 0.82)
-      const causticOut = gaugePoint(PRIMARY_DEG, gaugeRadius + bandWidth / 2 + radius * 1.0)
-      context.strokeStyle = 'rgba(255, 218, 150, 0.9)'
-      context.lineWidth = 1.4
-      context.beginPath()
-      context.moveTo(causticIn[0], causticIn[1])
-      context.lineTo(causticOut[0], causticOut[1])
-      context.stroke()
-      if (!store.colourNotes && inspectOrder === 1) {
-        const causticLabel = portrait
-          ? gaugePoint(PRIMARY_DEG, gaugeRadius - bandWidth / 2 - radius * 0.86)
-          : gaugePoint(PRIMARY_DEG, gaugeRadius + bandWidth / 2 + radius * 1.16)
-        context.font = '700 14px Manrope, system-ui, sans-serif'
-        context.fillStyle = 'rgba(255, 226, 170, 0.98)'
-        context.fillText(`${PRIMARY_DEG.toFixed(1)}°`, causticLabel[0], causticLabel[1])
-        context.font = '500 12px Manrope, system-ui, sans-serif'
-        context.fillStyle = 'rgba(255, 226, 170, 0.8)'
-        context.fillText(tx('主虹 · 一次反射'), causticLabel[0], causticLabel[1] + 16)
-      }
-
-      // The second bow's edge, when its light is traced.
-      if (store.showSecondary) {
-        const label = portrait
-          ? gaugePoint(SECONDARY_DEG, gaugeRadius - bandWidth / 2 - radius * 0.86)
-          : gaugePoint(SECONDARY_DEG, gaugeRadius + bandWidth / 2 + radius * 0.5)
-        const tickA = gaugePoint(SECONDARY_DEG, gaugeRadius + bandWidth / 2 + 2)
-        const tickB = gaugePoint(SECONDARY_DEG, gaugeRadius + bandWidth / 2 + radius * 0.3)
-        context.strokeStyle = 'rgba(170, 206, 246, 0.9)'
-        context.lineWidth = 1.3
-        context.beginPath()
-        context.moveTo(tickA[0], tickA[1])
-        context.lineTo(tickB[0], tickB[1])
-        context.stroke()
-        context.font = '700 13px Manrope, system-ui, sans-serif'
-        context.fillStyle = 'rgba(190, 216, 248, 0.98)'
-        context.fillText(`${SECONDARY_DEG.toFixed(1)}°`, label[0], label[1])
-        context.font = '500 12px Manrope, system-ui, sans-serif'
-        context.fillStyle = 'rgba(190, 216, 248, 0.8)'
-        context.fillText(tx('副虹 · 两次反射'), label[0], label[1] + 15)
-      }
-
-      // Per-colour edges: red furthest out, violet furthest in.
-      if (store.colourNotes) {
-        const notes: Array<[number, number, string, number]> = [
-          [RED_DEG, 0, tx('红'), portrait ? -(bandWidth / 2 + radius * 0.5) : bandWidth / 2 + radius * 1.16],
-          [VIOLET_DEG, 2, tx('紫'), -(bandWidth / 2 + radius * (portrait ? 1.3 : 0.62))],
-        ]
-        for (const [deg, slice, name, offset] of notes) {
-          const [cr, cg, cb] = TRACED_COLOURS[slice]
-          const inward = offset < 0
-          const a = gaugePoint(deg, gaugeRadius + (inward ? -bandWidth / 2 - 2 : bandWidth / 2 + 2))
-          const b = gaugePoint(deg, gaugeRadius + (inward ? -bandWidth / 2 - 14 : bandWidth / 2 + radius * 0.82))
-          context.strokeStyle = rgba(cr, cg, cb, 0.95)
-          context.lineWidth = 1.6
-          context.beginPath()
-          context.moveTo(a[0], a[1])
-          context.lineTo(b[0], b[1])
-          context.stroke()
-          context.font = '700 13px Manrope, system-ui, sans-serif'
-          context.fillStyle = rgba(cr, cg, cb, 1)
-          const label = gaugePoint(deg, gaugeRadius + offset)
-          context.fillText(`${name} ${deg.toFixed(1)}°`, label[0], label[1])
-        }
-      }
-
-      // Live marker of the inspected ray.
-      if (pickedExitDeg <= GAUGE_MAX_DEG) {
-      const markerDeg = pickedExitDeg
-      const m0 = gaugePoint(markerDeg, gaugeRadius - bandWidth / 2 - 3)
-      const m1 = gaugePoint(markerDeg, gaugeRadius - bandWidth / 2 - 13)
-      context.strokeStyle = 'rgba(255, 250, 235, 0.95)'
-      context.lineWidth = 2
-      context.beginPath()
-      context.moveTo(m0[0], m0[1])
-      context.lineTo(m1[0], m1[1])
-      context.stroke()
-      const nearCaustic = Math.abs(markerDeg - (inspectOrder === 2 ? SECONDARY_DEG : PRIMARY_DEG)) < (portrait ? 5 : 3)
-      if (!(store.colourNotes || portrait) || !nearCaustic) {
-        context.font = '600 12px Manrope, system-ui, sans-serif'
-        context.fillStyle = 'rgba(255, 250, 235, 0.95)'
-        const label = gaugePoint(markerDeg, gaugeRadius - bandWidth / 2 - (portrait ? radius * 0.36 : 44))
-        context.fillText(`${pickedExitDeg.toFixed(1)}°`, label[0], label[1])
-      }
-
-      }
-
-      // Words that name what is on screen.
-      context.font = '500 12px Manrope, system-ui, sans-serif'
-      context.fillStyle = 'rgba(206, 220, 236, 0.72)'
-      context.textAlign = 'left'
-      const sunLabel = toScreen(-3.7, sense * 1.16)
-      context.fillText(tx('阳光'), clamp(sunLabel[0], 8, width - 60), clamp(sunLabel[1], 90, height - 16))
-      const axisLabel = toScreen(-2.4, 0.16)
-      context.fillText(tx('朝太阳的方向'), clamp(axisLabel[0], 8, width - 100), clamp(axisLabel[1], 16, height - 16))
-      const eyeLabel = gaugePoint(GAUGE_MAX_DEG + 4, gaugeRadius + bandWidth / 2 + radius * 0.55)
-      context.textAlign = 'center'
-      context.fillText(tx('出射方向'), clamp(eyeLabel[0], 50, width - 50), clamp(eyeLabel[1], 16, height - 16))
-
-      context.restore()
-      return pickedExitDeg
-    }
-
     // The story text lies over the sky on a phone and is longer in English: labels stay below it.
     let storyEnd = 0
     let storyAge = 0
@@ -1039,6 +667,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       }
       sightKey = ''
       nc.clearRect(0, 0, camera.width, camera.height)
+      // On a phone held sideways the words of the page fill the sky, and there is no room for names.
+      if (camera.height < 511 && camera.width > camera.height) return
       if (!store.labels || alpha < 0.1 || store.orbit < 0.98 || store.profile.primaryDeg < 1) return
       const portrait = camera.height > camera.width
       if (portrait && storyAge-- <= 0) {
@@ -1124,7 +754,10 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         if (store.sweep < store.sweepTarget) {
           store.sweep = reduced ? store.sweepTarget : Math.min(store.sweep + dt / 4.5, store.sweepTarget)
         }
-        store.magnify = approach(store.magnify, store.view === 'drop' ? 1 : 0, 2.4, dt, reduced)
+        store.magnify = approach(store.magnify, store.view === 'drop' ? 1 : 0, 2.6, dt, reduced)
+        store.reveal = approach(store.reveal, store.revealTarget, store.revealTarget ? 2.2 : 9, dt, reduced)
+        store.beside = approach(store.beside, store.besideTarget, 4, dt, reduced)
+        if (store.magnify > 0.86) store.front = reduced ? THROUGH : Math.min(THROUGH, store.front + dt * 3.4)
         if (store.walk !== store.walkTarget) {
           const stepM = reduced ? Infinity : WALK_SPEED * dt
           store.walk = Math.abs(store.walkTarget - store.walk) <= stepM
@@ -1156,10 +789,6 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         context.globalAlpha = 1
         context.globalCompositeOperation = 'source-over'
 
-        if (store.profile !== lastProfile) {
-          lastProfile = store.profile
-          profileSerial += 1
-        }
         const eye = eyeOf()
         // Lock the eye on the opening experiment. Reframing to follow the
         // Sun would also move the 20° reference mark.
@@ -1173,11 +802,18 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         }
         const sceneAlpha = 1 - smoothstep(0.15, 0.85, store.magnify)
         const nearEye = smoothstep(0.86, 1, store.orbit)
-        // The magnified drop covers the whole sky: nothing to paint behind it.
-        if (store.magnify < 0.999) {
+        // The magnified drop covers the whole sky: nothing to paint behind it, once it has its picture of the meadow.
+        if (store.magnify < 0.999 || (store.view === 'drop' && glassRef.current?.wantsField)) {
           const weather = {
             camera, eye, sunElevation: store.sunElevation, bow: bowWeight, second: store.showSecondary, time: clock, still: reduced,
-            drops: sceneAlpha * (1 - 0.78 * bowWeight), profile: store.profile,
+            drops: sceneAlpha * (1 - 0.78 * bowWeight), profile: store.profile, reveal: store.reveal, painted: store.painted,
+          }
+          // The drop needs the meadow behind it, without the bow: from the side there is none to see.
+          if (store.view === 'drop' && glassRef.current?.wantsField && weatherRef.current?.draw({ ...weather, bow: 0, drops: 0, still: false })) {
+            field.width = 1024
+            field.height = Math.max(256, Math.round(1024 * Math.min(1, height / width)))
+            field.getContext('2d')?.drawImage(skyRef.current!, 0, 0, field.width, field.height)
+            glassRef.current.behind(field)
           }
           sketch = !weatherRef.current?.draw(weather)
           if (sketch) {
@@ -1191,50 +827,62 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         drawObserver(camera, eye, sceneAlpha)
         drawSkyNotes(camera, eye, sceneAlpha)
 
-        // The magnified drop grows out of the top of the bow and shrinks back into it.
+        if (store.probe && sceneAlpha > .01) {
+          drawProbe(context, {
+            camera, sun: store.sunElevation, spot: store.probe, profile: store.profile, alpha: sceneAlpha, still: reduced, time: clock, shadow: tx('你的影子'),
+          })
+        }
+
+        // The big drop grows out of the top of the bow and shrinks back into it.
+        const glass = dropRef.current
+        if (glass) glass.style.visibility = store.magnify > 0.002 && glassRef.current ? 'visible' : 'hidden'
         if (store.magnify > 0.002) {
           const hero = bowPointOnCurtain(eye, store.sunElevation, PRIMARY_DEG, 0)
           const heroScreen = hero ? camera.project(hero) : null
-          const portrait = height > width * 1.05
-          const fullRadius = portrait ? Math.min(width * 0.2, height * 0.1) : Math.min(width * 0.115, height * 0.19)
-          const fullCentre: [number, number] = portrait
-            ? [width * 0.6, height * 0.43]
-            : [width * 0.66, height * 0.36]
-          const m = smoothstep(0, 1, store.magnify)
-          const anchor: [number, number] = heroScreen ? [heroScreen[0], heroScreen[1]] : fullCentre
-          const cx = lerp(anchor[0], fullCentre[0], m)
-          const cy = lerp(anchor[1], fullCentre[1], m)
-          const radius = Math.exp(lerp(Math.log(1.2), Math.log(fullRadius), m))
-          // Slant of sunlight on screen, so the diagram agrees with the scene.
-          const sun = sunlightDirection(store.sunElevation)
-          const p0 = camera.project([CURTAIN_X_M - 20, 40, 0])
-          const p1 = camera.project([CURTAIN_X_M - 20 + sun[0] * 10, 40 + sun[1] * 10, 0])
-          const rotation = p0 && p1 ? Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) : 0
-
-          // Studio dark behind the diagram, so the ray fan is the only light in the room.
-          const backdrop = context.createRadialGradient(cx, cy, radius * 0.5, cx, cy, Math.hypot(width, height) * 0.75)
-          backdrop.addColorStop(0, rgba(9, 13, 20, 0.985 * m))
-          backdrop.addColorStop(1, rgba(3, 5, 9, 0.99 * m))
-          context.fillStyle = backdrop
-          context.fillRect(0, 0, width, height)
-
+          const full = dropPlace(width, height), m = smoothstep(0, 1, store.magnify)
+          const place = {
+            cx: lerp(heroScreen?.[0] ?? full.cx, full.cx, m),
+            cy: lerp(heroScreen?.[1] ?? full.cy, full.cy, m),
+            radius: Math.exp(lerp(Math.log(1.2), Math.log(full.radius), m)),
+            sun: full.sun,
+          }
           if (store.scanning && !reduced) {
-            // Sweep the entry point across the drop and back again. The exit
-            // angle it drags along the gauge is the whole lesson.
-            const cycle = (clock * 0.13) % 1
-            const triangle = cycle < 0.5 ? cycle * 2 : 2 - cycle * 2
-            store.impact = 0.03 + 0.955 * triangle
+            // From the middle to the edge and back again.
+            const cycle = (clock * 0.1) % 1
+            store.impact = LOW + (HIGH - LOW) * (cycle < 0.5 ? cycle * 2 : 2 - cycle * 2)
             if (Math.abs(store.impact - shownImpact) > 0.004) {
               shownImpact = store.impact
               setImpact(store.impact)
             }
           }
-          closeupRef.current = { cx, cy, radius, rotation }
-          const exit = drawCloseup(cx, cy, radius, rotation, smoothstep(0.3, 0.75, store.magnify), width, height)
-          if (exit !== undefined && Math.abs(exit - shownExit) > 0.05) {
-            shownExit = exit
-            setExitDeg(exit)
+          if (store.step === 'angle') {
+            // Light that has once passed leaves a trace, so the crowding at the edge builds up under the hand.
+            const { face } = store, gain = store.flood ? 1 : 0
+            let changed = false
+            for (let i = 0; i < FACE; i += 1) {
+              const near = Math.max(0, 1 - Math.abs(faceImpact(i) - store.impact) / .045)
+              const goal = Math.max(face[i], near, gain)
+              const next = store.flood && !reduced ? Math.min(goal, face[i] + dt * 1.3 * (1.2 - i / FACE)) : goal
+              if (next !== face[i]) { face[i] = next; changed = true }
+            }
+            if (changed) faceVersion += 1
+            const deg = leaves(store.impact, store.order)
+            if (deg > store.found) store.found = deg
+          } else if (store.step === 'twice') store.found = store.found ? Math.min(store.found, leaves(store.impact, 2)) : leaves(store.impact, 2)
+          const key = [store.order, store.impact.toFixed(4), store.beside.toFixed(3), store.step === 'angle' ? faceVersion : '-', store.flood].join('/')
+          if (key !== strandKey) {
+            strandKey = key
+            const beams: Beam[] = [{ order: store.order, impact: store.impact, gain: store.flood ? .5 : 1 }]
+            if (store.beside > .01) beams.push({ order: 1, impact: EDGE[1].impact, gain: .5 * store.beside })
+            strandData = strands({ beams, face: store.step === 'angle' ? { order: 1, level: store.face, gain: store.flood ? .4 : .26 } : undefined }, !!glassRef.current)
           }
+          const veil = smoothstep(0.12, 0.7, store.magnify)
+          const drawn = glassRef.current?.draw({ ...place, width, height, veil, strands: strandData, front: store.front, time: clock, still: reduced })
+          if (!drawn) drawPlain(context, place, width, height, veil, strandData, store.front)
+          drawNotes(context, {
+            ...place, width, height, order: store.order, impact: store.impact, front: store.front, alpha: smoothstep(0.75, 0.98, store.magnify),
+            show: store.step === 'once' ? 'path' : store.step === 'twice' ? 'both' : 'angle', found: store.found, words: names,
+          })
         }
       } catch (error) {
         console.error('[rainbow] frame failed', error)
@@ -1286,51 +934,51 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [step, walkBy])
 
-  // --- pointer: pick a ray on the drop, or swing the camera round the scene --
-  const drag = useRef<{ pointer: number; x: number; y: number; orbit: number; sun: number; camera?: Camera } | null>(null)
-  const pickRay = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const rect = canvas.getBoundingClientRect()
-    const layout = closeupRef.current
-    if (!layout) return
-    const { cx, cy, radius, rotation } = layout
-    const dx = event.clientX - rect.left - cx
-    const dy = event.clientY - rect.top - cy
-    // Local "height above the axis" in the drop frame, undoing the slant.
-    const ly = (dx * Math.sin(rotation) - dy * Math.cos(rotation)) / radius
-    applyImpact(clamp(Math.abs(ly), 0.03, 0.985))
-  }, [applyImpact])
+  // --- pointer: move the beam, carry the drop, lower a bow, or swing the camera round the scene --
+  const drag = useRef<{ pointer: number; x: number; y: number; orbit: number; sun: number; impact: number; hold?: [number, number]; camera?: Camera } | null>(null)
 
   const onPointerDown = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!event.isPrimary || event.button !== 0) return
-    const box = event.currentTarget.getBoundingClientRect()
-    const camera = step === 'aim' ? buildCamera({
+    const box = event.currentTarget.getBoundingClientRect(), store = scene.current
+    const camera = step === 'aim' || step === 'paint' ? buildCamera({
       eye: [0, EYE_HEIGHT_M, 0], orbit: 1, sunElevationDeg: START_SUN, width: box.width, height: box.height,
     }) : undefined
-    drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY - box.top, orbit: scene.current.orbitTarget, sun: scene.current.sunTarget, camera }
+    const x = event.clientX - box.left, y = event.clientY - box.top
+    drag.current = { pointer: event.pointerId, x, y, orbit: store.orbitTarget, sun: store.sunTarget, impact: store.impact, camera }
     event.currentTarget.setPointerCapture(event.pointerId)
-    if (view === 'drop') pickRay(event)
-  }, [pickRay, view, step])
+    if (step === 'paint' && camera && store.probe) {
+      // Taken near the drop it stays under the finger. Pressed elsewhere, the drop comes there.
+      const at = pageAt(camera, START_SUN, store.probe), near = at && Math.hypot(at[0] - x, at[1] - y) < 70
+      drag.current.hold = near ? [at[0] - x, at[1] - y] : [0, 0]
+      if (!near) {
+        store.probe = null
+        carry(spotAt(camera, START_SUN, x, Math.min(y, groundLine(camera))))
+      }
+    }
+  }, [step, carry])
 
   const onPointerMove = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (drag.current?.pointer !== event.pointerId) return
-    if (drag.current.camera) {
-      const { camera, sun, y } = drag.current
-      const current = event.clientY - event.currentTarget.getBoundingClientRect().top
-      const next = dragSun(camera, sun, y, current)
+    const held = drag.current
+    if (held?.pointer !== event.pointerId) return
+    const box = event.currentTarget.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top
+    if (step === 'paint' && held.camera && held.hold) {
+      carry(spotAt(held.camera, START_SUN, clamp(x + held.hold[0], 24, box.width - 24), clamp(y + held.hold[1], 70, groundLine(held.camera))))
+      return
+    }
+    if (held.camera) {
+      const next = dragSun(held.camera, held.sun, held.y, y)
       if (next !== scene.current.sunTarget) observeSun(next)
       return
     }
-    if (view === 'drop') {
-      pickRay(event)
+    if (inDrop(step)) {
+      const way = scene.current.order === 1 ? 1 : -1
+      applyImpact(held.impact + way * dragAcross(dropPlace(box.width, box.height), x - held.x, y - held.y))
       return
     }
-    const width = canvasRef.current?.clientWidth || 1
-    const next = clamp(drag.current.orbit + ((event.clientX - drag.current.x) / width) * 1.6, 0, 1)
+    const next = clamp(held.orbit + ((x - held.x) / (box.width || 1)) * 1.6, 0, 1)
     scene.current.orbitTarget = next
     setAside(next < 0.6)
-  }, [pickRay, view, observeSun])
+  }, [step, observeSun, applyImpact, carry])
 
   const onPointerUp = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
     if (drag.current?.pointer === event.pointerId) drag.current = null
@@ -1353,9 +1001,14 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     walkHome()
     store.labels = false
     store.scanning = false
-    store.colourNotes = false
-    store.dropDetail = 'rays'
-    store.inspectOrder = 1
+    store.flood = false
+    store.face.fill(0)
+    store.found = 0
+    store.besideTarget = 0
+    store.probe = null
+    store.revealTarget = 1
+    setFlood(false)
+    setWhole(true)
     store.sweep = 1
     store.sweepTarget = 1
   }, [applySun, stopCue, walkHome])
@@ -1369,22 +1022,42 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     scene.current.labels = radiusMm >= 0.04
   }
 
-  const chapterOf: Record<StepId, Chapter> = { bows: 'sky', once: 'drop', twice: 'drop', gap: 'drop', sun: 'change', aim: 'change', mist: 'change', walk: 'walk' }
+  const chapterOf: Record<StepId, Chapter> = { bows: 'sky', once: 'drop', angle: 'drop', twice: 'drop', paint: 'drop', gap: 'drop', sun: 'change', aim: 'change', mist: 'change', walk: 'walk' }
   const words: Record<StepId, { title: string; text: string }> = {
     // The world's one question, in everyday words: the same line as the poster.
     bows: { title: tx('彩虹为什么会有两道？'), text: tx('里面那道更亮。外面那道更淡，颜色顺序还正好反过来。') },
-    once: { title: tx('一道彩虹，一次反射'), text: tx('阳光进入水滴时分开颜色，在内壁反射一次，再折出水面。跟着亮点走：标着 1 的地方就是反射。许多光线集中在约 42° 的方向，形成主虹。') },
-    twice: { title: tx('外面那道，多反射了一次'), text: tx('另一部分光在水滴里反射两次才出来。跟着亮点数 1、2：多一次反射，留下的光更少，亮边移到约 51°，颜色也反过来。这就是副虹。') },
-    gap: { title: tx('两道彩虹，把暗带夹在中间'), text: tx('回到天空：主虹内侧和副虹外侧都有额外的雨滴散射光，两圈之间却少了这部分光，于是显得更暗。这圈较暗的天空叫亚历山大暗带，并不是完全没有光。') },
-    sun: { title: tx('太阳升高，两道彩虹一起下沉'), text: tx('把太阳从 12° 升到 45°。主虹先落到地平线下，外圈还剩一小段。能不能看见彩虹，要看太阳有多高、那个方向有没有水滴，不能只看是不是正午。') },
+    once: { title: tx('白光进去，颜色出来'), text: tx('这是一颗雨滴，从侧面看。阳光折进水里，在背面弹回来，再折出去。每种颜色折得不一样多，白光就散开了。') },
+    angle: {
+      title: tx('怎么拖，都过不了 42°'),
+      text: flood
+        ? tx('阳光照亮整颗雨滴时，很多条光挤在 42° 附近出来。这个方向最亮，彩虹就在这里。')
+        : tx('把光从中间往边上拖，它出来的角度越来越大。到了 42° 就上不去了，再拖反而变小。'),
+    },
+    twice: { title: tx('多弹一次，颜色就反过来'), text: tx('从下面进来的光在里面弹两次，约 51° 才出来。看两把扇子：弹一次的，红在下面；弹两次的，红在上面。') },
+    paint: {
+      title: tx('拿着这颗雨滴，把彩虹画出来'),
+      text: whole
+        ? tx('满天雨滴都在送光。离你影子 42° 的，连成里面那道；51° 的，连成外面那道。')
+        : tx('拖着它在天上走。一颗雨滴只送给你一种颜色，是哪种，要看它离你的影子有多少度。'),
+    },
+    gap: { title: tx('两道彩虹中间，天更暗'), text: tx('里圈的里面、外圈的外面，雨滴都多送来一点光。中间这一带没有，所以看上去更暗。它叫亚历山大暗带。') },
+    sun: { title: tx('太阳升高，两道彩虹一起下沉'), text: tx('太阳越高，彩虹越低。升到 45°，里面那道已经沉到地平线下，外面那道还剩一小段。') },
     aim: {
       title: tx('把彩虹拖过窗线'),
       text: observed && sighting(sunElevation).crossing
         ? tx('换一道虹，方块和圆点谁在上面？')
         : tx('上下拖动彩虹，让弧顶穿过 20° 观察窗。'),
     },
-    mist: { title: tx('雨滴变小，彩虹渐渐发白'), text: tx('把水滴缩到雾滴大小，光的波动效应让色带变宽、互相重叠，彩虹便淡成白色的雾虹。把水滴调大，颜色又会分开。') },
-    walk: { title: tx('你走一步，换一批雨滴送光'), text: tx('从侧面看，彩虹围绕你的头影方向。你向前走，送光的雨滴换了，角度却几乎不变，所以总也走不到彩虹脚下。底部的方向键可以让你自己试。') },
+    mist: { title: tx('雨滴变小，彩虹渐渐发白'), text: tx('雨滴小到像雾，每种颜色都会散得更宽，叠在一起就成了白色。这叫雾虹。把雨滴调大，颜色又会分开。') },
+    walk: { title: tx('你走一步，换一批雨滴送光'), text: tx('从侧面看，彩虹总是围着你影子的方向。往前走，送光的雨滴换了一批，角度没有变，所以永远走不到彩虹脚下。') },
+  }
+  const intoDrop = (order: Order, at: number) => {
+    const store = scene.current
+    applyView('drop')
+    applySecondary(true)
+    store.order = order
+    store.front = 0
+    applyImpact(at)
   }
   const enter: Record<StepId, () => void> = {
     bows: () => { applyView('sky'); applySecondary(true); scene.current.labels = true },
@@ -1395,8 +1068,19 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       // the previous chapter left the eye far beyond the rain curtain.
       Object.assign(scene.current, { windowOpen: true, sunElevation: START_SUN, orbit: 1, geometry: 0, rays: 0, magnify: 0 })
     },
-    once: () => { applyView('drop'); applySecondary(false); applyImpact(CAUSTIC_IMPACT) },
-    twice: () => { applyView('drop'); applySecondary(true); applyImpact(SECONDARY_IMPACT) },
+    once: () => intoDrop(1, EDGE[1].impact),
+    angle: () => intoDrop(1, .38),
+    twice: () => { intoDrop(2, EDGE[2].impact); scene.current.besideTarget = 1 },
+    paint: () => {
+      const store = scene.current
+      applyView('sky')
+      applySecondary(true)
+      setWhole(false)
+      store.painted.clear()
+      store.sunElevation = START_SUN
+      store.reveal = store.revealTarget = 0
+      carry(FIRST)
+    },
     gap: () => { applyView('sky'); applySecondary(true); scene.current.labels = true },
     sun: () => { applyView('sky'); applySecondary(true); applySun(45) },
     mist: () => { applyView('sky'); applySecondary(false); setDropRadiusMm(0.01) },
@@ -1414,9 +1098,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const go = (next: StepId) => {
     const store = scene.current
     settle()
-    // Out of the drop the sky is seen from the ground again.
-    orbitBeforeDrop.current = 1
-    if (store.view === 'sky') store.orbitTarget = 1
+    store.orbitTarget = 1
+    store.step = next
     enter[next]()
     setStep(next)
   }
@@ -1437,9 +1120,21 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       : step === 'mist' ? { step, size: dropRadiusMm } : { step },
   })
 
+  /** Sunlight on the whole face of the drop, or back to the beam in the hand. */
+  const floodDrop = () => {
+    scene.current.flood = !flood
+    scene.current.face.fill(0)
+    if (!flood) applyImpact(EDGE[1].impact)
+    setFlood(!flood)
+  }
+  /** Every drop in the sky shines at once, not only the one in the hand. */
+  const allDrops = () => {
+    scene.current.revealTarget = 1
+    setWhole(true)
+  }
   const steps: Step<Chapter>[] = STEPS.map((id) => ({
     id, chapter: chapterOf[id], title: words[id].title, enter: () => go(id), seconds: 9,
-    ...(id === 'aim' ? { show: () => observeSun(22, 'demo') } : {}),
+    ...(id === 'aim' ? { show: () => observeSun(22, 'demo') } : id === 'paint' ? { show: allDrops } : {}),
   }))
   const bowTop = bowTopElevationDeg(sunElevation, PRIMARY_DEG)
   const rainDistance = CURTAIN_X_M - position[0]
@@ -1458,6 +1153,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     <WorldStage id={WORLD_ID} label={tx('彩虹为什么会有两道？')} controls={controls} shade="side">
       <div className="rb-experience" data-view={view} data-step={step}>
         <canvas ref={skyRef} className="rb-sky" aria-hidden="true" />
+        <canvas ref={dropRef} className="rb-drop" aria-hidden="true" />
         <canvas
           ref={canvasRef}
           className="rb-canvas"
@@ -1472,6 +1168,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
 
       <WorldTitle key={step} opening={step === 'bows'} title={words[step].title} text={words[step].text}
         more={step === 'aim' && observed ? <a className="rb-return" href={table}><ArrowLeft aria-hidden="true" />{tx('回到元素展柜')}</a> : undefined}>
+        {step === 'angle' && <Action outline icon={flood ? ArrowCounterClockwise : Sun} onClick={floodDrop}>{tx(flood ? '只留一束光' : '照亮整颗雨滴')}</Action>}
+        {step === 'paint' && <Action outline icon={whole ? ArrowCounterClockwise : CloudRain} onClick={whole ? () => go('paint') : allDrops}>{tx(whole ? '重新画一次' : '让满天雨滴都亮')}</Action>}
         {step === 'gap' && <Action outline icon={showSecondary ? EyeSlash : Eye} onClick={() => applySecondary(!showSecondary)}>{tx(showSecondary ? '去掉外面那道' : '放回外面那道')}</Action>}
         {step === 'walk' && <Action outline icon={UserFocus} onClick={() => lookAside(!aside)}>{tx(aside ? '从自己眼里看' : '从侧面看')}</Action>}
       </WorldTitle>
@@ -1479,10 +1177,14 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       {step === 'aim' && (
         <SunWindow sun={sunElevation} observed={observed} change={observeSun} reset={() => go('aim')} />
       )}
-      {(step === 'once' || step === 'twice') && (
-        <Transport label={tx('入射位置')} value={Math.abs(impact)} min={0.03} max={0.985} step={0.005} start={tx('中心')} end={tx('边缘')}
-          playing={scanning && !reducedMotion} onPlay={scan} playLabel={reducedMotion ? tx('换一条光线') : tx(scanning ? '暂停' : '从中心扫到边缘')}
-          readout={`${exitDeg.toFixed(1)}°`} note={`${tx('右边是光出来的角度，最亮的地方在')} ${(step === 'twice' ? SECONDARY_DEG : PRIMARY_DEG).toFixed(1)}°`} onChange={applyImpact} />
+      {inDrop(step) && (
+        <Transport label={tx('光从哪里进去')} value={impact} min={LOW} max={HIGH} step={0.005} start={tx('中间')} end={tx('边上')}
+          playing={scanning && !reducedMotion} onPlay={scan} playLabel={reducedMotion ? tx('换一条光线') : tx(scanning ? '暂停' : '从中间扫到边上')}
+          readout={`${leaves(impact, step === 'twice' ? 2 : 1).toFixed(1)}°`} note={tx('颜色的夹角放大了 4 倍，弹回来的光也画亮了。')} onChange={applyImpact} />
+      )}
+      {step === 'paint' && (
+        <Transport label={tx('离你的影子有多少度')} value={spot.deg} min={14} max={62} step={0.1} start={tx('离影子')}
+          readout={`${spot.deg.toFixed(1)}°`} onChange={(deg) => carry({ deg, round: spot.round })} />
       )}
       {step === 'sun' && (
         <Transport label={tx('太阳高度')} value={sunElevation} max={55} step={1} start={tx('太阳高度')} readout={`${sunElevation}°`}
@@ -1505,13 +1207,13 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         </div>
       )}
 
-      <StepBar world={WORLD_ID} shown={step === 'aim' && !!observed} label={tx('彩虹控制')} steps={steps} now={step} chapters={[
+      <StepBar world={WORLD_ID} shown={step === 'aim' ? !!observed : step === 'paint' && whole} label={tx('彩虹控制')} steps={steps} now={step} chapters={[
         { id: 'sky', label: tx('看彩虹'), icon: Bow },
         { id: 'drop', label: tx('进水滴'), icon: Drop },
         { id: 'change', label: tx('变一变'), icon: SlidersHorizontal },
         { id: 'walk', label: tx('走过去'), icon: PersonSimpleWalk },
       ]} />
-      {step !== 'aim' && <Hint>{tx(view === 'drop' ? '拖动光线，换个地方照进去' : '左右拖动换个角度')}</Hint>}
+      {step !== 'aim' && <Hint>{tx(view === 'drop' ? '上下拖动光束' : step === 'paint' ? '拖着雨滴走' : '左右拖动换个角度')}</Hint>}
     </WorldStage>
   )
 }

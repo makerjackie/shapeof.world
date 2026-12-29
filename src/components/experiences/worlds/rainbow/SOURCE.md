@@ -6,6 +6,22 @@
 - A puddle shows the bow mirrored about the horizon. The light in it comes from other drops than the bow above: it goes down to the water first and then up to your eye.
 - Your shadow is cast by the same Sun direction. Its edge softens with distance because the Sun is half a degree wide.
 
+- `drop/light.ts` traces the beam in the big drop with the same functions as the sky: Snell's law at each surface, equal angles at each bounce, the exit angle folded around the direction back to the Sun. The angles on the page (42.0° at most after one bounce, 51.1° at least after two) are for 550 nm.
+- `drop/probe.ts` reads the colour of the carried drop from the same strip that paints the bows, at the angle between the drop and the shadow of your head.
+
+## Changed in the big drop so that it can be seen
+- **The colours part four times wider than in water.** The refractive index is moved away from its value at 550 nm by a factor of 4 (`WIDENED`). In water, red (640 nm) and violet (425 nm) leave less than 2° apart, which is a hair's breadth at this size. The page says so above the slider. The middle of the spectrum stays at its real angle, and the carried drop and the sky use the real spread.
+- **Bounced light is drawn far too bright.** At the angle of the primary bow our Fresnel calculation reflects about 6 % at the back of the drop; the rest leaves there. The drawing keeps 80 % after one bounce and 52 % after two, and shows the light that escapes as a short fading beam. The strip that paints the sky uses the real losses.
+- The picture is tilted: sunlight comes down at 20° in it and at 12° in the sky. The angles between the rays do not change.
+- The path is drawn in the plane through the centre of the drop and is not bent again by the front of the drop on its way to the viewer. The beam is 11 % of the drop's radius thick, chosen for the drawing; sunlight covers the whole face, which is what “照亮整颗雨滴” shows: 24 thin rays at even steps from the middle to the edge, all equally bright as they arrive. Rays that enter far apart leave close together near 42°, and that crowding is traced, not painted. The thicker beam under the visitor's hand moves to 42° at half strength at the same time, so the edge looks somewhat brighter than the rays alone would make it. Rays already passed by hand stay on as thin lines.
+- The meadow behind the drop is this world's own weather without its bow. The drop bends it with real refraction through a ball (index 1.331 to 1.340), mirrors by Schlick's approximation, and is lit by a Sun placed for the picture.
+- In the sky, painting the bow by hand hides it where the drop has not been. That is a mask on the picture, not optics.
+
+## Read for the drop, 2026-12-28
+- [Met Office, Rainbows](https://weather.metoffice.gov.uk/learn-about/weather/optical-effects/rainbows), read in full: light bends on entering, part of it reflects off the inside, it bends again on leaving; the second bow comes from two reflections and has its colours reversed; the band between them is darker.
+- [Atmospheric Optics, Primary Rainbow](https://atoptics.co.uk/blog/primary-rainbow/), read in full: red outermost, the sky inside the bow bright, the disk brightening strongly towards its rim.
+- The angles are our own calculation from Snell's law with the index of Huibers 1997, checked by the unit tests against the closed form cos²i = (n² − 1)/(k² + 2k).
+
 ## Shown, not measured
 - Storm clouds, distant rain, hills, trees, meadow, track and puddles are drawn from noise in the shader; no pictures are used. Water is a little shinier than real water so that the mirrored bow can be seen.
 - The secondary bow is about 2.5 times brighter than traced, and the broad glow inside the primary is turned down by about half.

@@ -1,6 +1,7 @@
 import type { Vec3 } from '../fields'
 import { buildCampfire } from '../engine/scene.js'
 import { DEFAULT_FIRE, FIRE_CANDIDATES } from '../calibration'
+import { LID, NEW_LOG } from './layout'
 
 export type Log = { a: Vec3; b: Vec3; r: number; burn: number }
 export type Stone = { c: Vec3; s: Vec3; rot: number; kind: number }
@@ -48,6 +49,10 @@ export class Grid {
   readonly solid: Uint8Array
   readonly emitter: Float32Array
   readonly coal: Float32Array
+  /** Around the log a visitor adds. It gives gas only once it is there. */
+  readonly added: Float32Array
+  /** The gap between the steel cover and the ground. */
+  readonly rim: Float32Array
   readonly phase: Float32Array
   readonly edge: Float32Array
   readonly hearth: Hearth
@@ -65,6 +70,8 @@ export class Grid {
     this.solid = new Uint8Array(length)
     this.emitter = new Float32Array(length)
     this.coal = new Float32Array(length)
+    this.added = new Float32Array(length)
+    this.rim = new Float32Array(length)
     this.phase = new Float32Array(length)
     this.edge = new Float32Array(length)
     let i = 0
@@ -82,6 +89,8 @@ export class Grid {
         this.emitter[i] = Math.max(this.emitter[i], shell * hot * log.burn)
       }
       if (this.solid[i]) { this.emitter[i] = 0; continue }
+      this.added[i] = (1 - ramp(0, 1.5 * dx, wood(x, y, z, NEW_LOG))) * (1 - ramp(.20, .50, Math.hypot(x, y - .18, z)))
+      this.rim[i] = (1 - ramp(.02, .10, y)) * (1 - ramp(.01, .05, Math.abs(radial - LID.r + .02)))
       this.coal[i] = (1 - ramp(.005, .035 + .9 * dx, y)) * (1 - ramp(.12, .26, radial))
       this.phase[i] = Math.sin(x * 39 + y * 26 - z * 20) * 2.4 + 21 * z - 8 * x
     }

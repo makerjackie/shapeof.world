@@ -6,6 +6,7 @@
  */
 import { Fine } from '~/lib/fine-screen'
 
+import type { Painted } from './drop/probe'
 import type { RainbowProfile } from './rainbow-optics'
 import { CURTAIN_HALF_WIDTH_M, CURTAIN_TOP_M, CURTAIN_X_M, sunlightDirection, type Camera, type RainDrops, type Vec3 } from './rainbow-scene'
 
@@ -15,9 +16,9 @@ const BLADE_POINTS = 7
 const COMMON = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uView;
-uniform float uFocal, uBow, uSecond, uTime, uStep, uTile;
+uniform float uFocal, uBow, uSecond, uTime, uStep, uTile, uReveal;
 uniform vec3 uPos, uRight, uUp, uFwd, uEye, uSun;
-uniform sampler2D uProfile, uNoise;
+uniform sampler2D uProfile, uNoise, uMask;
 const float TAU = 6.2831853, CX = ${CURTAIN_X_M.toFixed(1)}, TOP = ${CURTAIN_TOP_M.toFixed(1)}, HALF = ${CURTAIN_HALF_WIDTH_M.toFixed(1)};
 
 float ramp(float a, float b, float x) { x = clamp((x - a) / (b - a), 0., 1.); return x * x * (3. - 2. * x); }
@@ -205,7 +206,7 @@ vec3 ground(vec3 d, float t, vec3 sun, float strength) {
     r.y = abs(r.y) + .004;
     r = normalize(r);
     float face = clamp(-d.y, 0., 1.), mirror = .06 + .94 * pow(1. - face, 5.);
-    vec3 up = curtain(above(r, sun), p, r, r, .6 * uBow, sun);
+    vec3 up = curtain(above(r, sun), p, r, r, .6 * uBow * uReveal, sun);
     vec3 bed = mix(mud * .42, grass * .3, .4 * (1. - how.y));
     base = mix(base, mix(bed, up * 1.12, clamp(mirror * 1.8 + .13, 0., .93)), puddle);
     base += up * damp * mirror * (1. - puddle) * .8;
@@ -223,7 +224,9 @@ void main() {
   /* the bow belongs to the observer's eye, wherever this camera is */
   if (d.x > 1e-4 && uPos.x < CX && t > (CX - uPos.x) / d.x) {
     vec3 hit = uPos + d * ((CX - uPos.x) / d.x);
-    c = curtain(c, uPos, d, normalize(hit - uEye), .6 * uBow, sun);
+    /* while it is being painted by hand, the bow shows only where the drop has been */
+    float painted = mix(textureLod(uMask, vec2(gl_FragCoord.x / uRes.x, 1. - gl_FragCoord.y / uRes.y), 0.).r, 1., uReveal);
+    c = curtain(c, uPos, d, normalize(hit - uEye), .6 * uBow * painted, sun);
   }
   frag = vec4(grade(c, gl_FragCoord.xy), 1.);
 }`
@@ -278,7 +281,7 @@ uniform float uQuiet;
 out vec4 vColour;
 void main() {
   vec3 p = vec3(aDrop.x, mod(aDrop.y - aFall.x * uTime, TOP), aDrop.z);
-  vec3 back = max(bow(normalize(p - uEye)), 0.);
+  vec3 back = max(bow(normalize(p - uEye)), 0.) * uReveal;
   float luma = max(back.r, max(back.g, back.b)), depth = dot(p - uPos, uFwd);
   /* drops on the bow glint a little larger, but stay streaks: big blocks read as pixels */
   float size = clamp(96. / max(depth, .5) * aFall.y, .6, 2.4) * (1. + .35 * min(luma, 1.));
@@ -340,7 +343,7 @@ function makeNoise() {
 }
 
 type Slots = Record<string, WebGLUniformLocation | null>
-export type WeatherFrame = { camera: Camera; eye: Vec3; sunElevation: number; bow: number; second: boolean; time: number; still: boolean; drops: number; profile: RainbowProfile }
+export type WeatherFrame = { camera: Camera; eye: Vec3; sunElevation: number; bow: number; second: boolean; time: number; still: boolean; drops: number; profile: RainbowProfile; reveal?: number; painted?: Painted }
 
 export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' })
@@ -349,9 +352,10 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   const blades = phone ? 16000 : 44000, tile = phone ? 13 : 21
   const buffers: WebGLBuffer[] = []
   let programs: Array<{ program: WebGLProgram; slots: Slots }> = []
+  let maskTexture: WebGLTexture | null = null, shownMask = ''
   let profileTexture: WebGLTexture | null = null, noiseTexture: WebGLTexture | null = null, shownProfile: RainbowProfile | null = null
   let bladeShape: WebGLVertexArrayObject | null = null, rainShape: WebGLVertexArrayObject | null = null, plain: WebGLVertexArrayObject | null = null
-  let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0
+  let budget = phone ? 1_000_000 : 2_300_000, slow = 0, seen = 0, last = 0, retries = 0, gaveUp = 0
   const fine = new Fine(0.5)
   let stillKey = ''
   let verySlowFrames = 0
@@ -372,9 +376,10 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('rainbow weather: shader link failed')
     gl.useProgram(program)
     const slots: Slots = {}
-    for (const name of ['uRes', 'uView', 'uFocal', 'uBow', 'uSecond', 'uTime', 'uStep', 'uPos', 'uRight', 'uUp', 'uFwd', 'uEye', 'uSun', 'uProfile', 'uNoise', 'uCentre', 'uTile', 'uQuiet']) slots[name] = gl.getUniformLocation(program, name)
+    for (const name of ['uRes', 'uView', 'uFocal', 'uBow', 'uSecond', 'uTime', 'uStep', 'uPos', 'uRight', 'uUp', 'uFwd', 'uEye', 'uSun', 'uProfile', 'uNoise', 'uCentre', 'uTile', 'uQuiet', 'uReveal', 'uMask']) slots[name] = gl.getUniformLocation(program, name)
     gl.uniform1i(slots.uProfile, 0)
     gl.uniform1i(slots.uNoise, 1)
+    gl.uniform1i(slots.uMask, 2)
     return { program, slots }
   }
 
@@ -410,6 +415,21 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     shownProfile = null
+    maskTexture = null
+    shownMask = ''
+  }
+
+  const showMask = (painted?: Painted) => {
+    const key = painted ? `${painted.height}/${painted.version}` : 'none'
+    if (key === shownMask) return
+    maskTexture ??= gl.createTexture()
+    gl.activeTexture(gl.TEXTURE2)
+    gl.bindTexture(gl.TEXTURE_2D, maskTexture)
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, painted?.width ?? 1, painted?.height ?? 1, 0, gl.RED, gl.UNSIGNED_BYTE, painted?.data ?? new Uint8Array(1))
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value)
+    shownMask = key
   }
 
   const showProfile = (profile: RainbowProfile) => {
@@ -437,10 +457,16 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
   canvas.addEventListener('webglcontextrestored', restored)
 
   return {
-    draw({ camera, eye, sunElevation, bow, second, time, still, drops: rainAlpha, profile }: WeatherFrame) {
-      if (useDiagram || gl.isContextLost() || !programs.length) return false
+    draw({ camera, eye, sunElevation, bow, second, time, still, drops: rainAlpha, profile, reveal = 1, painted }: WeatherFrame) {
       /* a machine that cannot keep up gets fewer pixels, not fewer frames */
       const now = performance.now(), gap = now - last
+      // A short hiccup must not cost the visitor the whole sky: try again, twice at most.
+      if (useDiagram && retries < 2 && now - gaveUp > 6000) {
+        retries++
+        useDiagram = false
+        verySlowFrames = last = 0
+      }
+      if (useDiagram || gl.isContextLost() || !programs.length) return false
       // The normal budget loop discards gaps above 200 ms. If the driver
       // cannot even draw ten frames a second, use the cached CPU sky.
       // Skip first paints, still frames and pauses in a background tab.
@@ -448,6 +474,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
         verySlowFrames++
         if (verySlowFrames >= 5) {
           useDiagram = true
+          gaveUp = now
           return false
         }
       } else verySlowFrames = 0
@@ -462,12 +489,13 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       const w = Math.round(camera.width * ratio), h = Math.round(camera.height * ratio)
       // With motion reduced, no rain, cloud or grass field should be
       // resubmitted to the GPU until the visitor changes something.
-      const key = still && !fine.on ? [w, h, camera.focal, ...camera.position, ...camera.forward, ...eye, sunElevation, bow, second, rainAlpha, time].join('/') : ''
+      const key = still && !fine.on ? [w, h, camera.focal, ...camera.position, ...camera.forward, ...eye, sunElevation, bow, second, rainAlpha, time, reveal, reveal < 1 && painted?.version].join('/') : ''
       if (key && key === stillKey && shownProfile === profile) return true
       stillKey = key
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
       gl.viewport(0, 0, w, h)
       if (shownProfile !== profile) showProfile(profile)
+      showMask(reveal < 1 ? painted : undefined)
       const near = camera.position[1] < 7
       const common = ({ program, slots }: { program: WebGLProgram; slots: Slots }) => {
         gl.useProgram(program)
@@ -476,6 +504,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
         gl.uniform1f(slots.uFocal, camera.focal * (w / camera.width))
         gl.uniform1f(slots.uBow, bow)
         gl.uniform1f(slots.uSecond, second ? 1 : 0)
+        gl.uniform1f(slots.uReveal, reveal)
         gl.uniform1f(slots.uTime, time)
         gl.uniform1f(slots.uStep, profile.stepDeg)
         gl.uniform1f(slots.uTile, tile)
@@ -517,7 +546,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       canvas.removeEventListener('webglcontextrestored', restored)
       for (const buffer of buffers) gl.deleteBuffer(buffer)
       for (const { program } of programs) gl.deleteProgram(program)
-      for (const texture of [profileTexture, noiseTexture]) gl.deleteTexture(texture)
+      for (const texture of [profileTexture, noiseTexture, maskTexture]) gl.deleteTexture(texture)
       for (const shape of [plain, rainShape, bladeShape]) gl.deleteVertexArray(shape)
     },
   }
