@@ -29,8 +29,8 @@
 }
 .wk:has(.airport-stage) { --wk-accent: #ffd174; }
 .wk:has(.airport-stage)::before {
-  background: linear-gradient(180deg, #2a150a6e, transparent 96px),
-    radial-gradient(ellipse 46cqw 62cqh at 0 26%, #2b140abd, #2b140a52 52%, transparent);
+  background: linear-gradient(180deg, #131a2838, transparent 84px),
+    radial-gradient(ellipse 48cqw 66cqh at 0 28%, #141a28b0, #141a2857 50%, transparent);
 }
 .experience-page[data-overlays-hidden='true'][data-guide-autoplay='true'] .wk:has(.airport-stage)::before { display: block; }
 .airport-copy .wk-kicker { white-space: pre; letter-spacing: .115em; font-variant-numeric: tabular-nums; }

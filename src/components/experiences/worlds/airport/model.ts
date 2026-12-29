@@ -64,8 +64,8 @@ const DISPATCH_START = 4
 /** Direction to the sun. It stands low over the bay to the west and sinks about a
  * degree every six minutes, near enough to a spring evening at 45 degrees. */
 export function sunAt(minute: number): [number, number, number] {
-  const m = clamp(minute, -4, 70)
-  const height = (15 - .165 * m) * Math.PI / 180, side = (31.5 - .16 * m) * Math.PI / 180
+  const m = clamp(minute, -12, 78)
+  const height = (14 - .155 * m) * Math.PI / 180, side = (17 - .16 * m) * Math.PI / 180
   return [-Math.cos(side) * Math.cos(height), Math.sin(height), Math.sin(side) * Math.cos(height)]
 }
 

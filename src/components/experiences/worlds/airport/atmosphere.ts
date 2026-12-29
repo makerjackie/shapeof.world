@@ -49,24 +49,27 @@ float fbm(vec2 p) {
 void main() {
   vec3 d=normalize(dir);
   float v=max(.0,d.y), s=clamp(dot(d,sun),0.,1.);
-  vec3 zenith=mix(vec3(.2,.31,.47),vec3(.13,.16,.31),late);
-  vec3 low=mix(vec3(.93,.68,.58),vec3(.66,.44,.5),late);
-  vec3 west=mix(vec3(1.75,.96,.42),vec3(1.62,.6,.2),late);
-  vec3 horizon=mix(low,west,pow(s,3.));
-  vec3 band=mix(vec3(.74,.62,.6),vec3(.62,.44,.5),late);
-  vec3 color=mix(zenith,band,exp(-v*3.4));
-  color=mix(color,horizon,exp(-v*9.5));
-  color+=vec3(1.,.56,.22)*(.2*pow(s,5.)+.42*pow(s,24.)+.7*pow(s,140.));
+  // Four layers: deep blue overhead, a pale middle, the warm haze on the horizon
+  // and the glow round the sun. Opposite the sun the haze stays cool.
+  float facing=.5+.5*dot(normalize(d.xz+1e-5),normalize(sun.xz));
+  vec3 zenith=mix(vec3(.075,.17,.37),vec3(.045,.085,.23),late);
+  vec3 middle=mix(vec3(.34,.5,.66),vec3(.26,.32,.5),late);
+  vec3 low=mix(vec3(.66,.66,.68),vec3(.5,.42,.52),late);
+  vec3 west=mix(vec3(1.5,.95,.5),vec3(1.62,.62,.2),late);
+  vec3 horizon=mix(low,west,pow(facing,3.2));
+  vec3 color=mix(zenith,middle,exp(-v*2.9));
+  color=mix(color,horizon,exp(-v*mix(9.5,6.2,facing)));
+  color+=vec3(1.,.56,.22)*(.14*pow(s,5.)+.36*pow(s,24.)+.7*pow(s,140.));
   vec2 uv=d.xz / max(.12, v+.098)*.0141 + vec2(.217+clock*.00004, .283);
   float body=fbm(uv*vec2(1.1,1.7));
   float edge=fbm(uv*vec2(1.1,1.7)+sun.xz*.0016);
   float cirrus=fbm(uv*vec2(.55,3.2)+.45);
   float cover=smoothstep(.5,.7,body)*smoothstep(.03,.15,v);
-  vec3 cloud=mix(vec3(.5,.38,.42),vec3(1.5,.98,.66),clamp(1.12-edge+3.4*(body-edge),0.,1.));
-  cloud=mix(cloud,cloud*vec3(1.04,.7,.62),late);
-  cloud*=1.+.7*pow(s,5.);
+  vec3 cloud=mix(vec3(.31,.34,.44),vec3(1.24,.94,.7),clamp(1.12-edge+3.4*(body-edge),0.,1.));
+  cloud=mix(cloud,cloud*vec3(1.1,.72,.6),late);
+  cloud*=.92+.8*pow(facing,4.);
   color=mix(color,cloud,cover*.74);
-  color+=smoothstep(.54,.77,cirrus)*mix(vec3(.4,.23,.15),vec3(.46,.15,.12),late)*smoothstep(.04,.24,v);
+  color+=smoothstep(.54,.77,cirrus)*mix(vec3(.3,.22,.16),vec3(.5,.19,.12),late)*smoothstep(.04,.24,v);
   float angular=length(d-sun);
   color+=vec3(17.,10.,5.)*(1.-smoothstep(.0085,.011,angular));
   color+=vec3(1.9,1.,.45)*exp(-angular*30.);
@@ -91,7 +94,7 @@ void main() {
 function panorama() {
   const map = painted(512, 256, (g, w, h) => {
     const grad = g.createLinearGradient(0, 0, 0, h)
-    for (const [p, v] of [[0,'#6f86ad'],[.3,'#c6b4bb'],[.45,'#ffd3a0'],[.49,'#ffbd74'],[.502,'#8d6a58'],[.53,'#54434a'],[.57,'#a68a74'],[1,'#7d6656']] as const)
+    for (const [p, v] of [[0,'#4f74ad'],[.3,'#93aecb'],[.44,'#efd9bd'],[.49,'#ffc583'],[.502,'#77706c'],[.53,'#4a4a52'],[.57,'#8f8983'],[1,'#6c6763']] as const)
       grad.addColorStop(p, v)
     g.fillStyle = grad; g.fillRect(0, 0, w, h)
     const rand = random(44)
@@ -128,7 +131,7 @@ function coast(root: T.Scene) {
     for (let i = 0; i < 720; i++) {
       const here = at(i, 1), next = at(i + 1, 1)
       if (here[1] <= -1 && next[1] <= -1) continue
-      const shade = new T.Color(['#6d6468', '#776a72', '#8d7c84'][ridge])
+      const shade = new T.Color(['#4c5a57', '#566673', '#66788c'][ridge])
       shade.multiplyScalar(.92 + rand() * .08)
       blocks.quad(here, at(i, 0), at(i + 1, 0), next, shade, 'matte')
     }
@@ -152,24 +155,24 @@ export function atmosphere(scene: T.Scene, renderer: T.WebGLRenderer, compact: b
   sky.frustumCulled = false
   sky.renderOrder = 20
   scene.add(sky)
-  const fog = new T.FogExp2(0xe9b892, .00042)
+  const fog = new T.FogExp2(0xb9bcc6, .00036)
   scene.fog = fog
   const env = panorama()
   scene.environment = env
-  const hemi = new T.HemisphereLight(0xd9cbd3, 0xa27c5e, 1)
+  const hemi = new T.HemisphereLight(0xa9c0de, 0x8b7c6c, 1)
   const key = new T.DirectionalLight(0xffc88a, 7)
   key.castShadow = true
   key.shadow.mapSize.setScalar(compact ? 1024 : 2048)
   key.shadow.camera.near = .6; key.shadow.camera.far = 390
   key.shadow.bias = -.00015; key.shadow.normalBias = .015
   key.shadow.radius = 2
-  const bounce = new T.DirectionalLight(0xe9c3c0, .5)
+  const bounce = new T.DirectionalLight(0xb9cbe6, .5)
   bounce.position.set(.8, .45, -.35)
   scene.add(hemi, key, key.target, bounce)
   const day = new T.Color('#ffc583'), ember = new T.Color('#ff8f4d'), sunlight = new T.Color()
   const dusk = new T.Color('#9cb9f7')
-  const haze = new T.Color('#e8b78f'), smoke = new T.Color('#b98584'), mist = new T.Color('#495471')
-  const noon = new T.Color('#d8cad4'), plum = new T.Color('#a08cab'), blue = new T.Color('#879dda')
+  const haze = new T.Color('#bfc0c6'), smoke = new T.Color('#9a8a9c'), mist = new T.Color('#495471')
+  const noon = new T.Color('#a9c0de'), plum = new T.Color('#8790bd'), blue = new T.Color('#879dda')
   const spot = vec()
   let dim = -1, dusky = -1
   coast(scene)
@@ -201,7 +204,7 @@ export function atmosphere(scene: T.Scene, renderer: T.WebGLRenderer, compact: b
         hemi.color.lerpColors(noon, plum, late).lerp(blue, night)
         bounce.intensity = lerp(.46, .29, night)
         fog.color.lerpColors(haze, smoke, late).lerp(mist, night)
-        fog.density = lerp(.00042, .00086, night)
+        fog.density = lerp(.00036, .00078, night)
       }
       hemi.intensity = lerp(lerp(1.12, .86, late), .76, night) * lux
       renderer.toneMappingExposure = lerp(.95, 1.15, night) * lux

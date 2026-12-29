@@ -24,7 +24,7 @@ export function materialFor(kind: Surface) {
         }
       }
     }
-    const col = concrete ? [160, 152, 143] : grass ? [116, 112, 62] : tile ? [188, 182, 172] : [76, 72, 70]
+    const col = concrete ? [150, 148, 144] : grass ? [88, 103, 56] : tile ? [186, 182, 175] : [70, 71, 73]
     for (let i = 0; i < field.length; i++) {
       for (let c = 0; c < 3; c++) img.data[i * 4 + c] = col[c] + field[i]
       img.data[i * 4 + 3] = 255

@@ -16,7 +16,7 @@ float wetNoise(vec2 p){
 }
 float puddles(vec2 p){
   float n = wetNoise(p * .071) * .54 + wetNoise(p * .213 + 7.3) * .3 + wetNoise(p * .83 + 2.1) * .16;
-  return smoothstep(.47, .585, n);
+  return smoothstep(.46, .68, n);
 }`
 
 /** A shower has just passed. The standing water lies in the plane y = 0, so one
@@ -43,14 +43,17 @@ export function wetGround(renderer: T.WebGLRenderer, scene: T.Scene) {
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           float pool = wetness * puddles(vGround.xz);
           roughnessFactor = mix(roughnessFactor * (1. - .3 * wetness), .16, pool);
-          diffuseColor.rgb *= 1. - .16 * wetness - .4 * pool;`)
+          diffuseColor.rgb *= 1. - .2 * wetness - .16 * pool;`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, pool));')
         .replace('#include <colorspace_fragment>', `
           if (wetness > .01) {
             float graze = 1. - clamp(normalize(cameraPosition - vGround).y, 0., 1.);
-            float shine = wetness * mix(.1 + .24 * graze * graze, .2 + .72 * graze * graze, pool);
+            // Water is dark from above and a mirror from the side. The film between
+            // the puddles does the same with a rougher, dimmer image.
+            float fresnel = graze * graze * graze;
+            float shine = wetness * mix(.03 + .5 * fresnel, .05 + .88 * fresnel, pool);
             vec2 at = vMirror.xy / vMirror.w;
-            float blur = mix(.02, .0024, pool);
+            float blur = mix(.026, .0024, pool);
             at.x += (wetNoise(vGround.xz * 2.7) - .5) * blur;
             vec3 seen = vec3(0.);
             for (int i = -2; i <= 2; i++)
