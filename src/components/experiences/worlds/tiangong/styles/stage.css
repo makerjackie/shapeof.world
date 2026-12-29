@@ -47,9 +47,9 @@ h1{font-size:clamp(47px,5.81cqw,123px);font-weight:660;letter-spacing:-.042em;li
 #intro p{font-size:clamp(15px,1.17cqw,23px);letter-spacing:.04em;color:#e5ebf1;font-weight:400;text-shadow:0 2px 9px #030811}
 .action{background:var(--accent);color:#15110e;min-height:48px;padding:0 23px;gap:11px;border-radius:30px;line-height:1.4;box-shadow:0 7px 27px #0002;font-weight:620}
 .start{display:flex;align-items:center;gap:26px;margin-top:clamp(25px,4.15cqh,55px)}
-.start #aim{min-height:44px;font-size:15px;text-shadow:0 2px 9px #030811}
-.start #aim svg{color:var(--accent)}
-.start #aim:hover{color:var(--accent)}
+.start #board{min-height:44px;font-size:15px;text-shadow:0 2px 9px #030811}
+.start #board svg{color:var(--accent)}
+.start #board:hover{color:var(--accent)}
 .explore #intro{opacity:0}
 .explore #intro *{pointer-events:none}
 .explore #shade{opacity:.41}
@@ -1068,3 +1068,24 @@ dialog[open]{animation:appear .2s ease-out}
  #currentView b{font-size:12px}
  #currentView small{font-size:10px;letter-spacing:0}
 }
+
+/* Inside, the picture comes first: one button, one light, and a way to everything else. */
+#calm{position:absolute;left:50%;bottom:calc(var(--rail) + 82px);transform:translateX(-50%);display:grid;grid-template-columns:auto auto;align-items:center;gap:10px 18px;white-space:nowrap}
+#calmName{grid-column:1/-1;text-align:center;font-size:14px;text-shadow:0 1px 8px #020813,0 0 2px #020813}
+#calm #moreCabin{min-height:44px;font-size:14px;text-shadow:0 1px 8px #020813}
+#inside:not(.full) :is(#room,#cabinBadge,#pedals,#navMap,#rise,#hallNav){display:none}
+#inside:is(.full,.inNode,.studying) #calm{display:none}
+#lessCabin{color:var(--accent);margin-left:10px;padding-left:12px;border-left:1px solid var(--rule)}
+#inside:not(.full):has(#viewNav:not([hidden])) #calm{display:none}
+/* Joining the T by hand: the timeline steps aside. */
+#history.joining :is(.transport,#brief,.kicker){display:none}
+#joinBar{position:absolute;left:50%;bottom:calc(var(--rail) + 88px);transform:translateX(-50%);display:grid;justify-items:center;white-space:nowrap}
+#joinBar[hidden],#joinBar [hidden]{display:none}
+#joinAsk,#joinEnd{display:flex;align-items:center;gap:14px}
+#joinAsk button:not(.action),#joinEnd button:not(.action){min-height:48px;padding:0 22px;border-radius:30px;border:1px solid var(--rule);background:#0a1522d9}
+#joinHint{padding:11px 22px;border-radius:30px;background:#0a1522d9;border:1px solid var(--accent);color:var(--accent);font-size:15px;font-weight:600}
+#history.joining h2{text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
+#joinGrip{position:absolute;left:-29px;top:-29px;width:58px;height:58px;border:2px solid var(--accent);border-radius:50%;background:#0a152259;pointer-events:none}
+#joinGrip[hidden]{display:none}
+#joinGrip::after{content:'';position:absolute;left:66px;top:50%;width:30px;height:2px;margin-top:-1px;background:var(--accent)}
+#joinGrip::before{content:'';position:absolute;left:87px;top:50%;width:9px;height:9px;margin-top:-6px;border:solid var(--accent);border-width:2px 2px 0 0;transform:rotate(45deg)}

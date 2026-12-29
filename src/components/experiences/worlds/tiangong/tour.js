@@ -58,7 +58,7 @@ export function buildTour(){
    else write(value+Math.sign(t)*Math.min(Math.abs(t),dt*(.38+Math.min(1.26,Math.abs(t)*1.71))))
   }
  }
- function view(){return assemblyAt(value)}
+ const view=(n=value)=>assemblyAt(n)
  write(0)
  return {view,update,play,go,seek(n=0){play(false);target=null;write(n)},toggle:()=>$('animate').click(),skip:()=>$('skip').click(),get value(){return value},get moving(){return target!==null},get playing(){return playing}}
 }

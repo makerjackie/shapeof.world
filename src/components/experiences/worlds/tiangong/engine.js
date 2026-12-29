@@ -124,7 +124,8 @@ export async function createEngine(canvas) {
    key.shadow.normalBias=.016
   }
   const {wt=1,mt=1,ships=true,depart=-1,coreWings=1}=o
-  const id=[wt,mt,ships,depart,coreWings,o.spread,o.study,o.payload,o.section,sun.x,sun.y,sun.z,...(o.pose||[]),...(o.axis||[]),o.spin||0].join('/')
+  station.root.rotation.y=o.whirl||0
+  const id=[wt,mt,ships,depart,coreWings,o.spread,o.study,o.payload,o.section,sun.x,sun.y,sun.z,...(o.pose||[]),...(o.axis||[]),o.spin||0,o.side,o.whirl].join('/')
   const study=o.study??-1
   station.root.visible=study<0
   if(study>=0&&!studies[study]){

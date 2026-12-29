@@ -8,6 +8,7 @@ import {cabinLights,resetLights} from './irradiance.js'
 import {panorama} from './panorama.js'
 import {settle} from './still.js'
 import {buildTour} from './tour.js'
+import {joining} from './join.js'
 import {cabins} from './roam.js'
 import {cabinetViewer} from './cabinet.js'
 import {pairing} from './pairing.js'
@@ -108,6 +109,7 @@ async function main(){
  const engine=await createEngine(world)
  const idle=settle(engine)
  const film=photoMission(engine),tour=buildTour(),room=cabins(wake,show,reduced)
+ const join=joining(tour,wake)
  const scope=panorama(engine,room,wake,shade)
  const study=atlas(engine,wake,normal,show,i=>change(2,i),beginCargo,reduced)
  function resume(){resize();render(0);wake()}
@@ -212,7 +214,7 @@ async function main(){
   const ticket=++request
   if(i===2){await inside();if(ticket!==request||!world.isConnected)return}
   shade();normal();keys.clear();keyClock.clear()
-  if(mode===1)tour.play(false)
+  if(mode===1){tour.play(false);join.end()}
   if(mode===2){scope.stop();room.cruise(false);room.stopPad()}
   mode=i;shell.dataset.view=mode
   closeInfo()
@@ -267,7 +269,7 @@ async function main(){
    const pt=engine.project(p)
    const x=pt.x*width,y=pt.y*height
    const margin=cabin?(small?.174:.075):small?.065:.037
-   const garage=cabin&&(room.viewpoint>=0||room.busy||used.length>=(small?2:4)||distance(p)>6.2||distance(p)<.336||
+   const garage=cabin&&(room.viewpoint>=0||room.busy||used.length>=($('inside').classList.contains('full')?small?2:4:1)||distance(p)>6.2||distance(p)<.336||
     y<(lateral?117:small?204:198)||y>height-(small?261:lateral?122:182))
    const skip=(!hand&&!small&&!cabin&&pt.x<.338)||(small&&!cabin&&pt.y<.353)
    const hidden=skip||!pt.front||pt.z>1||pt.z< -1||pt.x<margin||pt.x>1-margin||
@@ -303,7 +305,12 @@ async function main(){
  $('dispatch').onclick=$('spotDemo').onclick=beginCargo
  $('reset').onclick=reset
  $('board').onclick=()=>change(2)
- $('aim').onclick=()=>change(3)
+ $('join').onclick=async()=>{await change(1);join.begin();scene.r=0}
+ // Inside, one button and one light. Everything else waits behind "自己逛".
+ const roomy=v=>{$('inside').classList.toggle('full',v);room.stopPad();wake()}
+ $('drift').onclick=()=>room.toggle()
+ $('moreCabin').onclick=()=>{room.cruise(false);roomy(true)}
+ $('lessCabin').onclick=()=>roomy(false)
  $('light').onclick=()=>{
   light=(light+1)%3
   icon($('light'),['sun','dusk','moon'][light],'切换日照')
@@ -322,7 +329,13 @@ async function main(){
  function drag(dx,dy){
   if(mode===3){film.change(0,dx*.17);film.change(2,dy*.32)}
   if(mode===2)room.look(-dx*.00565,dy*.00565)
-  if(mode<=1||mode===4){
+  if(mode===1&&join.swing(1)){
+   // Follow the hand: how far the pointer went along the way the module swings on screen.
+   const [now,then,share]=join.swing(15),a=engine.project(now),b=engine.project(then)
+   const ux=(b.x-a.x)*width,uy=(b.y-a.y)*height,long=ux*ux+uy*uy
+   if(long>.01)join.turn(clamp((dx*ux+dy*uy)/long*share,-.12,.12))
+  }else if(mode===1&&join.busy)return
+  else if(mode<=1||mode===4){
    direct()
    xdrag-=dx*5.68/Math.max(width,520);ydrag=clamp(ydrag+dy*3.55/height,-2.86,1.15)
   }
@@ -420,11 +433,11 @@ async function main(){
   else if(c==='Space'&&!e.repeat&&!['A','BUTTON'].includes(from.tagName)){
    e.preventDefault()
    if(cargo.active)cargo.toggle()
-   else if(mode===1)tour.toggle()
+   else if(mode===1&&!join.active)tour.toggle()
    else if(mode===2)room.toggle()
    else if(mode===3)film.capture()
    else if(mode===4)study.toggle()
-   else $('board').click()
+   else if(mode===0)$('join').click()
   }else if(c.startsWith('Digit')&&Number(c.at(-1))<=5&&Number(c.at(-1))>0)change(order[Number(c.at(-1))-1])
  }
  window.addEventListener('keydown',keypress,{capture:true})
@@ -445,6 +458,14 @@ async function main(){
   keys.delete(e.code);keyClock.delete(e.code);wake()
  })
  window.addEventListener('blur',()=>{keys.clear();keyClock.clear();hold=null;fingers.clear()})
+ // An arrow key held down keeps swinging the module, though its path bends on screen.
+ let lean=1
+ function swingBy(dx,dy,dt){
+  const way=join.swing(13),a=engine.project(way[0]),b=engine.project(way[1])
+  const x=(b.x-a.x)*width,y=(b.y-a.y)*height,along=(dx*x-dy*y)/(Math.hypot(x,y)||1)
+  if(Math.abs(along)>.3)lean=Math.sign(along)
+  join.turn(dt*.5*lean);wake()
+ }
  function keyFrame(dt){
   if(!keys.size)return
   const is=(a,b)=>Number(keys.has(a)||keys.has(b))
@@ -457,10 +478,11 @@ async function main(){
    if(dx)film.change(0,dx*dt*17)
    if(dy)film.change(1,dy*Math.ceil(dt*28))
    wake()
-  }else drag(-dx*dt*201,dy*dt*201)
+  }else if(mode===1&&join.swing(1))swingBy(dx,dy,dt)
+  else drag(-dx*dt*201,dy*dt*201)
  }
  function pose(dt){
-  const ratio=width/height,phase=mode===1?tour.view():null
+  const ratio=width/height,phase=mode===1?(join.active?join.view(tour.view):tour.view()):null
   const t=scene.r===0||reduced?1:1-Math.exp(-dt*(hand?13:6.28))
   ox=mix(ox,xdrag,hand?t:1);oy=mix(oy,ydrag,hand?t:1);oz=mix(oz,zoom,hand?t:1)
   if(mode===4)return study.view(width,height,small,lateral,ox,oy,oz)
@@ -485,8 +507,9 @@ async function main(){
   if(phase){
    // Keep room for the captions above and the timeline below. On a
    // landscape phone, the limiting dimension is height, not width.
-   const top=small?(height<680?190:227):lateral?45:height<721?68:92
-   const bottom=small?205:lateral?112:height<721?188:239
+   const handy=small&&join.active
+   const top=handy?250:small?(height<680?190:227):lateral?45:height<721?68:92
+   const bottom=handy?155:small?205:lateral?112:height<721?188:239
    const available=Math.max(.272,1-(top+bottom)/height)
    const minRange=1.015*(small?65:91)/available
    rise=(bottom-top)/height+.023
@@ -509,10 +532,17 @@ async function main(){
   return {...phase,...lit,eye,to:scene.t,shift:scene.shift,rise:scene.rise,
    roll:scene.roll,fov,orbit:lit.orbit+(reduced?0:elapsed*.000149)}
  }
+ // A ring on the module to hold, with an arrow along the way it swings.
+ function grip(){
+  const way=join.swing(13),el=$('joinGrip');el.hidden=!way
+  if(!way)return
+  const a=engine.project(way[0]),b=engine.project(way[1])
+  el.style.transform=`translate(${a.x*width}px,${a.y*height}px) rotate(${Math.atan2((b.y-a.y)*height,(b.x-a.x)*width)}rad)`
+ }
  function render(dt){
   keyFrame(dt)
   if(cargo.active)cargo.update(dt)
-  if(mode===1)tour.update(dt)
+  if(mode===1){tour.update(dt);join.update(dt);grip()}
   if(mode===2)room.update(dt)
   if(mode===4)study.update(dt)
   if(mode!==0||hand||part>=0||!$('beacons').querySelector('.pin:is(:hover,:focus-visible)'))elapsed+=dt
@@ -529,7 +559,7 @@ async function main(){
   if(!document.hidden&&!hasDialog()&&!gl.isContextLost()){
    const dt=Math.min(.06,Math.max(0,(now-frameTime)/1000))
    const still=!dirty&&!fingers.size&&!keys.size&&now>activeUntil
-   const sleep=still&&!cargo.playing&&(mode===3||mode===0&&(part>=0||hand||reduced||elapsed>33)||mode===1&&!tour.playing&&!tour.moving||mode===2&&!room.moving||mode===4&&!study.moving)
+   const sleep=still&&!cargo.playing&&(mode===3||mode===0&&(part>=0||hand||reduced||elapsed>33)||mode===1&&!tour.playing&&!tour.moving&&!join.moving||mode===2&&!room.moving||mode===4&&!study.moving)
    if(sleep){if(!scope.active)idle.sample(small||lateral?4:8)}
    else if(!still||mode>0||dt>.032||dirty){frameTime=now;render(dt)}
   }else{frameTime=now;dirty=true}
