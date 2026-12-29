@@ -38,7 +38,6 @@
   "油一晚，登机跟着晚，飞机也跟着晚。行李倒是早就装好了。": "Late fuel made boarding late, and the jet late too. The bags were loaded long ago.",
   "只晚这一点，还有 2 分钟余量兜着，飞机准点走。": "That little is covered by the 2 spare minutes. The jet leaves on time.",
   "行李早装完了，人还在上。地上的白线，是准点那架走的路。": "The bags are in, but people are still boarding. The white outline is the jet that left on time.",
-  "油没加完，人就不能上。登机口排着队等。": "No boarding until the fuel is in. A queue is waiting at the gate.",
   "油一晚，登机马上往后挪。飞机只有 2 分钟余量。": "Late fuel pushes boarding back at once. The jet has only 2 minutes to spare.",
   "行李车": "Baggage train",
   "加油车": "Fuel truck",
@@ -86,5 +85,6 @@
   "机场现场声": "Airport sounds",
   "复原视角和条件": "Reset view and conditions",
   "回到路上": "Back to the road",
-  "油刚加完，人才开始上机。行李早就装好了。": "The tanks are only just full, so boarding starts now. The bags have long been in."
+  "油刚加完，人才开始上机。行李早就装好了。": "The tanks are only just full, so boarding starts now. The bags have long been in.",
+  "这一班要等油加完，人才能上。登机口排着队等。": "This flight boards only once the fuel is in. A queue waits at the gate."
 }

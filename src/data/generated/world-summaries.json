@@ -590,25 +590,25 @@
     "posterDesktop": "/assets/posters/desktop/trade-chokepoints.webp",
     "title": "亲手关掉苏伊士，看全球船流当场改道",
     "posterTitle": "关掉一条海峡，世界要多绕多远？",
-    "posterHook": "全球贸易八成的货量走海运，却只穿过七个针眼。合拢苏伊士的闸门，亚欧航线当场滑向好望角。",
+    "posterHook": "全世界的货，八成以上坐船。关上苏伊士的闸门，亚洲到欧洲的船当场掉头，去绕整个非洲。",
     "question": "关掉一条海峡，世界要多绕多远？",
     "topicLabel": "全球数据剧场",
     "translations": {
       "en": {
         "title": "Shut the Suez yourself and watch world shipping reroute",
         "posterTitle": "Close one strait — how much farther must the world sail?",
-        "posterHook": "Four fifths of world trade by volume goes by sea, through just seven needle eyes. Swing the Suez gates shut and the Asia–Europe lane slides to the Cape of Good Hope.",
+        "posterHook": "More than four fifths of world trade by weight goes by ship. Swing the Suez gate shut and ships between Asia and Europe turn round and sail the long way past Africa.",
         "question": "Close one strait — how much farther must the world sail?",
         "topicLabel": "Global Data Theatre"
       }
     },
     "primaryCategoryId": "global-data-theatre",
     "renderer": "trade-chokepoints",
-    "runtime": "diagram-2d",
+    "runtime": "scene-3d",
     "difficulty": "standard",
     "duration": 360,
     "evidence": "compiled",
-    "accent": "#e8b04b",
+    "accent": "#bf3a20",
     "posterPosition": "50% 50%"
   },
   {
@@ -917,15 +917,15 @@
     "posterMobile": "/assets/posters/mobile/standard-model.webp",
     "posterDesktop": "/assets/posters/desktop/standard-model.webp",
     "title": "基本粒子博物馆",
-    "posterTitle": "你的体重是从哪儿来的？",
-    "posterHook": "只有约 1% 来自夸克本身。",
+    "posterTitle": "你的体重，从哪儿来？",
+    "posterHook": "站上秤，一路钻进一个质子。",
     "question": "你的体重是从哪儿来的？",
     "topicLabel": "量子物理",
     "translations": {
       "en": {
         "title": "Elementary Particle Museum",
         "posterTitle": "Where does your weight come from?",
-        "posterHook": "Only about 1% of it is the quarks themselves.",
+        "posterHook": "Step on the scale, then go all the way into a proton.",
         "question": "Where does your weight come from?",
         "topicLabel": "Quantum physics"
       }
@@ -936,7 +936,7 @@
     "difficulty": "intro",
     "duration": 300,
     "evidence": "verified",
-    "accent": "#85cddb",
+    "accent": "#f0a24a",
     "posterPosition": "50% 42%"
   },
   {
@@ -946,16 +946,16 @@
     "posterMobile": "/assets/posters/mobile/tshirt-world.webp",
     "posterDesktop": "/assets/posters/desktop/tshirt-world.webp",
     "title": "一件 T 恤的世界",
-    "posterTitle": "买一件 T 恤，钱去了哪里？",
-    "posterHook": "从一件衣服出发，逐步看见商店、工厂和整座经济小镇。",
-    "question": "一件 T 恤背后，谁在劳动、谁先垫钱，谁最后留下多少？",
+    "posterTitle": "一件 29 欧元的 T 恤，工人拿到多少？",
+    "posterHook": "把价钱当成布，按面积把衣服剪开。工人分到的，是袖口很窄的一条。",
+    "question": "一件 T 恤的标价里，做它的人拿到多少？涨价的钱又归谁？",
     "topicLabel": "商品与产业链",
     "translations": {
       "en": {
         "title": "The World in a T-Shirt",
-        "posterTitle": "Buy a T-shirt. Where does the money go?",
-        "posterHook": "Begin with one shirt. Gradually reveal the shops, factories and economic town behind it.",
-        "question": "Who works, who advances the money, and who keeps what behind one T-shirt?",
+        "posterTitle": "A €29 T-shirt: how much went to the workers?",
+        "posterHook": "Treat the price as cloth and cut the shirt by area. The workers’ piece is a sliver of the cuff.",
+        "question": "How much of a T-shirt’s price goes to the people who made it, and who gets the extra when the price goes up?",
         "topicLabel": "Goods and supply chains"
       }
     },
@@ -963,9 +963,9 @@
     "renderer": "tshirt-world",
     "runtime": "diagram-2d",
     "difficulty": "intro",
-    "duration": 900,
-    "evidence": "modeled",
-    "accent": "#d8b178",
+    "duration": 180,
+    "evidence": "compiled",
+    "accent": "#d8604a",
     "posterPosition": "50% 50%"
   },
   {
@@ -2030,15 +2030,15 @@
     "posterDesktop": "/assets/posters/desktop/airport.webp",
     "title": "一座国际机场是如何运作的？",
     "posterTitle": "一座国际机场是如何运作的？",
-    "posterHook": "让一只中转箱晚到十分钟，看看下一班还赶不赶得上。",
-    "question": "同样晚十分钟，为什么有时能追回来，有时会拖累下一班？",
+    "posterHook": "按住一辆行李车不放，看看整座机场谁会等它。",
+    "question": "一样东西晚了，哪些会跟着晚，哪些不受影响？",
     "topicLabel": "机场运行",
     "translations": {
       "en": {
         "title": "How does an international airport work?",
         "posterTitle": "How does an international airport work?",
-        "posterHook": "Delay a connecting bag by ten minutes. Will the next flight still leave on time?",
-        "question": "Why can one ten-minute delay disappear while another affects the next flight?",
+        "posterHook": "Hold back one baggage train and see who in the airport has to wait.",
+        "question": "When one thing is late, what else is late too, and what carries on?",
         "topicLabel": "Airport operations"
       }
     },
@@ -2046,7 +2046,7 @@
     "renderer": "airport",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 260,
+    "duration": 150,
     "evidence": "modeled",
     "accent": "#ffcb63",
     "posterPosition": "50% 50%"

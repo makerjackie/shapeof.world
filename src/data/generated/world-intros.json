@@ -1259,16 +1259,16 @@
     },
     "airport": {
       "question": {
-        "zh": "同样晚十分钟，为什么有时能追回来，有时会拖累下一班？",
-        "en": "Why can one ten-minute delay disappear while another affects the next flight?"
+        "zh": "一样东西晚了，哪些会跟着晚，哪些不受影响？",
+        "en": "When one thing is late, what else is late too, and what carries on?"
       },
       "hook": {
-        "zh": "跟着一架客机落地，再沿两条路径追踪阿遥和她的黄色行李箱。剖开廊桥、客舱和航站楼，亲手改变行李、清洁或加油的进度。",
-        "en": "Follow a jet to its stand, then trace Yao and her yellow suitcase along separate routes. Open the bridge, cabin and terminal. Change the timing of bags, cleaning or fuel."
+        "zh": "跟着一只黄箱子，从值机柜台走到飞机肚子。半路按住行李车或加油车不放，看太阳落下去，谁照常干活，谁在等。",
+        "en": "Follow one yellow suitcase from the check-in desk to the belly of the plane. On the way, hold back the baggage train or the fuel truck. As the sun goes down, see who carries on and who waits."
       },
       "payoff": {
-        "zh": "并行工作由最后完成的那一项决定何时能走。等待可以重叠，余量用完才会把延误传到下一班。湾港是一座虚构机场，时刻和放行条件是教学假设。",
-        "en": "The last job to finish sets readiness. Waits can overlap and spare time can absorb delays before they affect the next flight. Bayport, the timetable and the release conditions are illustrative."
+        "zh": "许多工作同时进行，最后完成的那一项决定飞机何时能走。行李晚 8 分钟没人等，加油晚 2 分钟后面就全跟着晚。湾港是一座虚构机场，时刻和放行条件是教学假设。",
+        "en": "Many jobs run at once, and the last one to finish decides when the jet can go. Bags can be 8 minutes late and nobody waits. Fuel more than 2 minutes late holds up everything after it. Bayport, the timetable and the release conditions are illustrative."
       },
       "topicLabel": {
         "zh": "机场运行",
@@ -1278,12 +1278,12 @@
       "fieldNotes": [
         {
           "label": {
-            "zh": "三条路线，一次过站",
-            "en": "Three paths, one turnaround"
+            "zh": "一只箱子的路",
+            "en": "One bag’s journey"
           },
           "body": {
-            "zh": "湾港机场、湾港航空和两班航班均为虚构。BY 217 的客机接着执飞 BY 218。乘客和直挂行李从 A11 的另一班飞机转来。假设同一行程满足国际中转条件，略去证件和安检流程。",
-            "en": "Bayport, Bay Air and the services are fictional. The jet arriving as BY 217 leaves as BY 218. A passenger and her through-checked bag connect from a different jet at A11. We assume an eligible international connection and omit document and security checks."
+            "zh": "湾港机场、湾港航空和航班均为虚构。黄箱子在柜台称重，经过扫描、分拣、拖车和皮带装载机，进入 A12 那架飞机的前货舱。柜台放在停机坪窗边是为了同框，安检和多次扫描已略去。",
+            "en": "Bayport, Bay Air and the flight are fictional. The case is weighed at the desk, scanned, sorted, towed and lifted by belt loader into the forward hold of the jet at A12. The desk sits by the apron window so both fit in one view. Security and repeated scans are left out."
           }
         },
         {
@@ -1302,8 +1302,8 @@
             "en": "Screen time and real time"
           },
           "body": {
-            "zh": "开场约放慢 8 倍，其他镜头按步骤缩放和回放并行作业。时钟显示故事时刻。近处机身按米建模，路线、通道、人员、灯光、动作与音效为原创示意。未模拟真实机场流量、尾流间隔或航班放行。",
-            "en": "The opening runs about eight times slower. Other shots compress time or revisit simultaneous jobs. The clock shows scenario time. The jet is modelled in metres. Routes, spaces, people, lights, movements and sounds are original illustrations. Actual traffic, wake separation and dispatch clearance are outside the model."
+            "zh": "各步按需要放快或放慢，按住车辆的两步里，时间一直在走。时钟显示故事时刻。近处机身按米建模，路线、通道、人员、灯光、动作与音效为原创示意。未模拟真实机场流量、尾流间隔或航班放行。",
+            "en": "Each step runs faster or slower as needed. In the two steps where you hold a vehicle, time never stops. The clock shows scenario time. The jet is modelled in metres. Routes, spaces, people, lights, movements and sounds are original illustrations. Actual traffic, wake separation and dispatch clearance are outside the model."
           }
         }
       ],
@@ -1317,17 +1317,6 @@
           "note": {
             "zh": "机体和地面服务尺寸，§5-2-0 单廊桥过站图。",
             "en": "Airframe and servicing geometry, single-bridge turnaround chart in §5-2-0."
-          }
-        },
-        {
-          "label": {
-            "zh": "樟宜机场 · 中转指南",
-            "en": "Changi Airport · Transit guide"
-          },
-          "url": "https://www.changiairport.com/en/fly/transit-guide.html",
-          "note": {
-            "zh": "联程票、直挂行李和中转条件。",
-            "en": "Connecting itineraries, through-checked bags and transfer conditions."
           }
         },
         {
@@ -1376,13 +1365,13 @@
         },
         {
           "label": {
-            "zh": "美国联邦航空局 · 飞机飞行手册",
-            "en": "FAA · Airplane Flying Handbook"
+            "zh": "欧盟 965/2012 号条例 · CAT.OP.MPA.195 带旅客加油",
+            "en": "EU Regulation 965/2012 · CAT.OP.MPA.195 Refuelling with passengers"
           },
-          "url": "https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/airplane_handbook/17_afh_ch16.pdf#page=9",
+          "url": "https://eur-lex.europa.eu/eli/reg/2012/965/oj",
           "note": {
-            "zh": "第 16 章，接地后扰流板对升力的影响。",
-            "en": "Chapter 16, ground spoilers and lift after touchdown."
+            "zh": "边加油边登机需要的看护条件。本例按先加油后登机排班。",
+            "en": "What it takes to board while fuelling. This example fuels first."
           }
         },
         {
@@ -5647,12 +5636,12 @@
         "en": "Close one strait — how much farther must the world sail?"
       },
       "hook": {
-        "zh": "在一张会流动的夜航海图上，七处咽喉各有一枚可点的闸门。关掉任意几处，船流平滑改道，读数当场给出多绕的公里、多花的天数和被卡住的石油通过量。",
-        "en": "Seven chokepoints sit on a living night chart, each one a gate you can click. Shut any of them and the traffic slides onto a new route while the readout counts the extra kilometres, the extra days and the oil left stranded."
+        "zh": "一张白天的海图，几百条货船拖着尾迹在走。七处海峡和运河各立着一道闸门。关上一道，船先在门口堵成一串，再一条条掉头绕远路，要多走几天，当场算出来。",
+        "en": "A sea chart by daylight, with hundreds of cargo ships trailing their wakes. Seven straits and canals each have a gate. Shut one and ships first pile up at it, then turn round one by one for the long way, and the extra days are worked out on the spot."
       },
       "payoff": {
-        "zh": "海运承担了国际贸易约八成的货物量，而干线只穿过七个针眼。苏伊士一关，亚欧航线要绕好望角多走约 6,700 公里、十天上下；霍尔木兹一关，波斯湾根本没有海上替代路线。EIA 的数字把这件事记了下来：2024 年好望角石油通过量从 6.2 升到 9.3 百万桶/日，正好接住了苏伊士与曼德掉下来的量。",
-        "en": "About 80% of world trade by volume travels by sea, and the trunk routes squeeze through only seven needle eyes. Close the Suez and Asia–Europe must round the Cape of Good Hope — roughly 6,700 km and about ten days more. Close Hormuz and the Gulf has no sea alternative at all. EIA figures recorded it: Cape of Good Hope oil traffic rose from 6.2 to 9.3 million b/d in 2024, absorbing what Suez and Bab el-Mandeb lost."
+        "zh": "全世界的货物按重量算，八成以上坐船，主干航线都要穿过几道窄门。苏伊士一关，深圳到鹿特丹的船要绕好望角，31 天变 41 天，你买的东西晚到 10 天。关上霍尔木兹，波斯湾就没有海路可走。2024 年红海不太平，绕好望角的石油从每天 620 万桶升到 930 万桶，船真的这样改过道。",
+        "en": "More than 80% of world trade by weight travels by ship, and the main lanes squeeze through a few narrow gates. Shut Suez and a ship from Shenzhen to Rotterdam must round the Cape of Good Hope: 31 days become 41, and what you ordered arrives 10 days late. Shut Hormuz and the Persian Gulf has no sea route left. In 2024, with the Red Sea unsafe, oil passing the Cape of Good Hope rose from 6.2 to 9.3 million barrels a day. Ships really did change course."
       },
       "topicLabel": {
         "zh": "全球数据剧场",
@@ -5670,10 +5659,10 @@
         },
         {
           "label": {
-            "zh": "UNCTAD《海运回顾》",
-            "en": "UNCTAD — Review of Maritime Transport"
+            "zh": "UNCTAD《海运述评 2024》第二章：深圳到鹿特丹走苏伊士 31 天，绕好望角 41 天",
+            "en": "UNCTAD, Review of Maritime Transport 2024, chapter II: Shenzhen to Rotterdam, 31 days by Suez, 41 round the Cape"
           },
-          "url": "https://unctad.org/publication/review-maritime-transport-2024"
+          "url": "https://unctad.org/system/files/official-document/rmt2024ch2_en.pdf"
         },
         {
           "label": {
@@ -5684,22 +5673,29 @@
         },
         {
           "label": {
-            "zh": "长赐号堵塞苏伊士运河：Lloyd’s List 每日货值估算报道",
-            "en": "Ever Given blocks the Suez Canal — reporting on the Lloyd’s List daily trade estimate"
+            "zh": "半岛电视台 2021 年 4 月 3 日：苏伊士运河管理局说等着的 422 条船当天放行完",
+            "en": "Al Jazeera, 3 April 2021: the Suez Canal Authority on the last of the 422 waiting ships"
           },
-          "url": "https://www.aljazeera.com/economy/2021/3/25/suez-blockage-seen-halting-9-6-billion-a-day-of-ship-traffic"
+          "url": "https://www.aljazeera.com/news/2021/4/3/suez-canal-shipping-backlog-to-end-on-saturday"
         },
         {
           "label": {
-            "zh": "巴拿马运河管理局 2023 年降水不足限航通告",
-            "en": "Panama Canal Authority — 2023 advisory on transit reductions from the rainfall deficit"
+            "zh": "UNCTAD：2026 年霍尔木兹海峡每天过船数",
+            "en": "UNCTAD: daily ship transits through Hormuz in 2026"
           },
-          "url": "https://pancanal.com/wp-content/uploads/2023/01/ADV48-2023-Reduction-in-Transits-Due-to-the-Ongoing-Deficit-in-Precipitation-in-the-Canal-Watershed.pdf"
+          "url": "https://unctad.org/news/hormuz-disruption-deepens-global-economic-strain-across-trade-prices-and-finance"
         },
         {
           "label": {
-            "zh": "Natural Earth — 公共领域矢量底图",
-            "en": "Natural Earth — public-domain vector basemap"
+            "zh": "NOAA ETOPO 2022，海底和陆地高度，公共领域",
+            "en": "NOAA ETOPO 2022, sea-floor and land heights, public domain"
+          },
+          "url": "https://www.ncei.noaa.gov/products/etopo-global-relief-model"
+        },
+        {
+          "label": {
+            "zh": "Natural Earth，海岸线，公共领域",
+            "en": "Natural Earth coastlines, public domain"
           },
           "url": "https://www.naturalearthdata.com/about/terms-of-use/"
         }
@@ -6506,217 +6502,64 @@
     },
     "tshirt-world": {
       "question": {
-        "zh": "一件 T 恤背后，谁在劳动、谁先垫钱，谁最后留下多少？",
-        "en": "Who works, who advances the money, and who keeps what behind one T-shirt?"
+        "zh": "一件 T 恤的标价里，做它的人拿到多少？涨价的钱又归谁？",
+        "en": "How much of a T-shirt’s price goes to the people who made it, and who gets the extra when the price goes up?"
       },
       "hook": {
-        "zh": "一件百元 T 恤连接棉田、纺织厂、制衣厂、商店、家庭和银行。打开工厂比较不同岗位的人均工资与总额，改变工资、出厂价和账期，观察利润、欠款与建楼资金同时变化。",
-        "en": "A ¥100 T-shirt connects cotton farms, textile mills, garment factories, shops, households and banks. Compare pay per person and total payroll, then change wages, factory prices and payment terms to see profits, debt and building funds respond together."
+        "zh": "先用划粉猜一猜该剪多大一块给工人，再看真实的账。把吊牌往上拉，衣服变大，红的那条不动。最后给工人涨工资，看整件衣服贵多少。",
+        "en": "Mark off the workers’ piece with chalk, then see the real bill. Pull up the price tag: the shirt grows and the red strip does not. Then raise the workers’ pay and see what it adds to the price."
       },
       "payoff": {
-        "zh": "同一笔采购是买方成本，也是供应商收入。工资总额取决于人数与月薪；利润、账户现金、股东分红和厂房资产各有不同含义。",
-        "en": "One buyer’s purchase is a supplier’s revenue. Payroll depends on both headcount and pay; profit, bank cash, shareholder dividends and factory buildings mean different things."
+        "zh": "一件 29 欧元的 T 恤，工人工资只有 0.18 欧元。让工资够生活，只要多 0.27 欧元；可如果工厂、中间商、品牌和商店都按比例加价，你得多付 1.57 欧元。",
+        "en": "Of a €29 T-shirt, €0.18 was workers’ pay. A living wage would add €0.27. But if the factory, agent, brand and shop each add their usual percentage, you would pay €1.57 more."
       },
       "topicLabel": {
         "zh": "商品与产业链",
         "en": "Goods and supply chains"
       },
-      "evidence": "modeled",
+      "evidence": "compiled",
       "fieldNotes": [
         {
           "label": {
-            "zh": "所有金额均为教学假设",
-            "en": "All amounts are teaching assumptions"
+            "zh": "一件衣服，不是平均数",
+            "en": "One shirt, not an average"
           },
           "body": {
-            "zh": "一个生产月、10 万件 T 恤。制衣厂 91 人，纺织厂 65 人；工资、成本、价格、账期与股权均为假设，不是任何真实公司或行业均值。资料支持会计概念和产业关系，不为这些金额背书。",
-            "en": "One production month and 100,000 shirts. The garment factory has 91 people and the textile mill 65. Wages, costs, prices, terms and ownership are hypothetical, not company data or industry averages. Sources support concepts and relationships, not these amounts."
+            "zh": "2011 年试点里核的价，零售价 29 欧元，报告没有写在哪个国家卖。工人那 0.18 欧元是税前工资，按厂里最常见的月薪 3302 卢比算。棉农和织布工的工资藏在料子里，报告没有拆开。",
+            "en": "Costed in a 2011 pilot and sold for €29; the report does not name the country of sale. The workers’ €0.18 is gross pay, based on the factory’s most common monthly wage of 3,302 rupees. The pay of cotton growers and knitters is inside materials, which the report does not split."
           }
         },
         {
           "label": {
-            "zh": "利润与现金分别计算",
-            "en": "Profit and cash are calculated separately"
+            "zh": "够生活的工资",
+            "en": "A living wage"
           },
           "body": {
-            "zh": "两家工厂计入工资、假设为工资 20% 的雇主福利、折旧和假设为正利润 25% 的所得税。制衣厂另模拟垫资与 8% 年息。纺织厂未模拟融资时序；零售与棉农的经营结余未扣税费和折旧。工资为税前金额。",
-            "en": "Both factories include wages, assumed employer benefits of 20% of wages, depreciation, and assumed tax of 25% on positive pretax profit. Garment-factory bridge finance carries assumed 8% annual interest. Textile financing timing is omitted. Retail and farming residuals are before tax and depreciation. Wages are gross."
+            "zh": "用的是 2011 年的 Asia Floor Wage，每月 7967 卢比，是原来的 2.4 倍。这是工会和劳工组织的估算，报告里也列了更高和更低的标准。只涨工资，标价多 0.27 欧元；各家照旧按比例加价，标价多 1.57 欧元。",
+            "en": "This uses the 2011 Asia Floor Wage of 7,967 rupees a month, 2.4 times the original pay. It is an estimate by unions and labour groups, and the report lists higher and lower ones. Raising pay alone adds €0.27 to the price; with the usual percentage markups it adds €1.57."
           }
         },
         {
           "label": {
-            "zh": "图与实验的边界",
-            "en": "Diagram and experiment boundaries"
+            "zh": "哪一步是假设",
+            "en": "Which step is assumed"
           },
           "body": {
-            "zh": "建筑与流带为原创 SVG 示意。流带宽度按每件金额缩放，小额保留最小可见宽度；货物流不表示货币数量。图只展开部分支出，不能直接相加算 GDP。实验不预测工资改变后的就业、生产率或需求反应，也未计增值税、个人税、退货与坏账。",
-            "en": "Buildings and flows are original SVG illustrations. Width follows money per shirt with a visible minimum for small flows; goods do not represent currency. Only some downstream expenses are expanded, so flows cannot be summed as GDP. Changes do not predict employment, productivity or demand responses. VAT, personal tax, returns and defaults are omitted."
-          }
-        },
-        {
-          "label": {
-            "zh": "分红与厂房",
-            "en": "Dividends and buildings"
-          },
-          "body": {
-            "zh": "总经理工资已计入成本，持股 80% 对应的分红来自税后利润。留存现金加回折旧，并假设可全部积累建楼；建楼另分自有资金和长期借款。订单累计不预测审批、债务偿还、维持设备或扩产收益。利润存在不证明分配公平。",
-            "en": "The director’s salary is already an expense; an assumed 80% shareholding receives dividends from after-tax profit. Retained cash adds back depreciation and is assumed available for a building funded with equity and long-term debt. Repeating orders does not forecast credit approval, debt service, equipment replacement or expansion returns. Profit alone does not establish fair distribution."
+            "zh": "“把吊牌往上拉”是假设：只有商店改标价，工厂和品牌的报价不变，所以多出来的全归商店。报告没有研究这种情况。布的面积按金额算，29 欧元是一整件。",
+            "en": "Pulling up the price tag is an assumption: only the shop changes its price, so it keeps all of the extra. The report did not study this case. Cloth is cut in proportion to money, and €29 is the whole shirt."
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "BLS · 雇主薪酬成本定义",
-            "en": "BLS · Employer compensation cost definitions"
+            "zh": "Fair Wear Foundation · 向生活工资攀登，2012",
+            "en": "Fair Wear Foundation · Climbing the Ladder to Living Wages, 2012"
           },
-          "url": "https://www.bls.gov/news.release/ecec.tn.htm",
+          "url": "https://api.fairwear.org/wp-content/uploads/2016/06/ClimbingtheLadderReport.pdf",
           "note": {
-            "zh": "工资与雇主福利的概念区分；不把美国统计费率套用于中国。本作品的福利比例另属假设。",
-            "en": "Distinguishes wages from employer benefits. US statistical rates are not applied to China; the benefit rate here is hypothetical."
-          }
-        },
-        {
-          "label": {
-            "zh": "CottonWorks · 棉纤维、采收与轧花",
-            "en": "CottonWorks · Fibre, harvest and ginning"
-          },
-          "url": "https://cottonworks.com/fiber/fiber-science/cotton-fiber-growth-harvesting-and-ginning/",
-          "note": {
-            "zh": "棉纤维形成与加工；行业组织资料，不作为独立环保认证。",
-            "en": "Fibre development and processing; industry guidance, not independent environmental certification."
-          }
-        },
-        {
-          "label": {
-            "zh": "CottonWorks · 纺纱",
-            "en": "CottonWorks · Yarn spinning"
-          },
-          "url": "https://cottonworks.com/learning-hub/yarn-manufacturing/yarn-spinning/",
-          "note": {
-            "zh": "加捻与不同纺纱方法。",
-            "en": "Twist and different yarn-spinning methods."
-          }
-        },
-        {
-          "label": {
-            "zh": "CottonWorks · 针织基础",
-            "en": "CottonWorks · Knit basics"
-          },
-          "url": "https://cottonworks.com/learning-hub/knitting/knit-basics/",
-          "note": {
-            "zh": "线圈、横列与纵行；作品聚焦棉质单面纬编 T 恤。",
-            "en": "Loops, courses and wales; this world follows a cotton single-jersey T-shirt."
-          }
-        },
-        {
-          "label": {
-            "zh": "CottonWorks · 纯棉针织物湿加工",
-            "en": "CottonWorks · Wet processing cotton knits"
-          },
-          "url": "https://www.cottonworks.com/wp-content/uploads/2017/11/TRI_3011_Wet_Processing_of_100_Cotton_Knitted_Fabrics.pdf",
-          "note": {
-            "zh": "前处理、染色和整理的工艺参考；不把某个配方推广到所有工厂。",
-            "en": "Preparation, dyeing and finishing; no recipe is generalized to every mill."
-          }
-        },
-        {
-          "label": {
-            "zh": "ILO · 采购实践与劳动条件，2017",
-            "en": "ILO · Purchasing practices and working conditions, 2017"
-          },
-          "url": "https://www.ilo.org/publications/purchasing-practices-and-working-conditions-global-supply-chains-global",
-          "note": {
-            "zh": "2016 年调查、2017 年发布；1,454 家供应商自愿回应，不能代表所有企业或证明每一个因果关系。",
-            "en": "Surveyed in 2016, published in 2017; 1,454 voluntary supplier responses, not a census or proof of every causal link."
-          }
-        },
-        {
-          "label": {
-            "zh": "NPR · 一件 T 恤的真实旅程，2013",
-            "en": "NPR · Planet Money Makes a T-Shirt, 2013"
-          },
-          "url": "https://apps.npr.org/tshirt/",
-          "note": {
-            "zh": "历史调查个案；产地、工资和运费不当作当代行业均值。",
-            "en": "Historical reporting; locations, wages and freight costs are not current industry averages."
-          }
-        },
-        {
-          "label": {
-            "zh": "Gildan · 2024 年报",
-            "en": "Gildan · 2024 annual report"
-          },
-          "url": "https://gildancorp.com/media/uploads/reports/b2024_annual_report_web.pdf",
-          "note": {
-            "zh": "2024 集团净销售额 3,270.6 百万美元、毛利率 30.7%；不同产品合并数据，不是单件 T 恤拆账。",
-            "en": "2024 group net sales $3,270.6m and gross margin 30.7%; consolidated across products, not a single T-shirt ledger."
-          }
-        },
-        {
-          "label": {
-            "zh": "SEC · 读懂财务报表",
-            "en": "SEC · Financial statements explained"
-          },
-          "url": "https://www.sec.gov/about/reports-publications/investorpubsbegfinstmtguide",
-          "note": {
-            "zh": "利润、现金流和资产负债的区别；账本数字另标为教学假设。",
-            "en": "Profit, cash flow and balance sheets; the numerical experiments are separately labelled assumptions."
-          }
-        },
-        {
-          "label": {
-            "zh": "UNEP · 纺织产业链全生命周期，2020",
-            "en": "UNEP · Textile value-chain stocktaking, 2020"
-          },
-          "url": "https://www.unep.org/resources/publication/sustainability-and-circularity-textile-value-chain-global-stocktaking",
-          "note": {
-            "zh": "不同环境影响的热点不同；不宣称每件 T 恤都有同一个用水量或碳排放量。",
-            "en": "Hotspots differ by impact; no universal water or carbon footprint is assigned to a shirt."
-          }
-        },
-        {
-          "label": {
-            "zh": "EEA · 旧纺织品与循环经济，2024",
-            "en": "EEA · Used textiles and circularity, 2024"
-          },
-          "url": "https://www.eea.europa.eu/en/analysis/publications/management-of-used-and-waste-textiles-in-europes-circular-economy",
-          "note": {
-            "zh": "收集、分拣、再利用与回收能力；欧盟范围不外推为全球比例。",
-            "en": "Collection, sorting, reuse and recycling capacity; EU evidence is not a global proportion."
-          }
-        },
-        {
-          "label": {
-            "zh": "NPS · 棉花与工业革命",
-            "en": "NPS · Cotton and industrialisation"
-          },
-          "url": "https://www.nps.gov/articles/building-america-s-industrial-revolution-the-boott-cotton-mills-of-lowell-massachusetts-teaching-with-historic-places.htm",
-          "note": {
-            "zh": "洛厄尔工厂的机械化、劳动与棉花供应网络历史。",
-            "en": "History of mechanisation, labour and cotton supply networks at Lowell."
-          }
-        },
-        {
-          "label": {
-            "zh": "NPS · 棉花的代价",
-            "en": "NPS · The cost of cotton"
-          },
-          "url": "https://www.nps.gov/places/the-cost-of-cotton.htm",
-          "note": {
-            "zh": "19 世纪美国棉花经济与奴役劳动；不能把历史关系直接套给当代供应商。",
-            "en": "Enslaved labour in the 19th-century US cotton economy; not a claim about present suppliers."
-          }
-        },
-        {
-          "label": {
-            "zh": "国家统计局 · 什么是 GDP",
-            "en": "National Bureau of Statistics · What is GDP?"
-          },
-          "url": "https://www.stats.gov.cn/zs/tjws/tjzb/202301/t20230101_1903699.html",
-          "note": {
-            "zh": "增加值与避免重复计算；不把本教学账本当作完整国民经济核算。",
-            "en": "Value added and avoiding double counting; the illustrative ledger is not a complete national-accounts calculation."
+            "zh": "第 16 到 21 页和第 27 页。一件公平贸易棉 T 恤从印度蒂鲁普尔的工厂到商店的逐项报价，以及工资涨到 Asia Floor Wage 后的两种算法。",
+            "en": "Pages 16 to 21 and 27. The itemised price of one Fairtrade cotton T-shirt from a factory in Tirupur, India, to the shop, and two ways of costing a rise to the Asia Floor Wage."
           }
         }
       ],
@@ -11138,12 +10981,12 @@
         "en": "Where does your weight come from?"
       },
       "hook": {
-        "zh": "镜头从站在秤上的你钻进手指，一路到原子、原子核和一个质子。先猜，再把质子里的三颗夸克拖上秤；之后走进博物馆，拼质子、看 17 种基本粒子和它们被发现的证据。",
-        "en": "The camera dives from you on a scale into your finger, through an atom and a nucleus into one proton. Guess, then drag its three quarks onto a scale. Then walk into the museum: build protons, meet all 17 elementary particles and the evidence for each."
+        "zh": "清早的浴室，一台体重秤停在 60 公斤。镜头从脚背钻进皮肤、细胞、分子、原子，一直钻到一个质子里。按住那团翻腾的光，把能量一点点拿走，看秤上还剩多少。最后走到一面墙前，看 17 种基本粒子各自留下的痕迹。",
+        "en": "Early morning, a bathroom scale, 60 kilos. The camera goes in through the foot, past skin, cells, molecules and atoms, right into one proton. Hold the churning light to take its energy away and see what the scale has left. Then walk up to a wall with the traces of all 17 elementary particles."
       },
       "payoff": {
-        "zh": "你的体重只有约 1% 来自夸克本身，另外 99% 是把夸克锁在质子和中子里的能量。希格斯机制给了夸克和电子质量，但核子的大部分质量来自强相互作用能量。动画为定性示意；标准模型尚不包含引力，也不能完整解释中微子质量。",
-        "en": "Only about 1% of your weight is the quarks themselves; the other 99% is the energy that locks them inside protons and neutrons. The Higgs mechanism gives quarks and electrons their mass, but most nucleon mass comes from strong-interaction energy. These animations are qualitative. The Standard Model does not include gravity or fully explain neutrino mass."
+        "zh": "你的体重几乎全是能量：夸克和胶子在每个质子、中子里不停翻腾，能量有多少，秤上就有多重。夸克和电子自己也有质量，来自希格斯场，加起来只占约 1%。拿走能量是设想，现实中做不到。质子内部的画面是示意。标准模型还不包含引力，也不能完整解释中微子的质量。",
+        "en": "Your weight is almost all energy. Quarks and gluons never stop churning inside every proton and neutron, and that energy presses on the scale. Quarks and electrons do have mass of their own, from the Higgs field, but it adds up to only about 1%. Taking the energy out is a thought experiment. The inside of the proton is a drawing. The Standard Model does not include gravity or fully explain neutrino mass."
       },
       "topicLabel": {
         "zh": "量子物理",
@@ -11154,10 +10997,10 @@
       "sources": [
         {
           "label": {
-            "zh": "Particle Data Group · 2024 夸克汇总表",
-            "en": "Particle Data Group · 2024 quark summary"
+            "zh": "Particle Data Group · 2025 夸克汇总表",
+            "en": "Particle Data Group · 2025 quark summary"
           },
-          "url": "https://pdg.lbl.gov/2024/tables/rpp2024-sum-quarks.pdf",
+          "url": "https://pdg.lbl.gov/2025/tables/rpp2025-sum-quarks.pdf",
           "note": {
             "zh": "u 夸克 2.16 MeV、d 夸克 4.70 MeV（MS-bar，2 GeV）；三颗加起来约 9 MeV。",
             "en": "Up quark 2.16 MeV, down quark 4.70 MeV (MS-bar at 2 GeV); three of them add up to about 9 MeV."
@@ -11231,13 +11074,35 @@
         },
         {
           "label": {
-            "zh": "CERN · 核子质量的来源",
-            "en": "CERN · The origin of nucleon mass"
+            "zh": "Yang 等 · 2018 · 质子质量的分解",
+            "en": "Yang et al. · 2018 · Proton mass decomposition"
           },
-          "url": "https://home.cern/fr/other-99-5/",
+          "url": "https://doi.org/10.1103/PhysRevLett.121.212001",
           "note": {
-            "zh": "核子质量主要来自夸克与胶子的动力学。",
-            "en": "Most nucleon mass comes from quark and gluon dynamics."
+            "zh": "格点计算：夸克能量 32%，胶子场能量 36%，迹反常 23%，夸克质量项 9%。",
+            "en": "Lattice result: quark energy 32%, gluon field energy 36%, trace anomaly 23%, quark mass term 9%."
+          }
+        },
+        {
+          "label": {
+            "zh": "Walker-Loud · 2018 · 解读质子的质量",
+            "en": "Walker-Loud · 2018 · Dissecting the mass of the proton"
+          },
+          "url": "https://physics.aps.org/articles/v11/118",
+          "note": {
+            "zh": "夸克质量之和约占质子的 1%；夸克质量全为零时质子仍保留九成以上。",
+            "en": "Quark masses add up to about 1% of the proton; with massless quarks it would still keep more than nine tenths."
+          }
+        },
+        {
+          "label": {
+            "zh": "Wilczek · 2012 · 质量的起源",
+            "en": "Wilczek · 2012 · Origins of Mass"
+          },
+          "url": "https://arxiv.org/abs/1206.7114",
+          "note": {
+            "zh": "普通物质的质量大多来自色胶子场。",
+            "en": "Most of the mass of ordinary matter comes from the colour gluon fields."
           }
         },
         {

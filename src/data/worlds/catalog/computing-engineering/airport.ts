@@ -49,7 +49,7 @@ export default {
       note: '过站协作、离场准备与关键时刻共享。', noteEn: 'Turnaround coordination, departure preparation and sharing milestones.' },
     { label: '欧洲航管组织 · 延误传播', labelEn: 'EUROCONTROL · Delay propagation', url: 'https://www.eurocontrol.int/publication/eurocontrol-data-snapshot-20-recovering-flights-and-increasing-delays',
       note: '前序航班造成后续延误的机制。', noteEn: 'How late incoming services affect subsequent flights.' },
-    { label: '英国民航局 · 带旅客加油', labelEn: 'UK CAA · Refuelling with passengers', url: 'https://regulatorylibrary.caa.co.uk/965-2012/Content/AMC%20GM%202/AMC1%20CAT%20OP%20MPA%20195%20Refuelling.htm',
+    { label: '欧盟 965/2012 号条例 · CAT.OP.MPA.195 带旅客加油', labelEn: 'EU Regulation 965/2012 · CAT.OP.MPA.195 Refuelling with passengers', url: 'https://eur-lex.europa.eu/eli/reg/2012/965/oj',
       note: '边加油边登机需要的看护条件。本例按先加油后登机排班。', noteEn: 'What it takes to board while fuelling. This example fuels first.' },
     { label: 'TLD · 皮带装载机', labelEn: 'TLD · NBL belt loader', url: 'https://www.tld-group.com/products/belt-loaders/nbl/',
       note: '装载机结构、带宽和臂长选择。', noteEn: 'Belt loader layout, widths and boom options.' },
