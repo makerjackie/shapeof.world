@@ -27,7 +27,7 @@
 .nh-fault { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; }
 .nh-points { position: absolute; inset: 0; pointer-events: none; }
 /* A little haze behind the bar at the top, where trees and walls run under the icons. */
-.nh-points::before { content: ''; position: absolute; inset: 0 0 auto; height: 84px; background: linear-gradient(color-mix(in srgb, var(--nh-glow) 58%, transparent), transparent); }
+.nh-points::before { content: ''; position: absolute; inset: 0 0 auto; height: 104px; background: linear-gradient(color-mix(in srgb, var(--nh-glow) 88%, transparent), color-mix(in srgb, var(--nh-glow) 62%, transparent) 46%, transparent); }
 .nh-points > span { position: absolute; top: 0; left: 0; width: 40px; height: 40px; visibility: hidden; }
 .nh-dot { position: absolute; inset: 14px; border-radius: 50%; background: var(--nh-paper); box-shadow: 0 0 0 2px var(--wk-accent), 0 2px 8px #0005; }
 .nh-name {
@@ -41,11 +41,11 @@
 .wk:has(.nh-scene) .wk-title { text-shadow: 0 0 10px var(--nh-glow), 0 0 24px color-mix(in srgb, var(--nh-glow) 80%, transparent); }
 .wk:has(.nh-scene) .wk-title::after {
   --wk-behind: none; mask: none; backdrop-filter: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--nh-glow) 70%, transparent), color-mix(in srgb, var(--nh-glow) 46%, transparent) 52%, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--nh-glow) 92%, transparent) 30%, color-mix(in srgb, var(--nh-glow) 80%, transparent) 54%, color-mix(in srgb, var(--nh-glow) 38%, transparent) 78%, transparent);
 }
 .wk:has(.nh-scene) .wk-title h2:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
 .wk:has(.nh-scene) .wk-title > p:not(.wk-kicker) { color: color-mix(in srgb, var(--wk-ink) 88%, transparent); }
-.wk:has(.nh-scene) .wk-kicker { font-variant-numeric: tabular-nums; }
+.wk:has(.nh-scene) .wk-kicker { color: color-mix(in srgb, var(--wk-accent) 74%, var(--wk-ink)); font-variant-numeric: tabular-nums; }
 .wk:has(.nh-scene) .wk-hint { color: var(--wk-soft); text-shadow: none; padding: 6px 13px; border-radius: 20px; background: color-mix(in srgb, var(--nh-paper) 84%, transparent); }
 .wk:has(.nh-scene) .wk-hint::after { content: none; }
 .wk:has(.nh-scene) :is(.wk-next, .wk-action.is-primary) { color: #fff; }
@@ -104,7 +104,7 @@
   .wk:has(.nh-scene) .wk-title.is-opening { max-width: 46cqw; }
   .wk:has(.nh-scene) .wk-actions { margin-top: 9px; }
   .wk:has(.nh-scene) .wk-action.is-outline { min-height: 36px; padding-inline: 14px; font-size: 13px; }
-  .wk:has(.nh-scene) .wk-readout { left: auto; right: calc(14px + var(--nh-right)); top: calc(var(--wk-top) + 2px); bottom: auto; min-width: 128px; padding: 7px 12px; gap: 1px; font-size: 12px; }
+  .wk:has(.nh-scene) .wk-readout { left: auto; right: calc(14px + var(--nh-right)); top: calc(var(--wk-top) + 2px); bottom: auto; min-width: 128px; padding: 7px 12px; gap: 1px 14px; font-size: 12px; }
   .wk:has(.nh-scene) .wk-tools { right: calc(12px + var(--nh-right)); bottom: calc(var(--wk-rail) + 48px); }
   .wk:has(.nh-scene) .wk-transport { width: min(54cqw, 480px); }
   .wk:has(.nh-scene) .wk-card { right: calc(18px + var(--nh-right)); }
