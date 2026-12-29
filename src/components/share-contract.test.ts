@@ -84,9 +84,8 @@ describe('share contract', () => {
   })
 
   it('checks incoming values in the component or its imported parser', () => {
-    for (const path of readers) {
-      expect(validates(path), path + ': read incoming state through a validating reader').toBe(true)
-    }
+    const unchecked = readers.filter(path => !validates(path)).map(path => path.slice(experienceDir.length + 1))
+    expect(unchecked, 'read incoming state through a validating reader').toEqual([])
   })
 
   it('opens a shared link straight into free explore', () => {

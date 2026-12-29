@@ -8,7 +8,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Card, Hint, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readOption } from '~/lib/share-state'
+import { readOption, readPattern } from '~/lib/share-state'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { about, byOil, change, headline, late, OIL, type Change } from './facts'
 import { GATES, LANES, latitude, PLACES, voyage, type Closed, type GateId } from './network'
@@ -53,9 +53,9 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
   const incoming = useIncomingShareState()
   const canvas = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null)
   const [step, setStep] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'open'))
-  const [closed, setClosed] = useState<Closed>(() => incoming.shut === undefined && step === 'stuck' ? new Set<GateId>(['suez']) : step === 'open' ? NONE : readGates(incoming.shut))
+  const [closed, setClosed] = useState<Closed>(() => !Object.hasOwn(incoming, 'shut') && step === 'stuck' ? new Set<GateId>(['suez']) : step === 'open' ? NONE : readGates(readPattern(incoming, 'shut', /^[a-z.]+$/, '')))
   const [last, setLast] = useState<GateId | null>(() => [...closed].at(-1) ?? null)
-  const [near, setNear] = useState<GateId | null>(() => { const id = readOption(incoming, 'near', GATES, 'suez'); return step === 'all' && incoming.near === id ? id : null })
+  const [near, setNear] = useState<GateId | null>(() => { const id = readOption(incoming, 'near', ['', ...GATES] as const, ''); return step === 'all' && id ? id : null })
   const [table, setTable] = useState(false)
   /** Suez is shut close by; once the line has formed the camera draws back to show the way round Africa. */
   const [away, setAway] = useState(() => step === 'suez' && closed.has('suez'))

@@ -39,7 +39,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   const live = useRef<Live>(null as unknown as Live), start = useRef<CityId>(first)
   if (!live.current) {
     const city = readOption(incoming, 'home', CITY_IDS, first), at = city === 'none' ? { lat: readNumber(incoming, 'lat', CITIES[first].lat, { min: -90, max: 90 }), lon: readNumber(incoming, 'lon', CITIES[first].lon, { min: -180, max: 180 }) } : CITIES[city]
-    const span = spanOf(incoming.span), age = readNumber(incoming, 'age', -1, { min: -1, max: AGE }); start.current = city
+    const span = readOption(incoming, 'span', ['drift', 'day'] as const, 'drift'), age = readNumber(incoming, 'age', -1, { min: -1, max: AGE }); start.current = city
     live.current = { span: age < 0 ? 'drift' : span, age: age < 0 ? 0 : clamp(age, 0, oldest(span)), playing: false, opening: age < 0 && !arrived, lat: at.lat, lon: at.lon, turn: ahead(), calm: worldPrefersReducedMotion() }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [city, setCity] = useState<CityId>(start.current), [picking, setPicking] = useState(false), [chosen, setChosen] = useState(false), [news, tell] = useState<News | null>(null), [sheet, setSheet] = useState(-1), [broken, setBroken] = useState(false), [settled, setSettled] = useState(false), [gone, setGone] = useState(false)

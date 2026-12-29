@@ -8,7 +8,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { film } from '~/components/experiences/world-kit/film'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readNumber, readOption } from '~/lib/share-state'
+import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { clamp, FRONTS, grip, hoursAway, journey, layout, LIFT, opening, rain, rainHours, ramp, surface, temperature, weather, wind, windowPath, type Kind, type Layout, type Weather } from './model'
 import { Picture, type Shown } from './picture'
@@ -39,8 +39,8 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
   const canvas = useRef<HTMLCanvasElement>(null), picture = useRef<Picture | null>(null), sound = useRef<WeatherSound | null>(null)
   const handle = useRef<HTMLDivElement>(null), tag = useRef<HTMLDivElement>(null), cold = useRef<HTMLParagraphElement>(null), warm = useRef<HTMLParagraphElement>(null), note = useRef<HTMLParagraphElement>(null)
   const [step, setStep] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'open'))
-  const [done, setDone] = useState<Partial<Record<StepId, boolean>>>(() => ({ [step]: incoming.done === '1' }))
-  const [answer, setAnswer] = useState<Kind | null>(() => step === 'guess' && incoming.done === '1' ? 'warm' : null)
+  const [done, setDone] = useState<Partial<Record<StepId, boolean>>>(() => ({ [step]: readBoolean(incoming, 'done', false) }))
+  const [answer, setAnswer] = useState<Kind | null>(() => step === 'guess' && readBoolean(incoming, 'done', false) ? 'warm' : null)
   const [failed, setFailed] = useState(false)
   /** Where the front is: kilometres in the side view, a share of the time at the window. */
   const [at, setAt] = useState(0)
@@ -101,7 +101,7 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
     sound.current?.update(rain(shown.kind, s), Math.abs(wind(shown.kind, s)) * .7, shown.place === 'window'); film({ shown })
   }, [])
 
-  const first = useRef({ step, value: incoming.at !== undefined ? readNumber(incoming, 'at', 0, { min: -420, max: 760 }) : undefined })
+  const first = useRef({ step, value: Object.hasOwn(incoming, 'at') ? readNumber(incoming, 'at', 0, { min: -420, max: 760 }) : undefined })
   useEffect(() => {
     const node = canvas.current; if (!node) return
     const { step: id, value } = first.current, [a, b] = range(id), known = value === undefined ? undefined : clamp(value, Math.min(a, b), Math.max(a, b)), begin = known ?? (id === 'open' ? opening(size()) : id === 'guess' ? RING : a)

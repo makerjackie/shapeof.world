@@ -16,7 +16,7 @@ export function StandardModel({ controls }: { controls: ExperienceControls }) {
   const { locale } = useI18n(), incoming = useIncomingShareState(), route = useMuseumRoute()
   const wall = route.view === 'museum', reading = wall && !!(route.topicId || route.labId || (route.section && route.section !== 'collection')), linked = wall && !reading ? route.particleId ?? null : null
   const [step, setStep] = useState<StepId>(() => wall ? 'wall' : readOption(incoming, 'step', STEPS, 'scale'))
-  const [particle, setParticle] = useState<ParticleId | null>(() => linked ?? particleIds.find(id => id === incoming.p) ?? null)
+  const [particle, setParticle] = useState<ParticleId | null>(() => linked ?? (readOption(incoming, 'p', ['', ...particleIds] as const, '') || null))
   useEffect(() => { if (wall && !reading) { setStep('wall'); setParticle(linked) } }, [wall, reading, linked])
   useShareableState({ state: step === 'wall' && particle ? { step, p: particle } : { step } })
 
