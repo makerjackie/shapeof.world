@@ -252,7 +252,7 @@
 	.ct-world .ct-pickers { gap: 5px; width: 94cqw; }
 	.ct-world .ct-pickers select { min-width: 0; max-width: 30cqw; padding: 0 22px 0 12px; }
 	.ct-world .ct-pickers .ct-select > svg:first-child { display: none; }
-	.ct-world .ct-systems:not([data-callouts='true']) { top: auto; bottom: calc(var(--ct-rail) + var(--ct-deck) + 8px); left: 3cqw; right: 3cqw; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+	.ct-world .ct-systems:not([data-callouts='true']) { top: auto; bottom: calc(var(--ct-rail) + var(--ct-deck) + 18px); left: 3cqw; right: 3cqw; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 	.ct-world .ct-systems:not([data-callouts='true']) button { flex: 0 0 calc(25% - 5px); min-height: 40px; padding: 0 2px; font-size: 13px; }
 	.ct-world .wk-card { top: calc(var(--wk-top) + 6px); left: 4cqw; width: 92cqw; max-height: 34cqh; transform: none; }
 	.ct-world .wk-tools { bottom: calc(var(--ct-rail) + var(--ct-deck) + 8px) !important; }
@@ -287,7 +287,6 @@
 	.ct-world .wk-title:not(.is-opening) > p { font-size: 13px; line-height: 1.45; }
 	.ct-world .ct-meters { margin-top: 3px; }
 	.ct-world .ct-meter strong { font-size: 15px; }
-	.ct-world .ct-systems:not([data-callouts='true']) { bottom: calc(var(--ct-rail) + var(--ct-deck) + 18px); }
 	.ct-world .ct-systems:not([data-callouts='true']) button { min-height: 36px; }
 	.ct-world[data-step='shaft'] .wk-title { min-height: 96px; }
 }
