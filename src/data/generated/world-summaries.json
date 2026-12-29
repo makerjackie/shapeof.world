@@ -2231,17 +2231,17 @@
     "poster": "/assets/posters/supermarket.webp",
     "posterMobile": "/assets/posters/mobile/supermarket.webp",
     "posterDesktop": "/assets/posters/desktop/supermarket.webp",
-    "title": "一座大型超市是如何运作的？",
-    "posterTitle": "一座大型超市是如何运作的？",
-    "posterHook": "跟着一盒鲜奶走一趟，再接手这家超市。",
-    "question": "冷库里还有牛奶，为什么货架却空了？",
+    "title": "冷库里有奶，货架为什么空了？",
+    "posterTitle": "冷库里有奶，货架为什么空了？",
+    "posterHook": "盯住货架上那一格空位，看它在说什么。",
+    "question": "墙后面还有两百多盒牛奶，货架上怎么一盒都没有？",
     "topicLabel": "超市与物流",
     "translations": {
       "en": {
-        "title": "How does a supermarket work?",
-        "posterTitle": "How does a supermarket work?",
-        "posterHook": "Follow one milk carton, then run the store.",
-        "question": "How can the shelf be empty when there’s still milk in the cold room?",
+        "title": "There’s milk in the back. Why is the shelf empty?",
+        "posterTitle": "There’s milk in the back. Why is the shelf empty?",
+        "posterHook": "Watch one gap on the shelf and hear what it is saying.",
+        "question": "There are over two hundred cartons behind the wall. Why is there not one on the shelf?",
         "topicLabel": "Retail logistics"
       }
     },
@@ -2249,9 +2249,9 @@
     "renderer": "supermarket",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 270,
+    "duration": 120,
     "evidence": "modeled",
-    "accent": "#ffce69",
+    "accent": "#ffd23f",
     "posterPosition": "50% 50%"
   },
   {

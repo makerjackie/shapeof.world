@@ -6408,16 +6408,16 @@
     },
     "supermarket": {
       "question": {
-        "zh": "冷库里还有牛奶，为什么货架却空了？",
-        "en": "How can the shelf be empty when there’s still milk in the cold room?"
+        "zh": "墙后面还有两百多盒牛奶，货架上怎么一盒都没有？",
+        "en": "There are over two hundred cartons behind the wall. Why is there not one on the shelf?"
       },
       "hook": {
-        "zh": "倒着追一盒鲜奶，穿过卖场、冷库和卸货口。再给同一批顾客开两次店，试试怎样少排队、少缺货。",
-        "en": "Trace a carton back to the loading dock. Then open the store twice for the same shoppers and see how to shorten lines and prevent stockouts."
+        "zh": "看一格牛奶被拿空、又补满。再自己定多久补一趟，看空手走的人变少，跑腿的趟数变多。",
+        "en": "Watch a shelf of milk run empty and fill again. Then set the timetable yourself: fewer people leave without, more trips to make."
       },
       "payoff": {
-        "zh": "从冷库到货架也要花时间。把货送得更勤、收银台开得更多，都有成本。客流和账目来自教学模拟。",
-        "en": "Milk takes time to get from storage to the shelf. More trips and more open lanes both cost money. Demand and accounts are simulated."
+        "zh": "空位不是坏事，它是信号。盯着空位去补，一样没人空手走，跑的趟数少一半。客流是教学模拟。",
+        "en": "A gap is not a failure, it is a signal. Refill when the shelf runs low and nobody goes without, on half the trips. Demand is simulated."
       },
       "topicLabel": {
         "zh": "超市与物流",
@@ -6427,26 +6427,59 @@
       "fieldNotes": [
         {
           "label": {
-            "zh": "同一批顾客",
+            "zh": "同样的客人",
             "en": "The same shoppers"
           },
           "body": {
-            "zh": "840 人的到店时刻与购物单预先固定。调整方案会从开店重算，留在相同的时刻观察。货架、冷库、在途、购物篮、售出和报损逐笔核对。",
-            "en": "Arrival times and lists are fixed for 840 shoppers. Each change replays the day up to the same time. Transfers among cold storage, carts, the shelf, baskets, sales and losses are accounted for individually."
+            "zh": "360 个想买奶的人，到达时刻事先定好。怎么改补货时间，来的都是同一批人，差别只来自补货。",
+            "en": "The 360 people who want milk arrive at fixed moments. Whatever the timetable, the same people come, so every difference comes from the refills."
           }
         },
         {
           "label": {
-            "zh": "原创缩景与经营假设",
-            "en": "Original miniature and teaching assumptions"
+            "zh": "虚构的店",
+            "en": "A fictional shop"
           },
           "body": {
-            "zh": "店铺、包装、人物、场景声音均为原创。倒放时纸盒放大 4 倍。只对一种鲜奶逐件计库存。金额是简化经营结余，未计房租、税费等。",
-            "en": "The store, packaging, figures and Foley are original. The carton is enlarged 4× on rewind. Only one milk product has unit-level inventory. The simplified balance excludes rent, taxes and other overhead."
+            "zh": "客流、货架大小和补货方式是教学假设，没有算工钱和保质期。整座店里的空位是示意。",
+            "en": "Demand, shelf size and refill rules are teaching assumptions. Wages and expiry dates are left out. The gaps across the whole store are illustrative."
           }
         }
       ],
       "sources": [
+        {
+          "label": {
+            "zh": "Gruen 和 Corsten · 零售缺货指南",
+            "en": "Gruen & Corsten · A Comprehensive Guide To Retail Out-of-Stock Reduction"
+          },
+          "url": "https://www.nacds.org/pdfs/membership/out_of_stock.pdf",
+          "note": {
+            "zh": "全球平均缺货率 8.3%，其中 25% 是货在店里却不在架上。数据来自 2002 年的研究。",
+            "en": "A worldwide average of 8.3% out of stock, 25% of it in the store but not on the shelf. The data are from a 2002 study."
+          }
+        },
+        {
+          "label": {
+            "zh": "FMI · 食品零售业概况",
+            "en": "FMI · Food Industry Facts"
+          },
+          "url": "https://www.fmi.org/our-research/food-industry-facts",
+          "note": {
+            "zh": "一家超市平均约有三万种商品。",
+            "en": "An average supermarket carries roughly 30,000 items."
+          }
+        },
+        {
+          "label": {
+            "zh": "丰田 75 年史 · 超市方式",
+            "en": "75 Years of Toyota · Supermarket Method"
+          },
+          "url": "https://www.toyota-global.com/company/history_of_toyota/75years/text/taking_on_the_automotive_business/chapter2/section7/item4.html",
+          "note": {
+            "zh": "1954 年引入工厂，后来发展成看板。",
+            "en": "Introduced in the factory in 1954, it later became kanban."
+          }
+        },
         {
           "label": {
             "zh": "GB 31605—2020《食品冷链物流卫生规范》",
@@ -6454,52 +6487,8 @@
           },
           "url": "https://www.baiyinqu.gov.cn/upfiles/file/20210524/1621848741328870.pdf",
           "note": {
-            "zh": "第 3.5、4 和 6 节，参照标签要求、交接查验、温度记录与分批贮存原则。",
-            "en": "Sections 3.5, 4 and 6 cover label conditions, handoff checks, temperature records and separate lots."
-          }
-        },
-        {
-          "label": {
-            "zh": "福建省农业农村厅 · 乳品冷藏",
-            "en": "Fujian Department of Agriculture and Rural Affairs · Refrigeration of milk"
-          },
-          "url": "https://nynct.fj.gov.cn/ztzl/kpxj/ggwssjl/202603/t20260327_7116217.htm",
-          "note": {
-            "zh": "本例巴氏奶按 2–6 °C 的标签建模。示例测温 4 °C，不适用于所有乳品。",
-            "en": "The example pasteurized milk label specifies 2–6 °C. The reading of 4 °C is illustrative and product-specific."
-          }
-        },
-        {
-          "label": {
-            "zh": "Reiner 等 · 超市乳品的店内物流",
-            "en": "Reiner, Teller & Kotzab · In-store logistics for dairy products"
-          },
-          "url": "https://onlinelibrary.wiley.com/doi/10.1111/poms.12003",
-          "note": {
-            "zh": "参考从收货到上架的流程，以及布局、周转和可售库存之间的关系。未使用企业原始数据。",
-            "en": "Informs the path from dock to shelf and the links between layout and availability. No retailer data are imported."
-          }
-        },
-        {
-          "label": {
-            "zh": "Antczak 等 · 超市收银排队仿真",
-            "en": "Antczak, Weron & Zabawa · Supermarket checkout simulation"
-          },
-          "url": "https://worms.pwr.edu.pl/RePEc/ahh/wpaper/WORMS_20_16.pdf",
-          "note": {
-            "zh": "参照分时客流、购物量和结账服务的建模方法，本文的系数与队长上限为自设。",
-            "en": "Reference for time-varying demand, baskets and service. The coefficients and line capacity here are teaching assumptions."
-          }
-        },
-        {
-          "label": {
-            "zh": "苏州市市场监督管理局 · 商超临期食品试行指引",
-            "en": "Suzhou market regulator · Pilot guidance for food near expiry"
-          },
-          "url": "https://www.suzhou.gov.cn/szsrmzf/bmwj/202304/1617500edc474e47a92def492656fc5b.shtml",
-          "note": {
-            "zh": "附件二用作清点、轮转和闭店撤货的地方操作示例。",
-            "en": "Annex 2 provides a local example of stock checks, rotation and closing withdrawals."
+            "zh": "按标签温度贮存冷藏食品。画面里的 4 °C 是示例。",
+            "en": "Chilled food is stored at the temperature on its label. The 4 °C shown is an example."
           }
         }
       ],
