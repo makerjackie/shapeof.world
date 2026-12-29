@@ -54,3 +54,6 @@
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) { .wk:has(.ld-marks)::before { background: linear-gradient(180deg, #120b05c7, #120b05a6 22%, #120b0540 36%, transparent 48%, transparent 70%, #0d0804c7 92%); } }
 @container (max-width: 1280px) { .ld-marks li { font-size: 12px; } }
 @container (max-width: 1040px) { .ld-marks li:not([data-now]) b { display: none; } }
+@container (max-aspect-ratio: 9/10) { :where([data-world-id=last-day]) .wk .wk-title .wk-kicker { letter-spacing: .03em; } }
+/* A small phone on its side: words on the left, the animal on the right. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) { .wk:has(.ld-marks)::before { background: linear-gradient(180deg, #140c05a3, transparent 104px), linear-gradient(90deg, #1a0f05b0, #1a0f0573 26%, #1a0f0526 42%, transparent 56%), linear-gradient(0deg, #0d0804d4, #0d080480 22%, transparent 40%); } .wk:has(.ld-marks) .wk-title { top: calc(var(--wk-top) + 48px); max-width: 43cqw; } .wk:has(.ld-marks) .wk-title .wk-actions { margin-top: 0; } .wk:has(.ld-chart) .wk-title { max-width: 48cqw; } .wk:has(.ld-marks) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.5; } }

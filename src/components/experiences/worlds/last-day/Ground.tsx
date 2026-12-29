@@ -245,7 +245,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
   useEffect(() => () => { for (const { mesh } of kit.groups) { mesh.geometry.dispose(); (mesh.material as T.Material).dispose(); mesh.dispose() } kit.soil.dispose(); kit.sea.dispose(); kit.fall.dispose(); kit.shade.dispose(); shared.uLeaf.value.dispose() }, [kit, shared])
   // After that day it is only there while there is light to see it by, or in the world where the light never went.
   // Later on a chart hangs on the right, so there it stands a step to the left.
-  const upright = isUpright(size), years = moment.kind === 'years', spot = useMemo(() => land.close && (upright ? land.close.tall : years ? { ...land.close.wide, x: land.close.wide.x - .75 } : land.close.wide), [land, upright, years]), before = useRef(-1), standing = () => moment.kind === 'day' || moment.clear || moment.years.current < .03
+  const upright = isUpright(size) && (!land.close || size.height > size.width), short = upright && size.height < 700, years = moment.kind === 'years', spot = useMemo(() => land.close && (upright ? short ? { ...land.close.tall, d: land.close.tall.d + 1 } : land.close.tall : years && size.width > 720 ? { ...land.close.wide, x: land.close.wide.x - .75 } : land.close.wide), [land, upright, short, years, size.width]), before = useRef(-1), standing = () => moment.kind === 'day' || moment.clear || moment.years.current < .03
   const sun = useRef<T.DirectionalLight>(null), hemi = useRef<T.HemisphereLight>(null), eyeUp = useRef(0), shake = useRef(0), roam = useRef({ on: true, run: 0 })
   const fog = useMemo(() => new T.FogExp2('#000', land.haze * 1.15), [land]); useEffect(() => { scene.fog = fog; return () => { scene.fog = null } }, [scene, fog])
 
@@ -302,7 +302,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
     const y = Math.max(land.sea ?? -9, land.height(0, 0)) + land.eye + eyeUp.current, k = still ? 0 : shake.current * .055, t = kit.clock
     out.eye.set(k * (Math.sin(t * 31) + .6 * Math.sin(t * 47 + 1)), y + k * 1.3 * (Math.sin(t * 37 + 2) + .5 * Math.sin(t * 53)), 0)
     out.target.set(out.eye.x + k * .5 * Math.sin(t * 23), y + (land.close ? upright ? 7 : 1.6 : upright ? 6 : 5.4) - eyeUp.current * (land.close ? .5 : .17) + k * .6 * Math.sin(t * 29), -100); out.fov = land.close ? upright ? 62 : 40 : upright ? 68 : 52
-    out.x = 0; out.y = land.close ? upright ? .06 : -.035 : upright ? .05 : 0
+    out.x = 0; out.y = land.close ? upright ? short ? .092 : .06 : -.035 : upright ? .05 : 0
   }
   return (
     <>
