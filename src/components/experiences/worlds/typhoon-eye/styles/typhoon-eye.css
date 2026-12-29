@@ -1,6 +1,12 @@
 /* Only what the shared controls do not cover. */
 /* White cloud can fill the whole screen, so the words carry their own shade. */
 .wk-title:has(.typhoon-facts)::before { content: ''; position: absolute; inset: -60px -70px -50px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(3, 10, 24, .5), rgba(3, 10, 24, .34) 55%, transparent); }
+/* On a wide screen an oval of shade reads as a stain on the cloud: the whole left side goes darker instead. */
+@media (min-width: 721px) {
+  .wk-title:has(.typhoon-facts)::before { display: none; }
+  .wk .wk-title:has(.typhoon-facts) { --wk-behind: none; text-shadow: 0 1px 3px #030a18a0, 0 0 20px #030a18a0; }
+  .wk:has(.typhoon-facts)::before { background: linear-gradient(180deg, rgba(2, 6, 13, .5), transparent 104px), linear-gradient(90deg, rgba(3, 10, 24, .84), rgba(3, 10, 24, .72) 18%, rgba(3, 10, 24, .5) 31%, rgba(3, 10, 24, .16) 45%, transparent 58%), linear-gradient(0deg, rgba(1, 5, 10, .7), transparent 32%); }
+}
 .typhoon-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; }
 .typhoon-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
 .typhoon-facts dd { min-width: 68px; margin: 0; font-size: 27px; font-weight: 580; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
