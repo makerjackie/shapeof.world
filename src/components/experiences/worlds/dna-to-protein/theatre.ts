@@ -150,6 +150,8 @@ export class Theatre {
   }
   step(dt: number) {
     const { live, camera, ribosome: r, nucleus: n, packed: p } = this; this.time += dt; light.uTime.value = this.time; this.letter = live.still ? this.mark : mix(this.letter, this.mark, 1 - Math.exp(-dt * 4))
+    // The packed cell is a slab: seen from the side or from behind the eye would stand inside it.
+    if (this.shows === 'shot' && this.u > 3.4) { this.want.yaw = clamp(this.want.yaw, -0.85, 0.85); this.want.pitch = clamp(this.want.pitch, -0.6, 0.6) }
     const t = 1 - Math.exp(-dt * 11); for (const key of ['yaw', 'pitch', 'far'] as const) this.turn[key] = live.still ? this.want[key] : mix(this.turn[key], this.want[key], t)
     this.come = Math.min(1, this.come + dt / MOVE); if (this.come >= 1) this.start = null
 
@@ -176,13 +178,18 @@ export class Theatre {
       n.group.visible = focus.x > GATE[0] - 150 && u < 3.72; r.group.visible = focus.x < GATE[0] + 40 && u < 3.55
       n.lift = soft(1 - u / 0.4); if (n.group.visible) n.step(this.time, dt, camera, focus, lead, live.still, u < 1.04 ? this.letter : 0)
       r.late = Math.max(0, n.toYard + START + (Math.floor(r.made) - 1) * 3 + HELD * 2 - lead); if (r.group.visible) r.step(dt, this.time, camera, live.still)
-      p.group.visible = u > 3.25 && u < 3.83; p.share = this.sick ? 1 : 0; p.oxygen = 0.2; p.joined = together(u); p.fill = clamp((u - 3.38) / 0.16); p.hooked = u > 3.59 ? 1 : 0; if (p.group.visible) { p.lay.copy(r.lay); p.step(dt, this.time, this.q.copy(r.heap).add(r.group.position).sub(AFLOAT), live.still) }
+      p.group.visible = u > 3.25 && u < 3.83; p.share = this.sick ? 1 : 0; p.oxygen = 0.2; p.joined = together(u); p.fill = clamp((u - 3.38) / 0.16); p.hooked = u > 3.59 ? 1 : 0; if (p.group.visible) { this.sees(view, focus); p.lay.copy(r.lay); p.step(dt, this.time, this.q.copy(r.heap).add(r.group.position).sub(AFLOAT), live.still) }
       this.far = view.far
     }
     if (large || this.time < 1) { this.tell(); this.blood.step(dt, this.second) }
     this.onTick(dt); film({ theatre: this, camera, live, time: this.time })
     this.saw = this.eye(); const over = large ? this.wide(this.held ?? this.saw) : null, under = small ? this.molecules() : null
     if (over) this.press.print(over, under, under ? mixed : 1, under && mixed <= 0 ? this.edge() : null); else if (under) this.press.print(under)
+  }
+  /** How much of the packed cell is in the picture, down to its far side, with some to spare for a turned view. */
+  private sees(view: View, focus: T.Vector3) {
+    const { turn, camera, packed } = this, half = (view.far * Math.max(1, turn.far) + 48) * Math.tan(T.MathUtils.degToRad(view.fov / 2)) * 1.12, slant = 1 / Math.max(0.3, Math.cos(turn.yaw) * Math.cos(turn.pitch))
+    packed.reach.x = Math.abs(focus.x - AFLOAT.x) + half * camera.aspect * (1 + 2 * Math.abs(view.x)) * slant + 6; packed.reach.y = Math.abs(focus.y - AFLOAT.y) + half * (1 + 2 * Math.abs(view.y)) * slant + 6
   }
   private far = 10
   private get sick() { return outcome(this.live.change) === 'sickle' }

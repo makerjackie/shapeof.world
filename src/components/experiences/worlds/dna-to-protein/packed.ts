@@ -39,7 +39,7 @@ export class Packed {
   readonly group = new T.Group(); ready = false
   /** 0 before the partners come, 1 when all four chains are together. */ joined = 0
   /** How far the cell has filled up, how much of it has turned into fibres, how much oxygen there is. */
-  fill = 0; hooked = 0; oxygen = 1; /** Share of the molecules with the changed amino acid. */ share = 0
+  fill = 0; hooked = 0; oxygen = 1; /** Share of the molecules with the changed amino acid. */ share = 0; /** How far to each side the picture reaches: whatever lies beyond is not drawn. */ reach = { x: 1e4, y: 1e4 }; private outer: { shape: T.InstancedBufferGeometry; far: number[] } | null = null
   /** Turn of the first half, so that the chain from the ribosome goes on in it without a jump. */
   readonly lay = new T.Quaternion(); private middle = new T.Vector3()
   private uniforms = { uFill: { value: 0 }, uHook: { value: 0 }, uTight: { value: 0 }, uGold: { value: 0 }, uSixth: { value: [new T.Vector3(), new T.Vector3()] }, uDyes: { value: [dyes.alpha, dyes.beta, dyes.haem, dyes.gold].map(rgb) }, uGrow: { value: 1 } }
@@ -76,9 +76,11 @@ export class Packed {
       vec3 u = vec3(hash1(s), hash1(s + 1.3), hash1(s + 2.7)); vec4 q = vec4(sqrt(1. - u.x) * sin(6.2832 * u.y), sqrt(1. - u.x) * cos(6.2832 * u.y), sqrt(u.x) * sin(6.2832 * u.z), sqrt(u.x) * cos(6.2832 * u.z)); float a = uTime * (.1 + .25 * hash1(s + 5.)); vec3 w = normalize(vec3(hash1(s + 3.), hash1(s + 4.), hash1(s + 6.)) - .5) * sin(a); float c = cos(a); q = vec4(w * q.w + q.xyz * c + cross(w, q.xyz), c * q.w - dot(w, q.xyz));
       q = dot(q, iTurn) < 0. ? -q : q; q = normalize(mix(q, iTurn, on)); vec3 home = iHome.xyz + vec3(sin(uTime * (.5 + hash1(s)) + s), sin(uTime * (.4 + hash1(s + 1.)) + s * 2.), sin(uTime * (.45 + hash1(s + 2.)) + s * 3.)) * .7;
       float size = smoothstep(0., .07, uFill * 1.1 - .55 * hash1(s + 11.) - .45 * clamp(length(iHome.xy) / 220., 0., 1.)); vec3 p = mix(home, iSeat.xyz, on); at = p + spin(q, at) * size; out_ = spin(q, out_); if (size < .02) at = vec3(0., 0., -900.); vHue = vec4(s, hash1(s + 9.), 0., 0.); vId = 9000. + mod(floor(s * 7.), 2000.) * 6. + mod(vMore, 6.);`
+    // The middle first, so that a close view can stop early.
+    const span = (i: number) => Math.min(Math.max(Math.abs(homes[i * 4]) / 1.6, Math.abs(homes[i * 4 + 1])), Math.max(Math.abs(seats[i * 4]) / 1.6, Math.abs(seats[i * 4 + 1]))); away.sort((a, b) => span(a) - span(b))
     const some = async (which: number[], look: { step: number; blur: number; level: number }, spot: number) => {
       const shape = await growth.grow({ url, group: 'half', whole: true, copies: two, look }); if (this.gone) return
-      const g = new T.InstancedBufferGeometry(); g.index = shape.index; for (const k of Object.keys(shape.attributes)) g.setAttribute(k, shape.getAttribute(k)); const pick = (from: number[]) => new T.InstancedBufferAttribute(new Float32Array(which.flatMap(i => from.slice(i * 4, i * 4 + 4))), 4); g.setAttribute('iHome', pick(homes)); g.setAttribute('iSeat', pick(seats)); g.setAttribute('iTurn', pick(turns)); g.instanceCount = which.length
+      const g = new T.InstancedBufferGeometry(); g.index = shape.index; for (const k of Object.keys(shape.attributes)) g.setAttribute(k, shape.getAttribute(k)); const pick = (from: number[]) => new T.InstancedBufferAttribute(new Float32Array(which.flatMap(i => from.slice(i * 4, i * 4 + 4))), 4); g.setAttribute('iHome', pick(homes)); g.setAttribute('iSeat', pick(seats)); g.setAttribute('iTurn', pick(turns)); g.instanceCount = which.length; if (which === away) this.outer = { shape: g, far: which.map(span) }
       const m = pigment({ uniforms: { ...U, uWide: { value: spot } }, attrs: 'in vec4 iHome, iSeat, iTurn;', head: `${head} uniform float uFill, uHook;`, place, dye }), mesh = new T.Mesh(g, m); mesh.frustumCulled = false; this.group.add(mesh); this.crowd.push(mesh); this.bin.push(g, m)
     }
     await some(near, small ? { step: 0.46, blur: 0.32, level: 2.3 } : { step: 0.36, blur: 0.27, level: 1.9 }, 0.8); await some(away, small ? { step: 1.35, blur: 0.8, level: 7.5 } : { step: 1.15, blur: 0.68, level: 6 }, 1.1); this.ready = true
@@ -86,6 +88,7 @@ export class Packed {
   /** `from` is where the chain hangs above the ribosome, seen from here. */
   step(dt: number, time: number, from: T.Vector3, still: boolean) {
     const U = this.uniforms, k = 1 - Math.exp(-dt * 2); U.uFill.value = this.fill; const goal = this.share === 1 ? this.hooked : 0; U.uHook.value = still || dt > 0.5 ? goal : U.uHook.value + clamp(goal - U.uHook.value, -dt * 0.5, dt * 0.5); U.uGold.value = this.share; U.uTight.value = mix(U.uTight.value, 1 - this.oxygen, k)
+    if (this.outer) { const { shape, far } = this.outer, most = Math.max(this.reach.x / 1.6, this.reach.y); let a = 0, b = far.length; while (a < b) { const m = (a + b) >> 1; if (far[m] <= most) a = m + 1; else b = m } shape.instanceCount = a }
     for (const m of this.crowd) m.visible = this.fill > 0; if (!this.one.length) return
     const j = this.joined, D = this.poses.deoxy, O = this.poses.oxy, mate = soft((j - 0.1) / 0.34), pair = soft((j - 0.5) / 0.4), show = j > 0 && U.uHook.value < 0.02 || (j > 0 && U.uHook.value < 0.06); U.uGrow.value = soft(j / 0.1)
     // While it is being put together it turns from the way it hung to its own.
