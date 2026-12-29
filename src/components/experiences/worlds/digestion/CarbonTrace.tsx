@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   ArrowCounterClockwise, ArrowRight, ArrowUUpLeft, Cube, CubeTransparent, Flag, Info,
   Pause, Play, Rewind, SkipBack, SkipForward, X,
@@ -123,13 +124,16 @@ function CarbonRail({ trace, playing, seek, play, speed }: Pick<Props,'trace'|'p
   const t = tenth(trace.time), { mark, pace } = trace
   const readout = t.toFixed(1)+' s'
   const isEnd = t === lastSecond
+  // Speeds and the way back to the last change are for whoever is checking a guess. A first ride only needs play and the line.
+  const [used, setUsed] = useState(false)
+  const checking = used || mark !== undefined || trace.tried || pace !== 1 || isEnd
   return <div className="digestion-rail" data-experience-overlay="true" data-trace-time={t}
       data-mark={mark} data-motion={playing ? 'play' : 'pause'}>
-    <div className="digestion-rail-head">
-      <Action icon={Rewind} onClick={()=>seek(t ? lastChange(t) : lastSecond)}>{tx(t ? c.view : c.fromEnd)}</Action>
-      <Tabs label={tx(c.speed)} value={String(pace)} onChange={id=>speed(Number(id) as Pace)}
+    {checking && <div className="digestion-rail-head">
+      <Action icon={Rewind} onClick={()=>{ setUsed(true); seek(t ? lastChange(t) : lastSecond) }}>{tx(t ? c.view : c.fromEnd)}</Action>
+      <Tabs label={tx(c.speed)} value={String(pace)} onChange={id=>{ setUsed(true); speed(Number(id) as Pace) }}
         tabs={[{id:'0.5',label:'0.5×'},{id:'1',label:'1×'},{id:'2',label:'2×'}]}/>
-    </div>
+    </div>}
     <div className="digestion-track wk-glass">
       <Tool icon={SkipBack} label={tx(t ? c.prior : c.fromEnd)} onClick={()=>seek(t ? stepAlong(t,-1) : lastSecond)}/>
       <Tool icon={playing ? Pause : isEnd ? ArrowCounterClockwise : Play}
