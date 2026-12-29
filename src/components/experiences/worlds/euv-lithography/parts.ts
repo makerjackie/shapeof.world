@@ -33,10 +33,13 @@ export const rounded = (outline: Flat, radius: number, parts = 5): [number, numb
   return Array.from({ length: parts + 1 }, (_, k): [number, number] => { const t = k / parts, u = 1 - t; return [u * u * from[0] + 2 * u * t * x + t * t * to[0], u * u * from[1] + 2 * u * t * y + t * t * to[1]] })
 })
 
-/** Without `bolts` the screws stay in their box: on a black shape nobody would see them. */
-export function createKit(detail = 1, bolts = true) {
-  const bins = new Map<Stuff, Piece[]>(), screws = new Map<Stuff, Matrix4[]>(), fine = detail >= 1, sides_ = (n: number) => fine ? n : Math.max(8, Math.round(n * 0.6)); let made = 0
+/** The casing is seen in silhouette. Keep its lit screen separate and batch the rest under the same paint. */
+export function createKit(detail = 1, casing = false) {
+  const bins = new Map<Stuff, Piece[]>(), screws = new Map<Stuff, Matrix4[]>(), fine = detail >= 1, sides_ = (n: number) => fine && !casing ? n : Math.max(8, Math.round(n * 0.6))
+  const bends = casing ? 3 : 5
+  let made = 0
   const add = (stuff: Stuff, shape: BufferGeometry, place?: Matrix4, grain: Grain = null) => {
+    if (casing && stuff !== 'screen') stuff = 'dark'
     const plain = shape, position = plain.attributes.position!.array as Float32Array, normal = plain.attributes.normal!.array as Float32Array, n = position.length / 3, marks = new Int8Array(n * 4), streak = new Float32Array(n * 2)
     // No two pieces come out of the workshop quite alike.
     const seed = Math.round(Math.abs(Math.sin(++made * 12.9898) * 43758.5453) % 1 * 254 - 127), turn = place ? new Matrix3().setFromMatrix4(place) : null, g = new Vector3()
@@ -63,18 +66,18 @@ export function createKit(detail = 1, bolts = true) {
     /** A profile of [radius, height] turned around an axis. */
     turn(stuff: Stuff, at: Point, axis: Point | Vector3, profile: Flat, sides = 56, scale: Point = [1, 1, 1]) { add(stuff, new LatheGeometry(profile.map(([r, h]) => new Vector2(r, h)), sides_(sides)), turned(at, axis, scale), 'turned') },
     /** A screw with a round head and a hexagon to turn it by. */
-    screw(at: Point, axis: Point | Vector3, size: number, stuff: Stuff = 'steel') { if (!bolts) return; const place = turned(at, axis, [size, size, size]), all = screws.get(stuff); if (all) all.push(place); else screws.set(stuff, [place]) },
+    screw(at: Point, axis: Point | Vector3, size: number, stuff: Stuff = 'steel') { if (casing) return; const place = turned(at, axis, [size, size, size]), all = screws.get(stuff); if (all) all.push(place); else screws.set(stuff, [place]) },
     /** A flange: a flat ring with bolts. */
     flange(stuff: Stuff, at: Point, axis: Point | Vector3, wide: number, hole: number, thick = 0.018, bolts = 12) {
       const soft = Math.min(0.004, thick * 0.3); kit.turn(stuff, at, axis, [[hole, 0], [wide - soft, 0], [wide, soft], [wide, thick - soft], [wide - soft, thick], [hole + soft, thick], [hole, thick - soft], [hole, 0]], 48)
       const m = turned(at, axis), r = hole + (wide - hole) * 0.6, size = Math.min(0.009, (wide - hole) * 0.24), way = axis instanceof Vector3 ? axis : new Vector3(...axis)
       for (let i = 0; i < bolts; i++) { const a = i / bolts * Math.PI * 2, p = new Vector3(Math.cos(a) * r, thick, Math.sin(a) * r).applyMatrix4(m); kit.screw([p.x, p.y, p.z], way, size) }
     },
-    pipe(stuff: Stuff, points: readonly Point[], wide: number, sides = 10) { const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)), false, 'catmullrom', 0.35); add(stuff, new TubeGeometry(curve, points.length * (fine ? 9 : 6), wide, sides_(sides))) },
+    pipe(stuff: Stuff, points: readonly Point[], wide: number, sides = 10) { const curve = new CatmullRomCurve3(points.map(p => new Vector3(...p)), false, 'catmullrom', 0.35); add(stuff, new TubeGeometry(curve, points.length * (fine && !casing ? 9 : 6), wide, sides_(sides))) },
     /** A straight run with bends of one radius, as pipes are really laid; `ribs` makes it a bellows hose. */
     run(stuff: Stuff, points: readonly Point[], wide: number, bend = 0.06, sides = 12) {
       const p = points.map(q => new Vector3(...q)), way: Vector3[] = [p[0]!.clone()]
-      for (let i = 1; i < p.length - 1; i++) { const a = p[i - 1]!.clone().sub(p[i]!), b = p[i + 1]!.clone().sub(p[i]!), r = Math.min(bend, a.length() * 0.45, b.length() * 0.45), from = p[i]!.clone().addScaledVector(a.normalize(), r), to = p[i]!.clone().addScaledVector(b.normalize(), r); for (let k = 0; k <= 5; k++) { const t = k / 5; way.push(from.clone().multiplyScalar((1 - t) ** 2).addScaledVector(p[i]!, 2 * t * (1 - t)).addScaledVector(to, t * t)) } }
+      for (let i = 1; i < p.length - 1; i++) { const a = p[i - 1]!.clone().sub(p[i]!), b = p[i + 1]!.clone().sub(p[i]!), r = Math.min(bend, a.length() * 0.45, b.length() * 0.45), from = p[i]!.clone().addScaledVector(a.normalize(), r), to = p[i]!.clone().addScaledVector(b.normalize(), r); for (let k = 0; k <= bends; k++) { const t = k / bends; way.push(from.clone().multiplyScalar((1 - t) ** 2).addScaledVector(p[i]!, 2 * t * (1 - t)).addScaledVector(to, t * t)) } }
       way.push(p.at(-1)!.clone()); const n = sides_(sides), rings: Vector3[][] = [], side = new Vector3(), up = new Vector3(), ahead = new Vector3(); let old = new Vector3(0.31, 0.87, 0.38)
       way.forEach((w, i) => { ahead.copy(way[Math.min(way.length - 1, i + 1)]!).sub(way[Math.max(0, i - 1)]!).normalize(); side.crossVectors(ahead, old).normalize(); up.crossVectors(side, ahead); old = up.clone(); rings.push(Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2; return new Vector3().addScaledVector(side, Math.cos(a)).addScaledVector(up, Math.sin(a)) })) })
       const position: number[] = [], normal: number[] = [], index: number[] = []

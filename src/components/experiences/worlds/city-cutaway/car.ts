@@ -108,7 +108,9 @@ function canopy(b:Bodywork, windows:Bodywork | undefined, color:number) {
   // Each pane replaces its patch of bodywork. Seat backs, pillars and the
   // driver's silhouette have true depth and parallax behind this surface.
   const e = .908
-  const n = windows ? 22 : 9
+  // The seventeen background cars share a coarser roof. The foreground
+  // car keeps its full curved glass, headliner and interior.
+  const n = windows ? 22 : 7
   const bands = [-2.38,-1.695,-1.079,-.938,.084,.201,1.041,2.38]
   const taper = [0,.075,.024,.022,.008,-.029,-.081,0]
   for (let i=0;i<bands.length-1;i++) {
@@ -451,7 +453,7 @@ export function roadWheel(mobile: boolean) {
 
 function staticWheel(b:Bodywork,x:number,y:number,z:number,side:number,scale=1) {
   const lathe = (section:[number,number][],rgb:number,kind=0) =>
-    b.lathe(x,y,z,side,section.map(([r,dz]):[number,number] => [r*scale,dz*scale]),rgb,kind,18)
+    b.lathe(x,y,z,side,section.map(([r,dz]):[number,number] => [r*scale,dz*scale]),rgb,kind,scale > 1 ? 18 : 16)
   lathe([[.04,-.081],[.318,-.103],[.352,-.069],[.352,.078],[.321,.109],[.222,.11],[.22,.083],[.012,.083]],0x111822)
   lathe([[.222,.107],[.241,.114],[.25,.106]],alloy,BRIGHT)
   lathe([[.001,.116],[.091,.111],[.105,.083]],0x6f8291,BRIGHT)

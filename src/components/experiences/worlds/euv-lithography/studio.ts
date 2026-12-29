@@ -51,9 +51,13 @@ export const createShade = (gleam: Gleam) => new ShaderMaterial({
     if (reach > 0.) for (int i = 0; i < ${legs}; i++) {
       float power = uWide[i].z; if (power < .004) continue;
       vec3 d = vec3(uLegs[i].zw, 0.), from = vW - vec3(uLegs[i].xy, 0.), to = d * clamp(dot(d, from) / dot(d, d), 0., 1.) - from; float far_ = length(to);
-      glow += power * pow(clamp(dot(n, to) / max(far_, 1e-3) * .6 + .4, 0., 1.), 1.5) / (far_ * far_ * 1.9 + far_ * .4 + .14);
+      float facing = clamp(dot(n, to) / max(far_, 1e-3) * .6 + .4, 0., 1.);
+      glow += power * facing * sqrt(facing) / (far_ * far_ * 1.9 + far_ * .4 + .14);
     }
-    gl_FragColor = vec4(vec3(.0018, .0016, .0026) + vec3(.40, .24, 1.) * glow * reach * (.0075 + .030 * edge * edge) + vec3(1., .54, .20) * .020 * edge * edge * edge * (1. - room), 1.);
+    float windowLight = max(0., dot(n, normalize(vec3(-.8, .62, .35))));
+    float rim = pow(max(0., dot(reflect(-v, n), normalize(vec3(-.69, .62, .31)))), 9.);
+    vec3 casing = vec3(1., .72, .44) * (.027 * windowLight + .095 * rim) * (1. - .9 * room);
+    gl_FragColor = vec4(casing + vec3(.0018, .0016, .0026) + vec3(.40, .24, 1.) * glow * reach * (.0075 + .030 * edge * edge) + vec3(1., .54, .20) * .020 * edge * edge * edge * (1. - room), 1.);
   }`,
 })
 
@@ -100,7 +104,7 @@ export function createStuffs(gleam: Gleam, detail: number): Record<Stuff, Materi
           diffuseColor.rgb *= .86 + .22 * vStreak.z; roughnessFactor *= .84 + .34 * cloud(vW * 5.1 + vStreak.z * 19.);
           #ifdef FINE
           float px = length(fwidth(vStreak.xy)) + 1e-6;
-          if (worked > 0. && uWork.x > 0.) { float run = dot(vW, along_); lines = (cloud(vec3(vStreak.xy * 340., run * 2.2)) - .5) * .42 * smoothstep(.0030, .0009, px) + (cloud(vec3(vStreak.yx * 900., run * 5.)) - .5) * .8 * smoothstep(.0012, .0004, px); lines *= uWork.x; roughnessFactor += lines * .22; diffuseColor.rgb *= 1. + lines * .22; }
+          if (worked > 0. && uWork.x > 0. && px < .003) { float run = dot(vW, along_); lines = (cloud(vec3(vStreak.xy * 340., run * 2.2)) - .5) * .42 * smoothstep(.0030, .0009, px) + (cloud(vec3(vStreak.yx * 900., run * 5.)) - .5) * .8 * smoothstep(.0012, .0004, px); lines *= uWork.x; roughnessFactor += lines * .22; diffuseColor.rgb *= 1. + lines * .22; }
           #endif
           roughnessFactor = clamp(roughnessFactor, .04, 1.);`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
@@ -123,7 +127,8 @@ export function createStuffs(gleam: Gleam, detail: number): Record<Stuff, Materi
             if (reach > 0.) for (int i = 0; i < ${legs}; i++) {
               float power = uWide[i].z; if (power < .004) continue;
               vec3 d = vec3(uLegs[i].zw, 0.), from = vW - vec3(uLegs[i].xy, 0.); float e = dot(d, d), f = dot(d, from), s = clamp(f / e, 0., 1.); vec3 to = d * s - from; float far_ = length(to), wide = mix(uWide[i].x, uWide[i].y, s);
-              glow += power * pow(clamp(dot(n, to) / max(far_, 1e-3) * .6 + .4, 0., 1.), 1.5) / (far_ * far_ * 1.6 + far_ * .5 + .16);
+              float facing = clamp(dot(n, to) / max(far_, 1e-3) * .6 + .4, 0., 1.);
+              glow += power * facing * sqrt(facing) / (far_ * far_ * 1.6 + far_ * .5 + .16);
               spot += power * exp(-far_ * far_ / (wide * wide * .42 + 1e-5)) * step(-1.2, f) ;
               #ifdef FINE
               float b = dot(r, d), c = dot(r, from); s = clamp((f - c * b) / max(e - b * b, 1e-4), 0., 1.); float t = max(0., s * b - c), near_ = length(from + r * t - d * s); wide = mix(uWide[i].x, uWide[i].y, s) * .5 + .012; float soft = wide + t * roughnessFactor * .8;

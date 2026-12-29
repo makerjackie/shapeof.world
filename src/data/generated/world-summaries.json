@@ -2369,5 +2369,37 @@
     "evidence": "modeled",
     "accent": "#ce4329",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "webb-telescope",
+    "index": "82",
+    "poster": "/assets/posters/webb-telescope.webp",
+    "posterMobile": "/assets/posters/mobile/webb-telescope.webp",
+    "posterDesktop": "/assets/posters/desktop/webb-telescope.webp",
+    "title": "折起来的望远镜",
+    "posterTitle": "折起来的望远镜",
+    "posterHook": "展开韦布，把十八个星像拧成一颗星。",
+    "question": "六米半的镜子，怎么塞进火箭？",
+    "topicLabel": "太空望远镜",
+    "translations": {
+      "en": {
+        "title": "The telescope that folds",
+        "posterTitle": "The telescope that folds",
+        "posterHook": "Unfold Webb and bring 18 images of a star into focus.",
+        "question": "How do you fit a 6.5 m mirror into a rocket?",
+        "topicLabel": "Space telescopes"
+      }
+    },
+    "primaryCategoryId": "cosmos-motion",
+    "additionalCategoryIds": [
+      "machines-mechanisms"
+    ],
+    "renderer": "webb-telescope",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 120,
+    "evidence": "modeled",
+    "accent": "#ffc05d",
+    "posterPosition": "62% 50%"
   }
 ]

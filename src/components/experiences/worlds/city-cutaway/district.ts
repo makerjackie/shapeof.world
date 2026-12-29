@@ -16,7 +16,7 @@ import { aim, type View } from './view'
 import { disposeTree, glowMap, group } from './workshop'
 
 export type Frame = {
-  time:number; train:number; distance:number; stage:StepId; visit:number; layer?:Layer; metres:number
+  time:number; train:number; distance:number; stage:StepId; watching:StepId; still:boolean; visit:number; layer?:Layer; metres:number
   action:number; rise:number; pump:number; gravity:number; flow:number; fill:number
   tide:number; rain:number; pond:number; slow:number; blocked:number; inletPhase:number
   /** Mains power on this street, the morning rush, settlement, pumps switched off. */
@@ -36,7 +36,7 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
   const camera=new T.PerspectiveCamera(26,1,.05,1200)
   const sun=daylight(scene,renderer,mobile), map=glowMap()
   const surface=group(scene,'Tidewater Avenue')
-  const street=buildStreet(surface,mobile)
+  const street=buildStreet(surface,mobile,camera)
   const ground=buildGround(scene,mobile)
   const metro=buildMetro(scene,surface,map,mobile)
   const mains=buildMains(scene,surface)
@@ -103,13 +103,14 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
       sun.update(cloud)
       weatherOnGlass(cloud)
       mainsPower.value=f.live
-      light.update(stage,f.layer,f.live,dt||1/60,jump)
+      light.update(stage,f.layer,f.live,dt||1/60,jump||f.still,f.watching)
       const tap=stage==='tap'?action:0
       street(t,f.distance,f.rain,f.pond,f.blocked,tap,f.slow,dpr,view[0],Math.max(view[6],view[5]*w/h),f.flow,f.inletPhase)
       if(Math.abs(sunk-f.sink)>.008||jump){
         sunk=f.sink
+        // Only static parts cast into the daylight map. The moving
+        // frame and its piles receive shadows without invalidating it.
         ground.settle(f.sink)
-        sun.shade()
       }
       const trainX=metro.update(f.train,f.rise,f.rush)
       const backed=smooth(.90,1,f.fill)*smooth(.004,.03,f.pond)

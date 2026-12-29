@@ -186,10 +186,11 @@ void main() {
   float seen = smoothstep(.0, .16, dot(flesh, vec3(.4, .4, .2))) * smoothstep(.02, .6, vShade.x + .1); gl_FragColor = vec4(soaked(filmed(flesh, vHere, n, b.z, seen * (1. - .85 * uBlood)), vHere, vShade.y) * (1. - dusk(vHere, vWas)), 1.);
 }` })
 }
-/** Counts walls behind the cut in the stencil buffer: back faces up, front faces down. What is left over is solid. */
-export function counter(side: T.Side): T.ShaderMaterial {
-  const op = side === T.BackSide ? T.IncrementWrapStencilOp : T.DecrementWrapStencilOp
-  return new T.ShaderMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true, stencilFunc: T.AlwaysStencilFunc, stencilZPass: op, stencilZFail: op, stencilFail: op, uniforms: base(), vertexShader: VERTEX, fragmentShader: `${VARY}\n${EDGE_GLSL}\nvoid main() { if (gone(vHere)) discard; gl_FragColor = vec4(0.); }` })
+/** Both skins are closed. Every crossing switches between tissue and air
+ * or blood. Test parity in a single two-sided pass per skin. */
+export function counter(): T.ShaderMaterial {
+  const op = T.InvertStencilOp
+  return new T.ShaderMaterial({ side: T.DoubleSide, colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true, stencilFunc: T.AlwaysStencilFunc, stencilZPass: op, stencilZFail: op, stencilFail: op, uniforms: base(), vertexShader: VERTEX, fragmentShader: `${VARY}\n${EDGE_GLSL}\nvoid main() { if (gone(vHere)) discard; gl_FragColor = vec4(0.); }` })
 }
 
 export type Section = { junction: T.Data3DTexture; body: T.Data3DTexture; back: T.Data3DTexture; push: T.Data3DTexture; bodyAt: T.Vector3; bodySize: T.Vector3; backAt: T.Vector3; backSize: T.Vector3 }

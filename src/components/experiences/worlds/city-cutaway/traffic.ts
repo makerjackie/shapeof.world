@@ -47,7 +47,7 @@ function shadows(count: number) {
 
 /** Positions are integrated in the world clock. Changing the rain and traffic
  * conditions never jumps a vehicle forward or makes a wheel slip. */
-export function buildTraffic(surface: T.Group, mobile: boolean) {
+export function buildTraffic(surface: T.Group, mobile: boolean, camera: T.Camera) {
   const fleet = new T.Group()
   fleet.name = 'Traffic'
   surface.add(fleet)
@@ -76,7 +76,11 @@ export function buildTraffic(surface: T.Group, mobile: boolean) {
   const convoy = new T.InstancedMesh(commuter(),mat,cars.length)
   convoy.name = 'Commuter traffic'
   convoy.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  for (let i = 0; i < cars.length; i++) convoy.setColorAt(i,new T.Color(cars[i].tint))
+  const paints = cars.map(car => new T.Color(car.tint))
+  // Reuse the same car instances from frame to frame. A close look at a
+  // single pipe should not submit the cars on the far side of town.
+  const clip = new T.Frustum(), projection = new T.Matrix4()
+  const car = new T.Sphere(new T.Vector3(), 2.85)
   const coach = new T.Mesh(bus(),mat)
   coach.name = 'Electric bus'
   coach.rotation.y = Math.PI
@@ -112,21 +116,31 @@ export function buildTraffic(surface: T.Group, mobile: boolean) {
       if (side < 0) rot.multiply(faceAway)
       wheels.setMatrixAt(i++,rot.setPosition(x + axle,HERO.radius,HERO.lane+side*HERO.track))
     }
-    wheels.instanceMatrix.needsUpdate = true
+    clip.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    car.center.set(x, surface.position.y + .8, HERO.lane)
+    wheels.visible = clip.intersectsSphere(car)
+    if (wheels.visible) wheels.instanceMatrix.needsUpdate = true
     fx.put(0,x,HERO.lane)
     const busX = wrap(20-distance*.83)
     coach.position.set(busX,.0045*Math.sin(t*4.5)*amount,-4.8)
     fx.put(1,busX,-4.8)
+    let active = 0
     for (let k = 0; k < cars.length; k++) {
       const {lane,x:offset} = cars[k]
       const dir = Math.sign(lane)
       const speed = lane === 1.65 ? 1.175 : lane === -1.65 ? 1.06 : lane < 0 ? .83 : 1
       const xx = wrap(offset + dir*distance*speed)
-      rot.makeRotationY(dir === 1 ? 0 : Math.PI)
-      convoy.setMatrixAt(k,rot.setPosition(xx,0,lane))
       fx.put(k+2,xx,lane)
+      car.center.set(xx, surface.position.y + .8, lane)
+      if (!clip.intersectsSphere(car)) continue
+      rot.makeRotationY(dir === 1 ? 0 : Math.PI)
+      convoy.setColorAt(active,paints[k])
+      convoy.setMatrixAt(active++,rot.setPosition(xx,0,lane))
     }
+    convoy.count = active
+    convoy.visible = active > 0
     convoy.instanceMatrix.needsUpdate = true
+    if (convoy.instanceColor) convoy.instanceColor.needsUpdate = true
     fx.mesh.instanceMatrix.needsUpdate = true
   }
   update(0,0,0)

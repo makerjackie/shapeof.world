@@ -4,10 +4,21 @@ import { materialProperties } from './material-properties'
 import { elementPhotos } from './photo-data'
 import { experimentSymbols } from './reaction-model'
 
+// These enlarged samples, the 118 small cases and the data sheet use the
+// very same thresholds. In particular do not round Ga to 30 on the way in.
+export const heatSamples = [
+  { symbol: 'Ga', melt: 29.7646, boil: 2229 },
+  { symbol: 'Pb', melt: 327.462, boil: 1749 },
+  { symbol: 'Au', melt: 1064.18, boil: 2836 },
+  { symbol: 'W', melt: 3414, boil: 5555 },
+] as const
+const checkedTemperatures = new Map<string, CompleteElementData>(heatSamples.map(({ symbol, melt, boil }) =>
+  [symbol, { ...completeElementData[symbol], melt, boil }]))
+
 /** PubChem covers all 118. The few checked one by one against RSC use those figures, so every view shows the same number. */
 export function factsOf(symbol: string): CompleteElementData | undefined {
   const all = completeElementData[symbol], checked = materialProperties[symbol]
-  return all && checked ? { ...all, melt: checked.melt, boil: checked.boil, density: checked.density } : all
+  return all && checked ? { ...all, melt: checked.melt, boil: checked.boil, density: checked.density } : checkedTemperatures.get(symbol) ?? all
 }
 
 /** Ways to light the same cabinet. Weights come from CIAAW, the rest from factsOf. `first` is the piece on show when a view opens. */
@@ -78,6 +89,30 @@ export const ROOM = 20
 export function readTemperature(celsius: number): number {
   const step = Math.abs(celsius) >= 1000 ? 10 : 1
   return Math.round(celsius / step) * step
+}
+
+/** Retain the precision of a selected fixed point. A rounded reading must
+ * not put a sample on the other side of its phase change. */
+export function heatReading(celsius: number): number {
+  const rounded = readTemperature(celsius)
+  for (const { melt, boil } of heatSamples) {
+    if (celsius === melt) return melt
+    if ((rounded >= melt) !== (celsius >= melt) || (rounded >= boil) !== (celsius >= boil)) {
+      return celsius >= 1000 ? Math.floor(celsius * 100) / 100 : Math.floor(celsius * 10000) / 10000
+    }
+  }
+  return rounded
+}
+
+/** The demonstration slows between gold melting and lead boiling. All
+ * three liquids are visible together before only the tungsten stands. */
+export function heatingAt(start: number, t: number) {
+  if (t >= 1) return 3300
+  if (t <= 0) return start
+  const stops = start < 1200 ? [[0, start], [.55, 1200], [.76, 1410], [1, 3300]] : [[0, start], [1, 3300]]
+  const i = stops.findIndex(([end]) => t <= end)
+  const [a, cold] = stops[i - 1], [b, hot] = stops[i]
+  return celsiusAt(placeOf(cold) + (placeOf(hot) - placeOf(cold)) * (t - a) / (b - a))
 }
 
 /** Hot things shine by themselves whatever they are made of: dull red near 600 °C, then orange, then pale yellow. Illustrative. */

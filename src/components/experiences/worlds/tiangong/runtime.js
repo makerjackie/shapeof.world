@@ -86,7 +86,7 @@ async function main(){
  const fingers=new Map(),keys=new Set(),nav=[]
  const keyClock=new Map()
  const ray=new Raycaster()
- const scene={yaw:.525,pitch:.402,r:0,shift:0,rise:0,roll:0,t:[0,0,1]}
+ const scene={lift:0,az:0,yaw:.525,pitch:.402,r:0,shift:0,rise:0,roll:0,t:[0,0,1]}
  $('references').innerHTML=records()
  if(localised){$('tg').dataset.lang='en';localize(shell)}
  function wake(){dirty=true;activeUntil=performance.now()+1650}
@@ -479,11 +479,12 @@ async function main(){
   else drag(-dx*dt*201,dy*dt*201)
  }
  function pose(dt){
-  const ratio=width/height,phase=mode===1?(join.active?join.view(tour.view):tour.view()):null
+  const frame=mode===1&&join.active?join.frame(width,height,small,lateral):null
+  const ratio=width/height,phase=mode===1?(frame?join.view(tour.view):tour.view()):null
   const t=scene.r===0||reduced?1:1-Math.exp(-dt*(hand?13:6.28))
   ox=mix(ox,xdrag,hand?t:1);oy=mix(oy,ydrag,hand?t:1);oz=mix(oz,zoom,hand?t:1)
   if(mode===4)return study.view(width,height,small,lateral,ox,oy,oz)
-  let fov=small?46:34.5
+  const fov=frame?.fov??(small?46:34.5)
   const item=cargo.active?[cargo.cut?[-11.37,-.51,0]:[-11.98,-.58,0],cargo.cut?3.404:-.591,cargo.cut?-.132:-.929,cargo.cut?12.95:11.76]:part>=0?focus[part]:null
   const nameplate=!hand||item
   let shift=small?0:item?.246:phase?.239:nameplate?.342:0
@@ -496,27 +497,30 @@ async function main(){
   let pitch=item?item[2]:phase?phase.pitch:.407
   if(!hand&&!reduced&&!item&&!phase){yaw+=.134*sin(elapsed*.14);pitch+=.039*sin(elapsed*.12)}
   if(small&&!phase&&!item){yaw=.453+(hand?0:.1*sin(elapsed*.14));pitch=.425}
-  const target=item?item[0]:phase?phase.offset:[0,0,1.21]
+  const target=frame?frame.offset:item?item[0]:phase?phase.offset:[0,0,1.21]
   let r=small?Math.max(70,83/ratio):Math.max(75.7,(nameplate?179.5:143)/ratio)
   if(width<1135&&!small)r*=1.024
   if(item){r=small?item[3]*1.045/ratio:item[3]*Math.max(1,1.65/ratio)}
   if(cargo.active&&small)r=(height<660?10.67:8.55)/Math.min(.65,ratio)
-  if(phase){
+  if(frame){
+   r=frame.radius;shift=frame.shift;rise=frame.rise;yaw=frame.yaw;pitch=frame.pitch
+  }else if(phase){
    // Keep room for the captions above and the timeline below. On a
    // landscape phone, the limiting dimension is height, not width.
-   const handy=small&&join.active
-   const top=handy?250:small?(height<680?190:227):lateral?45:height<721?68:92
-   const bottom=handy?155:small?205:lateral?112:height<721?188:239
+   const top=small?(height<680?190:227):lateral?45:height<721?68:92
+   const bottom=small?205:lateral?112:height<721?188:239
    const available=Math.max(.272,1-(top+bottom)/height)
    const minRange=1.015*(small?65:91)/available
    rise=(bottom-top)/height+.023
    r=Math.max(r*(small?.97:1),minRange)*phase.range
   }
-  const roll=item?-.021:phase?-.086:-.168
+  const roll=frame?frame.roll:item?-.021:phase?-.086:-.168
   // Use shortest yaw while switching between two focused modules.
   const step=Math.atan2(Math.sin(yaw+ox-scene.yaw),Math.cos(yaw+ox-scene.yaw))
   scene.yaw+=t*step
-  scene.pitch=mix(scene.pitch,clamp(pitch+oy,-1.51,1.53),t)
+  // Cross the pole on the way back to the dates, without spinning the T.
+  scene.pitch=mix(scene.pitch,frame?Math.PI-clamp(pitch+oy,-1.51,1.53):clamp(pitch+oy,-1.51,1.53),t)
+  scene.lift=mix(scene.lift,frame?.lift??0,t);scene.az=mix(scene.az,frame?.az??0,t)
   scene.roll=mix(scene.roll,roll,t);scene.r=mix(scene.r,r*oz,t);scene.rise=mix(scene.rise,rise,t);scene.shift=mix(scene.shift,shift,t)
   for(let i=0;i<3;i++)scene.t[i]=mix(scene.t[i],target[i],t)
   const eye=cameraFrom(scene.yaw,scene.pitch,scene.r,scene.t)
@@ -527,25 +531,29 @@ async function main(){
    if(!light){lit.sun=cargo.cut?[.19,-.43,-.98]:[.32,-.69,.87];lit.fill=1.25;lit.power=3.42}
   }
   return {...phase,...lit,eye,to:scene.t,shift:scene.shift,rise:scene.rise,
-   roll:scene.roll,fov,orbit:lit.orbit+(reduced?0:elapsed*.000149)}
+   roll:scene.pitch>Math.PI/2?scene.roll+Math.PI:scene.roll,lift:scene.lift,az:scene.az,fov,orbit:lit.orbit+(reduced?0:elapsed*.000149)}
  }
  // A ring on the module to hold, with an arrow along the way it swings.
+ let lastGrip=''
  function grip(){
-  const way=join.swing(13),el=$('joinGrip');el.hidden=!way
-  if(!way)return
+  const way=join.swing(13),el=$('joinGrip')
+  if(!way){if(!el.hidden)el.hidden=true;return}
+  if(el.hidden)el.hidden=false
   const a=engine.project(way[0]),b=engine.project(way[1])
-  el.style.transform=`translate(${a.x*width}px,${a.y*height}px) rotate(${Math.atan2((b.y-a.y)*height,(b.x-a.x)*width)}rad)`
+  const transform=`translate(${a.x*width}px,${a.y*height}px) rotate(${Math.atan2((b.y-a.y)*height,(b.x-a.x)*width)}rad) scale(var(--handle))`
+  if(lastGrip!==transform){el.style.transform=transform;lastGrip=transform}
  }
  function render(dt){
   keyFrame(dt)
   if(cargo.active)cargo.update(dt)
-  if(mode===1){tour.update(dt);join.update(dt);grip()}
+  if(mode===1){tour.update(dt);join.update(dt)}
   if(mode===2)room.update(dt)
   if(mode===4)study.update(dt)
   if(mode!==0||hand||part>=0||!$('beacons').querySelector('.pin:is(:hover,:focus-visible)'))elapsed+=dt
   const opts=mode===3?film.view():mode===2?room.camera(small):pose(dt)
   idle.reset()
   if(mode!==2||!scope.render(opts))engine.render(opts)
+  if(mode===1&&join.active)grip()
   if(mode===3)film.evaluate()
   else if(mode===4)study.layout(width,height,small,lateral)
   else movePins()

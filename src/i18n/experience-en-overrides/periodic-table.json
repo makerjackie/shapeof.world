@@ -1,4 +1,7 @@
 {
+  "拖动调温，点标本看熔点。": "Drag to heat or cool. Tap a metal to see it melt.",
+  "点标本看熔点": "Tap a metal for its melting point",
+  "放大示意": "Enlarged models",
   "液态": "Liquid",
   "温度": "Temperature",
   "无色气体": "Colourless gas",
@@ -164,7 +167,6 @@
   "物性": "Properties",
   "电子": "Electrons",
   "来源": "Sources",
-  "20°C 时": "At 20°C",
   "密度": "Density",
   "沸点": "Boiling point",
   "电负性（鲍林标度）": "Electronegativity (Pauling)",
@@ -220,7 +222,6 @@
   "轨道形状": "Shape",
   "全部": "All",
   "电子数": "Electron count",
-  "完整": "Full",
   "模型说明": "About the model",
   "多电子近似": "Approximate density",
   "疏密表示概率，点不代表电子。": "Density means probability, not electrons.",

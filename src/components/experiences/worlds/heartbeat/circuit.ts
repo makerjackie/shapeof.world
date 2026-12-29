@@ -22,19 +22,25 @@ const end = (h: Heart, name: string, last: boolean) => { const p = h.routes[name
 export function makeCircuit(heart: Heart): Circuit {
   const r = heart.routes.right_lower, l = heart.routes.left_b
   const lungs = new T.CatmullRomCurve3([end(heart, 'right_lower', true), v(-84, 32, -38), v(-108, 34, -26), v(-118, 18, -16), v(-104, 8, -14), v(-82, 22, -17), v(-66, 31, -17), v(-58, 31, -19), end(heart, 'left_b', false)])
-  const body = new T.CatmullRomCurve3([end(heart, 'left_b', true), v(5, 20, -64), v(6, -40, -58), v(8, -84, -44), v(4, -128, -30), v(-16, -158, -22), v(-36, -132, -16), v(-37, -90, -12), end(heart, 'right_lower', false)])
+  const body = new T.CatmullRomCurve3([end(heart, 'left_b', true), v(6.1, 47, -66), v(6.6, 20, -65), v(6, -40, -58), v(8, -84, -44), v(4, -128, -30), v(-16, -158, -22), v(-36, -132, -16), v(-37, -90, -12), end(heart, 'right_lower', false)])
   const s = LUNG_LENGTH + r.length, starts: Circuit['starts'] = { ra: 0, rv: r.inlet, pulm: r.outlet, lungs: r.length, la: s, lv: s + l.inlet, aorta: s + l.outlet, body: s + l.length }
   const roots = { lungs: rootsBetween(r, l), body: rootsBetween(l, r) }
   return { length: starts.body + BODY_LENGTH, starts, lungs, body, heart, roots }
 }
 export function placeAt(c: Circuit, at: number): Place { let p: Place = 'ra'; for (const k of PLACES) if (at >= c.starts[k]) p = k; return p }
 export const wrap = (c: Circuit, at: number) => ((at % c.length) + c.length) % c.length
+/** The last tick stands just before the return to the atrium. Keep all
+ * other saved fractions exact, including across repeated re-sharing. */
+export function restoreTrip(c: Pick<Circuit, 'length'>, share: number) {
+  return Math.min(share, .9999) * c.length
+}
+
 /** Stop with the cell still in the picture, after it has gained or given up oxygen. */
 export function endOfLeg(c: Pick<Circuit, 'starts' | 'length'>, leg: Leg): number {
   switch (leg) {
     case 'ra': return c.starts.lungs - 10
     case 'lungs': return c.starts.lungs + LUNG_LENGTH * .78
-    case 'la': return c.starts.body - 12
+    case 'la': return c.starts.body - 1
     case 'body': return c.starts.body + BODY_LENGTH * .83
   }
 }

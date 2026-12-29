@@ -1,18 +1,22 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { elements, sameFamily, type Element } from './element-model'
-import { celsiusAt, ember, isLit, measureOf, phase, placeOf, ROOM, shades, short, valueOf, type Look, type Phase } from './looks'
+import { ember, isLit, measureOf, phase, ROOM, shades, short, valueOf, type Look } from './looks'
 import { Piece } from './picture'
 import { tableSeries } from './table-series'
 
+// Only tint the wood and the reflections when a colour shift is visible.
+// Phase changes always use the unrounded temperature.
+const lightLevels = [4700, 3750, 2760, 2170, 1780, 1450, 1210, 1000, 820, 665, 540, 20]
+
 type CellProps = {
   e: Element; name: string; label: string; value?: string; en: boolean
-  dim: boolean; here: boolean; out: boolean; phase?: Phase; shade?: number
+  dim: boolean; here: boolean; out: boolean; shade?: number
   onClick: (e: Element, node: HTMLButtonElement) => void
   onFocus: (e: Element) => void
 }
-const Cell = memo(function Cell({ e, name, label, value, en, dim, here, out, phase: state, shade, onClick, onFocus }: CellProps) {
+const Cell = memo(function Cell({ e, name, label, value, en, dim, here, out, shade, onClick, onFocus }: CellProps) {
   return <button type="button" className="pm-cell" data-element={e.symbol} data-dim={dim || undefined} data-here={here || undefined}
-    data-out={out || undefined} data-phase={state} data-shaded={shade !== undefined || undefined} data-air={phase(e.symbol, ROOM) === 'gas' || undefined} tabIndex={here ? 0 : -1} aria-label={label}
+    data-out={out || undefined} data-shaded={shade !== undefined || undefined} data-air={phase(e.symbol, ROOM) === 'gas' || undefined} tabIndex={here ? 0 : -1} aria-label={label}
     style={{ gridColumn: e.layoutColumn, gridRow: e.layoutRow, '--n': e.layoutColumn * 2 + e.layoutRow, '--shade': shade } as CSSProperties}
     onClick={ev => onClick(e, ev.currentTarget)} onFocus={() => onFocus(e)}>
     <span className="pm-nook"><Piece e={e}/></span>
@@ -82,11 +86,42 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
     if (next) grid.current?.querySelector<HTMLButtonElement>(`.pm-cell[data-element="${next.symbol}"]`)?.focus()
   }
 
-  // Colour follows the heat in small steps, so a drag does not repaint 118 cases on every frame.
-  const warmth = celsiusAt(Math.round(placeOf(celsius) * 70) / 70)
+  const warmth = lightLevels.find(level => celsius >= level) ?? -230
   const glow = Math.round(Math.max(0, Math.min(1, (warmth - 480) / 1120)) * 20) / 20
   const measure = measureOf(look)
-  const shade = measure ? shades(measure.id) : null
+  // A slider tick changes only which phase a case is in. Keep the other
+  // props, pictures and translated labels out of the frame loop.
+  const cases = useMemo(() => {
+    const shade = measure ? shades(measure.id) : null
+    return elements.map(e => {
+      const value = measure && valueOf(e, measure.id)
+      const name = nameOf(e)
+      return <Cell key={e.symbol} e={e} en={en} name={name} here={preview.symbol === e.symbol && !(matches && !matches.has(e.symbol))} out={out === e.symbol}
+        label={`${e.atomicNumber} ${e.symbol} ${name}${typeof value === 'number' ? ` · ${en ? measure!.en : measure!.zh} ${short(value)} ${measure!.unit}` : ''}`}
+        value={measure ? (typeof value === 'number' ? short(value) : '—') : undefined}
+        dim={matches ? !matches.has(e.symbol) : !isLit(e, look, sameFamily, preview)}
+        shade={shade?.get(e.symbol)}
+        onClick={press} onFocus={focus}/>
+    })
+  }, [en, focus, look, matches, measure, nameOf, out, press, preview])
+
+  const heated = useRef<HTMLButtonElement[]>([])
+  useLayoutEffect(() => {
+    if (look !== 'heat') return
+    const buttons = Array.from(grid.current!.querySelectorAll<HTMLButtonElement>('.pm-cell'))
+    heated.current = buttons
+    return () => {
+      for (const b of buttons) delete b.dataset.phase
+      heated.current = []
+    }
+  }, [look])
+  useLayoutEffect(() => {
+    for (const b of heated.current) {
+      const state = phase(b.dataset.element!, celsius)
+      if (state !== b.dataset.phase) b.dataset.phase = state
+    }
+  }, [look, celsius])
+
   return <div className="pm-room" inert={inert} data-look={measure ? 'measure' : look} data-opening={opening || undefined}
     style={look === 'heat' ? { '--ember': ember(warmth), '--glow': glow } as CSSProperties : undefined}>
     <div ref={grid} className="pm-cabinet" data-slim={slim || undefined} role="group" aria-label={en ? 'The 118 elements' : '118 种元素'}
@@ -106,16 +141,7 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
         <b>{en ? (row.name === '镧系' ? 'Lanthanides' : 'Actinides') : row.name}</b><span>{row.first}–{row.last}</span>
       </div>)}
       {tableSeries.map(row => <div key={row.first} className="pm-gap" style={{ gridColumn: 3, gridRow: row.period }} aria-hidden="true"><span>{row.first}<br/>{row.last}</span></div>)}
-      {elements.map(e => {
-        const value = measure && valueOf(e, measure.id)
-        const name = nameOf(e)
-        return <Cell key={e.symbol} e={e} en={en} name={name} here={preview.symbol === e.symbol && !(matches && !matches.has(e.symbol))} out={out === e.symbol}
-          label={`${e.atomicNumber} ${e.symbol} ${name}${typeof value === 'number' ? ` · ${en ? measure!.en : measure!.zh} ${short(value)} ${measure!.unit}` : ''}`}
-          value={measure ? (typeof value === 'number' ? short(value) : '—') : undefined}
-          dim={matches ? !matches.has(e.symbol) : !isLit(e, look, sameFamily, preview)}
-          phase={look === 'heat' ? phase(e.symbol, celsius) : undefined} shade={shade?.get(e.symbol)}
-          onClick={press} onFocus={focus}/>
-      })}
+      {cases}
       <div className="pm-dusk" aria-hidden="true"/>
     </div>
   </div>

@@ -85,6 +85,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   ukulele: '尤克里里 吉他 音乐 乐器 声音 音调 弦 和弦 振动 琴 物理 初中物理 | ukulele guitar music instrument sound pitch string chord vibration physics',
   'vegetation-atlas': '植物 森林 树 树木 草原 根系 植被 生态 大自然 地理 高中地理 | plants forest trees grassland roots vegetation ecology nature',
   'watch-movement': '手表 机械表 钟表 时钟 齿轮 发条 擒纵 摆轮 机械 时间 | watch clock mechanical watch gears mainspring escapement balance wheel mechanism time',
+  'webb-telescope': '韦布望远镜 詹姆斯韦布 太空望远镜 天文望远镜 哈勃 红外线 近红外 镜子 镜片 遮阳 阿丽亚娜 火箭 深空 星系 创生之柱 宇宙 天文 | James Webb JWST space telescope Hubble infrared mirror sunshield Ariane rocket deep field galaxy Pillars of Creation astronomy',
 }
 
 /** The same for films, by Bilibili or YouTube video id or by the film's own address. */

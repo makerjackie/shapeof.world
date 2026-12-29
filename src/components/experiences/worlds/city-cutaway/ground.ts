@@ -225,7 +225,7 @@ function office(parent: T.Group, mobile: boolean) {
     cars.setColorAt(n, tint.setHex(paint))
   })
   cars.name = 'Parked cars'
-  cars.frustumCulled = false
+  cars.computeBoundingSphere()
   root.add(cars)
   return root
 }

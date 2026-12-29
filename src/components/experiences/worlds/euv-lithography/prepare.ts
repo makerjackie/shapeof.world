@@ -2,9 +2,9 @@
 import { HalfFloatType, PerspectiveCamera, Scene, WebGLRenderTarget, type Object3D, type Texture, type WebGLRenderer } from 'three'
 import type { Place } from './places'
 
-export function createPreparation<T extends Place & { surroundings: Texture }>(steps: Generator<void, T>, gl: WebGLRenderer, home: Scene, detail: number) {
+export function createPreparation<T extends Place & { surroundings: Texture }>(steps: Generator<void, T>, gl: WebGLRenderer, home: Scene) {
   let made: T | null = null, stopped = false, compiling: Promise<unknown> | null = null, compiled = false, parts: Object3D[] | null = null
-  const room = new Scene(), eye = new PerspectiveCamera(60, 1, 0.1, 100), small = new WebGLRenderTarget(8, 8, { type: HalfFloatType, samples: detail < 1 ? 0 : 4 }); eye.position.set(0, 1.5, 14)
+  const room = new Scene(), eye = new PerspectiveCamera(60, 1, 0.1, 100), small = new WebGLRenderTarget(8, 8, { type: HalfFloatType, samples: 0 }); eye.position.set(0, 1.5, 14)
   /** As it will be drawn later, or the shaders would be made twice. */
   const aside = (job: () => void) => { const place = made!, target = gl.getRenderTarget(), shown = place.group.visible; room.environment = place.surroundings; room.add(place.group); place.group.visible = true; gl.setRenderTarget(small); job(); gl.setRenderTarget(target); place.group.visible = shown; home.add(place.group) }
   let warmed = false
@@ -25,11 +25,17 @@ export function createPreparation<T extends Place & { surroundings: Texture }>(s
     ready(ms: number) { const until = performance.now() + ms; if (!work(ms)) return false; while (!warm()) if (performance.now() > until || compiling && !compiled) return false; return true },
     finish() { work(Infinity); return made! },
     /** In spare moments, as long as the place is not on the screen. */
-    quietly() {
+    quietly(soon: boolean) {
       let next = 0; const idle = 'requestIdleCallback' in window, later = (job: () => void) => { next = idle ? window.requestIdleCallback(job, { timeout: 400 }) : window.setTimeout(job, 40) }
       const go = () => { if (stopped || made?.group.visible) return; if (!work(5) || !warm()) later(go) }
-      const start = window.setTimeout(go, 1500); return () => { window.clearTimeout(start); if (idle) window.cancelIdleCallback(next); else window.clearTimeout(next) }
+      const start = window.setTimeout(go, soon ? 120 : 1500); return () => { window.clearTimeout(start); if (idle) window.cancelIdleCallback(next); else window.clearTimeout(next) }
     },
-    dispose() { stopped = true; small.dispose() },
+    dispose() {
+      stopped = true
+      small.dispose()
+      // The room has already removed every scene the visitor opened. The
+      // preloaded machine may never have been requested.
+      if (made?.group.parent === home) { home.remove(made.group); made.dispose() }
+    },
   }
 }

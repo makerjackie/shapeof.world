@@ -83,3 +83,14 @@ it('follows the mouse, but not one left resting where a menu was closed', () => 
     delete (document as Partial<Document>).elementFromPoint
   }
 })
+
+it('keeps the small cases in sync with the enlarged metals and clears them on leaving heat', () => {
+  draw(19, { look: 'heat', celsius: 29.7645 })
+  expect(cell('Ga').dataset.phase).toBe('solid')
+  draw(19, { look: 'heat', celsius: 29.7646 })
+  expect(cell('Ga').dataset.phase).toBe('liquid')
+  draw(19, { look: 'heat', celsius: 3300 })
+  expect(['Ga', 'Pb', 'Au', 'W'].map(k => cell(k).dataset.phase)).toEqual(['gas', 'gas', 'gas', 'solid'])
+  draw(19, { look: 'family', celsius: 3300 })
+  expect(host.querySelector('[data-phase]')).toBeNull()
+})

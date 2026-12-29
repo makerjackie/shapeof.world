@@ -124,7 +124,8 @@ export function shotFor(stop: NightStop, minute: number, hero: { x: number; y: n
       const out = change === 'none' ? soft(.5, .8, p) : 0
       return { x: mix(-5.5, -2.5, out), y: 1.8, w: mix(15.2, 20.4, out), h: 5.4, yaw: .06, pitch: .14 }
     }
-    case 'exam': return upright ? { x: 3.6, y: 1.9, w: 14.6, h: 12.6, yaw: 0, pitch: .12 } : { x: 0, y: 1.9, w: 26, h: 13, yaw: -.05, pitch: .11 }
+    // Keep the laboratory bench and the far bay at both ends of the sample's route.
+    case 'exam': return upright ? { x: .15, y: 1.9, w: 19.6, h: 12.6, yaw: 0, pitch: .12 } : { x: 0, y: 1.9, w: 26, h: 13, yaw: -.05, pitch: .11 }
     case 'board': {
       const out = soft(.1, .34, p)
       return { x: mix(hero.x + (upright ? 0 : .4), 0, out), y: mix(1.6, whole.y, out), w: mix(upright ? 6 : 9.5, 25, out), h: mix(4.6, whole.h, out), yaw: mix(.05, -.07, out), pitch: mix(.16, .09, out) }

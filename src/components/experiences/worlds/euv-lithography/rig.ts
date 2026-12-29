@@ -27,8 +27,8 @@ export function createRig() {
     still() { hand.aimYaw = hand.aimPitch = hand.aimNear = 0 },
     turn(dx: number, dy: number) { hand.aimYaw -= dx; hand.aimPitch += dy },
     zoom(by: number) { hand.aimNear = clamp(hand.aimNear + by, range[0], range[1]) },
-    update(delta: number, shot: Shot, camera: PerspectiveCamera, width: number, height: number) {
-      const k = fresh ? 1 : 1 - Math.exp(-delta * (shot.pace ?? 2.4)); fresh = false
+    update(delta: number, shot: Shot, camera: PerspectiveCamera, width: number, height: number, exact = false) {
+      const k = fresh || exact ? 1 : 1 - Math.exp(-delta * (shot.pace ?? 2.4)); fresh = false
       now.at.lerp(shot.at, k); now.tall = Math.exp(mix(Math.log(now.tall), Math.log(shot.tall), k)); now.yaw = mix(now.yaw, shot.yaw, k); now.pitch = mix(now.pitch, shot.pitch, k); now.x = mix(now.x, shot.x, k); now.y = mix(now.y, shot.y, k); now.fov = mix(now.fov, shot.fov ?? 36, k)
       const [side, down, up] = shot.turn ?? [9, 0.5, 0.7]; hand.aimYaw = clamp(hand.aimYaw, -side, side); hand.aimPitch = clamp(hand.aimPitch, -down, up)
       range = shot.near ?? [-0.6, 0.9]; hand.aimNear = clamp(hand.aimNear, range[0], range[1])

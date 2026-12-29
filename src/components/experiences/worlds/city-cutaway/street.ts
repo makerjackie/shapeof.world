@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { build, group, PI, seeded, texture, type Workshop } from './workshop'
 import { fountain } from './fountain'
 import { fallen } from './foliage'
@@ -35,22 +36,21 @@ function pavers(parent: T.Object3D) {
   map.wrapS=map.wrapT=T.RepeatWrapping
   const material = new T.MeshStandardMaterial({ map, roughness:.88, metalness:.02, envMapIntensity:.6, bumpMap:map, bumpScale:.006 })
   // The pavement stops at the metro stairs, the office and the pump house.
+  const slabs: T.BufferGeometry[] = []
   const plate = (x0:number,x1:number,z0:number,z1:number) => {
     const geo=new T.PlaneGeometry(x1-x0,z1-z0)
     const p=geo.getAttribute('position'), uv=geo.getAttribute('uv')
     const cx=(x0+x1)/2, cz=(z0+z1)/2
     for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)+cx)/7.06,(cz-p.getY(i))/3.47)
-    const tiles=new T.Mesh(geo,material)
-    tiles.rotation.x=-PI/2
-    tiles.position.set(cx,.152,cz)
-    tiles.receiveShadow=true
-    tiles.name='Granite footway'
-    parent.add(tiles)
+    slabs.push(geo.rotateX(-PI/2).translate(cx,.152,cz))
   }
   plate(-60,-41.6,6.53,7.2)
   plate(-41.6,-20.77,6.53,10); plate(-20.77,-13.27,6.53,6.83); plate(-20.77,-13.27,9.62,10); plate(-13.27,52.3,6.53,10)
   plate(52.3,60,6.53,6.72)
   plate(76.7,80,6.53,10)
+  const tiles = new T.Mesh(mergeGeometries(slabs),material)
+  tiles.name = 'Granite footway'
+  parent.add(tiles)
 }
 
 function substance(parent: T.Group) {
@@ -235,11 +235,11 @@ function bridge(parent:T.Group) {
   })
 }
 
-export function buildStreet(surface:T.Group, mobile:boolean) {
+export function buildStreet(surface:T.Group, mobile:boolean, camera:T.Camera) {
   surface.position.y=LIFT
   const architecture = buildArchitecture(surface,mobile)
   const road = makeAsphalt(surface)
-  const car = buildTraffic(surface,mobile)
+  const car = buildTraffic(surface,mobile,camera)
   substance(surface)
   bridge(surface)
   const wet = makeRain(surface,mobile)

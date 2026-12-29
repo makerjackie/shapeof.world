@@ -5,7 +5,7 @@ import { useI18n } from '~/i18n'
 import { readOption } from '~/lib/share-state'
 import { WorldStage } from '~/components/experiences/world-kit'
 import type { Gas } from './Desk'
-import { opensAtBench } from './museum-entry'
+import { captureCabinet, opensAtBench } from './museum-entry'
 import { PeriodicTable as Cabinet } from './PeriodicTable'
 
 // The lamp bench is a side room; its code comes when somebody asks for a light.
@@ -14,8 +14,7 @@ const SpectrumLab = lazy(() => import('./SpectrumLab').then(m => ({ default: m.S
 export function PeriodicTable({ controls }: { controls: ExperienceControls }) {
   const { locale } = useI18n()
   const incoming = useIncomingShareState()
-  const capture = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('capture') === '1'
-  const [bench, setBench] = useState(() => opensAtBench(readOption(incoming, 'step', ['table', 'tubes', 'scan', 'sign'] as const, ''), capture))
+  const [bench, setBench] = useState(() => opensAtBench(readOption(incoming, 'step', ['table', 'tubes', 'scan', 'sign'] as const, ''), captureCabinet()))
   /** The cabinet stays as it was left, with the same element still out, while the visitor is at the bench. */
   const [cabinet, setCabinet] = useState(!bench)
   const [gas, setGas] = useState<Gas>()

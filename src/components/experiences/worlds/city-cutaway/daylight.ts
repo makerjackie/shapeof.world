@@ -33,7 +33,9 @@ export function daylight(scene: T.Scene, renderer: T.WebGLRenderer, mobile: bool
   }))
   sky.name = 'Morning sky'
   sky.frustumCulled = false
-  sky.renderOrder = -1000
+  // Its vertex shader puts it at the far plane. Test against the opaque
+  // cut face first so a close-up doesn't shade a whole hidden sky.
+  sky.renderOrder = 1000
   scene.add(sky)
 
   // Bright sky, a white horizon and two soft clouds, for paint and steel.

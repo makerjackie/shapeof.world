@@ -47,10 +47,13 @@ export function casting() {
       const m=o.material
       if(done.has(m)||m.map||m.transparent||!m.vertexColors)return
       done.add(m)
-      const concrete=m.roughness>.86,metal=m.metalness>.65
-      const key='cast-finish-'+Number(concrete)+Number(metal)
+      const mixed=o.geometry.hasAttribute('coating')
+      const concrete=mixed?'vCoat.x > .86':String(m.roughness>.86)
+      const metal=mixed?'vCoat.y > .65':String(m.metalness>.65)
+      const key='cast-finish-'+concrete+metal
+      const coat=m.onBeforeCompile
       m.customProgramCacheKey=()=>key
-      m.onBeforeCompile=program=>{
+      m.onBeforeCompile=(program,renderer)=>{
         program.uniforms.finishGrain={value:map}
         program.vertexShader='varying vec3 vPart;\n'+program.vertexShader
         program.vertexShader=program.vertexShader.replace('#include <project_vertex>',`
@@ -68,21 +71,23 @@ export function casting() {
           vec4 pore=texture2D(finishGrain,uvPart*1.317);
           vec4 stain=texture2D(finishGrain,uvPart*.127);
           float warmth=stain.r-.5;
-          ${concrete?`
+          if (${concrete}) {
             float mottled=stain.r*.52+stain.g*.22+pore.r*.14+pore.g*.12;
             float flecks=(1.-pore.a)*.34;
             diffuseColor.rgb *= max(.5, .66+mottled*.62-flecks*.6+.2*(pore.g-.5));
             diffuseColor.rgb *= vec3(1.+warmth*.12,1.,1.-warmth*.15);
-          `:metal?`
+          } else if (${metal}) {
             diffuseColor.rgb*=.823+.314*pore.b+.142*(stain.g-.5);
-          `:`
+          } else {
             diffuseColor.rgb*=.942+.09*pore.g+.12*warmth;
-          `}
+          }
         `)
         program.fragmentShader=program.fragmentShader.replace('#include <roughnessmap_fragment>',`
           #include <roughnessmap_fragment>
           roughnessFactor=clamp(roughnessFactor+.192*(pore.b-.5)+.124*(stain.r-.5),.089,1.);
         `)
+        // Replace roughness before adding the surface grain.
+        if(mixed)coat.call(m,program,renderer)
       }
     })
   }

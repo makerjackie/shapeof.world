@@ -3,29 +3,42 @@ import { mainsPower } from './architecture-light'
 import { storm as drain } from './mains'
 import type { StepId } from './story'
 
-/** Each part of the city that can be spoken about on its own. Whatever is
- * being talked about keeps its colour. The rest turns to pale plaster. */
+/** A zero preserves the full material, direct light and reflections. The
+ * rest of the section keeps its shadows but loses light and saturation. */
 export const layers = ['street','road','soil','rock','office','pile','fiber','power','gas','water','storm','sewer','metro','river'] as const
 export type Layer = (typeof layers)[number]
-
-const lead: Partial<Record<StepId, Partial<Record<Layer, number>>>> = {
-  lamp: { power:0, street:0, road:.2, office:0, river:.4 },
-  tap: { water:0, sewer:0, street:.78, road:.62, soil:.55 },
-  pile: { office:0, pile:0, soil:.10, rock:0, street:.6, road:.7 },
-  metro: { metro:0, soil:.5, rock:.5, street:.42, road:.6, power:.35 },
-  storm: { storm:0, street:.3, road:0, river:.3, soil:.6 },
-  tide: { storm:0, river:0, road:.3, street:.5, soil:.6 },
-  outfall: { storm:0, river:0, road:0, street:.3, metro:.45, soil:.55, rock:.6 },
+type Cast = Partial<Record<Layer, number>>
+const lead: Partial<Record<StepId, Cast>> = {
+  lamp: { power:0, street:0, road:.38, office:0, river:.6 },
+  tap: { water:0, sewer:0, street:.78, road:.62, soil:.58 },
+  pile: { office:0, pile:0, soil:.6, rock:0, street:.74, road:.7 },
+  metro: { metro:0, soil:.65, rock:.64, street:.74, road:.65, power:.6 },
+  storm: { storm:0, street:.7, road:0, river:.6, soil:.66 },
+  tide: { storm:0, river:0, road:.66, street:.76, soil:.64 },
+  outfall: { storm:0, river:0, road:0, street:.74, metro:.56, soil:.7, rock:.68 },
 }
-// The depth walk lights one stratum at a time.
-const pale: Partial<Record<Layer, number>> = { soil:.8, rock:.8, street:.74, road:.74, river:.8, metro:.8, office:.82 }
+const below: Cast = { soil:.71, rock:.7, street:.74, road:.73, river:.78, metro:.77, office:.78 }
+const entrance: Cast = { metro:0, road:0, storm:.45, street:.65 }
 
-const gloss = `
-  uniform float uPale;
-  vec3 plaster(vec3 c) {
+export function dimming(stage: StepId, id: Layer, at: Layer | undefined, live: number, watching = stage) {
+  if (stage === 'slice' && at) return id === at ? 0 : below[id] ?? .86
+  if (stage === 'lamp') {
+    // The trains are fed separately and stand out during the power cut.
+    if (id === 'metro') return .84 * live
+    if (id === 'power') return .8 * (1 - live)
+    if (id === 'street') return .62 * (1 - live)
+  }
+  // While playing the very same storm, the reader can visit the inlet,
+  // pumps or metro gate. Move the light with them, not with the clock.
+  const cast = watching === 'metro' && stage !== watching ? entrance : lead[watching]
+  return cast ? cast[id] ?? .84 : 0
+}
+
+const grade = `
+  uniform float uDim;
+  vec3 gradeCityLayer(vec3 c) {
     float l = dot(c, vec3(.2126,.7152,.0722));
-    float v = mix(.27, .80, smoothstep(0., 1., sqrt(clamp(l, 0., 1.))));
-    return mix(c, v * vec3(1., .98, .945), uPale);
+    return mix(c, vec3(l), .96 * uDim) * (1. - .89 * uDim);
   }
 `
 
@@ -50,21 +63,21 @@ export function spotlight() {
         seen.add(m)
         const open = across.includes(layer) && m instanceof T.MeshStandardMaterial
         if (open) m.side = T.DoubleSide
-        const inner = m.onBeforeCompile, key = m.customProgramCacheKey() + '|plaster' + indoors + open
+        const inner = m.onBeforeCompile, key = m.customProgramCacheKey() + '|section' + indoors + open
         m.customProgramCacheKey = () => key
         m.onBeforeCompile = (program, renderer) => {
           inner.call(m, program, renderer)
-          program.uniforms.uPale = level[layer]
+          program.uniforms.uDim = level[layer]
           if (indoors) program.uniforms.uMains = mainsPower
-          program.fragmentShader = (indoors ? 'uniform float uMains;\n' : '') + gloss + program.fragmentShader
+          program.fragmentShader = (indoors ? 'uniform float uMains;\n' : '') + grade + program.fragmentShader
             .replace('#include <colorspace_fragment>', (indoors ? 'gl_FragColor.rgb *= .42 + .58 * uMains;\n' : '') +
-              'gl_FragColor.rgb = plaster(gl_FragColor.rgb);\n#include <colorspace_fragment>')
+              'gl_FragColor.rgb = gradeCityLayer(gl_FragColor.rgb);\n#include <colorspace_fragment>')
           if (!open) return
           program.uniforms.uGap = gap
           // The inside of a cut pipe is darker than its skin.
           program.fragmentShader = 'uniform float uGap;\n' + program.fragmentShader
             .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + cutOpen)
-            .replace('gl_FragColor.rgb = plaster(', 'if (!gl_FrontFacing) gl_FragColor.rgb *= .3;\ngl_FragColor.rgb = plaster(')
+            .replace('gl_FragColor.rgb = gradeCityLayer(', 'if (!gl_FrontFacing) gl_FragColor.rgb *= .3;\ngl_FragColor.rgb = gradeCityLayer(')
         }
         m.needsUpdate = true
       }
@@ -73,14 +86,11 @@ export function spotlight() {
   }
   return {
     belong,
-    update(stage: StepId, at: Layer | undefined, live: number, dt: number, snap: boolean) {
-      const cast = lead[stage]
+    update(stage: StepId, at: Layer | undefined, live: number, dt: number, snap: boolean, watching: StepId) {
       const f = snap ? 1 : 1 - Math.exp(-dt * 5.2)
       gap.value += ((stage === 'storm' || stage === 'tide' || stage === 'outfall' ? 1 : 0) - gap.value) * f
       for (const id of layers) {
-        // Without mains the whole street goes grey. The metro has its own supply and keeps its colour.
-        const dead = stage !== 'lamp' ? 0 : id === 'power' ? .8 * (1 - live) : id === 'street' ? .62 * (1 - live) : id === 'metro' ? .84 * live : 0
-        const goal = stage === 'lamp' && id === 'metro' ? dead : dead || (stage === 'slice' && at ? (id === at ? 0 : pale[id] ?? .86) : cast ? cast[id] ?? .84 : 0)
+        const goal = dimming(stage, id, at, live, watching)
         const next = level[id].value + (goal - level[id].value) * f
         level[id].value = Math.abs(goal - next) < .002 ? goal : next
       }

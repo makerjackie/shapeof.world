@@ -1,34 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crosshair, Drop, MagnifyingGlassPlus, Path, Pause, Play, Sun } from '@phosphor-icons/react'
+import { Drop, MagnifyingGlassMinus, MagnifyingGlassPlus, Path, Pause, Play, Sun } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, ModeBar, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readNumber, readOption } from '~/lib/share-state'
 import { LightPanel } from './LightPanel'
-import { pairs } from './litho'
-import { places, type Control, type PlaceId, type Reading } from './places'
+import { hairWidths } from './model'
+import type { Control, PlaceId, Reading } from './places'
 import { PrintPanel } from './PrintPanel'
 import { SizePanel } from './SizePanel'
-import { Stage } from './Stage'
+import { type Intro, Stage } from './Stage'
 import { TinPanel } from './TinPanel'
 import { useStage } from './useStage'
+import { readVisit } from './visit'
 import './styles/euv-lithography.css'
 
-const modes = ['slow', 'play', 'fast'] as const, fillings = ['vacuum', 'air', 'glass'] as const, machines = ['duv', 'low', 'high'] as const, patterns = ['lines', 'circuit', 'own'] as const
-const createControl = (place: PlaceId): Control => ({ place, opening: true, paused: false, later: null, tin: null, light: null, print: null, size: null, turn() {}, zoom() {}, tap() {}, draw: () => false, still() {} })
+const createControl = (place: PlaceId): Control => ({ place, later: null, tin: null, light: null, print: null, size: null, turn() {}, zoom() {}, tap() {}, draw: () => false, still() {} })
 
 export function EuvLithography({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), incoming = useIncomingShareState()
   // A shared link opens where the sender was.
-  const [from] = useState(() => ({
-    place: readOption(incoming, 'place', ['', ...places] as const, ''), mode: readOption(incoming, 'mode', modes, 'slow'), at: readNumber(incoming, 'at', -1, { min: -1, max: 20 }), filling: readOption(incoming, 'filling', fillings, 'vacuum'),
-    machine: readOption(incoming, 'machine', machines, 'low'), pattern: readOption(incoming, 'pattern', patterns, 'lines'), count: readNumber(incoming, 'count', 12, { min: pairs.least, max: pairs.most }),
-  }))
-  const control = useRef<Control>(null!); control.current ??= createControl(from.place || 'tin')
+  const [from] = useState(() => readVisit(incoming))
+  const control = useRef<Control>(null!); control.current ??= createControl(from.place || 'light')
   const stage = useRef<HTMLDivElement>(null)
-  const [opening, setOpening] = useState(!from.place), [place, setPlace] = useState<PlaceId>(from.place || 'tin'), [reading, setReading] = useState<Reading | null>(null), [paused, setPaused] = useState(false)
-  useStage(stage, control)
+  const [intro, setIntro] = useState<Intro>(from.place ? null : 'start'), opening = intro !== null
+  const [place, setPlace] = useState<PlaceId>(from.place || 'light'), [reading, setReading] = useState<Reading | null>(null)
+  const pull = () => setIntro(old => old === 'pull' ? 'hold' : old && 'pull')
+  useStage(stage, control, opening ? pull : undefined)
+  // The stage keeps scanning even in the overview. No field counter is shown there.
+  const report = (next: Reading) => setReading(prev => prev?.light?.whole && next.light?.whole && prev.light.filling === next.light.filling ? prev : next)
   const { tin, light, print, size } = reading ?? {}, live = place === reading?.place ? place : null
   const two = (x: number) => Math.round(x * 100) / 100
   useShareableState({ state: opening ? {} : { place, ...(live === 'tin' && tin ? { mode: tin.mode, ...(tin.mode === 'slow' ? { at: two(tin.at) } : {}) } : live === 'light' && light && !light.whole ? { at: two(light.at), ...(light.filling === 'vacuum' ? {} : { filling: light.filling }) } : live === 'print' && print ? { machine: print.machine, pattern: print.pattern, count: print.count } : live === 'size' && size ? { at: two(size.at) } : {}) } })
@@ -45,17 +45,19 @@ export function EuvLithography({ controls }: { controls: ExperienceControls }) {
   }, [reading, from])
 
   const go = (id: PlaceId) => {
-    if (id === 'light' && place === 'light' && !opening) control.current.light?.overview()
-    setOpening(false); setPlace(id); control.current.place = id
+    if (id === 'light' && opening) { setIntro('pull'); return }
+    if (id === 'light' && place === 'light') control.current.light?.overview()
+    setIntro(null); setPlace(id); control.current.place = id
   }
-  const shoot = () => { setOpening(false); control.current.later = () => control.current.tin?.enterMode('play') }
-  const hold = () => { control.current.paused = !paused; setPaused(!paused) }
 
   return (
-    <WorldStage id="euv-lithography" label={tx('比病毒还细的线，怎么画？')} controls={controls} shade={opening ? 'side' : 'ends'}>
-      <div ref={stage} className="euv-stage" data-hand={live === 'tin' && tin?.mode === 'play' ? 'shoot' : live === 'print' && print?.pattern === 'own' ? 'draw' : undefined}><Stage control={control} onRead={setReading} /></div>
+    <WorldStage id="euv-lithography" label={tx('芯片上的线，有多细？')} controls={controls} shade={opening ? 'side' : 'ends'}>
+      <div ref={stage} className="euv-stage" data-place={live ?? undefined} data-hand={opening ? 'pull' : live === 'tin' && tin?.mode === 'play' ? 'shoot' : live === 'print' && print?.pattern === 'own' ? 'draw' : undefined}><Stage control={control} onRead={report} intro={intro} arrive={() => setIntro(null)} /></div>
 
-      {opening && <WorldTitle opening title={tx('比病毒还细的线，怎么画？')} text={tx('用光晒上去。要得到这种光，得用激光在半空打中一滴熔化的锡，还要打两次。')}><Action primary icon={Crosshair} onClick={shoot}>{tx('我来打')}</Action></WorldTitle>}
+      {opening && <WorldTitle opening className={intro === 'start' ? '' : 'euv-away'} title={tx('芯片上的线，有多细？')} text={tx('一根头发，约有 {n} 条金线并排那么粗。').replace('{n}', hairWidths.toLocaleString('en-US'))}>
+        <Action primary icon={MagnifyingGlassMinus} onClick={pull}>{tx('拉远看光刻机')}</Action>
+        <span className="euv-caption">{tx('金线已加粗')}</span>
+      </WorldTitle>}
       {!opening && live === 'tin' && tin && control.current.tin && <TinPanel tx={tx} tin={control.current.tin} report={tin} later={job => { control.current.later = job }} />}
       {!opening && live === 'light' && light && control.current.light && <LightPanel tx={tx} light={control.current.light} report={light} />}
       {!opening && live === 'print' && print && control.current.print && <PrintPanel tx={tx} print={control.current.print} report={print} />}
@@ -67,7 +69,7 @@ export function EuvLithography({ controls }: { controls: ExperienceControls }) {
         { id: 'print', label: tx('晒图案'), icon: Sun },
         { id: 'size', label: tx('有多细'), icon: MagnifyingGlassPlus },
       ]} />
-      {opening && <button type="button" className="wk-round euv-hold" aria-label={paused ? tx('继续') : tx('定格')} title={paused ? tx('继续') : tx('定格')} data-experience-overlay="true" onClick={hold}>{paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</button>}
+      {opening && intro !== 'start' && <button type="button" className="wk-round euv-hold" aria-label={intro === 'hold' ? tx('继续') : tx('定格')} title={intro === 'hold' ? tx('继续') : tx('定格')} data-experience-overlay="true" onClick={pull}>{intro === 'hold' ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</button>}
     </WorldStage>
   )
 }

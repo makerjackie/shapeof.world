@@ -20,7 +20,7 @@ export function LightPanel({ tx, light, report }: { tx: Tx; light: Machine; repo
     wafer: report.rush ? { title: tx('一边狂奔，一边对准'), text: tx('硅片的位置，误差不到四分之一纳米，约一个硅原子那么宽。每秒检查、修正两万次。') }
       : { title: tx('到硅片，只剩百分之一二'), text: tx('所以光源要那么猛。硅片和掩模反着方向跑，边跑边晒，一小时能晒两百多片。') },
   }[id]
-  const words = report.whole ? { title: tx('公交车那么大的机器'), text: tx('重约 180 吨，这里切开给你看。这种光眼睛看不见，紫色是我们画上去的。') }
+  const words = report.whole ? { title: tx('这台机器用光画线'), text: tx('这台光刻机有公交车那么大，重约 180 吨。紫色标出了肉眼看不见的光。') }
     : report.filling === 'air' ? { title: tx('在空气里走不远'), text: tx('才走 0.14 毫米，就只剩三分之一多一点。所以整台机器里面都要抽成真空。') }
       : report.filling === 'glass' ? { title: tx('玻璃透镜用不了'), text: tx('普通镜头是玻璃做的。这种光钻进玻璃一万分之一毫米，就少掉六成多，所以只能靠镜子反射。') } : story
   const fill = (filling: typeof report.filling) => { state.filling = filling; if (filling === 'vacuum') { if (!report.whole) light.play() } else light.seek(filling === 'air' ? 0.5 : entry + 0.6) }
