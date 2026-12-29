@@ -84,10 +84,11 @@ void main() {
   }
   float down = v * deep, n = fbm(vec2(s * .016 + seed * 9., down * .011 + seed * 4.));
   float vv = clamp(v + (n - .5) * .5 * v, 0., 1.), add = part(q.y, vv * .7, .3) - part(q.x, vv * .7, .3);
-  float slant = (noise(vec2(s * .011, seed)) - .5) * 1.5, across = s + down * slant + (n - .5) * 40.;
-  float gully = 1. - abs(noise(vec2(across * .036, seed * 3. + down * .004)) * 2. - 1.);
-  float fold = mix(.86 + (n - .5) * .5, .3 + pow(gully, 1.6) * 1.25, relief);
-  float body = mix(pow(1. - vv, mix(1.15, 1.75, water)), (.72 + .28 * v) * (1. - smoothstep(.93, 1., v)), w.z) * fold;
+  float streak = fbm(vec2(s * .042 + (n - .5) * 1.4 + seed, down * .009 + seed * 3.));
+  float fold = mix(.8 + (n - .5) * .7, .18 + 1.35 * smoothstep(.3, .75, streak) * (.55 + .9 * n), relief);
+  // Ink gathers along the upper edge of a wet wash.
+  float lip = exp(-down / (3. + 9. * noise(vec2(s * .05, seed + 2.)))) * (.35 + .9 * noise(vec2(s * .023, seed + 6.))) * smoothstep(.3, .8, water);
+  float body = mix(pow(1. - vv, mix(1.15, 1.75, water)), (.72 + .28 * v) * (1. - smoothstep(.93, 1., v)), w.z) * fold + lip * .8;
   if (into == 1) { o = vec4(water * add * mix(.55, 1., 1. - v) * (.75 + .5 * n), 0, 0, 0); return; }
   o = vec4(ink * body * add, 0, 0, 0);
 }`
@@ -100,7 +101,7 @@ void main() {
   float hold = .035 + .2 * (1. - sheet.g) * (1. - sheet.g); vec2 sum = vec2(0);
   for (int i = 0; i < 4; i++) {
     vec2 d = i == 0 ? vec2(cell.x, 0) : i == 1 ? vec2(-cell.x, 0) : i == 2 ? vec2(0, cell.y) : vec2(0, -cell.y);
-    vec2 other = texture(water, uv + d).rg; float run = min(sheet.g, texture(paper, uv + d).g) * 1.5 + .12;
+    vec2 other = texture(water, uv + d).rg; float run = min(sheet.g, texture(paper, uv + d).g) * 1.02 + .14;
     sum += (other - me) * run * smoothstep(hold, hold + .22, max(me.r, other.r));
   }
   me += .2 * sum;
@@ -119,7 +120,7 @@ void main() {
   float s = texture(ink, uv - v * texel).r; vec2 d = texel * 1.25 * grainy;
   float about = .25 * (texture(ink, uv + vec2(d.x, 0)).r + texture(ink, uv - vec2(d.x, 0)).r + texture(ink, uv + vec2(0, d.y)).r + texture(ink, uv - vec2(0, d.y)).r);
   s = mix(here.r, mix(s, about, .26 * (.3 + sheet.g)), wet);
-  s *= 1. + clamp(bend * .55, -.02, .045);
+  s *= 1. + clamp(bend * .55, -.02, .04) * clamp(1.15 - (s + here.g) * 1.5, 0., 1.);
   float fixed_ = here.g, loose = fixed_ * min(.16, w.g * .22); fixed_ -= loose; s += loose;
   float settle = s * mix(.2, .0065, wet) * (.45 + 1.1 * sheet.r) * (1. - .85 * min(1., w.g * 2.)); s -= settle; fixed_ += settle;
   s *= 1. - .035 * min(1., w.g);
@@ -137,9 +138,12 @@ const RINSE = `${HEAD}${NOISE}
 in vec2 uv; out vec4 o; uniform sampler2D paper; uniform vec2 size; uniform vec4 line; uniform float wide, unit; uniform int into;
 void main() {
   vec2 p = vec2(uv.x, 1. - uv.y) * size, ab = line.zw - line.xy; float k = clamp(dot(p - line.xy, ab) / max(dot(ab, ab), .01), 0., 1.);
-  float d = length((p - line.xy - ab * k) * vec2(1., 1.25)) / wide + (fbm(p / unit * .017) - .5) * .75;
-  float a = 1. - smoothstep(.25, 1., d); if (a <= 0.) discard;
-  o = into == 2 ? vec4(0, 0, 0, a * .09) : vec4(a * .13, a * .16, 0, 0);
+  vec2 off = p - line.xy - ab * k; off.y *= off.y > 0. ? .82 : 1.25;
+  float d = length(off) / wide + (fbm(p / unit * .02) - .5) * 1.1 + (fbm(p / unit * .06 + 5.) - .5) * .3;
+  float a = 1. - smoothstep(.3, 1., d); if (a <= 0.) discard;
+  // The same amount of water whether the hand is quick or slow.
+  float go = min(1., length(ab) / wide);
+  o = into == 2 ? vec4(0, 0, 0, 1. - pow(1. - a * .97, go * 1.5)) : vec4(a * .9, a, 0, 0) * go;
 }`
 /** Light through a layer of soot: the more there is, the less comes back. Thin soot looks cool, thick soot warm. */
 const SHOW = `${HEAD}${NOISE}
@@ -150,12 +154,12 @@ vec4 soft(sampler2D t, vec2 p, vec2 px) {
 }
 void main() {
   vec2 p = view.xy + (uv - .5) / view.z, at = p * size;
-  vec4 sheet = texture(paper, p), i = view.z > 1.3 ? soft(ink, p, texel) : texture(ink, p); float w = texture(water, p).r;
+  vec4 sheet = texture(paper, p), i = fine > 1.15 ? soft(ink, p, texel) : texture(ink, p); float w = texture(water, p).r;
   float close = noise(at * 2.3) * .6 + noise(at * 4.9 + 3.) * .4;
   float tooth = mix(sheet.r, close, .3), d = i.r + i.g;
   d *= mix(1., .45 + 1.1 * tooth, .62 * exp(-d * 1.1));
   d *= 1. + .16 * (sheet.b - .1);
-  vec3 page = vec3(.955, .935, .888) * (1. - .045 * (sheet.a - .45) - .05 * (tooth - .5)) + sheet.b * vec3(.016, .015, .012);
+  vec3 page = vec3(.955, .935, .888) * (1. - .03 * (sheet.a - .45) - .05 * (tooth - .5)) + sheet.b * vec3(.016, .015, .012);
   page *= 1. - .075 * smoothstep(.3, 1.25, length((uv - vec2(.36, .72)) * vec2(1.05, .9)));
   float wl = texture(water, p + vec2(cell.x * 1.5, 0)).r - w, wt = texture(water, p + vec2(0, cell.y * 1.5)).r - w, wet = smoothstep(.02, .7, w);
   page *= 1. - wet * vec3(.045, .05, .062); page += clamp((wt - wl) * .22, -.03, .05) * wet;
@@ -182,7 +186,7 @@ function compile(gl: WebGL2RenderingContext, vert: string, frag: string): Pass |
 }
 
 /** Returns null where the device cannot do this. */
-export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; height: number }, stamp: CanvasImageSource | null, touch: boolean) {
+export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; height: number }, touch: boolean) {
   const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false, powerPreference: 'high-performance' })
   if (!gl || !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null
   gl.getExtension('OES_texture_float_linear')
@@ -191,7 +195,7 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
   const pass = passes as { [K in keyof typeof passes]: Pass }
 
   const area = css.width * css.height, dpr = Math.min(window.devicePixelRatio || 1, 2)
-  const most = touch ? 1.15e6 : 1.9e6, scale = Math.min(dpr, Math.sqrt(most / area)), shown = Math.min(dpr, Math.sqrt(4.6e6 / area))
+  const most = touch ? 1.15e6 : 2.3e6, scale = Math.min(2, Math.sqrt(most / area)), shown = Math.min(dpr, Math.sqrt(4.6e6 / area))
   const W = Math.round(css.width * scale), H = Math.round(css.height * scale), unit = Math.sqrt(area) / 1000
   canvas.width = Math.round(css.width * shown); canvas.height = Math.round(css.height * shown)
   /** One cell of the water sheet, in units, so that water runs equally far on every screen. */
@@ -206,7 +210,7 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
     const it = { tex, fbo, w, h }; made.push(it); return it
   }
   const pair = (w: number, h: number): Pair => { const p: Pair = { read: target(w, h), write: target(w, h), swap() { [p.read, p.write] = [p.write, p.read] } }; return p }
-  const paper = target(W, H), water = pair(cw, ch), ink = pair(W, H)
+  const paper = target(W, H), water = pair(cw, ch), ink = pair(W, H), saved = target(W, H)
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null
   const empty = gl.createVertexArray()!
   const buffer = (stride: number, parts: number[]) => {
@@ -220,7 +224,6 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
     gl.bindTexture(gl.TEXTURE_2D, stampTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image as HTMLCanvasElement)
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   }
-  if (stamp) setStamp(stamp)
 
   const use = (p: Pass, into: Target | null, textures: Record<string, WebGLTexture>) => {
     gl.useProgram(p.program); gl.bindFramebuffer(gl.FRAMEBUFFER, into?.fbo ?? null)
@@ -232,7 +235,7 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
   use(pass.paper, paper, {}); cover()
 
   /** Seconds of painting so far. Marks wait here, in order, until the brush gets to them. */
-  let clock = 0, waiting: Dab[] = [], next = 0, running: Fall[] = [], lastWet = -99
+  let clock = 0, waiting: Dab[] = [], next = 0, running: Fall[] = [], lastWet = -99, stale = true
   const lay = (marks: Marks) => {
     const fresh = marks.dabs.map(d => ({ ...d, t: Math.max(clock, d.t + clock) }))
     waiting = [...waiting.slice(next), ...fresh].sort((a, b) => a.t - b.t); next = 0
@@ -295,27 +298,39 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
       if (into === 2) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
-    gl.disable(gl.BLEND); lastWet = clock
+    gl.disable(gl.BLEND); lastWet = clock; stale = true
   }
   const clear = () => {
-    clock = 0; waiting = []; next = 0; running = []; lastWet = -99; gl.clearColor(0, 0, 0, 1)
+    clock = 0; waiting = []; next = 0; running = []; lastWet = -99; stale = true; gl.clearColor(0, 0, 0, 1)
     for (const t of [water.read, water.write, ink.read, ink.write]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.clear(gl.COLOR_BUFFER_BIT) }
+  }
+  const copy = (from: Target, to: Target) => {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fbo)
+    gl.blitFramebuffer(0, 0, from.w, from.h, 0, 0, to.w, to.h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
   }
   clear()
   return {
     unit, lay, clear, setStamp,
     get busy() { return next < waiting.length || running.length > 0 },
     /** Nothing moves on the paper any more. */
-    get still() { return clock - lastWet > 11 && next >= waiting.length && !running.length },
+    get still() { return !stale && clock - lastWet > 11 && next >= waiting.length && !running.length },
     tick,
+    /** Something other than the ink has changed: draw once more. */
+    touch() { stale = true },
+    /** Remembers the sheet as it is now, and brings that back, dry. */
+    keep() { copy(ink.read, saved) },
+    back() {
+      copy(saved, ink.read); waiting = []; next = 0; running = []; stale = true; gl.clearColor(0, 0, 0, 1)
+      for (const t of [water.read, water.write]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.clear(gl.COLOR_BUFFER_BIT) }
+    },
     /** Paints ahead without showing it. */
     skip(seconds: number) { for (let t = 0; t < seconds; t += TICK) tick() },
     seal(x: number, y: number, side: number) {
       use(pass.seal, ink.read, { stamp: stampTex, paper: paper.tex }); gl.uniform4f(pass.seal.at('box'), (x - side / 2) / css.width, 1 - (y + side / 2) / css.height, side / css.width, side / css.height)
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND)
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); stale = true
     },
     draw(view: View = { x: .5, y: .5, zoom: 1 }) {
-      use(pass.show, null, { water: water.read.tex, paper: paper.tex, ink: ink.read.tex }); gl.uniform3f(pass.show.at('view'), view.x, view.y, view.zoom); cover()
+      use(pass.show, null, { water: water.read.tex, paper: paper.tex, ink: ink.read.tex }); gl.uniform3f(pass.show.at('view'), view.x, view.y, view.zoom); gl.uniform1f(pass.show.at('fine'), shown / scale * view.zoom); cover(); stale = false
     },
     rinse,
     dispose() {

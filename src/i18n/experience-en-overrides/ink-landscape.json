@@ -16,7 +16,7 @@
   "八百多年前的《云山图》": "Cloudy Mountains, over 800 years old",
   "远山是湿墨，近树才用浓墨。云和水，是留出来的纸。": "Wet ink for the far hills, dark ink only for the near trees. Cloud and water are paper left bare.",
   "你来画一张": "Paint your own",
-  "横着划是山，竖着划是松。轻点一下，上面飞鸟，下面来船。": "Swipe across for a mountain, up for a pine. Tap high for birds, low for a boat.",
+  "水多画远山，水少画近石。竖着划是松，轻点一下是船和鸟。": "Plenty of water for far hills, little for near rock. Swipe up for a pine, tap for a boat or birds.",
   "看画": "Look",
   "蘸水": "Water",
   "留白": "Bare paper",
@@ -46,5 +46,8 @@
   "郭熙把这叫“远山无皴，远水无波，远人无目”：不是没有，是太远，看不见。": "Guo Xi put it this way: distant mountains have no texture, distant water has no waves, distant people have no eyes. They are not missing, only too far off to see.",
   "纸上的洇墨是实时算的：水在纤维里扩散，纸越干水走得越慢，墨跟着水走，水干了就留下。山的轮廓跟着你的手，山石、松针和小船由程序按古画的笔法补上。真画画时，干笔更常用上过矾的熟纸，云也多半是一开始就留出来的。": "The spreading is worked out live. Water creeps through the fibres, slower as the paper dries, and the ink rides along until it is left behind. The ridge follows your hand; the program adds rock texture, pine needles and the boat in the manner of old paintings. Real painters usually keep sized paper for dry brushwork, and mostly leave the clouds bare from the start.",
   "郭熙《林泉高致》": "Guo Xi, The Lofty Message of Forests and Streams",
-  "旧金山亚洲艺术博物馆：中国画的笔法": "Asian Art Museum: Brushstrokes of Chinese Painting"
+  "旧金山亚洲艺术博物馆：中国画的笔法": "Asian Art Museum: Brushstrokes of Chinese Painting",
+  "不远也不近": "Neither far nor near",
+  "水少一分，石头的纹路就多一分。": "A little less water, a little more grain in the rock.",
+  "先替我画几笔": "Start it for me"
 }

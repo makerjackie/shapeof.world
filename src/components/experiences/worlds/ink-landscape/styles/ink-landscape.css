@@ -10,8 +10,8 @@
   color-scheme: light;
 }
 .ink-paper { position: absolute; inset: 0; background: #f1ece0; }
-.ink-paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s var(--wk-ease); touch-action: none; }
-.ink-paper.is-ready canvas { opacity: 1; }
+.ink-paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; animation: ink-in-paper .7s var(--wk-ease); }
+@keyframes ink-in-paper { from { opacity: 0; } }
 .ink-paper:is([data-step='wet'], [data-step='dry'], [data-step='mist'], [data-step='own']) canvas { cursor: crosshair; }
 .wk:has(.ink-paper) .wk-title { text-shadow: 0 0 12px #f1ece0, 0 0 4px #f1ece0; }
 .wk:has(.ink-paper) .wk-title > p { color: #4a443b; }
@@ -31,7 +31,7 @@
 }
 /* The old scroll, laid on the same table. */
 .ink-paper[data-step='old'] canvas { opacity: .0; }
-.ink-old { position: absolute; z-index: 1; left: 50%; top: calc(var(--wk-top) + 27cqh); display: grid; gap: 10px; width: min(88cqw, 104cqh); margin: 0; transform: translateX(-50%); animation: ink-in 1.6s var(--wk-ease); }
+.ink-old { position: absolute; z-index: 1; left: 50%; top: calc(var(--wk-top) + 21cqh); display: grid; gap: 10px; width: min(88cqw, 114cqh); margin: 0; transform: translateX(-50%); animation: ink-in 1.6s var(--wk-ease); }
 .ink-old > div { position: relative; box-shadow: 0 1px 2px #4b382230, 0 18px 40px #4b382238; }
 .ink-old img { display: block; width: 100%; height: auto; }
 .ink-old span { position: absolute; padding: 3px 9px; border-radius: 3px; background: #fbf8f1d9; color: #25221e; font-size: 13px; line-height: 1.5; white-space: nowrap; transform: translate(-50%, -50%); }
@@ -54,3 +54,15 @@
 .ink-brush:not([data-clean]) img:last-child, .ink-brush[data-clean] img:first-child { visibility: hidden; }
 @media (hover: hover) { .ink-paper:is([data-step='wet'], [data-step='dry'], [data-step='mist'], [data-step='own']) canvas { cursor: none; } }
 .experience-page[data-overlays-hidden='true'] .ink-brush { display: none; }
+/* The dial is the ink itself, from scorched to clear. */
+.wk:has(.ink-paper) .wk-slider { height: 32px; }
+.wk:has(.ink-paper) .wk-slider::-webkit-slider-runnable-track { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #171513, #45413d 26%, #8d8880 56%, #cfc9bd 84%, #e2ddd1); }
+.wk:has(.ink-paper) .wk-slider::-moz-range-track { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #171513, #45413d 26%, #8d8880 56%, #cfc9bd 84%, #e2ddd1); }
+.wk:has(.ink-paper) .wk-slider::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -6px; border: 3px solid #fdf9f0; background: var(--wk-accent); box-shadow: 0 1px 5px #4b382270; }
+.wk:has(.ink-paper) .wk-slider::-moz-range-thumb { width: 16px; height: 16px; border: 3px solid #fdf9f0; background: var(--wk-accent); box-shadow: 0 1px 5px #4b382270; }
+.wk:has(.ink-paper) .wk-transport > div { padding: 0 20px; }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .wk:has(.ink-paper) .wk-actions { flex-wrap: nowrap; gap: 8px; margin-top: 12px; }
+  .wk:has(.ink-paper) .wk-action.is-outline { gap: 6px; padding: 0 14px; font-size: 14px; }
+  .ink-old > div { box-shadow: none; }
+}
