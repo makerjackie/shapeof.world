@@ -34,7 +34,7 @@ export const journey = {
 	whole: shot(
 		'car',
 		null,
-		b('拆开一辆燃油汽车', 'Inside a gasoline car'),
+		b('拆开一辆\u200b燃油汽车', 'Inside a gasoline car'),
 		b('一粒火花，怎么让后轮转起来？', 'How does one spark end up turning the rear wheels?'),
 		1,
 	),
