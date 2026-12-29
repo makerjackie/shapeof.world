@@ -39,21 +39,19 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
   // The scene says where things lie once per frame; the words and the tag follow it without going through React.
   const place = useCallback((now: Spots) => {
     spots.current = now
-    const { at, told } = latest.current, box = root.current
+    const { at } = latest.current, box = root.current
     if (!box) return
     if (box.dataset.shape !== now.shape) box.dataset.shape = now.shape
     const px = (n: number) => `${n.toFixed(1)}px`
     const move = (el: HTMLElement | null | undefined, x: number, y: number, rest = '') => { if (el) { const to = `translate(${px(x)}, ${px(y)})${rest}`; if (el.style.transform !== to) el.style.transform = to } }
     const put = (id: Mark, point: readonly [number, number] | null | undefined, rest: string) => { if (point) move(marks.current[id], point[0], point[1], rest) }
     for (const id of GROUP_IDS) put(id, now.piece[id], ' translate(-50%, -50%)')
-    put('band', now.piece.band, ' translate(-50%, -50%)')
+    put('band', now.band, ' translate(-100%, -50%)')
     put('worker', now.strip, now.strip[0] < 64 ? ` translateX(${px(-now.strip[0] + 10)})` : ' translateX(-50%)')
-    put('guess', now.guess, now.guess && now.guess[0] > now.w - 80 ? ' translate(-90%, -100%)' : ' translate(-68%, -104%)')
-    if (at === 'guess' && !told) {
-      const { at: [x, y], n, turn } = now.chalk, side = x > now.w * 0.8 ? -1 : 1, gap = now.shape === 'wide' ? 50 : 42
+    if (at === 'guess') {
+      const { at: [x, y], n, turn } = now.chalk, side = x > now.w * 0.8 ? -1 : 1, gap = now.shape === 'wide' ? 54 : 47
       move(marks.current.chalk, x, y, ` rotate(${turn.toFixed(1)}deg)`)
-      const el = marks.current.chalk?.nextElementSibling as HTMLElement | null
-      move(el, x + n[0] * gap * side, y + n[1] * gap * side, side > 0 ? ' translate(0, -50%)' : ' translate(-100%, -50%)')
+      move(marks.current.guess, x + n[0] * gap * side, y + n[1] * gap * side, side > 0 ? ' translate(0, -50%)' : ' translate(-100%, -50%)')
     }
     move(tag.current, now.tag[0], now.tag[1], ` rotate(${now.turn.toFixed(1)}deg)`)
     if (tag.current) tag.current.style.opacity = now.show.toFixed(2)
@@ -205,12 +203,13 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
           {s.at === 'raise' && <em aria-hidden="true" />}
         </div>
 
-        {drawing && <>
+        {drawing && (
           <div ref={mark('chalk')} className="tsw-chalk" role="slider" tabIndex={0} aria-label={line('工人那一块值多少', 'How much the workers’ piece is worth')} aria-valuemin={LEAST} aria-valuemax={MOST} aria-valuenow={guess} aria-valuetext={euro(guess)}
-            data-idle={s.guess === null || undefined} data-experience-overlay="true" onKeyDown={keys(guess, LEAST, MOST, guess < 1 ? 0.05 : guess < 5 ? 0.1 : 0.5, 2, guessAt)} {...chalk}><i /></div>
-          <div className="tsw-mark tsw-bet" aria-hidden="true"><span>{line('给工人', 'For workers')}</span><b>{euro(guess)}</b></div>
-        </>}
-        {s.at === 'guess' && s.told && s.guess !== null && <div ref={mark('guess')} className="tsw-mark tsw-guess"><span>{line('你猜的', 'Your guess')}</span><b>{euro(s.guess)}</b></div>}
+            data-idle={s.guess === null || undefined} data-experience-overlay="true" onKeyDown={keys(guess, LEAST, MOST, guess < 1 ? 0.05 : guess < 5 ? 0.1 : 0.5, 2, guessAt)} {...chalk}>
+            <svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4c3 0 5 1.5 6.5 4l11 19c3 5.2.5 11-5.5 12-8 1.4-16 1.4-24 0-6-1-8.5-6.8-5.5-12l11-19C17 5.5 19 4 22 4Z" /><path d="M22 13c1.5 0 2.5.8 3.3 2.2l6.2 10.8c1.6 2.8.2 5.3-2.7 5.7-4.5.6-9.1.6-13.6 0-2.9-.4-4.3-2.9-2.7-5.7l6.2-10.8C19.5 13.8 20.5 13 22 13Z" /></svg>
+          </div>
+        )}
+        {s.at === 'guess' && (drawing || s.guess !== null) && <div ref={mark('guess')} className="tsw-mark tsw-bet" aria-hidden={drawing || undefined}><span>{drawing ? line('给工人', 'For workers') : line('你猜的', 'Your guess')}</span><b>{euro(guess)}</b></div>}
         {s.at === 'split' && GROUP_IDS.map((id) => (
           <button key={id} type="button" ref={mark(id)} className="tsw-mark tsw-piece" data-piece={id} aria-pressed={s.open === id} data-experience-overlay="true" onClick={() => open(id)}>
             <span>{say(PIECE[id], locale)}</span><b>{euro(sum(BASE, GROUPS[id]))}</b>

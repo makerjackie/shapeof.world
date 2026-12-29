@@ -83,8 +83,8 @@ export const areaShape = (piece: Piece): Point[] => {
   if (piece.low && !piece.low.sleeve) shape = clip({ x: -low.x, y: -low.y, c: -low.c }, shape)
   return shape
 }
-/** Middle of a piece on the table. */
-export const centreOf = (piece: Piece): Point => transform(piece.place, middle(areaShape(piece)))
+/** Where a piece has room for its name: its middle, or the sleeve for the one that is a sleeve and a narrow strip. */
+export const centreOf = (piece: Piece): Point => transform(piece.place, piece.id === 'factory' ? [-31, 15.6] : middle(areaShape(piece)))
 /** Middle of the line the scissors are on. */
 export function handleOf(strip: number): { at: Point; from: Point; to: Point } {
   const [a, b] = chord(sleeveCut(strip / PRICE))
@@ -119,7 +119,7 @@ export function frameOf(s: State, shape: Shape): Box {
   if (s.at === 'guess' && s.told) {
     // An upright phone moves in on the sleeve, but never so close that the visitor's own chalk line is out of the picture.
     const line = s.guess === null ? -40 : Math.max(...chord(sleeveCut(s.guess / PRICE)).map(([x]) => x))
-    return { ...whole, x0: -50, x1: tall ? Math.min(44, Math.max(12, line + 6)) : 44 }
+    return { ...whole, x0: -50, x1: tall ? Math.min(44, Math.max(12, line + 15)) : 44 }
   }
   return whole
 }
@@ -128,7 +128,9 @@ export type Camera = { k: number; x: number; y: number }
 /** Fits that part between the words and the controls. `clear` is the lower edge of the words on an upright phone. */
 export function cameraOf(s: State, w: number, h: number, clear: number): Camera {
   const shape = shapeOf(w, h), box = frameOf(s, shape), first = s.at === 'shirt'
-  const room = shape === 'tall' ? { x0: w * 0.015, x1: w * 0.985, y0: Math.max(clear + 12, h * 0.2), y1: h - 84 }
+  // Words that change while something is being dragged must not push the shirt about.
+  const least = s.at === 'raise' || (s.at === 'guess' && !s.told) ? Math.max(212, h * 0.28) : h * 0.2
+  const room = shape === 'tall' ? { x0: w * 0.015, x1: w * 0.985, y0: Math.max(clear + 12, least), y1: h - 126 }
     : shape === 'low' ? { x0: w * (first ? 0.46 : 0.37), x1: w * 0.985, y0: 46, y1: h - 52 }
       : { x0: w * (first ? 0.45 : 0.31), x1: w * 0.975, y0: 74, y1: h - 96 }
   const k = Math.min((room.x1 - room.x0) / (box.x1 - box.x0), (room.y1 - room.y0) / (box.y1 - box.y0))

@@ -16,7 +16,7 @@ export const stepName = (at: StepId, locale: Locale) => say(STEP[at], locale)
 
 export const PIECE: Record<Group | 'worker', Pair> = {
   shop: ['商店', 'Shop'],
-  road: ['品牌和路上', 'Brand and transport'],
+  road: ['中间环节', 'In between'],
   factory: ['工厂', 'Factory'],
   worker: ['工人', 'Workers'],
 }
@@ -34,24 +34,30 @@ export const PART: Record<Part, Pair> = {
 /** What one of the three pieces is made of. */
 const INSIDE: Record<Group, Pair> = {
   shop: ['店员工资、房租、增值税和商店的利润，都在这一块里。', 'Shop staff, rent, sales tax and the shop’s profit all come out of this piece.'],
-  road: ['出了工厂，到商店进货之前，一路加上去的钱。', 'Added after the factory gate, before the shop buys the shirt.'],
+  road: ['出了工厂，到商店进货之前，一路加上去的钱。', 'Added after the shirt leaves the factory and before the shop buys it.'],
   factory: ['工人工资之外，工厂收到的钱。七成拿去买了料子。', 'What the factory is paid on top of its workers’ wages. About 70% of it goes on materials.'],
 }
 
 /** "17 times", or "2.5 times" when it is close. */
 const fold = (times: number) => (times < 3 ? String(Math.round(times * 10) / 10) : String(Math.round(times)))
 
-export function tell(s: State, locale: Locale): { title: string; text: string; parts?: readonly Part[] } {
+type Words = { title: string; text: string; parts?: readonly Part[] }
+/** What the page says at each step. A number never parts from its unit at the end of a line. */
+export function tell(s: State, locale: Locale): Words {
+  const words = write(s, locale)
+  return locale === 'zh' ? { ...words, title: words.title.replaceAll(' ', '\u00a0') } : words
+}
+function write(s: State, locale: Locale): Words {
   const zh = locale === 'zh'
   switch (s.at) {
     case 'shirt': return zh
-      ? { title: '做这件衣服的人，拿到多少？', text: '标价 29 欧元，印度缝的。工厂和品牌都交了底，每一分去了哪都查得到。' }
-      : { title: 'How much of this went to the people who made it?', text: 'It sold for €29 and was sewn in India. The factory and the brand opened their books, so we can follow every cent.' }
+      ? { title: '做这件衣服的人，拿到多少？', text: '标价 29 欧元，在印度缝的。工厂和品牌都交了底，这笔钱怎么分，有账可查。' }
+      : { title: 'How much of this went to the people who made it?', text: 'It sold for €29 and was sewn in India. The factory and the brand opened their books, so we can see how the money was split.' }
     case 'guess': {
       if (!s.told) return zh
         ? { title: '先猜：该剪多大一块给工人？', text: '整件衣服就是 29 欧元。拖动划粉，画出你觉得属于他们的那一块。' }
         : { title: 'Guess first: how much of the cloth is theirs?', text: 'The whole shirt is €29. Drag the chalk to mark off the piece you think the workers got.' }
-      const times = s.guess === null ? 0 : s.guess / BASE.worker, all = zh ? '缝这件衣服的工人，工资全在这里。' : 'That is all the pay, for all the workers, in this shirt.'
+      const times = s.guess === null ? 0 : s.guess / BASE.worker, all = zh ? '缝这件衣服的工人，工资全在这里。' : 'Every worker in the factory was paid out of that.'
       return zh
         ? { title: '0.18 欧元，袖口这一条', text: times >= 1.4 ? `你猜的是它的 ${fold(times)} 倍。${all}` : times > 0.7 ? `你猜得很准。${all}` : times ? `比你猜的还多一点。${all}` : all }
         : { title: '€0.18, this strip of the cuff', text: times >= 1.4 ? `You guessed ${fold(times)} times that. ${all}` : times > 0.7 ? `Very close. ${all}` : times ? `A little more than you guessed. ${all}` : all }

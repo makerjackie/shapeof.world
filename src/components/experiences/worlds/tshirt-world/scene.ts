@@ -5,7 +5,7 @@
  */
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { isWorldPaused } from '~/lib/world-playback'
-import { holds, SEAM, sleeveCut, type Cut, type Point } from './cloth'
+import { HEM, holds, SEAM, sleeveCut, type Cut, type Point } from './cloth'
 import { back, cameraOf, centreOf, handleOf, hangOf, piecesOf, poseOf, shapeOf, TAPE, toScreen, toTable, transform, type Camera, type Hang, type Piece, type PieceId, type Pose, type Shape } from './layout'
 import { PRICE } from './model'
 import lightA from './art/light-a.webp'
@@ -50,7 +50,9 @@ void main(){
   l = pow(l / .8, 1.25) * .8;
   l *= 1. + (texture(uKnit, p / 3.1).r - .5) * .42;
   float raw = (1. - smoothstep(0., .22, min(a, b))) * uLook.w;
-  vec3 c = uTint * l; c = mix(c, uTint * l * .8 + .1, raw * .55);
+  // The woven label inside the collar is never dyed.
+  vec3 dye = abs(p.x) < 2.28 && abs(p.y - 29.65) < 1.43 ? vec3(.86, .80, .68) : uTint;
+  vec3 c = dye * l; c = mix(c, dye * l * .8 + .1, raw * .55);
   // Cotton scatters: the darkest folds stay coloured, the brightest go a little pale.
   c = mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(1.06, 1.02, .96), .07 + .1 * smoothstep(.7, 1.1, l));
   // Tailor's chalk: it catches on the ribs of the knit and skips between them.
@@ -112,10 +114,8 @@ export type Spots = {
   tape: { x: number; low: number; high: number }
   /** The chalk on its line; `n` points away from the workers' cloth. */
   chalk: { at: Point; turn: number; n: Point }
-  /** Upper end of the line the visitor drew. */
-  guess: Point | null
-  /** Just below the workers' strip. */
-  strip: Point
+  /** Just below the workers' strip, and beside the new cloth at the hem. */
+  strip: Point; band: Point
 }
 type Hooks = { onFrame: (spots: Spots) => void; onReady: () => void }
 
@@ -316,7 +316,7 @@ export class ClothScene {
       tag: toScreen(cam, [hang.x, hang.y]), tie: toScreen(cam, [hang.tx, hang.ty]), turn: hang.turn, show: hang.show,
       tape: { x, low, high },
       chalk: { at: toScreen(cam, at), turn: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI - 90, n: [cut.x, -cut.y] },
-      guess: this.state.at === 'guess' && this.state.told && this.state.guess !== null ? a : null,
+      band: toScreen(cam, [-27.6, HEM - 1.7]),
       strip: toScreen(cam, transform(worker.place, [-34.6, 2.2])),
     }
   }

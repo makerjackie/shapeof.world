@@ -45,7 +45,7 @@
 
 /* The price tag: thick uncoated card on a cotton thread. */
 .tsw-string { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
-.tsw-string path { fill: none; stroke-linecap: round; stroke: #f7f1e2; stroke-width: 1.8; }
+.tsw-string path { fill: none; stroke-linecap: round; stroke: #f3ead6; stroke-width: 2; }
 .tsw-string path:first-child { stroke: #1a14104d; stroke-width: 2.4; transform: translate(1.5px, 3px); }
 .tsw-tag { position: absolute; z-index: 2; left: calc(var(--tag) * -.5); top: calc(var(--tag) * -.18); width: var(--tag); aspect-ratio: 100 / 124; transform-origin: 50% 14.5%; pointer-events: none; color: #1b2540; }
 .tsw-tag svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 1px #2a1d1059) drop-shadow(3px 7px 7px #2a1d1047); }
@@ -81,8 +81,6 @@
 .wk .tsw-mark { position: absolute; left: 0; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 1px; color: #1b2540; font-size: 14px; font-weight: 560; line-height: 1.25; white-space: nowrap; pointer-events: none; transition: none; }
 .tsw-mark b { font-size: var(--big); font-weight: 700; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums; }
 .wk .tsw-worker { color: #b82a18; animation: tsw-in var(--wk-move) var(--wk-ease) .25s backwards; }
-.wk .tsw-guess { padding-bottom: 8px; color: #41475a; }
-.wk .tsw-guess b { font-size: calc(var(--big) * .82); }
 .wk .tsw-bet { align-items: flex-start; color: #fff; text-shadow: 0 1px 4px #0c1a3ccc; }
 .wk .tsw-bet b { font-size: calc(var(--big) * 1.35); }
 .wk .tsw-piece { pointer-events: auto; padding: 8px 14px; border-radius: 12px; animation: tsw-in var(--wk-move) var(--wk-ease) .2s backwards; }
@@ -91,16 +89,18 @@
 .wk div.tsw-piece { pointer-events: none; }
 .wk .tsw-piece[aria-pressed='true'] { background: #fffdf8; color: #1b2540; box-shadow: 0 6px 18px #0c1a3c40; }
 @media (hover: hover) { .wk button.tsw-piece:not([aria-pressed='true']):hover { background: #ffffff2b; } }
-.wk .tsw-band { flex-direction: row; align-items: baseline; gap: 8px; animation: tsw-in var(--wk-move) var(--wk-ease) .4s backwards; }
+.wk .tsw-band { align-items: flex-end; animation: tsw-in var(--wk-move) var(--wk-ease) .4s backwards; }
 @keyframes tsw-in { from { opacity: 0; } }
 
 /* Tailor's chalk, to be drawn across the shirt. */
 .tsw-chalk { position: absolute; z-index: 3; left: -29px; top: -29px; width: 58px; height: 58px; cursor: ew-resize; touch-action: none; }
-.tsw-chalk i { position: absolute; left: 50%; top: 50%; width: 27px; height: 40px; margin: -20px 0 0 -13.5px; border-radius: 46% 46% 38% 38% / 30% 30% 24% 24%; background: radial-gradient(ellipse at 34% 26%, #fff, #f3efe3 52%, #d8d1bf); box-shadow: inset 0 -5px 5px #a99f8652, inset 2px 2px 3px #fff, 0 1px 2px #0c1a3c73, 3px 7px 9px #0c1a3c66; }
+.tsw-chalk svg { position: absolute; inset: 7px; width: 44px; height: 44px; overflow: visible; filter: drop-shadow(0 1px 1px #0c1a3c80) drop-shadow(3px 6px 6px #0c1a3c70); }
+.tsw-chalk path { fill: #ddd6c4; stroke: #fffdf6; stroke-width: 1.2; }
+.tsw-chalk path + path { fill: #faf7ee; stroke: none; }
 .tsw-chalk::before, .tsw-chalk::after { content: ''; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -5px; border: solid #fff; filter: drop-shadow(0 1px 2px #0c1a3ccc); }
-.tsw-chalk::before { left: 0; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg); }
-.tsw-chalk::after { right: 0; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); }
-.tsw-chalk[data-idle] i { animation: tsw-nudge 2.4s ease-in-out infinite; }
+.tsw-chalk::before { left: -7px; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg); }
+.tsw-chalk::after { right: -7px; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); }
+.tsw-chalk[data-idle] svg { animation: tsw-nudge 2.4s ease-in-out infinite; }
 @keyframes tsw-nudge { 0%, 60%, 100% { translate: 0; } 72% { translate: 5px; } 86% { translate: -5px; } }
 .tsw-chalk:focus-visible { border-radius: 50%; }
 
