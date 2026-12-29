@@ -1089,3 +1089,4 @@ dialog[open]{animation:appear .2s ease-out}
 #joinGrip[hidden]{display:none}
 #joinGrip::after{content:'';position:absolute;left:66px;top:50%;width:30px;height:2px;margin-top:-1px;background:var(--accent)}
 #joinGrip::before{content:'';position:absolute;left:87px;top:50%;width:9px;height:9px;margin-top:-6px;border:solid var(--accent);border-width:2px 2px 0 0;transform:rotate(45deg)}
+@container (max-height:510px) and (orientation:landscape){#joinBar{bottom:calc(var(--rail) + 60px)}}
