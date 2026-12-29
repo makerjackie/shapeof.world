@@ -14,7 +14,7 @@ Letter 678 to his sister Willemien, Arles, 9 and about 14 September 1888, https:
 
 The Chinese is our translation of the museum's English. "Without black" is his claim about the picture; the end of the street looks close to black in reproductions, and the page says so.
 
-Yellow and blue next to each other make each other look stronger (simultaneous contrast); the museum's page describes the same yellow against blue. Taking the yellow out on screen changes only warm pixels; `withoutYellow` in `model.ts` and the shader use the same sum, and a test keeps blue pixels untouched. How dull the sky then looks depends on the viewer and the screen.
+Yellow and blue next to each other make each other look stronger (simultaneous contrast); the museum's page describes the same yellow against blue (seen in a search summary, not on the page itself). Taking the yellow out on screen gives everything that has yellow in it, the greens too, a blue instead; `withoutYellow` in `model.ts` and the shader use the same sum, and a test keeps blue pixels untouched. How dull the sky then looks depends on the viewer and the screen.
 
 ## The street
 

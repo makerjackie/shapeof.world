@@ -23,11 +23,13 @@ export function readPlace(incoming: Record<string, string>): { step: StepId; yel
 }
 
 /**
- * What turning the yellow off does to one colour, the same sum as in the picture's shader. Anything warm is given the
- * colour it would have in the blue light of the street; anything blue is returned as it came.
+ * What turning the yellow off does to one colour, the same sum as in the picture's shader. Whatever has
+ * yellow in it, the greens too, is given a blue as deep as it was bright, and cream turns to a cold
+ * white; anything blue is returned as it came.
  */
 export function withoutYellow([r, g, b]: readonly [number, number, number], left: number): [number, number, number] {
-  const u = Math.min(1, Math.max(0, (Math.min(r, g * 1.12) - b - 0.02) / 0.2)), warm = u * u * (3 - 2 * u) * (1 - left)
-  const light = r * 0.3 + g * 0.59 + b * 0.11
-  return [r + (light * 0.3 - r) * warm, g + (light * 0.49 - g) * warm, b + (light * 0.72 - b) * warm]
+  const ease = (from: number, to: number, n: number) => { const u = Math.min(1, Math.max(0, (n - from) / (to - from))); return u * u * (3 - 2 * u) }
+  const warm = ease(-0.1, 0.05, (r + g) * 0.5 - b) * (1 - left), pale = ease(0.3, 0.6, b), light = r * 0.3 + g * 0.59 + b * 0.11
+  const put = (from: number, deep: number, cold: number) => from + (light * (deep + (cold - deep) * pale) - from) * warm
+  return [put(r, 0.2, 0.82), put(g, 0.42, 0.9), put(b, 0.95, 1.06)]
 }

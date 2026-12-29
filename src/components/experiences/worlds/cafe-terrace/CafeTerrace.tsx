@@ -27,6 +27,8 @@ export function CafeTerrace({ controls }: { controls: ExperienceControls }) {
   const [step, setStep] = useState<StepId>(first.step), [yellow, setYellow] = useState(first.yellow)
   const [joined, setJoined] = useState(false), [spot, setSpot] = useState<PlaceId>('table'), [failed, setFailed] = useState(false)
   const host = useRef<HTMLDivElement>(null), frame = useRef(0)
+  const now = useRef({ step, spot, yellow })
+  now.current = { step, spot, yellow }
   const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
 
   useEffect(() => { controls.completeOnboarding() }, [controls])
@@ -35,10 +37,15 @@ export function CafeTerrace({ controls }: { controls: ExperienceControls }) {
     host.current?.querySelector('.scoped-world-stage')?.shadowRoot?.dispatchEvent(new CustomEvent('cafe-command', { detail: { action, ...detail } }))
   }, [])
   useEffect(() => {
-    const element = host.current!, fail = () => setFailed(true), ready = () => element.setAttribute('data-ready', 'true')
+    const element = host.current!, fail = () => setFailed(true), ready = () => {
+      // What was said before the street was there is lost, and a link can open at any step: say it again.
+      const { step, spot, yellow } = now.current
+      tell('view', { name: viewOf(step, spot), instant: true }); tell('walk', { on: step === 'walk' }); tell('yellow', { value: step === 'yellow' ? yellow : 1, instant: true })
+      element.setAttribute('data-ready', 'true')
+    }
     element.addEventListener('cafe-failed', fail); element.addEventListener('cafe-ready', ready)
     return () => { element.removeEventListener('cafe-failed', fail); element.removeEventListener('cafe-ready', ready) }
-  }, [])
+  }, [tell])
   // The street follows the page: where to stand, whether the visitor walks, how much yellow is left.
   useEffect(() => { tell('view', { name: viewOf(step, spot) }) }, [step, spot, tell])
   useEffect(() => { tell('walk', { on: step === 'walk' }) }, [step, tell])
@@ -70,7 +77,7 @@ export function CafeTerrace({ controls }: { controls: ExperienceControls }) {
   const words: Record<StepId, readonly [title: string, text: string]> = {
     street: [heads.street, tx('梵高画了一个夜晚，写信告诉妹妹：这里面没有黑色。')],
     yellow: gone
-      ? [tx('天的蓝，也跟着灰了'), tx('天空的颜色一点没改。旁边没有了黄，蓝就不亮了。')]
+      ? [tx('天的蓝，也跟着灰了'), tx('天的蓝一点没改，只是旁边的黄都换成了蓝。没有黄衬着，它就不亮了。')]
       : [heads.yellow, tx('往左拖，看看天空会怎样。')],
     same: joined
       ? [tx('并到一起，就看不出差别了'), tx('变的是旁边的颜色，不是它自己。黄把蓝衬得更蓝，蓝也把黄衬得更黄。')]
