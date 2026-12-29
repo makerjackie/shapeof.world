@@ -55,6 +55,13 @@ describe('the flight through the painted village', () => {
     }
   })
 
+  it('never turns to the back of the sky', () => {
+    for (let sec = 9; sec <= FLIGHT_DURATION; sec += .1) {
+      const { p, t } = sampleFlight(sec)
+      expect((p[2] - t[2]) / Math.hypot(...t.map((v, i) => v - p[i]))).toBeGreaterThan(.7)
+    }
+  })
+
   it('keeps banking gentle and removes it for reduced motion', () => {
     for (let sec = 0; sec <= FLIGHT_DURATION; sec += .1) {
       const pose = sampleFlight(sec)

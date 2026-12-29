@@ -1,10 +1,28 @@
-# 星月夜·走进笔触
+# 飞进《星月夜》
+
+## The painting
+
+Vincent van Gogh, *The Starry Night*, Saint-Rémy, June 1889. Oil on canvas, 73.7 × 92.1 cm. The Museum of Modern Art, New York, 472.1941: https://www.moma.org/collection/works/79802 . The painting is in the public domain.
+
+`art/sky.webp`, `art/land.webp` and `art/cypress.webp` are cut from the 3840 px version of the Google Art Project photograph on Wikimedia Commons (Public Domain Mark 1.0): https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg . Made 2026-12-29:
+
+- resized to 1920 × 1520, cut into cypress, land and sky along hand-drawn outlines refined with GrabCut;
+- the sky behind the cypress and the hills, and the ground behind the cypress, are filled in from what is next to them. These parts are ours, not Van Gogh's;
+- `art/flow.webp` holds the direction of the paint: the structure tensor of the photograph, smoothed, with one consistent sense of travel (left to right in the stream, one way round each star and whirl). The photograph gives the line of a stroke but not which way the brush went, so the sense is our choice.
+
+The sky on screen is painted again with about twenty thousand strokes that take their colour and direction from these files. They are not a copy of the real strokes one by one. The canvas is still: the drift, the depth of the sky and the flight are added. In the steps "它其实一动不动" and "退回来" the sky is the photograph itself.
+
+## What the words rest on
+
+- Letter 777 to Theo, between about 31 May and about 6 June 1889: "This morning I saw the countryside from my window a long time before sunrise with nothing but the morning star, which looked very big." https://vangoghletters.org/vg/letters/let777/letter.html
+- The village is not visible from the window: MoMA, collection text for the painting (link above).
+- Brain imaging: P. P. Thakral, L. R. Moo, S. D. Slotnick, "A neural mechanism for aesthetic experience", *NeuroReport* 23 (2012) 310–313, https://doi.org/10.1097/WNR.0b013e328351759f . The reported sense of motion in Van Gogh paintings went with activity in the motion area MT+; how pleasant they were did not. Read in abstract only.
+
+## The imagined village (`village/`)
 
 Owner-supplied source: `starry-night-v7-source.zip`. SHA-256: `97b3e7022b9c15d5579e0ba665f7e12b1d16649aaca50f2240994ab521bceb82`.
 The supplied attribution identifies MakerJackie and GPT-6 Astra Pro. Initial model uses registered id `gpt-6`; AI is provenance, not the artwork author. No third-party runtime libraries or remotely hosted scene assets are used.
 
-Integrated as a native scoped WebGL world, preserving the supplied geometry and bilingual interactions. Adaptations: stage dimensions, lifecycle ownership, host-language bridge, immersive overlay, neutral source/interpretation copy. User source files in Downloads are untouched.
+A native scoped WebGL world, loaded only when the visitor asks for it from the last step. Changes on 2026-12-29: it opens on the whole view, the flight backs out of the sky instead of turning towards the bare hills, the raised bricks on the walls are gone and the surfaces carry broader brushwork. The comparison picture and the colours of its moon and stars come from `public/assets/worlds/starry-night/reference.webp`; see the note there.
 
-Project-controlled source remains proprietary under the root LICENSE; this import does not grant rights in third-party material. No open-source or paid-archive release is performed.
-
-The archive's `starry_night_original_reference.jpg` is not Van Gogh's original and has unverified authorship. The public world instead uses a verified public-domain reproduction of the original painting in the comparison view and to sample vertex colours for the crescent and star volumes; see `public/assets/worlds/starry-night/SOURCE.md`. The archive image remains only in the owner’s Downloads. Original painting facts: https://www.moma.org/collection/works/79802 .
+Project-controlled source remains proprietary under the root LICENSE; this import does not grant rights in third-party material.
