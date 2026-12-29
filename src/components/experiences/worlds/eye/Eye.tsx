@@ -116,7 +116,7 @@ export function Eye({ controls }: { controls: ExperienceControls }) {
         </>}
         {!why && <Readout rows={[(step === 'long' || step === 'near') && [tx('眼球长'), mm(set.length)], [tx('近视'), short < 0.05 ? tx('没有') : degrees(short)], step === 'glasses' && [tx('镜片'), degrees(-set.glasses)], step === 'laser' && [tx('削掉'), `${Math.round(laser(set.cut).depth)} ${tx('微米')}`], step !== 'long' && [tx('晶状体出力'), now.effort < 0.05 ? tx('歇着') : degrees2(now.effort)]]} />}
         {frame && <>
-          <span className="ey-tag is-view" style={{ left: frame.view.x, top: frame.view.y + frame.view.r }}>{tx('你看到的')}</span>
+          <span className="ey-tag is-view" data-side={size?.upright ? 'before' : undefined} style={size?.upright ? { left: frame.view.x - frame.view.r * 0.82, top: frame.view.y + frame.view.r * 0.57 } : { left: frame.view.x, top: frame.view.y + frame.view.r }}>{tx('你看到的')}</span>
           <span className="ey-tag" style={{ left: frame.loupe.x, top: frame.loupe.y + frame.loupe.r }}>{step === 'laser' ? tx('放大看角膜') : tx('放大看眼底')}</span>
         </>}
         {reading.pins.map(p => p.to && <i key={`${p.id}-line`} className="ey-line" data-experience-overlay="true" style={{ left: p.x, top: p.y, width: Math.hypot(p.to.x - p.x, p.to.y - p.y), transform: `rotate(${Math.atan2(p.to.y - p.y, p.to.x - p.x)}rad)` }} />)}
