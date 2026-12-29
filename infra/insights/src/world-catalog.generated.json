@@ -396,6 +396,12 @@
     "poster": "/assets/posters/thumb/flight.webp"
   },
   {
+    "id": "rocket-landing",
+    "title": "站着回来",
+    "titleEn": "Landing upright",
+    "poster": "/assets/posters/thumb/rocket-landing.webp"
+  },
+  {
     "id": "scale-of-everything",
     "title": "从原子到宇宙，要放大几次？",
     "titleEn": "How many zooms from atom to universe?",
@@ -468,6 +474,12 @@
     "poster": "/assets/posters/thumb/teeth.webp"
   },
   {
+    "id": "bianzhong",
+    "title": "一口钟，怎么有两个音？",
+    "titleEn": "How can one bell ring two notes?",
+    "poster": "/assets/posters/thumb/bianzhong.webp"
+  },
+  {
     "id": "deep-dive",
     "title": "海底有多深？",
     "titleEn": "How deep is the ocean?",
@@ -478,6 +490,18 @@
     "title": "木头怎么咬住木头",
     "titleEn": "How wood holds wood",
     "poster": "/assets/posters/thumb/dougong.webp"
+  },
+  {
+    "id": "ear",
+    "title": "耳朵里的浪",
+    "titleEn": "Waves inside your ear",
+    "poster": "/assets/posters/thumb/ear.webp"
+  },
+  {
+    "id": "lock",
+    "title": "一把锁",
+    "titleEn": "A lock",
+    "poster": "/assets/posters/thumb/lock.webp"
   },
   {
     "id": "night-sky",
