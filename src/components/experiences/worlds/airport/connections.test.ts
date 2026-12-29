@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baggageTrain, beltPose, CLEAR_CHUTE, diverter, equipmentAt, firstDolly, handoff, highLoaderPose, neighbour, returnTrain, routeLength, SCAN_AT, STAGING } from './connections'
+import { baggageTrain, beltPose, CLEAR_CHUTE, dispatchAt, diverter, equipmentAt, firstDolly, handoff, highLoaderPose, neighbour, returnTrain, routeLength, SCAN_AT, STAGING } from './connections'
 import { DEFAULTS, ground, plan, TASKS } from './model'
 import { DOLLY, dollyPose } from './dolly'
 import { SERVICE_STAIRS } from './bridge'
@@ -83,6 +83,17 @@ describe('from the scan to the belt loader', () => {
       }
     }
     expect(clearance).toBeGreaterThan(1.9)
+  })
+  it('never drives the tanker or its hose through a train that is running late', () => {
+    // The tanker waits beside the wing for as long as it is held.
+    for (const delay of [0, 7, 20]) {
+      const p = plan({ task: 'fuel', delay })
+      expect(equipmentAt(7.99 + delay, p).tanker).toBe(0)
+      expect(equipmentAt(9.11 + delay, p).tanker).toBe(1)
+      expect(ground(9.1 + delay, p).fuel).toBe(0)
+      expect(dispatchAt(13 + delay, plan({ task: 'bags', delay }))).toBe(0)
+      expect(dispatchAt(18 + delay, plan({ task: 'bags', delay }))).toBe(1)
+    }
   })
   it('parks the high-loader in its own bay and leaves the tanker room to finish first or last', () => {
     const parked = highLoaderPose(0)

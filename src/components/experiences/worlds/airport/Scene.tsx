@@ -4,10 +4,9 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { Fine } from '~/lib/fine-screen'
 import { subscribeWorldPlayback } from '~/lib/world-playback'
 import type { Director } from './director'
-import { clamp, sceneSeconds } from './model'
+import { Hold, WAITS } from './Hold'
+import { clamp, isLab, sceneSeconds } from './model'
 import { SCRIPT } from './script'
-import { Pin } from '~/components/experiences/world-kit'
-import { SERVICE, STATIONS, type Station } from './stations'
 import { createAirport } from './simulation'
 import type { createAirportSound } from './sound'
 
@@ -92,7 +91,6 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const markers = useRef<HTMLDivElement>(null)
   const current = director.snapshot()
-  const showJobs = current.step === 'service' && !current.note && current.zoom === 1 && current.turn === 0 && current.lift === 0
   const active = useRef<Port | null>(null)
   const capture = useCallback(() => active.current?.picture() ?? null, [])
   useShareCapture(capture)
@@ -116,9 +114,6 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
     let last = 0, raf = 0, dirty = true, lost = false, revision = -1, epoch = director.epoch()
     let cut = +v.cut, night = +v.night, immersive = false
     const orbit = { turn: v.turn, lift: v.lift, zoom: v.zoom }
-    const detail: { id: Station; amount: number } = {
-      id: v.station === 'none' ? 'fuel' : v.station, amount: +(v.station !== 'none'),
-    }
     const reading = { right: width, bottom: height, amount: 0 }
     let settling = false, resizeOnFrame = false
     const fit = () => {
@@ -155,9 +150,9 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
       const playing = director.playing()
       const updated = revision !== director.revision()
       if (resizeOnFrame) { fit(); resizeOnFrame = false }
-      const showNote = v.note && v.station === 'none' && !clean
+      const showNote = v.note && !clean
       if (!dirty && !updated && !settling && !playing && reading.amount === +showNote &&
-        detail.amount === +(v.station !== 'none') && cut === +v.cut && night === +v.night && immersive === clean) return
+        cut === +v.cut && night === +v.night && immersive === clean) return
       if (!updated && playing) director.tick(dt)
       const jump = director.epoch() !== epoch || director.reduced()
       epoch = director.epoch()
@@ -167,8 +162,6 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
       const ease = (a: number, b: number) => !home || jump || Math.abs(a - b) < .0005 ? b : b + (a - b) * Math.exp(-dt * 10)
       orbit.zoom = ease(orbit.zoom, v.zoom); orbit.turn = ease(orbit.turn, v.turn); orbit.lift = ease(orbit.lift, v.lift)
       settling = orbit.zoom !== v.zoom || orbit.turn !== v.turn || orbit.lift !== v.lift
-      if (v.station !== 'none') detail.id = v.station
-      detail.amount = travel(detail.amount, +(v.station !== 'none'), 1.54)
       if (showNote) {
         const card = surface.closest('.wk')?.querySelector('.wk-card')?.getBoundingClientRect()
         if (card) {
@@ -187,27 +180,25 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
         shot: v.step, u: v.u, cut, night, schedule: director.schedule(),
         time: sceneSeconds(v.step, v.u),
         orbit, immersive, playing: director.playing() && v.u < 1,
-        detail: detail.amount > 0 ? detail : undefined,
         reading: reading.amount > 0 ? reading : undefined,
       })
-      // Place world-kit pins after projection so they follow both moving
-      // lifts and the camera. No per-frame React state is required.
+      // The handle and the words follow what they belong to. They are placed
+      // after projection, without a React update per frame.
       if (markers.current) {
-        const points: Touch[] = []
-        const compact = width <= 720 || width < height * .9
-        const landscape = width > height && height <= 510
-        const reserved = landscape ? (v.paused ? 120 : 66)
-          : compact ? (v.paused ? 209 : 139) : (v.paused ? 159 : 99)
-        for (const [i, id] of STATIONS.entries()) {
-          const pin = markers.current.children[i] as HTMLElement
-          const p = port.project(id)
-          const visible = !immersive && !detail.amount && p.visible && port.showing(id) &&
-            p.x > 22 && p.x < width - 22 && p.y > 63 && p.y < height - reserved &&
-            !points.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 41)
-          pin.style.visibility = visible ? 'visible' : 'hidden'
-          if (!visible) continue
-          pin.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px)'
-          points.push(p)
+        const portrait = width <= 720 || width < height * .9, low = width > height && height <= 510
+        const floor = height - (low ? 70 : portrait ? 150 : 108)
+        const [handle, ...words] = Array.from(markers.current.children) as HTMLElement[]
+        const free = !immersive && !v.note
+        const place = (el: HTMLElement, p: ReturnType<typeof port.project>, show: boolean, dx: number, dy: number) => {
+          el.style.visibility = show && p.visible ? 'visible' : 'hidden'
+          el.style.transform = 'translate(' + Math.round(clamp(p.x, dx, width - dx)) + 'px,' + Math.round(clamp(p.y, 70, floor - dy)) + 'px)'
+        }
+        place(handle, port.project(v.step === 'fuel' ? 'fuel' : 'cart'), free && director.movable(), 46, 30)
+        const moment = director.minute(), p = director.schedule()
+        for (const [i, { id, at }] of WAITS.entries()) {
+          // The truck and the train drive off when they are done.
+          const here = id === 'fuel' ? moment < p.fuel + .4 : id === 'bags' ? moment < p.bags - .6 : true
+          place(words[i], port.project(at), free && here, 58, 20)
         }
       }
       port.finish(fine)
@@ -240,10 +231,7 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
 
   return <>
     <canvas ref={canvas} className="airport-stage" aria-label={tx('湾港国际机场三维场景')} />
-    {showJobs && !failed && <div ref={markers} className="airport-jobs">
-      {STATIONS.map(id => <Pin key={id} x={0} y={0} label={tx(SERVICE[id].label)}
-        onClick={() => director.inspectStation(id)} />)}
-    </div>}
+    {isLab(current.step) && !failed && <Hold director={director} view={current} plan={director.schedule()} box={markers} />}
     {failed && <div className="airport-fallback" role="status">
       <span>{tx('三维画面暂不可用。仍可按步骤阅读和调整延误。')}</span>
     </div>}

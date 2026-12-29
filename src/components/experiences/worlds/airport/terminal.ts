@@ -4,8 +4,9 @@ import { GATE, jetway, LOBBY } from './bridge'
 import { lights, materialFor, signTexture, slab } from './pavement'
 import { satellites } from './satellites'
 import { BENCHES, BOARDS } from './concourse'
+import { bagDrop } from './counter'
 import { floorFinish, hallDetails } from './hall'
-import { STAND, type Shot } from './model'
+import { isLab, STAND, type Shot } from './model'
 
 const white = '#d7deda', alloy = '#a3afb1', frame = '#5a6b73', dark = '#203844', wall = '#bcbeb7'
 const glass = '#548899', yellow = '#ffbc35', lit = '#fff0bd', teal = '#074e60'
@@ -72,8 +73,7 @@ function canopy(parent: T.Group, from: number, to: number, near: boolean) {
     }
   }
   shell.finish(roof, near, true)
-  legs.finish(parent, near); const facade = group(parent); front.finish(facade, false, true)
-  return { roof, facade }
+  legs.finish(parent, near); front.finish(parent, false, true)
 }
 
 function departureBoard() {
@@ -165,9 +165,8 @@ function lounge(parent: T.Group) {
       b.beam([x, 4.91, z], [x + rand() - .5, y, z + rand() * 1.7 - .85], .081, j % 2 ? '#397465' : '#637e4d', 'matte')
     }
   }
-  const read = hallDetails(parent, b)
+  hallDetails(parent, b)
   b.finish(parent, true)
-  return read
 }
 
 function controlTower(parent: T.Scene, x = 102, z = 109, scale = 1) {
@@ -268,13 +267,14 @@ function expressway(scene: T.Scene, far: Batch) {
   }
 }
 
-export function terminal(scene: T.Scene) {
+export function terminal(scene: T.Scene, polish: (material: T.Material) => void) {
   const hall = group(scene), main = group(hall), upper = group(main)
-  const nearRoof = canopy(upper, -81, 27, true)
+  canopy(upper, -81, 27, true)
   canopy(hall, -351, -81, false); canopy(hall, 27, 351, false)
   const b = new Batch(), high = new Batch()
   const floor = materialFor('floor')
-  floorFinish(slab(upper, floor, 66, LOBBY, -27, 68, 108))
+  const hallFloor = slab(upper, floor, 66, LOBBY, -27, 68, 108)
+  floorFinish(hallFloor); polish(hallFloor.material)
   high.box(66, LOBBY - .21, -27, 68, .41, 108, frame)
   b.box(66.5, 2.08, -216, 68, 4.3, 270, wall)
   b.box(66.5, 2.08, 189, 68, 4.3, 324, wall)
@@ -329,7 +329,8 @@ export function terminal(scene: T.Scene) {
     ctx.fillText('B A Y P O R T    /    I N T E R N A T I O N A L', 39, h / 2, w - 76)
   })
   panel(upper, title, 24.6, 2.67, [29.6, 11.22, -24], -pi / 2, 0, true)
-  const checkIn = lounge(upper)
+  lounge(upper)
+  const desk = bagDrop(upper)
   b.finish(hall); high.finish(upper)
   const beacon = lights(hall, lamps)
   const radar = controlTower(scene), westRadar = controlTower(scene, 52, -939, 1.18)
@@ -380,15 +381,12 @@ export function terminal(scene: T.Scene) {
     root: hall,
     update(shot: Shot, u: number, time: number, docking: number, cut: boolean, night: number, pixels: number, close: boolean) {
       hall.visible = close
-      if (close) checkIn(shot, u)
+      desk(shot === 'counter', u)
       remote(close, night, pixels)
       cars(time, night)
       westRadar.rotation.y = .64 * time
-      bridge.update(docking, cut && (shot === 'board' || shot === 'dock'))
-      const lower = shot === 'sort' || shot === 'dispatch'
-      upper.visible = !(lower && cut)
-      nearRoof.roof.visible = !(cut && (shot === 'transfer' || shot === 'board' || shot === 'dispatch'))
-      nearRoof.facade.visible = !(cut && (shot === 'transfer' || shot === 'board'))
+      bridge.update(docking, cut && isLab(shot))
+      upper.visible = !(shot === 'sort' && cut)
       signs.visible = true
       beacon(night, pixels)
       obstacle(night, pixels)

@@ -40,14 +40,14 @@ describe('airport information card', () => {
     returnToTrigger(stage, 'Info', book)
     expect(document.activeElement).toBe(next)
   })
-  it('finds the remounted vehicle without taking focus from another control', () => {
-    stage.innerHTML = '<div class="airport-jobs"><button aria-label="Belt"></button><button aria-label="Fuel"></button></div><button class="wk-next"></button>'
-    returnToTrigger(stage, 'Fuel')
-    expect(document.activeElement).toBe(stage.querySelector('[aria-label="Fuel"]'))
-    returnToTrigger(stage, 'Belt')
-    expect(document.activeElement).toBe(stage.querySelector('[aria-label="Fuel"]'))
-    stage.querySelector('.airport-jobs')?.remove()
-    returnToTrigger(stage, 'Fuel')
+  it('finds the remounted button without taking focus from another control', () => {
+    stage.innerHTML = '<div class="wk-tools"><button aria-label="Night"></button><button aria-label="Info"></button></div><button class="wk-next"></button>'
+    returnToTrigger(stage, 'Info')
+    expect(document.activeElement).toBe(stage.querySelector('[aria-label="Info"]'))
+    returnToTrigger(stage, 'Night')
+    expect(document.activeElement).toBe(stage.querySelector('[aria-label="Info"]'))
+    stage.querySelector('.wk-tools')?.remove()
+    returnToTrigger(stage, 'Info')
     expect(document.activeElement).toBe(stage.querySelector('.wk-next'))
   })
 })
