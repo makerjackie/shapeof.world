@@ -84,7 +84,9 @@ void main() {
   }
   float down = v * deep, n = fbm(vec2(s * .016 + seed * 9., down * .011 + seed * 4.));
   float vv = clamp(v + (n - .5) * .5 * v, 0., 1.), add = part(q.y, vv * .7, .3) - part(q.x, vv * .7, .3);
-  float streak = fbm(vec2(s * .042 + (n - .5) * 1.4 + seed, down * .009 + seed * 3.));
+  // Dry rock breaks into faces that lean one way or the other.
+  float lean = .55 * relief, drop = down * .012 + seed * 3., warp = (n - .5) * .7 + seed;
+  float streak = mix(fbm(vec2((s + down * lean) * .036 + warp, drop)), fbm(vec2((s - down * lean) * .036 + warp + 7., drop)), smoothstep(.42, .58, noise(vec2(s * .012 + seed * 5., down * .008 + seed))));
   float fold = mix(.8 + (n - .5) * .7, .18 + 1.35 * smoothstep(.3, .75, streak) * (.55 + .9 * n), relief);
   // Ink gathers along the upper edge of a wet wash.
   float lip = exp(-down / (3. + 9. * noise(vec2(s * .05, seed + 2.)))) * (.35 + .9 * noise(vec2(s * .023, seed + 6.))) * smoothstep(.3, .8, water);
@@ -148,9 +150,11 @@ void main() {
 /** Light through a layer of soot: the more there is, the less comes back. Thin soot looks cool, thick soot warm. */
 const SHOW = `${HEAD}${NOISE}
 in vec2 uv; out vec4 o; uniform sampler2D water, paper, ink; uniform vec2 size, texel, cell; uniform vec3 view; uniform float fine;
+/** Up close: a cubic spline between the grains, so an edge stays a curve instead of a staircase. */
 vec4 soft(sampler2D t, vec2 p, vec2 px) {
-  vec2 q = p / px - .5, f = fract(q); q = (floor(q) + .5) * px; f = f * f * (3. - 2. * f);
-  return mix(mix(texture(t, q), texture(t, q + vec2(px.x, 0)), f.x), mix(texture(t, q + vec2(0, px.y)), texture(t, q + px), f.x), f.y);
+  vec2 q = p / px - .5, i = floor(q), f = q - i, g = 1. - f, ff = f * f, a = g * g * g / 6., b = (4. - 6. * ff + 3. * ff * f) / 6., d = ff * f / 6., low = a + b, high = 1. - low;
+  vec2 from = (i - .5 + b / low) * px, to = (i + 1.5 + d / high) * px;
+  return low.y * (low.x * texture(t, from) + high.x * texture(t, vec2(to.x, from.y))) + high.y * (low.x * texture(t, vec2(from.x, to.y)) + high.x * texture(t, to));
 }
 void main() {
   vec2 p = view.xy + (uv - .5) / view.z, at = p * size;
@@ -195,7 +199,7 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
   const pass = passes as { [K in keyof typeof passes]: Pass }
 
   const area = css.width * css.height, dpr = Math.min(window.devicePixelRatio || 1, 2)
-  const most = touch ? 1.2e6 : dpr > 1 ? 3.4e6 : 2.2e6, scale = Math.min(2, Math.sqrt(most / area)), shown = Math.min(dpr, Math.sqrt(4.6e6 / area))
+  const most = touch ? 1.2e6 : dpr > 1 ? 2.9e6 : 2.2e6, scale = Math.min(2, Math.sqrt(most / area)), shown = Math.min(dpr, Math.sqrt(4.6e6 / area))
   const W = Math.round(css.width * scale), H = Math.round(css.height * scale), unit = Math.sqrt(area) / 1000
   canvas.width = Math.round(css.width * shown); canvas.height = Math.round(css.height * shown)
   /** One cell of the water sheet, in units, so that water runs equally far on every screen. */
@@ -235,7 +239,7 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
   use(pass.paper, paper, {}); cover()
 
   /** Seconds of painting so far. Marks wait here, in order, until the brush gets to them. */
-  let clock = 0, waiting: Dab[] = [], next = 0, running: Fall[] = [], lastWet = -99, stale = true
+  let clock = 0, waiting: Dab[] = [], next = 0, running: Fall[] = [], lastWet = -99, stale = true, fallen = 0
   const lay = (marks: Marks) => {
     const fresh = marks.dabs.map(d => ({ ...d, t: Math.max(clock, d.t + clock) }))
     waiting = [...waiting.slice(next), ...fresh].sort((a, b) => a.t - b.t); next = 0
@@ -263,11 +267,13 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
     }
     return data
   }
-  const paint = (now: number, before: number) => {
+  const paint = (now: number) => {
     const due: Dab[] = []
     while (next < waiting.length && waiting[next].t <= now) due.push(waiting[next++])
-    running = running.filter(f => f.t + f.run > before)
-    const live = running.filter(f => f.t < now)
+    // The washes cover a lot of paper and change slowly: every third tick is enough for them.
+    const washing = now - fallen > TICK * 2.5, before = fallen
+    if (washing) { running = running.filter(f => f.t + f.run > before); fallen = now }
+    const live = washing ? running.filter(f => f.t < now) : []
     gl.enable(gl.BLEND)
     if (live.length) {
       gl.bindVertexArray(falls.vao); gl.bindBuffer(gl.ARRAY_BUFFER, falls.vbo); gl.bufferData(gl.ARRAY_BUFFER, fallData(live), gl.STREAM_DRAW)
@@ -285,7 +291,7 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
     }
   }
   const tick = () => {
-    const before = clock; clock += TICK; paint(clock, before)
+    clock += TICK; paint(clock)
     if (clock - lastWet > 11) return
     for (let i = 0; i < 2; i++) { use(pass.water, water.write, { water: water.read.tex, paper: paper.tex }); cover(); water.swap() }
     use(pass.ink, ink.write, { water: water.read.tex, paper: paper.tex, ink: ink.read.tex }); gl.uniform1f(pass.ink.at('grainy'), scale * unit); cover(); ink.swap()
@@ -301,7 +307,7 @@ export function makeSheet(canvas: HTMLCanvasElement, css: { width: number; heigh
     gl.disable(gl.BLEND); lastWet = clock; stale = true
   }
   const clear = () => {
-    clock = 0; waiting = []; next = 0; running = []; lastWet = -99; stale = true; gl.clearColor(0, 0, 0, 1)
+    clock = 0; fallen = 0; waiting = []; next = 0; running = []; lastWet = -99; stale = true; gl.clearColor(0, 0, 0, 1)
     for (const t of [water.read, water.write, ink.read, ink.write]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.clear(gl.COLOR_BUFFER_BIT) }
   }
   const copy = (from: Target, to: Target) => {

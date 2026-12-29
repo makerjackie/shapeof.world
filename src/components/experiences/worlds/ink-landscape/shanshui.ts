@@ -78,10 +78,10 @@ export function lookOf(water: number): Look {
 
 /** Peaks and saddles added to the line a hand draws, so that a plain swipe still becomes a range of hills. */
 export function lift(s: number, water: number, unit: number, seed: number) {
-  const x = s / unit, near = 1 - water, gap = mix(128, 150, near)
+  const x = s / unit, near = 1 - water, gap = mix(128, 205, near)
   let high = 0
   for (let i = Math.floor(x / gap) - 1; i <= Math.floor(x / gap) + 2; i++) {
-    const at = (i + .5 + (lattice(i, seed) - .5) * .7) * gap, tall = mix(28, 118, Math.pow(lattice(i, seed + 2), 1.3)), d = Math.abs(x - at) / (gap * mix(.55, .95, lattice(i, seed + 4)))
+    const at = (i + .5 + (lattice(i, seed) - .5) * .7) * gap, tall = mix(28, mix(118, 150, near), Math.pow(lattice(i, seed + 2), 1.3)), d = Math.abs(x - at) / (gap * mix(.55, .95, lattice(i, seed + 4)))
     // Far peaks sweep up in a hollow curve; near ones are blunt rock with shoulders.
     const sweep = Math.exp(-2.1 * d) , block = Math.pow(clamp(1 - d), .8), one = tall * mix(sweep, block, near * .75)
     high = Math.max(high, one) + Math.min(high, one) * .22
@@ -153,8 +153,8 @@ export function rock(ridge: readonly Crest[], water: number, deep: number, unit:
   const first = line[0].x, wide = Math.max(1, line[n - 1].x - first), when = (x: number, v: number) => at + spread * (.6 * (flip ? 1 - (x - first) / wide : (x - first) / wide) + .4 * v) + roll() * .12
   const level = (x: number) => { let i = 1; while (i < n - 1 && line[i].x < x) i++; const a = line[i - 1], b = line[i], k = clamp((x - a.x) / Math.max(.01, b.x - a.x)); return { y: mix(a.y, b.y, k), on: mix(a.on, b.on, k) } }
   // Peaks and the saddles between them.
-  const tops: number[] = []
-  for (let i = 1; i < n - 1; i++) if (line.slice(Math.max(0, i - 6), i + 7).every(q => q.y >= line[i].y - .01) && (!tops.length || i - tops[tops.length - 1] > 5)) tops.push(i)
+  const tops: number[] = [], span = Math.round(mix(6, 13, look.near))
+  for (let i = 1; i < n - 1; i++) if (line.slice(Math.max(0, i - span), i + span + 1).every(q => q.y >= line[i].y - .01) && (!tops.length || i - tops[tops.length - 1] > 5)) tops.push(i)
   if (!tops.length) tops.push(line.reduce((best, q, i) => q.y < line[best].y ? i : best, 0))
   const dip = (a: number, b: number) => { let low = a; for (let i = a; i <= b; i++) if (line[i].y > line[low].y) low = i; return line[low].x }
   tops.forEach((top, k) => {
@@ -217,9 +217,10 @@ export function rock(ridge: readonly Crest[], water: number, deep: number, unit:
 export function shrub(x: number, y: number, high: number, ink: number, water: number, seed: number, at: number): Marks {
   const roll = dice(seed), out = none(), lean = (roll() - .5) * .3
   out.dabs.push(...stroke([{ x, y }, { x: x + lean * high * .5, y: y - high * .5 }, { x: x + lean * high, y: y - high }], k => high * mix(.05, .025, k), { ink, water: water * .4, dry: .2, seed: roll() * 99, at, pace: high * 5 }))
-  for (let i = 0; i < 11; i++) {
-    const k = mix(.38, 1.08, i / 10), half = high * .34 * (1.15 - k * .8)
-    out.dabs.push(dot(x + lean * high * k + (roll() - .5) * half * 2, y - high * k, high * mix(.05, .085, roll()), high * mix(.1, .26, roll()), (roll() - .5) * .3, { ink: ink * mix(.55, 1, roll()), water, dry: .15, seed: roll() * 99, at: at + .1 + i * .02, pace: 1 }))
+  // Leaves are pressed dots, heaped at random: in rows they would look like a comb.
+  for (let i = 0; i < 16; i++) {
+    const k = mix(.32, 1.06, Math.sqrt(roll())), half = high * .3 * Math.pow(1.2 - k, .6)
+    out.dabs.push(dot(x + lean * high * k + (roll() + roll() - 1) * half * 1.5, y - high * k, high * mix(.04, .085, roll()), high * mix(.05, .17, roll()), (roll() - .5) * 1.1, { ink: ink * mix(.4, 1, roll()), water, dry: .15, seed: roll() * 99, at: at + .1 + i * .015, pace: 1 }))
   }
   return out
 }
@@ -249,13 +250,16 @@ export function pine(x: number, y: number, high: number, water: number, seed: nu
     }
     if (water < .7) out.dabs.push(dot(cx, cy - r * .3, r * .42, r * .7, 0, { ink: .11, water: .3, dry: 0, seed: roll() * 99, at: at + t + .2, pace: 1 }))
   }
-  // Roots that hold on to the rock, and a little grass where they go in.
-  for (const [dir, long, dip] of [[-1, 3.4, .5], [1, 3.8, .75], [-1, 1.9, 1], [1, 2.1, 1.2], [1, .9, 1.5]] as const) {
-    const a = trunk[1], b = trunk[0], w = thick * long * mix(.85, 1.2, roll()), curl = (roll() - .3) * thick * .5
-    const pts = Array.from({ length: 9 }, (_, i): Pt => { const k = i / 8; return { x: mix(a.x, b.x, Math.min(1, k * 1.6)) + dir * (thick * .55 + w * Math.pow(k, 1.5)), y: mix(a.y, b.y + thick * dip * .6, 1 - Math.pow(1 - k, 2.2)) + Math.sin(k * 5 + dir) * thick * .1 + curl * k * k } })
-    out.dabs.push(...stroke(pts, k => thick * mix(.34, .05, Math.pow(k, .6)), brush(mix(.7, 1, roll()), .75, .15)))
+  // The two edges of the trunk run on into roots that hang over the rock; moss and grass hide where they go in.
+  for (const [dir, long, dip] of [[-1, 2.7, 1.5], [1, 3.1, 1.1], [-1, 1.2, 2], [1, 1.5, 2.3]] as const) {
+    const a = side(dir * .8)[1], w = thick * long * mix(.8, 1.2, roll()), down = y - a.y + thick * dip * mix(.7, 1.1, roll()), kink = (roll() - .5) * thick * .5
+    out.dabs.push(...stroke(Array.from({ length: 10 }, (_, i): Pt => { const k = i / 9; return { x: a.x + (x - trunk[1].x) * k * .8 + dir * w * Math.pow(k, 1.7) + Math.sin(k * 6) * kink * k, y: a.y + down * (k * .75 + k * k * .25) + Math.sin(k * 4.4) * kink * .5 } }), k => thick * mix(.3, .035, Math.pow(k, .7)), brush(mix(.75, 1, roll()), .7, .1)))
   }
-  for (let i = 0; i < 26; i++) { const gx = x + (roll() + roll() - 1) * thick * 5, l = thick * mix(.5, 1.5, roll()); out.dabs.push(...stroke([{ x: gx, y: y + thick * .9 }, { x: gx + (roll() - .5) * l * .5, y: y + thick * .9 - l * .6 }, { x: gx + (roll() - .5) * l * 1.6, y: y + thick * .9 - l }], k => thick * .05 * (1.2 - k), brush(mix(.4, .9, roll()), .3, .3))) }
+  for (let i = 0; i < 34; i++) {
+    const off = (roll() + roll() - 1) * 3.6, gx = x + off * thick, gy = y + thick * (.55 + Math.abs(off) * .32 + (roll() - .5) * .9), l = thick * mix(.5, 1.4, roll())
+    if (i % 2) out.dabs.push(dot(gx, gy, thick * mix(.09, .24, roll()), thick * mix(.12, .5, roll()), roll() * .6 - .3, brush(mix(.5, 1, roll()), .3, .3)))
+    else out.dabs.push(...stroke([{ x: gx, y: gy }, { x: gx + (roll() - .5) * l * .5, y: gy - l * .6 }, { x: gx + (roll() - .5) * l * 1.6, y: gy - l }], k => thick * .05 * (1.2 - k), brush(mix(.4, .9, roll()), .3, .3)))
+  }
   const levels = 7
   for (let i = 0; i < levels; i++) {
     const k = mix(.42, .99, i / (levels - 1)), p = trunk[Math.min(n, Math.round(k * n))], dir: number = i % 2 ? 1 : -1
@@ -345,10 +349,12 @@ export function kindOf(path: readonly Pt[], paper: Paper): Kind {
 /** Bushes, stones and still water along the foot of a mountain that shows all of itself. */
 export function shore(from: number, to: number, y: number, water: number, unit: number, seed: number, at: number): Marks {
   const roll = dice(seed), look = lookOf(water), out: Marks[] = []
-  for (let x = from; x < to; x += mix(5, 26, roll()) * unit) {
-    const ink = look.ink * mix(.35, .95, roll())
-    if (roll() < .55) out.push(shrub(x, y + roll() * 5 * unit, mix(9, 25, roll() * roll()) * unit, ink, .15, roll() * 1e5, at + roll()))
-    else out.push({ dabs: [dot(x, y + (roll() - .2) * 6 * unit, mix(1.5, 5, roll()) * unit, mix(8, 34, roll()) * unit, (roll() - .5) * .16, { ink: ink * .6, water: .2, dry: .5, seed: roll() * 99, at: at + roll(), pace: 1 })], falls: [] })
+  // Trees stand in groves of different heights, with bare bank between them.
+  for (let x = from; x < to; x += mix(4, 15, roll()) * unit) {
+    const grove = wave(x / unit / 62, seed + 4), ink = look.ink * mix(.3, .95, roll()), sink = (wave(x / unit / 90, seed + 6) - .5) * 9 * unit
+    if (roll() > .12 + grove * 1.05) continue
+    if (grove > .5 && roll() < .62) out.push(shrub(x, y + sink + roll() * 7 * unit, mix(10, 44, Math.pow(grove, 1.4) * roll()) * unit, ink, .15, roll() * 1e5, at + roll()))
+    else out.push({ dabs: [dot(x, y + sink + (roll() - .2) * 7 * unit, mix(1, 4.4, roll()) * unit, mix(6, 40, roll() * roll()) * unit, (roll() - .5) * .16, { ink: ink * .5, water: .2, dry: .55, seed: roll() * 99, at: at + roll(), pace: 1 })], falls: [] })
   }
   return join(...out, ripples((from + to) / 2, y + 16 * unit, (to - from) * 1.05, unit, seed + 1, at + .5, 6))
 }
@@ -359,24 +365,32 @@ export const isLow = (paper: Paper) => paper.height < 480 && !isTall(paper)
 export const isTall = (paper: Paper) => paper.width < paper.height * .9
 
 /** The picture on the opening page: three distances, one river. */
+/** Where a pine can stand on a mountain that is already there: the ridge at `x`. */
+export function seat(path: readonly Pt[], water: number, unit: number, seed: number, x: number): Pt {
+  const p = ridgeOf(path, water, unit, seed).reduce((best, q) => Math.abs(q.x - x) < Math.abs(best.x - x) ? q : best)
+  return { x: p.x, y: p.y + 5 * unit }
+}
+
 export function opening(paper: Paper): Marks {
-  const u = unitOf(paper), { width: w, height: h } = paper
+  const u = unitOf(paper), { width: w, height: h } = paper, low = isLow(paper)
+  const cliff = isTall(paper) ? at(paper, [1.08, .69], [.8, .72], [.5, .8]) : at(paper, [1.05, .62], [.88, .66], [.66, .82])
+  const foot = seat(cliff, .05, u, 5, w * (isTall(paper) ? .74 : .795))
   if (isTall(paper)) return join(
     mountain(at(paper, [-.04, .47], [.5, .45], [1.06, .47]), 1, u, 3, 0, 1000, h * .14),
     mountain(at(paper, [.34, .54], [.7, .5], [1.06, .53]), .8, u, 8, .9, 1000, h * .15),
     mountain(at(paper, [-.05, .66], [.16, .655], [.34, .672]), .62, u, 21, 1.7, 900, h * .05),
-    mountain(at(paper, [1.08, .69], [.8, .72], [.5, .8]), .05, u, 5, 2.4, 800, h * .24),
-    pine(w * .7, h * .765, h * .27, .05, 12, 3.6, -.5),
+    mountain(cliff, .05, u, 5, 2.4, 800, h * .24),
+    pine(foot.x, foot.y, h * .25, .05, 12, 3.6, -.5),
     boat(w * .27, h * .755, 74 * u * 1.6, .1, 4, 4.6),
     ripples(w * .3, h * .765, w * .6, u, 2, 4.2, 5),
     birds(w * .28, h * .4, 13 * u, .3, 5, 5.4, 4),
   )
   return join(
-    mountain(at(paper, [.3, .47], [.6, .43], [1.04, .45]), 1, u, 3, 0, 1100, h * .2),
+    mountain(at(paper, [low ? .43 : .3, .47], [.66, .43], [1.04, .45]), 1, u, 3, 0, 1100, h * .2),
     mountain(at(paper, [.56, .53], [.78, .49], [1.05, .52]), .8, u, 8, .9, 1000, h * .22),
-    isLow(paper) ? none() : mountain(at(paper, [-.03, .66], [.12, .65], [.3, .675]), .7, u, 21, 1.6, 900, h * .06),
-    mountain(at(paper, [1.05, .62], [.88, .66], [.66, .82]), .05, u, 5, 2.4, 800, h * .4),
-    pine(w * .775, h * .77, h * .4, .05, 12, 3.6, -.5),
+    low ? none() : mountain(at(paper, [-.03, .66], [.12, .65], [.3, .675]), .7, u, 21, 1.6, 900, h * .06),
+    mountain(cliff, .05, u, 5, 2.4, 800, h * .4),
+    pine(foot.x, foot.y, h * .37, .05, 12, 3.6, -.55),
     boat(w * .4, h * .76, 120 * u, .1, 4, 4.6),
     ripples(w * .4, h * .775, w * .44, u, 2, 4.2, 6),
     birds(w * .5, h * .27, 13 * u, .3, 5, 5.4, 5),

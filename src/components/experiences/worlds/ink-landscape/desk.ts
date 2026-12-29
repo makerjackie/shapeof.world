@@ -6,7 +6,7 @@ import { worldPrefersReducedMotion } from '~/lib/world-motion'
 
 import { makeSheet, TICK, type Sheet } from './ink'
 import { drawSeal } from './seal'
-import { birds, boat, clamp, isLow, isTall, kindOf, later, lookOf, mountain, opening, pine, quicker, ridgeOf, ridgePiece, rock, shore, stroke, unitOf, walk, type Deed, type Kind, type Marks, type Pt } from './shanshui'
+import { birds, boat, clamp, isLow, isTall, kindOf, later, lookOf, mountain, opening, pine, quicker, ridgeOf, ridgePiece, rock, seat, shore, stroke, unitOf, walk, type Deed, type Kind, type Marks, type Pt } from './shanshui'
 
 export const STEPS = ['look', 'wet', 'dry', 'mist', 'old', 'own'] as const
 export type StepId = (typeof STEPS)[number]
@@ -53,7 +53,7 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
     const tall = isTall(size)
     if (step === 'wet') return tall ? on([.08, .5], [.5, .49], [.92, .5]) : on([.36, .5], [.62, .48], [.92, .49])
     if (step === 'dry') return tall ? on([.16, .7], [.6, .66], [1.02, .64]) : on([.44, .76], [.7, .68], [1.02, .64])
-    if (step === 'mist') return tall ? on([.04, .69], [.5, .66], [.97, .69]) : on([.33, .69], [.64, .655], [.96, .69])
+    if (step === 'mist') return tall ? on([.04, .68], [.5, .655], [.97, .68]) : on([.33, .685], [.64, .66], [.96, .685])
     return null
   }
   const marksOf = (deed: Deed, kind = kindOf(deed.path.map(px), size)): Marks => {
@@ -73,13 +73,13 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
     const u = unit(), { width: w, height: h } = size, tall = isTall(size)
     // The far mountain someone has just painted stays, and the near one goes in front of it.
     const stays = step === 'dry' && from === 'wet' && last && last.water > .55
-    live = null; ghost = null; wiping = null; touched = false; idle = 0; rush = 1; signed = step !== 'look'; eye = { x: w / 2, y: h / 2, zoom: 1 }
+    live = null; ghost = null; wiping = null; touched = false; idle = 0; rush = 1; signed = step !== 'look'; eye = { x: w / 2, y: h / 2, zoom: 1 }; canvas.parentElement?.removeAttribute('data-near')
     if (stays) { last = null; return }
     last = null; sheet.clear(); if (!still) canvas.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' })
     if (step === 'look') { sheet.lay(opening(size)); sheet.skip(still ? 12 : 1.6) }
     if (step === 'dry') { sheet.lay(mountain(tall ? on([.08, .5], [.92, .49]) : on([.34, .5], [.9, .48]), WET, u, 14, 0)); rush = 5 }
     if (step === 'mist') {
-      const ground = h * .765
+      const ground = h * (tall ? .775 : .825)
       sheet.lay(mountain(tall ? on([.08, .75], [.5, .52], [.92, .75]) : on([.38, .75], [.62, .42], [.9, .75]), .3, u, 31, 0, 1100, h * .46, ground))
       sheet.lay(shore(w * (tall ? .02 : .33), w * (tall ? .98 : .95), ground, .1, u, 9, 1)); rush = 4
     }
@@ -113,7 +113,7 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
     if (wiping) {
       const gone = Math.hypot(p.x - wiping.at.x, p.y - wiping.at.y)
       if (gone < 1) return
-      sheet.rinse(wiping.at, p, 92 * u); wiping.far += gone; wiping.at = p
+      sheet.rinse(wiping.at, p, 84 * u); wiping.far += gone; wiping.at = p
       if (wiping.far > size.width * .16) told.done()
       return
     }
@@ -186,7 +186,7 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
       if (ghost.at === 0) press(ghost.path[0], -1)
       ghost.at += dt * 850 * unit()
       const p = along(ghost.path, ghost.at)
-      if (p) { drag(p); hand = p } else { ghost = null; release() }
+      if (p) { drag(p); hand = p } else { ghost = null; touched = true; release() }
     }
     carry(dt)
     if (sheet.still) return
@@ -199,11 +199,13 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
 
   const screen = (e: { clientX: number; clientY: number }): Pt => { const box = canvas.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top } }
   const paper = (p: Pt): Pt => ({ x: eye.x + (p.x - size.width / 2) / eye.zoom, y: eye.y + (p.y - size.height / 2) / eye.zoom })
+  /** Up close the words would lie on dark ink: the stylesheet takes them away. */
+  const near = () => canvas.parentElement?.toggleAttribute('data-near', eye.zoom > 1.25)
   /** Brings the paper closer around a point of the screen that stays where it is, and moves it along. */
   const lean = (at: Pt, zoom: number, dx = 0, dy = 0) => {
     const under = paper(at), z = clamp(zoom, 1, CLOSEST), w = size.width / 2 / z, h = size.height / 2 / z
     eye = { zoom: z, x: clamp(under.x - (at.x + dx - size.width / 2) / z, w, size.width - w), y: clamp(under.y - (at.y + dy - size.height / 2) / z, h, size.height - h) }
-    sheet?.touch()
+    near(); sheet?.touch()
   }
   const wheel = (e: WheelEvent) => { if (told.now().step === 'old') return; e.preventDefault(); lean(screen(e), eye.zoom * Math.exp(-clamp(e.deltaY, -60, 60) * .006)) }
 
@@ -260,16 +262,22 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
     /** A few strokes for whoever does not know where to begin: far hills, a near cliff, a pine, a boat, birds. */
     help() {
       if (!sheet) return
-      const tall = isTall(size), low = isLow(size), turn = !low && Math.random() < .5, x = (v: number) => turn ? 1 - v : v, j = () => (Math.random() - .5) * .05
+      const tall = isTall(size), low = isLow(size), turn = !low && Math.random() < .5, x = (v: number) => turn ? 1 - v : v, j = () => (Math.random() - .5) * .05, y = tall && size.height < 700 ? .035 : 0
       const plan: [number, [number, number][]][] = [
-        [.98, tall ? [[-.02, .45], [.5, .43], [1.02, .45]] : [[.12, .5], [.55, .46], [1.02, .48]]],
-        [.74, tall ? [[.32, .55], [1.04, .53]] : [[.5, .57], [1.04, .54]]],
+        [.98, tall ? [[-.02, .46 + y], [.5, .44 + y], [1.02, .46 + y]] : [[low ? .47 : .12, .5], [.62, .46], [1.02, .48]]],
+        [.74, tall ? [[.32, .55 + y], [1.04, .53 + y]] : [[.5, .57], [1.04, .54]]],
         [.05, tall ? [[1.06, .68], [.8, .71], [.46, .8]] : [[1.05, .64], [.84, .68], [.6, .84]]],
-        [.05, tall ? [[.72, .75], [.6, .5]] : [[.77, .76], [.7, .4]]],
-        [.1, [[tall ? .24 : low ? .46 : .36, low ? .6 : .74]]], [.3, [[tall ? .3 : .46, tall ? .36 : .25]]],
+        [.05, tall ? [[.74, .75], [.62, .51]] : [[.79, .76], [.7, .42]]],
+        [.1, [[tall ? .24 : low ? .44 : .36, low ? .62 : .74 - y * 1.6]]], [.3, [[tall ? .3 : .46, tall ? .36 : .25]]],
       ]
       plan.forEach(([water, points], i) => {
         const dy = j(), deed: Deed = { path: points.map(([a, b]) => ({ x: x(a), y: b + dy * .5 })), water, seed: newSeed() }
+        if (i === 3) {
+          // The pine grows out of the cliff painted just before it. On the left it has to stay below the words.
+          const cliff = told.deeds[told.deeds.length - 1], foot = share(seat(cliff.path.map(px), cliff.water, unit(), cliff.seed, deed.path[0].x * size.width))
+          const high = clamp(deed.path[0].y - deed.path[1].y, .1, turn && !tall ? Math.max(.16, foot.y - .33) : 1)
+          deed.path = [foot, { x: deed.path[1].x, y: foot.y - high }]
+        }
         told.deeds.push(deed); sheet!.lay(later(marksOf(deed), [0, .8, 2, 3.2, 4, 4.4][i]))
       })
       if (still) finish()
@@ -279,7 +287,7 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
     seal() {
       // The emptiest of the places where a seal usually goes: off the strokes, near an edge, clear of the words.
       const tall = isTall(size), low = isLow(size), side = 44 * unit()
-      const spots = (tall ? [[.88, .36], [.12, .36], [.12, .5], [.88, .5], [.12, .62], [.88, .62], [.12, .73], [.88, .73]]
+      const spots = (tall ? [[.88, .36 + (size.height < 700 ? .06 : 0)], [.12, .36 + (size.height < 700 ? .06 : 0)], [.12, .5], [.88, .5], [.12, .62], [.88, .62], [.12, .71], [.88, .71]]
         : low ? [[.95, .2], [.95, .4], [.95, .62], [.42, .2], [.42, .62]] : [[.945, .2], [.945, .34], [.945, .62], [.945, .76], [.06, .62], [.06, .74], [.4, .16], [.4, .76]]).map(([x, y]) => px({ x, y }))
       const drawn = told.deeds.flatMap(deed => { const kind = kindOf(deed.path.map(px), size), reach = kind === 'boat' ? 62 : kind === 'birds' ? 50 : kind === 'pine' ? 46 : 12; return walk(deed.path.map(px), 14).map(q => ({ ...q, reach: reach * unit(), deep: kind === 'mountain' ? (1 - deed.water * .6) * lookOf(deed.water).depth * unit() * .55 : 0 })) })
       const room = (p: Pt) => Math.min(260 * unit(), ...drawn.map(q => Math.hypot(q.x - p.x, p.y > q.y ? Math.max(0, p.y - q.y - q.deep) : q.y - p.y) - q.reach - side))

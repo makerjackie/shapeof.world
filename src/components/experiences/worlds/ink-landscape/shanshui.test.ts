@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, endOf, isTall, kindOf, lookOf, mountain, opening, packDeed, pine, ridgeOf, unitOf, unpackDeed, walk, type Marks, type Pt } from './shanshui'
+import { clamp, endOf, isTall, kindOf, lookOf, mountain, opening, packDeed, pine, ridgeOf, seat, shore, unitOf, unpackDeed, walk, type Marks, type Pt } from './shanshui'
 
 const desk = { width: 1440, height: 900 }, phone = { width: 390, height: 844 }
 const line: Pt[] = [{ x: 200, y: 500 }, { x: 700, y: 480 }, { x: 1200, y: 500 }]
@@ -34,6 +34,12 @@ describe('ink landscape', () => {
   it('paints the same picture again from the same seed', () => {
     expect(mountain(line, .1, 1, 5, 0)).toEqual(mountain(line, .1, 1, 5, 0))
     expect(pine(300, 700, 300, .05, 9, 0)).toEqual(pine(300, 700, 300, .05, 9, 0))
+  })
+  it('stands a pine on the ridge that is already there', () => {
+    const foot = seat(line, .05, 1, 5, 760), ridge = ridgeOf(line, .05, 1, 5)
+    expect(Math.abs(foot.x - 760)).toBeLessThan(6)
+    expect(ridge.some(p => p.x === foot.x && Math.abs(foot.y - p.y) < 6)).toBe(true)
+    expect(sound(shore(100, 900, 600, .1, 1, 3, 0))).toBe(true)
   })
   it('reads a stroke across as a mountain, upright as a pine, a tap as birds above or a boat below', () => {
     expect(kindOf(line, desk)).toBe('mountain')
