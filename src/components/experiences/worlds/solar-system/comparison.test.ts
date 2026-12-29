@@ -85,3 +85,12 @@ it('states the exact assumptions that make the seven globes fit', () => {
     }
   }
 })
+
+it('cannot fit all seven equators, or even the pole-on row at a typical perigee', () => {
+  const equators = ROW.reduce((sum, id) => sum + 2 * BODIES[id].km, 0)
+  const surfaces = EARTH_MOON_KM - BODIES.earth.km - BODIES.moon.km
+  expect(surfaces).toBe(376284.5)
+  expect(equators).toBeGreaterThan(surfaces)
+  expect(Math.round(spareRoom(PERIGEE))).toBe(-20951)
+  expect(Math.round(spareRoom(EARTH_MOON_KM) / 10) * 10).toBe(150)
+})

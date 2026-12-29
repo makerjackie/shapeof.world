@@ -107,9 +107,9 @@ export function run(l: Live, delta: number) {
 const IDS = STEPS.map(([id]) => id)
 /** Reads a link. Links from before the battery was taken apart open at the step that shows the same thing. */
 export function restore(incoming: Record<string, string>, calm: boolean): Live {
-  const read = (key: string, value: number, min: number, max: number) => readNumber(incoming, key, value, { min, max }), old = incoming.mode
+  const read = (key: string, value: number, min: number, max: number) => readNumber(incoming, key, value, { min, max }), old = readOption(incoming, 'mode', ['', 'charge', 'night', 'miles', 'heat', 'inside'] as const, '')
   let step = readOption(incoming, 'step', IDS, 'pack')
-  if (!incoming.step && old) {
+  if (!Object.hasOwn(incoming, 'step') && old) {
     const deep = read('deep', 0, 0, 1)
     step = old === 'charge' ? readBoolean(incoming, 'regen', false) ? 'regen' : 'fast' : old === 'night' || old === 'miles' || old === 'heat' ? 'winter'
       : old === 'inside' ? deep < .15 ? 'pack' : deep < .36 ? 'open' : deep < .47 ? 'cell' : deep < .77 ? 'roll' : deep < .921 ? 'layers' : 'move' : 'pack'
@@ -121,7 +121,7 @@ export function restore(incoming: Record<string, string>, calm: boolean): Live {
   // A measured value stays where it was measured.
   const given = (key: string) => Number.isFinite(readNumber(incoming, key, NaN))
   if (given('charge')) { l.charge = read('charge', LOWEST, 0, 1); l.way = readNumber(incoming, 'way', -1) > 0 ? 1 : -1; l.playing = false }
-  if (step === 'winter') l.temp = Math.round(read('temp', incoming.mode ? COLD : WARM, COLD, WARM))
+  if (step === 'winter') l.temp = Math.round(read('temp', old ? COLD : WARM, COLD, WARM))
   l.minutes = read('minutes', l.minutes, 0, LONGEST); l.years = read('years', l.years, 0, OLDEST)
   l.hand = { yaw: read('yaw', 0, -3.2, 3.2), pitch: read('pitch', 0, -.6, 1), zoom: read('zoom', 1, .6, 3.5) }
   if (old) l.hand = still()

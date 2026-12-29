@@ -4,8 +4,9 @@
  */
 import * as T from 'three'
 import { ECLIPSES, pathOf, shadowAt, shadowCentre, groundPoint, type Elements, type Shadow, type Vec } from './besselian'
-import { KM_PER_UNIT, R_EARTH, R_MOON, penumbraRadiusAt, umbraLength, umbraRadiusAt } from './eclipses-model'
+import { D_SUN, KM_PER_UNIT, R_EARTH, R_MOON, penumbraRadiusAt, umbraLength, umbraRadiusAt } from './eclipses-model'
 import { earthTurn, placeAt, type Meeting } from './ephemeris'
+import { placeShadow } from './tilt'
 import { NOISE, SUNLIGHT } from './glsl'
 import { Ribbon } from './ribbon'
 import type { Brush, Painter } from './stage'
@@ -119,8 +120,6 @@ export type SpaceState = {
 type Ray = { meeting: Meeting; level: Meeting; full: boolean; group: T.Group; core: Ribbon; veil: T.Mesh<T.BufferGeometry, T.ShaderMaterial> }
 
 const HIT = '#ffb03a', MISS = '#7f9fd8'
-/** Closer than this many Earth radii, at least the light outer shadow touches the ground. */
-export const touches = (m: Meeting) => m.kind !== 'none'
 
 export class Space implements Painter {
   readonly state: SpaceState
@@ -205,15 +204,15 @@ export class Space implements Painter {
     const { rays, flat, time } = this.state, from = new T.Vector3()
     this.shownRays = 0
     for (const r of this.rays) {
-      const on = rays > .01 && time >= r.meeting.time - 60_000
+      const on = rays > .01 && time >= r.meeting.time
       r.group.visible = on
       if (!on) continue
       this.shownRays++
-      const hit = touches(flat > .5 ? r.level : r.meeting), age = (time - r.meeting.time) / 86_400_000, fresh = Math.exp(-Math.max(age, 0) / 4), colour = hit ? HIT : MISS
-      from.lerpVectors(r.meeting.moon, r.level.moon, flat); r.group.position.copy(from)
+      const hit = placeShadow(r.meeting, r.level, flat, from), age = (time - r.meeting.time) / 86_400_000, fresh = Math.exp(-Math.max(age, 0) / 4), colour = hit ? HIT : MISS
+      r.group.position.copy(from)
       if (!r.full) {
         // A shadow that lands stops at the ground; the others run on into space.
-        r.group.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), from.clone().add(new T.Vector3(23481, 0, 0)).normalize())
+        r.group.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), from.clone().add(new T.Vector3(D_SUN, 0, 0)).normalize())
         r.group.scale.set(hit ? from.length() - .55 : 90, 1, 1)
       }
       r.core.look({ colour, width: hit ? 2 : 1.1, alpha: rays * (hit ? .95 : .35 + .6 * fresh) })

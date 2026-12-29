@@ -11,6 +11,8 @@ import { annualTexture, emptyWeather, GRID, heightsKm, mixWeather, unpack, type 
 export type Wish = { press: number; month: number; running: boolean; model: ModelId; bare: number }
 export type Live = {
   press: number; month: number; bare: number; tall: number; time: number
+  /** 1 in the low morning view. */
+  dawn: number
   sun: Vector3; weather: Weather; rain: DataTexture; annual: DataTexture; ready: number
 }
 
@@ -33,7 +35,7 @@ async function loadBytes(url: string): Promise<Uint8Array> {
 export function useLive(wish: Wish) {
   const [live] = useState<Live>(() => {
     const weather = emptyWeather()
-    return { press: wish.press, month: wish.month, bare: wish.bare, tall: 26, time: 0, sun: onGlobe(84, 22, 1), weather, rain: gridTexture(weather.rain), annual: gridTexture(new Uint8Array(GRID.width * GRID.height * 4).fill(128)), ready: 0 }
+    return { press: wish.press, month: wish.month, bare: wish.bare, tall: 26, time: 0, dawn: 0, sun: onGlobe(84, 22, 1), weather, rain: gridTexture(weather.rain), annual: gridTexture(new Uint8Array(GRID.width * GRID.height * 4).fill(128)), ready: 0 }
   })
   const grids = useRef<Partial<Record<ModelId, Grids>>>({})
   const shown = useRef('')

@@ -225,7 +225,7 @@ export class Theatre {
     const { narrow: n, low, free: f } = this.page, m = this.mode
     // On a phone lying on its side the strip starts beside the words, not under them.
     if (this.rolling && low) { const x = this.penX(), r = this.turners[0]?.r ?? 0.2, tall = SHEETS[m].size[1]; return { box: [x - 1.05, x + this.reach() + r * 1.12, -tall - 0.02, tall + 0.06], yaw: 0, tilt: 22, fov: 26, room: [f.left + 0.01, 1, 0.2, f.bottom] } }
-    if (this.rolling) { const x = this.penX(), reach = this.reach(), r = this.turners[0]?.r ?? 0.2, tall = SHEETS[m].size[1]; return n ? { box: [x - 0.86, x + reach + r * 0.72, -tall, tall + 0.05], yaw: 0, tilt: 24, fov: 26, room: [0, 1, f.top, f.bottom] } : { box: [-1.5, x + reach + r * 1.12, -tall - 0.02, tall + 0.1], yaw: 0, tilt: 30, fov: 26, room: [0.02, 0.985, this.under, f.bottom] } }
+    if (this.rolling) { const x = this.penX(), reach = this.reach(), r = this.turners[0]?.r ?? 0.2, tall = SHEETS[m].size[1]; return n ? { box: [x - (m === 'wall' ? 0.82 : 0.7), x + reach + r * 1.1, -tall, tall + 0.05], yaw: 0, tilt: 24, fov: 26, room: [0, 1, f.top, f.bottom] } : { box: [-1.5, x + reach + r * 1.12, -tall - 0.02, tall + 0.1], yaw: 0, tilt: 30, fov: 26, room: [0.02, 0.985, this.under, f.bottom] } }
     // With the words hidden, for a cover or a quiet look, the eye goes closer; on a tall page the crane climbs.
     if (this.page.bare && m === 'crane') return n ? { box: [-0.7, 0.62, -0.5, 0.56], yaw: 52, tilt: 24, fov: 26, room: [0.0, 1, 0.06, 0.94] } : { box: [-1.16, 1.1, -0.66, 0.97], yaw: -13, tilt: 35, fov: 26, room: [0.03, 0.97, 0.03, 0.97] }
     const room: Room = [f.left, f.right, f.top, f.bottom], opening = m === 'crane' && !this.live.opened

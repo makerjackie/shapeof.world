@@ -48,11 +48,11 @@ const lines=(s:Visit,tx:Translate):Rows=>{
     case 'rotor':return [[tx('磁极'),tx('4 对')],[tx('定子'),tx('48 槽')]]
     case 'gears':return s.detail?[[tx('输入轴'),rotations(s.angle*9/ONE_TURN)],[tx('中间轴'),rotations(-s.angle*3/ONE_TURN)],[tx('后轮'),rotations(s.angle/ONE_TURN)]]:[rotor,[tx('中间轴'),rev(c.rpm/3)],[tx('后轮'),rev(c.rpm/9)]]
     case 'launch':return [speed,power,[tx('扭矩'),Math.round(c.torque)+' N·m']]
-    case 'grade':return [speed,power,[tx('克服坡阻'),kw(c.gradeKW)]]
+    case 'grade':return [speed,power,[tx('爬坡用掉'),kw(c.gradeKW)]]
     case 'lift':return [speed,power,recovered]
     case 'brake':return [speed,recovered,[tx('摩擦生热'),c.frictionWh.toFixed(1)+' Wh']]
     case 'heat':return [[tx('电驱总成'),temp(c.motorC)],[tx('电池'),temp(c.packC)],[tx('排热'),kw(c.coolingKW)]]
-    case 'plug':return [[tx('电量'),chargePercent(c.soc)+'%'],[tx('桩端功率'),kw(c.chargeKW)],[tx('已充入'),(c.chargedWh/1000).toFixed(2)+' kWh']]
+    case 'plug':return [[tx('电量'),chargePercent(c.soc)+'%'],[tx('充电功率'),kw(c.chargeKW)],[tx('已充入'),(c.chargedWh/1000).toFixed(2)+' kWh']]
     case 'rear':return [[tx('后排空间变化'),cm(-s.slide)]]
     case 'cargo':return [[tx('行李'),loadedBags(s)*BAG_KG+' kg'],[tx('含驾驶员'),c.mass+' kg']]
     default:return []
@@ -229,7 +229,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   useEffect(()=>{theatre.current?.invalidate()},[marked,inspect])
   const here=hill?(hill.second?'compare':'descent'):id
   const row=ROUTE.find(item=>item[0]===id)!
-  const title=tx(id==='motor'&&ui.detail?'隔空传递扭矩':id==='motor'&&ui.generator?'磁场落在后面':row[2])
+  const title=tx(id==='motor'&&ui.detail?'隔着一道缝，也推得动':id==='motor'&&ui.generator?'磁场落在后面':row[2])
   const rows=lines(ui,tx)
   const displayRows=id==='heat'&&ui.open>.5?rows.map(([label,value],i)=>
     [label,i<2?<><HeatDot celsius={i===0?ui.car.motorC:ui.car.packC}/>{value}</>:value] as const
@@ -414,7 +414,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const hillSteps:Step<Group>[]=[
     {id:'descent',chapter:'hill',title:tx('下坡到站'),enter:()=>enterHill('descent'),
       show:()=>editHill(s=>demoHill(s,reduced)),seconds:ui.tried?14:7},
-    {id:'compare',chapter:'hill',title:tx('近满电，重放这次制动'),enter:()=>enterHill('compare'),seconds:15},
+    {id:'compare',chapter:'hill',title:tx('电池快满了，再刹一次'),enter:()=>enterHill('compare'),seconds:15},
   ]
   const steps:Step<Group>[]=ROUTE.flatMap(([stop,chapter,heading]):Step<Group>[]=>[{
     id:stop,chapter:chapter==='drive'?'strip':chapter,title:tx(heading),enter:()=>enter(stop),

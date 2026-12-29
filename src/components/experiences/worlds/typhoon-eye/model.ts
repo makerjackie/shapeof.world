@@ -3,6 +3,8 @@
  * second, temperatures in °C. Sources and limits are listed in SOURCE.md.
  */
 
+import { readNumber } from '~/lib/share-state'
+
 /** Typhoon Megi, 17 October 2010. */
 export const megi = {
   /** Strongest wind and how far from the centre it blows (Hsu et al. 2019). */
@@ -68,20 +70,24 @@ export function windAt(radius: number, wind = megi.wind) {
  * The top-down camera, hit tests and marker share this exact projection. */
 export type Probe = { radius: number; angle: number }
 export const probeReach = 60
-export const probeStart: Probe = { radius: megi.windRadius, angle: -0.36 }
-
-/** Enter *near* the target, so a shared point and a fresh attempt use the
- * same rule. Simply entering the 8–22 km band doesn't constitute a find. */
-export const probeStops = [
-  { id: 'centre', start: 5, goal: 0 },
-  { id: 'peak', start: 10, goal: megi.windRadius },
-  { id: 'outer', start: 29, goal: 54 },
-] as const
-export function probeTask(radius: number) {
-  const stop = probeStops[radius < 8 ? 0 : radius < 22 ? 1 : 2]
-  return { ...stop, reached: stop.id === 'outer' ? radius >= stop.goal : radius === stop.goal }
-}
+export const probeStart: Probe = { radius: 0, angle: -0.36 }
 export const probeRadius = (r: number) => clamp(Math.round(2 * r) / 2, 0, probeReach)
+
+/** All three former stops shared a physical location, not a step number. */
+export function readProbe(state: Record<string, string>): Probe {
+  return {
+    radius: probeRadius(readNumber(state, 'r', probeStart.radius, { min: 0, max: probeReach })),
+    angle: readNumber(state, 'a', probeStart.angle, { min: -Math.PI, max: Math.PI }),
+  }
+}
+
+/** A quick drag may skip the narrow ring between two pointer events.
+ * Remember the crossing without moving the point away from the finger.
+ * A tap or slider jump only samples its endpoint. */
+export function crossesPeak(previous: Probe, next: Probe) {
+  const peak = megi.windRadius
+  return (previous.radius - peak) * (next.radius - peak) < 0
+}
 
 export function windMap(width: number, height: number) {
   const portrait = width / height < 0.9

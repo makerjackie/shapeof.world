@@ -5,7 +5,7 @@ const pathology = [
   '表面完整。窝沟里的细菌能利用食物中的糖产酸。',
   '如果矿物质继续流失呢？白斑处的表面还完整。往前拖，看看它何时破开。',
   '表面破了一个洞。缺失的形状无法靠再矿化长回来。',
-  '洞口看起来不大，龋坏却可能在釉质下面向两侧铺开。',
+  '洞口看起来不大，里面却可能已经在釉质下面向两侧蛀开。',
   '病变越来越靠近牙髓，可能引起炎症。牙髓状况要由牙医检查判断。',
 ]
 const stages = ['完好', '白斑', '成洞', '进入牙本质', '靠近牙髓']
@@ -53,6 +53,18 @@ export function explain(v: Visit) {
   return scenes[shot].body
 }
 
+/** The heading. A question gives way to its answer once the picture has shown it. */
+export function heading(v: Visit) {
+  const { shot, value: t } = v
+  if (shot === 'canals' && t > 0.57) return '三条，有一根里藏着两条'
+  if (shot === 'mineral' && v.protect && t > 0.67) return '趁没破，还能补回一些'
+  if (shot === 'cavity' && decayStage(t) === 3) return '洞口不大，里面已经蛀开'
+  if (shot === 'cavity' && decayStage(t) > 3) return '再往里，就是牙髓'
+  if (shot === 'filling' && t >= SEATED.filling) return '补上了，只剩一圈细缝'
+  if (shot === 'implant' && t >= SEATED.implant) return '骨里的种植体，当了牙根'
+  return scenes[shot].title
+}
+
 export function track(v: Visit) {
   const t = v.value
   switch (v.shot) {
@@ -64,13 +76,13 @@ export function track(v: Visit) {
     case 'mineral':
       return { label: '早期变化', start: '白斑', end: v.protect ? '再矿化' : '产酸' }
     case 'cavity':
-      return { label: '龋坏进程', start: '浅', end: '', readout: stages[decayStage(t)], note: '示意进程，回拖可重看' }
+      return { label: '蛀牙的进程', start: '浅', end: '', readout: stages[decayStage(t)], note: '示意进程，回拖可重看' }
     case 'filling':
       return { label: '装回填料', start: '分离', end: '就位' }
     case 'endo':
       return {
         label: '清理与封闭',
-        start: '清理',
+        start: '治疗前',
         end: '',
         readout: t < CLEAN_END ? '清洁消毒' : t < SEAL_END ? '充填根管' : '修复开口',
       }

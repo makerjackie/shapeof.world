@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, ShaderMaterial } from 'three'
-import { clamp, locateProbe, mapHeight, megi, probeReach, windAt, windMap, type Probe } from './model'
+import { clamp, crossesPeak, locateProbe, mapHeight, megi, probeReach, windAt, windMap, type Probe } from './model'
 
 const segments = 7
 
@@ -70,7 +70,7 @@ export function WindTrails({ still, few }: { still: boolean; few: boolean }) {
 
 /** A pointer anywhere on the map moves the probe. The distance slider
  * provides the same measurement by keyboard or touch near the edges. */
-export function WindProbe({ probe, unit, onMove }: { probe: Probe; unit: string; onMove: (next: Probe) => void }) {
+export function WindProbe({ probe, found, unit, onMove }: { probe: Probe; found: boolean; unit: string; onMove: (next: Probe, crossed: boolean) => void }) {
   const surface = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 1, h: 1 })
   useLayoutEffect(() => {
@@ -83,11 +83,17 @@ export function WindProbe({ probe, unit, onMove }: { probe: Probe; unit: string;
   }, [])
   const locate = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
-    onMove(locateProbe(event.clientX - box.left, event.clientY - box.top, box.width, box.height))
+    const next = locateProbe(event.clientX - box.left, event.clientY - box.top, box.width, box.height)
+    onMove(next, event.type === 'pointermove' && crossesPeak(probe, next))
   }
   const { centreX, centreY, scale } = windMap(size.w, size.h)
-  const r = probe.radius * scale
+  const r = probe.radius * scale, ring = megi.windRadius * scale
   const x = centreX + r * Math.cos(probe.angle), y = centreY + r * Math.sin(probe.angle)
+  // Leave the newly discovered ring visible, even on the shallowest phone.
+  const near = found && r <= ring + 12
+  const side = near && Math.abs(x - centreX) > 0.75 * ring ? (x > centreX ? 'right' : 'left') : undefined
+  const below = near ? y > centreY + 8 : y < centreY - 7
+  const labelY = near && !side ? centreY + (below ? 1 : -1) * Math.max(ring - 8, Math.abs(y - centreY)) : y
   return (
     <div className="typhoon-probe" data-peak={probe.radius === megi.windRadius || undefined} ref={surface} aria-hidden="true"
       onPointerDown={event => {
@@ -98,13 +104,14 @@ export function WindProbe({ probe, unit, onMove }: { probe: Probe; unit: string;
       onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) locate(event) }}>
       <svg width="100%" height="100%">
         <circle className="extent" cx={centreX} cy={centreY} r={probeReach * scale} />
+        {found && probe.radius !== megi.windRadius && <circle className="peak" cx={centreX} cy={centreY} r={ring} />}
         <circle className="range" cx={centreX} cy={centreY} r={r} />
         <line x1={centreX} y1={centreY} x2={x} y2={y} />
         <circle cx={centreX} cy={centreY} r="2.5" />
         <circle className="pin" cx={x} cy={y} r="10" />
         <circle className="dot" cx={x} cy={y} r="4" />
       </svg>
-      <span style={{ left: clamp(x, 42, size.w - 42), top: y }} data-below={y < centreY - 7}>{Math.round(windAt(probe.radius))} {unit}</span>
+      <span style={{ left: clamp(x, 42, size.w - 42), top: labelY }} data-below={below} data-side={side}>{Math.round(windAt(probe.radius))} {unit}</span>
     </div>
   )
 }

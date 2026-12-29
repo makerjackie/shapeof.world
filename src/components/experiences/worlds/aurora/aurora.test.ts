@@ -6,7 +6,7 @@ import { stopsAt, survives, waits } from './air'
 import { fromMagnetic, toMagnetic } from './curtain'
 import { openHeights } from './land'
 import { edgeAt, edgeFor, heightInSky, noseAt, ringOver, ringWidth, sightAt } from './place'
-import { places } from './places'
+import { cities, places, placeStep, readPlace } from './places'
 import { pullOut, type Eye } from './pull'
 import { burstAt, burstSeconds, climbAt, climbTo, electronSpeed, levelAt, levels, levelStop, storm, stormKpAt, thinner, untilBump } from './story'
 
@@ -33,6 +33,17 @@ describe('where electrons stop', () => {
 })
 
 describe('who can see it', () => {
+  it('keeps the precise city from older links while grouping all three in one stop', () => {
+    expect(cities.map(c => c.id)).toEqual(['mohe', 'altay', 'beijing'])
+    expect(cities.map(c => sightAt(place(c.id).magnetic, 5))).toEqual(['low', 'camera', 'none'])
+    for (const city of cities) {
+      const id = readPlace({ mode: 'where', place: city.id, kp: '5' })
+      expect(id).toBe(city.id)
+      expect(placeStep(id)).toBe('china')
+    }
+    expect(placeStep(readPlace({ place: 'tromso' }))).toBe('tromso')
+    expect(readPlace({ place: 'nowhere' })).toBe('tromso')
+  })
   it('follows NOAA’s rule for the edge of the ring', () => {
     expect(edgeAt(0)).toBe(66); expect(edgeAt(9)).toBe(48); expect(edgeFor(48)).toBe(9)
     // Tromsø stays under the ring; farther south nothing changes.

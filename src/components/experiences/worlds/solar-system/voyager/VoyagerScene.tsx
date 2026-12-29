@@ -14,7 +14,7 @@ import { ribbon } from '../ribbon'
 import { kmToUnits, UNITS_PER_AU } from '../scale-model'
 import { Sky } from '../Sky'
 import { Pictures } from '../textures'
-import { bodyPosition, bodyTrack, covers, craftPosition, sampleTrack, worldPosition, DAY, type Ephemeris } from './ephemeris'
+import { bodyPosition, bodyTrack, covers, craftPosition, planetAfterArchive, sampleTrack, worldPosition, DAY, type Ephemeris } from './ephemeris'
 import { encounterNormal, isLocal, orbitPose, perspective, restorePose, shot, type CameraMode, type OrbitPose, type Sample } from './framing'
 import { sampleJourney, type Journey } from './journey'
 import { probeGeometry, probeMaterial } from './probe'
@@ -47,7 +47,9 @@ function Body({ id, data, sample, pictures, still }: {
   useEffect(() => () => globe.dispose(), [globe])
   useFrame(({ camera, size, gl }, dt) => {
     const { time, chapter, progress } = sample.current
-    if (id !== 'sun') {
+    if (time > data.end && id !== 'sun' && id !== 'pluto' && !BODIES[id].parent) {
+      globe.group.position.set(...worldPosition(planetAfterArchive(id as typeof PLANET_IDS[number], time)))
+    } else if (id !== 'sun') {
       const t = Math.min(time, data.end), track = bodyTrack(data, id, t)
       if (!track || !covers(track, t)) { globe.group.visible = false; return }
       globe.group.position.set(...worldPosition(sampleTrack(track, t)))

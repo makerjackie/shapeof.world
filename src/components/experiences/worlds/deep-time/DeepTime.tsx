@@ -39,7 +39,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   const live = useRef<Live>(null as unknown as Live), start = useRef<CityId>(first)
   if (!live.current) {
     const city = readOption(incoming, 'home', CITY_IDS, first), at = city === 'none' ? { lat: readNumber(incoming, 'lat', CITIES[first].lat, { min: -90, max: 90 }), lon: readNumber(incoming, 'lon', CITIES[first].lon, { min: -180, max: 180 }) } : CITIES[city]
-    const span = spanOf(incoming.span), age = readNumber(incoming, 'age', -1, { min: -1, max: AGE }); start.current = city
+    const span = readOption(incoming, 'span', ['drift', 'day'] as const, 'drift'), age = readNumber(incoming, 'age', -1, { min: -1, max: AGE }); start.current = city
     live.current = { span: age < 0 ? 'drift' : span, age: age < 0 ? 0 : clamp(age, 0, oldest(span)), playing: false, opening: age < 0 && !arrived, lat: at.lat, lon: at.lon, turn: ahead(), calm: worldPrefersReducedMotion() }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [city, setCity] = useState<CityId>(start.current), [picking, setPicking] = useState(false), [chosen, setChosen] = useState(false), [news, tell] = useState<News | null>(null), [sheet, setSheet] = useState(-1), [broken, setBroken] = useState(false), [settled, setSettled] = useState(false), [gone, setGone] = useState(false)
@@ -50,7 +50,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   const host = useRef<HTMLDivElement>(null), theatre = useRef<Theatre | null>(null), home = useRef<HTMLSpanElement>(null), equator = useRef<HTMLSpanElement>(null), now = useRef<HTMLSpanElement>(null)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
   const told = useRef(0), away = useRef(false)
-  const tick = useCallback((delta: number, fresh: News) => { told.current += delta; if (told.current < 0.05) return; told.current = 0; tell(old => (old && old.metres === fresh.metres && Math.abs(old.age - fresh.age) < 1e-7 && old.lat === fresh.lat ? old : { ...fresh, metres: fresh.metres ?? (old && Math.abs(old.age - fresh.age) < 8 ? old.metres : null) })) }, [])
+  const tick = useCallback((delta: number, fresh: News) => { told.current += delta; if (told.current < 0.05) return; told.current = 0; tell(old => (old && old.metres === fresh.metres && Math.abs(old.age - fresh.age) < 1e-7 && old.lat === fresh.lat ? old : { ...fresh, metres: fresh.metres ?? (old && Math.abs(old.age - fresh.age) < 8 ? old.metres : null), readAt: fresh.metres === null ? old?.readAt : fresh.age })) }, [])
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(host.current!, live.current, URLS) } catch (error) { console.error(error); setBroken(true); return }
@@ -60,7 +60,10 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
     }
     t.onPick = place => { setGone(!place); if (!place) return; setCity('none'); setChosen(true); change({ ...place, turn: ahead() }) }
     t.onTags = tags => { for (const [node, at] of [[home.current, tags.home], [now.current, tags.today], [equator.current, tags.line]] as const) if (node) { node.style.visibility = at ? 'visible' : 'hidden'; if (at) node.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)` }
-      if (now.current && tags.today && tags.home) now.current.toggleAttribute('data-above', tags.today[1] < tags.home[1]) }
+      if (now.current && tags.today && tags.home) { // never up among the buttons, nor under the name of the home
+        const above = tags.today[1] < tags.home[1] && tags.today[1] > (t.narrow ? 300 : 90); now.current.toggleAttribute('data-above', above)
+        if (Math.abs(tags.today[0] - tags.home[0]) < 68 && Math.abs(tags.today[1] + (above ? -20 : 20) - tags.home[1] + 31) < 24) now.current.style.visibility = 'hidden'
+      } }
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change])
   useEffect(() => { if (!gone) return; const k = setTimeout(() => setGone(false), 3200); return () => clearTimeout(k) }, [gone])
@@ -85,14 +88,17 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
   }
   /** One plain sentence about the home at the age on show. */
   const formed = !news || news.since >= 1000 || news.since >= news.age, range = news ? rangeOf(city, news.lat, news.age) : ([0, 0] as [number, number])
-  const lastGround = useRef<Ground>('land'), lastHere = useRef<Here>('mild'); if (news && news.metres !== null) { lastGround.current = groundOf(news.metres, news.warmest); lastHere.current = hereOf(lastGround.current, news.age, news.warmest, news.mean, news.rain) }
+  const lastGround = useRef<Ground>('land'), lastHere = useRef<Here>('mild'), known = news?.readAt !== undefined && Math.abs(news.readAt - news.age) < 8 // the picture of a far-off age may still be on its way
+  if (news && news.metres !== null) { lastGround.current = groundOf(news.metres, news.warmest); lastHere.current = hereOf(lastGround.current, news.age, news.warmest, news.mean, news.rain) }
   const unsure = range[1] - range[0] > UNSURE, parallel = (lat: number) => tx(lat >= 0 ? '北纬 {n}°' : '南纬 {n}°').replace('{n}', Math.abs(lat).toFixed(0))
   const sentence = () => {
     if (!news || news.age < 3.2) return tx(storyAt(age).title)
     if (!formed) return tx('{name}脚下这块地，还没长出来').replace('{name}', name)
-    const belt = beltOf(news.lat, ...range); return tx(unsure && belt !== 'either' ? '{name}大概{belt}，{ground}' : '{name}{belt}，{ground}').replace('{name}', name).replace('{belt}', tx(BELT[belt])).replace('{ground}', tx(GROUND[lastGround.current]))
+    const belt = beltOf(news.lat, ...range), sure = !unsure || belt === 'either'
+    if (!known) return tx(sure ? '{name}{belt}' : '{name}大概{belt}').replace('{name}', name).replace('{belt}', tx(BELT[belt]))
+    return tx(unsure && belt !== 'either' ? '{name}大概{belt}，{ground}' : '{name}{belt}，{ground}').replace('{name}', name).replace('{belt}', tx(BELT[belt])).replace('{ground}', tx(GROUND[lastGround.current]))
   }
-  const title = useSteady(sentence(), 160), world = tx(storyAt(age).text), text = useSteady(news && news.age > 12 && news.age <= 541 && formed && here !== 'day' ? `${tx(HERE[lastHere.current])}${english ? ' ' : ''}${world}` : world, 160), twin = useSteady(news ? tx(twinOf(news.lat, city === 'none' ? '' : CITIES[city].name)) : '', 160), gap = spread(...range)
+  const title = useSteady(sentence(), 160), world = tx(storyAt(age).text), text = useSteady(news && news.age > 12 && news.age <= 541 && formed && known && here !== 'day' ? `${tx(HERE[lastHere.current])}${english ? ' ' : ''}${world}` : world, 160), twin = useSteady(news ? tx(twinOf(news.lat, city === 'none' ? '' : CITIES[city].name)) : '', 160), gap = spread(...range)
 
   const steps: Step<Chapter>[] = [
     { id: 'open', chapter: 'home', title: tx('四亿多年前，你家在哪？'), enter: () => { away.current = false; setSheet(-1); setPicking(false); change({ span: 'drift', opening: true, playing: false, age: 0, turn: ahead() }) } },
@@ -161,7 +167,7 @@ export function DeepTime({ controls }: { controls: ExperienceControls }) {
     const at = along('day', ui.age), stops = STOPS.day
     return (
       <div className="wk-transport dt-ruler is-day" data-experience-overlay="true">
-        <p>{ui.age > 545 ? tx('大陆的样子是示意，那么久以前没人说得准') : ' '}</p>
+        {ui.age > 545 && <p>{tx('大陆的样子是示意，那么久以前没人说得准')}</p>}
         <div className="dt-day">
           <button type="button" className="wk-round" aria-label={tx(ui.playing ? '停下' : '播放')} title={tx(ui.playing ? '停下' : '播放')} onClick={() => change(ui.playing ? { playing: false } : { playing: true, ...(ui.age <= 0.5 ? { age: AGE - 1 } : {}) })}>{ui.playing ? <Pause aria-hidden="true" weight="fill" /> : <Play aria-hidden="true" weight="fill" />}</button>
           <div className="dt-clock"><time>{clockText(ui.age)}</time><span>{ago(ui.age)}</span></div>

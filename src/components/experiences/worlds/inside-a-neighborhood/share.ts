@@ -18,8 +18,8 @@ const moved: Record<string, StepId> = {
 const ranges = [[-90, 100], [-8, 90], [-100, 80], [-40, 40], [.03, 1.35], [3.4, 260], [3.4, 420]]
 
 export function restore(link: Record<string, string>): Guide {
-  const wanted = link.step && Object.hasOwn(moved, link.step) ? moved[link.step] : link.step
-  const step = readOption({ ...link, step: wanted ?? '' }, 'step', ids, 'home')
+  const wanted = readOption<string>(link, 'step', [...ids, ...Object.keys(moved)], 'home')
+  const step = moved[wanted] ?? (wanted as (typeof ids)[number])
   const p = start(step)
   if (step === 'storm') {
     // The street scene next door sends its own second of the same rain. It opens paused.

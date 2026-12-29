@@ -8,7 +8,7 @@ import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/shar
 import { useIncomingShareState, useStormJourney } from '~/lib/storm-to-garage/journey'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
-import { flight, flightEntries, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, probeRadius, probeReach, probeStart, probeStops, probeTask, settledWind, smooth, waveHeight, windAt, type FlightStage, type LoopStage, type Probe } from './model'
+import { flight, flightEntries, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, probeReach, probeStart, readProbe, settledWind, waveHeight, windAt, type FlightStage, type LoopStage, type Probe } from './model'
 import { Scene, type Live, type ModeId } from './Scene'
 import { StormSound } from './sound'
 import { WindProbe, WindProfile } from './WindMap'
@@ -21,7 +21,7 @@ const flightWords: Record<FlightStage, { title: string; text: string }> = {
   space: { title: '从太空靠近', text: '从太空看，云带沿着螺旋卷向中心。中间那一小点，就是我们要去的风眼。' },
   bands: { title: '穿过雨带', text: '一阵暴雨过后，云缝里又透出亮光。越靠近中心，风越急。' },
   sea: { title: '贴着海面飞', text: '浪有两三层楼高，浪尖被风撕碎，吹成一道道白沫。' },
-  wall: { title: '穿过眼墙', text: '这里的风最强。暖湿空气沿着眼墙急速上升，水汽凝结成云，暴雨随之落下。' },
+  wall: { title: '穿过眼墙', text: '暖湿空气沿着眼墙急速上升，水汽凝结成云，暴雨随之落下。' },
   eye: { title: '进到风眼', text: '外面还在下暴雨，这里却能看见蓝天。风眼里的空气缓缓下沉，逐渐变暖，云也就散开了。' },
 }
 const loopWords: Record<LoopStage, { title: string; text: string }> = {
@@ -31,11 +31,6 @@ const loopWords: Record<LoopStage, { title: string; text: string }> = {
   sink: { title: '在中心沉下来', text: '再看风眼里的另一团空气。它缓慢下沉，受到压缩而变暖，云滴逐渐蒸发。' },
 }
 
-const probes = {
-  centre: { title: '风眼中心', ask: '把测点拖到风眼正中。风速还剩多少？', answer: '风围着中心打转。在这个模型里，正中心的水平风速降到零。' },
-  peak: { title: '眼墙', ask: '把测点往外拉，找到风声最响的位置。', answer: '离中心约 14 公里，风速达到每秒 75 米。强风环绕着平静的风眼。' },
-  outer: { title: '外围雨带', ask: '把测点拖到更远的云带，听风声怎样变化。', answer: '越过眼墙后，风速逐渐下降。外围雨带里仍会有强风和暴雨。' },
-} as const
 /** Starting winds make the effect visible even when entering directly from a link or another chapter. */
 const temperatures = [
   { id: 'warm', sea: 29, wind: 20, title: '暖海上长出台风' },
@@ -58,10 +53,8 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const [loop, setLoop] = useState(() => readNumber(incoming, 'air', 0.04, { min: 0, max: 1 }))
   const [sea, setSea] = useState(() => readNumber(incoming, 'sea', megi.sea, { min: 20, max: 30 }))
   const [wind, setWind] = useState(() => readNumber(incoming, 'wind', megi.wind, { min: 8, max: 110 }))
-  const [probe, setProbe] = useState<Probe>(() => ({
-    radius: probeRadius(readNumber(incoming, 'r', probeStart.radius, { min: 0, max: probeReach })),
-    angle: readNumber(incoming, 'a', probeStart.angle, { min: -Math.PI, max: Math.PI }),
-  }))
+  const [probe, setProbe] = useState(() => readProbe(incoming))
+  const [found, setFound] = useState(() => probe.radius === megi.windRadius || readBoolean(incoming, 'found', false))
   const [playing, setPlaying] = useState(() => !calm && (!arrived || mode === 'look' || mode === 'wind'))
   const [view, setView] = useState(0)
   const [trace, setTrace] = useState<number[]>([])
@@ -69,15 +62,13 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     mode,
     ...(mode === 'look' && close ? { close: 1 }
       : mode === 'fly' ? { at: Math.round(at * 1000) / 1000, ...(sky ? { up: 1 } : {}) }
-        : mode === 'wind' ? { r: probe.radius, a: Number(probe.angle.toFixed(3)) }
+        : mode === 'wind' ? { r: probe.radius, a: Number(probe.angle.toFixed(3)), ...(found && probe.radius !== megi.windRadius && { found: 1 }) }
           : mode === 'cut' ? { air: Math.round(loop * 1000) / 1000 }
             : mode === 'tune' ? { sea, wind: Math.round(wind) } : {}),
   }
   const trail = useStormJourney('eye', windState, incoming)
   useShareableState({ state: trail.state ?? windState })
 
-  const [demonstrating, setDemonstrating] = useState(false)
-  const sweep = useRef<{ from: number; to: number; age: number } | null>(null)
   const live = useRef<Live>({ mode, ambient: !calm, close, sky, flight: at, loop, sea, wind, hours: 0, probe, playing, seek: 0, wait: false })
   const told = useRef({ clock: 0, traced: 0 })
   // Unlock only on a real gesture. The site preference is shared, but the
@@ -124,12 +115,6 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     live.current.playing = false
     live.current.ambient = false
     setPlaying(false)
-    if (sweep.current) {
-      live.current.probe = { ...live.current.probe, radius: sweep.current.to }
-      setProbe(live.current.probe)
-      sweep.current = null
-      setDemonstrating(false)
-    }
   }, [calm])
 
   const run = (next: boolean) => {
@@ -137,16 +122,14 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     live.current.ambient = next
     setPlaying(next)
   }
-  const moveProbe = (next: Probe) => { live.current.probe = next; setProbe(next) }
-  const measure = (next: Probe) => {
-    sweep.current = null
-    setDemonstrating(false)
-    moveProbe(next)
+  const measure = (next: Probe, crossed = false) => {
+    live.current.probe = next
+    setProbe(next)
+    if (crossed || next.radius === megi.windRadius) setFound(true)
   }
-  const demonstrate = (to: number) => {
-    setDemonstrating(!calm)
-    if (calm) moveProbe({ ...live.current.probe, radius: to })
-    else sweep.current = { from: live.current.probe.radius, to, age: 0 }
+  const resetProbe = () => {
+    setFound(false)
+    measure(probeStart)
   }
   const lookUp = (next: boolean) => {
     live.current.sky = next
@@ -155,18 +138,14 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const enter = (next: ModeId, where = 0, toSky = false) => {
     live.current.mode = next
     lookUp(toSky)
-    setDemonstrating(false)
     sound.current?.cancelShots()
-    sweep.current = null
     live.current.seek++
     live.current.wait = false
     live.current.close = next === 'look' && where === 1
     setClose(live.current.close)
     if (next === 'fly') { live.current.flight = where; setAt(where) }
     if (next === 'cut') { live.current.loop = where; setLoop(where) }
-    if (next === 'wind') {
-      moveProbe({ radius: where, angle: probeStart.angle })
-    }
+    if (next === 'wind') resetProbe()
     if (next === 'tune') {
       const { sea, wind } = atTemperature(where)
       Object.assign(live.current, { sea, wind, hours: 0 })
@@ -190,13 +169,6 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
         if (!now.wait) now.loop += delta / loopSeconds
         if (now.loop >= 1) { now.loop = 1; now.playing = false; setLoop(1); setPlaying(false) }
       }
-    }
-    if (mode === 'wind' && sweep.current) {
-      const pan = sweep.current
-      pan.age += delta
-      now.probe = { ...now.probe, radius: Math.round((pan.from + (pan.to - pan.from) * smooth(0, 0.8, pan.age)) * 2) / 2 }
-      setProbe(now.probe)
-      if (pan.age >= 0.8) { sweep.current = null; setDemonstrating(false) }
     }
     const clock = told.current
     clock.clock += delta
@@ -229,16 +201,21 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
 
   const place = flight(at), stage = flightStageAt(at), air = heatLoop(loop)
   const settled = settledWind(sea)
-  const task = probeTask(probe.radius)
-  const sample = probes[task.id]
-  const probeTitle = task.id === 'centre' && !task.reached ? '风眼里' : task.id === 'peak' && task.reached ? '眼墙 · 最强风' : sample.title
-  const probeText = task.reached ? sample.answer : task.id === 'peak' && probe.radius > megi.windRadius
-    ? '已经越过最强风了。往中心拖一点，听风声怎么变。' : sample.ask
+  const probeTitle = found ? '最强的风在眼墙' : '哪里风最大？'
+  const probeText = !found
+    ? '拖动云图上的橙点，比一比各处的风速。'
+    : probe.radius === 0 ? '模型里，风眼正中的水平风速为零。最强的风围着它转。'
+      : probe.radius > megi.windRadius ? '离中心约 14 公里处风最强。外围仍有强风暴雨。'
+        : '橙圈离中心约 14 公里。往里或往外，风都变小了。'
   const trend = settled > wind + 1.5 ? 'up' : wind < 10.8 ? 'gone' : settled < wind - 1.5 ? 'down' : 'even'
+  // Four steps change the water; each says what is new about it.
+  const water = atTemperature(sea).id
   const trendWords = {
     gone: { title: '台风散掉了', text: '冷海水供给的水汽少，眼墙已经散开。试试把水温升回 29 °C。' },
-    up: { title: '台风在变强', text: '暖海水不断补充水汽。随着风速上升，原本分散的云团逐渐围出风眼。' },
-    down: { title: '台风在变弱', text: '海水变凉，供给的水汽减少。风速下降时，留意风眼怎样被云填满。' },
+    up: water === 'hot' ? { title: '海水更热，长得更强', text: '水汽给得更足，风速还能往上走。' }
+      : { title: '暖海上长出台风', text: '暖海水不断补充水汽。随着风速上升，原本分散的云团逐渐围出风眼。' },
+    down: water === 'cold' ? { title: '海水太凉，台风撑不住', text: '供给的水汽所剩不多，风一路慢下来，眼墙也会散开。' }
+      : { title: '海水凉几度，风就弱了', text: '海水变凉，供给的水汽减少。风速下降时，留意风眼怎样被云填满。' },
     even: { title: '风速趋于稳定', text: '在这个模型里，风速已接近当前水温能维持的水平。换个水温，看它怎样变化。' },
   }[trend]
 
@@ -246,19 +223,19 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     { chapter: 'look', id: 'orbit', title: tx('飞进台风眼'), enter: () => enter('look') },
     { chapter: 'look', id: 'opening', title: tx('风眼有多大？'), enter: () => enter('look', 1) },
     ...flightStages.map(id => ({ chapter: 'fly' as const, id: 'fly-' + id, title: tx(flightWords[id].title), enter: () => enter('fly', (calm ? flightStops : flightEntries)[id]), seconds: 21 })),
-    ...probeStops.map(point => ({ chapter: 'wind' as const, id: point.id, title: tx(probes[point.id].title), enter: () => enter('wind', point.start), show: () => demonstrate(point.goal) })),
+    { chapter: 'wind', id: 'peak', title: tx('哪里风最大？'), enter: () => enter('wind'), seconds: 12 },
     ...loopStages.map(id => ({ chapter: 'cut' as const, id: 'cut-' + id, title: tx(loopWords[id].title), enter: () => enter('cut', loopStarts[id]), seconds: 11 })),
     ...temperatures.map(point => ({ chapter: 'tune' as const, id: point.id, title: tx(point.title), enter: () => enter('tune', point.sea), seconds: 9 })),
   ]
   const now = mode === 'look' ? (close ? 'opening' : 'orbit') : mode === 'fly' ? 'fly-' + stage
-    : mode === 'wind' ? task.id : mode === 'cut' ? 'cut-' + air.stage : atTemperature(sea).id
+    : mode === 'wind' ? 'peak' : mode === 'cut' ? 'cut-' + air.stage : atTemperature(sea).id
 
   return (
     <WorldStage id="typhoon-eye" label={tx('飞进台风眼')} controls={controls}>
       <Scene mode={mode} live={live} view={view} sound={sound} onAtlas={setObserved} onTick={onTick} />
 
       {mode === 'look' && !close && (
-        <WorldTitle opening kicker={observed ? tx('台风鲇鱼 · 2010 年 10 月 17 日') : tx('台风鲇鱼 · 示意云层')} title={tx('飞进台风眼')} text={tx('从太空俯冲到海面，穿过风最强的那圈云，抬头看看风眼里的天空。')}>
+        <WorldTitle opening kicker={observed ? tx('台风鲇鱼 · 2010 年 10 月 17 日') : tx('台风鲇鱼 · 示意云层')} title={tx('飞进台风眼')} text={tx('从太空一路飞到海面。穿过这圈云，里面还下雨吗？')}>
           <Action outline icon={AirplaneTilt} onClick={() => enter('fly')}>{tx('飞进去')}</Action>
           {trail.links}
         </WorldTitle>
@@ -294,7 +271,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
 
       {mode === 'wind' && (
         <>
-          <WindProbe probe={probe} unit={tx('米/秒')} onMove={measure} />
+          <WindProbe probe={probe} found={found} unit={tx('米/秒')} onMove={measure} />
           <WorldTitle key={now} className="typhoon-gauge" kicker={observed ? tx('鲇鱼 2010 · 卫星云图与模拟风场') : tx('鲇鱼 · 示意云层与模拟风场')}
             title={<span aria-live="polite">{tx(probeTitle)}</span>} text={tx(probeText)}>
             <Facts items={[
@@ -338,7 +315,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
         </>
       )}
 
-      <StepBar world="typhoon-eye" label={tx('选择体验')} steps={steps} now={now} shown={mode === 'wind' && (task.reached || demonstrating)} chapters={[
+      <StepBar world="typhoon-eye" label={tx('选择体验')} steps={steps} now={now} chapters={[
         { id: 'look', label: tx('俯瞰'), icon: Planet },
         { id: 'fly', label: tx('飞进去'), icon: AirplaneTilt },
         { id: 'wind', label: tx('测风'), icon: Wind },
@@ -355,7 +332,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
         }} />
         <Tool icon={ArrowCounterClockwise} label={mode === 'wind' ? tx('测点复位') : tx('视角复位')}
           onClick={() => {
-            if (mode === 'wind') measure({ radius: task.start, angle: probeStart.angle })
+            if (mode === 'wind') resetProbe()
             else { lookUp(false); setView(count => count + 1) }
           }} />
       </Tools>

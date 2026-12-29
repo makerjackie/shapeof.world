@@ -31,7 +31,7 @@ import {
 import { aim, blend, ease } from './camera'
 import { assembly } from './restorations'
 import { landmarks } from './exhibit'
-import { demos, explain, guidedVisit, track } from './guide'
+import { demos, explain, guidedVisit, heading, track } from './guide'
 import { anatomy, scenes } from './story'
 
 describe('a reversible visit', () => {
@@ -85,6 +85,14 @@ describe('a reversible visit', () => {
       expect(explain({ ...arrive(shot), value: 0.58 })).toBe(scenes[shot].body)
       expect(explain({ ...arrive(shot), value: 1 })).not.toBe(scenes[shot].body)
     }
+  })
+  it('lets the heading answer its own question once the picture has', () => {
+    for (const shot of ['canals', 'cavity', 'filling', 'implant'] as const) {
+      expect(heading({ ...arrive(shot), value: 0 })).toBe(scenes[shot].title)
+      expect(heading({ ...arrive(shot), value: 1 })).not.toBe(scenes[shot].title)
+    }
+    expect(heading({ ...arrive('mineral'), value: 1, protect: false })).toBe(scenes.mineral.title)
+    expect(heading({ ...arrive('mineral'), value: 1, protect: true })).not.toBe(scenes.mineral.title)
   })
   it('uses the short way around the tooth even after an interrupted turn', () => {
     const f = { x: 0, y: 0, z: 0, yaw: 3.1, pitch: 0, roll: 0, radius: 34, px: 200, py: 250 }

@@ -226,6 +226,8 @@
   "这一天的几点": "Time of day",
   "{name}脚下这块地，还没长出来": "The ground under {name} had not formed yet",
   "{name}{belt}，{ground}": "{name} was {belt}, {ground}",
+  "{name}{belt}": "{name} was {belt}",
+  "{name}大概{belt}": "{name} was probably {belt}",
   "纬度和今天的{place}差不多。": "About as far from the equator as {place} is today.",
   "换一套模型算，南北能差 {km} 公里。": "Other models put it up to {km} km farther north or south.",
   "在赤道上": "on the equator",

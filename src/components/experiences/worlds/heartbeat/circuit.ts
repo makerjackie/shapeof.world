@@ -64,13 +64,15 @@ export function locate(c: Circuit, at: number, pose: Pose, out: T.Vector3): T.Ve
   }
   return out
 }
-/** Millimetres per millisecond. In the sketched parts it is simply steady. */
+/** The aorta comes down behind the heart for this long. The cell shows through the wall there, as if it were still inside. */
+const BEHIND_HEART = 95
+/** Millimetres per millisecond. In the sketched parts it is steady: quick down the aorta, slow in the small vessels. */
 export function paceAt(c: Circuit, at: number, pose: Pose): number {
   const { starts, heart } = c
   if (at < starts.lungs) return speedAt(at, heart.routes.right_lower, pose)
   if (at < starts.la) return .075
   if (at < starts.body) return speedAt(at - starts.la, heart.routes.left_b, pose)
-  return .12
+  return at < starts.body + BEHIND_HEART ? .4 : .12
 }
 /** 0 carries little oxygen, 1 fully loaded. */
 export function oxygenAt(c: Circuit, at: number): number {

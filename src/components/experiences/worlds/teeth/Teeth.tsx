@@ -38,7 +38,7 @@ import { Scene } from './Scene'
 import { PitRulers, WidthResult, mm } from './Prediction'
 import { landmarks } from './exhibit'
 import { useFoley, type FoleyCue } from './foley'
-import { canClose, demos, explain, guidedVisit, repeatable, track } from './guide'
+import { canClose, demos, explain, guidedVisit, heading, repeatable, track } from './guide'
 import {
   CHAPTERS,
   ENTRANCE,
@@ -62,7 +62,7 @@ import { anatomy, chapters, scenes } from './story'
 import './styles/teeth.css'
 
 const glyph = { look: Tooth, inside: StackSimple, decay: HourglassMedium, repair: Stethoscope, bite: ArrowsInLineVertical }
-const kickers = { look: '微距观察', inside: '牙体结构', decay: '龋坏示意', repair: '修复示例', bite: '牙列示意' }
+const kickers = { look: '微距观察', inside: '牙体结构', decay: '蛀牙示意', repair: '修复示例', bite: '牙列示意' }
 const voices: Partial<Record<Part, FoleyCue>> = {
   dentin: 'dentin',
   pulp: 'pulp',
@@ -83,7 +83,7 @@ const voices: Partial<Record<Part, FoleyCue>> = {
 const articles = [
   ['解剖与结构', 'https://www.mouthhealthy.org/all-topics-a-z/tooth'],
   ['髓室位置测量', 'https://pubmed.ncbi.nlm.nih.gov/25146010/'],
-  ['龋坏与再矿化', 'https://www.nidcr.nih.gov/health-info/tooth-decay/more-info/tooth-decay-process'],
+  ['蛀牙与再矿化', 'https://www.nidcr.nih.gov/health-info/tooth-decay/more-info/tooth-decay-process'],
   ['补牙', 'https://www.nidcr.nih.gov/health-info/dental-fillings'],
   ['根管治疗', 'https://www.aae.org/patients/root-canal-treatment/what-is-a-root-canal/'],
   ['牙冠修复', 'https://www.mouthhealthy.org/all-topics-a-z/crowns'],
@@ -111,7 +111,8 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
     opening = shot === 'whole',
     predicting = shot === 'predict' && !v.done,
     result = shot === 'predict' && v.done && v.value >= 0.999,
-    { chapter, title } = scenes[shot]
+    { chapter } = scenes[shot],
+    title = heading(v)
   const pins = landmarks(v),
     focus = part ? anatomy[part] : null,
     progress = track(v)
@@ -336,7 +337,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
           key={shot}
           className="teeth-words"
           opening={opening}
-          kicker={opening ? tx('下颌第一恒磨牙') : shot === 'predict' ? tx('长期龋坏示例') : tx(kicker)}
+          kicker={opening ? tx('下颌第一恒磨牙') : shot === 'predict' ? tx('蛀了很久的一颗牙') : tx(kicker)}
           title={tx(title)}
           text={tx(explain(v)).replace('{w}', mm(ENTRANCE.mm))}
         >

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, Atom, CaretLeft, CaretRight, Flask, Lightbulb } from '@phosphor-icons/react'
 import { useExperienceI18n } from '~/i18n/experience'
-import { Action } from '../../world-kit'
+import { Action } from '~/components/experiences/world-kit'
 import { cabinetTransform, type CabinetBounds } from './cabinet-motion'
 import { displayImageFor } from './display-images'
 import { chineseNames, elements, familyOf, sourceFor, type Element } from './element-model'

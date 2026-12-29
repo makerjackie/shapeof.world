@@ -7,7 +7,7 @@
  * second comes down from the leaf and branches.
  * Lengths are micrometres; the sizes are typical ones.
  */
-import { BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three'
+import { BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, FrontSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Quaternion, SphereGeometry, Vector3, type ShaderMaterial } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { seeded } from './body'
 import { glow, type Optics } from './optics'
@@ -226,14 +226,20 @@ export function createWeed(shared: Optics, detail: number) {
     const own = { uAside: { value: home ? 0 : 1 } }, make = () => home ? wall() : wall(12, 24), glass = make(), ribbon = net ? make() : home ? band() : band(84, 4)
     for (const geometry of [glass, ribbon]) { for (const [name, list, width] of attributes) geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(list), width)); geometry.instanceCount = count }
     add(glass, glow(shared, { vertexShader: wallVertex, fragmentShader: wallFragment, side: BackSide, uniforms: { ...own, uFront: { value: 0 } } }), 7)
+    /** Ribbons that fade away in front of somebody. Faded, they must not cut holes in whoever stands behind. */
+    let veil: ShaderMaterial | undefined
     if (net) {
       add(ribbon, glow(shared, { vertexShader: netVertex, fragmentShader: netFragment, side: BackSide, uniforms: { ...own, uFront: { value: 0 } } }), 7.05)
       add(ribbon, glow(shared, { vertexShader: netVertex, fragmentShader: netFragment, side: FrontSide, uniforms: { ...own, uFront: { value: 1 } } }), 7.1)
       if (home) add(crust(random), glow(shared, { vertexShader: crustVertex, fragmentShader: crustFragment, side: FrontSide, depthWrite: true, late: true }), 7.3)
-    } else add(ribbon, glow(shared, { vertexShader: bandVertex, fragmentShader: bandFragment, side: DoubleSide, depthWrite: true, uniforms: own }), 7.1)
+    } else {
+      const faint = glow(shared, { vertexShader: bandVertex, fragmentShader: bandFragment, side: DoubleSide, depthWrite: true, uniforms: own })
+      add(ribbon, faint, 7.1)
+      if (!home) veil = faint
+    }
     add(glass, glow(shared, { vertexShader: wallVertex, fragmentShader: wallFragment, side: FrontSide, uniforms: { ...own, uFront: { value: 1 } } }), 7.2)
     all.add(group)
-    return { group, middle, reach }
+    return { group, middle, reach, veil }
   })
   return { group: all, threads }
 }

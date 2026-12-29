@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coreRate, driftAt, innerRadius, outerRadius, outerRate, renewalAngle, shearAt, vortexPhase } from './vortex'
-import { between, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, flight, flightEntries, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeRadius, probeReach, probeStops, probeTask, pressureFor, risingAir, senses, settledWind, lightingPhase, eyeLayerRates, wallTurn, waveHeight, windAt, windMap } from './model'
+import { between, cloudVeil, cutView, crossesPeak, eyeOpening, eyePitch, eyeStart, eyeStops, flight, flightEntries, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, locateProbe, megi, nextWind, plates, probeRadius, probeReach, probeStart, readProbe, pressureFor, risingAir, senses, settledWind, lightingPhase, eyeLayerRates, wallTurn, waveHeight, windAt, windMap } from './model'
 
 const after = (wind: number, sea: number, hours: number) => nextWind(wind, sea, hours)
 
@@ -179,7 +179,7 @@ describe('the flight', () => {
 })
 
 describe('wind probe', () => {
-  it.each([[390, 844], [844, 390], [1440, 900], [320, 568]])('projects distances without stretching at %i × %i', (w, h) => {
+  it.each([[390, 844], [360, 640], [844, 390], [667, 375], [1440, 900], [320, 568]])('projects distances without stretching at %i × %i', (w, h) => {
     const { centreX, centreY, scale } = windMap(w, h)
     expect(locateProbe(centreX, centreY, w, h).radius).toBe(0)
     expect(scale * probeReach).toBeLessThan(Math.min(centreX, centreY, w - centreX, h - centreY))
@@ -193,17 +193,28 @@ describe('wind probe', () => {
     }
     expect(locateProbe(2 * w, -h, w, h).radius).toBe(probeReach)
   })
-  it('credits a goal only when the probe actually reaches it, including a shared point', () => {
-    for (const { start, goal, id } of probeStops) {
-      expect(probeTask(start)).toMatchObject({ id, reached: false })
-      expect(probeTask(goal)).toMatchObject({ id, reached: true })
+  it('opens old centre, eyewall and outer-band shares at the same point on the one map', () => {
+    for (const r of [5, 0, 10, 14, 29, 54, 60]) {
+      const point = readProbe({ mode: 'wind', r: String(r), a: '-1.73' })
+      expect(point).toEqual({ radius: r, angle: -1.73 })
+      expect(windAt(point.radius) === megi.wind).toBe(r === 14)
     }
-    for (const r of [8, 10, 13.5, 14.5, 21.5]) expect(probeTask(r)).toMatchObject({ id: 'peak', reached: false })
-    expect(probeTask(60)).toMatchObject({ id: 'outer', reached: true })
+    expect(readProbe({})).toEqual(probeStart)
+    expect(probeStart.radius).toBe(0)
+    expect(readProbe({ r: 'bad', a: 'NaN' })).toEqual(probeStart)
     expect(probeRadius(-100)).toBe(0)
     expect(probeRadius(200)).toBe(60)
     expect(probeRadius(13.51)).toBe(13.5)
     expect(probeRadius(14.48)).toBe(14.5)
+  })
+
+  it('samples a skipped maximum only on a continuous drag, in either direction', () => {
+    const at = (radius: number) => ({ radius, angle: .8 })
+    expect(crossesPeak(at(13.5), at(17))).toBe(true)
+    expect(crossesPeak(at(45), at(4))).toBe(true)
+    expect(crossesPeak(at(14), at(21))).toBe(false)
+    expect(crossesPeak(at(0), at(13.5))).toBe(false)
+    expect(crossesPeak(at(24), at(14.5))).toBe(false)
   })
 
   it('gives the map a small magnetic target without rounding the adjacent slider steps', () => {

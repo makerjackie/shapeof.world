@@ -10,7 +10,7 @@ import { useExperienceI18n } from '~/i18n/experience'
 import { cuts, type CutId } from './cow-data'
 import { GAP, layout, onPage, type Box, type Cow, type Place, type StepId } from './layout'
 import { cutAt, isCut, KNIFE, LINES, meatIn, PIECES, PLATE, REGIONS, regionOf, TRIPE, type Region } from './regions'
-import regionsUrl from './regions.png?url'
+import regionsUrl from './regions.png?url&no-inline'
 import { openWall, type Wall } from './wall'
 import { divisions, shareKg, SHARES, type Share } from './yield-model'
 

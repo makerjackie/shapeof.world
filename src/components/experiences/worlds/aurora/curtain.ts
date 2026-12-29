@@ -108,7 +108,7 @@ void main() {
 const fragment = /* glsl */`
 precision highp float; precision highp sampler2D;
 varying vec3 vWay, vBend; varying vec4 vFlow; varying vec2 vAt; varying float vSheet;
-uniform sampler2D uColour, uNoise; uniform float uTime, uPower, uMirror, uOne, uRed, uEnergy; uniform vec3 uTint;
+uniform sampler2D uColour, uNoise; uniform float uTime, uPower, uMirror, uOne, uRed, uEnergy, uFast; uniform vec3 uTint;
 ${eyeGlsl}
 float wave(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return textureLod(uNoise, (i + f + .5) / 256., 0.).r; }
 vec4 colour(float h, float fast) {
@@ -131,7 +131,7 @@ void main() {
   float bold = .5 + .4 * wild, ray = mix(1., .25 + 1.6 * a * a + .25 * a, .8);
   ray *= mix(1., .22 + 1.56 * c, kc * min(1., bold)); ray *= mix(1., .35 + 1.3 * e, ke * min(1., bold)); ray *= mix(1., .5 + f, kf * bold * .8); ray *= mix(1., .65 + .7 * g, kg * bold * .7);
   ray += .35 * wild * max(0., ray - 1.1) * ray;
-  float fast = mix(vFlow.y * (.55 + .5 * ray), uEnergy, uOne), reach = 60. + 230. * mix(.5, c, kc) * (.4 + .9 * a);
+  float fast = mix(vFlow.y * uFast * (.55 + .5 * ray), uEnergy, uOne), reach = 60. + 230. * mix(.5, c, kc) * (.4 + .9 * a);
   vec4 k = colour(h, fast);
   vec3 light = k.rgb * uTint * exp(-max(0., h - 128.) / reach) * ray * path + vec3(1., .055, .13) * k.a * (.35 + .8 * a) * broad * uRed;
   // On the rim of a thin triangle the values passed down can overshoot; keep the light within reason.
@@ -174,7 +174,7 @@ export class Curtains {
     const half = Uint16Array.from(colourTable(), v => T.DataUtils.toHalfFloat(v))
     this.colour = new T.DataTexture(half, table.width, table.rows * 2, T.RGBAFormat, T.HalfFloatType); this.colour.minFilter = this.colour.magFilter = T.LinearFilter; this.colour.needsUpdate = true
     this.uniforms = {
-      ...eye, uColour: { value: this.colour }, uNoise: { value: this.grain }, uTime: { value: 0 }, uPower: { value: 1 }, uMirror: { value: 0 }, uDome: { value: 0 }, uOne: { value: 0 }, uEnergy: { value: 4 }, uRed: { value: 1 }, uTint: { value: new T.Vector3(1, 1, 1) }, uSpan: { value: 130 }, uCount: { value: points / 2 }, uHere: { value: 0 }, uHour: { value: 0 },
+      ...eye, uColour: { value: this.colour }, uNoise: { value: this.grain }, uTime: { value: 0 }, uPower: { value: 1 }, uMirror: { value: 0 }, uDome: { value: 0 }, uOne: { value: 0 }, uEnergy: { value: 4 }, uFast: { value: 1 }, uRed: { value: 1 }, uTint: { value: new T.Vector3(1, 1, 1) }, uSpan: { value: 130 }, uCount: { value: points / 2 }, uHere: { value: 0 }, uHour: { value: 0 },
       uEdge: { value: 60 }, uWide: { value: 9 }, uWild: { value: 0.6 }, uSpread: { value: 0.2 }, uBurst: { value: new T.Vector3(0, 1, 0) }, uGroups: { value: new T.Vector3(0.35, 1, 0.5) }, uEast: { value: new T.Vector3() }, uNorth: { value: new T.Vector3() }, uStop: { value: 110 }, uRain: { value: 0 },
     }
     this.material = new T.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: this.uniforms, depthTest: false, depthWrite: false, side: T.DoubleSide, ...adding })

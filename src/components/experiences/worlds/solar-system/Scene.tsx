@@ -144,7 +144,9 @@ function Director({ view, onEstimate, live, flight, names, reset, still, blocked
       g.group.position.copy(n.p).multiplyScalar(shrink); g.group.scale.setScalar(n.r * shrink); g.group.quaternion.copy(n.q)
       nearest = Math.min(nearest, Math.max((far - n.r * 1.06) * shrink, .004))
       const close = view.mode === 'visit' && !view.orbit && view.body === id
-      g.near = close || pixels * gl.getPixelRatio() > 220
+      // Do not request a close-up during the opening portrait just because the
+      // screen has a high pixel ratio. The sharper map starts when selected or zoomed.
+      g.near = close || (view.mode !== 'family' || d.zoom < .95) && pixels * gl.getPixelRatio() > 220
       g.pixelRatio = gl.getPixelRatio()
       g.showRings = !(id === 'uranus' && inRow(view))
       g.glarePower = view.mode === 'time' ? .095 : view.mode === 'real' && view.step === 'apart' ? .25 : 1

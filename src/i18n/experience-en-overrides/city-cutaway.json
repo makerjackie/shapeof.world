@@ -146,5 +146,8 @@
   "泵站": "Pump house",
   "城市剖面": "Section through the city",
   "三维画面暂时无法显示。": "The 3D view is unavailable right now.",
-  "再次加载场景": "Load it again"
+  "再次加载场景": "Load it again",
+  "桩短了，楼就歪了": "With short piles, the building leans",
+  "河面一低，水自己流走": "The river drops, the rain runs out",
+  "泵一停，水就漫上来": "Stop the pumps and the water rises"
 }

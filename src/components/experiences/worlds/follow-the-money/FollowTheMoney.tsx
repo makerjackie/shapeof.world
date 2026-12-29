@@ -146,7 +146,7 @@ function Bench({ locale, controls }: { locale: Locale; controls: ExperienceContr
       <div ref={root} className="ftm" data-at={t.stack ? 'stack' : t.at} data-land={t.land} data-painted={view.painted || undefined} data-cutting={cutting || undefined} lang={locale === 'zh' ? 'zh-CN' : 'en'}>
         {t.stack ? <Suspense fallback={null}><StackView land={t.land} locale={locale} reduced={reduced} /></Suspense> : <>
           <canvas ref={canvas} className="ftm-table" role="img" aria-label={line(
-            `木桌上一张示意的一百元纸券，按去向裁成五条：${HANDS.map((hand, i) => `${nameOf(t.goods, hand, 'zh')} ${prices[i]}`).join('，')}。`,
+            '木桌上一张示意的一百元纸券，按去向裁成五条：' + HANDS.map((hand, i) => `${nameOf(t.goods, hand, 'zh')} ${prices[i]}`).join('，') + '。',
             `A sample 100 ticket on a wooden table, cut into five strips: ${HANDS.map((hand, i) => `${nameOf(t.goods, hand, 'en')} ${prices[i]}`).join(', ')}.`)} />
           <div className="ftm-light" />
           <div className="ftm-marks" aria-hidden={!view.painted && t.cuts === 0}>
@@ -158,7 +158,7 @@ function Bench({ locale, controls }: { locale: Locale; controls: ExperienceContr
             {GOODS.map((goods) => <button key={goods} type="button" aria-pressed={t.goods === goods} data-goods={goods} onClick={() => act((now) => buy(now, goods))}><img src={PICTURES[goods]} alt="" /><span>{goodsName(goods, locale)}</span></button>)}
           </div>}
           {/* A side road: under the note on a wide table, beside it on an upright phone, among the round buttons on a phone held sideways. */}
-          {pile && <button type="button" className="ftm-heap" data-experience-overlay="true" onClick={heap}><Stack aria-hidden="true" /><span>{locale === 'zh' ? <>把一辈子的钱<wbr />叠起来</> : heaped}</span></button>}
+          {pile && <button type="button" className="ftm-heap" data-experience-overlay="true" onClick={heap}><Stack aria-hidden="true" /><span>{locale === 'zh' ? <>{'把一辈子的钱'}<wbr />{'叠起来'}</> : heaped}</span></button>}
           {words.basis && <p className="ftm-basis" data-experience-overlay="true">{words.basis}</p>}
         </>}
         {t.stack && <button type="button" className="ftm-back" data-experience-overlay="true" onClick={() => act((now) => ({ ...now, stack: false }))}><CaretLeft aria-hidden="true" />{line('回到桌上', 'Back to the table')}</button>}

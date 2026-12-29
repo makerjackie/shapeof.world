@@ -245,7 +245,9 @@ export function KakeyaNeedle({ controls }: { controls: ExperienceControls }) {
       while (orders.current.length) {
         const order = orders.current.shift()!
         reached = 0
-        if (order === 'show') { begin('try'); demo = true } else begin(order)
+        // Asked again before the turn is over: finish it, so that pressing Next in a hurry still moves on.
+        if (order === 'show' && demo) t = TURN
+        else if (order === 'show') { begin('try'); demo = true } else begin(order)
       }
       flow(dt)
       draw()

@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { GATE, LOBBY } from './bridge'
 import { Batch, group, painted, panel, pi } from './craft'
-import { BENCHES, BOARDS, BOARD_READ, DESKS, gateAngle, WAITING } from './concourse'
-import type { Shot } from './model'
+import { BENCHES, BOARDS, DESKS } from './concourse'
 import { signTexture } from './pavement'
 
 const alloy = '#a7b4bc', ink = '#192737', light = '#fff3ce', oak = '#ac7b4c'
@@ -35,8 +34,6 @@ export function floorFinish(floor: T.Mesh<T.PlaneGeometry, T.MeshStandardMateria
         for (const z of BOARDS) glow(48.08, z, .84, 1.7, '#272727')
         for (let z = -81; z < 27; z += 9) for (const x of [33.29, 38.53]) glow(x, z, 1.16, 1.16, '#232323')
         for (let i = 0; i < 5; i++) glow(41 + 1.46 * i, -39, .62, 2.27, '#252525')
-        for (const { x, z } of WAITING.standing) glow(x, z, .53, .5, '#5b5b5b')
-        for (const { x, z, yaw } of WAITING.seated) glow(x, z - .46 * Math.sin(yaw), .48, .47, '#606060')
       } else {
         for (let z = -78; z < 27; z += 6) {
           glow(36, z, 6, 5, '#67737b')
@@ -110,8 +107,7 @@ function office(parent: T.Group, b: Batch) {
   }
 }
 
-/** Glazed gates are a simplified transfer-card check. The contactless
- * reader is inside the terminal, separate from the gate agent's reader. */
+/** Glazed gates further down the pier, standing open. */
 export function hallDetails(parent: T.Group, b: Batch) {
   office(parent, b)
   const gate = group(parent)
@@ -124,7 +120,6 @@ export function hallDetails(parent: T.Group, b: Batch) {
   beam.position.y = 5.601
   beam.rotation.z = -.182
   desk.add(beam)
-  const panes: T.Group[] = []
   for (let i = 0; i < 5; i++) {
     const x = 41 + i * 1.46
     b.box(x, 4.553, -39, .388, .19, 2.453, '#182b32')
@@ -144,12 +139,6 @@ export function hallDetails(parent: T.Group, b: Batch) {
     for (const y of [4.792, 5.168, 5.401]) panel.box(-side * .252, y, 0, .508, .021, .03, '#dbe8e9')
     panel.box(-side * .498, 5.027, 0, .018, .866, .036, '#ffb83c', 'lit')
     panel.finish(leaf, false)
-    panes.push(leaf)
-  }
-  return (shot: Shot, u: number) => {
-    const angle = shot === 'transfer' ? gateAngle(u) : 1.54
-    panes[0].rotation.y = -angle
-    panes[1].rotation.y = angle
-    beam.material.color.setHex(shot === 'board' && u >= BOARD_READ && u < BOARD_READ + .08 ? 0x5fffad : 0xffc359)
+    leaf.rotation.y = side * 1.54
   }
 }

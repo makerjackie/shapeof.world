@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { bodyPosition, craftPosition, sampleTrack, validateEphemeris, worldPosition, type Ephemeris } from './ephemeris'
+import { bodyPosition, craftPosition, fromEarth, sampleTrack, validateEphemeris, worldPosition, type Ephemeris } from './ephemeris'
 import { chapterStart, makeJourney, sampleJourney } from './journey'
 const root = resolve(import.meta.dirname, '../../../../../..')
 const data = (id: 1 | 2) =>
@@ -80,4 +80,17 @@ it('rejects malformed or wrong-mission assets before rendering', () => {
 	const d = data(1)
 	const bad = { ...d, craft: { ...d.craft, rows: [d.craft.rows[0], d.craft.rows[0]] } } as Ephemeris
 	expect(() => validateEphemeris(bad, 1)).toThrow()
+})
+
+it('agrees with JPL Horizons for Voyager 1 after the archive, including the motion of Earth', () => {
+	const d = data(1), date = Date.UTC(2026, 11, 29) / 1000
+	const journey = makeJourney(d, date), i = journey.chapters.findIndex(c => c.id === 'present')
+	const end = chapterStart(journey, i + 1)
+	expect(sampleJourney(journey, end)).toMatchObject({ index: i, time: date })
+	expect(sampleJourney(makeJourney(d), end).time).toBe(d.end)
+	const range = fromEarth(d, date)
+	// Geometric Earth-centred vectors, target -31. Tolerance accounts for the approximate planetary elements.
+	expect(Math.abs(range.km - 25961372102.88408)).toBeLessThan(50000)
+	expect(range.hours).toBeCloseTo(86597.815956 / 3600, 3)
+	expect(fromEarth(d, date + 86400).km).toBeGreaterThan(range.km)
 })

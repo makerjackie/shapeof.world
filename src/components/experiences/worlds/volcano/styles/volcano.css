@@ -1,5 +1,9 @@
 /* Only what the shared controls do not already do. The pictures are dark with bright fire, so words sit on a soft patch of night. */
 .vo-stage { position: absolute; inset: 0; background: #0c1226; }
+/* The first picture takes a moment to build; until then the poster stands in for it. */
+.vo-stage[data-opening]::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: url('/assets/posters/desktop/volcano.webp') center / cover; transition: opacity .5s; }
+.vo-stage[data-opening][data-ready]::before { opacity: 0; }
+@container (max-aspect-ratio: 9/10) { .vo-stage[data-opening]::before { background-image: url('/assets/posters/mobile/volcano.webp'); } }
 .vo-stage canvas { width: 100%; height: 100%; cursor: grab; }
 .vo-stage canvas:active { cursor: grabbing; }
 .vo-stage[data-view='lid'] canvas, .vo-stage[data-view='dive'] canvas { cursor: ns-resize; }

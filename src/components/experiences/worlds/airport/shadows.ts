@@ -76,7 +76,9 @@ export function airportShadows(renderer: T.WebGLRenderer, scene: T.Scene) {
   renderer.shadowMap.type = hardware ? T.PCFShadowMap : T.BasicShadowMap
   if (hardware) return
   const patch = (material: T.Material) => {
-    material.onBeforeCompile = shader => {
+    const before = material.onBeforeCompile
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer)
       shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', compareInShader)
     }
   }

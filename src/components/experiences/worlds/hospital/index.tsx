@@ -12,6 +12,7 @@ import { NightLine, useSpan } from './night/NightLine'
 import { DESK, URGENT, ZHOU, type Change } from './night/model'
 import { advance, choices, clock, endOf, enterNight, nightOf, nightStops, publishNight, redo, restOf, restoreNight, shareOf, startOf, sumOf, type NightState, type NightStop } from './night/story'
 import { doors, levels, meaning, order, results, states, words, type Door } from './night/words'
+import { readPattern } from '~/lib/share-state'
 import { arriveAt, isOldLink, isRoom, tour, type HospitalStop } from './stops'
 import { useHospitalSound } from './sound'
 import './styles/hospital.css'
@@ -25,10 +26,10 @@ type Open = { person: number } | { door: Door } | 'facts' | null
 function Hospital({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), span = useSpan(), incoming = useIncomingShareState(), reduced = useWorldReducedMotion()
   const { sound, toggle, audio } = useHospitalSound()
-  const [first] = useState(() => arriveAt(incoming.step))
+  const [asked] = useState(() => readPattern(incoming, 'step', /^[\w-]{1,24}$/, '')), [first] = useState(() => arriveAt(asked))
   const [stop, setStop] = useState<HospitalStop>(first)
   const night = useRef<NightState>(null!), [shown, setShown] = useState<NightState>(() => {
-    const s = restoreNight(isRoom(first) ? 'rooms' : first, isRoom(first) || isOldLink(incoming.step) ? {} : incoming)
+    const s = restoreNight(isRoom(first) ? 'rooms' : first, isRoom(first) || isOldLink(asked) ? {} : incoming)
     return night.current = reduced ? { ...s, running: false, minute: 't' in incoming ? s.minute : restOf(s.stop) } : s
   })
   const [story, setStory] = useState<Story>(() => { const s = isRoom(first) ? restore(first, incoming) : enter('lab'); return reduced ? { ...s, running: false } : s })

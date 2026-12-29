@@ -18,6 +18,13 @@
 .wk .rb-walk > div { gap: 6px; padding: 0 8px; }
 .wk .rb-walk output { min-width: 108px; text-align: center; }
 
+@container (max-height: 510px) or (max-width: 720px) {
+  .wk:has(.rb-walk) .wk-actions { gap: 4px 16px; margin-top: 10px; }
+  .wk:has(.rb-walk) .wk-action { gap: 6px; font-size: 13px; }
+  .wk:has(.rb-walk) .wk-action.is-outline { padding: 0 12px; }
+  .wk .rb-walk .wk-round { width: 36px; height: 36px; }
+}
+
 /* The opening question sits in the empty corner of the sky, clear of both bows. */
 @container (min-aspect-ratio: 9/10) and (min-height: 511px) {
   .wk:has(.rb-experience[data-step='bows']) .wk-title.is-opening { top: calc(var(--wk-top) + 22px); max-width: 25cqw; transform: none; }
@@ -35,6 +42,7 @@
 
 /* Little room: the words keep to the left of the drop, and the note about the colours is left to the world's notes. */
 @container (max-height: 510px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.rb-experience) .wk-transport .wk-round { width: 36px; height: 36px; }
   .wk:has(.rb-experience) .wk-title:not(.is-opening) { max-width: 33cqw; }
 }
 @container (max-height: 699px) and (max-aspect-ratio: 9/10) {

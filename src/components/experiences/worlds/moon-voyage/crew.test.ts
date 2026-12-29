@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { decodeShareState, encodeShareState } from '~/lib/share-state'
+import { decodeShareState, encodeShareState, readNumber } from '~/lib/share-state'
+import { stopAt, STOPS } from './acts-parts'
+import { LUNAR_START, SPLASH } from './arrival'
+import { rideWords } from './words'
 import { approach, canTakeOver, readFlight, readRide, takeOver, writeFlight } from './crew'
 import { assist, fly, handover, hoverLeft, limits } from './lander'
 import { chapterAt, clockAt, flightAt, rideSeconds } from './mission'
-import { watch, watching } from './walk'
+import { watch, watchAt } from './walk'
 
 const flat = () => 0
 const land = (s: number) => (154 + s) / rideSeconds
@@ -101,17 +104,58 @@ describe('from the historical approach to the controls', () => {
     expect(chapterAt(readRide({ at: '217', v: '3' })).chapter.id).toBe('lift')
   })
 
+  it('keeps every old parts link, including each of the five optional stops', () => {
+    for (let i = 0; i <= STOPS; i++) {
+      const link = decodeShareState(encodeShareState({ mode: 'apart', strip: Number((i / STOPS).toFixed(3)) }))
+      expect(Math.round(stopAt(readNumber(link, 'strip', 0, { min: 0, max: 1 })))).toBe(i)
+    }
+  })
+
+  it('has a short caption for the whole return and shows the action in still mode', () => {
+    for (const scene of ['lift', 'meet', 'home', 'entry'] as const) {
+      for (const line of rideWords[scene].lines) {
+        expect(line.caption).toBeTruthy()
+        expect(line.caption!.length).toBeLessThanOrEqual(16)
+      }
+    }
+    const stops = watch.filter(mark => mark.chapter === 'return')
+    expect(clockAt(stops[0].still)).toBeGreaterThan(LUNAR_START)
+    expect(clockAt(stops[3].seek)).toBeLessThan(SPLASH)
+    expect(clockAt(stops[3].still)).toBeGreaterThan(SPLASH)
+  })
+
   it('maps every timeline mark to itself while playback and scrubbing move the current step', () => {
     expect(new Set(watch.map(p => p.id)).size).toBe(watch.length)
     for (const point of watch) {
-      expect(watching(point.ride)).toBe(point.id)
-      expect(watching(point.seek)).toBe(point.id)
+      expect(watchAt(point.ride).id).toBe(point.id)
+      expect(watchAt(point.seek).id).toBe(point.id)
+      expect(watchAt(point.still).id).toBe(point.id)
       expect(point.seconds).toBeGreaterThan(2)
       expect(point.title.length).toBeGreaterThan(0)
     }
     for (let t = 0; t <= rideSeconds; t++) {
       const r = t / rideSeconds
-      expect(watching(r).startsWith(chapterAt(r).chapter.id)).toBe(true)
+      const mark = watchAt(r)
+      expect(mark.ride).toBeLessThanOrEqual(r + 0.0011 / rideSeconds)
+      expect(watch[watch.indexOf(mark) + 1]?.ride ?? 2).toBeGreaterThan(r)
     }
+  })
+
+  it('keeps the old film links at the exact frame, including merged cuts', () => {
+    const old: Record<string, number[]> = {
+      'pad-0': [0, 9.4, 24], 'stage-0': [40, 59], 'orbit-0': [70],
+      'tli-0': [85], 'tli-1': [97], 'coast-0': [109], 'moon-0': [126, 143],
+      'moon-3': [154], 'land-2': [170.01], 'land-3': [199.6], 'lift-0': [217, 227, 232],
+      'home-0': [243, 261.8], 'entry-0': [267, 285.6], 'entry-4': [299],
+    }
+    for (const [id, times] of Object.entries(old)) {
+      for (const t of times) {
+        const r = readRide({ at: String(t), v: '3' })
+        expect(r * rideSeconds).toBeCloseTo(t, 6)
+        expect(watchAt(r).id).toBe(id)
+      }
+    }
+    expect(watch).toHaveLength(14)
+    expect(watch.filter(p => p.chapter === 'return').map(p => p.title)).toEqual(['月面起飞', '月背点火', '切入大气', '落海'])
   })
 })

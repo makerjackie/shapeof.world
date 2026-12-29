@@ -61,7 +61,7 @@ function explanation(h: Trial, tx: Translate, calm: boolean, paused:boolean) {
     : '拖动制动条，让车心停进绿区，能收回多少电？')
   if (h.second) {
     if (f.result === 'rolling') return tx(h.source === 'held' ? '保持最后的制动力重放。' :
-      f.limited ? '回充受限，制动盘分担更多。' : '同一制动，只改起始电量。')
+      f.limited ? '电池快满了，收不进多少电，剩下的只好在刹车盘上变成热。' : '刹车一模一样，只是电池快满了。')
     const delta = h.first!.last.recoveredWh - h.second.last.recoveredWh
     if (Math.abs(delta) < 1e-7) return tx('回收相同，可倒拖看制动。')
     return tx('同样制动，{soc} 起步{delta}。')
@@ -74,7 +74,7 @@ function explanation(h: Trial, tx: Translate, calm: boolean, paused:boolean) {
     case 'timeout': return tx('20 秒到了，车还没有停稳。')
     case 'parked': return tx('停在 {n}。近满电会怎样？').replace('{n}', metres(f.metres))
     default:
-      if (h.source === 'demo') return tx('示范先滑行 3 秒，再制动 42%。')
+      if (h.source === 'demo') return tx('先滑 3 秒，再踩下去四成。看看车停在哪儿。')
       if (!h.live) return tx('倒拖看回充和摩擦。')
       if (calm) return tx('调好力度，再看结果。')
       if (paused && !f.time) return tx('选好力度，按播放或空格。')
@@ -283,7 +283,7 @@ function HillPart({ h, part, close, inspect, detail, simple, tx }: {
       ? tx('同样制动，近满电时盘上多生热 {n}。').replace('{n}', wh(extra))
       : tx('红色卡钳不随车轮转。刹车片夹住旋转的盘，把一部分动能变成热。')
     : !peak.brakeKW ? tx('全程滑行，两车都没有回收。')
-    : b.limited ? tx('回充受限，制动盘分担更多。')
+    : b.limited ? tx('电池快满了，收不进多少电，剩下的只好在刹车盘上变成热。')
     : tx('车轮带动电机发电，经逆变器回充。低速时主要靠制动盘。')
   return <Card title={tx(wheel ? '车轮与制动盘' : '动力电池')} closeLabel={tx('关闭')} onClose={close} kicker={focus}>
     <table className="ec-hill-samples" data-part={part}>

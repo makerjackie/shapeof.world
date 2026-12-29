@@ -190,7 +190,7 @@ export function createSection(control: Control, gl: WebGLRenderer, scene: Scene,
       const cornea_ = s.step === 'laser', gap = Math.abs(state.length - Math.min(now.meets, state.length + 1)); state.loupeX = damp(state.loupeX, cornea_ ? 0.24 : state.length - gap * 0.42 + 0.1, 8, delta); state.loupeTall = damp(state.loupeTall, cornea_ ? 0.78 : Math.max(2, gap * 1.25 + 1.5), 6, delta)
     },
     over(size: Parameters<Place['shot']>[0], dpr: number, camera: PerspectiveCamera) {
-      const { view, loupe: small } = layout(size), u = windowPaint.uniforms, s = control.set, now = seenAs.value
+      const { view, loupe: small } = layout(size, control.set.step === 'glasses'), u = windowPaint.uniforms, s = control.set, now = seenAs.value
       // The loupe looks at the same model straight from the side.
       close.position.set(state.loupeX - 12, 0, 40); close.top = state.loupeTall / 2; close.bottom = -close.top; close.right = close.top; close.left = -close.top; close.updateProjectionMatrix(); close.lookAt(state.loupeX - 12, 0, 0); close.updateMatrixWorld()
       const auto = gl.autoClear; back.visible = false; lens.visible = false; gl.setRenderTarget(loupe); gl.autoClear = true; gl.render(scene, close); gl.setRenderTarget(null); back.visible = lens.visible = true
