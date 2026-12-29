@@ -6,6 +6,7 @@
 export const worldKeywords: Readonly<Record<string, string>> = {
   airport: '国际机场 航空 飞机 客机 航班 过站 转机 中转 行李箱 行李分拣 航站楼 登机口 廊桥 机坪 加油 延误 | airport terminal airplane aircraft flight connections transfer baggage luggage handling boarding gate turnaround apron refueling delay',
   aurora: '北极光 南极光 太阳风 磁场 地磁 磁暴 太阳风暴 太阳活动 大气 氧 氮 夜空 挪威 高中地理 高中物理 | northern lights southern lights aurora borealis solar wind solar storm magnetic field night sky oxygen nitrogen Norway',
+  bianzhong: '编钟 曾侯乙编钟 一钟双音 青铜钟 甬钟 钮钟 战国 随州 湖北省博物馆 古代乐器 打击乐 声音 振动 节线 音高 小三度 铸造 陶范 调音 演奏 | bianzhong Chinese bronze chime bells Marquis Yi of Zeng two tones ancient music percussion acoustics vibration pitch casting tuning',
   'black-hole-flyby': '黑洞 引力 重力 万有引力 广义相对论 爱因斯坦 吸积盘 事件视界 视界 宇宙 M87 星际穿越 | black hole blackhole gravity general relativity Einstein accretion disc disk event horizon space Interstellar',
   'boids-flocking': '鸟 鸟群 鱼群 群体 自组织 涌现 模拟 动物 | birds flock fish school swarm emergence self-organization simulation animals',
   'butterfly-effect': '混沌 洛伦兹 蝴蝶 天气预报 初始条件 数学 微分方程 | chaos Lorenz butterfly weather forecast initial conditions math differential equations',
