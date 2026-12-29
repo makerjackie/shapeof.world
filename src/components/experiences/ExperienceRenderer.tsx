@@ -5,7 +5,7 @@ import { ClientOnly } from '~/components/ClientOnly'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { ExperienceFallback } from '~/components/experiences/ExperienceFallback'
 import { ExperienceLoading } from '~/components/experiences/ExperienceLoading'
-import { ExperienceOpeningPoster } from '~/components/experiences/ExperienceOpeningPoster'
+import { ExperienceOpeningPoster, OpeningNote } from '~/components/experiences/ExperienceOpeningPoster'
 import { RendererErrorBoundary } from './RendererErrorBoundary'
 import type { DailyIssue } from '~/data/issues'
 import type { WorldExperience } from '~/data/worlds/types'
@@ -66,15 +66,16 @@ export function ExperienceRenderer({
 
   if (needsGl && blockedWorld === world.id) return <ExperienceFallback world={world} reason="webgl" />
 
-  if (!rendererReady) return <ExperienceOpeningPoster world={world} />
-
   return (
-    <ClientOnly fallback={<ExperienceOpeningPoster world={world} />}>
-      <RendererErrorBoundary key={world.id} world={world}>
-        <Suspense fallback={<ExperienceLoading key={world.id} world={world} />}>
-          <ClientExperienceRenderer world={world} issue={issue} controls={controls} />
-        </Suspense>
-      </RendererErrorBoundary>
-    </ClientOnly>
+    <RendererErrorBoundary key={world.id} world={world}>
+      <ExperienceOpeningPoster world={world} />
+      {!rendererReady ? <OpeningNote /> : (
+        <ClientOnly fallback={<OpeningNote />}>
+          <Suspense fallback={<ExperienceLoading world={world} />}>
+            <ClientExperienceRenderer world={world} issue={issue} controls={controls} />
+          </Suspense>
+        </ClientOnly>
+      )}
+    </RendererErrorBoundary>
   )
 }

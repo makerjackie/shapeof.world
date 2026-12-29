@@ -26,7 +26,7 @@ export const LAYER_TEXT: Record<LayerId, Line & { tab: string }> = {
 }
 export const PLACE_TEXT: Record<PlaceId, { tab: string; name: string; now: string; before: Line }> = {
   gulf: { tab: '墨西哥湾', name: '墨西哥湾北岸', now: '今天的美国得克萨斯', before: { title: '离得最近的海滩', text: '傍晚，长脖子的蜥脚类沿着海边走。撞击就在海的那一头。' } },
-  tanis: { tab: '塔尼斯', name: '塔尼斯', now: '今天的美国北达科他', before: { title: '河边的三角龙', text: '北半球的春天或夏天，一条流向内海的大河。没有任何预兆。' } },
+  tanis: { tab: '塔尼斯', name: '塔尼斯', now: '今天的美国北达科他', before: { title: '河边的三角龙', text: '北半球的春天或夏天，它在河边吃蕨叶。没有任何预兆。' } },
   europe: { tab: '欧洲', name: '比利牛斯海岸', now: '今天的西班牙东北部', before: { title: '当时的欧洲是一群岛', text: '夜里，鸭嘴龙类在岸边吃草木。隔着大西洋，什么也听不见。' } },
   india: { tab: '印度', name: '德干高原', now: '今天的印度中部', before: { title: '火山早就在喷了', text: '印度那时还是大洋里的一块陆地。熔岩断断续续喷了几十万年，但多数研究认为，灭绝的主因是撞击。' } },
 }
@@ -43,6 +43,11 @@ export const EVENT_TEXT: Record<EventId, Line & { row: string }> = {
 }
 /** Where the same event reads differently. */
 export const LOCAL_TEXT: Partial<Record<PlaceId, Partial<Record<EventId, Line & { row?: string }>>>> = {
+  tanis: {
+    p: { title: '地面轻轻一抖', text: '最快的地震波到了。它停下嘴，抬起了头。' },
+    s: { title: '晃得更厉害了', text: '第二种地震波走得慢，摇得更猛。它往后一缩。' },
+    stones: { row: '玻璃雨', title: '天红了，下起玻璃雨', text: '最早的碎石 13 分钟就到了高空，把天烧红。这时成片落下来的，大多是 1 毫米上下的玻璃珠。' },
+  },
   europe: { tsunami: { title: '海水退下去，又涌上来', text: '北大西洋很多海岸，离岸的浪就有 10 米以上。' }, stones: { title: '夜空亮成了红色', text: '满天都是发光的细线，从西边的海上铺过来。' } },
   india: { boom: { row: '气压波', title: '气压忽然一变', text: '离得太远，不一定听得见。空气里的压力波这时传到，气压会突然变化。' }, stones: { title: '隔着大半个地球，石头也飞来了', text: '它们在太空里飞了一个多小时，在印度的夜空里烧亮。' } },
 }
@@ -54,10 +59,15 @@ export const AFTER_SCRIPT: Script = [
   { from: 15, title: '三十年，才大致暖回来', text: '四分之三的物种没了。恐龙只剩一支活到今天：鸟。' },
 ]
 export const CLEAR_LINE: Line = { title: '假如天没黑', text: '撞击点附近照样被毁，可是别处的植物还能长，动物还有得吃。这是一个设想的对照，不是研究结果。' }
+/** The few words written on the time slider. */
+export const MARK_TEXT: Record<EventId, string> = { flash: '火光', p: '轻抖', s: '猛晃', surface: '最强', stones: '碎石', surge: '倒涌', boom: '巨响', tsunami: '海啸', dark: '天亮' }
+export const LOCAL_MARK: Partial<Record<PlaceId, Partial<Record<EventId, string>>>> = { tanis: { stones: '玻璃雨' }, india: { boom: '气压' } }
 /** What is still argued about, in the notes card. */
 export const OPEN_QUESTIONS: readonly Line[] = [
   { title: '石头多大', text: '常见的估计是 10 到 15 公里，看假设的速度。这里用 14 公里、每秒 20 公里。' },
   { title: '什么季节', text: '塔尼斯的鱼骨说是北半球的春天，另一项研究说春天或夏天。几点钟没人知道，这里假设撞击点是傍晚。' },
+  { title: '恐龙当时什么反应', text: '没有人知道。三角龙抬头、后缩、低头闭眼，都是想象的。' },
+  { title: '时间怎么算的', text: '都从撞击算起，带「约」的是估算。滑杆在没事的时候走得快，出事的时候慢下来。' },
   { title: '地面有多热', text: '有的计算能点燃大片森林，有的认为落下的碎石自己挡住了热，只有局部起火。画面里的红光是示意。' },
   { title: '火山的作用', text: '德干火山在撞击前后都在喷。多数研究认为主因是撞击，火山起了多大作用还在研究。' },
   { title: '天黑冷了多久', text: '细灰、硫、烟尘各占多少，各个模型不一样：降温从 15 °C 到 26 °C 以上都有。' },

@@ -2,7 +2,7 @@
  * Prints the picture like an illustration: everything is first laid down in flat colour, together with how far away
  * it is and which molecule it belongs to. From that come the ink lines, the soft shade in every gap, the haze that
  * lets the distance fade and the blur in front of and behind the subject. Grown from the press of `cell-machines`;
- * new here are clean cuts through a molecule, depth of field, and two scenes printed over one another.
+ * new here are clean cuts through a molecule, depth of field, and two scenes printed over or beside one another.
  */
 import * as T from 'three'
 
@@ -30,6 +30,11 @@ export function blend(a: Air, b: Air, t: number): Air {
 }
 /** One picture to print: what stands there, who looks, through what air, and how large one unit of its length is in the picture's own measure. */
 export type Sheet = { scene: T.Scene; camera: T.PerspectiveCamera; air: Air; /** Lengths of shade, ink and blur are meant for a scene measured in this unit. */ unit: number; /** Distance that is sharp; 0 keeps everything sharp. */ focus: number; blur: number; /** How fine the unevenness of the pigment is, if not as fine as the lines. */ grain?: number }
+
+/** The part of the page a picture is needed in: left, bottom, right, top, as shares. */
+type Part = [number, number, number, number]
+/** Which way the picture on top lies from the middle (x, y), where the two meet that way, in shares of the page from the middle, and half the width over which they melt. */
+export type Seam = [number, number, number, number]
 
 export class Press {
   readonly gl: T.WebGLRenderer
@@ -111,29 +116,30 @@ void main() {
   for (int i = 0; i < ${taps}; i++) { float r = sqrt((float(i) + .5) / ${taps}.), t = a + float(i) * 2.39996; vec4 c = texture(uFrom, vUv + vec2(cos(t), sin(t)) * r * uWide * uDot); float k = abs(c.a - .5) * 2.; if (c.a > here.a) k = min(k, own); float w = smoothstep(r - .08, r + .12, k) * step(.02, k); sum += c.rgb * w; all += w; }
   oColour = vec4(sum / all, here.a);
 }`, { uFrom: { value: this.sheet.texture }, uWide: { value: 14 }, uDot: this.lens.uDot })
-    this.last = new Fill(/* glsl */`uniform sampler2D uSheet, uUnder; uniform vec2 uDot; uniform float uMix, uSeed;
+    this.last = new Fill(/* glsl */`uniform sampler2D uSheet, uUnder; uniform vec2 uDot; uniform vec4 uSeam; uniform float uMix, uSeed;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 at(vec2 p) { return texture(uSheet, p).rgb; }
 float luma(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
+vec3 finish(vec3 col) { vec2 q = vUv - .5; col *= 1. - dot(q, q) * .28; return col + (hash(gl_FragCoord.xy + uSeed) - .5) * .012; }
 void main() {
+  float over = max(uMix, smoothstep(uSeam.z - uSeam.w, uSeam.z + uSeam.w, dot(vUv - .5, uSeam.xy))); if (over <= 0.) { oColour = vec4(finish(texture(uUnder, vUv).rgb), 1.); return; }
   vec3 col = at(vUv);
   // Smooth the stairs along the ink lines.
   vec3 nw = at(vUv + vec2(-.5, .5) * uDot), ne = at(vUv + vec2(.5) * uDot), sw = at(vUv - vec2(.5) * uDot), se = at(vUv + vec2(.5, -.5) * uDot);
   float a = luma(nw), b = luma(ne), c = luma(sw), d = luma(se), m = luma(col), lo = min(m, min(min(a, b), min(c, d))), hi = max(m, max(max(a, b), max(c, d)));
   if (hi - lo > .04) { vec2 dir = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + c + d) * .02, .004)), -6., 6.) * uDot; vec3 p = .5 * (at(vUv - dir / 6.) + at(vUv + dir / 6.)), q = p * .5 + .25 * (at(vUv - dir * .5) + at(vUv + dir * .5)); float n = luma(q); col = n < lo || n > hi ? p : q; }
-  if (uMix < 1.) col = mix(texture(uUnder, vUv).rgb, col, uMix);
-  vec2 q = vUv - .5; col *= 1. - dot(q, q) * .28;
-  col += (hash(gl_FragCoord.xy + uSeed) - .5) * .012;
-  oColour = vec4(col, 1.);
-}`, { uSheet: { value: this.sheet.texture }, uUnder: { value: this.under.texture }, uMix: { value: 1 }, uSeed: { value: 0 }, uDot: this.lens.uDot })
+  if (over < 1.) col = mix(texture(uUnder, vUv).rgb, col, over);
+  oColour = vec4(finish(col), 1.);
+}`, { uSheet: { value: this.sheet.texture }, uUnder: { value: this.under.texture }, uMix: { value: 1 }, uSeam: { value: new T.Vector4(1, 0, -9, 0.1) }, uSeed: { value: 0 }, uDot: this.lens.uDot })
   }
   private paint(air: Air) { const u = this.air; u.uTop.value.copy(colour(air.top)); u.uMiddle.value.copy(colour(air.middle)); u.uBottom.value.copy(colour(air.bottom)); u.uInk.value.copy(colour(air.ink)); u.uShade.value.copy(colour(air.shade)); u.uLit.value.copy(colour(air.lit)); u.uHaze.value.set(air.from, air.reach) }
   resize(width: number, height: number, ratio: number) {
     this.gl.setPixelRatio(ratio); this.gl.setSize(width, height, false); const w = this.gl.domElement.width, h = this.gl.domElement.height
     this.plate.setSize(w, h); this.sheet.setSize(w, h); this.soft.setSize(w >> 1, h >> 1); this.soft2.setSize(w >> 1, h >> 1); if (this.deep) this.under.setSize(w, h)
   }
-  /** Lays one picture down in full, and leaves it on `to`. */
-  private lay({ scene, camera, air, unit, focus, blur, grain }: Sheet, to: T.WebGLRenderTarget) {
+  /** Lays one picture down, in full or only in its part of the page, and leaves it on `to`. */
+  private lay({ scene, camera, air, unit, focus, blur, grain }: Sheet, to: T.WebGLRenderTarget, part: Part | null) {
+    for (const t of [this.plate, this.soft, this.soft2, to, this.between()]) { t.scissorTest = !!part; if (part) t.scissor.set(Math.floor(part[0] * t.width), Math.floor(part[1] * t.height), Math.ceil((part[2] - part[0]) * t.width), Math.ceil((part[3] - part[1]) * t.height)) }
     const { gl, lens } = this, { width, height } = this.plate, tan = Math.tan(T.MathUtils.degToRad(camera.fov / 2)), ink = this.inkwell.uniforms
     this.paint(air); lens.uScale.value = height / 2 / tan; lens.uDot.value.set(1 / width, 1 / height); measure.value = unit; light.uGrain.value = grain ?? unit
     ink.uLine.value = this.line; ink.uFocus.value = focus * unit; ink.uBlur.value = blur; this.wash.uniforms.uStep.value.set(2 / width, 2 / height)
@@ -144,11 +150,14 @@ void main() {
   }
   private spare: T.WebGLRenderTarget | null = null
   private between() { const { width, height } = this.plate; this.spare ??= this.sheet.clone(); if (this.spare.width !== width || this.spare.height !== height) this.spare.setSize(width, height); return this.spare }
-  /** `over` at `mix` 1 hides `under`; in between both are printed. */
-  print(over: Sheet, under: Sheet | null = null, mix = 1) {
+  /** `over` at `mix` 1 hides `under`; in between both are printed. With a `seam` the two stand side by side and melt into one another there. */
+  print(over: Sheet, under: Sheet | null = null, mix = 1, seam: Seam | null = null) {
     const last = this.last.uniforms; last.uSeed.value = (last.uSeed.value + 1.37) % 97; last.uMix.value = under ? mix : 1
-    if (under) { if (!this.deep) { this.deep = true; this.under.setSize(this.plate.width, this.plate.height) } this.lay(under, this.under) }
-    this.lay(over, this.sheet); this.last.draw(this.gl, null)
+    const [x, y, at, soft] = seam ?? [1, 0, -9, 0.1]; last.uSeam.value.set(x, y, at, soft); const half = seam && under && mix <= 0 ? seam : null, a = half && half[2] - soft + 0.47, b = half && half[2] + soft + 0.53, wide = Math.abs(x) > Math.abs(y), k = (v: number) => Math.min(1, Math.max(0, v))
+    // A seam runs straight up or straight across, or nearly so: what the other picture hides need not be drawn.
+    const overPart: Part | null = a === null ? null : wide ? [k(a - Math.abs(y) / 2), 0, 1, 1] : [0, k(a), 1, 1], underPart: Part | null = b === null ? null : wide ? [0, 0, k(b + Math.abs(y) / 2), 1] : [0, 0, 1, k(b)]
+    if (under) { if (!this.deep) { this.deep = true; this.under.setSize(this.plate.width, this.plate.height) } this.lay(under, this.under, underPart) }
+    this.lay(over, this.sheet, overPart); this.last.draw(this.gl, null)
   }
   dispose() { for (const t of [this.plate, this.soft, this.soft2, this.sheet, this.under, this.spare]) t?.dispose(); for (const f of [this.gaps, this.wash, this.inkwell, this.last, this.blurs]) f.dispose(); this.gl.dispose() }
 }

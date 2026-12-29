@@ -345,7 +345,7 @@ function tell({ tx, en, wish, dials, news, sky, heading, bend, reveal, retry, pa
   const { mode, spot, leg } = wish
   if (wish.opening) return {
     title: tx('看清一个黑洞'),
-    text: tx('跟着飞船靠近黑洞，找出头顶的弧光来自盘的哪一面。'),
+    text: tx('光经过它身边会拐弯。跟着飞船靠过去，看看它头顶那道弧光是从哪里来的。'),
   }
   if (mode === 'photo') {
     if (dials.at < .03 && !wish.playing) return { title: tx('第一张黑洞照片'), text: tx('把模拟画面模糊到 2019 年望远镜的分辨率，光环就只剩下这一圈橙色。') }

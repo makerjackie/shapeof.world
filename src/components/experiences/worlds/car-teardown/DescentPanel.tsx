@@ -79,7 +79,7 @@ export function DescentPanel({ drive, title, text, pins }: {
 		: ice.engaged
 		? t('是后轮在推。车轮带着蓝色这一路转，发动机当气泵用，帮忙减速。', 'The rear wheels do. They turn the whole blue path, and the engine works as an air pump that slows the car.')
 		: s.shown && !replay.ended && !f.pedal
-		? t('没踩刹车，离合器断开，曲轴停着。往后拖，找找传动轴变蓝的那一刻。', 'No braking yet. The clutch is open and the crank stands still. Drag on until the drive shaft turns blue.')
+		? t('还没踩刹车，离合器断开，曲轴停着。往后拖，找找传动轴变蓝的那一刻。', 'No braking yet. The clutch is open and the crank stands still. Drag on until the drive shaft turns blue.')
 		: s.shown && !replay.ended && ice.frictionN > 0
 		? t('转得太慢，离合器断开了。剩下的全靠刹车片。', 'Turning too slowly now, so the clutch has opened. The pads do the rest.')
 		: text

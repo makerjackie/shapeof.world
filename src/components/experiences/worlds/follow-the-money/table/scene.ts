@@ -236,7 +236,7 @@ export class TableScene {
       else { const was = strip.g; strip.g = still ? strip.goal : clamp(strip.g + (strip.goal ? dt * SPEED : -dt * BACK)); if (strip.goal && was < .56 && strip.g >= .56) this.on.onCue('take') }
       const colour = strip.goal ? part(strip.g, .6, .95) : view.painted ? 1 : 0
       strip.paint = still ? colour : strip.goal ? Math.max(strip.paint, colour) : mix(strip.paint, colour, 1 - Math.exp(-dt * 6))
-      strip.tint.value.set('#fff').lerp(WASH[i], strip.paint); strip.fade.value = strip.paint * (view.home ? .74 : .62)
+      strip.tint.value.set('#fff').lerp(WASH[i], strip.paint); strip.fade.value = strip.paint * (view.home ? .88 : .86)
       if (active && i === cut.done) strip.open = cut.at; else if (!strip.goal) strip.open = 0
       strip.peek = active && (i === cut.done || (i === 4 && cut.done === 3)) ? part(cut.at, .3, 1) : 0
       boxes.push(this.bend(strip, i, active && i === cut.done + 1 ? cut.at : 0))

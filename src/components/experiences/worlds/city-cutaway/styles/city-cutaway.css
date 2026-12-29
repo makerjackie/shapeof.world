@@ -18,6 +18,8 @@
 .city-scene[data-drag] { cursor: grabbing; }
 .city-fault { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; }
 .city-points { position: absolute; inset: 0; pointer-events: none; }
+/* The page's own buttons stand on the picture; a pale band keeps them readable over cars and pipes. */
+.city-points::before { content: ''; position: absolute; inset: 0 0 auto; height: 96px; background: linear-gradient(#f4f1e9e0, #f4f1e99e 46%, #f4f1e900); }
 .city-points > span { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: auto; }
 .city-touch { display: none; }
 @media (pointer: coarse) { .city-mouse { display: none; } .city-touch { display: inline; } }
@@ -112,7 +114,7 @@
   .wk:has(.city-scene) .wk-title.is-opening { max-width: 46cqw; }
   .wk:has(.city-scene) .wk-actions { margin-top: 9px; }
   .wk:has(.city-scene) .wk-action.is-outline { min-height: 36px; padding-inline: 14px; font-size: 13px; }
-  .wk:has(.city-scene) .wk-readout { left: auto; right: calc(14px + var(--city-right)); top: calc(var(--wk-top) + 2px); bottom: auto; min-width: 128px; padding: 7px 12px; gap: 1px; font-size: 12px; }
+  .wk:has(.city-scene) .wk-readout { left: auto; right: calc(14px + var(--city-right)); top: calc(var(--wk-top) + 2px); bottom: auto; min-width: 128px; padding: 7px 12px; gap: 1px 14px; font-size: 12px; }
   .wk:has(.city-scene) .wk-tools { right: calc(12px + var(--city-right)); bottom: calc(var(--wk-rail) + 48px); }
   .wk:has(.city-scene) .wk-transport { width: min(54cqw, 480px); }
   .wk:has(.city-scene) .wk-card { right: calc(18px + var(--city-right)); }

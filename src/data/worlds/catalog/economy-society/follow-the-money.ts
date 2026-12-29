@@ -9,7 +9,7 @@ export default {
   posterHook: '拿剪刀裁开这张钱，看它落到谁的手里。工资、利润、税和付给国外的钱，加起来一分不少。',
   posterSource: '2023 年全国投入产出表 × 2025 年居民消费',
   question: '我一辈子花掉的钱，最后变成了谁的收入？',
-  hook: '木桌上一张 100 元。拿剪刀沿虚线裁开，纸条一条条飘到厨师、菜农、老板、税务和国外的手里，最后一分不剩。把这顿饭换成一箱油、一部手机，同一张钱的颜色马上重新分配。',
+  hook: '木桌上一张 100 元。拿剪刀沿虚线裁开，纸条一条条飘到厨师、供货的人、老板、税务和国外的手里，最后一分不剩。把这顿饭换成一箱油、一部手机，同一张钱的颜色马上重新分配。',
   payoff: '你花出去的每一分钱，最后都成了别人的工资、企业的利润和折旧、政府的税，或者付给了国外。吃一顿饭，100 元里税是 3.8 元；把城镇居民买的所有东西平均下来，是 6.8 元。',
   topicLabel: '消费与供应链',
   primaryCategoryId: 'economy-society',
@@ -36,7 +36,7 @@ export default {
       posterHook: 'Cut the note with scissors and see whose hands it lands in: wages, profit, tax and imports, adding back to every cent.',
       posterSource: 'National input-output tables × household spending',
       question: 'Whose income does a lifetime of my spending become?',
-      hook: 'One hundred on a wooden table. Push the scissors along the dotted line and the strips drift into five hands: the cooks, the growers, the owners, the tax office and suppliers abroad, until nothing is left. Swap the meal for a tank of gas or a phone and the same note changes colour on the spot.',
+      hook: 'One hundred on a wooden table. Push the scissors along the dotted line and the strips drift into five hands: the cooks, the suppliers, the owners, the tax office and sellers abroad, until nothing is left. Swap the meal for a tank of gas or a phone and the same note changes colour on the spot.',
       payoff: 'Every cent you spend ends up as someone’s wages, a company’s profit or depreciation, a government’s tax, or a payment abroad. In China, tax takes ¥3.8 of a ¥100 restaurant meal; across everything urban households buy it averages ¥6.8.',
       topicLabel: 'Spending and supply chains',
     },
@@ -165,8 +165,8 @@ export default {
     {
       label: '简化与边界',
       labelEn: 'Simplifications',
-      body: '每样东西都按全国平均的行业结构来裁，不代表某一家店或某个品牌。中国的商品加了约 17% 的批发零售差价，美国按各商品自己的平均差价。“厨师”“菜农”这些名字只是有代表性的一种人：“菜农”那条是上游所有行业的工资，其中六成归种植和养殖。纸券是自己设计的示意图，不是任何国家的钞票。',
-      bodyEn: 'Each purchase is cut by national average industry structure, not one shop or brand. Goods in China carry an average trade margin of about 17%; U.S. goods carry their own. “Cooks” and “growers” name one typical kind of person: the growers’ strip is pay in every upstream industry, and in China six tenths of it goes to farming and fishing. The ticket is an invented design, not the banknote of any country.',
+      body: '每样东西都按全国平均的行业结构来裁，不代表某一家店或某个品牌。中国的商品加了约 17% 的批发零售差价，美国按各商品自己的平均差价。“厨师”只是有代表性的一种人，服务员也算在里面。“供货的人”那条是上游所有行业的工资，其中六成归种植和养殖。纸券是自己设计的示意图，不是任何国家的钞票。',
+      bodyEn: 'Each purchase is cut by national average industry structure, not one shop or brand. Goods in China carry an average trade margin of about 17%; U.S. goods carry their own. “Cooks” stands for everyone on the restaurant payroll, waiters included. The suppliers’ strip is pay in every upstream industry, and in China six tenths of it goes to farming and fishing. The ticket is an invented design, not the banknote of any country.',
     },
   ],
 } satisfies WorldExperience

@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
 import { BODIES, BODY_IDS, moonsOf, STOPS, type BodyId, type PlanetId } from './bodies'
 import { DESTINATIONS, insideObstacle, makeFlight, startAtEarth, type Flight } from './flight'
+import { EMPTY } from './gap'
 import { keyOf, type Live, type View } from './layout'
 import { CENTRES, daysSince2000, METRICS, type Centre, type Metric } from './model'
 import { freshSignal, guessSeconds } from './signal'
@@ -10,7 +11,7 @@ import { segmentsFor } from './voyager/journey'
 import type { CameraMode, OrbitPose } from './voyager/framing'
 
 export type Chapter = 'inner' | 'outer' | 'real' | 'time' | 'voyager'
-export type Trip = { mode: 'voyager'; mission: 1 | 2; position: number; camera: CameraMode; play: boolean; detail?: number; pose?: OrbitPose }
+export type Trip = { mode: 'voyager'; mission: 1 | 2; position: number; date?: number; stopAt?: number; camera: CameraMode; play: boolean; detail?: number; pose?: OrbitPose }
 export type Page = View | Trip
 export const CENTRES_LIST = Object.keys(CENTRES) as Centre[]
 export const GUESSES = ['venus', 'mars', 'mercury'] as const
@@ -22,7 +23,31 @@ export const visits = STOPS.flatMap(id => [visit(id), ...(hasMoons(id) ? [visit(
 export const voyageId = (mission: 1 | 2, index: number) => 'v' + mission + '-' + SEGMENTS[mission][index].id
 export const startIndex = (trip: Trip) => SEGMENTS[trip.mission].reduce((n, segment, i) => trip.position > segment.at ? i : n, 0)
 export const visitChapter = (body: BodyId): Chapter => ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars'].includes(body) ? 'inner' : 'outer'
-export const stepId = (page: Page, chapter: number) => page.mode === 'voyager' ? voyageId(page.mission, chapter) : keyOf(page)
+// The old adjustable distance experiment is a second view of the same stop.
+export const stepId = (page: Page, chapter: number) => page.mode === 'voyager' ? voyageId(page.mission, chapter)
+  : page.mode === 'real' && page.step === 'row' ? 'orbit-earth' : keyOf(page)
+
+const TITLES: Record<string, string> = {
+  family: '太阳系全家福', earth: '这颗蓝点是地球', 'orbit-earth': '到月球，能排下几颗行星？',
+  jupiter: '木星有 {n} 个地球宽', saturn: '土星的环更宽', apart: '把距离还给它们',
+  signal: '光到月球要多久？', fly: '坐着光去木星', 'near-earth': '谁平均离地球最近？',
+  'v1-launch': '旅行者 1 号从地球出发', 'v1-jupiter': '一年半后，它掠过木星', 'v1-present': '它现在离我们多远？',
+}
+export const guided = (id: string) => Object.hasOwn(TITLES, id)
+export const onRoute = (id: string, now: string) => guided(id) || id === now
+export function headline(id: string, tx: (s: string) => string) {
+  const title = tx(TITLES[id])
+  return id === 'jupiter' ? title.replace('{n}', String(Math.round(BODIES.jupiter.km / BODIES.earth.km))) : title
+}
+// A guided flight pauses before a side trip. Scrubbing or pressing Play frees the full timeline.
+export function voyage(mission: 1 | 2, index: number, still: boolean, now = Date.now()): Trip {
+  const { at, id, duration } = SEGMENTS[mission][index]
+  const present = mission === 1 && id === 'present', flyby = mission === 1 && id === 'jupiter'
+  const position = present ? at + duration : flyby ? at + duration * (still ? .5 : .34) : at ? at + .001 : 0
+  return { mode: 'voyager', mission, position, camera: flyby ? 'observer' : 'cinema', play: !still && !present,
+    stopAt: guided(voyageId(mission, index)) ? at + duration * (flyby ? .7 : 1) : undefined,
+    date: present ? Math.floor(now / 1000) : undefined }
+}
 
 export const freshPose = () => ({ yaw: 0, pitch: 0, zoom: 1 })
 const bounded = (raw: Record<string, string>, key: string, fallback = 0, min = 0, max = 1) => readNumber(raw, key, fallback, { min, max })
@@ -42,7 +67,8 @@ export function readTour(raw: Record<string, string>, tall: boolean, still: bool
     const mission = readOption(raw, 'craft', ['1', '2'] as const, '1') === '2' ? 2 : 1
     const last = SEGMENTS[mission].at(-1)!
     page = {
-      mode, mission, position: bounded(raw, 'position', 0, 0, last.at + last.duration),
+      mode, mission, date: mission === 1 && 'date' in raw ? bounded(raw, 'date', 0, 0, Math.floor(now / 1000)) : undefined,
+      position: bounded(raw, 'position', 0, 0, last.at + last.duration),
       camera: readOption(raw, 'camera', ['cinema', 'ship', 'observer', 'free'] as const, 'cinema'),
       detail: Math.round(bounded(raw, 'detail', 0, 0, 4)),
       pose: 'zoom' in raw ? { ...pose, pitch: bounded(raw, 'pitch', 0, -1.569, 1.569), zoom: bounded(raw, 'zoom', 1, .03, 38) } : undefined,
@@ -80,12 +106,12 @@ export function readTour(raw: Record<string, string>, tall: boolean, still: bool
   else page = { mode }
   const guess: PlanetId | null = readOption(raw, 'guess', [...GUESSES, ''] as const, '') || null
   const metric = readOption(raw, 'metric', METRICS, 'mean')
-  return { page, live, flight, metric, guess, shown: readBoolean(raw, 'seen', false) || live.signal.progress > 0 || live.at > 0 || live.spread > 0 || live.row !== .5 || live.orbit > 0 || (page.mode === 'visit' && page.more) }
+  return { page, live, flight, metric, guess, shown: readBoolean(raw, 'seen', false) || live.signal.progress > 0 || live.at > 0 || live.spread > 0 || live.row !== .5 || live.orbit > (page.mode === 'visit' && page.body === 'earth' ? EMPTY : 0) || (page.mode === 'visit' && page.more) }
 }
 
 export function publish(view: Page, live: Live, f: Flight, seen: boolean, metric: Metric, guess: PlanetId | null): ShareState {
   const { mode } = view
-  if (mode === 'voyager') return { mode, craft: view.mission, position: view.position, camera: view.camera, detail: view.detail ?? 0, ...view.pose }
+  if (mode === 'voyager') return { mode, craft: view.mission, position: view.position, camera: view.camera, detail: view.detail ?? 0, ...(view.date ? { date: view.date } : {}), ...view.pose }
   const pose = { ...live.pose, yaw: live.pose.yaw % (2 * Math.PI) }
   const base = { mode, ...pose, seen }
   if (view.mode === 'family') return base

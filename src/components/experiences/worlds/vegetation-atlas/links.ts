@@ -10,12 +10,12 @@ export type Opening = { step: StepId; height?: number; warming?: number }
 const OLD: Record<string, StepId> = { overview: 'foot', layers: 'foot', biomes: 'climb', mountain: 'climb', seasons: 'line', succession: 'warm' }
 
 export function openLink(state: Record<string, string>, hash: string): Opening {
-  if (state.step) {
+  if (Object.hasOwn(state, 'step')) {
     const step = readOption(state, 'step', STEPS, 'foot')
     return {
       step,
-      height: state.h ? readNumber(state, 'h', FOOT, { min: FOOT, max: TOP }) : undefined,
-      warming: state.warm ? readNumber(state, 'warm', 0, { min: 0, max: MAX_WARMING }) : undefined,
+      height: Object.hasOwn(state, 'h') ? readNumber(state, 'h', FOOT, { min: FOOT, max: TOP }) : undefined,
+      warming: Object.hasOwn(state, 'warm') ? readNumber(state, 'warm', 0, { min: 0, max: MAX_WARMING }) : undefined,
     }
   }
   const old = new URLSearchParams(hash.replace(/^#/, '')), step = OLD[old.get('chapter') ?? '']

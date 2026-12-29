@@ -59,8 +59,17 @@
   .va-rail { right: 10px; top: 40%; bottom: calc(var(--wk-rail) + 118px); }
   .wk:has(.wk-transport) .va-rail { bottom: calc(var(--wk-rail) + 164px); }
   .va-track span { display: none; }
+  /* The slope reaches up behind the words here, so the haze does too. */
+  .va-world:not([data-step='foot'])::after { background: linear-gradient(#f4f0e0e6, #f4f0e0c7 25cqh, #f4f0e000 39cqh); }
+}
+@container (max-width: 720px) and (max-height: 700px) and (orientation: portrait) {
+  .va-rail { top: 47%; }
+  .va-world:not([data-step='foot'])::after { background: linear-gradient(#f4f0e0e6, #f4f0e0d4 33cqh, #f4f0e000 48cqh); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .va-rail { right: 14px; top: calc(var(--wk-top) + 18px); bottom: calc(var(--wk-rail) + 62px); }
   .va-track span { font-size: 12px; }
+  /* The words stop short of the ruler, on their own strip of haze. */
+  .wk:has(.va-world) .wk-title:not(.is-opening) { max-width: 40cqw; }
+  .va-world:not([data-step='foot'])::after { background: linear-gradient(#f4f0e0e0, #f4f0e0a6 48px, #f4f0e000 90px), linear-gradient(90deg, #f6f0dcd9 24cqw, #f6f0dca6 40cqw, #f6f0dc00 58cqw); }
 }

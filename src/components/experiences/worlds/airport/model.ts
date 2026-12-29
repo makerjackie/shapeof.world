@@ -8,14 +8,15 @@ export const AIRFRAME = { length: 37.57, span: 35.8, height: 11.76, wheelBase: 1
 export const STAND = { z: 0, pitch: 54, door: 13.76, sill: 3.45, cargo: 10.64, loaderHeight: 1.86 }
 export const TOW = { nose: 13.73, hitch: 2.89, arm: 2.89 } as const
 export const RUNWAY = { x: -380, width: 45, threshold: -1500, end: 1500, touchdown: -1140 }
-export const TASKS = ['bags', 'clean', 'fuel'] as const
+export const TASKS = ['bags', 'fuel'] as const
 export type Task = typeof TASKS[number]
 export interface Scenario {
   task: Task
   delay: number
-  occupied: boolean
 }
-export const DEFAULTS: Scenario = { task: 'bags', delay: 0, occupied: false }
+export const DEFAULTS: Scenario = { task: 'bags', delay: 0 }
+/** The longest anyone can hold something back, in story minutes. */
+export const MOST = 20
 export const CAPACITY = 150
 export const TARGET = 46
 export const TAXI_OUT = 8
@@ -31,39 +32,36 @@ export function envelope(v: number, a: number, b: number, c: number, d: number) 
   return Math.min(fade(v, a, b), 1 - fade(v, c, d))
 }
 
-export function plan({ task, delay, occupied }: Scenario) {
-  const late = Number.isFinite(delay) ? Math.round(clamp(delay, 0, 20)) : 0
-  const add = (line: Task) => line === task ? late : 0
+export function plan({ task, delay }: Scenario) {
+  const late = Number.isFinite(delay) ? clamp(delay, 0, MOST) : 0
+  const heldBags = task === 'bags' ? late : 0, heldFuel = task === 'fuel' ? late : 0
   const deplane = 2 + CAPACITY / 20
   // For this one stand, reserve the unoccupied cabin for servicing.
-  const clean = 24 + add('clean'), catering = 25, fuel = 26 + add('fuel')
+  const clean = 24, catering = 25, fuel = 26 + heldFuel
   const boarding = Math.max(clean, catering, fuel) + 2
   const seated = boarding + CAPACITY / 12
   const closed = seated + 2 + 1.5
-  // This flight waits for the transfer bag. The cargo crew closes separately.
-  const bags = 38 + add('bags')
+  // This flight waits for its bags. The cargo crew closes separately.
+  const bags = 38 + heldBags
   const ready = Math.max(closed, bags)
   const push = Math.max(TARGET, ready)
-  const runwayReady = push + TAXI_OUT
-  // A conflict delays early arrivals at the holding point. It does not add a
-  // second penalty to a flight that reaches it after the first aircraft leaves.
-  const runwaySlot = SCHEDULED_TAKEOFF + (occupied ? 3 : 0)
-  const takeoff = Math.max(runwayReady, runwaySlot)
+  const takeoff = push + TAXI_OUT
   const slip = takeoff - SCHEDULED_TAKEOFF
   const next = Math.max(0, slip - RECOVERY)
-  const blocked = takeoff - runwayReady
   return {
-    deplane, clean, catering, fuel, boarding, seated, closed, bags, ready, push,
-    takeoff, slip, next, blocked, occupied, runwayReady, runwaySlot, late, absorbed: late - (push - TARGET),
-    last: bags === closed ? 'both' as const : bags > closed ? 'bags' as const : 'cabin' as const,
+    task, late, heldBags, heldFuel, deplane, clean, catering, fuel, boarding, seated, closed, bags, ready, push,
+    takeoff, slip, next, absorbed: late - (push - TARGET),
   }
 }
 export type Plan = ReturnType<typeof plan>
+export const ON_TIME = plan(DEFAULTS)
 
-const DISPATCH_START = 4
-/** All slider changes compare the apron at the same scheduled push time. */
-export function comparisonAt(p: Plan) {
-  return (TARGET - DISPATCH_START) / (p.push - DISPATCH_START)
+/** Direction to the sun. It stands low over the bay to the west and sinks about a
+ * degree every six minutes, near enough to a spring evening at 45 degrees. */
+export function sunAt(minute: number): [number, number, number] {
+  const m = clamp(minute, -12, 78)
+  const height = (14 - .155 * m) * Math.PI / 180, side = (17 - .16 * m) * Math.PI / 180
+  return [-Math.cos(side) * Math.cos(height), Math.sin(height), Math.sin(side) * Math.cos(height)]
 }
 
 export function clock(offset: number, seconds = false) {
@@ -73,41 +71,54 @@ export function clock(offset: number, seconds = false) {
 }
 
 export const BOOK = [
-  ['approach', 'arrival', 25],
-  ['touchdown', 'arrival', 10],
-  ['taxi', 'arrival', 14],
-  ['dock', 'arrival', 12],
-  ['transfer', 'connect', 13],
-  ['sort', 'connect', 11],
-  ['dispatch', 'connect', 10],
-  ['service', 'turn', 15],
-  ['cabin', 'turn', 10],
-  ['board', 'turn', 13],
-  ['load', 'turn', 11],
-  ['together', 'turn', 9],
-  ['delay', 'control', 16],
-  ['push', 'control', 12],
-  ['queue', 'control', 10],
-  ['climb', 'departure', 16],
+  ['counter', 'hall', 14],
+  ['sort', 'below', 13],
+  ['delay', 'apron', 30],
+  ['fuel', 'apron', 30],
+  ['load', 'hold', 11],
+  ['push', 'leave', 12],
+  ['climb', 'leave', 16],
 ] as const
 export type Shot = typeof BOOK[number][0]
 export type Chapter = typeof BOOK[number][1]
 export const SHOTS = BOOK.map(x => x[0])
 export function duration(shot: Shot) { return BOOK.find(x => x[0] === shot)![2] }
 
+/** Two steps run on a story clock the visitor can lean on. `from` is where the
+ * vehicle sets off, `arrive` when it reaches the aircraft, both in minutes on
+ * the vehicle's own clock. `crawl` slows the clock while it is on the road. */
+export const LABS = {
+  delay: { task: 'bags', from: 15.5, arrive: 17.75, crawl: .32 },
+  fuel: { task: 'fuel', from: 7.95, arrive: 9.02, crawl: .2 },
+} as const
+export type Lab = keyof typeof LABS
+export const isLab = (shot: Shot): shot is Lab => shot in LABS
+const SPAN = 60, BACKING = 2.2
+/** The lab is over once the aircraft has visibly left its place. */
+export const over = (p: Plan) => p.push + BACKING
+export const momentAt = (shot: Lab, minute: number) => clamp((minute - LABS[shot].from) / SPAN)
+/** Still on the way to the aircraft, so there is something to hold. */
+export const onRoad = (shot: Lab, minute: number, p: Plan) => minute - p.late < LABS[shot].arrive
+
+/** Story minutes per second: slow on the road and at the pushback, where the
+ * eye has something to follow, and a brisk time lapse in between. */
+export function pace(shot: Lab, minute: number, p: Plan, held: boolean) {
+  if (held) return 1.7
+  const { arrive, crawl } = LABS[shot], own = minute - p.late
+  return Math.min(lerp(crawl, 3.3, fade(own, arrive - .1, arrive + 1.3)), lerp(3.3, .62, fade(minute, p.push - 2.6, p.push - .1)))
+}
+
 /** Background traffic runs in screen seconds, independently of time compression. */
 export const sceneSeconds = (shot: Shot, u: number) => 10 + SHOTS.indexOf(shot) * 21 + duration(shot) * u
 
-/** Rear service road. Preserve the phase across the cut into A12. Traffic
- * approaching the crossing brakes to a stop, then accelerates once the jet
- * is clear. Distance also drives the wheels, so seeking is reversible. */
+/** Rear service road. Vehicles brake to a stop short of A12 while the jet backs
+ * across, then pull away. Distance also drives the wheels, so seeking is reversible. */
 export function rearRoad(index: number, shot: Shot, u: number) {
   const speed = 6, circuit = 680
-  const start = 137 * index + speed * sceneSeconds(shot === 'dock' ? 'taxi' : shot, 0)
-  const t = (shot === 'dock' ? duration('taxi') : 0) + duration(shot) * u
+  const start = 137 * index + 1698, t = duration(shot) * u
   let travel = start + t * speed
-  if (shot === 'taxi' || shot === 'dock' || shot === 'push') {
-    const release = shot === 'push' ? .83 * duration('push') : duration('taxi') + .3 * duration('dock')
+  if (shot === 'push') {
+    const release = .83 * duration('push')
     // The centre of the vehicle stops 38 m before A12. At 2 m/s² the
     // braking and acceleration ramps each take 3 s and cover 9 m.
     const stopLine = circuit / 2 - 50 - 38
@@ -123,37 +134,20 @@ export function rearRoad(index: number, shot: Shot, u: number) {
   return { travel, z }
 }
 
-/** Edited time: separate shots can replay concurrent work from another angle. */
+/** Edited time: separate shots can replay the same minutes from another angle. */
 export function minuteAt(shot: Shot, u: number, p: Plan) {
   u = clamp(u)
   switch (shot) {
-    case 'approach': return -(TAXI_TIME + DOCK_TIME + LANDING_TIME + 3 * (1 - u)) / 60
-    case 'touchdown': return -(TAXI_TIME + DOCK_TIME + LANDING_TIME * (1 - u)) / 60
-    case 'taxi': return -(DOCK_TIME + TAXI_TIME - taxiTime(u)) / 60
-    case 'dock': return u < .3 ? lerp(-DOCK_TIME / 60, 0, u / .3) : lerp(0, 4, (u - .3) / .7)
-    case 'transfer': return lerp(4, 10, u)
+    case 'counter': return lerp(2.6, 5, u)
     case 'sort': return lerp(10, 13, u)
-    case 'dispatch': return lerp(13, 18, u)
-    case 'service': return lerp(10, Math.max(p.clean, p.fuel, p.catering), u)
-    case 'cabin': return lerp(12, p.clean, u)
-    case 'board': return lerp(p.boarding, p.seated, u)
+    case 'delay': case 'fuel': return LABS[shot].from + u * SPAN
     case 'load': return lerp(p.bags - 4, p.bags - 1, u)
-    case 'together': return lerp(Math.max(p.seated, p.bags - 1), p.ready, u)
-    case 'delay': return lerp(DISPATCH_START, p.push, u)
     case 'push': return p.push + u * 1.4
-    case 'queue': {
-      const release = releaseAt(p)
-      // Extra waiting is edited separately from the two takeoff rolls.
-      const wait = release - BASE_RELEASE
-      if (u < wait) return lerp(p.runwayReady - 1.7, p.takeoff - 1.7, u / wait)
-      return u < release ? lerp(p.takeoff - 1.7, p.takeoff - 1.23, (u - wait) / BASE_RELEASE)
-        : lerp(p.takeoff - 1.23, p.takeoff - .55, ramp(u, release, 1))
-    }
     case 'climb': return lerp(p.takeoff - .55, p.takeoff + .35, u)
   }
 }
 
-/** A deterministic snapshot, used by both the dispatch strip and the apron. */
+/** A deterministic snapshot of the stand. */
 export function ground(minute: number, p: Plan) {
   const m = minute
   const board = ramp(m, p.boarding, p.seated)
@@ -164,7 +158,7 @@ export function ground(minute: number, p: Plan) {
     cargo: envelope(m, .65, 1.6, p.bags - .38, p.bags),
     catering: envelope(m, 1.88, 4, p.catering - 1.9, p.catering - .69),
     cleaner: envelope(m, p.deplane, 11.4, p.clean - 1, p.clean),
-    fuel: envelope(m, 9.2, 10, p.fuel - 1.35, p.fuel - .69),
+    fuel: envelope(m, 9.2 + p.heldFuel, 10 + p.heldFuel, p.fuel - 1.35, p.fuel - .69),
     belt: envelope(m, 1.66, 2.28, p.bags - .72, p.bags - .41),
     transfer: ramp(m, p.bags - 4, p.bags - 1),
     board, exit,
@@ -232,37 +226,6 @@ export const taxiIn = track(RUNWAY.x, -720, -quarter, [
 export const towOut = track(0, 0, Math.PI, [[80, 0], [50 * quarter, quarter]])
 export const lineUp = track(-278, -1420, Math.PI, [[52, 0], [50 * quarter, quarter]])
 
-// 68 m/s is close to the 131.5 kt reference in Airbus AC §3. The following
-// straight-line deceleration and speeds are illustrative, not performance data.
-const APPROACH_SPEED = 68, TURN_SPEED = 9, STAND_SPEED = 4
-const DOCK_TIME = 15, ROLL_END = -380
-const DECEL = (APPROACH_SPEED ** 2 - TURN_SPEED ** 2) / (2 * (ROLL_END - RUNWAY.touchdown))
-const FIRST_ROLL = -720 - RUNWAY.touchdown, NOSE_DOWN = 160
-const parked = taxiIn.rolling(1)
-const DOCK_WHEELS = parked.wheelTravel + FIRST_ROLL + 30
-const DOCK_NOSE = parked.noseTravel + FIRST_ROLL - NOSE_DOWN + 30
-const EXIT_SPEED = Math.sqrt(APPROACH_SPEED ** 2 - 2 * DECEL * FIRST_ROLL)
-const GAP = 156 / APPROACH_SPEED
-const LANDING_TIME = GAP + (APPROACH_SPEED - EXIT_SPEED) / DECEL
-export const TOUCH_AT = GAP / LANDING_TIME
-const BRAKE_TIME = (EXIT_SPEED - TURN_SPEED) / DECEL
-const CRUISE_TIME = (taxiIn.metres - 340) * 2 / (TURN_SPEED + STAND_SPEED)
-const TAXI_TIME = BRAKE_TIME + CRUISE_TIME
-const taxiTime = (u: number) => TAXI_TIME * u * (.31 + .69 * u)
-
-/** Residual conflict only. The 41-second line-up is compressed separately. */
-const BASE_RELEASE = .41
-export const releaseAt = (p: Plan) => BASE_RELEASE + .082 * p.blocked
-
-/** Keep the departure pan with the preceding flight when the queue grows. */
-export function queuePan(u: number, p: Plan) {
-  const release = releaseAt(p)
-  return u < release ? Math.max(0, u - (release - BASE_RELEASE))
-    : lerp(BASE_RELEASE, 1, ramp(u, release, 1))
-}
-
-/** A common takeoff path. At release the previous flight is airborne,
- * leaving the time for line-up and takeoff roll before BY 218 lifts off. */
 function takeoffPath(seconds: number) {
   const t = Math.max(0, seconds / 33)
   return {
@@ -271,26 +234,6 @@ function takeoffPath(seconds: number) {
     y: Math.max(0, t - 1) ** 1.36 * 345,
     gear: 1 - fade(t, 1.1, 1.34),
     speed: (2440 / 33) * Math.min(1, t),
-  }
-}
-
-export function preceding(minute: number, p: Plan) {
-  // Retiming BY 218 cannot retime the aircraft ahead. Once the other
-  // aircraft is past the far end of the shot, drop it from the scene.
-  const seconds = (minute - (p.runwaySlot - 1.23)) * 60 + 33
-  return { ...takeoffPath(Math.min(76, seconds)), visible: seconds < 76 }
-}
-export function taxiPose(u: number) {
-  const t = taxiTime(u)
-  const rolling = t <= BRAKE_TIME
-  const start = rolling ? EXIT_SPEED : TURN_SPEED
-  const speed = rolling ? start - DECEL * t : lerp(start, STAND_SPEED, (t - BRAKE_TIME) / CRUISE_TIME)
-  const d = (rolling ? 0 : 340) + (start + speed) * .5 * (rolling ? t : t - BRAKE_TIME)
-  const f = d / taxiIn.metres, wheels = taxiIn.rolling(f)
-  return {
-    ...taxiIn(f), speed, steering: wheels.steering,
-    wheelTravel: FIRST_ROLL + wheels.wheelTravel,
-    noseTravel: FIRST_ROLL - NOSE_DOWN + wheels.noseTravel,
   }
 }
 
@@ -305,58 +248,41 @@ export function tugPose(s: { x: number; z: number; yaw: number; steering: number
   }
 }
 
-/** Main gear follows a flare; the pitch rotation pivots about the main axle. */
+/** The labs end after the first thirty metres or so of the pushback path. */
+const BACK = .21
+/** How far through its first metres of pushback the jet is, from 0 to 1. */
+export const onStand = (minute: number, leaves: number) => fade(minute, leaves, leaves + BACKING)
+export function pushedBack(f: number) {
+  const s = towOut(BACK * f)
+  return { ...s, yaw: s.yaw - Math.PI }
+}
+
 export function flight(shot: Shot, f: number, p: Plan) {
   const u = clamp(f)
   const s = {
     x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, gear: 1,
-    flaps: 0, power: 0, speed: 0,
-    wheelTravel: DOCK_WHEELS, noseTravel: DOCK_NOSE, steering: 0,
+    flaps: 0, power: 0, speed: 0, wheelTravel: 0, noseTravel: 0, steering: 0,
+    /** Where the jet that left on time is by now, along the stand. */
+    lead: 0,
   }
-  if (shot === 'approach' || shot === 'touchdown') {
-    const landing = shot === 'touchdown'
-    const elapsed = LANDING_TIME * u, rollTime = Math.max(0, elapsed - GAP)
-    const dist = landing ? -156 + APPROACH_SPEED * elapsed - .5 * DECEL * rollTime ** 2 : lerp(-360, -156, u)
-    s.x = RUNWAY.x; s.z = RUNWAY.touchdown + dist; s.yaw = -quarter
-    s.y = dist < -70 ? -dist * .0524 - 1.59 : dist < 0 ? dist * dist * (2.078 / 4900) : 0
-    s.pitch = (.038 + .036 * fade(dist, -100, -8)) * (1 - fade(dist, 18, NOSE_DOWN))
-    s.wheelTravel = Math.max(0, dist)
-    s.noseTravel = Math.max(0, dist - NOSE_DOWN)
-    s.roll = .012 * Math.sin(2.3 + dist * .027) * (1 - fade(dist, -170, -35))
-    s.flaps = 1
-    s.power = .5 - .29 * fade(dist, -85, -10) + .42 * fade(dist, 35, 108) - .29 * fade(dist, 250, 440)
-    s.speed = APPROACH_SPEED - (landing ? DECEL * rollTime : 0)
-  } else if (shot === 'taxi') {
-    Object.assign(s, taxiPose(u))
-    s.flaps = 1 - fade(u, .32, .65)
-    s.power = .26
-  } else if (shot === 'dock') {
-    const t = ramp(u, 0, .3)
-    s.x = -30 * (1 - t) ** 2
-    s.wheelTravel += s.x
-    s.noseTravel += s.x
-    s.speed = 4 * (1 - t)
-    s.power = .25 * (1 - fade(u, .27, .37))
+  if (isLab(shot)) {
+    const minute = minuteAt(shot, u, p), f = onStand(minute, p.push)
+    s.lead = pushedBack(onStand(minute, TARGET)).x
+    if (f > 0) Object.assign(s, pushedBack(f), towOut.rolling(BACK * f, true))
   } else if (shot === 'push') {
     const r = ramp(u, 0, .88)
     const pose = towOut(smooth(r))
     Object.assign(s, pose, towOut.rolling(smooth(r), true)); s.yaw -= Math.PI
     s.speed = 6 * r * (1 - r) * towOut.metres / (84 * .88)
     s.power = .26 * fade(u, .52, .95)
-  } else if (shot === 'queue') {
-    const r = ramp(u, releaseAt(p), 1)
-    Object.assign(s, lineUp(smooth(r)), lineUp.rolling(smooth(r)))
-    s.speed = 6 * r * (1 - r) * lineUp.metres / 40.8
-    s.power = .24 + .12 * u; s.flaps = .43
   } else if (shot === 'climb') {
     const t = u * 54 / 33
     Object.assign(s, takeoffPath(u * 54))
     // Free rotation decays after the respective legs lift clear.
     const rotation = (until: number) => t <= until ? s.z + 1370
       : 1220 * until ** 2 + 65 * until * (1 - Math.exp(-(t - until) * 37.54))
-    const start = lineUp.rolling(1)
-    s.wheelTravel = start.wheelTravel + rotation(1)
-    s.noseTravel = start.noseTravel + rotation(.89)
+    s.wheelTravel = rotation(1)
+    s.noseTravel = rotation(.89)
     s.x = RUNWAY.x; s.yaw = -quarter
     s.roll = -.072 * fade(t, 1.29, 1.68)
     s.flaps = .43 * (1 - fade(t, 1.31, 1.68))

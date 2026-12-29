@@ -7,8 +7,10 @@ import { CROWD, Crowd, YEAR, YEARS, ellipse, realTriple } from './fate'
 import { DIRECTIONS, RINGS, openHeights, openThings, skyline } from './files'
 import { AU_KM, G, Integrator, energy, spin as turning } from './gravity'
 import { frameAt, type Moment, type Vec } from './moment'
+import { oneMetre, readStart } from './opening'
 import { Shades } from './shade'
-import { START, chapters, crowdCourse, eraAt, mainSky, nudges, partingOf, partings, strangers, strangersOf, spin, tellingAt, twin } from './story'
+import { START, chapters, crowdCourse, eraAt, firstDayOf, mainSky, nudges, partingOf, partings, strangers, strangersOf, spin, tellingAt, twin } from './story'
+import { visibleGrid } from './visible-grid'
 import { EQUAL_ORBITS, NAMED_ORBITS, SPATIAL_ORBITS, UNEQUAL_ORBITS, getOrbit } from './three-body-orbits'
 
 const RAD = Math.PI / 180, sky = mainSky(), { course } = sky
@@ -53,9 +55,16 @@ describe('the course everyone sees', () => {
     const out = new Float64Array(24), exact = Float64Array.from(START), machine = new Integrator(masses, 4)
     let day = 0; for (const next of [26.03, 84.41, 200.77, 371.13]) { machine.advance(exact, next - day); day = next; course.at(day, out); for (let i = 0; i < 4; i++) expect(far(out, exact, i) * AU_KM).toBeLessThan(200) }
   })
+  it('shows the close pass above the horizon on a still screen and plays from sunrise', () => {
+    const { suns } = sky.at(firstDayOf('near', true))
+    expect(suns.some(s => s.lift > s.wide && s.wide > 12)).toBe(true)
+    expect(tellingAt(firstDayOf('near', false))).toBe('near')
+    expect(sky.at(firstDayOf('near', false) + 0.2).suns[0].lift).toBeGreaterThan(5)
+    expect(readStart({ mode: 'look', day: '888' }).day).toBe(888)
+  })
   it('tells its story in order', () => {
     const list = chapters(); expect(list.map(c => c.id)).toEqual(['three', 'cold', 'near', 'last']); expect(sky.at(0).suns.every(s => s.lift > 5)).toBe(true)
-    expect(eraAt(list[1].day + 40).id).toBe('cold'); expect(Math.max(...sky.at(26).suns.map(s => s.wide))).toBeGreaterThan(15); expect(eraAt(26).id).toBe('near')
+    expect(tellingAt(list[1].day)).toBe('cold'); expect(tellingAt(list[1].day + 10)).toBe('cold'); expect(sky.at(list[1].day).suns.every(s => s.lift > 15 && s.lift < 40 && s.wide < 1)).toBe(true); expect(Math.max(...sky.at(26).suns.map(s => s.wide))).toBeGreaterThan(15); expect(eraAt(26).id).toBe('near')
   })
 })
 
@@ -161,5 +170,73 @@ describe('files', () => {
   it('opens the land and the things standing on it', async () => {
     const land = await openHeights(bytes('land.bin')); expect(land).toHaveLength(DIRECTIONS * RINGS); const line = skyline(land, 1.7); expect(Math.max(...line)).toBeLessThan(25); expect(Math.max(...line)).toBeGreaterThan(5)
     const things = await openThings(bytes('things.bin')); expect([...things.keys()]).toContain('figure'); for (const t of things.values()) expect(Math.max(...t.corners)).toBeLessThan(t.points.length / 3)
+  })
+})
+
+describe('the first morning and its one-metre preview', () => {
+  it('puts the handle on the largest apparent disc at the start', () => {
+    const { day, opening } = readStart({})
+    const now = sky.at(day)
+    expect(opening).toBe(true)
+    expect(now.suns.every(s => s.lift > 0)).toBe(true)
+    expect(suns[2].id).toBe('red')
+    expect(now.suns[2].wide).toBe(Math.max(...now.suns.map(s => s.wide)))
+  })
+  it('compares both worlds at contact, without skipping the first stop', () => {
+    const start = oneMetre()
+    expect(readStart({ mode: 'look', preview: '1' })).toEqual(start)
+    expect(start.opening).toBe(true)
+    expect(nudges[start.nudge] * 1000).toBe(1)
+    expect(start.apart).toEqual(course.endsAt)
+    expect(start.apart).toBeGreaterThan(1000)
+    const second = twin(start.nudge).sky.course, at = new Float64Array(24)
+    expect(course.into).toBe(0)
+    expect(second.last).toBeGreaterThan(start.apart)
+    expect(gap(course.at(start.apart, at), 0, PLANET)).toBeLessThan(suns[0].radius)
+    expect(gap(second.at(start.apart, at), 0, PLANET)).toBeGreaterThan(suns[0].radius)
+  })
+  it('keeps old day, orbit and comparison links distinct from the preview', () => {
+    expect(readStart({ mode: 'look', day: '26', preview: '1' })).toMatchObject({ mode: 'look', day: 26, opening: false })
+    expect(readStart({ mode: 'space', day: '118' })).toMatchObject({ mode: 'space', day: 118, opening: false })
+    expect(readStart({ mode: 'nudge', nudge: '2', apart: '777', paths: '1', preview: '1' }))
+      .toMatchObject({ mode: 'nudge', nudge: 2, apart: 777, paths: true, opening: false })
+    for (const mode of ['fate', 'dance']) expect(readStart({ mode, preview: '1' })).toMatchObject({ mode, opening: false })
+    expect(readStart({ mode: 'look', preview: 'no' })).toEqual(readStart({}))
+  })
+})
+
+describe('keeping the shore and the mirror image intact', () => {
+  it('keeps whole cells, including partial blocks and the reflection outside the direct view', () => {
+    const grid = new T.BufferGeometry(), points: number[] = [], faces: number[] = []
+    const columns = 23, rows = 11
+    for (let x = 0; x <= columns; x++) for (let z = 0; z <= rows; z++) {
+      points.push(x - 11, 3 + 0.2 * x, -z - 4)
+      if (x === columns || z === rows) continue
+      const i = x * (rows + 1) + z, j = i + rows + 1
+      faces.push(i, i + 1, j, i + 1, j + 1, j)
+    }
+    grid.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+    grid.setIndex(faces)
+    const select = visibleGrid(grid, columns, rows, 4, 5, true)
+    const cells = (indices: number[]) => Array.from({ length: indices.length / 6 }, (_, i) => indices.slice(i * 6, i * 6 + 6).join('/')).sort()
+    const ordered = [...grid.getIndex()!.array]
+    expect(cells(ordered)).toEqual(cells(faces))
+
+    const cam = new T.PerspectiveCamera(42, 1.5, 0.1, 30)
+    for (const pitch of [-0.87, -0.4, 0, 0.5, 0.81]) {
+      cam.rotation.x = pitch
+      cam.updateMatrixWorld()
+      select(cam)
+      const visible = new Set(grid.groups.flatMap(g => ordered.slice(g.start, g.start + g.count)))
+      const required = Array.from({ length: points.length / 3 }, (_, i) => i).filter(i =>
+        [1, -1].some(sign => {
+          const p = new T.Vector3(points[i * 3], sign * points[i * 3 + 1], points[i * 3 + 2]).project(cam)
+          return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1
+        }))
+      expect(required.length).toBeGreaterThan(0)
+      expect(required.every(i => visible.has(i))).toBe(true)
+      expect(visible.size).toBeLessThan(points.length / 3)
+    }
+    grid.dispose()
   })
 })

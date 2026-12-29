@@ -6,18 +6,18 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 
 ## Worlds
 
-- [How does an international airport work? / 一座国际机场是如何运作的？](https://shapeof.world/airport): Delay a connecting bag by ten minutes. Will the next flight still leave on time?
+- [How does an international airport work? / 一座国际机场是如何运作的？](https://shapeof.world/airport): Hold back one baggage train and see who in the airport has to wait.
 - [Under the northern lights / 站在极光下面](https://shapeof.world/aurora): A winter night on a Norwegian fjord, green light moving overhead. Rise up and see how high it is.
 - [A black hole, in focus / 看清一个黑洞](https://shapeof.world/black-hole-flyby): The arch of light comes from the far side of a flat disc. Straighten the rays and watch it settle back into the disc.
-- [Three local rules produce flocking behavior / 三条局部规则形成鸟群运动](https://shapeof.world/boids-flocking): Each bird does just three things: avoid collisions, follow the flow, and stay with the group. The whole flock turns together.
+- [Who is leading this flock? / 谁在指挥这群鸟？](https://shapeof.world/boids-flocking): Send in a falcon and thousands of starlings split, then close again. Nobody is in charge: each bird watches only six or seven others.
 - [Can you write just by thinking? / 光靠想，能写字吗？](https://shapeof.world/brain-writing): His hand cannot move. The letters came straight from his brain.
-- [Butterfly Effect: The Beauty of Attractors / 蝴蝶效应：吸引子的美妙](https://shapeof.world/butterfly-effect): A gold and a cyan light follow the very same equations, starting only 0.000001 apart—watch them tear into two futures on glowing butterfly wings.
-- [Where does the street beyond Van Gogh’s frame lead? / 梵高画框外的街道，通向哪里？](https://shapeof.world/cafe-terrace): Walk among tables in warm lamplight, turn into an alley and look back over the rooftops.
-- [What is inside a fire? / 一团火，里面有什么？](https://shapeof.world/campfire): Walk around a campfire, then slice through temperature, soot and reactions.
+- [Would more digits help? / 多抄几位，就能算准吗？](https://shapeof.world/butterfly-effect): In 1961 Edward Lorenz typed 0.506 instead of 0.506127. The two lines ran together for a while, then went their own ways.
+- [Take away the yellow. Is the night still this blue? / 把黄色抽掉，夜空还会这么蓝吗？](https://shapeof.world/cafe-terrace): Take the yellow out of the picture and the blue of the sky goes dull at once. Why did he paint the night without black?
+- [What is inside a fire? / 一团火，里面有什么？](https://shapeof.world/campfire): Add a log, fan it, cover it, drown it. See how a fire lives and how it dies.
 - [Inside a gasoline car / 拆开一辆燃油汽车](https://shapeof.world/car-teardown): Dive into a firing cylinder. Follow the crank to the rear wheels, shift, turn and take the car apart.
 - [How does a cell split itself in two? / 细胞怎么把自己分成两个？](https://shapeof.world/cell-division): The ropes that pull chromosomes cannot see. They grab at random until it is right. Be the rope.
 - [Who is walking inside you? / 谁在你身体里走路？](https://shapeof.world/cell-machines): Feed it one ATP and watch it take a step under its huge parcel.
-- [Inside a City / 拆开一座城市](https://shapeof.world/city-cutaway): Lift the crossing. Follow rain to the river. What drains the street at high tide?
+- [A City, Sliced Open / 切开一座城](https://shapeof.world/city-cutaway): One clean cut, from the road down to bedrock. When rain meets high tide, what drains the street?
 - [How does a machine read this 3? / 机器怎么认出这个 3](https://shapeof.world/cnn-vision): A small window sweeps over a handwritten 3, finds edges and bends, then takes a vote. Write your own and watch it guess.
 - [The exponential has peaks and valleys / 复指数，也有波峰与波谷](https://shapeof.world/complex-mapping): Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.
 - [How much of a cow ends up as meat? / 一头牛，能变成多少肉？](https://shapeof.world/cow-anatomy): Less than half of a cow becomes meat.
@@ -28,27 +28,27 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [The Leaning Earth / 歪着转的地球](https://shapeof.world/earth-spin-orbit): Summer heat is not about being closer to the Sun. Stand the axis up and the seasons vanish.
 - [How does a phone beat an earthquake? / 地震还没到，手机怎么先响了？](https://shapeof.world/earthquake): Bend the ground until it snaps, then watch a phone ring ahead of the big shake.
 - [Stand in the Moon’s shadow / 站进月亮的影子里](https://shapeof.world/eclipses): Broad day turns dark in seconds and a corona lights up around the Sun. Chase the shadow and see why it does not come every month.
-- [Inside an electric car / 拆开一辆新能源汽车](https://shapeof.world/electric-car): Stop in the bay, then replay your braking with a nearly full pack.
+- [Inside an electric car / 拆开一辆新能源汽车](https://shapeof.world/electric-car): Lift the body and follow the orange cables into a spinning motor.
 - [Dive into a tunnel built of equations / 钻进一条由公式铺成的隧道](https://shapeof.world/equation-wormhole): White-hot typeset equations spiral toward a black mouth. Tap any one of them to read the problem it once solved.
 - [How do you draw a line thinner than a virus? / 比病毒还细的线，怎么画？](https://shapeof.world/euv-lithography): Hit a drop of tin in mid-air with a laser, then follow its light until it prints a pattern on silicon.
-- [Why do electric cars lose range in the cold? / 冬天，电动车为什么跑不远？](https://shapeof.world/ev-battery): Leave an EV at −20°C overnight and measure its range at dawn.
+- [Inside an EV battery / 电动车电池](https://shapeof.world/ev-battery): Go in layer by layer and find where the electricity is kept.
 - [What makes an eye nearsighted? / 近视，是眼睛哪里变了？](https://shapeof.world/eye): Dive through the pupil, see the world upside down, then stretch the eye by a millimetre.
 - [How does something that heavy fly? / 几百吨的飞机，为什么能飞？](https://shapeof.world/flight): Hold your hand out of a car window and the wind lifts it. A plane does the same.
-- [The vortices formed by stirring a fluid / 搅动流体时形成的涡旋](https://shapeof.world/fluid-sim): Drag your mouse or finger across the canvas to stir GPU fluid in real time—colorful dye stretches, curls, and diffuses in vortices.
+- [Stir a cup of coffee / 搅一杯咖啡](https://shapeof.world/fluid-sim): One push of the spoon and the milk rolls into a pair of swirls. Push the honey beside it just as hard and it barely begins to curl.
 - [Inside a Fly’s Brain / 果蝇的脑内世界](https://shapeof.world/flybody): From a wiring diagram to sensation and action.
-- [Where does the money you spend end up? / 你花掉的 100 元，最后去了哪？](https://shapeof.world/follow-the-money): One banknote is cut again and again up the supply chain: wages, profit, tax and imports, adding back to every cent.
+- [Where does the money you spend end up? / 你花掉的 100 元，最后去了哪？](https://shapeof.world/follow-the-money): Cut the note with scissors and see whose hands it lands in: wages, profit, tax and imports, adding back to every cent.
 - [Why does a formula look as though it is breathing? / 一条公式，为什么看起来像在呼吸？](https://shapeof.world/formula-bloom): Their positions come from formulas, yet the points move like a jellyfish, a spine or a ribbon. Switch shapes to see what else the same rules can draw.
 - [How do spinning circles draw a crane? / 转圈的圆，怎么画出一只鹤？](https://shapeof.world/fourier): Two hundred brass wheels, each pinned to the edge of the last, draw a crane from a 900-year-old painting. Draw a line yourself and the machine learns it.
 - [The fourth dimension / 四维空间](https://shapeof.world/fourth-dimension): Something four-dimensional passes through a room. What would you see? Ask the people who live on paper.
-- [Weather changes at the boundary / 天气，沿着冷暖交界改变](https://shapeof.world/frontscope): Move a front across a landscape and watch clouds, rain, temperature and pressure change.
+- [Cold air moves in. Why does the weather change? / 冷空气来了，天为什么就变了？](https://shapeof.world/frontscope): Grab the slanting line between cold and warm air, push it over a town, and watch the clouds grow and the rain fall.
 - [Will Andromeda hit the Milky Way? / 银河系会撞上仙女座吗](https://shapeof.world/galaxy-collision): Stand on Earth and watch another galaxy come down over your head.
 - [How far can one airport take you? / 一座机场，能去多远？](https://shapeof.world/global-flight-network): Close a hub. Who can fly around it and who gets stranded at home?
 - [One heartbeat / 心脏跳一下](https://shapeof.world/heartbeat): Open a beating heart, ride along with a red cell, and see the signal arrive before the squeeze.
-- [Inside a hospital / 把一座医院变透明](https://shapeof.world/hospital): While you wait for a report, where does your blood sample go?
+- [Inside a hospital / 把一座医院变透明](https://shapeof.world/hospital): The emergency department is jammed. The jam is often upstairs.
 - [A woman and a man, taken apart into nearly 4,500 pieces / 一女一男，拆成四千多件](https://shapeof.world/human-atlas): Peel away skin, muscle, vessels and organs down to the bones. Slice level or lengthwise and look inside. Then open a heart, a brain or a uterus up close.
 - [How your body beats the flu / 打赢一次流感](https://shapeof.world/immune-battle): Find the one cell among thousands that knows the flu, then watch it become an army.
-- [What lies in the empty space of an ink landscape? / 如果飞进水墨，留白里有什么？](https://shapeof.world/ink-landscape): Sweep over a fishing boat, through bridges and village lanes, then rise into the mountains and look back over Songxi.
-- [Inside a Residential Community / 拆开一座小区](https://shapeof.world/inside-a-neighborhood): Lift a floorboard and follow the wires to the garage.
+- [One brush, one dish of ink. How do you paint distance? / 一支笔、一碟墨，怎么画出远近？](https://shapeof.world/ink-landscape): Load the brush with water and the mountain drifts away. Let it run dry and the mountain is right in front of you. Then paint your own.
+- [A Day in a Chinese Neighbourhood / 走进一个小区](https://shapeof.world/inside-a-neighborhood): From first light to late night with 204 households.
 - [How little room does a needle need to turn around? / 一根针掉头，最少需要多大地方？](https://shapeof.world/kakeya-needle): Turning on the spot takes space. Could moving the needle as it turns use less area?
 - [The day the dinosaurs died / 恐龙灭绝那一天](https://shapeof.world/last-day): Start one minute before the asteroid lands: a mountain rises in the crater, rock falls worldwide, then almost two years of darkness.
 - [Why can’t you catch light? / 为什么追不上光？](https://shapeof.world/light-speed): You ride a ship at 99% of light speed and the whole sky crowds ahead. Turn on the headlight: its beam still leaves you at light speed.
@@ -69,19 +69,19 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [How many zooms from atom to universe? / 从原子到宇宙，要放大几次？](https://shapeof.world/scale-of-everything): Ten times each, and 41 will do. Start at a lotus pond and fly to either end.
 - [Why do snowflakes have six corners? / 雪花为什么都是六个角？](https://shapeof.world/snowflake): Drag the temperature and humidity, and grow a snowflake like no other.
 - [Solar System Family Portrait / 太阳系全家福](https://shapeof.world/solar-system): Over eight years, which planet stays closest to Earth?
-- [Where does your weight come from? / 你的体重是从哪儿来的？](https://shapeof.world/standard-model): Only about 1% of it is the quarks themselves.
-- [What lies behind the brushstrokes of The Starry Night? / 如果能走进《星月夜》，笔触会有多深？](https://shapeof.world/starry-night): Launch from the cypress lookout, skim the lanes, pass under the bridge and enter the painted sky.
+- [Where does your weight come from? / 你的体重，从哪儿来？](https://shapeof.world/standard-model): Step on the scale, then go all the way into a proton.
+- [The paint dried long ago. Why does the sky still turn? / 《星月夜》的颜料早就干了，天为什么还在转？](https://shapeof.world/starry-night): Sweep a hand across the sky and the strokes flow your way. Let go, and they drift back to Van Gogh’s whirl.
 - [A butterfly found in the weather / 天气里算出来的一只蝴蝶](https://shapeof.world/strange-attractors): A meteorologist asked why weather is hard to forecast. Three equations drew this.
-- [How does a supermarket work? / 一座大型超市是如何运作的？](https://shapeof.world/supermarket): Follow one milk carton, then run the store.
+- [There’s milk in the back. Why is the shelf empty? / 冷库里有奶，货架为什么空了？](https://shapeof.world/supermarket): Watch one gap on the shelf and hear what it is saying.
 - [Inside a Tooth / 拆开一口牙](https://shapeof.world/teeth): Follow a groove into the pulp, then pull back to see how 28 teeth fit together.
 - [Under three suns / 头顶有三个太阳](https://shapeof.world/three-body): Sunrise keeps no hours here, and neither do heat and cold. Move one sun by 1 metre, and three years later the planet’s fate has changed.
 - [Tiangong Space Station / 中国空间站](https://shapeof.world/tiangong): Float through three modules, take the whole station apart, then get it all in one photo.
 - [How does a black hole tear a star apart? / 黑洞怎么撕碎一颗星？](https://shapeof.world/tidal-disruption): Drag a star closer. Which stream gets ahead? Could a heavier black hole swallow the Sun whole?
-- [Close one strait — how much farther must the world sail? / 关掉一条海峡，世界要多绕多远？](https://shapeof.world/trade-chokepoints): Four fifths of world trade by volume goes by sea, through just seven needle eyes. Swing the Suez gates shut and the Asia–Europe lane slides to the Cape of Good Hope.
-- [Buy a T-shirt. Where does the money go? / 买一件 T 恤，钱去了哪里？](https://shapeof.world/tshirt-world): Begin with one shirt. Gradually reveal the shops, factories and economic town behind it.
+- [Close one strait — how much farther must the world sail? / 关掉一条海峡，世界要多绕多远？](https://shapeof.world/trade-chokepoints): More than four fifths of world trade by weight goes by ship. Swing the Suez gate shut and ships between Asia and Europe turn round and sail the long way past Africa.
+- [A €29 T-shirt: how much went to the workers? / 一件 29 欧元的 T 恤，工人拿到多少？](https://shapeof.world/tshirt-world): Treat the price as cloth and cut the shirt by area. The workers’ piece is a sliver of the cuff.
 - [Into the eye of a typhoon / 飞进台风眼](https://shapeof.world/typhoon-eye): Dive from space through the wildest wall of cloud, then look up at blue sky.
 - [How do four ukulele strings play a whole song? / 尤克里里的四根弦，怎么弹出一首歌？](https://shapeof.world/ukulele): One fret higher: 5.6% shorter string, one semitone up.
-- [A world beneath the canopy / 树冠之下，还有一片世界](https://shapeof.world/vegetation-atlas): Explore canopy, undergrowth and roots; compare six vegetation scenes and seasonal change.
+- [How many forests does one mountain hold? / 爬一座山，树会换几批？](https://shapeof.world/vegetation-atlas): Climb Changbai Mountain from deep forest to the summit and watch the trees change, shrink and finally stop.
 - [Why does a mountain explode? / 山，为什么会炸？](https://shapeof.world/volcano): Bubbles, not fire, drive the melt upwards. Lift the lid and see.
 - [The machinery of time / 时间的机芯](https://shapeof.world/watch-movement): No battery, no chip. Take a mechanical watch off the wrist and apart, layer by layer.
 

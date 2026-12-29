@@ -14,6 +14,7 @@ import {
   type RainbowProfile,
 } from '~/components/experiences/worlds/rainbow/rainbow-optics'
 import {
+  CURTAIN_DEPTH_M,
   CURTAIN_HALF_WIDTH_M,
   CURTAIN_TOP_M,
   CURTAIN_X_M,
@@ -38,16 +39,17 @@ import { Action, Hint, StepBar, Tool, Transport, WorldStage, WorldTitle, type St
 import { film } from '~/components/experiences/world-kit/film'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { encodeShareState, readNumber, readOption, SHARE_STATE_PARAM } from '~/lib/share-state'
+import { encodeShareState, readNumber, SHARE_STATE_PARAM } from '~/lib/share-state'
 import { worldPath } from '~/lib/world-urls'
 import { openGlass } from './drop/glass'
 import { EDGE, FACE, faceImpact, leaves, strands, type Beam, type Order } from './drop/light'
-import { drawNotes, drawPlain, type DropWords } from './drop/notes'
+import { drawNotes, drawPlain, type DropWords, type NoteBounds } from './drop/notes'
 import { dragAcross, dropPlace } from './drop/place'
 import { drawProbe, FIRST, pageAt, Painted, spotAt, type Spot } from './drop/probe'
 import { dragSun, MAX_SUN, sighting, START_SUN, sunSetting } from './observation'
 import { useRainCue } from './rain-cue'
 import { drawSightGlass } from './sight-glass'
+import { drawWalk, readStep, readWalk, STEPS, type StepId } from './walk'
 import { skyDiagram } from './sky-diagram'
 import { SunWindow, type Observation } from './SunWindow'
 
@@ -80,8 +82,6 @@ type ViewId = 'drop' | 'sky'
 
 const CHAPTERS = ['sky', 'drop', 'change', 'walk'] as const
 type Chapter = (typeof CHAPTERS)[number]
-const STEPS = ['bows', 'once', 'angle', 'twice', 'paint', 'gap', 'sun', 'aim', 'mist', 'walk'] as const
-type StepId = (typeof STEPS)[number]
 
 type SceneStore = {
   step: StepId
@@ -147,11 +147,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const dropRef = useRef<HTMLCanvasElement>(null)
   const glassRef = useRef<ReturnType<typeof openGlass>>(null)
   const incoming = useIncomingShareState()
-  const [step, setStep] = useState<StepId>(() => {
-    const named = readOption(incoming, 'step', STEPS, 'bows')
-    // Links made while the sightline was the opening carry the Sun's height.
-    return named === 'bows' && 'sun' in incoming ? 'aim' : named
-  })
+  const [step, setStep] = useState<StepId>(() => readStep(incoming))
+  const [full, setFull] = useState(false)
 
   // It opens on the rainbow itself.
   const [view, setView] = useState<ViewId>('sky')
@@ -165,9 +162,30 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   const [spot, setSpot] = useState<Spot>(FIRST)
   /** Looking from beside the rain, or through the observer's own eyes. */
   const [aside, setAside] = useState(false)
+  const bounds = useRef<NoteBounds[]>([])
   const [impact, setImpact] = useState(EDGE[1].impact)
   /** Observer position mirrored for the readout, metres forward and to the right. */
   const [position, setPosition] = useState<[number, number]>([0, 0])
+
+  // In a moving fan, labels can cross the story or the slider. Read the available
+  // space only on layout changes, never as part of tracing an individual beam.
+  useEffect(() => {
+    const canvas = canvasRef.current, stage = canvas?.closest('.wk')
+    if (!inDrop(step) || !canvas || !stage) return
+    const panels = [...stage.querySelectorAll('.wk-title, .wk-transport, .wk-steps')]
+    const fit = () => {
+      const box = canvas.getBoundingClientRect()
+      bounds.current = panels.map(el => {
+        const r = el.getBoundingClientRect()
+        const isTitle = el.classList.contains('wk-title')
+        return { left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: isTitle ? r.bottom - box.top : box.height }
+      })
+    }
+    const resize = new ResizeObserver(fit)
+    for (const el of [canvas, ...panels]) resize.observe(el)
+    fit()
+    return () => resize.disconnect()
+  }, [step, locale])
 
   // Rebuilding the profile costs tens of milliseconds, so the slider stays live
   // and the optics catch up a frame later.
@@ -251,7 +269,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
   }, [])
 
   const applyGeometry = useCallback((next: boolean) => {
-    scene.current.geometryTarget = next ? 1 : 0
+    setFull(next)
+    scene.current.geometryTarget = scene.current.raysTarget = next ? 1 : 0
   }, [])
 
   const applyImpact = useCallback((next: number) => {
@@ -359,7 +378,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         context.fillRect(0, 0, camera.width, camera.height)
       }
       context.restore()
-      if (labelAt) {
+      if (labelAt && (store.step !== 'walk' || camera.height > 510)) {
         context.save()
         context.globalAlpha = alpha
         context.font = '600 13px Manrope, system-ui, sans-serif'
@@ -401,7 +420,17 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       context.fill()
       // From outside, name the figure: this tiny person is you.
       const tag = fade * smoothstep(0.92, 0.6, store.orbit)
-      if (tag > 0.02) {
+      if (tag > .02 && store.step === 'walk' && store.geometry < .5) {
+        // A leader above the head would cross the old ray as the person moves.
+        context.globalAlpha = tag
+        context.font = '700 13px Manrope, system-ui, sans-serif'
+        context.fillStyle = '#fff3c9'
+        context.textAlign = 'center'
+        context.lineWidth = 3
+        context.strokeStyle = '#11182899'
+        context.strokeText(tx('你'), x, feet[1] + 17)
+        context.fillText(tx('你'), x, feet[1] + 17)
+      } else if (tag > 0.02) {
         const top = crown[1] - 10
         context.globalAlpha = tag
         context.strokeStyle = 'rgba(255, 228, 182, 0.75)'
@@ -747,7 +776,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         if (!reduced) clock += dt
 
         // Ease every continuous quantity towards its target.
-        store.orbit = approach(store.orbit, store.orbitTarget, 1.7, dt, reduced)
+        store.orbit = approach(store.orbit, store.orbitTarget, store.step === 'walk' ? 3.5 : 1.7, dt, reduced)
         store.sunElevation = approach(store.sunElevation, store.sunTarget, 2.2, dt, reduced)
         store.geometry = approach(store.geometry, store.geometryTarget, 3, dt, reduced)
         store.rays = approach(store.rays, store.raysTarget, 2.6, dt, reduced)
@@ -792,12 +821,12 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         const eye = eyeOf()
         // Lock the eye on the opening experiment. Reframing to follow the
         // Sun would also move the 20° reference mark.
-        const camera = buildCamera({ eye, orbit: store.orbit, sunElevationDeg: store.windowOpen ? START_SUN : store.sunElevation, width, height })
+        const camera = buildCamera({ eye, orbit: store.orbit, profile: store.step === 'walk', sunElevationDeg: store.windowOpen ? START_SUN : store.sunElevation, width, height })
         const bowWeight = smoothstep(0.6, 1, store.orbit)
         film({ camera, store, delta: dt })
 
-        if (Math.abs(store.walk - shownPosition[0]) > 0.3 || Math.abs(store.side - shownPosition[1]) > 0.3) {
-          shownPosition = [store.walk, store.side]
+        if (Math.round(store.walk) !== shownPosition[0] || Math.round(store.side) !== shownPosition[1]) {
+          shownPosition = [Math.round(store.walk), Math.round(store.side)]
           setPosition(shownPosition)
         }
         const sceneAlpha = 1 - smoothstep(0.15, 0.85, store.magnify)
@@ -821,9 +850,13 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
             context.drawImage(diagram(weather), 0, 0, width, height)
           }
         }
-        drawSunbeams(camera, (1 - nearEye) * sceneAlpha)
-        drawGeometry(camera, eye, store.geometry * sceneAlpha)
-        drawReturnRays(camera, eye, store.rays * sceneAlpha)
+        const walk = store.step === 'walk'
+        if (walk) drawWalk(context, camera, eye, store.sunElevation, sceneAlpha * (1 - store.geometry) * smoothstep(.6, .24, store.orbit), tx('影子的方向'))
+        drawSunbeams(camera, (1 - nearEye) * sceneAlpha * (walk ? store.geometry : 1))
+        if (!walk || (eye[0] < CURTAIN_X_M && Math.abs(eye[2]) <= CURTAIN_HALF_WIDTH_M)) {
+          drawGeometry(camera, eye, store.geometry * sceneAlpha)
+          drawReturnRays(camera, eye, store.rays * sceneAlpha)
+        }
         drawObserver(camera, eye, sceneAlpha)
         drawSkyNotes(camera, eye, sceneAlpha)
 
@@ -881,7 +914,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
           if (!drawn) drawPlain(context, place, width, height, veil, strandData, store.front)
           drawNotes(context, {
             ...place, width, height, order: store.order, impact: store.impact, front: store.front, alpha: smoothstep(0.75, 0.98, store.magnify),
-            show: store.step === 'once' ? 'path' : store.step === 'twice' ? 'both' : 'angle', found: store.found, words: names,
+            show: store.step === 'once' ? 'path' : store.step === 'twice' ? 'both' : 'angle', found: store.found, words: names, bounds: bounds.current,
           })
         }
       } catch (error) {
@@ -911,7 +944,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     store.walk = store.walkTarget = 0
     store.side = store.sideTarget = 0
     setPosition([0, 0])
-  }, [])
+    applyGeometry(false)
+  }, [applyGeometry])
 
   // W, A, S, D and the up and down arrows walk; left and right belong to the steps.
   useEffect(() => {
@@ -977,8 +1011,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     }
     const next = clamp(held.orbit + ((x - held.x) / (box.width || 1)) * 1.6, 0, 1)
     scene.current.orbitTarget = next
+    if (next >= .6 && scene.current.geometryTarget) applyGeometry(false)
     setAside(next < 0.6)
-  }, [step, observeSun, applyImpact, carry])
+  }, [step, observeSun, applyImpact, carry, applyGeometry])
 
   const onPointerUp = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
     if (drag.current?.pointer === event.pointerId) drag.current = null
@@ -994,11 +1029,9 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     const store = scene.current
     store.windowOpen = false
     store.observed = false
-    store.raysTarget = 0
-    store.geometryTarget = 0
-    setAside(false)
     setScanning(false)
     walkHome()
+    setAside(false)
     store.labels = false
     store.scanning = false
     store.flood = false
@@ -1015,13 +1048,19 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
 
   const lookAside = (next: boolean) => {
     setAside(next)
-    scene.current.orbitTarget = next ? 0.2 : 1
+    if (!next) applyGeometry(false)
+    scene.current.orbitTarget = next ? 0 : 1
   }
   const applySize = (radiusMm: number) => {
     setDropRadiusMm(radiusMm)
     scene.current.labels = radiusMm >= 0.04
   }
 
+  const besideRain = Math.abs(position[1]) > CURTAIN_HALF_WIDTH_M
+  const rainDistance = CURTAIN_X_M - position[0]
+  const inRain = !besideRain && Math.abs(rainDistance) <= CURTAIN_DEPTH_M
+  const outside = besideRain || rainDistance <= 0
+  const moved = position[0] !== 0 || position[1] !== 0
   const chapterOf: Record<StepId, Chapter> = { bows: 'sky', once: 'drop', angle: 'drop', twice: 'drop', paint: 'drop', gap: 'drop', sun: 'change', aim: 'change', mist: 'change', walk: 'walk' }
   const words: Record<StepId, { title: string; text: string }> = {
     // The world's one question, in everyday words: the same line as the poster.
@@ -1049,7 +1088,16 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         : tx('上下拖动彩虹，让弧顶穿过 20° 观察窗。'),
     },
     mist: { title: tx('雨滴变小，彩虹渐渐发白'), text: tx('雨滴小到像雾，每种颜色都会散得更宽，叠在一起就成了白色。这叫雾虹。把雨滴调大，颜色又会分开。') },
-    walk: { title: tx('你走一步，换一批雨滴送光'), text: tx('从侧面看，彩虹总是围着你影子的方向。往前走，送光的雨滴换了一批，角度没有变，所以永远走不到彩虹脚下。') },
+    walk: {
+      title: tx('能走到彩虹脚下吗？'),
+      text: outside
+        ? tx('这里看不到刚才的虹顶了。回到起点，再看一眼。')
+        : !aside || full
+          ? tx('每走一步，都会换一批雨滴把光送到你眼里。')
+          : moved
+            ? tx('白线留在起点。送光的雨滴换了，角度没变，彩虹就跟着你走。')
+            : tx('沿着影子的方向往上看约 42°，就是虹顶。按 ↑ 往前走。'),
+    },
   }
   const intoDrop = (order: Order, at: number) => {
     const store = scene.current
@@ -1088,11 +1136,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       const store = scene.current
       applyView('sky')
       applySecondary(true)
-      applyGeometry(true)
       setAside(true)
-      store.orbitTarget = 0.2
-      store.raysTarget = 1
-      store.walkTarget = 10
+      store.orbitTarget = 0
     },
   }
   const go = (next: StepId) => {
@@ -1111,13 +1156,22 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
       const sun = readNumber(incoming, 'sun', NaN, { min: 0, max: MAX_SUN })
       if (Number.isFinite(sun)) observeSun(sun, 'shared')
     }
+    if (step === 'walk') {
+      const store = scene.current, saved = readWalk(incoming)
+      store.walk = store.walkTarget = saved.forward
+      store.side = store.sideTarget = saved.right
+      applyGeometry(saved.full)
+      lookAside(!saved.eye)
+    }
     if (step === 'sun') applySun(readNumber(incoming, 'sun', 45, { min: 0, max: 55 }))
     if (step === 'mist') setDropRadiusMm(readNumber(incoming, 'size', 0.01, { min: 0.005, max: 2 }))
   }, [])
   useShareableState({
     state: step === 'sun' || (step === 'aim' && observed)
       ? { step, sun: sunElevation }
-      : step === 'mist' ? { step, size: dropRadiusMm } : { step },
+      : step === 'mist' ? { step, size: dropRadiusMm }
+        : step === 'walk' ? { step, forward: position[0], right: position[1], full, eye: !aside }
+          : { step },
   })
 
   /** Sunlight on the whole face of the drop, or back to the beam in the hand. */
@@ -1132,13 +1186,16 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     scene.current.revealTarget = 1
     setWhole(true)
   }
-  const steps: Step<Chapter>[] = STEPS.map((id) => ({
+  // The window is a stop for those who come from the display of elements; the way through the rainbow passes it by.
+  const steps: Step<Chapter>[] = STEPS.filter(id => id !== 'aim' || step === 'aim').map((id) => ({
     id, chapter: chapterOf[id], title: words[id].title, enter: () => go(id), seconds: 9,
     ...(id === 'aim' ? { show: () => observeSun(22, 'demo') } : id === 'paint' ? { show: allDrops } : {}),
   }))
   const bowTop = bowTopElevationDeg(sunElevation, PRIMARY_DEG)
-  const rainDistance = CURTAIN_X_M - position[0]
-  const toRain = position[0] > CURTAIN_X_M + 3 ? tx('已走出雨') : Math.abs(rainDistance) <= 3 ? tx('雨里') : `${tx('到雨幕')} ${Math.round(rainDistance)} m`
+  const toRain = besideRain ? tx('前方无雨')
+    : inRain ? tx('雨里')
+      : rainDistance < 0 ? tx('已走出雨')
+        : `${tx('到雨幕')} ${Math.round(rainDistance)} m`
   const scan = () => {
     if (reducedMotion) {
       applyImpact(impact > 0.9 ? 0.1 : impact + 0.08)
@@ -1171,7 +1228,10 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
         {step === 'angle' && <Action outline icon={flood ? ArrowCounterClockwise : Sun} onClick={floodDrop}>{tx(flood ? '只留一束光' : '照亮整颗雨滴')}</Action>}
         {step === 'paint' && <Action outline icon={whole ? ArrowCounterClockwise : CloudRain} onClick={whole ? () => go('paint') : allDrops}>{tx(whole ? '重新画一次' : '让满天雨滴都亮')}</Action>}
         {step === 'gap' && <Action outline icon={showSecondary ? EyeSlash : Eye} onClick={() => applySecondary(!showSecondary)}>{tx(showSecondary ? '去掉外面那道' : '放回外面那道')}</Action>}
-        {step === 'walk' && <Action outline icon={UserFocus} onClick={() => lookAside(!aside)}>{tx(aside ? '从自己眼里看' : '从侧面看')}</Action>}
+        {step === 'walk' && <>
+          <Action outline icon={UserFocus} onClick={() => lookAside(!aside)}>{tx(aside ? '抬头看' : '从侧面看')}</Action>
+          {aside && !outside && (full || moved) && <Action icon={Bow} onClick={() => applyGeometry(!full)}>{tx(full ? '收起光路' : '看光路')}</Action>}
+        </>}
       </WorldTitle>
 
       {step === 'aim' && (
@@ -1202,7 +1262,7 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
             <Tool icon={ArrowDown} label={tx('往后退 8 米')} onClick={() => walkBy(-8, 0)} />
             <Tool icon={ArrowRight} label={tx('往右走 8 米')} onClick={() => walkBy(0, 8)} />
             <output>{toRain}</output>
-            <Tool icon={ArrowCounterClockwise} label={tx('回到起点')} onClick={walkHome} />
+            <Tool icon={ArrowCounterClockwise} label={tx('回到起点')} onClick={() => { walkHome(); lookAside(true) }} />
           </div>
         </div>
       )}

@@ -29,7 +29,7 @@
 | 太平洋回收 | 溅落时舱顶朝下，7 分 40 秒后翻正 | 任务报告第 13 章及 [NASA 回收记录](https://www.nasa.gov/history/50-years-ago-hornet-3-the-recovery-of-apollo-11/) |
 | 月面重力 | 1.625 米/秒² | |
 | 一罐可乐里可乐占多少 | 约 94% | Don Pettit，The Tyranny of the Rocket Equation，NASA，2012 |
-| 海底捞起的发动机 | 2013 年，约 4,300 米深 | [NBC News](https://www.nbcnews.com/science/space/amazons-jeff-bezos-confirms-we-got-apollo-11-rocket-engine-f6C10687337)；能确认属于阿波罗 11 号的是一台推力室 |
+| 海底捞起的发动机部件 | 2013 年，约 4,300 米深 | [NBC News](https://www.nbcnews.com/science/space/amazons-jeff-bezos-confirms-we-got-apollo-11-rocket-engine-f6C10687337)；[打捞队 2013 年 7 月 19 日的记录](https://www.bezosexpeditions.com/updates.html)（2026-12-29 查阅）以编号 2044 确认了阿波罗 11 号第 5 台发动机的推力室 |
 | 返回舱在哪 | 美国国家航空航天博物馆 | [馆藏页](https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000) |
 
 ## 素材

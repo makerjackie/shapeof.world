@@ -1,6 +1,12 @@
 /* Only what the shared controls do not cover. */
 /* White cloud can fill the whole screen, so the words carry their own shade. */
 .wk-title:has(.typhoon-facts)::before { content: ''; position: absolute; inset: -60px -70px -50px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(3, 10, 24, .5), rgba(3, 10, 24, .34) 55%, transparent); }
+/* On a wide screen an oval of shade reads as a stain on the cloud: the whole left side goes darker instead. */
+@media (min-width: 721px) {
+  .wk-title:has(.typhoon-facts)::before { display: none; }
+  .wk .wk-title:has(.typhoon-facts) { --wk-behind: none; text-shadow: 0 1px 3px #030a18a0, 0 0 20px #030a18a0; }
+  .wk:has(.typhoon-facts)::before { background: linear-gradient(180deg, rgba(2, 6, 13, .5), transparent 104px), linear-gradient(90deg, rgba(3, 10, 24, .84), rgba(3, 10, 24, .72) 18%, rgba(3, 10, 24, .5) 31%, rgba(3, 10, 24, .16) 45%, transparent 58%), linear-gradient(0deg, rgba(1, 5, 10, .7), transparent 32%); }
+}
 .typhoon-facts { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; }
 .typhoon-facts dt { color: var(--wk-soft); font-size: 12px; line-height: 1.5; }
 .typhoon-facts dd { min-width: 68px; margin: 0; font-size: 27px; font-weight: 580; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -22,7 +28,7 @@
   .wk-title:has(.typhoon-facts) { max-width: 27cqw; }
   .wk-title:has(.typhoon-facts) .wk-actions { gap: 4px 12px; margin-top: 8px; }
   .typhoon-facts { gap: 4px 12px; }
-  .typhoon-facts dt { font-size: 10px; }
+  .wk-title:has(.typhoon-facts):lang(en) { max-width: 34cqw; }
   .typhoon-facts dd { min-width: 0; font-size: 17px; }
   .typhoon-trace svg { width: 110px; }
 }
@@ -43,6 +49,8 @@
   color: #ffe9cf; background: #231607d9; box-shadow: 0 2px 14px #01040940;
 }
 .typhoon-probe span[data-below='true'] { transform: translate(-50%, 17px); }
+.typhoon-probe span[data-side='right'] { transform: translate(18px, -50%); }
+.typhoon-probe span[data-side='left'] { transform: translate(calc(-100% - 18px), -50%); }
 .typhoon-profile { display: block; flex-basis: 100%; width: 216px; max-width: 216px; overflow: visible; }
 .typhoon-profile path { fill: none; stroke: #bcdef18c; }
 .typhoon-profile polyline { fill: none; stroke: var(--wk-accent); stroke-width: 2; stroke-linejoin: round; }
@@ -77,6 +85,7 @@
   .wk:has(.typhoon-canvas) .wk-tools, .wk:has(.typhoon-canvas):has(.wk-transport) .wk-tools, .wk:has(.typhoon-canvas):has(.wk-transport > p) .wk-tools { right: 10px; bottom: calc(var(--wk-rail) + 5px); }
   .wk:has(.typhoon-canvas) .wk-tools .wk-round { width: 36px; height: 36px; }
   .typhoon-profile, .typhoon-trace { display: none; }
+  .wk:has(.typhoon-canvas) .wk-transport .wk-round { width: 36px; height: 36px; }
 }
 /* Three weather readings stack on the smallest landscape screens. Keep
    scrubbing clear of the last value and align it with the scene on the right. */
@@ -85,7 +94,7 @@
   .wk:has(.typhoon-canvas) .wk-transport > div { gap: 10px; }
 }
 @container (max-height: 360px) and (orientation: landscape) {
-  .wk:has(.typhoon-canvas) .wk-title > p:not(.wk-kicker) { font-size: 11px; line-height: 1.4; }
+  .wk:has(.typhoon-canvas) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.35; }
   .wk:has(.typhoon-canvas) .wk-title h2 { font-size: 16px; }
   .wk:has(.typhoon-canvas) .wk-title.is-opening .wk-actions { margin-top: 7px; }
 }
@@ -102,7 +111,7 @@
 
 /* The peak ring is solid only at the measured maximum. Keep the flight
    shortcut and the optional return link together on compact screens. */
-.typhoon-probe[data-peak] .range { stroke: #ffc476; stroke-width: 2; stroke-dasharray: none; }
+.typhoon-probe .peak, .typhoon-probe[data-peak] .range { fill: none; stroke: #ffc476; stroke-width: 2; stroke-dasharray: none; }
 .typhoon-probe[data-peak] .pin { fill: #ffbc65; stroke: white; }
 .typhoon-probe[data-peak] .dot { fill: #362010; }
 .typhoon-probe[data-peak] span { color: #261a0c; background: #ffdba5; }

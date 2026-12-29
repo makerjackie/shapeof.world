@@ -31,6 +31,7 @@ export function cabins(wake,show,reduced){
   if(v===auto&&$('ride').title)return
   auto=v;icon($('ride'),auto?'pause':'play',auto?'暂停漫游':'自动漫游')
   $('steer').firstElementChild.textContent=auto?'自动漫游':'自由漫游'
+  icon($('drift'),auto?'pause':'play');$('drift').lastChild.textContent=auto?'停一停':'往前飘'
  }
  function toggleInfo(v){
   $('roomText').hidden=!v;$('roomInfo').setAttribute('aria-expanded',v)
@@ -133,7 +134,7 @@ export function cabins(wake,show,reduced){
   const mark=$('cabinMark')
   mark.innerHTML=at?'<i></i>节点舱内景与距离为示意<span>看依据</span>':'<i></i>设备位置与外形为示意<span>看对照</span>'
   mark.title=at?'查看节点舱连接关系与复原范围':'对照舱内实拍与模型'
-  $('roomText').querySelector('b').textContent=info.name
+  $('roomText').querySelector('b').textContent=$('calmName').textContent=info.name
   $('roomText').querySelector('p').textContent=info.text
   stops()
   arr('[data-room]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.room)===idx))

@@ -60,7 +60,7 @@ export function layout(step: StepId, box: Box): Place {
     }
     if (step === 'cut') {
       const s = Math.max(72, Math.min(W * .32, 190, (first - text) * .3))
-      return { ...nothing, dial: { x: side, y: text + 6, s }, dish: d, dishes, cow: fit(4, text + s + 8, W - 4, first - 14, .5, .45) }
+      return { ...nothing, dial: { x: side, y: text + 6, s }, dish: d, dishes, /* Room in front of the nose: the knife waits there. */ cow: fit(4 + W * .1, text + s + 8, W - 4, first - 14, .5, .45) }
     }
     if (step === 'share') return { ...nothing, cow: fit(8, text + 64, W - 8, floor - 66, .5, .42, SPREAD) }
     if (step === 'parts') return { ...nothing, dish: d, dishes, cow: fit(4, text + 8, W - 4, first - 12, .5, .5) }

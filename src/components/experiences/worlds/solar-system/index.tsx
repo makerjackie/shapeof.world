@@ -7,7 +7,7 @@ import { useIncomingShareState, useShareableState } from '~/components/experienc
 import { Action, Hint, Pin, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { BODIES, STORIES, type BodyId, type PlanetId } from './bodies'
+import { BODIES, type BodyId, type PlanetId } from './bodies'
 import { aim, arrive, destination, LIGHT_MARK, speedFor, startAtEarth, throttleFor } from './flight'
 import { isTall } from './frame'
 import { EMPTY } from './gap'
@@ -20,14 +20,14 @@ import { Scene } from './Scene'
 import { advancePulse, freshSignal, guessSeconds } from './signal'
 import { useSolarAudio, useSoundTool } from './sound'
 import { retryPictures, usePictureState } from './textures'
-import { CENTRES_LIST, freshPose, GUESSES, publish, readTour, SCALES, SEGMENTS, startIndex, stepId, visit, visitChapter, visits, voyageId, type Chapter, type Page } from './tour'
+import { CENTRES_LIST, freshPose, GUESSES, guided, headline, onRoute, publish, readTour, SCALES, SEGMENTS, startIndex, stepId, visit, visitChapter, visits, voyage, voyageId, type Chapter, type Page } from './tour'
 import './styles/solar-system.css'
 
 export { kilometres } from './panels'
 const VoyagerJourney = lazy(() => import('./voyager/VoyagerJourney'))
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const tall = () => isTall(window.innerWidth, window.innerHeight)
-const COUNT_SECONDS = 18
+const COUNT_SECONDS = 7
 
 export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), en = useI18n().locale === 'en', incoming = useIncomingShareState()
@@ -36,11 +36,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   const [seen, setSeen] = useState(first.shown), [reset, setReset] = useState(0), [list, setList] = useState(false)
   const [metric, setMetric] = useState<Metric>(first.metric), [guess, setGuess] = useState<PlanetId | null>(first.guess)
   const [segment, setSegment] = useState(() => first.page.mode === 'voyager' ? startIndex(first.page) : 0)
-  const [tried, setTried] = useState(() => {
-    const trip = first.page
-    return trip.mode === 'voyager' && (trip.camera === 'ship' || trip.camera === 'observer') ? stepId(trip, startIndex(trip)) : ''
-  })
-  const [request, setRequest] = useState<{ id: string } | null>(null)
+  const backingAway = useRef(false)
   const [automatic, setAutomatic] = useState(false)
   const live = useRef(first.live), flight = useRef(first.flight), names = useRef<Names>(new Map())
   const running = useRef(false), review = useRef(0), rowTime = useRef(0), report = useRef(0), changed = useRef(false)
@@ -48,7 +44,8 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   const sound = useSolarAudio(), speaker = useSoundTool()
   useRegisterExperienceCapabilities('solar-system-sound', { hasWorldAudio: true })
   const { mode } = page, now = stepId(page, segment), l = live.current, f = flight.current
-  const shown = page.mode === 'voyager' ? now === tried : seen
+  const gap = page.mode === 'visit' && page.orbit && page.body === 'earth'
+  const shown = seen || page.mode === 'real' && page.step === 'row'
   const signal = page.mode === 'real' && page.step === 'signal'
   const fly = page.mode === 'real' && page.step === 'fly'
   const watchFor = page.mode === 'time' ? page.centre : null
@@ -69,7 +66,8 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     const change = () => {
       setStill(query.matches)
       if (query.matches) {
-        running.current = false; f.throttle = f.speed = 0; f.demo = null
+        if (backingAway.current) l.orbit = EMPTY
+        backingAway.current = false; running.current = false; f.throttle = f.speed = 0; f.demo = null
         window.dispatchEvent(new CustomEvent(GUIDE_AUTOPLAY_EVENT, { detail: { worldId: 'solar-system', playing: false } }))
       }
     }
@@ -88,10 +86,11 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     l.signal = freshSignal()
     // Without motion, start where both worlds are already in the picture.
     if (still && next.mode === 'visit' && next.orbit && next.body === 'earth') l.orbit = EMPTY
-    setList(false); setSeen(false); setTried(''); setRequest(null); setMetric('mean'); setGuess(null)
+    backingAway.current = !still && next.mode === 'visit' && next.orbit && next.body === 'earth'
+    setList(false); setSeen(false); setMetric('mean'); setGuess(null)
     if (next.mode === 'voyager') setSegment(startIndex(next))
     if (next.mode === 'real' && next.step === 'fly') startAtEarth(f, l.eye, tall())
-    if ((next.mode === 'visit' && next.orbit || next.mode === 'time' && next.centre !== 'earth') && !still) {
+    if ((next.mode === 'visit' && next.orbit && next.body !== 'earth' || next.mode === 'time' && next.centre !== 'earth') && !still) {
       running.current = true; setSeen(true)
     }
     setReset(n => n + 1); setPage(next)
@@ -100,22 +99,27 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   const tick = (dt: number) => {
     if (page.mode === 'voyager') return
     if (!still && !list) l.elapsed += dt
+    if (backingAway.current && !list) {
+      l.orbit = Math.min(EMPTY, l.orbit + dt * EMPTY / 1.5)
+      if (l.orbit === EMPTY) backingAway.current = false
+      changed.current = true
+    }
     if (running.current && !list) {
       if (signal) {
         l.signal.progress = advancePulse(l.signal.progress, dt)
         if (l.signal.progress >= 1) running.current = false
       } else if (page.mode === 'time') {
-        l.at = Math.min(1, l.at + dt / COUNT_SECONDS)
+        l.at = Math.min(1, l.at + dt / (page.centre === 'earth' && !guess && !automatic ? 2.2 : COUNT_SECONDS))
         if (l.at >= 1) running.current = false
       } else if (page.mode === 'real' && page.step === 'apart') {
-        l.spread = Math.min(1, l.spread + dt / 7)
+        l.spread = Math.min(1, l.spread + dt / 1.6)
         if (l.spread >= 1) running.current = false
       } else if (page.mode === 'real' && page.step === 'row') {
         rowTime.current += dt
         l.row = .5 - .5 * Math.sin(rowTime.current * Math.PI / 4)
         if (rowTime.current >= 8) { running.current = false; l.row = .5; rowTime.current = 0 }
       } else if (page.mode === 'visit' && page.orbit) {
-        l.orbit = Math.min(1, l.orbit + dt / ORBIT_SECONDS)
+        l.orbit = Math.min(1, l.orbit + dt / (gap ? 3.65 : ORBIT_SECONDS))
         if (l.orbit >= 1) running.current = false
       }
       changed.current = true
@@ -145,6 +149,16 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     }
   }
   const play = (demo = false) => {
+    if (gap) {
+      backingAway.current = false
+      if (still) { l.orbit = l.orbit >= 1 ? EMPTY : 1; setSeen(l.orbit === 1) }
+      else {
+        l.orbit = l.orbit >= 1 ? EMPTY : Math.max(EMPTY, l.orbit)
+        running.current = !running.current; setSeen(true)
+      }
+      refresh()
+      return
+    }
     if (signal) {
       if (l.signal.progress >= 1) l.signal.progress = 0
       if (!l.signal.progress) l.signal.demo = demo
@@ -158,6 +172,9 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       seek(f.throttle ? 0 : LIGHT_MARK)
       return
     }
+    if (still && page.mode === 'real' && page.step === 'apart') {
+      l.spread = l.spread >= 1 ? 0 : 1; setSeen(l.spread > 0); refresh(); return
+    }
     if (l.at >= 1) { l.at = 0; review.current = 0 }
     if (l.spread >= 1) l.spread = 0
     if (l.orbit >= 1) l.orbit = 0
@@ -165,13 +182,13 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     setSeen(true); refresh()
   }
   function seek(value: number) {
-    suspendTour(); running.current = false
+    suspendTour(); backingAway.current = false; running.current = false
     if (signal) {
       l.signal.estimate = guessSeconds(value); l.signal.progress = 0; l.signal.demo = false
       refresh()
       return
     }
-    setSeen(true)
+    setSeen(!gap || value > EMPTY)
     if (page.mode === 'time') { l.at = value; review.current = 0 }
     if (page.mode === 'visit') l.orbit = value
     if (page.mode === 'real') {
@@ -193,16 +210,14 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
     if (signal) {
       l.signal.large = false
       play(true)
-    } else if (page.mode === 'visit' && !page.orbit) toggle()
+    } else if (gap) play()
     else if (fly) {
       if (!f.target) startAtEarth(f, l.eye, tall())
       if (still) arrive(f, l.eye, tall() ? 1.85 : 1.14)
       else { f.demo = 0; f.throttle = LIGHT_MARK }
     } else if (still) {
       if (page.mode === 'time') l.at = 1
-      if (page.mode === 'visit') l.orbit = page.body === 'earth' ? 1 : .75
       if (page.mode === 'real' && page.step === 'apart') l.spread = 1
-      if (page.mode === 'real' && page.step === 'row') l.row = 0
     } else play()
     refresh()
   }
@@ -242,32 +257,34 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       if (el.textContent !== text) el.textContent = text
     }
   }
+  // Keep the current detour in its original place until the visitor moves on.
+  const include = (id: string) => onRoute(id, now)
   const steps: Step<Chapter>[] = [
-    { id: 'family', chapter: 'inner', title: tx('太阳系全家福'), enter: () => enter({ mode: 'family' }) },
-    ...visits.map(v => ({
-      id: keyOf(v), chapter: visitChapter(v.body), title: tx(BODIES[v.body].name) + (v.orbit ? ' · ' + tx(v.body === 'earth' ? '月球有多远' : '卫星轨道') : ''),
-      enter: () => enter(v), show: v.orbit || STORIES[v.body].more ? show : undefined, seconds: v.orbit && seen ? ORBIT_SECONDS + 1 : 6,
+    { id: 'family', chapter: 'inner', title: headline('family', tx), enter: () => enter({ mode: 'family' }) },
+    ...visits.filter(v => include(keyOf(v))).map(v => {
+      const id = keyOf(v)
+      return { id, chapter: visitChapter(v.body), title: guided(id) ? headline(id, tx)
+        : tx(BODIES[v.body].name) + (v.orbit ? ' · ' + tx('卫星轨道') : ''),
+        enter: () => enter(v), show: id === 'orbit-earth' ? show : undefined, seconds: v.orbit && !guided(id) ? ORBIT_SECONDS + 1 : 6 }
+    }),
+    ...SCALES.filter(include).map(step => ({
+      id: step, chapter: 'real' as const, title: headline(step, tx),
+      enter: () => enter({ mode: 'real', step }), show, seconds: !seen ? 5 : step === 'fly' ? 16 : 6,
     })),
-    ...SCALES.map(step => ({
-      id: step, chapter: 'real' as const, title: tx({ apart: '还原距离', signal: '地月光程', row: '地月之间', fly: '光速飞行' }[step]),
-      enter: () => enter({ mode: 'real', step }), show, seconds: !seen ? 5 : step === 'fly' ? 16 : 9,
-    })),
-    ...CENTRES_LIST.map(centre => ({
-      id: 'near-' + centre, chapter: 'time' as const, title: tx(BODIES[centre].name) + ' · ' + tx('谁最近'),
+    ...CENTRES_LIST.filter(centre => include('near-' + centre)).map(centre => ({
+      id: 'near-' + centre, chapter: 'time' as const, title: centre === 'earth' ? headline('near-earth', tx) : tx(BODIES[centre].name) + ' · ' + tx('谁最近'),
       enter: () => enter({ mode: 'time', centre }), show, seconds: seen ? COUNT_SECONDS + (centre === 'earth' ? 9.5 : 4) : 5,
     })),
-    ...([1, 2] as const).flatMap(mission => SEGMENTS[mission].map(({ title, at, duration, focus }, index) => ({
-      id: voyageId(mission, index), chapter: 'voyager' as const, title: tx(mission === 1 ? '旅行者 1 号' : '旅行者 2 号') + ' · ' + tx(title),
-      enter: () => enter({ mode: 'voyager', mission, position: at ? at + .001 : 0, camera: 'cinema', play: !still }),
-      show: focus ? () => { setRequest({ id: now }); setTried(now) } : undefined,
-      // Let the camera reach periapsis before we switch to the view from the spacecraft.
-      seconds: focus === 'encounter' ? shown ? 6.5 : duration / (2 * 2.7) : focus === 'probe'
-        ? shown ? 19.5 : 4.4 : still ? 6 : duration / 2.7 + 1,
-    }))),
+    ...([1, 2] as const).flatMap(mission => SEGMENTS[mission].flatMap(({ title }, index) => {
+      const id = voyageId(mission, index)
+      return include(id) ? [{ id, chapter: 'voyager' as const, title: guided(id) ? headline(id, tx)
+        : tx(mission === 1 ? '旅行者 1 号' : '旅行者 2 号') + ' · ' + tx(title),
+        enter: () => enter(voyage(mission, index, still)), seconds: 8 }] : []
+    })),
   ]
   const stop = steps.find(s => s.id === now)
   const summary = page.mode === 'visit' && !page.orbit
-    ? tx(BODIES[page.body].name) + ' · ' + tx('直径') + ' ' + (2 * BODIES[page.body].km).toLocaleString('en-US') + ' km'
+    ? tx(BODIES[page.body].name) + ' · ' + tx('直径') + ' ' + (2 * BODIES[page.body].km).toLocaleString('en-US') + ' ' + tx('公里')
     : fly ? tx('光速飞行') + ' · ' + tx(f.target ? BODIES[f.target].name : '自由飞行')
       : result ? tx({ mean: '平均最近', closest: '曾经最靠近', share: '最近次数最多' }[metric]) + ' · ' + tx(BODIES[result.id].name)
         : page.mode === 'time' && counted && seen ? tx(BODIES[page.centre].name) + ' · ' + tx('此刻最近') + ' · ' + tx(BODIES[counted.current(l.at).id].name)
@@ -281,7 +298,7 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       </div>
       {page.mode === 'voyager' && <Suspense fallback={<WorldTitle title={tx('正在准备航程')} />}>
         <VoyagerJourney key={page.mission} trip={page} still={still} automatic={automatic} sound={sound} onSegment={setSegment}
-          onInteract={suspendTour} request={request} onTried={setTried} onMission={mission => enter({ mode: 'voyager', mission, position: 0, camera: 'cinema', play: !still })} />
+          onInteract={suspendTour} onExplore={() => { suspendTour(); enter({ mode: 'family' }) }} onMission={mission => enter({ mode: 'voyager', mission, position: 0, camera: 'cinema', play: !still })} />
       </Suspense>}
 
       {page.mode !== 'voyager' && <div className="ss-names" data-view={mode}>
@@ -289,12 +306,13 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
           label={tx(BODIES[id].name)} active={!automatic && (pickable(id) || fly)} onPick={pick} />)}
       </div>}
 
-      {page.mode === 'family' && <WorldTitle key={now} opening kicker={tx('大小按真实比例')} title={tx('太阳系全家福')}
-        text={tx('点一颗行星飞近看看，或找出月球，猜一道光飞过去要多久。')}>
-        <Action outline icon={Binoculars} onClick={() => { suspendTour(); enter({ mode: 'real', step: 'signal' }) }}>{tx('找月球，猜光程')}</Action>
-      </WorldTitle>}
+      {page.mode === 'family' && <WorldTitle key={now} opening kicker={tx('大小照实，距离拉近')} title={tx('太阳系全家福')}
+        text={tx('它们之间，隔了多少空地方？点一颗，飞过去看看。')} />}
       {page.mode === 'visit' && <>
-        <Visit key={now} page={page} live={l} toggle={() => { suspendTour(); toggle() }} playback={playback} />
+        <Visit key={now} page={page} live={l}
+          onOrbit={() => { suspendTour(); enter(visit(page.body, true)) }}
+          onPerigee={() => { suspendTour(); enter({ mode: 'real', step: 'row' }); l.row = 0 }}
+          toggle={() => { suspendTour(); toggle() }} playback={playback} />
         {!page.orbit && <Loading id={page.body} radar={page.more} />}
       </>}
       {page.mode === 'real' && <Real key={now} page={page} live={l} flight={f} playback={playback} toggle={() => { suspendTour(); toggle() }} />}
@@ -309,12 +327,16 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
       {page.mode !== 'voyager' && <>
         <Hint>{tx(signal ? '单程光时 = 中心距 ÷ 真空光速' : fly ? '拖动转向 · 点名字锁定' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
         <Tools>
-          {mode !== 'time' && <Tool icon={ListMagnifyingGlass} label={tx(fly ? '选择目的地' : '选择星球')} onClick={() => { suspendTour(); setList(true) }} />}
+          <Tool icon={ListMagnifyingGlass} label={tx(mode === 'time' ? '换一颗行星测量' : fly ? '选择目的地' : '选择星球')} onClick={() => { suspendTour(); setList(true) }} />
           <Tool icon={ArrowCounterClockwise} label={tx(fly ? '回到地球' : '复位')} onClick={resetCamera} />
           <Tool {...speaker} />
         </Tools>
       </>}
-      {list && <DestinationList fly={fly} onPick={pick} close={() => setList(false)} />}
+      {list && <DestinationList fly={fly} comparing={mode === 'time'} onPick={id => {
+        const centre = CENTRES_LIST.find(c => c === id)
+        if (mode === 'time' && centre) enter({ mode: 'time', centre })
+        else pick(id)
+      }} close={() => setList(false)} />}
     </WorldStage>
   )
 }

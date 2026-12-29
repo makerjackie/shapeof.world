@@ -11,8 +11,8 @@
  <section id="intro" data-section="0">
   <div class="kicker"><i></i> TIANGONG <span></span> 2023.10.30</div>
   <h1>中国空间站</h1>
-  <p>回家前多飞两圈，回头拍下天宫。</p>
-  <div class="start"><button class="action" id="board" data-i="gate">进舱看看</button><button id="aim" data-i="camera">给天宫拍照</button></div>
+  <p>三个舱，怎么在天上接成一个丁字？</p>
+  <div class="start"><button class="action" id="join" data-i="history">亲手接一次</button><button id="board" data-i="gate">进舱看看</button></div>
  </section>
  <section id="inspect" hidden>
   <div class="kicker"><i></i><span id="seq"></span></div>
@@ -52,6 +52,13 @@
    <div class="kicker"><i></i><time></time><button id="diagram" data-i="book">对照组装图</button></div>
    <h2></h2><p></p>
   </div>
+  <i id="joinGrip" hidden></i>
+  <div id="joinBar" hidden>
+   <div id="joinAsk"><button id="fromSide">从侧面接</button><button id="fromFront">从正前方接</button></div>
+   <button id="joinBack" class="action" data-i="reset" hidden>退回去，换正前方</button>
+   <p id="joinHint" hidden></p>
+   <div id="joinEnd" hidden><button id="joinAgain" data-i="reset">再接一次</button><button id="joinAll" class="action" data-i="history">看完整历程</button></div>
+  </div>
   <div class="transport card">
    <button id="animate" aria-label="播放建造历程" data-i="play"></button>
    <div class="track">
@@ -63,6 +70,11 @@
   <div id="brief">仅示三舱建造，最后一幕还原绕飞时的来访飞船。</div>
  </section>
  <section id="inside" data-section="2" hidden>
+  <div id="calm">
+   <small id="calmName"></small>
+   <button id="drift" class="action" data-i="play">往前飘</button>
+   <button id="moreCabin" data-i="list">自己逛</button>
+  </div>
   <div id="room" class="card">
    <div class="room-tabs" role="group" aria-label="切换舱段">
     <button data-room="0">天和</button><button data-room="1">问天</button><button data-room="2">梦天</button><button data-room="3" aria-label="进入天和节点舱">节点舱</button>
@@ -86,6 +98,7 @@
   <div id="cabinBadge">
    <button id="cabinMark" title="对照舱内实拍与模型"><i></i>设备位置与外形为示意<span>看对照</span></button>
    <button id="classViews" aria-expanded="false" aria-controls="roomText">课堂视角</button>
+   <button id="lessCabin">收起</button>
   </div>
   <div id="pedals">
    <button id="joystick" aria-label="拖动摇杆移动" title="拖动移动"><i></i><i></i><i></i><i></i><em></em></button>

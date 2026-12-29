@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 
-export type MarketCue = 'pick' | 'place' | 'cart' | 'scan' | 'open' | 'tick' | 'receive' | 'cut' | 'receipt'
+export type MarketCue = 'pick' | 'place' | 'tick' | 'cut'
 
 const rate = 24000
 const tau = Math.PI * 2
@@ -11,13 +11,8 @@ const noise = () => Math.random() * 2 - 1
 const duration: Record<MarketCue, number> = {
   pick: 0.29,
   place: 0.33,
-  cart: 0.43,
-  scan: 0.22,
-  open: 0.53,
   tick: 0.13,
-  receive: 0.74,
   cut: 0.73,
-  receipt: 0.78,
 }
 
 /** Original Foley. A contact excites damped modes of a material, a scrape
@@ -50,11 +45,6 @@ function detail(c: AudioContext, cue: MarketCue) {
     ring(at, 0.086, hz * 2.41, level * 0.34)
     brush(at, 0.073, level * 0.79, 0.48)
   }
-  function wheel(at: number, level: number) {
-    bump(at, 154, 0.18 * level)
-    ring(at + 0.006, 0.123, 1367, 0.038 * level)
-    ring(at + 0.018, 0.145, 887, 0.038 * level)
-  }
   switch (cue) {
     case 'pick':
       // Fingers squeeze the coated paper, then the carton slides over the lip.
@@ -69,56 +59,14 @@ function detail(c: AudioContext, cue: MarketCue) {
       ring(0.015, 0.202, 395, 0.051)
       brush(0.062, 0.135, 0.14, 0.66, 0.28)
       break
-    case 'cart':
-      wheel(0, 1)
-      wheel(0.039, 0.58)
-      wheel(0.186, 0.79)
-      wheel(0.209, 0.52)
-      break
-    case 'scan':
-      brush(0, 0.032, 0.079, 0.47)
-      for (let i = 0; i < rate * 0.086; i++) {
-        const t = i / rate,
-          a = limit(t * 370) * limit((0.086 - t) * 190)
-        data[180 + i] += a * (0.117 * Math.sin(tau * 2260 * t) + 0.012 * Math.sin(tau * 4520 * t))
-      }
-      break
-    case 'open':
-      // Drawer catch, guide rail, spring stop.
-      bump(0, 342, 0.17)
-      ring(0.006, 0.128, 1961, 0.06)
-      brush(0.036, 0.272, 0.36, 0.22, 0.47)
-      bump(0.236, 165, 0.29)
-      ring(0.248, 0.209, 962, 0.069)
-      ring(0.259, 0.167, 1731, 0.042)
-      break
     case 'tick':
       ring(0, 0.063, 694, 0.131, -195)
       brush(0, 0.027, 0.15, 0.61)
-      break
-    case 'receive':
-      brush(0, 0.41, 0.46, 0.17, 0.59)
-      wheel(0.08, 0.7)
-      bump(0.268, 82, 0.42)
-      bump(0.302, 124, 0.27)
-      ring(0.269, 0.31, 201, 0.092)
-      brush(0.352, 0.29, 0.21, 0.38)
       break
     case 'cut':
       brush(0, 0.57, 0.43, 0.097, 0.54)
       brush(0.147, 0.408, 0.14, 0.42, 0.51)
       bump(0.458, 143, 0.211)
-      break
-    case 'receipt':
-      // Paper-feed teeth under a stepper motor and the short cutter stroke.
-      for (let j = 0; j < 33; j++) {
-        const t = j * 0.0135 + j * j * 0.000028
-        ring(t, 0.024, 563 - 2.5 * j, 0.075)
-        brush(t, 0.021, 0.127, 0.74)
-      }
-      brush(0, 0.53, 0.16, 0.25, 0.46)
-      brush(0.49, 0.127, 0.24, 0.91, 0.28)
-      bump(0.568, 286, 0.201)
       break
   }
   // Short early reflections from counter, floor and the opposite aisle.
@@ -168,8 +116,7 @@ function environment(c: AudioContext, master: GainNode) {
     return { filter, gain, source }
   }
   const cold = bus(),
-    crowd = bus(),
-    roll = bus()
+    crowd = bus()
   const vent = band(cold, 410, 0.88, 0.136, 0.94)
   wave(vent.filter.frequency, 0.096, 32)
   wave(cold, 94.72, 0.022)
@@ -181,12 +128,8 @@ function environment(c: AudioContext, master: GainNode) {
   wave(high.filter.frequency, 0.479, 187)
   wave(low.gain.gain, 0.339, 0.038)
   wave(high.gain.gain, 0.103, 0.021)
-  const rumble = band(roll, 137, 1.12, 0.415, 0.871)
-  const rattle = band(roll, 1190, 4.4, 0.071, 1.012)
-  wave(rumble.gain.gain, 8.3, 0.119)
-  wave(rattle.gain.gain, 12.9, 0.049)
-  const levels = [cold.gain, crowd.gain, roll.gain]
-  const last = [-1, -1, -1]
+  const levels = [cold.gain, crowd.gain]
+  const last = [-1, -1]
   return (values: number[]) => {
     const t = c.currentTime
     for (let i = 0; i < levels.length; i++) {
@@ -194,12 +137,8 @@ function environment(c: AudioContext, master: GainNode) {
       const level = levels[i],
         value = (last[i] = values[i])
       level.cancelScheduledValues(t)
-      level.setTargetAtTime(value, t, i === 2 ? 0.055 : 0.21)
-      if (value === 0) level.setValueAtTime(0, t + (i === 2 ? 0.32 : 1.25))
-      if (i === 2) {
-        rumble.filter.frequency.setTargetAtTime(91 + 102 * value, t, 0.08)
-        rattle.source.playbackRate.setTargetAtTime(0.89 + value * 0.4, t, 0.06)
-      }
+      level.setTargetAtTime(value, t, 0.21)
+      if (value === 0) level.setValueAtTime(0, t + 1.25)
     }
   }
 }
@@ -210,7 +149,7 @@ export class MarketSound {
   private context?: AudioContext
   private master?: GainNode
   private blend?: ReturnType<typeof environment>
-  private levels = [0.68, 0.22, 0]
+  private levels = [0.3, 0.2]
   private nextMix = 0
   private buffers = new Map<MarketCue, AudioBuffer>()
   private last = new Map<MarketCue, number>()
@@ -248,13 +187,12 @@ export class MarketSound {
   }
 
   /** Safe every frame. Preserve the requested mix before the first gesture. */
-  mix(cold: number, crowd: number, rolling: number) {
+  mix(cold: number, crowd: number) {
     this.levels[0] = limit(cold)
     this.levels[1] = limit(crowd)
-    this.levels[2] = limit(rolling)
     const c = this.context
     if (!c || c.state !== 'running') return
-    if (c.currentTime < this.nextMix && rolling !== 0) return
+    if (c.currentTime < this.nextMix) return
     this.nextMix = c.currentTime + 0.04
     this.blend?.(this.levels)
   }
@@ -263,7 +201,7 @@ export class MarketSound {
     const c = this.context
     if (!c || !this.master || blocked() || gain <= 0) return
     const now = c.currentTime
-    const minGap = cue === 'scan' ? 0.16 : cue === 'tick' ? 0.032 : 0.09
+    const minGap = cue === 'tick' ? 0.032 : 0.09
     if (now - (this.last.get(cue) ?? -1) < minGap) return
     this.last.set(cue, now)
     let buffer = this.buffers.get(cue)
@@ -272,7 +210,7 @@ export class MarketSound {
       amp = c.createGain(),
       position = c.createStereoPanner()
     src.buffer = buffer
-    src.playbackRate.value = cue === 'scan' || cue === 'tick' ? 1 : 1 + noise() * 0.048
+    src.playbackRate.value = cue === 'tick' ? 1 : 1 + noise() * 0.048
     amp.gain.value = limit(gain)
     position.pan.value = Math.max(-1, Math.min(1, pan))
     src.connect(amp).connect(position).connect(this.master)

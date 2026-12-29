@@ -3,7 +3,7 @@ import { encodeShareState, decodeShareState } from '~/lib/share-state'
 import { BODIES } from './bodies'
 import { advance, arrive, insideObstacle, LIGHT_MARK, startAtEarth } from './flight'
 import { keyOf } from './layout'
-import { CENTRES_LIST, publish, readTour, SCALES, SEGMENTS, startIndex, stepId, visits } from './tour'
+import { CENTRES_LIST, guided, headline, onRoute, publish, readTour, SCALES, SEGMENTS, startIndex, stepId, visits, voyage } from './tour'
 
 const at = Date.UTC(2026, 11, 26, 17)
 type State = ReturnType<typeof readTour>
@@ -82,5 +82,50 @@ describe('the same route for buttons, playback and incoming links', () => {
     expect(state.live.orbit).toBe(0)
     expect(state.live.elapsed).toBe(0)
     expect(start({ mode: 'unknown' }).page).toEqual({ mode: 'family' })
+  })
+})
+
+describe('the short route and all its detours', () => {
+  it('keeps the old stops addressable and shows only the current detour', () => {
+    const stops = [{ mode: 'family' }, ...visits, ...SCALES.map(step => ({ mode: 'real', step })),
+      ...CENTRES_LIST.map(centre => ({ mode: 'time', centre })),
+      ...([1, 2] as const).flatMap(mission => SEGMENTS[mission].map(({ at }) => ({ mode: 'voyager', craft: String(mission), position: String(at + .001) })))]
+    const ids = stops.map(stop => {
+      const state = start(decodeShareState(encodeShareState(stop))), copy = restore(state)
+      const id = (p: State['page']) => stepId(p, p.mode === 'voyager' ? startIndex(p) : 0)
+      expect(id(copy.page)).toBe(id(state.page))
+      return id(state.page)
+    })
+    expect(ids).toHaveLength(54)
+    const unique = [...new Set(ids)]
+    expect(unique).toHaveLength(53) // two ways to the Earth–Moon experiment
+    expect(unique.filter(guided)).toEqual(['family', 'earth', 'orbit-earth', 'jupiter', 'saturn', 'apart', 'signal', 'fly', 'near-earth', 'v1-launch', 'v1-jupiter', 'v1-present'])
+    for (const now of unique) {
+      const line = unique.filter(id => onRoute(id, now))
+      expect(line).toContain(now)
+      expect(line).toHaveLength(guided(now) ? 12 : 13)
+      expect(line.filter(id => !guided(id))).toEqual(guided(now) ? [] : [now])
+    }
+    expect(headline('jupiter', s => s)).toBe('木星有 11 个地球宽')
+  })
+  it('opens the old adjustable row at the lunar stop without moving the Moon', () => {
+    const row = restore(start({ mode: 'real', step: 'row', row: '0' }))
+    expect(stepId(row.page, 0)).toBe('orbit-earth')
+    expect(row.live.row).toBe(0)
+    expect(start({ mode: 'visit', body: 'earth', orbit: '1', orbitAt: '.36' }).shown).toBe(false)
+  })
+  it('stops each guided film inside its segment and saves the date with the last one', () => {
+    for (const [i, segment] of SEGMENTS[1].entries()) {
+      const trip = voyage(1, i, false, at)
+      if (!guided(stepId(trip, i))) continue
+      expect(startIndex(trip)).toBe(i)
+      expect(startIndex({ ...trip, position: trip.stopAt! })).toBe(i)
+      expect(voyage(1, i, true).play).toBe(false)
+      if (segment.id === 'present') {
+        expect(trip.play).toBe(false)
+        expect(trip.position).toBe(trip.stopAt)
+        expect(restore({ ...start({}), page: trip }).page).toMatchObject({ date: at / 1000, position: trip.position, play: false })
+      }
+    }
   })
 })

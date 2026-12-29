@@ -16,12 +16,12 @@ const areaCopy:Record<string,[string,string]>={matter:['物质由什么组成，
 export function MuseumNav({route,en}:{route:Extract<MuseumRoute,{view:'museum'}>;en:boolean}){
  const topic= museumTopics.find(t=>t.id===route.topicId)
  const area=route.section||(route.labId?'discovery':topic?topicArea(topic):undefined)
- return <nav className="smm-area-nav" aria-label={en?'Museum sections':'博物馆分区'}><a href="#museum" aria-current={(!route.section||route.section==='collection')&&!route.topicId&&!route.labId?'page':undefined}>{en?'Particle atlas':'粒子全景'}</a>{museumAreas.map(([id,zh,english])=><a key={id} href={`#museum/${id}`} aria-current={area===id?'page':undefined}>{en?english:zh}</a>)}</nav>
+ return <nav className="smm-area-nav" aria-label={en?'Museum sections':'博物馆分区'}><a href="#museum">{en?'The wall':'回到粒子墙'}</a>{museumAreas.map(([id,zh,english])=><a key={id} href={`#museum/${id}`} aria-current={area===id?'page':undefined}>{en?english:zh}</a>)}</nav>
 }
 export function MuseumExplore({route,en,onInteract}:{route:Extract<MuseumRoute,{view:'museum'}>;en:boolean;onInteract:()=>void}){
  const [query,setQuery]=useState('')
  const topic=route.topicId?museumTopics.find(t=>t.id===route.topicId):null
- if(route.topicId)return topic?<TopicDetail topic={topic} en={en}/>:<div className="smm-empty"><h2>{en?'Exhibit not found':'未找到这件展品'}</h2><a href="#museum">{en?'Return to the museum':'返回全馆导览'} →</a></div>
+ if(route.topicId)return topic?<TopicDetail topic={topic} en={en}/>:<div className="smm-empty"><h2>{en?'Exhibit not found':'未找到这件展品'}</h2><a href="#museum">{en?'Back to the wall':'回到粒子墙'} →</a></div>
  if(route.labId)return <section className="smm-reading"><a className="smm-text-link" href="#museum/discovery"><ArrowLeft size={14}/>{en?'Experiments & discoveries':'实验与发现'}</a><h2>{labNames[route.labId as keyof typeof labNames][en?1:0]}</h2><MuseumLab key={route.labId} id={route.labId} en={en} onInteract={onInteract}/><RelatedParticles ids={route.labId==='proton'?['u','d','gluon']:route.labId==='atom'?['e','gamma']:route.labId==='oscillation'?['ve','vmu','vtau']:['z','mu']} en={en}/></section>
  const section=route.section
  const topics=section?museumTopics.filter(t=>topicArea(t)===section):museumTopics

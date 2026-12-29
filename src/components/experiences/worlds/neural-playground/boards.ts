@@ -157,7 +157,7 @@ export class Boards implements Act {
     ;[this.left, this.right].forEach((b, i) => { b.group.updateMatrixWorld(); this.names[i].set(-s / 2, 0.5, 0.01).applyMatrix4(b.group.matrixWorld) })
     const f = this.room.material.uniforms; f.uFloor.value = page.narrow ? -1 : 1 - r[3] - 0.012; f.uWide.value = page.wide / page.tall
   }
-  private box(page: Page): [number, number, number, number] { const f = page.free, name = 26 / page.tall; return page.narrow ? [0.045, 0.955, f.top + name, f.bottom - 0.012] : [Math.max(0.35, f.left + 0.02), Math.min(0.965, f.right), Math.max(0.15, f.top + name), Math.min(0.775, f.bottom - 0.02)] }
+  private box(page: Page): [number, number, number, number] { const f = page.free, name = 26 / page.tall; return page.narrow ? [0.045, 0.955, f.top + name, f.bottom - 0.012] : [Math.max(0.35, f.left + 0.02), Math.min(0.965, f.right), Math.max(0.15, 80 / page.tall, f.top + name), Math.min(0.775, f.bottom - 0.02)] }
   view(_: Live, page: Page): View { this.settle(page); const s = this.shape; return { points: this.stacked ? corners(s / 2, 1.1) : corners(s + 0.05, 0.5), yaw: 0, pitch: 0, fov: 26, room: this.box(page), turn: [-0.35, 0.35, -0.12, 0.3] } }
 
   private at(ray: T.Ray) { const m = this.left.group.matrixWorld, plane = new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(0, 0, 1).transformDirection(m), this.left.group.position), p = ray.intersectPlane(plane, new T.Vector3()); if (!p) return null; p.applyMatrix4(m.clone().invert()); return { x: p.x + this.shape / 2, y: 0.5 - p.y } }

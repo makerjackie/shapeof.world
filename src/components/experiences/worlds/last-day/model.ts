@@ -61,6 +61,8 @@ export function flightMinutes(degrees: number, launch: number) {
 }
 /** First grains: launched low, at 30° (the 30–60° range is DePalma 2019's). */
 export const firstGrains = (degrees: number) => flightMinutes(Math.min(degrees, 174), 30)
+/** At Tanis the first grains reach the top of the air after 13 minutes; most were thrown at 45–50° and begin to fall about 15 minutes after the impact (DePalma 2019). */
+export const TANIS_BEADS = 15
 /** The pressure wave in the air at about 315 m/s, measured after the 2022 Hunga eruption (Matoza 2022). For the impact it is an estimate. */
 export const airWave = (km: number) => km / 0.315 / 60
 
@@ -74,7 +76,7 @@ export type Arrival = { id: EventId; at: number }
 /** What reaches a place, in order, in minutes after the impact. */
 export function arrivals(place: PlaceId): Arrival[] {
   const km = kmBetween(PLACES[place], CRATER), degrees = degreesBetween(PLACES[place], CRATER), wave = seismic(degrees), sea = TSUNAMI[place]
-  const list: Arrival[] = [{ id: 'p', at: wave.p }, { id: 's', at: wave.s }, { id: 'surface', at: wave.surface }, { id: 'stones', at: firstGrains(degrees) }, { id: 'boom', at: airWave(km) }]
+  const list: Arrival[] = [{ id: 'p', at: wave.p }, { id: 's', at: wave.s }, { id: 'surface', at: wave.surface }, { id: 'stones', at: place === 'tanis' ? TANIS_BEADS : firstGrains(degrees) }, { id: 'boom', at: airWave(km) }]
   if (place === 'gulf') list.push({ id: 'flash', at: 0 })
   if (place === 'tanis') list.push({ id: 'surge', at: wave.surface + 7 })
   // The place in India lies some 200 km inland, beyond the wave's reach.
@@ -96,7 +98,9 @@ export function weather(place: PlaceId, minutes: number): Weather {
   const at = Object.fromEntries(arrivals(place).map(a => [a.id, a.at])) as Record<EventId, number>
   const strong = { gulf: 1, tanis: .75, europe: .45, india: .4 }[place]
   const shake = strong * Math.max(.28 * pulse(minutes, at.p, .15, 1.2), .5 * pulse(minutes, at.s, .2, 2), pulse(minutes, at.surface, .4, 6))
-  const stones = pulse(minutes, at.stones, 4, 45), heat = pulse(minutes, at.stones + 1.5, 6, 26)
+  // At Tanis the high air starts to glow with the first grains, before most of them come down.
+  const high = place === 'tanis' ? firstGrains(degreesBetween(PLACES.tanis, CRATER)) : at.stones
+  const stones = pulse(minutes, high, place === 'tanis' ? 2.4 : 4, 45), heat = place === 'tanis' ? pulse(minutes, high, 3, 26) : pulse(minutes, at.stones + 1.5, 6, 26)
   let water = 0
   // Two pushes, each lasting tens of minutes, at least 10 m up the river bank (DePalma 2019).
   if (place === 'tanis') { const u = minutes - at.surge; if (u > 0) water = 10.5 * smooth(0, 7, u) * (1 - .72 * smooth(16, 26, u) + .62 * smooth(27, 36, u) - .9 * smooth(46, 80, u)) }
@@ -106,6 +110,24 @@ export function weather(place: PlaceId, minutes: number): Weather {
   }
   return { shake, stones, heat, water, wind: strong * pulse(minutes, at.boom, 1, 12), glow: place === 'gulf' ? smooth(0, .4, minutes) * (1 - .8 * smooth(4, 40, minutes)) : 0, dark: smooth(at.stones + 20, at.stones + 60 * 9, minutes) }
 }
+
+/** How the triceratops at Tanis holds itself: angles in radians, `lean` a share of its length, `lid` 0 open to 1 shut. Nobody knows how they reacted; this is imagined. */
+export type Mood = { calm: number; lift: number; turn: number; roll: number; jaw: number; lid: number; gaze: number; lean: number }
+const MOODS = (() => {
+  const at = Object.fromEntries(arrivals('tanis').map(a => [a.id, a.at])) as Record<EventId, number>
+  const row = (calm: number, lift: number, turn: number, roll: number, jaw: number, lid: number, gaze: number, lean: number): Mood => ({ calm, lift, turn, roll, jaw, lid, gaze, lean })
+  const feeding = row(1, -.13, .05, 0, .02, .24, .06, -.02), alert = row(0, .13, -.06, 0, 0, 0, .12, .02), recoil = row(0, .05, .15, .05, .04, 0, .12, .10), braced = row(0, -.05, .04, -.07, .05, .04, .05, .13)
+  const upward = row(0, .24, .10, .04, .06, 0, .10, .06), ducked = row(0, -.27, -.05, .05, 0, .80, 0, .12), fleeing = row(0, .27, -.10, 0, .07, 0, .10, .04)
+  return [[-9, feeding], [at.p, feeding], [at.p + .15, alert], [at.s, alert], [at.s + .2, recoil], [at.surface, recoil], [at.surface + .2, braced], [at.stones - .7, braced], [at.stones, upward], [at.stones + .9, upward], [at.stones + 2, ducked], [at.surge, ducked], [at.surge + .5, fleeing]] as const
+})()
+export function mood(minutes: number): Mood {
+  let i = 1; while (i < MOODS.length - 1 && MOODS[i][0] < minutes) i++
+  const [from, a] = MOODS[i - 1], [to, b] = MOODS[i], t = smooth(from, to, minutes), out = { ...a }
+  for (const k of Object.keys(out) as (keyof Mood)[]) out[k] = a[k] + (b[k] - a[k]) * t
+  return out
+}
+/** How far the flood has carried it, 0 to 1, by minutes since the water began to rise. */
+export const drift = (minutes: number) => smooth(1.9, 8.5, minutes) ** 1.5
 
 /** After the last day. Light for plants: gone within two weeks, back from day 620, normal after about four years (Senel 2023). Curves between are fitted. */
 export const DARK_DAYS = 620

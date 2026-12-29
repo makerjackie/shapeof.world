@@ -6,9 +6,9 @@ export default {
   "publication": "public",
   "title": "走进画中",
   "titleEn": "Inside Paintings",
-  "description": "从经典绘画到原创水墨，走进可自由探索的三维空间。",
-  "descriptionEn": "Explore three-dimensional interpretations of classic paintings and original ink landscapes.",
+  "description": "走进两幅名画的三维空间，再用水和墨自己画一张山水。",
+  "descriptionEn": "Step into two famous paintings in three dimensions, then paint an ink landscape of your own.",
   "worldIds": ["starry-night","cafe-terrace","ink-landscape"],
-  "stopLabels": [{"zh":"星月夜","en":"The Starry Night"},{"zh":"咖啡座","en":"Café terrace"},{"zh":"松溪入画","en":"Songxi"}],
+  "stopLabels": [{"zh":"星月夜","en":"The Starry Night"},{"zh":"咖啡座","en":"Café terrace"},{"zh":"水墨山水","en":"Ink landscape"}],
   "order": 20
 } satisfies Path

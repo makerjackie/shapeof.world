@@ -4,6 +4,8 @@ import type { Air } from './press'
 export const airs = {
   /** Inside the nucleus. */
   nucleus: { top: '#f4e3c6', middle: '#b9a9c9', bottom: '#4b3f7a', lit: '#fff6df', from: 34, reach: 78, ink: '#3c3566', shade: '#6f6aa6' },
+  /** The gene laid beside the blood: the same warm light on both. */
+  beside: { top: '#a4574b', middle: '#efb592', bottom: '#8f3f3b', lit: '#ffe2b8', from: 30, reach: 60, ink: '#4a2745', shade: '#85587e' },
   gate: { top: '#f3d9bd', middle: '#cc9fa8', bottom: '#593a6a', lit: '#fff2da', from: 90, reach: 150, ink: '#43305c', shade: '#7a5f98' },
   /** In a young red cell, where the chains are made. */
   cell: { top: '#fbe3c4', middle: '#eeb196', bottom: '#8f3f4d', lit: '#fff4d8', from: 46, reach: 80, ink: '#4a2c4c', shade: '#80598c' },

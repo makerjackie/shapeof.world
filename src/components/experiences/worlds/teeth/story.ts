@@ -3,13 +3,13 @@ import type { Chapter, Part, Shot } from './model'
 export const chapters: Record<Chapter, string> = {
   look: '走近',
   inside: '剖开',
-  decay: '看龋坏',
+  decay: '看蛀牙',
   repair: '做修复',
   bite: '咬合',
 }
 
 export const scenes: Record<Shot, { chapter: Chapter; title: string; body: string }> = {
-  whole: { chapter: 'look', title: '拆开一口牙', body: '牙面的小沟，离牙髓有多远？' },
+  whole: { chapter: 'look', title: '拆开一口牙', body: '牙上的一条小沟，离里面的神经有多远？' },
   fissure: {
     chapter: 'look',
     title: '牙尖之间，藏着一条沟',
@@ -41,7 +41,7 @@ export const scenes: Record<Shot, { chapter: Chapter; title: string; body: strin
   filling: {
     chapter: 'repair',
     title: '补牙，补在哪里？',
-    body: '牙医处理局部龋坏后，用接近牙色的材料补回缺损。向下拖这块填料，看看它能填到哪一层。',
+    body: '牙医清掉蛀坏的部分，再用接近牙色的材料补上。向下拖这块填料，看看它能填到哪一层。',
   },
   endo: {
     chapter: 'repair',
@@ -72,7 +72,7 @@ export const scenes: Record<Shot, { chapter: Chapter; title: string; body: strin
 
 export const anatomy: Record<Part, { name: string; text: string }> = {
   enamel: { name: '牙釉质', text: '它覆盖牙冠。牙尖处较厚，中央窝附近较薄。这里的颜色和纹理帮助你辨认边界。' },
-  fissure: { name: '窝沟', text: '牙尖之间的凹地。深窄处容易积存牙菌斑，沟纹颜色深浅本身不能判断龋坏深度。' },
+  fissure: { name: '窝沟', text: '牙尖之间的凹地。深窄处容易积存牙菌斑，沟纹颜色深浅本身不能判断蛀了多深。' },
   dentin: { name: '牙本质', text: '牙本质构成牙齿的大部分，里面有细小的管道。外层磨损、牙本质暴露时，冷热可能引起敏感。' },
   pulp: { name: '牙髓', text: '髓室里的软组织含有血管、神经和结缔组织，沿根管延伸。上方几个小突起叫髓角，朝向牙尖。' },
   nerve: {
@@ -93,7 +93,7 @@ export const anatomy: Record<Part, { name: string; text: string }> = {
   spot: { name: '早期脱矿', text: '有些早期病变呈白垩色，表面仍然完整。唾液和氟化物能帮助再矿化。白斑也可能有其他原因。' },
   lesion: {
     name: '窝沟龋',
-    text: '龋坏可以在釉质下面向两侧扩展。这里用褐色标记病变范围，一旦成洞，缺掉的外形不能靠再矿化长回来。',
+    text: '蛀坏的地方会在釉质下面向两侧扩展。这里用褐色标记病变范围，一旦成洞，缺掉的外形不能靠再矿化长回来。',
   },
   resin: { name: '充填材料', text: '树脂材料可以调到接近牙色，分层填进去，再用蓝光照硬。这里先把它整块移开，好看清它占多大地方。' },
   seal: { name: '根管充填', text: '清洁、消毒后，牙医用材料充填并封闭根管，再修复牙冠部分。橙色和乳白色区分两处材料。' },

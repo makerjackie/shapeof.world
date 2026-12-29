@@ -77,7 +77,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
   }
   const pick = (v: number) => { window.clearInterval(growing.current); if (shown) setGrown(true); change({ n: fromSlider(v, most) }) }
   const play = () => { voice.current ??= new Voice(live.current.tone, Math.min(live.current.n, MOST.sound)); voice.current.set(live.current.tone, Math.min(live.current.n, MOST.sound)); setLoud(voice.current.toggle()) }
-  const tone = (id: ToneId) => { const same = live.current.mode === 'sound'; enter('sound', { tone: id }); if (same) theatre.current?.retune() }
+  const tone = (id: ToneId) => { const same = live.current.mode === 'sound'; enter('sound', { tone: id, n: id === 'flute' ? 3 : MOST.sound }); if (same) theatre.current?.retune() }
   const steps: Step<ModeId>[] = [
     { id: 'open', chapter: 'crane', title: tx('只会转圈的圆，\u200b怎么画出一只鹤？'), enter: () => enter('crane', { opened: false }) },
     { id: 'one', chapter: 'crane', title: tx('一个圆，只会画圆'), enter: () => { const from = live.current.mode === 'crane' ? live.current.n : 1; enter('crane', { n: from }); sweep(1, 2.4, MOST.crane) }, show: () => { setGrown(true); sweep(MOST.crane, 14, MOST.crane) }, seconds: grown ? 18 : 6 },

@@ -4,12 +4,12 @@ export default {
   id: 'cafe-terrace',
   publication: 'public',
   title: '夜间露天咖啡座',
-  posterTitle: '梵高画框外的街道，通向哪里？',
-  posterHook: '走过暖黄灯光下的桌椅，转进小巷，再从屋顶回看夜色。',
+  posterTitle: '把黄色抽掉，夜空还会这么蓝吗？',
+  posterHook: '把画里的黄色抽掉，夜空的蓝当场就灰了。他画夜里，为什么不用黑色？',
   posterSource: '克勒勒-米勒博物馆 · 夜间露天咖啡座',
-  question: '梵高画框外的街道，通向哪里？',
-  hook: '走过暖黄灯光下的桌椅，转进小巷，再从屋顶回看夜色。',
-  payoff: '在行走、环顾与自动巡游中，对照绘画的平面构图和想象空间。',
+  question: '把黄色抽掉，夜空还会这么蓝吗？',
+  hook: '把画里的黄色抽掉，夜空的蓝当场就灰了。他画夜里，为什么不用黑色？',
+  payoff: '天空的颜色没变，变的是旁边的颜色。黄把蓝衬得更蓝，夜就亮了。',
   topicLabel: '绘画与空间',
   poster: '/assets/posters/cafe-terrace.webp',
   posterDesktop: '/assets/posters/desktop/cafe-terrace.webp',
@@ -18,12 +18,12 @@ export default {
   translations: {
     en: {
       title: 'Café Terrace at Night',
-      posterTitle: 'Where does the street beyond Van Gogh’s frame lead?',
-      posterHook: 'Walk among tables in warm lamplight, turn into an alley and look back over the rooftops.',
+      posterTitle: 'Take away the yellow. Is the night still this blue?',
+      posterHook: 'Take the yellow out of the picture and the blue of the sky goes dull at once. Why did he paint the night without black?',
       posterSource: 'Kröller-Müller Museum · Terrace of a Café at Night',
-      question: 'Where does the street beyond Van Gogh’s frame lead?',
-      hook: 'Walk among tables in warm lamplight, turn into an alley and look back over the rooftops.',
-      payoff: 'Walk, look around and follow a camera tour to compare pictorial composition with an imagined three-dimensional space.',
+      question: 'Take away the yellow. Is the night still this blue?',
+      hook: 'Take the yellow out of the picture and the blue of the sky goes dull at once. Why did he paint the night without black?',
+      payoff: 'The sky has not changed, only the colour beside it. Yellow makes the blue look bluer, and the night lights up.',
       topicLabel: 'Painting and space'
     }
   },
@@ -31,7 +31,6 @@ export default {
   runtime: 'scene-3d',
   difficulty: 'intro',
   lane: 'flow',
-  audioPolicy: 'world-owned',
   renderer: 'cafe-terrace',
   duration: 240,
   evidence: 'modeled',
@@ -39,17 +38,29 @@ export default {
   related: ['starry-night'],
   sources: [
     {
+      label: '梵高书信 678，写给妹妹威廉明娜，1888 年 9 月 9 日和约 14 日（梵高博物馆）',
+      labelEn: 'Van Gogh, letter 678 to his sister Willemien, 9 and about 14 September 1888 (Van Gogh Museum)',
+      url: 'https://vangoghletters.org/vg/letters/let678/letter.html'
+    },
+    {
+      label: '原画图片：维基共享资源（Yorck Project）',
+      labelEn: 'Picture of the painting: Wikimedia Commons (Yorck Project)',
+      url: 'https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg',
+      note: '梵高，1888 年。公有领域。原作藏于荷兰奥特洛的克勒勒-米勒博物馆。',
+      noteEn: 'Vincent van Gogh, 1888. Public domain. The original is in the Kröller-Müller Museum, Otterlo, the Netherlands.'
+    },
+    {
       label: '克勒勒-米勒博物馆 · 夜间露天咖啡座',
       labelEn: 'Kröller-Müller Museum · Terrace of a Café at Night',
-      url: 'https://www.krollermuller.nl/en/modern-art-museum-netherlands'
+      url: 'https://www.krollermuller.nl/en/collection/vincent-van-gogh-terrace-of-a-caf-at-night-place-du-forum-km-108-565'
     }
   ],
   fieldNotes: [
     {
       label: '艺术化边界',
       labelEn: 'Interpretation',
-      body: '绘画只给出一个视角。本场景的建筑背面、街巷、河流与可进入的天空包含创作补充，不是原作扫描、历史实景复原或物理模拟。',
-      bodyEn: 'A painting shows one viewpoint. Unseen architecture, streets, rivers and the enterable sky include invented extensions. This is not a scan of the original, a historical reconstruction or a physical simulation.'
+      body: '绘画只给出一个视角。三维街道里的室内、小巷和屋顶是创作补充，不是原作扫描，也不是历史复原。抽掉黄色时，只改画面里偏黄的地方，天空的蓝一点不动。',
+      bodyEn: 'A painting shows one viewpoint. The interior, the lane and the rooftops in the 3D street are invented; it is not a scan or a historical reconstruction. When the yellow is taken out, only the warm parts of the picture change. The blue of the sky is left alone.'
     }
   ],
   provenance: {

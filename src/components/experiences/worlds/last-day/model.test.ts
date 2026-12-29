@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { AIR_SECONDS, arrivals, cooling, CRATER, degreesBetween, flightMinutes, ground, kmBetween, lightForPlants, MEAN_BEFORE, PLACE_IDS, PLACES, seismic, seismicReach, spread, TSUNAMI, unspread, weather } from './model'
+import { AIR_SECONDS, arrivals, cooling, CRATER, degreesBetween, drift, flightMinutes, ground, kmBetween, lightForPlants, MEAN_BEFORE, mood, PLACE_IDS, PLACES, seismic, seismicReach, spread, TSUNAMI, unspread, weather } from './model'
+import { along, dayTrack, whereIs } from './timeline'
 
 it('falls through the air in about six seconds', () => { expect(AIR_SECONDS).toBeGreaterThan(5); expect(AIR_SECONDS).toBeLessThan(6.5) })
 it('puts Tanis where DePalma 2019 does, with the same wave arrivals', () => {
@@ -39,3 +40,19 @@ it('is dark for almost two years and freezing for about three', () => {
   expect(Math.max(...Array.from({ length: 300 }, (_, i) => cooling(i / 10).dust))).toBeLessThanOrEqual(15); expect(cooling(30).sulfur).toBeGreaterThan(.3)
 })
 it('maps the slider both ways', () => { expect(unspread(spread(.4, 48), 48)).toBeCloseTo(.4, 6) })
+it('separates the strongest shaking from the falling beads at Tanis, inside the range DePalma 2019 gives', () => {
+  const at = Object.fromEntries(arrivals('tanis').map(a => [a.id, a.at])), track = dayTrack('tanis')
+  expect(at.stones).toBeGreaterThanOrEqual(13); expect(at.stones).toBeLessThanOrEqual(25); expect(at.stones - at.surface).toBeGreaterThan(1.5)
+  // the slider stops on each arrival, in order
+  const spots = arrivals('tanis').map(a => whereIs(track, a.at)); expect(spots).toEqual([...spots].sort((a, b) => a - b)); expect(new Set(spots).size).toBe(spots.length)
+  for (let i = 1; i < track.length; i++) { expect(track[i][0]).toBeGreaterThan(track[i - 1][0]); expect(track[i][1]).toBeGreaterThan(track[i - 1][1]) }
+  expect(weather('tanis', along(track, spots[2] + .05)).shake).toBeGreaterThan(.4)
+})
+it('lets the triceratops feed until the first tremor, look up, duck under the beads and go with the water', () => {
+  const at = Object.fromEntries(arrivals('tanis').map(a => [a.id, a.at]))
+  expect(mood(-1)).toEqual(mood(at.p)); expect(mood(at.p).calm).toBe(1); expect(mood(at.p + .5).lift).toBeGreaterThan(mood(at.p).lift)
+  expect(mood(at.stones + .4).lift).toBeGreaterThan(.2); expect(mood(at.stones + 3).lift).toBeLessThan(-.2); expect(mood(at.stones + 3).lid).toBeGreaterThan(.7)
+  // small turns only: the neck has no bones
+  for (let m = -1; m < 40; m += .1) { const { lift, turn, roll } = mood(m); for (const v of [lift, turn, roll]) expect(Math.abs(v)).toBeLessThan(.3) }
+  expect(drift(0)).toBe(0); expect(drift(60)).toBe(1); expect(weather('tanis', at.surge + 1.9).water).toBeGreaterThan(1.5)
+})

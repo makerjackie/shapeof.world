@@ -3,8 +3,9 @@ import { Batch, group, pi, vec } from './craft'
 import { reserveCarts } from './standby'
 import { createVehicle, type VehicleKind } from './vehicles'
 import { sorter, suitcase } from './baggage'
-import { baggageTrain, CLEAR_CHUTE, equipmentAt, firstDolly, handoff, highLoaderPose, returnTrain, STAGING } from './connections'
-import { duration, envelope, fade, ground, lerp, ramp, rearRoad, TOW, tugPose, type Plan, type Shot } from './model'
+import { baggageTrain, CLEAR_CHUTE, dispatchAt, equipmentAt, firstDolly, handoff, highLoaderPose, returnTrain, STAGING } from './connections'
+import { checkIn } from './counter'
+import { duration, envelope, fade, ground, isLab, lerp, ramp, rearRoad, TOW, tugPose, type Plan, type Shot } from './model'
 
 const east = -pi / 2, west = pi / 2
 
@@ -30,7 +31,6 @@ export function apron(scene: T.Scene, contact: T.Texture) {
   const tanker = vehicle('fuel'), meals = vehicle('catering'), cleaners = vehicle('clean')
   const supply = vehicle('van'), discharge = vehicle('bags')
   const line = umbilical(tanker.root)
-  const working = { fuel: false, catering: false, loader: false }
   const active = [tug, cart, loader, tanker, meals, cleaners, supply]
   const through = Array.from({ length: 9 }, (_, i) => vehicle(i % 4 === 0 ? 'bus' : i % 3 === 0 ? 'bags' : 'van'))
   const wait = [] as { v: ReturnType<typeof createVehicle>; x: number; z: number; yaw: number }[]
@@ -75,8 +75,8 @@ export function apron(scene: T.Scene, contact: T.Texture) {
     pose: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; steering: number; noseTravel: number }) {
     const g = ground(minute, p)
     const nearby = Math.abs(pose.z) < 560 && pose.x > -370
-    const inside = shot === 'sort' || shot === 'transfer'
-    const dispatch = shot === 'dispatch' ? u : ramp(minute, 13, 18)
+    const inside = shot === 'sort', lab = isLab(shot)
+    const dispatch = dispatchAt(minute, p)
     const train = baggageTrain(dispatch)
     const leave = ramp(minute, p.bags - 1.65, p.bags)
     const outbound = leave > 0 ? returnTrain(leave) : train
@@ -94,7 +94,7 @@ export function apron(scene: T.Scene, contact: T.Texture) {
       const k = i % 2 ? 1 : -1
       if (i < 6) {
         const { z, travel } = rearRoad(i, shot, u)
-        place(v, -39.5 - k * 2.44, z, east * k, 0, travel, nearby && !inside)
+        place(v, -39.5 - k * 2.44, z, east * k, 0, travel, nearby && !inside && !lab)
       } else {
         // Keep the terminal-side junction free for the baggage trains.
         const travel = 76 + (i - 6) * 89 + u * duration(shot) * 3.6
@@ -102,25 +102,23 @@ export function apron(scene: T.Scene, contact: T.Texture) {
       }
     }
     for (const { v, x, z, yaw } of wait) place(v, x, z, yaw, 1, 0, nearby && !inside)
-    cases.root.visible = shot === 'sort' || shot === 'dispatch'
+    cases.root.visible = shot === 'sort' || (lab && minute < 20)
     if (cases.root.visible) {
       const s = cases.update(shot === 'sort' ? u : 1, time)
       hero.position.set(s.x, s.y, s.z); hero.rotation.set(0, s.yaw, 0, 'YXZ')
     }
     cones.visible = minute >= .29 && minute < p.push - .72
-    const arrival = shot === 'dock'
     const connect = ramp(minute, p.push - 3, p.push)
-    if (shot === 'push') {
-      const free = 19 * fade(u, .88, 1)
+    if (shot === 'push' || (lab && minute > p.push)) {
+      const free = lab ? 0 : 19 * fade(u, .88, 1)
       const hook = tugPose(pose, free)
-      place(tug, hook.x, hook.z, hook.yaw, 1 - fade(u, .88, .97), -pose.noseTravel - free)
+      place(tug, hook.x, hook.z, hook.yaw, lab ? 1 : 1 - fade(u, .88, .97), -pose.noseTravel - free)
     } else {
       place(tug, TOW.nose + TOW.hitch + TOW.arm + 13 * (1 - connect), 0, pi, connect, 13 * connect, connect > 0)
     }
     // Stand-clear sequencing. The cargo belt and the catering lift use different doors.
     const access = (start: number, end: number) => envelope(minute, start, start + 1.1, end, end + .65)
     const { advance, lift: m, tanker: f } = equipmentAt(minute, p)
-    working.fuel = f > .01; working.catering = m > .01; working.loader = advance > .15
     const kitchen = highLoaderPose(m)
     place(loader, 10.64, 15.9 - advance, west, g.belt, advance)
     place(meals, kitchen.x, kitchen.z, kitchen.yaw, g.catering, kitchen.travel)
@@ -132,21 +130,25 @@ export function apron(scene: T.Scene, contact: T.Texture) {
     place(supply, -16.2, -22.41 + job * 16.46, east, job, job * 16.46)
     place(discharge, unload.x, unload.z, unload.yaw, 0, unload.distance, minute >= 1.65 && minute < 9.97)
     place(cart, outbound.x, outbound.z, outbound.yaw, 0, outbound.distance,
-      minute >= 12 && minute < p.bags || shot === 'dispatch')
-    hero.visible = shot === 'sort' || minute >= 13
-    const loaded = minute >= p.bags - 1
+      minute >= 12 && minute < p.bags)
+    hero.visible = shot === 'sort' || shot === 'counter' || minute >= 13 + p.heldBags
+    const loaded = shot !== 'counter' && minute >= p.bags - 1
     attachment.position.set(0, 0, 0)
     attachment.rotation.set(0, 0, 0)
+    if (shot === 'counter') {
+      const s = checkIn(u)
+      hero.position.set(s.x, s.y, s.z); hero.rotation.set(0, s.yaw, 0, 'YXZ')
+    }
     if (loaded) {
       attachment.position.set(pose.x, pose.y, pose.z)
       attachment.rotation.set(pose.roll, pose.yaw, pose.pitch, 'YZX')
       hero.position.set(10.64, 1.956, .52)
       hero.rotation.set(0, -1.5 * pi, 0)
-    } else if (shot !== 'sort' && hero.visible && dispatch < CLEAR_CHUTE) {
+    } else if (!inside && shot !== 'counter' && hero.visible && dispatch < CLEAR_CHUTE) {
       const s = handoff(dispatch)
       hero.position.set(s.x, s.y, s.z)
       hero.rotation.set(0, s.yaw, s.tilt, 'YXZ')
-    } else if (shot !== 'sort' && hero.visible) {
+    } else if (!inside && shot !== 'counter' && hero.visible) {
       const { x: X, z: Z, yaw } = firstDolly(train)
       const lift = fade(g.transfer, 0, .25), onBelt = ramp(g.transfer, .25, .95)
       hero.position.set(lerp(X, 10.64, lift), lerp(.715, .74, lift) + 1.14 * onBelt + .472 * Math.sin(pi * lift) + .076 * ramp(g.transfer, .95, 1),
@@ -154,7 +156,7 @@ export function apron(scene: T.Scene, contact: T.Texture) {
       hero.rotation.set(0, lerp(yaw, -1.5 * pi, lift), Math.atan(.15) * envelope(g.transfer, .2, .29, .9, 1), 'YXZ')
     }
     if (!nearby && !inside) for (const v of active) v.root.visible = false
-    roll.visible = g.belt > .96 && (minute >= 3.32 && minute < 8 || minute > 22 && minute < p.bags - 4.3)
+    roll.visible = g.belt > .96 && (minute >= 3.32 && minute < 8 || minute > 22 + p.heldBags && minute < p.bags - 4.3)
     if (roll.visible) {
       for (let j = 0; j < 4; j++) {
         const v = ((minute < 12 ? -time : time) * .16 + j / 4 + 300) % 1
@@ -164,10 +166,9 @@ export function apron(scene: T.Scene, contact: T.Texture) {
       }
       roll.instanceMatrix.needsUpdate = true
     }
-    if (arrival && minute < 0) hero.visible = false
     hero.getWorldPosition(temp)
     temp.y += .175
     return temp
   }
-  return { update, hero, vehicles, working, tug: tug.root, stations: { fuel: tanker.root, catering: meals.root, loader: loader.root } }
+  return { update, root: rampGroup, hero: attachment, tug: tug.root, cart: cart.root, tanker: tanker.root }
 }

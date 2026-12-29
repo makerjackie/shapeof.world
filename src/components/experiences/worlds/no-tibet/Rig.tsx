@@ -8,11 +8,12 @@ import { film } from '~/components/experiences/world-kit/film'
 
 /** Where the camera looks: a place on the ground, how far away, how far tipped over, and which way it faces (0 is north). */
 export type View = { lon: number; lat: number; distance: number; tilt: number; facing: number }
-/** `upright` and `flat` adjust the view for phones held upright and sideways. */
-export type Shot = View & { upright?: Partial<View>; flat?: Partial<View> }
+type Fit = Partial<View> & { /** move the picture right and down by this share of the screen */ nudge?: readonly [number, number] }
+/** `upright` and `flat` adjust the view for phones held upright and sideways; `short` and `low` for the small ones. */
+export type Shot = View & { nudge?: Fit['nudge']; upright?: Fit; flat?: Fit; short?: Fit; low?: Fit; /** draw heights this many times too tall here */ tall?: number; /** the sun this many degrees east of the view: low morning light */ dawn?: number }
 const rad = Math.PI / 180
 
-export function Rig({ shot, shotKey, live, beside, drift, onTap }: {
+export function Rig({ shot, shotKey, live, beside, drift, onTap, onHold }: {
   shot: Shot
   /** A new key flies there; otherwise the visitor keeps the view they made. */
   shotKey: string
@@ -21,15 +22,17 @@ export function Rig({ shot, shotKey, live, beside, drift, onTap }: {
   /** Sway gently until the visitor takes hold. */
   drift: boolean
   onTap: (lon: number, lat: number) => void
+  /** A finger goes down on this place, or lets go again. Returns true when the place takes the hand. */
+  onHold?: (lon: number, lat: number, down: boolean) => boolean
 }) {
   const { camera, gl, size } = useThree()
   const aim = useRef<View>({ ...shot }), now = useRef<View | null>(null), held = useRef(false), offset = useRef<{ x: number; y: number } | null>(null)
-  const tap = useRef(onTap); tap.current = onTap
+  const tap = useRef(onTap), hold = useRef(onHold), holding = useRef(false); tap.current = onTap; hold.current = onHold
   const aspect = size.width / size.height
   const back = MathUtils.clamp(1.16 / aspect, 1, 1.9)
   const grip = aspect < .9 ? 'upright' : size.height <= 510 ? 'flat' : 'wide'
-  const fitted: View = { ...shot, ...(grip === 'upright' ? shot.upright : grip === 'flat' ? shot.flat : undefined) }
-  const latest = useRef({ shot: fitted, back }); latest.current = { shot: fitted, back }
+  const fitted: Shot = { ...shot, ...(grip === 'upright' ? shot.upright : grip === 'flat' ? shot.flat : undefined), ...(grip === 'upright' && size.height < 700 ? shot.short : grip === 'flat' && size.width <= 720 ? shot.low : undefined) }
+  const latest = useRef<{ shot: Shot; back: number }>({ shot: fitted, back }); latest.current = { shot: fitted, back }
 
   useEffect(() => {
     const { shot: next, back: far } = latest.current
@@ -49,7 +52,19 @@ export function Rig({ shot, shotKey, live, beside, drift, onTap }: {
     }
     const zoom = (by: number) => { aim.current.distance = MathUtils.clamp(aim.current.distance * by, 2.4, 70); held.current = true }
     const pair = () => { const [a, b] = [...points.values()]; return { d: Math.hypot(a!.x - b!.x, a!.y - b!.y), t: Math.atan2(b!.y - a!.y, b!.x - a!.x), y: (a!.y + b!.y) / 2 } }
+    /** The place on the ground under the finger. High ground stands closer, so it is met first. */
+    const under = (e: PointerEvent, reach: number): [number, number] | null => {
+      if (!(camera instanceof PerspectiveCamera)) return null
+      const box = el.getBoundingClientRect()
+      const ray = new Vector3((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2, .5).unproject(camera).sub(camera.position).normalize()
+      const b = camera.position.dot(ray), c = camera.position.lengthSq() - reach * reach, d = b * b - c
+      if (d < 0) return null
+      const hit = camera.position.clone().addScaledVector(ray, -b - Math.sqrt(d))
+      return [Math.atan2(hit.x, hit.z) / rad, Math.asin(hit.y / reach) / rad]
+    }
+    const release = () => { if (holding.current) { holding.current = false; hold.current?.(0, 0, false) } }
     const down = (e: PointerEvent) => {
+      if (points.size === 0 && hold.current && !(e.buttons & 2)) { const at = under(e, R * 1.016); if (at) holding.current = hold.current(at[0], at[1], true) } else release()
       points.set(e.pointerId, { x: e.clientX, y: e.clientY }); el.setPointerCapture(e.pointerId)
       if (points.size === 1) moved = 0
       if (points.size === 2) { const p = pair(); spread = p.d; turn = p.t; middle = p.y; moved = 99 }
@@ -59,7 +74,7 @@ export function Rig({ shot, shotKey, live, beside, drift, onTap }: {
       if (!last) return
       const dx = e.clientX - last.x, dy = e.clientY - last.y
       points.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved += Math.abs(dx) + Math.abs(dy)
-      if (moved < 5) return
+      if (moved < 5 || holding.current) return
       held.current = true
       const a = aim.current
       if (points.size === 2) {
@@ -71,13 +86,9 @@ export function Rig({ shot, shotKey, live, beside, drift, onTap }: {
     const up = (e: PointerEvent) => {
       const was = points.size
       points.delete(e.pointerId)
-      if (e.type !== 'pointerup' || was !== 1 || moved >= 5 || !(camera instanceof PerspectiveCamera)) return
-      const box = el.getBoundingClientRect()
-      const ray = new Vector3((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2, .5).unproject(camera).sub(camera.position).normalize()
-      const reach = R * 1.008, b = camera.position.dot(ray), c = camera.position.lengthSq() - reach * reach, d = b * b - c
-      if (d < 0) return
-      const hit = camera.position.clone().addScaledVector(ray, -b - Math.sqrt(d))
-      tap.current(Math.atan2(hit.x, hit.z) / rad, Math.asin(hit.y / reach) / rad)
+      if (holding.current) { release(); return }
+      if (e.type !== 'pointerup' || was !== 1 || moved >= 5) return
+      const at = under(e, R * 1.008); if (at) tap.current(...at)
     }
     const wheel = (e: WheelEvent) => { e.preventDefault(); zoom(Math.exp(MathUtils.clamp(e.deltaY, -120, 120) * (e.ctrlKey ? .008 : .0014))) }
     const menu = (e: Event) => e.preventDefault()
@@ -98,9 +109,10 @@ export function Rig({ shot, shotKey, live, beside, drift, onTap }: {
     const spin = ((goal.lon - at.lon + 540) % 360 + 360) % 360 - 180
     at.lon += spin * ease; at.lat += (goal.lat - at.lat) * ease; at.tilt += (goal.tilt - at.tilt) * ease; at.facing += (goal.facing - at.facing) * ease
     at.distance *= Math.exp(Math.log(goal.distance / at.distance) * ease)
-    live.tall = MathUtils.clamp(tallAt(at.distance / back), NEAR_TALL, FAR_TALL)
-
-    onGlobe(at.lon - 16, 24, 1, live.sun)
+    const { tall, dawn } = latest.current.shot, first = !offset.current
+    live.tall = tall || live.tall > FAR_TALL ? live.tall + ((tall ?? FAR_TALL - .1) - live.tall) * (first ? 1 : ease) : MathUtils.clamp(tallAt(at.distance / back), NEAR_TALL, FAR_TALL)
+    live.dawn += ((dawn === undefined ? 0 : 1) - live.dawn) * (first ? 1 : ease)
+    onGlobe(at.lon - 16 + (16 + (dawn ?? 0)) * live.dawn, 24, 1, live.sun)
 
     const up = onGlobe(at.lon, at.lat, 1), east = new Vector3(Math.cos(at.lon * rad), 0, -Math.sin(at.lon * rad)), north = up.clone().cross(east)
     const ahead = north.multiplyScalar(Math.cos(at.facing * rad)).addScaledVector(east, Math.sin(at.facing * rad))
@@ -110,7 +122,7 @@ export function Rig({ shot, shotKey, live, beside, drift, onTap }: {
     camera.lookAt(focus)
     camera.near = Math.max(.05, at.distance * .05); camera.far = 700
 
-    const room = freeRoom(size.width, size.height, beside), x = (room.x - .5) * size.width, y = (room.y - .5) * size.height
+    const room = freeRoom(size.width, size.height, beside), [right, below] = latest.current.shot.nudge ?? [0, 0], x = (room.x - .5 + right) * size.width, y = (room.y - .5 + below) * size.height
     const shift = offset.current ??= { x, y }
     shift.x = MathUtils.damp(shift.x, x, 3.5, delta); shift.y = MathUtils.damp(shift.y, y, 3.5, delta)
     camera.setViewOffset(size.width, size.height, -shift.x, -shift.y, size.width, size.height)

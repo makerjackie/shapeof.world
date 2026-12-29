@@ -321,7 +321,7 @@ describe('Freebar', () => {
     const source = worldSource('Rainbow')
     expect(source).not.toMatch(/<Freebar(?:Tabs)?\b/)
     expect(source).toContain('<StepBar world={WORLD_ID}')
-    expect(source).toContain("step === 'once' || step === 'twice'")
+    expect(source).toContain('{inDrop(step) && (')
     expect(source).toContain('onChange={applyImpact}')
     expect(source).toContain('onChange={applySun}')
     expect(source).toContain('applySize(Number')
