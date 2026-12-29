@@ -1,0 +1,41 @@
+import type { WorldExperience } from '../../types'
+
+export default {
+  id: 'sewing-machine',
+  publication: 'making',
+  title: '缝纫机',
+  posterTitle: '针没整个穿过去，线怎么锁住的？',
+  posterHook: '转动手轮，跟着一根红线钻到布底下。',
+  posterSource: '原创缝纫机模型与旋梭剖面',
+  question: '针没整个穿过去，线怎么锁住的？',
+  hook: '机针带着红线扎进布里，又原路退回来。布底下的钩子是怎么接住线的？',
+  payoff: '针往回缩，布还夹着线，针背就鼓出一个小圈。梭尖穿进圈里，把上线绕过装着底线的梭芯套。挑线杆一拉，两根线就扣在布里。',
+  topicLabel: '锁式线迹',
+  translations: { en: {
+    title: 'The sewing machine',
+    posterTitle: 'What locks the thread?',
+    posterHook: 'Turn the wheel and follow a red thread under the fabric.',
+    posterSource: 'Original sewing machine and rotary hook cutaway',
+    question: 'The needle never goes all the way through. So what locks the thread?',
+    hook: 'The needle carries the red thread into the cloth and comes straight back up. How does the hook underneath catch it?',
+    payoff: 'As the needle rises, the fabric holds the thread. A loop opens behind the needle. The hook enters it and takes the upper thread around the bobbin case. The take-up lever pulls the two threads snug inside the cloth.',
+    topicLabel: 'Lockstitch',
+  } },
+  primaryCategoryId: 'machines-mechanisms',
+  runtime: 'scene-3d', difficulty: 'intro', lane: 'structure', renderer: 'sewing-machine',
+  experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
+  duration: 60, evidence: 'modeled', accent: '#ce4329', related: ['watch-movement'],
+  sources: [
+    { label: 'Union Special 技术培训中心 · 301 锁式线迹', labelEn: 'Union Special Technical Training Center · Lockstitch Formation Type 301', url: 'https://www.szwalnicze.com/cat_union/union_special_301.pdf#page=6',
+      note: '图 7、10 至 22 说明手轮、机针、挑线杆、旋梭和送布牙如何配合。', noteEn: 'Figures 7 and 10–22 show how the needle, take-up lever, rotary hook and feed dog move together.' },
+    { label: '兄弟 S-7250A · 机针与旋梭的时序', labelEn: 'Brother S-7250A · Needle and rotary hook timing', url: 'https://industrialsewingmachine.global.brother/-/media/ap2/ism/pdf/manual-download/s7250a_in.pdf?rev=-1#page=68' },
+    { label: '郑吉等 · 平缝机挑线机构', labelEn: 'Zheng et al. · The lockstitch take-up mechanism', url: 'https://doi.org/10.3969/j.issn.1005-2895.2021.04.016' },
+  ],
+  fieldNotes: [{
+    label: '模型与实机', labelEn: 'About the model',
+    body: '机身是原创设计。机针和旋梭的配合参考直线平缝机，手轮一圈缝一针，旋梭转两圈。特写剖去了近侧的针板和部分梭床，线圈按固定线长求形。反转用来回看动作。',
+    bodyEn: 'The body is an original design. Timing follows a straight-stitch machine with two hook revolutions per stitch. The close-up cuts away the near side of the plate and part of the hook assembly. Loop shape is solved at fixed thread length. Turning backwards replays the motion in reverse.',
+  }],
+  provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },
+  presentation: 'full-bleed', transferBudgetMb: 4, fallback: 'text',
+} satisfies WorldExperience

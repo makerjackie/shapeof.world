@@ -1,0 +1,159 @@
+.wk:has(.sew-room) {
+	--wk-ink: #fff7e7;
+	--wk-soft: #f0dcc4;
+	--wk-rule: #f5daba4d;
+	--wk-glass: linear-gradient(120deg, #271d15de, #160f0cd9);
+	--wk-glass-shadow: 0 6px 28px #10080440, inset 0 1px #ffefc90d;
+	--wk-behind: none;
+	--wk-accent: #d43d22;
+	background: #422d20;
+}
+.wk:has(.sew-room)::before {
+	background:
+		linear-gradient(180deg, #12090591, transparent 13%, transparent 77%, #0e070499),
+		linear-gradient(90deg, #1208039e, #160c0461 25%, transparent 53%);
+}
+.sew-room {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	outline: none;
+}
+.sew-unavailable {
+	position: absolute;
+	top: 54%;
+	text-align: center;
+	width: 100%;
+}
+.wk:has(.sew-room) .wk-title {
+	left: 5.2cqw;
+	text-shadow: 0 2px 18px #220d0659;
+}
+.wk:has(.sew-room) .wk-title h1 {
+	font-size: clamp(42px, 3.85cqw, 90px);
+	line-height: 1.23;
+	letter-spacing: -0.025em;
+}
+.wk:has(.sew-room) .wk-title.is-opening {
+	max-width: 33cqw;
+}
+.wk:has(.sew-room) .wk-title.is-opening:lang(en) h1 {
+	font:
+		550 clamp(42px, 3.6cqw, 90px)/1.05 'Cormorant Garamond',
+		Georgia,
+		serif;
+}
+.wk:has(.sew-room) .wk-title > p {
+	max-width: 26cqw;
+	color: #f4e7d6;
+	font-weight: 490;
+}
+.wk:has(.sew-room) .wk-next {
+	color: #fffaf3;
+}
+.wk:has(.sew-room) .wk-steps {
+	width: min(535px, 78cqw);
+}
+.wk:has(.sew-room) .wk-steps-tab > button {
+	color: #ecdece;
+}
+.wk:has(.sew-room) .wk-steps-tab[data-here] {
+	background: #f6e0bf24;
+}
+.wk:has(.sew-room) .wk-steps-tab[data-here] > button {
+	color: #fff9ef;
+}
+.wk:has(.sew-room) .wk-steps-tab svg {
+	color: currentColor;
+}
+.wk:has(.sew-room) .wk-hint {
+	color: #f6e7d2;
+}
+.wk:has(.sew-room) .wk-tools {
+	background: #23180ca8;
+	border-radius: 50%;
+	color: #fff5e3;
+}
+@container (max-aspect-ratio: 9/10) {
+	.wk:has(.sew-room)::before {
+		background: linear-gradient(180deg, #0e0704de, #160903b3 23%, transparent 41%, transparent 74%, #0d0604a6);
+	}
+	.wk:has(.sew-room) .wk-title,
+	.wk:has(.sew-room) .wk-title.is-opening {
+		max-width: 90cqw;
+		left: 6.5cqw;
+	}
+	.wk:has(.sew-room) .wk-title h1 {
+		font-size: clamp(32px, 9.65cqw, 62px);
+		margin-top: 7px;
+		margin-bottom: 9px;
+	}
+	.wk:has(.sew-room) .wk-title.is-opening:lang(en) h1 {
+		font-size: clamp(30px, 8.9cqw, 60px);
+	}
+	.wk:has(.sew-room) .wk-title > p {
+		max-width: 84cqw;
+	}
+	.wk:has(.sew-room) .wk-steps {
+		width: min(94cqw, 500px);
+	}
+}
+@container (min-aspect-ratio: 9/10) and (max-width: 1100px) {
+	.wk:has(.sew-room) .wk-title h1 {
+		font-size: 3.95cqw;
+	}
+	.wk:has(.sew-room) .wk-title.is-opening:lang(en) h1 {
+		font-size: 4cqw;
+	}
+}
+@container (max-height: 510px) and (orientation: landscape) {
+	.wk:has(.sew-room) .wk-title.is-opening {
+		top: 47%;
+		left: 4cqw;
+		transform: translateY(-50%);
+	}
+	.wk:has(.sew-room) .wk-steps {
+		width: min(445px, 73cqw);
+	}
+	.wk:has(.sew-room) .wk-tools .wk-round {
+		width: 38px;
+		height: 38px;
+	}
+}
+@container (max-aspect-ratio: 9/10) {
+	.wk:has(.sew-room) .wk-hint {
+		max-width: 70cqw;
+	}
+}
+@container (max-aspect-ratio: 9/10) and (max-height: 735px) {
+	.wk:has(.sew-room) .wk-title,
+	.wk:has(.sew-room) .wk-title.is-opening {
+		top: calc(var(--wk-top) - 5px);
+	}
+	.wk:has(.sew-room) .wk-title.is-opening:lang(en) h1 {
+		font-size: min(8.2cqw, 4.55cqh);
+	}
+	.wk:has(.sew-room) .wk-title p:not(.wk-kicker) {
+		font-size: 13px;
+		line-height: 1.55;
+	}
+}
+@container (min-aspect-ratio: 9/10) and (min-width: 965px) {
+	.wk:has(.sew-room) .wk-hint {
+		display: block;
+		max-width: min(23cqw, 50cqw - 305px);
+	}
+}
+.wk:has(.sew-room) .wk-title:not(.is-opening) {
+	--wk-move: 1.38s;
+}
+@container (max-height: 510px) and (orientation: landscape) {
+	.wk:has(.sew-room) .wk-hint {
+		display: block;
+		left: 4cqw;
+		bottom: 16cqh;
+		max-width: 25cqw;
+		font-size: 12px;
+	}
+}

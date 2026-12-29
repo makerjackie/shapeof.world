@@ -1,0 +1,430 @@
+import * as T from 'three'
+
+// A tall sash window in a dark room. Evaluate it in reflection space so
+// every curved part, down to the eye of the needle, sees the same light.
+const vertex = /* glsl */ `
+attribute float finish;
+varying vec3 P, N, local;
+varying vec2 st;
+varying float metal;
+varying vec4 lightPos;
+uniform mat4 sunView;
+
+void main() {
+  vec4 p = modelMatrix * vec4(position, 1.);
+  P = p.xyz;
+  N = mat3(modelMatrix) * normal;
+  local = position;
+  metal = finish;
+  st = uv;
+  lightPos = sunView * p;
+  gl_Position = projectionMatrix * viewMatrix * p;
+}
+`
+
+const fragment = /* glsl */ `
+uniform sampler2D grain, shadow;
+uniform vec3 sun;
+uniform float closeUp, feed;
+varying vec3 P, N, local;
+varying vec2 st;
+varying float metal;
+varying vec4 lightPos;
+const float tau = 6.283185307;
+const vec3 amber = vec3(1., .778, .51);
+const vec3 sky = vec3(.84, .91, 1.);
+
+float sat(float t){ return clamp(t, 0., 1.); }
+float noise2(vec2 p){ return texture2D(grain, p/256.).r; }
+float band(float a, float b, float d, float x) {
+  return smoothstep(a-d, a+d, x)*(1.-smoothstep(b-d,b+d,x));
+}
+float hash(vec2 p){ return fract(52.982 * fract(dot(p, vec2(.06711, .005837)))); }
+float square(float x){ return x*x; }
+float falloff(vec2 p){ return exp(-dot(p,p)); }
+
+float shade(vec3 norm, float angle) {
+  vec3 q = lightPos.xyz * .5 + .5;
+  if (max(abs(q.x-.5),abs(q.y-.5))>.499 || q.z<0. || q.z>1.) return 1.;
+  float soft = mix(.0024+.0016*step(.25,-P.y), .00187, closeUp);
+  float bias = mix(.00165,.00185,closeUp) * (1.62 - abs(angle)*1.28);
+  float value = 0.;
+  float offset = hash(gl_FragCoord.xy)*tau;
+  vec2 turn = vec2(cos(offset),sin(offset));
+  for(int i=0; i<12; i++) {
+    vec2 delta = sqrt((float(i)+0.5)/12.) * soft * turn;
+    float z = texture2D(shadow, q.xy + delta).r;
+    value += step(q.z - bias, z);
+    turn = mat2(-.73737,.67549,-.67549,-.73737) * turn;
+  }
+  return value / 12.;
+}
+
+// Reflection from the window and its muntins, the warm worktop, a pale
+// strip on the opposite wall and two dark shelves above the machine.
+vec3 room(vec3 r, float blur) {
+  float h = r.y;
+  vec3 light = mix(vec3(.16,.082,.039), vec3(.066,.071,.086), smoothstep(-.55,.1,h));
+  light *= .53 + .47*smoothstep(.04,.47,abs(h));
+  light += sky * .17 * smoothstep(.35,.88,h);
+  float k = blur*.6+.012;
+  float w = band(-.76,.42,k,r.z) * band(-.18,.97,k,h)*smoothstep(.02,.51,-r.x);
+  w *= 1.-.81*band(-.48,-.421,k,r.z);
+  w *= 1.-.73*band(-.195,-.16,k,r.z);
+  w *= 1.-.83*band(.30,.348,k,h);
+  w *= 1.-.45*band(.65,.681,k,h);
+  light += mix(amber,vec3(1.,.975,.92),sat(h+.1))*w*mix(2.8,1.1,blur);
+  light += vec3(1.,.91,.72) * 3. * band(-.50,.38,k,r.x)*band(.76,.93,k,h)*smoothstep(.03,.2,-r.z);
+  light += vec3(.95,.91,.82)*band(.48,.86,k,r.y)*band(.06,.36,k,r.x)*smoothstep(.02,.25,r.z)*.84;
+  light += sky*.89*band(.073,.245,k,r.y)*smoothstep(.55,.84,r.z);
+  light += amber*.54*band(-.49,-.32,k,r.y)*smoothstep(.06,.8,r.z);
+  light += sky*.59*band(-.16,.83,k,r.y)*smoothstep(.77,.97,r.x);
+  return light;
+}
+
+float windowLight(vec3 p) {
+  vec2 q = p.xz + (p.y+59.) * vec2(.84,.55);
+  float d = q.x * .88 - q.y*.53;
+  float light = band(-106.,358.,31.,d);
+  light *= .41+.59*smoothstep(7.,34.,abs(d - 191.));
+  light *= .70+.30*smoothstep(8.,40.,abs(q.y-q.x*.28+74.));
+  return .042 + .958*light;
+}
+
+// Earlywood, latewood, pores. The change of axis at a board end naturally
+// exposes the rings. The surface of a spool is cut across the trunk.
+vec3 wood(vec3 p, vec3 n, float maple, float top) {
+  if (maple > .5) p = (p - vec3(197.,211.,-4.)).yxz * 1.9;
+  float s = p.z + p.x * mix(.018,.123,top);
+  vec2 sampleAt = vec2(p.x, n.y > .5 ? s : p.y);
+  float plank = floor((s+72.) / 142.);
+  if (top < .5) plank = 0.;
+  p.y += 62. - 35.*plank;
+  p.z = s - 142. * plank;
+  float bend = 14.*noise2(p.xz*vec2(.006,.023)+7.) + 2.53*noise2(p.xz*vec2(.018,.067));
+  bend+=sin(.019*p.x+.055*p.z)*2.51;
+  sampleAt.y += bend*.64;
+  float radius = length(vec2(p.z*.75 + bend, p.y*1.17 + 35. + 13.*plank));
+  float curl = radius*.234 + noise2(sampleAt*vec2(.011,.071))*.29;
+  float amount = smoothstep(.18,.97,sin(tau*curl))*(1.-smoothstep(.27,.91,fwidth(curl)));
+  float fibres = noise2(sampleAt*vec2(.096,2.4) + vec2(16.,67.));
+  float sweep = noise2(sampleAt*vec2(.017,.235)+1.6);
+  float rings = .78+.49*sweep+.44*(fibres-.5)-.35*amount;
+  rings += .49*(noise2(sampleAt*vec2(.011,.083))-.5);
+  rings += .25*(noise2(sampleAt*vec2(.069,.656))-.5);
+  rings -= .28*smoothstep(.65,.86,noise2(sampleAt*vec2(.23,3.)));
+  rings *= .74+.5*noise2(sampleAt*vec2(.004,.055)+42.);
+  rings *= 1. - top*.57*(1.-smoothstep(.11,.82,abs(mod(s+72.,142.))));
+  return mix(mix(vec3(.141,.041,.012),vec3(.223,.085,.026),top), vec3(.54,.284,.104),maple)*rings;
+}
+
+// Piecewise shoulder with a short toe. All arithmetic above is linear.
+vec3 filmic(vec3 x) {
+  x = max(x,vec3(0.));
+  x = x * (1.55*x+.19) / (x*(1.55*x+.84)+.125);
+  return pow(clamp(x,0.,1.), vec3(.47));
+}
+void main(){
+  vec3 n = normalize(N);
+  if(!gl_FrontFacing) n *= -1.;
+  vec3 eye = normalize(cameraPosition-P);
+  float id = floor(metal+.5);
+  if(id==18.) id=14.;
+  vec2 detail = local.xy + local.z * vec2(.384,.752);
+  vec2 fleck = texture2D(grain, detail * .0131).rg - .5;
+  float buff = noise2(detail * .29) - .5;
+  vec3 tangent = normalize(cross(n, abs(n.z)<.93 ? vec3(0.,0.,1.) : vec3(1.,0.,0.)));
+  vec3 bitangent = cross(n,tangent);
+  float rough = .13, spec = .85, bump = .017;
+  vec3 base = vec3(.056,.054,.05), tint = vec3(.93,.94,.95);
+  float ao = 1., hair = 0., micro = 1., glint = 0.;
+  if (id == 0.) {
+    base = vec3(.0046,.0051,.0056);
+    rough = .143 + buff*.058;
+    spec = .069;
+    bump = .013;
+    float wear = smoothstep(.425,.505,buff*.65+fleck.x*.62)*(.10+.75*smoothstep(.58,.98,abs(n.y)));
+    float edge = max(band(3.,8.,1.2,P.y),band(-1.15,1.17,1.,P.y)*(1.-abs(n.y)));
+    float chips = smoothstep(.27,.446,fleck.x*.5+buff)*edge;
+    spec += wear*.16+chips*.41;
+    base += vec3(.052,.038,.022)*wear+chips*vec3(.282,.246,.181);
+    ao *= .58+.42*smoothstep(0.,23.,P.y);
+  } else if(id==1. || id==2. || id==3. || id==4. || id==8. || id==9.){
+    if(id==1.) { rough=.107; tint=vec3(.88,.865,.815); spec=.84; }
+    if(id==2.) { rough=.2; tint=vec3(1.,.56,.186); spec=.72; base=vec3(.22,.099,.022); }
+    if(id==3.) { rough=.27; tint=vec3(.83,.82,.78); spec=.204; base=vec3(.022,.023,.024); }
+    if(id==4.) { rough=.28; tint=vec3(1.,.64,.21); spec=.47; base=vec3(.61,.314,.065); }
+    if(id==8.) { rough=.356; tint=vec3(.85,.88,.9); spec=.51; base=vec3(.152,.147,.14); }
+    if(id==9.) { rough=.33; spec=.056; base=vec3(.013,.010,.009); }
+    if(id==8. && P.y<1. && closeUp==0.) {
+      // The gauge plate has a brushed surface and casts a narrow contact
+      // shadow where it meets the cloth.
+      base *= .74+.26*noise2(P.xz*vec2(.28,2.3));
+      spec *= .52;
+      ao *= .53+.35*smoothstep(12.,51.,P.x);
+    }
+    spec *= .97 + .105*buff + .155*fleck.x;
+    bump += .07*rough;
+    if(id==4.) {spec *= .78+.22*smoothstep(-.31,.1,buff); base*=.9+.19*fleck.y;}
+  } else if(id==5. || id==6. || id==10.){
+    float table = id==10.?1.:0.;
+    base=wood(P,n,id==6.?1.:0.,table);
+    spec=.056+buff*.021;
+    rough=.34+fleck.y*.11;
+    bump=.071;
+    if(table>.5){
+      vec2 edge = abs(P.xz-vec2(117.,-10.))-vec2(202.,90.);
+      float d = length(max(edge,vec2(0.)))-26.;
+      ao *= .16 + .84*smoothstep(-6.,35.,d);
+      ao *= .68+.32*smoothstep(-16.,126.,d);
+    }
+  } else if(id==7.){
+    float a=atan(P.z+4.,P.x-197.) - feed/18.62;
+    float course=P.y*.742 + 2.1*sin(2.*a+P.y*.124);
+    float thread=sin(tau*course)*(1.-smoothstep(.18,.67,fwidth(course)));
+    float bundles=noise2(vec2(a*4.+.26*P.y,P.y*1.43));
+    base=vec3(.538,.014,.003)*(.72+.18*thread+.48*bundles+.24*fleck.x);
+    rough=.59; bump=.16; spec=.031;
+    ao = .47+.53*band(215.,255.,2.65,P.y);
+    hair=.24;
+  } else if(id==11. || id==17.){
+    vec2 f = st * vec2(3.1,3.1);
+    // Filter the weave as soon as one pixel covers an individual yarn.
+    vec2 texel = 1.-smoothstep(vec2(.24),vec2(.79),fwidth(f));
+    float twill = sin(tau*(f.x-f.y*.76))*(1.-smoothstep(.35,.7,fwidth(f.x-f.y*.76)));
+    vec2 uv = sin(tau*f)*texel;
+    float tooth = uv.x*.17+uv.y*.23+twill*.34;
+    vec2 yarn = texture2D(grain, f/256.).rg;
+    float mottling = .66 + .58*noise2(f*.083)+.16*noise2(f*.006);
+    base = vec3(.013,.044,.117)*mottling;
+    base *= .72 + .59*yarn.y+.37*tooth;
+    float slub=noise2(st*vec2(.031,.92)) + noise2(st*vec2(.411,.074));
+    base*=.61+.396*slub;
+    if (id==11. && closeUp<.5) {
+      // The warp doubles back at the selvedge. Two pale yarns run just
+      // inside it. The dark interruptions are punctures at stitch pitch.
+      float hem = band(-3.82,.6,.34,st.x);
+      float border = .86*band(-1.97,-1.28,.35,st.x)+.71*band(-3.34,-2.99,.32,st.x);
+      base*=1.+.57*hem;
+      base+=vec3(.106,.131,.16)*border*(.3+1.2*yarn.x);
+      float dz = mod(P.z+feed+1.8,3.6)-1.8;
+      float d = length(vec2(P.x,dz));
+      float pinch=1.-smoothstep(.5,1.65,d);
+      base *= 1.-.75*pinch*(1.-smoothstep(-1.,1.,P.z));
+    }
+    if(id==17.) {
+      float filaments = noise2(vec2(st.y*51.,st.x*243.));
+      base=mix(vec3(.032,.071,.162),vec3(.105,.207,.354),filaments);
+      base*=.85+.25*sin(st.y*23.+st.x*139.);
+    }
+    rough=.84; spec=.012; bump=.38;
+    hair=.11;
+    ao *= 1.-.84*falloff(vec2(P.x*.093,P.z*.065));
+    ao *= 1.-.33*falloff(vec2(P.x*.031,P.z*.031));
+    n=normalize(n+.081*(uv.y*tangent+uv.x*bitangent));
+  } else if(id==12. || id==13.){
+    float phase = tau*st.y - st.x*5.73;
+    float ply = 3.*(phase+.075*sin(st.x*8.7)+.041*sin(st.x*23.));
+    float yarn = noise2(vec2(st.x*8.,phase*9.));
+    float fibres = noise2(vec2(st.x*29.,phase*38.+st.x*19.23+yarn*2.));
+    float twist = sin(phase*44.+st.x*17. + yarn*5.);
+    micro=1.-closeUp*(.23*cos(ply)+.09*twist+.52*(.52-fibres)+.33*(.54-yarn));
+    n=normalize(n+closeUp*(.09*twist+.17*(fibres-.5))*tangent);
+    base=(id==12. ? vec3(.63,.018,.0024) : vec3(.87,.73,.5))*micro;
+    if(id==12.) base+=vec3(.28,.012,0.)*(1.-closeUp);
+    if(id==12. && st.y>1.1) base+=vec3(.42,.078,.013)*(.47+yarn);
+    hair=.28; spec=.023; bump=.067; rough=.69;
+  } else if(id>=14.){
+    vec2 grind = vec2(local.x+.36*local.z,local.y);
+    if(id==14.) grind=grind.yx;
+    float streak = noise2(grind*vec2(2.7,45.));
+    float scuff = noise2(grind*vec2(8.,29.)+2.);
+    float grindmarks = streak-.5+(scuff-.5)*.35;
+    rough=.106+scuff*.076;
+    spec=.81+grindmarks*.41;
+    base=vec3(.102,.112,.124)*(1.+grindmarks*.53);
+    tint=id==15.?vec3(.97,.947,.91):vec3(.844,.89,.94);
+    n=normalize(n+tangent*(.016*grindmarks)+bitangent*(.026*grindmarks));
+    if(id==16.) {spec=.35; rough=.35; base*=.44;}
+    if(id==14.) {
+      // Reduced sky visibility inside the eye and at the ground recess.
+      float rim = metal>17.5 ? 1.-smoothstep(.31,.464,abs(local.x)) : 0.;
+      float recess = band(.79,2.69,.42,local.y)*smoothstep(.12,.283,local.x);
+      ao *= (1.-.935*rim)*(1.-.63*recess);
+    }
+    if(id==15.) {
+      float t = atan(local.z,local.y);
+      if(t<-.01)t+=tau;
+      ao *= .44+.56*(1.-smoothstep(.44,1.31,t));
+      ao *= .73+.27*smoothstep(-.6,.3,n.y);
+    }
+    bump=.016;
+  }
+  n=normalize(n+bump*(fleck.x*tangent+fleck.y*bitangent));
+  float nv = sat(dot(n,eye)), nl = dot(n,sun);
+  vec3 r = reflect(-eye,n);
+  float lit = shade(n,nl);
+  float key = mix(windowLight(P),.70+.30*exp(-abs(P.x)*.21),closeUp);
+  float opening = exp(-.042*square(P.x+.34*P.y+1.42)-.024*square(P.z));
+  float aperture = mix(1.,.082 + .918*opening,closeUp);
+  float fres = pow(1.-nv,4.);
+  float power = 2./(rough*rough);
+  float direct = pow(sat(dot(normalize(eye+sun),n)),power)*min(20.,.083*power);
+  float fill = .048+.087*(n.y*.5+.5) + .055*sat(dot(n,vec3(.5,.34,.81)));
+  vec3 color=base*(mix(vec3(1.,.78,.61),sky,.44+n.y*.36)*fill + 2.26*amber*key*sat(nl)*lit);
+  vec3 refl = room(r,rough);
+  if (id==1. && P.x>290. && P.y>68.) {
+    // Worn nickel on the rim catches the full length of the window.
+    refl += vec3(.48,.458,.411)*exp(-square((r.z+.09)*3.65));
+    base+=vec3(.025);
+  }
+  if (id==12. || id==13.){
+    color += base*(.29 + .39*sat(dot(n,eye)))*mix(1.22,.74,closeUp);
+    color += vec3(.37,.185,.08)*pow(1.-nv,2.)*micro;
+  }
+  if (id==7.) {
+    color += base*(.164+.162*sat(nv)+.55*sat(dot(n,sun)));
+    color += vec3(.145,.026,.005)*exp(-square((n.x-.064)*2.45));
+  }
+  if (id==4.) color += base*.22;
+  if (id==1.) {
+    float rim = pow(1.-abs(n.y),3.)*.23;
+    refl += sky*rim*exp(-square((r.z-.341)*4.55));
+  }
+  if(id==10. || id==5.) {
+    float glow = id==10.? .019 : .041;
+    float beam = smoothstep(-230.,24.,P.x-P.z*.25);
+    float bloom = exp(-.000038*square(P.x-P.z*.58+75.));
+    spec=glow*(.06+.94*beam)*(.26+.64*key);
+    if(id==10.) {
+      color += vec3(.052,.026,.009)*bloom*key;
+      color *= (.52 + .48*beam);
+    }
+  }
+  if (id==12. && closeUp<.5 && P.z<-.05 && P.y<3.) {
+    float gap = abs(mod(P.z+feed+1.8,3.6)-1.8);
+    color *= .16+.84*smoothstep(.23,.9,gap);
+  }
+  if(id==0.) {
+    spec *= .55;
+    float streak = exp(-square((r.y-.472)*14.))*smoothstep(.08,.67,r.z);
+    float edge = exp(-square((r.y-.591)*46.))*smoothstep(.27,.67,r.z);
+    refl += mix(amber,sky,.56)*(streak*1.98+edge*.81);
+    refl *= .6+.47*smoothstep(-.54,.61,r.y);
+    float foot = abs(length((P.xz-vec2(248.,-7.))*vec2(1.,1.014))-70.);
+    ao *= 1.-.85*exp(-.32*foot)*exp(-abs(P.y)*.48);
+  }
+  if (id>=1. && id<=4.) {
+    spec *= .69 * (.4+.6*key);
+    color *= .84;
+  }
+  if(closeUp>.01) {
+    float cavity = exp(-.028*square(P.z)) * (.18+.82*exp(-.032*square(P.y+4.7)));
+    if(id==1. || id==8. || id==3.) aperture *= mix(1., .05+.13*cavity, closeUp);
+    if(id==16.) aperture *= (.53+.17*cavity)*(.17+.83*exp(-.009*dot(P.xz,P.xz)));
+    if(id==14. || id==15.){
+      float silver = exp(-square((r.x+.52)*4.1));
+      float bounce = exp(-square((r.z-.48)*3.1))*smoothstep(-.5,.63,r.x);
+      vec3 glints = sky*silver + amber*bounce*1.21;
+      glints += amber*band(.52,.72,.12,r.y)*1.22;
+      glints += sky*band(-.6,-.48,.054,r.z)*.62;
+      refl = vec3(.019,.016,.014)+refl*.39+glints;
+      spec*=.76;
+      if(id==15.) {
+        aperture = .24+.76*opening;
+        refl *= .91;
+        refl += amber*.64*exp(-square((r.y-.134)*12.)) * smoothstep(.36,.89,abs(r.z));
+        refl += sky*band(-.78,-.52,.09,r.y)*1.37 + sky*.072;
+      }
+    }
+    if(id==12.) aperture *= 1.13;
+    if(id==13.) aperture *= .503;
+    if(id==14.) aperture *= 1. - smoothstep(.13,.9,P.y);
+    if(id==12. || id==13.) aperture *= 1. - .99*smoothstep(-.76,.26,P.y);
+    if(id==11. || id==17.) {
+      aperture = .19 + 2.22*exp(-.011*square(P.x)-.02*square(P.z));
+      color += base*(.17+.28*sat(nv));
+    }
+  }
+  color += spec * tint * (refl + amber*direct*lit*key);
+  color += refl * fres * (1.-spec) * (1.-rough)*((id==10.||id==5.)?.042:.32);
+  color += hair * base * pow(1.-nv,2.);
+  color *= ao * aperture;
+  if (id==16.) color += vec3(.00247,.0012,.00063);
+  gl_FragColor = vec4(filmic(color) + (hash(gl_FragCoord.xy)-.5)/255.,1.);
+}
+`
+
+function makeGrain() {
+	const b = new Uint8Array(256 * 256 * 4)
+	let x = 89591
+	for (let i = 0; i < b.length; i++) {
+		x ^= x << 13
+		x ^= x >>> 17
+		x ^= x << 5
+		b[i] = x & 255
+	}
+	const texture = new T.DataTexture(b, 256, 256, T.RGBAFormat)
+	texture.wrapS = texture.wrapT = T.RepeatWrapping
+	texture.magFilter = T.LinearFilter
+	texture.minFilter = T.LinearMipMapLinearFilter
+	texture.generateMipmaps = true
+	texture.needsUpdate = true
+	return texture
+}
+
+export class WindowLight {
+	readonly eye = new T.OrthographicCamera(-350, 350, 350, -350, 1, 1250)
+	private depth = new T.MeshBasicMaterial({ side: T.DoubleSide })
+	private map = new T.WebGLRenderTarget(1536, 1536, {
+		depthTexture: new T.DepthTexture(1536, 1536),
+		minFilter: T.NearestFilter,
+		magFilter: T.NearestFilter,
+	})
+	readonly uniforms = {
+		sun: { value: new T.Vector3(-0.84, 1, -0.55).normalize() },
+		sunView: { value: new T.Matrix4() },
+		grain: { value: makeGrain() },
+		shadow: { value: this.map.depthTexture },
+		closeUp: { value: 0 },
+		feed: { value: 0 },
+		travel: { value: 0 },
+		aspect: { value: 1 },
+	}
+	readonly material = new T.ShaderMaterial({
+		vertexShader: vertex,
+		fragmentShader: fragment,
+		uniforms: this.uniforms,
+		side: T.DoubleSide,
+		toneMapped: false,
+	})
+
+	shadows(gl: T.WebGLRenderer, stage: T.Scene, near: number, inside: number) {
+		const cam = this.eye,
+			aim = new T.Vector3(115 * (1 - near), 60 - near * 66, 0)
+		const span = 340 * Math.pow(0.042, near)
+		cam.left = cam.bottom = -span
+		cam.right = cam.top = span
+		cam.far = span * 4 + 1
+		cam.position
+			.copy(this.uniforms.sun.value)
+			.multiplyScalar(span * 2)
+			.add(aim)
+		cam.lookAt(aim)
+		cam.updateProjectionMatrix()
+		cam.updateMatrixWorld()
+		this.uniforms.sunView.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+		this.uniforms.closeUp.value = inside
+		gl.setRenderTarget(this.map)
+		stage.overrideMaterial = this.depth
+		gl.render(stage, cam)
+		stage.overrideMaterial = null
+		gl.setRenderTarget(null)
+	}
+	dispose() {
+		this.uniforms.grain.value.dispose()
+		this.depth.dispose()
+		this.material.dispose()
+		this.map.dispose()
+	}
+}
