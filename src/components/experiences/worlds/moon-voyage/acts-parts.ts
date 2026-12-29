@@ -21,10 +21,10 @@ const foot: Record<PieceId, number> = { s1: 0, s2: joints.s2, s3: joints.s3, lm:
 /** Where the dropped pieces stand, in metres. */
 const parked: Record<PieceId, readonly [number, number]> = { s1: [-25, -58], s2: [-3, -52], s3: [7, -44], lm: [6, -13], sm: [-6.2, -11], cm: [0, 0] }
 type Pose = { x: number; y: number; z: number; flip: number }
-/** Where a piece is at a whole-numbered stop. */
-function poseAt(id: PieceId, stop: number): Pose {
+/** Where a piece is at a whole-numbered stop. On a phone the words stand above the ship, where the tall stages would reach into them: only the one just dropped stays, older ones have moved out of the picture. */
+function poseAt(id: PieceId, stop: number, phone: boolean): Pose {
   const j = pieces.indexOf(id), low = Math.max(0, stop - 1)
-  if (j < low) { const [x, z] = parked[id]; return { x, y: hang[id], z, flip: 0 } }
+  if (j < low) { const [x, z] = parked[id]; return { x: x + (phone && j < low - 1 ? (x < 0 ? -150 : 150) : 0), y: hang[id], z, flip: 0 } }
   // The lunar module stands on its own legs; the ship sits head down on its roof, as they flew.
   if (low === 3 && id !== 'lm') { const roof = 7.05; return { x: 0, y: roof + 3.12 + (id === 'sm' ? joints.cm - joints.sm : 0), z: 0, flip: 1 } }
   const base = pieces[low]; return { x: 0, y: foot[id] - foot[base] + hang[base], z: 0, flip: 0 }
@@ -69,20 +69,20 @@ export class PartsAct implements Act {
   }
   get ready() { return !!this.t.store.openRocket }
   /** Puts every part in its place for this stop. */
-  private arrange(r: Rocket, s: number) {
+  private arrange(r: Rocket, s: number, phone: boolean) {
     const i = Math.min(STOPS - 1, Math.floor(s)), k = s - i, lift = Math.sin(Math.PI * clamp(k)) ** 2; r.root.position.set(0, 0, 0); r.root.quaternion.identity(); r.legs(s > 3.4)
     const turn = Math.PI / 2 + 0.32
     for (const id of pieces) {
-      const a = poseAt(id, i), b = poseAt(id, i + 1), leaving = pieces.indexOf(id) === i - 1 && i > 0, way = leaving ? ease(0.18, 0.95, k) : ease(0.3, 1, k), up = leaving || pieces.indexOf(id) < i - 1 ? 0 : lift * (i ? Math.min(9, tall[i] * 0.12) : 0)
+      const a = poseAt(id, i, phone), b = poseAt(id, i + 1, phone), leaving = pieces.indexOf(id) === i - 1 && i > 0, way = leaving ? ease(0.18, 0.95, k) : ease(0.3, 1, k), up = leaving || pieces.indexOf(id) < i - 1 ? 0 : lift * (i ? Math.min(9, tall[i] * 0.12) : 0)
       const x = mix(a.x, b.x, way), y = mix(a.y, b.y, leaving ? ease(0, 0.3, k) : ease(0.55, 1, k)) + up, z = mix(a.z, b.z, way), flip = mix(a.flip, b.flip, ease(0.15, 0.85, k)) * Math.PI
       for (const part of belongs[id]) { const p = r.parts[part], own = joints2(part) - foot[id]; p.visible = true; p.position.set(x, y + own * Math.cos(flip), z + own * Math.sin(flip)); p.rotation.set(flip, turn, 0) }
     }
     // The escape tower goes first, on its way up.
-    const les = r.parts.les, away = ease(0, 1, clamp(s - 1)); les.visible = s < 1.98; les.position.set(away * 26, joints.les + away * away * 90, 0); les.rotation.set(0, turn, -away * 0.5)
+    const les = r.parts.les, gone = ease(0, 1, clamp(s - 1)); les.visible = s < 1.98; les.position.set(gone * 26, joints.les + gone * gone * 90, 0); les.rotation.set(0, turn, -gone * 0.5)
   }
   frame(m: Moment) {
     const { store, stage } = this.t, r = store.openRocket; if (!r) return
-    const { scene } = this.near, s = this.stop, i = Math.min(STOPS - 1, Math.floor(s)), k = s - i, n = m.narrow, along = (list: readonly number[], how: number) => Math.exp(mix(Math.log(list[i]), Math.log(list[i + 1]), how)), high = along(tall, ease(0.1, 1, k)); if (r.root.parent !== scene) scene.add(r.root); this.arrange(r, s)
+    const { scene } = this.near, s = this.stop, i = Math.min(STOPS - 1, Math.floor(s)), k = s - i, n = m.narrow, along = (list: readonly number[], how: number) => Math.exp(mix(Math.log(list[i]), Math.log(list[i + 1]), how)), high = along(tall, ease(0.1, 1, k)); if (r.root.parent !== scene) scene.add(r.root); this.arrange(r, s, n)
     stage.exposure = 1; stage.glowing = 0.8
     // How many metres the picture is high at each stop; the floor lies just above the slider.
     const last = ease(5.1, 6, s), fov = 26, metres = along(n ? seen.phone : seen.desk, ease(0.05, 1, k)), dist = (metres * 0.5) / Math.tan(((n ? upright(fov, m.aspect) : fov) * RAD) / 2), side = Math.min(0.26, 0.12 + 0.14 * s), look = vec(0, metres * (n ? 0.24 : 0.29), 0)
