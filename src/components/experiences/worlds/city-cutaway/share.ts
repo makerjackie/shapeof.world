@@ -12,8 +12,8 @@ const moved:Record<string,StepId>={
 }
 
 export function restore(link:Record<string,string>) {
-  const wanted=link.step&&moved[link.step]?moved[link.step]:link.step
-  const step=readOption({...link,step:wanted??''},'step',ids,'street')
+  const wanted=readOption(link,'step',[...ids,...Object.keys(moved)],'street')
+  const step=moved[wanted]??(wanted as StepId)
   let p=start(step)
   if(story[step].after) {
     p.acted=readBoolean(link,'act',false)
