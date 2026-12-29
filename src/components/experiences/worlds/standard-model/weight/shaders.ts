@@ -84,7 +84,7 @@ vec3 room(vec2 px, float day, float feet, float lit) {
   }
   // The feet are where the day picture is brighter than the same floor with nobody on it.
   float glow = min(uGlow * 1.6, 1.); vec3 lookat = glow > .001 ? lin(texture(uDay, uv).rgb) : vec3(0.); float seen = lookat.r;
-  float skin = glow > .001 ? smoothstep(.02, .12, seen - lin(texture(uBare, uv).rgb).r) * (1. - smoothstep(.070, .080, abs(uv.x - .5))) * smoothstep(1.4, 1.75, seen / max(lookat.b, .001)) : 0.;
+  float skin = glow > .001 ? smoothstep(.02, .12, seen - lin(texture(uBare, uv).rgb).r) * (1. - smoothstep(.070, .080, abs(uv.x - .5))) * smoothstep(.465, .48, uv.y) * smoothstep(1.4, 1.75, seen / max(lookat.b, .001)) : 0.;
   if (lit > .001) c += lin(texture(uLit, uv).rgb) * lit * (1. - skin * glow) * mix(1., exp(-dot((uv - vec2(.5, .53)) * vec2(1., uAspect), (uv - vec2(.5, .53)) * vec2(1., uAspect)) / .0052) * (1. - smoothstep(.54, .66, uv.y)), glow);
   if (skin > .001) {
     vec3 q = vec3(uv * vec2(7., 7. * uAspect), uT * .055); float churn = texture(uNoise, q).r * .7 + texture(uNoise, q * 2.1 + .3).g * .3;

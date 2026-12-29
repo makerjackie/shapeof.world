@@ -24,11 +24,11 @@ export const take = {
   title: ['拿走里面的能量，还剩多重？', 'Take the energy out. How much is left?'],
   text: ['按住这团光，别松手。', 'Press and hold the light. Don’t let go.'],
   button: ['按住，拿走能量', 'Hold to take it out'],
-  again: ['还给它，再来一次', 'Give it back and try again'],
+  again: ['还给它，再来一次', 'Put it back'],
   afterTitle: ['只剩 0.67 公斤', 'Only 0.67 kg left'],
   afterText: ['你身上所有的夸克和电子，自己加起来只有这么重，约占百分之一。和旁边那瓶水差不多。', 'That is every quark and electron in you, weighed by themselves: about one percent. The same as the bottle of water.'],
-  bottle: ['一瓶水', 'Bottle of water'],
-  thought: ['这是设想，真身体做不到。', 'A thought experiment. No real body can do this.'],
+  bottle: ['一瓶水', 'Water bottle'],
+  thought: ['这是设想，真身体做不到。', 'Imagined. No real body can do this.'],
 } satisfies Record<string, Words>
 
 export const full = {
@@ -38,5 +38,5 @@ export const full = {
 
 export const wall = {
   title: ['找到底，一共 17 种', 'Seventeen kinds, so far'],
-  text: ['没人见过基本粒子长什么样。墙上是它们留下的痕迹，点开一张。', 'Nobody knows what they look like. These are the traces they leave. Pick one.'],
+  text: ['没人见过基本粒子长什么样。墙上是它们留下的痕迹，点开一张。', 'Nobody knows what they look like. These are their traces. Pick one.'],
 } satisfies Record<string, Words>

@@ -13,7 +13,7 @@
 }
 .smp-hang section { display: grid; grid-template-columns: repeat(6, var(--frame)); gap: var(--gap); }
 .smp-hang h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.wk .smp-hang button { display: block; padding: 0; text-align: left; border-radius: 2px; }
+.wk .smp-hang button { display: block; align-self: start; padding: 0; text-align: left; border-radius: 2px; }
 .smp-frame { position: relative; display: block; aspect-ratio: 1.25; background: #fdfbf7; border: clamp(2px, .28cqw, 4px) solid #3a2a1e; box-shadow: 0 1px 1px #0003, 5px 9px 14px #5b452c42, 14px 22px 34px #5b452c26; transition: transform .2s, box-shadow .2s; overflow: hidden; }
 .smp-frame > span { position: absolute; inset: 7%; overflow: hidden; }
 .smp-frame > span::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 1px 3px #0007; }
