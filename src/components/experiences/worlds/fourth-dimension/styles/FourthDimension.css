@@ -17,6 +17,7 @@
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.fd-stage) .wk-title:not(.is-opening) { max-width: 32cqw; }
+  .wk:has(.fd-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 35cqw; }
   .fd-now b { font-size: 15px; }
   .wk:has(.fd-stage) .wk-title:not(.is-opening) .wk-actions { gap: 0 14px; margin-top: 4px; }
 }
