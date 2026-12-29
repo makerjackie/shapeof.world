@@ -1,137 +1,73 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { Action } from '~/components/experiences/world-kit'
 import { useShareCapture } from '~/components/experiences/useShareableState'
-import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
-import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { useExperienceI18n } from '~/i18n/experience'
-import { createMarket } from './market'
-import type { MarketSession, ScenePin } from './tour'
+import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
+import { createScene } from './stage'
 import type { MarketSound } from './sound'
+import type { Shop } from './story'
 
-export function Scene({
-  session,
-  audio,
-  en,
-  notify,
-  pins,
-}: {
-  session: MarketSession
-  audio: MarketSound
+export function Scene({ shop, en, audio, notify, trips, missed, slot }: {
+  shop: Shop
   en: boolean
+  audio: MarketSound
   notify: () => void
-  pins: (next: ScenePin[]) => void
+  trips: RefObject<HTMLElement | null>
+  missed: RefObject<HTMLElement | null>
+  slot: RefObject<HTMLElement | null>
 }) {
   const tx = useExperienceI18n()
-  const ref = useRef<HTMLCanvasElement>(null)
-  const app = useRef<ReturnType<typeof createMarket> | null>(null)
-  const [lost, setLost] = useState<number | null>(null)
-  const [version, refresh] = useState(0)
-  useShareCapture(useCallback(() => app.current?.capture() ?? null, []))
+  const canvas = useRef<HTMLCanvasElement>(null), view = useRef<ReturnType<typeof createScene> | null>(null)
+  const [version, again] = useState(0), [lost, setLost] = useState(false)
+  useShareCapture(useCallback(() => view.current?.capture() ?? null, []))
   useEffect(() => {
-    const el = ref.current
+    const el = canvas.current
     if (!el) return
-    let previous = 0,
-      frame = 0,
-      dead = false
-    let reduced = worldPrefersReducedMotion()
-    const screen = () => {
-      reduced = worldPrefersReducedMotion()
-    }
-    const stopMotion = observeWorldReducedMotion(screen)
-    const resume = () => {
-      previous = 0
-    }
-    const off = subscribeWorldPlayback({ onResume: resume, onPause: resume })
-    // Some drivers drop the very first context while the browser's GPU
-    // process starts. Give that case one full-quality restart. If a running
-    // scene is interrupted, switch straight to the cheaper render path.
-    // Both retries are bounded. Only an explicit tap retries economy mode.
-    const economy = version >= 2
-    let failed = false,
-      firstPaint = 0,
-      nextVersion = 2,
-      retry: number | undefined
-    const restart = () => {
-      if (dead || !failed || document.hidden) return
-      dead = true
-      window.clearTimeout(retry)
-      refresh(nextVersion)
-    }
-    const interrupted = (e?: Event) => {
-      e?.preventDefault()
-      if (failed || dead) return
-      failed = true
+    let frame = 0, before = 0, retry = 0
+    const fail = (error?: unknown) => {
+      if (error) console.error('Supermarket scene', error)
       cancelWorldFrame(frame)
-      pins([])
-      audio.mix(0, 0, 0)
-      setLost(version)
-      if (economy) return
-      const startup = e && version === 0 && (!firstPaint || performance.now() - firstPaint < 200)
-      nextVersion = startup ? 1 : 2
-      if (!document.hidden) retry = window.setTimeout(restart, startup ? 150 : 550)
+      setLost(true)
     }
-    const animate = (now: number) => {
-      if (dead || failed || document.hidden || !el.isConnected) return
-      const dt = previous ? Math.min(0.115, (now - previous) / 1000) : 0
-      previous = now
+    const run = (now: number) => {
+      const dt = before ? Math.min(0.1, (now - before) / 1000) : 0
+      before = now
       try {
-        app.current?.draw(dt, reduced)
-        if (!firstPaint && !failed) {
-          firstPaint = performance.now()
-          if (version > 0) setLost(null)
-        }
-        frame = requestWorldFrame(animate)
-      } catch (error) {
-        console.error('Supermarket frame', error)
-        interrupted()
-      }
+        view.current?.draw(dt, worldPrefersReducedMotion())
+        frame = requestWorldFrame(run)
+      } catch (error) { fail(error) }
     }
-    const visible = () => {
-      cancelWorldFrame(frame)
-      previous = 0
-      if (document.hidden || dead) return
-      if (failed) {
-        if (!economy) restart()
-        return
-      }
-      frame = requestWorldFrame(animate)
+    const fresh = () => { before = 0 }
+    const off = subscribeWorldPlayback({ onPause: fresh, onResume: fresh })
+    const drop = (event: Event) => {
+      event.preventDefault()
+      fail()
+      // A driver that drops the first context usually gives the second one.
+      if (version === 0) retry = window.setTimeout(() => again(1), 400)
     }
-    el.addEventListener('webglcontextlost', interrupted)
-    if (!economy) el.addEventListener('webglcontextrestored', restart)
+    el.addEventListener('webglcontextlost', drop)
     try {
-      app.current = createMarket(el, session, en, audio, notify, pins, economy)
-      frame = requestWorldFrame(animate)
-    } catch (error) {
-      console.error('Supermarket WebGL', error)
-      interrupted()
-    }
-    document.addEventListener('visibilitychange', visible)
+      view.current = createScene(el, shop, en, audio, notify, () => ({ trips: trips.current, missed: missed.current, slot: slot.current }))
+      setLost(false)
+      frame = requestWorldFrame(run)
+    } catch (error) { fail(error) }
     return () => {
-      dead = true
       window.clearTimeout(retry)
-      el.removeEventListener('webglcontextlost', interrupted)
-      el.removeEventListener('webglcontextrestored', restart)
-      document.removeEventListener('visibilitychange', visible)
+      el.removeEventListener('webglcontextlost', drop)
       off()
-      stopMotion()
       cancelWorldFrame(frame)
-      app.current?.dispose()
-      app.current = null
+      view.current?.dispose()
+      view.current = null
     }
-  }, [session, audio, en, notify, pins, version])
+  }, [shop, en, audio, notify, trips, missed, slot, version])
   return (
     <>
-      <canvas key={version} ref={ref} className="sm-canvas" aria-label={tx('超市三维剖面，可转动、缩放并点选')} />
-      {lost !== null && (
-        <div className="sm-fallback">
-          <img alt="" src="/assets/posters/supermarket.webp" />
-          {lost === version && version >= 2 && (
-            <div data-experience-overlay="true">
-              <Action outline onClick={() => refresh((n) => n + 1)}>
-                {tx('重新加载三维画面')}
-              </Action>
-            </div>
-          )}
+      <canvas key={version} ref={canvas} className="sm-canvas" aria-label={tx('超市的牛奶货架，可以转动、拉近，点一盒拿走')} />
+      {lost && (
+        <div className="sm-lost" data-experience-overlay="true">
+          <p>{tx('画面没能打开')}</p>
+          <Action outline onClick={() => again(n => n + 1)}>{tx('再试一次')}</Action>
         </div>
       )}
     </>

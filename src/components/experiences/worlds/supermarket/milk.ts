@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { Batch, named, plain, white } from './merchandise-geometry'
-import { barcode, Print } from './merchandise-print'
+import { Batch, plain, white } from './geometry'
+import { barcode, Print } from './print'
 
 const navy = '#073572'
 const cobalt = '#135ab4'
@@ -150,13 +150,7 @@ function artwork(en: boolean) {
     p.path('M0 330 L256 0 512 330 256 193Z', '#78acd6')
     p.path('M0 330 L256 0 256 193Z', '#4d8ac4')
   })
-  const lots = [true, false].map((early, i) =>
-    p.tile(768 + i * 112, 1056, 108, 108, () => {
-      p.rect(0, 0, 108, 108, early ? '#ffad43' : '#1268b7')
-      p.type(early ? 'A' : 'B', 54, 56, 81, early ? '#522500' : paper, 93, 900)
-    }),
-  )
-  return { front, side, back, roof, seam, fold, lots, map: p.texture() }
+  return { front, side, back, roof, seam, fold, map: p.texture() }
 }
 
 type Artwork = ReturnType<typeof artwork>
@@ -259,77 +253,9 @@ function cartonBody(art: Artwork, detail: boolean) {
   return b.geometry()
 }
 
-/** The leading carton needs space for the gripping hand to curl around
- * its right edge. Keep the eight lanes aligned with the metal runners. */
-export function laneX(col: number) {
-  return col * 0.11 + (col > 0 ? 0.041 : 0)
-}
-
+/** `close` for the shelf, with the ribbed cap; `far` for the hundreds in the cold room. */
 export function makeMilk(en: boolean) {
   const art = artwork(en)
-  const material = new THREE.MeshStandardMaterial({
-    map: art.map,
-    vertexColors: true,
-    roughness: 0.4,
-    metalness: 0.015,
-    emissive: '#ffffff',
-    emissiveMap: art.map,
-    emissiveIntensity: 0.075,
-  })
-  const carton = named('Meadow · 1 L')
-  const hero = new THREE.Mesh(cartonBody(art, true), material)
-  carton.add(hero)
-  // The animated carton occupies the front centre. The remaining 23
-  // positions are withdrawn right to left, a column at a time.
-  const stock = new THREE.InstancedMesh(cartonBody(art, false), material, 23)
-  stock.name = 'Meadow · variable stock'
-  const matrix = new THREE.Matrix4()
-  let index = 0
-  for (let col = -3; col <= 4; col++) {
-    for (let row = 2; row >= 0; row--) {
-      if (col === 0 && row === 0) continue
-      const offset = 0.003 * Math.sin(col * row + col * 4.3)
-      matrix
-        .makeRotationY(offset * 11)
-        .setPosition(laneX(col), 1.05, 0.38 - row * 0.109 + offset - (col === 1 ? 0.035 : 0))
-      stock.setMatrixAt(index++, matrix)
-    }
-  }
-  stock.computeBoundingSphere()
-  // Batch stickers use the same colours as receiving. Goods nearest
-  // the shopper leave first. Unlabelled product is used for free exploration.
-  const stickers = art.lots.map((uv) => {
-    const b = new Batch()
-    b.face(0.0364, 0.171, 0.0494, 0.016, 0.016, uv)
-    const geometry = b.geometry()
-    const tag = new THREE.Mesh(geometry, material)
-    const row = new THREE.InstancedMesh(geometry, material, 23)
-    tag.visible = false
-    row.count = 0
-    row.boundingSphere = stock.boundingSphere!.clone()
-    carton.add(tag)
-    stock.add(row)
-    return { tag, row }
-  })
-  let lastA = -1,
-    lastB = -1
-  function setStock(fraction: number, early?: number, heroOnShelf = true) {
-    stock.count = Math.round(THREE.MathUtils.clamp(fraction, 0, 1) * 23)
-    const [a, b] = stickers
-    a.tag.visible = early !== undefined && early > 0
-    b.tag.visible = early !== undefined && early === 0
-    const countA = early === undefined ? 0 : THREE.MathUtils.clamp(early - Number(heroOnShelf), 0, stock.count)
-    const countB = early === undefined ? 0 : stock.count - countA
-    if (lastA === countA && lastB === countB) return
-    lastA = a.row.count = countA
-    lastB = b.row.count = countB
-    for (let i = 0; i < countA + countB; i++) {
-      stock.getMatrixAt(i, matrix)
-      if (i < countB) b.row.setMatrixAt(i, matrix)
-      else a.row.setMatrixAt(i - countB, matrix)
-    }
-    a.row.instanceMatrix.needsUpdate = true
-    b.row.instanceMatrix.needsUpdate = true
-  }
-  return { carton, stock, setStock }
+  const material = new THREE.MeshStandardMaterial({ map: art.map, vertexColors: true, roughness: 0.38, metalness: 0 })
+  return { material, close: cartonBody(art, true), far: cartonBody(art, false) }
 }

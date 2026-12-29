@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { randomStream, type Swatch } from './merchandise-geometry'
+import type { Swatch } from './geometry'
+import { randomStream } from './model'
 
 /** Paint directly into a padded atlas. All artwork is local and uses system
  * fonts, so zooming into stock needs neither a network request nor an SVG. */
