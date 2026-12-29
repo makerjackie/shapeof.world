@@ -1,5 +1,5 @@
 .smq-lab{--smq-u:#c0703a;--smq-d:#3f8f93}
-.smq-bench{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:28px;align-items:center;padding:22px;border:1px solid var(--smm-line);border-radius:14px;background:#0a0d11}
+.smq-bench{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:28px;align-items:center;padding:22px;border:1px solid var(--smm-line);border-radius:14px;background:#0a0d11;--smm-ink:#f6efe4;--smm-ink-2:#d9cfc0;--smm-muted:#b8ac9a}
 .smq-slots{position:relative;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ffd9b833,#ffb98222 60%,transparent 72%);display:grid;place-items:center}
 .smq-slots[data-result=proton],.smq-slots[data-result=neutron]{background:radial-gradient(circle,#ffc9a066,#ffb98233 60%,transparent 72%)}
 .smq-slots[data-result^=delta]{animation:smq-flicker .6s ease-in-out infinite alternate}
