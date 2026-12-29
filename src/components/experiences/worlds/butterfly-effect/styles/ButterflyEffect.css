@@ -1,294 +1,157 @@
-.bf-experience {
-  --bf-gold: #ffd27a;
-  --bf-ember: #ff8a3c;
-  --bf-cyan: #7de8ff;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: #04050a;
+/* A desk in the winter of 1961: walnut, a warm lamp, old printing paper, black ink and red. Red is always the second run.
+   On the desk the words are light on wood; when the lines stand up the paper fills the page and the words turn to ink. */
+@font-face { font-family: 'Shape Typewriter'; src: url('../typewriter.woff2') format('woff2'); font-weight: 700; font-display: swap; unicode-range: U+0020-007E, U+2013, U+2019, U+2026; }
+
+.experience-page:has(.bfx) { background: #22140b; }
+.experience-page:has(.bfx[data-at='wings']) {
+  --experience-ink: #57442f; --experience-ink-strong: #2a1c10; --experience-hover: #4a2f1414;
+  --experience-icon-shadow: 0 0 0 transparent; --experience-brand-shadow: none; --experience-shade: 0;
+}
+.wk:has(> .bfx) {
+  --wk-ink: #2b1f15; --wk-soft: #6d5a45; --wk-accent: #b02c18; --wk-rule: #7a5a3a3d; --wk-behind: none;
+  --wk-glass: linear-gradient(180deg, #fbf4e2f5, #f3e7cdf5); --wk-glass-shadow: 0 12px 30px #1a0d0670, 0 1px 2px #1a0d0659;
+  --bfx-serif: var(--serif, Georgia), 'Songti SC', 'Noto Serif SC', serif; --bfx-type: 'Shape Typewriter', 'Courier New', 'Songti SC', 'Noto Serif SC', monospace;
+  --bfx-words: #fbf1dc; --bfx-quiet: #e6d6ba;
+  color-scheme: light; background: #22140b;
+}
+.wk:has(> .bfx[data-at='wings']) { --bfx-words: #2b1f15; --bfx-quiet: #54432f; --wk-glass-shadow: 0 10px 26px #5b3d1c2e, 0 1px 2px #5b3d1c2e; }
+
+.wk:has(> .bfx) .wk-title { color: var(--bfx-words); text-shadow: 0 1px 8px #1a0d0699; }
+.wk:has(> .bfx[data-at='wings']) .wk-title { text-shadow: none; }
+.wk:has(> .bfx) .wk-title::after { display: none; }
+.wk:has(> .bfx) .wk-title .wk-kicker { color: var(--bfx-quiet); letter-spacing: .06em; }
+.wk:has(> .bfx) .wk-title :is(h1, h2) { font-family: var(--bfx-serif); font-weight: 700; letter-spacing: 0; }
+.wk:has(> .bfx) .wk-title > p:not(.wk-kicker) { color: var(--bfx-quiet); font-size: 15px; line-height: 1.75; }
+.wk:has(> .bfx) .wk-title.is-opening { top: calc(var(--wk-top) + 2.6cqh); max-width: min(48cqw, 700px); transform: none; }
+.wk:has(> .bfx) .wk-title.is-opening h1 { margin: 14px 0 10px; font-size: clamp(42px, min(4.8cqw, 8.4cqh), 104px); line-height: 1.16; }
+.wk:has(> .bfx) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 31em; font-size: clamp(15px, 1.12cqw, 20px); }
+.wk:has(> .bfx) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 2.2cqh); max-width: min(44cqw, 640px); }
+.wk:has(> .bfx[data-at='wings']) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 5cqh); max-width: min(29cqw, 440px); }
+.wk:has(> .bfx) .wk-actions { margin-top: 12px; }
+.wk:has(> .bfx) .wk-action.is-outline { min-height: 40px; border-color: #f3e2c280; background: #2214087a; color: var(--bfx-words); }
+.wk:has(> .bfx) .wk-action.is-outline svg { color: inherit; }
+.bfx-note { display: block; margin-top: 8px; color: var(--bfx-quiet); font-size: 12px; line-height: 1.5; opacity: .86; }
+
+.wk:has(> .bfx) :is(.wk-steps-tab > button, .wk-steps-back) { color: #5b4833; }
+.wk:has(> .bfx) .wk-steps-tab[data-here] { background: #6b45211c; }
+.wk:has(> .bfx) .wk-steps-tab[data-here] > button { color: #2b1f15; }
+.wk:has(> .bfx) .wk-steps-marks button::before { background: #7a5a3a3d; }
+.wk:has(> .bfx) .wk-next { color: #fff6e6; }
+.wk:has(> .bfx) .wk-tools .wk-round { background: linear-gradient(180deg, #fbf4e2f0, #f3e7cdf0); box-shadow: 0 4px 12px #1a0d0659; color: #3b2b1c; }
+.wk:has(> .bfx) .wk-tools { gap: 8px; }
+.wk:has(> .bfx) .wk-card { background: #fbf4e2fa; }
+.wk:has(> .bfx) .wk-card h3 { font-family: var(--bfx-serif); font-weight: 700; }
+.wk:has(> .bfx) .wk-card-body { color: #43331f; font-size: 14px; line-height: 1.7; }
+.wk:has(> .bfx) .wk-hint { color: var(--bfx-quiet); text-shadow: none; }
+@media (hover: hover) {
+  .wk:has(> .bfx) :is(.wk-round:enabled, .wk-steps-tab:not([data-here]) > button):hover { background: #6b45211c; }
+  .wk:has(> .bfx) .wk-tools .wk-round:hover { background: #fffaf0; }
+  .wk:has(> .bfx) .wk-next:hover { background: #96230f; }
+  .wk:has(> .bfx) .wk-action.is-outline:hover { background: #f3e2c22e; color: var(--bfx-words) !important; }
 }
 
-.bf-stage {
-  position: absolute;
-  inset: 0;
+.bfx, .bfx canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bfx[data-at='wings'] canvas { cursor: grab; }
+.bfx[data-at='wings'] canvas:active { cursor: grabbing; }
+.bfx-failed { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); color: var(--bfx-quiet); }
+
+/* What is typed and pencilled on the paper. It lies there, so it is multiplied into it and moves with it. */
+.bfx-paper { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: multiply; transition: opacity var(--wk-quick); }
+.bfx[data-standing] .bfx-paper { opacity: 0; transition: none; }
+.experience-page[data-overlays-hidden='true'] .bfx-paper { display: block; }
+.bfx-days span, .bfx-tried, .bfx-parts, .bfx-start { position: absolute; left: 0; top: 0; opacity: 0; font: 700 14px/1 var(--bfx-type); white-space: nowrap; }
+:is(.bfx-days span, .bfx-tried, .bfx-parts, .bfx-start)[data-on] { opacity: 1; }
+/* The paper shows a little around words that lie across a line of ink. */
+.bfx-paper { --bfx-halo: 0 0 3px #e6d5b9, 0 0 3px #e6d5b9, 0 0 5px #e6d5b9, 0 0 6px #e6d5b9; text-shadow: var(--bfx-halo); }
+.bfx-days span { width: 7em; margin: -.5em 0 0 -3.5em; color: #56422b; text-align: center; }
+/* The number each line set out from, in the colour of that line. */
+.bfx-start { display: grid; gap: 3px; color: #2a211b; font-size: 15px; }
+.bfx-start span + span { color: #b02c18; }
+/* The day the two lines part: a red pencil line right across the strip. */
+.bfx-parts { color: #b02c18; transition: opacity var(--wk-quick); }
+.bfx-parts::before { content: ''; position: absolute; left: -1px; top: 0; width: 2px; height: var(--long); border-radius: 2px; background: #b02c18; opacity: .78; }
+.bfx-parts span { position: absolute; left: 8px; top: 14px; font-size: 16px; }
+.bfx-parts[data-late] span { left: auto; right: 8px; top: 42px; }
+.bfx-tried { color: #4c3d2c; }
+.bfx-tried::before { content: ''; position: absolute; left: -.75px; top: 0; width: 1.5px; height: 17px; background: #4c3d2cb0; }
+.bfx-tried span { position: absolute; left: 0; top: 22px; font-size: 13px; transform: translateX(-50%); }
+.bfx[data-kind='tall'] .bfx-days span { margin-left: -.1em; text-align: left; }
+.bfx[data-kind='tall'] .bfx-parts::before { left: auto; right: 0; top: -1px; width: var(--long); height: 2px; }
+/* The words lie across the ink here, so the paper shows through behind them. */
+.bfx[data-kind='tall'] .bfx-parts span { left: auto; right: 18px; top: 7px; background: #ecdcc2eb; box-shadow: 0 0 4px 3px #ecdcc2eb; }
+.bfx[data-kind='tall'] .bfx-parts[data-late] span { top: auto; bottom: 6px; }
+.bfx[data-kind='tall'] .bfx-start { justify-items: end; translate: calc(-100% - 11px) calc(-100% - 7px); }
+.bfx[data-kind='tall'] .bfx-tried::before { left: auto; right: 0; top: -.75px; width: 11px; height: 1.5px; }
+.bfx[data-kind='tall'] .bfx-tried span { left: auto; right: 15px; top: -.5em; transform: none; }
+
+/* The one thing to press on the forecast page lies where the slip was. */
+.bfx-again { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 78px); transform: translateX(-50%); }
+
+/* The slip of paper with the number on it, lying between the strip and the bar. */
+.bfx-slip {
+  position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 72px); display: flex; align-items: baseline; gap: 3px; box-sizing: border-box; height: 66px; padding: 17px 26px 0; border-radius: 2px;
+  background: linear-gradient(176deg, #fdf6e4, #f0e2c4); box-shadow: 0 1px 1px #1a0d0680, 0 9px 20px #1a0d0673; color: #241a12; transform: translateX(-50%) rotate(-.5deg); user-select: none; -webkit-user-select: none; touch-action: none;
+  animation: wk-words var(--wk-move) var(--wk-ease);
 }
+.bfx-slip[data-open] { cursor: ew-resize; }
+.bfx-number { position: relative; display: inline-flex; font: 700 34px/1 var(--bfx-type); }
+.bfx-number > span { width: 1ch; text-align: center; transition: color var(--wk-quick); }
+.bfx-number > [data-left] { color: #c3ad88; }
+.bfx-slip:not([data-open]) .bfx-number > [data-left] { background: linear-gradient(174deg, transparent 44%, #b02c18 45% 53%, transparent 54%); color: #9c8765; }
+.bfx-number em { position: absolute; left: calc(var(--cut) * 100%); top: -13px; bottom: -9px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--wk-accent); transition: left .12s; }
+.bfx-slip:not([data-open]) .bfx-number em { display: none; }
+.bfx-number em::before { content: ''; position: absolute; left: 50%; top: -9px; width: 26px; height: 26px; border-radius: 50%; background: var(--wk-accent); box-shadow: 0 2px 6px #1a0d0666; transform: translate(-50%, -50%); }
+.bfx-number em::after { content: ''; position: absolute; left: 50%; top: -9px; width: 8px; height: 10px; border: solid #fff6e6; border-width: 0 2px; transform: translate(-50%, -50%); }
+.bfx-dots { color: #c3ad88; font: 700 26px/1 var(--bfx-type); }
+.bfx-slip small { align-self: center; margin: -14px 0 0 18px; color: #6d573b; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wk .bfx-slip:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 4px; }
 
-.bf-stage canvas {
-  display: block;
+/* Small pages leave these to the card with the sources. */
+@container (max-height: 700px) and (max-width: 900px) { .bfx-note.is-long { display: none; } }
+@container (max-height: 660px) and (min-width: 721px) { .bfx-slip { bottom: calc(var(--wk-rail) + 60px); height: 54px; padding-top: 13px; } .bfx-number { font-size: 28px; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  /* The lamp shines on the wood right behind the words, so it is turned down there. */
+  .bfx:not([data-at='wings'])::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #1c0f07d9, #1c0f07a8 21%, #1c0f0700 28.5%); pointer-events: none; }
+  .wk:has(> .bfx) .wk-title.is-opening, .wk:has(> .bfx) .wk-title:not(.is-opening), .wk:has(> .bfx[data-at='wings']) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 8px); max-width: 87cqw; }
+  .wk:has(> .bfx) .wk-title.is-opening h1 { margin: 8px 0 6px; font-size: clamp(42px, 11cqw, 68px); }
+  .wk:has(> .bfx) .wk-title h2 { margin: 0 0 4px; }
+  .wk:has(> .bfx) .wk-title > p:not(.wk-kicker), .wk:has(> .bfx) .wk-title.is-opening > p:not(.wk-kicker) { font-size: 14px; line-height: 1.6; }
+  .bfx-days span, .bfx-tried { font-size: 12px; }
+  .bfx-start { font-size: 13px; }
+  .bfx-parts span { font-size: 14px; }
+  .bfx-slip { bottom: calc(var(--wk-rail) + 116px); height: 58px; padding: 16px 16px 0; }
+  .bfx-number { font-size: min(29px, 6.9cqw); }
+  .bfx-again { bottom: calc(var(--wk-rail) + 124px); }
+  .bfx-slip small { margin: -10px 0 0 12px; font-size: 13px; }
+  .bfx-slip[data-open] small { position: absolute; left: 4px; top: calc(100% + 10px); margin: 0; color: #f3e2c2; font-size: 14px; }
 }
-
-.bf-vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(120% 90% at 50% 42%, transparent 55%, rgb(0 0 0 / 42%) 100%),
-    linear-gradient(to top, rgb(0 0 0 / 38%), transparent 22%);
+@container (max-height: 700px) and (max-width: 720px) {
+  .bfx:not([data-at='wings'])::after { background: linear-gradient(180deg, #1c0f07d9, #1c0f07a8 28%, #1c0f0700 36%); }
+  .wk:has(> .bfx) .wk-title.is-opening, .wk:has(> .bfx) .wk-title:not(.is-opening), .wk:has(> .bfx[data-at='wings']) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 2px); }
+  .wk:has(> .bfx) .wk-title.is-opening h1 { margin: 5px 0 4px; font-size: 42px; letter-spacing: -.045em; white-space: nowrap; }
+  .wk:has(> .bfx) .wk-title > p:not(.wk-kicker), .wk:has(> .bfx) .wk-title.is-opening > p:not(.wk-kicker) { line-height: 1.5; }
+  .bfx-note { margin-top: 4px; }
+  /* A narrow strip: Chinese needs no gaps around its numbers, and neighbouring marks step aside for each other. */
+  .bfx-paper:lang(zh) { word-spacing: -.55em; }
+  .bfx[data-kind='tall'] .bfx-days span { margin-left: -.25em; }
+  .bfx[data-kind='tall'] .bfx-tried[data-aside] span { right: 26px; }
 }
-
-/* ---- 被动读数（底左，非交互） ---- */
-
-.bf-spark {
-  display: block;
-  width: 172px;
-  height: 54px;
-  margin-top: 7px;
-}
-
-.bf-freebar-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.bf-freebar-pair {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 0 14px;
-  border: 1px solid rgb(125 232 255 / 34%);
-  border-radius: 999px;
-  background: rgb(10 20 26 / 58%);
-  color: var(--bf-cyan);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.bf-freebar-pair:hover,
-.bf-freebar-pair:focus-visible {
-  background: rgb(16 42 52 / 72%);
-  border-color: rgb(125 232 255 / 62%);
-}
-
-.bf-freebar-dice {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 0 14px;
-  border: 1px solid rgb(255 170 90 / 36%);
-  border-radius: 999px;
-  background: rgb(28 14 6 / 58%);
-  color: var(--bf-gold);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.bf-freebar-dice:hover,
-.bf-freebar-dice:focus-visible {
-  background: rgb(64 30 10 / 72%);
-  border-color: rgb(255 170 90 / 64%);
-}
-
-.bf-freebar-dice:disabled {
-  cursor: wait;
-  opacity: 0.72;
-}
-
-.bf-freebar-dice.is-live {
-  box-shadow: inset 0 0 0 1px rgb(255 170 90 / 45%), 0 0 14px rgb(255 138 60 / 22%);
-}
-
-.bf-freebar-share {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 0 13px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 7%);
-  color: rgb(255 244 226 / 88%);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.bf-freebar-share:hover,
-.bf-freebar-share:focus-visible {
-  background: rgb(255 255 255 / 14%);
-  border-color: rgb(255 255 255 / 34%);
-}
-
-.bf-secondary {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  align-items: center;
-}
-
-.bf-secondary-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  justify-content: center;
-}
-
-.bf-freebar-params {
-  display: flex;
-  flex-wrap: wrap;
-  width: 100%;
-  gap: 8px 14px;
-  padding-top: 8px;
-  border-top: 1px solid rgb(255 170 90 / 14%);
-}
-
-.bf-param-field {
-  flex: 1 1 150px;
-  min-width: 150px;
-}
-
-.bf-eq-line {
-  display: block;
-  line-height: 1.7;
-  word-break: break-all;
-}
-
-.bf-freebar-field {
-  min-width: 190px;
-}
-
-/* ---- 手机 ---- */
-
-/* ---- 公式铭牌（底右，非交互；随机系统展示带真实系数的完整多项式） ---- */
-
-.bf-equations {
-  position: absolute;
-  bottom: calc(var(--experience-freebar-height, 92px) + 34px);
-  right: var(--wk-edge);
-  z-index: 10;
-  max-width: min(340px, 30vw);
-  text-align: right;
-  pointer-events: none;
-  filter: drop-shadow(0 3px 12px rgb(0 0 0 / 75%));
-}
-
-.bf-equations .bf-eq-line {
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
-  line-height: 1.65;
-  color: rgb(255 244 226 / 66%);
-}
-
-.bf-equations .bf-eq-params {
-  display: block;
-  margin-top: 5px;
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
-  letter-spacing: 0.05em;
-  color: rgb(255 170 90 / 68%);
-}
-
-@media (max-width: 720px) {
-  .bf-equations { display: none; }
-}
-
-@media (max-width: 720px) {
-
-  .bf-spark {
-    width: 138px;
-    height: 44px;
-    margin-top: 5px;
-  }
-
-  .bf-freebar-main {
-    flex-wrap: nowrap !important;
-    gap: 5px;
-    min-height: 52px;
-    padding: 6px 7px;
-    border-radius: 16px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-
-  .bf-freebar-main::-webkit-scrollbar {
-    display: none;
-  }
-
-  .bf-freebar-main > * {
-    flex: 0 0 auto;
-  }
-
-  .bf-freebar-chips button {
-    min-height: 30px;
-    padding: 0 11px;
-    font-size: 12px;
-  }
-}
-
-/* ---- 视觉风格切换（并入操作行） ---- */
-
-.bf-style-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bf-row-label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: rgb(255 244 226 / 46%);
-}
-
-.bf-freebar-style-chips button {
-  min-height: 30px;
-  padding: 0 13px;
-}
-
-/* ---- 参数行的飞散回弹提示 ---- */
-
-.bf-freebar-params {
-  position: relative;
-}
-
-.bf-param-warn {
-  position: absolute;
-  top: 2px;
-  right: 8px;
-  transform: translateY(calc(-100% - 2px));
-  padding: 4px 11px;
-  border: 1px solid rgb(255 170 90 / 42%);
-  border-radius: 999px;
-  background: rgb(30 15 7 / 92%);
-  color: var(--bf-gold);
-  font-size: 12px;
-  font-weight: 600;
-  font-style: normal;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  pointer-events: none;
-  animation: bf-param-warn-in 0.18s ease;
-}
-
-@keyframes bf-param-warn-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-100% + 4px));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(calc(-100% - 2px));
-  }
-}
-
-@media (max-width: 720px) {
-  .bf-freebar-style-chips button {
-    min-height: 28px;
-    padding: 0 10px;
-    font-size: 12px;
-  }
-
-  .bf-param-warn {
-    right: 2px;
-  }
+/* A phone held sideways: the words on the left, the slip or the button beside them, and the whole strip below left free. */
+@container (max-height: 510px) and (orientation: landscape) {
+  /* The mug stands behind the words here, so the lamp is turned down a little over it. */
+  .bfx:not([data-at='wings'])::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #1c0f07d9, #1c0f07b8 28%, #1c0f0700 38%); pointer-events: none; }
+  .wk:has(> .bfx) .wk-title.is-opening { top: calc(var(--wk-top) - 28px); max-width: 62cqw; }
+  .wk:has(> .bfx) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 23px); }
+  .wk:has(> .bfx:is([data-at='copy'], [data-at='more'])) .wk-title:not(.is-opening) { max-width: 46cqw; }
+  .wk:has(> .bfx[data-at='cast']) .wk-title:not(.is-opening) { max-width: 48cqw; }
+  .wk:has(> .bfx[data-at='wings']) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 4px); max-width: 38cqw; }
+  .wk:has(> .bfx) .wk-title.is-opening h1 { margin: 2px 0 1px; font-size: 42px; }
+  .wk:has(> .bfx) .wk-title h2 { margin: 0 0 2px; font-size: 21px; }
+  .wk:has(> .bfx) .wk-title > p:not(.wk-kicker), .wk:has(> .bfx) .wk-title.is-opening > p:not(.wk-kicker) { font-size: 12.5px; line-height: 1.42; }
+  .bfx-slip, .bfx-again { left: auto; right: 16cqw; top: calc(var(--wk-top) + 2px); bottom: auto; transform: none; }
+  .wk:has(> .bfx) .bfx-again .wk-action { min-height: 38px; padding-inline: 15px; font-size: 13px; }
+  .bfx-slip { height: 42px; padding: 11px 16px 0; } .bfx-number { font-size: 22px; } .bfx-dots { font-size: 18px; }
+  .wk .bfx-slip small { display: none; }
+  .bfx-note { margin: 0; }
+  .bfx-days span, .bfx-tried span { font-size: 12px; } .bfx-parts span { font-size: 13px; }
 }
