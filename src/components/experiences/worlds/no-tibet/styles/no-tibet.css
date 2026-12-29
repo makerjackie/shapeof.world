@@ -33,6 +33,9 @@
 .nt .wk-title.is-opening > p { max-width: 27em; }
 .nt-name { color: #fff; font-size: 14px; font-weight: 560; letter-spacing: .06em; white-space: nowrap; text-shadow: 0 1px 3px #020911, 0 0 10px #020911; text-align: center; }
 .nt-name b { display: block; color: #9fd6ff; font-size: 13px; font-weight: 560; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.nt-name.is-ask b { margin-top: 5px; padding: 5px 13px; border-radius: 20px; background: #ffb468; color: #2a1704; font-size: 14px; text-shadow: none; animation: nt-ask 1.8s ease-in-out infinite; }
+@keyframes nt-ask { 0%, 100% { box-shadow: 0 0 0 0 #ffb46888; } 50% { box-shadow: 0 0 0 9px #ffb46800; } }
+@media (prefers-reduced-motion: reduce) { .nt-name.is-ask b { animation: none; } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .nt .wk-title h1 { font-size: clamp(28px, 8.3cqw, 60px); }
   .nt .wk-title.is-opening { max-width: 87cqw; }
@@ -50,3 +53,6 @@
   .nt .wk .wk-card:has(.nt-chart) .wk-card-body { gap: 6px; }
   .nt .wk:has(.nt-chart) .wk-transport { left: 33.5cqw; width: 58cqw; }
 }
+/* Small phones: keep the plateau and Jiangnan clear of the words. The note is also on the sources page. */
+@container (max-width: 720px) and (max-height: 700px) { .nt .wk:has(.nt-name.is-ask):not(:has(.nt-chart)) .wk-transport p { display: none; } }
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) { .nt .wk:has(.wk-transport):has(.nt-name.is-ask):not(:has(.nt-chart)) .wk-title { max-width: 46cqw; } }
