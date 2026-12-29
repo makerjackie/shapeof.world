@@ -1,6 +1,6 @@
 /**
  * The first stage, built procedurally from public dimensions. Teaching model: no manufacturer
- * marks, only neutral engineering markings (roll bars, "TM-1", a small "teaching model").
+ * marks, only roll alignment and propellant markings.
  *
  * Frame: origin at the nozzle exit plane on the axis, +Y up the body. Station angles a are
  * measured from +X toward +Z; a part at a station has its local +Z pointing radially out.
@@ -18,6 +18,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { bakeTextures, canvasTexture } from './bake'
+import { batchHardware, plate } from './hardware'
 import { NOISE_GLSL } from './glsl'
 import {
   BODY_RADIUS,
@@ -32,17 +33,7 @@ import {
   STATIONS,
 } from './rocket-geometry'
 
-/** Fill and rim strengths as fractions of the sun (`?rlfill=sky,sea,rim`, development). */
-const FILL = (() => {
-  const base = { sky: 0.45, sea: 0.15, rim: 0.12 }
-  if (typeof window === 'undefined') return base
-  const raw = (new URLSearchParams(window.location.search).get('rlfill') ?? '').split(',')
-  ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
-    const v = Number(raw[i])
-    if (raw[i] !== undefined && raw[i] !== '' && Number.isFinite(v) && v >= 0) base[key] = v
-  })
-  return base
-})()
+const FILL = { sky: 0.11, sea: 0.032, rim: 0.57 }
 
 const R = BODY_RADIUS
 const TAU = Math.PI * 2
@@ -125,7 +116,12 @@ function withStageLight(material: T.MeshStandardMaterial, light: StageLight, rim
     vec3 rlToEye = inverseTransformDirection(geometryViewDir, viewMatrix);
     float rlEdge = pow(1.0 - clamp(dot(normal, geometryViewDir), 0.0, 1.0), 3.0);
     float rlBack = clamp(-dot(rlToEye, rlSunWorld), 0.0, 1.0);
-    float rlSunSide = smoothstep(-0.25, 0.55, dot(rlN, rlSunWorld));
+    vec3 rlEast = normalize(vec3(-rlSunWorld.z,0.,rlSunWorld.x));
+    float rlSunSide = smoothstep(0.12,1.,dot(rlN,rlEast));
+    // Skylight comes mainly from the bank of luminous clouds on the
+    // sunward side. The opposite edge sees only unlit sky and dark water.
+    reflectedLight.indirectDiffuse *= mix(vec3(.20,.22,.34),vec3(1.78,1.25,.89),pow(rlSunSide,.84));
+    reflectedLight.indirectSpecular += rlRimColor*.043*pow(rlSunSide,4.0);
     reflectedLight.indirectSpecular += rlRimColor * rlEdge * rlBack * rlBack * rlSunSide * ${rim ? '1.0' : '0.0'};
   }`,
       )
@@ -227,32 +223,22 @@ void bake(vec2 uv, out vec4 c[3]) {
   paint = mix(paint, vec3(0.022, 0.022, 0.024), mk.r);
   paint = mix(paint, vec3(0.55, 0.12, 0.08), mk.g);
 
-  // Re-entry soot (示意, after photographs of recovered first stages, e.g. CRS-8 on the droneship).
-  // The entry burn's plume wraps the stage: the lower third is a dark charcoal, matte, nearly even
-  // (it still shows the light and the form of the body, not a mirror black). Its top edge is
-  // mostly level with gentle lobes, a little ragged in both directions, with a thin grey fringe
-  // and a few thin runs above; never tall vertical fingers or bands of different grey round the
-  // body: on a cylinder those read as the reflections of a polished tube. The stowed legs
-  // shielded the paint under them: four clean tapered stripes in the dark band. The engine
-  // section is the darkest. Every function of the circumference is periodic (no seam).
+  // Broad lobes from the flow up the tank, feathered into much narrower,
+  // elongated deposits. All frequencies are periodic around the welded shell.
   float u = uv.x;
-  float side = 0.5 + 0.5 * cos(6.2831853 * (u - 0.30));
-  float broad = rlRingFbm(u, 5.0, 1.0);
-  float lobes = rlRingNoise(u, 17.0, 2.0);
-  float top = 17.2 + 2.0 * (broad - 0.5) + 1.2 * (side - 0.5) + 0.8 * (lobes - 0.5);
-  // The edge, displaced a little by 2D noise (cells of about 0.25 m and 0.12 m).
-  float edgeN = 0.6 * rlRingNoise2(u, 46.0, y * 4.0, 31.0) + 0.4 * rlRingNoise2(u, 97.0, y * 8.0, 32.0);
-  float yy = y + 0.7 * (edgeN - 0.5);
-  float band = smoothstep(top + 0.16, top - 0.16, yy);
-  // A thin grey fringe up to a metre or so above the edge, in patches.
-  float fringeN = 0.6 * rlRingNoise2(u, 31.0, y * 2.6, 36.0) + 0.4 * rlRingNoise2(u, 73.0, y * 6.0, 37.0);
-  float fringe = smoothstep(top + 1.6, top + 0.05, yy) * smoothstep(0.4, 0.8, fringeN) * 0.32;
-  // A few thin runs (3-8 cm wide) above the band, fading out over one to five metres.
-  float runLine = smoothstep(0.9, 0.97, rlRingNoise(u, 211.0, 5.0));
-  float runLen = 0.8 + 4.2 * rlRingNoise(u, 67.0, 6.0);
-  float runs = runLine * smoothstep(top + runLen, top - 0.2, y) * smoothstep(top - 1.5, top + 0.2, y) * mix(0.18, 0.4, rlRingNoise(u, 29.0, 7.0));
-  // Coverage: how much of the paint the soot hides.
-  float soot = max(max(band, fringe), runs);
+  float broad = rlRingFbm(u, 7.0, 1.0);
+  float lanes = rlRingNoise2(u, 27.0, 0.10*y, 2.0);
+  float narrow = rlRingNoise2(u, 90.0, 0.21*y, 7.0);
+  float ash = rlRingNoise2(u, 205.0, 1.2*y, 5.0);
+  float top = 16.6 + 11.0*(broad-0.5)+6.0*(lanes-0.5)+1.4*(narrow-0.5);
+  float yy = y + 1.34*(rlRingNoise2(u, 52., y*3., 34.) - .5);
+  float plume = 1.0 - smoothstep(top-5.0,top+6.0,yy);
+  float thin = smoothstep(0.56,0.94,0.58*narrow + 0.42*ash);
+  float scar = (0.45*lanes+0.30*narrow+0.25*ash);
+  float fingers = smoothstep(0.46,0.69,scar)*(1.0-smoothstep(top-2.0,top+17.0,yy));
+  float runs = (1.0-smoothstep(16.0,39.5,yy))*thin;
+  float soot = clamp(0.78*plume+0.48*fingers + 0.45*runs+0.35*scar,0.0,1.0);
+  soot = mix(soot,1.0,0.57*(1.0-smoothstep(4.0,13.0,y)));
   // Soot gathers at the weld seams below the clean paint (a darker line in the fringe).
   float weld = 0.0;
   for (int i = 0; i < 7; i++) {
@@ -285,13 +271,14 @@ void bake(vec2 uv, out vec4 c[3]) {
   float grain = rlRingNoise2(u, 181.0, y * 1.1, 35.0);
   float fleck = smoothstep(0.9, 0.96, rlRingNoise2(u, 331.0, y * 28.0, 14.0));
   float tone = (0.84 + 0.32 * smoothstep(0.2, 0.8, blot)) * (0.94 + 0.12 * grain) * mix(1.25, 0.85, smoothstep(top - 5.0, 3.0, y));
-  vec3 sootColor = vec3(0.052, 0.05, 0.047) * tone;
+  vec3 sootColor = vec3(0.038, 0.033, 0.03) * tone;
   sootColor = mix(sootColor, vec3(0.16, 0.155, 0.15), fleck * 0.5);
   // Above the soot, a faint grey film in blotches (isotropic: long vertical bands of it read as
   // the reflections of a polished tube).
   float film = smoothstep(20.0, 30.0, y) * smoothstep(0.5, 0.8, rlRingNoise2(u, 13.0, y * 1.1, 13.0)) * (1.0 - legShade);
   vec3 albedo = mix(paint, vec3(0.6, 0.59, 0.57), film * 0.3);
   albedo = mix(albedo, sootColor, soot);
+  albedo *= 1.0 - 0.28 * weld - 0.16 * race;
 
   // Matte paint about 0.55, dry soot about 0.93; the soot also reflects much less (alpha:
   // specular strength).
@@ -399,7 +386,7 @@ function drawMarks(ctx: CanvasRenderingContext2D, width: number, height: number)
   const topY = (h: number) => INTERSTAGE_BOTTOM - h
   const black = 'rgb(255,0,0)'
   const red = 'rgb(0,255,0)'
-  // Roll-alignment ladder: alternating black squares low on the barrel, beside the serial.
+  // Roll-alignment ladder: alternating black squares low on the barrel.
   const rollX = stationU((200 * Math.PI) / 180) * CIRCUMFERENCE + 1.35
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = black
@@ -408,21 +395,6 @@ function drawMarks(ctx: CanvasRenderingContext2D, width: number, height: number)
   // A thin roll line down the barrel opposite the raceway.
   ctx.fillStyle = black
   ctx.fillRect(stationU(Math.PI) * CIRCUMFERENCE - 0.02, topY(33.5), 0.04, 27)
-  // Serial: TM-1, reading up the body (where a logo might be on a real vehicle); high enough that
-  // the soot only takes part of it.
-  const serialX = stationU((200 * Math.PI) / 180) * CIRCUMFERENCE - 0.9
-  ctx.save()
-  ctx.translate(serialX, topY(12.5))
-  ctx.rotate(-Math.PI / 2)
-  ctx.fillStyle = black
-  ctx.font = '700 1.75px "Inter", "Helvetica Neue", Arial, sans-serif'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillText('TM-1', 0, 0)
-  ctx.font = '600 0.3px "Inter", "Helvetica Neue", Arial, sans-serif'
-  ctx.fillText('TEACHING MODEL', 0.05, 0.55)
-  ctx.font = '600 0.3px "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif'
-  ctx.fillText('教学模型 · 按公开尺寸自建', 0.05, 0.98)
-  ctx.restore()
   // Small service stencils (fill and vent panels), red.
   ctx.fillStyle = red
   ctx.font = '700 0.16px "Inter", Arial, sans-serif'
@@ -490,8 +462,14 @@ function nozzleGeometries(radial: number) {
     colors[i * 3] = chamber ? 0.02 : 0.023 + (0.17 - 0.023) * nearThroat ** 1.5
     colors[i * 3 + 1] = chamber ? 0.017 : 0.019 + (0.065 - 0.019) * nearThroat ** 1.5
     colors[i * 3 + 2] = chamber ? 0.015 : 0.016 + (0.032 - 0.016) * nearThroat ** 1.5
+    const theta = Math.atan2(pos.getZ(i), pos.getX(i))
+    const scar = Math.sin(7 * theta + 6 * y) * Math.sin(3 * theta - 5 * y)
+    const hot = Math.max(0, scar) ** 2 * Math.exp(-(((y - 0.72) / 0.57) ** 2))
+    colors[i * 3] += hot * 0.16
+    colors[i * 3 + 1] += hot * 0.04
+    colors[i * 3 + 2] += hot * 0.009
     // A lit engine glows along the whole bell (the hot gas fills it), most near the throat.
-    glow[i] = chamber ? 1 : 0.28 + 0.72 * nearThroat ** 2
+    glow[i] = chamber ? 1 : 0.28 + 0.72 * nearThroat ** 2 + hot * 0.47
   }
   inner.setAttribute('color', new T.BufferAttribute(colors, 3))
   inner.setAttribute('glow', new T.BufferAttribute(glow, 1))
@@ -699,7 +677,7 @@ function coldGasPodGeometry() {
  * face so it reads as a truss member rather than a plank. 示意 shape.
  */
 function legGeometry() {
-  const L = LEG.length
+  const L = LEG.length - 0.48
   const geometry = new T.BoxGeometry(1, L, 1, 4, 24, 2).translate(0, L / 2, 0)
   const pos = geometry.getAttribute('position')
   const uv = geometry.getAttribute('uv')
@@ -716,7 +694,7 @@ function legGeometry() {
     uv.setXY(i, x + 0.5, t)
   }
   geometry.computeVertexNormals()
-  const foot = new T.BoxGeometry(0.42, 0.42, 0.28).translate(0, L - 0.1, 0.0)
+  const foot = plate(0.42, 0.42, 0.28).translate(0, L - 0.1, 0.0)
   const merged = mergeGeometries([geometry.toNonIndexed(), foot.toNonIndexed()])
   geometry.dispose()
   foot.dispose()
@@ -727,7 +705,7 @@ function footPadGeometry() {
   // A flat, solid foot about 1 m across and 0.15 m thick (no hole, no ball under it), on a short
   // block to the leg's end. Rest normal +Z (flat against the body when stowed).
   const pad = new T.CylinderGeometry(0.5, 0.53, 0.15, 28).rotateX(Math.PI / 2)
-  const block = new T.BoxGeometry(0.36, 0.36, 0.22).translate(0, 0, -0.17)
+  const block = plate(0.36, 0.64, 0.24).translate(0, -0.19, -0.19)
   const merged = mergeGeometries([pad.toNonIndexed(), block.toNonIndexed()])
   pad.dispose()
   block.dispose()
@@ -736,8 +714,8 @@ function footPadGeometry() {
 
 function hingeGeometry() {
   const parts = [
-    new T.BoxGeometry(0.12, 0.5, 0.36).translate(-0.38, 0, 0.02),
-    new T.BoxGeometry(0.12, 0.5, 0.36).translate(0.38, 0, 0.02),
+    plate(0.12, 0.5, 0.36).translate(-0.38, 0, 0.02),
+    plate(0.12, 0.5, 0.36).translate(0.38, 0, 0.02),
     new T.CylinderGeometry(0.07, 0.07, 0.95, 14).rotateZ(Math.PI / 2),
     new T.BoxGeometry(1.0, 0.22, 0.12).translate(0, -0.3, -0.12),
   ]
@@ -1073,7 +1051,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     beam.receiveShadow = true
     pivot.add(beam)
     const pad = new T.Mesh(padGeom, padPaint)
-    pad.position.set(0, LEG.length + 0.05, 0.05)
+    pad.position.set(0, LEG.length + Math.cos(LEG.deployAngle) * 0.075, -Math.sin(LEG.deployAngle) * 0.075)
     pad.castShadow = true
     pivot.add(pad)
     pivots.push(pivot)
@@ -1084,7 +1062,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     tube.castShadow = true
     rod.castShadow = true
     station.add(tube, rod)
-    const bodyMount = new T.Mesh(new T.BoxGeometry(0.4, 0.34, 0.22), darkMetal)
+    const bodyMount = new T.Mesh(plate(0.4, 0.34, 0.22), darkMetal)
     keep(bodyMount.geometry)
     bodyMount.position.set(0, LEG.strutBodyHeight, R + 0.06)
     station.add(bodyMount)
@@ -1108,6 +1086,11 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
 
   const scratch = { a: new T.Vector3(), b: new T.Vector3(), d: new T.Vector3(), up: new T.Vector3(0, 1, 0), q: new T.Quaternion() }
 
+  batchHardware(group, new Set<T.Object3D>([
+    ...pivots, ...folds, ...innerMeshes,
+    ...struts.flatMap(s => [s.tube, s.rod]),
+  ]), keep)
+
   function update(pose: BoosterPose) {
     const fold = (1 - Math.min(1, Math.max(0, pose.gridFins))) * (Math.PI / 2)
     folds.forEach((f, i) => {
@@ -1119,7 +1102,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     pivots.forEach((pivot, i) => {
       pivot.rotation.x = theta
       // Pad turns from flat against the body to flat on the deck.
-      const padTurn = (LEG.deployAngle + Math.PI / 6) * Math.min(1, Math.max(0, (deploy - 0.35) / 0.65))
+      const padTurn = (Math.PI / 2 - LEG.deployAngle) * Math.min(1, Math.max(0, (deploy - 0.35) / 0.65))
       pads[i].rotation.x = padTurn
       // Pusher between the body mount and the leg attach point, in station coordinates.
       const s = struts[i]
@@ -1140,12 +1123,11 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       s.tube.quaternion.copy(scratch.q)
       s.tube.scale.set(1, tubeLength, 1)
       s.rod.position.copy(scratch.a)
-      s.rod.quaternion.setFromUnitVectors(scratch.up, scratch.d.clone().negate())
+      s.rod.quaternion.setFromUnitVectors(scratch.up, scratch.d.negate())
       s.rod.scale.set(1, Math.max(0.2, length - tubeLength + 0.25), 1)
     })
-    const lit = new Set(pose.firing)
     innerMeshes.forEach((inner, index) => {
-      const firing = lit.has(index)
+      const firing = pose.firing.includes(index)
       inner.material = firing ? nozzleInnerLit : nozzleInner
     })
     const flicker = 0.9 + 0.1 * Math.sin(pose.time * 61.0) * Math.sin(pose.time * 23.0)
@@ -1154,7 +1136,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
 
   /**
    * Light the stage's shadow side and rim for this frame: toward the sun (world) and the sun's
-   * light colour. Fill and rim are fractions of the sun (`?rlfill=sky,sea,rim` tries others).
+   * light colour. Fill and rim are fractions of the sun.
    */
   function setLight(sunWorld: T.Vector3, sunColor: T.Color) {
     const e = (sunColor.r + sunColor.g + sunColor.b) / 3

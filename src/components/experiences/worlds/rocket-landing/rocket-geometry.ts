@@ -1,5 +1,5 @@
 /**
- * Dimensions of the procedural placeholder model, derived from vehicle-spec.ts. Pure numbers so
+ * Dimensions of the procedural first stage, derived from vehicle-spec.ts. Pure numbers so
  * they can be tested without WebGL. Every length is in metres along the body axis from the
  * nozzle exit plane (y = 0) unless noted.
  */

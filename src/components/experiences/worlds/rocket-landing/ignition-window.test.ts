@@ -4,7 +4,6 @@ import { burnNeed, DEFAULT_LANDING, guidedBurn, ignitionWindow, simulateIgnition
 import { referenceBurnThrottle } from './ignition-compare'
 import { QUOTED_OFFSETS, referenceFall, referenceWindow, referenceWindowWithDrag, WINDOW_DT, windowPoint } from './ignition-window'
 import { buildReferenceMission } from './mission'
-import { GUIDE_STOPS } from './RocketGuide'
 import { LANDING, MERLIN_DERIVED } from './vehicle-spec'
 
 const mission = buildReferenceMission()
@@ -93,11 +92,7 @@ describe('the ignition window around the reference landing burn', () => {
     }
   })
 
-  it('is quoted in the tour with the same rounded numbers', () => {
-    const act = GUIDE_STOPS.find((stop) => stop.panel === 'compare')!
-    expect(act.body).toContain(`提前约 ${Math.round(-window.early)} 秒`)
-    expect(act.body).toContain(`推迟约 ${Math.round(window.late)} 秒`)
-    expect(act.body).toContain('60% 到 100%')
+  it('uses the flow range, not the sea-level thrust fraction', () => {
     expect(Math.round(MERLIN_DERIVED.minThrottle * 100)).toBe(60)
   })
 

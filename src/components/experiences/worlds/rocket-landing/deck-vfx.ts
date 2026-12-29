@@ -378,7 +378,7 @@ export type DeckVfxInput = {
   gain?: number
 }
 
-/** The wind over the deck, ship frame, m/s (as Scene.tsx DECK_WIND): across the deck-edge camera's view. 示意 */
+/** The wind over the deck, ship frame, m/s: across the deck-edge camera's view. 示意 */
 const WIND = new T.Vector3(-5.6, 0, 2.6)
 
 /**
@@ -387,7 +387,7 @@ const WIND = new T.Vector3(-5.6, 0, 2.6)
  * opacity, the fire's lamp, and the size of the sheet.
  */
 const TUNE = (() => {
-  const base = { flame: 0.42, smoke: 0.4, glow: 1, puff: 1, fireLight: 1, sheet: 1 }
+  const base = { flame: 0.39, smoke: 0.61, glow: 0.79, puff: 1.78, fireLight: 1, sheet: 1 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlvfx') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -410,7 +410,7 @@ export const SHEET_SCALE = { gain: 1.65, min: 0.6, max: 4.4 }
 /** The sheet grows wider faster than it grows taller (a thin layer of fire, not a wall). */
 const SHEET_RISE = 0.72
 
-export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer) {
+export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer, invalidate?: () => void) {
   const high = quality === 'high'
   const off = quality === 'off'
   const base = `${VFX_ASSET_BASE}${high ? '' : '1k/'}`
@@ -558,6 +558,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
         // mipmaps, held one frame for about 80 ms where the fire first appeared).
         pending.push(s.a, s.b, t.a, t.b, p.a, p.b)
         if (!renderer) ready = true
+        invalidate?.()
       })
       .catch((error: unknown) => {
         if (mine !== generation) return
@@ -611,7 +612,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     p.spin = (random() - 0.5) * 0.12
     p.rate = 0.85 + 0.3 * random()
     p.start = 0.25 * random()
-    p.stretch = 1.2 + 0.6 * random()
+    p.stretch = (kind === KIND_STEAM ? 1.76 : 1.3) + 0.7 * random()
     p.mirror = random() < 0.5 ? -1 : 1
     if (kind === KIND_RIM) {
       // Thrown out past the rim of the fire along the deck, curling up as it slows.
@@ -633,17 +634,17 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     } else if (kind === KIND_STEAM) {
       // Steam off the wet deck round the fire: white, buoyant, rolling up to the stage's middle.
       const r = reach * (0.4 + 0.7 * random())
-      const speed = 5 + 8 * random()
+      const speed = 11 + 8 * random()
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
       p.y = 1 + 1.5 * random()
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      p.vy = 1 + 2 * random()
+      p.vy = .28 + 1.1 * random()
       p.life = 7 + 3 * random()
-      p.size = 4 + 3.6 * random()
+      p.size = 5.3 + 4.2 * random()
       p.grow = 1.9 + 0.8 * random()
-      p.lift = 0.5 + 0.8 * random()
+      p.lift = 0.28 + 0.38 * random()
       p.drag = 0.8
       p.soot = 0.12 * random()
       p.opacity = 0.28 + 0.2 * random()
@@ -683,7 +684,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     }
     // Shutdown burst.
     if (lastFiring && !state.firing && state.cutoff > 0 && state.cutoff < 0.5) {
-      const n = high ? 20 : 9
+      const n = high ? 20 : 14
       for (let i = 0; i < n; i++) spawn(KIND_BURST, state, random)
     }
     lastFiring = state.firing
@@ -707,6 +708,8 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
   }
 
   function reset() {
+    simTime = -1e9
+    cursor = 0
     for (const p of pool) p.alive = false
     carry[0] = carry[1] = carry[2] = carry[3] = 0
     lastFiring = false
@@ -822,6 +825,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     if (pending.length > 0 && renderer) {
       renderer.initTexture(pending.shift() as T.Texture)
       if (pending.length === 0) ready = true
+      else invalidate?.()
     }
     if (DEBUG) {
       const w = window as unknown as { __rlvfxState: unknown }
@@ -829,8 +833,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     }
     if (!ready || !input.nearShip) {
       group.visible = false
-      if (!input.nearShip) reset()
-      simTime = -1e9
+      reset()
       fireLight = 1
       return
     }

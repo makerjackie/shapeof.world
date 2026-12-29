@@ -1,10 +1,6 @@
 /**
- * Every number the rocket-landing world uses, with where it came from.
- *
- * Tags in the comments:
- * - 待核对 (to verify): sources disagree, or the figure is a placeholder handed to the
- *   scaffold until the parameter research is merged. Do not present it as settled.
- * - 示意 (illustrative): a modelling choice, not a measured value. The UI must say so.
+ * Specifications and assumptions for the reference flight and model.
+ * 示意 marks our choices. The fixed-flow comparison is defined in descent.ts.
  *
  * Source keys (full list with URLs in SOURCES.md):
  * [UG]    SpaceX, Falcon Payload User's Guide, 2025-05-09.
@@ -27,11 +23,12 @@
  *         extend the width to 170 ft. https://techcrunch.com/2014/11/22/space-x-x-wing-rocket-drone-landing-pads/
  * [F9S]   xeroxzen/falcon-9-simulator (MIT): descent drag coefficients fitted to two flights.
  *         https://github.com/xeroxzen/falcon-9-simulator
- * [BRIEF] Placeholder public figures given to the scaffold task on 2026-12-19. Their
- *         primary sources are still being traced; every one of them is 待核对.
- *
- * The vehicle is a Falcon 9 class first stage built from public dimensions. It is a
- * teaching model, not a drawing of any real vehicle.
+ * [F9]    Manufacturer's launch mass and fairing dimensions.
+ * [MPC]   Aerospace 2025, 12(2), 111, Table 1. Estimated masses.
+ * [VAFB]  Vandenberg AFB environmental assessment. Returned height about 160 ft.
+ * [AST]   FAA 2018 Annual Compendium. First-stage vacuum thrust.
+ * [UA]    University of Alabama, Table 2.16. Engine parameters.
+ * [DLR]   Ascent and descent guidance for reusable rockets, Table 5.
  */
 
 /** Newtons per pound-force (exact by definition, NIST SP 811). */
@@ -50,18 +47,15 @@ export const EARTH = {
 } as const
 
 export const STAGE1 = {
-  /** Dry mass, kg. [BRIEF] 约 25.6 t; published estimates range roughly 22-26 t. 待核对 */
+  /** Dry mass, kg. [MPC], [DLR] estimate. */
   dryMass: 25_600,
-  /** Usable propellant, kg. [BRIEF] 约 395.7 t. 待核对 */
+  /** Initial propellant, kg. [MPC] estimate. */
   propellantMass: 395_700,
   /** Outer diameter, m. [UG] Table 2-1: 3.66 m (12 ft). */
   diameter: 3.66,
-  /** First stage plus interstage, m. [BRIEF] 约 47 m. 待核对 */
+  /** Nozzle to interstage top, m. 示意 split of [VAFB] 160 ft with 1.75 m foot clearance. */
   lengthWithInterstage: 47,
-  /**
-   * Interstage share of that length, m. A forum photo measurement gives 6.7 ± 0.5 m (C0 report
-   * [S65]); 示意 split, 待核对.
-   */
+  /** Interstage share of that length, m. 示意 */
   interstageLength: 6.6,
   /** Nozzle exit plane to the engine-bay heat shield, m. 示意 */
   engineBayLength: 1.3,
@@ -71,17 +65,17 @@ export const MERLIN = {
   /** [UG] §2.3: nine M1D engines, "eight engines surrounding a center engine". */
   count: 9,
   outerRing: 8,
-  /** Sea-level thrust per engine, N. [UG] §2.3: 845 kN (190,000 lbf); [BRIEF] 845 kN. */
+  /** Sea-level thrust per engine, N. [UG] §2.3: 845 kN (190,000 lbf). */
   thrustSeaLevel: 845_000,
-  /** Vacuum thrust per engine, N. [BRIEF] 约 914 kN. 待核对 */
+  /** Vacuum thrust per engine, N. [AST] 8,227 kN / 9, rounded, also [UA]. */
   thrustVacuum: 914_000,
-  /** Sea-level specific impulse, s. [BRIEF] 约 282 s. 待核对 (see derived note below) */
+  /** Sea-level specific impulse, s. [DLR] comparison only. */
   ispSeaLevel: 282,
-  /** Vacuum specific impulse, s. [BRIEF] 约 311 s. 待核对 */
+  /** Vacuum specific impulse, s. [UA]. */
   ispVacuum: 311,
   /**
    * Lowest sea-level thrust per engine, N. [UG] Table 2-1 "Throttle capability: 190,000 lbf
-   * to 108,300 lbf sea level", i.e. about 57 %. [BRIEF] gave about 40 %; sources disagree. 待核对
+   * to 108,300 lbf sea level", i.e. about 57 % of rated sea-level thrust.
    */
   minThrustSeaLevel: 108_300 * LBF,
 } as const
@@ -91,8 +85,8 @@ export const MERLIN = {
  * the throttle as a fraction of rated propellant flow, so F(κ = 1, sea level) = F_sl.
  * A_e follows from the two rated thrusts; flow follows from F_vac and Isp_vac.
  *
- * The [BRIEF] figures are not fully self-consistent: F_sl / F_vac · Isp_vac = 287.5 s, not the
- * quoted 282 s. The model keeps F_sl, F_vac and Isp_vac and derives sea-level Isp (待核对).
+ * The pressure term with [UA] vacuum Isp gives 287.5 s at sea level. Keep
+ * the separate [DLR] 282 s estimate only for the comparison in the tests.
  */
 export const MERLIN_DERIVED = (() => {
   const exitArea = (MERLIN.thrustVacuum - MERLIN.thrustSeaLevel) / EARTH.seaLevelPressure
@@ -112,15 +106,11 @@ export const MERLIN_DERIVED = (() => {
 })()
 
 export const UPPER_STACK = {
-  /**
-   * Second stage + payload + fairing mass carried during ascent, kg. 示意 placeholder: a
-   * commonly quoted 549 t liftoff mass minus the [BRIEF] first stage (421.3 t). The liftoff
-   * figure could not be checked against a primary source yet. 待核对
-   */
+  /** 示意 upper stack, kg. [F9] rounded to 549 t less [MPC] first-stage masses. */
   mass: 127_700,
-  /** Height above the interstage, m: [UG] Table 2-1 total height 70 m minus 47 m. 待核对 */
+  /** Height above the interstage, m: [UG] Table 2-1 total height 70 m minus 47 m. */
   length: 23,
-  /** Fairing diameter, m. 示意 placeholder for the model, 待核对 against [UG] Figure 4-3. */
+  /** Fairing diameter and length, m. [F9]. */
   fairingDiameter: 5.2,
   fairingLength: 13.1,
 } as const
@@ -167,10 +157,7 @@ export const GEOMETRY = {
   /** Nozzle length below the heat shield, m. 示意 */
   nozzleLength: 1.3,
   gridFin: {
-    /**
-     * [UG] §2.3: four grid fins near the top of the first stage. Sizes 示意: a secondary
-     * figure of about 1.5 x 1.2 m (C0 report [S64]) that may describe the older fins. 待核对
-     */
+    /** [UG] §2.3 gives the number of grid fins. Individual dimensions are 示意. */
     count: 4,
     span: 1.5,
     height: 1.2,
@@ -179,10 +166,7 @@ export const GEOMETRY = {
     belowTop: 1.95,
   },
   leg: {
-    /**
-     * [UG] §2.3: four deployable legs at the base. Sizes 示意: a secondary figure gives a span
-     * of about 18 m (C0 report [S24]); this geometry opens to about 18.6 m. 待核对
-     */
+    /** [UG] §2.3 gives the number of legs. 示意 geometry opens to an 18.62 m span. */
     count: 4,
     length: 8.5,
     /** Hinge height above the nozzle exit plane, m. 示意 */
@@ -199,18 +183,11 @@ export const GEOMETRY = {
 } as const
 
 /**
- * Reference droneship flight behind the timeline. 示意 unless noted: a partial boostback toward
+ * Reference droneship flight used to initialise the descent. 示意 unless noted: a partial boostback toward
  * a droneship downrange, shaped after [TD] Iridium NEXT 8 above the clouds and [TD] SAOCOM 1A
  * for the landing burn.
  */
 export const MISSION = {
-  /** Launch site for the sky only. 示意: near Cape Canaveral, no specific pad. */
-  site: { latitude: 28.5, longitude: -80.6 },
-  /**
-   * Sun at the droneship: low in the west-southwest, 7° up, about 35 minutes before sunset. 示意
-   * (an art choice inside the 6-8° the storyboard asks for).
-   */
-  sun: { azimuthDeg: 242, elevationDeg: 7 },
   /** Vertical rise, then a small pitch kick, then a gravity turn. 示意 */
   pitchKickStart: 8,
   pitchKickEnd: 18,
@@ -228,7 +205,7 @@ export const MISSION = {
   flipDuration: 12,
   /**
    * Three engines for the boostback: the usual account. The [FAA] text gives three only for the
-   * reentry burn and does not say how many the boostback uses. 示意, 待核对
+   * reentry burn and does not say how many the boostback uses. 示意
    */
   boostbackEngines: 3,
   /** Boostback thrust direction from local vertical toward downrange, degrees. 示意 */
@@ -263,7 +240,7 @@ export const MISSION = {
   landingMaxTiltDeg: 12,
   /** The guidance nulls the sideways drift over this share of the time still to go. 示意 */
   landingDriftShare: 1.1,
-  /** Fixed landing-burn throttle for the 1D ignition game, as a flow fraction κ. 示意 */
+  /** Default flow fraction for stand-alone solver tests. The scene uses FLOW in descent.ts. 示意 */
   landingThrottle: 0.85,
   /** Legs start to open this long before touchdown and take this long, s. 示意 (no primary timing found) */
   legsLead: 6.4,
@@ -272,7 +249,7 @@ export const MISSION = {
    * After the feet touch the deck, the shock absorbers in the legs stop the last sink over this
    * long, s. 示意: there is no public figure. With the 1.4 m/s touchdown it means about 0.2 m of
    * stroke and a leg force about 1.5 times the weight while it lasts. The picture keeps the legs
-   * rigid; only the velocity and the forces panel use the stroke.
+   * rigid; only reference velocity and force calculations use the stroke.
    */
   legStrokeTime: 0.3,
   /** Timeline keeps running this long after touchdown, s. */
@@ -282,11 +259,11 @@ export const MISSION = {
   sampleEvery: 0.1,
 } as const
 
-/** Landing-burn game thresholds. 示意 */
+/** Contact thresholds for the numerical examples. 示意 */
 export const LANDING = {
   /** Touchdown speed the legs are assumed to absorb, m/s. 示意 */
   safeTouchdownSpeed: 3,
-  /** Stopping this close above the deck counts as landed, m. 示意 */
+  /** Legacy guidance tolerance, m. Fixed flow uses the contact speed above. 示意 */
   stopTolerance: 1,
 } as const
 

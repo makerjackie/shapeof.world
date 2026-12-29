@@ -41,7 +41,7 @@ describe('engine model', () => {
   it('keeps vacuum Isp and derives a sea-level Isp close to the quoted figure', () => {
     expect(effectiveIsp(MERLIN_PROPULSION, 1, 0)).toBeCloseTo(MERLIN.ispVacuum, 6)
     const sea = effectiveIsp(MERLIN_PROPULSION, 1, EARTH.seaLevelPressure)
-    // The brief quotes 282 s; the thrust pair implies about 287.5 s (待核对 in vehicle-spec).
+    // [DLR] quotes 282 s. The pressure model with [UA] vacuum Isp implies about 287.5 s.
     expect(Math.abs(sea - MERLIN.ispSeaLevel) / MERLIN.ispSeaLevel).toBeLessThan(0.025)
     expect(engineMassFlow(MERLIN_PROPULSION, 1)).toBeGreaterThan(290)
     expect(engineMassFlow(MERLIN_PROPULSION, 1)).toBeLessThan(310)

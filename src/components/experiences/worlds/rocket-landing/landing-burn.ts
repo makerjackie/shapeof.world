@@ -80,6 +80,36 @@ export function coastDown(initial: Vertical, altitude: number, setup: LandingSet
   throw new Error('coastDown did not reach the target altitude')
 }
 
+/**
+ * Resolve the last fraction of an integration step. With a nearly perfect
+ * ignition the feet can cross the deck AND turn around within that step.
+ * First find the minimum of h, then look for contact on the descending side.
+ * Linear interpolation between the two ends would miss such a touchdown.
+ */
+export function burnEvent(
+  state: Vertical, next: Vertical, dt: number, burn: Burn, vehicle: Vehicle, checkTurn = true,
+) {
+  const turns = checkTurn && state.v < 0 && next.v >= 0
+  if (!turns && next.h > 0) return null
+  const at = (t: number) => stepVertical(state, t, burn, vehicle)
+  const first = (end: number, reached: (s: Vertical) => boolean) => {
+    let start = 0
+    for (let i = 0; i < 28; i++) {
+      const mid = (start + end) / 2
+      if (reached(at(mid))) end = mid
+      else start = mid
+    }
+    return end
+  }
+  const limit = turns ? first(dt, s => s.v >= 0) : dt
+  if (turns) {
+    const bottom = at(limit)
+    if (bottom.h >= 0) return { stopped: true, time: limit, state: { ...bottom, v: 0 } }
+  }
+  const time = first(limit, s => s.h <= 0)
+  return { stopped: false, time, state: { ...at(time), h: 0 } }
+}
+
 /** Burn until the vertical speed reaches zero or the stage reaches the ground. */
 export function burnToStop(
   initial: Vertical,
@@ -91,14 +121,8 @@ export function burnToStop(
   if (state.v >= 0) return { state, time, stopped: true }
   for (let i = 0; i < 1e6; i++) {
     const next = stepVertical(state, setup.dt, burn, setup.vehicle)
-    const groundK = next.h <= 0 ? state.h / (state.h - next.h) : Infinity
-    const stopK = next.v >= 0 ? -state.v / (next.v - state.v) : Infinity
-    if (groundK <= 1 || stopK <= 1) {
-      if (stopK <= groundK) {
-        return { state: { ...lerpVertical(state, next, stopK), v: 0 }, time: time + setup.dt * stopK, stopped: true }
-      }
-      return { state: { ...lerpVertical(state, next, groundK), h: 0 }, time: time + setup.dt * groundK, stopped: false }
-    }
+    const event = burnEvent(state, next, setup.dt, burn, setup.vehicle)
+    if (event) return { ...event, time: time + event.time }
     state = next
     time += setup.dt
   }
@@ -419,11 +443,9 @@ export function guidedBurn(
     const command = commanded(state)
     onStep?.(state, command.throttle, time)
     const next = stepVertical(state, setup.dt, command, vehicle)
-    const groundK = next.h <= 0 ? state.h / (state.h - next.h) : Infinity
-    const stopK = next.v >= 0 ? -state.v / (next.v - state.v) : Infinity
-    if (groundK <= 1 || stopK <= 1) {
-      const stopped = stopK <= groundK
-      const end = stopped ? { ...lerpVertical(state, next, stopK), v: 0 } : { ...lerpVertical(state, next, groundK), h: 0 }
+    const event = burnEvent(state, next, setup.dt, command, vehicle)
+    if (event) {
+      const { stopped, state: end } = event
       const stopAltitude = stopped ? end.h : 0
       const impactSpeed = stopped ? 0 : Math.max(0, -end.v)
       return {
@@ -431,7 +453,7 @@ export function guidedBurn(
         ignitionAltitude: initial.h,
         ignitionSpeed: Math.max(0, -initial.v),
         ignitionTime: 0,
-        burnDuration: time + setup.dt * (stopped ? stopK : groundK),
+        burnDuration: time + event.time,
         stopAltitude,
         impactSpeed,
         propellantUsed: initial.m - end.m,

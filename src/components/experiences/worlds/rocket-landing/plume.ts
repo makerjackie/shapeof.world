@@ -168,7 +168,7 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   vec3 q = vec3(p.x, p.y * 0.3 + uTime * 13.0, p.z) / 5.5;
   vec4 n = texture(uNoise, q);
   vec4 m = texture(uNoise, q * 2.3 + 0.37);
-  float grow = smoothstep(8.0, 22.0, z);
+  float grow = smoothstep(5.0, 18.0, z);
   vec3 warp = vec3(n.a - 0.5, 0.0, m.a - 0.5) * (0.05 + 0.075 * max(z, 0.0)) * (0.08 + 0.92 * grow);
   vec3 pw = p + warp;
   float r = length(pw.xz);
@@ -179,7 +179,8 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   // About 1.4 m across at the exit, 2.6 m by 6 m down, then widening to about 4 m at 25 m (the
   // photographs of landing burns: a column most of a stage diameter wide).
   float R = uExitRadius * 1.5 + 0.1 * min(max(z, 0.0), 6.0) + 0.04 * max(z - 6.0, 0.0);
-  R *= 1.0 + 0.25 * uSqueeze;
+  float diamond = cos(6.2831853*z/1.83);
+  R *= (1.0 + 0.25 * uSqueeze)*(1.0-0.12*diamond*exp(-max(z,0.)/10.));
   float soft = mix(0.1, 0.55, grow);
   float shell = (1.0 - smoothstep(1.0 - soft - 0.2 * grow * edge, 1.0 + 0.06 * edge, r / R)) * farFade;
   // Close to the deck the column is short and stays hot down to where it lands (the photographs
@@ -187,9 +188,9 @@ void sampleJet(vec3 p, out vec3 emit, out float absorb) {
   float cool = exp(-max(z, 0.0) / (0.29 * len * (1.0 + 1.2 * uNear)));
   // Near-white core only in the first few metres below the nozzle (the photographs: white-yellow
   // for 3-5 m, then the yellow-orange body); shock diamonds in it.
-  float coreR = R * mix(0.55, 0.3, smoothstep(0.0, 6.0, z));
-  float core = exp(-(r * r) / (coreR * coreR)) * exp(-max(z, 0.0) / mix(2.6, 6.0, uSqueeze));
-  core *= 1.0 + 0.38 * cos(6.2831853 * z / 1.3) * exp(-max(z, 0.0) / 4.5);
+  float coreR = R * mix(0.53, 0.25, smoothstep(0.0, 6.0, z));
+  float core = exp(-(r * r) / (coreR * coreR)) * exp(-max(z, 0.0) / mix(6.4, 10.0, uSqueeze));
+  core *= 1.0 + 0.87 * diamond * exp(-max(z, 0.0) / 15.);
   float rim = smoothstep(0.5, 1.0, r / R);
   float t = clamp(0.34 * shell + 0.36 * shell * cool - 0.3 * rim * shell + 1.0 * core, 0.0, 1.0);
   // The body is dimmer than the core (wider than before, at the old brightness it burned out to
@@ -344,7 +345,18 @@ void main() {
     if (transmittance < 0.02) break;
   }
   if (uMode < 1.5) color *= uIntensity * uThrottle;
-  gl_FragColor = vec4(color, 1.0 - transmittance);
+  // Composite a hot, optically dense core and a translucent radiating
+  // sheath. Preserve the orange shoulder over a bright sky or dark sea.
+  if (uMode < 0.5) {
+    float flux = 1.83*color.r;
+    float cover = .97*(1.0-exp(-flux*1.6));
+    float thermal = smoothstep(.09,3.7,flux);
+    vec3 hot = mix(vec3(1.,.315,.043),vec3(1.,.973,.82),thermal);
+    vec3 radiance = hot * (1.-exp(-flux*2.9));
+    gl_FragColor = vec4(radiance,1.0-transmittance*(1.0-cover));
+  } else {
+    gl_FragColor = vec4(color,1.0-transmittance);
+  }
 }
 `
 
@@ -386,6 +398,7 @@ function volumeMaterial(mode: number, steps: number, noise: T.Texture) {
       uNoise: { value: noise },
     },
     transparent: true,
+    forceSinglePass: true,
     depthWrite: false,
     depthTest: true,
     // Both faces: from outside the front faces march, from inside (a free camera in the smoke)
@@ -424,7 +437,7 @@ export function buildPlume(quality: PlumeQuality, noise: T.Texture) {
   const ggLength = 14
   const ggMaterial = volumeMaterial(1, high ? 16 : 10, noise)
   const gg = new T.Mesh(new T.CylinderGeometry(1.7, 1.7, ggLength, 20, 1, false).translate(0, -ggLength / 2, 0), ggMaterial)
-  gg.renderOrder = 8
+  gg.renderOrder = 6
   gg.frustumCulled = false
   ggMaterial.uniforms.uLength.value = ggLength
   ggMaterial.uniforms.uRadius.value = 1.7
