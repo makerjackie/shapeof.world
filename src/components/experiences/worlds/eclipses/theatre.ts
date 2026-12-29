@@ -116,7 +116,8 @@ export class Theatre {
     this.raf = requestAnimationFrame(loop)
   }
 
-  get narrow() { return this.wide < 720 || this.wide / this.tall < .9 }
+  /** Upright. A small phone held sideways has no room for one thing above another. */
+  get narrow() { return (this.wide < 720 && this.tall > 510) || this.wide / this.tall < .9 }
 
   /** An upright phone with little height: the words take a larger share of it. */
   private get short() { return this.tall < 780 }
@@ -258,8 +259,8 @@ export class Theatre {
         // Earth after Earth falls into the gap right behind the Moon.
         s.chain = far && !there && !l.still ? Math.max(0, away * s.apart / 80 - .035) : fast(s.chain, far ? 1 : 0)
         if (far) aim = sideOn(moon, narrow, aspect, mix(narrow ? .28 : .40, narrow ? .36 : .76, pull), mix(narrow ? .5 : .57, narrow ? .5 : .53, pull), narrow ? .65 : .62)
-        else if (full) aim = nearShadow(narrow ? 23.5 : 17, 60.5, narrow ? .5 : .62, narrow ? .54 : .44)
-        else aim = nearEarth(narrow ? 21 : 15.5, 0, narrow ? .5 : .62, narrow ? .565 : .47)
+        else if (full) aim = nearShadow(narrow ? 23.5 : 14.5, 60.5, narrow ? .5 : .62, narrow ? .54 : .44)
+        else aim = nearEarth(narrow ? 21 : 13.5, 0, narrow ? .5 : .62, narrow ? .565 : .47)
         aim = turned(aim, l.hand.yaw * RAD, l.hand.pitch * RAD, l.hand.zoom)
         const step = `${l.step === 'flat' ? 'new' : l.step}`
         if (step !== this.stepKey) { if (this.stepKey && this.camera) { this.from = this.camera; this.since = 0; this.long = 2.2 } else this.long = 0; this.stepKey = step }
@@ -308,7 +309,7 @@ export class Theatre {
       at.set('miss', space.spotOn(up.clone().multiplyScalar(widest().miss)))
     }
     if (l.mode === 'tilt' && l.step !== 'far') { at.set('earth', space.spotOn(new T.Vector3(0, l.step === 'full' ? 0 : -1.25, 0))); at.set('shade', space.spotOn(new T.Vector3(this.narrow ? 63 : 67, .1, 0))) }
-    if (l.mode === 'tilt') at.set('sun', l.step !== 'far' ? { x: this.narrow ? .14 : .40, y: this.narrow ? (l.step === 'full' ? .40 : .505) : l.step === 'full' ? .335 : .385 } : this.narrow ? { x: .26, y: .465 } : this.tall < 510 ? { x: .29, y: .72 } : { x: .075, y: .585 })
+    if (l.mode === 'tilt') at.set('sun', l.step !== 'far' ? this.tall < 510 && !this.narrow ? { x: .53, y: .27 } : { x: this.narrow ? .14 : .40, y: this.narrow ? (l.step === 'full' ? .40 : l.step === 'flat' && this.tall < 700 ? .635 : .505) : l.step === 'full' ? .335 : .385 } : this.narrow ? { x: .26, y: .465 } : this.tall < 510 ? { x: .29, y: .72 } : { x: .075, y: .585 })
     if (l.mode === 'play') {
       const p = space.spotOn(space.onGround(l.place.lat, l.place.lon)), g = this.pane.globe
       at.set('place', p && { x: g.x + p.x * g.w, y: g.y + p.y * g.h, hidden: p.hidden })

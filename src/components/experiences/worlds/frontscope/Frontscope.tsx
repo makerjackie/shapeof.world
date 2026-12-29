@@ -83,17 +83,20 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
     const { width, up, ground, foot, town, blend, tall, low, s } = shown, hold = grip(shown.kind, shown), id = here.current
     const put = (node: HTMLElement | null, x: number, y: number, seen: number, turn = 0) => { if (!node) return; node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${turn ? ` rotate(${turn}deg)` : ''}`; node.style.opacity = seen.toFixed(2); node.style.visibility = seen < .02 ? 'hidden' : 'visible' }
     if (shown.place === 'side') {
+      const halfOf = (node: Element | null | undefined, spare: number) => ((node as HTMLElement | null | undefined)?.offsetWidth || spare * 2) / 2, coldHalf = halfOf(cold.current, 58), warmHalf = halfOf(warm.current, 50), tagHalf = halfOf(tag.current?.firstElementChild, 60)
       const edge = tall ? 40 : 52, x = clamp(foot - hold.x, edge, width - edge); put(handle.current, x, ground - hold.y, id === 'open' ? 0 : 1); handle.current?.toggleAttribute('data-edge', foot - hold.x > width - edge + 2)
       put(tag.current, clamp(town, 70, width - 70), ground - shown.strip * .30 - (low ? 2 : 8), id === 'open' ? 0 : 1)
       // The name of the cold air lies low in it. The town keeps its place; on wide screens the name steps aside.
       const inside = blend > .5 ? (tall ? 5.6 : low ? 15 : 8.8) : (tall ? 3.3 : low ? 9.5 : 5.2), want = Math.max(foot - Math.max(inside * up, tall ? 118 : 0), tall ? 58 : 64), wx = foot + (tall ? 3.2 : 4.6) * up
       const beside = 118, off = want - town, aside = !tall && !low && Math.abs(off) < beside, cx = aside ? town + (off < 0 ? -beside : beside) : want
-      put(cold.current, cx, tall ? ground + 18 : ground - (blend > .5 ? 1.9 : 2.6) * up, id === 'open' || cx < 40 ? 0 : ramp(1.5, 2.5, (foot - cx) / up) * (aside ? ramp(4, 26, Math.abs(off)) : tall ? 1 : ramp(.72, .9, (foot - cx) / (inside * up))))
-      put(warm.current, Math.min(wx, width - 58), ground - (tall ? 5.7 : 4.1) * up, id === 'open' ? 0 : ramp(width + (tall ? -16 : 30), width - 50, wx) * (id === 'warm' || tall ? 1 : ramp(.4, 1.8, Math.abs(wx - town) / up)))
-      const back = blend > .5 ? (tall ? 6.4 : 11.5) : (tall ? 4.4 : 7.4), high = surface(shown.kind, back * LIFT), nx = clamp(foot - back * up, tall ? 92 : 150, width - 90), d = (foot - nx) / up
-      // It gives way to the hand.
-      const half = (tall || low ? 98 : 112) * (blend > .5 ? .97 : .78), spare = foot - hold.x - (low ? 22 : 28) - nx - half
-      put(note.current, nx, ground - (blend > .5 ? .2667 : .8) * d * up, id === 'open' || high < .1 ? 0 : ramp(1.6, 2.6, d) * ramp(tall ? 14 : 24, tall ? 12 : 21, d) * ramp(-14, 0, spare), blend > .5 ? 14.9 : 38.7)
+      put(cold.current, tall ? clamp(cx, coldHalf + 10, width - coldHalf - 52) : cx, tall ? ground + 18 : ground - (blend > .5 ? 1.9 : 2.6) * up, id === 'open' || cx < 40 ? 0 : ramp(1.5, 2.5, (foot - cx) / up) * (aside ? ramp(4, 26, Math.abs(off)) : tall ? 1 : ramp(.72, .9, (foot - cx) / (inside * up))))
+      // Upright, the warm air's name keeps above the sign over the town; on a small phone held sideways it waits until the sign is clear.
+      put(warm.current, Math.min(wx, width - Math.max(58, warmHalf + 8)), tall ? Math.min(ground - 5.7 * up, ground - shown.strip * .30 - 106) : ground - 4.1 * up, id === 'open' ? 0 : ramp(width + (tall ? -16 : 30), width - 50, wx) * (tall ? 1 : low ? ramp(2, 16, Math.abs(wx - town) - warmHalf - tagHalf) : id === 'warm' ? 1 : ramp(.4, 1.8, Math.abs(wx - town) / up)))
+      const back = blend > .5 ? (tall ? 6.4 : 11.5) : (tall ? 4.4 : 7.4), high = surface(shown.kind, back * LIFT), half = halfOf(note.current?.firstElementChild, tall || low ? 98 : 112) * (blend > .5 ? .97 : .78), nx0 = clamp(foot - back * up, tall ? 92 : 150, width - (tall ? 108 : 90)), beyond = tagHalf + half + 6
+      const nx = !tall && blend > .5 && Math.abs(nx0 - town) < beyond ? town + beyond : nx0, d = (foot - nx) / up
+      // It gives way to the hand, and to the words on a small phone held sideways, where the steep line runs right under them.
+      const spare = foot - hold.x - (low ? 22 : 28) - nx - half
+      put(note.current, nx, ground - (blend > .5 ? .2667 : .8) * d * up, id === 'open' || high < .1 || (low && blend <= .5) ? 0 : ramp(1.6, 2.6, d) * ramp(tall ? 14 : 24, tall ? 12 : 21, d) * ramp(-14, 0, spare), blend > .5 ? 14.9 : 38.7)
     }
     sound.current?.update(rain(shown.kind, s), Math.abs(wind(shown.kind, s)) * .7, shown.place === 'window'); film({ shown })
   }, [])
@@ -138,7 +141,7 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
   const wet = hours > .25 ? `${tx('雨下了')} ${Math.max(1, Math.round(hours))} ${tx(Math.round(hours) > 1 ? '小时' : '个小时')}` : ''
   const words = useMemo<Record<StepId, { title: string; text: string }>>(() => ({
     open: { title: tx('冷空气来了'), text: tx('它又冷又重，贴着地面往前钻。暖空气没处去，只能顺着它往上爬。') },
-    push: { title: tx('把冷空气往前推'), text: done.push ? tx('暖空气被铲上天，越升越冷，水汽凝成云，落成雨。小镇不到一小时就凉了 9 度。冷锋的坡陡，雨来得猛，停得也快：大约 4 小时。') : tx('抓住那道斜线，推过小镇。看看暖空气被铲起来，天上会长出什么。') },
+    push: { title: tx('把冷空气往前推'), text: done.push ? tx('暖空气被铲上天，越升越冷，水汽凝成云，落成雨。小镇头一个小时就凉了 9 度，后面还在降。冷锋的坡陡，雨来得猛，停得也快：大约 4 小时。') : tx('抓住那道斜线，推过小镇。看看暖空气被铲起来，天上会长出什么。') },
     warm: { title: tx('换暖空气来推'), text: done.warm ? tx('坡缓了三倍，暖空气慢慢往上爬。云铺出去 800 公里，雨细细地下了十来个小时，雨停了，天也暖了。') : tx('还是这道线，坡放平了。这回往左拉，让暖空气赶走冷空气。') },
     window: { title: tx('从窗口往外看'), text: done.window ? tx('冷锋来的时候，云像一堵墙，从天边越长越高。看见它，雨往往一两个小时就到。') : tx('还是这个小镇，冷锋正从远处过来。往后拨时间，看天怎么变。') },
     guess: { title: tx('换一天，猜猜谁要来'), text: !answer ? tx('薄云蒙住整片天，太阳套着一圈光。来的是冷锋，还是暖锋？') : `${tx(answer === 'warm' ? '猜对了，是暖锋。' : '这回是暖锋。冷锋来时，天边会有一堵云墙。')}${tx('坡顶那层薄冰云总是先到，光环就是它画的。云一层层变低、变灰，大约半天后，雨来了。')}` },

@@ -47,7 +47,9 @@ export type ChapterId = 'three' | 'cold' | 'near' | 'last'
 export const chapters = once((): { id: ChapterId; day: number }[] => {
   const list = eras(), sky = mainSky(), longest = list.filter(e => e.id === 'cold').sort((a, b) => b.to - b.from - (a.to - a.from))[0]
   let wide = 0, near = 0; for (let day = 60; day < sky.course.endsAt - 60; day += 0.5) { const w = Math.max(...sky.at(day).suns.map(s => s.wide)); if (w > wide) { wide = w; near = day } }
-  return ([{ id: 'three', day: 0 }, { id: 'cold', day: (longest?.from ?? 200) + 12 }, { id: 'near', day: near - 7 }, { id: 'last', day: sky.course.endsAt - 45 }] as { id: ChapterId; day: number }[]).sort((a, b) => a.day - b.day)
+  // The long winter opens on its last morning with all three suns in the picture, small and low; most of the time they stand overhead, where nobody sees them.
+  const low = (day: number) => sky.at(day).suns.every(s => s.lift > 20); let cold = longest?.to ?? 200; while (cold > (longest?.from ?? 0) && !low(cold)) cold--; while (cold > (longest?.from ?? 0) && low(cold - 1)) cold--
+  return ([{ id: 'three', day: 0 }, { id: 'cold', day: cold }, { id: 'near', day: near - 4 }, { id: 'last', day: sky.course.endsAt - 45 }] as { id: ChapterId; day: number }[]).sort((a, b) => a.day - b.day)
 })
 
 /** Days that pass in a second of film: `base` most of the time, fewer while a sun rushes past. */

@@ -22,7 +22,7 @@
   .wk-title:has(.typhoon-facts) { max-width: 27cqw; }
   .wk-title:has(.typhoon-facts) .wk-actions { gap: 4px 12px; margin-top: 8px; }
   .typhoon-facts { gap: 4px 12px; }
-  .typhoon-facts dt { font-size: 10px; }
+  .wk-title:has(.typhoon-facts):lang(en) { max-width: 34cqw; }
   .typhoon-facts dd { min-width: 0; font-size: 17px; }
   .typhoon-trace svg { width: 110px; }
 }
@@ -85,7 +85,7 @@
   .wk:has(.typhoon-canvas) .wk-transport > div { gap: 10px; }
 }
 @container (max-height: 360px) and (orientation: landscape) {
-  .wk:has(.typhoon-canvas) .wk-title > p:not(.wk-kicker) { font-size: 11px; line-height: 1.4; }
+  .wk:has(.typhoon-canvas) .wk-title > p:not(.wk-kicker) { font-size: 12px; line-height: 1.35; }
   .wk:has(.typhoon-canvas) .wk-title h2 { font-size: 16px; }
   .wk:has(.typhoon-canvas) .wk-title.is-opening .wk-actions { margin-top: 7px; }
 }

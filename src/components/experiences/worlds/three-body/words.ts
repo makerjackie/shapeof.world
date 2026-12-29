@@ -13,6 +13,8 @@ export const eraWords: Record<Telling, Words> = {
   cooling: { title: '还没凉下来', text: '太阳走开了一些，空气里的热要好多天才散得掉。' },
 }
 export const nightWords: Words = { title: '一个太阳也没有', text: '三个太阳都转到地平线下面去了。这一夜有多长，要看它们接下来怎么走。' }
+/** Over a month before the end, on a day like any other. */
+export const calmWords: Words = { title: '天气正好，看不出要出事', text: '气温和地球上差不多。可是行星脚下这条路，正通向其中一颗太阳。' }
 export const lastWords: Words = { title: '它越来越近', text: '前几次都擦过去了。这一次，路线没有偏开。' }
 export const fellWords: Words = { title: '掉进了太阳', text: '这一次没能擦过去。行星被一颗太阳拉进火里，再没有出来。' }
 export const spaceWords = {

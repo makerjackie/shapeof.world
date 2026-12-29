@@ -25,7 +25,8 @@ type Props = {
 export type Bridge = { /** The tilt that would put the tip of the axis under this point of the page. */ tiltAt: (x: number, y: number) => number; retry: () => void }
 
 const FOV = 28, HALF = Math.tan(FOV / 2 * Math.PI / 180), RAD = Math.PI / 180, FAR_SUN = 300
-const tall = (w: number, h: number) => w <= 720 || w / h < .9
+/** Upright. A small phone held sideways is laid out like a larger one. */
+const tall = (w: number, h: number) => (w <= 720 && h > 510) || w / h < .9
 type Shot = { target: T.Vector3; yaw: number; pitch: number; dist: number; x: number; y: number }
 const newShot = (): Shot => ({ target: new T.Vector3(), yaw: 0, pitch: 0, dist: 8, x: 0, y: 0 })
 const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), q1 = new T.Quaternion()
@@ -143,7 +144,7 @@ function Director({ view, live, labels, reset, still, words, onTick, onPick, onS
     const f = free.current, page = gl.domElement.closest('.wk')
     if ((f.wait -= dt) <= 0 && page) {
       f.wait = .2; const from_ = gl.domElement.getBoundingClientRect().top, edge = (q: string, side: 'top' | 'bottom') => { const r = page.querySelector(q)?.getBoundingClientRect(); return r && r.height ? r[side] - from_ : undefined }
-      f.toTop = edge('.wk-title', 'bottom') ?? size.height * .1; f.toBottom = (edge('.eo-note', 'top') ?? edge('.wk-transport', 'top') ?? edge('.wk-steps', 'top') ?? size.height) - 6
+      f.toTop = edge('.wk-title', 'bottom') ?? size.height * .1; f.toBottom = (edge('.eo-note', 'top') ?? edge('.eo-wave figcaption', 'top') ?? edge('.wk-transport', 'top') ?? edge('.wk-steps', 'top') ?? size.height) - 6
       f.toBare = page.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true' ? 1 : 0
       if (!f.bottom || still) { f.top = f.toTop; f.bottom = f.toBottom; f.bare = f.toBare }
     }
@@ -156,10 +157,10 @@ function Director({ view, live, labels, reset, still, words, onTick, onPick, onS
     const { mode, opening, face } = view
     out.target.set(0, 0, 0)
     if (mode === 'year') {
-      const R = orbitSize() + 1.15, pitch = up ? 40 : low ? 24 : 26
+      const R = orbitSize() + 1.15, short = up && h < 700, pitch = up && !short ? 40 : low ? 24 : 26
       // Coming closer, the Earth takes the middle.
       out.target.copy(away).multiplyScalar(1 - T.MathUtils.smoothstep(1 - zoom, .1, .6))
-      out.yaw = 0; out.pitch = pitch; out.dist = Math.max(wide(R, up ? .98 : low ? .62 : .72), high(up ? R * Math.sin(pitch * RAD) + .55 : R * Math.sin(pitch * RAD) + 1.35, up ? room : low ? .84 : .70))
+      out.yaw = 0; out.pitch = pitch; out.dist = Math.max(wide(R, up ? .98 : low ? .62 : .72), high(up ? R * Math.sin(pitch * RAD) + (short ? .85 : .55) : R * Math.sin(pitch * RAD) + 1.35, up ? room : low ? .84 : .70))
       out.x = up ? 0 : low ? .15 : .12; out.y = up ? middle + .012 : low ? -.045 : -.035
     } else if (mode === 'clocks') {
       // Seen from well above the equator, so the ring of hours lies open in every season.
@@ -262,7 +263,7 @@ function Director({ view, live, labels, reset, still, words, onTick, onPick, onS
     const cities = [...labels.current.entries()].filter(([, l]) => l.spot).sort(([, a], [, b]) => (b.first ?? 0) + (b.el.dataset.on ? 2.5 : 0) - (a.first ?? 0) - (a.el.dataset.on ? 2.5 : 0))
     for (const [, { el, spot }] of cities) {
       const p = earth.spin.localToWorld(onGlobe(spot!, v1)), facing = v2.copy(camera.position).sub(p).normalize().dot(v3.copy(p).normalize()), at = flat(p)
-      const w = (el.offsetWidth || 90) + 2, half = (el.offsetHeight || 22) / 2 + 2, left = at.x + w > width - 4, box: [number, number, number, number] = left ? [at.x - w, at.y - half, at.x + 6, at.y + half] : [at.x - 6, at.y - half, at.x + w, at.y + half]
+      const w = (el.offsetWidth || 90) + 2, half = (el.offsetHeight || 22) / 2 + (el.dataset.star ? 1 : 2), left = at.x + w > width - 4, box: [number, number, number, number] = left ? [at.x - w, at.y - half, at.x + 6, at.y + half] : [at.x - 6, at.y - half, at.x + w, at.y + half]
       const clear = facing > .16 && box[0] > 4 && !taken.some(b => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])
       if (clear) taken.push(box)
       el.dataset.on = clear ? '1' : ''; el.dataset.side = left ? 'left' : ''

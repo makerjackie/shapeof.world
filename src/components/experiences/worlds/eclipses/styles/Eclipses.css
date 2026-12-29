@@ -46,7 +46,7 @@
 /* A soft floor under the words where the sky behind them can be bright. */
 .wk:has(.ecl-stage[data-mode='under']) .wk-title, .wk:has(.ecl-stage[data-mode='play']) .wk-title { text-shadow: 0 1px 3px #02091199, 0 0 22px #020911cc; }
 
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .wk:has(.ecl-stage[data-mode='tilt'])::before { background: linear-gradient(180deg, rgba(2, 5, 12, .9), rgba(2, 5, 12, .74) 26%, transparent 42%), linear-gradient(0deg, rgba(1, 4, 9, .85) 12%, transparent 30%); }
   .wk:has(.ecl-stage) .wk-kicker { font-size: 12px; letter-spacing: .06em; }
   .wk:has(.ecl-stage[data-mode='chase'])::before { background: linear-gradient(180deg, rgba(3, 9, 17, .88), rgba(3, 9, 18, .66) 25%, transparent 46%), linear-gradient(0deg, rgba(2, 8, 20, .85) 6%, transparent 37%); }
@@ -67,6 +67,10 @@
   .wk:has(.ecl-stage[data-mode='play']) .wk-tools .wk-round { background: #0e1825cc; border: 1px solid var(--wk-rule); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
+  /* The year's shadows start under the words here, and the names along the path have no room for all six. */
+  .wk:has(.ecl-stage[data-mode='tilt'])::before { background: linear-gradient(90deg, rgba(2, 5, 12, .94), rgba(2, 5, 12, .86) 38%, transparent 56%), linear-gradient(0deg, rgba(1, 4, 9, .8), transparent 30%); }
+  .wk:has(.ecl-stage[data-mode='tilt']) .wk-title { max-width: 42cqw; }
+  .ecl-stage[data-mode='chase'] + .ecl-marks .ecl-mark[data-side] { display: none; }
   .ecl-facts { gap: 4px 16px; }
   .ecl-facts dd { font-size: 15px; }
   .ecl-picks { grid-template-columns: 1.7fr 1fr; gap: 8px; }

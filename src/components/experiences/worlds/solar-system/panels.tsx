@@ -26,7 +26,7 @@ function duration(seconds: number, english: boolean) {
 function date(days: number) { return dateOf(days).toISOString().slice(0, 10) }
 const scaleKicker = (id: BodyId, tx: Tx) => {
   const body = BODIES[id]
-  return tx(body.parent || id === 'sun' || id === 'pluto' ? '直径' : '赤道直径') + ' ' + number(body.km * 2) + ' km'
+  return tx(body.parent || id === 'sun' || id === 'pluto' ? '直径' : '赤道直径') + ' ' + number(body.km * 2) + ' ' + tx('公里')
 }
 
 export type Playback = { playing: boolean; play: () => void; seek: (value: number) => void }
@@ -69,7 +69,7 @@ function Gap({ live, playback: { playing, play, seek } }: { live: Live; playback
     : live.orbit > EMPTY ? ['中间空出这么大一段', '把其余七颗行星，一颗一颗放进来。']
     : ['月球离我们有多远？', '从地球旁边往后退。大小和距离都不缩水，看看要退多远才见得到月球。']
   return <>
-    <WorldTitle key={title} kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' km'} title={tx(title)} text={tx(text)} />
+    <WorldTitle key={title} kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' ' + tx('公里')} title={tx(title)} text={tx(text)} />
     <Transport label={tx('放进行星')} value={live.orbit} playing={playing} playLabel={tx(playing ? '暂停' : '播放')} onPlay={play} onChange={seek}
       note={tx('大小和距离同一比例 · 只量球体，土星沿极轴排')} readout={count + ' / ' + ROW.length} />
   </>
@@ -85,7 +85,7 @@ export function Real({ page, live, flight, playback, toggle }: {
     const done = progress >= 1, paused = progress > 0 && !done && !playing
     const verdict = delta === 0 ? tx('精确到毫秒') : tx(delta < 0 ? '预估早了' : '预估晚了') + ' ' + Math.abs(delta) + ' ms'
     return <>
-      <WorldTitle kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' km'} title={tx('光到月球要多久？')}
+      <WorldTitle kicker={tx('平均地月中心距') + ' · ' + number(EARTH_MOON_KM) + ' ' + tx('公里')} title={tx('光到月球要多久？')}
         more={<div className="ss-signal" aria-live="polite">
           {done ? <Card title={tx(demo ? '示范 · 单程' : '单程') + ' · ' + SIGNAL_TIME.toFixed(3) + ' s'}>{verdict}</Card> :
             <p>{playing || paused ? tx(paused ? '已暂停，点月球继续。' : '蓝光以真空光速前进。') : tx('拖金环估时间，再点月球发出光信号。')}</p>}
@@ -109,9 +109,9 @@ export function Real({ page, live, flight, playback, toggle }: {
     const distance = moonDistance(live.row), spare = spareRoom(distance), mean = Math.abs(distance - 384400) < 2
     const title = spare >= 0 ? tx('七颗行星放得下') : tx('月球太近，放不下')
     return <>
-      <WorldTitle kicker={(mean ? tx('平均月距') : tx('地月中心距')) + ' · ' + number(distance) + ' km'} title={title}
+      <WorldTitle kicker={(mean ? tx('平均月距') : tx('地月中心距')) + ' · ' + number(distance) + ' ' + tx('公里')} title={title}
         text={tx('只量球体，土星沿极轴排，其余取赤道直径。拖动月球试试看。')}
-        more={<p className="ss-result">{tx(spare >= 0 ? '剩余' : '还差')} <strong>{number(Math.abs(spare))} km</strong></p>}>
+        more={<p className="ss-result">{tx(spare >= 0 ? '剩余' : '还差')} <strong>{number(Math.abs(spare))} {tx('公里')}</strong></p>}>
         {!mean && <Action outline icon={ArrowsOutLineHorizontal} onClick={() => seek(.5)}>{tx('平均月距')}</Action>}
       </WorldTitle>
       <Transport label={tx('地月中心距')} value={live.row} start={tx('近地点')} end={tx('远地点')} playing={playing} playLabel={playLabel} onPlay={play} onChange={seek} />

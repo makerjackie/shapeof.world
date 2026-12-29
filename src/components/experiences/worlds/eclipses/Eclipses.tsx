@@ -218,8 +218,9 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
 
   function tiltFacts(): Fact[] {
     if (ui.step === 'far') { if (ui.stretch < .9) return []; const m = widest(); return [[tx('地球到月亮'), distance(m.moon.length() * KM_PER_UNIT), ''], [tx('影子偏开'), distance(Math.abs(m.miss) * KM_PER_UNIT), ''], [tx('月亮的路斜了'), '5.1', '°']] }
-    const list = yearOf(ui.step, ui.step === 'flat' ? 0 : 1).filter(m => m.time <= yearTime(ui.step, ui.year)), hits = list.filter(touches).length
-    return [[tx(ui.step === 'full' ? '满月' : '新月'), list.length, english ? '' : tx('次')], [tx(ui.step === 'full' ? '月食' : '日食'), hits, english ? '' : tx('次')]]
+    // Counted against the whole year, or the first full Moon of 2028, which happens to touch the shadow, would read as "every time".
+    const all = yearOf(ui.step, ui.step === 'flat' ? 0 : 1), list = all.filter(m => m.time <= yearTime(ui.step, ui.year)), of = (n: number) => english ? `/ ${n}` : `/ ${n} ${tx('次')}`
+    return [[tx(ui.step === 'full' ? '满月' : '新月'), list.length, of(all.length)], [tx(ui.step === 'full' ? '月食' : '日食'), list.filter(touches).length, of(all.filter(touches).length)]]
   }
 
   function moonView(): ReactNode {

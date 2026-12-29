@@ -55,7 +55,7 @@ describe('the course everyone sees', () => {
   })
   it('tells its story in order', () => {
     const list = chapters(); expect(list.map(c => c.id)).toEqual(['three', 'cold', 'near', 'last']); expect(sky.at(0).suns.every(s => s.lift > 5)).toBe(true)
-    expect(eraAt(list[1].day + 40).id).toBe('cold'); expect(Math.max(...sky.at(26).suns.map(s => s.wide))).toBeGreaterThan(15); expect(eraAt(26).id).toBe('near')
+    expect(tellingAt(list[1].day)).toBe('cold'); expect(tellingAt(list[1].day + 10)).toBe('cold'); expect(sky.at(list[1].day).suns.every(s => s.lift > 15 && s.lift < 40 && s.wide < 1)).toBe(true); expect(Math.max(...sky.at(26).suns.map(s => s.wide))).toBeGreaterThan(15); expect(eraAt(26).id).toBe('near')
   })
 })
 

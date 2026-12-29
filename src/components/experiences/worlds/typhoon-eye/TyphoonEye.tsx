@@ -235,10 +235,14 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const probeText = task.reached ? sample.answer : task.id === 'peak' && probe.radius > megi.windRadius
     ? '已经越过最强风了。往中心拖一点，听风声怎么变。' : sample.ask
   const trend = settled > wind + 1.5 ? 'up' : wind < 10.8 ? 'gone' : settled < wind - 1.5 ? 'down' : 'even'
+  // Four steps change the water; each says what is new about it.
+  const water = atTemperature(sea).id
   const trendWords = {
     gone: { title: '台风散掉了', text: '冷海水供给的水汽少，眼墙已经散开。试试把水温升回 29 °C。' },
-    up: { title: '台风在变强', text: '暖海水不断补充水汽。随着风速上升，原本分散的云团逐渐围出风眼。' },
-    down: { title: '台风在变弱', text: '海水变凉，供给的水汽减少。风速下降时，留意风眼怎样被云填满。' },
+    up: water === 'hot' ? { title: '海水更热，长得更强', text: '水汽给得更足，风速还能往上走。' }
+      : { title: '暖海上长出台风', text: '暖海水不断补充水汽。随着风速上升，原本分散的云团逐渐围出风眼。' },
+    down: water === 'cold' ? { title: '海水太凉，台风撑不住', text: '供给的水汽所剩不多，风一路慢下来，眼墙也会散开。' }
+      : { title: '海水凉几度，风就弱了', text: '海水变凉，供给的水汽减少。风速下降时，留意风眼怎样被云填满。' },
     even: { title: '风速趋于稳定', text: '在这个模型里，风速已接近当前水温能维持的水平。换个水温，看它怎样变化。' },
   }[trend]
 

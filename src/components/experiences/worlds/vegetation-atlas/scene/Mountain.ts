@@ -44,6 +44,9 @@ const LOW_PAINT = {
 
 export type Reading = { height: number; warming: number }
 
+/** Metres of the layers of cloud above the lowest one. */
+const LAYERS = [0, 26, 54, 84]
+
 export class Mountain {
   readonly renderer: THREE.WebGLRenderer
   /** Where the hand has put things; the picture follows. */
@@ -118,7 +121,7 @@ export class Mountain {
     this.meadow(); await pause(); if (this.gone) return
     this.crater(); await pause(); if (this.gone) return
     this.lookout(); await pause(); if (this.gone) return
-    for (const [i, y] of [0, 26, 54, 84].entries()) {
+    for (const [i, y] of LAYERS.entries()) {
       if (small && i === 3) continue
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000).rotateX(-Math.PI / 2), this.material(glsl.cloudVertex, glsl.cloudFragment, { transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uHeights: { value: this.field }, uRegion: { value: new THREE.Vector4(REGION.x, REGION.z, REGION.w, REGION.d) }, uLayer: { value: i / 3 } } }))
       mist.position.y = 1130 + y; mist.renderOrder = 10 + i; this.mist.push(mist); scene.add(mist)
@@ -363,7 +366,8 @@ export class Mountain {
     for (const bed of this.beds) bed.visible = Math.abs(bed.geometry.boundingSphere!.center.x - camera.position.x) < 170
     // The climb goes through the cloud, and comes out above it.
     uniforms.uAir.value.w = (1 - Math.max(kf, kg)) * .0085 * smooth(1040, 1130, now.height) * (1 - smooth(1190, 1310, now.height))
-    for (const m of this.mist) { m.position.x = camera.position.x; m.position.z = camera.position.z }
+    // Edge-on from below, layers this far apart show as ribs, so they close up into one soft band.
+    this.mist.forEach((m, i) => m.position.set(camera.position.x, 1130 + LAYERS[i] * mix(1, .34, uniforms.uUnder.value), camera.position.z))
 
     renderer.info.reset()
     renderer.setRenderTarget(this.picture); renderer.render(this.scene, camera)

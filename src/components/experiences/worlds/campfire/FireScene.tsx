@@ -260,7 +260,7 @@ export function FireScene({ step, done, home, actions, onStep, onDone, controls,
       {pins && <AnatomyPins active={station} onSelect={onStep}/>}
     </div>
     {!covered && (step === 'watch'
-      ? <WorldTitle opening title={tx('篝火')} text={tx('坐下来，看一会儿。火苗烧的，其实不是木头。')}/>
+      ? <WorldTitle opening title={tx('火苗烧的，到底是什么？')} text={tx('坐下来，看一会儿。它烧的，其实不是木头。')}/>
       : main && words ? <WorldTitle key={step + words.text} title={tx(STOPS.find(s => s.id === step)!.title)} text={tx(words.text)}>
         <Action outline onClick={() => act()}>{tx(words.action)}</Action>
       </WorldTitle>

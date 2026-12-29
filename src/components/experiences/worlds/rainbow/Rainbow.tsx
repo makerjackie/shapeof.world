@@ -1132,7 +1132,8 @@ export function Rainbow({ controls }: { controls: ExperienceControls }) {
     scene.current.revealTarget = 1
     setWhole(true)
   }
-  const steps: Step<Chapter>[] = STEPS.map((id) => ({
+  // The window is a stop for those who come from the display of elements; the way through the rainbow passes it by.
+  const steps: Step<Chapter>[] = STEPS.filter(id => id !== 'aim' || step === 'aim').map((id) => ({
     id, chapter: chapterOf[id], title: words[id].title, enter: () => go(id), seconds: 9,
     ...(id === 'aim' ? { show: () => observeSun(22, 'demo') } : id === 'paint' ? { show: allDrops } : {}),
   }))
