@@ -3,11 +3,11 @@
 export const PASSAGES = {
   'launch-1': {
     zh: {
-      text: "1977 年 9 月 5 日，旅行者 1 号启程。它比 2 号晚出发，却将率先抵达木星。",
+      text: "它带着一张录有地球声音的唱片。刚出发时，无线电信号一眨眼就能传回来。",
       detail: "各携一张镀金唱片，留下地球的声音、问候与图像。",
     },
     en: {
-      text: "On September 5, 1977, Voyager 1 set off. It launched after Voyager 2, but would reach Jupiter first.",
+      text: "It carries a record of sounds from Earth. For now, a radio signal takes a fraction of a second to get home.",
       detail: "Each carries a Golden Record of Earth’s sounds, greetings and images.",
     },
   },
@@ -34,11 +34,11 @@ export const PASSAGES = {
   'jupiter-1': {
     zh: {
       text: "云带渐渐清晰。旅行者 1 号还在木卫一拍到了喷发的火山，人类第一次在地球之外看到这样的景象。",
-      detail: "切换飞船视角，看行星占据多大的天空。",
+      detail: "它比 2 号晚出发，却先到了木星。它还在木卫一拍到了地球以外首次观测到的火山喷发。",
     },
     en: {
       text: "The cloud bands come into focus. At Io, Voyager 1 captured the first volcanic eruptions ever seen beyond Earth.",
-      detail: "Switch to the spacecraft view to see the planet’s apparent size.",
+      detail: "Voyager 1 launched second but reached Jupiter first. At Io, it captured the first volcanic eruptions ever seen beyond Earth.",
     },
   },
   'jupiter-2': {
@@ -184,11 +184,11 @@ export const PASSAGES = {
   'present': {
     zh: {
       text: "距离已经以百个天文单位计。我们看见的，是一个逐渐远去的坐标，也是几代人接力守护的工程。",
-      detail: "轨道冻结于 2026-09-18，含预测段；非实时遥测。",
+      detail: "轨道资料截至 2026 年 9 月 18 日。之后按飞船当时的速度和地球公转位置估算，光程取同一时刻的距离。",
     },
     en: {
       text: "Hundreds of AU away, a receding point carries generations of human work.",
-      detail: "Tracks are frozen at 2026-09-18 and include predictions, not live telemetry.",
+      detail: "The archive ends on September 18, 2026. Later estimates use the probe’s last velocity and Earth’s orbit. Light time uses their separation at the same instant.",
     },
   },
   'future-1': {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowClockwise, ArrowCounterClockwise, Binoculars, CalendarDots, Eye, MapPin, MoonStars, PersonSimpleRun, SunHorizon } from '@phosphor-icons/react'
+import { ArrowClockwise, Binoculars, CalendarDots, Eye, MapPin, MoonStars, PersonSimpleRun, SunHorizon } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Action, Hint, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
@@ -15,14 +15,13 @@ import { moonShade, sunGoesAt } from './ephemeris'
 import { KM_PER_UNIT } from './eclipses-model'
 import { ALONG, ECLIPSE_LIST, PLACES, TARIFA, type Place } from './places'
 import { ShadowSound } from './sound'
-import { touches } from './space'
+import { readTilt, tiltStop, yearCounts, yearTime } from './tilt'
 import { lunar2028, lunarStory } from './story'
-import { Theatre, chaseTime, chaseTrack, still, storyFor, tarifaStory, widest, yearOf, yearTime, type Live, type ModeId, type StepId } from './theatre'
+import { Theatre, chaseTime, chaseTrack, still, storyFor, tarifaStory, widest, type Live, type ModeId } from './theatre'
 import { beside, chase, chasePart, fromEarth, onMoon, scope, tilts, under, type MoonPart, type UnderPart } from './words'
 import './styles/Eclipses.css'
 
 const MODES = ['under', 'chase', 'tilt', 'moon', 'play'] as const
-const STEPS = ['far', 'new', 'flat', 'full'] as const
 const ECLIPSE_IDS = ECLIPSE_LIST.map(e => e.id)
 const SECOND = 1000, CHASE_SECONDS = 54, YEAR_SECONDS = 26
 /** Earth and Moon stand side by side for a moment, then the Moon goes out to where it belongs. */
@@ -48,7 +47,7 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
     const opening = mode === 'under' && !readBoolean(incoming, 'told', false)
     live.current = {
       mode, opening, scope: readBoolean(incoming, 'scope', false), at: readNumber(incoming, 'at', quiet ? darkest() : opensAt(), { min: 0, max: 1 }),
-      run: readNumber(incoming, 'run', chaseFrom(), { min: 0, max: 1 }), step: readOption(incoming, 'step', STEPS, 'far'), stretch: quiet || arrived ? 1 : 0, year: readNumber(incoming, 'year', quiet ? 1 : 0, { min: 0, max: 1 }),
+      run: readNumber(incoming, 'run', chaseFrom(), { min: 0, max: 1 }), stretch: quiet || arrived ? 1 : 0, ...readTilt(incoming, quiet),
       from: readOption(incoming, 'from', ['moon', 'earth'] as const, 'moon'), lunar: readNumber(incoming, 'moon', lunarStory.progressOf(lunar2028.most), { min: 0, max: 1 }),
       eclipse, place: known ?? custom ?? PLACES[eclipse][0], play: readNumber(incoming, 'play', .5, { min: 0, max: 1 }), hand: still(), globe: still(), still: quiet, playing: !quiet && !arrived,
     }
@@ -116,9 +115,9 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
   }
   /** The last light goes, first to the bare eye, then through a telescope. */
   const watch = (near: boolean, at = calm ? darkest() : tarifaStory().progressOf(tarifa().inStart! - (near ? 20 : 75) * SECOND)) => { const was = live.current.mode; change({ mode: 'under', opening: false, scope: near, hand: still(), at, playing: !calm }); if (was === 'under') theatre.current?.jump(true) }
-  const step = (next: StepId) => {
-    const l = live.current, sameYear = l.mode === 'tilt' && ((next === 'flat' && l.step === 'new') || (next === 'new' && l.step === 'flat'))
-    change({ mode: 'tilt', step: next, ...(next === 'far' ? { stretch: calm ? 1 : 0, year: 0 } : { year: calm || sameYear || next === 'flat' ? 1 : 0, playing: !calm && !sameYear && next !== 'flat' }) })
+  const step = (next: ReturnType<typeof tiltStop>) => {
+    // Show all thirteen paths before inviting a comparison. Play still runs the year from January.
+    change({ mode: 'tilt', step: next, stretch: calm || next !== 'far' ? 1 : 0, year: calm || next === 'new' ? 1 : 0, playing: !calm && next === 'full' })
   }
   const slide = (key: 'at' | 'run' | 'year' | 'lunar' | 'play') => (value: number) => { const far = Math.abs(live.current[key] - value) > .02; change({ [key]: value, playing: false }); if (far) theatre.current?.jump() }
   const toggle = (key: 'at' | 'run' | 'year' | 'lunar' | 'play') => () => { const l = live.current; if (!l.playing && l[key] >= .999) { change({ [key]: 0, playing: true }); theatre.current?.jump(true) } else change({ playing: !l.playing }) }
@@ -131,14 +130,13 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
     { id: 'scope', chapter: 'under', title: tx('望远镜'), enter: () => watch(true), seconds: 26 },
     { id: 'chase', chapter: 'chase', title: tx('追影子'), enter: () => enter('chase'), seconds: 40 },
     { id: 'far', chapter: 'tilt', title: tx(tilts.far.title), enter: () => step('far'), seconds: 13 },
-    { id: 'new', chapter: 'tilt', title: tx(tilts.new.title), enter: () => step('new'), seconds: 27 },
-    { id: 'flat', chapter: 'tilt', title: tx(tilts.flat.title), enter: () => step('flat'), seconds: 9 },
+    { id: 'new', chapter: 'tilt', title: tx(tilts.new.title), enter: () => step('new'), seconds: 12 },
     { id: 'full', chapter: 'tilt', title: tx(tilts.full.title), enter: () => step('full'), seconds: 27 },
     { id: 'moon', chapter: 'moon', title: tx('站在月亮上'), enter: () => enter('moon'), seconds: 30 },
     { id: 'earth', chapter: 'moon', title: tx('从地球看'), enter: () => enter('moon', 'earth'), seconds: 24 },
     { id: 'play', chapter: 'play', title: tx('自己试'), enter: () => enter('play'), seconds: 12 },
   ]
-  const here = ui.mode === 'under' ? (ui.opening ? 'open' : ui.scope ? 'scope' : 'watch') : ui.mode === 'tilt' ? ui.step : ui.mode === 'moon' && ui.from === 'earth' ? 'earth' : ui.mode
+  const here = ui.mode === 'under' ? (ui.opening ? 'open' : ui.scope ? 'scope' : 'watch') : ui.mode === 'tilt' ? tiltStop(ui.step) : ui.mode === 'moon' && ui.from === 'earth' ? 'earth' : ui.mode
   const label = (id: string, text: string, side = false) => <span key={id} className="ecl-mark" data-side={side || undefined} data-arrow={id === 'sun' || undefined} data-wide={id === 'gap' || undefined} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}><i />{text}</span>
   const playLabel = tx(ui.playing ? '暂停' : '播放')
   const tilt = ui.step === 'far' && ui.stretch < .3 ? beside : tilts[ui.step]
@@ -172,9 +170,14 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
 
       {ui.mode === 'tilt' && (
         <>
-          <WorldTitle title={tx(tilt.title)} text={tx(tilt.text)}>
+          <WorldTitle className={tiltStop(ui.step) === 'new' ? 'ecl-compare' : ''} title={tx(tilt.title)} text={tx(tilt.text)}>
             <Facts items={tiltFacts()} />
-            {ui.step === 'flat' && <Action outline icon={ArrowCounterClockwise} onClick={() => step('new')}>{tx('变回真实的样子')}</Action>}
+            {(ui.step === 'new' || ui.step === 'flat') && (
+              <Tabs<'new' | 'flat'> label={tx('月亮的路')} value={ui.step} onChange={step => change({ step })} tabs={[
+                { id: 'new', label: tx('真实轨道') },
+                { id: 'flat', label: tx('放平试试') },
+              ]} />
+            )}
           </WorldTitle>
           {ui.step !== 'far' && <Transport label={tx('一年里的日子')} value={ui.year} playing={ui.playing} onPlay={toggle('year')} playLabel={playLabel} onChange={slide('year')} readout={monthText(yearTime(ui.step, ui.year))} note={tx(ui.step === 'full' ? '橙色：碰到影子 · 蓝色：错过' : '橙色：落到地球 · 蓝色：错过')} />}
         </>
@@ -219,8 +222,9 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
   function tiltFacts(): Fact[] {
     if (ui.step === 'far') { if (ui.stretch < .9) return []; const m = widest(); return [[tx('地球到月亮'), distance(m.moon.length() * KM_PER_UNIT), ''], [tx('影子偏开'), distance(Math.abs(m.miss) * KM_PER_UNIT), ''], [tx('月亮的路斜了'), '5.1', '°']] }
     // Counted against the whole year, or the first full Moon of 2028, which happens to touch the shadow, would read as "every time".
-    const all = yearOf(ui.step, ui.step === 'flat' ? 0 : 1), list = all.filter(m => m.time <= yearTime(ui.step, ui.year)), of = (n: number) => english ? `/ ${n}` : `/ ${n} ${tx('次')}`
-    return [[tx(ui.step === 'full' ? '满月' : '新月'), list.length, of(all.length)], [tx(ui.step === 'full' ? '月食' : '日食'), list.filter(touches).length, of(all.filter(touches).length)]]
+    const { moons, totalMoons, eclipses, totalEclipses } = yearCounts(ui.step, ui.year)
+    const of = (n: number) => ui.year === 1 ? (english ? '' : tx('次')) : english ? `/ ${n}` : `/ ${n} ${tx('次')}`
+    return [[tx(ui.step === 'full' ? '满月' : '新月'), moons, of(totalMoons)], [tx(ui.step === 'full' ? '月食' : '日食'), eclipses, of(totalEclipses)]]
   }
 
   function moonView(): ReactNode {

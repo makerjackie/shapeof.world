@@ -166,6 +166,8 @@ export function antisolarOnCurtain(eye: Vec3, sunElevationDeg: number, planeX = 
 }
 
 export type CameraSetup = {
+  /** Keep the vertical plane containing the ray parallel to the screen in the walk comparison. */
+  profile?: boolean
   eye: Vec3
   /** 0 = side view of the whole arrangement, 1 = looking out of the observer's eyes. */
   orbit: number
@@ -181,6 +183,8 @@ export type Camera = {
   up: Vec3
   /** Focal length in pixels: screen offset = focal · (lateral / depth). */
   focal: number
+  /** Horizontal shift of the principal point in CSS pixels. */
+  shiftX: number
   width: number
   height: number
   /** Screen position and depth of a world point, or null if behind the camera. */
@@ -208,7 +212,7 @@ export function fieldOfViewDeg(orbit: number, width: number, height: number): nu
  * orbit 1 it sits exactly at the eye: only then does what it sees equal the
  * rainbow the observer sees.
  */
-export function buildCamera({ eye, orbit, sunElevationDeg, width, height }: CameraSetup): Camera {
+export function buildCamera({ eye, orbit, sunElevationDeg, width, height, profile }: CameraSetup): Camera {
   const u = clamp(orbit, 0, 1)
   const eased = smoothstep(0, 1, u)
   const yaw = lerp(90, 0, eased) * DEG
@@ -235,11 +239,32 @@ export function buildCamera({ eye, orbit, sunElevationDeg, width, height }: Came
     lerp(sideTarget[2], eyeTarget[2], eased),
   ]
 
+  const fov = fieldOfViewDeg(u, width, height) * DEG
+  const focal = (width * 0.5) / Math.tan(fov / 2)
+  let shiftX = 0
+  if (profile && u < .7) {
+    // A true side view leaves the measured angle intact. Keep room for the title and the bottom controls.
+    const short = !portrait && height <= 510
+    const span = CURTAIN_X_M - Math.min(eye[0], 0)
+    const px = Math.min(width * (short ? .42 : portrait ? .68 : .59), height * (short ? .69 : .83)) / span
+    const left = width * (short ? .405 : portrait ? .16 : .23) + clamp(eye[0], 0, 30) * px * .55
+    const line = height * (short ? .60 : portrait ? .61 : .68)
+    // Shift the lens instead of yawing. Otherwise a lateral step projects
+    // both rays onto almost the same line, yet yaw would distort the 42°.
+    const side = smoothstep(.7, 0, u)
+    const shift = -.6 * focal
+    shiftX = shift * side
+    const x = eye[0] + (width * .5 + shift - left) / px, y = eye[1] + (line - height * .5) / px
+    position[0] = lerp(position[0], x, side)
+    position[1] = lerp(position[1], y, side)
+    position[2] = lerp(position[2], eye[2] + focal / px, side)
+    target[0] = lerp(target[0], x, side)
+    target[1] = lerp(target[1], y, side)
+  }
+
   const forward = normalize(sub(target, position))
   const right = normalize(cross(forward, [0, 1, 0]))
   const up = cross(right, forward)
-  const fov = fieldOfViewDeg(u, width, height) * DEG
-  const focal = (width * 0.5) / Math.tan(fov / 2)
 
   const project = (point: Vec3): [number, number, number] | null => {
     const rel = sub(point, position)
@@ -247,16 +272,16 @@ export function buildCamera({ eye, orbit, sunElevationDeg, width, height }: Came
     if (depth <= 0.05) return null
     const x = dot(rel, right)
     const y = dot(rel, up)
-    return [width * 0.5 + (x / depth) * focal, height * 0.5 - (y / depth) * focal, depth]
+    return [width * 0.5 + shiftX + (x / depth) * focal, height * 0.5 - (y / depth) * focal, depth]
   }
 
   const ray = (sx: number, sy: number): Vec3 => {
-    const x = (sx - width * 0.5) / focal
+    const x = (sx - width * 0.5 - shiftX) / focal
     const y = (height * 0.5 - sy) / focal
     return normalize(add(forward, add(scale(right, x), scale(up, y))))
   }
 
-  return { position, forward, right, up, focal, width, height, project, ray }
+  return { position, forward, right, up, focal, shiftX, width, height, project, ray }
 }
 
 export type RainDrops = {

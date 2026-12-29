@@ -37,7 +37,7 @@ export function skyDiagram() {
         pixels[i + 1] = g
         pixels[i + 2] = b
         pixels[i + 3] = 255
-        const u = ((col + 0.5) / w - 0.5) * width / focal
+        const u = (((col + 0.5) / w - 0.5) * width - camera.shiftX) / focal
         const x = forward[0] + right[0] * u + up[0] * v
         if (x <= 0 || p[0] >= CURTAIN_X_M) continue
         const z = forward[2] + right[2] * u + up[2] * v

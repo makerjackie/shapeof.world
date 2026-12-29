@@ -38,3 +38,8 @@
 - When WebGL 2 is absent or lost, `sky-diagram.ts` computes the same camera rays, intersections with the finite curtain, and angular lookup on a CPU grid of about 170,000 pixels or fewer. In that mode the background is a schematic sky and ground. Clouds, puddles, grass, shadows and individual falling drops are omitted.
 
 The weather renderer asks WebGL 2 to decline major performance caveats. If a moving sky still takes over 100 ms per frame for five consecutive frames (gaps of 2 s or more excluded), this visit uses the same simplified sky as the no-WebGL path. This is a rendering budget only. The sightline and the two wavelength samples continue to use the original optical model.
+
+## A step toward the rain, checked 2026-12-29
+- [Georgia State University, Primary and Secondary Rainbows](https://www.hyperphysics.phy-astr.gsu.edu/hbase/atmos/rbowpri.html) places the primary between about 40° and 42° from the antisolar point. [University of Kentucky, Rainbows](https://www.pa.uky.edu/sciworks/courses/light/rainbo.htm) explains why that direction runs through the shadow of the observer’s head.
+- The side view follows one ray at the top of the primary. Using the existing 550 nm index and Snell calculation gives 41.955° from the shadow direction. The gold stroke marks the current path and the pale stroke records the path from the starting point. Their colours distinguish positions, not wavelengths.
+- The Sun is 12° high in this example. The eye is 1.65 m high and the curtain starts 60 m away. After moving 8 m toward it, the point of return is 8 × tan(41.955° − 12°) ≈ 4.61 m lower. These distances set the scale of the illustration. No change to the optical constants or to the rain field.

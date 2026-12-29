@@ -3,6 +3,9 @@
 .aur-stage canvas { width: 100%; height: 100%; cursor: grab; }
 .aur-stage canvas:active { cursor: grabbing; }
 .wk .aur-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
+/* Keep the city switch above the soft shade behind the words. */
+.wk:has(.aur-stage) .wk-tabs { z-index: 3; }
+.wk:has(.aur-stage) .wk-tabs button { min-height: 36px; }
 /* The lights can be bright right behind the words. */
 .wk:has(.aur-stage) .wk-title { text-shadow: 0 1px 3px #020911b0, 0 0 20px #020911d0; }
 .wk:has(.aur-stage) .wk-title:not(.is-opening)::before { content: ''; position: absolute; inset: -46px -64px -44px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(2, 8, 16, .52), rgba(2, 8, 16, .34) 58%, transparent); }
@@ -50,6 +53,8 @@
   .aur-facts dd { min-width: 0; font-size: 19px; }
   .wk:has(.aur-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; }
   .aur-ruler { right: 18px; top: auto; bottom: calc(var(--wk-rail) + 168px); height: 27cqh; }
+  .wk:has(.aur-stage[data-mode="where"]) .wk-actions { gap: 6px 12px; }
+  .wk:has(.aur-stage[data-mode="where"]) .wk-action { gap: 6px; font-size: 13px; }
   .aur-section { flex: 0 0 160px; }
   .aur-section svg { width: 160px; }
   .aur-section text { font-size: 15.6px; }
@@ -60,10 +65,16 @@
   .wk:has(.aur-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
   .aur-facts { gap: 2px 14px; }
   .aur-facts dd { min-width: 0; font-size: 16px; }
+  .wk:has(.aur-stage[data-mode="where"]) .wk-title { top: calc(var(--wk-top) - 4px); max-width: min(41cqw, 322px); }
+  .wk:has(.aur-stage[data-mode="where"]) .aur-glow i { width: 4cqw; }
+  .wk:has(.aur-stage) .wk-tabs { left: 46cqw; transform: none; }
+  .wk:has(.aur-stage) .wk-tabs button { padding-inline: 12px; }
+  .wk:has(.aur-stage[data-mode="where"]) .wk-action { font-size: 13px; }
+  .aur-section { flex: 0 0 130px; }
   .aur-section svg { width: 130px; }
   .aur-section text { font-size: 19.2px; }
   .aur-section figcaption { display: none; }
-  .aur-ruler { top: 25cqh; height: 44cqh; }
+  .aur-ruler { top: 22cqh; height: 52cqh; }
 }
 /* A small phone held sideways: wider lines, and no drawing under them. */
 @container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {

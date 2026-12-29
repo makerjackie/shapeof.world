@@ -1,46 +1,42 @@
-/** The guide's marks are derived from the playhead. Scrubbing, sharing,
- * free playback and pressing Next must always agree about the current step. */
-import { chapterAt, chapters, rideSeconds, startOf, type ChapterId } from './mission'
+/** Guide marks are film times, so a shared cut, a scrub and continuous
+ * playback all select the same stop, even across a change of camera. */
+import { rideSeconds, startOf, type ChapterId } from './mission'
 import { rideWords } from './words'
 
 export type Section = 'launch' | 'moon' | 'pilot' | 'return' | 'parts'
-type Watch = { id: string; chapter: Section; title: string; ride: number; seek: number; seconds: number }
 
-/** The camera cuts and the short captions already tell us where to pause.
- * Limit each chapter to a handful of marks, also usable on touch screens. */
-const marks: Record<ChapterId, [Section, number[]]> = {
-  pad: ['launch', [0, 1]], climb: ['launch', [0]], stage: ['launch', [0, 2]], orbit: ['launch', [0]],
-  tli: ['moon', [0, 1]], coast: ['moon', [0]], moon: ['moon', [0, 2]], land: ['moon', [0, 2, 3]],
-  lift: ['return', [0]], meet: ['return', [0, 1]], home: ['return', [0, 3]], entry: ['return', [0, 3, 4]],
+/** 'from' is the edit point. 'seek' lands on the action when skipping
+ * ahead. Keep the intervening footage and subtitles on the full reel. */
+function mark(chapter: Section, scene: ChapterId, line: number, title: string, seek: number, still = seek) {
+  // The historical recording resumes after a short cut at 16.01 seconds.
+  const from = scene === 'land' && line === 2 ? 16.01 : rideWords[scene].lines[line].from
+  const start = startOf(scene)
+  return { chapter, id: scene + '-' + line, title, ride: start + from / rideSeconds, seek: start + seek / rideSeconds, still: start + still / rideSeconds }
 }
 
-export const watch: Watch[] = chapters.flatMap(({ id }) => {
-  const [chapter, points] = marks[id]
-  return points.map(i => {
-    const line = rideWords[id].lines[i]
-    const offset = id === 'land' && i === 2 ? 16.01 : line.from
-    const ride = startOf(id) + offset / rideSeconds
-    return { chapter, id: id + '-' + i, title: line.title, ride, seek: ride, seconds: 0 }
-  })
-})
+const marks = [
+  mark('launch', 'pad', 0, '点火，飞离地面', 0, 7.2),
+  mark('launch', 'stage', 0, '火箭一截截脱落', 2.97),
+  mark('launch', 'orbit', 0, '绕地球一圈半', 5.61),
+  mark('moon', 'tli', 0, '再推一把，去月球', 1.81),
+  mark('moon', 'tli', 1, '掉头，接上登月舱', 13.92),
+  mark('moon', 'coast', 0, '滑行近三天', 0),
+  mark('moon', 'moon', 0, '到月球，先刹车', 9.1),
+  mark('moon', 'moon', 3, '两个人去登月', 24.4),
+  mark('moon', 'land', 2, '看它的影子', 16.01),
+  mark('moon', 'land', 3, '鹰号着陆', 45.6),
+  mark('return', 'lift', 0, '月面起飞', 1.6, 4.3),
+  mark('return', 'home', 0, '月背点火', 1.51),
+  mark('return', 'entry', 0, '切入大气', 4.52),
+  mark('return', 'entry', 4, '落海', 30.8, 32.55),
+]
 
-// Jump just past the cut when selecting a mark. Playback itself always runs
-// through the preceding darkness, engine start or parachute deployment.
-const reveal: Record<string, number> = {
-  'stage-0': 2.97, 'stage-2': 23.15, 'tli-0': 1.81, 'tli-1': 13.92,
-  'moon-0': 3.61, 'moon-2': 21.62, 'land-0': 3.41,
-  'meet-1': 8.65, 'home-0': 1.51, 'home-3': 20.91,
-  'entry-0': 4.52, 'entry-3': 22.6, 'entry-4': 32.44,
-}
+export const watch = marks.map((mark, i) => ({
+  ...mark,
+  seconds: Math.ceil(((marks[i + 1]?.ride ?? 1) - mark.ride) * rideSeconds) + 2,
+}))
 
-for (const [index, point] of watch.entries()) {
-  const time = reveal[point.id]
-  if (time !== undefined) point.seek = startOf(chapterAt(point.ride).chapter.id) + time / rideSeconds
-  // Allow the scene's own playback to carry a guided tour to the next mark.
-  point.seconds = Math.ceil(((watch[index + 1]?.ride ?? 1) - point.ride) * rideSeconds) + 2
-}
-
-export function watching(ride: number) {
-  const id = chapterAt(ride).chapter.id
-  return watch.filter(step => step.id.startsWith(id + '-')).reduce((at, step) => ride >= step.ride - 0.0011 / rideSeconds ? step : at).id
+export function watchAt(ride: number) {
+  // startOf places the playhead 1 ms inside each cut. Match links rounded to the cut.
+  return watch.reduce((at, step) => ride >= step.ride - 0.0011 / rideSeconds ? step : at)
 }

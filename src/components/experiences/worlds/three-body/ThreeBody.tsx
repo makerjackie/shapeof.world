@@ -5,23 +5,24 @@ import { useArrivedFromShare, useIncomingShareState, useShareableState, useShare
 import { Action, Hint, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readBoolean, readNumber, readOption, readPattern } from '~/lib/share-state'
+import { readNumber, readOption, readPattern } from '~/lib/share-state'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import crust from './art/crust-data.webp'
 import land from './art/land.bin?url'
 import slopes from './art/land-normal.webp'
 import sand from './art/sand-data.webp'
 import things from './art/things.bin?url'
-import { CROWD, YEAR, YEARS } from './fate'
+import { CROWD, YEAR, YEARS, realTriple } from './fate'
 import type * as Dances from './dances'
-import { chapters, daysPerSecond, eraAt, heatColour, mainSky, nudges, strangers, stripes, tellingAt, twin, type ChapterId } from './story'
+import { chapters, daysPerSecond, eraAt, firstDayOf, heatColour, mainSky, nudges, strangers, stripes, tellingAt, twin, type ChapterId } from './story'
+import { readStart, oneMetre } from './opening'
 import { Theatre, still, type FateId, type Live, type ModeId } from './theatre'
 import { calmWords, chapterNames, danceIntro, danceOther, danceWords, eraWords, fateWords, fellWords, lastWords, nightWords, nudgeWords, pushWords, spaceWords } from './words'
 import './styles/ThreeBody.css'
 
-const MODES = ['look', 'space', 'nudge', 'fate', 'dance'] as const, FATES = ['jumble', 'pair', 'real'] as const
-/** Days a second in the opening picture, where the suns come to rest before they set, and once the visitor sets time going. */
-const DRIFT = 0.16, FAST = 2.6
+const FATES = ['jumble', 'pair', 'real'] as const
+/** Days per second once the visitor sets time going. */
+const FAST = 2.6
 /** Width of our Moon in the sky, degrees. */
 const MOON = 0.52
 /** The day on which the view from above begins: all three suns up, and paths long enough to follow. */
@@ -32,28 +33,29 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), english = useI18n().locale === 'en', incoming = useIncomingShareState(), arrived = useArrivedFromShare(), calm = useWorldReducedMotion()
   const sky = mainSky(), { course } = sky, live = useRef<Live>(null as unknown as Live), readDance = readPattern(incoming, 'dance', /^[\w.-]{3,40}$/, 'named-figure-eight')
   if (!live.current) {
-    const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'look'), day = readNumber(incoming, 'day', 0, { min: 0, max: course.last }), nudge = readNumber(incoming, 'nudge', 0, { min: 0, max: 2 }) | 0
+    const quiet = worldPrefersReducedMotion(), start = readStart(incoming)
     live.current = {
-      mode, opening: mode === 'look' && day === 0, day, nudge, apart: mode === 'nudge' ? Math.max(twin(nudge).from, readNumber(incoming, 'apart', 0, { min: 0, max: course.last + 24 })) : 0, paths: readBoolean(incoming, 'paths', false),
-      fate: readOption(incoming, 'fate', FATES, 'jumble'), year: readNumber(incoming, 'year', quiet ? 4 : 0, { min: 0, max: YEARS }), far: readNumber(incoming, 'far', 0, { min: 0, max: 1 }), dance: readDance, pushed: -1, hand: still(), playing: !quiet && !arrived, still: quiet,
+      ...start,
+      fate: readOption(incoming, 'fate', FATES, 'jumble'), year: readNumber(incoming, 'year', quiet ? 4 : 0, { min: 0, max: YEARS }), far: readNumber(incoming, 'far', 0, { min: 0, max: 1 }), dance: readDance, pushed: -1, hand: still(), playing: !start.opening && !quiet && !arrived, still: quiet,
     }
   }
-  const [ui, show] = useState<Live>(() => ({ ...live.current }))
-  const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
-  useEffect(() => { live.current.still = calm }, [calm])
-  const tidy = (v: number) => Math.round(v * 10) / 10
-  useShareableState({ state: { mode: ui.mode, ...(ui.mode === 'look' || ui.mode === 'space' ? (ui.opening ? {} : { day: tidy(ui.day) }) : ui.mode === 'nudge' ? { nudge: ui.nudge, apart: tidy(ui.apart), ...(ui.paths ? { paths: true } : {}) } : ui.mode === 'fate' ? { fate: ui.fate, ...(ui.fate === 'real' ? { far: Math.round(ui.far * 100) / 100 } : { year: tidy(ui.year) }) } : { dance: ui.dance }) } })
-
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), marks = useRef(new Map<string, HTMLElement>())
+  const [ui, show] = useState<Live>(() => ({ ...live.current }))
+  const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); theatre.current?.wake(); show({ ...live.current }) }, [])
+  useEffect(() => { if (live.current.still !== calm) change(calm ? { still: calm, playing: false } : { still: calm }) }, [calm, change])
+  const tidy = (v: number) => Math.round(v * 10) / 10
+  const preview = ui.opening && ui.mode === 'nudge'
+  useShareableState({ state: preview ? { mode: 'look', preview: true } : { mode: ui.mode, ...(ui.mode === 'look' || ui.mode === 'space' ? (ui.opening ? {} : { day: tidy(ui.day) }) : ui.mode === 'nudge' ? { nudge: ui.nudge, apart: tidy(ui.apart), ...(ui.paths ? { paths: true } : {}) } : ui.mode === 'fate' ? { fate: ui.fate, ...(ui.fate === 'real' ? { far: Math.round(ui.far * 100) / 100 } : { year: tidy(ui.year) }) } : { dance: ui.dance }) } })
+
   const [broken, setBroken] = useState(false), [dances, setDances] = useState<typeof Dances | null>(null), dancesNow = useRef<typeof Dances | null>(null)
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
-  useEffect(() => { if (ui.mode === 'dance' && !dances) void import('./dances').then(d => { dancesNow.current = d; setDances(d); const { id } = d.getOrbit(live.current.dance); if (id !== live.current.dance) change({ dance: id }) }) }, [ui.mode, dances])
+  useEffect(() => { if (ui.mode === 'dance' && !dances) void import('./dances').then(d => { dancesNow.current = d; setDances(d); theatre.current?.wake(); const { id } = d.getOrbit(live.current.dance); if (id !== live.current.dance) change({ dance: id }) }) }, [ui.mode, dances])
 
   const told = useRef(0), spanTold = useRef(0)
   const tick = useCallback((delta: number) => {
     const l = live.current
-    if (l.playing && !l.still) {
-      if ((l.mode === 'look' || l.mode === 'space') && !theatre.current?.travelling) { l.day = Math.min(course.last, l.day + delta * (l.opening ? DRIFT * Math.max(0, 1 - l.day / 3) : daysPerSecond(sky, l.day, FAST))); if (l.day >= course.last) l.playing = false }
+    if (l.playing) {
+      if ((l.mode === 'look' || l.mode === 'space') && !theatre.current?.travelling) { l.day = Math.min(course.last, l.day + delta * daysPerSecond(sky, l.day, FAST)); if (l.day >= course.last) l.playing = false }
       if (l.mode === 'nudge') {
         const t = twin(l.nudge)
         l.apart = Math.min(t.until, l.apart + delta * daysPerSecond(sky, Math.min(l.apart, course.last), FAST))
@@ -86,13 +88,14 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
   }, [ui.mode, ui.dance, dances])
 
   const enter = (mode: ModeId, patch: Partial<Live> = {}) => change({ mode, hand: still(), playing: !calm, opening: false, ...patch })
-  const jump = (id: ChapterId) => { const was = live.current.mode; enter('look', { day: chapters().find(c => c.id === id)!.day }); if (was === 'look') theatre.current?.blink() }
+  const opening = () => { const was = live.current.mode; enter('look', { day: 0, opening: true, playing: false }); if (was === 'look') theatre.current?.blink() }
+  const jump = (id: ChapterId) => { const was = live.current.mode; enter('look', { day: firstDayOf(id, calm) }); if (was === 'look') theatre.current?.blink() }
   /** Two worlds, picked up a few days before the skies stop matching. */
   const split = (nudge: number) => { const was = live.current.mode; enter('nudge', { nudge, apart: calm ? twin(nudge).shows : twin(nudge).from, paths: false }); if (was === 'nudge') theatre.current?.blink() }
-  const fate = (id: FateId) => enter('fate', { fate: id, year: calm ? 4 : 0, far: 0 })
+  const fate = (id: FateId) => enter('fate', { fate: id, year: calm ? 4 : 0, far: calm && id === 'real' ? 1 : 0 })
   const push = () => { dances?.danceOf(live.current.dance)?.forget(); change({ pushed: 0, playing: true }) }
   const steps: Step<ModeId>[] = [
-    { id: 'open', chapter: 'look', title: tx('头顶有三个太阳'), enter: () => { const was = live.current.mode; enter('look', { day: 0, opening: true }); if (was === 'look') theatre.current?.blink() } },
+    { id: 'open', chapter: 'look', title: tx('头顶有三个太阳'), enter: opening },
     ...chapters().map(c => ({ id: c.id, chapter: 'look' as const, title: tx(chapterNames[c.id]), enter: () => (c.day === 0 && live.current.mode === 'look' && live.current.opening ? change({ opening: false, playing: !calm }) : jump(c.id)), seconds: c.id === 'last' ? 22 : 14 })),
     { id: 'nudge', chapter: 'nudge', title: tx('挪一点点'), enter: () => split(0), seconds: 16 },
     { id: 'space', chapter: 'space', title: tx('天空为什么是那样'), enter: () => { const d = live.current.day; enter('space', { day: d > 20 && d < course.endsAt - 60 ? d : ABOVE }) }, seconds: 20 },
@@ -101,7 +104,7 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
     { id: 'real', chapter: 'fate', title: tx('真实的三合星'), enter: () => fate('real'), seconds: 14 },
     { id: 'dance', chapter: 'dance', title: tx('完美的舞'), enter: () => enter('dance', { pushed: -1 }), show: push, seconds: 14 },
   ]
-  const here = ui.mode === 'look' ? (ui.opening ? 'open' : [...chapters()].reverse().find(c => ui.day >= c.day - 0.01)?.id ?? 'three') : ui.mode === 'fate' ? ui.fate : ui.mode
+  const here = ui.opening ? 'open' : ui.mode === 'look' ? [...chapters()].reverse().find(c => ui.day >= c.day - 0.01)?.id ?? 'three' : ui.mode === 'fate' ? ui.fate : ui.mode
   const count = (v: number) => (english || v >= 1e4 ? v.toLocaleString('en-US') : String(v)), playLabel = tx(ui.playing ? '暂停' : '播放'), dayName = (day: number) => (english ? `Day ${count(Math.max(1, Math.floor(day)))}` : `第 ${count(Math.max(1, Math.floor(day)))} 天`)
   const heat = useMemo(() => bar([stripes(sky, course.last)]), [sky, course])
   const mark = (id: string, text: string, kind = 'name') => <span key={id} className={`tb-${kind}`} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}>{text}</span>
@@ -112,16 +115,21 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="three-body" label={tx('三体问题')} controls={controls} shade="side">
-      <div ref={host} className="tb-stage" data-mode={ui.mode} data-fate={ui.mode === 'fate' ? ui.fate : undefined} data-opening={ui.opening || undefined}><canvas ref={canvas} aria-hidden="true" /></div>
+      <div ref={host} className="tb-stage" data-mode={ui.mode} data-fate={ui.mode === 'fate' ? ui.fate : undefined} data-opening={ui.opening && !preview || undefined} data-preview={preview || undefined}><canvas ref={canvas} aria-hidden="true" /></div>
       {broken && <p className="tb-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       {(ui.mode === 'look' || ui.mode === 'space') && storyView()}
-      {ui.mode === 'nudge' && nudgeView()}
+      {preview ? <>
+        <WorldTitle title={tx('起点只差 1 米')} text={tx('一千多天后，左边的行星撞上白太阳，右边的擦了过去。')}>
+          <Action outline icon={ArrowClockwise} onClick={opening}>{tx('回到起点')}</Action>
+        </WorldTitle>
+        <div className="tb-sides" aria-hidden="true"><span>{tx('原来的世界')}</span><span>{tx('红太阳挪开 1 米')}</span></div>
+      </> : ui.mode === 'nudge' && nudgeView()}
       {ui.mode === 'fate' && fateView()}
       {ui.mode === 'dance' && danceView()}
       <StepBar world="three-body" label={tx('选择体验')} steps={steps} now={here} shown={ui.pushed >= 0} chapters={[
         { id: 'look', label: tx('抬头看'), icon: SunHorizon }, { id: 'nudge', label: tx('挪一点点'), icon: ArrowsSplit }, { id: 'space', label: tx('飞上去看'), icon: Planet }, { id: 'fate', label: tx('能撑多久'), icon: Hourglass }, { id: 'dance', label: tx('完美的舞'), icon: Loop },
       ]} />
-      <Hint>{tx(ui.mode === 'look' || (ui.mode === 'nudge' && !ui.paths) ? '拖动，抬头转身' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
+      {!ui.opening && <Hint>{tx(ui.mode === 'look' || (ui.mode === 'nudge' && !ui.paths) ? '拖动，抬头转身' : '拖动旋转 · 滚轮或双指缩放')}</Hint>}
       <Tools><Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() })} /></Tools>
     </WorldStage>
   )
@@ -129,7 +137,10 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
   function storyView() {
     const m = sky.at(ui.day), over = ui.day >= course.endsAt - 0.02, up = m.suns.filter(s => s.lift > -s.wide / 2).length, wide = Math.max(...m.suns.filter(s => s.lift > -s.wide / 2).map(s => s.wide)), space = ui.mode === 'space'
     if (ui.opening) return (
-      <WorldTitle opening kicker={tx('三体问题')} title={tx('头顶有三个太阳')} text={tx('你站在一颗行星上，它绕着三颗星转。三颗星互相拉扯，路线从不重复，所以日出日落没有规律，冷暖也没有。')} />
+      <>
+        <WorldTitle opening kicker={tx('三体问题')} title={tx('头顶有三个太阳')} text={tx('拖动最大的太阳，把它挪开 1 米。一千多天后，会有什么不同？')} />
+        <SunHandle marks={marks.current} shift={(dx, dy) => theatre.current?.moveSun(dx, dy)} move={() => enter('nudge', { ...oneMetre(), playing: false })} />
+      </>
     )
     const words = over ? (space ? spaceWords.gone : fellWords) : space ? spaceWords.now : ui.day > course.endsAt - 2.5 ? lastWords : m.suns.every(s => s.lift < -6) && eraAt(ui.day).id !== 'cold' ? nightWords : ui.day >= chapters().find(c => c.id === 'last')!.day - 0.01 && tellingAt(ui.day) === 'mild' ? calmWords : eraWords[tellingAt(ui.day)]
     return (
@@ -141,7 +152,7 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
           ]} />
           {over && !space && <Action outline icon={ArrowsSplit} onClick={() => split(0)}>{tx('要是当初差了 1 米呢？')}</Action>}
         </WorldTitle>
-        {space && !over && inset(tx('同一时刻，地面上看到的'), () => enter('look'))}
+        {space && !over && inset(tx('此刻的湖边'), () => enter('look'))}
         {space && <Marks>{bodies()}</Marks>}
         <Heat look={heat}><Transport label={tx('时间')} value={ui.day} max={Math.ceil(course.last)} step={0.1} onChange={day => change({ day: Math.min(day, course.last), playing: false })} playing={ui.playing} onPlay={play} playLabel={playLabel} readout={dayName(ui.day)} note={space ? tx('太阳画大了 9 倍，行星画大了更多') : over ? undefined : tx('长条的颜色是气温：蓝冷，红热')} /></Heat>
       </>
@@ -171,9 +182,12 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
     return (
       <>
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
-          {crowd ? <><Facts items={[[tx('还在'), alive, tx('颗')], [tx('甩出去'), thrown, tx('颗')], [tx('掉进太阳'), fell, tx('颗')]]} /><Curve lost={crowd.lostOn} year={ui.year} label={tx('还剩多少')} /></> : <Facts items={[[tx('两颗近的平均相隔'), 23, tx('个日地距离')], [tx('比邻星平均离它们'), count(8700), tx('个日地距离')], [tx('现在画面宽'), count(Number(spanTold.current.toPrecision(2))), tx('个日地距离')]]} />}
+          {crowd ? <><Facts items={[[tx('还在'), alive, tx('颗')], [tx('甩出去'), thrown, tx('颗')], [tx('掉进太阳'), fell, tx('颗')]]} /><Curve lost={crowd.lostOn} year={ui.year} label={tx('还剩多少')} /></> : <Facts items={[[tx(ui.far < 0.5 ? '内圈的大小' : '外圈的大小'), count(ui.far < 0.5 ? Math.round(realTriple.size) : realTriple.farSize), tx('个日地距离')], [tx('现在画面宽'), count(Number(spanTold.current.toPrecision(2))), tx('个日地距离')]]} />}
         </WorldTitle>
-        <Marks>{ui.fate === 'real' ? [mark('alpha-a', tx('半人马座 α A')), mark('alpha-b', tx('半人马座 α B')), mark('alpha-ab', tx('A 和 B')), mark('proxima', tx('比邻星'))] : null}</Marks>
+        <Marks>{ui.fate === 'real' ? [mark('alpha-a', 'A'), mark('alpha-b', 'B'), mark('alpha-ab', 'A + B'), mark('leader', '', 'leader')] : null}</Marks>
+        {ui.fate === 'real' && <div className="tb-detail" data-experience-overlay="true" ref={el => { if (el) marks.current.set('inset', el); else marks.current.delete('inset') }}>
+          <span>{tx('比邻星')}<small>{tx('近景示意')}</small></span>
+        </div>}
         {ui.fate === 'real'
           ? <Transport label={tx('从多远看')} value={ui.far} onChange={far => change({ far, playing: false })} playing={ui.playing} onPlay={() => change(live.current.far >= 0.99 ? { far: 0, playing: true } : { playing: !live.current.playing })} playLabel={playLabel} start={tx('两颗近的')} end={tx('比邻星')} note={tx('轨道按比例，星星画大了')} />
           : <Transport label={tx('过了几年')} value={ui.year} max={YEARS} step={0.01} onChange={year => change({ year, playing: false })} playing={ui.playing} onPlay={() => change(live.current.year >= YEARS - 0.01 ? { year: 0, playing: true } : { playing: !live.current.playing })} playLabel={playLabel} readout={`${ui.year.toFixed(1)} ${tx('年')}`} note={tx('行星很轻，不影响三颗星 · 太阳画大了')} />}
@@ -198,6 +212,39 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
     )
   }
 
+}
+
+/** The marker follows the projected disc. Only the gesture is enlarged.
+ * Every release uses the same physical displacement, including Enter and tap. */
+function SunHandle({ marks, shift, move }: { marks: Map<string, HTMLElement>; shift: (dx: number, dy: number) => void; move: () => void }) {
+  const tx = useExperienceI18n()
+  const down = useRef<{ id: number; x: number; y: number } | null>(null)
+  return (
+    <button type="button" className="tb-grab" data-experience-overlay="true" aria-label={tx('把红太阳挪开 1 米')}
+      ref={el => { if (el) marks.set('grab', el); else marks.delete('grab') }}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        e.currentTarget.dataset.held = 'true'
+        down.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      }}
+      onPointerMove={e => {
+        const p = down.current
+        if (!p || p.id !== e.pointerId) return
+        const dx = e.clientX - p.x, dy = e.clientY - p.y, k = 1 / Math.max(1, Math.hypot(dx, dy) / 68)
+        shift(dx * k, dy * k)
+      }}
+      onPointerUp={e => {
+        if (down.current?.id === e.pointerId) { shift(0, 0); down.current = null; move() }
+      }}
+      onLostPointerCapture={e => {
+        if (down.current?.id === e.pointerId) { shift(0, 0); down.current = null; delete e.currentTarget.dataset.held }
+      }}
+      onClick={e => { if (!e.detail) move() }}>
+      <span aria-hidden="true" />
+      <small aria-hidden="true">{tx('1 米 · 位移放大')}</small>
+    </button>
+  )
 }
 
 /** Rows of temperature as one picture for the track of the time bar. */

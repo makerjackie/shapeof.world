@@ -15,7 +15,7 @@ export type Chapter = {
 }
 export type Journey = { chapters: Chapter[]; duration: number }
 // Page navigation needs names and durations before the user elects to load an ephemeris.
-function chaptersFor(mission: 1 | 2, archive?: Ephemeris): Journey {
+function chaptersFor(mission: 1 | 2, archive?: Ephemeris, date?: number): Journey {
   const start = archive?.start ?? 0, end = archive?.end ?? 0
   const encounter = (id: string) => archive ? archive.encounters.find(e => e.id === id)!.closest : 0
   const chapters: Chapter[] = []
@@ -165,7 +165,8 @@ function chaptersFor(mission: 1 | 2, archive?: Ephemeris): Journey {
     title: '声音仍在远行',
     note: 'present',
     target: 'overview',
-    to: end,
+    // Only a dated visit extends the last leg. Legacy scrubs retain their exact timestamps.
+    to: Math.max(end, date ?? end),
     duration: 12,
   })
   add({
@@ -179,8 +180,8 @@ function chaptersFor(mission: 1 | 2, archive?: Ephemeris): Journey {
   })
   return { chapters, duration: chapters.reduce((s, c) => s + c.duration, 0) }
 }
-export function makeJourney(data: Ephemeris): Journey {
-  return chaptersFor(data.mission, data)
+export function makeJourney(data: Ephemeris, date?: number): Journey {
+  return chaptersFor(data.mission, data, date)
 }
 export function segmentsFor(mission: 1 | 2) {
   const journey = chaptersFor(mission)

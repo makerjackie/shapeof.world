@@ -175,7 +175,7 @@
   .ss-laps > div { display: grid; gap: 0; }
   .ss-laps dd, .ss-laps dt { font-size: 12px; }
   .ss-progress { margin-top: 6px; font-size: 12px; padding-bottom: 6px; }
-  .ss-scene[data-mode='voyager'] ~ .wk-tools .wk-round { width: 35px; height: 35px; }
+  .ss-scene[data-mode='voyager'] ~ .wk-tools .wk-round { width: 36px; height: 36px; }
   .ss-scene[data-mode='voyager'] ~ .wk-tools.wk-tools { top: auto; bottom: calc(var(--wk-rail) + 118px); }
   .ss-scene[data-mode='time'] ~ .wk-tools.wk-tools { top: 36%; }
 }
@@ -277,4 +277,16 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .ss-signal { min-height: 55px; font-size: 13px; }
   .ss-signal .wk-card { padding-block: 3px; }
+}
+
+/* On a tall screen the tools can land directly on the Sun. */
+@container (max-width: 720px) or (max-height: 510px) {
+  .ss-scene:is([data-mode='family'],[data-step='apart']) ~ .wk-tools .wk-round {
+    background: #070b12a6;
+    margin-bottom: 3px;
+  }
+  .ss-scene ~ .wk-title .wk-actions .wk-action,
+  .ss-scene ~ .ss-comparison button { min-height: 36px; }
+  .ss-scene ~ :is(.wk-transport,.wk-tools) .wk-round { width: 36px; height: 36px; }
+  .ss-scene:is([data-step='orbit-earth'],[data-step='row'],[data-step='apart'],[data-step='fly']) ~ .wk-title { --wk-behind: none; }
 }

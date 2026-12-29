@@ -16,7 +16,7 @@ export type Hand = { yaw: number; pitch: number; zoom: number }
 export const still = (): Hand => ({ yaw: 0, pitch: 0, zoom: 1 })
 export type Live = {
   mode: ModeId
-  /** The opening title is still up; time runs slowly. */
+  /** The opening title or its one-metre preview is still up. */
   opening: boolean
   day: number
   /** Which of the three nudges, and how far its two worlds have run. */
@@ -99,17 +99,27 @@ export class Theatre {
 
   private fit() {
     const box = this.host.getBoundingClientRect(); if (box.width < 2 || box.height < 2) return
+    this.wake()
     this.wide = box.width; this.tall = box.height
     const budget = (this.light ? 1.3e6 : 3e6) * this.quality, ratio = Math.min(clamp(window.devicePixelRatio || 1, 1, 2), Math.sqrt(budget / (box.width * box.height)))
     this.stage.resize(box.width, box.height, ratio); const { width, height } = this.stage.light; this.other.setSize(width, height); this.ground?.resize(width, height, this.light ? 0.35 : 0.5)
   }
 
+  // A static, reduced-motion view needs a new frame only on interaction,
+  // asset arrival or resize. Keep consecutive initial frames for the poster.
+  private awakeUntil = 0
+  wake() { this.awakeUntil = Infinity }
+
   private step(now: number) {
     const delta = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (delta <= 0) return
+    if (this.live.still && !this.live.playing && now > this.awakeUntil && this.stage.fade === 1) return
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
     if (this.counted > 80 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
     this.onTick(delta); this.paint(delta)
+    // The first shader compilation can take longer than the entire quiet
+    // period. Count from the completed picture, not the old RAF timestamp.
+    if (this.awakeUntil === Infinity && this.stage.fade === 1) this.awakeUntil = performance.now() + 200
   }
 
   private paint(delta: number) {
@@ -118,7 +128,7 @@ export class Theatre {
     this.turn++
     const key = l.mode === 'look' || l.mode === 'space' ? 'story' : l.mode === 'fate' ? `fate-${l.fate}` : l.mode
     if (this.key !== key) { stage.fade = 0; this.open = this.openB = 0; if (key === 'story') this.rise = l.mode === 'space' && (l.still || !this.key) ? 1 : 0 }
-    this.key = key; if (this.ready) stage.fade = Math.min(1, stage.fade + delta / 0.7)
+    this.key = key; if (this.ready) stage.fade = l.still ? 1 : Math.min(1, stage.fade + delta / 0.7)
     for (const el of this.marks.values()) el.style.visibility = 'hidden'
     if (key === 'story') this.story(delta); else if (l.mode === 'nudge') this.nudge(delta); else if (l.mode === 'fate') this.fate(delta); else this.dance(delta)
     stage.show()
@@ -135,6 +145,13 @@ export class Theatre {
     const seen = sum > 0.5 && follow, wanted = narrow ? { yaw: 0, pitch: 5, fov: 60 } : l.mode === 'nudge' ? { yaw: 0, pitch: 7, fov: 57 } : l.opening ? { yaw: -15, pitch: this.tall < 510 ? 12 : 7.4, fov: 54 } : { yaw: -7, pitch: 3, fov: 48 }
     if (seen && narrow) { const lifted = lift / sum; const all = m.suns.map(s => ((s.azimuth - HOME_YAW + 540) % 360) - 180); wanted.yaw = l.opening ? (Math.min(...all) + Math.max(...all)) / 2 : (turn / sum) * 0.94; wanted.pitch = mix(clamp(lifted - 2, 5, 28), Math.max(4, lifted - 3), big); wanted.fov = mix(72 + clamp(lifted - 30, 0, 15) * 0.6, 60, big) }
     else if (seen) { wanted.yaw += (turn / sum) * mix(0.62, 0.96, big); if (!l.opening) { const high = clamp(lift / sum - mix(14, 9, big), 0, 60) * mix(0.6, 1, big), kept = Math.min(high, mix(11, 60, big)); wanted.pitch += kept; wanted.fov += clamp(high - kept, 0, 18) * 0.9 } }
+    // Leave the enlarged disc between the readings and the time bar.
+    if (l.mode === 'look' && !l.opening && this.tall > this.wide) wanted.pitch += big * (this.tall < 700 ? 9 : 5)
+    if (l.mode === 'look' && l.opening && this.wide > this.tall && this.tall < 510) {
+      wanted.yaw = -28
+      wanted.pitch = 12
+      wanted.fov = 54
+    }
     const ease = l.still || this.open === 0 ? 1 : 1 - Math.exp(-delta * 1.1), f = this.follow; f.yaw = mix(f.yaw, wanted.yaw, ease); f.pitch = mix(f.pitch, wanted.pitch, ease); f.fov = mix(f.fov, wanted.fov, ease)
     const yaw = (HOME_YAW + f.yaw + l.hand.yaw) * RAD, pitch = clamp(f.pitch + l.hand.pitch, -60, 88) * RAD
     c.fov = clamp(f.fov / l.hand.zoom, 14, 90); c.aspect = this.wide / this.tall; c.position.set(0, EYE + height * 1000, 0)
@@ -151,12 +168,38 @@ export class Theatre {
 
   private drawGround(m: Moment, target: T.WebGLRenderTarget, height: number) { const { gl } = this.stage; this.ground!.set(m, Math.exp(this.open), height); this.ground!.draw(gl, target, () => { gl.setClearColor(0, 1); gl.clear() }) }
 
+  /** Temporary, exaggerated visual motion only. The integration always starts
+   * from START and moved(START, 2, 0.001), independent of the pointer. */
+  private shift = new T.Vector2()
+  moveSun(dx: number, dy: number) { this.shift.set(dx, dy); this.wake() }
+  private handle(m: Moment, camera: T.PerspectiveCamera) {
+    const handle = this.marks.get('grab')
+    if (!handle) return
+    const sun = m.suns[2], [east, north, up] = sun.way
+    const pos = new T.Vector3(east, up, -north).add(camera.position).project(camera)
+    let x = (1 + pos.x) * this.wide / 2, y = (1 - pos.y) * this.tall / 2
+    if (pos.z >= 1 || x < 24 || x > this.wide - 24 || y < 24 || y > this.tall - 24) return
+    if (this.shift.lengthSq()) {
+      x = clamp(x + this.shift.x, 42, this.wide - 42)
+      y = clamp(y + this.shift.y, 68, this.tall - 84)
+      const d = pos.set(2 * x / this.wide - 1, 1 - 2 * y / this.tall, 0).unproject(camera).sub(camera.position).normalize()
+      sun.way = [d.x, -d.z, d.y]
+      sun.lift = Math.asin(d.y) / RAD
+      sun.azimuth = (Math.atan2(d.x, -d.z) / RAD + 360) % 360
+    }
+    handle.style.visibility = 'visible'
+    handle.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+  }
+
   private story(delta: number) {
     const l = this.live, m = this.sky.at(l.day), { gl, light } = this.stage, want = l.mode === 'space' ? 1 : 0
     this.rise = l.still ? want : clamp(this.rise + (want - this.rise > 0 ? 1 : -1) * delta / 4.5, Math.min(this.rise, want), Math.max(this.rise, want))
     const p = this.rise, height = p === 0 ? 0.002 : 0.002 * (260 / 0.002) ** smooth(0, 0.42, p), cross = smooth(0.27, 0.42, p)
     if (!this.ground) { gl.setRenderTarget(light); gl.setClearColor(0, 1); gl.clear(); return }
-    const way = this.aim(m, delta, Math.min(height, 260)); this.open = this.expose(m, this.open, delta)
+    const way = this.aim(m, delta, Math.min(height, 260))
+    if (l.opening && p === 0) this.handle(m, this.ground.camera)
+    else this.shift.set(0, 0)
+    this.open = this.expose(m, this.open, delta)
     if (cross < 1) this.drawGround(m, light, height)
     if (cross > 0) {
       const target = cross < 1 ? this.other : light; this.above(m, way, p, height); gl.setRenderTarget(target); gl.setClearColor(0, 1); gl.clear()
@@ -280,8 +323,8 @@ export class Theatre {
 
   private fate(delta: number) {
     const l = this.live, s = this.space, { gl, light } = this.stage, c = s.camera; s.clear(); gl.setRenderTarget(light); gl.setClearColor(0, 1); gl.clear()
-    if (l.fate === 'real') this.real()
-    else {
+    const detail = l.fate === 'real' ? this.real() : null
+    if (!detail) {
       const crowd = this.crowdNow()!, day = Math.min(l.year * YEAR, crowd.day + 0.25), course = crowd.course, st = course.at(day, this.state).slice(), end = this.overview(this.around(l.fate === 'jumble' ? 1.55 : 1.25), true), mid = l.fate === 'pair' ? new T.Vector3((st[0] + st[3]) / 2, (st[1] + st[4]) / 2, 0) : new T.Vector3()
       c.position.copy(end.at).add(mid); c.lookAt(mid); c.near = end.far * 0.01; c.far = 900
       const { at, look } = s.crowd; let n = 0
@@ -295,6 +338,25 @@ export class Theatre {
       for (let k = 0; k < 3; k++) s.globes[k].place([st[k * 3], st[k * 3 + 1], st[k * 3 + 2]], [0.00378, 0.00326, 0.00207][k] * SUN_GROWN * 1.3, sunColours[k], this.seconds + k * 40)
     }
     film({ camera: c, live: l, crowd: this.crowd?.crowd, stage: this.stage, delta }); s.draw(gl, light, light.width, light.height, 0.3)
+    if (detail) this.closeUp(detail)
+  }
+
+  /** The magnified view is independent of orbital scale. Connect it only
+   * when the actual position of Proxima is in the field of view. */
+  private closeUp(star: Vec) {
+    const box = this.insetBox()
+    if (!box || !box.w || !box.h) return
+    const { gl, light } = this.stage
+    this.space.drawProxima(gl, light, box, this.seconds + 80)
+    const p = this.space.onScreen(star), line = this.marks.get('leader')
+    if (!p.seen || !line || p.x <= 0 || p.x >= 1 || p.y <= 0 || p.y >= 1 || this.live.far < 0.4) return
+    const unit = this.wide / light.width, x = p.x * this.wide, y = p.y * this.tall
+    const dx = (box.x + box.w / 2) * unit - x, dy = this.tall - (box.y + box.h / 2) * unit - y
+    const gap = Math.hypot(dx, dy) - box.w * unit / 2 - 14
+    if (gap < 4) return
+    line.style.visibility = 'visible'
+    line.style.width = `${gap}px`
+    line.style.transform = `translate(${x}px, ${y}px) rotate(${Math.atan2(dy, dx)}rad) translateX(10px)`
   }
 
   /** Width of the picture of the real triple, in distances from the Earth to the Sun. */
@@ -304,13 +366,23 @@ export class Theatre {
     const l = this.live, s = this.space, r = realTriple, c = s.camera, far = 34 * (13500 / 34) ** smooth(0, 1, l.far), end = this.overview(this.around(far), true), share = this.seconds / 26, whole = r.masses[0] + r.masses[1], unit = 1 / far
     const put = (n: number, ribbon: number, size: number, shape: number, turn: number, tilt: number, colour: Colour, strong: number) => { const d = s.ribbons[ribbon].data; for (let i = 0; i < n; i++) { const [x, y] = ellipse(size, shape, i / (n - 1)); d.set([...lay(x, y, turn, tilt), 0.55], i * 4) } s.ribbons[ribbon].show(n, colour, 5, strong) }
     const lay = (x: number, y: number, turn: number, tilt: number): Vec => { const a = x * Math.cos(turn) - y * Math.sin(turn), b = x * Math.sin(turn) + y * Math.cos(turn); return [a * unit, b * Math.cos(tilt) * unit, b * Math.sin(tilt) * unit] }
+    // Keep the near pair on one side of the detail, with the outer star towards it.
+    const portrait = this.wide < this.tall, compact = !portrait && this.tall < 510
+    const width = this.wide, height = this.tall
+    c.setViewOffset(width, height, (portrait ? 0.15 : -0.025) * width, (portrait ? -0.075 : compact ? 0.04 : 0.01) * height, width, height)
+    end.at.applyAxisAngle(new T.Vector3(0, 0, 1), (portrait ? 70 : 101) * RAD)
     this.span = 2 * end.far * Math.tan(21 * RAD) * (this.wide / this.tall); c.position.copy(end.at).multiplyScalar(unit); c.lookAt(0, 0, 0); c.near = 0.001; c.far = 100
     const inner = smooth(0.62, 0.3, l.far), outer = smooth(0.25, 0.75, l.far), colours: Colour[] = [[1, 0.93, 0.8], [1, 0.74, 0.42], [1, 0.33, 0.16]]
     const a = (r.size * r.masses[1]) / whole, b = (r.size * r.masses[0]) / whole; put(400, 0, a, r.shape, 0.5, 0, colours[0], inner); put(400, 1, b, r.shape, 0.5 + Math.PI, 0, colours[1], inner); put(900, 2, r.farSize, r.farShape, -0.9, 0.5, colours[2], outer)
     const pa = lay(...ellipse(a, r.shape, share % 1), 0.5, 0), pb = lay(...ellipse(b, r.shape, share % 1), 0.5 + Math.PI, 0), pc = lay(...ellipse(r.farSize, r.farShape, 0.5), -0.9, 0.5), big = 0.03
     s.globes[0].place(pa, big * mix(1, 0.75, l.far), colours[0], this.seconds); s.globes[1].place(pb, big * 0.8 * mix(1, 0.75, l.far), colours[1], this.seconds + 40); s.globes[2].place(pc, big * 0.42, colours[2], this.seconds + 80, outer)
     c.updateMatrixWorld(); c.updateProjectionMatrix()
-    const [qa, qb] = [s.onScreen(pa), s.onScreen(pb)], split = smooth(56, 84, Math.hypot((qa.x - qb.x) * this.wide, (qa.y - qb.y) * this.tall * 4)); this.mark('alpha-a', pa, split, 26); this.mark('alpha-b', pb, split, 24); this.mark('alpha-ab', [0, 0, 0], 1 - split, 30); this.mark('proxima', pc, outer, 20)
+    const [qa, qb] = [s.onScreen(pa), s.onScreen(pb)]
+    const split = smooth(22, 36, Math.hypot((qa.x - qb.x) * width, (qa.y - qb.y) * height))
+    this.mark('alpha-a', pa, split, qa.y < qb.y ? -34 : 16)
+    this.mark('alpha-b', pb, split, qb.y < qa.y ? -34 : 16)
+    this.mark('alpha-ab', [0, 0, 0], 1 - split, compact ? -42 : -33)
+    return pc
   }
 
   // ————— The perfect dances —————
@@ -331,11 +403,12 @@ export class Theatre {
   private hands() {
     const { canvas } = this, down = new Map<number, { x: number; y: number }>(); let gap = 0
     const swing = (dx: number, dy: number) => {
+      this.wake()
       const l = this.live, h = l.hand, ground = l.mode === 'look' || (l.mode === 'nudge' && !l.paths)
       if (!ground) { h.yaw = (((h.yaw - dx * 0.32 + 540) % 360) + 360) % 360 - 180; h.pitch = clamp(h.pitch + dy * 0.3, -122, 54); return }
       const per = (this.ground?.camera.fov ?? 50) / this.tall; h.yaw = (((h.yaw - dx * per * 1.1 + 540) % 360) + 360) % 360 - 180; h.pitch = clamp(h.pitch + dy * per * 1.1, -30, 80)
     }
-    const scale = (k: number) => { const h = this.live.hand; h.zoom = clamp(h.zoom * k, 0.5, 4) }
+    const scale = (k: number) => { this.wake(); const h = this.live.hand; h.zoom = clamp(h.zoom * k, 0.5, 4) }
     const press = (e: PointerEvent) => { down.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); gap = 0 }
     const move = (e: PointerEvent) => {
       const before = down.get(e.pointerId); if (!before) return

@@ -76,3 +76,39 @@
   .ecl-picks { grid-template-columns: 1.7fr 1fr; gap: 8px; }
   .ecl-picks select { height: 36px; padding: 0 22px 0 9px; font-size: 12px; background-position: right 8px center; }
 }
+
+/* Keep the switch next to the counts and the same paths in view underneath it. */
+.wk .wk-title.ecl-compare::after { --x: 20px; --b: 14px; }
+.wk .wk-title.ecl-compare .wk-tabs { position: static; transform: none; }
+.wk .wk-title.ecl-compare .wk-tabs button { min-height: 36px; }
+.wk .wk-title.ecl-compare .wk-actions { gap: 12px; }
+@container (max-width: 900px) or (max-aspect-ratio: 9/10) {
+  .wk .wk-title.ecl-compare { top: var(--wk-top); }
+}
+@container (max-height: 510px) {
+  .wk .wk-title.ecl-compare { top: calc(var(--wk-top) - 4px); }
+  .wk .wk-title.ecl-compare .wk-actions { gap: 6px; margin-top: 6px; }
+  .wk:has(.ecl-stage) :is(.wk-transport, .wk-tools) .wk-round { width: 36px; height: 36px; }
+}
+
+/* The short sky and the globe sit side by side even below 720 px. */
+@container (max-height: 510px) and (max-width: 720px) and (orientation: landscape) {
+  .wk:has(.ecl-stage) .wk-title { max-width: 39cqw; }
+  .wk:has(.ecl-stage) .wk-title::after { --x: 19px; --b: 16px; }
+  .wk:has(.ecl-stage) .wk-title.is-opening { max-width: 45cqw; top: var(--wk-top); }
+  .wk:has(.ecl-stage) .wk-title h1 { font-size: 28px; }
+  .wk:has(.ecl-stage[data-mode='play']) .wk-title { max-width: 34cqw; }
+  .wk:has(.ecl-stage[data-mode='play']) .wk-actions { margin-top: 6px; gap: 5px; }
+  .ecl-picks { grid-template-columns: 1.55fr 1fr; }
+}
+@container (max-height: 510px) and (min-width: 641px) and (orientation: landscape) {
+  .wk:has(.ecl-stage[data-mode='play']) .wk-tools { display: flex; }
+}
+@container (max-height: 779px) and (orientation: portrait) {
+  .wk:has(.ecl-stage[data-mode='play']) .wk-title { top: var(--wk-top); --wk-behind: none; }
+  .wk:has(.ecl-stage[data-mode='play']) .wk-title:not(.is-opening) .wk-actions { gap: 6px; margin-top: 6px; }
+  .wk:has(.ecl-stage[data-mode='play']) .wk-transport { bottom: calc(var(--wk-rail) + 64px); }
+  .wk:has(.ecl-stage[data-mode='play']) .wk-transport > div { height: 48px; }
+  .wk:has(.ecl-stage[data-mode='play']) .wk-transport > p { margin-bottom: 5px; }
+  .ecl-picks select { height: 38px; }
+}

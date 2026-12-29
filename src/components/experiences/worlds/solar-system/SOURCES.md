@@ -1,5 +1,7 @@
 # Solar System Family Portrait / 太阳系全家福
 
+The [short tour calculations](./SOURCE.md) give the orientation used for the seven planets, the lunar distances and the date-specific Voyager 1 estimate.
+
 Everything drawn here is either computed in this folder or made from the public
 pictures below. `scripts/build-solar-textures.py` turns the originals into
 `public/assets/solar-system/v2/`; `pnpm assets:shrink` then saves each picture at
