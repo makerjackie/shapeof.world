@@ -1,53 +1,208 @@
-.experience-page:has(.dg-bench) { --experience-shade: 0; }
+.experience-page:has(.dg-bench) {
+  --experience-shade: 0;
+}
 .wk:has(.dg-bench) {
   --wk-accent: #c74830;
-  --wk-glass: linear-gradient(145deg, #302119eb, #17100de0);
-  --wk-rule: #ffecd432;
-  --wk-glass-shadow: 0 6px 28px #0f070338;
-  --wk-ink: #fff9ef;
+  --wk-glass: linear-gradient(145deg, #343538eb, #1c2126e0);
+  --wk-rule: #edf4fa32;
+  --wk-glass-shadow: 0 6px 28px #080f1438;
+  --wk-ink: #fffefa;
   --wk-behind: none;
-  background: #251912 url('../art/shop.webp') center/cover;
+  background: #424448 url('../art/shop.webp') center/cover;
 }
-.dg-bench { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
-.dg-bench:not([data-ready]) { opacity: 0; }
-.dg-bench[data-view='open'] { cursor: ns-resize; }
-.dg-bench[data-held] { cursor: grabbing; }
+.dg-bench {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.dg-bench:not([data-ready]) {
+  opacity: 0;
+}
+.dg-opening,
+.dg-opening img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.dg-bench[data-ready] + .dg-opening {
+  display: none;
+}
+.dg-bench:not([data-ready], [data-view='turn']) ~ .wk-title {
+  visibility: hidden;
+}
+.dg-bench[data-view='open'] {
+  cursor: ns-resize;
+}
+.dg-bench[data-held] {
+  cursor: grabbing;
+}
 .wk:has(.dg-bench)::before {
-  background: linear-gradient(180deg, #190d078a, transparent 13%, transparent 78%, #180d0860),
-    linear-gradient(90deg, #160e09a6, #22130842 24%, transparent 52%);
+  background:
+    linear-gradient(180deg, #11181e77, transparent 13%, transparent 77%, #12161977),
+    linear-gradient(90deg, #10171e97, #12181e44 22%, transparent 51%);
 }
-.wk:has(.dg-bench) .wk-title { text-shadow: 0 1px 12px #150c0770; }
-.wk:has(.dg-bench) .wk-title > p { color: #f6eada; }
-.wk:has(.dg-bench) .wk-title small { display: block; margin-top: 8px; color: #dfcbb8; font-size: 12px; }
-.wk:has(.dg-bench) .wk-next { color: white; }
-.wk:has(.dg-bench) .wk-steps-tab[data-here] { background: #ffead728; }
-.wk:has(.dg-bench) .wk-steps-tab > button { color: #fbefdf; }
-.wk:has(.dg-bench) .wk-steps-tab[data-here] > button svg { color: currentColor; }
-.wk:has(.dg-bench) .wk-steps { max-width: 534px; }
-.dg-touch { display: none; }
-.dg-error { position: absolute; top: 55%; left: 62%; transform: translate(-50%, -50%); }
+.wk:has(.dg-bench) .wk-title {
+  text-shadow: 0 1px 12px #141a23ab;
+}
+.wk:has(.dg-bench) .wk-title > p {
+  color: #faf8f2;
+}
+.wk:has(.dg-bench) .wk-title small {
+  display: block;
+  margin-top: 8px;
+  color: #e0e4e6;
+  font-size: 12px;
+}
+.wk:has(.dg-bench) .wk-next {
+  color: white;
+}
+.wk:has(.dg-bench) .wk-steps-tab[data-here] {
+  background: #f2f6fa2c;
+}
+.wk:has(.dg-bench) .wk-steps-tab > button {
+  color: #fbfaf8;
+}
+.wk:has(.dg-bench) .wk-steps-tab[data-here] > button svg {
+  color: currentColor;
+}
+.wk:has(.dg-bench) .wk-steps {
+  max-width: 858px;
+}
+.dg-touch {
+  display: none;
+}
+.dg-error {
+  position: absolute;
+  top: 55%;
+  left: 62%;
+  transform: translate(-50%, -50%);
+}
 @media (pointer: coarse) {
-  .dg-mouse { display: none; }
-  .dg-touch { display: inline; }
+  .dg-mouse {
+    display: none;
+  }
+  .dg-touch {
+    display: inline;
+  }
 }
 @container ((width > 720px) and (aspect-ratio > 9/10)) or ((orientation: landscape) and (max-height: 510px)) {
-  .wk:has(.dg-bench) .wk-title.is-opening { max-width: 30cqw; }
-  .wk:has(.dg-bench) .wk-title h1:lang(zh) { max-width: 4.08em; }
-  .wk:has(.dg-bench) .wk-title h1:lang(en) { font-size: clamp(32px, 5.08cqw, 104px); line-height: 1.04; }
+  .wk:has(.dg-bench) .wk-title.is-opening {
+    max-width: 30cqw;
+  }
+  .wk:has(.dg-bench) .wk-title h1:lang(zh) {
+    max-width: 4.08em;
+  }
+  .wk:has(.dg-bench) .wk-title h1:lang(en) {
+    font-size: clamp(32px, 5.08cqw, 104px);
+    line-height: 1.04;
+  }
 }
 @container (aspect-ratio <= 9/10) or ((max-width: 720px) and (min-height: 511px)) {
-  .wk:has(.dg-bench)::before { background: linear-gradient(180deg, #1d110bca, #170e0759 21%, transparent 38%, transparent 79%, #160e06ab); }
-  .wk:has(.dg-bench) .wk-title.is-opening h1 { font-size: clamp(25px, 9.45cqw, 54px); }
-  .wk:has(.dg-bench) .wk-title.is-opening h1:lang(en) { font-size: clamp(25px, 8.4cqw, 53px); }
+  .wk:has(.dg-bench)::before {
+    background: linear-gradient(180deg, #151c25c9, #18212a80 21%, transparent 39%, transparent 76%, #0a121ae0);
+  }
+  .wk:has(.dg-bench) .wk-title.is-opening h1 {
+    font-size: clamp(25px, 9.45cqw, 54px);
+  }
+  .wk:has(.dg-bench) .wk-title.is-opening h1:lang(en) {
+    font-size: clamp(25px, 8.4cqw, 53px);
+  }
 }
 @container (max-width: 720px) and (max-height: 720px) {
-  .wk:has(.dg-bench) .wk-title { top: calc(var(--wk-top) + 2px); }
-  .wk:has(.dg-bench) .wk-title small { margin-top: 3px; }
-  .wk:has(.dg-bench) .wk-title.is-opening h1 { margin-top: 5px; }
+  .wk:has(.dg-bench) .wk-title {
+    top: calc(var(--wk-top) + 2px);
+  }
+  .wk:has(.dg-bench) .wk-title small {
+    margin-top: 3px;
+  }
+  .wk:has(.dg-bench) .wk-title.is-opening h1 {
+    margin-top: 5px;
+  }
 }
 @container (orientation: landscape) and (max-height: 510px) {
-  .wk:has(.dg-bench) .wk-title { max-width: 32cqw; }
-  .wk:has(.dg-bench) .wk-title > p { text-wrap: balance; }
-  .wk:has(.dg-bench) .wk-title small { line-height: 1.3; }
-  .wk:has(.dg-bench) .wk-tools .wk-round { width: 37px; height: 37px; }
+  .wk:has(.dg-bench) .wk-title {
+    max-width: 32cqw;
+  }
+  .wk:has(.dg-bench) .wk-title > p {
+    text-wrap: balance;
+  }
+  .wk:has(.dg-bench) .wk-title small {
+    line-height: 1.3;
+  }
+  .wk:has(.dg-bench) .wk-tools .wk-round {
+    width: 37px;
+    height: 37px;
+  }
+}
+.dg-keys,
+.wk:has(.dg-bench:focus-visible) .dg-controls {
+  display: none;
+}
+.wk:has(.dg-bench:focus-visible) .dg-keys {
+  display: inline;
+}
+.wk .dg-bench:focus-visible {
+  outline-offset: -4px;
+}
+.dg-bench:is([data-view='press'], [data-view='tower']) {
+  cursor: ns-resize;
+}
+.dg-bench:is([data-view='reach'], [data-view='shake']) {
+  cursor: ew-resize;
+}
+.wk:has(.dg-bench) .wk-title:not(.is-opening) {
+  max-width: min(27cqw, 400px);
+}
+@container (aspect-ratio <= 9/10) or ((max-width: 720px) and (min-height: 511px)) {
+  .wk:has(.dg-bench) .wk-title:not(.is-opening) {
+    max-width: 88cqw;
+  }
+}
+@container (orientation: landscape) and (max-height: 510px) {
+  .wk:has(.dg-bench) .wk-title:not(.is-opening) {
+    max-width: 31cqw;
+  }
+}
+
+@container (min-width: 936px) and (min-height: 511px) {
+  .wk:has(.dg-bench) .wk-steps {
+    width: min(860px, 100cqw - 200px);
+    max-width: none;
+  }
+  .wk:has(.dg-bench) .wk-hint {
+    max-width: min(20cqw, 50cqw - 450px - var(--wk-edge));
+  }
+}
+.wk:has(.dg-bench) .wk-title {
+  --wk-move: 0.86s;
+}
+
+.wk:has(.dg-bench[data-view='tower']) .wk-title h2 {
+  opacity: var(--dg-title, 0);
+}
+.wk:has(.dg-bench[data-view='tower']) .wk-title :is(p, small) {
+  opacity: var(--dg-body, 0);
+}
+
+/* One tool beside the strip. Leave its full hit area clear and use the
+   rest of the row to show all seven chapter names in landscape. */
+@container (orientation: landscape) and (max-height: 510px) and (min-width: 641px) {
+  .wk:has(.dg-bench) .wk-steps {
+    left: 50%;
+    width: min(748px, 100cqw - 128px);
+  }
+  .wk:has(.dg-bench) .wk-steps-tab > button {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+}
+@container (orientation: landscape) and (max-height: 510px) and (max-width: 799px) {
+  .wk:has(.dg-bench) .wk-steps-tab svg {
+    display: none;
+  }
 }

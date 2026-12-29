@@ -3,12 +3,25 @@ import { film } from '~/components/experiences/world-kit/film'
 import meshUrl from './art/w2.bin?url'
 import lightUrl from './art/ao.webp?url'
 import roomUrl from './art/shop.webp?url'
+import horizonUrl from './art/horizon.webp?url'
+import gardenUrl from './art/shower.webp?url'
+import { Pagoda } from './pagoda'
+import { Projection, revealSeat, setback } from './projection'
 import vertexShader from './wood.vert?raw'
-import fragmentShader from './wood.frag?raw'
+import lighting from './light.glsl?raw'
+import grainShader from './wood.frag?raw'
+import yardVertex from './yard.vert?raw'
+import yardShader from './yard.frag?raw'
+import { Bench, centreOf, kitIndex, placeOf, mixPlace, up, type Carry } from './assembly'
+import { drip, eave, overhang } from './survey'
+import { paving, plinth, postH, rainGarden, roof, support, wind } from './eaves'
+import { showers } from './rain'
 import { decode, type Model } from './decode'
-import { frame, type Pose } from './framing'
+import { frame, levels, screen, shot, dissolve, towerSpan } from './framing'
+import { kit, kitLayer, pressure, reachAt, slideLevel, swayAt, type Chapter, type Pose } from './story'
 import { shavings } from './shavings'
-import { ease, lifts, movingLayer, type Part } from './model'
+import { blend, clamp, ease, movingLayer, overview, type Part } from './model'
+export type Change = { from: Pose; progress: number }
 
 function randomField() {
 	const pixels = new Uint8Array(256 * 256 * 4)
@@ -49,8 +62,20 @@ const shadowMaterial = () =>
 
 /** The back wall is out of focus. The bench and the joinery share a real
  * light-space depth buffer, so turning the wood changes its cast shadow. */
-function wall(room: T.Texture) {
-	const uniforms = { room: { value: room }, ratio: { value: 1 }, clock: { value: 0 }, pitch: { value: 0 } }
+function wall(room: T.Texture, horizon: T.Texture, garden: T.Texture) {
+	const uniforms = {
+		garden: { value: garden },
+		mask: { value: new T.Vector2() },
+		horizon: { value: horizon },
+		dusk: { value: 0 },
+		far: { value: 0 },
+		height: { value: 0.5 },
+		weather: { value: 0 },
+		room: { value: room },
+		ratio: { value: 1 },
+		clock: { value: 0 },
+		pitch: { value: 0 },
+	}
 	const material = new T.ShaderMaterial({
 		uniforms,
 		depthTest: false,
@@ -58,25 +83,39 @@ function wall(room: T.Texture) {
 		vertexShader: 'varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,1.,1.);}',
 		fragmentShader: `
       varying vec2 at;
-      uniform sampler2D room;
-      uniform float ratio,clock,pitch;
+      uniform sampler2D room,horizon,garden;
+      uniform float dusk,height,far;
+      uniform float ratio,clock,pitch,weather;
+      uniform vec2 mask;
       float random(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005838))));}
       void main(){
+        float alpha=mask.x>0.?mask.x*smoothstep(mask.y-.094,mask.y+.009,at.y):1.;
+        if(alpha<.001)discard;
         vec2 p=at;
         p.x=(p.x-.5)*min(1.,ratio*.625)+mix(.733,.5,smoothstep(.4,1.52,ratio));
         p.y=.894+(p.y-1.)*min(1.,1.6/ratio)-pitch*.34;
         vec3 c=texture2D(room,p).rgb;
         vec2 r=(p-vec2(.88,.89))*vec2(1.6,1.);
         float halo=exp(-dot(r,r)*5.5);
-        c=mix(c*vec3(.87,.89,.956),c, .38*halo)+vec3(.146,.107,.076)*halo;
+        c=mix(c*vec3(.925,.94,.956),c,.5*halo)+vec3(.064,.070,.075)*halo;
         // Sparse motes in the path from the transom.
         vec2 k=vec2(at.x*ratio,at.y)*12.+vec2(.025*clock,-.033*clock);
         vec2 cell=floor(k);
         vec2 dotPos=vec2(random(cell*3.),random(cell-7.));
         vec2 v=fract(k)-(.1+dotPos*.8);
         float dust=exp(-dot(v,v)*3800.)*pow(random(cell+31.),3.);
-        c+=vec3(.32,.26,.17)*dust*max(.23,halo);
-        gl_FragColor=vec4(c+(random(gl_FragCoord.xy)-.5)*.013,1.);
+        c+=vec3(.36,.36,.34)*dust*max(.32,halo);
+        c=mix(c,c.bgr*vec3(.53,.71,.89)+vec3(.08,.114,.129)*at.y,weather);
+        if(dusk+weather>.0001) {
+          float ratioX=min(1.,.61*ratio);
+          vec2 sky=vec2(.5+(at.x-.5)*ratioX,(at.y-height)*.934+.118);
+          vec3 sunset=texture2D(horizon,sky).rgb;
+          c=mix(c,sunset,dusk);
+          vec2 back=vec2((1.-at.x)*mix(.53,1.,ratioX),.036+.91*at.y);
+          vec3 wash=texture2D(garden,back).rgb;
+          c=mix(c,wash*vec3(.8,.855,.914),weather);
+        }
+        gl_FragColor=vec4(c+(random(gl_FragCoord.xy)-.5)*.013,alpha);
       }`,
 	})
 	const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), material)
@@ -85,7 +124,9 @@ function wall(room: T.Texture) {
 	return mesh
 }
 
-type Timber = { piece: Part; object: T.Mesh<T.BufferGeometry, T.ShaderMaterial> }
+type Prop = T.Mesh<T.BufferGeometry, T.ShaderMaterial>
+type Timber = { piece: Part; object: Prop; centre: T.Vector3 }
+type SetPieces = { post: Prop; stone: Prop; eave: Prop; rain: Prop; wall: Prop; ground: Prop }
 export class Workshop {
 	private renderer: T.WebGLRenderer
 	private scene = new T.Scene()
@@ -93,15 +134,21 @@ export class Workshop {
 	private camera = new T.PerspectiveCamera(22, 1, 360, 78000)
 	private pieces = new T.Group()
 	private model: Model | null = null
+	private projection?: Projection
 	private wood: Timber[] = []
 	private depth = makeShadow()
 	private shadow = shadowMaterial()
 	private light = new T.Texture()
 	private room = new T.Texture()
-	private wall = wall(this.room)
+	private horizon = new T.Texture()
+	private garden = new T.Texture()
+	private wall = wall(this.room, this.horizon, this.garden)
+	private headroom = wall(this.room, this.horizon, this.garden)
+	private pagoda?: Pagoda
+	private streaming?: Promise<void>
 	private grain = randomField()
 	private shared = {
-		sun: { value: new T.Vector3(1.01, 0.942, 1.128).normalize() },
+		sun: { value: new T.Vector3(1.06, 1.04, 0.955).normalize() },
 		lamp: { value: new T.Matrix4() },
 		sunShadow: { value: this.depth.depthTexture },
 		sunDistance: { value: this.depth.texture },
@@ -111,10 +158,30 @@ export class Workshop {
 		sweep: { value: 1 },
 		turn: { value: 0 },
 		opened: { value: 0 },
+		closeup: { value: 0 },
 		widthMm: { value: 1 },
+		dusk: { value: 0 },
+		rain: { value: 0 },
+		clock: { value: 0 },
+		rainEdge: { value: new T.Vector2() },
+		load: { value: 0 },
+		plateShadow: { value: 1 },
+		slide: { value: 0 },
+		postHeight: { value: 0 },
 	}
-	private oldYaw = NaN
-	private oldPull = NaN
+	private oldLight = ''
+	private readonly multisample: boolean
+	private fixtures?: SetPieces
+	private bench: Prop
+	private curls: Prop
+	private ghost?: Prop
+	private footprints = kit.map(() => new T.Vector4(0, 0, 0, 0))
+	table?: Bench
+	get screen() {
+		return screen(this.w, this.h, this.titleBottom, this.toolsTop)
+	}
+	private showTitle = -1
+	private showCaption = -1
 	private titleBottom = 0
 	private toolsTop = 0
 	private w = 0
@@ -123,25 +190,35 @@ export class Workshop {
 	private request = new AbortController()
 	pivot = { x: 0.666, y: 0.46, pitch: 0.282 }
 
-	constructor(canvas: HTMLCanvasElement) {
+	constructor(
+		canvas: HTMLCanvasElement,
+		private refresh: () => void,
+		private failed: () => void,
+	) {
 		this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
+		this.multisample = !!this.renderer.getContext().getContextAttributes()?.antialias
 		this.renderer.info.autoReset = false
 		this.renderer.outputColorSpace = T.LinearSRGBColorSpace
 		this.renderer.setClearColor(0xffffff)
-		this.scene.add(this.wall, this.pieces)
+		this.scene.add(this.wall, this.pieces, this.headroom)
+		const cover = this.headroom
+		cover.name = 'headroom'
+		cover.material.uniforms = { ...this.wall.material.uniforms, mask: cover.material.uniforms.mask }
+		cover.material.transparent = true
+		cover.renderOrder = 7
 		this.pieces.layers.enable(1)
 		this.lamp.layers.set(1)
-		const table = new T.PlaneGeometry(22400, 9000)
+		const table = new T.PlaneGeometry(59000, 14500)
 		table.rotateX(-Math.PI / 2)
 		table.rotateY(-0.185)
-		table.translate(0, -0.04, 1420)
+		table.translate(0, -0.04, 4040)
 		table.setAttribute('wear', new T.BufferAttribute(new Float32Array(4), 1))
-		const bench = new T.Mesh(table, this.material())
+		const bench = (this.bench = new T.Mesh(table, this.material()))
 		bench.material.transparent = true
 		bench.material.depthWrite = false
 		bench.renderOrder = 3
 		this.scene.add(bench)
-		const curls = new T.Mesh(shavings(), this.material())
+		const curls = (this.curls = new T.Mesh(shavings(), this.material()))
 		curls.layers.enable(1)
 		curls.name = 'bench-shavings'
 		curls.material.defines = { SHAVING: 1 }
@@ -160,37 +237,51 @@ export class Workshop {
 			axis.set(0, 0, 0)
 			axis[p.grain] = 1
 			stock.y = (hi[p.grain] - lo[p.grain]) * 0.5
-			// On the transverse arm, bring the paint right up to the lap.
-			stock.z = p.id === 'nidao' ? stock.y - 108 : Math.min(69, stock.y * 0.57)
-			stock.w = p.grain === 'y' ? Math.min(31, stock.y * 0.44) : 12
+			// Mark just outside the actual cheek of the mortise.
+			stock.z = p.id === 'nidao' ? stock.y - 77 : p.id === 'short-x' ? stock.y - 95 : Math.min(69, stock.y * 0.57)
 		}
 		return new T.ShaderMaterial({
 			vertexShader,
-			fragmentShader,
+			fragmentShader: lighting + grainShader,
+			alphaToCoverage: !!p && this.multisample,
 			defines: p ? {} : { TABLE: 1 },
 			uniforms: {
 				...this.shared,
+				coverage: { value: 1 },
+				footprints: { value: this.footprints },
+				clipAt: { value: 10000 },
+				clipBase: { value: -10000 },
 				centre: { value: centre },
 				axis: { value: axis },
 				stock: { value: stock },
 				air: { value: new T.Vector2() },
 				mark: { value: 0 },
+				seated: { value: 0 },
+				registerCut: { value: 0 },
+				pressure: { value: 0 },
+				wet: { value: 0 },
 			},
 		})
 	}
 
-	async load() {
+	async load(chapter: Chapter) {
 		const loader = new T.ImageLoader()
-		const [model, room, light] = await Promise.all([
+		const [model, room, light, horizon, garden] = await Promise.all([
 			fetch(meshUrl, { signal: this.request.signal }).then(async (response) => {
 				if (!response.ok) throw Error('Missing bracket')
 				return decode(new Uint8Array(await response.arrayBuffer()))
 			}),
 			loader.loadAsync(roomUrl),
 			loader.loadAsync(lightUrl),
+			loader.loadAsync(horizonUrl),
+			loader.loadAsync(gardenUrl),
 		])
 		if (this.disposed) return
 		this.model = model
+		this.garden.image = garden
+		this.garden.needsUpdate = true
+		this.horizon.image = horizon
+		this.horizon.needsUpdate = true
 		this.room.image = room
 		this.room.needsUpdate = true
 		this.light.image = light
@@ -198,8 +289,9 @@ export class Workshop {
 		this.light.generateMipmaps = false
 		this.light.minFilter = T.LinearFilter
 		this.light.needsUpdate = true
+		this.projection = new Projection(model)
 		const attrs = {
-			position: new T.BufferAttribute(model.position, 3),
+			position: this.projection.position,
 			normal: new T.BufferAttribute(model.normal, 3, true),
 			wear: new T.BufferAttribute(model.wear, 1, true),
 			uv: new T.BufferAttribute(model.uv, 2, true),
@@ -215,10 +307,70 @@ export class Workshop {
 			object.layers.enable(1)
 			object.name = piece.id
 			this.pieces.add(object)
-			this.wood.push({ piece, object })
+			this.wood.push({ piece, object, centre: centreOf(piece) })
 		}
+		this.table = new Bench(
+			this.camera,
+			model.parts,
+			this.wood.map((k) => k.object),
+		)
+		this.ghost = new T.Mesh(
+			this.wood[0].object.geometry,
+			new T.ShaderMaterial({
+				transparent: true,
+				depthWrite: false,
+				vertexShader: `varying vec3 n,v; attribute float wear; varying float rim; void main(){
+				rim=wear;
+				vec4 p=modelMatrix*vec4(position,1.);
+				n=mat3(modelMatrix)*normal;
+				v=cameraPosition-p.xyz;
+				gl_Position=projectionMatrix*viewMatrix*p;
+			}`,
+				fragmentShader: `varying vec3 n,v; varying float rim; void main(){
+				float edge=pow(1.-abs(dot(normalize(n),normalize(v))),3.);
+				gl_FragColor=vec4(.964,.975,.956,.126+.249*edge+.304*rim);
+			}`,
+			}),
+		)
+		this.ghost.renderOrder = 5
+		this.pieces.add(this.ghost)
+		if (chapter === 'tower') await this.warm()
 	}
 
+	private makeSet() {
+		const add = (geometry: T.BufferGeometry, pedestal = false, shadows = true) => {
+			const mesh = new T.Mesh(
+				geometry,
+				new T.ShaderMaterial({
+					alphaToCoverage: shadows && this.multisample,
+					defines: shadows ? {} : { PAVING: 1 },
+					vertexShader: yardVertex,
+					fragmentShader: lighting + yardShader.replaceAll('WIND_X', String(wind)),
+					side: T.DoubleSide,
+					uniforms: {
+						...this.shared,
+						pedestal: { value: Number(pedestal) },
+						wallSection: { value: 0 },
+						roofLine: { value: 0 },
+						coverage: { value: 1 },
+					},
+				}),
+			)
+			if (shadows) mesh.layers.enable(1)
+			this.pieces.add(mesh)
+			return mesh
+		}
+		const rain = showers(this.shared)
+		this.pieces.add(rain)
+		return {
+			post: add(support(), true),
+			stone: add(plinth()),
+			eave: add(roof()),
+			wall: add(rainGarden()),
+			ground: add(paving(), false, false),
+			rain,
+		}
+	}
 	resize(width: number, height: number, titleBottom: number, toolsTop: number) {
 		if (width < 1 || height < 1) return
 		if (titleBottom) this.titleBottom = titleBottom
@@ -233,10 +385,10 @@ export class Workshop {
 		this.wall.material.uniforms.ratio.value = width / height
 	}
 
-	private sunlight(y: number) {
+	private sunlight(y: number, sceneDepth: number, refresh: boolean) {
 		const { lamp, renderer, shared, scene } = this
-		const mid = new T.Vector3(0, 1023 + y * 0.5, 0)
-		const radius = 2120 + y * 0.46
+		const mid = new T.Vector3(0, 1023 + y * 0.5 - sceneDepth * 0.4, 0)
+		const radius = 2280 + y * 0.48 + sceneDepth * 0.7
 		lamp.position.copy(mid).addScaledVector(shared.sun.value, 7100)
 		lamp.lookAt(mid)
 		lamp.right = lamp.top = radius
@@ -245,6 +397,7 @@ export class Workshop {
 		lamp.updateMatrixWorld()
 		shared.lamp.value.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse)
 		shared.widthMm.value = 2 * radius
+		if (!refresh) return
 		renderer.setRenderTarget(this.depth)
 		scene.overrideMaterial = this.shadow
 		renderer.render(scene, lamp)
@@ -252,36 +405,243 @@ export class Workshop {
 		scene.overrideMaterial = null
 	}
 
-	draw(pose: Pose, time: number) {
+	// A direct jump from the first chapter can outrun the exterior download.
+	// Hold the last view and resume the move from its start when it is ready.
+	canPullBack() {
+		if (this.pagoda) return true
+		this.captions(0, 0)
+		void this.warm()
+		return false
+	}
+	private captions(title: number, caption: number) {
+		if (title === this.showTitle && caption === this.showCaption) return
+		this.showTitle = title
+		this.showCaption = caption
+		const style = this.renderer.domElement.parentElement?.style
+		style?.setProperty('--dg-title', String(title))
+		style?.setProperty('--dg-body', String(caption))
+	}
+	private warm() {
+		if (this.streaming) return this.streaming
+		const { clientWidth: w, clientHeight: h } = this.renderer.domElement
+		const { phone, low } = this.w ? this.screen : screen(w, h, 0, 0)
+		const small = phone || low || window.matchMedia('(pointer: coarse)').matches
+		return (this.streaming = Pagoda.make(small, this.renderer, this.grain, this.request.signal)
+			.then((t) => {
+				if (!t) return
+				this.pieces.add(t.group)
+				this.pagoda = t
+				this.refresh()
+			})
+			.catch(() => {
+				if (!this.disposed) this.failed()
+			}))
+	}
+	draw(pose: Pose, time: number, change?: Change, hand?: Carry, selected = -1, returning?: Carry) {
 		if (!this.model || !this.w || this.disposed) return
-		const { renderer, shared } = this
+		const { renderer, shared, screen: s } = this
 		renderer.info.reset()
-		const y = lifts(pose.pull),
-			active = movingLayer(pose.pull)
-		this.pivot = frame(this.camera, this.w, this.h, pose, this.model.parts, y, this.titleBottom, this.toolsTop)
-		this.wall.material.uniforms.clock.value = time
+		const f = change?.progress ?? 1,
+			prev = change?.from ?? pose
+		const mix = (a: number, b: number) => blend(a, b, f)
+		const weight = (id: Chapter) => mix(Number(prev.chapter === id), Number(pose.chapter === id))
+		const play = (p: Pose, chapter: Chapter, otherwise: number) => (p.chapter === chapter ? p.action : otherwise)
+		const phase = (id: Chapter, otherwise: number) => mix(play(prev, id, otherwise), play(pose, id, otherwise))
+		const fit = weight('fit'),
+			press = weight('press'),
+			reach = weight('reach'),
+			shake = weight('shake'),
+			tower = weight('tower')
+		const lab = press + reach + shake
+		if (lab + tower > 0) this.warm()
+		const retreat = phase('tower', 0)
+		// When entering from the rain or load chapter, lower the section
+		// before bringing up the exterior. They never draw over each other.
+		const above = ease((tower - 0.4) / 0.6)
+		const cut = 1 - ease(tower / 0.4)
+		const load = phase('press', 1)
+		const travel = reachAt(phase('reach', 1))
+		const y = levels(pose)
+		if (change)
+			levels(prev).forEach((v, i) => {
+				y[i] = mix(v, y[i])
+			})
+		const pull = mix(prev.pull, pose.pull),
+			active = movingLayer(pull)
+		const next = shot(s, pose, this.model.parts)
+		const lens = change ? dissolve(shot(s, prev, this.model.parts), next, f) : next
+		this.pivot = frame(this.camera, s, lens)
+		// Leave the near eave unobstructed. In portrait wait for the top
+		// of the spire to clear the lettering during the pullback.
+		const title =
+			pose.chapter === 'tower' ? (s.phone ? ease((retreat - 0.816) / 0.166) : ease((retreat - 0.06) / 0.219)) : 1
+		const caption =
+			pose.chapter === 'tower' ? (s.phone ? ease((retreat - 0.903) / 0.094) : ease((retreat - 0.714) / 0.261)) : 1
+		this.captions(title, caption)
+		const yaw = lens.yaw
+		this.pieces.rotation.y = shared.turn.value = yaw
+		const slide = mix(prev.base, pose.base) * (1 - 0.78 * phase('shake', 0))
+		this.pieces.position.x = shared.slide.value = slide
+		const slip = mix(prev.slip, pose.slip),
+			tilt = swayAt(slip)
+		this.wall.material.uniforms.clock.value = shared.clock.value = time
+		this.wall.material.uniforms.weather.value = shared.rain.value = reach
 		this.wall.material.uniforms.pitch.value = this.pivot.pitch - 0.283
-		this.pieces.rotation.y = shared.turn.value = pose.yaw
+		this.wall.material.uniforms.dusk.value = tower
+		this.wall.material.uniforms.height.value = 1 - lens.cy + (Math.tan(lens.pitch) * lens.distance) / lens.span
+		// In portrait the lifted timbers pass out of focus under the copy.
+		// Continue the same window up to the header, with a soft edge.
+		const mask = s.phone ? weight('open') * ease(pull / 0.079) * (1 - overview(pull)) + shake * phase('shake', 0) : 0
+		this.headroom.visible = mask > 0.0001
+		this.headroom.material.uniforms.mask.value.set(
+			mask,
+			1 - Math.min(0.39, this.titleBottom / s.h + 0.064 - 0.049 * shake),
+		)
 		shared.sweep.value = ease(time / 4.6)
-		shared.opened.value = pose.pull
-		const marking = this.wood.find((t) => t.piece.level === active && !t.piece.id.endsWith('-1'))
-		for (const { object, piece } of this.wood) {
+		shared.opened.value = pull
+		shared.closeup.value = weight('open') * ease(pull / 0.09) * (1 - overview(pull)) + phase('shake', 0)
+		shared.load.value = load * press
+		shared.dusk.value = tower
+		shared.sun.value.set(1.06, 1.04, 0.955 - 0.22 * reach).normalize()
+		if (this.pagoda) {
+			shared.sun.value.lerp(this.pagoda.sun.clone().applyAxisAngle(up, yaw), tower).normalize()
+			this.pagoda.frame(this.camera, time, above, retreat, shared.viewport.value, towerSpan(s))
+		}
+		shared.plateShadow.value = 1 - lab - tower
+		const stage = lab + tower
+		const post = (shared.postHeight.value = blend(942, postH, reach + tower))
+		const floor = -(post + 376.5) * stage
+		this.bench.position.y = floor
+		this.curls.position.y = floor
+		this.bench.visible = tower + reach < 1
+		this.curls.visible = stage < 0.01 && fit < 0.1
+		this.bench.material.uniforms.coverage.value = 1 - tower - reach
+		if (stage > 0 && !this.fixtures) this.fixtures = this.makeSet()
+		const edge = setback(travel)
+		this.projection?.move(travel)
+		if (this.fixtures) {
+			const set = this.fixtures
+			const show = (prop: Prop, v: number) => {
+				prop.visible = v > 0.001
+				prop.material.uniforms.coverage.value = v
+			}
+			show(set.post, stage)
+			set.post.scale.y = post / postH
+			show(set.stone, lab * cut)
+			set.stone.position.y = postH - post
+			show(set.wall, reach * cut)
+			set.wall.material.uniforms.wallSection.value = 1
+			set.eave.material.uniforms.roofLine.value = 1
+			show(set.ground, reach * cut)
+			set.ground.material.transparent = true
+			set.ground.material.depthWrite = false
+			set.ground.renderOrder = 2
+			set.rain.visible = reach * cut > 0
+			show(set.eave, (press + reach) * cut)
+			// The last third of the push settles the contact planes.
+			const rise = y[15] + (1 - ease(load / 0.36)) * 923 + edge * Math.tan(eave.slope)
+			set.eave.position.set(0, rise, -edge)
+			shared.rainEdge.value.set(overhang - edge, drip + rise)
+		}
+		const markLevel = active === 7 || active === 4 ? active - 1 : active
+		const marking = this.wood.find((t) => t.piece.level === markLevel && !t.piece.id.endsWith('-1'))
+		for (const v of this.footprints) v.w = 0
+		for (const { object, piece, centre } of this.wood) {
 			const i = piece.level,
 				u = object.material.uniforms
-			object.position.y = y[i]
-			const up = (y[i + 1] ?? y[i]) - y[i],
-				down = y[i] - (y[i - 1] ?? 0)
-			u.air.value.set(1 - Math.exp(-up / 52), 1 - Math.exp(-down / 52))
-			u.mark.value = pose.chapter * Number(piece === marking?.piece)
+			const index = kitIndex(piece.id)
+			const show = (p: Pose) => p.chapter !== 'fit' || i <= 4 || i === 6 || i === 7 || (i === 5 && p.built >= 3)
+			const alpha = mix(Number(show(prev)), Number(show(pose)))
+			object.visible = alpha > 0.001
+			if (!object.visible) continue
+			u.coverage.value = alpha
+			object.position.set(0, y[i], i >= slideLevel ? tilt.travel : 0)
+			object.rotation.set(tilt.angle, 0, 0)
+			if (slip) {
+				object.position.applyQuaternion(object.quaternion)
+				object.position.y += tilt.rise
+			}
+			u.seated.value = 0
+			u.clipAt.value = 10000
+			u.clipBase.value = -10000
+			let mark = weight('open') * (1 - overview(pull)) * Number(piece === marking?.piece)
+			let upAir = 0,
+				downAir = 0
+			if (fit > 0) {
+				const current = pose.chapter === 'fit' ? pose : prev
+				const staying = i <= (kitLayer[current.built - 1] ?? 1)
+				if (index >= 0) {
+					const home = { at: centre, angle: 0, roll: 0, free: 0 }
+					const place = placeOf(piece, current, s, returning?.index === index ? returning : hand)
+					const item = mixPlace(home, place, fit)
+					object.rotation.set(0, item.angle, item.roll, 'ZYX')
+					object.position.add(item.at).sub(centre.clone().applyQuaternion(object.quaternion))
+					u.seated.value = item.free
+					const stock = item.at.clone().applyAxisAngle(up, yaw)
+					this.footprints[index].set(
+						stock.x,
+						stock.z,
+						yaw + item.angle + (piece.grain === 'z' ? Math.PI / 2 : 0),
+						item.free * (1 - ease((item.at.y - 0.5 * (piece.max[1] - piece.min[1])) / 280)),
+					)
+					if (index === (hand?.index ?? (selected >= 0 ? selected : current.built))) mark = fit
+					if (!staying) upAir = downAir = fit
+				}
+				if (i === (kitLayer[current.built - 1] ?? 1) || (i === 5 && current.built === 3) || i === 7) upAir = fit
+				if (i === 5 && current.built === 3) {
+					object.position.y += fit * 148 * (1 - ease((time - this.pinStart) / 0.225))
+				}
+			}
+			if (reach > 0) {
+				// Only the outboard end passes the plane of this elevation.
+				const front = piece.min[2] > 490
+				if (front) {
+					object.position.z -= edge
+					u.coverage.value *= revealSeat(travel)
+					object.visible = u.coverage.value > 0.001
+				}
+				u.clipBase.value = blend(-10000, -1170, reach)
+			}
+			const above = (y[i + 1] ?? y[i]) - y[i],
+				below = y[i] - (y[i - 1] ?? 0)
+			u.air.value.set(Math.max(upAir, 1 - Math.exp(-above / 48)), Math.max(downAir, 1 - Math.exp(-below / 48)))
+			u.pressure.value = press * pressure(load, i)
+			u.registerCut.value = shake * (piece.id === 'liaoyan' ? 1 : piece.id === 'timu' ? -1 : 0)
+			u.wet.value = 0
+			u.mark.value = mark
 		}
-		if (this.oldYaw !== pose.yaw || this.oldPull !== pose.pull) {
-			this.sunlight(y.at(-1)!)
-			this.oldYaw = pose.yaw
-			this.oldPull = pose.pull
+		if (this.ghost) {
+			const first = pose.built === 0
+			const target = this.wood.find((t) => t.piece.id === kit[pose.built])
+			this.ghost.visible = !!target && fit > 0.98 && pose.lean < 0 && (first || !!hand)
+			if (target) this.ghost.geometry = target.object.geometry
 		}
-		film({ camera: this.camera, scene: this.scene, pose, renderer, parts: this.model.parts })
+		// During an orbit the tower and its setting sun rotate together.
+		// Transform the receiver coordinates, but reuse the same depth map.
+		const fixed = tower === 1
+		const lightKey = [
+			fixed ? 0 : yaw,
+			pull,
+			fit,
+			pose.built,
+			pose.lean,
+			load,
+			travel,
+			stage,
+			reach,
+			slip,
+			slide,
+			tower,
+		].join(',')
+		const dirty = this.oldLight !== lightKey || !!(hand || returning || change) || time - this.pinStart < 0.26
+		if (dirty || fixed) {
+			this.sunlight(y.at(-1)!, lab * post + fit * 997, dirty)
+			this.oldLight = hand || returning ? '' : lightKey
+		}
+		film({ camera: this.camera, scene: this.scene, pose, renderer, parts: this.model.parts, hand, lens, time })
 		renderer.render(this.scene, this.camera)
 	}
+	pinStart = -1
 
 	photo() {
 		return this.renderer.domElement.toDataURL('image/jpeg', 0.94)
@@ -292,6 +652,9 @@ export class Workshop {
 		this.depth.dispose()
 		this.shadow.dispose()
 		this.room.dispose()
+		this.horizon.dispose()
+		this.garden.dispose()
+		this.pagoda?.dispose()
 		this.grain.dispose()
 		this.light.dispose()
 		this.scene.traverse((o) => {

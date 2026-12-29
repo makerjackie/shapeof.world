@@ -1,12 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { Ray, Vector3 } from 'three'
+import { Euler, Ray, Vector3 } from 'three'
 import { knock } from './knock'
+import { Projection, firstSeat, revealSeat, setback } from './projection'
+import { ready, wrongWay, joint, loose, landing, type Place } from './assembly'
+import { screen } from './framing'
+import { kit, kitLayer, slideLevel, maxSlip, swayAt, startPose } from './story'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { decode, type Model } from './decode'
 import {
 	arm,
 	begins,
+	compact,
+	revealEnd,
 	course,
 	dragPull,
 	fen,
@@ -27,10 +33,11 @@ beforeAll(async () => {
 })
 
 type Triangle = ReturnType<typeof surface>[number]
-function surface(part: Part) {
+function surface(part: Part, transform?: (v: Vector3) => void) {
 	const tris = []
 	for (let i = part.offset; i < part.offset + part.count; i += 3) {
 		const corners = [0, 1, 2].map((j) => new Vector3().fromArray(data.position, 3 * data.index[i + j]))
+		if (transform) corners.forEach(transform)
 		const [a, b, c] = corners
 		const normal = b.clone().sub(a).cross(c.clone().sub(a))
 		tris.push({
@@ -246,13 +253,151 @@ describe('SY5-W2', () => {
 			}
 		}
 	})
+	it('sits flush where the two short arms meet halfway through their depth', () => {
+		const timber = part('short-x'),
+			mate = part('short-z')
+		const probe = new Ray(new Vector3(0, 480, 0), new Vector3(0, -1, 0))
+		const height = (p: Part) => {
+			const at = new Vector3()
+			for (const {
+				corners: [a, b, c],
+			} of surface(p))
+				if (probe.intersectTriangle(a, b, c, false, at) && Math.abs(at.y - 468) < 5) return at.y
+			throw Error('No joint floor in ' + p.id)
+		}
+		expect(timber.max[1]).toBe(mate.max[1])
+		const half = height(timber) - timber.min[1]
+		expect(half).toBeCloseTo(68.7, 1)
+		expect(half * 2).toBeCloseTo(timber.max[1] - timber.min[1], 1)
+		expect(height(mate) - height(timber)).toBeCloseTo(fit, 1)
+	})
+	it('rests every wrong-way or out-of-order timber on a real contact without penetrating the socket', () => {
+		const pose = startPose('fit')
+		let trials = 0
+		for (let k = 0; k < kit.length; k++) {
+			pose.built = k
+			const placed = data.parts.filter((p) => p.level <= [1, 2, 3, 5, 6][k])
+			const top = placed.flatMap((p) => surface(p)).filter((t) => t.normal.y > 0)
+			for (let i = k; i < kit.length; i++) {
+				if (!wrongWay(i, pose, false)) continue
+				trials++
+				const timber = part(kit[i]),
+					origin = midpoint(timber)
+				const { at, angle, roll } = ready(timber, k, true)
+				const tilt = new Euler(0, angle, roll, 'ZYX')
+				const bottom = surface(timber, (v) => v.sub(origin).applyEuler(tilt).add(at)).filter((t) => t.normal.y < 0)
+				let distance = Infinity
+				for (const a of top)
+					for (const b of bottom) {
+						if (a.x1 < b.x0 || a.x0 > b.x1 || a.z1 < b.z0 || a.z0 > b.z1) continue
+						distance = Math.min(distance, clearance(a, b))
+					}
+				expect(distance, kit[i] + ' after ' + k + ' placements').toBeCloseTo(fit, 1)
+			}
+			expect(part(kit[k]).level).toBe(kitLayer[k])
+		}
+		expect(trials).toBe(12)
+	})
+	// The automatic path includes picking up a wrong piece from either
+	// layout, turning an arm where it is perched, and carrying it back.
+	// Sample the actual cut surfaces, including the other loose timbers.
+	it('clears both the stack and its neighbours during 96 bench movements', () => {
+		const pose = startPose('fit')
+		const tools = kit.map((id) => part(id))
+		const place = (piece: Part, t: Place) => {
+			const rotation = new Euler(0, t.angle, t.roll, 'ZYX'),
+				origin = midpoint(piece)
+			return surface(piece, (v) => v.sub(origin).applyEuler(rotation).add(t.at))
+		}
+		let trials = 0
+		for (const view of [screen(1440, 900, 0, 0), screen(390, 844, 0, 0)]) {
+			const start = tools.map((v, i) => loose(v, i, view, pose.yaw))
+			const bench = tools.map((p, i) => place(p, start[i]))
+			for (let n = 0; n < kit.length; n++) {
+				pose.built = n
+				const stack = data.parts.filter((p) => p.level <= [1, 2, 3, 5, 6][n]).flatMap((p) => surface(p))
+				for (let k = n; k < kit.length; k++) {
+					const timber = tools[k],
+						to = joint(timber),
+						tilt = ready(timber, n, true),
+						high = ready(timber, n, false)
+					const below = stack
+						.concat(bench.flatMap((t, i) => (i >= n && i !== k ? t : [])))
+						.filter((t) => t.normal.y > 1e-8)
+					function sweep(from: Place, target: Place, valid: boolean, back = false) {
+						trials++
+						let minimum = Infinity
+						for (let step = 0; step <= 12; step++) {
+							const bottom = place(timber, landing(from, target, step / 12, valid, back)).filter(
+								(t) => t.normal.y < -1e-8,
+							)
+							for (const a of below)
+								for (const b of bottom) {
+									if (a.x0 > b.x1 || b.x0 > a.x1 || a.z0 > b.z1 || b.z0 > a.z1) continue
+									minimum = Math.min(minimum, clearance(a, b))
+								}
+						}
+						expect(minimum, [view.w, n, timber.id, trials].join(' / ')).toBeGreaterThan(-0.01)
+					}
+					if (k === n) {
+						sweep(start[k], to, true)
+						sweep(high, to, true)
+					}
+					if (wrongWay(k, pose, false)) {
+						sweep(start[k], tilt, false)
+						sweep(high, tilt, false)
+						sweep(tilt, start[k], false, true)
+						if (k === n) sweep(tilt, to, true)
+					}
+				}
+			}
+		}
+		expect(trials).toBe(96)
+	})
+	it('keeps all cheeks clear over the full travel of the magnified sliding plane', () => {
+		const low = data.parts.filter((p) => p.level < slideLevel)
+		const high = data.parts.filter((p) => p.level >= slideLevel)
+		const total = swayAt(maxSlip)
+		// Applying the same rotation about the bearing edge to both groups
+		// is rigid. Only the upper group's translation changes clearance.
+		expect(total.rise).toBeCloseTo(part('pupai').max[2] * Math.sin(total.angle), 6)
+		for (const a of low)
+			for (const b of high) {
+				if (a.min[0] > b.max[0] || a.max[0] < b.min[0]) continue
+				if (a.min[2] > b.max[2] + total.travel || a.max[2] < b.min[2] - total.travel) continue
+				expect(b.min[1] - a.max[1], a.id + ' against ' + b.id).toBeGreaterThan(0.29)
+			}
+	})
+	it('keeps the cutaway clear while extending the arm and when the outboard set first appears', () => {
+		const projection = new Projection({ ...data })
+		const original = data.position
+		try {
+			for (const travel of [0, 0.2, 0.4, 0.6, firstSeat, firstSeat + 0.005, 0.732, 0.84, 0.916, 1]) {
+				projection.move(travel)
+				const current = projection.position.array
+				// Check the actual indexed triangles after the shader-independent
+				// shortening, not just the positions of the two endpoints.
+				data.position = new Float32Array(current)
+				const visible = data.parts.filter((p) => p.min[2] <= 490 || revealSeat(travel) > 0.001)
+				for (const p of visible) {
+					if (p.min[2] <= 490) continue
+					for (const i of new Set(data.index.subarray(p.offset, p.offset + p.count)))
+						data.position[3 * i + 2] -= setback(travel)
+				}
+				expect(checkFit(visible).collisions, 'travel ' + travel).toEqual([])
+			}
+			expect(data.position.every((n, i) => n === original[i])).toBe(true)
+		} finally {
+			data.position = original
+		}
+	})
 	it('rejects reversing the central joint', () => {
 		const mud = part('nidao'),
 			hua = part('hua')
 		expect(checkFit([mud, { ...hua, level: mud.level - 1 }]).collisions).toHaveLength(1)
 	})
-	it('completely releases even the deepest lap when fully open', () => {
-		const y = lifts(1)
+	it('completely releases even the deepest lap before settling into the overview', () => {
+		const y = lifts(revealEnd)
 		for (let i = 1; i <= last; i++) {
 			const below = data.parts.filter((p) => p.level === i - 1)
 			const above = data.parts.filter((p) => p.level === i)
@@ -314,7 +459,7 @@ describe('SY5-W2', () => {
 		// collision detection. Check the order and the release of each gap.
 		expect(lifts(0)).toEqual(gaps.map(() => 0))
 		expect(data.parts.every((p) => p.level >= 0 && p.level <= last)).toBe(true)
-		const end = lifts(1)
+		const end = lifts(revealEnd)
 		for (let i = 1; i <= last; i++) {
 			expect(end[i] - end[i - 1]).toBeCloseTo(gaps[i])
 			if (i < last) expect(begins(i + 1)).toBeLessThan(begins(i))
@@ -322,12 +467,20 @@ describe('SY5-W2', () => {
 			expect(start[i]).toBeCloseTo(start[i - 1])
 		}
 		// Exercise the implementation between all release events as well.
-		// Each separating interval can grow or remain still, never shrink.
+		// All intervals open before they shorten to the compact display.
+		expect(
+			lifts(1)
+				.slice(1)
+				.every((y, i) => y - lifts(1)[i] === compact[i + 1]),
+		).toBe(true)
 		let previous = lifts(0)
 		for (let k = 1; k <= 1000; k++) {
 			const now = lifts(k / 1000)
 			for (let i = 1; i <= last; i++) {
-				if (now[i] - now[i - 1] < previous[i] - previous[i - 1] - 1e-8)
+				if (
+					now[i] < now[i - 1] ||
+					(k / 1000 <= revealEnd ? 1 : -1) * (now[i] - now[i - 1] - previous[i] + previous[i - 1]) < -1e-8
+				)
 					throw Error('Gap ' + i + ' closed at ' + k / 1000)
 			}
 			previous = now

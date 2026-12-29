@@ -17,44 +17,58 @@ export const section = {
 	seat: 170.6,
 } as const
 
-/** A gap *between* two courses. The plate is fixed. Open from the top down.
- * Each moving part carries everything above it by exactly the same distance.
- * Reversing a drag traverses precisely the same path, even mid-lift. */
-export const gaps = [0, 123, 152, 213, 209, 135, 151, 387, 245, 142, 182, 364, 330, 190, 247, 190, 529] as const
+/** The gap above course i-1 opens only after the higher joint has
+ * released. In the last few centimetres of travel the camera pulls back
+ * and the separated groups nest closer, leaving the pegs by their seats.
+ * At every position, including this return, all relative lifts are >= 0. */
+export const gaps = [0, 149, 238, 723, 339, 498, 645, 504, 442, 237, 245, 452, 344, 260, 254, 246, 578] as const
+export const compact = [0, 12, 145, 202, 202, 12, 102, 361, 12, 107, 145, 313, 82, 157, 91, 144, 353] as const
 export const last = gaps.length - 1
 export const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 export const ease = (v: number) => {
 	const t = clamp(v)
 	return t * t * (3 - 2 * t)
 }
-// Start the upper stack a little sooner so the main lap is legible
-// halfway through the gesture. Adjacent lifts overlap in time.
-const duration = 0.18
-export function begins(i: number) {
-	const cross = 7
-	return i >= cross
-		? (0.342 * (last - i)) / (last - cross)
-		: 0.342 + ((1 - duration - 0.342) * (cross - i)) / (cross - 1)
-}
+export const blend = (a: number, b: number, t: number) => a + (b - a) * t
+
+// Longer strokes at the two crosses give the hand time to stop there.
+// The pin layers still each have their own release and their own sound.
+export const revealEnd = 0.903
+const stops = [
+	revealEnd,
+	0.873,
+	0.827,
+	0.712,
+	0.669,
+	0.637,
+	0.506,
+	0.457,
+	0.424,
+	0.382,
+	0.33,
+	0.257,
+	0.217,
+	0.165,
+	0.119,
+	0.07,
+	0,
+] as const
+export const begins = (i: number) => stops[i]
+export const overview = (open: number) => ease((open - revealEnd) / (1 - revealEnd))
 export function lifts(open: number) {
 	const y = [0]
+	const settle = overview(open)
 	for (let i = 1; i <= last; i++) {
-		const phase = (open - begins(i)) / duration
-		y.push(y[i - 1] + ease(phase) * gaps[i])
+		// Dwell with both shoulders exposed before following the next seat.
+		const end = i === 3 ? 0.783 : i === 6 ? 0.574 : begins(i - 1)
+		const phase = (open - begins(i)) / (end - begins(i))
+		y.push(y[i - 1] + ease(phase) * blend(gaps[i], compact[i], settle))
 	}
 	return y
 }
-export function focus(open: number) {
-	return open < 0.435 ? 'lift' : open < 0.66 ? 'lap' : 'pins'
-}
 export function movingLayer(open: number) {
-	if (focus(open) === 'lap') return 6
-	if (focus(open) === 'pins') return open < 0.82 ? 5 : 1
-	let best = last
-	for (let i = last - 1; i > 0; i--) {
-		if (open > (begins(i) + begins(i + 1) + duration) * 0.5) best = i
-	}
-	return best
+	for (let i = last; i > 1; i--) if (open < stops[i - 1]) return i
+	return 1
 }
 /** The first closes at the bottom. A long movement can seat several in a single frame. */
 export function landings(before: number, after: number) {
