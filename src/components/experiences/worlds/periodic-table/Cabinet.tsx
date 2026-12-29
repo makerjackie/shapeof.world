@@ -25,8 +25,8 @@ const Cell = memo(function Cell({ e, name, label, value, en, dim, here, out, sha
 })
 
 /**
- * All 118 cases in the shape of the table. The wood, the cases and the bay for the title share one grid,
- * so the table always fits the screen: wide cases on a desk, slim ones on a phone.
+ * Keep all 118 cases in their columns. On a phone the shelves move
+ * under the fixed preview, so even the end cases have a full touch target.
  */
 export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, opening, inert, onPreview, onChoose, onTouched, children }: {
   look: Look; preview: Element; out?: string; celsius: number; en: boolean; nameOf: (e: Element) => string
@@ -37,21 +37,38 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
   children: ReactNode
 }) {
   const grid = useRef<HTMLDivElement>(null)
-  /** Cases too small for a fingertip: sliding over them picks, a second tap takes the element out. */
+  const shelves = useRef<HTMLDivElement>(null)
+  /** On a phone the first tap previews, the second takes the element out. */
   const [slim, setSlim] = useState(false)
   const before = useRef<string | null>(null), wait = useRef(0), pressed = useRef('')
   const latest = useRef({ slim, preview, onPreview, onChoose })
   latest.current = { slim, preview, onPreview, onChoose }
 
   useLayoutEffect(() => {
-    const node = grid.current?.querySelector<HTMLElement>('.pm-cell')
-    if (!node || typeof ResizeObserver === 'undefined') return
-    const read = () => { if (node.offsetWidth) setSlim(Math.min(node.offsetWidth, node.offsetHeight) < 38) }
+    const shelf = shelves.current, node = shelf?.querySelector<HTMLElement>('.pm-cell')
+    if (!shelf || !node || typeof ResizeObserver === 'undefined') return
+    // The shelf has no box when the whole table fits. Reveal a new lesson
+    // or a returned piece, without following the automatic preview carousel.
+    const read = () => {
+      if (!node.offsetWidth) return
+      setSlim(shelf.clientWidth > 0 || Math.min(node.offsetWidth, node.offsetHeight) < 38)
+      if (inert || !shelf.clientWidth) return
+      const here = shelf.querySelector<HTMLElement>('.pm-cell[data-here]')
+      if (!here) return
+      const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = here
+      if (x < shelf.scrollLeft || x + w > shelf.scrollLeft + shelf.clientWidth) {
+        shelf.scrollLeft = x - (shelf.clientWidth - w) / 2
+      }
+      if (y < shelf.scrollTop || y + h > shelf.scrollTop + shelf.clientHeight) {
+        shelf.scrollTop = y - (shelf.clientHeight - h) / 2
+      }
+    }
     read()
     const watch = new ResizeObserver(read)
     watch.observe(node)
+    watch.observe(shelf)
     return () => watch.disconnect()
-  }, [])
+  }, [look, inert])
   useEffect(() => {
     // A menu that closes leaves the mouse resting on some case. That is not a visitor pointing at it.
     const down = (event: globalThis.PointerEvent) => { pressed.current = `${event.clientX},${event.clientY}` }
@@ -64,6 +81,8 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
     return symbol ? elements.find(e => e.symbol === symbol) : undefined
   }
   const slide = (event: PointerEvent) => {
+    // Native pans can deliver a few pointermoves before pointercancel.
+    if (event.pointerType === 'touch' && shelves.current?.clientWidth) return
     const e = under(event.clientX, event.clientY)
     if (e && e.symbol !== latest.current.preview.symbol) onPreview(e)
   }
@@ -126,7 +145,14 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
     style={look === 'heat' ? { '--ember': ember(warmth), '--glow': glow } as CSSProperties : undefined}>
     <div ref={grid} className="pm-cabinet" data-slim={slim || undefined} role="group" aria-label={en ? 'The 118 elements' : '118 种元素'}
       onKeyDown={arrows}
-      onPointerDownCapture={ev => { before.current = latest.current.preview.symbol; if (slim && ev.isPrimary && (ev.target as HTMLElement).closest('.pm-cell')) { onTouched(); slide(ev) } }}
+      onPointerDownCapture={ev => {
+        before.current = latest.current.preview.symbol
+        if (slim && ev.isPrimary && (ev.target as HTMLElement).closest('.pm-cell')) {
+          onTouched()
+          slide(ev)
+        }
+      }}
+      onPointerCancel={() => { before.current = null }}
       onPointerMove={ev => { if (slim && ev.isPrimary && ev.buttons && (ev.target as HTMLElement).closest('.pm-cell')) slide(ev) }}
       onPointerOver={ev => {
         if (slim || ev.pointerType !== 'mouse' || pressed.current === `${ev.clientX},${ev.clientY}`) return
@@ -135,13 +161,15 @@ export function Cabinet({ look, preview, out, celsius, en, nameOf, matches, open
         if (e && !(matches && !matches.has(e.symbol))) wait.current = window.setTimeout(() => { onTouched(); onPreview(e) }, 60)
       }}
       onPointerLeave={() => clearTimeout(wait.current)}>
-      <div className="pm-wood" aria-hidden="true"><i/><i/></div>
       <div className="pm-bay">{children}</div>
-      {tableSeries.map(row => <div key={row.name} className="pm-row-note" style={{ gridColumn: '1 / 4', gridRow: row.row }}>
-        <b>{en ? (row.name === '镧系' ? 'Lanthanides' : 'Actinides') : row.name}</b><span>{row.first}–{row.last}</span>
-      </div>)}
-      {tableSeries.map(row => <div key={row.first} className="pm-gap" style={{ gridColumn: 3, gridRow: row.period }} aria-hidden="true"><span>{row.first}<br/>{row.last}</span></div>)}
-      {cases}
+      <div ref={shelves} className="pm-shelves">
+        <div className="pm-wood" aria-hidden="true"><i/><i/></div>
+        {tableSeries.map(row => <div key={row.name} className="pm-row-note" style={{ gridColumn: '1 / 4', gridRow: row.row }}>
+          <b>{en ? (row.name === '镧系' ? 'Lanthanides' : 'Actinides') : row.name}</b><span>{row.first}–{row.last}</span>
+        </div>)}
+        {tableSeries.map(row => <div key={row.first} className="pm-gap" style={{ gridColumn: 3, gridRow: row.period }} aria-hidden="true"><span>{row.first}<br/>{row.last}</span></div>)}
+        {cases}
+      </div>
       <div className="pm-dusk" aria-hidden="true"/>
     </div>
   </div>

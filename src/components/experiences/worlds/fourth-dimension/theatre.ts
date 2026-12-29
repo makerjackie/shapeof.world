@@ -130,7 +130,7 @@ export class Theatre {
 
   constructor(private canvas: HTMLCanvasElement, private host: HTMLElement, files: RoomFiles & { skin: string }, readonly live: Live) {
     this.small = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
-    this.stage = new Stage(canvas, 4); this.stage.fade = 0; const l = this.light
+    this.stage = new Stage(canvas, 4); const l = this.light
     const flat = (n: number) => new T.WebGLRenderTarget(n, n, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, depthBuffer: false })
     this.cast = flat(this.small ? 512 : 1024); this.dark = flat(this.small ? 512 : 1024); l.uniforms.uCastPixels.value = this.cast.width; l.uniforms.uCast.value = this.cast.texture; l.uniforms.uDark.value = this.dark.texture; l.uniforms.uEnv.value = this.env.texture as unknown as T.CubeTexture
     this.sheet = new Sheet(l, this.small ? 0.5 : 0.75); this.block3 = new Block(l, 3, HALF3); this.block4 = new Block(l, 4, HALF4); this.ball3 = new Ball(l, BALL3, true); this.ball4 = new Ball(l, BALL4, false)
@@ -140,12 +140,13 @@ export class Theatre {
     this.castScene.add(this.block3.shade, this.block4.shade, this.ball3.shade, this.ball4.shade, this.lantern.shade, this.ghost4.shade, this.flatNet.shade, this.net.shade, this.token.shade)
     this.watch = new ResizeObserver(() => this.fit()); this.watch.observe(host); this.stopHands = this.hands(); this.fit()
     void Promise.all([openRoom(files, l), new T.TextureLoader().loadAsync(files.skin)]).then(([room, skin]) => {
-      if (this.closed) { room.dispose(); return }
+      if (this.closed) { room.dispose(); skin.dispose(); return }
       skin.colorSpace = T.NoColorSpace; this.room = room; this.scene.add(room.room); this.sheet.light(room); this.duck = new Duck(l, room.duck, skin); this.scene.add(this.duck.group); this.castScene.add(this.duck.shade)
+      // The site holds its poster until it sees a picture. The first frame needs the lit room, including its reflections.
+      this.last = performance.now()
+      const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.step(now) }
+      this.raf = requestAnimationFrame(loop)
     }).catch(() => { this.failed() })
-    this.last = performance.now()
-    const loop = (now: number) => { this.raf = requestAnimationFrame(loop); if (document.hidden) { this.last = now; return } this.step(now) }
-    this.raf = requestAnimationFrame(loop)
   }
   failed: () => void = () => {}
   get narrow() { return this.wide <= 720 || this.wide / this.tall < 0.9 }
@@ -161,7 +162,7 @@ export class Theatre {
     if (this.fine.tick(delta)) { this.counted = 0; this.slow = 0; this.fit() }
     // A machine that cannot keep up gets a softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, 0.05); this.counted++
-    if (this.counted > 80 && this.stage.fade > 0.99 && this.slow > 0.0215 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
+    if (this.counted > 80 && this.slow > 0.0215 && this.quality > 0.3) { this.quality *= 0.72; this.counted = 0; this.slow = 0; this.fit() }
     this.play(delta); this.onTick(delta); this.paint(delta); this.fine.show(this.stage.gl)
   }
 
@@ -192,7 +193,6 @@ export class Theatre {
 
   private paint(delta: number) {
     const l = this.live, { stage, light } = this, u = light.uniforms, key = `${l.mode}-${l.place}`
-    if (this.room) stage.fade = Math.min(1, stage.fade + delta / 0.9)
     if (this.key !== key) { this.key = key; this.sheet.show(l.mode === 'reach' ? 'vault' : l.mode === 'pass' || l.place === 'room' ? 'town' : 'blank') }
     const dusk = key === 'shadow-paper' ? 1 : 0; this.night = l.still ? dusk : this.night + clamp(dusk - this.night, -delta / 1.1, delta / 1.1); const n = ease(this.night)
     u.uDay.value = 1 - 0.955 * n; u.uCandle.value = n * (l.still ? 1 : 1 + 0.035 * Math.sin(this.seconds * 11) + 0.03 * Math.sin(this.seconds * 17.3)); (this.sky.material as T.ShaderMaterial).uniforms.uDay.value = 1 - 0.97 * n; stage.exposure = mix(0.92, 1.12, n)
@@ -311,7 +311,7 @@ export class Theatre {
   }
 
   private draw() {
-    const { stage, light } = this, { gl } = stage, u = light.uniforms, once = this.night + (this.room ? 0 : 100)
+    const { stage, light } = this, { gl } = stage, u = light.uniforms, once = this.night
     if (Math.abs(once - this.envKey) > 0.045 || (once !== this.envKey && (once === 0 || once === 1))) {
       // What glass and metal mirror: the room as it is lit now, without the things floating in it.
       this.envKey = once; const hidden = this.scene.children.filter(o => o !== this.sky && o !== this.sheet.mesh && o !== this.room?.room && o.visible); hidden.forEach(o => { o.visible = false }); const on = u.uCastOn.value; u.uCastOn.value = 0; gl.setClearColor(0, 1); gl.autoClear = true; const own = u.uEnv.value; u.uEnv.value = null; this.eyes.update(gl, this.scene); u.uEnv.value = own; gl.autoClear = false; u.uCastOn.value = on; hidden.forEach(o => { o.visible = true })
@@ -370,7 +370,7 @@ export class Theatre {
     return () => { canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointercancel', lift); canvas.removeEventListener('wheel', wheel) }
   }
 
-  snapshot(): string | null { try { this.paint(1 / 60); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
+  snapshot(): string | null { if (!this.room) return null; try { this.paint(1 / 60); return this.canvas.toDataURL('image/jpeg', 0.92) } catch { return null } }
   dispose() {
     this.closed = true; cancelAnimationFrame(this.raf); this.watch.disconnect(); this.stopHands(); this.room?.dispose(); this.duck?.dispose()
     for (const x of [this.sheet, this.block3, this.block4, this.ball3, this.ball4, this.lantern, this.ghost4, this.flatNet, this.net, this.token, this.candle, this.dust, this.env, this.cast, this.dark, this.stage]) x.dispose(); this.sky.geometry.dispose(); (this.sky.material as T.Material).dispose()

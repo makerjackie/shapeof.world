@@ -106,6 +106,30 @@
 .uke-world .uke-extras button svg { width: 17px; height: 17px; }
 .uke-world .uke-extras button:is(:hover, [aria-pressed='true']) { border-color: var(--uke-accent); color: var(--uke-accent); }
 
+/* Keep the close and import controls in reach even with a long imported playlist. */
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) or (max-height: 510px) {
+  .uke-world .wk-card {
+    --uke-above-rail: 76px;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / 1fr auto;
+    bottom: calc(var(--wk-rail) + var(--uke-above-rail));
+    max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - var(--uke-above-rail));
+    padding: 10px 12px 12px;
+    overflow: hidden;
+  }
+  .uke-world .wk:has(.wk-transport) .wk-card { --uke-above-rail: 148px; }
+  .uke-world .wk-card-head { grid-area: 1 / 2; }
+  .uke-world .wk-card h3 { grid-area: 1 / 1; align-self: center; margin: 0 6px; }
+  .uke-world .wk-card-body { grid-column: 1 / -1; grid-template-rows: minmax(0, 1fr) auto; gap: 4px; }
+  .uke-songs { overflow-y: auto; overscroll-behavior: contain; grid-auto-rows: max-content; gap: 2px; }
+  .uke-world .uke-songs li > button:first-child { min-height: 44px; padding: 3px 7px; }
+  .uke-extras { flex-wrap: nowrap; gap: 5px; padding-top: 8px; }
+  .uke-world .uke-extras button { flex: 1 0 auto; padding: 0 4px; gap: 4px; }
+}
+@container (max-width: 378px) {
+  .uke-world .uke-extras button { flex-direction: column; padding: 5px 3px; gap: 2px; border-radius: 13px; font-size: 12px; }
+}
+
 .uke-tabwrap { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 142px); display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--uke-line); border-radius: 18px; background: rgb(var(--uke-paper)); transform: translateX(-50%); }
 .uke-tab { width: min(560px, 60cqw); aspect-ratio: 668 / 176; cursor: pointer; }
 .uke-diagram { width: 62px; height: auto; }
@@ -144,9 +168,26 @@
   .uke-diagram { width: 60px; }
 }
 
+@container (max-width: 720px) and (orientation: portrait) {
+  .uke-songs { max-height: max(182px, 30cqh); }
+}
+@container (max-height: 740px) and (orientation: portrait) {
+  /* The selected title is already in the list when the player is open. */
+  .uke-world[data-player] .wk:has(.wk-card) .wk-title { visibility: hidden; }
+}
+@container (max-height: 610px) and (orientation: portrait) {
+  .uke-world .wk:has(.wk-card) .wk-title.is-opening { top: var(--wk-top); }
+  .uke-world .wk:has(.wk-card) .wk-title.is-opening h1 { font-size: 26px; margin-bottom: 3px; }
+}
+
 /* Phones held sideways. */
 @container (max-height: 510px) and (orientation: landscape) {
   .uke-world .wk-title.is-opening { top: calc(var(--wk-top) - 2px); }
+  .uke-world .wk:has(.wk-card) .wk-title { max-width: 34cqw; }
+  .uke-world .wk:has(.wk-card) .wk-title.is-opening h1 { font-size: clamp(23px, 4cqw, 31px); }
+  .uke-world .wk-card { --uke-above-rail: 54px; left: auto; top: auto; width: min(430px, 57cqw); }
+  .uke-world .wk:has(.wk-transport) .wk-card { --uke-above-rail: 103px; bottom: calc(var(--wk-rail) + var(--uke-above-rail)); }
+  .uke-songs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .uke-world .wk-title.is-opening h1 { font-size: 31px; }
   .uke-rate { left: var(--wk-start); top: calc(var(--uke-beside, 60cqh) + 9px); width: auto; flex-direction: row; align-items: flex-end; gap: 22px; }
   .uke-rate p { min-width: 92px; }
@@ -158,6 +199,12 @@
   .uke-words { left: var(--wk-start); top: calc(var(--uke-beside, 60cqh) + 12px); font-size: 25px; }
   .uke-tabwrap { bottom: calc(var(--wk-rail) + 100px); }
   .uke-tab { width: 340px; height: 106px; aspect-ratio: auto; }
+}
+
+@container (max-height: 355px) and (orientation: landscape) {
+  .uke-world .wk-card { padding-block: 4px 7px; max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - var(--uke-above-rail) + 10px); }
+  .uke-world .uke-songs li > button:first-child { line-height: 1.25; padding-block: 2px; }
+  .uke-extras { padding-top: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -262,6 +262,10 @@ dialog[open]{animation:appear .2s ease-out}
  #params{margin:5px 0 9px;gap:5px}
  #desk h2{display:none}
 }
+@container ((max-height:725px) or (max-width:380px)) and (max-aspect-ratio:9/10){
+ #event h2{font-size:clamp(22px,6.5cqw,26px);line-height:1.18;margin:7px 0 5px}
+ #event p{line-height:1.55}
+}
 @container (max-width:365px){#guide{font-size:10px}}
 @container (max-height:510px) and (orientation:landscape){
  #tg{--rail:7px;--edge:18px;--start:26px}

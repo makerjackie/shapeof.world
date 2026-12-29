@@ -46,7 +46,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
     if (live.current.mode === 'now') setBorn((performance.now() - opened.current) / 1000 * PER_SECOND)
     const r = t.round, sides = r?.phase === 'done' ? r.sides() : null
     look(old => {
-      const next: Seen = { ...old, ready: t.ready, empty: t.life ? t.life.waiting(secondAt(live.current.at)) : 0 }
+      const next: Seen = { ...blank, left: live.current.loose, ready: t.ready, empty: t.life ? t.life.waiting(secondAt(live.current.at)) : 0 }
       if (r) Object.assign(next, { phase: r.phase, left: r.left, waited: Math.max(0, Math.floor(r.waited / 60)), news: r.news, fresh: r.cell.time - r.newsAt < 170, skipped: r.skipped, alone: r.alone })
       if (sides && t.life) { next.a = sides.filter(s => s < 0).length; next.b = 92 - next.a; const { chains } = t.life, names = [...new Set(chromosomes.map(c => c.name))]; next.odd = names.filter((_, kind) => chains.filter((c, i) => c.kind === kind && sides[i] < 0).length !== 2).join('、') }
       return (Object.keys(next) as (keyof Seen)[]).every(k => next[k] === old[k]) ? old : next
@@ -57,6 +57,7 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
   useEffect(() => {
     opened.current = performance.now(); let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, lifeUrl, live.current) } catch (e) { console.error(e); setBroken(true); return }
+    t.onRound = () => { look({ ...blank, ready: t.ready, left: t.live.loose }) }
     t.onTick = tick; t.onBroken = () => setBroken(true); t.onPluck = (c, tight) => { harp.current?.pluck(chromosomes[c].kind, tight ? 1 : 0.55); if (tight) harp.current?.pluck(Math.max(0, chromosomes[c].kind - 5), 0.5, 0.09) }
     t.onMarks = place(marks); return () => { t.dispose(); theatre.current = null }
   }, [tick])
@@ -136,8 +137,8 @@ export function CellDivision({ controls }: { controls: ExperienceControls }) {
         <WorldTitle title={text(say.title)} text={text(say.text)}>{off ? <Action primary icon={ArrowCounterClockwise} onClick={() => again(1)}>{tx('重来，这次等它')}</Action> : null}</WorldTitle>
         <Tabs label={tx('什么时候')} value={ui.set} onChange={set => change({ set })} tabs={[{ id: 'one', label: tx('分开前') }, { id: 'two', label: tx('分开后') }]} />
         <div className="cd-chart" aria-hidden="true" data-experience-overlay="true">
-          {spots.map(s => <span key={s.id} data-odd={s.odd || undefined} style={{ transform: `translate(${s.x}px, ${s.y}px)` }}>{s.name}</span>)}
-          {two && heads.map(h => <b key={h.side} data-odd={off || undefined} style={{ transform: `translate(${h.x}px, ${h.y}px)` }}>{h.side < 0 ? (round ? seen.a : 46) : (round ? seen.b : 46)} {tx('条')}</b>)}
+          {heads.length === (two ? 2 : 1) && spots.map(s => <span key={s.id} data-odd={s.odd || undefined} style={{ transform: `translate(${s.x}px, ${s.y}px)` }}>{s.name}</span>)}
+          {two && heads.length === 2 && heads.map(h => <b key={h.side} data-odd={off || undefined} style={{ transform: `translate(${h.x}px, ${h.y}px)` }}>{h.side < 0 ? (round ? seen.a : 46) : (round ? seen.b : 46)} {tx('条')}</b>)}
         </div>
       </>
     )

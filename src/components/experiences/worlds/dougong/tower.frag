@@ -197,6 +197,12 @@ void main(){
   col+=(tone*lambert+gloss*(.53*glint+.38*edge*lambert))*gold*sun;
   col+=vec3(.015,.018,.027)*edge*occ*sky;
   col+=vec3(1.,.42,.133)*soft;
+  // Match the fired clay on the ridges, end caps and roof slopes.
+  // Retain a little of the reflected sky and the sunset on each course.
+  if(mat>9.5||(mat>1.5&&mat<2.5)){
+    float clay=dot(col,vec3(.24,.68,.08));
+    col=mix(vec3(1.07,1.09,1.07)*clay,col,.2);
+  }
   float dist=length(observer-Q);
   float aerial=(.018*showing+.19*smoothstep(173000.,274000.,dist));
   vec3 color=mix(filmic(col),vec3(.76,.588,.493),aerial);

@@ -63,3 +63,11 @@ describe('everybody has a place', () => {
 it('every step has a view inside the page at every size', () => {
   for (const step of stepIds) for (const [w, h] of [[1440, 900], [390, 844], [360, 640], [844, 390], [667, 375], [820, 1180]]) { const { views } = viewOf(step, w, h, 4); expect(views).toHaveLength(step === 'compare' || step === 'ask' ? 2 : 1); for (const v of views) { expect(v.x1).toBeGreaterThan(v.x0); expect(v.y1).toBeGreaterThan(v.y0); expect(v.room.right - v.room.left).toBeGreaterThan(.2); expect(v.room.bottom - v.room.top).toBeGreaterThan(.4) } }
 })
+
+it('leaves the top floor and lobby between the two bars on short phones', () => {
+  for (const [w, h, header] of [[568, 320, 62], [667, 375, 62], [844, 390, 54]]) {
+    const { room } = viewOf('pick', w, h).views[0]
+    expect(room.top * h).toBeGreaterThanOrEqual(header)
+    expect(room.bottom * h).toBeLessThanOrEqual(h - 51)
+  }
+})

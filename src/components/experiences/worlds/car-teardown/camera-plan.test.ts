@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { momentCamera, planCamera, travel, type CameraRequest, type Lens } from './camera-plan'
 import { journey, places, sequence, systems, type Place } from './journey'
-import { TRANSMISSION_GEOMETRY as G } from './vehicle-spec'
+import { STEERING_GEOMETRY as axle, TRANSMISSION_GEOMETRY as G, VEHICLE_SPEC as car } from './vehicle-spec'
 
 function request(place: Place, width = 1440, height = 900): CameraRequest {
 	return { place, width, height, selected: journey[place].system, separation: 0, wheel: 540, alternate: false, gear: 1, clean: false }
@@ -34,6 +34,28 @@ describe('Inspection camera', () => {
 				expect((1 - centre.y) / 2).toBeCloseTo(lens.cy, 8)
 				expect(Math.abs(centre.z)).toBeLessThan(1)
 			}
+		}
+	})
+	it('keeps the far axle tube out of the differential instructions', () => {
+		// Right and top of the copy in the two languages, in CSS pixels.
+		for (const [w, h, right, top] of [[1440, 900, 428, 96], [1024, 768, 307, 96], [844, 390, 288, 64], [667, 375, 267, 72]]) {
+			const lens = planCamera(request('diff', w, h))
+			const camera = new PerspectiveCamera(36, w / h, 0.01, 100)
+			camera.position.copy(position(lens))
+			camera.lookAt(lens.target)
+			camera.setViewOffset(w, h, w * (0.5 - lens.cx), h * (0.5 - lens.cy), w, h)
+			camera.updateMatrixWorld()
+			const end = car.wheels.rearTrack / 2 - axle.axleTubeInset
+			let clearance = Infinity
+			for (let z = axle.axleHousingLength; z <= end; z += 0.005) {
+				for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
+					const x = car.dimensions.rearAxleX + axle.axleTubeRadius * Math.sin(a)
+					const y = car.wheels.radius + axle.axleTubeRadius * Math.cos(a)
+					const pt = new Vector3(x, y, z).project(camera)
+					clearance = Math.min(clearance, Math.max((1 + pt.x) * w / 2 - right, top - (1 - pt.y) * h / 2))
+				}
+			}
+			expect(clearance).toBeGreaterThan(8)
 		}
 	})
 	it('holds the brake corner in view as the steering rig gives way on a narrow phone', () => {

@@ -82,24 +82,23 @@
 }
 
 @container pm-oven (max-height: 510px) and (orientation: landscape) {
-  .pm-room[data-look='heat'] .pm-bay {
-    grid-template: auto minmax(0, 1fr) / 37% 63%; padding: 0 calc(var(--f) + 8px) 6px 8px; gap: 0;
-  }
-  .pm-room[data-look='heat'] .pm-bay .wk-title { align-self: start; }
-  .pm-room[data-look='heat'] .pm-bay h2 { font-size: clamp(14px, 2cqw, 19px); margin-top: 3px; white-space: normal; }
+  .pm-room[data-look='heat'] .pm-bay { flex-basis: 44cqw; padding: 6px 12px; gap: 0; }
+  .pm-room[data-look='heat'] .pm-bay h2 { font-size: clamp(14px, 2cqw, 19px); margin-top: 3px; }
   .pm-room[data-look='heat'] .pm-bay .wk-title p { display: none; }
-  .pm-heat { display: contents; }
-  .pm-samples { grid-area: 1 / 2 / 3; grid-template-columns: 1.14fr .91fr .84fr 1.25fr; }
+  .pm-heat { flex: 1; min-height: 0; grid-template: minmax(0, 1fr) 34px auto / auto minmax(0, 1fr); gap: 4px; }
+  .pm-samples { grid-column: 1 / -1; grid-template-columns: 1.14fr .91fr .84fr 1.25fr; }
   .pm-samples .wk-action { font: 540 12px/16px var(--wk-font); }
   .pm-world[data-locale='en'] .pm-samples .wk-action { letter-spacing: -.04em; }
   .pm-samples .wk-action > span:not(.sr-only) { justify-self: center; }
   .wk .pm-samples .pm-vapour { bottom: 15px; }
-  .pm-heat output, .pm-heat .wk-slider { grid-area: 2 / 1; }
-  .pm-heat output { align-self: start; margin: -2px 0 0; font-size: 22px; }
+  .pm-heat output { align-self: center; font-size: 22px; }
   .pm-heat .pm-precise { font-size: 19px; }
-  .wk .pm-heat .wk-slider { box-sizing: border-box; padding-block: 0; width: calc(100% - 6px); min-height: 36px; height: 36px; align-self: end; margin-bottom: -6px; }
-  .pm-heat p {
-    position: absolute; top: -6px; left: calc(12 * var(--c)); width: calc(5 * var(--c)); height: var(--r);
-    display: grid; align-content: center; text-wrap: balance; text-align: center; line-height: 1.15; padding: 0 5px; box-sizing: border-box;
-  }
+  .wk .pm-heat .wk-slider { align-self: center; padding-block: 0; width: calc(100% - 6px); }
+  .pm-heat p { grid-column: 1 / -1; text-wrap: balance; text-align: center; line-height: 1.15; padding: 0 5px; }
+}
+
+@container pm-oven ((max-width: 720px) and (min-height: 511px)) or ((max-aspect-ratio: 9/10) and (max-width: 860px)) {
+  .pm-heat { grid-template-rows: minmax(64px, 1fr) 42px auto auto; padding: 0; gap: 4px 6px; }
+  .pm-samples { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pm-heat p { margin: 0; width: auto; justify-self: center; }
 }

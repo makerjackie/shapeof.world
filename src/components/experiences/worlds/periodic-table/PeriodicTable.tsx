@@ -243,7 +243,9 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
   const text = measure ? say(measure.note, measure.noteEn) : look === 'family' ? say(kin.zh, kin.en)
     : look === 'heat' ? say('拖一拖温度，看谁先化掉。', 'Drag the temperature and see who melts first.')
     : look === 'react' ? say('点一个，看它遇到水、氧气或者电会怎样。', 'Pick one and see what water, oxygen or electricity does to it.')
-    : say('118 种元素，都在这个柜子里。\n点一个，拿出来看。', 'All 118 elements in one cabinet.\nPick one and take it out.')
+    : <>{say('118 种元素，都在这个柜子里。', 'All 118 elements in one cabinet.')}<br/>
+      <span className="pm-pick">{say('点一个，拿出来看。', 'Pick one and take it out.')}</span>
+      <span className="pm-swipe">{say('滑动展柜，点一个看看。', 'Swipe around and tap one.')}</span></>
   const story = elementStories[preview.symbol], amount = measure ? valueOf(preview, measure.id) : null
   const share: Record<string, string | number> = { step: 'table', ...look !== 'all' && { look }, ...look === 'family' && { at: preview.symbol },
     ...look === 'heat' && { t: celsius }, ...open && { el: open.e.symbol }, ...open && pane !== 'story' && { pane } }

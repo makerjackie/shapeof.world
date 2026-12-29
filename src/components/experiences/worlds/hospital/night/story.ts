@@ -106,7 +106,13 @@ export function roomFor(stop: NightStop, w: number, h: number, hidden: boolean, 
     if (stop === 'rooms') return { x: .5, y: h < 700 ? .56 : .54, w: .98, h: .5 }
     return h < 700 ? { x: .5, y: .535, w: .98, h: .4 } : { x: .5, y: .525, w: .98, h: .47 }
   }
-  if (screen === 'low') return stop === 'hospital' ? { x: .645, y: .475, w: .6, h: .79 } : stop === 'rooms' ? { x: .645, y: .525, w: .6, h: .7 } : { x: .645, y: .455, w: .6, h: .66 }
+  if (screen === 'low') {
+    if (stop === 'hospital') return { x: .645, y: .475, w: .6, h: .79 }
+    if (stop === 'rooms') return { x: .645, y: .525, w: .6, h: .7 }
+    // Zhou's name above the ward needs to clear the header on a short phone.
+    if (stop === 'morning' || stop === 'change') return { x: .645, y: .47, w: .6, h: Math.max(.5, Math.min(.66, 1 - 145 / h)) }
+    return { x: .645, y: .455, w: .6, h: .66 }
+  }
   // The night line stands on the left, under the words, so the building gets the full height.
   return { x: .655, y: .48, w: .65, h: .8 }
 }

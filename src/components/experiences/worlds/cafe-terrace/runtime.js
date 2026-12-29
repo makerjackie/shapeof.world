@@ -48,15 +48,31 @@ precision highp float;
 layout(location=0) in vec3 aPosition;layout(location=1) in vec3 aNormal;layout(location=2) in vec2 aUV;layout(location=3) in vec3 aColor;layout(location=4) in vec3 aExtra;
 uniform mat4 uVP;uniform float uTime;out vec3 vPos;out vec3 vNormal;out vec2 vUV;out vec3 vColor;out vec3 vExtra;
 void main(){vec3 p=aPosition;if(aExtra.y>1.5&&aExtra.y<2.5){p.x+=sin(uTime*.75+p.z*.4)*.055;p.y+=sin(uTime*.9+p.x)*.035;}if(aExtra.y>2.5&&aExtra.y<3.5){p.y+=sin(uTime*.6+p.x*8.)*.22;p.x+=sin(uTime*.3+p.z)*.1;}if(aExtra.y>3.5){p.x+=sin(uTime*1.2+p.y*7.)*.05;p.y+=sin(uTime*.7+p.x)*.045;}vPos=p;vNormal=aNormal;vUV=aUV;vColor=aColor;vExtra=aExtra;gl_Position=uVP*vec4(p,1.);}`;
+const wallLights=[-14.4,-7,-.2].map(z=>[-4.61,2.45,z]);
+const counterLight=[-8.37,3.1,.32];
 const sceneFS=`#version 300 es
 precision highp float;in vec3 vPos;in vec3 vNormal;in vec2 vUV;in vec3 vColor;in vec3 vExtra;
 uniform sampler2D uTexture;uniform vec3 uEye;uniform float uTime;uniform int uKind;out vec4 outColor;
+float lamplight(vec3 n,vec3 bulb){
+  vec3 ray=bulb-vPos;
+  float d2=max(.01,dot(ray,ray));
+  float facing=max(dot(n,ray)*inversesqrt(d2),0.);
+  return (.13+.87*facing)/(1.+.63*d2);
+}
 void main(){vec4 tex=texture(uTexture,vUV);if(uKind==1){vec3 s=tex.rgb;float star=smoothstep(.67,.93,max(s.r,s.g));s+=star*.025*sin(uTime*.8+vUV.x*128.+vUV.y*99.);outColor=vec4(s,1.);return;}
 vec3 col=vColor;if(uKind==2){col*=tex.rgb;}else{col*=.37+tex.rgb*.87;}
-vec3 N=normalize(vNormal);float diffuse=max(dot(N,normalize(vec3(-.4,1.,.5))),0.);float fill=.75+.25*diffuse;col*=fill;
-float terrace=exp(-pow((vPos.x+3.)*.26,2.))*smoothstep(-21.,-15.,vPos.z)*(1.-smoothstep(4.,10.,vPos.z));float glow=terrace*exp(-max(vPos.y-2.,0.)*.3);col=mix(col,col*vec3(1.22,1.08,.65)+vec3(.018,.01,0.),glow*.65);
+vec3 n=normalize(vNormal)*(gl_FrontFacing?1.:-1.);
+// Cool light from the street, with a warmer return under the awning.
+float diffuse=max(dot(n,normalize(vec3(.38,1.,-.27))),0.);
+vec3 fill=mix(vec3(.58,.65,.78),vec3(.79,.88,1.01),diffuse);
+float across=(vPos.x+3.)*.235;
+float deck=exp(-across*across)*smoothstep(-21.,-15.,vPos.z)*(1.-smoothstep(4.,10.,vPos.z));
+float bounce=deck*exp(-max(vPos.y-2.3,0.)*.34);
+float lamps=${[...wallLights,counterLight].map(p=>'lamplight(n,vec3('+p.join(',')+'))').join('+')};
+col*=fill+vec3(.31,.16,.005)*bounce+vec3(.85,.55,.17)*lamps;
 col=mix(col,vColor*(uKind==2?tex.rgb:(.53+tex.rgb*.67)),vExtra.x);
-float fog=1.-exp(-pow(length(vPos-uEye)*.009,1.6));fog*=1.-vExtra.x*.6;col=mix(col,vec3(.084,.148,.242),fog);
+float fog=1.-exp(-pow(length(vPos-uEye)*.012,1.8));
+col=mix(col,vec3(.077,.142,.26),fog*(1.-vExtra.x*.6));
 outColor=vec4(clamp(col,0.,1.),vExtra.z*(uKind==2?tex.a:1.));}`;
 const postVS=`#version 300 es
 precision highp float;out vec2 vUV;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUV=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
@@ -175,8 +191,8 @@ async function makeWorld(){
  for(let z of [-17.65,-10.8,-3.8,4.45]){w.cylinder([-5.25,3.20,z],[-.8,4.01,z],.028,.028,'#7e793b',6);w.cylinder([-.89,.24,z],[-.89,4.0,z],.039,.039,'#879248',6);}
  await yieldBuild();
  // Curled wall brackets, warm gas lanterns and light pools.
- function lantern(x,y,z,large=false){let s=large?1.25:1;w.box([x,y,z],[.32*s,.50*s,.32*s],'#e6cc78',0,.93);w.box([x,y-.28*s,z],[.4*s,.07*s,.4*s],C.iron);w.box([x,y+.29*s,z],[.46*s,.07*s,.46*s],C.iron);w.cylinder([x,y+.31*s,z],[x,y+.54*s,z],.3*s,.035,C.iron,4);for(let a of [-1,1])for(let b of [-1,1])w.cylinder([x+a*.17*s,y-.25*s,z+b*.17*s],[x+a*.17*s,y+.25*s,z+b*.17*s],.022,.022,C.iron,5);w.sphere([x,y,z],[.10,.19,.1],'#fff1b5',8,6,1);}
- for(let z of [-14.4,-7.0,-.2]){w.cylinder([-5.32,2.82,z],[-4.63,2.82,z],.037,.037,'#778149',6);w.tube([[-5.1,2.7,z],[-4.96,2.43,z],[-4.7,2.45,z],[-4.63,2.8,z]],.025,'#9e9b4d');lantern(-4.61,2.45,z);}
+ function lantern(x,y,z,large=false){let s=large?1.25:1;w.box([x,y,z],[.32*s,.50*s,.32*s],'#ffdf8b',0,.97);w.box([x,y-.28*s,z],[.4*s,.07*s,.4*s],C.iron);w.box([x,y+.29*s,z],[.46*s,.07*s,.46*s],C.iron);w.cylinder([x,y+.31*s,z],[x,y+.54*s,z],.3*s,.035,C.iron,4);for(let a of [-1,1])for(let b of [-1,1])w.cylinder([x+a*.17*s,y-.25*s,z+b*.17*s],[x+a*.17*s,y+.25*s,z+b*.17*s],.022,.022,C.iron,5);w.sphere([x,y,z],[.10,.19,.1],'#fff1b5',8,6,1);}
+ for(const [x,y,z] of wallLights){w.cylinder([-5.32,2.82,z],[-4.63,2.82,z],.037,.037,'#778149',6);w.tube([[-5.1,2.7,z],[-4.96,2.43,z],[-4.7,2.45,z],[-4.63,2.8,z]],.025,'#9e9b4d');lantern(x,y,z);}
  await yieldBuild();
  // A readable (imaginary) painted café sign at the near end.
  labelQuad(w,[-5.29,3.4,4.15],[-5.29,3.4,3.07],[-5.29,4.46,3.07],[-5.29,4.46,4.15],0,.5);
@@ -191,11 +207,11 @@ async function makeWorld(){
  function chair(x,z,rot=0,occupied=false){const o=[x,.22,z],tr=q=>w.transform(q,o,rot);w.cylinder(tr([0,.47,0]),tr([0,.52,0]),.25,.26,'#aa8546',12);w.cylinder(tr([0,.518,0]),tr([0,.525,0]),.215,.215,'#bbab6b',12);
   for(let a of [-1,1])for(let b of [-1,1])w.cylinder(tr([a*.22,0,b*.24]),tr([a*.17,.51,b*.16]),.025,.028,C.wood,6);
   let curve=[];for(let i=0;i<=18;i++){let a=Math.PI*i/18;curve.push(tr([Math.cos(a)*.28,.71+Math.sin(a)*.46,-.23]));}w.tube(curve,.027,'#ae8a48',6);w.cylinder(tr([-.28,.51,-.23]),tr([-.28,.71,-.23]),.029,.028,C.wood,6);w.cylinder(tr([.28,.51,-.23]),tr([.28,.71,-.23]),.029,.028,C.wood,6);
-  let inner=[];for(let i=0;i<=12;i++){let a=Math.PI*i/12;inner.push(tr([Math.cos(a)*.18,.68+Math.sin(a)*.31,-.237]));}w.tube(inner,.017,'#927b40',5);w.ellipse([x,.205,z],.37,.31,'#463e32',.18);}
+  let inner=[];for(let i=0;i<=12;i++){let a=Math.PI*i/12;inner.push(tr([Math.cos(a)*.18,.68+Math.sin(a)*.31,-.237]));}w.tube(inner,.017,'#927b40',5);w.ellipse([x,.205,z],.37,.31,'#463e32',.30);}
  function cup(x,y,z){w.cylinder([x,y,z],[x,y+.022,z],.14,.14,'#d5dbb4',12);w.cylinder([x,y+.026,z],[x,y+.15,z],.068,.088,'#e1d9af',12);w.cylinder([x,y+.153,z],[x,y+.155,z],.067,.068,'#513f26',12);let arc=[];for(let i=0;i<12;i++){let a=-Math.PI*.7+i/11*Math.PI*1.4;arc.push([x+.081+Math.cos(a)*.046,y+.09+Math.sin(a)*.048,z]);}w.tube(arc,.012,'#d8d8ac',5);}
  const tables=[];
  function table(x,z,rad=.55,props=true){let y=1.00;w.cylinder([x,.23,z],[x,.96,z],.055,.045,'#4c5440',8);for(let a=0;a<3;a++){let ang=a*Math.PI*2/3;w.tube([[x,.45,z],[x+Math.cos(ang)*.21,.23,z+Math.sin(ang)*.21],[x+Math.cos(ang)*.39,.23,z+Math.sin(ang)*.39]],.025,'#4b5546',6);}
-  w.cylinder([x,y-.043,z],[x,y,z],rad,rad,'#77978b',24);w.cylinder([x,y+.003,z],[x,y+.018,z],rad*.963,rad*.963,'#c5d1b4',24);w.ellipse([x,.211,z],rad*.86,rad*.70,'#344d47',.2);tables.push({x,z,rad});
+  w.cylinder([x,y-.043,z],[x,y,z],rad,rad,'#77978b',24);w.cylinder([x,y+.003,z],[x,y+.018,z],rad*.963,rad*.963,'#c5d1b4',24);w.ellipse([x,.211,z],rad*.86,rad*.70,'#344d47',.33);tables.push({x,z,rad});
   if(props){cup(x+.13,y+.024,z+.08);w.box([x-.19,y+.025,z-.04],[.16,.009,.25],'#dfd0a5',.32);w.cylinder([x-.21,y+.03,z-.18],[x-.21,y+.20,z-.18],.055,.044,'#779883',9);w.tube([[x-.21,y+.19,z-.18],[x-.20,y+.38,z-.17]],.009,'#718449',5);for(let j=0;j<5;j++){let a=j/5*6.28;w.sphere([x-.2+Math.cos(a)*.028,y+.38,z-.17+Math.sin(a)*.03],[.035,.026,.032],j%2?'#e7bd52':'#eed283',6,4);} }
  }
  const layout=[[-2.53,3.58],[-4.05,1.40],[-2.57,-1.2],[-4.02,-3.85],[-2.65,-6.25],[-4.0,-8.9],[-2.56,-11.2],[-4.02,-13.6],[-2.7,-16.0]];
@@ -226,7 +242,7 @@ async function makeWorld(){
  w.box([-8.40,.17,.40],[5.8,.1,8.7],'#746b45');w.box([-8.4,2.3,-4.02],[5.8,4.6,.17],'#8c8148');w.box([-10.43,.77,.02],[1.20,1.12,6.6],'#496450');w.box([-10.43,1.35,.02],[1.45,.11,6.9],'#ada366');
  for(let zz=-2.8;zz<3;zz+=1.1){cup(-10.08,1.41,zz);w.cylinder([-10.73,1.4,zz],[-10.73,1.74,zz],.085,.066,'#517b65',10);}
  for(let yy of [2.0,2.72]){w.box([-11.19,yy,.18],[.41,.13,6.35],'#686b45');for(let zz=-2.7;zz<3.1;zz+=.56)w.cylinder([-11.09,yy+.05,zz],[-11.09,yy+range(.24,.50),zz],.072,.055,pick(['#496d54','#849d6e','#50746c','#8c9665']),8);}
- lantern(-8.37,3.1,.32);w.cylinder([-8.37,3.44,.32],[-8.37,4.6,.32],.023,.023,C.iron,6);
+ lantern(...counterLight);w.cylinder([-8.37,3.44,.32],[-8.37,4.6,.32],.023,.023,C.iron,6);
  labelQuad(w,[-9.70,1.62,-3.913],[-8.5,1.62,-3.913],[-8.5,2.82,-3.913],[-9.70,2.82,-3.913],2,.4);
  labelQuad(w,[-7.5,1.64,-3.911],[-6.28,1.64,-3.911],[-6.28,2.86,-3.911],[-7.5,2.86,-3.911],3,.4);
  w.box([-7.38,.69,-2.28],[1.14,.08,.84],'#a59a69');w.cylinder([-7.38,.2,-2.28],[-7.38,.68,-2.28],.065,.055,C.iron,7);chair(-7.36,-1.5,Math.PI);

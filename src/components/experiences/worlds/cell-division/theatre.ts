@@ -23,6 +23,13 @@ export const stops: [number, number][] = [[0, -1200], [0.14, -120], [0.2, 60], [
 export const secondAt = (at: number) => { for (let i = 1; i < stops.length; i++) if (at <= stops[i][0]) { const [a, s] = stops[i - 1], [b, t] = stops[i]; return s + (t - s) * (at - a) / (b - a) } return stops[stops.length - 1][1] }
 export const placeOf = (second: number) => { for (let i = 1; i < stops.length; i++) if (second <= stops[i][1]) { const [a, s] = stops[i - 1], [b, t] = stops[i]; return a + (b - a) * (second - s) / (t - s) } return 1 }
 
+// Only the chart belongs to both the recording and the visitor's division.
+// It can show a finished round, or hold an unfinished one until the visitor returns.
+export function roundFor(mode: ModeId, round: Round | null) {
+  if (mode === 'count' || (mode === 'rope' && round?.phase !== 'done')) return round
+  return null
+}
+
 export class Theatre {
   readonly glass: Glass; readonly camera = new T.PerspectiveCamera(28, 1, 5, 260)
   readonly scenes = { far: new T.Scene(), solid: new T.Scene(), shell: new T.Scene(), light: new T.Scene() }
@@ -113,7 +120,15 @@ export class Theatre {
     if (this.shown !== live.mode) {
       const smoothly = live.mode === 'count' && (this.shown === 'watch' || this.round?.phase === 'done') || this.shown === 'count' && live.mode === 'watch'
       this.veil = smoothly || live.still ? 0 : Math.max(0, this.veil - dt * 3.6)
-      if (this.veil === 0) { const from = this.shown; this.shown = live.mode; if (smoothly || live.still) this.veil = 1; if (!smoothly) { this.view = null; this.lay = 0 } this.straighten(); if (!smoothly) Object.assign(this.turn, this.want); if (live.mode === 'rope' && (!this.round || this.round.phase === 'done' || from !== 'count')) this.newRound(live.loose) }
+      if (this.veil === 0) {
+        this.shown = live.mode
+        if (smoothly || live.still) this.veil = 1
+        if (!smoothly) { this.view = null; this.lay = 0 }
+        this.straighten()
+        if (!smoothly) Object.assign(this.turn, this.want)
+        this.round = roundFor(live.mode, this.round)
+        if (!this.round) { this.mine = new Set(); this.pointer = null }
+      }
     } else this.veil = Math.min(1, this.veil + dt * (live.still ? 99 : 1.8))
     if (this.shown === 'rope' && !this.round) this.newRound(live.loose)
     if (live.playing) { live.at = Math.min(1, live.at + dt / 66); if (live.at >= 1) live.playing = false }

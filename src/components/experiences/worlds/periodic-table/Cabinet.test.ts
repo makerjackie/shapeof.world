@@ -52,6 +52,25 @@ it('lets a fingertip pick first where the cases are tiny, and takes out what is 
   expect(chosen).toEqual(['Au'])
 })
 
+it('keeps two-tap selection on enlarged phone cases and ignores a pan across them', () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('pm-shelves') ? 360 : 0
+  })
+  draw(44)
+  const pointer = (type: string) => Object.assign(new MouseEvent(type, { bubbles: true, buttons: 1 }), { pointerType: 'touch', isPrimary: true })
+  act(() => {
+    cell('Au').dispatchEvent(pointer('pointerdown'))
+    cell('Au').dispatchEvent(pointer('pointermove'))
+    cell('Au').dispatchEvent(pointer('pointercancel'))
+  })
+  expect(preview.symbol).toBe('Bi')
+  tap('Au')
+  expect(cell('Au').dataset.here).toBe('true')
+  expect(chosen).toEqual([])
+  tap('Au')
+  expect(chosen).toEqual(['Au'])
+})
+
 it('walks between cases with the arrow keys and keeps them away from the step bar', () => {
   draw(72)
   act(() => cell('Bi').focus())

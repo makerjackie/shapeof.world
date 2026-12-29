@@ -369,6 +369,11 @@
 	.ct-world[data-step='descent'] .ct-range-name span { display: none; }
 	.ct-world[data-step='descent'] .ct-range-name small { margin: 0; padding: 0; border: none; }
 }
+@container (max-height: 350px) and (orientation: landscape) {
+	.ct-world[data-step='diff'] .wk-title:not(.is-opening) h2 { width: max-content; max-width: 44cqw; }
+	.ct-world[data-step='diff'] .ct-meters { grid-template-columns: 1fr 1fr; gap: 12px; }
+	.ct-world[data-step='diff'] .ct-meter { flex-direction: column; gap: 0; padding: 0; border: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
 	.ct-world .ct-poster { transition: none; }
 	.ct-world .wk-title * { animation: none !important; }
