@@ -23,14 +23,15 @@ export const MOVED: Record<string, Shot> = {
 const VERSION = 2
 
 function forward(incoming: Record<string, string>) {
-  if (incoming.v || !incoming.step) return incoming
-  const old: Record<string, string> = { ...incoming, step: MOVED[incoming.step] ?? incoming.step }
+  const asked = readOption(incoming, 'step', [...SHOTS, ...Object.keys(MOVED)], '')
+  if (Object.hasOwn(incoming, 'v') || !asked) return incoming
+  const old: Record<string, string> = { ...incoming, step: MOVED[asked] ?? asked }
   // Cleaning used to be a third thing to delay. It holds up boarding as fuel does.
   if (old.task === 'clean') old.task = 'fuel'
   if (old.step === 'delay' && old.task === 'fuel') old.step = 'fuel'
-  if (old.step !== incoming.step || old.step === 'climb') for (const key of ['u', 'turn', 'lift', 'zoom', 'cut', 'note']) delete old[key]
+  if (old.step !== asked || old.step === 'climb') for (const key of ['u', 'turn', 'lift', 'zoom', 'cut', 'note']) delete old[key]
   // The old comparison always looked at the stand at the planned time.
-  if (incoming.step === 'delay') {
+  if (asked === 'delay') {
     delete old.u; delete old.cut
     if (Number(old.delay) > 0) old.u = String(momentAt(old.step as Lab, TARGET))
   }

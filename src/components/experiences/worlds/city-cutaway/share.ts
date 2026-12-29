@@ -55,7 +55,7 @@ export function restore(link:Record<string,string>) {
   const ranges=[[-121,124],[-24,54],[-36,10],[-1.489,1.489],[-.119,1.315],[.58,maxSpan],[.53,maxExtent]]
   const v=ranges.map(([min,max],i)=>readNumber(link,'v'+i,NaN,{min,max}))
   // Cameras saved before the block was cut open looked at other places.
-  const old=Object.hasOwn(link,'lift')||!!moved[link.step??'']||(!experiment(step)&&!Object.hasOwn(link,'cut'))
+  const old=Object.hasOwn(link,'lift')||wanted!==step||(!experiment(step)&&!Object.hasOwn(link,'cut'))
   if(!old&&v.every(Number.isFinite))p.hold=v as View
   return p
 }
