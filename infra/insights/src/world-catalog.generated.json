@@ -468,6 +468,12 @@
     "poster": "/assets/posters/thumb/teeth.webp"
   },
   {
+    "id": "deep-dive",
+    "title": "海底有多深？",
+    "titleEn": "How deep is the ocean?",
+    "poster": "/assets/posters/thumb/deep-dive.webp"
+  },
+  {
     "id": "dougong",
     "title": "木头怎么咬住木头",
     "titleEn": "How wood holds wood",
@@ -484,6 +490,12 @@
     "title": "针又退了回来，线怎么锁住的？",
     "titleEn": "If the needle comes back up, what holds the stitch?",
     "poster": "/assets/posters/thumb/sewing-machine.webp"
+  },
+  {
+    "id": "webb-telescope",
+    "title": "折起来的望远镜",
+    "titleEn": "The telescope that folds",
+    "poster": "/assets/posters/thumb/webb-telescope.webp"
   },
   {
     "id": "agent-cutaway",
