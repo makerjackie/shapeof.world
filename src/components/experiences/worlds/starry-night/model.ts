@@ -53,9 +53,10 @@ export function frameFor(width: number, height: number, step: StepId, top = 56):
     return { x: x + (0.5 - atX) * wide, y: y + (height / 2 - atY) * pixel, half: wide / 2 }
   }
   if (step === 'whole') {
-    if (upright) return fit(1.06, 0.5, 0, 0.5, Math.max(top + 18, height * 0.36))
-    const high = height - top - (lying ? 74 : 128), wide = Math.min(high / TALL, width * (lying ? 0.5 : 0.62))
-    return fit(width / wide, 0.5, TALL / 2, 1 - (wide / 2 + (lying ? 18 : 60)) / width, top + (lying ? 6 : 24) + high / 2)
+    // Under the words, and just above the bar.
+    if (upright) { const wide = height < 720 ? 1.3 : 1.07; return fit(wide, 0.5, TALL, 0.5, height - 100) }
+    const high = height - top - (lying ? 80 : 156), wide = Math.min(high / TALL, width * (lying ? 0.5 : 0.62))
+    return fit(width / wide, 0.5, TALL / 2, 1 - (wide / 2 + (lying ? 18 : 60)) / width, top + (lying ? 4 : 26) + high / 2)
   }
   if (upright) {
     const wide = step === 'sky' ? 0.56 : 0.5, x = step === 'sky' ? 0.69 : 0.585
@@ -63,7 +64,7 @@ export function frameFor(width: number, height: number, step: StepId, top = 56):
   }
   const full = step === 'sky' || step === 'fly' ? 0.965 : 0.78
   const wide = Math.min(full, 0.72 * aspect)
-  return fit(wide, step === 'sky' || step === 'fly' ? 0.505 : 0.6, 0.012, 0.5, 0)
+  return fit(wide, step === 'sky' || step === 'fly' ? 0.505 : 0.585, 0.012, 0.5, 0)
 }
 
 const clamp = (n: number, low = 0, high = 1) => Math.min(high, Math.max(low, n))
@@ -72,9 +73,9 @@ export const smooth = (n: number) => { const u = clamp(n); return u * u * (3 - 2
 /** Past the cypress, over the roofs, up into the whirl. Every point looks ahead: the backs of things never show. */
 const ROUTE: readonly { at: number; eye: Vec3 }[] = [
   { at: 0, eye: [0, 0, AWAY] },
-  { at: 0.3, eye: [0.05, -0.075, 1.02] },
-  { at: 0.55, eye: [0.075, -0.05, 0.6] },
-  { at: 0.78, eye: [0.045, 0.045, 0.3] },
+  { at: 0.34, eye: [0.05, -0.1, 1.02] },
+  { at: 0.6, eye: [0.075, -0.085, 0.6] },
+  { at: 0.81, eye: [0.045, 0.03, 0.3] },
   { at: 1, eye: [0.0117, 0.1147, 0.1] },
 ]
 /** The eye on its way in: 0 in front of the painting, 1 inside the whirl. */

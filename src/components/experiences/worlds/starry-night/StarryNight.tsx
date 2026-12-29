@@ -71,7 +71,7 @@ function Painting({ controls, start, onVillage }: { controls: ExperienceControls
     sky: tx('飞进《星月夜》'), flat: tx('它其实一动不动'), hand: tx('你来给它一阵风'), fly: tx('从柏树边上飞进去'), whole: tx('退回来，它又转起来了'),
   }
   const words: Record<StepId, readonly [title: string, text: string]> = {
-    sky: [heads.sky, tx('颜料一百多年前就干了。可是看上去，整片天还在转。')],
+    sky: [heads.sky, tx('颜料干了一百多年，整片天看上去还在转。')],
     flat: done
       ? [tx('只改方向，风就停了'), tx('颜色没换，位置没动，只是每一笔都横着放。')]
       : [heads.flat, tx('现在是原画的照片，没有一处在动。那是什么让它看起来在转？')],
@@ -81,7 +81,7 @@ function Painting({ controls, start, onVillage }: { controls: ExperienceControls
     fly: done
       ? [tx('到了跟前，只剩短短的笔触'), tx('每一笔都比前一笔多拐一点点。圆圈是眼睛自己连起来的。')]
       : [heads.fly, tx('越过村子，往旋涡中心去。')],
-    whole: [heads.whole, tx('“日出前很久，我从窗口望出去，只有一颗晨星，看起来很大。”1889 年 6 月初，梵高在疗养院给弟弟写信，不久就画了它。窗外看不见村子，那是他添上去的。')],
+    whole: [heads.whole, tx('“日出前很久，我从窗口望出去，只有一颗晨星，看起来很大。”1889 年 6 月初，梵高从疗养院写信给弟弟，不久画了它。村子是他添的。')],
   }
   const steps: Step<Chapter>[] = STEPS.map(id => ({
     id, chapter: chapterOf[id], title: id === step ? words[id][0] : heads[id], enter: () => go(id), seconds: id === 'fly' ? 14 : 9,
@@ -94,8 +94,8 @@ function Painting({ controls, start, onVillage }: { controls: ExperienceControls
         onPointerDown={press} onPointerMove={sweep} onPointerUp={lift} onPointerCancel={lift} />
       <WorldTitle key={`${step}${done}`} className={`sn-title is-${step}`} opening={step === 'sky'} title={words[step][0]} text={words[step][1]}
         more={step === 'sky' ? <small className="sn-note">{tx('流动是按每一笔的方向算出来的。伸手划一划。')}</small>
+          : step === 'flat' && done ? <small className="sn-note">{tx('有人边看梵高的画边做脑成像。画面越像在动，大脑里管运动的那一块就越活跃。')}</small>
           : step === 'whole' ? <>
-            <p className="sn-brain">{tx('有人边看梵高的画边做脑成像：画面越像在动，大脑里管运动的那一块就越活跃。')}</p>
             <small className="sn-note">{tx('布面油画，1889 年，纽约现代艺术博物馆藏')}</small>
             <a className="sn-link" href={worldPath('cafe-terrace', locale)}>{tx('他怎么画夜里的蓝')}<span aria-hidden="true">→</span></a>
           </> : undefined}>

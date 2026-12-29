@@ -4,7 +4,6 @@
   "你来给它一阵风": "Now you be the wind",
   "从柏树边上飞进去": "In, past the cypress",
   "退回来，它又转起来了": "Step back, and it turns again",
-  "颜料一百多年前就干了。可是看上去，整片天还在转。": "The paint dried more than a century ago. The sky still looks as if it is turning.",
   "只改方向，风就停了": "Change only the direction, and the wind drops",
   "颜色没换，位置没动，只是每一笔都横着放。": "Same colours, same places. Every stroke just lies level.",
   "现在是原画的照片，没有一处在动。那是什么让它看起来在转？": "This is a photograph of the painting, perfectly still. So what makes it seem to turn?",
@@ -14,9 +13,7 @@
   "到了跟前，只剩短短的笔触": "Up close, only short dabs of paint",
   "每一笔都比前一笔多拐一点点。圆圈是眼睛自己连起来的。": "Each one turns a little further than the last. Your eye joins them into a circle.",
   "越过村子，往旋涡中心去。": "Over the village, towards the middle of the whirl.",
-  "“日出前很久，我从窗口望出去，只有一颗晨星，看起来很大。”1889 年 6 月初，梵高在疗养院给弟弟写信，不久就画了它。窗外看不见村子，那是他添上去的。": "“This morning I saw the countryside from my window a long time before sunrise with nothing but the morning star, which looked very big.” Van Gogh wrote this to his brother from the asylum in early June 1889, and painted the sky soon after. The village could not be seen from there. He added it.",
   "流动是按每一笔的方向算出来的。伸手划一划。": "The movement is worked out from the direction of every stroke. Try sweeping a hand across it.",
-  "有人边看梵高的画边做脑成像：画面越像在动，大脑里管运动的那一块就越活跃。": "In a brain-imaging study, the more a Van Gogh seemed to move, the more active the part of the viewer’s brain that handles motion.",
   "布面油画，1889 年，纽约现代艺术博物馆藏": "Oil on canvas, 1889. The Museum of Modern Art, New York",
   "他怎么画夜里的蓝": "How he painted the blue of night",
   "放回去": "Put them back",
@@ -43,5 +40,8 @@
   "飞行": "Fly",
   "步行": "Walk",
   "熄灭灯火": "Lights off",
-  "点亮村庄": "Light the village"
+  "点亮村庄": "Light the village",
+  "颜料干了一百多年，整片天看上去还在转。": "The paint dried more than a century ago. The sky still looks as if it is turning.",
+  "“日出前很久，我从窗口望出去，只有一颗晨星，看起来很大。”1889 年 6 月初，梵高从疗养院写信给弟弟，不久画了它。村子是他添的。": "“This morning I saw the countryside from my window a long time before sunrise with nothing but the morning star, which looked very big.” Van Gogh wrote this from the asylum in early June 1889, and soon painted it. He added the village.",
+  "有人边看梵高的画边做脑成像。画面越像在动，大脑里管运动的那一块就越活跃。": "In one brain-imaging study, the more a Van Gogh seemed to move, the more active the part of the brain that handles motion."
 }

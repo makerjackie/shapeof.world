@@ -9,6 +9,8 @@ import { AWAY, HandField, LIGHTS, SKY, TALL, WHIRL, WHIRL_2, borrowedHand, fligh
 import { sheetFragment, sheetVertex, strokeFragment, strokeVertex, wallFragment, wallVertex } from './paint.glsl'
 
 const SEGMENTS = 9
+/** How far the painted sky goes on past the canvas, mirrored, for tall and wide screens. It is gone when the canvas hangs on the wall. */
+const SPILL = 0.13
 const NIGHT = [0.035, 0.05, 0.13], WALL = [0.875, 0.85, 0.795]
 /** Seconds for one stroke to be laid, drift and fade. */
 const LIFE = 9
@@ -39,7 +41,7 @@ export function layStrokes(share = 1) {
     made.push({ key: z, row: [x, y, z, next(), long, wide, next(), drift] })
   }
   const grid = (step: number, long: number, wide: number, layer: number, keep: (light: number) => number, shrink = 0.45) => {
-    for (let y = -step; y < SKY + step * 0.5; y += step) for (let x = -step; x < 1 + step; x += step) {
+    for (let y = -SPILL; y < SKY + step * 0.5; y += step) for (let x = -SPILL; x < 1 + SPILL; x += step) {
       const px = x + (next() - 0.3) * step * 1.3, py = y + (next() - 0.3) * step * 1.3, light = near(px, py)
       if (next() > keep(light) * share) continue
       const size = (0.75 + next() * 0.5) * (1 - shrink * light)
@@ -57,6 +59,10 @@ export function layStrokes(share = 1) {
     const far = Math.sqrt(next()) * r, turn = next() * Math.PI * 2
     add(at[0] + Math.cos(turn) * far, at[1] + Math.sin(turn) * far, 0.021 * (0.6 + next() * 0.7), 0.0036 * (0.8 + next() * 0.5), 2.6, 0.016)
   }
+  for (let i = 0; i < 1500 * share; i++) {
+    const far = Math.sqrt(next()) * 0.17, turn = next() * Math.PI * 2
+    add(WHIRL[0] + Math.cos(turn) * far, WHIRL[1] + Math.sin(turn) * far, 0.036 * (0.7 + next() * 0.6), 0.0086 * (0.8 + next() * 0.5), 0.4, 0.026)
+  }
   // Far ones first, so that near paint covers far paint without a depth buffer.
   made.sort((a, b) => a.key - b.key)
   const rows = new Float32Array(made.length * 8)
@@ -70,7 +76,7 @@ export class Painter {
   private strokes!: Program; private sheets!: Program; private wall!: Program
   private pictures: Record<'sky' | 'flow' | 'land' | 'cypress', WebGLTexture> | null = null
   private handPicture!: WebGLTexture
-  private ribbon!: Sheet; private skySheet!: Sheet; private plain!: Sheet
+  private ribbon!: Sheet; private skySheet!: Sheet; private wideSheet!: Sheet; private plain!: Sheet
   private count = 0
   private hand = new HandField(); private handBytes = new Uint8Array(this.hand.cols * this.hand.rows * 4)
   private scene: Scene; private frame: Frame | null = null; private aim: Frame
@@ -140,6 +146,7 @@ export class Painter {
       return { vao: made, count: points.length / 3 }
     }
     this.skySheet = sheet(110, 72, (u, v) => relief(u, v * SKY) - 0.006)
+    this.wideSheet = sheet(130, 90, (u, v) => relief(-SPILL + u * (1 + 2 * SPILL), -SPILL + v * (SKY + SPILL)) - 0.006)
     this.plain = sheet(6, 40, () => 0)
     gl.bindVertexArray(null)
     this.handPicture = gl.createTexture()!
@@ -170,7 +177,7 @@ export class Painter {
     const { step, done } = this.scene, quiet = this.time - this.touched > 5 && this.left < 0.02
     return {
       flat: step === 'flat' ? Number(done) : step === 'hand' ? Number(!this.loose) : 0,
-      photo: Number(quiet && ((step === 'flat' && !done) || step === 'whole')),
+      photo: Number(quiet && this.dive < 0.02 && ((step === 'flat' && !done) || step === 'whole')),
       dive: Number(step === 'fly'), back: Number(step === 'whole'),
       still: step === 'flat' || step === 'whole',
     }
@@ -236,7 +243,7 @@ export class Painter {
     const eye = [at.eye[0] + sway * Math.sin(this.time * 0.17), at.eye[1] + sway * 0.4 * Math.sin(this.time * 0.13), at.eye[2]]
     const aspect = this.width / this.height, upright = aspect < 0.95
     // From a long lens at the canvas to a wide one inside it.
-    const open = upright ? 1.25 * aspect + 0.22 : 0.8, half = Math.exp(Math.log(frame.half / AWAY) * (1 - at.wide) + Math.log(open) * at.wide)
+    const open = upright ? 0.8 * aspect : 0.8, half = Math.exp(Math.log(frame.half / AWAY) * (1 - at.wide) + Math.log(open) * at.wide)
     const size = [1 / half, aspect / half], keep = 1 - at.wide
     const shift = [((frame.x - 0.5) / frame.half) * keep, (-(frame.y - TALL / 2) / frame.half) * aspect * keep]
     const [cy, sy, cp, sp, cr, sr] = [Math.cos(at.yaw), Math.sin(at.yaw), Math.cos(at.pitch), Math.sin(at.pitch), Math.cos(at.roll), Math.sin(at.roll)]
@@ -301,8 +308,10 @@ export class Painter {
     const sky = { uPicture: pictures.sky, uFrom: [0, 0], uTo: [1, SKY] }
     const photo = smooth(this.photo)
     if (photo < 1) {
-      sheet(this.skySheet, { ...sky, uBlur: 4.2 })
-      use(gl, this.strokes, { ...view, uSky: pictures.sky, uFlow: pictures.flow, uHand: this.handPicture, uClock: this.clock, uFlat: smooth(this.flat), uGrow: this.grow * fade })
+      const spill = 1 - smooth(this.back * 2.5)
+      if (spill > 0) sheet(this.wideSheet, { ...sky, uFrom: [-SPILL, -SPILL], uTo: [1 + SPILL, SKY], uBlur: 4.2, uShow: fade * spill })
+      else sheet(this.skySheet, { ...sky, uBlur: 4.2 })
+      use(gl, this.strokes, { ...view, uSky: pictures.sky, uFlow: pictures.flow, uHand: this.handPicture, uClock: this.clock, uFlat: smooth(this.flat), uGrow: this.grow * fade, uSpill: spill })
       gl.bindVertexArray(this.ribbon.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, this.ribbon.count, this.count)
     }
     if (photo > 0) sheet(this.skySheet, { ...sky, uShow: photo * fade })
