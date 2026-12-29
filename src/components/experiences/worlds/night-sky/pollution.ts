@@ -18,8 +18,14 @@ export function extinction(altitude: number) {
 
 export const BINS = 96
 export class Pollution {
+  // First contact time in seconds, then the height and horizontal
+  // extent of that stroke in screen fractions. A tap has zero length.
+  // Negative times denote an already settled exposure, e.g. a shared link.
+  readonly swept = new Float32Array(BINS * 4).fill(-10)
+  settlingUntil = -1
   // Channels: lights in the buildings, diffuse glow, limiting V.
   pixels = new Uint8Array(4 * BINS)
+  revision = 0
   private bins: number[][] = []
   private windows = new Uint8Array(BINS).fill(255)
   count = 0
@@ -47,17 +53,31 @@ export class Pollution {
     for (const bin of this.bins) bin.sort((a, b) => a - b)
     this.measure()
   }
+  settle() {
+    this.swept.fill(-10)
+    this.settlingUntil = -1
+  }
   reset() {
+    this.settle()
     this.windows.fill(255)
     this.measure()
   }
-  wipe(start: number, end: number, radius: number) {
+  wipe(start: number, end: number, radius: number, seconds = -10, height = 0.75) {
     const a = Math.min(start, end),
       b = Math.max(start, end)
     const from = a < radius + 0.045 ? 0 : Math.floor((a - radius) * BINS)
     const to = b > 1 - radius - 0.045 ? BINS : Math.ceil((b + radius) * BINS)
-    this.windows.fill(0, from, to)
+    let changed = false
+    for (let i = from; i < to; ++i) {
+      if (!this.windows[i]) continue
+      this.windows[i] = 0
+      this.swept.set([seconds, height, a, b], i * 4)
+      changed = true
+    }
+    if (!changed) return false
+    this.settlingUntil = seconds + 0.69
     this.measure()
+    return true
   }
   // One bit per district. A partially extinguished city fits in a link.
   get mask() {
@@ -71,10 +91,12 @@ export class Pollution {
   }
   restore(mask: string) {
     if (!/^[0-9a-f]{24}$/.test(mask)) return
+    this.settle()
     for (let i = 0; i < BINS; ++i) this.windows[i] = parseInt(mask[i >> 2], 16) & (1 << (i % 4)) ? 255 : 0
     this.measure()
   }
   private measure() {
+    this.revision++
     this.count = 0
     this.fraction = this.windows.reduce((a, b) => a + b, 0) / (BINS * 255)
     for (let i = 0; i < BINS; i++) {

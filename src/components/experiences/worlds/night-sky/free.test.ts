@@ -4,7 +4,7 @@ import { Body } from 'astronomy-engine'
 import { expect, it } from 'vitest'
 import dictionary from '~/i18n/experience-en/night-sky.json'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { outdoors } from './ambience'
+import { outdoors } from './outdoors'
 import { bounds, calendarLabel, civil, DAY, dayNumber, hhmm, instant, local, validZone } from './calendar'
 import { locate, onGlobe } from './earth'
 import { describe, lightTravel, physicalRecord, traditional } from './guideStar'
@@ -12,6 +12,7 @@ import { lightsAt, readStar, SIDEREAL_MS, skyAt, wrap } from './model'
 import { aimAt } from './orientation'
 import { coordinateLabel, disambiguate, places, pointSite, resolveSite, search } from './places'
 import { initial, pack } from './state'
+import { starRows } from './starRows'
 import { chapters } from './tour'
 
 const chinese = { en: false, tx: (value: string) => value }
@@ -23,6 +24,7 @@ const english = {
     return translated
   },
 }
+const catalogue = new DataView(await starRows(readFileSync(resolve(import.meta.dirname, 'art/hip.bin'))))
 function binary(name: string) {
   const b = readFileSync(resolve(import.meta.dirname, 'art', name))
   return new DataView(b.buffer, b.byteOffset, b.byteLength)
@@ -30,7 +32,7 @@ function binary(name: string) {
 const now = Date.parse('2026-12-29T13:00Z')
 
 it('the lazy distance rows align with all Hipparcos entries in star order', () => {
-  const stars = binary('hip.bin'),
+  const stars = catalogue,
     data = binary('distances.bin')
   expect(data.byteLength / 8).toBe(stars.byteLength / 15)
   const ids = new Set<number>()
@@ -252,7 +254,7 @@ it('uses local IANA clocks even when the source place has an overseas namesake',
 })
 
 it('keeps identifiers meaningful without inventing Chinese names or historical dates', () => {
-  const file = binary('hip.bin'),
+  const file = catalogue,
     data = binary('distances.bin')
   const labels = (id: number) => {
     let index = 0

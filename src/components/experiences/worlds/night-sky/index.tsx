@@ -8,7 +8,7 @@ import {
   Spiral,
   SunHorizon,
 } from '@phosphor-icons/react'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { GUIDE_AUTOPLAY_STATE_EVENT, GUIDE_LAST_STEP_EVENT } from '~/components/experiences/guide-events'
@@ -17,7 +17,7 @@ import { useI18n } from '~/i18n'
 import { useExperienceI18n, type ExperienceTextTranslator } from '~/i18n/experience'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { useAmbience } from './ambience'
-import { poleStar } from './annotations'
+import { poleStar } from './precession'
 import { calendarLabel, civil, hhmm, historical, local } from './calendar'
 import { Scene } from './scene'
 import { initial, pack, type Session } from './state'
@@ -126,7 +126,9 @@ function Caption({
     return (
       <WorldTitle
         title={title}
-        text={tx('地球绕着太阳走，夜里就朝向了不同的星星。')}
+        text={!s.options.western && s.day >= 170 && s.day < 225
+          ? tx('地球绕着太阳走。夏夜，东方苍龙横过南天。')
+          : tx('地球绕着太阳走，夜里就朝向了不同的星星。')}
         more={
           <>
             <p className="night-time night-season">
@@ -136,7 +138,7 @@ function Caption({
               </Action>
             </p>
             <Suspense fallback={null}>
-              <OrbitModel ms={+date} />
+              <OrbitModel ms={+date} day={s.day} />
             </Suspense>
           </>
         }
@@ -182,11 +184,21 @@ export function NightSky({ controls }: { controls: ExperienceControls }) {
   const scene = useRef<Scene | null>(null)
   useAmbience(canvas, s.step !== 'free' || s.sunAlt < 0)
   useShareCapture(useCallback(() => scene.current?.snapshot() ?? null, []))
-  useShareableState({ state: pack(s) })
+  const birthday = s.step === 'free' && s.free.visit === 'birth'
+  const birthPlace = birthday ? (en ? s.free.site.en || tx(s.free.site.zh) : s.free.site.zh) : ''
+  useShareableState({
+    state: pack(s),
+    question: birthday ? tx('我出生那晚的星空') : undefined,
+    summary: birthday
+      ? [calendarLabel(local(s.free.site, s.free.ms).day, en), birthPlace, '21:00'].filter(Boolean).join(' · ')
+      : undefined,
+  })
   useEffect(() => {
     controls.completeOnboarding()
   }, [controls])
-  useEffect(() => {
+  // A link can mount Explore immediately. Its effects measure the title
+  // and restore place names, so the scene ref must be ready before them.
+  useLayoutEffect(() => {
     const onError = (e: unknown) => {
       console.error(e)
       setFailed(true)
@@ -202,6 +214,9 @@ export function NightSky({ controls }: { controls: ExperienceControls }) {
       onError(e)
     }
   }, [first, en])
+  useEffect(() => {
+    if (s.step !== 'free') return scene.current?.watchCaption()
+  }, [s.step, en])
   const titles: Record<Chapter, string> = {
     tonight: tx('抬头，今晚的天'),
     lights:
@@ -215,7 +230,7 @@ export function NightSky({ controls }: { controls: ExperienceControls }) {
     trails: tx('转的是脚下的地球'),
     south: tx('北极星有多高，你就在多北'),
     seasons: tx('同样是晚上九点，天换了一片'),
-    ages: tx('北极星也会换人'),
+    ages: tx('五千年前，北极星不是这一颗'),
     free: tx('自由看'),
   }
   const hints: Record<Chapter, string> = {
@@ -232,8 +247,8 @@ export function NightSky({ controls }: { controls: ExperienceControls }) {
     chapter: id,
     title: titles[id],
     enter: () => scene.current?.enter(id),
-    show: id === 'tonight' || id === 'free' ? undefined : () => scene.current?.demonstrate(),
-    seconds: id === 'ages' ? 10 : 7,
+    show: id === 'tonight' || id === 'ages' || id === 'free' ? undefined : () => scene.current?.demonstrate(),
+    seconds: 7,
   }))
   const free = s.step === 'free'
   // Free view replaces the step strip. Notify the shell when the tour

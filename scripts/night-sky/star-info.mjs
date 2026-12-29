@@ -3,6 +3,7 @@
 // these quantities. Never bake sentences, descriptions or name histories.
 import { gunzipSync } from 'node:zlib'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { RECORD, starRows } from '../../src/components/experiences/worlds/night-sky/starRows.ts'
 
 const root = process.argv[2]
 const output = path => new URL('../../src/components/experiences/worlds/night-sky/art/' + path, import.meta.url)
@@ -46,8 +47,8 @@ const bayer = raw => {
   const glyph = greek.find(s => label.startsWith(s))
   return (glyph ? label.replace(glyph, 'αβγδεζηθικλμνξοπρστυφχψω'[greek.indexOf(glyph)]) : label) + ' ' + constellation
 }
-const raw = readFileSync(output('hip.bin'))
-const count = raw.length / 15,
+const raw = Buffer.from(await starRows(readFileSync(output('hip.bin'))))
+const count = raw.length / RECORD,
   data = Buffer.alloc(count * 8),
   names = {}
 let precise = 0,
@@ -56,7 +57,7 @@ let precise = 0,
   proper = 0,
   fallback = 0
 for (let i = 0; i < count; i++) {
-  const id = raw.readUIntLE(i * 15, 3),
+  const id = raw.readUIntLE(i * RECORD, 3),
     [hd, a, b] = hip.get(id)
   const [p, e] = newer.get(id) ?? [a, b]
   if (!newer.has(id)) fallback++

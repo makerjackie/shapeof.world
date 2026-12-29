@@ -12,5 +12,6 @@ void main() {
   halo *= 1. - smoothstep(.12, .25, r2 / sq(point.x));
   halo += pow(b,5.) * .038 * exp(-r2 / sq(dpr * 19.));
   vec3 rgb = tint * (core + halo);
-  light = vec4(rgb * exposure.z, 0.);
+  vec2 uv = gl_FragCoord.xy / size;
+  light = vec4(behindText(rgb * exposure.z,vec2(uv.x,1.-uv.y)),0.);
 }

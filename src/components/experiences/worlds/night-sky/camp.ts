@@ -1,6 +1,6 @@
 // The near knoll spans the lens. Its profile is expressed in thousandths of
 // picture height, so the observer remains just under 4% in both orientations.
-export function campsite(width: number, height: number) {
+export function campsite(width: number, height: number, close = 1) {
   const canvas = document.createElement('canvas')
   const w = (1000 * width) / height
   canvas.width = Math.min(4096, Math.ceil(w * 3))
@@ -24,24 +24,28 @@ export function campsite(width: number, height: number) {
   // Dome lit from inside. Ridge seam, fly, opening, and a faint rim on the
   // ground. Leave a gap of unlit grass between the tent and the figure.
   c.save()
-  c.translate(65, hill(65))
+  const site = 65 + 33 * (close - 1)
+  c.translate(site, hill(site))
   c.rotate(0.101)
-  c.scale(0.88, 0.91)
+  c.scale(0.94 * close, 0.97 * close)
   const ember = c.createRadialGradient(-5, -6, 1, -5, -6, 35)
-  ember.addColorStop(0, '#cf9958')
-  ember.addColorStop(0.38, '#79432c')
+  ember.addColorStop(0, '#ffd488')
+  ember.addColorStop(0.24, '#bf793c')
+  ember.addColorStop(0.51, '#824126')
   ember.addColorStop(0.83, '#471f14')
   ember.addColorStop(1, '#25120c')
   path('M-33 1 Q-22 -20 -7 -20 Q15 -21 29 1 Z', ember)
   path('M-33 1 Q-21 -20 -6 -20 Q-19 -17 -20 2 Z', '#080611b0')
   path('M-6 -20 Q9 -16 18 3 L15 4 Q7 -15 -6 -20', '#170608af')
   path('M-16 1 Q-9 -21 6 -14 Q-7 -18 -11 1 Z', '#e7af7a85')
+  path('M-7 -18 Q4 -15 8 1 L7 1 Q3 -13 -7 -18', '#feae5363')
+  path('M-21 0 L-7 -18 L-19 0 M-6 -17 L4 -4 L10 0 Z', '#5b1b144f')
   path('M-6 -20 Q-1 -23 7 -19 L14 -17 L9 -15 Z M13 -14 L32 2 L30 2 Z')
   c.restore()
   // Weight on the right foot. Head tipped back and a little left, a raised
   // jacket collar, relaxed elbows, loose trouser cuffs and offset boots.
   c.save()
-  c.scale(0.192, 0.192)
+  c.scale(0.192 * close, 0.192 * close)
   path(
     'M-15 -158 L-14 -167 L-20 -176 L-15 -179 C-17 -198 -1 -204 11 -198 C19 -194 20 -183 16 -177 L14 -167 L18 -165 L15 -158 Z',
   )
@@ -64,5 +68,13 @@ export function campsite(width: number, height: number) {
   }
   c.lineTo(w, 120)
   c.fill()
+  const spill = c.createRadialGradient(site - 4, hill(site), 1, site, hill(site), 36 * close)
+  spill.addColorStop(0, '#ffad5448')
+  spill.addColorStop(0.33, '#db652223')
+  spill.addColorStop(1, '#fe831a00')
+  c.globalCompositeOperation = 'source-atop'
+  c.scale(1, 0.33)
+  c.fillStyle = spill
+  c.fillRect(site - 56, hill(site) * 3 - 2, 112, 51)
   return canvas
 }

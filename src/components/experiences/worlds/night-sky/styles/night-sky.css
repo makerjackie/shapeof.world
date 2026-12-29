@@ -1,3 +1,6 @@
+/* A field near the zenith can lose every star in the shell's 16 × 10
+   first-frame sample. Fade its poster once this sky has actually drawn. */
+.canvas-loading--poster:has(+ .wk-frame .night-sky[data-ready="true"]) { opacity: 0; }
 .night-sky {
   position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab;
   background: linear-gradient(#101220, #1b2031 55%, #463638 85%, #07070a 91%);
@@ -82,16 +85,32 @@
 .wk:has(.night-sky) .night-orbit {
   width: min(28cqw, 38cqh, 320px); margin: 3cqh 0 0 -2cqw; text-align: center;
 }
-.night-orbit { position: relative; isolation: isolate; }
+.night-orbit { position: relative; isolation: isolate; aspect-ratio: 600/516; }
 .night-orbit::before {
-  content: ""; position: absolute; inset: -25% -21%; z-index: -1;
-  background: radial-gradient(ellipse closest-side, #0d101de6 35%, #0d101da1 62%, transparent);
+  content: ""; position: absolute; inset: -17% -9%; z-index: -1;
+  background: radial-gradient(ellipse closest-side, #0d101ddb 35%, #0d101d96 61%, transparent);
 }
-.night-orbit canvas { width: 100%; height: auto; }
-.night-orbit figcaption { color: #f2ead9a0; margin-top: -1em; font-size: 12px; }
+.night-orbit canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 151.67%; height: auto; max-width: none; }
+.night-orbit figcaption { position:absolute; top:118%; width:100%; color: #f5deb4e0; font-size: 13px; text-shadow:0 1px 6px #040515; }
 @container (max-aspect-ratio: 9/10) {
   .wk:has(.night-sky) .night-orbit { position: absolute; left: -3cqw; top: 100%; margin: 2cqh 0 0; width: min(32cqw, 18cqh); }
+  .night-orbit figcaption { font-size:12px; text-wrap:balance; }
 }
-@container (max-height: 600px) or (max-width: 350px) {
+@container (max-width: 380px) {
+  .wk:has(.night-sky[data-step='seasons']) .night-orbit { width: min(28cqw, 15cqh); margin-top: 1cqh; }
+  .wk:has(.night-sky) .wk-title:not(.is-opening) h2 { font-size: 21px; }
+  .wk:has(.night-sky) .wk-title .night-time { margin-top: 7px; }
+}
+@container (orientation: landscape) and (max-height: 620px) {
+  .wk:has(.night-sky) .night-orbit { margin: 0 0 0 -1.2cqw; width: min(23cqw, 32cqh); }
+  .night-orbit figcaption { font-size: 12px; text-wrap: balance; }
+  .night-orbit figcaption { top:105%; left:-8%; }
+}
+@container (orientation: portrait) and (max-height: 610px) {
+  .wk:has(.night-sky[data-step='ages']) .wk-title { top: var(--wk-top); }
+  .wk:has(.night-sky[data-step='ages']) .wk-title h2 { font-size: 19px; }
+  .wk:has(.night-sky[data-step='ages']) .wk-title p { font-size: 12px; margin-top: 4px; }
+}
+@container (max-height: 350px) or ((orientation: portrait) and (max-width: 350px)) {
   .wk:has(.night-sky) .night-orbit { display:none; }
 }

@@ -12,8 +12,8 @@ import catalogueUrl from './art/hip.bin?url'
 import galaxyUrl from './art/milky-way-data.webp?url'
 import { campsite } from './camp'
 import { Field, trailGeometry } from './field'
+import { starRows } from './starRows'
 import { BINS, Pollution } from './pollution'
-import cityUrl from './art/city-data.webp?url'
 import groveUrl from './art/grove-data.webp?url'
 import ridgeUrl from './art/ridge-data.webp?url'
 
@@ -70,6 +70,7 @@ async function image(url: string, signal: AbortSignal, width: number, limit: num
 }
 
 export class Renderer {
+  readonly textArea = new Float32Array(3)
   private gl: GL
   private passes: ReturnType<typeof program>[]
   private buffers: WebGLBuffer[] = []
@@ -84,6 +85,15 @@ export class Renderer {
   private refresh = false
   private pickBuffer?: { frame: WebGLFramebuffer; colour: WebGLRenderbuffer }
   private cityReady?: Promise<void>
+  private lampCount = 0
+  private districtRevision = -1
+
+  get frameSky() {
+    return this.sky
+  }
+  get frameLights() {
+    return this.lights
+  }
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -108,7 +118,7 @@ export class Renderer {
     } = this
     const limit: number = gl.getParameter(gl.MAX_TEXTURE_SIZE)
     const [stars, galaxy, ground, grove] = await Promise.all([
-      asset(catalogueUrl, signal).then(v => v.arrayBuffer()),
+      asset(catalogueUrl, signal).then(async v => starRows(new Uint8Array(await v.arrayBuffer()))),
       image(galaxyUrl, signal, 4096, limit),
       image(ridgeUrl, signal, 8192, limit),
       image(groveUrl, signal, 1024, limit),
@@ -174,8 +184,19 @@ export class Renderer {
           gl,
           request: { signal },
         } = this
-        const source = await image(cityUrl, signal, 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE))
+        const { city, lamps, vertex, fragment } = await import('./lamps')
+        const [source, records] = await Promise.all([
+          image(city, signal, 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)),
+          asset(lamps, signal).then(r => r.arrayBuffer()),
+        ])
         if (!signal.aborted) {
+          if (records.byteLength % 6) throw Error('Invalid window catalogue')
+          this.passes.push(program(gl, vertex, fragment))
+          const lights = gl.createBuffer()!
+          this.buffers.push(lights)
+          gl.bindBuffer(gl.ARRAY_BUFFER, lights)
+          gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW)
+          this.lampCount = records.byteLength / 6
           gl.activeTexture(gl.TEXTURE5)
           gl.bindTexture(gl.TEXTURE_2D, this.textures[5])
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
@@ -192,16 +213,16 @@ export class Renderer {
     this.refresh ||= this.lights !== lights
     this.lights = lights
   }
-  resize(w: number, h: number) {
+  resize(w: number, h: number, still?: { scale: number; near: number }) {
     const { gl } = this
-    const scale = Math.min(devicePixelRatio || 1, 2.5, Math.sqrt(3_000_000 / (w * h)))
+    const scale = still?.scale ?? Math.min(devicePixelRatio || 1, 2.5, Math.sqrt(3_000_000 / (w * h)))
     gl.canvas.width = Math.round(w * scale)
     gl.canvas.height = Math.round(h * scale)
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height)
     if (this.textures[4]) {
       gl.activeTexture(gl.TEXTURE4)
       gl.bindTexture(gl.TEXTURE_2D, this.textures[4])
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, campsite(w, h))
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, campsite(w, h, still?.near))
       gl.generateMipmap(gl.TEXTURE_2D)
     }
     this.ratio = Math.max(0.82, scale * clamp(Math.sqrt(h / 890), 0.81, 1.3) * (w / h < 0.9 ? 0.84 : 1))
@@ -222,10 +243,13 @@ export class Renderer {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.lights.planets)
       this.refresh = false
     }
-    if (look.city > 0) {
+    // A hundred windows can be fading independently while the light
+    // dome stays put. Keep the existing texture until the next district.
+    if (look.city > 0 && this.districtRevision !== this.districts.revision) {
       gl.activeTexture(gl.TEXTURE6)
       gl.bindTexture(gl.TEXTURE_2D, this.textures[6])
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, BINS, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.districts.pixels)
+      this.districtRevision = this.districts.revision
     }
     const fade = Math.max(exposure.fade, remnant?.fade ?? 0)
     const a = spinFrom(sky.time, start),
@@ -246,6 +270,7 @@ export class Renderer {
       gl.uniform1f(u('city'), look.city)
       gl.uniform1i(u('districts'), 6)
       gl.uniform2f(u('size'), w, h)
+      if (index === 1 || index === 2) gl.uniform3fv(u('textArea'), this.textArea)
       gl.uniform3f(u('lens'), w * camera.x, h * (1 - camera.y), h * camera.focal)
       gl.uniform2f(u('turn'), a, b)
       gl.uniform1f(u('dpr'), this.ratio)
@@ -316,14 +341,36 @@ export class Renderer {
     gl.uniform1i(land('camp'), 4)
     gl.uniform1i(land('buildings'), 5)
     gl.uniform1f(land('relief'), look.relief)
-    gl.uniform1f(
-      land('ledge'),
-      look.offset +
+    const ledge = look.offset +
         camera.y +
         2 * camera.focal * Math.tan((camera.alt * Math.PI) / 360) -
-        (w / h < 0.9 ? 0.117 : 0.104),
-    )
+        (w / h < 0.9 ? 0.117 : 0.104)
+    gl.uniform1f(land('ledge'), ledge)
+    const split = this.lampCount > 0 && look.city > 0.001
+    gl.uniform1i(land('layer'), split ? 1 : 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+    if (split) {
+      const windows = use(4)
+      gl.uniform1f(windows('ledge'), ledge)
+      gl.uniform1f(windows('moment'), moment)
+      gl.uniform4fv(windows('swept[0]'), this.districts.swept)
+      gl.blendFunc(gl.ONE, gl.ONE)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[4])
+      gl.enableVertexAttribArray(0)
+      gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, false, 6, 0)
+      gl.drawArrays(gl.POINTS, 0, this.lampCount)
+      gl.disableVertexAttribArray(0)
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+      gl.useProgram(this.passes[3].id)
+      gl.uniform1i(land('layer'), 2)
+      // The nearest layer only reaches the treetops. See ground.frag:
+      // maximum span .272, base .079, with at most .033 of relief.
+      gl.enable(gl.SCISSOR_TEST)
+      gl.scissor(0, 0, w, clamp(Math.ceil(h * (1.23 - ledge)), 0, h))
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.disable(gl.SCISSOR_TEST)
+      gl.uniform1i(land('layer'), 0)
+    }
   }
   /** Draw just the foreground alpha for a tap using the same projection
    * and textures as the photograph. A small viewport around the finger

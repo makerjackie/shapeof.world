@@ -1,11 +1,12 @@
-import { Annotations } from './annotations'
+import type { Annotations } from './annotations'
 import { grab, interpolate, unproject, type View } from './camera'
 import { bounds, civil, local, type Site } from './calendar'
 import { clamp, lightsAt, SIDEREAL_MS, skyAt, wrap, type Sky } from './model'
 import { cityAzimuth } from './pollution'
+import { thubanYear } from './precession'
 import { Renderer, type Appearance, type Exposure, type Trace } from './renderer'
 import type { Session } from './state'
-import { pick } from './targets'
+import { flightLight, frameVisit } from './visits'
 import {
   appearance,
   betweenSkies,
@@ -18,13 +19,14 @@ import {
   tourLens,
   tourSky,
   type Chapter,
+  type Moment,
   type Options,
   type Waypoint,
 } from './tour'
 
 type Point = [number, number]
-type Hand = Waypoint & { x: number; y: number; last: number; span: number; view: View; moved: boolean }
-type Move = { view: View; sky: Sky; look: Appearance; old: Exposure; t0: number }
+type Hand = Waypoint & { x: number; y: number; last: number; span: number; view: View; moved: boolean; zoom?: boolean }
+type Move = { view: View; sky: Sky; lights: Lights; look: Appearance; old: Exposure; t0: number }
 type Demo = { t0: number; initial: boolean; point: Waypoint; duration: number }
 type Lights = ReturnType<typeof lightsAt>
 const clear = (step: Chapter): Exposure => ({
@@ -39,7 +41,7 @@ const durations: Record<Chapter, number> = {
   trails: 4290,
   south: 5540,
   seasons: 4380,
-  ages: 7650,
+  ages: 3610,
   free: 0,
 }
 
@@ -51,7 +53,9 @@ export class Scene {
   private readonly origin: Sky
   private readonly ambient: Lights
   private renderer: Renderer
-  private labels: Annotations
+  private labels?: Annotations
+  private orbit?: { right: number; bottom: number }
+  private firstLight = 0
   private view: View
   private look: Appearance
   private exposure: Exposure
@@ -60,6 +64,8 @@ export class Scene {
   private release?: { time: number; fade: number }
   private remnant?: Trace & { time: number; initial: number }
   private hand?: Hand
+  private tap?: { x: number; y: number; at: number }
+  private pauseTimer = 0
   private pointers = new Map<number, Point>()
   private w = 1
   private h = 1
@@ -78,9 +84,9 @@ export class Scene {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    annotation: HTMLCanvasElement,
+    private annotation: HTMLCanvasElement,
     initial: Session,
-    english: boolean,
+    private english: boolean,
     private reduced: () => boolean,
     private update: (state: Session) => void,
     private onError: (error: unknown) => void,
@@ -91,7 +97,7 @@ export class Scene {
     this.sky = this.origin = skyAt(new Date(ms), site.lat, site.lon)
     this.lights = this.ambient = lightsAt(this.origin)
     this.renderer = new Renderer(canvas, this.sky, this.lights)
-    this.labels = new Annotations(annotation, english)
+    this.prepareLabels()
     this.resizeCanvas()
     this.setSky()
     this.view = initial.view ?? this.home()
@@ -106,10 +112,14 @@ export class Scene {
         if (this.step === 'lights') this.view = this.home()
         this.prepareLights()
         if (initial.mask && this.step === 'lights') this.renderer.districts.restore(initial.mask)
-        if (this.step === 'trails' && !initial.trail) this.preview()
+        if (initial.previewing) this.preview()
         this.paint()
         this.emit()
         canvas.dataset.ready = 'true'
+        // The shell confirms two consecutive frames before lifting the
+        // opening photograph. WebGL may discard a presented back buffer.
+        this.firstLight = performance.now() + 190
+        this.wake()
       })
       .catch(e => {
         if (!signal.aborted) onError(e)
@@ -142,13 +152,13 @@ export class Scene {
     this.w = Math.max(1, this.canvas.clientWidth)
     this.h = Math.max(1, this.canvas.clientHeight)
     this.renderer.resize(this.w, this.h)
-    this.labels.resize(this.w, this.h)
+    this.labels?.resize(this.w, this.h)
   }
   private resize = () => {
     if (!this.canvas.clientWidth || (this.canvas.clientWidth === this.w && this.canvas.clientHeight === this.h)) return
     // Finish the in-flight rotation before recomputing the new aspect.
     // Otherwise the GPU can retain a partly interpolated sidereal frame.
-    const preview = this.move && this.step === 'trails'
+    const preview = this.move && this.hasIntro
     this.finishMove()
     this.resizeCanvas()
     this.hand = undefined
@@ -178,7 +188,9 @@ export class Scene {
     this.renderer.update(this.sky, this.lights)
   }
   private home() {
-    const view = tourLens(this.state, this.sky, this.lights, this.w / this.h)
+    const { visit } = this.state.free
+    if (this.step === 'free' && visit && visit !== 'birth') return frameVisit(visit, this.sky, this.lights, this.tall)
+    const view = tourLens(this.state, this.sky, this.lights, this.w / this.h, this.h)
     if (this.step === 'lights' && this.renderer.field) {
       this.cityFacing ??= cityAzimuth(this.origin, this.renderer.field.trails)
       view.az = this.cityFacing
@@ -186,7 +198,64 @@ export class Scene {
     return view
   }
   private appearance() {
-    return appearance(this.state, this.state.options, this.tall, this.h)
+    const look = appearance(this.state, this.state.options, this.tall, this.h)
+    if (this.step === 'free' && this.state.free.visit === 'quito' && !look.city) look.relief = 0.54
+    return look
+  }
+  private get hasIntro() {
+    return this.step === 'trails' || this.step === 'ages'
+  }
+  private prepareLabels() {
+    if (this.labels || !['south', 'seasons', 'ages', 'free'].includes(this.step)) return
+    import('./annotations').then(({ Annotations }) => {
+      if (this.controller.signal.aborted || this.labels) return
+      this.labels = new Annotations(this.annotation, this.english, this.currentYear)
+      this.labels.orbit = this.orbit
+      this.labels.resize(this.w, this.h)
+      this.wake()
+    }).catch(this.onError)
+  }
+  // Measure the text, not the whole column (it can contain the orbit model).
+  // Leave the sky's colour and texture untouched under the letters.
+  watchCaption() {
+    const root = this.canvas.parentElement!
+    const page = root.closest('.experience-page')
+    const words = Array.from(root.querySelectorAll('.wk-title > :is(h1,h2,p), .night-day-message, .night-visit'))
+    const measure = () => {
+      const rect = this.canvas.getBoundingClientRect()
+      const blocks = words.map(node => node.getBoundingClientRect()).filter(b => b.width && b.height)
+      const area = this.renderer.textArea
+      const orbit = root.querySelector('.night-orbit figcaption')?.getBoundingClientRect()
+      this.orbit = orbit?.width ? { right: orbit.right - rect.left, bottom: orbit.bottom - rect.top } : undefined
+      if (this.labels) this.labels.orbit = this.orbit
+      if (!rect.width || !rect.height || !blocks.length || page?.getAttribute('data-overlays-hidden') === 'true') {
+        area.fill(0)
+        this.annotation.style.maskImage = ''
+      } else {
+        const top = (Math.min(...blocks.map(b => b.top)) - rect.top) / rect.height
+        const bottom = (Math.max(...blocks.map(b => b.bottom)) - rect.top) / rect.height
+        const right = (Math.max(...blocks.map(b => b.right)) - rect.left) / rect.width
+        area.set([right, top, bottom])
+        const falloff = Math.min(3.5, 1900 / rect.height)
+        this.annotation.style.maskImage =
+          `linear-gradient(90deg, transparent ${right * 100}%, black ${right * 100 + 6}%),` +
+          `linear-gradient(black ${top * 100 - falloff}%, #0002 ${top * 100}% ${bottom * 100}%, black ${bottom * 100 + falloff}%)`
+      }
+      this.wake()
+    }
+    const resize = new ResizeObserver(measure)
+    for (const node of [...words, this.canvas]) resize.observe(node)
+    const hidden = new MutationObserver(measure)
+    if (page) hidden.observe(page, { attributeFilter: ['data-overlays-hidden'] })
+    const title = root.querySelector('.wk-title')
+    // The globe loads separately. Its absolute positioning on phones does
+    // not change the size of the title when it arrives.
+    if (title) hidden.observe(title, { childList: true })
+    measure()
+    return () => {
+      resize.disconnect()
+      hidden.disconnect()
+    }
   }
   private prepareLights() {
     const { field, districts } = this.renderer
@@ -205,11 +274,11 @@ export class Scene {
   }
   private emit() {
     const { count, fraction, mask } = this.renderer.districts
-    const previewing = this.step === 'trails' && !!(this.move || this.demo?.initial)
+    const previewing = this.hasIntro && !!(this.move || this.demo?.initial)
     this.update({
       ...this.state,
       previewing,
-      view: this.view,
+      view: this.move && this.movable ? this.home() : this.view,
       trail: { ...this.exposure },
       mask,
       count,
@@ -220,15 +289,22 @@ export class Scene {
   }
   private paint() {
     if (!this.available || !this.renderer.field) return
-    this.renderer.draw(this.view, this.exposure, this.seconds, this.remnant, this.look)
-    this.labels.draw(
-      this.sky,
+    const trip = this.step === 'free' ? this.state.free.visit : undefined
+    const trace = trip === 'quito' && this.labelOpacity > 0
+      ? { start: -40 * 60_000, end: 0, fade: 0.64 * this.labelOpacity }
+      : this.remnant
+    this.renderer.draw(this.view, this.exposure, this.seconds, trace, this.look)
+    this.labels?.draw(
+      this.renderer.frameSky,
       this.view,
       this.renderer.field,
       this.state,
       this.state.options,
       this.labelOpacity,
       this.state.selected,
+      this.reduced() ? undefined : this.seconds * 1000,
+      this.renderer.textArea,
+      trip,
     )
   }
   private wake = (publish = false) => {
@@ -254,6 +330,7 @@ export class Scene {
     if (this.demo) this.demo.t0 += paused
     if (this.release) this.release.time += paused
     if (this.remnant) this.remnant.time += paused
+    this.labels?.resume(paused)
     this.hiddenSince = undefined
     this.wake(true)
   }
@@ -261,7 +338,7 @@ export class Scene {
     this.frame = 0
     if (document.hidden || !this.available) return
     if (this.move) {
-      const { view, sky, look, t0, old } = this.move
+      const { view, sky, look, t0, old, lights } = this.move
       const next = this.home(),
         target = this.appearance()
       const k = this.reduced() ? 1 : ease((now - t0) / 1220)
@@ -272,7 +349,7 @@ export class Scene {
         galaxy: blend(look.galaxy, target.galaxy, k),
         offset: blend(look.offset, target.offset, k),
       }
-      this.labelOpacity = ease((k - 0.49) * 2)
+      this.labelOpacity = this.step === 'free' ? ease((k - 0.89) / 0.11) : ease((k - 0.49) * 2)
       const { stack } = clear(this.step)
       this.exposure = {
         stack: blend(old.stack, stack, k),
@@ -281,14 +358,16 @@ export class Scene {
         end: old.end * (1 - k),
       }
       const rotation = betweenSkies(sky.rotation, this.sky.rotation, k)
-      this.renderer.update({ ...this.sky, rotation }, this.lights)
+      this.renderer.update({ ...this.sky, rotation }, flightLight(lights, this.lights, k))
       if (k === 1) {
         this.move = undefined
         this.publish = true
-        if (this.step === 'trails') this.preview()
+        if (this.hasIntro) this.preview()
       }
     }
-    if (this.demo) this.play(now)
+    window.clearTimeout(this.pauseTimer)
+    const wait = this.demo && this.step === 'ages' && !this.reduced() ? this.demo.t0 + 900 - now : 0
+    if (this.demo && wait <= 0) this.play(now)
     if (this.release) {
       const k = this.reduced() ? 1 : ease((now - this.release.time) / 3100)
       this.exposure.fade = this.release.fade * (1 - k)
@@ -303,9 +382,13 @@ export class Scene {
       if (k === 1) this.remnant = undefined
     }
     if (!this.reduced()) this.seconds = now * 0.001
+    else if (this.step === 'lights') this.renderer.districts.settle()
     this.paint()
     if (this.publish) this.emit()
-    if (this.move || this.demo || this.remnant || this.release) this.wake()
+    const dimming = this.step === 'lights' && !this.reduced() && this.seconds < this.renderer.districts.settlingUntil
+    if (this.move || this.remnant || this.release || dimming || this.labels?.drawing || now < this.firstLight) this.wake()
+    else if (wait > 0) this.pauseTimer = window.setTimeout(this.wake, wait)
+    else if (this.demo) this.wake()
   }
   private finishMove() {
     if (!this.move) return
@@ -316,29 +399,36 @@ export class Scene {
     this.exposure = clear(this.step)
     this.labelOpacity = 1
   }
-  enter(step: Chapter) {
-    this.hand = this.release = this.demo = this.remnant = undefined
+  private depart() {
+    this.tap = this.hand = this.release = this.demo = this.remnant = undefined
     this.pointers.clear()
     const old = { ...this.exposure },
       turns = Math.round(old.end / SIDEREAL_MS) * SIDEREAL_MS
     old.start -= turns
     old.end -= turns
-    this.move = { view: this.view, sky: this.sky, old, look: this.look, t0: performance.now() }
-    Object.assign(this.state, startingPoint(step, this.currentYear), { shown: false, selected: undefined })
+    this.move = { view: this.view, sky: this.renderer.frameSky, lights: this.renderer.frameLights, old, look: this.look, t0: performance.now() }
     this.manualCamera = false
+    this.labelOpacity = 0
+  }
+  enter(step: Chapter) {
+    this.depart()
+    Object.assign(this.state, startingPoint(step, this.currentYear), { shown: step === 'ages', selected: undefined })
     this.renderer.districts.reset()
     this.setSky()
+    this.prepareLabels()
     this.prepareLights()
     this.emit()
     this.wake()
   }
   private preview() {
-    this.demo = { t0: performance.now(), duration: 2540, point: { ...this.state }, initial: true }
+    const duration = this.step === 'ages' ? durations.ages : 2540
+    this.demo = { t0: performance.now(), duration, point: { ...this.state }, initial: true }
     this.wake()
   }
   demonstrate() {
     this.finishMove()
     this.hand = this.release = this.remnant = undefined
+    if (this.step === 'ages') this.state.year = this.currentYear
     this.state.shown = true
     this.demo = { t0: performance.now(), duration: durations[this.step], point: { ...this.state }, initial: false }
     this.wake(true)
@@ -350,28 +440,22 @@ export class Scene {
       case 'trails':
         this.expose(SIDEREAL_MS * (initial ? k / 6 : blend(1 / 6, 1, k)))
         break
-      case 'lights':
-        this.renderer.districts.wipe(0, k, 0.012)
+      case 'lights': {
+        const changed = this.renderer.districts.wipe(0, k, 0.012, this.reduced() ? -10 : now / 1000)
+        if (!changed && k < 1) return
         break
+      }
       case 'south':
         this.state.lat = blend(point.lat, -54, k)
         this.reframe()
         break
       case 'seasons':
-        this.state.day = Math.round(blend(point.day, 208, k))
+        this.state.day = Math.round(blend(point.day, 204, k))
         this.reframe()
         break
       case 'ages': {
-        const part = clamp((now - t0) / duration, 0, 1)
-        this.state.year = this.reduced()
-          ? 13597
-          : Math.round(
-              part < 0.32
-                ? blend(point.year, -2796, ease(part / 0.265))
-                : part < 0.61
-                  ? blend(-2796, this.currentYear, ease((part - 0.32) / 0.235))
-                  : blend(this.currentYear, 13597, ease((part - 0.61) / 0.37)),
-            )
+        const part = this.reduced() ? 1 : ease((now - t0 - 900) / (duration - 900))
+        this.state.year = Math.round(blend(point.year, thubanYear, part))
         this.reframe()
         break
       }
@@ -417,13 +501,20 @@ export class Scene {
     this.canvas.setPointerCapture(e.pointerId)
     this.pointers.set(e.pointerId, this.place(e))
     this.hand = this.hold()
+    if (this.movable && this.tap && this.pointers.size === 1 && e.pointerType === 'touch') {
+      const { x, y, at } = this.tap
+      this.hand.zoom = e.timeStamp - at < 330 && Math.hypot(this.hand.x - x, this.hand.y - y) < 32
+    }
+    this.tap = undefined
     this.state.selected = undefined
-    if (this.step === 'lights') this.wipe(this.hand.x, this.hand.x)
+    if (this.step === 'lights') this.wipe(this.hand.x, this.hand.x, this.hand.y)
     this.wake(true)
   }
-  private wipe(a: number, b: number) {
-    this.renderer.districts.wipe(a / this.w, b / this.w, clamp(32 / this.w, 0.034, 0.102))
+  private wipe(a: number, b: number, y: number) {
+    const changed = this.renderer.districts.wipe(a / this.w, b / this.w, clamp(32 / this.w, 0.034, 0.102),
+      this.reduced() ? -10 : performance.now() / 1000, y / this.h)
     this.state.shown = this.renderer.districts.fraction === 0
+    return changed
   }
   private drag = (e: PointerEvent) => {
     if (!this.hand || !this.pointers.has(e.pointerId)) return
@@ -433,11 +524,16 @@ export class Scene {
       dx = (x - hand.x) / this.w
     const first = !hand.moved
     // Allow for the movement of a fingertip while tapping a star.
-    const slop = this.step === 'free' && e.pointerType === 'touch' ? 6 : 2
+    const slop = this.movable && e.pointerType === 'touch' ? 6 : 2
     if (first && Math.hypot(x - hand.x, y - hand.y) < slop) return
     hand.moved = true
     this.state.shown = true
-    if (this.step === 'lights') this.wipe(hand.last, x)
+    if (this.step === 'lights') {
+      const changed = this.wipe(hand.last, x, y)
+      hand.last = x
+      if (changed) this.wake(true)
+      return
+    }
     if (this.step === 'trails') {
       if (first) {
         const { start, end, fade } = this.exposure
@@ -457,17 +553,20 @@ export class Scene {
     }
     if (this.step === 'ages') {
       let year = Math.round(hand.year + dx * 27200)
-      for (const target of [-2796, this.currentYear, 13597]) if (Math.abs(year - target) < 153) year = target
+      for (const target of [thubanYear, this.currentYear, 13597]) if (Math.abs(year - target) < 153) year = target
       this.state.year = clamp(year, oldest, newest)
       this.reframe()
     }
     if (this.movable) {
       const view = { ...hand.view }
-      if (hand.span > 0) view.focal = clamp((view.focal * span) / hand.span, 0.42, 3.2)
+      // On the second tap, a vertical drag gives the same reach as a
+      // pinch. Keep the initial point under the thumb fixed in the sky.
+      if (hand.zoom) view.focal = clamp(view.focal * Math.exp((y - hand.y) / (this.h * 0.24)), 0.42, 3.2)
+      else if (hand.span > 0) view.focal = clamp((view.focal * span) / hand.span, 0.42, 3.2)
       this.view = grab(
         view,
         unproject(hand.view, this.w, this.h, hand.x, hand.y),
-        unproject(view, this.w, this.h, x, y),
+        unproject(view, this.w, this.h, hand.zoom ? hand.x : x, hand.zoom ? hand.y : y),
       )
       this.manualCamera = true
     }
@@ -482,9 +581,10 @@ export class Scene {
     if (this.step === 'trails' && this.exposure.fade > 0 && moved) {
       this.release = { time: performance.now(), fade: this.exposure.fade }
     }
-    if (this.step === 'free' && !moved && e.type === 'pointerup') {
+    if (this.movable && !moved && e.type === 'pointerup') {
       const [x, y] = this.place(e)
-      this.select({ x, y })
+      if (e.pointerType === 'touch') this.tap = { x, y, at: e.timeStamp }
+      if (this.step === 'free') this.select({ x, y })
     }
     this.wake(true)
   }
@@ -505,7 +605,7 @@ export class Scene {
   private select(finger?: { x: number; y: number }) {
     if (!this.renderer.field) return
     const covered = this.renderer.foreground(this.w, this.h, finger)
-    this.state.selected = pick(
+    this.state.selected = this.labels?.pick(
       this.renderer.field,
       this.sky,
       this.lights,
@@ -585,6 +685,19 @@ export class Scene {
     }
     this.wake(true)
   }
+  flyTo(destination: Moment) {
+    if (this.step !== 'free') return
+    this.depart()
+    this.state.free = destination
+    this.state.selected = undefined
+    const orion = destination.visit === 'sydney'
+    this.state.options = {
+      ...this.state.options, city: false, galaxy: true, lines: orion, western: orion || this.state.options.western,
+    }
+    this.setSky()
+    this.emit()
+    this.wake()
+  }
   changeMoment(ms: number, site = this.state.free.site, recenter = false) {
     this.finishMove()
     const { min, max } = bounds(site)
@@ -592,12 +705,22 @@ export class Scene {
     this.state.selected = undefined
     if (this.step === 'free') {
       this.setSky()
+      this.look = this.appearance()
       if (recenter) {
         this.view = this.home()
         this.manualCamera = false
       }
     }
     this.wake(true)
+  }
+  identifySite(site: Site) {
+    const moment = this.state.free
+    if (moment.site.zh || !site.zh || Math.abs(site.lat - moment.site.lat) >= 1e-5 ||
+      Math.abs(site.lon - moment.site.lon) >= 1e-5) return
+    // Only restore the display names from the local directory. Keep the
+    // exact coordinates and clock carried by the link.
+    this.state.free = { ...moment, site: { ...moment.site, zh: site.zh, en: site.en } }
+    this.emit()
   }
   chooseSite(site: Site) {
     this.changeMoment(this.state.free.ms, site, true)
@@ -614,12 +737,32 @@ export class Scene {
     if (this.step !== 'free') return
     this.finishMove()
     this.manualCamera = true
-    this.view = { az: wrap(az), alt: clamp(alt, 0, 90), x: 0.5, y: 0.5, focal: 0.78 }
+    const heading = wrap(az), pitch = clamp(alt, 0, 90)
+    const v = this.view
+    if (v.az === heading && v.alt === pitch && v.x === 0.5 && v.y === 0.5 && v.focal === 0.78) return
+    this.view = { az: heading, alt: pitch, x: 0.5, y: 0.5, focal: 0.78 }
     this.state.selected = undefined
     this.wake(true)
   }
   snapshot() {
     if (!this.available) return null
+    this.finishMove()
+    if (this.step === 'free' && this.state.free.visit === 'birth') {
+      // The MomentCard photograph is 1080 × 918. Render that field directly
+      // so the observer and tent survive even a very wide or very tall phone.
+      const area = this.renderer.textArea.slice()
+      try {
+        this.renderer.textArea.fill(0)
+        this.renderer.resize(1080, 918, { scale: 1.6, near: 1.08 })
+        this.renderer.draw({ ...this.view, x: 0.53 }, this.exposure, this.seconds, undefined,
+          { ...this.look, offset: 0.009 })
+        return this.canvas.toDataURL('image/jpeg', 0.97)
+      } finally {
+        this.renderer.textArea.set(area)
+        this.renderer.resize(this.w, this.h)
+        this.paint()
+      }
+    }
     this.paint()
     const merged = document.createElement('canvas')
     merged.width = this.canvas.width
@@ -631,6 +774,7 @@ export class Scene {
     return merged.toDataURL('image/jpeg', 0.96)
   }
   dispose() {
+    window.clearTimeout(this.pauseTimer)
     this.controller.abort()
     this.observer.disconnect()
     cancelAnimationFrame(this.frame)

@@ -2,8 +2,12 @@ import { Body } from 'astronomy-engine'
 import { project, type View } from './camera'
 import type { Field } from './field'
 import { bodyAt, direction, horizontal, rotate, starVector, type Sky, type Vec } from './model'
-import { chinese, western } from './patterns'
-import { northPole } from './precession'
+import { chinese, orion, western } from './patterns'
+import type { Visit } from './visits'
+import { northPole, poleStar } from './precession'
+import { pick } from './targets'
+import { skyInk } from './ink'
+import { drawSeason, SkyLines } from './skyLines'
 import { ease, newest, oldest, type Options, type Waypoint } from './tour'
 
 type Point = { x: number; y: number }
@@ -12,18 +16,58 @@ const circle = (ctx: CanvasRenderingContext2D, p: Point, r: number) => {
   ctx.arc(p.x, p.y, r, 0, 2 * Math.PI)
 }
 const cycle = Array.from({ length: 321 }, (_, i) => northPole(oldest + ((newest - oldest) * i) / 320))
-export function poleStar(year: number) {
-  if (Math.abs(year + 2796) < 950) return { hip: 68756, zh: '右枢', en: 'Thuban' }
-  if (Math.abs(year - 2102) < 950) return { hip: 11767, zh: '勾陈一', en: 'Polaris' }
-  if (Math.abs(year - 13597) < 1180) return { hip: 91262, zh: '织女一', en: 'Vega' }
+
+function polePath(c: CanvasRenderingContext2D, dots: Point[], colour: string, fadeEnd: boolean) {
+  // Fade out through several dashes. A single stroke keeps the dash phase
+  // continuous, and the small mismatch of the two endpoints stays physical.
+  const [a, b] = [dots[0], dots[fadeEnd ? 34 : Math.floor(dots.length * 0.41)]]
+  const ramp = c.createLinearGradient(a.x, a.y, b.x, b.y)
+  ramp.addColorStop(0, colour + '00')
+  ramp.addColorStop(0.45, colour + '60')
+  ramp.addColorStop(1, colour)
+  const stroke = (from: number, to: number, style: string | CanvasGradient, offset: number) => {
+    c.beginPath()
+    c.lineDashOffset = -offset
+    c.strokeStyle = style
+    c.moveTo(dots[from].x, dots[from].y)
+    for (let i = from + 1; i <= to; ++i) {
+      const p = dots[i], q = dots[i - 1]
+      c.lineTo(p.x, p.y)
+      offset += Math.hypot(p.x - q.x, p.y - q.y)
+    }
+    c.stroke()
+    return offset
+  }
+  const end = dots.length - 1
+  if (fadeEnd) {
+    const u = dots[end], v = dots[end - 34]
+    const other = c.createLinearGradient(u.x, u.y, v.x, v.y)
+    other.addColorStop(0, colour + '00')
+    other.addColorStop(0.45, colour + '60')
+    other.addColorStop(1, colour)
+    const first = stroke(0, 34, ramp, 0)
+    const mid = stroke(34, end - 34, colour, first)
+    stroke(end - 34, end, other, mid)
+  } else stroke(0, end, ramp, 0)
+  c.lineDashOffset = 0
 }
 
 export class Annotations {
+  readonly pick = pick
   private context: CanvasRenderingContext2D
+  orbit?: { right: number; bottom: number }
+  private pen = new SkyLines()
+  get drawing() {
+    return this.pen.drawing
+  }
+  resume(pause: number) {
+    this.pen.resume(pause)
+  }
   private used = false
   constructor(
     private canvas: HTMLCanvasElement,
     private english: boolean,
+    private currentYear: number,
   ) {
     this.context = canvas.getContext('2d')!
   }
@@ -34,17 +78,18 @@ export class Annotations {
     this.context.setTransform(ratio, 0, 0, ratio, 0, 0)
     this.used = false
   }
-  draw(sky: Sky, view: View, field: Field, p: Waypoint, options: Options, opacity: number, mark?: Point) {
+  draw(sky: Sky, view: View, field: Field, p: Waypoint, options: Options, opacity: number, mark?: Point, time?: number, textArea?: Float32Array, visit?: Visit) {
     const c = this.context,
       w = this.canvas.clientWidth,
       h = this.canvas.clientHeight,
       tall = w / h < 0.9
     const seasons = p.step === 'seasons',
       free = p.step === 'free'
-    const lines = seasons || (free && options.lines && bodyAt(sky, Body.Sun).alt < -7)
+    const lines = free && options.lines && bodyAt(sky, Body.Sun).alt < -7
+    if (!seasons) this.pen.reset()
     if (this.used) c.clearRect(0, 0, w + 1, h + 1)
     this.used = false
-    if (opacity <= 0 || (!lines && p.step !== 'ages' && p.step !== 'south' && !mark)) return
+    if (opacity <= 0 || (!seasons && !lines && p.step !== 'ages' && p.step !== 'south' && !mark && visit !== 'padua')) return
     this.used = true
     c.save()
     c.font = '500 ' + (h < 505 ? 12 : tall ? 13 : 14) + 'px system-ui, sans-serif'
@@ -57,6 +102,16 @@ export class Annotations {
       c.shadowBlur = 7
       c.textAlign = align
       c.globalAlpha = k * opacity
+      // Keep a small gutter when an arc passes behind lettering.
+      // Only remove ink from the annotation layer, leaving the sky intact.
+      c.save()
+      c.shadowBlur = 0
+      c.globalCompositeOperation = 'destination-out'
+      c.lineJoin = 'round'
+      c.lineWidth = 3.3
+      c.strokeStyle = '#000'
+      c.strokeText(text, x, y)
+      c.restore()
       c.fillText(text, x, y)
       c.restore()
     }
@@ -72,6 +127,11 @@ export class Annotations {
       return { x: q.x * w, y: q.y * h, alt: d.apparent }
     }
     const star = (hip: number) => locate(starVector(sky, field.find(hip)))
+    const sketch = (ra: number) => (x: number, y: number) => locate(direction(x / 10 - ra, -y / 10))
+    if (seasons) {
+      const paper = { c, w, h, en: this.english, text: textArea, orbit: this.orbit, star, label, sketch }
+      for (const layer of this.pen.layers(p.day, options.western, time)) drawSeason(paper, layer, opacity)
+    }
     if (p.step === 'south') {
       const q = star(11767)
       if (q.alt > 0) {
@@ -100,23 +160,18 @@ export class Annotations {
       const at = locate(northPole(p.year))
       c.lineWidth = 0.95
       c.setLineDash([2.4, 3.3])
-      c.strokeStyle = '#e4dad2'
-      c.globalAlpha = 0.55 * opacity
-      c.beginPath()
-      cycle.forEach(v => {
-        const a = locate(v)
-        c.lineTo(a.x, a.y)
-      })
-      c.stroke()
+      c.globalAlpha = 0.49 * opacity
+      polePath(c, cycle.map(locate), '#e4dad2', true)
       c.setLineDash([])
-      c.strokeStyle = '#ffd18e'
-      c.globalAlpha = 0.79 * opacity
-      c.beginPath()
-      for (let j = 0; j <= 48; j++) {
-        const a = locate(northPole(p.year - Math.min(p.year - oldest, 5800) * (1 - j / 48)))
-        c.lineTo(a.x, a.y)
+      c.globalAlpha = 0.86 * opacity
+      c.lineWidth = 1.27
+      // Trace back towards the starting epoch, never past it.
+      const span = Math.max(-6100, Math.min(6100, this.currentYear - p.year))
+      if (Math.abs(span) > 10) {
+        c.globalAlpha *= ease(Math.abs(span) / 640)
+        polePath(c, Array.from({length: 72}, (_, j) => locate(northPole(p.year + span * (1 - j / 71)))), '#ffd18e', false)
       }
-      c.stroke()
+      c.lineWidth = 0.95
       c.globalAlpha = opacity
       c.fillStyle = '#ffcf81'
       circle(c, at, 2.25)
@@ -125,13 +180,14 @@ export class Annotations {
       const object = poleStar(p.year)
       if (object) {
         const q = star(object.hip)
+        const left = q.x > w * 0.74 || object.hip === 11767
         ring(q, 10, 0.54)
         label(
           this.english ? object.en : object.zh,
-          q.x + (q.x > w * 0.74 ? -16 : 16),
+          q.x + (left ? -16 : 16),
           q.y + 1,
           0.96,
-          q.x > w * 0.74 ? 'right' : 'left',
+          left ? 'right' : 'left',
         )
       }
       const nearby = object && star(object.hip)
@@ -143,14 +199,22 @@ export class Annotations {
       const x = Math.max(half, Math.min(w - half, at.x + shift))
       label(name, x, at.y + (below ? 31 : -29), 0.91, 'center')
     }
+    if (visit === 'padua' && !mark) {
+      const jupiter = project(view, w / h, bodyAt(sky, Body.Jupiter).ray)
+      const q = { x: jupiter.x * w, y: jupiter.y * h }
+      if (q.x > 12 && q.x < w - 12 && q.y > 62 && q.y < 0.78 * h) {
+        ring(q, 11, 0.87)
+        const left = q.x > w - 80
+        label(this.english ? 'Jupiter' : '木星', q.x + (left ? -17 : 17), q.y, 0.95, left ? 'right' : 'left')
+      }
+    }
     if (lines) {
       // Rank on angular proximity to the optical axis, then fade before
       // reaching the edge. No labels or connecting segments below ground.
       // Reserve the area of the date note even before React mounts it.
       const remote = free && (sky.time.date.getUTCFullYear() < 1900 || sky.time.date.getUTCFullYear() > 2100)
       const captioned: { x: number; y: number; half: number }[] = []
-      const shapes = (options.western ? western : chinese)
-        .filter(v => v.season || !seasons)
+      const shapes = (options.western ? visit === 'sydney' ? [orion] : western : chinese)
         .map(v => {
           const q = star(v.anchor)
           const dx = (q.x / w - view.x) / (tall ? 0.485 : 0.265),
@@ -159,13 +223,14 @@ export class Annotations {
         })
         .filter(v => v.q.alt > 6 && v.q.x > 8 && v.q.x < w - 8 && v.d < 1.08)
         .sort((a, b) => a.d - b.d)
-      for (const [i, { v, q, d }] of shapes.slice(0, seasons ? 2 : 3).entries()) {
+      for (const [i, { v, q, d }] of shapes.slice(0, 3).entries()) {
         // Crossfade neighbours near a boundary without popping the third
         // outline on and off. Keep the space occupied by the text clear.
-        const next = shapes[seasons ? 2 : 3]
+        const next = shapes[3]
         const fade = next && i > 0 ? ease((next.d - d) / 0.19) : 1
         const k = (1 - ease((d - 0.62) / 0.46)) * fade
         if (k < 0.025) continue
+        if (visit === 'sydney' && v === orion) skyInk(c, sketch(84), k * opacity, 1, tall, false)
         c.globalAlpha = k * 0.51 * opacity
         c.strokeStyle = '#ffe5be'
         c.lineWidth = 0.84
@@ -177,7 +242,7 @@ export class Annotations {
           let last: Point | undefined
           for (const hip of path) {
             const a = star(hip)
-            if (a.alt < 4 || a.y > h * 0.79 || (seasons && tall && a.y < h * 0.252)) {
+            if (a.alt < 4 || a.y > h * 0.79) {
               last = undefined
               continue
             }
@@ -203,9 +268,7 @@ export class Annotations {
         const x = Math.min(w - half - 10, Math.max(q.x, half + 10))
         const gap = h < 510 ? 16 : 21
         const row = [y + gap, top - gap, q.y + gap].find(row => {
-          if (row > h * 0.769 || row < h * (seasons && tall ? 0.265 : 0.108)) return false
-          if (seasons && tall && x - half < w * 0.309 && row < h * 0.415) return false
-          if (free && (row < 80 || row > h - (h < 510 ? 76 : 138))) return false
+          if (row > h * 0.769 || row < 80 || row > h - (h < 510 ? 76 : 138)) return false
           if (remote && row < (h < 510 ? 128 : 174) && x - half < 490) return false
           if (mark && Math.abs(x - w * mark.x) < half + 16 && Math.abs(row - h * mark.y) < 19) return false
           return !captioned.some(v => Math.abs(v.y - row) < 20 && Math.abs(v.x - x) < half + v.half + 12)

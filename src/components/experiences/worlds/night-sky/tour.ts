@@ -3,12 +3,13 @@ import { camera, shiftedLens, type View } from './camera'
 import { clamp, lightsAt, RAD, skyAt, type Sky } from './model'
 import { dayNumber, DAY, type Site } from './calendar'
 import type { Appearance } from './renderer'
+import type { Visit } from './visits'
 
 export const chapters = ['tonight', 'lights', 'trails', 'south', 'seasons', 'ages', 'free'] as const
 export type Chapter = (typeof chapters)[number]
 export type Waypoint = { step: Chapter; lat: number; day: number; year: number }
 export type Options = { lines: boolean; western: boolean; galaxy: boolean; city: boolean; red: boolean }
-export type Moment = { ms: number; site: Site }
+export type Moment = { ms: number; site: Site; visit?: Visit }
 
 export const shanghai = { lat: 31.23333, lon: 121.46667 }
 export const oldest = -5999,
@@ -45,14 +46,57 @@ export function tourSky(p: Waypoint, year: number, portrait: boolean) {
   return sky
 }
 
-export function tourLens(p: Waypoint, sky: Sky, lights: ReturnType<typeof lightsAt>, aspect: number): View {
+// The summer field spans over a hundred degrees from Spica to Deneb.
+// Ease out to the wider lens over several weeks, independently of the
+// overlay language. All stars, the ridge and the Milky Way share this lens.
+const summerField = (day: number) => ease((day - 121) / 51) * ease((268 - day) / 44)
+export function seasonalLens(day: number, aspect: number): View {
+  const tall = aspect < 0.9
+  const summer = summerField(day)
+  const winter = 1 - ease((Math.min(day, 365 - day) - 44) / 52)
+  // Leave room for both ends of the dragon as it reaches the western
+  // horizon. In a wide landscape frame lower the axis to limit curvature.
+  const advance = 2 * ease((day - 169) / 62) - 1
+  if (tall) {
+    // A shorter phone has less sky between the text and the horizon.
+    // Keep Gemini below the model, and the three summer stars to its right.
+    const short = ease((aspect - 0.461) / 0.104)
+    const january = clamp(((day > 200 ? day - 365 : day) - 28) / 45, -1, 0.48)
+    const az = 180 - 41 * winter + (44 - 13 * short + 5 * advance) * summer
+    const pitch = 47 - (13 + 12 * short) * winter - (6 + 4 * short) * summer
+    const x = 0.524 - (0.171 - 0.045 * short + 0.29 * january) * winter + (0.146 - 0.106 * advance) * summer
+    const horizon = 0.914 - (0.005 + 0.018 * short) * winter - (0.103 + 0.028 * advance) * summer
+    const span = blend(0.391, 0.312 - 0.044 * short, winter)
+    const focal = Math.min(aspect * 0.68, blend(span, 0.184 - 0.017 * short + 0.019 * Math.min(0, advance), summer))
+    // In a very wide stereographic field the opposite horizon can curl
+    // back into the top corners. Keep its projected circle outside them.
+    const edge = Math.max(x, 1 - x) * aspect
+    const radius = ((horizon + 0.1) ** 2 + edge ** 2) / (2 * (horizon + 0.1))
+    const alt = Math.min(pitch, Math.asin(Math.min(1, 2 * focal / radius)) / RAD)
+    return { az, alt, x, y: horizon - 2 * focal * Math.tan(alt * RAD * 0.5), focal }
+  }
+  const wide = ease((aspect - 1.61) / 0.46)
+  const extra = ease((aspect - 1.6) / 0.18)
+  const az = 180 - 12 * winter - (44 - 9 * advance) * summer
+  const alt = 43 - 15 * winter - (4 + 2 * advance + 18 * wide) * summer
+  const x = 0.626 + 0.01 * winter - (0.126 + 0.069 * advance - 0.066 * extra) * summer
+  const horizon = 0.914 - summer * (0.054 + 0.044 * wide)
+  const scale = 1 - 0.081 * Math.max(0, advance) - 0.046 * extra
+  const focal = blend(Math.min(0.501, aspect * 0.433), Math.min(0.368, aspect * 0.23) * scale, summer)
+  return { az, alt, x, y: horizon - 2 * focal * Math.tan(alt * RAD * 0.5), focal }
+}
+
+export function tourLens(p: Waypoint, sky: Sky, lights: ReturnType<typeof lightsAt>, aspect: number, height = 900): View {
   const tall = aspect < 0.9,
     x = tall ? 0.5 : 0.623
   if (p.step === 'tonight' || p.step === 'free') return camera(sky, lights, tall, false)
   if (p.step === 'trails') return camera(sky, lights, tall, true)
   if (p.step === 'ages') {
+    // Vega lies above the path. Keep it clear of the header even when
+    // the browser bars leave little height, without moving during a drag.
+    const inset = 1 - ease((height - (tall ? 596 : 368)) / (tall ? 237 : 330))
     const alt = sky.observer.latitude + 23.4393,
-      y = tall ? 0.536 : 0.438
+      y = tall ? 0.541 + 0.039 * inset : 0.438 + 0.041 * inset
     return {
       az: 0,
       alt,
@@ -83,28 +127,29 @@ export function tourLens(p: Waypoint, sky: Sky, lights: ReturnType<typeof lights
     const targetY = tall ? 0.47 - (latitude - 35) * 0.0026 : 0.456 - (latitude - 35) * (p.lat > 0 ? 0.0047 : 0.0018)
     return shiftedLens(view, latitude, tall ? alt : blend(alt, 14, k), blend(poleY, targetY, k))
   }
-  const seasonal = p.step === 'seasons'
-  const alt = seasonal ? (tall ? 54.5 : 46) : tall ? 39 : 34
-  const y = tall ? (seasonal ? 0.532 : 0.5) : seasonal ? 0.476 : 0.46
-  const az = seasonal ? 180 : sky.observer.latitude < 0 ? 0 : 180
+  if (p.step === 'seasons') return seasonalLens(p.day, aspect)
+  const alt = tall ? 39 : 34
+  const y = tall ? 0.5 : 0.46
   return {
-    az,
+    az: sky.observer.latitude < 0 ? 0 : 180,
     alt,
-    x: seasonal && tall ? 0.556 : x,
+    x,
     y,
-    focal: ((seasonal ? 0.918 : 0.904) - y) / (2 * Math.tan(alt * RAD * 0.5)),
+    focal: (0.904 - y) / (2 * Math.tan(alt * RAD * 0.5)),
   }
 }
 
 export function appearance(p: Waypoint, options: Options, tall: boolean, height: number): Appearance {
   const free = p.step === 'free',
     city = p.step === 'lights' || (free && options.city)
-  const offset = height < 510 ? -0.049 : free && tall ? -0.037 : 0
+  const summer = p.step === 'seasons' ? summerField(p.day) : 0
+  const offset = (p.step === 'ages' ? (tall ? 0.016 : 0) : height < 510 ? -0.049 : free && tall ? -0.037 : 0) +
+    (tall ? 0.121 : height < 510 ? 0.098 : 0.055) * summer
   const equator = p.step === 'south' ? 1 - ease((Math.abs(p.lat) - 1.5) / 14) : 0
   return {
     city: Number(city),
     galaxy: free && !options.galaxy ? 0 : 1,
-    relief: city ? 0.36 : 1 - 0.963 * equator,
+    relief: city ? 0.36 : 1 - 0.963 * equator - 0.469 * summer,
     offset: offset + 0.031 * Number(city) + 0.111 * equator,
   }
 }

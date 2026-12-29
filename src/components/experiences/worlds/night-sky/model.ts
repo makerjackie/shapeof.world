@@ -3,6 +3,8 @@ import {
   Refraction, Rotation_EQJ_HOR, SiderealTime, type AstroTime,
 } from 'astronomy-engine'
 import { Epoch, meridianOffset, topocentric } from './ephemeris.ts'
+import { RECORD } from './starRows.ts'
+export { RECORD }
 
 export const RAD = Math.PI / 180
 export const SIDEREAL_MS = 86_164_091
@@ -59,7 +61,6 @@ export type Star = {
   mag: number
   bv: number
 }
-export const RECORD = 15
 export function readStar(view: DataView, index: number): Star {
   const i = index * RECORD
   const u24 = (at: number) => view.getUint16(at, true) + view.getUint8(at + 2) * 65536

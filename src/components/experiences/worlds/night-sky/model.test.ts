@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Body } from 'astronomy-engine'
 import { describe, expect, it } from 'vitest'
+import { starRows } from './starRows'
 import {
   bodyAt, catalogue, direction, dot, horizontal, lightsAt, RAD, readStar, RECORD,
   rotate, SIDEREAL_MS, skyAt, spinFrom, starVector, wrap, type Vec,
 } from './model'
 
 const file = readFileSync(resolve(import.meta.dirname, 'art/hip.bin'))
-const buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer
+const buffer = await starRows(file)
 const view = new DataView(buffer)
 const stars = Array.from({ length: view.byteLength / RECORD }, (_, i) => readStar(view, i))
 const position = (hip: number) => stars.findIndex(s => s.hip === hip)

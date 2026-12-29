@@ -99,10 +99,11 @@ pine(210, 1040, 391, -0.08, -0.1, 0.49, 0.82, 0.21, 0.14)
 pine(340, 1050, 514, 0.04, -0.19, 0.34, 0.69, 0.24, 0.43)
 pine(550, 1040, 974, -0.22, 0.075, 0.35, 0.87, 0.235, 0.24)
 pine(720, 1060, 690, 0.073, -0.09, 0.21, 0.87, 0.26, 0.48)
-pine(865, 1030, 821, -0.04, 0.15, 0.18, 0.92, 0.25, 0.33)
-pine(952, 1040, 540, 0.02, 0.02, 0.14, 0.9, 0.24, 0.19)
+// The lens ends at u=.70. Keep a gutter for mip filtering. The 3×3
+// coverage samples have only ten possible values, ideal for lossless WebP.
 const pixels = Buffer.alloc(n * n * 3)
 for (let i = 0; i < n * n; i++) {
+  if (i % n > n * 0.75) continue
   let sum = 0
   const base = Math.floor(i / n) * size * ss + (i % n) * ss
   for (let j = 0; j < ss; j++) for (let k = 0; k < ss; k++) sum += mask[base + j * size + k]
@@ -111,6 +112,6 @@ for (let i = 0; i < n * n; i++) {
 const head = Buffer.from('P6\n1024 1024\n255\n')
 execFileSync(
   'cwebp',
-  ['-quiet', '-m', '6', '-q', '96', '-o', 'src/components/experiences/worlds/night-sky/art/grove-data.webp', '--', '-'],
+  ['-quiet', '-z', '9', '-o', 'src/components/experiences/worlds/night-sky/art/grove-data.webp', '--', '-'],
   { input: Buffer.concat([head, pixels]) },
 )

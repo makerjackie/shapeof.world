@@ -2,14 +2,17 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Body } from 'astronomy-engine'
 import { expect, it } from 'vitest'
-import { Annotations, poleStar } from './annotations'
+import { Annotations } from './annotations'
 import { basis, project, unproject } from './camera'
 import { Field, trailGeometry } from './field'
 import { bodyAt, direction, dot, horizontal, lightsAt, RAD, rotate, skyAt, starVector, type Vec } from './model'
-import { chinese, western } from './patterns'
+import { bridges, chinese, dragon, group, summerStars, western, winter } from './patterns'
 import { BINS, cityAzimuth, extinction, limitingMagnitude, Pollution } from './pollution'
-import { northPole } from './precession'
+import { northPole, poleStar, thubanYear } from './precession'
+import { SkyLines } from './skyLines'
+import { destination } from './visits'
 import { pick } from './targets'
+import { starRows } from './starRows'
 import {
   betweenSkies,
   daysInYear,
@@ -24,7 +27,7 @@ import {
 
 const file = readFileSync(resolve(import.meta.dirname, 'art/hip.bin'))
 const sky = skyAt(new Date('2026-12-29T13:00Z'), shanghai.lat, shanghai.lon)
-const field = new Field(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, sky)
+const field = new Field(await starRows(file), sky)
 const lights = lightsAt(sky)
 const position = (frame: typeof sky, hip: number) =>
   horizontal(rotate(frame.rotation, starVector(frame, field.find(hip))))
@@ -123,6 +126,79 @@ it('places Polaris just off the latitude, turns smoothly at the equator and keep
   }
 })
 
+it('remembers when and where each district was reached, even if a finger retraces the roofs', () => {
+  const districts = new Pollution()
+  expect(districts.wipe(0.29, 0.62, 0.04, 2, 0.75)).toBe(true)
+  const { revision } = districts
+  expect(districts.wipe(0.53, 0.46, 0.03, 2.1, 0.62)).toBe(false)
+  expect(districts.revision).toBe(revision)
+  const centre = 4 * Math.floor(BINS / 2)
+  expect(districts.swept.slice(centre, centre + 4)).toEqual(new Float32Array([2, 0.75, 0.29, 0.62]))
+  districts.wipe(0.98, 0.39, 0.06, 2.5, 0.625)
+  expect(districts.revision).toBeGreaterThan(revision)
+  expect(districts.swept[centre]).toBe(2)
+  expect(districts.swept.slice(-4)).toEqual(new Float32Array([2.5, 0.625, 0.39, 0.98]))
+  expect(districts.settlingUntil).toBeCloseTo(3.19)
+  districts.wipe(0.1, 0.1, 0.03, 3, 0.69)
+  const tap = 4 * Math.floor(0.1 * BINS)
+  expect(districts.swept.slice(tap, tap + 4)).toEqual(new Float32Array([3, 0.69, 0.1, 0.1]))
+  const { mask } = districts
+  districts.settle()
+  expect(districts.mask).toBe(mask)
+  expect(districts.settlingUntil).toBeLessThan(0)
+  expect(districts.swept.every(t => t < 0)).toBe(true)
+})
+
+it('links all thirty stars of the dragon in mansion order, and keeps the three summer stars separate', () => {
+  const names = (day: number, west = false) => group(day, west).map(s => s.zh)
+  expect(names(204)).toEqual(['角宿', '亢宿', '氐宿', '房宿', '心宿', '尾宿', '箕宿', '牛郎', '织女', '天津四'])
+  expect(names(28)).toEqual(['参宿', '觜宿', '毕宿', '昴宿', '井宿'])
+  expect(names(204, true)).toEqual(['天蝎座', '人马座', '天琴座', '天鹰座', '天鹅座'])
+  expect(names(28, true)).toEqual(['猎户座', '金牛座', '双子座', '大犬座'])
+  const membership = (s: (typeof dragon)[number]) => new Set(s.paths.flat()).size
+  expect(dragon.map(membership)).toEqual([2, 4, 4, 4, 3, 9, 4])
+  expect(winter.map(membership)).toEqual([7, 3, 8, 7, 8])
+  expect(summerStars.map(s => s.anchor)).toEqual([97649, 91262, 102098])
+  for (const [i, [a, b]] of bridges.entries()) {
+    expect(dragon[i].paths.flat()).toContain(a)
+    expect(dragon[i + 1].paths.flat()).toContain(b)
+  }
+})
+
+it('fades old strokes, then draws the new figures once in 1.5 seconds of foreground time', () => {
+  const ink = new SkyLines()
+  expect(ink.layers(28, false)[0].ink).toBe(1)
+  expect(ink.drawing).toBe(false)
+  expect(ink.layers(204, false, 1000)[0].figures).toBe(winter)
+  expect(ink.layers(205, false, 1120)[0].opacity).toBeCloseTo(0.5)
+  expect(ink.layers(305, true, 1180)[0].opacity).toBeLessThan(0.5)
+  expect(ink.layers(203, false, 1240)[0].ink).toBe(0)
+  expect(ink.layers(204, false, 1870)[0].ink).toBeCloseTo(0.5)
+  ink.resume(5000)
+  expect(ink.layers(205, false, 6870)[0].ink).toBeCloseTo(0.5)
+  expect(ink.drawing).toBe(true)
+  expect(ink.layers(204, false, 7500)[0].ink).toBe(1)
+  expect(ink.drawing).toBe(false)
+  expect(ink.layers(204, true, 7620)[0].figures).toBe(group(204, false))
+  expect(ink.layers(204, true)[0]).toMatchObject({ figures: group(204, true), ink: 1, opacity: 1 })
+  expect(ink.drawing).toBe(false)
+})
+
+it('inverts Orion in Sydney and puts the rising star HIP 30867 on an almost vertical path in Quito', () => {
+  const at = (name: 'sydney' | 'quito', offset = 0) => {
+    const { site, ms } = destination(name)
+    return skyAt(new Date(ms + offset), site.lat, site.lon)
+  }
+  const feetAboveHead = (frame: typeof sky) => position(frame, 24436).alt - position(frame, 26207).alt
+  expect(feetAboveHead(at('sydney'))).toBeGreaterThan(17)
+  expect(feetAboveHead(skyAt(new Date(seasonTime(2026, 28)), shanghai.lat, shanghai.lon))).toBeLessThan(-17)
+  const past = position(at('quito', -40 * 60_000), 30867)
+  const now = position(at('quito'), 30867)
+  expect(past.alt).toBeLessThan(0)
+  expect(now.alt).toBeGreaterThan(8)
+  expect(Math.abs(now.az - past.az)).toBeLessThan(0.04)
+})
+
 it('every outline addresses a catalogued star and Chinese and Western seasonal anchors agree', () => {
   for (const shape of [...chinese, ...western]) {
     expect(shape.paths.flat()).toContain(shape.anchor)
@@ -152,6 +228,7 @@ it('propagates the equatorial pole in fixed J2000 axes and includes stellar prop
     expect(angle(northPole(year), northPole(year + 1))).toBeLessThan(0.007)
   }
   for (const [hip, year, expected] of [
+    [68756, thubanYear, 0.09866],
     [68756, -2796, 0.0976],
     [68756, -2599, 1.1186],
     [11767, 2102, 0.4604],
@@ -217,10 +294,15 @@ it('keeps at least one readable seasonal asterism each evening in both languages
         restore: noop,
         clearRect: noop,
         stroke: noop,
+        fill: noop,
+        arc: noop,
+        quadraticCurveTo: noop,
+        bezierCurveTo: noop,
         beginPath: noop,
         moveTo: noop,
         lineTo: noop,
         measureText: (name: string) => ({ width: name.length * (en ? 7.14 : 14) }),
+        strokeText: noop,
         globalAlpha: 1,
         fillText(text: string) {
           if (this.globalAlpha > 0.35) labels.push(text)
@@ -229,6 +311,7 @@ it('keeps at least one readable seasonal asterism each evening in both languages
       const marks = new Annotations(
         { clientWidth: w, clientHeight: h, getContext: () => context } as unknown as HTMLCanvasElement,
         en,
+        2026,
       )
       const missed: number[] = []
       for (let day = 0; day < 365; day++) {
@@ -237,8 +320,10 @@ it('keeps at least one readable seasonal asterism each evening in both languages
           view = tourLens(p, frame, lights, w / h)
         labels.length = 0
         marks.draw(frame, view, field, p, { western: en, lines: false, city: false, galaxy: true, red: false }, 1)
-        if (labels.length === 0 || labels.length > 2) missed.push(day)
-        if (day === 28) expect(labels).toContain(en ? 'Orion' : '参宿')
+        if (labels.length === 0 || labels.length > (en ? 5 : 10)) missed.push(day)
+        if (day === 28 || day === 204) {
+          expect(labels, [w, h, day].join(' ')).toEqual(group(day, en).map(v => en ? v.en : v.zh))
+        }
         if (day === 193) expect(labels).toContain(en ? 'Scorpius' : '心宿')
       }
       expect(missed, w + ' ' + (en ? 'en' : 'zh')).toEqual([])

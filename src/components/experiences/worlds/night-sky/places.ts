@@ -2,6 +2,7 @@ import { validZone, type Site } from './calendar'
 import type { Coordinates } from './earth'
 import { RAD, wrap } from './model'
 import directory from './art/places.json'
+import { padua } from './visits'
 
 export const places = directory.map(([zh, en, pinyin, lat, lon, zone]) => ({
   zh: String(zh),
@@ -11,6 +12,7 @@ export const places = directory.map(([zh, en, pinyin, lat, lon, zone]) => ({
   lon: +lon,
   zone: String(zone),
 }))
+places.push({ ...padua, pinyin: 'paduowa' })
 export function normalise(text: string) {
   return text
     .toLowerCase()
@@ -27,7 +29,9 @@ for (const p of places) {
 }
 export const disambiguate = (city: Site) => ((nameCounts.get(city.zh + city.en) ?? 0) > 1 ? coordinateLabel(city) : '')
 
-const keys = places.map(({ zh, en, pinyin }) => [normalise(zh), normalise(en), normalise(pinyin)])
+const keys = places.map(({ zh, en, pinyin }) =>
+  [zh, en, pinyin, ...(en === 'Padua' ? ['Padova'] : [])].map(normalise),
+)
 export function search(text: string) {
   const q = normalise(text)
   if (!q) return []

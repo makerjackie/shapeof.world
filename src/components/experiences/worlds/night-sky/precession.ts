@@ -1,5 +1,14 @@
 import { RAD, type Vec } from './model.ts'
 
+// Astronomical years include year zero. 2800 BCE is an easy date to
+// remember, three years from the model's closest approach to Thuban.
+export const thubanYear = -2799
+export function poleStar(year: number) {
+  if (Math.abs(year + 2796) < 950) return { hip: 68756, zh: '右枢', en: 'Thuban' }
+  if (Math.abs(year - 2102) < 950) return { hip: 11767, zh: '勾陈一', en: 'Polaris' }
+  if (Math.abs(year - 13597) < 1180) return { hip: 91262, zh: '织女一', en: 'Vega' }
+}
+
 // Vondrák, Capitaine & Wallace 2011, eq. (9), table 2. Periods in Julian
 // centuries followed by the cosine and sine amplitudes of X,Y in arcseconds.
 // prettier-ignore

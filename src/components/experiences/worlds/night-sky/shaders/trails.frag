@@ -8,5 +8,6 @@ void main() {
   float delta = (2. * dot(q, n.xy) + n.z - k - (n.z+k) * dot(q,q)) * lens.z / coefficients.y;
   float d = delta / line.a;
   float value = exp(-.5 * d*d) + .074 * exp(-.115 * d*d);
-  light = vec4(line.rgb * fade * value, 0.);
+  vec2 uv = gl_FragCoord.xy / size;
+  light = vec4(behindText(line.rgb * fade * value,vec2(uv.x,1.-uv.y)),0.);
 }

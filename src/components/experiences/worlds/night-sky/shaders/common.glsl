@@ -6,6 +6,7 @@ const float RAD = PI / 180.0;
 
 uniform mat3 view, sky;
 uniform vec3 lens, pole, sun, moon;
+uniform vec3 textArea;
 uniform vec2 size, turn;
 uniform sampler2D districts;
 uniform float city, galaxyGain;
@@ -13,6 +14,25 @@ uniform float dpr, sunAlt, moonGlow, stack, fade, moment;
 
 float sat(float x) { return clamp(x, 0., 1.); }
 float sq(float x) { return x*x; }
+// Suppress point sources instead of placing a dark patch over the sky.
+// Clamp before attenuation so even a saturated core stays below the type.
+vec3 behindText(vec3 light, vec2 uv) {
+  if (textArea.x <= 0.) return light;
+  vec2 delta = vec2(uv.x-textArea.x, max(textArea.y-uv.y,uv.y-textArea.z));
+  float edge = length(max(vec2(0.),delta)/vec2(.092,.081));
+  // Give streaks a longer, rounded falloff. A sharp, rectangular edge
+  // becomes visible over a long exposure even at low contrast.
+  float halfHeight = (textArea.z-textArea.y)/2.;
+  vec2 o = vec2(uv.x,uv.y-textArea.y-halfHeight);
+  float soft = length(o/vec2(textArea.x+.045,halfHeight+.081));
+  float clear = smoothstep(0.,1.,edge);
+  float weight = mix(clear, smoothstep(1.,1.69,soft),fade);
+  vec3 core = min(light,vec3(1.));
+  return mix(.12*core, mix(core,light,clear), weight);
+}
+float cityCenter(float ratio) {
+  return .5 + (1.-smoothstep(.59,.96,ratio))*(.051-.174*ratio/1.93);
+}
 vec3 spin(vec3 p, float a) {
   float c = cos(a);
   return c * p + sin(a) * cross(pole, p) + (1. - c) * dot(pole, p) * pole;

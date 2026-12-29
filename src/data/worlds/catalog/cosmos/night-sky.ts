@@ -84,6 +84,16 @@ export default {
       note: '香港太空馆。仅选部分亮星，连线为简图。', noteEn: 'Hong Kong Space Museum. Selected bright stars with simplified outlines.',
     },
     {
+      label: '《仪象考成》各星官的恒星编号', labelEn: 'Identifying the stars in the Yixiang Kaocheng',
+      url: 'https://www.oit.ac.jp/labs/is/system/shinkai/Papers/20250728_GishouKousei.pdf#page=19',
+      note: '真貝寿明，2025 年，附表 A.2。按 HIP 编号核对苍龙七宿和冬夜五宿。', noteEn: 'Hisaaki Shinkai, 2025, table A.2. Hipparcos identifications for the Azure Dragon and five winter mansions.',
+    },
+    {
+      label: '伽利略看见的木星', labelEn: 'Galileo’s observations of Jupiter',
+      url: 'https://www.jpl.nasa.gov/blog/2010/1/400th-anniversary-of-galileos-discovery',
+      note: 'NASA 喷气推进实验室，1610 年 1 月 7 日的观测记录。', noteEn: 'NASA Jet Propulsion Laboratory on the observations of 7 January 1610.',
+    },
+    {
       label: '国际天文学联合会星名', labelEn: 'IAU star names',
       url: 'https://exopla.net/star-names/modern-iau-star-names/',
     },
@@ -125,9 +135,19 @@ export default {
       bodyEn: 'Head south along Shanghai’s meridian at 10 pm China time on 1 October. The north celestial pole’s altitude equals your northern latitude. Polaris sits slightly off that point. Seasons stays in Shanghai at 9 pm. Switch between Chinese and Western patterns. Both views omit the Sun, Moon and planets.',
     },
     {
+      label: '认出一片星空', labelEn: 'Finding a pattern',
+      body: '星星按实测位置排列。连线和线描是为了帮你认星。小地球夜面的扇形指向画面中央的天空，日地大小和间距只作示意。',
+      bodyEn: 'The stars follow measured positions. The lines and drawings help you recognise them. The fan on Earth’s night side points towards the centre of the view. Sizes and distances in the inset are illustrative.',
+    },
+    {
+      label: '去看另一个夜晚', labelEn: 'A different night',
+      body: '出生那晚取所选地点的晚上 9 点。伽利略在 1610 年 1 月 7 日入夜后观察木星，画面取帕多瓦现代标准时 18 点附近的天空。基多就在赤道以南，星轨叠加了 40 分钟。',
+      bodyEn: 'Your birth sky uses 9 pm at the place you choose. Galileo observed Jupiter after nightfall on 7 January 1610. The view shows Padua at about 6 pm in modern standard time. Quito lies just south of the equator. The trails there span 40 minutes.',
+    },
+    {
       label: '怎么让时间走起来', labelEn: 'Moving through time',
-      body: '拖动时间带看一天。按住左端倒放，按住右端快进，往外拖会更快。日出日落按海平面估算，极地尤其容易受折射影响。分享时会带上所选的经纬度。',
-      bodyEn: 'Drag the strip to change the time. Hold the left end to rewind or the right to go forward. Drag outwards to speed up. Sunrise and sunset assume a flat horizon. Refraction matters especially near the poles. Shared links include the selected coordinates.',
+      body: '单手放大时，连点两下天空，第二下按住往下拖。拖动时间带看一天。按住左端倒放，按住右端快进，往外拖会更快。日出日落按海平面估算，极地尤其容易受折射影响。分享时会带上所选的经纬度。',
+      bodyEn: 'To zoom with one hand, double-tap the sky and drag down on the second tap. Drag the strip to change the time. Hold the left end to rewind or the right to go forward. Drag outwards to speed up. Sunrise and sunset assume a flat horizon. Refraction matters especially near the poles. Shared links include the selected coordinates.',
     },
     {
       label: '看向远年代', labelEn: 'Looking far back and ahead',
@@ -141,6 +161,6 @@ export default {
     },
   ],
   presentation: 'full-bleed',
-  transferBudgetMb: 4,
+  transferBudgetMb: 2.5,
   fallback: 'text',
 } satisfies WorldExperience

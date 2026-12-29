@@ -1,5 +1,5 @@
-import { CaretLeft, CaretRight } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { CaretLeft, CaretRight, MapPin } from '@phosphor-icons/react'
+import { useRef, useState } from 'react'
 import { Action, Tabs } from '~/components/experiences/world-kit'
 import type { ExperienceTextTranslator } from '~/i18n/experience'
 import {
@@ -16,12 +16,20 @@ import {
 } from './calendar'
 import { clamp } from './model'
 
-type Props = { ms: number; site: Site; tx: ExperienceTextTranslator; en: boolean; apply: (ms: number) => void }
-export default function DatePicker({ ms, site, tx, en, apply }: Props) {
+type Props = {
+  ms: number
+  site: Site
+  tx: ExperienceTextTranslator
+  en: boolean
+  apply: (ms: number) => void
+  birth?: { title: string; change: () => void }
+}
+export default function DatePicker({ ms, site, tx, en, apply, birth }: Props) {
+  const form = useRef<HTMLFormElement>(null)
   const current = local(site, ms),
     date = civil(current.day)
-  const [bce, era] = useState(date.year <= 0),
-    [value, setYear] = useState(String(historical(date.year)))
+  const [bce, era] = useState(!birth && date.year <= 0),
+    [value, setYear] = useState(birth ? '' : String(historical(date.year)))
   const [month, setMonth] = useState(date.month),
     [day, setDay] = useState(date.day)
   const max = bce ? 3000 : MAX_YEAR
@@ -30,7 +38,7 @@ export default function DatePicker({ ms, site, tx, en, apply }: Props) {
   const d = Math.min(day, lastDay(year, month))
   const number = dayNumber({ year, month, day: d })
   const choose = () => {
-    if (valid) apply(instant(site, number, current.minute))
+    if (valid) apply(instant(site, number, birth ? 21 * 60 : current.minute))
   }
   const step = (delta: number) => {
     const next = civil(number + delta)
@@ -42,13 +50,14 @@ export default function DatePicker({ ms, site, tx, en, apply }: Props) {
   }
   return (
     <form
+      ref={form}
       className="night-date"
       onSubmit={e => {
         e.preventDefault()
         choose()
       }}
     >
-      <Tabs
+      {!birth && <Tabs
         label={tx('纪年')}
         value={bce ? 'bce' : 'ce'}
         tabs={[
@@ -59,7 +68,7 @@ export default function DatePicker({ ms, site, tx, en, apply }: Props) {
           era(k === 'bce')
           setYear(String(clamp(+value, 1, k === 'bce' ? 3000 : 5000)))
         }}
-      />
+      />}
       <div className="night-fields">
         <label>
           {tx('年')}
@@ -69,6 +78,7 @@ export default function DatePicker({ ms, site, tx, en, apply }: Props) {
             max={max}
             step="1"
             inputMode="numeric"
+            placeholder={birth ? tx('出生年') : undefined}
             required
             value={value}
             onChange={e => setYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
@@ -95,7 +105,14 @@ export default function DatePicker({ ms, site, tx, en, apply }: Props) {
           </select>
         </label>
       </div>
-      <div className="night-date-step">
+      {birth ? (
+        <button type="button" className="night-birth-place" onClick={birth.change}>
+          <MapPin aria-hidden="true" />
+          <small>{tx('出生地')}</small>
+          <span>{birth.title}</span>
+          <CaretRight aria-hidden="true" />
+        </button>
+      ) : <div className="night-date-step">
         <button
           type="button"
           disabled={!valid || (year === MIN_YEAR && month === 1 && d === 1)}
@@ -113,13 +130,17 @@ export default function DatePicker({ ms, site, tx, en, apply }: Props) {
         >
           <CaretRight />
         </button>
-      </div>
+      </div>}
       <div className="night-date-info">
-        <small>{tx('公元前 3000 年到公元 5000 年，按公历推算。')}</small>
-        <small>{tx('远年代的地球自转和恒星位置有误差。1900 到 2100 年之外，采用现代标准时区。')}</small>
+        {birth ? (
+          <small>{tx('当地晚上九点。分享时会带上日期和地点。')}</small>
+        ) : <>
+          <small>{tx('公元前 3000 年到公元 5000 年，按公历推算。')}</small>
+          <small>{tx('远年代的地球自转和恒星位置有误差。1900 到 2100 年之外，采用现代标准时区。')}</small>
+        </>}
       </div>
-      <Action primary onClick={choose}>
-        {tx('看这一天')}
+      <Action primary onClick={() => form.current?.requestSubmit()}>
+        {birth ? tx('回到那一晚') : tx('看这一天')}
       </Action>
     </form>
   )
