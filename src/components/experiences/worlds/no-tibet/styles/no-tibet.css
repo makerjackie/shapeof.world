@@ -55,4 +55,6 @@
 }
 /* Small phones: keep the plateau and Jiangnan clear of the words. The note is also on the sources page. */
 @container (max-width: 720px) and (max-height: 700px) { .nt .wk:has(.nt-name.is-ask):not(:has(.nt-chart)) .wk-transport p { display: none; } }
+/* On a short phone the name would lie under the last line of the text; the button says enough. */
+@container (max-width: 720px) and (max-height: 700px) and (orientation: portrait) { .nt-name.is-ask { font-size: 0; } .nt-name.is-ask b { font-size: 14px; } }
 @container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) { .nt .wk:has(.wk-transport):has(.nt-name.is-ask):not(:has(.nt-chart)) .wk-title { max-width: 46cqw; } }

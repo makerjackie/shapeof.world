@@ -5313,8 +5313,8 @@
             "en": "What is calculated"
           },
           "body": {
-            "zh": "各地的位置用古板块模型还原。地震波前两下按 iasp91 走时表算，最强的一下按论文给塔尼斯的速度推到别处，石雨按 30° 抛射的弹道算，海啸按古海底的深浅算，巨响按 2022 年汤加火山压力波的每秒 315 米算。画面上带「约」的是估算。塔尼斯的地震波和石雨时间与论文相符。",
-            "en": "Positions come from a plate model. The first two seismic waves use iasp91 travel times; the strongest uses the speed published for Tanis, falling rock a ballistic path launched at 30°, the tsunami the depth of the ancient sea floor, and the boom the 315 m/s measured after the 2022 Tonga eruption. A ~ on screen marks an estimate. Shaking and falling rock at Tanis match the paper."
+            "zh": "各地的位置用古板块模型还原。地震波前两下按 iasp91 走时表算，最强的一下按论文给塔尼斯的速度推到别处，石雨按 30° 抛射的弹道算，海啸按古海底的深浅算，巨响按 2022 年汤加火山压力波的每秒 315 米算。画面上带「约」的是估算。塔尼斯的地震波时间与论文相符，玻璃雨直接取论文的约 15 分钟。",
+            "en": "Positions come from a plate model. The first two seismic waves use iasp91 travel times; the strongest uses the speed published for Tanis, falling rock a ballistic path launched at 30°, the tsunami the depth of the ancient sea floor, and the boom the 315 m/s measured after the 2022 Tonga eruption. A ~ on screen marks an estimate. Shaking at Tanis matches the paper; its glass rain uses the paper’s own figure, about 15 minutes."
           }
         },
         {
@@ -5323,8 +5323,8 @@
             "en": "What is illustrative"
           },
           "body": {
-            "zh": "陨石的样子、云、火球和尘柱的外形、天空的红光、每个地点的地貌和植物，都是画出来的。恐龙模型是通用低面数模型，只代表大致类群。坑的起伏、光照和降温曲线在论文给的数值之间拟合。当天几点钟、有没有月亮，没有人知道。声音多数由 AI 生成，不是现场录音：太空里本来没有声音，恐龙怎么叫也没有人知道。",
-            "en": "The look of the asteroid, clouds, fireball and debris, the red sky, and the scenery and plants at each place are drawn. The dinosaurs are generic low-detail models that stand for broad groups only. Crater shape, light and cooling are fitted between published values. Nobody knows the hour, or whether there was a moon. Most of the sounds are AI-generated, not recordings: space is silent, and nobody knows how dinosaurs called."
+            "zh": "陨石的样子、云、火球和尘柱的外形、天空的红光、每个地点的地貌和植物，都是画出来的。塔尼斯的三角龙是写实模型，皮肤的颜色、它对地震和红天的反应是想象的；别处的恐龙是低面数模型，只代表大致类群。坑的起伏、光照和降温曲线在论文给的数值之间拟合。当天几点钟、有没有月亮，没有人知道。声音多数由 AI 生成，不是现场录音：太空里本来没有声音，恐龙怎么叫也没有人知道。",
+            "en": "The look of the asteroid, clouds, fireball and debris, the red sky, and the scenery and plants at each place are drawn. The Triceratops at Tanis is a realistic model, but its colours and its reactions are imagined; dinosaurs elsewhere are low-detail models that stand for broad groups only. Crater shape, light and cooling are fitted between published values. Nobody knows the hour, or whether there was a moon. Most of the sounds are AI-generated, not recordings: space is silent, and nobody knows how dinosaurs called."
           }
         }
       ],
@@ -5465,8 +5465,15 @@
         },
         {
           "label": {
-            "zh": "Quaternius：恐龙模型（CC0）",
-            "en": "Quaternius: dinosaur models (CC0)"
+            "zh": "wojciechmiedziocha：三角龙模型（CC BY 4.0，有改动）",
+            "en": "wojciechmiedziocha: triceratops model (CC BY 4.0, modified)"
+          },
+          "url": "https://sketchfab.com/3d-models/triceratops-dinosaur-87527079bad44917ab1b98a456b46c7e"
+        },
+        {
+          "label": {
+            "zh": "Quaternius：其他恐龙模型（CC0）",
+            "en": "Quaternius: other dinosaur models (CC0)"
           },
           "url": "https://poly.pizza/bundle/Animated-Dinosaur-Bundle-SmoLdBLO2K"
         }
@@ -5520,8 +5527,8 @@
             "en": "What is illustrative"
           },
           "body": {
-            "zh": "地形高度放大 11–26 倍。云和雨丝的形状是画的，浓淡按模拟降水量。风的线条按 850 hPa（约 1.5 公里高）的模拟风走，速度加快。压平后的地面颜色按新的雨量推算。“全球都没有山”的旱带范围照论文图 3c 目测描出。",
-            "en": "Terrain is drawn 11 to 26 times too tall. The shapes of cloud and rain are drawn; their density follows simulated rainfall. Wind threads follow simulated wind at 850 hPa, about 1.5 km up, sped up. Ground colour after flattening is estimated from the new rainfall. The dry belt in the no-mountain run is traced by eye from figure 3c of the paper."
+            "zh": "地形高度放大 11–26 倍，“按高原”里放大 44 倍。云和雨丝的形状是画的，浓淡按模拟降水量。风的线条按 850 hPa（约 1.5 公里高）的模拟风走，速度加快。压平后的地面颜色按新的雨量推算。“全球都没有山”的旱带范围照论文图 3c 目测描出。",
+            "en": "Terrain is drawn 11 to 26 times too tall, and 44 times where you press the plateau. The shapes of cloud and rain are drawn; their density follows simulated rainfall. Wind threads follow simulated wind at 850 hPa, about 1.5 km up, sped up. Ground colour after flattening is estimated from the new rainfall. The dry belt in the no-mountain run is traced by eye from figure 3c of the paper."
           }
         }
       ],
