@@ -1,81 +1,96 @@
 /**
- * Pure geometry for the coffee-cup scene: where the cup sits on the canvas,
- * and where the virtual spoon is during each demo stroke.
+ * Where things are on the breakfast table, how the page looks at it, and where the spoon goes in each demo.
  *
- * Coordinates are simulation UV (0..1, y up). Radii and distances are in
- * "height units": a UV x offset is converted with `dx * aspect`.
+ * One unit is the radius of the liquid in a cup and y points up, exactly as in the pictures made by
+ * art/table.blend.py. The numbers in LAYOUTS have to match that script.
  */
-
-export type Cup = {
-  /** centre, UV */
-  cx: number
-  cy: number
-  /** radius of the liquid surface, in canvas-height units */
-  r: number
+export type Spot = { x: number; y: number }
+export type Layout = {
+  /** Edges of the baked picture. */
+  box: { x0: number; x1: number; y0: number; y1: number }
+  /** How much more wood there is above it: the picture mirrored, behind the site's header on short phones. */
+  over: number
+  coffee: Spot
+  honey: Spot
+  /** Where the two spoons lie when nobody is stirring, and how far they are turned there. The second waits past the edge of most pages. */
+  rest: readonly [Spot & { turn: number }, Spot & { turn: number }]
+  /** How far the handle leans over to the right while stirring, clear of the words. */
+  lean: number
 }
 
-export type SpoonMode = 'stir' | 'push'
+export const LAYOUTS = {
+  /** Cups side by side. */
+  wide: {
+    box: { x0: -5.6, x1: 4.6, y0: -3.1, y1: 3.1 }, over: 0,
+    coffee: { x: -1.5, y: 0 }, honey: { x: 1.5, y: 0 },
+    rest: [{ x: -0.12, y: 0.98, turn: -0.68 }, { x: 3.7, y: -0.5, turn: 0 }],
+    lean: -0.12,
+  },
+  /** Upright phones: honey below the coffee. */
+  tall: {
+    box: { x0: -2.9, x1: 2.9, y0: -4.4, y1: 5 }, over: 1.1,
+    coffee: { x: -0.42, y: 1.3 }, honey: { x: 0.42, y: -1.3 },
+    rest: [{ x: 1.14, y: 1.02, turn: 0 }, { x: 2.5, y: -1, turn: 0 }],
+    lean: -0.5,
+  },
+} as const satisfies Record<string, Layout>
 
-export type SpoonPoint = { x: number; y: number }
+/** Look at both cups, or lean in over the coffee. On upright phones `play` leaves room for two buttons. */
+export type Shot = 'both' | 'coffee' | 'play'
 
-/** Portrait phones: the cup fills the width and sits a little above centre. */
-export function cupGeometry(width: number, height: number): Cup {
-  if (width <= 0 || height <= 0) return { cx: 0.5, cy: 0.5, r: 0.3 }
-  const aspect = width / height
-  const portrait = aspect < 0.9
-  const byWidth = aspect * 0.5 * (portrait ? 0.9 : 0.82)
-  const byHeight = portrait ? 0.29 : 0.33
-  const r = Math.min(byWidth, byHeight)
-  // On wide screens, slide the cup right so the story card on the left stays clear of it.
-  const cx = aspect > 1.1 ? 0.5 + Math.min(0.1, (aspect - 1.1) * 0.3) : 0.5
-  return { cx, cy: portrait ? 0.44 : 0.53, r }
-}
+/** How fast the liquid loses its speed, per second. Real honey stops sooner still. */
+export const COFFEE = 0.3
+export const HONEY = 5
 
-/** Is a UV point inside the liquid surface? */
-export function insideCup(cup: Cup, aspect: number, x: number, y: number, margin = 0): boolean {
-  const dx = (x - cup.cx) * aspect
-  const dy = y - cup.cy
-  return Math.hypot(dx, dy) <= cup.r * (1 - margin)
-}
-
-export const SPOON_DURATION: Record<SpoonMode, number> = {
-  stir: 3.6,
-  push: 0.55,
-}
-
-function easeInOut(t: number) {
-  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
-}
+export type View = { layout: keyof typeof LAYOUTS; /** px per unit */ scale: number; /** the point of the table at the bottom left of the page */ left: number; bottom: number }
 
 /**
- * Where the spoon is `t` seconds into a stroke, or null once it has been
- * lifted out of the cup.
- * - stir: two clockwise laps around the cup, starting slow.
- * - push: one straight, quick stroke from left of centre to right.
+ * Fits what matters into the part of the page that the words and the bar leave free, and never shows
+ * the edge of the picture (or, above it, of its mirror image).
  */
-export function spoonPosition(mode: SpoonMode, t: number, cup: Cup, aspect: number): SpoonPoint | null {
-  const duration = SPOON_DURATION[mode]
-  if (t < 0 || t > duration) return null
-  if (mode === 'stir') {
-    const lapSeconds = 1.6
-    // Ease in over the first half lap so the stroke starts gently.
-    const ramp = Math.min(1, t / 0.6)
-    const travelled = t < 0.6 ? 0.3 * ramp * ramp : 0.3 + (t - 0.6)
-    const angle = Math.PI / 2 - (travelled / lapSeconds) * Math.PI * 2
-    const radius = cup.r * 0.56
-    return { x: cup.cx + (Math.cos(angle) * radius) / aspect, y: cup.cy + Math.sin(angle) * radius }
+export function viewOf(width: number, height: number, shot: Shot): View {
+  const w = Math.max(1, width), h = Math.max(1, height)
+  const layout = w / h < 0.9 ? 'tall' : 'wide', { box, over, coffee, honey } = LAYOUTS[layout], low = h < 510
+  const free = layout === 'tall'
+    ? { left: 8, right: w - 8, top: h * (h < 700 ? 0.345 : shot === 'play' ? 0.305 : 0.25), bottom: h - 92 }
+    : low
+      ? { left: w * 0.33, right: w - 14, top: 52, bottom: h - 46 }
+      : { left: w * (shot === 'coffee' ? 0.36 : 0.27), right: w - 26, top: 78, bottom: h - 112 }
+  // Cup, rim and a little air; handles may leave the page.
+  const reach = layout === 'tall' && shot === 'coffee' ? 1.24 : 1.32
+  const cups = shot === 'coffee' ? [coffee] : [coffee, honey]
+  const x0 = Math.min(...cups.map(c => c.x)) - reach, x1 = Math.max(...cups.map(c => c.x)) + reach
+  const y0 = Math.min(...cups.map(c => c.y)) - reach, y1 = Math.max(...cups.map(c => c.y)) + reach
+  const cover = Math.max(w / (box.x1 - box.x0), h / (box.y1 + over - box.y0))
+  const scale = Math.max(cover, Math.min((free.right - free.left) / (x1 - x0), (free.bottom - free.top) / (y1 - y0)))
+  const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
+  return {
+    layout, scale,
+    left: clamp((x0 + x1) / 2 - (free.left + free.right) / 2 / scale, box.x0, box.x1 - w / scale),
+    bottom: clamp((y0 + y1) / 2 - (h - (free.top + free.bottom) / 2) / scale, box.y0, box.y1 + over - h / scale),
   }
-  const k = easeInOut(t / duration)
-  const from = -0.72
-  const to = 0.38
-  return { x: cup.cx + ((from + (to - from) * k) * cup.r) / aspect, y: cup.cy - cup.r * 0.04 }
 }
 
-export type LiquidKind = 'water' | 'oil' | 'honey'
+/** Is a point, measured from the middle of a cup, on the liquid? */
+export const inCup = ({ x, y }: Spot, margin = 0) => Math.hypot(x, y) <= 1 - margin
 
-/** The viscosity slider is a damping factor, named by everyday liquids. */
-export function liquidKind(viscosity: number): LiquidKind {
-  if (viscosity < 0.5) return 'water'
-  if (viscosity < 1.2) return 'oil'
-  return 'honey'
+export type Stroke = 'stir' | 'push'
+export const STROKE_SECONDS: Record<Stroke, number> = { stir: 3.6, push: 0.55 }
+
+const easeInOut = (t: number) => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+
+/**
+ * Where the spoon is `t` seconds into a stroke, measured from the middle of the cup, or null once it is out.
+ * - stir: two clockwise laps around the cup, starting slow.
+ * - push: one straight, quick stroke from left to right.
+ */
+export function strokeAt(stroke: Stroke, t: number): Spot | null {
+  if (t < 0 || t > STROKE_SECONDS[stroke]) return null
+  if (stroke === 'stir') {
+    // Ease in over the first half lap so the stroke starts gently.
+    const travelled = t < 0.6 ? 0.3 * (t / 0.6) ** 2 : 0.3 + (t - 0.6)
+    const angle = Math.PI / 2 - (travelled / 1.6) * Math.PI * 2
+    return { x: Math.cos(angle) * 0.56, y: Math.sin(angle) * 0.56 }
+  }
+  return { x: -0.72 + 1.1 * easeInOut(t / STROKE_SECONDS.push), y: -0.04 }
 }

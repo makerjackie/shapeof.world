@@ -1,266 +1,51 @@
-/* ============================================================
-   FluidSim · 一杯咖啡里的旋涡（Navier-Stokes Stable Fluids）
-   ============================================================ */
-.fl-experience {
-  --fl-cream: #f3e3cc;
-  --fl-warm: #e9b878;
-  --fl-yellow: #ffd166;
-  --fl-purple: #c39bff;
-  --fl-red: #ff8a7a;
-  --fl-ink: #f6efe6;
-  --fl-ink-2: rgba(236, 226, 212, 0.8);
-  --fl-ink-3: rgba(214, 202, 188, 0.6);
-  --world-accent: var(--fl-warm);
-  --fl-glass-bg: rgba(12, 9, 8, 0.62);
-  --fl-glass-border: rgba(255, 240, 220, 0.12);
-  --fl-glass-blur: blur(14px);
-  --fl-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  background: #050506;
+/* A wooden breakfast table fills the page; the words stand in the part the sun has not reached. */
+.wk:has(.fl-table) {
+  --wk-accent: #f2b866;
+  --wk-soft: #ead9c4;
+  --wk-rule: rgba(255, 226, 190, .2);
+  --wk-glass: linear-gradient(130deg, #2b1a10d9, #1b100ae0);
+  --wk-glass-shadow: 0 8px 34px #1206005c, inset 0 1px #ffe9cc12;
+  --wk-behind: none;
 }
+.fl-table { position: absolute; inset: 0; background: #3a2114; }
+.fl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: grab; transition: opacity .9s var(--wk-ease); }
+.fl-canvas:active { cursor: grabbing; }
+.fl-table.is-ready .fl-canvas { opacity: 1; }
+/* The site's header and the bar need a little shade; the words get their corner of it. */
+.fl-table::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(26, 12, 5, .62), transparent 92px),
+    radial-gradient(58% 74% at 0 12%, rgba(28, 13, 5, .74), rgba(28, 13, 5, .42) 46%, transparent 76%),
+    linear-gradient(0deg, rgba(26, 12, 5, .5), transparent 20%);
+}
+.wk:has(.fl-table) .wk-title { text-shadow: 0 1px 2px #1c0d05b0, 0 1px 12px #1c0d0590; }
+.wk:has(.fl-table) .wk-title > p { color: #f6eadb; }
+.wk:has(.fl-table) .wk-action.is-outline { background: #2b1a1099; border-color: #ffe6c85c; }
+.wk:has(.fl-table) .wk-tools { padding: 3px; border-radius: 30px; background: #2b1a10a6; }
+.wk:has(.fl-table) .wk-explain a { color: var(--wk-accent); }
 
-/* Full-bleed canvas: fades in once the first frame is drawn */
-.fl-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  background: #050506;
-  opacity: 0;
-  transition: opacity 0.9s var(--fl-ease);
-}
-.fl-experience.is-ready .fl-canvas {
-  opacity: 1;
-}
+.fl-fallback { position: absolute; left: 50%; top: 56%; z-index: 2; width: min(340px, 84cqw); transform: translate(-50%, -50%); text-align: center; }
 
-/* Loading: a faint cup outline breathing */
-.fl-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 14px;
-  color: var(--fl-ink-3);
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  pointer-events: none;
+/* The opening keeps the corner too: the cups are the picture. */
+@container (min-aspect-ratio: 9/10) {
+  .wk:has(.fl-table) .wk-title.is-opening { top: calc(var(--wk-top) + 26px); left: var(--wk-edge); max-width: 29cqw; transform: none; }
+  .wk:has(.fl-table) .wk-title.is-opening h1 { margin-top: 0; font-size: clamp(42px, 4.3cqw, 92px); }
 }
-.fl-loading-cup {
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  border: 6px solid rgba(240, 232, 220, 0.16);
-  background: radial-gradient(circle, rgba(70, 38, 20, 0.5), rgba(20, 10, 6, 0.6));
-  animation: fl-breathe 1.6s ease-in-out infinite;
+@container (min-aspect-ratio: 9/10) and (max-height: 510px) {
+  .wk:has(.fl-table) .wk-title { max-width: 27cqw; }
+  .wk:has(.fl-table) .wk-title.is-opening { top: calc(var(--wk-top) - 2px); }
+  .wk:has(.fl-table) .wk-title.is-opening h1 { font-size: clamp(26px, 4cqw, 42px); }
 }
-@keyframes fl-breathe {
-  0%, 100% { transform: scale(0.96); opacity: 0.6; }
-  50% { transform: scale(1); opacity: 1; }
-}
-
-.fl-fallback {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 5;
-  width: min(360px, calc(100vw - 40px));
-  transform: translate(-50%, -50%);
-  padding: 22px;
-  border-radius: 18px;
-  border: 1px solid var(--fl-glass-border);
-  background: var(--fl-glass-bg);
-  color: var(--fl-ink-2);
-  font-size: 14px;
-  line-height: 1.7;
-  text-align: center;
-}
-.fl-fallback svg {
-  font-size: 34px;
-  color: var(--fl-warm);
-}
-.fl-fallback p {
-  margin: 8px 0 0;
-}
-.fl-preset-btn:focus-visible {
-  outline: 2px solid var(--fl-warm);
-  outline-offset: 2px;
-}
-
-/* Legend: what the colours in the cup mean */
-.fl-legend {
-  position: absolute;
-  z-index: 9;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  color: var(--fl-ink-3);
-  white-space: nowrap;
-  pointer-events: none;
-  animation: fl-fade-in 1.2s var(--fl-ease);
-}
-.fl-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.fl-legend.is-side {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  font-size: 13px;
-}
-.fl-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.fl-dot.is-milk {
-  background: var(--fl-cream);
-  box-shadow: 0 0 8px rgba(243, 227, 204, 0.45);
-}
-.fl-dot.is-coffee {
-  background: #3a1f10;
-  border: 1px solid rgba(255, 230, 200, 0.28);
-}
-.fl-dot.is-you {
-  border: 1.5px solid #ffd9a0;
-  box-shadow: 0 0 8px rgba(255, 217, 160, 0.5);
-}
-
-/* Free-mode controls */
-.fl-tray {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  gap: 10px;
-}
-.fl-chip-rail {
-  display: flex;
-  flex-wrap: nowrap !important;
-  gap: 6px;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-.fl-chip-rail::-webkit-scrollbar {
-  display: none;
-}
-.fl-chip-rail > * {
-  flex: 0 0 auto;
-}
-.fl-secondary-fields {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 10px 20px;
-  align-items: flex-end;
-  width: 100%;
-  min-width: 0;
-}
-
-.fl-presets {
-  display: flex;
-  flex-wrap: nowrap !important;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-.fl-presets::-webkit-scrollbar {
-  display: none;
-}
-.fl-presets > * {
-  flex: 0 0 auto;
-}
-.fl-preset-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 240, 220, 0.16);
-  background: rgba(255, 240, 220, 0.05);
-  color: var(--fl-ink);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.25s var(--fl-ease), background 0.25s var(--fl-ease), transform 0.25s var(--fl-ease);
-}
-.fl-preset-btn:hover {
-  border-color: rgba(233, 184, 120, 0.6);
-  background: rgba(233, 184, 120, 0.1);
-  transform: translateY(-1px);
-}
-.fl-preset-btn:active {
-  transform: translateY(0) scale(0.97);
-}
-.fl-preset-btn svg {
-  font-size: 15px;
-  color: var(--fl-warm);
-}
-
-/* Sliders */
-.fl-slider-group {
-  display: grid;
-  gap: 6px;
-  min-width: 170px;
-  cursor: pointer;
-}
-.fl-slider-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-.fl-slider-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fl-ink-2);
-  white-space: nowrap;
-}
-.fl-slider-value {
-  font-size: 12px;
-  font-weight: 800;
-}
-.fl-slider-value.is-yellow { color: var(--fl-yellow); }
-.fl-slider-value.is-purple { color: var(--fl-purple); }
-@keyframes fl-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* Portrait phones */
-@media (max-width: 720px) {
-  .fl-secondary-fields {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .fl-slider-group {
-    min-width: 0;
-  }
-  .fl-preset-btn {
-    padding: 0 14px;
+@container (max-aspect-ratio: 9/10) {
+  .fl-table::after {
+    background:
+      linear-gradient(180deg, rgba(26, 12, 5, .82), rgba(26, 12, 5, .58) 20%, transparent 34%),
+      linear-gradient(0deg, rgba(26, 12, 5, .55), transparent 18%);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .fl-canvas,
-  .fl-legend,
-  .fl-loading-cup {
-    animation: none;
-    transition: none;
-  }
+/* Short phones: the words move up, the cups down. */
+@container (max-aspect-ratio: 9/10) and (max-height: 700px) {
+  .wk:has(.fl-table) .wk-title, .wk:has(.fl-table) .wk-title.is-opening { top: calc(var(--wk-top) - 10px); }
 }
+@media (prefers-reduced-motion: reduce) { .fl-canvas { transition: none; } }

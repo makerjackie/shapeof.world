@@ -1,210 +1,70 @@
-/* ============================================================
-   Kakeya Needle · 挂谷问题
-   蓝晒图式的深靛几何台：冷蓝定圆与曲线，暖铜色的针是唯一亮色
-   ============================================================ */
-.kak-experience {
-  --kak-ink: #eaf4ff;
-  --kak-blue: #8fd0ff;
-  --kak-deep: #0a1f36;
-  --kak-brass: #ffcf8f;
-  --kak-muted: rgba(226, 240, 255, 0.54);
-  --world-accent: var(--kak-blue);
-  --freebar-accent: var(--kak-brass);
-  color: var(--kak-ink);
-  background: #030a14;
-  isolation: isolate;
+/* A clearing after the first snow, early, from straight above. Dark ink on white. */
+.wk:has(.kn-snow) {
+  --wk-ink: #1f2a3a;
+  --wk-soft: #4d5b70;
+  --wk-accent: #b23a22;
+  --wk-rule: rgba(58, 78, 112, .22);
+  --wk-glass: linear-gradient(180deg, #fcfdfff2, #edf2faf2);
+  --wk-glass-shadow: 0 10px 30px #3b4f7a33, 0 1px 2px #3b4f7a2e;
+  --wk-behind: none;
+  color-scheme: light;
 }
-
-.kak-canvas {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
+.experience-page:has(.kn-snow) {
+  --experience-ink: #3d4a5e;
+  --experience-ink-strong: #1f2a3a;
+  --experience-hover: rgb(58 78 112 / .1);
+  --experience-icon-shadow: 0 0 0 transparent;
+  --experience-brand-shadow: none;
+  --experience-shade: 0;
 }
-
-.kak-experience .guide-replay {
-  display: none !important;
+.kn-snow { position: absolute; inset: 0; background: #d9e2f0; }
+.kn-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s var(--wk-ease); }
+.kn-snow.is-ready .kn-canvas { opacity: 1; }
+.kn-snow[data-step='try'] .kn-canvas { cursor: grab; }
+.kn-snow[data-step='try'] .kn-canvas[data-held] { cursor: grabbing; }
+/* Mist over the corner where the words stand. */
+.kn-snow::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(243, 247, 253, .78), transparent 84px), radial-gradient(48% 66% at 0 20%, rgba(243, 247, 253, .92), rgba(243, 247, 253, .62) 46%, transparent 78%);
 }
+.wk:has(.kn-snow) .wk-title { text-shadow: 0 0 10px #f3f7fd, 0 0 3px #f3f7fd; }
+.wk:has(.kn-snow) .wk-title > p { color: #35435a; }
+.wk:has(.kn-snow) .wk-steps-tab > button { color: #46546a; }
+.wk:has(.kn-snow) .wk-steps-tab[data-here] { background: #4a65941f; }
+.wk:has(.kn-snow) .wk-steps-tab[data-here] > button { color: #1f2a3a; }
+.wk:has(.kn-snow) .wk-next { color: #fff; }
+.wk:has(.kn-snow) .wk-next:focus-visible { outline-color: #1f2a3a; }
+.wk:has(.kn-snow) .wk-tools { padding: 3px; border-radius: 30px; background: #f6f9fedb; }
+.wk:has(.kn-snow) .wk-explain a { color: var(--wk-accent); }
 
-/* —— 自由底栏 ——
-   桌面：横排 + wrap（约 1～2 行），不要强制 column 把整栏撑高
-   手机：再切成竖排三行（主控 / 芯片网格 / 重置）
-*/
-.kak-freebar {
-  z-index: 8;
+/* Ten balls of snow, one for each tenth of the full circle. */
+.kn-swept { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 16px; color: #1f2a3a; }
+.kn-swept > span { display: flex; gap: 4px; }
+.kn-swept i { position: relative; overflow: hidden; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff 30%, #cfdaec); box-shadow: 0 1px 2px #41557e66; }
+.kn-swept i::after { content: ''; position: absolute; inset: 0; background: #5a4230; transform: scaleX(var(--gone)); transform-origin: 0 0; }
+.kn-swept b { font: 640 21px/1 var(--wk-font); font-variant-numeric: tabular-nums; }
+.kn-swept small { color: #4d5b70; font-size: 13px; }
+
+.kn-fallback { position: absolute; left: 50%; top: 56%; z-index: 2; width: min(340px, 84cqw); transform: translate(-50%, -50%); text-align: center; }
+
+@container (min-aspect-ratio: 9/10) {
+  .wk:has(.kn-snow) .wk-title.is-opening { top: calc(var(--wk-top) + 26px); left: var(--wk-edge); max-width: 30cqw; transform: none; }
+  .wk:has(.kn-snow) .wk-title.is-opening h1 { margin-top: 0; font-size: clamp(42px, 4.3cqw, 92px); }
 }
-
-.kak-freebar > * {
-  pointer-events: auto;
+@container (min-aspect-ratio: 9/10) and (max-height: 510px) {
+  .wk:has(.kn-snow) .wk-title { max-width: 31cqw; }
+  .wk:has(.kn-snow) .wk-title.is-opening { top: calc(var(--wk-top) - 2px); }
+  .wk:has(.kn-snow) .wk-title.is-opening h1 { font-size: clamp(26px, 4cqw, 42px); }
+  .kn-swept { margin-top: 8px; }
+  .kn-swept i { width: 11px; height: 11px; }
+  .kn-swept b { font-size: 17px; }
 }
-
-.kak-freebar .experience-freebar-main {
-  max-width: min(760px, calc(100vw - 28px));
+@container (max-aspect-ratio: 9/10) {
+  .kn-snow::after { background: linear-gradient(180deg, rgba(243, 247, 253, .93), rgba(243, 247, 253, .8) 22%, transparent 36%); }
+  .kn-swept { margin-top: 11px; }
 }
-.kak-freebar .experience-freebar-primary {
-  width: 100%;
-  flex-wrap: nowrap;
-  gap: 10px;
+/* Short phones: the words move up, the snow down. */
+@container (max-aspect-ratio: 9/10) and (max-height: 700px) {
+  .wk:has(.kn-snow) .wk-title, .wk:has(.kn-snow) .wk-title.is-opening { top: calc(var(--wk-top) - 10px); }
 }
-
-.kak-method-seg {
-  flex: 0 0 auto;
-}
-
-/* 次级托盘一行：进度滑杆 / 重播 + 图层芯片 + 故事 */
-.kak-tray-row {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-}
-
-.kak-layer-toggles {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 6px;
-  align-items: center;
-}
-
-.kak-freebar-field {
-  display: grid;
-  grid-template-columns: auto minmax(100px, 1fr) auto;
-  gap: 6px 10px;
-  align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
-  color: rgba(226, 240, 255, 0.58);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-}
-
-.kak-freebar-field span {
-  white-space: nowrap;
-}
-
-.kak-freebar-field b {
-  min-width: 4ch;
-  color: var(--kak-brass);
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  text-align: right;
-}
-
-.kak-btn,
-.kak-chip {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  padding: 0 12px;
-  color: rgba(226, 240, 255, 0.78);
-  border: 1px solid rgba(143, 208, 255, 0.18);
-  border-radius: 999px;
-  background: rgba(143, 208, 255, 0.05);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.kak-btn {
-  flex: 0 0 auto;
-  min-width: 44px;
-}
-
-.kak-btn:hover,
-.kak-chip:hover {
-  color: var(--kak-ink);
-  border-color: rgba(143, 208, 255, 0.4);
-  background: rgba(143, 208, 255, 0.11);
-}
-
-.kak-chip.is-on {
-  color: #05161f;
-  border-color: rgba(143, 208, 255, 0.85);
-  background: rgba(143, 208, 255, 0.86);
-  font-weight: 600;
-}
-
-.kak-btn.is-accent {
-  color: #1a1206;
-  border-color: var(--kak-brass);
-  background: var(--kak-brass);
-  font-weight: 600;
-}
-
-/* —— 手机：三行竖排，滑杆整行，芯片 2×2 —— */
-@media (max-width: 720px) {
-
-  .kak-freebar {
-    padding:
-      8px
-      max(10px, env(safe-area-inset-right, 0px))
-      max(8px, env(safe-area-inset-bottom, 0px))
-      max(10px, env(safe-area-inset-left, 0px));
-    background: transparent;
-  }
-
-  .kak-freebar .experience-freebar-main {
-    width: 100%;
-  }
-
-  /* 场景切换必须始终完整可见，不能被滑杆挤掉 */
-  .kak-freebar .experience-freebar-primary {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
-
-  .kak-method-seg {
-    order: -1;
-    flex: 1 1 calc(100% - 96px);
-    min-width: 0;
-    display: inline-flex;
-  }
-
-  .kak-method-seg button {
-    flex: 1 1 0;
-    min-width: 0;
-    padding-inline: 4px;
-  }
-
-  .kak-layer-toggles {
-    display: none;
-  }
-
-  .kak-freebar-field {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-
-  .kak-chip {
-    min-height: 34px;
-    width: auto;
-    padding: 0 10px;
-    font-size: 12px;
-  }
-
-  .kak-btn {
-    min-height: 40px;
-    min-width: 40px;
-    padding: 0 12px;
-  }
-
-}
-
-/* 极矮视口：收紧文案，但不要整块藏掉「掉头完成」读数 */
-
-/* Areas side by side: the shorter the bar, the smaller the region. */
-.wk-readout > .kak-compare { display: grid; gap: 3px; margin-top: 6px; }
-.kak-compare > div { display: grid; grid-template-columns: 4em 1fr 3.4em; gap: 7px; align-items: center; font-size: 12px; opacity: .6; }
-.kak-compare > .is-on { opacity: 1; }
-.kak-compare i { height: 4px; border-radius: 9px; background: currentColor; }
-.kak-compare > .is-on :is(i, b) { color: var(--kak-brass); }
-@media (max-width: 720px) { .wk-readout > .kak-compare { display: none; } }
+@media (prefers-reduced-motion: reduce) { .kn-canvas { transition: none; } }
