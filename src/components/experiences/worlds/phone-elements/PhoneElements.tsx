@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowCounterClockwise, ArrowUUpLeft, Camera, Circuitry, HandGrabbing, Info, ListMagnifyingGlass, Mountains, Scales, Stack } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowUUpLeft, Circuitry, HandGrabbing, Info, ListMagnifyingGlass, Mountains, Scales, Stack } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useRegisterExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities'
 import { useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -15,7 +15,7 @@ import skin from './art/rock.webp'
 import rocks from './art/rocks.bin?url'
 import table from './art/rocks.json'
 import { ties } from './labels'
-import { chapterOf, duration, focusAt, heapAt, opticParts, publish, reclaim, sequence, stepKey, where, type Chapter, type OpticPart, type Stop } from './model'
+import { chapterOf, duration, focusAt, guide, heapAt, opticParts, publish, reclaim, sequence, stepKey, where, type Chapter, type OpticPart, type Stop } from './model'
 import { GRAM, HEAPS, MEASURED, ORE, oreKg, rockAll } from './numbers'
 import { usePhoneSound } from './sound'
 import { Theatre, type Loading } from './theatre'
@@ -115,7 +115,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
     { id: 'weigh', label: tx('称一称'), icon: Scales },
     { id: 'rock', label: tx('看石头'), icon: Mountains },
   ]
-  const steps: Step<Chapter>[] = sequence.map(s => ({
+  const steps: Step<Chapter>[] = guide(now).map(s => ({
     id: stepKey(s), chapter: chapterOf(s), title: title(s),
     enter: () => enter(s), show: duration(s) ? show : undefined,
     seconds: duration(s) ? ui.tried ? duration(s) + 2.6 : 4.5 :
@@ -149,9 +149,7 @@ export function PhoneElements({ controls }: { controls: ExperienceControls }) {
     switch (s.kind) {
       case 'intro':
         return <WorldTitle opening kicker={tx('一部手机 · 40 公斤石头')} title={title(s)}
-          text={tx('拆开手机试一试，抽走钕还能拍清近处吗？')}>
-          <Action outline icon={Camera} onClick={diagnose}>{tx('找出失焦原因')}</Action>
-        </WorldTitle>
+          text={tx('把它拆开，看看石头都变成了什么。')} />
       case 'layers': case 'seal':
         return <WorldTitle kicker={'169 g · ' + percent(ui.apart)} title={title(s)}
           text={s.kind === 'seal' ? tx('把零件推回去，看看摄像头怎样对准后盖。接下来，试着抽走一种元素。') : tx('拖动滑杆分开各层。点零件或元素符号进入近景，双指缩放，单指旋转。')} />

@@ -4,6 +4,8 @@
 .pe-stage[data-draw] canvas { cursor: crosshair; }
 .wk .pe-stage canvas:focus-visible { outline-offset: -3px; }
 .wk:has(.pe-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 410px; }
+/* The name has no comma to break at: balanced lines, instead of one last character alone. */
+.wk:has(.pe-stage) .wk-title.is-opening h1:lang(zh) { word-break: normal; }
 .wk:has(.pe-stage) .wk-kicker { letter-spacing: .065em; }
 .pe-loading {
   position: absolute; inset: 0; z-index: 5; display: grid; justify-items: center;
