@@ -8,13 +8,14 @@ import { createScene } from './stage'
 import type { MarketSound } from './sound'
 import type { Shop } from './story'
 
-export function Scene({ shop, en, audio, notify, trips, missed }: {
+export function Scene({ shop, en, audio, notify, trips, missed, slot }: {
   shop: Shop
   en: boolean
   audio: MarketSound
   notify: () => void
   trips: RefObject<HTMLElement | null>
   missed: RefObject<HTMLElement | null>
+  slot: RefObject<HTMLElement | null>
 }) {
   const tx = useExperienceI18n()
   const canvas = useRef<HTMLCanvasElement>(null), view = useRef<ReturnType<typeof createScene> | null>(null)
@@ -47,7 +48,7 @@ export function Scene({ shop, en, audio, notify, trips, missed }: {
     }
     el.addEventListener('webglcontextlost', drop)
     try {
-      view.current = createScene(el, shop, en, audio, notify, () => ({ trips: trips.current, missed: missed.current }))
+      view.current = createScene(el, shop, en, audio, notify, () => ({ trips: trips.current, missed: missed.current, slot: slot.current }))
       setLost(false)
       frame = requestWorldFrame(run)
     } catch (error) { fail(error) }
@@ -59,7 +60,7 @@ export function Scene({ shop, en, audio, notify, trips, missed }: {
       view.current?.dispose()
       view.current = null
     }
-  }, [shop, en, audio, notify, trips, missed, version])
+  }, [shop, en, audio, notify, trips, missed, slot, version])
   return (
     <>
       <canvas key={version} ref={canvas} className="sm-canvas" aria-label={tx('超市的牛奶货架，可以转动、拉近，点一盒拿走')} />

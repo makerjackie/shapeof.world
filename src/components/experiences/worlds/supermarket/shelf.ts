@@ -18,12 +18,12 @@ const WIDE = 3.3
 
 const ink = '#3b3a34'
 const LABELS: [zh: string, en: string, ground: string, mark: string][] = [
-  ['酸奶', 'YOGURT', '#f3ead6', '#c9b48c'],
-  ['燕麦奶', 'OAT', '#eadfca', '#b99b6b'],
-  ['淡奶油', 'CREAM', '#f7f1e2', '#d6c9a6'],
-  ['黄油', 'BUTTER', '#f4e6bd', '#d9bd68'],
-  ['豆奶', 'SOY', '#e9e6d6', '#a9ae8d'],
-  ['布丁', 'PUDDING', '#f1e0cd', '#c79b72'],
+  ['酸奶', 'YOGURT', '#fbf8f1', '#e2a9a0'],
+  ['燕麦奶', 'OAT', '#f3ead9', '#c2a477'],
+  ['淡奶油', 'CREAM', '#fdfbf5', '#cfc4a8'],
+  ['黄油', 'BUTTER', '#f8edca', '#dcb95a'],
+  ['豆奶', 'SOY', '#f4f3e9', '#9fb18a'],
+  ['布丁', 'PUDDING', '#f6e8d6', '#c98f5f'],
 ]
 
 function prints(en: boolean) {
@@ -31,11 +31,12 @@ function prints(en: boolean) {
   const labels = LABELS.map(([zh, name, ground, mark], i) =>
     p.tile((i % 3) * 210, Math.floor(i / 3) * 210, 204, 204, () => {
       p.rect(0, 0, 204, 204, ground)
-      p.oval(102, 70, 34, 34, mark)
-      p.oval(102, 70, 25, 25, ground)
-      p.oval(102, 78, 16, 20, mark)
-      p.type(en ? name : zh, 102, 141, en ? 32 : 42, ink, 176, 760)
-      p.rect(72, 172, 60, 3, mark)
+      if (i % 2) {
+        p.oval(102, 74, 30, 30, mark)
+        p.oval(102, 74, 21, 21, ground)
+      } else p.rect(0, 52, 204, 44, mark)
+      p.type(en ? name : zh, 102, 134, en ? 24 : 29, ink, 150, 680)
+      p.rect(0, 176, 204, 6, mark)
     }))
   const lid = p.tile(640, 0, 120, 120, () => {
     p.rect(0, 0, 120, 120, '#f3efe4')
@@ -52,7 +53,7 @@ function prints(en: boolean) {
     }))
   const hero = p.tile(0, 610, 420, 126, () => {
     p.rect(0, 0, 420, 126, '#ffd23f')
-    p.type(en ? 'Meadow milk 1 L' : '牧野鲜牛奶 1 L', 20, 36, en ? 34 : 36, '#1d2433', 236, 820, 'left')
+    p.type(en ? 'Meadow milk 1 L' : '牧野鲜牛奶 1 L', 20, 36, 32, '#1d2433', 196, 820, 'left')
     p.rect(20, 66, 180, 42, '#fff8dd')
     for (let x = 26; x < 194; x += 5 + ((x * 7) % 4)) p.rect(x, 70, 2 + (x % 3), 34, '#1d2433')
     p.type('¥', 246, 82, 40, '#c62f17', 40, 850)
@@ -154,7 +155,7 @@ function stockUp(items: Good[], material: THREE.Material, places: [level: number
 }
 
 /** Thickness of one sheet, about ten times real paper so that a single person shows. */
-const SHEET = 0.00145
+const SHEET = 0.0011
 const MOST = 236
 
 /** One paper stack on a steel spike. `tell` sets how many sheets, `drop` lets the newest one fall. */
@@ -162,8 +163,12 @@ function spike(uv: Swatch, base: string, material: THREE.Material, seed: number)
   const group = new THREE.Group()
   const b = new Batch()
   b.turned(28, [[0, 0.06, 0.06, 0, 0, 0.8], [0.01, 0.062, 0.062], [0.016, 0.059, 0.059]], base)
-  b.turned(10, [[0.016, 0.0022, 0.0022], [0.366, 0.0022, 0.0022], [0.38, 0.0003, 0.0003]], '#a9adb0')
   b.add(group, material)
+  // The spike only stands a little above its pile, so the number over it stays clear.
+  const rod = new Batch()
+  rod.turned(10, [[0, 0.0022, 0.0022], [0.96, 0.0022, 0.0022], [1, 0.0003, 0.0003]], '#8f9498')
+  const needle = rod.add(group, material)
+  needle.position.y = 0.012
   const sheet = new Batch()
   sheet.box(0, 0, 0, 0.1, SHEET, 0.142, '#ffffff', plain, 0.8, 0.98)
   sheet.quad([-0.05, SHEET / 2 + 0.0001, 0.071], [0.05, SHEET / 2 + 0.0001, 0.071], [0.05, SHEET / 2 + 0.0001, -0.071], [-0.05, SHEET / 2 + 0.0001, -0.071], white, uv)
@@ -179,16 +184,18 @@ function spike(uv: Swatch, base: string, material: THREE.Material, seed: number)
   pile.castShadow = pile.receiveShadow = true
   pile.frustumCulled = false
   group.add(pile)
-  let have = 0, fall = 1
+  let have = 0, fall = 1, tip = 0.07
   return {
     group,
-    height: () => 0.017 + have * SHEET,
+    height: () => tip + 0.028,
     update(want: number, dt: number, still: boolean) {
       const gap = want - have
       if (still || Math.abs(gap) < 0.02) have = want
       else have += Math.sign(gap) * Math.min(Math.abs(gap), Math.max(Math.abs(gap) * 7, 6) * dt)
       if (Math.abs(want - have) >= 0.02) fall = 0
       fall = still ? 1 : Math.min(1, fall + dt / 0.28)
+      tip = Math.max(0.07, 0.017 + have * SHEET + 0.024)
+      needle.scale.y = tip - 0.012
       const n = Math.min(MOST, Math.ceil(have - 0.001))
       pile.count = n
       if (n) {
@@ -210,16 +217,18 @@ export function createShelf(en: boolean) {
   const items = goods(art)
 
   const shell = new Batch(), lamps = new Batch()
-  const enamel = '#fdf9f0'
+  const enamel = '#ffffff'
   for (const level of LEVELS) {
     const y = level * LEVEL
     // Board, the turned-down lip that carries the tags, and the light under it.
     shell.quad([-WIDE, y, EDGE], [WIDE, y, EDGE], [WIDE, y, REAR], [-WIDE, y, REAR], enamel, plain, 0.98, 0.6)
     shell.quad([-WIDE, y - 0.024, REAR], [WIDE, y - 0.024, REAR], [WIDE, y - 0.024, EDGE], [-WIDE, y - 0.024, EDGE], enamel, plain, 0.7, 1)
-    shell.quad([-WIDE, y - 0.05, EDGE + 0.012], [WIDE, y - 0.05, EDGE + 0.012], [WIDE, y + 0.004, EDGE + 0.004], [-WIDE, y + 0.004, EDGE + 0.004], '#f1ece0', plain, 0.92, 1)
+    shell.quad([-WIDE, y - 0.05, EDGE + 0.012], [WIDE, y - 0.05, EDGE + 0.012], [WIDE, y + 0.004, EDGE + 0.004], [-WIDE, y + 0.004, EDGE + 0.004], '#ffffff', plain, 0.88, 1)
+    // A dark gap under the lip, so every shelf has an edge.
+    shell.quad([-WIDE, y - 0.056, EDGE + 0.009], [WIDE, y - 0.056, EDGE + 0.009], [WIDE, y - 0.049, EDGE + 0.0115], [-WIDE, y - 0.049, EDGE + 0.0115], '#8d8474')
     lamps.box(0, y - 0.03, EDGE - 0.022, WIDE * 2, 0.009, 0.022, white)
     const back = (l: number, r: number) =>
-      shell.quad([l, y, REAR], [r, y, REAR], [r, y + LEVEL - 0.024, REAR], [l, y + LEVEL - 0.024, REAR], '#e6dfd0', plain, 0.5, 0.92)
+      shell.quad([l, y, REAR], [r, y, REAR], [r, y + LEVEL - 0.024, REAR], [l, y + LEVEL - 0.024, REAR], '#d3cabb', plain, 0.62, 0.95)
     if (level) back(-WIDE, WIDE)
     else {
       back(-WIDE, -HALF)
@@ -240,7 +249,7 @@ export function createShelf(en: boolean) {
   }, -0.12)
   // Clear fins between the lanes.
   for (let i = 0; i <= LANES; i++) shell.box((i - LANES / 2) * PITCH, 0.022, -0.17, 0.0024, 0.044, 0.46, '#dfe6ea', plain, 0.8, 1)
-  shell.add(group, material, false, true)
+  shell.add(group, material, true, true)
   const lamp = lamps.add(group, glow, false, false)
   lamp.name = 'shelf lights'
 

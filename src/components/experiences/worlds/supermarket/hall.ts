@@ -1,18 +1,20 @@
 import * as THREE from 'three'
 import { Batch, plain } from './geometry'
-import { randomStream } from './model'
+import { LANES, randomStream } from './model'
 import { Print } from './print'
 
 /* The whole shop from above the shelves: row behind row of small packs. Every
    pack runs down at its own pace and comes back with the next trip. */
 
-const AIR = '#f6f0e3'
+const AIR = '#f1ebdf'
 const ROWS = 11
 const GAP = 3.05
-const HALF = 19
+const HALF = 25
 const TIERS = [0.16, 0.5, 0.82, 1.12, 1.4]
 const TALL = 1.78
 const TILES = 8
+/** The milk shelf from before: second row, eye level. */
+const MILK = { row: 1, tier: 4, x: 0.42, half: 0.47 }
 
 const PALETTE = [
   ['#d8402b', '#ffd23f'], ['#f2a71b', '#7a2d12'], ['#1f62b8', '#ffffff'], ['#2f8f5b', '#f7e36b'], ['#f3ead8', '#c43a2a'], ['#e36a8a', '#fff4ec'], ['#6a4a9c', '#f6d44d'], ['#fdfaf2', '#2456a6'],
@@ -61,20 +63,23 @@ const fragmentShader = `
 uniform sampler2D map; uniform vec3 air; uniform vec2 reach;
 varying vec2 vUv; varying float vLight; varying float vFar;
 void main() {
-  vec3 c = texture2D(map, vUv).rgb * vLight;
+  vec3 c = texture2D(map, vUv).rgb;
+  // Quieter than print, so the one blue shelf stands out.
+  c = mix(vec3(dot(c, vec3(.3, .55, .15))), c, .74) * .94 + .03;
+  c *= vLight;
   c = mix(c, air, smoothstep(reach.x, reach.y, vFar) * .82);
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }`
 
-export function createHall(small: boolean) {
+export function createHall(small: boolean, carton: THREE.BufferGeometry, print: THREE.Material) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(AIR)
   scene.fog = new THREE.Fog(AIR, 12, 44)
   const random = randomStream(77)
 
   const spot: number[] = [], size: number[] = [], tile: number[] = [], cycle: number[] = []
-  const half = small ? 11 : HALF
+  const half = small ? 15 : HALF
   for (let row = 0; row < ROWS; row++) {
     const z = -row * GAP
     for (const [tier, y] of TIERS.entries()) {
@@ -82,14 +87,15 @@ export function createHall(small: boolean) {
       for (let x = -half + random() * 0.3; x < half;) {
         const w = 0.085 + random() * 0.085, h = room * (0.62 + random() * 0.34), many = 3 + Math.floor(random() * 6)
         const kind = Math.floor(random() * TILES * TILES), phase = random()
-        // Slow sellers last for hours, a few run out within the hour.
-        const lasts = 22 * Math.exp(random() ** 0.72 * 3.4)
-        const order = Array.from({ length: many }, (_, i) => i).sort(() => random() - 0.5)
+        // Most things last for hours. One in eight is gone within the hour, like the milk.
+        const lasts = random() < 0.13 ? 22 + random() * 34 : 200 * Math.exp(random() * 2)
+        const back = random() < 0.5
         for (let i = 0; i < many; i++, x += w + 0.006) {
+          if (row === MILK.row && tier === MILK.tier && Math.abs(x - MILK.x) < MILK.half + w / 2) continue
           spot.push(x, y, z)
           size.push(w, h, 0.2)
           tile.push(kind % TILES, Math.floor(kind / TILES))
-          cycle.push((order[i] + 1) / many, lasts, phase)
+          cycle.push(((back ? many - 1 - i : i) + 1) / many, lasts, phase)
         }
         x += 0.02
       }
@@ -115,30 +121,59 @@ export function createHall(small: boolean) {
   scene.add(stock)
 
   const b = new Batch(), lamps = new Batch()
-  const shelf = '#fbf7ec'
+  const shelf = '#fffdf7'
   for (let row = 0; row < ROWS; row++) {
     const z = -row * GAP
-    b.quad([-half, 0.08, z - 0.12], [half, 0.08, z - 0.12], [half, TALL, z - 0.12], [-half, TALL, z - 0.12], shelf, plain, 0.86, 1)
-    b.box(0, 0.05, z, half * 2, 0.1, 0.32, '#cfc6b4')
-    b.box(0, TALL, z - 0.02, half * 2, 0.03, 0.26, '#fffdf6')
+    b.quad([-half, 0.08, z - 0.12], [half, 0.08, z - 0.12], [half, TALL, z - 0.12], [-half, TALL, z - 0.12], '#a99d8a', plain, 0.8, 1)
+    b.box(0, 0.05, z, half * 2, 0.1, 0.32, '#85796a')
+    b.box(0, TALL, z - 0.02, half * 2, 0.03, 0.3, '#e9e2d4')
     for (const y of TIERS) {
-      b.box(0, y - 0.012, z + 0.02, half * 2, 0.02, 0.26, shelf)
-      b.box(0, y - 0.03, z + 0.152, half * 2, 0.04, 0.006, row % 3 === 1 ? '#ffd23f' : '#fffdf6', plain, 0.95, 1)
+      b.box(0, y - 0.012, z + 0.02, half * 2, 0.02, 0.26, shelf, plain, 0.8, 0.96)
+      b.box(0, y - 0.03, z + 0.152, half * 2, 0.045, 0.006, shelf, plain, 0.95, 1)
+      b.box(0, y - 0.055, z + 0.15, half * 2, 0.008, 0.006, '#7d7263')
     }
+    // Polished floor: bright in the middle of the aisle, darker along the shelves.
+    b.quad([-60, 0, z + GAP / 2], [60, 0, z + GAP / 2], [60, 0, z], [-60, 0, z], '#d9cfbd', plain, 1, 0.72)
+    b.quad([-60, 0, z], [60, 0, z], [60, 0, z - GAP / 2], [-60, 0, z - GAP / 2], '#d9cfbd', plain, 0.72, 1)
   }
-  b.quad([-60, 0, 14], [60, 0, 14], [60, 0, -70], [-60, 0, -70], '#e7dfcf', plain, 1, 1)
-  b.quad([-60, 4.6, -70], [60, 4.6, -70], [60, 4.6, 14], [-60, 4.6, 14], '#efe8d9', plain, 1, 1)
-  for (let z = 4; z > -44; z -= GAP) lamps.box(0, 4.5, z - GAP / 2, 46, 0.06, 0.2, '#ffffff')
+  b.quad([-60, 0, 14], [60, 0, 14], [60, 0, GAP / 2], [-60, 0, GAP / 2], '#d9cfbd')
+  b.quad([-60, 4.6, -70], [60, 4.6, -70], [60, 4.6, 14], [-60, 4.6, 14], '#cfc5b4', plain, 1, 1)
+  for (let z = 4; z > -44; z -= GAP) lamps.box(0, 4.5, z - GAP / 2, 60, 0.06, 0.24, '#ffffff')
+
+  // The same milk, the same yellow tag, now one shelf among thousands.
+  const slot = new THREE.Group(), mz = -MILK.row * GAP, floor = TIERS[MILK.tier]
+  slot.position.set(MILK.x, floor + 0.37, mz + 0.16)
+  const wide = MILK.half * 2
+  b.box(MILK.x, floor + 0.292, mz + 0.156, wide + 0.04, 0.022, 0.012, '#ffd23f')
+  b.box(MILK.x, floor - 0.032, mz + 0.158, wide + 0.04, 0.06, 0.012, '#ffd23f')
+  for (const side of [-1, 1]) b.box(MILK.x + side * (MILK.half + 0.01), floor + 0.14, mz + 0.156, 0.022, 0.3, 0.012, '#ffd23f')
+  const milk = new THREE.InstancedMesh(carton, print, LANES * 2), matrix = new THREE.Matrix4()
+  milk.frustumCulled = false
+  const sun = new THREE.DirectionalLight('#fff5e6', 1.8)
+  sun.position.set(-1, 2, 3)
+  scene.add(slot, milk, new THREE.HemisphereLight('#ffffff', '#d6cbb8', 1.9), sun)
+  let stood = ''
   b.add(scene, new THREE.MeshBasicMaterial({ vertexColors: true }), false, false)
   lamps.add(scene, new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), false, false)
 
   return {
     scene,
-    update(time: number, every: number, dt: number, still: boolean) {
+    slot,
+    update(time: number, every: number, lanes: readonly number[], dt: number, still: boolean) {
+      const now = lanes.join()
+      const sold = now !== stood
+      if (sold) {
+        stood = now
+        for (let i = 0; i < LANES * 2; i++) {
+          const lane = i % LANES, there = lanes[lane] > Math.floor(i / LANES)
+          milk.setMatrixAt(i, matrix.makeScale(there ? 1 : 0, there ? 1 : 0, there ? 1 : 0).setPosition(MILK.x + (lane - (LANES - 1) / 2) * 0.112, floor, mz + 0.09 - Math.floor(i / LANES) * 0.104))
+        }
+        milk.instanceMatrix.needsUpdate = true
+      }
       uniforms.time.value = time
       const gap = every - uniforms.every.value
       uniforms.every.value = still || Math.abs(gap) < 0.05 ? every : uniforms.every.value + gap * Math.min(1, dt * 8)
-      return uniforms.every.value !== every
+      return sold || uniforms.every.value !== every
     },
     dispose() {
       uniforms.map.value.dispose()

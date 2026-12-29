@@ -18,13 +18,13 @@ function shotFor(step: StepId, width: number, height: number): Shot {
   const side = low ? 0.36 : 0.33
   if (step === 'open') return tall
     ? { look: [0, 0.1, 0], yaw: -0.2, pitch: 0.1, fov: 27, fit: [0.98, 0.52], area: [0.02, 0.32, 0.98, 0.86] }
-    : { look: [0, 0.112, 0], yaw: -0.34, pitch: 0.1, fov: 27, fit: [0.9, low ? 0.36 : 0.44], area: [0.36, 0.12, 0.985, low ? 0.8 : 0.84] }
+    : { look: [0, 0.112, 0], yaw: -0.34, pitch: 0.1, fov: 27, fit: [0.9, low ? 0.36 : 0.44], area: [low ? 0.38 : 0.4, 0.12, 0.985, low ? 0.8 : 0.84] }
   if (step === 'behind') return tall
     ? { look: [0, 0, RACK], yaw: 0, pitch: 0, fov: 56, fit: [1.7, 2.1], area: [0, 0.3, 1, 0.88] }
-    : { look: [0, 0.06, RACK], yaw: 0, pitch: 0, fov: 42, fit: [2.5, 1.95], area: [low ? 0.34 : 0.26, 0.09, 0.98, 0.86] }
+    : { look: [0, -0.06, RACK], yaw: 0, pitch: 0, fov: 42, fit: [2.6, 1.9], area: [low ? 0.34 : 0.26, 0.13, 0.98, 0.86] }
   if (step === 'store') return tall
-    ? { look: [0, 1, -5], yaw: 0, pitch: 0.23, fov: 40, fit: [4.2, 6], area: [0, 0.3, 1, 0.9] }
-    : { look: [0, 1.1, -5], yaw: 0, pitch: 0.2, fov: 34, fit: [11, 4.6], area: [0, 0.24, 1, 0.94] }
+    ? { look: [0, 1, -5], yaw: -0.17, pitch: 0.23, fov: 40, fit: [4.2, 6], area: [0, 0.3, 1, 0.9] }
+    : { look: [0, 1.1, -5], yaw: -0.17, pitch: 0.2, fov: 34, fit: [11, 4.6], area: [0, 0.24, 1, 0.94] }
   return tall
     ? { look: [0, -0.1, 0], yaw: 0, pitch: 0.09, fov: 26, fit: [0.98, 0.86], area: [0.02, 0.31, 0.98, 0.79] }
     : { look: [0.24, 0.13, 0], yaw: -0.1, pitch: 0.11, fov: 26, fit: [1.5, low ? 0.4 : 0.5], area: [side, 0.12, 0.985, low ? 0.74 : 0.76] }
@@ -58,7 +58,7 @@ function softbox(renderer: THREE.WebGLRenderer) {
   return target
 }
 
-export type Marks = { trips: HTMLElement | null; missed: HTMLElement | null }
+export type Marks = { trips: HTMLElement | null; missed: HTMLElement | null; slot: HTMLElement | null }
 
 export function createScene(canvas: HTMLCanvasElement, shop: Shop, en: boolean, audio: MarketSound, notify: () => void, marks: () => Marks) {
   const small = Math.min(innerWidth, innerHeight) < 520
@@ -69,16 +69,16 @@ export function createScene(canvas: HTMLCanvasElement, shop: Shop, en: boolean, 
   renderer.shadowMap.type = THREE.PCFShadowMap
   const camera = new THREE.PerspectiveCamera(30, 1, 0.02, 90)
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#f4eee1')
+  scene.background = new THREE.Color('#f5f1e8')
   const sky = softbox(renderer)
   scene.environment = sky.texture
-  scene.environmentIntensity = 0.42
-  scene.add(new THREE.HemisphereLight('#fffaf0', '#e8dcc6', 1.5))
-  const key = new THREE.DirectionalLight('#fff2dc', 1.75)
-  key.position.set(-1.1, 2.3, 2.6)
+  scene.environmentIntensity = 0.38
+  scene.add(new THREE.HemisphereLight('#fffdf8', '#d6cbb8', 1.15))
+  const key = new THREE.DirectionalLight('#fff5e6', 2.25)
+  key.position.set(-1.0, 1.75, 2.9)
   key.castShadow = true
-  key.shadow.mapSize.setScalar(small ? 1024 : 2048)
-  Object.assign(key.shadow.camera, { left: -1.15, right: 1.15, bottom: -0.75, top: 0.6, near: 1.5, far: 5.5 })
+  key.shadow.mapSize.setScalar(2048)
+  Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, bottom: -1.3, top: 1.6, near: 1.5, far: 5.5 })
   key.shadow.bias = -0.0006
   key.shadow.normalBias = 0.004
   key.shadow.radius = 3.2
@@ -150,14 +150,14 @@ export function createScene(canvas: HTMLCanvasElement, shop: Shop, en: boolean, 
   }
 
   const point = new THREE.Vector3()
-  function label(el: HTMLElement | null, stack: THREE.Group, top: number, on: boolean) {
+  function label(el: HTMLElement | null, spot: THREE.Object3D | null, top: number, on: boolean) {
     if (!el) return
-    if (!on) {
+    if (!on || !spot) {
       el.style.opacity = '0'
       return
     }
-    stack.getWorldPosition(point)
-    point.y += top + 0.03
+    spot.getWorldPosition(point)
+    point.y += top
     point.project(camera)
     el.style.opacity = '1'
     el.style.transform = `translate(${((point.x + 1) / 2) * width}px, ${((1 - point.y) / 2) * height}px) translate(-50%, -100%)`
@@ -171,8 +171,8 @@ export function createScene(canvas: HTMLCanvasElement, shop: Shop, en: boolean, 
     const inStore = shop.step === 'store'
     let busy = moving || fresh || force
     if (inStore) {
-      hall ??= createHall(small)
-      busy = hall.update(shop.t, shop.plan.every, dt, still) || busy
+      hall ??= createHall(small, milk.far, milk.material)
+      busy = hall.update(shop.t, shop.plan.every, shop.lanes, dt, still) || busy
     } else {
       const tally = shop.tally, tall = width / height < 0.9
       const slow = shop.step === 'open' || shop.step === 'behind'
@@ -196,6 +196,7 @@ export function createScene(canvas: HTMLCanvasElement, shop: Shop, en: boolean, 
     const on = !!shop.tally && travel > 0.55
     label(marks().trips, shelf.trips.group, shelf.trips.height(), on)
     label(marks().missed, shelf.missed.group, shelf.missed.height(), on)
+    label(marks().slot, hall?.slot ?? null, 0, inStore && travel > 0.7)
     audio.mix(shop.step === 'behind' ? 0.9 : 0.3, inStore ? 0.6 : 0.2)
     if (force) return
     if (dt > 0 && dt < 0.12 && idle < 3) {

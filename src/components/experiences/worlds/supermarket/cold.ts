@@ -10,7 +10,7 @@ export const RACK = -4.4
 const COLUMNS = 5
 const PER_CRATE = 12
 const CRATE: Point = [0.43, 0.17, 0.33]
-const LEVELS = [-0.98, -0.42, 0.14, 0.7]
+const LEVELS = [-0.93, -0.465, 0, 0.465]
 
 function crate(b: Batch, x: number, y: number, z: number) {
   const [w, h, d] = CRATE, blue = '#4f86cf', deep = '#3a6db4'
@@ -46,35 +46,35 @@ export function createCold(carton: THREE.BufferGeometry, print: THREE.Material) 
 
   // The rack.
   const wide = COLUMNS * 0.5
-  for (let i = 0; i <= 2; i++) for (const z of [RACK - 0.2, RACK + 0.2]) b.box((i - 1) * (wide / 2), -0.02, z, 0.036, 2.08, 0.036, '#7f95a6', plain, 0.75, 1)
+  for (let i = 0; i <= 2; i++) for (const z of [RACK - 0.2, RACK + 0.2]) b.box((i - 1) * (wide / 2), -0.14, z, 0.036, 1.84, 0.036, '#7f95a6', plain, 0.75, 1)
   for (const y of LEVELS) for (const z of [RACK - 0.19, RACK + 0.19]) b.box(0, y - 0.018, z, wide, 0.03, 0.03, '#94a9b8')
 
   const stock = BARE.cold
   const spots: Point[] = []
   for (const y of LEVELS) for (let i = 0; i < COLUMNS; i++) spots.push([(i - (COLUMNS - 1) / 2) * 0.5, y, RACK])
   // One loaded cart, with nobody to push it.
-  const cart: Point = [1.28, low + 0.17, -3.2]
-  spots.push(cart, [cart[0], cart[1] + 0.27, cart[2]], [-1.72, low, RACK + 0.3], [-1.72, low + 0.27, RACK + 0.3])
+  const cart: Point = [-1.66, low + 0.17, RACK + 0.3]
+  spots.push(cart, [cart[0], cart[1] + 0.27, cart[2]])
   const crates = Math.min(spots.length, Math.ceil(stock / PER_CRATE))
   // The loose ones are filled first, so the rack is what runs down.
   const used = [...spots.slice(LEVELS.length * COLUMNS), ...spots.slice(0, LEVELS.length * COLUMNS)].slice(0, crates)
   used.forEach(([x, y, z]) => crate(b, x, y, z))
   b.box(cart[0], cart[1] - 0.02, cart[2], 0.5, 0.03, 0.4, '#c9d3da')
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.place(cart[0] + sx * 0.2, low + 0.055, cart[2] + sz * 0.15, 0, () => b.turned(14, [[-0.015, 0.055, 0.055], [0.015, 0.055, 0.055]], '#4b5a66'), 0, Math.PI / 2)
-  for (const sz of [-1, 1]) b.box(cart[0] + 0.27, cart[1] + 0.36, cart[2] + sz * 0.17, 0.022, 0.76, 0.022, '#c9d3da')
-  b.box(cart[0] + 0.27, cart[1] + 0.74, cart[2], 0.026, 0.026, 0.36, '#2456a6')
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.place(cart[0] + sx * 0.2, low + 0.055, cart[2] + sz * 0.15, 0, () => b.turned(14, [[-0.015, 0.055, 0.055], [0.015, 0.055, 0.055]], '#4b5a66'), 0, -Math.PI / 2)
+  for (const sz of [-1, 1]) b.box(cart[0] - 0.27, cart[1] + 0.36, cart[2] + sz * 0.17, 0.022, 0.76, 0.022, '#c9d3da')
+  b.box(cart[0] - 0.27, cart[1] + 0.74, cart[2], 0.026, 0.026, 0.36, '#2456a6')
 
   // Cooling unit under the ceiling, and the thermometer.
-  b.box(0, 1.42, FAR + 0.3, 1.9, 0.42, 0.5, '#e9f0f4', plain, 0.84, 1)
-  for (const x of [-0.6, 0, 0.6]) b.place(x, 1.42, FAR + 0.555, 0, () => {
+  b.box(0, 1.13, FAR + 0.3, 1.9, 0.38, 0.5, '#e9f0f4', plain, 0.84, 1)
+  for (const x of [-0.6, 0, 0.6]) b.place(x, 1.13, FAR + 0.555, 0, () => {
     b.turned(28, [[0, 0.175, 0.175], [0.018, 0.175, 0.175]], '#9db0bd')
     b.turned(28, [[0.018, 0.155, 0.155], [0.02, 0.155, 0.155]], '#51697b')
     for (let i = 0; i < 5; i++) b.place(0, 0.024, 0, (i * Math.PI * 2) / 5, () => b.box(0.075, 0, 0, 0.12, 0.004, 0.05, '#a8bcc9'), 0, 0.3)
     b.turned(16, [[0.02, 0.034, 0.034], [0.04, 0.03, 0.03]], '#c9d6de')
   }, Math.PI / 2)
-  b.box(1.82, 0.72, FAR + 0.02, 0.46, 0.27, 0.04, '#f4f8fa')
-  b.face(1.82, 0.72, FAR + 0.0415, 0.4, 0.22, screen)
-  for (const x of [-1.7, 1.7]) lamps.box(x, top - 0.03, -2.9, 0.12, 0.03, 3.6, '#ffffff')
+  b.box(1.27, 1.13, FAR + 0.02, 0.42, 0.25, 0.04, '#f4f8fa')
+  b.face(1.27, 1.13, FAR + 0.0415, 0.36, 0.198, screen)
+  lamps.box(0, 1.62, FAR + 0.5, 2.6, 0.03, 0.05, '#ffffff')
   b.add(group, material, false, true)
   lamps.add(group, lamp, false, false)
 

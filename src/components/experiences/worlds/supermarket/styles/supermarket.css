@@ -17,31 +17,33 @@
   --experience-brand-shadow: none;
   --experience-shade: 0;
 }
-.sm { position: absolute; inset: 0; background: #f4eee1; }
+.sm { position: absolute; inset: 0; background: #f5f1e8; }
 .sm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .sm-canvas:active { cursor: grabbing; }
 /* The light washes out toward the words. */
 .sm::before {
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(180deg, rgb(248 243 232 / .86), transparent 78px), linear-gradient(90deg, rgb(248 243 232 / .97), rgb(248 243 232 / .9) 24%, rgb(248 243 232 / .34) 36%, transparent 44%);
+  background: linear-gradient(180deg, rgb(248 245 238 / .94), rgb(248 245 238 / .78) 48px, transparent 100px), linear-gradient(90deg, rgb(248 245 238 / .985) 25%, rgb(248 245 238 / .92) 32%, rgb(248 245 238 / .34) 38%, transparent 43%);
 }
 .sm[data-step='behind']::before { background: linear-gradient(180deg, rgb(236 243 247 / .82), transparent 78px), radial-gradient(46% 74% at 0 14%, rgb(236 243 247 / .95), rgb(236 243 247 / .7) 52%, transparent 82%); }
-.sm[data-step='store']::before { background: linear-gradient(180deg, rgb(248 243 232 / .9), transparent 90px), radial-gradient(52% 54% at 0 10%, rgb(248 243 232 / .95), rgb(248 243 232 / .72) 52%, transparent 84%); }
-.sm-veil { position: absolute; inset: 0; background: #f8f3e8; opacity: 0; pointer-events: none; animation: sm-veil .7s ease-out; }
+.sm[data-step='store']::before { background: linear-gradient(180deg, rgb(248 245 238 / .9), transparent 90px), radial-gradient(52% 54% at 0 10%, rgb(248 245 238 / .95), rgb(248 245 238 / .72) 52%, transparent 84%); }
+.sm-veil { position: absolute; inset: 0; background: #f8f5ee; opacity: 0; pointer-events: none; animation: sm-veil .7s ease-out; }
 @keyframes sm-veil { from { opacity: 1; } }
 
 .sm-mark { position: absolute; left: 0; top: 0; z-index: 1; margin: 0; opacity: 0; transition: opacity .25s; pointer-events: none; color: #4a463a; font-size: 13px; line-height: 1.3; text-align: center; white-space: nowrap; text-shadow: 0 0 6px #fbf6ea, 0 0 2px #fbf6ea; }
 .sm-mark b { display: block; color: #26251f; font: 680 30px/1.1 var(--wk-font); font-variant-numeric: tabular-nums; }
 .sm-mark[data-kind='trips'] b { color: #1f58b8; }
 .sm-mark[data-kind='missed'] b { color: #c0341a; }
+.sm-mark[data-kind='slot'] { padding: 5px 11px 6px; border-radius: 8px; background: #ffd23f; color: #26251f; font-weight: 640; text-shadow: none; box-shadow: 0 3px 10px #4a3f1f40; }
+.sm-mark[data-kind='slot']::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #ffd23f; border-bottom: 0; }
 
 .wk:has(.sm) .wk-title { z-index: 2; }
-.wk:has(.sm) .wk-title { text-shadow: 0 0 12px #f8f3e8, 0 0 3px #f8f3e8; }
+.wk:has(.sm) .wk-title { text-shadow: 0 0 12px #f8f5ee, 0 0 3px #f8f5ee; }
 .wk:has(.sm) .wk-title:not(.is-opening) { max-width: 27cqw; }
-.wk:has(.sm) .wk-title.is-opening { max-width: 33cqw; }
-.wk:has(.sm) .wk-title.is-opening h1 { font-size: clamp(42px, 4.4cqw, 96px); }
+.wk:has(.sm) .wk-title.is-opening { max-width: 35cqw; }
+.wk:has(.sm) .wk-title.is-opening h1 { font-size: clamp(38px, 3.8cqw, 84px); }
 .wk:has(.sm) .wk-title > p { color: #4a463a; }
-.wk:has(.sm) .wk-hint { color: #5c5748; text-shadow: 0 0 6px #f8f3e8; }
+.wk:has(.sm) .wk-hint { color: #5c5748; text-shadow: 0 0 6px #f8f5ee; }
 .wk:has(.sm) .wk-steps-tab > button { color: #57523f; }
 .wk:has(.sm) .wk-steps-tab[data-here] { background: #1f58b817; }
 .wk:has(.sm) .wk-steps-tab[data-here] > button { color: #26251f; }
@@ -61,16 +63,18 @@
 @container (min-aspect-ratio: 9/10) and (max-height: 510px) {
   .wk:has(.sm) .wk-title, .wk:has(.sm) .wk-title.is-opening { max-width: 32cqw; }
   .wk:has(.sm) .wk-title.is-opening h1 { font-size: clamp(25px, 3.7cqw, 40px); }
-  .sm::before { background: linear-gradient(180deg, rgb(248 243 232 / .9), transparent 56px), linear-gradient(90deg, rgb(248 243 232 / .97), rgb(248 243 232 / .92) 30%, transparent 46%); }
+  .sm::before { background: linear-gradient(180deg, rgb(248 245 238 / .9), transparent 56px), linear-gradient(90deg, rgb(248 245 238 / .97), rgb(248 245 238 / .92) 30%, transparent 46%); }
   .sm-mark { font-size: 12px; }
   .sm-mark b { font-size: 22px; }
   .wk:has(.sm) .wk-tabs { bottom: calc(var(--wk-rail) + 60px); }
 }
 @container (max-aspect-ratio: 9/10) {
-  .sm::before, .sm[data-step='behind']::before, .sm[data-step='store']::before { background: linear-gradient(180deg, rgb(248 243 232 / .97), rgb(248 243 232 / .9) 24%, transparent 38%); }
+  .sm::before, .sm[data-step='behind']::before, .sm[data-step='store']::before { background: linear-gradient(180deg, rgb(248 245 238 / .97), rgb(248 245 238 / .9) 24%, transparent 38%); }
   .wk:has(.sm) .wk-title:not(.is-opening), .wk:has(.sm) .wk-title.is-opening { top: calc(var(--wk-top) + 14px); max-width: 87cqw; }
   .wk:has(.sm) .wk-title.is-opening h1 { font-size: clamp(32px, 9.4cqw, 64px); }
   .wk:has(.sm) .wk-transport output { min-width: 84px; }
+  /* Same as the slider steps: the row above the rail belongs to the one control. */
+  .wk:has(.sm[data-step='watch']) .wk-tools { display: none; }
   .sm-mark b { font-size: 26px; }
 }
 @container (max-aspect-ratio: 9/10) and (max-height: 700px) {

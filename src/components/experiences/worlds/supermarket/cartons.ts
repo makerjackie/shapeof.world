@@ -19,7 +19,7 @@ export function createCartons(geometry: THREE.BufferGeometry, material: THREE.Ma
   const lanes: number[][] = Array.from({ length: LANES }, () => Array.from({ length: DEEP }, (_, i) => -i * ROW))
   const leaving: Leaving[] = []
   const random = randomStream(31)
-  const matrix = new THREE.Matrix4(), turn = new THREE.Euler(), place = new THREE.Vector3(), size = new THREE.Vector3(), q = new THREE.Quaternion()
+  const matrix = new THREE.Matrix4(), turn = new THREE.Euler(), place = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), q = new THREE.Quaternion()
   const yaw = Array.from({ length: LANES }, () => (random() - 0.5) * 0.05)
   let primed = false
 
@@ -54,28 +54,20 @@ export function createCartons(geometry: THREE.BufferGeometry, material: THREE.Ma
       for (let lane = 0; lane < LANES; lane++)
         for (const z of lanes[lane]) {
           q.setFromEuler(turn.set(0, yaw[lane], 0))
-          mesh.setMatrixAt(n++, matrix.compose(place.set(laneX(lane), FLOOR, FRONT + z), q, size.setScalar(1)))
+          mesh.setMatrixAt(n++, matrix.compose(place.set(laneX(lane), FLOOR, FRONT + z), q, size))
         }
       for (let i = leaving.length - 1; i >= 0; i--) {
         const c = leaving[i]
-        c.u += dt / (c.slow ? 0.95 : 0.34)
+        c.u += dt / (c.slow ? 0.95 : 0.42)
         if (c.u >= 1 || still) {
           leaving.splice(i, 1)
           continue
         }
         moving = true
-        const out = smooth(c.u * 1.5), u = c.u
-        if (c.slow) {
-          // Lifted over the lip, then down into somebody's basket below the picture.
-          const fall = clamp((u - 0.38) / 0.62)
-          place.set(c.x + out * 0.05, FLOOR + out * 0.035 - fall * fall * 1.5, FRONT + c.z + out * 0.3)
-          q.setFromEuler(turn.set(-0.16 * out + fall * 0.5, c.spin * out, 0.12 * c.spin * out))
-          size.setScalar(1)
-        } else {
-          place.set(c.x, FLOOR + out * 0.03, FRONT + c.z + out * 0.2)
-          q.setFromEuler(turn.set(-0.1 * out, 0, 0))
-          size.setScalar(Math.max(0.001, 1 - smooth((u - 0.35) / 0.65)))
-        }
+        // Lifted over the lip, then down into somebody's basket below the picture.
+        const out = smooth(c.u * 1.5), fall = clamp((c.u - 0.38) / 0.62)
+        place.set(c.x + out * 0.05, FLOOR + out * 0.035 - fall * fall * 1.5, FRONT + c.z + out * 0.3)
+        q.setFromEuler(turn.set(-0.16 * out + fall * 0.5, c.spin * out, 0.12 * c.spin * out))
         mesh.setMatrixAt(n++, matrix.compose(place, q, size))
       }
       mesh.count = n

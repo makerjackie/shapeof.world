@@ -38,7 +38,7 @@ export function Supermarket({ controls }: { controls: ExperienceControls }) {
   const [, bump] = useReducer((n: number) => n + 1, 0)
   const [note, setNote] = useState<'model' | 'toyota' | null>(null)
   const { audio } = useMarketSound()
-  const trips = useRef<HTMLParagraphElement>(null), missed = useRef<HTMLParagraphElement>(null), face = useRef('')
+  const trips = useRef<HTMLParagraphElement>(null), missed = useRef<HTMLParagraphElement>(null), slot = useRef<HTMLParagraphElement>(null), face = useRef('')
   const { step, plan } = shop, tally = shop.tally
   // The scene reports many times a second; React only follows when a word on screen would change.
   const notify = useCallback(() => {
@@ -95,10 +95,11 @@ export function Supermarket({ controls }: { controls: ExperienceControls }) {
   return (
     <WorldStage id="supermarket" label={title('open')} controls={controls} shade="none">
       <div className="sm" data-step={step} data-en={locale === 'en' || undefined}>
-        <Scene shop={shop} en={locale === 'en'} audio={audio} notify={notify} trips={trips} missed={missed} />
-        <i className="sm-veil" key={step === 'store' ? 'store' : 'shelf'} />
+        <Scene shop={shop} en={locale === 'en'} audio={audio} notify={notify} trips={trips} missed={missed} slot={slot} />
+        <i className="sm-veil" key={step === 'store' ? 'veil-store' : 'veil-shelf'} />
         <p className="sm-mark" ref={trips} data-kind="trips" aria-hidden={!tally}><b>{tally?.trips ?? 0}</b> {tx('趟补货')}</p>
         <p className="sm-mark" ref={missed} data-kind="missed" aria-hidden={!tally}><b>{tally?.missed ?? 0}</b> {tx('人空手走')}</p>
+        <p className="sm-mark" ref={slot} data-kind="slot" aria-hidden={step !== 'store'}>{tx('刚才那格奶')}</p>
         <WorldTitle key={step} opening={step === 'open'} kicker={time ? <>{tx('模拟的一天')} · {clock(shop.t)}</> : undefined} title={title(step)} text={line()}>
           {step === 'watch' && plan.watch && <Action outline icon={Info} onClick={() => setNote('toyota')}>{tx('丰田也学过这一招')}</Action>}
         </WorldTitle>
