@@ -301,8 +301,12 @@ void main() {
   // Fire light from where the jet meets the deck.
   float fireLit = fbSixWay(a.rgb, b, toFrame(normalize(fireView - vView)));
   float soot = vLook.x;
+  float spray = 1.0 - smoothstep(.1, .39, soot);
   vec3 albedo = mix(vec3(1.0, 0.99, 0.96), vec3(0.075, 0.058, 0.047), soot);
-  vec3 light = sunColor * sunLit + skyColor * (0.6 * skyLit + 0.4 * 0.25 * (a.r + b.r + a.b + b.b)) + fireColor * vLook.y * fireLit;
+  // Low droplets pick up the sky as the hot exhaust fades.
+  vec3 light = sunColor * sunLit * (1.0 - .34 * spray)
+             + skyColor * (0.6 * skyLit + 0.4 * 0.25 * (a.r + b.r + a.b + b.b)) * (1.0 + 3.9 * spray)
+             + fireColor * vLook.y * fireLit;
   vec3 color = albedo * lightScale * light;
   gl_FragColor = vec4(color * k, alpha);
 }
@@ -372,13 +376,15 @@ export type DeckVfxInput = {
   /** World matrix of the stage frame (origin at the nozzle exit, +Y up the body). */
   boosterFrame: T.Matrix4
   legs: number
+  stroke?: number
+  haze?: number
   /** Puffs drawn at most (the touchdown tier lowers it). */
   budget?: number
   /** Development gain on the fire's light (?rlfx). */
   gain?: number
 }
 
-/** The wind over the deck, ship frame, m/s (as Scene.tsx DECK_WIND): across the deck-edge camera's view. 示意 */
+/** The wind over the deck, ship frame, m/s: across the deck-edge camera's view. 示意 */
 const WIND = new T.Vector3(-5.6, 0, 2.6)
 
 /**
@@ -387,7 +393,7 @@ const WIND = new T.Vector3(-5.6, 0, 2.6)
  * opacity, the fire's lamp, and the size of the sheet.
  */
 const TUNE = (() => {
-  const base = { flame: 0.42, smoke: 0.4, glow: 1, puff: 1, fireLight: 1, sheet: 1 }
+  const base = { flame: 0.39, smoke: 0.61, glow: 0.79, puff: 1.78, fireLight: 1, sheet: 1 }
   if (typeof window === 'undefined') return base
   const raw = (new URLSearchParams(window.location.search).get('rlvfx') ?? '').split(',')
   ;(Object.keys(base) as Array<keyof typeof base>).forEach((key, i) => {
@@ -410,7 +416,7 @@ export const SHEET_SCALE = { gain: 1.65, min: 0.6, max: 4.4 }
 /** The sheet grows wider faster than it grows taller (a thin layer of fire, not a wall). */
 const SHEET_RISE = 0.72
 
-export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer) {
+export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer, invalidate?: () => void) {
   const high = quality === 'high'
   const off = quality === 'off'
   const base = `${VFX_ASSET_BASE}${high ? '' : '1k/'}`
@@ -554,10 +560,9 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
         puffMaterial.uniforms.fbA.value = p.a
         puffMaterial.uniforms.fbB.value = p.b
         puffMaterial.uniforms.lightScale.value = PUFF.lightScale
-        // Upload to the GPU one atlas a frame before switching over (all six at once, with their
-        // mipmaps, held one frame for about 80 ms where the fire first appeared).
-        pending.push(s.a, s.b, t.a, t.b, p.a, p.b)
-        if (!renderer) ready = true
+        if (renderer) pending.push(s.a, s.b, t.a, t.b, p.a, p.b)
+        else ready = true
+        invalidate?.()
       })
       .catch((error: unknown) => {
         if (mine !== generation) return
@@ -611,7 +616,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     p.spin = (random() - 0.5) * 0.12
     p.rate = 0.85 + 0.3 * random()
     p.start = 0.25 * random()
-    p.stretch = 1.2 + 0.6 * random()
+    p.stretch = (kind === KIND_STEAM ? 1.76 : 1.3) + 0.7 * random()
     p.mirror = random() < 0.5 ? -1 : 1
     if (kind === KIND_RIM) {
       // Thrown out past the rim of the fire along the deck, curling up as it slows.
@@ -633,20 +638,40 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     } else if (kind === KIND_STEAM) {
       // Steam off the wet deck round the fire: white, buoyant, rolling up to the stage's middle.
       const r = reach * (0.4 + 0.7 * random())
-      const speed = 5 + 8 * random()
+      const speed = 11 + 8 * random()
       p.x = c.x + Math.cos(a) * r
       p.z = c.z + Math.sin(a) * r
       p.y = 1 + 1.5 * random()
       p.vx = Math.cos(a) * speed
       p.vz = Math.sin(a) * speed
-      p.vy = 1 + 2 * random()
+      p.vy = .28 + 1.1 * random()
       p.life = 7 + 3 * random()
-      p.size = 4 + 3.6 * random()
+      p.size = 5.3 + 4.2 * random()
       p.grow = 1.9 + 0.8 * random()
-      p.lift = 0.5 + 0.8 * random()
+      p.lift = 0.28 + 0.38 * random()
       p.drag = 0.8
       p.soot = 0.12 * random()
       p.opacity = 0.28 + 0.2 * random()
+    } else if (kind === KIND_BURST) {
+      // At cutoff the last sheet of exhaust sweeps grit and spray along
+      // the deck. Give the denser droplets less lift than the hot steam.
+      const r = reach * (0.56 + 0.44 * random())
+      const speed = 19 + 16 * random()
+      p.x = c.x + Math.cos(a) * r
+      p.z = c.z + Math.sin(a) * r
+      p.y = 0.54 + 0.37 * random()
+      p.vx = Math.cos(a) * speed
+      p.vz = Math.sin(a) * speed
+      p.vy = 0.05 + 0.56 * random()
+      p.life = 1.21 + 1.05 * random()
+      p.size = 1.61 + 1.83 * random()
+      p.stretch = 2.43 + 0.71 * random()
+      p.grow = 1.45 + 0.63 * random()
+      p.rot *= 0.31
+      p.lift = 0.27 + 0.52 * random()
+      p.drag = 1.64
+      p.soot = random() < 0.26 ? 0.65 : 0.07
+      p.opacity = 0.52 + 0.29 * random()
     } else {
       // At shutdown (and for a few seconds after): steam and smoke left round the feet off the
       // hot, wet deck, lifting slowly; sheltered by the stage, slow to take up the wind.
@@ -662,7 +687,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       p.grow = 1.7 + 0.6 * random()
       p.lift = 0.35 + 0.5 * random()
       p.drag = 0.22
-      p.soot = kind === KIND_BURST ? 0.15 + 0.45 * random() : 0.05 + 0.2 * random()
+      p.soot = 0.05 + 0.2 * random()
       p.opacity = 0.4 + 0.25 * random()
     }
   }
@@ -683,7 +708,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     }
     // Shutdown burst.
     if (lastFiring && !state.firing && state.cutoff > 0 && state.cutoff < 0.5) {
-      const n = high ? 20 : 9
+      const n = high ? 32 : 24
       for (let i = 0; i < n; i++) spawn(KIND_BURST, state, random)
     }
     lastFiring = state.firing
@@ -707,6 +732,8 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
   }
 
   function reset() {
+    simTime = -1e9
+    cursor = 0
     for (const p of pool) p.alive = false
     carry[0] = carry[1] = carry[2] = carry[3] = 0
     lastFiring = false
@@ -766,7 +793,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       const p = pool[order[j]]
       const u = p.age / p.life
       const size = p.size * (1 + (p.grow - 1) * Math.sqrt(u))
-      const fadeIn = Math.min(1, p.age / 0.35)
+      const fadeIn = Math.min(1, p.age / (p.kind === KIND_BURST ? 0.064 : 0.35))
       const fadeOut = Math.min(1, (1 - u) / 0.5)
       posArray[n * 3] = p.x
       posArray[n * 3 + 1] = p.y
@@ -774,7 +801,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
       dataArray[n * 4] = size
       dataArray[n * 4 + 1] = p.rot
       // Thinner as it grows old and spreads (a haze, not a cloud bank).
-      dataArray[n * 4 + 2] = Math.min(1, 1.15 * p.opacity * fadeIn * fadeOut * (1 - 0.5 * u) * TUNE.puff)
+      dataArray[n * 4 + 2] = Math.min(1, 1.15 * p.opacity * fadeIn * fadeOut * (1 - 0.5 * u) * TUNE.puff) * (input.haze ?? 1)
       // The billow plays over the life (a little faster for some).
       dataArray[n * 4 + 3] = Math.min(PUFF.frames - 1.001, (p.start + (1 - p.start) * u * p.rate) * (PUFF.frames - 1))
       const dx = p.x - input.emitter.center.x
@@ -802,7 +829,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
     local.multiplyMatrices(shipInverse, input.boosterFrame)
     ;(uniforms.occBodyA.value as T.Vector3).set(0, -0.05, 0).applyMatrix4(local)
     ;(uniforms.occBodyB.value as T.Vector3).set(0, BOOSTER_LENGTH, 0).applyMatrix4(local)
-    const foot = legFoot(input.legs)
+    const foot = legFoot(input.legs, input.stroke)
     STATIONS.forEach((angle, k) => {
       const c = Math.cos(angle)
       const s = Math.sin(angle)
@@ -817,20 +844,24 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
   const sunShip = new T.Vector3()
   const sky = new T.Vector3()
 
+  // Decode during shader compilation. The theatre shares a single upload
+  // per frame between sky maps and the six deck atlases, including mipmaps.
+  startLoading()
+  function uploadAtlas() {
+    if (!renderer || !pending.length) return false
+    renderer.initTexture(pending.shift()!)
+    if (!pending.length) ready = true
+    return true
+  }
   function update(input: DeckVfxInput) {
     startLoading()
-    if (pending.length > 0 && renderer) {
-      renderer.initTexture(pending.shift() as T.Texture)
-      if (pending.length === 0) ready = true
-    }
     if (DEBUG) {
       const w = window as unknown as { __rlvfxState: unknown }
       w.__rlvfxState = { loading, ready, failed, off, nearShip: input.nearShip, fire: input.deckFire }
     }
     if (!ready || !input.nearShip) {
       group.visible = false
-      if (!input.nearShip) reset()
-      simTime = -1e9
+      reset()
       fireLight = 1
       return
     }
@@ -918,6 +949,7 @@ export function buildDeckVfx(quality: DeckVfxQuality, renderer?: T.WebGLRenderer
   return {
     group,
     update,
+    uploadAtlas,
     /** Flipbooks loaded and drawing (the old volume fire and particles can stand down). */
     get ready() {
       return ready

@@ -1,52 +1,10 @@
-/**
- * GPU helpers that run once: capture the sky into an environment map for the metal and paint,
- * and bake procedural textures (soot, carbon weave, deck plates) into render targets so the
- * per-frame shaders only sample them. Nothing here is downloaded.
- */
-
-import { SkyMaterial, type PrecomputedTextures } from '@takram/three-atmosphere'
+/** Bake soot, weave, deck plates and jet turbulence once. */
 import * as T from 'three'
 
 import { NOISE_GLSL } from './glsl'
 
 const FULLSCREEN = new T.BufferGeometry()
 FULLSCREEN.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
-
-/**
- * Render the physical sky (without the sun disc, which the sun light already carries) into a
- * cube map around `position`, and prefilter it for PBR materials.
- */
-export function captureSkyEnvironment(
-  renderer: T.WebGLRenderer,
-  textures: PrecomputedTextures,
-  worldToECEF: T.Matrix4,
-  sunDirectionECEF: T.Vector3,
-  position: T.Vector3,
-  groundAlbedo: T.Color,
-  size = 128,
-) {
-  const material = new SkyMaterial({ ...textures, sun: false, moon: false, groundAlbedo })
-  material.uniforms.worldToECEFMatrix.value.copy(worldToECEF)
-  material.uniforms.sunDirection.value.copy(sunDirectionECEF)
-  const scene = new T.Scene()
-  const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material)
-  quad.frustumCulled = false
-  scene.add(quad)
-  const target = new T.WebGLCubeRenderTarget(size, {
-    type: T.HalfFloatType,
-    generateMipmaps: true,
-    minFilter: T.LinearMipmapLinearFilter,
-  })
-  const camera = new T.CubeCamera(0.1, 10, target)
-  camera.position.copy(position)
-  camera.update(renderer, scene)
-  const pmrem = new T.PMREMGenerator(renderer)
-  const prefiltered = pmrem.fromCubemap(target.texture)
-  pmrem.dispose()
-  quad.geometry.dispose()
-  material.dispose()
-  return { cube: target, environment: prefiltered.texture, dispose: () => (target.dispose(), prefiltered.dispose()) }
-}
 
 const BAKE_VERT = /* glsl */ `
 in vec3 position;
@@ -116,6 +74,8 @@ void main() {
     texture.colorSpace = options.colorSpaceSRGB?.[i] ? T.SRGBColorSpace : T.NoColorSpace
     texture.anisotropy = options.anisotropy ?? 8
   })
+  // This framebuffer, including all colour attachments, has one lifetime.
+  textures[0].addEventListener('dispose', () => target.dispose())
   return textures
 }
 

@@ -72,7 +72,7 @@ describe('forces panel on screen', () => {
 })
 
 describe('numbers written into the panel notes', () => {
-  // ForcesPanel.tsx and phases.ts quote these as text; keep them in step with vehicle-spec.ts.
+  // Numerical checks of the reference vehicle, independent of the rendered descent.
   it('match the engine and model figures they describe', async () => {
     const { AERO, EARTH, MERLIN, MERLIN_DERIVED, MISSION, STAGE1, UPPER_STACK } = await import('./vehicle-spec')
     expect(Math.round(MERLIN_DERIVED.minThrottle * 100)).toBe(60)
@@ -86,7 +86,7 @@ describe('numbers written into the panel notes', () => {
     expect(MISSION.legStrokeTime).toBe(0.3)
     expect(MISSION.touchdownSpeed).toBe(1.4)
     expect(Math.round(mission.landing.touchdownSink * 10) / 10).toBe(1.4)
-    // Marked 待核对 on screen: the vacuum thrust and the full propellant load.
+    // [AST] vacuum thrust and [MPC] propellant estimate.
     expect(MERLIN.thrustVacuum).toBe(914_000)
     expect(STAGE1.propellantMass).toBe(395_700)
     expect(UPPER_STACK.mass).toBe(127_700)

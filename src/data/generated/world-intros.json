@@ -2695,6 +2695,222 @@
         "origin": "ai-prototype"
       }
     },
+    "rocket-landing": {
+      "question": {
+        "zh": "这么高的火箭，怎么站着落在船上？",
+        "en": "How can a rocket this tall land upright on a ship?"
+      },
+      "hook": {
+        "zh": "掉下来的是火箭的第一级。拖动火苗，看看什么时候点火能刚好停在甲板上。",
+        "en": "The first stage is falling back to Earth. Drag the flame to find the moment that brings it to a stop on deck."
+      },
+      "payoff": {
+        "zh": "燃料快用完时，连一台发动机的最小推力也比重力大。固定油门时，点早了会在半空停住，又往上飞。点晚了就刹不住。真实飞行中还能调油门。",
+        "en": "With little fuel left, even one engine at minimum thrust pushes harder than the stage weighs. At a fixed throttle, fire too soon and it rises again. Fire too late and it hits the deck. Real rockets can adjust the throttle."
+      },
+      "topicLabel": {
+        "zh": "火箭回收",
+        "en": "Rocket recovery"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "这次下落",
+            "en": "This descent"
+          },
+          "body": {
+            "zh": "模型参考猎鹰九号第一级的公开尺寸。箭身直径 3.66 米，算上顶端的连接段和展开的腿，高约 49 米。9 台发动机中，这次着陆只点中间的 1 台。模型从离甲板约 4.9 千米、每秒下落约 333 米开始减速，烧约 30 秒。开场中段加速播放，最后 4 秒恢复原速。",
+            "en": "The model is based on a Falcon 9 class first stage, 3.66 metres across and about 49 metres tall with the interstage and legs. Only the centre engine of nine fires for landing. In this example it lights about 4.9 km up, falling at 333 m/s, and burns for about 30 seconds. The middle of the descent plays faster. The last four seconds run in real time."
+          }
+        },
+        {
+          "label": {
+            "zh": "没有空气，怎么停下转动",
+            "en": "Stopping a spin in space"
+          },
+          "body": {
+            "zh": "喷一股冷气，火箭就转起来。太空里几乎没有空气，停喷后它会一直转。朝反方向喷同样多的气，才能让它停下。模型忽略了其他让火箭转动的力。转动加速展示，喷流和地球弧度为示意。",
+            "en": "The stage is treated as a rigid body with no outside torque between pulses. Each jet changes its spin rate. An equal opposite pulse brings that rate back to zero. The rotation is sped up. The jets and the curvature of Earth are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "箭底为什么发红",
+            "en": "Why the base glows"
+          },
+          "body": {
+            "zh": "火箭飞回大气层，叫作再入。两次下落都从约 46 千米高处开始，一次点燃 3 台发动机减速，一次不点火。降到 38 千米时，速度分别约为每秒 496 米和 1152 米。热流按空气密度的平方根乘速度的三次方示意，以不点火那一次的终点为 100%。红光只表示受热强弱，没有计算金属温度。",
+            "en": "Both runs start about 46 km up. We compare identical heights. At 38 km, speed is about 496 m/s with three engines braking and 1,152 m/s without. The heat indicator scales with the square root of air density times speed cubed. The unpowered run ends at 100%. The glow indicates heating. Metal temperature is unknown."
+          }
+        },
+        {
+          "label": {
+            "zh": "光圈能挪多远",
+            "en": "How far the ring can move"
+          },
+          "body": {
+            "zh": "从约 9 千米高处估算横向偏移。用空气推舵的力、阻力和剩余飞行时间计算。开始时落点距船 235 米。船和倾斜角度已放大，落点间距已压缩。舵能转多快、能推多远是估计值。",
+            "en": "The ring estimates cross-range drift from about 9 km up. It uses forces on a pair of fins, drag and time remaining. The initial miss is set to 235 m. The ship and lean are enlarged, distances compressed. Fin effectiveness, damping and visual cues are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "为什么只差一点",
+            "en": "Why timing matters"
+          },
+          "body": {
+            "zh": "油门固定在额定流量的 69%。点火时一级约重 33 吨，最低推力约为重力的 1.57 倍，触地前约为 1.81 倍。下落速度一旦归零，继续推就会向上加速。真实制导会调节油门，能落稳的时间范围更宽。",
+            "en": "Propellant flow is fixed at 69% of its rated value. The stage has a mass of about 33 tonnes at ignition. Minimum thrust is about 1.57 times its weight then and 1.81 times its weight just before touchdown. Once the descent stops, continued thrust accelerates the stage upwards. Real guidance can throttle the engine, widening the landing window."
+          }
+        },
+        {
+          "label": {
+            "zh": "模型边界",
+            "en": "What the model leaves out"
+          },
+          "body": {
+            "zh": "开场和拖火苗时，火箭竖直下落，甲板在触地前保持不动。质量随燃烧减少，气压、阻力和重力随高度变化，反推时保留四分之一的阻力是估算。若在离甲板约 46 厘米内停住，就关机让它落完。触地速度不超过每秒 3 米算落稳。烟迹压缩了高度，横向错开方便比较。点火区放大，姿态、开腿和喷流为示意。",
+            "en": "The opening and the flame you drag use vertical motion above a fixed deck. Mass falls as fuel burns. Pressure, drag and gravity change with altitude. During the burn we assume a quarter of the usual drag. If the stage stops within 46 cm of the deck, the engine cuts out and the stage falls the rest of the way. The landing speed limit here is 3 m/s. The paths compress height and are offset sideways. Ignition timing is magnified. Attitude, leg timing and exhaust are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "自己点火时",
+            "en": "Your four tries"
+          },
+          "body": {
+            "zh": "这是一段单独的低空练习。离船 190 米时每秒下落 12 米，质量 27.9 吨。你选点火时刻，程序在发动机允许的范围内选定油门。以最先碰到甲板的脚相对甲板的速度判断，限值每秒 3 米。船的起伏和摇摆参与计算，撞后的变形、倾倒和落水只作示意。海上的点火声按距离和声速延迟。",
+            "en": "This separate low approach starts 190 m up, descending at 12 m/s with a mass of 27.9 tonnes. Pick when to ignite. The model picks one throttle setting within its limits. The first foot must meet the moving deck at 3 m/s or less relative to the ship. The ship’s rise, fall and tilt affect contact. Damage and the fall into the sea are illustrative. Sea-level ignition sounds are delayed by their travel time."
+          }
+        },
+        {
+          "label": {
+            "zh": "落稳以后",
+            "en": "Once on deck"
+          },
+          "body": {
+            "zh": "触地后，支腿压下、回弹，甲板稍稍下沉。动作幅度和镜头起伏是示意。画面把回收过程缩短了。实际着陆时甲板上没有人，远程固定火箭并确认安全后，船员才登船。",
+            "en": "The legs compress and rebound as the ship dips. The amount of movement is illustrative. Recovery takes longer than shown. The deck is empty at touchdown. The crew boards only after the stage has been secured remotely and cleared for approach."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "SpaceX · Falcon 用户手册，2025 年 5 月",
+            "en": "SpaceX · Falcon User’s Guide, May 2025"
+          },
+          "url": "https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf#page=19",
+          "note": {
+            "zh": "第 2.3 节和表 2-1 给出贮箱材质、直径、发动机布局、单机海平面推力与节流范围、格栅舵和着陆腿。",
+            "en": "Section 2.3 and Table 2-1 give the tank material, diameter, engine layout, sea-level thrust and throttle range, grid fins and landing legs."
+          }
+        },
+        {
+          "label": {
+            "zh": "范登堡基地 · 一级回收环境评估",
+            "en": "Vandenberg · Environmental assessment of first-stage recovery"
+          },
+          "url": "https://www.vandenberg.spaceforce.mil/Portals/18/documents/Environmental/EIAP-2016-04-1_EA_Falcon9_Boost-back.pdf?ver=ICyyMrxyiTGXagCmf29TXA%3D%3D#page=343",
+          "note": {
+            "zh": "着陆时带级间段的一级高约 160 英尺，约合 49 米。",
+            "en": "The returning stage with its interstage is about 160 feet tall, or roughly 49 metres."
+          }
+        },
+        {
+          "label": {
+            "zh": "Aerospace · 可重复使用运载火箭着陆制导研究，2025",
+            "en": "Aerospace · A Decreasing Horizon Model Predictive Control for Landing Reusable Launch Vehicles, 2025"
+          },
+          "url": "https://www.mdpi.com/2226-4310/12/2/111",
+          "note": {
+            "zh": "表 1 的一级干重 25.6 吨、起飞推进剂 395.7 吨为论文使用的估计值。",
+            "en": "Table 1 uses a dry mass of 25.6 tonnes and 395.7 tonnes of propellant at launch. These are research estimates."
+          }
+        },
+        {
+          "label": {
+            "zh": "阿拉巴马大学 · 运载火箭仿真参数",
+            "en": "University of Alabama · Launch vehicle simulation parameters"
+          },
+          "url": "https://ir-api.ua.edu/api/core/bitstreams/cafcf02b-b6e7-47d8-a41b-24b1ba12a154/content#page=94",
+          "note": {
+            "zh": "表 2.16 给出海平面型发动机在真空中的推力、比冲、喷口面积和流量。",
+            "en": "Table 2.16 gives vacuum thrust, specific impulse, exit area and propellant flow for the sea-level engine."
+          }
+        },
+        {
+          "label": {
+            "zh": "FAA · 猎鹰系列发射环境评估，2020",
+            "en": "FAA · Falcon Program Final Environmental Assessment, 2020"
+          },
+          "url": "https://www.faa.gov/sites/faa.gov/files/space/environmental/nepa_docs/SpaceX_Falcon_Program_Final_EA_and_FONSI.pdf#page=41",
+          "note": {
+            "zh": "着陆用一到三台发动机。回收平台无人值守，远程固定一级并确认安全后人员才登船。",
+            "en": "Landing uses one to three engines. The platform is uncrewed until the stage has been secured and remotely safed."
+          }
+        },
+        {
+          "label": {
+            "zh": "NOAA、NASA、美国空军 · 1976 年美国标准大气",
+            "en": "NOAA, NASA and USAF · U.S. Standard Atmosphere, 1976"
+          },
+          "url": "https://ntrs.nasa.gov/citations/19770009539",
+          "note": {
+            "zh": "飞行模型中的气压、密度和声速随高度变化。",
+            "en": "The model uses the variation of pressure, density and the speed of sound with altitude."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 再入气动加热",
+            "en": "NASA · Re-entry heating"
+          },
+          "url": "https://ntrs.nasa.gov/api/citations/20080013535/downloads/20080013535.pdf#page=4",
+          "note": {
+            "zh": "用空气密度的平方根乘速度的三次方，估算箭底受热的相对强弱。",
+            "en": "The illustrative heating index follows the square-root density and cubic speed scaling for stagnation heat flux."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 火箭转向",
+            "en": "NASA · Rocket control"
+          },
+          "url": "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/rocket-control/",
+          "note": {
+            "zh": "在稀薄空气中用喷气改变朝向，进入大气后可借助舵面控制。",
+            "en": "Gas jets can turn a rocket in near vacuum. Fins can steer it in the atmosphere."
+          }
+        },
+        {
+          "label": {
+            "zh": "shahar603 · 直播遥测汇编",
+            "en": "shahar603 · Webcast telemetry"
+          },
+          "url": "https://github.com/shahar603/Telemetry-Data",
+          "note": {
+            "zh": "参考 SAOCOM 1A 陆上回收和 Iridium NEXT 8 海上回收的高度、速度和时间。数据为公有领域。",
+            "en": "Heights, speeds and timings for SAOCOM 1A on land and Iridium NEXT 8 at sea. Public domain."
+          }
+        },
+        {
+          "label": {
+            "zh": "Greg Zaal · The Sky Is On Fire",
+            "en": "Greg Zaal · The Sky Is On Fire"
+          },
+          "url": "https://polyhaven.com/a/the_sky_is_on_fire",
+          "note": {
+            "zh": "取自 Poly Haven 的 CC0 全景云层。低云、日光和海面由程序绘制。",
+            "en": "Clouds from a CC0 panorama on Poly Haven. The low clouds, sunlight and sea are generated procedurally."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "human-led"
+      }
+    },
     "sewing-machine": {
       "question": {
         "zh": "针又退了回来，线怎么锁住的？",

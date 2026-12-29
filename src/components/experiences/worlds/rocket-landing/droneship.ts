@@ -3,7 +3,7 @@
  *
  * Ship frame: origin on the deck surface at the target centre, +Y up, +Z toward the bow (east
  * in the launch frame), +X north. Deck 91 x 52 m including both wings, hull 30 m wide ([ASDS]).
- * Blast wall at the stern, the booster-securing robot parked behind it ([FAA]: a robot secures
+ * Blast wall at the stern, the securing robot sheltered behind it until landing ([FAA]: a robot secures
  * the booster), four thruster housings at the hull corners ([FAA]: four thrusters). Heights,
  * the wall, masts and equipment are 示意.
  */
@@ -11,7 +11,9 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
+import { batchHardware, plate } from './hardware'
 import { bakeTextures } from './bake'
+import { BODY_RADIUS, ENGINE_BAY, footDrop } from './rocket-geometry'
 import { DRONESHIP } from './vehicle-spec'
 
 const L = DRONESHIP.length
@@ -19,7 +21,7 @@ const W = DRONESHIP.deckWidth
 const HW = DRONESHIP.hullWidth
 const FREEBOARD = DRONESHIP.freeboard
 const WALL_Z = -DRONESHIP.blastWallAft
-const WALL_H = 5.6
+const WALL_H = DRONESHIP.blastWallHeight
 
 const DECK_BAKE = /* glsl */ `
 uniform vec2 sizeM;
@@ -88,14 +90,15 @@ void bake(vec2 uv, out vec4 c[3]) {
   float plateTone = rlHash12(plate + 3.0);
   float scuff = smoothstep(0.62, 0.9, rlFbm2(vec2(p.x * 3.0, p.y * 0.8) + 21.0, 4)) * (1.0 - burn);
   albedo = mix(albedo, vec3(0.055, 0.056, 0.058), scuff * 0.5);
-  // Wet patches: wet steel, not a mirror (roughness about 0.3), small and broken up, mostly round
-  // the target where the steam condenses and along the deck edges by the drains: under a tenth of
-  // the deck.
-  float pool = rlFbm2(p * 0.07 + 7.0, 5) + 0.1 * edge + 0.16 * smoothstep(13.0, 5.0, r) - 0.04 * burn;
-  float wet = smoothstep(0.62, 0.68, pool + 0.12 * (rlFbm2(p * 0.9, 3) - 0.5));
+  // The deck dries first in the hot centre. At the sun's grazing angle a
+  // smooth film used to leave a continuous white band across the foot shadows.
+  // Keep damp mill scale in the scuppers and beads among the cooler plates.
+  float pool = rlFbm2(p * 0.12 + 7.0, 5) + 0.1 * edge - 0.13 * burn;
+  float wet = smoothstep(0.54, 0.81, pool + 0.26 * (rlFbm2(p * vec2(1.8,.69), 3) - 0.5));
+  wet *= mix(.23,.91,smoothstep(7.,19.,r));
   albedo *= 1.0 - 0.4 * wet;
   float rough = mix(0.74 + 0.18 * plateTone, 0.72, paint) + 0.06 * burn - 0.1 * scuff + 0.05 * rust;
-  rough = mix(rough, 0.3, wet);
+  rough = mix(rough, 0.58, wet);
   // Tie-down points every 6 m.
   vec2 td = abs(fract(p / 6.0) - 0.5) * 6.0;
   float tie = smoothstep(0.14, 0.1, length(td - 3.0));
@@ -202,7 +205,7 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
   const wall = keep(new T.MeshStandardMaterial({ map: wallAlbedo, roughnessMap: wallOrm, roughness: 1, metalness: 0 }))
   const steelGrey = keep(new T.MeshStandardMaterial({ color: '#26282b', roughness: 0.82, metalness: 0.05 }))
   const edgePlate = keep(new T.MeshStandardMaterial({ color: '#16181a', roughness: 0.88, metalness: 0.05 }))
-  const darkSteel = keep(new T.MeshStandardMaterial({ color: '#141516', roughness: 0.85, metalness: 0.1 }))
+  const darkSteel = keep(new T.MeshStandardMaterial({ color: '#252527', roughness: 0.8, metalness: 0.12 }))
   const container = keep(new T.MeshStandardMaterial({ color: '#2f5873', roughness: 0.78, metalness: 0.05 }))
   const containerWhite = keep(new T.MeshStandardMaterial({ color: '#b9b7ae', roughness: 0.75, metalness: 0.05 }))
   const containerRed = keep(new T.MeshStandardMaterial({ color: '#7d3425', roughness: 0.8, metalness: 0.05 }))
@@ -283,48 +286,65 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
   ribs.forEach((g) => g.dispose())
 
   // Behind the wall: equipment containers, a generator, and the securing robot.
-  add(new T.BoxGeometry(2.45, 2.6, 6.1), container, -11, 1.3, WALL_Z - 5.5)
-  add(new T.BoxGeometry(2.45, 2.6, 6.1), containerWhite, -8.2, 1.3, WALL_Z - 5.5)
-  add(new T.BoxGeometry(2.45, 2.6, 6.1), containerRed, -11, 3.9, WALL_Z - 5.5)
-  add(new T.BoxGeometry(6.1, 2.6, 2.45), containerGreen, 10.5, 1.3, WALL_Z - 3.2)
-  add(new T.BoxGeometry(6.1, 2.6, 2.45), containerWhite, 10.5, 3.9, WALL_Z - 3.2)
-  add(new T.BoxGeometry(3.2, 2.2, 2.2), steelGrey, 10.2, 1.1, WALL_Z - 7.2)
+  add(plate(2.45, 2.6, 6.1), container, -11, 1.3, WALL_Z - 5.5)
+  add(plate(2.45, 2.6, 6.1), containerWhite, -8.2, 1.3, WALL_Z - 5.5)
+  add(plate(2.45, 2.6, 6.1), containerRed, -11, 3.9, WALL_Z - 5.5)
+  add(plate(6.1, 2.6, 2.45), containerGreen, 10.5, 1.3, WALL_Z - 3.2)
+  add(plate(6.1, 2.6, 2.45), containerWhite, 10.5, 3.9, WALL_Z - 3.2)
+  add(plate(3.2, 2.2, 2.2), steelGrey, 10.2, 1.1, WALL_Z - 7.2)
   add(new T.CylinderGeometry(0.9, 0.9, 4.2, 20).rotateZ(Math.PI / 2), containerWhite, 5.2, 1.0, WALL_Z - 8.5)
-  {
-    // Robot: low tracked chassis with a lifting frame and four clamp arms (示意).
-    const robot = new T.Group()
-    robot.position.set(-1.5, 0, WALL_Z - 5.6)
-    group.add(robot)
-    const part = (geometry: T.BufferGeometry, material: T.Material, x: number, y: number, z: number) => {
-      keep(geometry)
-      const m = new T.Mesh(geometry, material)
-      m.position.set(x, y, z)
-      m.castShadow = true
-      m.receiveShadow = true
-      robot.add(m)
+  // A schematic tracked hold-down device. In the recovery still the
+  // chassis fits under the bells. Four uprights sit outside the nozzle ring
+  // and the shoes bear on the skirt. No one is on deck during the burn.
+  const robot = new T.Group()
+  robot.name = 'hold-down'
+  const jawHeight = footDrop(1) + ENGINE_BAY + 0.21
+  const part = (geometry: T.BufferGeometry, material: T.Material, x: number, y: number, z: number) => {
+    const m = new T.Mesh(keep(geometry), material)
+    m.position.set(x, y, z)
+    m.castShadow = m.receiveShadow = true
+    robot.add(m)
+    return m
+  }
+  part(plate(3.5, 0.85, 3.6, 0.12), steelGrey, 0, 0.75, 0)
+  for (const side of [-1, 1]) {
+    const x = side * 1.98
+    part(plate(0.62, 0.72, 3.8, 0.23), darkSteel, x, 0.39, 0)
+    for (let i = 0; i < 6; i++) {
+      const wheel = new T.CylinderGeometry(0.28, 0.28, 0.08, 16).rotateZ(Math.PI / 2)
+      part(wheel, steelGrey, x + side * 0.31, 0.37, (i - 2.5) * 0.61)
     }
-    part(new T.BoxGeometry(3.4, 0.9, 3.0), steelGrey, 0, 0.95, 0)
-    part(new T.BoxGeometry(0.7, 0.8, 3.6), darkSteel, -1.9, 0.42, 0)
-    part(new T.BoxGeometry(0.7, 0.8, 3.6), darkSteel, 1.9, 0.42, 0)
-    part(new T.BoxGeometry(2.8, 0.35, 2.4), safety, 0, 1.55, 0)
-    for (const [x, z] of [[-1.2, 1.1], [1.2, 1.1], [-1.2, -1.1], [1.2, -1.1]]) {
-      part(new T.BoxGeometry(0.22, 0.9, 0.22), darkSteel, x, 2.1, z)
-      part(new T.BoxGeometry(0.5, 0.18, 0.5), safety, x * 1.12, 2.55, z * 1.12)
+    for (let i = 0; i < 14; i++) {
+      part(plate(0.65, 0.062, 0.15, 0.012), darkSteel, x, 0.031, (i - 6.5) * 0.256)
     }
   }
+  part(new T.CylinderGeometry(1.61, 1.69, 0.23, 36), darkSteel, 0, 1.27, 0)
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2
+    const radial = (shape: T.BufferGeometry, finish: T.Material, radius: number, y: number) => {
+      part(shape, finish, radius * Math.sin(a), y, radius * Math.cos(a)).rotation.y = a
+    }
+    radial(plate(0.49, 0.22, 1.23), steelGrey, 1.77, 1.12)
+    radial(new T.CylinderGeometry(0.132, 0.171, 1.36, 16), darkSteel, 2.13, 1.91)
+    radial(new T.CylinderGeometry(0.081, 0.081, jawHeight - 2.57, 12), steelGrey, 2.13, (jawHeight + 2.57) / 2)
+    radial(plate(0.47, 0.19, 0.48, 0.046), safety, BODY_RADIUS + 0.24, jawHeight)
+    radial(plate(0.53, 0.12, 0.39), safety, 2.13, 1.31)
+  }
+  batchHardware(robot, new Set(), keep)
+  group.add(robot)
 
   // Thruster housings at the hull corners.
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
     // The bow-port one sits inboard, out of the view of the deck-edge camera on the corner mast.
     const x = sx === 1 && sz === 1 ? -3 : sx * HW * 0.36
     const z = sx === 1 && sz === 1 ? 42.3 : sz * L * 0.43
-    add(new T.BoxGeometry(4.2, 1.3, 4.2), steelGrey, x, 0.65, z)
-    add(new T.BoxGeometry(1.2, 0.5, 1.2), darkSteel, x + 1.0, 1.55, z)
+    add(plate(4.2, 1.3, 4.2), steelGrey, x, 0.65, z)
+    add(plate(1.2, 0.5, 1.2), darkSteel, x + 1.0, 1.55, z)
   }
   // Thin camera and antenna masts at the stern corners and the bow (no lamp heads).
   for (const [x, z, h] of [[-15.5, WALL_Z - 1.5, 12], [15.5, WALL_Z - 1.5, 9], [19, 44.6, 6], [-17, 44.6, 6]]) {
     add(new T.CylinderGeometry(0.06, 0.09, h, 8), darkSteel, x, h / 2, z)
-    add(new T.BoxGeometry(0.22, 0.2, 0.36), steelGrey, x, h - 0.4, z + 0.18)
+    add(plate(0.22, 0.2, 0.36), steelGrey, x, h - 0.4, z + 0.18)
     add(new T.CylinderGeometry(0.06, 0.06, 0.05, 10).rotateX(Math.PI / 2), lens, x, h - 0.4, z + 0.37, false)
     add(new T.CylinderGeometry(0.015, 0.015, 1.6, 4), darkSteel, x + 0.15, h + 0.8, z, false)
   }
@@ -335,9 +355,51 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
   }
   add(mergeGeometries(bollards), darkSteel, 0, 0, 0)
   bollards.forEach((g) => g.dispose())
+  // Pipe runs, railings, ladder to the blast-wall catwalk and tie points.
+  // They share two finishes, so none of these fittings cost a separate draw.
+  const galvanised = keep(new T.MeshStandardMaterial({ color:'#8b8380',metalness:.64,roughness:.49 }))
+  const weathered = keep(new T.MeshStandardMaterial({ color:'#534d49',metalness:.32,roughness:.73 }))
+  const pipe = (length:number, radius:number, along:'x'|'y'|'z', x:number,y:number,z:number) => {
+    const shape = new T.CylinderGeometry(radius,radius,length,8)
+    if (along==='x') shape.rotateZ(Math.PI/2)
+    if (along==='z') shape.rotateX(Math.PI/2)
+    add(shape,galvanised,x,y,z,false)
+  }
+  const catwalk = WALL_Z+.84
+  for (const side of [-1,1]) {
+    const edge = side*W/2
+    // Smooth continuous rub rails above the vertical web frames.
+    add(plate(.12,.15,L-.28),weathered,edge,-1.85,0)
+    pipe(L-.3,.083,'z',edge,-.36,0)
+    for(let z=-L/2+1.7;z<L/2-1.;z+=2.4) {
+      add(plate(.22,1.16,.13),weathered,edge-.063*side,-1.18,z)
+    }
+    for (const z of [-L/2+3,L/2-3]){
+      add(plate(.23,.32,3.7),safety,edge-side*.09,.17,z)
+    }
+    for(const z of [L/2-4,WALL_Z-4]) {
+      for (const y of [.46,.93]) pipe(6.7,.038,'z',edge-side*.38,y,z)
+      for(let i=-2;i<=2;i++)pipe(1,.047,'y',edge-side*.38,.5,z+i*1.65)
+    }
+    // Rounded cable trays climbing the wall to the upper grating.
+    for(let i=0;i<3;i++)pipe(6.4,.108,'y',side*(12.42+i*.35),3.26,catwalk)
+    pipe(WALL_H+1.1,.044,'y',-8.6+side*.325,(WALL_H+1.1)*.5,catwalk+.114)
+  }
+  for(let y=.46;y<WALL_H;y+=.334)pipe(.65,.035,'x',-8.6,y,catwalk+.115)
+  const lamp = keep(new T.MeshStandardMaterial({color:'#d3baa4',emissive:'#ffb664',emissiveIntensity:1.45}))
+  for(const x of [-16.52,-12.68,12.68,16.52]){
+    add(plate(.42,.46,.23),darkSteel,x,WALL_H+.38,catwalk)
+    add(plate(.34,.325,.065),lamp,x,WALL_H+.38,catwalk+.14,false)
+  }
+  batchHardware(group, new Set([robot]), keep)
 
   return {
     group,
+    deck,
+    setSecured(secured: boolean, heading: number) {
+      robot.position.z = secured ? 0 : WALL_Z - 5.6
+      robot.rotation.y = secured ? heading : 0
+    },
     /** Where the stern camera sits on top of the blast wall (ship frame). */
     wallTop: new T.Vector3(3.2, WALL_H + 1.0, WALL_Z - 0.5),
     freeboard: FREEBOARD,

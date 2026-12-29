@@ -27,6 +27,7 @@
 import { COAST, RETURNING_STAGE, engineThrust, gravityAt, stepVertical, type Vertical } from './flight-model'
 import { ambientPressure } from './atmosphere'
 import {
+  burnEvent,
   burnNeed,
   DEFAULT_LANDING,
   guidanceThrottle,
@@ -49,8 +50,6 @@ export const PLAY_START = -12
 export const PLAY_DT = 0.02
 /** After touchdown, or after the stage has stopped in the air, the flight goes on this long, s. */
 export const AFTER_END = 4
-/** Ignition moments are kept to the millisecond. */
-export const IGNITION_RESOLUTION = 0.001
 /** Level 2 throttle steps, percent of rated flow; 60 means the engine's lowest setting. */
 export const THROTTLE_MIN_PERCENT = 60
 export const THROTTLE_MAX_PERCENT = 100
@@ -64,6 +63,10 @@ export const PLAY_MAX = 110
 
 const VEHICLE = RETURNING_STAGE
 const ENGINES = 1
+
+// From rest this far above the deck, even free fall after cutoff stays within
+// the assumed velocity limit of the legs. Treat g as constant over this gap.
+const CUTOFF_CLEARANCE = LANDING.safeTouchdownSpeed ** 2 / (2 * EARTH.g0)
 
 export type PilotOutcome = 'landed' | 'crash' | 'climb' | 'dry' | 'unlit'
 
@@ -170,7 +173,7 @@ function lerp(a: Vertical, b: Vertical, k: number): Vertical {
 export class PilotRun {
   readonly setup: PilotSetup
   readonly level: PilotLevel
-  /** Ignition, s after the start (millisecond grid), or null. */
+  /** Ignition, s after the start, or null. */
   ignition: number | null = null
   /** Level 2: throttle percentages from burn step `at` on (step 0 is the ignition). */
   readonly throttleSteps: Array<ThrottleStep> = []
@@ -179,6 +182,8 @@ export class PilotRun {
   outcomeTime: number | null = null
   touchdown: { t: number; speed: number; throttle: number; propellant: number } | null = null
   stop: { t: number; h: number; m: number; throttle: number } | null = null
+  /** A short ballistic drop after the engine stops just before contact. */
+  cutoff: { t: number; state: Vertical } | null = null
   dry: { t: number; h: number; v: number } | null = null
   /** The shown flight ends here, s after the start. */
   end = PLAY_MAX
@@ -210,8 +215,9 @@ export class PilotRun {
   /** Light the engine at t (s after the start). Level 2 names the starting throttle. */
   ignite(t: number, percent = LEVEL2_START_PERCENT): boolean {
     if (!this.canIgnite(t)) return false
-    this.ignition = Math.max(0, Math.round(t / IGNITION_RESOLUTION)) * IGNITION_RESOLUTION
-    this.ignition = Number(this.ignition.toFixed(3))
+    // The fixed-flow comparison quantizes only the offset. Rounding the
+    // solved zero itself can leave several centimetres under the feet.
+    this.ignition = Math.max(0, this.level === 1 ? t : Number(t.toFixed(3)))
     this.states = [fallState(this.setup, this.ignition)]
     this.held = []
     if (this.level === 2 && this.throttleSteps.length === 0) this.throttleSteps.push({ at: 0, percent: clampPercent(percent) })
@@ -313,15 +319,23 @@ export class PilotRun {
     if (!hasPropellant && this.dry === null) this.dry = { t: time, h: state.h, v: state.v }
     const lit = this.dry === null && hasPropellant
     const throttle = lit ? this.commanded(j, state) : 0
-    const next = stepVertical(state, PLAY_DT, lit ? { engines: ENGINES, throttle } : COAST, VEHICLE)
+    const command = lit ? { engines: ENGINES, throttle } : COAST
+    const next = stepVertical(state, PLAY_DT, command, VEHICLE)
     this.held[j] = throttle
-    const groundK = next.h <= 0 ? state.h / (state.h - next.h) : Infinity
-    const stopK = lit && this.outcome === null && state.v < 0 && next.v >= 0 ? -state.v / (next.v - state.v) : Infinity
-    if (stopK <= 1 && stopK <= groundK) {
-      const at = lerp(state, next, stopK)
-      const t = time + PLAY_DT * stopK
-      if (at.h <= LANDING.stopTolerance) {
-        // Stopped within a metre of the deck: down, as landing-burn.ts counts it.
+    const event = burnEvent(state, next, PLAY_DT, command, VEHICLE, lit && this.outcome === null)
+    if (event?.stopped) {
+      const at = event.state
+      const t = time + event.time
+      if (this.level === 1 && at.h <= CUTOFF_CLEARANCE) {
+        const h = Math.max(0, at.h)
+        const fall = Math.sqrt(2 * h / EARTH.g0)
+        const speed = EARTH.g0 * fall
+        this.cutoff = { t, state: { h, v: 0, m: at.m } }
+        this.land(t + fall, { h: 0, v: -speed, m: at.m }, speed, throttle)
+        return false
+      }
+      if (this.level !== 1 && at.h <= LANDING.stopTolerance) {
+        // Retain the capture tolerance for the variable-throttle reference.
         this.land(t, { h: 0, v: 0, m: at.m }, 0, throttle)
         return false
       }
@@ -330,9 +344,8 @@ export class PilotRun {
       this.stop = { t, h: at.h, m: at.m, throttle }
       this.end = t + AFTER_END
     }
-    if (groundK <= 1) {
-      const at = lerp(state, next, groundK)
-      this.land(time + PLAY_DT * groundK, { h: 0, v: at.v, m: at.m }, Math.max(0, -at.v), throttle)
+    if (event && !event.stopped) {
+      this.land(time + event.time, event.state, Math.max(0, -event.state.v), throttle)
       return false
     }
     if (lit && next.m <= VEHICLE.dryMass + 1e-6) this.dry = { t: time + PLAY_DT, h: next.h, v: next.v }
@@ -367,12 +380,18 @@ export class PilotRun {
     let a: Vertical
     let b: Vertical
     let k: number
-    if (this.contact && position >= last) {
+    if (this.cutoff && t >= this.cutoff.t) {
+      const dt = t - this.cutoff.t
+      const { h, m } = this.cutoff.state
+      return { t, h: Math.max(0, h - EARTH.g0 * dt ** 2 / 2), v: -EARTH.g0 * dt, m, firing: false, throttle: 0, onDeck: false }
+    }
+    const burnEnd = this.cutoff ?? this.contact
+    if (burnEnd && position >= last) {
       j = last
       a = this.states[last]
-      b = this.contact.state
+      b = burnEnd.state
       const from = ignition + last * PLAY_DT
-      const span = this.contact.t - from
+      const span = burnEnd.t - from
       k = span > 0 ? (t - from) / span : 1
     } else {
       j = Math.min(Math.max(0, Math.floor(position)), Math.max(0, last - 1))
@@ -400,6 +419,7 @@ export class PilotRun {
       throttle: this.held[j] ?? this.held[j - 1] ?? 0,
       onDeck: false,
     }))
+    if (this.cutoff) points.push(this.pointAt(this.cutoff.t))
     if (this.contact) {
       const s = this.contact.state
       points.push({ t: this.contact.t, h: 0, v: s.v, m: s.m, firing: false, throttle: this.held[this.states.length - 1] ?? 0, onDeck: true })
@@ -414,7 +434,7 @@ export class PilotRun {
 export type HeldMoment = {
   /** The held throttle lands exactly when lit here, s after the start. */
   best: number
-  /** Lit between these it still lands (stops within 1 m, or touches at 3 m/s or less), s. */
+  /** Earliest and latest ignitions meeting the contact speed limit, s. */
   early: number
   late: number
   /** Height and downward speed at the best moment. */
@@ -462,11 +482,12 @@ export function heldMoment(setup: PilotSetup): HeldMoment {
   const hit = heldCache.get(setup)
   if (hit) return hit
   const around = setup.referenceIgnition
-  const best = root((t) => heldMiss(setup, t), around - 0.2, around + 0.2, 1e-6)
-  // Late edge: the touchdown speed reaches what the legs take; early edge: it stops a metre up.
-  const lateMiss = -(LANDING.safeTouchdownSpeed * LANDING.safeTouchdownSpeed) / (2 * EARTH.g0)
+  // The 69% flow example is about 0.25 s after the reference. Bracket the root.
+  const best = root((t) => heldMiss(setup, t), around - 1, around + 1, 1e-11)
+  // Both sides meet the same contact speed limit.
+  const lateMiss = -CUTOFF_CLEARANCE
   const late = root((t) => heldMiss(setup, t) - lateMiss, best, best + 0.03, 1e-7)
-  const early = root((t) => heldMiss(setup, t) - LANDING.stopTolerance, best - 0.03, best, 1e-7)
+  const early = root((t) => heldMiss(setup, t) - CUTOFF_CLEARANCE, best - 0.03, best, 1e-7)
   const state = fallState(setup, best)
   const moment = { best, early, late, altitude: state.h, speed: Math.max(0, -state.v) }
   heldCache.set(setup, moment)

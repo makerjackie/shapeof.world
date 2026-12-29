@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-30-rocket-landing',
+    date: '2026-12-30',
+    title: '四十多米高的火箭，怎么站着回来？',
+    titleEn: 'How does a rocket over 40 metres tall land upright?',
+    body: '点早了，火箭又升起来。点晚了，来不及刹住。拖动火苗，对照三条烟迹，再亲手点火，试着让它停在起伏的甲板上。',
+    bodyEn: 'Fire too soon and the rocket rises again. Fire too late and it hits the deck. Drag the flame to compare three paths, then try landing on a moving ship.',
+    worldIds: ['rocket-landing'],
+  },
+  {
     id: '2026-12-30-ear',
     date: '2026-12-30',
     title: '声音进了耳朵，去了哪儿？',

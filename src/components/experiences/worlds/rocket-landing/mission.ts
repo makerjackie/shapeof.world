@@ -733,7 +733,7 @@ export type Forces = {
   /** Height above the sea, m. */
   altitude: number
   mass: number
-  /** Stage-1 dry mass, kg (待核对 in vehicle-spec.ts). */
+  /** Stage-1 dry mass, kg (estimate in [MPC]). */
   stageDryMass: number
   /** Second stage, payload and fairing while still attached, kg; 0 after separation. */
   upperMass: number

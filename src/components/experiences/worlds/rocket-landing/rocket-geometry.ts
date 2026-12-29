@@ -1,5 +1,5 @@
 /**
- * Dimensions of the procedural placeholder model, derived from vehicle-spec.ts. Pure numbers so
+ * Dimensions of the procedural first stage, derived from vehicle-spec.ts. Pure numbers so
  * they can be tested without WebGL. Every length is in metres along the body axis from the
  * nozzle exit plane (y = 0) unless noted.
  */
@@ -49,7 +49,9 @@ export const LEG = {
 }
 
 export const GRID_FIN = {
-  hingeRadius: BODY_RADIUS + 0.05,
+  hingeRadius: BODY_RADIUS + 0.23,
+  /** Distance from pivot to inner face of the deployed frame. 示意 */
+  root: 0.16,
   /** Height of the fin's hinge line (the middle of its depth when deployed). */
   hingeHeight: BOOSTER_LENGTH - GEOMETRY.gridFin.belowTop,
   span: GEOMETRY.gridFin.span,
@@ -63,9 +65,15 @@ export const COLD_GAS = {
   height: BOOSTER_LENGTH - 0.55,
 }
 
-/** Foot position of a leg at a deploy fraction, in (radial, axial) metres. */
-export function legFoot(deploy: number): { radial: number; axial: number } {
+/** Rigid main beam, pivoting at the body as the telescoping strut retracts. */
+export function legAngle(deploy: number, stroke = 0) {
   const angle = LEG.deployAngle * Math.min(1, Math.max(0, deploy))
+  return stroke > 0 ? Math.acos(Math.min(1, Math.cos(angle) + stroke / LEG.length)) : angle
+}
+
+/** Foot position of a leg at a deploy fraction, in (radial, axial) metres. */
+export function legFoot(deploy: number, stroke = 0): { radial: number; axial: number } {
+  const angle = legAngle(deploy, stroke)
   return {
     radial: LEG.hingeRadius + LEG.length * Math.sin(angle),
     axial: LEG.hingeHeight + LEG.length * Math.cos(angle),

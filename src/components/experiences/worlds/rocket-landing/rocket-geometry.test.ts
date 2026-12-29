@@ -12,7 +12,7 @@ import {
   STATIONS,
 } from './rocket-geometry'
 
-describe('placeholder model proportions', () => {
+describe('first-stage model proportions', () => {
   it('uses the public diameter and length', () => {
     expect(BODY_RADIUS * 2).toBeCloseTo(3.66, 6)
     expect(BOOSTER_LENGTH).toBe(47)

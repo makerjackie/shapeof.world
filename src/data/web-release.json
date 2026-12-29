@@ -1,9 +1,10 @@
 {
-  "version": "2026.12.30.1",
+  "version": "2026.12.30.2",
   "date": "2026-12-30",
   "changelogIds": [
-    "2026-12-30-deep-dive",
-    "2026-12-30-closer-looks",
-    "2026-12-30-webb-telescope"
+    "2026-12-30-rocket-landing",
+    "2026-12-30-ear",
+    "2026-12-30-bianzhong",
+    "2026-12-30-lock"
   ]
 }

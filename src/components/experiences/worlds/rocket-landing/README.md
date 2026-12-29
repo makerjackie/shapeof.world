@@ -1,41 +1,37 @@
-# rocket-landing
+# 站着回来
 
-一枚四十多米高的火箭，怎么自己飞回来站住？制作中（`publication: 'making'`）。
+`rocket-landing` 用七步讲一枚一级如何回到海上的平台。每步的画面与操作见 [PLAN.md](PLAN.md)，规格、数据、算例、误差边界与素材许可见 [SOURCES.md](SOURCES.md)。
 
-打开就是海上平台的着陆：从距触地 5 s 的仰拍开始（竖屏从 2.2 s 前的船尾机位），之后按剪辑表循环最后 20 秒加触地后 4 s（远观 → 箭上 → 仰拍 → 船尾 → 远观）。海报就是这一帧。时间轴能切到整个飞行。
+## 操作
 
-## 文件
+| 画面 | 手势 | 键盘 |
+| --- | --- | --- |
+| 下落 | 按住停下，左右拖动回看，轻点播放或暂停 | 聚焦画面后按空格或回车，上下键每次移动半秒 |
+| 翻身 | 轻点顶部喷口或对应的按钮，反向喷气停止转动 | 聚焦左、右喷口按钮，按空格或回车 |
+| 再入 | 关掉三台发动机再放一次，比较同高度的热流示意 | 聚焦重放按钮，按空格或回车 |
+| 转向 | 左右掰栅格舵，或轻点舵上的亮点看对准 | 聚焦亮点按左右键，按住 Shift 微调 |
+| 时机 | 上下拖火苗后松手看结局，轻点对比三种结果 | 聚焦火苗按上下键，按住 Shift 每次改 1 毫秒 |
+| 点火 | 喷管对上两道光时按下按钮或触碰画面，四次后可以再试 | 聚焦点火按钮按空格或回车，焦点在空白处时可直接按空格 |
+| 站住 | 看支腿压下再回弹，热气散去，听海浪 | 用底栏返回或从头看 |
 
-| 文件 | 内容 |
-| --- | --- |
-| `vehicle-spec.ts` | 所有数字和出处注释（待核对 / 示意）。改参数只改这里：箭、发动机、阻力、参考飞行 `MISSION`、海上平台 `DRONESHIP`、海况 `SEA`。 |
-| `atmosphere.ts` | 1976 年美国标准大气，0 到 86 km。 |
-| `flight-model.ts` | 质点模型：推力（节流、气压）、阻力（马赫数，反推时打折）、重力（高度），一维和二维，固定步长 RK4。 |
-| `landing-burn.ts` | 最后十几秒：最小推力推重比、一次点火的最佳点火高度、玩家自己点火的结果（给 C2 的游戏用）。 |
-| `mission.ts` | 参考飞行（落向下游海上平台），着陆点火的制导律，每 0.1 s 一个样本；`sampleMission` 插值，`phaseAt` 给阶段。 |
-| `rocket-geometry.ts` | 箭体尺寸（纯数字，可测）。 |
-| `scene-frame.ts` | 二维飞行到三维场景的坐标换算；平台位置和平台处的太阳方向。 |
-| `booster.ts` | 程序建模的一级：发动机、隔热罩、栅格舵、冷气推进器、着陆腿和推杆；GPU 现算的积碳和碳纤维纹理；中性工程标记。 |
-| `droneship.ts` | 海上平台：甲板（现算钢板、湿斑、烧痕、靶环）、船体、防爆墙、设备、机器人。 |
-| `ocean.ts` | GPU 反向 FFT 波浪和海面材质（天空反射、太阳闪光、白浪、推进器白水）。 |
-| `plume.ts` | 光线步进的火焰：主火柱、燃气发生器排气、甲板上铺开的火环。 |
-| `particles.ts` | 烟、汽、火团粒子，随模拟时间运动。 |
-| `bake.ts` | 一次性的 GPU 工作：天空环境贴图、程序纹理烘焙。 |
-| `glsl.ts` | 共享的噪声函数。 |
-| `shots.ts` | 四个机位（箭上固定；仰拍、船尾、远观是会跟拍和变焦的“摄影师”）和打开时的剪辑表，和分镜不同处写了原因。 |
-| `clouds.ts` | 两层云（约 1.8 km 碎积云、约 9 km 卷云），画在跟着相机的大球上，平台上空留空。示意。 |
-| `effects.ts` | 后期：清掉非有限值、太阳光晕和逐机位曝光、箭载镜头的畸变和色差。 |
-| `Scene.tsx` | react-three-fiber 场景：大气（给天空把场景抬高约 4 m）、平台、海、箭、羽流、光、机位、后期（清理、空气透视、光晕、泛光、AgX、饱和度、镜头、暗角、SMAA）。 |
-| `RocketModel.tsx` | 上升段的二级和整流罩（占位）。 |
-| `RocketLanding.tsx` | 页面：读数、时间轴、机位、点火按钮、分享链接、常驻的“教学模型”一行字。 |
-| `RocketGuide.tsx` | 可选导览（`GuideTour`）。 |
-| `phases.ts` | 九个阶段的中文文案（英文在 `src/i18n/experience-en-overrides/rocket-landing.json`）。 |
+`RocketLanding.tsx` 使用站内 `world-kit`。点下一步会先示范还没试过的动作。`player.ts` 统一管理时间、手势和过渡。画面静止后停止绘制，切到后台或打开站内面板会暂停。减少动态时省去自动运镜和自动下落，主动点喷口仍可体验惯性，练习由观众启动。声音跟随站内静音开关，部分浏览器须先与页面交互。
 
-## 约定
+`selection.ts` 读写站内分享状态。`s` 参数可以是 `scene:drop,elapsed:2.5`、`scene:flip,angle:0.5,spin:0,jet:1`、`scene:entry,brake:0,elapsed:5`、`scene:steer,fin:0.47`、`scene:burn,ms:-100`、`scene:fire,trial:2,fire:3.625,elapsed:11` 或 `scene:home`。旧版机位、时钟及操作记录回到开场。分享卡会按卡片画幅重新投影一次。
 
-- 分享链接带 `s=t:<秒>,ph:<阶段>,cam:<机位>,loop:<0|1>`；带时间的链接打开时停在那一刻。机位：`auto`（自动剪辑）、`top`/`onboard`（箭上）、`legs`/`low`（仰拍）、`deck`/`stern`（船尾）、`phone`/`far`（远观）、`orbit`/`free`（自由）。
-- `?capture=1` 只留画面和左下角的“教学模型”一行字；加 `rlq=fulldpr` 按设备像素比全分辨率渲染（截海报用）。
-- `?rlq=` 是性能排查开关，例如 `?rlq=noshadow,nobloom,noclouds,nosmoke`，见 `Scene.tsx`；`?rlcam=x,y,z,tx,ty,tz,vfov` 在箭体坐标里放一个特写相机（替代“箭上”），见 `shots.ts`。
-- 键盘：空格播放/暂停；左右方向键在最后 20 秒里前后一秒（Shift 五秒）、在全程里切阶段；时间轴获得焦点时方向键一秒、Shift 十秒；1 到 5 切机位，0 或 A 回到自动剪辑；R 或 Home 回到开场。
-- 画布像素比在启动时定好（桌面最多 1.5、手机 1.15，画布不超过约 220 万像素），运行中不改：改了会让后期缓冲留在旧尺寸。
-- 改了界面文字后运行 `ONEWORLD_I18N_IDS=rocket-landing pnpm i18n:experiences` 重新生成英文词典。
+## 实现
+
+- `mission.ts` 和 `flight-model.ts` 提供参考轨迹、空气动力、重力、变质量与四阶积分。`passage.ts` 积分转动、再入和侧向偏移。
+- `descent.ts`、`landing-burn.ts` 和 `play-mode.ts` 反算固定流量下使速度与高度一起归零的点火时刻。`trails.ts` 把三次积分投影到天空。调整火苗时只改变其中一条。
+- `practice.ts` 给四次低空练习分别计算运动的甲板、落脚面、点火标志与触地速度。`touchdown.ts` 按已判定的接触时刻计算腿、平台和机位的回弹，避免倒拖时积累误差。`sights.ts` 把光圈和提示光投影回场景。
+- `theatre.ts` 组装场景，提前编译着色器和海浪计算用的程序。天空与甲板效果每帧最多上传一张图。为避免半透明渐变叠出固定条纹，控件下方的天光和水面在着色器内合成，最后抖动一次。`camera.ts` 取景，`booster.ts`、`hardware.ts`、`droneship.ts` 和 `recovery.ts` 在本地生成一级、平台和回收人员。`sky.ts`、`stratosphere.ts`、`ocean.ts` 绘制各高度的天空、云层和海面，`plume.ts`、`airflow.ts`、`deck-vfx.ts` 处理喷流、雾与水花。`acoustics.ts` 算传播延迟，`sound.ts` 合成环境和动作音效。
+
+从仓库根目录运行以下命令可以重制云层，三个脚本都用到 `cwebp`。第一个输入为 [Poly Haven 的 CC0 全景](https://polyhaven.com/a/the_sky_is_on_fire) 8K HDR。
+
+```sh
+node scripts/rocket-landing/sky.mjs the_sky_is_on_fire_8k.hdr
+node scripts/rocket-landing/clouds.mjs
+node scripts/rocket-landing/weather.mjs
+pnpm assets:shrink src/components/experiences/worlds/rocket-landing/art
+```
+
+主题测试用 `pnpm exec vitest run src/components/experiences/worlds/rocket-landing/`。文案修改后用 `ONEWORLD_I18N_IDS=rocket-landing node scripts/generate-experience-dictionaries.mjs` 更新英文词典。
