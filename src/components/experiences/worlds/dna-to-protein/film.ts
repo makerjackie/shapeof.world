@@ -24,6 +24,6 @@ export const placeAt = (second: number) => line(way, second), wroteAt = (second:
 
 export const scenes = ['copy', 'gate', 'read', 'fold', 'fibre'] as const
 export type Scene = typeof scenes[number]
-const from: Record<Scene, number> = { copy: 0, gate: 6.4, read: 10, fold: 15.8, fibre: 20 }
+const from: Record<Scene, number> = { copy: 0, gate: 6.4, read: 9.4, fold: 15.8, fibre: 20 }
 /** What the page talks about at that second. */
 export const sceneAt = (second: number): Scene => scenes.reduce((is, s) => second >= from[s] ? s : is, 'copy' as Scene)

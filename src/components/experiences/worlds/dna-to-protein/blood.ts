@@ -31,6 +31,7 @@ export class Blood {
   copies = 2; oxygen = 1; malaria = false; /** Too little haemoglobin: the cells are small and pale. */ pale = 0
   /** 0: the followed cell floats freely; 1: it is held in place, cut open. */
   hold = 0; cut = 0; /** Share of the usual speed. */ pace = 1; /** Shape of the followed cell while it is held: 0 round, 1 a sickle. */ star = 0; /** Does it turn its face to the eye while it is round? */ face = 0; readonly knife = knife(1)
+  /** How far the others keep from the followed cell: 0 as it comes, 1 behind it, 2 aside as well. */ apart = 0; /** Does every cell turn, whatever its nature? */ all = false
   /** The share of cells that have turned, and of those that have caught the parasite. */
   turned = 0; infected = 0
   private cells: Cell[] = []; private bin: { dispose(): void }[] = []; private lines = ways.map(w => new T.CatmullRomCurve3(w.map(p => new T.Vector3(p[0], p[1], p[2])), false, 'centripetal')); private along: { p: T.Vector3[]; t: T.Vector3[]; r: number[]; mouth: number; long: number }[]
@@ -45,6 +46,8 @@ export class Blood {
   call() { const [one] = this.cells; let best = one; for (const c of this.cells) if (c.p.distanceToSquared(STAR) < best.p.distanceToSquared(STAR)) best = c; if (best === one) return; const mine = { p: one.p, q: one.q, way: one.way, s: one.s, sick: one.sick, squeeze: one.squeeze, v: one.v, stuck: one.stuck, slip: one.slip, ill: one.ill }; const { p, q, way, s, sick, squeeze, v, stuck, slip, ill } = best; Object.assign(one, { p, q, way, s, sick, squeeze, v, stuck, slip, ill }); Object.assign(best, mine) }
   /** Has everything as it is asked for, without the time it takes to get there. */
   settle() { for (const c of this.cells) c.sick = this.oxygen < this.limit(c) ? 1 : 0; this.cells[0].sick = this.star; this.u.uPale.value = this.pale; this.u.uAir.value = this.oxygen }
+  /** Where the followed cell is. */
+  get followed() { return this.cells[0].p }
   private enter(c: Cell, s: number) { const { p, r } = this.along[c.way], i = clamp(Math.round(s * 2), 0, p.length - 1), a = this.random() * 6.28, o = Math.max(0, r[i] - 3) * Math.sqrt(this.random()); c.s = s; c.p.copy(p[i]).add(this.w.set(0, Math.cos(a) * o, Math.sin(a) * o)); c.stuck = 0; c.slip = 0; c.ill = 0 }
   private async build() {
     const { small, scene } = this, S = pigments
@@ -70,7 +73,7 @@ export class Blood {
   }
   private uSpot = { value: new T.Vector4() }; private uTurn = { value: new T.Vector4(0, 0, 0, 1) }; private uHow = { value: new T.Vector4() }
   /** The share of oxygen below which a cell turns. With one plain copy it does not happen at what the body offers. */
-  private limit(c: Cell) { return this.copies < 2 ? -1 : c.seed < 0.08 ? 2 : 0.12 + c.seed * 0.66 }
+  private limit(c: Cell) { return this.copies < 2 ? -1 : this.all ? 2 : c.seed < 0.08 ? 2 : 0.12 + c.seed * 0.66 }
   step(dt: number, camera: T.PerspectiveCamera | null) {
     if (camera) sharpen(this.knife, camera); const { cells, along, v, w } = this, k = Math.min(dt, 0.05); this.clock += k; let turned = 0, ill = 0; const blocked = [0, 0, 0]
     this.knife.uKnife.value[0].set(0, 0, 1, CORE.z + (1 - this.cut) * 6.2)
@@ -80,7 +83,7 @@ export class Blood {
     const rows: Cell[][] = [[], [], []]; cells.forEach((c, i) => { if ((i || this.hold < 0.5) && c.s > along[c.way].mouth - 9) rows[c.way].push(c) }); for (const row of rows) { row.sort((a, b) => b.s - a.s); row.forEach((c, i) => { c.room = i ? row[i - 1].s - c.s - 2.6 * (row[i - 1].bent + c.bent) : 99 }) }
     cells.forEach((c, i) => {
       const held = i === 0 ? this.hold : 0, a = along[c.way], j = clamp(Math.floor(c.s * 2), 0, a.p.length - 2), t = a.t[j], r = a.r[j], goal = this.oxygen < this.limit(c) ? 1 : 0; c.sick = held > 0 ? clamp(c.sick + clamp(this.star - c.sick, -k * 0.8, k * 0.8)) : clamp(c.sick + Math.sign(goal - c.sick) * k * (goal ? 0.75 : 0.6) * (0.6 + c.seed * 0.8)); c.bent = soft(c.sick); if (c.sick > 0.5) turned++
-      if (held > 0) { c.p.lerp(STAR, 1 - Math.exp(-k * 14 * held)); if (held > 0.97) c.p.copy(STAR); c.s = STAR.x + 150; c.v = 0; return }
+      if (held > 0) { c.p.lerp(STAR, 1 - Math.exp(-k * 14 * held)); if (held > 0.97) c.p.copy(STAR); c.s = STAR.x + 150; c.v = 0; c.ill = Math.max(0, c.ill - k * 2); return }
       // A stiff cell cannot fold itself into the narrow mouth: it catches there for a while.
       const mouth = a.mouth, narrow = clamp((5.8 - r) / 2); c.squeeze = mix(c.squeeze, c.sick < 0.5 && c.s > mouth - 9 ? narrow : 0, 1 - Math.exp(-k * 5))
       if (c.sick > 0.6 && !c.slip && c.s > mouth - 3.2 && c.s < mouth + 6) { c.stuck += k; if (c.stuck > 7 + c.seed * 16) { c.slip = 1; c.stuck = 0 } } else c.stuck = 0; if (c.s <= mouth - 9) c.room = 99
@@ -95,7 +98,7 @@ export class Blood {
     })
     // ---- neighbours and walls keep them where they can be
     for (let round = 0; round < 2; round++) {
-      for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++) { const a = cells[i], b = cells[j]; v.subVectors(b.p, a.p); if (Math.abs(v.x) > 8 || (a.squeeze > 0.25 && b.squeeze > 0.25 && a.way === b.way)) continue; const held = i === 0 && this.hold > 0.5; if (held) { v.z *= 1.7; v.x *= 0.8 } const need = held ? 9.2 : 5.1 + 0.7 * (a.bent + b.bent) + 0.9 * Math.min(a.squeeze, b.squeeze) - 1.4 * Math.max(a.squeeze, b.squeeze), l = v.length() || 1; if (l >= need) continue; v.multiplyScalar((need - l) / l * 0.32); if (held) { v.x *= 0.1; v.z *= 0.6; v.y = (v.y || 0.1) * 1.6 } const ha = i === 0 && this.hold > 0.5 ? 0 : a.stuck > 0 ? 0.08 : 1, hb = b.stuck > 0 ? 0.08 : 1; a.p.addScaledVector(v, -ha); b.p.addScaledVector(v, hb) }
+      for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++) { const a = cells[i], b = cells[j]; v.subVectors(b.p, a.p); if (i === 0 && this.apart && this.hold > 0.5) { const l = Math.hypot(v.x * 0.8, v.y, v.z * 0.35), f = 1 - l / 12; if (f > 0) { b.p.z -= f * k * 16; b.p.y += (v.y < 0 ? -1 : 1) * f * k * 4; b.p.x += (v.x < 0 ? -1 : 1) * f * k * (this.apart > 1 ? 11 : 3); v.subVectors(b.p, a.p) } } if (Math.abs(v.x) > 8 || (a.squeeze > 0.25 && b.squeeze > 0.25 && a.way === b.way)) continue; const held = i === 0 && this.hold > 0.5; if (held) { v.z *= 1.7; v.x *= 0.8 } const need = held ? 9.2 : 5.1 + 0.7 * (a.bent + b.bent) + 0.9 * Math.min(a.squeeze, b.squeeze) - 1.4 * Math.max(a.squeeze, b.squeeze), l = v.length() || 1; if (l >= need) continue; v.multiplyScalar((need - l) / l * 0.32); if (held) { v.x *= 0.1; v.z *= 0.6; v.y = (v.y || 0.1) * 1.6 } const ha = i === 0 && this.hold > 0.5 ? 0 : a.stuck > 0 ? 0.08 : 1, hb = b.stuck > 0 ? 0.08 : 1; a.p.addScaledVector(v, -ha); b.p.addScaledVector(v, hb) }
       cells.forEach((c, i) => { if (i === 0 && this.hold > 0.5) return; const need = mix(3.1, 2.4, c.bent), room = -outside(c.p.x, c.p.y, c.p.z), gap = Math.min(need, 0.98 * (this.along[c.way].r[clamp(Math.round(c.s * 2), 0, this.along[c.way].r.length - 1)])) - room; if (gap > 0) { const h = 0.3, gx = outside(c.p.x + h, c.p.y, c.p.z) - outside(c.p.x - h, c.p.y, c.p.z), gy = outside(c.p.x, c.p.y + h, c.p.z) - outside(c.p.x, c.p.y - h, c.p.z), gz = outside(c.p.x, c.p.y, c.p.z + h) - outside(c.p.x, c.p.y, c.p.z - h), l = Math.hypot(gx, gy, gz) || 1; c.p.addScaledVector(v.set(gx / l, gy / l, gz / l), -gap * 0.6) } if (c.p.z > 0.9) c.p.z = mix(c.p.z, 0.9, 0.3) })
     }
     for (const c of cells) { const a = along[c.way]; let best = c.s, d = 1e9; for (let s = c.s - 1.5; s <= c.s + 3; s += 0.5) { const j = Math.round(s * 2); if (j < 0 || j >= a.p.length) continue; const l = a.p[j].distanceToSquared(c.p); if (l < d) { d = l; best = s } } c.s = Math.max(c.s - 0.5, best) }

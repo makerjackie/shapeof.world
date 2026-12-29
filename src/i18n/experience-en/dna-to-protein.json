@@ -156,5 +156,8 @@
   "{word} 的意思是“停”。链子只接了 {got} 颗就松开。两份都这样，血红蛋白不够，红细胞又小又淡。": "{word} means “stop”. The chain is let go after {got} beads. With both copies like this there is too little haemoglobin, and red cells are small and pale.",
   "第 6 个氨基酸，{was}变成了{now}。链子照样接完，只是表面多了一小块怕水、发粘的地方。": "Amino acid 6 has gone from {was} to {now}. The chain is still finished. It just has one small patch on its surface that shuns water and sticks.",
   "第 {n} 个从{was}变成{now}。会有多大影响，光看这一个字母说不准，所以细胞先照圆的画。": "Amino acid {n} goes from {was} to {now}. One letter alone cannot tell how much that matters, so the cell is simply drawn round.",
-  "血流放慢了约 {n} 倍，多少细胞变弯是示意": "Blood slowed about {n}×, share of bent cells illustrative"
+  "血流放慢了约 {n} 倍，多少细胞变弯是示意": "Blood slowed about {n}×, share of bent cells illustrative",
+  "纤维顶着细胞的皮": "Fibres press on the skin of the cell",
+  "从里面退出来看，它就是那把镰刀。": "Seen from outside, this is the sickle.",
+  "刚才那个": "The same cell"
 }

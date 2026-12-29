@@ -67,7 +67,7 @@ export class Ribosome {
     // ---- others at work on the same message
     const far = await growth.grow({ url, group: 'large|body|head', whole: true, look: small ? { step: 1.3, blur: 0.8, level: 3.2 } : { step: 0.8, blur: 0.52, level: 2 } }); if (this.gone) return
     const dull = pigment({ uniforms: { uA: uLarge, uB: uSmall }, head: 'uniform vec3 uA[5], uB[5];', place: 'vId = 800. + vTone;', dye: 'col = vTone < .5 ? uA[0] : vTone < 1.5 ? uA[1] : vTone < 2.5 ? uB[0] : uB[1];' }); this.bin.push(dull)
-    for (const slot of [-150, -76, 72, 134]) { const mesh = new T.Mesh(far, dull), s = this.tapes.pre[slot + LEFT], to = new T.Vector3(0, 0, 1).applyQuaternion(s.q); mesh.position.copy(s.p); mesh.quaternion.copy(new Spot().face(new T.Vector3(1, 0, 0).cross(new T.Vector3(0, 1, 0)).applyAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(-to.z, to.x) * 0.8), new T.Vector3(0.1 * Math.sin(slot), 1, 0.1)).q); mesh.position.add(new T.Vector3(1.2, 6.4, 5).applyQuaternion(mesh.quaternion)); mesh.frustumCulled = false; this.group.add(mesh); this.others.push(mesh) }
+    for (const slot of [-150, -76, 76]) { const mesh = new T.Mesh(far, dull), s = this.tapes.pre[slot + LEFT], to = new T.Vector3(0, 0, 1).applyQuaternion(s.q); mesh.position.copy(s.p); mesh.quaternion.copy(new Spot().face(new T.Vector3(1, 0, 0).cross(new T.Vector3(0, 1, 0)).applyAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(-to.z, to.x) * 0.8), new T.Vector3(0.1 * Math.sin(slot), 1, 0.1)).q); mesh.position.add(new T.Vector3(1.2, 6.4, 5).applyQuaternion(mesh.quaternion)); mesh.frustumCulled = false; this.group.add(mesh); this.others.push(mesh) }
   }
   /** Continues the measured letters to both sides. `zero` is the first letter of the middle place. */
   private lead(zero: number, own: Spot[]) {
@@ -102,12 +102,12 @@ export class Ribosome {
     const lead = (k: 'body' | 'head', to: Spot) => { const h = this.halves; to.between(h.post[k], h.new[k], come).toward(h.pre[k], settle).toward(h.hybrid[k], twist).toward(h.post[k], push); return to }
     lead('body', this.a).matrix(this.bodies[0].matrix); this.bodies[1].matrix.copy(this.bodies[0].matrix); lead('head', this.a).matrix(this.heads[0].matrix); this.heads[1].matrix.copy(this.heads[0].matrix)
     // ---- the tape
-    const base = START + (n - 1) * 3, tape = this.tape, t = this.tapes; tape.begin(time)
+    const base = START + (n - 1) * 3, tape = this.tape, t = this.tapes; tape.begin(time); this.sealed = false
     const late = Math.floor(this.late), some = this.late - late, on = this.b
     for (let s = -LEFT + 3; s < RIGHT; s++) {
       const i = base + s - late; if (i < 0 || i >= message.length) continue
       const k = s + LEFT, a = this.a.between(t.post[k], t.new[k], come).toward(t.pre[k], settle).toward(t.hybrid[k], twist).toward(t.post[k - 3], push), word = i - START, own = word >= 0 && word < LONG * 3 + 3, letter = own ? letterAt(word, this.change) : message[i], hot = own && this.change?.at === word ? 1 : 0
-      if (some > 0) a.toward(on.copy(t.post[k + 1]), some); const near = Math.abs(s - 2) < 60 ? 0.36 : 0; tape.put(letter === 'T' ? 'U' : letter, a, 1, i + 1200, near * (hot ? 1.6 : 1), hot, hot ? 1.6 : 1)
+      if (some > 0) a.toward(on.copy(t.post[k + 1]), some); const near = Math.abs(s - 2) < 60 ? 0.36 : 0; tape.put(letter === 'T' ? 'U' : letter, a, 1, i + 1200, near * (hot ? 1.6 : 1), hot, hot ? 1.6 : 1); if (hot) { this.seal.set(0, 0.53, 0).applyQuaternion(a.q).add(a.p); this.sealed = true }
     }
     tape.end()
     // ---- the adapters: one comes in with its helper, moves over twice and leaves
@@ -138,7 +138,9 @@ export class Ribosome {
     const rider = !join && !idle && f > 0.02 && !this.empty; if (rider) this.bead(count, n + 1, end, hot, 1); this.beads.send(count + (rider ? 1 : 0))
     void c
   }
-  private bead(k: number, n: number, at: T.Vector3, hot: number, size: number) { const a = n === hot ? read(changed(n, this.change)) : read(message.slice(START + n * 3 - 3, START + n * 3)); this.beads.set(k, at, null, (n === hot ? 0.36 : 0.19 + bulk.indexOf(a) * 0.0045) * size, n === hot ? gold : reds[kinds[a] ?? 0], 2000 + n) }
+  /** Where the exchanged letter is, and once it has been read, the amino acid it brought; seen from the ribosome. */
+  readonly seal = new T.Vector3(); sealed = false
+  private bead(k: number, n: number, at: T.Vector3, hot: number, size: number) { if (n === hot) { this.seal.copy(at); this.sealed = size > 0.5 } const a = n === hot ? read(changed(n, this.change)) : read(message.slice(START + n * 3 - 3, START + n * 3)); this.beads.set(k, at, null, (n === hot ? 0.36 : 0.19 + bulk.indexOf(a) * 0.0045) * size, n === hot ? gold : reds[kinds[a] ?? 0], 2000 + n) }
   private v = new T.Vector3(); private w = new T.Vector3(); private q = new T.Quaternion(); private c = new T.Color(); private a = new Spot(); private b = new Spot(); private last = new T.Vector3(); private last2 = new T.Vector3(); private exit = new T.Vector3()
   dispose() { this.gone = true; this.tape.dispose(); for (const b of this.bin) b.dispose() }
 }

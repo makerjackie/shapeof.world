@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowCounterClockwise, ArrowRight, Drop, Factory, PencilSimple, Shuffle } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -27,20 +27,21 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n(), { locale } = useI18n(), incoming = useIncomingShareState(), calm = useWorldReducedMotion()
   const live = useRef<Live>(null as unknown as Live)
   if (!live.current) live.current = readPlace(incoming, worldPrefersReducedMotion())
-  const [ui, show] = useState<Live>(() => ({ ...live.current })), [broken, setBroken] = useState(false)
+  const [ui, show] = useState<Live>(() => ({ ...live.current })), [broken, setBroken] = useState(false), [out, setOut] = useState(false), away = useRef(false)
   /** Has the thing to try at this step been tried? */
   const [tried, setTried] = useState(() => live.current.step === 'swap' ? live.current.change !== null : live.current.step === 'blood' ? live.current.oxygen < LOW : live.current.step === 'malaria' && live.current.copies > 0)
   const set = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.still = calm }, [calm])
   useEffect(() => { controls.completeOnboarding() }, [controls])
-  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), pin = useRef<HTMLButtonElement>(null), told = useRef(0), glide = useRef<number | null>(null)
+  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), pin = useRef<HTMLElement>(null), tag = useRef<HTMLSpanElement>(null), told = useRef(0), glide = useRef<number | null>(null)
   useShareableState({ state: savePlace(ui) })
   useShareCapture(useCallback(() => theatre.current?.snapshot() ?? null, []))
 
   const tick = useCallback((dt: number) => {
     const t = theatre.current, l = live.current; if (!t) return
     // The button on the letter goes wherever the letter goes.
-    const b = pin.current; if (b) { const at = t.pin(); b.toggleAttribute('data-on', !!at); if (at) b.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)` }
+    const ride = (el: HTMLElement | null, at: { x: number; y: number } | null) => { if (!el) return; el.toggleAttribute('data-on', !!at); if (at) el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)` }
+    ride(pin.current, t.pin()); ride(tag.current, t.hero()); if (t.out !== away.current) { away.current = t.out; setOut(t.out) }
     if (glide.current !== null && !t.out) { l.oxygen = l.still ? glide.current : Math.max(glide.current, l.oxygen - dt * 0.55); if (l.oxygen <= glide.current) glide.current = null; told.current = 1 }
     told.current += dt; if (told.current < 0.1) return; told.current = 0
     show(old => old.film === l.film && old.run === l.run && old.oxygen === l.oxygen ? old : { ...l })
@@ -57,7 +58,7 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
       open: { change: null }, swap: { change: later ? SICKLE : null }, make: { change: SICKLE, film: 0, run: !still },
       blood: { change: SICKLE, copies: 2, oxygen: 1 }, one: { copies: 1, oxygen: 0.25 }, malaria: { copies: 0, oxygen: 0.5 }, free: { change: null, at: THE_ONE },
     }
-    setTried(step === 'swap' && later); set({ malaria: step === 'malaria', at: THE_ONE, step, ...patch[step] }); theatre.current?.go(was)
+    setOut(false); away.current = false; setTried(step === 'swap' && later); set({ malaria: step === 'malaria', at: THE_ONE, step, ...patch[step] }); theatre.current?.go(was); if (theatre.current?.out) { away.current = true; setOut(true) }
   }
   const exchange = (at: number) => { const to = after(letterAt(at, ui.change)); setTried(true); set({ at, change: to === message[START + at] ? null : { at, letter: to } }) }
   /** The famous letter knows only two states here. */
@@ -91,7 +92,7 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
     return (
       <>
         <WorldTitle key={name} {...say(swap[name])} />
-        <button ref={pin} type="button" className="dp-pin" data-new={on || undefined} data-tried={tried || undefined} aria-pressed={on} aria-label={tx(on ? '把 T 换回 A' : '把 A 换成 T')} data-experience-overlay="true" onClick={flip}><span>{tx(on ? '换回 A' : '换成 T')}</span></button>
+        <button ref={pin as RefObject<HTMLButtonElement>} type="button" className="dp-pin" data-new={on || undefined} data-tried={tried || undefined} aria-pressed={on} aria-label={tx(on ? '把 T 换回 A' : '把 A 换成 T')} data-experience-overlay="true" onClick={flip}><span>{tx(on ? '换回 A' : '换成 T')}</span></button>
       </>
     )
   }
@@ -102,8 +103,9 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
     return (
       <>
         <WorldTitle key={words.title} {...say(words)}>
-          {(scene === 'read' || end) && <a className="wk-action dp-link" href={localizePathname('/cell-machines', locale)}>{tx('核糖体怎么走每一步')}<ArrowRight aria-hidden="true" /></a>}
+          {scene === 'read' && <a className="wk-action dp-link" href={localizePathname('/cell-machines', locale)}>{tx('核糖体怎么走每一步')}<ArrowRight aria-hidden="true" /></a>}
         </WorldTitle>
+        <span ref={pin as RefObject<HTMLSpanElement>} className="dp-ring" aria-hidden="true" />
         {end && <Tabs label={tx('那个字母')} value={on ? 'T' : 'A'} onChange={k => set({ change: k === 'T' ? SICKLE : null })} tabs={[{ id: 'A', label: tx('原来的 A') }, { id: 'T', label: tx('换成的 T') }]} />}
         <Transport label={tx('从字母到纤维')} value={Math.round(ui.film * 10) / 10} min={0} max={FILM} step={0.1} onChange={v => { if (theatre.current) theatre.current.hurry = false; set({ film: v, run: false, ...(v < 20 ? { change: SICKLE } : {}) }) }} playing={ui.run} onPlay={play} playLabel={tx(ui.run ? '暂停' : '播放')} start={tx('字母')} end={tx('纤维')} />
       </>
@@ -112,10 +114,11 @@ export function DnaToProtein({ controls }: { controls: ExperienceControls }) {
 
   function bloodView() {
     const { copies, oxygen, malaria } = ui, low = oxygen < LOW
-    const words = malaria ? [blood.ill0, blood.ill1, blood.ill2][copies] : step === 'one' ? [blood.none, blood.one, blood.two][copies] : low ? blood.low : tried ? blood.again : blood.rich
+    const words = out ? blood.leave : malaria ? [blood.ill0, blood.ill1, blood.ill2][copies] : step === 'one' ? [blood.none, blood.one, blood.two][copies] : low ? blood.low : tried ? blood.again : blood.rich
     return (
       <>
         <WorldTitle key={words.title} {...say(words)} />
+        {!malaria && <span ref={tag} className="dp-tag" aria-hidden="true"><i>{tx('刚才那个')}</i></span>}
         {step !== 'blood' && <Tabs label={tx('两份基因')} value={String(copies)} onChange={k => { setTried(true); set({ copies: Number(k) as 0 | 1 | 2 }) }} tabs={[{ id: '0', label: tx('都没变') }, { id: '1', label: tx('变了一份') }, { id: '2', label: tx('两份都变') }].slice(step === 'one' ? 1 : 0)} />}
         {step === 'blood' && <Transport label={tx('血里的氧气')} value={oxygen} min={0} max={1} step={0.01} onChange={v => { glide.current = null; if (v < LOW) setTried(true); set({ oxygen: v }) }} start={tx('氧气少')} end={tx('氧气多')} note={tx('血流放慢了约 {n} 倍，多少细胞变弯是示意').replace('{n}', String(SLOWED))} />}
       </>

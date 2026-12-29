@@ -24,6 +24,8 @@ export class Nucleus {
   wrote = -26; open = 1; /** How far the letter that is looked at is drawn out of its row. */ lift = 1
   /** Length of RNA between its first letter and the place where it is written. */
   readonly rna = new Way(road, 0.3); readonly toYard = this.rna.long / GAP
+  /** Where the exchanged letter is printed, in the DNA or later in the copy. */
+  readonly seal = new T.Vector3(); sealed = false
   /** The exchanged letter: its place in the gene from 1, what stood there and what does now, and how far it has turned over. */
   private spot = 0; private was = ''; private now = ''; private turned = 1
   private pull = new T.Vector3(); private gene: Spot[] = []; private mate: Spot[] = []; private short: Spot[] = []; private bin: { dispose(): void }[] = []; private gone = false; private cutTo = 1
@@ -89,12 +91,12 @@ export class Nucleus {
     if (!this.ready) return
     this.cutTo = still ? this.open : mix(this.cutTo, this.open, 1 - Math.exp(-dt * 2.6)); const away = 12 * (1 - soft(this.cutTo)), l = Math.hypot(1, 0.24); this.knife.uKnife.value[0].set(0, 0, 1, 0.35 + away); this.knife.uKnife.value[1].set(0, 0.24 / l, 1 / l, (0.55 + away) / l); sharpen(this.knife, camera)
     this.turned = still ? 1 : Math.min(1, this.turned + dt / 0.6); const flip = this.turned, small_ = 0.25 + 0.75 * Math.abs(Math.cos(flip * Math.PI)), over = Math.PI * (flip < 0.5 ? flip : flip - 1)
-    const { letters: L, a, b } = this, U = this.wrote, reach = this.small ? 42 : 66; L.begin(time)
+    const { letters: L, a, b } = this, U = this.wrote, reach = this.small ? 42 : 66; L.begin(time); this.sealed = false
     const base = Math.floor(U), part = U - base, x = focus.x, from = x > 20 ? Math.floor((x - reach) / RISE) : -190, to = Math.min(FRONT - 2, x > -60 ? Math.ceil((Math.max(x, 0) + reach) / RISE) : -999)
     if (x > -70) for (let d = Math.max(-BACK + 1, from); d <= to; d++) {
       const g = base + d, i = g - 1 + FLANK; if (i < 0 || i >= chromosome.length) continue
       const k = d + BACK, w = clamp(part, 0, 0.9999), own = g === this.spot, letter = own ? flip < 0.5 ? this.was : this.now : chromosome[i], lit = mark ? soft(1 - Math.abs(g - mark)) : 0, hot = lit * this.lift, size = own ? small_ : 1; a.between(this.gene[k], this.gene[k - 1], w); b.between(this.mate[k], this.mate[k - 1], w)
-      const near = Math.hypot(a.p.x - camera.position.x, a.p.y - camera.position.y, a.p.z - camera.position.z), sign = near < 34 ? 0.3 : 0; if (hot > 0) a.p.add(this.pull.copy(camera.position).sub(a.p).normalize().multiplyScalar(hot * 1.5)); if (own && flip < 1) { a.q.multiply(this.tip.setFromAxisAngle(this.z.set(0, 1, 0), over)); b.q.multiply(this.tip) } L.put(letter, a, 0, g * 2 + 20, sign * (1 + hot) * size, lit, (1 + hot * 0.75) * size); L.put(other[letter], b, 0, g * 2 + 21, sign * size, lit * 0.35, size)
+      const near = Math.hypot(a.p.x - camera.position.x, a.p.y - camera.position.y, a.p.z - camera.position.z), sign = near < 34 ? 0.3 : 0; if (hot > 0) a.p.add(this.pull.copy(camera.position).sub(a.p).normalize().multiplyScalar(hot * 1.35)); if (own) this.stamp(a, 1 + lit * 0.6); if (own && flip < 1) { a.q.multiply(this.tip.setFromAxisAngle(this.z.set(0, 1, 0), over)); b.q.multiply(this.tip) } L.put(letter, a, 0, g * 2 + 20, sign * (1 + lit * 0.7) * size, lit, (1 + lit * 0.6) * size); L.put(other[letter], b, 0, g * 2 + 21, sign * size, lit * 0.35, size)
     }
     // ---- the copy: held by the machine while it is written, on its own way out afterwards
     const free = lead > U + 0.5, first = this.short.length, end = this.rna.long - (RIGHT - HELD) * GAP
@@ -103,12 +105,13 @@ export class Nucleus {
       if (!free && D < first - 1) { const k = Math.floor(D); a.between(this.short[k], this.short[k + 1], D - k) }
       else { const s = (D - first + 1) * GAP; if (s > end) continue; this.onRna(s, a, i); if (!free && D < first + 5) a.q.slerp(this.short[first - 1].q, 1 - (D - first + 1) / 6) }
       if (Math.abs(a.p.x - x) > reach + 40) continue
-      const own = i + 1 === this.spot, letter = own ? this.now : message[i]; L.put(letter === 'T' ? 'U' : letter, a, 1, i + 3200, a.p.distanceTo(camera.position) < 30 ? own ? 0.55 : 0.36 : 0, own ? 1 : 0, own ? 1.6 : 1)
+      const own = i + 1 === this.spot, letter = own ? this.now : message[i]; if (own) this.stamp(a, 1.6); L.put(letter === 'T' ? 'U' : letter, a, 1, i + 3200, a.p.distanceTo(camera.position) < 30 ? own ? 0.55 : 0.36 : 0, own ? 1 : 0, own ? 1.6 : 1)
     }
     L.end()
   }
   /** Letters on the way out: `s` nanometres from the machine. */
   private onRna(s: number, out: Spot, i: number) { const lean = Math.sin(i * 0.21) * 0.35; this.rna.at(s, out.p, this.z); this.z.negate(); out.face(this.z, this.y.set(Math.sin(lean) * 0.4, -0.72, -0.7 + lean * 0.3)); return out }
+  private stamp(at: Spot, size: number) { this.seal.set(0, 0.33 * size, 0).applyQuaternion(at.q).add(at.p); this.sealed = true }
   private tip = new T.Quaternion(); private z = new T.Vector3(); private y = new T.Vector3(); private a = new Spot(); private b = new Spot()
   dispose() { this.gone = true; this.letters.dispose(); for (const b of this.bin) b.dispose() }
 }

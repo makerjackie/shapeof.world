@@ -30,6 +30,7 @@ export const shot: Record<Scene, Say> = {
 }
 export const loose: Say = { title: '换回 A，就散开了', text: '原来那颗氨基酸不粘。血红蛋白挤得再满，也各走各的，细胞一直软软的。' }
 export const blood = {
+  leave: { title: '纤维顶着细胞的皮', text: '从里面退出来看，它就是那把镰刀。' },
   rich: { title: '装上氧，它又圆了', text: '红细胞每转一圈，都要把氧气交给身体。往左拖，把氧气拿走。' },
   low: { title: '弯了，挤不过去了', text: '硬细胞卡在细血管口，后面断了氧，会很疼。这就是镰状细胞病，全世界约 774 万人带着它生活。' },
   again: { title: '氧气回来，多数又圆了', text: '可是这样一圈圈弯下去，有的细胞就再也圆不回来了。' },

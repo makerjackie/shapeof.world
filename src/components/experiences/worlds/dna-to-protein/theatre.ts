@@ -76,7 +76,7 @@ export class Theatre {
   /** The letter that is, or could be, another one: its place in the gene, and what stands there. */
   private exchanged(): [number, string] { const { change, step, at } = this.live, i = change?.at ?? (step === 'free' ? at : THE_ONE); return [START + i + 1, letterAt(i, change)] }
   /** The part of the page the molecules get at this step. */
-  private share() { const { step } = this.live, { tall, low } = this.frame; return step === 'make' ? 1 : step === 'swap' ? tall ? 0.44 : 0.5 : step === 'free' ? tall || low ? 0 : 0.5 : 0 }
+  private share() { const { step } = this.live, { tall, low } = this.frame; return step === 'make' ? 1 : step === 'swap' ? tall ? 0.43 : 0.48 : step === 'free' ? tall || low ? 0 : 0.48 : 0 }
   private get close() { return this.live.step === 'open' || this.live.step === 'swap' || this.live.step === 'free' }
   /** Goes to the step that `live` names by now. */
   go(was: StepId) {
@@ -100,7 +100,8 @@ export class Theatre {
       { u: 1.18, view: () => ({ yaw: 0.5, pitch: 0.1, far: 30, at: ride(1.18, 0), fov: 46, x: side(0.08), y: 0.02 }) },
       { u: 1.42, view: () => ({ yaw: 1.4, pitch: 0.12, far: 40, at: ride(1.42, 1), fov: 54, x: side(0.06), y: 0.02 }) },
       { u: 1.6, view: () => ({ yaw: 1.35, pitch: 0.06, far: 36, at: ride(1.6, 1), fov: 54, x: side(0.06), y: 0.02 }) },
-      { u: 1.8, view: () => ({ yaw: 0.9, pitch: 0.12, far: 44, at: ride(1.8, 2), fov: 48, x: side(0.06), y: 0 }) },
+      // Far enough out to see that several ribosomes work on one copy.
+      { u: 1.82, view: () => { const [x, y, z] = ride(1.82, 0); return { yaw: 0.35, pitch: 0.14, far: tall() ? 150 : 104, at: [mix(x, YARD[0], 0.55), mix(y, YARD[1] + 4, 0.55), mix(z, YARD[2], 0.55)], fov: 44, x: side(0.08), y: 0.02 } } },
       { u: 2, view: () => ({ yaw: 0.1, pitch: 0.08, far: tall() ? 60 : 36, at: yard(0, tall() ? 1 : 1.6, -2), fov: 42, x: side(0.12), y: tall() ? 0.04 : low() ? -0.02 : 0 }) },
       { u: 3, view: () => ({ yaw: -0.3, pitch: -0.06, far: tall() ? 46 : low() ? 32 : 28, at: yard(0, -1, -2), fov: 42, x: side(0.14), y: tall() ? 0 : -0.04 }) },
       { u: 3.14, view: () => ({ yaw: 0.2, pitch: 0.05, far: 27, at: yard(0, 13, 1), fov: 42, x: side(0.1), y: 0 }) },
@@ -134,8 +135,8 @@ export class Theatre {
     const { tall, low } = this.frame, { step } = this.live; if (!this.close) return this.aim(4)
     const s = this.q.copy(STAR).sub(CORE).multiplyScalar(1000).add(AFLOAT), at: [number, number, number] = [s.x, s.y, s.z]
     if (step === 'open') return { yaw: -0.1, pitch: 0.06, far: tall ? 42e3 : 25e3, at: [s.x, s.y + (tall ? 0 : 500), s.z], fov: 42, x: tall ? 0 : 0.17, y: tall ? 0.13 : 0.02 }
-    if (step === 'swap') return { yaw: -0.06, pitch: 0.05, far: tall ? 43e3 : low ? 25e3 : 24e3, at, fov: 42, x: tall ? 0 : 0.24, y: tall ? -0.1 : low ? 0 : 0 }
-    return { yaw: -0.06, pitch: 0.05, far: tall ? 46e3 : low ? 30e3 : 27e3, at, fov: 42, x: tall ? 0 : low ? 0.26 : 0.24, y: tall ? -0.08 : low ? -0.1 : -0.06 }
+    if (step === 'swap') return { yaw: -0.06, pitch: 0.05, far: tall ? 43e3 : 25e3, at, fov: 42, x: tall ? 0 : 0.25, y: tall ? -0.1 : low ? 0 : 0 }
+    const short = tall && this.frame.height < 700; return { yaw: -0.06, pitch: 0.05, far: tall ? short ? 60e3 : 47e3 : low ? 34e3 : 27e3, at, fov: 42, x: tall ? 0 : low ? 0.24 : 0.25, y: tall ? short ? 0.08 : -0.03 : low ? 0.06 : -0.06 }
   }
   private eye(): View { return this.leaving >= 0 ? this.aim(this.u) : this.start ? this.midway(this.start, this.near(), settle(this.come)) : this.near() }
 
@@ -186,15 +187,15 @@ export class Theatre {
   /** Tells the blood what goes on. */
   private tell() {
     const { live, blood: b, u } = this, what = outcome(live.change), out_ = this.leaving >= 0
-    b.hold = out_ ? soft((3.995 - u) / 0.05) : this.close || live.step === 'make' ? 1 : 0; b.cut = out_ ? soft((3.93 - u) / 0.06) : 0; b.face = live.step === 'swap' || live.step === 'free' ? 1 : 0; b.pale = this.close && live.step !== 'open' && (what === 'start' || what === 'stub') ? 1 : 0; b.malaria = live.malaria; b.pace = live.still ? 0.3 : this.close ? 0.45 : 1
+    b.hold = out_ ? soft((3.995 - u) / 0.05) : this.close || live.step === 'make' ? 1 : 0; b.cut = out_ ? soft((3.93 - u) / 0.06) : 0; b.face = live.step === 'swap' || live.step === 'free' ? 1 : 0; b.pale = this.close && live.step !== 'open' && (what === 'start' || what === 'stub') ? 1 : 0; b.apart = live.step === 'open' ? 1 : this.close ? 2 : 0; b.all = this.sick && this.close && live.step !== 'open'; b.malaria = live.malaria; b.pace = live.still || this.close ? 0.3 : 1
     if (live.step === 'open') { b.copies = 2; b.oxygen = 0.85; b.star = 1 } else if (this.close || live.step === 'make' || out_) { b.copies = this.sick ? 2 : 0; b.oxygen = 0.3; b.star = this.sick ? 1 : 0 } else { b.copies = live.copies; b.oxygen = live.oxygen; b.star = 0 }
   }
   /** Where the haemoglobin that is followed is by then. */
   private followed(u: number) { const { heap, group } = this.ribosome; return this.c.copy(heap).add(group.position).lerp(AFLOAT, soft(together(u))) }
   private edge(): Seam { const { tall } = this.frame, w = tall ? 0.09 : 0.11, s = mix(-0.5 - w - 0.06, 0.5 + w + 0.06, this.seam); return tall ? [0.05, 1, s, w] : [1, 0.12, s, w] }
   /** The blood, seen from the same place as the molecules: one of them is a thousandth of its length. */
-  private wide(view: View): Sheet { const at = this.q.set(...view.at).sub(AFLOAT).multiplyScalar(0.001).add(CORE), v: View = { ...view, far: view.far / 1000, at: [at.x, at.y, at.z] }; this.look(v, this.second, 1); return { scene: this.blood.scene, camera: this.second, air: airs.blood, unit: 60 / (v.far * this.turn.far), focus: 60 / (60 / (v.far * this.turn.far)), blur: this.blur * 0.8, grain: 2 } }
-  private molecules(): Sheet { const far = this.far * mix(this.turn.far, 1, soft(this.beside)), full = soft((this.u - 3.4) / 0.14); return { scene: this.scene, camera: this.camera, air: full > 0 ? blend(airs.cell, airs.packed, full) : blend(this.air(this.camera.position.x), airs.beside, soft(this.beside)), unit: full > 0 ? mix(1, 60 / Math.max(far, 20), full) : 1, focus: far, blur: this.blur, grain: 1 } }
+  private wide(view: View): Sheet { const at = this.q.set(...view.at).sub(AFLOAT).multiplyScalar(0.001).add(CORE), v: View = { ...view, far: view.far / 1000, at: [at.x, at.y, at.z] }; this.look(v, this.second, 1); return { scene: this.blood.scene, camera: this.second, air: airs.blood, unit: 60 / (v.far * this.turn.far), focus: 60 / (60 / (v.far * this.turn.far)), blur: this.blur * (this.close && this.leaving < 0 ? this.frame.tall ? 3.6 : 2.4 : 0.8), grain: 2 } }
+  private molecules(): Sheet { const far = this.far * mix(this.turn.far, 1, soft(this.beside)), full = soft((this.u - 3.4) / 0.14), air = full > 0 ? blend(airs.cell, airs.packed, full) : blend(this.air(this.camera.position.x), airs.beside, soft(this.beside)); return { scene: this.scene, camera: this.camera, air: full > 0 ? air : { ...air, from: Math.max(air.from, far * 0.9) }, unit: full > 0 ? mix(1, 60 / Math.max(far, 20), full) : 1, focus: far, blur: this.blur, grain: 1 } }
   private air(x: number): Air { const g = GATE[0]; return x > g ? blend(airs.gate, airs.nucleus, soft((x - g - 20) / 90)) : blend(airs.gate, airs.cell, soft((g - x - 10) / 90)) }
   /** `free` is how far the visitor's own turning counts here. */
   private look(view: View, camera: T.PerspectiveCamera, free: number) {
@@ -205,11 +206,25 @@ export class Theatre {
   }
   /** Leads the eye round the other ribosomes on the road instead of through them. */
   private clear() { const { camera, ribosome: r } = this; if (this.u < 1.4 || this.u > 3.2) return; for (const n of r.others) { const v = this.q.copy(n.position).add(r.group.position).sub(camera.position), l = v.length() || 1, k = clamp((44 - l) / 44); if (k > 0) camera.position.addScaledVector(v, -k * k * 34 / l) } }
-  /** Where on the page the letter stands that can be exchanged, while it can be reached. */
+  /** Where on the page the letter stands that this is all about: to be tapped beside the cell, to be followed along the shot, there in the end as the amino acid it brought. */
   pin(): { x: number; y: number } | null {
-    if (this.live.step !== 'swap' || !this.nucleus.ready || this.shows !== 'gene' || Math.abs(this.seam - this.goal) > 0.12 || this.goal < 0.1) return null
-    const v = this.nucleus.letterAt(this.letter, this.c); if (this.frame.width < 1) return null; v.project(this.camera); return { x: (v.x + 1) / 2 * this.frame.width, y: (1 - v.y) / 2 * this.frame.height }
+    const { live, nucleus: n, ribosome: r, u } = this; let at: T.Vector3
+    if (live.step === 'swap') { if (this.shows !== 'gene' || !n.sealed || Math.abs(this.seam - this.goal) > 0.12 || this.goal < 0.1) return null; at = this.c.copy(n.seal) }
+    else if (live.step === 'make' && this.shows === 'shot' && this.seam > 0.9 && u < 3.2) { const reading = u > 1.86; if (reading ? !r.sealed || !r.group.visible : !n.sealed) return null; at = reading ? this.c.copy(r.seal).add(r.group.position) : this.c.copy(n.seal) }
+    else return null
+    const here = this.spot(at, this.camera), from = live.step + (u > 1.86) + (u > 1.86 && r.made >= THE_ONE / 3), k = Math.exp(-(this.time - this.ring.since) * 5); if (!here) return null
+    // Where it goes over from one thing to the next, the mark glides instead of jumping.
+    if (from !== this.ring.from) this.ring = { from, since: this.time, x: this.ring.from ? this.ring.at.x - here.x : 0, y: this.ring.from ? this.ring.at.y - here.y : 0, at: here }; else { here.x += this.ring.x * k; here.y += this.ring.y * k; this.ring.at = here }
+    return here
   }
+  private ring = { from: '', since: 0, x: 0, y: 0, at: { x: 0, y: 0 } }
+  /** Where the followed cell is while it goes with the others, and how large, as long as the words leave room there. */
+  hero(): { x: number; y: number } | null {
+    const { live, blood: b, frame } = this; if ((live.step !== 'blood' && (live.step !== 'one' || frame.low)) || this.leaving >= 0 || b.hold > 0.5 || this.come < 1) return null
+    const s = this.spot(this.c.copy(b.followed), this.second), top = frame.tall ? 0.34 : frame.low ? 0.52 : 0.12; if (!s || s.y < frame.height * top || s.y > frame.height * (frame.tall ? 0.76 : 0.74) || s.x > frame.width * 0.94 || s.x < frame.width * 0.05 || (!frame.tall && s.x < frame.width * 0.36 && s.y < frame.height * 0.4)) return null
+    const size = 4.4 * frame.height / 2 / (Math.tan(T.MathUtils.degToRad(this.second.fov / 2)) * this.second.position.distanceTo(b.followed)); return { x: s.x, y: s.y - size }
+  }
+  private spot(at: T.Vector3, camera: T.Camera) { at.project(camera); const { width, height } = this.frame, x = (at.x + 1) / 2 * width, y = (1 - at.y) / 2 * height; return at.z < 1 && x > 0 && x < width && y > 0 && y < height ? { x, y } : null }
   /** True while the eye is still on its way out of the cell. */
   get out() { return this.leaving >= 0 }
   snapshot() { this.step(0); return this.canvas.toDataURL('image/jpeg', 0.92) }
