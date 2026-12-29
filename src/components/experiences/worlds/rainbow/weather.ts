@@ -16,7 +16,7 @@ const BLADE_POINTS = 7
 const COMMON = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uView;
-uniform float uFocal, uBow, uSecond, uTime, uStep, uTile, uReveal;
+uniform float uFocal, uShiftX, uBow, uSecond, uTime, uStep, uTile, uReveal;
 uniform vec3 uPos, uRight, uUp, uFwd, uEye, uSun;
 uniform sampler2D uProfile, uNoise, uMask;
 const float TAU = 6.2831853, CX = ${CURTAIN_X_M.toFixed(1)}, TOP = ${CURTAIN_TOP_M.toFixed(1)}, HALF = ${CURTAIN_HALF_WIDTH_M.toFixed(1)};
@@ -216,7 +216,7 @@ vec3 ground(vec3 d, float t, vec3 sun, float strength) {
 }
 
 void main() {
-  vec2 at = (gl_FragCoord.xy - uRes * .5) / uFocal;
+  vec2 at = (gl_FragCoord.xy - uRes * .5 - vec2(uShiftX, 0.)) / uFocal;
   vec3 d = normalize(uFwd + uRight * at.x + uUp * at.y), sun = sunTint();
   float strength = 1.35;
   float t = d.y < -1e-5 ? -uPos.y / d.y : 1e9;
@@ -235,7 +235,7 @@ const PLACE = `
 vec4 place(vec3 p) {
   vec3 r = p - uPos;
   float z = dot(r, uFwd);
-  return vec4(dot(r, uRight) * uFocal * 2. / uRes.x, dot(r, uUp) * uFocal * 2. / uRes.y, z - .25, z);
+  return vec4((dot(r, uRight) * uFocal + uShiftX * z) * 2. / uRes.x, dot(r, uUp) * uFocal * 2. / uRes.y, z - .25, z);
 }`
 
 const BLADE_VERTEX = `${COMMON}${PLACE}
@@ -376,7 +376,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('rainbow weather: shader link failed')
     gl.useProgram(program)
     const slots: Slots = {}
-    for (const name of ['uRes', 'uView', 'uFocal', 'uBow', 'uSecond', 'uTime', 'uStep', 'uPos', 'uRight', 'uUp', 'uFwd', 'uEye', 'uSun', 'uProfile', 'uNoise', 'uCentre', 'uTile', 'uQuiet', 'uReveal', 'uMask']) slots[name] = gl.getUniformLocation(program, name)
+    for (const name of ['uRes', 'uView', 'uFocal', 'uShiftX', 'uBow', 'uSecond', 'uTime', 'uStep', 'uPos', 'uRight', 'uUp', 'uFwd', 'uEye', 'uSun', 'uProfile', 'uNoise', 'uCentre', 'uTile', 'uQuiet', 'uReveal', 'uMask']) slots[name] = gl.getUniformLocation(program, name)
     gl.uniform1i(slots.uProfile, 0)
     gl.uniform1i(slots.uNoise, 1)
     gl.uniform1i(slots.uMask, 2)
@@ -489,7 +489,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
       const w = Math.round(camera.width * ratio), h = Math.round(camera.height * ratio)
       // With motion reduced, no rain, cloud or grass field should be
       // resubmitted to the GPU until the visitor changes something.
-      const key = still && !fine.on ? [w, h, camera.focal, ...camera.position, ...camera.forward, ...eye, sunElevation, bow, second, rainAlpha, time, reveal, reveal < 1 && painted?.version].join('/') : ''
+      const key = still && !fine.on ? [w, h, camera.focal, camera.shiftX, ...camera.position, ...camera.forward, ...eye, sunElevation, bow, second, rainAlpha, time, reveal, reveal < 1 && painted?.version].join('/') : ''
       if (key && key === stillKey && shownProfile === profile) return true
       stillKey = key
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
@@ -502,6 +502,7 @@ export function openWeather(canvas: HTMLCanvasElement, drops: RainDrops) {
         gl.uniform2f(slots.uRes, w, h)
         gl.uniform2f(slots.uView, camera.width, camera.height)
         gl.uniform1f(slots.uFocal, camera.focal * (w / camera.width))
+        gl.uniform1f(slots.uShiftX, camera.shiftX * (w / camera.width))
         gl.uniform1f(slots.uBow, bow)
         gl.uniform1f(slots.uSecond, second ? 1 : 0)
         gl.uniform1f(slots.uReveal, reveal)

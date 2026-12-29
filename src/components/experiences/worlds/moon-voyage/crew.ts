@@ -34,7 +34,7 @@ export function takeOver(ride: number, ground: (x: number, z: number) => number)
 export function readRide(s: Record<string, string>) {
   const old = legacyRide(readNumber(s, 'ride', 0, { min: 0, max: 1 }))
   const at = readNumber(s, 'at', old * rideSeconds, { min: 0, max: rideSeconds })
-  return (at === 217 && s.v !== '3' ? 216.999 : at) / rideSeconds
+  return (at === 217 && readOption(s, 'v', ['1', '2', '3'] as const, '1') !== '3' ? 216.999 : at) / rideSeconds
 }
 
 /** A shared approach always opens with hands off and the clock paused. */

@@ -163,6 +163,23 @@ describe('world renderer loading', () => {
     expect(trackEvent).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'experience_error', worldId: software.id }))
   })
 
+  it('keeps one poster through both imports and the first blank canvas, then drops it on timeout', async () => {
+    const ctx = { clearRect: vi.fn(), drawImage: vi.fn(), getImageData: () => ({ data: new Uint8ClampedArray(640) }) }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as ReturnType<HTMLCanvasElement['getContext']>)
+    await act(async () => root.render(createElement(ExperienceRenderer, { world, controls })))
+    const poster = container.querySelector('.canvas-loading--poster img')
+    expect(poster?.closest('.canvas-loading--poster')?.getAttribute('aria-hidden')).toBe('true')
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    expect(container.querySelector('.canvas-loading--poster img')).toBe(poster)
+    await act(async () => resolveWorld({ default: () => createElement('canvas') }))
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    expect(container.querySelector('canvas')).not.toBeNull()
+    expect(container.querySelector('.canvas-loading--poster img')).toBe(poster)
+    expect(ctx.drawImage).toHaveBeenCalled()
+    await act(async () => vi.advanceTimersByTimeAsync(3900))
+    expect(container.querySelector('.canvas-loading--poster')).toBeNull()
+  })
+
   it('renders the outer client-only boundary and resolves the world', async () => {
     await act(async () => root.render(createElement(ExperienceRenderer, { world, controls })))
     await act(async () => vi.advanceTimersByTimeAsync(100))

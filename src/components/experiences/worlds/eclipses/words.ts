@@ -1,5 +1,5 @@
 /** What is said when. Kept apart from the picture so each line can be read on its own. */
-import type { StepId } from './theatre'
+import type { StepId } from './tilt'
 
 export type Words = { title: string; text: string }
 export type UnderPart = 'bite' | 'thin' | 'beads' | 'dark' | 'back' | 'after'
@@ -35,8 +35,8 @@ export const chasePart = (lon: number): ChasePart => lon < -7.5 ? 'dawn' : lon <
 export const beside: Words = { title: '先把月亮摆在旁边', text: '两个球的大小是真的，月亮的宽度是地球的四分之一多一点。可它实际上离得远得多。' }
 export const tilts: Record<StepId, Words> = {
   far: { title: '月亮在三十个地球以外', text: '大小和距离都按真的画。月亮的影子又细又长，到地球这里只剩一个尖。这一次新月，它没碰到地球。' },
-  new: { title: '影子常常打偏', text: '每次新月，月亮都从太阳那边经过，影子都朝地球这边伸过来。可它走的路斜了 5 度，影子多半从地球上面或下面过去。' },
-  flat: { title: '放平了，就每个月都有', text: '要是月亮的路和地球的路在同一个平面上，每次新月都会有一场日食。真实的月亮不是这样走的。' },
+  new: { title: '每次新月都有日食吗？', text: '月亮绕地球的路斜了约 5°，影子常从地球上方或下方掠过。' },
+  flat: { title: '每次新月都有日食吗？', text: '要是两条轨道在同一个平面上，每次新月都会有日食。' },
   full: { title: '满月也多半错过', text: '满月时，轮到地球的影子伸向月亮。影子比月亮宽两倍多，可 2028 年 13 次满月，只碰上 3 次。' },
 }
 

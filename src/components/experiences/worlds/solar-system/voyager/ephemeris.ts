@@ -1,4 +1,5 @@
-import { PLANET_IDS } from '../bodies'
+import { PLANET_IDS, type PlanetId } from '../bodies'
+import { daysSince2000, gap, LIGHT, placeOf, UNIT_KM } from '../model'
 import { AU_KM, UNITS_PER_AU } from '../scale-model'
 export type Vec3 = [number, number, number]
 export type Track = {
@@ -63,6 +64,16 @@ export function bodyPosition(data: Ephemeris, id: string, t: number): Vec3 {
 	const track = bodyTrack(data, id, t)
 	if (!track || !covers(track, t)) throw new RangeError(`No body coverage: ${id}`)
 	return sampleTrack(track, t)
+}
+/** The planets keep moving after the SPK archive ends. Convert Y-up AU back to ECLIPJ2000 km. */
+export function planetAfterArchive(id: PlanetId, seconds: number): Vec3 {
+	const [x, z, minusY] = placeOf(id, daysSince2000(seconds * 1000))
+	return [x * AU_KM, -minusY * AU_KM, z * AU_KM]
+}
+export function fromEarth(data: Ephemeris, seconds: number) {
+	const earth = seconds > data.end ? planetAfterArchive('earth', seconds) : bodyPosition(data, 'earth', seconds)
+	const km = gap(craftPosition(data, seconds), earth)
+	return { km, hours: km / (LIGHT * UNIT_KM * 3600) }
 }
 export function worldPosition(km: Vec3): Vec3 {
 	const s = UNITS_PER_AU / AU_KM

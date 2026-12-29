@@ -7,7 +7,9 @@ const FACE = 'Manrope, system-ui, sans-serif'
 const DEG = Math.PI / 180
 
 export type DropWords = { sun: string; in: string; bounce: string; again: string; out: string; back: string; eye: string; red: string; violet: string; once: string; twice: string; most: string; least: string }
+export type NoteBounds = { left: number; top: number; right: number; bottom: number }
 export type DropNotes = Place & {
+  bounds?: NoteBounds[]
   width: number
   height: number
   order: Order
@@ -34,14 +36,28 @@ export function drawNotes(ctx: CanvasRenderingContext2D, notes: DropNotes) {
   const { path } = middle(impact, order)
   const [ax, ay] = lightWay(notes.sun)
   const back: Point = [-ax, ay] // the way back to the Sun, on a page whose y goes down
+  const occupied = [...(notes.bounds ?? [])]
   const text = (value: string, x: number, y: number, size: number, colour: string, align: CanvasTextAlign = 'center', weight = 650) => {
     ctx.font = `${weight} ${size}px ${FACE}`
     ctx.textAlign = align
     ctx.textBaseline = 'middle'
-    const half = ctx.measureText(value).width
-    const left = align === 'left' ? 10 : align === 'right' ? half + 10 : half / 2 + 10
-    const right = align === 'left' ? half + 10 : align === 'right' ? 10 : half / 2 + 10
+    const textWidth = ctx.measureText(value).width
+    const left = align === 'left' ? 10 : align === 'right' ? textWidth + 10 : textWidth / 2 + 10
+    const right = align === 'left' ? textWidth + 10 : align === 'right' ? 10 : textWidth / 2 + 10
     const px = Math.min(Math.max(x, left), width - right)
+    // The angle stays visible. An end label leaves with its part of the fan,
+    // instead of travelling over a different colour or a control.
+    const start = px - (align === 'left' ? 0 : align === 'right' ? textWidth : textWidth / 2)
+    const rise = size * .55 + 2
+    if (weight !== 700 && (y - rise < 0 || y + rise > height)) return
+    if (weight === 700) {
+      for (const box of occupied) {
+        if (start < box.right && start + textWidth > box.left && y + rise > box.top && y - rise < box.bottom) {
+          y = y > height / 2 ? box.top - rise : box.bottom + rise
+        }
+      }
+    } else if (occupied.some(box => start < box.right + 2 && start + textWidth > box.left - 2 && y + rise > box.top && y - rise < box.bottom)) return
+    if (ctx.globalAlpha > .15) occupied.push({ left: start, top: y - rise, right: start + textWidth, bottom: y + rise })
     ctx.lineJoin = 'round'
     ctx.lineWidth = 4
     ctx.strokeStyle = 'rgba(10, 13, 14, .62)'

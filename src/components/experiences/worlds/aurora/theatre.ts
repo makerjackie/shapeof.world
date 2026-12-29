@@ -7,7 +7,7 @@ import { climb, fromMagnetic, toMagnetic, type Weather } from './curtain'
 import { Land, openHeights, spot } from './land'
 import { Outdoors, type Night } from './outdoors'
 import { edgeAt, FOOT, frameOf, heightInSky, lean, midnight, ringOver, ringWidth, sunAt, upAt } from './place'
-import { places, towns, type PlaceId } from './places'
+import { places, placeStep, towns, type PlaceId } from './places'
 import { handOver, pullOut, pullSeconds, type Eye } from './pull'
 import { Space, type SpaceNow } from './space'
 import { Fill, lightTarget, Stage } from './stage'
@@ -154,7 +154,7 @@ export class Theatre {
   }
 
   private paint(delta: number) {
-    const l = this.live, { stage, outdoors: o } = this, u = o.curtains.uniforms, hand = l.hand, key = l.mode + (l.mode === 'where' ? l.place : l.mode === 'wind' ? 'w' : '')
+    const l = this.live, { stage, outdoors: o } = this, u = o.curtains.uniforms, hand = l.hand, key = l.mode + (l.mode === 'where' ? placeStep(l.place) : l.mode === 'wind' ? 'w' : '')
     const cut = this.key !== '' && this.key !== key && !(this.key === 'look' && key === 'rise') && !(this.key === 'rise' && l.mode === 'wind' && l.pull < 1 && l.rise > 0.97)
     if (cut || this.key === '') { stage.fade = 0; this.pole = l.windView === 'side' ? 0 : 1; this.energy = Math.log(l.energy); this.aimed.fov = 0 }
     this.key = key

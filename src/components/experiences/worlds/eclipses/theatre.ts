@@ -2,7 +2,8 @@
 import * as T from 'three'
 import { ECLIPSES, contactsAt, runAt, shadowAt, trackOf, viewFrom, type EclipseId, type View } from './besselian'
 import { between, nearEarth, nearShadow, overPlace, overShadow, sideOn, turned } from './cameras'
-import { meetings, planetsAt, placeAt, siderealAngle, type Meeting } from './ephemeris'
+import { planetsAt, placeAt, siderealAngle, type Meeting } from './ephemeris'
+import { tiltStop, yearOf, yearTime, type StepId } from './tilt'
 import { Lunar } from './lunar'
 import { ALONG, TARIFA, type Place } from './places'
 import { Sky, type Ground, type Star } from './sky'
@@ -12,7 +13,6 @@ import { lunarStory, solarStory, type Story } from './story'
 import { film } from '~/components/experiences/world-kit/film'
 
 export type ModeId = 'under' | 'chase' | 'tilt' | 'moon' | 'play'
-export type StepId = 'far' | 'new' | 'flat' | 'full'
 type Hand = { yaw: number; pitch: number; zoom: number }
 export type Live = {
   mode: ModeId
@@ -54,16 +54,6 @@ export function storyFor(eclipse: EclipseId, lat: number, lon: number): Story | 
 export const tarifaStory = () => storyFor('2027', TARIFA.lat, TARIFA.lon)!
 export const chaseTrack = (() => { let t: [number, number] | null = null; return () => t ??= trackOf(ECLIPSES['2027']) })()
 export const chaseTime = (run: number) => { const [a, b] = chaseTrack(); return a + (b - a) * run }
-const years = new Map<string, Meeting[]>()
-/** New Moons of 2027 and full Moons of 2028: each year has eclipses worth pointing at. */
-export const YEAR = { new: 2027, flat: 2027, full: 2028, far: 2027 } as const
-export function yearOf(step: StepId, tilt: 0 | 1): Meeting[] {
-  const key = `${step === 'full' ? 'full' : 'new'}${tilt}`
-  if (!years.has(key)) years.set(key, meetings(YEAR[step], step === 'full' ? 180 : 0, tilt))
-  return years.get(key)!
-}
-export const yearTime = (step: StepId, year: number) => mix(Date.UTC(YEAR[step], 0, 1), Date.UTC(YEAR[step] + 1, 0, 1) - 60_000, year)
-
 /** The new Moon that shows the tilt best: the one whose shadow flies past the Earth at the greatest distance. */
 export const widest = (() => { let m: Meeting | null = null; return () => m ??= yearOf('new', 1).reduce((a, b) => Math.abs(b.miss) > Math.abs(a.miss) ? b : a) })()
 
@@ -92,6 +82,7 @@ export class Theatre {
   private sight = 0
   private far = 0
   private flat = 0
+  private settledTilt = ''
   private slid = 0
   private wide = 1
   private tall = 1
@@ -126,6 +117,7 @@ export class Theatre {
     const box = this.host.getBoundingClientRect()
     if (box.width < 2 || box.height < 2) return
     this.wide = box.width; this.tall = box.height
+    this.settledTilt = ''
     this.stage.resize(box.width, box.height)
   }
 
@@ -141,11 +133,12 @@ export class Theatre {
   private outside(): Space {
     if (this.space) return this.space
     const s = this.space = new Space({ time: 0, eclipse: null, camera: nearEarth(8, 0, .5, .5), track: 0, cones: 0, dusk: 0, chain: 0, orbit: 0, rays: 0, flat: 0, clouds: .8, night: 1, glow: 1, tilt: 1, apart: 1, pin: null, pinSize: .02 })
-    for (const name of ['day', 'night', 'cloud', 'moon'] as const) this.loader.load(PICTURES[name], map => { if (this.closed) return; s.picture(name, map); if (name === 'day') this.sample(map.image as HTMLImageElement) })
+    for (const name of ['day', 'night', 'cloud', 'moon'] as const) this.loader.load(PICTURES[name], map => { if (this.closed) return; this.settledTilt = ''; s.picture(name, map); if (name === 'day') this.sample(map.image as HTMLImageElement) })
     if (this.stars.length) this.farStars(s)
     return s
   }
   private farStars(s: Space) {
+    this.settledTilt = ''
     const list = this.stars.filter(star => star.mag < 5.4), at = new Float32Array(list.length * 3), look = new Float32Array(list.length * 4), tilt = 23.4393 * RAD
     list.forEach((star, i) => {
       const x = Math.cos(star.dec) * Math.cos(star.ra), y = Math.cos(star.dec) * Math.sin(star.ra), z = Math.sin(star.dec), ey = y * Math.cos(tilt) + z * Math.sin(tilt), ez = -y * Math.sin(tilt) + z * Math.cos(tilt)
@@ -179,12 +172,21 @@ export class Theatre {
   private step(now: number) {
     const delta = Math.min(.1, (now - this.last) / 1000); this.last = now
     if (delta <= 0) return
+    if (!this.live.still) this.seconds += delta
+    this.onTick(delta)
+    // The calendar can be paused indefinitely. Once the camera, shadows
+    // and dissolve have settled there is no reason to render the scene.
+    const { mode, step, year, playing, still, hand } = this.live
+    const settled = mode === 'tilt' && step !== 'far' && !playing && !this.from &&
+      this.since > (still ? .1 : 2.8) && this.flat === Number(step === 'flat')
+    const frame = settled ? [step, year, hand.yaw, hand.pitch, hand.zoom].join('/') : ''
+    if (frame && frame === this.settledTilt) return
+    this.settledTilt = frame
+    // Only moving frames should affect the screen resolution budget.
     if (this.stage.fine.tick(delta)) { this.stage.cap = this.cap; this.counted = 0; this.slow = 0 }
     // A machine that cannot keep up gets a slightly softer picture instead of a jerky one.
     this.slow = mix(this.slow || delta, delta, .06); this.counted++
     if (this.counted > 70 && this.slow > .027 && this.cap > .85) { this.cap = this.cap > 1.6 ? 1.5 : this.cap > 1.2 ? 1.15 : .85; this.stage.cap = this.cap; this.counted = 0; this.slow = 0 }
-    if (!this.live.still) this.seconds += delta
-    this.onTick(delta)
     this.paint(delta); this.stage.fine.show(this.stage.gl)
   }
 
@@ -202,7 +204,10 @@ export class Theatre {
     this.sight = l.still || delta > .4 ? (l.scope ? 1 : 0) : T.MathUtils.damp(this.sight, l.scope ? 1 : 0, 3.4, delta)
     const k = ease(T.MathUtils.clamp(this.sight * 1.02 - .01, 0, 1)), wide = this.gaze(view, sunY, skylineY, ax), h = l.hand
     // In the telescope the Sun fills about half of the free width.
-    const tight = aspect < 1 ? .5334 / share / aspect : 1.62, zoom = aspect < 1 ? 17 : 14
+    // The sky in the upper half of a small upright phone can be slightly
+    // wider than it is tall. Still fit the eyepiece to the phone's width.
+    const tight = aspect < 1 || (l.mode === 'play' && this.narrow) ? .5334 / share / aspect : 1.62
+    const zoom = aspect < 1 ? 17 : 14
     s.gaze = {
       azimuth: view.azimuth + h.yaw * mix(1, .02, k), altitude: T.MathUtils.clamp(mix(wide.altitude, view.altitude, k) + h.pitch * mix(1, .02, k), -30, 89),
       fov: T.MathUtils.clamp(Math.exp(mix(Math.log(wide.fov), Math.log(tight), k)) / h.zoom, k > .5 ? .35 : 18, 104), ax, ay: mix(wide.ay, discY, k),
@@ -247,13 +252,14 @@ export class Theatre {
         aim = here && a && b ? overShadow(here, b.sub(a), new T.Vector3().setFromMatrixColumn(space.turned, 2), T.MathUtils.clamp(this.far - Math.log2(l.hand.zoom) * .3, .2, 1), narrow ? .5 : .60, narrow ? .60 : .56, narrow) : this.camera ?? nearEarth(4, 0, .5, .5)
         aim = turned(aim, l.hand.yaw * RAD, l.hand.pitch * RAD, 1); travel = 0
       } else {
-        s.eclipse = null; s.track = 0; s.clouds = .7; s.pin = null; s.tilt = 1
+        s.eclipse = null; s.track = 0; s.clouds = .7; s.pin = null
         const far = l.step === 'far', full = l.step === 'full', kind = full ? 'full' : 'new'
         if (!far && this.raysOf !== kind) { space.setRays(yearOf(l.step, 1), yearOf(l.step, 0), full); this.raysOf = kind }
-        this.flat = l.still ? (l.step === 'flat' ? 1 : 0) : T.MathUtils.damp(this.flat, l.step === 'flat' ? 1 : 0, 2.2, delta)
-        s.flat = ease(T.MathUtils.clamp(this.flat * 1.01, 0, 1)); s.time = far ? widest().time : yearTime(l.step, l.year)
+        const target = Number(l.step === 'flat')
+        this.flat = l.still || full || far || Math.abs(this.flat - target) < .01 ? target : T.MathUtils.damp(this.flat, target, 3.2, delta)
+        s.flat = ease(this.flat); s.tilt = 1 - s.flat; s.time = far ? widest().time : yearTime(l.step, l.year)
         const fast = (now: number, to: number) => l.still ? to : T.MathUtils.damp(now, to, 2.4, delta)
-        const moon = placeAt(s.time).moon, pull = far ? outAt(l.stretch) : 1, there = pull > .97, away = moon.length()
+        const moon = placeAt(s.time, s.tilt).moon, pull = far ? outAt(l.stretch) : 1, there = pull > .97, away = moon.length()
         if (far) { s.apart = (BESIDE / away) ** (1 - pull); moon.multiplyScalar(s.apart) }
         s.cones = fast(s.cones, far && there ? 1 : 0); s.dusk = fast(s.dusk, full ? 1 : 0); s.orbit = fast(s.orbit, far && there ? 1 : 0); s.rays = fast(s.rays, far ? 0 : 1)
         // Earth after Earth falls into the gap right behind the Moon.
@@ -262,8 +268,8 @@ export class Theatre {
         else if (full) aim = nearShadow(narrow ? 23.5 : 14.5, 60.5, narrow ? .5 : .62, narrow ? .54 : .44)
         else aim = nearEarth(narrow ? 21 : 13.5, 0, narrow ? .5 : .62, narrow ? .565 : .47)
         aim = turned(aim, l.hand.yaw * RAD, l.hand.pitch * RAD, l.hand.zoom)
-        const step = `${l.step === 'flat' ? 'new' : l.step}`
-        if (step !== this.stepKey) { if (this.stepKey && this.camera) { this.from = this.camera; this.since = 0; this.long = 2.2 } else this.long = 0; this.stepKey = step }
+        const step = tiltStop(l.step)
+        if (step !== this.stepKey) { if (!l.still && this.stepKey && this.camera) { this.from = this.camera; this.since = 0; this.long = 1.45 } else this.long = 0; this.stepKey = step }
         travel = this.long
       }
       const k = this.from && travel ? T.MathUtils.clamp(this.since / travel, 0, 1) : 1
@@ -284,12 +290,12 @@ export class Theatre {
     const at = this.glide(l.play, delta), time = story ? story.timeAt(at) : track[0] + (track[1] - track[0]) * at
     this.pane = narrow ? { sky: { x: 0, y: 0, w: 1, h: .545 }, globe: { x: 0, y: .545, w: 1, h: .455 } } : { sky: { x: 0, y: 0, w: .66, h: 1 }, globe: { x: .66, y: 0, w: .34, h: 1 } }
     const { sky, globe } = this.pane
-    if (narrow) this.skyState(delta, l.eclipse, l.place, time, sky, .77, .985, .5, short ? .86 : .84, short ? .24 : .3)
-    else this.skyState(delta, l.eclipse, l.place, time, sky, .36, .78, .66, .46)
+    if (narrow) this.skyState(delta, l.eclipse, l.place, time, sky, .77, .985, short ? .75 : .5, short ? .82 : .84, short ? .24 : .3)
+    else this.skyState(delta, l.eclipse, l.place, time, sky, .36, .78, this.wide <= 720 ? .75 : .66, .46)
     const space = this.outside(), s = space.state
     s.time = time; s.eclipse = e; s.track = 1; s.cones = s.dusk = s.chain = s.orbit = s.rays = 0; s.clouds = .35; s.tilt = 1; s.pin = l.place; s.pinSize = .028
     const mid = (track[0] + track[1]) / 2, c = runAt(e, mid) ?? { lat: 0, lon: 0 }
-    const face = space.onGround(T.MathUtils.clamp(mix(c.lat, l.place.lat, .35), -60, 60), c.lon), aim = overPlace(face, narrow ? 7.5 : 8.4, .5, narrow ? .275 : .45)
+    const face = space.onGround(T.MathUtils.clamp(mix(c.lat, l.place.lat, .35), -60, 60), c.lon), aim = overPlace(face, narrow ? (short ? 8.9 : 7.5) : 8.4, .5, narrow ? (short ? .235 : .275) : .45)
     this.camera = s.camera = turned(aim, l.globe.yaw * RAD, l.globe.pitch * RAD, l.globe.zoom)
     return [{ painter: this.sky, pane: sky }, { painter: space, pane: globe }]
   }
@@ -309,7 +315,13 @@ export class Theatre {
       at.set('miss', space.spotOn(up.clone().multiplyScalar(widest().miss)))
     }
     if (l.mode === 'tilt' && l.step !== 'far') { at.set('earth', space.spotOn(new T.Vector3(0, l.step === 'full' ? 0 : -1.25, 0))); at.set('shade', space.spotOn(new T.Vector3(this.narrow ? 63 : 67, .1, 0))) }
-    if (l.mode === 'tilt') at.set('sun', l.step !== 'far' ? this.tall < 510 && !this.narrow ? { x: .53, y: .27 } : { x: this.narrow ? .14 : .40, y: this.narrow ? (l.step === 'full' ? .40 : l.step === 'flat' && this.tall < 700 ? .635 : .505) : l.step === 'full' ? .335 : .385 } : this.narrow ? { x: .26, y: .465 } : this.tall < 510 ? { x: .29, y: .72 } : { x: .075, y: .585 })
+    if (l.mode === 'tilt') {
+      // One anchor for both solar paths, in the gap between the northward misses and the planet.
+      const far = l.step === 'far', full = l.step === 'full'
+      if (this.narrow) at.set('sun', far ? { x: .26, y: .465 } : { x: .18, y: full ? .4 : this.tall < 700 ? .62 : .49 })
+      else if (this.tall < 510) at.set('sun', far ? { x: .29, y: .72 } : { x: .59, y: full ? .23 : .285 })
+      else at.set('sun', far ? { x: .075, y: .585 } : { x: .42, y: full ? .335 : .385 })
+    }
     if (l.mode === 'play') {
       const p = space.spotOn(space.onGround(l.place.lat, l.place.lon)), g = this.pane.globe
       at.set('place', p && { x: g.x + p.x * g.w, y: g.y + p.y * g.h, hidden: p.hidden })

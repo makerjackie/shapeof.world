@@ -43,6 +43,8 @@
   color: #ffe9cf; background: #231607d9; box-shadow: 0 2px 14px #01040940;
 }
 .typhoon-probe span[data-below='true'] { transform: translate(-50%, 17px); }
+.typhoon-probe span[data-side='right'] { transform: translate(18px, -50%); }
+.typhoon-probe span[data-side='left'] { transform: translate(calc(-100% - 18px), -50%); }
 .typhoon-profile { display: block; flex-basis: 100%; width: 216px; max-width: 216px; overflow: visible; }
 .typhoon-profile path { fill: none; stroke: #bcdef18c; }
 .typhoon-profile polyline { fill: none; stroke: var(--wk-accent); stroke-width: 2; stroke-linejoin: round; }
@@ -77,6 +79,7 @@
   .wk:has(.typhoon-canvas) .wk-tools, .wk:has(.typhoon-canvas):has(.wk-transport) .wk-tools, .wk:has(.typhoon-canvas):has(.wk-transport > p) .wk-tools { right: 10px; bottom: calc(var(--wk-rail) + 5px); }
   .wk:has(.typhoon-canvas) .wk-tools .wk-round { width: 36px; height: 36px; }
   .typhoon-profile, .typhoon-trace { display: none; }
+  .wk:has(.typhoon-canvas) .wk-transport .wk-round { width: 36px; height: 36px; }
 }
 /* Three weather readings stack on the smallest landscape screens. Keep
    scrubbing clear of the last value and align it with the scene on the right. */
@@ -102,7 +105,7 @@
 
 /* The peak ring is solid only at the measured maximum. Keep the flight
    shortcut and the optional return link together on compact screens. */
-.typhoon-probe[data-peak] .range { stroke: #ffc476; stroke-width: 2; stroke-dasharray: none; }
+.typhoon-probe .peak, .typhoon-probe[data-peak] .range { fill: none; stroke: #ffc476; stroke-width: 2; stroke-dasharray: none; }
 .typhoon-probe[data-peak] .pin { fill: #ffbc65; stroke: white; }
 .typhoon-probe[data-peak] .dot { fill: #362010; }
 .typhoon-probe[data-peak] span { color: #261a0c; background: #ffdba5; }

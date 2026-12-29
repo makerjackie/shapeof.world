@@ -56,9 +56,10 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
     const { x, y, r } = p
     const measuring = view.mode === 'real' && view.step === 'signal'
     const row = inRow(view)
-    const w = Math.min(150, Math.max(note ? 90 : 40, entry.width)) * .5 + 2, h = note ? 20 : measuring ? 22 : row ? 10 : 14
+    const w = Math.min(150, Math.max(note ? 90 : 44, entry.width)) * .5 + 2, h = note ? 20 : measuring ? 22 : 19
     const wide = row ? uprightIn(frame) : measuring && frame.w < frame.h
     // Keep the Moon's tap area off the draggable ruler, particularly in portrait.
+    const end = row && (id === 'earth' || id === 'moon')
     const side = measuring ? Number(id === 'moon') : row ? BODY_IDS.indexOf(id) % 2 : 0
     const preferred = (wide ? 2 : 0) + side
     // Retain the chosen side during a size change. Reconsider it if the
@@ -66,12 +67,22 @@ export function labelBodies(names: Names, slots: Slots, view: View, frame: Frame
     // The rings of Saturn cross its sides, so its name goes beyond them, or to a corner when they lie across a phone.
     const ringed = row && id === 'saturn'
     const previous = (!measuring || entry.rulerVertical === wide) && !(ringed && Number(entry.last) < 4) ? entry.last : undefined
-    const choices = [previous, ...(ringed ? wide ? [5, 4, 6, 7] : [8, 9, 4, 5] : [preferred]), ...(wide ? [2, 3, 0, 1] : [0, 1, 2, 3]), 4, 5, 6, 7]
+    const sides = wide ? [2, 3, 0, 1] : [0, 1, 2, 3]
+    const aroundRings = wide ? [5, 4, 6, 7] : [8, 9, 4, 5]
+    const choices = ringed ? [previous, ...aroundRings, 6, 7]
+      : [previous, ...(end ? [2, 3] : [preferred]), ...sides, 4, 5, 6, 7]
     let placed = false
     for (const i of choices) {
       if (i === undefined) continue
-      const [dx, dy] = dirs[i], gap = Math.max(r, selected && inner ? 18 : row ? 5 : 3) * (i >= 8 ? RINGS : i >= 4 ? .76 : 1)
-      const cx = x + dx * (gap + w + 3), cy = y + dy * (gap + h + 3)
+      const [dx, dy] = dirs[i]
+      // With seven planets touching, leave room for the *next* disc as well.
+      const acrossRow = wide ? dx !== 0 : dy !== 0
+      const gap = Math.max(r, end && acrossRow ? 26 : selected && inner ? 18 : row ? 5 : 3) * (i >= 8 ? RINGS : i >= 4 ? .76 : 1)
+      let cx = x + dx * (gap + w + 3), cy = y + dy * (gap + h + 3)
+      // The Earth and Moon can be only a few pixels from the edges of a short phone.
+      // Move their names clear of the neighbouring discs, keeping the marker on the body.
+      if (end && !dx) cx = clamp(cx, w + 3, width - w - 3)
+      if (end && !dy) cy = clamp(cy, h + 3, height - h - 3)
       const b = { left: cx - w, top: cy - h, right: cx + w, bottom: cy + h }
       if (b.left < 2 || b.right > width - 2 || b.bottom > height || b.top < 0 || occupied.some(block => overlap(b, block))) continue
       if (marks.some(mark => mark.id !== id && blocksMark(b, mark))) continue
