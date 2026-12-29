@@ -35,6 +35,10 @@
 .bianzhong-mark .wk-pin::after { background: #ffe8a8; width: 8px; height: 8px; box-shadow: 0 0 9px #ffb326; }
 .bianzhong-mark[data-active='true'] .wk-pin::before { background: #efb45199; transform: scale(1.14); }
 .bianzhong-mark .wk-pin:is(:hover, :focus-visible)::before { background: #bf80279c; }
+.bianzhong-mark:not(.bianzhong-grip):active .wk-pin::before {
+  background: #ffa833a3;
+  box-shadow: 0 0 0 1.5px #ffedbf, 0 0 13px #ee9c26f0;
+}
 .bianzhong-mark[data-study='true'] .wk-pin::before {
   background: #281006db; box-shadow: 0 0 0 1.5px #ffefbb, 0 1px 8px #190b03ca;
 }
@@ -93,5 +97,107 @@
 }
 @media (hover:none) {
   .bianzhong-mark .wk-pin:not(:focus-visible) span { display: none; }
+}
+
+.bianzhong-hall, .bianzhong-mark { touch-action: none; user-select: none; -webkit-user-select: none; }
+.bianzhong-hall:is([data-act=round],[data-act=tune]) { cursor: grab; }
+.bianzhong-hall[data-act=cast] { cursor: pointer; }
+.bianzhong-hall:is([data-act=round],[data-act=tune]):active { cursor: grabbing; }
+.bianzhong-mark { opacity: 0; }
+.bianzhong-mark.bianzhong-grip { cursor: ew-resize; }
+.bianzhong-mark.bianzhong-grip[data-place=stone] { cursor: ns-resize; }
+.bianzhong-mark.bianzhong-grip > svg {
+  position: absolute; z-index: 3; pointer-events: none; top: 11px; left: 11px; width: 24px; height: 24px;
+  color: #ffe8b5; filter: drop-shadow(0 1px 3px #0e0100a8);
+}
+.bianzhong-mark.bianzhong-grip .wk-pin { cursor: inherit; }
+.bianzhong-mark.bianzhong-grip .wk-pin::before {
+  width: 35px; height: 35px; background: #2c1b0dc4;
+  box-shadow: 0 0 0 1px #ffe7b988, 0 3px 12px #24110470;
+}
+.bianzhong-mark.bianzhong-grip .wk-pin::after { content: none; }
+.bianzhong-mark.bianzhong-grip:active { opacity: 0 !important; }
+.bianzhong-mark.bianzhong-grip .wk-pin span { bottom: 51px; }
+.bianzhong-decay,.bianzhong-tuning {
+  font-size: clamp(13px,1.04cqw,18px); color: #efd6ae;
+  margin-top: 1em; width: clamp(210px,24cqw,370px);
+}
+:is(.bianzhong-decay,.bianzhong-tuning) svg { display: block; width: 100%; color: #f8c071; overflow: visible; }
+:is(.bianzhong-decay,.bianzhong-tuning) svg path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.25; }
+.bianzhong-decay span { display: block; margin-top: 5px; }
+.bianzhong-tuning svg .bianzhong-current { stroke: #fff3dc; }
+.bianzhong-tuning svg circle { fill: #ffeeca; filter: drop-shadow(0 0 4px #ffbf50); }
+.bianzhong-tuning[data-tuned=true] svg { filter: drop-shadow(0 0 5px #f5b24d); }
+.bianzhong-tuning div { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; gap: .54em; white-space: nowrap; }
+.bianzhong-tuning div span:first-child { color: #fff5da; }
+.bianzhong-title .wk-actions:empty { display: none; }
+.bianzhong-title .wk-actions { gap: 10px 20px; }
+.bianzhong-title .wk-actions .wk-action { font-size: clamp(14px,1.2cqw,19px); }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .bianzhong-decay,.bianzhong-tuning { width: 55cqw; margin-top: .46em; }
+  .bianzhong-tuning { min-width: min(226px,77cqw); }
+  .bianzhong-decay { display:flex; width: 100%; gap: 1em; align-items: center; }
+  .bianzhong-decay svg { width: min(47cqw,238px); }
+  .bianzhong-title .wk-actions { margin-top: .36em; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .bianzhong-decay,.bianzhong-tuning { width: 26cqw; margin-top: 6px; font-size: 12px; }
+  .bianzhong-tuning { min-width: min(211px,36cqw); }
+  .bianzhong-title.wk-title:is(.bianzhong-title-tune,.bianzhong-title-round) { top: 17%; max-width: 36cqw; }
+  .bianzhong-title.wk-title .wk-actions { margin-top: 6px; }
+}
+
+/* Keep the keys smaller than the space between two antinodes, even
+   on a narrow screen. The bronze around each key is touchable too. */
+.bianzhong-mark.bianzhong-key { left: -19px; top: -19px; }
+.bianzhong-mark.bianzhong-key .wk-pin { width: 38px; height: 38px; }
+.bianzhong-key .wk-pin::before, .bianzhong-key .wk-pin::after { translate: var(--strike,0 0); }
+.bianzhong-mark.bianzhong-key .wk-pin::before {
+  width: clamp(13px,1.42cqw,24px); height: clamp(13px,1.42cqw,24px);
+  background: #41190180; box-shadow: 0 0 0 1px #ffdc83,0 0 9px #ffa92599;
+}
+.bianzhong-mark.bianzhong-key .wk-pin::after { width: clamp(4px,.47cqw,9px); height: clamp(4px,.47cqw,9px); }
+.bianzhong-mark.bianzhong-key .wk-pin span { bottom: 105%; }
+.bianzhong-keys { margin-top: 6px; font-size: clamp(13px,1.06cqw,18px); color: #f1d3a5; }
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .bianzhong-title.wk-title:is(.bianzhong-title-rack,.bianzhong-title-play):not(.is-opening) {
+    top: max(8.5cqh,56px); max-width: 68cqw;
+  }
+  .bianzhong-title.wk-title:is(.bianzhong-title-rack,.bianzhong-title-play) h2 {
+    font-size: clamp(26px,min(3.58cqw,5.6cqh),78px);
+  }
+  .bianzhong-title.wk-title:is(.bianzhong-title-rack,.bianzhong-title-play) > p { max-width: 54cqw; }
+  .bianzhong-title:is(.bianzhong-title-rack,.bianzhong-title-play) .wk-actions {
+    position: absolute; top: 10px; left: calc(100% + 35px); margin-top: 0; width: max-content;
+  }
+}
+@container (max-height:510px) and (orientation:landscape) {
+  .bianzhong-title.wk-title:is(.bianzhong-title-rack,.bianzhong-title-play):not(.is-opening) {
+    top: max(54px,12.8cqh); max-width: 53cqw;
+  }
+  .bianzhong-title.wk-title:is(.bianzhong-title-rack,.bianzhong-title-play) h2 {
+    margin: 4px 0 2px;
+    font-size: 5.8cqh;
+  }
+  .bianzhong-title:is(.bianzhong-title-rack,.bianzhong-title-play) .wk-actions {
+    position: absolute; left: calc(100% + 14px); width: max-content; top: 0;
+  }
+  .bianzhong-title.wk-title:is(.bianzhong-title-rack,.bianzhong-title-play) > p { max-width: 48cqw; }
+}
+@media (pointer:coarse) {
+  .bianzhong-keys { display: none; }
+  .bianzhong-mark.bianzhong-key .wk-pin::before { width: 10px; height: 10px; }
+}
+
+.bianzhong-swipe { display: none; }
+@container (max-width: 624px) and (orientation: portrait) {
+  .bianzhong-swipe { display: block; margin-top: .35em; color: #f2d8ab; font-size: 13px; }
+  .bianzhong-mark.bianzhong-key .wk-pin::before { width: 14px; height: 14px; }
+  .bianzhong-key .wk-pin span { display: none; }
+}
+@container (max-height:510px) and (orientation: landscape) {
+  .bianzhong-decay { display: block; }
+  .bianzhong-decay svg { width: 100%; }
+  .bianzhong-decay span { white-space: nowrap; }
 }
 

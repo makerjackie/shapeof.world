@@ -1,135 +1,127 @@
-import { BellRinging, Waveform } from '@phosphor-icons/react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowCounterClockwise, ArrowsInLineHorizontal, ArrowsOutLineHorizontal, ArrowsVertical, BellRinging,
+  Circle, Cube, Equalizer, Fire, MusicNotes, Play, Rows, Stop, Waveform,
+} from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
-import { useShareCapture } from '~/components/experiences/useShareableState'
-import { Pin, StepBar, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useShareableState } from '~/components/experiences/useShareableState'
+import { Action, Pin, StepBar, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
-import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
-import { useWorldReducedMotion } from '~/lib/world-motion'
-import { loadCasting } from './load'
-import { FACE, HZ, SIDE, STRIKES, type Strike } from './model'
-import { BellScene, type Act, type Selection } from './scene'
-import { BronzeVoice } from './sound'
+import { First, Ringing, Tuning } from './Readings'
+import { useGestures } from './gestures'
+import { FACE, SIDE, START_CENTS, STRIKES } from './model'
+import { KEYS, LIMIT, pitchKey, share, type Act } from './performance'
+import { PLAYABLE } from './register'
+import type { Mark } from './scene'
+import { useChimes } from './useChimes'
 import './styles/bianzhong.css'
-
-type Turn = Selection & { heard: number }
-const opening: Turn = { act: 'hear', struck: null, when: 0, heard: 0 }
-const mark = (mode: Strike) => mode === FACE ? 1 : 2
 
 export function Bianzhong({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
-  const { muted } = useSiteBgm()
-  const reduced = useWorldReducedMotion()
-  const [turn, setTurn] = useState(opening)
-  const [ready, setReady] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const middle = useRef<HTMLDivElement>(null)
-  const right = useRef<HTMLDivElement>(null)
-  const scene = useRef<BellScene | null>(null)
-  const voice = useRef<BronzeVoice | null>(null)
-  const encore = useRef(0)
-  const { act, struck, heard } = turn
-  const both = heard === 3
-  const seeing = act === 'see'
-
-  useShareCapture(useCallback(() => scene.current?.snapshot() ?? null, []))
-  useEffect(() => {
-    const abort = new AbortController()
-    const hush = () => {
-      if (document.hidden) {
-        window.clearTimeout(encore.current)
-        voice.current?.stop()
-      }
-    }
-    document.addEventListener('visibilitychange', hush)
-    loadCasting(abort.signal).then(art => {
-      if (abort.signal.aborted) { art.dispose(); return }
-      scene.current = new BellScene(canvas.current!, art, { face: middle.current!, side: right.current! })
-      setReady(true)
-    }).catch(error => {
-      if (!abort.signal.aborted) {
-        console.error(error)
-        setFailed(true)
-      }
-    })
-    return () => {
-      document.removeEventListener('visibilitychange', hush)
-      window.clearTimeout(encore.current)
-      abort.abort()
-      voice.current?.dispose()
-      voice.current = null
-      scene.current?.dispose()
-      scene.current = null
-    }
-  }, [])
-
-  useLayoutEffect(() => { if (ready) scene.current?.select(turn, reduced) }, [turn, ready, reduced])
-  useEffect(() => { if (muted) voice.current?.stop() }, [muted])
-
-  function strike(mode: Strike, enter = false) {
-    window.clearTimeout(encore.current)
-    const when = performance.now()
-    setTurn(prev => ({
-      act: enter ? 'see' : prev.act, struck: mode, when,
-      heard: (enter ? 0 : prev.heard) | mark(mode),
-    }))
-    if (getSiteBgmController().isMuted()) return
-    voice.current ??= new BronzeVoice()
-    voice.current.hit(mode)
-  }
-
-  function again() {
-    window.clearTimeout(encore.current)
-    voice.current?.stop()
-    setTurn(opening)
-  }
-
-  function demonstrate() {
-    strike(heard === 1 ? SIDE : FACE)
-    if (!heard) encore.current = window.setTimeout(() => strike(SIDE), 1340)
-  }
-
-  const question = tx('一口钟，怎么有两个音？')
-  const answer = tx('扁扁的钟口，有两种抖法')
+  const c = useChimes()
+  const gestures = useGestures(c)
+  const {turn,recording,playing} = c
+  const {act,struck,heard,round,opened,cents} = turn
+  const both = heard===3, circular = round===1, shut = opened===null
   const chapters = [
-    { id: 'hear', label: tx('敲两下'), icon: BellRinging },
-    { id: 'see', label: tx('看它抖'), icon: Waveform },
+    { id:'hear', label:tx('敲两下'), icon:BellRinging },
+    { id:'see', label:tx('看它抖'), icon:Waveform },
+    { id:'round', label:tx('压圆它'), icon:Circle },
+    { id:'tune', label:tx('磨一磨'), icon:Equalizer },
+    { id:'cast', label:tx('拆开范'), icon:Cube },
+    { id:'rack', label:tx('一整架'), icon:Rows },
+    { id:'play', label:tx('你来奏'), icon:MusicNotes },
   ] as const
-  const steps: Step<Act>[] = [
-    { id: 'hear', chapter: 'hear', title: question, enter: again, show: demonstrate },
-    { id: 'see', chapter: 'see', title: answer, enter: () => strike(FACE,true), show: demonstrate },
-  ]
-  const names = { face: tx('正中'), side: tx('旁边') }
-  const hearing = !struck ? tx('敲敲曾侯乙编钟上的两个金点。开声音更好。')
-    : both ? tx('旁边的音，比正中高了近一个小三度。')
-    : struck === FACE ? tx('再敲旁边，听听音有多高。') : tx('再敲正中，听听音有多低。')
-  const watching = !both ? tx('金砂处几乎不动。再敲旁边试试。')
-    : struck === SIDE ? tx('金砂移到正中。旁边抖得更快，音就更高。')
-    : tx('金砂移到旁边。正中抖得更慢，音就更低。')
-  const note = seeing
-    ? <div className="bianzhong-rate">{reduced ? tx('振幅放大示意，定格在起伏最大时') : tx('振动放慢 1000 倍，振幅放大示意')}</div>
-    : struck && <div className="bianzhong-pitches" aria-live="polite">
-        {STRIKES.map(mode => (heard & mark(mode)) !== 0 && (
-          <span key={mode} data-place={mode} data-lit={struck === mode}>{names[mode]} <b>{HZ[mode]}</b> {tx('赫兹')}</span>
-        ))}
-      </div>
+  const titles = {
+    hear:tx('一口钟，怎么有两个音？'),
+    see:tx('扁扁的钟口，有两种抖法'),
+    round:tx('把钟口压圆呢？'),
+    tune:tx('音高了，就磨薄一点'),
+    cast:tx('土里藏着一口钟'),
+    rack:tx('听，六十五口钟'),
+    play:tx('接着奏'),
+  }
+  const steps: Step<Act>[] = chapters.map(({id})=>({
+    id,chapter:id,title:titles[id],enter:()=>c.enter(id),
+    show:id==='play' || id==='rack' ? undefined : c.show,
+    seconds:id==='play' ? 14 : id==='rack' ? 10 : 7,
+  }))
+  const done = {hear:both,see:both,round:turn.compared,tune:cents<=0,cast:!shut,rack:true,play:true}
+
+  const text = {
+    hear:!struck ? tx('敲敲曾侯乙编钟上的两个金点。开声音更好。')
+      : both ? tx('旁边的音，比正中高了近一个小三度。')
+      : struck===FACE ? tx('再敲旁边，听听音有多高。') : tx('再敲正中，听听音有多低。'),
+    see:!both ? tx('金砂处几乎不动。再敲旁边试试。')
+      : struck===SIDE ? tx('金砂移到正中。旁边抖得更快，音就更高。')
+      : tx('金砂移到旁边。正中抖得更慢，音就更低。'),
+    round:circular ? tx('敲哪儿都一样高，余音叠在一起。往外拉回去试试。')
+      : round>0 ? tx('钟口越圆，两个音就越近。')
+      : tx('把钟口两头往里推，再敲两个金点。'),
+    tune:cents<0 ? tx('磨掉的补不回来。')
+      : cents===0 ? tx('两条线合上了，音准了。再磨就低了。')
+      : tx('沿槽上下磨，正中的音就低了。到金线就停。'),
+    cast:shut ? tx('点开陶范，看看刚铸好的钟。') : tx('外范留下花纹，内芯留出钟腔。'),
+    rack:tx('从最低到最高，跨了五个多八度。'),
+    play:playing==='call' ? tx('听我奏半句，再由你接下去。')
+      : playing==='answer' ? tx('这是你敲的曲子。')
+      : recording.length>=LIMIT ? tx('已经记满 120 个音了。')
+      : recording.length ? tx('敲过的音都记下了，可以重放，也可以分享。')
+      : tx('敲敲这五口钟。你敲的这段会自动记下。'),
+  }
+  const title = act==='play' && playing==='call' ? tx('我先起个头')
+    : act==='play' && playing==='answer' ? tx('听听这一段')
+    : act==='hear' ? titles.hear.replace('，','，\n') : titles[act]
+  useShareableState({
+    state:share(turn,recording),
+    summary:act==='play' && recording.length ? tx('我用曾侯乙编钟奏了一小段。') : text[act],
+    question:titles[act],
+  })
+
+  function pin(id: Mark,label: string,kind='strike') {
+    const Arrow = id==='stone' ? ArrowsVertical : circular ? ArrowsOutLineHorizontal : ArrowsInLineHorizontal
+    return <div key={'pin-'+id} ref={el=>{ if (el) c.targets.current[id]=el; else delete c.targets.current[id] }}
+      className={`bianzhong-mark bianzhong-${kind}`} data-ready={c.ready} data-active={id===struck}
+      data-place={id} data-study={act==='see'} {...gestures(id)}
+      onClickCapture={e=>{ if (e.detail) e.stopPropagation() }}>
+      <Pin label={label} onClick={()=>c.tap(id)}/>
+      {kind==='grip' && <Arrow aria-hidden="true"/>}
+    </div>
+  }
 
   return (
-    <WorldStage id="bianzhong" label={question} controls={controls} shade="none">
-      <canvas className="bianzhong-hall" ref={canvas} aria-label={tx('悬在木厅中的曾侯乙编钟')} onClick={event => {
-        const { left, top } = event.currentTarget.getBoundingClientRect()
-        const mode = scene.current?.pick(event.clientX-left, event.clientY-top)
-        if (mode) strike(mode)
-      }}/>
-      <WorldTitle key={act} className="bianzhong-title" opening={!seeing}
-        title={seeing ? answer : question.replace('，','，\n')} text={failed ? tx('三维画面加载失败，请刷新。') : seeing ? watching : hearing}
-        more={note}/>
-      {STRIKES.map(mode => <div key={mode} ref={mode === FACE ? middle : right}
-        className="bianzhong-mark" data-ready={ready} data-active={mode === struck} data-place={mode} data-study={seeing}>
-        <Pin label={mode === FACE ? tx('敲正中') : tx('敲旁边')} onClick={() => strike(mode)}/>
-      </div>)}
-      <StepBar world="bianzhong" label={tx('一钟双音')} chapters={chapters} steps={steps} now={act} shown={both}/>
+    <WorldStage id="bianzhong" label={titles.hear} controls={controls} shade="none">
+      <canvas className="bianzhong-hall" data-act={act} ref={c.canvas} aria-label={tx('悬在木厅中的曾侯乙编钟')} {...gestures()}/>
+      <WorldTitle key={act} className={`bianzhong-title bianzhong-title-${act}`} opening={act==='hear'}
+        title={title} text={c.failed ? tx('三维画面加载失败，请刷新。') : text[act]}
+        more={<>
+          {(act==='hear' || act==='see') && <First turn={turn} reduced={c.reduced}/>}
+          {act==='round' && <Ringing turn={turn}/>}
+          {act==='tune' && <Tuning cents={cents}/>}
+          {act==='cast' && <div className="bianzhong-rate">{tx('中层三组一号钟，范和芯共 126 块，分块示意')}</div>}
+          {act==='play' && !playing && <div className="bianzhong-swipe">{tx('左右拖动换钟')}</div>}
+          {act==='play' && <div className="bianzhong-keys">{tx('正中 A S D F G　旁边 Q W E R T')}</div>}
+        </>}>
+        {act==='tune' && cents<START_CENTS && <Action outline icon={Fire} onClick={c.recast}>{tx('再铸一口')}</Action>}
+        {act==='cast' && !shut && <Action outline icon={ArrowCounterClockwise} onClick={c.show}>{tx('合回去')}</Action>}
+        {act==='rack' && <Action outline icon={playing ? Stop : Play}
+          onClick={()=>playing ? c.stop() : c.sweep()}>{playing ? tx('停下') : tx('听一遍')}</Action>}
+        {act==='play' && <>
+          <Action outline icon={playing ? Stop : Play} onClick={()=>playing ? c.stop() : c.replay()}>
+            {playing ? tx('停下') : recording.length ? tx('重放') : tx('听开头')}
+          </Action>
+          {recording.length>0 && <Action icon={ArrowCounterClockwise} onClick={c.clear}>{tx('重新奏')}</Action>}
+        </>}
+      </WorldTitle>
+      {['hear','see','round'].includes(act) && STRIKES.map(mode=>pin(mode,mode===FACE ? tx('敲正中') : tx('敲旁边')))}
+      {act==='round' && <>
+        {pin('left',circular ? tx('向左拉开') : tx('向右推圆'),'grip')}
+        {pin('right',circular ? tx('向右拉开') : tx('向左推圆'),'grip')}
+      </>}
+      {act==='tune' && cents>=0 && pin('stone',tx('上下磨一磨'),'grip')}
+      {act==='cast' && shut && pin('cast',tx('拆开陶范'))}
+      {act==='play' && PLAYABLE.flatMap((_,i)=>STRIKES.map(mode=>pin(`key${pitchKey(i,mode)}`,
+        (mode===FACE ? tx('敲正中') : tx('敲旁边'))+' '+KEYS[mode][i],'key')))}
+      <StepBar world="bianzhong" label={tx('一钟双音')} chapters={chapters} steps={steps} now={act} shown={done[act]}/>
     </WorldStage>
   )
 }

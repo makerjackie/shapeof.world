@@ -1,40 +1,59 @@
 import * as T from 'three'
 import { Fine } from '~/lib/fine-screen'
+import { Lens, TILT, axis, castOffset, castSize, soft } from './camera'
+import { Ensemble } from './ensemble'
+import { Grinding, groove } from './grinding'
+import { SEATS } from './layout'
 import type { Casting } from './load'
+import { Mould } from './mould'
 import { bronze, hall } from './materials'
-import { FACE, HZ, SIDE, SLOWDOWN, STRIKES, STRIKE, SWELL, displacement, profile, strikeAt, type Strike } from './model'
+import {
+  FACE, HZ, SIDE, SLOWDOWN, START_CENTS, STRIKES, STRIKE, SWELL, displacement,
+  profile, rim, strikeAt, type Point, type Strike,
+} from './model'
+import { pitchKey, start, type Act, type Turn } from './performance'
+import { PLAYABLE } from './register'
 
-export type Act = 'hear' | 'see'
-export type Selection = { act: Act; struck: Strike | null; when: number }
-type Targets = Record<Strike, HTMLDivElement>
-const { sin, cos } = Math
+export const LEAD = .108
+export type Mark = Strike | 'left' | 'right' | 'stone' | 'cast' | `key${number}`
+export type Targets = Partial<Record<Mark,HTMLDivElement>>
 const lerp = T.MathUtils.lerp
-const soft = (x: number) => T.MathUtils.smoothstep(x,0,1)
-const origin = new T.Vector3()
+const hook = new T.Vector3(0,1.146,.161)
+const suspended = hook.clone().applyAxisAngle(axis,TILT)
 
 export class BellScene {
   private readonly gl: T.WebGLRenderer
-  private readonly fine = new Fine(.49)
+  // At 1440 × 900 start at native resolution. The shared sampler can
+  // raise it after a sustained run with frame time to spare.
+  private readonly fine = new Fine(.32)
   private readonly scene = new T.Scene()
-  private readonly camera = new T.PerspectiveCamera(28,1,.025,18)
+  private readonly lens = new Lens()
+  private readonly camera = this.lens.camera
   private readonly pivot = new T.Group()
   private readonly metal: ReturnType<typeof bronze>
   private readonly room: ReturnType<typeof hall>
   private readonly hammer: T.Mesh
+  private readonly grinding: Grinding
+  private mould?: Mould
+  private ensemble?: Ensemble
+  private castingLoad?: Promise<void>
+  private rackLoad?: Promise<void>
   private readonly resize = new ResizeObserver(() => this.fit())
-  private readonly centre = new T.Vector3()
-  private readonly localEye = new T.Vector3()
   private readonly normal = new T.Vector3()
-  private readonly screen = { face: new T.Vector2(), side: new T.Vector2() }
+  private readonly projected = new T.Vector3()
+  private readonly screen = new Map<Mark,T.Vector2>()
   private readonly carry = new T.Vector2()
   private w = 0
   private h = 0
-  private pose: Selection = { act: 'hear', struck: null, when: 0 }
+  private pose = start('hear')
   private calm = false
-  private movedAt = -1e5
-  private from = 0
-  private study = 0
+  private first = true
+  // The opening poster probes the canvas every 64 ms and verifies the
+  // next frame. WebGL can discard the drawing buffer after compositing.
+  private initialFrames = 14
   private wasSide = 0
+  private wasRound = 0
+  private changed = 0
   private last = 0
   private request = 0
   private disposed = false
@@ -44,29 +63,57 @@ export class BellScene {
     private readonly art: Casting,
     private readonly pins: Targets,
   ) {
-    this.gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    this.gl = new T.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' })
     this.room = hall(art)
     this.metal = bronze(art)
-    this.scene.add(this.room.mesh, this.pivot)
-    this.pivot.rotation.x = -Math.atan2(.28,.96)
+    this.pivot.renderOrder = 2
+    this.scene.add(this.room.mesh,this.pivot)
     for (const part of art.body) this.pivot.add(new T.Mesh(part,this.metal.material))
     this.hammer = new T.Mesh(art.wood,this.metal.material)
-    this.pivot.add(this.hammer)
+    this.grinding = new Grinding(this.metal.uniforms.stone.value)
+    this.grinding.group.renderOrder = this.pivot.renderOrder
+    this.pivot.add(this.hammer,this.grinding.group)
     this.resize.observe(canvas)
     this.fit()
     document.addEventListener('visibilitychange',this.wake)
-    canvas.addEventListener('webglcontextrestored',this.wake)
+    canvas.addEventListener('webglcontextrestored',this.restore)
   }
 
-  select(selection: Selection, reduced: boolean) {
-    if (selection.act !== this.pose.act) {
-      this.from = this.study
-      this.movedAt = performance.now()
+  prepare(act: Act) {
+    if (act==='cast' && !this.mould) {
+      return this.castingLoad ??= this.art.loadMould().then(geometry=>{
+        if (this.disposed) { geometry.dispose(); return }
+        this.mould = new Mould(geometry,this.art.depth,this.metal.uniforms.stone.value)
+        this.pivot.add(this.mould.mesh)
+      })
     }
-    if (selection.when !== this.pose.when) {
+    if ((act==='play' || act==='rack') && !this.ensemble) {
+      return this.rackLoad ??= this.art.loadRack().then(art=>{
+        if (this.disposed) { art.dispose(); return }
+        const ensemble = new Ensemble(art,this.metal.uniforms.stone.value)
+        try {
+          ensemble.prepare(this.gl,this.camera)
+        } catch (error) {
+          ensemble.dispose()
+          throw error
+        }
+        this.ensemble = ensemble
+        ensemble.root.visible=false
+        this.scene.add(ensemble.root)
+      })
+    }
+  }
+
+  select(selection: Turn, reduced: boolean, performing: boolean) {
+    this.lens.listen(performing,this.first || reduced)
+    this.lens.select(selection.act,this.first || reduced)
+    if (selection.when!==this.pose.when || selection.act!==this.pose.act) {
+      this.changed = performance.now()
       this.carry.copy(this.metal.uniforms.deflection.value)
       this.wasSide = this.metal.uniforms.side.value
     }
+    if (selection.act==='round') this.wasRound = selection.round
+    this.first = false
     this.calm = reduced
     this.pose = selection
     this.wake()
@@ -79,110 +126,230 @@ export class BellScene {
     this.h = h
     this.room.uniforms.aspect.value = w/h
     const ratio = Math.min(devicePixelRatio||1, 2, Math.sqrt(4.2e6/(w*h)))
-    this.gl.setPixelRatio(this.fine.ratio(w,h,ratio))
-    this.gl.setSize(w,h,false)
+    const scale = this.fine.ratio(w,h,ratio)
+    if (this.gl.getPixelRatio()!==scale || this.canvas.width!==Math.floor(w*scale) ||
+      this.canvas.height!==Math.floor(h*scale)) this.gl.setDrawingBufferSize(w,h,scale)
     this.wake()
   }
 
-  /** Continuous orbit down to the mouth. Framing is independent of field
-   * of view, so the two strike targets always use the same perspective. */
-  private frame(t: number) {
-    const { w, h, camera, pivot } = this
-    const aspect = w/h
-    const portrait = aspect < .91 || (w<=720 && h>510)
-    const short = !portrait && h<=510
-    const az = lerp(.39,.156,t), el = lerp(-.134,-.935,t)
-    const close = 1-soft((aspect-.92)/.48)
-    const cx = portrait ? .505 : short ? lerp(.665,.684,t) : .666+.044*close
-    const cy = portrait ? lerp(.588,.622,t) : short ? lerp(.477,.505,t) : lerp(.478,.513,t)
-    const compact = soft((780-h)/160)
-    const span = portrait
-      ? Math.max(lerp(1.94+.25*compact,1.58+.12*compact,t),lerp(.909,1.045,t)/aspect)
-      : Math.max(lerp(short?1.74:1.525,short?1.24:1.12,t),lerp(1.60,1.82,t)/aspect)
-    const range = span/(2*Math.tan(camera.fov*Math.PI/360))
-    this.centre.set(0,lerp(.53,.322,t),0)
-    this.localEye.set(sin(az)*cos(el),sin(el),cos(az)*cos(el)).multiplyScalar(range).add(this.centre)
-    pivot.updateMatrixWorld()
-    camera.position.copy(this.localEye).applyMatrix4(pivot.matrixWorld)
-    camera.lookAt(this.centre.applyMatrix4(pivot.matrixWorld))
-    camera.setViewOffset(w,h,w*(.5-cx),h*(.5-cy),w,h)
-    camera.updateMatrixWorld()
-    this.metal.uniforms.eye.value.copy(this.localEye)
+  private swing(age: number) {
+    // Hold the suspension point still as the body recoils.
+    const { force,struck,act } = this.pose
+    const t = Math.max(age,0)
+    const swing = this.calm || act==='tune' || t>1.8 ? 0 : .019*force*Math.sin(t*6.06)*Math.exp(-t*2.06)
+    const turn = struck===SIDE ? .68 : 0
+    const g = this.pivot
+    g.rotation.set(TILT+swing*(1-turn),0,-swing*turn)
+    const cast = this.lens.casting
+    const scale = Math.pow(castSize,cast)
+    g.scale.setScalar(scale)
+    g.position.copy(hook).applyQuaternion(g.quaternion).negate().add(suspended)
+      .multiplyScalar(scale).addScaledVector(castOffset,cast)
+    g.updateMatrixWorld()
+    this.metal.uniforms.eye.value.copy(this.camera.position).sub(g.position)
+      .applyQuaternion(g.quaternion.clone().invert()).divideScalar(scale)
+  }
+
+  private target(strike: Strike, face: number, side: number) {
+    const { angle,height } = STRIKE[strike]
+    return this.pose.act==='round'
+      ? rim(angle,this.pose.round,lerp(height,.038,this.lens.mix.round))
+      : strikeAt(strike,face,side)
   }
 
   private hit(strike: Strike, age: number, face: number, side: number) {
     const { angle, height } = STRIKE[strike]
-    const { nx, nz } = profile(angle,height)
+    let { nx, nz } = profile(angle,height)
+    const { force, act, round } = this.pose
     const head = this.hammer
-    const hit = strikeAt(strike,face,side)
-    this.metal.uniforms.impact.value.set(...strikeAt(strike),age)
-    head.visible = !this.calm && age < .565
+    this.metal.uniforms.impact.value.set(...this.target(strike,0,0),age<0 || act==='tune' ? 100 : age)
+    head.visible = !this.calm && age<.58 && age>=-LEAD && act!=='tune'
     if (!head.visible) return
-    // Short rebound along the local strike normal, then drop the wrist.
-    // The head must clear the rim before it starts to turn.
-    const recoil = 1-Math.exp(-age*21)
-    const down = Math.max(0,(age-.068)/.497)**2.23
-    const turn = Math.atan2(nx,nz) + (strike===FACE ? -.235 : .239)*recoil
-    this.normal.set(nx,.1,nz).normalize()
-    head.position.set(...hit).addScaledVector(this.normal,.003+.125*recoil+.28*down)
-    head.position.x += (strike===FACE ? .28 : .49)*down
-    head.position.y -= .079*recoil+1.07*down
-    head.rotation.set(-.1+.16*recoil+.32*down,turn,.87-.128*recoil-.23*down,'YXZ')
+    const inbound = Math.max(0,-age/LEAD)
+    const t = Math.max(0,age)
+    const ease = 1-Math.exp(-t*15)
+    // The first excursion is very small, then the wrist withdraws.
+    const bounce = .032*Math.sin(Math.min(Math.PI,t*24))*Math.sqrt(force)
+    const away = Math.max(0,(t-.095)/.475)**2.4 + inbound**1.75
+    const low = this.lens.mix.round
+    nx = lerp(nx,Math.sin(angle),round)
+    nz = lerp(nz,Math.cos(angle),round)
+    const turn = Math.atan2(nx,nz)+(strike===FACE ? -.227 : .238)*(ease+inbound)
+    this.normal.set(nx,.08-.48*low,nz).normalize()
+    head.position.set(...this.target(strike,face,side))
+      .addScaledVector(this.normal,.002+bounce+.116*ease+.33*away)
+    head.position.x += (strike===FACE ? .34 : .58)*away
+    head.position.y -= .082*ease+1.23*away
+    head.rotation.set(-.08+.53*low+.16*ease+.32*away,turn,.87-.128*ease-.23*away,'YXZ')
     head.updateMatrix()
     this.metal.uniforms.woodToBell.value.copy(head.matrix)
   }
 
-  private placePins(age: number) {
-    const { x: a, y: b } = this.metal.uniforms.deflection.value
-    for (const strike of STRIKES) {
-      origin.set(...strikeAt(strike,a,b)).applyMatrix4(this.pivot.matrixWorld).project(this.camera)
-      const p = this.screen[strike].set((1+origin.x)*this.w*.5,(1-origin.y)*this.h*.5)
-      const clear = this.calm || strike!==this.pose.struck ? 1 : soft((age-.076)/.127)
-      this.pins[strike].style.opacity = String(clear)
-      this.pins[strike].style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0)`
-    }
+  private at(point: Point) {
+    const v=this.projected.set(...point).applyMatrix4(this.pivot.matrixWorld).project(this.camera)
+    return new T.Vector2((1+v.x)*this.w*.5,(1-v.y)*this.h*.5)
   }
 
-  /** The whole small patch of bronze around a mark is touchable. */
+  private pin(name: Mark,p: T.Vector2,opacity=1,dx=0,dy=0) {
+    this.screen.set(name,p)
+    const el = this.pins[name]
+    if (!el) return
+    const outside=p.x<11 || p.x>this.w-11 || p.y<0 || p.y>this.h
+    el.style.visibility=outside?'hidden':''
+    el.style.opacity = String(opacity)
+    if (name.startsWith('key')) el.style.setProperty('--strike',`${-dx}px ${-dy}px`)
+    el.style.transform = `translate3d(${(p.x+dx).toFixed(2)}px,${(p.y+dy).toFixed(2)}px,0)`
+  }
+
+  private placePins(age: number) {
+    const { x:a,y:b } = this.metal.uniforms.deflection.value
+    const { act,round } = this.pose
+    this.screen.clear()
+    if (act==='play' && this.ensemble) PLAYABLE.forEach(({row},i)=>{
+      const points = STRIKES.map(strike=>{
+        const pos=this.ensemble!.point(row,strike,this.camera)
+        return new T.Vector2(this.w*.5*(1+pos.x),this.h*.5*(1-pos.y))
+      })
+      // Keep gold at the physical strike sites. Enlarge the finger areas
+      // outwards. At the widest phone view divide above/below instead.
+      const span = points[1].x-points[0].x
+      const x = span<25 ? 0 : Math.max(0,19-span/2)
+      const y = span<25 ? Math.max(0,19-(points[1].y-points[0].y)/2) : 0
+      STRIKES.forEach((strike,j)=>{
+        const sign = j===0 ? -1 : 1
+        this.pin(`key${pitchKey(i,strike)}`,points[j],soft((this.lens.mix.play-.72)/.28),sign*x,sign*y)
+      })
+    })
+    if (act==='hear' || act==='see' || act==='round') {
+      for (const strike of STRIKES) {
+        const clear = this.calm || strike!==this.pose.struck ? 1 : soft((age-.076)/.127)
+        this.pin(strike,this.at(this.target(strike,a,b)),clear)
+      }
+      if (act==='round') {
+        this.pin('left',this.at(rim(-Math.PI/2,round)),this.lens.mix.round)
+        this.pin('right',this.at(rim(Math.PI/2,round)),this.lens.mix.round)
+      }
+    }
+    if (act==='tune') {
+      this.pin('stone',this.at(this.grinding.centre.toArray()),soft((this.lens.mix.tune-.71)/.29))
+    }
+    if (act==='cast') this.pin('cast',this.at([0,.681,.353]),this.lens.mix.cast)
+  }
+
+  slide(dx: number) {
+    this.lens.slide(dx/this.w)
+    this.wake()
+  }
+
+  illuminate(row: number,strike: Strike,force: number,follow=false) {
+    if (follow) this.lens.revealKey(SEATS[row-1].x)
+    this.ensemble?.strike(row,performance.now(),strike,force,this.calm)
+    this.wake()
+  }
+
+  pan(row: number) {
+    if (!this.ensemble) return 0
+    return T.MathUtils.clamp(this.ensemble.point(row,FACE,this.camera).x*.7,-.77,.77)
+  }
+
+  private restore = () => {
+    this.ensemble?.reset()
+    this.initialFrames = 14
+    this.wake()
+  }
+
+  get pushDistance() {
+    return Math.min(this.w,this.h)*.195
+  }
+
+  get strokeDistance() {
+    return Math.max(64,this.at(groove(0)).distanceTo(this.at(groove(1))))
+  }
+
+  /** The small patch of bronze around a mark is touchable, too. */
   pick(x: number, y: number) {
     const point = new T.Vector2(x,y)
-    const { face, side } = this.screen
-    const a = point.distanceTo(face), b = point.distanceTo(side)
-    if (Math.min(a,b) > Math.max(29,face.distanceTo(side)*.56)) return null
-    return a<=b ? FACE : SIDE
+    const {act} = this.pose
+    const face = this.screen.get(FACE), side = this.screen.get(SIDE)
+    if (face && side) {
+      const a = point.distanceTo(face), b = point.distanceTo(side)
+      if (Math.min(a,b)<=Math.max(26,face.distanceTo(side)*.54)) return a<=b ? FACE : SIDE
+    }
+    if (act==='round') {
+      for (const id of ['left','right'] as const) {
+        const pos = this.screen.get(id)
+        if (pos && point.distanceTo(pos)<this.pushDistance*1.41) return id
+      }
+    }
+    if (act==='tune') {
+      const p = this.screen.get('stone')
+      if (p && Math.abs(p.x-x)<this.strokeDistance*.65 && Math.abs(p.y-y)<this.strokeDistance*1.1) return 'stone'
+    }
+    if (act==='cast') return 'cast'
+    if (act==='play') {
+      let which: Mark | null = null, distance = Math.max(48,Math.min(this.w,this.h)*.189)
+      for (const [key,pos] of this.screen) {
+        const d=Math.hypot((point.x-pos.x)*1.51,point.y-pos.y)
+        if (d<distance) { which=key; distance=d }
+      }
+      return which
+    }
+    return null
   }
 
   private draw(now: number) {
-    const { struck, act, when } = this.pose
-    const age = struck ? Math.max(0,(now-when)/1000) : 100
-    const to = act === 'see' ? 1 : 0
-    const turn = this.calm ? 1 : soft((now-this.movedAt)/1180)
-    const t = this.study = lerp(this.from,to,turn)
+    const { struck,act,when,stone,cents,filed } = this.pose
+    const age = struck ? (now-when)/1000 : 100
+    const moving = this.lens.look(this.w,this.h,now)
+    const {mix} = this.lens
     const u = this.metal.uniforms
-    u.study.value = this.room.uniforms.study.value = t
-    u.side.value = lerp(this.wasSide, struck === SIDE ? 1 : 0, this.calm ? 1 : soft(age/.4))
-    this.frame(t)
-
-    const amount = struck && act === 'see' ? (this.calm ? -SWELL : displacement(struck,age)) : 0
-    const fade = this.calm ? 0 : 1-soft(age/.16)
-    const face = this.carry.x*fade+(struck===FACE ? amount*t : 0)
-    const side = this.carry.y*fade+(struck===SIDE ? amount*t : 0)
+    u.study.value = mix.see
+    this.room.uniforms.study.value = mix.see+mix.round+mix.tune
+    const since = struck ? age : (now-this.changed)*.001
+    u.side.value = lerp(this.wasSide, struck===SIDE ? 1 : 0, this.calm ? 1 : soft(since/.4))
+    u.roundness.value = this.wasRound*mix.round
+    u.polish.value = mix.tune
+    u.ground.value = (START_CENTS-cents)/START_CENTS
+    this.swing(age)
+    const amount = struck && act==='see' ? (this.calm ? -SWELL : displacement(struck,age)) : 0
+    const fade = this.calm ? 0 : 1-soft(since/.16)
+    const face = this.carry.x*fade+(struck===FACE ? amount*mix.see : 0)
+    const side = this.carry.y*fade+(struck===SIDE ? amount*mix.see : 0)
     u.deflection.value.set(face,side)
-    this.hit(struck ?? FACE,this.calm ? 100 : age,face,side)
+    this.hit(struck ?? FACE,age,face,side)
+    this.grinding.draw(stone,filed,now,soft((mix.tune-.58)/.42),this.calm,this.gl.getPixelRatio())
+    u.abrasive.value.copy(this.grinding.centre)
+    const splitting = this.mould?.draw(now,this.pose.opened,mix.cast,u.eye.value,this.calm,act==='cast')
+    u.hot.value = soft((mix.cast-.24)/.72)
+    this.room.uniforms.heat.value = u.hot.value
+    const weight = mix.rack+mix.play
+    const enter = soft((weight-.16)/.334)
+    const ringing = this.ensemble?.draw(this.gl,this.camera,now,weight,mix.play,this.calm,enter,this.lens.casting)
+    this.room.uniforms.veil.value = 1-enter
+    this.room.mesh.visible = enter<1
+    this.pivot.visible = enter<1
     this.placePins(age)
     this.gl.render(this.scene,this.camera)
     this.fine.show(this.gl)
     if (this.calm) return false
-    const duration = struck && act==='see' ? 3*SLOWDOWN/HZ[struck] : 1.35
-    return age<duration || turn<1
+    // Use the pause after the core falls. This only prepares the next
+    // view offscreen. Direct links and fast navigation can still request it.
+    if (act==='cast' && this.pose.opened!==null && !splitting && !moving &&
+      this.initialFrames<=1 && !this.rackLoad) {
+      void this.prepare('rack')?.catch(()=>{ this.rackLoad=undefined })
+    }
+    const duration = struck && act==='see' ? 3*SLOWDOWN/HZ[struck] : 1.8
+    return age<duration || ringing || splitting || moving || now-filed<680
   }
 
   private paint = (now: number) => {
     this.request = 0
-    if (document.hidden || !this.w || this.disposed) return
+    if (document.hidden || !this.w || this.first || this.disposed) return
     if (this.last>0 && this.fine.tick((now-this.last)/1000)) this.fit()
     this.last = now
-    if (this.draw(now)) this.wake()
+    const moving = this.draw(now)
+    if (this.initialFrames>0) this.initialFrames--
+    if (moving || this.initialFrames>0) this.wake()
     else this.last = 0
   }
 
@@ -200,8 +367,11 @@ export class BellScene {
     this.disposed = true
     cancelAnimationFrame(this.request)
     document.removeEventListener('visibilitychange',this.wake)
-    this.canvas.removeEventListener('webglcontextrestored',this.wake)
+    this.canvas.removeEventListener('webglcontextrestored',this.restore)
     this.resize.disconnect()
+    this.ensemble?.dispose()
+    this.mould?.dispose()
+    this.grinding.dispose()
     this.metal.dispose()
     this.room.dispose()
     this.art.dispose()

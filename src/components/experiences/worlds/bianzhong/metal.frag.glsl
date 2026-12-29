@@ -5,6 +5,11 @@ uniform sampler2D inlayMap;
 uniform vec3 eye;
 uniform vec4 impact;
 uniform float study;
+uniform vec3 abrasive;
+uniform float polish;
+uniform float ground;
+uniform float hot;
+uniform float roundness;
 uniform float side;
 varying vec3 origin;
 varying vec3 moved;
@@ -49,6 +54,7 @@ vec3 windows(vec3 r, float rough, float shade) {
 
 void main() {
   float kind=finishData.x;
+  if(kind>6.5 && kind<7.5 && hot>.025) discard;
   vec3 v = normalize(eye-moved);
   // Carry the interpolated rest normal round as the lip changes curvature.
   vec3 before = normalize(cross(dFdx(origin),dFdy(origin)));
@@ -89,7 +95,8 @@ void main() {
     q = vec2(atlas.x,.013+.052*(1.165-p.y)/.045);
     carved=true;
   }
-  float height=.18, wire=0., crease=0.;
+  float height=.18, crease=0.;
+  vec3 wire=vec3(0.);
   if(carved){
     height=heightAt(q);
     // Half the texel footprint in each axis, never less than one texel.
@@ -104,7 +111,14 @@ void main() {
     crease=clamp(height-(a+b+c+d)*.25,-.22,.24);
     float burnish = smoothstep(.38,.79,height+crease);
     wear = max(wear,.52*burnish);
-    if(kind<.5 && p.z>0.) wire=sat(texture2D(inlayMap,atlas).r*1.62);
+    if(kind<.5 && p.z>0.) {
+      vec2 letters=(atlas-vec2(.45,.04))/vec2(.36,.768);
+      wire=texture2D(inlayMap,letters,-.43).rgb;
+      vec2 delta=vec2(1./1440.,1./3072.);
+      vec2 groove=vec2(texture2D(inlayMap,letters+vec2(delta.x,0.)).g-texture2D(inlayMap,letters-vec2(delta.x,0.)).g,
+        texture2D(inlayMap,letters+vec2(0.,delta.y)).g-texture2D(inlayMap,letters-vec2(0.,delta.y)).g);
+      n=normalize(n+.52*(groove.x*tangent+groove.y*down));
+    }
   }
   // Scalloped chase-work on the curved bronze loop.
   if (kind>5.5 && kind<6.5 && p.z>.12 && (p.y<1.087 || p.z<.183)) {
@@ -159,10 +173,66 @@ void main() {
   color+=inner*wear*wear*vec3(1.,.61,.254)*(.07+.24*sat(-n.y))*(.33+.94*grit.x);
   color+=sun*(.065+.62*rim+.35*direct)*pow(wear,3.)*(.44+grit.y);
   color+=vec3(.034,.031,.028)*inner*pow(sat(dot(n,normalize(vec3(-.83,-.43,.65)))),5.)*(1.-smoothstep(.22,.65,p.y));
+  if(inner>.5) {
+    // A dark but visible shoulder. No sky or specular sun in the blind end.
+    color=mix(color,vec3(.004,.003,.0019)*(.56+grain),smoothstep(.61,.91,p.y));
+  }
+  if(inner>.5 && origin.y<.86) {
+    // Warm light from the mouth, raking across the eight inner ridges.
+    float rear=1.-step(0.,origin.z);
+    float dist=(atlas.x-.5)*3.141593;
+    float sector=fract(dist*1.27324+.5)-.5;
+    float s=sector*1.84;
+    float rise=origin.y-.2*(1.-sin(dist)*sin(dist));
+    float taper=smoothstep(.0,.056,rise)*(1.-smoothstep(.22,.43,rise));
+    float edge=s+.026*(pits.r-.5)+.015*(grit.x-.5)+.04*(rise-.21)*(rise-.21);
+    float atGroove=rear*float(abs(dist)<.36);
+    float depth=mix(.53+.17*cos(dist*8.),mix(.21,1.,ground),polish*atGroove);
+    float channel=(1.-smoothstep(.056,.169,abs(edge)))*taper;
+    float cut=channel*depth;
+    float scrape=.5+.5*sin(2750.*s+sin(288.*p.y)*.21+1.8*pits.g+6.*bloom.a);
+    float striae=texture(stone,p*vec3(16.,.293,8.),-.8).y;
+    float toolmarks=mix(.3+.99*striae,.28+1.24*scrape,.43);
+    float height=origin.y;
+    float windowLight=(1.-smoothstep(.065,.408,abs(.89*p.x-.63*height+.246)))*(1.-smoothstep(.37,.77,height));
+    float streak=abs(p.x-.32*height+.142+.041*(mottling.z-.5));
+    float band=exp(-18.*streak);
+    float grazing=.063+.39*windowLight+.13*(1.-smoothstep(.29,.66,height))+.84*band;
+    float ridge=exp(-69.*abs(edge-.11))*taper;
+    vec3 bronzeWall=mix(vec3(.116,.051,.017),vec3(.23,.124,.045),grain);
+    vec4 pores=texture(stone,p*42.+grit.gba*.017,-.84);
+    float blotch= .36*mottling.y+.26*pits.r+.23*grit.x+.15*pores.a;
+    float pitsDark=1.-.73*smoothstep(.67,.79,pores.a*.47+grit.g*.28+pits.b*.25);
+    vec3 cinder=mix(vec3(.035,.024,.014),vec3(.091,.144,.093),smoothstep(.51,.68,oxide));
+    bronzeWall=mix(bronzeWall,cinder,.89*smoothstep(.48,.68,blotch));
+    bronzeWall*=(.28+.52*pits.z+.41*grit.y+.68*(pores.y-.42))*pitsDark;
+    bronzeWall*=1.-.58*exp(-29.*abs(edge+.154))*taper;
+    bronzeWall=mix(bronzeWall,vec3(.36,.22,.101)*toolmarks,cut);
+    bronzeWall+=sun*(ridge*.49*depth+cut*(.36+band)*pow(striae,5.)*1.29);
+    // A strip of light reflected from the window breaks up on exposed alloy.
+    float scuff=smoothstep(.57,.79,pores.r*.31+grit.y*.27+pits.g*.24+mottling.z*.18);
+    bronzeWall+=vec3(.62,.436,.274)*band*scuff*(1.26+.44*pits.g);
+    bronzeWall+=sky*.041*smoothstep(.37,.62,oxide)*grazing;
+    bronzeWall+=sun*pow(grit.x,7.)*.081;
+    color*=1.-.64*cut;
+    color+=vec3(.18,.119,.049)*(.25+.87*grit.r)*pow(wear,2.)*(1.-smoothstep(.08,.28,abs(p.x+.035)));
+    color+=bronzeWall*grazing*(.43+.44*polish)*(.6+.4*rear)*(1.-smoothstep(.55,.86,height))*(1.-.43*roundness);
+    color+=vec3(.016,.008,.003)*(.48+grain)*smoothstep(.25,.56,height)*(1.-smoothstep(.53,.854,height));
+  }
+  if(polish>.01 && inner>.5 && p.z<0.) {
+    vec2 q=(p.xy-abrasive.xy+vec2(-.006,-.007))/vec2(.042,.06);
+    float footprint=length(q);
+    color*=1.-.92*(1.-smoothstep(.65,1.49,footprint))*polish;
+    color*=1.-.68*polish*(1.-smoothstep(.7,1.38,length(q-vec2(.519,.29))));
+    color+=vec3(.032,.021,.015)*max(.0,1.-footprint)*polish;
+    color*=1.-.64*(1.-smoothstep(-.135,-.064,p.x))*polish;
+  }
   // The recessed gold wire is warmer and flatter than the cast highlights.
-  vec3 gold=vec3(1.,.63,.152)*(.31+.62*key*direct+.82*grit.y+.71*env.r);
-  color=mix(color,gold,wire*smoothstep(.22,.465,.58*grit.a+.42*pits.g));
-  float distanceToHit=length(origin-impact.xyz);
+  vec3 gold=vec3(1.,.585,.146)*(.88+.75*key*direct+.12*bloom.y+.53*env.r);
+  color*=1.-.71*wire.g;
+  color+=sun*.13*max(0.,wire.b-wire.g)*direct;
+  color=mix(color,gold,sat(wire.r*1.24));
+  float distanceToHit=length(mix(origin,moved,step(.001,roundness))-impact.xyz);
   float elapsed=impact.w;
   float warmth=exp(-elapsed*4.5)*exp(-25.*distanceToHit);
   color*=1.-.55*exp(-27.*elapsed-60.*distanceToHit);
@@ -188,6 +258,21 @@ void main() {
     float grains=mix(density.x,density.y,side)*smoothstep(.378,.55,dust);
     float falloff=(1.-smoothstep(.35,.61,p.y))*study;
     color+=vec3(1.,.51,.112)*falloff*(grains*(1.27+dust)+.094*mix(exp(-13.*x.x),exp(-13.*x.y),side));
+  }
+  if(hot>.0) {
+    float raised=smoothstep(.21,.64,height)+1.4*wear;
+    float cooler=pow(sat(raised*.48+.45*rust+.115*fresnel),.76);
+    float core=.392+.33*(grain-.49)-.46*cooler-.35*crease+.025*key;
+    core+=.165*sin(7.31*p.y+1.74*bloom.y-.295)+.231*(1.-nv)-.41*rust+.056*mottling.r;
+    core*=1.-.37*smoothstep(1.05,1.74,p.y);
+    float heat=sat(core+.10);
+    vec3 glow=vec3(1.83*pow(heat,3.),.184*pow(heat,5.1),.006*pow(heat,6.8));
+    vec3 bare=vec3(.043,.017,.009)*(.31+direct+rough)*(.26+.74*room);
+    bare+=sun*.22*key*pow(wear,2.)+.092*env*room;
+    bare*=1.-.68*rust;
+    glow*=.36+.75*sat(-p.x+.72-p.y*.36)+.28*max(0.,-n.y);
+    glow+=vec3(1.12,.082,.007)*max(0.,.31-height)*(.67+.91*crease);
+    color=mix(color,bare+glow*(.3+.7*room),hot);
   }
   gl_FragColor=vec4(finishColor(color),1.);
 }

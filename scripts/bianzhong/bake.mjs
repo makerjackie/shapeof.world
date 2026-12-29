@@ -81,7 +81,7 @@ export function bake(parts, draft) {
 
 /** Position in H/15360 (H/8192 for the taller hook). U/V, section angle and wall height. Octahedral
  * normal, edge polishing, visibility of the room and of the main window. */
-export async function pack(name, mesh) {
+export async function pack(name, mesh, fixedUnits=0) {
   await MeshoptEncoder.ready
   const {vertices,indices}=mesh
   const buf=new ArrayBuffer(20*vertices.length), bytes=new Uint8Array(buf), view=new DataView(buf)
@@ -91,7 +91,7 @@ export async function pack(name, mesh) {
     const s=1/(Math.abs(x)+Math.abs(y)+Math.abs(z))
     const qx=z>=0?x*s:(1-Math.abs(y*s))*(x<0?-1:1)
     const qy=z>=0?y*s:(1-Math.abs(x*s))*(y<0?-1:1)
-    const units=v.kind===7?8192:15360
+    const units=fixedUnits || (v.kind===7?8192:15360)
     view.setInt16(o,Math.round(v.p.x*units),true)
     view.setInt16(o+2,Math.round(v.p.y*units),true)
     view.setInt16(o+4,Math.round(v.p.z*units),true)
@@ -115,5 +115,30 @@ export async function pack(name, mesh) {
   const art=resolve(import.meta.dirname,'../../src/components/experiences/worlds/bianzhong/art')
   mkdirSync(art,{recursive:true})
   writeFileSync(resolve(art,name+'.bin'),data)
+}
+
+
+// Order is increasing azimuth, then increasing height. Share normals across
+// the texture seam but keep the two copies of its texture coordinates.
+export function grid(part,cols,rows,closed,make) {
+  const {indices,vertices}=part, offset=vertices.length
+  const id=(i,j)=>offset+j*(cols+1)+i
+  const p=(i,j)=>vertices[id(i,j)].p
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    vertices.push(make(i/cols,j/rows,i,j))
+    if(i*j){
+      const a=id(i-1,j-1), b=a+1, c=id(i,j),d=c-1
+      indices.push(a,b,d,d,b,c)
+    }
+  }
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const left=i>0?i-1:closed?cols-1:0, right=i<cols?i+1:closed?1:cols
+    const a=p(i,j)
+    const du=p(right,j).clone().sub(a).normalize().add(a.clone().sub(p(left,j)).normalize())
+    const dv=p(i,Math.min(rows,j+1)).clone().sub(a).normalize().add(a.clone().sub(p(i,Math.max(0,j-1))).normalize())
+    const v=vertices[id(i,j)]
+    v.normal=du.cross(dv).normalize()
+    if(v.normal.lengthSq()<.01) v.normal=new Vector3(0,1,0)
+  }
 }
 

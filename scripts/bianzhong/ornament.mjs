@@ -118,36 +118,70 @@ const cheek = [
 const faceRelief = mirror(cheek)+pearl(500,563,11,237)+pearl(500,583,5,217)
   +line('M500 590 Q490 609 500 625 Q510 609 500 590 M500 639L500 664',4,205)
 
-// Five long vertical graphs of the dedication, and the two note marks.
-// These paths are pictorial interpretations, not squeezes or font outlines.
+// Five narrow graphs in the dedicatory panel. Original line drawings after
+// the structures on the Zeng bells, including 乍 and the 日 + 寺 form read 持.
+// Each drawing has the same vertical metric. The hooks turn at sharp corners.
 const zeng = [
-  'M26 4 Q25 14 13 14 M35 5 Q37 14 49 12',
-  'M9 21 Q26 18 52 21 M7 39 Q27 45 53 40 M29 21 Q31 27 30 40',
-  'M13 25 Q15 32 22 35 M46 26 Q45 32 39 35',
-  'M12 24 L10 40 M50 24 Q54 31 50 40 M31 40L30 50',
-  'M30 49 C7 47 4 69 19 76 C33 82 51 76 49 62 C48 52 39 49 30 49 M15 64 Q28 62 44 64',
+  'M1 15 Q10 16 16 5 L16 1 M24 1 Q25 13 37 15 L41 13',
+  'M3 42 L7 23 Q17 17 33 22 L36 44 L34 54 H5 Z',
+  'M20 16 V54 M6 36 H35 M10 30 L15 38 M29 29 L25 38',
+  'M8 56 L9 88 Q17 99 31 89 L33 55 M9 74 H31',
 ].join(' ')
 const hou = [
-  'M12 5 Q28 9 45 4 C47 14 37 18 27 23',
-  'M9 22 Q12 28 23 24 L44 22 M12 18 Q10 54 7 75',
-  'M21 41 Q29 36 31 29 L31 39 L45 36 M16 50 Q36 50 54 46',
-  'M30 38 C32 56 28 67 19 76 M32 55 Q41 68 52 74 M32 48 L37 74',
+  'M5 4 L5 63 Q5 86 0 98 L-2 95',
+  'M6 11 L19 8 L33 12 L16 19 M6 24 L30 24 L39 21',
+  'M20 6 L20 32 M12 35 Q25 30 33 39 L34 73 L38 92 L41 89',
+  'M12 35 Q15 80 8 96 L6 94 M14 52 H34',
+  'M25 36 L24 60 Q23 83 15 92 M24 64 L31 89 L28 91',
 ].join(' ')
-const yi = 'M20 5 C25 15 45 21 42 34 C41 47 11 55 19 68 Q22 75 30 78'
-const zuo = 'M16 6 Q11 19 8 21 Q25 25 49 21 M23 24 Q29 29 29 39 Q32 64 28 78 M30 36 Q37 40 46 35 L43 27 M30 48 Q35 52 43 51'
+const yi = 'M14 3 L16 2 Q24 21 24 48 Q23 69 20 92 L35 92 L38 88'
+const zuo = [
+  'M7 2 Q11 22 9 55 L7 95 L34 95 L40 92',
+  'M19 3 L20 34 L17 81 L37 81 L38 77',
+  'M10 38 L25 38 L30 44 L29 67 L38 67',
+].join(' ')
 const chi = [
-  'M8 38 C5 19 10 10 18 13 Q23 19 21 38 Q16 42 8 38Z M12 26 L17 26',
-  'M35 4 Q41 15 40 21 L29 19 M39 19 L53 16 M34 10L47 9',
-  'M30 24 C43 35 42 57 38 69 L33 77 M52 28 C49 47 48 62 54 78',
-  'M27 38 Q31 43 38 40 M24 49 Q29 57 38 51',
+  'M0 24 L12 21 L12 57 L1 59 Z M1 40 L12 39',
+  'M18 4 Q24 5 27 14 L28 32 L15 34 M27 14 L39 5 M27 23 L40 17',
+  'M18 41 H41 L44 38 M30 42 L30 90 Q27 96 20 90 L16 84',
+  'M20 46 L19 64 L30 73 M41 49 L40 84 L43 95',
 ].join(' ')
-const gong = 'M29 3Q30 9 34 11 Q58 17 53 32 L50 75 M30 11 C13 12 7 19 8 34 L11 78 M33 22 C14 21 16 42 30 41 C45 39 45 22 33 22 M30 49 C12 51 16 69 29 69 C44 70 48 46 30 49'
-const zhi = 'M11 4L3 19 M16 22L3 42 M10 34L10 76 M24 9L23 21H40L42 8 M32 4L32 20 M20 33L43 29 M32 35L32 65 M23 47L25 65 M19 70L42 62 M52 6Q50 22 43 34 M49 23L60 21 M56 25Q57 54 40 78 M46 36Q49 62 61 73'
-function wire(d,x,y,w,h) {
-  return group(`translate(${x} ${y}) scale(${w/60} ${h/82})`,stroke(d,3.95,142)+stroke(d,2.3,255))
+const gong = [
+  'M19 1 L19 8 Q3 12 3 27 L5 60 Q6 82 0 97',
+  'M19 8 Q37 14 36 28 L35 69 Q34 90 42 97',
+  'M18 24 Q29 23 28 34 Q26 43 18 42 Q10 41 11 32 Q12 25 18 24 Z',
+  'M18 50 Q29 49 28 58 Q27 66 18 65 Q11 65 11 57 Q11 51 18 50 Z',
+].join(' ')
+const zhi = [
+  'M8 3 L-1 18 M11 23 L-3 43 M5 35 L4 94',
+  'M15 10 L15 24 H30 V9 M22 2 V24 M11 35 H32 L34 32',
+  'M20 35 V74 M13 48 L13 77 L29 73 M26 49 V74',
+  'M42 4 Q41 26 31 39 M38 24 L49 21 L48 26',
+  'M45 25 Q48 69 30 98 M33 43 Q39 82 51 96 L51 91',
+].join(' ')
+
+// Crop the high resolution atlas to the narrow part carrying any wire.
+// Independent coverages for the wire, the dark recess and the bevel let
+// the gold stay continuous when its width is below one display pixel.
+async function inlay() {
+  const width=1440,height=3072
+  const channels = []
+  const graphs = [
+    ...[zeng,hou,yi,zuo,chi].map((d,i)=>[d,500,82+88*i,.735]),
+    [gong,500,688,.449], [zhi,749,690,.412], [zeng,750,738,.423],
+  ]
+  for (const w of [1.19,2.45,3.3]) {
+    const drawing=graphs.map(([path,x,y,k])=>{
+      const size=k<.5?w*.86:w
+      return group(`translate(${x} ${y}) scale(${k}) translate(-20 0)`,stroke(path,size/k))
+    }).join('')
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="450 40 360 768" width="${width}" height="${height}" stroke-linecap="butt" stroke-linejoin="miter"><rect x="450" y="40" width="360" height="768" fill="black"/>${drawing}</svg>`
+    channels.push(await sharp(Buffer.from(svg)).removeAlpha().greyscale().raw().toBuffer())
+  }
+  const pixels=Buffer.alloc(width*height*3)
+  for(let i=0;i<width*height;i++)for(let j=0;j<3;j++)pixels[3*i+j]=channels[j][i]
+  await sharp(pixels,{raw:{width,height,channels:3}}).webp({lossless:true,effort:6}).toFile(art+'/gold-mask.webp')
 }
-const dedication = [zeng,hou,yi,zuo,chi].map((d,i)=>wire(d,480-i*.85+(i%2),85+i*87,40+i*1.7,74)).join('')
-const gold = dedication + wire(gong,486,689,28,44) + wire(zhi,738,698,25,40) + wire(zeng,739,744,23,39)
 
 async function raster(file, drawing, size, depth) {
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size*2}" height="${size*2}" viewBox="0 0 1000 1000" stroke-linejoin="round" stroke-linecap="round"><defs>${tile}</defs><rect width="1000" height="1000" fill="${gray(depth ? 45 : 0)}"/>${drawing}</svg>`
@@ -165,5 +199,5 @@ async function raster(file, drawing, size, depth) {
 }
 
 await raster('cast-height',faceRelief,1792,true)
-await raster('gold-mask',gold,1792,false)
+await inlay()
 

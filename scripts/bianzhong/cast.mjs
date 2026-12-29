@@ -1,40 +1,12 @@
 // Generate the shell, studs, handle, animal suspension and mallet.
 // node scripts/bianzhong/cast.mjs [--draft]
-import { CatmullRomCurve3, Vector3 } from 'three'
+import { bead, castTube, forward, part, surface, turn, up, vec } from './form.mjs'
 import { BELL, bosses, profile } from '../../src/components/experiences/worlds/bianzhong/model.ts'
-import { bake, pack } from './bake.mjs'
+import { bake, grid, pack } from './bake.mjs'
 
 const pi=Math.PI, tau=pi*2, {cos,sin}=Math
-const vec=(...args)=>new Vector3(...args)
-const up=vec(0,1,0), forward=vec(0,0,1)
-const part=()=>({vertices:[],indices:[]})
 const wall=[], interior=part(), studs=part(), fitting=part(), mallet=part()
-const surface=(p, kind=4, wear=0, u=0,v=0,angle=0,h=1) => ({p,kind,wear,u,v,angle,h})
 const draft=process.argv.includes('--draft')
-
-// Order is increasing azimuth, then increasing height. Share normals across
-// the texture seam but keep the two copies of its texture coordinates.
-function grid(part,cols,rows,closed,make) {
-  const {indices,vertices}=part, offset=vertices.length
-  const id=(i,j)=>offset+j*(cols+1)+i
-  const p=(i,j)=>vertices[id(i,j)].p
-  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-    vertices.push(make(i/cols,j/rows,i,j))
-    if(i*j){
-      const a=id(i-1,j-1), b=a+1, c=id(i,j),d=c-1
-      indices.push(a,b,d,d,b,c)
-    }
-  }
-  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-    const left=i>0?i-1:closed?cols-1:0, right=i<cols?i+1:closed?1:cols
-    const a=p(i,j)
-    const du=p(right,j).clone().sub(a).normalize().add(a.clone().sub(p(left,j)).normalize())
-    const dv=p(i,Math.min(rows,j+1)).clone().sub(a).normalize().add(a.clone().sub(p(i,Math.max(0,j-1))).normalize())
-    const v=vertices[id(i,j)]
-    v.normal=du.cross(dv).normalize()
-    if(v.normal.lengthSq()<.01) v.normal=up.clone()
-  }
-}
 
 // Wall thickness and the flare of the two xian are part of the solid. The
 // outer and inner lips share the exact boundary and normal at the join.
@@ -103,21 +75,6 @@ for(let face=0;face<2;face++) {
   }
 }
 
-// Turned parts. In a profile each row gives radius, axial position, edge
-// wear and (optionally) a separate decorative treatment.
-function turn(part,base,axis,path,segments=32,kind=4,anchor=null,flute=0) {
-  const a=axis.clone().normalize()
-  const ex=(Math.abs(a.y)>.96 ? forward : up).clone().cross(a).normalize()
-  const ez=a.clone().cross(ex)
-  grid(part,segments,path.length-1,true,(u,v,i,j)=>{
-    const [r,t,wear=0,style=kind]=path[j], angle=tau*u
-    const radius=r*(1+flute*cos(8*angle))
-    const p=base.clone().addScaledVector(a,t)
-      .addScaledVector(ex,radius*cos(angle)).addScaledVector(ez,radius*sin(angle))
-    return surface(p,style,wear,u,v,anchor?.angle,anchor?.height)
-  })
-}
-
 const mei=[
   [.043,-.006,.02],[.043,.001,.12],[.041,.003,.36],
   [.040,.007,.06],[.039,.013,.15],[.0365,.015,.51],
@@ -145,26 +102,6 @@ const yong=[
   [.048,top-.002,.32],[.047,top-.006,.18],[.046,1.115,.02],[.0002,1.11,.01],
 ]
 turn(fitting,vec(),up,yong,72,6,null,.011)
-
-// Vary the section along a tube, transporting the local basis with the curve.
-function castTube(part,path,kind=4,segments=12,steps=28,wear=.19){
-  const spline=new CatmullRomCurve3(path.map(([x,y,z])=>vec(x,y,z)))
-  const frames=spline.computeFrenetFrames(steps,false)
-  grid(part,segments,steps,true,(u,v,i,j)=>{
-    const k=v*(path.length-1), k0=Math.min(path.length-2,Math.floor(k))
-    const radius=path[k0][3]+(path[k0+1][3]-path[k0][3])*(k-k0)
-    const p=spline.getPointAt(v).addScaledVector(frames.normals[j],radius*cos(u*tau))
-      .addScaledVector(frames.binormals[j],radius*sin(u*tau))
-    return surface(p,kind,wear,u,v)
-  })
-}
-function bead(part,x,y,z,rx,ry,rz,kind=4,wear=.28,n=18){
-  grid(part,n,12,true,(u,v)=>{
-    const a=tau*u,b=(v-.5)*(pi-.004)
-    const p=vec(x+rx*cos(a)*cos(b),y+ry*sin(b),z-rz*sin(a)*cos(b))
-    return surface(p,kind,wear,u,v)
-  })
-}
 
 // Loop modelled as the curved neck of a beast. The eye and mouth are
 // separate rounded beads/ridges. A hook goes through the open loop.

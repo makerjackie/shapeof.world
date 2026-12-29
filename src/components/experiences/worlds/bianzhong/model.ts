@@ -107,3 +107,56 @@ export function displacement(mode: Strike, seconds: number) {
   return -SWELL * Math.sin(phase) * fade * fade * (3 - 2 * fade)
 }
 
+/** Circular comparison at the same sectional perimeter. Each half of the
+ * lens subtends 4 atan(b/a) on a circle of radius (a²+b²)/2b. The arch is
+ * relaxed as well, otherwise the lip would still break axial symmetry. */
+export function circularRadius(height: number) {
+  const f = Math.pow(Math.max(0, 1-height), 1.26)
+  const a = (.6+.2*f)/2, b = (.4+.2*f)/2
+  return (a*a+b*b)*2*Math.atan(b/a)/(b*Math.PI)
+}
+
+export function circularPoint(angle: number, height: number, offset=0): Point {
+  const r = circularRadius(height)+offset
+  const y = height+.10*Math.max(0,1-height/.5)**1.44
+  return [r*Math.sin(angle),y,r*Math.cos(angle)]
+}
+
+export function rim(angle: number, roundness: number, height=0, offset=0): Point {
+  const a = pointAt(angle, height, 0, 0, offset)
+  const b = circularPoint(angle, height, offset)
+  return [0,1,2].map(i => a[i]+(b[i]-a[i])*roundness) as Point
+}
+
+export type Pair = Record<Strike, number>
+export function roundPair(pair: Pair, roundness: number): Pair {
+  const middle = Math.sqrt(pair.face*pair.side)
+  const spread = (pair.side/pair.face)**((1-roundness)*.5)
+  return { face: middle/spread, side: middle*spread }
+}
+
+// The exercise starts 42 cents sharp. In the side mode the centre line
+// is a node. Working here lowers mostly the face tone (see SOURCES).
+export const START_CENTS = 42
+export const END_CENTS = -15
+export function filedPair(cents: number): Pair {
+  return {
+    face: HZ.face*2**(cents/1200),
+    side: HZ.side*2**(cents*.13/1200),
+  }
+}
+
+// Briefly let the player feel unison, then allow a deliberate further
+// pass to ruin it. Stock removal is one-way until a fresh bell is cast.
+export function grind(cents: number, travel: number) {
+  if (cents < 0) return cents
+  if (cents > 0 && cents <= travel+.65) return 0
+  return Math.max(END_CENTS, cents-travel)
+}
+
+export function intensity(pressure: number, duration: number) {
+  // A mouse (and most touchscreens) reports exactly .5 while down.
+  if (pressure > 0 && pressure !== .5) return .13+.87*Math.min(1,pressure*1.25)
+  return .21+.79*Math.exp(-Math.max(0,duration-28)/145)
+}
+

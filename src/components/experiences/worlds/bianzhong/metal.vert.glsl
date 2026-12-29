@@ -1,5 +1,7 @@
 attribute vec4 finish;
 attribute vec4 bend;
+attribute vec3 circle;
+uniform float roundness;
 uniform vec2 deflection;
 uniform mat4 woodToBell;
 uniform sampler2D depthMap;
@@ -24,6 +26,7 @@ void main() {
   bool isWood = finish.x > 7.5;
   smoothN = isWood ? mat3(woodToBell)*normal : normal;
   origin = isWood ? (woodToBell*vec4(p,1.)).xyz : p;
+  p += circle * roundness;
   p.xz += deflection.x*bend.xy + deflection.y*bend.zw;
   moved = isWood ? origin : p;
   finishData = finish;
