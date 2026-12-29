@@ -78,7 +78,8 @@ export function lookOf(water: number): Look {
 
 /** Peaks and saddles added to the line a hand draws, so that a plain swipe still becomes a range of hills. */
 export function lift(s: number, water: number, unit: number, seed: number) {
-  const x = s / unit, near = 1 - water, gap = mix(128, 205, near)
+  const x = s / unit, near = 1 - water, gap = 172
+  // The peaks stand in the same places however much water there is: only then can one see what the water does.
   let high = 0
   for (let i = Math.floor(x / gap) - 1; i <= Math.floor(x / gap) + 2; i++) {
     const at = (i + .5 + (lattice(i, seed) - .5) * .7) * gap, tall = mix(28, mix(118, 150, near), Math.pow(lattice(i, seed + 2), 1.3)), d = Math.abs(x - at) / (gap * mix(.55, .95, lattice(i, seed + 4)))
@@ -374,7 +375,7 @@ export function seat(path: readonly Pt[], water: number, unit: number, seed: num
 export function opening(paper: Paper): Marks {
   const u = unitOf(paper), { width: w, height: h } = paper, low = isLow(paper), sink = h < 700 ? .035 : 0
   const cliff = isTall(paper) ? at(paper, [1.08, .69], [.8, .72], [.5, .8]) : at(paper, [1.05, .62], [.88, .66], [.66, .82])
-  const foot = seat(cliff, .05, u, 5, w * (isTall(paper) ? .74 : .795))
+  const foot = seat(cliff, .05, u, 5, w * (isTall(paper) ? .74 : .75))
   if (isTall(paper)) return join(
     mountain(at(paper, [-.04, .47 + sink], [.5, .45 + sink], [1.06, .47 + sink]), 1, u, 3, 0, 1000, h * .14),
     mountain(at(paper, [.34, .54 + sink], [.7, .5 + sink], [1.06, .53 + sink]), .8, u, 8, .9, 1000, h * .15),

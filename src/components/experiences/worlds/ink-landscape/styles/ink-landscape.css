@@ -40,7 +40,7 @@
 .ink-old img { display: block; width: 100%; height: auto; }
 .ink-old span { position: absolute; padding: 3px 9px; border-radius: 3px; background: #fbf8f1d9; color: #25221e; font-size: 13px; line-height: 1.5; white-space: nowrap; transform: translate(-50%, -50%); }
 .ink-old figcaption { color: #5d574d; font-size: 13px; }
-.ink-old a { color: var(--wk-accent); text-underline-offset: 3px; }
+.ink-old a { display: inline-block; color: var(--wk-accent); text-underline-offset: 3px; }
 @keyframes ink-in { from { opacity: 0; filter: blur(9px); } }
 @container (max-aspect-ratio: 9/10) {
   .ink-old { top: max(30cqh, 232px); left: 0; width: 100cqw; overflow-x: auto; scrollbar-width: none; transform: none; touch-action: pan-x; }

@@ -128,7 +128,7 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
       const ridge = ridgeOf(path, live.water, u, live.seed, false), depth = lookOf(live.water).depth * u
       for (; live.laid < ridge.length; live.laid++) sheet.lay(ridgePiece(ridge[live.laid - 1], ridge[live.laid], live.water, depth, u, live.seed, 0))
     } else if (live.kind === 'pine') {
-      sheet.lay({ dabs: stroke(path.slice(-2), () => 1.4 * u, { ink: lookOf(live.water).ink * .5, water: .1, dry: .4, seed: live.seed, at: 0, pace: 1e6 }), falls: [] })
+      sheet.lay({ dabs: stroke(path.slice(-2), () => 1.4 * u, { ink: lookOf(live.water).ink * .12, water: .1, dry: .4, seed: live.seed, at: 0, pace: 1e6 }), falls: [] })
     }
   }
   const release = () => {
