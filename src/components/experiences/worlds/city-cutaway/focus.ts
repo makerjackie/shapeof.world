@@ -24,7 +24,7 @@ const gloss = `
   uniform float uPale;
   vec3 plaster(vec3 c) {
     float l = dot(c, vec3(.2126,.7152,.0722));
-    float v = mix(.40, .84, smoothstep(0., 1., sqrt(clamp(l, 0., 1.))));
+    float v = mix(.27, .80, smoothstep(0., 1., sqrt(clamp(l, 0., 1.))));
     return mix(c, v * vec3(1., .98, .945), uPale);
   }
 `

@@ -150,6 +150,10 @@
   .ca-share strong { font-size: 22px; }
   .ca-share small { font-size: 12px; }
 }
+/* The smallest ones: the longer English question stays left of the cow's nose. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk .ca-title.is-opening h1:lang(en) { max-width: 7.6em; font-size: 28px; }
+}
 /* Phones held sideways: the slices beside their name, or the words run into the bar. */
 @container (max-height: 510px) and (orientation: landscape) and (min-width: 721px) {
   .ca-pick { display: grid; grid-template-columns: 74px 1fr; column-gap: 8px; }

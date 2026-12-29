@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { press } from '~/components/experiences/world-kit/steps'
 import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, screws, speaker, strengthen, tremor } from './circuits'
-import { chapterOf, demonstrate, duration, heapAt, jump, publish, readPhone, reclaim, sequence, stepKey, walkTo, where } from './model'
+import { chapterOf, demonstrate, duration, guide, heapAt, jump, publish, readPhone, reclaim, sequence, stepKey, walkTo, where } from './model'
 import { GRAM, HEAPS, oreKg, rockAll } from './numbers'
 import { samples, smelted, Specimens } from './specimen'
 import { FitPhone } from './studio'
 import { drives, oreDetails, partIds, pullIds } from './words'
 
-describe('a phone in 49 steps', () => {
+describe('a phone in 49 stops', () => {
   const steps = sequence.map(s => ({ id: stepKey(s), chapter: chapterOf(s), show: duration(s) ? () => {} : undefined }))
   it('can enter every step independently and move on after a demonstration', () => {
     expect(steps).toHaveLength(49)
@@ -33,6 +33,18 @@ describe('a phone in 49 steps', () => {
     expect(sequence.filter(s => s.kind === 'detail')).toHaveLength(partIds.length)
     expect(sequence.filter(s => s.kind === 'remove')).toHaveLength(pullIds.length)
     for (const id of partIds) expect(!!drives[id]).toBe(!!duration({ kind: 'detail', id }))
+  })
+  it('guides a visitor in ten steps, and lets any other stop join in while it is open', () => {
+    const way = guide('intro').map(stepKey)
+    expect(way).toHaveLength(10)
+    expect([...new Set(guide('intro').map(chapterOf))]).toEqual(['open', 'inside', 'pull', 'weigh', 'rock'])
+    sequence.forEach((stop, i) => {
+      const key = stepKey(stop), here = guide(key), at = here.findIndex(s => stepKey(s) === key)
+      expect(at).toBeGreaterThanOrEqual(0)
+      expect(here).toHaveLength(way.includes(key) ? 10 : 11)
+      // Leaving a stop beside the way goes on along it, never back.
+      if (here[at + 1]) expect(sequence.indexOf(here[at + 1])).toBeGreaterThan(i)
+    })
   })
   it('preserves the view and a partially completed demonstration in a real share link', () => {
     for (const s of sequence) {

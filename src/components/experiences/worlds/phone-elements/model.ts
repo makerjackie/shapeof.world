@@ -148,6 +148,12 @@ export const sequence: readonly Stop[] = [
   ...rockIds.map(id => ({ kind: 'quarry' as const, id })),
 ]
 
+/** The way through for someone who only presses Next: what is inside, what stops working without it, how much rock it took.
+ * Everything else stays one tap away, on the parts themselves and in the list. */
+const way = new Set(['intro', 'layers', 'detail-screen', 'detail-board', 'remove-nd', 'remove-ir', 'weight-all', 'quarry-one', 'quarry-sort', 'quarry-old'])
+/** The steps on the bar. A stop beside the way joins it for as long as it is being looked at. */
+export const guide = (now: string) => sequence.filter(s => way.has(stepKey(s)) || stepKey(s) === now)
+
 /** A jump must work from every step, including a direct share link. */
 export function jump(stop: Stop, quiet: boolean): Live {
   const l = readPhone({}, quiet)

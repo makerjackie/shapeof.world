@@ -90,7 +90,6 @@
   "桥上有多少人": "People on the bridge",
   "空": "Empty",
   "挤满": "Packed",
-  "毫米数是桥顶被压弯多少，只算木头本身，没算绳结松动。画面里的人比这个数少。": "The millimetres show how far the crown bends. This counts the wood alone, not slack in the lashings. Fewer people are drawn than the number shown.",
   "自由走": "Walk",
   "坐船看两岸": "See both banks by boat",
   "随便逛逛": "Have a look around",
@@ -300,5 +299,7 @@
   "站在船头": "At the bow",
   "走到船边看看水，点岸上就下船。": "Step to the side and look at the water. Tap the bank to go ashore.",
   "左边摇杆走路，拖动看四周": "Walk with the stick, drag to look around",
-  "拖动画面 · 右键换角度 · 一直放大就落到街上": "Drag to move · right-drag to turn · zoom all the way in to land in the street"
+  "拖动画面 · 右键换角度 · 一直放大就落到街上": "Drag to move · right-drag to turn · zoom all the way in to land in the street",
+  "桥顶压弯不到 0.1 毫米。只算木头，没算绳结松动。人画少了一些。": "The top bends less than 0.1 mm. Timber only, not the give in the ropes. Fewer people are drawn.",
+  "桥顶压弯约 {n} 毫米。只算木头，没算绳结松动。人画少了一些。": "The top bends about {n} mm. Timber only, not the give in the ropes. Fewer people are drawn."
 }

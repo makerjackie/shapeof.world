@@ -37,6 +37,10 @@
   .cm-pick { right: 4cqw; left: 4cqw; bottom: calc(var(--wk-rail) + 84px); justify-content: space-between; padding: 10px 12px; transform: none; } .wk .cm-pick button { flex: 1; width: auto; } .cm-pick p { font-size: 13px; }
   .wk:has(.cm-word) .cm-count { display: none; }
 }
+/* Upright phones: the count stands above the slider, not behind it. */
+@container (max-width: 720px) and (max-aspect-ratio: 9/10) {
+  .wk:has(.wk-transport) .cm-count { bottom: calc(var(--wk-rail) + 150px); }
+}
 /* Phones held sideways. */
 @container (max-height: 510px) and (orientation: landscape) {
   .wk .cm-count { bottom: calc(var(--wk-rail) + 2px); max-width: 24cqw; }

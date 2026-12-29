@@ -9,6 +9,8 @@
 
 .ey-tag, .ey-part { position: absolute; z-index: 2; transform: translate(-50%, 9px); color: #e9dfd0; font-size: 13px; line-height: 1.3; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
 .ey-tag.is-view { color: var(--wk-accent); font-size: 14px; }
+/* Upright, the eye is right under the window. Its name stands beside it, not on the eyeball. */
+.ey-tag.is-view[data-side='before'] { transform: translate(calc(-100% - 5px), 0); }
 .ey-tag.is-star { transform: translate(-50%, -100%); color: #ffd59a; font-size: 15px; }
 .ey-part { transform: translate(-50%, 0); color: #fff8ec; font-size: 15px; font-weight: 560; }
 .ey-part[data-side='left'] { transform: translate(-80%, 0); }
