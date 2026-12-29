@@ -16,11 +16,12 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Action, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useSiteBgm } from '~/lib/site-bgm'
+import { readOption } from '~/lib/share-state'
 import { subscribeWorldPlayback } from '~/lib/world-playback'
 import { loadStock } from './hardware'
 import { Bench } from './scene'
 import { Workshop } from './workshop'
-import { CHAPTERS, type Chapter } from './pose'
+import { CHAPTERS, poseFrom, type Chapter } from './pose'
 import { LEVELS, RAW, USABLE, MANAGER } from './mechanisms'
 import './styles/lock.css'
 
@@ -28,7 +29,7 @@ export function Lock({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const canvas = useRef<HTMLCanvasElement>(null)
   const incoming = useIncomingShareState()
-  const [lock] = useState(() => new Workshop(incoming))
+  const [lock] = useState(() => new Workshop(poseFrom(incoming), !readOption(incoming, 'step', ['', ...CHAPTERS], '')))
   const [failed, setFailed] = useState(false)
   const [, refresh] = useReducer(n => n + 1, 0)
   const { muted } = useSiteBgm()

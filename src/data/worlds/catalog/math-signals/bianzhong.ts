@@ -101,7 +101,7 @@ export default {
       label: '钟上的字',
       labelEn: 'Gold in the bronze',
       body: '中间的五字隶定为「曾侯乙乍時」，读作「曾侯乙作持」。靠近钟口的「宫」和「徵曾」是两个音名。金线依照铭文结构重画。',
-      bodyEn: 'The five characters down the centre name Marquis Yi of Zeng as the owner. Near the rim, 宫 and 徵曾 name the two notes. The gold lettering is redrawn.',
+      bodyEn: 'The five characters down the centre name Marquis Yi of Zeng as the owner. Near the rim, gong and zhizeng name the two notes. The gold lettering is redrawn.',
     },
     {
       label: '哪里做了示意',

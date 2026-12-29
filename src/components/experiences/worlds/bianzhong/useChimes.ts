@@ -14,11 +14,11 @@ import { END, WALK } from './tour'
 type Playing = 'call' | 'answer' | 'sweep' | null
 
 export function useChimes() {
-  const input = useIncomingShareState()
+  const incoming = useIncomingShareState()
   const { muted } = useSiteBgm()
   const reduced = useWorldReducedMotion()
-  const [turn,setTurn] = useState(()=>readTurn(input))
-  const [recording,setRecording] = useState<Note[]>(()=>turn.act==='play' ? unpack(input) : [])
+  const [turn,setTurn] = useState(()=>readTurn(incoming))
+  const [recording,setRecording] = useState<Note[]>(()=>turn.act==='play' ? unpack(incoming) : [])
   const take = useRef(new Take(recording))
   const [offer,setOffer] = useState(recording.length>0)
   const [walk,setWalk] = useState(false)

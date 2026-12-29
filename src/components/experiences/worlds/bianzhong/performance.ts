@@ -94,15 +94,15 @@ export function share(t: Turn, notes: Note[]): ShareState {
 }
 
 export function readTurn(input: Record<string,string>): Turn {
-  const t = start(readOption(input,'step',ACTS,'hear'))
+  const t = start(readOption(input,'step',ACTS,'hear')), hit = readOption(input,'hit',['',...STRIKES],'')
   if (t.act==='cast' && input.open==='1') t.opened = -1e5
   if (t.act==='tune') {
     t.cents = readNumber(input,'cents',START_CENTS,{min:END_CENTS,max:START_CENTS})
     t.stone = readNumber(input,'stone',.28,{min:0,max:1})
   }
   if (t.act==='round') t.round = readNumber(input,'round',0,{min:0,max:1})
-  if (['hear','see','round'].includes(t.act) && (input.hit===FACE || input.hit===SIDE || t.act==='see')) {
-    t.struck = readOption(input,'hit',STRIKES,FACE)
+  if (['hear','see','round'].includes(t.act) && (hit || t.act==='see')) {
+    t.struck = hit || FACE
     t.heard = input.heard==='3' ? 3 : mark(t.struck)
     t.when = performance.now()-(t.act==='see' ? 240 : 6e3)
   }

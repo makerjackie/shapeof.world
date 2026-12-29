@@ -54,9 +54,9 @@ export class Workshop {
   private fresh: boolean
 
   private studies: Hands
-  constructor(params: Record<string, string>) {
-    this.fresh = !params.step
-    this.pose = poseFrom(params)
+  constructor(pose: Pose, fresh: boolean) {
+    this.fresh = fresh
+    this.pose = pose
     this.chapter = this.pose.step
     this.stopped = this.pose.block > 0
     this.studies = new Hands(this.pose, this.sound, (seconds, update) => this.move(seconds, update))

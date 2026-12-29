@@ -29,8 +29,9 @@ export type Status = {
 // Links from the former dashboard had no scene. In particular a stray
 // legacy flight clock must never skip the new opening shot.
 export function restore(source: Record<string, string>) {
-	const chapter = readOption(source, 'scene', CHAPTERS, 'drop')
-	const input = source.scene === chapter ? source : {}
+	const named = readOption(source, 'scene', ['', ...CHAPTERS], '')
+	const chapter = named || 'drop'
+	const input: Record<string, string> = named ? source : {}
 	const number = (key: string, fallback: number, min: number, max: number) => readNumber(input, key, fallback, { min, max })
 	const ignition = number('fire', -1, -1, 6)
 	return {
