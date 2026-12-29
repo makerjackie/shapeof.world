@@ -481,7 +481,8 @@ function Lab({ lens, opening, onRead, pins, picked, onPick, onSlow }: Props & { 
       const depth = -ball.center.applyMatrix4(eye.matrixWorldInverse).z, off = Math.max(1e-4, Math.abs(depth - shared.uFocus.value) - ball.radius)
       for (const mesh of guest.fine.meshes) mesh.visible = guest.fine.wide * scale > off * shared.uAperture.value * 0.02
     }
-    for (const { group, middle, reach } of guests.threads) {
+    for (const { group, middle, reach, veil } of guests.threads) {
+      if (veil) veil.depthWrite = visiting < 0.02
       ball.center.copy(middle).applyMatrix4(root.matrix); ball.radius = reach * scale
       group.visible = zoom < 1.5 && shared.uInside.value > 0.1 && frustum.intersectsSphere(ball)
     }
