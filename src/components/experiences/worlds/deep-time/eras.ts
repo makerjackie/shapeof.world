@@ -45,6 +45,8 @@ export class Eras {
     for (const v of [...list.slice(0, 2), ...rough, ...list.slice(2)]) { if (this.busy.size >= this.lanes) break; if (v >= 0 && v <= LAST) void this.load(v) }
     if (all) for (const gap of [20, 10, 5]) for (let v = 0; v <= LAST && this.busy.size < 2; v += gap) if (this.got.size < this.most) void this.load(v)
   }
+  /** The two pictures around the age we are on the way to, before any of those we only pass. */
+  soon(age: number) { const a = Math.min(LAST - STEP, Math.floor(Math.min(age, LAST) / STEP) * STEP); for (const v of [a, a + STEP]) void this.load(v) }
   /** The two nearest pictures at hand on either side of an age, and how far between them it is. */
   around(age: number): { a: Era; b: Era; at: number; exact: boolean } | null {
     const t = Math.min(age, LAST); let a: Era | undefined, b: Era | undefined
