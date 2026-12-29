@@ -1,82 +1,122 @@
-/* Only what the shared controls do not already do. */
-.dt-stage { position: absolute; inset: 0; background: #07090b; }
-.dt-stage canvas { width: 100%; height: 100%; cursor: grab; }
+/* Only what the shared controls do not already do. The room is dark and warm, like a hall of old globes. */
+.wk:has(.dt-stage) { --wk-glass: linear-gradient(130deg, #231e18d6, #14110edb); --wk-rule: rgba(240, 219, 178, .2); --wk-glass-shadow: 0 7px 36px #05040336, inset 0 1px #ffe9c008; --wk-soft: #d9d0c0; --wk-behind: none; }
+.dt-stage { position: absolute; inset: 0; background: #100e0c; }
+.dt-stage canvas { width: 100%; height: 100%; cursor: grab; opacity: 0; transition: opacity .9s; }
+.dt-stage[data-ready] canvas { opacity: 1; }
 .dt-stage canvas:active { cursor: grabbing; }
 .wk .dt-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; transform: translate(-50%, -50%); }
-.wk:has(.dt-stage)::before { background: linear-gradient(90deg, rgba(4, 7, 11, .72), rgba(4, 7, 11, .34) 30%, transparent 48%), linear-gradient(180deg, rgba(4, 7, 11, .5), transparent 110px), linear-gradient(0deg, rgba(4, 7, 11, .74), transparent 27%); }
+.wk:has(.dt-stage) .wk-title { text-shadow: 0 1px 8px #0b0907b0; }
 .wk:has(.dt-stage) .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
-.wk:has(.dt-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 27cqw; }
-.wk:has(.dt-stage) .wk-title.is-opening { max-width: 38cqw; }
+.wk:has(.dt-stage) .wk-title.is-opening { max-width: 40cqw; }
+.wk:has(.dt-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 25cqw; }
+.wk:has(.dt-stage) .wk-title.is-opening .wk-kicker { min-height: 20px; font-size: 14px; letter-spacing: .04em; }
 
+/* The home, the same home today, and the equator. */
 .dt-tag { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-.dt-tag b { position: absolute; left: 0; bottom: 21px; padding: 4px 11px; border-radius: 20px; background: #ffd166; color: #1b1608; font-size: 14px; font-weight: 640; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); box-shadow: 0 2px 14px #05080c80; }
-.dt-tag.is-line b { bottom: 5px; padding: 0; background: none; color: #f3ead2; font-size: 12px; font-weight: 500; text-shadow: 0 1px 5px #05080c, 0 0 2px #05080c; box-shadow: none; }
+.dt-tag b { position: absolute; left: 0; bottom: 20px; padding: 4px 11px; border-radius: 20px; background: #ffd166; color: #1b1608; font-size: 14px; font-weight: 640; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); box-shadow: 0 2px 14px #0b090780; }
+.dt-tag.is-now b { bottom: auto; top: 11px; padding: 0; background: none; color: #ffdf97; font-size: 12px; font-weight: 560; text-shadow: 0 1px 5px #0b0907, 0 0 3px #0b0907; box-shadow: none; }
+.dt-tag.is-now[data-above] b { top: auto; bottom: 11px; }
+.dt-tag.is-line b { bottom: 6px; padding: 0; background: none; color: #f1d9a4; font-size: 13px; font-weight: 560; letter-spacing: .06em; text-shadow: 0 1px 5px #0b0907, 0 0 3px #0b0907; box-shadow: none; }
 
-.wk .dt-home { display: flex; gap: 10px; width: 100%; color: #fbf4e2; font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
-.dt-home i { flex: none; width: 9px; height: 9px; margin-top: 7px; border-radius: 50%; background: #ffd166; box-shadow: 0 0 0 3px #ffd16640; }
-.dt-home b { margin-right: 9px; color: #ffd166; font-weight: 640; }
+/* How long ago is the number that moves; the sentence about the home is what to take away. */
+.wk .dt-words.is-drift .wk-kicker { font-size: clamp(22px, 2cqw, 32px); font-weight: 600; letter-spacing: 0; }
+.wk .dt-words.is-drift .wk-kicker::before { display: none; }
+.wk .dt-words.is-drift h2 { min-height: 2.6em; margin-top: 8px; font-size: clamp(27px, 2.7cqw, 44px); }
+.wk .dt-words.is-drift h2:lang(en) { font-size: clamp(25px, 2.25cqw, 38px); }
+.wk .dt-words > p:not(.wk-kicker) { color: #ece4d6; font-size: 15px; }
+.wk .dt-home { width: 100%; color: #c3b79f; font-size: 13px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.dt-home span { display: block; }
+.dt-note { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 176px); z-index: 3; color: #f5efe2; font-size: 14px; text-shadow: 0 1px 7px #0b0907; transform: translateX(-50%); }
 
-.dt-note { position: absolute; left: 50%; bottom: calc(var(--wk-rail) + 206px); z-index: 3; color: #f5efe2; font-size: 13px; text-shadow: 0 1px 7px #05080c; transform: translateX(-50%); }
-
-.wk .dt-ruler { width: min(920px, 68cqw); }
-.wk .dt-ruler > p { width: max-content; max-width: 88cqw; margin: 0 auto 9px; padding: 3px 12px; border-radius: 20px; background: rgba(5, 8, 12, .5); color: #e4dfd2; font-size: 12px; }
-.wk .dt-ruler > div { height: 74px; padding: 0 26px 0 13px; border-radius: 26px; gap: 16px; }
-.dt-clock { display: grid; gap: 3px; min-width: 112px; font-variant-numeric: tabular-nums; }
-.dt-clock time { color: #fffaf0; font-size: 26px; font-weight: 600; line-height: 1; }
-.wk-transport .dt-clock span { color: var(--wk-accent); font-size: 13px; line-height: 1.3; }
-.dt-ruler[data-span='second'] .dt-clock { min-width: 152px; }
-.dt-ruler[data-span='minute'] .dt-clock { min-width: 130px; }
-.dt-track { position: relative; flex: 1; min-width: 0; height: 24px; display: flex; }
-.dt-track .wk-slider { position: relative; z-index: 2; }
-.dt-tick { position: absolute; top: 50%; width: 2px; height: 14px; margin: -7px 0 0 -1px; border-radius: 2px; background: #dfe8f3; opacity: .55; }
-.wk .dt-stop { --by: -50%; position: absolute; z-index: 3; bottom: calc(50% + 9px); padding: 3px 7px; border-radius: 9px; color: #ccd4dd; font-size: 12px; font-weight: 500; line-height: 1.2; white-space: nowrap; translate: var(--by); }
-.wk .dt-stop[data-low] { bottom: auto; top: calc(50% + 9px); }
-.wk .dt-stop[data-end] { --by: -72%; }
-.wk .dt-stop[data-id='magma'] { --by: -24%; }
+/* From today, at the right end, back. */
+.wk .dt-ruler { width: min(900px, 74cqw); bottom: calc(var(--wk-rail) + 72px); }
+.wk .dt-ruler > .dt-track, .wk .dt-ruler > .dt-day { display: flex; align-items: center; height: 74px; padding: 0; border-radius: 0; }
+.dt-track { position: relative; flex: 1; min-width: 0; }
+.dt-track .wk-slider { position: relative; z-index: 2; height: 44px; }
+.dt-ruler .wk-slider::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, #efe0c03d var(--filled), var(--wk-accent) var(--filled)); }
+.dt-ruler .wk-slider::-moz-range-track { height: 4px; background: linear-gradient(90deg, #efe0c03d var(--filled), var(--wk-accent) var(--filled)); }
+.dt-ruler .wk-slider::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; border: 4px solid #14110e; background: var(--wk-accent); box-shadow: 0 0 0 2px var(--wk-accent), 0 0 22px #ffd16680; }
+.dt-ruler .wk-slider::-moz-range-thumb { width: 22px; height: 22px; box-sizing: border-box; border: 4px solid #14110e; background: var(--wk-accent); box-shadow: 0 0 0 2px var(--wk-accent), 0 0 22px #ffd16680; }
+.dt-tick { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; border-radius: 2px; background: #efe0c0; opacity: .6; }
+.wk .dt-stop { --by: -50%; position: absolute; z-index: 3; top: calc(50% + 11px); height: 26px; padding: 0 7px; border-radius: 9px; color: #d9d0c0; font-size: 13px; font-weight: 500; line-height: 1.2; white-space: nowrap; text-shadow: 0 1px 5px #0b0907; translate: var(--by); }
 .wk .dt-stop[aria-pressed='true'] { color: var(--wk-accent); font-weight: 640; }
-.dt-next { position: absolute; top: 50%; right: 7px; height: 9px; margin-top: -4.5px; border-radius: 3px; background: #ffd1662e; box-shadow: inset 0 0 0 1px #ffd16680; }
 @media (hover: hover) { .wk .dt-stop:hover { color: #fff; } }
+.wk .dt-pull { position: absolute; right: 34px; bottom: calc(50% + 15px); display: flex; align-items: center; gap: 6px; color: var(--wk-accent); font-size: 14px; font-weight: 600; pointer-events: none; animation: dt-pull 1.9s var(--wk-ease) infinite; }
+@keyframes dt-pull { 0% { opacity: 0; translate: 10px; } 30%, 60% { opacity: 1; } 100% { opacity: 0; translate: -26px; } }
+@media (prefers-reduced-motion: reduce) { .dt-pull { animation: none; } }
+
+/* What the two lines on the globe are. */
+.wk .dt-ruler > .dt-key { position: absolute; left: 0; bottom: calc(50% + 13px); z-index: 3; display: flex; gap: 18px; margin: 0; color: #d9d0c0; font-size: 12px; pointer-events: none; }
+.wk .dt-key span { display: flex; align-items: center; gap: 7px; color: inherit; }
+.dt-key span::before { content: ''; width: 16px; height: 3px; border-radius: 3px; background: var(--wk-accent); }
+.dt-key span + span::before { height: 1.5px; background: #ece5d2; }
+
+/* The last chapter: one day, one clock. */
+.wk .dt-ruler.is-day > .dt-day { gap: 16px; }
+.wk .dt-ruler.is-day > p { min-height: 18px; margin: 0 0 2px; color: #d9d0c0; }
+.dt-ruler.is-day .wk-slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #efe0c03d var(--filled)); }
+.dt-ruler.is-day .wk-slider::-moz-range-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #efe0c03d var(--filled)); }
+.dt-clock { display: grid; gap: 4px; min-width: 104px; font-variant-numeric: tabular-nums; }
+.dt-clock time { color: #fffaf0; font-size: 32px; font-weight: 600; line-height: 1; }
+.wk-transport .dt-clock span { color: var(--wk-accent); font-size: 13px; line-height: 1.3; }
+.wk .dt-stop[data-id='magma'] { --by: -24%; }
 
 @container (min-width: 721px) {
   .wk:has(.dt-stage) .wk-tabs { left: auto; right: 18px; transform: none; }
+  .wk:has(.dt-stage):has(.wk-tabs) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 30px); }
 }
-@container (min-width: 721px) and (min-height: 511px) {
-  .wk:has(.dt-stage):has(.wk-tabs) .wk-title:not(.is-opening) { top: calc(var(--wk-top) + 22px); }
-}
-@container (max-width: 1180px) {
-  .wk .dt-stop[data-id='high'] { display: none; }
-}
-@container (max-height: 660px) and (min-width: 721px) {
-  .wk .dt-ruler > div { height: 62px; }
-  .dt-clock time { font-size: 22px; }
+/* The names of cities stand under the words, clear of the globe and of the bar at the top. */
+@container (min-width: 1000px) and (min-height: 511px) {
+  .wk:has(.dt-stage) .wk-tabs { left: calc(var(--wk-edge) - 6px); right: auto; top: calc(var(--wk-top) + 172px); }
+  .wk:has(.dt-stage):has(.is-drift) .wk-tabs { top: auto; bottom: calc(var(--wk-rail) + 184px); }
 }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .wk:has(.dt-stage)::before { background: linear-gradient(180deg, rgba(4, 7, 11, .8), rgba(4, 7, 11, .5) 24%, transparent 42%), linear-gradient(0deg, rgba(4, 7, 11, .88) 14%, rgba(4, 7, 11, .4) 27%, transparent 36%); }
   .wk:has(.dt-stage) .wk-title.is-opening, .wk:has(.dt-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 87cqw; }
-  .wk .dt-ruler { width: 93cqw; }
-  .wk .dt-ruler > div { flex-wrap: wrap; align-content: center; height: 112px; padding: 0 18px 4px 12px; gap: 0 12px; }
-  .wk .dt-ruler > p { display: block; margin-bottom: 7px; }
+  .wk .dt-words.is-drift .wk-kicker { font-size: 20px; }
+  .wk .dt-words.is-drift h2 { min-height: 0; margin-top: 4px; font-size: 24px; }
+  .wk .dt-words.is-drift h2:lang(en) { font-size: 21px; }
+  .wk .dt-words > p:not(.wk-kicker) { font-size: 14px; line-height: 1.6; }
+  .wk .dt-home { font-size: 12px; line-height: 1.55; }
+  .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 6px; gap: 0 22px; }
+  .wk .dt-ruler { width: 88cqw; bottom: calc(var(--wk-rail) + 70px); }
+  .wk .dt-stop { font-size: 12px; padding: 0 4px; }
+  .wk .dt-stop[data-id='india'] { --by: -66%; }
+  .wk .dt-stop:is([data-id='atlantic'], [data-id='today']) { top: auto; bottom: calc(50% + 11px); }
+  .dt-ruler[data-still] .dt-stop:is([data-id='today'], [data-id='atlantic']) { display: none; }
+  .wk .dt-ruler > .dt-key { gap: 11px; }
+  .wk .dt-key span { gap: 5px; }
+  .wk .dt-ruler.is-day > .dt-day { flex-wrap: wrap; height: auto; gap: 0 12px; }
+  .wk .dt-ruler.is-day > p { display: block; }
   .dt-clock { display: flex; align-items: baseline; gap: 10px; }
-  .dt-clock time { font-size: 24px; }
-  .dt-track { flex: 0 0 calc(100% - 8px); height: 52px; align-items: center; margin-left: 8px; }
-  .wk .dt-stop { padding: 5px 4px; font-size: 11px; }
-  .wk .dt-stop:is([data-id='dinosaurs'], [data-id='snowball']) { --by: -74%; }
-  .wk .dt-home { font-size: 13px; }
-  .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 8px; gap: 2px 22px; }
-  .dt-tag b { font-size: 12px; padding: 3px 9px; bottom: 18px; }
-  .dt-note { bottom: calc(var(--wk-rail) + 200px); width: max-content; }
+  .dt-clock time { font-size: 26px; }
+  .is-day .dt-track { flex: 0 0 100%; height: 66px; display: flex; align-items: center; }
+  .wk .is-day .dt-stop[data-id='today'] { top: auto; bottom: calc(50% + 11px); }
+  .wk .is-day .dt-stop[data-id='plants'] { --by: -60%; }
+  .dt-tag b { font-size: 13px; padding: 3px 9px; bottom: 17px; }
+  .dt-note { bottom: calc(var(--wk-rail) + 150px); width: max-content; }
+}
+@container (max-width: 720px) and (max-height: 720px) {
+  .wk:has(.dt-stage)::before { background: linear-gradient(180deg, rgba(16, 14, 12, .94) 22%, rgba(16, 14, 12, .62) 36%, transparent 48%); }
+  .wk .dt-words.is-drift h2 { font-size: 21px; }
+  .wk .dt-words > p:not(.wk-kicker) { font-size: 13px; line-height: 1.5; }
+  .wk .dt-home span:first-child:not(:last-child) { display: none; }
+  .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 2px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .wk .dt-ruler { width: min(66cqw, 620px); left: auto; right: 18px; transform: none; }
-  .wk .dt-ruler > div { height: 58px; }
-  .wk .dt-stop { bottom: calc(50% + 7px); padding: 2px 4px; font-size: 11px; }
-  .wk .dt-stop[data-low] { top: calc(50% + 7px); }
-  .wk .dt-stop:is([data-id='dinosaurs'], [data-id='snowball']) { --by: -74%; }
-  .wk:has(.dt-stage) .is-opening .wk-kicker { display: none; }
+  .wk .dt-home span:first-child:not(:last-child) { display: none; }
+  .wk .dt-ruler { width: min(58cqw, 560px); left: auto; right: 26px; bottom: calc(var(--wk-rail) + 48px); transform: none; }
+  .wk .dt-ruler > .dt-track, .wk .dt-ruler > .dt-day { height: 58px; }
+  .wk .dt-stop { font-size: 12px; padding: 0 4px; }
+  .wk .dt-stop[data-id='india'] { --by: -66%; }
+  .wk .dt-stop:is([data-id='atlantic'], [data-id='today']) { top: auto; bottom: calc(50% + 9px); }
+  .dt-ruler[data-still] .dt-stop:is([data-id='today'], [data-id='atlantic']) { display: none; }
+  .wk:has(.dt-stage) .wk-title:not(.is-opening) { max-width: 34cqw; }
+  .wk .dt-words.is-drift .wk-kicker { font-size: 17px; }
+  .wk .dt-words.is-drift h2 { min-height: 0; margin-top: 2px; font-size: 19px; }
+  .wk .dt-words.is-drift h2:lang(en) { font-size: 17px; }
+  .wk .dt-words > p:not(.wk-kicker) { font-size: 12px; line-height: 1.5; }
   .wk .dt-home { font-size: 12px; line-height: 1.45; }
-  .wk .dt-home i { margin-top: 4px; }
-  .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 6px; gap: 0 14px; }
-  .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-action { height: 34px; padding: 0; font-size: 12px; }
-  .dt-clock time { font-size: 18px; }
-  .wk:has(.dt-stage) .wk-title:not(.is-opening) { max-width: 33cqw; }
+  .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 5px; gap: 0 14px; }
+  .wk:has(.dt-stage) .wk-title:not(.is-opening) .wk-action { height: 36px; min-height: 36px; padding: 0; font-size: 12px; }
+  .dt-clock time { font-size: 20px; }
 }
