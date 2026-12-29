@@ -104,6 +104,37 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
   })
   const loss = severity(peak)
   const [second, setSecond] = useState(false)
+  const [rested, setRested] = useState(false)
+  const dimTimer = useRef(0)
+  useEffect(() => {
+    if (!rested) return
+    const reveal = () => setRested(false)
+    // A tap can dispatch its click to the newly visible 'next world' button
+    // if the controls come back between touchstart and click.
+    function hover(e: globalThis.PointerEvent) {
+      if (e.pointerType === 'mouse' && !e.buttons) reveal()
+    }
+    function wake(e: globalThis.KeyboardEvent) {
+      if (
+        [' ', 'Enter', 'ArrowRight', 'ArrowLeft'].includes(e.key) &&
+        !document.querySelector('.experience-page :focus-visible')
+      ) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      reveal()
+    }
+    window.addEventListener('click', reveal, true)
+    window.addEventListener('pointermove', hover, true)
+    window.addEventListener('keydown', wake, true)
+    window.addEventListener('focusin', reveal, true)
+    return () => {
+      window.removeEventListener('click', reveal, true)
+      window.removeEventListener('pointermove', hover, true)
+      window.removeEventListener('keydown', wake, true)
+      window.removeEventListener('focusin', reveal, true)
+    }
+  }, [rested])
   const [warn, setWarn] = useState(step !== 'ear')
   const filter = second || step === 'advice' ? loss : 0
   const [tried, setTried] = useState(step === 'noise' && peak >= 92),
@@ -131,6 +162,8 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
     },
   })
   const stop = useCallback(() => {
+    window.clearTimeout(dimTimer.current)
+    setRested(false)
     cancelAnimationFrame(timer.current)
     sweeping.current = false
     if (song.current) scene.current?.notes([], false)
@@ -181,6 +214,7 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
       document.removeEventListener('visibilitychange', inactive)
       window.removeEventListener('blur', blur)
       cancelAnimationFrame(timer.current)
+      window.clearTimeout(dimTimer.current)
       audio.dispose()
       scene.current?.dispose()
       scene.current = null
@@ -245,11 +279,15 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
       else setPlaying(true)
     }
   }
-  function rustle() {
+  function rustle(wait = true) {
     const start = performance.now()
     function frame(t: number) {
-      if (t < start + (calm ? 0 : 1020)) timer.current = requestAnimationFrame(frame)
-      else sound.current?.leaf()
+      if (wait && !calm && t < start + 1020) timer.current = requestAnimationFrame(frame)
+      else {
+        sound.current?.leaf()
+        scene.current?.rustle()
+        if (!calm) dimTimer.current = window.setTimeout(() => setRested(true), 2730)
+      }
     }
     timer.current = requestAnimationFrame(frame)
   }
@@ -463,7 +501,7 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
     if (note !== undefined) pick(note)
   }
   function press(e: PointerEvent<HTMLCanvasElement>) {
-    if (!e.isPrimary || e.button !== 0) return
+    if (rested || !e.isPrimary || e.button !== 0) return
     if (brushing) {
       const box = e.currentTarget.getBoundingClientRect()
       const x = scene.current?.comb(e.clientX - box.left, e.clientY - box.top, true)
@@ -535,12 +573,14 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
   ]
   const text = {
     brush: tx('内毛细胞一排，外毛细胞三排。横着拂过去，看亮点沿神经跑出去。'),
-    tips: tx('毛束倒向高的一侧，尖端的细丝就拉开离子通道。'),
+    tips: tx('毛束向高的一侧弯，细丝绷紧，离子就从打开的小门涌进来。'),
     noise:
       peak >= 92
         ? tx('入口附近的高音区常先受损。调低音量，死去的毛细胞也不会再生。')
         : tx('把场景音量推高。长期噪声可能让一些毛细胞永久受损。'),
-    listen: second ? tx('同一段旋律。暗下去的地方，再也亮不起来了。') : tx('先听原来的旋律，留意靠近入口的高音。'),
+    listen: second
+      ? tx('同一段旋律。三到六千赫附近，暗下去的地方不再亮了。')
+      : tx('先听原来的旋律，留意靠近入口的高音。'),
     advice: tx('世卫组织建议，成人以平均 80 分贝聆听，每周不超过 40 小时。'),
     leaf: tx('风吹过，叶子轻轻响了一下。'),
     ear: tx('点一下耳朵，跟着声音走进去。'),
@@ -563,29 +603,30 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
     chord: tx('和弦里的每个音，都有一处振动最强的地方。'),
     phrase: tx('音符一变，亮起来的地方也跟着变。'),
   }[step]
+  const scale = tx('膜宽放大 8 倍，峰高调到 2 毫米，慢放 {n} 倍').replace(
+    '{n}',
+    String(step === 'wave' ? slow(hz) : 800),
+  )
+  const caution = tx('戴耳机请先调低音量')
   const note = {
-    brush: tx('放大示意 · 音程拉开 · 金点是神经信号'),
-    tips: tx('细丝加粗示意 · 声音代表被触动的位置'),
-    noise: tx('长期暴露示意 · 网页音量不变'),
-    listen: second
-      ? tx('受损听感示意 · 三到六千赫附近变暗 · 慢放 800 倍')
-      : tx('原来的声音 · 膜宽放大 8 倍 · 峰值调到 2 毫米 · 慢放 800 倍'),
-    advice: tx('暗处示意噪声听损常见的频段'),
+    brush: tx('放大示意，金点代表神经信号'),
+    tips: tx('细丝和离子放大示意'),
+    noise: tx('长期暴露示意，播放音量不变'),
+    listen: scale,
+    advice: tx('膜宽放大 8 倍，暗处示意听损'),
     leaf: '',
-    ear: tx('戴耳机请先调低音量'),
-    canal: tx('金点示意疏密 · 波长缩至 1/100 · 慢放 400 倍'),
-    drum: tx('透光示意 · 位移放大 5 亿倍 · 慢放 500 倍'),
-    bones: tx('动作放大示意 · 米粒与小骨同比例'),
-    couple: tx('慢放示意 · 金点表示力的传递'),
-    bare: tx('空气与水面直接接触的示意'),
-    joined: tx('慢放示意 · 金点表示力的传递'),
-    coil: tx('剖开示意 · 豌豆与耳蜗同比例'),
-    wave: tx('金色示振幅 · 膜宽放大 8 倍 · 峰值缩放至 2 毫米 · 慢放 {n} 倍').replace('{n}', String(slow(hz))),
-    chord: tx('每个音的峰值调到 2 毫米 · 膜宽放大 8 倍 · 慢放 800 倍'),
-    phrase: tx('峰值调到 2 毫米 · 膜宽放大 8 倍 · 振动慢放 800 倍'),
+    ear: caution,
+    canal: tx('波长缩至 1/100，慢放 400 倍'),
+    drum: tx('位移放大 5 亿倍，慢放 500 倍'),
+    bones: tx('动作放大，米粒和小骨同比例'),
+    couple: tx('传力过程慢放示意'),
+    bare: tx('空气直接碰水的示意'),
+    joined: tx('传力过程慢放示意'),
+    coil: tx('剖面示意，豌豆和耳蜗同比例'),
+    wave: scale,
+    chord: scale,
+    phrase: scale,
   }[step]
-  const pieces = note.split(' · ')
-  const split = pieces.length === 4 ? 2 : 1
   const reading = tx('{hz} 赫兹').replace('{hz}', String(hz))
   const title = steps.find((s) => s.id === step)!.title
   const control =
@@ -615,7 +656,7 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
       : {}
   return (
     <WorldStage id="ear" label={tx('耳朵里的浪')} controls={controls} shade="none">
-      <div className="ear-stage" data-view={view} data-ready={ready}>
+      <div className="ear-stage" data-view={view} data-ready={ready} data-rested={rested && !calm}>
         {!ready && (
           <picture>
             <source media="(max-aspect-ratio: 9/10)" srcSet={assetUrl('/assets/posters/mobile/ear.webp')} />
@@ -651,7 +692,16 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
         key={step}
         title={title}
         opening={step === 'ear'}
-        text={failed ? tx('无法显示三维画面。') : text}
+        text={
+          failed ? (
+            tx('无法显示三维画面。')
+          ) : (
+            <>
+              {text}
+              {warn && <span className="ear-caution">{caution}</span>}
+            </>
+          )
+        }
         more={
           step === 'noise' ? (
             <div className="ear-volume">
@@ -720,7 +770,7 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
             outline
             onClick={() => {
               stop()
-              sound.current?.leaf()
+              rustle(false)
             }}
           >
             {tx('再听一遍')}
@@ -766,17 +816,11 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
           </Action>
         )}
       </WorldTitle>
-      <p className="ear-note" data-experience-overlay="true">
-        {warn && <strong>{tx('戴耳机请先调低音量')}</strong>}
-        {pieces.length < 3 ? (
-          note
-        ) : (
-          <>
-            <span>{pieces.slice(0, split).join(' · ')}</span>
-            <span>{pieces.slice(split).join(' · ')}</span>
-          </>
-        )}
-      </p>
+      {note && (
+        <p className="ear-note" data-experience-overlay="true">
+          {note}
+        </p>
+      )}
       <StepBar
         world="ear"
         label={tx('声音经过的地方')}

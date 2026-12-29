@@ -16,7 +16,7 @@ void main() {
 const skinFragment = /* glsl */ `
 varying vec3 vP,vN;
 varying vec4 vLight;
-uniform float arrival;
+uniform float arrival,dusk;
 void main(){
   vec3 p=vP,n=normalize(vN),view=normalize(cameraPosition-p);
   vec2 u=p.xy+vec2(.43,-.46)*p.z, other=p.xz+vec2(-.41,.72)*p.y;
@@ -80,7 +80,19 @@ void main(){
   skin=mix(skin,brown,hair);
   skin*=1.-.73*smoothstep(21.,59.,-x);
   skin=mix(skin,vec3(15.,9.,8.)/255.,smoothstep(49.,78.,length(p.xy)));
-  gl_FragColor=vec4(max(skin,vec3(.024,.012,.012)),1.);
+  // The grazing light at the end follows the actual free edge of
+  // the scan. Let the cheek, hair and most of the concha fall away.
+  float edgeLight=pow(1.-clamp(dot(n,view),0.,1.),2.46);
+  float freeEdge=smoothstep(4.3,14.,p.z)*(1.-smoothstep(-4.,11.,x));
+  float facing=clamp(.47+.52*dot(n,normalize(vec3(-.76,.74,-.28))),0.,1.);
+  float lobe=(1.-smoothstep(-24.,-12.,p.y))*max(-n.y,0.);
+  float halo=(.023+1.4*edgeLight)*(.384+.616*facing)*(.38+.73*ao);
+  vec3 last=vec3(1.,.646,.358)*freeEdge*(halo+.634*through+.19*lobe);
+  last+=vec3(.48,.162,.057)*freeEdge*(key+.126*facing*facing);
+  last+=vec3(.61,.194,.057)*smoothstep(5.,14.,p.z)*(.79*edgeLight+.055*key)
+       *smoothstep(-16.,-4.,p.x)*(1.-smoothstep(.0,10.,p.x));
+  last*=(1.-smoothstep(36.,40.,p.y))*(1.-hair);
+  gl_FragColor=vec4(mix(max(skin,vec3(.024,.012,.012)),last,dusk),1.);
 }
 `
 
@@ -99,7 +111,8 @@ export function threads(f: Fibres, uniforms: Uniforms) {
     }`,
       /* glsl */ `
     varying vec4 vTint;
-    void main(){ gl_FragColor=vTint; }`,
+    uniform float dusk;
+    void main(){ gl_FragColor=vec4(vTint.rgb,vTint.a*(1.-dusk)); }`,
       { transparent: true, side: DoubleSide, depthWrite: false, forceSinglePass: true },
     ),
   )

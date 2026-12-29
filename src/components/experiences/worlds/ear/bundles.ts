@@ -12,7 +12,7 @@ export const relief = (x: number, y: number) =>
   0.068 * Math.sin(0.61 * x + 0.39 * y) + 0.017 * Math.sin(2.4 * x - 0.27 * y) - 0.011 * x * x
 export const centreX = (col: number, row: number) => PITCH * col + [-0.02, 0, 0.104, 0.225][row]
 export function ridge(x: number, inner: boolean) {
-  return inner ? 0.064 - 0.17 * x * x : 0.257 - 0.82 * Math.sqrt(0.005 + x * x)
+  return inner ? 0.064 - 0.17 * x * x : 0.47 - 1.01 * Math.sqrt(0.067 + x * x) - 0.082 * x * x
 }
 export function mount(x: number, y: number) {
   const pillar = y < -1.02 && y > -2.36
@@ -47,27 +47,40 @@ export function bundles() {
         y = ROW_Y[row] + 0.053 * (dice() - 0.5)
       const offset = dice(),
         rods: Rod[] = []
-      const count = inner ? 16 : 19
+      const count = inner ? 16 : 20
       const altitude = (0.952 + 0.096 * dice()) * (1 + col * 0.018)
+      // The three tiers share a curved outline. The flanks are progressively
+      // shorter, with a little correlated variation between adjacent stacks.
       for (let i = 0; i < count; i++) {
         const u = i / (count - 1) - 0.5,
-          dx = (inner ? 1.45 : 1.36) * u
+          dx = inner ? 1.45 * u : 1.24 * Math.sin(1.2 * u)
         const line = y + ridge(dx, inner) + 0.025 * Math.sin(dx * 5 + offset * 5) + 0.04 * dx * (offset - 0.5)
+        const shoulder = 1 - (inner ? 0.21 : 0.55) * u * u
+        const taper = shoulder + 0.024 * Math.cos(11 * u + 5 * offset) + 0.024 * (dice() - 0.5)
+        // Adjacent shafts almost touch. Keep more room at the bases where
+        // the lamina curves steeply so the ranks can slide past each other.
+        const stack = mount(x + dx, line)
+        const gap = (inner ? 0.106 : 0.098) + 0.52 * Math.abs(mount(x + dx, line + 0.05) - mount(x + dx, line - 0.05))
+        const spacing = (dice() - 0.5) * 0.002
         let low: Rod | undefined
         // A short rod connects to the flank of the next taller rod in its stack.
         for (let level = 0; level < 3; level++) {
-          const lat = (level - 1) * 0.107
-          const px = x + dx + (dice() - 0.5) * 0.008
-          const py = line + lat + (dice() - 0.5) * (inner ? 0.033 : 0.018)
-          const base = new Vector3(px, py, mount(px, py) - 0.034)
+          const lat = (level - 1) * gap
+          const px = x + dx * (inner ? 1 : 1 + 0.037 * (level - 1)) + spacing + (dice() - 0.5) * 0.001
+          const py = line + lat + (dice() - 0.5) * 0.003
+          const base = new Vector3(px, py, mount(px, py) - 0.025)
           const height =
-            (inner ? [0.279, 0.542, 1.067] : [0.282, 0.532, 0.853])[level] *
-            altitude *
-            (1 - 0.136 * u * u + 0.064 * (dice() - 0.5))
+            (inner ? [0.367, 0.627, 1.03] : [0.416, 0.676, 0.964])[level] *
+              altitude *
+              (taper + 0.011 * (dice() - 0.5)) +
+            0.69 * (stack - mount(px, py))
           const rod = {
             base,
             height,
-            radius: (inner ? [0.029, 0.038, 0.046] : [0.034, 0.035, 0.036])[level] * (0.95 + 0.093 * dice()),
+            radius:
+              (inner ? [0.038, 0.041, 0.043] : [0.0358, 0.0367, 0.0374])[level] *
+              (0.976 + 0.041 * dice()) *
+              (1 - 0.049 * u * u),
             level,
             offset: dice(),
           }

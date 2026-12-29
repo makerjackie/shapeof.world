@@ -26,10 +26,15 @@ function wall(s: number, angle: number) {
     b = Math.sin(angle)
   const rough =
     0.139 * Math.cos(3 * angle + s * 5.3) + 0.061 * Math.cos(5 * angle - 4 * s) + 0.066 * Math.cos(0.63 * z + 2.13 * a)
-  const bulge = 0.62 * Math.exp(-((s - 0.54) ** 2) / 0.011)
+  // A broad asymmetric narrowing, with folds that turn and die away
+  // on one side. Never use the sound pressure to shade the whole wall.
+  const waist = s - 0.52 - 0.058 * Math.cos(angle + 1.14) - 0.027 * Math.sin(3 * angle)
+  const bulge = (0.36 + 0.147 * Math.cos(2 * angle - 1.28)) * Math.exp(-(waist * waist) / 0.017)
   const relief =
     (0.99 - 0.79 * s) *
-    (0.041 * Math.sin(16 * s - 2 * angle + bend) + 0.022 * Math.cos(27 * s + 6 * angle - 2 * Math.cos(19 * s)))
+    (0.078 * Math.sin(13 * s - 2 * angle + bend) +
+      0.044 * Math.cos(27 * s + 6 * angle - 2 * Math.cos(19 * s)) +
+      0.028 * Math.sin(47 * s + 6 * a + 8 * b + Math.sin(angle * 3 + 7 * s)))
   const r = swell * (0.41 * bend + rough + relief - bulge)
   const v = new Vector3((3.44 + r) * a - 1.39 * bend * swell, (4.202 + r) * b + (0.88 * bend - s * 0.46) * swell, -z)
   const [x, y] = ring(angle)
@@ -47,7 +52,7 @@ void main(){
 }`
 
 const wallFragment = /* glsl */ `
-uniform float descent,nearDrum,phaseAir,hz,level;
+uniform float descent,nearDrum,dusk;
 varying vec3 vP,vN;
 varying float depth;
 void main(){
@@ -62,6 +67,7 @@ void main(){
   float pores=smoothstep(.75,.98,grainB.a);
   float strand=bell(44.*(flesh.b-.29+.077*grainA.g))*smoothstep(.47,.84,flesh.a);
   float height=.052*flesh.r+.014*grainA.g+.0039*grainB.b-.005*crease-.002*pores;
+  height+=(1.-nearDrum)*(.037*flesh.g+.019*grainA.a-.0035*pores);
   // Tacky amber flecks cling to the lateral cartilaginous wall.
   float blob=length((p-vec3(2.63,-1.73,-6.94))*vec3(1.,1.7,1.18));
   blob=min(blob,length((p-vec3(2.13,-2.45,-7.53))*vec3(1.7,2.1,2.23)));
@@ -104,13 +110,15 @@ void main(){
   col+=vec3(.193,.118,.093)*pow(1.-abs(dot(wet,view)),2.)*key;
   col+=vec3(1.,.932,.76)*wax*(.197*crease+.32*pores);
   col*=.46+.53*smoothstep(-3.7,3.8,p.x+3.3*nearDrum);
-  float pressure=cos(phaseAir+p.z*${(TAU * SHORTEN) / SPEED_MM_S}*hz);
-  float band=(1.-nearDrum)*smoothstep(.49,1.,descent)*smoothstep(.67,1.,pressure);
-  col+=vec3(.23,.117,.031)*band*(.44+.59*flesh.r)*level;
+  // Keep the entrance warm and the small, distant drum cool.
+  // The pressure wave is visible in the moving air tracers alone.
+  vec3 rested=col*vec3(.849,.924,.952);
+  rested=rested/(1.+.19*max(vec3(0.),rested-.49));
+  col=mix(rested,col,nearDrum);
   col*=1.-.271*bell((depth-.972)/.027);
   col+=vec3(.175,.161,.142)*smoothstep(.978,1.,depth)*(.36+.68*grainA.r);
   col*=mix(.089,1.,smoothstep(.43,1.,descent));
-  gl_FragColor=vec4(col,1.);
+  gl_FragColor=vec4(col*(1.-dusk),1.);
 }
 `
 

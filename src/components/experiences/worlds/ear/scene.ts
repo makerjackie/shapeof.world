@@ -13,6 +13,7 @@ import {
 import { clamp, ease, mix, umbo } from './model'
 import { airSpeed, makeCanal } from './canal'
 import { makeOuter } from './outer'
+import { Leaves } from './leaves'
 import { Cochlea } from './cochlea'
 import { grain } from './surface'
 import { MiddleEar } from './middle'
@@ -62,6 +63,7 @@ export class Expedition {
   private uniforms = {
     grain: { value: grain() },
     arrival: { value: 1 },
+    dusk: { value: 0 },
     descent: { value: 0 },
     time: { value: 0 },
     hz: { value: 500 },
@@ -79,6 +81,7 @@ export class Expedition {
   private fitStart = 0
   private fitFrom = 1
   private organ: OrganOfCorti | null = null
+  private leaves: Leaves | null = null
   private cochlea: Cochlea | null = null
   private delta = 0
   private resize: ResizeObserver
@@ -156,10 +159,14 @@ export class Expedition {
   // compile() submits the shader programs without rendering a hidden frame.
   private prepareNext() {
     window.clearTimeout(this.prepareTimer)
-    if (this.to > 6) return
+    if (this.to > 6 && (this.to !== 10 || this.leaves)) return
     this.prepareTimer = window.setTimeout(
       () => {
         if (this.dead || document.hidden) return
+        if (this.to === 10) {
+          this.gl.compile(this.canopy().group, this.camera, this.world)
+          return
+        }
         const unit =
           this.to < 3
             ? this.middle
@@ -248,6 +255,7 @@ export class Expedition {
         (this.to === 1 ||
           this.to === 2 ||
           this.to === 4 ||
+          (this.to === 11 && this.leaves?.moving) ||
           (this.to >= 7 && this.to <= 9 && this.organ?.moving) ||
           this.fitted !== target ||
           ((this.to === 6 || this.to === 10) && this.cochlea?.wave.moving)))
@@ -291,6 +299,15 @@ export class Expedition {
     this.canal.dust.visible = depth > 0.35 && depth < 1.74
     this.canal.hairs.visible = depth < 1.6
     const u = this.uniforms
+    if (this.depth > 10) {
+      u.dusk.value =
+        ease((this.depth - 10) / 0.68) *
+        this.canopy().pose(cam, this.last, ratio, focusX, focusY, position.distanceTo(aim), this.state.calm)
+    } else if (this.leaves) {
+      u.dusk.value = 0
+      this.leaves.reset()
+    }
+    this.backdrop.setRGB(15 / 255, 9 / 255, 8 / 255).multiplyScalar(1 - u.dusk.value)
     u.nearDrum.value = b
     u.hz.value = this.state.hz
     u.phaseAir.value = airSpeed * this.state.hz * u.time.value
@@ -364,6 +381,17 @@ export class Expedition {
   }
   comb(x: number, y: number, grab = false) {
     return this.organ?.position(x, y, grab)
+  }
+  private canopy() {
+    if (!this.leaves) {
+      this.leaves = new Leaves(this.uniforms)
+      this.world.add(this.leaves.group)
+    }
+    return this.leaves
+  }
+  rustle() {
+    this.canopy().play(performance.now())
+    this.wake()
   }
   contact(x: number) {
     this.organ?.contact(x, this.state.calm)

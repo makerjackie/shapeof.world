@@ -72,7 +72,7 @@ const lamina = /* glsl */ `
    float x=p.x-.112*row*(1.-inner);
    float i=floor(x/${PITCH}+.5);
    float dx=x-i*${PITCH}, dy=p.y-mix(-.18+1.39*row,-2.97,inner);
-   float slope=mix(.257-.82*sqrt(.005+dx*dx),.064-.17*dx*dx,inner);
+   float slope=mix(.47-1.01*sqrt(.067+dx*dx)-.082*dx*dx,.064-.17*dx*dx,inner);
    float base=dy-slope;
    float margin=length(vec2(dx,dy*1.17));
    float hair=1.-smoothstep(.56,.83,abs(dx));
@@ -95,7 +95,7 @@ const lamina = /* glsl */ `
    c*=1.-.31*seam+.09*pillar*supporting;
    c+=vec3(.925,.834,.811)*sheen(wet,v)*(.28+.859*tips.a)*(.31+.43*tissue.g);
    c*=spotlight(p)*(.7+.25*smoothstep(-3.41,-2.73,p.y));
-   float response=bell((touch-i*${PITCH})*.81)*force;
+   float response=bell((touch-i*${PITCH})*.81)*force*(1.-detail);
    c+=vec3(.548,.222,.038)*response*bell((base-.18)*2.074)*hair;
    float pit=texture2D(roots,u/vec2(24.,8.)+.5).r;
    c*=1.-.84*pit;

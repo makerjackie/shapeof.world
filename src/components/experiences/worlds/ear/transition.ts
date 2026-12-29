@@ -41,12 +41,31 @@ export class Transition {
         if(blur>.07){
           vec2 radius=blur*lens.z*pixel;
           vec2 direction=vec2(.925,.38);
+          float sum=1.;
           for(int i=0;i<12;i++){
             float r=sqrt((float(i)+.5)/12.);
-            c+=texture2D(incoming,st+radius*direction*r).rgb;
+            vec2 offset=st+radius*direction*r;
+            // Never spread focused foreground detail across a dark background.
+            float other=texture2D(depth,offset).x;
+            float objectDistance=.034*170./(170.-other*(170.-.034));
+            float w=1.-smoothstep(.36,.94,abs(objectDistance-d))*smoothstep(.45,1.25,lens.y);
+            c+=texture2D(incoming,offset).rgb*w;
+            sum+=w;
             direction=mat2(-.73737,.67549,-.67549,-.73737)*direction;
           }
-          c/=13.;
+          c/=sum;
+        } else if(lens.y>.7){
+          // Resolve the sloping, in-focus edges of the shafts without
+          // blurring the threads or allocating a multisample depth buffer.
+          vec2 h=pixel*.62;
+          vec3 nw=texture2D(incoming,st-h).rgb;
+          vec3 se=texture2D(incoming,st+h).rgb;
+          vec3 ne=texture2D(incoming,st+vec2(h.x,-h.y)).rgb;
+          vec3 sw=texture2D(incoming,st-vec2(h.x,-h.y)).rgb;
+          vec3 mid=.25*(nw+se+ne+sw);
+          float edge=smoothstep(.036,.154,abs(mid.g-c.g));
+          float gold=smoothstep(.11,.239,max(c.r-c.b,mid.r-mid.b));
+          c=mix(c,mid,.65*edge*(1.-gold));
         }
       }
       gl_FragColor=vec4(c,part);

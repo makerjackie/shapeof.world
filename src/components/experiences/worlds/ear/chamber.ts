@@ -64,7 +64,7 @@ vec3 fluid(vec2 q,vec4 stone,vec4 facets){
   vec4 ray=field(vec2(path*18.,far.y*.58));
   c+=vec3(.28,.222,.147)*pow(ray.r,2.)*(daylight*.35+.13*back);
   float shade=1.-smoothstep(13.5,19.5,abs(q.x-.85));
-  c*=1.-.66*bell((y+1.69)/2.09)*shade;
+  c*=1.-.315*bell((y+1.41)/2.52)*shade;
   float bubbles=glints(projected*.28+3.)+.78*glints(projected*.52+1.22)
     +.64*glints(projected*.88-3.);
   c+=vec3(.39,.334,.241)*bubbles*(daylight+.29*front+.28*back+.065);

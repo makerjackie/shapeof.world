@@ -58,7 +58,8 @@
     0 1px 4px #100500,
     0 0 9px #160a08;
   pointer-events: none;
-  text-wrap: balance;
+  white-space: nowrap;
+  line-height: 1.5;
 }
 .ear-read {
   display: flex;
@@ -102,18 +103,13 @@
   outline: 2px solid var(--wk-accent);
   outline-offset: -5px;
 }
-.wk .ear-note strong {
-  display: block;
+.wk .ear-caution {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  font-size: 12px;
   color: var(--wk-accent);
-  margin-bottom: 3px;
-}
-.wk .ear-note span {
-  display: inline-block;
-  white-space: nowrap;
-}
-.wk .ear-note span + span::before {
-  content: '·';
-  margin-inline: 0.4em;
+  font-weight: 550;
 }
 @container (min-aspect-ratio: 9/10) {
   .wk:has(.ear-stage:is([data-view='wave'], [data-view='listen']))::before {
@@ -145,13 +141,6 @@
   }
   .wk .ear-note {
     bottom: calc(var(--wk-rail) + 68px);
-  }
-  .wk .ear-note span {
-    display: block;
-    line-height: 1.45;
-  }
-  .wk .ear-note span + span::before {
-    content: none;
   }
 }
 @container (max-aspect-ratio: 9/10) and (max-height: 730px) {
@@ -254,5 +243,83 @@
   .ear-volume {
     margin-top: 6px;
     font-size: 15px;
+  }
+}
+
+/* Keep the space above the stereocilia in the shadow of the microscope. */
+.wk:has(.ear-stage[data-view='tips'])::before {
+  background:
+    radial-gradient(ellipse 59% 72% at 6% 10%, #0e080ee6 10%, #0e080eb2 46%, transparent 84%),
+    linear-gradient(0deg, #120810dc, transparent 24%, transparent 83%, #160e1552);
+}
+@container (max-aspect-ratio: 9/10) {
+  .wk:has(.ear-stage[data-view='tips'])::before {
+    background: linear-gradient(0deg, #100711ee, transparent 27%, transparent 49%, #0f0a12cf 74%, #100a11f5 91%);
+  }
+}
+
+.wk:has(.ear-stage[data-view='leaf'])::before {
+  background:
+    linear-gradient(0deg, #0009, transparent 20%, transparent 85%, #0006),
+    radial-gradient(ellipse 38% 62% at 2% 12%, #0009, transparent);
+}
+@container (max-aspect-ratio:9/10) {
+  .wk:has(.ear-stage[data-view='leaf'])::before {
+    background: linear-gradient(0deg, #0009, transparent 28%, transparent 52%, #000a 90%);
+  }
+}
+
+/* On a narrow screen keep a path back to the previous chapter, and
+   make room for the name of the next world without truncating it. */
+@container (max-width: 480px) and (orientation: portrait) {
+  .wk:has(.ear-stage) .wk-next[data-leave] {
+    width: clamp(136px, 94cqw - 165px, 204px);
+    gap: 4px;
+    padding-inline: 5px 8px;
+  }
+  .wk:has(.ear-stage) .wk-next[data-leave] img {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+.wk:has(.ear-stage) .wk-next[data-leave] span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-wrap: balance;
+  font-size: clamp(12px, 3.33cqw, 13px);
+  line-height: 1.16;
+}
+.wk:has(.ear-stage) .wk-next[data-leave] small {
+  display: none;
+}
+@container (max-width: 359px) {
+  .wk:has(.ear-stage) .wk-next[data-leave] img {
+    display: none;
+  }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.ear-stage) .wk-next[data-leave] {
+    width: min(210px, 32cqw);
+  }
+}
+
+/* Leave a moment of darkness at the end. Any input reveals the replay
+   and navigation controls. Keep them visible for keyboard navigation. */
+.experience-page[data-world-id='ear'][data-panel-open='false']:has(.ear-stage[data-rested='true']):not(
+    :has(:focus-visible)
+  )
+  :is(.experience-header, .wk-title, .wk-steps) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 1.04s ease,
+    visibility 0s 1.04s;
+  /* The nearly invisible controls must stop receiving taps during the fade too. */
+  &,
+  & * {
+    pointer-events: none;
   }
 }

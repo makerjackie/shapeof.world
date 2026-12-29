@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-30-ear',
+    date: '2026-12-30',
+    title: '声音进了耳朵，去了哪儿？',
+    titleEn: 'Where does sound go inside your ear?',
+    body: '跟着声音穿过鼓膜，推一推三块听小骨。把耳蜗摊开，拖动浪尖听高低音。三个音一起响，三处浪一起立起来。',
+    bodyEn: 'Follow sound past the eardrum and give the three tiny bones a push. Unroll the cochlea and drag the crest to change the pitch. Play three notes together and watch three peaks rise.',
+    worldIds: ['ear'],
+  },
+  {
     id: '2026-12-29-webb-telescope',
     date: '2026-12-29',
     title: '六米半的镜子，怎么塞进火箭？',

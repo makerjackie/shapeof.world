@@ -1,3 +1,4 @@
+import { CONTACT, RUSTLE } from './rustle'
 import { clamp } from './model'
 import { CENTRE, CUT_DB, FILTERS, Q_NOTCH } from './hearing'
 
@@ -192,14 +193,14 @@ export class Sound {
     const ctx = this.context()
     if (!ctx) return
     this.hush()
-    const length = Math.round(ctx.sampleRate * 3.86)
+    const length = Math.round(ctx.sampleRate * RUSTLE)
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
     const samples = buffer.getChannelData(0)
     let seed = 33434231
     const unit = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
     const wind = (t: number) =>
       Math.exp(-(((t - 0.699) / 0.32) ** 2)) +
-      0.72 * Math.exp(-(((t - 1.461) / 0.38) ** 2)) +
+      0.72 * Math.exp(-(((t - CONTACT) / 0.38) ** 2)) +
       0.38 * Math.exp(-(((t - 2.509) / 0.462) ** 2))
     for (let k = 0; k < length; k++) samples[k] = 0.0029 * wind(k / ctx.sampleRate) * (unit() * 2 - 1)
     for (let i = 0; i < 368; i++) {

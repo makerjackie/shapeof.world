@@ -40,7 +40,7 @@ void main(){
   float cap=mix(.14+.86*sqrt(smoothstep(0.,.029,1.-s)),1.,spread);
   float w=mix(.15,.50,s)*mix(1.,${WIDEN}.,spread)*cap;
   float R=mix(.946,.478,s)*cap;
-  float X=mix(R,.5*w+.44,spread);
+  float X=mix(R,.5*w+.219,spread);
   float Y=mix(R*.99,3.4,spread);
   vec3 p=origin;
   float parameter=t;
@@ -127,7 +127,6 @@ const shell = /* glsl */ `
 void main(){
   float s=vLoc.x,t=vLoc.y,a=vLoc.z;
   vec3 v=normalize(cameraPosition-vP),n=nrm();
-  vec2 u=vec2(s*35.,a*.74);
   vec2 q=vP.xy+vec2(-.088,.076)*vP.z;
   vec4 cortex=field(q*2.4);
   vec4 rind=field(q*9.);
@@ -148,16 +147,14 @@ void main(){
   c*=1.-.438*inside-.235*interior;
   c=mix(c,c*vec3(.72,.9,.98),inside);
   c+=vec3(.99,.965,.915)*(.42*glow*(.51+.41*pores.g)+.127*glisten(n,v)+.072*lip);
-  // When unrolled only the underside of the fluid space remains in view.
-  vec4 hull=field(u*3.6);
-  vec3 film=mix(vec3(.608,.404,.284),vec3(.988,.898,.758),smoothstep(.03,.96,hull.g+.21*rind.b));
-  film*=(.68+.26*rind.r+.2*hull.a-.204*pit)*(.26+.81*sqrt(direct))*(1.-.57*interior);
-  film+=vec3(.146,.071,.025)*hull.b;
-  film+=vec3(1.,.909,.79)*(glow*mix(.46,1.,rind.a)+.18*glisten(n,v));
-  film=film*vec3(.397,.51,.567)*.6*(1.-.33*interior);
-  c=mix(c,film,vOpen);
-  c+=pow(vMotion.y,1.3)*vec3(.32,.107,.031)*(.46+.35*rind.b);
-  gl_FragColor=vec4(c,1.);
+  // Once opened, just a trace of the fluid boundary catches the window.
+  // Leave the space under the membrane clear, including in the wave trough.
+  float grazing=glisten(n,v);
+  vec3 film=vec3(.63,.732,.726)+.21*glow+.11*grazing;
+  film+=pow(vMotion.y,1.3)*vec3(.429,.157,.024);
+  float clear=.017+.046*glow+.064*grazing+.028*lip;
+  clear*=.21+.79*smoothstep(.0,.083,min(s,1.-s));
+  gl_FragColor=vec4(mix(c,film,vOpen),mix(1.,clear,vOpen));
 }`
 
 const ribbonVertex = /* glsl */ `
@@ -171,8 +168,13 @@ void main(){
   vec3 n=nrm(), v=normalize(cameraPosition-vP);
   vec2 q=vec2(s*35.,t*2.);
   vec4 raw=field(q*vec2(71.,4.));
-  float filament=field(vec2(s*726.,t*2.+.58*raw.r)).g;
-  float streak=field(vec2(s*332.,t*1.4)).r;
+  // The wider, more compliant apex has a softer, less regular weave.
+  // This is a shading cue only. w and wave come from the physical model.
+  float loosen=s*s;
+  float drift=(.29*sin(5.63*t+31.*s)+.06*raw.a+.31*sin(3.14*t))*loosen;
+  float course=315.*s-116.*s*s+drift;
+  float filament=field(vec2(course*3.23,t*2.+.58*raw.r)).g;
+  float streak=field(vec2(course*1.47,t*1.4)).r;
   vec3 wet=bump(vP,n,.003*raw.a+.004*filament*vOpen);
   float lightness=.55+.43*dot(wet,light);
   float fibre=.31*filament+.091*raw.r+.186*streak;
@@ -185,20 +187,20 @@ void main(){
   float caustic=sq(smoothstep(.69,.995,moving))*smoothstep(.00045,.009,vMotion.y);
   float sideLight=.62+.38*clamp(.46-.094*vP.x+.15*vP.z,0.,1.);
   float iris=.7+.3*arch;
-  vec3 quiet=mix(vec3(.72,.826,.791)*sideLight,vec3(.53,.502,.418),vOpen);
+  vec3 quiet=mix(vec3(.72,.826,.791)*sideLight,mix(vec3(.528,.507,.434),vec3(.64,.597,.501),loosen),vOpen);
   vec3 pearl=mix(quiet,vec3(1.,.61,.125),power);
   vec3 c=pearl*(.12+lightness*.83+fibre)*(.62+.38*arch);
   c+=vec3(.87,.854,.761)*(.36*reflectWindow(wet,v)+.29*glisten(n,v));
   c+=vec3(.96,.537,.132)*(.09*vein+.12*rim+(.29+.17*filament)*caustic*arch);
   c+=vec3(.854,.411,.113)*power*(.334*arch+.11);
   c+=vec3(.89,.706,.447)*(.47*pow(power,3.)*arch)*(.51+.49*moving);
-  float groove=bell((fract(s*218.+.062*raw.b)-.45)*6.)*(1.-smoothstep(.22,.72,fwidth(s)*218.));
-  c*=1.-.16*groove*vOpen;
+  float groove=bell((fract(course+.054*raw.b)-.45)*5.86)*(1.-smoothstep(.22,.73,fwidth(course)));
+  c*=1.-(.18-.075*s)*groove*vOpen;
   c=mix(vec3(.359,.429,.381)*iris+.23*c+.37*reflectWindow(wet,v),c,vOpen);
   c*=1.-(.31-.16*filament)*(1.-arch)*(1.-vOpen);
   // Only the affected stretch is muted. The basal extreme beyond the notch remains.
   c*=1.-vLoss*vec3(.922,.911,.878);
-  gl_FragColor=vec4(c,.772+.228*vOpen);
+  gl_FragColor=vec4(c,mix(.772,.89+.104*power-.078*loosen*(1.-arch),vOpen));
 }`
 
 // The membrane is held at both margins. The non-vibrating margins continue to
@@ -206,7 +208,7 @@ void main(){
 const edgeVertex = /* glsl */ `
   float sideSign=SIDE;
   float phi=t*6.2831853;
-  float bead=cap*(.091+sin(s*271.)*.009+sin(s*439.)*.007);
+  float bead=cap*(.091+sin(s*271.)*.009+sin(s*439.)*.007)*(1.-.58*spread);
   float climb=(.5+.5*cos(phi)*sideSign);
   float bony=cap*pow(climb,2.)*(1.-spread)*(.193-.085*s+.021*sin(137.*s)+.013*cos(47.*s));
   bony+=.033*climb*(sin(111.*s+sideSign)+.414*cos(231.*s));
@@ -233,10 +235,10 @@ void main(){
   vec3 lamina=mix(vec3(.115,.131,.114),vec3(.728,.67,.53),.39+.45*dot(wet,light));
   lamina*=.849+.173*little.r-.18*smoothstep(.75,.967,little.a);
   lamina+=vec3(.96,.953,.916)*(.32*reflectWindow(wet,v)+.15*glisten(n,v));
-  c=mix(lamina*.738,c*.65,vOpen);
+  c=mix(lamina*.738,vec3(.563,.524,.422)+.386*c,vOpen);
   c+=vec3(.37,.133,.029)*strong;
   c*=1.-.85*vLoss;
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(c,mix(1.,.458+.235*strong,vOpen));
 }`
 
 const liquid = /* glsl */ `
@@ -263,7 +265,8 @@ void main(){
   glint+=(1.-vOpen)*(.82*narrow+.59*pow(max(0.,dot(refl,normalize(vec3(.53,.77,-.38)))),71.));
   float a=.034+.71*reflection+.074*strip+.36*line+.85*glint+.116*(1.-vOpen);
   vec3 c=mix(vec3(.498,.706,.752),vec3(.975,.956,.903),reflection);
-  gl_FragColor=vec4(c+.44*glint,a*(1.-vOpen*.48));
+  float taper=smoothstep(.0,.097,min(vLoc.x,1.-vLoc.x));
+  gl_FragColor=vec4(c+.44*glint,a*mix(1.,.238*taper,vOpen));
 }`
 
 // Round off the ends exposed by opening the fluid space. These menisci are
@@ -339,7 +342,7 @@ void main(){
   c=mix(c,vec3(.973,.857,.739),.16*rim+.09*drop);
   c+=vec3(1.,.914,.793)*glint;
   c+=vec3(.82,.369,.089)*inner*(1.-s);
-  gl_FragColor=vec4(c,(.12+.11*rim+.51*glint+.08*glisten(n,v))*(.037+.963*vOpen)*(1.-.52*s));
+  gl_FragColor=vec4(c,(.046+.064*rim+.292*glint+.058*glisten(n,v))*(.037+.963*vOpen)*(1.-.52*s));
 }`
 
 const haloVertex = /* glsl */ `
@@ -397,7 +400,9 @@ export class Cochlea {
       return mesh
     }
     this.core = sweep(16, axis, bone)
-    sweep(72, tunnel, shell)
+    const housing = sweep(72, tunnel, shell, true)
+    housing.material.depthWrite = true
+    housing.renderOrder = -3
     const band = sweep(24, ribbonVertex, ribbon, true)
     band.material.depthWrite = true
     band.renderOrder = -1
@@ -407,7 +412,11 @@ export class Cochlea {
     const cut = sweep(84, sectionVertex, section, true, 18, frame.replace('s=uv.x', 's=0.'))
     cut.renderOrder = 2
     this.partitions.push(cut)
-    for (const sign of ['-1.', '1.']) sweep(12, edgeVertex.replace('SIDE', sign), cord)
+    for (const sign of ['-1.', '1.']) {
+      const edge = sweep(12, edgeVertex.replace('SIDE', sign), cord, true)
+      edge.material.depthWrite = true
+      edge.renderOrder = -2
+    }
     sweep(30, liquid, fluid, true)
     for (const endpoint of ['0.', '1.'])
       sweep(60, meniscus, endFilm, true, 17, frame.replace('s=uv.x', 's=' + endpoint))
@@ -441,7 +450,7 @@ export class Cochlea {
     const tilt = portrait ? 0.445 : low ? 0.275 : 0.34
     const twist = Math.atan2(tilt * h, extent * w)
     const z = mix(-0.77, twist, ease(open)),
-      angle = mix(-0.6, -1.035, open)
+      angle = mix(-0.6, -0.932, open)
     this.organ.rotation.set(angle, 0.41 * (1 - ease(open * 2.4)), z, 'ZXY')
     this.floor.rotation.z = z
     this.floor.position.z = -4.5 - 3.5 * open

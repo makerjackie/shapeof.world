@@ -1,11 +1,11 @@
 # 耳朵里的浪 · 资料与模型
 
-以下资料均于 2026-12-29 查阅。画面综合了不同来源的成人解剖资料。真人扫描只取右耳局部，不重建完整人脸。
+除另注访问日期的补充资料外，以下资料于 2026-12-29 查阅。画面综合了不同来源的成人解剖资料。真人扫描只取右耳局部，不重建完整人脸。
 
 ## 扫描来源与再使用
 
 - **右耳和周围皮肤**取自 Fabian Brinkmann、Manoj Dinakaran、Robert Pelzer、Jan Joschka Wohlgemuth、Fabian Seipel、Daniel Voss、Peter Grosche、Stefan Weinzierl（2019），[The HUTUBS head-related transfer function (HRTF) database](https://doi.org/10.14279/depositonce-8487)，TU Berlin，文件 `3D head meshes/pp19_3DheadMesh.ply`。[数据库说明第 2、3 页](https://www.sofaconventions.org/data/database/hutubs/Documentation.pdf#page=2) 确认 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 和样本类型。使用参与者 19 的人体扫描。1 和 96 才是 FABIAN 模型。另见 Brinkmann 等，*A Cross-validated Database of Measured and Simulated HRTFs Including 3D Head Meshes and Anthropometric Features*。
-- 改动包括裁切、坐标转为毫米、重排顶点、减面、重新开耳道口、接合、光照烘焙和压缩。皮肤着色、毛孔、绒毛和头发为本项目制作。封面与预览是这个改编模型的渲染。上述扫描部分保留 CC BY 4.0，允许商业使用和改编，须保留作者及许可信息、注明改动。
+- 改动包括裁切、坐标转为毫米、重排顶点、减面、重新开耳道口、接合、光照烘焙和压缩。皮肤着色、毛孔、绒毛和头发为本项目制作。开场和结尾使用这份改编模型。本站封面、缩略图和站外分享卡取自原创行波仿真。上述扫描部分保留 CC BY 4.0，允许商业使用和改编，须保留作者及许可信息、注明改动。
 - **听小骨**来自 Daniel Manuel Sieber、Peter Erfurt、Samuel John、Gabriel Ribeiro dos Santos、Daniel Schurzig、Mads Sølvsten Sørensen、Thomas Lenarz（2019）的 [OpenEar v2](https://zenodo.org/records/1473724)，[数据论文](https://pmc.ncbi.nlm.nih.gov/articles/PMC6326113/)明确允许按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名再用。取自原始分割数据，未使用其他项目限制商用的印刷预处理版。分割体素边长 125 微米。
 
 ## 从耳廓到鼓膜
@@ -19,7 +19,7 @@
 | 右耳的锤骨柄和光锥 | [威斯康星大学儿科耳镜解剖图](https://www.pediatrics.wisc.edu/education/acute-otitis-media/tympanic-membrane-anatomy/) 与[中耳外科解剖](https://pmc.ncbi.nlm.nih.gov/articles/PMC4718166/)。按观察右耳时的方位放置骨柄，光锥在前下方，照明角度会改变反光。膜内透光、纤维和细血管为示意。 |
 | 听阈附近位移约 1 皮米，小于一个氢原子 | [How Exceptional Is the Ear?，论断 A、图 1 与脚注 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC12133661/) 将声压约 200 微帕时测到的约 8 皮米线性外推到 20 微帕，得 0.8 皮米，取整到 1 皮米。文中以约 100 皮米作氢原子直径的比较尺度。外推有不确定性，各人、频率及膜上位置都不同。 |
 
-金点场的相位为 `2πf(t/400 − 100d/c)`，实物中 500 赫兹的波长约 686 毫米，比耳道长得多。为看见几层疏密，图中将波长缩为 1/100，时间放慢 400 倍，示踪位移夸张至 0.965 倍的波数倒数。点亮度和壁上暖光都随压缩变化。没有模拟驻波、耳道共振或麦克风声压级。
+金点场的相位为 `2πf(t/400 − 100d/c)`，实物中 500 赫兹的波长约 686 毫米，比耳道长得多。为看见几层疏密，图中将波长缩为 1/100，时间放慢 400 倍，示踪位移夸张至 0.965 倍的波数倒数。点亮度随压缩变化，耳道壁只受洞口和鼓膜附近的照明。没有模拟驻波、耳道共振或麦克风声压级。
 
 鼓膜把 1 皮米放大 5 亿倍到 0.5 毫米，时间放慢 500 倍。500 和 1000 赫兹在画面中每秒分别往复 1 和 2 次。固定外缘、近脐处位移大，锤骨柄随附着处运动。这里只比较节律，使用简化的同相形变。实测的[全膜振动分布](https://pmc.ncbi.nlm.nih.gov/articles/PMC2866839/) 随频率改变。这个量级和实际播放音量、哼声大小没有换算关系。
 
@@ -50,10 +50,20 @@
 - [哥伦比亚大学耳组织学实验](https://histologylab.ctl.columbia.edu/lab19/)和[杜克大学耳组织学](https://histology.oit.duke.edu/MBS/SysSci/SS-Ear/SS-Ear.html) 给出前庭阶、蜗管、鼓阶三腔以及相隔的前庭膜和基底膜。剖开骨壁，入口斜面隔出楔形的蜗管。为看到内部用透明界面示意液体，人体内没有开口液面。解卷后上部隔膜与骨壁让开，呈现主要的液体耦合和基底膜振动。
 - 豌豆模型直径约 7 毫米，按 [FAO/WHO 食品法典 CXS 320-2015，豌豆规格 B，第 43 页](https://www.fao.org/fao-who-codexalimentarius/sh-proxy/en/?lnk=1&url=https%253A%252F%252Fworkspace.fao.org%252Fsites%252Fcodex%252FStandards%252FCXS%2B320-2015%252FCXS_320e.pdf#page=43) 的特小粒筛孔上限 7.5 毫米选取。一粒豆只是直观参照，不指所有豌豆的直径。与耳蜗在同一毫米坐标中，视角、景深会影响投影。
 
+- [内耳的解剖和耳蜗生理](https://www.ncbi.nlm.nih.gov/books/NBK538335/)与[感觉毛细胞的结构和生理](https://pmc.ncbi.nlm.nih.gov/articles/PMC6104712/)说明入口一端较窄、较硬，蜗顶一端较宽、柔顺。2026-12-30 查阅。宽度沿用上面的模型，纹路由紧密变舒展、管壁淡去和颜色变化帮助观看。纹路疏密只用来表示刚度的趋势，不代表实测的纤维数或膜的预张力。
+
 ## 毛细胞和听神经
 
 - [人耳毛细胞排列](https://pubmed.ncbi.nlm.nih.gov/20624897/) 通常为一排内毛细胞、三排外毛细胞。[毛束的发育和形态](https://pmc.ncbi.nlm.nih.gov/articles/PMC4158839/)、[哺乳动物毛束，图 4](https://pmc.ncbi.nlm.nih.gov/articles/PMC5658794/)、[内外毛束差异](https://pmc.ncbi.nlm.nih.gov/articles/PMC6674673/)和[尖端连接与机械电转换](https://pmc.ncbi.nlm.nih.gov/articles/PMC2834936/)支持外毛细胞毛束的 V 形台阶、内毛细胞毛束较平展，以及从较短静纤毛顶端到相邻较高静纤毛侧壁的细丝。朝高侧偏转使机械敏感通道开放概率增加，感受器电位改变，内毛细胞基底的突触影响听神经纤维放电。
 - 场景以放大的局部坐标表现典型三阶，内毛细胞也简化为三阶，实际数量、直径和高度因人、位置及行次而异。为揭示运动，省去覆盖毛束的盖膜，粗化细丝。用同一处四排的同步偏转和一条神经路径表示局部响应，亮点不是离子跨越突触。演示音按毛束列数拉开音程，指示频率位置，非毛束本身发声。
+
+### 放大看一束静纤毛
+
+本节补充资料于 2026-12-30 查阅。
+
+- [静纤毛的基底与根丝，图 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC4317542/)和[毛束的形态发育](https://pmc.ncbi.nlm.nih.gov/articles/PMC4552040/)说明静纤毛的根部变细，毛束受力时主要在根部偏转，相邻的杆体发生相对滑动。近景把各排画成相邻的弧，杆身随同一处毛束一起转动。转角、三排间距、阻尼和回弹时间用于展示拂动，不换算成听觉反应的物理时长。
+- [机械电换能复合物，图 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC6496331/)及[尖端连接](https://pmc.ncbi.nlm.nih.gov/articles/PMC2948250/)说明通道与尖端连接的下端有关。示意把向高侧偏转、细丝受拉、通道开放和阳离子由内淋巴进入较短两排的顶端连起来。发光的线、粒子、通道大小和入流速度均放大，最上排不画同样的入口。远景沿神经移动的亮点另指神经信号。
+- [毛束糖萼一节](https://pmc.ncbi.nlm.nih.gov/articles/PMC6314077/)与[微绒毛的结构和功能](https://pmc.ncbi.nlm.nih.gov/articles/PMC9919547/)描述包覆各根静纤毛的糖萼。近景掠射光下的微绒是这种表层的视觉提示。前一篇以平衡器官为主，仅作表面参照。
 
 ## 噪声暴露与听感对比
 
@@ -64,7 +74,7 @@
 
 ## 仅作目视核对的图片
 
-右耳参照[人耳照片](https://commons.wikimedia.org/wiki/File:Human_right_ear.jpg)，耳道与鼓膜参照[默沙东正常鼓膜](https://www.merckmanuals.com/professional/multimedia/image/normal-tympanic-membrane)、[耳镜下外耳道](https://wiscmed.com/blogs/diagnosis-guides/normal-ear-anatomy-as-seen-by-an-otoscope-video-presentation)及上述威斯康星大学图谱，骨链参照[右耳听小骨标本](https://frcsent.app/learn/specimens/ossicles-articulated)。耳蜗、毛束与损伤形态对照 [SickKids 多伦多儿童医院 Harrison 实验室的真实扫描电镜](https://lab.research.sickkids.ca/harrison/electron-microscopy/)，其中动物标本只作结构参照，未用其尺寸代替人体数据。另核对[未煮的长粒米](https://commons.wikimedia.org/wiki/File:Long_grain_rice.jpg)和[青豌豆实物](https://commons.wikimedia.org/wiki/File:Pisum_sativum_green.jpg)。这些参照图原权利不变，不作为网页素材、贴图、封面或发布文件。
+右耳参照[人耳照片](https://commons.wikimedia.org/wiki/File:Human_right_ear.jpg)，耳道与鼓膜参照[默沙东正常鼓膜](https://www.merckmanuals.com/professional/multimedia/image/normal-tympanic-membrane)、[耳镜下外耳道](https://wiscmed.com/blogs/diagnosis-guides/normal-ear-anatomy-as-seen-by-an-otoscope-video-presentation)及上述威斯康星大学图谱，骨链参照[右耳听小骨标本](https://frcsent.app/learn/specimens/ossicles-articulated)。耳蜗、毛束与损伤形态对照 [SickKids 多伦多儿童医院 Harrison 实验室的真实扫描电镜](https://lab.research.sickkids.ca/harrison/electron-microscopy/)，其中动物标本只作结构参照，未用其尺寸代替人体数据。另核对[未煮的长粒米](https://commons.wikimedia.org/wiki/File:Long_grain_rice.jpg)和[青豌豆实物](https://commons.wikimedia.org/wiki/File:Pisum_sativum_green.jpg)。叶缘、叶脉、叶柄和秋色另参照[俄勒冈州立大学的樱叶与枝条照片、秋叶照片](https://landscapeplants.oregonstate.edu/plants/prunus-serrulata)和[北卡罗来纳州立大学的叶形说明](https://plants.ces.ncsu.edu/plants/prunus-serrulata/)，访问日期 2026-12-30。叶形、细齿、叶脉和透射光均为程序生成，落叶与枝上叶片在原创叶声的第二次风声相接，时刻与姿态取自演出编排。这些参照图原权利不变，不作为网页素材、贴图、封面或发布文件。
 
 ## 素材和声音
 
