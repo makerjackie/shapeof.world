@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LENGTH, SECTIONS, place, solve } from './model'
+import { CENTRE, remaining } from './hearing'
 import { ROW } from './spiral'
 import { CHORD, Waves } from './wave'
 
@@ -8,7 +9,8 @@ const fixture = () => {
   const field = new Waves(data)
   const displacement = (j: number) => data[3 * ROW + 4 * j]
   const strength = (j: number) => data[3 * ROW + 4 * j + 1]
-  return { field, displacement, strength }
+  const shadow = (j: number) => data[3 * ROW + 4 * j + 2]
+  return { field, displacement, strength, shadow }
 }
 
 describe('the displacement field sent to WebGL', () => {
@@ -39,6 +41,30 @@ describe('the displacement field sent to WebGL', () => {
     }
     const { imag, peak, magnitude } = solve(1014)
     expect(displacement(peak)).toBeCloseTo(-imag[peak] / magnitude[peak], 5)
+  })
+
+  it('dims the damaged places and scales motion by the filter even without an audio device', () => {
+    const { field, displacement, strength, shadow } = fixture()
+    field.excite([370, CENTRE], true, true, 800)
+    field.advance(0)
+    const low = solve(370).peak,
+      high = solve(CENTRE).peak
+    const previous = [low, high].map((j) => ({ j, level: strength(j), shift: displacement(j) }))
+    field.filter(1, 44100)
+    field.advance(0)
+    for (const { j, level, shift } of previous) {
+      const gain = remaining((j * LENGTH) / SECTIONS, 1, 44100)
+      expect(strength(j)).toBeCloseTo(level * gain, 5)
+      expect(displacement(j)).toBeCloseTo(shift * gain, 5)
+      expect(shadow(j)).toBeCloseTo(1 - gain, 5)
+    }
+    expect(strength(low)).toBeGreaterThan(0.94)
+    expect(strength(high)).toBeLessThan(0.03)
+    field.excite([], true, true)
+    field.advance(0)
+    expect(shadow(high)).toBeGreaterThan(0.97)
+    field.filter(0)
+    expect(shadow(high)).toBe(0)
   })
 
   it('jumps to a readable steady solution under reduced motion and releases the last note', () => {

@@ -13,11 +13,12 @@ import {
   Vector2,
   Vector3,
 } from 'three'
-import { clamp, ease, frequency, HIGH, LENGTH, LOW, mix, SECTIONS, WAVE_MM, WIDEN } from './model'
+import { clamp, ease, frequency, place, HIGH, LENGTH, LOW, mix, SECTIONS, WAVE_MM, WIDEN } from './model'
 import { grid, material, type Uniforms } from './surface'
 import { ROW, unwind } from './spiral'
 import { Waves } from './wave'
 import { bed, floorVertex } from './chamber'
+import { pea } from './scale'
 
 // Arc-length samples shared by the duct, its lining, the fluid and the vibrating partition.
 // The fourth row is updated by the fluid solver without retessellating any of the surfaces.
@@ -26,7 +27,7 @@ uniform sampler2D rail;
 uniform float open,unwound;
 varying vec3 vP,vLoc;
 varying vec2 vMotion;
-varying float vOpen;
+varying float vOpen,vLoss;
 vec3 at(float s,float row){
   return texture2D(rail,vec2((s*${SECTIONS}.+.5)/${SECTIONS + 1}.,(row+.5)*.25)).xyz;
 }
@@ -36,15 +37,16 @@ void main(){
   vec2 wave=at(s,3.).xy;
   float released=unwound-s+.219*smoothstep(.886,.998,open);
   float spread=smoothstep(.34,.98,open)*smoothstep(.04,.218,released);
-  float cap=mix(.14+.86*sqrt(smoothstep(0.,.018,s)*smoothstep(0.,.029,1.-s)),1.,spread);
+  float cap=mix(.14+.86*sqrt(smoothstep(0.,.029,1.-s)),1.,spread);
   float w=mix(.15,.50,s)*mix(1.,${WIDEN}.,spread)*cap;
-  float R=mix(.89,.485,s)*cap;
+  float R=mix(.946,.478,s)*cap;
   float X=mix(R,.5*w+.44,spread);
   float Y=mix(R*.99,3.4,spread);
   vec3 p=origin;
   float parameter=t;
   vMotion=wave*spread;
   vOpen=spread;
+  vLoss=at(s,3.).z*spread;
 `
 const end = /* glsl */ `
   vLoc=vec3(s,t,parameter);
@@ -56,7 +58,7 @@ const end = /* glsl */ `
 const common = /* glsl */ `
 varying vec3 vLoc,vP;
 varying vec2 vMotion;
-varying float vOpen;
+varying float vOpen,vLoss;
 uniform float open,unwound;
 vec3 nrm(){return normalize(cross(dFdx(vP),dFdy(vP)));}
 vec3 light=vec3(-.372,.844,.386);
@@ -90,30 +92,35 @@ const axis = /* glsl */ `
 `
 const bone = /* glsl */ `
 void main(){
-  vec3 v=normalize(cameraPosition-vP), n=nrm();
+  vec3 v=normalize(cameraPosition-vP),n=nrm();
   float s=vLoc.x,t=vLoc.y,arch=vLoc.z;
-  vec2 u=vec2(s*35.,t*1.5);
-  vec4 ivory=field(u*2.4), cells=field(u*12.+ivory.ba), detail=field(u*47.);
-  float fibres=field(vec2(s*664.,t*4.+ivory.g*.34)).b;
-  float pit=smoothstep(.62,.95,cells.g);
-  vec3 wet=bump(vP,n,.028*ivory.r-.013*pit+.003*detail.b+.004*fibres);
-  float key=clamp(.17+.83*dot(wet,light),0.,1.);
-  float gleam=reflectWindow(wet,v);
-  vec3 c=mix(vec3(.357,.211,.129),vec3(.857,.683,.502),key);
-  c*=.46+.27*cells.a+.31*fibres+.15*detail.g-.28*pit;
-  c+=vec3(.75,.604,.462)*gleam;
-  c*=.7+.18*arch;
-  c=mix(c,vec3(.396,.243,.148),smoothstep(.8,.995,t)*smoothstep(.75,.97,s));
+  vec2 u=vP.xy+vec2(.216,-.544)*vP.z;
+  vec4 pores=field(u*35.),micro=field(u*66.);
+  float pit=smoothstep(.767,.945,pores.g);
+  vec3 wet=bump(vP,n,.0011*micro.a-.0038*pit);
+  float lightness=clamp(.19+.65*dot(wet,light),0.,1.);
+  vec3 c=mix(vec3(.222,.193,.151),vec3(.987,.91,.823),lightness);
+  c*=.831+.13*pores.a+.081*micro.b-.13*pit;
+  c+=vec3(.79,.746,.68)*reflectWindow(wet,v)*.31;
+  c*=.46+.228*arch;
+  c=mix(c,vec3(.708,.636,.519),smoothstep(.8,.995,t)*smoothstep(.75,.97,s)*.55);
   gl_FragColor=vec4(c,1.);
 }`
 
+// The cut bone has a real thickness. Fold the two lips over to form rounded
+// margins. Towards the apex more of the shell is left intact.
 const tunnel = /* glsl */ `
-  float phi=mix(2.298,3.72,spread)+t*mix(4.84,2.79,spread);
-  float lip=.047*(exp(-t*56.)+exp((t-1.)*56.));
-  float ridge=1.+.026*sin(s*47.+2.*phi+sin(s*61.))+.016*cos(s*112.+phi*4.)+lip;
-  ridge+=.008*sin(178.*s-7.*phi)+.009*cos(287.*s+phi*3.);
-  ridge=mix(ridge,1.+.011*sin(s*67.+phi*2.)+.019*sin(s*18.+phi*4.)+lip,spread);
-  p+=side*X*cos(phi)*ridge+up*Y*sin(phi)*ridge;
+  float inside=smoothstep(.46,.54,t)-.5*smoothstep(.958,1.,t)+.5*(1.-smoothstep(0.,.042,t));
+  float along=clamp((min(t,1.-t)-.042)/.41,0.,1.);
+  float cut=mix(.806,.029,smoothstep(.274,.968,s))+.063*sin(12.6*s);
+  float phi=mix(1.571+cut,3.72,spread)+along*mix(6.283-2.*cut,2.79,spread);
+  float fillet=.047*(exp(-pow(abs(t-.5)*18.,2.))-exp(-pow(abs(min(t,1.-t)-.027)*29.,2.)));
+  phi+=fillet;
+  float ridge=1.+.045*sin(s*34.+1.5*phi+sin(s*38.))+.025*cos(s*63.+phi*3.2);
+  ridge+=.006*sin(129.*s-7.*phi)+.007*cos(215.*s+phi*3.);
+  ridge=mix(ridge,1.+.011*sin(s*67.+phi*2.)+.019*sin(s*18.+phi*4.),spread);
+  float base=ridge+mix(.029,-.19,inside)*(1.-.976*spread);
+  p+=side*X*cos(phi)*base+up*Y*sin(phi)*base;
   parameter=phi;
 `
 const shell = /* glsl */ `
@@ -121,28 +128,34 @@ void main(){
   float s=vLoc.x,t=vLoc.y,a=vLoc.z;
   vec3 v=normalize(cameraPosition-vP),n=nrm();
   vec2 u=vec2(s*35.,a*.74);
-  vec4 rock=field(u*3.6);
-  vec4 rind=field(u*13.+rock.rg);
-  vec4 pores=field(u*46.);
-  float stria=field(vec2(s*9.,u.y*41.+rock.r)).r;
-  float pit=smoothstep(.64,.987,pores.a);
-  float lip=exp(-min(t,1.-t)*57.);
-  vec3 wet=bump(vP,n,.009*rind.g+.014*rock.a-.006*pit+.002*pores.b+.005*stria);
+  vec2 q=vP.xy+vec2(-.088,.076)*vP.z;
+  vec4 cortex=field(q*2.4);
+  vec4 rind=field(q*9.);
+  vec4 pores=field(q*33.+rind.rg*.44);
+  vec4 fine=field(q*58.);
+  float pit=smoothstep(.812,.97,pores.a+.042*rind.r);
+  float lip=1.-smoothstep(.035,.066,abs(t-.5));
+  float inside=smoothstep(.544,.58,t);
+  vec3 wet=bump(vP,n,.0035*rind.g+.006*cortex.a-.0038*pit+.0013*fine.b);
   float glow=reflectWindow(wet,v);
-  float direct=clamp(.19+dot(wet,light)*.83,0.,1.);
+  float direct=clamp(.18+dot(wet,light)*.808,0.,1.);
+  float occlusion=1.-.32*smoothstep(.12,.93,s)*smoothstep(.24,.88,t);
+  occlusion*=.77+.24*smoothstep(-3.,1.48,-.52*vP.x+.77*vP.y+.3*vP.z);
   float interior=clamp(-sin(a)-.025,0.,1.);
-  float vein=bell(34.*(t-.787+.043*rock.r+.069*sin(26.*s)));
-  vec3 base=mix(vec3(.608,.404,.284),vec3(.988,.898,.758),smoothstep(.03,.96,rock.g+.21*rind.b));
-  base+=vec3(.047,.062,.066)*(stria+pores.b-.99);
-  float graininess=.68+.26*rind.r+.2*rock.a-.224*pit;
-  vec3 c=base*graininess*(.26+.81*sqrt(direct))*(1.-.57*interior);
-  c*=.76+.25*smoothstep(.04,.34,s)+.16*lip;
-  c*=.87+.18*dot(n,light);
-  c+=vec3(.146,.071,.025)*rock.b;
-  c*=1.-vec3(.11,.34,.22)*vein;
-  c+=vec3(1.,.909,.79)*(glow*mix(.46,1.,rind.a)+.18*glisten(n,v)+.13*lip);
-  c=mix(c,c*vec3(.397,.51,.567)*(.6+.4*lip)+vec3(.035,.056,.069)*lip,vOpen);
-  c*=1.-.33*vOpen*interior;
+  vec3 base=mix(vec3(.808,.718,.604),vec3(.982,.937,.841),cortex.g+.07*rind.b);
+  base*=.923+.106*rind.r+.049*fine.a-.235*pit;
+  vec3 c=base*(.34+.72*sqrt(direct))*occlusion;
+  c*=1.-.438*inside-.235*interior;
+  c=mix(c,c*vec3(.72,.9,.98),inside);
+  c+=vec3(.99,.965,.915)*(.42*glow*(.51+.41*pores.g)+.127*glisten(n,v)+.072*lip);
+  // When unrolled only the underside of the fluid space remains in view.
+  vec4 hull=field(u*3.6);
+  vec3 film=mix(vec3(.608,.404,.284),vec3(.988,.898,.758),smoothstep(.03,.96,hull.g+.21*rind.b));
+  film*=(.68+.26*rind.r+.2*hull.a-.204*pit)*(.26+.81*sqrt(direct))*(1.-.57*interior);
+  film+=vec3(.146,.071,.025)*hull.b;
+  film+=vec3(1.,.909,.79)*(glow*mix(.46,1.,rind.a)+.18*glisten(n,v));
+  film=film*vec3(.397,.51,.567)*.6*(1.-.33*interior);
+  c=mix(c,film,vOpen);
   c+=pow(vMotion.y,1.3)*vec3(.32,.107,.031)*(.46+.35*rind.b);
   gl_FragColor=vec4(c,1.);
 }`
@@ -172,7 +185,7 @@ void main(){
   float caustic=sq(smoothstep(.69,.995,moving))*smoothstep(.00045,.009,vMotion.y);
   float sideLight=.62+.38*clamp(.46-.094*vP.x+.15*vP.z,0.,1.);
   float iris=.7+.3*arch;
-  vec3 quiet=mix(vec3(.9,.519,.147)*sideLight,vec3(.53,.502,.418),vOpen);
+  vec3 quiet=mix(vec3(.72,.826,.791)*sideLight,vec3(.53,.502,.418),vOpen);
   vec3 pearl=mix(quiet,vec3(1.,.61,.125),power);
   vec3 c=pearl*(.12+lightness*.83+fibre)*(.62+.38*arch);
   c+=vec3(.87,.854,.761)*(.36*reflectWindow(wet,v)+.29*glisten(n,v));
@@ -181,9 +194,11 @@ void main(){
   c+=vec3(.89,.706,.447)*(.47*pow(power,3.)*arch)*(.51+.49*moving);
   float groove=bell((fract(s*218.+.062*raw.b)-.45)*6.)*(1.-smoothstep(.22,.72,fwidth(s)*218.));
   c*=1.-.16*groove*vOpen;
-  c+=vec3(.426,.214,.029)*(1.-vOpen)*sideLight*iris;
+  c=mix(vec3(.359,.429,.381)*iris+.23*c+.37*reflectWindow(wet,v),c,vOpen);
   c*=1.-(.31-.16*filament)*(1.-arch)*(1.-vOpen);
-  gl_FragColor=vec4(c,1.);
+  // Only the affected stretch is muted. The basal extreme beyond the notch remains.
+  c*=1.-vLoss*vec3(.922,.911,.878);
+  gl_FragColor=vec4(c,.772+.228*vOpen);
 }`
 
 // The membrane is held at both margins. The non-vibrating margins continue to
@@ -193,9 +208,9 @@ const edgeVertex = /* glsl */ `
   float phi=t*6.2831853;
   float bead=cap*(.091+sin(s*271.)*.009+sin(s*439.)*.007);
   float climb=(.5+.5*cos(phi)*sideSign);
-  float bony=cap*pow(climb,2.)*(1.-spread)*(.32-.12*s+.027*sin(137.*s)+.022*cos(47.*s));
+  float bony=cap*pow(climb,2.)*(1.-spread)*(.193-.085*s+.021*sin(137.*s)+.013*cos(47.*s));
   bony+=.033*climb*(sin(111.*s+sideSign)+.414*cos(231.*s));
-  float thickness=X-.5*w;
+  float thickness=X*mix(.742,1.,spread)-.5*w;
   float centre=.5*w+.5*thickness;
   p+=side*(sideSign*centre+cos(phi)*(.5*thickness+.008*cap))+up*(bead*(sin(phi)-.42+.29*cos(phi)*sideSign)+bony);
   parameter=phi;
@@ -213,15 +228,23 @@ void main(){
   float strand=bell(101.*(vLoc.y-.26+.087*m.g+.025*f.r))*smoothstep(.13,.75,m.a);
   c*=1.-vec3(.09,.31,.25)*strand;
   c+=vec3(1.,.892,.724)*(.73*reflectWindow(wet,v)+.22*glisten(n,v));
-  c*=1.-.35*vOpen;
+  vec4 little=field(19.*(vP.xy+vec2(.21,.69)*vP.z));
+  wet=mix(bump(vP,n,.005*little.r),wet,vOpen);
+  vec3 lamina=mix(vec3(.115,.131,.114),vec3(.728,.67,.53),.39+.45*dot(wet,light));
+  lamina*=.849+.173*little.r-.18*smoothstep(.75,.967,little.a);
+  lamina+=vec3(.96,.953,.916)*(.32*reflectWindow(wet,v)+.15*glisten(n,v));
+  c=mix(lamina*.738,c*.65,vOpen);
   c+=vec3(.37,.133,.029)*strong;
+  c*=1.-.85*vLoss;
   gl_FragColor=vec4(c,1.);
 }`
 
 const liquid = /* glsl */ `
   float phi=mix(2.314,3.61,spread)-t*mix(1.462,3.77,spread);
-  float ripple=(.012*sin(s*148.+phi*4.)+.024*sin(s*36.+phi*2.))*(1.-.82*spread);
-  p+=side*X*cos(phi)*(1.021+ripple)+up*Y*sin(phi)*(mix(1.023,.86,spread)+ripple);
+  float ripple=(.009*sin(s*148.+phi*4.)+.017*sin(s*36.+phi*2.))*(1.-.82*spread);
+  float cut=mix(.806,.029,smoothstep(.274,.968,s))+.063*sin(12.6*s);
+  phi=mix(1.571+cut*(1.-2.*t),phi,spread);
+  p+=side*X*cos(phi)*(mix(.857,1.021,spread)+ripple)+up*Y*sin(phi)*(mix(.866,.86,spread)+ripple);
   parameter=phi;
 `
 const fluid = /* glsl */ `
@@ -236,13 +259,63 @@ void main(){
   float glint=pow(max(0.,dot(refl,normalize(vec3(.48,-.37,.72)))),91.);
   glint+=.5*pow(max(0.,dot(refl,normalize(vec3(-.78,.196,.57)))),133.);
   float line=exp(-min(vLoc.y,1.-vLoc.y)*134.);
-  float a=.033+.61*reflection+.073*strip+.274*line+.59*glint;
-  vec3 c=mix(vec3(.632,.714,.726),vec3(.975,.956,.903),reflection);
+  float narrow=pow(max(0.,dot(refl,normalize(vec3(.13,.81,.58)))),63.);
+  glint+=(1.-vOpen)*(.82*narrow+.59*pow(max(0.,dot(refl,normalize(vec3(.53,.77,-.38)))),71.));
+  float a=.034+.71*reflection+.074*strip+.36*line+.85*glint+.116*(1.-vOpen);
+  vec3 c=mix(vec3(.498,.706,.752),vec3(.975,.956,.903),reflection);
   gl_FragColor=vec4(c+.44*glint,a*(1.-vOpen*.48));
 }`
 
 // Round off the ends exposed by opening the fluid space. These menisci are
 // part of the cutaway illustration, not another anatomical membrane.
+// Viewed from the cut side at the base. Reissner's membrane runs from
+// the inner shelf obliquely to the lateral wall, above the basilar membrane.
+const vestibular = /* glsl */ `
+  vec3 medial=side*(.49*w+.12*cap)+up*.035;
+  vec3 lateral=-side*X*.59+up*Y*.548;
+  p+=mix(medial,lateral,t)+up*.024*sin(3.14159*t);
+`
+const partition = /* glsl */ `
+void main(){
+  vec3 v=normalize(cameraPosition-vP),n=nrm();
+  vec4 ripples=field(vec2(vLoc.x*141.,vLoc.y*5.));
+  vec3 wet=bump(vP,n,ripples.r*.008);
+  float spec=reflectWindow(wet,v);
+  float rim=exp(-min(vLoc.y,1.-vLoc.y)*37.);
+  vec3 c=mix(vec3(.613,.794,.782),vec3(1.,.991,.886),.52*rim+spec);
+  gl_FragColor=vec4(c,(.096+.44*rim+.65*spec+.11*glisten(n,v))*(1.-smoothstep(.01,.56,vOpen)));
+}`
+// Section of the opened basal turn. The upper duct and lower duct flank
+// a wedge-shaped scala media, bounded by the two membranes.
+const sectionVertex = /* glsl */ `
+  float phi=(t-.5)*6.2831853;
+  float d=uv.x;
+  p+=side*X*cos(phi)*d+up*Y*sin(phi)*d;
+  parameter=d;
+`
+const section = /* glsl */ `
+void main(){
+  float a=(vLoc.y-.5)*6.2831853;
+  vec2 q=vLoc.z*vec2(cos(a),sin(a));
+  if(vLoc.z>.811&&q.y>.725&&abs(q.x)<.656) discard;
+  float bony=smoothstep(.779,.81,vLoc.z);
+  vec4 grain0=field(q*23.);
+  float pit=smoothstep(.776,.968,grain0.r);
+  float lid=.036+.687*(.217-q.x);
+  float slant=bell((q.y-lid)*39.)*smoothstep(-.014,.05,q.y);
+  float base=bell(q.y*28.);
+  float media=smoothstep(0.,.11,q.y)*(1.-smoothstep(lid-.02,lid+.02,q.y));
+  vec3 water=mix(vec3(.142,.212,.257),vec3(.415,.52,.511),media);
+  water+=vec3(.212,.243,.239)*smoothstep(0.,.817,vLoc.z);
+  water+=vec3(.71,.648,.54)*(base+.8*slant);
+  float rim=bell((vLoc.z-.704)*12.);
+  vec4 reflection=field(q*2.9+grain0.rb*.017);
+  water*=.914+.16*reflection.r;
+  water+=vec3(.491,.527,.508)*rim*(.89*reflection.b+.23*reflection.g);
+  vec3 c=mix(water,vec3(.914,.835,.742)*(.77+.15*grain0.b-.13*pit),bony);
+  gl_FragColor=vec4(c,1.-smoothstep(.0,.32,open));
+}`
+
 const meniscus = /* glsl */ `
   float phi=t*6.2831853;
   float a=uv.x*1.5707963;
@@ -266,7 +339,7 @@ void main(){
   c=mix(c,vec3(.973,.857,.739),.16*rim+.09*drop);
   c+=vec3(1.,.914,.793)*glint;
   c+=vec3(.82,.369,.089)*inner*(1.-s);
-  gl_FragColor=vec4(c,(.12+.11*rim+.51*glint+.08*glisten(n,v))*(.37+.63*vOpen)*(1.-.52*s));
+  gl_FragColor=vec4(c,(.12+.11*rim+.51*glint+.08*glisten(n,v))*(.037+.963*vOpen)*(1.-.52*s));
 }`
 
 const haloVertex = /* glsl */ `
@@ -294,12 +367,22 @@ export class Cochlea {
   private line = new Vector2()
   private light: Mesh
   private core: Mesh
+  private seed: Mesh
+  private seedCentre = new Vector2()
+  private partitions: Mesh[] = []
 
   constructor(shared: Uniforms) {
     this.tex.magFilter = this.tex.minFilter = NearestFilter
-    const uniforms = { ...shared, rail: { value: this.tex }, open: this.open, unwound: this.unwound }
+    const uniforms = {
+      ...shared,
+      rail: { value: this.tex },
+      open: this.open,
+      unwound: this.unwound,
+      seedCentre: { value: this.seedCentre },
+    }
     this.floor = new Mesh(new PlaneGeometry(165, 165), material(uniforms, floorVertex, bed))
-    this.scene.add(this.floor, this.organ)
+    this.seed = pea(uniforms)
+    this.scene.add(this.floor, this.organ, this.seed)
     const sweep = (cols: number, vertex: string, fragment: string, glass = false, rows = SECTIONS, base = frame) => {
       const g = grid(rows, cols, (s, t) => new Vector3(s, t, 0))
       const m = material(uniforms, base + vertex + end, common + fragment, {
@@ -314,8 +397,16 @@ export class Cochlea {
       return mesh
     }
     this.core = sweep(16, axis, bone)
-    sweep(44, tunnel, shell)
-    sweep(24, ribbonVertex, ribbon)
+    sweep(72, tunnel, shell)
+    const band = sweep(24, ribbonVertex, ribbon, true)
+    band.material.depthWrite = true
+    band.renderOrder = -1
+    const upper = sweep(12, vestibular, partition, true)
+    upper.renderOrder = 1
+    this.partitions.push(upper)
+    const cut = sweep(84, sectionVertex, section, true, 18, frame.replace('s=uv.x', 's=0.'))
+    cut.renderOrder = 2
+    this.partitions.push(cut)
     for (const sign of ['-1.', '1.']) sweep(12, edgeVertex.replace('SIDE', sign), cord)
     sweep(30, liquid, fluid, true)
     for (const endpoint of ['0.', '1.'])
@@ -335,7 +426,7 @@ export class Cochlea {
     return clamp(Math.round(frequency(LENGTH * fraction)), LOW, HIGH)
   }
 
-  pose(w: number, h: number, open: number, approach: number, delta: number) {
+  pose(w: number, h: number, open: number, approach: number, delta: number, dive = 0, hz = 1000) {
     const portrait = w / h < 0.9,
       low = h < 510 && !portrait
     const cam = this.camera
@@ -349,13 +440,26 @@ export class Cochlea {
     const extent = portrait ? 0.756 : low ? 0.782 : 0.857
     const tilt = portrait ? 0.445 : low ? 0.275 : 0.34
     const twist = Math.atan2(tilt * h, extent * w)
-    const z = mix(-0.78, twist, ease(open)),
-      angle = mix(-0.41, -1.035, open)
-    this.organ.rotation.set(angle, 0, z, 'ZXY')
+    const z = mix(-0.77, twist, ease(open)),
+      angle = mix(-0.6, -1.035, open)
+    this.organ.rotation.set(angle, 0.41 * (1 - ease(open * 2.4)), z, 'ZXY')
     this.floor.rotation.z = z
     this.floor.position.z = -4.5 - 3.5 * open
     this.light.visible = open > 0.45
     this.core.visible = open < 0.98
+    this.seed.visible = open < 0.2
+    this.partitions[0].visible = open < 0.91
+    this.partitions[1].visible = open < 0.32
+    const exit = ease(open / 0.2)
+    const compact = portrait ? ease((819 - h) / 184) : 0
+    // Keep the two specimens on a diagonal on a narrow screen, at one common scale.
+    this.seed.position.set(
+      portrait ? -4.94 - 1.08 * compact : low ? -8.29 : -8.54,
+      portrait ? -7.93 + 0.59 * compact : low ? -1.58 : -1.85,
+      -2.4,
+    )
+    this.seed.position.y -= exit * 9
+    this.seed.position.x -= exit * 5
     const height = this.span.y * 0.86 + this.span.z * 0.57 + 2.5,
       width = this.span.x + 2.1
     const tall = height * Math.cos(z) + width * Math.abs(Math.sin(z))
@@ -364,11 +468,30 @@ export class Cochlea {
     const final = (LENGTH * Math.cos(twist)) / ((w / h) * extent)
     const room = mix(portrait ? 0.735 : low ? 0.785 : 0.711, 1, ease(open * 3))
     const clearance = portrait ? 0.119 * ease(open / 0.12) * (1 - ease((open - 0.18) / 0.24)) : 0
-    const view = mix(fit * (room + clearance), final, ease((open - 0.68) / 0.32))
+    const fitCoil = portrait
+      ? Math.max(27.68 + compact * 1.81, (12.26 * h) / w)
+      : Math.max(low ? 14.48 : 12.24, low ? (24.7 * h) / w : (18.64 * h) / w)
+    const view = mix(fitCoil, mix(fit * (room + clearance), final, ease((open - 0.68) / 0.32)), ease(open / 0.29))
     cam.position.set(0, 0, ((view * 0.5) / Math.tan((cam.fov * Math.PI) / 360)) * (1 + 0.58 * (1 - approach)))
-    const x = portrait ? 0.5 : mix(0.65, low ? 0.544 : 0.505, open)
-    const y = portrait ? mix(0.561, 0.557, open) : low ? mix(0.428, 0.525, open) : mix(0.434, 0.515, open)
+    const x = mix(
+      portrait ? 0.667 : low ? 0.829 : 0.759,
+      portrait ? 0.5 : mix(0.65, low ? 0.544 : 0.505, open),
+      ease(open / 0.239),
+    )
+    this.seedCentre.copy(this.seed.position).multiplyScalar(cam.position.z / (cam.position.z - this.seed.position.z))
+    const y = portrait
+      ? mix(0.458 + 0.023 * compact, 0.557, ease(open / 0.295))
+      : low
+        ? mix(0.438, 0.525, open)
+        : mix(0.453, 0.515, open)
     cam.setViewOffset(w, h, w * (0.5 - x), h * (0.5 - y), w, h)
+    if (dive > 0) {
+      const focus = new Vector3(place(hz) - LENGTH * 0.5, 0, 0).applyQuaternion(this.organ.quaternion)
+      const t = ease(dive)
+      cam.position.x = focus.x * t
+      cam.position.y = focus.y * t
+      cam.position.z *= 1 - 0.82 * t
+    }
     cam.updateMatrixWorld()
     this.organ.updateMatrixWorld()
     const project = (i: number, target: Vector2) => {

@@ -1,5 +1,6 @@
-import { clamp, ease, mix, SECTIONS, solve, strike, TAU } from './model'
+import { clamp, ease, LENGTH, mix, SECTIONS, solve, strike, TAU } from './model'
 import { ROW } from './spiral'
+import { remaining } from './hearing'
 
 /** A wide voicing so the three places can be seen separately. Three synthesized pure tones. */
 export const CHORD = [130.81, 659.26, 3135.96]
@@ -16,11 +17,15 @@ export class Waves {
   private blend = 0
   private cache = new Map<number, ReturnType<typeof strike>>()
   private time = 0
+  private loss = 0
+  private rate = 48000
+  private sensitivity = new Float32Array(SECTIONS + 1).fill(1)
   constructor(readonly data: Float32Array) {}
 
   /** Keep a short crossfade on a new gesture so the old wave dies where it was.
    * Dragging samples the settled response, pressing a new note also shows the attack. */
   excite(pitches: number[], instant: boolean, still: boolean, scale?: number) {
+    if (!pitches.length && !this.voices.length) return
     this.previous.set(this.data.subarray(3 * ROW))
     this.start = this.time
     // A glissando changes the response under the advancing carrier. Restarting
@@ -60,6 +65,18 @@ export class Waves {
     })
   }
 
+  /** What remains audible in the comparison. Keep the physical wave solver intact.
+   * This display is the filtered response, not a claim that the fluid has stopped moving. */
+  filter(loss: number, sampleRate = 48000) {
+    if (loss === this.loss && this.rate === sampleRate) return
+    this.loss = loss
+    this.rate = sampleRate
+    for (let j = 0; j <= SECTIONS; j++) {
+      const sensitivity = remaining((LENGTH * j) / SECTIONS, loss, sampleRate)
+      this.sensitivity[j] = sensitivity
+      this.data[3 * ROW + j * 4 + 2] = 1 - sensitivity
+    }
+  }
   get moving() {
     return this.voices.length > 0 || this.time < this.start + this.blend
   }
@@ -76,8 +93,8 @@ export class Waves {
         sum += response.strength[j] ** 2
       }
       const i = 4 * j
-      this.data[3 * ROW + i] = mix(this.previous[i], shift, t)
-      this.data[3 * ROW + i + 1] = mix(this.previous[i + 1], clamp(Math.sqrt(sum)), t)
+      this.data[3 * ROW + i] = mix(this.previous[i], shift * this.sensitivity[j], t)
+      this.data[3 * ROW + i + 1] = mix(this.previous[i + 1], clamp(Math.sqrt(sum)) * this.sensitivity[j], t)
     }
   }
 }

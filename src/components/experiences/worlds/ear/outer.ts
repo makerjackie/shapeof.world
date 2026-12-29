@@ -1,41 +1,11 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, Vector3 } from 'three'
-import { MeshoptDecoder } from 'meshoptimizer/decoder'
+import { scan } from './scan'
 import { Fibres, material, random, type Uniforms } from './surface'
 import url from './art/pinna.bin?url'
 
-/** Inverse of scripts/ear/pinna.mjs. One mesh all the way from the cheek to the meatus. */
-async function pinna() {
-  const source = await (await fetch(url)).arrayBuffer()
-  const bytes = new Uint8Array(source)
-  const packed =
-    bytes[0] === 31 && bytes[1] === 139
-      ? await new Response(new Blob([source]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-      : source
-  const [count, size, length] = new Uint32Array(packed, 0, 3)
-  const raw = new Uint8Array(count * 12),
-    mm = new Int16Array(raw.buffer),
-    indices = new Uint32Array(size)
-  await MeshoptDecoder.ready
-  MeshoptDecoder.decodeVertexBuffer(raw, count, 12, new Uint8Array(packed, 12, length))
-  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer), size, 4, new Uint8Array(packed, 12 + length))
-  const xyz = new Float32Array(3 * count),
-    light = new Uint8Array(3 * count)
-  for (let i = 0; i < count; i++)
-    for (let k = 0; k < 3; k++) {
-      xyz[3 * i + k] = mm[6 * i + k] / 128
-      light[3 * i + k] = raw[12 * i + 8 + k]
-    }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(xyz, 3))
-  g.setAttribute('illumination', new BufferAttribute(light, 3, true))
-  g.setIndex(new BufferAttribute(indices, 1))
-  g.computeVertexNormals()
-  return g
-}
-
 const skinVertex = /* glsl */ `
-attribute vec3 illumination;
-varying vec3 vP,vN,vLight;
+attribute vec4 illumination;
+varying vec3 vP,vN; varying vec4 vLight;
 void main() {
   vP=position;
   vN=normal;
@@ -44,61 +14,75 @@ void main() {
 }`
 
 const skinFragment = /* glsl */ `
-varying vec3 vP,vN,vLight;
+varying vec3 vP,vN;
+varying vec4 vLight;
 uniform float arrival;
 void main(){
-  vec3 p=vP, n=normalize(vN), view=normalize(cameraPosition-p);
-  vec2 u=p.xy+vec2(.43,-.46)*p.z;
-  vec2 other=p.xz+vec2(-.41,.72)*p.y;
-  float axis=smoothstep(.08,.65,abs(dot(n,normalize(vec3(-.43,.46,1.)))));
-  vec4 tissue=mix(field(.313*other),field(u*.34),axis);
-  vec4 mottle=field(u*1.35+2.*tissue.rg);
-  vec4 fine=mix(field(4.7*other),field(5.1*u+mottle.rg*.8),axis);
-  vec4 micro=mix(field(12.*other),field(12.*u),axis);
-  float pores=smoothstep(.69,.98,fine.r);
-  float detail=smoothstep(.0,1.,.09/(length(fwidth(u))+.002));
-  float lines=field(vec2(7.1*u.x+1.88*mottle.a,2.03*u.y)).a;
-  float height=.016*mottle.b+.016*fine.g-.019*pores+.008*micro.r-.004*lines;
+  vec3 p=vP,n=normalize(vN),view=normalize(cameraPosition-p);
+  vec2 u=p.xy+vec2(.43,-.46)*p.z, other=p.xz+vec2(-.41,.72)*p.y;
+  float axis=smoothstep(.09,.57,abs(dot(n,normalize(vec3(-.43,.46,1.)))));
+  vec4 tissue=mix(field(.31*other),field(.28*u),axis);
+  vec4 grain1=mix(field(1.84*other),field(u*1.65),axis);
+  vec4 skin1=mix(field(other*5.2+grain1.ga),field(u*5.4+grain1.gr),axis);
+  vec4 skin2=mix(field(other*13.),field(u*13.),axis);
+  float pores=smoothstep(.7,1.,skin1.r);
+  float detail=smoothstep(0.,1.,.161/(length(fwidth(u))+.003));
+  // A second scale of very shallow creases breaks up smooth highlights on the folds.
+  float groove=bell((.69*grain1.r+.31*tissue.r-.487)*18.)*(.27+.73*grain1.a);
+  float height=.014*grain1.b+.012*skin1.g-.029*pores+.0052*skin2.r-.012*groove;
   vec3 ns=bump(p,n,height*detail);
-  vec3 illum=clamp(vLight,0.,1.);
-  float ao=illum.x, key=illum.y, edge=illum.z;
-  vec3 lamp=normalize(vec3(.69,.76,.32)+vec3(.054,-.123,.18)*(1.-arrival));
-  float wrap=pow(clamp(.54+.46*dot(n,lamp),0.,1.),2.);
+  vec4 illum=clamp(vLight,0.,1.);
+  float ao=illum.x,key=illum.y,fill=illum.z,through=illum.w;
+  vec3 lamp=normalize(vec3(1.,.72,-.32));
+  vec3 soft=normalize(vec3(-.24,.29,1.));
   float fres=pow(clamp(1.-dot(n,view),0.,1.),3.);
-
-  float pigmentation=(tissue.r-.5)*.12+(mottle.g-.5)*.08+(fine.b-.5)*.056;
-  float scarlet=.25*mottle.r+.55*tissue.g+.20*fine.a;
-  vec3 tone=mix(vec3(.974,.751,.56),vec3(.93,.495,.376),scarlet);
-  float pit=1.-pores*.12*detail;
-  float speck=pow(smoothstep(.76,.975,mottle.g*.41+fine.a*.59),2.);
-  tone*=pit*(1.+pigmentation)*(1.-vec3(.25,.35,.29)*speck);
-  float vessel=bell(46.*(.39-field(u*.5+mottle.gr*.09).a));
-  tone*=1.-vec3(.014,.057,.048)*vessel*smoothstep(12.,20.,p.z);
-  float exposure=1.-(1.-arrival)*.17*smoothstep(-30.,25.,p.y-.54*p.x);
-  float light=clamp(.024+1.05*key*exposure+.09*wrap+.19*dot(ns-n,lamp),.006,1.2);
-  vec3 skin=tone*sqrt(light)*pow(vec3(ao),vec3(1.32,1.57,1.84));
-  skin+=vec3(.105,.052,.04)*ao*(1.-key);
-  // The reddest light emerges through the back of the thin curl.
-  float rim=smoothstep(7.,20.,p.z)*smoothstep(-5.,21.,p.y);
-  skin+=vec3(.27,.049,.027)*rim*ao*(1.-key);
-  skin+=vec3(.61,.38,.22)*sqrt(edge)*(.65+.5*detail*fine.g);
+  float pigmentation=(tissue.r-.5)*.049+(grain1.g-.5)*.048+(skin1.b-.5)*.053;
+  float pit=1.-pores*.147*detail-.041*groove;
+  vec3 tone=mix(vec3(1.,.786,.646),vec3(.954,.697,.577),tissue.a*.32+.46*smoothstep(9.,21.,p.z));
+  tone*=pit*(1.+pigmentation);
+  float freckle=smoothstep(.74,.986,.45*grain1.g+.55*skin1.a);
+  tone*=1.-vec3(.103,.146,.138)*freckle;
+  float spot=smoothstep(.853,.942,.67*field(u*1.36).b+.33*tissue.a);
+  tone*=1.-vec3(.111,.163,.178)*spot;
+  float blush=smoothstep(.34,.9,.53*field(u*.17).b+.47*tissue.g);
+  tone*=1.-vec3(.0,.028,.024)*blush;
+  float exposure=1.-.21*(1.-arrival)*smoothstep(-30.,25.,p.y-.54*p.x);
+  float shadow=mix(.17,1.,smoothstep(-32.,-11.,p.x-.26*p.y+1.13*(p.z-9.)));
+  float scatter=shadow*(.064*ao+.415*fill);
+  float light=max(.01,scatter+1.19*key*exposure+.24*dot(ns-n,soft*fill+lamp*key));
+  vec3 skin=tone*sqrt(light)*pow(vec3(ao),vec3(.876,1.086,1.24));
+  skin+=vec3(.063,.024,.012)*(1.-key)*ao;
+  // Visible through the free helix. Exit thickness and window visibility are baked per vertex.
+  skin+=vec3(1.,.181,.105)*(1.-exp(-through*(1.82+3.71*fres+1.67*smoothstep(16.,24.,p.z))))*exposure;
   float gloss=max(0.,dot(ns,normalize(view+lamp)));
-  float oil=mix(.65,1.35,micro.g)*(.65+.7*fine.b);
-  vec3 high=vec3(1.,.91,.83)*oil*(.058*pow(gloss,9.)+.185*pow(gloss,43.));
-  skin+=high*min(1.,key*3.)+.22*vec3(1.,.77,.57)*fres*ao;
-  skin*=mix(.29,1.,smoothstep(.5,8.,p.z)+.3*smoothstep(7.,18.,p.x));
-  float gate=1.-smoothstep(-2.65,-.5,p.z+max(0.,length(p.xy)-5.)*5.);
-  skin=mix(skin,vec3(.066,.029,.017)*(.56+.53*tissue.r),gate);
-  // Behind the ear, soft hair and defocused strands catch the window.
-  float hairline=-14.5+.6*p.y+13.*smoothstep(-6.,23.,p.y)+1.9*tissue.x;
-  float hair=(1.-smoothstep(hairline-3.,hairline+1.,p.x))*(1.-smoothstep(1.2,4.3,p.z));
-  float direction=p.x-p.y*.45-.002*p.y*p.y+1.7*sin(.088*p.y+p.x*.09);
-  float strands=.22*field(vec2(direction,p.y*.15)).a+.78*field(vec2(direction*.28,p.y*.032)).b;
-  skin=mix(skin,mix(vec3(.052,.028,.021),vec3(.136,.092,.063),strands*strands),hair);
-  skin*=1.-.38*smoothstep(19.,64.,-p.x);
-  skin=mix(skin,vec3(15.,9.,8.)/255.,smoothstep(61.,105.,length(p.xy)));
+  float oil=(.37+.81*skin1.g)*(.44+1.05*skin2.g)*(.62+.73*grain1.r);
+  vec3 high=vec3(1.,.944,.866)*oil*(.064*pow(gloss,11.)+.53*pow(gloss,43.+47.*tissue.g));
+  skin+=high*min(1.,key*3.)+.088*vec3(1.,.8,.6)*fres*ao;
+  skin+=vec3(1.,.97,.96)*fill*.187*oil*pow(max(0.,dot(ns,normalize(view+soft))),21.);
+  float gate=1.-smoothstep(-2.65,.85,p.z+max(0.,length(p.xy)-5.)*5.);
+  skin=mix(skin,vec3(.094,.049,.038)*(.67+.51*tissue.r),gate);
+  // A short swept-back hairline hugs the skull, behind the free fold.
+  float x=p.x,y=p.y;
+  float rear=1.-smoothstep(-10.,3.,x);
+  skin*=1.-.43*rear*(1.-smoothstep(3.,11.,p.z))*smoothstep(-43.,-8.,y);
+  skin*=.92+.14*smoothstep(-7.,38.,y+.27*x);
+
+  float border=-28.+.37*(y-23.)+35.*smoothstep(14.,46.,y)+.7*tissue.g;
+  float line=x-border;
+  float direction=x-.27*y-.009*y*y+1.6*sin(.081*y+x*.06);
+  direction+=.69*sin(.38*direction+.031*y)+.21*cos(direction*.97-y*.061);
+  vec4 wisps=field(vec2(direction*4.,y*.055));
+  vec4 locks=field(vec2(direction*.64,y*.039));
+  float hair=(1.-smoothstep(-3.,3.,line+2.7*wisps.g+3.8*locks.g))*(1.-smoothstep(14.8,16.7,p.z));
+  float shaft=pow(.23*locks.r+.77*wisps.g,2.6)*(.79+.28*locks.b);
+  float sheen=bell((y-24.+.76*x+5.*locks.a)/8.);
+  vec3 brown=vec3(.062,.038,.032)+vec3(.28,.194,.137)*shaft*mix(.5,1.22,locks.a)*(1.+sheen*.8);
+  skin=mix(skin,brown,hair);
+  skin*=1.-.73*smoothstep(21.,59.,-x);
+  skin=mix(skin,vec3(15.,9.,8.)/255.,smoothstep(49.,78.,length(p.xy)));
   gl_FragColor=vec4(max(skin,vec3(.024,.012,.012)),1.);
-}`
+}
+`
 
 export function threads(f: Fibres, uniforms: Uniforms) {
   return new Mesh(
@@ -127,10 +111,10 @@ function hair(ear: BufferGeometry, uniforms: Uniforms) {
   // Vellus hairs growing from the actual mesh. Each is slightly bent.
   for (let j = 0; j < ear.attributes.position.count; j++) {
     const p = new Vector3().fromBufferAttribute(ear.attributes.position, j)
-    if (p.z < 2 || dice() > 0.33) continue
+    if (p.z < 10 || dice() > 0.42) continue
     const n = new Vector3().fromBufferAttribute(ear.attributes.normal, j)
-    if (n.z < -0.4) continue
-    const l = 0.2 + dice() ** 3 * 0.82
+    if (Math.abs(n.z - 0.21 * n.x) > 0.33) continue
+    const l = 0.22 + dice() ** 3 * 0.65
     const tip = p.clone().addScaledVector(n, l * 0.55)
     tip.x -= 0.3 * l
     tip.y -= l * 0.72
@@ -144,43 +128,42 @@ function hair(ear: BufferGeometry, uniforms: Uniforms) {
           .addScaledVector(n, l * 0.19),
         tip,
       ],
-      0.026,
+      0.024,
       [0.98, 0.8, 0.61],
-      tint * 0.59,
+      (0.22 + tint) * 0.73,
     )
   }
-  for (let i = 0; i < 1260; i++) {
-    const x = -3 - dice() * 59,
-      extent = 18 + 85 * dice(),
-      wave = 1.5 + 4.8 * dice(),
-      lean = 0.3 + 0.41 * dice()
-    const phase = dice() * 6.28
-    const points = []
-    for (let j = 0; j <= 14; j++) {
-      const s = j / 14,
-        y = 90 - extent * 1.45 * s
-      points.push(
-        new Vector3(
-          x + lean * y + 0.005 * y * y + wave * Math.sin(s * 7 + phase),
-          y,
-          1.8 + 2.3 * dice() * 0.03 - x * x * 0.002,
-        ),
+
+  // A handful of separate wisps over the temple. Each follows the head, then lifts off at the tip.
+  for (let lock = 0; lock < 11; lock++) {
+    const x0 = 17 + 2.45 * lock,
+      extent = 22 + dice() * 11,
+      lean = 0.78 + dice() * 0.66
+    for (let i = 0; i < 21; i++) {
+      const x = x0 + 2.6 * dice(),
+        l = extent + 11 * (dice() - 0.5),
+        bend = 2.44 * dice(),
+        lift = dice() * 1.5
+      const points = Array.from({ length: 19 }, (_, j) => {
+        const t = j / 18,
+          y = 58 - l * t
+        const u = x - lean * l * t - (6.64 + bend) * Math.sin(2.74 * t) + 0.28 * Math.sin(7 * t + lock)
+        return new Vector3(u, y, 15 + lift - 0.0019 * (u + 10) ** 2 - 0.016 * Math.max(0, 44 - y) ** 2)
+      })
+      const b = dice() ** 3
+      f.add(
+        points,
+        0.027 + 0.036 * dice(),
+        [0.071 + 0.245 * b, 0.041 + 0.168 * b, 0.024 + 0.128 * b],
+        0.53 + 0.38 * dice(),
       )
     }
-    if (points.some((p) => p.y < 15 && p.x > -9)) continue
-    const b = dice() ** 3
-    f.add(
-      points,
-      0.021 + 0.041 * dice(),
-      [0.072 + 0.21 * b, 0.042 + 0.138 * b, 0.023 + 0.092 * b],
-      0.21 + 0.37 * dice(),
-    )
   }
   return threads(f, uniforms)
 }
 
 export async function makeOuter(uniforms: Uniforms) {
-  const ear = await pinna(),
+  const [ear] = await scan(url, 128),
     group = new Group()
   group.add(new Mesh(ear, material(uniforms, skinVertex, skinFragment)), hair(ear, uniforms))
   return group

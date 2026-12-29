@@ -16,6 +16,7 @@ export const bed = /* glsl */ `
 varying vec2 local, projected;
 uniform sampler2D rail;
 uniform float open;
+uniform vec2 seedCentre;
 
 // Defocused glints from small inclusions in the fluid.
 float glints(vec2 q){
@@ -40,6 +41,10 @@ vec3 recess(vec2 q,vec4 stone,vec4 facets){
   vec3 c=mix(vec3(.064,.031,.023),vec3(.61,.375,.226),key);
   c+=vec3(.211,.107,.049)*ridge*(.26+.52*stone.b+.22*facets.a);
   c+=vec3(.141,.085,.045)*glints(q*.96+stone.rb*.11)*ridge;
+  vec2 pea=q-seedCentre;
+  float shade=bell(length((pea-vec2(1.12,-1.09))*vec2(.34,.36)))+.47*bell(length(pea)*.39);
+  c*=1.-min(.87,shade)*(1.-smoothstep(.0,.21,open));
+  c*=.833+.13*smoothstep(-.6,2.49,q.y);
   return c*(1.-contact*(.62+.16*stone.r));
 }
 

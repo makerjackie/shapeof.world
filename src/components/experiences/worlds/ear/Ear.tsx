@@ -1,8 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { Ear as Pinna, Microphone, MusicNote, Spiral, Stop, Waveform } from '@phosphor-icons/react'
+import {
+  Ear as Pinna,
+  Microphone,
+  MusicNote,
+  Spiral,
+  Stop,
+  Waveform,
+  Bone,
+  Drop,
+  HandGrabbing,
+  ArrowsIn,
+  ArrowsOut,
+  HandSwipeLeft,
+  SpeakerHigh,
+  Fingerprint,
+  Leaf,
+} from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, WorldStage, WorldTitle, StepBar, type Step } from '~/components/experiences/world-kit'
+import { Action, WorldStage, WorldTitle, Slider, StepBar, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { assetUrl } from '~/lib/asset-host'
 import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
@@ -12,13 +28,23 @@ import { subscribeWorldPlayback } from '~/lib/world-playback'
 import { clamp, ease, frequency, HIGH, LOW, mix, place } from './model'
 import { Expedition, VIEWS, type View } from './scene'
 import { Sound } from './sound'
+import { HALF, PITCH } from './bundles'
+import { brushPitch, peakLevel, LOUDEST, QUIET, severity } from './hearing'
+import { AREA_RATIO } from './middle-model'
 import { CHORD, slow } from './wave'
 import './styles/ear.css'
 
-type Chapter = 'entry' | 'drum' | 'wave'
-const stops = [...VIEWS, 'chord', 'phrase'] as const
+type Chapter = 'entry' | 'drum' | 'bones' | 'couple' | 'wave' | 'brush' | 'noise'
+const stops = [...VIEWS, 'bare', 'joined', 'advice', 'chord', 'phrase'] as const
 type StopId = (typeof stops)[number]
-const path = (step: StopId): View => (step === 'chord' || step === 'phrase' ? 'wave' : step)
+const path = (step: StopId): View =>
+  step === 'advice'
+    ? 'listen'
+    : step === 'bare' || step === 'joined'
+      ? 'couple'
+      : step === 'chord' || step === 'phrase'
+        ? 'wave'
+        : step
 type Mic = 'off' | 'requesting' | 'listening' | 'fallback' | 'heard'
 // An original, locally synthesized phrase. Each event drives the same set of oscillators
 // and membrane frequencies, even when the site is muted.
@@ -37,6 +63,21 @@ const notes = [
   [5.35, 293.66, 880],
   [6.2, 146.83, 1174.66],
 ]
+// A second original phrase alternates soft lower notes with a high, bell-like voice.
+// Both passes read this exact event list. Only the two peaking filters change.
+const comparison = [
+  [0, 246.94, 3951.07],
+  [0.53, 3520],
+  [0.88, 369.99],
+  [1.18, 220, 4434.92],
+  [1.74, 329.63],
+  [2.02, 5274.04],
+  [2.39, 440, 3520],
+  [2.94, 246.94],
+  [3.26, 3951.07],
+  [3.69, 587.33, 4698.64],
+  [4.26, 164.81, 329.63, 3951.07],
+]
 const WAVE_HZ = 1000
 
 export function Ear({ controls }: { controls: ExperienceControls }) {
@@ -49,11 +90,29 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
     const bounds = step === 'canal' || step === 'drum' ? { min: 80, max: 1000 } : { min: LOW, max: HIGH }
     return Math.round(readNumber(incoming, 'hz', step === 'wave' ? WAVE_HZ : 500, bounds))
   })
-  const [tried, setTried] = useState(false),
+  const [handle, setHandle] = useState(() => readNumber(incoming, 'handle', 0, { min: -1, max: 1 }))
+  const pull = useRef({ x: 0, y: 0, offset: 0 })
+  const [db, setDb] = useState(() =>
+    Math.round(
+      readNumber(incoming, 'db', step === 'listen' || step === 'advice' ? 106 : QUIET, { min: QUIET, max: LOUDEST }),
+    ),
+  )
+  const [peak, setPeak] = useState(() => {
+    const peak = Math.round(readNumber(incoming, 'peak', db, { min: db, max: LOUDEST }))
+    // A link straight to the comparison needs an example when no exposure was supplied.
+    return (step === 'listen' || step === 'advice') && peak < 92 ? 106 : peak
+  })
+  const loss = severity(peak)
+  const [second, setSecond] = useState(false)
+  const [warn, setWarn] = useState(step !== 'ear')
+  const filter = second || step === 'advice' ? loss : 0
+  const [tried, setTried] = useState(step === 'noise' && peak >= 92),
     [mic, setMic] = useState<Mic>('off')
   const [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false)
-  const [playing, setPlaying] = useState(step === 'phrase')
+  const [playing, setPlaying] = useState(false)
+  const song = useRef(false)
+  const column = useRef(0)
   const canvas = useRef<HTMLCanvasElement>(null),
     scene = useRef<Expedition | null>(null)
   const sound = useRef<Sound | null>(null),
@@ -63,23 +122,42 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
   const sweeping = useRef(false)
   const view = path(step)
   useShareCapture(useCallback(() => scene.current?.snapshot() ?? null, []))
-  useShareableState({ state: { step, ...(step === 'wave' || step === 'canal' || step === 'drum' ? { hz } : {}) } })
+  useShareableState({
+    state: {
+      step,
+      ...(step === 'bones' ? { handle } : {}),
+      ...(['noise', 'listen', 'advice'].includes(step) ? { db, peak } : {}),
+      ...(step === 'wave' || step === 'canal' || step === 'drum' || step === 'brush' || step === 'tips' ? { hz } : {}),
+    },
+  })
   const stop = useCallback(() => {
     cancelAnimationFrame(timer.current)
     sweeping.current = false
+    if (song.current) scene.current?.notes([], false)
+    song.current = false
+    drag.current = -1
     sound.current?.stopMic()
     sound.current?.hush()
     scene.current?.level(1)
+    scene.current?.release()
     setMic('off')
     setPlaying(false)
   }, [])
   useEffect(() => {
     const audio = (sound.current = new Sound())
     audio.silence(getSiteBgmController().isMuted())
+    const gesture = () => {
+      setWarn(false)
+      audio.arm()
+      window.removeEventListener('pointerdown', gesture, true)
+      window.removeEventListener('keydown', gesture, true)
+    }
+    window.addEventListener('pointerdown', gesture, true)
+    window.addEventListener('keydown', gesture, true)
     try {
       scene.current = new Expedition(
         canvas.current!,
-        { view, hz, calm },
+        { view, hz, calm, handle, bare: step === 'bare', loss, filter, rate: sound.current?.sampleRate },
         () => setReady(true),
         () => setFailed(true),
       )
@@ -91,10 +169,17 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
       if (document.hidden) stop()
     }
     document.addEventListener('visibilitychange', inactive)
+    window.addEventListener('blur', blur)
+    function blur() {
+      if (drag.current !== -1 || document.activeElement === canvas.current) stop()
+    }
     const leave = subscribeWorldPlayback({ onPause: stop })
     return () => {
       leave()
+      window.removeEventListener('pointerdown', gesture, true)
+      window.removeEventListener('keydown', gesture, true)
       document.removeEventListener('visibilitychange', inactive)
+      window.removeEventListener('blur', blur)
       cancelAnimationFrame(timer.current)
       audio.dispose()
       scene.current?.dispose()
@@ -104,51 +189,113 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
   }, [stop])
   useEffect(() => sound.current?.silence(muted), [muted])
   useEffect(() => {
-    if (!sweeping.current) scene.current?.set({ view, hz, calm })
-  }, [view, hz, calm])
+    if (!sweeping.current)
+      scene.current?.set({
+        view,
+        hz,
+        calm,
+        handle,
+        bare: step === 'bare',
+        loss,
+        filter,
+        rate: sound.current?.sampleRate,
+      })
+  }, [view, hz, calm, handle, step, loss, filter])
   useEffect(() => {
     if (!ready) return
     if (step === 'chord') scene.current?.notes(CHORD, true)
     if (step === 'phrase') phrase()
+    if (step === 'listen') phrase(true)
+    if (step === 'advice') scene.current?.notes([], false)
+    if (step === 'leaf') rustle()
     return () => cancelAnimationFrame(timer.current)
   }, [ready, step])
 
   const enter = (next: StopId) => {
     stop()
     setStep(next)
+    setHandle(0)
+    column.current = 0
+    setSecond(false)
+    if (next === 'ear') {
+      setDb(QUIET)
+      setPeak(QUIET)
+    }
     setTried(false)
     drag.current = -1
     // Carry the last pitch, including a hum, across the eardrum. Never replay microphone samples.
-    const sameTone = next === 'coil' || (next === 'drum' && step === 'canal')
-    const f = sameTone ? hz : next === 'wave' ? WAVE_HZ : next === 'drum' && hz >= 750 ? 1000 : 500
+    const sameTone = next === 'tips' || next === 'coil' || (next === 'drum' && step === 'canal')
+    const landing = step === 'wave' || step === 'tips' ? hz : step === 'chord' ? CHORD[1] : 1175
+    const f =
+      next === 'brush' ? landing : sameTone ? hz : next === 'wave' ? WAVE_HZ : next === 'drum' && hz >= 750 ? 1000 : 500
     setHz(f)
-    if (next === 'chord') {
+    if ((next === 'listen' || next === 'advice') && peak < 92) setPeak(106)
+    if (next === 'brush' && view === 'wave') {
+      // Bring the crest back if the melody has already ended, then follow that place.
+      scene.current?.notes([landing], true)
+    } else if (next === 'chord') {
       sound.current?.play(CHORD, 2.6)
       scene.current?.notes(CHORD, true)
     } else if (next === 'canal' || next === 'drum' || next === 'wave') {
       sound.current?.play([f], next === 'wave' ? 3.45 : 1.7)
-    } else if (next === 'phrase') {
-      if (step === next) phrase()
+    } else if (next === 'leaf') {
+      if (step === next) rustle()
+    } else if (next === 'phrase' || next === 'listen') {
+      if (step === next) phrase(next === 'listen')
       else setPlaying(true)
     }
   }
-  function phrase() {
-    setPlaying(true)
+  function rustle() {
     const start = performance.now()
-    let cursor = 0
+    function frame(t: number) {
+      if (t < start + (calm ? 0 : 1020)) timer.current = requestAnimationFrame(frame)
+      else sound.current?.leaf()
+    }
+    timer.current = requestAnimationFrame(frame)
+  }
+  function phrase(compare = false) {
+    song.current = true
+    setPlaying(!warn)
+    setSecond(false)
+    const events = compare ? comparison : notes
+    const duration = compare ? 5.15 : 7.6
+    const delay = compare && !calm ? 1.25 : 0
+    const start = performance.now()
+    const gap = 0.64
+    const clock = warn
+      ? undefined
+      : sound.current?.sequence(events, duration, delay, compare ? { gap, loss } : undefined)
+    let cursor = 0,
+      pass = 0,
+      rest = false
+    if (compare) scene.current?.notes([], true)
     const tick = (t: number) => {
-      const seconds = (t - start) / 1000
-      if (cursor < notes.length && seconds >= notes[cursor][0]) {
-        const [at, ...tones] = notes[cursor++]
-        const duration = (notes[cursor]?.[0] ?? 7.6) - at
-        sound.current?.play(tones, duration * 0.74)
+      const elapsed = clock?.() ?? (t - start) * 0.001 - delay
+      const seconds = elapsed - pass * (duration + gap)
+      if (cursor < events.length && seconds >= events[cursor][0]) {
+        while (cursor + 1 < events.length && seconds >= events[cursor + 1][0]) cursor++
+        const [at, ...tones] = events[cursor++]
+        const hold = (events[cursor]?.[0] ?? duration) - at
+        // If playback began with the site muted, a later unmute can
+        // still join the next note. Visual playback never needs a device.
+        if (!clock && !warn) sound.current?.play(tones, hold * 0.74, false, pass === 1 ? loss : 0)
         scene.current?.notes(tones, true)
       }
-      if (seconds < 7.8) timer.current = requestAnimationFrame(tick)
-      else {
+      if (seconds >= duration && !rest) {
         scene.current?.notes([], false)
-        setPlaying(false)
+        rest = true
       }
+      if (compare && pass === 0 && elapsed >= duration + gap - 0.25) {
+        cursor = 0
+        pass = 1
+        rest = false
+        setSecond(true)
+      } else if (seconds > duration + 0.2 && (!compare || pass === 1)) {
+        song.current = false
+        setPlaying(false)
+        return
+      }
+      timer.current = requestAnimationFrame(tick)
     }
     tick(start)
   }
@@ -220,15 +367,125 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
     sweep(start)
   }
 
+  function push() {
+    stop()
+    setTried(true)
+    if (calm) {
+      setHandle(handle > 0.48 ? -0.86 : 0.86)
+      return
+    }
+    const start = performance.now()
+    function stepAt(t: number) {
+      const f = clamp((t - start) / 1700)
+      setHandle(Math.sin(f * Math.PI * 2) * ease(f / 0.12) * ease((1 - f) / 0.13))
+      if (f < 1) timer.current = requestAnimationFrame(stepAt)
+    }
+    timer.current = requestAnimationFrame(stepAt)
+  }
+  function level(db: number) {
+    setDb(db)
+    setPeak((p) => peakLevel(p, db))
+    if (db > 91) setTried(true)
+  }
+  const brushing = step === 'brush' || step === 'tips'
+  function comb(x: number) {
+    scene.current?.contact(x)
+    sound.current?.play([brushPitch(x / PITCH, hz)], Infinity, true)
+    setTried(true)
+  }
+  function sweep() {
+    stop()
+    setTried(true)
+    const start = performance.now()
+    if (calm) comb(0)
+    function stroke(t: number) {
+      const u = clamp((t - start) / 1520)
+      if (!calm) comb((ease(u) - 0.5) * (step === 'tips' ? 0.91 : 6.91))
+      if (u < 1) timer.current = requestAnimationFrame(stroke)
+      else {
+        scene.current?.release()
+        sound.current?.hush()
+      }
+    }
+    stroke(start)
+  }
+  function loud() {
+    const start = performance.now()
+    function increase(t: number) {
+      const u = calm ? 1 : clamp((t - start) / 1660)
+      level(Math.round(mix(db, 106, ease(u))))
+      if (u < 1) timer.current = requestAnimationFrame(increase)
+    }
+    increase(start)
+  }
+  function releaseBrush() {
+    if (!brushing) return
+    scene.current?.release()
+    sound.current?.hush()
+  }
+  function aim(e: KeyboardEvent<HTMLCanvasElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey || (!brushing && step !== 'bones')) return
+    const delta = ({ ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 } as Record<string, number>)[e.key]
+    const end = e.key === 'Home' ? -1 : e.key === 'End' ? 1 : 0
+    const centre = e.key === ' ' || e.key === 'Enter'
+    if (!delta && !end && !centre) return
+    e.preventDefault()
+    if (centre && e.repeat) return
+    if (!e.repeat) stop()
+    if (brushing) {
+      const limit = step === 'tips' ? 0.44 : HALF
+      column.current = end
+        ? end * limit
+        : clamp(column.current + (delta || 0) * (step === 'tips' ? 0.11 : 1), -limit, limit)
+      comb(column.current * PITCH)
+    } else if (centre) push()
+    else {
+      setHandle((current) => end || clamp(current - 0.18 * delta, -1, 1))
+      setTried(true)
+    }
+  }
   function move(e: PointerEvent<HTMLCanvasElement>) {
-    if (step !== 'wave' || drag.current !== e.pointerId) return
+    if (drag.current !== e.pointerId) return
+    if (brushing) {
+      const box = e.currentTarget.getBoundingClientRect()
+      const x = scene.current?.comb(e.clientX - box.left, e.clientY - box.top)
+      if (x !== undefined) comb(x)
+      return
+    }
+    if (step === 'bones') {
+      const { x, y, offset } = pull.current
+      setHandle(clamp(offset + (scene.current?.stroke(e.clientX - x, e.clientY - y) ?? 0), -1, 1))
+      return
+    }
+    if (step !== 'wave') return
     const box = e.currentTarget.getBoundingClientRect()
     const note = scene.current?.pitch(e.clientX - box.left, e.clientY - box.top)
     if (note !== undefined) pick(note)
   }
   function press(e: PointerEvent<HTMLCanvasElement>) {
     if (!e.isPrimary || e.button !== 0) return
-    if (step === 'wave') {
+    if (brushing) {
+      const box = e.currentTarget.getBoundingClientRect()
+      const x = scene.current?.comb(e.clientX - box.left, e.clientY - box.top, true)
+      if (x === undefined) return
+      stop()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      drag.current = e.pointerId
+      comb(x)
+      return
+    }
+    if (step === 'noise' || step === 'advice') return
+    if (step === 'bones') {
+      const box = e.currentTarget.getBoundingClientRect()
+      if (!scene.current?.handle(e.clientX - box.left, e.clientY - box.top)) return
+      stop()
+      setTried(true)
+      pull.current = { x: e.clientX, y: e.clientY, offset: handle }
+      drag.current = e.pointerId
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } else if (step === 'couple' || step === 'joined') enter('bare')
+    else if (step === 'bare') enter('joined')
+    else if (step === 'wave') {
       const box = e.currentTarget.getBoundingClientRect()
       const note = scene.current?.pitch(e.clientX - box.left, e.clientY - box.top, true)
       if (note === undefined) return
@@ -261,12 +518,31 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
     { id: 'ear', chapter: 'entry', title: tx('声音进了耳朵，去了哪儿？'), enter: () => enter('ear') },
     { id: 'canal', chapter: 'entry', title: tx('空气一疏一密'), enter: () => enter('canal') },
     { id: 'drum', chapter: 'drum', title: tx('鼓膜跟着声音颤动'), enter: () => enter('drum'), show: changeNote },
+    { id: 'bones', chapter: 'bones', title: tx('三块骨头接力'), enter: () => enter('bones'), show: push },
+    { id: 'couple', chapter: 'couple', title: tx('声音怎么钻进水里？'), enter: () => enter('couple') },
+    { id: 'bare', chapter: 'couple', title: tx('几乎全弹了回来'), enter: () => enter('bare') },
+    { id: 'joined', chapter: 'couple', title: tx('把力收到小窗上'), enter: () => enter('joined') },
     { id: 'coil', chapter: 'wave', title: tx('耳蜗里藏着一条长带'), enter: () => enter('coil') },
     { id: 'wave', chapter: 'wave', title: tx('浪停在哪儿？'), enter: () => enter('wave'), show: compare },
     { id: 'chord', chapter: 'wave', title: tx('三个音，三处浪'), enter: () => enter('chord') },
     { id: 'phrase', chapter: 'wave', title: tx('旋律走过耳蜗'), enter: () => enter('phrase'), seconds: 9 },
+    { id: 'brush', chapter: 'brush', title: tx('一排排小刷子'), enter: () => enter('brush'), show: sweep },
+    { id: 'tips', chapter: 'brush', title: tx('细丝拉开小门'), enter: () => enter('tips'), show: sweep },
+    { id: 'noise', chapter: 'noise', title: tx('有些损伤回不去'), enter: () => enter('noise'), show: loud },
+    { id: 'listen', chapter: 'noise', title: tx('再听一遍，少了什么？'), enter: () => enter('listen'), seconds: 13 },
+    { id: 'advice', chapter: 'noise', title: tx('能听多久？'), enter: () => enter('advice') },
+    { id: 'leaf', chapter: 'noise', title: tx('听，一片叶子'), enter: () => enter('leaf') },
   ]
   const text = {
+    brush: tx('内毛细胞一排，外毛细胞三排。横着拂过去，看亮点沿神经跑出去。'),
+    tips: tx('毛束倒向高的一侧，尖端的细丝就拉开离子通道。'),
+    noise:
+      peak >= 92
+        ? tx('入口附近的高音区常先受损。调低音量，死去的毛细胞也不会再生。')
+        : tx('把场景音量推高。长期噪声可能让一些毛细胞永久受损。'),
+    listen: second ? tx('同一段旋律。暗下去的地方，再也亮不起来了。') : tx('先听原来的旋律，留意靠近入口的高音。'),
+    advice: tx('世卫组织建议，成人以平均 80 分贝聆听，每周不超过 40 小时。'),
+    leaf: tx('风吹过，叶子轻轻响了一下。'),
     ear: tx('点一下耳朵，跟着声音走进去。'),
     canal:
       mic === 'fallback'
@@ -275,16 +551,35 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
           ? tx('轻轻哼一声，看看空气怎么动。')
           : tx('空气只在原处来回动，挤压却一路传向鼓膜。'),
     drum: tx('刚能听见时，鼓膜的位移约为 1 皮米，比一个氢原子还小。'),
-    coil: tx('振动穿过中耳，传进耳蜗的液体。里面这条基底膜，展开约有 35 毫米。'),
+    bones: tx('拖右边的锤骨柄，看砧骨怎么推镫骨。镫骨比米粒还小。'),
+    couple: tx('镫骨踩着一扇小窗，窗后就是液体。试着拿掉三块骨头。'),
+    bare: tx('空气直接碰上水，传进去的声音很少。'),
+    joined: tx('鼓膜的有效面积约是小窗的 {n} 倍。力集中到这里，水就动了。').replace(
+      '{n}',
+      String(Math.round(AREA_RATIO)),
+    ),
+    coil: tx('耳蜗只有一粒豌豆那么大。里面的基底膜摊开却有约 35 毫米。'),
     wave: tried ? tx('高音在入口附近最强，低音要走得更深。') : tx('拖动浪尖，哪个音能走得更远？'),
     chord: tx('和弦里的每个音，都有一处振动最强的地方。'),
     phrase: tx('音符一变，亮起来的地方也跟着变。'),
   }[step]
   const note = {
+    brush: tx('放大示意 · 音程拉开 · 金点是神经信号'),
+    tips: tx('细丝加粗示意 · 声音代表被触动的位置'),
+    noise: tx('长期暴露示意 · 网页音量不变'),
+    listen: second
+      ? tx('受损听感示意 · 三到六千赫附近变暗 · 慢放 800 倍')
+      : tx('原来的声音 · 膜宽放大 8 倍 · 峰值调到 2 毫米 · 慢放 800 倍'),
+    advice: tx('暗处示意噪声听损常见的频段'),
+    leaf: '',
     ear: tx('戴耳机请先调低音量'),
     canal: tx('金点示意疏密 · 波长缩至 1/100 · 慢放 400 倍'),
     drum: tx('透光示意 · 位移放大 5 亿倍 · 慢放 500 倍'),
-    coil: tx('剖开示意 · 金色是基底膜'),
+    bones: tx('动作放大示意 · 米粒与小骨同比例'),
+    couple: tx('慢放示意 · 金点表示力的传递'),
+    bare: tx('空气与水面直接接触的示意'),
+    joined: tx('慢放示意 · 金点表示力的传递'),
+    coil: tx('剖开示意 · 豌豆与耳蜗同比例'),
     wave: tx('金色示振幅 · 膜宽放大 8 倍 · 峰值缩放至 2 毫米 · 慢放 {n} 倍').replace('{n}', String(slow(hz))),
     chord: tx('每个音的峰值调到 2 毫米 · 膜宽放大 8 倍 · 慢放 800 倍'),
     phrase: tx('峰值调到 2 毫米 · 膜宽放大 8 倍 · 振动慢放 800 倍'),
@@ -329,10 +624,26 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
         )}
         <canvas
           ref={canvas}
+          tabIndex={brushing || step === 'bones' ? 0 : undefined}
+          role={brushing || step === 'bones' ? 'group' : undefined}
+          aria-label={
+            brushing
+              ? tx('用方向键拂过毛束，松开让它回弹')
+              : step === 'bones'
+                ? tx('用左右方向键推拉锤骨柄')
+                : undefined
+          }
+          onKeyDown={aim}
+          onKeyUp={(e) => {
+            if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Enter', ' ', 'Home', 'End'].includes(e.key))
+              releaseBrush()
+          }}
+          onBlur={releaseBrush}
           onPointerDown={press}
           onPointerMove={move}
           onLostPointerCapture={() => {
             drag.current = -1
+            releaseBrush()
           }}
         />
       </div>
@@ -342,7 +653,23 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
         opening={step === 'ear'}
         text={failed ? tx('无法显示三维画面。') : text}
         more={
-          step === 'wave' || step === 'canal' || step === 'drum' ? (
+          step === 'noise' ? (
+            <div className="ear-volume">
+              <span>{tx('场景 {n} 分贝').replace('{n}', String(db))}</span>
+              <Slider
+                label={tx('场景音量')}
+                min={QUIET}
+                max={LOUDEST}
+                step={1}
+                value={db}
+                readout={tx('{n} 分贝').replace('{n}', String(db))}
+                onChange={(v) => {
+                  cancelAnimationFrame(timer.current)
+                  level(v)
+                }}
+              />
+            </div>
+          ) : step === 'wave' || step === 'canal' || step === 'drum' ? (
             <div className="ear-read" {...control}>
               {reading}
               {step === 'wave' && <span>{tx('距入口 {mm} 毫米').replace('{mm}', place(hz).toFixed(1))}</span>}
@@ -370,6 +697,54 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
             {hz >= 750 ? tx('换成低音') : tx('换成高音')}
           </Action>
         )}
+        {step === 'listen' && (
+          <Action
+            icon={playing && !warn ? Stop : MusicNote}
+            outline
+            onClick={() => {
+              if (playing && !warn) stop()
+              else enter('listen')
+            }}
+          >
+            {playing && !warn ? tx('停止') : tx('再比一次')}
+          </Action>
+        )}
+        {step === 'advice' && (
+          <Action icon={MusicNote} outline onClick={() => enter('listen')}>
+            {tx('再比一次')}
+          </Action>
+        )}
+        {step === 'leaf' && (
+          <Action
+            icon={Leaf}
+            outline
+            onClick={() => {
+              stop()
+              sound.current?.leaf()
+            }}
+          >
+            {tx('再听一遍')}
+          </Action>
+        )}
+        {brushing && (
+          <Action icon={HandSwipeLeft} outline onClick={sweep}>
+            {tx('拂一下')}
+          </Action>
+        )}
+        {step === 'bones' && (
+          <Action icon={HandGrabbing} outline onClick={push}>
+            {tx('推一下')}
+          </Action>
+        )}
+        {view === 'couple' && (
+          <Action
+            icon={step === 'bare' ? ArrowsIn : ArrowsOut}
+            outline
+            onClick={() => enter(step === 'bare' ? 'joined' : 'bare')}
+          >
+            {step === 'bare' ? tx('装回小骨') : tx('拿掉小骨')}
+          </Action>
+        )}
         {step === 'coil' && (
           <Action icon={Spiral} outline onClick={() => enter('wave')}>
             {tx('摊开耳蜗')}
@@ -392,6 +767,7 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
         )}
       </WorldTitle>
       <p className="ear-note" data-experience-overlay="true">
+        {warn && <strong>{tx('戴耳机请先调低音量')}</strong>}
         {pieces.length < 3 ? (
           note
         ) : (
@@ -410,7 +786,11 @@ export function Ear({ controls }: { controls: ExperienceControls }) {
         chapters={[
           { id: 'entry', label: tx('进洞口'), icon: Pinna },
           { id: 'drum', label: tx('打鼓'), icon: Waveform },
-          { id: 'wave', label: tx('浪停在哪'), icon: Spiral },
+          { id: 'bones', label: tx('三块骨'), icon: Bone },
+          { id: 'couple', label: tx('进水里'), icon: Drop },
+          { id: 'wave', label: tx('浪停哪'), icon: Spiral },
+          { id: 'brush', label: tx('毛细胞'), icon: Fingerprint },
+          { id: 'noise', label: tx('别太响'), icon: SpeakerHigh },
         ]}
       />
     </WorldStage>

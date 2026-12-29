@@ -25,10 +25,11 @@ function wall(s: number, angle: number) {
     a = Math.cos(angle),
     b = Math.sin(angle)
   const rough =
-    0.16 * Math.cos(3 * angle + s * 9) + 0.105 * Math.cos(5 * angle - 8 * s) + 0.125 * Math.cos(1.27 * z + 2.13 * a)
+    0.139 * Math.cos(3 * angle + s * 5.3) + 0.061 * Math.cos(5 * angle - 4 * s) + 0.066 * Math.cos(0.63 * z + 2.13 * a)
   const bulge = 0.62 * Math.exp(-((s - 0.54) ** 2) / 0.011)
   const relief =
-    0.093 * Math.sin(26 * s - 2 * angle + bend) + 0.054 * Math.cos(44 * s + 6 * angle - 2 * Math.cos(24 * s))
+    (0.99 - 0.79 * s) *
+    (0.041 * Math.sin(16 * s - 2 * angle + bend) + 0.022 * Math.cos(27 * s + 6 * angle - 2 * Math.cos(19 * s)))
   const r = swell * (0.41 * bend + rough + relief - bulge)
   const v = new Vector3((3.44 + r) * a - 1.39 * bend * swell, (4.202 + r) * b + (0.88 * bend - s * 0.46) * swell, -z)
   const [x, y] = ring(angle)
@@ -46,53 +47,72 @@ void main(){
 }`
 
 const wallFragment = /* glsl */ `
-uniform float descent, nearDrum, phaseAir, hz,level;
+uniform float descent,nearDrum,phaseAir,hz,level;
 varying vec3 vP,vN;
 varying float depth;
 void main(){
-  vec3 p=vP, n=normalize(vN), view=normalize(cameraPosition-p);
-  vec2 u=vec2(p.x-p.y*.72,p.z+.19*p.y);
-  vec2 v=vec2(p.y+p.x*.57,p.z-.18*p.x);
+  vec3 p=vP,n=normalize(vN),view=normalize(cameraPosition-p);
+  vec2 u=vec2(p.x-p.y*.72,p.z+.19*p.y),v=vec2(p.y+p.x*.57,p.z-.18*p.x);
   float seam=smoothstep(.13,.74,abs(n.y+.72*n.x));
-  vec4 undertone=mix(field(v*.65),field(u*.65),seam);
-  vec4 grainA=mix(field(4.*v+undertone.gr),field(4.*u+undertone.gr),seam);
+  vec4 flesh=mix(field(v*.64),field(u*.64),seam);
+  vec4 grainA=mix(field(3.93*v+flesh.gr),field(3.93*u+flesh.gr),seam);
   vec4 grainB=mix(field(17.*v+grainA.rb),field(17.*u+grainA.rb),seam);
-  float fibre=field(vec2(u.x*9.+undertone.b*3.,p.z*1.69)).b;
-  float crease=smoothstep(.84,.98,grainA.b)*.36+smoothstep(.82,1.,grainB.a)*.4;
-  float wrinkle=field(vec2(u.x*1.3,p.z*5.+2.3*undertone.a)).g;
-  float vein=bell(32.*(undertone.b-.25+.093*grainA.g))*smoothstep(.35,.82,undertone.a);
-  vec3 wet=bump(p,n,.073*undertone.r+.021*grainA.g+.006*grainB.b-.012*crease+.007*fibre+.017*wrinkle);
-  // The cone of warm light comes from the canal mouth. Behind the membrane a
-  // much smaller field illuminates the annulus and passes through the film.
-  vec3 lamp=vec3(-1.15,2.2,3.7-depth*17.*nearDrum);
+  float inner=smoothstep(.17,.64,depth);
+  float crease=smoothstep(.821,.984,grainA.b);
+  float pores=smoothstep(.75,.98,grainB.a);
+  float strand=bell(44.*(flesh.b-.29+.077*grainA.g))*smoothstep(.47,.84,flesh.a);
+  float height=.052*flesh.r+.014*grainA.g+.0039*grainB.b-.005*crease-.002*pores;
+  // Tacky amber flecks cling to the lateral cartilaginous wall.
+  float blob=length((p-vec3(2.63,-1.73,-6.94))*vec3(1.,1.7,1.18));
+  blob=min(blob,length((p-vec3(2.13,-2.45,-7.53))*vec3(1.7,2.1,2.23)));
+  blob=min(blob,length((p-vec3(1.92,3.55,-5.86))*vec3(1.16,1.67,1.92)));
+  float wax=1.-smoothstep(.36,.75,blob+.25*flesh.a+.16*grainA.r+.085*grainB.b);
+  vec3 wet=bump(p,n,height*(1.-.612*inner)+wax*(.067+.03*grainA.a+.007*grainB.g));
+  vec3 lamp=vec3(-1.31,2.42,2.33-depth*18.9*nearDrum);
   vec3 l=normalize(lamp-p);
-  float incoming=max(0.,.09+dot(n,l));
-  float spot=pow(max(dot(wet,normalize(l+view)),0.),mix(36.,118.,grainA.a));
-  float uneven=1.-.35*bell((depth-.545)*12.);
-  float key=(.12+.91*incoming)*exp(-depth*(2.47-1.05*nearDrum))*uneven;
-  key*=.82+.45*dot(wet-n,l)+.23*wrinkle;
-  float quiet=.62+.46*undertone.g+.21*grainA.g-.21*crease;
-  vec3 tissue=mix(vec3(.58,.241,.116),vec3(.96,.618,.33),smoothstep(.04,1.,key));
-  vec3 amber=mix(vec3(.134,.06,.044),tissue,sqrt(clamp(key,0.,1.)));
-  float rim=smoothstep(.72,1.,depth);
-  float edge=smoothstep(.94,1.,depth);
-  vec3 col=amber*quiet+vec3(.1,.043,.023)*(undertone.r+grainA.b-.85);
-  col+=vec3(.32,.213,.125)*rim*(.24+.45*max(0.,n.y)+.29*edge);
-  col*=1.-vein*vec3(.08,.29,.24);
-  float sheen=pow(clamp(dot(wet,view),0.,1.),mix(17.,76.,grainA.b));
-  col+=vec3(1.,.84,.68)*(min(.91,spot*key*3.7)+sheen*(.36+key))*(.31+grainB.a);
-  col+=vec3(.62,.39,.21)*pow(max(0.,dot(wet,normalize(view+vec3(-.29,-.5,.91)))),74.)*.79;
-  col+=vec3(.16,.073,.025)*pow(1.-abs(dot(wet,view)),2.)*key*grainB.b;
-  // The angle of the speculum lamp leaves the near side of the bend in shade.
-  col*=.54+.43*smoothstep(-3.7,3.8,p.x+3.3*nearDrum);
+  float incidence=max(0.,.14+dot(n,l));
+  float key=(.16+.77*incidence)*exp(-depth*(3.92-2.22*nearDrum));
+  key*=.95+.39*dot(wet-n,l)+.095*grainA.b;
+  float aperture=smoothstep(.718,1.,depth);
+  float edge=smoothstep(.893,1.,depth);
+  float bottom=clamp(.49+.43*n.y+.17*n.x,0.,1.);
+  key+=aperture*(.074+.37*nearDrum)*(.24+.51*bottom+.21*edge);
+  float quiet=.872+.148*flesh.a+.089*grainA.g-.06*crease;
+  vec3 wall=mix(vec3(.98,.63,.55),vec3(1.,.826,.752),.72*flesh.r+.21*inner);
+  vec3 col=vec3(.137,.063,.065)+wall*sqrt(max(.0,key))*1.24;
+  col*=quiet;
+  col*=1.-strand*vec3(.029,.142,.126);
+  col=mix(col,vec3(.76,.344,.062)*(.79+.53*grainA.a),wax*.92);
+  vec3 h=normalize(l+view);
+  float gloss=max(0.,dot(wet,h));
+  float rough=mix(48.,166.,grainA.a);
+  float spot=pow(gloss,rough);
+  vec3 reflected=reflect(-view,wet);
+  float glint=pow(max(0.,dot(reflected,normalize(vec3(-.41,-.37,.74)))),54.);
+  float sheen=pow(clamp(dot(wet,view),0.,1.),mix(19.,105.,grainA.b));
+  float oil=.21+.63*grainB.a+.41*grainA.g;
+  // Reflection of the far side of the moist canal and the small, bright membrane.
+  vec3 pool=normalize(vec3(1.25,-1.2,-25.)-p);
+  float look=clamp(dot(reflected,pool),0.,1.);
+  float bead=pow(look,82.)*(.15+.97*grainB.r)*(.57+.87*grainA.a);
+  float line=pow(clamp(dot(reflected,normalize(vec3(-.46,.41,-.826))),0.,1.),91.);
+  float drops=pow(clamp(dot(reflected,normalize(vec3(-.746,-.13,-.643))),0.,1.),191.);
+  float sheen2=.17*pow(look,13.)+.46*bead+.52*line+.62*drops;
+  col+=vec3(1.,.937,.873)*oil*sheen2*(.522+.41*nearDrum);
+
+  col+=vec3(1.,.94,.866)*(spot*key*2.14+sheen*(.17+key)+glint*(.26+key))*oil;
+  col+=vec3(.193,.118,.093)*pow(1.-abs(dot(wet,view)),2.)*key;
+  col+=vec3(1.,.932,.76)*wax*(.197*crease+.32*pores);
+  col*=.46+.53*smoothstep(-3.7,3.8,p.x+3.3*nearDrum);
   float pressure=cos(phaseAir+p.z*${(TAU * SHORTEN) / SPEED_MM_S}*hz);
   float band=(1.-nearDrum)*smoothstep(.49,1.,descent)*smoothstep(.67,1.,pressure);
-  col+=vec3(.215,.103,.022)*band*(.46+.72*undertone.r)*level;
-  col*=1.-.28*smoothstep(.961,1.,depth);
-  col+=vec3(.22,.17,.125)*smoothstep(.984,1.,depth)*(.55+.45*grainA.r);
-  col*=mix(.085,1.,smoothstep(.5,1.,descent));
+  col+=vec3(.23,.117,.031)*band*(.44+.59*flesh.r)*level;
+  col*=1.-.271*bell((depth-.972)/.027);
+  col+=vec3(.175,.161,.142)*smoothstep(.978,1.,depth)*(.36+.68*grainA.r);
+  col*=mix(.089,1.,smoothstep(.43,1.,descent));
   gl_FragColor=vec4(col,1.);
-}`
+}
+`
 
 /** Material coordinates are in the plane of the drum; the centre recedes 1.5 mm.
  * The attached distal tip of the malleus follows it. */
@@ -114,69 +134,72 @@ const filmFragment = /* glsl */ `
 varying vec3 vP,vUv,vSmooth;
 uniform float descent,nearDrum,excursion,portal;
 void main(){
-  vec2 q = vUv.xy;
-  float r = vUv.z, a=atan(q.y,q.x);
-  vec3 view=normalize(cameraPosition-vP);
-  vec3 n=normalize(vSmooth);
-  vec4 threads=field(q*16.);
-  vec4 clouds=field(q*3.8+.36*threads.xy);
-  vec4 grit=field(q*84.+clouds.xy);
-  float angular=dot(q,vec2(.85,-.44));
-  // Spokes and the deeper circumferential collagen layer.
-  float radial=field(vec2(a*91.+clouds.r*1.75,r*7.)).a;
-  float circular=field(vec2(a*2.,r*105.+threads.b)).g;
-  float silk=mix(radial,circular,.82*smoothstep(.37,.98,r));
-  vec3 wet=bump(vP,n,.026*clouds.a+.008*threads.g+.0022*silk+.0015*grit.r);
-  float fine=(silk-.5)*smoothstep(.01,.18,r);
-  float rim=smoothstep(.69,.993,r+.014*clouds.r);
-  // A soft penumbra from the handle just behind the film in addition to its real silhouette.
+  vec2 q=vUv.xy;
+  float r=vUv.z;
+  vec3 view=normalize(cameraPosition-vP),n=normalize(vSmooth);
+  vec4 clouds=field(q*3.5);
+  vec4 veil=field(q*9.+clouds.rg*.32);
+  vec4 soft=field(q*19.+veil.xy*.42);
+  vec4 fine=field(q*62.);
+  vec3 wet=bump(vP,n,.019*clouds.a+.006*veil.r+.0016*soft.b+.00084*fine.b);
+  // A pale, milky film over the darker middle ear. The diffuse transmission
+  // changes with thickness. The annulus fades at the superior notch.
+  float rim=smoothstep(.734,1.,r);
+  float limbus=bell((r-.963+.019*(veil.a-.54)+.021*(clouds.g-.5))/.044);
+  limbus*=1.-.67*smoothstep(.69,.98,q.y);
   vec2 h=vec2(.425,.905);
-  float along=dot(q,h);
-  float dist=length(q-h*clamp(along,0.,.815));
-  // Let the handle and its shadow disappear before the distant cochlea
-  // comes into view. They are separated by the middle ear.
+  float along=clamp(dot(q,h),0.,.784);
+  vec2 delta=q-h*along;
+  delta.x+=.03*sin(3.85*along);
+  float dist=length(delta);
   float handle=1.-smoothstep(0.,.23,portal);
-  float manubrium=exp(-sq(dist/.115))*handle;
-  float penumbra=bell((dist-.025)/.215)*handle;
-  float warming=clamp(.32-.39*q.x+.53*q.y+(clouds.r-.5)*.56,0.,1.);
-  vec3 mother=mix(vec3(.344,.444,.485),vec3(.946,.806,.644),warming);
-  mother*=.68+.26*clouds.a+.14*threads.r+.087*grit.g+.11*fine;
-  float umbo=bell(r/.11);
-  float ring=bell((r-.939+threads.a*.005+clouds.b*.015)/(.022+.013*clouds.a));
-  float margin=bell((r-.979)/.048);
-  float ripple=bell((r-.906+.014*clouds.g-.009*sin(a*7.))/.016);
-  float wrinkle=field(vec2(a*18.,r*71.+clouds.r)).b;
-  mother*=1.-.26*rim-.31*penumbra-.37*umbo;
-  mother+=vec3(.486,.391,.293)*(ring*(.38+.72*wrinkle)+ripple*.21+manubrium*.44);
-  mother=mix(mother,vec3(.569,.297,.164)*(.55+.97*threads.a),margin*.68);
-  float tiny=bell((r-.89+.031*sin(a*9.+.9*clouds.a)+.014*threads.r)*154.);
-  mother*=1.-vec3(.14,.35,.29)*tiny*smoothstep(.14,.83,clouds.r);
-  // A thin amber vessel branches near the superior attachment.
-  float arc=angular+.109+.045*sin(q.y*7.)+.013*sin(29.*q.y);
-  float vein=bell(arc*145.)*smoothstep(.27,.86,q.y);
-  vein+=bell((arc+.35*max(0.,q.y-.51))*220.)*smoothstep(.54,.82,q.y);
-  mother*=1.-vein*vec3(.15,.42,.33);
+  float process=bell(length((q-vec2(.32,.695))*vec2(10.,13.)));
+  float ligament=bell(dist/(.084+.026*along))*handle;
+  float penumbra=bell(length((delta-vec2(-.054,.044))*vec2(5.,4.2)))*handle;
+  float warm=clamp(.42+.29*q.y-.32*q.x+.23*clouds.g+.18*(veil.g-.5),0.,1.);
+  vec3 pearly=mix(vec3(.57,.629,.693),vec3(.839,.764,.715),warm);
+  pearly*=.896+.11*veil.a+.059*soft.a+.04*fine.b;
+  pearly+=vec3(.082,.047,.036)*rim;
+  pearly=mix(pearly,vec3(.84,.735,.654)*(.76+.21*veil.r+.15*soft.a),limbus*.67);
+  pearly*=1.-.19*penumbra;
+  pearly+=vec3(.379,.316,.241)*(ligament*.93+process*handle);
+  // Few superior branches beside the long handle, no radial embossing.
+  float s=q.x-.47*q.y+.101+.017*sin(12.*q.y)+.006*sin(29.*q.y+1.);
+  float branch=bell(s*199.)*smoothstep(.12,.86,q.y);
+  branch+=bell((s+.55*max(0.,q.y-.59)+.016*sin(q.y*23.))*256.)*smoothstep(.56,.77,q.y);
+  float twig=bell((r-.943+.033*sin(11.*q.y)+.043*clouds.r+.019*veil.a)*273.);
+  branch+=.32*twig*smoothstep(.28,.67,q.y-.78*q.x)*smoothstep(.33,.68,clouds.r);
+  pearly*=1.-vec3(.14,.57,.51)*branch;
   float facing=clamp(dot(wet,view),0.,1.);
-  float gloss=clamp(dot(wet,normalize(view+vec3(-.17,.32,.93))),0.,1.);
-  float slope=a+1.068+.184*excursion+.034*threads.r+.052*clouds.b;
-  float cone=bell(slope/(.094+.095*clouds.r))*smoothstep(.025,.19,r)*(1.-smoothstep(.44,.76,r));
-  float focus=bell((slope+.018)*16.)*bell(8.*(r-.399-.27*excursion));
   float sheen=clamp(dot(wet,normalize(view+vec3(.16,-.38,.69))),0.,1.);
-  vec3 reflection=vec3(1.,.91,.745)*(pow(gloss,74.)*.37+pow(gloss,320.)*.61);
-  reflection+=vec3(1.,.939,.816)*(cone*(.44+.24*grit.a)+.8*focus);
-  reflection+=vec3(.824,.831,.87)*(.146*pow(sheen,38.)+.224*pow(sheen,178.));
-  reflection+=vec3(.47,.438,.383)*pow(max(0.,dot(wet,view)),45.)*(.23+.77*threads.g);
-  reflection+=vec3(1.,.92,.81)*.34*ring*pow(wrinkle,3.);
-  reflection+=vec3(.4,.33,.295)*pow(1.-facing,2.);
-  float closeup=smoothstep(.62,1.,descent)*(.57+.43*nearDrum);
-  float opacity=.41+.33*rim+.13*clouds.g+.078*threads.b+.12*cone+.11*penumbra;
-  gl_FragColor=vec4((mother+reflection)*closeup,(1.-portal)*min(.98,opacity));
-}`
+  // Otoscope reflection in the anterior-inferior quadrant. Moving the umbo
+  // changes both the local normal and where the cone catches the light.
+  vec2 ray=normalize(vec2(.66-.087*excursion,-.78));
+  float d=dot(q,ray),crossRay=dot(q,vec2(-ray.y,ray.x));
+  float fleck=(veil.b-.5)*.015+(soft.r-.5)*.009+(fine.r-.5)*.003;
+  float extent=.544+.13*excursion;
+  float width=.014+.143*max(0.,d);
+  float cone=bell((crossRay+fleck)/width)*smoothstep(.006,.126,d)*(1.-smoothstep(extent-.075,extent+.058,d));
+  float focus=bell((d-.368-.24*excursion)/.13)*bell((crossRay+fleck+.02)/.032);
+  float flash=pow(max(0.,dot(wet,normalize(view+vec3(-.14,-.3,.73)))),44.);
+  vec3 spec=vec3(1.,.966,.886)*((.89+flash*.53+.34*excursion)*cone*(.71+.39*soft.a)+focus*.81);
+  spec+=vec3(.825,.875,1.)*(.063*pow(sheen,15.)+.072*pow(sheen,68.));
+  spec+=vec3(1.,.949,.861)*(.075*pow(facing,16.)+.10*limbus*pow(soft.g,3.)+.19*process*handle);
+  spec+=vec3(.18,.126,.109)*pow(1.-facing,2.);
+  float sparkle=pow(max(0.,dot(wet,normalize(view+vec3(.39,-.48,.8)))),227.);
+  spec+=vec3(.914,.942,1.)*sparkle*.39*pow(soft.a,2.)*rim;
+  float closeup=smoothstep(.56,1.,descent)*(.42+.58*nearDrum);
+  float opacity=.356+.212*rim+.285*limbus+.126*clouds.b+.086*veil.b+.37*cone+.16*ligament;
+  gl_FragColor=vec4((pearly+spec)*closeup,(1.-portal)*min(.994,opacity));
+}
+`
 
 function membrane(uniforms: Uniforms) {
   const group = new Group()
   const sheet = { ...uniforms, axis: { value: normal }, localX: { value: xAxis }, localY: { value: yAxis } }
   const local: number[] = []
+  const recess = (r: number) =>
+    -1.5 * (1 - ((r * r + 0.005) ** 0.475 - 0.005 ** 0.475) / (1.005 ** 0.475 - 0.005 ** 0.475))
   const surface = grid(
     100,
     144,
@@ -185,8 +208,8 @@ function membrane(uniforms: Uniforms) {
         u = x * r,
         v = y * r
       local.push(u, v, r)
-      const deep = -1.5 * (1 - r ** 0.91)
-      const fold = 0.15 * Math.exp(-((u - 0.47 * v) ** 2) / 0.011) * ease(v * 4) * ease((1 - r) * 8)
+      const deep = recess(r)
+      const fold = 0.11 * Math.exp(-((u - 0.47 * v) ** 2) / 0.011) * ease(v * 4) * ease((1 - r) * 8)
       return drumPoint(radius * u, radius * v, deep + fold + 0.055 * Math.sin(s * TAU * 3) * r * (1 - r))
     },
     true,
@@ -202,17 +225,17 @@ function membrane(uniforms: Uniforms) {
     32,
     (s, t) => {
       const a = TAU * t,
-        r = 0.91 * s
+        r = 0.031 + 0.86 * s
       const wide =
-        (0.247 -
+        (0.211 -
           0.103 * s +
           0.209 * Math.exp(-((s - 0.855) ** 2) / 0.009) +
-          0.094 * Math.exp(-((s - 0.062) ** 2) / 0.004)) *
-        Math.sqrt(ease(s * 8) * ease((1 - s) * 10))
+          0.073 * Math.exp(-((s - 0.062) ** 2) / 0.004)) *
+        Math.sqrt(Math.min(1, s * 6) * Math.min(1, (1 - s) * 8))
       const offset = wide * Math.cos(a)
       const x = 1.72 * s - 0.13 * Math.sin(s * Math.PI) + offset * 0.91
       const y = 3.67 * s - offset * 0.43
-      const z = -1.5 * (1 - r ** 0.91) - wide * (1.26 + Math.sin(a)) - 0.043
+      const z = recess(r) - wide * Math.sin(a) - 0.262 - 0.29 * s ** 5
       boneCoords.push(x, y, r)
       return drumPoint(x, y, z)
     },
@@ -226,14 +249,17 @@ function membrane(uniforms: Uniforms) {
         sheet,
         drumVertex,
         /* glsl */ `
-    varying vec3 vP,vUv;
+    varying vec3 vP,vUv,vSmooth;
     uniform float nearDrum,descent,portal;
     void main(){
-      vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));
-      float wet=field(vUv.xy*29.).g;
-      vec3 ivory=mix(vec3(.126,.048,.023),vec3(.864,.695,.483),.3+.62*dot(n,normalize(vec3(-.65,.37,.42))));
-      ivory*=.65+.36*smoothstep(.09,.89,vUv.z);
-      gl_FragColor=vec4(ivory*(.93+.13*wet)*(.54+.46*nearDrum)*descent,1.-smoothstep(0.,.23,portal));
+      vec3 n=normalize(vSmooth);
+      float wet=field(vUv.xy*21.).g;
+      float lit=clamp(.54+.39*dot(n,normalize(vec3(-.65,.37,.42))),0.,1.);
+      vec3 ivory=mix(vec3(.517,.367,.291),vec3(1.,.93,.78),lit);
+      ivory*=.81+.17*smoothstep(.09,.8,vUv.z);
+      float side=abs(dot(normalize(cameraPosition-vP),n));
+      float alpha=.62*smoothstep(0.,.75,side)*smoothstep(.022,.122,vUv.z);
+      gl_FragColor=vec4(ivory*(.95+.1*wet)*(.42+.58*nearDrum)*descent,alpha*(1.-smoothstep(0.,.23,portal)));
     }`,
         { side: DoubleSide, transparent: true },
       ),
@@ -251,13 +277,22 @@ function membrane(uniforms: Uniforms) {
     uniform float descent, nearDrum, portal;
     void main(){
       vec2 q=vP.xy-vec2(1.25,-1.2);
-      vec4 folds=field(q*.71);
-      float s=bell(length((q-vec2(2.25,-1.54))/2.63));
-      vec3 inner=mix(vec3(.051,.039,.034),vec3(1.26,.675,.237),s);
-      inner+=vec3(.313,.255,.232)*bell(length((q+vec2(1.75,-1.3))/1.52));
-      inner*=.74+.55*folds.g;
-      inner+=.117*folds.r;
-      gl_FragColor=vec4(inner*(.54+.46*nearDrum)*descent,1.-smoothstep(.23,1.,portal));
+      vec4 tissue=field(q*.67);
+      vec4 fold=field(q*1.39+tissue.xy*.34);
+      // Diffuse back-light is occluded by the neck of the malleus and
+      // the more distant incus. Its long process lies posterior to the handle.
+      float lamp=bell(length((q-vec2(-.77,1.78))*vec2(.27,.25)));
+      vec3 inner=mix(vec3(.142,.117,.13),vec3(1.16,.862,.651),lamp);
+      inner+=vec3(.23,.18,.166)*bell(length((q-vec2(-.97,-2.07))/1.95));
+      inner*=.75+.29*tissue.g+.1*fold.a;
+      vec2 base=vec2(-.67,3.93),arm=vec2(-1.35,-2.61);
+      vec2 offset=q-base-arm*clamp(dot(q-base,arm)/dot(arm,arm),0.,1.);
+      float neck=bell(length((q-vec2(.97,3.76))*vec2(.9,.55)));
+      float incus=bell(length((q-vec2(-1.03,3.76))*vec2(.733,.85)));
+      float depth=bell(length(offset)/(.337+.115*smoothstep(1.,3.,q.y)));
+      inner*=1.-.61*incus-.54*neck-.44*depth;
+      inner+=vec3(.183,.139,.084)*depth*(1.-smoothstep(1.,3.2,q.y));
+      gl_FragColor=vec4(inner*(.42+.58*nearDrum)*descent,1.-smoothstep(.23,1.,portal));
     }`,
         { transparent: true },
       ),
@@ -300,14 +335,14 @@ function air(uniforms: Uniforms) {
       float distanceToEye=-mv.z;
       gl_Position=projectionMatrix*mv;
       gl_PointSize=clamp(screen*(.012+.045*randoms.x)/distanceToEye,1.2,18.);
-      amount=(.026+1.12*pow(density,5.)*level)*smoothstep(1.65,6.,distanceToEye)
+      amount=(.024+1.43*pow(density,5.)*level)*smoothstep(1.65,6.,distanceToEye)
         *(.17+.75*randoms.y)*smoothstep(.35,1.,descent)*(1.-smoothstep(.05,.74,nearDrum));
     }`,
     /* glsl */ `
     varying float amount;
     void main(){
       float r=length(gl_PointCoord-.5);
-      gl_FragColor=vec4(1.,.687,.264,amount*(.73*bell(r*5.)+.17*bell(r*2.8)));
+      gl_FragColor=vec4(1.,.687,.264,amount*(.82*bell(r*5.)+.18*bell(r*2.8)));
     }`,
     { transparent: true, depthWrite: false, blending: AdditiveBlending },
   )
@@ -320,10 +355,10 @@ function air(uniforms: Uniforms) {
 function guardHairs(uniforms: Uniforms) {
   const dice = random(9361),
     f = new Fibres()
-  for (let i = 0; i < 119; i++) {
+  for (let i = 0; i < 31; i++) {
     const a = dice() * TAU,
       p = wall(dice() * 0.257, a)
-    const l = 0.135 + dice() ** 1.6 * 0.85
+    const l = 0.39 + dice() ** 1.6 * 0.92
     const across = (dice() - 0.5) * 1.3
     const x = -Math.cos(a),
       y = -Math.sin(a)
@@ -337,9 +372,9 @@ function guardHairs(uniforms: Uniforms) {
     })
     f.add(
       points,
-      0.003 + 0.011 * dice(),
-      dice() > 0.62 ? [0.96, 0.644, 0.36] : [0.19, 0.088, 0.034],
-      0.18 + 0.43 * dice(),
+      0.004 + 0.009 * dice(),
+      dice() > 0.85 ? [0.96, 0.81, 0.66] : [0.22, 0.122, 0.087],
+      0.37 + 0.36 * dice(),
     )
   }
   return threads(f, uniforms)
