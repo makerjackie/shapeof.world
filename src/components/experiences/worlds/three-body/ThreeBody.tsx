@@ -16,7 +16,7 @@ import { CROWD, YEAR, YEARS } from './fate'
 import type * as Dances from './dances'
 import { chapters, daysPerSecond, eraAt, heatColour, mainSky, nudges, strangers, stripes, tellingAt, twin, type ChapterId } from './story'
 import { Theatre, still, type FateId, type Live, type ModeId } from './theatre'
-import { chapterNames, danceIntro, danceOther, danceWords, eraWords, fateWords, fellWords, lastWords, nightWords, nudgeWords, pushWords, spaceWords } from './words'
+import { calmWords, chapterNames, danceIntro, danceOther, danceWords, eraWords, fateWords, fellWords, lastWords, nightWords, nudgeWords, pushWords, spaceWords } from './words'
 import './styles/ThreeBody.css'
 
 const MODES = ['look', 'space', 'nudge', 'fate', 'dance'] as const, FATES = ['jumble', 'pair', 'real'] as const
@@ -112,7 +112,7 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="three-body" label={tx('三体问题')} controls={controls} shade="side">
-      <div ref={host} className="tb-stage" data-mode={ui.mode} data-opening={ui.opening || undefined}><canvas ref={canvas} aria-hidden="true" /></div>
+      <div ref={host} className="tb-stage" data-mode={ui.mode} data-fate={ui.mode === 'fate' ? ui.fate : undefined} data-opening={ui.opening || undefined}><canvas ref={canvas} aria-hidden="true" /></div>
       {broken && <p className="tb-broken" role="status">{tx('这台设备画不出三维画面，换一个新一点的浏览器试试。')}</p>}
       {(ui.mode === 'look' || ui.mode === 'space') && storyView()}
       {ui.mode === 'nudge' && nudgeView()}
@@ -127,17 +127,17 @@ export function ThreeBody({ controls }: { controls: ExperienceControls }) {
   )
 
   function storyView() {
-    const m = sky.at(ui.day), over = ui.day >= course.endsAt - 0.02, up = m.suns.filter(s => s.lift > -s.wide / 2).length, wide = Math.max(...m.suns.map(s => s.wide)), space = ui.mode === 'space'
+    const m = sky.at(ui.day), over = ui.day >= course.endsAt - 0.02, up = m.suns.filter(s => s.lift > -s.wide / 2).length, wide = Math.max(...m.suns.filter(s => s.lift > -s.wide / 2).map(s => s.wide)), space = ui.mode === 'space'
     if (ui.opening) return (
       <WorldTitle opening kicker={tx('三体问题')} title={tx('头顶有三个太阳')} text={tx('你站在一颗行星上，它绕着三颗星转。三颗星互相拉扯，路线从不重复，所以日出日落没有规律，冷暖也没有。')} />
     )
-    const words = over ? (space ? spaceWords.gone : fellWords) : space ? spaceWords.now : ui.day > course.endsAt - 2.5 ? lastWords : m.suns.every(s => s.lift < -6) && eraAt(ui.day).id !== 'cold' ? nightWords : eraWords[tellingAt(ui.day)]
+    const words = over ? (space ? spaceWords.gone : fellWords) : space ? spaceWords.now : ui.day > course.endsAt - 2.5 ? lastWords : m.suns.every(s => s.lift < -6) && eraAt(ui.day).id !== 'cold' ? nightWords : ui.day >= chapters().find(c => c.id === 'last')!.day - 0.01 && tellingAt(ui.day) === 'mild' ? calmWords : eraWords[tellingAt(ui.day)]
     return (
       <>
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={over ? [[tx('一共撑了'), count(Math.floor(course.endsAt)), tx('天')], [tx('气温'), count(Math.round(m.air)), '°C']] : [
             [tx('气温'), Math.round(m.air), '°C'], [tx('抬头能看见'), up, english ? (up === 1 ? 'sun' : 'suns') : '个太阳'],
-            [tx('最大的一个'), wide / MOON < 9.95 ? (wide / MOON).toFixed(1) : Math.round(wide / MOON), tx('个月亮宽')],
+            ...(up ? [[tx('最大的一个'), wide / MOON < 9.95 ? (wide / MOON).toFixed(1) : Math.round(wide / MOON), tx('个月亮宽')] as Fact] : []),
           ]} />
           {over && !space && <Action outline icon={ArrowsSplit} onClick={() => split(0)}>{tx('要是当初差了 1 米呢？')}</Action>}
         </WorldTitle>

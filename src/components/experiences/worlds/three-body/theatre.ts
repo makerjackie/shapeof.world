@@ -153,7 +153,7 @@ export class Theatre {
 
   private story(delta: number) {
     const l = this.live, m = this.sky.at(l.day), { gl, light } = this.stage, want = l.mode === 'space' ? 1 : 0
-    this.rise = l.still ? want : clamp(this.rise + (want - this.rise > 0 ? 1 : -1) * delta / 6, Math.min(this.rise, want), Math.max(this.rise, want))
+    this.rise = l.still ? want : clamp(this.rise + (want - this.rise > 0 ? 1 : -1) * delta / 4.5, Math.min(this.rise, want), Math.max(this.rise, want))
     const p = this.rise, height = p === 0 ? 0.002 : 0.002 * (260 / 0.002) ** smooth(0, 0.42, p), cross = smooth(0.27, 0.42, p)
     if (!this.ground) { gl.setRenderTarget(light); gl.setClearColor(0, 1); gl.clear(); return }
     const way = this.aim(m, delta, Math.min(height, 260)); this.open = this.expose(m, this.open, delta)
