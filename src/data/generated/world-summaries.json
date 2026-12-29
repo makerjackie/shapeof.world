@@ -2282,5 +2282,92 @@
     "evidence": "modeled",
     "accent": "#f6c581",
     "posterPosition": "50% 49%"
+  },
+  {
+    "id": "dougong",
+    "index": "79",
+    "poster": "/assets/posters/dougong.webp",
+    "posterMobile": "/assets/posters/mobile/dougong.webp",
+    "posterDesktop": "/assets/posters/desktop/dougong.webp",
+    "title": "木头怎么咬住木头",
+    "posterTitle": "木头怎么咬住木头",
+    "posterHook": "从应县木塔的屋檐下，取一朵斗拱放到手里。",
+    "question": "藏在斗拱里的木头怎么咬在一起？",
+    "topicLabel": "斗拱",
+    "translations": {
+      "en": {
+        "title": "How wood holds wood",
+        "posterTitle": "How wood holds wood",
+        "posterHook": "Hold a bracket from beneath the eaves of the Yingxian Wooden Pagoda.",
+        "question": "How do the timbers inside a dougong bracket lock together?",
+        "topicLabel": "Dougong brackets"
+      }
+    },
+    "primaryCategoryId": "computing-engineering",
+    "renderer": "dougong",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 180,
+    "evidence": "modeled",
+    "accent": "#c74830",
+    "posterPosition": "65% 48%"
+  },
+  {
+    "id": "night-sky",
+    "index": "80",
+    "poster": "/assets/posters/night-sky.webp",
+    "posterMobile": "/assets/posters/mobile/night-sky.webp",
+    "posterDesktop": "/assets/posters/desktop/night-sky.webp",
+    "title": "今晚的星空",
+    "posterTitle": "今晚的星空",
+    "posterHook": "关掉城里的灯，用手拖过一夜。",
+    "question": "换个时间，换个地方，头顶的星空会怎么变？",
+    "topicLabel": "地球自转",
+    "translations": {
+      "en": {
+        "title": "Tonight’s sky",
+        "posterTitle": "Tonight’s sky",
+        "posterHook": "Turn off the city lights and drag through the night.",
+        "question": "How does the sky change with time and place?",
+        "topicLabel": "Earth’s rotation"
+      }
+    },
+    "primaryCategoryId": "cosmos-motion",
+    "renderer": "night-sky",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 180,
+    "evidence": "modeled",
+    "accent": "#edc385",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "sewing-machine",
+    "index": "81",
+    "poster": "/assets/posters/sewing-machine.webp",
+    "posterMobile": "/assets/posters/mobile/sewing-machine.webp",
+    "posterDesktop": "/assets/posters/desktop/sewing-machine.webp",
+    "title": "缝纫机",
+    "posterTitle": "针又退了回来，线怎么锁住的？",
+    "posterHook": "转动手轮，跟着一根红线钻到布底下。",
+    "question": "针又退了回来，线怎么锁住的？",
+    "topicLabel": "锁式线迹",
+    "translations": {
+      "en": {
+        "title": "The sewing machine",
+        "posterTitle": "If the needle comes back up, what holds the stitch?",
+        "posterHook": "Turn the wheel and follow a red thread under the fabric.",
+        "question": "If the needle comes back up, what holds the stitch?",
+        "topicLabel": "Lockstitch"
+      }
+    },
+    "primaryCategoryId": "machines-mechanisms",
+    "renderer": "sewing-machine",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 155,
+    "evidence": "modeled",
+    "accent": "#ce4329",
+    "posterPosition": "50% 50%"
   }
 ]
