@@ -24,6 +24,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Where was home 480 million years ago? / 四亿多年前，你家在哪？](https://shapeof.world/deep-time): Continents never stop drifting. Drag time and follow your home out of a warm sea.
 - [Where does a meal go? / 吃下去的一顿饭，最后去了哪里？](https://shapeof.world/digestion): From a bowl of beef noodles to the air you breathe out.
 - [Three billion letters. What if one is wrong? / 30 亿个字母，错一个会怎样？](https://shapeof.world/dna-to-protein): Swap one letter by hand and watch a round red cell turn into a sickle.
+- [How wood holds wood / 木头怎么咬住木头](https://shapeof.world/dougong): Hold a bracket from beneath the eaves of the Yingxian Wooden Pagoda.
 - [Push up a mountain and let it rain for a million years. What does it become? / 把一块地推成山，再下一百万年雨，它会变成什么样？](https://shapeof.world/earth-and-nature): Hold the ground to push it up, and watch the rain carve valleys that branch like a tree.
 - [The Leaning Earth / 歪着转的地球](https://shapeof.world/earth-spin-orbit): Summer heat is not about being closer to the Sun. Stand the axis up and the seasons vanish.
 - [How does a phone beat an earthquake? / 地震还没到，手机怎么先响了？](https://shapeof.world/earthquake): Bend the ground until it snaps, then watch a phone ring ahead of the big shake.
@@ -57,6 +58,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [How empty is the solar system? / 太阳系有多空？](https://shapeof.world/moon-pixel): Ride a beam of light from the Sun. Earth is 8 minutes 19 seconds away.
 - [To the Moon, piece by piece / 去月球，一路扔](https://shapeof.world/moon-voyage): Watch five engines light from the tower, land Eagle yourself, then ride Columbia down to the Pacific.
 - [How does a machine learn to paint? / 机器怎么学会画画？](https://shapeof.world/neural-playground): A tiny network of 8,707 numbers starts from a blur and learns to paint the Girl with a Pearl Earring in about a dozen seconds, right in front of you.
+- [Tonight’s sky / 今晚的星空](https://shapeof.world/night-sky): Turn off the city lights and drag through the night.
 - [Without Tibet, would Jiangnan be a desert? / 没有青藏高原，江南会不会变成沙漠？](https://shapeof.world/no-tibet): Press the Tibetan Plateau down and watch the monsoon and its rain change.
 - [Periodic table / 元素周期表](https://shapeof.world/periodic-table): Lift an exhibit. Discover a transformation.
 - [Your phone was once rock / 你的手机是石头变的](https://shapeof.world/phone-elements): One phone takes about 40 kg of dug-up rock. Nearly half of it is for a grain of gold less than a millimeter wide.
@@ -67,6 +69,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [If you could see Wi-Fi / 如果你能看见 Wi-Fi](https://shapeof.world/radio-spectrum): One home, nine pairs of eyes. Turn the dial and the router becomes the brightest lamp in the house.
 - [Why are there two rainbows? / 彩虹为什么会有两道？](https://shapeof.world/rainbow): The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.
 - [How many zooms from atom to universe? / 从原子到宇宙，要放大几次？](https://shapeof.world/scale-of-everything): Ten times each, and 41 will do. Start at a lotus pond and fly to either end.
+- [If the needle comes back up, what holds the stitch? / 针又退了回来，线怎么锁住的？](https://shapeof.world/sewing-machine): Turn the wheel and follow a red thread under the fabric.
 - [Why do snowflakes have six corners? / 雪花为什么都是六个角？](https://shapeof.world/snowflake): Drag the temperature and humidity, and grow a snowflake like no other.
 - [Solar System Family Portrait / 太阳系全家福](https://shapeof.world/solar-system): Over eight years, which planet stays closest to Earth?
 - [Where does your weight come from? / 你的体重，从哪儿来？](https://shapeof.world/standard-model): Step on the scale, then go all the way into a proton.

@@ -1926,6 +1926,152 @@
         "origin": "ai-prototype"
       }
     },
+    "dougong": {
+      "question": {
+        "zh": "藏在斗拱里的木头怎么咬在一起？",
+        "en": "How do the timbers inside a dougong bracket lock together?"
+      },
+      "hook": {
+        "zh": "把应县木塔第五层的一朵斗拱拆开，亲手搭回去，再把屋檐压上去。",
+        "en": "Take apart a bracket from the fifth storey of the Yingxian Wooden Pagoda. Put it back together and lower the eaves onto it."
+      },
+      "payoff": {
+        "zh": "两根短木各让出一半，叠起来正好平。这样的接头一层层托住屋檐，柱脚晃动时，木头之间还能稍稍错动。",
+        "en": "Two short arms meet flush, each cut halfway through. Layer by layer, the joints carry the eaves. They can also shift a little when the column moves."
+      },
+      "topicLabel": {
+        "zh": "斗拱",
+        "en": "Dougong brackets"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "这朵斗拱在哪里",
+            "en": "Where this bracket sits"
+          },
+          "body": {
+            "zh": "山西应县佛宫寺释迦塔第五层北面，外檐柱头，测绘编号 SY5-W2。模型保留一处柱头的构造，横贯各间的长木在两边截短。尺寸结合五层实测均值和研究者推算的辽代用材比例，部分暗榫、销孔和上部梁枋的细节为推定。拆合只演示这处截取的木件。",
+            "en": "Survey unit SY5-W2 sits above a column on the north side of the fifth storey of the Sakyamuni Pagoda at Fogong Temple, Shanxi. Long members are cut short to show one bracket. The model combines survey averages and the researchers’ proposed proportions. Some joints, peg holes and upper beam details are inferred. The assembly sequence applies to this cutaway."
+          }
+        },
+        {
+          "label": {
+            "zh": "木销藏在哪里",
+            "en": "Hidden pins"
+          },
+          "body": {
+            "zh": "射线影像里，木销一头埋进栱，另一头埋进斗。塔里还有别的接法。梁思成记下第五层藻井的背板是钉上去的，没写钉子是什么材料。",
+            "en": "Radiographs show a wooden pin sunk into an arm at one end and a block at the other. Elsewhere, Liang Sicheng recorded that the backing boards of the fifth-storey coffered ceiling were nailed on. He did not specify the material of the nails."
+          }
+        },
+        {
+          "label": {
+            "zh": "檐是怎么伸出去的",
+            "en": "How the eaves reach out"
+          },
+          "body": {
+            "zh": "第五层向外一跳，柱心到外侧支点的实测均值约为 66.5 厘米。檐口还在更外面。这里让同一段屋檐分别落在柱头和挑出的支点上，比较同一场斜雨。屋面坡度、雨向、湿痕和柱边的墙是示意。",
+            "en": "At the fifth storey the outer support sits about 66.5 cm from the column axis on average. The tiles reach farther. The model compares the same eave at two support positions in the same rain. The slopes, weather, wet patches and return wall are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "木头能动多少",
+            "en": "How much can the joints move?"
+          },
+          "body": {
+            "zh": "压檐时放大了样件的装配缝。摇动参考五层柱头的缩尺试验。研究者在接缝处画线，看到木件间会滑动，卸载后有时仍错开一点。画面放大的是试件一个加载级的幅度，不能据此推算塔在地震中晃了多远。",
+            "en": "The loading view exaggerates the model’s fitting gaps. In tests on a scale model of a fifth-storey bracket, lines across joints showed slip and sometimes a small offset after unloading. The motion here enlarges one test stroke. It cannot tell us how far the pagoda moved in an earthquake."
+          }
+        },
+        {
+          "label": {
+            "zh": "拉远后看到的塔",
+            "en": "The whole pagoda"
+          },
+          "body": {
+            "zh": "塔身外看五层，下层多出一圈廊檐。这里保留原来那一朵斗拱，按测图比例补出塔的外观。其余斗拱、门窗和塔刹都做了简化，塔里的暗层和佛像没有展开。总数包括外面看不到的斗拱。",
+            "en": "Five storeys are visible, with an extra eave over the ground-floor gallery. The original bracket stays in place as the exterior comes into view. Other brackets, doors, windows and the finial are simplified. The hidden levels and statues are omitted. The total includes brackets inside the tower."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "李泽辉等 · 应县木塔五层木构表里数据采集与试解",
+            "en": "Li et al. · Survey and radiography of the fifth storey at Yingxian"
+          },
+          "url": "https://www.jgcm.ac.cn/jah/cn/article/pdf/preview/10.12329/20969368.2022.01004.pdf"
+        },
+        {
+          "label": {
+            "zh": "梁思成 · 山西应县佛宫寺辽释迦木塔",
+            "en": "Liang Sicheng · The Liao wooden pagoda at Fogong Temple, Yingxian"
+          },
+          "url": "https://www.aisixiang.com/data/98146.html"
+        },
+        {
+          "label": {
+            "zh": "工程力学 · 构造特征对应县木塔柱头铺作受力性能的影响研究",
+            "en": "Engineering Mechanics · Column brackets of the Yingxian Wooden Pagoda"
+          },
+          "url": "https://pubs.cstam.org.cn/data/article/em/preview/pdf/2022-0754.pdf#page=6"
+        },
+        {
+          "label": {
+            "zh": "李诫 · 营造法式卷四",
+            "en": "Li Jie · Yingzao Fashi, volume 4"
+          },
+          "url": "https://www.shidianguji.com/zh/book/NGJ892411999008571112462/chapter/1lusr8zgg4kcv"
+        },
+        {
+          "label": {
+            "zh": "湖南大学 · 中国古代建筑真的不用钉子吗",
+            "en": "Hunan University · Nails in historic Chinese buildings"
+          },
+          "url": "https://arch.hnu.edu.cn/info/1307/5205.htm"
+        },
+        {
+          "label": {
+            "zh": "王南 · 应县木塔平立面比例与测图",
+            "en": "Wang Nan · Plans, elevations and proportions of the pagoda"
+          },
+          "url": "https://www.thepaper.cn/newsDetail_forward_12643683"
+        },
+        {
+          "label": {
+            "zh": "李泽辉等 · 应县木塔平面丈尺假说",
+            "en": "Li et al. · Dimensions and layout of the pagoda"
+          },
+          "url": "https://www.thepaper.cn/newsDetail_forward_14552300"
+        },
+        {
+          "label": {
+            "zh": "张鹏程等 · 中国古代大木作结构振动台试验研究",
+            "en": "Zhang et al. · Shaking-table tests of a traditional timber frame"
+          },
+          "url": "https://pubs.cstam.org.cn/data/article/wee/preview/pdf/sjdzgc200204007.pdf#page=5"
+        },
+        {
+          "label": {
+            "zh": "力学进展 · 中国古建筑木结构力学研究进展",
+            "en": "Advances in Mechanics · Traditional timber structures and bracket counts"
+          },
+          "url": "https://pubs.cstam.org.cn/data/article/lxjz/preview/pdf/20120511.pdf#page=3"
+        },
+        {
+          "label": {
+            "zh": "中国科学院力学研究所 · 应县木塔的结构",
+            "en": "Institute of Mechanics, Chinese Academy of Sciences · Structure and earthquake history"
+          },
+          "url": "https://imech.cas.cn/science/lxyd/syjh/202505/t20250519_7689883.html"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "electric-car": {
       "question": {
         "zh": "从踩下电门到松开电门，车轮和电池之间发生了什么？",
@@ -2401,6 +2547,132 @@
             "en": "US EPA · Runoff and retention"
           },
           "url": "https://www.epa.gov/water-research/storm-water-management-model-swmm"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
+    "sewing-machine": {
+      "question": {
+        "zh": "针又退了回来，线怎么锁住的？",
+        "en": "If the needle comes back up, what holds the stitch?"
+      },
+      "hook": {
+        "zh": "手缝要让整根针穿过去。转一转手轮，看红线怎样留在布上。",
+        "en": "When you sew by hand, you pull the whole needle through. Turn the wheel and watch the red stitches form."
+      },
+      "payoff": {
+        "zh": "针往回缩，布还夹着线，针背就鼓出一个小圈。梭尖穿进圈里，把上线绕过装着底线的梭芯套。挑线杆一拉，两根线就扣在布里。",
+        "en": "As the needle rises, the fabric holds the thread. A loop opens behind the needle. The hook enters it and takes the upper thread around the bobbin case. The take-up lever pulls the two threads snug inside the cloth."
+      },
+      "topicLabel": {
+        "zh": "锁式线迹",
+        "en": "Lockstitch"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "模型与实机",
+            "en": "About the model"
+          },
+          "body": {
+            "zh": "机身是原创设计。机针和旋梭的配合参考直线平缝机，手轮一圈缝一针，旋梭转两圈。特写剖去了近侧的针板和部分梭床，线圈按固定线长求形。反转用来回看动作。",
+            "en": "The body is an original design. Timing follows a straight-stitch machine with two hook revolutions per stitch. The close-up cuts away the near side of the plate and part of the hook assembly. Loop shape is solved at fixed thread length. Turning backwards replays the motion in reverse."
+          }
+        },
+        {
+          "label": {
+            "zh": "钩尖什么时候到",
+            "en": "When the hook arrives"
+          },
+          "body": {
+            "zh": "这里采用 31 毫米针杆行程。针从最低点回升 1.8 毫米，钩尖到达针的中心线，离针背约 0.045 毫米。不同机型的调整值会有差别。",
+            "en": "This model uses a 31 mm needle bar stroke. The hook reaches the needle centreline as the needle rises 1.8 mm from its lowest point. It clears the scarf by about 0.045 mm. Settings vary by machine."
+          }
+        },
+        {
+          "label": {
+            "zh": "夹线盘调的是什么",
+            "en": "What does the dial change?"
+          },
+          "body": {
+            "zh": "夹线盘调的是上线。这里的“一样紧”指搭配得当，交扣藏进两层布之间。画面在同一处比较不同设定下的针脚。实机拧动旋钮，接下来缝出的针脚才会变。",
+            "en": "The dial controls the upper thread. The tensions are balanced when the two threads meet between the layers. This view compares stitches made at different settings. On a machine, turning the dial affects the stitches you sew next."
+          }
+        },
+        {
+          "label": {
+            "zh": "从哪一端拆",
+            "en": "Which end unravels?"
+          },
+          "body": {
+            "zh": "上面是单线链式线迹，先解开收尾的固定，找对线头才能逐圈拆开。下面是锁式线迹，剪断处也可能松开，但另一根线仍扣着相邻的针脚。",
+            "en": "The single-thread chain stitch can run back from the finishing end once that end is freed. A cut lockstitch may loosen locally, but the second thread still holds neighbouring stitches."
+          }
+        },
+        {
+          "label": {
+            "zh": "换个方向缝",
+            "en": "Changing direction"
+          },
+          "body": {
+            "zh": "开场把送布方向调向观众。最后一幕模拟自由绗缝，降下送布牙，手带着布走。镜头跟着布转，线迹按移动距离生成。",
+            "en": "In the opening, feed is set towards the viewer. In free-motion quilting the feed dogs drop and your hands guide the fabric. The view follows the cloth and stitches form according to the distance moved."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Union Special 技术培训中心 · 301 锁式线迹",
+            "en": "Union Special Technical Training Center · Lockstitch Formation Type 301"
+          },
+          "url": "https://www.szwalnicze.com/cat_union/union_special_301.pdf#page=6",
+          "note": {
+            "zh": "图 7、10 至 22 说明手轮、机针、挑线杆、旋梭和送布牙如何配合。",
+            "en": "Figures 7 and 10–22 show how the needle, take-up lever, rotary hook and feed dog move together."
+          }
+        },
+        {
+          "label": {
+            "zh": "兄弟 S-7250A · 机针与旋梭的时序",
+            "en": "Brother S-7250A · Needle and rotary hook timing"
+          },
+          "url": "https://industrialsewingmachine.global.brother/-/media/ap2/ism/pdf/manual-download/s7250a_in.pdf?rev=-1#page=68"
+        },
+        {
+          "label": {
+            "zh": "郑吉等 · 平缝机挑线机构",
+            "en": "Zheng et al. · The lockstitch take-up mechanism"
+          },
+          "url": "https://doi.org/10.3969/j.issn.1005-2895.2021.04.016"
+        },
+        {
+          "label": {
+            "zh": "美国棉花公司 · 牛仔布的斜纹组织",
+            "en": "Cotton Incorporated · Denim Fabric Manufacturing"
+          },
+          "url": "https://www.cottoninc.com/wp-content/uploads/2017/12/ISP-1010-Denim-Fabric-Manufacturing.pdf#page=19",
+          "note": {
+            "zh": "图 18 画出三上一下的斜纹。蓝色经纱从三根纬纱上面跨过，再绕到第四根下面。",
+            "en": "Figure 18 shows a 3/1 twill. Each indigo warp thread passes over three weft threads and under the fourth."
+          }
+        },
+        {
+          "label": {
+            "zh": "高士 · 常见线迹",
+            "en": "Coats · Basic stitch types"
+          },
+          "url": "https://www.coats.com/en/info-hub/basic-stitch-types/"
+        },
+        {
+          "label": {
+            "zh": "兄弟 · 倒缝、调线与自由绗缝",
+            "en": "Brother · Reverse stitching, tension and free-motion quilting"
+          },
+          "url": "https://download.brother.com/welcome/doch101372/888_m70_om01en.pdf"
         }
       ],
       "provenance": {
@@ -3807,6 +4079,275 @@
             "en": "National Air and Space Museum — Command Module Columbia"
           },
           "url": "https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
+    "night-sky": {
+      "question": {
+        "zh": "换个时间，换个地方，头顶的星空会怎么变？",
+        "en": "How does the sky change with time and place?"
+      },
+      "hook": {
+        "zh": "抹掉城里的灯，看看有多少星星。拖过一夜，再选一个日子、一个地方，看看那里的天。",
+        "en": "Sweep away the city lights to bring out the stars. Drag through a night, then choose a date and a place to see the sky there."
+      },
+      "payoff": {
+        "zh": "一夜之间，远处的恒星几乎没动。脚下的地球在转，星轨的圆心就是地轴指向的地方。",
+        "en": "The distant stars barely move in a night. Earth turns beneath you, and its axis points to the centre of the trails."
+      },
+      "topicLabel": {
+        "zh": "地球自转",
+        "en": "Earth’s rotation"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "你站在哪里",
+            "en": "Where you’re standing"
+          },
+          "body": {
+            "zh": "按浏览器时区选一个代表城市，取当地今天 21 点。山脊和松树是画的。假设天晴、没有人造灯光，星点和银河的亮度按长曝光照片表现。",
+            "en": "The sky is computed for 9 pm today at a city estimated from your time zone. The ridges and pines are drawn. The view assumes clear skies with no artificial light and shows the stars and Milky Way as in a long exposure."
+          }
+        },
+        {
+          "label": {
+            "zh": "一整圈要多久",
+            "en": "How long does a full circle take?"
+          },
+          "body": {
+            "zh": "约 23 小时 56 分。星轨只叠加恒星的光，略去太阳、月亮和行星。通常一夜只能拍到一段圆弧。北极星也会画一个很小的圈。",
+            "en": "About 23 hours and 56 minutes. Only starlight is stacked here, leaving out the Sun, Moon and planets. One night usually gives you just an arc. Even Polaris traces a tiny circle."
+          }
+        },
+        {
+          "label": {
+            "zh": "数哪片天",
+            "en": "Which stars count?"
+          },
+          "body": {
+            "zh": "关灯时按无月晴夜估算整片天空，不扣除山和楼挡住的星。能看见多少，也跟空气和眼睛适应黑暗的程度有关。",
+            "en": "The count covers the entire sky above a flat horizon on a clear, moonless night. Haze and how well your eyes have adapted to the dark also matter."
+          }
+        },
+        {
+          "label": {
+            "zh": "为什么要换地方",
+            "en": "Comparing skies"
+          },
+          "body": {
+            "zh": "南行沿上海的经线走，固定在 10 月 1 日北京时间 22 点。北天极的高度等于北纬度数，北极星略偏一点。四季都在上海晚上 9 点看，可切换中国星官和西方星座。两步都略去日月和行星。",
+            "en": "Head south along Shanghai’s meridian at 10 pm China time on 1 October. The north celestial pole’s altitude equals your northern latitude. Polaris sits slightly off that point. Seasons stays in Shanghai at 9 pm. Switch between Chinese and Western patterns. Both views omit the Sun, Moon and planets."
+          }
+        },
+        {
+          "label": {
+            "zh": "认出一片星空",
+            "en": "Finding a pattern"
+          },
+          "body": {
+            "zh": "星星按实测位置排列。连线和线描是为了帮你认星。小地球夜面的扇形指向画面中央的天空，日地大小和间距只作示意。",
+            "en": "The stars follow measured positions. The lines and drawings help you recognise them. The fan on Earth’s night side points towards the centre of the view. Sizes and distances in the inset are illustrative."
+          }
+        },
+        {
+          "label": {
+            "zh": "去看另一个夜晚",
+            "en": "A different night"
+          },
+          "body": {
+            "zh": "出生那晚取所选地点的晚上 9 点。伽利略在 1610 年 1 月 7 日入夜后观察木星，画面取帕多瓦现代标准时 18 点附近的天空。基多就在赤道以南，星轨叠加了 40 分钟。",
+            "en": "Your birth sky uses 9 pm at the place you choose. Galileo observed Jupiter after nightfall on 7 January 1610. The view shows Padua at about 6 pm in modern standard time. Quito lies just south of the equator. The trails there span 40 minutes."
+          }
+        },
+        {
+          "label": {
+            "zh": "怎么让时间走起来",
+            "en": "Moving through time"
+          },
+          "body": {
+            "zh": "单手放大时，连点两下天空，第二下按住往下拖。拖动时间带看一天。按住左端倒放，按住右端快进，往外拖会更快。日出日落按海平面估算，极地尤其容易受折射影响。分享时会带上所选的经纬度。",
+            "en": "To zoom with one hand, double-tap the sky and drag down on the second tap. Drag the strip to change the time. Hold the left end to rewind or the right to go forward. Drag outwards to speed up. Sunrise and sunset assume a flat horizon. Refraction matters especially near the poles. Shared links include the selected coordinates."
+          }
+        },
+        {
+          "label": {
+            "zh": "看向远年代",
+            "en": "Looking far back and ahead"
+          },
+          "body": {
+            "zh": "千年这一步固定星空的参照方向，看地轴慢慢摆动。恒星按今天测得的速度推算。自由看里的远年代沿用公历，地球的自转、星位和时刻都有误差。",
+            "en": "In Ages the view stays fixed against the sky as the pole moves. Stellar motions are extrapolated from present-day measurements. Explore uses the Gregorian calendar throughout. Earth’s rotation, positions and times are uncertain for distant dates."
+          }
+        },
+        {
+          "label": {
+            "zh": "一束光走了多久",
+            "en": "How far the light travelled"
+          },
+          "body": {
+            "zh": "一光年是光走一年的距离。用视差估算距离，误差大时只给范围或注明距离不明。星卡按你选的日期往回算，年代跨朝代时只写年份。",
+            "en": "One light-year is the distance light travels in a year. We estimate distances from parallax, showing a range or leaving the distance unknown for uncertain measurements. The departure year counts back from the selected date."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "依巴谷主星表",
+            "en": "The Hipparcos Main Catalogue"
+          },
+          "url": "https://heasarc.gsfc.nasa.gov/W3Browse/all/hipparcos.html",
+          "note": {
+            "zh": "ESA，1997 年。NASA HEASARC 提供数据。选取到 7.2 等，共 19,054 条。",
+            "en": "ESA, 1997, via NASA HEASARC. All 19,054 entries through visual magnitude 7.2."
+          }
+        },
+        {
+          "label": {
+            "zh": "耶鲁亮星表第五版",
+            "en": "Yale Bright Star Catalog, fifth edition"
+          },
+          "url": "https://heasarc.gsfc.nasa.gov/W3Browse/catalog/bsc5p.html",
+          "note": {
+            "zh": "Hoffleit 与 Warren，经 NASA HEASARC 获取。补少量缺失的自行和颜色。",
+            "en": "Hoffleit and Warren, via NASA HEASARC. Fills gaps in proper motion and colour."
+          }
+        },
+        {
+          "label": {
+            "zh": "银河背景",
+            "en": "Milky Way background"
+          },
+          "url": "https://svs.gsfc.nasa.gov/4851/",
+          "note": {
+            "zh": "NASA/Goddard Space Flight Center Scientific Visualization Studio，Gaia DR2 数据来自 ESA/Gaia/DPAC。使用去掉亮星的赤道坐标图，重新调色。",
+            "en": "NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2 data from ESA/Gaia/DPAC. Remapped the tones of the celestial layer without bright stars."
+          }
+        },
+        {
+          "label": {
+            "zh": "天体的位置与月相",
+            "en": "Positions and lunar phase"
+          },
+          "url": "https://github.com/cosinekitty/astronomy",
+          "note": {
+            "zh": "Don Cross 的 Astronomy Engine。",
+            "en": "Astronomy Engine by Don Cross."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国海军天文台的天文导航数据",
+            "en": "US Naval Observatory celestial navigation data"
+          },
+          "url": "https://aa.usno.navy.mil/data/celnav"
+        },
+        {
+          "label": {
+            "zh": "NASA 喷气推进实验室的星历表",
+            "en": "NASA JPL Horizons"
+          },
+          "url": "https://ssd.jpl.nasa.gov/horizons/"
+        },
+        {
+          "label": {
+            "zh": "裸眼极限星等",
+            "en": "Naked-eye limiting magnitude"
+          },
+          "url": "https://unihedron.com/projects/darksky/cd/SQM-LL/SQM-LL_Users_manual.pdf",
+          "note": {
+            "zh": "Unihedron 天光亮度计手册，公式 2.3。",
+            "en": "Unihedron Sky Quality Meter manual, equation 2.3."
+          }
+        },
+        {
+          "label": {
+            "zh": "地轴的长期变化",
+            "en": "Long-term precession"
+          },
+          "url": "https://www.aanda.org/articles/aa/pdf/2011/10/aa17274-11.pdf",
+          "note": {
+            "zh": "Vondrák、Capitaine 与 Wallace，2011 年。",
+            "en": "Vondrák, Capitaine and Wallace, 2011."
+          }
+        },
+        {
+          "label": {
+            "zh": "中国星官与亮星对照",
+            "en": "Traditional Chinese star names"
+          },
+          "url": "https://hk.space.museum/sc/web/spm/resources/teachers-corner/constellations-and-myths/glossary-of-bright-stars.html",
+          "note": {
+            "zh": "香港太空馆。仅选部分亮星，连线为简图。",
+            "en": "Hong Kong Space Museum. Selected bright stars with simplified outlines."
+          }
+        },
+        {
+          "label": {
+            "zh": "《仪象考成》各星官的恒星编号",
+            "en": "Identifying the stars in the Yixiang Kaocheng"
+          },
+          "url": "https://www.oit.ac.jp/labs/is/system/shinkai/Papers/20250728_GishouKousei.pdf#page=19",
+          "note": {
+            "zh": "真貝寿明，2025 年，附表 A.2。按 HIP 编号核对苍龙七宿和冬夜五宿。",
+            "en": "Hisaaki Shinkai, 2025, table A.2. Hipparcos identifications for the Azure Dragon and five winter mansions."
+          }
+        },
+        {
+          "label": {
+            "zh": "伽利略看见的木星",
+            "en": "Galileo’s observations of Jupiter"
+          },
+          "url": "https://www.jpl.nasa.gov/blog/2010/1/400th-anniversary-of-galileos-discovery",
+          "note": {
+            "zh": "NASA 喷气推进实验室，1610 年 1 月 7 日的观测记录。",
+            "en": "NASA Jet Propulsion Laboratory on the observations of 7 January 1610."
+          }
+        },
+        {
+          "label": {
+            "zh": "国际天文学联合会星名",
+            "en": "IAU star names"
+          },
+          "url": "https://exopla.net/star-names/modern-iau-star-names/"
+        },
+        {
+          "label": {
+            "zh": "恒星视差",
+            "en": "Stellar parallaxes"
+          },
+          "url": "https://heasarc.gsfc.nasa.gov/W3Browse/all/hipnewcat.html",
+          "note": {
+            "zh": "van Leeuwen，2007 年依巴谷重归算，NASA HEASARC。",
+            "en": "van Leeuwen, 2007 Hipparcos reduction, via NASA HEASARC."
+          }
+        },
+        {
+          "label": {
+            "zh": "地球影像",
+            "en": "Earth imagery"
+          },
+          "url": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/",
+          "note": {
+            "zh": "Reto Stöckli，NASA Earth Observatory，2004 年 7 月。",
+            "en": "Reto Stöckli, NASA Earth Observatory, July 2004."
+          }
+        },
+        {
+          "label": {
+            "zh": "城市位置",
+            "en": "City locations"
+          },
+          "url": "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/",
+          "note": {
+            "zh": "Natural Earth，全球居民点。",
+            "en": "Natural Earth, populated places."
+          }
         }
       ],
       "provenance": {

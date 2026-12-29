@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
 	id: 'dougong',
-	publication: 'making',
+	publication: 'public',
 	audioPolicy: 'world-owned-with-site-mute',
 	title: '木头怎么咬住木头',
 	poster: '/assets/posters/dougong.webp',

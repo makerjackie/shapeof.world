@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'night-sky',
-  publication: 'making',
+  publication: 'public',
   title: '今晚的星空',
   poster: '/assets/posters/night-sky.webp',
   posterMobile: '/assets/posters/mobile/night-sky.webp',

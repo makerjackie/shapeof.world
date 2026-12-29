@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 78,
+  "total": 81,
   "heroWorldIds": [
     "moon-voyage",
     "black-hole-flyby",
@@ -50,17 +50,17 @@
     },
     {
       "id": "computing-engineering",
-      "count": 9,
-      "pageCount": 1
-    },
-    {
-      "id": "cosmos",
       "count": 11,
       "pageCount": 1
     },
     {
+      "id": "cosmos",
+      "count": 12,
+      "pageCount": 1
+    },
+    {
       "id": "cosmos-motion",
-      "count": 5,
+      "count": 6,
       "pageCount": 1
     },
     {
@@ -115,7 +115,7 @@
     },
     {
       "id": "machines-mechanisms",
-      "count": 4,
+      "count": 5,
       "pageCount": 1
     },
     {
@@ -156,61 +156,61 @@
   ],
   "fallbackWorlds": [
     {
-      "id": "neural-playground",
-      "index": "08",
-      "poster": "/assets/posters/neural-playground.webp",
-      "posterMobile": "/assets/posters/mobile/neural-playground.webp",
-      "posterDesktop": "/assets/posters/desktop/neural-playground.webp",
-      "title": "机器怎么从错误里学会画画",
-      "posterTitle": "机器怎么学会画画？",
-      "posterHook": "一个只有 8,707 个数的小网络，从一团糊开始，十几秒学会画《戴珍珠耳环的少女》。就在你眼前学。",
-      "question": "一个什么都不会的网络，怎么靠犯错学会画画？",
-      "topicLabel": "人工智能",
+      "id": "periodic-table",
+      "index": "03",
+      "poster": "/assets/posters/periodic-table.webp",
+      "posterMobile": "/assets/posters/mobile/periodic-table.webp",
+      "posterDesktop": "/assets/posters/desktop/periodic-table.webp",
+      "title": "元素周期表",
+      "posterTitle": "元素周期表",
+      "posterHook": "取出一件展品，发现一种变化。",
+      "question": "元素符号背后，物质是什么模样？",
+      "topicLabel": "元素与物态",
       "translations": {
         "en": {
-          "title": "How a machine learns to paint from its mistakes",
-          "posterTitle": "How does a machine learn to paint?",
-          "posterHook": "A tiny network of 8,707 numbers starts from a blur and learns to paint the Girl with a Pearl Earring in about a dozen seconds, right in front of you.",
-          "question": "How can a network that knows nothing learn to paint by making mistakes?",
-          "topicLabel": "artificial intelligence"
+          "title": "Periodic table",
+          "posterTitle": "Periodic table",
+          "posterHook": "Lift an exhibit. Discover a transformation.",
+          "question": "What does matter look like behind an element symbol?",
+          "topicLabel": "Elements and physical states"
         }
       },
-      "primaryCategoryId": "ai-learning",
-      "renderer": "neural-playground",
-      "runtime": "particle-2d",
+      "primaryCategoryId": "materials-lab",
+      "renderer": "periodic-table",
+      "runtime": "diagram-2d",
       "difficulty": "intro",
       "duration": 300,
-      "evidence": "modeled",
-      "accent": "#4dabf7",
+      "evidence": "verified",
+      "accent": "#9a7947",
       "posterPosition": "50% 50%"
     },
     {
-      "id": "cow-anatomy",
-      "index": "02",
-      "poster": "/assets/posters/cow-anatomy.webp",
-      "posterMobile": "/assets/posters/mobile/cow-anatomy.webp",
-      "posterDesktop": "/assets/posters/desktop/cow-anatomy.webp",
-      "title": "一头牛，能变成多少肉？",
-      "posterTitle": "一头牛，能变成多少肉？",
-      "posterHook": "一头牛，不到一半能变成肉。",
-      "question": "一头牛，能变成多少肉？",
-      "topicLabel": "动物与饮食",
+      "id": "fluid-sim",
+      "index": "13",
+      "poster": "/assets/posters/fluid-sim.webp",
+      "posterMobile": "/assets/posters/mobile/fluid-sim.webp",
+      "posterDesktop": "/assets/posters/desktop/fluid-sim.webp",
+      "title": "涡旋从流体扰动中产生并消散",
+      "posterTitle": "搅一杯咖啡",
+      "posterHook": "勺子推一下，奶就卷出一对旋涡。旁边那杯蜂蜜，推得一样重，刚卷起一点就停了。",
+      "question": "为什么流体被搅动后会自发形成涡旋结构？",
+      "topicLabel": "水流与漩涡",
       "translations": {
         "en": {
-          "title": "How much of a cow ends up as meat?",
-          "posterTitle": "How much of a cow ends up as meat?",
-          "posterHook": "Less than half of a cow becomes meat.",
-          "question": "How much of a cow ends up as meat?",
-          "topicLabel": "Animals & Food"
+          "title": "Vortices form and dissipate after a fluid is disturbed",
+          "posterTitle": "Stir a cup of coffee",
+          "posterHook": "One push of the spoon and the milk rolls into a pair of swirls. Push the honey beside it just as hard and it barely begins to curl.",
+          "question": "Why does fluid spontaneously form vortex structures after being stirred?",
+          "topicLabel": "Flow and vortices"
         }
       },
-      "primaryCategoryId": "body-atlas",
-      "renderer": "cow-anatomy",
-      "runtime": "diagram-2d",
-      "difficulty": "intro",
-      "duration": 180,
-      "evidence": "compiled",
-      "accent": "#cf4b40",
+      "primaryCategoryId": "fields-flow",
+      "renderer": "fluid-sim",
+      "runtime": "particle-2d",
+      "difficulty": "standard",
+      "duration": 420,
+      "evidence": "modeled",
+      "accent": "#f2b866",
       "posterPosition": "50% 50%"
     }
   ]

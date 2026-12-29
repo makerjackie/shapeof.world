@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'sewing-machine',
-  publication: 'making',
+  publication: 'public',
   audioPolicy: 'world-owned',
   title: '缝纫机',
   poster: '/assets/posters/sewing-machine.webp',

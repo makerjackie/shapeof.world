@@ -468,6 +468,24 @@
     "poster": "/assets/posters/thumb/teeth.webp"
   },
   {
+    "id": "dougong",
+    "title": "木头怎么咬住木头",
+    "titleEn": "How wood holds wood",
+    "poster": "/assets/posters/thumb/dougong.webp"
+  },
+  {
+    "id": "night-sky",
+    "title": "今晚的星空",
+    "titleEn": "Tonight’s sky",
+    "poster": "/assets/posters/thumb/night-sky.webp"
+  },
+  {
+    "id": "sewing-machine",
+    "title": "针又退了回来，线怎么锁住的？",
+    "titleEn": "If the needle comes back up, what holds the stitch?",
+    "poster": "/assets/posters/thumb/sewing-machine.webp"
+  },
+  {
     "id": "agent-cutaway",
     "title": "Agent 的修复循环",
     "titleEn": "An Agent’s Repair Loop",

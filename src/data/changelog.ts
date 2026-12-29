@@ -24,6 +24,54 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-29-needle-pagoda-sky',
+    date: '2026-12-29',
+    title: '新世界：一台缝纫机、一朵斗拱、今晚的星空',
+    titleEn: 'New worlds: a sewing machine, a wooden bracket and tonight’s sky',
+    body: '转动手轮，跟着针钻到布底下，看红线怎样绕过一整卷底线，把两块布锁住。把应县木塔屋檐下的一朵斗拱拆开，再一层层搭回去。最后抹掉城里的灯，看星星一颗颗出来，也可以回到你出生那晚，看看头顶是哪片天。',
+    bodyEn: 'Turn the handwheel and follow the needle under the cloth, where the red thread loops around a whole bobbin and locks two layers together. Take apart a bracket from under the eaves of the Yingxian Wooden Pagoda and put it back piece by piece. Then wipe away the city lights to bring out the stars, or go back to the sky on the night you were born.',
+    worldIds: ['sewing-machine', 'dougong', 'night-sky'],
+  },
+  {
+    id: '2026-12-29-shorter-tours',
+    date: '2026-12-29',
+    title: '十二个世界，走一趟更短了',
+    titleEn: 'Twelve worlds you can finish in one sitting',
+    body: '太阳系、登月、电动车、机械表这些世界，以前要点几十下才走得完。现在主线只留最值得看的几步，其余的收进「还想看」一类的入口。牙齿从一个小洞讲起，手机从一堆石头讲起。以前分享出去的链接照样能打开。',
+    bodyEn: 'The solar system, the Moon landing, the electric car and the watch used to take dozens of taps. Each now keeps the steps most worth seeing and puts the rest in a side menu. The tooth starts with one small hole, and the phone starts with a pile of rock. Links you shared before still open.',
+    worldIds: [
+      'solar-system', 'moon-voyage', 'typhoon-eye', 'aurora', 'rainbow', 'eclipses', 'three-body',
+      'electric-car', 'teeth', 'phone-elements', 'car-teardown', 'watch-movement',
+    ],
+    majorUpdateWorldIds: ['solar-system', 'electric-car', 'teeth', 'phone-elements', 'car-teardown', 'watch-movement'],
+  },
+  {
+    id: '2026-12-29-lift-the-street',
+    date: '2026-12-29',
+    title: '小区、超市、机场和电池，重新做了一遍',
+    titleEn: 'The neighbourhood, the supermarket, the airport and the battery, rebuilt',
+    body: '小区从早到晚过一天，看光、水、电梯和人怎样来去。超市只盯着一格空了的牛奶货架。机场跟着一只黄色行李箱走七步。电动车电池从一辆透明的车开始，算清冬天少跑的每一公里去了哪里。',
+    bodyEn: 'Spend a day in the neighbourhood and follow its light, water, lifts and people. The supermarket is now about one empty milk shelf. The airport follows a yellow suitcase in seven steps. The battery opens on a see-through car and accounts for every kilometre lost in winter.',
+    worldIds: ['inside-a-neighborhood', 'supermarket', 'airport', 'ev-battery', 'city-cutaway', 'hospital'],
+    majorUpdateWorldIds: ['inside-a-neighborhood', 'supermarket', 'airport', 'ev-battery'],
+  },
+  {
+    id: '2026-12-29-things-on-a-table',
+    date: '2026-12-29',
+    title: '画一座山，剪一张钞票，赶一群椋鸟',
+    titleEn: 'Paint a mountain, cut up a banknote, steer a flock of starlings',
+    body: '水墨山水可以自己落笔，水多水少，山就不一样。一顿饭钱摆上木桌，用剪刀剪成五份，看钱分给了谁。一万六千只椋鸟在黄昏的湖上飞，放进一只游隼试试。118 种元素搬进了一座橡木柜子，篝火、尤克里里和蝴蝶效应也都换了新样子。',
+    bodyEn: 'Paint your own ink mountains and see how much the water changes them. Lay the price of a meal on a wooden table and cut it into five shares. Send a falcon into sixteen thousand starlings over a lake at dusk. The 118 elements now live in an oak cabinet, and the campfire, the ukulele and the butterfly effect have a new look too.',
+    worldIds: [
+      'ink-landscape', 'follow-the-money', 'boids-flocking', 'periodic-table', 'campfire', 'ukulele', 'butterfly-effect',
+      'earth-and-nature', 'fluid-sim', 'standard-model', 'tshirt-world', 'trade-chokepoints',
+    ],
+    majorUpdateWorldIds: [
+      'ink-landscape', 'follow-the-money', 'boids-flocking', 'periodic-table', 'campfire', 'ukulele', 'butterfly-effect',
+      'earth-and-nature', 'fluid-sim', 'standard-model', 'tshirt-world', 'trade-chokepoints',
+    ],
+  },
+  {
     id: '2026-12-27-behind-the-street',
     date: '2026-12-27',
     title: '掀开一条街，看城市怎样运转',

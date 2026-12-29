@@ -70,7 +70,7 @@ export type HomeSpread = {
 
 export const homeSpreads: readonly HomeSpread[] = [
   { kind: 'full', tint: '#160807', tallY: '92%', picks: [{ id: 'eye', shape: 'full' }] },
-  { kind: 'pair', picks: [{ id: 'phone-elements', shape: 'square' }, { id: 'pond-drop', shape: 'wide' }] },
+  { kind: 'pair', picks: [{ id: 'phone-elements', shape: 'square' }, { id: 'sewing-machine', shape: 'wide' }] },
   { kind: 'full', tint: '#06231a', picks: [{ id: 'scale-of-everything', shape: 'full' }] },
   { kind: 'full', paper: true, words: 'top', picks: [{ id: 'qingming-scroll', shape: 'full' }] },
   {
@@ -91,7 +91,7 @@ export const homeSpreads: readonly HomeSpread[] = [
       },
     ],
   },
-  { kind: 'full', tint: '#02040a', words: 'top', picks: [{ id: 'tiangong', shape: 'full' }] },
+  { kind: 'full', tint: '#030407', picks: [{ id: 'night-sky', shape: 'full' }] },
   {
     kind: 'strip', picks: [
       {
@@ -99,7 +99,7 @@ export const homeSpreads: readonly HomeSpread[] = [
         line: { zh: '大白天，几秒钟就黑了。跟着影子跑一趟。', en: 'Broad day turns dark in seconds. Chase the shadow.' },
       },
       { id: 'volcano', shape: 'tall' },
-      { id: 'snowflake', shape: 'tall' },
+      { id: 'dougong', shape: 'tall' },
       { id: 'llm-inside', shape: 'tall' },
     ],
   },
