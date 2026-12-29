@@ -92,7 +92,7 @@ export function LastDay({ controls }: { controls: ExperienceControls }) {
   const kicker = mode === 'stand' ? `${tx(PLACE_TEXT[place].now)} · ${km.toLocaleString('en-US')} ${tx('公里外')}` : mode === 'after' && !clear ? `${tx('植物能用的光')} ${Math.round(lightForPlants(current) * 100)}% · ${tx('降温')} ${Math.round(cooling(current).dust)}–${Math.round(cooling(current).sulfur)} °C` : undefined
 
   return (
-    <WorldStage id="last-day" label={tx('恐龙灭绝那一天')} controls={controls} shade="side">
+    <WorldStage id="last-day" label={tx('恐龙灭绝那一天')} controls={controls} shade={mode === 'stand' && !opening ? 'none' : 'side'}>
       <Scene mode={mode} opening={opening} layer={layer} place={place} clear={clear} now={now} onTick={tick} tags={tags} crater={tx('撞击点')} labels={labels} onPick={stand} reset={reset} still={still} />
       {opening ? (
         <WorldTitle opening kicker={tx('6600 万年前')} title={tx('恐龙灭绝那一天')} text={tx('一块 14 公里宽的石头，还有一分钟落进今天的墨西哥。可真正要命的，主要不是撞的这一下。')}>

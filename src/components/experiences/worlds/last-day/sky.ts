@@ -12,10 +12,12 @@ vec3 skyBase(vec3 d){
   c+=vec3(1.,.44,.16)*uGlow*(pow(imp,9.)*exp(-y*3.4)*1.25+.05);
   c+=vec3(1.,.225,.05)*uHeat*(.20+.36*low);
   c+=vec3(1.,.21,.04)*uLava*pow(sat(1.-abs(d.x)*.9),2.)*step(d.z,0.)*exp(-y*13.)*.40;
+  // with the high air alight over the river, the blue goes out of the sky
+  if(uMist>0.)c*=mix(vec3(1.),vec3(1.12,.50,.30),sat(uHeat*1.15));
   return c;
 }
 /** River mist: thickest on the water, thinning upward, bright toward the sun. */
-vec3 mistColor(vec3 d){float mu=dot(d,uSun);return uHor*.80+uZen*.30+uSunCol*(.05+.16*pow(sat(mu*.5+.5),4.)+.30*pow(sat(mu),16.))*(1.-uDark)+vec3(1.,.225,.05)*uHeat*.24;}
+vec3 mistColor(vec3 d){float mu=dot(d,uSun);return (uHor*1.05+uZen*.22+uSunCol*(.085+.26*pow(sat(mu*.5+.5),3.)+.35*pow(sat(mu),14.))*(1.-uDark))*mix(vec3(1.),vec3(1.1,.52,.30),sat(uHeat*1.15))+vec3(1.,.20,.04)*uHeat*.10;}
 vec3 haze(vec3 c,vec3 w,vec3 eye){
   vec3 d=w-eye;float l=length(d);d/=l;vec3 s=d;s.y=max(d.y,.012);float k=1.-exp(-pow(l*uHaze,1.25));c=mix(c,skyBase(normalize(s)),k);
   if(uMist>0.){float r=(w.y-eye.y)/3.6;float a=exp(-eye.y/3.6),b=exp(-max(w.y,-1.)/3.6);float m=abs(r)<.02?.5*(a+b):(a-b)/r;

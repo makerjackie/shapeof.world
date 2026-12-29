@@ -11,7 +11,7 @@ import { SHADOW, SKY } from './sky'
 /** Metres for one unit of the model: an adult about 8 m long. */
 const SIZE = 1.8
 /** Where the neck turns, where the jaw hangs, and the eyes, in the model's own units. The head points along +z. */
-const NECK = new T.Vector3(0, .92, .98), EYE = new T.Vector3(.158, 1.105, 1.452), EYE_R = .0385
+const NECK = new T.Vector3(0, .92, .98), EYE = new T.Vector3(.164, 1.105, 1.456), EYE_R = .046
 /** From the middle of the body's origin to the middle of the head, metres. */
 const HEAD_AHEAD = 1.55 * SIZE
 const SHADOW_SIZE = 1536, REACH = 5.4
@@ -64,11 +64,11 @@ void main(){
   c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(1.12,1.,.82),.30);
   c*=mix(.42,1.22,smoothstep(.12,.75,high))*(.74+.52*tone)*(.86+.28*pores);
   float along=vol(vec3(vO.x*3.,vO.y*3.,vO.z*.55)).g*.6+vol(vec3(vO.x*9.,vO.y*9.,vO.z*1.1)).r*.5;
-  c=mix(c,(skin*1.05+.02)*vec3(1.05,.90,.68)*(.42+.85*along),horn);
+  c=mix(c,(skin*.95+.035)*vec3(.98,.92,.80)*(.42+.85*along),horn);
   // dried river mud, up the legs and on the beak
   float mud=smoothstep(.62,.30,vO.y+(vol(vO*2.1).r-.5)*.5)*.8;c=mix(c,vec3(.115,.088,.060)*(.7+.5*pores),mud);
   vec3 N=turnOut(g,vPart.x);if(!gl_FrontFacing)N=-N;
-  vec3 o=light(c,N,vW,mix(.32,1.,f.b*f.b),horn,mix(.50,.36,horn),high*(1.-horn)+horn*.8);
+  vec3 o=light(c,N,vW,mix(.32,1.,f.b*f.b),horn,mix(.50,.52,horn),high*(1.-horn)+horn*.35);
   // sun through the thin skin at the edge of the frill
   gl_FragColor=vec4(haze(o,vW,cameraPosition),1.);
 }`
@@ -77,10 +77,10 @@ attribute float side;varying vec3 vQ,vW;varying float vSide;void main(){vQ=norma
 const EYE_F = SKY + LIT + /* glsl */`
 varying vec3 vQ,vW;varying float vSide;uniform vec2 uGaze;uniform float uWide;
 void main(){
-  vec3 q=normalize(vQ),to=normalize(vec3(vSide,uGaze.y,.20+uGaze.x)),u=normalize(cross(vec3(0.,1.,0.),to)),v=cross(to,u);vec2 k=vec2(dot(q,u),dot(q,v));float front=dot(q,to),r=length(k)+step(front,0.)*2.;
+  vec3 q=normalize(vQ),to=normalize(vec3(vSide,uGaze.y,.62+uGaze.x)),u=normalize(cross(vec3(0.,1.,0.),to)),v=cross(to,u);vec2 k=vec2(dot(q,u),dot(q,v));float front=dot(q,to),r=length(k)+step(front,0.)*2.;
   float a=atan(k.y,k.x),ray=vol(vec3(cos(a)*1.4,sin(a)*1.4,r*.35)).b,fine=vol(vec3(cos(a)*4.,sin(a)*4.,r*.6+.3)).g;
   float iris=smoothstep(.64,.60,r),pupil=smoothstep(.02,-.02,length(k*vec2(1.28,1.))-mix(.30,.22,uWide));
-  vec3 c=mix(vec3(.030,.018,.012),mix(vec3(.16,.060,.014),vec3(.62,.34,.085),smoothstep(.62,.26,r)*.75+(ray+fine-1.)*.7)*(.55+.45*smoothstep(.64,.50,r)),iris);c*=1.-.985*pupil;
+  vec3 c=mix(vec3(.030,.018,.012),mix(vec3(.30,.110,.020),vec3(1.05,.56,.13),smoothstep(.62,.26,r)*.75+(ray+fine-1.)*.7)*(.55+.45*smoothstep(.64,.50,r)),iris);c*=1.-.985*pupil;
   vec3 N=turnOut(q,1.),V=normalize(cameraPosition-vW);float lit=shadow(vW+N*.03),lid=smoothstep(.72,.05,q.y);
   vec3 o=c*(uAmb*.9+skyBase(normalize(vec3(N.x,abs(N.y)+.2,N.z)))*.9+uSunCol*(1.-uDark)*max(0.,dot(N,uSun))*lit*.9)*lid;
   vec3 b=reflect(-V,N);float f=.045+.7*pow(1.-max(dot(N,V),0.),5.);vec3 mirror=mix(uHor*vec3(.10,.08,.05),skyBase(normalize(vec3(b.x,max(b.y,.0)+.02,b.z))),smoothstep(-.03,.05,b.y));
@@ -90,7 +90,7 @@ void main(){
 const LID_F = SKY + LIT + /* glsl */`
 varying vec3 vQ,vW;varying float vSide;uniform float uLid;
 void main(){
-  vec3 q=normalize(vQ);float x=(q.z-.18)*.98,el=asin(clamp(q.y,-1.,1.)),arch=1.-pow(abs(x),2.2)*1.25;
+  vec3 q=normalize(vQ);float x=(q.z-.34)*.92,el=asin(clamp(q.y,-1.,1.)),arch=1.-pow(abs(x),2.2)*1.25;
   float top=mix(.60,-.34,uLid)*mix(arch,1.,uLid*.7),low=-.40*arch,gap=max(el-top,low-el);if(gap<0.&&q.x*vSide>.05)discard;
   float fold=.5+.5*sin(gap*46.+vol(vQ*.9).r*5.);vec4 s=texture2D(uScales,vQ.zy*.32);
   vec3 c=vec3(.150,.105,.066)*(.45+.55*fold)*(.55+.6*s.z);c=mix(vec3(.030,.018,.014),c,smoothstep(.0,.10,gap));

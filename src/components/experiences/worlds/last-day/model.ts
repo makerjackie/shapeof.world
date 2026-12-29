@@ -116,8 +116,8 @@ export type Mood = { calm: number; lift: number; turn: number; roll: number; jaw
 const MOODS = (() => {
   const at = Object.fromEntries(arrivals('tanis').map(a => [a.id, a.at])) as Record<EventId, number>
   const row = (calm: number, lift: number, turn: number, roll: number, jaw: number, lid: number, gaze: number, lean: number): Mood => ({ calm, lift, turn, roll, jaw, lid, gaze, lean })
-  const feeding = row(1, -.13, .05, 0, .02, .24, .06, -.02), alert = row(0, .13, -.06, 0, 0, 0, .12, .02), recoil = row(0, .05, .15, .05, .07, 0, .22, .10), braced = row(0, -.05, .04, -.07, .16, .06, .05, .13)
-  const upward = row(0, .24, .10, .04, .13, 0, .10, .06), ducked = row(0, -.27, -.05, .05, 0, .80, 0, .12), fleeing = row(0, .27, -.16, 0, .18, 0, .20, .08)
+  const feeding = row(1, -.13, .05, 0, .02, .24, .06, -.02), alert = row(0, .13, -.06, 0, 0, 0, .12, .02), recoil = row(0, .05, .15, .05, .04, 0, .12, .10), braced = row(0, -.05, .04, -.07, .05, .04, .05, .13)
+  const upward = row(0, .24, .10, .04, .06, 0, .10, .06), ducked = row(0, -.27, -.05, .05, 0, .80, 0, .12), fleeing = row(0, .27, -.10, 0, .07, 0, .10, .04)
   return [[-9, feeding], [at.p, feeding], [at.p + .15, alert], [at.s, alert], [at.s + .2, recoil], [at.surface, recoil], [at.surface + .2, braced], [at.stones - .7, braced], [at.stones, upward], [at.stones + .9, upward], [at.stones + 2, ducked], [at.surge, ducked], [at.surge + .5, fleeing]] as const
 })()
 export function mood(minutes: number): Mood {

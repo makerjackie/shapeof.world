@@ -21,7 +21,7 @@ type Land = { face: number; eye: number; sea: number | null; height: (x: number,
   mist?: number; over?: number; close?: { wide: Stand; tall: Stand }; bare?: (x: number, d: number) => boolean }
 const bump = (x: number, d: number, f: number, o: number) => fbm(x * f, 3.7, d * f, o)
 /** The two banks of the river at Tanis: how far ahead the water begins and ends. */
-const nearBank = (x: number) => 14 + x * .16 + 2.4 * Math.sin(x / 17 + 1), farBank = (x: number) => 74 + x * .25 + 8 * Math.sin(x / 39)
+const nearBank = (x: number) => 14 + x * .16 + 2.4 * Math.sin(x / 17 + 1), farBank = (x: number) => 92 + x * .25 + 8 * Math.sin(x / 39)
 const LANDS: Record<PlaceId, Land> = {
   gulf: {
     face: 176, eye: 4.4, sea: 0, soil: ['#b99d74', '#5d5136'], haze: .00075,
@@ -30,15 +30,15 @@ const LANDS: Record<PlaceId, Land> = {
     beasts: [{ url: apatosaurus, long: 27, color: '#5a5148', at: [-62, 74], walk: 1.1 }, { url: apatosaurus, long: 21, color: '#4d463f', at: [-100, 84], walk: 1.1 }],
   },
   tanis: {
-    face: 192, eye: 1.5, over: 1.7, mist: .011, sea: 0, soil: ['#6f5d42', '#3f4a22'], haze: .0036,
+    face: 195, eye: 1.5, over: 1.35, mist: .024, sea: 0, soil: ['#574c3d', '#3c4326'], haze: .0062,
     height: (x, d) => {
       const near = nearBank(x) - d, far = d - farBank(x)
       if (near > 0) return .95 * (1 - Math.exp(-near / 3.4)) + bump(x, d, .11, 4) * .5 * smooth(1.5, 7, near) * smooth(4.5, 11, Math.hypot(x - 1.5, d - 6)) + smooth(26, 80, Math.abs(x)) * smooth(0, 18, near) * 3
       if (far > 0) return 3 * (1 - Math.exp(-far / 9)) + bump(x, d, .022, 4) * 2.4 * smooth(0, 30, far) + smooth(120, 900, d) * 30 * (.6 + bump(x, d, .0035, 3))
       return -2.6 * smooth(0, 7, Math.min(-near, -far))
     },
-    plants: [['conifer', 460, (x, d) => d > farBank(x) + 5 || Math.abs(x) > 52 && d < nearBank(x) - 8, 15, 36], ['broadleaf', 170, (x, d) => d > farBank(x) + 1 && d < farBank(x) + 60 || Math.abs(x) > 40 && d < nearBank(x) - 5, 5, 12]], ferns: 420,
-    beasts: [], close: { wide: { x: .95, d: 4.05, turn: -40 }, tall: { x: -.1, d: 4.7, turn: -24 } }, bare: (x, d) => x > -1.7 && x < 6.2 && d < 11 || Math.abs(x) < .5 + d * .34 && d < 5,
+    plants: [['conifer', 460, (x, d) => d > farBank(x) + 5 || Math.abs(x) > 52 && d < nearBank(x) - 8, 12, 27], ['broadleaf', 170, (x, d) => d > farBank(x) + 1 && d < farBank(x) + 60 || Math.abs(x) > 40 && d < nearBank(x) - 5, 4, 9]], ferns: 520,
+    beasts: [], close: { wide: { x: 1.2, d: 4.9, turn: -50 }, tall: { x: -.25, d: 5.2, turn: -34 } }, bare: (x, d) => x > -1.9 && x < 7 && d < 10 || Math.abs(x) < .5 + d * .34 && d < 5 || bump(x, d, .21, 2) < .02,
   },
   europe: {
     face: 262, eye: 6.2, sea: 0, soil: ['#857a66', '#4a4c2b'], haze: .0008,
@@ -58,7 +58,7 @@ const DOME_F = SKY + /* glsl */`
 varying vec3 vD;uniform float uMinutes;
 void main(){
   vec3 d=normalize(vD);vec3 c=skyBase(d);float y=max(d.y,0.),mu=dot(d,uSun);
-  if(uMist>0.){float k=uMist*2.6/max(d.y,.006);c=mix(c,mistColor(d),1.-exp(-k));}
+  if(uMist>0.){float k=uMist*2.4/max(d.y,.006);c=mix(c,mistColor(d),1.-exp(-k));}
   if(uStars>0.){vec3 g=d*150.,id=floor(g);float s=hash13(id);c+=uStars*step(.9925,s)*smoothstep(.27,.0,length(fract(g)-.5))*(.10+1.7*pow(hash13(id+7.),5.))*vec3(.85,.92,1.)*smoothstep(0.,.12,y);
     c+=uStars*vec3(.10,.115,.16)*pow(sat(fbmv(d*1.4+.3)*1.2-abs(dot(d,normalize(vec3(.75,.35,.5))))*1.15),2.)*.55;}
   vec2 q=d.xz/(d.y+.11);
@@ -81,7 +81,7 @@ void main(){
 }`
 const LAND_V = `varying vec3 vW,vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
 const LAND_F = SKY + SHADOW + /* glsl */`
-varying vec3 vW,vN;uniform vec3 uSoil,uMoss;uniform vec4 uBelly;uniform float uWet,uSnow,uBurn,uGreen;
+varying vec3 vW,vN;uniform vec3 uSoil,uMoss;uniform vec4 uBelly;uniform float uSlick;uniform float uWet,uSnow,uBurn,uGreen;
 void main(){
   float far=smoothstep(10.,160.,length(vW-cameraPosition));
   vec3 n=normalize(vN+((vol(vW*.21).rgb-.5)*.7+(vol(vW*.9).rgb-.5)*.45)*(1.-far*.7));
@@ -93,26 +93,34 @@ void main(){
   vec3 L=uAmb*(.55+.45*n.y)+uSunCol*max(0.,dot(n,uSun))*(1.-uDark)*.85*shadow(vW)+vec3(1.,.42,.16)*uGlow*max(0.,dot(n,normalize(uTo+vec3(0.,.35,0.))))*.8+vec3(1.,.22,.06)*uHeat*(.4+.4*n.y);
   if(uCast>.5){vec2 q=vW.xz-uBelly.xy;q-=uBelly.zw*clamp(dot(q,uBelly.zw)/dot(uBelly.zw,uBelly.zw),0.,1.);L*=1.-.62*exp(-dot(q,q)/1.1);}
   c*=L;
+  if(uSlick>0.){vec3 V=normalize(cameraPosition-vW);float pool=smoothstep(.50,.60,vol(vec3(vW.xz*.085,.9)).r+(g-.5)*.10-smoothstep(.7,1.5,vW.y)*.10),edge=smoothstep(.75,.1,vW.y),shine=max(pool,edge)*(1.-far)*(1.-uSnow);
+    vec3 m=normalize(mix(n,vec3(0.,1.,0.),.55+.42*pool)),q=reflect(-V,m);q.y=abs(q.y)+.02;float f=.03+.97*pow(1.-max(dot(V,m),0.),5.);
+    c=mix(c,c*.42,shine*.8)+(skyBase(normalize(q))*f*mix(.35,1.,shadow(vW)))*shine;}
   if(uLava>0.){float d=-vW.z;float v=abs(vol(vec3(vW.x*.0021+a*.05,d*.0011,.3)).r-.5)+.35*abs(vol(vec3(vW.xz*.011,.7)).g-.5);float river=smoothstep(.030,.004,v)*smoothstep(240.,420.,d);c+=heatColor(.40+.42*river*(.6+.6*g))*river*uLava*2.1;c+=vec3(1.,.2,.03)*uLava*smoothstep(.10,.0,v)*smoothstep(240.,420.,d)*.09;}
   gl_FragColor=vec4(haze(c,vW,cameraPosition),1.);
 }`
 const WATER_V = COMMON + /* glsl */`
 varying vec3 vW,vN;varying float vSteep;uniform float uTime,uLevel,uFront,uWall,uRough;
+uniform float uSwell;
 float up(vec2 p){float d=-p.y+(vol(vec3(p.x*.0022,.3,uTime*.01)).r-.5)*110.;float k=smoothstep(uFront,uFront+70.+uWall*.9,d);float lip=exp(-pow((d-uFront-60.-uWall*.7)/(24.+uWall*.4),2.));
-  return uLevel+uWall*(k+lip*.16)+(vol(vec3(p*.012,uTime*.05)).r-.5)*(.5+uRough*3.2+uWall*.10*k)+(vol(vec3(p*.05,uTime*.09)).r-.5)*(.24+uRough*1.2);}
+  return uLevel+uWall*(k+lip*.16)+(vol(vec3(p*.012,uTime*.05)).r-.5)*(.5*uSwell+uRough*3.2+uWall*.10*k)+(vol(vec3(p*.05,uTime*.09)).r-.5)*(.24*uSwell+uRough*1.2);}
 void main(){vec2 p=position.xz;float h=up(p);vW=vec3(p.x,h,p.y);vSteep=(up(p+vec2(0.,-9.))-h)/9.;float e=2.5+length(p)*.012;vN=normalize(vec3(h-up(p+vec2(e,0.)),e,h-up(p+vec2(0.,e))));gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
 const WATER_F = SKY + /* glsl */`
-varying vec3 vW,vN;varying float vSteep;uniform float uRough,uIce,uMud,uWall,uRun;
+varying vec3 vW,vN;varying float vSteep;uniform float uRough,uIce,uMud,uWall,uRun,uSwell;
 void main(){
   vec3 e=cameraPosition-vW;float l=length(e);e/=l;
   float calm=mix(1.,.28,smoothstep(20.,500.,l));
   vec2 p=vW.xz-vec2(uRun,0.);vec3 r=vol(vec3(p*.09+uTime*.012,uTime*.03)).rgb*.55+vol(vec3(p*.31-uTime*.02,uTime*.06)).rgb*.35+vol(vec3(p*1.1+uTime*.05,uTime*.1)).rgb*.2;
   vec3 g=normalize(vN);
-  vec3 n=normalize(mix(vec3(0.,1.,0.),g,.85)+vec3(r.x-.55,0.,r.y-.55)*(.42+uRough*1.1)*calm);
+  vec3 n=normalize(mix(vec3(0.,1.,0.),g,.85)+vec3(r.x-.55,0.,r.y-.55)*(.42*uSwell+uRough*1.1)*calm);
   float f=.02+.98*pow(sat(1.-dot(n,e)),5.);vec3 q=reflect(-e,n);q.y=abs(q.y)+.01;
   vec3 deep=mix(vec3(.012,.040,.045),vec3(.10,.070,.045),uMud);
   vec3 L=uAmb+uSunCol*max(0.,uSun.y+.12)*(1.-uDark)*.6+vec3(1.,.36,.12)*(uGlow*.5+uHeat*.5);
-  vec3 c=deep*L*2.2+skyBase(normalize(q))*f;
+  vec3 up=skyBase(normalize(q));
+  if(uMist>0.){ // the trees of the far bank stand on their heads in the water
+    float az=q.x/max(.05,-q.z),h=(.15+.13*(vol(vec3(az*.9,.31,.7)).r-.5)*2.+.09*(vol(vec3(az*5.,.8,.2)).b-.5))*step(q.z,0.);
+    up=mix(up,mistColor(normalize(vec3(q.x,0.,q.z)))*.62,smoothstep(h+.05,h-.05,q.y)*.85*(1.-uIce));f=mix(f,1.,.22*sat(1.-uRough));}
+  vec3 c=deep*L*2.2+up*f;
   float s=max(0.,dot(normalize(q),uSun));c+=uSunCol*(pow(s,320.)*7.+pow(s,34.)*.28)*(1.-uDark)*f*4.;
   float foam=smoothstep(.10,.55,vSteep+(r.z-.55)*.8*step(.03,vSteep))+smoothstep(.70,.86,r.x*.6+r.z*.55)*(uRough*.7+.04);
   c=mix(c,vec3(.72,.70,.66)*L*.85,sat(foam)*.85);
@@ -190,7 +198,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
     const b = bearingToCrater(place) - face
     return {
       uNoise: u(noiseVolume()), uSun: u(new T.Vector3(0, 1, 0)), uSunCol: u(new T.Vector3()), uZen: u(new T.Vector3()), uHor: u(new T.Vector3()), uAmb: u(new T.Vector3()), uTo: u(new T.Vector3(Math.sin(b), 0, -Math.cos(b))),
-      uTime: u(0), uHeat: u(0), uDark: u(0), uGlow: u(0), uRise: u(0), uStars: u(0), uHaze: u(land.haze), uMist: u(land.mist ?? 0), uRun: u(0), uLight: u(new T.Matrix4()), uShade: u<T.Texture | null>(null), uCast: u(0), uBelly: u(new T.Vector4(0, 0, 1, 0)), uLava: u(land.lava ? 1 : 0), uCloudy: u(0), uMinutes: u(0), uSoil: u(linear(land.soil[0])), uMoss: u(linear(land.soil[1])), uWet: u(land.sea ?? -50), uSnow: u(0), uBurn: u(0), uGreen: u(1),
+      uTime: u(0), uHeat: u(0), uDark: u(0), uGlow: u(0), uRise: u(0), uStars: u(0), uHaze: u(land.haze), uMist: u(land.mist ?? 0), uRun: u(0), uLight: u(new T.Matrix4()), uShade: u<T.Texture | null>(null), uCast: u(0), uBelly: u(new T.Vector4(0, 0, 1, 0)), uSwell: u(place === 'tanis' ? .2 : 1), uSlick: u(place === 'tanis' ? 1 : 0), uLava: u(land.lava ? 1 : 0), uCloudy: u(0), uMinutes: u(0), uSoil: u(linear(land.soil[0])), uMoss: u(linear(land.soil[1])), uWet: u(land.sea ?? -50), uSnow: u(0), uBurn: u(0), uGreen: u(1),
       uLevel: u(0), uFront: u(9999), uWall: u(0), uRough: u(0), uIce: u(0), uMud: u(place === 'tanis' ? .55 : .1), uWind: u(0), uDrop: u(0), uBrown: u(0), uLeaf: u(leafAtlas()), uStones: u(0), uBeads: u(0), uFlakes: u(0), uAspect: u(1),
     }
   }, [place, face, land])
@@ -207,7 +215,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
     const sea = new T.BufferGeometry(); sea.setAttribute('position', new T.Float32BufferAttribute(wet, 3)); sea.setIndex(wi)
     // plants
     const r = random(place.length * 31 + 7), dummy = new T.Object3D(), groups: { mesh: T.InstancedMesh; fern: boolean }[] = [], spots4: number[] = []
-    const tint: Record<Plant | 'fern', V3> = { conifer: [.105, .145, .075], palm: [.17, .21, .085], broadleaf: [.17, .20, .075], fern: [.155, .225, .07] }
+    const tint: Record<Plant | 'fern', V3> = { conifer: [.105, .145, .075], palm: [.17, .21, .085], broadleaf: [.17, .20, .075], fern: land.close ? [.135, .155, .05] : [.155, .225, .07] }
     const plant = (make: (seed: number) => T.BufferGeometry, kind: Plant | 'fern', count: number, put: () => [number, number] | null, small: number, tall: number) => {
       for (let v = 0; v < 3; v++) {
         const uniforms = { uTint: { value: new T.Vector3(...tint[kind]) }, uGrow: { value: 1 }, uDrop: { value: 0 }, uBrown: { value: 0 } }
@@ -221,7 +229,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
       }
     }
     for (const [kind, count, ok, small, tall] of land.plants) plant(kind === 'conifer' ? s => conifer(s) : kind === 'palm' ? palm : broadleaf, kind, light ? count * .6 : count, () => { const near = r() < .5, x = (r() * 2 - 1) * (near ? 170 : 620), d = 8 + (near ? 210 : 760) * r(); return ok(x, d) ? [x, d] : null }, small, tall)
-    plant(fern, 'fern', light ? land.ferns * .6 : land.ferns, () => { const d = 2.2 + 52 * r() ** 1.45, x = (r() * 2 - 1) * (5 + d * 1.05); return land.bare ? land.bare(x, d) ? null : [x, d] : Math.abs(x) < .16 * d && d < 7 ? null : [x, d] }, .65, 1.5)
+    plant(fern, 'fern', light ? land.ferns * .6 : land.ferns, () => { const d = 2.2 + 52 * r() ** 1.45, x = (r() * 2 - 1) * (5 + d * 1.05); return land.bare ? land.bare(x, d) ? null : [x, d] : Math.abs(x) < .16 * d && d < 7 ? null : [x, d] }, land.close ? .4 : .65, 1.5)
     const shade = new T.InstancedBufferGeometry(), strip: number[] = [], si: number[] = []; for (let i = 0; i <= 8; i++) strip.push(-1, i / 8, 0, 1, i / 8, 0); for (let i = 0; i < 8; i++) si.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
     shade.setAttribute('position', new T.Float32BufferAttribute(strip, 3)); shade.setIndex(si); shade.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots4), 4)); shade.instanceCount = spots4.length / 4
     // falling things
@@ -285,21 +293,21 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
       const f = u.uHor.value; fog.color.setRGB(Math.min(1, f.x + x * .35 + u.uGlow.value * .25), Math.min(1, f.y + x * .08 + u.uGlow.value * .1), Math.min(1, f.z + x * .02))
     }
     // the eye keeps above whatever comes
-    const front = u.uFront.value, wall = u.uWall.value * smooth(front, front + 70 + u.uWall.value * .9, 0), lift = Math.max(0, u.uLevel.value + wall + (land.over === undefined ? 5.5 : land.over + .22 * u.uLevel.value) - land.eye - Math.max(0, land.height(0, 0)))
+    const front = u.uFront.value, wall = u.uWall.value * smooth(front, front + 70 + u.uWall.value * .9, 0), lift = Math.max(0, u.uLevel.value + wall + (land.over ?? 5.5) - land.eye - Math.max(0, land.height(0, 0)))
     const soon = u.uWall.value > 12 ? (u.uWall.value + 24) * smooth(1500, 160, front) : 0
     eyeUp.current = T.MathUtils.damp(eyeUp.current, Math.max(lift, soon), 3.2, delta)
   }, -3)
   const pose = (out: Pose) => {
     const y = Math.max(land.sea ?? -9, land.height(0, 0)) + land.eye + eyeUp.current, k = still ? 0 : shake.current * .055, t = kit.clock
     out.eye.set(k * (Math.sin(t * 31) + .6 * Math.sin(t * 47 + 1)), y + k * 1.3 * (Math.sin(t * 37 + 2) + .5 * Math.sin(t * 53)), 0)
-    out.target.set(out.eye.x + k * .5 * Math.sin(t * 23), y + (land.close ? upright ? 7 : 1.6 : upright ? 6 : 5.4) - eyeUp.current * .17 + k * .6 * Math.sin(t * 29), -100); out.fov = land.close ? upright ? 62 : 40 : upright ? 68 : 52
+    out.target.set(out.eye.x + k * .5 * Math.sin(t * 23), y + (land.close ? upright ? 7 : 1.6 : upright ? 6 : 5.4) - eyeUp.current * (land.close ? .5 : .17) + k * .6 * Math.sin(t * 29), -100); out.fov = land.close ? upright ? 62 : 40 : upright ? 68 : 52
     out.x = 0; out.y = land.close ? upright ? .06 : -.06 : upright ? .05 : 0
   }
   return (
     <>
       <mesh material={kit.dome} renderOrder={-10} frustumCulled={false}><sphereGeometry args={[10, 48, 32]} /></mesh>
       <mesh geometry={kit.soil} material={kit.soilLook} frustumCulled={false} />
-      <mesh geometry={kit.shade} material={kit.shadeLook} frustumCulled={false} renderOrder={1} />
+      {!land.close && <mesh geometry={kit.shade} material={kit.shadeLook} frustumCulled={false} renderOrder={1} />}
       {land.sea !== null && <mesh geometry={kit.sea} material={kit.water} frustumCulled={false} />}
       {kit.groups.map(({ mesh }, i) => <primitive key={i} object={mesh} />)}
       <mesh geometry={kit.fall} material={kit.fallLook} frustumCulled={false} renderOrder={6} />
