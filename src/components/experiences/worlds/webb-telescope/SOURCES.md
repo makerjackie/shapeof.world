@@ -1,6 +1,6 @@
-# 韦布太空望远镜 · 装载与展开
+# 韦布太空望远镜 · 从装载到观测
 
-下列网页、论文和图像均于 **2026-12-29** 访问。几何量用米，飞行日以 2021-12-25 为第 0 天。页面只呈现装进整流罩和在飞行途中展开这两段。示意、取舍与可复算的尺寸分列如下。
+下列网页、论文和图像均于 **2026-12-29** 访问。几何量用米，飞行日以 2021-12-25 为第 0 天。七步覆盖装载、飞行、隔热、拼镜、校准和观测。
 
 ## 整流罩与发射
 
@@ -44,19 +44,56 @@
 - 用一个方向光投影，展开后太阳在遮阳膜下方。为看见暗面的镀金和隔热毯，增亮环境反射并压低高光。支杆和副镜反射随机构求交，遮阳膜借镜像视角反射望远镜，地球使用简化球面。地球张角、星空朝向、相机与光源的相对方位用于示意，不对应某一帧真实星历。
 - `model.test.ts` 校核飞行次序、尺寸、轴长和阵列铰接，`sunshield.test.ts` 校核折线、膜边、层距和张紧，`assembly.test.ts` 直接检查成品网格在装载、分离、支架及镜翼运动中的间隙。
 
+## 五层膜怎样隔热
+
+[NASA 遮阳膜的形状与传热](https://science.nasa.gov/mission/webb/webbs-sunshield/)把可拉开的面积比作网球场。红外望远镜本身也会发出热辐射。薄膜分层，层间在真空中没有空气传热，楔形间隙让反射和辐射出去的能量从边缘散走。画面中的暖色表示热辐射的出路，不是气流。为看清分层，特写隐藏塔体和骨架，额外拉开每层距离。真实的张紧次序和间隙留在第二步。
+
+| 量 | 本页怎么用 | 出处 |
+| --- | --- | --- |
+| 向阳面最高 383 K，背阴面最低 36 K | 用开尔文读数减去 273.15，四舍五入成 **110 °C** 和 **−237 °C**。第一层和第五层分别取热模型的最高值、最低值。它们可能出现在不同地点、不同时间。第一层与最后一层各出现一个读数，中间不捏造温度曲线。 | [NASA · Thermal models](https://science.nasa.gov/mission/webb/webbs-sunshield/) |
+| 煎蛋、冻住空气 | 蛋白约 60 °C 开始变白。氮和氧的三相点分别约 63.14 K 和 54.33 K。36 K 足以让地面气压下的氮和氧凝固。用这两种主要成分作类比，不能把混合空气当成有单一凝固点的纯物质，也不表示韦布周围有空气。 | [北卡罗来纳州立大学 · 蛋白受热](https://news.ncsu.edu/2019/01/why-do-egg-whites-turn-white-when-you-cook-them/)、[NIST · 氮](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379&Mask=4)、[NIST · 氧](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782447&Mask=4) |
+
+## 一颗星的十八个像
+
+- 选择 NASA 2022 年 2 月 11 日发布的 [HD 84406 初始寻星拼图](https://science.nasa.gov/blogs/webb/2022/02/11/photons-received-webb-sees-its-first-star-18-times/)。NIRCam 记录的是同一颗星经 18 块独立镜片形成的像。以[标注图](https://science.nasa.gov/wp-content/uploads/2022/02/alignment_mosaic_annotated_compressed-1024x694-1.png)辨认编号，在无字原图上测亮度重心。每块镜片和它对应的星像一起点亮。两两挨得过近的星像沿原有连线分开少许，亮度、间距、汇聚路径均为示意。
+- [NASA 报告中的镜片编号图，第 4 页](https://ntrs.nasa.gov/api/citations/20090025285/downloads/20090025285.pdf#page=4)以正面看，A1、B1 在十二点钟方向，顺时针数，C1 约在一点钟。左右镜翼的镜片分别为 B5、C5、B6 和 B2、C2、B3。上一步合拢的顺序依飞行日志。转环一圈分 18 格，每格 20°，只控制一块镜片的星像。校准顺序、转角和轻响为交互设计。
+- [NASA 主镜的执行机构](https://science.nasa.gov/mission/webb/webbs-mirrors/)包含控制姿态和位置的 6 个执行器及曲率调节。实际要[逐一辨认、排列、叠像，再校准波前](https://science.nasa.gov/blogs/webb/2022/02/03/photons-incoming-webb-team-begins-aligning-the-telescope/)，中途曾[排成六角阵列](https://science.nasa.gov/blogs/webb/2022/02/18/webb-team-brings-18-dots-of-starlight-into-hexagonal-formation/)。拧环将这些动作合并，最后一下包含调相，不能凭星像位置重合就断言波峰已对齐。
+- [韦布的衍射星芒](https://science.nasa.gov/asset/webb/webbs-diffraction-spikes/)和[光瞳轮廓](https://science.nasa.gov/asset/webb/webbs-star-pattern-stencil/)说明主镜和支杆如何形成 6 条长芒和两条较短的横芒。`pupil.mjs` 在 2048 × 2048 阵列上采样同一套 18 镜轮廓和简化的支杆投影，取同相孔径二维傅里叶变换的模平方，叠加不同尺度、压缩动态范围。末帧星芒是计算示意，亮度跃升、颜色和曝光衰减用于提示对齐，未拟合具体滤镜或探测器。
+
+## 从尘柱到深场
+
+| 观察 | 依据与限度 |
+| --- | --- |
+| 创生之柱的同一片天 | [ESA/Webb 对照图](https://esawebb.org/images/comparisons/weic2216/)对应[哈勃可见光](https://esawebb.org/images/weic2216f/)和[韦布近红外](https://esawebb.org/images/weic2216e/)。较长波长能穿过部分尘埃，露出许多年轻恒星。仍有不透明区域。颜色来自各自发布的波段映射，不是人眼在太空中看到的颜色。 |
+| 圈出的小红点 | 切到另一片天，[韦布首幅深场 SMACS 0723](https://esawebb.org/images/weic2209a/)。把 [NIRSpec 四处谱线标记](https://esawebb.org/images/weic2209d/)和[单独标记](https://esawebb.org/images/weic2209e/)的周围亮星与星系配对。所选目标位于发布版 3920 × 4000 图的 (915, 2131.5) 像素处，原点在左上。圈内局部放大，起始约 3.82 倍。 |
+| 约 131 亿年 | [NASA · 四个星系的 NIRSpec 光谱](https://science.nasa.gov/asset/webb/webbs-first-deep-field-nirspec-msa-emission-spectra/)中最下方的星系红移 z = 8.49。沿用 NASA 给出的[光行时间 13.1 billion years](https://science.nasa.gov/asset/webb/webbs-first-deep-field-nirspec-emission-spectrum/)。指这束光已经走了多久。不能据此认定星系今天的距离或当前的观测纪录。太阳约在 [46 亿年前形成](https://science.nasa.gov/sun/facts/)。光线路径、落点和时长为示意。 |
+| 地球、月球、韦布 | [月地平均距离 384,400 km，月球半径约 1,740 km](https://science.nasa.gov/moon/facts/)。[地球平均半径约 6,371 km](https://ssd.jpl.nasa.gov/planets/phys_par.html)，月地半径比约 0.273。韦布在[日地 L2 附近](https://science.nasa.gov/mission/webb/orbit/)，距地球约 1,500,000 km，沿[围绕 L2 的轨道](https://science.nasa.gov/asset/webb/webbs-orbit-at-sun-earth-lagrange-point-2-l2/)运行。[NASA 说明目前没有赴韦布维修的能力或计划](https://science.nasa.gov/mission/hubble/observatory/hubble-vs-webb/)。末屏以中心间距比较，两段距离从地球起算，投影比例为 0.25627。地月按同一倍数放大，望远镜另行放大。共线、相位和位置为示意。 |
+
+`story.test.ts` 校核温标、分层、翼序、镜片对应、十八格、光行时间单位、照片定位、地月比例和链接还原。`assembly.test.ts` 另用成品网格投影检查展开途中是否出画。
+
 ## 随页面分发的素材与许可
 
-| 文件 | 来源、加工和使用条件 |
+| 文件 | 原件、署名与处理 |
 | --- | --- |
-| `art/sky.bin` | [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/)，NASA Goddard Space Flight Center Scientific Visualization Studio，Ernie Wright。采用[赤道坐标 4K 版本](https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004800/a004851/hiptyc_2020_4k.exr)中的点状恒星，提取 28,000 个亮峰，量化位置、亮度和色调。该项未标示第三方权利例外，依 [NASA SVS 站点的公有领域说明](https://svs.gsfc.nasa.gov/)使用。未分发星表或整幅图。 |
-| `art/earth.webp` | [The Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/)，NASA Earth Observatory / Goddard Space Flight Center，Reto Stöckli 制作，Robert Simmon 增强。[含云层原图](https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/land_ocean_ice_cloud_2048.jpg)缩至 512 × 256，转 WebP 用于金镜倒影。图页未标版权限制，依 [NASA Earth 许可说明](https://science.nasa.gov/earth/faq/)及 [Earth Observatory 商用说明](https://science.nasa.gov/blogs/earth-matters/2012/04/10/share-and-share-alike/)按公有领域使用。 |
-| `art/foil-normal.webp` | 自制无缝压痕法线与凹陷贴图，按固定种子累积折痕、求梯度生成。与模型、材质一起按本仓原创内容及代码许可处理。 |
+| `art/sky.bin` | 复用站内已核对的[数值星表](../light-speed/SOURCE.md)作为离线输入，45,906 条，其中 9,096 条来自[耶鲁亮星星表第五版](https://heasarc.gsfc.nasa.gov/W3Browse/catalog/bsc5p.html)（D. Hoffleit、W. H. Warren Jr.），36,810 条来自[史密松天体物理台 SAO 星表](https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/sao.html)（1966，NASA HEASARC），暗至 8 等。只用天体位置、星等和颜色数值，按公开事实数据重算投影，不分发原表和文字。每条用 4 字节，整体旋转后天空与 18 片镜子的反射共用方向。 |
+| `art/band.webp` | 站内已处理的银河亮度图取自 [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) 的 `milkyway_2020_4k.exr`，降采样至 1536 × 768，降低背景亮度。NASA/Goddard Space Flight Center Scientific Visualization Studio，Ernie Wright。Gaia DR2 数据来自 ESA/Gaia/DPAC。使用 NASA SVS 公有领域可视化，没有下载或分发 Gaia 星表。 |
+| `art/earth.webp` | [The Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/)，NASA Earth Observatory / Goddard Space Flight Center，Reto Stöckli 制作，Robert Simmon 增强。[含云层原图](https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/land_ocean_ice_cloud_2048.jpg)缩至 512 × 256，用于金镜倒影和末屏地球。依据 [NASA Earth 许可说明](https://science.nasa.gov/earth/faq/)及 [Earth Observatory 商用说明](https://science.nasa.gov/blogs/earth-matters/2012/04/10/share-and-share-alike/)按公有领域使用。 |
+| `art/moon.webp` | [NASA CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/)，NASA Scientific Visualization Studio，Ernie Wright (USRA)，LROC，Arizona State University。[自然色镶嵌图](https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_2k.jpg)缩至 384 × 192，球面投影和光照自制。NASA SVS 公有领域图像，另见 [LROC 数据条款](https://lroc.im-ldi.com/about/terms)。 |
+| `art/images.webp`、`art/centres.json` | [NASA 初始拼图原图](https://science.nasa.gov/wp-content/uploads/2022/02/alignment_mosaic_compressed.png)，署名 NASA，2487 × 1685。2022 年 2 月 11 日发布页未标示第三方限制，按 NASA 公有领域媒体处理。只取 18 个 80 × 80 的星像，减去暗背景，按离各中心的距离掩掉邻星，保留各自重心位置。 |
+| `art/hubble.webp` | [ESA/Webb weic2216f](https://esawebb.org/images/weic2216f/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2216f.jpg)。NASA, ESA/Hubble and the Hubble Heritage Team，CC BY 4.0。 |
+| `art/webb-top.webp`、`art/webb-bottom.webp` | [ESA/Webb weic2216e](https://esawebb.org/images/weic2216e/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2216e.jpg)。NASA, ESA, CSA, STScI，J. DePasquale, A. Koekemoer, A. Pagan (STScI)，CC BY 4.0。 |
+| `art/smacs.webp` | [ESA/Webb weic2209a](https://esawebb.org/images/weic2209a/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2209a.jpg)。NASA, ESA, CSA, and STScI，CC BY 4.0。原图从 (64, 1040) 裁 2440 × 2080 后缩至 1830 × 1560。圈心 (638.25, 818.625)，在成品局部按红色超出绿蓝均值的部分算光心，中心误差约 0.09 像素。 |
+| `art/foil-normal.webp`、`art/diffraction.webp`、各尺寸封面和声音 | 原创。固定种子的压痕法线、按模型计算的衍射星芒、从展开最后一帧导出的封面。声音用短促的滤波噪声合成，跟随站点静音。无第三方模型、音乐或音效文件。 |
 
-前两项在页面资料面板中署名。机构照片、动画、图纸和论文仅供查证与观察，未复制到场景。未使用机构标志或暗示背书。
-
-重建素材需 Node 和 libwebp 的 `cwebp`。在仓库根目录运行以下命令，两个输入是上表的恒星 EXR 与地球 JPG。
+- NASA 媒体参见 [NASA 图像和媒体使用规则](https://www.nasa.gov/nasa-brand-center/images-and-media/) 与 [NASA SVS 公有领域说明](https://science.nasa.gov/svs/svs-faq/)。未植入机构徽标，署名仅表明来源。其他构型照片、动画、图纸、光谱示意图均只供核对，未复制到场景。
+- ESA/Webb 三张照片逐页核对，均未另列许可例外，按 [ESA/Webb 授权页](https://esawebb.org/copyright/)使用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，保留原许可。对照时用官网[组合署名](https://esawebb.org/images/comparisons/weic2216/)。摄影署名、加工说明和许可放在照片旁、站点资料面板和相应分享卡中。
+- 两张创生之柱发布版均为 3835 × 4000。同旋转 −52°，从旋转后 (1200, 1550) 裁 3040 × 2320 有效共同视野，等比缩至 1520 × 1160。近红外图分两条存储，无局部变形或移星。对压缩后的两张图取共同亮区 47 处做亮度重心抽查，差距中位约 0.47 像素，95 分位约 3.71 像素。波段、点扩散函数和观测时刻不同，不能作逐像素测量。
+- `scripts/webb-telescope/` 保留生成过程。使用仓库内 Node、Three.js、已装的 sharp 和 libwebp 的 `cwebp`。将上述四张观测原图、地球与月球原图按 URL 文件名存入工作树的 `out/research/`。不需要标注图作运行时输入。海报从 `?s=step:unfold,t:1` 隐藏界面后截取。
 
 ```sh
-node scripts/webb-telescope/sky.mjs hiptyc_2020_4k.exr land_ocean_ice_cloud_2048.jpg
+node scripts/webb-telescope/sky.mjs src/components/experiences/worlds/light-speed/art/{stars.bin,milky-way.webp} out/research/land_ocean_ice_cloud_2048.jpg
 node scripts/webb-telescope/foil.mjs
+node scripts/webb-telescope/observations.mjs out/research
+cwebp -quiet -m 6 -q 86 -resize 384 192 out/research/lroc_color_2k.jpg -o src/components/experiences/worlds/webb-telescope/art/moon.webp
+pnpm assets:shrink src/components/experiences/worlds/webb-telescope/art
 ```

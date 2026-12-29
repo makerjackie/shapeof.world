@@ -77,6 +77,12 @@ export function fabric(side: Side, p: Pallet, layer: number, f: Flight) {
 export type Fabric = ReturnType<typeof fabric>
 export const across = 44, along = 48
 
+// Only in the section view, give the thin stack and then each opened
+// gap extra room. Translate each sheet; never scale its own wrinkles.
+export function cutawayHeight(y:number,layer:number,raised:number,amount:number) {
+  return y + amount*(layer*.065 + raised*.587)
+}
+
 /**
  * Row shared across the sheet. v goes from mid-boom to front/rear pallet tip.
  * Inner radius leaves a central aperture for the extending tower.
@@ -109,8 +115,8 @@ export function creases(u: number, v: number) {
   const ripple = Math.sin(47*v + 6*u)*Math.sin(24*u + 2*v)
   return {
     folded: pleat + .023*ripple*wave,
-    drawn: .021*Math.sin(44*u + v*8 + 1.7*ripple)*Math.min(1,u*9)*wave + .041*Math.sin(u*Math.PI) - pleat,
-    rim: (.012*Math.sin(21*u + 4.8*v)*Math.sin(27*v) - .068) * (wave*u)**2,
+    drawn: .0042*Math.sin(13*u + v*3)*Math.min(1,u*9)*wave + .034*Math.sin(u*Math.PI) - pleat - .021*ripple*wave*Math.min(1,u*9),
+    rim: (.006*Math.sin(9*u + 3*v)*Math.sin(11*v) - .078) * (wave*u)**2,
   }
 }
 
@@ -123,7 +129,7 @@ export function filmPoint(row: ReturnType<typeof foldRow>, u: number, out: Point
   const lateral = x / (SHIELD.width / 2)
   const portion = raised ? Math.min(1,v*v + lateral*lateral) ** .725 : 0
   const spacing = lerp(SHIELD.centreGap, SHIELD.rimGap, portion)
-  const relaxed = fold.folded + spread*fold.drawn
+  const relaxed = fold.folded + ease(0,.69,spread)*fold.drawn
   const skin = .285 + layer*.017 + raised*(spacing-.017)
     + .027*(1-tight) + (1-.988*tight)*relaxed + spread*fold.rim
   out[0] = side * x

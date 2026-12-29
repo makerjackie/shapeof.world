@@ -23,7 +23,7 @@ export const gold = light + `
   }
   void main() {
     vec3 n = normalize(N), eye = normalize(cameraPosition-pos);
-    if (dot(n, eye)<0.) { gl_FragColor = vec4(.09,.083,.071,1.); return; }
+    if (dot(n, eye)<0.) { gl_FragColor = vec4(vec3(.083)*(1.-isolated),1.); return; }
     vec3 d = reflect(-eye, n);
     vec3 o = pos-centre;
     float id = floor(st.x+.5);
@@ -60,7 +60,10 @@ export const gold = light + `
       float limb = .52*exp(-abs(off-1.)*94.);
       c = mix(c, tint * (mix(planet,vec3(dot(planet,vec3(.34,.58,.08))),.67)*day + limb + vec3(.259,.164,.056)), .783*(1.-smoothstep(.999,1.018,off)));
     } else {
-      c += vec3(1.,.90,.576)*pow(texture2D(stars,sphereUv(d)).r,2.1)*.64;
+      // Each off-axis patch looks out along its own reflected ray.
+      // The catalogue is a point field. Preserve the narrow peaks of its stars.
+      float star = texture2D(stars,sphereUv(d),-.65).r;
+      c += vec3(1.,.958,.77) * smoothstep(.215,.823,star)*.825 + vec3(.114)*star;
     }
     // Approximate the silver return from the forward tray while it is upright.
     if (packed>0. && d.z>.01) {
@@ -83,7 +86,7 @@ export const gold = light + `
     float lip = (1.-smoothstep(.0,.003+.72*width,st.y)) * min(1., .009 / width);
     float rim = .31 + .65*pow(sat(.5+.5*sin(3.6*d.y+7.*d.x+8.*d.z)),3.);
     c = mix(c,vec3(1.32,1.16,.79)*rim,lip*.84);
-    gl_FragColor = vec4(rolloff(c)+(randomAt(gl_FragCoord.xy)-.5)*.008,1.);
+    gl_FragColor = vec4(mix(rolloff(c)+(randomAt(gl_FragCoord.xy)-.5)*.008,vec3(.012),isolated),1.);
   }
 `
 
@@ -106,28 +109,32 @@ export const blanket = light + `
     // Seams run in the material coordinates of the continuously folding sheet.
     float x = pos.x, z = pos.z;
     vec2 q = vec2(x + .13*z, z + pos.y);
-    vec3 a = fold(q*.156 + layer*.127), b = fold(q.yx*.55 + vec2(.41,.71));
-    vec3 f = a*.82 + b*.314;
-    // Shallow furrows leading into the post and longer creases left by packing.
-    float longitudinal = atan(abs(x)-.58,max(.02,10.38-abs(z)));
-    float transverse = atan(z,max(.02,7.12-abs(x)));
-    float fan = sin(longitudinal*83.+a.z*1.9)*.57 + sin(longitudinal*44.+b.y)*.51;
-    fan = mix(fan, sin(transverse*53.+a.z*2.)+.41*sin(transverse*104.),smoothstep(2.,6.,abs(x)));
-    float ridge = sin(x*32.+sin(z*1.9)) * exp(-abs(x)*.64);
-    float stress = .037 * (fan*(nearRim+.19) + .448*ridge);
-    vec3 tangent = vec3(f.x + stress,.12*f.z,f.y - stress);
-    vec3 wet = normalize(n+tangent*(.46-.104*tension));
+    vec3 f = fold(q*.117 + layer*.127);
+    // Three spreading folds from each end fitting and a gentler pair from
+    // the transverse boom. The middle of the sheet is almost flat.
+    vec2 side = sign(vec2(x,z));
+    float along = max(.12, (z>0. ? 10.25 : 10.947)-abs(z));
+    float across = max(.12, 7.08-abs(x));
+    float a = atan(abs(x)-.59,along);
+    float b = atan(abs(z),across);
+    float fan = (.83*sin(a*24.+.52) + .23*sin(a*43.+2.8))
+      * smoothstep(.0,.75,abs(x)) * (1.-smoothstep(.12,5.9,along));
+    float pull = sin(b*13.-.7) * smoothstep(.0,.43,abs(z)) * (1.-smoothstep(.12,5.6,across));
+    vec2 slope = side * (vec2(cos(a),sin(a))*fan + vec2(sin(b),cos(b))*pull);
+    float sway = .71 + .29*cos(.94*z + .5*x + layer);
+    vec2 tilt = slope*(.067-.014*tension)*sway + f.xy*(.084-.041*tension);
+    vec3 wet = normalize(n + vec3(tilt.x, .008*f.z, tilt.y));
     float diffuse = visible*sqrt(sat(dot(wet,sun)));
     float edge = pow(1.-sat(dot(wet,eye)),3.);
     vec3 r = reflect(-eye,wet);
     float spec = sat(dot(sun,r));
     float broad = reflection(r,1.6);
     vec3 tint = !cold && layer<1.5 ? vec3(.978,.713,.816) : vec3(.89,.841,.888);
-    float streaks = sin(r.y*9.+r.x*3.12-r.z*5.43);
-    float crease = streaks*.127 + .251*exp(-sq(r.y-.38)*268.) + .224*exp(-sq(r.z+.661)*508.);
-    vec3 c = tint * max(.056, .086+.384*broad + .192*f.z + .126*edge + crease);
-    c += vec3(.093,.092,.119) * pow(sat(.73+streaks*.38),3.);
-    c += vec3(.152,.126,.135)*exp(-sq(r.x-.45)*174.);
+    float streaks = sin(r.y*6.5+r.x*2.2-r.z*3.6);
+    float crease = streaks*.126 + .254*exp(-sq(r.y-.38)*119.) + .267*exp(-sq(r.z+.661)*106.);
+    vec3 c = tint * max(.072, .123+.36*broad + .029*f.z + .114*edge + crease);
+    c += vec3(.114,.114,.129) * pow(sat(.68+streaks*.38),3.);
+    c += vec3(.17,.151,.171)*exp(-sq(r.x-.45)*93.);
     c += mix(tint,white,.32) * diffuse * (.516+.49*broad);
     c += white * visible * (pow(spec,12.)*.8 + pow(spec,110.)*2.7);
     if(cold && shine>.001) {
@@ -145,8 +152,30 @@ export const blanket = light + `
     if(!cold && layer>.5) c *= .17 + .508*nearRim;
     float border = exp(-edgeDistance*137.);
     c = mix(c, vec3(.94,.899,.866),border*.608);
+    // An exposed stack in the thermal close-up. Let the cut edges catch
+    // the grazing light and show the progressively colder layers.
+    if(isolated>.001) {
+      float facing = layer*.25;
+      vec3 edgeTint = mix(vec3(1.,.437,.126),vec3(.824,.893,.986),sqrt(facing));
+      float loss = exp(-layer*1.26);
+      // At grazing incidence each sheet picks up a long, broken reflection
+      // of its neighbour. Keep the first, sunlit film below saturation.
+      float v = .84*r.y + .48*(r.x-.32) + .038*(x-.41*z) + .009*layer;
+      float pool = .49*exp(-sq(v+.026)*27.) + .32*exp(-sq(v-.047)*161.);
+      float glint = .21*exp(-sq(v+.142)*396.) + .15*exp(-sq(v-.23)*319.);
+      float bounce = .061 + pool*.32 + glint*.59 + .072*edge;
+      vec3 back = mix(vec3(.83,.571,.563),vec3(.777,.806,.948),facing);
+      vec3 face = back*bounce + .16*c + .079*tint*pull;
+      face += vec3(.352,.086,.007)*loss;
+      if(layer<.5) {
+        face = .161*c + vec3(1.02,.714,.622)*(.319+.58*pool+.99*glint+.14*edge);
+        face += vec3(.204,.226,.291)*pool*pool;
+      }
+      face += edgeTint*(.22*nearRim+.62*border);
+      c = mix(c,face,isolated);
+    }
     float weld = grid(x*1.32,.009);
-    c += tint * (weld * .08 + .17*grid(uv.x*.5+.5,.003) + .16*grid(uv.y*.5+.5,.002));
+    c += tint * (weld * .016 + .17*grid(uv.x*.5+.5,.003) + .16*grid(uv.y*.5+.5,.002));
     gl_FragColor = vec4(rolloff(c),1.);
   }
 `

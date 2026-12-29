@@ -1,42 +1,62 @@
 /**
- * node scripts/webb-telescope/sky.mjs <hiptyc_2020_4k.exr> <land_ocean_ice_cloud_2048.jpg>
- * Sources, downloads and credits in the world's SOURCES.md. Uses cwebp (libwebp).
- * Keep a small HDR point list instead of shipping a 20 MB star map.
+ * node scripts/webb-telescope/sky.mjs <stars.bin> <milky-way.webp> [land_ocean_ice_cloud_2048.jpg]
+ * The shared site catalogue and NASA Blue Marble are documented in SOURCES.md.
+ * Make a local, tightly packed sky in the telescope's display coordinates.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import { FloatType } from 'three'
-import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
+import { Vector3 } from 'three'
+import { skyRotation } from '../../src/components/experiences/worlds/webb-telescope/sky.ts'
 
 const art = resolve(import.meta.dirname, '../../src/components/experiences/worlds/webb-telescope/art')
 mkdirSync(art, { recursive: true })
-const exr = readFileSync(process.argv[2])
-const { data, width, height } = new EXRLoader().setDataType(FloatType).parse(exr.buffer.slice(exr.byteOffset, exr.byteOffset + exr.byteLength))
-if (width !== 4096 || height !== 2048) throw new Error('Use the 4k celestial (not galactic) map')
-const stars = []
-const bright = i => data[i * 4 + 1] * .66 + data[i * 4] * .24 + data[i * 4 + 2] * .10
-// EXRLoader returns the south pole first. Integrate a 3x3 footprint,
-// accounting for the distortion near the poles. Ignore the diffuse sky.
-for (let i = width; i < width * (height - 1); i++) {
-  const y = Math.floor(i / width), x = i % width
-  const peak = bright(i)
-  if (peak < .028 || !x || x === width - 1) continue
-  let flux = 0, warmth = 0, strongest = true
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const j = i + dx + dy * width, f = bright(j)
-    if (f > peak || (f === peak && j < i)) strongest = false
-    flux += f
-    warmth += data[4 * j] - data[4 * j + 2]
-  }
-  if (strongest) stars.push({ x, y, power: flux * Math.sin(Math.PI * (y + .5) / height), colour: warmth / flux })
-}
-stars.sort((a, b) => b.power - a.power)
-const list = stars.slice(0, 28000), buffer = Buffer.alloc(list.length * 4)
-for (const [i, point] of list.entries()) {
-  const level = Math.max(1, Math.min(63, Math.round(9 * Math.log2(point.power / list.at(-1).power) + 1)))
-  const tint = Math.max(0, Math.min(7, Math.round(point.colour * 5 + 3)))
-  buffer.writeUInt32LE((point.x | (point.y << 12) | (level << 23) | (tint << 29)) >>> 0, 4 * i)
+const records = readFileSync(process.argv[2])
+if (records.length !== 45906 * 6) throw new Error('Expected the BSC5 and SAO catalogue through V = 8')
+const buffer = Buffer.alloc((records.length / 6) * 4)
+const direction = new Vector3()
+// Place a star-rich part of the sky behind Webb. One rigid rotation applies
+// to the entire sphere, including the reflection in each of the 18 segments.
+const orientation = skyRotation()
+const clamp = (x, max) => Math.max(0, Math.min(max, Math.round(x)))
+for (let i = 0; i < records.length; i += 6) {
+  const ra = records.readUInt16BE(i) * ((2 * Math.PI) / 65535)
+  const dec = (records.readUInt16BE(i + 2) / 65535 - 0.5) * Math.PI
+  const magnitude = (records[i + 4] * 10.5) / 255 - 1.5
+  const temperature = 2000 * 25 ** (records[i + 5] / 255)
+  direction.set(Math.cos(dec) * Math.sin(ra), Math.sin(dec), Math.cos(dec) * Math.cos(ra)).applyQuaternion(orientation)
+  const x = clamp(4096 * (0.5 + Math.atan2(direction.x, direction.z) / (2 * Math.PI)) - 0.5, 4095)
+  const y = clamp(2048 * (0.5 + Math.asin(direction.y) / Math.PI) - 0.5, 2047)
+  const level = clamp((8.25 - magnitude) * 8, 63)
+  const tint = clamp(3 + 5.5 * Math.log(6400 / temperature), 7)
+  buffer.writeUInt32LE((x | (y << 12) | (level << 23) | (tint << 29)) >>> 0, (i / 6) * 4)
 }
 writeFileSync(resolve(art, 'sky.bin'), buffer)
-execFileSync('cwebp', ['-quiet', '-m', '6', '-resize', '512', '256', '-q', '75', process.argv[3], '-o', resolve(art, 'earth.webp')])
+execFileSync('cwebp', [
+  '-quiet',
+  '-m',
+  '6',
+  '-resize',
+  '1536',
+  '768',
+  '-q',
+  '58',
+  process.argv[3],
+  '-o',
+  resolve(art, 'band.webp'),
+])
+if (process.argv[4]) {
+  execFileSync('cwebp', [
+    '-quiet',
+    '-m',
+    '6',
+    '-resize',
+    '512',
+    '256',
+    '-q',
+    '75',
+    process.argv[4],
+    '-o',
+    resolve(art, 'earth.webp'),
+  ])
+}

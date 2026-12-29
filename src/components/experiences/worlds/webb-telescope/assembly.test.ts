@@ -179,3 +179,26 @@ it('frames the physical extremities between the phone title and transport, inclu
     }
   }
 })
+
+it('keeps the entire telescope on screen during array deployment, the tray swing and the mirror close', () => {
+  const camera=new T.PerspectiveCamera(29,1,.4,240)
+  const projection=new T.Matrix4(), p=new T.Vector3(), bounds=new T.Box3()
+  const sizes=[[1440,900],[1280,720],[1024,768],[844,390],[667,375]]
+  const moments=[0,.024,.054,.067,.082,.107,.132,.19,.227,.234,.31,.44,.518,.532,.57,.646,.719,.779,.825,.843,.877,.918,.945,.991,1]
+  for(const t of moments) {
+    set(t)
+    for(const [w,h] of sizes) {
+      frame(camera,{close:1,release:1,time:t},w,h)
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      bounds.makeEmpty()
+      vertices(payload,()=>true,v=>bounds.expandByPoint(p.copy(v).applyMatrix4(projection)))
+      const context=w+'x'+h+' / '+t
+      expect(bounds.min.x,context).toBeGreaterThan(-.97)
+      expect(bounds.max.x,context).toBeLessThan(.97)
+      expect(bounds.max.y,context).toBeLessThan(.925)
+      expect(bounds.min.y,context).toBeGreaterThan(-.77)
+      expect(bounds.min.z,context).toBeGreaterThan(-1)
+      expect(bounds.max.z,context).toBeLessThan(1)
+    }
+  }
+})

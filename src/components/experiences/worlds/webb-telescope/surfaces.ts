@@ -23,7 +23,7 @@ export const light = `
   uniform vec3 sun, centre;
   uniform mat4 sunView;
   uniform highp sampler2DShadow shadowDepth;
-  uniform float texel, wrinkles;
+  uniform float texel, wrinkles, isolated;
   uniform sampler2D foil;
   const vec3 white = vec3(1.06,1.01,.947);
   const vec3 cool = vec3(.8,.84,1.);
@@ -133,6 +133,6 @@ export const metal = light + `
     } else {
       c = color * (.94*base + .086*env) + .116*edge*cool + .22*vis*pow(h,32.);
     }
-    gl_FragColor = vec4(rolloff(c)+noise*.006,1.);
+    gl_FragColor = vec4(mix(rolloff(c)+noise*.006,vec3(.012),isolated),1.);
   }
 `
