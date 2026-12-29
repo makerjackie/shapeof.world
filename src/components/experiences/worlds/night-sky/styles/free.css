@@ -1,0 +1,198 @@
+.wk:has(.night-dock) { overflow: clip; }
+.wk:has(.night-sky[data-red]),
+.experience-page[data-world-id="night-sky"]:has(.night-sky[data-red]) :is(.experience-header,.experience-intro,.experience-more-layer) {
+  filter: url(#night-ruby);
+}
+.wk .night-dock {
+  position: absolute; left: 50%; bottom: var(--wk-rail); transform: translateX(-50%);
+  width: min(760px, 94cqw); display: grid; gap: 6px; font-variant-numeric: tabular-nums;
+  user-select: none; pointer-events: none;
+}
+.night-toolbar, .night-clock, .night-zone { pointer-events: auto; }
+.night-toolbar {
+  display: flex; align-items: center; justify-content: center; gap: 2px; justify-self: center;
+  max-width: 100%; min-width: 0; padding-inline: 3px; background: #0e0d16b8; border-radius: 28px;
+  backdrop-filter: blur(15px);
+}
+.wk .night-toolbar button { height: 42px; padding: 0 12px; font-size: 14px; font-weight: 480; gap: 7px; border-radius: 22px; }
+.wk .night-toolbar button:hover, .wk .night-clock button:hover { background: #fdf6e91f; color: var(--wk-accent); }
+.wk .night-toolbar .wk-round { width: 42px; padding: 0; }
+.wk .night-toolbar button svg { width: 17px; height: 17px; color: var(--wk-accent); }
+.wk .night-toolbar button.wk-round svg { width: 21px; height: 21px; color: currentColor; }
+.wk .night-toolbar button span { max-width: 180px; text-overflow:ellipsis; overflow:hidden; }
+.wk .night-toolbar button:nth-child(3) { min-width: 44px; }
+.wk .night-toolbar button:nth-child(2) { flex-shrink: 0; }
+.wk .night-toolbar .night-go { color: var(--wk-accent); flex:none; }
+.wk .night-visit {
+  position:absolute; top:calc(var(--wk-top) + 5cqh); left:var(--wk-edge);
+  max-width:min(40cqw,460px); pointer-events:none; color:#fff; text-wrap:balance;
+  text-shadow:0 1px 6px #0606179c, 0 2px 16px #06061782;
+}
+.wk .night-visit p { margin:0; font-size:clamp(19px,2cqw,32px); font-weight:520; line-height:1.38; }
+.wk .night-visit small { display:block; font-size:14px; margin-top:10px; color:#f5f2eed9; }
+.wk .night-trips button {
+  width:100%; display:flex; align-items:center; gap:14px; justify-content:space-between;
+  padding:13px 3px; text-align:left; line-height:1.36; font-size:16px; font-weight:510;
+  white-space:normal;
+}
+.wk .night-trips button+button { border-top:1px solid #e9eff019; }
+.wk .night-trips button:is(:hover,:focus-visible), .wk .night-trips button:first-child { color:var(--wk-accent); }
+.wk .night-trips button svg { width:16px; height:16px; flex:none; color:#e6d7c49e; }
+.wk .night-trips small { display:block; font-size:13px; color:var(--wk-soft); margin-top:3px; font-weight:400; }
+.wk .night-birth-place {
+  display:flex; gap:8px; width:100%; height:48px; align-items:center; font-size:15px;
+  margin:12px 0; color:var(--wk-accent); border-block:1px solid #efecee21;
+}
+.wk .night-birth-place span { flex:1; text-align:left; overflow:hidden; text-overflow:ellipsis; }
+.wk .night-birth-place small { color:#efebe4; font-size:14px; }
+.wk .night-birth-place svg { width:18px; height:18px; }
+.night-zone { text-align:center; font-size:12px; text-shadow: 0 1px 5px #000; }
+.night-clock { display:flex; align-items:center; padding: 4px 8px 4px 20px; gap:24px; border-radius:30px; }
+.wk .night-events { display:flex; align-items:center; gap:16px; font-size:13px; color:#efebe4; }
+.wk .night-events > span { display:flex; align-items:center; gap:5px; }
+.night-events svg { width:17px; height:17px; color:#e3b98a; }
+.wk .night-scrub {
+  position:relative; flex:1; min-width:0; height:50px; cursor:ew-resize;
+  touch-action:none; -webkit-touch-callout:none;
+}
+.night-scrub output { position:absolute; top:1px; left:clamp(24px,var(--where),100% - 24px); transform:translateX(-50%);
+  font-size:13px; line-height:1.4; font-weight:540; pointer-events:none; white-space:nowrap; }
+/* Leave faint outward marks at the two press-and-hold zones. */
+.night-scrub::before, .night-scrub::after {
+  content:""; position:absolute; bottom:13px; width:5px; height:5px; pointer-events:none; z-index:1;
+  border-left:1px solid #f9eee68c; border-bottom:1px solid #f9eee68c; mix-blend-mode:difference;
+}
+.night-scrub::before { left:6px; transform:rotate(45deg); }
+.night-scrub::after { right:6px; transform:rotate(225deg); }
+.wk .night-scrub .wk-slider { position:absolute; bottom:-3px; width:100%; height:36px; padding:0; margin:0; cursor:ew-resize; }
+.night-scrub .wk-slider::-webkit-slider-runnable-track { height:14px; background: var(--sky); box-shadow:inset 0 0 0 1px #ffffff18; border-radius:12px; }
+.night-scrub .wk-slider::-moz-range-track { height:14px; background:var(--sky); box-shadow:inset 0 0 0 1px #ffffff18; border-radius:12px; }
+.night-scrub .wk-slider::-webkit-slider-thumb { width:14px; height:23px; margin-top:-5px; border-radius:8px; background:#fff7ea; box-shadow:0 1px 6px #0008; }
+.night-scrub .wk-slider::-moz-range-thumb { width:14px; height:23px; border:none; border-radius:8px; background:#fff7ea; box-shadow:0 1px 6px #0008; }
+.wk .night-clock .night-now { height:44px; padding:0 13px; font-size:14px; color:var(--wk-accent); border-radius:24px; }
+.night-day-message { position:absolute; top:calc(var(--wk-top) + 4cqh); max-width:min(86cqw,460px); text-wrap:balance; left:var(--wk-edge); pointer-events:none; color:#fff; text-shadow: 0 1px 6px #080922b3; }
+.wk .night-object { position: absolute; width:min(266px,79cqw); }
+.wk .night-object .wk-card {
+  position:relative; inset:auto; transform:none; width:100%; box-sizing:border-box;
+  max-height: min(41cqh,220px); padding:10px 16px 15px; border-radius:19px;
+  background: linear-gradient(130deg,#181821db,#0a0b12ef);
+}
+.night-object .wk-card h3 { margin:1px 0 5px; font-size:17px; text-wrap:balance; }
+.night-object .wk-card .wk-card-head { font-size:12px; text-wrap:balance; gap:2px; line-height:1.4; color:var(--wk-accent); margin-right:-6px; }
+.night-object .wk-card .wk-card-body p { font-size:13px; color:var(--wk-soft); line-height:1.65; text-wrap:balance; }
+.wk:has(.night-sky) .wk-explain { z-index:4; background:#06071277; }
+.wk:has(.night-sky) .wk-explain-card { background:linear-gradient(148deg,#201f27ef,#101016f7); width:min(385px,100%); max-height:100%; border-radius:25px; }
+.wk:has(.night-sky) .wk-explain-card:has(.night-place) { width:min(582px,100%); }
+.wk:has(.night-sky) .wk-explain-card .wk-tabs {
+  position:static; transform:none; width:fit-content; padding:4px; background:#ffffff06;
+  max-width:100%; border:1px solid #e4dfd720; margin:0 0 10px; backdrop-filter:none;
+}
+.wk:has(.night-sky) .wk-tabs button { font-size:13px; min-height:38px; }
+.wk .night-options > div+div { border-top:1px solid #ffffff1f; }
+.wk .night-options [role="switch"] { display:flex; justify-content:space-between; width:100%; height:53px; font-size:15px; }
+.night-options [role="switch"] i { display:block; width:41px; height:24px; border-radius:20px; background:#45444f; }
+.night-options [role="switch"] i::after { display:block; content:""; width:18px; height:18px; margin:3px; border-radius:50%; background:white; }
+.night-options [aria-checked="true"] i { background:var(--wk-accent); }
+.night-options [aria-checked="true"] i::after { transform:translateX(17px); background:#241e19; }
+.wk .night-place { display:grid; grid-template-columns: 46% minmax(0,1fr); column-gap:18px; row-gap:14px; }
+.wk .night-search { display:flex; gap:10px; align-items:center; grid-column:1/-1; background:#0002; padding:0 14px; border-radius:24px; border:1px solid #efecee33; }
+.night-search svg { width:20px; height:20px; }
+.wk .night-search input { width:100%; height:44px; padding:0; border:0; color:inherit; font:inherit; background:transparent; font-size:16px; }
+.wk .night-search input:focus { outline:none; }
+.wk .night-search:focus-within { border-color:var(--wk-accent); }
+.night-location { align-self:center; text-align:center; }
+.night-location .night-earth { width:min(100%,224px); height:auto; margin:auto; cursor:grab; touch-action:none; filter:drop-shadow(0 0 14px #7387a339); }
+.night-location .night-earth:active { cursor:grabbing; }
+.wk .night-location p { margin:0; font-size:13px; color:var(--wk-soft); }
+.wk .night-location .wk-action { font-size:14px; color:var(--wk-accent); }
+.wk .night-location .wk-action.is-primary { margin-top:8px; color:#120f15; }
+.wk .night-results { height:min(37cqh,304px); overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+.wk .night-results button {
+  display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid #ffffff14; min-height:45px; padding:6px 9px;
+  width:100%; font-size:14px; gap:5px; white-space:normal; text-align:left;
+}
+.wk .night-results button:is(:hover,:focus-visible) { color:var(--wk-accent); background:#f1d5ad13; outline-offset:-2px; }
+.wk .night-results small { font-size:12px; color:#bcb8c1; text-align:right; }
+.wk .night-fields { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:12px; margin-top:16px; }
+.wk .night-fields label { display:block; min-width:0; font-size:13px; color:var(--wk-soft); }
+.wk .night-fields :is(input,select) { box-sizing:border-box; min-width:0; width:100%; height:44px; border-radius:10px; margin-top:3px; border:1px solid #ffffff30; background:#0003; padding:0 9px; font:inherit; font-size:16px; color:#fff; }
+.wk .night-date-step { display:flex; justify-content:space-between; align-items:center; margin:8px 0; }
+.wk .night-date-step button { width:44px; height:44px; color:var(--wk-accent); }
+.wk .night-date-step button:disabled { opacity:.28; }
+.wk .night-date small { color:#bebbc6; }
+.wk .night-date .wk-action { width:100%; margin-top:18px; }
+@container (max-width: 720px) {
+  .wk .night-dock { bottom:calc(env(safe-area-inset-bottom,0px) + 14px); width:95cqw; gap:5px; }
+  .wk .night-toolbar { gap:0; justify-self:stretch; padding:0 2px; }
+  .wk .night-toolbar button { height:44px; gap:5px; font-size:13px; padding:0 7px; }
+  .wk .night-toolbar button:nth-child(2) { flex-shrink:.25; }
+  .wk .night-toolbar button span { min-width:0; }
+  .wk .night-toolbar button.wk-round { width:42px; }
+  .wk .night-toolbar .night-go svg { display:none; }
+  .wk .night-toolbar:has(> :nth-child(6)) button:nth-child(-n+3):not(.wk-round) svg { display:none; }
+  .wk .night-visit { max-width:86cqw; top:calc(var(--wk-top) + 3cqh); }
+  .wk .night-visit p { font-size:clamp(17px,4.8cqw,22px); }
+  .wk .night-visit small { font-size:12px; margin-top:6px; }
+  .wk .night-toolbar[data-compact] button:not(.wk-round) svg { display:none; }
+  .wk .night-toolbar[data-compact] button:not(.wk-round) { padding-inline:4px; font-size:12px; }
+  .wk .night-clock { padding:3px 7px 3px 13px; gap:12px; }
+  .wk .night-events { display:grid; gap:1px; font-size:12px; }
+  .wk .night-events svg { width:14px; height:14px; }
+  .wk .night-clock .night-now { font-size:13px; padding:0 8px; }
+  .wk .night-scrub output { font-size:12px; }
+  .wk:has(.night-sky) .wk-explain { padding:calc(var(--wk-top) + 6px) 12px 14px; }
+  .wk:has(.night-sky) .wk-explain-card { padding:20px; }
+  .wk .night-place { grid-template-columns:1fr; gap:10px; }
+  .wk .night-location { display:grid; grid-template-columns: 51% 1fr; align-items:center; }
+  .wk .night-location .night-earth { grid-row:1/3; width:min(100%,21cqh); }
+  .wk .night-location p { align-self:end; }
+  .wk .night-location .wk-action { align-self:start; padding:0 7px; font-size:13px; gap:6px; }
+  .wk .night-results { height:min(31cqh,240px); }
+  .wk .night-fields { gap:7px; }
+}
+@container (max-width: 380px) {
+  .wk .night-toolbar button:not(.wk-round) { font-size:12px; padding-inline:4px; }
+}
+@container (max-width: 350px) {
+  .wk .night-toolbar button:not(.wk-round) { padding-inline:2px; }
+  .wk .night-toolbar button.wk-round { width:38px; }
+  .wk .night-toolbar button .night-stamp { white-space:normal; word-break:keep-all; width:62px; line-height:1.35; }
+  .wk .night-toolbar[data-compact] button .night-stamp { width:78px; }
+}
+@container (orientation:landscape) and (max-height:510px) {
+  .wk .night-visit { top:calc(var(--wk-top) + 1cqh); }
+  .wk .night-visit p { font-size:16px; }
+  .wk .night-visit small { font-size:12px; margin-top:5px; }
+  .wk:has(.night-sky) .wk-explain-card:has(.night-trips) { width:min(650px,100%); }
+  .wk .night-trips { display:grid; grid-template-columns:1fr 1fr; column-gap:26px; }
+  .wk .night-trips button { padding:7px 1px; font-size:14px; }
+  .wk .night-trips button:nth-child(2) { border:0; }
+  .wk .night-trips small { font-size:12px; }
+  .wk .night-dock { display:flex; width:min(96cqw,854px); align-items:center; gap:5px; bottom:calc(env(safe-area-inset-bottom,0px) + 9px); }
+  .wk .night-toolbar { flex:none; max-width:54%; padding:0; }
+  .wk .night-toolbar button:not(.wk-round) { font-size:12px; padding-inline:5px; }
+  .wk .night-toolbar button.wk-round { width:40px; }
+  .wk .night-toolbar[data-compact] button:not(.wk-round) { padding-inline:3px; }
+  .wk .night-toolbar button:not(.wk-round) svg { display:none; }
+  .wk .night-clock { flex:1; padding:2px 4px 2px 12px; gap:10px; }
+  .wk .night-clock .night-now { padding-inline:9px; font-size:13px; }
+  .wk .night-events { display:grid; gap:0; font-size:12px; }
+  .night-zone { position:absolute; bottom:100%; left:18%; }
+  .wk .night-place { grid-template-columns: 46% 1fr; row-gap:0; }
+  .wk .night-place .night-location { display:block; }
+  .wk .night-location .night-earth { width:37cqh; }
+  .wk .night-results { height:49cqh; }
+  .wk:has(.night-sky) .wk-explain { padding:46px 8px 8px; }
+  .wk:has(.night-sky) .wk-explain-card { padding:14px 22px; }
+  .wk:has(.night-sky) .wk-explain-card h2 { margin-bottom:6px; font-size:18px; }
+  .wk:has(.night-sky) .wk-explain-card:has(.night-date) { width:min(620px,100%); }
+  .wk .night-date { display:grid; grid-template-columns: minmax(256px,1.12fr) 1fr; gap:6px 22px; }
+  .wk .night-date > :is(.wk-tabs,.night-fields,.night-date-step,.night-birth-place) { grid-column:1; margin:0; }
+  .wk .night-date:has(.night-birth-place) .wk-action { grid-row:2; }
+  .wk .night-date:has(.night-birth-place) .night-date-info { grid-row:1; }
+  .wk .night-date .night-date-info { grid-column:2; grid-row:1/3; align-self:center; display:grid; gap:5px; line-height:1.45; }
+  .wk .night-date .wk-action { grid-row:3; grid-column:2; align-self:center; margin:0; }
+  .wk .night-date small { font-size:12px; }
+  .wk .night-options [role="switch"] { height:46px; }
+}
