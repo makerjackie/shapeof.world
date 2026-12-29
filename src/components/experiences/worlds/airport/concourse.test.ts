@@ -21,14 +21,14 @@ describe('airport concourse', () => {
     for (const { x, z } of BENCHES) expect(x > 40 || Math.abs(z - COUNTER.z) > 8).toBe(true)
   })
   it('weighs the case where it stops, then takes it all the way through the curtain', () => {
-    expect(checkIn(.3).x).toBeCloseTo(COUNTER.scale)
+    expect(checkIn(.3).z).toBeCloseTo(COUNTER.z)
     expect(checkIn(.3).weighed).toBe(true)
-    expect(checkIn(1).x).toBeLessThan(COUNTER.hatch - .7)
+    expect(checkIn(1).z).toBeLessThan(COUNTER.hatch - .7)
     let last = Infinity
     for (let i = 0; i <= 200; i++) {
-      const { x } = checkIn(i / 200)
-      expect(x).toBeLessThanOrEqual(last + 1e-9)
-      last = x
+      const { z } = checkIn(i / 200)
+      expect(z).toBeLessThanOrEqual(last + 1e-9)
+      last = z
     }
   })
 })

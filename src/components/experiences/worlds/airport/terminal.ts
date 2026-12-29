@@ -73,7 +73,8 @@ function canopy(parent: T.Group, from: number, to: number, near: boolean) {
     }
   }
   shell.finish(roof, near, true)
-  legs.finish(parent, near); front.finish(parent, false, true)
+  legs.finish(parent, near)
+  return front.finish(parent, false, true).filter(mesh => mesh.name === 'glass')
 }
 
 function departureBoard() {
@@ -269,7 +270,7 @@ function expressway(scene: T.Scene, far: Batch) {
 
 export function terminal(scene: T.Scene, polish: (material: T.Material) => void) {
   const hall = group(scene), main = group(hall), upper = group(main)
-  canopy(upper, -81, 27, true)
+  const panes = canopy(upper, -81, 27, true)
   canopy(hall, -351, -81, false); canopy(hall, 27, 351, false)
   const b = new Batch(), high = new Batch()
   const floor = materialFor('floor')
@@ -308,9 +309,9 @@ export function terminal(scene: T.Scene, polish: (material: T.Material) => void)
     panel(scope, map, 4.08, 2.23, [30.97, 10.15, z], -pi / 2, 0, true)
     const support = scope === signs ? high : b
     support.box(31.35, 10.15, z, .72, 2.43, 4.35, dark)
-    support.box(31.24, 5.54, z, .56, 1.87, 1.41, '#152732')
-    support.box(30.93, 5.77, z, .088, .19, .87, '#ffb038', 'lit')
-    support.box(30.93, 5.29, z, .088, .59, .09, '#6bbf96', 'lit')
+    support.box(31.24, 8.3, z, .4, 1.24, .94, '#152732')
+    support.box(31.01, 8.54, z, .088, .15, .62, '#ffb038', 'lit')
+    support.box(31.01, 8.15, z, .088, .42, .07, '#6bbf96', 'lit')
     const x = 19.76, Z = z + 21
     b.beam([x, 0, Z], [x, 22, Z], .146, alloy)
     b.beam([x, 0, Z], [x, 1.36, Z], .29, frame)
@@ -382,6 +383,8 @@ export function terminal(scene: T.Scene, polish: (material: T.Material) => void)
     update(shot: Shot, u: number, time: number, docking: number, cut: boolean, night: number, pixels: number, close: boolean) {
       hall.visible = close
       desk(shot === 'counter', u)
+      // From inside, the eye looks through the glass and not at it.
+      for (const { material } of panes) (material as T.Material).opacity = shot === 'counter' ? .07 : .46
       remote(close, night, pixels)
       cars(time, night)
       westRadar.rotation.y = .64 * time

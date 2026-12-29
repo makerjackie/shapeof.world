@@ -15,6 +15,7 @@
   "机场": "airport",
   "进度": "Progress",
   "镜头": "Camera",
+  "开始": "Start",
   "辆车": "cars",
   "留": "stay",
   "门": "door",
@@ -108,7 +109,6 @@
   "行李": "Bags",
   "登机": "Boarding",
   "推出": "Pushback",
-  "再拖一次": "Hold it again",
   "回去再拖一次": "Hold something back again",
   "行李晚 10 分钟，飞机只晚 2 分钟。加油晚 10 分钟，飞机要晚 8 分钟。": "Bags 10 minutes late: the jet leaves 2 minutes late. Fuel 10 minutes late: it leaves 8 minutes late.",
   "一样东西晚了，哪些会跟着晚？": "When one thing is late, what else is late too?",
@@ -140,5 +140,7 @@
   "恢复日光": "Daylight",
   "切换夜景": "Night lights",
   "机场现场声": "Airport sounds",
-  "复原视角和条件": "Reset view and conditions"
+  "复原视角和条件": "Reset view and conditions",
+  "回到路上": "Back to the road",
+  "油刚加完，人才开始上机。行李早就装好了。": "The tanks are only just full, so boarding starts now. The bags have long been in."
 }

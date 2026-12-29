@@ -54,9 +54,9 @@ void main() {
   float facing=.5+.5*dot(normalize(d.xz+1e-5),normalize(sun.xz));
   vec3 zenith=mix(vec3(.075,.17,.37),vec3(.045,.085,.23),late);
   vec3 middle=mix(vec3(.34,.5,.66),vec3(.26,.32,.5),late);
-  vec3 low=mix(vec3(.66,.66,.68),vec3(.5,.42,.52),late);
+  vec3 low=mix(vec3(.9,.76,.64),vec3(.68,.47,.48),late);
   vec3 west=mix(vec3(1.5,.95,.5),vec3(1.62,.62,.2),late);
-  vec3 horizon=mix(low,west,pow(facing,3.2));
+  vec3 horizon=mix(low,west,pow(facing,2.2));
   vec3 color=mix(zenith,middle,exp(-v*2.9));
   color=mix(color,horizon,exp(-v*mix(9.5,6.2,facing)));
   color+=vec3(1.,.56,.22)*(.14*pow(s,5.)+.36*pow(s,24.)+.7*pow(s,140.));
@@ -71,8 +71,8 @@ void main() {
   color=mix(color,cloud,cover*.74);
   color+=smoothstep(.54,.77,cirrus)*mix(vec3(.3,.22,.16),vec3(.5,.19,.12),late)*smoothstep(.04,.24,v);
   float angular=length(d-sun);
-  color+=vec3(17.,10.,5.)*(1.-smoothstep(.0085,.011,angular));
-  color+=vec3(1.9,1.,.45)*exp(-angular*30.);
+  color+=vec3(6.,3.4,1.1)*(1.-smoothstep(.0085,.011,angular));
+  color+=vec3(2.2,1.1,.4)*exp(-angular*22.);
   vec3 twilight=mix(vec3(.012,.029,.091),vec3(.19,.18,.27)+vec3(.35,.13,.05)*pow(s,5.),exp(-v*7.));
   twilight=mix(twilight,vec3(.075,.105,.17),cover*.5);
   color=mix(color,twilight,night);
@@ -131,7 +131,7 @@ function coast(root: T.Scene) {
     for (let i = 0; i < 720; i++) {
       const here = at(i, 1), next = at(i + 1, 1)
       if (here[1] <= -1 && next[1] <= -1) continue
-      const shade = new T.Color(['#4c5a57', '#566673', '#66788c'][ridge])
+      const shade = new T.Color(['#3c4d46', '#4d606b', '#6c7d94'][ridge])
       shade.multiplyScalar(.92 + rand() * .08)
       blocks.quad(here, at(i, 0), at(i + 1, 0), next, shade, 'matte')
     }
@@ -171,7 +171,7 @@ export function atmosphere(scene: T.Scene, renderer: T.WebGLRenderer, compact: b
   scene.add(hemi, key, key.target, bounce)
   const day = new T.Color('#ffc583'), ember = new T.Color('#ff8f4d'), sunlight = new T.Color()
   const dusk = new T.Color('#9cb9f7')
-  const haze = new T.Color('#bfc0c6'), smoke = new T.Color('#9a8a9c'), mist = new T.Color('#495471')
+  const haze = new T.Color('#cdc0b2'), smoke = new T.Color('#b2938a'), mist = new T.Color('#495471')
   const noon = new T.Color('#a9c0de'), plum = new T.Color('#8790bd'), blue = new T.Color('#879dda')
   const spot = vec()
   let dim = -1, dusky = -1

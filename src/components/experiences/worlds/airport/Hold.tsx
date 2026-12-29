@@ -25,7 +25,7 @@ export function Hold({ director, view, plan, box }: { director: Director; view: 
   const down = () => { handled.current = true; director.grab(true) }
   const up = () => { if (director.view.held) director.grab(false) }
   return <div ref={box} className="airport-marks" data-experience-overlay="true">
-    <button type="button" className="airport-hold" data-held={view.held || undefined} data-tried={view.tried || undefined}
+    <button type="button" className="airport-hold" data-lab={step} data-held={view.held || undefined} data-tried={view.tried || undefined}
       aria-label={tx(GRIP[step])} aria-pressed={view.held}
       onPointerDown={e => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); down() }}
       onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onBlur={up}

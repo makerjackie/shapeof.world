@@ -83,6 +83,7 @@ export function tell(shot: Shot, minute: number, p: Plan): string {
     return onRoad(shot, minute, p) ? '行李停在路上，加油和登机照常，谁也没等它。' : '还赶得上。加油和登机都没受影响。'
   }
   if (gone) return late ? '油一晚，登机跟着晚，飞机也跟着晚。行李倒是早就装好了。' : '只晚这一点，还有 2 分钟余量兜着，飞机准点走。'
+  if (late && minute <= TARGET && minute > p.fuel + 1) return '油刚加完，人才开始上机。行李早就装好了。'
   if (late) return minute > TARGET ? '行李早装完了，人还在上。地上的白线，是准点那架走的路。' : '油没加完，人就不能上。登机口排着队等。'
   return '油一晚，登机马上往后挪。飞机只有 2 分钟余量。'
 }

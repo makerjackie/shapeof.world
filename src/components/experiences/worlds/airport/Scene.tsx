@@ -193,7 +193,7 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
           el.style.visibility = show && p.visible ? 'visible' : 'hidden'
           el.style.transform = 'translate(' + Math.round(clamp(p.x, dx, width - dx)) + 'px,' + Math.round(clamp(p.y, 70, floor - dy)) + 'px)'
         }
-        place(handle, port.project(v.step === 'fuel' ? 'fuel' : 'cart'), free && director.movable(), 46, 30)
+        place(handle, port.project(v.step === 'fuel' ? 'fuel' : 'cart'), free && director.movable(), 60, low && v.step === 'fuel' ? 24 : 62)
         const moment = director.minute(), p = director.schedule()
         for (const [i, { id, at }] of WAITS.entries()) {
           // The truck and the train drive off when they are done.

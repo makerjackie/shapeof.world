@@ -24,18 +24,17 @@ const VERSION = 2
 
 function forward(incoming: Record<string, string>) {
   if (incoming.v || !incoming.step) return incoming
-  const old = { ...incoming, step: MOVED[incoming.step] ?? incoming.step }
+  const old: Record<string, string> = { ...incoming, step: MOVED[incoming.step] ?? incoming.step }
   // Cleaning used to be a third thing to delay. It holds up boarding as fuel does.
   if (old.task === 'clean') old.task = 'fuel'
   if (old.step === 'delay' && old.task === 'fuel') old.step = 'fuel'
-  const lens: Record<string, string> = old
-  if (old.step !== incoming.step || old.step === 'climb') for (const key of ['u', 'turn', 'lift', 'zoom', 'cut', 'note']) delete lens[key]
+  if (old.step !== incoming.step || old.step === 'climb') for (const key of ['u', 'turn', 'lift', 'zoom', 'cut', 'note']) delete old[key]
   // The old comparison always looked at the stand at the planned time.
   if (incoming.step === 'delay') {
-    delete lens.u; delete lens.cut
-    if (Number(old.delay) > 0) lens.u = String(momentAt(old.step as Lab, TARGET))
+    delete old.u; delete old.cut
+    if (Number(old.delay) > 0) old.u = String(momentAt(old.step as Lab, TARGET))
   }
-  return lens
+  return old
 }
 
 export function initialView(link: Record<string, string>, reduced: boolean) {
@@ -160,7 +159,9 @@ export function createDirector(incoming: Record<string, string>, reduced: boolea
       demo = Math.min(MOST, view.delay + planned); planned = 0
       edit({ held: true }, 'delay')
     }
-    let ahead = pace(step, moment(), schedule, view.held) * dt
+    // Leave time to notice the ring and take hold before the vehicle gets there.
+    const calm = !view.tried && movable() ? .5 : 1
+    let ahead = pace(step, moment(), schedule, view.held) * dt * calm
     if (view.held) {
       const until = demo || MOST
       ahead = Math.min(ahead, until - view.delay)

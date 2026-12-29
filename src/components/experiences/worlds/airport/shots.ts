@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { pi, vec, type XYZ } from './craft'
 import { LOBBY } from './bridge'
+import { COUNTER } from './counter'
 import { clamp, fade, flight, lerp, smooth, type Shot } from './model'
 
 export type Frame = {
@@ -39,9 +40,8 @@ function viewpoint(shot: Shot, u: number, pose: Plane, bag: T.Vector3, cut: numb
   if (cut && (shot === 'push' || shot === 'climb')) return onPlane([1.75, 3.54, 0], [8.3, 23.2, 24.6], 44, .594, .48, .85)
   switch (shot) {
     case 'counter': {
-      // Down the belt towards the window. The jet waits nose-on behind the glass.
-      const f = frame(vec(37.1, LOBBY + .62, .6), [5.2 - .5 * h, 1.02 - .1 * h, 1.36 - .3 * h], 41, .66, .66, .3, 0)
-      return f
+      // The case in front of the window, and right behind it the jet it is going to.
+      return frame(vec(COUNTER.x, LOBBY + .6, COUNTER.z), [5.7 - .5 * h, 1.24 - .1 * h, .34], 41, .605, .7, .3, 0)
     }
     case 'sort': {
       if (cut > .5) return frame(bag.clone(), [4.5, 13.4, 4.5], 43, .572, .51, .32)
@@ -60,7 +60,7 @@ function viewpoint(shot: Shot, u: number, pose: Plane, bag: T.Vector3, cut: numb
       const fuel = shot === 'fuel', gone = -(pose.lead * .6 + pose.x * .4), back = 1 + gone * .011
       if (portrait) {
         // End-on from the tail. The whole stand fits in a narrow picture.
-        return frame(vec(3 - gone * .62, 2.6, fuel ? 6 : 3), [-26 * back, (fuel ? 14.6 : 10.8) * back, 23.6 * back],
+        return frame(vec(3 - gone * .62, 2.6, fuel ? 6 : 3), [-26 * back, (fuel ? lerp(6, 13.7, narrow) : 10.8) * back, 23.6 * back],
           41, .5, fuel ? .47 : .5, .95)
       }
       return frame(vec((fuel ? 1.5 : 5.4) - gone * .55, 2.8, fuel ? 7 : 2),
@@ -84,7 +84,7 @@ function viewpoint(shot: Shot, u: number, pose: Plane, bag: T.Vector3, cut: numb
     case 'climb': {
       // From the terminal side, looking out over the bay into the last light.
       const up = fade(u, .47, .92), swing = fade(u, .05, .97)
-      return onPlane([1.3, 3.4 + 1.2 * up, 0], [-22 + 34 * swing, 1.6 + 3.4 * up, -(46 + 9 * h)], 37, .585, .52, .94)
+      return onPlane([1.3, 3.4 + 1.2 * up, 0], [-20 + 30 * swing, 1.6 + 3.4 * up, -(51 + 9 * h)], 37, .575, .52, .97)
     }
   }
 }
