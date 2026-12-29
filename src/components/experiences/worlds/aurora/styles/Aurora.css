@@ -26,9 +26,11 @@
 .aur-ruler .is-red { border-radius: 4px 4px 0 0; background: linear-gradient(0deg, #ff4d5e, #ff4d5e33); }
 .aur-ruler .is-green { background: linear-gradient(0deg, #58f08c, #58f08c55); }
 .aur-ruler .is-pink { background: #e06cff; }
-.aur-ruler span { position: absolute; right: 16px; display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 14px; white-space: nowrap; color: #dbe5ee; text-shadow: 0 0 5px #000, 0 0 9px #000; transform: translateY(50%); }
-.aur-ruler span svg { width: 13px; height: 13px; }
-.aur-ruler b { position: absolute; left: 50%; width: 15px; height: 15px; border: 2px solid #fff; border-radius: 50%; background: #0b1622; box-shadow: 0 0 10px #000a; transform: translate(-50%, 50%); }
+.wk .aur-ruler button { position: absolute; right: -8px; display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-width: 76px; height: 28px; padding: 0 24px 0 6px; font-size: 12px; font-weight: 450; line-height: 14px; white-space: nowrap; color: #dbe5ee; text-shadow: 0 0 5px #000, 0 0 9px #000; transform: translateY(50%); }
+.wk .aur-ruler button:active { transform: translateY(50%); }
+.wk .aur-ruler button:hover { color: #fff; }
+.aur-ruler button svg { width: 13px; height: 13px; }
+.aur-ruler b { position: absolute; left: 50%; width: 15px; height: 15px; border: 2px solid #fff; border-radius: 50%; background: #0b1622; box-shadow: 0 0 10px #000a; transform: translate(-50%, 50%); pointer-events: none; }
 
 .aur-section { flex: 0 0 100%; margin: 2px 0 0; }
 .aur-section svg { display: block; width: 260px; border-radius: 6px; }
@@ -39,32 +41,32 @@
 .aur-section .is-hidden { fill: #040a1299; }
 .aur-section .is-sight { stroke: #f4f7fb; stroke-width: 1; stroke-dasharray: 3 3; }
 .aur-section circle { fill: var(--wk-accent); }
-.aur-section text { fill: #e8eef4; font-size: 9px; }
+/* Units of the drawing, 208 to its width: 12 px or a little more on the screen. */
+.aur-section text { fill: #e8eef4; font-size: 10px; dominant-baseline: hanging; }
 .aur-section figcaption { margin-top: 4px; color: var(--wk-soft); font-size: 12px; }
 
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .aur-facts { gap: 4px 20px; }
   .aur-facts dd { min-width: 0; font-size: 19px; }
   .wk:has(.aur-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; }
-  .wk:has(.aur-stage) .wk-tabs { max-width: 96cqw; }
-  .wk:has(.aur-stage) .wk-tabs button { height: 40px; padding: 0 clamp(7px, 9.5cqw - 23px, 14px); }
-  /* Six stops on the way up have to fit side by side. */
-  .wk:has(.aur-stage[data-mode='rise']) .wk-tabs button { padding: 0 clamp(5px, 6cqw - 14px, 14px); }
-  .wk:has(.aur-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 62px); }
   .aur-ruler { right: 18px; top: auto; bottom: calc(var(--wk-rail) + 168px); height: 27cqh; }
-  .aur-ruler span { font-size: 11px; }
   .aur-section { flex: 0 0 160px; }
   .aur-section svg { width: 160px; }
-  .aur-section figcaption { font-size: 11px; }
+  .aur-section text { font-size: 15.6px; }
   .aur-height, .aur-glow { right: 14px; font-size: 12px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk:has(.aur-facts) .wk-title { max-width: 29cqw; }
   .wk:has(.aur-facts) .wk-actions { gap: 4px 12px; margin-top: 6px; }
   .aur-facts { gap: 2px 14px; }
-  .aur-facts dt { font-size: 10px; }
   .aur-facts dd { min-width: 0; font-size: 16px; }
   .aur-section svg { width: 130px; }
+  .aur-section text { font-size: 19.2px; }
   .aur-section figcaption { display: none; }
   .aur-ruler { top: 25cqh; height: 44cqh; }
+}
+/* A small phone held sideways: wider lines, and no drawing under them. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.aur-facts) .wk-title { max-width: 41cqw; }
+  .aur-section { display: none; }
 }

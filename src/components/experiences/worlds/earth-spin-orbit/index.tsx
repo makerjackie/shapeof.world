@@ -1,15 +1,15 @@
-import { ArrowCounterClockwise, ArrowsClockwise, ArrowUp, CalendarDots, Camera, Clock, GlobeHemisphereEast, GlobeSimple, MapPin, Planet, Question, Sun, SunHorizon, type Icon } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, CalendarDots, Clock, GlobeHemisphereEast, GlobeSimple, MapPin, Planet, Sun, SunHorizon, type Icon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Hint, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { getApproximateEarthLocation } from '~/lib/earth-location'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { eightLine, skyLine, yearLine, type SkyDay } from './content'
-import { carriedKm, clocksNow, clockText, DAY, extremes, HOUR, localMidnight, lookAtSun, offsetAt, riseAndSet, seasons, solarNoon, sunAt, swing, TILT, twoDigits, wallClock, yearOfSun, type Season } from './model'
+import { carriedKm, clocksNow, clockText, DAY, daylight, extremes, HOUR, localMidnight, lookAtSun, offsetAt, riseAndSet, seasons, solarNoon, sunAt, swing, TILT, twoDigits, wallClock, yearOfSun, type Season } from './model'
 import { CITIES, cityOf, LATITUDES, nearestCity, spotOf, type LatitudeId, type Spot } from './places'
 import { Scene, type Bridge, type ClockFace, type Labels, type Live, type View } from './Scene'
 import { closestLatitude, MODES, readOldLink, type ModeId } from './share'
@@ -17,6 +17,7 @@ import { Wave } from './Wave'
 import './styles/earth.css'
 
 const FACES = ['now', 'west', 'dates'] as const
+type Chapter = ModeId
 /** Seconds on screen for one day, one year, or one year of noons. */
 const PACE = { opening: 80, day: 36, year: 27, clocks: 44, sky: 26, eight: 24 }
 const MINUTE = 60_000
@@ -36,7 +37,7 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
   const [dayStart, setDayStart] = useState(() => localMidnight(live.current.epoch, { lon: standing.lon, zone: standing.zone }))
   const [playing, setPlaying] = useState(false), [reset, setReset] = useState(0), [status, setStatus] = useState({ ready: false, failed: false })
   /** The clock view keeps real time until something is touched. */
-  const ticking = useRef(!arrived), touched = useRef(arrived), shownAt = useRef(0), owed = useRef(0), bridge = useRef<Bridge | null>(null), labels = useRef<Labels>(new Map())
+  const ticking = useRef(!arrived), touched = useRef(arrived), shownAt = useRef(0), owed = useRef(0), bridge = useRef<Bridge | null>(null), /** Looking up, the day runs to this moment and rests there. */ rest = useRef<number | null>(null), labels = useRef<Labels>(new Map())
   const year = new Date(epoch).getUTCFullYear(), yearStart = Date.UTC(year, 0, 1), yearSpan = Date.UTC(year + 1, 0, 1) - yearStart
   const say = (zh: string, en: string) => english ? en : zh, nameOf = (s: Spot) => s.name ? tx(s.name) : coordinates(s, english)
 
@@ -75,10 +76,12 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
         const y = new Date(l.epoch).getUTCFullYear(), days = Math.floor(owed.current += dt * 365 / PACE.eight); owed.current -= days; l.epoch += days * DAY
         if (new Date(l.epoch).getUTCFullYear() !== y) l.epoch -= Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)
       } else {
-        // Nights go by faster when looking up; the pole's one long day does not.
-        const dark = r.mode === 'sky' && r.place.lat < 80 && lookAtSun(r.place.lat, r.place.lon, sunAt(l.epoch)).alt < -9
-        l.epoch += dt * DAY / PACE[r.mode] * (dark ? 2.6 : 1)
-        if (l.epoch >= r.dayStart + DAY) { if (r.mode === 'sky') l.epoch -= DAY; else setDayStart(r.dayStart = run.current.dayStart = localMidnight(l.epoch + HOUR, r.place)) }
+        l.epoch += dt * DAY / PACE[r.mode]
+        if (r.mode === 'sky') {
+          // A shadow needs the Sun: the day stops at noon, and again before the Sun goes down. At the pole it goes round and round.
+          const [, dusk] = daylight(r.dayStart, r.place), end = rest.current ?? dusk
+          if (r.place.lat > 80) { if (l.epoch >= r.dayStart + DAY) l.epoch -= DAY } else if (l.epoch >= end) { l.epoch = end; rest.current = null; setEpoch(end); setPlaying(false) }
+        } else if (l.epoch >= r.dayStart + DAY) setDayStart(r.dayStart = run.current.dayStart = localMidnight(l.epoch + HOUR, r.place))
       }
     } else if (r.mode === 'clocks' && ticking.current) l.epoch = Date.now()
     if ((shownAt.current += dt) < .09) return
@@ -88,25 +91,25 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
   }, [])
 
   const lean = (to: number) => { tiltTo.current = to; if (still) { live.current.tilt = to; tiltTo.current = null; setTilt(to) } }
-  const begin = (next: ModeId) => { touched.current = true; controls.registerInteraction(); setOpening(false); setMode(next); setReset(n => n + 1); ticking.current = false; setPlaying(!still); if (next !== 'year') lean(TILT) }
+  const begin = (next: ModeId) => { touched.current = true; controls.registerInteraction(); setOpening(false); setMode(next); setReset(n => n + 1); ticking.current = false; rest.current = null; setPlaying(!still); if (next !== 'year') lean(TILT) }
   const toDay = (place: Spot = spot, at = opening ? live.current.epoch : Date.now()) => { begin('day'); setSpot(place); setDayStart(localMidnight(at, place)); go(at) }
   const toYear = (id: LatitudeId = 'beijing') => {
     begin('year'); setLatitude(id); lean(TILT)
     go(Date.UTC(new Date().getUTCFullYear(), 0, 1, 12))
   }
   const toClocks = () => { begin('clocks'); setPlaying(false); setFace('now'); ticking.current = true; const t = Date.now(); setDayStart(localMidnight(t, home)); go(t) }
-  /** Shows a whole day here, starting a little before sunrise. */
+  /** Shows the day from soon after sunrise until noon, when the shadow is what the title says. */
   const look = (id: LatitudeId, day?: number) => {
     begin('sky'); setLatitude(id); setEight(false)
-    const place = spotOf(id) as Spot & { zone: string }, when = day ?? (id === 'pole' ? seasons(new Date().getUTCFullYear()).jun : Date.now()), start = localMidnight(when, place), { rise } = riseAndSet(when, place)
-    setDayStart(start); go(still ? solarNoon(when, place) : Math.max(start, (rise ?? start + 4 * HOUR) - .7 * HOUR))
+    const place = spotOf(id) as Spot & { zone: string }, when = day ?? (id === 'pole' ? seasons(new Date().getUTCFullYear()).jun : Date.now()), start = localMidnight(when, place), noon = solarNoon(when, place)
+    rest.current = id === 'pole' ? null : noon; setDayStart(start); go(still ? noon : id === 'pole' ? start + 3 * HOUR : daylight(start, place)[0])
   }
-  const toEight = () => {
-    const place = spotOf(latitude), y = new Date(live.current.epoch).getUTCFullYear(), jan = Date.UTC(y, 0, 1, 12)
-    begin('sky'); setEight(true); go(latitude === 'pole' ? Date.UTC(y, 1, 26, 12) : solarNoon(jan, place) - ((solarNoon(jan, place) / MINUTE) % 5) * MINUTE)
+  /** One of the two days of the solstices, wherever the visitor stands. */
+  const solstice = (id: 'jun' | 'dec') => { const s = seasons(new Date().getUTCFullYear()), at = latitude === 'pole' || mode !== 'sky' ? 'beijing' : latitude; look(at, localMidnight(s[id], spotOf(at)) + DAY / 2) }
+  const toEight = (id: LatitudeId = latitude) => {
+    const place = spotOf(id), y = new Date(live.current.epoch).getUTCFullYear(), jan = Date.UTC(y, 0, 1, 12)
+    begin('sky'); setLatitude(id); setEight(true); go(id === 'pole' ? Date.UTC(y, 1, 26, 12) : solarNoon(jan, place) - ((solarNoon(jan, place) / MINUTE) % 5) * MINUTE)
   }
-  const enter = (next: ModeId) => next === 'day' ? toDay() : next === 'year' ? toYear() : next === 'clocks' ? toClocks() : look('beijing')
-
   const west = cityOf('kashgar')
   const toWest = () => { touched.current = true; ticking.current = false; setPlaying(false); setFace('west'); const t = solarNoon(Date.now(), west); setDayStart(localMidnight(t, home)); go(t) }
   const toDates = () => { ticking.current = false; setPlaying(false); setFace('dates'); const d = new Date(), t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 10, 30); setDayStart(localMidnight(t, home)); go(t) }
@@ -117,17 +120,14 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
     setSpot(place); setDayStart(localMidnight(live.current.epoch, place)); setOpening(false)
   }, [])
 
-  const whole = mode === 'year' || (mode === 'sky' && eight), at = whole ? (epoch - yearStart) / yearSpan : Math.min(1, Math.max(0, (epoch - dayStart) / DAY))
+  const whole = mode === 'year' || (mode === 'sky' && eight), [dawn, dusk] = mode === 'sky' && latitude !== 'pole' ? daylight(dayStart, spotOf(latitude)) : [dayStart, dayStart + DAY], at = whole ? (epoch - yearStart) / yearSpan : Math.min(1, Math.max(0, (epoch - dawn) / (dusk - dawn)))
   const slide = (x: number) => {
-    setPlaying(false); ticking.current = false
-    if (mode === 'sky' && eight) { const days = Math.min(364, Math.round(x * 365)); go(yearStart + days * DAY + (epoch - yearStart) % DAY) } else go(whole ? yearStart + Math.min(x, .9999) * yearSpan : dayStart + x * DAY)
+    setPlaying(false); ticking.current = false; rest.current = null
+    if (mode === 'sky' && eight) { const days = Math.min(364, Math.round(x * 365)); go(yearStart + days * DAY + (epoch - yearStart) % DAY) } else go(whole ? yearStart + Math.min(x, .9999) * yearSpan : dawn + x * (dusk - dawn))
   }
-  const play = () => { ticking.current = false; if (!playing && mode === 'clocks') setDayStart(localMidnight(live.current.epoch, home)); setPlaying(p => !p) }
-  const toggle = useRef(play); toggle.current = play
-  useEffect(() => {
-    const key = (e: globalThis.KeyboardEvent) => { if (e.code !== 'Space' || opening || (e.target as HTMLElement)?.closest('input,button,a,textarea')) return; e.preventDefault(); toggle.current() }
-    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key)
-  }, [opening])
+  const play = () => { ticking.current = false; rest.current = null; if (!playing && mode === 'sky' && !eight && at > .999) go(dawn); if (!playing && mode === 'clocks') setDayStart(localMidnight(live.current.epoch, home)); setPlaying(p => !p) }
+  // Links made before the day stayed in the light may carry a moment of the night.
+  useEffect(() => { if (mode === 'sky' && !eight && (epoch < dawn || epoch > dusk)) go(epoch < dawn ? dawn : dusk) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sun = sunAt(epoch, tilt), sky = useMemo(() => {
     const place = spotOf(latitude) as Spot & { name: string }, s = seasons(year), dates = { jun: localMidnight(s.jun, place), mar: localMidnight(s.mar, place), dec: localMidnight(s.dec, place) }
@@ -144,10 +144,22 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
   }, [sky, latitude])
   const day: SkyDay = marks.find(m => Math.abs(sky.dates[m.id] - dayStart) < 1.5 * DAY)?.id ?? 'other'
 
-  const other = day === 'jun' || (day === 'other' && sun.dec > 0) ? 'dec' as const : 'jun' as const
   const local = wallClock(epoch, standing), date = (d: Date, long = false) => english ? d.toLocaleDateString('en-GB', { day: 'numeric', month: long ? 'long' : 'short', timeZone: 'UTC' }) : `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日`
   const label = (id: string, more: Omit<Labels extends Map<string, infer L> ? L : never, 'el'> = {}) => (el: HTMLElement | null) => { if (el) labels.current.set(id, { el, ...more }); else labels.current.delete(id) }
   const aim = tiltTo.current ?? tilt, upright = aim < 1.5, natural = Math.abs(aim - TILT) < 4, moving = tiltTo.current !== null
+
+  const steps: Step<Chapter>[] = [
+    { id: 'open', chapter: 'year', title: tx('歪着转的地球'), enter: () => { touched.current = true; ticking.current = false; setOpening(true); setMode('day'); setPlaying(false); setReset(n => n + 1); lean(TILT); go(Date.now()) } },
+    { id: 'year', chapter: 'year', title: tx('离太阳最近，却在过冬天'), enter: () => toYear(), show: () => lean(0), seconds: natural ? 11 : 9 },
+    { id: 'jun', chapter: 'sky', title: tx('夏至，影子最短'), enter: () => solstice('jun'), seconds: 11 },
+    { id: 'dec', chapter: 'sky', title: tx('冬至，影子最长'), enter: () => solstice('dec'), seconds: 9 },
+    { id: 'eight', chapter: 'sky', title: tx('每天同一时刻拍一张，拍出一个 8'), enter: () => toEight(latitude === 'pole' ? 'beijing' : latitude), seconds: 16 },
+    { id: 'day', chapter: 'day', title: tx('转一天'), enter: () => toDay(spot, Date.now()), seconds: 12 },
+    { id: 'now', chapter: 'clocks', title: tx('对钟点'), enter: () => toClocks() },
+    { id: 'west', chapter: 'clocks', title: tx('喀什几点是正午'), enter: () => { begin('clocks'); toWest() } },
+    { id: 'dates', chapter: 'clocks', title: tx('同时过三个日期'), enter: () => { begin('clocks'); toDates() } },
+  ]
+  const here = opening ? 'open' : mode === 'sky' ? (eight ? 'eight' : day === 'dec' || (day === 'other' && sun.dec < 0) ? 'dec' : 'jun') : mode === 'clocks' ? face : mode
 
   return (
     <WorldStage id="earth-spin-orbit" label={tx('歪着转的地球')} controls={controls} shade="ends">
@@ -170,17 +182,13 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
       </div>
 
       {opening && (
-        <WorldTitle opening title={tx('歪着转的地球')} text={tx('夏天热，不是因为离太阳近。一月初，地球反而离太阳最近。')}>
-          <Action primary icon={Question} onClick={() => toYear()}>{tx('那为什么热')}</Action>
-          <Action icon={ArrowsClockwise} onClick={() => toDay()}>{tx('看它转一天')}</Action>
-        </WorldTitle>
+        <WorldTitle opening title={tx('歪着转的地球')} text={tx('夏天热，不是因为离太阳近。一月初，地球反而离太阳最近。')} />
       )}
       {mode === 'day' && !opening && dayTitle()}
       {mode === 'year' && (
         <>
           <WorldTitle kicker={say(`${date(new Date(epoch))} · 离太阳 ${(sun.km / 1e8).toFixed(3)} 亿公里`, `${date(new Date(epoch))} · ${(sun.km / 1e6).toFixed(1)} million km from the Sun`)} {...translated(yearLine(latitude, sun.lon, aim))}>
-            {natural && <Action primary icon={ArrowUp} onClick={() => lean(0)}>{tx('把地轴扶正')}</Action>}
-            {!natural && <Action primary icon={ArrowCounterClockwise} onClick={() => lean(TILT)}>{tx('歪回原来的样子')}</Action>}
+            {!natural && <Action outline icon={ArrowCounterClockwise} onClick={() => lean(TILT)}>{tx('歪回原来的样子')}</Action>}
             {upright && <Action icon={Planet} onClick={() => lean(90)}>{tx('让它躺着转')}</Action>}
           </WorldTitle>
           <Tabs label={tx('选择地点')} value={latitude} onChange={setLatitude} tabs={LATITUDES.map(id => ({ id, label: tx(spotOf(id).name) }))} />
@@ -191,12 +199,11 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
       {mode === 'sky' && (
         <>
           <WorldTitle kicker={eight ? (latitude === 'pole' ? say('北极点 · 每天同一时刻', 'North Pole · same time every day') : say(`${sky.place.name} · 每天 ${clockText(local)}`, `${tx(sky.place.name)} · ${clockText(local)} every day`)) : `${tx(sky.place.name)} · ${date(new Date(dayStart + offsetAt(dayStart, sky.place) * HOUR))}`} {...translated(eight ? eightLine(latitude) : skyLine(latitude, day, sun.dec))}>
-            {!eight && latitude !== 'pole' && <Action icon={SunHorizon} onClick={() => look(latitude, sky.dates[other] + DAY / 2)}>{tx(latitude === 'sydney' ? (other === 'jun' ? '看六月' : '看十二月') : other === 'jun' ? '看夏至' : '看冬至')}</Action>}
-            {!eight && <Action primary={latitude === 'pole'} icon={Camera} onClick={toEight}>{tx(latitude === 'pole' ? '快进一整年' : '每天同一时刻拍一张')}</Action>}
-            {eight && <Action icon={ArrowCounterClockwise} onClick={() => look(latitude)}>{tx('回到这一天')}</Action>}
-            {eight && latitude !== 'pole' && <Action primary icon={MapPin} onClick={() => { setLatitude('pole'); const y = new Date(live.current.epoch).getUTCFullYear(); go(Date.UTC(y, 1, 26, 12)); setPlaying(!still) }}>{tx('去北极点看这个 8')}</Action>}
+            {!eight && latitude !== 'pole' && day !== 'other' && <Action outline icon={SunHorizon} onClick={() => look(latitude)}>{tx('看今天')}</Action>}
+            {!eight && latitude === 'pole' && <Action outline icon={CalendarDots} onClick={() => toEight('pole')}>{tx('快进一整年')}</Action>}
+            {eight && latitude !== 'pole' && <Action outline icon={MapPin} onClick={() => { setLatitude('pole'); const y = new Date(live.current.epoch).getUTCFullYear(); go(Date.UTC(y, 1, 26, 12)); setPlaying(!still) }}>{tx('去北极点看这个 8')}</Action>}
           </WorldTitle>
-          <Tabs label={tx('选择地点')} value={latitude} onChange={id => eight ? (setLatitude(id), go(id === 'pole' ? Date.UTC(year, 1, 26, 12) : solarNoon(Date.UTC(year, 0, 1, 12), spotOf(id)))) : look(id)} tabs={LATITUDES.map(id => ({ id, label: tx(spotOf(id).name) }))} />
+          <Tabs label={tx('选择地点')} value={latitude} onChange={id => eight ? (setLatitude(id), go(id === 'pole' ? Date.UTC(year, 1, 26, 12) : solarNoon(Date.UTC(year, 0, 1, 12), spotOf(id)))) : look(id, id === 'pole' || day === 'other' ? undefined : dayStart + DAY / 2)} tabs={LATITUDES.map(id => ({ id, label: tx(spotOf(id).name) }))} />
         </>
       )}
       {!opening && <Transport label={tx(whole ? '一年里的哪一天' : '一天里的钟点')} value={at} step={whole ? .0005 : .0005} onChange={slide} playing={playing} onPlay={play} playLabel={tx(playing ? '暂停' : '播放')}
@@ -204,8 +211,8 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
       {mode === 'year' && <p className="eo-note" data-experience-overlay="true">{tx(natural ? '太阳和地球都放大了，距离没有按比例。' : '改动地轴以后，冰雪只是示意。')}</p>}
 
       {status.failed && <div className="eo-failed" role="status" data-experience-overlay="true">{tx('有几张图没有加载出来')}<Action onClick={() => bridge.current?.retry()}>{tx('重试')}</Action></div>}
-      <ModeBar label={tx('选择看法')} value={mode} onChange={enter} modes={[
-        { id: 'day', label: tx('转一天'), icon: GlobeHemisphereEast as Icon }, { id: 'year', label: tx('过一年'), icon: CalendarDots }, { id: 'clocks', label: tx('对钟点'), icon: Clock }, { id: 'sky', label: tx('抬头看'), icon: SunHorizon },
+      <StepBar world="earth-spin-orbit" label={tx('选择看法')} steps={steps} now={here} shown={!natural} chapters={[
+        { id: 'year', label: tx('过一年'), icon: CalendarDots }, { id: 'sky', label: tx('抬头看'), icon: SunHorizon }, { id: 'day', label: tx('转一天'), icon: GlobeHemisphereEast as Icon }, { id: 'clocks', label: tx('对钟点'), icon: Clock },
       ]} />
       <Hint>{tx(opening ? '拖动转着看 · 点地球选个地方' : mode === 'day' ? '点地球，换个地方' : mode === 'year' ? '抓住地轴上的金点，拖着试试' : mode === 'sky' ? '拖动转头看 · 滚轮或双指放大' : '拖动换个角度 · 滚轮或双指缩放')}</Hint>
       <Tools>
@@ -236,11 +243,7 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
       : face === 'dates' ? { title: say('钟只差一小时，日期差两天', 'One hour apart, two days apart'), text: say('帕果帕果和圣诞岛都在太平洋上，隔着两千多公里和一条日期线。每天只有一个小时，地球上同时过着三个日期。', 'Pago Pago and Kiritimati are 2,300 km apart in the Pacific, with the date line between them. For one hour a day, three dates are in use at once.') }
         : { title: say(`此刻，地球上有 ${clocks} 种钟点`, `Right now, Earth keeps ${clocks} different times`), text: say('正对太阳是正午，背过去是半夜。地球在钟盘里转，每个地方轮流过。', 'Facing the Sun it is noon; on the far side, midnight. The Earth turns inside the dial and every place takes its turn.') }
     return (
-      <WorldTitle kicker={face === 'now' && ticking.current ? say('现在', 'Now') : `${tx(home.name)} ${date(local)} ${clockText(local)}`} title={line.title} text={line.text}>
-        {face !== 'west' && <Action primary={face === 'now'} icon={Sun} onClick={toWest}>{tx('喀什几点是正午')}</Action>}
-        {face !== 'dates' && <Action primary={face === 'west'} icon={CalendarDots} onClick={toDates}>{tx('同时过三个日期')}</Action>}
-        {face === 'dates' && <Action icon={ArrowCounterClockwise} onClick={toClocks}>{tx('回到现在')}</Action>}
-      </WorldTitle>
+      <WorldTitle kicker={face === 'now' && ticking.current ? say('现在', 'Now') : `${tx(home.name)} ${date(local)} ${clockText(local)}`} title={line.title} text={line.text} />
     )
   }
 }

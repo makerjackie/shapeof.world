@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowClockwise, ArrowCounterClockwise, ArrowsOutLineHorizontal, Binoculars, CalendarDots, Eye, MapPin, MoonStars, PersonSimpleRun, SunHorizon } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowCounterClockwise, Binoculars, CalendarDots, Eye, MapPin, MoonStars, PersonSimpleRun, SunHorizon } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
@@ -18,13 +18,15 @@ import { ShadowSound } from './sound'
 import { touches } from './space'
 import { lunar2028, lunarStory } from './story'
 import { Theatre, chaseTime, chaseTrack, still, storyFor, tarifaStory, widest, yearOf, yearTime, type Live, type ModeId, type StepId } from './theatre'
-import { chase, chasePart, fromEarth, onMoon, scope, steps, under, type MoonPart, type UnderPart } from './words'
+import { beside, chase, chasePart, fromEarth, onMoon, scope, tilts, under, type MoonPart, type UnderPart } from './words'
 import './styles/Eclipses.css'
 
 const MODES = ['under', 'chase', 'tilt', 'moon', 'play'] as const
 const STEPS = ['far', 'new', 'flat', 'full'] as const
 const ECLIPSE_IDS = ECLIPSE_LIST.map(e => e.id)
 const SECOND = 1000, CHASE_SECONDS = 54, YEAR_SECONDS = 26
+/** Earth and Moon stand side by side for a moment, then the Moon goes out to where it belongs. */
+const STRETCH_SECONDS = 8.5
 
 const tarifa = (() => { let c: ReturnType<typeof contactsAt> = null; return () => (c ??= contactsAt(ECLIPSES['2027'], TARIFA.lat, TARIFA.lon))! })()
 /** The show opens a few seconds before the light goes out. */
@@ -46,7 +48,7 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
     const opening = mode === 'under' && !readBoolean(incoming, 'told', false)
     live.current = {
       mode, opening, scope: readBoolean(incoming, 'scope', false), at: readNumber(incoming, 'at', quiet ? darkest() : opensAt(), { min: 0, max: 1 }),
-      run: readNumber(incoming, 'run', chaseFrom(), { min: 0, max: 1 }), step: readOption(incoming, 'step', STEPS, 'far'), year: readNumber(incoming, 'year', quiet ? 1 : 0, { min: 0, max: 1 }),
+      run: readNumber(incoming, 'run', chaseFrom(), { min: 0, max: 1 }), step: readOption(incoming, 'step', STEPS, 'far'), stretch: quiet || arrived ? 1 : 0, year: readNumber(incoming, 'year', quiet ? 1 : 0, { min: 0, max: 1 }),
       from: readOption(incoming, 'from', ['moon', 'earth'] as const, 'moon'), lunar: readNumber(incoming, 'moon', lunarStory.progressOf(lunar2028.most), { min: 0, max: 1 }),
       eclipse, place: known ?? custom ?? PLACES[eclipse][0], play: readNumber(incoming, 'play', .5, { min: 0, max: 1 }), hand: still(), globe: still(), still: quiet, playing: !quiet && !arrived,
     }
@@ -86,12 +88,13 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
       if (l.mode === 'moon') move('lunar', lunarStory.seconds)
       if (l.mode === 'play') move('play', storyFor(l.eclipse, l.place.lat, l.place.lon)?.seconds ?? 30)
     }
+    if (l.mode === 'tilt' && l.step === 'far') l.stretch = l.still ? 1 : Math.min(1, l.stretch + delta / STRETCH_SECONDS)
     const ground = l.mode === 'under' || l.mode === 'play', light = ground && t ? t.sky.light : 1
     if (ground && l.playing && (light > 0) !== (h.light > 0) && Math.abs(light - h.light) < .02) sound.current?.bell(light > 0)
     h.light = light
     sound.current?.update({ where: ground ? 'ground' : l.mode === 'moon' ? 'moon' : 'space', light, sea: l.mode === 'under' || l.place.ground === 'sea', deep: ground ? Math.max(0, 1 - light * 40) : l.mode === 'moon' ? t?.lunar?.depth ?? 0 : 0 })
     h.clock += delta
-    if (h.clock > .1) { h.clock = 0; if (l.playing || l.mode !== 'tilt') show(old => old.at === l.at && old.run === l.run && old.year === l.year && old.lunar === l.lunar && old.play === l.play && old.playing === l.playing ? old : { ...l }) }
+    if (h.clock > .1) { h.clock = 0; show(old => old.at === l.at && old.stretch === l.stretch && old.run === l.run && old.year === l.year && old.lunar === l.lunar && old.play === l.play && old.playing === l.playing ? old : { ...l }) }
   }, [])
 
   useEffect(() => {
@@ -104,26 +107,41 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
   }, [tick, change])
   useEffect(() => { theatre.current?.plantStars(ECLIPSES[ui.mode === 'play' ? ui.eclipse : '2027'].t0) }, [ui.mode, ui.eclipse])
 
-  const enter = (mode: ModeId) => {
+  const enter = (mode: ModeId, from: State['from'] = 'moon') => {
     const l = live.current, playing = !calm
     if (mode === 'under') return change({ mode, opening: true, scope: false, at: calm ? darkest() : opensAt(), playing })
     if (mode === 'chase') return change({ mode, opening: false, run: l.mode === 'under' ? chaseFrom() : calm ? chaseFrom() : .02, playing })
-    if (mode === 'tilt') return change({ mode, step: 'far', year: 0, playing })
-    if (mode === 'moon') return change({ mode, from: 'moon', lunar: lunarStory.progressOf(calm ? lunar2028.most : sunGoesAt(lunar2028.partial[0], lunar2028.most) - 14 * 60 * SECOND), playing })
+    if (mode === 'moon') return change({ mode, from, hand: still(), lunar: lunarStory.progressOf(calm ? lunar2028.most : from === 'moon' ? sunGoesAt(lunar2028.partial[0], lunar2028.most) - 14 * 60 * SECOND : lunar2028.total[0] - 26 * 60 * SECOND), playing })
     change({ mode, scope: false, play: .5, playing: false })
   }
-  const watchSlowly = () => { change({ opening: false, scope: false, at: 0, playing: !calm }); theatre.current?.jump(true) }
+  /** The last light goes, first to the bare eye, then through a telescope. */
+  const watch = (near: boolean, at = calm ? darkest() : tarifaStory().progressOf(tarifa().inStart! - (near ? 20 : 75) * SECOND)) => { const was = live.current.mode; change({ mode: 'under', opening: false, scope: near, hand: still(), at, playing: !calm }); if (was === 'under') theatre.current?.jump(true) }
   const step = (next: StepId) => {
-    const l = live.current, sameYear = (next === 'flat' && l.step === 'new') || (next === 'new' && l.step === 'flat')
-    change({ step: next, ...(next === 'far' ? {} : { year: calm || sameYear || next === 'flat' ? 1 : 0, playing: !calm && !sameYear && next !== 'flat' }) })
+    const l = live.current, sameYear = l.mode === 'tilt' && ((next === 'flat' && l.step === 'new') || (next === 'new' && l.step === 'flat'))
+    change({ mode: 'tilt', step: next, ...(next === 'far' ? { stretch: calm ? 1 : 0, year: 0 } : { year: calm || sameYear || next === 'flat' ? 1 : 0, playing: !calm && !sameYear && next !== 'flat' }) })
   }
   const slide = (key: 'at' | 'run' | 'year' | 'lunar' | 'play') => (value: number) => { const far = Math.abs(live.current[key] - value) > .02; change({ [key]: value, playing: false }); if (far) theatre.current?.jump() }
   const toggle = (key: 'at' | 'run' | 'year' | 'lunar' | 'play') => () => { const l = live.current; if (!l.playing && l[key] >= .999) { change({ [key]: 0, playing: true }); theatre.current?.jump(true) } else change({ playing: !l.playing }) }
   const choose = (eclipse: State['eclipse']) => { change({ eclipse, place: PLACES[eclipse][0], play: .5, playing: false, globe: still() }); theatre.current?.jump(true) }
   const settle = (place: Place) => { change({ place, play: .5, playing: false }); theatre.current?.jump(true) }
 
+  const route: Step<ModeId>[] = [
+    { id: 'open', chapter: 'under', title: tx('站进月亮的影子里'), enter: () => enter('under'), seconds: 12 },
+    { id: 'watch', chapter: 'under', title: tx('天黑了'), enter: () => watch(false), seconds: 34 },
+    { id: 'scope', chapter: 'under', title: tx('望远镜'), enter: () => watch(true), seconds: 26 },
+    { id: 'chase', chapter: 'chase', title: tx('追影子'), enter: () => enter('chase'), seconds: 40 },
+    { id: 'far', chapter: 'tilt', title: tx(tilts.far.title), enter: () => step('far'), seconds: 13 },
+    { id: 'new', chapter: 'tilt', title: tx(tilts.new.title), enter: () => step('new'), seconds: 27 },
+    { id: 'flat', chapter: 'tilt', title: tx(tilts.flat.title), enter: () => step('flat'), seconds: 9 },
+    { id: 'full', chapter: 'tilt', title: tx(tilts.full.title), enter: () => step('full'), seconds: 27 },
+    { id: 'moon', chapter: 'moon', title: tx('站在月亮上'), enter: () => enter('moon'), seconds: 30 },
+    { id: 'earth', chapter: 'moon', title: tx('从地球看'), enter: () => enter('moon', 'earth'), seconds: 24 },
+    { id: 'play', chapter: 'play', title: tx('自己试'), enter: () => enter('play'), seconds: 12 },
+  ]
+  const here = ui.mode === 'under' ? (ui.opening ? 'open' : ui.scope ? 'scope' : 'watch') : ui.mode === 'tilt' ? ui.step : ui.mode === 'moon' && ui.from === 'earth' ? 'earth' : ui.mode
   const label = (id: string, text: string, side = false) => <span key={id} className="ecl-mark" data-side={side || undefined} data-arrow={id === 'sun' || undefined} data-wide={id === 'gap' || undefined} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}><i />{text}</span>
   const playLabel = tx(ui.playing ? '暂停' : '播放')
+  const tilt = ui.step === 'far' && ui.stretch < .3 ? beside : tilts[ui.step]
   const dark = ui.mode === 'under' ? partOf(tarifaStory().timeAt(ui.at)) : 'bite'
 
   return (
@@ -140,13 +158,11 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
 
       {ui.mode === 'under' && ui.opening && (
         <WorldTitle opening kicker={tx('2027 年 8 月 2 日 · 西班牙塔里法')} title={tx('站进月亮的影子里')} text={tx('月亮的影子从大西洋上扫过来，每秒一公里多。大白天几秒就黑，一黑四分多钟。')}>
-          <Action primary icon={PersonSimpleRun} onClick={() => enter('chase')}>{tx('追上影子')}</Action>
-          <Action icon={Eye} onClick={watchSlowly}>{tx('从头慢慢看')}</Action>
+          <Action outline icon={Eye} onClick={() => watch(false, 0)}>{tx('从头慢慢看')}</Action>
         </WorldTitle>
       )}
       {ui.mode === 'under' && !ui.opening && (
         <>
-          <Tabs label={tx('怎么看')} value={ui.scope ? 'scope' : 'eye'} onChange={id => change({ scope: id === 'scope', hand: still() })} tabs={[{ id: 'eye', label: tx('抬头看') }, { id: 'scope', label: tx('望远镜') }]} />
           <WorldTitle title={tx((ui.scope ? scope : under)[dark].title)} text={tx((ui.scope ? scope : under)[dark].text)}><Facts items={underFacts()} /></WorldTitle>
           <Transport label={tx('日食走到哪里')} value={ui.at} playing={ui.playing} onPlay={toggle('at')} playLabel={playLabel} onChange={slide('at')} start={tx('开始')} end={tx('结束')} note={tx(dark === 'dark' ? (ui.scope ? '只有全黑的这几分钟可以直接看' : '只有全黑的这几分钟可以直接看 · 日月画大了') : (ui.scope ? '没全黑时直接看会伤眼睛，要戴日食眼镜' : '没全黑时直接看会伤眼睛，要戴日食眼镜 · 日月画大了'))} />
         </>
@@ -156,12 +172,9 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
 
       {ui.mode === 'tilt' && (
         <>
-          <Tabs label={tx('怎么看')} value={ui.step} onChange={step} tabs={STEPS.map(id => ({ id, label: tx(steps[id].tab) }))} />
-          <WorldTitle title={tx(steps[ui.step].title)} text={tx(steps[ui.step].text)}>
+          <WorldTitle title={tx(tilt.title)} text={tx(tilt.text)}>
             <Facts items={tiltFacts()} />
-            {ui.step === 'far' && <Action primary icon={CalendarDots} onClick={() => step('new')}>{tx('看完一整年')}</Action>}
-            {ui.step === 'new' && ui.year > .97 && <Action primary icon={ArrowsOutLineHorizontal} onClick={() => step('flat')}>{tx('把路放平试试')}</Action>}
-            {ui.step === 'flat' && <Action primary icon={ArrowCounterClockwise} onClick={() => step('new')}>{tx('变回真实的样子')}</Action>}
+            {ui.step === 'flat' && <Action outline icon={ArrowCounterClockwise} onClick={() => step('new')}>{tx('变回真实的样子')}</Action>}
           </WorldTitle>
           {ui.step !== 'far' && <Transport label={tx('一年里的日子')} value={ui.year} playing={ui.playing} onPlay={toggle('year')} playLabel={playLabel} onChange={slide('year')} readout={monthText(yearTime(ui.step, ui.year))} note={tx(ui.step === 'full' ? '橙色：碰到影子 · 蓝色：错过' : '橙色：落到地球 · 蓝色：错过')} />}
         </>
@@ -170,13 +183,13 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
       {ui.mode === 'moon' && moonView()}
       {ui.mode === 'play' && playView()}
 
-      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[
+      <StepBar world="eclipses" label={tx('选择体验')} steps={route} now={here} chapters={[
         { id: 'under', label: tx('影子里'), icon: SunHorizon }, { id: 'chase', label: tx('追影子'), icon: PersonSimpleRun }, { id: 'tilt', label: tx('每个月'), icon: CalendarDots },
         { id: 'moon', label: tx('红月亮'), icon: MoonStars }, { id: 'play', label: tx('自己试'), icon: MapPin },
       ]} />
       <Hint>{tx(ui.mode === 'under' || ui.mode === 'moon' ? '拖动，朝四周看' : ui.mode === 'play' ? '拖动天空或地球 · 点地球换地方' : '拖动旋转 · 滚轮或双指缩放')}</Hint>
       <Tools>
-        {ui.mode === 'play' && <Tool icon={Binoculars} label={tx('望远镜')} pressed={ui.scope} onClick={() => change({ scope: !live.current.scope, hand: still() })} />}
+        {(ui.mode === 'play' || (ui.mode === 'under' && !ui.opening)) && <Tool icon={Binoculars} label={tx('望远镜')} pressed={ui.scope} onClick={() => change({ scope: !live.current.scope, hand: still() })} />}
         <Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still(), globe: still() })} />
       </Tools>
     </WorldStage>
@@ -204,7 +217,7 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
   }
 
   function tiltFacts(): Fact[] {
-    if (ui.step === 'far') { const m = widest(); return [[tx('地球到月亮'), distance(m.moon.length() * KM_PER_UNIT), ''], [tx('影子偏开'), distance(Math.abs(m.miss) * KM_PER_UNIT), ''], [tx('月亮的路斜了'), '5.1', '°']] }
+    if (ui.step === 'far') { if (ui.stretch < .9) return []; const m = widest(); return [[tx('地球到月亮'), distance(m.moon.length() * KM_PER_UNIT), ''], [tx('影子偏开'), distance(Math.abs(m.miss) * KM_PER_UNIT), ''], [tx('月亮的路斜了'), '5.1', '°']] }
     const list = yearOf(ui.step, ui.step === 'flat' ? 0 : 1).filter(m => m.time <= yearTime(ui.step, ui.year)), hits = list.filter(touches).length
     return [[tx(ui.step === 'full' ? '满月' : '新月'), list.length, english ? '' : tx('次')], [tx(ui.step === 'full' ? '月食' : '日食'), hits, english ? '' : tx('次')]]
   }
@@ -213,11 +226,10 @@ export function Eclipses({ controls }: { controls: ExperienceControls }) {
     const time = lunarStory.timeAt(ui.lunar), { total, partial } = lunar2028, shade = moonShade(time), dark = ui.from === 'moon' ? shade.hidden >= 1 : time >= total[0] && time <= total[1], part: MoonPart = dark ? 'dark' : time < lunar2028.most ? 'before' : 'after', words = (ui.from === 'moon' ? onMoon : fromEarth)[part]
     return (
       <>
-        <Tabs label={tx('怎么看')} value={ui.from} onChange={from => change({ from, hand: still() })} tabs={[{ id: 'moon', label: tx('站在月亮上') }, { id: 'earth', label: tx('从地球看') }]} />
         <WorldTitle kicker={tx('2028 年跨年夜 · 中国看得到')} title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[ui.from === 'moon' ? [tx('太阳被挡住'), percent(shade.hidden), '%'] : [tx('月亮进了影子'), percent(shade.dark), '%'], [tx('整个变红'), '71', tx('分钟')], [tx('全程'), clock(partial[1] - partial[0], true), '']]} />
         </WorldTitle>
-        <Transport label={tx('月食走到哪里')} value={ui.lunar} playing={ui.playing} onPlay={toggle('lunar')} playLabel={playLabel} onChange={slide('lunar')} readout={lunarClock(time)} note={tx(ui.from === 'moon' ? '红圈画粗了些，灯光调亮了，月面是画的' : '圆圈是地球影子的边')} />
+        <Transport label={tx('月食走到哪里')} value={ui.lunar} playing={ui.playing} onPlay={toggle('lunar')} playLabel={playLabel} onChange={slide('lunar')} readout={lunarClock(time)} note={tx(ui.from === 'moon' ? '红圈画粗了些，灯光调亮了，小坑是添上去的' : '圆圈是地球影子的边')} />
       </>
     )
   }

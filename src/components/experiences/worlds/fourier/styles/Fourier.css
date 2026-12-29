@@ -16,3 +16,10 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .fo-facts dd { font-size: 18px; }
 }
+/* The smallest phones held sideways: keep the words in their own half, off the paper. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  :where([data-world-id='fourier']) .wk .wk-title, :where([data-world-id='fourier']) .wk .wk-title.is-opening { max-width: 41cqw; }
+  :where([data-world-id='fourier']) .wk .wk-title.is-opening { top: calc(var(--wk-top) - 8px); }
+  :where([data-world-id='fourier']) .wk .wk-title.is-opening h1 { font-size: 26px; }
+  :where([data-world-id='fourier']) .wk .is-opening .wk-actions { margin-top: 10px; }
+}

@@ -80,14 +80,21 @@ export type Twin = {
   parts: number
   /** A little longer than the first world lasts. */
   until: number
-  /** The days worth showing: the start, the first difference, scorched land beside frozen land, and the end. The film skips the rest. */
+  /** The days worth showing: a last look at two equal skies, the first difference, day beside night, and the end. The film skips the rest. */
   film: [number, number][]
+  /** Where the film starts, a few days before the skies part. Everything earlier looks the same on both sides. */
+  from: number
+  /** One day that tells it all, for those who do not want the picture to move. */
+  shows: number
 }
+/** Days on which the left world has a sun well up and the right one has none. */
+const contrasts: ([number, number] | null)[] = [null, [1000, 1019], [648, 666]], telling = [1040.5, 1010, 657]
 const twins: (Twin | undefined)[] = []
 export function twin(k: number): Twin {
   return (twins[k] ??= (() => {
     const sky = new Sky(new Course(moved(START, 2, nudges[k]), LONGEST, AFTER), spin)
-    const parts = partings[k], { last, endsAt } = mainSky().course, until = Math.min(last + 24, sky.course.last); return { sky, parts, until, film: [[0, 9], ...(k ? [[parts - 6, parts + 20], [908, 936]] as [number, number][] : []), [endsAt - (k ? 6 : 15), until]] }
+    const parts = partings[k], { last, endsAt } = mainSky().course, until = Math.min(last + 24, sky.course.last), beside = contrasts[k]
+    const film: [number, number][] = beside ? [[parts - 3, parts + 7], beside, [endsAt - 4, until]] : [[parts - 5, until]]; return { sky, parts, until, film, from: film[0][0], shows: telling[k] }
   })())
 }
 

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowClockwise, ArrowCounterClockwise, Bird, CastleTurret, MusicNotes, PencilLine, Plus, ShareNetwork, SpeakerHigh, SpeakerSlash, Waves } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowCounterClockwise, Bird, CastleTurret, MusicNotes, PencilLine, ShareNetwork, SpeakerHigh, SpeakerSlash, Waves } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption, readPattern, type ShareState } from '~/lib/share-state'
@@ -12,12 +12,14 @@ import { CRANE } from './crane'
 import { PIECE, PIECES, unpack } from './doodle'
 import { Voice } from './sound'
 import { METRE, MODES, MOST, still, Theatre, type Live, type ModeId } from './theatre'
-import { share } from './tones'
+import { share, type ToneId } from './tones'
 import './styles/Fourier.css'
 
 const START: Record<ModeId, number> = { crane: MOST.crane, draw: 999, sound: MOST.sound, tide: MOST.tide, wall: 12 }
 /** The slider gives the first circles as much room as the last hundred. */
 const toSlider = (n: number, most: number) => (most > 40 ? Math.log(n) / Math.log(most) : n), fromSlider = (v: number, most: number) => Math.max(1, Math.min(most, Math.round(most > 40 ? most ** v : v)))
+/** One line through the whole desk. The modes of older links are its chapters. */
+type StepId = 'open' | 'one' | 'draw' | 'flute' | 'violin' | 'moon' | 'sun' | 'port' | 'wall'
 const size = (i: number) => Math.hypot(CRANE[i * 3 + 1], CRANE[i * 3 + 2])
 
 export function Fourier({ controls }: { controls: ExperienceControls }) {
@@ -28,7 +30,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
     const mode = readOption(incoming, 'mode', MODES, 'crane'), mine = mode === 'draw' ? unpack(Array.from({ length: PIECES }, (_, i) => readPattern(incoming, `d${i}`, new RegExp(`^[\\w-]{1,${PIECE}}$`), '')).join(''), readBoolean(incoming, 'back', false)) : null
     live.current = { mode, opened: readBoolean(incoming, 'opened', arrived), playing: !worldPrefersReducedMotion(), n: Math.round(readNumber(incoming, 'n', START[mode], { min: 1, max: 999 })), tone: readOption(incoming, 'tone', ['flute', 'violin'], 'flute'), mine, hand: still(), still: worldPrefersReducedMotion() }
   }
-  const [ui, show] = useState<Live>(() => ({ ...live.current })), [gift, setGift] = useState(() => !!live.current.mine), [missed, setMissed] = useState(false), [drawing, setDrawing] = useState(false), [told, setTold] = useState({ clock: 0, height: 0 }), [loud, setLoud] = useState(false), [broken, setBroken] = useState(false), [life, setLife] = useState(0)
+  const [ui, show] = useState<Live>(() => ({ ...live.current })), [gift, setGift] = useState(() => !!live.current.mine), [missed, setMissed] = useState(false), [drawing, setDrawing] = useState(false), [told, setTold] = useState({ clock: 0, height: 0 }), [loud, setLoud] = useState(false), [broken, setBroken] = useState(false), [life, setLife] = useState(0), [grown, setGrown] = useState(false)
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.still = calm }, [calm])
   const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), theatre = useRef<Theatre | null>(null), days = useRef<HTMLDivElement>(null), voice = useRef<Voice | null>(null), growing = useRef(0)
@@ -65,15 +67,30 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
   useEffect(() => { voice.current?.set(ui.tone, n) }, [ui.tone, n])
 
   const hush = () => { if (voice.current?.on) voice.current.stop(); setLoud(false) }
-  const enter = (mode: ModeId) => { if (mode === live.current.mode) return; window.clearInterval(growing.current); hush(); setMissed(false); change({ mode, hand: still(), playing: !live.current.still, opened: true, n: mode === 'draw' ? 999 : START[mode] }) }
+  /** Clears the desk of whatever the last step left on it and lays out the next one. */
+  const enter = (mode: ModeId, patch: Partial<Live> = {}) => { window.clearInterval(growing.current); hush(); setMissed(false); setGrown(false); change({ mode, hand: still(), playing: !live.current.still, opened: true, n: mode === 'draw' ? 999 : START[mode], ...patch }) }
   /** Takes the wheels off, or puts them back, one after another. */
-  const sweep = (to: number, seconds: number) => {
+  const sweep = (to: number, seconds: number, most: number) => {
     window.clearInterval(growing.current); if (live.current.still) { change({ n: to }); return }
-    const a = toSlider(live.current.n, MOST.crane), b = toSlider(to, MOST.crane), t0 = performance.now(); let last = -1
-    growing.current = window.setInterval(() => { const t = Math.min(1, (performance.now() - t0) / 1000 / seconds), n = fromSlider(a + (b - a) * t, MOST.crane); if (n !== last) change({ n: last = n }); if (t >= 1) window.clearInterval(growing.current) }, 40)
+    const a = toSlider(live.current.n, most), b = toSlider(to, most), t0 = performance.now(); let last = -1
+    growing.current = window.setInterval(() => { const t = Math.min(1, (performance.now() - t0) / 1000 / seconds), n = fromSlider(a + (b - a) * t, most); if (n !== last) change({ n: last = n }); if (t >= 1) window.clearInterval(growing.current) }, 40)
   }
-  const pick = (v: number) => { window.clearInterval(growing.current); change({ n: fromSlider(v, most) }) }
+  const pick = (v: number) => { window.clearInterval(growing.current); if (shown) setGrown(true); change({ n: fromSlider(v, most) }) }
   const play = () => { voice.current ??= new Voice(live.current.tone, Math.min(live.current.n, MOST.sound)); voice.current.set(live.current.tone, Math.min(live.current.n, MOST.sound)); setLoud(voice.current.toggle()) }
+  const tone = (id: ToneId) => { const same = live.current.mode === 'sound'; enter('sound', { tone: id }); if (same) theatre.current?.retune() }
+  const steps: Step<ModeId>[] = [
+    { id: 'open', chapter: 'crane', title: tx('只会转圈的圆，\u200b怎么画出一只鹤？'), enter: () => enter('crane', { opened: false }) },
+    { id: 'one', chapter: 'crane', title: tx('一个圆，只会画圆'), enter: () => { const from = live.current.mode === 'crane' ? live.current.n : 1; enter('crane', { n: from }); sweep(1, 2.4, MOST.crane) }, show: () => { setGrown(true); sweep(MOST.crane, 14, MOST.crane) }, seconds: grown ? 18 : 6 },
+    { id: 'draw', chapter: 'draw', title: tx('一笔画个东西'), enter: () => enter('draw'), show: () => theatre.current?.sampleCat(), seconds: ui.mine ? 14 : 6 },
+    { id: 'flute', chapter: 'sound', title: tx('长笛'), enter: () => tone('flute') },
+    { id: 'violin', chapter: 'sound', title: tx('小提琴'), enter: () => tone('violin') },
+    { id: 'moon', chapter: 'tide', title: tx('第一个圆，是月亮'), enter: () => enter('tide', { n: 1 }) },
+    { id: 'sun', chapter: 'tide', title: tx('第二个圆，是太阳'), enter: () => enter('tide', { n: 2 }) },
+    { id: 'port', chapter: 'tide', title: tx('有台机器，专门算潮水'), enter: () => enter('tide') },
+    { id: 'wall', chapter: 'wall', title: tx('圆想画一堵城墙'), enter: () => enter('wall', { n: 3 }), show: () => { setGrown(true); sweep(MOST.wall, 9, MOST.wall) }, seconds: grown ? 13 : 6 },
+  ]
+  const here: StepId = ui.mode === 'crane' ? (ui.opened ? 'one' : 'open') : ui.mode === 'sound' ? ui.tone : ui.mode === 'tide' ? (n === 1 ? 'moon' : n === 2 ? 'sun' : 'port') : ui.mode
+  const shown = here === 'draw' ? !!ui.mine : here === 'one' ? grown || n >= 90 : grown || n >= 25
   /** The shell's own share panel makes the link; this presses its button. */
   const send = () => { for (const b of document.querySelectorAll<HTMLElement>('.experience-share-button')) if (b.offsetParent) { b.click(); return } }
   const bar = (words: { label: string; start: string; end: string; note?: string }) => <Transport label={tx(words.label)} value={toSlider(n, most)} min={most > 40 ? 0 : 1} max={most > 40 ? 1 : most} step={most > 40 ? 0.002 : 1} onChange={pick} playing={ui.playing} onPlay={() => change({ playing: !ui.playing })} playLabel={tx(ui.playing ? '暂停' : '播放')} start={tx(words.start)} end={tx(words.end)} readout={n === 1 ? tx('1 个圆') : say('{n} 个圆', { n })} note={words.note && tx(words.note)} />
@@ -93,7 +110,7 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
       {ui.mode === 'sound' && soundView()}
       {ui.mode === 'tide' && tideView()}
       {ui.mode === 'wall' && wallView()}
-      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[{ id: 'crane', label: tx('画一只鹤'), icon: Bird }, { id: 'draw', label: tx('你来画'), icon: PencilLine }, { id: 'sound', label: tx('听声音'), icon: MusicNotes }, { id: 'tide', label: tx('算潮水'), icon: Waves }, { id: 'wall', label: tx('画城墙'), icon: CastleTurret }]} />
+      <StepBar world="fourier" label={tx('选择体验')} steps={steps} now={here} shown={shown} chapters={[{ id: 'crane', label: tx('画一只鹤'), icon: Bird }, { id: 'draw', label: tx('你来画'), icon: PencilLine }, { id: 'sound', label: tx('听声音'), icon: MusicNotes }, { id: 'tide', label: tx('算潮水'), icon: Waves }, { id: 'wall', label: tx('画城墙'), icon: CastleTurret }]} />
       {!(ui.mode === 'draw' && !ui.mine) && <Hint>{tx(ui.mode === 'wall' ? '拖动放大镜 · 拨动轮子' : '拨动大轮子 · 拖动转视角')}</Hint>}
       <Tools><Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() })} /></Tools>
     </WorldStage>
@@ -102,25 +119,24 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
   function openingView() {
     return (
       <WorldTitle opening kicker={tx('一台只会转圈的机器')} title={tx('只会转圈的圆，\u200b怎么画出一只鹤？')} text={tx('200 个黄铜轮子，一个钉在一个的边上，每个都只会匀速转圈。笔跟着最后那个走，就画出了《瑞鹤图》里的一只鹤。那是宋徽宗九百年前的画。')}>
-        <Action primary icon={ArrowCounterClockwise} onClick={() => { change({ opened: true, n: MOST.crane, playing: !live.current.still, hand: still() }); sweep(1, 3) }}>{tx('拆到只剩一个圆')}</Action>
-        <Action icon={PencilLine} onClick={() => enter('draw')}>{tx('我来画一笔')}</Action>
+        <Action outline icon={PencilLine} onClick={() => enter('draw')}>{tx('我来画一笔')}</Action>
       </WorldTitle>
     )
   }
   function craneView() {
     const [title, text] = n === 1 ? ['一个圆，只会画圆', '再加几个，看它什么时候变成鹤。'] : n < 6 ? ['几个圆，像个飞镖', '第二个圆钉在第一个的边上，自己也在转。圆就变了形。'] : n < 14 ? ['咦，像只飞鼠', '每加一个圆，线就能多拐几个弯。'] : n < 36 ? ['脖子和翅膀出来了', '最大的二三十个圆，就把样子定下了。'] : n < 90 ? ['开始长羽毛', '再加上去的圆都很小，只管细处。'] : ['这才是鹤', '大圆定样子，小圆定细节。每个圆自己什么也不会，只会转。']
-    return <><WorldTitle title={tx(title)} text={tx(text)}>{n > 1 && <Facts items={[[tx('最小的圆'), `1/${Math.round(size(0) / size(n - 1))}`, tx('个大圆')]]} />}{n === 1 ? <Action primary icon={Plus} onClick={() => sweep(MOST.crane, 14)}>{tx('一个一个加回去')}</Action> : n === MOST.crane && <Action icon={ArrowCounterClockwise} onClick={() => sweep(1, 3)}>{tx('拆到只剩一个圆')}</Action>}</WorldTitle>{bar({ label: '圆的个数', start: '1', end: '200' })}</>
+    return <><WorldTitle title={tx(title)} text={tx(text)}>{n > 1 && <Facts items={[[tx('最小的圆'), `1/${Math.round(size(0) / size(n - 1))}`, tx('个大圆')]]} />}{n === MOST.crane && grown && <Action outline icon={ArrowCounterClockwise} onClick={() => { setGrown(false); sweep(1, 3, MOST.crane) }}>{tx('拆到只剩一个圆')}</Action>}</WorldTitle>{bar({ label: '圆的个数', start: '1', end: '200' })}</>
   }
   function drawView() {
     if (!ui.mine) return (
       <WorldTitle title={tx(drawing ? '别抬手，一笔画完' : missed ? '太小了，画大一点' : '一笔画个东西')} text={tx(drawing ? '松开手，机器就把它拆成圆。' : '名字、小猫、爱心，都行。用手指或鼠标在纸上画，中间别抬手。')}>
-        {!drawing && <Action icon={PencilLine} onClick={() => theatre.current?.sampleCat()}>{tx('不会画？先看它画只猫')}</Action>}
+        {!drawing && <Action outline icon={PencilLine} onClick={() => theatre.current?.sampleCat()}>{tx('不会画？先看它画只猫')}</Action>}
       </WorldTitle>
     )
     return (
       <>
         <WorldTitle title={gift && n === own ? tx('有人画了这个，送给你') : n < own * 0.12 ? tx('圆太少，只记得大概') : say('你的画，是 {n} 个圆', { n: own })} text={tx(gift ? '链接里没有图片，只有这些圆。机器照着转，就画出来了。' : '链接里装的就是这些圆。发给朋友，对方打开，就能看见机器在画你的画。')}>
-          <Action primary icon={gift ? PencilLine : ShareNetwork} onClick={gift ? again : send}>{tx(gift ? '我也画一张' : '发给朋友')}</Action>
+          <Action outline icon={gift ? PencilLine : ShareNetwork} onClick={gift ? again : send}>{tx(gift ? '我也画一张' : '发给朋友')}</Action>
           <Action icon={gift ? ShareNetwork : ArrowCounterClockwise} onClick={gift ? send : again}>{tx(gift ? '发给朋友' : '再画一张')}</Action>
         </WorldTitle>
         {bar({ label: '圆的个数', start: '1', end: String(own) })}
@@ -132,9 +148,8 @@ export function Fourier({ controls }: { controls: ExperienceControls }) {
     const flute = ui.tone === 'flute', [title, text] = n <= 2 ? ['像隔着一堵墙', '拿掉转得快的圆，声音就闷了。墙也是这样：快的挡得住，慢的挡不住，所以隔壁放歌，你只听见咚咚咚。'] : flute ? ['长笛，三个圆就很像了', '声音也是圆加起来的。转得最慢的圆定下音的高低，后面的圆决定听着像谁。'] : ['小提琴，多了一串小圆', '同一个音，同样的高低。差别在后面这些转得快的圆。']
     return (
       <>
-        <Tabs label={tx('乐器')} value={ui.tone} onChange={tone => { change({ tone }); theatre.current?.retune() }} tabs={[{ id: 'flute', label: tx('长笛') }, { id: 'violin', label: tx('小提琴') }]} />
         <WorldTitle title={tx(title)} text={tx(text)}>
-          <Action primary icon={loud ? SpeakerSlash : SpeakerHigh} onClick={play}>{tx(loud ? '停下' : '听一听')}</Action>
+          <Action outline icon={loud ? SpeakerSlash : SpeakerHigh} onClick={play}>{tx(loud ? '停下' : '听一听')}</Action>
           <Facts items={[[tx('占了原来声音的'), `${(share(ui.tone, n) * 100).toFixed(0)}%`, '']]} />
         </WorldTitle>
         {bar({ label: '留下几个圆', start: '慢的', end: '快的', note: '画面放慢了约一千倍，声音是这些圆现场加出来的' })}

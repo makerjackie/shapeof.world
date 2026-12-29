@@ -77,9 +77,6 @@
   "个地球半径外": "Earth radii",
   "环往南推到": "Ring reaches",
   "磁纬": "magnetic lat.",
-  "怎么看": "Point of view",
-  "从侧面看": "From the side",
-  "从北极上空看": "Above the pole",
   "2024 年 5 月": "May 2024",
   "磁暴走到哪里": "Time in the storm",
   "世界时 · 强弱是实测的，环的样子是画的": "UT · strength is measured, the ring is drawn",
@@ -97,7 +94,6 @@
   "绿光被地球挡在了地平线下面，只露出更高的红光，很淡。2024 年 5 月 11 日夜里，有人在怀柔的慕田峪长城上拍到过。": "The Earth hides the green below the horizon and only the higher red light shows, faintly. On the night of 11 May 2024 people photographed it from the Great Wall at Mutianyu.",
   "今晚看不到": "Not tonight",
   "环离这里太远，连最高的红光也在地平线下面。把太阳风调强一点。": "The ring is too far away, and even the highest red light is below the horizon. Turn up the solar wind.",
-  "站在哪里": "Where you stand",
   "光环离这里": "Ring is away by",
   "红光顶最高到": "Red reaches up to",
   "红光顶在地平线下": "Red top is below by",
@@ -134,5 +130,6 @@
   "这么淡的红光，眼睛在暗处看不出来。相机开着快门攒几秒，才拍得到。2024 年 5 月在日本青森，相机拍到 70° 高，肉眼只看到 20°。": "Red light this faint is lost on the eye in the dark. A camera has to gather it for a few seconds. In Aomori, Japan, in May 2024, cameras caught it 70° up, but people saw it only to 20°.",
   "红光顶，400 公里高": "Top of the red, 400 km up",
   "绿光，110 公里高": "Green, 110 km up",
-  "绿光在地平线下面": "Green is below the horizon"
+  "绿光在地平线下面": "Green is below the horizon",
+  "北纬": "N"
 }

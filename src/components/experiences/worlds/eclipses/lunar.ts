@@ -68,11 +68,11 @@ void main() {
   // The ring: every sunrise and sunset on Earth at once.
   vec3 ring = texture2D(uRing, vec2(turn, .5)).rgb; float edge = r - 1., thick = max(.0085, px * 1.1);
   c += ring * uOpen * (edge > 0. ? exp(-edge / thick) : exp(edge / (thick * .55)) ) * 1.15;
-  // Ground.
+  // Ground, lifted a little so that its craters show above the controls.
   if (uGroundOn > 0.) {
-    vec2 g = vec2((deg.x + uPan) / 16. * uGrain + .58, (deg.y * uGrain + 5.6) / 7.6); vec4 t = texture2D(uGround, vec2(1. - abs(mod(g.x, 2.) - 1.), min(abs(g.y), .998))); t.a *= smoothstep(1., .97, g.y);
+    vec2 g = vec2((deg.x + uPan) / 24. * uGrain + .5, (deg.y * uGrain + 5.6 - 2. / sqrt(uGrain)) / 7.6); vec4 t = texture2D(uGround, vec2(1. - abs(mod(g.x, 2.) - 1.), min(abs(g.y), .998))); t.a *= smoothstep(1., .97, g.y);
     // The light comes in low from the ring ahead: far slopes catch it, the ground at your feet stays dark.
-    c = mix(c, pow(t.rgb, vec3(4.6)) * mix(1.9, .5, smoothstep(.62, .1, g.y)) * uLight, t.a * uGroundOn);
+    c = mix(c, pow(t.rgb, vec3(2.2)) * mix(1.6, .75, smoothstep(.66, .06, g.y)) * uLight, t.a * uGroundOn);
   }
   gl_FragColor = vec4(min(c, vec3(300.)), 1.);
 }`

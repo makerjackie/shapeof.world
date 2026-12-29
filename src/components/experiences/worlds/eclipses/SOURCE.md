@@ -31,7 +31,7 @@ NASA 用的月亮半径在全食里取得稍小（照顾谷底漏光），所以
 ## 自己生成的
 
 - `corona.webp`：日冕和日珥。先编一个太阳磁场，按势场外推，沿几十万条磁力线累加亮度（`tools/corona.py`、`tools/corona2.py`）。不是照片，也不是对 2027 年的预测。
-- `moon-ground.webp`：月面地形，噪声加几千个环形山（`tools/lunar_ground.py`），不是真实地点。
+- `moon-ground.webp`：月面地形，月球北极附近朝地球看（`tools/lunar_ground.py`）。山和大坑来自 NASA 激光测高 [LOLA LDEM_80N_20M](https://imbrium.mit.edu/DATA/LOLA_GDR/POLAR/IMG/LDEM_80N_20M.LBL)，每格 20 米；比它还小的坑是按数量规律添上去的。光画得比真实的高一些、偏右一些，好看清地形。高度数据里有一个错点，画出来像一根针，用旁边的地面盖掉了。
 - 天空、海、山、沙漠、太阳黑子由着色器现算。声音由 `sound.ts` 现场合成，没有录音。
 
 ## 示意

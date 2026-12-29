@@ -56,7 +56,8 @@ describe('the mountain', () => {
   })
   it('comes apart into 64 pieces that add up to the whole picture', () => {
     const p = takeApart(land.nets[0], land.places, land.colours, 4); expect(new Set(p.order).size).toBe(WIDTH); expect(p.after).toHaveLength(WIDTH + 1)
-    expect(p.after[0]).toBeGreaterThan(0.25); expect(p.after[WIDTH]).toBeLessThan(0.035); for (const e of p.without) expect(e).toBeGreaterThan(p.after[WIDTH] - 0.003)
+    // The ground has taken over the even part of every piece, so it alone is the average colour: a poor picture, but no longer a grey one.
+    expect(p.mean).toHaveLength(WIDTH); expect(p.after[0]).toBeGreaterThan(0.1); expect(p.after[0]).toBeLessThan(0.25); expect(p.after[WIDTH]).toBeLessThan(0.035); for (const e of p.without) expect(e).toBeGreaterThan(p.after[WIDTH] - 0.003)
   })
 })
 

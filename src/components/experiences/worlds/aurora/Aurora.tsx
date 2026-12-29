@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AirplaneTilt, ArrowClockwise, Camera, Eye, Lightning, MapPin, Mountains, RocketLaunch, SlidersHorizontal, Sun } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
@@ -13,10 +13,10 @@ import field from './art/field.bin?url'
 import land from './art/land.bin?url'
 import north from './art/north.webp'
 import slopes from './art/land-normal.webp'
-import { edgeAt, edgeFor, EARTH, FOOT, heightInSky, noseAt, ringWidth, sightAt } from './place'
+import { edgeAt, edgeFor, EARTH, FOOT, heightInSky, noseAt, ringOver, sightAt } from './place'
 import { places, towns, type PlaceId } from './places'
 import { ShoreSound } from './sound'
-import { burstAt, climbAt, climbTo, electronSpeed, levelAt, levels, levelStop, storm, stormKpAt, stormTime, thinner, untilBump } from './story'
+import { burstAt, climbAt, climbTo, electronSpeed, levelAt, levelStop, storm, stormKpAt, stormTime, thinner, untilBump, type Level } from './story'
 import { still, Theatre, tuneHeights, type Live, type ModeId, type WindView } from './theatre'
 import { burstWords, climbWords, energyWords, eyeSightWords, eyeWords, sightWords, stormWords, wallWords, windWords } from './words'
 import './styles/Aurora.css'
@@ -33,8 +33,8 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
   if (!live.current) {
     const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'look')
     live.current = {
-      mode, eye: readBoolean(incoming, 'eye', false), burst: -1, rise: readNumber(incoming, 'rise', 0, { min: 0, max: 1 }), windView: readOption(incoming, 'view', VIEWS, 'side'), kp: readNumber(incoming, 'kp', mode === 'where' ? 9 : 2, { min: 0, max: 9 }),
-      storm: readNumber(incoming, 'storm', quiet ? 0.5 : 0, { min: 0, max: 1 }), place: readOption<PlaceId>(incoming, 'place', PLACES, 'beijing'), energy: readNumber(incoming, 'energy', 4, { min: SLOWEST, max: FASTEST }), hand: still(), playing: !quiet && !arrived, still: quiet,
+      mode, eye: readBoolean(incoming, 'eye', false), burst: -1, rise: readNumber(incoming, 'rise', 0, { min: 0, max: 1 }), windView: readOption(incoming, 'view', VIEWS, 'side'), pull: 1, kp: readNumber(incoming, 'kp', mode === 'where' ? 9 : 2, { min: 0, max: 9 }),
+      storm: readNumber(incoming, 'storm', quiet ? 0.5 : 0, { min: 0, max: 1 }), place: readOption<PlaceId>(incoming, 'place', PLACES, 'tromso'), energy: readNumber(incoming, 'energy', 4, { min: SLOWEST, max: FASTEST }), hand: still(), playing: !quiet && !arrived, still: quiet,
     }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current }))
@@ -80,21 +80,38 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
     return () => { t.dispose(); theatre.current = null }
   }, [tick])
 
-  const enter = (mode: ModeId) => {
-    if (mode === live.current.mode && mode !== 'look') return
-    const fresh = { mode, hand: still(), eye: false, burst: -1, playing: !calm }
-    change(mode === 'rise' ? { ...fresh, rise: 0 } : mode === 'wind' ? { ...fresh, windView: 'side', kp: 2 } : mode === 'where' ? { ...fresh, place: 'beijing', kp: 9 } : mode === 'tune' ? { ...fresh, energy: 4 } : fresh)
-  }
+  /** True once the sudden brightening has been set off here. */
+  const [flared, setFlared] = useState(false)
+  const flare = () => { setFlared(true); change({ burst: 0 }) }
+  const enter = (mode: ModeId, patch: Partial<Live> = {}) => { cancelAnimationFrame(goTo.current); setFlared(false); change({ mode, hand: still(), eye: false, burst: -1, playing: !calm, ...patch }) }
   const goTo = useRef(0)
-  const travel = (to: number) => {
-    // Glide to the chosen height rather than jump.
+  /** Glides to the chosen height; `most` keeps a long way slow enough to look around. */
+  const travel = (to: number, most = Infinity) => {
     cancelAnimationFrame(goTo.current); change({ playing: false }); if (calm) return change({ rise: to })
     let last = performance.now()
-    const go = (now: number) => { const l = live.current, gap = to - l.rise, step = Math.max(Math.abs(gap) * 1.9, 0.02) * Math.min(0.1, (now - last) / 1000); last = now; if (l.mode !== 'rise' || l.playing) return; if (Math.abs(gap) <= step) return change({ rise: to }); l.rise += Math.sign(gap) * step; goTo.current = requestAnimationFrame(go) }
+    const go = (now: number) => { const l = live.current, gap = to - l.rise, step = Math.max(Math.min(Math.abs(gap) * 1.9, most), 0.02) * Math.min(0.1, (now - last) / 1000); last = now; if (l.mode !== 'rise' || l.playing) return; if (Math.abs(gap) <= step) return change({ rise: to }); l.rise += Math.sign(gap) * step; goTo.current = requestAnimationFrame(go) }
     goTo.current = requestAnimationFrame(go)
   }
   useEffect(() => () => cancelAnimationFrame(goTo.current), [])
-  const view = (windView: WindView) => change({ windView, hand: still(), ...(windView === 'storm' ? { storm: calm ? 0.5 : 0, playing: !calm } : {}) })
+  const rise = (level: Level) => { const to = climbTo(levelStop[level]), was = live.current.mode; if (was !== 'rise') enter('rise', { rise: was === 'look' ? 0 : to }); travel(to, 0.055) }
+  const view = (windView: WindView) => enter('wind', { windView, pull: 1, kp: 3, ...(windView === 'storm' ? { storm: calm ? 0.5 : 0 } : {}) })
+  const stand = (place: PlaceId) => enter('where', { place, kp: 5 })
+  const steps: Step<ModeId>[] = [
+    { id: 'look', chapter: 'look', title: tx('站在极光下面'), enter: () => enter('look'), show: flare, seconds: 9 },
+    { id: 'green', chapter: 'rise', title: tx(climbWords.green.title), enter: () => rise('green'), seconds: 19 },
+    { id: 'red', chapter: 'rise', title: tx(climbWords.red.title), enter: () => rise('red'), seconds: 11 },
+    { id: 'station', chapter: 'rise', title: tx(climbWords.station.title), enter: () => rise('station'), seconds: 11 },
+    { id: 'wind', chapter: 'wind', title: tx(windWords.calm.title), enter: () => enter('wind', { windView: 'side', pull: calm ? 1 : 0, kp: 2 }), show: () => change({ kp: 7.5 }), seconds: 14 },
+    { id: 'pole', chapter: 'wind', title: tx(windWords.ring.title), enter: () => view('pole'), seconds: 10 },
+    { id: 'storm', chapter: 'wind', title: tx('2024 年 5 月'), enter: () => view('storm'), seconds: 30 },
+    { id: 'tromso', chapter: 'where', title: tx('特罗姆瑟'), enter: () => stand('tromso'), seconds: 9 },
+    { id: 'mohe', chapter: 'where', title: tx('漠河'), enter: () => stand('mohe'), seconds: 9 },
+    { id: 'altay', chapter: 'where', title: tx('新疆阿勒泰'), enter: () => stand('altay'), seconds: 9 },
+    { id: 'beijing', chapter: 'where', title: tx('北京'), enter: () => stand('beijing'), show: () => change({ kp: 9 }), seconds: 9 },
+    { id: 'tune', chapter: 'tune', title: tx('自己调'), enter: () => enter('tune', { energy: 4 }), seconds: 12 },
+  ]
+  const level = levelAt(climbAt(ui.rise).height), here = ui.mode === 'rise' ? (level === 'red' || level === 'station' ? level : 'green') : ui.mode === 'wind' ? (ui.windView === 'side' ? 'wind' : ui.windView) : ui.mode === 'where' ? ui.place : ui.mode
+  const shown = ui.mode === 'look' ? flared : ui.mode === 'wind' ? ui.kp >= 5 : ui.kp >= 8
   const count = (v: number) => v.toLocaleString(english ? 'en-US' : 'zh-CN')
   const playLabel = tx(ui.playing ? '暂停' : '播放')
   const mark = (id: string, text: string, kind: 'town' | 'height' | 'glow') => <span key={id} className={`aur-${kind}`} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}><i />{text}</span>
@@ -113,7 +130,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
       {ui.mode === 'wind' && windPanel()}
       {ui.mode === 'where' && whereView()}
       {ui.mode === 'tune' && tuneView()}
-      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[
+      <StepBar world="aurora" label={tx('选择体验')} steps={steps} now={here} shown={shown} chapters={[
         { id: 'look', label: tx('抬头看'), icon: Mountains }, { id: 'rise', label: tx('升上去'), icon: RocketLaunch }, { id: 'wind', label: tx('太阳风'), icon: Sun }, { id: 'where', label: tx('哪里能看'), icon: MapPin }, { id: 'tune', label: tx('自己调'), icon: SlidersHorizontal },
       ]} />
       <Hint>{tx(ui.mode === 'wind' ? '拖动旋转 · 滚轮或双指缩放' : '拖动，抬头转身')}</Hint>
@@ -129,16 +146,15 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
 
   function lookView() {
     const part = ui.burst >= 0 ? burstAt(ui.burst).part : null, words = part ? burstWords[part] : ui.eye ? eyeWords : null
-    const flare = <Action primary icon={Lightning} onClick={() => change({ burst: 0 })}>{tx('来一次爆发')}</Action>
-    if (words) return <WorldTitle title={tx(words.title)} text={tx(words.text)}>{!part && flare}{swap()}</WorldTitle>
-    return <WorldTitle opening kicker={tx('挪威特罗姆瑟 · 冬夜')} title={tx('站在极光下面')} text={tx('头顶的光，是电子从太空砸进空气里，在一百多公里高的地方点亮的。拖动画面，抬头看看。')}>{flare}{swap()}</WorldTitle>
+    const more = <Action outline icon={Lightning} onClick={flare}>{tx('来一次爆发')}</Action>
+    if (words) return <WorldTitle title={tx(words.title)} text={tx(words.text)}>{!part && more}{swap()}</WorldTitle>
+    return <WorldTitle opening kicker={tx('挪威特罗姆瑟 · 冬夜')} title={tx('站在极光下面')} text={tx('头顶的光，是电子从太空砸进空气里，在一百多公里高的地方点亮的。拖动画面，抬头看看。')}>{more}{swap()}</WorldTitle>
   }
 
   function riseView() {
-    const { height } = climbAt(ui.rise), level = levelAt(height), words = climbWords[level], bump = untilBump(height), times = thinner(height)
+    const { height } = climbAt(ui.rise), words = climbWords[level], bump = untilBump(height), times = thinner(height)
     return (
       <>
-        <Tabs label={tx('升到哪里')} value={level} onChange={id => travel(climbTo(levelStop[id]))} tabs={levels.map(id => ({ id, label: tx(climbWords[id].tab) }))} />
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[
             height < 1 ? [tx('高度'), Math.max(3, Math.round(height * 1000)), tx('米')] : [tx('高度'), height < 10 ? height.toFixed(1) : Math.round(height), tx('公里')],
@@ -146,7 +162,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
             ...(bump === null ? [] : [[tx('隔多久被撞一次'), ...span(bump)] as Fact]),
           ]} />
         </WorldTitle>
-        <Ruler height={height} tx={tx} />
+        <Ruler height={height} tx={tx} onPick={id => travel(climbTo(levelStop[id]))} />
         <Transport label={tx('升到多高')} value={ui.rise} onChange={rise => { cancelAnimationFrame(goTo.current); change({ rise, playing: false }) }} playing={ui.playing} onPlay={() => { cancelAnimationFrame(goTo.current); change(live.current.rise >= 0.999 ? { rise: 0, playing: true } : { playing: !live.current.playing }) }} playLabel={playLabel} start={tx('海边')} end={tx('空间站')} />
       </>
     )
@@ -157,7 +173,6 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
     const kp = replay ? stormKpAt(time) : ui.kp
     return (
       <>
-        <Tabs label={tx('怎么看')} value={ui.windView} onChange={view} tabs={[{ id: 'side', label: tx('从侧面看') }, { id: 'pole', label: tx('从北极上空看') }, { id: 'storm', label: tx('2024 年 5 月') }]} />
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[
             [tx('磁暴指数 Kp'), replay ? kp.toFixed(1) : ui.kp, ''],
@@ -175,13 +190,12 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
     const p = places.find(x => x.id === ui.place)!, sight = sightAt(p.magnetic, ui.kp), away = edgeAt(ui.kp) - p.magnetic, top = heightInSky(away, 400), words = ui.eye && sight !== 'none' ? eyeSightWords[sight] : sight === 'camera' && p.id === 'beijing' ? wallWords : sightWords[sight]
     return (
       <>
-        <Tabs label={tx('站在哪里')} value={ui.place} onChange={place => change({ place, hand: still() })} tabs={places.map(x => ({ id: x.id, label: tx(x.name) }))} />
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+        <WorldTitle kicker={`${tx(p.name)} · ${english ? '' : `${tx('北纬')} `}${Math.round(p.lat)}°${english ? ' N' : ''}`} title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[
             [tx('光环离这里'), away <= 0 ? 0 : count(Math.round(away * 11.12) * 10), tx('公里')],
             top >= 0 ? [tx('红光顶最高到'), `${Math.round(top)}°`, ''] : [tx('红光顶在地平线下'), `${Math.max(1, Math.round(-top))}°`, ''],
           ]} />
-          <Section away={away} wide={ringWidth(ui.kp)} name={tx(p.name)} note={tx('按真实比例画的侧面，直线以下被地球挡住')} />
+          <Section away={away} wide={ringOver(p.magnetic, ui.kp)} name={tx(p.name)} note={tx('按真实比例画的侧面，直线以下被地球挡住')} />
           {sight !== 'none' && swap()}
         </WorldTitle>
         <Transport label={tx('太阳风强弱')} value={ui.kp} min={0} max={9} step={0.5} onChange={kp => change({ kp })} start={tx('平静')} end={tx('大风暴')} readout={`Kp ${ui.kp}`} note={tx(!ui.eye && ui.kp < edgeFor(p.magnetic) ? '天晴、没有月光时，朝北看 · 曝光拉长了' : '天晴、没有月光时，朝北看')} />
@@ -225,12 +239,12 @@ function Facts({ items }: { items: Fact[] }) {
 }
 
 /** Heights to scale: how low planes and clouds are, and which colour sits where. */
-function Ruler({ height, tx }: { height: number; tx: (text: string) => string }) {
+function Ruler({ height, tx, onPick }: { height: number; tx: (text: string) => string; onPick: (level: Level) => void }) {
   const at = (km: number) => `${(clamp(km / 450) * 100).toFixed(2)}%`
   return (
-    <div className="aur-ruler" aria-hidden="true" data-experience-overlay="true">
+    <div className="aur-ruler" role="group" aria-label={tx('升到哪里')} data-experience-overlay="true">
       <i className="is-red" style={{ bottom: at(200), height: at(200) }} /><i className="is-green" style={{ bottom: at(100), height: at(100) }} /><i className="is-pink" style={{ bottom: at(90), height: at(10) }} />
-      <span style={{ bottom: at(420) }}>{tx('空间站')}</span><span style={{ bottom: at(300) }}>{tx('红光')}</span><span style={{ bottom: at(150) }}>{tx('绿光')}</span><span style={{ bottom: at(92) }}>{tx('紫边')}</span><span style={{ bottom: at(10) }}><AirplaneTilt weight="fill" />{tx('飞机')}</span>
+      {([['station', 420], ['red', 300], ['green', 155], ['edge', 88], ['plane', 10]] as const).map(([id, km]) => <button key={id} type="button" style={{ bottom: at(km) }} onClick={() => onPick(id)}>{id === 'plane' && <AirplaneTilt weight="fill" />}{tx(climbWords[id].tab)}</button>)}
       <b style={{ bottom: at(height) }} />
     </div>
   )
@@ -246,7 +260,7 @@ function Section({ away, wide, name, note }: { away: number; wide: number; name:
       <svg viewBox="0 0 208 72" role="img" aria-label={note}>
         <path className="is-ground" d={`M${ground.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}L208 72L0 72Z`} />
         <path className="is-green" d={bars.map(d => line(d, 100, 150)).join('')} /><path className="is-red" d={bars.map(d => line(d, 180, 400)).join('')} />
-        <path className="is-hidden" d={`M0 ${y0}H208V72H0Z`} /><path className="is-sight" d={`M${x0} ${y0}H208`} /><circle cx={x0} cy={y0} r="2.6" /><text x={x0 - 5} y={y0 + 12}>{name}</text>
+        <path className="is-hidden" d={`M0 ${y0}H208V72H0Z`} /><path className="is-sight" d={`M${x0} ${y0}H208`} /><circle cx={x0} cy={y0} r="2.6" /><text x={x0 - 5} y={y0 + 6}>{name}</text>
       </svg>
       <figcaption>{note}</figcaption>
     </figure>

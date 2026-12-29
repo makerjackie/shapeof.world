@@ -117,7 +117,7 @@ export class Theatre {
     if (!l.still) this.seconds += delta
     this.turn++
     const key = l.mode === 'look' || l.mode === 'space' ? 'story' : l.mode === 'fate' ? `fate-${l.fate}` : l.mode
-    if (this.key !== key) { stage.fade = 0; this.open = this.openB = 0; if (key === 'story') this.rise = l.mode === 'space' ? 1 : 0 }
+    if (this.key !== key) { stage.fade = 0; this.open = this.openB = 0; if (key === 'story') this.rise = l.mode === 'space' && (l.still || !this.key) ? 1 : 0 }
     this.key = key; if (this.ready) stage.fade = Math.min(1, stage.fade + delta / 0.7)
     for (const el of this.marks.values()) el.style.visibility = 'hidden'
     if (key === 'story') this.story(delta); else if (l.mode === 'nudge') this.nudge(delta); else if (l.mode === 'fate') this.fate(delta); else this.dance(delta)
@@ -130,10 +130,11 @@ export class Theatre {
   private aim(m: Moment, delta: number, height: number, follow = true) {
     const g = this.ground!, l = this.live, narrow = this.narrow, c = g.camera
     // The eye turns a little after the suns that are up; an upright picture is too thin for all of them and follows the brightest.
+    // For a small sun high up it opens wider instead of losing the ground.
     let turn = 0, lift = 0, sum = 0, big = 0; for (const s of m.suns) { const near = smooth(2, 3.6, s.wide), w = Math.sqrt(s.light) ** (narrow ? 2.5 : 1) * smooth(-2, 4, s.lift) * (1 + near * 40), off = ((s.azimuth - HOME_YAW + 540) % 360) - 180; if (s.lift > -2) big = Math.max(big, near); if (Math.abs(off) < 120 || near > 0) { turn += w * (near > 0 ? off : clamp(off, -70, 70)); lift += w * s.lift; sum += w } }
     const seen = sum > 0.5 && follow, wanted = narrow ? { yaw: 0, pitch: 5, fov: 60 } : l.mode === 'nudge' ? { yaw: 0, pitch: 7, fov: 57 } : l.opening ? { yaw: -15, pitch: this.tall < 510 ? 12 : 7.4, fov: 54 } : { yaw: -7, pitch: 3, fov: 48 }
     if (seen && narrow) { const lifted = lift / sum; const all = m.suns.map(s => ((s.azimuth - HOME_YAW + 540) % 360) - 180); wanted.yaw = l.opening ? (Math.min(...all) + Math.max(...all)) / 2 : (turn / sum) * 0.94; wanted.pitch = mix(clamp(lifted - 2, 5, 28), Math.max(4, lifted - 3), big); wanted.fov = mix(72 + clamp(lifted - 30, 0, 15) * 0.6, 60, big) }
-    else if (seen) { wanted.yaw += (turn / sum) * mix(0.62, 0.96, big); if (!l.opening) wanted.pitch += clamp(lift / sum - mix(14, 9, big), 0, 60) * mix(0.6, 1, big) }
+    else if (seen) { wanted.yaw += (turn / sum) * mix(0.62, 0.96, big); if (!l.opening) { const high = clamp(lift / sum - mix(14, 9, big), 0, 60) * mix(0.6, 1, big), kept = Math.min(high, mix(11, 60, big)); wanted.pitch += kept; wanted.fov += clamp(high - kept, 0, 18) * 0.9 } }
     const ease = l.still || this.open === 0 ? 1 : 1 - Math.exp(-delta * 1.1), f = this.follow; f.yaw = mix(f.yaw, wanted.yaw, ease); f.pitch = mix(f.pitch, wanted.pitch, ease); f.fov = mix(f.fov, wanted.fov, ease)
     const yaw = (HOME_YAW + f.yaw + l.hand.yaw) * RAD, pitch = clamp(f.pitch + l.hand.pitch, -60, 88) * RAD
     c.fov = clamp(f.fov / l.hand.zoom, 14, 90); c.aspect = this.wide / this.tall; c.position.set(0, EYE + height * 1000, 0)
