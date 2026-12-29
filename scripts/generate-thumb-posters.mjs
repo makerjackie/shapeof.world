@@ -108,7 +108,7 @@ for (const poster of posters) {
     const crop = variant.from ? undefined : cropOverrides[poster.id]
     const picture = variant.from ? resolve(root, 'public', variant.from(poster.poster).replace(/^\/+/, '')) : source
     const output = resolve(variant.directory, `${poster.id}.webp`)
-    runMagick(crop
+    const draw = (quality) => runMagick(crop
       ? [
           source,
           '-crop', crop,
@@ -117,7 +117,7 @@ for (const poster of posters) {
           '-resize', `${variant.width}x${variant.height}!`,
           '-strip',
           '-define', 'webp:method=6',
-          '-quality', variant.quality,
+          '-quality', quality,
           output,
         ]
       : [
@@ -128,9 +128,14 @@ for (const poster of posters) {
           '-extent', `${variant.width}x${variant.height}`,
           '-strip',
           '-define', 'webp:method=6',
-          '-quality', variant.quality,
+          '-quality', quality,
           output,
         ], `${poster.id} ${variant.name}`)
+
+    // Sand and foliage keep more detail than the home page can afford; give up quality a step at a time.
+    let quality = Number(variant.quality)
+    draw(String(quality))
+    while (variant.only && statSync(output).size >= variant.warnBytes && quality > 45) draw(String(quality -= 5))
 
     const bytes = statSync(output).size
     totalBytes += bytes
