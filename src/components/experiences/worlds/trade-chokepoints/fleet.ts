@@ -22,6 +22,8 @@ export type Ship = {
   /** Seconds until it is this ship's turn, once a gate has opened. */
   turn: number
   file: number; seed: number
+  /** Her place along the lane when the sea is laid out afresh, so that ships stand evenly spaced. */
+  slot: number
   /** As drawn: place, heading, speed as a share of the usual, size. */
   x: number; y: number; heading: number; pace: number; size: number; side: number
 }
@@ -62,9 +64,9 @@ export class Fleet {
         const back = i % 2 === 1
         const ship: Ship = {
           cargo: lane.cargo, lane: index, from: back ? lane.to : lane.from, to: back ? lane.from : lane.to, edge: null!, dir: 1, s: 0, closed: this.closed,
-          gate: null, rank: 0, waited: 0, back: 0, news: 0, port: 0, turn: 0, file: file % 3, seed: this.random(), x: 0, y: 0, heading: NaN, pace: 1, size: 1, side: 0,
+          gate: null, rank: 0, waited: 0, back: 0, news: 0, port: 0, turn: 0, file: file % 3, seed: this.random(), slot: (i + .3 + this.random() * .5) / n, x: 0, y: 0, heading: NaN, pace: 1, size: 1, side: 0,
         }
-        this.place(ship, (i + .3 + this.random() * .5) / n)
+        this.place(ship, ship.slot)
         this.ships.push(ship)
       }
     })
@@ -124,7 +126,7 @@ export class Fleet {
     this.closed = OPEN; this.left = {}; this.disturbed = false
     for (const ship of this.ships) {
       Object.assign(ship, { closed: OPEN, gate: null, rank: 0, back: 0, waited: 0, news: 0, port: 0, turn: 0, pace: 1, size: 1 })
-      this.place(ship, this.random())
+      this.place(ship, ship.slot)
     }
   }
   /** Opens and shuts gates. The nearest `line` ships on each side go on to the gate and wait there. */
