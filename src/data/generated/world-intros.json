@@ -429,16 +429,16 @@
     },
     "campfire": {
       "question": {
-        "zh": "最亮的地方一定最热吗？",
-        "en": "Is the brightest region always the hottest?"
+        "zh": "火苗烧的，到底是什么？",
+        "en": "What are the flames actually burning?"
       },
       "hook": {
-        "zh": "这团火的光、烟和运动来自同一个燃烧网格。切开看温度，点一点，比较亮处和暗处。",
-        "en": "Light, smoke and motion share one combustion grid. Slice through its temperature and compare bright and dim regions."
+        "zh": "坐下来看一会儿，再动手：添一根柴，拿走火里的碳粒，扇风，盖住，最后浇灭它。火焰会当场变给你看。",
+        "en": "Sit for a while, then use your hands: add a log, take the glowing carbon out of the flames, fan them, cover them, and put the fire out. It answers at once."
       },
       "payoff": {
-        "zh": "温度、烟炱含量和沿视线穿过的火焰厚度都会影响亮度，蓝光还可能来自化学发光。点剖面可以直接读出模拟温度。",
-        "en": "Temperature, soot and the depth of flame along your line of sight affect brightness. Chemical reactions can also emit blue light. Tap a slice to read the simulated temperature."
+        "zh": "木头受热放出可燃的气，火苗烧的是这些气，黄光来自烧得发亮的碳粒。可燃的气、空气和热，少一样火就灭。",
+        "en": "Heat drives flammable gas out of the wood, and the flames burn that gas. Their yellow light is glowing carbon. Take away the gas, the air or the heat, and the fire goes out."
       },
       "topicLabel": {
         "zh": "篝火与蜡烛",
@@ -447,6 +447,39 @@
       "evidence": "modeled",
       "fieldNotes": [],
       "sources": [
+        {
+          "label": {
+            "zh": "美国林产品实验室 · 木材的热分解与燃烧",
+            "en": "USDA Forest Products Laboratory · Thermal properties of wood"
+          },
+          "url": "https://research.fs.usda.gov/download/treesearch/22046.pdf",
+          "note": {
+            "zh": "木头受热先分解出可燃的挥发物，火焰烧的是这些气体；剩下的炭与氧反应，发红而几乎没有火苗。",
+            "en": "Heated wood first releases flammable volatiles, which burn as flame. The char left behind glows as it reacts with oxygen."
+          }
+        },
+        {
+          "label": {
+            "zh": "Smokey Bear · 怎样彻底熄灭篝火",
+            "en": "Smokey Bear · How to put out a campfire completely"
+          },
+          "url": "https://smokeybear.com/how-do-i-prevent-wildfires",
+          "note": {
+            "zh": "浇透、搅开、再浇、用手背试余热。",
+            "en": "Drown, stir, drown again, then feel for heat with the back of your hand."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA · 火焰为什么发黄、为什么发蓝（ACME）",
+            "en": "NASA · Why flames are yellow and blue (ACME)"
+          },
+          "url": "https://www.nasa.gov/wp-content/uploads/2025/07/advanced-combustion-via-microgravity-experiments-acme.pdf",
+          "note": {
+            "zh": "黄光到红光来自烧热的碳粒，蓝光来自燃烧反应本身。",
+            "en": "Yellow to red is the glow of hot soot particles. Blue comes from the combustion chemistry itself."
+          }
+        },
         {
           "label": {
             "zh": "NIST · 普朗克定律与辐射温度",
@@ -502,61 +535,61 @@
     },
     "ev-battery": {
       "question": {
-        "zh": "冬天，电动车少掉的那些公里去哪了？",
-        "en": "Where do an electric car’s missing winter miles go?"
+        "zh": "电动车的电，到底存在哪？",
+        "en": "Where does an electric car keep its electricity?"
       },
       "hook": {
-        "zh": "把时钟拖到清晨，量一量冬季续航。剖开电芯，看看同一段下坡中，电池太冷或接近满电会少收多少电。再比较冷车和预热后的快充功率。",
-        "en": "Drag the clock to dawn and measure winter range. Look inside a cell as you brake downhill with a cold or nearly full battery. Then compare fast charging before and after preheating."
+        "zh": "掀开电池包，提起一块模组，抽出一节电芯，剥开钢壳，把 79 厘米的箔展开，一直钻到石墨的夹层里。锂离子就住在那儿。",
+        "en": "Open up the pack, pull out a module, draw a single cell, peel off its steel can and unroll 79 centimetres of foil. Keep going until you are between two sheets of graphite, where the lithium lives."
       },
       "payoff": {
-        "zh": "低温会限制电池能提供的功率。给车厢供暖、给电池加热也会消耗电能。换上热泵或插电预热，看看同一条路能多走多远。",
-        "en": "Cold limits the power a battery can deliver. Heating the cabin and the pack also uses energy. Compare the distance gained from a heat pump and preheating on grid power."
+        "zh": "充电是锂离子搬进石墨，放电是它们搬回去。天冷走得慢，快充越往后越挤，用久了石墨门口结壳，都能在画面里看见。",
+        "en": "Charging moves lithium ions into graphite, and driving lets them go home. See why they slow down in the cold, crowd at the door near the end of a fast charge, and get trapped as the battery ages."
       },
       "topicLabel": {
-        "zh": "冬天的电动车",
-        "en": "electric cars in winter"
+        "zh": "电动车电池",
+        "en": "electric car batteries"
       },
       "evidence": "modeled",
       "fieldNotes": [
         {
           "label": {
-            "zh": "车停下后",
-            "en": "After parking"
+            "zh": "这块电池",
+            "en": "This battery"
           },
           "body": {
-            "zh": "这辆虚构的车重 2 吨，电池标称 76 千瓦时。默认出发时车厢 21°C，电池 20°C。停下后关闭加热，忽略待机和自放电。温度剖面、雪量和车灯仅辅助观察。",
-            "en": "The hypothetical car weighs two tonnes and has a 76 kWh battery. Parking starts with a 21°C cabin and a 20°C pack in cold weather. Heating stops and standby drain is omitted. Temperature colours, snow and lights aid interpretation."
+            "zh": "虚构的一块，96 串 44 并，共 4,224 节 21700 电芯，76 千瓦时。节数、电芯尺寸和材料厚度按真实数据，模组外形、铜条和冷却管是示意。",
+            "en": "A made-up pack: 96 groups of 44 cells in series, 4,224 cells of the 21700 type, 76 kWh. The cell count, cell size and layer thicknesses are real. The module shape, copper strips and cooling ribbon are illustrative."
           }
         },
         {
           "label": {
-            "zh": "里程差怎么算",
-            "en": "How the range gap is divided"
+            "zh": "画面里的放大",
+            "en": "What is enlarged"
           },
           "body": {
-            "zh": "在相同路况下，把气温 25°C 作为对照。依次加入供暖、电池、空气密度和轮胎的影响，算遍所有先后顺序，取平均分摊少掉的里程。轮胎部分最不确定。",
-            "en": "The baseline is a 25°C day on the same route. We apply heating, battery, air density and tyre effects in every order and average each contribution. Tyres are the least certain."
+            "zh": "五层材料的厚度比例是真的，中间拉开了空隙。锂离子放大了，也没有颜色，洋红借自锂盐的焰色。最后一幕里，石墨和正极之间的距离缩短了几万倍。",
+            "en": "The five layers keep their real proportions but are pulled apart. Lithium ions are enlarged and have no colour of their own; the carmine is borrowed from the flame of lithium salts. In the last scene the gap between graphite and cathode is tens of thousands of times too short."
           }
         },
         {
           "label": {
-            "zh": "供暖对照",
-            "en": "Comparing heaters"
+            "zh": "冬天少跑多少",
+            "en": "The winter range"
           },
           "body": {
-            "zh": "电阻和热泵都把车厢维持在 21°C。改用座椅加热时，额外用 120 瓦，车厢目标降到 16°C。插电预热消耗外接电，单独计量。",
-            "en": "Both heating systems maintain 21°C. Heated seats draw an extra 120 W and lower the cabin target to 16°C. Grid preheating is counted separately."
+            "zh": "虚构的两吨车，时速 100 公里，在外面停一夜，不预热。以 25°C 为对照，依次加入暖气、电池、空气和轮胎的影响，算遍所有先后顺序再取平均。轮胎最不确定。",
+            "en": "A made-up two-tonne car at 100 km/h after a night outside with no preheating. Starting from 25°C, heating, battery, air and tyres are added in every possible order and averaged. Tires are the least certain."
           }
         },
         {
           "label": {
-            "zh": "电芯和充电",
-            "en": "Cell and charging model"
+            "zh": "快充和变老",
+            "en": "Fast charging and ageing"
           },
           "body": {
-            "zh": "电极厚度参考实测，离子、孔隙和金属沉积物按示意放大。充电功率是模型估计，零度以下是外推值。比较预热使用另一组电芯，不能据此推断损伤可逆。",
-            "en": "Electrode thicknesses follow published measurements. Ions, pores and deposits are enlarged. The charge ceiling is illustrative and extrapolated below freezing. The warm comparison uses fresh cells and does not imply that damage reverses."
+            "zh": "充电时间按一款量产车的曲线计算，换车换温度都会变。变老按车队平均值直线推算。石墨里的颜色分布和壳的厚度是示意。",
+            "en": "Charging times follow one production car and change with the vehicle and temperature. Ageing extends a fleet average in a straight line. The colour spread in the graphite and the thickness of the crust are illustrative."
           }
         },
         {
@@ -565,32 +598,109 @@
             "en": "Recovery downhill"
           },
           "body": {
-            "zh": "这一步借用下坡挑战中 75.1 千瓦时的示例车。每次只改起始电量或电池初温。瓦时表示全程充入的能量，千瓦与安培只取制动功率最大的瞬间。",
-            "en": "This step uses the downhill car’s 75.1 kWh pack. Change initial charge or temperature independently. Wh measures energy stored over the run. kW and A are taken at peak braking power."
+            "zh": "从下坡挑战过来才会看到这一步，用的是那辆车 75.1 千瓦时的电池。瓦时是全程充入的能量，千瓦和安培只看制动最猛的那一刻。",
+            "en": "This step appears only when you arrive from the downhill challenge and uses that car’s 75.1 kWh pack. Wh is the energy stored over the whole run. kW and A are taken at peak braking."
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "停车时的电池温度模型（2024）",
-            "en": "Battery temperature during parking (2024)"
+            "zh": "Chen 等测得的 21700 电芯参数（2020）",
+            "en": "Chen et al., parameters for a 21700 cell (2020)"
           },
-          "url": "https://www.mdpi.com/2032-6653/15/6/268",
+          "url": "https://iopscience.iop.org/article/10.1149/1945-7111/ab9050",
           "note": {
-            "zh": "第 3.4.2 节用热容量和散热系数估算停车后的电池温度。本页为虚构车辆另设参数。",
-            "en": "Section 3.4.2 models parked battery temperatures from thermal capacity and heat transfer. This example uses its own vehicle parameters."
+            "zh": "拆开一节 LG M50 电芯实测。五层材料的厚度、箔的长度都来自这里。",
+            "en": "An LG M50 cell taken apart and measured. The five layer thicknesses and the foil length come from here."
           }
         },
         {
           "label": {
-            "zh": "热泵和电阻供暖对比试验（2026）",
-            "en": "Heat pumps and resistance heaters in the cold (2026)"
+            "zh": "Schweidler 等，石墨充电时的胀缩（2018）",
+            "en": "Schweidler et al., graphite expansion while charging (2018)"
           },
-          "url": "https://www.mdpi.com/2032-6653/17/4/168",
+          "url": "https://doi.org/10.1021/acs.jpcc.8b01873",
           "note": {
-            "zh": "比较两辆同款车在低温下的供暖功耗与续航。极寒下热泵的优势通常减小。",
-            "en": "Two versions of the same car on a dynamometer. The heat pump generally saved less energy in deeper cold."
+            "zh": "边充电边用 X 射线测量石墨层距。锂住满时，石墨体积大约胀 13%。",
+            "en": "X-ray measurements of graphite as it charges. Full graphite takes up about 13% more room."
+          }
+        },
+        {
+          "label": {
+            "zh": "Harris 等，充电时石墨的颜色（2010）",
+            "en": "Harris et al., the colours of charging graphite (2010)"
+          },
+          "url": "https://lithiumbatteryresearch.com/pdf/Colors.pdf",
+          "note": {
+            "zh": "透过小窗直接拍到石墨由灰变蓝、变红、变金。",
+            "en": "Graphite filmed through a window as it turned blue, red and then gold."
+          }
+        },
+        {
+          "label": {
+            "zh": "Raj 等，快充时石墨里的锂分布（2020）",
+            "en": "Raj et al., lithium across graphite while fast charging (2020)"
+          },
+          "url": "https://www.osti.gov/servlets/purl/1774596",
+          "note": {
+            "zh": "美国阿贡国家实验室用 X 射线逐层测量。靠近隔膜一侧住满的石墨更多。",
+            "en": "Layer-by-layer X-ray measurements at Argonne National Laboratory. More of the graphite is full on the separator side."
+          }
+        },
+        {
+          "label": {
+            "zh": "EVKX 整理的 Model 3 长续航版充电曲线",
+            "en": "EVKX charging curve for the Model 3 Long Range"
+          },
+          "url": "https://evkx.net/models/tesla/model_3/model_3_long_range_gen1/chargingcurve/",
+          "note": {
+            "zh": "收集整理的数据，不是独立实验。本页按 75 千瓦时、5% 损耗换算成时间。",
+            "en": "A compiled curve, not an independent test. Times here assume 75 kWh and a 5% loss."
+          }
+        },
+        {
+          "label": {
+            "zh": "Chen 等的石墨析锂研究（2025）",
+            "en": "Chen et al., lithium plating on graphite (2025)"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12051203/",
+          "note": {
+            "zh": "低温和大电流下，锂来不及钻进石墨就在表面析出。",
+            "en": "In the cold or at high current, lithium plates the surface before it can enter the graphite."
+          }
+        },
+        {
+          "label": {
+            "zh": "Edge 等，锂电池衰减综述（2021）",
+            "en": "Edge et al., how lithium-ion batteries degrade (2021)"
+          },
+          "url": "https://pubs.rsc.org/en/content/articlepdf/2021/cp/d1cp00359c",
+          "note": {
+            "zh": "石墨表面的 SEI 膜如何生长，又怎样用掉锂。",
+            "en": "How the SEI film grows on graphite and uses up lithium."
+          }
+        },
+        {
+          "label": {
+            "zh": "Geotab 电动车电池健康统计（2026）",
+            "en": "Geotab, EV battery health (2026)"
+          },
+          "url": "https://www.geotab.com/blog/ev-battery-health/",
+          "note": {
+            "zh": "2.2 万多辆车，平均每年少约 2.3%。十年后的数字是直线推算。",
+            "en": "More than 22,000 vehicles losing about 2.3% a year on average. The ten-year figure is a straight-line projection."
+          }
+        },
+        {
+          "label": {
+            "zh": "Landesfeind 和 Gasteiger 的电解液数据（2019）",
+            "en": "Landesfeind and Gasteiger, electrolyte conductivity (2019)"
+          },
+          "url": "https://iopscience.iop.org/article/10.1149/2.0571912jes",
+          "note": {
+            "zh": "从零下 10°C 量到 50°C。更冷时沿原式外推。",
+            "en": "Measurements from −10°C to 50°C. Lower values are extrapolated."
           }
         },
         {
@@ -617,6 +727,17 @@
         },
         {
           "label": {
+            "zh": "停车时的电池温度模型（2024）",
+            "en": "Battery temperature during parking (2024)"
+          },
+          "url": "https://www.mdpi.com/2032-6653/15/6/268",
+          "note": {
+            "zh": "第 3.4.2 节用热容量和散热系数估算停车后的电池温度。本页为虚构车辆另设参数。",
+            "en": "Section 3.4.2 models parked battery temperatures from thermal capacity and heat transfer. This example uses its own vehicle parameters."
+          }
+        },
+        {
+          "label": {
             "zh": "车辆手册中的回收限制",
             "en": "Regeneration limits in an owner’s manual"
           },
@@ -624,50 +745,6 @@
           "note": {
             "zh": "量产车在电池冷或已满时限制回收并配合摩擦制动的例子。此处的曲线和阈值为教学假设。",
             "en": "An example of reduced regeneration with a cold or full battery and friction braking to compensate. The curves and thresholds here are illustrative."
-          }
-        },
-        {
-          "label": {
-            "zh": "Landesfeind 和 Gasteiger 的电解液数据（2019）",
-            "en": "Landesfeind and Gasteiger, electrolyte conductivity (2019)"
-          },
-          "url": "https://iopscience.iop.org/article/10.1149/2.0571912jes",
-          "note": {
-            "zh": "从零下 10°C 量到 50°C。更冷时沿原式外推。",
-            "en": "Measurements from −10°C to 50°C. Lower values are extrapolated."
-          }
-        },
-        {
-          "label": {
-            "zh": "Yang 等的低温快充研究（2018）",
-            "en": "Yang et al., cold fast charging (2018)"
-          },
-          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6048525/",
-          "note": {
-            "zh": "参考厚电极电芯的温度与充电倍率关系。",
-            "en": "Temperature and charge rate for a thick-electrode cell."
-          }
-        },
-        {
-          "label": {
-            "zh": "Chen 等测得的 21700 电芯参数（2020）",
-            "en": "Chen et al., parameters for a 21700 cell (2020)"
-          },
-          "url": "https://iopscience.iop.org/article/10.1149/1945-7111/ab9050",
-          "note": {
-            "zh": "卷绕材料的厚度与长度。",
-            "en": "Thickness and length of the wound materials."
-          }
-        },
-        {
-          "label": {
-            "zh": "Chen 等的石墨析锂研究（2025）",
-            "en": "Chen et al., lithium plating on graphite (2025)"
-          },
-          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12051203/",
-          "note": {
-            "zh": "低温和高倍率下的嵌锂与析锂。",
-            "en": "Intercalation and plating at low temperatures and high charging rates."
           }
         }
       ],
@@ -1359,44 +1436,126 @@
     },
     "boids-flocking": {
       "question": {
-        "zh": "没有领袖，鸟群如何飞出统一的形状？",
-        "en": "Without a leader, how does a flock fly in unified shapes?"
+        "zh": "谁在指挥这群鸟？",
+        "en": "Who is leading this flock?"
       },
       "hook": {
-        "zh": "每只鸟只看附近同伴：太近就让开，方向不一样就跟一点，离队太远就往回靠。没有谁需要看见整个鸟群。",
-        "en": "Each bird sees only nearby neighbors: move apart when too close, turn a little toward their heading, and move back when drifting away. No bird needs to see the whole flock."
+        "zh": "傍晚，成千上万只椋鸟在湖边聚成一团。用手指带一只鹰冲进去，再把它们遵守的三条规则一条条关掉，看鸟群怎样散掉。",
+        "en": "At dusk, thousands of starlings gather over a lake. Steer a falcon into them, then switch off the three rules they follow, one at a time, and watch the flock come apart."
       },
       "payoff": {
-        "zh": "Craig Reynolds 在 1987 年用这三条局部规则做出了 Boids。鸟群的统一形状不是领队发出的命令，而是许多次很小的避让、转向和靠近叠在一起。",
-        "en": "Craig Reynolds built Boids from these three local rules in 1987. A flock’s unified shape is not an order from a leader; it is the sum of many tiny acts of avoiding, turning, and regrouping."
+        "zh": "没有谁在指挥。每只鸟只看离自己最近的六七只：跟着它们的方向，别挨太近，别落在外面。一只拐弯，身边几只跟上，再传下去，一整群就转过来了。",
+        "en": "Nobody is. Each bird watches only its nearest six or seven: it goes the way they go, keeps a little distance and stays off the edge. One bird turns, the few that watch it follow, and the turn runs through the whole flock."
       },
       "topicLabel": {
         "zh": "群体运动",
         "en": "Collective motion"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
-      "sources": [
+      "fieldNotes": [
         {
           "label": {
-            "zh": "Craig Reynolds — Boids (1987)",
-            "en": "Craig Reynolds — Boids (1987)"
+            "zh": "这群鸟是怎么算出来的",
+            "en": "How this flock is computed"
           },
-          "url": "https://www.red3d.com/cwr/boids/"
+          "body": {
+            "zh": "电脑上有两万四千多只，手机上有几千只。每一只每时每刻都在找离自己最近的七只，只按它们的方向和远近决定怎么飞。规则来自论文，强弱是照着画面调的，所以这是示意，不是某一群真鸟的录像。",
+            "en": "There are more than 24,000 birds on a computer and a few thousand on a phone. Every one of them keeps finding its nearest seven and decides how to fly from where those are and which way they go. The rules come from the papers; their strengths were set by eye. This is a model, not a recording of a real flock."
+          }
         },
         {
           "label": {
-            "zh": "Reynolds, Flocks, Herds, and Schools (SIGGRAPH 1987)",
-            "en": "Reynolds, Flocks, Herds, and Schools (SIGGRAPH 1987)"
+            "zh": "画面里改过的地方",
+            "en": "What was changed for the picture"
+          },
+          "body": {
+            "zh": "鸟画大了近一倍，鹰画得更大，翅膀扇得比真的慢。最后一步里，橙色是标记，消息也传得比真的慢，好让人看清。",
+            "en": "The birds are drawn almost twice their size and the falcon larger still. Wings beat more slowly than in life. In the last step the orange is only a marker, and the news travels more slowly than it really does."
+          }
+        },
+        {
+          "label": {
+            "zh": "为什么整片会忽明忽暗",
+            "en": "Why the whole cloud darkens and pales"
+          },
+          "body": {
+            "zh": "鸟转弯时要侧过身子。侧过来，翅膀正对着你，那一片就黑；平飞时只看见薄薄的边，那一片就淡。研究者认为真鸟群里扫过的暗带也是这样来的。",
+            "en": "A bird rolls over to turn. Wings that face you make that part of the flock dark; seen edge-on in level flight they almost vanish. Researchers think the dark bands that sweep through real flocks arise the same way."
+          }
+        },
+        {
+          "label": {
+            "zh": "来的是什么鹰",
+            "en": "Which bird of prey"
+          },
+          "body": {
+            "zh": "画的是游隼。它是椋鸟群最常见的天敌之一。被追的时候，鸟群会裂开、压紧，也会让出一个洞。",
+            "en": "It is a peregrine, one of the commonest hunters of starling flocks. Under attack a flock may split, pack tighter or open a hole around the falcon."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Ballerini 等：每只鸟跟的是最近的几只，不管隔多远（PNAS，2008）",
+            "en": "Ballerini et al.: Interaction ruling animal collective behavior depends on topological rather than metric distance (PNAS, 2008)"
+          },
+          "url": "https://doi.org/10.1073/pnas.0711437105",
+          "note": {
+            "zh": "在罗马量了 10 个鸟群，平均 6.5 只，误差 0.9。",
+            "en": "Ten flocks measured in Rome. The average is 6.5 neighbours, give or take 0.9."
+          }
+        },
+        {
+          "label": {
+            "zh": "Attanasi 等：拐弯的消息怎样传遍鸟群（Nature Physics，2014）",
+            "en": "Attanasi et al.: Information transfer and behavioural inertia in starling flocks (Nature Physics, 2014)"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4173114/",
+          "note": {
+            "zh": "从挨在一起的几只开始，每秒传 20 到 40 米。四百只的一群，半秒多就都转了。",
+            "en": "A turn starts with a few birds side by side and travels 20 to 40 metres a second. It crosses a flock of 400 in little more than half a second."
+          }
+        },
+        {
+          "label": {
+            "zh": "Hildenbrandt、Carere 和 Hemelrijk：成千上万只椋鸟的飞行表演，一个模型（Behavioral Ecology，2010）",
+            "en": "Hildenbrandt, Carere & Hemelrijk: Self-organized aerial displays of thousands of starlings: a model (Behavioral Ecology, 2010)"
+          },
+          "url": "https://doi.org/10.1093/beheco/arq149",
+          "note": {
+            "zh": "只看身边六七只，加上靠侧身转弯、不离开过夜的地方，就能飞出这样的鸟群。这里的做法跟它最接近。",
+            "en": "Watching six or seven neighbours, banking to turn and staying near the roost is enough to produce such flocks. The model here is closest to this one."
+          }
+        },
+        {
+          "label": {
+            "zh": "Reynolds：最早的三条规则（SIGGRAPH，1987）",
+            "en": "Reynolds: Flocks, Herds, and Schools (SIGGRAPH, 1987)"
           },
           "url": "https://www.red3d.com/cwr/papers/1987/boids.html"
         },
         {
           "label": {
-            "zh": "OpenProcessing · Boids 社区实现",
-            "en": "OpenProcessing · Boids community demos"
+            "zh": "Hemelrijk 等：鸟群里一道道暗带从哪来（2015）",
+            "en": "Hemelrijk et al.: What underlies waves of agitation in starling flocks (2015)"
           },
-          "url": "https://openprocessing.org/browse/#/search/boids"
+          "url": "https://doi.org/10.1007/s00265-015-1891-3",
+          "note": {
+            "zh": "鸟侧过身，露出更多翅膀，那一片就暗下来。这是从模型推断的。",
+            "en": "Birds that roll over show more wing, and that part of the flock goes dark. The authors infer this from a model."
+          }
+        },
+        {
+          "label": {
+            "zh": "Goodenough 等：三千多份椋鸟群飞记录（PLOS ONE，2017）",
+            "en": "Goodenough et al.: Insights into starling murmuration behaviour revealed using citizen science (PLOS ONE, 2017)"
+          },
+          "url": "https://doi.org/10.1371/journal.pone.0179277",
+          "note": {
+            "zh": "平均约三万只，最多的一群 75 万只。大约三成的记录里有猛禽。",
+            "en": "About 30,000 birds on average and 750,000 at most. Birds of prey were seen at about three displays in ten."
+          }
         }
       ],
       "provenance": {
@@ -1448,8 +1607,8 @@
             "en": "Where did the braking energy go?"
           },
           "body": {
-            "zh": "两车在同一条 −6% 的坡道上从 72 km/h 开始，以车中心是否停在 136–152 m 内判定。统一车重 1,945 kg、等效转动惯量、风阻、滚阻和轮端制动请求。重放带入踏板记录、对照电量和时刻，停点和能量重新计算。\n点开发动机，倒拖时间轴。制动时，传动轴达到 800 转/分，后轮通过四挡带动不喷油的发动机。低于这一转速或松开制动时，模型断开离合，发动机停转。没有计算怠速耗油或接合瞬态。留意车还在走、制动请求不变时，摩擦制动怎样接手。\n点开制动盘，对照同一秒的电车。起始电池温度为 26 °C，默认电量 62%，从近满电的车进入则是 98%。橙色色标表示四盘平均温度，范围为 23–60 °C。kW 是瞬时功率，Wh 是从坡顶累计的能量。要从两车盘热差算出电池回收量，还要计入发动机制动、电驱损耗和辅助用电。",
-            "en": "Both cars start at 72 km/h on a −6% grade. The centre must stop between 136 and 152 m. The two runs use the same 1,945 kg mass, reflected inertia, drag, rolling resistance and requested wheel force. A replay carries the pedal trace, battery choice and time cursor. The simulation recomputes the stop and the energy totals.\nOpen the engine and scrub back. Under braking at a prop shaft speed of at least 800 rpm, the wheels turn the unfuelled engine in direct fourth. Below this speed or on release the model opens the clutch and stops the engine. Idle fuel and engagement transients are omitted. With the car still moving, watch hydraulic pressure rise as the pads take over.\nOpen the disc to compare the EV at the same instant. Its battery starts at 26 °C and 62% charge, or 98% if selected on the hill. Orange maps mean disc temperature from 23 to 60 °C. Power is shown in kW and energy since the start in Wh. Engine braking, conversion losses and auxiliary loads help explain the difference between brake heat avoided and energy stored."
+            "zh": "两车在同一条 −6% 的坡道上从 72 km/h 开始，以车中心是否停在 136–152 m 内判定。统一车重 1,945 kg、等效转动惯量、风阻、滚阻和轮端制动请求。重放带入踏板记录、对照电量和时刻，停点和能量重新计算。\n点开发动机，倒拖时间轴。制动时，传动轴达到 800 转/分，后轮通过四挡带动不喷油的发动机。低于这一转速或松开制动时，模型断开离合，发动机停转。没有计算怠速耗油或接合瞬态。留意车还在走、制动请求不变时，摩擦制动怎样接手。\n点开制动盘，对照同一秒的电车。起始电池温度为 26 °C，默认电量 62%，从近满电的车进入则是 98%。盘面的红色表示四盘平均温度，范围为 23–60 °C。kW 是瞬时功率，Wh 是从坡顶累计的能量。要从两车盘热差算出电池回收量，还要计入发动机制动、电驱损耗和辅助用电。",
+            "en": "Both cars start at 72 km/h on a −6% grade. The centre must stop between 136 and 152 m. The two runs use the same 1,945 kg mass, reflected inertia, drag, rolling resistance and requested wheel force. A replay carries the pedal trace, battery choice and time cursor. The simulation recomputes the stop and the energy totals.\nOpen the engine and scrub back. Under braking at a prop shaft speed of at least 800 rpm, the wheels turn the unfuelled engine in direct fourth. Below this speed or on release the model opens the clutch and stops the engine. Idle fuel and engagement transients are omitted. With the car still moving, watch hydraulic pressure rise as the pads take over.\nOpen the disc to compare the EV at the same instant. Its battery starts at 26 °C and 62% charge, or 98% if selected on the hill. Red on the disc maps mean temperature from 23 to 60 °C. Power is shown in kW and energy since the start in Wh. Engine braking, conversion losses and auxiliary loads help explain the difference between brake heat avoided and energy stored."
           }
         },
         {
@@ -1494,17 +1653,6 @@
           "note": {
             "zh": "CC0 分件。重设枢轴，重建剖壳，按计算出的曲轴角驱动。",
             "en": "CC0 parts with new pivots, cutaway housings and calculated motion."
-          }
-        },
-        {
-          "label": {
-            "zh": "Poly Haven · 摄影棚照明",
-            "en": "Poly Haven · Studio lighting"
-          },
-          "url": "https://polyhaven.com/a/wooden_studio_15",
-          "note": {
-            "zh": "Alexander Scholten 的 Wooden Studio 15 环境光贴图，CC0。",
-            "en": "Wooden Studio 15 by Alexander Scholten, CC0."
           }
         },
         {
@@ -1650,12 +1798,12 @@
         "en": "Why can the street flood even when the drain is clear?"
       },
       "hook": {
-        "zh": "一辆车驶过湿漉漉的斑马线。掀起街道，沿雨水管找到河堤，再从水龙头和路灯追到水库与发电机。试着清走落叶，看泵站、车流和地铁入口怎样回应。",
-        "en": "A car splashes across a wet crossing. Lift the street to follow the water to the river, a tap to its reservoir and a lamp to a generator. Clear the leaves and see what happens to the pump, the traffic and the metro entrance."
+        "zh": "把一条街像蛋糕一样切开。电缆、水管、地铁、楼的桩，一层层往下看，一直看到花岗岩。再下一场大雨，关掉水泵，看整座城怎样跟着变。",
+        "en": "Slice a street like a cake. Go down past cables, pipes, the metro and the piles of a building until you reach granite. Then bring on a downpour, switch off the pumps and watch the whole city react."
       },
       "payoff": {
-        "zh": "雨水要先流进入口，再通过管网排到下游。外河涨潮时，泵站还得用电把水抬出去。潮湾是一座取材于深圳的虚构城市，距离、设备和暴雨数值均为教学示意。",
-        "en": "Runoff must enter a drain and find a way out downstream. High tide can make that last step depend on electricity. Tidewater Bay is a fictional city inspired by Shenzhen. Its geometry, machinery and storm scenarios are illustrative."
+        "zh": "脚下的每一层都有自己的位置，也都靠着别的层。雨水先要流得进雨水口，再要出得去。外河涨潮时，得靠水泵把水抬出去。潮湾是一座取材于深圳的虚构城市，深度、管径和暴雨数值都是示意。",
+        "en": "Every layer has its place, and every layer leans on the others. Rain has to get into a drain and then find a way out. At high tide only pumps can lift it into the river. Tidewater Bay is a fictional city inspired by Shenzhen. Its depths, pipe sizes and storm figures are illustrative."
       },
       "topicLabel": {
         "zh": "城市基础设施",
@@ -1669,8 +1817,8 @@
             "en": "A fictional coastal street"
           },
           "body": {
-            "zh": "潮湾借鉴深圳的湿热气候、潮汐河道与区域供冷。街面可升高 9.6 米，两侧厂站移近，管径放大。流动的光点只标方向。开场车辆以约三分之一速度通过斑马线。",
-            "en": "The warm climate, tidal river and district cooling draw on Shenzhen. The street lifts 9.6 m. Plants are brought closer and pipes enlarged. Moving lights show direction. The car crosses at about a third of the later speed."
+            "zh": "潮湾借鉴深圳的气候、潮汐河道和地层。管线的上下次序照国家标准，间距拉开了，管径大约放大一倍。地铁埋深、桩长和各层土的厚度都是示意。流动的光点只标方向。",
+            "en": "The climate, tidal river and ground layers draw on Shenzhen. Pipes keep the order set by the national standard, spread apart and drawn about twice as thick. Metro depth, pile length and layer thickness are illustrative. Moving beads only show direction."
           }
         },
         {
@@ -1682,19 +1830,42 @@
             "zh": "汇水面积 4,320 平方米，径流系数 0.84。两组从路面 44 毫米、池内 2.1 立方米开始，共用 15 分钟、28.2 毫米的教学降雨。先只改入口，再只改潮位。超过路缘的水计入外溢。时间加速 30 倍。所有容量、水深和联动条件都是教学假设，不能用于预报、工程设计或判断通行安全。",
             "en": "Both runs start at 44 mm on the street and 2.1 m³ in the sump. The same 28.2 mm falls over 15 minutes on 4,320 m² with a runoff coefficient of 0.84. Compare inlet blockage, then tide level. Spill is tracked separately. The clock runs at 30×. These illustrative assumptions cannot predict floods, guide engineering or determine safe travel."
           }
-        },
-        {
-          "label": {
-            "zh": "一盏灯与一座电厂",
-            "en": "A lamp and a power station"
-          },
-          "body": {
-            "zh": "电网把许多电源和用户连接起来。沿路灯找到的是其中一种发电方式。汽轮机和发电机按慢速展示。制冷功率按定流量、定温差估算，蓄冰也需要电。",
-            "en": "Many generators and loads share the grid. The lamp leads to one example of generation. The turbine and shaft are slowed for visibility. Cooling demand assumes fixed flow and temperature difference. Making ice also consumes electricity."
-          }
         }
       ],
       "sources": [
+        {
+          "label": {
+            "zh": "城市工程管线综合规划规范 GB 50289-2016",
+            "en": "GB 50289-2016 · Urban utility line planning"
+          },
+          "url": "https://www.soujianzhu.cn/NormAndRules/gfnr.aspx?id=482&conid=12857",
+          "note": {
+            "zh": "管线交叉时从上到下的次序：通信、电力、燃气、给水、雨水、污水。画面里的上下次序照此排列，间距和管径都放大了。",
+            "en": "The order in which lines cross, from the top: telecoms, power, gas, water, rainwater, sewage. The picture keeps the order and exaggerates spacing and size."
+          }
+        },
+        {
+          "label": {
+            "zh": "深圳市交通运输局 · 地铁 1 号线缩短间隔",
+            "en": "Shenzhen Transport Bureau · Line 1 headway"
+          },
+          "url": "https://jtys.sz.gov.cn/gkmlpt/content/11/11921/post_11921071.html",
+          "note": {
+            "zh": "工作日早高峰最短行车间隔 1 分 55 秒，从 2024 年 12 月 24 日起。",
+            "en": "Shortest weekday morning interval of 1 min 55 s, from 24 December 2024."
+          }
+        },
+        {
+          "label": {
+            "zh": "隧道网 · 地铁盾构隧道尺寸",
+            "en": "Tunnelling.cn · Metro tunnel ring sizes"
+          },
+          "url": "https://www.tunnelling.cn/PLibrary/PLibraryTechnicalDetail.aspx?Tech=2143",
+          "note": {
+            "zh": "参考地铁盾构隧道的外径和管片尺寸。",
+            "en": "Reference for the outer diameter and lining of metro tunnels."
+          }
+        },
         {
           "label": {
             "zh": "深圳市水务局 · 雨污分流",
@@ -1741,39 +1912,6 @@
         },
         {
           "label": {
-            "zh": "深圳市水务局 · 供水水源与调蓄",
-            "en": "Shenzhen Water Authority · Supply and storage"
-          },
-          "url": "https://swj.sz.gov.cn/xxgk/zfxxgkml/gzdt/content/post_13112538.html",
-          "note": {
-            "zh": "原水可经调水工程和水库调蓄后送往水厂。",
-            "en": "The role of regional water transfers and reservoirs before treatment."
-          }
-        },
-        {
-          "label": {
-            "zh": "美国疾控中心 · 饮用水处理",
-            "en": "US CDC · Drinking water treatment"
-          },
-          "url": "https://www.cdc.gov/drinking-water/about/how-water-treatment-works.html",
-          "note": {
-            "zh": "参考混凝、絮凝、沉淀、过滤和消毒等常规工序。",
-            "en": "Reference for coagulation, flocculation, settling, filtration and disinfection."
-          }
-        },
-        {
-          "label": {
-            "zh": "美国环保署 · 城镇污水处理入门",
-            "en": "US EPA · Municipal wastewater treatment"
-          },
-          "url": "https://www.epa.gov/sites/production/files/2015-09/documents/primer.pdf#page=13",
-          "note": {
-            "zh": "曝气池里的微生物利用氧分解有机物，随后分离污泥。",
-            "en": "Biological treatment in an aerated tank and the subsequent separation of sludge."
-          }
-        },
-        {
-          "label": {
             "zh": "深圳市住建局 · 城市道路照明工程技术规程",
             "en": "Shenzhen · Road lighting standard SJG 22-2023"
           },
@@ -1785,61 +1923,6 @@
         },
         {
           "label": {
-            "zh": "美国能源信息署 · 发电机与汽轮机",
-            "en": "US EIA · Turbines and generators"
-          },
-          "url": "https://www.eia.gov/energyexplained/electricity/how-electricity-is-generated.php",
-          "note": {
-            "zh": "热能经蒸汽和汽轮机驱动转轴，发电机把机械能转成电能。",
-            "en": "Steam drives a turbine shaft. The generator converts mechanical energy to electricity."
-          }
-        },
-        {
-          "label": {
-            "zh": "美国能源信息署 · 输电和配电",
-            "en": "US EIA · Delivering electricity"
-          },
-          "url": "https://www.eia.gov/energyexplained/electricity/delivery-to-consumers.php",
-          "note": {
-            "zh": "多种电源接在电网上。线路、变压器和配电支路共同送电。",
-            "en": "Generators share a grid. Conductors, substations and feeders deliver power to users."
-          }
-        },
-        {
-          "label": {
-            "zh": "前海管理局 · 区域集中供冷",
-            "en": "Qianhai Authority · District cooling"
-          },
-          "url": "https://qh.sz.gov.cn/sygnan/qhzx/dtzx/content/post_10821311.html",
-          "note": {
-            "zh": "楼群共用冷站和供回水管。蓄冰使部分制冷用电移到夜间。",
-            "en": "A shared plant circulates chilled water. Ice storage can shift some power use to the night."
-          }
-        },
-        {
-          "label": {
-            "zh": "深圳市住建局 · 燃气工程技术标准",
-            "en": "Shenzhen · Gas engineering standard SJG 20-2024"
-          },
-          "url": "https://zjj.sz.gov.cn/attachment/1/1476/1476126/11488885.pdf#page=14",
-          "note": {
-            "zh": "参考调压设施和计量装置的不同职能。",
-            "en": "Pressure regulation and metering perform distinct jobs."
-          }
-        },
-        {
-          "label": {
-            "zh": "GSMA · 移动通信回传",
-            "en": "GSMA · Backhaul networks"
-          },
-          "url": "https://www.gsma.com/connectivity-for-good/spectrum/wp-content/uploads/2021/02/wireless-backhaul-spectrum.pdf#page=4",
-          "note": {
-            "zh": "从基站继续到网络的连接可使用光纤，也可采用无线方式。",
-            "en": "Fibre is one of several ways to connect cell sites to the rest of the network."
-          }
-        },
-        {
-          "label": {
             "zh": "深圳市住建局 · 地下空间防涝技术导则",
             "en": "Shenzhen · Flood protection for underground spaces"
           },
@@ -1847,28 +1930,6 @@
           "note": {
             "zh": "入口挡水与地下空间内部排水设备各有分工。",
             "en": "Entrance barriers and drainage equipment inside the station address different water paths."
-          }
-        },
-        {
-          "label": {
-            "zh": "深圳市城管局 · 垃圾的去向",
-            "en": "Shenzhen Urban Management · Waste destinations"
-          },
-          "url": "https://cgj.sz.gov.cn/xsmh/ljfl/pgyjh/flxc/content/post_11918427.html",
-          "note": {
-            "zh": "不同类别各有处理路径，画面只跟随其他垃圾。",
-            "en": "Separate streams have different destinations. This route follows residual waste."
-          }
-        },
-        {
-          "label": {
-            "zh": "深圳市城管局 · 生活垃圾焚烧厂监管工作指引",
-            "en": "Shenzhen · Waste incineration oversight"
-          },
-          "url": "https://cgj.sz.gov.cn/attachment/1/1515/1515790/11836681.pdf#page=8",
-          "note": {
-            "zh": "储坑、焚烧、余热利用、烟气处理和灰渣管理的工序关系。",
-            "en": "Reference for storage, combustion, heat recovery, flue gas treatment and ash management."
           }
         }
       ],
@@ -2241,16 +2302,16 @@
     },
     "inside-a-neighborhood": {
       "question": {
-        "zh": "家的边界，到底在哪里？",
-        "en": "Where does a home really end?"
+        "zh": "一个小区，是怎么过完一天的？",
+        "en": "How does a neighbourhood get through a day?"
       },
       "hook": {
-        "zh": "从十二楼的一块木地板出发，跟一滴水上楼，看一段视频怎样回到手机，再把花园抬起来，开进下面的车库。",
-        "en": "Start under the oak floor of a 12th-floor flat. Follow a drop to the shower, trace a video back to a phone, then lift the garden and drive into the car park below."
+        "zh": "天刚亮，第一扇窗户亮了灯。水爬上二十四楼，电梯一头上一头下，花园下面停着车。到了晚上，窗户一扇扇亮起来。",
+        "en": "At first light, one window comes on. Water climbs 24 floors, a lift goes up as its counterweight comes down, and cars sleep under the garden. By evening the windows light up one by one."
       },
       "payoff": {
-        "zh": "一缸水的重量会传到桩和土里，拔掉塞子，水却沿着另一条路出小区。试着停电、下暴雨，看看哪些系统还能运转。住宅、管网与地层均为虚构教学原型。",
-        "en": "The weight of a bath passes to the piles and soil. Pull the plug and its water takes a different path. Try a blackout or a storm and see what keeps working. The homes, networks and ground layers are illustrative."
+        "zh": "家里拧开龙头、按下开关，背后是整个小区在帮忙。水泵把水推上高楼，对重替电梯省力，泥土替车库挡雨。这座小区是虚构的，水压、雨量和亮灯时间都是示意。",
+        "en": "Turn a tap or flip a switch and the whole neighbourhood is helping. Pumps push water up the towers, counterweights save the lift motor work, and soft soil keeps rain out of the car park. The place is fictional. Its pressures, rainfall and lighting hours are illustrative."
       },
       "topicLabel": {
         "zh": "住宅建筑",
@@ -2260,74 +2321,83 @@
       "fieldNotes": [
         {
           "label": {
-            "zh": "怎样读这座小区",
-            "en": "Reading the model"
+            "zh": "这座小区",
+            "en": "About this neighbourhood"
           },
           "body": {
-            "zh": "这是虚构的五栋楼。尺寸以米计，剖开的墙、抬起的楼板、管径和光点按可读性放大或移位。水压、储水、用电、信号与荷载用于比较条件，不能用于施工、带电操作或安全判断。",
-            "en": "The five towers are fictional. Dimensions are in metres. Separated layers, pipes and moving markers are offset or enlarged for clarity. Pressure, storage, electricity, radio and load models illustrate comparisons only. Do not use them for construction, electrical work or safety decisions."
+            "zh": "五栋楼、204 户人家都是虚构的。哪一户几点亮灯是编出来的，灯光、人流和车流也按好看来安排。水压、雨量和电梯只用来比较条件，不能用于施工、带电操作或安全判断。",
+            "en": "The five buildings and 204 homes are fictional. We made up when each home turns its lights on and how people and cars move. Water pressure, rain and lift figures are for comparison only. Do not use them for construction, electrical work or safety decisions."
           }
         },
         {
           "label": {
-            "zh": "同一场雨，两个汇水区",
-            "en": "One storm, two catchments"
+            "zh": "同一场雨",
+            "en": "The same storm"
           },
           "body": {
-            "zh": "街区与小区各自汇水，只共用 15 分钟教学雨。小区对照里的 9% 和 81% 是园地留住自身降雨的假设比例。泵排量和水深只供比较，不能用于内涝预报。",
-            "en": "The street and the site drain independently under one 15-minute model storm. The garden holds 9% or 81% of the rain that falls on it. These assumed values, pump rates and depths are for comparison only. They cannot predict flooding."
+            "zh": "小区和「切开一座城」里的街区共用一场 15 分钟的教学雨，但各自汇水。9% 和 81% 是园地留住自身雨水的假设比例，不能用于内涝预报。",
+            "en": "This neighbourhood and the street in “A City, Sliced Open” share one 15-minute model storm but drain separately. The garden holds an assumed 9% or 81% of its own rain. Do not use this to predict flooding."
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "住房城乡建设部 · 住宅项目规范 GB 55038",
-            "en": "MOHURD · Residential building projects, GB 55038"
+            "zh": "建筑给水排水设计标准 GB 50015-2019",
+            "en": "GB 50015-2019 · Building water supply and drainage design"
           },
-          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2025/art_66adac27fa2144bb86f98fe4c297efd6.html"
+          "url": "https://www.soujianzhu.cn/NormAndRules/gfnr.aspx?id=438&conid=11109",
+          "note": {
+            "zh": "淋浴器前要留 0.10 兆帕以上的压力，所以能洗澡的楼层，比龙头还能出水的楼层低三层。",
+            "en": "A mixer shower needs at least 0.10 MPa, so a proper shower gives out about three floors before the taps do."
+          }
         },
         {
           "label": {
-            "zh": "建筑给水排水与节水通用规范 GB 55020",
-            "en": "Building water supply and drainage, GB 55020"
+            "zh": "深圳市水务局 · 优质饮用水工程技术规程 SZDB/Z 64",
+            "en": "Shenzhen Water Authority · SZDB/Z 64"
           },
-          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2021/art_17339_762458.html"
+          "url": "https://swj.sz.gov.cn/attachment/1/1740/1740042/12937940.pdf",
+          "note": {
+            "zh": "市政管网服务水头按 28 米考虑。",
+            "en": "City main service head taken as 28 metres."
+          }
         },
         {
           "label": {
-            "zh": "建筑电气与智能化通用规范 GB 55024",
-            "en": "Electrical and building automation systems, GB 55024"
+            "zh": "深圳市二次供水管理规定",
+            "en": "Shenzhen rules on secondary water supply"
           },
-          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_765632.html"
+          "url": "https://www.sz.gov.cn/cn/xxgk/zfxxgj/zcfg/content/post_11464817.html"
         },
         {
           "label": {
-            "zh": "住宅光纤到户通信设施",
-            "en": "Fibre-to-the-home facilities"
+            "zh": "中国电梯协会 · 曳引系统设计技术要求 T/CEA 0013",
+            "en": "China Elevator Association · Traction design, T/CEA 0013"
           },
-          "url": "https://gxca.miit.gov.cn/cms_files/filemanager/189509880/attach/202111/241855f0c41840ca861adc1dd7f72aa0.pdf"
+          "url": "https://static1.tianyancha.com/czd_file/standard/7e315600a23cdcd2e728519985ef784b.pdf",
+          "note": {
+            "zh": "对重等于轿厢自重加上额定载重的四到五成。",
+            "en": "Counterweight equals the car plus 40 to 50 percent of the rated load."
+          }
         },
         {
           "label": {
-            "zh": "国际电联 · 室内无线传播",
-            "en": "ITU-R P.1238 · Indoor radio propagation"
+            "zh": "生活垃圾分类标志 GB/T 19095-2019",
+            "en": "GB/T 19095-2019 · Household waste signs"
           },
-          "url": "https://www.itu.int/dms_pubrec/itu-r/rec/p/R-REC-P.1238-12-202308-S%21%21PDF-E.pdf"
+          "url": "https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=3C624BE455891CD688D6A5542A2D5415"
         },
         {
           "label": {
-            "zh": "建筑与市政地基基础通用规范 GB 55003",
-            "en": "Foundations and ground, GB 55003"
+            "zh": "民用建筑电气设计标准 GB 51348-2019 · 柴油发电机组",
+            "en": "GB 51348-2019 · Standby generators"
           },
-          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_761185.html"
-        },
-        {
-          "label": {
-            "zh": "建筑防火通用规范 GB 55037",
-            "en": "Fire protection in buildings, GB 55037"
-          },
-          "url": "https://www.mohurd.gov.cn/gongkai/zc/wjk/art/2024/art_17339_770016.html"
+          "url": "https://gf.cabr-fire.com/article-35086.htm",
+          "note": {
+            "zh": "低压机组要在 30 秒内供上电。",
+            "en": "Low-voltage sets must supply power within 30 seconds."
+          }
         },
         {
           "label": {
@@ -2335,13 +2405,6 @@
             "en": "Shenzhen Water Authority · Rainwater capture"
           },
           "url": "https://swj.sz.gov.cn/attachment/0/355/355403/5664647.pdf"
-        },
-        {
-          "label": {
-            "zh": "密歇根大学 · SewerTycoon 雨洪交互实验",
-            "en": "University of Michigan · SewerTycoon"
-          },
-          "url": "https://www.digitalwaterlab.org/sewertycoon"
         },
         {
           "label": {
@@ -4594,8 +4657,8 @@
         "en": "Continents drift all the time. What was under your home 480 million years ago?"
       },
       "hook": {
-        "zh": "一颗真实的地球，上面压着一个亮点：你的家。往回拖时间，大陆真的漂起来，你家跟着它走，沉进热带的浅海，又浮上来。再往前拖，地球冻成雪球，天变成橙色，最后只剩一片岩浆。",
-        "en": "A real Earth with one bright dot on it: your home. Drag time back and the continents drift, carrying your home down into a warm shallow sea and up again. Keep going and the Earth freezes over, the sky turns orange, and in the end there is only molten rock."
+        "zh": "一颗像模型一样的地球，上面一个亮点：你的家。把时间往回拉，大陆真的漂起来，亮点跟着走，身后留下一条金线。拉到四亿多年前，看它停在赤道边、南半球，还是海底。",
+        "en": "An Earth like a museum globe, with one bright dot on it: your home. Pull time back and the continents drift, carrying the dot along and leaving a gold line behind. At 480 million years ago, see where it stops: by the equator, in the other hemisphere, or on the sea floor."
       },
       "payoff": {
         "zh": "中国南方很多地方，四亿多年前是热带的一片浅海，所以山上能挖出海里的化石。把地球的 46 亿年压成一天，陆地上直到晚上九点半才有植物，恐龙在 23 点 39 分消失，人只赶上最后 6 秒。",
@@ -4633,8 +4696,8 @@
             "en": "Latitude yes, longitude no"
           },
           "body": {
-            "zh": "岩石里的磁性颗粒能告诉我们当时离赤道多远，却量不出东西方向的位置。所以画面让镜头跟着你家左右转，只让它上下走。四亿多年前的纬度，不同的研究也能差出四十多度。",
-            "en": "Magnetic grains in rock tell how far from the equator a place was, but nothing about east or west. That is why the view follows your home sideways and lets it move only up and down. For 480 million years ago, studies can still differ by more than forty degrees."
+            "zh": "岩石里的磁性颗粒能告诉我们当时离赤道多远，却量不出东西方向的位置。所以镜头跟着你家左右转，让人看清它往南还是往北。金线的东西走向来自 PALEOMAP 这一套模型，只能当参考。四亿多年前的纬度，不同的研究也能差出四十多度。",
+            "en": "Magnetic grains in rock tell how far from the equator a place was, but nothing about east or west. That is why the view follows your home sideways and shows how it moves north and south. The east-west run of the gold line is what the PALEOMAP model gives and no more than a guide. For 480 million years ago, studies can still differ by more than forty degrees in latitude."
           }
         },
         {
@@ -4653,8 +4716,8 @@
             "en": "What is exaggerated"
           },
           "body": {
-            "zh": "山的影子按十几倍的高度画，不然从太空看几乎是平的。大气画厚了两三倍。冰期里大冰盖的边界是大致圈的。云是同一张卫星云图，不是那时的天气。",
-            "en": "Mountain shadows are drawn for heights more than ten times too large; from space the Earth looks almost flat. The air is two or three times too thick. The edges of the ice sheets are rough outlines. The clouds are one satellite composite, not the weather of the time."
+            "zh": "山的高低和影子按二十倍画，不然从太空看几乎是平的。没有画云，好把大陆看清楚。海底的明暗也加重了。最近几次冰期里，大冰盖的边界是大致圈的。",
+            "en": "Mountains and their shadows are drawn twenty times too high; from space the Earth looks almost flat. Clouds are left out so that the land can be seen. Light and dark on the sea floor are strengthened too. The edges of the recent ice sheets are rough outlines."
           }
         }
       ],
@@ -4699,19 +4762,30 @@
           },
           "url": "https://doi.org/10.1016/j.earscirev.2020.103477",
           "note": {
-            "zh": "另一套独立的模型，拿来核对城市的纬度。越老差得越多。",
-            "en": "A second, separate model used to check the latitudes of cities. The older, the larger the gap."
+            "zh": "画面里“换一套模型算，能差多少公里”，是拿它和 Torsvik、Cocks（2017）的模型一起比出来的。",
+            "en": "The line on how far other models put your home comes from this one and from Torsvik and Cocks (2017)."
           }
         },
         {
           "label": {
-            "zh": "NASA：蓝色弹珠、黑色弹珠和云图",
-            "en": "NASA: Blue Marble, Black Marble and clouds"
+            "zh": "Torsvik 和 Cocks：地球历史和古地理（剑桥大学出版社，2017）",
+            "en": "Torsvik and Cocks: Earth History and Palaeogeography (Cambridge, 2017)"
+          },
+          "url": "https://doi.org/10.1017/9781316225523",
+          "note": {
+            "zh": "第三套板块模型，经 GPlates 网络服务查的纬度，只用来说明误差有多大。",
+            "en": "A third plate model, asked through the GPlates web service and used only to tell how uncertain a place is."
+          }
+        },
+        {
+          "label": {
+            "zh": "NASA：蓝色弹珠和黑色弹珠",
+            "en": "NASA: Blue Marble and Black Marble"
           },
           "url": "https://science.nasa.gov/earth/earth-observatory/collections/blue-marble/",
           "note": {
-            "zh": "今天的地面、夜晚的灯光和云。",
-            "en": "The ground of today, the lights at night, and the clouds."
+            "zh": "今天的地面，和夜晚的灯光。",
+            "en": "The ground of today and the lights at night."
           }
         },
         {
@@ -4843,8 +4917,8 @@
             "en": "Model limits"
           },
           "body": {
-            "zh": "地形按河流功率模型实时计算：抬升、河流下切和坡面蠕移。地块是程序生成的，不是真实地区；抬升 4 毫米/年、山高两三千米这些量级取自造山带的观测，但岩石可蚀性等参数是为看清过程挑的。没有模拟泥沙堆积、冰川和气候变化。",
-            "en": "The terrain is computed live with the stream power model: uplift, river incision and hillslope creep. The land is procedurally generated, not a real place. Magnitudes such as 4 mm/yr of uplift and peaks of two to three kilometres follow observed mountain belts, but rock erodibility and other parameters were chosen so the process is easy to see. Sediment deposition, glaciers and climate change are not modelled."
+            "zh": "地形按河流功率模型实时计算：抬升、河流下切、泥沙沉积、山坡崩塌和坡面蠕移。地块是程序生成的，不是真实地区；抬升 4 毫米/年、山高三四千米这些量级取自造山带的观测，但岩石可蚀性等参数是为看清过程挑的。没有模拟冰川、地壳回弹和气候变化，所以松手以后山磨平得比真实的快得多。画面里高度放大 1.35 倍，最细的冲沟、河的小弯、植被和雪是按高度和坡度画上去的。",
+            "en": "The terrain is computed live with the stream power model: uplift, river incision, sediment deposition, landslides and hillslope creep. The land is procedurally generated, not a real place. Magnitudes such as 4 mm/yr of uplift and peaks of three to four kilometres follow observed mountain belts, but rock erodibility and other parameters were chosen so the process is easy to see. Glaciers, crustal rebound and climate change are not modelled, so the mountain wears down much faster than a real one once the pushing stops. Heights are drawn 1.35 times taller, and the finest gullies, small river bends, vegetation and snow are painted by height and slope."
           }
         }
       ],
@@ -4865,6 +4939,20 @@
         },
         {
           "label": {
+            "zh": "Yuan 等 2019 · 加上泥沙沉积的河流功率模型",
+            "en": "Yuan et al. 2019 · Stream power with sediment deposition"
+          },
+          "url": "https://doi.org/10.1029/2018JF004867"
+        },
+        {
+          "label": {
+            "zh": "Burbank 等 1996 · 山坡能站住的最陡角度",
+            "en": "Burbank et al. 1996 · Threshold hillslopes in the Himalayas"
+          },
+          "url": "https://doi.org/10.1038/379505a0"
+        },
+        {
+          "label": {
             "zh": "Barnes 等 2014 · 洼地填平的 priority-flood 算法",
             "en": "Barnes et al. 2014 · Priority-flood depression filling"
           },
@@ -4876,6 +4964,20 @@
             "en": "Dadson et al. 2003 · Erosion and uplift in the Taiwan orogen"
           },
           "url": "https://doi.org/10.1038/nature02150"
+        },
+        {
+          "label": {
+            "zh": "Adams 等 2020 · 雨多的地方侵蚀更快",
+            "en": "Adams et al. 2020 · Climate controls on erosion in the Himalaya"
+          },
+          "url": "https://doi.org/10.1126/sciadv.aaz3166"
+        },
+        {
+          "label": {
+            "zh": "美国国家公园管理局 · 阿巴拉契亚山脉的形成和磨蚀",
+            "en": "U.S. National Park Service · How the Appalachians rose and wore down"
+          },
+          "url": "https://www.nps.gov/subjects/geology/plate-tectonics-collisional-mountain-ranges.htm"
         }
       ],
       "provenance": {
@@ -5005,16 +5107,16 @@
     },
     "frontscope": {
       "question": {
-        "zh": "冷暖空气相遇，为什么会变天？",
-        "en": "Why does weather change when air masses meet?"
+        "zh": "冷空气一来，为什么就下雨？",
+        "en": "Why does it rain when cold air moves in?"
       },
       "hook": {
-        "zh": "推移一道锋面，看云雨越过山川，观察小镇的气温和气压如何改变。",
-        "en": "Move a front across a landscape and watch clouds, rain, temperature and pressure change."
+        "zh": "抓住冷暖空气之间那道斜线，推过小镇，看云怎么长、雨怎么下。",
+        "en": "Grab the slanting line between cold and warm air, push it over a town, and watch the clouds grow and the rain fall."
       },
       "payoff": {
-        "zh": "改变湿度、移动速度与观察位置，对比六类天气情景中的抬升、云雨和观测曲线。",
-        "en": "Vary moisture, movement and observation location to compare lifting, rainfall and station curves across six weather scenarios."
+        "zh": "冷锋的坡陡，雨来得猛、停得快；暖锋的坡缓，云铺得远、雨下得久。学会看云，就知道要来的是哪一种。",
+        "en": "A cold front is steep: hard rain, soon over. A warm front is gentle: cloud far ahead and rain for hours. Learn the clouds and you can tell which one is coming."
       },
       "topicLabel": {
         "zh": "锋面天气",
@@ -5024,29 +5126,61 @@
       "fieldNotes": [
         {
           "label": {
-            "zh": "模型边界",
-            "en": "Model limits"
+            "zh": "哪些按比例，哪些是示意",
+            "en": "What is to scale"
           },
           "body": {
-            "zh": "锋面是不同气团之间的过渡带。场景、锋面坡度、云雨和观测曲线是定性教学模型；湿度与大气稳定度影响天气表现，锋面并不保证降雨。本作不提供实时天气或灾害预报。",
-            "en": "Fronts are transition zones between air masses. Terrain, frontal slopes, clouds, rain and station curves are qualitative teaching models. Moisture and atmospheric stability affect the outcome; a front does not guarantee rain. This is not a live forecast or hazard prediction."
+            "zh": "横剖面里竖直方向放大了 40 倍，不然 1:50 的坡看上去就是平的。锋面的坡、雨带的宽度和云顶的高度按这个比例画；云的胖瘦和形状、房子、树和山是示意。推的时候云从小长到大，也是把几个小时的事放到一起。气温是举例，每次降多少、升多少都不一样。",
+            "en": "In the side view heights are drawn 40 times larger than widths; a slope of 1 in 50 would otherwise look flat. The slope of the front, the width of the rain belt and the height of the cloud tops follow that scale. The shape of the clouds, the houses, trees and hills do not. The cloud growing as you push packs hours into seconds. The temperatures are an example and differ every time."
+          }
+        },
+        {
+          "label": {
+            "zh": "不是每次都这样",
+            "en": "Not every time"
+          },
+          "body": {
+            "zh": "这里画的是教科书里典型的冷锋和暖锋。有的冷锋只下一阵雨，有的一滴不下；太阳的光环说明高处有冰晶云，也不等于一定会下雨。这里不是天气预报。",
+            "en": "These are the textbook cold front and warm front. Some cold fronts bring one shower, some none at all. A ring round the sun means ice cloud high up, not certain rain. This is not a forecast."
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "美国国家气象局 · 锋面基础",
-            "en": "National Weather Service · Fronts"
+            "zh": "英国气象局资料手册 10：气团与锋面",
+            "en": "UK Met Office Factsheet 10: Air masses and weather fronts"
           },
-          "url": "https://www.weather.gov/lmk/basic-fronts"
+          "url": "https://www.metoffice.gov.uk/binaries/content/assets/metofficegovuk/pdf/research/library-and-archive/library/publications/factsheets/factsheet_10-air-masses-and-weather-fronts_2023.pdf",
+          "note": {
+            "zh": "冷锋平均坡度 1:50，暖锋 1:150；两种锋面的雨带有多宽，暖锋的云伸出去多远。",
+            "en": "Average slopes of 1 in 50 and 1 in 150, the width of the rain belts, and how far ahead of a warm front the cloud reaches."
+          }
         },
         {
           "label": {
-            "zh": "美国国家气象局 · 锋面术语",
-            "en": "National Weather Service · Front terminology"
+            "zh": "美国联邦航空局《航空气象手册》第 11 章",
+            "en": "FAA Aviation Weather Handbook, chapter 11"
           },
-          "url": "https://forecast.weather.gov/glossary.php?word=front"
+          "url": "https://www.faa.gov/sites/faa.gov/files/FAA-H-8083-28B.pdf",
+          "note": {
+            "zh": "冷锋每小时约 40–48 公里，暖锋约 16–40 公里。",
+            "en": "Cold fronts move at 25–30 mph, warm fronts at 10–25 mph."
+          }
+        },
+        {
+          "label": {
+            "zh": "科普中国：暖锋",
+            "en": "Science China: Warm front (in Chinese)"
+          },
+          "url": "https://www.kepuchina.cn/article/articleinfo?business_type=100&ar_id=339275"
+        },
+        {
+          "label": {
+            "zh": "美国国家气象局：锋面基础",
+            "en": "US National Weather Service: Basic fronts"
+          },
+          "url": "https://www.weather.gov/lmk/basic-fronts"
         }
       ],
       "provenance": {
@@ -5765,48 +5899,86 @@
     },
     "vegetation-atlas": {
       "question": {
-        "zh": "同一片土地，为何长出不同的绿色？",
-        "en": "Why do different plants share one landscape?"
+        "zh": "爬一座山，树会换几批？",
+        "en": "How many forests does one mountain hold?"
       },
       "hook": {
-        "zh": "穿过树冠、林下与根系，比较六种植被场景和季节中的变化。",
-        "en": "Explore canopy, undergrowth and roots; compare six vegetation scenes and seasonal change."
+        "zh": "从长白山脚的大森林一路爬到山顶，看树一批批换掉，越来越矮，直到一棵也没有。",
+        "en": "Climb Changbai Mountain from deep forest to the summit and watch the trees change, shrink and finally stop."
       },
       "payoff": {
-        "zh": "让树冠变透明，走近根系，改变季节，看森林的层次逐一显现。",
-        "en": "Make the canopy transparent, move closer to the roots and change the season to reveal the forest’s layers."
+        "zh": "每往上 100 米，气温降约 0.6 度。气候再暖两度，山顶的苔原只剩两成。",
+        "en": "Every 100 metres up is about 0.6 °C colder. Warm the climate by two degrees and only a fifth of the summit tundra is left."
       },
       "topicLabel": {
-        "zh": "植被与生境",
-        "en": "Vegetation"
+        "zh": "山地植被垂直带",
+        "en": "Mountain vegetation belts"
       },
       "evidence": "modeled",
       "fieldNotes": [
         {
           "label": {
-            "zh": "模型边界",
-            "en": "Model limits"
+            "zh": "哪些是真的，哪些是示意",
+            "en": "What is real, what is a sketch"
           },
           "body": {
-            "zh": "植被结构与生境相互关联；季相、海拔和恢复过程是概化示意，湿地是生境分类，并非与森林完全互斥。",
-            "en": "Vegetation structure is linked to its habitat. Seasons, altitude and recovery are schematic; wetlands are habitats and can include forests."
+            "zh": "各带的高度、气温和苔原面积来自论文和实测地形。水平距离压短了，山脊的走向是编的，八种树代表了更多的树。岳桦往东歪，是按山顶常年的西风画的。雪是初夏背阴处的残雪，长白山没有终年不化的雪线。",
+            "en": "The heights of the belts, the temperatures and the area of tundra come from papers and measured terrain. Distances are shortened, the spurs are invented, and eight kinds of tree stand for many more. The birches lean east because the wind at the top blows from the west all year. The snow is what is left in the shade in early summer: this mountain has no permanent snowline."
+          }
+        },
+        {
+          "label": {
+            "zh": "苔原面积怎么算",
+            "en": "How the tundra is counted"
+          },
+          "body": {
+            "zh": "气温每升 1 度，能长树的线升高约 167 米。再从实测地形里数出这条线以上还剩多少陆地。它假设树占满每一处够暖的地方，没有算土壤、陡坡和大风，真的变化会慢很多，也不会这么整齐。",
+            "en": "Each degree lifts the line where trees can live by about 167 m. What is left above it is counted on measured terrain. This assumes trees fill every spot that is warm enough and leaves out soil, cliffs and wind. The real change is slower and far less tidy."
           }
         }
       ],
       "sources": [
         {
           "label": {
-            "zh": "加州大学伯克利分校·森林生物群系",
-            "en": "UC Berkeley · Forest biomes"
+            "zh": "Chen 等 2025·长白山植被带、气温与岳桦上移",
+            "en": "Chen et al. 2025 · Belts, temperature and birch on Changbai"
           },
-          "url": "https://ucmp.berkeley.edu/exhibits/biomes/forests.php"
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12061449/"
         },
         {
           "label": {
-            "zh": "美国环保署·湿地",
-            "en": "US EPA · Wetlands"
+            "zh": "Du 等 2018·160 年来长白山树线上移",
+            "en": "Du et al. 2018 · 160 years of treeline shift on Changbai"
           },
-          "url": "https://www.epa.gov/wetlands/what-wetland"
+          "url": "https://doi.org/10.1111/gcb.13963"
+        },
+        {
+          "label": {
+            "zh": "Paulsen 与 Körner 2014·全球树线与温度",
+            "en": "Paulsen and Körner 2014 · Treelines and temperature worldwide"
+          },
+          "url": "https://doi.org/10.1007/s00035-014-0124-0"
+        },
+        {
+          "label": {
+            "zh": "Jump 等 2009·高度与纬度的换算",
+            "en": "Jump et al. 2009 · Altitude for latitude"
+          },
+          "url": "https://doi.org/10.1016/j.tree.2009.06.007"
+        },
+        {
+          "label": {
+            "zh": "IPCC 第六次评估报告·山地",
+            "en": "IPCC AR6 · Mountains"
+          },
+          "url": "https://www.ipcc.ch/report/ar6/wg2/downloads/report/IPCC_AR6_WGII_CCP5.pdf"
+        },
+        {
+          "label": {
+            "zh": "Terrain Tiles 开放高程数据",
+            "en": "Terrain Tiles open elevation data"
+          },
+          "url": "https://registry.opendata.aws/terrain-tiles/"
         }
       ],
       "provenance": {
@@ -6015,12 +6187,12 @@
         "en": "Whose income does a lifetime of my spending become?"
       },
       "hook": {
-        "zh": "一辈子的消费叠成一摞百元钞。抽出一张去吃顿饭：餐馆、农场、电厂一站站往上游，每一站都切走自己的那一份。换一样东西花，钱会走另一条路；再用你的一辈子当尺子，量一量大公司、国防和整个国家的经济。",
-        "en": "A lifetime of spending becomes a stack of banknotes. Take one out and buy a meal: the restaurant, the farms and the power plants each cut off their share on the way upstream. Spend it on something else and the money takes another road. Then use your lifetime as a ruler for big companies, defense budgets and whole economies."
+        "zh": "木桌上一张 100 元。拿剪刀沿虚线裁开，纸条一条条飘到厨师、菜农、老板、税务和国外的手里，最后一分不剩。把这顿饭换成一箱油、一部手机，同一张钱的颜色马上重新分配。",
+        "en": "One hundred on a wooden table. Push the scissors along the dotted line and the strips drift into five hands: the cooks, the growers, the owners, the tax office and suppliers abroad, until nothing is left. Swap the meal for a tank of gas or a phone and the same note changes colour on the spot."
       },
       "payoff": {
-        "zh": "你花出去的每一分钱，最后都成了别人的工资、企业的利润和折旧、政府的税，或者付给了国外。城镇居民每花 100 元，约 6.8 元是藏在价格里的税；不交个税的人，一辈子也会通过买东西交约 19 万元税。",
-        "en": "Every cent you spend ends up as someone’s wages, a company’s profit or depreciation, a government’s tax, or a payment abroad. About ¥6.8 of every ¥100 an urban Chinese household spends is tax built into prices, so even people who pay no income tax pay about ¥190,000 in tax over a lifetime."
+        "zh": "你花出去的每一分钱，最后都成了别人的工资、企业的利润和折旧、政府的税，或者付给了国外。吃一顿饭，100 元里税是 3.8 元；把城镇居民买的所有东西平均下来，是 6.8 元。",
+        "en": "Every cent you spend ends up as someone’s wages, a company’s profit or depreciation, a government’s tax, or a payment abroad. In China, tax takes ¥3.8 of a ¥100 restaurant meal; across everything urban households buy it averages ¥6.8."
       },
       "topicLabel": {
         "zh": "消费与供应链",
@@ -6040,32 +6212,32 @@
         },
         {
           "label": {
-            "zh": "钞票怎样被一刀刀切开",
+            "zh": "这张钱怎么裁",
             "en": "How the note is cut"
           },
           "body": {
-            "zh": "每一刀是投入产出表里的一轮：你付钱的那个行业留下工资、营业盈余（利润、利息和地租等）、固定资产折旧和生产税净额，并为进口原料付钱；剩下的付给国内供应商，进入下一轮。数学上，这是里昂惕夫逆矩阵 (I − A)⁻¹ = I + A + A² + … 的逐项展开，所有轮次加起来正好 100 元。中国用 2023 年表（211 部门），按“各用途进口比例相同”的常用假设拆出进口；美国用 BEA 2025 年 71 行业表和官方进口矩阵，美国表不单列折旧，合称“企业盈余”。",
-            "en": "Each cut is one round of the input-output table: the industry you paid keeps compensation, operating surplus (profit, interest, rent), depreciation and net production taxes, pays for imported inputs, and passes the rest to domestic suppliers. Mathematically it is the Leontief inverse expanded term by term, (I − A)⁻¹ = I + A + A² + …, and the rounds add up to exactly 100. China uses the 2023 table (211 sectors) with the standard assumption that every user imports the same share of a product. The United States uses BEA’s 2025 summary tables (71 industries) and BEA’s import matrix; its gross operating surplus includes depreciation."
+            "zh": "100 元先到你付钱的行业。它留下工资、利润、折旧和税，为进口货付钱，剩下的付给国内供应商，进入下一轮。一轮轮加起来正好 100 元，这是投入产出表的里昂惕夫展开 (I − A)⁻¹ = I + A + A² + …。桌上的五条是把各轮归在一起：第一轮的工资，后面各轮的工资，利润加折旧，税，进口。中国用 2023 年表（211 部门），按“各用途进口比例相同”的常用假设拆出进口；美国用 2025 年表（71 行业）和官方进口矩阵。",
+            "en": "The 100 first reaches the industry you paid. It keeps wages, profit, depreciation and tax, pays for imported inputs and passes the rest to domestic suppliers, who do the same. The rounds add up to exactly 100: this is the Leontief inverse written out, (I − A)⁻¹ = I + A + A² + …. The five strips group those rounds: wages in the first, wages in all later ones, profit plus depreciation, tax, and imports. China uses the 2023 table (211 sectors) with the standard assumption that every buyer uses the same imported share of a product. The United States uses the 2025 tables (71 industries) and the official import matrix."
           }
         },
         {
           "label": {
-            "zh": "税和国防的口径",
-            "en": "What counts as tax and defense"
+            "zh": "为什么税有 3.8 元和 6.8 元两个数",
+            "en": "Why there are two tax figures, ¥3.8 and ¥6.8"
           },
           "body": {
-            "zh": "“藏在价格里的税”是投入产出表中的生产税净额：增值税、消费税、城建税等减去生产补贴，按城镇居民的消费结构计算约占 6.8%。它不含个人所得税、企业所得税、社保缴款、土地出让收入，海关征收的进口环节税也没有单独拆出，所以是你所交税费的下限。用于国防的部分按 2025 年全国一般公共预算支出中国防占 6.3% 计算，是“如果这笔税按全国预算的比例花掉”的估算；按全国人口平摊，每人一生对应的国防支出约 10 万元。美国的同类税以州和地方的销售税、房产税为主，联邦政府主要靠所得税和工资税，所以不按同样方法折算国防。",
-            "en": "“Tax built into prices” is net taxes on production in the input-output table: VAT, excise and other production taxes minus production subsidies, about 6.8% of urban household spending in China. It excludes income taxes, social insurance, land sales, and customs taxes on imports, so it is a lower bound on what you pay. The defense slice applies the 6.3% defense share of 2025 national general budget spending, an estimate of how that tax would be spent; split per head instead, defense spending is about ¥100,000 per lifetime. In the United States these taxes are mostly state and local sales and property taxes, while Washington relies on income and payroll taxes, so the same defense conversion is not applied."
+            "zh": "3.8 元是下馆子这 100 元里的税。6.8 元是城镇居民买的所有东西平均下来，每 100 元里的税，汽油和烟酒把它拉高了。两个数都只算藏在价格里的生产税净额：增值税、消费税等减去生产补贴。不含个人所得税、企业所得税、社保缴款，海关征收的进口环节税也没有单独拆出，所以是下限。",
+            "en": "¥3.8 is the tax inside a ¥100 restaurant meal. ¥6.8 is the average across everything urban households buy, pulled up by fuel, cigarettes and alcohol. Both count only net taxes on production built into prices: VAT, excise and the like, minus subsidies. They leave out income taxes, social insurance and customs taxes on imports, so they are lower bounds."
           }
         },
         {
           "label": {
-            "zh": "尺子和比较",
-            "en": "The ruler and the comparisons"
+            "zh": "叠起来有多高",
+            "en": "How tall the pile is"
           },
           "body": {
-            "zh": "每张钞票按 0.1 毫米厚计算（100 张约 1 厘米），各国央行没有公布官方厚度。于是 1 元或 1 美元正好叠 1 微米，一辈子约 2–3 米。公司数据取最近完整财年：腾讯、茅台、中国石化为 2025 年，苹果为 2025 财年，沃尔玛为 2026 财年。营收是卖出去的总额，净利润是扣掉成本和税以后剩下的；市值随股价变化，例如 2026 年 10 月 12 日收盘，贵州茅台约 1.61 万亿元，中国石化（A+H）约 0.62 万亿元。地标高度：哈利法塔 828 米，珠峰 8,849 米，空间站轨道约 400 公里，地球同步轨道 35,786 公里。",
-            "en": "Every note is taken as 0.1 mm thick (100 notes ≈ 1 cm); central banks do not publish an official thickness. One yuan or one dollar therefore stacks to one micrometre, and a lifetime to about 2–3 metres. Company figures use the latest full fiscal year: 2025 for Tencent, Moutai and Sinopec, FY2025 for Apple and FY2026 for Walmart. Revenue is everything sold; net profit is what remains after costs and taxes. Market value moves with the share price: at the 12 October 2026 close, Kweichow Moutai was worth about ¥1.61 trillion and Sinopec (A+H) about ¥0.62 trillion. Landmarks: Burj Khalifa 828 m, Everest 8,849 m, space station orbit about 400 km, geostationary orbit 35,786 km."
+            "zh": "每张按 0.1 毫米厚计算，央行没有公布官方厚度。于是 1 元或 1 美元正好叠 1 微米，一辈子约 2 到 3 米。中国 2025 年 GDP 叠起来约 14 万公里，美国约 3.1 万公里。参照的高度：哈利法塔 828 米，珠峰 8,849 米，空间站轨道约 400 公里，地月平均距离 384,400 公里。",
+            "en": "Every note is taken as 0.1 mm thick; central banks do not publish an official figure. One yuan or one dollar then stacks to one micrometre, and a lifetime to 2 to 3 metres. China’s 2025 GDP stacks to about 140,000 km, that of the United States to about 31,000 km. For comparison: Burj Khalifa 828 m, Everest 8,849 m, space station orbit about 400 km, average distance to the Moon 384,400 km."
           }
         },
         {
@@ -6074,8 +6246,8 @@
             "en": "Simplifications"
           },
           "body": {
-            "zh": "每一样东西都按“全国平均的行业结构”切分，不代表某一家店或某一个品牌。中国的批发零售加价按城镇居民的平均比例（约 17%）加在商品上；美国按各商品的平均流通加价。投入产出表是 2023 年（中国）和 2025 年（美国）的结构，消费金额是 2024–2025 年数据。负数也会出现：农业等环节享受补贴，生产税净额为负；公立医院整体可能亏损，营业盈余为负。美国“平均的一张”按 BEA 个人消费支出（PCE）的结构拆分，其中含雇主和政府代付的医疗等，与 BLS 消费调查的口径不完全相同。图上的每一站只列出收钱最多的三个行业。",
-            "en": "Each purchase is split by national average industry structure, not a particular shop or brand. In China, goods carry the average urban wholesale and retail margin (about 17%); U.S. goods carry their own average distribution margins. Industry structure comes from 2023 (China) and 2025 (United States) tables; spending levels from 2024–2025 data. Negative values occur: subsidies make net production taxes negative in parts of farming, and hospitals can run an operating deficit. The U.S. “average note” follows the BEA personal consumption (PCE) mix, which includes health care paid by employers and government, so it differs from the BLS survey basket. Each stop lists only the three industries receiving the most."
+            "zh": "每样东西都按全国平均的行业结构来裁，不代表某一家店或某个品牌。中国的商品加了约 17% 的批发零售差价，美国按各商品自己的平均差价。“厨师”“菜农”这些名字只是有代表性的一种人：“菜农”那条是上游所有行业的工资，其中六成归种植和养殖。纸券是自己设计的示意图，不是任何国家的钞票。",
+            "en": "Each purchase is cut by national average industry structure, not one shop or brand. Goods in China carry an average trade margin of about 17%; U.S. goods carry their own. “Cooks” and “growers” name one typical kind of person: the growers’ strip is pay in every upstream industry, and in China six tenths of it goes to farming and fishing. The ticket is an invented design, not the banknote of any country."
           }
         }
       ],
@@ -6137,72 +6309,6 @@
         },
         {
           "label": {
-            "zh": "财政部：2025 年全国一般公共预算收入决算表",
-            "en": "Ministry of Finance: 2025 general public budget revenue, final accounts"
-          },
-          "url": "https://yss.mof.gov.cn/2025zyjs/202609/t20260916_3997529.htm",
-          "note": {
-            "zh": "税收收入 176,369 亿元，其中个人所得税 16,187 亿元。",
-            "en": "Tax revenue of ¥17.64 trillion, of which personal income tax ¥1.62 trillion."
-          }
-        },
-        {
-          "label": {
-            "zh": "财政部：2025 年全国一般公共预算支出决算表",
-            "en": "Ministry of Finance: 2025 general public budget spending, final accounts"
-          },
-          "url": "https://yss.mof.gov.cn/2025zyjs/202609/t20260916_3997526.htm",
-          "note": {
-            "zh": "国防支出 18,106.23 亿元，占一般公共预算支出 287,243.42 亿元的 6.3%。",
-            "en": "Defense spending of ¥1.81 trillion, 6.3% of ¥28.72 trillion in general budget spending."
-          }
-        },
-        {
-          "label": {
-            "zh": "国家税务总局：2025 年度个人所得税汇算发布会",
-            "en": "State Taxation Administration: 2025 income tax reconciliation briefing"
-          },
-          "url": "https://www.chinatax.gov.cn/chinatax/n810219/n810724/c5251401/content.html",
-          "note": {
-            "zh": "超过七成办理汇算的人无需缴税。",
-            "en": "More than 70% of people filing the annual reconciliation owed no tax."
-          }
-        },
-        {
-          "label": {
-            "zh": "腾讯控股：2025 年全年业绩公告",
-            "en": "Tencent Holdings: 2025 annual results"
-          },
-          "url": "https://static.www.tencent.com/uploads/2026/03/18/bd32d8ee320b72f0d72d545fd2d65851.pdf",
-          "note": {
-            "zh": "收入 7,517.66 亿元。",
-            "en": "Revenue of ¥751.77 billion."
-          }
-        },
-        {
-          "label": {
-            "zh": "贵州茅台：2025 年年度报告",
-            "en": "Kweichow Moutai: 2025 annual report"
-          },
-          "url": "https://static.cninfo.com.cn/finalpage/2026-04-17/1225114741.PDF",
-          "note": {
-            "zh": "营业总收入 1,720.5 亿元，归母净利润 823.2 亿元。",
-            "en": "Total revenue ¥172.1 billion, net profit ¥82.3 billion."
-          }
-        },
-        {
-          "label": {
-            "zh": "中国石化：2025 年年度报告摘要",
-            "en": "Sinopec: 2025 annual report summary"
-          },
-          "url": "https://static.cninfo.com.cn/finalpage/2026-03-23/1225024100.PDF",
-          "note": {
-            "zh": "营业收入 27,835.8 亿元，归母净利润 318.1 亿元（中国企业会计准则）。",
-            "en": "Revenue ¥2.78 trillion, net profit ¥31.8 billion (PRC standards)."
-          }
-        },
-        {
-          "label": {
             "zh": "美国劳工统计局：2024 年消费者支出调查",
             "en": "BLS: Consumer Expenditures in 2024"
           },
@@ -6247,17 +6353,6 @@
         },
         {
           "label": {
-            "zh": "美国财政部：2025 财年月度国库报表",
-            "en": "U.S. Treasury: Monthly Treasury Statement, FY2025"
-          },
-          "url": "https://fiscaldata.treasury.gov/datasets/monthly-treasury-statement/",
-          "note": {
-            "zh": "国防支出 9,166 亿美元，联邦总支出 7.01 万亿美元。",
-            "en": "National defense outlays of $916.6 billion; total outlays $7.01 trillion."
-          }
-        },
-        {
-          "label": {
             "zh": "美国经济分析局：2025 年 GDP",
             "en": "BEA: Gross domestic product, 2025"
           },
@@ -6269,20 +6364,6 @@
         },
         {
           "label": {
-            "zh": "苹果公司：2025 财年 10-K 利润表",
-            "en": "Apple: FY2025 Form 10-K income statement"
-          },
-          "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/R3.htm"
-        },
-        {
-          "label": {
-            "zh": "沃尔玛：2026 财年 10-K 利润表",
-            "en": "Walmart: FY2026 Form 10-K income statement"
-          },
-          "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/R3.htm"
-        },
-        {
-          "label": {
             "zh": "美国印钞局：纸币常见问题",
             "en": "U.S. Bureau of Engraving and Printing: currency FAQs"
           },
@@ -6291,6 +6372,20 @@
             "zh": "一张纸币约重 1 克；厚度为本页估算。",
             "en": "A note weighs about one gram; thickness is this page’s estimate."
           }
+        },
+        {
+          "label": {
+            "zh": "MakeHuman：手部底模（CC0 1.0）",
+            "en": "MakeHuman: base mesh behind the painted hands (CC0 1.0)"
+          },
+          "url": "https://github.com/makehumancommunity/makehuman"
+        },
+        {
+          "label": {
+            "zh": "Poly Haven：Teak Veneer 桌面纹理（CC0 1.0）",
+            "en": "Poly Haven: Teak Veneer, the table top (CC0 1.0)"
+          },
+          "url": "https://polyhaven.com/a/teak_veneer"
         },
         {
           "label": {
@@ -7124,12 +7219,12 @@
         "en": "How much of a cow ends up as meat?"
       },
       "hook": {
-        "zh": "一头 600 kg 的牛站在你面前。拖两刀：先去掉皮、头、蹄、内脏，再剔掉骨头和肥油，看最后剩下多少肉。",
-        "en": "A 600 kg cow stands in front of you. Make two cuts: hide, head, feet and organs, then bone and fat. See how much meat is left."
+        "zh": "一头 600 公斤的牛站在瓷砖墙上。把刀从头推到尾，肉一块块落进盘子，看秤停在哪里。",
+        "en": "A 600 kg animal on a white-tiled wall. Push the knife from head to tail, watch the meat land on plates, and see where the scale stops."
       },
       "payoff": {
-        "zh": "一头牛，不到一半能变成肉：600 kg 的牛约切出 244 kg 肉。最贵的脖仁，一头牛只有约 0.5–1 kg。",
-        "en": "Less than half of a cow becomes meat: a 600 kg cow gives about 244 kg. The prized neck cut is only about 0.5–1 kg per cow."
+        "zh": "600 公斤的牛，约切出 245 公斤肉，不到一半。每顿 100 克，够吃 2,450 顿。",
+        "en": "A 600 kg animal gives about 245 kg of meat, less than half. At 100 g a meal, that is 2,450 meals."
       },
       "topicLabel": {
         "zh": "动物与饮食",
@@ -7143,12 +7238,45 @@
             "en": "Which cow"
           },
           "body": {
-            "zh": "出肉的比例来自美国的一头育肥阉牛，照片是另一头：一头短角公牛。潮汕常用的本地黄牛个头更小，屠宰率也更低，所以真实比例会更少一些。各部位占比是带骨的胴体比例。盘子插画由 AI 生成，是示意，不是照片。",
-            "en": "The yield shares come from a US feedlot steer; the photo is a different animal, a Shorthorn bull. The local yellow cattle common in Chaoshan are smaller and dress out lower, so the real share is somewhat less. Primal shares are of the bone-in carcass. The plate illustrations are AI-generated, not photographs."
+            "zh": "数字是美国育肥肉牛的典型值，画是另一头：一百多年前德国解剖挂图里的一头奶牛。潮汕常用的本地黄牛个头更小，出肉也少一些。六份各取整到 5 公斤，画上每一份的面积按重量分，不表示它长在那里。肉片插画由 AI 生成，不是照片。",
+            "en": "The numbers are typical of an American fed beef steer. The drawing is another animal, a dairy cow from German anatomical plates more than a century old. The native yellow cattle common in Chaoshan are smaller and give somewhat less. Each of the six parts is rounded to 5 kg; on the drawing its area follows its weight, not its place in the body. The slices of meat are AI-generated, not photographs."
           }
         }
       ],
       "sources": [
+        {
+          "label": {
+            "zh": "南达科他州立大学推广处：一头育肥牛能出多少肉",
+            "en": "South Dakota State University Extension: How much meat can you expect from a fed steer?"
+          },
+          "url": "https://extension.sdstate.edu/how-much-meat-can-you-expect-fed-steer",
+          "note": {
+            "zh": "1200 磅活牛 → 750 磅胴体 → 490 磅去骨肉、150 磅肥油、110 磅骨头。按比例换算成 600 公斤，取整到 5 公斤。",
+            "en": "1,200 lb steer → 750 lb carcass → 490 lb of boneless beef, 150 lb of fat, 110 lb of bone. Scaled to 600 kg, to the nearest 5 kg."
+          }
+        },
+        {
+          "label": {
+            "zh": "联合国粮农组织：屠宰场建设与副产品（表 3）",
+            "en": "FAO: Slaughterhouses, products and by-products (table 3)"
+          },
+          "url": "https://www.fao.org/4/X6114E/x6114e04.htm",
+          "note": {
+            "zh": "各国牛的内脏、血、皮和胃内容物占活重的比例。内脏和头蹄按 16%，是六份里最粗的一个数；“水分和其他”是剩下的差额。",
+            "en": "Organs, blood, hide and stomach contents as a share of live weight in several countries. Organs, head and feet are taken as 16%, the roughest of the six figures; “water and the rest” is what is left over."
+          }
+        },
+        {
+          "label": {
+            "zh": "联合国粮农组织：牛皮占活重 6% 到 8%",
+            "en": "FAO: Cattle hides are 6–8% of live weight"
+          },
+          "url": "https://www.fao.org/4/X6552E/X6552E10.htm",
+          "note": {
+            "zh": "这里按 7.5%。",
+            "en": "Taken here as 7.5%."
+          }
+        },
         {
           "label": {
             "zh": "内布拉斯加大学 BeefWatch：一头牛能出多少肉（转载田纳西大学推广处 PB1829）",
@@ -7156,8 +7284,8 @@
           },
           "url": "https://beef.unl.edu/beefwatch/2020/how-many-pounds-meat-can-we-expect-beef-animal",
           "note": {
-            "zh": "1400 磅活牛 → 880 磅胴体 → 约 570 磅肉；按比例换算成 600 kg 的牛。大部位占胴体比例也取自这里。",
-            "en": "1,400 lb steer → 880 lb carcass → about 570 lb of meat, scaled to a 600 kg cow. Primal shares of the carcass come from the same table."
+            "zh": "各大部位占胴体（带骨）的比例，秤的读数按它分。同一份材料里，1400 磅的牛全去骨、修得更瘦是 500 磅肉，带一部分骨头是 570 磅，换算到 600 公斤是 214 到 244 公斤。",
+            "en": "Share of each large cut in the carcass, bone in; the scale follows it. The same source gives 500 lb of meat from a 1,400 lb steer if boneless and lean, 570 lb with some bone left in: 214 to 244 kg for a 600 kg animal."
           }
         },
         {
@@ -7167,8 +7295,19 @@
           },
           "url": "https://www.thepaper.cn/newsDetail_forward_28921334",
           "note": {
-            "zh": "\"一头 1 千斤的牛，往往只能切出一两斤脖仁\"。行业说法，不是统计数据。",
-            "en": "\"A 500 kg cow often yields only 0.5–1 kg of neck.\" An industry estimate, not a statistic."
+            "zh": "“一头 1 千斤的牛，往往只能切出一两斤的脖仁。”行业说法，不是统计数字。这里按 600 公斤等比换算。",
+            "en": "\"A 500 kg cow often yields only 0.5–1 kg of boren.\" An industry estimate, not a statistic, scaled here to 600 kg."
+          }
+        },
+        {
+          "label": {
+            "zh": "果壳·吃货研究所：潮汕牛肉火锅教程（2021）",
+            "en": "Guokr Food Lab: a guide to Chaoshan beef hotpot (2021)"
+          },
+          "url": "https://m.guokr.com/article/459222/",
+          "note": {
+            "zh": "脖仁“一头牛最多只能出品 700 克左右”，落在上面那个范围里。",
+            "en": "Says a cow gives about 700 g of boren at most, which falls within the range above."
           }
         },
         {
@@ -7178,8 +7317,8 @@
           },
           "url": "https://dbba.sacinfo.org.cn/portal/download/ea30bd60105310be4692353bc73953f12080202fca4e64bf5a5ebe83f2de97d5",
           "note": {
-            "zh": "十一个潮汕部位的名称、每次 100–125 g 和示范涮烫时间。",
-            "en": "Names of the eleven Chaoshan items, 100–125 g per dunk, and demonstration cooking times."
+            "zh": "十一个潮汕部位的名称、长在哪里（表 2、图 A.19）、每次 100–125 g 和示范涮烫时间（表 5）。",
+            "en": "Names of the eleven Chaoshan items, where each sits (table 2, figure A.19), 100–125 g per dunk, and demonstration cooking times (table 5)."
           }
         },
         {
@@ -7195,13 +7334,13 @@
         },
         {
           "label": {
-            "zh": "照片：短角牛，H. A. Strohmeyer 摄，约 1920 年代（公有领域）",
-            "en": "Photo: Shorthorn bull by H. A. Strohmeyer, about 1920s (public domain)"
+            "zh": "画：赫尔曼·迪特里希《牛》第一、二、三幅，莱比锡，约 1889 至 1925 年（公有领域）",
+            "en": "Drawings: Hermann Dittrich, “Das Rind”, plates I–III, Leipzig, about 1889–1925 (public domain)"
           },
-          "url": "https://commons.wikimedia.org/wiki/File:Shorthorn_Bull_(22803759305).jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:Das_Rind,_Tafel_1.jpg",
           "note": {
-            "zh": "去掉了背景，调亮了颜色。这头牛的真实体重没有记录，600 kg 是用来算账的数字。",
-            "en": "Background removed and colours lifted. Its real weight is not recorded; 600 kg is the figure used for the arithmetic."
+            "zh": "威斯康星大学数字馆藏的扫描件。去掉了图上的字母和印章，对齐了三幅，颜色是我们后来上的。肌肉那一幅的头保留了皮毛。",
+            "en": "Scans from the University of Wisconsin Digital Collections. Letters and stamps removed, the three plates aligned, colour added by us. On the muscle plate the head keeps its coat."
           }
         }
       ],
@@ -7737,8 +7876,8 @@
             "en": "If you cannot find your blind spot"
           },
           "body": {
-            "zh": "盲点在你盯住的地方外侧约 15 度，左眼的在左边，右眼的在右边。月亮一直不消失，就慢慢靠近或离远一点，眼睛别离开那颗星。找到以后显示的洞，是按月亮消失的位置估算的大小，不是测量。",
-            "en": "The blind spot sits about 15 degrees to the outer side of where you look, on the left for the left eye and on the right for the right. If the moon will not go away, slowly move closer or further back and keep your eye on the star. The hole you are shown afterwards is an estimate from where the moon vanished, not a measurement."
+            "zh": "盲点在你盯住的地方外侧约 15 度，左眼的在左边，右眼的在右边。月亮一直不消失，就慢慢靠近或离远一点，眼睛别离开那盏灯。找到以后显示的洞，是按月亮消失的位置估算的大小，不是测量。",
+            "en": "The blind spot sits about 15 degrees to the outer side of where you look, on the left for the left eye and on the right for the right. If the moon will not go away, slowly move closer or further back and keep your eye on the lantern. The hole you are shown afterwards is an estimate from where the moon vanished, not a measurement."
           }
         }
       ],
@@ -8197,16 +8336,16 @@
     },
     "hospital": {
       "question": {
-        "zh": "一管血离开采血台后，怎样变成医生屏幕上的一份报告？",
-        "en": "How does a tube of blood turn into a report on a doctor’s screen?"
+        "zh": "急诊里的人，到底在等什么？",
+        "en": "What are people in the emergency department really waiting for?"
       },
       "hook": {
-        "zh": "沿 A17 的时间线找出最长的等待，再把客流翻倍，看诊室晚多久收到报告。还能剖开 CT，拼出一副胸廓。",
-        "en": "Find the longest wait on A17’s timeline. Double arrivals and see when the report reaches the clinic. Open a CT scanner and assemble a chest in 3D."
+        "zh": "跟着老周过一夜急诊：分诊、抽血、拍 CT，再等一张楼上的病床。多放一张床，看整栋楼怎么动。还能剖开 CT，拼出一副胸廓。",
+        "en": "Spend a night with Mr Zhou: triage, a blood sample, a CT, then the wait for a bed upstairs. Add one bed and watch the whole building move. Then open the scanner and assemble a chest in 3D."
       },
       "payoff": {
-        "zh": "试管留在检验科，回到诊室的是核验过的结果。人的路线、物品的路线和信息的路线在这里交汇。最耽误时间的环节，也会随着来院人数和设备占用而变化。",
-        "en": "The tube stays in the lab. The verified result returns to the clinic. The paths of people, supplies and information meet here. As demand and scanner availability change, so does the longest wait."
+        "zh": "看完病、要住院的人上不了楼，就占着急诊的诊床，后来的人只能坐着等。急诊里多放一张床，候诊会松一些，等床的人一分钟也没早。楼上腾出一张床，上下才一起动。",
+        "en": "Patients who need a ward bed and cannot get one stay in the emergency bays, so newcomers sit and wait. One more emergency bay eases the waiting room, but nobody gets a ward bed any sooner. One more bed upstairs moves both floors."
       },
       "topicLabel": {
         "zh": "医院运作",
@@ -8216,22 +8355,22 @@
       "fieldNotes": [
         {
           "label": {
-            "zh": "这是一家虚构医院",
-            "en": "A fictional hospital"
+            "zh": "老周和这家医院都是虚构的",
+            "en": "Mr Zhou and this hospital are invented"
           },
           "body": {
-            "zh": "A17 是故事代号，实际工作需要完整的身份和申请核对。路线、移载夹具、显示屏、声音和运行速度都是示意。检验管放大 3 倍，发光的路线帮助追踪。不同医院的流程可能不同，验血、CT 与取药是三段独立案例。",
-            "en": "A17 is a story identifier. Real staff verify patient identity and the order. Routes, the transfer gripper, displays, sounds and timing are illustrative. The tube is enlarged threefold. Lab work, CT and dispensing are separate examples and vary by hospital."
+            "zh": "6 张诊床，12 张病床，39 位来看病的人，到达时间、病情和检查时长都是编的。楼层和房间为了看清楚而压缩。红色只给老周。真实医院的流程和等候时间各不相同，不能拿这里的数字去估算。",
+            "en": "Six bays, twelve ward beds and 39 visitors, with invented arrival times, conditions and test times. Floors and rooms are compressed for clarity. Red marks Mr Zhou alone. Real hospitals differ, so these times do not predict a real wait."
           }
         },
         {
           "label": {
-            "zh": "A17 的两段等待",
-            "en": "A17’s two waits"
+            "zh": "这一夜是逐分钟算出来的",
+            "en": "The night is worked out minute by minute"
           },
           "body": {
-            "zh": "固定 08:30 送出，3 分钟运输与接收，复用客流实验的检验队列，另算单份处理 6 分钟。假设每 5 分钟开始一轮核验，核验 1 分钟，电子报告 30 秒后在诊室可见。示例时长均为虚构，患者端开放时间另计。",
-            "en": "A17 leaves at 08:30. After three minutes in transit and reception it joins the simulated intake queue. Processing takes six minutes. A one-minute review starts every five minutes. The report reaches the clinic 30 seconds later. These times are invented and do not describe patient access."
+            "zh": "先看级别，同级先到先看。诊床用完整理 10 分钟，病床腾出后消毒 40 分钟，定下住院的人按先后上楼。五种情形来的是同一批人，每次只改一样。医生人手、抢救室、转院和病情变化没有算进去，所以“急诊多一张床”在这里比现实里更管用。",
+            "en": "Urgency comes first, then order of arrival. A bay takes 10 minutes to reset and a ward bed 40 minutes to clean. Admissions go upstairs in the order they were decided. All five versions receive the same visitors and change one thing. Staffing, resuscitation, transfers and changes in condition are left out, so an extra bay helps more here than it would in practice."
           }
         },
         {
@@ -8243,19 +8382,42 @@
             "zh": "先看扇束 CT，再用二维平行束模型解释重建。程序从同一合成胸腔求出 128 × 128 灰度截面，计算 1 到 180 个方向的投影，做斜坡滤波和反投影。96 层来自原创几何，伪彩组织与灰度图都没有用到患者数据，不能用于诊断。",
             "en": "After the fan-beam scanner, a parallel-beam demonstration reconstructs a 128 × 128 cross section from 1 to 180 directions using a ramp filter and backprojection. All 96 layers and coloured tissues come from the same original geometry. No patient data or diagnostic images are used."
           }
-        },
-        {
-          "label": {
-            "zh": "模拟一小时的来院者",
-            "en": "An hour of arrivals"
-          },
-          "body": {
-            "zh": "每次调整都从空队列重算到最后一项服务结束。每 6 人中，3 人有一份检验申请、1 人做 CT，另 2 人直接问诊。半数人另需取药。假设检验每小时接收 36 份，CT 满负荷每小时 15 人。其他预约按占用比例减少可用能力。按先到先服务分别计算每站平均排队时间，未模拟急诊优先。人数、比例和能力都是教学假设。",
-            "en": "Each run starts empty and follows one hour of arrivals through the last service. Of six arrivals, three have lab orders, one has a CT and two go straight to consultation. Half receive prescriptions. Assumed capacity is 36 samples or 15 scans per hour. Other bookings reduce scanner capacity proportionally. Mean waits are calculated per queue in arrival order, without emergency priority. All rates are illustrative."
-          }
         }
       ],
       "sources": [
+        {
+          "label": {
+            "zh": "英国皇家急诊医学院 · 急诊拥挤工具包",
+            "en": "Royal College of Emergency Medicine · Crowding toolkit"
+          },
+          "url": "https://rcem.ac.uk/wp-content/uploads/2021/10/ED_Crowding_Overview_and_Toolkit_Dec2015.pdf#page=9",
+          "note": {
+            "zh": "急诊拥挤最常见的原因是出口堵塞，多半因为缺少住院床位。急诊加大面积短期有用，出口不通，还会再挤满。",
+            "en": "Exit block, mostly a lack of ward beds, is the most common cause of crowding. More space helps for a while, then fills up if exit block persists."
+          }
+        },
+        {
+          "label": {
+            "zh": "北京市卫健委 · 急诊预检分诊分级",
+            "en": "Beijing Municipal Health Commission · Emergency triage levels"
+          },
+          "url": "https://wjw.beijing.gov.cn/zwgk_20040/ylws/201912/t20191216_1242338.html",
+          "note": {
+            "zh": "四个级别、二级 10 分钟内得到救治、三级超过 30 分钟再评估、四级按到达顺序。",
+            "en": "Four levels. Level 2 is treated within 10 minutes, level 3 is reassessed after 30, level 4 is seen in order of arrival."
+          }
+        },
+        {
+          "label": {
+            "zh": "急诊医学杂志 2022 · 等床与死亡风险",
+            "en": "Emergency Medicine Journal 2022 · Delays to admission and mortality"
+          },
+          "url": "https://doi.org/10.1136/emermed-2021-211572",
+          "note": {
+            "zh": "英格兰 520 多万次入院。到急诊 5 小时后仍未住院，30 天内死亡的风险随时间上升。观察性研究。",
+            "en": "More than 5 million admissions in England. Thirty-day mortality rose with delays beyond five hours after arrival. Observational data."
+          }
+        },
         {
           "label": {
             "zh": "英国北米德兰兹大学医院 · 样本接收",
@@ -8335,17 +8497,6 @@
         },
         {
           "label": {
-            "zh": "新加坡中央医院 · 怎样给全院补货",
-            "en": "Singapore General Hospital · Making sure hospital is well supplied"
-          },
-          "url": "https://www.singhealth.com.sg/news/singapore-health/making-sure-hospital-is-well-supplied",
-          "note": {
-            "zh": "病区提出需求，库房配货核对，再用自动引导车或人工推车配送。",
-            "en": "Ward requests, inventory checks and delivery by automated guided vehicle or trolley."
-          }
-        },
-        {
-          "label": {
             "zh": "英国中央柴郡医院 · 床边设备",
             "en": "Mid Cheshire Hospitals · Technology and equipment"
           },
@@ -8386,17 +8537,6 @@
           "note": {
             "zh": "多光源灯头可在部分光路被挡时减轻阴影。只演示几何光路。",
             "en": "Multiple emitters can reduce shadows under partial obstruction. The scene illustrates the geometry only."
-          }
-        },
-        {
-          "label": {
-            "zh": "麻省理工学院 · 排队时间的定义",
-            "en": "MIT · Urban Operations Research, section 4.3"
-          },
-          "url": "https://web.mit.edu/urban_or_book/www/book/chapter4/4.3.html",
-          "note": {
-            "zh": "到达、开始办理、办理完毕三个事件。平均等待只计开始办理前的时间。",
-            "en": "Arrival, start and completion are distinct events. Mean queueing time excludes service time."
           }
         }
       ],
@@ -9529,12 +9669,12 @@
         "en": "Why does pressing a different fret make the same string play a different note?"
       },
       "hook": {
-        "zh": "从琴的正上方看一把尤克里里自己弹歌：手指按在哪一格，弦上亮着的那一段就剩多长。",
-        "en": "Watch a ukulele play itself from directly above. Wherever a finger presses, the glowing part of the string is the part that can still vibrate."
+        "zh": "拨一根弦，再按住它往上走：弦当场变短，抖得更快，声音更高。按到第 12 格，正好剩一半。",
+        "en": "Pluck a string, then press it and move up: it gets shorter, swings faster and sounds higher. At fret 12 exactly half of it is left."
       },
       "payoff": {
-        "zh": "弦越短，音越高。每按高一格，能振动的那段弦缩短到前一格的 0.944（约 5.6%），音高升一个半音；所以琴格越靠近琴身越密，第 12 格正好把弦分成两半，音高升一个八度。",
-        "en": "A shorter string sounds higher. Each fret leaves 0.944 of the vibrating length (5.6% shorter) and raises the note by a semitone, so frets crowd together toward the body, and the 12th fret splits the string in half: one octave up."
+        "zh": "弦越短，音越高。每按高一格，能振动的那段弦缩短到前一格的 0.944（约 5.6%），音高升一个半音；所以琴格越靠近琴身越密，第 12 格正好把弦分成两半，音高升一个八度。《送别》的第一句，只要四根空弦，再按两个地方。",
+        "en": "A shorter string sounds higher. Each fret leaves 0.944 of the vibrating length (5.6% shorter) and raises the note by a semitone, so frets crowd together toward the body, and the 12th fret splits the string in half: one octave up. The first line of the Chinese song “Farewell” needs only the four open strings and two pressed places."
       },
       "topicLabel": {
         "zh": "乐器与音高",
@@ -9578,8 +9718,8 @@
             "en": "What is real, and what is slowed or simplified"
           },
           "body": {
-            "zh": "琴格位置、定弦和各格的音高按真实尺寸与平均律计算。声音是程序合成的：每个音由一组逐渐衰减的泛音叠成，再经过一组调过的琴身共振，不是录音，也不是某把琴的实测响应。弦的振动被放慢了约 100 到 200 倍才看得清（真实的 A 弦每秒振动 440 次，画面里每秒摆动 2 到 5 次），幅度也略有夸大；沿弦来回的光点示意拨弦产生的两个波被两端反射，它的速度只为看清而取。真实乐器会把琴桥略微后移来校准音准，这里的琴格按理想公式摆放。手指画成光点，不是手的模型。伴奏和指法由程序编排。",
-            "en": "Fret positions, the tuning and the pitch at every fret are computed from real dimensions and equal temperament. The sound is synthesised: each note is a stack of decaying overtones passed through a set of tuned body resonances. It is not a recording, nor the measured response of any particular instrument. The string’s motion is slowed by roughly 100 to 200 times so it can be seen (a real A string vibrates 440 times a second; here it swings 2 to 5 times a second), and its size is slightly exaggerated. The light travelling along the string stands for the two waves a pluck sends out and the end reflections; its speed was chosen to be readable. Real instruments shift the saddle slightly to correct intonation; the frets here follow the ideal formula. Fingers are drawn as points of light, not as a model of a hand. The accompaniment and fingering are arranged by a program."
+            "zh": "琴格位置、定弦和各格的音高按真实尺寸与平均律计算。声音是程序合成的：每个音由一组逐渐衰减的泛音叠成，再经过一组调过的琴身共振，不是录音，也不是某把琴的实测响应。弦的振动放慢了 100 倍才看得清（真实的 A 弦每秒振动 440 次，画面里每秒 4.4 次），幅度放大到看得见；声音消失的快慢没有放慢。弦旁边的曲线画的是百分之一秒里的摆动，横向按真实频率计算。真实乐器会把琴桥略微后移来校准音准，这里的琴格按理想公式摆放。手指画成一颗琥珀色的珠子，不是手的模型。伴奏和指法由程序编排。",
+            "en": "Fret positions, the tuning and the pitch at every fret are computed from real dimensions and equal temperament. The sound is synthesised: each note is a stack of decaying overtones passed through a set of tuned body resonances. It is not a recording, nor the measured response of any particular instrument. The string’s motion is slowed 100 times so it can be seen (a real A string vibrates 440 times a second; here it swings 4.4 times a second), and its size is enlarged. How fast the note dies away is not slowed. The curve beside the string shows its swing during one hundredth of a second, drawn from the real frequency. Real instruments shift the saddle slightly to correct intonation; the frets here follow the ideal formula. A finger is drawn as an amber bead, not as a model of a hand. The accompaniment and fingering are arranged by a program."
           }
         },
         {
@@ -9588,8 +9728,8 @@
             "en": "The songs and their scores"
           },
           "body": {
-            "zh": "五首曲子都是公版：卡农（帕赫贝尔）、绿袖子（英格兰民谣）、献给爱丽丝（贝多芬）、茉莉花（中国民歌，据记载清乾隆年间已流传）、送别（奥德韦曲，李叔同填词）。旋律的音高和节奏对照公版乐谱与公开 MIDI 逐音核对，并移到尤克里里弹得出的音域；伴奏与指法由程序编排，所以这是一份自动编排的演奏，不是某位演奏者的录音。导入的 MIDI 只在你的浏览器里处理，不会上传。",
-            "en": "All five songs are in the public domain: Canon (Pachelbel), Greensleeves (English folk tune), Für Elise (Beethoven), Jasmine Flower (Chinese folk song, recorded as already in circulation in the Qianlong era) and Songbie (tune by Ordway, words by Li Shutong). Melody pitches and rhythms were checked note by note against public-domain scores and open MIDI files, then moved into a range a ukulele can play. The accompaniment and fingering are arranged by a program, so this is an automatic arrangement, not a recording of a player. A MIDI file you import is processed in your browser and never uploaded."
+            "zh": "四首曲子都是公版：卡农（帕赫贝尔）、绿袖子（英格兰民谣）、献给爱丽丝（贝多芬）、送别（奥德韦曲，李叔同填词）。教第一句用的是 C 调，四根空弦正好都用得上；整首编排用的是 G 调。旋律的音高和节奏对照公版乐谱与公开 MIDI 逐音核对，并移到尤克里里弹得出的音域；伴奏与指法由程序编排，所以这是一份自动编排的演奏，不是某位演奏者的录音。导入的 MIDI 只在你的浏览器里处理，不会上传。",
+            "en": "All four songs are in the public domain: Canon (Pachelbel), Greensleeves (English folk tune), Für Elise (Beethoven) and Songbie, or Farewell (tune by Ordway, words by Li Shutong). The first line is taught in C, where all four open strings come in useful; the whole song is arranged in G. Melody pitches and rhythms were checked note by note against public-domain scores and open MIDI files, then moved into a range a ukulele can play. The accompaniment and fingering are arranged by a program, so this is an automatic arrangement, not a recording of a player. A MIDI file you import is processed in your browser and never uploaded."
           }
         }
       ],
@@ -9601,8 +9741,8 @@
           },
           "url": "https://newt.phys.unsw.edu.au/music/guitar/guitarintro.html",
           "note": {
-            "zh": "弦缩短音就升高；弦本身几乎不出声，由琴身把振动送进空气。",
-            "en": "Shortening the string raises the pitch; the string alone makes hardly any sound and the body carries the vibration into the air."
+            "zh": "弦缩短音就升高；同样长的弦，越粗越松，音越低；弦本身几乎不出声，由琴身把振动送进空气。",
+            "en": "Shortening the string raises the pitch; at the same length a heavier or looser string sounds lower; the string alone makes hardly any sound and the body carries the vibration into the air."
           }
         },
         {
@@ -9659,17 +9799,6 @@
             "zh": "《送别》旋律的出处。",
             "en": "The source of the tune of Songbie (Farewell)."
           }
-        },
-        {
-          "label": {
-            "zh": "茉莉花（Wikipedia）",
-            "en": "Mo Li Hua (Wikipedia)"
-          },
-          "url": "https://en.wikipedia.org/wiki/Mo_Li_Hua",
-          "note": {
-            "zh": "这首民歌的年代与最早的记谱。",
-            "en": "The age of the folk song and its earliest notation."
-          }
         }
       ],
       "provenance": {
@@ -9678,16 +9807,16 @@
     },
     "butterfly-effect": {
       "question": {
-        "zh": "几乎相同的起点，为什么走出完全不同的未来？",
-        "en": "Why do nearly identical starts lead to completely different futures?"
+        "zh": "起点只差一点点，天气为什么会完全不同？",
+        "en": "Why does a tiny difference at the start change the weather completely?"
       },
       "hook": {
-        "zh": "两个光点从相差 0.000001 出发，沿同一组混沌方程飞行；几十秒后它们飞向蝴蝶不同的翅膀，对数仪表记下这场撕裂。",
-        "en": "Two lights set off 0.000001 apart along the same chaotic equations; seconds later they fly to opposite wings of the butterfly while a logarithmic meter records the tear."
+        "zh": "1961 年冬天，洛伦茨的桌子上，两条墨线从几乎一样的起点出发。你来决定起点抄到第几位小数，看它们能一起走多久。",
+        "en": "Lorenz’s desk, winter 1961. Two lines of ink set off from almost the same start. Choose how many digits to copy, and see how long they stay together."
       },
       "payoff": {
-        "zh": "规则完全确定，长期却不可预测：微小差别被指数放大。这就是蝴蝶效应，也是天气预报报不准两周后的原理极限。",
-        "en": "Fully deterministic rules, yet unpredictable long-term: tiny differences grow exponentially. That is the butterfly effect—and the principled limit of two-week weather forecasts."
+        "zh": "每多抄一位，两条线也只多同行十来天，早晚还是会分开。天气也是这样，所以预报要换几十个起点来算，两周以外的某一天谁也说不准。",
+        "en": "Every extra digit buys the two lines only about twelve more days together. Weather works the same way, so forecasts are run from dozens of starts, and nobody can call a given day more than two weeks off."
       },
       "topicLabel": {
         "zh": "混沌",
@@ -9698,31 +9827,80 @@
       "sources": [
         {
           "label": {
-            "zh": "洛伦兹《确定性非周期流》（1963）",
+            "zh": "Motter 与 Campbell《Chaos at Fifty》（Physics Today，2013）",
+            "en": "Motter & Campbell, “Chaos at Fifty” (Physics Today, 2013)"
+          },
+          "url": "https://arxiv.org/pdf/1306.5777",
+          "note": {
+            "zh": "引了洛伦茨自己的回忆：照打印纸敲数、去喝咖啡、差别约四天翻一倍、第二个月对不上；那套模型有十二个量。",
+            "en": "Quotes Lorenz’s own account: typing from the printout, the cup of coffee, differences doubling every four days or so, no resemblance in the second month, and a model of twelve variables."
+          }
+        },
+        {
+          "label": {
+            "zh": "洛伦茨《确定性非周期流》（1963）",
             "en": "Lorenz, “Deterministic Nonperiodic Flow” (1963)"
           },
-          "url": "https://journals.ametsoc.org/abstract/journals/atsc/20/2/1520-0469_1963_020_0130_dnf_2_0_co_2.xml"
+          "url": "https://journals.ametsoc.org/abstract/journals/atsc/20/2/1520-0469_1963_020_0130_dnf_2_0_co_2.xml",
+          "note": {
+            "zh": "画面上的线用的就是这篇论文里的三个方程。",
+            "en": "The lines are drawn with the three equations in this paper."
+          }
         },
         {
           "label": {
-            "zh": "蝴蝶效应（Wikipedia）",
-            "en": "Butterfly effect (Wikipedia)"
+            "zh": "Ghys《洛伦茨吸引子：混沌的范例》（2013）",
+            "en": "Ghys, “The Lorenz Attractor, a Paradigm for Chaos” (2013)"
           },
-          "url": "https://en.wikipedia.org/wiki/Butterfly_effect"
+          "url": "https://perso.ens-lyon.fr/ghys/articles/lorenzparadigm-english.pdf",
+          "note": {
+            "zh": "引了洛伦茨 1972 年演讲“巴西的蝴蝶扇动翅膀，会在得克萨斯引起龙卷风吗？”：小扰动不会让龙卷风变多或变少，顶多改变先后。",
+            "en": "Quotes Lorenz’s talk of 1972, “Does the Flap of a Butterfly’s Wings in Brazil Set Off a Tornado in Texas?”: minuscule disturbances make tornados neither more nor less frequent; the most they may do is change their order."
+          }
         },
         {
           "label": {
-            "zh": "罗斯勒《连续混沌方程》（1976）",
-            "en": "Rössler, “An Equation for Continuous Chaos” (1976)"
+            "zh": "MIT Technology Review《蝴蝶效应起飞时》（2011）",
+            "en": "MIT Technology Review, “When the Butterfly Effect Took Flight” (2011)"
           },
-          "url": "https://doi.org/10.1016/0375-9601(76)90101-8"
+          "url": "https://www.technologyreview.com/2011/02/22/196987/when-the-butterfly-effect-took-flight/",
+          "note": {
+            "zh": "0.506127 与 0.506、1961 年冬天。这两处最早见于格雷克 1987 年的《混沌》。",
+            "en": "The figures 0.506127 and .506, and the winter of 1961. Both go back to James Gleick’s “Chaos” (1987)."
+          }
         },
         {
           "label": {
-            "zh": "Sprott 奇异吸引子图鉴（Aizawa、Thomas 等系统）",
-            "en": "Sprott, Strange Attractors gallery (Aizawa, Thomas, and more)"
+            "zh": "AIP《全球变暖的发现》：混沌与气候",
+            "en": "AIP, “The Discovery of Global Warming”: Chaos in the Atmosphere"
           },
-          "url": "https://sprott.physics.wisc.edu/fractals/booktext/SABOOK.HTM"
+          "url": "https://history.aip.org/climate/chaos.htm",
+          "note": {
+            "zh": "计算机存六位小数，打印纸只印三位。",
+            "en": "The computer worked to six decimals and printed three."
+          }
+        },
+        {
+          "label": {
+            "zh": "ECMWF：什么是集合预报",
+            "en": "ECMWF fact sheet: Ensemble weather forecasting"
+          },
+          "url": "https://www.ecmwf.int/en/about/media-centre/focus/2017/fact-sheet-ensemble-weather-forecasting",
+          "note": {
+            "zh": "一次算 51 遍：一遍用最好的起点，另外五十遍各挪动一点。",
+            "en": "Fifty-one runs: one from the best available start and fifty from slightly shifted ones."
+          }
+        },
+        {
+          "label": {
+            "zh": "Zhang 等《中纬度天气能报多远》（2019）",
+            "en": "Zhang et al., “What Is the Predictability Limit of Midlatitude Weather?” (2019)"
+          },
+          "url": "https://doi.org/10.1175/JAS-D-18-0269.1",
+          "note": {
+            "zh": "现在约能报十天。起点误差缩小到十分之一，最多再多五天。",
+            "en": "Skill now reaches about ten days. Cutting the error at the start to a tenth adds up to five more."
+          }
         }
       ],
       "provenance": {
@@ -9899,8 +10077,8 @@
         "en": "Why does fluid spontaneously form vortex structures after being stirred?"
       },
       "hook": {
-        "zh": "拖一下，染料会被水流带走，在快慢交界处卷成漩涡；把液体调得更黏，细小旋转又会更快消失。",
-        "en": "Drag once: the flow carries the dye away, curls it into vortices where fast and slow layers meet, then loses the smallest swirls faster when the liquid is more viscous."
+        "zh": "用勺子推一下，奶会在快慢交界处卷成旋涡；同样推一下蜂蜜，旋涡刚冒头就停了。",
+        "en": "Push once with the spoon and the milk curls up where fast meets slow. Push honey the same way and the swirls stop as soon as they start."
       },
       "payoff": {
         "zh": "水流会把原有速度继续带向前，快慢不同的相邻水层会彼此卷起，黏性再把这些速度差慢慢抹平。纳维－斯托克斯方程把这三件事写在了一起。",
@@ -9915,10 +10093,38 @@
       "sources": [
         {
           "label": {
-            "zh": "Navier-Stokes 方程（Wikipedia）",
-            "en": "Navier-Stokes equations (Wikipedia)"
+            "zh": "Jos Stam（1999）— 稳定流体法",
+            "en": "Jos Stam (1999) — Stable Fluids"
           },
-          "url": "https://zh.wikipedia.org/wiki/纳维-斯托克斯方程"
+          "url": "https://www.dgp.toronto.edu/public_user/stam/reality/Research/pdf/ns.pdf"
+        },
+        {
+          "label": {
+            "zh": "Fedkiw、Stam、Jensen（2001）— 涡度约束",
+            "en": "Fedkiw, Stam and Jensen (2001) — Vorticity confinement"
+          },
+          "url": "https://web.stanford.edu/class/cs237d/smoke.pdf"
+        },
+        {
+          "label": {
+            "zh": "van Heijst、Flór（1989）— 一对转向相反的旋涡",
+            "en": "van Heijst and Flór (1989) — Dipole formation and collisions"
+          },
+          "url": "https://doi.org/10.1038/340212a0"
+        },
+        {
+          "label": {
+            "zh": "Yanniotis 等（2006）— 蜂蜜有多黏",
+            "en": "Yanniotis et al. (2006) — Viscosity of honey"
+          },
+          "url": "https://doi.org/10.1016/j.jfoodeng.2004.12.017"
+        },
+        {
+          "label": {
+            "zh": "Poly Haven — 橡木纹理（CC0）",
+            "en": "Poly Haven — Oak wood texture (CC0)"
+          },
+          "url": "https://polyhaven.com/a/oak_wood_planks"
         }
       ],
       "provenance": null
@@ -10684,8 +10890,8 @@
             "en": "Drop shape and model limits"
           },
           "body": {
-            "zh": "小雨滴接近球形，大雨滴会被气流压扁。本作按球形水滴计算折射、一次或两次反射、色散和菲涅尔能量损失。水滴大小控件表示半径，0.5 mm 半径对应约 1 mm 直径。雾虹只用近似衍射展宽，未模拟完整波动光学、偏振或非球形雨滴。天空、地面和亮度经过艺术化处理，副虹显示亮度适度增强以便辨认；雨滴被放大，雨幕被简化为竖直雨带。侧面视图标示的是送进观察者眼里的光，不是旁观镜头会看到的真实色彩。",
-            "en": "Small drops are nearly spherical; larger raindrops flatten in the airflow. The model uses spherical drops, refraction, one or two reflections, dispersion and Fresnel energy losses. The size control reports radius: 0.5 mm corresponds to a diameter of about 1 mm. Fogbow width uses an approximate diffraction model; full wave optics, polarization and nonspherical drops are omitted. Sky, ground and brightness are artistically graded; the secondary is modestly brightened for readability. Visible drops are enlarged and rain is simplified to a vertical curtain. The side view shows the light sent to the observer, not the colours a separate camera would actually see."
+            "zh": "小雨滴接近球形，大雨滴会被气流压扁。本作按球形水滴计算折射、一次或两次反射、色散和菲涅尔能量损失。水滴大小控件表示半径，0.5 mm 半径对应约 1 mm 直径。雾虹只用近似衍射展宽，未模拟完整波动光学、偏振或非球形雨滴。天空、地面和亮度经过艺术化处理，副虹显示亮度适度增强以便辨认；雨滴被放大，雨幕被简化为竖直雨带。侧面视图标示的是送进观察者眼里的光，不是旁观镜头会看到的真实色彩。大雨滴里，颜色之间的夹角放大到 4 倍，真实只差约 1.5 度；在背面弹回来的光其实只剩百分之几，画面里也调亮了。",
+            "en": "Small drops are nearly spherical; larger raindrops flatten in the airflow. The model uses spherical drops, refraction, one or two reflections, dispersion and Fresnel energy losses. The size control reports radius: 0.5 mm corresponds to a diameter of about 1 mm. Fogbow width uses an approximate diffraction model; full wave optics, polarization and nonspherical drops are omitted. Sky, ground and brightness are artistically graded; the secondary is modestly brightened for readability. Visible drops are enlarged and rain is simplified to a vertical curtain. The side view shows the light sent to the observer, not the colours a separate camera would actually see. In the big drop the colours spread four times wider than the real 1.5 degrees or so, and the light bounced off the back, really a few per cent, is drawn much brighter."
           }
         }
       ],
@@ -11792,12 +11998,12 @@
     },
     "kakeya-needle": {
       "question": {
-        "zh": "桌上有一根针要掉头，最少需要多大一块地方？",
-        "en": "A needle on a table needs to turn around — how little room does it need?"
+        "zh": "雪地上有一根长杆要掉头，最少得扫掉多少雪？",
+        "en": "A long pole on fresh snow has to turn end for end. How little snow can it clear?"
       },
       "hook": {
-        "zh": "先观察一根针移动和转向时扫过的区域，再想一想：如果每个方向都要放得下一根针，会有什么限制？",
-        "en": "Watch the region swept out as a needle moves and turns. Then ask what changes if a set must contain a needle pointing in every direction."
+        "zh": "拖着一根长杆在雪地里掉头，看看扫掉了几成雪。贴着三条弯边走能省一半，把路切成细条还能更省：要多小就能多小，只是永远到不了零。",
+        "en": "Drag a long pole round in fresh snow and see how much it clears. Sliding along three curved sides saves half. Cutting the path into thin strips saves more: as little as you like, but never zero."
       },
       "payoff": {
         "zh": "这里把针理想化成没有宽度的单位线段。包含每个方向的一条单位线段的集合叫挂谷集，但面积、体积与维数是不同的量。Wang 与 Zahl 的三维结果说明这类集合的豪斯多夫维数和闵可夫斯基维数都为 3，并不意味着体积必须大于零。本世界的二维演示帮助理解问题，不是三维证明。",
@@ -11823,6 +12029,20 @@
             "en": "Wikipedia — Deltoid curve"
           },
           "url": "https://en.wikipedia.org/wiki/Deltoid_curve"
+        },
+        {
+          "label": {
+            "zh": "Besicovitch（1928）— 要多小就能多小",
+            "en": "Besicovitch (1928) — On Kakeya’s problem and a similar one"
+          },
+          "url": "https://doi.org/10.1007/BF01171101"
+        },
+        {
+          "label": {
+            "zh": "Poly Haven — 林地纹理（CC0）",
+            "en": "Poly Haven — Forest ground texture (CC0)"
+          },
+          "url": "https://polyhaven.com/a/forest_leaves_04"
         },
         {
           "label": {

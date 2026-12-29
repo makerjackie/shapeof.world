@@ -310,7 +310,7 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
           )}
 
           {step === 'song' && !player && (
-            <p className="uke-words" lang="zh" data-experience-overlay="true" aria-label="长亭外，古道边，芳草碧连天">
+            <p className="uke-words" lang="zh" data-experience-overlay="true" aria-label={'长亭外，古道边，芳草碧连天'}>
               {LINE_WORDS.map(([word, notes], i) => {
                 const from = sung
                 sung += notes

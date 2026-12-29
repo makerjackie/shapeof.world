@@ -324,27 +324,27 @@
     "poster": "/assets/posters/boids-flocking.webp",
     "posterMobile": "/assets/posters/mobile/boids-flocking.webp",
     "posterDesktop": "/assets/posters/desktop/boids-flocking.webp",
-    "title": "鸟群依靠三条局部规则形成统一运动",
-    "posterTitle": "三条局部规则形成鸟群运动",
-    "posterHook": "每只鸟只做三件小事：别撞上、跟着飞、别掉队，整群就会一起转弯。",
-    "question": "没有领袖，鸟群如何飞出统一的形状？",
+    "title": "没有谁指挥，一群椋鸟怎样一起转弯",
+    "posterTitle": "谁在指挥这群鸟？",
+    "posterHook": "放一只鹰进去，上万只椋鸟当场裂开，再合上。没有谁在指挥，每只只看身边六七只。",
+    "question": "谁在指挥这群鸟？",
     "topicLabel": "群体运动",
     "translations": {
       "en": {
-        "title": "Three local rules produce coordinated flocking",
-        "posterTitle": "Three local rules produce flocking behavior",
-        "posterHook": "Each bird does just three things: avoid collisions, follow the flow, and stay with the group. The whole flock turns together.",
-        "question": "Without a leader, how does a flock fly in unified shapes?",
+        "title": "How a flock of starlings turns with nobody in charge",
+        "posterTitle": "Who is leading this flock?",
+        "posterHook": "Send in a falcon and thousands of starlings split, then close again. Nobody is in charge: each bird watches only six or seven others.",
+        "question": "Who is leading this flock?",
         "topicLabel": "Collective motion"
       }
     },
     "primaryCategoryId": "emergence",
     "renderer": "boids-flocking",
-    "runtime": "diagram-2d",
+    "runtime": "scene-3d",
     "difficulty": "standard",
     "duration": 300,
     "evidence": "modeled",
-    "accent": "#4dd0e1",
+    "accent": "#e2623a",
     "posterPosition": "50% 50%"
   },
   {
@@ -354,15 +354,15 @@
     "posterMobile": "/assets/posters/mobile/fluid-sim.webp",
     "posterDesktop": "/assets/posters/desktop/fluid-sim.webp",
     "title": "涡旋从流体扰动中产生并消散",
-    "posterTitle": "搅动流体时形成的涡旋",
-    "posterHook": "在画布上拖动鼠标或手指，实时搅动 GPU 流体——彩色染料在涡旋中拉伸、卷曲、扩散。",
+    "posterTitle": "搅一杯咖啡",
+    "posterHook": "勺子推一下，奶就卷出一对旋涡。旁边那杯蜂蜜，推得一样重，刚卷起一点就停了。",
     "question": "为什么流体被搅动后会自发形成涡旋结构？",
     "topicLabel": "水流与漩涡",
     "translations": {
       "en": {
         "title": "Vortices form and dissipate after a fluid is disturbed",
-        "posterTitle": "The vortices formed by stirring a fluid",
-        "posterHook": "Drag your mouse or finger across the canvas to stir GPU fluid in real time—colorful dye stretches, curls, and diffuses in vortices.",
+        "posterTitle": "Stir a cup of coffee",
+        "posterHook": "One push of the spoon and the milk rolls into a pair of swirls. Push the honey beside it just as hard and it barely begins to curl.",
         "question": "Why does fluid spontaneously form vortex structures after being stirred?",
         "topicLabel": "Flow and vortices"
       }
@@ -373,7 +373,7 @@
     "difficulty": "standard",
     "duration": 420,
     "evidence": "modeled",
-    "accent": "#4dd0e1",
+    "accent": "#f2b866",
     "posterPosition": "50% 50%"
   },
   {
@@ -472,14 +472,14 @@
     "title": "挂谷针问题：一根针掉头需要多大地方？",
     "posterTitle": "一根针掉头，最少需要多大地方？",
     "posterHook": "原地转弯很占地方。让针一边移动、一边转向，能不能用更小的面积掉头？",
-    "question": "桌上有一根针要掉头，最少需要多大一块地方？",
+    "question": "雪地上有一根长杆要掉头，最少得扫掉多少雪？",
     "topicLabel": "几何直觉",
     "translations": {
       "en": {
         "title": "The Kakeya needle problem: how much room does a needle need?",
         "posterTitle": "How little room does a needle need to turn around?",
         "posterHook": "Turning on the spot takes space. Could moving the needle as it turns use less area?",
-        "question": "A needle on a table needs to turn around — how little room does it need?",
+        "question": "A long pole on fresh snow has to turn end for end. How little snow can it clear?",
         "topicLabel": "Geometric intuition"
       }
     },
@@ -492,7 +492,7 @@
     "difficulty": "standard",
     "duration": 360,
     "evidence": "modeled",
-    "accent": "#8fd0ff",
+    "accent": "#b23a22",
     "posterPosition": "50% 46%"
   },
   {
@@ -678,17 +678,17 @@
     "poster": "/assets/posters/butterfly-effect.webp",
     "posterMobile": "/assets/posters/mobile/butterfly-effect.webp",
     "posterDesktop": "/assets/posters/desktop/butterfly-effect.webp",
-    "title": "蝴蝶效应：吸引子的美妙",
-    "posterTitle": "蝴蝶效应：吸引子的美妙",
-    "posterHook": "金色与青色光点遵守同一组方程、起点只差 0.000001；看它们在发光的蝴蝶翅膀上当场撕成两种未来。",
-    "question": "几乎相同的起点，为什么走出完全不同的未来？",
+    "title": "蝴蝶效应：多抄几位，就能算准吗？",
+    "posterTitle": "多抄几位，就能算准吗？",
+    "posterHook": "1961 年，洛伦茨把 0.506127 抄成了 0.506。两条线先叠在一起，后来各走各的。",
+    "question": "起点只差一点点，天气为什么会完全不同？",
     "topicLabel": "混沌",
     "translations": {
       "en": {
-        "title": "Butterfly Effect: The Beauty of Attractors",
-        "posterTitle": "Butterfly Effect: The Beauty of Attractors",
-        "posterHook": "A gold and a cyan light follow the very same equations, starting only 0.000001 apart—watch them tear into two futures on glowing butterfly wings.",
-        "question": "Why do nearly identical starts lead to completely different futures?",
+        "title": "The butterfly effect: would more digits help?",
+        "posterTitle": "Would more digits help?",
+        "posterHook": "In 1961 Edward Lorenz typed 0.506 instead of 0.506127. The two lines ran together for a while, then went their own ways.",
+        "question": "Why does a tiny difference at the start change the weather completely?",
         "topicLabel": "Chaos"
       }
     },
@@ -696,9 +696,9 @@
     "renderer": "butterfly-effect",
     "runtime": "scene-3d",
     "difficulty": "standard",
-    "duration": 420,
+    "duration": 240,
     "evidence": "modeled",
-    "accent": "#ff8a3c",
+    "accent": "#d9654a",
     "posterPosition": "50% 50%"
   },
   {
@@ -1003,14 +1003,14 @@
     "poster": "/assets/posters/earth-and-nature.webp",
     "posterMobile": "/assets/posters/mobile/earth-and-nature.webp",
     "posterDesktop": "/assets/posters/desktop/earth-and-nature.webp",
-    "title": "雨水雕山",
+    "title": "雨刻出山谷",
     "posterTitle": "把一块地推成山，再下一百万年雨，它会变成什么样？",
     "posterHook": "按住地面把它推高，看雨水自己刻出一道道像树枝的山谷。",
     "question": "把一块地推成山，再下一百万年雨，它会变成什么样？",
     "topicLabel": "河流与山",
     "translations": {
       "en": {
-        "title": "Rain Carves the Mountain",
+        "title": "Rain Carves the Valleys",
         "posterTitle": "Push up a mountain and let it rain for a million years. What does it become?",
         "posterHook": "Hold the ground to push it up, and watch the rain carve valleys that branch like a tree.",
         "question": "Push up a mountain and let it rain for a million years. What does it become?",
@@ -1032,17 +1032,17 @@
     "poster": "/assets/posters/frontscope.webp",
     "posterMobile": "/assets/posters/mobile/frontscope.webp",
     "posterDesktop": "/assets/posters/desktop/frontscope.webp",
-    "title": "锋界",
-    "posterTitle": "天气，沿着冷暖交界改变",
-    "posterHook": "推移一道锋面，看云雨越过山川，观察小镇的气温和气压如何改变。",
-    "question": "冷暖空气相遇，为什么会变天？",
+    "title": "冷空气来了",
+    "posterTitle": "冷空气来了，天为什么就变了？",
+    "posterHook": "抓住冷暖空气之间那道斜线，推过小镇，看云怎么长、雨怎么下。",
+    "question": "冷空气一来，为什么就下雨？",
     "topicLabel": "锋面天气",
     "translations": {
       "en": {
-        "title": "FrontScope",
-        "posterTitle": "Weather changes at the boundary",
-        "posterHook": "Move a front across a landscape and watch clouds, rain, temperature and pressure change.",
-        "question": "Why does weather change when air masses meet?",
+        "title": "Here Comes the Cold Air",
+        "posterTitle": "Cold air moves in. Why does the weather change?",
+        "posterHook": "Grab the slanting line between cold and warm air, push it over a town, and watch the clouds grow and the rain fall.",
+        "question": "Why does it rain when cold air moves in?",
         "topicLabel": "Weather fronts"
       }
     },
@@ -1050,9 +1050,9 @@
     "renderer": "frontscope",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 360,
+    "duration": 240,
     "evidence": "modeled",
-    "accent": "#87d8db",
+    "accent": "#ffc861",
     "posterPosition": "50% 50%"
   },
   {
@@ -1091,26 +1091,26 @@
     "posterMobile": "/assets/posters/mobile/vegetation-atlas.webp",
     "posterDesktop": "/assets/posters/desktop/vegetation-atlas.webp",
     "title": "植被之间",
-    "posterTitle": "树冠之下，还有一片世界",
-    "posterHook": "穿过树冠、林下与根系，比较六种植被场景和季节中的变化。",
-    "question": "同一片土地，为何长出不同的绿色？",
-    "topicLabel": "植被与生境",
+    "posterTitle": "爬一座山，树会换几批？",
+    "posterHook": "从长白山脚的大森林一路爬到山顶，看树一批批换掉，越来越矮，直到一棵也没有。",
+    "question": "爬一座山，树会换几批？",
+    "topicLabel": "山地植被垂直带",
     "translations": {
       "en": {
-        "title": "The Living Land",
-        "posterTitle": "A world beneath the canopy",
-        "posterHook": "Explore canopy, undergrowth and roots; compare six vegetation scenes and seasonal change.",
-        "question": "Why do different plants share one landscape?",
-        "topicLabel": "Vegetation"
+        "title": "Between the Trees",
+        "posterTitle": "How many forests does one mountain hold?",
+        "posterHook": "Climb Changbai Mountain from deep forest to the summit and watch the trees change, shrink and finally stop.",
+        "question": "How many forests does one mountain hold?",
+        "topicLabel": "Mountain vegetation belts"
       }
     },
     "primaryCategoryId": "earth-climate",
     "renderer": "vegetation-atlas",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 420,
+    "duration": 240,
     "evidence": "modeled",
-    "accent": "#a9c58a",
+    "accent": "#c23f2b",
     "posterPosition": "50% 50%"
   },
   {
@@ -1150,25 +1150,25 @@
     "posterDesktop": "/assets/posters/desktop/follow-the-money.webp",
     "title": "跟着一张钞票走：你花的钱最后去了哪？",
     "posterTitle": "你花掉的 100 元，最后去了哪？",
-    "posterHook": "一张钞票顺着供应链一路被切开：工资、利润、税，还有付给国外的钱，加起来一分不少。",
+    "posterHook": "拿剪刀裁开这张钱，看它落到谁的手里。工资、利润、税和付给国外的钱，加起来一分不少。",
     "question": "我一辈子花掉的钱，最后变成了谁的收入？",
     "topicLabel": "消费与供应链",
     "translations": {
       "en": {
         "title": "Follow the money: where does your spending end up?",
         "posterTitle": "Where does the money you spend end up?",
-        "posterHook": "One banknote is cut again and again up the supply chain: wages, profit, tax and imports, adding back to every cent.",
+        "posterHook": "Cut the note with scissors and see whose hands it lands in: wages, profit, tax and imports, adding back to every cent.",
         "question": "Whose income does a lifetime of my spending become?",
         "topicLabel": "Spending and supply chains"
       }
     },
     "primaryCategoryId": "economy-society",
     "renderer": "follow-the-money",
-    "runtime": "particle-2d",
+    "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 240,
+    "duration": 180,
     "evidence": "modeled",
-    "accent": "#d9b56c",
+    "accent": "#cf4429",
     "posterPosition": "58% 50%"
   },
   {
@@ -1237,15 +1237,15 @@
     "posterDesktop": "/assets/posters/desktop/campfire.webp",
     "title": "一团火，里面有什么？",
     "posterTitle": "一团火，里面有什么？",
-    "posterHook": "围着篝火走一圈，再切开它，读出温度、烟炱和反应。",
-    "question": "最亮的地方一定最热吗？",
+    "posterHook": "添柴、扇风、盖住、浇水，看一堆火怎么烧起来，又怎么灭。",
+    "question": "火苗烧的，到底是什么？",
     "topicLabel": "篝火与蜡烛",
     "translations": {
       "en": {
         "title": "What is inside a fire?",
         "posterTitle": "What is inside a fire?",
-        "posterHook": "Walk around a campfire, then slice through temperature, soot and reactions.",
-        "question": "Is the brightest region always the hottest?",
+        "posterHook": "Add a log, fan it, cover it, drown it. See how a fire lives and how it dies.",
+        "question": "What are the flames actually burning?",
         "topicLabel": "Campfires and candles"
       }
     },
@@ -1255,7 +1255,7 @@
     "difficulty": "intro",
     "duration": 420,
     "evidence": "modeled",
-    "accent": "#9ad9df",
+    "accent": "#ffae5c",
     "posterPosition": "50% 55%"
   },
   {
@@ -1876,25 +1876,25 @@
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
-    "title": "冬天，电动车为什么跑不远？",
-    "posterTitle": "冬天，电动车为什么跑不远？",
-    "posterHook": "在零下 20 度停一夜，量一量第二天的续航。",
-    "question": "冬天，电动车少掉的那些公里去哪了？",
-    "topicLabel": "冬天的电动车",
+    "title": "电动车电池",
+    "posterTitle": "电动车电池",
+    "posterHook": "一层一层钻进去，看看电到底存在哪。",
+    "question": "电动车的电，到底存在哪？",
+    "topicLabel": "电动车电池",
     "translations": {
       "en": {
-        "title": "Why do electric cars lose range in the cold?",
-        "posterTitle": "Why do electric cars lose range in the cold?",
-        "posterHook": "Leave an EV at −20°C overnight and measure its range at dawn.",
-        "question": "Where do an electric car’s missing winter miles go?",
-        "topicLabel": "electric cars in winter"
+        "title": "Inside an EV battery",
+        "posterTitle": "Inside an EV battery",
+        "posterHook": "Go in layer by layer and find where the electricity is kept.",
+        "question": "Where does an electric car keep its electricity?",
+        "topicLabel": "electric car batteries"
       }
     },
     "primaryCategoryId": "chem-materials",
     "renderer": "ev-battery",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 300,
+    "duration": 240,
     "evidence": "modeled",
     "accent": "#ff8a5c",
     "posterPosition": "50% 50%"
@@ -2077,7 +2077,7 @@
     "difficulty": "advanced",
     "duration": 120,
     "evidence": "modeled",
-    "accent": "#e16b3b",
+    "accent": "#d63a17",
     "posterPosition": "50% 50%"
   },
   {
@@ -2086,16 +2086,16 @@
     "poster": "/assets/posters/city-cutaway.webp",
     "posterMobile": "/assets/posters/mobile/city-cutaway.webp",
     "posterDesktop": "/assets/posters/desktop/city-cutaway.webp",
-    "title": "拆开一座城市",
-    "posterTitle": "拆开一座城市",
-    "posterHook": "掀起斑马线，跟着雨水走到河边。涨潮时，谁替整条街排水？",
+    "title": "切开一座城",
+    "posterTitle": "切开一座城",
+    "posterHook": "一刀切下去，从路面一直看到岩石。涨潮时下大雨，谁替整条街排水？",
     "question": "为什么雨水口通了，路上还会积水？",
     "topicLabel": "城市基础设施",
     "translations": {
       "en": {
-        "title": "Inside a City",
-        "posterTitle": "Inside a City",
-        "posterHook": "Lift the crossing. Follow rain to the river. What drains the street at high tide?",
+        "title": "A City, Sliced Open",
+        "posterTitle": "A City, Sliced Open",
+        "posterHook": "One clean cut, from the road down to bedrock. When rain meets high tide, what drains the street?",
         "question": "Why can the street flood even when the drain is clear?",
         "topicLabel": "Urban infrastructure"
       }
@@ -2104,9 +2104,9 @@
     "renderer": "city-cutaway",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 240,
+    "duration": 180,
     "evidence": "modeled",
-    "accent": "#ffb468",
+    "accent": "#c8401a",
     "posterPosition": "58% 50%"
   },
   {
@@ -2175,15 +2175,15 @@
     "posterDesktop": "/assets/posters/desktop/hospital.webp",
     "title": "把一座医院变透明",
     "posterTitle": "把一座医院变透明",
-    "posterHook": "你在等报告。刚抽走的那管血，去了哪里？",
-    "question": "一管血离开采血台后，怎样变成医生屏幕上的一份报告？",
+    "posterHook": "急诊堵住了。堵的地方，常常在楼上。",
+    "question": "急诊里的人，到底在等什么？",
     "topicLabel": "医院运作",
     "translations": {
       "en": {
         "title": "Inside a hospital",
         "posterTitle": "Inside a hospital",
-        "posterHook": "While you wait for a report, where does your blood sample go?",
-        "question": "How does a tube of blood turn into a report on a doctor’s screen?",
+        "posterHook": "The emergency department is jammed. The jam is often upstairs.",
+        "question": "What are people in the emergency department really waiting for?",
         "topicLabel": "Hospital operations"
       }
     },
@@ -2193,7 +2193,7 @@
     "difficulty": "standard",
     "duration": 210,
     "evidence": "modeled",
-    "accent": "#77e7d5",
+    "accent": "#f0765c",
     "posterPosition": "50% 50%"
   },
   {
@@ -2202,17 +2202,17 @@
     "poster": "/assets/posters/inside-a-neighborhood.webp",
     "posterMobile": "/assets/posters/mobile/inside-a-neighborhood.webp",
     "posterDesktop": "/assets/posters/desktop/inside-a-neighborhood.webp",
-    "title": "拆开一座小区",
-    "posterTitle": "拆开一座小区",
-    "posterHook": "掀开客厅的地板，一直追到地下车库。",
-    "question": "家的边界，到底在哪里？",
+    "title": "走进一个小区",
+    "posterTitle": "走进一个小区",
+    "posterHook": "从天亮到夜里，看 204 户人家怎样过完一天。",
+    "question": "一个小区，是怎么过完一天的？",
     "topicLabel": "住宅建筑",
     "translations": {
       "en": {
-        "title": "Inside a Residential Community",
-        "posterTitle": "Inside a Residential Community",
-        "posterHook": "Lift a floorboard and follow the wires to the garage.",
-        "question": "Where does a home really end?",
+        "title": "A Day in a Chinese Neighbourhood",
+        "posterTitle": "A Day in a Chinese Neighbourhood",
+        "posterHook": "From first light to late night with 204 households.",
+        "question": "How does a neighbourhood get through a day?",
         "topicLabel": "Residential buildings"
       }
     },
@@ -2220,9 +2220,9 @@
     "renderer": "inside-a-neighborhood",
     "runtime": "scene-3d",
     "difficulty": "intro",
-    "duration": 540,
+    "duration": 240,
     "evidence": "modeled",
-    "accent": "#ffc783",
+    "accent": "#e2703a",
     "posterPosition": "50% 50%"
   },
   {
