@@ -22,7 +22,7 @@ describe('homepage freshness from first appearances and curated updates', () => 
     expect(getWorldReleaseDate('not-a-public-world')).toBeUndefined()
   })
   it('does not refresh dates for poster updates, maintenance, or ordinary log mentions', () => {
-    for (const id of ['double-slit', 'butterfly-effect', 'fluid-sim']) {
+    for (const id of ['double-slit', 'mandelbrot-zoom', 'formula-bloom']) {
       expect(getWorldReleaseDate(id)).toBe((firstSeen as Record<string, string>)[id])
     }
   })
