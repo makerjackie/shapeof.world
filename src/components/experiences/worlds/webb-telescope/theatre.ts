@@ -1,14 +1,16 @@
 import * as T from 'three'
 import type { ExperienceTextTranslator as Tx } from '~/i18n/experience'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { film } from '~/components/experiences/world-kit/film'
 import { bus } from './bus'
 import { frame } from './camera'
 import { fairing } from './fairing'
-import { ease, flight, lerp, vertex } from './model'
+import { sunlight } from './heat'
+import { ease, flight, SUN, vertex } from './model'
 import { optics } from './optics'
 import { shield } from './shield'
 import { sky } from './sky'
-import { layersAt, opticsView, pose as momentPose, type Moment, type Pose } from './story'
+import { opticsView, sectionAt, wingsReady, pose as momentPose, type Moment, type Pose } from './story'
 import { cardImage, cardView } from './share'
 import { exposure } from './exposure'
 import { surfaceVertex, metal } from './surfaces'
@@ -31,6 +33,7 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
   const shadow = new T.WebGLRenderTarget(size, size, { depthTexture: depth, format: T.RedFormat })
   const silhouette = new T.MeshDepthMaterial({ side: T.DoubleSide, colorWrite: false })
   const reflected = new T.WebGLRenderTarget(512, 512, { minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true })
+  const behind = new T.WebGLRenderTarget()
   const opticsGroup = new T.Group()
   scene.add(opticsGroup)
 
@@ -69,15 +72,21 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
     reflectedView: { value: new T.Matrix4() },
     image: { value: reflected.texture },
     shine: { value: 0 },
+    behind: { value: behind.texture },
+    screenSize: { value: new T.Vector2() },
     packed: { value: 1 },
     tension: { value: 0 },
     isolated: { value: 0 },
+    heat: { value: 0 },
+    lift: { value: [0, 0, 0, 0, 0] },
+    sweep: { value: -1 },
   }
   const material = (fragmentShader: string) =>
     new T.ShaderMaterial({ vertexShader: surfaceVertex, fragmentShader, uniforms, side: T.DoubleSide })
   const hardware = material(metal),
     mirror = material(gold),
     cover = material(blanket)
+  cover.defines = { MEMBRANES: 1 }
   const payload = new T.Group()
   scene.add(payload)
   const launcher = fairing(scene, hardware)
@@ -86,7 +95,10 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
   const shade = shield(payload, hardware, cover)
   const ties = payload.getObjectByName('Corner tension lines') as T.LineSegments<T.BufferGeometry, T.LineBasicMaterial>
   const source = v().set(0.365, 0.655, 0.846).normalize()
-  const hot = v().set(-0.19, -1, 0.15).normalize()
+  const hot = v().set(...SUN).normalize()
+  const rays = sunlight(hot)
+  scene.add(rays)
+  let latched = -Infinity
   let width = 0,
     height = 0,
     last = ''
@@ -102,11 +114,21 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
       f = flight(time)
     frame(camera, state, width, height)
     const { heat, layers } = picture
-    const layerTime = heat ? lerp(time, layersAt(layers), ease(0.24, 1, heat)) : time
-    const filmPose = heat ? flight(layerTime) : f
-    const covered = images.draw(picture, width, height, renderer.getPixelRatio(), camera, filmPose)
+    const section = heat ? sectionAt(heat, layers) : undefined
+    const covered = images.draw(picture, width, height, renderer.getPixelRatio(), camera, f, section)
+    // The lock is an event, not a property of a pose. Restoring a link,
+    // turning back or taking a share snapshot never triggers a new glint.
+    let sweep = -1
+    if (!still && Number.isFinite(latched)) {
+      const elapsed = (performance.now() - latched) / 918
+      if (elapsed < 1 && picture.wings === 1 && time === 1 && !picture.focus && !picture.compare && !worldPrefersReducedMotion()) {
+        sweep = ease(0, 1, elapsed)
+        invalidate()
+      } else latched = -Infinity
+    }
+    uniforms.sweep.value = sweep
     if (!still && outgoing && opacity > 0) images.dissolve(outgoing, opacity)
-    const record = () => !still && film({ scene, camera, renderer, state, flight: f, picture })
+    const record = () => !still && film({ scene, camera, renderer, state, flight: f, picture, sweep })
     renderer.info.reset()
     if (covered) {
       record()
@@ -115,10 +137,12 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
     launcher(close, release)
     const pose = telescope(f)
     platform(f)
-    shade(filmPose, ease(0.69, 1, heat))
-    const isolated = (uniforms.isolated.value = ease(0.06, 0.74, heat))
+    shade(f)
+    const isolated = (uniforms.isolated.value = section?.isolated ?? 0)
+    uniforms.heat.value = heat
+    for (let i = 0; i < 5; i++) uniforms.lift.value[i] = section?.lift[i] ?? 0
     hardware.visible = mirror.visible = isolated < 1
-    ties.material.opacity = 0.64 * ease(0.022, 0.12, filmPose.portBoom) * (1 - isolated)
+    ties.material.opacity = 0.64 * ease(0.022, 0.12, f.portBoom) * (1 - isolated)
     const { left, right, joint, rods } = pose
     const bars = [left.base, left.head, right.base, right.head, ...rods]
     bars.forEach((p, i) => uniforms.support.value[i].set(...p))
@@ -126,11 +150,11 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
     const centre = uniforms.centre.value.set(0, vertex.y + f.lift, vertex.z)
     uniforms.earthSize.value = 0.286 / (1 + time * 38)
     uniforms.packed.value = 1 - ease(0, 0.28, f.forward)
-    uniforms.tension.value = filmPose.layer5
-    uniforms.shine.value = ease(0.36, 0.615, time) * (1 - isolated)
-    // A view change does not move the Sun or its casters. The isolated
-    // section has no hardware shadows, and a taut membrane is stationary.
-    const key = isolated === 1 ? 'section' : [close, release, time, Math.min(0.779, layerTime), ease(0.69, 1, heat)].join(',')
+    uniforms.tension.value = f.layer5
+    uniforms.shine.value = ease(0.36, 0.615, time) * ease(0.4, 1.55, camera.position.y) * (1 - isolated)
+    // Both wings turn entirely inside the shadow of the taut shield and
+    // centre deck. Only the reflection changes after the radiator opens.
+    const key = isolated === 1 ? 'section' : [close, release, Math.min(time, wingsReady)].join(',')
     if (last !== key) {
       // Directional source. Change attitude as the rocket falls away.
       const light = uniforms.sun.value
@@ -143,6 +167,7 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
       sunCamera.lookAt(0, y, 0)
       sunCamera.updateMatrixWorld()
       uniforms.sunView.value.multiplyMatrices(sunCamera.projectionMatrix, sunCamera.matrixWorldInverse)
+      rays.visible = false
       scene.overrideMaterial = silhouette
       skyMap.background.visible = false
       renderer.setRenderTarget(shadow)
@@ -165,6 +190,17 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
       renderer.setClearColor(0, 0)
       renderer.render(opticsGroup, virtual)
     }
+    if (isolated > 0 && isolated < 1) {
+      // Only during the fade. Draw the actual sky and foil at this angle
+      // once, then dissolve each visible piece of hardware into this view.
+      behind.setSize(Math.ceil(canvas.width * 0.67), Math.ceil(canvas.height * 0.67))
+      hardware.visible = mirror.visible = ties.visible = rays.visible = false
+      renderer.setRenderTarget(behind)
+      renderer.render(scene, camera)
+      hardware.visible = mirror.visible = ties.visible = true
+    }
+    rays.material.uniforms.strength.value = picture.wings ? 0 : heat * (1 - isolated)
+    rays.visible = rays.material.uniforms.strength.value > 0
     renderer.setRenderTarget(null)
     renderer.setClearColor(0x030305, 1)
     record()
@@ -183,6 +219,7 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
     width = w
     height = h
     renderer.setDrawingBufferSize(w, h, ratio)
+    renderer.getDrawingBufferSize(uniforms.screenSize.value)
     plate.width = canvas.width
     plate.height = canvas.height
     skyMap.resize(ratio)
@@ -208,6 +245,12 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
   }
   return {
     invalidate,
+    catchLight() {
+      if (!worldPrefersReducedMotion()) {
+        latched = performance.now()
+        invalidate()
+      }
+    },
     hold() {
       outgoing = snapshot()
       opacity = 1
@@ -249,7 +292,7 @@ export function theatre(canvas: HTMLCanvasElement, plate: HTMLCanvasElement, rea
         }
       })
       for (const m of materials) m.dispose()
-      for (const texture of [earth, wrinkled, shadow, reflected, silhouette]) texture.dispose()
+      for (const texture of [earth, wrinkled, shadow, reflected, behind, silhouette]) texture.dispose()
       renderer.dispose()
     },
   }

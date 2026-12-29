@@ -58,10 +58,10 @@ export function cardImage(source: HTMLCanvasElement, tx: Tx, m: Moment) {
     lines.forEach((line, i) => text(line, i * 32 + 47, 23))
   }
   const by = 'CC BY 4.0 · creativecommons.org/licenses/by/4.0/'
-  if (step === 'heat') {
-    const label = (shown: boolean, n: number) => (shown ? '  ' + degreesC(n) + '°C' : '')
-    text(tx('背阴面') + label(t >= 0.94, shieldHeat.cold), 160, 46, 540, '#e6ecff')
-    text(tx('向阳面') + label(t >= 0.18, shieldHeat.hot), 705, 46, 540, '#ffb26d')
+  if (step === 'heat' && t >= 0.18) {
+    const label = (n: number) => '  ' + degreesC(n) + '°C'
+    if (t >= 0.94) text(tx('背阴面最低') + label(shieldHeat.cold), 152, 44, 540, '#e6ecff')
+    text(tx('向阳面最高') + label(shieldHeat.hot), 705, 44, 540, '#ffb26d')
     text(tx('层距放大 · 温度为模型极值'), 765, 25)
   } else if (step === 'focus') {
     credit(tx('星像来自 NASA') + ' · ' + tx('间距、校准和星芒示意'))

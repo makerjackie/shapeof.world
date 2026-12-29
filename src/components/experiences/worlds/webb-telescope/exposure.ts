@@ -4,7 +4,7 @@ import { thermalEdges } from './heat'
 import { clamp, ease, type Flight } from './model'
 import { deepField, pillars, ray, solarSystem } from './photos'
 import { starlight } from './starlight'
-import { COUNT, type Pose } from './story'
+import { COUNT, type Pose, type Section } from './story'
 
 const files = {
   atlas: new URL('./art/images.webp', import.meta.url),
@@ -38,7 +38,7 @@ export function exposure(plate: HTMLCanvasElement, redraw: () => void) {
     }
     return image.complete && image.naturalWidth > 0 ? image : undefined
   }
-  function draw(p: Pose, w: number, h: number, ratio: number, camera: Camera, f: Flight) {
+  function draw(p: Pose, w: number, h: number, ratio: number, camera: Camera, f: Flight, section?: Section) {
     const { heat, focus: weight, compare, field, journey: t, turns } = p
     const atlas = p.wings || weight ? photo('atlas') : undefined
     const psf = p.wings || weight ? photo('psf') : undefined
@@ -65,10 +65,10 @@ export function exposure(plate: HTMLCanvasElement, redraw: () => void) {
       c.fillRect(0, 0, w, h)
     }
     let covered = dark
-    if (heat > 0) {
+    if (section) {
       c.save()
       c.globalAlpha = ease(0.81, 1, heat)
-      thermalEdges(c, w, h, camera, f)
+      thermalEdges(c, w, h, camera, f, section)
       c.restore()
     }
     if (weight > 0) {

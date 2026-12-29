@@ -9,6 +9,12 @@ import {
   controlsChanged,
   COUNT,
   degreesC,
+  firstLock,
+  nudgeWings,
+  sectionAt,
+  shieldReady,
+  wingCatch,
+  wingsReady,
   incomingMoment,
   initial,
   layersAt,
@@ -36,8 +42,8 @@ const screens = [
 const zh = <T>(text: T) => text
 
 it('names the active mechanism on each flight day without promoting the date to a title', () => {
-  for (const [name, a, b, day] of EVENTS) {
-    const t = (a + b) / 2
+  for (const [name, a, b, day] of EVENTS.slice(0, 14)) {
+    const t = (a + b) / (2 * shieldReady)
     const copy = caption(zh, { step: 'unfold', t })
     expect(actionAt(t)).toBe(name)
     expect(copy.title.length).toBeLessThanOrEqual(10)
@@ -45,6 +51,11 @@ it('names the active mechanism on each flight day without promoting the date to 
   }
   expect(actionAt(0)).toBe('solar')
   expect(actionAt(1)).toBe('complete')
+  const end = caption(zh, { step: 'unfold', t: 1 })
+  expect(end.title).toBe('伞撑好了，镜子还缺两边')
+  expect(end.note).toBe('发射后第 10 天')
+  expect(caption(zh, { step: 'deep', t: 0.62 }).title).toBe('光走了131亿年')
+  expect(caption(zh, { step: 'deep', t: 1 }).title).toBe('没有人能去修它')
 })
 
 it('goes from any chapter to any other without skipping fairing closure or corrupting the destination', () => {
@@ -86,11 +97,64 @@ it('converts separate model extrema to Celsius and tensions the films one at a t
   }
 })
 
+it('ends the transport at layer five, then raises the secondary and radiator without opening a wing', () => {
+  const end = pose({ step: 'unfold', t: 1 })
+  expect(flight(end.at).tight).toEqual([1, 1, 1, 1, 1])
+  expect(flight(end.at).tripod).toBe(0)
+  const heat = pose({ step: 'heat', t: 1 })
+  const wings = pose(initial('wings'))
+  expect(heat.at).toBe(shieldReady)
+  expect(wings.at).toBe(wingsReady)
+  let previous = end.at
+  const days = new Set<number>()
+  for (let i = 0; i <= 100; i++) {
+    const t = i / 100
+    expect(pose({ step: 'unfold', t }).at).toBeLessThanOrEqual(end.at)
+    expect(pose({ step: 'heat', t }).at).toBe(end.at)
+    const frame = transition(heat, wings, t)
+    const f = flight(frame.at)
+    expect(f.t).toBeGreaterThanOrEqual(previous)
+    expect([f.portWing, f.starboardWing]).toEqual([0, 0])
+    if (f.radiator > 0) expect(f.tripod).toBe(1)
+    days.add(f.day)
+    previous = frame.at
+  }
+  expect([...days]).toEqual([10, 11, 12])
+  expect(flight(previous).radiator).toBe(1)
+})
+
+it('enlarges only the gaps and restores the shade and telescope on a reverse pull', () => {
+  const start = sectionAt(1, 0)
+  expect(start.isolated).toBe(0)
+  expect(start.lift).toEqual([0, 0, 0, 0, 0])
+  expect(sectionAt(1, .2).isolated).toBe(1)
+  let prev = start
+  for (let i = 1; i <= 50; i++) {
+    const current = sectionAt(1, i / 50)
+    expect(current.lift[0]).toBe(0)
+    for (let j = 1; j < 5; j++) {
+      expect(current.lift[j]).toBeGreaterThanOrEqual(current.lift[j-1])
+      expect(current.lift[j]).toBeGreaterThanOrEqual(prev.lift[j])
+    }
+    expect(current.lift[4]).toBeGreaterThan(prev.lift[4])
+    prev = current
+  }
+  expect(sectionAt(0, 1).lift).toEqual(start.lift)
+  expect(sectionAt(1, 0)).toEqual(start)
+})
+
+it('cues the deep catch once, only when the second wing reaches its stop', () => {
+  const path = [0, .41, firstLock, firstLock, .99, 1, 1, .95, 1, .2, 0]
+  const cues = path.slice(1).map((end, i) => wingCatch(path[i], end))
+  expect(cues.filter(Boolean)).toEqual(['first', 'lock', 'lock'])
+  expect(wingCatch(0, 1)).toBe('lock')
+})
+
 it('holds both wings back on entry, then locks the port wing before the starboard wing', () => {
   const at = (t: number) => flight(pose({ step: 'wings', t }).at)
   expect(at(0).portWing).toBe(0)
-  expect(at(0.054 / 0.105).portWing).toBeCloseTo(1)
-  expect(at(0.054 / 0.105).starboardWing).toBeCloseTo(0)
+  expect(at(firstLock).portWing).toBeCloseTo(1)
+  expect(at(firstLock).starboardWing).toBeCloseTo(0)
   expect(at(1).starboardWing).toBe(1)
 })
 
@@ -198,6 +262,14 @@ it('round-trips all steps through the site codec, restores full detents and boun
   expect(incomingMoment({ step: 'deep', t: '3' }).t).toBe(1)
 })
 
+it('restores the first latch from a five-place link before the second wing starts', () => {
+  const saved = encodeShareState({ step: 'wings', t: firstLock })
+  const reloaded = incomingMoment(decodeShareState(saved))
+  expect(reloaded.t).toBe(firstLock)
+  expect(flight(pose(reloaded).at)).toMatchObject({ day: 13, portWing: 1, starboardWing: 0 })
+  for (const t of [0.51428, 0.5143]) expect(incomingMoment({ step: 'wings', t: String(t) }).t).toBe(t)
+})
+
 it('does not replay deployment as a side effect of skipping to an observation', () => {
   const from = pose(initial('pack'))
   expect(needsDissolve(from, pose(initial('unfold')))).toBe(false)
@@ -215,7 +287,8 @@ it('does not replay deployment as a side effect of skipping to an observation', 
 })
 
 it('publishes each caption and detent as soon as its mechanism changes', () => {
-  for (const [, a] of EVENTS.slice(1)) {
+  for (const [, start] of EVENTS.slice(1, 14)) {
+    const a = start / shieldReady
     expect(controlsChanged({ step: 'unfold', t: a - 1e-7 }, a + 1e-7)).toBe(true)
   }
   for (let n = 1; n < 18; n++) {
@@ -240,4 +313,20 @@ it('keeps the selected photograph, temperature or mirror question on the corresp
     return question
   })
   expect(new Set(questions).size).toBe(7)
+})
+
+it('lands on each latch in either keyboard direction and stays at both stops', () => {
+  let t = 0
+  const events = []
+  for (const direction of [1, -1]) {
+    for (let i = 1; i <= 20; i++) {
+      const next = nudgeWings(t, direction)
+      if (wingCatch(t, next)) events.push(i)
+      t = next
+      if (i === 10) expect(t).toBe(firstLock)
+    }
+    expect(t).toBe(direction > 0 ? 1 : 0)
+    expect(nudgeWings(t, direction)).toBe(t)
+  }
+  expect(events).toEqual([10, 20])
 })

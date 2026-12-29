@@ -1,6 +1,6 @@
 import type { ExperienceTextTranslator as Tx } from '~/i18n/experience'
 import { flight } from './model'
-import { actionAt, COUNT, type Moment } from './story'
+import { actionAt, COUNT, timelineAt, type Moment } from './story'
 
 function unfolding(tx: Tx, t: number) {
   const actions = {
@@ -18,18 +18,14 @@ function unfolding(tx: Tx, t: number) {
     layer3: tx('拉紧第三层膜'),
     layer4: tx('拉紧第四层膜'),
     layer5: tx('拉紧最后一层膜'),
-    tripod: tx('架起副镜'),
-    radiator: tx('打开散热器'),
-    portWing: tx('合上一侧的镜子'),
-    starboardWing: tx('另一侧也合上'),
-    complete: tx('十八块拼成一面镜'),
+    complete: tx('伞撑好了，镜子还缺两边'),
   }
   return actions[actionAt(t)]
 }
 
 export function caption(tx: Tx, { step, t }: Moment) {
   const done = t === 1
-  const day = flight(t).day
+  const day = flight(timelineAt(t)).day
   const dayText = day === 0 ? tx('发射当天') : tx('发射后第 {n} 天').replace('{n}', String(day))
   const action = done ? tx('拖动分开整流罩') : tx('拖动合上整流罩')
   const dots = tx('已对齐 {n} 块').replace('{n}', String(Math.floor(t * COUNT)))
@@ -49,7 +45,7 @@ export function caption(tx: Tx, { step, t }: Moment) {
         text: done
           ? tx('热从层间散去。按地面气压，冷面能冻住氮和氧。')
           : tx('韦布看红外光。镜子太热，发出的红外光就会盖过微弱的星光。'),
-        hint: t > 0.144 ? tx('层距放大 · 温度为模型极值') : tx('上拖拉开五层膜 · 层距放大'),
+        hint: t > 0.144 ? tx('层距放大 · 温度为模型极值') : tx('上拖拉开五层膜 · 光路示意'),
         action: tx('拉开遮阳膜'),
       }
     case 'wings':
@@ -82,8 +78,8 @@ export function caption(tx: Tx, { step, t }: Moment) {
     case 'deep':
       if (t >= 0.676)
         return {
-          title: tx('光走了131亿年'),
-          text: tx('韦布离地球约 150 万公里。宇航员还去不了那里修它。'),
+          title: tx('没有人能去修它'),
+          text: tx('韦布离地球约 150 万公里。宇航员去不了，有些步骤只能一次成功。'),
           hint: tx('距离按比例，大小放大'),
           action: tx('回到深场'),
         }

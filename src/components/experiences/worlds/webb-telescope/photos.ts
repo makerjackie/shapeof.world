@@ -120,14 +120,30 @@ export function deepField(c: Ctx, w: number, h: number, t: number, smacs: HTMLIm
 // Light is drawn along a ray to the mirror, without assigning a length
 // scale to the journey through an expanding Universe.
 export function ray(c: Ctx, w: number, h: number, t: number, camera: Camera) {
-  if (t <= 0.247 || t >= 0.717) return
-  const q = fieldFrame(w, h, t)
+  if (t <= 0.247) return
   // Use the centre of the actual A2 segment in the current camera. The
   // head and tail share a single ray all the way from the tracked galaxy.
   const [dx, dy, dz] = primary((pitch * Math.sqrt(3)) / 2, pitch / 2)
   const hit = new Vector3(dx, vertex.y + OPTICS.lift + dy, vertex.z + dz).project(camera)
   const toX = ((hit.x + 1) * w) / 2,
     toY = ((1 - hit.y) * h) / 2
+  // Keep the point on the very same piece of glass as the viewpoint recedes.
+  if (t > 0.62) {
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    c.globalAlpha *= ease(0.62, 0.713, t)
+    const r = lerp(Math.min(w, h) * 0.022, 6.4, ease(0.65, 1, t))
+    glow(c, toX, toY, r * 3.8, '255,161,49', 0.5)
+    glow(c, toX, toY, r * 1.65, '255,203,121', 0.81)
+    glow(c, toX, toY, r, '255,252,233', 1)
+    c.fillStyle = '#fffefa'
+    c.beginPath()
+    c.arc(toX, toY, 2.05, 0, 2 * Math.PI)
+    c.fill()
+    c.restore()
+  }
+  if (t >= 0.717) return
+  const q = fieldFrame(w, h, t)
   const u = ease(0.342, 0.601, t)
   const x = lerp(q.x, toX, u),
     y = lerp(q.y, toY, u)

@@ -1,14 +1,48 @@
+import type { MouseEvent } from 'react'
 import { Pin } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { comparison, distances, fieldFrame, portrait } from './framing'
 import { ease } from './model'
 import { degreesC, shieldHeat, type Moment } from './story'
 
+const panelId = 'experience-intro-webb-telescope'
+
+// Open the shared sources panel at the actual credit. The image URL stays
+// usable for opening the original in a new tab and in an embedded view.
+function photoSource(e: MouseEvent<HTMLAnchorElement>) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const shell = e.currentTarget.closest('.experience-page')
+  const opener = shell?.querySelector<HTMLButtonElement>('.experience-sources-button[aria-controls="' + panelId + '"]')
+  const url = e.currentTarget.href
+  const source = shell?.querySelector<HTMLAnchorElement>('#' + panelId + ' .experience-source-list a[href="' + url + '"]')
+  if (!opener || !source) return
+  e.preventDefault()
+  if (opener.getAttribute('aria-expanded') !== 'true') opener.click()
+  requestAnimationFrame(() => {
+    source.focus({ preventScroll: true })
+    source.scrollIntoView({ behavior: 'instant', block: 'center' })
+  })
+}
+
 const license = (
   <a className="webb-license" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
     CC BY 4.0
   </a>
 )
+
+function PhotoCredit({ href }: { href: string }) {
+  const tx = useExperienceI18n()
+  const label = tx('照片署名与出处')
+  const credit = tx('NASA、ESA、CSA、STScI')
+  return (
+    <div className="webb-credit webb-pair" data-experience-overlay="true">
+      <a href={href} onClick={photoSource} aria-controls={panelId} title={label} aria-label={credit + ' · ' + label}>
+        {credit}
+      </a>
+      {license}
+    </div>
+  )
+}
 
 export function Notes({ step, t, w, h, follow }: Moment & { w: number; h: number; follow: () => void }) {
   const tx = useExperienceI18n()
@@ -26,18 +60,14 @@ export function Notes({ step, t, w, h, follow }: Moment & { w: number; h: number
     )
   if (step === 'heat')
     return (
-      <div className="webb-heat" data-experience-overlay="true">
-        <div className="webb-chill">
-          <span>{t >= 0.94 ? tx('背阴面最低') : tx('背阴面')}</span>
-          <b data-visible={t >= 0.94} aria-hidden={t < 0.94}>
-            −{Math.abs(degreesC(shieldHeat.cold))}°C
-          </b>
+      <div className="webb-heat" data-experience-overlay="true" aria-hidden={t < 0.18} style={{ opacity: ease(0.154, 0.2, t) }}>
+        <div className="webb-chill" data-visible={t >= 0.94} aria-hidden={t < 0.94}>
+          <span>{tx('背阴面最低')}</span>
+          <b>−{Math.abs(degreesC(shieldHeat.cold))}°C</b>
         </div>
         <div className="webb-warm">
-          <span>{t >= 0.18 ? tx('向阳面最高') : tx('向阳面')}</span>
-          <b data-visible={t >= 0.18} aria-hidden={t < 0.18}>
-            {degreesC(shieldHeat.hot)}°C
-          </b>
+          <span>{tx('向阳面最高')}</span>
+          <b>{degreesC(shieldHeat.hot)}°C</b>
         </div>
       </div>
     )
@@ -50,13 +80,7 @@ export function Notes({ step, t, w, h, follow }: Moment & { w: number; h: number
           <span style={{ left: (x + left) * 0.5, opacity: x - left < 130 ? 0 : 1 }}>{tx('哈勃 · 可见光')}</span>
           <span style={{ left: (w + x) * 0.5, opacity: w - x < 130 ? 0 : 1 }}>{tx('韦布 · 近红外')}</span>
         </div>
-        <div className="webb-credit webb-pair" data-experience-overlay="true">
-          <a href="https://esawebb.org/images/comparisons/weic2216/" target="_blank" rel="noreferrer">
-            NASA, ESA, CSA, STScI, J. DePasquale, A. Koekemoer, A. Pagan (STScI), ESA/Hubble and the Hubble Heritage Team ·{' '}
-            {tx('旋转裁切')}
-          </a>
-          {license}
-        </div>
+        <PhotoCredit href="https://esawebb.org/images/comparisons/weic2216/" />
       </>
     )
   }
@@ -65,12 +89,7 @@ export function Notes({ step, t, w, h, follow }: Moment & { w: number; h: number
     return (
       <>
         {t === 0 && !!w && <Pin x={dot.x} y={dot.y} label={tx('点亮红色星系')} onClick={follow} />}
-        <div className="webb-credit" data-experience-overlay="true">
-          <a href="https://esawebb.org/images/weic2209a/" target="_blank" rel="noreferrer">
-            NASA, ESA, CSA, and STScI · {tx('裁切')}
-          </a>
-          {license}
-        </div>
+        <PhotoCredit href="https://esawebb.org/images/weic2209a/" />
       </>
     )
   }

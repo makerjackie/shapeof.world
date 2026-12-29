@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { clamp, DEG, ease, SHIELD, SIDES, type Flight, type Point, type Side } from './model'
 import {
-  across, along, boom, boomStages, boomStart, boomY, cassette, creases, cutawayHeight, fabric, filmPoint, flapLength, foldRow, halfPack,
+  across, along, boom, boomStages, boomStart, boomY, cassette, creases, fabric, filmPoint, flapLength, foldRow, halfPack,
   onTray, pallet, PIVOT, sleeve, sleeveLength, trayLength, wound,
 } from './sunshield'
 import { finish as m, group, Parts } from './parts'
@@ -209,7 +209,7 @@ function membranes(root: T.Object3D, material: T.Material) {
   cables.name = 'Corner tension lines'
   root.add(cables)
 
-  return (f: Flight, section:number) => {
+  return (f: Flight) => {
     skin.geometry.setDrawRange(0, f.covers > 0 ? Infinity : exposed)
     let quadrant=0, j=0, changed=false
     pos.clearUpdateRanges()
@@ -223,7 +223,7 @@ function membranes(root: T.Object3D, material: T.Material) {
       for (const side of SIDES) {
         const cloth = fabric(side, p, layer, f)
         // The other pallet and the opposite side keep their vertex data.
-        const key = [p.open,cloth.spread,cloth.tight,cloth.raised,section].join(',')
+        const key = [p.open,cloth.spread,cloth.tight,cloth.raised].join(',')
         if (key !== last[quadrant]) {
           last[quadrant] = key
           changed = true
@@ -234,7 +234,7 @@ function membranes(root: T.Object3D, material: T.Material) {
             for (let u = 0; u <= across; u++) {
               filmPoint(row,u/across,point,folds[src++])
               pos.array[dst++]=point[0]
-              pos.array[dst++]=cutawayHeight(point[1],layer,cloth.raised,section)
+              pos.array[dst++]=point[1]
               pos.array[dst++]=point[2]
             }
           }
@@ -267,14 +267,13 @@ export function shield(root: T.Object3D, material: T.Material, film: T.Material)
   const trays = SIDES.map(s => palletRig(root, material, s))
   const arms = SIDES.map(s => midBoom(root, material, s))
   const cloth = membranes(root, film)
-  let last = -1, previous = 0
-  return (f: Flight, section=0) => {
+  let last = -1
+  return (f: Flight) => {
     const value = Math.min(.779, Math.max(.138, f.t))
-    if (value === last && section===previous) return
-    previous=section
+    if (value === last) return
     last = value
     for (const tray of trays) tray(f)
     for (const arm of arms) arm(f)
-    cloth(f,section)
+    cloth(f)
   }
 }

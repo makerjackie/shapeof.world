@@ -13,6 +13,7 @@ it('honours the toolbar mute before and after an audio gesture, independent of t
   const site = getSiteBgmController()
   const prior = site.isMuted(),
     guarded = isWorldAudioMuted()
+  const sounds: Float32Array[] = []
   const start = vi.fn(),
     stop = vi.fn(),
     close = vi.fn(async () => {})
@@ -23,7 +24,9 @@ it('honours the toolbar mute before and after an audio gesture, independent of t
     currentTime = 1
     close = close
     createBuffer(_: number, n: number) {
-      return { getChannelData: () => new Float32Array(n) }
+      const data = new Float32Array(n)
+      sounds.push(data)
+      return { getChannelData: () => data }
     }
     createBufferSource() {
       return { connect() {}, disconnect() {}, start, stop }
@@ -38,6 +41,7 @@ it('honours the toolbar mute before and after an audio gesture, independent of t
     ring.click(true)
     site.setMuted(false)
     ring.click(true)
+    ring.lock()
     expect(start).not.toHaveBeenCalled()
     ring.arm()
     ring.click()
@@ -45,19 +49,29 @@ it('honours the toolbar mute before and after an audio gesture, independent of t
     site.toggleMuted()
     expect(stop).toHaveBeenCalledTimes(1)
     ring.click(true)
+    ring.lock()
     expect(start).toHaveBeenCalledTimes(1)
     site.toggleMuted()
     setWorldAudioMuted(true)
     ring.click(true)
+    ring.lock()
     expect(start).toHaveBeenCalledTimes(1)
     setWorldAudioMuted(false)
     ring.click(true)
     expect(start).toHaveBeenCalledTimes(2)
+    ring.lock()
+    expect(start).toHaveBeenCalledTimes(3)
+    const [tick, first, last] = sounds
+    expect(tick.length).toBeLessThan(first.length)
+    expect(last.length).toBeGreaterThan(first.length * 3)
+    const peak = (s: Float32Array) => Math.max(...s.map(Math.abs))
+    expect(peak(last.subarray(400, 900))).toBeGreaterThan(0.19)
+    expect(peak(last.subarray(-500))).toBeLessThan(0.003)
   } finally {
     ring.dispose()
     setWorldAudioMuted(guarded)
     site.setMuted(prior)
   }
   expect(close).toHaveBeenCalledTimes(1)
-  expect(stop).toHaveBeenCalledTimes(2)
+  expect(stop).toHaveBeenCalledTimes(3)
 })

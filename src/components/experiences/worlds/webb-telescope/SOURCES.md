@@ -29,6 +29,14 @@
 | 第 13 天 | 01-07 | [主镜左舷翼转到位并锁定](https://science.nasa.gov/blogs/webb/2022/01/07/first-of-two-primary-mirror-wings-unfolds/) |
 | 第 14 天 | 01-08 | [主镜右舷翼锁定，大型展开动作完成](https://science.nasa.gov/blogs/webb/2022/01/08/primary-mirror-wings-deployed-all-major-deployments-complete/) |
 
+「拆开」只走完前 10 天。第 10 天的遮阳膜保持张紧，侧视特写仅放大层距。离开侧视时先展开副镜支架，再打开散热器。两翼在「合镜」里第一次翻到正面。镜面扫光和锁扣声是交互反馈，未使用现场录音，也不表示阳光照到了主镜。
+
+## 维修和单点故障
+
+- [NASA 的轨道说明](https://science.nasa.gov/mission/webb/orbit/)给出韦布到地球约 150 万公里。[NASA 对比哈勃与韦布的维修条件](https://science.nasa.gov/mission/hubble/observatory/hubble-vs-webb/)说明当前没有去维修韦布的能力或计划。末屏指现在的载人任务。
+- [Rigby 等，2023，PASP 135，048001，第 2.7 节和脚注 50](https://ntrs.nasa.gov/api/citations/20230010630/downloads/Rigby_2023_PASP_135_048001.pdf#page=6)记录发射时有 **344 处单点故障风险**，几乎均与展开有关，到调试时剩 49 处。这里计入会导致任务无法完全达到一级要求的故障，后果包括科学能力下降，不能把这组数字理解成 344 次故障已经发生或每一种都会导致任务全损。[NASA 展开概览](https://science.nasa.gov/mission/webb/deployment/)也采用三百多处的量级。
+- [Parrish、Starr 的任务回顾，第 2 页](https://ntrs.nasa.gov/api/citations/20220013198/downloads/Parrish_Starr_B6-3-1_R2.pdf#page=2)记录保护罩释放确认信号未到，地面重发了释放指令。因此表述为「有些步骤只能一次成功」，避免把所有指令都说成不能重试。
+
 ## 模型用到的尺寸
 
 - [NASA 主镜](https://science.nasa.gov/mission/webb/webbs-mirrors/)给出的通称为 6.5 米。18 片六边形铍镜表面镀金约 100 纳米。中心部分 12 片，两翼各 3 片，中央空位容纳后置光学组件。
@@ -46,7 +54,7 @@
 
 ## 五层膜怎样隔热
 
-[NASA 遮阳膜的形状与传热](https://science.nasa.gov/mission/webb/webbs-sunshield/)把可拉开的面积比作网球场。红外望远镜本身也会发出热辐射。薄膜分层，层间在真空中没有空气传热，楔形间隙让反射和辐射出去的能量从边缘散走。画面中的暖色表示热辐射的出路，不是气流。为看清分层，特写隐藏塔体和骨架，额外拉开每层距离。真实的张紧次序和间隙留在第二步。
+[NASA 遮阳膜的形状与传热](https://science.nasa.gov/mission/webb/webbs-sunshield/)把可拉开的面积比作网球场。红外望远镜本身也会发出热辐射。薄膜分层，层间在真空中没有空气传热，楔形间隙让反射和辐射出去的能量从边缘散走。下方的平行光表示太阳入射方向，止于向阳面。上拖后淡出塔体和骨架，在已张紧的形状上逐层放大间距。两侧缝里的暖色表示热辐射的出路，亮度没有对应热流数值。
 
 | 量 | 本页怎么用 | 出处 |
 | --- | --- | --- |
@@ -75,7 +83,7 @@
 
 | 文件 | 原件、署名与处理 |
 | --- | --- |
-| `art/sky.bin` | 复用站内已核对的[数值星表](../light-speed/SOURCE.md)作为离线输入，45,906 条，其中 9,096 条来自[耶鲁亮星星表第五版](https://heasarc.gsfc.nasa.gov/W3Browse/catalog/bsc5p.html)（D. Hoffleit、W. H. Warren Jr.），36,810 条来自[史密松天体物理台 SAO 星表](https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/sao.html)（1966，NASA HEASARC），暗至 8 等。只用天体位置、星等和颜色数值，按公开事实数据重算投影，不分发原表和文字。每条用 4 字节，整体旋转后天空与 18 片镜子的反射共用方向。 |
+| `art/sky.bin` | 复用站内已核对的[数值星表](../light-speed/SOURCE.md)作为离线输入，45,906 条，其中 9,096 条来自[耶鲁亮星星表第五版](https://heasarc.gsfc.nasa.gov/W3Browse/catalog/bsc5p.html)（D. Hoffleit、W. H. Warren Jr.），36,810 条来自[史密松天体物理台 SAO 星表](https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/sao.html)（1966，NASA HEASARC），暗至 8 等。只用天体位置、星等和颜色数值，按公开事实数据重算投影，不分发原表和文字。每条用 4 字节，整体旋转后天空与 18 片镜子的反射共用方向。为保留清晰的反光，镜面只取亮度编码至少 47/63 的 86 颗星，取舍是显示约定。 |
 | `art/band.webp` | 站内已处理的银河亮度图取自 [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) 的 `milkyway_2020_4k.exr`，降采样至 1536 × 768，降低背景亮度。NASA/Goddard Space Flight Center Scientific Visualization Studio，Ernie Wright。Gaia DR2 数据来自 ESA/Gaia/DPAC。使用 NASA SVS 公有领域可视化，没有下载或分发 Gaia 星表。 |
 | `art/earth.webp` | [The Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/)，NASA Earth Observatory / Goddard Space Flight Center，Reto Stöckli 制作，Robert Simmon 增强。[含云层原图](https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/land_ocean_ice_cloud_2048.jpg)缩至 512 × 256，用于金镜倒影和末屏地球。依据 [NASA Earth 许可说明](https://science.nasa.gov/earth/faq/)及 [Earth Observatory 商用说明](https://science.nasa.gov/blogs/earth-matters/2012/04/10/share-and-share-alike/)按公有领域使用。 |
 | `art/moon.webp` | [NASA CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/)，NASA Scientific Visualization Studio，Ernie Wright (USRA)，LROC，Arizona State University。[自然色镶嵌图](https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_2k.jpg)缩至 384 × 192，球面投影和光照自制。NASA SVS 公有领域图像，另见 [LROC 数据条款](https://lroc.im-ldi.com/about/terms)。 |
@@ -83,12 +91,12 @@
 | `art/hubble.webp` | [ESA/Webb weic2216f](https://esawebb.org/images/weic2216f/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2216f.jpg)。NASA, ESA/Hubble and the Hubble Heritage Team，CC BY 4.0。 |
 | `art/webb-top.webp`、`art/webb-bottom.webp` | [ESA/Webb weic2216e](https://esawebb.org/images/weic2216e/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2216e.jpg)。NASA, ESA, CSA, STScI，J. DePasquale, A. Koekemoer, A. Pagan (STScI)，CC BY 4.0。 |
 | `art/smacs.webp` | [ESA/Webb weic2209a](https://esawebb.org/images/weic2209a/)，[发布版](https://cdn.esawebb.org/archives/images/publicationjpg/weic2209a.jpg)。NASA, ESA, CSA, and STScI，CC BY 4.0。原图从 (64, 1040) 裁 2440 × 2080 后缩至 1830 × 1560。圈心 (638.25, 818.625)，在成品局部按红色超出绿蓝均值的部分算光心，中心误差约 0.09 像素。 |
-| `art/foil-normal.webp`、`art/diffraction.webp`、各尺寸封面和声音 | 原创。固定种子的压痕法线、按模型计算的衍射星芒、从展开最后一帧导出的封面。声音用短促的滤波噪声合成，跟随站点静音。无第三方模型、音乐或音效文件。 |
+| `art/foil-normal.webp`、`art/diffraction.webp`、各尺寸封面和声音 | 原创。固定种子的压痕法线、按模型计算的衍射星芒、从手动合上第二翼时的扫光帧导出的封面。声音用滤波噪声与短促的阻尼振动合成，跟随站点静音。无第三方模型、音乐或音效文件。 |
 
 - NASA 媒体参见 [NASA 图像和媒体使用规则](https://www.nasa.gov/nasa-brand-center/images-and-media/) 与 [NASA SVS 公有领域说明](https://science.nasa.gov/svs/svs-faq/)。未植入机构徽标，署名仅表明来源。其他构型照片、动画、图纸、光谱示意图均只供核对，未复制到场景。
-- ESA/Webb 三张照片逐页核对，均未另列许可例外，按 [ESA/Webb 授权页](https://esawebb.org/copyright/)使用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，保留原许可。对照时用官网[组合署名](https://esawebb.org/images/comparisons/weic2216/)。摄影署名、加工说明和许可放在照片旁、站点资料面板和相应分享卡中。
+- ESA/Webb 三张照片逐页核对，均未另列许可例外，按 [ESA/Webb 授权页](https://esawebb.org/copyright/)使用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，保留原许可。对照时用官网[组合署名](https://esawebb.org/images/comparisons/weic2216/)。照片下方保留可点击的机构名和许可。点击机构名可在同页资料面板直达对应照片的完整署名、原始链接及加工说明。可单独保存的分享卡保留完整署名、加工说明及许可。
 - 两张创生之柱发布版均为 3835 × 4000。同旋转 −52°，从旋转后 (1200, 1550) 裁 3040 × 2320 有效共同视野，等比缩至 1520 × 1160。近红外图分两条存储，无局部变形或移星。对压缩后的两张图取共同亮区 47 处做亮度重心抽查，差距中位约 0.47 像素，95 分位约 3.71 像素。波段、点扩散函数和观测时刻不同，不能作逐像素测量。
-- `scripts/webb-telescope/` 保留生成过程。使用仓库内 Node、Three.js、已装的 sharp 和 libwebp 的 `cwebp`。将上述四张观测原图、地球与月球原图按 URL 文件名存入工作树的 `out/research/`。不需要标注图作运行时输入。海报从 `?s=step:unfold,t:1` 隐藏界面后截取。
+- `scripts/webb-telescope/` 保留生成过程。使用仓库内 Node、Three.js、已装的 sharp 和 libwebp 的 `cwebp`。将上述四张观测原图、地球与月球原图按 URL 文件名存入工作树的 `out/research/`。不需要标注图作运行时输入。海报从 `?s=step:wings,t:0` 开始，隐藏界面后拖动两翼到位，在扫光跨过主镜时取帧。
 
 ```sh
 node scripts/webb-telescope/sky.mjs src/components/experiences/worlds/light-speed/art/{stars.bin,milky-way.webp} out/research/land_ocean_ice_cloud_2048.jpg

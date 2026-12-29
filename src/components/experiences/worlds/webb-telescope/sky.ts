@@ -69,7 +69,7 @@ export function sky(redraw: () => void) {
         vec3 d = normalize(ray);
         vec2 at = vec2(.5-atan(d.x,d.z)/6.2831853, .5+asin(d.y)/3.14159265);
         vec3 field = texture2D(light,at).rgb;
-        gl_FragColor = vec4(vec3(.011,.011,.018)+field*field*.082,1.);
+        gl_FragColor = vec4(vec3(.011,.011,.018)+field*field*.136,1.);
       }
     `,
   })
@@ -95,8 +95,11 @@ export function sky(redraw: () => void) {
         position[i * 3 + 2] = Math.cos(b) * Math.cos(a)
         light[i * 2] = level
         light[i * 2 + 1] = ((bits >>> 29) - 3) / 4
+        // Only the brightest stars survive the exposure on the gold.
+        // The background still draws the entire catalogue.
+        if (level < 47 / 63) continue
         const k = (y >> 1) * 2048 + (x >> 1)
-        data[k] = Math.max(data[k], Math.floor(91 + level * 164))
+        data[k] = Math.max(data[k], Math.floor(160 + level * 95))
       }
       geometry.setAttribute('position', new T.BufferAttribute(position, 3))
       geometry.setAttribute('light', new T.BufferAttribute(light, 2))

@@ -1,12 +1,18 @@
 // The finishes are stored per vertex. One draw per rigid part is sufficient,
 // even on the spacecraft bus with its radiators, cables, fabric and metal.
 export const surfaceVertex = `
+  #ifdef MEMBRANES
+    uniform float lift[5];
+  #endif
   attribute vec4 finish;
   varying vec4 coat;
   varying vec3 pos, local, N;
   varying vec2 st;
   void main() {
     vec4 p = modelMatrix * vec4(position, 1.);
+    #ifdef MEMBRANES
+      p.y += lift[int(finish.r*255.-211.5)];
+    #endif
     pos = p.xyz;
     local = position;
     N = vec3(vec4(normalMatrix * normal, 0.) * viewMatrix);
@@ -23,8 +29,9 @@ export const light = `
   uniform vec3 sun, centre;
   uniform mat4 sunView;
   uniform highp sampler2DShadow shadowDepth;
-  uniform float texel, wrinkles, isolated;
-  uniform sampler2D foil;
+  uniform float texel, wrinkles, isolated, heat;
+  uniform sampler2D foil, behind;
+  uniform vec2 screenSize;
   const vec3 white = vec3(1.06,1.01,.947);
   const vec3 cool = vec3(.8,.84,1.);
   float sat(float x) { return clamp(x, 0., 1.); }
@@ -50,6 +57,12 @@ export const light = `
   vec3 rolloff(vec3 c) {
     vec3 over = max(c - .77,vec3(0.));
     return min(c,vec3(.77)) + .23 * (1.- exp(-4.35 * over));
+  }
+  // Resolve occlusion before blending. A transparent truss would otherwise
+  // show its back faces and the interior of every housing as it fades.
+  vec4 hardwareColour(vec3 c) {
+    if (isolated > 0.) c = mix(c,texture2D(behind,gl_FragCoord.xy/screenSize).rgb,isolated);
+    return vec4(c,1.);
   }
   float grid(float x, float thickness) {
     float w = max(.001,fwidth(x));
@@ -133,6 +146,18 @@ export const metal = light + `
     } else {
       c = color * (.94*base + .086*env) + .116*edge*cool + .22*vis*pow(h,32.);
     }
-    gl_FragColor = vec4(mix(rolloff(c)+noise*.006,vec3(.012),isolated),1.);
+    // The turned edge on the sunward side picks up a thin, warm line.
+    // Keep the lit shell unchanged and the telescope in shade above the film.
+    if (sun.y < 0.) {
+      float facing = sat(dot(n,normalize(vec3(sun.x*5.,sun.y,sun.z))));
+      float rim = (1.-smoothstep(.032,.43,cosine))*smoothstep(.012,.76,facing);
+      c *= 1.-heat*.25*smoothstep(.74,2.,pos.y);
+      if (kind == 5.) {
+        vec2 border = min(st,1.-st);
+        rim *= .035+.965*(1.-smoothstep(.001,.012,min(border.x,border.y)));
+      }
+      c += vec3(1.,.911,.737)*rim*(.68+.46*vis)*sat(-sun.y);
+    }
+    gl_FragColor = hardwareColour(rolloff(c)+noise*.006);
   }
 `

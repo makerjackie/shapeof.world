@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'webb-telescope',
-  publication: 'making',
+  publication: 'public',
   title: '折起来的望远镜',
   poster: '/assets/posters/webb-telescope.webp',
   posterDesktop: '/assets/posters/desktop/webb-telescope.webp',
@@ -50,6 +50,9 @@ export default {
     { label: 'CC BY 4.0 · 图像许可', labelEn: 'CC BY 4.0 · Image licence', url: 'https://creativecommons.org/licenses/by/4.0/' },
     { label: 'NASA · 红色星系的光谱', labelEn: 'NASA · Spectra from the deep field', url: 'https://science.nasa.gov/asset/webb/webbs-first-deep-field-nirspec-msa-emission-spectra/', note: '标出的星系红移为 8.49，光走了约 131 亿年。', noteEn: 'Light from the galaxy at redshift 8.49 travelled for about 13.1 billion years.' },
     { label: 'NASA · 轨道', labelEn: 'NASA · Orbit', url: 'https://science.nasa.gov/mission/webb/orbit/', note: '韦布围绕日地第二拉格朗日点运行。', noteEn: 'Webb orbits the second Sun–Earth Lagrange point.' },
+    { label: 'NASA · 维修任务', labelEn: 'NASA · Servicing missions', url: 'https://science.nasa.gov/mission/hubble/observatory/hubble-vs-webb/', note: '目前没有前往韦布维修的能力或计划。', noteEn: 'There is currently no way or plan to service Webb at its orbit.' },
+    { label: 'Rigby 等 · 韦布调试报告', labelEn: 'Rigby et al. · Webb commissioning', url: 'https://ntrs.nasa.gov/api/citations/20230010630/downloads/Rigby_2023_PASP_135_048001.pdf#page=6', note: '第 2.7 节及脚注 50 说明飞行前后的单点故障风险。', noteEn: 'Section 2.7 and footnote 50 define the single-point failures counted at launch and during commissioning.' },
+    { label: 'NASA · 展开时的应急操作', labelEn: 'NASA · A contingency during deployment', url: 'https://ntrs.nasa.gov/api/citations/20220013198/downloads/Parrish_Starr_B6-3-1_R2.pdf#page=2', note: '地面没有收到保护罩释放的确认信号，曾重发指令。', noteEn: 'When confirmation did not arrive, the team sent the cover release commands again.' },
     { label: 'Yale BSC5 · 亮星星表', labelEn: 'Yale Bright Star Catalogue', url: 'https://heasarc.gsfc.nasa.gov/W3Browse/catalog/bsc5p.html', note: '由站内星表提取位置、星等和色调。', noteEn: 'Positions, magnitudes and colours from the site’s catalogue.' },
     { label: 'SAO · 恒星星表', labelEn: 'SAO Star Catalog', url: 'https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/sao.html' },
     { label: 'NASA · Deep Star Maps 2020', labelEn: 'NASA · Deep Star Maps 2020', url: 'https://svs.gsfc.nasa.gov/4851/', note: '银河背景由 NASA 戈达德科学可视化工作室 Ernie Wright 制作，含 ESA/Gaia/DPAC 数据。', noteEn: 'Milky Way by Ernie Wright, NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia data from ESA/Gaia/DPAC.' },
@@ -59,13 +62,18 @@ export default {
   fieldNotes: [
     {
       label: '哪些是示意？', labelEn: 'What is illustrated?',
-      body: '为了看清内部，这里把整流罩剖成两半。实际装配时，整流罩从上方套下。展开顺序按飞行记录，铰链位置、膜的褶皱和飞行姿态据公开图像估算，暗面提亮。倒拖只是回放，韦布在太空中没有折回去。',
-      bodyEn: 'The two halves open here to reveal the payload. On the ground the fairing was lowered over Webb. The sequence follows flight records. Pivot locations, creases and attitude are estimates from imagery. Shadows are brightened for clarity. Dragging back rewinds the model. Webb never folded back up in space.',
+      body: '为了看清内部，这里把整流罩剖成两半。实际装配时，整流罩从上方套下。展开顺序按飞行记录，铰链位置、膜的褶皱和飞行姿态据公开图像估算，暗面提亮。倒拖只是回放，韦布在太空中没有折回去。合镜时的扫光和锁扣声用来提示两翼锁定。',
+      bodyEn: 'The two halves open here to reveal the payload. On the ground the fairing was lowered over Webb. The sequence follows flight records. Pivot locations, creases and attitude are estimates from imagery. Shadows are brightened for clarity. Dragging back rewinds the model. Webb never folded back up in space. The moving glint and latch sound mark the wings locking into place.',
     },
     {
       label: '这两面有多冷、多热？', labelEn: 'How hot and cold?',
       body: '两个温度分别是模型预测的极值，出现的时刻可能不同。膜间距已放大，亮光示意热辐射从侧面逸出。冻住氮和氧用的是地面气压，太空中没有这样的空气。',
       bodyEn: 'These are separate model extremes. They may occur at different times. Light escaping through the enlarged gaps represents thermal radiation. Freezing air assumes pressure at Earth’s surface.',
+    },
+    {
+      label: '有多少地方经不起一次故障？', labelEn: 'How many single points of failure?',
+      body: '发射时，工程师列出了 344 处单点故障风险，几乎都与展开有关。到调试时还剩 49 处。这里指一处故障就足以让任务无法完全达到一级要求，后果轻重不一。有些指令可以重发，宇航员却没法飞到那里换零件。',
+      bodyEn: 'Engineers counted 344 single points of failure at launch, almost all tied to deployment. By commissioning, 49 remained. Any one could prevent Webb from meeting all of its top-level requirements. Some commands could be sent again, but astronauts cannot reach Webb to replace parts.',
     },
     {
       label: '为什么只拧一个环？', labelEn: 'Why one ring?',

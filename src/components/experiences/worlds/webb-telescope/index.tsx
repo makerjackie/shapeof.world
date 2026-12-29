@@ -86,6 +86,7 @@ export function WebbTelescope({ controls }: { controls: ExperienceControls }) {
   const done = step === 'infrared' ? t > 0.917 : t === 1
   const focus = step === 'focus',
     deep = step === 'deep'
+  const compact = step === 'unfold' && portrait(bounds.w, bounds.h) && bounds.w <= 720 && bounds.h <= 815
   const limit = focus ? COUNT : 100
   useShareableState({ state: view.shared, ...cardWords(tx, view.shared) })
 
@@ -118,7 +119,7 @@ export function WebbTelescope({ controls }: { controls: ExperienceControls }) {
         className={'webb-caption-' + step}
         opening={step === 'pack'}
         title={title}
-        text={text}
+        text={compact ? undefined : text}
         more={hint && <Hint>{hint}</Hint>}
       />
       {step === 'unfold' && (
@@ -129,7 +130,7 @@ export function WebbTelescope({ controls }: { controls: ExperienceControls }) {
           playLabel={playing ? tx('暂停') : direction === 0 ? tx('折回去') : tx('展开韦布')}
           onPlay={() => (playing ? view.stop() : view.play(direction))}
           onChange={view.seek}
-          note={note + ' · ' + tx('时间压缩，暗部提亮')}
+          note={note + ' · ' + (compact ? tx('左右拖动 · 时间压缩，暗部提亮') : tx('时间压缩，暗部提亮'))}
         />
       )}
       <Notes {...moment} {...bounds} follow={() => view.play()} />

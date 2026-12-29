@@ -6,6 +6,8 @@
  */
 export type Side = -1 | 1
 export type Point = [number, number, number]
+// Direction from the deployed observatory towards the Sun, before normalisation.
+export const SUN: Point = [-.19, -1, .15]
 export const SIDES = [-1, 1] as const
 export const DEG = Math.PI / 180
 export const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))

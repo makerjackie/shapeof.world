@@ -4,7 +4,7 @@ import { light } from './surfaces'
 // surface. This also works with the rods behind the camera or out of frame.
 export const gold = light + `
   uniform vec3 support[8], secondary, earthAxis;
-  uniform float earthSize, packed;
+  uniform float earthSize, packed, sweep;
   uniform sampler2D stars, earth;
   const float pi = 3.141592654;
   vec2 sphereUv(vec3 p) {
@@ -23,7 +23,7 @@ export const gold = light + `
   }
   void main() {
     vec3 n = normalize(N), eye = normalize(cameraPosition-pos);
-    if (dot(n, eye)<0.) { gl_FragColor = vec4(vec3(.083)*(1.-isolated),1.); return; }
+    if (dot(n, eye)<0.) { gl_FragColor = hardwareColour(vec3(.083)); return; }
     vec3 d = reflect(-eye, n);
     vec3 o = pos-centre;
     float id = floor(st.x+.5);
@@ -63,7 +63,7 @@ export const gold = light + `
       // Each off-axis patch looks out along its own reflected ray.
       // The catalogue is a point field. Preserve the narrow peaks of its stars.
       float star = texture2D(stars,sphereUv(d),-.65).r;
-      c += vec3(1.,.958,.77) * smoothstep(.215,.823,star)*.825 + vec3(.114)*star;
+      c += vec3(1.,.958,.77) * smoothstep(.224,.632,star)*1.27;
     }
     // Approximate the silver return from the forward tray while it is upright.
     if (packed>0. && d.z>.01) {
@@ -72,6 +72,13 @@ export const gold = light + `
       vec3 wr = fold(q.xy*.86);
       vec3 reflected = vec3(1.49,1.05,.361) * (.72+wr.x*.394+wr.z*.244);
       c = mix(c,reflected,packed*tray*.72);
+    }
+    // A single travelling highlight across the joined parent surface.
+    // Reflected struts occlude the return, including in the film below it.
+    if (sweep >= 0.) {
+      float x = o.x + .39*o.y - mix(-4.76,4.76,sweep) + (bias*.103+.12*d.y+.056*o.y*o.y);
+      float beam = .42*exp(-sq(x)*1.97) + .72*exp(-sq(x)*21.) + .51*exp(-sq(x)*243.);
+      c += vec3(1.,.918,.598)*beam;
     }
     float surface = 0., mask = 0.;
     for(int i=0; i<4; i++) {
@@ -86,7 +93,8 @@ export const gold = light + `
     float lip = (1.-smoothstep(.0,.003+.72*width,st.y)) * min(1., .009 / width);
     float rim = .31 + .65*pow(sat(.5+.5*sin(3.6*d.y+7.*d.x+8.*d.z)),3.);
     c = mix(c,vec3(1.32,1.16,.79)*rim,lip*.84);
-    gl_FragColor = vec4(mix(rolloff(c)+(randomAt(gl_FragCoord.xy)-.5)*.008,vec3(.012),isolated),1.);
+    c *= 1.-heat*.535;
+    gl_FragColor = hardwareColour(rolloff(c)+(randomAt(gl_FragCoord.xy)-.5)*.008);
   }
 `
 
@@ -152,6 +160,7 @@ export const blanket = light + `
     if(!cold && layer>.5) c *= .17 + .508*nearRim;
     float border = exp(-edgeDistance*137.);
     c = mix(c, vec3(.94,.899,.866),border*.608);
+    c += vec3(1.,.916,.77) * border * (.68+.42*edge) * smoothstep(-.56,.94,-st.x) * tension;
     // An exposed stack in the thermal close-up. Let the cut edges catch
     // the grazing light and show the progressively colder layers.
     if(isolated>.001) {

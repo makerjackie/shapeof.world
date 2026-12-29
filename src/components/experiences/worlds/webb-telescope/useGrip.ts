@@ -2,7 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { angleChange, focusLayout, inDial, snapTurns } from './focus'
 import { comparison } from './framing'
 import { clamp } from './model'
-import { COUNT, type StepId } from './story'
+import { COUNT, firstLock, nudgeWings, type StepId } from './story'
 import type { Instrument } from './useWebb'
 
 type Pointer = PointerEvent<HTMLElement>
@@ -118,7 +118,7 @@ export function useGrip(view: Instrument) {
     } else if (step === 'infrared' && (t > 0.917 || t < 0.07)) {
       view.move(Math.round(t), 137)
     } else if (step === 'heat' || step === 'wings') {
-      const stops = step === 'heat' ? [0, 0.2, 0.4, 0.6, 0.8, 1] : [0, 0.054 / 0.105, 1]
+      const stops = step === 'heat' ? [0, 0.2, 0.4, 0.6, 0.8, 1] : [0, firstLock, 1]
       const close = stops.reduce((a, b) => (Math.abs(a - t) < Math.abs(b - t) ? a : b))
       if (Math.abs(close - t) < 0.079) view.move(close, 172)
     } else if (step === 'pack' && t > 0.915) view.move(1, 210)
@@ -154,7 +154,8 @@ export function useGrip(view: Instrument) {
       wanted.current = n
       return view.move(n / COUNT, e.repeat ? 0 : 156)
     }
-    const delta = step === 'heat' ? 0.2 : step === 'unfold' ? 0.01 : step === 'wings' ? 0.051 : 0.05
+    if (step === 'wings') return view.seek(nudgeWings(t, sign))
+    const delta = step === 'heat' ? 0.2 : step === 'unfold' ? 0.01 : 0.05
     view.seek(clamp(Math.round((t + sign * delta) * 1000) / 1000))
   }
   return { onPointerDown, onPointerMove, onPointerUp: end, onLostPointerCapture: end, onPointerCancel: end, onKeyDown }

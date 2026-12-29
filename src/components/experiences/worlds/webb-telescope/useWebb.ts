@@ -13,12 +13,13 @@ import {
   pose,
   sharedMoment,
   transition,
+  wingCatch,
   type Moment,
   type StepId,
 } from './story'
 import { theatre } from './theatre'
 
-const duration = { pack: 1220, unfold: 21000, heat: 2900, wings: 1880, focus: 5380, infrared: 1570, deep: 6100 }
+const duration = { pack: 1220, unfold: 16400, heat: 2900, wings: 1880, focus: 5380, infrared: 1570, deep: 6100 }
 
 export function useWebb() {
   const tx = useExperienceI18n()
@@ -93,7 +94,12 @@ export function useWebb() {
     if (step === 'focus') {
       if (Math.floor(t * COUNT) !== Math.floor(next.t * COUNT)) sound.current?.click(next.t === 1)
     } else if (step === 'wings') {
-      if ((t < 0.054 / 0.105 && next.t >= 0.054 / 0.105) || (next.t === 1 && t < 1)) sound.current?.click(true)
+      const latch = wingCatch(t, next.t)
+      if (latch === 'first') sound.current?.click(true)
+      if (latch === 'lock') {
+        sound.current?.lock()
+        stage.current?.catchLight()
+      }
     }
     if (step === 'pack' && next.t === 1 && t < 1) sound.current?.click(true)
     if (!playingFrame || controlsChanged(previous, next.t)) show(next)
@@ -143,7 +149,7 @@ export function useWebb() {
       )
     }
     animate(
-      step === 'pack' || step === 'unfold' ? 1450 : 1130,
+      step === 'wings' ? 1560 : step === 'pack' || step === 'unfold' ? 1450 : 1130,
       (u) => {
         picture.current = transition(from, to, u)
         stage.current?.invalidate()

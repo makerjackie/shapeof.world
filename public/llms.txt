@@ -84,6 +84,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [How many forests does one mountain hold? / 爬一座山，树会换几批？](https://shapeof.world/vegetation-atlas): Climb Changbai Mountain from deep forest to the summit and watch the trees change, shrink and finally stop.
 - [Why does a mountain explode? / 山，为什么会炸？](https://shapeof.world/volcano): Bubbles, not fire, drive the melt upwards. Lift the lid and see.
 - [The machinery of time / 时间的机芯](https://shapeof.world/watch-movement): No battery, no chip. Take a mechanical watch off the wrist and apart, layer by layer.
+- [The telescope that folds / 折起来的望远镜](https://shapeof.world/webb-telescope): Unfold Webb and bring 18 images of a star into focus.
 
 ## More
 

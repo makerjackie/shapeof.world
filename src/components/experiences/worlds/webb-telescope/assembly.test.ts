@@ -3,9 +3,10 @@ import * as T from 'three'
 import { bus } from './bus'
 import { frame } from './camera'
 import { fairing } from './fairing'
-import { FAIRING, flight, mirrorLayout, OPTICS, primary, vertex } from './model'
+import { FAIRING, flight, mirrorLayout, OPTICS, primary, SUN, vertex } from './model'
 import { optics } from './optics'
 import { shield } from './shield'
+import { initial, opticsView, pose as attitude, sectionAt, transition, wingsReady } from './story'
 
 const basic = new T.MeshBasicMaterial(), gold = new T.MeshBasicMaterial(), foil = new T.MeshBasicMaterial()
 const payload = new T.Group(), rocket = new T.Group()
@@ -18,7 +19,7 @@ function set(t: number) {
   payload.updateMatrixWorld(true)
 }
 
-function vertices(group: T.Group, include: (m:T.Mesh)=>boolean, visit: (p:T.Vector3)=>void) {
+function vertices(group: T.Object3D, include: (m:T.Mesh)=>boolean, visit: (p:T.Vector3)=>void) {
   const p=new T.Vector3()
   group.traverseVisible(o => {
     if (!(o instanceof T.Mesh) || !include(o)) return
@@ -114,6 +115,39 @@ it('does not let the moving optical faces sweep across a fixed segment', () => {
   expect(nearest).toBeGreaterThan(.002)
 })
 
+it('keeps both turning wings behind the same solar shadow throughout the two locks', () => {
+  set(wingsReady)
+  const light = new T.Vector3(...SUN).normalize()
+  const axis = new T.Vector3(), footprint = new T.Box3()
+  const wings = payload.getObjectsByProperty('name','Mirror mount').filter(g => g.position.x !== 0)
+  expect(wings).toHaveLength(2)
+  // Project each vertex's entire circle around its vertical hinge onto y=0.
+  // This bounds even the intermediate angles that a discrete scrub skips.
+  for (const wing of wings) {
+    wing.getWorldPosition(axis)
+    vertices(wing,()=>true,p=>{
+      const r = Math.hypot(p.x-axis.x, p.z-axis.z)
+      p.set(axis.x,p.y,axis.z).addScaledVector(light,-p.y/light.y)
+      footprint.expandByPoint(p.addScalar(-r))
+      footprint.expandByPoint(p.addScalar(2*r))
+    })
+  }
+  const { min, max } = footprint
+  expect(min.x).toBeGreaterThan(-4.5)
+  expect(max.x).toBeLessThan(2.6)
+  expect(min.z).toBeGreaterThan(-.8)
+  expect(max.z).toBeLessThan(2.9)
+  // Probe the margins of that larger rectangle and the central aperture.
+  // The platform blocks rays that pass through the cutout for the tower.
+  const blockers = ['Service platform','Five Kapton membranes'].map(s=>payload.getObjectByName(s) as T.Mesh)
+  const ray = new T.Raycaster()
+  ray.ray.direction.copy(light)
+  for (const x of [-4.5,-.62,0,.62,2.6]) for (const z of [-.8,0,.8,2.9]) {
+    ray.ray.origin.set(x,0,z).addScaledVector(light,-2)
+    expect(ray.intersectObjects(blockers,false).length, x+','+z).toBeGreaterThan(0)
+  }
+})
+
 it('draws both full outer faces and all five rims before exposing the folded stack', () => {
   const mesh=payload.getObjectByName('Five Kapton membranes') as T.Mesh
   const {index,attributes,drawRange}=mesh.geometry
@@ -165,9 +199,11 @@ it('frames the physical extremities between the phone title and transport, inclu
   const camera = new T.PerspectiveCamera(29,1,.4,240)
   const projection = new T.Matrix4(), p = new T.Vector3()
   const bounds = new T.Box3()
-  for (const t of [0,.032,.082,.227,.31,.44,.573,.65,.719,.779,.843,.877,.918,.945,1]) {
+  // The short portrait layout moves the instruction next to the day,
+  // leaving a single title line above the moving payload.
+  for (const t of [0,.026,.032,.082,.156,.227,.31,.433,.44,.573,.604,.65,.719,.779]) {
     set(t)
-    for (const [width,height,top,bottom] of [[390,844,155,675],[360,640,153,476],[320,568,140,416],[320,518,139,367]]) {
+    for (const [width,height,top,bottom] of [[390,844,155,680],[360,780,102,641],[360,640,102,501],[320,568,80,447],[320,518,80,397]]) {
       frame(camera,{ close:1,release:1,time:t },width,height)
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       bounds.makeEmpty()
@@ -176,6 +212,8 @@ it('frames the physical extremities between the phone title and transport, inclu
       expect(bounds.max.x).toBeLessThan(.97)
       expect((1-bounds.max.y)*height/2).toBeGreaterThan(top)
       expect((1-bounds.min.y)*height/2).toBeLessThan(bottom)
+      if (t===0) expect((bounds.max.y-bounds.min.y)/2).toBeGreaterThan(.6)
+      if (t===.779) expect((bounds.max.x-bounds.min.x)/2).toBeGreaterThan(.9)
     }
   }
 })
@@ -199,6 +237,46 @@ it('keeps the entire telescope on screen during array deployment, the tray swing
       expect(bounds.min.y,context).toBeGreaterThan(-.77)
       expect(bounds.min.z,context).toBeGreaterThan(-1)
       expect(bounds.max.z,context).toBeLessThan(1)
+    }
+  }
+})
+
+it('keeps the strut clear of the sound button and the closed wings above the rail in landscape', () => {
+  const camera = new T.PerspectiveCamera(29,1,.4,240)
+  const projection = new T.Matrix4()
+  const telescope = payload.getObjectByName('Optical telescope')!
+  for (const t of [0,.25,.51429,.76,.9,1]) {
+    const view = opticsView(attitude({step:'wings', t}))
+    set(view.time)
+    for (const [w,h] of [[844,390],[667,375]]) {
+      frame(camera,view,w,h)
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      const bounds = new T.Box3()
+      vertices(t === 1 ? payload : telescope,()=>true,p=>bounds.expandByPoint(p.applyMatrix4(projection)))
+      expect((1-bounds.max.y)*h/2, w+' / '+t).toBeGreaterThan(50)
+      if (t === 1) expect((1+bounds.min.y)*h/2).toBeGreaterThan(55)
+    }
+  }
+})
+
+it('follows the upper secondary joint out of the thermal cutaway without clipping it', () => {
+  const camera = new T.PerspectiveCamera(29,1,.4,240)
+  const projection = new T.Matrix4()
+  const telescope = payload.getObjectByName('Optical telescope')!
+  const target = attitude(initial('wings'))
+  for (const t of [0,1]) for (const u of [0,.18,.19,.2,.31,.44,.52,.56,.58,.59,.6,.61,.63,.7,.8,.89,.96,1]) {
+    const state = transition(attitude({step:'heat',t}),target,u)
+    if (sectionAt(state.heat,state.layers).isolated === 1) continue
+    const view = opticsView(state)
+    set(view.time)
+    for (const [w,h,top] of [[1440,900,64],[390,844,205],[360,640,179],[844,390,39],[667,375,39]]) {
+      frame(camera,view,w,h)
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      const bounds = new T.Box3()
+      vertices(telescope,()=>true,p=>bounds.expandByPoint(p.applyMatrix4(projection)))
+      expect((1-bounds.max.y)*h/2, w+' / '+u).toBeGreaterThan(top)
+      expect(bounds.min.x).toBeGreaterThan(-1)
+      expect(bounds.max.x).toBeLessThan(1)
     }
   }
 })

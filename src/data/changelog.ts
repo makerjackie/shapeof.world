@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-29-webb-telescope',
+    date: '2026-12-29',
+    title: '六米半的镜子，怎么塞进火箭？',
+    titleEn: 'How do you fit a 6.5 m mirror into a rocket?',
+    body: '亲手展开韦布的五层遮阳膜，扣上两翼，把十八个星像拧成一颗星。再把同一片天空换成近红外，看看尘埃后面藏着什么。',
+    bodyEn: 'Spread Webb’s five-layer sunshield, lock the two mirror wings and turn 18 images into one star. Switch to near infrared to see what the dust hides.',
+    worldIds: ['webb-telescope'],
+  },
+  {
     id: '2026-12-27-behind-the-street',
     date: '2026-12-27',
     title: '掀开一条街，看城市怎样运转',
