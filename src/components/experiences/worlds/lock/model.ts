@@ -20,7 +20,14 @@ export const WIRE = 0.175
 export const COILS = 8
 export const TOLERANCE = 0.055
 export const TIP_RADIUS = 0.5
-export const TIP = 26.32
+// Even a depth-zero last cut must keep its full flat before the ramp.
+// The ramp terminates below the rest height so the nose meets its slope.
+export const TIP = 26.8
+export const RAMP = 0.995
+export const TIP_HEIGHT = -2.42
+export const bladeEnd = (x: number) => TIP_HEIGHT + RAMP * (TIP - x)
+export const STOCK = 0.343 * inch - PLUG
+export const MOUTH = [1, 24.5, -1.78] as const
 export const TRAVEL = TIP + 1.65
 export const SLOT = 1.16
 export const ROOF = 2.55
@@ -52,10 +59,10 @@ export type Point = [number, number]
  * Intersect straight lines rather than sampling the blade. These are also the exact
  * vertices passed to the modeller, including all short flats and peaks. */
 export function profile(cuts: readonly number[]): Point[] {
-  const blank = 0.343 * inch - PLUG
+  const blank = STOCK
   const ramps: Point[] = [
     [0, blank],
-    [-0.96, -3.06 + TIP * 0.96],
+    [-RAMP, bladeEnd(0)],
   ]
   const corners = [0, TIP]
   for (const [i, cut] of cuts.entries()) {
@@ -76,7 +83,7 @@ export function profile(cuts: readonly number[]): Point[] {
   for (const x of corners.sort((a, b) => a - b)) {
     const y = Math.min(
       blank,
-      -0.96 * (x - TIP) - 3.06,
+      bladeEnd(x),
       ...cuts.map((cut, i) => root(cut) + SLOPE * Math.max(0, Math.abs(x - STATIONS[i]) - FLAT / 2)),
     )
     const b = out.at(-1),

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { timber } from './timber'
 import {
   BACK,
   BORE,
@@ -61,35 +62,47 @@ export function grain() {
 
 export const vertex = /* glsl */ `
 attribute float finish,polish;
-varying vec3 vP,vN,vLocal,vAxis;
+uniform float uShift;
+varying vec3 vRaw,vGrainN;
+varying vec3 vP,vLocal,vAxis;
+centroid varying vec3 vN;
 varying float vKind, vEdge, vDistance;
 void main(){
   vec3 p=position;
+  vRaw=p;
+  vGrainN=normal;
   vKind=finish;
   vEdge=polish;
-  vec3 base=modelMatrix[3].xyz;
+  mat4 part=modelMatrix;
+  #ifdef USE_INSTANCING
+    part*=instanceMatrix;
+  #endif
+  vec3 base=part[3].xyz;
   if(finish==11.){
-    float pitch=modelMatrix[1].y;
+    float pitch=part[1].y;
     p.y=polish+p.y/pitch;
     vEdge=.55;
   }
-  vP=(modelMatrix*vec4(p,1.)).xyz;
+  vP=(part*vec4(p,1.)).xyz;
   vLocal=vP-base;
-  vAxis=normalize(modelMatrix[1].xyz);
-  vN=normalize(mat3(modelMatrix)*vec3(normal.x,normal.y/length(modelMatrix[1].xyz),normal.z));
+  vAxis=normalize(part[1].xyz);
+  vN=normalize(mat3(part)*vec3(normal.x,finish==11.?normal.y/length(part[1].xyz):normal.y,normal.z));
   vec4 view=viewMatrix*vec4(vP,1.);
+  vP.x-=uShift;
   vDistance=-view.z;
   gl_Position=projectionMatrix*view;
 }`
 
 const common = /* glsl */ `
-varying vec3 vP,vN,vLocal,vAxis;
+varying vec3 vP,vLocal,vAxis;
+centroid varying vec3 vN;
 varying float vKind,vEdge,vDistance;
 uniform sampler2D uGrain,uShadows;
+uniform bool uMoving;
 uniform mat4 uLamp;
-uniform float uCut,uLayer,uFocus,uStage,uTurn,uShadow,uTravel;
+uniform float uCut,uLayer,uFocus,uStage,uTurn,uShadow,uTravel,uStudy,uShift;
 uniform vec3 uLight;
-uniform float uOn[5];
+uniform float uOn[5],uValley[5],uFault[5];
 uniform float uPick,uBlock;
 const float floorY=${FLOOR.toFixed(5)}, centre=${OFFSET.toFixed(4)};
 float sat(float x){return clamp(x,0.,1.);}
@@ -106,18 +119,22 @@ vec3 relief(vec3 n,float height) {
   return normalize(n-sign(det)*(dFdx(height)*r+dFdy(height)*s)/max(1e-7,abs(det)));
 }
 float shade(vec3 p,vec3 n,float softness){
+  p.x+=uShift;
   vec3 q=(uLamp*vec4(p+.055*n,1.)).xyz*.5+.5;
   if(min(q.x,q.y)<.005||max(q.x,q.y)>.995)return 1.;
   float result=0.;
   float z=q.z-.00032-.00046*(1.-abs(dot(n,uLight)));
   vec2 radius=vec2(softness/1536.,0.);
-  mat2 spin=mat2(.766,.643,-.643,.766);
-  for(int i=0;i<9;i++){
-    float scale=.24+.09*float(i);
+  // Sample the same shadow footprint at either density. The step
+  // angle is one turn divided by the number of taps.
+  mat2 spin=uMoving?mat2(.309,.951,-.951,.309):mat2(.766,.643,-.643,.766);
+  int taps=uMoving?5:9;
+  for(int i=0;i<taps;i++){
+    float scale=.24+.81*float(i)/float(taps);
     result+=smoothstep(-.00042,.00042,texture2D(uShadows,q.xy+radius*scale).r-z);
     radius=spin*radius;
   }
-  return result/9.;
+  return result/float(taps);
 }
 vec3 tone(vec3 col){
   // Soft shoulder with a warm white point.
@@ -125,7 +142,7 @@ vec3 tone(vec3 col){
   return pow(clamp((c*(2.2*c+.06))/(c*(2.16*c+.62)+.15),.0,1.),vec3(.48));
 }
 void writeFilm(vec3 color){
-  float blur=sat(abs(vDistance-uFocus)*mix(.012,.046,smoothstep(.27,1.75,uStage)));
+  float blur=sat(abs(vDistance-uFocus)*mix(.012,.046,smoothstep(.27,1.75,uStage))*(uStage>5.5&&abs(uStage-7.)>.4?.263:1.));
   gl_FragColor=vec4(tone(color),blur);
 }
 `
@@ -180,6 +197,7 @@ void main(){
 `
 
 const metal = /* glsl */ `
+varying vec3 vRaw;
 // Reflections of an enamel lamp, two strips of the white wall beside it,
 // the dark bench and a narrow return from a window on the opposite side.
 // Angular widths grow with roughness. Radiance is linear and may exceed 1.
@@ -207,12 +225,10 @@ vec3 room(vec3 r,vec3 p,float rough) {
   float card=smoothstep(-34.-b,-33.+b,down)*(1.-smoothstep(-19.-b,-16.+b,down));
   float edge=1.-smoothstep(.14,1.4+rough*7.,abs(down+14.));
   env+=vec3(.72,.65,.56)*front*(card+.81*edge);
-  float key=smoothstep(.21,.55,r.z);
-  float rim=hit.y+.31*hit.x+.075*hit.z;
-  float dark=smoothstep(-40.-b,-36.+b,rim)*(1.-smoothstep(-20.-b,-17.+b,rim));
-  env*=1.-.86*key*dark;
-  env+=vec3(.43,.50,.56)*key*(1.-smoothstep(1.,4.+rough*18.,abs(rim+21.)));
-  env+=vec3(.54,.55,.57)*key*(1.-smoothstep(-54.-b,-53.+b,rim));
+  // A broad muslin return, also on the hidden side of the bow.
+  float key=smoothstep(.08,.74,r.z);
+  float rim=hit.y+.27*hit.x+.074*hit.z;
+  env+=vec3(.19,.175,.15)*key*exp(-sq((rim+13.)*.033));
   // Low reflections under the polished noses and the cut edges of the key.
   env+=vec3(.71,.56,.42)*smoothstep(.56,.96,-r.y)*
     (1.-smoothstep(.0,.25+w,abs(r.x-.24+.38*r.z)));
@@ -231,25 +247,56 @@ float stamp(vec2 p){
   float lower=max(abs(p.y+.52)-.02,abs(p.x)-.275);
   return min(min(ring,horizon),min(min(sun,lines),min(water,lower)));
 }
+// A ring drags across only part of a circle. Use a distance in mm for
+// the groove and its raised lip; conserve their coverage at small sizes.
+float scoring(vec2 p,float radius,vec2 side,float lengthArc,float groove) {
+  float d=length(p);
+  float fade=smoothstep(lengthArc,min(1.,lengthArc+.22),dot(p,side)/max(.001,d));
+  float w=max(groove,fwidth(d)*.63);
+  vec2 k=(d-radius-vec2(0.,groove*1.6))/w;
+  return fade*(exp(-sq(k.y))*1.18-exp(-sq(k.x))*.87)*groove/w;
+}
+float wearArcs(vec2 p){
+  vec2 dir=vec2(-.36,.933);
+  float a=scoring(p-vec2(.36,.23),11.4,dir,.64,.035);
+  a+=scoring(p,11.71,dir,.53,.042);
+  a+=scoring(p+vec2(1.25,.34),12.5,dir,.77,.068);
+  a+=scoring(p-vec2(-.16,-.14),13.35,vec2(-.55,-.835),.68,.054);
+  a+=scoring(p+vec2(-1.,.55),9.4,vec2(-.63,.777),.61,.041);
+  a+=scoring(p,9.53,vec2(.73,.683),.49,.056);
+  a+=scoring(p+vec2(.72,-.47),6.77,vec2(-.43,.902),.64,.049);
+  a+=scoring(p-vec2(-.61,.28),5.87,vec2(-.23,-.973),.23,.042);
+  return a*(.39+.61*noiseAt(p*3.3));
+}
 void main(){
+  // In the miniature doors the hidden part of a key is inside the keyway.
+  if(uStudy>.5&&abs(uStage-6.)<.01&&vP.z< -1.462&&(vKind==3.||vKind==18.))discard;
   if((uLayer==1.&&vP.x<uCut)||(uLayer==2.&&vP.x>uCut))discard;
   if(uShadow>.5){gl_FragColor=vec4(1.);return;}
-  vec3 N=normalize(vN), V=normalize(cameraPosition-vP);
+  vec3 N=normalize(vN), V=normalize(cameraPosition-vP-vec3(uShift,0.,0.));
   float m=floor(vKind+.5);
   bool brass=m==0.||m==1.||m==2.||m==6.||m==7.||m==8.||m==12.;
-  bool pin=m==9.||m==10., key=m==3.;
+  bool pin=m==9.||m==10., key=m==3.||m==18.;
   bool section=uLayer==2., steel=m==4.||m==10., lathe=m==1.||m==2.;
-  vec3 base=brass?vec3(.94,.552,.189):vec3(.725,.716,.645);
+  vec3 base=brass?vec3(.785,.475,.228):vec3(.756,.741,.691);
   float rough=brass?.31:.265;
-  if(steel){base=vec3(.275,.286,.311);rough=.245;}
+  if(steel){base=vec3(.301,.335,.38);rough=.255;}
+  if(m==19.){base=vec3(.251,.266,.28);rough=.41;}
+  if(m==20.){base=vec3(.037,.022,.012);rough=.63;}
+  if(m==21.){base=vec3(.41,.439,.472);rough=.31;}
+  if(m==22.){writeFilm(vec3(3.,.742,.023));return;}
+  if(m==24.){base=vec3(.947,.313,.14);rough=.244;}
+  if(m==18.){base=vec3(.924,.546,.206);rough=.292;}
+  if(m==9.){base=vec3(.929,.507,.177);rough=.22;}
   if(m==17.){base=vec3(.11,.095,.08);rough=.435;}
   if(m==15.){base=vec3(.032,.037,.039);rough=.21;}
   if(m==16.){base=vec3(.46,.25,.065);rough=.32;}
   if(m==5.){base=vec3(.145,.083,.046);rough=.48;}
   if(m==8.){base=vec3(.59,.344,.134);rough=.42;}
   if(m==11.){base=vec3(.61,.628,.672);rough=.185;}
-  if(section){base=m==2.?vec3(.53,.263,.083):vec3(.86,.488,.15);rough=.332;}
+  if(section){base=m==2.?vec3(.49,.266,.103):vec3(.835,.494,.216);rough=.332;}
   vec3 local=vec3(vLocal.x,dot(vAxis,vLocal),dot(cross(vec3(1,0,0),vAxis),vLocal));
+  if(key)local=vRaw;
   vec2 q=m==1.?local.yz-vec2(centre,0.):local.yz;
   float radial=length(q);
   vec2 uv=key||section?local.xy:pin?vec2(local.x+vP.x,.43*local.z+local.y+vP.x*.34):lathe?q:vec2(local.x,local.y+.33*local.z);
@@ -260,13 +307,27 @@ void main(){
   scratch.ba*=pin?.15:section?.19:.58;
   float hair = key?uv.y:section?uv.y-.15*uv.x:pin?local.y:lathe?radial:local.x;
   float line=texture2D(uGrain,vec2(uv.x*.004+hair*.0015,hair*.064)).g-.5;
+  if(key)line*=.08;
   float pitch=hair*(lathe?85.:130.);
   float rings=sin(pitch)*(1.-smoothstep(.75,3.1,fwidth(pitch)));
   float cut=key?smoothstep(.32,.92,abs(dot(N,vAxis)))*step(-.3,local.x):0.;
+  float broad=key?smoothstep(.9,.996,abs(dot(N,cross(vec3(1,0,0),vAxis)))):0.;
+  float thumb=key?exp(-dot((uv+vec2(12.4,.39))*vec2(.167,.137),(uv+vec2(12.4,.39))*vec2(.167,.137))):0.;
+  if(key){
+    scratch.ba*=1.44-1.22*thumb;
+    grain*=.28;
+    patina=mix(.5,patina,.33);
+    rings=0.;
+  }
   float abrasion=mix(.36,1.,patina)+.27*line+.11*grain;
   float wear=vEdge;
-  float ox=brass?smoothstep(.42,.94,patina+.19*grain)*(section?.16:.67):.035;
-  if(m==1.||m==2.)ox+=.24*(1.-smoothstep(.1,2.6,abs(length(local.yz)-7.8)));
+  float ox=brass?smoothstep(.31,.89,patina+.106*grain)*(section?.14:.67):.03;
+  if(lathe&&!section){
+    ox+=.35*(1.-smoothstep(.06,2.35,abs(length(local.yz)-7.72)));
+    float recess=1.-smoothstep(.06,.23,abs(radial-(m==1.?15.68:6.92)));
+    ox+=.37*recess;
+  }
+  ox=clamp(ox*(1.-.91*wear),0.,.89);
   float emblem=1.;
   if(m==1.&&N.x<-.9)emblem=stamp(vec2(local.z,local.y-13.86)/3.63);
   if(key&&local.x< -7.&&abs(dot(N,cross(vec3(1,0,0),vAxis)))>.92)
@@ -279,6 +340,13 @@ void main(){
   vec3 machined=N;
   N=relief(N,reliefHeight*(pin||m==11.?.39:lathe||key?.7:1.));
   rough=clamp(rough+.078*grain+.16*(patina-.5)+.081*line-.125*wear-.09*cut+.19*ox,.09,.59);
+  // Multisampling covers the silhouette, but a narrow milled edge can
+  // turn through a right angle within a pixel. Filter its specular lobe
+  // using the normal's screen-space variance as well.
+  vec3 nx=dFdx(machined), ny=dFdy(machined);
+  float spread=dot(nx,nx)+dot(ny,ny);
+  float bevel=smoothstep(.023,.62,spread);
+  rough=sqrt(rough*rough+min(.21,.27*spread));
   float smoothEdge=1.-.77*ink;
   base*=mix(vec3(1.),vec3(.36,.26,.24),ox)*(.85+.22*abrasion+.08*wear-.4*scratch.b+.22*scratch.a)*smoothEdge;
   vec3 sheen=normalize(mix(N,machined,lathe||key?.61:.18));
@@ -294,14 +362,32 @@ void main(){
     ao*=1.-.44*smoothstep(9.,23.,vP.x);
   }
   if(m==8.)ao*=.28+.6*smoothstep(-1.45,.05,vP.z);
-  if(key)ao*=mix(1.,mix(.18,.74,smoothstep(-.35,1.1,uCut-vP.x)),smoothstep(-2.5,.2,vP.x));
-  if(m==0.&&length(q)>12.)ao*=.42+.58*smoothstep(3.,6.,vP.x);
-  if(m==1.)ao*=.38+.62*smoothstep(7.49,8.5,length(local.yz));
+  if(key&&uStudy<.5)ao*=mix(1.,mix(.18,.74,smoothstep(-.35,1.1,uCut-vP.x)),smoothstep(-2.5,.2,vP.x));
+  if(uStudy<.5&&m==0.&&length(q)>12.)ao*=.42+.58*smoothstep(3.,6.,vP.x);
+  if(m==1.&&uStudy<.5)ao*=.38+.62*smoothstep(7.49,8.5,length(local.yz));
   if(m==2.&&!section)ao*=.42+.58*(1.-smoothstep(7.18,7.54,radial));
-  if(key)ao*=1.-.48*smoothstep(-5.,0.,local.x)*(1.-smoothstep(0.,4.,local.x))*smoothstep(19.,28.,uTravel);
+  if(key&&uStudy<.5)ao*=1.-.48*smoothstep(-5.,0.,local.x)*(1.-smoothstep(0.,4.,local.x))*smoothstep(19.,28.,uTravel);
   if(m==15.||m==16.)ao*=mix(.24,.038,clamp(uStage,0.,1.));
   vec3 env=room(R,vP,rough);
-  if(lathe && N.x<-.87){
+  if(key){
+    vec2 b=uv+vec2(13.,.7);
+    float side=smoothstep(-2.,8.,-local.x);
+    float lift=smoothstep(-9.,9.,b.y-.51*b.x);
+    float gleam=exp(-sq((b.y-.48*b.x+.31*dot(R,vec3(3.,9.,2.)))/5.6));
+    float border=smoothstep(6.45,9.5,max(abs(b.x)*.79,abs(b.y)));
+    float edgeLight=.09*exp(-sq((b.y-.35*b.x-6.)/3.2));
+    vec3 silver=vec3(.78,.775,.755)*(.058+.226*lift+.196*gleam+.408*thumb+edgeLight);
+    silver*=mix(vec3(1.),vec3(.765,.732,.65),side*border);
+    float scratchLip=texture2D(uGrain,uv/30.6+vec2(.19,.37)).a;
+    silver+=vec3(.128,.12,.102)*scratchLip*(1.-.8*thumb);
+    silver+=vec3(.055,.05,.044)*clouds(b*1.4);
+    env=mix(env,silver,broad*mix(.715,.952,side));
+    env+=.135*wear;
+    env*=1.-.17*cut;
+  }
+  if(brass&&!section)env+=vec3(.26,.22,.17)*wear*(.63+.37*sh);
+  env=mix(env,.46*env+vec3(.225,.191,.151)*(.6+.68*wear),bevel);
+  if(lathe&&uStudy<.5 && machined.x<-.90&&!section){
     // Tool marks follow concentric paths from the lathe, and average to
     // a broad lobe when they become smaller than one display pixel.
     float ring=texture2D(uGrain,vec2(q.x*.0026,radial*.01)).g-.5;
@@ -313,6 +399,9 @@ void main(){
     env+=vec3(.2,.15,.11)*scuff*(.53+.49*noiseAt(uv*3.1));
     ao*=1.+.18*ring+.08*rings+.11*line;
     ao*=1.-.47*scuff*scratch.b;
+    float scrape=wearArcs(local.yz);
+    ao*=1.+scrape*.67;
+    env+=vec3(.33,.29,.25)*max(scrape,0.);
   }
   if(section) {
     float pool=exp(-.004*sq(vP.x-6.)-.002*sq(vP.y-17.));
@@ -326,26 +415,56 @@ void main(){
     env*=rim*(1.-.47*smoothstep(.44,.85,R.x+vP.x*.02));
     env+=vec3(.44,.47,.52)*(1.-smoothstep(.015,.15,abs(x+.81)));
   }
-  if(m==0.&&vP.x>3.3&&vP.x<25.2&&length(vP.yz-vec2(centre,0.))>14.16)ao*=.56+.65*vEdge;
+  if(m==21.&&N.z>.63) {
+    float r=length(local.xy);
+    float rings=texture2D(uGrain,vec2(.3+.001*local.x,.018*r)).g-.5;
+    float phase=.64+.33*sin((vP.x-local.x)*2.68);
+    float petal=pow(abs(dot(local.xy/max(.002,r),vec2(-cos(phase),sin(phase)))),7.);
+    rings+=.164*noiseAt(uv*7.)-.017;
+    env=vec3(.76,.783,.835)*(.18+.38*petal+.136*local.y+.22*patina+.116*rings)+env*.158;
+    env*=1.-.3*smoothstep(1.1,1.45,r);
+  }
+  if(uStudy<.5&&m==0.&&vP.x>3.3&&vP.x<25.2&&length(vP.yz-vec2(centre,0.))>14.16)ao*=.56+.65*vEdge;
   vec3 refl=mix(base,vec3(1.),pow(1.-v,4.)*.85);
   vec3 col=(env*refl*(.36+.64*sh)+base*(.043*lambert+.024+.06*ox)+
     (spec*.106*refl+base*.143*lambert)*vec3(1.,.88,.65)*sh)*ao;
-  if(m==9.)col=col*1.19+base*.095*max(0.,-N.y)*(.27+.73*smoothstep(-.92,.15,N.z));
+  if(m==9.)col=col*1.25+base*.115*max(0.,-N.y)*(.27+.73*smoothstep(-.92,.15,N.z));
+  if(m==24.){
+    // Turned copper spacers. Keep the two rolled edges dark at both keys.
+    float lip=smoothstep(.645,.952,abs(machined.y));
+    col=(col*vec3(1.48,.825,.69)+vec3(.145,.026,.006)*max(.0,N.z))*(1.-.68*lip);
+  }
   if(m==11.)col*=1.48;
   if(m==12.)col*=1.56;
   if(key) {
-    col*=mix(vec3(.69,.76,.82),vec3(.93,.91,.85),cut);
-    col*=1.-.36*cut*(.5+.5*sin(local.x*44.+local.z*7.))*(1.-smoothstep(.09,.185,widthAt(local.xz)));
+    col*=mix(vec3(.87,.895,.91),vec3(.79,.782,.735),cut);
+    col*=1.-.18*cut*(1.-wear);
+    float chatter=local.x*41.+local.z*8.;
+    col*=1.-.26*cut*(.5+.5*sin(chatter))*(1.-smoothstep(.8,3.6,fwidth(chatter)));
   }
   col+=base*.73*max(0.,burr)*ao;
-  if(m==1.)col*=.94;
+  if(m==1.)col*=vec3(.855,.872,.93);
+  if(steel)col*=vec3(.9,1.,1.13);
+  if(uStudy<.5&&m==0.&&length(q-vec2(centre,0.))>13.5){
+    float radius=length(q-vec2(centre,0.));
+    col*=vec3(.91,.92,.965)*(.58+.42*smoothstep(14.21,14.56,radius));
+  }
   if(m==4.)col*=.73;
   if(m==8.)col*=.68;
   if(section)col*=.86;
-  if(m==0.)col*=.84;
+  if(key&&uStage>5.5&&uStage<6.5)col*=vec3(.81,.85,.915);
+  if(m==0.)col*=vec3(.753,.781,.84);
   if(m==5.)col*=.39;
   if(m==17.)col*=.82;
-  if(vP.x>25.) {
+  if(m==19.){
+    vec2 file=vec2(vP.x*.74-vP.z*.67,vP.z*.74+vP.x*.67);
+    float l=file.y*28.+file.x*10.;
+    float t=file.y*34.-file.x*13.;
+    float h=(1.-smoothstep(.4,3.,fwidth(l)))*(.47*sin(l)+.29*sin(t));
+    col*=1.+h;
+  }
+  if(uStudy>.5&&m==7.)col*=.92;
+  if(uStudy<.5&&vP.x>25.) {
     float side=smoothstep(1.,1.86,uStage);
     col*=1.-smoothstep(25.,mix(31.,29.45,side),vP.x)*mix(.1,.94,side);
   }
@@ -355,8 +474,20 @@ void main(){
     float join=m==10.?1.-smoothstep(.05,.21,local.y):0.;
     col+=vec3(.9,.365,.065)*uBlock*(1.-uOn[i])*(stop*.15+join*1.68);
   }
+  if(key && abs(uStage-3.)<.01 && vRaw.x>2.){
+    float edge=20.,fault=0.;
+    for(int i=0;i<5;i++){
+      float offset=abs(vRaw.x-${STATIONS[0].toFixed(5)}-${PITCH.toFixed(5)}*float(i));
+      edge=min(edge,uValley[i]+max(0.,offset-.3937)*.83910);
+      fault=max(fault,uFault[i]*(1.-smoothstep(1.52,1.944,offset)));
+    }
+    float near=1.-smoothstep(.03,.16+fwidth(vRaw.y),abs(edge-vRaw.y));
+    float focus=1.-smoothstep(.45,1.94,abs(vP.x-uPick));
+    float band=1.-smoothstep(.11,2.37,abs(edge-vRaw.y));
+    col+=vec3(.903,.367,.066)*(near*.313+focus*(near+band*.39)+fault*(1.71*near+.49*band));
+  }
   if((pin||m==11.)&&uPick>=0.)col+=vec3(.3,.152,.034)*(1.-smoothstep(1.45,1.55,abs(vP.x-uPick)))*(.2+pow(1.-v,2.));
-  if(uLayer>0.&&uCut>-.1&&uCut<27.)col+=vec3(1.,.77,.36)*exp(-4.6*abs(vP.x-uCut))*2.75;
+  if((uLayer==1.||uLayer==2.)&&uCut>-.1&&uCut<27.)col+=vec3(1.,.77,.36)*exp(-4.6*abs(vP.x-uCut))*2.75;
   writeFilm(col);
 }
 `
@@ -385,7 +516,7 @@ void main(){
   surface*=.26+.74*smoothstep(.035,.17,join+grain*.042);
   float lamp=exp(-dot((vP.xz-vec2(2.,2.))*vec2(.019,.027),(vP.xz-vec2(2.,2.))*vec2(.019,.027)));
   vec3 N=relief(normalize(vN), .027*surface+.01*(scrape.a-scrape.b));
-  vec3 V=normalize(cameraPosition-vP);
+  vec3 V=normalize(cameraPosition-vP-vec3(uShift,0.,0.));
   float shine=pow(max(0.,dot(normalize(uLight+V),N)),15.);
   float shadow=shade(vP,N,10.);
   float edge=length(vec2(max(max(-vP.x,vP.x-25.),0.),vP.z));
@@ -418,7 +549,7 @@ void main(){
 const fabric = /* glsl */ `
 void main(){
   if(uShadow>.5){gl_FragColor=vec4(1.);return;}
-  vec3 V=normalize(cameraPosition-vP), N=normalize(vN);
+  vec3 V=normalize(cameraPosition-vP-vec3(uShift,0.,0.)), N=normalize(vN);
   vec2 uv=vec2(vP.x+.63*vP.y,vP.z-.51*vP.y);
   float fuzz=noiseAt(uv*24.);
   float thread=sin(uv.x*38.)*sin(uv.y*42.)*(1.-smoothstep(.036,.13,widthAt(uv)));
@@ -450,11 +581,12 @@ void main(){
   float guide=smoothstep(1.2,1.8,uStage)*mix(.77,.062,gap);
   float block=(uBlock>0.?1.-here:0.)*gap*uBlock;
   vec3 gold=mix(vec3(1.,.53,.125),vec3(1.,.91,.61),.78*core);
-  float alpha=(core*guide+(soft*.51+core)*hot+block*(core*.023+soft*.095))*(1.-smoothstep(.15,.58,uTurn));
+  float alpha=(core*guide+(soft*.51+core)*hot+block*(core*.023+soft*.095))*(abs(uStage-3.)<.01?.48:1.)*(1.-smoothstep(.15,.58,uTurn));
   gl_FragColor=vec4(gold,alpha);
 }
 `
 export const fragments = {
+  timber: common + timber,
   cutter: common + cutter,
   metal: common + metal,
   bench: common + bench,
@@ -466,20 +598,29 @@ export const fragments = {
 /** Circle of confusion in alpha. The lens leaves the mechanism itself sharp. */
 export const lens = /* glsl */ `
 uniform sampler2D uImage;
-uniform vec2 uPixel,uCrop;
+uniform vec2 uPixel,uCrop,uFootprint;
 uniform float uStage, uTall;
+uniform bool uMoving;
 varying vec2 vUv;
 void main(){
   vec2 uv=vUv*uCrop;
-  vec4 sample0=texture2D(uImage,uv);
+  // Prefilter the resolved image over the true footprint of a screen
+  // pixel. A single bilinear fetch aliases with non-integer resolution.
+  vec2 d=uFootprint*uCrop*.29;
+  vec4 sample0=texture2D(uImage,uv+vec2(-d.x,-d.y));
+  sample0+=texture2D(uImage,uv+vec2(d.x,-d.y));
+  sample0+=texture2D(uImage,uv+vec2(-d.x,d.y));
+  sample0+=texture2D(uImage,uv+d);
+  sample0*=.25;
   float blur=smoothstep(.29,.71,sample0.w);
   vec3 col=sample0.rgb;
   if(blur>.014){
     float weight=1.;
     mat2 spin=mat2(-.737,.676,-.676,-.737);
     vec2 v=vec2(blur*11.,0.);
-    for(int i=0;i<14;i++){
-      vec4 t=texture2D(uImage,min(uv+v*uPixel*sqrt((float(i)+.5)/14.)*uCrop,uCrop-.5*uPixel));
+    int taps=uMoving?8:14;
+    for(int i=0;i<taps;i++){
+      vec4 t=texture2D(uImage,min(uv+v*uPixel*sqrt((float(i)+.5)/float(taps))*uCrop,uCrop-.5*uPixel));
       float k=smoothstep(.11,.4,t.a);
       col+=t.rgb*k;
       weight+=k;

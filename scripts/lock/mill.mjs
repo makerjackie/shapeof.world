@@ -12,7 +12,7 @@ import {
   STATIONS,
   FLOOR,
   BORE as B,
-  BLADE,
+  STOCK, MOUTH, bladeEnd,
   SLOT,
   TIP,
   CAM as shape,
@@ -340,7 +340,10 @@ slice(core, [[0, -P - 0.28], ...profile(-1, noseLip), [1.84, -P - 0.22], [0.35, 
 
 // The blank is milled once along each face before cutting the five teeth.
 // Intersect each planar strip of the longitudinal grooves with the blade outline.
-const outline = [...BLADE, [TIP, -4.68], [24.6, -P], [0, -P]]
+// Leave a pocket under the teeth. The moving bevel and both faces of
+// that strip are made together in blade.ts, from the live contact profile.
+const [lo, hi, bed] = MOUTH
+const outline = [[0,STOCK],[lo,STOCK],[hi,bladeEnd(hi)],[TIP,bladeEnd(TIP)], [TIP, -4.68], [24.6, -P], [0, -P]]
 const bow = [
   [0, -P],
   [0, -7.34],
@@ -366,7 +369,7 @@ const bow = [
   [-2.04, 4.22],
   [-0.36, 4.22],
   [0, 3.86],
-  BLADE[0],
+  outline[0],
 ]
 const inset = round(
   [
@@ -405,9 +408,11 @@ function polygonClip(poly, y, dir) {
 }
 const blank = [...outline.slice(0, -1), ...bow.slice(0, -1)]
 const inBlank = offset(blank, -0.076)
+inBlank[1]=[lo,STOCK-.076]
+inBlank[2]=[hi,bladeEnd(hi)-.076]
 const split = outline.length - 1
 const grip = [...inBlank.slice(split), inBlank[0]]
-const blade = [grip.at(-1), ...inBlank.slice(1, split), grip[0]]
+const blade = [grip.at(-1), inBlank[1], [lo,bed],[hi,bed], ...inBlank.slice(2, split), grip[0]]
 for (const side of [-1, 1]) {
   const depth = side * 1.025
   key.plane(Z, depth, side, grip, [offset(inset, 0.115)], KEY)
@@ -485,6 +490,7 @@ for (const side of [-1, 1]) {
   }
   // Round the blank all the way around, splitting at each groove's sloping side.
   for (const [i, a] of blank.entries()) {
+    if (i === 1) continue
     const j = (i + 1) % blank.length,
       b = blank[j],
       U = inBlank[i],

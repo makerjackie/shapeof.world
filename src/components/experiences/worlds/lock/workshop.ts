@@ -1,15 +1,23 @@
-import { readNumber, readOption } from '~/lib/share-state'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { aligned, canTurn, clamp, ease, GOAL, PITCH, REST, STATIONS, STEP, supported, TRAVEL } from './model'
-import type { Bench, Pose } from './scene'
+import type { Bench } from './scene'
+import {
+  CHAPTERS,
+  START,
+  TRACK_SECONDS,
+  poseFrom,
+  resolveStudy,
+  original,
+  stopAngle,
+  publish,
+  type Chapter,
+  type Pose,
+} from './pose'
+import { done, Hands } from './hands'
+import { distinct, legal, clearance } from './mechanisms'
+export type { Chapter } from './pose'
 import { contacts, Sound } from './sound'
 
-export const CHAPTERS = ['turn', 'inside', 'line'] as const
-export type Chapter = (typeof CHAPTERS)[number]
-const START = 3.6
-// The first view opens fully. Pause the cutaway halfway round so that
-// the lower pins are still visible side-on beside the stationary drivers.
-const stopAngle = (chapter: Chapter) => (chapter === 'line' ? Math.PI / 4 : Math.PI / 2)
 type Motion = { age: number; seconds: number; update: (t: number) => void }
 type Drag = {
   id: number
@@ -23,7 +31,6 @@ type Drag = {
   sy: number
   moved: boolean
 }
-const rest = () => STATIONS.map(() => REST)
 const mix = (a: number, b: number, t: number) => (t <= 0 ? a : t >= 1 ? b : a + (b - a) * ease(t))
 
 export class Workshop {
@@ -46,28 +53,14 @@ export class Workshop {
   private words = ''
   private fresh: boolean
 
+  private studies: Hands
   constructor(params: Record<string, string>) {
-    this.chapter = readOption(params, 'step', CHAPTERS, 'turn')
     this.fresh = !params.step
-    const view = CHAPTERS.indexOf(this.chapter)
-    const travel = view === 2 ? 0 : readNumber(params, 'in', view === 0 ? START : 0, { min: 0, max: TRAVEL })
-    const heights =
-      view === 2 ? GOAL.map((h, i) => readNumber(params, 'h' + i, REST, { min: REST, max: h + 2 * STEP })) : supported(travel)
-    const angle =
-      view !== 1 && canTurn(heights) && (view === 2 || travel === TRAVEL)
-        ? readNumber(params, 'angle', 0, { min: 0, max: stopAngle(this.chapter) })
-        : 0
-    this.pose = {
-      view,
-      slice: clamp(view),
-      travel,
-      angle,
-      heights,
-      zoom: 1,
-      on: heights.map((y, i) => Number(aligned(i, y))),
-      pick: -1,
-      block: 0,
-    }
+    this.pose = poseFrom(params)
+    this.chapter = this.pose.step
+    this.stopped = this.pose.block > 0
+    this.studies = new Hands(this.pose, this.sound, (seconds, update) => this.move(seconds, update))
+    resolveStudy(this.pose)
   }
   private get limit() {
     return stopAngle(this.chapter)
@@ -76,6 +69,7 @@ export class Workshop {
   // accepting the next gesture so a pin can never cross a moving tooth.
   private get ready() {
     const { angle, travel, heights } = this.pose
+    if (!original(this.chapter)) return true
     if (this.chapter === 'line') return travel === 0
     if (angle > 0) return this.chapter === 'turn' && travel === TRAVEL
     return travel > 0 || heights.every(y => y === REST)
@@ -91,16 +85,27 @@ export class Workshop {
       open,
       count,
       blocked: this.stopped,
-      shown: this.demo || (!this.motion && (this.chapter === 'inside' ? seated : open)),
+      shown: original(this.chapter)
+        ? this.demo || (!this.motion && (this.chapter === 'inside' ? seated : open))
+        : this.demo || done(p),
+      touched: distinct(p.touched),
+      valid: legal(p.cuts),
+      compared: p.compared,
+      first: this.chapter === 'gap' ? clearance(p.sample).first : -1,
+      caught: p.spool === 1,
+      selected: p.key,
+      visited: p.visited,
+      opened: p.opened,
+      house: p.door,
+      rejected: p.rejected,
+      swapped: p.swap === 1,
+      pointing: p.pick >= 0,
+      past: p.history >= 1,
+      lifted: p.history >= 0.62,
     }
   }
   get share() {
-    const { angle, travel, heights } = this.pose
-    return {
-      step: this.chapter,
-      angle,
-      ...(this.chapter === 'line' ? Object.fromEntries(heights.map((y, i) => ['h' + i, y])) : { in: travel }),
-    }
+    return publish(this.pose)
   }
   private tell(force = false) {
     const stamp = JSON.stringify(this.status)
@@ -118,7 +123,10 @@ export class Workshop {
   }
   private tick = (now: number) => {
     this.frame = 0
-    const dt = Math.min(0.05, Math.max(0, this.time ? (now - this.time) / 1000 : 1 / 60))
+    // Keep wall time through slow refreshes. For longer stalls bound the
+    // jump below the 181 ms between two consecutive pin lifts. The clock
+    // resets on visibility changes, so a hidden page never fast-forwards.
+    const dt = this.time ? clamp((now - this.time) / 1000, 0, 0.16) : 1 / 60
     this.time = now
     const p = this.pose
     for (const type of ['motion', 'camera'] as const) {
@@ -130,13 +138,17 @@ export class Workshop {
       if (t === 1) this[type] = undefined
     }
     if (this.queued && this.ready) this.show()
+    resolveStudy(p)
     this.stage?.draw(p, !!(this.motion || this.camera || this.drag))
     this.tell(!this.motion && !this.camera && !this.drag)
     if (this.motion || this.camera) this.request()
     else this.time = 0
   }
   private move(seconds: number, update: Motion['update']) {
-    this.motion = { seconds, age: 0, update }
+    if (worldPrefersReducedMotion()) {
+      this.motion = undefined
+      update(1)
+    } else this.motion = { seconds, age: 0, update }
     this.request()
   }
   private pins(heights: number[], sound = false) {
@@ -173,6 +185,11 @@ export class Workshop {
     this.stopped = false
     this.pose.pick = -1
     this.pose.block = 0
+    this.pose.stroke = 1
+    this.pose.tool = -1
+    this.pose.carry = null
+    this.pose.trial = -1
+    this.pose.swing = 0
   }
 
   go = (step: Chapter) => {
@@ -182,6 +199,34 @@ export class Workshop {
     this.neutral()
     this.sound.stop()
     this.chapter = step
+    this.focused = 0
+    this.hand.clear()
+    if (!original(old) || !original(step)) {
+      const swap = old !== step
+      const next = poseFrom({}, step)
+      if ((step === 'wafer' || step === 'master') && (old === 'master' || old === 'wafer') && swap) {
+        next.door = previous.door
+        next.visited = previous.visited
+        next.opened = previous.opened
+      }
+      Object.assign(p, next)
+      p.enter = swap ? 0 : 1
+      resolveStudy(p)
+      this.camera = swap
+        ? {
+            seconds: TRACK_SECONDS,
+            age: 0,
+            update: t => {
+              p.enter = ease(t)
+            },
+          }
+        : undefined
+      this.tell(true)
+      this.request()
+      return
+    }
+    p.step = step
+    p.enter = 1
     const view = CHAPTERS.indexOf(step)
     this.camera = {
       seconds: 1.22,
@@ -214,6 +259,13 @@ export class Workshop {
   }
   /** The step bar will operate the same mechanism if the visitor opts to watch. */
   show = () => {
+    if (!original(this.chapter)) {
+      this.neutral()
+      this.demo = !done(this.pose)
+      this.studies.show()
+      this.tell(true)
+      return
+    }
     if (!this.ready) {
       this.queued = true
       return
@@ -288,11 +340,6 @@ export class Workshop {
       to = p.on[i] ? REST : GOAL[i]
     this.move(0.31, t => this.lift(i, mix(from, to, t)))
   }
-  private nearest(x: number) {
-    const pts = this.stage!.points
-    const i = pts.reduce((best, v, j) => (Math.abs(v.x - x) < Math.abs(pts[best].x - x) ? j : best), 0)
-    return Math.abs(pts[i].x - x) < Math.max(24, (pts[1].x - pts[0].x) * 0.67) ? i : -1
-  }
   private distance() {
     const [a, b] = [...this.hand.values()]
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
@@ -304,15 +351,22 @@ export class Workshop {
     this.hand.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (this.hand.size > 1) {
       this.drag = undefined
+      this.pose.carry = null
+      this.pose.pick = -1
+      this.request()
       this.pinch = this.distance() / this.pose.zoom
       return
     }
     const x = e.clientX - canvas.getBoundingClientRect().left,
       p = this.pose
-    const i = this.chapter === 'line' ? this.nearest(x) : -1
+    const study = !original(this.chapter)
+      ? this.studies.start(this.stage, x, e.clientY - canvas.getBoundingClientRect().top)
+      : null
+    const i = study?.i ?? (this.chapter === 'line' ? this.stage.nearest(x) : -1)
+    if (this.chapter === 'cut' && i < 0) return
     if (this.chapter === 'line' && i < 0 && p.angle === 0) return
     this.neutral()
-    if (this.chapter === 'line') {
+    if (this.chapter === 'line' || this.chapter === 'cut') {
       p.pick = i
       this.focused = Math.max(0, i)
     }
@@ -323,7 +377,7 @@ export class Workshop {
       y: e.clientY,
       travel: p.travel,
       angle: p.angle,
-      h: p.heights[i],
+      h: study?.base ?? p.heights[i],
       i,
       sx: stroke.x,
       sy: stroke.y,
@@ -342,8 +396,8 @@ export class Workshop {
       return
     }
     if (!d || d.id !== e.pointerId) {
-      if (this.chapter === 'line' && e.pointerType === 'mouse' && !p.angle) {
-        const i = this.nearest(e.clientX - (e.currentTarget as HTMLCanvasElement).getBoundingClientRect().left)
+      if ((this.chapter === 'line' || this.chapter === 'cut') && e.pointerType === 'mouse' && !p.angle) {
+        const i = this.stage.nearest(e.clientX - (e.currentTarget as HTMLCanvasElement).getBoundingClientRect().left)
         if (i !== p.pick) {
           p.pick = i
           this.request()
@@ -355,7 +409,19 @@ export class Workshop {
       dy = e.clientY - d.y
     if (!d.moved && Math.hypot(dx, dy) < 3) return
     d.moved = true
-    if (this.chapter === 'line') {
+    if (!original(this.chapter)) {
+      const rect = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect()
+      this.studies.drag(
+        this.stage,
+        d.i,
+        d.h,
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+        dx,
+        dy,
+        e.pointerType === 'touch',
+      )
+    } else if (this.chapter === 'line') {
       const spacing = this.stage.points[1].x - this.stage.points[0].x
       if (d.angle > 0) this.twist(d.angle + dy * 0.018)
       else if (d.i >= 0) {
@@ -385,7 +451,17 @@ export class Workshop {
     if (!d || d.id !== e.pointerId) return
     this.drag = undefined
     p.pick = -1
-    if (!d.moved && e.type === 'pointerup') {
+    if (!original(this.chapter) && this.stage) {
+      const rect = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect()
+      this.studies.release(
+        this.stage,
+        d.i,
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+        !d.moved && e.type === 'pointerup',
+        e.type === 'pointercancel',
+      )
+    } else if (!d.moved && e.type === 'pointerup') {
       if (this.chapter === 'line') {
         if (p.angle > 0.001) this.tryTurn()
         else if (d.i >= 0) this.tapPin(d.i)
@@ -413,12 +489,20 @@ export class Workshop {
     const up = e.key === 'ArrowUp',
       down = e.key === 'ArrowDown',
       action = e.key === 'Enter' || e.key === ' '
-    if (!up && !down && !action && !(this.chapter === 'line' && ['ArrowLeft', 'ArrowRight'].includes(e.key))) return
+    if (
+      !up &&
+      !down &&
+      !action &&
+      !((this.chapter === 'line' || !original(this.chapter)) && ['ArrowLeft', 'ArrowRight'].includes(e.key))
+    )
+      return
     e.preventDefault()
     if (!this.ready || (e.repeat && action)) return
     this.neutral()
     const p = this.pose
-    if (this.chapter === 'line') {
+    if (!original(this.chapter)) {
+      this.focused = this.studies.key(e.key, this.focused, action)
+    } else if (this.chapter === 'line') {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
         this.focused = clamp(this.focused + (e.key === 'ArrowRight' ? 1 : -1), 0, STATIONS.length - 1)
       p.pick = this.focused
@@ -451,10 +535,24 @@ export class Workshop {
     resize()
     const size = new ResizeObserver(resize)
     size.observe(canvas)
+    let posterFrame = 0
     if (this.fresh && !this.camera && !this.motion && !worldPrefersReducedMotion()) {
       this.insert(0, false)
       this.move(1.21, t => this.insert(START * ease(t), false))
     }
+    // The shell confirms two readable frames. Shared and reduced-motion
+    // positions can be still after just one. Re-present the cached image
+    // only until the poster starts fading. Moving frames present themselves.
+    const poster = canvas.closest('.experience-stage')?.querySelector<HTMLElement>('.canvas-loading--poster')
+    const confirmPicture = () => {
+      if (!poster?.isConnected || poster.dataset.phase !== 'hold') return
+      if (!this.frame && stage.width) stage.present()
+      posterFrame = requestAnimationFrame(confirmPicture)
+    }
+    if (poster)
+      posterFrame = requestAnimationFrame(() => {
+        posterFrame = requestAnimationFrame(confirmPicture)
+      })
     const controller = new AbortController()
     const opts = { signal: controller.signal }
     canvas.addEventListener('pointerdown', this.down, opts)
@@ -472,6 +570,7 @@ export class Workshop {
       controller.abort()
       size.disconnect()
       cancelAnimationFrame(this.frame)
+      cancelAnimationFrame(posterFrame)
       this.stage = undefined
       this.frame = 0
       stage.dispose()

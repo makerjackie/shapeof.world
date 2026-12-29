@@ -15,7 +15,9 @@ export async function loadStock(signal: AbortSignal) {
   }
   await MeshoptDecoder.ready
   let cursor = data.indexOf(10) + 1
-  const header: [string, number, number, number, number][] = JSON.parse(new TextDecoder().decode(data.subarray(0, cursor)))
+  const header: [string, number, number, number, number][] = JSON.parse(
+    new TextDecoder().decode(data.subarray(0, cursor)),
+  )
   const stock: Record<string, T.BufferGeometry> = {}
   for (const [name, count, nv, size, ni] of header) {
     const input = new Int16Array(count * 8),
@@ -44,7 +46,7 @@ export function finish(g: T.BufferGeometry, mat: number, shine = 0) {
   g.setAttribute('polish', new T.BufferAttribute(new Float32Array(n).fill(shine), 1))
   return g
 }
-function pin(height: number, bottom: boolean) {
+export function pin(height: number, bottom: boolean, rings = 56) {
   const points: T.Vector2[] = []
   if (bottom) {
     for (let i = 0; i <= 12; i++) {
@@ -85,25 +87,25 @@ function pin(height: number, bottom: boolean) {
         [0, 0],
       ]
   for (const [r, y] of crown) points.push(new T.Vector2(r, height - y))
-  return finish(new T.LatheGeometry(points, 56), bottom ? 9 : 10)
+  return finish(new T.LatheGeometry(points, rings), bottom ? 9 : 10)
 }
 
 /** The spring changes pitch, not wire gauge. The shader shifts the centres
  * of the wire loops along Y using each vertex's turn fraction (polish). */
-function spring() {
+export function spring(coils = COILS) {
   const g = new T.BufferGeometry()
   const p: number[] = [],
     n: number[] = [],
     index: number[] = [],
     t: number[] = []
-  const turns = COILS * 40,
+  const turns = coils * 40,
     sides = 12
   for (let i = 0; i <= turns; i++) {
     const turn = i / 40,
       a = turn * 2 * Math.PI + 0.57
     // Closely wound end turns sit on the pin and spring cap.
-    const u = clamp((turn - 0.86) / (COILS - 1.72))
-    const end = WIRE * 1.09 * (turn - u * COILS)
+    const u = clamp((turn - 0.86) / (coils - 1.72))
+    const end = WIRE * 1.09 * (turn - u * coils)
     for (let j = 0; j < sides; j++) {
       const v = (j / sides) * 2 * Math.PI,
         c = Math.cos(v),
@@ -142,7 +144,8 @@ export function makeStacks(add: (g: T.BufferGeometry, parent?: T.Object3D) => T.
 }
 
 export function bolt(add: (g: T.BufferGeometry, parent?: T.Object3D) => T.Mesh, rotor: T.Group) {
-  const box = (w: number, h: number, d: number, r: number, mat: number) => finish(new RoundedBoxGeometry(w, h, d, 3, r), mat)
+  const box = (w: number, h: number, d: number, r: number, mat: number) =>
+    finish(new RoundedBoxGeometry(w, h, d, 3, r), mat)
   // A bench demonstration of the linkage, kept outside the pin chambers.
   // The dark follower rides on the cam. Its top edge and the bottom of the
   // tongue are brazed side by side. The cam turns in front of the guide.
