@@ -1,10 +1,9 @@
 {
-  "version": "2026.12.29.1",
-  "date": "2026-12-29",
+  "version": "2026.12.30.1",
+  "date": "2026-12-30",
   "changelogIds": [
-    "2026-12-29-needle-pagoda-sky",
-    "2026-12-29-shorter-tours",
-    "2026-12-29-lift-the-street",
-    "2026-12-29-things-on-a-table"
+    "2026-12-30-deep-dive",
+    "2026-12-30-closer-looks",
+    "2026-12-30-webb-telescope"
   ]
 }

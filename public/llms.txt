@@ -21,6 +21,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [How does a machine read this 3? / 机器怎么认出这个 3](https://shapeof.world/cnn-vision): A small window sweeps over a handwritten 3, finds edges and bends, then takes a vote. Write your own and watch it guess.
 - [The exponential has peaks and valleys / 复指数，也有波峰与波谷](https://shapeof.world/complex-mapping): Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.
 - [How much of a cow ends up as meat? / 一头牛，能变成多少肉？](https://shapeof.world/cow-anatomy): Less than half of a cow becomes meat.
+- [How deep is the ocean? / 海底有多深？](https://shapeof.world/deep-dive): Dive with Fendouzhe until the lamps reach the trench floor.
 - [Where was home 480 million years ago? / 四亿多年前，你家在哪？](https://shapeof.world/deep-time): Continents never stop drifting. Drag time and follow your home out of a warm sea.
 - [Where does a meal go? / 吃下去的一顿饭，最后去了哪里？](https://shapeof.world/digestion): From a bowl of beef noodles to the air you breathe out.
 - [Three billion letters. What if one is wrong? / 30 亿个字母，错一个会怎样？](https://shapeof.world/dna-to-protein): Swap one letter by hand and watch a round red cell turn into a sickle.

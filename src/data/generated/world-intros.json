@@ -5447,6 +5447,205 @@
         "origin": "ai-prototype"
       }
     },
+    "deep-dive": {
+      "question": {
+        "zh": "海底有多深？",
+        "en": "How deep is the ocean?"
+      },
+      "hook": {
+        "zh": "坐上奋斗者号，往上推，直到艇灯照见海底。",
+        "en": "Drag up to dive with Fendouzhe. Keep going until the lamps find the seabed."
+      },
+      "payoff": {
+        "zh": "奋斗者号在马里亚纳海沟下潜到 10,909 米。从海面把珠穆朗玛峰倒放下去，峰顶还差约 2,060 米才够得着。",
+        "en": "Fendouzhe descended 10,909 m into the Mariana Trench. Even upside down, with sea level as its base, Everest would fall about 2,060 m short."
+      },
+      "topicLabel": {
+        "zh": "深海",
+        "en": "Deep ocean"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "哪一次下潜",
+            "en": "The dive"
+          },
+          "body": {
+            "zh": "2020 年 11 月 10 日，三名潜航员乘奋斗者号在马里亚纳海沟坐底。画面压缩了时间和海沟宽度。水母、鲸落和沿途深度参照用来说明不同深度的环境，并非航次见闻。",
+            "en": "On 10 November 2020, three crew members landed in the Mariana Trench aboard Fendouzhe. Time and trench width are compressed. The jelly, whale fall and depth references illustrate the water column and come from separate observations."
+          }
+        },
+        {
+          "label": {
+            "zh": "如何看颜色",
+            "en": "Colour in water"
+          },
+          "body": {
+            "zh": "设备外形依据公开照片推定。红箱子用来辨色。用清澈大洋的衰减系数估算三个波段的光，随深度调整曝光和白平衡。声音由程序合成。",
+            "en": "Fittings are based on photographs. The red box illustrates colour loss. The model tracks three bands of light in clear ocean water and adjusts exposure and white balance with depth. All sounds are synthesised."
+          }
+        },
+        {
+          "label": {
+            "zh": "杯子和山",
+            "en": "The cup and the mountain"
+          },
+          "body": {
+            "zh": "左杯留在船上，右杯按回收样本画出压缩后的大小。珠峰按海拔比高，峰顶校准至公布的雪面高度，山体下段延伸到海平面的部分为示意。",
+            "en": "The left cup stayed on board. The right shows the shrinkage seen in recovered samples. Everest is scaled to its surveyed summit elevation. The lower slopes are an illustration extending to sea level."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "中国科学院深海所 · 奋斗者号",
+            "en": "Institute of Deep-sea Science and Engineering, CAS · Fendouzhe"
+          },
+          "url": "https://english.idsse.cas.cn/research/dset/ddt/scientific_instruments/",
+          "note": {
+            "zh": "整艇长 10.3 米、宽 3.2 米、高 4.4 米。",
+            "en": "The submersible is 10.3 m long, 3.2 m wide and 4.4 m tall."
+          }
+        },
+        {
+          "label": {
+            "zh": "中国科学院 · 奋斗者号实拍",
+            "en": "Chinese Academy of Sciences · Photographs of Fendouzhe"
+          },
+          "url": "https://lssf.cas.cn/en/facilities/ese/hov/equipment/202506/t20250611_5072549.html",
+          "note": {
+            "zh": "参考艇首外形、三扇观察窗和作业设备。",
+            "en": "The bow, three viewports and equipment were modelled from these photographs."
+          }
+        },
+        {
+          "label": {
+            "zh": "莫布里《光与水》第三章",
+            "en": "Curtis Mobley · Light and Water, chapter 3"
+          },
+          "url": "https://misclab.umeoce.maine.edu/education/Light%26Water/D%3A/PAPER/Chapter3.pdf",
+          "note": {
+            "zh": "按清澈大洋的分波段衰减系数计算日光。",
+            "en": "The attenuation coefficients for clear ocean water determine how much sunlight reaches each depth."
+          }
+        },
+        {
+          "label": {
+            "zh": "波普和弗莱 · 纯水的可见光吸收谱",
+            "en": "Pope and Fry · Absorption spectrum of pure water"
+          },
+          "url": "https://doi.org/10.1364/AO.36.008710",
+          "note": {
+            "zh": "用于估算艇灯和镜头之间的光损失。",
+            "en": "An estimate of absorption on the short path from the lamps to the camera."
+          }
+        },
+        {
+          "label": {
+            "zh": "蒙特雷湾水族馆研究所 · 深海冠水母",
+            "en": "MBARI · Deep-sea crown jelly"
+          },
+          "url": "https://www.mbari.org/animal/deep-sea-crown-jelly/",
+          "note": {
+            "zh": "伞缘会闪蓝光，有的还拖着一根特别长的触手。",
+            "en": "The bell flashes blue. Many species have one exceptionally long tentacle."
+          }
+        },
+        {
+          "label": {
+            "zh": "中科院声学所 · 万米海试",
+            "en": "Institute of Acoustics, CAS · Sea trials"
+          },
+          "url": "https://ioa.cas.cn/webold/kxcb/kpgz/202011/t20201129_5803371.html",
+          "note": {
+            "zh": "采用这次坐底的深度，其他测线另有更深的记录。",
+            "en": "The final depth is the landing depth on this dive. Other surveys have found deeper points."
+          }
+        },
+        {
+          "label": {
+            "zh": "大洋探索信托 · 泡沫杯实验",
+            "en": "Ocean Exploration Trust · Foam cup experiment"
+          },
+          "url": "https://www.sciencefriday.com/educational-resources/high-pressure-in-the-deep-ocean/",
+          "note": {
+            "zh": "以回收杯上的标记长度估算永久形变。",
+            "en": "Marks on recovered cups show how much the foam stayed compressed."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国国家海洋和大气管理局 · 海雪",
+            "en": "NOAA · Marine snow"
+          },
+          "url": "https://oceanservice.noaa.gov/facts/marinesnow.html",
+          "note": {
+            "zh": "生物碎屑沉入深海，给深处的生命带来食物。",
+            "en": "Sinking organic matter carries food to animals at depth."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国国家海洋和大气管理局 · 鲸落",
+            "en": "NOAA · Whale falls"
+          },
+          "url": "https://oceanservice.noaa.gov/facts/whale-fall.html",
+          "note": {
+            "zh": "沉到海底的鲸能供养生物群落数年到数十年。",
+            "en": "A sunken whale can sustain a community for years to decades."
+          }
+        },
+        {
+          "label": {
+            "zh": "蒙特雷湾水族馆研究所 · 食骨蠕虫",
+            "en": "MBARI · Bone-eating worms"
+          },
+          "url": "https://annualreport.mbari.org/2017/story/uncovering-the-deep-sea-world-of-bone-eating-worms",
+          "note": {
+            "zh": "骨头上露出的粉红细丝是羽状鳃。画面放大了细节。",
+            "en": "The pink plumes on the bones are gills. Fine details are enlarged."
+          }
+        },
+        {
+          "label": {
+            "zh": "中国科学院 · 抛载与上浮",
+            "en": "CAS · Releasing ballast to surface"
+          },
+          "url": "https://www.cas.cn/cm/202506/t20250609_5072181.shtml",
+          "note": {
+            "zh": "抛掉压载铁后，潜水器靠正浮力上升。",
+            "en": "After shedding ballast, the submersible gains positive buoyancy."
+          }
+        },
+        {
+          "label": {
+            "zh": "尼泊尔测绘局 · 珠峰测量",
+            "en": "Survey Department of Nepal · Measuring Everest"
+          },
+          "url": "https://giwmscdntwo.gov.np/media/pdf_upload/sd%20journal%202078_yvrpebb.pdf#page=73",
+          "note": {
+            "zh": "采用中尼联合公布的雪面海拔 8,848.86 米。",
+            "en": "The snow summit is 8,848.86 m above sea level, as jointly announced by Nepal and China."
+          }
+        },
+        {
+          "label": {
+            "zh": "美国地质调查局 · 珠峰地形",
+            "en": "USGS · Everest relief"
+          },
+          "url": "https://registry.opendata.aws/terrain-tiles/",
+          "note": {
+            "zh": "峰区地形取自 NASA 和 NGA 的雷达高程数据，经 Mapzen Terrain Tiles 获取。SRTM data courtesy of the U.S. Geological Survey.",
+            "en": "NASA and NGA elevation data via Mapzen Terrain Tiles on AWS. SRTM data courtesy of the U.S. Geological Survey."
+          }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "deep-time": {
       "question": {
         "zh": "大陆一直在漂，那四亿多年前，你家脚下是什么地方？",

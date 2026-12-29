@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'deep-dive',
-  publication: 'making',
+  publication: 'public',
   poster: '/assets/posters/deep-dive.webp',
   posterDesktop: '/assets/posters/desktop/deep-dive.webp',
   posterMobile: '/assets/posters/mobile/deep-dive.webp',

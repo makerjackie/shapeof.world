@@ -24,8 +24,26 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
-    id: '2026-12-29-webb-telescope',
-    date: '2026-12-29',
+    id: '2026-12-30-deep-dive',
+    date: '2026-12-30',
+    title: '跟着奋斗者号，潜到一万米',
+    titleEn: 'Ride a submersible down to 10,909 metres',
+    body: '往上推，一路下潜。红箱子变黑，泡沫杯被压小，关掉艇灯，水母自己亮了。坐到海沟底，再把珠穆朗玛峰倒过来放进海里，峰顶还差两千米。',
+    bodyEn: 'Push up to sink. Red turns black, a foam cup shrinks, and with the lamps off a jellyfish lights itself. At the bottom, hang Mount Everest upside down from the surface: its peak still falls 2,000 m short.',
+    worldIds: ['deep-dive'],
+  },
+  {
+    id: '2026-12-30-closer-looks',
+    date: '2026-12-30',
+    title: '跟着血冲进主动脉，看黄金熔化',
+    titleEn: 'Follow blood into the aorta, watch gold melt',
+    body: '心脏剖开了主动脉弓，能一路跟着红细胞走。元素周期表加热到一千多度，金子会摊开。光刻机从一根头发拉远到整台机器，天宫搬到眼前，医院和城市把正在讲的那一层照亮。',
+    bodyEn: 'The heart now opens the aortic arch so you can follow one red cell. Heat the periodic table and gold melts flat. The chip machine pulls back from a single hair, Tiangong comes close, and the hospital and city light the layer being explained.',
+    worldIds: ['heartbeat', 'periodic-table', 'euv-lithography', 'tiangong', 'hospital', 'city-cutaway'],
+  },
+  {
+    id: '2026-12-30-webb-telescope',
+    date: '2026-12-30',
     title: '六米半的镜子，怎么塞进火箭？',
     titleEn: 'How do you fit a 6.5 m mirror into a rocket?',
     body: '亲手展开韦布的五层遮阳膜，扣上两翼，把十八个星像拧成一颗星。再把同一片天空换成近红外，看看尘埃后面藏着什么。',

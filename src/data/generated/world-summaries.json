@@ -2284,8 +2284,37 @@
     "posterPosition": "50% 49%"
   },
   {
-    "id": "dougong",
+    "id": "deep-dive",
     "index": "79",
+    "poster": "/assets/posters/deep-dive.webp",
+    "posterMobile": "/assets/posters/mobile/deep-dive.webp",
+    "posterDesktop": "/assets/posters/desktop/deep-dive.webp",
+    "title": "下潜一万米",
+    "posterTitle": "海底有多深？",
+    "posterHook": "跟着奋斗者号下潜，直到灯光照见海沟底。",
+    "question": "海底有多深？",
+    "topicLabel": "深海",
+    "translations": {
+      "en": {
+        "title": "A dive to 10,000 metres",
+        "posterTitle": "How deep is the ocean?",
+        "posterHook": "Dive with Fendouzhe until the lamps reach the trench floor.",
+        "question": "How deep is the ocean?",
+        "topicLabel": "Deep ocean"
+      }
+    },
+    "primaryCategoryId": "earth-climate",
+    "renderer": "deep-dive",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 90,
+    "evidence": "modeled",
+    "accent": "#ff8156",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "dougong",
+    "index": "80",
     "poster": "/assets/posters/dougong.webp",
     "posterMobile": "/assets/posters/mobile/dougong.webp",
     "posterDesktop": "/assets/posters/desktop/dougong.webp",
@@ -2314,7 +2343,7 @@
   },
   {
     "id": "night-sky",
-    "index": "80",
+    "index": "81",
     "poster": "/assets/posters/night-sky.webp",
     "posterMobile": "/assets/posters/mobile/night-sky.webp",
     "posterDesktop": "/assets/posters/desktop/night-sky.webp",
@@ -2343,7 +2372,7 @@
   },
   {
     "id": "sewing-machine",
-    "index": "81",
+    "index": "82",
     "poster": "/assets/posters/sewing-machine.webp",
     "posterMobile": "/assets/posters/mobile/sewing-machine.webp",
     "posterDesktop": "/assets/posters/desktop/sewing-machine.webp",
@@ -2372,7 +2401,7 @@
   },
   {
     "id": "webb-telescope",
-    "index": "82",
+    "index": "83",
     "poster": "/assets/posters/webb-telescope.webp",
     "posterMobile": "/assets/posters/mobile/webb-telescope.webp",
     "posterDesktop": "/assets/posters/desktop/webb-telescope.webp",
