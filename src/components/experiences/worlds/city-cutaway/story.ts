@@ -44,6 +44,7 @@ export const steps = [
     description: '地下室底下是软土，托不住楼。桩一直伸到硬岩里，把重量交给石头。',
     kicker: '桩基础',
     action: '把桩截短',
+    then: '桩短了，楼就歪了',
     after: '桩尖停在软土里，楼就往下沉，还会歪。画里的沉降放大了很多倍。',
     undo: '把桩打到岩石',
     note: '桩身四周的摩擦和桩尖下的岩石一起托住楼。真实的沉降通常以毫米计，这里放大到能一眼看出来。',
@@ -74,6 +75,7 @@ export const steps = [
     description: '涨潮时河面高过排水口，盖板被压住，雨水只能等泵来抽。',
     kicker: '同一场雨',
     action: '换成退潮',
+    then: '河面一低，水自己流走',
     after: '河面降下去，盖板自己打开，雨水顺着坡流进河里。',
     undo: '换回涨潮',
     note: '排水口上的盖板只能往外开，防止河水倒灌进来。集水井蓄到一半，泵就会启动。',
@@ -84,6 +86,7 @@ export const steps = [
     description: '泵把水从井底提到河里，路面还是干的。现在把它们关掉试试。',
     kicker: '潮湾泵站',
     action: '关掉水泵',
+    then: '泵一停，水就漫上来',
     after: '水一路漫到地铁口，挡板升了起来。泵一停，整条街都跟着停。',
     undo: '重新开泵',
     note: '雨一直按每小时 64 毫米下，时间加快 60 倍。车速和挡板的动作是这个街区的演示规则，不能当成通行依据。',
@@ -99,7 +102,7 @@ export const steps = [
 
 export type StepId = (typeof steps)[number]['id']
 export type Chapter = (typeof steps)[number]['chapter']
-export type Stop = { id: StepId; chapter: Chapter; title: string; description: string; kicker: string; note: string; action?: string; after?: string; undo?: string }
+export type Stop = { id: StepId; chapter: Chapter; title: string; description: string; kicker: string; note: string; action?: string; /** The title once it has been done, where the first one is no longer true. */ then?: string; after?: string; undo?: string }
 export const ids = steps.map(s => s.id)
 export const story = Object.fromEntries(steps.map(s => [s.id, s])) as Record<StepId, Stop>
 
