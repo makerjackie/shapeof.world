@@ -2371,8 +2371,36 @@
     "posterPosition": "65% 48%"
   },
   {
-    "id": "lock",
+    "id": "ear",
     "index": "82",
+    "poster": "/assets/posters/ear.webp",
+    "posterMobile": "/assets/posters/mobile/ear.webp",
+    "posterDesktop": "/assets/posters/desktop/ear.webp",
+    "title": "耳朵里的浪",
+    "posterTitle": "耳朵里的浪",
+    "posterHook": "摊开耳蜗，看一个音能走多远。",
+    "question": "声音进了耳朵，去了哪儿？",
+    "topicLabel": "听觉",
+    "translations": {
+      "en": {
+        "title": "Waves inside your ear",
+        "posterTitle": "Waves inside your ear",
+        "posterHook": "Unroll the cochlea and see how far a note travels.",
+        "question": "Where does sound go inside your ear?",
+        "topicLabel": "Hearing"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "ear",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 145,
+    "evidence": "modeled",
+    "accent": "#ffbc6b"
+  },
+  {
+    "id": "lock",
+    "index": "83",
     "poster": "/assets/posters/lock.webp",
     "posterMobile": "/assets/posters/mobile/lock.webp",
     "posterDesktop": "/assets/posters/desktop/lock.webp",
@@ -2401,7 +2429,7 @@
   },
   {
     "id": "night-sky",
-    "index": "83",
+    "index": "84",
     "poster": "/assets/posters/night-sky.webp",
     "posterMobile": "/assets/posters/mobile/night-sky.webp",
     "posterDesktop": "/assets/posters/desktop/night-sky.webp",
@@ -2430,7 +2458,7 @@
   },
   {
     "id": "sewing-machine",
-    "index": "84",
+    "index": "85",
     "poster": "/assets/posters/sewing-machine.webp",
     "posterMobile": "/assets/posters/mobile/sewing-machine.webp",
     "posterDesktop": "/assets/posters/desktop/sewing-machine.webp",
@@ -2459,7 +2487,7 @@
   },
   {
     "id": "webb-telescope",
-    "index": "85",
+    "index": "86",
     "poster": "/assets/posters/webb-telescope.webp",
     "posterMobile": "/assets/posters/mobile/webb-telescope.webp",
     "posterDesktop": "/assets/posters/desktop/webb-telescope.webp",

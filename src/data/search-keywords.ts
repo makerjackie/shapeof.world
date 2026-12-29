@@ -21,6 +21,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'cow-anatomy': '牛 牛肉 动物 解剖 骨头 骨骼 肌肉 食物 部位 | cow cattle beef animal anatomy bones muscle food cuts of meat',
   digestion: '吃饭 牛肉面 食物 消化系统 消化道 口腔 食管 胃 小肠 绒毛 肠道 血液 营养吸收 代谢 呼吸 | digestion digestive system food noodles stomach gut intestine villi bloodstream nutrients absorption metabolism',
   dougong: '斗拱 榫卯 木结构 古建筑 应县木塔 佛宫寺释迦塔 辽代 宝塔 屋檐 大梁 柱子 斗 拱 昂 抗震 地震 梁思成 山西 建筑 | dougong bracket mortise tenon joinery timber wood pagoda Yingxian temple eaves beam column earthquake Chinese architecture',
+  ear: '耳朵 听觉 听力 耳廓 耳道 鼓膜 耳膜 听小骨 锤骨 砧骨 镫骨 中耳 内耳 耳蜗 基底膜 毛细胞 静纤毛 声音 声波 行波 高音 低音 频率 音高 和弦 噪声 分贝 听力损失 听力保护 | ear hearing ear canal eardrum middle ear inner ear ossicles cochlea basilar membrane hair cells stereocilia sound waves travelling wave pitch frequency chord noise decibels hearing loss safe listening',
   'earth-and-nature': '山 河流 水 侵蚀 流水 山谷 地形 地貌 雨 地理 高中地理 | mountain river water erosion valley terrain landform rain geography geology',
   'earth-spin-orbit': '季节 四季 春夏秋冬 夏天 冬天 昼夜 白天 黑夜 时区 自转 公转 地轴 赤道 地理 初中地理 高中地理 | seasons summer winter day and night time zone rotation orbit axis tilt equator geography',
   eclipses: '日食 月食 日全食 日环食 月亮 月球 太阳 日冕 影子 天文 高中地理 | solar eclipse lunar eclipse total eclipse moon sun corona shadow astronomy',

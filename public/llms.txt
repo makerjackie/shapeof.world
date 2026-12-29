@@ -27,6 +27,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Where does a meal go? / 吃下去的一顿饭，最后去了哪里？](https://shapeof.world/digestion): From a bowl of beef noodles to the air you breathe out.
 - [Three billion letters. What if one is wrong? / 30 亿个字母，错一个会怎样？](https://shapeof.world/dna-to-protein): Swap one letter by hand and watch a round red cell turn into a sickle.
 - [How wood holds wood / 木头怎么咬住木头](https://shapeof.world/dougong): Hold a bracket from beneath the eaves of the Yingxian Wooden Pagoda.
+- [Waves inside your ear / 耳朵里的浪](https://shapeof.world/ear): Unroll the cochlea and see how far a note travels.
 - [Push up a mountain and let it rain for a million years. What does it become? / 把一块地推成山，再下一百万年雨，它会变成什么样？](https://shapeof.world/earth-and-nature): Hold the ground to push it up, and watch the rain carve valleys that branch like a tree.
 - [The Leaning Earth / 歪着转的地球](https://shapeof.world/earth-spin-orbit): Summer heat is not about being closer to the Sun. Stand the axis up and the seasons vanish.
 - [How does a phone beat an earthquake? / 地震还没到，手机怎么先响了？](https://shapeof.world/earthquake): Bend the ground until it snaps, then watch a phone ring ahead of the big shake.
