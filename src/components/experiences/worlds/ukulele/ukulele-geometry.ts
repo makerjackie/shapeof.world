@@ -38,7 +38,7 @@ export const Y_HOLE = 0.104 // soundhole centre, measured from the saddle toward
 export const R_HOLE = 0.032
 export const BODY_DEPTH = 0.05
 
-export const STRING_RADIUS = [0.00031, 0.00029, 0.00027, 0.00025] as const
+export const STRING_RADIUS = [0.00036, 0.00048, 0.00042, 0.00034] as const
 
 export const fretboardWidth = (z: number) => 0.035 + 0.0421 * (z + SCALE_LENGTH)
 export const stringSpacing = (z: number) => 0.0095 + 0.003 * ((z + SCALE_LENGTH) / SCALE_LENGTH)

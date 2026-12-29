@@ -6,7 +6,7 @@
 //  - hiding the page suspends sound temporarily and never overrides the visitor's own pause;
 //  - after `dispose()` no late callback may play, schedule or attach anything.
 import type { Arrangement, NoteEvent } from './ukulele-arranger'
-import { pluckFraction } from './ukulele-geometry'
+import { OPEN_STRING_MIDI, pluckFraction } from './ukulele-geometry'
 import { bodyImpulse, renderPluck } from './ukulele-synth'
 
 const LOOKAHEAD = 1.0 // seconds of notes scheduled ahead
@@ -44,6 +44,79 @@ function makeRoom(ctx: BaseAudioContext, seconds: number, rt60: number): AudioBu
   return buf
 }
 
+/** Everything between a plucked string and the speaker: the body, a little tone shaping, a compressor and a room. */
+export function buildChain(ctx: BaseAudioContext, volume: number): { input: GainNode; master: GainNode } {
+  const input = ctx.createGain()
+
+  // the whole mix goes through one body: air + top-plate modes (see bodyImpulse)
+  const bodyConv = ctx.createConvolver()
+  bodyConv.normalize = false
+  const ir = bodyImpulse(ctx.sampleRate)
+  const irBuf = ctx.createBuffer(1, ir.length, ctx.sampleRate)
+  irBuf.getChannelData(0).set(ir)
+  bodyConv.buffer = irBuf
+
+  // a ukulele has little real bass: roll off under ~190 Hz, tame the very top a little
+  const biquad = (type: BiquadFilterType, f: number, q: number, g: number) => {
+    const b = ctx.createBiquadFilter()
+    b.type = type
+    b.frequency.value = f
+    b.Q.value = q
+    b.gain.value = g
+    return b
+  }
+  const hp = biquad('highpass', 185, 0.75, 0)
+  const warm = biquad('peaking', 330, 0.9, 1.5)
+  const air = biquad('highshelf', 6500, 0.7, -2.5)
+  input.connect(bodyConv)
+  bodyConv.connect(hp)
+  hp.connect(warm)
+  warm.connect(air)
+
+  const comp = ctx.createDynamicsCompressor()
+  comp.threshold.value = -15
+  comp.knee.value = 14
+  comp.ratio.value = 2.6
+  comp.attack.value = 0.006
+  comp.release.value = 0.2
+  const master = ctx.createGain()
+  master.gain.value = volume
+  const room = ctx.createConvolver()
+  room.buffer = makeRoom(ctx, 1.1, 0.8)
+  const wet = ctx.createGain()
+  wet.gain.value = 0.11
+  air.connect(comp)
+  comp.connect(master)
+  master.connect(ctx.destination)
+  air.connect(room)
+  room.connect(wet)
+  wet.connect(master)
+  return { input, master }
+}
+
+/** One note of string `s` at fret `f`, as samples. */
+export const pluckSamples = (rate: number, s: number, f: number) =>
+  renderPluck(rate, OPEN_STRING_MIDI[s] + f, { seed: 3 + s * 5 + (f % 5), beta: pluckFraction(f) })
+
+/** Connect one note to the chain. Softer plucks are darker. */
+export function connectNote(ctx: BaseAudioContext, input: AudioNode, buf: AudioBuffer, s: number, vel: number) {
+  const src = ctx.createBufferSource()
+  src.buffer = buf
+  const gain = ctx.createGain()
+  gain.gain.value = vel ** 1.25 * 0.95
+  const tone = ctx.createBiquadFilter()
+  tone.type = 'lowpass'
+  tone.Q.value = 0.5
+  tone.frequency.value = 1800 + 9500 * vel * vel
+  const pan = ctx.createStereoPanner()
+  pan.pan.value = PAN[s]
+  src.connect(gain)
+  gain.connect(tone)
+  tone.connect(pan)
+  pan.connect(input)
+  return { src, gain, tone, pan }
+}
+
 export class UkulelePlayer {
   state: PlayerState = 'idle'
   onEnd: (() => void) | null = null
@@ -53,6 +126,8 @@ export class UkulelePlayer {
   private master: GainNode | null = null
   private arr: Arrangement | null = null
   private buffers = new Map<string, AudioBuffer>()
+  private raw = new Map<string, { rate: number; data: Float32Array }>()
+  private waiting: { s: number; f: number; vel: number; asked: number } | null = null
   private voices: Array<Voice> = []
   private last: Array<Voice | null> = [null, null, null, null]
   private nextIdx = 0
@@ -72,71 +147,79 @@ export class UkulelePlayer {
     const AudioContextClass = window.AudioContext
       ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     const ctx = (this.ctx = new AudioContextClass({ latencyHint: 'interactive' }))
-    const input = (this.input = ctx.createGain())
-
-    // the whole mix goes through one body: air + top-plate modes (see bodyImpulse)
-    const bodyConv = ctx.createConvolver()
-    bodyConv.normalize = false
-    const ir = bodyImpulse(ctx.sampleRate)
-    const irBuf = ctx.createBuffer(1, ir.length, ctx.sampleRate)
-    irBuf.getChannelData(0).set(ir)
-    bodyConv.buffer = irBuf
-
-    // a ukulele has little real bass: roll off under ~190 Hz, tame the very top a little
-    const biquad = (type: BiquadFilterType, f: number, q: number, g: number) => {
-      const b = ctx.createBiquadFilter()
-      b.type = type
-      b.frequency.value = f
-      b.Q.value = q
-      b.gain.value = g
-      return b
-    }
-    const hp = biquad('highpass', 185, 0.75, 0)
-    const warm = biquad('peaking', 330, 0.9, 1.5)
-    const air = biquad('highshelf', 6500, 0.7, -2.5)
-    input.connect(bodyConv)
-    bodyConv.connect(hp)
-    hp.connect(warm)
-    warm.connect(air)
-
-    const comp = ctx.createDynamicsCompressor()
-    comp.threshold.value = -15
-    comp.knee.value = 14
-    comp.ratio.value = 2.6
-    comp.attack.value = 0.006
-    comp.release.value = 0.2
-    const master = (this.master = ctx.createGain())
-    master.gain.value = this.volume
-    const room = ctx.createConvolver()
-    room.buffer = makeRoom(ctx, 1.1, 0.8)
-    const wet = ctx.createGain()
-    wet.gain.value = 0.11
-    air.connect(comp)
-    comp.connect(master)
-    master.connect(ctx.destination)
-    air.connect(room)
-    room.connect(wet)
-    wet.connect(master)
+    const { input, master } = buildChain(ctx, this.volume)
+    this.input = input
+    this.master = master
     return ctx
   }
 
   /**
-   * Render each distinct (string, fret) note once. Notes depend only on string and fret, and there are at most
-   * 4 x 16 of them, so they are kept between songs and only the missing ones are rendered.
+   * Call from every touch, click and key. A finger going down does not count as permission to make sound, only
+   * its lifting does, so a pluck asked for on the way down waits here and sounds the moment it is allowed.
    */
+  unlock() {
+    if (this.disposed || this.state === 'paused' || this.systemSuspended) return
+    try {
+      const ctx = this.ensureContext()
+      if (ctx.state !== 'running') void ctx.resume().catch(() => undefined)
+    } catch {
+      /* no sound in this browser: the picture still works */
+    }
+  }
+
+  /** Sound has been allowed and is on. */
+  get awake() {
+    return this.ctx?.state === 'running'
+  }
+
+  /** Pluck string `s` at fret `f` now, outside any song. */
+  strike(s: number, f: number, vel: number) {
+    if (this.disposed) return
+    let ctx: AudioContext
+    try {
+      ctx = this.ensureContext()
+    } catch {
+      return
+    }
+    if (ctx.state === 'running') {
+      this.voice(s, f, vel, ctx.currentTime + 0.004)
+      return
+    }
+    this.waiting = { s, f, vel, asked: performance.now() }
+    void ctx.resume().then(() => {
+      const note = this.waiting
+      this.waiting = null
+      if (note && !this.disposed && performance.now() - note.asked < 1500) this.voice(note.s, note.f, note.vel, ctx.currentTime + 0.004)
+    }).catch(() => undefined)
+  }
+
+  /** Work out a note before anyone asks for it, so the first pluck does not wait for the arithmetic. */
+  prepare(s: number, f: number) {
+    const key = `${s}:${f}`
+    if (!this.disposed && !this.buffers.has(key) && !this.raw.has(key)) this.raw.set(key, { rate: this.ctx?.sampleRate ?? 48000, data: pluckSamples(this.ctx?.sampleRate ?? 48000, s, f) })
+  }
+
+  /** The note as a buffer. There are at most 4 x 16 of them, so they are kept. */
+  private bufferFor(s: number, f: number): AudioBuffer {
+    const key = `${s}:${f}`
+    const ready = this.buffers.get(key)
+    if (ready) return ready
+    const ctx = this.ctx!
+    const early = this.raw.get(key)
+    const data = early?.rate === ctx.sampleRate ? early.data : pluckSamples(ctx.sampleRate, s, f)
+    this.raw.delete(key)
+    const buf = ctx.createBuffer(1, data.length, ctx.sampleRate)
+    buf.getChannelData(0).set(data)
+    this.buffers.set(key, buf)
+    return buf
+  }
+
+  /** Get a song ready: every note it needs is rendered before it starts. */
   load(arr: Arrangement) {
     this.stop()
-    const ctx = this.ensureContext()
+    this.ensureContext()
     this.arr = arr
-    const sr = ctx.sampleRate
-    arr.events.forEach((e) => {
-      const key = `${e.s}:${e.f}`
-      if (this.buffers.has(key)) return
-      const data = renderPluck(sr, e.midi, { seed: 3 + e.s * 5 + (e.f % 5), beta: pluckFraction(e.f) })
-      const buf = ctx.createBuffer(1, data.length, sr)
-      buf.getChannelData(0).set(data)
-      this.buffers.set(key, buf)
-    })
+    arr.events.forEach((e) => this.bufferFor(e.s, e.f))
   }
 
   /**
@@ -199,45 +282,34 @@ export class UkulelePlayer {
   }
 
   private schedule(e: NoteEvent) {
+    if (!this.ctx) return
+    const when = this.t0 + e.t
+    if (when >= this.ctx.currentTime - 0.03) this.voice(e.s, e.f, e.vel, when)
+  }
+
+  private voice(s: number, f: number, vel: number, when: number) {
     const ctx = this.ctx
     if (this.disposed || !ctx || !this.input) return
-    const when = this.t0 + e.t
-    if (when < ctx.currentTime - 0.03) return
-    const buf = this.buffers.get(`${e.s}:${e.f}`)
-    if (!buf) return
-    const prev = this.last[e.s]
+    const prev = this.last[s]
     if (prev) {
       // a new pluck on the same string damps the old one
       const at = Math.max(ctx.currentTime, when - 0.004)
       prev.gain.gain.setTargetAtTime(0, at, 0.02)
       try {
-        prev.src.stop(when + 0.12)
+        prev.src.stop(Math.max(ctx.currentTime, when) + 0.12)
       } catch {
         /* already stopped */
       }
     }
-    const src = ctx.createBufferSource()
-    src.buffer = buf
-    const gain = ctx.createGain()
-    gain.gain.value = e.vel ** 1.25 * 0.95
-    const tone = ctx.createBiquadFilter() // softer plucks are darker
-    tone.type = 'lowpass'
-    tone.Q.value = 0.5
-    tone.frequency.value = 1800 + 9500 * e.vel * e.vel
-    const pan = ctx.createStereoPanner()
-    pan.pan.value = PAN[e.s]
-    src.connect(gain)
-    gain.connect(tone)
-    tone.connect(pan)
-    pan.connect(this.input)
+    const { src, gain, tone, pan } = connectNote(ctx, this.input, this.bufferFor(s, f), s, vel)
     src.start(Math.max(when, ctx.currentTime))
     const voice: Voice = { src, gain }
-    this.last[e.s] = voice
+    this.last[s] = voice
     this.voices.push(voice)
     src.onended = () => {
       const i = this.voices.indexOf(voice)
       if (i >= 0) this.voices.splice(i, 1)
-      if (this.last[e.s] === voice) this.last[e.s] = null
+      if (this.last[s] === voice) this.last[s] = null
       try {
         src.disconnect()
         gain.disconnect()
@@ -249,10 +321,13 @@ export class UkulelePlayer {
     }
   }
 
+  /** Damp everything over a few hundredths of a second: stopping a buffer dead is heard as a click. */
   private stopVoices() {
+    const now = this.ctx?.currentTime ?? 0
     this.voices.forEach((v) => {
       try {
-        v.src.stop()
+        v.gain.gain.setTargetAtTime(0, now, 0.012)
+        v.src.stop(now + 0.08)
       } catch {
         /* noop */
       }
@@ -300,8 +375,10 @@ export class UkulelePlayer {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
     this.stopVoices()
+    const asleep = this.state === 'paused'
     this.state = 'idle'
     this.pausedAt = 0
+    if (asleep) this.unlock()
   }
 
   setVolume(v: number) {
@@ -331,6 +408,8 @@ export class UkulelePlayer {
     this.onEnd = null
     this.stopVoices()
     this.buffers.clear()
+    this.raw.clear()
+    this.waiting = null
     const ctx = this.ctx
     this.ctx = null
     this.input = null

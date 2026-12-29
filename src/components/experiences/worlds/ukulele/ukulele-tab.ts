@@ -31,7 +31,10 @@ function fit(canvas: HTMLCanvasElement) {
 }
 
 /** The tab panel is designed at 668 px wide; everything scales from that. */
-export const TAB_DESIGN_WIDTH = 668
+const TAB_DESIGN_WIDTH = 668
+const TAB_DESIGN_HEIGHT = 176
+/** A phone gets a tall narrow strip, so its height decides the size and fewer bars are in sight. */
+export const tabScale = (w: number, h: number) => Math.max(w / TAB_DESIGN_WIDTH, h / TAB_DESIGN_HEIGHT)
 export const TAB_PROGRESS_INSET = 14
 export const TAB_PROGRESS_BAND = 22
 
@@ -48,7 +51,7 @@ export function drawTab(canvas: HTMLCanvasElement, arr: Arrangement | null, time
   const sc = theme.strings.map(hexRgb) // per-string colour (G C E A)
   const colOf = (i: number) => (P.perString ? sc[i] : AMBER)
 
-  const k = W / TAB_DESIGN_WIDTH
+  const k = tabScale(W, H)
   const padL = 30 * k
   const playX = 0.27 * W
   const pxPerSec = 112 * k
@@ -105,8 +108,8 @@ export function drawTab(canvas: HTMLCanvasElement, arr: Arrangement | null, time
   }
 
   // notes
-  const size = Math.min(22 * k, gap * 0.84)
-  g.font = `600 ${Math.round(12.5 * k)}px Manrope, system-ui, sans-serif`
+  const size = Math.min(Math.max(22 * k, 18), gap * 0.94)
+  g.font = `600 ${Math.max(12, Math.round(12.5 * k))}px Manrope, system-ui, sans-serif`
   g.textAlign = 'center'
   for (let i = 0; i < 4; i++) {
     const list = arr.perString[i]
@@ -159,7 +162,7 @@ export function drawTab(canvas: HTMLCanvasElement, arr: Arrangement | null, time
   g.restore()
 
   // string letters
-  g.font = `600 ${Math.round(12 * k)}px Manrope, system-ui, sans-serif`
+  g.font = `600 ${Math.max(12, Math.round(12 * k))}px Manrope, system-ui, sans-serif`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   for (let r = 0; r < 4; r++) {
@@ -204,7 +207,8 @@ export function drawChordBox(canvas: HTMLCanvasElement, name: string, theme: The
   const x1 = W - 22
   const y0 = 48
   const rows = 5
-  const rh = (H - y0 - 14) / rows
+  const small = Math.max(17, (12 * W) / (canvas.clientWidth || W)) // twelve pixels on the screen
+  const rh = (H - y0 - small - 5) / rows
   const sx = (x1 - x0) / 3
   const frets = shape.frets
   const pressed = frets.filter((f) => f > 0)
@@ -227,7 +231,7 @@ export function drawChordBox(canvas: HTMLCanvasElement, name: string, theme: The
   }
   if (base > 1) {
     g.fillStyle = ink(0.8)
-    g.font = '600 20px Manrope, system-ui, sans-serif'
+    g.font = `600 ${Math.max(20, small)}px Manrope, system-ui, sans-serif`
     g.textAlign = 'right'
     g.fillText(String(base), x0 - 8, y0 + rh * 0.65)
   }
@@ -256,7 +260,7 @@ export function drawChordBox(canvas: HTMLCanvasElement, name: string, theme: The
     g.shadowBlur = 0
   })
   g.fillStyle = ink(0.55)
-  g.font = '600 17px Manrope, system-ui, sans-serif'
+  g.font = `600 ${small}px Manrope, system-ui, sans-serif`
   g.textAlign = 'center'
   ;['G', 'C', 'E', 'A'].forEach((n, i) => g.fillText(n, x0 + i * sx, H - 1))
 }
