@@ -317,15 +317,15 @@ export function rollingStock(parent:T.Group,map:T.Texture,mobile:boolean,m:Finis
     status.setMatrixAt(board++,placement.makeTranslation(offset+gate,3.613,1.496))
   status.name='Door interlocks'
   set.add(status)
-  const lamps=[-1,1].map(s=>glow(set,map,[26.348,1.693,s*.981],1.53,1.21,0xc1efff,.68))
+  const lamps=[-1,1].map(s=>glow(set,map,[26.348,1.693,s*.981],1.3,1,0xfff6de,.3))
   return (x:number,open:number)=>{
     set.position.set(x,railY,line)
     left.position.x=-.817*open
     right.position.x=.817*open
     status.material.color.setHex(open>=.99?0x60efb9:open>.001?0xffba42:0x56352b)
     roll(x)
-    for(let i=0;i<bodies.length;i++)bodies[i].visible=Math.abs(x+cars[i])<68.58
-    for(const h of lamps)h.visible=Math.abs(x+26.3)<60
-    set.visible=Math.abs(x)<86.61
+    for(let i=0;i<bodies.length;i++)bodies[i].visible=x+cars[i]>-48.6&&x+cars[i]<89
+    for(const h of lamps)h.visible=x+26.3>-39&&x+26.3<79
+    set.visible=x>-66.2&&x<106.6
   }
 }

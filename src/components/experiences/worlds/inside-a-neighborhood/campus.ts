@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { group } from './kit'
-import { CH,garageVisible,type Assembly } from './plan'
+import { garageVisible, RISE, type Assembly, type Frame } from './plan'
 import { parking } from './campus/parking'
 import { rampsAndPit } from './campus/ramp'
 import { equipment } from './campus/rooms'
@@ -8,65 +8,54 @@ import { services } from './campus/services'
 import { familyCar } from './campus/vehicle'
 import { neighbourhood } from './campus/blocks'
 import { vegetation } from './campus/canopy'
-import { laneMark } from './campus/lane'
 import { paths } from './campus/paths'
 import { garden } from './campus/garden'
-import { gardenVisitor } from './campus/stroll'
+import { square } from './campus/plaza'
 
-export { drivePose } from './campus/drive'
-
-// Split heavy procedural construction across browser turns. This also lets
-// automatic module prefetch build the district while the flat is still usable.
-const rest=()=>new Promise<void>(resolve=>{
-  if(typeof requestIdleCallback==='function')requestIdleCallback(()=>resolve(),{timeout:52})
-  else setTimeout(resolve,1)
+// Hand the page back to the browser between two large pieces of geometry.
+const rest = () => new Promise<void>(resolve => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 52 })
+  else setTimeout(resolve, 1)
 })
-// The street and the open ramp do not need 186 stalls, their cars or the
-// power plant. Build these only on heading below or during the normal tour's
-// existing warm-up. The ramp, trench, pumps and water belong to both views.
-export async function createCarPark():Promise<Assembly> {
-  const root=new T.Group()
-  const car=familyCar(root)
-  const lane=laneMark(root)
+
+/** The car park under the garden. Only built when somebody goes there or lifts the lawn. */
+export async function createCarPark(): Promise<Assembly> {
+  const root = new T.Group(), car = familyCar(root)
   await rest()
-  const deck=parking(root)
+  const deck = parking(root)
   await rest()
-  const plant=equipment(root)
-  return {root,update(v){car(v);lane(v);deck(v);plant(v)}}
+  const plant = equipment(root)
+  return { root, update(v) { car(v); deck(v); plant(v) } }
 }
 
-export async function createCampus():Promise<Assembly> {
-  const root=new T.Group()
-  const land=group(root), underground=group(root), roof=group(land)
-  const above=group(land), approach=group(root)
-  const ramps=rampsAndPit(approach,land)
+export type Campus = Assembly & { ground: T.Group }
+export async function createCampus(): Promise<Campus> {
+  const root = new T.Group()
+  const land = group(root), underground = group(root), roof = group(land)
+  const above = group(land), approach = group(root)
+  const ramps = rampsAndPit(approach, land)
   await rest()
-  const racks=services(underground,roof)
+  const racks = services(underground, roof)
   await rest()
-  const roads=paths(above)
+  const roads = paths(above)
   await rest()
-  const trees=vegetation(above,roads.reserve)
+  const trees = vegetation(above, roads.reserve)
   await rest()
-  const yard=garden(above)
-  const visit=gardenVisitor(above,underground)
+  const yard = garden(above)
+  square(above)
   await rest()
-  const blocks=neighbourhood(above)
-  return { root,update(v){
-    const map=v.focus==='lane'
-    const inside=v.camera[1]<-1.5 || v.place==='drive'&&!map
-    const below=v.place==='garage'||!!(v.mask&CH.below)||map&&v.drive>.087
-    land.visible=inside||!below||v.rise>.001
-    land.position.y=v.rise*15
-    above.visible=v.camera[1]>-1.45||v.place==='drive'&&v.drive<.369||v.rise>.001
-    underground.visible=garageVisible(v)
+  const blocks = neighbourhood(above)
+  return { root, ground: above, update(v: Frame) {
+    const inside = v.camera[1] < -1.5 || v.place === 'drive'
+    const below = v.place === 'garage'
+    land.visible = inside || !below || v.rise > .001
+    land.position.y = v.rise * RISE
+    // Pipes and cable trays hang from the slab, so they leave with it.
+    underground.position.y = v.rise * RISE
+    above.visible = v.camera[1] > -1.45 || v.place === 'drive' && v.drive < .369 || v.rise > .001
+    underground.visible = garageVisible(v)
     ramps(v)
-    visit(v)
-    if(land.visible&&above.visible){
-      roads.update(v)
-      trees(v)
-      blocks(v)
-      yard(v)
-    }
-    if(underground.visible)racks(v)
-  }}
+    if (land.visible && above.visible) { roads.update(v); trees(v); blocks(v); yard(v) }
+    if (underground.visible) racks(v)
+  } }
 }

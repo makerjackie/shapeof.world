@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { partitions as wallRuns } from '../footprint'
-import { studyPlant } from '../envelope/plant'
+import { studyPlant } from './plant'
 import { bake, box, group, pipe, rod, type Ink } from '../kit'
 import { CH, type Frame, type P } from '../plan'
-import { ash, brass, chalk, disc, ink, ivory, oak, sheet, walnut, type Host, type Palette } from './forms'
+import { ash, brass, ink, ivory, oak, sheet, walnut, type Host, type Palette } from './forms'
 
 type Axis='x'|'z'
 const plaster='#f3eee2'

@@ -260,7 +260,7 @@ export function makeHall(parent:T.Group, basement:boolean) {
     base.position.y=y
     const aligned=Math.abs(y-m.cabin)<.012
     sliders(aligned?m.opening:0); led(m.floor); badgeNumber?.(v.floor)
-    roof.visible=basement&&v.camera[1]<-1.3
+    roof.visible=basement?v.camera[1]<-1.3:v.focus==='hall'||v.focus==='door'
     back.visible=basement||v.camera[2]>front
     stairEdge.visible=!basement
     lockersLow.visible=!basement&&v.camera[2]>-4.46&&v.focus!=='meter'&&v.focus!=='fibre'&&v.focus!=='wiring'

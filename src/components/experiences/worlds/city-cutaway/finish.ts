@@ -37,23 +37,22 @@ function samples(){
   return tex
 }
 
-/** Every material shares the same texture. A second, colder light source in
- * the tunnel is provided by the strip lights on the service walkways. */
+/** Every casting shares the same grain texture. */
 export function casting() {
   const map=samples()
   const done=new WeakSet<T.Material>()
-  function finish(root:T.Object3D, below=false) {
+  function finish(root:T.Object3D) {
     root.traverse(o=>{
       if(!(o instanceof T.Mesh)||!(o.material instanceof T.MeshStandardMaterial))return
       const m=o.material
       if(done.has(m)||m.map||m.transparent||!m.vertexColors)return
       done.add(m)
       const concrete=m.roughness>.86,metal=m.metalness>.65
-      const key='cast-finish-'+Number(concrete)+Number(metal)+Number(below)
+      const key='cast-finish-'+Number(concrete)+Number(metal)
       m.customProgramCacheKey=()=>key
       m.onBeforeCompile=program=>{
         program.uniforms.finishGrain={value:map}
-        program.vertexShader='varying vec3 vPart;\nvarying vec3 vSpace;\n'+program.vertexShader
+        program.vertexShader='varying vec3 vPart;\n'+program.vertexShader
         program.vertexShader=program.vertexShader.replace('#include <project_vertex>',`
           #include <project_vertex>
           vec4 castingPoint=vec4(transformed,1.);
@@ -61,9 +60,8 @@ export function casting() {
             castingPoint=instanceMatrix*castingPoint;
           #endif
           vPart=castingPoint.xyz;
-          vSpace=(modelMatrix*castingPoint).xyz;
         `)
-        program.fragmentShader='varying vec3 vPart;\nvarying vec3 vSpace;\nuniform sampler2D finishGrain;\n'+program.fragmentShader
+        program.fragmentShader='varying vec3 vPart;\nuniform sampler2D finishGrain;\n'+program.fragmentShader
         program.fragmentShader=program.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
           vec2 uvPart=vec2(vPart.x+.584*vPart.z, vPart.y-.733*vPart.z);
@@ -73,8 +71,8 @@ export function casting() {
           ${concrete?`
             float mottled=stain.r*.52+stain.g*.22+pore.r*.14+pore.g*.12;
             float flecks=(1.-pore.a)*.34;
-            diffuseColor.rgb *= max(.275, .42+mottled*1.009-flecks+.47*(pore.g-.5));
-            diffuseColor.rgb *= vec3(1.+warmth*.24,1.,1.-warmth*.31);
+            diffuseColor.rgb *= max(.5, .66+mottled*.62-flecks*.6+.2*(pore.g-.5));
+            diffuseColor.rgb *= vec3(1.+warmth*.12,1.,1.-warmth*.15);
           `:metal?`
             diffuseColor.rgb*=.823+.314*pore.b+.142*(stain.g-.5);
           `:`
@@ -84,15 +82,6 @@ export function casting() {
         program.fragmentShader=program.fragmentShader.replace('#include <roughnessmap_fragment>',`
           #include <roughnessmap_fragment>
           roughnessFactor=clamp(roughnessFactor+.192*(pore.b-.5)+.124*(stain.r-.5),.089,1.);
-        `)
-        if(below)program.fragmentShader=program.fragmentShader.replace('#include <opaque_fragment>',`
-          float x=mod(vSpace.x+10.,10.)-5.;
-          float y=min(abs(vSpace.y-4.135),min(abs(vSpace.y+1.58),abs(vSpace.y+6.94)));
-          float k=1./(1.+x*x*.248+y*y*.583);
-          float front=smoothstep(-.93,9.6,vSpace.z);
-          vec3 filterLight=mix(vec3(.251,.34,.409),vec3(.846,.945,.991),front);
-          outgoingLight=outgoingLight*filterLight+diffuseColor.rgb*vec3(.26,.56,.63)*k;
-          #include <opaque_fragment>
         `)
       }
     })
@@ -124,7 +113,7 @@ export function trimTrain(line:T.Group) {
         railwayX = (modelMatrix*stockPoint).x;
       `)
       program.fragmentShader='varying float railwayX;\n'+program.fragmentShader.replace('#include <clipping_planes_fragment>',`
-        if(abs(railwayX)>60.)discard;
+        if(railwayX<-39.6||railwayX>80.)discard;
       `)
     }
   })

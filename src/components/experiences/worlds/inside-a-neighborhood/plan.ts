@@ -1,10 +1,11 @@
 import type { Group } from 'three'
-import type { Area } from './footprint'
 /** Metres, +x east, +z south, +y up. y=0 is the garden walk. */
 export type P = [number, number, number]
 export const HEIGHT = 3.1, LEVELS = 24, HOME = 12, B1 = -5.2
 export const floorY = (floor: number) => floor === 0 ? B1 : .45 + (floor - 1) * HEIGHT
 export const DECK = floorY(HOME), ROOF = floorY(LEVELS + 1)
+/** How far the garden is lifted off the car park, in metres. */
+export const RISE = 26
 export const atHome = ([x,y,z]: P, floor = HOME): P => [x,floorY(floor)+y,z]
 export const plan = {
   // West home in a two-dwelling floor. [x0,x1,z0,z1]
@@ -61,20 +62,20 @@ export const hub:Record<string,P> = {
 }
 export const neighbours: P[] = [[-35,0,-3],[47,0,-1],[-18,0,-54],[28,0,-54]]
 export const emergencyUnit=(key:string)=>['transfer','emergencyBus','cells','genset','safeLight','sumpPower'].includes(key)
-export const applianceShot=(key:string)=>['light','lamp','tv','ac','washer','dryer','hob','kettle','fridge','hood','sink','toilet','basin','ev','tub','roofVent','louvre','blower'].includes(key)
 export const CH = {water:1,power:2,data:4,structure:8,below:16,rain:32,air:64} as const
-export type System = keyof typeof CH
 export type Place = 'flat'|'core'|'tower'|'site'|'garage'|'drive'|'footing'|'sample'
 export type Router = 'living'|'entry'|'study'
 export type Appliance = 'lights'|'ac'|'tv'|'hair'|'heater'|'hob'|'kettle'|'washer'|'router'|'fridge'
 export type Tap = 'sink'|'shower'|'washer'|'toilet'|'tub'|'basin'
 export interface Frame {
   time:number; dt:number; step:string; place:Place; focus:string; selected:string; floor:number; y:number
-  mask:number; ghost:boolean; night:number; area?:Area; cut:number; explode:number; corner:number; peel:number
+  mask:number; ghost:boolean; night:number; cut:number; explode:number; corner:number; peel:number
   roof:number; rise:number; liftY:number; doors:number; homeDoor:number; rider:number; drive:number
   camera:P; target:P; distance:number; span?:number; mobile:boolean; paused:boolean
   grid:boolean; emergency:boolean; backup:boolean; battery:number; pump:boolean; fan:boolean; powered:Record<Appliance,boolean>
   evs:number; rain:number; wet:number; street:number; sump:number; pumping:boolean; drainPower:boolean; flood:number; pressure:number
+  /** How far the front of the tower has been sliced away, 0 to 1. */
+  opened?:number
   crestLps?:number; rampLps?:number; pumpLps?:number
   flows:Record<Tap,number>; flushL:number; bathL:number; drainLps:number; clog:number; seal:number
   phone?:string; phoneAt?:P; router:Router; network:boolean; wifi:number; bell:boolean; entryReply:boolean; video:boolean; tvVideo:boolean; ontPowered:boolean;gateSignal:number

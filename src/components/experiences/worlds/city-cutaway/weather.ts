@@ -4,7 +4,7 @@ import { seeded } from './workshop'
 
 /** The shutter streaks are in street coordinates and end at the ground. */
 export function makeRain(parent: T.Group, mobile: boolean) {
-  const rand = seeded(42803), count = mobile ? 2300 : 5400
+  const rand = seeded(42803), count = mobile ? 3200 : 9000
   const seeds = new Float32Array(count * 2 * 3), end = new Float32Array(count * 2)
   for (let i = 0; i < count; i++) {
     const x = rand(), y = rand(), z = rand()
@@ -14,35 +14,37 @@ export function makeRain(parent: T.Group, mobile: boolean) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(seeds, 3))
   geo.setAttribute('tip', new T.BufferAttribute(end, 1))
-  const uniforms = { time: { value: 0 }, strength: { value: .4 }, eye: { value: new T.Vector2() } }
+  const uniforms = { time: { value: 0 }, strength: { value: .4 }, centre: { value: 0 }, reach: { value: 45 } }
   const rain = new T.LineSegments(geo, new T.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false,
+    uniforms, transparent: true, depthWrite: false, toneMapped: false,
     vertexShader: `
       attribute float tip;
-      uniform float time, strength;
-      uniform vec2 eye;
+      uniform float time, strength, centre, reach;
       varying float opacity;
       void main(){
         float speed = 5.1 + 4.1 * position.z;
-        float fall = 19. * fract(position.y - time * speed / 19.);
-        vec2 sheet = (position.xz-.5)*vec2(45.,28.);
+        float far = smoothstep(40.,110.,reach);
+        float height = mix(15., 26., far);
+        float fall = height * fract(position.y - time * speed * mix(1.6,2.4,far) / height);
+        vec2 sheet = (position.xz-.5)*vec2(reach, 47.);
         float w = 1. + .62 * strength;
-        vec3 p = vec3(sheet.x + eye.x, fall, sheet.y + eye.y);
+        vec3 p = vec3(sheet.x + centre, fall, sheet.y - 14.5);
+        if (p.x < -58. || p.x > 78.) p.y = -90.;
         float d = distance(p, cameraPosition);
-        p.y += tip*(.051 + .245 * position.x + d*.002);
+        p.y += tip*(.10 + .3 * position.x + d*.006);
         p.x += p.y*.131*w;
         p.z += p.y*.043;
         vec4 mv = modelViewMatrix*vec4(p,1.);
         float spec = .66+.42*sin(position.x*131.+time*4.);
         opacity = (.17 + .37*strength) * spec * (.5+.5*tip)
-                 * smoothstep(.56,2.2,-mv.z)*(1.-smoothstep(24.,55.,-mv.z));
+                 * smoothstep(.56,2.2,-mv.z);
         gl_Position = projectionMatrix*mv;
       }
     `,
     fragmentShader: `
       varying float opacity;
       void main(){
-        gl_FragColor = vec4(.48,.72,1.,opacity);
+        gl_FragColor = vec4(.86,.92,.95,opacity);
         #include <colorspace_fragment>
       }
     `,
@@ -50,15 +52,13 @@ export function makeRain(parent: T.Group, mobile: boolean) {
   rain.frustumCulled = false
   rain.name = 'Wind-blown rain'
   parent.add(rain)
-  return {
-    rain,
-    update(t: number, strength: number, x: number, z: number) {
-      uniforms.time.value = t
-      uniforms.strength.value = strength
-      uniforms.eye.value.set(Math.max(-45, Math.min(45, x)), Math.max(-6, Math.min(7, z)))
-      geo.setDrawRange(0, Math.floor(count * Math.min(1, strength * 1.16)) * 2)
-      rain.visible = strength > 0
-    },
+  return (t: number, strength: number, x: number, reach: number) => {
+    uniforms.time.value = t
+    uniforms.strength.value = strength
+    uniforms.centre.value = x
+    uniforms.reach.value = Math.min(140, Math.max(24, reach * 1.5))
+    geo.setDrawRange(0, Math.floor(count * Math.min(1, strength * 1.5)) * 2)
+    rain.visible = strength > .01
   }
 }
 
@@ -118,7 +118,7 @@ export function splash(parent: T.Group, mobile: boolean) {
         float d = length(v);
         if(d>1. || life<.01)discard;
         float shine = pow(max(0.,1.-length(v-vec2(-.26,-.3))),4.);
-        gl_FragColor = vec4(mix(vec3(.32,.52,.66),vec3(1.),shine*.9+d*.48),life*min(1.,sparkle+.21)*(1.-smoothstep(.65,1.,d)));
+        gl_FragColor = vec4(mix(vec3(.62,.72,.76),vec3(1.),shine*.9+d*.48),life*min(1.,sparkle+.21)*(1.-smoothstep(.65,1.,d)));
         #include <colorspace_fragment>
       }
     `,
@@ -173,7 +173,7 @@ export function splash(parent: T.Group, mobile: boolean) {
         opacity *= (1.-smoothstep(.84,.998,coords.y))*(1.-thin*smoothstep(.27,.73,lace));
         opacity *= life*(.14+.31*froth+.32*rim);
         if(opacity<.003) discard;
-        vec3 c=mix(vec3(.06,.182,.26),vec3(.804,.952,1.),min(1.,froth*.59+rim*.43+thin*.31));
+        vec3 c=mix(vec3(.42,.52,.55),vec3(.92,.97,1.),min(1.,froth*.59+rim*.43+thin*.31));
         gl_FragColor = vec4(c,opacity);
         #include <colorspace_fragment>
       }

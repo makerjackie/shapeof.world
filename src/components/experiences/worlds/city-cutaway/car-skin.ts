@@ -117,7 +117,7 @@ export function streetFinish(glazing = false) {
     forceSinglePass: !glazing,
     depthWrite: !glazing,
     defines: glazing ? { GLASS_PANES: 1 } : {},
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), sweep: { value: 0 }, wet: { value: 1 } },
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), sweep: { value: 0 }, wet: { value: 0 } },
     vertexShader: `
       attribute vec4 finish;
       varying vec4 vCoat;
@@ -161,27 +161,17 @@ export function streetFinish(glazing = false) {
         return mix(h(floor(v)),h(floor(v)+1.),t*t*(3.-2.*t));
       }
       vec3 avenue(vec3 r) {
-        // The soft shapes are nearby awnings, lit shop fronts and the sky
-        // reflected above them. Do not make sharp cuts at building edges.
+        // Open sky, pale façades along the horizon, warm road below.
         float x = r.x * 5.8 + r.z * 2.3 + vWorld.x * .17;
         float y = r.y + .008 * vWorld.z;
-        float skyline = soft(x*1.42) * .45 + .24;
-        vec3 sky = mix(vec3(.57,.85,1.1), vec3(.128,.212,.37), smoothstep(.14, .99, y));
-        vec3 building = vec3(.019,.041,.069) * (.45+1.35*soft(3.*x));
-        vec2 pane = vec2(x * 2.3, y * 12.7);
-        vec2 dist = abs(fract(pane)-.5);
-        float glow = (1. - smoothstep(.13,.49,dist.x)) * (1. - smoothstep(.04,.39,dist.y))
-                   * (1. - smoothstep(.21,.94,length(fwidth(pane))));
-        float lit = smoothstep(.42,.91,h(floor(pane.x)+17.*floor(pane.y)));
-        building += mix(vec3(.47,.84,1.04),vec3(1.63,.87,.34), h(floor(pane.y))) * lit * glow;
-        vec3 e = mix(building, sky, smoothstep(skyline-.14, skyline+.14, y));
-        e += vec3(.14,.36,.63) * (1.-smoothstep(.0,.078,abs(y-.106)));
-        e += vec3(1.55,.83,.21) * (1.-smoothstep(.0,.065,abs(y-.258))) * smoothstep(.18,.76,soft(1.19*x));
-        e += vec3(.31,.42,.58) * smoothstep(.14,.99,soft(3.1*x)) * smoothstep(.18,.59,y);
-        e *= .065 + .935 * smoothstep(-.33,.05,y);
-        e += vec3(2.92,1.37,.43) * pow(max(0.,dot(r,vec3(.358,.724,.589))),58.);
-        e += vec3(.68,1.63,2.4) * pow(max(0.,dot(r,vec3(-.829,.489,-.261))),48.);
-        return e;
+        float skyline = soft(x*1.42) * .32 + .12;
+        vec3 sky = mix(vec3(.93,.95,.93), vec3(.36,.57,.76), smoothstep(.10, .92, y));
+        sky = mix(sky, vec3(1.), .5*smoothstep(.55,.9,soft(2.1*x+3.*y))*smoothstep(.1,.5,y));
+        vec3 building = mix(vec3(.42,.41,.38), vec3(.66,.63,.57), soft(3.*x));
+        vec3 e = mix(building, sky, smoothstep(skyline-.10, skyline+.10, y));
+        e = mix(vec3(.20,.19,.18), e, smoothstep(-.16,.04,y));
+        e += vec3(1.9,1.75,1.5) * pow(max(0.,dot(r,vec3(-.40,.66,.63))),90.);
+        return e * (1. - .38 * wet);
       }
       #ifdef GLASS_PANES
       // Subpixel drops in glass space. Thin out the droplets and highlights
@@ -213,16 +203,16 @@ export function streetFinish(glazing = false) {
       }
       #endif
       void main() {
-        if (abs(vWorld.x)>60.) discard;
+        if (vWorld.x<-60. || vWorld.x>80.) discard;
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
         vec3 eye = normalize(cameraPosition - vWorld);
         float nv = clamp(dot(eye,n),0.,1.);
         float f = pow(1.-nv,4.);
-        float warm = max(0.,dot(n,vec3(.354,.572,.738)));
-        float key = max(0.,dot(n,vec3(-.757,.621,-.202)));
+        float warm = max(0.,dot(n,vec3(-.40,.66,.63)));
+        float key = .5 + .5 * n.y;
         vec3 tint = vCoat.rgb;
         float opacity = 1.;
-        vec3 rgb = tint * (vec3(.212,.289,.37) + vec3(.87,.68,.52)*warm + vec3(.54,.66,.84)*key);
+        vec3 rgb = tint * (vec3(.20,.21,.22) + vec3(1.02,.94,.82)*warm*(1.-.6*wet) + vec3(.40,.44,.47)*key);
         #ifdef GLASS_PANES
           bool side = vCoat.a < 2.5;
           vec2 uv = side ? local.xy : vec2(local.z, (1.021-local.x)*1.14);
@@ -236,8 +226,8 @@ export function streetFinish(glazing = false) {
           float back = 1.-smoothstep(-.45,-.27,local.x);
           float distanceFade = 1.-smoothstep(6.,19.,length(cameraPosition-vWorld));
           water *= (1.-.85*blade.g)*distanceFade*wet;
-          rgb = vec3(.008,.023,.039) + env*(.245+.47*f) + blade.b*.023;
-          rgb += max(0.,water)*vec3(.43,.58,.73);
+          rgb = vec3(.03,.045,.05) + env*(.20+.55*f) + blade.b*.03;
+          rgb += max(0.,water)*vec3(.4,.45,.48);
           rgb *= 1. + min(0.,water)*2.5;
           opacity = .484 + .117*back + .27*f + .31*abs(water);
           if (!gl_FrontFacing) {
@@ -248,18 +238,17 @@ export function streetFinish(glazing = false) {
           opacity = mix(opacity,1.,blade.x);
         #else
           if (vCoat.a > 3.5) {
-            rgb = tint;
+            rgb = min(tint, vec3(1.6)) * mix(.62, 1., wet);
           } else if (vCoat.a > .5) {
             vec3 ray = reflect(-eye,n);
             vec3 env = avenue(ray);
             if (vCoat.a < 1.5) {
               float pool = sin(vWorld.x*.51 + vWorld.z*.65 + n.x);
               float rise = smoothstep(.22,1.,local.y);
-              rgb *= (.38+.18*pool+.72*rise) * (1.-.47*f);
-              rgb += (.091+.65*f)*env + .45*tint*env;
-              rgb += vec3(.33,.19,.054) * pow(max(0.,dot(ray,vec3(-.51,.777,.361))),41.);
+              rgb *= (.80+.05*pool+.16*rise) * (1.-.4*f);
+              rgb += (.045+.42*f)*env + .10*tint*env;
             } else if (vCoat.a < 2.5) {
-              rgb = tint * (.48+.41*warm) + env * (.128+.59*f);
+              rgb = tint * (.48+.41*warm) + env * (.22+.5*f);
               if (local.y>1.58 && abs(local.z)>1.) {
                 float seat = fract((local.x-eye.x*.17)*1.82);
                 float shape = length(vec2((seat-.5)*.46, local.y-2.077));
@@ -268,7 +257,7 @@ export function streetFinish(glazing = false) {
                 rgb += vec3(.138,.116,.089) * back * (.41+.57*soft(local.x*4.)) * (1.-head);
               }
             } else {
-              rgb = tint * (vec3(.41)+1.24*env+.17*warm);
+              rgb = tint * (vec3(.34)+.80*env+.17*warm);
             }
           }
         #endif

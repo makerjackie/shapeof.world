@@ -1,79 +1,88 @@
 import * as T from 'three'
-import { makeCut } from './cut'
-import { buildEastPlant } from './east-plant'
+import { mainsPower, weatherOnGlass } from './architecture-light'
+import { daylight } from './daylight'
 import { casting, trimTrain } from './finish'
+import { LIFT } from './levels'
 import { mark } from './flow'
+import { spotlight, type Layer } from './focus'
+import { buildGround, EAST, FACE, WEST } from './ground'
+import { buildMains } from './mains'
 import { buildMetro } from './metro'
-import { networks } from './networks'
-import { buildOutfall } from './outfall'
-import { buildPipes } from './plumbing'
-import { buildSky } from './sky'
-import type { StepId } from './story'
-import { buildStreet, LIFT } from './street'
-import { aim, type View } from './view'
-import { buildWaterworks } from './waterworks'
-import { disposeTree, glowMap, group } from './workshop'
 import { smooth } from './model'
+import { buildOutfall } from './outfall'
+import type { StepId } from './story'
+import { buildStreet } from './street'
+import { aim, type View } from './view'
+import { disposeTree, glowMap, group } from './workshop'
 
 export type Frame = {
-  time:number; train:number; distance:number; cut:number; stage:StepId; visit:number
-  action:number; elapsed:number; rise:number; pump:number; gravity:number; flow:number; fill:number
-  tide:number; rain:number; pond:number; slow:number; blocked:number; inletPhase:number; replay?:StepId
+  time:number; train:number; distance:number; stage:StepId; visit:number; layer?:Layer; metres:number
+  action:number; rise:number; pump:number; gravity:number; flow:number; fill:number
+  tide:number; rain:number; pond:number; slow:number; blocked:number; inletPhase:number
+  /** Mains power on this street, the morning rush, settlement, pumps switched off. */
+  live:number; rush:number; sink:number; halted:boolean
 }
+
+// These move, or are drawn by a program of their own that cannot cast.
+const restless=/Traffic|Fastback|traffic|Rolling|bus|Vehicle|Waiting at the kerb|rain|water|spray|Water|Aerated|leaves on|Rising flood|glass|window|Windows|LED|Morning sky/
 
 export function district(canvas:HTMLCanvasElement, mobile:boolean) {
   const renderer = new T.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:'high-performance' })
   renderer.outputColorSpace=T.SRGBColorSpace
-  renderer.toneMapping=T.ACESFilmicToneMapping
-  renderer.toneMappingExposure=.90
+  renderer.toneMapping=T.NeutralToneMapping
+  renderer.toneMappingExposure=1
 
   const scene=new T.Scene()
-  const camera=new T.PerspectiveCamera(32,1,.035,1000)
-  const sky=buildSky(scene,renderer), map=glowMap()
-  const surface=group(scene,'Tidewater Avenue'), distant=group(scene,'Harbour')
-  const street=buildStreet(surface,distant,map,mobile)
-  const cutaway=makeCut(scene)
-  const metro=buildMetro(cutaway.bunker,surface,map,mobile)
-  // Changing the number of lights would recompile every lit material,
-  // including those on a moving vehicle. Keep both lamps in the scene and
-  // vary the current, even when the corresponding district is out of view.
-  scene.attach(street.lamp)
-  const platformLight=metro.root.getObjectByProperty('isPointLight',true)
-  if(platformLight)scene.attach(platformLight)
-  const pipes=buildPipes(cutaway.gallery)
-  const wires=networks(cutaway.gallery,surface,map)
-  mark(metro.root,'metro')
-  for (const [name,id] of [
-    ['Metro entrance','metro'],['Lamp circuit','lamp'],['Road luminaires','lamp'],
-    ['Street fountain','tap'],['Storm inlet','inlet'],
-  ] as const){
-    const part=surface.getObjectByName(name)
-    if(part) mark(part,id)
-  }
-
-  const river=group(scene,'River and pump room')
+  const camera=new T.PerspectiveCamera(26,1,.05,1200)
+  const sun=daylight(scene,renderer,mobile), map=glowMap()
+  const surface=group(scene,'Tidewater Avenue')
+  const street=buildStreet(surface,mobile)
+  const ground=buildGround(scene,mobile)
+  const metro=buildMetro(scene,surface,map,mobile)
+  const mains=buildMains(scene,surface)
+  const river=group(scene,'River and pump house')
   const outfall=buildOutfall(river)
-  const west=group(scene,'Reservoir and water treatment')
-  const east=group(scene,'Energy park')
-  let water:ReturnType<typeof buildWaterworks>|undefined
-  let power:ReturnType<typeof buildEastPlant>|undefined
+
+  // A bright line across the cut follows the reader down.
+  const level=new T.Mesh(new T.PlaneGeometry(EAST-WEST,.16),new T.MeshBasicMaterial({color:0xe04a1b,toneMapped:false,transparent:true,opacity:.95,depthWrite:false}))
+  level.name='Depth line'
+  level.renderOrder=5
+  scene.add(level)
+
   const patina=casting()
-  patina.finish(surface)
-  patina.finish(cutaway.section,true)
+  for(const part of [surface,ground.root,river,mains.power,mains.gas,mains.clean,mains.foul,mains.drain,mains.fiber])patina.finish(part)
   trimTrain(metro.root)
-  patina.finish(river)
-  const omit:T.Object3D[]=[street.base,street.rain,cutaway.section,west,east,river]
-  const pools=surface.getObjectByName('Wet light pools')
-  if(pools) omit.push(pools)
-  const planes=new T.Frustum(), matrix=new T.Matrix4()
-  const westBox=new T.Box3(new T.Vector3(-123,-14,-40),new T.Vector3(-60,26,10.7))
-  const eastBox=new T.Box3(new T.Vector3(76,-14,-40),new T.Vector3(126,40,11))
-  const pumpBox=new T.Box3(new T.Vector3(50,-14,-40),new T.Vector3(76,6.6,11))
-  const streetBox=new T.Box3(new T.Vector3(-62,-1.1,-45),new T.Vector3(62,117,10.6))
-  const sectionBox=new T.Box3(new T.Vector3(-60.3,-16.1,-39.3),new T.Vector3(60.3,9.6,10.5))
-  const metroBox=new T.Box3(new T.Vector3(-60.4,-14.85,-1.1),new T.Vector3(60.4,-6.41,10.2))
-  let warmed=false, first=true
-  let w=1,h=1,dpr=1,visit=-1
+  scene.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    const m=o.material as T.Material
+    const lit=m instanceof T.MeshStandardMaterial||m instanceof T.MeshLambertMaterial
+    if(lit)o.receiveShadow=true
+    let idle=true
+    for(let a:T.Object3D|null=o;a;a=a.parent)if(restless.test(a.name)||a.name==='Electric multiple unit')idle=false
+    if(idle&&!m.transparent&&!(m instanceof T.MeshBasicMaterial)&&o!==level)o.castShadow=true
+  })
+
+  const light=spotlight()
+  const named=(name:string,layer:Layer,id?:StepId)=>{
+    const part=surface.getObjectByName(name)
+    if(!part)return
+    light.belong(part,layer)
+    if(id)mark(part,id)
+  }
+  named('Avenue','road'); named('Pavement courses','road'); named('Standing water','road')
+  named('Metro entrance','metro','metro'); named('Street fountain','water','tap')
+  named('Storm inlet','storm','storm'); named('Compact substation','power','lamp')
+  named('Road luminaires','power','lamp'); named('LED arrays','power','lamp')
+  light.belong(surface,'street')
+  light.belong(ground.soil,'soil'); light.belong(ground.rock,'rock'); light.belong(ground.lining,'metro')
+  light.belong(ground.well,'river'); light.belong(ground.block,'office',true); light.belong(ground.piles,'pile')
+  light.belong(mains.fiber,'fiber'); light.belong(mains.power,'power'); light.belong(mains.gas,'gas')
+  light.belong(mains.clean,'water'); light.belong(mains.foul,'sewer'); light.belong(mains.drain,'storm')
+  light.belong(metro.root,'metro'); light.belong(river,'river')
+  mark(ground.block,'pile'); mark(ground.piles,'pile'); mark(metro.root,'metro'); mark(ground.lining,'metro'); mark(river,'outfall')
+
+  let w=1,h=1,dpr=1,visit=-1,last=0,sunk=0
+  sun.shade()
   const ray=new T.Raycaster()
   const uv=new T.Vector2()
   const hits:T.Object3D[]=[]
@@ -83,57 +92,32 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
       w=width; h=height; dpr=ratio
       renderer.setDrawingBufferSize(w,h,dpr)
     },
-    paint(view:View,f:Frame,moving:boolean) {
-      const {stage,action,cut,time:t,elapsed}=f
-      const r=aim(camera,view,w,h,f.replay,f.tide)
-      // Start linking the visible set together. During the first splash
-      // queue the underground programs ahead of the rise, leaving the
-      // platform and street lights in the same shader variant throughout.
-      if(first){
-        first=false
-        renderer.compile(surface,camera,scene)
-      }
-      if(!warmed && (t>.18 || cut>.001)){
-        warmed=true
-        renderer.compile(cutaway.section,camera,scene)
-        renderer.compile(river,camera,scene)
-      }
-      planes.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-      streetBox.min.y=LIFT*cut-1.1
-      streetBox.max.y=LIFT*cut+117
-      sectionBox.max.y=LIFT*cut+.021
-      surface.visible=planes.intersectsBox(streetBox)
-      cutaway.section.visible=planes.intersectsBox(sectionBox)
-      metro.root.visible=planes.intersectsBox(metroBox)
-      street.lamp.position.y=LIFT*cut+7.84
-      west.visible=cut>.3 && planes.intersectsBox(westBox)
-      east.visible=cut>.3 && planes.intersectsBox(eastBox)
-      river.visible=cut>.25 && planes.intersectsBox(pumpBox)
-      // The reservoir first becomes visible at the far edge of the cut.
-      // Build it on the approach, while the camera is still at the crossing.
-      if(!water && (west.visible || (stage==='street'&&t>.73) || stage==='slice')){
-        water=buildWaterworks(west,mobile)
-        patina.finish(west)
-        renderer.compile(west,camera,scene)
-      }
-      if(west.visible)water?.update(t,stage)
-      if(east.visible) {
-        if(!power){power=buildEastPlant(east,mobile);patina.finish(east);renderer.compile(east,camera,scene)}
-        power.update(t,stage,action,elapsed)
-      }
-      if(river.visible) outfall(t,stage,f.tide,f.pump,f.fill,f.gravity)
+    paint(view:View,f:Frame) {
+      const {stage,action,time:t}=f
+      const r=aim(camera,view,w,h,stage==='street')
+      const dt=Math.max(0,Math.min(.1,t-last))
+      last=t
+      const jump=visit<0
+      visit=f.visit
+      const cloud=smooth(.02,.45,f.rain)
+      sun.update(cloud)
+      weatherOnGlass(cloud)
+      mainsPower.value=f.live
+      light.update(stage,f.layer,f.live,dt||1/60,jump)
       const tap=stage==='tap'?action:0
-      const lit=stage==='lamp'?1-action:1
-      sky.update(t,cut,f.rain,smooth(.1,.82,cut),r)
-      street.update(t,f.distance,cut,f.rain,f.pond,f.blocked,lit,tap,f.slow,dpr,view[0],view[2],f.flow,f.inletPhase)
-      cutaway.update(cut)
-      const trainX=metro.update(f.train,f.rise)
-      if(cut>.009){
-        pipes(t,stage,tap,f.flow,f.fill)
-        wires(t,stage,action,elapsed,visit!==f.visit)
-        visit=f.visit
+      street(t,f.distance,f.rain,f.pond,f.blocked,tap,f.slow,dpr,view[0],Math.max(view[6],view[5]*w/h),f.flow,f.inletPhase)
+      if(Math.abs(sunk-f.sink)>.008||jump){
+        sunk=f.sink
+        ground.settle(f.sink)
+        sun.shade()
       }
-      if(surface.visible)street.road.reflect(renderer,scene,camera,LIFT*cut,omit,t,moving)
+      const trainX=metro.update(f.train,f.rise,f.rush)
+      const backed=smooth(.90,1,f.fill)*smooth(.004,.03,f.pond)
+      mains.update(t,stage,tap,f.flow,f.fill,backed,f.live,f.rush)
+      outfall(t,stage,f.tide,f.pump,f.fill,f.gravity,f.halted)
+      level.visible=stage==='slice'
+      level.position.set((WEST+EAST)/2,LIFT-f.metres,FACE+.12)
+      level.scale.y=Math.max(.35,r/150)
       renderer.render(scene,camera)
       return {trainX,r}
     },
@@ -147,8 +131,7 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
       return touch?.object.userData.stop as StepId|undefined
     },
     dispose(){
-      street.road.dispose()
-      sky.dispose()
+      sun.dispose()
       patina.dispose()
       disposeTree(scene)
       renderer.dispose()

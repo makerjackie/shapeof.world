@@ -2,11 +2,13 @@ import { ball, box, group, rod, shade } from '../kit'
 import { binKeys, binX, collectionPoint } from '../plan'
 import { chalk, ink, plate, steel, type Holder } from './drawing'
 
-const colours=[0x2268ac,0x378354,0xbf4037,0x5f6971]
+/** Blue, green, red and grey, as in the national standard for sorting labels. */
+export const binColours=[0x2268ac,0x378354,0xbf4037,0x5f6971]
+const colours=binColours
 
 // Painted emblems use the same local XY plane as the doors. Shape and
 // silhouette distinguish the four examples even without the colour coding.
-function emblem(g:Holder,i:number){
+export function emblem(g:Holder,i:number){
   const s=group(g,[0,.728,.456])
   if(i===0){
     for(let k=0;k<3;k++){
@@ -87,24 +89,7 @@ export function collection(g:Holder){
     box(s,[3.227*side,.194,.865],[.21,.18,.218],steel,.013)
   }
   for(const [i,id] of binKeys.entries()){
-    const bin=group(s,[binX(i),0,0],id), col=colours[i]
-    example(bin,i)
-    box(bin,[0,.827,-.022],[1.091,1.082,.924],col,.067)
-    box(bin,[0,.349,-.022],[1.094,.122,.936],col,.041)
-    box(bin,[0,1.362,-.022],[1.179,.081,1.013],ink,.033)
-    box(bin,[0,1.427,-.022],[1.187,.098,1.012],col,.036)
-    box(bin,[0,1.136,.449],[.83,.269,.038],ink,.019)
-    box(bin,[0,1.138,.477],[.741,.175,.031],steel,.013).rotation.x=-.18
-    box(bin,[0,1.262,.498],[.881,.034,.168],col,.016)
-    for(const d of [-1,1]){
-      box(bin,[d*.452,.701,.443],[.039,.511,.024],col,.009)
-      rod(bin,[d*.409,.209,-.351],[d*.535,.209,-.351],.109,ink)
-      rod(bin,[d*.436,.209,.317],[d*.536,.209,.317],.109,ink)
-      box(bin,[d*.406,1.378,.517],[.073,.059,.128],ink,.015)
-    }
-    rod(bin,[-.45,1.379,.562],[.45,1.379,.562],.029,steel)
-    emblem(bin,i)
-    shade(bin,[0,.105,-.033],1.702,1.355,.64)
+    example(group(s,[binX(i),0,0],id),i)
   }
   shade(s,[0,.106,0],9.49,4.145,.45)
 }

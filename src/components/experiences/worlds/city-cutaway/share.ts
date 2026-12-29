@@ -2,18 +2,26 @@ import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/shar
 import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { experiment, start, timed, waterAtStart, type Guide } from './director'
 import { catchment, depth, initialDrainage, type Drainage } from './model'
-import { ids, story } from './story'
+import { ids, story, type StepId } from './story'
 import { maxExtent, maxSpan, type View } from './view'
 
+/** Steps that earlier versions had. Links to them land on the part of the
+ * city that tells the same thing now. */
+const moved:Record<string,StepId>={
+  inlet:'storm',source:'tap',sewer:'tap',generator:'lamp',furnace:'lamp',cooling:'slice',gas:'slice',fiber:'slice',waste:'return',
+}
+
 export function restore(link:Record<string,string>) {
-  const step=readOption(link,'step',ids,'street')
+  const wanted=link.step&&moved[link.step]?moved[link.step]:link.step
+  const step=readOption({...link,step:wanted??''},'step',ids,'street')
   let p=start(step)
   if(story[step].after) {
     p.acted=readBoolean(link,'act',false)
     if(p.acted)p.trial=1
   }
   p.detail=readBoolean(link,'detail',false)
-  p.spread=readNumber(link,'lift',1,{min:0,max:1})
+  p.depth=readNumber(link,'down',0,{min:0,max:1})
+  if(Object.hasOwn(link,'down'))p.running=false
   if(experiment(step)) {
     p.gate=readBoolean(link,'gate',false)
     p.away=!p.gate&&readBoolean(link,'away',false)
@@ -44,17 +52,22 @@ export function restore(link:Record<string,string>) {
         mark('l')??(step==='tide' && p.acted?0:undefined))
     }
   }
-  const ranges=[[-121,124],[-14,54],[-26,10],[-1.489,1.489],[-.119,1.315],[.58,maxSpan],[.53,maxExtent]]
+  const ranges=[[-121,124],[-24,54],[-36,10],[-1.489,1.489],[-.119,1.315],[.58,maxSpan],[.53,maxExtent]]
   const v=ranges.map(([min,max],i)=>readNumber(link,'v'+i,NaN,{min,max}))
-  if(v.every(Number.isFinite))p.hold=v as View
+  // Cameras saved before the block was cut open looked at other places.
+  const old=Object.hasOwn(link,'lift')||!!moved[link.step??'']||(!experiment(step)&&!Object.hasOwn(link,'cut'))
+  if(!old&&v.every(Number.isFinite))p.hold=v as View
   return p
 }
 export function describe(p:Guide,water:Drainage):ShareState {
   const state:ShareState={step:p.step}
   if(p.acted)state.act=true
   if(p.detail)state.detail=true
-  if(p.step==='slice'||(p.hold && p.step==='street'))state.lift=p.spread
-  if(p.hold)p.hold.forEach((value,i)=>{state['v'+i]=value})
+  if(p.step==='slice')state.down=Math.round(p.depth*1000)/1000
+  if(p.hold){
+    state.cut=1
+    p.hold.forEach((value,i)=>{state['v'+i]=value})
+  }
   if(experiment(p.step)){
     if(p.gate)state.gate=true
     if (p.replay) {

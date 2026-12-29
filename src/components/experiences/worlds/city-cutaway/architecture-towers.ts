@@ -1,13 +1,12 @@
-import * as T from 'three'
-import { Skin, Street, randomSequence, type Point } from './architecture-batch'
+import { Skin, Street, type Point } from './architecture-batch'
 import { panels } from './architecture-signs'
 
-const cream = 0xc3c2b8
-const zinc = 0x8e9ea8
-const steel = 0x415665
-const graphite = 0x2c3942
-const silverPaint = 0xa9bbbe
-const bronzePaint = 0x95816c
+const cream = 0xe6dfd0
+const zinc = 0xb4babb
+const steel = 0x6d7b82
+const graphite = 0x4a5459
+const silverPaint = 0xd2d7d3
+const bronzePaint = 0xb98f65
 
 function plan(x: number, y: number, z: number, w: number, d: number, bevel = 0): Point[] {
   const l = x - .5 * w, r = x + .5 * w, b = z - .5 * d, f = z + .5 * d
@@ -116,7 +115,7 @@ function office(s: Street, roofs: Skin, mobile: boolean) {
   const n = mobile ? 20 : 32
   const x = 24.8, z = -26.34
   const rings = [0, 1, 2, 3, 4].map(i =>
-    oval(x + Math.sin(i * 1.43), 5.71 + 12.44 * i, z, 10.68 - .67 * i, 9.67 - .48 * i, .133 * i, n))
+    oval(x + Math.sin(i * 1.43), 5.71 + 6.7 * i, z, 10.68 - .67 * i, 9.67 - .48 * i, .133 * i, n))
   const doors = plan(x, .19, z, 14.76, 14, 1.7)
   curtain(s.glazing, doors, plan(x, 5.71, z, 14.76, 14, 1.7), 1, 0x33848f, 123)
   s.displays.front(x, 2.949, z + 7.012, 3.27, 5.28, 0xffffff, panels.wave, 1.113)
@@ -129,10 +128,10 @@ function office(s: Street, roofs: Skin, mobile: boolean) {
     trim(s, lower, .142, 0xb3bfc0)
     if (j === 0 || j === 2 || j === 4) {
       lid(roofs, lower)
-      trim(s, lower.map(([a,b,c]) => [a, b - .143, c]), .041, 0x85e2ef, 1.34)
+      trim(s, lower.map(([a,b,c]) => [a, b - .143, c]), .041, 0xdfe6e4)
     }
     if (!upper) break
-    curtain(s.glazing, lower, upper, 3, 0x47879f, 17 + j, 1.59)
+    curtain(s.glazing, lower, upper, 2, 0x6fa3b3, 17 + j, 1.59)
     for (let i = 0; i < n; i += mobile ? 2 : 1) s.rod(lower[i], upper[i], .09, zinc, true)
   }
   serviceRoof(s, x, rings[4][0][1], z, 13.62, mobile)
@@ -142,110 +141,35 @@ export function towers(s: Street, roofs: Skin, mobile: boolean) {
   const left = podium(s, -44.5, 27.6, -14.87, 21.55, 2, 0x5b8798, 38)
   const center = podium(s, -7.31, 41.4, -13.823, 21.19, 2, 0x598598, 87)
   const right = podium(s, 49.46, 18.33, -15.102, 22.558, 2, 0x63828c, 77)
-  residence(s, -19.42, -26.97, 14.62, 13.75, center, 8, 21, mobile)
-  residence(s, 49.45, -26.57, 15.87, 15.77, right, 11, 33, mobile)
+  residence(s, -19.42, -26.97, 14.62, 13.75, center, 5, 21, mobile)
+  residence(s, 49.45, -26.57, 15.87, 15.77, right, 6, 33, mobile)
   office(s, roofs, mobile)
 
   const x = -45.27, z = -25.93
   const footprint = plan(x, left, z, 19.71, 16.55, 2.97)
-  const crown = plan(x, left + 42, z, 17.32, 15.98, 2.48)
-  curtain(s.glazing, footprint, crown, 12, 0x588ba3, 62)
+  const crown = plan(x, left + 18, z, 18.4, 15.98, 2.48)
+  curtain(s.glazing, footprint, crown, 5, 0x7ba7b5, 62)
   lid(roofs, crown)
   crown.forEach((p, i) => {
     s.rod(footprint[i], p, .144, zinc, true)
-    s.rod([p[0], p[1], p[2]], [p[0], p[1] + 2.729, p[2]], .082, 0xa6e7ed, true, 1.11)
+    s.rod([p[0], p[1], p[2]], [p[0], p[1] + 2.729, p[2]], .082, 0xc3ccca, true)
   })
   trim(s, crown, .152, steel)
-  trim(s, crown.map(([u,v,w]) => [u, v + 2.73, w]), .082, 0x9aceda, 1.26)
-  serviceRoof(s, x, left + 42, z, 15, mobile)
+  trim(s, crown.map(([u,v,w]) => [u, v + 2.73, w]), .082, 0xc3ccca)
+  serviceRoof(s, x, left + 18, z, 15, mobile)
 
   // A low, terraced block leaves a corridor through to the taller skyline.
   const gallery = plan(1.84, center, -25.71, 18.69, 14.49)
-  const parapet = plan(1.84, center + 11.34, -25.71, 18.69, 14.49)
-  curtain(s.glazing, gallery, parapet, 3, 0x4b7487, 917, 1.33)
-  for (let i = 0; i <= 3; i++) {
+  const parapet = plan(1.84, center + 7.56, -25.71, 18.69, 14.49)
+  curtain(s.glazing, gallery, parapet, 2, 0x4b7487, 917, 1.33)
+  for (let i = 0; i <= 2; i++) {
     const y = center + i * 3.78
     s.box(1.84, y, -25.45, 19.44, .436, 16.11, 0x9ba5a1)
     s.box(1.84, y - .173, -17.38, 19.23, .047, .085, 0xeeb276, .69)
   }
   for (let i = 0; i < 37; i++) {
     if (i > 6 && i < 25) continue
-    s.box(-7.21 + i * .5, center + 5.726, -17.68, .078, 11.37, .6, i % 2 ? 0xafa496 : bronzePaint)
+    s.box(-7.21 + i * .5, center + 3.84, -17.68, .078, 7.6, .6, i % 2 ? 0xafa496 : bronzePaint)
   }
-  serviceRoof(s, 1.13, center + 11.56, -25.35, 16, mobile)
-}
-
-/** Layers overlap along the sea horizon. The air gap either side of the tall spire
- * keeps its silhouette separate from the occupied blocks. */
-export function skyline(parent: T.Group, wall: T.ShaderMaterial, mobile: boolean) {
-  const backdrop = new T.Group()
-  backdrop.name = 'Tidewater Bay · skyline'
-  parent.add(backdrop)
-  const facades = new Skin(), caps = new Skin(), ridge = new Skin()
-  const random = randomSequence(6120)
-  const swatches = [0x41748b, 0x52748b, 0x587c86, 0x4e687a, 0x4b7686]
-  let id = 463
-  for (let row = 0; row < (mobile ? 3 : 4); row++) {
-    let x = -220 + random() * 8
-    while (x < 227) {
-      const width = 9 + random() * 14
-      const z = -56 - row * 33 - random() * 13
-      const floors = Math.round(4 + row * 2.5 + random() * (6 + row * 2.59))
-      const y = floors * 3.47, depth = 10 + random() * 11
-      const taper = random() > .8 ? .75 : 1
-      const b = random() > .51 ? 1.7 : 0
-      const tint = swatches[id++ % swatches.length]
-      if (Math.abs(x + 3) > width / 2 + 10 || row === 0) {
-        const top = plan(x, y, z, width * taper, depth, b)
-        curtain(facades, plan(x, -3, z, width, depth, b), top, floors + 1, tint, id, 2.37)
-        lid(caps, top)
-        if (id % 3 !== 1) {
-          const t = plan(x, y + 3, z, width * .56, depth * .66, b)
-          curtain(facades, plan(x, y, z, width * .56, depth * .66, b), t, 1, steel, id + 21)
-          lid(caps, t)
-        }
-      }
-      x += width + 6 + random() * 14
-    }
-  }
-
-  const levels = [[-3,23,0], [47,18,1], [81,12,2], [91,5,1], [101,.36,0]]
-  const spire = levels.map(([y,w,dx]) => plan(-3 + dx, y, -99, w, w * .94, w * .26))
-  for (let i = 1; i < spire.length; i++) {
-    const below = spire[i - 1], top = spire[i]
-    curtain(facades, below, top, Math.round((top[0][1] - below[0][1]) / 3.62), 0x649bb0, 440 + i, 1.45)
-    for (let j = 0; j < top.length; j++) {
-      const a = below[j], b = top[j], k = j % 4 > 1 ? -.155 : .155
-      caps.quad([a[0]+k,a[1],a[2]], a, b, [b[0]+k,b[1],b[2]], 0x92deed)
-    }
-  }
-
-  for (let layer = 0; layer < 3; layer++) {
-    const z = -194 - layer * 42
-    let previous: Point = [-438, 0, z]
-    for (let i = -144; i <= 144; i++) {
-      const x = i * 3, a = x + layer * 37
-      const y = 22 + layer * 13 + Math.abs(x) * .042 + Math.sin(.044 * a) * 11 + Math.sin(.11 * a) * 5
-        + Math.cos(.202 * a) * 2 + random() * 2.7
-      const p: Point = [x,y,z]
-      ridge.quad([previous[0],-22,z], [x,-22,z], p, previous, [0x1f3744,0x2e4654,0x3d5567][layer])
-      previous = p
-    }
-  }
-
-  ridge.quad([-244,-3,-40], [244,-3,-40], [244,-3,-212], [-244,-3,-212], 0x233342)
-  const flat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, forceSinglePass: true })
-  wall.transparent = true
-  wall.forceSinglePass = true
-  const hills = ridge.finish(backdrop, 'Sea mist and mountain ridges', flat)
-  const outer = facades.finish(backdrop, 'Distant business district', wall)
-  const roofs = caps.finish(backdrop, 'Distant rooftops', flat)
-  hills.renderOrder = -9
-  outer.renderOrder = -8
-  roofs.renderOrder = -7
-  return (exposure: number) => {
-    const amount = T.MathUtils.smoothstep(exposure, .015, .64)
-    backdrop.visible = amount < .999
-    flat.opacity = wall.uniforms.uFade.value = 1 - amount
-  }
+  serviceRoof(s, 1.13, center + 7.78, -25.35, 16, mobile)
 }

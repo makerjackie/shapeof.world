@@ -5,17 +5,18 @@ import { rainAt } from '~/lib/storm-to-garage/rain'
 import { crestSheet } from './campus/crest-sheet'
 import { ramps, rampY } from './campus/drive'
 import { gardenEventSecond, gardenAt, gardenRetention, peakSample, trialSpeed } from './garden-replay'
-import { Journey } from './journey'
+import { Director, type Guide } from './director'
 import {
-  bayDepth, catchment, CREST_MM, options, ROAD_M2, STORM_SECONDS, stormBalance,
+  catchment, CREST_MM, options, ROAD_M2, STORM_SECONDS, stormBalance,
   stormStart, stormStep, streetDepth, SUMP_L,
 } from './model'
 import { CH, garageVisible } from './plan'
-import { select } from './selection'
-import { restore, save } from './share'
+import { describe as write, restore } from './share'
 
 const area = Object.values(catchment).reduce((sum,v) => sum+v,0)
-const frame = (j:Journey) => j.frame(0,[0,0,0],[0,0,0],10,false)
+const still = (p:Guide) => { const d=new Director(p,true); d.tick(p,0,0,true); return d }
+const frame = (p:Guide) => still(p).f
+const link = () => restore({step:'storm',t:'480',spot:'ramp',hold:'1'})
 
 describe('the shared storm in the neighborhood catchment', () => {
   it('receives the same 28.2 mm on 18,480 m² in both trials and closes the balance every second', () => {
@@ -115,62 +116,41 @@ describe('the shared storm in the neighborhood catchment', () => {
   })
 
   it('shows the two computed conditions at one instant and feeds the same values to 3D and sound', () => {
-    const j=restore({step:'storm',t:'480'})
-    expect(j.trial).toEqual({spot:'ramp',soil:0})
-    expect(j.paused).toBe(true)
-    const initial=frame(j), packed=encodeShareState(save(j))
+    const p=link()
+    expect(p).toMatchObject({step:'storm',t:480,spot:'ramp',soil:0,running:false})
+    const initial=frame(p), packed=encodeShareState(write(p,p.t))
     expect(initial.rain).toBe(156)
     expect(initial.flood).toBeGreaterThan(.05)
     expect(initial.pumpLps).toBe(20)
     expect(initial.crestLps).toBe(55)
     expect(initial.rampLps).toBeCloseTo(55+156*220/3600)
-    select(j,'sump')
-    expect(j.activeFocus).toBe('sumpWide')
-    expect(j.activePlace).toBe('garage')
-    expect(j.d.rain.duration).toBe(480)
-    j.setTrial({soil:1})
-    expect(j.d.rain.duration).toBe(480)
-    expect(frame(j).rain).toBe(initial.rain)
-    expect(frame(j).rampLps).toBeCloseTo(156*220/3600)
-    expect(frame(j).flood).toBe(0)
-    expect(frame(j).pumpLps).toBe(10)
-    expect(frame(j).crestLps).toBe(0)
-    const resume=restore(decodeShareState(encodeShareState(save(j))))
-    expect(resume.d.rain).toEqual(j.d.rain)
-    expect(resume.activeFocus).toBe('sumpWide')
-    expect(resume.paused).toBe(true)
-    resume.setTrial({spot:'ramp',soil:0})
-    expect(frame(resume)).toEqual(initial)
-    expect(encodeShareState(save(resume))).toBe(packed)
+    const loose=frame({...p,soil:1})
+    expect(loose.rain).toBe(initial.rain)
+    expect(loose.rampLps).toBeCloseTo(156*220/3600)
+    expect(loose.flood).toBe(0)
+    expect(loose.pumpLps).toBe(10)
+    expect(loose.crestLps).toBe(0)
+    const again=restore(decodeShareState(packed))
+    expect(again).toEqual(p)
+    expect(frame(again)).toEqual(initial)
     expect(packed.length).toBeLessThan(55)
   })
 
   it('can scrub, pause, replay and finish on slow or irregular frames without drift', () => {
-    const j=new Journey()
-    j.setTrial({t:0,hold:false})
-    expect(j.timeFactor).toBe(trialSpeed)
-    for(let i=0;i<160;i++)j.advance(.1)
-    const paused=restore({step:'storm',t:'480'})
-    expect(j.d.rain).toEqual(paused.d.rain)
-    j.playTrial()
-    j.advance(15)
-    expect(j.d.rain.duration).toBe(480)
-    for(const t of [0,899,177,90,300,457,480])j.setTrial({t})
-    expect(j.d.rain).toEqual(paused.d.rain)
-    j.playTrial()
-    j.advance(14.6)
-    expect(j.d.rain.duration).toBe(900)
-    expect(j.paused).toBe(true)
-    j.playTrial()
-    expect(j.d.rain).toEqual(stormStart())
-    j.advance(16)
-    expect(j.d.rain).toEqual(paused.d.rain)
-    j.setTrial({soil:1})
-    expect(j.paused).toBe(true)
-    expect(bayDepth(j.d.rain)).toBe(0)
-    j.d.rain.bay=42
-    j.setTrial({t:480})
-    expect(j.d.rain.bay).toBe(0)
+    const p={...link(),t:0,running:true}
+    const d=new Director(p,false)
+    for(let i=0;i<160;i++)d.tick(p,.1,i*.1,false)
+    expect(d.live.t).toBeCloseTo(160*.1*trialSpeed,6)
+    const paused=frame(link())
+    expect(d.f.street).toBeCloseTo(paused.street,2)
+    // Moving the slider back and forth leaves nothing behind.
+    let seek=p.seek
+    for(const t of [0,899,177,90,300,457,480])d.tick({...p,running:false,t,seek:++seek},0,20,true)
+    expect(d.f.street).toBe(paused.street)
+    expect(d.f.flood).toBe(paused.flood)
+    d.tick({...p,seek},15,40,false)
+    expect(d.live.t).toBe(900)
+    expect(d.live.done).toBe(true)
   })
 
   it('traces the crest down the real changing ramp grade and hides it with no overtopping', () => {
@@ -179,8 +159,7 @@ describe('the shared storm in the neighborhood catchment', () => {
     const sheet=root.children[0] as Mesh<BufferGeometry,ShaderMaterial>
     const geometry=sheet.geometry
     const position=geometry.getAttribute('position'), uv=geometry.getAttribute('uv')
-    const j=restore({step:'storm',t:'480'})
-    update(frame(j))
+    update(frame(link()))
     expect(sheet.visible).toBe(true)
     expect(sheet.material.uniforms.discharge.value).toBe(1)
     expect(sheet.material.uniforms.seconds.value).toBe(480/trialSpeed)
@@ -193,8 +172,7 @@ describe('the shared storm in the neighborhood catchment', () => {
       expect(position.getY(i)).toBeCloseTo(rampY(s)+.058,5)
       expect(position.getZ(i)).toBeCloseTo(ramps[0].z+ramps[0].sign*s,5)
     }
-    j.setTrial({soil:1})
-    const direct=frame(j)
+    const direct=frame({...link(),soil:1})
     expect(direct.rampLps).toBeGreaterThan(0)
     update(direct)
     expect(sheet.visible).toBe(false)
@@ -203,73 +181,22 @@ describe('the shared storm in the neighborhood catchment', () => {
   })
 
   it('needs the parking assembly only at relevant views, including cutaways and free orbit', () => {
-    const j=restore({step:'storm',t:'480'})
-    const ramp=frame(j)
-    expect(garageVisible(ramp)).toBe(false)
-    expect(garageVisible({...ramp,mask:CH.below})).toBe(true)
-    expect(garageVisible({...ramp,rise:.001})).toBe(true)
-    expect(garageVisible({...ramp,cut:.001})).toBe(true)
-    expect(garageVisible({...ramp,camera:[-33,-3,28]})).toBe(true)
-    j.setTrial({spot:'sump'})
-    expect(garageVisible(frame(j))).toBe(true)
-    j.enter('drive')
-    expect(garageVisible(frame(j))).toBe(true)
+    const lane={...frame(link()),focus:''}
+    expect(garageVisible(lane)).toBe(false)
+    expect(garageVisible({...lane,mask:CH.below})).toBe(true)
+    expect(garageVisible({...lane,rise:.001})).toBe(true)
+    expect(garageVisible({...lane,cut:.001})).toBe(true)
+    expect(garageVisible({...lane,camera:[-33,-3,28]})).toBe(true)
+    expect(garageVisible(frame({...restore({step:'evening'}),t:.1}))).toBe(true)
   })
 
-  it('keeps the free storm and the comparison independent on repeated visits', () => {
-    const j=restore({step:'storm'})
-    j.perform()
-    j.change('rain',115)
-    j.advance(.1)
-    const original={...j.d.rain}
-    j.setTrial({t:537,soil:1,spot:'sump'})
-    const comparison={...j.d.rain}
-    j.leaveTrial()
-    expect(j.trial).toBeUndefined()
-    expect(j.o.rain).toBe(115)
-    expect(j.d.rain).toEqual(original)
-    expect(j.paused).toBe(false)
-    j.advance(.1)
-    expect(j.d.rain.duration).toBeGreaterThan(original.duration)
-    j.setTrial()
-    expect(j.trial).toEqual({soil:1,spot:'sump'})
-    expect(j.d.rain).toEqual(comparison)
-    expect(j.paused).toBe(true)
-    j.enter('free')
-    expect(j.paused).toBe(false)
-    expect(j.advance(.1)).toBeGreaterThan(0)
-    j.enter('home')
-    j.enter('storm')
-    j.setTrial()
-    expect(j.trial).toEqual({soil:0,spot:'ramp'})
-    expect(j.d.rain.duration).toBe(480)
-    const direct=restore({step:'storm',t:'480',hold:'1'})
-    direct.leaveTrial()
-    expect(direct.shown).toBe(false)
-    expect(direct.paused).toBe(false)
-    expect(direct.advance(.1)).toBeGreaterThan(0)
-  })
-
-  it('clamps strange links and leaves standalone tours and old storm snapshots intact', () => {
-    expect(restore({step:'storm',t:'NaN',spot:'__proto__',soil:'-4'}).trial).toEqual({soil:0,spot:'ramp'})
-    expect(restore({step:'storm',t:'-99'}).d.rain.duration).toBe(0)
-    expect(restore({step:'storm',t:'999999',hold:'0'}).paused).toBe(true)
-    expect(restore({step:'storm',t:'899.999'}).d.rain.duration).toBe(899)
-    expect(restore({step:'home',t:'480'}).trial).toBeUndefined()
-    const j=restore({step:'storm'})
-    expect(j.trial).toBeUndefined()
-    expect(j.shown).toBe(false)
-    j.perform()
-    j.advance(.1)
-    const snapshot=restore({...decodeShareState(encodeShareState(save(j))),t:'480'})
-    expect(snapshot.trial).toBeUndefined()
-    expect(snapshot.o.rain).toBe(145)
-    expect(snapshot.d.rain.duration).toBeCloseTo(2)
-    j.setTrial()
-    expect(j.shown).toBe(true)
-    j.enter('free')
-    expect(j.trial).toBeUndefined()
-    expect(j.paused).toBe(false)
-    expect(j.d.rain).toEqual(stormStart())
+  it('clamps strange links and still opens old ones', () => {
+    expect(restore({step:'storm',t:'NaN',spot:'__proto__',soil:'-4'})).toMatchObject({soil:0,spot:'site',t:0})
+    expect(restore({step:'storm',t:'-99'}).t).toBe(0)
+    expect(restore({step:'storm',t:'999999',hold:'0'})).toMatchObject({t:900,running:true})
+    expect(restore({step:'storm',t:'899.999'}).t).toBe(899)
+    expect(restore({step:'home',t:'480'})).toMatchObject({step:'home',t:0})
+    // The free experiment of the first version kept its whole state in one field.
+    expect(restore({step:'storm',t:'480',state:'x'})).toMatchObject({step:'storm',t:0,running:true})
   })
 })

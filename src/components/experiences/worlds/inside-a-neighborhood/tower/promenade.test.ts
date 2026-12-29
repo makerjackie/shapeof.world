@@ -1,7 +1,8 @@
 import {describe,expect,it} from 'vitest'
 import {Vector3} from 'three'
 import {B1, DECK, hub, port, type P} from '../plan'
-import {evening, Journey, stepsEvening} from '../journey'
+import {evening, stepsEvening} from '../evening'
+import {Director, start} from '../director'
 import {createPromenade} from '../promenade'
 import {settle, supper} from '../household'
 import {teardown} from '../resources'
@@ -94,11 +95,11 @@ describe('returning home',()=>{
   })
 
   it('reaches each control, avoids the furniture, and restores the same pose after a rewind',()=>{
-    const j=new Journey(), scene=createPromenade()
-    j.enter('evening')
+    const guide=start('evening'), d=new Director(guide,true), scene=createPromenade()
+    let seek=0
     const poseAt=(t:number)=>{
-      j.seek(t)
-      const frame=j.frame(0,[3,40,5],[0,34,0],6,false)
+      d.tick({...guide,running:false,t,seek:++seek},0,0,true)
+      const frame={...d.f}
       scene.update(frame)
       scene.root.updateWorldMatrix(true,true)
       return frame

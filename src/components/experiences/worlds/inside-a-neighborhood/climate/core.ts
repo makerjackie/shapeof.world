@@ -5,7 +5,6 @@ import type { P } from '../plan'
 /** Millimetres in the casing. Match the tower's case centre and slab elevation.
  * The shared route ends between the two stubs, 126 mm above the centre. */
 export const centre:P=[2.83,.544,4.932]
-export const floorOfCase=-354
 export const fanX=-89,fanY=0,fanZ=139
 export const enamel=0xe0e2da,iron=0x32424b,slate=0x65777d,copper=0xc27b4f
 export const services=[

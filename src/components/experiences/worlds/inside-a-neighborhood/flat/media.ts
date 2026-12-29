@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bake, ball, box, group, mat, mesh, pipe, rod, shade } from '../kit'
+import { bake, ball, box, group, mesh, pipe, rod, shade } from '../kit'
 import { port, tvLeads, type Frame } from '../plan'
 import { routerAt, phones } from '../model'
 import { pilotKeys, ash, brass, chalk, ink, oak, walnut, type Host, type Palette } from './forms'

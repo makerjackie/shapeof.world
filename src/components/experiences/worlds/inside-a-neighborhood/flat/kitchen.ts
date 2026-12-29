@@ -1,7 +1,6 @@
-import * as T from 'three'
-import { ball, box, group, mesh, pipe, rod, shade, type Ink } from '../kit'
-import { port, type P } from '../plan'
-import { ash, brass, chalk, cup, disc, ink, ivory, oak, plant, profile, shell, table, TAU, walnut, type Host, type Palette } from './forms'
+import { ball, box, group, pipe, rod, shade } from '../kit'
+import { port } from '../plan'
+import { ash, brass, chalk, cup, disc, ink, oak, plant, profile, shell, table, TAU, walnut, type Host, type Palette } from './forms'
 
 /** The sink bowl is inset into a cut-out worktop. */
 function sink(parent:Host,p:Palette){

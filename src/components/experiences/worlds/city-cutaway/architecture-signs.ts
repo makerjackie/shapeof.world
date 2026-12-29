@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { randomSequence, type UV } from './architecture-batch'
+import { lampLight } from './architecture-light'
 
 function panel(x: number, y: number, w: number, h: number): UV {
   return [(x + 3) / 1024, 1 - (y + h - 3) / 1024, (x + w - 3) / 1024, 1 - (y + 3) / 1024]
@@ -170,5 +171,5 @@ export function streetPrint() {
   const map = new T.CanvasTexture(sheet)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  return new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  return lampLight(new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide }), true)
 }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { bake, ball, box, group, mat, mesh, pipe, rod, shade } from '../kit'
 import { port, type P, type Frame } from '../plan'
-import { ash, brass, chalk, disc, ink, ivory, oak, plant, profile, random, shell, table, TAU, walnut, type Host, type Palette } from './forms'
+import { ash, brass, chalk, disc, ink, ivory, oak, plant, random, shell, table, TAU, walnut, type Host, type Palette } from './forms'
 
 function tub(parent:Host,p:Palette){
   const [x,,z]=port.tub

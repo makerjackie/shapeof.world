@@ -6,11 +6,11 @@ import { carPose } from './drive'
 import { cockpit } from './cabin'
 
 const rim=0xc4cfce, tire=0x1d2428, black=0x10202a, wind=0x264454, shell=0xffffff
-const paints=[0xe6e1d7,0x536774,0xd7e4df,0xe5e8e7,0x384456,0x336868,0xc77b59,0xb7c0c0,0xf9f0de,0xa3adba,0x596969,0x9f4342,0x213742]
+export const paints=[0xe6e1d7,0x536774,0xd7e4df,0xe5e8e7,0x384456,0x336868,0xc77b59,0xb7c0c0,0xf9f0de,0xa3adba,0x596969,0x9f4342,0x213742]
 type Station=[z:number,half:number,sill:number,top:number]
 
 /** Body and trim share sections. The paint can vary at each parking space. */
-function carShapes(estate:boolean,hero=false) {
+export function carShapes(estate:boolean,hero=false) {
   const body=new Faces(), trim=new Faces()
   const length=estate?2.29:2.23
   const tail=estate?1.6:1.45

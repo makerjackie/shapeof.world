@@ -68,11 +68,6 @@ export function stairSystem(parent:T.Group, floors:number[], detailed:boolean){
   return base
 }
 
-/** The full-height stack has a paired outline of landings. The landing near the visitor has finer treads. */
-export function flightStack(parent:T.Group){
-  return stairSystem(parent,Array.from({length:LEVELS+1},(_,f)=>f),false)
-}
-
 export function floorStair(parent:T.Group,basement:boolean) {
   const base=group(parent)
   stairSystem(base,[basement?0:1],true)

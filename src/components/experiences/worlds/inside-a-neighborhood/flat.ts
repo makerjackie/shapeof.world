@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { bake, box, group, mesh, softSpot } from './kit'
 import { CH, DECK, type Assembly, type Frame } from './plan'
-import { floorArea } from './flat/area'
 import { condenser } from './flat/condenser'
 import { createCeiling } from './flat/ceiling'
 import { dressNorth, dressSide } from './flat/dressing'
@@ -65,7 +64,6 @@ export function createFlat():Assembly {
   const walls=createWalls(root,inks)
   const roof=createCeiling(root,inks)
   const outdoor=condenser(root)
-  const measure=floorArea(root)
   const fit=group(root)
   const items=group(fit)
   living(items,inks)
@@ -88,7 +86,7 @@ export function createFlat():Assembly {
     root,
     update(v){
       root.position.y=v.y
-      floor(v); walls(v); roof(v); outdoor(v); measure(v)
+      floor(v); walls(v); roof(v); outdoor(v);
       fit.visible=v.peel<.18&&(!(v.mask&CH.structure)||v.step==='weight')
       fit.position.y=4.52*v.explode
       closet.visible=!(v.target[0]>2.61&&v.target[2]<-1.4&&v.camera[2]>-1.46&&v.camera[1]-v.y<5.5)

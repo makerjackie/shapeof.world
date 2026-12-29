@@ -142,6 +142,7 @@ function person(w: Wardrobe, s: Street, x: number, z: number, yaw: number, size:
   const looking = seated || pose === 'phone' || pose === 'books'
   const indoor = pose === 'books' || pose === 'counter'
   const lower = w.joint(), upper = w.joint(), bag = walking ? w.joint() : upper
+  const umbrella = parasol ? w.joint() : -1
   const skin = [0xc7895d,0xdb9971,0xad7759,0xdba07a][variant % 4]
   const hair = variant % 3 ? 0x241c1a : 0x101922
   const denim = [0x273a4f,0x333442,0x394652,0x222933][variant % 4]
@@ -207,7 +208,11 @@ function person(w: Wardrobe, s: Street, x: number, z: number, yaw: number, size:
     }
   }
   w.slot = upper
-  if (parasol) w.canopy(.179,2.063,.231,parasol)
+  if (parasol) {
+    w.slot = umbrella
+    w.canopy(.179,2.063,.231,parasol)
+    w.slot = upper
+  }
   if (variant % 3 === 0 && !indoor && !seated) {
     w.loft([0,1,-.166], 0x483d32, [[0,.1,.047],[.065,.139,.098],[.313,.124,.094],[.37,.094,.063],[.38,.001,.001]])
     for (const side of [-1,1]) w.segment([side*.117,1.39,-.081],[side*.143,1.17,.116],.018,.021,0x544638)
@@ -244,7 +249,7 @@ function person(w: Wardrobe, s: Street, x: number, z: number, yaw: number, size:
   const root = matrices[lower], body = matrices[upper]
   const speed = .907 / size
   const direction = Math.sign(yaw)
-  return (t: number) => {
+  return (t: number, raining: boolean) => {
     const cycle = t * speed
     const breathing = Math.sin(t * 1.76 + variant)
     const hipY = walking ? .898 - .021 * Math.cos(cycle * tau * 2) : .909
@@ -252,6 +257,7 @@ function person(w: Wardrobe, s: Street, x: number, z: number, yaw: number, size:
     root.copy(rest).setPosition(px,offset,z)
     body.makeRotationY(walking ? .084 * Math.sin(tau * cycle) : .037 * breathing)
     body.setPosition(.009 * breathing,hipY - .909 + .006 * breathing,0).premultiply(root)
+    if (parasol) raining ? matrices[umbrella].copy(body) : matrices[umbrella].makeScale(0, 0, 0)
     if (walking) {
       const shoulder = -.232 * Math.sin(cycle * tau - Math.PI * .5)
       matrices[bag].makeRotationX(shoulder)
@@ -299,9 +305,9 @@ export function commuters(parent: T.Group, s: Street, mobile: boolean) {
     person(rack, s, 15.38,-8.2,-.51,1.045,'umbrella',0x4a7499,6,0x2b3f55),
   )
   rack.finish(parent)
-  const update = (t: number) => {
-    for (const move of poses) move(t)
+  const update = (t: number, raining: boolean) => {
+    for (const move of poses) move(t, raining)
   }
-  update(0)
+  update(0, false)
   return update
 }

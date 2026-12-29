@@ -61,15 +61,15 @@ export function crestSheet(parent: T.Object3D) {
         float edge=abs(x)+.078*(swell-.5);
         float extent=1.-smoothstep(.79,1.,edge);
         extent*=smoothstep(-8.25,-6.1,s+.28*sin(13.*x));
-        float strand=current(vec2(x*26.+1.8*swell,phase*1.45));
-        float ripple=current(vec2(x*51.+2.*strand,(phase+.62*seconds)*4.5));
-        float white=smoothstep(.57,.88,strand*.65+.35*ripple);
+        float strand=current(vec2(x*23.+1.3*swell,phase*.46));
+        float ripple=current(vec2(x*44.+2.*strand,(phase+.62*seconds)*1.5));
+        float white=smoothstep(.56,.84,strand*.6+.4*ripple);
         float grate=min(abs(s-.22),37.57-s);
         float breaking=1.-smoothstep(.02,.54,grate+.3*(ripple-.5));
         float froth=white*(.24+.63*run)+breaking*(.12+.47*ripple);
-        vec3 tint=mix(vec3(.012,.185,.28),vec3(.06,.56,.72),.62*swell+.38*strand);
-        vec3 color=mix(tint,vec3(.8,.96,1.),min(1.,froth));
-        float alpha=extent*(.31+.15*run+.18*swell+.3*froth)*sqrt(discharge);
+        vec3 tint=mix(vec3(.012,.075,.105),vec3(.075,.26,.33),.62*swell+.38*strand);
+        vec3 color=mix(tint,vec3(.50,.68,.74),min(1.,froth));
+        float alpha=extent*(.20+.06*run+.16*swell+.42*froth)*sqrt(discharge);
         gl_FragColor=vec4(color,alpha);
         #include <colorspace_fragment>
       }`,

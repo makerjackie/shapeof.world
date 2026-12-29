@@ -39,31 +39,3 @@ export function teardown(part:Assembly){
   part.root.removeFromParent()
   release(part.root)
 }
-export class XRay {
-  private original=new Map<T.Mesh,T.Material|T.Material[]>()
-  private skins=new Map<string,T.Material>()
-  private active=false
-  show(root:T.Object3D,show:boolean) {
-    if(!show&&!this.active)return
-    this.active=show
-    if(!show){this.restore();return}
-    root.traverseVisible(obj=>{
-      if(!(obj instanceof T.Mesh)||obj.userData.stay||this.original.has(obj))return
-      const m=Array.isArray(obj.material)?obj.material[0]:obj.material
-      if(!m || m.userData.stay)return
-      const key=[!!m.vertexColors,!!m.transparent,m.side].join(':')
-      let skin=this.skins.get(key)
-      if(!skin){
-        skin=new T.MeshStandardMaterial({color:m.vertexColors?0xb9cdda:0x7799b5,roughness:.78,metalness:.05,
-          vertexColors:!!m.vertexColors,transparent:true,opacity:m.transparent?.075:.34,depthWrite:true,side:T.FrontSide})
-        this.skins.set(key,skin)
-      }
-      this.original.set(obj,obj.material)
-      obj.material=skin
-    })
-  }
-  restore(){
-    this.original.forEach((mat,obj)=>{obj.material=mat});this.original.clear()
-  }
-  dispose(){this.restore();this.skins.forEach(m=>m.dispose());this.skins.clear()}
-}

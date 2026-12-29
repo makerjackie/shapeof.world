@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ball, box, group, mat, mesh, pipe, rod, shade, type Ink } from '../kit'
+import { ball, box, group, mat, pipe, rod, shade, type Ink } from '../kit'
 import { port, type P } from '../plan'
 import {
   ash, book, brass, chalk, cup, cushion, disc, ink, ivory, oak, plant, profile, sheet, shell, table,

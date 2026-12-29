@@ -1,169 +1,99 @@
 import type { ExperienceTextTranslator } from '~/i18n/experience'
+import type { Layer } from './focus'
 import { responses } from './model'
 import { timeLabel, type Replay } from './replay'
 
 export const steps = [
   {
-    id: 'street', chapter: 'street',
-    title: '拆开一座城市',
-    description: '车轮溅起的水，最后去了哪里？',
-    kicker: '潮湾 · 傍晚六点',
-    note: '潮湾是一座虚构的滨海城市，街道、设备与天空均为原创三维场景。开场车速放慢约 3 倍。',
+    id: 'street', chapter: 'cut',
+    title: '切开一座城',
+    description: '你每天走的路，下面还有三十多米。',
+    kicker: '潮湾 · 一个晴天',
+    note: '潮湾是一座虚构的滨海城市。地层顺序参考深圳沿海。街道、楼房、管线和地铁都是原创的三维场景。',
   },
   {
-    id: 'slice', chapter: 'street',
-    title: '掀起整条街',
-    description: '车还在开，脚下的列车也没停。拖动滑杆，或点一处跟进去。',
-    kicker: '地面与地下',
-    note: '街面最多抬起 9.6 米。为了看清走向，管线被分层拉开，管径、楼间距和跨城距离都是示意。点发光的管线可以直接跟进。',
+    id: 'slice', chapter: 'cut',
+    title: '一层一层往下走',
+    description: '拖动滑杆，走到哪一层，哪一层就亮起来。',
+    kicker: '路面到岩石',
+    note: '管线从上到下的次序照着国家标准排。为了看清楚，管子之间的距离拉开了，管径大约放大了一倍。真实的街道里，它们挤在路面下两三米之内。',
   },
   {
-    id: 'inlet', chapter: 'water',
-    title: '雨水从这里下去',
-    description: '路面微微倾斜，水沿路缘流进雨水口。穿过箅子，它还得靠落差往下走。',
-    kicker: '雨水口',
-    note: '箅子拦住大块杂物，细沙和污染物仍可能随水流走。分流街区的雨水管和污水管各走各的。',
+    id: 'lamp', chapter: 'lines',
+    title: '一条街，共用一根电缆',
+    description: '电从地下来，进了绿色的变电箱，再分给路灯、店铺和红绿灯。',
+    kicker: '电力电缆',
+    action: '断掉这条街的电',
+    after: '灯全灭了，车慢慢挪。地铁另有电源，还亮着。',
+    undo: '送上电',
+    note: '黄色光点只表示电往哪边送，走得比真实慢得多。地铁由自己的变电所供电，重要设备还接着第二路电源，街上停电不会让它立刻停下。',
   },
   {
-    id: 'outfall', chapter: 'water',
-    title: '到了河边，水能出去吗？',
-    description: '河水较低时，雨水靠落差排出。试着把外河水位抬高。',
-    kicker: '河岸排口',
-    action: '模拟涨潮',
-    after: '潮位高，重力排水变慢。集水池水位升高后，泵把水抽到河里。',
-    undo: '模拟退潮',
-    note: '这里画的是有潮汐影响的低洼片区。止回装置限制倒灌，泵站在外排受阻、集水池水位升高时帮忙。别的街区可能只靠重力。',
-  },
-  {
-    id: 'tap', chapter: 'water',
-    title: '龙头里的水从哪儿来？',
-    description: '拧开龙头，管网里的压力把清水送出来。顺着蓝管，逆着水流去找源头。',
-    kicker: '街角饮水台',
+    id: 'tap', chapter: 'lines',
+    title: '干净的水靠压力，脏水靠坡度',
+    description: '蓝管里的水一直被顶着，龙头一开就往上冲。棕色的管子稍稍倾斜，脏水自己往低处流。',
+    kicker: '给水管和污水管',
     action: '拧开龙头',
-    after: '清水从蓝管来。流进水盆的废水，另有一根管道接走。',
+    after: '蓝管把水推上来。流进水盆的水，顺着棕管慢慢走掉。',
     undo: '关上龙头',
-    note: '水厂送出的水已经过处理。管网维持水压，高楼还可能需要二次加压。蓝光的方向始终朝向用户。',
+    note: '给水管整条都有压力，所以可以跟着路面起伏。污水管大多不加压，只能一路往低处铺，越走越深，深到一定程度就要用泵提上来。',
   },
   {
-    id: 'source', chapter: 'water',
-    title: '水库和龙头之间',
-    description: '水库调蓄原水。水厂让杂质结团沉下去，再过滤、消毒，最后加压送出。',
-    kicker: '水库与净水厂',
-    note: '滨海城市也能从远处引水，先在水库调蓄。这里只展示一条简化的常规净水流程，实际工艺随原水水质而变。',
+    id: 'pile', chapter: 'deep',
+    title: '楼站在石头上',
+    description: '地下室底下是软土，托不住楼。桩一直伸到硬岩里，把重量交给石头。',
+    kicker: '桩基础',
+    action: '把桩截短',
+    after: '桩尖停在软土里，楼就往下沉，还会歪。画里的沉降放大了很多倍。',
+    undo: '把桩打到岩石',
+    note: '桩身四周的摩擦和桩尖下的岩石一起托住楼。真实的沉降通常以毫米计，这里放大到能一眼看出来。',
   },
   {
-    id: 'sewer', chapter: 'water',
-    title: '用过的水，另走一条路',
-    description: '这条街雨污分流。废水进污水厂，微生物在曝气池里分解有机物。',
-    kicker: '污水处理',
-    note: '曝气提供氧气。随后沉淀分离污泥，处理后的水还要满足相应标准才能排放或再利用。画面省略了部分处理环节。',
+    id: 'metro', chapter: 'deep',
+    title: '最忙的一层在二十米下',
+    description: '一节节混凝土圆环拼成隧道，列车从管线和楼桩之间穿过去。',
+    kicker: '地铁',
+    action: '到早高峰',
+    after: '车一趟接一趟，站台站满了人，牵引用电也跟着涨。',
+    undo: '回到平时',
+    note: '隧道由盾构机一边挖一边拼出来。深圳地铁 1 号线工作日早高峰，最短 1 分 55 秒来一趟车。画面里的时间压缩过。',
   },
   {
-    id: 'lamp', chapter: 'power',
-    title: '顺着路灯找电',
-    description: '电缆通到街边的箱式变电站。电压逐级降低，才送到灯具。',
-    kicker: '配电支路',
-    action: '断开这盏灯',
-    after: '这盏灯暗了。水泵和地铁有各自的供电支路，这个开关管不到它们。',
-    undo: '重新点亮',
-    note: '金色光点表示能量传递方向。交流电网接着多种电源，不能从一盏灯认定哪座电厂在供电。',
-  },
-  {
-    id: 'generator', chapter: 'power',
-    title: '谁在转动发电机？',
-    description: '沿电网追到一座电厂。蒸汽推动汽轮机，它和发电机共用一根轴。',
-    kicker: '汽轮发电机',
-    action: '打开机壳',
-    after: '转子磁场扫过定子线圈，磁通变化感应出电压。电网还接着别的电源。',
-    undo: '合上机壳',
-    note: '转子提供旋转磁场，绕在铁芯里的定子线圈保持不动。转动和电能标记均为慢速示意，机组不按实际频率运行。',
-  },
-  {
-    id: 'cooling', chapter: 'power',
-    title: '把热带回冷站',
-    description: '冷冻水去楼里吸热，再沿另一根管道回到冷站。看看白天用上夜里制的冰会怎样。',
-    kicker: '区域供冷',
-    action: '用蓄冰供冷',
-    after: '冰融化时吸热，白天的制冷机少用电。循环泵还在工作。',
-    undo: '只用制冷机',
-    note: '参考深圳前海部分楼群。假设供回水 7 和 12 °C，流量 12 kg/s，制冷性能系数 5，泵耗电 8 kW。蓄冰分担六成负荷，夜间制冰也耗电。',
-  },
-  {
-    id: 'gas', chapter: 'power',
-    title: '灶前还要降一次压',
-    description: '天然气从城市管网进来。调压器稳住下游压力，燃气表记录用了多少。',
-    kicker: '燃气调压',
-    action: '点火做饭',
-    after: '用气量上升，调压器开度随之变化。燃气表的读数开始增加。',
-    undo: '关火',
-    note: '天然气沿途分级降压。为看清连接，厨房、表具和调压器移到同一剖面，位置和尺寸为示意。表盘加速显示累计用量。',
-  },
-  {
-    id: 'fiber', chapter: 'routes',
-    title: '消息走的另一条路',
-    description: '手机用无线信号连上基站。再往远处走，这里靠埋在街下的光纤。',
-    kicker: '通信回传',
-    action: '发出一条消息',
-    after: '信息沿光纤送进机房，回应再传回来。沿途设备也需要电。',
-    undo: '再发一条',
-    note: '光纤埋在地下，街边基站用天线收发无线电波。信息往返按慢速示意。备用电池能短时供电，通信还要有通畅的回传链路。',
-  },
-  {
-    id: 'metro', chapter: 'routes',
-    title: '列车头顶还有一座城',
-    description: '列车用牵引电。车站另有动力和照明电源，低处的集水井配着排水泵。',
-    kicker: '地铁站台',
-    action: '升起挡水板',
-    after: '挡水板把路面积水隔在入口外。站内渗入的水要另行收集、抽走。',
-    undo: '收起挡水板',
-    note: '挡水板减少地面来水，排水泵处理进入站内的水。它们和街道雨水泵各自工作。站内主要排水设备有更高的供电可靠性要求。',
-  },
-  {
-    id: 'waste', chapter: 'routes',
-    title: '从小车换到大车',
-    description: '分类后的其他垃圾送来转运。压缩挤走空隙，重量并没有消失。',
-    kicker: '垃圾转运站',
-    action: '压缩装车',
-    after: '大车把压紧的垃圾运往处理厂。厨余垃圾和可回收物另有去处。',
-    undo: '再装一车',
-    note: '小车灵活，便于沿街收集。转运后让大车跑远路。这里跟随的是已分类的其他垃圾，压缩、装箱和运输被加速。',
-  },
-  {
-    id: 'furnace', chapter: 'routes',
-    title: '垃圾也能发电？',
-    description: '抓斗把垃圾送进炉里。燃烧的热量把水变成蒸汽，推动汽轮机发电。烟气要净化，灰渣另行处置。',
-    kicker: '能源生态园',
-    note: '储坑把收运和连续处理错开。锅炉的蒸汽给汽轮机做功，烟气经过净化和监测，飞灰与炉渣分别处理。',
-  },
-  {
-    id: 'storm', chapter: 'storm',
-    title: '雨水口被落叶挡住了',
-    description: '清走落叶，看入口流量和路面水深，哪个先变？',
-    kicker: '暴雨实验 · 时间 ×30',
+    id: 'storm', chapter: 'rain',
+    title: '下大雨，先看雨水口',
+    description: '落叶堵住了铁箅子，水下不去，只能留在路上。',
+    kicker: '一场 15 分钟的大雨',
     action: '清走落叶',
-    after: '入口通了，水还得有地方去。下一步，追到河边。',
-    undo: '让落叶堆回去',
-    note: '按 4,320 平方米汇水区演算。道路先蓄水，再向周围漫流。交通减速和入口挡板是这个街区的演示规则，不能作通行依据。',
+    after: '水一下子灌进竖井，再沿着大管子往河边跑。',
+    undo: '落叶又堵上',
+    note: '按 4,320 平方米的街区演算。两次用的是同一场雨，只差在落叶。水深上限是路缘的高度。',
   },
   {
-    id: 'tide', chapter: 'storm',
-    title: '入口通了，还积水？',
-    description: '同一场雨，高潮压住了排口。只改潮位，再看路面。',
-    kicker: '强降雨 · 时间 ×30',
-    action: '对比低潮',
-    after: '外排先加快。路面要退水，流入雨水口的水还得超过新增径流。',
-    undo: '对比高潮',
-    note: '集水池最多存 16 立方米。存到 8 立方米启泵，降到 3.2 立方米停泵。调低潮位只改变排水能力，不会把积水直接抹去。',
+    id: 'tide', chapter: 'rain',
+    title: '河水太高，水出不去',
+    description: '涨潮时河面高过排水口，盖板被压住，雨水只能等泵来抽。',
+    kicker: '同一场雨',
+    action: '换成退潮',
+    after: '河面降下去，盖板自己打开，雨水顺着坡流进河里。',
+    undo: '换回涨潮',
+    note: '排水口上的盖板只能往外开，防止河水倒灌进来。集水井蓄到一半，泵就会启动。',
   },
   {
-    id: 'return', chapter: 'storm',
-    title: '雨停了，城市还在忙',
-    description: '路上看得见的这滩水，连着地下的管道、泵站的电和车站的入口。',
-    kicker: '潮湾 · 雨后',
-    action: '看整座城',
-    after: '水库给街区送水，电网给泵站供电。点一个地点，沿着它的线路再走一遍。',
-    undo: '回到街角',
-    note: '一处入口、管道或排口都可能限制排水。只有沿着水、电和信息走一遍，才看得见它们如何协作。',
+    id: 'outfall', chapter: 'rain',
+    title: '高潮加大雨，全靠两台泵',
+    description: '泵把水从井底提到河里，路面还是干的。现在把它们关掉试试。',
+    kicker: '潮湾泵站',
+    action: '关掉水泵',
+    after: '水一路漫到地铁口，挡板升了起来。泵一停，整条街都跟着停。',
+    undo: '重新开泵',
+    note: '雨一直按每小时 64 毫米下，时间加快 60 倍。车速和挡板的动作是这个街区的演示规则，不能当成通行依据。',
+  },
+  {
+    id: 'return', chapter: 'rain',
+    title: '脚下还有这么多',
+    description: '雨停了。随便点一处，再下去看看。',
+    kicker: '雨后',
+    note: '楼、管线、地铁和泵站分属不同的人管，却挤在同一块地里。动其中一处，别处多半也会跟着动。',
   },
 ] as const
 
@@ -173,38 +103,35 @@ export type Stop = { id: StepId; chapter: Chapter; title: string; description: s
 export const ids = steps.map(s => s.id)
 export const story = Object.fromEntries(steps.map(s => [s.id, s])) as Record<StepId, Stop>
 
+/** The walk down. Depth is measured from the road surface, in metres. */
+export const floors: { layer: Layer; name: string; line: string; depth: number; step: StepId }[] = [
+  { layer: 'road', name: '路面', line: '沥青下面垫着几层碎石，把车的重量摊开。', depth: .5, step: 'slice' },
+  { layer: 'fiber', name: '通信', line: '光缆最细，拐弯也最容易。碰上大管子，都是它绕开。', depth: 1.36, step: 'slice' },
+  { layer: 'power', name: '电力', line: '几根电缆裹在混凝土里，免得被铲子碰到。', depth: 2.08, step: 'lamp' },
+  { layer: 'gas', name: '燃气', line: '黄色的钢管送天然气，要离别的管子远一点。', depth: 2.78, step: 'slice' },
+  { layer: 'water', name: '给水', line: '干净的水一直带着压力，等你拧开龙头。', depth: 3.62, step: 'tap' },
+  { layer: 'storm', name: '雨水', line: '最粗的一根，平时几乎是空的，等着下雨。', depth: 5.4, step: 'storm' },
+  { layer: 'sewer', name: '污水', line: '它要一路往低处流，所以埋在管线的最底下。', depth: 7.5, step: 'tap' },
+  { layer: 'soil', name: '软土和黏土', line: '海边的泥、黄色的黏土、沙，再往下是红土。', depth: 13, step: 'pile' },
+  { layer: 'metro', name: '地铁', line: '车站和隧道绕开管线，走在更深的地方。', depth: 20.4, step: 'metro' },
+  { layer: 'pile', name: '楼的桩', line: '桩穿过软土，一直伸到石头里。', depth: 27, step: 'pile' },
+  { layer: 'rock', name: '花岗岩', line: '到了这里才是石头。整座城都压在它上面。', depth: 32, step: 'pile' },
+]
+export function floorAt(p: number) {
+  const x = Math.min(1, Math.max(0, p)) * (floors.length - 1)
+  const i = Math.min(floors.length - 2, Math.floor(x)), f = x - i
+  return { ...floors[Math.round(x)], metres: floors[i].depth + (floors[i + 1].depth - floors[i].depth) * f }
+}
+
 /** Use measured differences in the paused caption. Before the event, the
- * two traces legitimately coincide. Pump timing is the first 1 s reading. */
+ * two traces legitimately coincide. */
 export function pausedFinding(replay: Replay, tide: boolean, tx: ExperienceTextTranslator) {
   const { second, baseline, changed } = replay
   const mark = tide ? replay.lowAt : replay.clearAt
-  if (!changed || mark === undefined) return
-  if (second < mark) {
-    return tx(tide ? 'B 组在 {time} 退潮，此前两组相同。' : 'B 组在 {time} 清障，此前两组相同。')
-      .replace('{time}', timeLabel(mark))
-  }
+  if (!changed || mark === undefined || second < mark) return
   const a = baseline[second], b = changed[second]
-  const extra = tide ? b.outletRate - a.outletRate : b.inletRate - a.inletRate
-  if (second === mark && extra > 0) {
-    return tx(tide ? '水深没变，B 组每秒多排 {flow} 升水。' : '水深没变，B 组入口每秒多收 {flow} 升水。')
-      .replace('{flow}', String(Math.round(extra * 1000)))
-  }
   const shallower = responses(a).depthMm - responses(b).depthMm
-  if (shallower <= 0) {
-    if (responses(a).spill && responses(b).spill) return tx('两组都漫过了路缘，水深上限为 190 mm。')
-    return tx('水深暂时一样，看看集水池里差了多少水。')
-  }
-  if (tide) {
-    return tx(b.pumpRate > 0 ? '低潮组浅 {depth} mm，泵还在抽水。' : '低潮组浅 {depth} mm，此刻只靠重力排水。')
-      .replace('{depth}', String(shallower))
-  }
-  const first = changed.find(row => row.pumping)
-  if (first && second < first.time) {
-    return tx('B 组约在 {time} 蓄到 8 m³，泵才会启动。').replace('{time}', timeLabel(first.time))
-  }
-  if (first) {
-    return tx('B 组约在 {time} 启泵，此刻比 A 组浅 {depth} mm。')
-      .replace('{time}', timeLabel(first.time)).replace('{depth}', String(shallower))
-  }
-  return tx('清障组比堵塞组浅 {depth} mm。').replace('{depth}', String(shallower))
+  if (shallower <= 0) return
+  return tx(tide ? '到 {time}，退潮时路上的水比涨潮时浅 {depth} 毫米。' : '到 {time}，清了落叶的路比没清的浅 {depth} 毫米。')
+    .replace('{time}', timeLabel(second)).replace('{depth}', String(shallower))
 }

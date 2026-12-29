@@ -20,7 +20,7 @@ type SceneProps={
   sample:(water:Drainage)=>void
   advanceStorm:(visit:number,seconds:number)=>void
   pick:(id:StepId)=>void
-  hold:(view:View,spread:number)=>void
+  hold:(view:View)=>void
 }
 
 export function Scene(props:SceneProps) {
@@ -36,7 +36,8 @@ export function Scene(props:SceneProps) {
   useShareCapture(useCallback(()=>read.current(),[]))
   const {guide,pick}=props
   const reduced=useWorldReducedMotion()
-  const targets=pointsFor(guide)
+  const [upright,setUpright]=useState(()=>typeof innerWidth==='number'&&innerWidth<innerHeight*.96)
+  const targets=pointsFor(guide,upright)
   const latest=useRef({...props,targets,reduced})
   latest.current={...props,targets,reduced}
 
@@ -58,9 +59,9 @@ export function Scene(props:SceneProps) {
       const city=district(canvas,mobile)
       const fine=new Fine(.43)
       const labels=markers(root)
-      let w=0,h=0,dpr=0,at=0,ready=false
-      let throttled=1,count=0,late=0,fast=0
-      let sampleAt=-1,spread=0,wait=0,elapsed=0
+      let w=0,h=0,dpr=0,at=0,ready=false,stale=false
+      let throttled=1,count=0,late=0,fast=0,still=0
+      let sampleAt=-1,wait=0,elapsed=0
       let previous=latest.current.guide
       let parked: { guide: Guide; view: View; reduced: boolean } | undefined
       const resize=()=>{
@@ -70,16 +71,19 @@ export function Scene(props:SceneProps) {
         const max=Math.sqrt((mobile?1.68e6:3.54e6)/(w*h))
         dpr=fine.ratio(w,h,Math.min(devicePixelRatio||1,mobile?1.84:1.64,max)*throttled)
         d.resize(w,h)
+        setUpright(w<h*.96)
         city.resize(w,h,dpr)
         labels.update()
       }
-      const observer=new ResizeObserver(resize)
+      // Setting the size of a canvas wipes it, so that waits for the start of the next frame.
+      const later=()=>{stale=true}
+      const observer=new ResizeObserver(later)
       observer.observe(canvas)
       resize()
       const release=gestures(canvas,d,(x,y)=>{
         const hit=city.pick(x,y)
         if(hit)latest.current.pick(hit)
-      },v=>latest.current.hold(v,spread))
+      },v=>latest.current.hold(v))
       const rest=()=>{parked=undefined;at=elapsed=0;fine.rest();count=late=0}
       const unsubscribe=subscribeWorldPlayback({onResume:rest,onPause:rest})
       const visible=()=>{
@@ -100,24 +104,25 @@ export function Scene(props:SceneProps) {
       }
       canvas.addEventListener('webglcontextlost',lost)
       document.addEventListener('visibilitychange',visible)
-      window.addEventListener('resize',resize)
+      window.addEventListener('resize',later)
       const density=(s:number)=>{
-        if(fine.tick(s))resize()
+        if(fine.tick(s))later()
         if(fine.on || s<=0||s>.22)return
         if(s>.034)late++
         if(++count>=48){
           if(late>15 && throttled>.65){
             throttled=Math.max(.65,throttled*.836)
-            resize()
+            later()
           }
           fast=late<2?fast+1:0
-          if(fast>=8 && throttled<1){throttled=Math.min(1,throttled+.09);fast=0;resize()}
+          if(fast>=8 && throttled<1){throttled=Math.min(1,throttled+.09);fast=0;later()}
           count=late=0
         }
       }
       function render(now:number) {
         if(!running||document.hidden)return
         try {
+          if(stale){stale=false;resize()}
           const live=latest.current
           const settings=live.guide
           const seconds=at?Math.max(0,(now-at)/1000):0
@@ -141,9 +146,9 @@ export function Scene(props:SceneProps) {
           }
           const delta=Math.min(seconds,.068)
           const {f,moving,manual}=d.tick(settings,delta,live.reduced)
-          spread=f.cut
           const paused=!!settings.replay && !settings.running
-          const {trainX,r}=city.paint(d.view,f,moving||manual||paused)
+          if(!paused||moving)still=0
+          const {trainX,r}=city.paint(d.view,f)
           fine.show(city.renderer)
           if(!ready){
             canvas!.dataset.ready='true'
@@ -165,19 +170,19 @@ export function Scene(props:SceneProps) {
                 live.advanceStorm(settings.visit,whole)
               }
             }
-          } else if(experiment(f.stage) && (sampleAt<0 || now-sampleAt>143)){
+          } else if((experiment(f.stage)||f.stage==='outfall') && (sampleAt<0 || now-sampleAt>143)){
             sampleAt=now
             live.sample(d.water)
           }
           live.audio.update({
             scene:settings.gate?'entrance':watchpoint(settings),barrier:f.rise,depth:f.pond,
-            cut:f.cut,distance:f.distance,rain:f.rain,pump:f.pump,slow:f.slow,
+            distance:f.distance,rain:f.rain,pump:f.pump,slow:f.slow,
             waterFlow:watchpoint(settings)==='tide'?d.water.outletRate/(catchment.gravity+catchment.pump):f.flow,
             paused:experiment(f.stage)&&!settings.running,
             train:trainX-d.view[0],proximity:Math.min(1,16/Math.max(1,r)),
-            action:f.action,elapsed:f.elapsed,
+            action:f.action,
           })
-          if(paused && !moving && wait<=0 && f.cut===1)parked={guide:settings,view:d.view,reduced:live.reduced}
+          if(paused && !moving && wait<=0 && ++still>40)parked={guide:settings,view:d.view,reduced:live.reduced}
           density(seconds)
           handle=requestWorldFrame(render)
         } catch(e){fail(e)}
@@ -185,7 +190,7 @@ export function Scene(props:SceneProps) {
       read.current=()=>{
         if(!running||!ready)return null
         const {f}=d.tick(latest.current.guide,0,latest.current.reduced)
-        city.paint(d.view,f,true)
+        city.paint(d.view,f)
         fine.show(city.renderer)
         return canvas.toDataURL('image/jpeg',.92)
       }
@@ -194,7 +199,7 @@ export function Scene(props:SceneProps) {
         unsubscribe()
         release()
         document.removeEventListener('visibilitychange',visible)
-        window.removeEventListener('resize',resize)
+        window.removeEventListener('resize',later)
         canvas.removeEventListener('webglcontextlost',lost)
         labels.dispose()
         city.dispose()
@@ -212,8 +217,8 @@ export function Scene(props:SceneProps) {
 
   return <>
     <canvas key={attempt} ref={ref} className="city-scene" aria-label={tx('城市剖面')} data-scene={guide.step} />
-    <div className={guide.step==='return'&&guide.acted?'city-points city-map':'city-points'} ref={pins} data-experience-overlay="true">
-      {targets.map(([id,name])=><span key={id+name}><Pin label={tx(name)} always={targets.length>1} onClick={()=>pick(id)}/></span>)}
+    <div className="city-points city-map" ref={pins} data-experience-overlay="true">
+      {targets.map(([id,name])=><span key={id+name}><Pin label={tx(name)} always onClick={()=>pick(id)}/></span>)}
     </div>
     {fault&&<div className="city-fault" role="alert">
       <p>{tx('三维画面暂时无法显示。')}</p>

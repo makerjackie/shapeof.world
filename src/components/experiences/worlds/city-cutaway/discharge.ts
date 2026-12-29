@@ -5,6 +5,8 @@ import { ripples } from './ripples'
 /** The free surface and jets use the same world-space impact coordinates.
  * Two pumps discharge vertically. Flow out of the flap is a horizontal jet.
  * Distances, time and apparent volume are compressed for the section. */
+export const SPOUT_Y=7.5, OUTLET_Y=3.42
+export const PUMPS:[x:number,z:number][]=[[54.6,7.7],[57.7,8.9]]
 export function waterSheet(width:number,depth:number,river=true) {
   const mat=new T.ShaderMaterial({
     uniforms:{time:{value:0}, size:{value:new T.Vector2(width,depth)}, power:{value:new T.Vector2()}},
@@ -46,25 +48,23 @@ export function waterSheet(width:number,depth:number,river=true) {
         float pattern=.34*longWave+.51*crest+.15*detail;
         float face=pow(1.-clamp(abs(normalize(cameraPosition-world).y),0.,1.),2.);
         float glint=smoothstep(.56,.84,pattern)*(.49+face);
-        vec3 color=mix(vec3(.004,.038,.057),vec3(.024,.128,.136),smoothstep(.17,.75,longWave));
-        color+=vec3(.154,.225,.27)*(face*.69+smoothstep(.23,.81,pattern)*.22);
-        color+=vec3(.59,.77,.8)*glint;
+        vec3 color=mix(vec3(.085,.27,.31),vec3(.17,.42,.45),smoothstep(.17,.75,longWave));
+        color=mix(color,vec3(.52,.72,.80),clamp(face*.62+smoothstep(.23,.81,pattern)*.2,0.,1.));
+        color+=vec3(.34,.38,.36)*glint;
         vec2 impact=vec2(0.);
         float jitter=1.33*(crest-.51)+.29*(detail-.41);
         #ifdef TIDAL
           for(int i=0;i<2;i++){
-            float z=i==0?3.32:5.77;
-            impact+=power.x*breaker(p-vec2(62.175,z),.95,jitter);
+            float z=i==0?7.7:8.9;
+            impact+=power.x*breaker(p-vec2(62.1,z),.95,jitter);
           }
-          impact+=power.y*breaker((p-vec2(63.42,8.396))*vec2(1.,.79),1.05,jitter);
-          float light=(1.-smoothstep(.17,3.3,edge.x))*(1.-smoothstep(.012,.139,abs(fract((p.y+38.)/3.447+jitter*.13+.5)-.5)));
-          color+=vec3(.34,.143,.025)*light*smoothstep(.31,.74,crest);
+          impact+=power.y*breaker((p-vec2(62.6,8.4))*vec2(1.,.79),1.05,jitter);
         #else
-          impact+=power.x*breaker(p-vec2(55.91,5.77),.93,jitter);
-          impact+=power.y*breaker(p-vec2(57.35,3.32),1.36,jitter);
+          impact+=power.x*breaker(p-vec2(54.6,7.7),.93,jitter);
+          impact+=power.y*breaker(p-vec2(57.7,8.9),1.36,jitter);
         #endif
-        color*=.44+.56*depth;
-        color+=vec3(.108,.21,.25)*impact.x*(.57+.64*detail);
+        color*=.8+.2*depth;
+        color+=vec3(.12,.16,.16)*impact.x*(.57+.64*detail);
         color=mix(color,vec3(.748,.932,.94),clamp(impact.y*(.36+.87*detail),0.,1.));
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
@@ -81,13 +81,13 @@ const jets=`
   uniform float time, level, pumping, gravity;
   varying float energy;
   vec3 origin(float i){
-    return i<1.5?vec3(62.175,-1.32,i<.5?3.32:5.77):vec3(61.948,-4.554,8.396);
+    return i<1.5?vec3(62.1,${SPOUT_Y.toFixed(2)},i<.5?7.7:8.9):vec3(61.05,${(OUTLET_Y-.3).toFixed(2)},8.4);
   }
 `
 
 /** Fraying water columns, with ballistic spray where they meet the river. */
 export function discharge(parent:T.Group) {
-  const uniforms={time:{value:0},level:{value:-5.332},pumping:{value:0},gravity:{value:1}}
+  const uniforms={time:{value:0},level:{value:1.5},pumping:{value:0},gravity:{value:1}}
   const grid=new T.BufferGeometry(), coords:number[]=[], faces:number[]=[]
   for(let k=0;k<3;k++)for(let j=0;j<=24;j++)for(let i=0;i<=26;i++){
     const n=coords.length/3
@@ -136,8 +136,8 @@ export function discharge(parent:T.Group) {
         vec3 n=normalize(cross(dFdx(world),dFdy(world)));
         float gleam=pow(1.-abs(dot(n,normalize(world-cameraPosition))),2.);
         float white=smoothstep(.18,.90,ribbon*.68+gleam*.47+bubbles*.36+tex.y*.23);
-        vec3 c=mix(vec3(.016,.146,.181),vec3(.734,.931,.952),white);
-        gl_FragColor=vec4(c,(.46+.36*white+.15*bubbles)*smoothstep(.0,.27,energy));
+        vec3 c=mix(vec3(.18,.52,.63),vec3(.93,.985,1.),white);
+        gl_FragColor=vec4(c,(.6+.3*white+.1*bubbles)*smoothstep(.0,.27,energy));
         #include <colorspace_fragment>
       }
     `,

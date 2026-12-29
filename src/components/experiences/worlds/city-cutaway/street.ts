@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { build, glow, group, PI, seeded, TAU, texture, type Workshop } from './workshop'
+import { build, group, PI, seeded, texture, type Workshop } from './workshop'
 import { fountain } from './fountain'
 import { fallen } from './foliage'
 import { ripples } from './ripples'
@@ -8,103 +8,92 @@ import { makeRain, splash } from './weather'
 import { buildTraffic } from './traffic'
 import { crossingX } from './car-motion'
 import { buildArchitecture } from './architecture'
+import { lampLight } from './architecture-light'
+import { LIFT } from './levels'
 import { clamp, smooth } from './model'
 
-export const LIFT = 9.6
 
 function pavers(parent: T.Object3D) {
   const rand = seeded(4833)
   const map = texture(1024, 512, c => {
-    c.fillStyle = '#394856'; c.fillRect(0,0,1024,512)
+    c.fillStyle = '#a89f90'; c.fillRect(0,0,1024,512)
     for (let j = 0; j < 8; j++) for (let i = -1; i < 10; i++) {
       const x = i * 128 + j%2 * 64, y = j * 64
-      const s = 76 + Math.round(rand()*22)
-      c.fillStyle = 'rgb(' + [s-8,s+5,s+14].join(',') + ')'
+      const s = 196 + Math.round(rand()*20)
+      c.fillStyle = 'rgb(' + [s+3,s-3,s-17].join(',') + ')'
       c.fillRect(x+1,y+1,126,62)
-      c.fillStyle = '#a7b6c2'; c.fillRect(x+2,y+1,125,1)
-      c.fillStyle = '#3c4b57'; c.fillRect(x+1,y+62,126,1)
-      c.fillStyle = '#8696a2'; c.fillRect(x+1,y+1,1,62)
+      c.fillStyle = '#e4ddcf'; c.fillRect(x+2,y+1,125,1)
+      c.fillStyle = '#9d9484'; c.fillRect(x+1,y+62,126,1)
     }
     const img = c.getImageData(0,0,1024,512)
     for(let i=0;i<img.data.length;i+=4) {
-      const v = (rand()+rand()-1)*43
+      const v = (rand()+rand()-1)*20
       for(let j=i;j<i+3;j++)img.data[j]+=v
     }
     c.putImageData(img,0,0)
-    const grad = c.createLinearGradient(0,0,0,512)
-    grad.addColorStop(0,'#03122450'); grad.addColorStop(.073,'#08152600')
-    grad.addColorStop(.91,'#08152600'); grad.addColorStop(1,'#15202e80')
-    c.fillStyle=grad; c.fillRect(0,0,1024,512)
   })
-  map.wrapS=T.RepeatWrapping; map.repeat.x=17
-  // A true hole through the pavement follows the street when it lifts.
-  const surface=new T.Shape()
-  surface.moveTo(-60,-1.735);surface.lineTo(60,-1.735)
-  surface.lineTo(60,1.735);surface.lineTo(-60,1.735);surface.closePath()
-  const opening=new T.Path()
-  opening.moveTo(-20.77,-1.363);opening.lineTo(-20.77,1.431)
-  opening.lineTo(-13.27,1.431);opening.lineTo(-13.27,-1.363);opening.closePath()
-  surface.holes.push(opening)
-  const geo=new T.ShapeGeometry(surface)
-  const uv=geo.getAttribute('uv')
-  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/120+.5,uv.getY(i)/3.47+.5)
-  const tiles = new T.Mesh(geo,new T.MeshStandardMaterial({
-    map, roughnessMap: map, roughness:.88, metalness:.13, envMapIntensity:.45, bumpMap:map, bumpScale:.012,
-  }))
-  tiles.rotation.x = -PI/2
-  tiles.position.set(0,.152,8.26)
-  parent.add(tiles)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  const material = new T.MeshStandardMaterial({ map, roughness:.88, metalness:.02, envMapIntensity:.6, bumpMap:map, bumpScale:.006 })
+  // The pavement stops at the metro stairs, the office and the pump house.
+  const plate = (x0:number,x1:number,z0:number,z1:number) => {
+    const geo=new T.PlaneGeometry(x1-x0,z1-z0)
+    const p=geo.getAttribute('position'), uv=geo.getAttribute('uv')
+    const cx=(x0+x1)/2, cz=(z0+z1)/2
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)+cx)/7.06,(cz-p.getY(i))/3.47)
+    const tiles=new T.Mesh(geo,material)
+    tiles.rotation.x=-PI/2
+    tiles.position.set(cx,.152,cz)
+    tiles.receiveShadow=true
+    tiles.name='Granite footway'
+    parent.add(tiles)
+  }
+  plate(-60,-41.6,6.53,7.2)
+  plate(-41.6,-20.77,6.53,10); plate(-20.77,-13.27,6.53,6.83); plate(-20.77,-13.27,9.62,10); plate(-13.27,52.3,6.53,10)
+  plate(52.3,60,6.53,6.72)
+  plate(76.7,80,6.53,10)
 }
 
 function substance(parent: T.Group) {
   const subgrade = build(parent, 'Pavement courses', c => {
-    // Each layer stops at the same stairwell, with a thin outer curb.
-    function course(y:number,h:number,ink:number,front=10,back=-39) {
-      const finish=ink===0x192831?'black':'wall'
-      const band=front-back
-      c.box(-40.385,y,(front+back)/2,39.23,h,band,ink,finish)
-      c.box(23.365,y,(front+back)/2,73.27,h,band,ink,finish)
-      c.box(-17.02,y,(6.829+back)/2,7.5,h,6.829-back,ink,finish)
-      c.box(-17.02,y,(front+9.623)/2,7.5,h,front-9.623,ink,finish)
+    // Each layer stops at the stairs, the shaft and the two basements.
+    const plan = [[-60,60,-39,2.95],[-60,-58.6,2.95,10],[-41.6,-20.77,2.95,10],[-20.77,-13.27,2.95,6.829],[-20.77,-13.27,9.623,10],
+      [-13.27,1.88,2.95,10],[1.88,3.36,2.95,9.3],[3.36,52.34,2.95,10],[52.34,60,2.95,6.6],[76.6,80,-39,10]]
+    function course(y:number,h:number,ink:number,out=0,from=-39) {
+      for(const [a,b,z0,z1] of plan){
+        const back=Math.max(z0,from), front=z1===10?z1+out:z1
+        if(front>back)c.box((a+b)/2,y,(back+front)/2,b-a,h,front-back,ink,'wall')
+      }
     }
-    course(-.12,.229,0x1e2c38)
-    course(-.27,.07,0x858281,10.015)
-    course(-.43,.25,0x594e41)
-    course(-.62,.13,0xb29b78,10.03)
-    course(-.81,.25,0x434c55)
-    course(-.946,.052,0x192831)
-    course(.072,.152,0x54616b,10,6.5)
-    // Cast-in panels, steel nosing and aggregate exposed at the edge of the cut.
-    for(let i=-59;i<=59;i+=2) {
-      c.box(i,.022,10.023,1.98,.207,.063,0x81929a,'wall')
-      c.box(i,-.818,10.01,1.8,.11,.034,0x313d45,'wall')
-      for (const s of [-1,1]) c.rod([i+s*.68,-.81,10.025],[i+s*.68,-.81,10.066],.031,0xbbb9ab,'steel',6)
-    }
+    course(-.085,.17,0x55585a,.012)
+    course(-.24,.14,0x6d6a63)
+    course(-.46,.30,0xb9ad95,.015)
+    course(-.72,.22,0xcbb58c)
+    course(-.90,.14,0xa08c69)
+    course(.072,.152,0xd3ccbd,.02,6.53)
   })
   pavers(parent)
   build(parent, 'Granite kerbs and tactile paving', c => {
     for(let x=-59.5;x<60;x+=1) {
       const drop = 1 - smooth(1.7,3.4,Math.abs(x))
-      c.box(x,.087-.063*drop,6.555,.986,.163-.12*drop,.196,0x92a4ab,'wall')
-      if (Math.abs(x)>3) c.box(x,.155,6.93,.991,.018,.115,0x5c6b75,'wall')
+      c.box(x,.087-.063*drop,6.555,.986,.163-.12*drop,.196,0xdad4c7,'wall')
     }
     for (let i=-75;i<75;i++) {
       const x = i*.8+.4
-      if (x < -11 && x > -23) continue
-      c.box(x,.16,8.825,.793,.016,.359,0x9b7841,'wall')
-      for(let j=-1;j<2;j++) c.box(x,.172,8.825+j*.107,.731,.012,.042,0xd4ad5e,'wall')
+      if ((x < -11 && x > -23) || x < -41.4 || x > 52) continue
+      c.box(x,.16,8.825,.793,.016,.359,0xc99b3f,'wall')
+      for(let j=-1;j<2;j++) c.box(x,.172,8.825+j*.107,.731,.012,.042,0xe2b85a,'wall')
     }
     for(let i=-6;i<=6;i++) for(let j=0;j<4;j++) {
-      c.box(i*.308,.166,7.055+j*.31,.3,.025,.306,0xb08d4c,'wall')
-      for(let l=-1;l<=1;l++)for(let k=-1;k<=1;k++) c.rod([i*.308+l*.094,.178,7.055+j*.31+k*.096],[i*.308+l*.094,.19,7.055+j*.31+k*.096],.022,0xe6b863,'wall',6)
+      c.box(i*.308,.166,7.055+j*.31,.3,.025,.306,0xc99b3f,'wall')
+      for(let l=-1;l<=1;l++)for(let k=-1;k<=1;k++) c.rod([i*.308+l*.094,.178,7.055+j*.31+k*.096],[i*.308+l*.094,.19,7.055+j*.31+k*.096],.022,0xe6bd62,'wall',6)
     }
-    for (const x of [-53,-34,-29,25,36,53]) {
+    for (const x of [-34,-29,25,36]) {
       for(const o of [-.46,.46]){
         c.rod([x+o,.152,7],[x+o,.79,7], .068,0x526679,'steel')
         c.rod([x+o,.69,7],[x+o,.768,7], .07,0xf4bf67,'light')
       }
     }
-    for (const x of [-44,-26,12,46]) {
+    for (const x of [-26,17,46]) {
       c.rod([x,.151,8.878],[x,.18,8.878],.387,0x242e3c,'black',34)
       c.ring(x,.176,8.878,.315,0x586b7b,'steel','y')
       for(let i=-2;i<3;i++)for(let j=-2;j<3;j++) if(i*i+j*j<7) c.box(x+i*.09,.183,8.878+j*.09,.056,.011,.023,0x435464,'steel',0,0,.72)
@@ -149,11 +138,11 @@ function grate(parent:T.Group) {
       ${ripples}
       void main(){
         vec2 p = v;
-        float d=length(p)+.018*sin(p.y*18.+p.x*5.)+.012*sin(p.x*22.-p.y*8.);
+        float d=length(p*vec2(2.-1.0*level,1.))+.018*sin(p.y*18.+p.x*5.)+.012*sin(p.x*22.-p.y*8.);
         float l = reach-d;
-        if(l<0.||p.y<-.066)discard;
-        vec2 metres = p*vec2(19.5,8.);
-        vec2 drain = metres-vec2(3.62,-.063);
+        vec2 metres = p*vec2(39.,8.);
+        if(l<0.||(p.y<-.066&&level<.62)||metres.x<-50.6||p.y<-.42||metres.x>50.)discard;
+        vec2 drain = metres-vec2(-6.38,-.063);
         float gust = capillary(metres*vec2(1.9,5.7),time);
         float choppy = wetNoise(vec2(metres.x*7.-time*.93,metres.y*28.+gust*2.));
         float edge = 1.-smoothstep(0.,.017,l);
@@ -161,7 +150,7 @@ function grate(parent:T.Group) {
         float r = length(toSlot);
         float pull = (1.-smoothstep(.04,1.34,r))*intake;
         float current = pull*sin((r+.035*gust)*41.+phase*10.8);
-        vec2 contact=vec2(metres.x-1.-wheel,abs(metres.y-1.23)-.805);
+        vec2 contact=vec2(metres.x+9.-wheel,abs(metres.y-1.23)-.805);
         float wake=0.;
         if(abs(contact.x)<5.6) {
           wake=displacement(contact.x-1.43,contact.y,2.*gust-1.);
@@ -170,18 +159,19 @@ function grate(parent:T.Group) {
         }
         float foam = smoothstep(.79,1.,gust*.46+choppy*.54+.146*current+.281*wake);
         float sky = smoothstep(.26,.95,.57*gust+.43*choppy+.176*current+.129*wake);
-        vec3 water = mix(vec3(.007,.032,.046),vec3(.205,.342,.475),sky);
-        water += vec3(.61,.67,.71)*(.49*foam+edge*.44+.142*wake);
+        vec3 water = mix(vec3(.23,.30,.30),vec3(.52,.62,.65),sky);
+        water += vec3(.5,.52,.52)*(.49*foam+edge*.44+.142*wake);
         water *= 1.-.59*pull*(1.-smoothstep(.0,.14,r));
-        gl_FragColor=vec4(water,(.33+.23*level+edge*.24+foam*.15)*smoothstep(0.,.12,level));
+        gl_FragColor=vec4(water,(.52+.34*level+edge*.2+foam*.15)*smoothstep(0.,.12,level));
         #include <colorspace_fragment>
       }
     `,
     depthWrite:false, transparent:true,
   })
-  const pool = new T.Mesh(new T.PlaneGeometry(39,16),floodMaterial)
+  const pool = new T.Mesh(new T.PlaneGeometry(78,16),floodMaterial)
   pool.rotation.x = -PI/2
-  pool.position.set(-1,0,6.03)
+  pool.position.set(9,0,6.03)
+  pool.name = 'Standing water'
   parent.add(pool)
   return (t:number,water:number,blocked:number,car:number,slow:number,flow:number,phase:number) => {
     leaves.visible = blocked>.02
@@ -201,107 +191,75 @@ function grate(parent:T.Group) {
 
 function lightPole(c: Workshop, x: number) {
   for(const [a,b,r] of [[.16,.32,.245],[.32,.47,.177],[.47,1.5,.122],[1.5,6.26,.085],[6.26,7.75,.071]]) {
-    c.rod([x,a,7],[x,b,7],r,0x728794,'steel',12)
+    c.rod([x,a,7],[x,b,7],r,0xaeb7b9,'steel',12)
   }
-  for(const y of [.49,1.47,5.8,7.65])c.rod([x,y,7],[x,y+.08,7],y<3?.139:.095,0x30435a,'paint')
-  c.bend([[x,7.5,7],[x,7.98,7],[x,8.32,6.6],[x,8.5,5.06]],.065,0x60727e,'steel',.28)
+  for(const y of [.49,1.47,5.8,7.65])c.rod([x,y,7],[x,y+.08,7],y<3?.139:.095,0x7f8b90,'paint')
+  c.bend([[x,7.5,7],[x,7.98,7],[x,8.32,6.6],[x,8.5,5.06]],.065,0xaeb7b9,'steel',.28)
   c.rod([x,7.17,7],[x,8.43,5.67],.042,0x8f9da3,'steel')
-  c.box(x,8.47,4.89,.46,.17,1.11,0x233a49,'paint',0,.075)
+  c.box(x,8.47,4.89,.46,.17,1.11,0x6f7d83,'paint',0,.075)
   for(let j=0;j<7;j++) c.box(x,8.561,5.25-j*.12,.425,.032,.025,0x8e9ba3,'steel',0,.075)
-  c.box(x,2.48,7,.32,.67,.232,0x213c52)
+  c.box(x,2.48,7,.32,.67,.232,0x55707a)
   c.box(x,2.51,7.119,.269,.391,.01,0xb8ced3)
 }
 
-function lighting(parent:T.Group,map:T.Texture) {
-  const lampX=[-52.5,-32.5,-10.89,7.5,27.5,47.5]
+function lighting(parent:T.Group) {
+  const lampX=[-32.5,-10.89,7.5,27.5,47.5]
   build(parent,'Road luminaires', c=>{
     for (const x of lampX)lightPole(c,x)
-    {
-      const x = -5.84
-      c.rod([x,.154,6.98],[x,3.13,6.98],.068,0x536773,'steel')
-      c.box(x,2.67,6.99,.35,.73,.24,0x18222d,'black')
-      for(let i=0;i<2;i++) {
-        c.rod([x,2.49+i*.33,6.923],[x,2.49+i*.33,6.82],.129,i?0xf54b35:0x1a363a,'light')
-        c.box(x,2.64+i*.33,6.79,.302,.043,.29,0x28343e,'black')
-      }
-      c.box(x,1.25,7.06,.154,.255,.13,0xf0b23a)
-      c.box(x,2.68,7.118,.284,.63,.032,0x374856,'paint')
-    }
+    const x = -5.84
+    c.rod([x,.154,6.98],[x,3.13,6.98],.068,0x8b979c,'steel')
+    c.box(x,2.67,6.99,.35,.73,.24,0x2b3236,'black')
+    for(let i=0;i<2;i++) c.box(x,2.64+i*.33,6.79,.302,.043,.29,0x3a4246,'black')
+    c.box(x,1.25,7.06,.154,.255,.13,0xf0b23a)
+    c.box(x,2.68,7.118,.284,.63,.032,0x5b666b,'paint')
   })
-  const key = group(parent,'Lamp circuit')
-  const halos:ReturnType<typeof glow>[] = []
-  for (const x of lampX) {
-    const where=x===7.5?key:parent
-    build(where,'LED array',c=>{
-      for(let j=0;j<3;j++) c.box(x+(j-1)*.135,8.375,4.873,.115,.058,1,0xffedba,'light',0,.075)
-    })
-    const h=glow(where,map,[x,8.164,4.824],5.9,4.89,0xffca81,.61)
-    halos.push(h)
-  }
-  const light = new T.PointLight(0xffb567,55,15,1.65)
-  light.position.set(7.5,7.84,4.86)
-  parent.add(light)
-  const haze=new T.Mesh(new T.CylinderGeometry(.478,4.56,8.27,38,1,true),new T.ShaderMaterial({
-    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.FrontSide,
-    uniforms:{ power:{value:0} },
-    vertexShader:`
-      varying vec3 eye, n;
-      varying float h;
-      void main(){
-        h=uv.y;
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        n=normalMatrix*normal;
-        eye=-p.xyz;
-        gl_Position=projectionMatrix*p;
-      }
-    `,
-    fragmentShader:`
-      varying vec3 eye, n;
-      varying float h;
-      uniform float power;
-      void main(){
-        float angle=max(0.,dot(normalize(n),normalize(eye)));
-        float g=pow(angle,1.22)*(.24+.76*h*h*h)*smoothstep(.0,.16,h);
-        gl_FragColor=vec4(.93,.632,.286,power*g);
-        #include <colorspace_fragment>
-      }
-    `,
-  }))
-  haze.position.set(7.5,4.20,4.29)
-  haze.rotation.x=.117
-  haze.name='Lamp light in rain'
-  key.add(haze)
-  return {light, update:(lit: number, rain:number) => {
-    haze.material.uniforms.power.value=lit*(.076+rain*.29)
-    light.intensity=lit*106
-    key.visible=lit>.04
-    for(const halo of halos) if(halo.parent===key) halo.material.opacity=.79*lit
-  }}
+  const lamps=build(parent,'LED arrays',c=>{
+    for(const x of lampX)for(let j=0;j<3;j++) c.box(x+(j-1)*.135,8.375,4.873,.115,.058,1,0xfff3cf,'light',0,.075)
+    for(let i=0;i<2;i++) c.rod([-5.84,2.49+i*.33,6.923],[-5.84,2.49+i*.33,6.82],.129,i?0xf0492d:0x24473a,'light')
+  })
+  lamps.traverse(o=>{if(o instanceof T.Mesh && o.material instanceof T.MeshBasicMaterial)lampLight(o.material)})
 }
 
-export function buildStreet(surface:T.Group, distant:T.Group, map:T.Texture, mobile:boolean) {
-  const architecture = buildArchitecture(surface,distant,mobile)
-  const road = makeAsphalt(surface,mobile)
+/** The avenue carries on across the river, so nothing drives off a quay. */
+function bridge(parent:T.Group) {
+  build(parent,'River bridge',c=>{
+    c.box(68.3,-.42,0,16.8,.76,13.6,0xd3ccbd,'wall')
+    c.box(68.3,-.98,0,16.6,.5,10.4,0xbfb8a9,'wall')
+    for(const z of [-3.9,0,3.9])c.box(68.3,-5.6,z,1.1,8.9,1.7,0xc9c2b4,'wall')
+    c.box(68.3,-1.4,0,1.7,.7,11.4,0xbfb8a9,'wall')
+    for(const s of [-1,1]){
+      c.box(68.3,.16,s*6.72,16.8,.36,.42,0xe0dace,'wall')
+      for(let x=60.6;x<76.5;x+=1.55)c.box(x,.78,s*6.76,.08,.95,.08,0x7d8a8f,'steel')
+      for(const y of [.7,1.24])c.rod([60.2,y,s*6.76],[76.4,y,s*6.76],.045,0x7d8a8f,'steel',8)
+    }
+  })
+}
+
+export function buildStreet(surface:T.Group, mobile:boolean) {
+  surface.position.y=LIFT
+  const architecture = buildArchitecture(surface,mobile)
+  const road = makeAsphalt(surface)
   const car = buildTraffic(surface,mobile)
-  const base = substance(surface)
+  substance(surface)
+  bridge(surface)
   const wet = makeRain(surface,mobile)
   const spray = splash(surface,mobile)
-  const lamp = lighting(surface,map)
+  lighting(surface)
   const basin = fountain(surface)
   const inlet = grate(surface)
-  return {
-    road, base, rain: wet.rain, lamp:lamp.light,
-    update(t:number, distance:number, cut:number, rain:number, water:number, blocked:number, lit:number, tap:number, slow:number, dpr:number, x:number, z:number, flow:number, phase:number) {
-      const carX=crossingX(distance)
-      surface.position.y=LIFT*cut
-      architecture.update(t,cut)
-      lamp.update(lit,rain)
-      car.update(distance,t,slow,rain)
-      spray(carX,water,dpr,slow)
-      basin(t,tap)
-      inlet(t,water,blocked,carX,slow,flow,phase)
-      wet.update(t,rain,x,z)
-      road.update(t,carX,water,rain,lit)
-    },
+  let film=0, before=0
+  return (t:number, distance:number, rain:number, water:number, blocked:number, tap:number, slow:number, dpr:number, x:number, reach:number, flow:number, phase:number) => {
+    const dt=Math.max(0,Math.min(.2,t-before))
+    before=t
+    // Roads darken within seconds and take a while to dry.
+    film+=(Math.min(1,rain*4)-film)*(1-Math.exp(-dt*(rain>0?1.9:.5)))
+    const carX=crossingX(distance)
+    architecture(t,rain>.02)
+    car.update(distance,t,slow,rain)
+    spray(carX,water,dpr,slow)
+    basin(t,tap)
+    inlet(t,water,blocked,carX,slow,flow,phase)
+    wet(t,rain,x,reach)
+    road(t,film,rain)
   }
 }
