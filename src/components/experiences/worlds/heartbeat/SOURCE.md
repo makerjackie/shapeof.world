@@ -109,7 +109,7 @@ The reference trace uses the existing 70 beats/min clock. Zero is the sinus
 impulse. One cycle takes 60,000 / 70 ms. In this model the R peak is near
 193 ms. The inlet valves close at 209.44 ms, the outlets open at 263 ms,
 the T peak is near 469 ms, and the outlets close at 557 ms. The inlet
-valves reopen at 637 ms. The gap is 347.56 ms, displayed as about 348 ms.
+valves reopen at 637 ms. The gap is 347.56 ms, displayed as about 0.35 s.
 These times are a teaching example, not measurements or normal ranges.
 The ECG curve and the vertical valve marks represent different quantities.
 
@@ -135,7 +135,15 @@ draws on demand. Once the camera, cut and blood shading have settled, the
 same 3D view and ECG need no repeated draws. Moving, resizing, or choosing
 another valve redraws the view. No new external assets were added.
 
-After a comparison, the warm band on the ECG measures the time from one
+The ECG doubles as the timeline, so there is one line to drag and no second
+slider. In the signal steps only the stretch being told is lit: the P wave,
+the flat stretch while the signal waits at the AV node, the QRS complex or
+the T wave. In the comparison, two ticks run from the curve to the two sound
+buttons. The left ventricular volume shows once both closures are compared.
+The pressure comparison and the time in milliseconds are behind “Show
+readings”. Screen readers always get them.
+
+After a comparison, the bracket over the ECG measures the time from one
 closure to the other. Its height has no physiological meaning. Each button
 lights for the next 55 model milliseconds as a visual cue, independent of
 the selected valve. That interval is for readability, not sound duration.

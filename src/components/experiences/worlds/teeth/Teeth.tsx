@@ -43,6 +43,7 @@ import {
   CHAPTERS,
   ENTRANCE,
   NEUTRAL,
+  PLACED,
   SEATED,
   SHOTS,
   WIDTH_RANGE,
@@ -124,7 +125,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
         else if (Math.abs(t - prev) > 0.0001) play('slice', 0.32)
       }
       if (id === 'cavity' && decayStage(t) !== decayStage(prev)) play('decay', 0.68)
-      if (id === 'filling' && passed(SEATED.filling)) play('fill')
+      if (id === 'filling' && passed(PLACED)) play('fill')
       if (id === 'endo' && passed(0.09)) play('clean')
       if (id === 'endo' && passed(0.63)) play('seal', 0.77)
       if (id === 'endo' && passed(0.97)) play('fill')
@@ -337,9 +338,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
           opening={opening}
           kicker={opening ? tx('下颌第一恒磨牙') : shot === 'predict' ? tx('长期龋坏示例') : tx(kicker)}
           title={tx(title)}
-          text={predicting
-            ? tx('洞口约 {w}。').replace('{w}', mm(ENTRANCE.mm)) + ' ' + tx(explain(v))
-            : tx(explain(v))}
+          text={tx(explain(v)).replace('{w}', mm(ENTRANCE.mm))}
         >
           {shot === 'predict' && (
             predicting ? (
@@ -394,7 +393,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
               predicting && part === 'lesion'
                 ? '这个小洞是长期变化的示例。改变预测时，洞口和里面的形状都不变。'
                 : shot === 'endo' && part === 'resin'
-                ? '橙色材料封闭根管，蓝色材料填补髓室和咬合面上的开口。实际颜色和修复方式会有差异。'
+                ? '橙色材料封闭根管，牙色材料填补髓室和咬合面上的开口。实际颜色和修复方式会有差异。'
                 : focus.text,
             )}
           </p>

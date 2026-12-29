@@ -48,7 +48,7 @@ export function aim(v: Visit, time: number, free: boolean, amount = Number(v.sec
     case 'slice':
       return view(0, -2.86, 0, 0.26 + drift, 0.21, -0.038, 14.7, 23.6)
     case 'pulp':
-      return view(-0.34, 0.14, 0.21, -0.16 + drift, 0.2, 0.035, 9.05, 7.68)
+      return view(-0.34, 0.14, 0.21, -0.16 + drift, 0.2, 0.035, 10.4, 8.95)
     case 'canals':
       return view(0, -3.33, 0.02, mix(-0.22, -0.973, t) + drift, 0.23 + 0.07 * t, -0.055, 15.2, 23.9)
     case 'socket':

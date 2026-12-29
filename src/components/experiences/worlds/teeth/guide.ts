@@ -1,4 +1,4 @@
-import { CLEAN_END, SEAL_END, SEATED, decayStage, type Shot, type Visit } from './model'
+import { CLEAN_END, PLACED, SEAL_END, SEATED, decayStage, type Shot, type Visit } from './model'
 import { scenes } from './story'
 
 const pathology = [
@@ -15,7 +15,7 @@ export const demos: Partial<Record<Shot, number>> = {
   canals: 3.35,
   mineral: 4.75,
   cavity: 8.8,
-  filling: 2.64,
+  filling: 5.2,
   endo: 7.65,
   cap: 3.12,
   implant: 5.8,
@@ -39,11 +39,12 @@ export function explain(v: Visit) {
   if (shot === 'mineral' && v.protect) return '青色小点向里走。表面还没破，唾液和氟化物能帮助牙釉质补回矿物质。'
   if (shot === 'cavity') return pathology[decayStage(t)]
   if (shot === 'predict' && v.done) return '上下拖动牙面，逐层查看。洞口和内部形状始终不变。'
-  if (shot === 'predict' && v.guess !== null) return '横拖估计洞口下 1.5 mm 处的宽度，向下拖核对。'
-  if (shot === 'filling' && t >= SEATED.filling) return '蓝色填料补回局部缺损。往下看，这个例子里的牙髓和牙根都保留着。'
-  if (shot === 'endo' && v.through) return '转到侧面，第三条也露出来了。橙色标出根管里的材料，蓝色标出髓室和开口处的修复。'
-  if (shot === 'endo' && t >= 0.999) return '橙色材料填好三条根管，剖面里只看得见两条。蓝色材料修复上方开口，天然牙根还在。'
-  if (shot === 'endo' && t >= SEAL_END) return '根管已充填。现在用蓝色材料修复髓室和上方的开口。'
+  if (shot === 'predict' && v.guess !== null) return '洞口约 {w}。横拖改预测，向下拖剖开核对。'
+  if (shot === 'filling' && t >= SEATED.filling) return '补完几乎看不出来，只剩一圈细缝。往下看，这个例子里的牙髓和牙根都保留着。'
+  if (shot === 'filling' && t > PLACED + 0.1) return '软软的材料填好以后，用蓝光一照，它就变硬了。'
+  if (shot === 'endo' && v.through) return '转到侧面，第三条也露出来了。橙色标出根管里的材料，乳白色标出髓室和开口处的修复。'
+  if (shot === 'endo' && t >= 0.999) return '橙色材料填好三条根管，剖面里只看得见两条。牙色材料修复上方开口，天然牙根还在。'
+  if (shot === 'endo' && t >= SEAL_END) return '根管已充填。现在用牙色材料修复髓室和上方的开口。'
   if (shot === 'endo' && t >= CLEAN_END) return '清洁、消毒后，牙医用橙色所示的材料填实根管。'
   if (shot === 'endo' && t > 0.04) return '沿着根管向下看。病变牙髓正在清除，牙根周围的硬组织留在原处。'
   if (shot === 'cap' && t >= SEATED.cap) return '冠盖住了修整后的牙体。向回拖，把它取下，看看哪些地方仍是自己的牙。'

@@ -1,3 +1,4 @@
+import { crossing } from './crossing'
 import type { Beat, Frame } from './lens'
 import { bindAt, carrierPeriod, cycleSeconds, phaseIndex, pulseAt, releaseAt } from './model'
 
@@ -197,6 +198,15 @@ function createMix(c: AudioContext) {
         if (crosses(cycleSeconds, 5.85)) hit('drip', .135, 1.86)
         break
       case 'blood':
+        if (!f.returning) {
+          // A soft tap at each membrane, then the stream takes over.
+          const flow = swell(t % crossing.period, crossing.base, crossing.gone)
+          shape(286 - 74 * flow, .118 + .07 * flow, 1720 - 420 * flow, .024)
+          if (crosses(crossing.period, crossing.touch)) hit('drip', .15, 1.47)
+          if (crosses(crossing.period, crossing.stream)) hit('drip', .17, .86)
+          break
+        }
+      // falls through: the vein keeps the pulse of the heart
       case 'fates': {
         if (beat === 'fates') {
           const current = phaseIndex(f.nutrient, f.hours)

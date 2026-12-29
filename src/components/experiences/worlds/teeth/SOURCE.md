@@ -20,8 +20,8 @@
 
 - **脱矿与再矿化。** [美国国立牙科和颅颌面研究所（NIDCR）](https://www.nidcr.nih.gov/health-info/tooth-decay/more-info/tooth-decay-process)说明产酸、矿物流失、唾液和氟化物的作用。从同一块表面完整的早期白斑出发，金色点向外表示流失，青色点向内表示回补。方向为示意，不计粒子数量。白斑有多种成因。
 - **龋坏的深浅。** 洞口、缺损和褐色影响区分别绘制，参考[窝沟龋光学成像研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC5367963/)。一条可能的演变路径依次经过完整、白斑、成洞、牙本质受累、靠近牙髓。真实龋损的形状、是否成洞和进展速度各异。滑杆无日历单位，向回拖只重放过去的阶段。再矿化无法补回已缺失的外形。
-- **补牙。** [NIDCR 充填说明](https://www.nidcr.nih.gov/health-info/dental-fillings)。处理后的局部窝洞与蓝色填料外形相配，牙髓和牙根保留。把填料整体取出只为说明占据范围。
-- **根管治疗。** [美国牙髓病学会（AAE）](https://www.aae.org/patients/root-canal-treatment/what-is-a-root-canal/)说明清除病变牙髓、清洁消毒、充填封闭与后续修复。演示从已建立入口的牙开始，橙色标识三条根管的充填，蓝色标识上方修复。曲面剖切只显示其中两条，按「找第三条根管」可转到侧面透视核对。进度比例服务于讲解，清理和材料出现的动效不表示器械操作顺序。
+- **补牙。** [NIDCR 充填说明](https://www.nidcr.nih.gov/health-info/dental-fillings)。处理后的局部窝洞与填料外形相配，牙髓和牙根保留。把填料整体取出只为说明占据范围。填料改成接近牙色的复合树脂，剖面上两道浅线提示分层。[复合树脂聚合研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC9864537/)说明树脂由蓝光引发变硬，常规材料每层约 2 毫米，大块充填材料可到 4 毫米。[透光与升温研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC10347211/)说明材料越厚，透过的光越少。画面只照一次，光导的粗细、距离、时长和牙体里的蓝色光晕为示意。补牙也有银汞合金等不经光照的材料。
+- **根管治疗。** [美国牙髓病学会（AAE）](https://www.aae.org/patients/root-canal-treatment/what-is-a-root-canal/)说明清除病变牙髓、清洁消毒、充填封闭与后续修复。演示从已建立入口的牙开始，橙色标识三条根管的充填，乳白色标识上方修复。曲面剖切只显示其中两条，按「找第三条根管」可转到侧面透视核对。进度比例服务于讲解，清理和材料出现的动效不表示器械操作顺序。
 - **修复冠。** [美国牙医协会（ADA）](https://www.mouthhealthy.org/all-topics-a-z/crowns)。带内腔的冠套在修整后的天然牙体上。根管治疗之后也可能需要冠修复。
 - **种植修复。** [美国食品药品监督管理局（FDA）](https://www.fda.gov/medical-devices/dental-devices/dental-implants-what-you-should-know)。从缺牙情景开始，将种植体、基台和人工冠分开。螺纹、旋转角度、连接结构和材质为通用示意，省略外科操作、骨结合与愈合。留有天然牙根的场景独立展示。
 

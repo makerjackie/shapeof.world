@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Beat, Lens } from './lens'
 
-const sky: Record<Beat, [string, string, string]> = {
+const sky: Record<Beat | 'vein', [string, string, string]> = {
   meal: ['#150e10','#71422c','#2b3230'],
   mouth: ['#1b0912','#632c3c','#321928'],
   swallow: ['#0a101b','#552433','#1c353f'],
@@ -9,8 +9,9 @@ const sky: Record<Beat, [string, string, string]> = {
   intestine: ['#100d18','#56322a','#123536'],
   colon: ['#0f1019','#634130','#1a3637'],
   villus: ['#180d1d','#82383f','#3e495e'],
-  blood: ['#220a16','#b14e3e','#732a28'],
-  fates: ['#081322','#25464b','#333346'],
+  blood: ['#1d0f0c','#7d4424','#8a6434'],
+  vein: ['#1b0a10','#6d2a30','#3b1a26'],
+  fates: ['#130c08','#4c2f1a','#5e3b21'],
   uptake: ['#061426','#164963','#0b2735'],
   cell: ['#051024','#114558','#1c4758'],
   breath: ['#07182a','#36646d','#1a4257'],
@@ -42,7 +43,7 @@ export function backdrop() {
   const plane = new T.Mesh(new T.PlaneGeometry(2, 2), material)
   plane.frustumCulled = false
   plane.renderOrder = -1e4
-  function set(beat: Beat, x: number, y: number, aspect: number, time: number) {
+  function set(beat: Beat | 'vein', x: number, y: number, aspect: number, time: number) {
     const [base, pool, rim] = sky[beat]
     uniforms.base.value.set(base)
     uniforms.pool.value.set(pool)

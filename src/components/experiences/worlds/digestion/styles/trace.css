@@ -123,7 +123,7 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.digestion-track output small { display: block; color: #d9dfeb; font-weight: 450; font-size: 11px; }
+.digestion-track output small { display: block; color: #d9dfeb; font-weight: 450; font-size: 12px; }
 .wk:has(.digestion-rail) .digestion-load { bottom: calc(var(--wk-rail) + 195px); }
 
 @container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
@@ -170,7 +170,7 @@
 }
 @container (max-height: 690px) and (orientation: portrait) {
   .wk .digestion-record { top: calc(var(--wk-top) + 1px); }
-  .wk .digestion-record .wk-kicker { font-size: 11px; }
+  .wk .digestion-record .wk-kicker { font-size: 12px; }
   .wk .digestion-record .wk-card-body { gap: 5px; font-size: 13px; line-height: 1.4; }
   .wk .digestion-record .wk-card { padding: 4px 11px 7px; }
   .wk .digestion-record .wk-card h3 { font-size: 17px; }
@@ -187,12 +187,12 @@
   .wk .digestion-rail-head .wk-tabs button { height: 29px; }
   .digestion-track { padding-block: 1px; }
   .digestion-track output { min-width: 48px; font-size: 13px; }
-  .digestion-track output small { font-size: 10px; }
+  .digestion-track output small { font-size: 12px; }
   .wk:has(.digestion-rail) .digestion-load { bottom: calc(var(--wk-rail) + 165px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .wk .digestion-record { left: max(var(--wk-edge),var(--digestion-inset) + 9px); width: min(41cqw,365px); top: calc(var(--wk-top) - 6px); }
-  .wk .digestion-record .wk-kicker { font-size: 11px; letter-spacing: .01em; }
+  .wk .digestion-record .wk-kicker { font-size: 12px; letter-spacing: .01em; }
   .wk .digestion-record .wk-actions { margin-top: 6px; }
   .wk .digestion-record .wk-action { gap: 5px; min-height: 34px; font-size: 12px; }
   .wk .digestion-record .wk-action.is-outline { padding-inline: 9px; }
@@ -205,7 +205,7 @@
   .wk .digestion-result strong { margin-top: 3px; }
   .wk .digestion-result .digestion-change { margin: 1px 0 3px; }
   .digestion-change { margin-top: 3px; gap: 6px; }
-  .digestion-counter { font-size: 11px; }
+  .digestion-counter { font-size: 12px; }
   .digestion-counter > svg { height: 28px; }
   .wk .digestion-rail { left: auto; right: max(3cqw,var(--digestion-inset) + 8px); width: min(50cqw,505px); transform: none; bottom: calc(var(--wk-rail) + 48px); }
   .wk .digestion-rail-head { margin-bottom: 3px; }
@@ -217,7 +217,7 @@
   .wk .digestion-track { padding: 1px 9px 1px 5px; }
   .digestion-track-line .wk-slider { height: 33px; }
   .digestion-track output { min-width: 50px; font-size: 12px; }
-  .digestion-track output small { font-size: 10px; }
+  .digestion-track output small { font-size: 12px; }
   .wk:has(.digestion-rail):has(.digestion-scene) .wk-tools { flex-direction: row; display: flex; gap: 0; right: calc(var(--digestion-inset) + 6px); bottom: calc(var(--wk-rail) + 5px); }
   .wk:has(.digestion-scene[data-scene="breath"]):not(:has(.digestion-rail)) .wk-steps { width: min(570px, 100cqw - 277px - 2 * var(--digestion-inset)); }
   .wk:has(.digestion-rail) .digestion-load { left: 71%; width: max-content; bottom: calc(var(--wk-rail) + 125px); transform: translateX(-50%); }
@@ -282,8 +282,8 @@
 @container (max-width: 380px) or ((max-width: 815px) and (orientation: landscape)) {
   .wk .digestion-compare { gap: 4px; }
   .wk .digestion-compare button { padding-inline: 5px; gap: 4px; }
-  .wk .digestion-compare button small { font-size: 11px; }
-  .wk .digestion-compare .digestion-counter { min-width: 46px; font-size: 11px; }
+  .wk .digestion-compare button small { font-size: 12px; }
+  .wk .digestion-compare .digestion-counter { min-width: 46px; font-size: 12px; }
 }
 @container (max-height: 356px) and (orientation: landscape) {
   .wk .digestion-compare button { padding: 1px 4px 2px; gap: 3px; }

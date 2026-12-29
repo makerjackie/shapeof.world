@@ -78,7 +78,7 @@ export function stillVisit(v: Visit, reduced: boolean): Visit {
   if (!reduced || !v.playing) return v
   const frames: Record<Beat,number> = {
     meal: 2, mouth: 1.15, swallow: 2.5, stomach: 2, intestine: 2.7, colon: 4.6,
-    villus: 2.4, blood: 2, fates: 0, uptake: 1.25, cell: 1, breath: 2.5,
+    villus: 2.4, blood: 3.4, fates: 0, uptake: 1.25, cell: 1, breath: 2.5,
   }
   const at = frames[v.beat]
   return { ...v, playing: false, running: false, at, clock: at, work: v.exercise ? at : 0 }
@@ -168,4 +168,4 @@ export const endpoints = {
   fat: ['chyle','adipose','muscle'],
   fibre: ['colon','ferment','residue'],
 } as const
-export const pinPoints = [[-1.58,-.17,.56],[1.52,1.15,.54],[1.38,-.98,.52]] as const
+export const pinPoints = [[-1.86,.42,.16],[1.5,1.2,.6],[1.36,-1.02,.56]] as const

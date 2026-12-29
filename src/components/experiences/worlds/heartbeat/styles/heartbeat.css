@@ -28,13 +28,27 @@
 [data-world-id="heartbeat"] .wk[aria-label] .wk-transport output { min-width: 74px; }
 
 /* Each instrument measures the very same beat as the heart above it. */
-.hb-trace, .hb-shares {
-  position: absolute; left: var(--wk-edge); bottom: calc(var(--hb-panel) + 108px);
+.hb-shares {
+  position: absolute; left: var(--wk-edge); bottom: calc(var(--hb-panel) + 72px);
   width: var(--hb-width); margin: 0; padding: 12px 18px; box-sizing: border-box; border-radius: 18px;
   pointer-events: none; font-variant-numeric: tabular-nums;
 }
-.hb-shares { bottom: calc(var(--hb-panel) + 72px); }
-.hb-plot { position: relative; pointer-events: auto; }
+/* The curve is the timeline: a play button, one bare line, and under it
+   only what this step needs. No box and no grid. */
+.hb-trace {
+  position: absolute; left: var(--wk-edge); bottom: var(--hb-panel);
+  width: var(--hb-width); margin: 0; pointer-events: none;
+}
+.hb-trace > p, .hb-trace figcaption {
+  margin: 0; color: #c4ccd5; font-size: 13px; line-height: 1.4;
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px #000;
+}
+.hb-trace > p { padding: 0 8px 4px 62px; }
+.hb-trace figcaption { padding: 8px 8px 0 62px; }
+.hb-row, .hb-under { display: flex; align-items: center; gap: 10px; }
+.wk .hb-trace .wk-round { width: 44px; height: 44px; pointer-events: auto; }
+.wk .hb-row .wk-round { background: #e7f2ff1c; color: var(--wk-accent); }
+.hb-plot { position: relative; flex: 1; min-width: 0; pointer-events: auto; }
 .hb-plot input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
   cursor: ew-resize; opacity: 0; appearance: none; touch-action: none;
@@ -42,9 +56,7 @@
 .hb-plot input::-webkit-slider-thumb { width: 16px; appearance: none; }
 .hb-plot input::-moz-range-thumb { width: 16px; }
 .hb-plot:has(:focus-visible) { outline: 2px solid #b4f6ff; outline-offset: 3px; border-radius: 5px; }
-.hb-trace canvas { display: block; width: 100%; height: 84px; }
-.hb-trace figcaption { display: flex; justify-content: space-between; font-size: 14px; }
-.hb-trace figcaption span { color: var(--wk-soft); }
+.hb-trace canvas { display: block; width: 100%; height: 88px; }
 .hb-bar { position: relative; display: flex; height: 22px; border-radius: 7px; overflow: hidden; background: rgba(255, 255, 255, .1); }
 .hb-bar .is-work { background: #ff7a66; }
 .hb-bar .is-rest { background: #8fd6d0; }
@@ -58,8 +70,8 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title h2 { margin: 4px 0 7px; font-size: clamp(23px, 2.6cqw, 36px); }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title:not(.is-opening) > p:not(.wk-kicker) { font-size: 16px; line-height: 1.52; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-actions { margin-top: 10px; }
-  .hb-trace, .hb-shares { padding: 8px 16px; }
-  .hb-trace canvas { height: 48px; }
+  .hb-shares { padding: 8px 16px; }
+  .hb-trace canvas { height: 62px; }
   .hb-bar { height: 16px; }
   .hb-shares figcaption { margin-top: 6px; font-size: 14px; }
 }
@@ -93,14 +105,18 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport > div { height: 47px; padding: 0 11px 0 7px; gap: 7px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport > p { width: var(--hb-width); margin-bottom: 7px; font-size: 12px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport output { min-width: unset; font-size: 12px; }
-  [data-world-id="heartbeat"] .wk[aria-label]:has(.wk-transport) .wk-tools {
+  [data-world-id="heartbeat"] .wk[aria-label]:has(.wk-transport, .hb-trace) .wk-tools {
     right: calc((100% - var(--hb-width)) / 2); bottom: calc(var(--hb-panel) + 5px); display: flex; gap: 1px;
   }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-tools .wk-round, [data-world-id="heartbeat"] .wk[aria-label] .wk-transport .wk-round { width: 37px; height: 37px; }
-  .hb-trace, .hb-shares { left: 50%; transform: translateX(-50%); padding: 9px 14px; }
-  .hb-trace { bottom: calc(var(--hb-panel) + 82px); }
-  .hb-trace canvas { height: 54px; }
-  .hb-shares { bottom: calc(var(--hb-panel) + 56px); }
+  .hb-trace, .hb-shares { left: 50%; transform: translateX(-50%); }
+  /* The row under the curve is level with the sound and reset buttons. */
+  .hb-trace { bottom: calc(var(--hb-panel) + 3px); }
+  .hb-trace canvas { height: 60px; }
+  .hb-trace > p, .hb-trace figcaption { font-size: 12px; }
+  .hb-trace > p { padding-left: 8px; text-align: right; }
+  .hb-trace figcaption { display: flex; align-items: center; min-height: 41px; padding: 0 90px 0 8px; }
+  .hb-shares { bottom: calc(var(--hb-panel) + 56px); padding: 9px 14px; }
   .hb-shares figcaption { font-size: 14px; margin-top: 7px; gap: 3px 18px; }
   .hb-shares small { font-size: 12px; }
   .hb-bar { height: 14px; }
@@ -112,7 +128,7 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title:not(.is-opening) .wk-kicker { display: none; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-actions { margin-top: 5px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-action { min-height: 31px; font-size: 13px; }
-  [data-world-id="heartbeat"] .wk[aria-label] .wk-pin span { font-size: 11px; padding: 3px 5px; }
+  [data-world-id="heartbeat"] .wk[aria-label] .wk-pin span { font-size: 12px; padding: 3px 5px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title.is-opening { top: calc(var(--wk-top) + 3px); }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-title h1 { margin: 7px 0 5px; font-size: 31px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-card-head { position: absolute; right: 5px; top: 4px; }
@@ -120,10 +136,9 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-card-body { line-height: 1.42; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport > div { gap: 5px; padding-right: 8px; font-size: 12px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport output { font-size: 12px; }
-  .hb-trace, .hb-shares { padding: 5px 11px; }
-  .hb-trace canvas { height: 35px; }
-  .hb-trace figcaption, .hb-shares figcaption { font-size: 12px; }
-  .hb-shares figcaption { margin-top: 4px; gap: 1px 8px; }
+  .hb-shares { padding: 5px 11px; }
+  .hb-trace canvas { height: 52px; }
+  .hb-shares figcaption { font-size: 12px; margin-top: 4px; gap: 1px 8px; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   [data-world-id="heartbeat"] .wk[aria-label] { --hb-width: 39cqw; --hb-panel: 58px; }
@@ -135,18 +150,25 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-actions { margin-top: 6px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-action { min-height: 32px; padding: 0 12px; font-size: 13px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-card { width: var(--hb-width); left: var(--wk-edge); max-height: calc(100cqh - var(--wk-top) - 110px); top: var(--wk-top); }
-  [data-world-id="heartbeat"] .wk[aria-label] .wk-pin span { padding: 4px 7px; font-size: 11px; }
+  [data-world-id="heartbeat"] .wk[aria-label] .wk-pin span { padding: 4px 7px; font-size: 12px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport { left: var(--wk-edge); width: var(--hb-width); }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport > div { height: 39px; padding: 0 9px 0 6px; gap: 6px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-transport .wk-round { width: 31px; height: 31px; }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.wk-steps) .wk-tools { right: 9px; bottom: 10px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-tools .wk-round { width: 32px; height: 32px; }
-  .hb-trace, .hb-shares { left: var(--wk-edge); bottom: 106px; width: var(--hb-width); transform: none; padding: 5px 12px; }
-  .hb-trace canvas { height: 33px; }
-  .hb-trace figcaption, .hb-shares figcaption { font-size: 12px; }
+  .hb-trace, .hb-shares { left: var(--wk-edge); width: var(--hb-width); transform: none; }
+  .hb-trace { bottom: 54px; }
+  .hb-trace canvas { height: 50px; }
+  .hb-trace > p, .hb-trace figcaption { font-size: 12px; line-height: 1.3; }
+  .hb-trace > p { padding: 0 8px 2px 48px; text-align: left; }
+  .hb-trace figcaption { min-height: 0; padding: 2px 8px 0 48px; }
+  .hb-row, .hb-under { gap: 6px; }
+  .wk .hb-trace .wk-round { width: 34px; height: 34px; }
+  .hb-shares { bottom: 106px; padding: 5px 12px; }
+  .hb-shares figcaption { font-size: 12px; }
   .hb-bar { height: 11px; }
   .hb-shares figcaption { margin-top: 4px; gap: 1px 8px; }
-  .hb-shares small { font-size: 11px; }
+  .hb-shares small { font-size: 12px; }
 }
 
 /* A single overlay lets every label avoid the other moving landmarks. */
@@ -187,11 +209,10 @@
   [data-world-id="heartbeat"] .wk[aria-label] .wk-card-head { position: absolute; right: 3px; top: 3px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-card h3 { margin: 0 26px 5px 0; font-size: 17px; }
   [data-world-id="heartbeat"] .wk[aria-label] .wk-card-body { font-size: 13px; line-height: 1.42; }
-  .hb-trace, .hb-shares { bottom: 103px; }
-  .hb-trace canvas { height: 30px; }
-  .hb-trace figcaption { line-height: 1.2; }
+  .hb-shares { bottom: 103px; }
+  .hb-trace canvas { height: 42px; }
   .hb-shares figcaption { gap: 0 7px; line-height: 1.3; }
-  .hb-shares small { font-size: 11px; }
+  .hb-shares small { font-size: 12px; }
 }
 
 /* Leave both junctions visible through the interactive rings. */
@@ -201,23 +222,21 @@
 }
 :is(.hb-pin-sinus, .hb-pin-node) .wk-pin::after { background: #effaffb5; }
 
-/* Both controls sit at their own tick on the ECG. The canvas has an
+/* Both buttons sit at their own tick on the curve. The canvas has an
    eight-pixel inset on either side, as does the native slider thumb. */
-.hb-sounds {
-  position: relative; margin: 3px 8px 0; height: 43px; pointer-events: auto;
-  font-variant-numeric: tabular-nums;
-}
+.hb-under { margin-top: 2px; }
+.hb-under > .wk-round { flex: none; }
+.hb-sounds { position: relative; flex: 1; min-width: 0; margin: 0 8px; height: 40px; }
 .hb-sound {
-  position: absolute; top: 0; width: min(38%, 142px); transform: translateX(-50%);
+  position: absolute; top: 0; width: 64px; transform: translateX(-50%); pointer-events: auto;
   touch-action: none; -webkit-touch-callout: none;
 }
 [data-world-id="heartbeat"] .wk[aria-label] .hb-sound .wk-action {
-  width: 100%; min-height: 42px; padding: 0 4px; gap: 7px;
+  width: 100%; min-height: 40px; padding: 0; justify-content: center;
   color: var(--wk-ink); font-size: 16px; touch-action: none;
 }
-.hb-sound small { font-size: 13px; color: var(--wk-soft); }
 .hb-sound[data-marked="true"]::after {
-  content: ''; position: absolute; top: 2px; right: 8%; width: 7px; height: 7px;
+  content: ''; position: absolute; top: 1px; right: 7px; width: 7px; height: 7px;
   border-radius: 100%; background: #ffba9a; box-shadow: 0 0 0 2px #15212c; pointer-events: none;
 }
 [data-world-id="heartbeat"] .wk .hb-sound:is([data-active="true"], :hover) .wk-action {
@@ -227,7 +246,6 @@
   background: #f67a532e; color: #ffcfb5; border-color: #ffb29d;
 }
 .hb-brief { display: none; }
-.wk .hb-sounds > .wk-round { position: absolute; right: -8px; top: 0; }
 .wk:has(.hb-sounds) .hb-landmarks:is([data-selection="mitral"]) .hb-pin-mitral .wk-pin::before,
 .wk:has(.hb-sounds) .hb-landmarks:is([data-selection="aortic"]) .hb-pin-aortic .wk-pin::before {
   width: 26px; height: 26px; background: #ff9f7312;
@@ -235,20 +253,6 @@
 }
 .wk:has(.hb-sounds) .hb-landmarks[data-selection]:not([data-selection=""]) .wk-pin::after {
   width: 4px; height: 4px;
-}
-.hb-trace[data-compare] figcaption { align-items: baseline; gap: 4px; }
-.hb-trace[data-compare] figcaption span { color: #e9edf3; text-align: right; }
-@container (orientation: portrait) {
-  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-transport > p { display: block; }
-}
-@container (max-width: 1100px) or (max-height: 760px) {
-  .hb-trace[data-compare] figcaption { font-size: 12px; }
-  .hb-sounds { height: 37px; }
-  [data-world-id="heartbeat"] .wk[aria-label] .hb-sound .wk-action {
-    min-height: 36px; font-size: 14px; gap: 5px;
-  }
-  .hb-sound small { font-size: 12px; }
-  .wk .hb-sounds > .wk-round { width: 36px; height: 36px; }
 }
 @container (max-width: 720px) or (max-height: 650px) {
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card {
@@ -261,32 +265,20 @@
     margin: 0 0 3px; font-size: 17px; line-height: 1.2;
   }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card-body { font-size: 13px; line-height: 1.42; }
-  .hb-trace[data-compare] canvas { height: 40px; }
+}
+@container (max-width: 380px) and (orientation: portrait) {
+  .hb-sound { width: 50px; }
 }
 @container (orientation: landscape) and (max-height: 510px) {
-  .hb-trace[data-compare] { bottom: 102px; padding: 4px 8px; }
-  .hb-trace[data-compare] canvas { height: 31px; }
-  .hb-sounds { height: 32px; margin-top: 1px; }
-  [data-world-id="heartbeat"] .wk[aria-label] .hb-sound .wk-action {
-    min-height: 32px; padding: 0 2px; gap: 3px; font-size: 13px;
-  }
-  .wk .hb-sounds > .wk-round { width: 31px; height: 31px; }
+  .hb-under { margin-top: 0; }
+  .hb-sounds { height: 32px; }
+  .hb-sound { width: 52px; }
+  [data-world-id="heartbeat"] .wk[aria-label] .hb-sound .wk-action { min-height: 32px; font-size: 14px; }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card {
-    top: calc(var(--wk-top) - 10px); max-height: calc(100cqh - var(--wk-top) - 190px);
+    top: calc(var(--wk-top) - 10px); max-height: calc(100cqh - var(--wk-top) - 166px);
   }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card .wk-round { width: 28px; height: 28px; }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card-body { line-height: 1.34; }
-  /* Keep the changing LV volume on the same transport, even when the
-     normal note above it would cover the ECG in landscape. */
-  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-transport > p {
-    display: block; position: absolute; right: 12px; bottom: 4px; width: auto;
-    margin: 0; z-index: 1; font-size: 11px; line-height: 1.15;
-    text-align: right; font-variant-numeric: tabular-nums;
-  }
-  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-transport > div { padding-right: 12px; }
-  [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-transport output {
-    align-self: flex-start; margin-top: 4px; min-width: 112px; font-size: 12px; line-height: 1.15;
-  }
 }
 @container (orientation: landscape) and ((max-height: 389px) or ((max-height: 510px) and (max-width: 760px))) {
   .hb-full { display: none; }
@@ -297,7 +289,7 @@
   [data-world-id="heartbeat"] .wk[aria-label] .hb-sound-title h2 { font-size: 17px; }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card {
     top: calc(var(--wk-top) - 14px); padding: 3px 10px 5px;
-    max-height: calc(100cqh - var(--wk-top) - 184px);
+    max-height: calc(100cqh - var(--wk-top) - 160px);
   }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card-body { font-size: 12.5px; line-height: 1.25; }
 }
@@ -312,5 +304,4 @@
     position: absolute; right: 4px; top: 0; width: 24px; height: 24px;
   }
   [data-world-id="heartbeat"] .wk[aria-label]:has(.hb-sounds) .wk-card-body { font-size: 12px; }
-  .hb-sound small { font-size: 11px; }
 }
