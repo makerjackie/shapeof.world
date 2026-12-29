@@ -1,9 +1,26 @@
 import * as T from 'three'
 
-import { clamp, sample, smooth, TURN_PREVIEW, type Chapter, type Flight } from './descent'
+import { clamp, LEAD, sample, smooth, TURN_PREVIEW, type Chapter, type Flight } from './descent'
+import { START_ANGLE } from './passage'
+import type { Attempt } from './practice'
 import { BOOSTER_LENGTH, footDrop } from './rocket-geometry'
 
-export type Shot = { chapter: Chapter; run: Flight; offset: number; time: number }
+export type Shot = {
+	chapter: Chapter
+	run: Flight
+	offset: number
+	time: number
+	angle?: number
+	leftAge?: number
+	leftAngle?: number
+	rightAge?: number
+	rightAngle?: number
+	braking?: boolean
+	entry?: { h: number; heat: number; speed: number }
+	fin?: { angle: number; miss: number; lean: number }
+	attempt?: Attempt
+	returnProgress?: number
+}
 export const SUN_AZIMUTH = -0.58
 export const SUN_ELEVATION = 0.058
 
@@ -16,7 +33,7 @@ export function compose(shot: Shot, width: number, height: number) {
 	const core = chapter === 'burn'
 	const home = chapter === 'home'
 	const near = smooth(178, 0, point.h)
-	const zoom = smooth(-1.25, 2.1, time - run.ignition)
+	const zoom = smooth(-LEAD, 2.1, time - run.ignition)
 	const coast = 1 - smooth(0, 6, time - run.ignition)
 	const deck = home || core
 	const reveal = deck ? 1 : near
@@ -55,7 +72,40 @@ export function compose(shot: Shot, width: number, height: number) {
 	const tilt = core ? 0.005 : home ? deckTilt : T.MathUtils.lerp(-0.107, 0.038, near)
 	const lean = 0.164 * (1 - smooth(0, 10, time - run.ignition)) + 0.022 * (1 - near)
 	const light = point.firing ? smooth(0, 0.16, time - run.ignition) : 0
-	return {
+	const v = {
+		// Numeric tracks let a new move start partway through a previous one.
+		space: 0,
+		high: 0,
+		glide: 0,
+		cold: 0,
+		heat: 0,
+		fins: 1,
+		deflection: 0,
+		obstacle: 0,
+		roll: 0,
+		pitch: 0,
+		heave: 0,
+		x: 0,
+		aimX: 0,
+		bend: 0,
+		gear: 0,
+		fire: 0,
+		spray: 0,
+		pierce: 0,
+		splashTime: 0,
+		guide: 0,
+		mark: 0,
+		distance: 0,
+		lock: 0,
+		close: 0,
+		wake: 0,
+		extra: 0,
+		leftAge: 1,
+		rightAge: 1,
+		leftAngle: 0,
+		rightAngle: 0,
+		flyby: 0,
+		drift: 0,
 		span,
 		yaw,
 		fov,
@@ -74,13 +124,216 @@ export function compose(shot: Shot, width: number, height: number) {
 		crew: Number(home),
 		stress: run.outcome === 'crash' ? smooth(0, 0.16, point.since) : 0,
 	}
+	if (chapter === 'drop') {
+		const age = time - run.ignition + LEAD
+		// The camera first sees a falling stage from below. The engine bell,
+		// tank and interstage pass in succession; it then looks down over the sea.
+		const approach = smooth(0, 1.03, age)
+		const away = smooth(1.02, 2.58, age)
+		const sweep = approach * (1 - away)
+		const catchUp = smooth(1.17, 2.64, age)
+		const behind = smooth(2.7, 5.9, age)
+		const dive = smooth(1.29, 2.44, age) * (1 - behind)
+		const gate = 1 - smooth(1.95, 4.8, age)
+		const first = portrait ? (compact ? 102 : 94) : short ? 91 : 81
+		const wide = portrait ? 12.6 : 7.8
+		v.span = T.MathUtils.lerp(first, wide, approach) * (1 - away) + away * T.MathUtils.lerp(portrait ? 75 : 62, span, behind)
+		v.span += dive * (portrait ? 12 : short ? 18 : 12)
+		v.fov = 32 + 7 * sweep + 15 * dive + (fov - 32) * behind
+		v.tilt = T.MathUtils.lerp(-0.433, 0.006, smooth(0.619, 1.33, age)) * (1 - behind) + 0.92 * dive + tilt * behind
+		v.yaw += 0.035 * sweep
+		v.centerX += sweep * (portrait ? 0.256 : 0.085)
+		v.centerY = T.MathUtils.lerp(portrait ? (compact ? 0.58 : 0.56) : short ? 0.46 : 0.417, centerY, behind)
+		// Track along local Y. Compensation in screen X keeps the close-up
+		// on the tank instead of looking past the tilted interstage.
+		const followUp = 23.5 - 13 * smooth(0.04, 0.66, age) + 36 * smooth(0.62, 1.32, age)
+		const offset = (followUp - 23.5) * (1 - catchUp)
+		v.target += offset
+		v.aimX = -Math.sin(lean) * (offset + (portrait ? 0.71 : 0.44) * 23.5 * sweep) * Math.cos(yaw - 0.47)
+		v.close = sweep
+		v.flyby = dive
+		v.cold = Math.max(0.74 * gate, 0.54 * (1 - smooth(3.5, 13, age)))
+	}
+	if (home) {
+		const p = shot.returnProgress ?? 1,
+			u = smooth(0, 1, p)
+		v.crew = smooth(0.61, 0.84, p)
+		v.lock = smooth(0.27, 0.64, p)
+		v.wake = smooth(0.45, 1, p)
+		// Keep the crown clear even when coming from an unsuccessful
+		// attempt. The last second of braking needs more headroom than
+		// the slow pull-back from the secured stage.
+		v.span += 1.62 * point.h - (portrait ? 4 : 3) * (1 - u)
+		v.tilt -= 0.014 * (1 - u)
+	}
+	if (chapter === 'flip') {
+		const lean = shot.angle ?? START_ANGLE
+		const available = portrait ? Math.max(113, 55 / aspect) : short ? 94 : 79
+		Object.assign(v, {
+			space: 1,
+			cold: 1,
+			altitude: 94800,
+			target: 94823.5,
+			centerX: portrait ? 0.5 : 0.674,
+			centerY: portrait ? (compact ? 0.596 : 0.55) : short ? 0.46 : 0.452,
+			span: available,
+			tilt: -0.072,
+			fov: 30,
+			lean,
+			light: 0,
+			throttle: 0,
+			legs: 0,
+			fins: 0,
+			leftAge: shot.leftAge ?? 1,
+			leftAngle: shot.leftAngle ?? 0,
+			rightAge: shot.rightAge ?? 1,
+			rightAngle: shot.rightAngle ?? 0,
+		})
+	}
+	if (chapter === 'entry') {
+		const h = shot.entry?.h ?? 45596
+		Object.assign(v, {
+			high: 1,
+			cold: 1,
+			altitude: h,
+			target: h + 20,
+			centerX: portrait ? 0.543 : 0.665,
+			centerY: portrait ? (compact ? 0.574 : 0.542) : short ? 0.478 : 0.439,
+			span: portrait ? (compact ? 106 : 95) : short ? 89 : 76,
+			tilt: -0.175,
+			fov: 33,
+			lean: portrait ? -0.325 : -0.51,
+			legs: 0,
+			heat: shot.entry?.heat ?? 0,
+			light: shot.braking ? smooth(0, 0.28, time) : 0,
+			throttle: 1,
+			extra: 1,
+			fins: 1,
+			drift: time,
+		})
+	}
+	if (chapter === 'steer') {
+		const h = 9347
+		Object.assign(v, {
+			glide: 1,
+			cold: 1,
+			altitude: h,
+			target: h + 41,
+			centerX: portrait ? 0.47 : 0.612,
+			centerY: portrait ? (compact ? 0.548 : 0.518) : short ? 0.432 : 0.414,
+			tilt: portrait ? 1.176 : short ? 1.144 : 1.117,
+			fov: portrait ? 51 : 44,
+			span: portrait ? (compact ? 27 : 25) : short ? 22 : 19.55,
+			lean: (portrait ? -0.114 : -0.173) + (shot.fin?.lean ?? 0) * (portrait ? 2 : 2.42),
+			light: 0,
+			throttle: 0,
+			legs: 0,
+			deflection: shot.fin?.angle ?? 0,
+			distance: shot.fin?.miss ?? 0,
+		})
+	}
+	if (chapter === 'fire' && shot.attempt) {
+		const a = shot.attempt,
+			p = a.sample(time),
+			d = p.damage
+		const falling = d ? smooth(0.26, 3.15, d.u) : 0
+		const h = p.y
+		const reference = a.outcome === 'climb' && p.since > 0 ? a.sample(a.time).y : h
+		const gain = smooth(75, 3, reference)
+		const high = smooth(5, 194, reference)
+		const authored = (portrait ? (compact ? 124 : 111) : short ? 101 : 84) + (portrait ? 29 : short ? 45 : 49) * high
+		const ydeck = portrait ? 0.782 : short ? 0.732 : 0.757
+		const hold = reference + 22 + 2.25 * gain
+		const tilt = (portrait ? 0.832 : 0.691) * (1 - gain) + 0.074 * gain + 0.137 * high + 0.15 * falling
+		const fov = 30 + 33 * high + 11 * (1 - gain)
+		// In perspective the head and the feet have different depth.
+		// Fit the projected distance between the top of the booster and
+		// deck centre inside the available band, solving for the span.
+		const c = Math.cos(tilt),
+			k = 2 * Math.sin(tilt) * Math.tan((fov * Math.PI) / 360)
+		const b = Math.max(0, hold),
+			n = h + BOOSTER_LENGTH + 1 - hold
+		const gap = ydeck - (portrait ? (compact ? 0.35 : 0.297) : short ? 0.18 : 0.109)
+		const u = ((b + n) * c) / gap - k * (b - n)
+		const minimum = 0.5 * (u + Math.hypot(u, 2 * k * Math.sqrt(n * b)))
+		const span = 0.5 * (authored + minimum + Math.hypot(authored - minimum, 7)) + (portrait ? 61 : 4) * falling
+		const centred = ydeck - (b * c) / (span + k * b)
+		Object.assign(v, {
+			altitude: h,
+			target: T.MathUtils.lerp(hold, 8, falling),
+			span,
+			centerX: portrait ? 0.497 : 0.662,
+			centerY: T.MathUtils.lerp(centred, portrait ? 0.627 : 0.54, falling),
+			yaw: yaw - 0.21 + 0.36 * falling,
+			tilt,
+			fov,
+			heave: p.deck.y,
+			roll: p.deck.roll,
+			pitch: p.deck.pitch,
+			obstacle: 1,
+			lean: 0.043 * (1 - gain),
+			x: d?.x ?? 0,
+			aimX: d ? Math.min(33, d.x + 17 * falling) : 0,
+			bend: d?.angle ?? 0,
+			gear: d?.crush ?? 0,
+			legs: p.legs,
+			fire: d?.fire ?? 0,
+			spray: d?.spray ?? 0,
+			pierce: d?.pierce ?? 0,
+			splashTime: d?.u ?? 0,
+			extra: 0,
+			light: p.lit ? smooth(0, 0.122, time - (a.ignition ?? time)) : 0,
+			throttle: a.flow,
+			guide: (a.ignition === null || time < a.ignition) && p.since < 0 ? 1 : 0,
+			mark: a.setup.mark + footDrop(1),
+			since: p.since,
+			stress: 0,
+			drift: p.settle,
+		})
+	}
+	return v
 }
 
 export type View = ReturnType<typeof compose>
 
 export function dissolve(a: View, b: View, u: number) {
+	if (u <= 0) return { ...a }
+	if (u >= 1) return { ...b }
+	// Never run a splash backwards. Keep the lens on the ship as the
+	// last visible part of the crashed stage clears the rail. The next
+	// descent comes from above the frame, with a clean set of legs.
+	if (a.gear === 1 && a.splashTime > 3.26 && b.gear === 0) {
+		const clear = a.altitude < -5.5 ? 0 : 0.21
+		if (u < clear) {
+			const k = smooth(0, clear, u)
+			return {
+				...a,
+				x: a.x + (37 - a.x) * k,
+				bend: T.MathUtils.lerp(a.bend, 2.27, k),
+				altitude: T.MathUtils.lerp(a.altitude, -14, k),
+				light: 0,
+				fire: a.fire * (1 - k),
+				spray: a.spray * (1 - k),
+				splashTime: a.splashTime + 2 * k,
+			}
+		}
+		u = (u - clear) / (1 - clear)
+		a = {
+			...a,
+			x: 0,
+			bend: 0,
+			gear: 0,
+			fire: 0,
+			spray: 0,
+			splashTime: 0,
+			obstacle: 0,
+			legs: b.legs,
+			altitude: a.target + a.span * 0.94,
+			light: 0,
+		}
+	}
 	const view = { ...b }
-	for (const key of Object.keys(b) as Array<keyof View>) view[key] = T.MathUtils.lerp(a[key], b[key], clamp(u))
+	for (const key of Object.keys(b) as Array<keyof View>) view[key] = T.MathUtils.lerp(a[key], b[key], u)
 	return view
 }
 
@@ -88,8 +341,14 @@ export function frameCamera(camera: T.PerspectiveCamera, view: View, width: numb
 	const range = view.span / (2 * Math.tan((view.fov * Math.PI) / 360))
 	const horizontal = range * Math.cos(view.tilt)
 	camera.fov = view.fov
-	camera.position.set(horizontal * Math.sin(view.yaw), view.target + range * Math.sin(view.tilt), horizontal * Math.cos(view.yaw))
-	camera.lookAt(0, view.target, 0)
+	const trackX = view.aimX * (view.close > 0 ? Math.cos(view.yaw) : 1)
+	const trackZ = view.close > 0 ? -view.aimX * Math.sin(view.yaw) : 0
+	camera.position.set(
+		trackX + horizontal * Math.sin(view.yaw),
+		view.target + range * Math.sin(view.tilt),
+		trackZ + horizontal * Math.cos(view.yaw),
+	)
+	camera.lookAt(trackX, view.target, trackZ)
 	camera.setViewOffset(width, height, width * (0.5 - view.centerX), height * (0.5 - view.centerY), width, height)
 	camera.updateMatrixWorld()
 }

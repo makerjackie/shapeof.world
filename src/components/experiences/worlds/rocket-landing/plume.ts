@@ -43,6 +43,7 @@ uniform float uThrottle;
 uniform float uLength;
 uniform float uRadius;
 uniform float uExitRadius;
+uniform float uEntry;
 uniform float uMode; // 0 main jet, 1 gas generator, 2 deck fire
 uniform float uSteps;
 uniform vec4 uDeck; // plane in local coords: dot(n, p) + d = 0, n points up (away from the deck)
@@ -319,6 +320,35 @@ void main() {
   }
 
   if (span.y <= span.x) discard;
+  if (uEntry>.005 && uMode<.5){
+     // Rarefied air. Each jet exits at the actual bell diameter, then
+     // expands rapidly. Integrate through the local cone, losing radiance
+     // as its section increases. A thin, soft veil survives the hot core.
+     float t = clamp(-dot(ro.xz,rd.xz)/max(.001,dot(rd.xz,rd.xz)),span.x,span.y);
+     float z = max(0.,-ro.y-rd.y*t);
+     float radius = min(4.74,.183+.169*z);
+     float halfChord = min(6.,radius*1.63/max(.32,length(rd.xz)));
+     float start=max(span.x,t-halfChord);
+     float stepLen=(min(span.y,t+halfChord)-start)/15.;
+     float energy=.0,veil=.0;
+     for(int i=0;i<15;i++){
+       vec3 p = ro+rd*(start+(float(i)+.5)*stepLen);
+       float along=-p.y;
+       vec4 eddy=texture(uNoise,p*vec3(.36,.094,.36)+vec3(0.,uTime*1.52,.0));
+       float r=length(p.xz+.29*radius*(eddy.ba-.5));
+       float width=.205+max(.0,along)*(.124+.041*eddy.g);
+       float fraction=r/width;
+       float ripples=1.+.18*cos(along*2.35)*exp(-along*.24);
+       float density=smoothstep(-.05,.19,along)*exp(-.131*along)*(.53+.91*eddy.r)*stepLen;
+       energy+=density*exp(-fraction*fraction*3.4)*ripples*1.31/(.075+width*width);
+       veil+=density*exp(-fraction*fraction*.72)*.49/(.09+width);
+     }
+     float flux = uIntensity*(energy+veil);
+     vec3 tint = mix(vec3(1.,.47,.21),vec3(1.,.962,.844),smoothstep(.12,1.42,flux));
+     float opacity=1.-exp(-1.37*flux);
+     gl_FragColor=vec4(tint*(1.-exp(-2.16*flux)),opacity)*uEntry;
+     return;
+  }
   // Steps follow the length of the march: about one per metre, within the budget.
   float steps = uMode > 1.5 ? clamp(floor((span.y - span.x) * 1.4), 10.0, uSteps) : uSteps;
   float dt = (span.y - span.x) / steps;
@@ -374,6 +404,7 @@ function volumeMaterial(mode: number, steps: number, noise: T.Texture) {
       uRadius: { value: 4 },
       uExitRadius: { value: 0.465 },
       uMode: { value: mode },
+      uEntry: { value: 0 },
       uSteps: { value: steps },
       uDeck: { value: new T.Vector4(0, 1, 0, 1e5) },
       uImpinge: { value: 0 },

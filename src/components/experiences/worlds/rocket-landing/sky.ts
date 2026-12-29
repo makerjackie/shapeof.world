@@ -2,6 +2,9 @@ import * as T from 'three'
 
 import vaporData from './art/cloud-data.webp?url'
 import cloudBank from './art/dawn.webp?url'
+import weatherData from './art/weather-data.webp?url'
+import type { View } from './camera'
+import { STRATOSPHERE } from './stratosphere'
 import { NOISE_GLSL } from './glsl'
 
 // The sky plate stores log2(1 + 2 * radiance) / 4. Work in display space
@@ -30,16 +33,18 @@ vec3 cloudColor(float az, float y) {
   // Soft shoulder across the backlit cloud, without clipping green/yellow
   // independently. Tint the unlit underside with light from the open sky.
   float cool = 1.0-smoothstep(0.006,.22,p.r-p.b);
-  vec3 air = mix(vec3(.155,.148,.202),vec3(.78,.422,.315),smoothstep(.17,.60,value));
-  air = mix(air,vec3(.99,.75,.50),smoothstep(.52,1.,value));
-  air += (p-vec3(value))*vec3(.60,.16,.15);
+  vec3 air = mix(vec3(.129,.183,.266),vec3(.686,.523,.484),smoothstep(.17,.60,value));
+  air = mix(air,vec3(.974,.773,.592),smoothstep(.52,1.,value));
+  air += (p-vec3(value))*vec3(.26,.13,.08);
   air = mix(air,high+vec3(.125,.125,.15)*(value-.29)*5.,cool*.48);
   air = mix(air,high,smoothstep(.19,.67,y)*.48);
   air *= .825+.175*exp(-3.2*abs(az));
-  return mix(col, air, uLoaded);
+  float lit = .24+.76*exp(-abs(az)*2.3-abs(y-.043)*4.5);
+  vec3 steel = vec3(.128,.192,.284) + vec3(.52,.48,.45)*smoothstep(.22,.82,value);
+  return mix(col, mix(steel,air,lit), uLoaded);
 }
 vec3 scatter(float az) {
-  return mix(vec3(.44,.37,.41),vec3(.98,.69,.48),exp(-2.75*abs(az)));
+  return mix(vec3(.39,.457,.568),vec3(.981,.766,.581),exp(-3.55*abs(az)));
 }
 vec3 sunlight(vec3 rd) {
   float r = length(rd-uSun);
@@ -52,8 +57,8 @@ float grain() {
 }
 vec3 deepWater(float az, float y) {
   float sun = exp(-2.7*abs(az));
-  vec3 color = mix(vec3(0.115,0.167,0.213),vec3(0.34,0.23,0.22),sun*0.92);
-  color += vec3(0.32,0.22,0.16)*sun*exp(6.0*min(0.0,y));
+  vec3 color = mix(vec3(0.101,0.184,0.276),vec3(0.255,0.236,0.256),sun*0.875);
+  color += vec3(0.268,0.209,0.161)*sun*sun*exp(6.0*min(0.0,y));
   return color;
 }
 `
@@ -86,17 +91,32 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
 		uCloud: { value: cloud },
 		uLoaded: loaded,
 	}
+	const weather = new T.TextureLoader().load(weatherData, invalidate)
+	weather.wrapS = weather.wrapT = T.RepeatWrapping
+	const layers = new T.Vector4(),
+		lightPath = new T.Vector4(),
+		clearing = new T.Vector2()
 	const inverse = new T.Matrix4()
 	const geometry = new T.BufferGeometry()
 	geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
 	const material = new T.ShaderMaterial({
-		uniforms: { ...air, uBank: { value: vapor }, inverseProjection: { value: inverse } },
+		uniforms: {
+			...air,
+			uBank: { value: vapor },
+			inverseProjection: { value: inverse },
+			weather: { value: weather },
+			layers: { value: layers },
+			lightPath: { value: lightPath },
+			clearing: { value: clearing },
+		},
 		depthWrite: false,
 		toneMapped: false,
 		vertexShader: /* glsl */ `
       uniform mat4 inverseProjection;
+      varying vec2 screen;
       varying vec3 ray;
       void main(){
+        screen = vec2(.5+position.x*.5,.5-position.y*.5);
         ray = (inverseProjection * vec4(position.xy,1.,1.)).xyz * mat3(viewMatrix);
         gl_Position = vec4(position.xy,1.,1.);
       }
@@ -104,6 +124,7 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
 		fragmentShader: /* glsl */ `
       ${NOISE_GLSL}
       ${AIR}
+      ${STRATOSPHERE}
       varying vec3 ray;
       uniform sampler2D uBank;
       // The bank texture is the integrated result of tracing sunlight through
@@ -120,13 +141,13 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
         float optical = smoothstep(0.,.99,p.r) * smoothstep(0.,.035,min(v,1.-v));
         float peak = p.b;
         float glow = min(1.,p.g*(1.7+.5*light));
-        vec3 cloud = vec3(.118,.131,.19) + vec3(.14,.122,.124)*peak;
-        cloud += vec3(.43,.164,.055) * peak*peak*(.19+.81*light);
-        cloud += vec3(1.18,.67,.22)*glow*(.32+.68*light);
+        vec3 cloud = vec3(.116,.156,.22) + vec3(.14,.122,.124)*peak;
+        cloud += vec3(.29,.155,.095) * peak*peak*(.19+.81*light);
+        cloud += vec3(1.06,.75,.48)*glow*(.32+.68*light);
         vec3 color = mix(cloud, scatter(az),fog)+sun*(.10+.57*fog);
         return mix(behind, color, optical*.94);
       }
-      void main() {
+      vec3 sunrise() {
         vec3 rd = normalize(ray);
         float az = azimuth(rd);
         float above = rd.y + uDip;
@@ -155,6 +176,23 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
         color = mix(color,middle,smoothstep(220.,1790.,cameraPosition.y));
         vec3 close = billows(color, sun, az, rd.y, 5600., 2650., .154, .54, -1.52, .17);
         color = mix(color,close,smoothstep(1380.,2700.,cameraPosition.y));
+        if(lightPath.z>.0) {
+          vec2 uv = vec2(az*.482+.69,a*.51-.09);
+          vec3 ice = texture2D(weather,uv).rgb;
+          vec3 skyBlue=mix(vec3(.488,.646,.803),vec3(.094,.215,.364),smoothstep(.001,.65,a));
+          skyBlue += (vec3(.92,.9,.854)-skyBlue)*(.236*ice.r+.63*ice.b);
+          vec3 cool = color*vec3(.73,.935,1.09)+vec3(.020,.051,.067);
+          color=mix(color,mix(cool,skyBlue,smoothstep(.07,.37,a)),lightPath.z);
+        }
+        return color;
+      }
+      void main(){
+        float upper = layers.x+layers.y;
+        float down = layers.z+layers.w;
+        vec3 color = vec3(0.);
+        if(upper+down<1.) color = sunrise()*max(0.,1.-upper-down);
+        if(upper>.0) color += limb(screen,layers.x/upper)*upper;
+        if(down>.0) color += aboveStorm(screen,layers.w/down)*down;
         gl_FragColor = vec4(color + grain(), 1.0);
       }
     `,
@@ -168,13 +206,18 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
 		get ready() {
 			return ready
 		},
-		update(camera: T.PerspectiveCamera, time: number) {
+		update(camera: T.PerspectiveCamera, v: View, ship: T.Vector2) {
+			const { time } = v
+			layers.set(v.space, v.high, v.glide, v.flyby)
+			lightPath.set(camera.aspect, v.drift, v.cold, v.close)
+			clearing.copy(ship)
 			inverse.copy(camera.projectionMatrixInverse)
 			air.uTime.value = time
 			air.uDip.value = Math.sqrt((2 * Math.max(0, camera.position.y + 3.2)) / 6371000)
 		},
 		dispose() {
 			cloud.dispose()
+			weather.dispose()
 			vapor.dispose()
 			geometry.dispose()
 			material.dispose()

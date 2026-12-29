@@ -4,10 +4,10 @@ import { heldMoment, PilotRun, pilotSetup } from './play-mode'
 import { footDrop } from './rocket-geometry'
 import { MISSION } from './vehicle-spec'
 
-export const CHAPTERS = ['drop', 'burn', 'home'] as const
+export const CHAPTERS = ['drop', 'flip', 'entry', 'steer', 'burn', 'fire', 'home'] as const
 export type Chapter = (typeof CHAPTERS)[number]
 export const FLOW = 0.69
-export const LEAD = 1.25
+export const LEAD = 2.45
 export const AFTER = 3.6
 export const TURN_PREVIEW = 1.34
 export const MAX_MS = 180

@@ -90,14 +90,15 @@ void bake(vec2 uv, out vec4 c[3]) {
   float plateTone = rlHash12(plate + 3.0);
   float scuff = smoothstep(0.62, 0.9, rlFbm2(vec2(p.x * 3.0, p.y * 0.8) + 21.0, 4)) * (1.0 - burn);
   albedo = mix(albedo, vec3(0.055, 0.056, 0.058), scuff * 0.5);
-  // Wet patches: wet steel, not a mirror (roughness about 0.3), small and broken up, mostly round
-  // the target where the steam condenses and along the deck edges by the drains: under a tenth of
-  // the deck.
-  float pool = rlFbm2(p * 0.07 + 7.0, 5) + 0.1 * edge + 0.16 * smoothstep(13.0, 5.0, r) - 0.04 * burn;
-  float wet = smoothstep(0.62, 0.68, pool + 0.12 * (rlFbm2(p * 0.9, 3) - 0.5));
+  // The deck dries first in the hot centre. At the sun's grazing angle a
+  // smooth film used to leave a continuous white band across the foot shadows.
+  // Keep damp mill scale in the scuppers and beads among the cooler plates.
+  float pool = rlFbm2(p * 0.12 + 7.0, 5) + 0.1 * edge - 0.13 * burn;
+  float wet = smoothstep(0.54, 0.81, pool + 0.26 * (rlFbm2(p * vec2(1.8,.69), 3) - 0.5));
+  wet *= mix(.23,.91,smoothstep(7.,19.,r));
   albedo *= 1.0 - 0.4 * wet;
   float rough = mix(0.74 + 0.18 * plateTone, 0.72, paint) + 0.06 * burn - 0.1 * scuff + 0.05 * rust;
-  rough = mix(rough, 0.3, wet);
+  rough = mix(rough, 0.58, wet);
   // Tie-down points every 6 m.
   vec2 td = abs(fract(p / 6.0) - 0.5) * 6.0;
   float tie = smoothstep(0.14, 0.1, length(td - 3.0));
@@ -394,6 +395,7 @@ export function buildDroneship(renderer: T.WebGLRenderer, quality: 'high' | 'low
 
   return {
     group,
+    deck,
     setSecured(secured: boolean, heading: number) {
       robot.position.z = secured ? 0 : WALL_Z - 5.6
       robot.rotation.y = secured ? heading : 0

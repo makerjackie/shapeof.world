@@ -33,7 +33,7 @@ import {
   STATIONS,
 } from './rocket-geometry'
 
-const FILL = { sky: 0.11, sea: 0.032, rim: 0.57 }
+const FILL = { sky: 0.73, sea: 0.19, rim: 0.41 }
 
 const R = BODY_RADIUS
 const TAU = Math.PI * 2
@@ -58,6 +58,8 @@ export type BoosterPose = {
   /** Throttle as a fraction of rated flow, for the nozzle glow. */
   throttle: number
   time: number
+  heat?: number
+  damage?: number
 }
 
 export type BoosterQuality = 'high' | 'low'
@@ -70,6 +72,9 @@ export type BoosterQuality = 'high' | 'low'
  * The captured sky alone lights that side with only a few per cent of the sun.
  */
 export type StageLight = {
+  rlBounce: { value: number }
+  rlHeat: { value: number }
+  rlInverse: { value: T.Matrix4 }
   rlFillSky: { value: T.Vector3 }
   rlFillSea: { value: T.Vector3 }
   rlRimColor: { value: T.Vector3 }
@@ -78,6 +83,9 @@ export type StageLight = {
 
 function newStageLight(): StageLight {
   return {
+    rlBounce: { value: 0 },
+    rlHeat: { value: 0 },
+    rlInverse: { value: new T.Matrix4() },
     rlFillSky: { value: new T.Vector3() },
     rlFillSea: { value: new T.Vector3() },
     rlRimColor: { value: new T.Vector3() },
@@ -95,11 +103,31 @@ function withStageLight(material: T.MeshStandardMaterial, light: StageLight, rim
   material.onBeforeCompile = (shader, renderer) => {
     prior(shader, renderer)
     Object.assign(shader.uniforms, light)
+    // The base, skirt and tank see the same hot flow even as their local
+    // axes turn. Keep the intensity tied to the computed heat proxy.
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 rlHull;
+        uniform mat4 rlInverse;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        rlHull = ((rlInverse * modelMatrix) * vec4(transformed,1.)).xyz;`)
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         '#include <common>\nuniform vec3 rlFillSky;\nuniform vec3 rlFillSea;\nuniform vec3 rlRimColor;\nuniform vec3 rlSunWorld;',
       )
+      .replace('#include <emissivemap_pars_fragment>', `#include <emissivemap_pars_fragment>
+         varying vec3 rlHull;
+         uniform float rlHeat;
+         uniform float rlBounce;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (rlHeat>0.) {
+          float rlZone = dot(rlHull.xz,vec2(8.21,6.97));
+          float rlScorch = .62+.2*sin(rlZone+sin(rlHull.z*15.))
+            +.17*cos(rlZone*2.156+rlHull.y*.42);
+          float rlHot = rlHeat*rlHeat*exp(-max(rlHull.y-1.,0.)/(3.15+.818*rlScorch));
+          totalEmissiveRadiance += rlHot*rlScorch*vec3(2.61,.135*rlHot,.006);
+        }`)
       .replace(
         '#include <lights_fragment_begin>',
         `#include <lights_fragment_begin>
@@ -118,10 +146,16 @@ function withStageLight(material: T.MeshStandardMaterial, light: StageLight, rim
     float rlBack = clamp(-dot(rlToEye, rlSunWorld), 0.0, 1.0);
     vec3 rlEast = normalize(vec3(-rlSunWorld.z,0.,rlSunWorld.x));
     float rlSunSide = smoothstep(0.12,1.,dot(rlN,rlEast));
-    // Skylight comes mainly from the bank of luminous clouds on the
-    // sunward side. The opposite edge sees only unlit sky and dark water.
-    reflectedLight.indirectDiffuse *= mix(vec3(.20,.22,.34),vec3(1.78,1.25,.89),pow(rlSunSide,.84));
-    reflectedLight.indirectSpecular += rlRimColor*.043*pow(rlSunSide,4.0);
+    // A broad blue sky window to port, a much smaller sunlit bank to
+    // starboard. Keep the reflected sky separate from the amber rim.
+    float port = dot(rlN,rlEast);
+    float dome = .57 + .51 * exp(-4.5*(port+.41)*(port+.41));
+    reflectedLight.indirectDiffuse *= mix(vec3(.83,.94,1.04)*dome,vec3(1.03,.86,.7),rlSunSide);
+    reflectedLight.indirectSpecular += rlRimColor*.025*pow(rlSunSide,4.0);
+    // The sun clips one edge in space. Earth throws a broader blue
+    // reflection up onto the underside of the interstage and engine bells.
+    reflectedLight.indirectSpecular += rlBounce*(.014+rlEdge)
+      *(.14+.69*smoothstep(-.21,.93,-rlN.y+.38*port))*vec3(.18,.27,.41);
     reflectedLight.indirectSpecular += rlRimColor * rlEdge * rlBack * rlBack * rlSunSide * ${rim ? '1.0' : '0.0'};
   }`,
       )
@@ -237,7 +271,7 @@ void bake(vec2 uv, out vec4 c[3]) {
   float scar = (0.45*lanes+0.30*narrow+0.25*ash);
   float fingers = smoothstep(0.46,0.69,scar)*(1.0-smoothstep(top-2.0,top+17.0,yy));
   float runs = (1.0-smoothstep(16.0,39.5,yy))*thin;
-  float soot = clamp(0.78*plume+0.48*fingers + 0.45*runs+0.35*scar,0.0,1.0);
+  float soot = clamp(0.59*plume+0.64*fingers + 0.55*runs+0.23*scar,0.0,1.0);
   soot = mix(soot,1.0,0.57*(1.0-smoothstep(4.0,13.0,y)));
   // Soot gathers at the weld seams below the clean paint (a darker line in the fringe).
   float weld = 0.0;
@@ -271,14 +305,14 @@ void bake(vec2 uv, out vec4 c[3]) {
   float grain = rlRingNoise2(u, 181.0, y * 1.1, 35.0);
   float fleck = smoothstep(0.9, 0.96, rlRingNoise2(u, 331.0, y * 28.0, 14.0));
   float tone = (0.84 + 0.32 * smoothstep(0.2, 0.8, blot)) * (0.94 + 0.12 * grain) * mix(1.25, 0.85, smoothstep(top - 5.0, 3.0, y));
-  vec3 sootColor = vec3(0.038, 0.033, 0.03) * tone;
+  vec3 sootColor = vec3(0.055, 0.054, 0.054) * tone;
   sootColor = mix(sootColor, vec3(0.16, 0.155, 0.15), fleck * 0.5);
   // Above the soot, a faint grey film in blotches (isotropic: long vertical bands of it read as
   // the reflections of a polished tube).
   float film = smoothstep(20.0, 30.0, y) * smoothstep(0.5, 0.8, rlRingNoise2(u, 13.0, y * 1.1, 13.0)) * (1.0 - legShade);
   vec3 albedo = mix(paint, vec3(0.6, 0.59, 0.57), film * 0.3);
   albedo = mix(albedo, sootColor, soot);
-  albedo *= 1.0 - 0.28 * weld - 0.16 * race;
+  albedo *= 1.0 - 0.51 * weld - 0.22 * race;
 
   // Matte paint about 0.55, dry soot about 0.93; the soot also reflects much less (alpha:
   // specular strength).
@@ -632,7 +666,7 @@ function gridFinGeometry(quality: BoosterQuality) {
     const ao = inCell ? 0.32 + 0.68 * Math.min(1, Math.abs(y) / (webDepth / 2)) ** 1.5 : 1
     // Burnt titanium: dark grey, a copper tint on the windward edge and a blue-violet one along
     // the hot outboard frame. 示意
-    const grey = (0.1 - 0.045 * burn) * ao
+    const grey = (0.21 - 0.098 * burn) * ao
     const temper = out > 0.8 ? 1 : 0
     colors[i * 3] = grey + 0.03 * windward + 0.004 * temper
     colors[i * 3 + 1] = grey * 0.95 + 0.008 * windward + 0.002 * temper
@@ -754,8 +788,8 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
 
   // --- Baked textures
   const marks = keep(canvasTexture(high ? 1024 : 512, high ? 4096 : 2048, (ctx) => drawMarks(ctx, ctx.canvas.width, ctx.canvas.height)))
-  const skinW = high ? 1024 : 512
-  const skinH = high ? 4096 : 2048
+  const skinW = high ? 1024 : 768
+  const skinH = high ? 4096 : 2688
   const [skinAlbedo, skinOrm, skinNormal] = bakeTextures(renderer, {
     width: skinW,
     height: skinH,
@@ -834,12 +868,12 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
 #ifdef USE_MAP
   vec2 skinM = vMapUv * skinSize;
   float skinFw = max(length(fwidth(skinM)), 1e-5);
-  float skinNear = 1.0 - smoothstep(0.006, 0.022, skinFw);
+  float skinNear = 1.0 - smoothstep(0.009, 0.043, skinFw);
   float skinN = 0.55 * rlNoise2(skinM * vec2(60.0, 22.0)) + 0.45 * rlNoise2(skinM * vec2(160.0, 70.0));
   float skinDark = 1.0 - smoothstep(0.08, 0.2, dot(diffuseColor.rgb, vec3(0.333)));
   // Paint: a faint grain; soot: flecks and fine vertical runs, lighter and darker.
   float skinRuns = rlNoise2(skinM * vec2(90.0, 3.0));
-  diffuseColor.rgb *= mix(1.0, mix(0.93 + 0.14 * skinN, 0.7 + 0.55 * skinN + 0.25 * (skinRuns - 0.5), skinDark), skinNear);
+  diffuseColor.rgb *= mix(1.0, mix(0.87 + 0.26 * skinN + .061*(skinRuns-.5), 0.7 + 0.55 * skinN + 0.25 * (skinRuns - 0.5), skinDark), skinNear);
 #endif`,
       )
       .replace(
@@ -866,11 +900,11 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       envMapIntensity: 1,
     }),
   )
-  const interstageInside = keep(new T.MeshStandardMaterial({ color: '#0c0c0d', roughness: 0.8, side: T.BackSide }))
+  const interstageInside = keep(new T.MeshStandardMaterial({ color: '#2a3037', roughness: 0.71, metalness: 0.38, side: T.BackSide }))
   const tankDome = keep(new T.MeshStandardMaterial({ color: '#8d8c88', roughness: 0.5, metalness: 0.6 }))
   // Dark burnt titanium: part metal, rough, little of the sky in it (the blue of C1 was the sky
   // reflected in thin webs).
-  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.5, envMapIntensity: 0.32 }))
+  const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.49, envMapIntensity: 1.52 }))
   const darkMetal = keep(new T.MeshStandardMaterial({ color: '#2c2d2f', metalness: 0.8, roughness: 0.5 }))
   const nozzleOuter = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.55 }))
   const nozzleInner = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.5, side: T.BackSide }))
@@ -920,7 +954,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   const steel = keep(new T.MeshStandardMaterial({ color: '#6f7275', metalness: 1, roughness: 0.6 }))
   const cylinderPaint = keep(new T.MeshStandardMaterial({ color: '#3a3c3f', metalness: 0.3, roughness: 0.55 }))
   const padPaint = keep(new T.MeshStandardMaterial({ color: '#1d1e20', metalness: 0.2, roughness: 0.7 }))
-  const pod = keep(new T.MeshStandardMaterial({ color: '#d9d8d2', metalness: 0.1, roughness: 0.5 }))
+  const pod = keep(new T.MeshStandardMaterial({ color:'#8c8d8e', metalness:.45, roughness:.43 }))
 
   // --- Geometry
   const group = new T.Group()
@@ -943,7 +977,49 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     0,
   )
   mesh(inter, interstage)
-  mesh(inter.clone(), interstageInside)
+  mesh(inter.clone().scale(0.979, 1, 0.979), interstageInside)
+  // Inner wall and clamping band are visible through the crown on the
+  // overhead camera. The rib pattern and release fittings are schematic.
+  const rim = BOOSTER_LENGTH
+  const collar = (r: number, y: number, tube: number, finish: T.Material) =>
+    mesh(new T.TorusGeometry(r, tube, 6, radial).rotateX(Math.PI / 2).translate(0, y, 0), finish)
+  collar(R - 0.082, rim - 0.113, 0.036, steel)
+  collar(R - 0.089, rim - 0.23, 0.023, cylinderPaint)
+  collar(R - 0.071, rim - 1.91, 0.04, darkMetal)
+  collar(R - 0.091, rim - 3.8, 0.035, cylinderPaint)
+  collar(R - 0.135, INTERSTAGE_BOTTOM + 0.76, 0.056, steel)
+  for (let j = 0; j < 24; j++) {
+    const az = (j * TAU) / 24
+    mesh(new T.CylinderGeometry(0.017, 0.024, 4.82, 6).translate(0, rim - 2.6, R - 0.064).rotateY(az), cylinderPaint)
+    mesh(new T.CylinderGeometry(0.028, 0.03, 0.052, 6).translate(0, rim + 0.05, R - 0.04).rotateY(az), steel)
+    if (j % 4 === 0) {
+      mesh(
+        plate(0.15, 1.32, 0.082)
+          .translate(0, rim - 0.86, R - 0.113)
+          .rotateY(az),
+        cylinderPaint,
+      )
+      mesh(
+        plate(0.31, 0.137, 0.21)
+          .translate(0, rim - 0.191, R - 0.131)
+          .rotateY(az),
+        steel,
+      )
+      mesh(new T.CylinderGeometry(0.037, 0.037, 0.981, 9).translate(0, rim - 0.781, R - 0.191).rotateY(az), steel)
+    }
+  }
+  mesh(new T.CylinderGeometry(0.248, 0.385, 0.16, 24).translate(0, INTERSTAGE_BOTTOM + 1.42, 0), darkMetal)
+  collar(0.355, INTERSTAGE_BOTTOM + 1.375, 0.042, steel)
+  for (const a of [1.59, 1.72, 4.76]) {
+    const line = new T.CatmullRomCurve3([
+      new T.Vector3(0, INTERSTAGE_BOTTOM + 1.49, 0.22),
+      new T.Vector3(0, INTERSTAGE_BOTTOM + 1.412, 0.95),
+      new T.Vector3(0, INTERSTAGE_BOTTOM + 1.22, 1.58),
+      new T.Vector3(0, INTERSTAGE_BOTTOM + 1.53, 1.697),
+      new T.Vector3(0, rim - 0.68, 1.69),
+    ])
+    mesh(new T.TubeGeometry(line, 20, 0.044, 7).rotateY(a), steel)
+  }
   mesh(new T.TorusGeometry(R - 0.03, 0.05, 8, radial).rotateX(Math.PI / 2).translate(0, BOOSTER_LENGTH, 0), darkMetal)
   mesh(new T.TorusGeometry(R + 0.012, 0.022, 6, radial).rotateX(Math.PI / 2).translate(0, INTERSTAGE_BOTTOM, 0), darkMetal)
   mesh(
@@ -1020,7 +1096,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     const station = new T.Group()
     station.rotation.y = Math.PI / 2 - angle
     const m = new T.Mesh(podGeom, pod)
-    m.position.set(0, COLD_GAS.height, R)
+    m.position.set(0, COLD_GAS.height, R+.017)
     m.castShadow = true
     station.add(m)
     group.add(station)
@@ -1079,6 +1155,9 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   // from the deck cameras (the photographs: dark legs, lit only by the flame from below).
   withStageLight(leg, stageLight, false, 0.3)
   withStageLight(titanium, stageLight, false)
+  withStageLight(interstageInside, stageLight, false, 0.53)
+  withStageLight(cylinderPaint, stageLight, false, 0.58)
+  withStageLight(steel, stageLight, false, 0.61)
   withStageLight(darkMetal, stageLight, false)
   withStageLight(nozzleOuter, stageLight, false)
   withStageLight(padPaint, stageLight, false)
@@ -1098,21 +1177,30 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       deflects[i].rotation.x = (pose.finDeflection[i] ?? 0) * Math.min(1, pose.gridFins)
     })
     const deploy = Math.min(1, Math.max(0, pose.legs))
-    const theta = LEG.deployAngle * deploy
+    stageLight.rlHeat.value = pose.heat ?? 0
+    if (pose.heat) {
+      group.updateMatrixWorld()
+      stageLight.rlInverse.value.copy(group.matrixWorld).invert()
+    }
+    const crush = pose.damage ?? 0
     pivots.forEach((pivot, i) => {
-      pivot.rotation.x = theta
+      const theta = LEG.deployAngle * deploy + crush * (i === 2 ? 0.38 : 0.058)
+      // Failure buckles the four linkages asymmetrically under a side load.
+      pivot.rotation.set(theta, 0, crush * [0.093, -0.117, 0.308, -0.134][i])
+      pivot.scale.y = 1 - crush * (i === 0 ? 0.38 : 0.221)
       // Pad turns from flat against the body to flat on the deck.
       const padTurn = (Math.PI / 2 - LEG.deployAngle) * Math.min(1, Math.max(0, (deploy - 0.35) / 0.65))
       pads[i].rotation.x = padTurn
       // Pusher between the body mount and the leg attach point, in station coordinates.
       const s = struts[i]
-      const along = LEG.length * LEG.strutLegShare
+      const along = LEG.length * LEG.strutLegShare * pivot.scale.y
       // Leg point: hinge + rotate((0, along, -0.16)) about X by theta.
       const c = Math.cos(theta)
       const sn = Math.sin(theta)
-      const ly = along * c - -0.16 * sn
-      const lz = along * sn + -0.16 * c
-      scratch.a.set(0, LEG.hingeHeight + ly, LEG.hingeRadius + lz)
+      const lx = -Math.sin(pivot.rotation.z) * along
+      const ly = Math.cos(pivot.rotation.z) * along * c - -0.16 * sn
+      const lz = Math.cos(pivot.rotation.z) * along * sn + -0.16 * c
+      scratch.a.set(lx, LEG.hingeHeight + ly, LEG.hingeRadius + lz)
       scratch.b.copy(s.body)
       scratch.d.subVectors(scratch.a, scratch.b)
       const length = scratch.d.length()
@@ -1138,16 +1226,18 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
    * Light the stage's shadow side and rim for this frame: toward the sun (world) and the sun's
    * light colour. Fill and rim are fractions of the sun.
    */
-  function setLight(sunWorld: T.Vector3, sunColor: T.Color) {
+  function setLight(sunWorld: T.Vector3, sunColor: T.Color, bounce = 0) {
+    stageLight.rlBounce.value = bounce
     const e = (sunColor.r + sunColor.g + sunColor.b) / 3
     stageLight.rlSunWorld.value.copy(sunWorld)
-    stageLight.rlFillSky.value.set(0.74, 0.86, 1.0).multiplyScalar(FILL.sky * e)
-    stageLight.rlFillSea.value.set(0.55, 0.66, 0.8).multiplyScalar(FILL.sea * e)
+    stageLight.rlFillSky.value.set(0.62, 0.79, 1.0).multiplyScalar(FILL.sky * e)
+    stageLight.rlFillSea.value.set(0.32, 0.50, 0.72).multiplyScalar(FILL.sea * e)
     stageLight.rlRimColor.value.set(sunColor.r, sunColor.g, sunColor.b).multiplyScalar(FILL.rim)
   }
 
   return {
     group,
+    deflects,
     update,
     setLight,
     materials: { skin, interstage, titanium, nozzleInnerLit },

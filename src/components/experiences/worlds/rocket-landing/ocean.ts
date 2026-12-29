@@ -301,6 +301,8 @@ export function buildWater(renderer: T.WebGLRenderer, air: Atmosphere) {
     toneMapped: false,
     uniforms: {
       ...air,
+      uVoyage: { value: 0 },
+      uSplash: { value: new T.Vector2() },
       mapWave: { value: waves.texture },
       patchSize: { value: waves.patch },
       freeboard: { value: DRONESHIP.freeboard },
@@ -327,6 +329,8 @@ export function buildWater(renderer: T.WebGLRenderer, air: Atmosphere) {
       uniform sampler2D mapWave;
       uniform float patchSize;
       varying vec3 world;
+      uniform float uVoyage;
+      uniform vec2 uSplash;
       void main() {
         vec3 r = world-cameraPosition;
         vec3 rd = normalize(r);
@@ -345,11 +349,16 @@ export function buildWater(renderer: T.WebGLRenderer, air: Atmosphere) {
         float turbulence = rlNoise2(vec2(az*90., row*79.)+uTime);
         float fresnel = .03+.97*pow(1.-max(0.,dot(-rd,normal)),5.);
         vec3 reflectedSky = cloudColor(azimuth(reflected),abs(reflected.y));
-        vec3 sea = mix(vec3(.052,.12,.145),reflectedSky*vec3(.86,.85,.88),.13+.58*fresnel);
+        vec3 sea = mix(vec3(.047,.126,.185),reflectedSky*vec3(.69,.81,.95),.11+.51*fresnel);
+        // At a high look-down angle the facets reflect mostly the blue zenith.
+        // Recover contrast from the lee sides of the longer swells.
+        float steep = smoothstep(.29,.83,-rd.y);
+        sea += steep*(slope.y*.15+.027*w.z+.021*cap.x)*vec3(.86,1.01,1.14);
+        sea += steep*(.16+.53*w.z*w.z)*vec3(.019,.042,.066);
         // Sky reflection and a narrow sun path split into wave facets.
         float alpha = mix(.035,.19,smoothstep(105.,3000.,d));
         float spec = max(0.,1.-dot(reflected,uSun));
-        vec3 glow = vec3(1.,.59,.19)*(.26*exp(-spec*38.)+1.6*exp(-spec/(alpha*alpha)));
+        vec3 glow = vec3(1.,.67,.32)*(.22*exp(-spec*61.)+1.34*exp(-spec/(alpha*alpha)));
         float hull = max(abs(world.x)-15.,abs(world.z)-45.);
         vec2 local = abs(world.xz)-vec2(15.,39.);
         float wash = length(local*vec2(.93,.75));
@@ -360,9 +369,27 @@ export function buildWater(renderer: T.WebGLRenderer, air: Atmosphere) {
         sea *= .39+.61*shadow;
         sea += vec3(.64,.60,.54) * (suds * smoothstep(.35,.8,rlNoise2(world.xz*1.1+w.z*3.))
                                       +.37*smoothstep(.30,.48,-w.w));
+        if (uSplash.y > 0.) {
+          // Churn on either side of the immersed part, swept into a
+          // short wake as the contact line runs down the tank.
+          vec2 hit=world.xz-vec2(uSplash.x,0.);
+          float streak=rlNoise2(world.xz*vec2(.67,1.13)+w.z+uTime*.83);
+          float churn=rlNoise2(world.xz*1.76-uTime*.51);
+          float radius=length(vec2(hit.x*mix(.88,.47,step(0.,hit.x)),hit.y));
+          float foam=1.-smoothstep(1.6,11.,radius+3.*(streak-.4));
+          float froth=smoothstep(.19,.77,.39*streak+.61*churn+.37*w.z);
+          sea+=vec3(.747,.846,.854)*uSplash.y*foam*(.27+.84*froth);
+        }
+        if(uVoyage>.0) {
+          float aft=world.z-38.;
+          float wake=abs(abs(world.x)-13.-aft*.19+3.4*w.z);
+          float flow=exp(-wake*.19)*smoothstep(-4.,9.,aft)*(1.-smoothstep(47.,155.,aft));
+          float streaks=rlNoise2(world.xz*vec2(1.1,.52)-vec2(.0,2.7*uTime));
+          sea+=vec3(.647,.748,.791)*flow*streaks*uVoyage*.69;
+        }
         float alt = min(1.,uDip*26.);
         vec3 distant = deepWater(az,above)*(.71+.46*turbulence);
-        distant += vec3(1.,.65,.24)*exp(-abs(az+0.05*(turbulence-.5))*35.)*(.8+1.8*turbulence);
+        distant += vec3(1.,.70,.34)*exp(-abs(az+0.05*(turbulence-.5))*35.)*(.8+1.8*turbulence);
         sea = mix(sea, distant, smoothstep(90.,3500.,d));
         sea = mix(sea, scatter(az), exp(-abs(above)*(33.-alt*18.))*.79);
         gl_FragColor = vec4(sea+grain(),1.);
@@ -374,7 +401,9 @@ export function buildWater(renderer: T.WebGLRenderer, air: Atmosphere) {
   mesh.renderOrder = 8
   return {
     mesh,
-    update(time: number, cameraHeight: number) {
+    update(time: number, cameraHeight: number, wake = 0, pierce = 0, spray = 0) {
+      material.uniforms.uVoyage.value = wake
+      material.uniforms.uSplash.value.set(pierce, spray)
       mesh.visible = cameraHeight < 1150
       if (mesh.visible) waves.update(renderer, time)
     },
