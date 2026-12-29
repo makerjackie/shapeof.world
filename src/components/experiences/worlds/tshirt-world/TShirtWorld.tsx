@@ -49,7 +49,9 @@ function Table({ locale, controls }: { locale: Locale; controls: ExperienceContr
     put('band', now.band, ' translate(-100%, -50%)')
     put('worker', now.strip, now.strip[0] < 64 ? ` translateX(${px(-now.strip[0] + 10)})` : ' translateX(-50%)')
     if (at === 'guess') {
-      const { at: [x, y], n, turn } = now.chalk, side = x > now.w * 0.8 ? -1 : 1, gap = now.shape === 'wide' ? 54 : 47
+      const { at: [x, y], n, turn, edge } = now.chalk, gap = now.shape === 'wide' ? 54 : 47, room = now.shape === 'wide' ? 150 : 96
+      // Beside the chalk on the shop's side, or on the other side once there is too little cloth left.
+      const side = x + gap + room > Math.min(edge, now.w) ? -1 : 1
       move(marks.current.chalk, x, y, ` rotate(${turn.toFixed(1)}deg)`)
       move(marks.current.guess, x + n[0] * gap * side, y + n[1] * gap * side, side > 0 ? ' translate(0, -50%)' : ' translate(-100%, -50%)')
     }

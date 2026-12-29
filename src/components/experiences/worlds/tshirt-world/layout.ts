@@ -93,7 +93,7 @@ export function handleOf(strip: number): { at: Point; from: Point; to: Point } {
 
 /** The tape measure the price tag is pulled along: across the table, and at which height the two ends of the scale lie. */
 export const TAPE: Record<Shape, { x: number; low: number; high: number }> = {
-  wide: { x: 70, low: -30, high: 41 }, low: { x: 71, low: -24, high: 41 }, tall: { x: 48, low: -51, high: -6 },
+  wide: { x: 70, low: -30, high: 41 }, low: { x: 71, low: -24, high: 41 }, tall: { x: 48, low: -47, high: -5 },
 }
 export const heightOf = (price: number, shape: Shape) => TAPE[shape].low + ((price - PRICE) / (TOP - PRICE)) * (TAPE[shape].high - TAPE[shape].low)
 export const priceAt = (height: number, shape: Shape) => PRICE + ((height - TAPE[shape].low) / (TAPE[shape].high - TAPE[shape].low)) * (TOP - PRICE)

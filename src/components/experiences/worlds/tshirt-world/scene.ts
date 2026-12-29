@@ -112,8 +112,8 @@ export type Spots = {
   /** The hole of the price tag, and where its string is tied. */
   tag: Point; tie: Point; turn: number; show: number
   tape: { x: number; low: number; high: number }
-  /** The chalk on its line; `n` points away from the workers' cloth. */
-  chalk: { at: Point; turn: number; n: Point }
+  /** The chalk on its line; `n` points away from the workers' cloth, `edge` is the far side of the shirt. */
+  chalk: { at: Point; turn: number; n: Point; edge: number }
   /** Just below the workers' strip, and beside the new cloth at the hem. */
   strip: Point; band: Point
 }
@@ -315,7 +315,7 @@ export class ClothScene {
       piece: Object.fromEntries(pieces.map((piece) => [piece.id, toScreen(cam, centreOf(piece))])),
       tag: toScreen(cam, [hang.x, hang.y]), tie: toScreen(cam, [hang.tx, hang.ty]), turn: hang.turn, show: hang.show,
       tape: { x, low, high },
-      chalk: { at: toScreen(cam, at), turn: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI - 90, n: [cut.x, -cut.y] },
+      chalk: { at: toScreen(cam, at), turn: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI - 90, n: [cut.x, -cut.y], edge: toScreen(cam, [25, 0])[0] },
       band: toScreen(cam, [-27.6, HEM - 1.7]),
       strip: toScreen(cam, transform(worker.place, [-34.6, 2.2])),
     }
