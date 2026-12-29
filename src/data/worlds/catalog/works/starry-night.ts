@@ -5,11 +5,11 @@ export default {
   publication: 'public',
   title: '星月夜·走进笔触',
   posterTitle: '如果能走进《星月夜》，笔触会有多深？',
-  posterHook: '从柏树旁的木屋起飞，穿过街巷与桥洞，飞进有厚度的星空。',
+  posterHook: '伸手划过夜空，笔触就跟着你的方向流；松开，又慢慢流回梵高的旋涡。',
   posterSource: '纽约现代艺术博物馆 · 梵高《星月夜》',
   question: '如果能走进《星月夜》，笔触会有多深？',
-  hook: '从柏树旁的木屋起飞，穿过街巷与桥洞，飞进有厚度的星空。',
-  payoff: '沿连续航线穿越画中的想象空间，随时接管飞行，点亮村庄，再对照梵高的原作。',
+  hook: '伸手划过夜空，笔触就跟着你的方向流；松开，又慢慢流回梵高的旋涡。',
+  payoff: '把每一笔放平，风就停了。原来画里的动，是笔触的方向给的。',
   topicLabel: '绘画与空间',
   poster: '/assets/posters/starry-night.webp',
   posterDesktop: '/assets/posters/desktop/starry-night.webp',
@@ -19,11 +19,11 @@ export default {
     en: {
       title: 'Inside The Starry Night',
       posterTitle: 'What lies behind the brushstrokes of The Starry Night?',
-      posterHook: 'Launch from the cypress lookout, skim the lanes, pass under the bridge and enter the painted sky.',
+      posterHook: 'Sweep a hand across the sky and the strokes flow your way. Let go, and they drift back to Van Gogh’s whirl.',
       posterSource: 'MoMA · Vincent van Gogh, The Starry Night',
       question: 'What lies behind the brushstrokes of The Starry Night?',
-      hook: 'Launch from the cypress lookout, skim the lanes, pass under the bridge and enter the painted sky.',
-      payoff: 'Follow a continuous flight, take the controls, light the village and compare this imagined space with Van Gogh’s original.',
+      hook: 'Sweep a hand across the sky and the strokes flow your way. Let go, and they drift back to Van Gogh’s whirl.',
+      payoff: 'Lay every stroke flat and the wind drops. The movement in the painting comes from the direction of the strokes.',
       topicLabel: 'Painting and space'
     }
   },
@@ -31,13 +31,22 @@ export default {
   runtime: 'scene-3d',
   difficulty: 'intro',
   lane: 'flow',
-  audioPolicy: 'world-owned',
   renderer: 'starry-night',
   duration: 240,
   evidence: 'modeled',
   accent: '#dfc477',
   related: ['cafe-terrace'],
   sources: [
+    {
+      label: '梵高书信 777，写给提奥，约 1889 年 5 月 31 日至 6 月 6 日（梵高博物馆）',
+      labelEn: 'Van Gogh, letter 777 to Theo, about 31 May to 6 June 1889 (Van Gogh Museum)',
+      url: 'https://vangoghletters.org/vg/letters/let777/letter.html'
+    },
+    {
+      label: '看梵高的画时，“在动”的感觉与大脑运动区 MT+ 的活动相关（Thakral 等，NeuroReport，2012）',
+      labelEn: 'Seeing motion in Van Gogh’s paintings goes with activity in the motion area MT+ (Thakral et al., NeuroReport, 2012)',
+      url: 'https://doi.org/10.1097/WNR.0b013e328351759f'
+    },
     {
       label: '纽约现代艺术博物馆 · 梵高《星月夜》',
       labelEn: 'MoMA · Vincent van Gogh, The Starry Night',
@@ -47,16 +56,22 @@ export default {
       label: '原画图片：维基共享资源（谷歌艺术计划）',
       labelEn: 'Picture of the painting: Wikimedia Commons (Google Art Project)',
       url: 'https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg',
-      note: '梵高，1889 年。公有领域。用来和三维画面对照，月亮和星星的颜色也取自这张图。',
-      noteEn: 'Vincent van Gogh, 1889. Public domain. Shown for comparison with the 3D scene; the colours of the moon and stars are taken from it.'
+      note: '梵高，1889 年。公有领域。画面里的颜色、每一笔的方向、柏树和村子，都取自这张照片。原作藏于纽约现代艺术博物馆。',
+      noteEn: 'Vincent van Gogh, 1889. Public domain. The colours, the direction of every stroke, the cypress and the village all come from this photograph. The original is in The Museum of Modern Art, New York.'
     }
   ],
   fieldNotes: [
     {
-      label: '艺术化边界',
-      labelEn: 'Interpretation',
-      body: '绘画只给出一个视角。柏树旁的木屋、建筑背面、街巷、河桥和可进入的天空是创作延伸。24 秒航线使用编排的镜头；自由飞行采用简化控制，允许穿过建筑，不是无人机物理模拟、原作扫描或历史实景复原。原作可随时打开对照。',
-      bodyEn: 'A painting supplies one viewpoint. The timber lookout, unseen architecture, lanes, river bridge and enterable sky are imagined additions. The 24-second flight is an authored camera path; free flight uses simplified controls and permits passing through buildings. This is not a drone physics simulation, a scan or a historical reconstruction. The original is available for comparison.'
+      label: '哪些是量出来的，哪些是加上去的',
+      labelEn: 'What is measured and what is added',
+      body: '每一笔的方向和颜色从原画照片里量出来，再用约三万笔重新画成天空，不是逐笔描摹梵高的真实笔触。画里的东西本来不动，流动、深浅和飞行都是加上去的。被柏树和山挡住的天空是补画的。',
+      bodyEn: 'The direction and colour of the paint are measured from a photograph of the painting, and the sky is then painted again in about thirty thousand strokes. They are not a stroke-by-stroke copy. Nothing in the painting moves: the flow, the depth and the flight are added. The sky behind the cypress and the hills is filled in.',
+    },
+    {
+      label: '想象中的村子',
+      labelEn: 'The imagined village',
+      body: '绘画只给出一个视角。最后可以走进的三维村子，房屋背面、街巷、河桥都是想象的，不是原作扫描，也不是历史复原。',
+      bodyEn: 'A painting supplies one viewpoint. In the 3D village you can enter at the end, the backs of the houses, the lanes and the river bridge are invented. It is not a scan of the painting or a historical reconstruction.'
     }
   ],
   provenance: {

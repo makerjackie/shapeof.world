@@ -1,6 +1,6 @@
 import { readPaintingPigments, buildPaintedLight } from './painted-lights.js'
 import { FLIGHT, FLIGHT_DURATION, FLIGHT_BRIDGE_TIME, sampleFlight } from './flight-path'
-import { PaintingVertices, createPaintingBuildYield, paintingRenderSize, createPaintingQuality, paintingDrawRanges, drawPaintingRanges } from '../../../../lib/painting-webgl.js'
+import { PaintingVertices, createPaintingBuildYield, paintingRenderSize, createPaintingQuality, paintingDrawRanges, drawPaintingRanges } from '../../../../../lib/painting-webgl.js'
 
 export function mount(environment) {
 const {location,history,document,window,requestAnimationFrame,cancelAnimationFrame,setTimeout,clearTimeout,setInterval,clearInterval,matchMedia,ResizeObserver}=environment;
@@ -96,7 +96,7 @@ void main(){
  else{
  vec3 an=abs(N);vec2 uv=an.y>.7?vPos.xz:(an.x>an.z?vPos.zy:vPos.xy);
  float broad=noise(vec3(uv*.85,2.3));float brush=sin(uv.x*43.+sin(uv.y*1.8)*1.3+noise(vec3(uv*.7,1.))*2.);float grain=hash(floor(vPos*71.));
- col*=.86+broad*.20+brush*.009+grain*.022;
+ col*=.80+broad*.30+brush*.034+grain*.012;
  vec3 L=normalize(vec3(.45,1.,.5));float diffuse=max(dot(N,L),0.);float hemi=N.y*.11+.58;float sh=shadow(N);float spec=pow(max(dot(reflect(-L,N),E),0.),22.)*(.08+.18*diffuse);
  col*=hemi+diffuse*.62*sh;col+=vec3(1.,.86,.62)*spec*sh;
  float rim=pow(1.-max(dot(N,E),0.),3.);col+=vec3(.045,.071,.12)*rim*.36;
@@ -229,9 +229,7 @@ async function makeWorld(){
   }
   w.curve([T([0,hh+rh+.09,-dd/2-.35]),T([0,hh+rh+.09,dd/2+.35])],.13,'#9a9876',6);
   // Corner stones and a continuous belt course.
-  for(const xx of [-1,1])for(const zz of [-1,1])for(let k=0;k<hh/.52;k++)w.box(T([xx*ww/2,k*.52+.24,zz*dd/2]),[.28,.42,.28],tint(C,1.16),rot);
-  if(hh>4.4)w.box(T([0,hh*.53,0]),[ww+.14,.1,dd+.15],'#9b9e8b',rot);
-  if(z> -31){for(let row=0;row<Math.ceil(hh/.32);row++)for(const sign of [-1,1])for(let i=0;i<Math.floor(ww/.65);i++){if((row+i)%4!==0)continue;const xx=-ww/2+.34+i*.65+(row%2)*.13;if(Math.abs(xx)>ww/2-.18)continue;w.box(T([xx,.18+row*.32,sign*(dd/2+.015)]),[.48,.16,.038],tint(C,range(.86,1.10)),rot);}}
+  for(const xx of [-1,1])for(const zz of [-1,1])for(let k=0;k<hh/.52;k++)w.box(T([xx*ww/2,k*.52+.24,zz*dd/2]),[.28,.42,.28],tint(C,1.05),rot);
   const floors=hh>4.2?2:1;
   for(let f=0;f<floors;f++){
    const fy=f===0?1.7:hh-.95;
@@ -561,7 +559,7 @@ let lang=document.documentElement.lang==='en'?'en':'zh',ready=false,world,render
 const $=id=>document.getElementById(id),canvas=$('scene');
 const siteShell=canvas.getRootNode().host?.closest('.experience-page');
 const shellPanelOpen=()=>siteShell?.getAttribute('data-panel-open')==='true';
-const state={mode:'landing',fly:true,eye:[14.8,18.5,59],yaw:0,pitch:0,goalYaw:0,goalPitch:0,keys:new Set(),joy:[0,0],vertical:0,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,hidden:false,selected:0,place:-1,tourTime:0,transition:null,orbit:null,pointer:null,tab:'house',paused:false,tourPaused:false,lightsOn:true,lightWave:null,velocity:[0,0,0]};
+const state={mode:'free',fly:true,eye:[14.8,18.5,59],yaw:0,pitch:0,goalYaw:0,goalPitch:0,keys:new Set(),joy:[0,0],vertical:0,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,hidden:false,selected:0,place:-1,tourTime:0,transition:null,orbit:null,pointer:null,tab:'house',paused:false,tourPaused:false,lightsOn:true,lightWave:null,velocity:[0,0,0]};
 const lookTarget=()=>V.add(state.eye,[Math.sin(state.yaw)*Math.cos(state.pitch),Math.sin(state.pitch),-Math.cos(state.yaw)*Math.cos(state.pitch)]);
 function orient(p,t){state.eye=p.slice();const v=V.norm(V.sub(t,p));state.yaw=state.goalYaw=Math.atan2(v[0],-v[2]);state.pitch=state.goalPitch=Math.asin(clamp(v[1],-1,1));}
 const presets=()=>[
@@ -654,7 +652,7 @@ $('quality').onchange=()=>{renderer.quality.manual();renderer.scale=Number($('qu
 window.addEventListener('resize',()=>{if(renderer){renderer.resize();renderNow();}});canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();state.paused=true;notify(S[lang].contextLost);});
 document.body.classList.toggle('touch',matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0);
 refresh();
-setTimeout(async()=>{try{world=await makeWorld();renderer=new Renderer(canvas);renderer.init(world);music=new NightMusic();music.setVolume(.4);$('volume').value='.4';orient(TOUR[0].p,TOUR[0].t);if(location.searchParams.get('capture')==='1'){const pose=sampleTour(FLIGHT_BRIDGE_TIME,true);orient(pose.p,pose.t);state.mode='free';state.paused=true;document.body.classList.add('poster-capture');}ready=true;refresh();renderNow();$('boot').classList.add('done');setTimeout(()=>$('boot').hidden=true,750);last=performance.now();frameToken=requestAnimationFrame(tick);
+setTimeout(async()=>{try{world=await makeWorld();renderer=new Renderer(canvas);renderer.init(world);music=new NightMusic();music.setVolume(.4);$('volume').value='.4';orient(TOUR[0].p,TOUR[0].t);if(location.searchParams.get('capture')==='1'){const pose=sampleTour(FLIGHT_BRIDGE_TIME,true);orient(pose.p,pose.t);state.mode='free';state.paused=true;document.body.classList.add('poster-capture');}ready=true;if(!state.paused)jump(0,true);refresh();renderNow();$('boot').classList.add('done');setTimeout(()=>$('boot').hidden=true,750);last=performance.now();frameToken=requestAnimationFrame(tick);
  window.starWorld=window.paintingWorld={ready:true,getPose:()=>({mode:state.mode,eye:state.eye.slice(),target:lookTarget()}),getState:()=>({mode:state.mode,fly:state.fly,eye:state.eye.slice(),target:lookTarget(),yaw:state.yaw,pitch:state.pitch,language:lang,selected:state.selected,wireframe:renderer.wire,tourTime:state.tourTime,music:music.on,audioScheduled:music.scheduled,resolutionScale:renderer.scale,shadows:renderer.shadows,joystick:state.joy.slice(),vertical:state.vertical,reducedMotion:state.reduced,stats:{...world.stats},keys:[...state.keys],objects:world.objects.map(o=>({...o}))}),jump:(i,immediate=true)=>jump(i,immediate),setPose:(p,t)=>{takeOver();state.fly=true;orient(p,t);renderNow();},setLanguage:l=>{lang=l==='en'?'en':'zh';refresh();},setTourTime:seconds=>{state.mode='tour';state.fly=true;state.tourTime=clamp(seconds,0,FLIGHT_DURATION);const p=sampleTour(state.tourTime);orient(p.p,p.t);renderer.bank=p.bank;renderer.fov=p.fov;updateFlightUI();updateMode();renderNow();},startTour,stopTour:()=>takeOver(),inspect:beginOrbit,select:showInspector,setWireframe:setWire,glError:()=>renderer.gl.getError(),capture:()=>{renderNow();return canvas.toDataURL('image/png');},freeze:value=>{state.paused=value;renderNow();},setTime:t=>{manualTime=t;renderNow();},render:renderNow,energy:id=>world.energy[id]};
  }catch(error){console.error(error);$('bootText').textContent=S[lang].error;$('bootDetail').textContent=S[lang].errorDetail;$('bootDetail').style.maxWidth='320px';$('bootDetail').style.lineHeight='1.8';const code=document.createElement('p');code.style.fontSize='11px';code.textContent=error.message;$('boot').appendChild(code);document.querySelector('.orbit-mark').style.display='none';window.starWorld={ready:false,error:error.message};}},40);
 })();

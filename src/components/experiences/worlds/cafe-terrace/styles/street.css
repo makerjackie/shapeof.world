@@ -1,0 +1,8 @@
+.world-document { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #16324a; }
+#world { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.walking #world { cursor: grab; touch-action: none; }
+.walking #world:active { cursor: grabbing; }
+#joystick { position: absolute; left: 22px; bottom: 104px; display: none; width: 96px; height: 96px; border: 1px solid #fff2c840; border-radius: 50%; background: #0f22354d; touch-action: none; }
+#stick { position: absolute; inset: 27px; border-radius: 50%; background: #f3cf62c4; }
+@media (pointer: coarse) { .walking #joystick { display: block; } }
+@media (pointer: coarse) and (max-height: 510px) { #joystick { bottom: 74px; width: 84px; height: 84px; } #stick { inset: 22px; } }

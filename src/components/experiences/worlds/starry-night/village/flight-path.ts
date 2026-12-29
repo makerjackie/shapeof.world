@@ -19,16 +19,16 @@ export const FLIGHT: Keyframe[] = [
   { sec: 9.3, p: [23, 7, -44], t: [19, 19, -72] },
   { sec: 10.6, p: [20, 20, -68], t: [8, 36, -102] },
   { sec: 12.4, p: [3, 40, -104], t: [-12, 53, -139] },
-  { sec: 14.4, p: [-12, 57, -145], t: [-3, 64, -168] },
-  { sec: 16.4, p: [10, 66, -162], t: [50, 65, -145] },
-  { sec: 18.4, p: [56, 60, -108], t: [70, 39, -53] },
-  { sec: 20.5, p: [65, 38, 2], t: [20, 17, 16] },
-  { sec: 22, p: [52, 28, 40], t: [-5, 22, -60] },
+  // From the whirl the camera backs out with its face to the sky. Turning round would show bare hills
+  // and the backs of the painted lights.
+  { sec: 14.6, p: [-2, 47, -113], t: [-9, 56, -142] },
+  { sec: 17.8, p: [9, 45, -66], t: [-8, 51, -130] },
+  { sec: 21, p: [21, 35, -14], t: [-9, 42, -118] },
   { sec: 24, p: [28, 24, 28], t: [-9, 35, -110] },
 ]
 
 export const FLIGHT_DURATION = FLIGHT[FLIGHT.length - 1].sec
-export const FLIGHT_CHAPTERS = [0, 2.2, 5.9, 8.2, 12.4, 20.5] as const
+export const FLIGHT_CHAPTERS = [0, 2.2, 5.9, 8.2, 12.4, 17.8] as const
 export const FLIGHT_BRIDGE_TIME = 7.5
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
