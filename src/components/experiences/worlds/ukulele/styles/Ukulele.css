@@ -148,7 +148,7 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .uke-world .wk-title.is-opening { top: calc(var(--wk-top) - 2px); }
   .uke-world .wk-title.is-opening h1 { font-size: 31px; }
-  .uke-rate { left: var(--wk-start); top: calc(var(--uke-beside, 60cqh) + 9px); gap: 22px; }
+  .uke-rate { left: var(--wk-start); top: calc(var(--uke-beside, 60cqh) + 9px); width: auto; flex-direction: row; align-items: flex-end; gap: 22px; }
   .uke-rate p { min-width: 92px; }
   .uke-rate strong { font-size: 30px; }
   .uke-rate :is(small, figcaption) { font-size: 12px; line-height: 1.35; }
