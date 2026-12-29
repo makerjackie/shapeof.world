@@ -1,86 +1,175 @@
-import { useEffect, useRef, useState } from 'react'
-import { NavigationArrow, Pause, Play } from '@phosphor-icons/react'
-import type { ExperienceControls } from '~/components/ExperienceShell'
-import { Freebar } from '~/components/experiences/Freebar'
-import { GhostHint } from '~/components/experiences/GhostHint'
-import { useExperienceI18n } from '~/i18n/experience'
-import { createInkScene, type InkEngine, type InkState } from './scene'
-import { FLIGHT_SECONDS } from './flight'
 import './styles/ink-landscape.css'
 
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, Drop, Info, Mountains, PaintBrush, Stamp, Wind } from '@phosphor-icons/react'
+
+import type { ExperienceControls } from '~/components/ExperienceShell'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Explain } from '~/components/experiences/world-ui'
+import { useExperienceI18n } from '~/i18n/experience'
+import { readOption } from '~/lib/share-state'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
+
+import brushClean from './art/brush-clean.webp?url'
+import brushInk from './art/brush.webp?url'
+import cloudyMountains from './art/cloudy-mountains.webp?url'
+import { DRY, openDesk, STEPS, WET, type Desk, type StepId } from './desk'
+import { packDeed, unpackDeed, type Deed } from './shanshui'
+
+/* ============================================================
+   One brush, one dish of ink, one sheet of raw paper. The only thing that changes is the water in the brush:
+   a lot of it makes a far mountain, hardly any a near one, and where there is no ink at all there is cloud.
+   ============================================================ */
+
+const WORLD_ID = 'ink-landscape'
+type Chapter = 'look' | 'water' | 'blank' | 'own'
+/** On a phone the scroll is wider than the screen: it slides over to the peaks, so one sees that it can be moved. */
+function glide(node: HTMLElement | null) {
+  if (!node || node.scrollWidth <= node.clientWidth) return
+  const timer = window.setTimeout(() => node.scrollTo({ left: (node.scrollWidth - node.clientWidth) * .8, behavior: worldPrefersReducedMotion() ? 'instant' : 'smooth' }), 700)
+  return () => clearTimeout(timer)
+}
+/** A link carries this many strokes of the visitor's picture, one letter each. */
+const SHARED = [...'abcdefghijkl']
+
 export function InkLandscape({ controls }: { controls: ExperienceControls }) {
-  const tx = useExperienceI18n(), canvas = useRef<HTMLCanvasElement>(null), engine = useRef<InkEngine | null>(null)
-  const original = useRef<HTMLDialogElement>(null)
-  const callbacks = useRef(controls); callbacks.current = controls
-  const [state, setState] = useState<InkState>({ mode: 'landing', playing: false, time: 0, fog: .5, moving: false })
-  const [ready, setReady] = useState(false), [failed, setFailed] = useState(false)
-  const moving = state.moving
-  useEffect(() => {
-    if (!canvas.current) return
-    let frame = 0
-    const build = () => { try {
-      if (!canvas.current) return
-      engine.current = createInkScene(canvas.current, setState, () => callbacks.current.registerInteraction(), () => callbacks.current.finish())
-      const capture = new URLSearchParams(location.search).has('capture')
-      if (capture) engine.current.seek(FLIGHT_SECONDS - .4)
-      const scene = engine.current
-      scene.ready.then(() => {
-        if (engine.current !== scene) return
-        setReady(true)
-        if (!capture) scene.takeOver()
-      }).catch(error => {
-        if (engine.current !== scene) return
-        console.error('Ink texture failed to load', error); setFailed(true)
-      })
-    } catch (error) { console.error('Ink landscape initialization failed', error); setFailed(true) } }
-    // Let the title appear before the valley is built.
-    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(build) })
-    return () => { cancelAnimationFrame(frame); engine.current?.dispose(); engine.current = null }
+  const tx = useExperienceI18n(), incoming = useIncomingShareState()
+  const canvas = useRef<HTMLCanvasElement>(null), brush = useRef<HTMLDivElement>(null), desk = useRef<Desk | null>(null)
+  const [step, setStep] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'look'))
+  const [water, setWater] = useState(() => step === 'dry' ? DRY : WET)
+  /** The visitor, or the button, has painted at this step. */
+  const [done, setDone] = useState(false)
+  const [why, setWhy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [deeds] = useState<Deed[]>(() => SHARED.map(key => unpackDeed(incoming[key])).filter(deed => deed !== null))
+  const [count, setCount] = useState(deeds.length)
+  const now = useRef({ step, water })
+  now.current = { step, water }
+
+  useEffect(() => { controls.completeOnboarding() }, [controls])
+  useShareableState({ state: { step, ...(step === 'own' ? Object.fromEntries(deeds.slice(-SHARED.length).map((deed, i) => [SHARED[i], packDeed(deed)])) : {}) } })
+  useShareCapture(useCallback(() => desk.current?.picture() ?? null, []))
+
+  const go = useCallback((next: StepId) => {
+    const from = now.current.step, dial = next === 'dry' ? DRY : WET
+    now.current = { step: next, water: dial }
+    setStep(next)
+    setWater(dial)
+    setDone(false)
+    setWhy(false)
+    desk.current?.enter(next, from)
   }, [])
-  const action = (fn: (scene: InkEngine) => void) => { controls.registerInteraction(); if (engine.current) fn(engine.current) }
-  const start = () => { action(scene => scene.play()) }
-  const openOriginal = () => { action(scene => scene.forward(false)); original.current?.showModal() }
-  const toggleForward = () => {
-    // Focus first: moving focus away from the canvas clears held movement.
-    canvas.current?.focus({ preventScroll: true })
-    action(scene => scene.forward(!moving))
+  const show = useCallback(() => {
+    desk.current?.show()
+    setDone(true)
+  }, [])
+  const soak = useCallback((value: number) => {
+    setWater(value)
+    desk.current?.soak(value)
+  }, [])
+
+  useEffect(() => {
+    if (!canvas.current || !brush.current) return
+    const opened = openDesk(canvas.current, brush.current, {
+      deeds, now: () => now.current, done: () => setDone(true), painted: () => setCount(deeds.length), failed: () => setFailed(true),
+    })
+    desk.current = opened
+    return () => { opened.dispose(); desk.current = null }
+  }, [deeds])
+
+  const save = () => {
+    const url = desk.current?.picture()
+    if (!url) return
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'shapeof-world-ink.jpg'
+    link.click()
   }
-  const chapter = state.time < 1.2 ? tx('掠过渔舟，穿入松亭') : state.time < 2.5 ? tx('贴水穿过桥洞') : state.time < 6.2 ? tx('穿过屋檐下的街巷') : state.time < 9.5 ? tx('沿溪穿过风雨廊桥') : state.time < 10.5 ? tx('经过茶楼、竹林与庭院') : state.time < 18 ? tx('沿山势升起，回望松溪') : tx('桥、村与群山，尽收眼底')
-  return <div className="ink-landscape" data-ready={ready} data-mode={state.mode}>
-    <canvas ref={canvas} tabIndex={0} aria-label={tx('水墨山谷：拖动转向，方向键移动，点击水面泛起墨圈')} />
-    {failed && <div className="ink-error" role="alert">{tx('三维场景未能加载，请刷新重试。')}</div>}
-    {!failed && state.mode !== 'flight' && <div className="ink-title" data-experience-overlay="true">
-      <p>{tx('原创水墨山水')}</p><h1>{tx('松溪入画')}</h1>
-      {!ready && <span role="status">{tx('山河铺展中')}</span>}
-    </div>}
-    {state.mode === 'flight' && <div className="ink-flight" data-experience-overlay="true">
-      <p className="ink-caption">{chapter}</p>
-      <div className="ink-timeline">
-        <button aria-label={tx(state.playing ? '暂停飞行' : '继续飞行')} onClick={() => action(scene => scene.pause())}>{state.playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}</button>
-        <input aria-label={tx('飞行进度')} type="range" min={0} max={FLIGHT_SECONDS} step="any" value={state.time} onChange={e => action(scene => scene.seek(Number(e.target.value)))} />
-        <button className="ink-primary" onClick={() => action(scene => scene.takeOver({ focus: true }))}><NavigationArrow size={19} weight="fill" />{tx('我来飞')}</button>
+
+  const far = water > .6 ? 'far' : water < .34 ? 'near' : 'between'
+  const painted: Record<typeof far, [string, string]> = {
+    far: [tx('山退到了远处'), tx('水带着墨往外跑，边化开了，颜色也淡了。')],
+    between: [tx('不远也不近'), tx('水少一分，石头的纹路就多一分。')],
+    near: [tx('山到了眼前'), tx('墨跑不动，笔毛蹭到哪里就停在哪里，留下一道道干痕。')],
+  }
+  const words: Record<StepId, [string, string]> = {
+    look: [tx('山有多远，水说了算'), tx('一支笔，一碟墨。远山和近石，差的只是笔里的水。')],
+    wet: done ? painted[far] : [tx('多蘸点水'), tx('在纸上横着划一道。')],
+    dry: done ? painted[far] : [tx('这回少蘸水'), tx('还是横着划一道，画低一点。')],
+    mist: done
+      ? [tx('山腰一白，山就高了'), tx('这片云没有用墨，它就是纸。九百多年前的画家郭熙写过：“烟霞锁其腰，则高矣。”')]
+      : [tx('画满了，反而矮'), tx('蘸清水，在山腰横着抹一道。')],
+    old: [tx('八百多年前的《云山图》'), tx('远山是湿墨，近树才用浓墨。云和水，是留出来的纸。')],
+    own: [tx('你来画一张'), tx('水多画远山，水少画近石。竖着划是松，轻点一下是船和鸟。')],
+  }
+  const titles: Record<StepId, string> = {
+    look: tx('山有多远，水说了算'), wet: tx('多蘸点水'), dry: tx('这回少蘸水'), mist: tx('画满了，反而矮'), old: tx('八百多年前的《云山图》'), own: tx('你来画一张'),
+  }
+  const chapterOf: Record<StepId, Chapter> = { look: 'look', wet: 'water', dry: 'water', mist: 'blank', old: 'blank', own: 'own' }
+  const chapters = [
+    { id: 'look' as const, label: tx('看画'), icon: Mountains },
+    { id: 'water' as const, label: tx('蘸水'), icon: Drop },
+    { id: 'blank' as const, label: tx('留白'), icon: Wind },
+    { id: 'own' as const, label: tx('你来画'), icon: PaintBrush },
+  ]
+  const steps: Step<Chapter>[] = STEPS.map(id => ({
+    id, chapter: chapterOf[id], title: titles[id], enter: () => go(id), seconds: 9,
+    ...(id === 'wet' || id === 'dry' || id === 'mist' ? { show } : {}),
+  }))
+  const dial = step === 'own' || step === 'wet' || step === 'dry'
+
+  return (
+    <WorldStage id={WORLD_ID} label={tx('一张宣纸')} controls={controls} shade="none">
+      <div className="ink-paper is-ready" data-step={step}>
+        <canvas ref={canvas} aria-label={tx('一张湿润的宣纸，用手指或鼠标在上面作画。')} />
+        <div ref={brush} className="ink-brush" data-clean={step === 'mist' || undefined} aria-hidden="true">
+          <img src={brushInk} alt="" /><img src={brushClean} alt="" />
+        </div>
       </div>
-      <p className="ink-flight-hint">{tx('随时拖动画面，也能自由飞行')}</p>
-    </div>}
-    {state.mode === 'free' && <>
-      <p className="ink-hint" data-experience-overlay="true" data-freebar-clearance="true">
-        <strong>{tx('自由飞行')}</strong>
-        <span className="ink-desktop-hint">{tx('拖动转向 · WASD / 方向键移动 · Q / E 升降')}</span>
-        <span className="ink-touch-hint">{tx('点「向前飞」前进，拖动画面转向')}</span>
-      </p>
-      <Freebar ariaLabel={tx('山水漫游')} primaryControlBudget={2} secondaryDefault="closed" secondary={<>
-        <button onClick={openOriginal}>{tx('对照原画')}</button>
-        <label className="ink-fog">{tx('雾')}<input aria-label={tx('山间雾量')} type="range" min={0} max={1} step={.01} value={state.fog} onChange={e => action(scene => scene.fog(Number(e.target.value)))} /></label>
-      </>}>
-        <button className="ink-control ink-primary" aria-pressed={moving} onClick={toggleForward}>{moving ? <Pause size={19} weight="fill" /> : <NavigationArrow size={19} weight="fill" />}<span>{tx(moving ? '悬停' : '向前飞')}</span></button>
-        <button className="ink-control" onClick={start}><Play size={17} /><span>{tx('自动游览')}</span></button>
-      </Freebar>
-      <GhostHint worldId="ink-landscape" gesture={{ type: 'drag', target: '.ink-landscape > canvas', dx: 90, dy: -20, label: tx('拖动画面，转向山水之间') }} />
-    </>}
-    <dialog className="ink-original" ref={original} aria-label={tx('松溪入画原创母画')} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); original.current?.close() } }} data-experience-overlay="true">
-      <button onClick={() => original.current?.close()} aria-label={tx('关闭原画')}>×</button>
-      <img src="/assets/worlds/ink-landscape/songxi-v1/master.webp" alt={tx('松溪入画原创母画')} loading="lazy" width={1672} height={941} />
-      <p>{tx('松溪入画 · 原创水墨山水')}</p>
-    </dialog>
-  </div>
+
+      {step === 'old' && (
+        <figure className="ink-old" ref={glide}>
+          <div>
+            <img src={cloudyMountains} width={1800} height={861} alt={tx('米友仁《云山图》：湿墨画的远山，山脚化进云里，前面几丛深色的树。')} />
+            <span style={{ left: '71%', top: '13%' }}>{tx('湿墨')}</span>
+            <span style={{ left: '56%', top: '61%' }}>{tx('浓墨')}</span>
+            <span style={{ left: '34%', top: '47%' }}>{tx('没有墨')}</span>
+          </div>
+          <figcaption>{tx('米友仁《云山图》，1200 年以前，纸本。')}<a href="https://www.metmuseum.org/art/collection/search/40007" target="_blank" rel="noreferrer">{tx('大都会艺术博物馆')}</a></figcaption>
+        </figure>
+      )}
+
+      {failed && <p className="ink-fallback" role="note">{tx('这台设备打不开 WebGL，墨洇不开。')}</p>}
+
+      <WorldTitle key={step + (done && step !== 'own' ? (dial ? far : 'done') : '')} opening={step === 'look'} title={words[step][0]} text={words[step][1]}>
+        {step === 'own' && (count > 0 ? <>
+          <Action outline icon={Stamp} onClick={() => desk.current?.seal()}>{tx('盖章')}</Action>
+          <Action outline icon={DownloadSimple} onClick={save}>{tx('存成图')}</Action>
+          <Action outline icon={ArrowCounterClockwise} onClick={() => desk.current?.undo()}>{tx('撤销')}</Action>
+        </> : <Action outline icon={PaintBrush} onClick={() => desk.current?.help()}>{tx('先替我画几笔')}</Action>)}
+      </WorldTitle>
+
+      {dial && <Transport label={tx('笔里的水')} value={water} onChange={soak} start={tx('水少')} end={tx('水多')} />}
+      <Tools>
+        <Tool icon={Info} label={tx('水怎么把山推远')} pressed={why} onClick={() => setWhy(true)} />
+        <Tool icon={ArrowClockwise} label={tx('换一张纸')} onClick={() => { if (step === 'own') { deeds.length = 0; setCount(0) } go(step) }} />
+      </Tools>
+
+      <StepBar world={WORLD_ID} label={tx('选择看哪里')} chapters={chapters} steps={steps} now={step} shown={done} />
+
+      {why && <Explain title={tx('水怎么把山推远')} closeLabel={tx('关闭')} onClose={() => setWhy(false)}>
+        <p>{tx('墨是烟灰和胶做的，磨进水里，烟灰就浮在水中。生宣没有上矾，像一张细密的灯芯，水一落下就顺着纤维往外走，也把烟灰带走。')}</p>
+        <p>{tx('水多，墨走得远，也被冲得淡，边界是软的。空气会让远山也变淡、变软，所以湿墨看着就远。')}</p>
+        <p>{tx('水少，墨来不及走就干了。笔毛分了叉，中间露出纸的白，叫“飞白”。一道道干笔擦出石头的纹路，叫“皴”。看得清纹路的山，自然就近。')}</p>
+        <p>{tx('郭熙把这叫“远山无皴，远水无波，远人无目”：不是没有，是太远，看不见。')}</p>
+        <p>{tx('纸上的洇墨是实时算的：水在纤维里扩散，纸越干水走得越慢，墨跟着水走，水干了就留下。山的轮廓跟着你的手，山石、松针和小船由程序按古画的笔法补上。真画画时，干笔更常用上过矾的熟纸，云也多半是一开始就留出来的。')}</p>
+        <small>
+          <a href="https://zh.wikisource.org/wiki/%E6%9E%97%E6%B3%89%E9%AB%98%E8%87%B4%E9%9B%86" target="_blank" rel="noreferrer">{tx('郭熙《林泉高致》')}</a>{' · '}
+          <a href="https://education.asianart.org/wp-content/uploads/sites/6/2019/09/Brushstrokes.pdf" target="_blank" rel="noreferrer">{tx('旧金山亚洲艺术博物馆：中国画的笔法')}</a>{' · '}
+          <a href="https://grail.cs.washington.edu/projects/watercolor/paper_small.pdf" target="_blank" rel="noreferrer">Curtis et al., Computer-Generated Watercolor (1997)</a>
+        </small>
+      </Explain>}
+    </WorldStage>
+  )
 }
