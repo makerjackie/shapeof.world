@@ -138,7 +138,7 @@ export class Shop {
 
 /** Only checked values reach the model; anything missing falls back to the step's own start. */
 export function openShop(link: Record<string, string> = {}): Shop {
-  const old = link.shot && Object.hasOwn(OLD, link.shot) ? OLD[link.shot] : undefined
+  const shot = readOption<string>(link, 'shot', Object.keys(OLD), ''), old = shot ? OLD[shot as keyof typeof OLD] : undefined
   const step = readOption<StepId>(link, 'step', STEPS, old ?? 'open')
   const shop = new Shop(step)
   const every = readNumber(link, 'every', Number.NaN)
