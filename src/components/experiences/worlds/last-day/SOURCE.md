@@ -23,6 +23,7 @@
 
 - `assets/earth-66ma.webp`、`height-66ma.webp`、`tsunami.bin`：由 Scotese & Wright 2018 PaleoDEM 的 K/Pg 图（1°）生成，**CC BY 4.0**，https://zenodo.org/records/5460860 。生成脚本 `scripts/last-day/build-paleo.py`。改动：细节用噪声补；尤卡坦改成被海水淹没的浅台地，西北侧海深按 Range 2022。
 - 各地 6600 万年前的坐标：GPlates Web Service，PALEOMAP 模型。墨西哥湾那一点挪到了古地图的海岸线上。
+- `assets/triceratops.bin`、`triceratops-skin.webp`、`triceratops-form.webp`：「Triceratops dinosaur」，作者 wojciechmiedziocha，**CC BY 4.0**（可商用、可改动，必须署名），https://sketchfab.com/3d-models/triceratops-dinosaur-87527079bad44917ab1b98a456b46c7e 。2026-12-29 在原页面和模型文件里各核对过一次许可。源文件 sha256 `4ba06e329788e30c166b22edb1a92f68c6220aafa891d7fbdaca577e34c49460`，不入库。生成脚本 `scripts/last-day/build-triceratops.mjs`。改动：转向、压缩、贴图缩到 1024，眼睛换成代码画的，加了细鳞、泥和光照，头和下巴可以转动。
 - `assets/*.glb`：Quaternius「Animated Dinosaur Bundle」，**CC0**，https://poly.pizza/bundle/Animated-Dinosaur-Bundle-SmoLdBLO2K 。只留走和跑两个动作，Meshopt 压缩，换了颜色。
 - `assets/*.mp3`：九条音效由即梦 Seed Audio 1.5 生成（2026-12-23），不是实地录音，不随本仓的内容许可再授权。压成 64 kbps；石雨滤掉低频，河边那条截短。低沉的隆隆声和撞击第一下由代码合成。
 - 其余（陨石、云、火球、地貌、植物、天空）都由代码生成。

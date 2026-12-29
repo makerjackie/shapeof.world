@@ -42,7 +42,8 @@ export default {
     { label: 'Matoza 等 2022：汤加火山的大气压力波', labelEn: 'Matoza et al. 2022: air pressure wave of the Tonga eruption', url: 'https://www.osti.gov/pages/servlets/purl/1878450', note: '每秒约 315 米；最远约 1 万公里外有人听到。', noteEn: 'About 315 m/s; heard up to about 10,000 km away.' },
     { label: 'DePalma 等 2021：季节', labelEn: 'DePalma et al. 2021: the season', url: 'https://www.nature.com/articles/s41598-021-03232-9' },
     { label: 'Scotese 与 Wright 2018：6600 万年前的地形（CC BY 4.0）', labelEn: 'Scotese & Wright 2018: terrain of 66 million years ago (CC BY 4.0)', url: 'https://zenodo.org/records/5460860' },
-    { label: 'Quaternius：恐龙模型（CC0）', labelEn: 'Quaternius: dinosaur models (CC0)', url: 'https://poly.pizza/bundle/Animated-Dinosaur-Bundle-SmoLdBLO2K' },
+    { label: 'wojciechmiedziocha：三角龙模型（CC BY 4.0，有改动）', labelEn: 'wojciechmiedziocha: triceratops model (CC BY 4.0, modified)', url: 'https://sketchfab.com/3d-models/triceratops-dinosaur-87527079bad44917ab1b98a456b46c7e' },
+    { label: 'Quaternius：其他恐龙模型（CC0）', labelEn: 'Quaternius: other dinosaur models (CC0)', url: 'https://poly.pizza/bundle/Animated-Dinosaur-Bundle-SmoLdBLO2K' },
   ],
   fieldNotes: [
     { label: '哪些是算出来的', labelEn: 'What is calculated', body: '各地的位置用古板块模型还原。地震波前两下按 iasp91 走时表算，最强的一下按论文给塔尼斯的速度推到别处，石雨按 30° 抛射的弹道算，海啸按古海底的深浅算，巨响按 2022 年汤加火山压力波的每秒 315 米算。画面上带「约」的是估算。塔尼斯的地震波和石雨时间与论文相符。', bodyEn: 'Positions come from a plate model. The first two seismic waves use iasp91 travel times; the strongest uses the speed published for Tanis, falling rock a ballistic path launched at 30°, the tsunami the depth of the ancient sea floor, and the boom the 315 m/s measured after the 2022 Tonga eruption. A ~ on screen marks an estimate. Shaking and falling rock at Tanis match the paper.' },

@@ -386,3 +386,12 @@ owned software or exclusive original artwork. See the
 SpiceyPy 8.0.0 (MIT) is an external offline preparation dependency; neither its
 code nor CSPICE is bundled in the browser. The simplified spacecraft geometry
 and synthesized soundtrack are original; no Golden Record recording is included.
+
+## The day the dinosaurs died — triceratops
+
+"Triceratops dinosaur" by wojciechmiedziocha,
+https://sketchfab.com/3d-models/triceratops-dinosaur-87527079bad44917ab1b98a456b46c7e ,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (checked on the model page on 2026-12-29). Changes: turned and repacked
+for the web, textures recompressed, eyes replaced, fine scales, mud and lighting added, head and jaw made to move.
+The adapted model stays under CC BY 4.0 and is not relicensed by this project. Build steps:
+`scripts/last-day/build-triceratops.mjs`; source record: `src/components/experiences/worlds/last-day/SOURCE.md`.
