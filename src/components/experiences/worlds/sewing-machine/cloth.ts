@@ -1,42 +1,165 @@
 import * as T from 'three'
 import { Batch, skin, surface } from './geometry'
-import { CLOTH, PITCH, ease, type Point } from './model'
+import { CLOTH, PITCH, clamp, ease, mix, slotWall, type Point } from './model'
 
-const edge = (z: number) => 16 + 4.24 * Math.sin(z * 0.014) + 0.00106 * z * z
-const WIDTH = 74,
-	DEPTH = 166
-const side = [
+// Warp running toward the operator. Spread the drop over the rounded box
+// edge and let several folds converge, change width and die on the table.
+const FRONT = 208
+// Ogee along the front of the worktop. The rolled corner carries the
+// weight of the hanging cloth and picks up a thin stripe of window light.
+export function worktop() {
+	const edge = [
+		[-591, 0],
+		[-32, 0],
+		[-6, 0],
+		[-2, -0.23],
+		[0, -0.85],
+		[1.38, -1.94],
+		[2.28, -3.36],
+		[2.78, -5.51],
+		[2.89, -6.72],
+		[2.66, -8.94],
+		[1.48, -10.58],
+		[-0.41, -11.73],
+		[-1.75, -11.76],
+		[-1.75, -14.22],
+		[-1.19, -15.14],
+		[-0.41, -15.46],
+		[-0.33, -17.36],
+		[-1.38, -18.4],
+		[-3.47, -18.46],
+		[-3.65, -34],
+		[-6.7, -36],
+		[-33, -36],
+		[-35, -343],
+	]
+	return surface(
+		skin(edge.length - 1, 16, (_, v, i) => [(v - 0.5) * 3350, -59 + edge[i][1], FRONT + edge[i][0]], false),
+		'oak',
+	)
+}
+const edge = (z: number) => 18.1 + 3.71 * Math.sin(z * 0.021) + 0.00026 * z * z
+const threadPhase = (t: number) => 0.73 * Math.sin(0.113 * t) + 0.35 * Math.sin(0.33 * t)
+const WIDTH = 82,
+	DEPTH = 172
+const lip = [
 	[0, 0],
-	[0.34, -0.103],
-	[0.54, -0.431],
-	[0.46, -0.763],
-	[0.213, -0.913],
-	[-0.38, -0.994],
+	[0.42, -0.135],
+	[0.58, -0.45],
+	[0.42, -0.95],
+	[0.11, -1.15],
+	[-0.46, -1.17],
 ]
-
-/** A stiff strip of cotton twill. The folds drape over the rounded case.
- * The feed dog only deforms a small, flat patch under the two toes. */
+const roll = (x: number, z: number) => {
+	const side = -x - 92,
+		front = Math.abs(z + 12) - 99
+	const t = Math.max(0, side - front)
+	return Math.max(side, front) + 8 * Math.max(0, 1 - Math.abs(side - front) / 31) ** 2 + 2.13 * Math.sin(t * 0.176)
+}
 function drape(x: number, z: number) {
-	const dx = -x - 100,
-		dz = Math.abs(z + 10) - 100
-	const bend = Math.hypot(Math.max(0, dx), Math.max(0, dz)) + Math.min(0, Math.max(dx, dz))
-	const drop = ease((bend + 4) / 68)
-	const amplitude = ease((Math.hypot(x * 1.7, z) - 32) / 125)
-	const ripples =
-		3.2 * Math.sin(0.103 * x + 0.026 * z) + 4.2 * Math.cos(0.056 * x - 0.019 * z) + 3.3 * Math.sin(0.09 * x + 0.01 * z)
-	const wave = (0.59 * ripples + 0.81 * Math.hypot(ripples, 1.12)) * amplitude
-	const fold = 12.6 * ease((37 - Math.abs(x + 79 + 0.118 * z)) / 34) * ease((Math.abs(z) - 3) / 132)
-	const curl = 0.9 * ease((x - edge(z) + 11) / 11) * (1.12 + Math.cos(z * 0.076))
-	const settle = 1 - 0.76 * ease((z - 171) / 101)
-	return CLOTH - 58.82 * drop + (wave + fold) * settle + curl
+	const fall = roll(x, z)
+	const drop = ease((fall + 3.7) / 65)
+	const lift = ease((Math.hypot(x * 1.4, z) - 26) / 75)
+	const shelf = ease((z - 56) / 85)
+	const run = (z - 144) * 0.13 + 0.061 * Math.max(-x - 120, 0) + 0.00086 * (z - 154) ** 2
+	const cross = x + run * (1 + Math.sin(x * 0.055))
+	const flare = 1 + 0.39 * ease((z - 81) / 132)
+	const k = (cross + 32 + 7 * Math.sin(0.023 * z)) / flare
+	const flutes =
+		5.9 * Math.exp(-((k + 27) ** 2) / 187) + 11.7 * Math.exp(-((k + 51) ** 2) / 305) + 6.2 * Math.exp(-((k - 2) ** 2) / 109)
+	const rib =
+		1.7 * Math.cos(0.159 * cross + 0.034 * z) +
+		1.65 * Math.cos(0.085 * cross - 0.047 * z) +
+		1.13 * Math.sin(0.053 * cross - 0.053 * z)
+	const hanging = (4.14 + rib + flutes) * (0.3 + 0.76 * ease((fall + 30) / 42)) * (1 - 0.91 * ease((fall - 30) / 150))
+	const hem = ease((x - edge(z) + 11) / 12) * (1.19 + 1.09 * Math.cos(z * 0.068 + 0.4))
+	const contact = 1.06 * ease((fall - 60) / 12)
+	const lip = ease((z - FRONT) / 21)
+	const over = lip * (1.497 * (z - FRONT) + 1.47 * rib + 0.46 * flutes + 2.86 * Math.cos(0.173 * x - 0.054 * z))
+	return CLOTH + contact - 58.8 * drop + lift * (0.361 * (rib + 2.8) + hanging * (0.31 + 0.72 * shelf)) + hem - over
+}
+
+// Parameterise the seam by distance along the draped cotton, not the
+// projection on the desk. A stitch keeps its pitch as it rolls over both edges.
+function track() {
+	const points = [{ z: 0, h: drape(0, 0), s: 0, slope: 0 }]
+	for (let i = 1; i <= 244 * 4; i++) {
+		const prev = points[i - 1],
+			z = i / 4,
+			h = drape(0, z),
+			dy = h - prev.h
+		points.push({ z, h, s: prev.s + Math.hypot(dy, 0.25), slope: 4 * dy })
+	}
+	return points
+}
+const guide = track()
+export const seamLength = guide.at(-1)!.s
+export function follow(s: number) {
+	let a = 0,
+		b = guide.length - 1
+	while (b - a > 1) {
+		const i = (a + b) >> 1
+		if (guide[i].s <= s) a = i
+		else b = i
+	}
+	const p = guide[a],
+		q = guide[b],
+		k = clamp((s - p.s) / (q.s - p.s))
+	return { z: mix(p.z, q.z, k), h: mix(p.h, q.h, k), slope: mix(p.slope, q.slope, k) }
+}
+
+function fringe() {
+	const b = new Batch()
+	// Cut wefts and a few loose indigo warp ends, kept short at the foot.
+	for (let i = 0; i < 517; i++) {
+		const z = -193 + i * 0.864 + 0.15 * Math.cos(i * 47)
+		const x = edge(z),
+			h = drape(x, z)
+		const long = (1 + Math.sin(i * 83.1)) ** 2 * 0.93
+		const w = 0.082 + 0.061 * Math.sin(i * 4.35) ** 2
+		const d = 0.45 + long * ease(Math.abs(z) / 56)
+		const k = 0.28 * Math.sin(i * 8.13)
+		b.wire(
+			[
+				[x - 0.44, h - 0.33, z],
+				[x + 0.35, h - 0.27 + k, z + 0.12],
+				[x + d, h - 0.55 + k, z + 0.56 * d * Math.sin(i * 5.4)],
+			],
+			w,
+			'fiber',
+			3,
+			1,
+		)
+	}
+	for (let i = 0; i < 221; i++) {
+		const z = 244 + Math.sin(i * 35.61) * 0.052
+		const x = edge(z) - (213 * i) / 220
+		const y = drape(x, z)
+		const f = 3.41 + 1.82 * Math.sin(i * 26.843) + 1.29 * Math.cos(i * 7.47)
+		b.wire(
+			[
+				[x, y + 0.34, z - 0.35],
+				[x - 0.252, y - 0.79, z + 0.52],
+				[x + Math.sin(i * 3), y - f, z + f * 0.48],
+			],
+			0.163,
+			'fiber',
+			3,
+			1,
+		)
+	}
+	return b.build()
 }
 
 export class Cotton {
 	readonly cloth: T.BufferGeometry
 	readonly seam: T.BufferGeometry
+	readonly fuzz = fringe()
 	private readonly uv: Float32Array
 	private readonly pos: Float32Array
 	private readonly stitch: Float32Array
+	private readonly seamNormals: Float32Array
+	private readonly flocks = new Float32Array(this.fuzz.getAttribute('position').array)
 
 	constructor() {
 		this.cloth = surface(
@@ -46,13 +169,12 @@ export class Cotton {
 				(_, __, i, j) => {
 					const u = Math.min(i, DEPTH) / DEPTH,
 						v = Math.min(j, WIDTH) / WIDTH
-					const z = u * 551 - 284
-					const edgeAt = edge(z)
-					const x = edgeAt - 211 * (1 - v) ** 1.68
-					const lift = Math.sin(0.033 * z + 3.6 * v) * 12 * ease((-x - 100) / 52)
-					const [sx, sy] = side[Math.max(0, j - WIDTH)],
-						[sz, fy] = side[Math.max(0, i - DEPTH)]
-					return [x + lift + sx, drape(x + lift, z) + Math.min(sy, fy), z + sz]
+					const z = u * 477 - 233
+					const x = edge(z) - 222 * (1 - v) ** 1.43
+					const tuck = (10 * Math.sin(0.026 * z + 2.4 * v) + 4.8 * Math.cos(0.052 * z)) * ease((-x - 96) / 58)
+					const [sx, sy] = lip[Math.max(0, j - WIDTH)],
+						[sz, fy] = lip[Math.max(0, i - DEPTH)]
+					return [x + tuck + sx, drape(x + tuck, z) + Math.min(sy, fy), z + sz]
 				},
 				false,
 			),
@@ -62,132 +184,148 @@ export class Cotton {
 		this.uv = new Float32Array((this.pos.length * 2) / 3)
 		for (let i = 0; i < this.pos.length / 3; i++) {
 			const z = this.pos[3 * i + 2],
-				d = z + 10
+				d = z + 12
 			this.uv[2 * i] = this.pos[3 * i] - edge(z)
-			this.uv[2 * i + 1] = z + Math.min(Math.max(Math.abs(d) - 101, 0) / 63, 1) * Math.sign(d) * 22
+			this.uv[2 * i + 1] = z + ease((Math.abs(d) - 95) / 65) * Math.sign(d) * 25.4 + Math.max(0, z - FRONT) * 0.815
 		}
 		this.cloth.setAttribute('uv', new T.BufferAttribute(this.uv.slice(), 2).setUsage(T.DynamicDrawUsage))
-
 		const b = new Batch()
-		for (let i = 0; i < 78; i++) {
-			const z = -i * PITCH,
-				h = 0.138 * Math.sin(i * 0.85)
-			const path: Point[] = [
-				[h, -0.73, z],
-				[h, 0.133, z - 0.58],
-				[h, 0.42, z - PITCH * 0.5],
-				[h, 0.132, z - PITCH + 0.58],
-				[h, -0.73, z - PITCH],
-			]
-			b.wire(path, 0.507, 'upper', 6, 2)
+		for (let i = 0; i < Math.ceil(seamLength / PITCH); i++) {
+			const z = i * PITCH,
+				h = 0.082 * Math.sin(2 * i)
+			b.wire(
+				[
+					[h, -0.68, z],
+					[h, 0.194, z + 0.55],
+					[h, 0.493, z + PITCH * 0.51],
+					[h, 0.205, z + PITCH - 0.52],
+					[h, -0.68, z + PITCH],
+				],
+				0.643,
+				'upper',
+				7,
+				2,
+			)
 		}
 		this.seam = b.build()
 		this.stitch = new Float32Array(this.seam.getAttribute('position').array)
+		this.seamNormals = new Float32Array(this.seam.getAttribute('normal').array)
 	}
-	update(travel: number, rise: number, tail: number, tension: number) {
-		// Let the weave and the selvedge move past the foot while the table
-		// supports the large-scale folds at the same positions.
+
+	update(travel: number, rise: number, tail: number, tension: number, scale = 1) {
 		const pos = this.cloth.getAttribute('position'),
-			yarn = this.cloth.getAttribute('uv')
+			uv = this.cloth.getAttribute('uv')
 		for (let i = 0; i < pos.count; i++) {
 			const x = this.pos[3 * i],
 				z = this.pos[3 * i + 2],
-				height = this.pos[3 * i + 1]
-			const t = this.uv[2 * i + 1] + travel,
-				u = this.uv[2 * i]
-			yarn.setY(i, t)
-			let y = height
+				u = this.uv[2 * i],
+				t = this.uv[2 * i + 1] - travel
+			let y = this.pos[3 * i + 1]
+			uv.setY(i, t)
 			if (u > -12) {
 				const f = ease(1 + u / 12)
-				pos.setX(i, x + f * (0.94 * Math.sin(0.105 * t) + 0.51 * Math.sin(0.257 * t)))
+				pos.setX(i, x + f * threadPhase(t))
 				y += 0.14 * f * Math.sin(0.17 * t)
 			}
-			if (Math.abs(x) < 18 && Math.abs(z) < 28) {
-				const f = ease((18 - Math.abs(x)) / 10) * ease((28 - Math.abs(z)) / 16)
-				y += f * rise
-			}
-			if (z < 2 && Math.abs(x) < 5) y += tension * ease(1 - Math.abs(x) / 5) * (0.18 * Math.cos(1.7453 * t) - 0.16)
+			if (Math.abs(x) < 18 && Math.abs(z) < 28) y += ease((18 - Math.abs(x)) / 10) * ease((28 - Math.abs(z)) / 16) * rise
+			if (z > -0.5 && Math.abs(x) < 5)
+				y += tension * ease(1 - Math.abs(x) / 5) * (0.179 * Math.cos(1.7453 * (z - travel)) - 0.16)
 			pos.setY(i, y)
 		}
-		pos.needsUpdate = yarn.needsUpdate = true
-		const stitch = this.seam.getAttribute('position')
+		const fuzz = this.fuzz.getAttribute('position')
+		for (let i = 0; i < fuzz.count; i++) {
+			const z = this.flocks[3 * i + 2],
+				d = z + 12
+			fuzz.setX(
+				i,
+				this.flocks[3 * i] +
+					threadPhase(z + ease((Math.abs(d) - 95) / 65) * Math.sign(d) * 25.4 + Math.max(0, z - FRONT) * 0.815 - travel),
+			)
+		}
+		fuzz.needsUpdate = pos.needsUpdate = uv.needsUpdate = true
+		const stitch = this.seam.getAttribute('position'),
+			normal = this.seam.getAttribute('normal')
 		const step = travel - PITCH * Math.floor(travel / PITCH)
 		for (let i = 0; i < stitch.count; i++) {
 			const x = this.stitch[3 * i]
-			let z = this.stitch[i * 3 + 2] - step
-			if (step < 1e-7 && z > -PITCH) z += tail * (1 + z / PITCH)
-			const h = drape(x, z) + rise * ease((28 - Math.abs(z)) / 16)
-			stitch.setXYZ(i, x, h + this.stitch[3 * i + 1] - 0.1 * tension, z)
+			let s = this.stitch[i * 3 + 2] + step
+			if (step < 1e-7 && s < PITCH) s += tail * (1 - s / PITCH)
+			const { z, h, slope } = follow(s)
+			const up = 1 / Math.hypot(1, slope),
+				k = scale * (1 - ease((s - seamLength + 0.8) / 0.81))
+			const r = (this.stitch[i * 3 + 1] - 0.077 * tension) * k * up
+			stitch.setXYZ(i, x * k, h + rise * ease((28 - z) / 16) + r, z - slope * r)
+			const ny = this.seamNormals[i * 3 + 1],
+				nz = this.seamNormals[i * 3 + 2]
+			normal.setXYZ(i, this.seamNormals[i * 3], (ny + slope * nz) * up, (nz - ny * slope) * up)
 		}
-		stitch.needsUpdate = true
+		normal.needsUpdate = stitch.needsUpdate = true
 	}
 }
 
-/** At the cut, expose individual warp and weft strands. Leave the light
- * through the needle hole, and the space in which the loop can form. */
-export function underside() {
+/** A section into the needle slot with a radiused lip. The shank descends
+ * through the open centre. The cut behind it leaves the previous hole in view. */
+export function throatPlate() {
 	const b = new Batch()
-	// Cut the plate across the hole. The cloth extends back past the last
-	// completed stitch, so the ends of both threads are buried in the weave.
-	const at = (across: number, y: number, depth: number): Point => [
-		0.489 * across + 0.872 * depth,
-		y,
-		0.872 * across - 0.489 * depth,
-	]
-	const arc = (x: number, r: number) => Math.sqrt(Math.max(0, r * r - x * x))
 	const rim = [
-		[46, -0.058],
-		[46, -0.795],
-		[0.3, -0.795],
-		[0.128, -0.781],
-		[0.05, -0.735],
-		[0.008, -0.67],
-		[0, -0.58],
-		[0, -0.186],
-		[0.022, -0.105],
-		[0.077, -0.058],
-		[0.165, -0.041],
+		[-44, -0.04],
+		[-44, -0.956],
+		[-0.29, -0.956],
+		[-0.14, -0.936],
+		[-0.053, -0.87],
+		[0, -0.785],
+		[0, -0.14],
+		[-0.047, -0.063],
+		[-0.12, -0.041],
 	]
 	b.add(
-		skin(200, rim.length, (_, __, i, j) => {
-			const x = Math.sinh((i - 100) * 0.043)
-			const [off, y] = rim[j]
-			return at(x, y, -off - arc(x, 1.42))
+		skin(178, rim.length, (_, __, i, j) => {
+			const z = Math.sinh((i - 89) * 0.055)
+			return [rim[j][0] + slotWall(z), rim[j][1], z]
 		}),
 		'plate',
 	)
-	// In section the interwoven yarns have rounded ends, not a sawn edge.
-	b.add(
-		skin(142, 6, (_, __, i, j) => {
-			const x = Math.sinh((i - 71) * 0.064)
-			const [y, z] = [
-				[0.028, 2.97],
-				[0.028, -21],
-				[1.025, -21],
-				[1.025, 3.05],
-				[0.956, 3.11],
-				[0.112, 3.08],
-			][j]
-			return at(x, y, z)
-		}),
-		'denim',
-	)
-	for (let i = -61; i <= 61; i++) {
-		const x = i * 0.326
-		const y = (Math.abs(i) % 2 ? 0.68 : 0.255) + 0.033 * Math.cos(84 * i)
-		const d = 3.3 + 0.092 * Math.cos(i * 215)
-		b.wire([at(x, y, 1.57), at(x, y + 0.047, 2.86), at(x, y, d), at(x + 0.046, y + 0.05, d + 0.048)], 0.167, 'selvage', 8, 2)
+	for (const sign of [-1, 1]) {
+		b.box([-3.3, -1.22, sign * 23.1], [5.3, 0.56, 20], 0.214, 'iron')
+		b.drum([-3.22, -1.47, sign * 17.4], 'y', 0.69, 1.47, 'nickel')
+	}
+	return b.build()
+}
+
+export function underside() {
+	const b = new Batch()
+	const at = (z: number, y: number, x: number): Point => [x + 0.128 * z, y, z]
+	const section = [
+		[0.018, 2.29],
+		[0.018, -42],
+		[CLOTH, -42],
+		[CLOTH, 2.42],
+		[0.954, 2.54],
+		[0.132, 2.48],
+	]
+	const stock = skin(128, section.length, (_, __, i, j) => at(i - 64, section[j][0], section[j][1]))
+	const uv = stock.getAttribute('uv'),
+		pos = stock.getAttribute('position')
+	for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i), pos.getZ(i))
+	b.add(stock, 'cut')
+	for (let i = -72; i <= 72; i++) {
+		const z = i * 0.36,
+			y = (Math.abs(i) % 2 ? 0.67 : 0.268) + 0.049 * Math.cos(84 * i)
+		const d = 2.74 + 0.082 * Math.cos(i * 215)
+		b.wire(
+			[at(z, y, 1.64), at(z, y + 0.043, 2.43), at(z, y, d), at(z + 0.027, y + 0.076, d + 0.086)],
+			0.151,
+			'selvage',
+			6,
+			1,
+		)
 	}
 	for (let j = 0; j < 3; j++) {
-		const strand = Array.from({ length: 131 }, (_, i): Point => {
-			const x = (i - 65) * 0.326
-			return at(
-				x,
-				0.151 + 0.333 * j + 0.045 * Math.cos(i * Math.PI + j),
-				3.29 + 0.085 * Math.sin(i * 1.598) + 0.026 * Math.cos(i * 54),
-			)
+		const path = Array.from({ length: 157 }, (_, i): Point => {
+			const z = (i - 78) * 0.364
+			return at(z, 0.162 + 0.341 * j + 0.081 * Math.cos(i * Math.PI + j), 2.65 + 0.13 * Math.sin(i * 1.598 + j * 1.41))
 		})
-		b.wire(strand, 0.149, 'selvage', 8, 3)
+		b.wire(path, 0.144, 'selvage', 6, 2)
 	}
 	return b.build()
 }

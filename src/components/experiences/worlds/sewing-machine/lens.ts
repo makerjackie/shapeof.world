@@ -12,7 +12,10 @@ export class Lens {
 		minFilter: T.LinearMipmapLinearFilter,
 		depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
 	})
+	private held?: T.FramebufferTexture
 	private uniforms = {
+		previous: { value: null as T.FramebufferTexture | null },
+		blend: { value: 1 },
 		outside: { value: this.shell.texture },
 		reveal: { value: 0 },
 		picture: { value: this.plate.texture },
@@ -34,7 +37,8 @@ export class Lens {
       varying vec2 p;
       uniform vec2 view;
       uniform sampler2D picture, depths, outside;
-      uniform float reveal;
+      uniform float reveal, blend;
+      uniform sampler2D previous;
       uniform float focus, near, far, closeUp;
       float hash(vec2 uv){return fract(52.982 * fract(dot(uv,vec2(.06711,.005837))));}
       float depthAt(vec2 uv){
@@ -84,8 +88,8 @@ export class Lens {
         }
         if (delta<.23 && radius<2.) c*=mix(1.,contact(dist,gradient),1.-smoothstep(.2,2.,radius));
         if(reveal>0. && reveal<1.) {
-          float section = .47*p.y + .21*abs(p.x-.57);
-          float inside = smoothstep(section, section+.41, reveal);
+          float edge = .07+.76*p.y+.08*abs(p.x-.622);
+          float inside = smoothstep(edge-.066,edge+.114,reveal);
           c = mix(texture2D(outside,p).rgb,c,inside);
         }
         // An old lens loses a little light towards the film gate.
@@ -96,6 +100,10 @@ export class Lens {
         c+=vec3(.012,.008,.004);
         c+=vec3(1.,.64,.24)*smoothstep(.68,1.,c.r)*.032;
         c+=.012*(hash(gl_FragCoord.xy)-.5);
+        if(blend<1.) {
+          vec3 old=texture2D(previous,p).rgb;
+          c=sqrt(mix(old*old,c*c,blend));
+        }
         gl_FragColor=vec4(c,1.);
       }`,
 	})
@@ -108,7 +116,19 @@ export class Lens {
 		negative.setSize(box.x, box.y)
 		gl.setRenderTarget(negative)
 	}
-	expose(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, progress: number, reveal: number) {
+	// Only the exchanges with the two tabletop samples need a dissolve.
+	// Save a resolved frame once. Never render two worlds through the fade.
+	hold(gl: T.WebGLRenderer) {
+		const { x, y } = gl.getDrawingBufferSize(new T.Vector2())
+		if (this.held?.image.width !== x || this.held.image.height !== y) {
+			this.held?.dispose()
+			this.held = new T.FramebufferTexture(x, y)
+			this.uniforms.previous.value = this.held
+		}
+		gl.copyFramebufferToTexture(this.held)
+	}
+	expose(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, progress: number, reveal: number, blend = 1) {
+		this.uniforms.blend.value = blend
 		const u = this.uniforms
 		u.reveal.value = reveal
 		u.near.value = camera.near
@@ -119,6 +139,7 @@ export class Lens {
 		gl.render(this.quad, this.camera)
 	}
 	dispose() {
+		this.held?.dispose()
 		this.plate.dispose()
 		this.shell.dispose()
 		this.material.dispose()

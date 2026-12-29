@@ -28,6 +28,12 @@ export const FINISH = {
 	plate: 16,
 	selvage: 17,
 	eye: 18,
+	winding: 19,
+	race: 20,
+	fiber: 21,
+	cut: 22,
+	dialMark: 23,
+	groove: 24,
 } as const
 export type Surface = keyof typeof FINISH
 
@@ -234,7 +240,10 @@ export class Yarn extends T.BufferGeometry {
 			if (i) length += prev.length()
 			next.fromArray(points[i + 1] ?? p).sub(axis.fromArray(p))
 			tangent.copy(prev.normalize()).add(next.normalize()).normalize()
-			if (Math.abs(normal.dot(tangent)) > 0.999) normal.set(1, 0, 0)
+			if (Math.abs(normal.dot(tangent)) > 0.999) {
+				if (Math.abs(tangent.x) < 0.87) normal.set(1, 0, 0)
+				else normal.set(0, 1, 0)
+			}
 			normal.addScaledVector(tangent, -normal.dot(tangent)).normalize()
 			side.crossVectors(tangent, normal)
 			// Three lobes with narrow valleys. The normal includes the slope

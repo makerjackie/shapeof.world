@@ -8,6 +8,8 @@ export const STROKE = 31
 export const ROD = 68
 export const PITCH = 3.6
 export const CLOTH = 1.05
+// Negative-x wall of the milled needle slot in the sectioned bed.
+export const slotWall = (z: number) => 0.03 - Math.sqrt(Math.max(0, 1.49 ** 2 - Math.max(0, -z, z - 3.68) ** 2))
 export const SHAFT = 168
 export const LOW_EYE = -8.7
 export const HALF_EYE = 0.7
@@ -76,8 +78,9 @@ const VERTICAL = 0.8 / (1 - Math.cos(CONTACT))
 export function feed(a: number) {
 	const phase = wrap(a) - MID
 	const y = VERTICAL * (Math.cos(phase) - Math.cos(CONTACT))
-	const z = -HORIZONTAL * Math.sin(phase)
-	const advance = phase <= -CONTACT ? 0 : phase >= CONTACT ? PITCH : PITCH * 0.5 - z
+	// Feed regulator set for stitches toward the operator (+z).
+	const z = HORIZONTAL * Math.sin(phase)
+	const advance = phase <= -CONTACT ? 0 : phase >= CONTACT ? PITCH : PITCH * 0.5 + z
 	return { y, z, advance, cloth: PITCH * Math.floor(a / TURN) + advance, foot: CLOTH + Math.max(0, y) }
 }
 
@@ -91,13 +94,23 @@ export function back(y: number) {
 /** Cross sections of the hook, in the co-rotating frame. s is the arc
  * distance behind the nose. The nose alone passes through the scarf.
  * The same swept solid is used to draw the blade and to check clearances. */
+export const LIP = 16.4
+export const HOOK_ARC = 3.48
 export function blade(s: number) {
+	const e = Math.max(0, s - LIP),
+		end = Math.tanh(e / 5)
+	s = Math.min(LIP, s)
 	const f = ease(s / 13)
 	const near = SCARF + GAP + 0.38 * Math.min(s / 1.1, 1) + 0.54 * f
 	const width = 0.008 + 0.19 * s + 0.5 * f
 	const outer = SHUTTLE_R + 0.6 * f
 	const inner = SHUTTLE_R - 0.058 * s - 1.29 * f
-	return { near, far: near + width, inner, outer }
+	return {
+		near: near + 0.17 * ease(e / 5),
+		far: near + width + 0.95 * end,
+		inner: inner - 0.38 * end - 1.08 * ease(e / 4),
+		outer: outer - 0.09 * end,
+	}
 }
 export const hookPhase = (a: number) => 2 * (CATCH - a)
 export function hookPoint(a: number, s = 0, across = 0, depth = 0): Point {

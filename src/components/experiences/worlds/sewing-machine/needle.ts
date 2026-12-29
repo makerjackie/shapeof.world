@@ -1,9 +1,10 @@
 import { Batch, skin } from './geometry'
 import {
 	AXLE,
-	BOBBIN_R,
 	EYE_WIDTH,
 	HALF_EYE,
+	HOOK_ARC,
+	LIP,
 	NEEDLE_RADIUS,
 	POINT,
 	SHUTTLE_R,
@@ -137,25 +138,13 @@ export function hook() {
 		[0.06, 0.95],
 		[0, 0.84],
 	]
-	const root = 16.4,
-		extent = 3.48
-	const tail = blade(root)
+	const root = LIP,
+		extent = HOOK_ARC
 	// Continue the same sections into the rotating carrier, which is
 	// exposed by cutting away the fixed housing at the back of the bed.
 	function profile(s: number, j: number, amount = 1): Point {
 		const [z, d] = rim[j]
-		const e = Math.max(0, s - root),
-			end = Math.tanh(e / 5)
-		const section =
-			e > 0
-				? {
-						near: tail.near + 0.17 * ease(e / 5),
-						far: tail.far + 0.95 * end,
-						inner: tail.inner - 0.38 * end - 1.08 * ease(e / 4),
-						outer: tail.outer - 0.09 * end,
-					}
-				: blade(s)
-		const { near, far, inner, outer } = section
+		const { near, far, inner, outer } = blade(s)
 		const r = mix(outer, inner, mix(0.5, d, amount)),
 			a = s / SHUTTLE_R
 		return [mix(near, far, mix(0.5, z, amount)), r * Math.cos(a), r * Math.sin(a)]
@@ -165,12 +154,13 @@ export function hook() {
 	b.add(
 		skin(count, rim.length, (_, __, i, j) => {
 			const s = i <= n ? root * (i / n) ** 1.48 : mix(root, extent * SHUTTLE_R, (i - n) / (count - n))
-			return profile(s, j)
+			const end = ease((s - extent * SHUTTLE_R + 1.29) / 1.29)
+			return profile(s, j, 1 - 0.163 * end)
 		}),
 		'blade',
 	)
 	b.add(
-		skin(1, rim.length, (u, _, __, j) => profile(extent * SHUTTLE_R, j, u)),
+		skin(1, rim.length, (u, _, __, j) => profile(extent * SHUTTLE_R, j, u * 0.837)),
 		'iron',
 	)
 	for (const a of [1.39, 2.6, 3.21]) {
@@ -179,54 +169,6 @@ export function hook() {
 		b.drum([5.81, y, z], 'x', 0.38, 1.18, 'nickel')
 		b.box([6.01, y, z], [0.082, 1.78, 0.182], 0.03, 'black', a + 0.3, 'x')
 	}
-	return b.build()
-}
-
-/** The bobbin case stays put as the hook passes. The cut on the upper left
- * exposes some of the ivory thread wound between the flanges. */
-export function basket() {
-	const b = new Batch()
-	b.drum([2, AXLE, 0], 'x', 10.3, BOBBIN_R - 0.21, 'bobbin', 84)
-	for (let i = 0; i < 18; i++) b.ring([-3 + i * 0.42, AXLE, 0], BOBBIN_R - 0.21, 0.21, 'bobbin')
-	b.turn(
-		[0, AXLE, 0],
-		'x',
-		[
-			[-4.5, 8.7],
-			[-4.5, 10.4],
-			[-4.4, 10.6],
-			[-3.8, 10.6],
-			[-3.73, 10.52],
-			[-3.73, 8.7],
-		],
-		'nickel',
-		72,
-	)
-	b.drum([-4.3, AXLE, 0], 'x', 0.4, 9.12, 'iron', 72)
-	const edge = [
-		[-4.7, 10.92],
-		[-4.6, 10.77],
-		[1.25, 10.77],
-		[1.4, 11],
-		[1.4, 13.2],
-		[1.27, 13.34],
-		[0.89, 13.45],
-		[-2.6, 13.43],
-		[-4.62, 11.95],
-		[-4.7, 11.8],
-	]
-	b.add(
-		skin(74, edge.length, (u, _, __, j) => {
-			const a = 0.71 + u * 4.92,
-				[x, r] = edge[j]
-			return [x, AXLE + r * Math.cos(a), r * Math.sin(a)]
-		}),
-		'satin',
-	)
-	b.drum([-4.9, AXLE, 0], 'x', 1.1, 4.5, 'satin')
-	b.drum([-5.54, AXLE, 0], 'x', 0.68, 3, 'iron')
-	b.box([-5.9, AXLE, 1.3], [1.2, 3.1, 13], 0.53, 'nickel', 0.3, 'x')
-	b.drum([-4.53, AXLE + 6.61, -5.18], 'x', 1.1, 1.72, 'brass')
 	return b.build()
 }
 
@@ -272,39 +214,63 @@ export function presser() {
 	b.drum([5.8, 13.1, -14.5], 'x', 3.7, 4.66, 'nickel')
 	b.box([7.63, 13.1, -14.5], [0.26, 7.49, 0.87], 0.11, 'black', -0.9, 'x')
 	b.box([0, 2.28, -12], [14, 4.56, 12.58], 1.18, 'satin')
-	const steps = [
-		[-10, 0, 4.1],
-		[-8, 0, 3.62],
-		[-3, 0, 2.62],
-		[1, 0, 2.42],
-		[5, 0, 2.58],
-		[8, 0.1, 3],
-		[10, 0.83, 3.7],
-		[12, 2.64, 5.5],
-		[13.2, 4.26, 6.5],
-		[13.8, 5.3, 6.22],
+	// The sole stays flat above the feed dog. A rolled lip curves up at
+	// each toe so the thickness of an incoming seam cannot catch on it.
+	const outline = [
+		[-10, 0, 4.13, 1],
+		[-7, 0, 3.23, 1],
+		[-3, 0, 2.61, 1],
+		[1, 0, 2.33, 1],
+		[4.51, 0, 2.42, 1],
+		[6.59, 0.029, 2.53, 0.997],
+		[7.86, 0.113, 2.73, 0.991],
+		[9.14, 0.42, 3.16, 0.968],
+		[10.06, 0.983, 3.86, 0.95],
+		[11.13, 1.866, 4.79, 0.923],
+		[12.37, 3.128, 5.96, 0.865],
+		[12.96, 3.925, 6.39, 0.827],
+		[13.33, 4.614, 6.512, 0.762],
+		[13.54, 5.06, 6.448, 0.647],
+		[13.73, 5.45, 6.303, 0.497],
+		[13.846, 5.71, 6.138, 0.31],
+		[13.878, 5.92, 5.97, 0.069],
 	]
 	const contour = [
-		[-2.3, 0.12],
-		[-1.99, 0],
-		[1.99, 0],
-		[2.3, 0.12],
-		[2.3, 0.72],
-		[1.91, 0.92],
-		[1.52, 1],
-		[-1.52, 1],
-		[-1.91, 0.92],
-		[-2.3, 0.72],
+		[-2.31, 0.102],
+		[-2.257, 0.051],
+		[-2.12, 0.011],
+		[-1.82, 0],
+		[1.84, 0],
+		[2.12, 0.011],
+		[2.257, 0.051],
+		[2.31, 0.102],
+		[2.31, 0.531],
+		[2.26, 0.742],
+		[2.054, 0.889],
+		[1.71, 0.967],
+		[1.28, 0.995],
+		[0, 1],
+		[-1.28, 0.995],
+		[-1.71, 0.967],
+		[-2.054, 0.889],
+		[-2.26, 0.742],
+		[-2.31, 0.531],
 	]
-	for (const x of [-4.41, 4.41])
+	for (const x of [-4.41, 4.41]) {
+		const sample = (i: number, j: number, k = 1): Point => {
+			const [z, y, h, scale] = outline[i],
+				[dx, dy] = contour[j]
+			return [x + dx * scale * k, y + (h - y) * mix(0.5, dy, k), z]
+		}
 		b.add(
-			skin(steps.length - 1, contour.length, (_, __, i, j) => {
-				const [z, y, h] = steps[i],
-					[d, u] = contour[j]
-				return [x + d, y + (h - y) * u, z]
-			}),
+			skin(outline.length - 1, contour.length, (_, __, i, j) => sample(i, j)),
 			'nickel',
 		)
+		b.add(
+			skin(1, contour.length, (u, _, __, j) => sample(outline.length - 1, j, u)),
+			'nickel',
+		)
+	}
 	return b.build()
 }
 export function teeth() {

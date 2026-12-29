@@ -19,6 +19,13 @@
 	width: 100%;
 	height: 100%;
 	outline: none;
+	touch-action: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+.sew-room:focus-visible {
+	outline: 2px solid #f5daba91;
+	outline-offset: -3px;
 }
 .sew-unavailable {
 	position: absolute;
@@ -53,7 +60,7 @@
 	color: #fffaf3;
 }
 .wk:has(.sew-room) .wk-steps {
-	width: min(535px, 78cqw);
+	width: min(792px, 100cqw - 280px);
 }
 .wk:has(.sew-room) .wk-steps-tab > button {
 	color: #ecdece;
@@ -68,21 +75,68 @@
 	color: currentColor;
 }
 .wk:has(.sew-room) .wk-hint {
+	text-shadow:
+		0 1px 4px #110602e6,
+		0 1px 12px #180a03ac;
 	color: #f6e7d2;
 }
 .wk:has(.sew-room) .wk-tools {
 	background: #23180ca8;
-	border-radius: 50%;
+	border-radius: 30px;
 	color: #fff5e3;
 }
+.wk:has(.sew-room) .wk-title:not(.is-opening) {
+	--wk-move: 1.12s;
+}
+.wk:has(.sew-room) .wk-title:not(.is-opening) h2 {
+	font-size: clamp(24px, 2.72cqw, 50px);
+}
+.wk:has(.sew-room) .wk-title:not(.is-opening):lang(en) h2 {
+	font:
+		600 clamp(26px, 3.02cqw, 56px)/1.04 'Cormorant Garamond',
+		Georgia,
+		serif;
+}
+.wk:has(.sew-room) .wk-title:not(.is-opening) p {
+	font-size: clamp(14px, 1.11cqw, 19px);
+}
+.wk:has(.sew-room[data-shot='draw'])::before,
+.wk:has(.sew-room[data-shot='unpick'])::before {
+	background:
+		linear-gradient(90deg, #130804c3, #150a039c 18%, transparent 43%),
+		linear-gradient(180deg, #12090584, transparent 15%, transparent 72%, #0e070495);
+}
 @container (max-aspect-ratio: 9/10) {
-	.wk:has(.sew-room)::before {
-		background: linear-gradient(180deg, #0e0704de, #160903b3 23%, transparent 41%, transparent 74%, #0d0604a6);
+	.wk:has(.sew-room)::before,
+	.wk:has(.sew-room[data-shot='draw'])::before,
+	.wk:has(.sew-room[data-shot='unpick'])::before {
+		background: linear-gradient(
+			180deg,
+			#0e0704e6,
+			#160903c2 23%,
+			transparent 41%,
+			transparent 73%,
+			#0d060493 91%,
+			#0d0604ac
+		);
+	}
+	.wk:has(.sew-room[data-shot='cast'])::before {
+		background: linear-gradient(180deg, #0e0704df, #100905d4 25%, transparent 35%, transparent 74%, #0d0604a3 92%);
+	}
+	.wk:has(.sew-room[data-shot='dive'])::before {
+		background: linear-gradient(180deg, #110b07f0, #180f09da 23%, transparent 37%, transparent 76%, #0d0604aa);
 	}
 	.wk:has(.sew-room) .wk-title,
 	.wk:has(.sew-room) .wk-title.is-opening {
 		max-width: 90cqw;
 		left: 6.5cqw;
+	}
+	.wk:has(.sew-room) .wk-title:not(.is-opening) h2 {
+		font-size: clamp(21px, 6.502cqw, 41px);
+		margin-top: 5px;
+	}
+	.wk:has(.sew-room) .wk-title:not(.is-opening):lang(en) h2 {
+		font-size: clamp(24px, 7.4cqw, 46px);
 	}
 	.wk:has(.sew-room) .wk-title h1 {
 		font-size: clamp(32px, 9.65cqw, 62px);
@@ -98,6 +152,15 @@
 	.wk:has(.sew-room) .wk-steps {
 		width: min(94cqw, 500px);
 	}
+	.wk:has(.sew-room) .wk-hint {
+		max-width: calc(100cqw - 162px);
+	}
+	.wk:has(.sew-room[data-shot='draw']) .wk-hint {
+		max-width: calc(100cqw - 186px);
+	}
+	.wk:has(.sew-room) .wk-steps-tab > button:lang(en) {
+		padding-inline: 4px;
+	}
 }
 @container (min-aspect-ratio: 9/10) and (max-width: 1100px) {
 	.wk:has(.sew-room) .wk-title h1 {
@@ -105,25 +168,6 @@
 	}
 	.wk:has(.sew-room) .wk-title.is-opening:lang(en) h1 {
 		font-size: 4cqw;
-	}
-}
-@container (max-height: 510px) and (orientation: landscape) {
-	.wk:has(.sew-room) .wk-title.is-opening {
-		top: 47%;
-		left: 4cqw;
-		transform: translateY(-50%);
-	}
-	.wk:has(.sew-room) .wk-steps {
-		width: min(445px, 73cqw);
-	}
-	.wk:has(.sew-room) .wk-tools .wk-round {
-		width: 38px;
-		height: 38px;
-	}
-}
-@container (max-aspect-ratio: 9/10) {
-	.wk:has(.sew-room) .wk-hint {
-		max-width: 70cqw;
 	}
 }
 @container (max-aspect-ratio: 9/10) and (max-height: 735px) {
@@ -139,21 +183,89 @@
 		line-height: 1.55;
 	}
 }
-@container (min-aspect-ratio: 9/10) and (min-width: 965px) {
+@container (min-aspect-ratio: 9/10) and (min-height: 511px) and (max-width: 1279px) {
 	.wk:has(.sew-room) .wk-hint {
 		display: block;
-		max-width: min(23cqw, 50cqw - 305px);
+		bottom: calc(var(--wk-rail) + 74px);
+		max-width: 32cqw;
 	}
 }
-.wk:has(.sew-room) .wk-title:not(.is-opening) {
-	--wk-move: 1.38s;
+@container (min-aspect-ratio: 9/10) and (min-width: 1280px) and (min-height: 511px) {
+	.wk:has(.sew-room) .wk-steps {
+		width: 870px;
+	}
+	.wk:has(.sew-room) .wk-steps-tabs .wk-steps-tab > button {
+		padding-inline: 7px;
+	}
+	.wk:has(.sew-room) .wk-hint {
+		display: block;
+		bottom: calc(var(--wk-rail) + 30px);
+		max-width: min(23cqw, 50cqw - 451px - var(--wk-edge));
+		transform: translateY(50%);
+		text-wrap: balance;
+	}
 }
 @container (max-height: 510px) and (orientation: landscape) {
+	.wk:has(.sew-room) .wk-title.is-opening {
+		top: 47%;
+		left: 4cqw;
+		transform: translateY(-50%);
+	}
+	.wk:has(.sew-room) .wk-tools .wk-round {
+		width: 38px;
+		height: 38px;
+	}
 	.wk:has(.sew-room) .wk-hint {
 		display: block;
 		left: 4cqw;
 		bottom: 16cqh;
-		max-width: 25cqw;
+		max-width: 32cqw;
 		font-size: 12px;
+	}
+}
+
+@container (min-aspect-ratio: 9/10) and (max-height: 510px) {
+	.wk:has(.sew-room[data-shot='cast'])::before {
+		background:
+			linear-gradient(90deg, #120803cd, #130905b8 28%, transparent 51%),
+			linear-gradient(180deg, #11080376, transparent 16%, transparent 77%, #0e070483);
+	}
+	.wk:has(.sew-room) .wk-title:not(.is-opening) {
+		max-width: 33.5cqw;
+		top: calc(var(--wk-top) + 6px);
+		left: 4cqw;
+	}
+	.wk:has(.sew-room) .wk-title:not(.is-opening) h2 {
+		margin: 5px 0 6px;
+		font-size: min(3.4cqw, 6.16cqh);
+		line-height: 1.24;
+	}
+	.wk:has(.sew-room) .wk-title:not(.is-opening):lang(en) h2 {
+		font-size: min(3.83cqw, 6.83cqh);
+		line-height: 1.03;
+	}
+	.wk:has(.sew-room) .wk-title p:not(.wk-kicker) {
+		font-size: clamp(12px, 1.9cqw, 14px);
+		line-height: 1.42;
+		max-width: 30.4cqw;
+	}
+}
+@container (min-width: 641px) and (max-height: 510px) and (orientation: landscape) {
+	.wk:has(.sew-room) .wk-steps {
+		width: min(648px, 100cqw - 182px);
+	}
+	.wk:has(.sew-room) .wk-steps-tab > button {
+		padding-inline: 4px;
+	}
+	.wk:has(.sew-room) .wk-next:not([data-leave]) {
+		width: clamp(94px, 12.5cqw, 116px);
+	}
+}
+@container (max-width: 640px) and (max-height: 510px) and (orientation: landscape) {
+	.wk:has(.sew-room) .wk-steps {
+		width: 94cqw;
+	}
+	.wk:has(.sew-room) .wk-steps-tab > button {
+		padding-inline: 4px;
 	}
 }

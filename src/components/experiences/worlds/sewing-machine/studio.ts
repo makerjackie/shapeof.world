@@ -1,13 +1,34 @@
 import * as T from 'three'
-import { Batch, castings, densify, surface, vec, Yarn } from './geometry'
-import { Cotton, underside } from './cloth'
-import { bar, basket, hook, needle, presser, teeth } from './needle'
+import { Batch, castings, vec, Yarn } from './geometry'
+import { Cotton, underside, throatPlate, worktop } from './cloth'
+import { basket, shuttleBed } from './bobbin'
+import { CAPACITY, cutThreads, exposedShank, embroideryThread } from './fibres'
+import { bar, hook, needle, presser, teeth } from './needle'
+import type { Darning } from './drawing'
+import { Embroidery } from './embroidery'
+import { Pair } from './unpick'
+import { regulator, witness, Section, SWING } from './tension'
 import { WindowLight } from './light'
 import { Lens } from './lens'
-import { AXLE, CLOTH, CRANK_OFFSET, D, ROD, SHAFT, STROKE, WHEEL_X, ease, machine, mix, type Point } from './model'
+import {
+	AXLE,
+	DEG,
+	wrap,
+	CLOTH,
+	CRANK_OFFSET,
+	D,
+	ROD,
+	SHAFT,
+	STROKE,
+	WHEEL_X,
+	ease,
+	machine,
+	mix,
+	type Point,
+} from './model'
 import { THICKNESS, length, thread } from './thread'
 
-const revealAt = (zoom: number) => ease((zoom - 0.545) / 0.21)
+const revealAt = (zoom: number) => ease((zoom - 0.545) / 0.166)
 function workshop(light: WindowLight) {
 	const shader = new T.ShaderMaterial({
 		uniforms: light.uniforms,
@@ -66,11 +87,10 @@ function workshop(light: WindowLight) {
         color += vec3(.287,.162,.065)*band(.429,.456,.013,q.y)*band(.27,.834,.017,q.x);
         color *= .23+.77*smoothstep(.36,.665,q.y);
         color*=.82+.18*smoothstep(.4,.53,q.x);
-        float leak = noise(p*vec2(9.,1.8)+21.) * .7 + noise(p*vec2(5.,7.)+73.)*.3;
-        vec3 interior=vec3(.021,.014,.012)+vec3(.23,.122,.049)*leak*leak;
-        interior += vec3(.29,.158,.069)*band(.36,.68,.15,p.x-p.y*.14)*p.y*leak;
-        interior = mix(interior, vec3(.054,.039,.026), smoothstep(.37,.584,p.y));
-        gl_FragColor=vec4(mix(color,interior,closeUp),1.);
+        vec2 spot=(p-vec2(.57,.37))*vec2(1.24,1.);
+        vec3 interior=vec3(.04,.033,.028)+vec3(.091,.067,.055)*exp(-4.9*dot(spot,spot));
+        interior+=vec3(.045,.039,.026)*noise(p*vec2(2.,4.)+11.);
+        gl_FragColor=vec4(mix(color,interior,closeUp*smoothstep(.592,.817,travel)),1.);
       }`,
 	})
 	const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), shader)
@@ -105,19 +125,26 @@ function link(from: Point, to: Point, mesh: T.Mesh) {
 
 export class Studio {
 	readonly scene = new T.Scene()
+	private readonly head = new T.Group()
 	private readonly wide = new T.Group()
+	private embroidery?: Embroidery
 	private readonly crown = new T.Group()
+	private readonly base = new T.Group()
 	private readonly close = new T.Group()
 	private readonly light = new WindowLight()
 	private readonly lens = new Lens()
 	private readonly cloth = new Cotton()
 	private readonly background = workshop(this.light)
+	private readonly nut = this.add(this.crown, regulator())
+	private section?: Section
+	pair?: Pair
 	private readonly cylinder = this.add(this.wide, bar())
-	private readonly point = this.add(this.scene, needle())
-	private readonly foot = this.add(this.scene, presser())
-	private readonly dog = this.add(this.scene, teeth())
+	private readonly point = this.add(this.head, needle())
+	private readonly foot = this.add(this.head, presser())
+	private readonly dog = this.add(this.head, teeth())
 	private readonly beak = this.add(this.close, hook())
 
+	private readonly wideLine: T.Mesh
 	private readonly eyelet: T.Mesh
 	private readonly lever: T.Mesh
 	private readonly pull: T.Mesh
@@ -125,8 +152,13 @@ export class Studio {
 	private readonly rod: T.Mesh
 	private readonly crank: T.Mesh
 	private readonly red: Yarn
-	private readonly cotton = new Yarn('upper', THICKNESS, 1460, 27)
-	private readonly coarse = new Yarn('upper', 0.64, 216, 10)
+	private readonly cotton = new Yarn('upper', THICKNESS, CAPACITY.red, 27)
+	private readonly cream = new Yarn('bobbin', 0.101, CAPACITY.cream, 18)
+	private readonly cross = this.add(this.close, underside())
+	private readonly spool = this.add(this.close, basket())
+	private readonly needleYarn = new Yarn('upper', THICKNESS, CAPACITY.eye, 24)
+	private readonly groove = this.add(this.wide, this.needleYarn)
+	private readonly coarse = new Yarn('upper', 0.64, CAPACITY.coarse, 10)
 	wheel!: T.Mesh
 
 	private add(parent: T.Object3D, g: T.BufferGeometry) {
@@ -137,39 +169,23 @@ export class Studio {
 	}
 
 	constructor() {
-		this.scene.add(this.wide, this.close)
-		this.wide.add(this.crown)
-		this.add(this.wide, surface(new T.PlaneGeometry(3350, 1570).rotateX(-Math.PI / 2).translate(0, -59, 402), 'oak'))
-		this.add(this.wide, this.cloth.cloth)
-		this.add(this.wide, this.cloth.seam)
-		this.add(this.close, underside())
-		this.add(this.close, basket())
+		this.scene.add(this.head, this.close)
+		this.head.add(this.wide)
+		this.nut.position.set(33, 124, 0)
+		this.add(this.crown, witness())
+		this.wide.add(this.crown, this.base)
+		this.add(this.wide, worktop())
+		this.add(this.base, this.cloth.cloth)
+		this.add(this.base, this.cloth.seam)
+		this.add(this.base, this.cloth.fuzz)
+		this.add(this.close, throatPlate())
+		this.add(this.close, shuttleBed())
 		this.red = new Yarn('upper', 0.618, 60, 9)
 		this.red.sweep(staticThread())
 		this.add(this.wide, this.red)
 		this.add(this.close, this.cotton)
-		this.add(this.wide, this.coarse)
-		// From the case spring, through the plate, and back to the last stitch.
-		const cream = new Yarn('bobbin', 0.101, 700, 18)
-		const guide: Point[] = [
-			[-5.04, AXLE + 6.64, -5.14],
-			[-5.55, AXLE + 7.21, -5.21],
-			[-5.78, AXLE + 7.82, -5.22],
-			[-5.8, AXLE + 8.65, -5.16],
-			[-5.68, AXLE + 9.34, -5.06],
-			[-5.44, AXLE + 10.17, -4.86],
-			[-1.1, -1.55, -0.81],
-			[-0.92, -1.02, -0.68],
-			[-0.818, -0.68, -0.636],
-			[-0.73, -0.33, -0.704],
-			[-0.64, -0.12, -0.88],
-			[-0.52, 0.017, -1.27],
-			[-0.11, 0.084, -3.24],
-			[0, 0.31, -3.6],
-		]
-		cream.sweep(densify(guide, 2, 0.039))
-		this.add(this.close, cream)
-
+		this.wideLine = this.add(this.wide, this.coarse)
+		this.add(this.close, this.cream)
 		const end = new Batch()
 		end.ring([0, 0, 0], 2.55, 1.62, 'nickel')
 		end.ring([1.46, 0, 0], 2.32, 0.38, 'brass')
@@ -218,21 +234,58 @@ export class Studio {
 		if (signal.aborted) return
 		this.add(this.crown, arm)
 		this.add(this.crown, fittings)
-		this.add(this.wide, bed)
+		this.add(this.base, bed)
 		this.wheel = this.add(this.crown, wheel)
 		this.wheel.position.set(WHEEL_X, SHAFT, 0)
 	}
 
-	pose(angle: number, zoom: number) {
+	pose(
+		angle: number,
+		zoom: number,
+		experiment?: { step: string; t: number; tall: boolean; bottom?: number; aspect?: number; work?: Darning },
+	) {
+		const tension = experiment?.step === 'tension'
+		const draw = experiment?.step === 'draw'
+		if (draw && !this.embroidery) {
+			this.embroidery = new Embroidery(this.light.material)
+			this.scene.add(this.embroidery)
+		}
+		this.head.position.set(0, 0, 0)
+		this.head.rotation.y = 0
+		if (this.embroidery) this.embroidery.visible = draw
+		if (draw && experiment.work) this.embroidery!.pose(experiment.aspect ?? 1, experiment.work, this.head)
+		this.base.visible = !tension && !draw
+		const split = experiment?.step === 'unpick'
+		if (split && !this.pair) {
+			this.pair = new Pair(this.light.material)
+			this.scene.add(this.pair)
+		}
+		if (this.pair) this.pair.visible = split
+		if (tension && !this.section) {
+			this.section = new Section(this.light.material)
+			this.scene.add(this.section)
+		}
+		if (this.section) this.section.visible = tension
+		const setting = tension ? experiment.t * 2 - 1 : 0
+		if (tension) this.section?.pose(setting, experiment.tall)
+		this.nut.rotation.z = -setting * SWING
+		this.nut.position.z = -0.91 * setting
 		const p = machine(angle),
 			line = thread(p)
 		this.light.uniforms.travel.value = ease(zoom)
+		this.light.uniforms.textile.value = tension ? 1 : split ? 2 : draw ? 3 : 0
+		this.point.visible = !split
+		if (split) {
+			this.light.uniforms.front.value = experiment.tall ? 13.4 : 9.84
+			this.pair!.pose(experiment.tall, experiment.t, experiment.bottom ?? 0)
+			return
+		}
 		this.light.uniforms.feed.value = p.feed.cloth
 		const reveal = revealAt(zoom)
 		this.crown.visible = zoom <= 0.54
 		this.point.position.y = this.cylinder.position.y = p.eye
-		this.foot.position.y = p.feed.foot
-		this.dog.position.set(0, p.feed.y, p.feed.z)
+		this.foot.position.y = draw ? CLOTH + 0.26 + 0.137 * Math.sin(angle) : p.feed.foot
+		this.dog.position.set(0, draw ? -3 : p.feed.y, p.feed.z)
 		this.wheel.rotation.x = this.crank.rotation.x = angle
 		this.beak.rotation.x = p.hook
 		this.eyelet.position.fromArray(p.lever.eye)
@@ -242,19 +295,41 @@ export class Studio {
 		this.pull.position.x += 4.8
 		link(p.pin, p.slide, this.rod)
 		if (reveal < 1) {
-			this.cloth.update(p.feed.cloth, p.feed.foot - CLOTH, line.tail, ease((p.lever.path - 110) / 22))
-			this.coarse.sweep(line.path, 0, mix(0.64, THICKNESS, ease((zoom - 0.22) / 0.4)))
+			const detail = ease((zoom - 0.23) / 0.265)
+			if (!tension && !draw)
+				this.cloth.update(p.feed.cloth, p.feed.foot - CLOTH, line.tail, ease((p.lever.path - 110) / 22), 1 - 0.723 * detail)
+			this.wideLine.visible = zoom < 0.427 || zoom > 0.544
+			this.groove.visible = !this.wideLine.visible
+			if (this.wideLine.visible)
+				this.coarse.sweep(
+					draw ? embroideryThread(p, line, experiment?.work?.park ?? 1) : line.path,
+					0,
+					draw ? 0.36 : mix(0.64, THICKNESS, detail),
+				)
+			else {
+				this.needleYarn.sweep(exposedShank(p, line), 0, mix(0.64, THICKNESS, detail))
+			}
 		}
 		if (reveal > 0) {
-			this.cotton.sweep(densify(line.path, 1.1, 0.026), -length(line.path))
+			const phase = wrap(angle),
+				d = phase / DEG
+			const expose = ease((d - 190) / 28) * (1 - ease((d - 258) / 26))
+			this.cross.position.set(-3.77 * expose, p.feed.foot - CLOTH, 0)
+			this.light.uniforms.section.value = expose
+			const { red, cream } = cutThreads(p, line, zoom)
+			this.cotton.sweep(red, -length(line.path))
+			this.cream.sweep(cream)
 		}
 	}
 
-	render(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, zoom: number) {
+	hold(gl: T.WebGLRenderer) {
+		this.lens.hold(gl)
+	}
+	render(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, zoom: number, blend = 1) {
 		this.light.uniforms.aspect.value = camera.aspect
 		const reveal = revealAt(zoom)
 		const layer = (inside: boolean) => {
-			this.wide.visible = this.foot.visible = this.dog.visible = !inside
+			this.wide.visible = this.foot.visible = this.dog.visible = !inside && this.light.uniforms.textile.value !== 2
 			this.close.visible = inside
 			this.light.shadows(gl, this.scene, ease((zoom - 0.37) / 0.61), inside ? 1 : 0)
 			this.lens.begin(gl, !inside && reveal > 0)
@@ -264,11 +339,12 @@ export class Studio {
 		}
 		if (reveal < 1) layer(false)
 		if (reveal > 0) layer(true)
-		this.lens.expose(gl, camera, ease(zoom), reveal)
+		this.lens.expose(gl, camera, ease(zoom), reveal, blend)
 	}
 
 	dispose() {
 		this.scene.traverse(o => {
+			if (o instanceof T.InstancedMesh) o.dispose()
 			if (o instanceof T.Mesh) o.geometry.dispose()
 		})
 		this.background.material.dispose()

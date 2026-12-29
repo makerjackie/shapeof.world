@@ -1,3 +1,4 @@
+import { between, fairlead, overCase } from './cast.ts'
 import { CLOTH, DEG, ENTERED, LOW_EYE, M, N, POINT, distance, ease, machine, wrap, type Point, type Pose } from './model.ts'
 
 // Thread is a centreline, in millimetres. The same polyline goes to the renderer
@@ -39,7 +40,7 @@ function sag(a: Point, b: Point, target: number | null, direction: Point, count:
 	let lo = 0,
 		hi = target
 	if (extra < 1e-10) hi = 0
-	for (let pass = 0; pass < 28 && hi > lo; pass++) {
+	for (let pass = 0; pass < 32 && hi > lo; pass++) {
 		const mid = (lo + hi) / 2
 		let len = 0
 		for (let i = 1; i <= count; i++) {
@@ -83,48 +84,50 @@ export function loop(lift: number) {
 	return sag(start, EXIT, HELD, [1, 0, 0], 96, true)
 }
 
-const tucked: Point = [0.64, CLOTH / 2, 0]
 const bent = length(throughEye(0))
+const entry = loop(machine(ENTERED).lift)
 
-/** From the right check guide to the latest stitch. The section under the
- * plate is explicitly resolved through pickup only. Beyond it the bed hides
- * the hook, and stores the paid-out length without prescribing a path around
- * the basket. The next stitch exchanges equal lengths at the two boundaries. */
-function runs(state: Pose) {
+function descending(eye: number, hole: Point): Point[] {
+	if (eye < EXIT[1] + 0.4) return [...sag(heel(eye), EXIT, null, [1, 0, 0], 96, true), hole]
+	// Roll over the lower lip of the eye instead of breaking into a right
+	// angle. The bend opens out as the eye approaches the fabric.
+	const bend = ease(Math.abs(eye - 0.4 - hole[1]) / 0.87)
+	return fairlead(heel(eye), [[[EXIT[0] + 0.032 * bend, eye - 0.4, 0], 0.154 * bend]], hole, 6)
+}
+
+// N to the stitch, with an explicit path on BOTH sides of the case. At the
+// end of the stitch the captured U belongs to the cloth. It passes through
+// the accounting boundary while fresh thread enters from the check guide.
+export function runs(state: Pose) {
 	const { angle, lift, eye, feed, lever } = state
 	const phase = wrap(angle)
 	const guide = clampGuide(eye)
-	// a = k·2π + ENTERED loses a few ulps when reduced to one turn. Do not
-	// prematurely move the captured leg below the bed on those turns.
 	const after = phase - ENTERED > 8 * Number.EPSILON * Math.max(1, Math.abs(angle))
-	// While the point is clear, the tail follows the previous puncture.
-	// The next descent pins a fresh point of the top run to the plate hole.
-	const tail = -feed.advance * ease((eye - POINT - feed.foot) / 2.7)
-	const hole: Point = [tucked[0], tucked[1] + feed.foot - CLOTH, tail]
-	const strand: Point[] = !after
-		? [...loop(lift), hole]
-		: eye < EXIT[1] + 0.4
-			? [...sag(heel(eye), EXIT, null, [1, 0, 0], 96, true), hole]
-			: [heel(eye), [EXIT[0], eye - 0.4, 0], hole]
+	const tail = feed.advance * ease((eye - POINT - feed.foot) / 2.7)
+	const release = ease((phase / DEG - 191) / 8) * (1 - ease((phase / DEG - 239) / 21))
+	const hole: Point = [
+		0.64 + 0.428 * ease((phase / DEG - 44) / 10) * (1 - ease((phase / DEG - 205) / 10)),
+		feed.foot - CLOTH * 0.5 + 0.433 * release,
+		tail,
+	]
+	let strand: Point[]
+	if (!after) strand = [...loop(lift), hole]
+	else if (phase < 260 * DEG) {
+		strand = overCase(phase, heel(eye), hole, feed.foot, entry)
+		if (phase > 237 * DEG) {
+			const f = ease((phase / DEG - 237) / 23)
+			const straight = descending(eye, hole)
+			strand = strand.map((p, i) => between(p, straight[Math.min(i, straight.length - 1)], f))
+		}
+	} else strand = descending(eye, hole)
 	const spans = distance(M, FACE) + distance(FACE, guide)
 	const straight = lever.path + spans + bent + length(strand)
-	// When the nose clears the loop its excess length belongs to the
-	// hidden part. Transfer the same amount, with no jump at the boundary.
-	const transferred = after ? Math.max(0, HELD + distance(EXIT, hole) - length(strand)) : 0
-	return { phase, guide, strand, transferred, straight, tail, after }
+	return { phase, guide, strand, straight, tail }
 }
-
-// The control length is fixed once, at the top of the take-up stroke,
-// with 1.8 mm left for the spring and the curvature between the guides.
 export const WORKING = runs(machine(260 * DEG)).straight + 1.8
 export function thread(state: Pose) {
-	const { phase, guide, strand, transferred, straight, tail, after } = runs(state)
-	const slack = WORKING - straight
-	const give = ease((phase - ENTERED) / (45 * DEG)) * ease((235 * DEG - phase) / (50 * DEG))
-	const under = !after
-		? 0
-		: Math.max(0, slack - 0.6) * give + transferred * (1 - give) * ease((90 * DEG - phase) / (12 * DEG))
-	const free = slack - under
+	const { guide, strand, straight, tail } = runs(state)
+	const free = WORKING - straight
 	// Let the four free runs sag in front of the casting. Allocate the
 	// available length first, then solve each span. The groove keeps the
 	// last run straight. None of this changes the trapped length at the eye.
@@ -141,5 +144,5 @@ export function thread(state: Pose) {
 		...throughEye(state.eye).slice(1),
 		...strand.slice(1),
 	]
-	return { path, strand, under, tail }
+	return { path, strand, tail }
 }

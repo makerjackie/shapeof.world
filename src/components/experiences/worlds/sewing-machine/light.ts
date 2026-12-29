@@ -11,9 +11,16 @@ varying vec4 lightPos;
 uniform mat4 sunView;
 
 void main() {
-  vec4 p = modelMatrix * vec4(position, 1.);
+  vec4 q = vec4(position,1.);
+  vec3 norm = normal;
+  #ifdef USE_INSTANCING
+    q = instanceMatrix*q;
+    mat3 basis=mat3(instanceMatrix);
+    norm=basis*(norm/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2])));
+  #endif
+  vec4 p = modelMatrix * q;
   P = p.xyz;
-  N = mat3(modelMatrix) * normal;
+  N = mat3(modelMatrix) * norm;
   local = position;
   metal = finish;
   st = uv;
@@ -25,7 +32,7 @@ void main() {
 const fragment = /* glsl */ `
 uniform sampler2D grain, shadow;
 uniform vec3 sun;
-uniform float closeUp, feed;
+uniform float closeUp, feed, section, textile, travel, front;
 varying vec3 P, N, local;
 varying vec2 st;
 varying float metal;
@@ -57,7 +64,8 @@ float shade(vec3 norm, float angle) {
     value += step(q.z - bias, z);
     turn = mat2(-.73737,.67549,-.67549,-.73737) * turn;
   }
-  return value / 12.;
+  float trim=1.-smoothstep(.438,.499,max(abs(q.x-.5),abs(q.y-.5)));
+  return mix(1.,value/12.,trim);
 }
 
 // Reflection from the window and its muntins, the warm worktop, a pale
@@ -150,7 +158,14 @@ void main(){
     base += vec3(.052,.038,.022)*wear+chips*vec3(.282,.246,.181);
     ao *= .58+.42*smoothstep(0.,23.,P.y);
   } else if(id==1. || id==2. || id==3. || id==4. || id==8. || id==9.){
-    if(id==1.) { rough=.107; tint=vec3(.88,.865,.815); spec=.84; }
+    if(id==1.) { rough=.107; tint=vec3(.88,.865,.815); spec=.84;
+      if(closeUp<.5 && P.y<12. && abs(P.x)<8. && travel>.29) {
+        // Worn directional brushing on the two toes.
+        float wear=.59*noise2(P.xz*vec2(23.,.56))+.41*noise2(P.xz*vec2(55.,.91));
+        rough=.146+.138*wear;
+        spec=.475+.217*wear;
+        base*=.75+.46*wear;
+      } }
     if(id==2.) { rough=.2; tint=vec3(1.,.56,.186); spec=.72; base=vec3(.22,.099,.022); }
     if(id==3.) { rough=.27; tint=vec3(.83,.82,.78); spec=.204; base=vec3(.022,.023,.024); }
     if(id==4.) { rough=.28; tint=vec3(1.,.64,.21); spec=.47; base=vec3(.61,.314,.065); }
@@ -172,11 +187,12 @@ void main(){
     spec=.056+buff*.021;
     rough=.34+fleck.y*.11;
     bump=.071;
-    if(table>.5){
+    if(table>.5&&textile<2.){
       vec2 edge = abs(P.xz-vec2(117.,-10.))-vec2(202.,90.);
       float d = length(max(edge,vec2(0.)))-26.;
       ao *= .16 + .84*smoothstep(-6.,35.,d);
       ao *= .68+.32*smoothstep(-16.,126.,d);
+      ao *= .113+.887*smoothstep(-109.,-72.,P.y);
     }
   } else if(id==7.){
     float a=atan(P.z+4.,P.x-197.) - feed/18.62;
@@ -187,37 +203,61 @@ void main(){
     rough=.59; bump=.16; spec=.031;
     ao = .47+.53*band(215.,255.,2.65,P.y);
     hair=.24;
-  } else if(id==11. || id==17.){
-    vec2 f = st * vec2(3.1,3.1);
+  } else if(id==11. || id==17. || id==21. || id==22.){
+    vec2 f = st * vec2(2.85,3.15);
+    f+=.09*vec2(sin(st.y*.66+st.x*.81),cos(st.x*1.15+st.y*.34));
     // Filter the weave as soon as one pixel covers an individual yarn.
     vec2 texel = 1.-smoothstep(vec2(.24),vec2(.79),fwidth(f));
     float twill = sin(tau*(f.x-f.y*.76))*(1.-smoothstep(.35,.7,fwidth(f.x-f.y*.76)));
     vec2 uv = sin(tau*f)*texel;
     float tooth = uv.x*.17+uv.y*.23+twill*.34;
+    float diagonal = f.x-f.y*.717;
+    float rib=.5+.5*cos(tau*diagonal/3.);
+    float exposed=smoothstep(.6,.98,rib)*texel.x*(textile>1.5?.25:.62);
     vec2 yarn = texture2D(grain, f/256.).rg;
-    float mottling = .66 + .58*noise2(f*.083)+.16*noise2(f*.006);
-    base = vec3(.013,.044,.117)*mottling;
+    float mottling = .758 + .322*noise2(f*.083)+.164*noise2(f*.006);
+    base = vec3(.0138,.049,.146)*mottling;
     base *= .72 + .59*yarn.y+.37*tooth;
     float slub=noise2(st*vec2(.031,.92)) + noise2(st*vec2(.411,.074));
-    base*=.61+.396*slub;
-    if (id==11. && closeUp<.5) {
+    base*=.648+.292*slub;
+    float stroke=noise2(st*vec2(.82,.17)+12.);
+    float chalk=smoothstep(.61,.92,stroke+noise2(st*1.94)*.24);
+    base*=.88+.24*stroke+.09*chalk;
+    base += vec3(.075,.077,.081)*exposed*(.32+.92*yarn.r);
+    base += vec3(.006,.009,.012)*chalk;
+    // The three-over-one twill has a coarser diagonal than either
+    // individual yarn. Keep that diagonal legible across the shallow DOF.
+    float ribs=(st.x-.752*st.y)*.964+.149*noise2(st*vec2(.75,.12));
+    float w=1.-smoothstep(.24,.81,fwidth(ribs));
+    float sel=cos(tau*ribs);
+    float fine=smoothstep(.31,.86,sel)*(.44+.54*yarn.x);
+    base*=1.+.186*w*sel;
+    if(textile>1.5) {
+      base*=vec3(.556,.584,.655);
+      base+=vec3(.026,.029,.033)*fine*w;
+    }else if(textile<.5&&closeUp<.5) {
+      base+=vec3(.025,.027,.036)*fine*w;
+    }
+    base*=.76+.32*noise2(f*.237)+.135*noise2(f*.0315);
+    if (id==11. && closeUp<.5 && textile<.5) {
       // The warp doubles back at the selvedge. Two pale yarns run just
       // inside it. The dark interruptions are punctures at stitch pitch.
       float hem = band(-3.82,.6,.34,st.x);
       float border = .86*band(-1.97,-1.28,.35,st.x)+.71*band(-3.34,-2.99,.32,st.x);
       base*=1.+.57*hem;
       base+=vec3(.106,.131,.16)*border*(.3+1.2*yarn.x);
-      float dz = mod(P.z+feed+1.8,3.6)-1.8;
+      float dz = mod(P.z-feed+1.8,3.6)-1.8;
       float d = length(vec2(P.x,dz));
       float pinch=1.-smoothstep(.5,1.65,d);
-      base *= 1.-.75*pinch*(1.-smoothstep(-1.,1.,P.z));
+      base *= 1.-.77*pinch*smoothstep(-1.,1.,P.z);
     }
     if(id==17.) {
       float filaments = noise2(vec2(st.y*51.,st.x*243.));
       base=mix(vec3(.032,.071,.162),vec3(.105,.207,.354),filaments);
       base*=.85+.25*sin(st.y*23.+st.x*139.);
     }
-    rough=.84; spec=.012; bump=.38;
+    if(id==21.) base=mix(vec3(.043,.085,.157),vec3(.31,.34,.37),sat(.55+4.*fleck.x));
+    rough=.86; spec=.007; bump=.37;
     hair=.11;
     ao *= 1.-.84*falloff(vec2(P.x*.093,P.z*.065));
     ao *= 1.-.33*falloff(vec2(P.x*.031,P.z*.031));
@@ -228,12 +268,31 @@ void main(){
     float yarn = noise2(vec2(st.x*8.,phase*9.));
     float fibres = noise2(vec2(st.x*29.,phase*38.+st.x*19.23+yarn*2.));
     float twist = sin(phase*44.+st.x*17. + yarn*5.);
-    micro=1.-closeUp*(.23*cos(ply)+.09*twist+.52*(.52-fibres)+.33*(.54-yarn));
-    n=normalize(n+closeUp*(.09*twist+.17*(fibres-.5))*tangent);
+    float threadView=max(max(min(textile,1.),closeUp),smoothstep(.11,.394,travel));
+    micro=1.-threadView*(.23*cos(ply)+.09*twist+.52*(.52-fibres)+.33*(.54-yarn));
+    n=normalize(n+threadView*(.09*twist+.17*(fibres-.5))*tangent);
     base=(id==12. ? vec3(.63,.018,.0024) : vec3(.87,.73,.5))*micro;
-    if(id==12.) base+=vec3(.28,.012,0.)*(1.-closeUp);
+    if(id==12.) base+=vec3(.25,.008,0.)*(1.-threadView);
     if(id==12. && st.y>1.1) base+=vec3(.42,.078,.013)*(.47+yarn);
     hair=.28; spec=.023; bump=.067; rough=.69;
+  } else if(id==19.) {
+    vec2 delta=local.yz+vec2(23.85,0.);
+    float a=atan(delta.y,delta.x),rad=length(delta);
+    float thread=rad-.043*a+.025*sin(a*7.+rad*2.);
+    float ply=sin(22.4*thread);
+    float fibers=noise2(vec2(thread*32.,a*49.7+thread*11.));
+    base=vec3(.929,.812,.578)*(.653+.386*fibers+.123*ply+.076*sin(a*90.+thread*4.3));
+    rough=.68; bump=.132; spec=.021; hair=.24;
+    n=normalize(n+vec3(.0,delta/max(.01,rad))*.12*ply);
+    ao*=.38+.62*band(2.94,9.89,.96,rad);
+  } else if(id==20.) {
+    base=vec3(.022,.024,.028)*(.65+.7*noise2(detail*2.31));
+    rough=.32; spec=.087; bump=.109;
+  } else if(id==23.) {
+    base=vec3(.96,.375,.06);
+    rough=.34; spec=.19;
+  } else if(id==24.) {
+    base=vec3(.001,.001,.002);rough=.94;spec=.005;
   } else if(id>=14.){
     vec2 grind = vec2(local.x+.36*local.z,local.y);
     if(id==14.) grind=grind.yx;
@@ -266,7 +325,7 @@ void main(){
   float lit = shade(n,nl);
   float key = mix(windowLight(P),.70+.30*exp(-abs(P.x)*.21),closeUp);
   float opening = exp(-.042*square(P.x+.34*P.y+1.42)-.024*square(P.z));
-  float aperture = mix(1.,.082 + .918*opening,closeUp);
+  float aperture=1.;
   float fres = pow(1.-nv,4.);
   float power = 2./(rough*rough);
   float direct = pow(sat(dot(normalize(eye+sun),n)),power)*min(20.,.083*power);
@@ -301,9 +360,30 @@ void main(){
       color *= (.52 + .48*beam);
     }
   }
-  if (id==12. && closeUp<.5 && P.z<-.05 && P.y<3.) {
-    float gap = abs(mod(P.z+feed+1.8,3.6)-1.8);
-    color *= .16+.84*smoothstep(.23,.9,gap);
+  if(textile==3.){
+    if(id==10.) {ao*=.36+.5*smoothstep(-68.,93.,P.x); spec*=.37;}
+    if(id==11.){color*=.71+.31*noise2(st*.11);}
+    if(id==12.){color+=vec3(.82,.008,.001); color.gb*=.443;}
+  }
+  if(textile==2.){
+    if(id==10.){
+      float light=.56+.43*smoothstep(-18.,10.,P.x-1.3*P.z);
+      light*=.62+.38*smoothstep(-29.,3.,P.x-1.3*P.z);
+      float localZ=(P.z<0. ? P.z+front-P.x*.084 : P.z-front+P.x*.069);
+      vec2 box=abs(vec2(P.x+16.6,localZ))-vec2(20.9,7.08);
+      float d=length(max(box,vec2(0.)));
+      ao*=light*(.29+.71*smoothstep(0.,1.36,d))*(.66+.34*smoothstep(0.,4.8,d));
+    }
+    if(id==12.)color*=vec3(1.044,.52,.28);
+    if(id==11.){
+       color*=.618+.306*noise2(st*.472);
+       color*=.58+.33*texture2D(grain, st*vec2(.89,2.4)/256.).g;
+       color+=vec3(.007,.014,.024)*noise2(st*vec2(1.1,.31));
+    }
+  }
+  if (id==12. && closeUp<.5 && P.z>.05 && P.y<20. && textile<.5) {
+    float gap = abs(mod(P.z-feed+1.8,3.6)-1.8);
+    color *= .26+1.17*smoothstep(.21,.98,gap); color.gb*=.58;
   }
   if(id==0.) {
     spec *= .55;
@@ -320,8 +400,21 @@ void main(){
   }
   if(closeUp>.01) {
     float cavity = exp(-.028*square(P.z)) * (.18+.82*exp(-.032*square(P.y+4.7)));
-    if(id==1. || id==8. || id==3.) aperture *= mix(1., .05+.13*cavity, closeUp);
-    if(id==16.) aperture *= (.53+.17*cavity)*(.17+.83*exp(-.009*dot(P.xz,P.xz)));
+    float plate=smoothstep(-15.,-4.,P.y);
+    float mild=.27+.73*exp(-.00155*square(P.z)-.0011*square(P.y+18.));
+    float rim=pow(1.-nv,2.)*sat(dot(n,normalize(vec3(-.74,.23,-.83))));
+    vec3 cold=vec3(.413,.57,.78);
+    color+=cold*rim*.168 + base*(.096+.145*sat(dot(n,vec3(.49,-.38,-.69))));
+    vec3 strip=vec3(1.,.781,.559)*(.13+1.1*band(.38,.81,.104,r.y))*smoothstep(-.16,.83,r.z)
+            + cold*.58*band(-.39,.71,.137,r.y)*smoothstep(.41,.92,-r.z);
+    if(id==1. || id==8. || id==3. || id==2. || id==20. || id==9.){
+      aperture*=mix(.71,.39,plate)*mild;
+      refl=refl*.53+strip*1.16;
+      if(id==20.)aperture*=.43;
+    }
+    if(id==19.)aperture=(.519-.19*sat(n.y))*mild*(.78+.22*sat(n.x));
+    if(id==12.){color+=base*.49;color.gb*=.618; color.r+=.58*smoothstep(29.,87.,length(cameraPosition));}
+    if(id==16.) aperture*=.17+.276*exp(-.004*dot(P.xz,P.xz));
     if(id==14. || id==15.){
       float silver = exp(-square((r.x+.52)*4.1));
       float bounce = exp(-square((r.z-.48)*3.1))*smoothstep(-.5,.63,r.x);
@@ -331,20 +424,50 @@ void main(){
       refl = vec3(.019,.016,.014)+refl*.39+glints;
       spec*=.76;
       if(id==15.) {
-        aperture = .24+.76*opening;
+        aperture = .58+.42*opening;
         refl *= .91;
         refl += amber*.64*exp(-square((r.y-.134)*12.)) * smoothstep(.36,.89,abs(r.z));
         refl += sky*band(-.78,-.52,.09,r.y)*1.37 + sky*.072;
       }
     }
-    if(id==12.) aperture *= 1.13;
-    if(id==13.) aperture *= .503;
-    if(id==14.) aperture *= 1. - smoothstep(.13,.9,P.y);
-    if(id==12. || id==13.) aperture *= 1. - .99*smoothstep(-.76,.26,P.y);
-    if(id==11. || id==17.) {
-      aperture = .19 + 2.22*exp(-.011*square(P.x)-.02*square(P.z));
-      color += base*(.17+.28*sat(nv));
+    if(id==12.) aperture *= 1.142;
+    if(id==13.) aperture *= .72;
+    // The head recedes with the workshop as the cut passes the plate.
+    // Fade the part above the cloth together so it never appears clipped
+    // halfway up the shank, even if the user stops in the cutaway.
+    if(id==14.||id==18.||id==12.||id==13.) {
+      float level=(id==14.||id==18.)?.65:(1.036+3.1*section);
+      // The take-up side of the loop rises into shadow. Retain the full
+      // strand here so the frame edge, not a clip plane, ends the pull.
+      if(id==12. && P.z>.15) {
+        float up=smoothstep(.115,.481,section)*smoothstep(.15,.54,P.z);
+        level+=up*9.8;
+        aperture*=1.-.995*smoothstep(2.56,8.67,P.y)*up;
+      }
+      float fade=smoothstep(.834,.936,travel);
+      float zone=smoothstep(level-.34,level+.236,P.y);
+      if(P.y>level+.233 && fade>=.998)discard;
+      aperture*=1.-fade*zone;
+      if(zone*fade>.963)discard;
     }
+    if(id==11. || id==17. || id==22.) {
+      aperture=.42+.73*exp(-.0017*square(P.x)-.0012*square(P.z));
+      color += base*(.61+.19*sat(nv));
+    }
+  }
+  if((id==11. || id==17. || id==21.) && closeUp<.5){
+    color+=base*(.152+.083*sat(dot(n,vec3(0.,.5,.72))));
+    if(textile<.5 && P.z>55.){
+      float bounce=smoothstep(58.,219.,P.z);
+      color+=base*bounce*(id==21.?.445:.155);
+    }
+  }
+  if(textile>.5 && (id==11. || id==22. || id==17. || id==21.)){
+    ao=1.; color+=base*.164;
+    if(textile==1.) {color+=base*.207; color*=.81+.19*sat(n.y);}
+  }
+  if(textile==1. && (id==12.||id==13.)){
+    color*=vec3(.83,.743,.674);
   }
   color += spec * tint * (refl + amber*direct*lit*key);
   color += refl * fres * (1.-spec) * (1.-rough)*((id==10.||id==5.)?.042:.32);
@@ -387,6 +510,10 @@ export class WindowLight {
 		grain: { value: makeGrain() },
 		shadow: { value: this.map.depthTexture },
 		closeUp: { value: 0 },
+		section: { value: 0 },
+		textile: { value: 0 },
+		front: { value: 10 },
+
 		feed: { value: 0 },
 		travel: { value: 0 },
 		aspect: { value: 1 },
@@ -402,7 +529,15 @@ export class WindowLight {
 	shadows(gl: T.WebGLRenderer, stage: T.Scene, near: number, inside: number) {
 		const cam = this.eye,
 			aim = new T.Vector3(115 * (1 - near), 60 - near * 66, 0)
-		const span = 340 * Math.pow(0.042, near)
+		if (inside) aim.set(0, -19, 0)
+		const study = this.uniforms.textile.value
+		if (study === 1) aim.set(33, 111, 57)
+		if (study === 2) aim.set(-6, 1, 0)
+		if (study === 3) aim.set(0, 22, 0)
+		const span = inside ? 36 : study === 1 ? 87 : study === 2 ? 53 : study === 3 ? 152 : 340 * Math.pow(0.081, near)
+		this.uniforms.sun.value
+			.set(inside ? 0.79 : -0.84, inside ? 0.316 : 1, inside ? 0.625 : study === 1 ? 0.72 : -0.55)
+			.normalize()
 		cam.left = cam.bottom = -span
 		cam.right = cam.top = span
 		cam.far = span * 4 + 1

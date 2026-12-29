@@ -178,8 +178,7 @@ describe('inextensible upper thread', () => {
 		const ref = thread(machine(ENTERED))
 		let error = 0
 		for (let n = -200; n <= 200; n++) {
-			const { strand, under } = thread(machine(n * TURN + ENTERED))
-			expect(under).toBe(0)
+			const { strand } = thread(machine(n * TURN + ENTERED))
 			expect(strand.length).toBe(ref.strand.length)
 			for (let j = 0; j < strand.length; j++) error = Math.max(error, distance(strand[j], ref.strand[j]))
 		}
@@ -188,7 +187,7 @@ describe('inextensible upper thread', () => {
 	it('does not jerk the upper run as the hook takes over the loop', () => {
 		const before = thread(machine(ENTERED)),
 			after = thread(machine(ENTERED + 1e-9))
-		expect(after.under).toBeGreaterThan(0)
+		expect(length(after.strand)).toBeCloseTo(length(before.strand), 6)
 		let error = 0
 		for (let i = 0; i < before.path.length - before.strand.length; i++) {
 			error = Math.max(error, distance(before.path[i], after.path[i]))
@@ -199,8 +198,8 @@ describe('inextensible upper thread', () => {
 		for (let i = 139; i <= 251; i += 0.5) {
 			const p = machine(i * DEG),
 				line = thread(p)
-			expect(line.tail).toBeCloseTo(-p.feed.advance, 10)
-			expect(line.path.at(-1)![2]).toBeCloseTo(-p.feed.advance, 10)
+			expect(line.tail).toBeCloseTo(p.feed.advance, 10)
+			expect(line.path.at(-1)![2]).toBeCloseTo(p.feed.advance, 10)
 		}
 	})
 	it('preserves the actual 3D arc length of the trapped leg at every rise', () => {
@@ -211,15 +210,12 @@ describe('inextensible upper thread', () => {
 		}
 		expect(error).toBeLessThan(1e-6)
 	})
-	it('conserves the guide-to-stitch length, including the length held below the bed after pickup', () => {
-		let error = 0,
-			release = 0
+	it('conserves the guide-to-stitch length, including both moving sides of the loop', () => {
+		let error = 0
 		for (let n = -720; n <= 720; n++) {
 			const line = thread(machine((n * TURN) / 720))
-			error = Math.max(error, Math.abs(length(line.path) + line.under - WORKING))
-			if (n >= 0 && (n * TURN) / 720 <= ENTERED) release += line.under
+			error = Math.max(error, Math.abs(length(line.path) - WORKING))
 		}
-		expect(release).toBe(0)
 		expect(error).toBeLessThan(1e-6)
 	})
 })
