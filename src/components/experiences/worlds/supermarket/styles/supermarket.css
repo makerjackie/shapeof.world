@@ -40,6 +40,7 @@
 .wk:has(.sm) .wk-title { z-index: 2; }
 .wk:has(.sm) .wk-title { text-shadow: 0 0 12px #f8f5ee, 0 0 3px #f8f5ee; }
 .wk:has(.sm) .wk-title:not(.is-opening) { max-width: 27cqw; }
+@container (min-aspect-ratio: 9/10) and (min-height: 511px) { .wk:has(.sm[data-step='behind']) .wk-title:not(.is-opening) { max-width: 25cqw; } }
 .wk:has(.sm) .wk-title.is-opening { max-width: 35cqw; }
 .wk:has(.sm) .wk-title.is-opening h1 { font-size: clamp(38px, 3.8cqw, 84px); }
 .wk:has(.sm) .wk-title > p { color: #4a463a; }
