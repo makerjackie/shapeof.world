@@ -64,7 +64,7 @@ export class Beat implements Place {
   closer(by: number) { this.aim.near = Math.max(.45, Math.min(1.3, this.aim.near * Math.exp(-by))) }
   private size: Size = { width: 1, height: 1, dpr: 1, tall: false }
   /** Middle of a wheel on the page, in CSS pixels. */
-  where(i: number) { const w = WHEELS[i], p = new T.Vector3(w.x, w.y, FLOOR + 1.2 * w.size).project(this.camera); return { x: (p.x * .5 + .5) * this.size.width, y: (.5 - p.y * .5) * this.size.height, seen: p.z < 1 && Math.abs(p.x) < .97 && Math.abs(p.y) < .97 } }
+  where(i: number) { const w = WHEELS[i], p = new T.Vector3(w.x, w.y, FLOOR + 1.2 * w.size).project(this.camera); return { x: Math.max(48, Math.min(this.size.width - 48, (p.x * .5 + .5) * this.size.width)), y: (.5 - p.y * .5) * this.size.height, seen: p.z < 1 && Math.abs(p.x) < .97 && Math.abs(p.y) < .97 } }
   trip() { this.t = 0 }
   settle() { this.t = -1 }
 
