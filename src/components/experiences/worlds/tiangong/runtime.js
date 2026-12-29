@@ -458,13 +458,10 @@ async function main(){
   keys.delete(e.code);keyClock.delete(e.code);wake()
  })
  window.addEventListener('blur',()=>{keys.clear();keyClock.clear();hold=null;fingers.clear()})
- // An arrow key held down keeps swinging the module, though its path bends on screen.
- let lean=1
+ // The arrow key that starts the swing also finishes it, though the path bends on screen.
  function swingBy(dx,dy,dt){
-  const way=join.swing(13),a=engine.project(way[0]),b=engine.project(way[1])
-  const x=(b.x-a.x)*width,y=(b.y-a.y)*height,along=(dx*x-dy*y)/(Math.hypot(x,y)||1)
-  if(Math.abs(along)>.3)lean=Math.sign(along)
-  join.turn(dt*.5*lean);wake()
+  const way=join.swing(13,true),from=engine.project(way[0]),to=engine.project(way[1])
+  join.turn(dt*.5*Math.sign(dx*(to.x-from.x)*width-dy*(to.y-from.y)*height));wake()
  }
  function keyFrame(dt){
   if(!keys.size)return

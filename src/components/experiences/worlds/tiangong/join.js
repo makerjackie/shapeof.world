@@ -74,14 +74,14 @@ export function joining(tour,wake){
   }
  }
  /** Module tip in station coordinates, a little before and after now, to follow the pointer. */
- function swing(node){
+ function swing(node,start=false){
   if(!turning())return null
   const s=at==='turnW'?1:-1,low=at==='turnW'?1:3
   const tip=share=>{
    const bend=clamp((.419+.581*share-.45)/.455),a=pi-s*bend*pi/2
    return [Math.sin(a)*node,0,Math.cos(a)*node]
   }
-  const now=clamp(value-low,.06,.8)
+  const now=start?.06:clamp(value-low,.06,.8)
   return [tip(now),tip(now+.05),.05]
  }
  return {begin,end,turn,update,swing,
