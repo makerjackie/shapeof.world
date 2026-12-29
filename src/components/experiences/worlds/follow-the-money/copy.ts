@@ -7,7 +7,7 @@ const say = (locale: Locale, [zh, en]: Two) => (locale === 'zh' ? zh : en)
 
 /** The word on each strip. */
 const NAMES: Record<Goods, Record<Hand, Two>> = {
-  meal: { here: ['厨师', 'Cooks'], up: ['菜农', 'Growers'], firm: ['老板', 'Owners'], tax: ['税', 'Tax'], abroad: ['国外', 'Abroad'] },
+  meal: { here: ['厨师', 'Cooks'], up: ['供货的人', 'Suppliers'], firm: ['老板', 'Owners'], tax: ['税', 'Tax'], abroad: ['国外', 'Abroad'] },
   fuel: { here: ['加油站', 'Station'], up: ['油田', 'Oil field'], firm: ['老板', 'Owners'], tax: ['税', 'Tax'], abroad: ['国外', 'Abroad'] },
   phone: { here: ['手机厂', 'Shop'], up: ['零件厂', 'Suppliers'], firm: ['老板', 'Owners'], tax: ['税', 'Tax'], abroad: ['国外', 'Abroad'] },
 }
