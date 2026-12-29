@@ -53,10 +53,10 @@ export function Passage({ value, change, aim, again, follow, length, quiet }: {
   const { side, radius, compared } = value
   const { ratio, fate } = outcome(radius, side ?? 'near')
   const name = (s: typeof SIDES[number]) => tx(s === 'near' ? '近侧' : '远侧')
-  const words = beat === 'in' ? ['进到圈里了', '在圈里，黑洞拉扯恒星两侧的力差，已经超过恒星自己的引力。']
+  const words = beat === 'in' ? ['进到圈里了', '在圈里，黑洞拉两头的力气差得太多，星自己的引力抓不住了。']
     : beat === 'out' ? ['一半掉回来，一半逃走', '近侧的气体离黑洞更近，飞不出去。远侧的气体离得更远，再也不回来。']
     : compared ? ['没进圈，整颗离开了', '靠得还不够近，恒星靠自己的引力留住了气体。再往里拖一点。']
-    : [TITLES.pass, '这颗星从远处飞来，绕过黑洞就走。把它的路线往里拖。']
+    : [TITLES.pass, '换一个轻些的黑洞，一百万个太阳重。这颗星从远处飞来，绕过它就走。把路线往里拖。']
   return <>
     <div ref={stage} className="td-pass" data-side={side} data-tried={compared || undefined} data-beat={beat}>
       <div ref={marks} className="td-marks">
@@ -64,7 +64,7 @@ export function Passage({ value, change, aim, again, follow, length, quiet }: {
           <Pin always label={name(s)} onClick={() => change({ ...value, side: s === side ? undefined : s })} />
         </div>)}
         <span className="td-grip" aria-hidden="true"><i><HandGrabbing weight="fill" /></i></span>
-        <span className="td-ring"><span>{tx('撕裂半径')} <b>{length(LIMIT * SUN_KM)}</b></span></span>
+        <span className="td-ring"><span>{tx('进圈就会被扯碎')} <b>{length(LIMIT * SUN_KM)}</b></span></span>
       </div>
     </div>
     <WorldTitle key={words[0]} kicker={tx('近掠 · 恒星放大 32 倍')} title={tx(words[0])} text={tx(words[1])}>

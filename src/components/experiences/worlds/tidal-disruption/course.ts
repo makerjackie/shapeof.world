@@ -12,17 +12,17 @@ export const DAYS = { peak: -BEFORE, fade: 73 }
 export const WEIGHTS = { small: 1e4, milky: MILKY, even: 1.15e8, m87: M87 }
 export const TITLES: Record<Cue, string> = {
   intro: '黑洞怎么撕碎一颗星？',
-  safe: '远处的恒星接近球形',
-  spill: '气体从两端溢出',
+  safe: '离得远，星还是圆的',
+  spill: '两头的气体被拉走了',
   edge: '再靠近一点，会发生什么？',
-  stretch: '越拉越长的恒星',
+  stretch: '一颗星，拉成两条长带',
   ring: '碎片绕成一圈',
   peak: '气体亮起来了',
-  fade: '退去的亮光',
+  fade: '两个月后，还剩多亮？',
   pass: '只是路过，也会被撕碎吗？',
   small: '一万个太阳重',
   milky: '银河系中心',
-  even: '两道边界相遇',
+  even: '两条线一样长了',
   m87: 'M87 的中心黑洞',
 }
 
