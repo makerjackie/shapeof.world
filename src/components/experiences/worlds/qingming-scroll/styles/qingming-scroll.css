@@ -41,7 +41,7 @@
 [data-world-id='qingming-scroll'] .wk .wk-card-body { color: var(--qm-body); font-size: 16px; }
 [data-world-id='qingming-scroll'] .wk .wk-card h3 { font-size: 21px; }
 [data-world-id='qingming-scroll'] .wk .wk-transport output { min-width: 96px; }
-[data-world-id='qingming-scroll'] .wk .wk-transport > p { width: fit-content; margin-inline: auto; padding: 3px 11px; border-radius: 7px; background: color-mix(in srgb, var(--qm-halo) 84%, transparent); color: var(--wk-ink); text-shadow: none; }
+[data-world-id='qingming-scroll'] .wk .wk-transport > p { width: fit-content; text-wrap: balance; margin-inline: auto; padding: 3px 11px; border-radius: 7px; background: color-mix(in srgb, var(--qm-halo) 84%, transparent); color: var(--wk-ink); text-shadow: none; }
 
 /* The kit softens and darkens what is behind the words; on silk that is a smudge. A line of help gets a slip of silk instead. */
 [data-world-id='qingming-scroll'] .wk .wk-title::after { content: none; }
