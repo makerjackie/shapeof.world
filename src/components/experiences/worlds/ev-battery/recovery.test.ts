@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEMO_INPUT, driveLink, HILL, runDescent, SAMPLES } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
-import { experiment, focus, restore, setup, share } from './lab'
+import { experiment, restore, setup, share } from './lab'
 import { adjustRecovery, compareRecovery, incomingAmps, limitingCondition, otherWheelKW } from './recovery'
 
 describe('One braking input, two packs', () => {
@@ -111,9 +111,8 @@ describe('Braking links and guide', () => {
     const input = Array.from({length:SAMPLES},(_,i)=>i%2 ? .22 : .44)
     const url = new URL(driveLink('ev-battery','zh',input),'https://example.org')
     const state = decodeShareState(url.searchParams.get(SHARE_STATE_PARAM))
-    const first = restore({...state, wh:'123456', metal:'1'},true)
-    expect(focus(first)).toBe('regen')
-    expect(first.metal).toBe(0)
+    const first = restore({...state, wh:'123456'},true)
+    expect(first.step).toBe('regen')
     expect(first.recovery!.selected.startSoc).toBe(HILL.near)
     expect(first.recovery!.selected.recoveredWh).toBe(runDescent(input,{soc:HILL.near}).last.recoveredWh)
     first.recovery = adjustRecovery(first.recovery!,'temp',4)
@@ -136,17 +135,16 @@ describe('Braking links and guide', () => {
     expect(l.recovery!.selected.startC).toBe(40)
     expect(l.recovery!.axis).toBe('soc')
     const input = l.descent
-    Object.assign(l,setup('metal',l),{ metal:.5 })
-    expect(l.recovery).toBeNull()
+    // Leaving keeps the visitor's own run, so the step stays on offer.
+    Object.assign(l,setup('fast',l))
+    expect(l.recovery!.input).toBe(input)
     Object.assign(l,setup('regen',l))
-    expect(l.recovery!.selected.startSoc).toBe(HILL.soc)
-    expect(l.metal).toBe(0)
+    expect(l.recovery!.selected.startSoc).toBe(0)
     Object.assign(l,experiment(l))
     expect(l.recovery!.selected.startSoc).toBe(HILL.near)
+    Object.assign(l,experiment(l))
+    expect(l.recovery!.selected.startSoc).toBe(HILL.soc)
     expect(l.recovery!.input).toBe(input)
     expect(l.recovery!.selected.peak.time).toBeCloseTo(12/9,8)
-    expect(focus(restore({mode:'charge',power:'1'},false))).toBe('metal')
-    expect(focus(restore({mode:'charge',warmed:'1'},false))).toBe('warm')
-    expect(focus(restore({mode:'inside',regen:'1',deep:'1'},false))).toBe('pedal')
   })
 })

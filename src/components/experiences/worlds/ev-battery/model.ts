@@ -12,7 +12,7 @@ export function read(table: ReadonlyArray<readonly [number, number]>, x: number)
 
 export const WARM = 25, COLD = -20
 const GAS = 8.314, FARADAY = 96485, KELVIN = 273.15, ROOM = 298.15
-const ELECTRON_CHARGE = 1.602177e-19, ELECTRON_GRAMS_PER_MOL = 5.4858e-4, LITHIUM_GRAMS_PER_MOL = 6.941
+const LITHIUM_GRAMS_PER_MOL = 6.941
 
 /* ---------- The pack: our own car, not a copy of any model ---------- */
 export const PACK = { series: 96, parallel: 44, ampHours: 5, volts: 3.6, usable: 0.96 }
@@ -20,10 +20,7 @@ export const CELLS = PACK.series * PACK.parallel
 export const PACK_KWH = (CELLS * PACK.ampHours * PACK.volts) / 1000
 /** Lithium that changes sides in one full charge, all cells together. */
 export const MOVED_MOL = (CELLS * PACK.ampHours * 3600) / FARADAY
-export const MOVED_IONS = (CELLS * PACK.ampHours * 3600) / ELECTRON_CHARGE
 export const MOVED_KG = (MOVED_MOL * LITHIUM_GRAMS_PER_MOL) / 1000
-/** Electrons that leave the pack, go round the motor and come back. Cells in a row share them, so only the 44 side by side count. */
-export const ELECTRON_MG = ((PACK.parallel * PACK.ampHours * 3600) / FARADAY) * ELECTRON_GRAMS_PER_MOL * 1000
 
 /** One 21700 cell, sizes in micrometres except where the name says otherwise: the LG M50 taken apart by Chen et al. (2020). */
 export const CELL = { copper: 11.7, graphite: 85.2, separator: 12, cathode: 75.6, aluminium: 16.3, lengthMm: 790, rollMm: 20.3, heightMm: 70, canMm: 21, wallMm: 0.34 }
@@ -41,32 +38,19 @@ export function conductivity(celsius: number) {
 }
 /** How easily ions move through the liquid, next to 25 °C. */
 export const flow = (celsius: number) => conductivity(celsius) / conductivity(WARM)
-/** How often ions get out of their coat of solvent and through the door, next to 25 °C. */
-const DOOR = 50000
-export const door = (celsius: number, barrier = DOOR) => Math.exp((-barrier / GAS) * (1 / (celsius + KELVIN) - 1 / ROOM))
+
+/** How often ions get out of their coat of solvent and into the graphite, next to 25 °C. */
+const DOOR = 50000, door = (celsius: number) => Math.exp((-DOOR / GAS) * (1 / (celsius + KELVIN) - 1 / ROOM))
 
 /* ---------- One cell giving power ---------- */
-export const CUT_OFF = 2.5
 const REST: ReadonlyArray<readonly [number, number]> = [[0, 3.0], [0.1, 3.4], [0.2, 3.54], [0.3, 3.6], [0.4, 3.65], [0.5, 3.72], [0.6, 3.82], [0.7, 3.93], [0.8, 4.02], [0.9, 4.1], [1, 4.2]]
-export const restVolts = (charge: number) => read(REST, charge)
 const OHM = { metal: 0.005, liquid: 0.009, film: 0.003 }, KICK = 2.6, MOST = 55
 /** Voltage of a cell that gives `amps`. */
 export function volts(amps: number, celsius: number, charge = 0.6) {
   const t = celsius + KELVIN, u = (GAS * t) / FARADAY, k = flow(celsius), d = door(celsius)
   const wire = amps * (OHM.metal + OHM.liquid / k + OHM.film / d), gate = 2 * u * Math.asinh(amps / (2 * KICK * d)), crowd = -2 * u * Math.log(Math.max(1e-6, 1 - amps / (MOST * k)))
-  return restVolts(charge) - wire - gate - crowd
+  return read(REST, charge) - wire - gate - crowd
 }
-export type Push = { amps: number; volts: number; kilowatts: number; wanted: number; held: boolean }
-/** What the pack gives when the driver asks for `wanted` kilowatts. It never goes below the cut-off voltage; the car holds back instead. */
-export function push(wanted: number, celsius: number, charge = 0.6): Push {
-  const each = (wanted * 1000) / CELLS; let low = 0, high = MOST * flow(celsius) * 0.999
-  for (let k = 0; k < 44; k++) { const mid = (low + high) / 2; if (volts(mid, celsius, charge) < CUT_OFF) high = mid; else low = mid }
-  const limit = low, best = volts(limit, celsius, charge) * limit, held = best < each
-  if (!held) { low = 0; high = limit; for (let k = 0; k < 44; k++) { const mid = (low + high) / 2; if (volts(mid, celsius, charge) * mid < each) low = mid; else high = mid } }
-  const amps = held ? limit : low, v = volts(amps, celsius, charge)
-  return { amps, volts: v, kilowatts: (amps * v * CELLS) / 1000, wanted, held }
-}
-export const FULL_KW = 250, CRUISE_KW = 18
 
 /* ---------- One trip ---------- */
 export type Way = 'fast' | 'city'
@@ -198,35 +182,24 @@ export function trip(outside: number, way: Way = 'fast', help: Help = NO_HELP, h
   return result
 }
 
-/** Interpolate by distance; the final interval is usually shorter than three minutes. */
-export function atDistance({ route, left }: Trip, fraction: number): Sample {
-  const km = left * clamp(fraction)
-  const index = Math.min(route.length - 2, Math.floor(km / route[1].km))
-  const a = route[index], b = route[index + 1]
-  const t = clamp((km - a.km) / Math.max(1e-8, b.km - a.km))
-  const blend = (key: keyof Sample) => a[key] + (b[key] - a[key]) * t
-  return { km, hours: blend('hours'), pack: blend('pack'), spent: blend('spent'), cabinHeat: blend('cabinHeat'), packHeat: blend('packHeat') }
-}
+/** Lithium that a cold battery cannot give up before its voltage is too low, after a night outside. It comes back with the warmth. */
+export const stranded = (outside: number) => 1 - read(KEPT, parked(outside, NIGHT).pack)
 
-/* ---------- Charging ---------- */
-const FASTEST: ReadonlyArray<readonly [number, number]> = [[-20, 0.046], [-10, 0.11], [0, 0.25], [10, 0.56], [25, 1.5], [45, 3]]
-/** The fastest charge the graphite can take in without metal forming on it, in full packs per hour (Yang et al. 2018, their thick high-energy cell; below 0 °C carried on). */
-export const fastest = (celsius: number) => Math.exp(read(FASTEST.map(([t, c]) => [t, Math.log(c)] as const), celsius))
-export const SLOW_KW = 7, FAST_KW = 160
-export type Charge = { rate: number; limit: number; /** Share of the arriving lithium that finds the door blocked. */ stuck: number; hours: number }
-export function charge(kilowatts: number, celsius: number): Charge {
-  const rate = kilowatts / PACK_KWH, limit = fastest(celsius), stuck = Math.max(0, 1 - limit / rate)
-  return { rate, limit, stuck, hours: 0.7 / rate }
-}
-/** Hours from 10 to 80 percent without harming the graphite. */
-export const gentleHours = (celsius: number) => 0.7 / fastest(celsius)
-/** Slider position 0 to 1 to kilowatts: equal steps multiply the power. */
-export const powerAt = (v: number) => SLOW_KW * (FAST_KW / SLOW_KW) ** clamp(v)
+/* ---------- Plugged in ---------- */
+/**
+ * Charger power by charge, in kW: Tesla Model 3 Long Range (2017 to 2023), as collected by EVKX, every few percent.
+ * They count 75 usable kWh and a loss of 5 %.
+ */
+const CURVE: ReadonlyArray<readonly [number, number]> = [[10, 250], [15, 250], [18, 238], [21, 228], [25, 209], [26, 190], [28, 167], [35, 165], [37, 150], [40, 137], [43, 124], [46, 111], [50, 96], [54, 85], [58, 80], [62, 77], [66, 70], [70, 63], [75, 55], [80, 46], [85, 39], [90, 33], [91, 29], [95, 26], [97, 25], [98, 22], [99, 18], [100, 13]]
+const CURVE_KWH = 75, INTO = 0.95
+/** Minutes on the charger, percent by percent, from 10 on. */
+const CLOCK = (() => { const out: Array<[number, number]> = [[0, 10]]; let t = 0; for (let p = 10; p < 100; p++) { t += (CURVE_KWH / 100 / INTO / read(CURVE, p + 0.5)) * 60; out.push([t, p + 1]) } return out })()
+export const LONGEST = Math.round(CLOCK[CLOCK.length - 1][0])
+export function plugged(minutes: number) { const percent = read(CLOCK, minutes); return { soc: percent / 100, kw: read(CURVE, percent) } }
+/** Minutes from one charge to another, in percent. */
+export const minutesFor = (from: number, to: number) => CLOCK[to - 10][0] - CLOCK[from - 10][0]
 
-/** A toy current ceiling for comparing two scenarios. Real battery controllers also monitor state of charge and cell voltage. */
-export function charging(request: number, temperature: number, protectedPack = true) {
-  const limit = fastest(temperature) * PACK_KWH
-  const actual = protectedPack ? Math.min(request, limit) : request
-  const state = charge(actual, temperature)
-  return { ...state, limitKW: limit, actual, capped: actual + 1e-6 < request, stuck: protectedPack ? 0 : state.stuck }
-}
+/* ---------- Years ---------- */
+/** Capacity lost per year, averaged over 22,700 cars of 21 models (Geotab 2026). */
+export const FADE = 0.023, OLDEST = 10
+export const ageing = (years: number) => 1 - FADE * years
