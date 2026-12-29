@@ -38,7 +38,7 @@ const LANDS: Record<PlaceId, Land> = {
       return -2.6 * smooth(0, 7, Math.min(-near, -far))
     },
     plants: [['conifer', 460, (x, d) => d > farBank(x) + 5 || Math.abs(x) > 52 && d < nearBank(x) - 8, 12, 27], ['broadleaf', 170, (x, d) => d > farBank(x) + 1 && d < farBank(x) + 60 || Math.abs(x) > 40 && d < nearBank(x) - 5, 4, 9]], ferns: 520,
-    beasts: [], close: { wide: { x: 1.2, d: 4.9, turn: -50 }, tall: { x: -.25, d: 5.2, turn: -34 } }, bare: (x, d) => x > -1.9 && x < 7 && d < 10 || Math.abs(x) < .5 + d * .34 && d < 5 || bump(x, d, .21, 2) < .02,
+    beasts: [], close: { wide: { x: 1.4, d: 5.2, turn: -50 }, tall: { x: -.25, d: 5.2, turn: -34 } }, bare: (x, d) => x > -1.9 && x < 7 && d < 10 || Math.abs(x) < .5 + d * .34 && d < 5 || bump(x, d, .21, 2) < .02,
   },
   europe: {
     face: 262, eye: 6.2, sea: 0, soil: ['#857a66', '#4a4c2b'], haze: .0008,
@@ -244,7 +244,8 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
   }, [place, land, shared, light])
   useEffect(() => () => { for (const { mesh } of kit.groups) { mesh.geometry.dispose(); (mesh.material as T.Material).dispose(); mesh.dispose() } kit.soil.dispose(); kit.sea.dispose(); kit.fall.dispose(); kit.shade.dispose(); shared.uLeaf.value.dispose() }, [kit, shared])
   // After that day it is only there while there is light to see it by, or in the world where the light never went.
-  const upright = isUpright(size), before = useRef(-1), standing = () => moment.kind === 'day' || moment.clear || moment.years.current < .03
+  // Later on a chart hangs on the right, so there it stands a step to the left.
+  const upright = isUpright(size), years = moment.kind === 'years', spot = useMemo(() => land.close && (upright ? land.close.tall : years ? { ...land.close.wide, x: land.close.wide.x - .75 } : land.close.wide), [land, upright, years]), before = useRef(-1), standing = () => moment.kind === 'day' || moment.clear || moment.years.current < .03
   const sun = useRef<T.DirectionalLight>(null), hemi = useRef<T.HemisphereLight>(null), eyeUp = useRef(0), shake = useRef(0), roam = useRef({ on: true, run: 0 })
   const fog = useMemo(() => new T.FogExp2('#000', land.haze * 1.15), [land]); useEffect(() => { scene.fog = fog; return () => { scene.fog = null } }, [scene, fog])
 
@@ -301,7 +302,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
     const y = Math.max(land.sea ?? -9, land.height(0, 0)) + land.eye + eyeUp.current, k = still ? 0 : shake.current * .055, t = kit.clock
     out.eye.set(k * (Math.sin(t * 31) + .6 * Math.sin(t * 47 + 1)), y + k * 1.3 * (Math.sin(t * 37 + 2) + .5 * Math.sin(t * 53)), 0)
     out.target.set(out.eye.x + k * .5 * Math.sin(t * 23), y + (land.close ? upright ? 7 : 1.6 : upright ? 6 : 5.4) - eyeUp.current * (land.close ? .5 : .17) + k * .6 * Math.sin(t * 29), -100); out.fov = land.close ? upright ? 62 : 40 : upright ? 68 : 52
-    out.x = 0; out.y = land.close ? upright ? .06 : -.06 : upright ? .05 : 0
+    out.x = 0; out.y = land.close ? upright ? .06 : -.035 : upright ? .05 : 0
   }
   return (
     <>
@@ -313,7 +314,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
       <mesh geometry={kit.fall} material={kit.fallLook} frustumCulled={false} renderOrder={6} />
       <directionalLight ref={sun} /><hemisphereLight ref={hemi} />
       {land.beasts.map((beast, i) => <Dinosaur key={`${place}-${i}`} beast={beast} land={land} roam={roam} seed={i} />)}
-      {land.close && <Triceratops shared={shared} minutes={moment.kind === 'day' ? moment.minutes : before} at={upright ? land.close.tall : land.close.wide} ground={land.height(1.5, 6)} still={still} shown={standing} />}
+      {spot && <Triceratops shared={shared} minutes={moment.kind === 'day' ? moment.minutes : before} at={spot} ground={land.height(1.5, 6)} still={still} shown={standing} />}
       <Rig look pose={pose} limits={{ yaw: land.close ? 1.1 : undefined, up: .9, down: .35, near: .5, far: 1.35 }} resetKey={resetKey} />
     </>
   )

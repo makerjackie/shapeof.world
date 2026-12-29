@@ -60,7 +60,7 @@ void main(){
   scales(vO,w,mix(2.1,2.1,face),.62*(1.-.55*face));scales(vO+.13,w,5.3,.38+.30*face);
   float pores=vol(vO*5.5).b;
   vec3 g=normalize(n*sqrt(max(0.,1.-dot(m,m)*.98))+(t*m.x-s*m.y)*k*1.15+lean*(1.-horn)*.85);
-  vec3 skin=texture2D(uSkin,vT).rgb,c=skin*2.5*mix(vec3(1.),vec3(1.10,.97,.80),.7);
+  vec3 skin=texture2D(uSkin,vT).rgb,c=skin*2.75*mix(vec3(1.),vec3(1.10,.97,.80),.7);
   c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(1.12,1.,.82),.30);
   c*=mix(.42,1.22,smoothstep(.12,.75,high))*(.74+.52*tone)*(.86+.28*pores);
   float along=vol(vec3(vO.x*3.,vO.y*3.,vO.z*.55)).g*.6+vol(vec3(vO.x*9.,vO.y*9.,vO.z*1.1)).r*.5;
@@ -139,7 +139,7 @@ export function Triceratops({ shared, minutes, at, ground, still, shown }: { sha
     const float = Math.max(0, w.water - ground - 1.35), swim = T.MathUtils.clamp(float, 0, 1), shake = still ? 0 : w.shake, idle = .35 + .65 * now.calm
     spin.set(-(now.lift + idle * .020 * Math.sin(t * .47) + shake * .03 * Math.sin(t * 19)), now.turn + idle * .035 * Math.sin(t * .29 + 1) + shake * .02 * Math.sin(t * 15), now.roll + idle * .012 * Math.sin(t * .37) + shake * .03 * Math.sin(t * 13 + 2) + swim * .02 * Math.sin(t * 1.1))
     own.uHead.value.setFromMatrix4(kit.turn.makeRotationFromEuler(spin))
-    own.uJaw.value = now.jaw + now.calm * .045 * Math.max(0, Math.sin(t * 2.7)) * Math.min(1, Math.max(0, Math.sin(t * .33) * 3)) // chews for a while, then stops for a while
+    own.uJaw.value = now.jaw + now.calm * .022 * Math.max(0, Math.sin(t * 2.7)) * Math.min(1, Math.max(0, Math.sin(t * .33) * 3)) // chews for a while, then stops for a while
     own.uBreath.value = still ? 0 : .010 * Math.sin(t * (1.1 + 1.5 * (1 - now.calm)))
     own.uSway.value.set(shake * .030 * Math.sin(t * 17), shake * .010 * Math.sin(t * 23 + 1), -now.lean + shake * .024 * Math.sin(t * 13 + 2))
     const blink = still ? 0 : Math.max(0, 1 - Math.abs((t + 1.3) % (3.9 + 2 * now.calm) - .13) / .13)

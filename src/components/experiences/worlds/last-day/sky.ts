@@ -17,11 +17,11 @@ vec3 skyBase(vec3 d){
   return c;
 }
 /** River mist: thickest on the water, thinning upward, bright toward the sun. */
-vec3 mistColor(vec3 d){float mu=dot(d,uSun);return (uHor*1.05+uZen*.22+uSunCol*(.085+.26*pow(sat(mu*.5+.5),3.)+.35*pow(sat(mu),14.))*(1.-uDark))*mix(vec3(1.),vec3(1.1,.52,.30),sat(uHeat*1.15))+vec3(1.,.20,.04)*uHeat*.10;}
+vec3 mistColor(vec3 d){float mu=dot(d,uSun);return (uHor*1.02+uZen*.10+uSunCol*vec3(1.,.90,.66)*(.075+.30*pow(sat(mu*.5+.5),3.)+.40*pow(sat(mu),14.))*(1.-uDark))*mix(vec3(1.),vec3(1.06,.87,.60),uSunCol.x*.27*(1.-uDark))*mix(vec3(1.),vec3(1.1,.52,.30),sat(uHeat*1.15))+vec3(1.,.20,.04)*uHeat*.10;}
 vec3 haze(vec3 c,vec3 w,vec3 eye){
   vec3 d=w-eye;float l=length(d);d/=l;vec3 s=d;s.y=max(d.y,.012);float k=1.-exp(-pow(l*uHaze,1.25));c=mix(c,skyBase(normalize(s)),k);
   if(uMist>0.){float r=(w.y-eye.y)/3.6;float a=exp(-eye.y/3.6),b=exp(-max(w.y,-1.)/3.6);float m=abs(r)<.02?.5*(a+b):(a-b)/r;
-    m*=l*uMist*(.35+1.3*vol(vec3(w.xz*.0085+vec2(uTime*.0022,0.),w.y*.02+uTime*.0012)).r);c=mix(c,mistColor(d),1.-exp(-m));}
+    m*=max(0.,l-5.)*uMist*(.35+1.3*vol(vec3(w.xz*.0085+vec2(uTime*.0022,0.),w.y*.02+uTime*.0012)).r);c=mix(c,mistColor(d),1.-exp(-m));}
   return c;}
 `
 /** The shadow of the one big animal: 1 in the sun, 0 in its shade. */
