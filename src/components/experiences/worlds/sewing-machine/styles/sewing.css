@@ -55,12 +55,17 @@
 	max-width: 26cqw;
 	color: #f4e7d6;
 	font-weight: 490;
+	text-wrap: balance;
+}
+.wk:has(.sew-room) .wk-title > p > span {
+	display: inline-block;
+	max-width: 100%;
 }
 .wk:has(.sew-room) .wk-next {
 	color: #fffaf3;
 }
 .wk:has(.sew-room) .wk-steps {
-	width: min(792px, 100cqw - 280px);
+	width: min(792px, 100cqw - 344px);
 }
 .wk:has(.sew-room) .wk-steps-tab > button {
 	color: #ecdece;
@@ -268,4 +273,54 @@
 	.wk:has(.sew-room) .wk-steps-tab > button {
 		padding-inline: 4px;
 	}
+}
+
+/* The needle is the handle. The hint is transparent to a drag,
+   including when the finger lands on the lettering. */
+.wk:has(.sew-room) .wk-hint:has(.sew-point) {
+	display: block;
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	transform: none;
+	margin: 0;
+	max-width: none;
+}
+.sew-point {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	white-space: nowrap;
+	padding: clamp(36px, 5.37cqh, 59px) 0 0 clamp(37px, 4.62cqw, 78px);
+	color: #fff4da;
+	font-size: clamp(13px, 1.15cqw, 18px);
+	font-weight: 550;
+	text-shadow:
+		0 1px 6px #100601,
+		0 0 16px #181007;
+}
+.sew-point::before {
+	content: '';
+	width: 19px;
+	height: 19px;
+	position: absolute;
+	top: -10px;
+	left: -10px;
+	border-radius: 50%;
+	border: 1.4px solid currentColor;
+	box-shadow:
+		0 0 8px #23120752,
+		inset 0 0 8px #1a080973;
+}
+.sew-point::after {
+	content: '';
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	transform: rotate(46deg);
+	transform-origin: 0 50%;
+	width: clamp(32px, 4.31cqw, 68px);
+	height: 1px;
+	background: currentColor;
 }

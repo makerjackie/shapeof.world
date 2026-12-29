@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { Batch, Yarn, skin, densify } from './geometry'
-import { TURN, ease, mix, type Point } from './model'
-import { gauge, lockSample, warp } from './lock'
+import { TURN } from './model'
+import { lockSample } from './lock'
+import { band } from './twill'
 
 export const NUT = new T.Vector3(33, 124, 58.1)
 export const SWING = Math.PI * 0.806
@@ -30,8 +31,31 @@ export function regulator() {
 	b.drum([0, 0, 56.72], 'z', 1.71, 7.91, 'nickel', 88)
 	b.ring([0, 0, 57.53], 7.17, 0.124, 'iron', 'z')
 	b.drum([0, 0, 57.93], 'z', 1.07, 5.14, 'iron', 64)
-	b.drum([0, 0, 58.44], 'z', 1.11, 4.58, 'satin', 72)
-	b.box([0, 0, 58.995], [7.17, 0.89, 0.122], 0.061, 'black', 0.32)
+	// A recessed screwdriver slot. Pack more samples into the two
+	// narrow ends so the rolled rim survives the close-up.
+	const lip = [
+		[58.09, 4.46],
+		[58.22, 4.576],
+		[58.784, 4.58],
+		[58.911, 4.549],
+		[58.984, 4.429],
+		[58.995, 4.33],
+		[58.995, 0, 0.114],
+		[58.969, 0, 0.06],
+		[58.894, 0, 0.017],
+		[58.84, 0, 0],
+		[58.328, 0, 0],
+	]
+	b.add(
+		skin(lip.length - 1, 136, (_, v, i) => {
+			const [z, outer, round] = lip[i]
+			const a = TURN * v - 0.362 * Math.sin(2 * TURN * v)
+			const r = outer || ((Math.cos(a) / (3.52 + round)) ** 12 + (Math.sin(a) / (0.417 + round)) ** 12) ** (-1 / 12)
+			return [r * Math.cos(a + 0.32), r * Math.sin(a + 0.32), z]
+		}),
+		'satin',
+	)
+	b.drum([0, 0, 58.118], 'z', 0.496, 4.48, 'black', 48)
 	b.box([0, 6.36, 57.615], [0.72, 2.34, 0.13], 0.065, 'black')
 	b.box([0, 6.41, 57.68], [0.44, 2.17, 0.104], 0.052, 'dialMark')
 	b.drum([0, 8.36, 56.53], 'z', 0.18, 0.43, 'black')
@@ -47,80 +71,6 @@ export function witness() {
 	b.box([33, 135.16, 55.89], [3.5, 1.47, 1.51], 0.41, 'iron')
 	b.box([33, 134.77, 56.53], [0.434, 1.58, 0.217], 0.107, 'brass')
 	b.drum([33, 135.91, 53.55], 'y', 0.26, 0.77, 'brass', 24)
-	return b.build()
-}
-
-const dip = (x: number) => ease(1 - Math.abs(x / gauge - Math.round(x / gauge)) * 4.1)
-
-function band(layer: number) {
-	const b = new Batch()
-	const base = layer * 0.525
-	function height(x: number, dy: number) {
-		return warp(x) + base + dy - 0.08 * layer * dip(x)
-	}
-	const section = [
-		[-3.7, -0.504],
-		[-0.88, -0.504],
-		[-0.65, -0.462],
-		[-0.57, -0.34],
-		[-0.57, 0.37],
-		[-0.636, 0.494],
-		[-0.76, 0.518],
-		[-3.7, 0.518],
-	]
-	const g = skin(200, section.length, (u, _, __, j) => {
-		const x = mix(-25, 25, u),
-			[z, y] = section[j]
-		return [x, height(x, y), z + 0.069 * Math.cos(4.7 * x)]
-	})
-	const uv = g.getAttribute('uv'),
-		p = g.getAttribute('position')
-	for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), p.getZ(i) + p.getY(i) * 0.31)
-	b.add(g, 'cut')
-	for (let j = 0; j < 3; j++) {
-		const at = (i: number): Point => {
-			const x = i * 0.158 - 25
-			return [
-				x,
-				height(x, -0.329 + 0.316 * j + 0.066 * Math.sin(i * 1.56 + j)),
-				-0.52 + 0.088 * Math.sin(i * 1.6 + j * 2) + 0.054 * Math.cos(4.7 * x),
-			]
-		}
-		b.wire(
-			Array.from({ length: 317 }, (_, i) => at(i)),
-			0.143,
-			'selvage',
-			6,
-			1,
-		)
-	}
-	for (let i = 0; i < 121; i++) {
-		const x = -20 + 0.331 * i,
-			y = height(x, 0.25 * Math.cos(i * Math.PI))
-		b.wire(
-			[
-				[x, y, -1.12],
-				[x, y, -0.573],
-				[x + 0.067, y + 0.113, -0.37 + 0.07 * Math.cos(i * 2)],
-			],
-			0.14,
-			'selvage',
-			6,
-			1,
-		)
-		const fluff = 0.078 * (1 + Math.sin(i * 83.74))
-		b.wire(
-			[
-				[x, y, -0.5],
-				[x - 0.086, y + 0.117, -0.31],
-				[x + 0.21 * Math.cos(i * 61), y - 0.165 * Math.sin(94 * i), -0.262 + fluff],
-			],
-			0.016,
-			'fiber',
-			3,
-			1,
-		)
-	}
 	return b.build()
 }
 
@@ -142,10 +92,10 @@ export class Section extends T.Group {
 		this.position.set(32.2, 100.2, 74.4)
 	}
 	pose(balance: number, tall: boolean) {
-		this.position.y = tall ? 101.4 : 100.2
-		this.rotation.y = tall ? 0.054 : -0.093
-		this.scale.setScalar(tall ? 6.86 : 5.89)
-		this.tilting.rotation.x = -0.031 + (tall ? 0.168 : 0.247) * balance
+		this.position.set(tall ? 35.15 : 33.8, tall ? 102.53 : 102.94, 74.4)
+		this.rotation.y = tall ? -0.164 : 0.04
+		this.scale.setScalar(tall ? 6.99 : 6.22)
+		this.tilting.rotation.x = -0.152 + (tall ? 0.19 : 0.259) * balance
 		if (this.last === balance) return
 		this.last = balance
 		const { red, cream } = lockSample(balance)

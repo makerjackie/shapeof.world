@@ -15,17 +15,18 @@ import {
 	wrap,
 	type Point,
 } from './model'
-import { LOOSE_RADIUS, WORKING, length, runs, thread } from './thread'
+import { loopGauge } from './fibres'
+import { LOOSE_RADIUS, WORKING, THICKNESS, length, runs, thread } from './thread'
 
 // The sphere swept by a yarn section fits in an expanded cylindrical
 // guard. Intersect each *segment* with the axial slab before testing the
 // radial distance. This also catches chords entering through a flange.
-function clearance(a: Point, b: Point) {
+function clearance(a: Point, b: Point, guard = LOOSE_RADIUS) {
 	const dx = b[0] - a[0],
 		dy = b[1] - a[1],
 		dz = b[2] - a[2]
-	const left = CASE.back - LOOSE_RADIUS,
-		right = CASE.face + LOOSE_RADIUS
+	const left = CASE.back - guard,
+		right = CASE.face + guard
 	if (Math.max(a[0], b[0]) < left || Math.min(a[0], b[0]) > right) return Infinity
 	let l = 0,
 		h = 1
@@ -77,6 +78,38 @@ describe('casting a 301 loop over the bobbin case', () => {
 		expect(gap).toBeGreaterThan(LOOSE_RADIUS)
 		expect(error).toBeLessThan(1e-6)
 		expect(jump).toBeLessThan(0.24)
+	})
+	it('enlarges the free sides on phones without touching the case, hook or bobbin thread', () => {
+		let spare = Infinity,
+			side = 0
+		for (let i = 0; i <= 500; i++) {
+			const angle = (78 + i * 0.2) * DEG,
+				p = machine(angle)
+			const gauge = loopGauge(angle / DEG)
+			if (typeof gauge === 'number') continue
+			const { strand, tail } = runs(p)
+			const white = bottomThread(angle, tail, p.feed.foot)
+			for (let k = 1; k < strand.length; k++) {
+				const a = strand[k - 1],
+					b = strand[k]
+				const n = Math.max(1, Math.ceil(distance(a, b) / 0.092))
+				for (let j = 0; j < n; j++) {
+					const q = between(a, b, j / n)
+					const r = between(a, b, (j + 1) / n)
+					if (Math.min(q[1], r[1]) >= -6.6) continue
+					const radius = Math.max(gauge(q), gauge(r)) * 1.23
+					const metal = Math.min(clearance(q, r, radius), toBlade(q, p.hook), toBlade(r, p.hook))
+					spare = Math.min(spare, metal - radius)
+					if (q[0] > 5)
+						for (let m = 1; m < white.length; m++)
+							spare = Math.min(spare, Math.sqrt(toSegment(q, white[m - 1], white[m])) - radius - 0.101)
+					if (i === 285 && q[1] < AXLE - 9) side = Math.max(side, gauge(q))
+				}
+			}
+		}
+		expect(spare).toBeGreaterThan(0)
+		expect(side).toBeGreaterThan(THICKNESS * 1.58)
+		expect(loopGauge(0)).toBe(THICKNESS)
 	})
 	it('puts one leg in front and one behind, and the bend below the spool at six o’clock', () => {
 		const a = 135 * DEG

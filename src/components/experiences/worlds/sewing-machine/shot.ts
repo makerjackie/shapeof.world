@@ -113,8 +113,8 @@ export function viewOf(step: Chapter, t: number, focus: number, size: Layout): S
 			x: tall ? -9.25 : -6,
 			y: 1.53,
 			z: 0,
-			h: tall ? Math.max(72, 63.5 / aspect) : Math.max(low ? 59 : 52, 75 / aspect),
-			sx: tall ? 0.5 : 0.672,
+			h: tall ? Math.max(72, 63.5 / aspect) : Math.max(low ? 68 : 58.91, 82 / aspect),
+			sx: tall ? 0.5 : 0.642,
 			sy: tall ? 0.551 : low ? 0.48 : 0.503,
 			fov: 23.25,
 			yaw: 0.038,
@@ -137,14 +137,14 @@ export function viewOf(step: Chapter, t: number, focus: number, size: Layout): S
 	if (step === 'dive') {
 		const start: Shot = {
 			x: 0.73,
-			y: 8.86,
+			y: tall ? 8.17 : 8.43,
 			z: 0,
-			h: tall ? Math.max(30, 13.4 / aspect) : Math.max(low ? 21.72 : 18.48, 19 / aspect),
-			sx: tall ? 0.521 : 0.607,
-			sy: tall ? 0.572 : 0.485,
-			fov: 24.2,
-			yaw: 1.964,
-			tilt: 0.007,
+			h: tall ? Math.max(26.2, 11.8 / aspect) : Math.max(low ? 20.55 : 17.86, 19 / aspect),
+			sx: tall ? 0.522 : 0.637,
+			sy: tall ? 0.572 : 0.498,
+			fov: tall ? 16 : 17.62,
+			yaw: tall ? 1.982 : 1.992,
+			tilt: tall ? 0.155 : 0.159,
 			zoom: 0.528,
 		}
 		const cut = moveCamera(start, bobbin, ease((t - 0.199) / 0.801))

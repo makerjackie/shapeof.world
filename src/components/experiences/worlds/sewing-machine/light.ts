@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { SPACING, LOOPS } from './unpick'
 
 // A tall sash window in a dark room. Evaluate it in reflection space so
 // every curved part, down to the eye of the needle, sees the same light.
@@ -32,7 +33,7 @@ void main() {
 const fragment = /* glsl */ `
 uniform sampler2D grain, shadow;
 uniform vec3 sun;
-uniform float closeUp, feed, section, textile, travel, front;
+uniform float focal, closeUp, feed, section, textile, travel, front, seat;
 varying vec3 P, N, local;
 varying vec2 st;
 varying float metal;
@@ -55,6 +56,13 @@ float shade(vec3 norm, float angle) {
   if (max(abs(q.x-.5),abs(q.y-.5))>.499 || q.z<0. || q.z>1.) return 1.;
   float soft = mix(.0024+.0016*step(.25,-P.y), .00187, closeUp);
   float bias = mix(.00165,.00185,closeUp) * (1.62 - abs(angle)*1.28);
+  // A stitch crown rises less than a millimetre. Keep its contact
+  // shadow attached to the crown at the scale of a photographed swatch.
+  if(textile>1.5) {
+    float penumbra=textile==2.?.00184:.00119;
+    soft=min(soft,penumbra);
+    bias*=textile==2.?.57:.348;
+  }
   float value = 0.;
   float offset = hash(gl_FragCoord.xy)*tau;
   vec2 turn = vec2(cos(offset),sin(offset));
@@ -159,18 +167,52 @@ void main(){
     ao *= .58+.42*smoothstep(0.,23.,P.y);
   } else if(id==1. || id==2. || id==3. || id==4. || id==8. || id==9.){
     if(id==1.) { rough=.107; tint=vec3(.88,.865,.815); spec=.84;
-      if(closeUp<.5 && P.y<12. && abs(P.x)<8. && travel>.29) {
-        // Worn directional brushing on the two toes.
-        float wear=.59*noise2(P.xz*vec2(23.,.56))+.41*noise2(P.xz*vec2(55.,.91));
-        rough=.146+.138*wear;
-        spec=.475+.217*wear;
-        base*=.75+.46*wear;
+      if(closeUp<.5 && local.y<8. && P.y<12. && ((abs(P.x)<8. && travel>.29)|| textile==3.)) {
+        // Ground along each rolled toe. Parametric coordinates carry
+        // the grinding marks over the lip and down the side walls.
+        float along = st.x * 23.;
+        float across = st.y * 14. + .021*sin(along*.74);
+        float brush = .68*noise2(vec2(across*29.,along*.71))+.32*noise2(vec2(across*64.,along*1.2));
+        float polish = noise2(vec2(across*5.,along*.49));
+        float score = smoothstep(.685,.925,noise2(vec2(31.*(across-.052*along),along*.36)));
+        float grain = noise2(detail*31.2);
+        float carves = .8*(brush-.5)+.33*(grain-.5)-.63*score;
+        rough=.224+.097*polish-.13*carves;
+        spec=.43+.175*polish+.24*carves;
+        base=vec3(.102,.114,.132)*(.59+.41*grain+.37*polish+.84*carves);
+        tint=vec3(.87,.905,.952);
+        ao*=.47+.53*smoothstep(.006,.57,local.y);
+        n=normalize(n+.093*carves*tangent+.071*(brush-.5)*bitangent);
       } }
     if(id==2.) { rough=.2; tint=vec3(1.,.56,.186); spec=.72; base=vec3(.22,.099,.022); }
     if(id==3.) { rough=.27; tint=vec3(.83,.82,.78); spec=.204; base=vec3(.022,.023,.024); }
     if(id==4.) { rough=.28; tint=vec3(1.,.64,.21); spec=.47; base=vec3(.61,.314,.065); }
     if(id==8.) { rough=.356; tint=vec3(.85,.88,.9); spec=.51; base=vec3(.152,.147,.14); }
     if(id==9.) { rough=.33; spec=.056; base=vec3(.013,.010,.009); }
+    if((id==8.||id==1.) && travel>.29 && closeUp<.5 && P.y<23. && P.z< -6. && abs(P.x)<9.){
+      // The screw and the heel carry a finer grind across the flats.
+      vec2 face=vec2(local.y+.45*local.x+.092*local.z,local.z-.14*local.x);
+      float stroke=.74*noise2(face*vec2(26.,.65))+.26*noise2(face*vec2(44.,.9));
+      float grains=noise2(detail*29.);
+      float mark=(stroke-.5)*.39+.31*(grains-.5);
+      base=vec3(.077,.086,.102)*(1.+mark);
+      bump=.062;
+      spec=.36+.31*mark;
+      rough=.244-.1*mark;
+      n=normalize(n+.091*mark*bitangent+.05*(grains-.5)*tangent);
+    }
+    if(id==8. && textile==1. && local.z>58.05 && length(local.xy)<4.61) {
+      float d=length(local.xy);
+      float turn=noise2(vec2(d*46.,.36*local.y));
+      float scratch=noise2(vec2(local.x*28.-7.602*local.y,local.y*.83));
+      float wear=.52+.31*turn+.17*scratch;
+      base=vec3(.167,.179,.193)*wear;
+      spec=.36+.137*wear;
+      rough=.273-.086*wear;
+      vec2 radial=local.xy/max(d,.01);
+      n=normalize(n+vec3(radial,.0)*(.067*(turn-.49))+.029*(scratch-.5)*bitangent);
+      if(d<3.81) ao*=.19+.81*smoothstep(58.679,58.982,local.z);
+    }
     if(id==8. && P.y<1. && closeUp==0.) {
       // The gauge plate has a brushed surface and casts a narrow contact
       // shadow where it meets the cloth.
@@ -203,6 +245,29 @@ void main(){
     rough=.59; bump=.16; spec=.031;
     ao = .47+.53*band(215.,255.,2.65,P.y);
     hair=.24;
+  } else if(id==24. || id==25.) {
+    // The freshly cut cotton shows individual ends. Indigo yarns run
+    // across the section, with fine fibres following the surface twist.
+    vec2 tow = id==25. ? st*3.8 : vec2(st.x,local.z-local.y*.54);
+    float seed=noise2(detail*9.);
+    vec2 noise=texture2D(grain,(detail+st.x*.01)*.274).rg;
+    if(id==25.) {
+      float rim=1.-.42*smoothstep(.52,1.04,length(st));
+      float fibre=noise2(st*12.+seed);
+      base=mix(vec3(.287,.241,.176),vec3(.785,.746,.641),.51*noise.r+.32*seed+.17*fibre);
+      base*=vec3(.83,.895,1.025)*(.53+.831*fibre);
+      ao=(.56*rim+.216)*(.49+.51*sat(dot(n,eye)));
+      n=normalize(n+.44*(tangent*(noise.r-.5)+bitangent*(noise.g-.5)));
+    } else {
+      float lay=tow.y+.59*st.x+.059*seed;
+      float ridge=noise2(vec2(st.x*8.,lay*61.));
+      float slub=.61+.78*noise2(vec2(tow.x*1.6,.51+local.z*16.));
+      base=mix(vec3(.008,.025,.078),vec3(.051,.119,.241),ridge)*slub;
+      base*=.77+.48*noise.x+.3*(seed-.5);
+      n=normalize(n+.14*(ridge-.5)*tangent+.23*(noise.g-.5)*bitangent);
+    }
+    rough=.89; bump=.22; spec=.009;
+    hair=.18;
   } else if(id==11. || id==17. || id==21. || id==22.){
     vec2 f = st * vec2(2.85,3.15);
     f+=.09*vec2(sin(st.y*.66+st.x*.81),cos(st.x*1.15+st.y*.34));
@@ -232,9 +297,66 @@ void main(){
     float sel=cos(tau*ribs);
     float fine=smoothstep(.31,.86,sel)*(.44+.54*yarn.x);
     base*=1.+.186*w*sel;
-    if(textile>1.5) {
-      base*=vec3(.556,.584,.655);
-      base+=vec3(.026,.029,.033)*fine*w;
+    float nearFoot=(id==11.&&textile<.5&&closeUp<.5)?smoothstep(.24,.52,travel):0.;
+    if(textile>1.5 || nearFoot>0.) {
+      vec3 distant=base+vec3(.025,.027,.036)*fine*w;
+      // Pale picks show between three indigo floats. The adjacent
+      // warp end binds one pick later. Fade the individual fibres into
+      // the larger diagonal when they are below the pixel footprint.
+      vec2 slant = vec2(noise2(st*vec2(.47,.096)),noise2(st*vec2(.149,.31)));
+      vec2 lay = st * vec2(3.82,2.96) + (yarn-.5)*.246+(slant-.5)*.452;
+      lay+=.16*vec2(sin(st.x*.242+st.y*.328),cos(st.x*.463-st.y*.168));
+      if(nearFoot>0.) {
+        lay+=.52*(yarn-.5) + .52*(slant-.5);
+        lay.y*=-1.;
+      }
+      vec2 aa = 1.-smoothstep(vec2(.22),vec2(.65),fwidth(lay));
+      vec2 core = .5+.5*cos(tau*lay);
+      float phase = (lay.x-lay.y)*.25;
+      float scale = 1.-smoothstep(.22,.66,fwidth(phase));
+      float rib = .5+.5*cos(tau*phase);
+      float mask = smoothstep(.565,.978,cos(tau*(floor(lay.x+.5)-lay.y)*.25));
+      float fibre = noise2(lay*vec2(1.31,.163));
+      float tuft = noise2(lay*vec2(.24,1.4));
+      float cotton = mask * (.43+.57*core.y)*aa.x*aa.y;
+      // The resolved and filtered views share an average albedo.
+      float fleck = mix(smoothstep(.64,.955,rib)*scale*.42,cotton,aa.x*aa.y);
+      if(nearFoot>0.) {
+        float fibreEnd=noise2(lay*vec2(1.19,.93));
+        float pressed=(.52+.7*core.y)*(.12+.71*fibreEnd);
+        fleck*=mix(1.,pressed,nearFoot);
+      }
+      float body = .93+.35*(core.x-.5)*aa.x+.21*(rib-.5)*scale;
+      base=vec3(.0107,.0308,.099)*body*(mottling-.091)*(.47+.53*fibre+.21*chalk+.31*slub);
+      base*=.74+.49*yarn.y+.19*(tuft-.5);
+      base+=vec3(.068,.071,.078)*fleck*(.19+.78*tuft+.54*yarn.r)*(.41+1.22*slant.x);
+      float worn = noise2(st*vec2(.082,.65)+16.);
+      base+=vec3(.016,.018,.022)*smoothstep(.69,.99, .59*worn+.41*fibre);
+      float pale = smoothstep(.55,.92,noise2(st*vec2(4.22,.156))*.68+.32*yarn.y);
+      base+=vec3(.029,.033,.04)*pale*(.14+.86*worn);
+      vec2 relief = sin(tau*lay)*aa;
+      float resolve=textile>1.5?1.:nearFoot;
+      n=normalize(n+.151*resolve*mix(relief.x*tangent,relief.y*bitangent,mask));
+      // At a grazing angle the floats inside a single rib must be
+      // resolved separately or the reflection reads as long stripes.
+      if(nearFoot>0.){
+        float fuzz=noise2(lay*vec2(5.9,1.37));
+        float loose=noise2(lay*vec2(.49,2.13));
+        base*= (1.26+.18*chalk+.88*(fuzz-.5)+.39*(loose-.5))*(1.+.099*scale*(rib-.5));
+        base+=.043*aa.x*aa.y*mask*fuzz*loose*loose;
+        base=mix(distant,base,nearFoot);
+      }
+      if(textile==2.) {
+        vec2 crease=vec2(local.x-${SPACING}*clamp(floor(local.x/${SPACING}+.5),-${LOOPS}.0,0.),local.z);
+        float hole=length(vec2(1.46*crease.x-.31*crease.y,.92*crease.y))+.083*(fibre-.47)+.044*(yarn.r-.54);
+        ao*=.15+.85*smoothstep(.059,.209,hole);
+        float dimple=exp(-square((hole-.32)*3.59));
+        ao*=1.-.34*dimple*sat(.47-1.4*(crease.x+crease.y));
+        n=normalize(n-.74*dimple*(tangent*crease.x+bitangent*crease.y));
+        base*=.36+.64*smoothstep(.106,.312,hole);
+        float lip = exp(-square((hole-.22)*11.));
+        base+=vec3(.029,.031,.037)*lip*smoothstep(-.14,.14,crease.x+crease.y);
+      }
     }else if(textile<.5&&closeUp<.5) {
       base+=vec3(.025,.027,.036)*fine*w;
     }
@@ -259,9 +381,11 @@ void main(){
     if(id==21.) base=mix(vec3(.043,.085,.157),vec3(.31,.34,.37),sat(.55+4.*fleck.x));
     rough=.86; spec=.007; bump=.37;
     hair=.11;
-    ao *= 1.-.84*falloff(vec2(P.x*.093,P.z*.065));
-    ao *= 1.-.33*falloff(vec2(P.x*.031,P.z*.031));
-    n=normalize(n+.081*(uv.y*tangent+uv.x*bitangent));
+    if(textile<.5){
+      ao *= 1.-.84*falloff(vec2(P.x*.093,P.z*.065));
+      ao *= 1.-.33*falloff(vec2(P.x*.031,P.z*.031));
+    }
+    n=normalize(n+mix(.081,.028,nearFoot)*(uv.y*tangent+uv.x*bitangent));
   } else if(id==12. || id==13.){
     float phase = tau*st.y - st.x*5.73;
     float ply = 3.*(phase+.075*sin(st.x*8.7)+.041*sin(st.x*23.));
@@ -285,14 +409,23 @@ void main(){
     rough=.68; bump=.132; spec=.021; hair=.24;
     n=normalize(n+vec3(.0,delta/max(.01,rad))*.12*ply);
     ao*=.38+.62*band(2.94,9.89,.96,rad);
+    // The exposed barrel shows the sides of the turns. Light follows
+    // the helical plies around it instead of concentric end rings.
+    if(rad>9.25 && abs(local.x)<3.61) {
+      float axial=local.x-.0435*a+.012*sin(a*11.+local.x);
+      float twist=sin(tau*axial*10.91+a*52.+fibers*1.61);
+      float tow=noise2(vec2(axial*25.,a*31.-axial*5.));
+      float nap=noise2(vec2(48.*axial,a*97.+twist*1.5));
+      base=vec3(.97,.877,.692)*(.54+.32*tow+.369*nap+.119*twist);
+      n=normalize(n+vec3(.13*twist,.17*(nap-.5),.18*(tow-.5)));
+      ao=.74+.26*smoothstep(.04,.29,3.61-abs(local.x));
+    }
   } else if(id==20.) {
     base=vec3(.022,.024,.028)*(.65+.7*noise2(detail*2.31));
     rough=.32; spec=.087; bump=.109;
   } else if(id==23.) {
     base=vec3(.96,.375,.06);
     rough=.34; spec=.19;
-  } else if(id==24.) {
-    base=vec3(.001,.001,.002);rough=.94;spec=.005;
   } else if(id>=14.){
     vec2 grind = vec2(local.x+.36*local.z,local.y);
     if(id==14.) grind=grind.yx;
@@ -363,7 +496,22 @@ void main(){
   if(textile==3.){
     if(id==10.) {ao*=.36+.5*smoothstep(-68.,93.,P.x); spec*=.37;}
     if(id==11.){color*=.71+.31*noise2(st*.11);}
-    if(id==12.){color+=vec3(.82,.008,.001); color.gb*=.443;}
+    if(id==12.){color+=base*(.85+.41*sat(nv)); color.gb*=.483;}
+  }
+  if(textile==4.) {
+    float keyLight=smoothstep(-.58,.59,(-P.z-.47*P.x)/front);
+    if (id==10.) {
+      vec2 dims=abs(P.xz)-vec2(.5,.52)*front;
+      float shadow=length(max(dims,vec2(0.)));
+      ao*=.38+.62*smoothstep(0.,.089*front,shadow);
+      color*=.46+.41*keyLight;
+      spec*=.3;
+    }
+    if (id==11.) color*=.447+.55*keyLight+.157*noise2(st*.17);
+    if (id==12.) {
+      color+=base*(.18+.33*sat(nv));
+      color*=vec3(1.06,.56,.54);
+    }
   }
   if(textile==2.){
     if(id==10.){
@@ -381,9 +529,10 @@ void main(){
        color+=vec3(.007,.014,.024)*noise2(st*vec2(1.1,.31));
     }
   }
-  if (id==12. && closeUp<.5 && P.z>.05 && P.y<20. && textile<.5) {
+  if (id==12. && closeUp<.5 && P.z>.05 && P.y<20. && textile<.5 && travel<.25) {
     float gap = abs(mod(P.z-feed+1.8,3.6)-1.8);
-    color *= .26+1.17*smoothstep(.21,.98,gap); color.gb*=.58;
+    color+=vec3(.189,.002,.0004)*smoothstep(3.,31.,P.z);
+    color *= .213+1.229*smoothstep(.187,.883,gap); color.gb*=.575;
   }
   if(id==0.) {
     spec *= .55;
@@ -412,7 +561,7 @@ void main(){
       refl=refl*.53+strip*1.16;
       if(id==20.)aperture*=.43;
     }
-    if(id==19.)aperture=(.519-.19*sat(n.y))*mild*(.78+.22*sat(n.x));
+    if(id==19.)aperture=(.591-.151*sat(n.y))*mild*(.832+.168*sat(n.x));
     if(id==12.){color+=base*.49;color.gb*=.618; color.r+=.58*smoothstep(29.,87.,length(cameraPosition));}
     if(id==16.) aperture*=.17+.276*exp(-.004*dot(P.xz,P.xz));
     if(id==14. || id==15.){
@@ -450,6 +599,10 @@ void main(){
       aperture*=1.-fade*zone;
       if(zone*fade>.963)discard;
     }
+    if(id==24. || id==25.) {
+      aperture=.21+.35*exp(-.0031*square(P.z));
+      color+=base*(id==25.?.22:.32);
+    }
     if(id==11. || id==17. || id==22.) {
       aperture=.42+.73*exp(-.0017*square(P.x)-.0012*square(P.z));
       color += base*(.61+.19*sat(nv));
@@ -463,18 +616,38 @@ void main(){
     }
   }
   if(textile>.5 && (id==11. || id==22. || id==17. || id==21.)){
-    ao=1.; color+=base*.164;
+    color+=base*.164;
     if(textile==1.) {color+=base*.207; color*=.81+.19*sat(n.y);}
   }
+  if(textile==1. && (id==24.||id==25.||id==22.||id==21.)) {
+    float mid=.074*sin(local.x*.356)+.024*sin(local.x*2.3);
+    float seam=abs(local.y-mid);
+    float hole=mod(local.x+2.135,4.27)-2.135;
+    float face=smoothstep(-1.58,-.28,local.z);
+    if(id==24.||id==25.) color+=base*(.184+.172*sat(nv));
+    if(id==21.)color=mix(color,vec3(.54,.455,.348),.73);
+    ao*=.116+.884*smoothstep(.043,.214,seam);
+    ao*=.982-.69*face*exp(-square((hole-.12)*2.35));
+    if(id==22.)ao*=.48+.54*smoothstep(.06,.64,abs(n.y));
+    else ao*=.63+.41*face;
+  }
   if(textile==1. && (id==12.||id==13.)){
-    color*=vec3(.83,.743,.674);
+    float x=mod(local.x+2.135,4.27)-2.135;
+    float h=local.y-seat-.074*sin((local.x-x)*.356)-.024*sin((local.x-x)*2.3);
+    float cover=id==13. ? falloff(vec2((x+.225)*6.2,(h-.12)*4.8))
+                       : falloff(vec2((x-.207)*4.5,(h-.142)*4.1));
+    ao*=1.-.71*cover;
+    color*=vec3(.844,.748,.688);
   }
   color += spec * tint * (refl + amber*direct*lit*key);
   color += refl * fres * (1.-spec) * (1.-rough)*((id==10.||id==5.)?.042:.32);
   color += hair * base * pow(1.-nv,2.);
   color *= ao * aperture;
   if (id==16.) color += vec3(.00247,.0012,.00063);
-  gl_FragColor = vec4(filmic(color) + (hash(gl_FragCoord.xy)-.5)/255.,1.);
+  // Store background coverage in the spare channel. This follows the
+  // colour through the multisample resolve and every mip level.
+  float back=smoothstep(.092,.275,1.-focal*gl_FragCoord.w);
+  gl_FragColor = vec4(filmic(color) + (hash(gl_FragCoord.xy)-.5)/255.,back);
 }
 `
 
@@ -498,7 +671,7 @@ function makeGrain() {
 
 export class WindowLight {
 	readonly eye = new T.OrthographicCamera(-350, 350, 350, -350, 1, 1250)
-	private depth = new T.MeshBasicMaterial({ side: T.DoubleSide })
+	private depth = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false })
 	private map = new T.WebGLRenderTarget(1536, 1536, {
 		depthTexture: new T.DepthTexture(1536, 1536),
 		minFilter: T.NearestFilter,
@@ -512,8 +685,10 @@ export class WindowLight {
 		closeUp: { value: 0 },
 		section: { value: 0 },
 		textile: { value: 0 },
+		seat: { value: 0 },
 		front: { value: 10 },
 
+		focal: { value: 1 },
 		feed: { value: 0 },
 		travel: { value: 0 },
 		aspect: { value: 1 },
@@ -534,7 +709,18 @@ export class WindowLight {
 		if (study === 1) aim.set(33, 111, 57)
 		if (study === 2) aim.set(-6, 1, 0)
 		if (study === 3) aim.set(0, 22, 0)
-		const span = inside ? 36 : study === 1 ? 87 : study === 2 ? 53 : study === 3 ? 152 : 340 * Math.pow(0.081, near)
+		if (study === 4) aim.set(0, 1, 0)
+		const span = inside
+			? 36
+			: study === 1
+				? 87
+				: study === 2
+					? 53
+					: study === 3
+						? 152
+						: study === 4
+							? this.uniforms.front.value * 0.86
+							: 340 * Math.pow(0.081, near)
 		this.uniforms.sun.value
 			.set(inside ? 0.79 : -0.84, inside ? 0.316 : 1, inside ? 0.625 : study === 1 ? 0.72 : -0.55)
 			.normalize()

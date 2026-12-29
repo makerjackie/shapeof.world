@@ -34,6 +34,7 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 	const [initial] = useState(() => restore(incoming, worldPrefersReducedMotion()))
 	const [m, setMoment] = useState(initial)
 	const { muted, toggleMuted } = useSiteBgm()
+	const prompt = useRef<HTMLSpanElement>(null)
 	const canvas = useRef<HTMLCanvasElement>(null),
 		scene = useRef<Workbench | null>(null)
 	const [failed, setFailed] = useState(false)
@@ -44,7 +45,7 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 		Promise.resolve()
 			.then(() => {
 				if (!active || !canvas.current) return
-				const room = new Workbench(canvas.current, initial, setMoment)
+				const room = new Workbench(canvas.current, initial, setMoment, () => prompt.current?.getBoundingClientRect())
 				scene.current = room
 				room.sound.setMuted(muteOnLoad.current)
 				return room.start()
@@ -86,35 +87,37 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 		draw: tx('你画到哪儿，针就缝到哪儿'),
 	}
 	const body = {
-		whole: tx('手缝要让整根针穿过去。缝纫机的针每次都原路退回，红线却留下了。'),
-		dive: t < 0.71 ? tx('拖着针往下走。红线跟着针眼，一起钻进布里。') : tx('针眼到了布底下。圆盘里还藏着一卷白线。'),
-		catch: caught ? tx('针刚往回一退，钩尖就从圈里穿过去。') : tx('往右拖。布还夹着红线，看针背后鼓出的小圈。'),
+		whole: tx('手缝要让整根针穿过去。转一转手轮，看红线怎样留在布上。'),
+		dive: t < 0.71 ? tx('把针往下拖，看红线从哪儿钻进布里。') : tx('看针尖下面，圆盘里藏着一卷白线。'),
+		catch: caught ? tx('往回拖一点，看看钩尖到的时候，针正往哪儿走。') : tx('慢慢往右拖，盯住针背和红线之间的缝隙。'),
 		cast:
 			t < 0.22
-				? tx('看钩子把红圈撑开。中间那卷白线，叫底线。')
+				? tx('盯住钩子带着的两股红线。中间那卷白线叫底线。')
 				: t < 0.736
-					? tx('一股在前，一股在后。红圈把整卷白线兜住了。')
+					? tx('来回拖，看一股从前面走，另一股绕到背后。')
 					: t < 0.898
-						? tx('红圈从另一边滑下来，兜住了白线。')
-						: tx('挑线杆往上一提，红线把白线带进布里。'),
+						? tx('钩子松开了。看红圈里还留着什么。')
+						: tx('挑线杆收回红线，白线也被带进了布里。'),
 		tension:
-			Math.abs(t - 0.5) < 0.055
-				? tx('扣藏进了两层布之间。布面只剩下一行平整的红线。')
+			t > 0.15 && t < 0.85
+				? tx('拧一下，看红线和白线把扣往哪边拽。')
 				: t > 0.5
-					? tx('红线太紧，白线被拉了上来。往左拧一拧夹线盘。')
-					: tx('红线太松，垂到了布底下。往右拧一拧。'),
+					? tx('红线太紧，把白线拽到了布面上。')
+					: tx('红线太松，白线把它拽到了布底。'),
 		unpick: finished
-			? tx('上面一圈圈解开了。下面只松了末针，白线还扣着下一针。')
+			? tx('上面只剩针孔。下面的白线还扣着下一针。')
 			: t >= 0.996
 				? tx('上面的线拆完了。再拉拉下面这根。')
 				: other > 0.81
 					? tx('白线还扣着下一针。再拉拉上面的线头。')
-					: tx('分别拉右边的线头。上面是单线链式，下面是锁式。'),
+					: tx('拉拉右边的两个线头。上面缝的是单线链式，下面是锁式。'),
 		draw: m.full
 			? tx('这块布缝满了。撤销一笔，或换块布继续。')
-			: hasLine
-				? tx('抬手就停针。换个地方，还能接着缝。')
-				: tx('在布上画条弧线，或写下名字的首字母。'),
+			: m.poised || playing
+				? tx('从线头接着画，或换个地方起笔，缝自己的花样。')
+				: hasLine
+					? tx('抬手就停针。换个地方，可以再添一笔。')
+					: tx('在布上画条弧线，或写下名字的首字母。'),
 	}
 	const hints = {
 		whole: tx('正反拖动手轮 · 线已加粗'),
@@ -164,8 +167,23 @@ export function SewingMachine({ controls }: { controls: ExperienceControls }) {
 	return (
 		<WorldStage id={id} label={tx('缝纫机')} controls={controls} shade="none">
 			<canvas className="sew-room" data-shot={step} ref={canvas} tabIndex={0} aria-label={keys[step]} />
-			<WorldTitle key={step} opening={opening} title={titles[step]} text={body[step]} />
-			<Hint>{hints[step]}</Hint>
+			<WorldTitle
+				key={step}
+				opening={opening}
+				title={titles[step]}
+				text={body[step].match(/[^。]+。?/g)?.map((line, i) => (
+					<span key={i}>{line}</span>
+				))}
+			/>
+			<Hint>
+				{m.prompt ? (
+					<span ref={prompt} className="sew-point" style={{ left: m.prompt[0], top: m.prompt[1] }}>
+						{tx('接着缝')}
+					</span>
+				) : (
+					hints[step]
+				)}
+			</Hint>
 			<Tools>
 				{step === 'draw' && hasLine && !playing ? (
 					<>

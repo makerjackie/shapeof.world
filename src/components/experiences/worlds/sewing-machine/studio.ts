@@ -2,12 +2,13 @@ import * as T from 'three'
 import { Batch, castings, vec, Yarn } from './geometry'
 import { Cotton, underside, throatPlate, worktop } from './cloth'
 import { basket, shuttleBed } from './bobbin'
-import { CAPACITY, cutThreads, exposedShank, embroideryThread } from './fibres'
+import { CAPACITY, cutThreads, loopGauge, exposedShank, embroideryThread } from './fibres'
 import { bar, hook, needle, presser, teeth } from './needle'
 import type { Darning } from './drawing'
 import { Embroidery } from './embroidery'
 import { Pair } from './unpick'
 import { regulator, witness, Section, SWING } from './tension'
+import { seating } from './lock'
 import { WindowLight } from './light'
 import { Lens } from './lens'
 import {
@@ -33,7 +34,7 @@ function workshop(light: WindowLight) {
 	const shader = new T.ShaderMaterial({
 		uniforms: light.uniforms,
 		depthWrite: false,
-		depthTest: false,
+		depthTest: true,
 		toneMapped: false,
 		vertexShader: `varying vec2 p;
       void main(){ p = uv; gl_Position = vec4(position.xy,1.,1.); }`,
@@ -95,7 +96,7 @@ function workshop(light: WindowLight) {
 	})
 	const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), shader)
 	mesh.frustumCulled = false
-	mesh.renderOrder = -100
+	mesh.renderOrder = 100
 	return mesh
 }
 
@@ -154,6 +155,8 @@ export class Studio {
 	private readonly red: Yarn
 	private readonly cotton = new Yarn('upper', THICKNESS, CAPACITY.red, 27)
 	private readonly cream = new Yarn('bobbin', 0.101, CAPACITY.cream, 18)
+	private lower?: Point[]
+	private closePose?: { angle: number; tall: boolean }
 	private readonly cross = this.add(this.close, underside())
 	private readonly spool = this.add(this.close, basket())
 	private readonly needleYarn = new Yarn('upper', THICKNESS, CAPACITY.eye, 24)
@@ -244,6 +247,11 @@ export class Studio {
 		zoom: number,
 		experiment?: { step: string; t: number; tall: boolean; bottom?: number; aspect?: number; work?: Darning },
 	) {
+		// After the catch the lens pulls away while the shaft is held.
+		// The cutaway shape depends on the shaft and the mobile gauge only.
+		const tall = !!experiment?.tall
+		if (zoom === 1 && this.closePose?.angle === angle && this.closePose.tall === tall) return
+		this.closePose = zoom === 1 ? { angle, tall } : undefined
 		const tension = experiment?.step === 'tension'
 		const draw = experiment?.step === 'draw'
 		if (draw && !this.embroidery) {
@@ -268,13 +276,17 @@ export class Studio {
 		if (this.section) this.section.visible = tension
 		const setting = tension ? experiment.t * 2 - 1 : 0
 		if (tension) this.section?.pose(setting, experiment.tall)
+		this.light.uniforms.seat.value = seating(setting)
 		this.nut.rotation.z = -setting * SWING
 		this.nut.position.z = -0.91 * setting
 		const p = machine(angle),
 			line = thread(p)
 		this.light.uniforms.travel.value = ease(zoom)
 		this.light.uniforms.textile.value = tension ? 1 : split ? 2 : draw ? 3 : 0
-		this.point.visible = !split
+		// In the tension close-up the whole needle is below the cut and
+		// below its light. Its bounding sphere still touches the frustum
+		// at the top of the stroke on short screens.
+		this.point.visible = !split && !tension
 		if (split) {
 			this.light.uniforms.front.value = experiment.tall ? 13.4 : 9.84
 			this.pair!.pose(experiment.tall, experiment.t, experiment.bottom ?? 0)
@@ -297,7 +309,13 @@ export class Studio {
 		if (reveal < 1) {
 			const detail = ease((zoom - 0.23) / 0.265)
 			if (!tension && !draw)
-				this.cloth.update(p.feed.cloth, p.feed.foot - CLOTH, line.tail, ease((p.lever.path - 110) / 22), 1 - 0.723 * detail)
+				this.cloth.update(
+					p.feed.cloth,
+					p.feed.foot - CLOTH,
+					line.tail,
+					ease((p.lever.path - 110) / 22),
+					mix(experiment?.tall ? 1.29 : 1.069, 0.277, detail),
+				)
 			this.wideLine.visible = zoom < 0.427 || zoom > 0.544
 			this.groove.visible = !this.wideLine.visible
 			if (this.wideLine.visible)
@@ -317,29 +335,58 @@ export class Studio {
 			this.cross.position.set(-3.77 * expose, p.feed.foot - CLOTH, 0)
 			this.light.uniforms.section.value = expose
 			const { red, cream } = cutThreads(p, line, zoom)
-			this.cotton.sweep(red, -length(line.path))
-			this.cream.sweep(cream)
+			this.cotton.sweep(red, -length(line.path), experiment?.tall ? loopGauge(d) : THICKNESS)
+			// The bobbin thread stays in place until the loop lifts it.
+			// Its actual sampled path includes the feed and zoom-dependent
+			// subdivisions, so this also works on reverse scrubs.
+			const last = this.lower
+			if (
+				last?.length !== cream.length ||
+				cream.some(([x, y, z], i) => x !== last[i][0] || y !== last[i][1] || z !== last[i][2])
+			) {
+				this.cream.sweep(cream)
+				this.lower = cream
+			}
 		}
 	}
 
+	frameSampler() {
+		if (!this.embroidery) return
+		const print = this.embroidery.frame()
+		this.head.visible = false
+		this.light.uniforms.textile.value = 4
+		this.light.uniforms.front.value = print.width
+		return {
+			width: print.width,
+			release: () => {
+				this.head.visible = true
+				print.release()
+			},
+		}
+	}
 	hold(gl: T.WebGLRenderer) {
 		this.lens.hold(gl)
 	}
 	render(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, zoom: number, blend = 1) {
 		this.light.uniforms.aspect.value = camera.aspect
+		this.light.uniforms.focal.value = camera.near / 0.035
 		const reveal = revealAt(zoom)
 		const layer = (inside: boolean) => {
 			this.wide.visible = this.foot.visible = this.dog.visible = !inside && this.light.uniforms.textile.value !== 2
 			this.close.visible = inside
 			this.light.shadows(gl, this.scene, ease((zoom - 0.37) / 0.61), inside ? 1 : 0)
-			this.lens.begin(gl, !inside && reveal > 0)
+			this.lens.begin(gl, reveal, inside)
 			this.scene.add(this.background)
 			gl.render(this.scene, camera)
 			this.scene.remove(this.background)
+			if (!inside && reveal > 0) this.lens.expose(gl, camera, ease(zoom), 0, 1, true)
 		}
 		if (reveal < 1) layer(false)
 		if (reveal > 0) layer(true)
-		this.lens.expose(gl, camera, ease(zoom), reveal, blend)
+		this.expose(gl, camera, zoom, blend)
+	}
+	expose(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, zoom: number, blend: number) {
+		this.lens.expose(gl, camera, ease(zoom), revealAt(zoom), blend)
 	}
 
 	dispose() {

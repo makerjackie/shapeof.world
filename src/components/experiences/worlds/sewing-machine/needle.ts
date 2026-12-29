@@ -244,6 +244,8 @@ export function presser() {
 		[2.12, 0.011],
 		[2.257, 0.051],
 		[2.31, 0.102],
+		[2.328, 0.167],
+		[2.338, 0.382],
 		[2.31, 0.531],
 		[2.26, 0.742],
 		[2.054, 0.889],
@@ -255,15 +257,25 @@ export function presser() {
 		[-2.054, 0.889],
 		[-2.26, 0.742],
 		[-2.31, 0.531],
+		[-2.338, 0.382],
+		[-2.328, 0.167],
 	]
 	for (const x of [-4.41, 4.41]) {
 		const sample = (i: number, j: number, k = 1): Point => {
-			const [z, y, h, scale] = outline[i],
+			const row = Math.floor(i),
+				t = i - row
+			const [z, y, h, scale] = outline[row].map((a, m) => {
+					if (!t) return a
+					const b = outline[row + 1][m],
+						c = (outline[row - 1] ?? outline[row])[m],
+						d = (outline[row + 2] ?? outline[row + 1])[m]
+					return mix(a, b, ease(t)) + 0.5 * t * (1 - t) * ((1 - t) * (b - c) - t * (d - a))
+				}),
 				[dx, dy] = contour[j]
 			return [x + dx * scale * k, y + (h - y) * mix(0.5, dy, k), z]
 		}
 		b.add(
-			skin(outline.length - 1, contour.length, (_, __, i, j) => sample(i, j)),
+			skin(3 * (outline.length - 1), contour.length, (_, __, i, j) => sample(i / 3, j)),
 			'nickel',
 		)
 		b.add(

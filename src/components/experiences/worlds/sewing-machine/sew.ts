@@ -12,6 +12,8 @@ export class Freehand implements Darning {
 	private used = 0
 	private lift = 0
 	private raised = 0
+	private template = false
+	private join?: { index: number; count: number }
 
 	constructor(readonly pattern: Pattern) {
 		this.measure()
@@ -48,14 +50,31 @@ export class Freehand implements Darning {
 		this.pattern.ratio = w / d
 		this.measure()
 	}
-	begin(point: Dot, aspect: number) {
+	begin(point: Dot, aspect: number, resume = false) {
 		if (this.full || this.active) return
+		if (this.template && !resume) this.undo(true)
+		this.template = false
 		this.refit(aspect)
-		this.pattern.lines.push([point])
+		const lines = this.pattern.lines,
+			last = lines.at(-1)
+		if (resume && last) {
+			this.join = { index: lines.length - 1, count: last.length }
+			this.cursor = last.at(-1)
+		} else {
+			lines.push([point])
+			this.cursor = point
+			this.rotation = 0
+		}
 		this.park = 0
-		this.cursor = point
-		this.rotation = 0
 		this.active = true
+	}
+	// Park the needle exactly over the last stitch. The fabric stays put
+	// until a hand takes over. No settling frame is needed while waiting.
+	offer() {
+		this.cursor = this.pattern.lines.at(-1)?.at(-1)
+		this.active = false
+		this.park = this.cursor ? 0 : 1
+		this.rotation = 0
 	}
 	// Only material motion pays out a stitch, including coalesced pen events.
 	move(end: Dot, aspect: number) {
@@ -78,7 +97,10 @@ export class Freehand implements Darning {
 	end(angle: number, reduced: boolean) {
 		if (!this.active) return angle
 		const lines = this.pattern.lines
-		lines[lines.length - 1] = simplify(lines.at(-1)!, 0.00076)
+		const path = lines.at(-1)!
+		const before = this.join?.index === lines.length - 1 ? this.join.count - 1 : 0
+		lines[lines.length - 1] = [...path.slice(0, before), ...simplify(path.slice(before), 0.00076)]
+		this.measure()
 		this.active = false
 		this.cursor = undefined
 		this.lift = angle
@@ -99,8 +121,15 @@ export class Freehand implements Darning {
 		return mix(this.lift, this.raised, ease(q / 0.24))
 	}
 	undo(all = false) {
-		if (all) this.pattern.lines = []
-		else this.pattern.lines.pop()
+		const lines = this.pattern.lines
+		if (all) {
+			this.pattern.lines = []
+			this.join = undefined
+		} else if (this.join && this.join.index === lines.length - 1) {
+			lines.at(-1)!.length = this.join.count
+			this.join = undefined
+		} else lines.pop()
+		this.template = false
 		this.cursor = undefined
 		this.active = false
 		this.rotation = 0
@@ -109,10 +138,12 @@ export class Freehand implements Darning {
 	}
 	demo(f: number, aspect: number) {
 		this.undo(true)
-		const points = flourish(clamp(f))
+		const { w, d } = hoop(aspect)
+		const points = flourish(clamp(f) * 0.5, w / d)
 		this.begin(points[0], aspect)
 		let a = REST
 		for (let i = 1; i < points.length; i++) a += this.move(points[i], aspect)
+		this.template = true
 		return a
 	}
 }

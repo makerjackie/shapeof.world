@@ -105,8 +105,10 @@ export function runs(state: Pose) {
 	const after = phase - ENTERED > 8 * Number.EPSILON * Math.max(1, Math.abs(angle))
 	const tail = feed.advance * ease((eye - POINT - feed.foot) / 2.7)
 	const release = ease((phase / DEG - 191) / 8) * (1 - ease((phase / DEG - 239) / 21))
+	// The finishing leg enters the cloth on the inside of the shoulder.
+	const snug = ease((phase / DEG - 206) / 5) * (1 - ease((phase / DEG - 237) / 23))
 	const hole: Point = [
-		0.64 + 0.428 * ease((phase / DEG - 44) / 10) * (1 - ease((phase / DEG - 205) / 10)),
+		0.64 - 0.259 * snug + 0.428 * ease((phase / DEG - 44) / 10) * (1 - ease((phase / DEG - 205) / 10)),
 		feed.foot - CLOTH * 0.5 + 0.433 * release,
 		tail,
 	]

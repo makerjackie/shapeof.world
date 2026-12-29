@@ -33,7 +33,8 @@ export const FINISH = {
 	fiber: 21,
 	cut: 22,
 	dialMark: 23,
-	groove: 24,
+	warp: 24,
+	weft: 25,
 } as const
 export type Surface = keyof typeof FINISH
 
@@ -82,28 +83,47 @@ export function surface(g: T.BufferGeometry, finish: Surface) {
 export function skin(
 	rows: number,
 	cols: number,
-	point: (u: number, v: number, i: number, j: number) => Point,
+	point: (u: number, v: number, i: number, j: number, piece: number) => Point,
 	closed = true,
+	pieces = 1,
 ) {
-	const stride = closed ? cols : cols + 1,
-		pos = [],
-		uv = [],
-		tri = []
-	for (let i = 0; i <= rows; i++)
+	const stride = closed ? cols : cols + 1
+	const count = (rows + 1) * stride * pieces
+	const pos = new Float32Array(count * 3)
+	const uv = new Float32Array(count * 2)
+	const Index = count > 65535 ? Uint32Array : Uint16Array
+	const tri = new Index(rows * cols * 6 * pieces)
+	let next = 0
+	// Several unconnected pieces can share one allocation. Restart the
+	// index strip at each piece so adjacent tufts have no shared normals.
+	for (let row = 0; row < (rows + 1) * pieces; row++) {
+		const i = row % (rows + 1)
+		const piece = (row - i) / (rows + 1)
 		for (let j = 0; j < stride; j++) {
 			const u = i / rows,
 				v = j / cols
-			pos.push(...point(u, v, i, j))
-			uv.push(u, v)
+			const k = row * stride + j
+			const p = point(u, v, i, j, piece)
+			pos[k * 3] = p[0]
+			pos[k * 3 + 1] = p[1]
+			pos[k * 3 + 2] = p[2]
+			uv[k * 2] = u
+			uv[k * 2 + 1] = v
 			if (i === 0 || j === cols) continue
-			const a = (i - 1) * stride + j,
-				b = (i - 1) * stride + ((j + 1) % stride)
-			tri.push(a, b, a + stride, a + stride, b, b + stride)
+			const a = k - stride
+			const b = (row - 1) * stride + ((j + 1) % stride)
+			tri[next++] = a
+			tri[next++] = b
+			tri[next++] = k
+			tri[next++] = k
+			tri[next++] = b
+			tri[next++] = b + stride
 		}
+	}
 	const g = new T.BufferGeometry()
-	g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-	g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-	g.setIndex(tri)
+	g.setAttribute('position', new T.BufferAttribute(pos, 3))
+	g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+	g.setIndex(new T.BufferAttribute(tri, 1))
 	g.computeVertexNormals()
 	return g
 }
@@ -195,6 +215,7 @@ export class Yarn extends T.BufferGeometry {
 	private readonly radius: number
 	private readonly hairs: number
 	private readonly stride: number
+	private readonly rim: { x: number; y: number; cos3: number; sin3: number; cos11: number; sin11: number }[]
 
 	constructor(finish: 'upper' | 'bobbin', radius: number, limit: number, sides = 14) {
 		super()
@@ -202,6 +223,20 @@ export class Yarn extends T.BufferGeometry {
 		this.radius = radius
 		this.hairs = sides >= 24 ? 8 : 0
 		this.stride = sides + 1 + 2 * this.hairs
+		// The section is constant. Rotate its three plies and its eleven
+		// finer ridges once per ring instead of taking five trig functions
+		// at each vertex of a moving strand.
+		this.rim = Array.from({ length: sides + 1 }, (_, i) => {
+			const a = (TURN * i) / sides
+			return {
+				x: Math.cos(a),
+				y: Math.sin(a),
+				cos3: Math.cos(3 * a),
+				sin3: Math.sin(3 * a),
+				cos11: Math.cos(11 * a),
+				sin11: Math.sin(11 * a),
+			}
+		})
 		const n = this.stride * limit
 		const attr = (size: number) => new T.BufferAttribute(new Float32Array(n * size), size).setUsage(T.DynamicDrawUsage)
 		this.pos = attr(3)
@@ -211,18 +246,25 @@ export class Yarn extends T.BufferGeometry {
 		this.setAttribute('normal', this.normals)
 		this.setAttribute('uv', this.tex)
 		surface(this, finish)
-		const tri = []
+		const Index = n > 65535 ? Uint32Array : Uint16Array
+		const tri = new Index((limit - 1) * (sides + this.hairs) * 6)
+		let offset = 0
 		for (let i = 1; i < limit; i++)
 			for (let j = 0; j < sides + this.hairs; j++) {
 				const k = j < sides ? j : sides + 1 + (j - sides) * 2
 				const a = (i - 1) * this.stride + k,
 					b = a + this.stride
-				tri.push(a, a + 1, b, b, a + 1, b + 1)
+				tri[offset++] = a
+				tri[offset++] = a + 1
+				tri[offset++] = b
+				tri[offset++] = b
+				tri[offset++] = a + 1
+				tri[offset++] = b + 1
 			}
-		this.setIndex(tri)
+		this.setIndex(new T.BufferAttribute(tri, 1))
 	}
 
-	sweep(points: Point[], offset = 0, radius = this.radius) {
+	sweep(points: Point[], offset = 0, gauge: number | ((p: Point) => number) = this.radius) {
 		const n = this.sides,
 			normal = new T.Vector3(0, 0, 1),
 			tangent = new T.Vector3()
@@ -230,12 +272,18 @@ export class Yarn extends T.BufferGeometry {
 			axis = new T.Vector3(),
 			next = new T.Vector3(),
 			prev = new T.Vector3()
+		const position = this.pos.array,
+			normals = this.normals.array,
+			uv = this.tex.array
+		const fringeCos = Math.cos(0.0275),
+			fringeSin = Math.sin(0.0275)
 		const spun = this.sides >= 18
 		const rings = points.length * this.stride
 		if (rings > this.pos.count) throw new RangeError('Thread longer than its sweep buffer')
 		let length = offset
 		for (let i = 0; i < points.length; i++) {
 			const p = points[i]
+			const radius = typeof gauge === 'number' ? gauge : gauge(p)
 			prev.fromArray(p).sub(axis.fromArray(points[i - 1] ?? p))
 			if (i) length += prev.length()
 			next.fromArray(points[i + 1] ?? p).sub(axis.fromArray(p))
@@ -248,45 +296,77 @@ export class Yarn extends T.BufferGeometry {
 			side.crossVectors(tangent, normal)
 			// Three lobes with narrow valleys. The normal includes the slope
 			// both around and along the yarn, which catches light as it bends.
-			const angleError = spun ? 0.075 * Math.sin(length * 8.7) + 0.041 * Math.sin(length * 23) : 0
+			const spin = spun ? 0.075 * Math.sin(length * 8.7) + 0.041 * Math.sin(length * 23) - length * 5.73 : 0
+			const c3 = Math.cos(3 * spin),
+				s3 = Math.sin(3 * spin)
+			const c11 = spun ? Math.cos(11 * spin + length * 12) : 0,
+				s11 = spun ? Math.sin(11 * spin + length * 12) : 0
 			for (let j = 0; j <= n; j++) {
-				const angle = (TURN * j) / n,
-					a = Math.cos(angle),
-					b = Math.sin(angle)
+				const ring = this.rim[j]
+				const a = ring.x,
+					b = ring.y
 				const ix = i * this.stride + j
-				const twist = (angle - length * 5.73 + angleError) * 3
-				const c = Math.cos(twist),
-					s = Math.sin(twist)
+				const c = ring.cos3 * c3 - ring.sin3 * s3,
+					s = ring.sin3 * c3 + ring.cos3 * s3
 				const r = spun
-					? radius * (0.941 - 0.097 * c - 0.061 * c * c + 0.012 * Math.sin((twist * 11) / 3 + length * 12))
+					? radius * (0.941 - 0.097 * c - 0.061 * c * c + 0.012 * (ring.sin11 * c11 + ring.cos11 * s11))
 					: radius
 				const slope = spun ? radius * 3 * s * (0.086 + 0.108 * c) : 0
-				axis.copy(normal).multiplyScalar(a).addScaledVector(side, b)
-				this.pos.setXYZ(ix, p[0] + r * axis.x, p[1] + r * axis.y, p[2] + r * axis.z)
+				// Write the three streams together. The close shot can carry
+				// 80,000 moving vertices on the upper thread alone.
+				let x = normal.x * a + side.x * b,
+					y = normal.y * a + side.y * b,
+					z = normal.z * a + side.z * b
+				const v = ix * 3
+				position[v] = p[0] + r * x
+				position[v + 1] = p[1] + r * y
+				position[v + 2] = p[2] + r * z
 				if (spun) {
-					axis.addScaledVector(tangent, 5.73 * slope)
-					axis
-						.addScaledVector(normal, (b * slope) / r)
-						.addScaledVector(side, (-a * slope) / r)
-						.normalize()
+					const rise = 5.73 * slope,
+						fall = slope / r
+					const u = b * fall,
+						w = -a * fall
+					x = x + tangent.x * rise + normal.x * u + side.x * w
+					y = y + tangent.y * rise + normal.y * u + side.y * w
+					z = z + tangent.z * rise + normal.z * u + side.z * w
+					const unit = 1 / (Math.sqrt(x * x + y * y + z * z) || 1)
+					x *= unit
+					y *= unit
+					z *= unit
 				}
-				this.normals.setXYZ(ix, axis.x, axis.y, axis.z)
-				this.tex.setXY(ix, length, j / n)
+				normals[v] = x
+				normals[v + 1] = y
+				normals[v + 2] = z
+				uv[2 * ix] = length
+				uv[2 * ix + 1] = j / n
 			}
 			// Fine ends that rise away from the plies. They lie down where the
 			// yarn is pressed into the needle groove and against the opening.
+			const fluffy = Math.max(0, Math.min(1, (p[0] - 0.68) * 2)) * (p[1] > -12 && p[1] < 14 ? 1 : 0)
 			for (let j = 0; j < this.hairs; j++) {
 				const twist = length * 5.73 + j * 2.368 + 0.24 * Math.sin(3.81 * length + j * 3.8)
 				const loose = Math.max(0, Math.cos(length * (4 + 0.25 * j) + j * 7.9))
-				const fluffy = Math.max(0, Math.min(1, (p[0] - 0.68) * 2)) * (p[1] < 0 && p[1] > -12 ? 1 : 0)
 				const r = radius * (0.835 + loose * loose * (0.106 + fluffy * 0.287))
+				const x = Math.cos(twist),
+					y = Math.sin(twist)
 				for (let k = 0; k < 2; k++) {
 					const angle = twist + (k - 0.5) * 0.055
 					const ix = i * this.stride + n + 1 + 2 * j + k
-					axis.copy(normal).multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle))
-					this.pos.setXYZ(ix, p[0] + r * axis.x, p[1] + r * axis.y, p[2] + r * axis.z)
-					this.normals.setXYZ(ix, axis.x, axis.y, axis.z)
-					this.tex.setXY(ix, length, angle / TURN + 1024)
+					const sn = k === 0 ? -fringeSin : fringeSin
+					const a = x * fringeCos - y * sn,
+						b = y * fringeCos + x * sn
+					const v = ix * 3
+					const nx = normal.x * a + side.x * b,
+						ny = normal.y * a + side.y * b,
+						nz = normal.z * a + side.z * b
+					position[v] = p[0] + r * nx
+					position[v + 1] = p[1] + r * ny
+					position[v + 2] = p[2] + r * nz
+					normals[v] = nx
+					normals[v + 1] = ny
+					normals[v + 2] = nz
+					uv[ix * 2] = length
+					uv[ix * 2 + 1] = angle / TURN + 1024
 				}
 			}
 		}

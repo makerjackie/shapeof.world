@@ -152,10 +152,13 @@ function encircle(phase: number, start: Point, hole: Point, foot: number) {
 	}
 	stops.push([[b, bowY, bowZ], corner])
 	stops.push([
-		between(between(pivot, shoulder(b), tuck), [0.39, foot - 0.162, tail], tight * tight),
+		between(between(pivot, shoulder(b), tuck), [0.326, foot - 0.287, tail], tight * tight),
 		(2.24 + 0.36 * drape) * Math.sqrt(before),
 	])
-	stops.push([between([1.037, -1.25, -0.426], [0.51, foot - 0.127, tail], neck), 0.57 * before])
+	stops.push([
+		between([1.037, -1.25, -0.426], [mix(0.51, 0.361, tight), foot - mix(0.127, 0.195, tight), tail], neck),
+		0.57 * before,
+	])
 	return fairlead(start, stops, hole, 5)
 }
 

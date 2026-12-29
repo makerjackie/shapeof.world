@@ -4,6 +4,18 @@ export type Strokes = Dot[][]
 export type Pattern = { lines: Strokes; ratio: number }
 export type Darning = { pattern: Pattern; active: boolean; rotation: number; park: number; cursor?: Dot }
 
+// A shallow crease runs across this piece of denim. Evaluate it at
+// both ends of every stitch as well as on the cloth, so the crowns
+// stay seated even after the piece is recut for printing.
+export function relief(x: number, z: number) {
+	const bias = x * 0.193 - z * 0.242 + 0.67 * Math.sin(z * 0.132 + x * 0.078)
+	return (
+		0.086 +
+		0.149 * (1 + Math.cos(bias)) +
+		0.32 * (0.5 + 0.5 * Math.cos(0.123 * x + 0.171 * z + 0.281 * Math.sin(0.21 * x))) ** 4
+	)
+}
+
 export function hoop(aspect: number) {
 	const tall = aspect < 0.9
 	const h = tall ? Math.max(169, 102 / aspect) : Math.max(152, 181 / aspect)
@@ -97,9 +109,7 @@ export function pack(lines: Strokes) {
 	for (let k = 0; k < data.length; k += 60) fields['p' + k / 60] = data.slice(k, k + 60)
 	return fields
 }
-export function unpack(fields: Record<string, string>): Strokes {
-	let data = ''
-	for (let i = 0; i < 9; i++) data += fields['p' + i] ?? ''
+export function decodeDrawing(data: string): Strokes {
 	if (!/^[a-zA-Z0-9_.-]{3,510}$/.test(data)) return []
 	const parts = data.split('.')
 	if (parts.length > 50 || parts.some(s => !s.length || s.length % 3 !== 0)) return []
@@ -118,14 +128,82 @@ export function unpack(fields: Record<string, string>): Strokes {
 	return travel > 18 ? [] : lines
 }
 
-export function flourish(t: number): Dot[] {
+// A single continuous pen stroke. The last control arm before each
+// join and the first one after it share a tangent, even at the curls.
+const curves: [Dot, Dot, Dot, Dot][] = [
+	[
+		[0.063, 0.687],
+		[0.187, 0.669],
+		[0.371, 0.149],
+		[0.274, 0.157],
+	],
+	[
+		[0.274, 0.157],
+		[0.192, 0.164],
+		[0.104, 0.689],
+		[0.265, 0.681],
+	],
+	[
+		[0.265, 0.681],
+		[0.358, 0.676],
+		[0.484, 0.367],
+		[0.398, 0.383],
+	],
+	[
+		[0.398, 0.383],
+		[0.34, 0.394],
+		[0.301, 0.663],
+		[0.427, 0.66],
+	],
+	[
+		[0.427, 0.66],
+		[0.497, 0.658],
+		[0.537, 0.552],
+		[0.565, 0.49],
+	],
+	[
+		[0.565, 0.49],
+		[0.609, 0.393],
+		[0.657, 0.329],
+		[0.606, 0.522],
+	],
+	[
+		[0.606, 0.522],
+		[0.556, 0.711],
+		[0.663, 0.663],
+		[0.716, 0.491],
+	],
+	[
+		[0.716, 0.491],
+		[0.793, 0.242],
+		[0.86, 0.477],
+		[0.764, 0.53],
+	],
+	[
+		[0.764, 0.53],
+		[0.675, 0.579],
+		[0.676, 0.777],
+		[0.822, 0.629],
+	],
+	[
+		[0.822, 0.629],
+		[0.864, 0.586],
+		[0.888, 0.53],
+		[0.94, 0.488],
+	],
+]
+export function flourish(t: number, ratio = 1.55): Dot[] {
 	const out: Dot[] = []
-	// A continuous double-loop flourish for the hands-free tour.
-	const n = 168
+	const n = curves.length * 24
+	const scale = clamp(0.56 + 0.36 * ratio, 0.74, 1)
 	for (let i = 0; i <= Math.ceil(t * n); i++) {
-		const u = Math.min(i / n, t)
-		const a = u * Math.PI * 4
-		out.push([0.1 + 0.8 * u + 0.151 * Math.sin(a), 0.544 + 0.212 * Math.cos(a) - 0.105 * Math.sin(a / 2)])
+		const u = Math.min(t, i / n) * curves.length
+		const k = Math.min(Math.floor(u), curves.length - 1)
+		const f = u - k
+		const [a, b, c, d] = curves[k]
+		const mid = along(b, c, f)
+		const [x, y] = along(along(along(a, b, f), mid, f), along(mid, along(c, d, f), f), f)
+		out.push([x, 0.54 + (y - 0.54) * scale])
 	}
 	return out
 }

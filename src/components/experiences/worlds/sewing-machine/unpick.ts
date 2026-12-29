@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { Batch, skin, surface, Yarn, densify } from './geometry'
 import { length } from './thread'
-import { fairlead } from './cast'
-import { clamp, ease, mix, type Point } from './model'
+import { fairlead, between } from './cast'
+import { clamp, ease, mix, distance, type Point } from './model'
 
 export const LOOPS = 9,
 	SPACING = 3.64
@@ -97,10 +97,6 @@ function denim() {
 			1,
 		)
 	}
-	for (let i = 0; i <= LOOPS; i++) {
-		const x = start + i * SPACING
-		b.drum([x, deck(x, 0) + 0.026, 0], 'y', 0.076, 0.189, 'groove', 12)
-	}
 	return b.build()
 }
 
@@ -125,7 +121,7 @@ function chain(t: number) {
 		const a = start + SPACING * i
 		if (!f) break
 		const extent = (SPACING + 0.798) * f
-		const spread = 0.85 * ease(f * 1.84)
+		const spread = (0.85 + 0.057 * Math.sin(i * 7.932)) * ease(f * 1.84)
 		append(a, -0.74, -0.095)
 		// The following loop slips between the two legs just inside the tip.
 		for (let j = 0; j <= 48; j++) {
@@ -203,73 +199,150 @@ function loosen(straight: Point[], waves: Point[], target: number, hi = 12) {
 	return straight
 }
 
+// A cubic B-spline keeps the direction and curvature continuous even
+// when a newly released length reverses course on the desk. The end
+// supports are extrapolated so both ends meet their guides exactly.
+function restingArc(points: Point[]) {
+	const first = points[0],
+		last = points.at(-1)!
+	const p = [between(first, points[1], -1), ...points, between(last, points.at(-2)!, -1)]
+	const out: Point[] = []
+	for (let i = 1; i < p.length - 2; i++) {
+		for (let j = 0; j < 8; j++) {
+			const t = j / 8
+			const w = (1 - t) ** 3 / 6,
+				x = (4 - 6 * t * t + 3 * t ** 3) / 6,
+				z = t ** 3 / 6
+			const coord = (axis: number) =>
+				w * p[i - 1][axis] + x * p[i][axis] + (1 - w - x - z) * p[i + 1][axis] + z * p[i + 2][axis]
+			out.push([coord(0), coord(1), coord(2)])
+		}
+	}
+	out.push(last)
+	return out
+}
+
+// The first loose fold bows away from the edge. As more yarn comes
+// free its return bend travels along the far side of the swatch. The
+// guides give directions, never a length or a number of turns.
+function laidOut(origin: Point, tip: Point, needed: number, motion: EndMotion) {
+	const guide = (open: boolean) => {
+		const knots = open
+			? [
+					[8.66, origin[2] + 1.62],
+					[6.08, 3.91],
+					[8.98, 6.14],
+					[12.86, 4.26],
+					[13.73, 1.68],
+					[8.92, -5.73],
+					[9.14, -9.45],
+					[5.52, -12.1],
+					[0.56, -13.18],
+					[-6.12, -11.54],
+					[-11.2, -13.02],
+					[-18.71, -14.32],
+					[-23.44, -12.58],
+					[-27.88, -13.36],
+					[-28.91, -17.04],
+					[-24.51, -19.66],
+					[-17.63, -18.86],
+					[-9.74, -14.59],
+					[-2.89, -17.32],
+					[3.76, -17.91],
+					[8.76, -14.24],
+					[16.22, -9.73],
+					[14.31, -6.03],
+					[14.66, -1.54],
+				]
+			: [
+					[7.68, -0.924],
+					[8.39, -0.429],
+					[9.23, -0.296],
+					[10.14, -0.71],
+					[10.44, -1.56],
+					[10.13, -4.08],
+					[9.3, -5.27],
+					[8.31, -6.12],
+					[7.46, -7.11],
+					[7.11, -7.89],
+					[6.97, -8.43],
+					[6.8, -8.97],
+					[6.81, -9.41],
+					[7.02, -10.18],
+					[7.57, -10.99],
+					[8.51, -11.52],
+					[9.69, -11.78],
+					[11.06, -11.66],
+					[12.45, -11.08],
+					[13.07, -10.21],
+					[13.68, -9.03],
+					[14.12, -6.2],
+					[13.76, -3.02],
+					[14.38, 0.373],
+				]
+		return restingArc([
+			origin,
+			...knots.map(([x, z], i): Point => [x, 0.231 + 0.098 * Math.sin(i * 1.46 + 1.36) ** 2, z]),
+			tip,
+		])
+	}
+	const fold = guide(false),
+		curve = guide(true)
+	const straight: Point[] = [],
+		offset: Point[] = []
+	const run = length(fold)
+	let s = 0
+	for (let i = 0; i < fold.length; i++) {
+		if (i) s += distance(fold[i - 1], fold[i])
+		const u = s / run,
+			weight = ease((u - 0.817) / 0.183)
+		const lift = Math.min(3, Math.hypot(motion.dx, motion.dz) * 0.36) * weight
+		straight.push([mix(origin[0], tip[0], u), mix(origin[1], tip[1], u), mix(origin[2], tip[2], u)])
+		offset.push([motion.dx * weight, lift, motion.dz * weight])
+	}
+	// At full reach, shorten the hand displacement rather than stretching
+	// a single stitch. Otherwise debit it before solving for the resting arc.
+	const extend = (points: Point[]) =>
+		points.map(([x, y, z], i): Point => [x + offset[i][0], y + offset[i][1], z + offset[i][2]])
+	const reach = extend(straight)
+	if (length(reach) > needed) return loosen(straight, offset, needed, 1)
+	const slack = extend(fold)
+	const add = length(slack) < needed
+	const a = add ? slack : reach,
+		b = add ? extend(curve) : slack
+	const wave = b.map(([x, y, z], i): Point => [x - a[i][0], y - a[i][1], z - a[i][2]])
+	return loosen(a, wave, needed, add ? 1.45 : 1)
+}
+
 // As the last bight clears its hole the freed thread skims over
 // the far selvedge, leaving the punctures on the empty swatch.
 function peel(t: number, motion: EndMotion, target: number) {
 	const path = chain(t)
 	const { x } = release('chain', t)
 	const pull = ease(t / 0.808)
-	const looseAt = ease(t / 0.157)
 	const free = ease((t - 0.874) / 0.126)
-	const start = x + 0.06 + 3.44 * free
+	const from = x + 0.06 + 3.44 * free
 	const lift: Point[] = []
 	for (let i = 0; i <= 110; i++) {
 		const u = i / 110
-		const s = u - 0.38,
-			curl = Math.exp((-s * s) / 0.026)
-		const wave = -1.07 - 2.18 * Math.cos(s * 19) * curl + 0.761 * Math.sin(u * 13.8 + 0.51)
-		const forward = (-9.7 + wave) * free - 3.91 * pull * (1 - free) * Math.sin(Math.PI * u * 0.78)
+		const wave = -9.93 + 0.96 * Math.sin(u * 13.9 + 0.76) - 0.47 * Math.cos(u * 21.4 + 0.81)
+		const forward = wave * free - 3.91 * pull * (1 - free) * Math.sin(Math.PI * u * 0.78)
 		const tip = 0.621 * Math.sin(6.14 * u) - 0.36 * Math.sin(4.9 * u)
-		const z = mix(forward + tip * ease(u / 0.513) * (1 - pull * 0.89), -1.31 - 6.6 * free, ease((u - 0.697) / 0.29))
-		const dx = mix(start, 6.91, u) - 4.86 * Math.sin(s * 19) * curl * free
+		const arc = clamp((u - 0.802) / 0.198)
+		const z = mix(forward + tip * ease(u / 0.513) * (1 - pull * 0.89), -1.31 - 3.23 * free, mix(ease(arc), arc * arc, free))
+		const dx = mix(from, 6.91, u + 0.135 * free * arc ** 2 * (1 - arc))
 		const rise = ease((dx - SWATCH_END + 0.66) / 3.29)
 		const onTop = (1 - rise) * (1 - ease((-z - 7.03) / 1.58))
-		const crossing = 0.56 * free * Math.exp(-(((u - 0.452) / 0.051) ** 2))
-		const bottom = onTop * mix(2.12, 2.04, free) + 0.227 + crossing + 0.084 * Math.sin(9.74 * u) ** 2
+		const bottom = onTop * mix(2.12, 2.04, free) + 0.227 + 0.084 * Math.sin(9.74 * u) ** 2
 		const h = bottom + (0.5 + 0.52 * pull) * Math.sin(u * Math.PI) * (1 - free)
 		lift.push([dx, mix(mix(deck(x, 0) + 0.19, h, free), h, ease(i / 10)), z])
 	}
 	const connected = path.length
 		? [...path, ...fairlead(path.at(-1)!, [[lift[0], 0.177]], lift[1], 4).slice(1), ...lift.slice(2)]
 		: lift
-	const origin = connected.at(-1)!
-	const loose: Point[] = [],
-		waves: Point[] = []
-	for (let i = 0; i <= 186; i++) {
-		const t = i / 186
-		const end = ease((t - 0.811) / 0.189)
-		const u0 = Math.min(1, t / 0.909)
-		const q = u0 - (0.887 * Math.sin(Math.PI * 2 * u0)) / (Math.PI * 2)
-		const turn = q * Math.PI * 8
-		const radius = 1 + 0.19 * Math.sin(Math.PI * 3 * q + 0.31) + 0.114 * Math.cos(Math.PI * 5.2 * q + 0.46)
-		const u = mix(9.47 * t, 2.36 * t + 7.11 * end, looseAt)
-		const z = mix(
-			mix(origin[2], 0.54, t) + 0.991 * Math.sin(Math.PI * 1.79 * t),
-			mix(origin[2], 2.41, t) - 0.913 * Math.sin(Math.PI * t) + 0.822 * Math.sin(3.3 * Math.PI * t),
-			looseAt,
-		)
-		const y = origin[1] + pull * (0.51 * ease((t - 0.122) / 0.318) + 0.321 * ease((t - 0.612) / 0.179)) * (1 - end)
-		loose.push([origin[0] + u + motion.dx * end, y, z + motion.dz * end])
-		const lateral = 1 - Math.cos(turn)
-		const bias = 0.56 * Math.cos(Math.PI * 3.43 * q + 0.29)
-		const side = 0.716 * radius * lateral
-		waves.push([side + 0.08 * Math.sin(turn), 0.034 * Math.sin(1.5 * turn), -1.07 * radius * Math.sin(turn) + bias * side])
-	}
-	const needed = target - length(connected)
-	if (needed > 0) {
-		// Reaching for a partly pulled end cannot stretch the yarn.
-		if (length(loose) > needed && (motion.dx || motion.dz)) {
-			const offset = loose.map((_, i): Point => {
-				const amount = ease((i / 186 - 0.811) / 0.189)
-				return [motion.dx * amount, 0, motion.dz * amount]
-			})
-			loose.forEach((p, i) => {
-				p[0] -= offset[i][0]
-				p[2] -= offset[i][2]
-			})
-			loosen(loose, offset, needed, 1)
-		} else loosen(loose, waves, needed)
-	}
+	if (!target) return connected
+	const tip: Point = [16.38, 0.226, -0.07 + 1.81 * ease(t / 0.157)]
+	const loose = laidOut(connected.at(-1)!, tip, target - length(connected), motion)
 	return [...connected, ...loose.slice(1)]
 }
 function secured(t: number, target: number) {
@@ -303,12 +376,46 @@ function secured(t: number, target: number) {
 	}
 	return [...path, ...tail.slice(1)]
 }
-const CHAIN_LENGTH = length(peel(0, flat, 0)) + 0.022
+const CHAIN_LENGTH = length(peel(0, flat, 0)) + 10.25
 const LOCK_LENGTH = length(secured(1, 0)) + 0.016
 export function freeEnd(row: Row, pull: number, motion: EndMotion = flat): Point[] {
 	const t = clamp(pull)
 	if (row === 'chain') return peel(t, motion, CHAIN_LENGTH)
 	return secured(t, LOCK_LENGTH)
+}
+
+// Unspun plies fan out beyond the cut, with a few long cotton fibres.
+// They are local to the cut plane and follow the last segment of the yarn.
+function cutTip(material: T.Material) {
+	const b = new Batch()
+	for (let i = 0; i < 27; i++) {
+		const f = i * 0.7264
+		const w = Math.sin(f * 6.08),
+			a = Math.cos(f * 9.17)
+		const long = i < 5 ? 0.31 + 0.136 * w : 0.7 + 0.425 * w
+		const side = i < 5 ? 0.16 : 0.36
+		b.wire(
+			[
+				[-0.27, 0.051 * a, 0.138 * Math.cos(i * 4.82)],
+				[-0.026, 0.086 * a, 0.165 * Math.cos(i * 4.82)],
+				[long * 0.51, 0.117 + 0.106 * a - 0.1 * w, side * Math.cos(i * 4.82)],
+				[long, 0.051 + 0.144 * Math.sin(f * 3.7) + 0.04 * a, side * Math.cos(i * 6.73)],
+			],
+			i < 5 ? 0.043 + 0.019 * a : 0.011 + 0.008 * a,
+			'upper',
+			4,
+			2,
+		)
+	}
+	const tip = new T.Mesh(b.build(), material)
+	tip.frustumCulled = false
+	return tip
+}
+
+function atCut(tip: T.Mesh, p: Point, inside: Point) {
+	tip.position.set(...p)
+	const dir = new T.Vector3(p[0] - inside[0], 0, p[2] - inside[2]).normalize()
+	tip.rotation.y = Math.atan2(-dir.z, dir.x)
 }
 
 export class Pair extends T.Group {
@@ -341,7 +448,8 @@ export class Pair extends T.Group {
 		if (!k) this.released = undefined
 		return k > 0
 	}
-	private samples: Record<Row, { strip: T.Group; red: Yarn; amount: number; end: Point }>
+	private samples: Record<Row, { strip: T.Group; red: Yarn; amount: number; end: Point; tip: T.Mesh }>
+	private readonly farTip: T.Mesh
 	constructor(material: T.Material) {
 		super()
 		const cotton = denim()
@@ -372,9 +480,13 @@ export class Pair extends T.Group {
 				}
 				strip.add(new T.Mesh(lower.build(), material))
 			}
-			return { strip, red, amount: NaN, end: [0, 0, 0] as Point }
+			const tip = cutTip(material)
+			strip.add(tip)
+			return { strip, red, tip, amount: NaN, end: [0, 0, 0] as Point }
 		}
 		this.samples = { chain: piece('chain'), lock: piece('lock') }
+		this.farTip = cutTip(material)
+		this.samples.chain.strip.add(this.farTip)
 		const tie = new Batch()
 		tie.wire(
 			[
@@ -410,6 +522,11 @@ export class Pair extends T.Group {
 			s.amount = t
 			const line = freeEnd(row, t, this.motion)
 			s.end = line.at(-1)!
+			atCut(s.tip, s.end, line.at(-2)!)
+			if (row === 'chain') {
+				this.farTip.visible = t >= 0.874
+				if (this.farTip.visible) atCut(this.farTip, line[0], line[1])
+			}
 			s.red.sweep(densify(line, 8, 0.097), 0, 0.212)
 		}
 	}

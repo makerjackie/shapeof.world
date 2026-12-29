@@ -1,11 +1,23 @@
 import { bottomThread, fairlead } from './cast'
 import { densify } from './geometry'
-import { CLOTH, DEG, PITCH, ease, mix, wrap, type Pose } from './model'
-import { length, type thread } from './thread'
+import { CLOTH, DEG, PITCH, ease, mix, wrap, type Point, type Pose } from './model'
+import { THICKNESS, length, type thread } from './thread'
 
 type Thread = ReturnType<typeof thread>
 // Ring counts include the transition poses. See fibres.test.ts.
 export const CAPACITY = { coarse: 260, eye: 678, red: 1940, cream: 1170 }
+
+// On a narrow screen the lowest part of the loop spans fewer than
+// three pixels. Open up only the free segments beyond the steel cheeks.
+// The eye, the contact with the hook and the stitch keep their true gauge.
+export function loopGauge(degrees: number) {
+	const spread = ease((degrees - 78) / 45) * (1 - ease((degrees - 144) / 34))
+	if (!spread) return THICKNESS
+	return ([x, y]: Point) => {
+		const free = Math.max(ease((-0.2 - x) / 3.4), ease((x - 5.92) / 1.45))
+		return THICKNESS * (1 + spread * ease((-y - 6.6) / 9.5) * (0.072 + 0.59 * free))
+	}
+}
 
 export function exposedShank(p: Pose, line: Thread) {
 	// The solid bed occludes everything below it. Do not tessellate
@@ -61,7 +73,7 @@ export function cutThreads(p: Pose, line: Thread, zoom: number) {
 			...fairlead(
 				seam.at(-1)!,
 				[
-					[[0.49, top + 0.096, z - PITCH + 0.241], 0.18],
+					[[0.419, top + 0.096, z - PITCH + 0.037], 0.244],
 					[[0.013, top + 0.137, z - 1.6], 0.41],
 					[[-0.225, top + 0.067, z - 0.36], 0.27],
 					[[-0.254, t, z], 0.17],

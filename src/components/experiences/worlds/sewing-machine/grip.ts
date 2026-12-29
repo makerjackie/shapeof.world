@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Dot } from './drawing'
+import { relief, type Dot } from './drawing'
 import { CLOTH, SHAFT, WHEEL_X, WHEEL_R, clamp } from './model'
 import { NUT } from './tension'
 import type { Row } from './unpick'
@@ -15,6 +15,7 @@ export type Grab = {
 	accumulated: number
 	angle: number
 	center?: Dot
+	offset?: Dot
 	row: Row
 }
 export const delta = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
@@ -83,7 +84,16 @@ export class Surface {
 	cloth(point: Dot, size: { width: number; depth: number }, down = false): Dot | undefined {
 		const v = this.ray(point),
 			origin = this.camera.position
-		const q = v.multiplyScalar((CLOTH - origin.y) / v.y).add(origin)
+		// Two corrections for the nap of the denim. Keep the needle at
+		// the pointer even at a shallow viewing angle near a corner.
+		const q = new T.Vector3()
+		let yHit = CLOTH
+		for (let i = 0; i < 3; i++) {
+			q.copy(v)
+				.multiplyScalar((yHit - origin.y) / v.y)
+				.add(origin)
+			yHit = CLOTH + relief(q.x, q.z)
+		}
 		const x = q.x / size.width + 0.5,
 			y = q.z / size.depth + 0.5
 		if (down && (x < -0.084 || x > 1.084 || y < -0.091 || y > 1.091)) return
