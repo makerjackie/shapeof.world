@@ -43,14 +43,15 @@
 .ink-old a { color: var(--wk-accent); text-underline-offset: 3px; }
 @keyframes ink-in { from { opacity: 0; filter: blur(9px); } }
 @container (max-aspect-ratio: 9/10) {
-  .ink-old { top: 30cqh; left: 0; width: 100cqw; overflow-x: auto; scrollbar-width: none; transform: none; touch-action: pan-x; }
-  .ink-old > div { width: calc(42cqh * 2.09); }
+  .ink-old { top: max(30cqh, 232px); left: 0; width: 100cqw; overflow-x: auto; scrollbar-width: none; transform: none; touch-action: pan-x; }
+  .ink-old > div { width: calc(min(42cqh, 100cqh - 400px) * 2.09); }
   .ink-old figcaption { position: sticky; left: 0; width: 100cqw; box-sizing: border-box; padding: 0 var(--wk-start); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
   .ink-old { left: auto; right: 18px; top: calc(var(--wk-top) - 4px); width: min(58cqw, 124cqh); transform: none; }
   .wk:has(.ink-old) .wk-title { max-width: 33cqw; }
   .ink-old { gap: 5px; }
+  .wk:has(.ink-paper) .wk-tools .wk-round { width: 38px; height: 38px; }
   .ink-old figcaption { font-size: 12px; }
   .wk:has(.ink-paper) .wk-title.is-opening { top: calc(var(--wk-top) - 4px); max-width: 36cqw; }
   .wk:has(.ink-paper[data-step='own']) .wk-title > p { max-width: 42cqw; }
@@ -78,7 +79,7 @@
 .wk:has(.ink-paper) .wk-slider::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -6px; border: 3px solid #fdf9f0; background: var(--wk-accent); box-shadow: 0 1px 5px #4b382270; }
 .wk:has(.ink-paper) .wk-slider::-moz-range-thumb { width: 16px; height: 16px; border: 3px solid #fdf9f0; background: var(--wk-accent); box-shadow: 0 1px 5px #4b382270; }
 .wk:has(.ink-paper) .wk-transport > div { padding: 0 20px; }
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) or (max-height: 510px) {
   .wk:has(.ink-paper) .wk-actions { flex-wrap: nowrap; gap: 8px; margin-top: 12px; }
   .wk:has(.ink-paper) .wk-action.is-outline { gap: 6px; padding: 0 14px; font-size: 14px; }
   .ink-old > div { box-shadow: none; }

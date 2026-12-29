@@ -372,18 +372,18 @@ export function seat(path: readonly Pt[], water: number, unit: number, seed: num
 }
 
 export function opening(paper: Paper): Marks {
-  const u = unitOf(paper), { width: w, height: h } = paper, low = isLow(paper)
+  const u = unitOf(paper), { width: w, height: h } = paper, low = isLow(paper), sink = h < 700 ? .035 : 0
   const cliff = isTall(paper) ? at(paper, [1.08, .69], [.8, .72], [.5, .8]) : at(paper, [1.05, .62], [.88, .66], [.66, .82])
   const foot = seat(cliff, .05, u, 5, w * (isTall(paper) ? .74 : .795))
   if (isTall(paper)) return join(
-    mountain(at(paper, [-.04, .47], [.5, .45], [1.06, .47]), 1, u, 3, 0, 1000, h * .14),
-    mountain(at(paper, [.34, .54], [.7, .5], [1.06, .53]), .8, u, 8, .9, 1000, h * .15),
+    mountain(at(paper, [-.04, .47 + sink], [.5, .45 + sink], [1.06, .47 + sink]), 1, u, 3, 0, 1000, h * .14),
+    mountain(at(paper, [.34, .54 + sink], [.7, .5 + sink], [1.06, .53 + sink]), .8, u, 8, .9, 1000, h * .15),
     mountain(at(paper, [-.05, .66], [.16, .655], [.34, .672]), .62, u, 21, 1.7, 900, h * .05),
     mountain(cliff, .05, u, 5, 2.4, 800, h * .24),
     pine(foot.x, foot.y, h * .25, .05, 12, 3.6, -.5),
     boat(w * .27, h * .755, 74 * u * 1.6, .1, 4, 4.6),
     ripples(w * .3, h * .765, w * .6, u, 2, 4.2, 5),
-    birds(w * .28, h * .4, 13 * u, .3, 5, 5.4, 4),
+    birds(w * (sink ? .2 : .28), h * (.4 + sink * 1.2), 13 * u, .3, 5, 5.4, 4),
   )
   return join(
     mountain(at(paper, [low ? .43 : .3, .47], [.66, .43], [1.04, .45]), 1, u, 3, 0, 1100, h * .2),

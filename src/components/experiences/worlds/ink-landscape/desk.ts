@@ -83,6 +83,7 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
       sheet.lay(mountain(tall ? on([.08, .75], [.5, .52], [.92, .75]) : on([.38, .75], [.62, .42], [.9, .75]), .3, u, 31, 0, 1100, h * .46, ground))
       sheet.lay(shore(w * (tall ? .02 : .33), w * (tall ? .98 : .95), ground, .1, u, 9, 1)); rush = 4
     }
+    if (!told.deeds.length) sealAt = null
     if (step === 'own' && told.deeds.length) {
       told.deeds.forEach((deed, i) => sheet!.lay(later(quicker(marksOf(deed), .1), i * .4)))
       sheet.skip(told.deeds.length * .4 + 2.6); stamp()
