@@ -2396,7 +2396,8 @@
     "difficulty": "intro",
     "duration": 145,
     "evidence": "modeled",
-    "accent": "#ffbc6b"
+    "accent": "#ffbc6b",
+    "posterPosition": "50% 50%"
   },
   {
     "id": "lock",
