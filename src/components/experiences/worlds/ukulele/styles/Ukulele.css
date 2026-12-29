@@ -135,6 +135,10 @@
   .uke-world[data-step='four'] .uke-rate figure { display: none; }
   .uke-handle span { bottom: -13px; left: 34px; transform: none; }
   .uke-words { left: 0; right: 0; top: auto; bottom: calc(var(--wk-rail) + 122px); font-size: min(6.6cqw, 40px); letter-spacing: .02em; text-align: center; white-space: nowrap; }
+  /* Here the line of the song lies across the strings: a dark band carries it. */
+  .uke-words { isolation: isolate; }
+  .uke-words::before { content: ''; position: absolute; z-index: -1; inset: -26px 0 -30px; background: linear-gradient(transparent, rgba(var(--uke-paper), .86) 34% 64%, transparent); }
+  .uke-words span { color: color-mix(in srgb, var(--uke-accent) calc(var(--lit) * 100%), rgba(246, 231, 207, .8)); }
   .uke-tabwrap { width: 92cqw; bottom: calc(var(--wk-rail) + 150px); padding: 6px 8px; }
   .uke-tab { flex: 1; width: 0; height: 118px; aspect-ratio: auto; }
   .uke-diagram { width: 60px; }

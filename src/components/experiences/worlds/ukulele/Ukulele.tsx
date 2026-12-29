@@ -163,7 +163,7 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
   const places = (step === 'four' || step === 'song') && !player
   const opened = ui.tried.filter((i) => i < OPEN_PLACES).length
   const shownPlaces = step === 'song' || opened === OPEN_PLACES ? PLACES.length : OPEN_PLACES
-  const isHalf = fret === OCTAVE && (step === 'half' ? !!done.half : true)
+  const isHalf = fret === OCTAVE && (step === 'half' ? !!done.half : true), isAnswer = step === 'half' && !!done.half
 
   useShareableState({ state: { step, ...(pressing && fret > 0 ? { fret } : {}) } })
 
@@ -278,7 +278,8 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
                 aria-label={tx('手指按在第几格')} aria-valuemin={0} aria-valuemax={FRET_COUNT} aria-valuenow={fret} aria-orientation="horizontal"
                 aria-valuetext={fret === 0 ? tx('没有按') : tx('第 {n} 格，弦剩 {left}%，每秒 {rate} 次').replace('{n}', String(fret)).replace('{left}', String(left)).replace('{rate}', String(rate))}
                 onKeyDown={onHandleKey}>
-                <i /><span>{fret === 0 ? tx('往弦上按') : tx('第 {n} 格').replace('{n}', String(fret))}</span>
+                {/* While the open string answers the half one, nobody is asked to press. */}
+                <i /><span hidden={fret === 0 && isAnswer}>{fret === 0 ? tx('往弦上按') : tx('第 {n} 格').replace('{n}', String(fret))}</span>
               </div>
             </div>
           )}
@@ -310,7 +311,7 @@ export function Ukulele({ controls }: { controls: ExperienceControls }) {
           )}
 
           {step === 'song' && !player && (
-            <p className="uke-words" lang="zh" data-experience-overlay="true" aria-label="长亭外，古道边，芳草碧连天">
+            <p className="uke-words" lang="zh" data-experience-overlay="true" aria-label={'长亭外，古道边，芳草碧连天'}>
               {LINE_WORDS.map(([word, notes], i) => {
                 const from = sung
                 sung += notes
