@@ -258,7 +258,7 @@ export function createScene(canvas: HTMLCanvasElement, shop: Shop, en: boolean, 
     if (gone < 6) return
     const reach = shop.step === 'store' ? 0.5 : 0.62
     wish.yaw = clamp(wish.yaw - dx * 0.0032, -reach, reach)
-    wish.pitch = clamp(wish.pitch + dy * 0.0026, -0.09, 0.34)
+    wish.pitch = clamp(wish.pitch + dy * 0.0026, -0.09, shop.step === 'store' ? 0.1 : 0.34)
   }
   const up = (e: PointerEvent) => {
     if (!fingers.delete(e.pointerId) || gone >= 6) return

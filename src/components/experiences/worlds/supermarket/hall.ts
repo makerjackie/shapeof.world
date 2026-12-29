@@ -40,7 +40,7 @@ function packs() {
     })
   }
   const map = p.texture()
-  map.anisotropy = 8
+  map.anisotropy = 4
   return map
 }
 
@@ -83,6 +83,8 @@ export function createHall(small: boolean, carton: THREE.BufferGeometry, print: 
   for (let row = 0; row < ROWS; row++) {
     const z = -row * GAP
     for (const [tier, y] of TIERS.entries()) {
+      // From here the rows in front hide the lower shelves of the far ones.
+      if (row > 2 && tier < 2) continue
       const room = (TIERS[tier + 1] ?? TALL - 0.02) - y - 0.05
       for (let x = -half + random() * 0.3; x < half;) {
         const w = 0.085 + random() * 0.085, h = room * (0.62 + random() * 0.34), many = 3 + Math.floor(random() * 6)
