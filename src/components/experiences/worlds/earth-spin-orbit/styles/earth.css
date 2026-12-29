@@ -59,6 +59,17 @@
   .eo-city { font-size: 12px; }
   .wk .eo-arc { font-size: 13px; }
 }
+/* A small phone: the orbit and the handle on the axis need the room more than the small print and the names of the seasons. */
+@container (max-width: 720px) and (max-height: 700px) and (orientation: portrait) {
+  .eo-wave { height: 42px; bottom: calc(var(--wk-rail) + 142px); }
+  .eo-wave figcaption { top: -20px; }
+  .wk .eo-note, .eo-season:is([data-season='mar'], [data-season='sep']), .eo-labels[data-tilted] .eo-season { display: none; }
+  /* The two islands of the last step are neighbours: both names have to fit. */
+  .eo-city[data-star] { height: 18px; font-size: 13px; line-height: 18px; translate: -5px -9px; }
+  .eo-city[data-star][data-side='left'] { translate: calc(-100% + 5px) -9px; }
+  .wk:has(.eo-wave) .wk-title .wk-actions { margin-top: 6px; gap: 4px 12px; }
+  .wk:has(.eo-wave) .wk-title .wk-action { min-height: 36px; height: 36px; padding-block: 0; font-size: 13px; }
+}
 @container (max-height: 510px) and (orientation: landscape) {
   .eo-wave { width: min(62cqw, 540px); height: 34px; bottom: 97px; padding-left: 62px; }
   .eo-wave svg, .eo-wave > div { left: 62px; }
@@ -71,4 +82,11 @@
   .wk:has(.eo-labels) .wk-kicker::before { display: none; }
   .wk:has(.eo-labels[data-mode='sky']) .wk-title .wk-action:not(.is-primary) { padding: 0 15px 0 11px; border-radius: 24px; background: #0a142480; }
   .wk:has(.eo-labels[data-mode='sky']) .wk-actions { gap: 8px 10px; }
+}
+/* A small phone held sideways: words at the left as on a larger one, not across the whole picture. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.eo-labels) .wk-title { top: calc(var(--wk-top) - 4px); max-width: 40cqw; }
+  .wk:has(.eo-labels) .wk-tabs { left: 73%; }
+  .wk:has(.eo-wave) .wk-title .wk-actions { margin-top: 6px; gap: 4px 12px; }
+  .wk:has(.eo-labels) .wk-title .wk-action { min-height: 36px; height: 36px; padding-block: 0; font-size: 12px; }
 }

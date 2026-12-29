@@ -97,6 +97,16 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
     /** Fingers on the table, measured from the middle of the cup they went into. */
     const fingers = new Map<number, { cup: 0 | 1; now: Spot; before: Spot; far: number }>()
 
+    /** Until the first push at a step the spoon stands where the stroke starts, and leans into it now and then. */
+    const start = strokeAt('push', 0)!
+    let pushed = false, waited = 0
+    function ready(dt: number): Spot | null {
+      if (pushed || glide < 1 || (stepRef.current !== 'push' && stepRef.current !== 'honey')) { waited = 0; return null }
+      waited += dt
+      const lean = worldPrefersReducedMotion() ? 0 : Math.max(0, Math.sin(waited * 2.4)) ** 2 * 0.14
+      return { x: start.x + lean, y: start.y }
+    }
+
     function measure() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = Math.max(1, canvas!.clientWidth), h = Math.max(1, canvas!.clientHeight)
@@ -142,6 +152,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
       if (order.type === 'set') {
         fingers.clear()
         demo = null
+        pushed = false
         look(false)
         // Coming from the opening the stirred coffee stays as it is until the camera is there.
         serve(order.step === 'push' || order.step === 'honey' ? 'push' : 'stir', true)
@@ -150,6 +161,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
         demo = null
         serve('stir', true)
       } else {
+        pushed = true
         if (order.stroke === 'push') {
           // Calm the cup first so the new pair of swirls is easy to see.
           if (stepRef.current === 'stir') { cups.forEach(cup => cup.calm(0.15)); serve('push', false, 0.7) }
@@ -184,7 +196,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
 
     function moveSpoons(dt: number) {
       const finger = [...fingers.values()].pop()
-      const at = finger ? finger.now : demo ? demo.before ?? strokeAt(demo.stroke, 0) : null
+      const at = finger ? finger.now : demo ? demo.before ?? strokeAt(demo.stroke, 0) : ready(dt)
       const { rest, lean } = LAYOUTS[view.layout]
       spoons.forEach((spoon, i) => {
         const cup = middle(i as 0 | 1), busy = at && i < reach()
@@ -260,7 +272,7 @@ export function FluidSim({ controls }: { controls: ExperienceControls }) {
       const spot = spotOf(event), now = { x: spot.x - middle(finger.cup).x, y: spot.y - middle(finger.cup).y }
       if (inCup(now)) finger.far += Math.hypot(now.x - finger.now.x, now.y - finger.now.y)
       finger.now = now
-      if (finger.far > 0.5) setDone(true)
+      if (finger.far > 0.5) { pushed = true; setDone(true) }
     }
     const up = (event: PointerEvent) => { fingers.delete(event.pointerId); idle = 0 }
     canvas.addEventListener('pointerdown', down)

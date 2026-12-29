@@ -74,7 +74,9 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
     if (flying && showing === 'land' && cast.land.flown >= 1) { if (cast.plant.ready()) cast.plant.enter(); setFlying(false) }
     if (showing === 'desk' && knob.current) { const [x, y] = cast.desk.now.knob; knob.current.style.transform = `translate(${x}px, ${y}px)` }
     if (showing === 'plant') {
-      for (const [name, el] of Object.entries(labels.current)) if (el) { const p = cast.plant.where(name as PlaceName); el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; el.style.opacity = open && p.seen ? '1' : '0' }
+      // A name that would lie on the words beside it stays away.
+      if (clock.current - read.current > .4) { read.current = clock.current; const box = board.current?.getBoundingClientRect(), title = board.current?.parentElement?.querySelector('.wk-title')?.getBoundingClientRect(); words.current = box && title ? [title.right - box.left, title.bottom - box.top] : [0, 0] }
+      for (const [name, el] of Object.entries(labels.current)) if (el) { const p = cast.plant.where(name as PlaceName), covered = p.x - 40 < words.current[0] && p.y - 50 < words.current[1]; el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; el.style.opacity = open && p.seen && !covered ? '1' : '0' }
       cast.plant.now.volts.forEach((v, i) => needles.current[i]?.setAttribute('transform', `rotate(${(v * 46).toFixed(1)} 22 30)`))
     }
     if (showing === 'beat') wheels.current.forEach((el, i) => { if (el) { const p = cast.beat.where(i); el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; el.style.opacity = open && p.seen ? '1' : '0' } })
@@ -86,12 +88,14 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
       clock.current = 0; if (showing === 'wire' && !zoomed.current) setZoom(cast.wire.zoom)
       const next: Seen = { hertz: showing === 'desk' ? Math.round(cast.desk.now.hertz * 10) / 10 : 0, lit: showing === 'desk' ? Math.min(8, cast.desk.now.lit) : 8, held: showing === 'desk' && cast.desk.now.held, rpm: showing === 'plant' ? Math.round(cast.plant.now.rpm) : 0, watts: showing === 'wire' ? Math.round(cast.wire.now.watts / 5) * 5 : 0, pushed: showing === 'wire' && cast.wire.now.pushed, showing, open, hz: showing === 'beat' ? Math.round(cast.beat.now.hz * 100) / 100 : MAINS_HZ, late: showing === 'beat' ? Math.round(cast.beat.now.late * 1000) / 1000 : 0, since: showing === 'beat' ? Math.min(30, Math.floor(cast.beat.now.t)) : -1, waiting: blank.current > 1.6, stand: false }
       if (showing === 'beat' && trace.current) { const { run, now } = cast.beat; trace.current.setAttribute('points', now.t < 0 ? '0,15 160,15' : run.filter((b, i) => b.t <= now.t && i % 4 === 0).map(b => `${(b.t / 60 * 160).toFixed(1)},${(15 + (MAINS_HZ - b.hz) * 130).toFixed(1)}`).join(' ')) }
-      setSeen(old => { next.stand = next.showing !== place && blank.current > 0.45 || old.stand && (place === 'plant' || place === 'beat'); return (Object.keys(next) as (keyof Seen)[]).every(k => old[k] === next[k]) ? old : next })
+      setSeen(old => { next.stand = blank.current > (next.showing !== place ? 0.45 : 0.9) || old.stand && (place === 'plant' || place === 'beat'); return (Object.keys(next) as (keyof Seen)[]).every(k => old[k] === next[k]) ? old : next })
     }
   }
 
   /** Whatever moves by itself, for someone who would rather watch, stops here. */
-  const moving = useRef(0), timer = useRef(0), halt = useCallback(() => { cancelAnimationFrame(moving.current); clearInterval(timer.current) }, [])
+  /** Right and bottom edge of the words, looked up now and then. */
+  const words = useRef([0, 0]), read = useRef(-1)
+  const moving = useRef(0), timer = useRef(0), halt = useCallback(() => { cancelAnimationFrame(moving.current); moving.current = 0; clearInterval(timer.current) }, [])
   useEffect(() => halt, [halt])
 
   // ---------- hands
@@ -128,9 +132,10 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
 
   // ---------- things that move by themselves, for someone who would rather watch
   const raise = () => {
-    halt(); if (worldPrefersReducedMotion()) { setVolt(REAL); return }
+    // Pressed again on the way up: someone in a hurry gets the end of it, not a slower start.
+    const hurry = moving.current > 0; halt(); if (hurry || worldPrefersReducedMotion()) { setVolt(REAL); return }
     const from = volt < REAL - 0.02 ? volt : 0, began = performance.now()
-    const run = (t: number) => { const k = Math.min(1, (t - began) / 3600); setVolt(k < 1 ? from + (REAL - from) * k * k * (3 - 2 * k) : REAL); if (k < 1) moving.current = requestAnimationFrame(run) }
+    const run = (t: number) => { const k = Math.min(1, (t - began) / 3600); setVolt(k < 1 ? from + (REAL - from) * k * k * (3 - 2 * k) : REAL); moving.current = k < 1 ? requestAnimationFrame(run) : 0 }
     moving.current = requestAnimationFrame(run)
   }
   const strokes = () => { halt(); let n = 0; const stroke = () => { pump(); if (++n >= 12 || cast.desk.now.lit >= 4) clearInterval(timer.current) }; stroke(); timer.current = window.setInterval(stroke, 380) }
@@ -167,7 +172,7 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
       {still && seen.stand && <picture className="pg-still" data-gone={seen.showing === place && seen.open || undefined}><source media="(max-aspect-ratio: 9/10)" srcSet={still[1]} /><img key={still[0]} src={still[0]} alt="" draggable={false} /></picture>}
 
       {mode === 'magnet' && (seen.lit < 4 ? (
-        <WorldTitle opening kicker={tx('一块磁铁，一圈铜线')} title={tx('插座里的电从哪来？')} text={tx('抓住木把手，上下推。手快，灯就亮；手一停，灯就灭。这里没有电池。')}>
+        <WorldTitle opening kicker={tx('一块磁铁，一圈铜线')} title={tx('插座里的\u200b电从哪来？')} text={tx('抓住木把手，上下推。手快，灯就亮；手一停，灯就灭。这里没有电池。')}>
         </WorldTitle>
       ) : (
         <WorldTitle kicker={tx('你刚才发电了')} title={tx('推进去亮左边，拔出来亮右边')} text={tx('磁铁换个方向动，电就换个方向跑。一来一回，这就是交流电。插座里的电也一样，只是一秒来回 50 次，日夜不停。那是谁在推？')}>
@@ -198,7 +203,7 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
 
       {mode === 'line' && (
         <>
-          <WorldTitle key={reached ? 'high' : 'low'} kicker={tx('三峡到上海，1000 多公里')} title={tx(reached ? '电压越高，路上丢得越少' : '为什么要用高压？')} text={tx(reached ? '电压高 10 倍，电流就小 10 倍，路上丢的少 100 倍。高压也得离地面更远，所以铁塔这么高。' : arrives > 0.02 ? '小镇亮了一部分，还有不少电在路上变成了热。电压越高，电流越小，电线越凉。接着往上拖。' : '送的是同样多的电。电压太低，电全在路上变成了热，小镇一片黑。把电压往上拖。')} />
+          <WorldTitle key={reached ? 'high' : 'low'} kicker={tx('三峡到上海，1000 多公里')} title={tx(reached ? '电压越高，路上丢得越少' : '为什么要用高压？')} text={tx(reached ? '电压升到 10 倍，电流只要十分之一，路上丢的只剩百分之一。高压也得离地面更远，所以铁塔这么高。' : arrives > 0.02 ? '小镇亮了一部分，还有不少电在路上变成了热。电压越高，电流越小，电线越凉。接着往上拖。' : '送的是同样多的电。电压太低，电全在路上变成了热，小镇一片黑。把电压往上拖。')} />
           <div className="pg-share" data-experience-overlay="true"><span><em>{tx('丢在路上')}</em><b>{percent(loss)}</b></span><i><u style={{ width: `${loss * 100}%` }} /></i><span><em>{tx('送到小镇')}</em><b>{percent(arrives)}</b></span></div>
           <Transport label={tx('两根线之间的电压')} value={volt} step={0.002} start={tx('低')} end={tx('高')} onChange={v => { halt(); setVolt(Math.abs(v - REAL) < 0.012 ? REAL : v) }} readout={kilovolts(voltsAt(volt), tx)} note={tx(Math.abs(volt - REAL) < 0.002 ? '真的线路就用这个电压，送的是直流电。' : volt < 0.04 ? '送 300 万千瓦，走 1049 公里。再低，一点也送不到。' : '按 300 万千瓦、1049 公里算。电线发红、铁塔变样为示意。')} />
         </>

@@ -35,7 +35,7 @@ export interface Under {
 export const top: Under = { at: 'stack', verb: 0, layer: 0, long: SHORTEST, picked: false }
 
 /** A link that belongs under the page, new or old. */
-export const isUnder = (data: Record<string, string>) => (depths as readonly string[]).includes(data.at) || Object.hasOwn(moved, data.at ?? '')
+export function isUnder(data: Record<string, string>) { return readOption<string>(data, 'at', [...depths, ...Object.keys(moved)], '') !== '' }
 
 /** Arriving at a sheet from anywhere: the same sentence, nothing done yet. */
 export const open = (p: Under, at: Depth): Under => ({ ...top, at, verb: p.verb })
@@ -50,18 +50,19 @@ export function publish(p: Under): ShareState {
 }
 
 export function restore(data: Record<string, string>): Under {
-  const old = Object.hasOwn(moved, data.at ?? '') ? moved[data.at as keyof typeof moved] : null
+  const asked = readOption<string>(data, 'at', [...depths, ...Object.keys(moved)], '')
+  const old = Object.hasOwn(moved, asked) ? moved[asked as keyof typeof moved] : null
   const at = old ?? readOption(data, 'at', depths, 'stack')
   if (old) {
     // The first version had two sentences too. It counted layers from 0, and only some of its views were about one layer.
-    const inside = data.at === 'board' || (data.at === 'machine' && Number(data.depth) > 0)
-    return { ...top, at, verb: data.scene === '1' ? 1 : 0, layer: inside ? Math.round(readNumber(data, 'layer', 20, { min: 0, max: LAYERS - 1 })) : 0 }
+    const inside = asked === 'board' || (asked === 'machine' && readNumber(data, 'depth', 0) > 0)
+    return { ...top, at, verb: readOption(data, 'scene', ['0', '1'] as const, '0') === '1' ? 1 : 0, layer: inside ? Math.round(readNumber(data, 'layer', 20, { min: 0, max: LAYERS - 1 })) : 0 }
   }
   return {
     at, verb: Number(readPattern(data, 'v', /^[0-4]$/, '0')),
     layer: at === 'stack' ? Math.round(readNumber(data, 'n', 0, { min: 0, max: LAYERS })) : 0,
     long: at === 'far' ? readNumber(data, 'len', SHORTEST, { min: SHORTEST, max: LONGEST }) : SHORTEST,
-    picked: at === 'pick' && data.got === '1',
+    picked: at === 'pick' && readOption(data, 'got', ['0', '1'] as const, '0') === '1',
   }
 }
 

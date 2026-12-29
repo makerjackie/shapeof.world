@@ -13,23 +13,25 @@ export const eraWords: Record<Telling, Words> = {
   cooling: { title: '还没凉下来', text: '太阳走开了一些，空气里的热要好多天才散得掉。' },
 }
 export const nightWords: Words = { title: '一个太阳也没有', text: '三个太阳都转到地平线下面去了。这一夜有多长，要看它们接下来怎么走。' }
+/** Over a month before the end, on a day like any other. */
+export const calmWords: Words = { title: '天气正好，看不出要出事', text: '气温和地球上差不多。可是行星脚下这条路，正通向其中一颗太阳。' }
 export const lastWords: Words = { title: '它越来越近', text: '前几次都擦过去了。这一次，路线没有偏开。' }
 export const fellWords: Words = { title: '掉进了太阳', text: '这一次没能擦过去。行星被一颗太阳拉进火里，再没有出来。' }
 export const spaceWords = {
-  now: { title: '天空为什么是那样', text: '三颗星互相绕，行星在中间被拉来拉去。实线连着你头顶的太阳，虚线连着地平线下面的，蓝圈是你脚下的地平线。' },
+  now: { title: '天空为什么是那样', text: '蓝圈是你的地平线。实线连着升起的太阳，虚线连着落下的。' },
   gone: { title: '它出局了', text: '三颗星还在互相绕，行星已经不在里面了。' },
 } as const
 export const nudgeWords = {
   same: { title: '两边几乎一样', text: '三个太阳之间隔着几千万公里。挪这一丁点，很久都看不出来。' },
   parting: { title: '开始分岔', text: '同一个时刻，左右两边的天对不上了。差距一直在变大，只是到现在才看得出来。' },
   apart: { title: '变成两个世界', text: '公式没有错，也没有掷骰子。起点差了一丁点，后来就全都不一样。这就是混沌。' },
-  saved: { title: '差 1 米，就是生和死', text: '左边的行星掉进了白太阳，右边的擦了过去。公式没有错，也没有掷骰子，只是起点差了 1 米。这就是混沌。' },
+  saved: { title: '差 1 米，就是生和死', text: '左边的行星撞上白太阳，右边的擦了过去。起点差一点，结局全变了，这就是混沌。' },
   outlived: { title: '左边没了，右边还在', text: '起点差了一丁点，后来就全都不一样。所以三体问题难在这里：起点永远量不到无限准，算久了就靠不住。' },
 } as const
 export const fateWords = {
   jumble: { title: '三颗乱转，行星留不住', text: '放进 300 颗行星，都从冷热合适的距离出发。三年半就丢了一半，多数被甩进黑暗，少数掉进太阳。' },
   pair: { title: '两颗抱紧，一颗远远绕', text: '还是这三颗星，换个排法。两颗贴在一起转，第三颗离得很远。十年过去，300 颗行星一颗都没丢。' },
-  real: { title: '半人马座 α 就是这样', text: '离太阳系最近的三合星。两颗像太阳的星 80 年绕一圈，比邻星在很远的外面，绕一圈要大约 55 万年。能活几十亿年的三合星，差不多都是这种排法。' },
+  real: { title: '半人马座 α', text: '里面两颗星互绕一圈要 80 年。远处的比邻星绕它们一圈，约要 55 万年。' },
 } as const
 export const danceWords: Record<string, Words> = {
   'named-figure-eight': { title: '8 字舞', text: '三颗一样重的星，沿着同一个 8 字互相追赶。1993 年用计算机找到，2000 年由数学家证明它真的存在。像这样能一直重复的路，已经找到一万多条。' },

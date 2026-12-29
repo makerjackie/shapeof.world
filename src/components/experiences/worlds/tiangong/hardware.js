@@ -471,7 +471,7 @@ export function spaceStation(){
  const forward=visiting(m,false);forward.rotation.y=pi;root.add(forward)
  const aft=visiting(m,true);root.add(aft)
  const leaving=forward.clone();root.add(leaving)
- function configure({wt=1,mt=1,ships=true,depart=-1,coreWings=1,payload=stowed,section=false,spread=0}={}){
+ function configure({wt=1,mt=1,ships=true,depart=-1,coreWings=1,payload=stowed,section=false,spread=0,side}={}){
   const dx=10.7*map(spread,.18,.985)
   forward.position.z=-nodeFace-11.5*map(spread,0,.73)
   aft.position.z=coreAft+9.35*map(spread,.085,.835)
@@ -480,16 +480,19 @@ export function spaceStation(){
    pivot.position.x=dx*s
    const u=i?mt:wt
    pivot.visible=u>=0
-   const bend=Math.max(0,Math.min(1,(u-.45)/.455))
+   // `side` is the approach that was never flown: from waiting in front, round
+   // to the side, then straight in.
+   const across=!i&&side!==undefined
+   const bend=across?map(side,.02,.5):Math.max(0,Math.min(1,(u-.45)/.455))
    pivot.rotation.y=pi-s*bend*pi/2
-   const off=nodeFace+Math.max(0,1-u/.285)*20+sin(bend*pi)*.65
+   const off=nodeFace+(across?(1-map(side,.46,1))*11.6:Math.max(0,1-u/.285)*20+sin(bend*pi)*.65)
    hinge(u,bend,off)
    if(cargo)cargo(off,payload,section)
    body.position.z=off;sails.position.z=off+wings.axis-nodeFace
    // Flex arrays are initially short. Second deployment follows axial
    // docking, BEFORE the lab turns. Pivot the tracking yoke out of plane
    // during the second arrival, an illustration, not a telemetry angle.
-   sails.scale.x=(i?.256:.20)+(i?.744:.80)*map(u,.294,.404)
+   sails.scale.x=(i?.256:.20)+(i?.744:.80)*(across?0:map(u,.294,.404))
    // Figure 5A, fourth configuration. Wentian has already moved to
    // the side; its paired arrays are drawn upright at this point.
    sails.rotation.z=i?0:pi*.5*map(mt,-.14,.13)*(1-map(mt,.56,.935))

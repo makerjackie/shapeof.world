@@ -20,6 +20,8 @@ export const protein = Array.from({ length: LONG }, (_, i) => read(wordAt(i + 1)
 /** Letters of the gene that can be exchanged, and the one that makes the sickle (from 0). */
 export const OPEN = 27, THE_ONE = 19
 export type Change = { at: number; letter: Letter } | null
+/** The famous exchange: GAG becomes GTG. */
+export const SICKLE: Change = { at: THE_ONE, letter: 'T' }
 /** Letter `i` of the words, counted from the start, with the change in place. */
 export const letterAt = (i: number, change: Change) => (change && change.at === i ? change.letter : message[START + i]) as Letter
 export const changed = (n: number, change: Change) => [0, 1, 2].map(k => letterAt((n - 1) * 3 + k, change)).join('')

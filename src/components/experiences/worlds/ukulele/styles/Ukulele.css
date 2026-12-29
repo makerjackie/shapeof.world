@@ -135,6 +135,10 @@
   .uke-world[data-step='four'] .uke-rate figure { display: none; }
   .uke-handle span { bottom: -13px; left: 34px; transform: none; }
   .uke-words { left: 0; right: 0; top: auto; bottom: calc(var(--wk-rail) + 122px); font-size: min(6.6cqw, 40px); letter-spacing: .02em; text-align: center; white-space: nowrap; }
+  /* Here the line of the song lies across the strings: a dark band carries it. */
+  .uke-words { isolation: isolate; }
+  .uke-words::before { content: ''; position: absolute; z-index: -1; inset: -26px 0 -30px; background: linear-gradient(transparent, rgba(var(--uke-paper), .86) 34% 64%, transparent); }
+  .uke-words span { color: color-mix(in srgb, var(--uke-accent) calc(var(--lit) * 100%), rgba(246, 231, 207, .8)); }
   .uke-tabwrap { width: 92cqw; bottom: calc(var(--wk-rail) + 150px); padding: 6px 8px; }
   .uke-tab { flex: 1; width: 0; height: 118px; aspect-ratio: auto; }
   .uke-diagram { width: 60px; }
@@ -144,7 +148,7 @@
 @container (max-height: 510px) and (orientation: landscape) {
   .uke-world .wk-title.is-opening { top: calc(var(--wk-top) - 2px); }
   .uke-world .wk-title.is-opening h1 { font-size: 31px; }
-  .uke-rate { left: var(--wk-start); top: calc(var(--uke-beside, 60cqh) + 9px); gap: 22px; }
+  .uke-rate { left: var(--wk-start); top: calc(var(--uke-beside, 60cqh) + 9px); width: auto; flex-direction: row; align-items: flex-end; gap: 22px; }
   .uke-rate p { min-width: 92px; }
   .uke-rate strong { font-size: 30px; }
   .uke-rate :is(small, figcaption) { font-size: 12px; line-height: 1.35; }

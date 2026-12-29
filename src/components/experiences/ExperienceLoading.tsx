@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { ExperienceFallback } from '~/components/experiences/ExperienceFallback'
-import { ExperienceOpeningPoster } from '~/components/experiences/ExperienceOpeningPoster'
+import { OpeningNote } from '~/components/experiences/ExperienceOpeningPoster'
 import type { WorldExperience } from '~/data/worlds/types'
 import { trackEvent } from '~/lib/analytics'
 import { releaseWorldWarmups } from '~/lib/world-prefetch'
@@ -36,5 +36,5 @@ export function ExperienceLoading({ world }: { world: WorldExperience }) {
   }, [stalled, world.id])
 
   if (stalled) return <ExperienceFallback world={world} reason="stalled" />
-  return <ExperienceOpeningPoster world={world} progress={visible ? progress : undefined} />
+  return <OpeningNote progress={visible ? progress : undefined} />
 }

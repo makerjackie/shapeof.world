@@ -8,6 +8,7 @@ import { suns } from './course'
 import { starColour } from './colour'
 import { DIRECTIONS, NEAREST, REACH, RINGS, grain, ringAt, ripples, skyline, type Thing } from './files'
 import { comesThrough, type Moment } from './moment'
+import { visibleGrid } from './visible-grid'
 import { Shades, shadeGlsl } from './shade'
 import { starShape } from './space'
 import { Fill, adding, lightTarget } from './stage'
@@ -59,6 +60,8 @@ export class Ground {
   private farCamera = new T.PerspectiveCamera(50, 1.6, 8, 90000)
   private mirror = lightTarget(2, 2, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter })
   private mirrorScene = new T.Scene()
+  private landInView!: ReturnType<typeof visibleGrid>
+  private shoreInView!: ReturnType<typeof visibleGrid>
   private backdrop: Fill
   private glare: Fill
   private line: Float32Array
@@ -114,6 +117,8 @@ export class Ground {
     this.air.draw(gl, Math.max(this.height, 0.002)); this.shades.draw(gl, u.uWay.value, MIDDLE)
     farCamera.position.copy(camera.position); farCamera.quaternion.copy(camera.quaternion); farCamera.fov = camera.fov; farCamera.aspect = camera.aspect; farCamera.view = camera.view; farCamera.near = 8 + this.height * 60; farCamera.far = 90000 + this.height * 5000; farCamera.updateProjectionMatrix(); farCamera.updateMatrixWorld()
     const turnOnly = new T.Matrix4().extractRotation(farCamera.matrixWorldInverse); u.uClip.value.copy(farCamera.projectionMatrix).multiply(turnOnly); u.uRay.value.copy(u.uClip.value).invert()
+    this.landInView(farCamera)
+    this.shoreInView(camera)
     gl.setClearColor(0, 0)
     u.uFlip.value = -1; gl.setRenderTarget(mirror); gl.clear(true, false, false); gl.render(this.mirrorScene, farCamera); u.uFlip.value = 1
     gl.setRenderTarget(target); before?.(); this.backdrop.draw(gl)
@@ -192,7 +197,8 @@ void main() {
   gl_FragColor = vec4(haze(skin * lit, vAt / far, far * 1.15), 1.);
 }` })
     const near = make(false), far = make(true); this.things.push(g, near, far)
-    const m = new T.Mesh(g, near), n = new T.Mesh(g, far); m.frustumCulled = n.frustumCulled = false; this.far.add(m); this.mirrorScene.add(n)
+    this.landInView = visibleGrid(g, cols, rows, cols / 32, 8, true)
+    const m = new T.Mesh(g, [near]), n = new T.Mesh(g, [far]); m.frustumCulled = n.frustumCulled = false; this.far.add(m); this.mirrorScene.add(n)
   }
 
   /** Water, ice when it is cold for long, a crust of salt when it has boiled away. */
@@ -256,7 +262,8 @@ void main() {
   if (wet > .01) { vec3 r = reflect(v, normalize(mix(vec3(0., 1., 0.), n, .25))); r.y = abs(r.y); float f = .03 + .97 * pow(1. - clamp(-v.y, 0., 1.), 5.); c += wet * skyAt(r) * f * .8; for (int k = 0; k < 3; k++) { vec3 h = normalize(uWay[k] - v); c += wet * uFall[k] * pow(max(0., dot(h, n)), 90.) * .35; } }
   gl_FragColor = vec4(c, 1.);
 }` })
-    const mesh = new T.Mesh(sand, ground); mesh.frustumCulled = false; this.near.add(mesh); this.things.push(sand, ground)
+    this.shoreInView = visibleGrid(sand, n, n, 20, 20)
+    const mesh = new T.Mesh(sand, [ground]); mesh.frustumCulled = false; this.near.add(mesh); this.things.push(sand, ground)
 
     const stone = new T.ShaderMaterial({ uniforms: this.uniforms, vertexShader: solid, fragmentShader: `${head}
 void main() {

@@ -164,14 +164,14 @@ export function EarthWorld({ controls }: { controls: ExperienceControls }) {
   return (
     <WorldStage id="earth-spin-orbit" label={tx('歪着转的地球')} controls={controls} shade="ends">
       <Scene view={view} live={live} labels={labels} reset={reset} still={still} words={words} onTick={tick} onPick={pick} onState={setStatus} onHand={() => { touched.current = true }} bridge={bridge} />
-      <div className="eo-labels" data-mode={mode} data-experience-overlay="true">
+      <div className="eo-labels" data-mode={mode} data-tilted={(mode === 'year' && !natural) || undefined} data-experience-overlay="true">
         {mode === 'day' && !opening && <span key="spot" className="eo-spot" ref={label('spot', { spot, first: 1 })}><i />{nameOf(spot)}</span>}
         {mode === 'clocks' && CITIES.map(c => { const w = wallClock(epoch, c); return (
           <span key={c.id} className="eo-city" data-night={lookAtSun(c.lat, c.lon, sun).alt < 0 || undefined} data-star={(face === 'west' && c.id === 'kashgar') || (face === 'dates' && (c.id === 'kiritimati' || c.id === 'pagopago')) || undefined}
             ref={label(c.id, { spot: c, first: (c.first ?? 0) + (face === 'west' && c.id === 'kashgar' ? 9 : 0) + (face === 'dates' && c.id === 'pagopago' ? 9 : 0) })}><i />{tx(c.name)} <b>{clockText(w)}</b>{face === 'dates' && <small>{english ? w.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }) : `${w.getUTCDate()} 日`}</small>}</span>
         ) })}
         {mode === 'year' && ([['dec', '一月初，离太阳最近'], ['mar', '三月，春分'], ['jun', '七月初，离太阳最远'], ['sep', '九月，秋分']] as [Season, string][]).map(([id, text]) => (
-          <button key={id} type="button" className="eo-season" ref={label(id, { season: id })} onClick={() => { setPlaying(false); const e = extremes(year), s = seasons(year); go(id === 'dec' ? e.near : id === 'jun' ? e.far : s[id]) }}><span>{tx(text)}</span></button>
+          <button key={id} type="button" className="eo-season" data-season={id} ref={label(id, { season: id })} onClick={() => { setPlaying(false); const e = extremes(year), s = seasons(year); go(id === 'dec' ? e.near : id === 'jun' ? e.far : s[id]) }}><span>{tx(text)}</span></button>
         ))}
         {mode === 'year' && <Tip tilt={tilt} text={natural && !moving ? tx('拖我') : ''} name={tx('地轴歪多少度')} refer={label('tip')}
           onDrag={(x, y) => { const to = bridge.current?.tiltAt(x, y); if (to === undefined) return; tiltTo.current = null; const snapped = to < 2 ? 0 : Math.abs(to - TILT) < 1 ? TILT : to; live.current.tilt = snapped; setTilt(snapped) }}

@@ -5,7 +5,7 @@ import { useIncomingShareState, useShareableState } from '~/components/experienc
 import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
-import { gaugeWithout, jiangnan, lap, modelNames, places, rainOn, shareLeft, type ModelId } from './model'
+import { gaugeWithout, jiangnan, lap, places, rainOn, shareLeft, type ModelId } from './model'
 import type { Shot } from './Rig'
 import { Scene, type Gauge } from './Scene'
 import { YearChart } from './YearChart'
@@ -21,7 +21,8 @@ type Run = (typeof runs)[number]
 
 const shots: Record<Exclude<ModeId, 'lap'>, Shot> = {
   look: { lon: 98, lat: 25, distance: 36, tilt: 14, facing: 0 },
-  press: { lon: 96, lat: 29, distance: 11.8, tilt: 40, facing: 6, upright: { lon: 103, lat: 24, distance: 14.6, tilt: 32, facing: 0 } },
+  // low, from the south: the front of the plateau like a wall, and Jiangnan beside it; on a phone Jiangnan in front and the wall behind
+  press: { lon: 98.5, lat: 29, distance: 9, tilt: 60, facing: -26, tall: 44, dawn: 34, upright: { lon: 109.5, lat: 28, distance: 7.2, tilt: 58, facing: -60 }, flat: { lon: 99, lat: 29.5, distance: 9.4 }, short: { nudge: [0, .1] }, low: { distance: 11.5, nudge: [.15, -.06] } },
   year: { lon: 106, lat: 25, distance: 14, tilt: 26, facing: 0, upright: { lon: 105, lat: 12, distance: 15, tilt: 14 }, flat: { lon: 112 } },
   south: { lon: 117.4, lat: 33.4, distance: 5.8, tilt: 50, facing: -10, upright: { lat: 29.8, distance: 6.2 }, flat: { lon: 119.4, lat: 34.6, distance: 6.4 } },
 }
@@ -78,12 +79,14 @@ export function NoTibet({ controls }: { controls: ExperienceControls }) {
 
   const enter = (next: ModeId) => {
     setMode(next)
-    if (next === 'press') { setPress(0); setPressing(0); window.setTimeout(() => setPressing(1), 1500) }
+    if (next === 'press') { setPress(0); setPressing(0) }
     if (next === 'year') { setPress(press > .5 ? 1 : 0); setPlaying(true) }
     if (next === 'south') setPress(1)
     if (next === 'look' || next === 'lap') setPress(0)
   }
   const toggle = () => setPressing(pressing !== 0 ? 0 : press > .5 ? -1 : 1)
+  // The hand on the plateau pushes for as long as it stays there; on flat ground it lifts the plateau again.
+  const lean = (down: boolean) => setPressing(down ? press > .97 ? -1 : 1 : 0)
 
   const here = lap[stop]!
   const stopText: Partial<Record<(typeof lap)[number]['id'], [string, string]>> = {
@@ -132,10 +135,10 @@ export function NoTibet({ controls }: { controls: ExperienceControls }) {
       <Scene
         wish={{ press: mode === 'look' || mode === 'lap' ? 0 : press, month: nowMonth, running: yearRuns, model, bare: mode === 'south' && run === 'bare' ? 1 : 0 }}
         shot={shot} shotKey={`${mode} ${mode === 'lap' ? stop : ''} ${view}`} beside={mode === 'look'} drift={mode === 'look'}
-        clouds={mode === 'lap' ? 0 : mode === 'south' ? 0 : 1} wind={!wind || mode === 'lap' || mode === 'south' ? 0 : mode === 'look' ? .55 : .8}
+        clouds={mode === 'lap' ? 0 : mode === 'south' ? 0 : 1} wind={!wind || mode === 'lap' || mode === 'south' ? 0 : mode === 'look' ? .55 : mode === 'press' ? 1 : .8}
         near={mode === 'south'} gauges={gauges} gaugeScale={mode === 'lap' ? 2.6 : 1} parallel={mode === 'lap'}
-        names={mode === 'lap' || mode === 'south' ? [] : [{ lon: 89, lat: 33.5, text: tx('青藏高原') }, { lon: 117.5, lat: 29.5, text: tx('江南'), value: mode === 'look' ? undefined : fill(tx('每天 {n} 毫米'), { n: today.toFixed(1) }) }]}
-        clock={clock} onPlateau={mode === 'press' ? toggle : undefined}
+        names={mode === 'lap' || mode === 'south' ? [] : [{ lon: 89, lat: 33.5, text: tx('青藏高原'), value: mode === 'press' && press < .03 && pressing === 0 ? tx('按住，往下压') : undefined, ask: true }, { lon: 117.5, lat: 29.5, text: tx('江南'), value: mode === 'look' ? undefined : fill(tx('每天 {n} 毫米'), { n: today.toFixed(1) }) }]}
+        clock={clock} onPlateau={mode === 'press' ? lean : undefined} curtain={mode === 'press' ? 1 : 0}
       />
 
       {mode === 'look' && (
@@ -160,7 +163,7 @@ export function NoTibet({ controls }: { controls: ExperienceControls }) {
           <WorldTitle title={fill(tx('江南每天的雨：{a} → {b} 毫米'), { a: pair.now.daily[at]!.toFixed(1), b: pair.flat.daily[at]!.toFixed(1) })} text={why[season]} />
           <Transport label={tx('把高原按下去')} value={press} onChange={value => { setPressing(0); setPress(value) }} playing={pressing !== 0} onPlay={toggle}
             playLabel={press > .5 ? tx('抬起来') : tx('按下去')} start={tx('今天')} end={tx('压到 500 米')}
-            note={tx('实验把亚洲别的高山也一起压到 500 米。只模拟了两头，中间是过渡。')} />
+            note={tx('高度放大了 44 倍。实验把亚洲别的高山也一起压到 500 米；只模拟了两头，中间是过渡。')} />
         </>
       )}
 
@@ -171,7 +174,7 @@ export function NoTibet({ controls }: { controls: ExperienceControls }) {
           <Card kicker={tx('江南平均每天的雨，毫米')} title={monthName}>
             <YearChart now={pair.now.daily} flat={pair.flat.daily} clock={clock} months={months} label={tx('江南平均每天的雨，毫米')} names={[tx('有高原'), tx('没有高原')]} />
             <div className="nt-pick" role="group" aria-label={tx('换一个气候模式')}>
-              {(['fio', 'fgoals'] as const).map(id => <button key={id} type="button" aria-pressed={model === id} onClick={() => setRun(id)}>{modelNames[id]}</button>)}
+              {(['fio', 'fgoals'] as const).map(id => <button key={id} type="button" aria-pressed={model === id} onClick={() => setRun(id)}>{tx(id === 'fio' ? '模拟一' : '模拟二')}</button>)}
             </div>
           </Card>
           <Transport label={tx('月份')} value={month} max={11.99} step={0.01} onChange={value => { setPlaying(false); setMonth(value) }} playing={playing} onPlay={() => setPlaying(!playing)}
@@ -183,7 +186,7 @@ export function NoTibet({ controls }: { controls: ExperienceControls }) {
         <>
           <Tabs label={tx('选一次模拟')} value={run} onChange={setRun} tabs={[{ id: 'fio', label: tx('模拟一') }, { id: 'fgoals', label: tx('模拟二') }, { id: 'bare', label: tx('全球都没有山') }]} />
           <WorldTitle title={run === 'bare' ? tx('最极端的一次：变成草原') : tx('少三分之一，还不是沙漠')} text={tx('水柱是一年的雨，橙圈以下算沙漠。')} />
-          <Card kicker={run === 'bare' ? 'FAMOUS' : modelNames[model]} title={run === 'bare' ? tx('只剩 200–400 毫米') : fill(tx('一年的雨少 {n}%'), { n: left })}>
+          <Card kicker={run === 'bare' ? tx('全球都没有山') : tx(run === 'fio' ? '模拟一' : '模拟二')} title={run === 'bare' ? tx('只剩 200–400 毫米') : fill(tx('一年的雨少 {n}%'), { n: left })}>
             {run === 'bare' ? (
               <>
                 <p>{tx('这次模拟把全世界的山都抹平，网格也粗得多。从北非到中国东部连成一条旱带，江南落在半干旱的一段。')}</p>
@@ -206,7 +209,7 @@ export function NoTibet({ controls }: { controls: ExperienceControls }) {
         { id: 'year', label: tx('走一年'), icon: CalendarBlank },
         { id: 'south', label: tx('去江南'), icon: Drop },
       ]} />
-      <Hint>{mode === 'press' ? tx('点一下高原也能按') : tx('拖动 · 滚轮或双指缩放')}</Hint>
+      <Hint>{mode === 'press' ? tx('按住高原，往下压') : tx('拖动 · 滚轮或双指缩放')}</Hint>
       <Tools>
         {(mode === 'look' || mode === 'press' || mode === 'year') && <Tool icon={WindIcon} label={tx('显示风')} pressed={wind} onClick={() => setWind(!wind)} />}
         <Tool icon={ArrowCounterClockwise} label={tx('复位')} onClick={() => setView(count => count + 1)} />

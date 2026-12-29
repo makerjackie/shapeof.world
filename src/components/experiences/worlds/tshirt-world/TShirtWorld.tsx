@@ -1,916 +1,240 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowCounterClockwise, Play, Pause, X, CaretDown } from '@phosphor-icons/react';
-import type { ExperienceControls } from '~/components/ExperienceShell';
-import { useExperienceI18n } from '~/i18n/experience';
-import { useI18n } from '~/i18n';
-import { useWorldReducedMotion } from '~/lib/world-motion';
-import { GhostHint } from '~/components/experiences/GhostHint';
-import { GuideTour, type GuideStagePlan } from '~/components/experiences/GuideTour';
-import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode';
-import { useRegisterExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities';
-import { WorldTitle } from '~/components/experiences/world-ui';
-import {
-	BATCH,
-	DEFAULT_ECONOMY,
-	ROLES,
-	buildingFunding,
-	cashAtDay,
-	economyAccount,
-	type EconomyParams,
-	type RoleId,
-} from './economy-model';
-import { Building, EconomyTown, MoneyRibbon, PersonGlyph, type TownNode } from './visuals/EconomyTown';
-import './styles/TShirtWorld.css';
+import { ArrowCounterClockwise, HandCoins, Info, Scissors, Tag, TShirt } from '@phosphor-icons/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import type { ExperienceControls } from '~/components/ExperienceShell'
+import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
+import { Action, StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useI18n } from '~/i18n'
+import { decodeShareState, SHARE_STATE_PARAM, withShareState } from '~/lib/share-state'
+import { useWorldReducedMotion } from '~/lib/world-motion'
+import { shareAt } from './cloth'
+import { PART, PIECE, say, stepName, tell, type Locale } from './copy'
+import { Facts } from './Facts'
+import { MORE, OTHERS, priceAt } from './layout'
+import { BASE, euro, FAIR, GROUPS, PRICE, raise, sum, TOP, type Group } from './model'
+import { ClothScene, type Spots } from './scene'
+import { chalked, done, enter, LEAST, MOST, priced, publish, restore, START, STEPS, type State, type StepId } from './state'
+import './styles/TShirtWorld.css'
 
-type View = 'network' | 'factory' | 'cash' | 'profit';
-const VIEWS = [
-	{ id: 'network', label: '钱的流向' },
-	{ id: 'factory', label: '打开工厂' },
-	{ id: 'cash', label: '订单与垫资' },
-	{ id: 'profit', label: '利润与建楼' },
-] as const;
-const percent = (n: number) => `${Math.round(n * 100)}%`;
-const OPENING = [
-	{ title: '先看一件 T 恤。', body: '一张价签，背后是多少人的收入？' },
-	{ title: '你付款，商店有了收入。', body: '跟着这笔钱，走到柜台后面。' },
-	{ title: '商店的钱，流进工厂。', body: '一部分收入用来采购成衣，成为制衣厂的收入。' },
-	{ title: '工厂里，是一个个领工资的人。', body: '其中一部分，成了工人、技术员与高管的工资。' },
-	{ title: '再往前，还有面料和棉花。', body: '制衣厂买面料，纺织厂买棉花。一笔成本，是另一家的收入。' },
-	{ title: '一件衣服，连起一座小镇。', body: '工资进入家庭，借款连接银行，利润留存或分红。点开建筑，继续追。' },
-] as const;
-const OPENING_PLAN: GuideStagePlan = OPENING.map(() => ({
-	position: 'top-left',
-	mobilePosition: 'top-left',
-	motion: 'fade',
-	tone: 'light',
-	treatment: 'caption',
-	width: 'wide',
-}));
+const ID = 'tshirt-world'
+const CHAPTER = { shirt: 'guess', guess: 'guess', split: 'cut', raise: 'price', wage: 'wage' } as const
+type Chapter = (typeof CHAPTER)[StepId]
+type Mark = Group | 'worker' | 'band' | 'chalk' | 'guess'
+const GROUP_IDS = Object.keys(GROUPS) as Group[]
 
 export function TShirtWorld({ controls }: { controls: ExperienceControls }) {
-	const tx = useExperienceI18n(),
-		{ locale } = useI18n(),
-		reduced = useWorldReducedMotion();
-	useRegisterExperienceCapabilities('tshirt-world', { supportsImmersive: true });
-	const root = useRef<HTMLDivElement>(null);
-	const { storyMode, enterFree, enterStory } = useStoryFreeMode('tshirt-world');
-	const [openingStep, setOpeningStep] = useState(0);
-	const [view, setView] = useState<View>('network');
-	const [plant, setPlant] = useState<'factory' | 'textile'>('factory');
-	const [params, setParams] = useState<EconomyParams>(DEFAULT_ECONOMY);
-	const [batch, setBatch] = useState(false);
-	const [goods, setGoods] = useState(false);
-	const [paused, setPaused] = useState(false);
-	const [compact, setCompact] = useState(false);
-	const [active, setActive] = useState<TownNode | null>(null);
-	const [salaryMode, setSalaryMode] = useState<'person' | 'total'>('person');
-	const [factoryTab, setFactoryTab] = useState<'wages' | 'costs'>('wages');
-	const [role, setRole] = useState<RoleId>('workers');
-	const [day, setDay] = useState(0);
-	const [clockPlaying, setClockPlaying] = useState(false);
-	const [loanShare, setLoanShare] = useState(0.7);
-	const [notes, setNotes] = useState(false);
-	const a = useMemo(() => economyAccount(params), [params]);
-	const openingAccount = useMemo(() => economyAccount(DEFAULT_ECONOMY), []);
-	const cash = cashAtDay(a, day),
-		building = buildingFunding(a, loanShare);
-	const isTextile = plant === 'textile';
-	const selectedPlant = isTextile ? a.textile : a;
-	const selectedRole = ROLES.find((r) => r.id === role)!;
-	const currency = (value: number, digits = 0) =>
-		new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
-			style: 'currency',
-			currency: 'CNY',
-			currencyDisplay: 'narrowSymbol',
-			minimumFractionDigits: digits,
-			maximumFractionDigits: digits,
-		}).format(value);
-	const shortMoney = (value: number) =>
-		locale === 'zh' && Math.abs(value) >= 10000
-			? `${value < 0 ? '−' : ''}¥${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(Math.abs(value) / 10000)}${tx('万')}`
-			: locale === 'en' && Math.abs(value) >= 100000
-				? `${value < 0 ? '−' : ''}¥${(Math.abs(value) / 1000000).toFixed(2)}m`
-				: currency(value, Math.abs(value) < 100 ? 2 : 0);
-	const amount = (value: number) => (batch ? shortMoney(value) : currency(value / BATCH, 2));
-	const flowMoney = (unit: number) => (batch ? shortMoney(unit * BATCH) : currency(unit, unit < 10 ? 2 : 0));
-	const interact = () => controls.registerInteraction();
-	const openingSteps = useMemo(
-		() =>
-			OPENING.map((step, index) => ({
-				...step,
-				durationMs: index === 0 ? 4800 : 6400,
-				action: () => {
-					enterStory();
-					setOpeningStep(index);
-					setView('network');
-					setActive(null);
-					setGoods(false);
-					setClockPlaying(false);
-				},
-			})),
-		[enterStory],
-	);
-	useEffect(() => {
-		if (new URLSearchParams(window.location.search).get('capture') === '1') enterFree();
-	}, [enterFree]);
-	const change = (key: keyof EconomyParams, value: number) => {
-		setParams((p) => ({ ...p, [key]: value }));
-		interact();
-	};
-	const navigate = (next: View) => {
-		setView(next);
-		setActive(null);
-		setClockPlaying(false);
-		interact();
-	};
-	const node = (id: TownNode) => {
-		enterFree();
-		interact();
-		if (id === 'factory' || id === 'textile') {
-			setPlant(id);
-			setView('factory');
-			setFactoryTab('wages');
-			setActive(id);
-		} else if (id === 'bank') {
-			setView('cash');
-			setActive(id);
-		} else if (id === 'owners') {
-			setView('profit');
-			setActive(id);
-		} else if (id === 'people') {
-			setPlant('factory');
-			setView('factory');
-			setFactoryTab('wages');
-			setActive(id);
-		} else setActive((current) => (current === id ? null : id));
-	};
-	const reset = () => {
-		setParams({ ...DEFAULT_ECONOMY, salaries: { ...DEFAULT_ECONOMY.salaries } });
-		setDay(0);
-		setClockPlaying(false);
-		setLoanShare(0.7);
-		interact();
-	};
-	useEffect(() => {
-		const el = root.current;
-		if (!el) return;
-		const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 740));
-		observer.observe(el);
-		return () => observer.disconnect();
-	}, []);
-	useEffect(() => {
-		if (!clockPlaying) return;
-		let frame = 0,
-			last = 0;
-		const tick = (now: number) => {
-			if (last && !document.hidden) setDay((d) => Math.min(120, d + Math.min(0.1, (now - last) / 1000) * 7));
-			last = now;
-			frame = requestAnimationFrame(tick);
-		};
-		frame = requestAnimationFrame(tick);
-		return () => cancelAnimationFrame(frame);
-	}, [clockPlaying]);
-	useEffect(() => {
-		if (day >= 120) setClockPlaying(false);
-	}, [day]);
-	const slider = (label: string, value: number, min: number, max: number, step: number, onChange: (v: number) => void, display: string) => (
-		<label className="et-slider">
-			<span>
-				{tx(label)}
-				<output>{display}</output>
-			</span>
-			<input
-				aria-label={tx(label)}
-				type="range"
-				min={min}
-				max={max}
-				step={step}
-				value={value}
-				onChange={(e) => onChange(Number(e.target.value))}
-			/>
-		</label>
-	);
-	const closeLabel = tx('返回全链条');
-	const costs = isTextile ? a.textile.costs : a.costs;
-	const rows = selectedPlant.roles;
-	const maxWage = Math.max(...rows.map((r) => (salaryMode === 'person' ? r.pay : r.total)));
+  const { locale } = useI18n()
+  return <Table key={locale} locale={locale === 'zh' ? 'zh' : 'en'} controls={controls} />
+}
 
-	return (
-		<div
-			ref={root}
-			lang={locale === 'zh' ? 'zh-CN' : 'en'}
-			className={`tshirt-economy et-view-${view}${paused || reduced ? ' et-paused' : ''}${storyMode ? ' et-story' : ''}`}
-			data-view={view}
-			data-opening-step={storyMode ? openingStep : 'free'}
-			onKeyDown={(e) => {
-				if (e.key === 'Escape') {
-					if (notes) setNotes(false);
-					else if (view !== 'network') navigate('network');
-					else setActive(null);
-				}
-			}}
-		>
-			<div className="et-ambient" aria-hidden="true" />
-			{!storyMode && view === 'network' && !reduced && (
-				<GhostHint worldId="tshirt-world" gesture={{ type: 'tap', target: '[data-town-node="factory"]', label: '点开工厂，看钱怎么分' }} />
-			)}
-			{!storyMode && (
-				<>
-					<WorldTitle
-						kicker={tx('一件 T 恤里的经济')}
-						title={tx(
-							view === 'network'
-								? '买件 T 恤，钱去哪了？'
-								: view === 'factory'
-									? '同一家工厂，不同的收入。'
-									: view === 'cash'
-										? !cash.produced
-											? '先买面料，再等货款。'
-											: cash.settled
-												? '货款到账，还剩多少？'
-												: '衣服已交，钱还在路上。'
-										: '留下的钱，变成什么？',
-						)}
-					/>
-					<div className="et-top-actions" data-experience-overlay="true">
-						<button
-							className="et-assumptions"
-							onClick={() => {
-								setNotes(true);
-								interact();
-							}}
-						>
-							{tx('示意账本')}
-							<CaretDown size={12} />
-						</button>
-						{(view === 'network' || view === 'factory') && (
-							<div className="et-scale" aria-label={tx('金额尺度')}>
-								<button
-									aria-pressed={!batch}
-									onClick={() => {
-										setBatch(false);
-										interact();
-									}}
-								>
-									{tx('每件')}
-								</button>
-								<button
-									aria-pressed={batch}
-									onClick={() => {
-										setBatch(true);
-										interact();
-									}}
-								>
-									{tx('整批 10 万件')}
-								</button>
-							</div>
-						)}
-					</div>
-				</>
-			)}
+function Table({ locale, controls }: { locale: Locale; controls: ExperienceControls }) {
+  const line = useCallback((zh: string, en: string) => (locale === 'zh' ? zh : en), [locale])
+  const incoming = useIncomingShareState(), reduced = useWorldReducedMotion()
+  const [s, set] = useState(() => restore(incoming))
+  const [facts, inspect] = useState(false)
+  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), scene = useRef<ClothScene | null>(null)
+  const marks = useRef<Partial<Record<Mark, HTMLElement | null>>>({}), tag = useRef<HTMLDivElement>(null), tape = useRef<HTMLDivElement>(null), string = useRef<SVGGElement>(null)
+  const spots = useRef<Spots | null>(null), held = useRef<number | null>(null), latest = useRef(s)
+  latest.current = s
 
-			<div inert={view !== 'network'} className={`et-map-layer${view !== 'network' ? ' is-background' : ''}`}>
-				<EconomyTown
-					account={storyMode ? openingAccount : a}
-					tx={tx}
-					money={storyMode ? (unit) => currency(unit, unit < 10 ? 2 : 0) : flowMoney}
-					active={active}
-					onSelect={node}
-					goods={goods}
-					paused={paused}
-					reduced={reduced}
-					compact={compact}
-					openingStep={storyMode ? openingStep : null}
-				/>
-			</div>
+  // The scene says where things lie once per frame; the words and the tag follow it without going through React.
+  const place = useCallback((now: Spots) => {
+    spots.current = now
+    const { at } = latest.current, box = root.current
+    if (!box) return
+    if (box.dataset.shape !== now.shape) box.dataset.shape = now.shape
+    const px = (n: number) => `${n.toFixed(1)}px`
+    const move = (el: HTMLElement | null | undefined, x: number, y: number, rest = '') => { if (el) { const to = `translate(${px(x)}, ${px(y)})${rest}`; if (el.style.transform !== to) el.style.transform = to } }
+    const put = (id: Mark, point: readonly [number, number] | null | undefined, rest: string) => { if (point) move(marks.current[id], point[0], point[1], rest) }
+    for (const id of GROUP_IDS) put(id, now.piece[id], ' translate(-50%, -50%)')
+    put('band', now.band, ' translate(-100%, -50%)')
+    put('worker', now.strip, now.strip[0] < 64 ? ` translateX(${px(-now.strip[0] + 10)})` : ' translateX(-50%)')
+    if (at === 'guess') {
+      const { at: [x, y], n, turn, edge } = now.chalk, gap = now.shape === 'wide' ? 54 : 47, room = now.shape === 'wide' ? 150 : 96
+      // Beside the chalk on the shop's side, or on the other side once there is too little cloth left.
+      const side = x + gap + room > Math.min(edge, now.w) ? -1 : 1
+      move(marks.current.chalk, x, y, ` rotate(${turn.toFixed(1)}deg)`)
+      // On that other side it moves in closer, or it hangs over the edge of the shirt on a phone.
+      const off = side > 0 ? gap : -(gap - (latest.current.told ? 24 : 6))
+      move(marks.current.guess, x + n[0] * off, y + n[1] * off, side > 0 ? ' translate(0, -50%)' : ' translate(-100%, -50%)')
+    }
+    move(tag.current, now.tag[0], now.tag[1], ` rotate(${now.turn.toFixed(1)}deg)`)
+    if (tag.current) tag.current.style.opacity = now.show.toFixed(2)
+    if (string.current) {
+      // A cotton thread: it hangs a little slack and lies on the table, so it has a shadow beside it.
+      const [a, b] = now.tie, [x, y] = now.tag, long = Math.hypot(x - a, y - b), sag = long * 0.16, mid = [(a + x) / 2 + (y - b) * 0.12, (b + y) / 2 + sag]
+      const d = `M${a.toFixed(1)} ${b.toFixed(1)}Q${mid[0].toFixed(1)} ${mid[1].toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`
+      if (string.current.dataset.d !== d) { string.current.dataset.d = d; for (const path of string.current.children) path.setAttribute('d', d) }
+      string.current.style.opacity = now.show.toFixed(2)
+    }
+    if (tape.current && at === 'raise') {
+      const { x, low, high } = now.tape, stamp = `${px(x)} ${px(high)} ${px(low - high)}`
+      if (tape.current.dataset.stamp !== stamp) { tape.current.dataset.stamp = stamp; tape.current.style.transform = `translate(${px(x)}, ${px(high)}) translateX(-50%)`; tape.current.style.setProperty('--long', px(low - high)); tape.current.style.setProperty('--euro', px((low - high) / (TOP - PRICE))) }
+    }
+  }, [])
 
-			{!storyMode && view === 'network' && (
-				<>
-					<div className="et-legend" data-experience-overlay="true">
-						<button
-							aria-pressed={!goods}
-							onClick={() => {
-								setGoods(false);
-								interact();
-							}}
-						>
-							<i className="et-dot gold" />
-							{tx('钱往回走')}
-						</button>
-						<button
-							aria-pressed={goods}
-							onClick={() => {
-								setGoods(true);
-								interact();
-							}}
-						>
-							<i className="et-dot mint" />
-							{tx('货往前走')}
-						</button>
-						<button
-							className="et-pause"
-							aria-label={tx(paused ? '播放流动' : '暂停流动')}
-							onClick={() => {
-								setPaused(!paused);
-								interact();
-							}}
-						>
-							{paused ? <Play size={13} /> : <Pause size={13} />}
-						</button>
-					</div>
-					{active && (
-						<aside className="et-node-account" data-experience-overlay="true">
-							<button className="et-close" aria-label={tx('关闭账本')} onClick={() => setActive(null)}>
-								<X size={16} />
-							</button>
-							<p>{tx(active === 'retail' ? '品牌与商店' : active === 'farm' ? '棉农与轧花' : '更多服务业')}</p>
-							{active === 'retail' ? (
-								<>
-									<strong>{amount(a.retailRevenue)}</strong>
-									<span>{tx('销售收入')}</span>
-									<div className="et-mini-ledger">
-										{Object.entries(a.retailCosts).map(([key, value]) => (
-											<div key={key}>
-												<span>
-													{tx(
-														(
-															{
-																procurement: '采购成衣',
-																wages: '税前工资',
-																channels: '渠道与房租',
-																marketing: '广告营销',
-																logistics: '物流',
-															} as Record<string, string>
-														)[key],
-													)}
-												</span>
-												<b>{amount(value)}</b>
-											</div>
-										))}
-										<div className={a.retailResidual < 0 ? 'negative' : 'positive'}>
-											<span>{tx('零售经营结余')}</span>
-											<b>{amount(a.retailResidual)}</b>
-										</div>
-									</div>
-									{slider(
-										'正价售罄率',
-										params.fullPriceShare,
-										0,
-										1,
-										0.05,
-										(v) => change('fullPriceShare', v),
-										percent(params.fullPriceShare),
-									)}
-									<small>{tx('余货均按 40 元清仓；零售结余未扣税费与折旧。')}</small>
-								</>
-							) : active === 'farm' ? (
-								<>
-									<strong>{amount(600000)}</strong>
-									<span>{tx('皮棉销售收入')}</span>
-									<div className="et-mini-ledger">
-										<div>
-											<span>{tx('种植、土地与轧花')}</span>
-											<b>{amount(350000)}</b>
-										</div>
-										<div>
-											<span>{tx('劳动报酬')}</span>
-											<b>{amount(150000)}</b>
-										</div>
-										<div>
-											<span>{tx('经营结余')}</span>
-											<b>{amount(100000)}</b>
-										</div>
-									</div>
-									<small>{tx('合并种植与轧花，未扣税费及折旧。')}</small>
-								</>
-							) : (
-								<>
-									<strong>{amount(3800000 + a.benefits + a.overhead)}</strong>
-									<span>{tx('图中已展开的收入')}</span>
-									<small>{tx('服务商还会支付自己的工资和供应商。这张图没有把它们再拆一遍。')}</small>
-								</>
-							)}
-						</aside>
-					)}
-					<div className="et-map-control" data-experience-overlay="true">
-						{slider('T 恤正价', params.retailPrice, 60, 180, 5, (v) => change('retailPrice', v), currency(params.retailPrice))}
-						<button className="et-enter-factory" onClick={() => node('factory')}>
-							{tx('进工厂看工资')}
-							<ArrowRight size={17} />
-						</button>
-					</div>
-				</>
-			)}
+  useEffect(() => {
+    if (!canvas.current) return
+    let cloth: ClothScene
+    try { cloth = new ClothScene(canvas.current, latest.current, { onFrame: place, onReady: () => root.current?.setAttribute('data-ready', '') }, reduced) } catch (error) { console.warn('tshirt-world', error); root.current?.setAttribute('data-plain', ''); return }
+    scene.current = cloth
+    return () => { scene.current = null; cloth.dispose() }
+    // The scene is made once; later changes go through set().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place])
+  useEffect(() => { scene.current?.setStill(reduced) }, [reduced])
+  useLayoutEffect(() => { scene.current?.set(s) }, [s])
+  useShareCapture(useCallback(() => scene.current?.capture() ?? null, []))
 
-			{view === 'factory' && (
-				<section className="et-detail et-factory-detail" aria-label={tx('工厂账本')}>
-					<div className="et-plant-stage">
-						<div className="et-plant-select" data-experience-overlay="true">
-							<button
-								aria-pressed={!isTextile}
-								onClick={() => {
-									setPlant('factory');
-									interact();
-								}}
-							>
-								{tx('制衣厂')}
-							</button>
-							<button
-								aria-pressed={isTextile}
-								onClick={() => {
-									setPlant('textile');
-									interact();
-								}}
-							>
-								{tx('纺织厂')}
-							</button>
-						</div>
-						<svg className="et-open-factory" viewBox="0 0 440 330" aria-label={tx('工厂与它的员工')}>
-							<g transform="translate(205,175) scale(1.2)">
-								<Building kind={plant} open color="#719e91" />
-							</g>
-							{rows.map((group, g) =>
-								Array.from({ length: group.count }, (_, i) => (
-									<PersonGlyph
-										key={`${group.id}-${i}`}
-										color={group.color}
-										x={40 + ((i + rows.slice(0, g).reduce((n, r) => n + r.count, 0)) % 20) * 18}
-										y={245 + Math.floor((i + rows.slice(0, g).reduce((n, r) => n + r.count, 0)) / 20) * 14}
-										scale={0.38}
-									/>
-								)),
-							)}
-						</svg>
-						<div className="et-plant-total">
-							<div>
-								<strong>
-									{rows.reduce((s, r) => s + r.count, 0)}
-									<small>{tx('人')}</small>
-								</strong>
-								<span>{tx('一个生产月')}</span>
-							</div>
-							<div>
-								<strong>{shortMoney(selectedPlant.payroll)}</strong>
-								<span>{tx('税前工资总额')}</span>
-							</div>
-						</div>
-						<div className="et-cost-strip" aria-label={tx('收入分解')}>
-							{costs
-								.filter((c) => c.amount > 0)
-								.map((c) => (
-									<i key={c.id} style={{ flex: c.amount, background: c.color }} title={`${tx(c.label)} ${amount(c.amount)}`} />
-								))}
-						</div>
-						<div className="et-plant-profit">
-							<span>{tx('每件净利润')}</span>
-							<b className={selectedPlant.netProfit < 0 ? 'negative' : ''}>{currency(selectedPlant.netProfit / BATCH, 2)}</b>
-							<span>{tx('买方支付')}</span>
-							<b>{currency(selectedPlant.revenue / BATCH, 2)}</b>
-						</div>
-						{!isTextile && (
-							<div className="et-factory-price" data-experience-overlay="true">
-								{slider('成衣出厂价', params.factoryPrice, 24, 40, 1, (v) => change('factoryPrice', v), currency(params.factoryPrice))}
-							</div>
-						)}
-						<button
-							className="et-link"
-							data-experience-overlay="true"
-							onClick={() => {
-								interact();
-								setFactoryTab(factoryTab === 'wages' ? 'costs' : 'wages');
-							}}
-						>
-							{tx(factoryTab === 'wages' ? '展开全部成本' : '回到工资分配')}
-							<ArrowRight size={15} />
-						</button>
-					</div>
-					<div className="et-plant-ledger">
-						<div className="et-panel-title">
-							<h2>{tx(factoryTab === 'wages' ? '工资发给谁？' : '收入怎样变成利润？')}</h2>
-							{factoryTab === 'wages' && (
-								<div className="et-scale" data-experience-overlay="true">
-									<button
-										aria-pressed={salaryMode === 'person'}
-										onClick={() => {
-											setSalaryMode('person');
-											interact();
-										}}
-									>
-										{tx('按人均')}
-									</button>
-									<button
-										aria-pressed={salaryMode === 'total'}
-										onClick={() => {
-											setSalaryMode('total');
-											interact();
-										}}
-									>
-										{tx('按总额')}
-									</button>
-								</div>
-							)}
-						</div>
-						{factoryTab === 'wages' ? (
-							<>
-								<p className="et-chart-unit">{tx(salaryMode === 'person' ? '条长 = 一个人的税前月薪' : '条长 = 这一组人的工资总额')}</p>
-								<div className="et-wage-rows">
-									{rows.map((r) => (
-										<button
-											key={r.id}
-											className={`et-wage-row${(!isTextile && role === r.id) || (isTextile && r.id === 'textile-workers') ? ' is-active' : ''}`}
-											onClick={() => {
-												if (!isTextile) setRole(r.id as RoleId);
-												interact();
-											}}
-										>
-											<div className="et-wage-label">
-												<span>
-													<i style={{ background: r.color }} />
-													{tx(r.label)}
-													<small>
-														{r.count} {tx(r.count === 1 ? '位' : '人')}
-													</small>
-												</span>
-												<strong>{currency(salaryMode === 'person' ? r.pay : r.total)}</strong>
-											</div>
-											<div className="et-wage-track">
-												<MoneyRibbon width={((salaryMode === 'person' ? r.pay : r.total) / maxWage) * 100} color={r.color} />
-											</div>
-											<span className="et-wage-math">
-												{r.count} × {currency(r.pay)} = {currency(r.total)}
-											</span>
-										</button>
-									))}
-								</div>
-								<div className="et-wage-adjust" data-experience-overlay="true">
-									{isTextile
-										? slider(
-												'纺织工人税前月薪',
-												params.textileWorkerPay,
-												3000,
-												8000,
-												500,
-												(v) => change('textileWorkerPay', v),
-												currency(params.textileWorkerPay),
-											)
-										: slider(
-												tx(selectedRole.label) + ' · ' + tx('税前月薪'),
-												params.salaries[role],
-												selectedRole.min,
-												selectedRole.max,
-												selectedRole.step,
-												(v) => {
-													setParams((p) => ({ ...p, salaries: { ...p.salaries, [role]: v } }));
-													interact();
-												},
-												currency(params.salaries[role]),
-											)}
-								</div>
-								<div className="et-inline-fact">
-									<span>{tx('另付雇主福利')}</span>
-									<b>{shortMoney(selectedPlant.benefits)}</b>
-									<small>{tx('假设为工资的 20%，不等于员工到手收入。')}</small>
-								</div>
-							</>
-						) : (
-							<div className="et-cost-waterfall">
-								{costs.map((c) => (
-									<div key={c.id} className="et-cost-row">
-										<span>
-											<i style={{ background: c.color }} />
-											{tx(c.label)}
-										</span>
-										<div>
-											<MoneyRibbon width={(Math.abs(c.amount) / selectedPlant.revenue) * 100} color={c.color} negative={c.amount < 0} />
-										</div>
-										<b className={c.amount < 0 ? 'negative' : ''}>{amount(c.amount)}</b>
-									</div>
-								))}
-								<p>{tx('折旧减少利润，但本次没有再付出这笔现金。')}</p>
-							</div>
-						)}
-					</div>
-				</section>
-			)}
+  // On an upright phone the shirt lies below the words, however many lines they take.
+  const words = useMemo(() => tell(s, locale), [s, locale])
+  useEffect(() => {
+    const title = root.current?.querySelector<HTMLElement>('.wk-title'), box = root.current
+    if (!title || !box) return
+    const measure = () => scene.current?.room(title.offsetTop + title.offsetHeight)
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(title); watch.observe(box)
+    return () => watch.disconnect()
+  }, [words.title, words.text])
 
-			{view === 'cash' && (
-				<section className="et-detail et-cash-detail" aria-label={tx('订单收付款')}>
-					<div className="et-order-heading">
-						<div>
-							<span>{tx('一批 10 万件')}</span>
-							<strong>{shortMoney(a.revenue)}</strong>
-							<span>{tx('合同额')}</span>
-						</div>
-						<i />
-						<div>
-							<span>{tx('整单净利润')}</span>
-							<strong className={a.netProfit < 0 ? 'negative' : 'positive'}>{shortMoney(a.netProfit)}</strong>
-						</div>
-					</div>
-					<p className="et-cash-scale">{tx('水位共用刻度：满格为合同额')}</p>
-					<div className="et-cash-scene">
-						<div className="et-cash-node et-buyer">
-							<svg viewBox="-110 -140 220 230">
-								<Building kind="retail" />
-							</svg>
-							<h3>{tx('品牌买方')}</h3>
-							<div className="et-cash-figure">
-								<span>{tx(cash.produced ? '应收货款' : '约定尾款')}</span>
-								<strong>{shortMoney(cash.produced ? cash.receivable : cash.futureBalance)}</strong>
-							</div>
-							<div className="et-tank">
-								<i style={{ height: `${((cash.produced ? cash.receivable : cash.futureBalance) / a.revenue) * 100}%` }} />
-							</div>
-						</div>
-						<div className={`et-cash-route${cash.settled ? ' is-arrived' : ''}`}>
-							<span>{tx(cash.settled ? '尾款已到账' : '等待尾款')}</span>
-							<div>
-								<i />
-								<i />
-								<i />
-							</div>
-							<small>
-								{a.paymentDay} {tx('天')}
-							</small>
-						</div>
-						<div className="et-cash-node et-cash-factory">
-							<svg viewBox="-110 -150 220 240">
-								<Building kind="factory" />
-							</svg>
-							<h3>{tx('制衣厂')}</h3>
-							<div className="et-cash-figure">
-								<span>{tx('账户现金')}</span>
-								<strong>{shortMoney(cash.cash)}</strong>
-							</div>
-							<div className="et-tank">
-								<i style={{ height: `${Math.min(100, (cash.cash / a.revenue) * 100)}%` }} />
-							</div>
-						</div>
-						<div className={`et-cash-route et-bank-route${cash.bankDebt > 0 ? ' is-borrowing' : ''}`}>
-							<span>{tx(cash.bankDebt > 0 ? '银行先垫付' : '借款已结清')}</span>
-							<div>
-								<i />
-								<i />
-								<i />
-							</div>
-						</div>
-						<div className="et-cash-node et-bank">
-							<svg viewBox="-110 -140 220 230">
-								<Building kind="bank" />
-							</svg>
-							<h3>{tx('银行')}</h3>
-							<div className="et-cash-figure">
-								<span>{tx('工厂尚欠借款')}</span>
-								<strong className={cash.bankDebt > 0 ? 'negative' : ''}>{shortMoney(cash.bankDebt)}</strong>
-							</div>
-							<div className="et-tank debt">
-								<i style={{ height: `${Math.min(100, (cash.bankDebt / a.revenue) * 100)}%` }} />
-							</div>
-						</div>
-					</div>
-					<div className="et-payment-events">
-						<div className={day >= 0 ? 'is-paid' : ''}>
-							<b>{tx('面料已付')}</b>
-							<span>{shortMoney(a.material)}</span>
-						</div>
-						<div className={cash.produced ? 'is-paid' : ''}>
-							<b>{tx(cash.produced ? '工资与运营已付' : '工资与运营待付')}</b>
-							<span>{shortMoney(a.payroll + a.benefits + a.overhead)}</span>
-						</div>
-						<div className={cash.settled ? 'is-paid' : ''}>
-							<b>{tx('整单融资成本')}</b>
-							<span>{shortMoney(a.interest)}</span>
-						</div>
-					</div>
-					<div className="et-order-controls" data-experience-overlay="true">
-						<div className="et-day-control">
-							<button
-								aria-label={tx(clockPlaying ? '暂停收付款' : '播放收付款')}
-								onClick={() => {
-									if (day >= 120) setDay(0);
-									setClockPlaying(!clockPlaying);
-									interact();
-								}}
-							>
-								{clockPlaying ? <Pause size={18} /> : <Play size={18} />}
-							</button>
-							{slider(
-								'订单日期',
-								day,
-								0,
-								120,
-								1,
-								(v) => {
-									setClockPlaying(false);
-									setDay(v);
-									interact();
-								},
-								`${Math.floor(day)} ${tx('天')}`,
-							)}
-						</div>
-						<div className="et-event-buttons">
-							{[
-								{ d: 0, label: '收定金、买面料' },
-								{ d: 30, label: '交货、发工资' },
-								{ d: a.paymentDay, label: '收尾款、结算' },
-							].map((event, i) => (
-								<button
-									key={i}
-									onClick={() => {
-										setDay(event.d);
-										setClockPlaying(false);
-										interact();
-									}}
-								>
-									{event.d} d · {tx(event.label)}
-								</button>
-							))}
-						</div>
-						<div className="et-terms">
-							{slider('买方定金', params.depositShare, 0, 0.8, 0.05, (v) => change('depositShare', v), percent(params.depositShare))}
-							{slider('尾款到账日', params.paymentDay, 30, 120, 5, (v) => change('paymentDay', v), `${params.paymentDay} ${tx('天')}`)}
-						</div>
-					</div>
-				</section>
-			)}
+  // The address follows the table, and the browser's back button undoes a step.
+  const packed = useShareableState({ state: publish(s) }), was = useRef(s.at), quiet = useRef(true)
+  useEffect(() => {
+    const path = location.pathname
+    const back = () => {
+      if (location.pathname !== path) return
+      quiet.current = true; set(restore(decodeShareState(new URL(location.href).searchParams.get(SHARE_STATE_PARAM))))
+    }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
+  useEffect(() => {
+    const moved = was.current !== s.at
+    was.current = s.at
+    if (quiet.current) { quiet.current = false; return }
+    const save = () => {
+      const url = withShareState(location.href, packed)
+      if (url === location.href) return
+      try { history[moved ? 'pushState' : 'replaceState'](history.state, '', url) } catch { /* Sharing still works without it. */ }
+    }
+    if (moved) { save(); return }
+    // While something is being dragged the address waits for the hand to rest.
+    const timer = window.setTimeout(save, 250)
+    return () => window.clearTimeout(timer)
+  }, [packed, s.at])
 
-			{view === 'profit' && (
-				<section className="et-detail et-profit-detail" aria-label={tx('利润分配与工厂资产')}>
-					<div className="et-profit-split">
-						<div className="et-profit-origin">
-							<svg viewBox="-110 -150 220 240">
-								<Building kind="factory" />
-							</svg>
-							<span>{tx('制衣厂整单净利润')}</span>
-							<strong className={a.netProfit < 0 ? 'negative' : ''}>{shortMoney(a.netProfit)}</strong>
-						</div>
-						<svg className="et-split-routes" viewBox="0 0 480 90" aria-hidden="true">
-							<path
-								d="M240 0C240 50 90 25 90 90"
-								fill="none"
-								stroke="#c893ae"
-								opacity={a.dividend > 0 ? 1 : 0}
-								strokeWidth={2 + Math.max(0, params.payoutShare) * 16}
-							/>
-							<path
-								d="M240 0C240 50 390 25 390 90"
-								fill="none"
-								stroke="#91cfb2"
-								opacity={a.retainedProfit > 0 ? 1 : 0}
-								strokeWidth={2 + (1 - params.payoutShare) * 16}
-							/>
-						</svg>
-						<div className="et-profit-destinations">
-							<div>
-								<span>{tx('分给股东')}</span>
-								<strong>{shortMoney(a.dividend)}</strong>
-								<div className="et-profit-flow">
-									<MoneyRibbon width={a.dividend > 0 ? params.payoutShare * 100 : 0} color="#c893ae" />
-								</div>
-							</div>
-							<div>
-								<span>{tx('留在公司')}</span>
-								<strong className={a.retainedProfit < 0 ? 'negative' : undefined}>{shortMoney(a.retainedProfit)}</strong>
-								<div className="et-profit-flow">
-									<MoneyRibbon width={a.retainedProfit > 0 ? (1 - params.payoutShare) * 100 : 0} color="#91cfb2" />
-								</div>
-							</div>
-						</div>
-						<div data-experience-overlay="true">
-							{slider('利润拿出多少分红', params.payoutShare, 0, 1, 0.05, (v) => change('payoutShare', v), percent(params.payoutShare))}
-						</div>
-						<div className="et-owner-pay">
-							<h3>{tx('老板的两种收入')}</h3>
-							<div>
-								<span>{tx('总经理工资')}</span>
-								<b>{currency(a.ownerSalary)}</b>
-							</div>
-							<div>
-								<span>{tx('80% 股权对应的分红')}</span>
-								<b>{currency(a.ownerDividend)}</b>
-							</div>
-							<small>{tx('工资已计入公司成本；分红来自税后利润。个人税费未计。')}</small>
-						</div>
-					</div>
-					<div className="et-building-fund">
-						<svg viewBox="-130 -170 260 285">
-							<Building kind="services" color="#719e91" />
-							<path d="M-110 55H115M-108 45V65M115 45V65" stroke="#829e93" fill="none" strokeWidth="1" />
-						</svg>
-						<h2>{tx('一栋 500 万元的厂房')}</h2>
-						<div className="et-building-bar">
-							<i style={{ flex: 1 - loanShare, background: '#91cfb2' }} />
-							<i style={{ flex: loanShare, background: '#c893ae' }} />
-						</div>
-						<div className="et-building-sources">
-							<div>
-								<span>{tx('企业自有资金')}</span>
-								<strong>{shortMoney(building.equity)}</strong>
-							</div>
-							<div>
-								<span>{tx('长期借款')}</span>
-								<strong>{shortMoney(building.loan)}</strong>
-							</div>
-						</div>
-						<div data-experience-overlay="true">
-							{slider(
-								'建楼贷款比例',
-								loanShare,
-								0,
-								0.8,
-								0.05,
-								(v) => {
-									setLoanShare(v);
-									interact();
-								},
-								percent(loanShare),
-							)}
-						</div>
-						<div className="et-building-time">
-							<span>{tx('本单留下现金')}</span>
-							<strong>{shortMoney(a.cashAfterSettlement)}</strong>
-							<p>
-								{building.batches === null ? (
-									tx('当前订单无法积累建楼资金。')
-								) : (
-									<>
-										<b>{building.batches}</b> {tx('批相同订单，凑足自有资金')}
-									</>
-								)}
-							</p>
-						</div>
-						<small>{tx('楼属于公司资产，贷款属于负债。这里只做简单累计，不预测融资审批或扩产收益。')}</small>
-					</div>
-				</section>
-			)}
+  const act = (next: (now: State) => State) => { controls.registerInteraction(); set(next) }
+  const runner = useRef(0)
+  const stop = () => { window.clearInterval(runner.current); runner.current = 0 }
+  useEffect(() => stop, [])
+  const go = (at: StepId) => { stop(); inspect(false); held.current = null; act(() => enter(at)) }
+  const guessAt = (euros: number) => act((now) => (now.at === 'guess' && !now.told ? { ...now, guess: chalked(euros) } : now))
+  const price = (euros: number) => { stop(); act((now) => (now.at === 'raise' ? { ...now, price: priced(euros) } : now)) }
+  // For anyone who has not touched the tag, the button pulls it up.
+  const pull = () => {
+    stop()
+    if (reduced) return price(TOP)
+    controls.registerInteraction()
+    runner.current = window.setInterval(() => {
+      if (latest.current.at !== 'raise' || latest.current.price >= TOP) return stop()
+      set((now) => ({ ...now, price: priced(now.price + Math.max(0.3, (TOP + 2 - now.price) * 0.055)) }))
+    }, 30)
+  }
+  const show: Partial<Record<StepId, () => void>> = {
+    guess: () => act((now) => ({ ...now, told: true })), raise: pull, wage: () => act((now) => ({ ...now, climb: true })),
+  }
 
-			{!storyMode && (
-				<footer className="et-navigation" data-experience-overlay="true">
-					<div className="et-view-tabs">
-						{VIEWS.map((v) => (
-							<button key={v.id} aria-pressed={view === v.id} onClick={() => navigate(v.id)}>
-								<span>{tx(v.label)}</span>
-							</button>
-						))}
-					</div>
-					<button
-						className="et-story-replay"
-						aria-label={tx('从一件 T 恤开始')}
-						title={tx('从一件 T 恤开始')}
-						onClick={() => {
-							setOpeningStep(0);
-							setView('network');
-							setNotes(false);
-							enterStory();
-							interact();
-						}}
-					>
-						<Play size={14} /> <span>{tx('故事')}</span>
-					</button>
-					<button className="et-reset" aria-label={tx('重置账本')} onClick={reset}>
-						<ArrowCounterClockwise size={17} />
-					</button>
-					{view !== 'network' && (
-						<button className="et-back-map" aria-label={closeLabel} onClick={() => navigate('network')}>
-							<ArrowLeft size={17} />
-						</button>
-					)}
-				</footer>
-			)}
-			<GuideTour
-				placement="stage"
-				worldId="tshirt-world"
-				steps={openingSteps}
-				defaultOpen={storyMode}
-				stagePlan={OPENING_PLAN}
-				kicker={tx('一件 T 恤里的经济 · 教学假设')}
-				exitLabel={tx('直接看小镇')}
-				onExit={enterFree}
-			/>
-			{notes && (
-				<aside className="et-notes" aria-label={tx('情景假设与口径')} data-experience-overlay="true">
-					<button className="et-close" aria-label={tx('关闭假设')} onClick={() => setNotes(false)}>
-						<X size={20} />
-					</button>
-					<h2>{tx('这是一家示意工厂。')}</h2>
-					<p>{tx('所有人数、工资、价格和税率均为教学假设，不代表真实企业或行业平均。')}</p>
-					<dl>
-						<dt>{tx('生产规模')}</dt>
-						<dd>{tx('一个生产月对应 10 万件，不叠加后续订单；比较人均工资时始终使用月薪。')}</dd>
-						<dt>{tx('工厂利润')}</dt>
-						<dd>{tx('收入扣面料、工资、雇主福利、运营、折旧、利息和所得税。福利假设为工资 20%，所得税假设为正利润 25%。')}</dd>
-						<dt>{tx('现金与融资')}</dt>
-						<dd>{tx('按日净额结算，银行补齐缺口，年息假设 8%；尾款到达后支付利息、税款和分红。未模拟授信限制。')}</dd>
-						<dt>{tx('股权与建楼')}</dt>
-						<dd>{tx('老板兼任总经理，假设持股 80%。留存现金等于留存利润加回折旧；建楼另分自有资金和借款。')}</dd>
-						<dt>{tx('省略的部分')}</dt>
-						<dd>{tx('不含增值税、个人所得税、税收优惠、退货、坏账、股票薪酬及工资变化后的需求或生产率反应。')}</dd>
-						<dt>{tx('图的读法')}</dt>
-						<dd>{tx('金色流带为款项，绿色为工资，粉色为资本收入；线宽对应每件金额，小额流保留最小可见宽度。物料层不表达货币数量。')}</dd>
-					</dl>
-					<p>{tx('资料依据：SEC 财报指南、BLS 薪酬成本定义、ILO 采购研究；完整链接见顶栏资料。')}</p>
-				</aside>
-			)}
-		</div>
-	);
+  // The chalk goes wherever a finger lands on the cloth; the tag has to be taken by hand, or the tape touched.
+  const local = (event: PointerEvent) => { const box = root.current!.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top] as const }
+  const chalkTo = (event: PointerEvent) => { const [x, y] = local(event), at = scene.current?.pattern(x, y); if (at) guessAt(shareAt(at[0], at[1]) * PRICE) }
+  const drawing = s.at === 'guess' && !s.told
+  const chalk = {
+    onPointerDown: (event: PointerEvent) => { if (!drawing || event.button > 0) return; event.currentTarget.setPointerCapture(event.pointerId); held.current = 0; chalkTo(event) },
+    onPointerMove: (event: PointerEvent) => { if (drawing && held.current !== null) chalkTo(event) },
+    onPointerUp: () => { held.current = null }, onPointerCancel: () => { held.current = null },
+  }
+  const pulled = (event: PointerEvent) => { const at = scene.current?.pattern(0, local(event)[1] - (held.current ?? 0)); if (at && spots.current) price(priceAt(at[1], spots.current.shape)) }
+  const pulling = (whole: boolean) => ({
+    onPointerDown: (event: PointerEvent) => {
+      if (s.at !== 'raise' || event.button > 0) return
+      event.currentTarget.setPointerCapture(event.pointerId)
+      held.current = whole ? 0 : local(event)[1] - (spots.current?.tag[1] ?? 0); if (whole) pulled(event)
+    },
+    onPointerMove: (event: PointerEvent) => { if (held.current !== null && s.at === 'raise') pulled(event) },
+    onPointerUp: () => { held.current = null }, onPointerCancel: () => { held.current = null },
+  })
+  const keys = (value: number, least: number, most: number, small: number, large: number, to: (value: number) => void) => (event: KeyboardEvent) => {
+    const next = { ArrowUp: value + small, ArrowRight: value + small, ArrowDown: value - small, ArrowLeft: value - small, PageUp: value + large, PageDown: value - large, Home: least, End: most }[event.key]
+    if (next === undefined || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault(); to(next)
+  }
+  const open = (group: Group | null) => act((now) => (now.at === 'split' ? { ...now, open: now.open === group ? null : group } : now))
+  const guess = s.guess ?? START, tagged = Math.round(s.price), bill = raise(tagged)
+  const amount = s.at === 'wage' ? (s.climb ? `+${euro(MORE)}` : euro(FAIR.worker)) : euro(BASE.worker)
+  const total = s.at === 'wage' ? PRICE + MORE + (s.climb ? OTHERS : 0) : tagged
+  const known = !(s.at === 'shirt' || drawing)
+
+  const steps: Step<Chapter>[] = STEPS.map((at) => ({ id: at, chapter: CHAPTER[at], title: stepName(at, locale), enter: () => go(at), ...(show[at] ? { show: show[at] } : {}), seconds: 7 }))
+  const chapters = [
+    { id: 'guess' as const, label: line('猜一猜', 'Guess'), icon: TShirt },
+    { id: 'cut' as const, label: line('剪开', 'Cut'), icon: Scissors },
+    { id: 'price' as const, label: line('涨价', 'Price'), icon: Tag },
+    { id: 'wage' as const, label: line('涨工资', 'Pay'), icon: HandCoins },
+  ]
+  const mark = (id: Mark) => (el: HTMLElement | null) => { marks.current[id] = el }
+
+  return (
+    <WorldStage id={ID} label={line('一件 T 恤的钱', 'Where a T-shirt’s price goes')} controls={controls} shade="none">
+      <div ref={root} className="tsw" data-at={s.at} data-drawing={drawing || undefined} data-moved={s.at === 'raise' && s.price > PRICE ? '' : undefined} lang={locale === 'zh' ? 'zh-CN' : 'en'}>
+        <canvas ref={canvas} className="tsw-table" role="img" {...chalk}
+          onPointerMove={(event) => { chalk.onPointerMove(event); const [x] = local(event); scene.current?.lean(Math.max(-1, Math.min(1, (x / (root.current?.clientWidth || 1)) * 2 - 1))) }}
+          onClick={(event) => { if (s.at !== 'split') return; const box = root.current!.getBoundingClientRect(), hit = scene.current?.under(event.clientX - box.left, event.clientY - box.top); const id = hit?.id; set((now) => ({ ...now, open: id && id in GROUPS && now.open !== id ? (id as Group) : null })) }}
+          aria-label={line('米白桌布上平铺着一件蓝色 T 恤，标价 ' + euro(total) + '。' + (known ? '工人的工资是红色的一条，' + amount + '。' : ''), `A blue T-shirt lying on a white tablecloth, priced ${euro(total)}. ${known ? `The workers’ pay is the red strip, ${amount}.` : ''}`)} />
+
+        {s.at === 'raise' && (
+          <div ref={tape} className="tsw-tape" aria-hidden="true" {...pulling(true)}>
+            <i />{[30, 40, 50, 60].map((n) => <span key={n} style={{ bottom: `calc(var(--euro) * ${n - PRICE})` }}>{n}</span>)}
+          </div>
+        )}
+        <svg className="tsw-string" aria-hidden="true"><g ref={string}><path /><path /></g></svg>
+        <div ref={tag} className="tsw-tag" {...pulling(false)}
+          {...(s.at === 'raise' ? { role: 'slider', tabIndex: 0, 'aria-orientation': 'vertical' as const, 'aria-label': line('标价', 'Price tag'), 'aria-valuemin': PRICE, 'aria-valuemax': TOP, 'aria-valuenow': tagged, 'aria-valuetext': euro(tagged), onKeyDown: keys(tagged, PRICE, TOP, 1, 5, price), 'data-experience-overlay': 'true' } : {})}>
+          <svg viewBox="0 0 100 124" aria-hidden="true">
+            <path className="tsw-card" fillRule="evenodd" d="M27 2h46a6 6 0 0 1 4.6 2.2l18 21.6A6 6 0 0 1 97 29.6V116a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29.6a6 6 0 0 1 1.4-3.8l18-21.6A6 6 0 0 1 27 2ZM50 12.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z" />
+            <circle className="tsw-eye" cx="50" cy="18" r="7.2" />
+          </svg>
+          <p>{total !== PRICE && s.at === 'wage' && <s>{euro(PRICE)}</s>}<b><small>€</small>{total % 1 ? total.toFixed(2) : total}</b></p>
+          {s.at === 'raise' && <em aria-hidden="true" />}
+        </div>
+
+        {drawing && (
+          <div ref={mark('chalk')} className="tsw-chalk" role="slider" tabIndex={0} aria-label={line('工人那一块值多少', 'How much the workers’ piece is worth')} aria-valuemin={LEAST} aria-valuemax={MOST} aria-valuenow={guess} aria-valuetext={euro(guess)}
+            data-idle={s.guess === null || undefined} data-experience-overlay="true" onKeyDown={keys(guess, LEAST, MOST, guess < 1 ? 0.05 : guess < 5 ? 0.1 : 0.5, 2, guessAt)} {...chalk}>
+            <svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4c3 0 5 1.5 6.5 4l11 19c3 5.2.5 11-5.5 12-8 1.4-16 1.4-24 0-6-1-8.5-6.8-5.5-12l11-19C17 5.5 19 4 22 4Z" /><path d="M22 13c1.5 0 2.5.8 3.3 2.2l6.2 10.8c1.6 2.8.2 5.3-2.7 5.7-4.5.6-9.1.6-13.6 0-2.9-.4-4.3-2.9-2.7-5.7l6.2-10.8C19.5 13.8 20.5 13 22 13Z" /></svg>
+          </div>
+        )}
+        {s.at === 'guess' && (drawing || s.guess !== null) && <div ref={mark('guess')} className="tsw-mark tsw-bet" aria-hidden={drawing || undefined}><span>{drawing ? line('给工人', 'For workers') : line('你猜的', 'Your guess')}</span><b>{euro(guess)}</b></div>}
+        {s.at === 'split' && GROUP_IDS.map((id) => (
+          <button key={id} type="button" ref={mark(id)} className="tsw-mark tsw-piece" data-piece={id} aria-pressed={s.open === id} data-experience-overlay="true" onClick={() => open(id)}>
+            <span>{say(PIECE[id], locale)}</span><b>{euro(sum(BASE, GROUPS[id]))}</b>
+          </button>
+        ))}
+        {s.at === 'raise' && <div ref={mark('shop')} className="tsw-mark tsw-piece" data-piece="shop"><span>{say(PIECE.shop, locale)}</span><b>{euro(bill.shop)}</b></div>}
+        {s.at === 'wage' && s.climb && <div ref={mark('band')} className="tsw-mark tsw-band"><span>{line('别人', 'Everyone else')}</span><b>+{euro(OTHERS)}</b></div>}
+        {known && <div key={`${s.at}${s.climb}`} ref={mark('worker')} className="tsw-mark tsw-worker"><span>{say(PIECE.worker, locale)}</span><b>{amount}</b></div>}
+
+        <WorldTitle key={`${s.at}${s.told}${s.climb}${s.open}${s.at === 'raise' && s.price >= PRICE + 5}`} opening={s.at === 'shirt'} title={words.title} text={words.text}
+          more={words.parts && <ul className="tsw-parts">{words.parts.map((part) => <li key={part} data-part={part}><span>{say(PART[part], locale)}</span><b>{euro(BASE[part])}</b></li>)}</ul>}>
+          {drawing && s.guess !== null && <Action outline icon={Scissors} onClick={show.guess!}>{line('就剪这里', 'Cut here')}</Action>}
+          {s.at === 'wage' && <Action outline icon={HandCoins} onClick={() => act((now) => ({ ...now, climb: !now.climb }))}>{s.climb ? line('只涨工资', 'Pay only') : line('别人也跟着加价呢？', 'What if everyone adds a markup?')}</Action>}
+        </WorldTitle>
+        {facts && <Facts locale={locale} onClose={() => inspect(false)} />}
+      </div>
+      <Tools>
+        <Tool icon={Info} label={line('这些数字怎么来的', 'Where the numbers come from')} pressed={facts} onClick={() => inspect((now) => !now)} />
+        <Tool icon={ArrowCounterClockwise} label={line('重来', 'Start over')} onClick={() => go('shirt')} />
+      </Tools>
+      <StepBar world={ID} label={line('一步一步看', 'Step by step')} chapters={chapters} steps={steps} now={s.at} shown={done(s)} />
+    </WorldStage>
+  )
 }

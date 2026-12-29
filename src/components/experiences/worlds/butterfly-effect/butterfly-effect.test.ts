@@ -142,13 +142,15 @@ describe('links from before', () => {
     expect(slope('seed=42&adj=0:9,x:1,40:1').x - slope('seed=42').x).toBeCloseTo(2, 9)
   })
 
-  it('draws every old shape about as large as the butterfly, and two starts of it still part', { timeout: 60_000 }, () => {
+  it('draws every old shape about as large as the butterfly, and two starts part where the system is chaotic', { timeout: 60_000 }, () => {
     for (const query of ['attractor=lorenz', 'attractor=rossler', 'attractor=aizawa', 'attractor=thomas', 'attractor=lorenz&p=rho:99', 'seed=42', 'seed=7', 'seed=305']) {
       const [a, b] = drawn(shapeIn(new URLSearchParams(query))!), size = [0, 1, 2].map(k => { let low = Infinity, high = -Infinity; for (let i = k; i < a.length; i += 3) { low = Math.min(low, a[i]); high = Math.max(high, a[i]) } return high - low })
       expect(a.every(Number.isFinite), query).toBe(true); expect(Math.max(...size), query).toBeGreaterThan(20); expect(Math.max(...size), query).toBeLessThan(50)
       let way = 0; for (let i = 3; i < a.length; i += 3) way += Math.hypot(a[i] - a[i - 3], a[i + 1] - a[i - 2], a[i + 2] - a[i - 1])
       expect(way / (a.length / 3), query).toBeLessThan(.7)
-      if (query !== 'seed=7') expect(gap(a, b, 0, 150), query).toBeGreaterThan(4)
+      // The old search took coarse steps and saw chaos in 7 and 305. With steps a quarter as long both settle into a quiet loop, so their two lines stay together.
+      if (query === 'seed=7' || query === 'seed=305') expect(gap(a, b, 0, 150), query).toBeLessThan(.01)
+      else expect(gap(a, b, 0, 150), query).toBeGreaterThan(4)
     }
   })
 

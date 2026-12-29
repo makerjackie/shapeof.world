@@ -5,7 +5,7 @@ import { mix, smooth } from './air'
 /** An eye in the frame of place.ts, in Earth radii. `fov` in degrees, from the bottom of the picture to the top. */
 export type Eye = { at: Vector3; ahead: Vector3; up: Vector3; fov: number }
 
-export const pullSeconds = 8.5
+export const pullSeconds = 6
 /** Until `near` the curtains are drawn as they hang; between the two the picture passes over to the small Earth. */
 export const handOver = { near: 0.17, far: 0.3 } as const
 

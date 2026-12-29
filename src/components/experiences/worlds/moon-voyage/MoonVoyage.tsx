@@ -30,7 +30,7 @@ import { chapterAt, clockAt, flightAt, FUEL, HOME, massAt, pieceMass, rideSecond
 import { VoyageSound } from './sound'
 import { contactLine, partSeconds, partsMix, pilotMix, rideMix } from './soundscape'
 import { still, Theatre, type Live } from './theatre'
-import { watch, watching, type Section } from './walk'
+import { watch, watchAt, type Section } from './walk'
 import { calls, crashWords, partWords, rideWords, speakers, type Call } from './words'
 import './styles/MoonVoyage.css'
 
@@ -342,7 +342,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     { id: 'parts', label: tx('拆开看'), icon: Stack },
   ] as const
   const watched = (section: Section): Step<Section>[] => watch.filter(p => p.chapter === section).map(p => ({
-    id: p.id, chapter: section, title: tx(p.title), enter: () => enterRide(p.seek), seconds: p.seconds * (ui.slowMotion ? 4 : 1),
+    id: p.id, chapter: section, title: tx(p.title), enter: () => enterRide(calm ? p.still : p.seek), seconds: p.seconds * (ui.slowMotion ? 4 : 1),
   }))
   const tried = ui.flying || !!ui.flight && (ui.flight.time > 0 || ui.flight.state !== 'flying')
   const steps: Step<Section>[] = [
@@ -359,9 +359,11 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
       },
     },
     ...watched('return'),
-    ...(['whole', ...pieces] as const).map((id, i) => ({ id, chapter: 'parts' as const, title: tx(partWords[id].title), enter: () => enterPart(i) })),
+    { id: 'whole', chapter: 'parts', title: tx(partWords.whole.title), enter: () => enterPart(0) },
+    { id: 'cm', chapter: 'parts', title: tx(partWords.cm.title), enter: () => enterPart(STOPS) },
   ]
-  const here = ui.mode === 'fly' ? 'pilot' : ui.mode === 'apart' ? pieces[Math.round(stopAt(ui.strip)) - 1] ?? 'whole' : ui.open ? 'open' : watching(ui.ride)
+  const point = watchAt(ui.ride)
+  const here = ui.mode === 'fly' ? 'pilot' : ui.mode === 'apart' ? (Math.round(stopAt(ui.strip)) === STOPS ? 'cm' : 'whole') : ui.open ? 'open' : point.id
   const playLabel = tx(ui.playing ? '暂停' : '播放'), count = (v: number, digits = 0) => v.toLocaleString(english ? 'en-US' : 'zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const switchCamera = () => change({ tracking: !live.current.tracking, tower: false, hand: still() })
   const towerCamera = () => change({ tracking: false, tower: !live.current.tower, hand: still() })
@@ -414,7 +416,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
 
   function opening() {
     return (
-      <WorldTitle opening kicker={tx('阿波罗 11 号 · 1969 年 7 月')} title={tx('去月球，一路扔')} text={tx('看三千吨火箭一路减重，或接手最后一段，把鹰号稳稳落在平地上。')}>
+      <WorldTitle opening kicker={tx('阿波罗 11 号 · 1969 年 7 月')} title={tx('去月球，一路扔')} text={tx('近三千吨出发。猜猜，最后有多少能回来？')}>
         <Action outline icon={Crosshair} onClick={enterPilot}>{tx('挑战着陆')}</Action>
       </WorldTitle>
     )
@@ -423,9 +425,11 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   function rideView() {
     const range = ui.detail && windowAt(ui.ride)
     const { chapter, seconds } = chapterAt(ui.ride), get = clockAt(ui.ride), own = rideWords[chapter.id], words = [...own.lines].reverse().find(l => seconds >= l.from)!, said = calls[chapter.id]?.find(c => seconds >= c.from && seconds < c.to), over = ui.ride >= 0.999
+    const caption = ui.playing && words.caption
+    const inspecting = range || (!ui.playing && Math.abs(ui.ride - point.still) * rideSeconds > 0.05)
     return (
       <>
-        <WorldTitle key={here} title={tx(words.title)} text={range ? undefined : tx(words.text)}>
+        <WorldTitle key={here} title={tx(inspecting ? words.title : point.title)} text={range || caption ? undefined : tx(words.text)}>
           <Facts items={rideFacts(chapter.id, get)} />
           {windowAt(ui.ride) && <Action outline icon={VideoCamera} onClick={inspect}>
             {tx(ui.detail ? '回到全程' : chapter.id === 'pad' ? '逐帧看点火' : '逐帧看分离')}
@@ -451,7 +455,7 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
             onChange={frame => change({ ride: atFrame(frame), playing: false })} playing={ui.playing} onPlay={playRide} playLabel={playLabel}
             readout={(ui.slowMotion ? '¼×  ' : '') + (get < 0 ? '−' : '+') + count(Math.abs(get), 2) + ' s'} />
         </> : <>
-          <Said call={said} />
+          {caption ? <p className="mv-said mv-line" data-experience-overlay="true">{tx(caption)}</p> : <Said call={said} />}
           <Transport label={tx('走到哪里了')} value={ui.ride * rideSeconds} max={rideSeconds} step={0.05} onChange={time => change({ ride: time / rideSeconds, playing: false })} playing={ui.playing} onPlay={playRide} playLabel={playLabel} readout={(ui.slowMotion ? '¼×  ' : '') + clock(get)} />
         </>}
       </>
@@ -465,7 +469,8 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
     const f = flightAt(get), moon = aboveMoon(get), above = moon ? f.moon : f.earth, far = above > 1000, name = tx(moon ? '离月面' : '离地'), left = massAt(get)
     const height: Fact = above < 1 ? [name, count(Math.max(0, above * 1000)), tx('米')] : [name, count(far ? Math.round(above / 100) * 100 : above, above < 20 ? 1 : 0), tx('公里')]
     const speed: Fact = f.speed < 0.2 ? [tx('速度'), count(f.speed * 1000, f.speed < 0.01 ? 1 : 0), tx('米/秒')] : [tx('速度'), count(f.speed, f.speed < 10 ? 2 : 1), tx('公里/秒')]
-    return [height, speed, [tx(id === 'land' ? '登月舱还重' : '还剩'), count(left, left < 100 ? 1 : 0), tx('吨')]]
+    const mass: Fact = [tx(id === 'land' ? '登月舱还重' : '还剩'), count(left, left < 5 ? 2 : left < 100 ? 1 : 0), tx('吨')]
+    return ui.playing ? [height, mass] : [height, speed, mass]
   }
   function clock(get: number) { const s = Math.abs(Math.round(get)), two = (v: number) => String(v).padStart(2, '0'); return `${get < -0.5 ? '−' : '+'}${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` }
 
@@ -530,11 +535,15 @@ export function MoonVoyage({ controls }: { controls: ExperienceControls }) {
   function apartView() {
     const s = Math.round(stopAt(ui.strip)), id = s ? pieces[s - 1] : null, words = partWords[id ?? 'whole'], own = id ? pieceMass[id] : null
     const facts: Fact[] = !own ? [[tx('起飞前重'), count(TOTAL / 1000), tx('吨')], [tx('其中燃料'), count(FUEL / 1000), tx('吨')], [tx('占了'), Math.round((FUEL / TOTAL) * 100), '%']]
-      : id === 'cm' ? [[tx('落海时重'), count(HOME / 1000, 1), tx('吨')], [tx('占起飞前的'), ((HOME / TOTAL) * 100).toFixed(2), '%']]
+      : id === 'cm' ? [[tx('落海时重'), count(HOME / 1000, 2), tx('吨')], [tx('占起飞前的'), ((HOME / TOTAL) * 100).toFixed(2), '%']]
         : [[tx('这一截'), count(own.all / 1000, own.all < 1e5 ? 1 : 0), tx('吨')], [tx('其中燃料'), count(own.fuel / 1000, own.fuel < 1e5 ? 1 : 0), tx('吨')], [tx('扔掉后剩'), count(own.left / 1000, own.left < 1e5 ? 1 : 0), tx('吨')]]
     return (
       <>
-        <WorldTitle key={here} title={tx(words.title)} text={tx(words.text)}><Facts items={facts} /><Weights at={id} names={[tx('煤油'), tx('液氧'), tx('液氢'), tx('壳和飞船')]} /></WorldTitle>
+        <WorldTitle key={here} title={tx(words.title)} text={tx(words.text)}>
+          <Facts items={facts} />
+          <Weights at={id} names={[tx('煤油'), tx('液氧'), tx('液氢'), tx('壳和飞船')]} />
+          <Action outline icon={Stack} onClick={() => enterPart((s + 1) % (STOPS + 1))}>{tx(s === STOPS ? '重新组装' : '看下一截')}</Action>
+        </WorldTitle>
         <Transport label={tx('拆到哪里了')} value={ui.strip} onChange={strip => change({ strip, playing: false })} playing={ui.playing} onPlay={() => change(live.current.strip >= 0.999 ? { strip: 0, playing: true } : { playing: !live.current.playing })} playLabel={playLabel} start={tx('整枚')} end={tx('回来的')} />
       </>
     )

@@ -33,19 +33,19 @@ export const stormWords = {
 
 export const sightWords: Record<Sight, Words> = {
   overhead: { title: '抬头就是', text: '环就在头顶附近，绿的、红的都看得到。' },
-  low: { title: '贴着北边的天', text: '光在几百公里外。绿的低低挂在天边，红的站在它上面。' },
-  camera: { title: '只剩最高的红光', text: '绿光在一百多公里高，被地球挡在了地平线下面。露出来的只有更高的红光，很淡，多半要靠相机才拍得到。' },
-  none: { title: '今晚看不到', text: '环离这里太远，连最高的红光也在地平线下面。把太阳风调强一点。' },
+  low: { title: '贴着北边的天', text: '绿光贴着天边，红光在上面。换个地方，看看哪种颜色先消失。' },
+  camera: { title: '只剩最高的红光', text: '地球挡住了低处的绿光。高处的红光很淡，多半要靠相机才看得见。' },
+  none: { title: '今晚看不到', text: '极光太远了，连最高的红光也很难露头。磁暴再强些呢？' },
 }
 
 /** In the night of 11 May 2024 people photographed it from the Great Wall at Mutianyu, Beijing (The Beijing News, 12 May 2024). */
-export const wallWords: Words = { title: '只剩最高的红光', text: '绿光被地球挡在了地平线下面，只露出更高的红光，很淡。2024 年 5 月 11 日夜里，有人在怀柔的慕田峪长城上拍到过。' }
+export const wallWords: Words = { title: '只剩最高的红光', text: '绿光藏在地平线下。2024 年 5 月 11 日夜里，有人在慕田峪长城拍到了红光。' }
 
 /** The same places without a camera. Hiranai, Aomori: 20° by eye, 70° on camera (Hayakawa and others 2024). */
 export const eyeSightWords: Record<Exclude<Sight, 'none'>, Words> = {
   overhead: eyeWords,
-  low: { title: '肉眼看，红光几乎没了', text: '眼睛在暗处分不出颜色，对红光尤其迟钝，只剩天边一片灰白，亮的地方带点绿。照片那么红，是相机开着快门，攒了好几秒的光。' },
-  camera: { title: '肉眼看，几乎什么都没有', text: '这么淡的红光，眼睛在暗处看不出来。相机开着快门攒几秒，才拍得到。2024 年 5 月在日本青森，相机拍到 70° 高，肉眼只看到 20°。' },
+  low: { title: '肉眼看，红光几乎没了', text: '天边只剩灰白，亮处带点绿。相机攒了好几秒的光，才拍得出红色。' },
+  camera: { title: '肉眼看，几乎什么都没有', text: '眼睛看不清这么淡的红光。2024 年 5 月在日本青森，相机拍到 70° 高，肉眼只看到 20°。' },
 }
 
 export const energyWords = {

@@ -15,7 +15,7 @@ export const smallDevice = () => typeof navigator !== 'undefined' && (navigator.
   ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4)
 const constrained = () => smallDevice() || typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
-type Entry = { url: string; texture: T.Texture | null; state: 'waiting' | 'ready' | 'failed'; data: boolean; touched: number; bytes: number }
+type Entry = { url: string; texture: T.Texture | null; state: 'waiting' | 'ready' | 'failed'; data: boolean; touched: number; bytes: number; retried?: boolean }
 type Job = { entry: Entry; bitmap: ImageBitmap; texture: T.Texture; row: number; strip: ImageBitmap | null; cutting: boolean }
 
 const entries = new Map<string, Entry>()
@@ -33,6 +33,7 @@ export class Pictures {
   private closed = false
   private frame = 0
   private requests = new Set<AbortController>()
+  private retries = new Set<number>()
   private readonly mobile = constrained()
   constructor(private renderer: T.WebGLRenderer) {}
 
@@ -67,9 +68,9 @@ export class Pictures {
           bitmap = await createImageBitmap(original, { ...options, resizeWidth: maximum, resizeHeight: Math.max(1, Math.round(original.height * maximum / original.width)), resizeQuality: 'high' })
         } finally { original.close() }
       }
-      if (this.closed || request.signal.aborted || !this.textures.has(entry.url)) {
+      if (this.closed || request.signal.aborted || this.textures.get(entry.url) !== entry) {
         bitmap.close()
-        if (this.textures.get(entry.url) === entry) { entry.state = 'failed'; tell() }
+        this.failed(entry)
         return
       }
       const texture = new T.DataTexture(null, bitmap.width, bitmap.height, T.RGBAFormat, T.UnsignedByteType)
@@ -83,11 +84,24 @@ export class Pictures {
       entry.bytes = Math.ceil(bitmap.width * bitmap.height * 16 / 3)
       this.jobs.push({ entry, bitmap, texture, row: 0, strip: null, cutting: false })
     } catch {
-      if (!this.closed && this.textures.get(entry.url) === entry) { entry.state = 'failed'; tell() }
+      this.failed(entry)
     } finally {
       window.clearTimeout(timeout)
       this.requests.delete(request)
     }
+  }
+
+  // A brief loading failure must not poison a later close-up. Give the same map
+  // one fresh attempt while the small preview remains usable. Never retry after disposal.
+  private failed(entry: Entry) {
+    if (this.closed || this.textures.get(entry.url) !== entry) return
+    if (entry.retried) { entry.state = 'failed'; tell(); return }
+    entry.retried = true
+    const timer = window.setTimeout(() => {
+      this.retries.delete(timer)
+      if (!this.closed && this.textures.get(entry.url) === entry) void this.fetch(entry)
+    }, 350)
+    this.retries.add(timer)
   }
 
   // Keep recently viewed maps warm, without retaining every multi-megapixel moon on long tours.
@@ -107,7 +121,7 @@ export class Pictures {
   private fail(job: Job) {
     job.bitmap.close(); job.strip?.close(); job.texture.dispose()
     this.jobs = this.jobs.filter(j => j !== job)
-    if (!this.closed) { job.entry.state = 'failed'; tell() }
+    this.failed(job.entry)
   }
 
   /** Call once a frame. Small pictures go first, so something is always on screen early. */
@@ -150,6 +164,7 @@ export class Pictures {
   dispose() {
     this.closed = true; open.delete(this)
     this.requests.forEach(request => request.abort()); this.requests.clear()
+    this.retries.forEach(timer => window.clearTimeout(timer)); this.retries.clear()
     for (const job of this.jobs) { job.bitmap.close(); job.strip?.close(); job.texture.dispose() }
     for (const [url, entry] of this.textures) { entry.texture?.dispose(); if (entries.get(url) === entry) entries.delete(url) }
     this.jobs = []; this.textures.clear()

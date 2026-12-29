@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AirplaneTilt, ArrowClockwise, Camera, Eye, Lightning, MapPin, Mountains, RocketLaunch, SlidersHorizontal, Sun } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Action, Hint, StepBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
@@ -14,14 +14,14 @@ import land from './art/land.bin?url'
 import north from './art/north.webp'
 import slopes from './art/land-normal.webp'
 import { edgeAt, edgeFor, EARTH, FOOT, heightInSky, noseAt, ringOver, sightAt } from './place'
-import { places, towns, type PlaceId } from './places'
+import { cities, places, placeStep, readPlace, towns, type PlaceId } from './places'
 import { ShoreSound } from './sound'
 import { burstAt, climbAt, climbTo, electronSpeed, levelAt, levelStop, storm, stormKpAt, stormTime, thinner, untilBump, type Level } from './story'
 import { still, Theatre, tuneHeights, type Live, type ModeId, type WindView } from './theatre'
 import { burstWords, climbWords, energyWords, eyeSightWords, eyeWords, sightWords, stormWords, wallWords, windWords } from './words'
 import './styles/Aurora.css'
 
-const MODES = ['look', 'rise', 'wind', 'where', 'tune'] as const, VIEWS = ['side', 'pole', 'storm'] as const, PLACES = places.map(p => p.id)
+const MODES = ['look', 'rise', 'wind', 'where', 'tune'] as const, VIEWS = ['side', 'pole', 'storm'] as const
 /** Energy slider, 0 to 1, in keV. */
 const SLOWEST = 0.15, FASTEST = 100
 const energyOf = (x: number) => SLOWEST * (FASTEST / SLOWEST) ** x, sliderOf = (energy: number) => Math.log(energy / SLOWEST) / Math.log(FASTEST / SLOWEST)
@@ -34,7 +34,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
     const quiet = worldPrefersReducedMotion(), mode = readOption(incoming, 'mode', MODES, 'look')
     live.current = {
       mode, eye: readBoolean(incoming, 'eye', false), burst: -1, rise: readNumber(incoming, 'rise', 0, { min: 0, max: 1 }), windView: readOption(incoming, 'view', VIEWS, 'side'), pull: 1, kp: readNumber(incoming, 'kp', mode === 'where' ? 9 : 2, { min: 0, max: 9 }),
-      storm: readNumber(incoming, 'storm', quiet ? 0.5 : 0, { min: 0, max: 1 }), place: readOption<PlaceId>(incoming, 'place', PLACES, 'tromso'), energy: readNumber(incoming, 'energy', 4, { min: SLOWEST, max: FASTEST }), hand: still(), playing: !quiet && !arrived, still: quiet,
+      storm: readNumber(incoming, 'storm', quiet ? 0.5 : 0, { min: 0, max: 1 }), place: readPlace(incoming), energy: readNumber(incoming, 'energy', 4, { min: SLOWEST, max: FASTEST }), hand: still(), playing: !quiet && !arrived, still: quiet,
     }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current }))
@@ -101,17 +101,15 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
     { id: 'green', chapter: 'rise', title: tx(climbWords.green.title), enter: () => rise('green'), seconds: 19 },
     { id: 'red', chapter: 'rise', title: tx(climbWords.red.title), enter: () => rise('red'), seconds: 11 },
     { id: 'station', chapter: 'rise', title: tx(climbWords.station.title), enter: () => rise('station'), seconds: 11 },
-    { id: 'wind', chapter: 'wind', title: tx(windWords.calm.title), enter: () => enter('wind', { windView: 'side', pull: calm ? 1 : 0, kp: 2 }), show: () => change({ kp: 7.5 }), seconds: 14 },
+    { id: 'wind', chapter: 'wind', title: tx(windWords.calm.title), enter: () => enter('wind', { windView: 'side', pull: calm || live.current.mode !== 'rise' || live.current.rise < 0.97 ? 1 : 0, kp: 2 }), show: () => change({ kp: 7.5 }), seconds: 14 },
     { id: 'pole', chapter: 'wind', title: tx(windWords.ring.title), enter: () => view('pole'), seconds: 10 },
     { id: 'storm', chapter: 'wind', title: tx('2024 年 5 月'), enter: () => view('storm'), seconds: 30 },
     { id: 'tromso', chapter: 'where', title: tx('特罗姆瑟'), enter: () => stand('tromso'), seconds: 9 },
-    { id: 'mohe', chapter: 'where', title: tx('漠河'), enter: () => stand('mohe'), seconds: 9 },
-    { id: 'altay', chapter: 'where', title: tx('新疆阿勒泰'), enter: () => stand('altay'), seconds: 9 },
-    { id: 'beijing', chapter: 'where', title: tx('北京'), enter: () => stand('beijing'), show: () => change({ kp: 9 }), seconds: 9 },
+    { id: 'china', chapter: 'where', title: tx('再往南，还看得见吗？'), enter: () => stand('mohe'), seconds: 12 },
     { id: 'tune', chapter: 'tune', title: tx('自己调'), enter: () => enter('tune', { energy: 4 }), seconds: 12 },
   ]
-  const level = levelAt(climbAt(ui.rise).height), here = ui.mode === 'rise' ? (level === 'red' || level === 'station' ? level : 'green') : ui.mode === 'wind' ? (ui.windView === 'side' ? 'wind' : ui.windView) : ui.mode === 'where' ? ui.place : ui.mode
-  const shown = ui.mode === 'look' ? flared : ui.mode === 'wind' ? ui.kp >= 5 : ui.kp >= 8
+  const level = levelAt(climbAt(ui.rise).height), here = ui.mode === 'rise' ? (level === 'red' || level === 'station' ? level : 'green') : ui.mode === 'wind' ? (ui.windView === 'side' ? 'wind' : ui.windView) : ui.mode === 'where' ? placeStep(ui.place) : ui.mode
+  const shown = ui.mode === 'look' ? flared : ui.mode === 'wind' && ui.kp >= 5
   const count = (v: number) => v.toLocaleString(english ? 'en-US' : 'zh-CN')
   const playLabel = tx(ui.playing ? '暂停' : '播放')
   const mark = (id: string, text: string, kind: 'town' | 'height' | 'glow') => <span key={id} className={`aur-${kind}`} data-experience-overlay="true" ref={el => { if (el) marks.current.set(id, el); else marks.current.delete(id) }}><i />{text}</span>
@@ -159,7 +157,7 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
           <Facts items={[
             height < 1 ? [tx('高度'), Math.max(3, Math.round(height * 1000)), tx('米')] : [tx('高度'), height < 10 ? height.toFixed(1) : Math.round(height), tx('公里')],
             [tx('空气比海边稀'), ...large(times)],
-            ...(bump === null ? [] : [[tx('隔多久被撞一次'), ...span(bump)] as Fact]),
+            ...(bump === null || (level !== 'red' && level !== 'station') ? [] : [[tx('红光多久被撞掉'), ...span(bump)] as Fact]),
           ]} />
         </WorldTitle>
         <Ruler height={height} tx={tx} onPick={id => travel(climbTo(levelStop[id]))} />
@@ -190,13 +188,14 @@ export function Aurora({ controls }: { controls: ExperienceControls }) {
     const p = places.find(x => x.id === ui.place)!, sight = sightAt(p.magnetic, ui.kp), away = edgeAt(ui.kp) - p.magnetic, top = heightInSky(away, 400), words = ui.eye && sight !== 'none' ? eyeSightWords[sight] : sight === 'camera' && p.id === 'beijing' ? wallWords : sightWords[sight]
     return (
       <>
+        {ui.place !== 'tromso' && <Tabs<PlaceId> label={tx('换个地方看')} value={ui.place} tabs={cities.map(c => ({ id: c.id, label: tx(c.label) }))} onChange={place => change({ place })} />}
         <WorldTitle kicker={`${tx(p.name)} · ${english ? '' : `${tx('北纬')} `}${Math.round(p.lat)}°${english ? ' N' : ''}`} title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[
             [tx('光环离这里'), away <= 0 ? 0 : count(Math.round(away * 11.12) * 10), tx('公里')],
             top >= 0 ? [tx('红光顶最高到'), `${Math.round(top)}°`, ''] : [tx('红光顶在地平线下'), `${Math.max(1, Math.round(-top))}°`, ''],
           ]} />
           <Section away={away} wide={ringOver(p.magnetic, ui.kp)} name={tx(p.name)} note={tx('按真实比例画的侧面，直线以下被地球挡住')} />
-          {sight !== 'none' && swap()}
+          {sight === 'none' ? <Action icon={Lightning} onClick={() => change({ kp: 9 })}>{tx('来一场大磁暴')}</Action> : swap()}
         </WorldTitle>
         <Transport label={tx('太阳风强弱')} value={ui.kp} min={0} max={9} step={0.5} onChange={kp => change({ kp })} start={tx('平静')} end={tx('大风暴')} readout={`Kp ${ui.kp}`} note={tx(!ui.eye && ui.kp < edgeFor(p.magnetic) ? '天晴、没有月光时，朝北看 · 曝光拉长了' : '天晴、没有月光时，朝北看')} />
       </>

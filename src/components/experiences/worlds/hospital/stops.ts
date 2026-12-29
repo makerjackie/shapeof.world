@@ -14,6 +14,6 @@ const moved: Record<string, HospitalStop> = {
 }
 export function arriveAt(step: string | undefined): HospitalStop {
   const known = [...nightStops, ...roomStops].find(id => id === step)
-  return known ?? (step ? moved[step] : undefined) ?? 'hospital'
+  return known ?? (step && Object.hasOwn(moved, step) ? moved[step] : undefined) ?? 'hospital'
 }
-export const isOldLink = (step: string | undefined) => !!step && step in moved
+export const isOldLink = (step: string | undefined) => !!step && Object.hasOwn(moved, step)

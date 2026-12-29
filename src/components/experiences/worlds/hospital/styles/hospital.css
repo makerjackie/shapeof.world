@@ -130,6 +130,7 @@
   .hospital-stage:has(.wk-transport > p) .wk-tools { bottom: calc(var(--wk-rail) + 164px); }
   .hospital-stage .wk-actions { margin-top: 6px; }
   .hospital-line { bottom: calc(var(--wk-rail) + 60px); height: 44px; }
+  .hospital-track > em > span { top: -28px; font-size: 12px; }
   .wk:has(.hospital-line) .wk-tools { bottom: calc(var(--wk-rail) + 110px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
@@ -153,5 +154,9 @@
   .hospital-slice { width: min(18cqw, 33cqh); top: 43%; right: 62px; }
   .hospital-slice label { gap: 4px; margin-top: 0; font-size: 12px; }
   .hospital-count b { font-size: 16px; }
+}
+/* The smallest phones held sideways: the buttons stand higher than the count beside the beds. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.hospital-line) .hospital-stage .wk-tools { bottom: calc(var(--wk-rail) + 160px); }
 }
 @media (prefers-reduced-motion: reduce) { .hospital-up svg { animation: none; } }

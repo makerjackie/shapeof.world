@@ -510,7 +510,12 @@ html[lang^='zh'] .site-search-form input {
 .experience-visual canvas { width: 100% !important; height: 100% !important; }
 .experience-visual--dark { color: #eee9de; background: #071019; }
 .canvas-loading { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 6vh; color: rgba(255,255,255,.7); font-size: 13px; }
-.canvas-loading--poster { overflow: hidden; padding: 0; }
+.canvas-loading--poster { z-index: 18; overflow: hidden; padding: 0; pointer-events: none; transition: opacity .5s ease; }
+.canvas-loading--poster[data-phase="fade"] { opacity: 0; }
+.canvas-loading--poster ~ .world-note { z-index: 19; }
+@media (prefers-reduced-motion: reduce) {
+  .canvas-loading--poster { transition: none; }
+}
 .canvas-loading--poster picture,
 .canvas-loading--poster img {
   position: absolute;

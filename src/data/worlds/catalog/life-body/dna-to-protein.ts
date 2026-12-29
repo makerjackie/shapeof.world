@@ -12,8 +12,8 @@ export default {
   posterSource: '按实测的分子结构和真实的基因序列建模 · 颜色为示意',
   posterPosition: '62% 50%',
   question: 'DNA 里错一个字母，身体会怎样？',
-  hook: '从一个镰刀形的红细胞一路钻进去，找到基因里的那个字母。跟着抄本穿过核孔，看核糖体每读三个字母接上一颗氨基酸。然后亲手换一个字母：有的什么都不变，有的让链子断在半路，有一个会让整个红细胞变形，堵在细血管里。',
-  payoff: 'DNA 先抄成 RNA，核糖体再照着它，三个字母一颗，接出一条蛋白质。镰状细胞病的人，差的只是其中一条链的第 6 个氨基酸。同一个改动，带两份会得镰状细胞病，只带一份反而不容易得重症疟疾，所以它留到了今天。分子的形状和基因的字母都是真的，动作放慢了，颜色是加的。',
+  hook: '左边是教身体造血红蛋白的那段 DNA，右边是一个红细胞。把一个 A 换成 T，交出氧气的细胞就弯成镰刀；换回来，它又圆了。再跟着这个字母走一趟，看它怎样被抄走、读成一颗氨基酸、粘成硬纤维。最后亲手拿走血里的氧气，看细胞卡在细血管口。',
+  payoff: 'DNA 先抄成 RNA，核糖体再照着它，三个字母一颗，接出一条蛋白质。镰状细胞病的人，差的只是其中一条链的第 6 个氨基酸。血红蛋白一交出氧气，这一颗就粘住邻居，连成硬纤维，把细胞撑弯。同一个改动，带两份会得镰状细胞病，只带一份反而不容易得重症疟疾，所以它留到了今天。分子的形状和基因的字母都是真的，动作放慢了，颜色是加的。',
   topicLabel: '基因',
   translations: {
     en: {
@@ -22,8 +22,8 @@ export default {
       posterHook: 'Swap one letter by hand and watch a round red cell turn into a sickle.',
       posterSource: 'Modelled on measured structures and the real gene · colours illustrative',
       question: 'What happens when one letter of DNA is wrong?',
-      hook: 'Dive into a sickle-shaped red cell and find the letter behind it. Follow the copy out through a pore of the nucleus and see a ribosome join one amino acid for every three letters. Then swap a letter yourself. Some swaps change nothing, some cut the chain short, and one bends the whole cell until it jams in a fine vessel.',
-      payoff: 'DNA is copied into RNA, and a ribosome reads that copy three letters at a time to build a protein. In sickle cell disease only amino acid 6 of one chain is different. Two changed copies cause the disease. A single one makes severe malaria much less likely, and that is why the change is still with us. The molecules and the letters are real, the motion is slowed down and the colours are added.',
+      hook: 'On one side, the stretch of DNA that tells the body how to make haemoglobin. On the other, a red blood cell. Swap one A for a T, and once the cell has given up its oxygen it bends into a sickle. Swap it back and it is round again. Then follow that letter as it is copied, read as an amino acid and built into a stiff fibre. Finally, take the oxygen out of the blood yourself and watch cells jam at the mouth of a fine vessel.',
+      payoff: 'DNA is copied into RNA, and a ribosome reads that copy three letters at a time to build a protein. In sickle cell disease only amino acid 6 of one chain is different. Once the haemoglobin has given up its oxygen, that one sticks to its neighbours, and stiff fibres push the cell out of shape. Two changed copies cause the disease. A single one makes severe malaria much less likely, and that is why the change is still with us. The molecules and the letters are real, the motion is slowed down and the colours are added.',
       topicLabel: 'Genes',
     },
   },
@@ -51,6 +51,34 @@ export default {
       url: 'https://www.who.int/news-room/fact-sheets/detail/sickle-cell-disease',
       note: '2021 年全球约 774 万人带着它生活，两份基因都变才发病，只变一份的人通常没有症状。',
       noteEn: 'About 7.74 million people lived with it in 2021. It takes two changed copies. People with one usually have no symptoms.',
+    },
+    {
+      label: 'Sundd 等，2019：镰状细胞病是怎么来的',
+      labelEn: 'Sundd et al., 2019: pathophysiology of sickle cell disease',
+      url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7053558/',
+      note: 'β 珠蛋白基因的第 6 个字组由 GAG 变成 GTG，谷氨酸换成缬氨酸。血红蛋白在组织里交出氧气以后才连成纤维。',
+      noteEn: 'In the sixth codon of the beta-globin gene GAG becomes GTG, so glutamate becomes valine. Fibres form once the haemoglobin has given up its oxygen in the tissues.',
+    },
+    {
+      label: 'Henry 等，2020：氧气怎样管着纤维',
+      labelEn: 'Henry et al., 2020: how oxygen controls the fibres',
+      url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7334536/',
+      note: '有多少纤维、长得多快，都看氧气。细胞反复变弯又复原，有的最后再也变不回来。',
+      noteEn: 'Oxygen decides how much fibre forms and how fast. Cells sickle and recover over and over, and some end up distorted for good.',
+    },
+    {
+      label: '美国疾控中心：只带一份的人',
+      labelEn: 'CDC: people with one changed copy',
+      url: 'https://www.cdc.gov/sickle-cell/sickle-cell-trait/index.html',
+      note: '爸爸妈妈各带一份，每个孩子有四分之一的可能得病。只带一份的人通常没有症状，极度缺氧、脱水时例外。',
+      noteEn: 'If both parents carry one copy, each child has a 1 in 4 chance of the disease. Carriers usually have no symptoms, except in rare cases such as extreme lack of oxygen or dehydration.',
+    },
+    {
+      label: '默克诊疗手册：地中海贫血',
+      labelEn: 'Merck Manual: thalassemias',
+      url: 'https://www.merckmanuals.com/professional/hematology/anemias-caused-by-hemolysis/thalassemias',
+      note: '两份基因都造不出 β 链时，红细胞又小又淡。',
+      noteEn: 'When neither copy of the gene makes beta chains, the red cells are small and pale.',
     },
     {
       label: '世界卫生组织：疟疾',
@@ -155,8 +183,8 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '每个分子的形状和大小都来自测出来的结构，这里抹平了细节。每个字母、每颗氨基酸的次序都是真的。颜色是加的，它们比光的波长还小，本来没有颜色。真实的细胞里挤满了别的分子，画面清走了大半。抄本出细胞核之前要剪掉中间两大段，叫剪接，这里没有画。血管和组织是照比例画的示意，血流慢了约四十倍。',
-      bodyEn: 'Every molecule has the shape and size of a measured structure, only smoother, and every letter and amino acid is in its true order. The colours are added: these things are smaller than light waves and have none. Real cells are crammed with other molecules, most of which are cleared away here. Before the copy leaves the nucleus two long stretches are cut out of it, which is called splicing and is not shown. The vessel and the tissue are drawn to scale but made up, and the blood runs about forty times slower.',
+      body: '每个分子的形状和大小都来自测出来的结构，这里抹平了细节。每个字母、每颗氨基酸的次序都是真的。颜色是加的，它们比光的波长还小，本来没有颜色。真实的细胞里挤满了别的分子，画面清走了大半。抄本出细胞核之前要剪掉中间两大段，叫剪接，这里没有画。改字母改不了已经长好的红细胞，它连细胞核都没有了。画面里点一下就变，是把重新长一个细胞的时间省掉了。血管和组织是照比例画的示意，血流慢了约四十倍。',
+      bodyEn: 'Every molecule has the shape and size of a measured structure, only smoother, and every letter and amino acid is in its true order. The colours are added: these things are smaller than light waves and have none. Real cells are crammed with other molecules, most of which are cleared away here. Before the copy leaves the nucleus two long stretches are cut out of it, which is called splicing and is not shown. Changing a letter cannot alter a finished red cell, which no longer even has a nucleus. When the cell changes at a tap here, the time it takes to grow a new one has been left out. The vessel and the tissue are drawn to scale but made up, and the blood runs about forty times slower.',
     },
     {
       label: '为什么叫第 6 个',
@@ -173,8 +201,8 @@ export default {
     {
       label: '换别的字母会怎样',
       labelEn: 'What other letters would do',
-      body: '开头这 27 个字母，每个能换成另外三种，一共 81 种换法，都照遗传密码表核对过。只有很确定的结果才写出后果，其余的只说变成了哪种氨基酸。真实的身体里，字母变了还可能影响抄写和剪接，这里没有算进去。',
-      bodyEn: 'Each of these first 27 letters can become three others, 81 changes in all, and every one was checked against the genetic code. Effects are named only where they are well known. For the rest you see which amino acid it becomes and nothing more. In a real body a change may also disturb copying or splicing, which is not covered here.',
+      body: '开头这 27 个字母，每个能换成另外三种，一共 81 种换法，都照遗传密码表核对过。只有很确定的结果才写出后果，其余的只说变成了哪种氨基酸，细胞先照圆的画。画面里都当作两份基因一起变。真实的身体里，字母变了还可能影响抄写和剪接，这里没有算进去。',
+      bodyEn: 'Each of these first 27 letters can become three others, 81 changes in all, and every one was checked against the genetic code. Effects are named only where they are well known. For the rest you see which amino acid it becomes, and the cell is simply drawn round. Both copies of the gene are taken to change together. In a real body a change may also disturb copying or splicing, which is not covered here.',
     },
   ],
   provenance: { origin: 'human-led' },

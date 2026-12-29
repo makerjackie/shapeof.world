@@ -268,10 +268,10 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
         kicker={tx(diagram ? '轨道示意 · 二维视图' : heavy ? '同一颗太阳，不同的黑洞' : curve ? '观测实例 · AT2019qiz' : cue === 'ring' ? '吸积盘 · 时间已加快' : '潮汐撕裂')}
         title={tx(describe.title).replace('怎么', '怎么\u200b')} text={tx(describe.text)}
         more={heavy ? <dl className="td-facts">
-          <div><dt>{tx('视界半径')}</dt><dd>{length(horizon * SUN_KM)}</dd>
+          <div><dt>{tx('黑洞的边缘')}</dt><dd>{length(horizon * SUN_KM)}</dd>
             <div aria-hidden="true" className="td-gauge"><i style={{ width: 100 * horizon / longest + '%' }} /></div>
           </div>
-          <div><dt>{tx('撕裂半径')}</dt><dd>{length(disruption * SUN_KM)}</dd>
+          <div><dt>{tx('太阳在这里被扯碎')}</dt><dd>{length(disruption * SUN_KM)}</dd>
             <div aria-hidden="true" className="td-gauge"><i style={{ width: 100 * disruption / longest + '%' }} /></div>
           </div>
         </dl> : undefined}>

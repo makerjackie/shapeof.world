@@ -22,7 +22,7 @@ import './styles/NeuralPlayground.css'
 
 const FILES = { fast, plain, hill }
 const NAMES: Record<Size, string> = { small: '小网络', middle: '中网络', large: '大网络' }
-type StepId = 'open' | 'wrong' | 'down' | 'leap' | 'parts' | 'without' | 'eye' | 'pearl' | 'few' | 'cover' | 'draw' | 'wave' | 'starry' | 'size'
+type StepId = 'open' | 'wrong' | 'down' | 'leap' | 'parts' | 'without' | 'pearl' | 'few' | 'cover' | 'draw' | 'wave' | 'size'
 /** What the button draws when the visitor would rather watch: a patch over her lips, and an eel above the fish. */
 const LIPS: Stroke = { colour: 0, size: 1, points: [[0.345, 0.545], [0.4, 0.545]] }
 const EEL: Stroke = { colour: 4, size: 1, points: Array.from({ length: 26 }, (_, i) => [0.12 + i * 0.026, 0.13 + 0.035 * Math.sin(i * 0.62)] as [number, number]) }
@@ -103,17 +103,16 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
     { id: 'leap', chapter: 'hill', title: tx('步子太大，来回乱跳'), seconds: 9, enter: downhill(STRIDES.large) },
     { id: 'parts', chapter: 'parts', title: tx('一幅画，拆成 64 片花纹'), seconds: 16, enter: () => { enter('parts') } },
     { id: 'without', chapter: 'parts', title: lacking(1), enter: () => { enter('parts', { laid: 64, pick: 0, playing: false }) } },
-    { id: 'eye', chapter: 'test', title: tx('遮住一只眼睛，再教它'), seconds: 16, enter: test('eye') },
     { id: 'pearl', chapter: 'test', title: tx('遮住耳环，再教它'), seconds: 16, enter: test('pearl') },
     { id: 'few', chapter: 'test', title: tx('只给它看 2% 的点'), seconds: 16, enter: test('few') },
     { id: 'cover', chapter: 'test', title: tx('你来遮，它来猜'), seconds: 9, enter: test('mine'), show: () => patch([LIPS]) },
     { id: 'draw', chapter: 'play', title: tx('你画，它学'), enter: teach('mine'), show: () => { setSizing(false); strokes(s => [...s, EEL]) } },
     { id: 'wave', chapter: 'play', title: tx('大浪'), seconds: 16, enter: teach('wave') },
-    { id: 'starry', chapter: 'play', title: tx('星月夜'), seconds: 16, enter: teach('starry') },
     { id: 'size', chapter: 'play', title: tx('网络有多大'), seconds: 14, enter: teach('girl', 'small'), show: () => change({ size: 'large', playing: true }) },
   ]
+  // Two lessons that said the same thing again left the walk: a hidden eye, and The Starry Night. Old links still open them.
   const here: StepId = ui.mode === 'learn' ? ui.opened ? 'wrong' : 'open' : ui.mode === 'hill' ? ui.stride > -1.35 ? 'leap' : 'down' : ui.mode === 'parts' ? ui.pick >= 0 ? 'without' : 'parts'
-    : ui.mode === 'test' ? ui.hide === 'mine' ? 'cover' : ui.hide : ({ mine: 'draw', wave: 'wave', starry: 'starry', girl: 'size' } as const)[ui.copy]
+    : ui.mode === 'test' ? ui.hide === 'mine' ? 'cover' : ui.hide === 'few' ? 'few' : 'pearl' : ({ mine: 'draw', wave: 'wave', starry: 'wave', girl: 'size' } as const)[ui.copy]
   const shown = here === 'cover' ? art.cover.length > 0 : here === 'draw' ? art.drawing !== FISH : here === 'size' ? ui.size !== 'small' : false
   const percent = (v: number) => `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%`
   if (broken) return (
@@ -189,7 +188,7 @@ export function NeuralPlayground({ controls }: { controls: ExperienceControls })
   }
   function playView() {
     const own = ui.copy === 'mine', done = !own && seen.done && !seen.looking
-    const [title, text] = own ? ['你画，它学', '在你的画上添几笔，它马上跟着改。'] : !done ? ['换一幅给它学', '从头来过。它原来背下的东西，全忘了。'] : { small: ['643 个数，只够画个大概', '数太少，记不下这么多细节。换大一点的网络试试。'], middle: ['8,707 个数，画得挺像', '细小的地方还差一点。'], large: ['33,795 个数，细节也记住了', '数多了，记得更细，每一步也算得更慢。'] }[ui.size]
+    const [title, text] = own ? ['你画，它学', '在你的画上添几笔，它马上跟着改。'] : !done ? ui.copy !== 'girl' && ui.size === 'middle' ? ['换一幅给它学', '从头来过。它原来背下的东西，全忘了。'] : { small: ['只给它 643 个数', '从头学同一幅画，看它记得住多少。'], middle: ['给它 8,707 个数', '跟开头那个网络一样大。从头再学一遍。'], large: ['给它 33,795 个数', '也从头学起。看看细处多出了什么。'] }[ui.size] : { small: ['643 个数，只够画个大概', '数太少，记不下这么多细节。换大一点的网络试试。'], middle: ['8,707 个数，画得挺像', '细小的地方还差一点。'], large: ['33,795 个数，细节也记住了', '数多了，记得更细，每一步也算得更慢。'] }[ui.size]
     return (
       <>
         <WorldTitle className={own ? 'np-own' : ''} title={tx(title)} text={tx(text)}><Facts items={[[tx('第几步'), seen.step.toLocaleString('en-US'), ''], [tx('颜色平均差'), percent(seen.seen), '']]} /></WorldTitle>

@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
-import { BackSide, BufferAttribute, BufferGeometry, Color, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
+import { useEffect, useMemo, useRef } from 'react'
+import { BackSide, BufferAttribute, BufferGeometry, Color, ShaderMaterial, SphereGeometry, Vector3, type Mesh, type PointsMaterial } from 'three'
 import globeUrl from './data/globe.webp?url'
 import jiangnanUrl from './data/jiangnan.webp?url'
 import { glslGlobe, glslGrid, onGlobe, R } from './geo'
@@ -36,7 +36,7 @@ const fragment = /* glsl */`
   ${glslGlobe}
   ${glslGrid}
   uniform sampler2D uGlobe, uAsia, uSlope, uNear, uAnnual, uRain;
-  uniform float uAsiaOn, uNearOn, uPress, uBare, uReady, uWet; uniform vec3 uSun;
+  uniform float uAsiaOn, uNearOn, uPress, uBare, uReady, uWet, uDawn; uniform vec3 uSun;
   varying vec2 vLonLat; varying vec3 vDir; varying vec3 vWorld; varying float vKm, vCap, vPatch;
   // Ground colour by yearly rain, from bare sand to wet forest.
   vec3 cover(float mm) {
@@ -95,7 +95,10 @@ const fragment = /* glsl */`
     float day = dot(up, uSun);
     color *= mix(0.03, 1.0, smoothstep(-0.12, 0.42, day)) * vec3(1.03, 1.0, .97);
     float rim = pow(1.0 - max(0.0, dot(up, look)), 3.2);
-    color += vec3(.10, .27, .58) * rim * smoothstep(-0.25, 0.4, day) * .85;
+    color *= mix(vec3(1.0), vec3(1.22, 1.06, .90), uDawn);
+    // far ground sinks into the morning air
+    color = mix(color, vec3(.40, .25, .16), uDawn * pow(1.0 - max(0.0, dot(up, look)), 6.5) * .7);
+    color += vec3(.10, .27, .58) * rim * smoothstep(-0.25, 0.4, day) * .85 * (1.0 - .75 * uDawn);
     gl_FragColor = vec4(color, 1.0);
     #include <colorspace_fragment>
   }
@@ -128,7 +131,7 @@ export function Ground({ live, small, near, wet }: { live: Live; small: boolean;
   const uniforms = useMemo(() => ({
     uGlobe: { value: globe.texture }, uAsia: { value: asia.texture }, uSlope: { value: slope.texture }, uNear: { value: close.texture },
     uHeight: { value: null as unknown }, uAnnual: { value: live.annual }, uRain: { value: live.rain },
-    uAsiaOn: { value: 0 }, uNearOn: { value: 0 }, uPress: { value: 0 }, uBare: { value: 0 }, uTall: { value: 26 }, uReady: { value: 0 }, uWet: { value: 1 }, uSun: { value: live.sun },
+    uAsiaOn: { value: 0 }, uNearOn: { value: 0 }, uPress: { value: 0 }, uBare: { value: 0 }, uTall: { value: 26 }, uReady: { value: 0 }, uWet: { value: 1 }, uDawn: { value: 0 }, uSun: { value: live.sun },
   // The pictures are filled in below as they arrive.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [live])
@@ -148,7 +151,7 @@ export function Ground({ live, small, near, wet }: { live: Live; small: boolean;
     const ease = 1 - Math.exp(-delta * 3)
     u.uAsiaOn.value += ((asia.ready && slope.ready ? 1 : 0) - u.uAsiaOn.value) * ease
     u.uNearOn.value = close.ready ? u.uNearOn.value + (1 - u.uNearOn.value) * ease : 0
-    u.uPress.value = live.press; u.uBare.value = live.bare; u.uTall.value = live.tall; u.uReady.value = live.ready; u.uWet.value += (wet - u.uWet.value) * ease
+    u.uPress.value = live.press; u.uBare.value = live.bare; u.uTall.value = live.tall; u.uReady.value = live.ready; u.uDawn.value = live.dawn; u.uWet.value += (wet - u.uWet.value) * ease
   })
 
   return (
@@ -165,22 +168,47 @@ function Air({ live }: { live: Live }) {
   const geometry = useMemo(() => new SphereGeometry(R * 1.075, 96, 48), [])
   const material = useMemo(() => new ShaderMaterial({
     side: BackSide, transparent: true, depthWrite: false,
-    uniforms: { uSun: { value: live.sun }, uColor: { value: new Color('#4c9dff') } },
+    uniforms: { uSun: { value: live.sun }, uColor: { value: new Color('#4c9dff') }, uDawn: { value: 0 } },
     vertexShader: 'varying vec3 vN; varying vec3 vW; void main() { vN = normalize(position); vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vN; varying vec3 vW; uniform vec3 uSun; uniform vec3 uColor;
+    fragmentShader: `varying vec3 vN; varying vec3 vW; uniform vec3 uSun; uniform vec3 uColor; uniform float uDawn;
       void main() {
         vec3 ray = normalize(vW - cameraPosition);
         float miss = length(cross(cameraPosition, ray)) / ${R.toFixed(1)};
         float glow = pow(clamp(1.0 - (miss - 1.0) / 0.075, 0.0, 1.0), 3.4);
-        gl_FragColor = vec4(uColor, glow * .85 * smoothstep(-.45, .5, dot(vN, uSun)));
+        gl_FragColor = vec4(mix(uColor, vec3(1.0, .72, .46), uDawn * .85), glow * .85 * smoothstep(-.45, .5, dot(vN, uSun)));
         #include <colorspace_fragment>
       }`,
   }), [live])
   useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
+  useFrame(() => { material.uniforms.uDawn!.value = live.dawn })
   return <mesh geometry={geometry} material={material} renderOrder={-1} />
 }
 
-export function Stars() {
+/** Seen from low down, the sky over the edge of the Earth is morning air instead of black space. */
+export function Dawn({ live }: { live: Live }) {
+  const geometry = useMemo(() => new SphereGeometry(400, 32, 24), [])
+  const material = useMemo(() => new ShaderMaterial({
+    side: BackSide, depthWrite: false, depthTest: false, uniforms: { uDawn: { value: 0 }, uSun: { value: live.sun } },
+    vertexShader: 'varying vec3 vW; void main() { vW = position + cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
+    fragmentShader: `varying vec3 vW; uniform float uDawn; uniform vec3 uSun;
+      void main() {
+        vec3 ray = normalize(vW - cameraPosition), down = -normalize(cameraPosition);
+        float up = acos(clamp(dot(ray, down), -1.0, 1.0)) - asin(clamp(${R.toFixed(1)} / length(cameraPosition), 0.0, 1.0));
+        float toward = pow(max(0.0, dot(ray, uSun) * .5 + .5), 3.0);
+        vec3 c = mix(vec3(.95, .50, .24) * (.55 + .9 * toward), vec3(.42, .34, .38), smoothstep(.0, .075, up));
+        c = mix(c, vec3(.115, .185, .33), smoothstep(.05, .20, up)); c = mix(c, vec3(.022, .048, .115), smoothstep(.16, .62, up));
+        gl_FragColor = vec4(mix(vec3(.0009, .0018, .004), c, uDawn), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }), [live])
+  useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
+  // Not transparent: it has to be painted before the Earth, or it would cover the ground.
+  const sky = useRef<Mesh>(null)
+  useFrame(() => { material.uniforms.uDawn!.value = live.dawn; if (sky.current) sky.current.visible = live.dawn > .005 })
+  return <mesh ref={sky} geometry={geometry} material={material} frustumCulled={false} renderOrder={-2} />
+}
+
+export function Stars({ live }: { live: Live }) {
   const geometry = useMemo(() => {
     const at = new Float32Array(1500 * 3), v = new Vector3()
     let seed = 7
@@ -189,5 +217,7 @@ export function Stars() {
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(at, 3)); return g
   }, [])
   useEffect(() => () => geometry.dispose(), [geometry])
-  return <points geometry={geometry}><pointsMaterial size={1.3} sizeAttenuation={false} color="#a9bdd6" transparent opacity={0.55} /></points>
+  const look = useRef<PointsMaterial>(null)
+  useFrame(() => { if (look.current) look.current.opacity = .55 * (1 - live.dawn) })
+  return <points geometry={geometry}><pointsMaterial ref={look} size={1.3} sizeAttenuation={false} color="#a9bdd6" transparent opacity={0.55} /></points>
 }

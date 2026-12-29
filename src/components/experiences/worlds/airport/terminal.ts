@@ -4,8 +4,9 @@ import { GATE, jetway, LOBBY } from './bridge'
 import { lights, materialFor, signTexture, slab } from './pavement'
 import { satellites } from './satellites'
 import { BENCHES, BOARDS } from './concourse'
+import { bagDrop } from './counter'
 import { floorFinish, hallDetails } from './hall'
-import { STAND, type Shot } from './model'
+import { isLab, STAND, type Shot } from './model'
 
 const white = '#d7deda', alloy = '#a3afb1', frame = '#5a6b73', dark = '#203844', wall = '#bcbeb7'
 const glass = '#548899', yellow = '#ffbc35', lit = '#fff0bd', teal = '#074e60'
@@ -72,8 +73,8 @@ function canopy(parent: T.Group, from: number, to: number, near: boolean) {
     }
   }
   shell.finish(roof, near, true)
-  legs.finish(parent, near); const facade = group(parent); front.finish(facade, false, true)
-  return { roof, facade }
+  legs.finish(parent, near)
+  return front.finish(parent, false, true).filter(mesh => mesh.name === 'glass')
 }
 
 function departureBoard() {
@@ -165,9 +166,8 @@ function lounge(parent: T.Group) {
       b.beam([x, 4.91, z], [x + rand() - .5, y, z + rand() * 1.7 - .85], .081, j % 2 ? '#397465' : '#637e4d', 'matte')
     }
   }
-  const read = hallDetails(parent, b)
+  hallDetails(parent, b)
   b.finish(parent, true)
-  return read
 }
 
 function controlTower(parent: T.Scene, x = 102, z = 109, scale = 1) {
@@ -268,13 +268,14 @@ function expressway(scene: T.Scene, far: Batch) {
   }
 }
 
-export function terminal(scene: T.Scene) {
+export function terminal(scene: T.Scene, polish: (material: T.Material) => void) {
   const hall = group(scene), main = group(hall), upper = group(main)
-  const nearRoof = canopy(upper, -81, 27, true)
+  const panes = canopy(upper, -81, 27, true)
   canopy(hall, -351, -81, false); canopy(hall, 27, 351, false)
   const b = new Batch(), high = new Batch()
   const floor = materialFor('floor')
-  floorFinish(slab(upper, floor, 66, LOBBY, -27, 68, 108))
+  const hallFloor = slab(upper, floor, 66, LOBBY, -27, 68, 108)
+  floorFinish(hallFloor); polish(hallFloor.material)
   high.box(66, LOBBY - .21, -27, 68, .41, 108, frame)
   b.box(66.5, 2.08, -216, 68, 4.3, 270, wall)
   b.box(66.5, 2.08, 189, 68, 4.3, 324, wall)
@@ -308,9 +309,9 @@ export function terminal(scene: T.Scene) {
     panel(scope, map, 4.08, 2.23, [30.97, 10.15, z], -pi / 2, 0, true)
     const support = scope === signs ? high : b
     support.box(31.35, 10.15, z, .72, 2.43, 4.35, dark)
-    support.box(31.24, 5.54, z, .56, 1.87, 1.41, '#152732')
-    support.box(30.93, 5.77, z, .088, .19, .87, '#ffb038', 'lit')
-    support.box(30.93, 5.29, z, .088, .59, .09, '#6bbf96', 'lit')
+    support.box(31.24, 8.3, z, .4, 1.24, .94, '#152732')
+    support.box(31.01, 8.54, z, .088, .15, .62, '#ffb038', 'lit')
+    support.box(31.01, 8.15, z, .088, .42, .07, '#6bbf96', 'lit')
     const x = 19.76, Z = z + 21
     b.beam([x, 0, Z], [x, 22, Z], .146, alloy)
     b.beam([x, 0, Z], [x, 1.36, Z], .29, frame)
@@ -329,7 +330,8 @@ export function terminal(scene: T.Scene) {
     ctx.fillText('B A Y P O R T    /    I N T E R N A T I O N A L', 39, h / 2, w - 76)
   })
   panel(upper, title, 24.6, 2.67, [29.6, 11.22, -24], -pi / 2, 0, true)
-  const checkIn = lounge(upper)
+  lounge(upper)
+  const desk = bagDrop(upper)
   b.finish(hall); high.finish(upper)
   const beacon = lights(hall, lamps)
   const radar = controlTower(scene), westRadar = controlTower(scene, 52, -939, 1.18)
@@ -377,17 +379,17 @@ export function terminal(scene: T.Scene) {
   }
   far.finish(scene, false)
   return {
+    root: hall,
     update(shot: Shot, u: number, time: number, docking: number, cut: boolean, night: number, pixels: number, close: boolean) {
       hall.visible = close
-      if (close) checkIn(shot, u)
+      desk(shot === 'counter', u)
+      // From inside, the eye looks through the glass and not at it.
+      for (const { material } of panes) (material as T.Material).opacity = shot === 'counter' ? .07 : .46
       remote(close, night, pixels)
       cars(time, night)
       westRadar.rotation.y = .64 * time
-      bridge.update(docking, cut && (shot === 'board' || shot === 'dock'))
-      const lower = shot === 'sort' || shot === 'dispatch'
-      upper.visible = !(lower && cut)
-      nearRoof.roof.visible = !(cut && (shot === 'transfer' || shot === 'board' || shot === 'dispatch'))
-      nearRoof.facade.visible = !(cut && (shot === 'transfer' || shot === 'board'))
+      bridge.update(docking, cut && isLab(shot))
+      upper.visible = !(shot === 'sort' && cut)
       signs.visible = true
       beacon(night, pixels)
       obstacle(night, pixels)

@@ -174,7 +174,10 @@ export class Theatre {
       if (l.push < 1) { l.push = Math.min(1, l.push + delta * 2 / PUSH); this.rest = 0; return }
       // A ball looks the same from every side, so once is enough; a cube comes back held another way.
       this.rest += delta; if (l.shape === 'ball') l.playing = false; else if (this.rest > 1.6) { l.push = -1; const next = { corner: 'edge', edge: 'flat', flat: 'corner', tumble: 'tumble' } as const; l.pose = next[l.pose] }
-    } else if (l.mode === 'shadow') l.turn = (l.turn + delta / TURN) % 1
+    } else if (l.mode === 'shadow') {
+      // It lingers wherever one box sits squarely inside the other, which is what the words are about, and hurries between.
+      const between = Math.sin(l.turn * Math.PI * 2) ** 2; l.turn = (l.turn + delta / TURN * (0.3 + 1.5 * between)) % 1
+    }
     else if (l.mode === 'fold') { l.fold = Math.min(1, l.fold + delta / FOLD); if (l.fold >= 1) l.playing = false }
     else this.fetch(delta)
   }

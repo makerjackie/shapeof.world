@@ -58,7 +58,7 @@ class Globe {
 void main() { float r = length(vAt), soft = fwidth(r); if (r > 1. + soft) discard; float z = sqrt(max(0., 1. - r * r)); vec3 p = vec3(vAt, z); float turn = uTime * .05; p.xz = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * p.xz;
   float grain = cloudy(p * 9. + uTime * .06), spots = smoothstep(.62, .75, noise(p * 2.6 + 5.)); vec3 c = mix(uColour * vec3(1., .72, .5), uColour + .12, .35 + .65 * z) * (.55 + .9 * grain) * (1. - spots * .35);
   gl_FragColor = vec4(c * 3.4 * uBright, 1. - smoothstep(1. - soft, 1. + soft, r)); }` }))
-    this.halo = new T.Mesh(shape, new T.ShaderMaterial({ ...adding, depthTest: true, depthWrite: false, uniforms: this.haloUniforms, vertexShader: facing, fragmentShader: `varying vec2 vAt; uniform vec3 uColour; uniform float uReach, uBright; void main() { float r = length(vAt), edge = 1. - smoothstep(uReach * .4, uReach, r), x = max(r, .92); gl_FragColor = vec4(uColour * uBright * edge * (.5 / (x * x * x) + .055 / x), 1.); }` }))
+    this.halo = new T.Mesh(shape, new T.ShaderMaterial({ ...adding, depthTest: true, depthWrite: false, uniforms: this.haloUniforms, vertexShader: facing, fragmentShader: `varying vec2 vAt; uniform vec3 uColour; uniform float uReach, uBright; void main() { float r = length(vAt), edge = 1. - smoothstep(uReach * .4, uReach, r), x = max(r, .92); gl_FragColor = vec4(uColour * uBright * edge * (.5 / (x * x * x) + .055 / x), 1. - smoothstep(uReach - .01, uReach, r)); }` }))
     this.disc.frustumCulled = this.halo.frustumCulled = false; this.disc.renderOrder = 3; this.halo.renderOrder = 2
   }
   place(at: Vec, radius: number, colour: Colour, seconds: number, bright = 1) {
@@ -136,9 +136,34 @@ void main() {
     this.band.material.uniforms.uRay.value.copy(camera.projectionMatrix).multiply(turnOnly).invert()
     gl.setRenderTarget(target); if (stars > 0) this.band.draw(gl); gl.render(this.scene, camera)
   }
+  private closeCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3)
+  private closeScene = new T.Scene()
+  private closeStar?: Globe
+  /** A second exposure of the same procedural disc in a small square.
+   * Scissor the halo too, and restore the main viewport before bloom. */
+  drawProxima(gl: T.WebGLRenderer, target: T.WebGLRenderTarget, box: { x: number; y: number; w: number; h: number }, seconds: number) {
+    if (!this.closeStar) {
+      this.closeStar = new Globe(this.shape)
+      this.closeStar.haloUniforms.uReach.value = 1 / 0.66
+      // In the inset the circular halo masks any orbit that passes behind it.
+      const halo = this.closeStar.halo.material as T.ShaderMaterial
+      halo.blending = T.NormalBlending
+      this.closeScene.add(this.closeStar.disc, this.closeStar.halo)
+    }
+    this.closeStar.place([0, 0, -1], 0.66, [1, 0.125, 0.035], seconds, 0.42)
+    target.viewport.set(box.x, box.y, box.w, box.h)
+    target.scissor.copy(target.viewport)
+    target.scissorTest = true
+    gl.setRenderTarget(target)
+    gl.clearDepth()
+    gl.render(this.closeScene, this.closeCamera)
+    target.scissorTest = false
+    target.viewport.set(0, 0, target.width, target.height)
+  }
+
   /** Where a place in space is on the picture: 0 to 1 from the left and from the top, and whether it is in front. */
   onScreen(p: Vec, out = new T.Vector3()) { out.set(...p).project(this.camera); return { x: (out.x + 1) / 2, y: (1 - out.y) / 2, seen: out.z < 1 && Math.abs(out.x) < 1.05 && Math.abs(out.y) < 1.05 } }
-  dispose() { this.ribbons.forEach(r => r.dispose()); this.globes.forEach(g => g.dispose()); this.shape.dispose(); (this.planet.material as T.Material).dispose(); this.disc.geometry.dispose(); (this.disc.material as T.Material).dispose(); this.crowd.geometry.dispose(); (this.crowd.points.material as T.Material).dispose(); this.stars.geometry.dispose(); (this.stars.material as T.Material).dispose(); this.band.dispose() }
+  dispose() { this.closeStar?.dispose(); this.ribbons.forEach(r => r.dispose()); this.globes.forEach(g => g.dispose()); this.shape.dispose(); (this.planet.material as T.Material).dispose(); this.disc.geometry.dispose(); (this.disc.material as T.Material).dispose(); this.crowd.geometry.dispose(); (this.crowd.points.material as T.Material).dispose(); this.stars.geometry.dispose(); (this.stars.material as T.Material).dispose(); this.band.dispose() }
 }
 export const sunColours: Colour[] = hot.map(top).map(([r, g, b]) => [r, g * g, b * b])
 

@@ -167,6 +167,7 @@ export function CellMachines({ controls }: { controls: ExperienceControls }) {
           <Action primary icon={Lightning} onClick={feed}>{tx('喂一口 ATP')}</Action>
           {!rate && seen.steps >= 2 && <Action icon={Play} onClick={() => change({ rate: 1.2 })}>{tx('让它自己走')}</Action>}
           {weak && seen.falls > 0 && <Action icon={ArrowCounterClockwise} onClick={() => change({ letters: WEAK_WORD, mode: 'make' })}>{tx('把字母改回来')}</Action>}
+          {rate > 0 && rate < 60 && !weak && !pulling && seen.steps >= 3 && <Action icon={Gauge} onClick={() => change({ rate: FULL_RATE })}>{tx('真实速度')}</Action>}
           {rate >= 60 && !weak && <Action icon={ArrowRight} onClick={() => enter('make')}>{tx('它是谁造的？')}</Action>}
         </WorldTitle>
         <Readout className="cm-count" rows={[[tx('走了'), `${seen.steps.toLocaleString('en-US')} ${tx('步')}`], [tx('远近'), far < 1000 ? `${Math.round(far)} ${tx('纳米')}` : `${(far / 1000).toFixed(1)} ${tx('微米')}`], pulling ? [tx('你的拉力'), `${seen.pull.toFixed(1)} ${tx('皮牛')}`] : rate > 0 && [tx('速度'), `${Math.round(now).toLocaleString('en-US')} ${tx('纳米/秒')}`]]} />

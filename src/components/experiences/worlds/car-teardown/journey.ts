@@ -34,7 +34,7 @@ export const journey = {
 	whole: shot(
 		'car',
 		null,
-		b('拆开一辆燃油汽车', 'Inside a gasoline car'),
+		b('拆开一辆\u200b燃油汽车', 'Inside a gasoline car'),
 		b('一粒火花，怎么让后轮转起来？', 'How does one spark end up turning the rear wheels?'),
 		1,
 	),
@@ -145,7 +145,7 @@ export const journey = {
 		'road',
 		'drivetrain',
 		b('谁在推活塞？', 'What moves the pistons?'),
-		b('下坡时踩刹车。这次没有火花，活塞照样在动。拖动时间看看。', 'Braking downhill. There is no spark this time, yet the pistons keep moving. Drag through time and see why.'),
+		b('下坡，先滑一段，再踩刹车。一粒火花都没有，活塞却动了起来。拖动时间，看是谁推的。', 'Coast downhill, then brake. There is no spark at all, yet the pistons start to move. Drag through time and see why.'),
 		1,
 		b('是后轮在推。蓝色这一路倒着走：车轮带着发动机转。', 'The rear wheels do. The blue path runs backward, with the wheels turning the engine.'),
 	),

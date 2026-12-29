@@ -183,7 +183,7 @@ describe('words', () => {
     expect(explanation('peak', 0)).toContain('另一个星系')
     expect(heavyWords(MILKY).title).toContain('银河系')
     expect(heavyWords(M87).title).toContain('M87')
-    expect(heavyWords(5e8).title).toContain('落入视界')
+    expect(heavyWords(5e8).title).toContain('掉进去')
     expect(notes[0].text).toContain('拟合')
   })
 })

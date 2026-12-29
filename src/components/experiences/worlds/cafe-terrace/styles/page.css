@@ -1,0 +1,88 @@
+/* Two colours run this page, the lamp yellow and the night blue of the painting. Words are warm white on blue, and blue-black where the ground is yellow. */
+.experience-page:has(.ct-street) { --experience-shade: 0; background: #16324a; }
+.wk:has(> .ct-street) {
+  --wk-ink: #fff8e2; --wk-soft: #dfe5e6; --wk-accent: #f3c73c; --wk-rule: #fff8e233;
+  --wk-glass: linear-gradient(180deg, #10263ae0, #0b1c2ee8); --wk-glass-shadow: 0 10px 34px #04101c80, inset 0 1px #ffffff14;
+  background: #16324a;
+}
+.ct-street { position: absolute; inset: 0; }
+.ct-street::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity .6s; background:
+  linear-gradient(180deg, #071521b8, transparent 96px), radial-gradient(46% 62% at 0% 46%, #0a1c2ceb, #0a1c2ca6 55%, transparent 100%), linear-gradient(0deg, #071521a6, transparent 20%); }
+.ct-street[data-step='yellow']::after { background: linear-gradient(180deg, #071521b8, transparent 96px), radial-gradient(40% 42% at 0% 14%, #0a1c2cd9, #0a1c2c8c 52%, transparent 100%), linear-gradient(0deg, #07152180, transparent 14%); }
+.ct-street[data-step='walk']::after { background: linear-gradient(180deg, #071521b8, transparent 96px), radial-gradient(46% 44% at 0% 12%, #071521d1, #07152180 55%, transparent 100%), linear-gradient(0deg, #071521b3, transparent 24%); }
+
+.wk:has(> .ct-street) .wk-title { text-shadow: 0 1px 2px #07152199; }
+.wk:has(> .ct-street) .wk-title::after { display: none; }
+.wk:has(> .ct-street) .wk-title.is-opening { max-width: 34cqw; }
+.wk:has(> .ct-street) .wk-title.is-opening h1 { font-size: clamp(40px, min(4.4cqw, 8.4cqh), 84px); }
+.wk:has(> .ct-street) .wk-title.is-opening > p { font-size: 17px; }
+.ct-note { display: block; margin-top: 10px; color: var(--wk-soft); font-size: 13px; line-height: 1.6; }
+.ct-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 6px; color: inherit; font-size: 14px; font-weight: 560; text-decoration: underline; text-decoration-color: var(--wk-accent); text-decoration-thickness: 2px; text-underline-offset: 5px; pointer-events: auto; }
+
+/* One blue on two grounds. The colours are taken from the painting: the terrace, and the deepest blue of the sky. */
+.ct-split { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; background: linear-gradient(90deg, #e3bd32 50%, #1d43c4 50%); }
+.ct-split i { place-self: center; width: min(19cqw, 30cqh); aspect-ratio: 1; background: #6f8cbd; transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
+/* Half a pixel over each other, or a hairline of the ground shows between two equal blues. */
+.ct-split[data-joined] i:first-child { transform: translateX(calc(25cqw - 50% + .5px)); }
+.ct-split[data-joined] i:last-child { transform: translateX(calc(-25cqw + 50% - .5px)); }
+.ct-split i { translate: 0 12cqh; }
+.experience-page:has(.ct-street[data-step='same']) { --experience-brand-shadow: none; }
+.experience-page:has(.ct-street[data-step='same']) .experience-brand { color: #16202c; }
+.wk:has(> .ct-street[data-step='same']) .wk-action.is-outline svg { color: #1d43c4; }
+.wk:has(> .ct-street[data-step='same']) .wk-title { --wk-ink: #16202c; --wk-soft: #2c3540; max-width: min(40cqw, 460px); color: #16202c; text-shadow: none; }
+.wk:has(> .ct-street[data-step='same']) .wk-title > p { color: #232c37; }
+.wk:has(> .ct-street[data-step='same']) .wk-action.is-outline { border-color: #16202c80; background: #fff3; color: #16202c; }
+
+/* The header lies outside the stage, so the window decides. On a tall screen all of it stands on yellow. */
+@media (max-aspect-ratio: 9/10) {
+  .experience-page:has(.ct-street[data-step='same']) { --experience-ink: #232c37; --experience-ink-strong: #16202c; --experience-icon-shadow: 0 0 0 transparent; }
+}
+
+/* The painting itself. */
+.ct-letter { position: absolute; inset: 0; z-index: 1; display: grid; margin: 0; place-items: center end; padding: calc(var(--wk-top) + 14px) 9cqw 128px 0; background: #1a2c4e; pointer-events: none; }
+.ct-letter img { display: block; width: auto; height: auto; max-width: 48cqw; max-height: 100%; min-height: 0; box-shadow: 0 2px 4px #060d1c99, 0 24px 60px #060d1ca6; }
+.wk:has(> .ct-street[data-step='letter']) .wk-title { max-width: min(36cqw, 460px); }
+
+@container (max-aspect-ratio: 9/10) {
+  .ct-street:is([data-step='yellow'], [data-step='walk'])::after { background: linear-gradient(180deg, #071521eb, #071521c4 22%, transparent 36%), linear-gradient(0deg, #071521cc 4%, transparent 22%); }
+  .ct-street[data-step='street']::after { background: linear-gradient(180deg, #071521b8, transparent 96px), linear-gradient(0deg, #0a1c2c 24%, #0a1c2cc7 38%, transparent 56%); }
+  .wk:has(> .ct-street) .wk-title.is-opening { top: auto; bottom: calc(var(--wk-rail) + 88px); max-width: 87cqw; }
+  .wk:has(> .ct-street) .wk-title.is-opening h1 { margin: 0 0 8px; font-size: clamp(36px, 10.6cqw, 68px); }
+  .wk:has(> .ct-street) .wk-title.is-opening > p { font-size: 15px; }
+  .ct-split { grid-template: 1fr 1fr / 1fr; background: linear-gradient(180deg, #e3bd32 60%, #1d43c4 60%); }
+  .ct-split i { width: min(34cqw, 17cqh); translate: none; }
+  .ct-split { grid-template-rows: 60cqh 40cqh; }
+  .ct-split i:first-child { place-self: end center; margin-bottom: 4cqh; }
+  .ct-split i:last-child { place-self: start center; margin-top: 4cqh; }
+  .ct-split[data-joined] i:first-child { transform: translateY(calc(4cqh + .5px)); }
+  .ct-split[data-joined] i:last-child { transform: translateY(calc(-4cqh - .5px)); }
+  .wk:has(> .ct-street:is([data-step='same'], [data-step='letter'])) .wk-title { max-width: 87cqw; }
+  .ct-letter { place-items: end center; padding: 0 0 104px; }
+  .ct-letter img { max-width: 80cqw; max-height: 47cqh; }
+  .ct-letter:lang(en) img { max-height: 41cqh; }
+}
+@container (max-aspect-ratio: 9/10) and (max-height: 720px) {
+  .ct-street[data-step='letter'] ~ .wk-title .ct-link { display: none; }
+  .ct-letter img { max-height: 43cqh; }
+  .ct-letter:lang(en) img { max-height: 28cqh; }
+  .ct-split i:is(:first-child, :last-child) { justify-self: end; margin-right: 7cqw; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(> .ct-street) .wk-title, .wk:has(> .ct-street) .wk-title.is-opening { max-width: 39cqw; }
+  .wk:has(> .ct-street) .wk-title.is-opening h1 { margin: 4px 0 6px; font-size: 32px; }
+  .wk:has(> .ct-street) .wk-title > p:not(.wk-kicker), .wk:has(> .ct-street) .wk-title.is-opening > p { font-size: 13px; line-height: 1.5; }
+  .wk:has(> .ct-street[data-step='walk']) .wk-title { top: calc(var(--wk-top) - 4px); }
+  .ct-street[data-step='walk'] ~ .wk-tabs { right: 18px; left: auto; transform: none; }
+  .ct-note { margin-top: 5px; font-size: 12px; line-height: 1.45; }
+  .ct-letter { padding: calc(var(--wk-top) + 2px) 7cqw 76px 0; }
+  .ct-split i { width: 24cqh; translate: 0 -2cqh; }
+  .ct-split i:first-child { justify-self: end; margin-right: 3cqw; }
+  .ct-split[data-joined] i:first-child { transform: translateX(calc(3cqw + .5px)); }
+  .wk:has(> .ct-street[data-step='same']) .wk-title { max-width: 33cqw; }
+}
+/* The smallest phones held sideways: the words get the room next to the painting, the squares keep clear of the button. */
+@container (max-height: 510px) and (max-width: 720px) and (orientation: landscape) {
+  .wk:has(> .ct-street[data-step='letter']) .wk-title { max-width: 55cqw; }
+  .wk:has(> .ct-street[data-step='same']) .wk-title { max-width: 30cqw; }
+  .ct-split i { width: 19cqh; }
+}

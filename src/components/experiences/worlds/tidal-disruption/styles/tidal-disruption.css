@@ -3,7 +3,7 @@
 .td-stage canvas { width: 100%; height: 100%; touch-action: none; }
 .wk .td-broken { position: absolute; left: 50%; top: 50%; z-index: 2; max-width: 80cqw; color: #f4ece2; transform: translate(-50%, -50%); }
 .wk:has(.td-stage)::before { background: linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px), linear-gradient(0deg, rgba(4, 6, 12, .55), transparent 18%); }
-.wk:has(.td-stage):has(.wk-title)::before { background: radial-gradient(ellipse 46cqw 56cqh at 0% 24%, rgba(4, 7, 14, .7), rgba(5, 8, 16, .38) 48%, transparent 76%), linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px), linear-gradient(0deg, rgba(4, 6, 12, .55), transparent 18%); }
+.wk:has(.td-stage):has(.wk-title)::before { background: radial-gradient(ellipse 50cqw 62cqh at 0% 26%, rgba(4, 7, 14, .84), rgba(5, 8, 16, .6) 48%, transparent 80%), linear-gradient(180deg, rgba(4, 7, 14, .5), transparent 96px), linear-gradient(0deg, rgba(4, 6, 12, .55), transparent 18%); }
 .wk:has(.td-stage) :is(.wk-title, .wk-hint)::after { content: none; }
 .wk:has(.td-stage) .wk-title { --wk-soft: #ece6e2eb; }
 .wk:has(.td-stage) .wk-title :is(h1, h2):lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
@@ -141,6 +141,7 @@
 .td-ring > span { position: absolute; top: 9px; transform: translateX(-62%); }
 .td-ring { color: #ffd9b4; font-size: 13px; white-space: nowrap; text-shadow: 0 1px 5px #000, 0 0 12px #000; }
 .td-ring b { font-weight: 560; font-variant-numeric: tabular-nums; }
+@container (max-width: 720px) and (orientation: portrait) { .td-ring > span { transform: translateX(-50%); } }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   /* The notes on what is calculated and what is not stay in reach beside a time bar. */
   .wk:has(.td-stage):has(.wk-transport):not(:has(.td-curve, .wk-card)) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 137px); }

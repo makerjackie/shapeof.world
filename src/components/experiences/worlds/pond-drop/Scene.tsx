@@ -278,8 +278,10 @@ function Lab({ lens, opening, onRead, pins, picked, onPick, onSlow }: Props & { 
     const wide = upright ? { width: 0.98, height: mix(0.6, 0.3, now.open) } : low ? { width: mix(0.7, 0.58, now.open), height: 0.62 } : { width: mix(0.76, 0.62, now.open), height: mix(0.76, 0.86, smooth(560, 760, size.height)) }
     // There the tabs sit on top of anything round, so a neighbour moves out to the side of them.
     const aside = low ? (to === 'paramecium' ? 0 : arrived) + (from === 'paramecium' ? 0 : 1 - arrived) : 0
+    // The water bear is the long one: on the smallest phones it stops short of the edge, nose and all.
+    const side = to === 'tardigrade' ? Math.min(0.79, 0.98 - 61 / (guestHalfHeight(to, aspect, wide, tilt, 0) * aspect)) : 0.79
     const wanted = {
-      x: mix(outside.x, upright ? 0.5 : mix(mix(mix(low ? mix(0.57, 0.79, aside * (1 - within * 0.72)) : 0.5, to === 'volvox' ? 0.51 : to === 'diatom' ? 0.43 : 0.34, now.open), 0.5, deep), besideWords.x, beside), smooth(0, 0.6, zoom)),
+      x: mix(outside.x, upright ? 0.5 : mix(mix(mix(low ? mix(0.57, side, aside * (1 - within * 0.72)) : 0.5, to === 'volvox' ? 0.51 : to === 'diatom' ? 0.43 : 0.34, now.open), 0.5, deep), besideWords.x, beside), smooth(0, 0.6, zoom)),
       y: mix(outside.y, low ? mix(mix(mix(0.4, 0.45, now.open), 0.52, deep), besideWords.y, beside) : mix(inside.y, 0.36, upright ? now.open : 0), smooth(0, 0.6, zoom)),
       heights: halfHeights(aspect, outside, tilt).map((height, i) => i === 0 ? height : halfHeights(aspect, low && i === lastStation ? besideWords : wide, tilt)[i]!),
     }
@@ -481,7 +483,8 @@ function Lab({ lens, opening, onRead, pins, picked, onPick, onSlow }: Props & { 
       const depth = -ball.center.applyMatrix4(eye.matrixWorldInverse).z, off = Math.max(1e-4, Math.abs(depth - shared.uFocus.value) - ball.radius)
       for (const mesh of guest.fine.meshes) mesh.visible = guest.fine.wide * scale > off * shared.uAperture.value * 0.02
     }
-    for (const { group, middle, reach } of guests.threads) {
+    for (const { group, middle, reach, veil } of guests.threads) {
+      if (veil) veil.depthWrite = visiting < 0.02
       ball.center.copy(middle).applyMatrix4(root.matrix); ball.radius = reach * scale
       group.visible = zoom < 1.5 && shared.uInside.value > 0.1 && frustum.intersectsSphere(ball)
     }

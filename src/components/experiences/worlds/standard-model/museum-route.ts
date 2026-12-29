@@ -20,6 +20,13 @@ export function museumHash(particleId?: ParticleId): string {
  return particleId ? `#museum/${particleId}` : '#museum'
 }
 
+/** The visitor has moved on, so the address stops pointing at the print or room it opened with. */
+export function leaveMuseum() {
+ if (typeof window === 'undefined' || !window.location.hash.startsWith('#museum')) return
+ window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+ window.dispatchEvent(new HashChangeEvent('hashchange'))
+}
+
 function subscribe(onChange: () => void) {
  window.addEventListener('hashchange', onChange)
  return () => window.removeEventListener('hashchange', onChange)

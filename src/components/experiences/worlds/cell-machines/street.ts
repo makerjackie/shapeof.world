@@ -39,7 +39,7 @@ export class Street implements Place {
     const low = height < 520 && !tall
     // It begins at the feet, then draws back until the whole parcel is in view; on a phone far enough for it to hang below the words.
     if (!started && !still && this.age < 1.7) return { yaw: 0.8, pitch: 0.06, far: tall ? 46 : 34, at: [2, 11, 0], fov: 62, x: tall ? 0 : 0.17, y: tall ? 0.1 : 0.03 }
-    if (tall) return started ? { yaw: 0.62, pitch: 0.12, far: 62, at: [0, 27, 0], fov: 62, x: 0, y: 0.13 } : { yaw: 0.62, pitch: 0.03, far: 212, at: [-7, 57, 0], fov: 62, x: 0, y: height < 700 ? 0.175 : 0.15 }
+    if (tall) return started ? { yaw: 0.62, pitch: 0.12, far: 62, at: [0, 27, 0], fov: 62, x: 0, y: height < 700 ? 0 : 0.055 } : { yaw: 0.62, pitch: 0.03, far: 212, at: [-7, 57, 0], fov: 62, x: 0, y: height < 700 ? 0.175 : 0.15 }
     return started ? { yaw: 0.56, pitch: 0.08, far: low ? 46 : 53, at: [1, low ? 25 : 29, 0], fov: 62, x: low ? 0.2 : 0.13, y: 0.02 } : { yaw: 0.62, pitch: 0.02, far: 100, at: [-6, 54, 0], fov: 62, x: width / height > 1.9 ? 0.23 : 0.19, y: 0 }
   }
   step(dt: number, time: number, live: Live, camera: T.PerspectiveCamera, frame: Frame) {

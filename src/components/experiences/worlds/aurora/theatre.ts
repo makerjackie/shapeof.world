@@ -7,7 +7,7 @@ import { climb, fromMagnetic, toMagnetic, type Weather } from './curtain'
 import { Land, openHeights, spot } from './land'
 import { Outdoors, type Night } from './outdoors'
 import { edgeAt, FOOT, frameOf, heightInSky, lean, midnight, ringOver, ringWidth, sunAt, upAt } from './place'
-import { places, towns, type PlaceId } from './places'
+import { places, placeStep, towns, type PlaceId } from './places'
 import { handOver, pullOut, pullSeconds, type Eye } from './pull'
 import { Space, type SpaceNow } from './space'
 import { Fill, lightTarget, Stage } from './stage'
@@ -100,7 +100,8 @@ export class Theatre {
     this.raf = requestAnimationFrame(loop)
   }
 
-  get narrow() { return this.wide < 720 || this.wide / this.tall < 0.9 }
+  /** Upright. A small phone held sideways is laid out like a larger one. */
+  get narrow() { return (this.wide < 720 && this.tall > 510) || this.wide / this.tall < 0.9 }
   /** True once the first picture can be shown. */
   get ready() { return !!this.outdoors.land || this.live.mode === 'wind' }
 
@@ -153,7 +154,7 @@ export class Theatre {
   }
 
   private paint(delta: number) {
-    const l = this.live, { stage, outdoors: o } = this, u = o.curtains.uniforms, hand = l.hand, key = l.mode + (l.mode === 'where' ? l.place : l.mode === 'wind' ? 'w' : '')
+    const l = this.live, { stage, outdoors: o } = this, u = o.curtains.uniforms, hand = l.hand, key = l.mode + (l.mode === 'where' ? placeStep(l.place) : l.mode === 'wind' ? 'w' : '')
     const cut = this.key !== '' && this.key !== key && !(this.key === 'look' && key === 'rise') && !(this.key === 'rise' && l.mode === 'wind' && l.pull < 1 && l.rise > 0.97)
     if (cut || this.key === '') { stage.fade = 0; this.pole = l.windView === 'side' ? 0 : 1; this.energy = Math.log(l.energy); this.aimed.fov = 0 }
     this.key = key
@@ -161,7 +162,7 @@ export class Theatre {
     const burst = l.burst >= 0 && l.mode === 'look' ? burstAt(l.burst) : burstAt(-1)
     this.flow += (l.still ? 0.12 : 1.35 * burst.pace) * delta; if (!l.still) this.seconds += delta
     this.eye = T.MathUtils.damp(this.eye, l.eye && (l.mode === 'look' || l.mode === 'where') ? 1 : 0, 4, delta)
-    stage.eye = this.eye; stage.gain = 1; stage.glowing = 1; u.uOne.value = 0; u.uRed.value = 1; u.uEnergy.value = 4
+    stage.eye = this.eye; stage.gain = 1; stage.glowing = 1; u.uOne.value = 0; u.uRed.value = 1; u.uEnergy.value = 4; u.uFast.value = 1
     if (l.mode === 'wind' && (l.pull >= 1 || l.still)) return this.wind(delta)
     if (l.mode === 'wind') return this.leave(delta)
     if (l.mode === 'rise' && l.rise > 0.6) this.far()
@@ -172,6 +173,8 @@ export class Theatre {
     if (l.mode === 'look' || l.mode === 'rise') {
       const c = climbAt(l.mode === 'rise' ? l.rise : 0); this.stand(upAt(spot.lat, spot.lon), c.height, c.back, c.azimuth + hand.yaw + (narrow ? 5 : 0), c.tilt + hand.pitch + (narrow ? 2 : 0), (c.fov + (narrow ? 2 : 0)) / hand.zoom)
       o.curtains.span = 130 + c.height * 0.7 + c.back * 0.5
+      // Level with the lower edge, some of the fastest electrons come down, or its purple hem would only be in the words.
+      if (l.mode === 'rise') u.uFast.value = 1 + 8 * smooth(48, 72, c.height) * (1 - smooth(100, 120, c.height))
       if (o.land) this.landShown = Math.min(1, this.landShown + delta / 0.5)
       night.land = this.landShown * (1 - clamp((c.height - 25) / 30)); night.globe = clamp((c.height - 0.3) * 2); night.back = c.back
       wild += 0.5 * burst.wild; spread += 0.22 * burst.wild; groups = [0.35 + 0.5 * burst.wild, 1, 0.5 + 0.4 * burst.wild]; night.power *= 1 + 0.18 * burst.power

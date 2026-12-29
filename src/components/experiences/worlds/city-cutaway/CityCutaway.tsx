@@ -50,9 +50,9 @@ export function CityCutaway({ controls }: { controls: ExperienceControls }) {
   const ended=replay?.second===STORM_SECONDS
   const here=responses(water)
 
-  const title=walking?floor.name:step==='tide' && grateBlocked(p)?'雨水口还被落叶挡着':site.title
-  const action=replay && ended && !replay.changed?'从头再下一遍':acted&&site.undo?site.undo:site.action
   const flooding=step==='outfall'&&acted&&here.barrier<=.5
+  const title=walking?floor.name:step==='tide' && grateBlocked(p)?'雨水口还被落叶挡着':(flooding||reached)&&site.then?site.then:site.title
+  const action=replay && ended && !replay.changed?'从头再下一遍':acted&&site.undo?site.undo:site.action
   const rising=here.fullness<.97?'泵停了。雨水还在往井里灌，水面一路往上涨。':'井和管子都满了，水从雨水口冒回路上，车慢了下来。'
   const finding=replay && !p.running ? pausedFinding(replay,step==='tide',tx) : undefined
   const description=finding??tx(walking?floor.line:flooding?rising:reached && site.after?site.after:site.description)

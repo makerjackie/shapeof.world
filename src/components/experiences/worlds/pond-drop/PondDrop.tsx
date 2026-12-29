@@ -53,7 +53,13 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
     setBack(value)
   }
   // On a narrow screen the row of names scrolls; the one being visited should be in sight.
-  useEffect(() => { stage.current?.parentElement?.querySelector('.wk-tabs [aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }, [reading.visit, station])
+  // Only the row itself is moved: scrollIntoView would push the whole page sideways with it.
+  useEffect(() => {
+    const name = stage.current?.parentElement?.querySelector('.wk-tabs [aria-pressed="true"]'), row = name?.closest('.wk-tabs')
+    if (!name || !row) return
+    const at = name.getBoundingClientRect(), box = row.getBoundingClientRect()
+    row.scrollTo({ left: row.scrollLeft + at.left + at.width / 2 - box.left - box.width / 2, behavior: 'smooth' })
+  }, [reading.visit, station])
   const touch = () => {
     setPicked(null)
     if (paused) hold()
