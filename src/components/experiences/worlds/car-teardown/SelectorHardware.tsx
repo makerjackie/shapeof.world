@@ -69,19 +69,19 @@ export function SelectorFork() {
 	return (
 		<>
 			<mesh geometry={g.bridge}>
-				<meshStandardMaterial color="#748da3" metalness={0.75} roughness={0.31} />
+				<meshStandardMaterial color="#908c87" metalness={0.75} roughness={0.31} />
 			</mesh>
 			<mesh geometry={g.shoes}>
 				<meshStandardMaterial color="#ba8453" metalness={0.74} roughness={0.3} />
 			</mesh>
 			<mesh geometry={g.guide}>
-				<meshStandardMaterial color="#708497" metalness={0.78} roughness={0.31} />
+				<meshStandardMaterial color="#88847f" metalness={0.78} roughness={0.31} />
 			</mesh>
 			<mesh geometry={g.bush}>
 				<meshStandardMaterial color="#ba8756" metalness={0.82} roughness={0.25} />
 			</mesh>
 			<mesh geometry={g.ribs}>
-				<meshStandardMaterial color="#283748" metalness={0.72} roughness={0.32} />
+				<meshStandardMaterial color="#3b3835" metalness={0.72} roughness={0.32} />
 			</mesh>
 		</>
 	)
@@ -125,7 +125,7 @@ export function ShaftBearings({ stateRef }: { stateRef: RefObject<TransmissionSt
 			{bearings.map(([name, x, y], i) => (
 				<group key={name} position={[x, y, 0]} userData={{ partId: 'gearbox-bearing-' + name }}>
 					<mesh geometry={parts.races}>
-						<meshStandardMaterial color="#8f9daa" metalness={0.84} roughness={0.31} />
+						<meshStandardMaterial color="#a09d99" metalness={0.84} roughness={0.31} />
 					</mesh>
 					<group
 						ref={(el) => {
@@ -133,7 +133,7 @@ export function ShaftBearings({ stateRef }: { stateRef: RefObject<TransmissionSt
 						}}
 					>
 						<mesh geometry={parts.balls}>
-							<meshStandardMaterial color="#c9d3dc" metalness={0.94} roughness={0.18} />
+							<meshStandardMaterial color="#d4d3d1" metalness={0.94} roughness={0.18} />
 						</mesh>
 						<mesh geometry={parts.cage}>
 							<meshStandardMaterial color="#b38f5b" metalness={0.78} roughness={0.28} />

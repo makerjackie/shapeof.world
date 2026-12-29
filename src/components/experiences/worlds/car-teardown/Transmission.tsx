@@ -40,6 +40,7 @@ type Clock = { stateRef: RefObject<TransmissionState> }
 const HALF_PI = Math.PI / 2
 const AXIS_Y = S.transmission.axisY
 const STEEL = S.materials.steel
+const WITNESS = '#f4eee4'
 
 function useOwnedGeometry(factory: () => T.BufferGeometry, dependencies: unknown[] = []) {
 	const geometry = useMemo(factory, dependencies)
@@ -209,11 +210,11 @@ function CastingHalf({ front, xray }: { front: boolean; xray: boolean }) {
 				{ghost ? (
 					<>
 						<lineSegments geometry={edges}>
-							<lineBasicMaterial color={S.materials.xray} transparent opacity={0.24} depthWrite={false} />
+							<lineBasicMaterial color={S.materials.xray} transparent opacity={0.3} depthWrite={false} />
 						</lineSegments>
 						{front && (
 							<lineSegments geometry={bellEdges}>
-								<lineBasicMaterial color={S.materials.xray} transparent opacity={0.19} depthWrite={false} />
+								<lineBasicMaterial color={S.materials.xray} transparent opacity={0.24} depthWrite={false} />
 							</lineSegments>
 						)}
 					</>
@@ -261,7 +262,7 @@ function RearDrive({ stateRef, xray }: Clock & { xray: boolean }) {
 	const halfMaterials = [useTorqueMaterial('halfshaft-1', stateRef), useTorqueMaterial('halfshaft-2', stateRef)]
 	const resources = useMemo(createDifferentialResources, [])
 	const planetMaterial = useMemo(() => new T.MeshStandardMaterial({
-		...STEEL, color: '#d58b43', emissive: '#bc6729', emissiveIntensity: 0.11, metalness: 0.68, roughness: 0.34,
+		...STEEL, color: '#c08a4c', metalness: 0.78, roughness: 0.34,
 	}), [])
 	useOwnedResource(planetMaterial)
 	const carrierEnd = useOwnedGeometry(() =>
@@ -326,8 +327,10 @@ function RearDrive({ stateRef, xray }: Clock & { xray: boolean }) {
 						<mesh rotation-z={-HALF_PI} material={material} castShadow>
 							<cylinderGeometry args={[G.propellerRadius, G.propellerRadius, route.length - G.jointLength, 32]} />
 						</mesh>
-						<mesh position={[0, G.propellerRadius, 0]} material={diffMaterial}>
-							<boxGeometry args={[route.length * 0.18, G.phaseMarkerRadius, G.phaseMarkerRadius]} />
+						{/* A painted line shows a smooth tube turning. */}
+						<mesh position={[0, G.propellerRadius, 0]}>
+							<boxGeometry args={[route.length * 0.93, G.phaseMarkerRadius * 0.6, G.phaseMarkerRadius * 2.4]} />
+							<meshBasicMaterial color={WITNESS} />
 						</mesh>
 					</group>
 				</group>
@@ -426,8 +429,9 @@ function RearDrive({ stateRef, xray }: Clock & { xray: boolean }) {
 							>
 								<cylinderGeometry args={[G.halfshaftRadius, G.halfshaftRadius, S.wheels.rearTrack / 2 - DG.carrierLength / 2, 24]} />
 							</mesh>
-							<mesh position={[G.halfshaftRadius, 0, side * S.wheels.rearTrack * 0.37]} material={halfMaterials[i]}>
-								<boxGeometry args={[G.phaseMarkerRadius, G.phaseMarkerRadius, G.phaseMarkerLength]} />
+							<mesh position={[G.halfshaftRadius, 0, side * S.wheels.rearTrack * 0.27]}>
+								<boxGeometry args={[G.phaseMarkerRadius * 0.6, G.phaseMarkerRadius * 1.8, G.phaseMarkerLength * 8]} />
+								<meshBasicMaterial color={WITNESS} />
 							</mesh>
 						</group>
 					</group>
@@ -454,10 +458,10 @@ function OutputFlange({ stateRef }: Clock) {
 			<mesh geometry={flange} position-x={0.004} material={material} />
 			<mesh geometry={boss} position-x={0.018} material={material} />
 			<mesh geometry={bolts} position-x={-0.002}>
-				<meshStandardMaterial {...STEEL} color="#adb5bf" />
+				<meshStandardMaterial {...STEEL} color="#b9b6b3" />
 			</mesh>
 			<mesh geometry={collar} position-x={0.024}>
-				<meshStandardMaterial {...STEEL} color="#657181" />
+				<meshStandardMaterial {...STEEL} color="#77736f" />
 			</mesh>
 		</group>
 	)

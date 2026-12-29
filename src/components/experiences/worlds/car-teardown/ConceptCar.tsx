@@ -12,6 +12,7 @@ import * as T from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import type { WheelPose } from './Wheels'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
+import { carryForce, REACH } from './force'
 
 export const CarAssetContext = createContext<GLTF | null>(null)
 export const useCarAsset = () => useContext(CarAssetContext)
@@ -46,8 +47,20 @@ export function disposeAssetMaterials(scene: T.Group) {
 	})
 	seen.forEach((m) => m.dispose())
 }
-/** Clear-coated copper paint on the exterior panels. The dark sill trim is retained. */
-const STAGE_PAINT = { color: '#dd5024', metalness: 0.71, roughness: 0.235 }
+/** Clear-coated signal red on the exterior panels, the same red as the page. The dark sill trim is retained. */
+const STAGE_PAINT = { color: '#c22a0a', metalness: 0.36, roughness: 0.3 }
+/** The source trim is almost pure black, which leaves a hole in a photograph on pale paper. Graphite,
+ * felt and saddle leather keep their shape, and leave red to the paint and to the parts under load. */
+const TRIM: Record<string, { color: string; metalness: number; roughness: number }> = {
+	Mechanical: { color: '#8a837a', metalness: 0.12, roughness: 0.72 },
+	Panel: { color: '#4b4743', metalness: 0, roughness: 0.62 },
+	'Panel Sides': { color: '#7d766d', metalness: 0, roughness: 0.7 },
+	Floormat: { color: '#6a635b', metalness: 0, roughness: 0.92 },
+	'Paint 2 Carmine': { color: '#3a3836', metalness: 0.6, roughness: 0.34 },
+	'Interior 1': { color: '#6f6860', metalness: 0, roughness: 0.66 },
+	'Interior 2': { color: '#5f5851', metalness: 0, roughness: 0.7 },
+	'Interior 3 Carmine': { color: '#a26a41', metalness: 0, roughness: 0.56 },
+}
 function stagePaint(model: T.Object3D) {
 	model.traverse((o) => {
 		if (!(o instanceof T.Mesh)) return
@@ -58,17 +71,14 @@ function stagePaint(model: T.Object3D) {
 				m.metalness = STAGE_PAINT.metalness
 				m.roughness = STAGE_PAINT.roughness
 				if (m instanceof T.MeshPhysicalMaterial) {
-					m.clearcoat = .78
-					m.clearcoatRoughness = .155
+					m.clearcoat = 1
+					m.clearcoatRoughness = .045
 				}
-			} else if (m.name.startsWith('Interior ')) {
-				// Leave the baked upholstery textures in place. A broad satin
-				// reflection distinguishes them from the lacquered door skin.
-				m.metalness = .025
-				m.roughness = m.name.startsWith('Interior 3') ? .58 : .71
-			} else if (m.name === 'Floormat') {
-				m.metalness = 0
-				m.roughness = .84
+			} else if (TRIM[m.name]) {
+				// The baked normals and seams stay in place, only the finish changes.
+				m.color.set(TRIM[m.name].color)
+				m.metalness = TRIM[m.name].metalness
+				m.roughness = TRIM[m.name].roughness
 			}
 		}
 	})
@@ -78,7 +88,7 @@ function stagePaint(model: T.Object3D) {
  * (twice for double-sided glass, again inside the floor-reflection pass): the whole-car view sat at
  * about 11 fps on an M1. Tinted, environment-reflecting transparent glass keeps the cabin readable
  * without the extra pass. Glass does not cast shadows, so the cabin is lit through it. */
-const STAGE_GLASS = { color: '#141b21', opacity: 0.4, roughness: 0.04, envMapIntensity: 1.6 }
+const STAGE_GLASS = { color: '#15181a', opacity: 0.46, roughness: 0.04, envMapIntensity: 1.6 }
 export function stageGlass(model: T.Object3D) {
 	const replaced = new Map<T.Material, T.Material>()
 	model.traverse((o) => {
@@ -187,15 +197,26 @@ function wheelFinish(wheel: T.Object3D) {
 		for (const m of Array.isArray(part.material) ? part.material : [part.material]) {
 			if (!(m instanceof T.MeshStandardMaterial)) continue
 			if (m.name === 'Tireside' || m.name === 'Tiretread') {
-				if (m.name === 'Tireside') m.color.set('#292e32')
+				m.color.set(m.name === 'Tireside' ? '#2a2d32' : '#212429')
 				m.metalness = .015
 				m.roughness = m.name === 'Tireside' ? .62 : .77
 			} else if (m.name === 'Rim1' || m.name === 'Rim2') {
-				m.metalness = .81
-				m.roughness = m.name === 'Rim1' ? .32 : .25
+				m.color.set(m.name === 'Rim1' ? '#a3a09b' : '#dcd9d3')
+				m.metalness = .9
+				m.roughness = m.name === 'Rim1' ? .34 : .2
 				m.envMapIntensity = 1.24
 			}
 		}
+	})
+}
+
+function loadRims(wheel: T.Object3D, axle: 'front' | 'rear') {
+	const x = axle === 'front' ? S.dimensions.frontAxleX : S.dimensions.rearAxleX
+	wheel.traverse((part) => {
+		if (!(part instanceof T.Mesh)) return
+		for (const m of Array.isArray(part.material) ? part.material : [part.material])
+			if (m instanceof T.MeshStandardMaterial && /^Rim/.test(m.name) && !m.userData.forceLoad)
+				carryForce(m, { base: REACH.hub, hub: [x, S.wheels.radius], soft: 0.12 })
 	})
 }
 
@@ -208,6 +229,8 @@ export function ConceptWheel({
 	spinRef,
 	rearSpinRef,
 	inspectFinish = false,
+	driven = false,
+	walkRef,
 }: {
 	asset: GLTF
 	axle: 'front' | 'rear'
@@ -217,6 +240,10 @@ export function ConceptWheel({
 	spinRef?: RefObject<number>
 	rearSpinRef?: RefObject<number>
 	inspectFinish?: boolean
+	/** The rims turn red from the hub outward when the push arrives. */
+	driven?: boolean
+	/** On the walk to the road the wheels only appear once the push has reached the axle. */
+	walkRef?: RefObject<number>
 }) {
 	const pose = useRef<T.Group>(null),
 		spin = useRef<T.Group>(null)
@@ -226,13 +253,15 @@ export function ConceptWheel({
 		for (const node of asset.scene.children)
 			if (node.userData.key === key) {
 				const wheel = inspectFinish ? cloneAsset(node) : node.clone(true)
-				if (inspectFinish) wheelFinish(wheel)
+				// Without a copy of its own this is the shared wheel, and finishing it twice changes nothing.
+				wheelFinish(wheel)
+				if (inspectFinish && driven) loadRims(wheel, axle)
 				wheel.userData.teardownId = /-tire$/.test(node.name) ? 'susp-tyres' : 'susp-rims'
 				wheel.userData.baseZ = wheel.position.z
 				group.add(wheel)
 			}
 		return group
-	}, [asset, key, inspectFinish])
+	}, [asset, key, inspectFinish, driven, axle])
 	useLayoutEffect(() => inspectFinish ? retain(model, disposeAssetMaterials) : undefined, [model, inspectFinish])
 	// Wheels inside a chassis teardown are inspectable like its procedural parts.
 	const teardown = useTeardown()
@@ -248,7 +277,22 @@ export function ConceptWheel({
 		onSelect: teardown.onSelect,
 	})
 	const track = axle === 'front' ? S.wheels.frontTrack : S.wheels.rearTrack
+	const skins = useMemo(() => {
+		const list = new Set<T.Material>()
+		if (inspectFinish && walkRef)
+			model.traverse((o) => {
+				if (o instanceof T.Mesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) list.add(m)
+			})
+		// Always in the blended pass, so that the first and last frame of the fade compile nothing.
+		for (const m of list) m.transparent = true
+		return [...list]
+	}, [model, inspectFinish, walkRef])
 	useFrame(() => {
+		if (walkRef && pose.current) {
+			const presence = T.MathUtils.smoothstep(walkRef.current, 5.2, 5.9)
+			pose.current.visible = presence > 0
+			for (const m of skins) m.opacity = presence
+		}
 		if (pose.current) {
 			pose.current.position.set(
 				axle === 'front' ? S.dimensions.frontAxleX : S.dimensions.rearAxleX,

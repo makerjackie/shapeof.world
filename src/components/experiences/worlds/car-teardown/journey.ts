@@ -4,6 +4,7 @@ import { ASSEMBLIES, benchParts, hasOverview } from './subassemblies'
 import { teardownParts } from './teardown-registry'
 import type { SystemId } from './parts'
 import { VEHICLE_SPEC as S, type Gear } from './vehicle-spec'
+import { WALK_END, type Station } from './force'
 
 export const chapterNames = {
 	car: b('整车', 'Car'),
@@ -34,161 +35,156 @@ export const journey = {
 		'car',
 		null,
 		b('拆开一辆燃油汽车', 'Inside a gasoline car'),
-		b('一粒火花，怎么让后轮转起来？', 'How does a spark turn the rear wheels?'),
+		b('一粒火花，怎么让后轮转起来？', 'How does one spark end up turning the rear wheels?'),
 		1,
 	),
+	layers: shot(
+		'car',
+		null,
+		b('一辆车，七个系统', 'One car, seven systems'),
+		b('点一个，拿近了看。', 'Tap one for a closer look.'),
+		40,
+	),
+	/** Off the tour since the systems took its place. Old links still open it. */
 	bay: shot(
 		'car',
 		'powertrain',
 		b('掀开引擎盖', 'Under the hood'),
-		b('四个气缸排成一列。给点油，听听点火有多密。', 'Four cylinders in a row. Open the throttle and listen to the firing rate.'),
+		b('四个气缸排成一列。给点油，听听点火有多密。', 'Four cylinders in a row. Give it some gas and listen to how fast they fire.'),
 		1,
-		b('曲轴每转一圈，这台四缸机总共点火两次。', 'The four cylinders fire twice in total per crank revolution.'),
+		b('曲轴每转一圈，这台四缸机总共点火两次。', 'Between them, the four cylinders fire twice per crank turn.'),
 	),
 	spark: shot(
 		'fire',
 		'powertrain',
 		b('火花先到', 'The spark comes first'),
 		b(
-			'活塞还在上升，火花塞就点燃了压缩的混合气。火焰传开需要时间。',
-			'The plug fires while the piston is still rising. The flame needs time to spread.',
+			'活塞还在往上走，火花塞已经点火。火焰烧开要一点时间，得提前。',
+			'The plug fires while the piston is still on its way up. A flame needs time to spread, so it gets a head start.',
 		),
 		80,
 	),
 	piston: shot(
 		'fire',
 		'powertrain',
-		b('一缸，四个冲程', 'One cylinder, four strokes'),
+		b('转两圈，推一次', 'Two turns, one push'),
 		b(
-			'吸气、压缩、做功、排气。曲轴转两圈，只有一次燃烧推动活塞。',
-			'Intake, compression, power, exhaust. Two crank turns, one power stroke.',
+			'抓住曲轴，亲手转。活塞变红的时候，才是燃气在推它。',
+			'Grab the crank and turn it yourself. When the piston glows red, the gas is doing the pushing.',
 		),
 		40,
 	),
 	bank: shot(
 		'fire',
 		'powertrain',
-		b('四缸接力', 'Four cylinders take turns'),
-		b('一号缸在远离飞轮的一端。曲轴每转半圈，下一缸开始做功。', 'No. 1 is opposite the flywheel. A power stroke begins every half turn.'),
+		b('四个缸轮流推', 'Four cylinders take turns'),
+		b('每转半圈，就有下一个缸接着推。', 'Every half turn, the next cylinder takes over.'),
 		40,
 	),
 	gear: shot(
 		'drive',
 		'drivetrain',
-		b('换挡，换一条路', 'Changing gear'),
+		b('换挡，就是换一对齿轮', 'A gear change swaps one pair of gears'),
 		b(
-			'齿轮一直咬合。保持转速，从一挡换到三挡，看后轮转速。',
-			'The gears stay in mesh. At the same rpm, shift from first to third and watch the output.',
+			'齿轮一直咬着转，出力的只有红色这一路。换一挡试试。',
+			'Every pair stays meshed and spinning. Only the red path carries the load. Try another gear.',
 		),
 		40,
-		b(
-			'结合套把齿轮锁到轴上。曲轴转速相同时，挡位越高，轮速越高，扭矩放大越少。',
-			'A sleeve locks a gear to the shaft. At fixed rpm, higher gears give more wheel speed and less torque gain.',
-		),
+		b('发动机转速不变，挡位越高，车轮越快，劲越小。', 'At the same engine speed, a higher gear turns the wheels faster but pushes with less force.'),
 	),
 	shaft: shot(
 		'drive',
 		'drivetrain',
-		b('动力传到车尾', 'Power to the rear'),
-		b(
-			'沿金色传动轴看过去。后桥的一对锥齿轮把转动方向拐了 90°。',
-			'Follow the prop shaft. A pair of bevel gears turns the drive through 90°.',
-		),
+		b('一条红线，从火花到车轮', 'One red line, from spark to wheel'),
+		b('红色的零件都在传力。拖滑杆，再走一遍。', 'Every red part is passing the push along. Drag the slider to walk it again.'),
 		20,
 	),
 	diff: shot(
 		'drive',
 		'steering',
-		b('一个输入，两种转速', 'One input, two speeds'),
+		b('转弯时，两个轮子不一样快', 'In a turn, the two wheels run at different speeds'),
 		b(
-			'换成低速转弯实验。外轮走的弧线更长，两个后轮怎么分配转速？',
-			'Now try a low-speed turn. How can the outer wheel cover a longer arc?',
+			'外侧的轮子要走更远。打一把方向，看中间的小齿轮。',
+			'The outer wheel has farther to go. Turn the steering and watch the small gears in the middle.',
 		),
 		5,
-		b(
-			'行星齿轮开始自转。外轮多转多少，内轮就少转多少。',
-			'The small pinions spin on their own axes. One wheel gains exactly what the other loses.',
-		),
+		b('小齿轮自己转起来：一边快多少，另一边就慢多少。', 'The small gears start to spin. Whatever one wheel gains, the other gives up.'),
 	),
 	tyre: shot(
-		'road',
+		'drive',
 		'steering',
-		b('轮胎推地，地推车', 'The road pushes back'),
-		b(
-			'驱动轮向后推地面，地面给轮胎向前的摩擦力。看标记转到接地点。',
-			'The driven tyre pushes back on the road. Friction pushes the car forward. Follow the mark to the ground.',
-		),
+		b('轮胎往后推，车往前走', 'The tire pushes back, the car goes forward'),
+		b('白箭头：轮胎向后推地面。红箭头：地面把车向前推，力气一样大。', 'White arrow: the tire pushes the road backward. Red arrow: the road pushes the car forward, just as hard.'),
 		5,
 	),
 	turn: shot(
 		'road',
 		'steering',
-		b('内侧前轮转角更大', 'The inner wheel steers more'),
+		b('内侧的轮子，拐得更急', 'The inside wheel turns sharper'),
 		b(
-			'延长四个车轮的轴线。低速、无侧滑时，它们交在同一个转弯中心。',
-			'Extend the wheel axes. In a slow turn without tyre slip, all four meet at one centre.',
+			'四个轮子绕着同一个点转弯，所以两个前轮的角度不一样。',
+			'All four wheels circle the same point, so the two front wheels need different angles.',
 		),
 		5,
 	),
 	brake: shot(
 		'road',
 		'brakes',
-		b('两面夹紧', 'Squeeze from both sides'),
+		b('两面夹住', 'Squeezed from both sides'),
 		b(
-			'踩下制动踏板，观察两块刹车片。为了看清，间隙放大了 20 倍。',
-			'Press the brake and watch both pads. The small clearance is shown 20× larger.',
+			'踩下去，看两块刹车片。间隙放大了 20 倍。',
+			'Press the pedal and watch the two pads. The gap is drawn 20 times larger.',
 		),
 		2,
 		b(
-			'活塞推内片，卡钳滑动拉紧外片。摩擦把动能转成热。',
-			'The piston presses the inner pad. The caliper slides to pull the outer one in. Friction turns motion into heat.',
+			'活塞推内侧那块，卡钳滑过来拉紧外侧那块。摩擦把车速变成热。',
+			'The piston pushes the inner pad, and the caliper slides over to pull in the outer one. Friction turns speed into heat.',
 		),
 	),
 	descent: shot(
 		'road',
 		'drivetrain',
 		b('谁在推活塞？', 'What moves the pistons?'),
-		b('拖动时间轴，看看同一次下坡制动里，刹车盘和发动机各分到多少能量。', 'Drag through the descent. How much energy goes to the brakes and how much to the engine?'),
+		b('下坡时踩刹车。这次没有火花，活塞照样在动。拖动时间看看。', 'Braking downhill. There is no spark this time, yet the pistons keep moving. Drag through time and see why.'),
 		1,
-		b('制动时，后轮能带动活塞泵气。刹车片分担剩下的制动力。', 'Under braking the wheels can drive the pistons. The pads take the rest of the braking load.'),
+		b('是后轮在推。蓝色这一路倒着走：车轮带着发动机转。', 'The rear wheels do. The blue path runs backward, with the wheels turning the engine.'),
 	),
 	spring: shot(
 		'road',
 		'chassis',
-		b('轮子跳，车身缓', 'Taking a bump'),
-		b(
-			'看前轮先过坎，听后轮随后压过。调一调阻尼，看车身还会跳多高。',
-			'Watch the front wheel and listen for the rear. Change the damping and compare body travel.',
-		),
+		b('轮子跳，车身稳', 'The wheel jumps, the body stays calm'),
+		b('过一道坎。换软硬不同的减振器，看车身还晃几下。', 'Over a bump. Swap in a softer or firmer damper and count how often the body still bobs.'),
 		5,
-	),
-	layers: shot(
-		'strip',
-		null,
-		b('整车分成七个系统', 'Seven systems'),
-		b('拖动拆开，点选模型或系统。', 'Separate the layers. Tap the car or pick a system.'),
-		40,
 	),
 	workshop: shot(
 		'strip',
 		'powertrain',
 		b('拆到零件', 'Down to the parts'),
-		b('点选零件，看它和谁配合。分离距离只为看清结构。', 'Pick a part to see how it fits. Gaps are enlarged.'),
+		b('点一个零件，看它和谁配合。零件间距为看清而放大。', 'Pick a part to see what it works with. The gaps are widened so you can see.'),
 		40,
 	),
 	restore: shot(
 		'strip',
 		null,
 		b('重新合上', 'Back together'),
-		b(
-			'燃气推活塞，连杆带动曲轴。动力穿过变速箱和差速器，传到后轮。',
-			'Pistons turn the crank. Gears change speed. The differential drives both rear wheels.',
-		),
+		b('燃气推活塞，活塞转曲轴，齿轮换转速，后轮推着车走。', 'Gas pushes the pistons, the pistons turn the crank, the gears change the speed, and the rear wheels push the car along.'),
 		1,
 	),
 }
+/** What the walk along the drive line says at each of its eight stops. */
+export const walkStops: Record<Station, { title: TeardownText; text: TeardownText }> = {
+	piston: { title: b('活塞', 'Piston'), text: b('汽油烧开，燃气把活塞往下推。力从这里出发。', 'Gasoline burns, and the hot gas shoves the piston down. The push starts here.') },
+	rod: { title: b('连杆', 'Connecting rod'), text: b('上头跟着活塞直来直去，下头跟着曲轴转圈。', 'Its top end goes straight up and down with the piston. Its bottom end goes round with the crank.') },
+	crank: { title: b('曲轴', 'Crankshaft'), text: b('四个活塞轮流推，推出一根轴的转动。', 'Four pistons push in turn, and together they keep one shaft spinning.') },
+	gearbox: { title: b('变速箱', 'Gearbox'), text: b('小齿轮带大齿轮，转得慢了，劲大了。', 'A small gear drives a big one. The output is slower, and stronger.') },
+	propshaft: { title: b('传动轴', 'Drive shaft'), text: b('一根管子，把转动从车头送到车尾。', 'One long tube carries the rotation from the front of the car to the back.') },
+	final: { title: b('差速器', 'Differential'), text: b('小齿轮带大齿圈，方向拐 90 度，又慢了一截。', 'A small gear drives a big ring. The drive turns 90 degrees and slows down once more.') },
+	halfshaft: { title: b('半轴', 'Axle shafts'), text: b('左右各一根，通到两个后轮。', 'One on each side, running out to the two rear wheels.') },
+	wheel: { title: b('后轮', 'Rear wheels'), text: b('到了。轮胎推地面，车就往前走。', 'Here it is. The tires push on the road, and the car moves.') },
+}
 export type Place = keyof typeof journey
-export const sequence = Object.keys(journey) as Place[]
+const places = Object.keys(journey) as Place[]
+export const sequence = places.filter((place) => place !== 'bay')
 export type Setup = {
 	place: Place
 	/** Only the parts bench allows an arbitrary system, all other shots own theirs. */
@@ -211,6 +207,8 @@ export type Setup = {
 	paused: boolean
 	shown: boolean
 	part: string
+	/** How far the push has been followed: 0 is the piston, WALK_END the whole line. */
+	walk: number
 }
 
 export const systemAt = (s: Setup) => (s.place === 'workshop' ? s.bench : journey[s.place].system)
@@ -237,6 +235,7 @@ export function setup(place: Place, bench: SystemId = 'powertrain'): Setup {
 		paused: place === 'descent',
 		shown: false,
 		part: '',
+		walk: 0,
 	}
 }
 
@@ -253,9 +252,9 @@ export function restoreSetup(query: URLSearchParams, incoming: Record<string, st
 	const fields = Object.fromEntries(query)
 	const src: Record<string, string> = { ...fields, sys: fields.system ?? fields.sys, asm: fields.assembly ?? fields.asm, ...incoming }
 	const sys = readOption<SystemId | ''>(src, 'sys', systems, '')
-	const place = readOption(src, 'step', sequence, oldLink(src, sys))
+	const place = readOption(src, 'step', places, oldLink(src, sys))
 	const s = setup(place, place === 'workshop' && sys ? sys : 'powertrain')
-	const number = (key: keyof Setup, min: number, max: number) => readNumber(src, key, Number(s[key]), { min, max })
+	const number = (key: keyof Setup, min: number, max: number, fallback = Number(s[key])) => readNumber(src, key, fallback, { min, max })
 	const selected = systemAt(s)
 	const bench = place === 'workshop'
 	const allowed = ASSEMBLIES.filter((a) => bench && a.system === selected)
@@ -297,6 +296,8 @@ export function restoreSetup(query: URLSearchParams, incoming: Record<string, st
 		crank: number('crank', 0, 720),
 		paused,
 		shown: readBoolean(src, 'done', false),
+		// A link from before the walk existed shows the whole line, as it always did.
+		walk: place === 'shaft' ? number('walk', 0, WALK_END, WALK_END) : 0,
 	}
 }
 
@@ -311,6 +312,7 @@ export function publishSetup(s: Setup): ShareState {
 	if (s.assembly) state.asm = s.assembly
 	if (s.place === 'layers') state.explode = s.explode
 	if (s.place === 'workshop') state.parts = s.parts
+	if (s.place === 'shaft') state.walk = s.walk
 	if (s.paused) {
 		state.paused = true
 		state.crank = s.crank

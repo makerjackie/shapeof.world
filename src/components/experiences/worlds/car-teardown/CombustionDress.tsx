@@ -9,8 +9,8 @@ import type { CADLanes } from './combustion-model'
 import { coverWells, filterHardware, headWells, plugAssemblies } from './combustion-ignition'
 
 type Point = [number, number, number]
-const hoseMaterial = { color: '#11191f', roughness: 0.62, metalness: 0.06 }
-const zinc = { color: '#bec6c7', roughness: 0.29, metalness: 0.85 }
+const hoseMaterial = { color: '#191817', roughness: 0.62, metalness: 0.06 }
+const zinc = { color: '#c5c3c0', roughness: 0.29, metalness: 0.85 }
 const ferrule = { color: '#895833', metalness: 0.72, roughness: 0.36 }
 
 function tubing(path: Point[], radius: number) {
@@ -76,11 +76,11 @@ const Loom = memo(function Loom() {
 			{CYLINDERS.map((c) => (
 				<group key={c} position={[cylinderX(c) - ENGINE_CENTER_X, 0.428, 0]}>
 					<RoundedBox args={[0.036, 0.027, 0.039]} radius={0.005} smoothness={2}>
-						<meshStandardMaterial color="#19252f" roughness={0.44} />
+						<meshStandardMaterial color="#262422" roughness={0.44} />
 					</RoundedBox>
 					<mesh position-y={0.014}>
 						<boxGeometry args={[0.02, 0.002, 0.024]} />
-						<meshStandardMaterial color="#414c55" metalness={0.4} roughness={0.36} />
+						<meshStandardMaterial color="#4e4b48" metalness={0.4} roughness={0.36} />
 					</mesh>
 					<mesh position-y={-0.0265}>
 						<cylinderGeometry args={[0.009, 0.008, 0.03, 16]} />

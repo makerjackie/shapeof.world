@@ -171,7 +171,7 @@ function PortFlow({ intake, frame }: { intake: boolean; frame: RefObject<ReturnT
 	const uniforms = useMemo(
 		() => ({
 			flow: { value: new T.Vector3() },
-			tint: { value: new T.Color(intake ? '#5fd6ff' : '#ffa05b') },
+			tint: { value: new T.Color(intake ? '#2f6f9e' : '#8a5a3c') },
 		}),
 		[intake],
 	)
@@ -188,7 +188,7 @@ function PortFlow({ intake, frame }: { intake: boolean; frame: RefObject<ReturnT
 				fragmentShader={flowFragment}
 				transparent
 				depthWrite={false}
-				blending={T.AdditiveBlending}
+				blending={T.NormalBlending}
 			/>
 		</mesh>
 	)
@@ -215,7 +215,7 @@ const flareFragment = `
 	}
 `
 
-const steel = { color: '#c6cdcb', roughness: 0.22, metalness: 0.84 }
+const steel = { color: '#cbcac8', roughness: 0.22, metalness: 0.84 }
 const insulator = { color: '#ece4d5', roughness: 0.27, metalness: 0.035 }
 const copper = { color: '#c6864b', roughness: 0.38, metalness: 0.78 }
 

@@ -74,8 +74,8 @@ function grooves() {
  * No second animation loop or independent poses, even during disassembly.
  * Only the machined copies and new details are owned here. */
 export function addMachinedHardware(scene: T.Group) {
-	const machined = new T.MeshStandardMaterial({ color: '#c9d5db', roughness: 0.27, metalness: 0.79 })
-	const graphite = new T.MeshStandardMaterial({ color: '#3c4953', roughness: 0.44, metalness: 0.56 })
+	const machined = new T.MeshStandardMaterial({ color: '#d4d2d0', roughness: 0.27, metalness: 0.79 })
+	const graphite = new T.MeshStandardMaterial({ color: '#4a4845', roughness: 0.44, metalness: 0.56 })
 	const bronze = new T.MeshStandardMaterial({ color: '#be915f', roughness: 0.35, metalness: 0.79 })
 	const parts = {
 		flanges: mergeOwned([rodFlange(1), rodFlange(-1)]),
@@ -226,23 +226,23 @@ function blockRibs() {
 type Finish = [string, number, number]
 function partFinish(node: T.Object3D): Finish | undefined {
 	const { kind, teardownId: id, side } = node.userData
-	if (/fastener|bolt|retainer/i.test(node.name)) return ['#adb5b8', 0.71, 0.29]
-	if (/filler/i.test(node.name)) return ['#202a30', 0.36, 0.47]
-	if (kind === 'rod') return ['#7d8e9b', 0.72, 0.37]
-	if (kind === 'crank') return ['#8996a5', 0.79, 0.31]
-	if (kind === 'piston') return /ring/i.test(node.name) ? ['#98826a', 0.82, 0.26] : ['#c5cdd2', 0.72, 0.29]
+	if (/fastener|bolt|retainer/i.test(node.name)) return ['#b5b3b0', 0.71, 0.29]
+	if (/filler/i.test(node.name)) return ['#2a2826', 0.36, 0.47]
+	if (kind === 'rod') return ['#908c88', 0.72, 0.37]
+	if (kind === 'crank') return ['#9b9793', 0.79, 0.31]
+	if (kind === 'piston') return /ring/i.test(node.name) ? ['#98826a', 0.82, 0.26] : ['#cdccca', 0.72, 0.29]
 	if (id === 'valves') return [side < 0 ? '#97bbd1' : '#bc906d', 0.76, 0.32]
-	if (id === 'cam-cover') return ['#283849', 0.56, 0.36]
-	if (id === 'engine-block') return ['#646d72', 0.69, 0.5]
-	if (id === 'cylinder-head') return ['#a5acaf', 0.76, 0.48]
+	if (id === 'cam-cover') return ['#3b3936', 0.56, 0.36]
+	if (id === 'engine-block') return ['#6f6b67', 0.69, 0.5]
+	if (id === 'cylinder-head') return ['#adaaa7', 0.76, 0.48]
 	if (id === 'head-gasket') return ['#8b775b', 0.72, 0.42]
-	if (id === 'oil-filter') return /canister/i.test(node.name) ? ['#293e49', 0.54, 0.41] : ['#657780', 0.73, 0.38]
-	if (id === 'main-bearing-caps') return ['#657378', 0.69, 0.44]
-	if (id === 'oil-pan') return ['#495461', 0.67, 0.47]
-	if (id === 'timing-cover') return ['#7c898e', 0.62, 0.43]
+	if (id === 'oil-filter') return /canister/i.test(node.name) ? ['#3c3936', 0.54, 0.41] : ['#77736e', 0.73, 0.38]
+	if (id === 'main-bearing-caps') return ['#726f6b', 0.69, 0.44]
+	if (id === 'oil-pan') return ['#585552', 0.67, 0.47]
+	if (id === 'timing-cover') return ['#898581', 0.62, 0.43]
 	if (id === 'exhaust-manifold') return ['#9f7759', 0.84, 0.41]
-	if (id === 'intake-manifold') return ['#425563', 0.4, 0.38]
-	if (id === 'accessory-drive') return ['#77858d', 0.73, 0.4]
+	if (id === 'intake-manifold') return ['#555350', 0.4, 0.38]
+	if (id === 'accessory-drive') return ['#86827e', 0.73, 0.4]
 	return undefined
 }
 
@@ -264,10 +264,10 @@ export function finishCadPart(node: T.Object3D) {
 				color = '#8b7862'
 				roughness = 0.34
 			} else if (y < 0.025) {
-				color = '#666f74'
+				color = '#716d69'
 				roughness = 0.3
 			} else {
-				color = '#aeb9bd'
+				color = '#b8b6b3'
 				metalness = 0.86
 				roughness = 0.235
 			}

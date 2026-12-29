@@ -25,7 +25,7 @@ export const SYSTEMS: {
 		id: 'electrical',
 		name: '电气',
 		nameEn: 'Electrical',
-		anchor: [-0.8, 0.58, 0.59],
+		anchor: [1.35, 0.62, 0.59],
 		direction: 'left',
 	},
 	{
@@ -46,14 +46,14 @@ export const SYSTEMS: {
 		id: 'drivetrain',
 		name: '传动',
 		nameEn: 'Drivetrain',
-		anchor: [-0.4, 0.36, 0],
+		anchor: [0.72, 0.32, 0],
 		direction: 'left',
 	},
 	{
 		id: 'chassis',
 		name: '底盘悬架',
 		nameEn: 'Chassis & suspension',
-		anchor: [-1.425, 0.55, 0.7],
+		anchor: [1.425, 0.66, 0.62],
 		direction: 'left',
 	},
 	{
@@ -958,7 +958,9 @@ export function systemProgress(id: SystemId, amount: number): number {
 	const order = SYSTEMS.findIndex((system) => system.id === id)
 	const start = (order * S.explosion.stagger) / S.explosion.duration
 	const t = Math.min(1, Math.max(0, (amount - start) / (1 - start)))
-	return t * t * (3 - 2 * t)
+	// Heavy things are slow to leave and take their time to settle.
+	const s = t * t * (3 - 2 * t)
+	return 1 - (1 - s) ** 1.7
 }
 
 export function systemOffset(id: SystemId, amount: number): Point3 {

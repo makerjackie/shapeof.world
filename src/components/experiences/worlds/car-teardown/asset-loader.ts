@@ -1,8 +1,7 @@
-import * as T from 'three'
+import type * as T from 'three'
 import {GLTFLoader, type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
-import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {carAssetUrl, CAR_ASSET_BYTES, type AssetProgress} from './asset-config'
 
 type Progress = (state: AssetProgress) => void
@@ -26,7 +25,7 @@ async function bytes(file: string, phase: AssetProgress['phase'], progress: Prog
 				chunks.push(value)
 				loaded += value.length
 				received.set(file, {loaded, total})
-				const files = phase === 'body' ? ['car.glb', 'studio.hdr'] : ['engine.glb']
+				const files = phase === 'body' ? ['car.glb'] : ['engine.glb']
 				const sum = files.reduce(
 					(a, f) => {
 						const v = received.get(f)
@@ -67,14 +66,3 @@ export async function loadCarAsset(
 	}
 }
 const CAR_RESOURCE_PATH = () => carAssetUrl('')
-export async function loadStudio(progress: Progress) {
-	const data = await bytes('studio.hdr', 'body', progress)
-	const parsed = new HDRLoader().parse(data)
-	const texture = new T.DataTexture(parsed.data, parsed.width, parsed.height, T.RGBAFormat, parsed.type)
-	texture.mapping = T.EquirectangularReflectionMapping
-	texture.colorSpace = T.LinearSRGBColorSpace
-	texture.minFilter = T.LinearFilter
-	texture.magFilter = T.LinearFilter
-	texture.needsUpdate = true
-	return texture
-}

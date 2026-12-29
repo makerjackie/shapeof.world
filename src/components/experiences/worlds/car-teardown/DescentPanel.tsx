@@ -53,20 +53,17 @@ export function DescentPanel({ drive, title, text, pins }: {
 	}[f.result]
 	const labels = {
 		engine: t('发动机制动', 'Engine braking'),
-		disc: t('制动盘发热', 'Brake heat'),
+		disc: t('刹车盘发热', 'Brake heat'),
 		axle: t('差速器', 'Differential'),
 		energy: t('能量去向', 'Energy balance'),
 	}
 	const adjacent = (step: number) => views[(views.indexOf(view ?? 'engine') + step + views.length) % views.length]
-	const source = t('同坡重放', 'Matched replay')
 	const conditions = HILL.massKg + ' kg · ' + HILL.speedKmh + ' km/h · ' + HILL.grade + '%'
 	const speed = metres(brake.distanceM) + ' · ' + status
 	const evStart = Math.round((replay.near ? HILL.near : HILL.soc) * 100) + '%'
-	const pedal = t('制动请求 ', 'Request ') + Math.round(f.pedal * 100) + '%'
 	const noBrake = !replay.run.peak.brakeN
 	const { heatGapWh, electricWorkWh } = compareBrakes(f)
 	const gap = wh(Math.abs(heatGapWh))
-	const shortGap = t('相比电车 ', 'vs EV ') + evStart + ' ' + (heatGapWh === 0 ? gap : Math.abs(heatGapWh) < .05 ? '< 0.1 Wh' : (heatGapWh > 0 ? '+' : '−') + gap)
 	const comparison = heatGapWh === 0
 		? t('两车的四个制动盘产生了同样多的热。', 'Both cars produced the same amount of brake heat.')
 		: Math.abs(heatGapWh) < .05
@@ -76,15 +73,15 @@ export function DescentPanel({ drive, title, text, pins }: {
 			'With the same braking input, the gasoline car’s discs produced ' + gap + (heatGapWh > 0 ? ' more' : ' less') + ' heat than the EV starting at ' + evStart + '.',
 		)
 	const explanation = noBrake
-		? t('全程松开制动，发动机分离，刹车片也没有夹紧。到终点还剩多少动能？', 'No braking was requested. The clutch stays open and the pads stay clear. How much motion is left?')
+		? t('全程没踩刹车。发动机没接上，刹车片也没夹紧，车靠惯性滑到底。', 'The brakes were never touched. The engine stayed disconnected and the pads stayed clear. The car simply rolled.')
 		: replay.ended
 		? comparison
 		: ice.engaged
-		? t('后轮经蓝色传动轴带动曲轴，活塞泵气。刹车片分担剩下的制动力。', 'The rear wheels drive the crank through the blue shaft. The engine pumps air and the pads share the load.')
+		? t('是后轮在推。车轮带着蓝色这一路转，发动机当气泵用，帮忙减速。', 'The rear wheels do. They turn the whole blue path, and the engine works as an air pump that slows the car.')
 		: s.shown && !replay.ended && !f.pedal
-		? t('离合器分离。传动轴随车轮转，曲轴停着。拖动时间轴，找找传动轴变蓝的那一刻。', 'The clutch is open. The shaft turns with the wheels while the crank is still. Scrub to find when it turns blue.')
+		? t('没踩刹车，离合器断开，曲轴停着。往后拖，找找传动轴变蓝的那一刻。', 'No braking yet. The clutch is open and the crank stands still. Drag on until the drive shaft turns blue.')
 		: s.shown && !replay.ended && ice.frictionN > 0
-		? t('转速降到接合门槛以下。离合器分离，刹车片承担全部制动请求。', 'The shaft has dropped below the clutch threshold. The pads now supply all the braking force.')
+		? t('转得太慢，离合器断开了。剩下的全靠刹车片。', 'Turning too slowly now, so the clutch has opened. The pads do the rest.')
 		: text
 	const open = (part: DescentView) => {
 		restore.current = part
@@ -124,9 +121,9 @@ export function DescentPanel({ drive, title, text, pins }: {
 		return () => document.removeEventListener('keydown', close)
 	}, [view, inspect])
 
-	const meter = (part: 'engine' | 'disc', value: number, force: number) => (
-		<button type="button" data-look={part} onClick={() => open(part)}>
-			<span>{labels[part]} <small>{kw(force, speedKmh)}</small></span><strong>{wh(value)}</strong><CaretRight aria-hidden="true" />
+	const meter = (part: 'engine' | 'disc', label: string, value: number) => (
+		<button type="button" className="ct-meter" data-look={part} onClick={() => open(part)}>
+			<span>{label}<CaretRight aria-hidden="true" /></span><strong>{wh(value)}</strong>
 			<i aria-hidden="true" style={{ width: 100 * value / available + '%' }} />
 		</button>
 	)
@@ -202,7 +199,8 @@ export function DescentPanel({ drive, title, text, pins }: {
 							[t('燃油车油压', 'Hydraulic pressure'), brake.pressureBar.toFixed(1) + ' bar'],
 							[t('燃油车四轮摩擦功率', 'Friction power'), kw(ice.frictionN, speedKmh)],
 						])}
-						<p>{t('两块刹车片夹住盘面。间隙放大 20 倍。橙色表示四盘平均温度，色标范围 23–60 °C。', 'Two pads grip the disc. The gap is enlarged 20×. Orange maps mean disc temperature on a 23–60 °C scale.')}</p>
+						<p>{t('两块刹车片夹住盘面，间隙放大了 20 倍。盘面越红越热，颜色对应四个盘的平均温度，23 到 60 °C。', 'Two pads grip the disc. The gap is drawn 20 times larger. Redder means hotter, on a scale of 23 to 60 °C for the average of all four discs.')}</p>
+						{link}
 					</> : <>
 						<p>{t('两车采用相同总质量、惯量、路阻和制动请求。燃油车没有牵引电池，回收为零。', 'Both cars share mass, inertia, road load and braking demand. This car has no traction battery and recovers 0 Wh.')}</p>
 						<small>{conditions} · {t('目标', 'Bay')} {HILL.from}–{HILL.to} m</small>
@@ -225,20 +223,18 @@ export function DescentPanel({ drive, title, text, pins }: {
 					</>}
 				</Card>
 			) : <>
-				<WorldTitle kicker={source + ' · ' + conditions} title={replay.ended ? t('四盘累计生热', 'Brake heat') : title} text={explanation} more={
-					<div className="ct-destinations">
-						{replay.ended && <small className="ct-short-gap">{shortGap}</small>}
-						<div className="ct-speed">
-							<span role={replay.ended ? 'status' : undefined}>{speed}</span>
-							<button type="button" data-look="axle" onClick={() => open('axle')}>{labels.axle}<CaretRight aria-hidden="true" /></button>
-						</div>
-						{meter('engine', ice.engineWh, ice.engineN)}
-						{meter('disc', ice.frictionWh, ice.frictionN)}
-						<div className="ct-destinations-foot">
+				<WorldTitle title={title} text={explanation} more={
+					<div className="ct-meters">
+						<span className="ct-meter">
+							<span>{t('车速', 'Speed')}</span>
+							<strong role={replay.ended ? 'status' : undefined}>{speedKmh.toFixed(1)} km/h</strong>
+						</span>
+						{meter('engine', t('发动机带走', 'Into the engine'), ice.engineWh)}
+						{meter('disc', t('刹车盘带走', 'Into the brakes'), ice.frictionWh)}
+						<div className="ct-links">
+							<button type="button" data-look="axle" onClick={() => open('axle')}>{labels.axle}</button>
 							<button type="button" data-look="energy" onClick={() => open('energy')}>{labels.energy}</button>
-							{link}
 						</div>
-						<small className="ct-request">{pedal} · {t('目标', 'Bay')} {HILL.from}–{HILL.to} m</small>
 					</div>
 				} />
 				<div className="ct-descent-pins" ref={pins} data-experience-overlay="true">

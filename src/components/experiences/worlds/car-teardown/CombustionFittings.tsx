@@ -6,17 +6,18 @@ import { mergeOwned } from './repeated-geometry'
 
 export type Point = [number, number, number]
 const finish = {
-	rubber: { color: '#171d21', metalness: 0.05, roughness: 0.6 },
-	boot: { color: '#30383d', metalness: 0.21, roughness: 0.54 },
-	cover: { color: '#2f424f', metalness: 0.58, roughness: 0.4 },
-	steel: { color: '#687780', metalness: 0.78, roughness: 0.39 },
-	cast: { color: '#8d9699', metalness: 0.68, roughness: 0.46 },
-	alloy: { color: '#c2cbcd', metalness: 0.84, roughness: 0.28 },
+	plaster: { color: '#d9d3c9', metalness: 0, roughness: 0.92 },
+	rubber: { color: '#1d1c1b', metalness: 0.05, roughness: 0.6 },
+	boot: { color: '#393734', metalness: 0.21, roughness: 0.54 },
+	cover: { color: '#423f3c', metalness: 0.58, roughness: 0.4 },
+	steel: { color: '#787470', metalness: 0.78, roughness: 0.39 },
+	cast: { color: '#97938f', metalness: 0.68, roughness: 0.46 },
+	alloy: { color: '#c9c8c6', metalness: 0.84, roughness: 0.28 },
 	bronze: { color: '#b17c48', metalness: 0.71, roughness: 0.33 },
 	heat: { color: '#a29888', metalness: 0.81, roughness: 0.39 },
 	amber: { color: '#d8932c', metalness: 0.15, roughness: 0.43 },
 	porcelain: { color: '#bcc0b2', metalness: 0.03, roughness: 0.48 },
-	coolant: { color: '#426f77', metalness: 0.12, roughness: 0.35 },
+	coolant: { color: '#605d59', metalness: 0.12, roughness: 0.35 },
 }
 type Finish = keyof typeof finish
 type Axis = 'x' | 'y' | 'z'

@@ -108,7 +108,7 @@ export default function MechanismScene(p: SceneProps) {
 				</group>
 			)}
 			{p.descent ? <DescentAxles p={p} spin={rearSpin} /> :
-				selected === 'drivetrain' && p.transmissionView === 'path' && <Wheels axle="rear" rearSpinRef={rearSpin} />}
+				selected === 'drivetrain' && p.transmissionView === 'path' && <Wheels axle="rear" rearSpinRef={rearSpin} driven walkRef={p.walkRef} />}
 		</TeardownAssembly>
 	)
 }

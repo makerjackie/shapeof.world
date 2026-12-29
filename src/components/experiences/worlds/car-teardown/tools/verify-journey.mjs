@@ -10,8 +10,7 @@ const devices = process.argv.slice(2)
 if (!devices.length) devices.push('1440x900-zh', '390x844-en', '844x390-zh', '1366x820-en')
 const steps = [
 	'whole',
-	'bay',
-	'bay-show',
+	'layers',
 	'spark',
 	'piston',
 	'bank',
@@ -27,7 +26,6 @@ const steps = [
 	'descent',
 	'descent-show',
 	'spring',
-	'layers',
 	'workshop',
 	'restore',
 ]
@@ -46,26 +44,27 @@ async function inspectBrakeFrame(encoded) {
 	const channels = 4
 	const { data } = ctx.getImageData(0, 0, width, height)
 	// An empty rotor may still have its grooves and guide pins. Inspect the
-	// rendered image for BOTH the red casting and the broad, cool iron face.
+	// rendered image for BOTH the dark casting and the broad grey iron face.
 	const tall = width < height
 	const x0 = Math.floor(width * (tall ? 0.1 : 0.425))
 	const y0 = Math.floor(height * (tall ? 0.22 : 0.12))
 	const x1 = Math.ceil(width * (tall ? 0.91 : 0.89))
 	const y1 = Math.ceil(height * (tall ? 0.74 : 0.7))
 	let iron = 0,
-		paint = 0
+		casting = 0
 	for (let y = y0; y < y1; y++) {
 		for (let x = x0; x < x1; x++) {
 			const i = channels * (y * width + x)
 			const r = data[i],
 				g = data[i + 1],
 				b = data[i + 2]
-			if (b > 105 && g > 89 && b > r && b - g < 65) iron++
-			if (r > 82 && r > g * 1.62 && r > b * 1.32 && b < 105 && g < 92) paint++
+			const mean = (r + g + b) / 3
+			if (mean > 70 && mean < 165 && Math.max(r, g, b) - Math.min(r, g, b) < 16) iron++
+			if (mean < 52) casting++
 		}
 	}
 	const area = width * height
-	return { paint: paint / area, iron: iron / area }
+	return { casting: casting / area, iron: iron / area }
 }
 
 function layoutIssues() {
@@ -79,8 +78,7 @@ function layoutIssues() {
 		'.wk-steps-tab > button',
 		'.wk-card-head button',
 		'.wk-card-foot button',
-		'.ct-segments button',
-		'.ct-destinations :is(button,a)',
+		'.ct-meters :is(button,a)',
 	]
 	for (const el of document.querySelectorAll(controls.join(','))) {
 		const r = el.getBoundingClientRect()
@@ -141,7 +139,7 @@ async function visit(device) {
 		if (name === 'brake' || name === 'brake-show') {
 			const colors = await page.evaluate(inspectBrakeFrame, jpeg.toString('base64'))
 			report.brake.push({ name, ...colors })
-			if (colors.iron < 0.009 || colors.paint < 0.001) report.errors.push(name + ' missing rotor or caliper')
+			if (colors.iron < 0.02 || colors.casting < 0.005) report.errors.push(name + ' missing rotor or caliper')
 		}
 	}
 	const stage = page.locator('.ct-world')
@@ -161,6 +159,8 @@ async function visit(device) {
 			report.steps.push(actual)
 			// Settle the actual flight for visual review. Reduced motion snaps to the final pose.
 			const teardown = ['layers', 'workshop', 'restore'].includes(step)
+			// The names step out once the parts have left the car, and the first trip still loads the engine.
+			if (step === 'layers') await stage.locator('.ct-systems[data-apart=true]').waitFor()
 			await page.waitForTimeout(reduce ? (teardown ? 720 : 420) : teardown ? 3100 : 2050)
 			await shot(actual)
 			if (step === 'workshop') {

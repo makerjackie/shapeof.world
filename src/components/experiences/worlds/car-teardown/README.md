@@ -4,9 +4,13 @@ Open `/car-teardown` or `/zh/car-teardown`. Both routes use the same scene, numb
 
 ## Tour and controls
 
-Five chapters cover sixteen steps. Next runs the throttle, gear change, cornering, braking and downhill demonstrations if the visitor has yet to try them. A manual adjustment marks that demonstration complete. The step bar also handles keyboard travel and direct chapter jumps. A drag or pinch takes over the camera. Recenter returns it to the current shot.
+Five chapters cover fifteen steps. The old engine bay step left the tour, but `step:bay` still opens it. Next runs the throttle, gear change, cornering, braking and downhill demonstrations if the visitor has yet to try them. A manual adjustment marks that demonstration complete. The step bar also handles keyboard travel and direct chapter jumps. A drag or pinch takes over the camera. Recenter returns it to the current shot.
 
-In a cylinder view, scrubbing the crank stops at the chosen angle. The four stroke buttons select useful inspection angles. In the gearbox, inspect a sleeve while changing gear. The selector moves four times more slowly in close-up. In the exploded car, tap a visible system or select it from the rail. At the parts bench, choose the assembly and pick a part in 3D or from its list. Previous, next and related-part buttons follow the catalogued relationships. Select an enclosed part and press Reveal part to separate the assembly. The split distances are illustrative. Tapping a repeated component pins the point touched on that instance. A menu selection or link uses a representative instance for the same part number.
+Red has one meaning: this metal is carrying the push of the burning gas. `force.ts` patches the working materials and holds the one ruler along which the red travels. On the descent the same parts turn slate blue because the wheels drive the engine. In the power step a slider walks this line through eight stops, from the piston to the rear wheels. It plays by itself once and yields to the first drag or orbit. `step:shaft,walk:3` opens a stop, and a link without `walk` shows the whole line.
+
+In the two-turn step, drag the red ring to turn the crank by hand (`CrankHandle.tsx`). The slider does the same for keyboards.
+
+In a cylinder view, scrubbing the crank stops at the chosen angle. The four strokes are written under the stretch of the slider they cover. In the gearbox, inspect a sleeve while changing gear. The selector moves four times more slowly in close-up. In the exploded car, tap a visible system or select it from the rail. At the parts bench, choose the assembly and pick a part in 3D or from its list. Previous, next and related-part buttons follow the catalogued relationships. Select an enclosed part and press Reveal part to separate the assembly. The split distances are illustrative. Tapping a repeated component pins the point touched on that instance. A menu selection or link uses a representative instance for the same part number.
 
 At the body bench the seats, cockpit controls and pedals have separate cutaways. Close the card to restore the exterior. Door and mirror shots use the side actually touched. The steering wheel, central display and brake pedal each use a named mesh from the model for their menu and share targets.
 
@@ -40,7 +44,9 @@ Close the final card to compare **87.5 Wh more brake heat** in the gasoline car 
 | Frame scheduling, travel, framing | `Scene.tsx`, `JourneyCamera.tsx`, `camera-plan.ts`, `continuity.ts`, `poster-framing.ts` |
 | Body and adjacent systems | `ConceptCar.tsx`, `cabin-view.ts`, `MechanismScene.tsx`, `Systems.tsx`, `Electrical.tsx` |
 | Matched descent | `DescentPanel.tsx`, `descent.ts`, `descent-stand.ts`, [shared solver](../../../../lib/drive-compare/descent.ts) |
-| Crank and four strokes | `CadEngine.tsx`, `Combustion*.tsx`, `combustion-*.ts`, `model.ts` |
+| Force colour and the walk | `force.ts`, `torque-material.ts`, `camera-plan.ts` (stops), `journey.ts` (words) |
+| Studio | `Studio.tsx`, `StudioShadows.tsx`, `studio-light.ts` |
+| Crank and four strokes | `CrankHandle.tsx`, `CadEngine.tsx`, `Combustion*.tsx`, `combustion-*.ts`, `model.ts` |
 | Gearbox and final drive | `driveline.ts`, `transmission-model.ts`, `transmission-geometry.ts`, `Transmission.tsx`, `Clutch.tsx` |
 | Motion on the road | `steering-model.ts`, `brake-model.ts`, `suspension-model.ts`, `rolling-model.ts`, `AckermannPlan.tsx`, `BrakeSection.tsx`, `RoadLab.tsx`, `SpringTrace.tsx` |
 | Sound | `motor-audio.ts` handles site mute, visibility and scheduling. `motor-audio-voice.ts` converts mechanical events into stereo samples. `motor-audio-buffer.ts` bridges short frame delays. A long interruption fades to low air noise and discards expired impact tails before playback recovers. |
@@ -52,7 +58,7 @@ Close the final card to compare **87.5 Wh more brake heat** in the gasoline car 
 - No transmissive materials. In Three r183 any `transmission > 0` material makes every frame re-render all opaque objects into a multisampled half-float target (twice for double-sided glass, again inside the reflection pass). CarConcept glazing is replaced in `stageGlass` by tinted transparent glass with environment reflections; glass casts no shadow.
 - The bonnet and crank retain their local clipping planes between shots. The studio keeps one short-range point light, driven by the active charge in the single-bore view. The engine bay prepares the actual section materials in advance, with the hidden bore excluded from animation, picking and drawing. This keeps a change in the light or clip count from relinking the material set during the dive.
 - The key light's shadow map is updated on demand (`gl.shadowMap.autoUpdate = false`): on view/assembly changes, up to 24 Hz while a selected mechanism runs, about 5 Hz in the exploded overview and 12 Hz during idle rotation.
-- Floor reflection refreshes on camera, view or assembly changes (≤ 30 Hz) and at 8 Hz while only the idle turntable turns; running mechanisms never refresh it. The contact shadow is captured once per view and rotated with the turntable; it re-renders only for steering and suspension, where wheels move.
+- The set is a warm paper studio. `studio-light.ts` paints the softboxes into a 512 × 256 environment map at start-up, so no HDR file is downloaded. `Studio.tsx` holds the unlit paper floor. There is no floor reflection. The contact shadow is captured once per view and rotated with the turntable; it re-renders only for steering and suspension, where wheels move.
 - As a control or shot takes over, the turntable settles to rest (exponential damping alone never reaches zero and kept both caches refreshing forever).
 - With the body closed, the engine and chassis are not drawn, shadowed, picked or animated (`mechanisms` group with `guardHiddenGroup` and `AnimationScope`).
 - The 13 gearbox gears share one set of meshes between the close-up and the long view of the shaft. `gear-set.ts` builds one geometry per idle callback during the piston and cylinder bank views. A direct link builds missing pieces on demand. `road-programs.ts` prepares the road, tyre, gear and caliper shaders before the camera reaches the axle.
@@ -82,7 +88,7 @@ The focused replay checks direct links, four inspection cards, the displayed hea
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-descent.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce 568x320-en-reduce
 ```
 
-The tour script checks the order of all 21 states, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
+The tour script checks the order of all 19 states, checks visible controls, flips the part card in both directions and saves viewport evidence. It visits all five chapter tabs after the tour and pans the chapter strip on touch screens when the tabs overflow.
 
 ```sh
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-journey.mjs 1440x900-zh 390x844-en 844x390-zh 320x568-en-reduce

@@ -96,7 +96,7 @@ function Spring({from, to, id}: {from: Point3; to: Point3; id: string}) {
 			}),
 		[from.join(','), to.join(',')],
 	)
-	return <Pipe points={points} radius={G.springWire} color="#72777f" id={id} />
+	return <Pipe points={points} radius={G.springWire} color="#7d7974" id={id} />
 }
 export const wheelLocations = [
 	{x: S.dimensions.frontAxleX, z: -S.wheels.frontTrack / 2, front: true},
@@ -115,7 +115,7 @@ export function Chassis() {
 					key={x}
 					id={`antiroll-${i + 1}`}
 					radius={G.subframe.antirollRadius}
-					color="#7a818b"
+					color="#87837e"
 					points={[
 						[x - G.subframe.stabilizerOffset, y, -G.rail.z * 1.45],
 						[x, y * 0.65, -G.rail.z],
@@ -184,7 +184,7 @@ export function Brakes({explode}: {explode: number}) {
 						[S.dimensions.rearAxleX, S.wheels.radius, (side * S.wheels.rearTrack) / 2],
 					]}
 					radius={G.branchRadius}
-					color="#818785"
+					color="#888480"
 				/>
 			))}
 		</>
@@ -238,7 +238,7 @@ export function Electrical() {
 					]}
 				>
 					<cylinderGeometry args={[G.batteryTerminal, G.batteryTerminal, G.batteryTerminal, 12]} />
-					<meshStandardMaterial color={side > 0 ? '#874937' : '#767c82'} metalness={0.6} />
+					<meshStandardMaterial color={side > 0 ? '#874937' : '#807c78'} metalness={0.6} />
 				</mesh>
 			))}
 			<Box id="ecu" position={G.ecuPosition} size={G.ecuSize} />

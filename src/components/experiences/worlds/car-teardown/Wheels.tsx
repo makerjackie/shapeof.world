@@ -97,6 +97,8 @@ function ProceduralWheel({
 	rearSpinRef?: RefObject<number>
 	poseRef?: RefObject<WheelPose>
 	spinRef?: RefObject<number>
+	driven?: boolean
+	walkRef?: RefObject<number>
 }) {
 	const spin = useRef<THREE.Group>(null)
 	const pose = useRef<THREE.Group>(null)
@@ -162,23 +164,23 @@ function ProceduralWheel({
 									true,
 								]}
 							/>
-							<meshStandardMaterial color="#60666c" metalness={1} roughness={0.29} side={THREE.DoubleSide} />
+							<meshStandardMaterial color="#6a6662" metalness={1} roughness={0.29} side={THREE.DoubleSide} />
 						</mesh>
 						{[-1, 1].map((end) => (
 							<mesh key={end} position={[0, 0, end * W.faceOffset]} castShadow>
 								<torusGeometry args={[W.rimLipRadius, W.rimLipTube, 12, W.radialSegments]} />
-								<meshStandardMaterial color="#c2c6cb" metalness={1} roughness={0.21} />
+								<meshStandardMaterial color="#c8c7c5" metalness={1} roughness={0.21} />
 							</mesh>
 						))}
 						<mesh geometry={objects.spoke} position={[0, 0, W.faceOffset - W.spokeDepth]} castShadow>
-							<meshStandardMaterial color="#bfc4c9" metalness={1} roughness={0.25} />
+							<meshStandardMaterial color="#c6c4c2" metalness={1} roughness={0.25} />
 						</mesh>
 						<mesh position={[0, 0, W.faceOffset - W.hubDepth / 2]} rotation={[Math.PI / 2, 0, 0]} castShadow>
 							<cylinderGeometry args={[W.hubRadius, W.hubRadius, W.hubDepth, 48]} />
-							<meshStandardMaterial color="#b4bbc3" metalness={1} roughness={0.25} />
+							<meshStandardMaterial color="#bebcb9" metalness={1} roughness={0.25} />
 						</mesh>
 						<mesh geometry={objects.bolts}>
-							<meshStandardMaterial color="#31373d" metalness={1} roughness={0.3} />
+							<meshStandardMaterial color="#3a3734" metalness={1} roughness={0.3} />
 						</mesh>
 					</group>
 				</TeardownPart>
@@ -196,8 +198,12 @@ export function Wheels({
 	explode = 0,
 	rearSpinRef,
 	axle: axleFilter,
+	driven,
+	walkRef,
 }: {
 	explode?: number
+	driven?: boolean
+	walkRef?: RefObject<number>
 	rearSpinRef?: RefObject<number>
 	axle?: 'front' | 'rear'
 }) {
@@ -207,7 +213,7 @@ export function Wheels({
 				.filter((axle) => !axleFilter || axle === axleFilter)
 				.flatMap((axle) =>
 					([-1, 1] as const).map((side) => (
-						<Wheel key={`${axle}-${side}`} axle={axle} side={side} explode={explode} rearSpinRef={rearSpinRef} />
+						<Wheel key={`${axle}-${side}`} axle={axle} side={side} explode={explode} rearSpinRef={rearSpinRef} driven={driven} walkRef={walkRef} />
 					)),
 				)}
 		</group>

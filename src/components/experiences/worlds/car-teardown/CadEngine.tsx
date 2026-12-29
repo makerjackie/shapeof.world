@@ -15,13 +15,42 @@ import { ACCESSORY_RATIO, CAM_Y, CAM_Z, displayLanes, detachedRod, rodCapPose, r
 import { addMachinedHardware, finishCadPart } from './combustion-hardware'
 import { CombustionDress } from './CombustionDress'
 import { cylinderX, ENGINE_CENTER_X } from './engine-geometry'
+import { carryForce, REACH } from './force'
+import type { TransmissionState } from './transmission-model'
 import { engineGroupOf, useMeshPartInspection, type PartInspection } from './mesh-parts'
 const cylinders = [1, 2, 3, 4] as const
 const firstX = I.cylinder1X - I.engineCenterX
 const rearPair = [-0.017]
 const bothPairs = [-0.017, 0.017]
-const steel = { color: '#929fa3', metalness: 0.85, roughness: 0.28 }
+const steel = { color: '#9e9b97', metalness: 0.85, roughness: 0.28 }
 type Mode = 'bay' | 'section' | 'assembly'
+/** Who is doing the pushing: each cylinder on its power stroke, or the wheels with the fuel cut. */
+type Push = 'stroke' | 'driven'
+const ramp = (a: number, b: number, x: number) => T.MathUtils.smoothstep(x, a, b)
+/** The gas pushes from firing until the exhaust valve opens near the bottom. Degrees of this cylinder's own cycle. */
+export const strokePush = (cycle: number) => ramp(0, 9, cycle) * (1 - ramp(158, 178, cycle))
+
+/** Pistons, rods and the crank learn to carry the red. Rings, bolts and bearings keep their own finish. */
+function loadPath(scene: T.Group) {
+	for (const node of scene.children) {
+		const { kind } = node.userData
+		if (kind === 'piston' && /ring/i.test(node.name)) continue
+		if (!['piston', 'rod', 'rod-cap', 'crank'].includes(kind)) continue
+		const loads: { value: number }[] = []
+		node.traverse((o) => {
+			if (!(o instanceof T.Mesh) || o.name === 'machined-detail') return
+			for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+				if (!(m instanceof T.MeshStandardMaterial)) continue
+				const load =
+					m.userData.forceLoad ??
+					carryForce(m, kind === 'crank' ? { base: REACH.line(0), axis: [-1, 0, 0] } : { base: kind === 'piston' ? REACH.piston : REACH.rod })
+				load.value = 0
+				loads.push(load)
+			}
+		})
+		node.userData.loads = loads
+	}
+}
 
 export function camGeometry(cylinder: CylinderNumber, valve: ValveType) {
 	const shape = new T.Shape()
@@ -70,7 +99,7 @@ function Cam({ side, angleRef, section }: { side: -1 | 1; angleRef: RefObject<nu
 					</mesh>
 					<mesh rotation-z={Math.PI / 2}>
 						<cylinderGeometry args={[0.0045, 0.0045, 0.003, 6]} />
-						<meshStandardMaterial color="#afbdc2" metalness={0.68} roughness={0.32} />
+						<meshStandardMaterial color="#bbb9b6" metalness={0.68} roughness={0.32} />
 					</mesh>
 				</group>
 			)}
@@ -151,19 +180,19 @@ function CrankPinFace({ angleRef }: { angleRef: RefObject<number> }) {
 		<group ref={face} position-x={firstX + 0.01} userData={{ teardownId: 'crankshaft' }}>
 			<mesh position-x={-0.0247} rotation-z={Math.PI / 2}>
 				<cylinderGeometry args={[0.021, 0.021, 0.005, 48]} />
-				<meshStandardMaterial color="#747f86" metalness={0.67} roughness={0.36} />
+				<meshStandardMaterial color="#817d79" metalness={0.67} roughness={0.36} />
 			</mesh>
 			<mesh position-x={-0.0221} rotation-y={Math.PI / 2}>
 				<torusGeometry args={[0.0178, 0.0011, 8, 48]} />
-				<meshStandardMaterial color="#b4bfc6" roughness={0.29} metalness={0.75} />
+				<meshStandardMaterial color="#bfbdbb" roughness={0.29} metalness={0.75} />
 			</mesh>
 			<mesh position-x={-0.0217} rotation-z={Math.PI / 2}>
 				<cylinderGeometry args={[0.008, 0.008, 0.002, 6]} />
-				<meshStandardMaterial color="#404953" roughness={0.4} metalness={0.62} />
+				<meshStandardMaterial color="#4c4a47" roughness={0.4} metalness={0.62} />
 			</mesh>
 			<mesh position-y={S.engine.crankRadius} rotation-z={Math.PI / 2}>
 				<cylinderGeometry args={[0.02, 0.02, 0.0011, 48]} />
-				<meshStandardMaterial color="#9eabb1" roughness={0.26} metalness={0.83} />
+				<meshStandardMaterial color="#aba8a4" roughness={0.26} metalness={0.83} />
 			</mesh>
 			<mesh position={[0.00065, S.engine.crankRadius, 0]} rotation-y={Math.PI / 2}>
 				<torusGeometry args={[0.0187, 0.00065, 7, 48]} />
@@ -171,11 +200,11 @@ function CrankPinFace({ angleRef }: { angleRef: RefObject<number> }) {
 			</mesh>
 			<mesh position={[0.00075, S.engine.crankRadius, 0]} rotation-y={Math.PI / 2}>
 				<torusGeometry args={[0.0147, 0.00048, 6, 40]} />
-				<meshStandardMaterial color="#60737c" roughness={0.3} metalness={0.73} />
+				<meshStandardMaterial color="#726e6a" roughness={0.3} metalness={0.73} />
 			</mesh>
 			<mesh position={[0.00065, S.engine.crankRadius, 0.007]} rotation-z={Math.PI / 2}>
 				<cylinderGeometry args={[0.0027, 0.0027, 0.0006, 16]} />
-				<meshStandardMaterial color="#222c34" roughness={0.45} />
+				<meshStandardMaterial color="#2d2b29" roughness={0.45} />
 			</mesh>
 		</group>
 	)
@@ -200,6 +229,8 @@ export function CadEngine({
 	unwrappedAngleRef,
 	pausedRef,
 	fuelCut = false,
+	push = 'stroke',
+	stateRef,
 	cutaway = 'single',
 	rpm,
 	mode,
@@ -212,6 +243,8 @@ export function CadEngine({
 	unwrappedAngleRef?: RefObject<number>
 	pausedRef?: RefObject<boolean>
 	fuelCut?: boolean
+	push?: Push
+	stateRef?: RefObject<TransmissionState>
 	cutaway?: 'single' | 'bank'
 	rpm: number
 	mode: Mode
@@ -233,6 +266,7 @@ export function CadEngine({
 			finishCadPart(node)
 		}
 		const disposeDetails = addMachinedHardware(clone)
+		loadPath(clone)
 		// The bay and inspection views share this crank. Only the position
 		// of its two cut planes changes when the camera enters cylinder one.
 		const planes = [new T.Plane(new T.Vector3(-1, 0, 0), 20), new T.Plane(new T.Vector3(1, 0, 0), 20)]
@@ -282,6 +316,12 @@ export function CadEngine({
 			planes[0].constant = planes[1].constant = 20
 		}
 		const states = cylinders.map((c) => cylinderState(angleRef.current, c, rpm))
+		const engaged = stateRef?.current.clutchEngagement ?? 1
+		const pushes = states.map((state) =>
+			!section ? 0 : push === 'driven' ? engaged : strokePush(state.cycleAngle),
+		)
+		// Between two pushes the flywheel keeps the shaft going, so the bank's crank stays lit.
+		const shaft = !section ? 0 : push === 'driven' ? engaged : single ? pushes[0] : 1
 		for (const node of scene.children) {
 			const p = node.userData
 			const v = p.bindOrigin ?? [0, 0, 0]
@@ -289,6 +329,7 @@ export function CadEngine({
 			node.rotation.set(0, 0, 0)
 			node.visible = !section || inSection(node, single)
 			const state = states[(p.cylinder || 1) - 1]
+			if (p.loads) for (const load of p.loads) load.value = p.kind === 'crank' ? shaft : pushes[(p.cylinder || 1) - 1]
 			if (p.kind === 'crank') node.rotation.x = (angleRef.current * Math.PI) / 180
 			if (p.kind === 'piston') {
 				node.position.y = state.pistonPosition

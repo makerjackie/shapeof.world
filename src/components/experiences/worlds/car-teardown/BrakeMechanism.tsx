@@ -18,7 +18,7 @@ const AXIS_Z: Point = [Math.PI / 2, 0, 0]
 // false-colour coating shows a modest temperature rise without suggesting
 // that a 50 °C rotor would glow. The hub and machined grooves stay metallic.
 const COLD = new T.Color(S.materials.aluminum.color)
-const WARM = new T.Color('#e38642')
+const WARM = new T.Color('#d0431c')
 
 function Cylinder({
 	position,
@@ -81,7 +81,7 @@ function Rotor({front, stateRef, index}: {front: boolean; stateRef: StateRef; in
 			))}
 			{front && (
 				<mesh geometry={resources.vanes} castShadow>
-					<meshStandardMaterial {...S.materials.steel} color="#565b61" />
+					<meshStandardMaterial {...S.materials.steel} color="#5f5c58" />
 				</mesh>
 			)}
 			<mesh geometry={resources.hat} material={resources.hatFinish} position={[0, 0, -B.rotorHatDepth / 3]} castShadow />
@@ -93,12 +93,12 @@ function Rotor({front, stateRef, index}: {front: boolean; stateRef: StateRef; in
 						radius={B.guidePinRadius}
 						length={B.caliperWall}
 						position={[B.rotorHatRadius * 0.67 * Math.cos(a), B.rotorHatRadius * 0.67 * Math.sin(a), B.rotorHatDepth * 0.2]}
-						color="#4f5459"
+						color="#575451"
 					/>
 				)
 			})}
 			<mesh geometry={resources.grooves}>
-				<meshStandardMaterial color="#899096" metalness={1} roughness={0.43} />
+				<meshStandardMaterial color="#93908c" metalness={1} roughness={0.43} />
 			</mesh>
 		</group>
 	)
@@ -149,7 +149,7 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 							userData={{partId: `caliper-boot-${(index - 1) * 2 + (side > 0 ? 2 : 1)}`}}
 						>
 							<mesh geometry={resources.boot}>
-								<meshStandardMaterial color="#202329" roughness={0.9} />
+								<meshStandardMaterial color="#262523" roughness={0.9} />
 							</mesh>
 						</group>
 					</TeardownPart>
@@ -190,7 +190,7 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 						<meshStandardMaterial color="#5e4634" roughness={0.94} />
 					</mesh>
 					<mesh geometry={resources.pad} scale-z={0.3} position-z={-1 * B.padThickness * 0.35} castShadow>
-						<meshStandardMaterial color="#6e95b3" metalness={0.61} roughness={0.45} />
+						<meshStandardMaterial color="#94918d" metalness={0.61} roughness={0.45} />
 					</mesh>
 				</group>
 			</TeardownPart>
@@ -202,7 +202,7 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 						castShadow={!closeup}
 						userData={{partId: `caliper-${index}`}}
 					>
-						{(!closeup || amount >= 0.05) && <meshStandardMaterial {...S.materials.caliper} color="#ad4121" roughness={.38} /> }
+						{(!closeup || amount >= 0.05) && <meshStandardMaterial {...S.materials.caliper} color="#4a4744" roughness={.42} /> }
 					</mesh>
 					{closeup && <BrakeSection geometry={resources.casting} front={front} stateRef={stateRef}/>}
 					{closeup && (
@@ -237,7 +237,7 @@ export function FloatingCaliper({front, stateRef, closeup, index}: {front: boole
 							<meshStandardMaterial color="#5e4634" roughness={0.94} />
 						</mesh>
 						<mesh geometry={resources.pad} scale-z={0.3} position-z={1 * B.padThickness * 0.35} castShadow>
-							<meshStandardMaterial color="#6e95b3" metalness={0.61} roughness={0.45} />
+							<meshStandardMaterial color="#94918d" metalness={0.61} roughness={0.45} />
 						</mesh>
 					</group>
 				</TeardownPart>
@@ -348,11 +348,11 @@ function HydraulicHardware({stateRef, compact = false}: {stateRef: StateRef; com
 				</group>
 			</TeardownPart>
 			<TeardownPart id="brake-booster">
-				<Cylinder id="vacuum-booster" position={[...booster]} radius={B.boosterRadius} length={B.boosterDepth} axis="x" color="#343b42" />
+				<Cylinder id="vacuum-booster" position={[...booster]} radius={B.boosterRadius} length={B.boosterDepth} axis="x" color="#3e3b38" />
 				{[-1, 1].map((side) => (
 					<mesh key={side} position={[booster[0] + side * B.boosterDepth * 0.4, booster[1], booster[2]]} rotation-y={Math.PI / 2}>
 						<torusGeometry args={[B.boosterRadius * 0.98, B.caliperWall * 0.4, 8, 64]} />
-						<meshStandardMaterial color="#47515b" metalness={0.65} roughness={0.5} />
+						<meshStandardMaterial color="#54514e" metalness={0.65} roughness={0.5} />
 					</mesh>
 				))}
 			</TeardownPart>
@@ -400,7 +400,7 @@ function HydraulicHardware({stateRef, compact = false}: {stateRef: StateRef; com
 					radius={B.masterOuterRadius}
 					length={B.caliperWall}
 					axis="y"
-					color="#313438"
+					color="#373532"
 				/>
 			</TeardownPart>
 			<TeardownPart id="brake-abs">
@@ -431,7 +431,7 @@ function HydraulicHardware({stateRef, compact = false}: {stateRef: StateRef; com
 					position={[abs[0], abs[1], abs[2] - B.absSize[2] / 2 - B.absMotorLength / 2]}
 					radius={B.absMotorRadius}
 					length={B.absMotorLength}
-					color="#333a42"
+					color="#3d3b38"
 				/>
 			</TeardownPart>
 			{!compact && (

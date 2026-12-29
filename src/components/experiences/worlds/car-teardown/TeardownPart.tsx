@@ -119,7 +119,7 @@ export function TeardownPart({
 				copy.onBeforeCompile = original.onBeforeCompile
 				copy.customProgramCacheKey = original.customProgramCacheKey.bind(original)
 				if (context.hovered === id || context.selected === id) {
-					copy.emissive.add(new T.Color('#9fb4c8').multiplyScalar(0.14))
+					copy.emissive.add(new T.Color('#b6b4b1').multiplyScalar(0.14))
 					copy.emissiveIntensity = Math.max(copy.emissiveIntensity, 0.5)
 					copy.roughness = Math.max(0.2, copy.roughness * 0.85)
 				}

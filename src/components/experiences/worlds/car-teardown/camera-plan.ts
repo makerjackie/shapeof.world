@@ -2,6 +2,7 @@ import * as T from 'three'
 import { POSTER_FRAME, posterFraming } from './poster-framing'
 import type { Place } from './journey'
 import type { DescentView } from './descent'
+import { WALK_END } from './force'
 import type { SystemId } from './parts'
 import { VEHICLE_SPEC as S, TRANSMISSION_GEOMETRY as G, type Gear } from './vehicle-spec'
 
@@ -17,6 +18,8 @@ export interface CameraRequest {
 	gear?: Gear
 	separation: number
 	wheel: number
+	/** Where the visitor stands on the way from the piston to the road, 0…WALK_END. */
+	walk?: number
 	clean: boolean
 	/** Portrait area between the actual translated heading and the controls. */
 	window?: { cy: number; fraction: number }
@@ -36,7 +39,7 @@ export function planCamera(req: CameraRequest): Lens {
 	// horizontal span so a width-limited assembly never gets smaller.
 	const stageWidth = tall ? 0.94 : clean ? 0.92 : side ? 0.6 : aspect < 1.24 ? 0.76 : 0.67
 	const cx = clean || tall ? 0.5 : side ? 0.655 : aspect < 1.24 ? 0.568 : 0.608
-	const cy = clean ? 0.5 : tall ? (opening ? 0.555 : 0.485) : opening ? 0.515 : side ? 0.419 : 0.444
+	const cy = clean ? 0.5 : tall ? (opening ? (height <= 660 ? 0.618 : 0.555) : 0.485) : opening ? 0.515 : side ? 0.419 : 0.444
 	const Y = S.wheels.radius,
 		front = S.dimensions.frontAxleX,
 		rear = S.dimensions.rearAxleX
@@ -49,8 +52,8 @@ export function planCamera(req: CameraRequest): Lens {
 		case 'restore':
 			return set(
 				[0.04, 0.52 + 0.95 * t, 0],
-				tall ? [1.33, 0.56 + 0.53 * t, 1] : [0.87, 0.26 + 0.55 * t, 1.15],
-				4.84 + 0.62 * t,
+				tall ? [1.7, 0.8 + 0.3 * t, 0.62] : [0.87, 0.26 + 0.55 * t, 1.15],
+				(tall ? (height <= 660 ? 3.95 : 3.55) : 4.84) + 0.62 * t,
 				2.46 + 1.67 * t,
 				6.0,
 				clean || tall ? 0.5 : 0.63,
@@ -59,17 +62,22 @@ export function planCamera(req: CameraRequest): Lens {
 		case 'bay':
 			return set([1.54, 0.517, 0], [1.23, 1.27, 0.81], 1.23, 0.86, 1.62)
 		case 'spark':
-			return set([1.704, tall ? 0.558 : 0.543, 0], [1, 0.05, 0.074], 0.156, 0.179, 0.29, tall || clean ? 0.5 : 0.642)
+			return set([1.704, tall ? 0.57 : 0.55, 0], [1, 0.05, 0.074], 0.17, tall ? 0.3 : 0.225, 0.29, tall || clean ? 0.5 : 0.642)
 		case 'piston':
 			return set([1.704, 0.448, 0], [1, 0.053, 0.138], 0.3, 0.508, 0.85)
 		case 'bank':
-			return set([1.556, 0.448, 0], [0.23, 0.144, 1], 0.705, 0.53, 1.04)
+			return tall
+				? set([1.556, 0.448, 0], [0.9, 0.32, 1], 0.5, 0.58, 0.9, 0.455)
+				: set([1.556, 0.448, 0], [0.23, 0.144, 1], 0.705, 0.53, 1.04)
 		case 'gear':
 			if (alternate) {
 				const sleeve = req.gear === 4 || req.gear === 3 ? '3-4' : req.gear === 'R' || req.gear === 5 ? '5-R' : '1-2'
 				return set([G.sleeves[sleeve].x, 0.295, -0.002], [0.49, 0.41, 1], 0.23, 0.152, 0.244)
 			}
-			return set([0.897, 0.28, 0], [-0.22, 0.57, 1], 0.927, 0.37, 0.93)
+			// Between two lines of words and a two-row shifter there is only a wide slot left.
+			return tall && floor > 0.46
+				? set([0.86, 0.275, 0], [1, 0.86, 0.62], 0.6, 0.78, 0.8)
+				: set([0.872, 0.275, 0], [0.24, 0.5, 1], 0.86, 0.34, 0.8)
 		case 'descent':
 			if (req.descentView === 'engine') return set([1.55, 0.45, 0], [0.29, 0.14, 1], 0.74, 0.54, 1.06)
 			if (req.descentView === 'axle') return set([rear, Y, 0], [1.13, 0.61, -1], 0.286, 0.217, 0.39)
@@ -77,9 +85,24 @@ export function planCamera(req: CameraRequest): Lens {
 				return set([front - 0.054, Y, S.wheels.frontTrack / 2], [-1.03, 0.68, 1.18], 0.51, 0.425, 0.83)
 			if (side && height <= 360 && !clean)
 				return set([-0.025, 0.39, 0], [0.38, 0.8, 1.19], 4.37, 2.2, 4.33, .67, .407)
-			return set([-0.025, 0.39, 0], tall ? [1.15, 1.37, 0.68] : [0.38, 0.8, 1.19], tall ? 3.58 : 4.19, tall ? 3.88 : 2.06, 4.33)
-		case 'shaft':
-			return set([-0.04, 0.38, 0], tall ? [1.2, 1.25, 0.51] : [0.68, 0.79, 1.12], tall ? 3.07 : 4.28, tall ? 4.05 : 2.33, 4.4)
+			return set([-0.025, 0.39, 0], tall ? [1.15, 1.37, 0.68] : [0.38, 0.8, 1.19], tall ? 3.72 : 4.19, tall ? 3.88 : 2.06, 4.33, tall ? 0.47 : cx)
+		case 'shaft': {
+			// One shot per stop, joined into a single tracking move by `travel`.
+			const stops: (() => Lens)[] = [
+				() => (tall || clean ? set([1.64, 0.49, 0], [0.42, 0.17, 1], 0.25, 0.5, 0.42) : set([1.6, 0.475, 0], [0.26, 0.16, 1], 0.5, 0.42, 0.5)),
+				() => (tall || clean ? set([1.63, 0.455, 0], [0.42, 0.12, 1], 0.25, 0.56, 0.46) : set([1.6, 0.45, 0], [0.28, 0.1, 1], 0.5, 0.43, 0.5)),
+				() => set([1.56, 0.335, 0], tall ? [0.95, 0.42, 1] : [0.38, 0.2, 1], tall ? 0.52 : 0.66, 0.4, 0.62),
+				() => (tall ? set([0.86, 0.275, 0], [1, 0.8, 0.7], 0.58, 0.72, 0.74) : set([0.87, 0.31, 0], [0.24, 0.42, 1], 0.8, 0.33, 0.76, cx, side || clean ? cy : cy + 0.05)), // The long shaft passes below the readings.
+				() => (tall ? set([-0.42, 0.33, 0], [1, 0.7, 0.42], 0.72, 1.12, 1.3) : set([-0.42, 0.33, 0], [0.62, 0.36, 1], 1.7, 0.5, 1.2)),
+				() => set([rear, 0.385, 0], [0.93, 0.61, 1], 0.36, 0.24, 0.44),
+				() => (tall ? set([rear, 0.36, 0.41], [1, 0.7, 0.1], 1.15, 0.8, 0.9) : set([rear, 0.36, 0], [1, 0.6, 0.12], 2.1, 0.8, 0.9)),
+				() => set([rear + 0.04, Y, S.wheels.rearTrack / 2 - 0.02], [0.62, 0.24, 1], 0.86, 0.78, 1.2),
+				() => (tall ? set([0.1, 0.3, 0.2], [1.7, 1.1, 0.35], 2, 2.4, 3) : set([0.15, 0.3, 0], [1.5, 0.62, 0.85], 2.8, 1.5, 3)),
+			]
+			const walk = T.MathUtils.clamp(req.walk ?? WALK_END, 0, WALK_END),
+				stop = Math.min(WALK_END - 1, Math.floor(walk))
+			return travel(stops[stop](), stops[stop + 1](), walk - stop)
+		}
 		case 'diff':
 			return set([rear, 0.385, 0], [0.93, 0.61, -1], 0.355, 0.224, 0.435)
 		case 'tyre':
@@ -95,18 +118,18 @@ export function planCamera(req: CameraRequest): Lens {
 		case 'brake':
 			return alternate
 				? set([0, 0.37, 0], [0.7, 0.83, 1.21], 4.31, 2.77, 5.1)
-				: set([front - 0.081, Y, 0.97], [-1.58, 0.86, 0.79], 0.454, 0.391, 0.74)
+				: set([front - 0.081, Y, 0.97], [-1.58, 0.86, 0.79], 0.42, 0.36, 0.66)
 		case 'spring':
 			return set([front - 0.055, 0.449, 0.888], [0.74, 0.35, 1.38], 1.12, 1.054, 1.8)
 		case 'layers':
 			return set(
 				[0.3 * t, 0.59 + 0.96 * t, 0],
-				[0.82 - 0.15 * t, 0.54 - 0.1 * t, 1.27],
-				4.6 + 1.68 * t,
-				2.79 + 2.12 * t,
+				tall ? [1.5 - 0.2 * t, 0.62 - 0.17 * t, 0.8] : [0.82 - 0.15 * t, 0.54 - 0.1 * t, 1.27],
+				tall ? 3.7 + 1.05 * t : 4.6 + 1.2 * t,
+				2.79 + 2.06 * t,
 				5.95,
 				tall || clean ? 0.5 : side ? 0.64 : 0.585,
-				clean ? 0.5 : tall ? (height <= 630 ? 0.384 : 0.435) : side ? 0.356 : 0.391,
+				clean ? 0.5 : tall ? (height <= 630 ? 0.384 : 0.435) : side ? 0.392 : 0.391,
 			)
 		case 'workshop':
 			switch (selected) {

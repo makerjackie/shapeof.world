@@ -55,7 +55,7 @@ async function check(device) {
 	const trace = '0x27-42'
 	const stop = async name => {
 		await slider.press('End')
-		await panel.locator('.ct-speed [role=status]').waitFor()
+		await panel.locator('.ct-meter [role=status]').waitFor()
 		return read(name)
 	}
 	try {
@@ -79,12 +79,17 @@ async function check(device) {
 		assert((await panel.locator('.wk-title').innerText()).includes(gap.deltaWh.toFixed(1) + ' Wh'))
 		report.heat = { gasolineWh: baseline.discWh, ...gap }
 		await shot('finish', 200)
+		// The way to the electric car waits at the end of the energy card.
+		await tap(meter('energy'))
+		await close.waitFor()
 		const ev = new URL(await panel.locator('.ct-matched-ev').getAttribute('href'), origin)
 		assert.equal(ev.origin, origin)
 		assert.equal(ev.pathname, path + 'electric-car')
 		assert.equal(ev.searchParams.get('qa'), '1')
 		assert(ev.searchParams.get('s').split(',').includes('p:' + trace))
 		report.destination = ev.pathname + ev.search
+		await page.keyboard.press('Escape')
+		await close.waitFor({ state: 'hidden' })
 		await slider.press('Home')
 		assert.deepEqual(await read('rewound'), { metres: 0, discWh: 0, engineWh: 0 })
 		// PageUp is a native range input gesture. Move into the active phase

@@ -10,12 +10,13 @@ import { systemOffset } from './parts'
  * No snapshot or pre-rendered layer is needed for the move. */
 const hold: Partial<Record<Place, Partial<Record<Place, number>>>> = {
 	bay: { spark: 0.46 },
+	layers: { spark: 0.6 },
 	bank: { gear: 0.84 },
 	gear: { bank: 0.32 },
 	shaft: { diff: 0.59 },
 	diff: { tyre: 0.77 },
 	turn: { brake: 0.65 },
-	spring: { layers: 0.45 },
+	spring: { workshop: 0.4 },
 }
 export function useContinuity(p: SceneProps) {
 	const phase = useRef(1)

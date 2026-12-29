@@ -7,11 +7,20 @@ import { useMechanisms } from './MechanismControls'
 import { atCrank, scrubTransmission, sparkCue } from './driveline'
 import { journey, setup, type Place, type Setup } from './journey'
 import type { SystemId } from './parts'
+import { WALK_END } from './force'
 import { createBrakeState } from './brake-model'
 import { Descent, readDescentView, type DescentView } from './descent'
 
 type Update = Partial<Setup>
 const ease = (t: number) => t * t * (3 - 2 * t)
+/** Seconds for the unattended walk from the piston to the road. */
+const WALK_SECONDS = 22
+/** Rest at every stop, then move on to the next. Starts late so that the camera can arrive first. */
+const stroll = (t: number) => {
+	const w = Math.max(0, -0.4 + t * (WALK_END + 0.4)),
+		stop = Math.floor(w)
+	return stop + ease(Math.max(0, (w - stop - 0.6) / 0.4))
+}
 
 /** A direct visit and a history/step jump start from the same mechanical
  * configuration. Demo animations are interruptible, including halfway back. */
@@ -40,7 +49,8 @@ export function useDrive() {
 		unwrappedAngleRef = useRef((initial.pose.drive.inputAngle * 180) / Math.PI)
 	const transmissionRef = useRef(initial.pose.drive)
 	const pausedRef = useRef(s.paused),
-		interactionRef = useRef(false)
+		interactionRef = useRef(false),
+		walkRef = useRef(s.walk)
 	const animation = useRef(0),
 		latest = useRef(s)
 	const moving = useRef<(keyof Setup)[]>([])
@@ -58,7 +68,7 @@ export function useDrive() {
 		set((old) => ({ ...old, paused: true, crank: angleRef.current }))
 	}, [reduced, cancel])
 	const animate = useCallback(
-		(seconds: number, value: (t: number) => Update) => {
+		(seconds: number, value: (t: number) => Update, pace = ease) => {
 			cancel()
 			if (reduced || capture || pausedRef.current) {
 				set((old) => ({ ...old, ...value(1) }))
@@ -75,7 +85,7 @@ export function useDrive() {
 					return
 				}
 				progress += elapsed / seconds
-				const patch = value(ease(Math.min(1, progress)))
+				const patch = value(pace(Math.min(1, progress)))
 				set((old) => ({ ...old, ...patch }))
 				animation.current = progress < 1 ? requestAnimationFrame(draw) : 0
 				if (!animation.current) moving.current = []
@@ -99,31 +109,22 @@ export function useDrive() {
 				next.wheel = before.wheel
 				next.sspd = before.sspd
 			}
-			if (!reset && place === 'layers' && before.place === 'spring') {
-				next.vspd = before.vspd
-				next.damp = before.damp
-				next.bump = before.bump
-			}
-			if (!reset && place === 'shaft' && before.place === 'gear') {
-				next.gear = before.gear
-				next.rpm = before.rpm
-			}
-			if (!reset && place === 'spark' && before.place === 'bay') {
-				Object.assign(next, sparkCue(before.rpm))
-			}
+			if (!reset && place === 'spark' && before.place === 'layers') Object.assign(next, sparkCue(next.rpm))
 			if (!reset && ((place === 'piston' && before.place === 'spark') || (place === 'bank' && before.place === 'piston'))) {
 				next.rpm = before.rpm
 				next.slow = before.place === 'spark' ? Math.max(40, Math.min(100, before.slow / 2)) : before.slow
 			}
 			if (!reset && place === 'diff' && before.place === 'shaft') {
-				next.gear = before.gear
-				next.rpm = before.rpm
 				const speed = transmissionRef.current.speedKmh
 				if (speed > 0) next.sspd = Math.min(15, speed)
 			}
 			if (!reset && place === 'tyre' && before.place === 'diff') next.sspd = before.sspd
 			if (!reset && place === 'turn' && before.place === 'tyre') next.sspd = Math.min(15, before.sspd)
 			if (place === 'spark' && next.paused) next.crank = 18
+			// Without motion the whole line is already red and the slider is there to walk it by hand.
+			if (place === 'shaft' && next.paused) next.walk = WALK_END
+			// On the way out the line stays as it was until the camera has left.
+			if (place === 'shaft') walkRef.current = next.walk
 			if (place === 'workshop' && bench === 'brakes') next.bspd = 0
 			if (place === 'workshop' && bench === 'steering') next.wheel = 180
 			if (!reset && !next.paused) {
@@ -139,8 +140,7 @@ export function useDrive() {
 				((place === 'piston' && before.place === 'spark') ||
 					(place === 'bank' && before.place === 'piston') ||
 					(place === 'shaft' && before.place === 'gear') ||
-					(place === 'diff' && before.place === 'shaft') ||
-					(place === 'bay' && before.place === 'whole'))
+					(place === 'diff' && before.place === 'shaft'))
 			if (!carry) {
 				transmissionRef.current = atCrank(next.gear, next.crank, next.rpm)
 				angleRef.current = unwrappedAngleRef.current = next.crank
@@ -155,9 +155,10 @@ export function useDrive() {
 			latest.current = next
 			set(next)
 			if (reset || next.paused) return
-			if (place === 'layers') animate(2.5, (t) => ({ explode: t }))
-			if (place === 'restore') animate(2.6, (t) => ({ explode: 1 - t }))
+			if (place === 'layers') animate(3.1, (t) => ({ explode: t }), (t) => t)
+			if (place === 'restore') animate(3.1, (t) => ({ explode: 1 - t }), (t) => t)
 			if (place === 'workshop') animate(2.2, (t) => ({ parts: t }))
+			if (place === 'shaft') animate(WALK_SECONDS, (t) => ({ walk: stroll(t) }), (t) => t)
 		},
 		[animate, cancel, capture, reduced, m.brakeRef],
 	)
@@ -217,11 +218,17 @@ export function useDrive() {
 			update({ paused: false, ...(old.place === 'brake' && !old.pedal ? { shown: false } : {}) })
 			return
 		}
+		if (old.place === 'shaft') {
+			if (reduced) return update({ walk: 0 })
+			update({ paused: false, walk: 0 })
+			animate(WALK_SECONDS, (t) => ({ walk: stroll(t) }), (t) => t)
+			return
+		}
 		if (old.place === 'spark') {
 			update({ crank: 670, slow: sparkCue(old.rpm).slow })
 			update({ paused: false })
 		}
-	}, [update])
+	}, [update, animate, reduced])
 	const separate = useCallback(() => {
 		const old = latest.current
 		const key = old.place === 'workshop' ? 'parts' : 'explode'
@@ -255,6 +262,7 @@ export function useDrive() {
 		unwrappedAngleRef,
 		transmissionRef,
 		interactionRef,
+		walkRef,
 	}
 }
 export type Drive = ReturnType<typeof useDrive>
