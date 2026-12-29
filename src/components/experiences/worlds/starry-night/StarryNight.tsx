@@ -8,11 +8,14 @@ import { useIncomingShareState, useShareCapture, useShareableState } from '~/com
 import { Action, Hint, StepBar, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { worldPrefersReducedMotion } from '~/lib/world-motion'
 import { worldPath } from '~/lib/world-urls'
 import { STEPS, chapterOf, readPlace, type Chapter, type StepId } from './model'
 import { Painter } from './painter'
 
 const ID = 'starry-night'
+/** How long the painting needs to shrink out from under the words, in ms. */
+const STEP_BACK = 1900
 const Village = lazy(() => import('./village/Village'))
 
 export function StarryNight({ controls }: { controls: ExperienceControls }) {
@@ -25,7 +28,7 @@ function Painting({ controls, start, onVillage }: { controls: ExperienceControls
   const tx = useExperienceI18n(), { locale } = useI18n()
   const incoming = useIncomingShareState()
   const [{ step, done }, setPlace] = useState(() => start ? { step: start as StepId, done: false } : readPlace(incoming))
-  const [life, setLife] = useState(0), [blank, setBlank] = useState(false)
+  const [life, setLife] = useState(0), [blank, setBlank] = useState(false), [leaving, setLeaving] = useState(false)
   const host = useRef<HTMLDivElement>(null), painter = useRef<Painter | null>(null), place = useRef({ step, done })
   place.current = { step, done }
 
@@ -47,7 +50,14 @@ function Painting({ controls, start, onVillage }: { controls: ExperienceControls
     }
   }, [life])
 
+  useEffect(() => {
+    if (!leaving) return
+    const timer = setTimeout(() => setLeaving(false), STEP_BACK)
+    return () => clearTimeout(timer)
+  }, [leaving])
+
   const go = useCallback((next: StepId, level = false) => {
+    setLeaving(next === 'whole' && place.current.step === 'fly' && !worldPrefersReducedMotion())
     setPlace({ step: next, done: level })
     painter.current?.set({ step: next, done: level })
   }, [])
@@ -81,7 +91,7 @@ function Painting({ controls, start, onVillage }: { controls: ExperienceControls
     fly: done
       ? [tx('到了跟前，只剩短短的笔触'), tx('每一笔都比前一笔多拐一点点。圆圈是眼睛自己连起来的。')]
       : [heads.fly, tx('越过村子，往旋涡中心去。')],
-    whole: [heads.whole, tx('“日出前很久，我从窗口望出去，只有一颗晨星，看起来很大。”1889 年 6 月初，梵高从疗养院写信给弟弟，不久画了它。村子是他添的。')],
+    whole: [heads.whole, tx('“日出前很久，我从窗口望出去，只有一颗晨星，看起来很大。”1889 年 5 月底 6 月初，梵高从疗养院写信给弟弟，不久画了它。村子是他添的。')],
   }
   const steps: Step<Chapter>[] = STEPS.map(id => ({
     id, chapter: chapterOf[id], title: id === step ? words[id][0] : heads[id], enter: () => go(id), seconds: id === 'fly' ? 14 : 9,
@@ -90,7 +100,7 @@ function Painting({ controls, start, onVillage }: { controls: ExperienceControls
 
   return (
     <WorldStage id={ID} label={heads.sky} controls={controls} shade="none">
-      <div ref={host} className="sn-sky" data-step={step} data-blank={blank || undefined}
+      <div ref={host} className="sn-sky" data-step={leaving ? 'fly' : step} data-leaving={leaving || undefined} data-blank={blank || undefined}
         onPointerDown={press} onPointerMove={sweep} onPointerUp={lift} onPointerCancel={lift} />
       <WorldTitle key={`${step}${done}`} className={`sn-title is-${step}`} opening={step === 'sky'} title={words[step][0]} text={words[step][1]}
         more={step === 'sky' ? <small className="sn-note">{tx('流动是按每一笔的方向算出来的。伸手划一划。')}</small>

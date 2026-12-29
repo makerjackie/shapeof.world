@@ -62,9 +62,10 @@ export function frameFor(width: number, height: number, step: StepId, top = 56):
     const wide = step === 'sky' ? 0.56 : 0.5, x = step === 'sky' ? 0.69 : 0.585
     return fit(wide, x, 0.012, 0.5, step === 'sky' ? 0 : height * 0.2)
   }
-  const full = step === 'sky' || step === 'fly' ? 0.965 : 0.78
+  // Room is kept for the slow sway of the eye, so that the edge of the canvas never comes into view.
+  const full = step === 'sky' || step === 'fly' ? 0.93 : 0.78
   const wide = Math.min(full, 0.72 * aspect)
-  return fit(wide, step === 'sky' || step === 'fly' ? 0.505 : 0.585, 0.012, 0.5, 0)
+  return fit(wide, step === 'sky' || step === 'fly' ? 0.497 : 0.57, 0.012, 0.5, 0)
 }
 
 const clamp = (n: number, low = 0, high = 1) => Math.min(high, Math.max(low, n))
@@ -92,7 +93,7 @@ export function flight(progress: number): { eye: Vec3; pitch: number; yaw: numbe
   const away = eye[2] - goal[2]
   return {
     eye, pitch: Math.atan2(goal[1] - eye[1], away) * hold, yaw: Math.atan2(goal[0] - eye[0], away) * hold,
-    roll: 0.3 * smooth((u - 0.5) / 0.5), wide: smooth(u / 0.75),
+    roll: 0.3 * smooth((u - 0.5) / 0.5), wide: smooth(u / 0.9),
   }
 }
 

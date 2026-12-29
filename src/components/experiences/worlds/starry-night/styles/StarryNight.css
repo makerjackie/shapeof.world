@@ -14,7 +14,9 @@
   linear-gradient(180deg, #050817b8, transparent 88px), radial-gradient(95% 90% at 0% 100%, #050817e6, #05081799 40%, transparent 72%), linear-gradient(0deg, #050817cc, transparent 24%); }
 .sn-sky:is([data-step='flat'], [data-step='hand'], [data-step='fly'])::after { background:
   linear-gradient(180deg, #050817b8, transparent 88px), radial-gradient(44% 52% at 0% 12%, #050817d9, #05081780 50%, transparent 80%), linear-gradient(0deg, #050817b3, transparent 22%); }
-.sn-sky[data-step='whole']::after { opacity: 0; }
+.sn-sky:is([data-step='whole'], [data-leaving])::after { opacity: 0; }
+/* The words wait until the painting has shrunk out from under them. */
+.sn-sky[data-leaving] ~ .wk-title { visibility: hidden; }
 
 .wk:has(> .sn-sky) .wk-title { text-shadow: 0 1px 2px #050817b3, 0 0 22px #050817b3; }
 .wk:has(> .sn-sky) .wk-title::after { display: none; }
@@ -40,9 +42,9 @@
 .wk:has(> .sn-sky[data-step='whole']) .wk-steps-tab[data-here] > button { color: #1b1710; }
 .wk:has(> .sn-sky[data-step='whole']) .wk-steps-marks button::before { background: #1b17102e; }
 
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+@container (max-aspect-ratio: 9/10) {
   .sn-sky[data-step='sky']::after { background: linear-gradient(180deg, #050817b8, transparent 88px), linear-gradient(0deg, #050817 24%, #050817b3 36%, transparent 52%); }
-  .sn-sky:is([data-step='flat'], [data-step='hand'], [data-step='fly'])::after { background: linear-gradient(180deg, #050817f2, #050817d9 20%, transparent 40%), linear-gradient(0deg, #050817 8%, transparent 34%); }
+  .sn-sky:is([data-step='flat'], [data-step='hand'], [data-step='fly'])::after { background: linear-gradient(180deg, #050817eb, #050817bd 20%, transparent 38%), linear-gradient(0deg, #050817 8%, transparent 34%); }
   .wk:has(> .sn-sky) .wk-title.is-opening { bottom: calc(var(--wk-rail) + 88px); max-width: 87cqw; }
   .wk:has(> .sn-sky) .wk-title.is-opening h1 { margin: 0 0 8px; font-size: clamp(36px, 11cqw, 68px); }
   .wk:has(> .sn-sky) .wk-title.is-opening > p { font-size: 15px; }
@@ -52,6 +54,7 @@
   .sn-sky[data-step='whole'] ~ .wk-title :is(.sn-note, .sn-link) { display: none; }
 }
 @container (max-height: 510px) and (orientation: landscape) {
+  .sn-sky[data-step='flat']::after { background: linear-gradient(180deg, #050817b8, transparent 78px), radial-gradient(58% 92% at 0% 26%, #050817e0, #05081799 52%, transparent 82%), linear-gradient(0deg, #050817b3, transparent 26%); }
   .wk:has(> .sn-sky) .wk-title { max-width: 40cqw; }
   .wk:has(> .sn-sky) .wk-title.is-opening { bottom: calc(var(--wk-rail) + 70px); max-width: 52cqw; }
   .wk:has(> .sn-sky) .wk-title.is-opening h1 { margin: 0 0 6px; font-size: 38px; }

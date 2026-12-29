@@ -64,8 +64,8 @@ export default {
     {
       label: '哪些是量出来的，哪些是加上去的',
       labelEn: 'What is measured and what is added',
-      body: '每一笔的方向和颜色从原画照片里量出来，再用约两万笔重新画成天空，不是逐笔描摹梵高的真实笔触。画里的东西本来不动，流动、深浅和飞行都是加上去的。被柏树和山挡住的天空是补画的。',
-      bodyEn: 'The direction and colour of the paint are measured from a photograph of the painting, and the sky is then painted again in about twenty thousand strokes. They are not a stroke-by-stroke copy. Nothing in the painting moves: the flow, the depth and the flight are added. The sky behind the cypress and the hills is filled in.',
+      body: '每一笔的方向和颜色从原画照片里量出来，再用约三万笔重新画成天空，不是逐笔描摹梵高的真实笔触。画里的东西本来不动，流动、深浅和飞行都是加上去的。被柏树和山挡住的天空是补画的。',
+      bodyEn: 'The direction and colour of the paint are measured from a photograph of the painting, and the sky is then painted again in about thirty thousand strokes. They are not a stroke-by-stroke copy. Nothing in the painting moves: the flow, the depth and the flight are added. The sky behind the cypress and the hills is filled in.',
     },
     {
       label: '想象中的村子',

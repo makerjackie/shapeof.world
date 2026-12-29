@@ -37,6 +37,7 @@ vec2 turnBy(vec2 d, float a) { float c = cos(a), s = sin(a); return vec2(d.x * c
 float between(vec2 a, vec2 b) { return atan(a.x * b.y - a.y * b.x, dot(a, b)); }
 vec4 handAt(vec2 p) { return texture(uHand, vec2(p.x, p.y / ${n(SKY)})); }
 vec2 along;   // the way this stroke has been going, before anyone turns it
+vec2 level;   // where it ends up when everything is laid flat; one answer for the whole stroke, or it would fold
 vec2 way(vec2 p, vec4 hand) {
   // The field knows the line of the paint. Which way along it is settled once, at the seed, and then kept.
   vec2 at = inside(p), twice = texture(uFlow, vec2(at.x, min(at.y, .996) * .5)).rg * 2. - 1.;
@@ -44,7 +45,7 @@ vec2 way(vec2 p, vec4 hand) {
   vec2 d = vec2(cos(angle), sin(angle));
   if (dot(d, along) < 0.) d = -d;
   along = d;
-  if (uFlat > 0.) d = turnBy(d, between(d, vec2(d.x < 0. ? -1. : 1., 0.)) * uFlat);
+  if (uFlat > 0.) d = turnBy(d, between(d, level) * uFlat);
   float share = hand.b * hand.b * (3. - 2. * hand.b);
   if (share > .002) d = turnBy(d, between(d, normalize(hand.rg * 2. - 1. + 1e-4)) * share);
   return d;
@@ -59,6 +60,7 @@ void main() {
   float part = run / 5.;
   vec2 seat = inside(p);
   along = texture(uFlow, vec2(seat.x, .5 + max(seat.y, .004) * .5)).rg * 2. - 1.;
+  level = vec2(along.x < 0. ? -1. : 1., 0.);
   for (int i = 0; i < 5; i++) { d = way(p, handAt(p)); p += d * part; }
   d = way(p, handAt(p));
   p += vec2(-d.y, d.x) * aCorner.y * aBrush.y * .5;
@@ -118,11 +120,13 @@ void main() {
 }`
 
 export const sheetFragment = `
-in vec2 vSpot; in vec2 vPlace; uniform sampler2D uPicture; uniform float uBlur, uShow, uFoot; uniform vec3 uNight;
+in vec2 vSpot; in vec2 vPlace; uniform sampler2D uPicture; uniform float uBlur, uShow, uFoot, uMend; uniform vec3 uNight;
 out vec4 colour;
 ${INSIDE}
 void main() {
   vec4 c = uBlur > 0. ? textureLod(uPicture, inside(vPlace), uBlur) : texture(uPicture, vSpot);
+  // The bare edge of the canvas is covered until the painting hangs on the wall.
+  if (uMend > 0.) c = mix(c, texture(uPicture, vec2(inside(vPlace).x, vSpot.y)), uMend);
   c.rgb = mix(c.rgb, uNight * c.a, uFoot * smoothstep(.45, 1., vSpot.y));
   colour = c * uShow;
 }`

@@ -15,7 +15,7 @@ const NIGHT = [0.035, 0.05, 0.13], WALL = [0.875, 0.85, 0.795]
 /** Seconds for one stroke to be laid, drift and fade. */
 const LIFE = 9
 /** Seconds of the flight in, and of stepping back out. */
-const FLY_IN = 11, FLY_OUT = 3.2
+const FLY_IN = 11, FLY_OUT = 2.2
 
 export type Scene = { step: StepId; done: boolean }
 type Sheet = { vao: WebGLVertexArrayObject; count: number }
@@ -239,11 +239,11 @@ export class Painter {
 
   private lens() {
     const frame = this.frame!, u = this.dive, at = flight(u)
-    const sway = u === 0 && this.photo < 1 && !worldPrefersReducedMotion() ? (1 - this.photo) * 0.022 : 0
+    const sway = u === 0 && this.photo < 1 && !worldPrefersReducedMotion() ? (1 - this.photo) * 0.014 : 0
     const eye = [at.eye[0] + sway * Math.sin(this.time * 0.17), at.eye[1] + sway * 0.4 * Math.sin(this.time * 0.13), at.eye[2]]
     const aspect = this.width / this.height, upright = aspect < 0.95
-    // From a long lens at the canvas to a wide one inside it.
-    const open = upright ? 0.8 * aspect : 0.8, half = Math.exp(Math.log(frame.half / AWAY) * (1 - at.wide) + Math.log(open) * at.wide)
+    // From a long lens at the canvas to a wide one inside it, late enough that the sides of the canvas stay out of view.
+    const open = upright ? 0.8 * aspect : 0.74, half = Math.exp(Math.log(frame.half / AWAY) * (1 - at.wide) + Math.log(open) * at.wide)
     const size = [1 / half, aspect / half], keep = 1 - at.wide
     const shift = [((frame.x - 0.5) / frame.half) * keep, (-(frame.y - TALL / 2) / frame.half) * aspect * keep]
     const [cy, sy, cp, sp, cr, sr] = [Math.cos(at.yaw), Math.sin(at.yaw), Math.cos(at.pitch), Math.sin(at.pitch), Math.cos(at.roll), Math.sin(at.roll)]
@@ -303,21 +303,21 @@ export class Painter {
     const ground = NIGHT.map((v, i) => v + (WALL[i] - v) * back)
     gl.clearColor(ground[0], ground[1], ground[2], 1); gl.clear(gl.COLOR_BUFFER_BIT)
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    const sheet = (of: Sheet, values: Record<string, Value>) => { use(gl, this.sheets, { ...view, uSway: 0, uTime: this.time, uBlur: 0, uShow: fade, uFoot: 0, uNight: NIGHT, uDepth: [0, 0], ...values }); gl.bindVertexArray(of.vao); gl.drawArrays(gl.TRIANGLES, 0, of.count) }
+    const sheet = (of: Sheet, values: Record<string, Value>) => { use(gl, this.sheets, { ...view, uSway: 0, uTime: this.time, uBlur: 0, uShow: fade, uFoot: 0, uMend: 0, uNight: NIGHT, uDepth: [0, 0], ...values }); gl.bindVertexArray(of.vao); gl.drawArrays(gl.TRIANGLES, 0, of.count) }
     if (back > 0) { use(gl, this.wall, { ...view, uShow: back }); gl.bindVertexArray(this.plain.vao); gl.drawArrays(gl.TRIANGLES, 0, this.plain.count) }
     const sky = { uPicture: pictures.sky, uFrom: [0, 0], uTo: [1, SKY] }
-    const photo = smooth(this.photo)
+    const photo = smooth(this.photo), spill = 1 - smooth(this.back * 2.5), wide = { uFrom: [-SPILL, -SPILL], uTo: [1 + SPILL, SKY] }
     if (photo < 1) {
-      const spill = 1 - smooth(this.back * 2.5)
-      if (spill > 0) sheet(this.wideSheet, { ...sky, uFrom: [-SPILL, -SPILL], uTo: [1 + SPILL, SKY], uBlur: 4.2, uShow: fade * spill })
+      if (spill > 0) sheet(this.wideSheet, { ...sky, ...wide, uBlur: 4.2, uShow: fade * spill })
       else sheet(this.skySheet, { ...sky, uBlur: 4.2 })
       use(gl, this.strokes, { ...view, uSky: pictures.sky, uFlow: pictures.flow, uHand: this.handPicture, uClock: this.clock, uFlat: smooth(this.flat), uGrow: this.grow * fade, uSpill: spill })
       gl.bindVertexArray(this.ribbon.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, this.ribbon.count, this.count)
     }
-    if (photo > 0) sheet(this.skySheet, { ...sky, uShow: photo * fade })
+    // The photograph, mirrored past its edges too until it hangs on the wall.
+    if (photo > 0) { if (spill > 0) sheet(this.wideSheet, { ...sky, ...wide, uBlur: 0.3, uShow: photo * fade }); else sheet(this.skySheet, { ...sky, uShow: photo * fade }) }
     const foot = this.width / this.height < 0.95 ? 1 - back : 0
     const row = (y: number) => y / 1920
-    sheet(this.plain, { uPicture: pictures.land, uFrom: [0, row(750)], uTo: [1, row(1520)], uDepth: [0.1, 0.75], uFoot: foot })
+    sheet(this.plain, { uPicture: pictures.land, uFrom: [0, row(750)], uTo: [1, row(1520)], uDepth: [0.1, 0.75], uFoot: foot, uMend: 1 - back })
     const alive = worldPrefersReducedMotion() ? 0 : 1 - photo
     sheet(this.plain, { uPicture: pictures.cypress, uFrom: [row(220), row(60)], uTo: [row(900), row(1520)], uDepth: [0.8, 0.8], uSway: 0.0045 * alive, uFoot: foot * 0.9 })
     gl.bindVertexArray(null)

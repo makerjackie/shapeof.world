@@ -8,13 +8,13 @@ Vincent van Gogh, *The Starry Night*, Saint-Rémy, June 1889. Oil on canvas, 73.
 
 - resized to 1920 × 1520, cut into cypress, land and sky along hand-drawn outlines refined with GrabCut;
 - the sky behind the cypress and the hills, and the ground behind the cypress, are filled in from what is next to them. These parts are ours, not Van Gogh's;
-- `art/flow.webp` holds the direction of the paint: the structure tensor of the photograph, smoothed, with one consistent sense of travel (left to right in the stream, one way round each star and whirl). The photograph gives the line of a stroke but not which way the brush went, so the sense is our choice.
+- `art/flow.webp` holds the direction of the paint: the structure tensor of the photograph, smoothed. Its top half is the line of the paint, stored as a doubled angle so that it has no seams; in the cores of the smaller stars, where the photograph shows only a dab, the ring is completed by us. Its bottom half is which way along that line the paint travels (left to right in the stream, one way round each star and whirl). A photograph does not show which way the brush went, so that half is our choice.
 
-The sky on screen is painted again with about twenty thousand strokes that take their colour and direction from these files. They are not a copy of the real strokes one by one. The canvas is still: the drift, the depth of the sky and the flight are added. In the steps "它其实一动不动" and "退回来" the sky is the photograph itself.
+The sky on screen is painted again with about thirty thousand strokes, more on a large screen and fewer on a phone, that take their colour and direction from these files. They are not a copy of the real strokes one by one. The canvas is still: the drift, the depth of the sky and the flight are added. On tall and wide screens the sky goes on a little past the canvas, mirrored, until the painting hangs on the wall. In the steps "它其实一动不动" and "退回来" the sky is the photograph itself.
 
 ## What the words rest on
 
-- Letter 777 to Theo, between about 31 May and about 6 June 1889: "This morning I saw the countryside from my window a long time before sunrise with nothing but the morning star, which looked very big." https://vangoghletters.org/vg/letters/let777/letter.html
+- Letter 777 to Theo, between about 31 May and about 6 June 1889: "This morning I saw the countryside from my window a long time before sunrise with nothing but the morning star, which looked very big." https://vangoghletters.org/vg/letters/let777/letter.html (read through the Internet Archive copy of 6 December 2023)
 - The village is not visible from the window: MoMA, collection text for the painting (link above).
 - Brain imaging: P. P. Thakral, L. R. Moo, S. D. Slotnick, "A neural mechanism for aesthetic experience", *NeuroReport* 23 (2012) 310–313, https://doi.org/10.1097/WNR.0b013e328351759f . The reported sense of motion in Van Gogh paintings went with activity in the motion area MT+; how pleasant they were did not. Read in abstract only.
 
