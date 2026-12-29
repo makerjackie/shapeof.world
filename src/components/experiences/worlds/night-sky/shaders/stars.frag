@@ -1,0 +1,15 @@
+in vec3 tint;
+in vec3 exposure;
+in vec2 point;
+out vec4 light;
+void main() {
+  vec2 dx = (gl_PointCoord - .5) * point.x;
+  float r2 = dot(dx,dx);
+  float b = exposure.y;
+  float core = exposure.x * exp(-.5 * r2 / sq(point.y));
+  float halo = b * b * .60 / (1. + r2 / sq(dpr * (.85 + .94 * b)));
+  halo += sq(b) * b * .106 * exp(-r2 / sq(dpr * (3. + b*8.)));
+  halo *= 1. - smoothstep(.12, .25, r2 / sq(point.x));
+  vec3 rgb = tint * (core + halo);
+  light = vec4(rgb * exposure.z, 0.);
+}

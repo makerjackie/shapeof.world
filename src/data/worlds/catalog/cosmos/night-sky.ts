@@ -1,0 +1,86 @@
+import type { WorldExperience } from '../../types'
+
+export default {
+  id: 'night-sky',
+  publication: 'making',
+  title: '今晚的星空',
+  poster: '/assets/posters/night-sky.webp',
+  posterMobile: '/assets/posters/mobile/night-sky.webp',
+  posterDesktop: '/assets/posters/desktop/night-sky.webp',
+  posterPosition: '50% 50%',
+  posterTitle: '今晚的星空',
+  posterHook: '抬头看看今晚的天，再用手拖过一夜。',
+  posterSource: '依巴谷星表与 NASA 银河图',
+  question: '为什么星星会绕着同一个点画圆？',
+  hook: '假设城里没有灯，今晚九点能看见什么？转一圈，再拖过一夜，看星星在天上画出一道道弧线。',
+  payoff: '一夜之间，远处的恒星几乎没动。脚下的地球在转，星轨的圆心就是地轴指向的地方。',
+  topicLabel: '地球自转',
+  translations: {
+    en: {
+      title: 'Tonight’s sky',
+      posterTitle: 'Tonight’s sky',
+      posterHook: 'Look up at tonight’s sky, then drag through the night.',
+      posterSource: 'Hipparcos and NASA’s Milky Way map',
+      question: 'Why do the stars trace circles around the same point?',
+      hook: 'If the city went dark, what could you see at nine tonight? Look around, then drag through the night to watch the stars trace arcs across the sky.',
+      payoff: 'The distant stars barely move in a night. Earth turns beneath you, and its axis points to the centre of the trails.',
+      topicLabel: 'Earth’s rotation',
+    },
+  },
+  primaryCategoryId: 'cosmos-motion',
+  provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },
+  runtime: 'scene-3d',
+  difficulty: 'intro',
+  lane: 'time',
+  renderer: 'night-sky',
+  experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
+  duration: 70,
+  evidence: 'modeled',
+  accent: '#edc385',
+  related: ['earth-spin-orbit', 'solar-system', 'eclipses'],
+  sources: [
+    {
+      label: '依巴谷主星表', labelEn: 'The Hipparcos Main Catalogue',
+      url: 'https://heasarc.gsfc.nasa.gov/W3Browse/all/hipparcos.html',
+      note: 'ESA，1997 年。NASA HEASARC 提供数据。选取到 7.2 等，共 19,054 条。', noteEn: 'ESA, 1997, via NASA HEASARC. All 19,054 entries through visual magnitude 7.2.',
+    },
+    {
+      label: '耶鲁亮星表第五版', labelEn: 'Yale Bright Star Catalog, fifth edition',
+      url: 'https://heasarc.gsfc.nasa.gov/W3Browse/catalog/bsc5p.html',
+      note: 'Hoffleit 与 Warren，经 NASA HEASARC 获取。补少量缺失的自行和颜色。', noteEn: 'Hoffleit and Warren, via NASA HEASARC. Fills gaps in proper motion and colour.',
+    },
+    {
+      label: '银河背景', labelEn: 'Milky Way background',
+      url: 'https://svs.gsfc.nasa.gov/4851/',
+      note: 'NASA/Goddard Space Flight Center Scientific Visualization Studio，Gaia DR2 数据来自 ESA/Gaia/DPAC。使用去掉亮星的赤道坐标图，重新调色。', noteEn: 'NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2 data from ESA/Gaia/DPAC. Remapped the tones of the celestial layer without bright stars.',
+    },
+    {
+      label: '天体的位置与月相', labelEn: 'Positions and lunar phase',
+      url: 'https://github.com/cosinekitty/astronomy',
+      note: 'Don Cross 的 Astronomy Engine。', noteEn: 'Astronomy Engine by Don Cross.',
+    },
+    {
+      label: '美国海军天文台的天文导航数据', labelEn: 'US Naval Observatory celestial navigation data',
+      url: 'https://aa.usno.navy.mil/data/celnav',
+    },
+    {
+      label: 'NASA 喷气推进实验室的星历表', labelEn: 'NASA JPL Horizons',
+      url: 'https://ssd.jpl.nasa.gov/horizons/',
+    },
+  ],
+  fieldNotes: [
+    {
+      label: '你站在哪里', labelEn: 'Where you’re standing',
+      body: '按浏览器时区选一个代表城市，取当地今天 21 点。山脊和松树是画的。假设天晴、没有人造灯光，星点和银河的亮度按长曝光照片表现。',
+      bodyEn: 'The sky is computed for 9 pm today at a city estimated from your time zone. The ridges and pines are drawn. The view assumes clear skies with no artificial light and shows the stars and Milky Way as in a long exposure.',
+    },
+    {
+      label: '一整圈要多久', labelEn: 'How long does a full circle take?',
+      body: '约 23 小时 56 分。星轨只叠加恒星的光，略去太阳、月亮和行星。通常一夜只能拍到一段圆弧。北极星也会画一个很小的圈。',
+      bodyEn: 'About 23 hours and 56 minutes. Only starlight is stacked here, leaving out the Sun, Moon and planets. One night usually gives you just an arc. Even Polaris traces a tiny circle.',
+    },
+  ],
+  presentation: 'full-bleed',
+  transferBudgetMb: 2,
+  fallback: 'text',
+} satisfies WorldExperience
