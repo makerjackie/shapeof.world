@@ -130,6 +130,7 @@
   .hospital-stage:has(.wk-transport > p) .wk-tools { bottom: calc(var(--wk-rail) + 164px); }
   .hospital-stage .wk-actions { margin-top: 6px; }
   .hospital-line { bottom: calc(var(--wk-rail) + 60px); height: 44px; }
+  .hospital-track > em > span { top: -28px; font-size: 12px; }
   .wk:has(.hospital-line) .wk-tools { bottom: calc(var(--wk-rail) + 110px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
