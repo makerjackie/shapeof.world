@@ -147,3 +147,24 @@ source, a charge/nucleon conservation test and an explicitly schematic presentat
 The product isotope initializes the particle ledger, independently of subsequent
 manual isotope selection. Rights and modelling limits are recorded in
 `public/assets/worlds/periodic-table/synthesis/NOTICE.md`.
+
+## Reaction scenes in glass — 2026-12-28
+
+`reaction-scene.ts` draws each experiment and `reaction-glass.ts` the lamplit bench, the
+vessels, the water and the tweezers they share. Everything is original Canvas 2D code; no
+picture, model or video was used. The neon tube keeps its earlier drawing. The approach to
+glass (one wall in several tones, water that carries the colour, a bright lens of light on
+the bench) follows the beaker world of this site; no code is imported from it.
+
+These are screen demonstrations without quantities, concentrations or procedures. Time is
+compressed, sizes are enlarged, and the page asks visitors not to repeat them.
+
+| Scene | What is drawn | Where from |
+|---|---|---|
+| Lithium, sodium, potassium on water | All three float (densities 0.534, 0.97 and 0.89 g/cm3). Lithium (m.p. 180.5 °C) stays a lump and fizzes steadily. Sodium (m.p. 97.8 °C) melts into a silvery ball and skates about. Potassium (m.p. 63.5 °C) darts about and its hydrogen burns lilac | RSC pages for [lithium](https://periodic-table.rsc.org/element/3/lithium), [sodium](https://periodic-table.rsc.org/element/11/sodium) and [potassium](https://periodic-table.rsc.org/element/19/potassium); [practical-science.com](https://practical-science.com/2023/03/08/demonstrating-group-1-metals-with-water/) |
+| The pink trail | The water contains phenolphthalein, colourless in acid and pink in alkali, so the hydroxide shows where the metal has been | [PubChem, phenolphthalein](https://pubchem.ncbi.nlm.nih.gov/compound/4764): colourless to pH 8.5, pink to deep red above pH 9 |
+| Iron, zinc, magnesium in copper sulfate | Loose red-brown copper grows on the metal and the blue fades. The pale green of iron(II) is exaggerated | The displacement source on the page |
+| Copper heated in air | Interference colours of a thin oxide film run ahead of the black copper(II) oxide | The copper oxide source on the page; order of colours schematic |
+| Magnesium in oxygen | White light far below its real strength, white oxide and smoke | The source on the page |
+| Gallium | A solid piece loses its edges and becomes a mirror-like drop | [RSC](https://periodic-table.rsc.org/element/31/gallium) |
+| Radon-222 | 100 atoms over one half-life. The alpha streaks have equal length because the particles have equal energy | [EPA](https://www.epa.gov/radiation/radionuclide-basics-radon) |

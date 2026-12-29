@@ -72,6 +72,54 @@ export function screws(): Diagram {
   }
 }
 
+/** A patch of the cover glass, enlarged. Potassium takes the places of sodium at the surface; it is
+ * bigger, so the surface ends up squeezed. The two balls keep the ratio of the ionic radii, 138 to 102 pm. */
+export function strengthen(): Diagram {
+  const group = new T.Group(), n = 9, gap = .47, z = 5.86, at = new T.Vector3(0, .5, z)
+  group.position.copy(at)
+  const pane = new T.MeshStandardMaterial({ color: '#8fc4dc', transparent: true, opacity: .3, roughness: .2, depthWrite: false })
+  mount(group, box(4.72, 4.72, .16, .07), pane, 0, 0, -.12)
+  const rim = metal('#dff2ff', .3, .3)
+  merge(group, [-1, 1].flatMap(s => [box(4.86, .05, .2, .02).translate(0, 2.4 * s, -.12), box(.05, 4.86, .2, .02).translate(2.4 * s, 0, -.12)]), rim)
+  const ball = new T.SphereGeometry(1, 20, 14)
+  const sodium = instances(ball, new T.MeshStandardMaterial({ color: '#ffc46b', emissive: '#7a3d08', roughness: .3 }), n * n, group)
+  const purple = new T.MeshStandardMaterial({ color: '#b98aff', emissive: '#3c1688', roughness: .24 })
+  const potassium = instances(ball, purple, n * n, group)
+  // Four arrows pressing in on the filled surface.
+  const chevron = new T.Shape()
+  for (const [x, y] of [[-.42, .13], [-.02, .13], [-.02, .3], [.36, 0], [-.02, -.3], [-.02, -.13], [-.42, -.13]]) chevron.lineTo(x, y)
+  chevron.closePath()
+  const sign = new T.ShapeGeometry(chevron), squeeze = new T.Group(), light = lamp('#c79bff', 1.9)
+  group.add(squeeze)
+  const signs = [0, 1, 2, 3].map(i => { const m = mount(squeeze, sign, light); m.rotation.z = i * tau / 4; return m })
+  return {
+    group, min: [-3.1, -2.6, 5.4], max: [3.1, 3.6, 7.4],
+    update(drive, time, _dt, still) {
+      for (let i = 0; i < n * n; i++) {
+        const x = (i % n - 4) * gap, y = (Math.floor(i / n) - 4) * gap
+        const begin = .04 + .46 * Math.hypot(x, y) / 2.7 + .1 * rnd(i), s = ease(begin, begin + .3, drive)
+        const away = ease(0, .62, s), home = ease(.3, 1, s)
+        const small = .162 * (1 - ease(.55, 1, away)), big = .219 * ease(0, .25, s)
+        matrix.makeScale(small, small, small).setPosition(x * (1 + .3 * away), y * (1 + .3 * away), .06 + 1.5 * away)
+        sodium.setMatrixAt(i, matrix)
+        matrix.makeScale(big, big, big).setPosition(x + .34 * Math.sin(i * 7) * (1 - home), y + .34 * Math.cos(i * 5) * (1 - home), .06 + 2.5 * (1 - home) ** 1.5)
+        potassium.setMatrixAt(i, matrix)
+      }
+      sodium.instanceMatrix.needsUpdate = potassium.instanceMatrix.needsUpdate = true
+      const full = ease(.72, 1, drive)
+      purple.emissive.set('#3c1688').multiplyScalar(1 + 1.1 * full)
+      pane.color.set('#8fc4dc').lerp(colour.set('#b98aff'), full * .8)
+      squeeze.visible = full > .02
+      const push = .1 * (still ? 0 : Math.sin(time * 3.4))
+      signs.forEach((m, i) => {
+        const a = i * tau / 4 + Math.PI, d = 3.02 - .24 * full + push
+        m.position.set(Math.cos(a) * d, Math.sin(a) * d, .05)
+        m.scale.setScalar(full)
+      })
+    },
+  }
+}
+
 /** Graphite on copper, separator, oxide on aluminium. The dots on the
  * outer wire go the same way as the ions through the separator. */
 export function battery(): Diagram {
@@ -88,9 +136,10 @@ export function battery(): Diagram {
     graphite.push(box(.82, .121, .97, .028).rotateZ(.054 * Math.sin(i * 5)).translate(-2.26 + .058 * rnd(i), y, .831))
   }
   merge(group, seams, metal('#b1c8da', .12, .67))
-  merge(group, graphite, metal('#48596c', .65, .41))
+  const layers = metal('#48596c', .65, .41), grains = metal('#6c7fc1', .58, .41)
+  merge(group, graphite, layers)
   const matrixCount = 5 * 30 * 5
-  const oxide = instances(new T.IcosahedronGeometry(.118, 1), metal('#6c7fc1', .58, .41), matrixCount, group)
+  const oxide = instances(new T.IcosahedronGeometry(.118, 1), grains, matrixCount, group)
   for (let n = 0; n < matrixCount; n++) {
     const x = n % 5, y = Math.floor(n / 5) % 30, z = Math.floor(n / 150)
     matrix.makeRotationY(2.3 * n)
@@ -105,6 +154,8 @@ export function battery(): Diagram {
   ] as V3[]).map(p => new T.Vector3(...p)))
   mount(group, new T.TubeGeometry(lead, 90, .049, 10), metal('#be8759'))
   const ions = instances(new T.SphereGeometry(.061, 12, 8), lamp('#59e2ff', 2.1), 84, group)
+  // The crowd that moves house: in the oxide of an empty cell, between the graphite layers of a full one.
+  const crowd = instances(new T.SphereGeometry(.078, 12, 8), lamp('#7feaff', 1.9), 168, group)
   const electrons = instances(new T.SphereGeometry(.085, 14, 9), lamp('#ffb831', 2.6), 15, group)
   const signs = [box(.49, .075, .02, .01).translate(-2.18, 1.71, 1.35), box(.49, .075, .02, .01).translate(2.18, 1.71, 1.35), box(.075, .49, .02, .01).translate(2.18, 1.71, 1.35)]
   merge(group, signs, lamp('#e6f1ff', .77))
@@ -139,6 +190,15 @@ export function battery(): Diagram {
         lead.getPointAt(t, v)
         electrons.setMatrixAt(i, matrix.makeTranslation(v.x, v.y, v.z))
       }
+      for (let i = 0; i < crowd.count; i++) {
+        const begin = .06 + .5 * rnd(i + 300), s = ease(begin, begin + .36, drive), arc = 4 * s * (1 - s)
+        const row = -3.72 + .174 * (Math.floor(rnd(i + 340) * 29) + .5), depth = .52 + .86 * rnd(i + 380)
+        v.set(mix(1.86 + .72 * rnd(i + 420), -2.62 + .74 * rnd(i + 460), s), mix(-3.7 + 5.1 * rnd(i + 500), row, s) + .3 * arc * Math.sin(i), mix(1.36, depth + .34 * rnd(i + 540), s) + .28 * arc)
+        crowd.setMatrixAt(i, matrix.makeTranslation(v.x, v.y, v.z))
+      }
+      layers.emissive.set('#0e6d8f').multiplyScalar(.9 * drive)
+      grains.emissive.set('#1a4d9e').multiplyScalar(.75 * (1 - drive))
+      crowd.instanceMatrix.needsUpdate = true
       ions.instanceMatrix.needsUpdate = electrons.instanceMatrix.needsUpdate = true
     },
   }
@@ -412,21 +472,46 @@ export function chargingCoils(): Diagram {
   }
 }
 
+/** Marks either side of the motor, the way a drawing shows that something shakes. */
+export function tremor(): Diagram {
+  const group = new T.Group(), arcs: { mesh: ReturnType<typeof mount>; side: number; row: number }[] = []
+  for (const side of [-1, 1]) for (let row = 0; row < 3; row++) {
+    const m = new T.MeshBasicMaterial({ color: '#ffc56e', transparent: true, depthWrite: false, blending: T.AdditiveBlending })
+    m.color.multiplyScalar(1.7)
+    const mesh = mount(group, new T.TorusGeometry(.62 + row * .16, .017, 8, 40, 1.15).rotateZ(-.575), m, 2.22 + side * (.42 + row * .06), -5.75, .5)
+    if (side < 0) mesh.rotation.z = Math.PI
+    arcs.push({ mesh, side, row })
+  }
+  return {
+    group, min: [.92, -6.4, 0], max: [3.52, -5.1, 1.35],
+    update(drive, time, _dt, still) {
+      for (const { mesh, side, row } of arcs) {
+        const beat = still ? 1 : Math.max(0, Math.sin(time * Math.PI * 6 * side - row * .9))
+        mesh.position.x = 2.22 + side * (.42 + row * .06 + .09 * beat * drive)
+        mesh.material.opacity = Math.min(1, drive * 1.4 - row * .3) * (.25 + .75 * beat)
+        mesh.visible = mesh.material.opacity > .01
+      }
+    },
+  }
+}
+
 /** Wavefronts stand for sound pressure, not material discs. */
 export function speaker(): Diagram {
   const group = new T.Group()
-  const rings = Array.from({ length: 5 }, () => {
+  const rings = Array.from({ length: 7 }, () => {
     const m = new T.MeshBasicMaterial({ color: '#8fdaff', transparent: true, depthWrite: false, blending: T.AdditiveBlending })
-    return mount(group, new T.TorusGeometry(1, .007, 6, 72), m, -2.05, -5.72)
+    return mount(group, new T.TorusGeometry(1, .015, 8, 80), m, -2.05, -5.72)
   })
   return {
-    group, min: [-3.2, -6.85, -.25], max: [-.91, -4.6, 1.68],
+    group, min: [-3.3, -6.95, -.25], max: [-.8, -4.5, 2.2],
     update(drive, time) {
       rings.forEach((ring, i) => {
-        const t = (time * .52 + i / rings.length) % 1
-        ring.position.z = .87 + t * 1.2
-        ring.scale.setScalar(.35 + t * .86)
-        ring.material.opacity = drive * (1 - t) * .93
+        // The louder it is, the further the fronts can be followed.
+        const t = (time * .52 + i / rings.length) % 1, reach = .45 + .55 * drive
+        ring.position.z = .87 + t * 1.75 * reach
+        ring.scale.setScalar(.36 + t * 1.02 * reach)
+        ring.material.opacity = Math.sqrt(drive) * (1 - t) * .95
+        ring.visible = drive > .01
       })
     },
   }

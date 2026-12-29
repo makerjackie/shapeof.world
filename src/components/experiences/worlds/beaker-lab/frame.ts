@@ -19,16 +19,16 @@ export interface Impact {
 export interface CupFrame {
   reaction?: Reaction // Additional virtual demonstrations use their own material balance.
   id: 'A' | 'B'
-  active: boolean // only the active cup has the dropper
+  active: boolean // only the active cup is poured into
   frozen: boolean // a reference snapshot has its own time
   cx: number // centre of vessel horizontally
   bottom: number // outside base on table
   width: number // outside diameter
   height: number // rim centre to outside base
   surface: number // y centre of meniscus ellipse
-  tip: Point // bottom of glass pipette, excluding the hanging drop
+  tip: Point // where the liquid leaves the bottle or the gas tube
   focus: Point // current cloud / bubbles / region of interest
-  tilt?: number // pipette rotation from vertical, radians
+  tilt?: number // gas tube rotation from vertical, radians
   aim: number // relative x as in Impact
   fall: number | null // fraction 0..1 of time from release to contact, null = hanging
   experiment: Experiment
@@ -50,7 +50,28 @@ export interface CupFrame {
   stirAge: number // seconds since stirring, Infinity when never stirred
   stirAges?: readonly number[] // recent starts, newest first, including the latest
 }
+/** A reagent bottle on the bench. It stands, or it is in the hand on its way to the beaker. */
+export interface BottleFrame {
+  id: string
+  x: number // centre of the base while it stands, in CSS px
+  base: number // bottom of the glass on the counter
+  width: number
+  height: number // with the stopper
+  reach: number // 0 stands on the bench, 1 held over the beaker
+  name: string
+  formula: string
+  amber: boolean // light-sensitive contents are kept in brown glass
+  tint: string | null // colour of the contents, null for clear
+  target: Point // where the lower lip of the mouth ends up
+  over: CupFrame // the beaker it pours into
+  front: boolean // stands nearer to us than the beaker
+}
+/** The falling stream: seconds since its head and its tail left the lip. */
+export interface PourFrame { head: number; tail: number; seconds: number; tint: string | null }
 export interface LabFrame {
+  bottles?: readonly BottleFrame[]
+  pour?: PourFrame | null
+  now?: number // the room's own clock, in seconds, for light that moves by itself
   width: number
   height: number
   dpr: number
@@ -70,7 +91,7 @@ export interface LabFrame {
   }
 }
 export type SoundEvent = {
-  kind: 'drop' | 'glass' | 'stir' | 'bubble' | 'zoom'
+  kind: 'drop' | 'glass' | 'stir' | 'bubble' | 'zoom' | 'pour'
   intensity: number // 0..1
   pan: number // -1..1
 }

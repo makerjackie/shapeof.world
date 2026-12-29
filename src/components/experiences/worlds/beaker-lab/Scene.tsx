@@ -38,7 +38,6 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
     const glass = createGlass(), micro = createMicro(), sound = createSound()
     let alive = true, unlocked = false, sleeping = false
     let size: Viewport, frame: LabFrame
-    let pairKey = '', pairTitle = 0
     let job = 0, last = 0, lastPaint = 0, quality = initialQuality()
     let nextPaint = true, drawing = false, wasMoving = false
     const budget = frameBudget()
@@ -61,6 +60,9 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
       sound.mute(silent())
       if (unlocked && !silent()) sound.unlock()
     }
+    // The hand takes a moment to bring a bottle over, and the portions run into one stream.
+    lab.travel = .58
+    lab.beat = .3
     lab.sound = event => { if (!silent()) sound.play(event) }
     lab.notify = () => {
       if (!alive) return
@@ -82,29 +84,8 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
         const rect = target.parentElement?.querySelector<HTMLElement>(selector)?.getBoundingClientRect()
         return rect?.height ? rect[side] - box.top : undefined
       }
-      const sourceButton = Array.from(shell?.querySelectorAll<HTMLElement>('.experience-sources-button') ?? [])
-        .map(el => el.getBoundingClientRect()).find(rect => rect.width > 0)
-      const cardTop = anchor('.wk-card', 'top')
-      let titleBottom = anchor('.wk-title','bottom')
-      // The frozen reference has a shorter caption. Reuse the same camera
-      // on both sides of the switch, including after opening a fact sheet.
-      const key = !('reactionId' in lab) && lab.bench.B && upright(width, height)
-        ? [width, height, latest.current.locale, lab.bench.mode, lab.state.focus, lab.bench.comparison].join('/') : ''
-      if (pairKey !== key) { pairKey = key; pairTitle = 0 }
-      if (key && !cardTop && !clean && !lab.state.lens.open && titleBottom) {
-        if (!pairTitle && lab.frozen) {
-          // A direct link may open on B, before A has ever been measured.
-          const focus = 'reactionId' in lab ? null : lab.state.focus
-          pairTitle = !focus ? 0 : height <= 710 ? 248 :
-            focus === 'dilute' ? 345 : focus === 'balance' ? 309 : 319
-        }
-        pairTitle = Math.max(pairTitle, titleBottom)
-        titleBottom = pairTitle
-      }
       size = { width, height, dpr, quality, locale: latest.current.locale, clean,
-        toolbarLeft: sourceButton ? sourceButton.left - box.left : undefined,
-        cardTop, titleBottom,
-        lowerEdge: anchor('.wk-tools','top') }
+        cardTop: anchor('.wk-card', 'top'), titleBottom: anchor('.wk-title', 'bottom') }
       target.dataset.quality = quality
       onSize(size)
       request()
@@ -118,6 +99,7 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
         resize()
       }
       frame = 'reactionId' in lab ? lab.frame(size) : frameFor(lab, size)
+      frame.now = performance.now() / 1000
       ctx!.setTransform(size.dpr, 0, 0, size.dpr, 0, 0)
       const t = performance.now()
       if (frame.lens.zoom < .92) glass.draw(ctx!, frame)
@@ -125,9 +107,9 @@ export function Scene({ lab, locale, label, onSize, onUpdate }: Props) {
         if (frame.active.reaction) {
           const { center, radius, zoom } = frame.lens
           const bg = ctx!.createRadialGradient(center.x, center.y, 0, center.x, center.y, radius * 1.8)
-          bg.addColorStop(0, '#123e56')
-          bg.addColorStop(.53, '#09243b')
-          bg.addColorStop(1, '#020813')
+          bg.addColorStop(0, '#5d8570')
+          bg.addColorStop(.53, '#36594a')
+          bg.addColorStop(1, '#1b3328')
           ctx!.save()
           ctx!.globalAlpha = Math.min(1, zoom / .9)
           ctx!.fillStyle = bg

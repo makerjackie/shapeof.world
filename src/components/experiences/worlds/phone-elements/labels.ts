@@ -5,7 +5,12 @@ import type { Faults } from './faults'
 import type { Mining } from './mining'
 import { clamp, ease, heapAt, opticParts, type Live, type OpticPart } from './model'
 import type { PartName, Phone } from './phone'
+import type { Specimens } from './specimen'
+import { LENS } from './studio'
 import type { PartId } from './words'
+
+/** On an upright screen these parts leave room at their side. */
+const beside = new Set<PartId>(['touch', 'screen', 'frame', 'back'])
 
 type Tie = { id: PartId; part: PartName; at: [number, number, number]; lower?: boolean; left?: boolean }
 export const ties: readonly Tie[] = [
@@ -161,13 +166,22 @@ export class Labels {
       this.put('af-' + p.id, px, py, Math.min(40, width / 6 - 2), 21, 1, point)
     }
   }
-  draw(l: Live, room: Room, width: number, height: number, visible: boolean, apart: number, phone: Phone, faults: Faults, mine?: Mining, anchors?: Record<OpticPart, T.Vector3>) {
+  draw(l: Live, room: Room, width: number, height: number, visible: boolean, apart: number, phone: Phone, faults: Faults, mine?: Mining, anchors?: Record<OpticPart, T.Vector3>, specimens?: Specimens) {
     this.active.clear()
     this.width = width; this.height = height
     this.occupied = [...room.blocked]
     if (visible && !room.full && !room.guide) {
       if (l.mode === 'open' && !l.part && !l.closing && apart > .6)
         this.parts(phone, room, ease(.61, .91, apart))
+      if (l.part && specimens?.group.visible && specimens.out > .7) {
+        const at = phone.group.localToWorld(this.w.copy(specimens.at)), reach = specimens.radius * height / (2 * LENS * Math.max(.1, this.camera.position.z - at.z))
+        const p = this.project(at)
+        // Upright, a lump that hangs over the part carries its name on top, so the name never covers the part.
+        const above = room.tall && !beside.has(l.part)
+        // A name wider than its lump grows away from the part.
+        const aside = above ? 0 : Math.max(0, 58 - reach) * (p.x < room.x ? -1 : 1)
+        if (p.valid) this.put('specimen', clamp(p.x + aside, 62, width - 62), above ? Math.max(p.y - reach - 26, room.y - room.height / 2 + 22) : Math.min(p.y + reach + 26, room.y + room.height / 2 - 22), 56, 22, ease(.7, .95, specimens.out))
+      }
       if (l.af && anchors) this.cameraPins(l, room, phone, anchors)
       if (l.mode === 'pull' && l.pull === 'nd' && l.gone) {
         const anchor = this.project(phone.parts.camera.mesh.localToWorld(this.w.set(1.42, 5.95, .14)))

@@ -27,10 +27,10 @@ function surface(ctx: CanvasRenderingContext2D, view: View, width: number) {
   const { t } = view.scene
   const span = 1.63 * r
   const grad = ctx.createLinearGradient(0, level - r * 1.45, 0, level + .02 * r)
-  grad.addColorStop(0, '#060e1a')
-  grad.addColorStop(.78, '#13283b')
-  grad.addColorStop(.99, '#31606d')
-  grad.addColorStop(1, '#9bbfc6')
+  grad.addColorStop(0, '#5d8a72')
+  grad.addColorStop(.78, '#86a98f')
+  grad.addColorStop(.99, '#c3d6bd')
+  grad.addColorStop(1, '#eef4df')
   ctx.beginPath()
   ctx.moveTo(0, level)
   for (let i = 0; i <= 90; i++) {
@@ -40,7 +40,7 @@ function surface(ctx: CanvasRenderingContext2D, view: View, width: number) {
   }
   ctx.lineTo(width, level)
   ctx.lineWidth = Math.max(1.2, r * .008)
-  ctx.strokeStyle = '#a7ecf2'
+  ctx.strokeStyle = '#f8fcea'
   ctx.stroke()
   ctx.lineTo(width, 0)
   ctx.lineTo(0, 0)
@@ -49,20 +49,20 @@ function surface(ctx: CanvasRenderingContext2D, view: View, width: number) {
   ctx.fill()
   ctx.save()
   const wash = ctx.createLinearGradient(0, level - r * .036, 0, level + r * .31)
-  wash.addColorStop(0, '#b6f3ff00')
-  wash.addColorStop(.12, '#50c9de4d')
-  wash.addColorStop(.39, '#44bed124')
-  wash.addColorStop(1, '#46ccdd00')
+  wash.addColorStop(0, '#f2ffe600')
+  wash.addColorStop(.12, '#cfeec24d')
+  wash.addColorStop(.39, '#b9e2ae24')
+  wash.addColorStop(1, '#a8dca000')
   ctx.fillStyle = wash
   ctx.fillRect(0, level - r * .04, width, r * .36)
   // Refracted copies of the liquid edge displace and stretch under the crest.
   for (let n = 0; n < 3; n++) {
     const path = ctx.createLinearGradient(x - span, level, x + span, level)
-    path.addColorStop(0, '#8ce6ef00')
-    path.addColorStop(.31 + .07 * Math.cos(.58 * t + n), '#a4f2f84e')
-    path.addColorStop(.56, '#ddfbff26')
-    path.addColorStop(.74, '#8bcae763')
-    path.addColorStop(1, '#a4fbff00')
+    path.addColorStop(0, '#e4f7d400')
+    path.addColorStop(.31 + .07 * Math.cos(.58 * t + n), '#f1fde04e')
+    path.addColorStop(.56, '#fbfff026')
+    path.addColorStop(.74, '#e6f5d263')
+    path.addColorStop(1, '#e4f7d400')
     ctx.strokeStyle = path
     ctx.lineWidth = Math.max(.5, r * .004)
     ctx.beginPath()
@@ -76,7 +76,7 @@ function surface(ctx: CanvasRenderingContext2D, view: View, width: number) {
   }
   ctx.translate(x, level)
   ctx.scale(1, .09)
-  glow(ctx, 0, 0, r * 1.16, '176,247,255', .43)
+  glow(ctx, 0, 0, r * 1.16, '246,255,226', .4)
   ctx.restore()
 }
 
@@ -88,21 +88,21 @@ export function environment(ctx: CanvasRenderingContext2D, frame: LabFrame, view
   const gas = cup.experiment === 'gas'
   const low = quality === 'low'
   const depth = ctx.createRadialGradient(x, y - .36 * r, 0, x, y, 2.7 * r)
-  depth.addColorStop(0, '#114050')
-  depth.addColorStop(.37, '#082331')
-  depth.addColorStop(.75, '#020c19')
-  depth.addColorStop(1, '#020711')
+  depth.addColorStop(0, '#6f9f82')
+  depth.addColorStop(.37, '#4d7c62')
+  depth.addColorStop(.75, '#305745')
+  depth.addColorStop(1, '#213f32')
   ctx.fillStyle = depth
   ctx.fillRect(0, 0, width, height)
-  glow(ctx, x - .77 * r, y - .91 * r, 1.41 * r, '54,183,212', .33)
-  glow(ctx, x + 1.18 * r, y + .27 * r, 1.48 * r, '242,143,70', .125)
+  glow(ctx, x - .77 * r, y - .91 * r, 1.41 * r, '222,244,200', .36)
+  glow(ctx, x + 1.18 * r, y + .27 * r, 1.48 * r, '255,214,150', .15)
   if (!low) {
     ctx.save()
     ctx.translate(x - .64 * r, y - 1.53 * r)
     ctx.rotate(-.31 + .034 * Math.sin(.34 * t))
     ctx.scale(.124, 1)
     for (let n = 0; n < 4; n++) {
-      glow(ctx, r * (n - 2.6) * 2.8, 0, (2.64 + .41 * Math.sin(n)) * r, '142,231,250', .075)
+      glow(ctx, r * (n - 2.6) * 2.8, 0, (2.64 + .41 * Math.sin(n)) * r, '240,250,214', .085)
     }
     ctx.restore()
   }
@@ -117,7 +117,7 @@ export function environment(ctx: CanvasRenderingContext2D, frame: LabFrame, view
     if (gas && v < surfaceY + .07) continue
     const sx = x + r * u, sy = y + r * v
     if (sx < -.22 * r || sx > width + .22 * r || sy < -.22 * r || sy > height + .22 * r) continue
-    const color = u > .5 && i % 3 ? '234,160,111' : '121,232,255'
+    const color = u > .5 && i % 3 ? '255,222,164' : '230,246,214'
     if (i % 4 === 0) {
       const size = mix(.026, .139, s.z) * r
       glow(ctx, sx, sy, size, color, .04 + .077 * s.z)
@@ -140,12 +140,12 @@ export function aperture(ctx: CanvasRenderingContext2D, frame: LabFrame, view: V
   const end = Math.hypot(Math.max(x, width - x), Math.max(y, height - y))
   const radius = lens.radius * .32 * ease(.08, .46, zoom) + (end + 2) * ease(.28, .92, zoom) ** 2
   const strength = ease(.08, .32, zoom)
-  ctx.fillStyle = 'rgba(1,8,17,' + .91 * ease(.21, .92, zoom) + ')'
+  ctx.fillStyle = 'rgba(24,46,36,' + .8 * ease(.21, .92, zoom) + ')'
   ctx.fillRect(0, 0, width, height)
-  glow(ctx, x, y, Math.max(1, radius * 1.16), '177,250,255', .42 * strength)
+  glow(ctx, x, y, Math.max(1, radius * 1.16), '246,255,228', .42 * strength)
   ctx.beginPath()
   ctx.arc(x, y, Math.max(0, radius), 0, tau)
-  ctx.strokeStyle = 'rgba(180,244,255,' + .64 * strength + ')'
+  ctx.strokeStyle = 'rgba(250,255,238,' + .64 * strength + ')'
   ctx.lineWidth = mix(1, 3.5, strength)
   ctx.stroke()
   ctx.clip()

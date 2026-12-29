@@ -87,6 +87,22 @@ Below a tenth of a gram there is one grain at its true size. The gold would be a
 This is what would happen to this phone at this moment. For several of these elements there
 are substitutes: batteries without cobalt, other clear conductors, other emitters.
 
+## What comes out of each part
+
+Every close-up now has one thing to watch while the slider moves. `specimen.ts` draws the
+element of the part as a lump of the pure element. Its atoms start where that element works
+in the part. The lumps are drawn by the program, are not to scale, and say so in the note
+under the slider or in the panel. In the phone the element is bound: indium in indium tin
+oxide, iridium in the emitters, gallium in gallium arsenide, lithium as ions. The label
+therefore reads "the pure element".
+
+| Part | What moves | Where from |
+|---|---|---|
+| Cover glass | Potassium ions take the places of sodium ions at the surface. The balls keep the ratio of the six-coordinate ionic radii, 138 and 102 pm; the grid, the number and the travel are schematic | [Corning](https://www.corning.com/gorillaglass/worldwide/en/faqs.html), [Shannon 1976](https://doi.org/10.1107/S0567739476001551) |
+| Touch film | The row and the column of diamonds that cross under the finger light up. They follow a visitor's own finger | Common projected-capacitive layout, schematic |
+| Battery | The crowd of ions sits in the oxide of an empty cell and between the graphite layers of a full one | Same mechanism as below |
+| Back cover | A lump of banded malachite, Cu2(CO3)(OH)2, turns into copper. The mineral is 71.95% CuO by weight, so 57.5% copper, and is locally an ore of copper. The printed cover itself holds no ore. The steps of smelting are not shown | [Handbook of Mineralogy](https://www.handbookofmineralogy.org/pdfs/malachite.pdf) |
+
 ## Mechanisms
 
 The diagrams in `circuits.ts` and `assembly.ts` illustrate common architectures.

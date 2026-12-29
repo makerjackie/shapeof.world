@@ -212,7 +212,7 @@ const caches = new WeakMap<CanvasRenderingContext2D, ReturnType<typeof materials
 function facet(ctx: CanvasRenderingContext2D, view: Picture, id: Event['id'], r: number) {
   if (!view.crystal || view.facet <= 0) return
   const [x, y] = view.crystal
-  const tone = id === 'copper' ? '56,158,255' : id === 'iron' ? '244,113,49' : '198,233,255'
+  const tone = id === 'copper' ? '56,158,255' : id === 'iron' ? '244,113,49' : '236,246,230'
   const span = r * view.facet * .552
   ctx.save()
   ctx.translate(x * r, y * r)
@@ -241,23 +241,23 @@ function surface(ctx: CanvasRenderingContext2D, id: Event['id'], r: number) {
   const span = .614 * r
   const metal = ctx.createLinearGradient(-span, 0, span, 0)
   const colors = id === 'plate'
-    ? ['#21354900', '#506776', '#dce9ef', '#6c8496', '#182b3b00']
-    : ['#1a1c2900', '#363345', '#615a70', '#272837', '#25233900']
+    ? ['#2f443a00', '#5f7268', '#eef1ea', '#7c8f84', '#24382d00']
+    : ['#2b2a2400', '#45423a', '#7a7466', '#38362f', '#2b292400']
   colors.forEach((c, i) => metal.addColorStop(i / 4, c))
   ctx.fillStyle = metal
   ctx.fillRect(-span, y, span * 2, .08 * r)
   ctx.beginPath()
   ctx.ellipse(0, y, span, .039 * r, 0, 0, tau)
   ctx.fill()
-  ctx.strokeStyle = '#d2e2f833'
+  ctx.strokeStyle = '#f3f7ea44'
   ctx.lineWidth = 1
   ctx.stroke()
 }
 
 function metalSphere(ctx: CanvasRenderingContext2D, node: Site, x: number, y: number, r: number) {
-  const palette = node.element === 'Ag' ? ['#f7fbff', '#627384', '#13263d'] :
+  const palette = node.element === 'Ag' ? ['#f7fbff', '#627384', '#22332b'] :
     node.element === 'Cu' ? node.metal ? ['#ffcb89', '#cc6c37', '#51200f'] : ['#7cdffe', '#1887d7', '#072b67'] :
-      node.metal ? ['#e7eff3', '#81909c', '#16273b'] : node.id === 'iron' ?
+      node.metal ? ['#e7eff3', '#81909c', '#26362e'] : node.id === 'iron' ?
         ['#b7ffe2', '#5bbaa9', '#13443f'] : ['#ffb161', '#c36a32', '#511c13']
   const reflect = ctx.createRadialGradient(x - .37 * r, y - .49 * r, .025 * r, x, y, r)
   reflect.addColorStop(0, '#ffffff')
@@ -307,21 +307,21 @@ export function drawReaction(ctx: CanvasRenderingContext2D, frame: LabFrame) {
     const low = frame.quality === 'low'
     if (!low) ctx.imageSmoothingQuality = 'medium'
     // Points of scattered light, not additional sample particles.
-    glow(ctx, -.13 * r, -.13 * r, .86 * r, '61,164,194', .19)
+    glow(ctx, -.13 * r, -.13 * r, .86 * r, '226,244,200', .16)
     for (let i = 0; i < (low ? 7 : 24); i++) {
       const angle = 2.39996 * i + (frame.reduced ? 0 : .135 * view.p)
       const d = r * (.643 + .238 * Math.sin(i * 8.47))
-      glow(ctx, d * Math.cos(angle), d * Math.sin(angle), r * (.033 + .027 * Math.cos(1.9 * i)), '199,244,255', .18)
+      glow(ctx, d * Math.cos(angle), d * Math.sin(angle), r * (.033 + .027 * Math.cos(1.9 * i)), '240,250,224', .16)
     }
     if (!low) {
       // Blurred, off-axis solvent stays outside the reaction centre.
       for (let i = 0; i < 7; i++) {
         const angle = i * tau / 7 + (frame.reduced ? .14 : .14 + .105 * view.p)
         const x = Math.cos(angle) * r * .844, y = Math.sin(angle) * r * .844
-        glow(ctx, x, y, .093 * r, '116,190,211', .164)
+        glow(ctx, x, y, .093 * r, '150,184,158', .164)
         for (const sign of [-1, 1]) {
           const h = angle + sign * .912 + i * 1.58
-          glow(ctx, x + Math.cos(h) * .083 * r, y + Math.sin(h) * .083 * r, .054 * r, '173,226,245', .169)
+          glow(ctx, x + Math.cos(h) * .083 * r, y + Math.sin(h) * .083 * r, .054 * r, '224,240,220', .169)
         }
       }
     }
@@ -334,7 +334,7 @@ export function drawReaction(ctx: CanvasRenderingContext2D, frame: LabFrame) {
       const angle = Math.atan2(by - ay, bx - ax)
       const dotted = edge.style === 'ion'
       ctx.globalAlpha = edge.amount * alpha
-      ctx.strokeStyle = dotted ? '#e0f4ffb8' : '#b3ccdb'
+      ctx.strokeStyle = dotted ? '#f5fbe8c8' : '#cddbcd'
       ctx.lineWidth = dotted ? Math.max(1.15, r * .01) : r * (edge.style === 'double' ? .014 : .027)
       if (dotted) ctx.setLineDash([.5, Math.max(2.3, .021 * r)])
       for (const side of edge.style === 'double' ? [-.016, .016] : [0]) {
@@ -372,11 +372,11 @@ export function drawReaction(ctx: CanvasRenderingContext2D, frame: LabFrame) {
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
     for (const tag of view.labels) {
-      const fontSize = Math.max(11, Math.min(21, .086 * r))
+      const fontSize = Math.max(12, Math.min(21, .086 * r))
       ctx.font = '620 ' + fontSize + 'px system-ui, sans-serif'
       ctx.lineWidth = Math.max(2.5, fontSize * .204)
-      ctx.strokeStyle = '#051620ed'
-      ctx.fillStyle = tag.formula.includes('(s)') ? '#ffdda0' : '#e9faff'
+      ctx.strokeStyle = '#17301fe6'
+      ctx.fillStyle = tag.formula.includes('(s)') ? '#ffdda0' : '#fdfbef'
       ctx.strokeText(tag.formula, tag.x * r, tag.y * r)
       ctx.fillText(tag.formula, tag.x * r, tag.y * r)
     }

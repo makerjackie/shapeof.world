@@ -19,11 +19,11 @@ function lip(p: Pen, h: number, near: boolean) {
     rim.bezierCurveTo(496, -23, 511, -11, 511, -1)
   }
   const glare = across(p, -559, 513, [
-    [0, '#ffffff'], [.021, '#70dfed'], [.034, '#253648'], [.055, '#eef9ff'],
-    [.1, '#a2f9ff'], [.19, '#d3fbff'], [.23, '#528d9e'], [.31, '#aad3d8'],
-    [.37, '#377289'], [.53, '#6694a6'], [.7, '#c6eef3'], [.78, '#4a7581'],
-    [.86, '#e6b792'], [.904, '#fff3cc'], [.931, '#513626'], [.951, '#f6ecdd'],
-    [.97, '#f2bb82'], [1, '#c5f7ff'],
+    [0, '#ffffff'], [.021, '#a5bfb0'], [.034, '#2e3d36'], [.055, '#f6f8f5'],
+    [.1, '#cfdbc6'], [.19, '#e8eee4'], [.23, '#728379'], [.31, '#c0cac4'],
+    [.37, '#4a6d5d'], [.53, '#829088'], [.7, '#dce1d8'], [.78, '#556c61'],
+    [.86, '#dbc1ad'], [.904, '#f6f0db'], [.931, '#664e40'], [.951, '#f3ede5'],
+    [.97, '#e1c3a4'], [1, '#e1e8dc'],
   ])
   p.lineCap = 'round'
   p.globalAlpha = near ? .98 : .84
@@ -35,22 +35,22 @@ function lip(p: Pen, h: number, near: boolean) {
     p.stroke(rim)
     p.restore()
   }
-  line(3.2, 19, '#071522a0')
+  line(3.2, 19, '#0f1c16a0')
   line(.5, 15.5, glare)
-  line(1, 10.5, '#0a202bae')
-  line(-2, 4, '#020c17cc')
-  line(-5, 1.6, '#f1ffffce')
+  line(1, 10.5, '#14231cae')
+  line(-2, 4, '#09140fcc')
+  line(-5, 1.6, '#f8faf6ce')
   line(6.5, 3, glare)
-  line(8.3, 1.6, '#f9ffff7e')
+  line(8.3, 1.6, '#fcfdfb7e')
   line(1, 2.4, across(p, -557, 513, [
-    [0, '#fffcea'], [.14, '#e8ffffcf'], [.43, '#7eb2bf00'], [.64, '#ccfaff44'],
-    [.79, '#ffead900'], [.913, '#fff9e4f8'], [.954, '#ffcb86be'], [1, '#fffefcfa'],
+    [0, '#fbfaf0'], [.14, '#f3f6f1cf'], [.43, '#9ba9a100'], [.64, '#e5ebe044'],
+    [.79, '#f9ede400'], [.913, '#faf7ecf8'], [.954, '#ebcea9be'], [1, '#fefefdfa'],
   ]))
   if (near) {
-    glow(p, -416, 42, 134, 10, '#bdffffac', .55, .263)
+    glow(p, -416, 42, 134, 10, '#dde5d7ac', .55, .263)
     glow(p, -383, 46, 60, 4, '#ffffffea', .56, .20)
-    glow(p, 415, 42, 81, 6, '#fff9d8ce', .53, -.216)
-    glow(p, 82, 79, 121, 3.4, '#d2feffbf', .41, -.029)
+    glow(p, 415, 42, 81, 6, '#f8f5e3ce', .53, -.216)
+    glow(p, 82, 79, 121, 3.4, '#e8ede4bf', .41, -.029)
   }
   p.restore()
 }
@@ -71,13 +71,13 @@ function rear(p: Pen, h: number) {
   // Far wall and the inner surface of the rolled glass spout.
   side(p, h)
   p.fillStyle = across(p, -500, 500, [
-    [0, '#2c8495d2'], [.019, '#04121ab3'], [.052, '#89dbe68e'], [.071, '#031621aa'],
-    [.105, '#0532416d'], [.22, '#4fc9df21'], [.38, '#061c2a27'], [.67, '#0d243332'],
-    [.79, '#6ec7d017'], [.861, '#0816264d'], [.925, '#b1cfd226'], [.936, '#ffb87968'],
-    [.955, '#080d1eae'], [.97, '#ffe3af77'], [.987, '#042831c3'], [1, '#fff3c7af'],
+    [0, '#45725dd2'], [.019, '#0b1611b3'], [.052, '#b1c5ba8e'], [.071, '#0c1b14aa'],
+    [.105, '#1631246d'], [.22, '#8ba99721'], [.38, '#11221a27'], [.67, '#18292132'],
+    [.79, '#98ada017'], [.861, '#111f194d'], [.925, '#c2c9c526'], [.936, '#e9c29f68'],
+    [.955, '#0f1a15ae'], [.97, '#f2e2c677'], [.987, '#11261cc3'], [1, '#f6efd7af'],
   ])
   p.fill()
-  oval(p, 0, -h + 2, 500, 77, '#a0e4ee0b')
+  oval(p, 0, -h + 2, 500, 77, '#c3d3ca0b')
   lip(p, h, false)
   p.save()
   p.translate(0, -h)
@@ -87,14 +87,14 @@ function rear(p: Pen, h: number) {
   p.bezierCurveTo(-450, -7, -453, 54, -494, 112)
   p.bezierCurveTo(-497, 36, -538, -4, -554, -29)
   p.fillStyle = ramp(p, -551, -18, -454, 48, [
-    [0, '#89e3f7af'], [.11, '#0d3845a1'], [.24, '#9fe5f871'], [.35, '#15384987'],
-    [.39, '#d2ffffba'], [.42, '#89cae28b'], [.53, '#00324360'], [1, '#0e324900'],
+    [0, '#b8cfc2af'], [.11, '#1c352aa1'], [.24, '#c7d9ce71'], [.35, '#233a2f87'],
+    [.39, '#e8ede4ba'], [.42, '#b0c2b88b'], [.53, '#14302360'], [1, '#1e382c00'],
   ])
   p.fill()
   p.beginPath()
   p.moveTo(-556, -29)
   p.quadraticCurveTo(-505, 7, -494, 108)
-  stroke(p, '#e4ffffcf', 3.2)
+  stroke(p, '#f1f4efcf', 3.2)
   p.restore()
   for (const d of [-1, 1]) {
     p.save()
@@ -104,16 +104,16 @@ function rear(p: Pen, h: number) {
     p.bezierCurveTo(511, -h + 13, 495, -h + 18, 495, -h + 53)
     p.lineTo(488, -118)
     p.quadraticCurveTo(484, -62, 405, -51)
-    stroke(p, d < 0 ? '#9ff3fec2' : '#ffeacbcd', 3.6)
+    stroke(p, d < 0 ? '#cdd9c4c2' : '#f6ebdacd', 3.6)
     p.beginPath()
     p.moveTo(472, -h + 21)
     p.lineTo(463, -133)
     p.quadraticCurveTo(462, -90, 412, -84)
-    stroke(p, '#01131b9d', 6)
-    stroke(p, '#b3f5f980', 2.3)
+    stroke(p, '#0917109d', 6)
+    stroke(p, '#d5dece80', 2.3)
     p.restore()
   }
-  oval(p, 0, -102, 478, 89, '#041322c9', '#91dce865', 4)
+  oval(p, 0, -102, 478, 89, '#0d1c15c9', '#b7c9bf65', 4)
 }
 
 /** Camera-facing cylindrical highlights. The reflected ray turns twice the normal angle. */
@@ -150,13 +150,13 @@ function graduations(p: Pen, h: number, capacity: number) {
     const last = major ? -278 : mid ? -316 : -347
     p.beginPath()
     for (let x = -395; x <= last; x += 4) p.lineTo(x, level(v) + bow(v, x))
-    stroke(p, '#08253660', major ? 7.6 : 5.3)
-    stroke(p, major ? '#e7f9edc4' : mid ? '#e2f4e9a0' : '#c7eedf89', major ? 4.7 : 3.1)
+    stroke(p, '#152a2060', major ? 7.6 : 5.3)
+    stroke(p, major ? '#e7f9edc4' : mid ? '#e2f4e9a0' : '#dadfd689', major ? 4.7 : 3.1)
     if (major) {
       p.save()
       p.translate(last + 14, level(v) + bow(v, last) + 4)
       p.transform(.86, .086, 0, 1, 0, 0)
-      p.strokeStyle = '#082029a3'
+      p.strokeStyle = '#12211aa3'
       p.lineWidth = 4.9
       p.strokeText(String(v), 0, 0)
       p.fillStyle = '#ecf7e9e6'
@@ -179,18 +179,18 @@ function front(p: Pen, h: number, capacity: number) {
   rect(p, -500, -h, 1000, h, reflection(p))
   // Softbox ends and flags break up the long bands of reflected light.
   rect(p, -500, -h, 1000, h, across(p, -500, 500, [
-    [0, '#07101ce8'], [.007, '#d9ffffba'], [.014, '#091d30ea'], [.022, '#1c4c55aa'],
-    [.027, '#b8f5f9af'], [.034, '#273c4d46'], [.047, '#090e1a95'], [.062, '#1c445048'],
-    [.088, '#6cb7c72a'], [.097, '#02091250'], [.175, '#0a111c00'], [.25, '#020a1300'],
-    [.78, '#05142400'], [.84, '#0120364b'], [.865, '#0e253000'], [.927, '#0214232b'],
-    [.949, '#04091480'], [.96, '#1926397e'], [.972, '#0b1728d0'], [.982, '#ffc48691'],
-    [.988, '#081625d0'], [.995, '#ffefbfde'], [1, '#c6f9fab0'],
+    [0, '#0e1814e8'], [.007, '#ebf0e8ba'], [.014, '#14261eea'], [.022, '#2b4438aa'],
+    [.027, '#d7e0d1af'], [.034, '#30413946'], [.047, '#0f171395'], [.062, '#29403648'],
+    [.088, '#93a69b2a'], [.097, '#08110d50'], [.175, '#10191500'], [.25, '#08110d00'],
+    [.78, '#0e1d1600'], [.84, '#10281d4b'], [.865, '#18272000'], [.927, '#0c1c152b'],
+    [.949, '#0a120e80'], [.96, '#2230297e'], [.972, '#14211bd0'], [.982, '#ebcba991'],
+    [.988, '#111f18d0'], [.995, '#f4ecd1de'], [1, '#dfe6dab0'],
   ]))
   for (const [x, width, off, tone] of [
-    [-485, 3.6, .03, '#dcffffd9'], [-468, 7, .0, '#b5fbffcd'], [-438, 5, .14, '#e0ffffc7'],
-    [-421, 26, .21, '#cbf6fe68'], [-365, 14, .18, '#80edff17'], [314, 11, .08, '#98eaff42'],
-    [383, 6, .30, '#ffa77153'], [423, 24, .08, '#ffcb8c77'], [440, 4.3, .18, '#fff9d3de'],
-    [468, 4, .03, '#fee7c6b6'], [485, 6.6, .06, '#b6dbe7ae'],
+    [-485, 3.6, .03, '#edf1ead9'], [-468, 7, .0, '#d9e2d2cd'], [-438, 5, .14, '#eff3ecc7'],
+    [-421, 26, .21, '#e4eadf68'], [-365, 14, .18, '#b6d0c117'], [314, 11, .08, '#c5dace42'],
+    [383, 6, .30, '#e7b79a53'], [423, 24, .08, '#eccfad77'], [440, 4.3, .18, '#f8f4e0de'],
+    [468, 4, .03, '#f5e8d6b6'], [485, 6.6, .06, '#ced4c9ae'],
   ] as const) {
     const colorless = tone.slice(0, 7) + '00'
     const y = -h * (1 - off)
@@ -205,18 +205,18 @@ function front(p: Pen, h: number, capacity: number) {
     ])
     p.fill()
   }
-  glow(p, -411, -h * .79, 50, 168, '#9de7fc4f')
-  glow(p, 432, -h * .85, 44, 239, '#ffe6b832')
-  glow(p, -381, -196, 48, 148, '#b7f5ff4f')
+  glow(p, -411, -h * .79, 50, 168, '#cbd7c24f')
+  glow(p, 432, -h * .85, 44, 239, '#f3e5cc32')
+  glow(p, -381, -196, 48, 148, '#dae3d34f')
   // Thick, polished bottom. The bright arc sits above a dark internal-reflection band.
   const base = across(p, -485, 485, [
-    [0, '#07111e'], [.06, '#90dfeb'], [.13, '#e9ffff'], [.18, '#286382'],
-    [.34, '#76b5bc'], [.56, '#1c4453'], [.68, '#81a2a5'], [.79, '#5e98a3'],
-    [.91, '#ffe7b8'], [.945, '#b57750'], [1, '#101d2c'],
+    [0, '#0e1a14'], [.06, '#b8cbc0'], [.13, '#f4f6f2'], [.18, '#3e6553'],
+    [.34, '#95a49b'], [.56, '#2a4237'], [.68, '#929a95'], [.79, '#7c8b82'],
+    [.91, '#f3e6cc'], [.945, '#ad8b76'], [1, '#18251f'],
   ])
   for (const [dy, width, tone] of [
-    [8, 32, '#0a1825e9'], [9, 17, base], [11, 8, '#000d1bac'],
-    [0, 3, '#ccf9f7b7'], [-9, 7, '#09202a9b'], [-13, 3, base],
+    [8, 32, '#121f19e9'], [9, 17, base], [11, 8, '#091610ac'],
+    [0, 3, '#e2e7deb7'], [-9, 7, '#13221b9b'], [-13, 3, base],
   ] as const) {
     p.beginPath()
     p.ellipse(0, -112 + dy, 477, 90, 0, 0, Math.PI)
@@ -225,8 +225,8 @@ function front(p: Pen, h: number, capacity: number) {
   p.restore()
   lip(p, h, true)
   graduations(p, h, capacity)
-  glow(p, -440, -65, 48, 6, '#d9ffffc5', .54, .397)
-  glow(p, 378, -40, 67, 6, '#ffefcdc0', .55, -.286)
+  glow(p, -440, -65, 48, 6, '#ebf0e8c5', .54, .397)
+  glow(p, 378, -40, 67, 6, '#f7eedbc0', .55, -.286)
 }
 
 export class Vessel {

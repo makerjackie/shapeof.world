@@ -102,6 +102,7 @@ export class Theatre {
         if (live.part === 'touch') {
           live.tried = true
           this.screen.touch(x, y)
+          this.assembly?.touch(x, y)
           if (this.faults) this.faults.heard.tap++
         } else this.faults?.poke(x, y)
       },
@@ -131,7 +132,7 @@ export class Theatre {
     p.touch.mesh.material = touchCoat(); p.touch.mesh.renderOrder = 4
     this.faults = new Faults(phone, screen, glass, env, this.words)
     phone.group.add(this.faults.group)
-    this.assembly = new Assembly(phone, screen)
+    this.assembly = new Assembly(phone, screen, !!env)
   }
   name(words: Face) { this.words = words; this.faults?.name(words) }
   private fit() {
@@ -232,7 +233,7 @@ export class Theatre {
     } else mining?.draw(l, room, gl, camera, rig, this.wide, this.tall, dt, switched)
     film({ live: l, theatre: this, camera, delta: dt })
     gl.setRenderTarget(stage.light); gl.clear(); gl.render(this.scene, camera); stage.show(camera, studio)
-    this.labels.draw(l, room, this.wide, this.tall, stage.fade > .6 && stage.keep < .29, this.apart, this.phone, faults, mining, assembly.opticAnchors)
+    this.labels.draw(l, room, this.wide, this.tall, stage.fade > .6 && stage.keep < .29, this.apart, this.phone, faults, mining, assembly.opticAnchors, assembly.specimens)
   }
   /** The shared MomentCard takes a centred 1080 by 918 crop. Render the
    * current pose inside that crop, independent of the title's screen offset.

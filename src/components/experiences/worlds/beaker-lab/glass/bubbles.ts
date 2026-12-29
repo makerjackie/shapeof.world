@@ -4,21 +4,21 @@ import { type Pen, type View, type Layer, clamp, down, glow, mix, noise, oval, s
 /** A glint and its opposite internal reflection are stamped on projected gas pockets. */
 function bubble(p: Pen) {
   const g = p.createRadialGradient(25, 24, 3, 31, 31, 29)
-  g.addColorStop(0, '#76c1f647')
-  g.addColorStop(.51, '#56a9be15')
-  g.addColorStop(.72, '#02091873')
-  g.addColorStop(.88, '#0c2b44c6')
-  g.addColorStop(1, '#b7f1ffe6')
+  g.addColorStop(0, '#acc7b747')
+  g.addColorStop(.51, '#82988b15')
+  g.addColorStop(.72, '#09150f73')
+  g.addColorStop(.88, '#1b3429c6')
+  g.addColorStop(1, '#dae3d3e6')
   oval(p, 32, 32, 27, 27, g, down(p, 4, 58, [
-    [0, '#f7ffff'], [.49, '#79d9f0a3'], [.92, '#c3eeff'], [1, '#eeffff'],
+    [0, '#fbfcfa'], [.49, '#acc5b6a3'], [.92, '#e0e8da'], [1, '#f6f8f5'],
   ]), 2.8)
-  glow(p, 20, 18, 19, 17, '#dcffffa4')
-  oval(p, 20, 17, 7.4, 5.2, '#fcffff')
-  oval(p, 12, 26, 2, 2, '#c4faff')
+  glow(p, 20, 18, 19, 17, '#edf1eaa4')
+  oval(p, 20, 17, 7.4, 5.2, '#fdfefd')
+  oval(p, 12, 26, 2, 2, '#e0e8db')
   p.beginPath()
   p.arc(31, 29, 21, .55, 1.95)
-  stroke(p, '#c7ffffe7', 3.6)
-  oval(p, 44, 46, 3.7, 2.1, '#ffd7aa')
+  stroke(p, '#e2e9dde7', 3.6)
+  oval(p, 44, 46, 3.7, 2.1, '#f1dbc2')
 }
 
 /** Gas starts on the exposed mineral or at the immersed inlet. The inlet
@@ -62,7 +62,7 @@ function streams(p: Pen, v: View, sprite: Layer) {
       p.drawImage(image, x - radius, y - radius, 2 * radius, 2 * radius)
       if (!low && phase > .88) {
         const r = radius * (1 + 21 * (phase - .88))
-        oval(p, x, y + radius, r, r * .26, null, '#e2ffff82', 1.7)
+        oval(p, x, y + radius, r, r * .26, null, '#f0f4ed82', 1.7)
       }
     }
   }
@@ -77,7 +77,7 @@ export function bubbles(p: Pen, v: View, sprite: Layer) {
   const image = sprite.paint('co2', 64, 64, bubble)
   const depth = Math.max(1, -y - 155)
   // The snapshot controls visibility. Counts are a bounded optical sample, never a molecular tally.
-  const slots = (low ? 105 : 232) * (1 - Math.exp(-Math.sqrt(cup.gas * 9)))
+  const slots = (low ? 150 : 390) * (1 - Math.exp(-Math.sqrt(cup.gas * 14)))
   const sources = cup.impacts.filter(e => e.gas > 1e-8 && e.age < 19)
   const weights = sources.map(e => e.gas / (1 + e.age * .27) ** 2)
   const total = weights.reduce((sum, n) => sum + n, 0)
@@ -94,12 +94,12 @@ export function bubbles(p: Pen, v: View, sprite: Layer) {
       const elapsed = age - .39 * noise(k + 2)
       if (elapsed < 0 && !quiet) continue
       const size = noise(k + 12) ** 2
-      const speed = .36 + .31 * noise(k + 8) + .22 * size
+      const speed = .5 + .36 * noise(k + 8) + .34 * size
       const phase = quiet ? noise(k + 9) : (elapsed * speed + noise(k + 9)) % 1
       const z = noise(k + 10) * 2 - 1
       const rise = phase * (1 - .14 * (1 - phase))
       const wall = i % 7 === 4
-      const r = (3.7 + size * 12.8) * (.72 + .41 * phase) * (1 + .17 * z)
+      const r = (3.7 + size * 17.5) * (.66 + .5 * phase) * (1 + .17 * z)
       const spread = .57 * cloud + .32 * smooth(.6, 4, age)
       const cx = impact * (1 - spread) + (noise(k) * 2 - 1) * (53 + spread * 399)
       const wave = Math.sin(phase * (7.2 + noise(k + 1) * 9) + 32 * noise(k + 4))
@@ -107,16 +107,45 @@ export function bubbles(p: Pen, v: View, sprite: Layer) {
       const side = (noise(k) < .5 ? -1 : 1) * (402 + 38 * noise(k + 5))
       const anchor = wall ? mix(cx, side, smooth(.72, 2.16, age)) : cx
       const x = clamp(anchor + (quiet ? 0 : wave * (6 + phase * 12) + spin), -451, 451)
-      const d = Math.min(depth, 22 + (140 + depth * .62) * smooth(0, .88, age)) * (.49 + .51 * noise(k + 6))
+      const d = Math.min(depth, 22 + (150 + depth * .9) * smooth(0, .8, age)) * (.42 + .58 * noise(k + 6))
       const py = y + (1 - rise) * d + z * 61 * Math.sqrt(1 - (x / 475) ** 2)
       p.globalAlpha = clamp(count - i) * (.74 + .23 * z)
         * smooth(0, .13, phase) * (1 - smooth(.95, 1, phase)) * smooth(0, .00046, cup.gas)
-      if (r < 4.1) oval(p, x, py, r * .75, r * .75, '#c4f5ffbf')
+      if (r < 4.1) oval(p, x, py, r * .75, r * .75, '#e0e8dbbf')
       else {
         p.drawImage(image, x - r, py - r, r * 2, r * 2)
         if (!low) oval(p, x - .37 * r, py - .42 * r, .225 * r, .149 * r, '#ffffffdc')
       }
-      if (phase > .93 && !low) oval(p, x, py, r * (1 + 23 * (phase - .93)), r * .36, null, '#dcffffb0', 2)
+      if (phase > .93 && !low) oval(p, x, py, r * (1 + 23 * (phase - .93)), r * .36, null, '#edf1eab0', 2)
+    }
+  }
+  p.restore()
+}
+
+/** What reaches the top gathers for a moment in a raft, bursts, and throws up a little spray. */
+export function foam(p: Pen, v: View, sprite: Layer) {
+  const { cup, low, quiet, y } = v
+  if (cup.experiment !== 'gas' || cup.gas <= 1e-6 || cup.reaction?.id === 'lime') return
+  const image = sprite.paint('co2', 64, 64, bubble)
+  const power = 1 - Math.exp(-Math.sqrt(cup.gas * 30))
+  const last = cup.impacts.slice().reverse().find(e => e.gas > 0)
+  const age = last?.age ?? 9
+  const cx = (last?.x ?? 0) * 1000 * Math.exp(-age * .35), spread = 150 + 250 * smooth(0, 3, age)
+  p.save()
+  const count = (low ? 40 : 105) * power
+  for (let i = 0; i < count; i++) {
+    const k = cup.seed + i * 57
+    const beat = v.t * (.55 + .7 * noise(k + 1)) + noise(k + 2), life = quiet ? .5 : beat % 1, n = k + 31 * Math.floor(beat)
+    const a = noise(n + 3) * Math.PI * 2, d = Math.sqrt(noise(n + 4))
+    const x = clamp(cx + Math.cos(a) * d * spread, -430, 430), z = Math.sin(a) * d * .8
+    const lie = Math.sqrt(1 - (x / 471) ** 2)
+    const r = (5 + 13 * noise(n + 5) ** 2) * smooth(0, .24, life) * (1 + .12 * z)
+    p.globalAlpha = clamp(count - i) * (1 - smooth(.9, 1, life)) * .92
+    if (r > .5) p.drawImage(image, x - r, y + z * 78 * lie - r * 1.15, r * 2, r * 2)
+    if (!quiet && !low && life > .86 && i % 3 === 0) {
+      const up = (life - .86) / .14
+      p.globalAlpha = (1 - up) * power
+      oval(p, x + (noise(n + 6) - .5) * 60 * up, y + z * 78 * lie - 16 - 74 * up * (1.3 - up), 3, 3.6, '#fbfdf6')
     }
   }
   p.restore()

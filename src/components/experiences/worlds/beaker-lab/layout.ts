@@ -1,7 +1,9 @@
 import { agitation, clamp, current, recent, vesselTime, type CupId } from './bench'
+import { shelf } from './tour'
+import { formulas, labels } from './names'
 import { cloudFocus } from './glass'
 import { CAPACITY_ML } from './model'
-import type { CupFrame, LabFrame, Point, Quality } from './frame'
+import type { BottleFrame, CupFrame, LabFrame, Point, Quality } from './frame'
 import type { Runner } from './runner'
 
 export interface Viewport {
@@ -13,8 +15,6 @@ export interface Viewport {
   clean: boolean
   cardTop?: number
   titleBottom?: number
-  toolbarLeft?: number
-  lowerEdge?: number
 }
 /** Measure only moving scenes. Gaps catch slow presentation when CPU time
  * inside draw() is short. A paused tab, a 30 Hz screen and occasional long
@@ -43,29 +43,42 @@ export function frameBudget() {
 export function upright(w: number, h: number) {
   return (w <= 720 || w / h <= .9) && !(h <= 510 && w > h)
 }
-export function canPair(w: number, h: number) { return w >= 980 && h > 530 && w / h > 1.04 }
 
-export function placement(view: Viewport, pair: boolean, id: CupId) {
+/** The beaker, and the counter it stands on. In portrait the bottles stand in front of it, otherwise beside it. */
+export function placement(view: Viewport) {
   const { width: w, height: h, clean } = view
   const tall = upright(w, h), small = h <= 510 && !tall
   const sheet = !clean && tall && view.cardTop
-  const table = clean ? h * .825 : sheet ? Math.max(180, sheet - 18) :
-    tall ? Math.min(h - 167, (view.lowerEdge ?? h - 120) - 47) : small ? h - 86 : h - Math.max(143, h * .17)
-  // In portrait the tube enters from the right, just below the copy. Keep
-  // the full vessel above an open sheet, including at 320 CSS px.
-  const top = clean ? h * .125 : sheet ? Math.min(105, table * .32) :
-    tall ? Math.max(Math.min(248, h * .35), (view.titleBottom ?? 0) + 16) :
-      small ? 65 : Math.max(94, h * .128)
-  const width = Math.min(w * (pair ? clean ? .37 : .262 : tall ? .79 : .44), Math.max(74, (table - top) / 1.45))
-  const height = width * 1.16
-  const middle = clean || tall ? w / 2 : w * (pair ? .617 : .649)
-  const cx = pair ? middle + (id === 'A' ? -1 : 1) * Math.min(w * .161, width * .645) : middle
-  return { cx, width, height, bottom: table }
+  const table = clean ? h * .8 : sheet ? Math.max(180, sheet - 24) :
+    tall ? h - bottleRow(view).height * .62 - 96 : small ? h - 84 : h - Math.max(143, h * .168)
+  const top = clean ? h * .16 : sheet ? Math.min(105, table * .32) :
+    tall ? Math.max(Math.min(230, h * .3), (view.titleBottom ?? 0) + 14) : small ? 80 : Math.max(104, h * .18)
+  const width = Math.min(w * (tall ? .64 : .42), Math.max(74, (table - top) / (tall ? 1.42 : 1.46)))
+  const cx = clean ? w * (tall ? .5 : .46) : tall ? w / 2 : w * (small ? .56 : .592)
+  return { cx, width, height: width * 1.16, bottom: table }
+}
+/** Portrait: how tall the front row is. The names on the labels stay readable on the smallest phone. */
+function bottleRow({ height: h }: Viewport) {
+  const height = clamp(h * .152, 112, 176)
+  return { height, width: height / 2.02 }
 }
 
-function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame {
+export type Shelf = Pick<BottleFrame, 'id' | 'name' | 'formula' | 'amber' | 'tint' | 'reach'>
+export function standing(view: Viewport, cup: CupFrame, row: readonly Shelf[]): BottleFrame[] {
+  const tall = upright(view.width, view.height)
+  if (tall && view.cardTop && !view.clean) return []
+  const width = tall ? bottleRow(view).width : clamp(cup.width * .275, 52, 150)
+  const base = tall ? view.height - (view.clean ? view.height * .06 : 88) : cup.bottom + cup.width * .012
+  const first = tall ? view.clean ? cup.cx - width * .72 : view.width * .066 + width / 2 : cup.cx + cup.width * .56 + width * .78
+  return row.map((b, i) => ({
+    ...b, x: first + i * width * (tall ? 1.3 : 1.26), base, width, height: width * 2.02,
+    target: { x: cup.tip.x + cup.width * .016, y: cup.tip.y }, over: cup, front: tall,
+  }))
+}
+
+function frameOf(r: Runner, view: Viewport, id: CupId): CupFrame {
   const { bench: b, cup, aim, reagent, indicator } = r.state
-  const { cx, width, height, bottom } = placement(view, pair, id)
+  const { cx, width, height, bottom } = placement(view)
   const time = vesselTime(b, id), v = b[id]!
   const a = b.mode === 'gas' ? current(b, id).reading : v.reading
   const frozen = id === 'B' && b.comparison === 'snapshot'
@@ -73,15 +86,7 @@ function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame 
   const flight = active ? r.flight : null
   const x = flight?.dose.x ?? aim
   const surface = bottom - .07 * width - (height - .16 * width) * (a.volume / CAPACITY_ML)
-  const tip = { x: cx + x * width, y: bottom - height - width * .29 }
-  const tall = upright(view.width, view.height)
-  // Keep the upper tube clear of the shell's source and sound controls.
-  const safeLeft = (view.toolbarLeft ?? view.width) - Math.max(18, width * .105)
-  const toHeader = Math.atan2(safeLeft - tip.x, Math.max(27, tip.y - 32))
-  const tilt = view.clean ? .291 : tall ? view.cardTop ?
-    clamp(Math.atan2(view.width * .34 - tip.x, Math.max(35, tip.y - 30)), -.88, .28) :
-    clamp(Math.atan2(view.width - tip.x + 22, Math.max(52, tip.y - 169)), .82, 1.28) :
-      clamp(toHeader, -1.24, view.height <= 510 ? -.95 : .291)
+  const tip = { x: cx + x * width, y: bottom - height - width * .2 }
   const impacts = recent(v, time), motion = agitation(b, id)
   const source = impacts.slice().reverse().find(e => b.mode === 'snow' ? e.solid > 1e-7 : b.mode === 'gas' ? e.gas > 0 : true)
   const age = source?.age ?? 24, stirAge = time - v.stirred
@@ -90,7 +95,7 @@ function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame 
     y: surface + Math.min(bottom - surface - width * .11, width * .18),
   }
   const frame: CupFrame = {
-    id, active, frozen, cx, bottom, width, height, tip, tilt, surface, focus, aim: x,
+    id, active, frozen, cx, bottom, width, height, tip, surface, focus, aim: x,
     fall: flight ? clamp((b.time - flight.start) / flight.duration) : null,
     experiment: b.mode, reagent: flight?.dose.reagent ?? reagent, seed: b.seed,
     time, capacity: CAPACITY_ML, volume: a.volume, solid: a.solid, gas: a.gas, escaped: a.escaped, ph: a.ph,
@@ -102,11 +107,15 @@ function frameOf(r: Runner, view: Viewport, id: CupId, pair: boolean): CupFrame 
 }
 
 export function frameFor(r: Runner, view: Viewport): LabFrame {
-  const { width: w, height: h } = view
-  const paired = !!r.bench.B && canPair(w, h)
-  const cups = (paired ? ['A', 'B'] as const : [r.state.cup]).map(id => frameOf(r, view, id, paired))
-  const active = cups.find(c => c.id === r.state.cup) ?? cups[0]
-  return { ...view, reduced: r.reduced, paused: r.state.paused, cups, active, lens: lensGeometry(view, r.state.lens) }
+  const active = frameOf(r, view, r.state.cup)
+  const { reagent, aim: _aim, bench: b } = r.state
+  const row = r.frozen ? [] : standing(view, active, shelf(r.stop, reagent).map(id => ({
+    id, name: labels[id][view.locale], formula: formulas[id], amber: false, tint: null, reach: r.reach[id] ?? 0,
+  })))
+  const pour = r.pour && b.time >= r.pour.from ? {
+    head: b.time - r.pour.from, tail: b.time - r.pour.until, seconds: .31, tint: null,
+  } : null
+  return { ...view, bottles: row, pour, reduced: r.reduced, paused: r.state.paused, cups: [active], active, lens: lensGeometry(view, r.state.lens) }
 }
 
 export function lensGeometry(view: Viewport, lens: Runner['state']['lens']) {
@@ -126,12 +135,5 @@ export function localPoint(clientX: number, clientY: number, box: DOMRectReadOnl
 }
 export function hitCup(c: CupFrame, p: Point) {
   return Math.abs(p.x - c.cx) <= c.width * .54 && p.y >= c.bottom - c.height - c.width * .1 && p.y <= c.bottom + 10
-}
-export function hitDropper(c: CupFrame, p: Point) {
-  const dx = p.x - c.tip.x, dy = p.y - c.tip.y, angle = c.tilt ?? .291
-  const axial = dx * Math.sin(angle) - dy * Math.cos(angle)
-  const cross = dx * Math.cos(angle) + dy * Math.sin(angle)
-  return Math.hypot(dx, dy - .04 * c.width) < Math.max(32, c.width * .11) ||
-    (axial > 0 && axial <= c.width * 1.08 && Math.abs(cross) < Math.max(30, c.width * .125))
 }
 export const aimAt = (cup: CupFrame, px: number) => clamp((px - cup.cx) / cup.width, -.32, .32)

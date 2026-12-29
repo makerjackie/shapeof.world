@@ -2,9 +2,10 @@ import * as T from 'three'
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { press } from '~/components/experiences/world-kit/steps'
-import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, screws, speaker } from './circuits'
+import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, screws, speaker, strengthen, tremor } from './circuits'
 import { chapterOf, demonstrate, duration, heapAt, jump, publish, readPhone, reclaim, sequence, stepKey, walkTo, where } from './model'
 import { GRAM, HEAPS, oreKg, rockAll } from './numbers'
+import { samples, smelted, Specimens } from './specimen'
 import { FitPhone } from './studio'
 import { drives, oreDetails, partIds, pullIds } from './words'
 
@@ -77,7 +78,7 @@ describe('close-ups', () => {
     for (let i = 0; i < 100; i++) expect(lensTravel((i + 1) / 100)).toBeGreaterThan(lensTravel(i / 100))
   })
   it('updates every diagram at both limits and in the middle', () => {
-    for (const build of [battery, cameraOptics, chargingCoils, joints, screws, speaker]) {
+    for (const build of [battery, cameraOptics, chargingCoils, joints, screws, speaker, strengthen, tremor]) {
       const d = build()
       for (const drive of [0, .5, 1, 0]) {
         d.update(drive, 3, .02, false)
@@ -89,6 +90,41 @@ describe('close-ups', () => {
       }
       disposeDiagram(d.group)
     }
+  })
+  it('gives every part something of its own to watch, and takes it back with the slider', () => {
+    const lumps = new Specimens(true), view = { yaw: -.4, pitch: .2, roll: .1, centre: new T.Vector3(1, 2, 3) }
+    for (const id of partIds) {
+      // Potassium goes into the glass; everywhere else the element comes out.
+      expect(!!samples[id], id).toBe(id !== 'glass')
+      if (!samples[id]) continue
+      for (const tall of [false, true]) {
+        const room = new T.Box3().makeEmpty()
+        lumps.update(id, 0, view, tall, 2, false, room)
+        expect(lumps.group.visible).toBe(false)
+        expect(room.isEmpty()).toBe(true)
+        lumps.update(id, 1, view, tall, 2, false, room)
+        expect(lumps.group.visible).toBe(true)
+        expect(lumps.out).toBe(1)
+        expect(room.containsPoint(lumps.at), id).toBe(true)
+        const shown = lumps.group.children.filter(o => o instanceof T.Mesh && o.visible) as T.Mesh[]
+        expect(shown).toHaveLength(1)
+        for (const name of ['position', 'normal']) expect(shown[0].geometry.getAttribute(name).array.every(Number.isFinite), id + ' ' + name).toBe(true)
+      }
+    }
+    expect(smelted(.5)).toBe(0)
+    expect(smelted(1)).toBe(1)
+    lumps.update('glass', 1, view, false, 0, true, new T.Box3())
+    expect(lumps.group.visible).toBe(false)
+    lumps.dispose()
+  })
+  it('fills the surface of the glass with the larger ion', () => {
+    const d = strengthen(), [small, big] = d.group.children.filter((o): o is T.InstancedMesh => o instanceof T.InstancedMesh)
+    const size = (m: T.InstancedMesh, i: number) => { const at = new T.Matrix4(); m.getMatrixAt(i, at); return at.elements[0] }
+    d.update(0, 0, 0, true)
+    for (let i = 0; i < small.count; i++) { expect(size(small, i)).toBeCloseTo(.162); expect(size(big, i)).toBe(0) }
+    d.update(1, 0, 0, true)
+    for (let i = 0; i < small.count; i++) { expect(size(small, i)).toBeCloseTo(0); expect(size(big, i) / .162).toBeCloseTo(138 / 102, 2) }
+    disposeDiagram(d.group)
   })
   it('keeps both near and far layers within the area left by the controls', () => {
     for (const [width, height, yaw, pitch, roll] of [

@@ -16,6 +16,20 @@ function restore(r:Reactor) {
   return reactorFrom(decodeShareState(packed))!
 }
 
+/** The kept beaker. Only one stands on the bench at a time. */
+function kept(r:Reactor) {
+  const now=r.state.cup
+  r.select('B')
+  const cup=r.frame(desk).active
+  r.select(now)
+  return cup
+}
+/** The picture without the hand: a bottle goes back to its place even while the beaker is held still. */
+function beaker(r:Reactor) {
+  const { bottles, ...rest } = r.frame(desk)
+  return { ...rest, bottles:bottles?.map(b=>({...b,reach:0})) }
+}
+
 describe('investigation table', () => {
   it.each(ids)('%s shares its full reading and both samples at all doses', id => {
     const r = new Reactor(id)
@@ -39,7 +53,9 @@ describe('investigation table', () => {
       expect(q.state.lens.open).toBe(n>0)
       if (n) expect(q.state.lens.progress).toBe(.634)
       expect(q.frame(touch).active.frozen).toBe(true)
-      expect(q.frame(desk).cups).toHaveLength(2)
+      expect(q.frame(desk).cups.map(c=>c.id)).toEqual(['B'])
+      q.zoom(false);q.select('A')
+      expect(q.frame(desk).cups.map(c=>c.id)).toEqual(['A'])
       r.zoom(false)
       r.snapshot()
     }
@@ -50,26 +66,27 @@ describe('investigation table', () => {
     expect(r.doses).toBe(8)
     expect(r.shown).toBe(false)
     r.snapshot()
-    const stored=r.frame(desk).cups[1]
+    const stored=kept(r)
+    expect(stored.id).toBe('B')
     r.show(); run(r,5)
     expect(r.doses).toBe(16)
     expect(r.shown).toBe(true)
     expect(r.reading.solid).toBe(0)
-    expect(r.frame(desk).cups[1]).toEqual(stored)
+    expect(kept(r)).toEqual(stored)
     expect(r.frame(desk).active.impacts.at(-1)!.solid).toBeCloseTo(-.01,12)
     r.undo()
     expect(r.reading.solid).toBeCloseTo(.01,12)
     expect(r.reading.secondary).toBeCloseTo(.07,12)
     r.reset()
-    expect(r.frame(desk).cups[1]).toEqual(stored)
+    expect(kept(r)).toEqual(stored)
     expect(r.doses).toBe(0)
   })
   it('discards in-flight drops on undo, never allowing paused time to add material',()=>{
     const r=new Reactor('plate')
     r.drop(); run(r,.12); r.pause()
-    const f=r.frame(desk)
+    const f=beaker(r)
     run(r,3)
-    expect(r.frame(desk)).toEqual(f)
+    expect(beaker(r)).toEqual(f)
     expect(restore(r).doses).toEqual(0)
     r.undo();r.pause();run(r,2)
     expect(r.doses).toBe(0)
@@ -115,7 +132,7 @@ describe('investigation table', () => {
     expect(r.frame(desk).active.stir).toBe(0)
     r.snapshot()
     r.A.dye=false
-    const [a,b]=restore(r).frame(desk).cups
+    const q=restore(r), a=q.frame(desk).active, b=kept(q)
     expect(a.color).toBe(null)
     expect(b.color).not.toBe(null)
     expect(a.ph).toBe(b.ph)

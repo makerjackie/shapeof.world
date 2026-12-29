@@ -3,8 +3,9 @@ import { clamp, type CupId } from './bench'
 import { reaction, type ReactionId, type Reaction } from './chemistry/atlas'
 import type { CupFrame, Impact, LabFrame, Reagent, SoundEvent } from './frame'
 import { cloudFocus } from './glass'
-import { canPair, lensGeometry, placement, upright, type Viewport } from './layout'
+import { lensGeometry, placement, standing, type Viewport } from './layout'
 import { freshLens } from './tour'
+import { addNames, book } from './reactionWords'
 
 export const ids: ReactionId[] = ['lime','copper','iron','silver','neutral','plate','chalk','oxygen']
 type Entry = { at: number; x: number }
@@ -12,7 +13,6 @@ type Stir = { at: number; effort: number; after: number }
 type Sample = { stock: number; time: number; log: Entry[]; stirs: Stir[]; aim: number; dye: boolean }
 type Flight = { at: number; duration: number; x: number }
 const empty = (): Sample => ({ stock: 8, time: 0, log: [], stirs: [], aim: .09, dye: true })
-const interval = .413
 
 // A moving drop is never counted in a measurement or a frozen comparison.
 export class Reactor {
@@ -26,6 +26,13 @@ export class Reactor {
   A = empty()
   B: Sample | null = null
   flight: Flight | null = null
+  /** As in Runner: the scene gives the hand its travel time and the stream its rhythm. */
+  travel = 0
+  beat = .413
+  reach = 0
+  pour: { from: number; until: number } | null = null
+  private held = false
+  private rest = 0
   private queue = 0
   private batch = false
   get demonstrating() { return this.busy && this.batch }
@@ -39,7 +46,7 @@ export class Reactor {
   get busy() { return !!this.flight || this.queue > 0 }
   get flowing() { return this.queue === Infinity }
   get quiet() {
-    return !this.busy && this.A.time - Math.max(this.A.log.at(-1)?.at ?? -Infinity,
+    return !this.busy && !this.held && !this.reach && this.A.time - Math.max(this.A.log.at(-1)?.at ?? -Infinity,
       this.A.stirs.at(-1)?.at ?? -Infinity) > 26
   }
   get goal() {
@@ -48,7 +55,12 @@ export class Reactor {
       id==='chalk' || id==='copper' || id==='lime' && doses>=s ? s*2 : s
   }
   get shown() { return !this.busy && this.doses >= Math.min(24, this.goal) }
-  private cancel() { this.flight = null; this.queue = 0; this.next = 0; this.batch = false }
+  private cancel() {
+    this.flight = null; this.queue = 0; this.next = 0; this.batch = false
+    if (this.pour) this.pour.until = Math.min(this.pour.until, this.A.time)
+  }
+  grab(id: string | null) { this.held = !!id && !this.frozen; this.notify() }
+  tip() { this.drop() }
   private cue(kind: SoundEvent['kind'], intensity = .52) {
     this.sound({kind,intensity,pan:this.A.aim*1.9})
   }
@@ -81,7 +93,7 @@ export class Reactor {
     const reading = reaction(this.reactionId,n,stock)
     this.A.stock = reading.stock
     const log = this.A.log.slice(0,reading.doses)
-    while (log.length < reading.doses) log.push({ at:(log.at(-1)?.at ?? -interval)+interval, x:this.A.aim })
+    while (log.length < reading.doses) log.push({ at:(log.at(-1)?.at ?? -.413)+.413, x:this.A.aim })
     this.A.log = log
     this.A.time = log.length ? log.at(-1)!.at+1.24 : 0
     this.A.stirs = []
@@ -89,6 +101,7 @@ export class Reactor {
   }
   undo() {
     if (this.frozen || this.state.lens.open) return
+    this.pour = null
     if (this.busy) this.cancel()
     else if (this.A.stirs.at(-1)?.after === this.doses) this.A.stirs.pop()
     else if (this.doses) {
@@ -102,8 +115,13 @@ export class Reactor {
     if (!this.queue || this.flight || this.A.time < this.next) return
     if (this.doses >= 24) { this.queue=0; return }
     this.queue--
-    this.flight = { at:this.A.time, duration:this.reduced ? .05 : .27, x:this.A.aim }
-    this.next = this.A.time+(this.reduced ? .15 : interval)
+    const lead = this.reduced ? 0 : this.travel*(1-this.reach), now = this.A.time
+    this.flight = { at:now+lead, duration:this.reduced ? .05 : .27, x:this.A.aim }
+    this.next = now+lead+(this.reduced ? .15 : this.beat)
+    const until = this.next+.04
+    if (this.pour && this.pour.until >= now) this.pour.until = until
+    else this.pour = { from:now+lead, until }
+    this.rest = .45
   }
   private schedule(count: number) {
     if (this.frozen || this.state.lens.open || this.doses >= 24) return
@@ -176,13 +194,17 @@ export class Reactor {
         this.A.log.push({at:f.at+f.duration, x:f.x})
         this.flight=null
         const after=this.reading
-        this.cue(after.id==='lime' ? 'bubble' : 'drop', .65)
+        this.cue(after.id==='lime' ? 'bubble' : 'pour', .65)
         if (after.gas>before.gas) this.cue('bubble',.47)
         if (this.doses===24) this.queue=0
         update=true
       }
       this.launch()
     }
+    const hold = this.busy && !paused || this.held
+    if (!hold) this.rest = Math.max(0, this.rest-dt)
+    const step = this.travel > 0 && !this.reduced ? dt/this.travel : 1
+    this.reach = clamp(this.reach + (hold || this.rest > 0 ? step : -step*.8))
     this.refresh+=dt
     if (update || this.refresh >= (lens.open ? .06 : .36) && (lens.playing || (!lens.open && !paused && !this.quiet))) {
       this.refresh=0
@@ -190,18 +212,22 @@ export class Reactor {
     }
   }
   frame(view:Viewport):LabFrame {
-    const pair=!!this.B && canPair(view.width,view.height)
-    const cups=(pair ? ['A','B'] as const : [this.state.cup]).map(id=>this.vessel(view,pair,id))
-    const active=cups.find(c=>c.id===this.state.cup) ?? cups[0]
-    return { ...view,cups,active,paused:this.state.paused,reduced:this.reduced,lens:lensGeometry(view,this.state.lens) }
+    const active=this.vessel(view,this.state.cup), id=this.reactionId, t=this.A.time
+    const tint=id==='plate' ? '#3f97d8' : null
+    const bottles=id==='lime' || this.frozen ? [] : standing(view,active,[{
+      id:'add', name:addNames[id][view.locale], formula:book[id].add, amber:id==='oxygen', tint, reach:this.reach,
+    }])
+    const pour=id!=='lime' && this.pour && t>=this.pour.from ?
+      { head:t-this.pour.from, tail:t-this.pour.until, seconds:.27, tint } : null
+    return { ...view,bottles,pour,cups:[active],active,paused:this.state.paused,reduced:this.reduced,lens:lensGeometry(view,this.state.lens) }
   }
-  private vessel(view:Viewport, pair:boolean, id:CupId):CupFrame {
+  private vessel(view:Viewport, id:CupId):CupFrame {
     const sample=id==='B' && this.B ? this.B : this.A
     const { log,time,stock,dye }=sample
     const active=id==='A' && !this.frozen
     const f=active ? this.flight : null
     const x=f?.x ?? sample.aim
-    const { cx,bottom,width,height }=placement(view,pair,id)
+    const { cx,bottom,width,height }=placement(view)
     const key=this.reactionId
     const neutral=key==='neutral', air=key==='lime'
     const reagent: Reagent = neutral || key==='iron' || key==='copper' ? 'base' : key==='chalk' ? 'acid' : 'salt'
@@ -217,15 +243,11 @@ export class Reactor {
     })
     const volume=air ? 60 : 60+log.length
     const surface=bottom-width*(.07+volume/100)
-    const tip={x:cx+x*width,y:bottom-height-.29*width}
-    const safe=(view.toolbarLeft ?? view.width)-Math.max(18,width*.105)
-    const tilt=upright(view.width,view.height) ? view.cardTop ? -.68 :
-      clamp(Math.atan2(view.width-tip.x+22,Math.max(52,tip.y-169)),.82,1.28) :
-      clamp(Math.atan2(safe-tip.x,Math.max(27,tip.y-32)),-1.24,view.height<=510 ? -.95 : .291)
+    const tip={x:cx+x*width,y:bottom-height-.2*width}
     const ages=sample.stirs.slice(-8).reverse().map(s=>time-s.at)
     const stirAge=ages[0] ?? Infinity
     const cup:CupFrame={
-      id,active,frozen:id==='B',cx,bottom,width,height,tip,tilt,surface,focus:{x:cx,y:surface+width*.22},
+      id,active,frozen:id==='B',cx,bottom,width,height,tip,tilt:.42,surface,focus:{x:cx,y:surface+width*.22},
       aim:x,fall:f ? clamp((time-f.at)/f.duration) : null,experiment:neutral ? 'ph' :
         key==='oxygen' || key==='chalk' ? 'gas' : 'snow',reagent,seed:1751,time,capacity:100,volume,
       solid:r.solid,gas,escaped:Math.max(0,r.gas-gas),ph:r.ph,ions:{Ca:0,CO3:0,Na:0,Cl:0,C:0,H:0,OH:0},

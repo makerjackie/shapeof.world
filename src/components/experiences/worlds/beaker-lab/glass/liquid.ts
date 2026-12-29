@@ -41,24 +41,29 @@ function body(p: Pen, v: View, tone: string | null, patches: ReturnType<typeof d
   const { y, t, cup } = v
   const height = -y + 90
   const fill = (paint: string | CanvasGradient) => rect(p, -480, y - 110, 960, height + 30, paint)
-  fill(down(p, y - 84, -48, [
-    [0, '#0a2837be'], [.16, '#03415ab0'], [.42, '#062b4398'],
-    [.68, '#061622b7'], [.91, '#0a384597'], [1, '#2d868eaa'],
+  // Clear water by a window: a little deeper than the wall behind it, brightest where the plate shows through.
+  fill(down(p, y - 84, -40, [
+    [0, '#6d927fa8'], [.2, '#567c6796'], [.55, '#466b57a4'], [.84, '#55796696'], [1, '#c2d2c1b0'],
   ]))
   // Through the cylindrical water column, the rear highlights are reversed and compressed.
   fill(across(p, -474, 474, [
-    [0, '#9ffaffb5'], [.018, '#7ec6dacf'], [.035, '#225970a8'], [.048, '#78e0eb99'],
-    [.065, '#061a29ac'], [.115, '#2071874b'], [.14, '#84eaf160'], [.19, '#0b304946'],
-    [.305, '#031a3050'], [.48, '#03101952'], [.64, '#09516a48'], [.79, '#27748346'],
-    [.841, '#68d7e968'], [.88, '#22425bc5'], [.905, '#081524c8'], [.955, '#2393a968'],
-    [.966, '#ffba786e'], [.981, '#0214238c'], [1, '#55c7ded9'],
+    [0, '#f4faf0c8'], [.018, '#a9c2b0cf'], [.035, '#3a5c4a9a'], [.05, '#d3e2d38c'],
+    [.075, '#2f513f9c'], [.12, '#6d937c4b'], [.15, '#cfe0ca58'], [.2, '#40635030'],
+    [.33, '#2f523f30'], [.5, '#2b4c3a1c'], [.66, '#5d846b30'], [.8, '#8fb29738'],
+    [.85, '#dfeadb60'], [.89, '#4c6f5b96'], [.915, '#25443492'], [.955, '#a9c4ae68'],
+    [.966, '#fff1cc9e'], [.981, '#3557447c'], [1, '#eef5e8d9'],
   ]))
-  // The back edge of the table appears higher through the water than through the air.
-  const horizon = -380 + .16 * (y + 380)
-  glow(p, 14, horizon - 15, 558, 51, '#0616276b')
-  glow(p, 41, horizon + 40, 472, 86, '#2c869932')
-  glow(p, -184, -171, 402, 158, '#4cbed539', .6, -.14)
-  glow(p, 150, -122, 308, 51, '#59f1ff2d', .47, .053)
+  // The far edge of the counter appears higher through the water than through the air.
+  const horizon = -290 + .14 * (y + 290)
+  glow(p, 14, horizon - 15, 558, 46, '#2c4c3b50')
+  glow(p, 41, horizon + 44, 472, 70, '#c4d4c32e')
+  glow(p, -210, -150, 380, 120, '#f1f6e64a', .6, -.1)
+  glow(p, 170, -116, 300, 46, '#fffbe64a', .47, .053)
+  // The enamel plate under the glass, lifted and flattened by the water above it.
+  oval(p, 0, -88, 462, 74, down(p, -162, -14, [[0, '#eef2e600'], [.3, '#f0f3e85e'], [.7, '#fbfbf2a8'], [1, '#fffef6c8']]))
+  p.beginPath()
+  p.ellipse(0, -96, 452, 66, 0, Math.PI * 1.08, Math.PI * 1.92)
+  stroke(p, across(p, -452, 452, [[0, '#2a56a000'], [.2, '#2a56a05c'], [.5, '#2a56a03a'], [.8, '#3e6fba66'], [1, '#2a56a000']]), 9)
   if (tone) {
     // Coloured transmission, followed by the light scattered into the camera.
     // Keep the background visible even for the yellow end of the indicator.
@@ -74,9 +79,9 @@ function body(p: Pen, v: View, tone: string | null, patches: ReturnType<typeof d
     glow(p, -196, y + .24 * height, 277, height * .59, tone + '57')
     glow(p, 196, y + .47 * height, 99, height * .77, tone + '3d')
     glow(p, -83, -117, 516, 122, tone + 'b5')
-    glow(p, 274, y + .36 * height, 182, height * .76, '#ff8e4e33')
-    glow(p, -191, -96, 217, 11, '#fff4b169', .49, .076)
-    glow(p, 243, -113, 127, 8, '#fffac968', .52, -.113)
+    glow(p, 274, y + .36 * height, 182, height * .76, '#e1a48133')
+    glow(p, -191, -96, 217, 11, '#f2ecc769', .49, .076)
+    glow(p, 243, -113, 127, 8, '#f6f3d968', .52, -.113)
     p.restore()
     // A visible front spreads from the actual drop coordinate before the bulk colour takes over.
     for (const patch of patches) {
@@ -97,21 +102,21 @@ function body(p: Pen, v: View, tone: string | null, patches: ReturnType<typeof d
   // transmitted highlight preserve continuity with the bench behind the glass.
   if (horizon > y + 62) {
     p.save()
-    p.globalAlpha = tone ? .57 : .38
+    p.globalAlpha = tone ? .4 : .34
     p.beginPath()
-    p.moveTo(-470, horizon + 86)
-    p.bezierCurveTo(-415, horizon - 6, -354, horizon - 12, 0, horizon - 12)
-    p.bezierCurveTo(336, horizon - 12, 398, horizon - 9, 470, horizon + 86)
+    p.moveTo(-470, horizon + 14)
+    p.bezierCurveTo(-440, horizon - 9, -380, horizon - 12, 0, horizon - 12)
+    p.bezierCurveTo(380, horizon - 12, 440, horizon - 9, 470, horizon + 14)
     p.lineTo(471, 3)
     p.lineTo(-471, 3)
     p.closePath()
     p.fillStyle = down(p, horizon - 15, horizon + 243, [
-      [0, '#030a1b00'], [.072, '#03142063'], [.14, '#0112214b'],
-      [.26, '#020b1324'], [.49, '#86a2ac0d'], [1, '#accde500'],
+      [0, '#0b171100'], [.072, '#0c1a1463'], [.14, '#0b1b134b'],
+      [.26, '#08110d24'], [.49, '#98a09b0d'], [1, '#c7d2cc00'],
     ])
     p.fill()
-    glow(p, -139, horizon + 52, 301, 47, tone ? tone + '30' : '#6dd6f51c')
-    glow(p, 184, horizon + 44, 167, 34, '#dce6f111')
+    glow(p, -139, horizon + 52, 301, 47, tone ? tone + '30' : '#a6c3b21c')
+    glow(p, 184, horizon + 44, 167, 34, '#e6e9e411')
     p.restore()
   }
   // Clear drops still refract the light locally, without producing white particles.
@@ -124,7 +129,7 @@ function body(p: Pen, v: View, tone: string | null, patches: ReturnType<typeof d
     const x = e.x * 1000
     const fall = Math.max(0, Math.min(-y - 92, 406 * (1 - Math.exp(-3 * q))))
     const light = down(p, y, y + fall + 8, [
-      [0, '#d5ffff00'], [.34, '#ddffff49'], [.53, '#8de2ff1c'], [.82, '#c7ffff70'], [1, '#68d8ff00'],
+      [0, '#e9efe500'], [.34, '#edf2ea49'], [.53, '#bed6c81c'], [.82, '#e2e9dd70'], [1, '#a7c7b400'],
     ])
     for (let i = 0; i < 4; i++) {
       const phase = e.id * 4.9 + q * 6 + i * 1.9
@@ -200,9 +205,9 @@ function ring(p: Pen, e: Impact, y: number, low: boolean) {
     const r = radius - i * 70
     if (r < 1) break
     const v = .188 * r
-    oval(p, x, y + 4, r, v, null, '#001a2bc5', 5.6)
+    oval(p, x, y + 4, r, v, null, '#0d2017c5', 5.6)
     oval(p, x, y, r, v, null, across(p, x - r, x + r, [
-      [0, '#e9ffffb6'], [.32, '#baf7ff3f'], [.54, '#ffffffc9'], [.88, '#cbf9fa28'], [1, '#fff1c5c9'],
+      [0, '#f4f6f2b6'], [.32, '#dbe4d53f'], [.54, '#ffffffc9'], [.88, '#e2e8dd28'], [1, '#f5eed6c9'],
     ]), 3.5)
     p.globalAlpha *= .57
   }
@@ -216,20 +221,20 @@ function crown(p: Pen, e: Impact, y: number) {
   p.save()
   p.translate(e.x * 1000, y)
   p.globalAlpha = 1 - t
-  glow(p, 0, -7, 135, 38, '#89f9ff85')
+  glow(p, 0, -7, 135, 38, '#bcd4c685')
   const lift = 72 * Math.sin(Math.PI * Math.min(1, t * 1.82))
   p.beginPath()
   p.moveTo(-86, 0)
   p.bezierCurveTo(-17, -4, -17, -lift, 0, -lift)
   p.bezierCurveTo(13, -lift, 14, 3, 86, 0)
   p.fillStyle = across(p, -21, 27, [
-    [0, '#e8ffff9f'], [.41, '#156278c1'], [.53, '#03364be1'], [1, '#e8ffff9e'],
+    [0, '#f3f6f19f'], [.41, '#2e5945c1'], [.53, '#173728e1'], [1, '#f3f6f19e'],
   ])
   p.fill()
-  stroke(p, '#c5ffffdf', 3)
+  stroke(p, '#e1e8dcdf', 3)
   for (const i of [-2, -1, 1, 2]) {
     const h = Math.abs(i) === 1 ? 123 : 61
-    oval(p, i * (14 + 61 * t), -h * a, 4.3, 6.2, '#6dc4d8ac', '#f8ffffe6', 1.7)
+    oval(p, i * (14 + 61 * t), -h * a, 4.3, 6.2, '#9ab1a4ac', '#fbfcfbe6', 1.7)
   }
   p.restore()
 }
@@ -240,8 +245,8 @@ function meniscus(p: Pen, v: View, s: ReturnType<typeof surface>, color: string 
   p.save()
   p.clip(s.face)
   rect(p, -490, y - 120, 980, 250, down(p, y - ry, y + ry, [
-    [0, '#d1ffff93'], [.08, '#75e4efa3'], [.22, '#6997a361'], [.58, '#85dbec31'],
-    [.89, '#e4ffff7a'], [.961, '#369bb359'], [1, '#0026377e'],
+    [0, '#e7ede393'], [.08, '#a9c2b3a3'], [.22, '#828f8861'], [.58, '#b1c7ba31'],
+    [.89, '#f1f4ef7a'], [.961, '#69857459'], [1, '#10281d7e'],
   ]))
   if (color) {
     p.save()
@@ -250,14 +255,14 @@ function meniscus(p: Pen, v: View, s: ReturnType<typeof surface>, color: string 
     rect(p, -486, y - ry - 26, 972, ry * 2 + 52, color + '8d')
     p.restore()
   }
-  glow(p, -289, y - 53, 161, 25, '#ddffff99', .5, -.083)
-  glow(p, 325, y + 4, 182, 44, '#ffedc382', .52, .032)
-  glow(p, 3, y + 43, 292, 16, '#3a9bbd65')
+  glow(p, -289, y - 53, 161, 25, '#edf2ea99', .5, -.083)
+  glow(p, 325, y + 4, 182, 44, '#f5ebd482', .52, .032)
+  glow(p, 3, y + 43, 292, 16, '#6f8d7c65')
   if (!low) {
     const shift = 18 * Math.sin(t * 1.74)
-    glow(p, -252 + shift, y + 20, 137, 6, '#cdffffa5', .57, .071)
-    glow(p, 77 - shift, y - 52, 166, 4, '#b0ffff80', .56, -.024)
-    glow(p, 357, y - 27, 75, 8, '#fff4ddb6', .56, .072)
+    glow(p, -252 + shift, y + 20, 137, 6, '#e5ece0a5', .57, .071)
+    glow(p, 77 - shift, y - 52, 166, 4, '#d6e0cf80', .56, -.024)
+    glow(p, 357, y - 27, 75, 8, '#f9f3e7b6', .56, .072)
   }
   if (!quiet) {
     for (const e of s.waves) ring(p, e, y, low)
@@ -268,7 +273,7 @@ function meniscus(p: Pen, v: View, s: ReturnType<typeof surface>, color: string 
         const a = t * (9 - i * .42) + i * 2.41
         p.beginPath()
         p.ellipse(0, y + (41 - i * 7) * s.spin, r, r * .19, 0, a, a + 1.65)
-        stroke(p, i % 2 ? '#01273f92' : '#e0ffffae', 4.3)
+        stroke(p, i % 2 ? '#132e2192' : '#eff3ecae', 4.3)
       }
     }
   }
@@ -281,11 +286,11 @@ function meniscus(p: Pen, v: View, s: ReturnType<typeof surface>, color: string 
     p.stroke(path)
     p.restore()
   }
-  line(s.face, 0, '#a8f6f6b5', 2.4)
-  line(s.near, 5, '#052635bf', 8.3)
+  line(s.face, 0, '#ced8c6b5', 2.4)
+  line(s.near, 5, '#13291ebf', 8.3)
   line(s.near, 0, across(p, -470, 470, [
-    [0, '#ffffff'], [.135, '#ddffff'], [.182, '#448c95'], [.307, '#e0ffff'], [.56, '#508e9e'],
-    [.681, '#eafcfdc8'], [.81, '#82c2caff'], [.94, '#fff7d8'], [1, '#ffffff'],
+    [0, '#ffffff'], [.135, '#edf2ea'], [.182, '#567868'], [.307, '#eff3ec'], [.56, '#718278'],
+    [.681, '#f3f6f1c8'], [.81, '#a2b1a8ff'], [.94, '#f8f4e3'], [1, '#ffffff'],
   ]), 4.1)
   if (!quiet) for (const e of s.waves) crown(p, e, y)
 }
@@ -313,11 +318,11 @@ function rod(p: Pen, v: View, wet: boolean) {
   p.beginPath()
   p.roundRect(-5, -w * .5, Math.hypot(x - cx, end - cy), w, [0, 17, 17, 0])
   p.fillStyle = down(p, -w * .5, w * .5, [
-    [0, '#e7ffff'], [.08, '#93ddf6'], [.21, '#ecffff'], [.26, '#79b1bf'],
-    [.53, '#163443a4'], [.78, '#27506797'], [.91, '#ffe7c1'], [1, '#abc6cea9'],
+    [0, '#f3f6f0'], [.08, '#bed3c7'], [.21, '#f5f8f3'], [.26, '#98a79e'],
+    [.53, '#22362da4'], [.78, '#37524597'], [.91, '#f5e8d3'], [1, '#bdc4c0a9'],
   ])
   p.fill()
-  stroke(p, '#d5ffffca', 2.1)
+  stroke(p, '#e9efe5ca', 2.1)
   p.restore()
 }
 
@@ -331,9 +336,9 @@ export function liquid(p: Pen, v: View, color: ReturnType<typeof dye>, contents:
   rod(p, v, true)
   contents()
   rect(p, -476, v.y - 122, 952, -v.y + 140, across(p, -471, 471, [
-    [0, '#9cf2f7cd'], [.021, '#033752b0'], [.07, '#378aaa50'], [.18, '#0f425516'],
-    [.35, '#17476300'], [.66, '#12243100'], [.823, '#63bdcb19'], [.937, '#08192871'],
-    [.984, '#538295b3'], [1, '#ffe5c3ba'],
+    [0, '#c4d7cccd'], [.021, '#193c2bb0'], [.07, '#52836c50'], [.18, '#22413216'],
+    [.35, '#2b4c3c00'], [.66, '#1b292200'], [.823, '#8fa59819'], [.937, '#12211a71'],
+    [.984, '#6f7e75b3'], [1, '#f5e7d4ba'],
   ]))
   p.restore()
   meniscus(p, v, s, tone)

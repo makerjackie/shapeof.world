@@ -251,7 +251,7 @@ function ring(field: Density, v: View, cloud: Plume) {
     }
   }
   // Remnants of the feeding jet thin out and detach at different times. Their
-  // upper ends still point to the original impact, even after the pipette moves.
+  // upper ends still point to the original impact, even after the bottle moves.
   const jet = 1 - smooth(.57, 2.38, t)
   if (jet > .002) {
     const strands = sparse ? 4 : 10

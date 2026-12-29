@@ -1,5 +1,4 @@
-import { ArrowCounterClockwise, ArrowLeft, ArrowUUpLeft, CaretRight, Drop, Eye, Flask, Gauge, Info,
-  MagnifyingGlassPlus, Palette, Pause, Play, Scales, Snowflake, Wind } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowLeft, ArrowUUpLeft, CirclesThree, Flask, Info, Palette, Play, Snowflake, Wind } from '@phosphor-icons/react'
 import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareableState } from '~/components/experiences/useShareableState'
@@ -13,23 +12,35 @@ import { reaction, type ReactionId } from './chemistry/atlas'
 import { amount, book, clearing, mixture, reading, story, type Family } from './reactionWords'
 import type { Viewport } from './layout'
 import type { LabFrame } from './frame'
+import { BottleButtons } from './Readings'
 import { Scene } from './Scene'
 import { usePanel } from './usePanel'
 
 type Pick = { choose: (id:ReactionId) => void }
 type Props = Pick & { controls: ExperienceControls; lab: Reactor; leave: () => void }
 
+/** Eight little glasses on a shelf, each with what it looks like when it is over. */
+const looks: Record<ReactionId, { water: string; bed?: string; gas?: boolean }> = {
+  lime: { water: '#e9efe6', bed: '#fbfaf2' }, copper: { water: '#bfe0ea', bed: '#3f9fd6' }, iron: { water: '#ecd9ab', bed: '#a5542c' },
+  silver: { water: '#e8ece6', bed: '#f7f2e2' }, neutral: { water: '#58bf78' }, plate: { water: '#6db7dd', bed: '#b9683f' },
+  chalk: { water: '#e3ebe2', bed: '#d8cda9', gas: true }, oxygen: { water: '#dfe9e4', bed: '#33302c', gas: true },
+}
+function Glass({ id }: { id: ReactionId }) {
+  const { water, bed, gas } = looks[id]
+  return <svg viewBox="0 0 40 46" aria-hidden="true">
+    <path d="M7 17H33V38Q33 42 29 42H11Q7 42 7 38Z" fill={water}/>
+    {bed && <path d="M7 35Q14 31 20 34T33 34V38Q33 42 29 42H11Q7 42 7 38Z" fill={bed}/>}
+    {gas && [[14, 29, 1.7], [21, 23, 2.3], [26, 30, 1.5], [17, 20, 1.3], [27, 20, 1.8]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill="#fff" stroke="#8aa39a" strokeWidth=".7"/>)}
+    <path d="M4.5 5Q7 6 7 10V38Q7 42 11 42H29Q33 42 33 38V10Q33 6 35 5" fill="none" stroke="#5b776a" strokeWidth="1.5" strokeLinecap="round"/>
+    <path d="M7 17H33" stroke="#fff" strokeWidth="1.2"/><path d="M10.5 11V37" stroke="#ffffffc0" strokeWidth="1.8" strokeLinecap="round"/>
+  </svg>
+}
 export function Picker({ choose, current }: Pick & { current?: ReactionId }) {
   const tx = useExperienceI18n()
   return <div className="bl-choices">
-    {ids.map(id => {
-      const page = book[id]
-      return <button key={id} type="button" className="bl-choice-rx" data-rx={id}
-        style={{ '--bl-tint':page.color } as CSSProperties}
-        aria-pressed={id===current} onClick={() => choose(id)}>
-        <i aria-hidden="true"/><span>{tx(page.label)}<small>{mixture(id)}</small></span>
-      </button>
-    })}
+    {ids.map(id => <button key={id} type="button" className="bl-choice-rx" data-rx={id} aria-pressed={id===current} onClick={() => choose(id)}>
+      <Glass id={id}/><span>{tx(book[id].label)}<small>{mixture(id)}</small></span>
+    </button>)}
   </div>
 }
 
@@ -74,87 +85,33 @@ function useReactionAddress(lab: Reactor, packed: string) {
   },[lab,packed])
 }
 
-const mmol = (n:number) => n.toFixed(3) + ' mmol'
-const ions: Record<string,string> = {
-  Ca:'Ca²⁺', OH:'OH⁻', CO2:'CO₂', CaCO3:'CaCO₃', HCO3:'HCO₃⁻', FeMetal:'Fe', Fe2:'Fe²⁺', Fe3:'Fe³⁺',
-  Cl:'Cl⁻', Ag:'Ag⁺', NO3:'NO₃⁻', Na:'Na⁺', AgCl:'AgCl', Cu:'Cu²⁺', CuOH2:'Cu(OH)₂', CuMetal:'Cu',
-  SO4:'SO₄²⁻', H3O:'H₃O⁺', MnO2:'MnO₂', O2:'O₂', FeOH3:'Fe(OH)₃', H2O2:'H₂O₂',
-}
-function DoseCurve({ lab, mini=false }: { lab:Reactor; mini?:boolean }) {
-  const tx = useExperienceI18n()
-  const r = lab.reading
+/** How much comes out of each portion. The dot is where we are; the slider goes there and back. */
+function DoseCurve({ lab }: { lab:Reactor }) {
+  const tx = useExperienceI18n(), r = lab.reading
   const data = Array.from({length:25},(_,i)=>amount(reaction(r.id,i,r.stock)))
   const max = r.ph == null ? Math.max(...data) : 14
-  const x = (n:number)=> 11+n*11
-  const y = (v:number)=> 74-63*v/max
-  const path = data.map((v,i)=> x(i)+','+y(v)).join(' ')
-  const other = lab.frozen ? lab.A : lab.B
-  const overlay = other && other.stock===r.stock ? reaction(r.id,other.log.length,other.stock) : null
+  const x = (n:number)=> 6+n*9.5, y = (v:number)=> 66-58*v/max
+  const line = (n:number)=> data.slice(0,n).map((v,i)=> x(i)+','+y(v)).join(' ')
   return <div className="bl-plot">
-    <div className="bl-field"><span>{tx(r.ph != null ? '酸碱度' : '理论产量')}</span><b>{reading(r)}</b></div>
-    <svg viewBox="0 0 286 97" aria-hidden="true">
-      <path d="M11 11H275 M11 42.5H275 M11 74H275" stroke="#b2dce331" fill="none"/>
-      <polyline points={path} fill="none" stroke="#93c7d080" strokeWidth="1.6" strokeDasharray="3 4"/>
-      <polyline points={path.split(' ').slice(0,r.doses+1).join(' ')} fill="none" stroke={book[r.id].color} strokeWidth="2.4"/>
-      <path d={'M'+x(r.doses)+' 74V'+y(amount(r))} stroke="#d2f0e7" strokeDasharray="2 2"/>
-      {overlay && <circle cx={x(overlay.doses)} cy={y(amount(overlay))} r="6" fill="#10263d" stroke="#fed296" strokeWidth="1.7"/>}
-      <circle cx={x(r.doses)} cy={y(amount(r))} r="4.3" fill="#edfdf6"/>
-      {[0,4,8,12,16,20,24].map(n=><text key={n} x={x(n)} y="91" textAnchor="middle" fontSize="11" fill="#abcbd9">{n}</text>)}
+    <svg viewBox="0 0 240 74" aria-hidden="true">
+      <path d="M2 66.5H238" stroke="currentColor" opacity=".35"/>
+      <polyline points={line(25)} fill="none" stroke="currentColor" opacity=".4" strokeWidth="1.6" strokeDasharray="3 4"/>
+      <polyline points={line(r.doses+1)} fill="none" className="is-done"/>
+      <circle cx={x(r.doses)} cy={y(amount(r))} r="4.6"/>
     </svg>
-    {!lab.frozen && !mini && <Slider label={tx('累计加入份数')} min={0} max={24} step={1} value={r.doses}
-      readout={r.doses+' / 24'} onChange={value => lab.amount(value)} />}
+    {!lab.frozen && <Slider label={tx('倒了几份')} min={0} max={24} step={1} value={r.doses} readout={r.doses+' / 24'} onChange={value => lab.amount(value)} />}
+    <span><i>{tx('倒了几份')}</i><b>{r.doses}</b></span>
   </div>
 }
 
-function Facts({ lab, frame }: { lab:Reactor; frame:LabFrame }) {
-  const tx = useExperienceI18n()
-  const r = lab.reading, page = book[r.id]
-  const [view, show] = useState('ions')
-  const ionic = view === 'ions' || r.id === 'oxygen'
+function Facts({ lab }: { lab:Reactor }) {
+  const tx = useExperienceI18n(), r = lab.reading, page = book[r.id]
   return <>
-    {r.id !== 'oxygen' && <Tabs label={tx('方程式')} value={view} onChange={show}
-      tabs={[{id:'ions',label:tx('净离子式')},{id:'full',label:tx('化学方程式')}]}/>}
-    <div className="bl-reaction-equation" aria-live="polite">
-      <span data-current={!r.secondary}>{ionic ? page.equation : page.molecular}</span>
-      {r.id==='lime' && <span data-current={!!r.secondary}>{ionic ? clearing : 'CaCO₃ + CO₂ + H₂O → Ca(HCO₃)₂(aq)'}</span>}
-    </div>
+    <strong className="bl-equation" aria-live="polite">{r.secondary ? 'CaCO₃ + CO₂ + H₂O → Ca(HCO₃)₂' : page.molecular}</strong>
     <DoseCurve lab={lab}/>
-    <small>{tx('每份 0.010 mmol。拖滑杆回看。')}</small>
-    {r.id==='iron' && r.stock===12 && <small>{tx('24 份后仍有铁离子，可调低起始量。')}</small>}
-    <div className="bl-field"><span>{page.add} · {tx('累计加入')} × {r.doses}</span><b>{mmol(r.doses*.01)}</b></div>
-    {r.id!=='oxygen' && <>
-      <div className="bl-field"><span>{page.start} · {tx('起始量')}</span><b>{mmol(r.stock*.01)}</b></div>
-      {!lab.frozen && <Tabs label={tx('改变起始量')} value={String(r.stock)} onChange={s=>lab.amount(r.doses,Number(s))}
-        tabs={[4,8,12].map(n=>({id:String(n),label:mmol(n*.01)}))}/>}
-      <div className="bl-field"><span>{tx('起始物剩余')}</span><b>{mmol(r.left)}</b></div>
-      <div className="bl-field"><span>{tx('加入物过量')}</span><b>{mmol(r.excess)}</b></div>
-    </>}
-    {r.id==='neutral' && !lab.frozen && <Action icon={Eye} onClick={()=>{ lab.A.dye=!lab.A.dye; lab.notify() }}>
-      {tx(lab.A.dye ? '隐藏指示剂' : '显示指示剂')} · BTB</Action>}
-    {(r.id==='oxygen' || r.id==='chalk') && <>
-      <div className="bl-field"><span>{tx('杯内气体')}</span><b>{mmol(frame.active.gas)}</b></div>
-      <div className="bl-field"><span>{tx('已逸出')}</span><b>{mmol(frame.active.escaped)}</b></div>
-    </>}
-    <small>{tx(page.details)}</small>
-    {r.ph==null && <small>{tx('计量上限，未求平衡或速率。')}</small>}
-    <details><summary>{tx('物种清单（不含水）')}</summary>
-      {Object.entries(r.particles).map(([k,v])=>ions[k] && <div className="bl-field" key={k}><span>{ions[k]}</span>
-        <b>{v>0 && v<.0005 ? v.toExponential(2)+' mmol' : mmol(v)}</b></div>)}
-    </details>
+    <p>{tx(page.details)}</p>
+    <p className="bl-care">{tx('屏幕里的演示，快慢和气泡大小都是示意。请勿照做。')}</p>
   </>
-}
-function Readout({ lab,frame }: {lab:Reactor;frame:LabFrame}) {
-  const tx = useExperienceI18n()
-  if (lab.B && frame.cups.length===1) return <div className="bl-swap" data-experience-overlay="true" style={{top:frame.active.bottom+4}}>
-    <Tabs label={tx('切换烧杯')} value={lab.state.cup} onChange={id=>lab.select(id as 'A'|'B')}
-      tabs={(['A','B'] as const).map(id=>({id,label:id+' · '+reading(reaction(lab.reactionId,lab[id]!.log.length,lab[id]!.stock))}))}/>
-  </div>
-  return <>{frame.cups.map(c => <button key={c.id} className="bl-sample" data-experience-overlay="true"
-    type="button" style={{ left:c.cx,top:c.bottom+3 }} aria-label={(lab.B ? c.id+' · ' : '')+tx('方程与计量')}
-    onClick={()=>{if (lab.state.cup!==c.id) lab.select(c.id);lab.toggle('facts')}}>
-    {lab.B && <small>{c.id} · {tx(c.frozen ? '留样' : '当前')}　</small>}
-    {reading(c.reaction!)} <CaretRight size={13} aria-hidden="true"/>
-  </button>)}</>
 }
 
 export function Atlas({ lab, controls, choose, leave }:Props) {
@@ -162,16 +119,15 @@ export function Atlas({ lab, controls, choose, leave }:Props) {
   const [,redraw]=useReducer(n=>n+1,0)
   const update=useCallback(()=>redraw(),[])
   const [size,setSize]=useState<Viewport>({width:1280,height:800,quality:'high',clean:false,dpr:1,locale})
-  const {lens,paused,slow,cup}=lab.state
+  const {lens,paused,cup}=lab.state
   const r=lab.reading, page=book[r.id], frame=lab.frame(size), c=frame.active
-  const text = r.id==='neutral' && !lab.current.dye ?
-    tx(r.ph! < 7 ? '酸性' : r.ph! > 7 ? '碱性' : '中性') + ' · pH ' + r.ph!.toFixed(2) : tx(story(r))
-  const packed=useShareableState({state:lab.share(),summary:tx(page.title)+' · '+reading(r),question:tx(page.stages[0])})
+  const [name,value]=reading(r)
+  const packed=useShareableState({state:lab.share(),summary:tx(page.title)+' · '+name+' '+value,question:tx(page.stages[0])})
   useReactionAddress(lab,packed)
   const chapters = [
     { id:'solid',label:tx('沉淀'),icon:Snowflake },
     { id:'change',label:tx('中和与置换'),icon:Palette },
-    { id:'gas',label:tx('放气'),icon:Wind },
+    { id:'gas',label:tx('冒泡'),icon:CirclesThree },
   ] as const
   const steps: Step<Family>[] = ids.map(id=>({
     id,chapter:book[id].family,title:tx(book[id].title),enter:()=>choose(id),
@@ -180,63 +136,43 @@ export function Atlas({ lab, controls, choose, leave }:Props) {
   }))
   const open = lab.panel, pick = open==='reactions'
   const ref = usePanel(open)
-  const toggle = () => lab.toggle('reactions')
-  const label = r.id==='lime' ? r.doses>=r.stock ? '继续通气' : '通入二氧化碳' : '加一份'
-  const pin = !open && !lens.open && !lab.busy && r.doses>0
-  const eq = r.secondary ? clearing : page.equation
+  const position = { '--x': c.cx+'px', '--y': c.bottom+'px', '--w': c.width+'px' } as CSSProperties
   return <WorldStage id="beaker-lab" label={tx('烧杯里下雪了')} controls={controls} shade="none">
     <div className="bl-lab bl-atlas" data-state={r.id} data-n={r.doses} data-stock={r.stock}
       data-panel={open ?? undefined} data-micro={lens.open || undefined} data-busy={lab.busy || undefined}
-      data-cup={cup} data-paused={paused || undefined} data-slow={slow || undefined}
-      data-dye={lab.current.dye} data-lang={locale} data-paired={lab.B ? frame.cups.length : undefined}>
-      <Scene lab={lab} locale={locale} label={tx(lens.open ? '微观粒子，点选或拖动回放' : '点按加料，拖动选位，划水轻搅')}
+      data-cup={cup} data-paused={paused || undefined} data-dye={lab.current.dye} data-lang={locale} data-paired={lab.B ? 'true' : undefined}>
+      <Scene lab={lab} locale={locale} label={tx(lens.open ? '放大看粒子，点选或拖动回放' : '实验台。点瓶子倒一份，在杯里划一下搅一搅')}
         onUpdate={update} onSize={setSize}/>
       <WorldTitle key={r.id+String(lens.open)} title={tx(page.title)}
-        text={lens.open ? eq : lab.frozen ? tx('留样已冻结。切回 A 杯继续。') : text}
-        more={!lens.open && <><div className="bl-dose" aria-live="polite">
-          {lab.B && <b>{cup} · </b>}{mixture(r.id)}
-          <span>{r.doses} / 24</span>{r.ph==null && <span>{tx('计量示意')}</span>}
-          {paused && <span>{tx('已暂停')}</span>}{slow && <span>0.25×</span>}
-        </div>
-        {r.doses>0 && !open && size.width>=980 && size.height>=660 && size.width>size.height &&
-          <button type="button" className="bl-mini" aria-label={tx('打开读数曲线')} onClick={()=>lab.toggle('facts')}>
-            <DoseCurve lab={lab} mini/>
-          </button>}
-        </>}>
+        text={lens.open ? r.secondary ? clearing : page.equation : lab.frozen ? tx('它停在留样那一刻，拿来跟现在比。') : tx(story(r))}>
         {lens.open ? <Action icon={ArrowLeft} outline onClick={()=>lab.zoom(false)}>{tx('回到烧杯')}</Action> :
-          lab.frozen ? <Action icon={ArrowLeft} outline onClick={()=>lab.select('A')}>{tx('切回 A 杯')}</Action> :
-          (lab.demonstrating || lab.busy && paused) ? <Action outline icon={paused ? Play : Pause} onClick={()=>lab.pause()}>{tx(paused ? '继续' : '暂停')}</Action> :
-          r.doses===24 ? <Action outline icon={ArrowCounterClockwise} onClick={()=>lab.reset()}>{tx('复位')}</Action> :
-          <Action outline icon={r.id==='lime' ? Wind : Drop} onClick={()=>lab.drop()}>{tx(label)}</Action>}
-        {!lens.open && <Action icon={Flask} onClick={toggle}>{tx('换个反应')}</Action>}
+          lab.frozen ? <Action icon={ArrowLeft} outline onClick={()=>lab.select('A')}>{tx('回到现在这杯')}</Action> :
+          paused ? <Action outline icon={Play} onClick={()=>lab.pause()}>{tx('继续')}</Action> :
+          r.id==='lime' ? <Action outline icon={Wind} onClick={()=>lab.drop()}>{tx('通点气')}</Action> : null}
+        {!lens.open && <Action icon={Flask} onClick={()=>lab.toggle('reactions')}>{tx('换个反应')}</Action>}
       </WorldTitle>
       {lens.open ? <Transport label={tx('微观回放')} value={lens.progress} playing={lens.playing}
         onPlay={()=>lab.playFilm()} playLabel={tx(lens.playing ? '暂停回放' : '播放回放')} onChange={v=>lab.seek(v)}
-        start={tx('之前')} end={tx('之后')} note={tx('整杯已暂停 · 粒子数量、尺度和速度为示意')} /> : <>
-        {!open && !size.clean && <Readout lab={lab} frame={frame}/>}
-        {pin && <Pin label={tx('回看粒子变化')} x={c.focus.x+Math.min(55,.16*c.width)} y={c.focus.y} onClick={()=>lab.zoom(true)}/>}
+        start={tx('之前')} end={tx('之后')} note={tx('粒子的大小、数量和快慢都是示意')} /> : <>
+        {!open && !size.clean && <BottleButtons frame={frame} pour={()=>lab.tip()}/>}
+        {!open && !size.clean && (lab.B ? <div className="bl-pair" data-experience-overlay="true">
+          <Tabs label={tx('切换烧杯')} value={cup} onChange={id=>lab.select(id as 'A'|'B')} tabs={(['A','B'] as const).map(id=>({
+            id,label:tx(id==='A' ? '现在这杯' : '留的样')+' · '+reading(reaction(lab.reactionId,lab[id]!.log.length,lab[id]!.stock))[1]}))}/>
+        </div> : r.doses > 0 && <button className="bl-reading" data-experience-overlay="true" type="button" style={position}
+          aria-label={name+' '+value+', '+tx('怎么回事')} onClick={()=>lab.toggle('facts')}><small>{name}</small><strong>{value}</strong></button>)}
+        {!open && !lab.busy && r.doses>0 && <Pin label={tx('放大看看')} x={c.focus.x+Math.min(55,.16*c.width)} y={c.focus.y} onClick={()=>lab.zoom(true)}/>}
         <Tools>
-          <Tool label={tx('回原实验台')} icon={ArrowLeft} onClick={leave}/>
-          <Tool label={tx(paused ? '继续' : '暂停')} icon={paused ? Play : Pause} onClick={()=>lab.pause()}/>
-          <Tool label={tx(slow ? '恢复原速' : '四分之一速')} icon={Gauge} pressed={slow} onClick={()=>{lab.state.slow=!slow;lab.notify()}}/>
-          <Tool label={tx(lab.B ? '收起留样' : '留样对比')} icon={Scales} pressed={!!lab.B} onClick={()=>lab.snapshot()}/>
-          <Tool label={tx('方程与计量')} icon={Info} pressed={open==='facts'} onClick={()=>lab.toggle('facts')}/>
-          {!lab.frozen && <Tool label={tx('撤销上次操作')} icon={ArrowUUpLeft} onClick={()=>lab.undo()}/>}
-          <Tool label={tx('复位')} icon={ArrowCounterClockwise} onClick={()=>lab.reset()}/>
+          <Tool label={tx('怎么回事')} icon={Info} pressed={open==='facts'} onClick={()=>lab.toggle('facts')}/>
+          {!lab.frozen && r.doses>0 && <Tool label={tx('退一步')} icon={ArrowUUpLeft} onClick={()=>lab.undo()}/>}
+          <Tool label={tx('重来')} icon={ArrowCounterClockwise} onClick={()=>lab.reset()}/>
         </Tools>
       </>}
       {open && <div ref={ref} className="bl-panels" key={open} data-tab={open}>
-        <Card title={tx(pick ? '常见反应' : '方程与计量')} kicker={pick ? '01 — 08' : cup+' · '+c.volume+' mL'}
-          closeLabel={tx('关闭')} onClose={()=>lab.toggle(null)}>
-          {pick ? <><Picker choose={choose} current={r.id}/><Action icon={ArrowLeft} onClick={leave}>{tx('回原实验台')}</Action></>
-            : <><Facts lab={lab} frame={frame}/>
-              <div className="bl-actions">
-                {r.doses>0 && <Action icon={MagnifyingGlassPlus} onClick={()=>lab.zoom(true)}>{tx('回看粒子变化')}</Action>}
-                <Action icon={Scales} onClick={()=>lab.snapshot()}>{tx(lab.B ? '收起留样' : '留样对比')}</Action>
-              </div></>}
+        <Card title={tx(pick ? '另外八种反应' : '怎么回事')} closeLabel={tx('关闭')} onClose={()=>lab.toggle(null)}>
+          {pick ? <><Picker choose={choose} current={r.id}/><Action icon={ArrowLeft} onClick={leave}>{tx('回到下雪那杯')}</Action></> : <Facts lab={lab}/>}
         </Card>
       </div>}
-      <StepBar world="beaker-lab" label={tx('常见反应')} chapters={chapters} steps={steps} now={r.id}
+      <StepBar world="beaker-lab" label={tx('另外八种反应')} chapters={chapters} steps={steps} now={r.id}
         shown={lab.shown && !lab.frozen && !lens.open}/>
     </div>
   </WorldStage>

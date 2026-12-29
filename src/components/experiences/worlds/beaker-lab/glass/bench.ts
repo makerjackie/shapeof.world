@@ -1,93 +1,176 @@
 import type { LabFrame } from '../frame'
-import { type Pen, type View, type Layer, clamp, down, glow, noise, oval, rect, stroke } from './draw'
+import { type Layer, type Pen, type View, across, clamp, down, glow, noise, oval, rect, stroke } from './draw'
 
-/** A dark lab illuminated by a large cool softbox and a slender amber rim light. */
+/** A school laboratory by the window: green gloss paint, a white glazed counter, the sun coming in from the right. */
 export function bench(p: Pen, frame: LabFrame, cache: Layer) {
-  const { width, height, cups } = frame
+  const { width, height, active } = frame
   const low = frame.quality === 'low'
-  const w = cups[0].width
-  const x = (cups[0].cx + cups[cups.length - 1].cx) / 2
-  const horizon = cups[0].bottom - .38 * w
-  const k = Math.min(frame.dpr, (low ? 1040 : 1872) / Math.max(width, height))
+  const w = active.width, x = active.cx
+  const horizon = active.bottom - .29 * w
+  const k = Math.min(frame.dpr, (low ? 1040 : 2100) / Math.max(width, height))
   const image = cache.paint(
     [width, height, x, w, horizon, Number(low)].map(Math.round).join('/'),
     Math.ceil(width * k), Math.ceil(height * k), g => {
       g.scale(k, k)
-      const span = width + 2
-      rect(g, 0, 0, span, height + 2, down(g, 0, height, [
-        [0, '#030914'], [.5, '#071925'], [.75, '#0b1924'], [1, '#03070e'],
-      ]))
-      glow(g, x - .29 * w, horizon - .85 * w, w * 1.92, w * 2.18, '#1064815f')
-      glow(g, x - .65 * w, horizon - .24 * w, w, w * 1.95, '#43bfd146', .48, .10)
-      glow(g, x + .80 * w, horizon - .43 * w, w * 1.23, w * 1.78, '#38719842')
-      glow(g, x + 1.14 * w, horizon - .28 * w, w * .71, w * 1.23, '#ffa45a2b')
-      // Soft, out-of-focus vertical reflections from the back of the bench.
-      for (const [offset, breadth, tone] of [
-        [-1.28, .52, '#06121d98'], [-.81, .18, '#426e862d'], [-.66, .065, '#89d6d531'],
-        [-.18, .57, '#03101f90'], [.47, .38, '#336d852d'], [.74, .26, '#030a1492'],
-        [1.02, .18, '#ffb06b32'], [1.35, .26, '#73d8ff29'],
-      ] as const) {
-        glow(g, x + offset * w, horizon - .37 * w, breadth * w, 1.54 * w, tone, .67)
-      }
-      glow(g, x, horizon, 2.16 * w, .41 * w, '#51889a4f')
-      const falloff = Math.max(.66 * w, height - horizon)
-      rect(g, 0, horizon - w * .085, span, height - horizon + w, down(g, horizon - w * .085, horizon + falloff, [
-        [0, '#08142300'], [.038, '#0613209f'], [.063, '#0c2634f3'], [.093, '#142f3a'],
-        [.32, '#0c1c27'], [.67, '#08121e'], [1, '#030810'],
-      ]))
-      glow(g, x - .33 * w, horizon + .12 * w, 1.61 * w, .39 * w, '#5ab3ba55')
-      glow(g, x + .68 * w, horizon + .14 * w, .90 * w, .36 * w, '#e399572b')
-      glow(g, x - .54 * w, horizon + .35 * w, .68 * w, .88 * w, '#22748c50', .53, .48)
-      // A very shallow texture. Horizontal strokes get longer towards the camera.
-      g.lineCap = 'round'
-      const strokes = low ? 960 : 3520
-      for (let batch = 0; batch < 6; batch++) {
-        g.beginPath()
-        for (let i = batch; i < strokes; i += 6) {
-          const u = noise(i * 7 + 11)
-          const x0 = noise(i * 7 + 12) * span
-          const y0 = horizon + u * falloff
-          const length = (1 + 37 * noise(i * 7 + 13) ** 3) * (.3 + u)
-          g.moveTo(x0, y0)
-          g.lineTo(x0 + length, y0)
-        }
-        stroke(g, batch % 3 ? '#b0f2ff0b' : '#0209112d', batch < 3 ? .5 : 1.05)
-      }
-      // The corners are deliberately kept quiet for the stage typography.
-      const vignette = g.createRadialGradient(
-        x, height * .53, w * .3, x, height * .53, Math.max(width * .72, height * .76, w * .7),
-      )
-      vignette.addColorStop(0, '#03081000')
-      vignette.addColorStop(.46, '#02081314')
-      vignette.addColorStop(1, '#02060dae')
-      rect(g, 0, 0, span, height + 2, vignette)
+      wall(g, width + 2, horizon, x, w, low)
+      counter(g, width + 2, height + 2, horizon, x, w, low)
     },
   )
   p.drawImage(image, 0, 0, width, height)
 }
 
-/** The contact is sharpest immediately ahead of the base. Colour follows the same liquid. */
-export function contact(p: Pen, { cup, t, low }: View, tint: string | null) {
-  const flicker = Math.sin(t * 1.5) * (2 + 8 * cup.stir)
-  glow(p, -30, -25, 772, 186, '#01050bc4')
-  glow(p, 252, 14, 747, 123, '#010408aa', .6, .098)
-  glow(p, 0, -30, 537, 89, '#000309f0', .83)
-  oval(p, 0, -53, 461, 65, '#01050d83')
+function wall(g: Pen, width: number, horizon: number, x: number, w: number, low: boolean) {
+  rect(g, 0, 0, width, horizon + 2, down(g, 0, horizon, [
+    [0, '#4b6d59'], [.34, '#557a64'], [.82, '#4c705b'], [1, '#3f6150'],
+  ]))
+  // Shade gathers away from the window, where the words stand.
+  rect(g, 0, 0, width, horizon + 2, across(g, 0, width, [
+    [0, '#1d392c8a'], [.34, '#1d392c4a'], [.62, '#1d392c00'], [1, '#d8e6c81c'],
+  ]))
+  glow(g, x + .1 * w, horizon - .62 * w, 1.05 * w, .95 * w, '#a9c7a634', .5)
+  // Gloss paint is never quite flat: wide, faint waves in the shine.
+  for (let i = 0; i < (low ? 5 : 11); i++) {
+    const u = noise(i * 5 + 3) * width, v = noise(i * 5 + 4) * horizon
+    glow(g, u, v, (.3 + .5 * noise(i * 5 + 5)) * w, (.12 + .2 * noise(i * 5 + 6)) * w, i % 2 ? '#f4f7df0b' : '#10291d12', .5, .12)
+  }
+}
+
+function counter(g: Pen, width: number, height: number, horizon: number, x: number, w: number, low: boolean) {
+  const depth = height - horizon
+  rect(g, 0, horizon, width, depth, down(g, horizon, height, [
+    [0, '#b9c8b8'], [.07, '#cfd9cb'], [.3, '#e4e8dc'], [.7, '#f2f1e7'], [1, '#e9e8dd'],
+  ]))
+  // The glaze gives back the green of the wall, most of all at a grazing angle.
+  rect(g, 0, horizon, width, .3 * w, down(g, horizon, horizon + .3 * w, [
+    [0, '#4f735e96'], [.3, '#5f836c4d'], [1, '#7b9c8400'],
+  ]))
+  // Tile joints run to one vanishing point far behind the wall.
+  const far = horizon - 1.75 * w
+  g.save()
+  g.beginPath()
+  g.rect(0, horizon, width, depth)
+  g.clip()
+  const joint = (path: () => void) => {
+    g.beginPath(); path(); stroke(g, '#8fa3936e', Math.max(1, w * .0042))
+    g.save(); g.translate(1, 1); g.beginPath(); path(); stroke(g, '#ffffff8c', 1); g.restore()
+  }
+  for (let i = -14; i <= 14; i++) {
+    const near = x + (i + .32) * .56 * w * (height - far) / (horizon - far + .5 * w)
+    joint(() => { g.moveTo(x + (near - x) * (horizon - far) / (height - far), horizon); g.lineTo(near, height) })
+  }
+  for (let i = 1; i < 12; i++) {
+    const y = far + (horizon - far) / Math.max(.02, 1 - i * .105)
+    if (y > height) break
+    joint(() => { g.moveTo(0, y); g.lineTo(width, y) })
+  }
+  g.restore()
+  // Sun on the glaze.
+  glow(g, x + 1.35 * w, horizon + .42 * w, 1.2 * w, .34 * w, '#fff8dfb8', .5)
+  glow(g, x + 1.02 * w, horizon + .1 * w, .8 * w, .07 * w, '#fffbeb80', .5)
+  if (!low) for (let i = 0; i < 70; i++) {
+    const y = horizon + noise(i * 3 + 90) ** 1.4 * depth
+    oval(g, noise(i * 3 + 91) * width, y, .7 + noise(i * 3 + 92), .5, '#6b7f6e2e')
+  }
+  // Where the wall meets the counter.
+  rect(g, 0, horizon - .035 * w, width, .035 * w, down(g, horizon - .035 * w, horizon, [[0, '#16302400'], [1, '#1630246b']]))
+  rect(g, 0, horizon, width, Math.max(1.4, .007 * w), '#eef3e8c8')
+}
+
+/** The window thrown on the wall, with the shadow of a branch moving in it. The picture is tiny and drawn
+ * large, which gives the soft edge a real penumbra has. */
+export function sunlight(p: Pen, frame: LabFrame, cache: Layer) {
+  const { active, width } = frame
+  const w = active.width, bottom = active.bottom - .29 * w
+  const tall = frame.width < frame.height
+  const left = tall ? active.cx - .62 * w : active.cx - .66 * w
+  const right = Math.min(width, active.cx + (tall ? .86 : 1.18) * w)
+  const top = tall ? bottom - 1.62 * w : 0
+  const t = frame.reduced ? 0 : frame.now ?? 0
+  const cols = 264, rows = 192
+  const image = cache.paint(String(Math.floor(t * 24)), cols, rows, g => {
+    // Seen from the wall the sun has a width, so every edge is drawn a few times, a little apart.
+    g.globalCompositeOperation = 'lighter'
+    g.fillStyle = 'rgba(66,70,44,.25)'
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) {
+      const x0 = 14 + i * 82 + k * 1.7, x1 = x0 + 68
+      const y = (x: number) => -24 + j * 54 + k * 1.5 + (cols - x) * .2
+      g.beginPath()
+      g.moveTo(x0, y(x0)); g.lineTo(x1, y(x1)); g.lineTo(x1, y(x1) + 43); g.lineTo(x0, y(x0) + 43)
+      g.closePath(); g.fill()
+    }
+    g.globalCompositeOperation = 'destination-out'
+    for (let i = 0; i < 46; i++) {
+      const branch = i % 4, along = noise(i * 7 + 1)
+      const sway = Math.sin(t * (.5 + .16 * branch) + branch * 2.1 + along * 1.6) * (2 + 9 * along)
+      const x = 268 - along * (116 + 26 * branch) + sway
+      const y = 4 + branch * 38 + along * 48 + (noise(i * 7 + 2) - .5) * 34 + sway * .4
+      g.save()
+      g.translate(x, y)
+      g.rotate(.5 + noise(i * 7 + 3) * 1.5 + sway * .025)
+      g.fillStyle = 'rgba(0,0,0,' + (.13 + .13 * noise(i * 7 + 5)).toFixed(3) + ')'
+      for (let k = 0; k < 3; k++) {
+        g.beginPath()
+        g.ellipse(k * 1.6, 0, 11.5 + 6 * noise(i * 7 + 4) + k * 1.6, 2.6 + k * 1.7, 0, 0, Math.PI * 2)
+        g.fill()
+      }
+      g.restore()
+    }
+    // It fades out towards the words and towards the counter.
+    g.fillStyle = across(g, 0, 104, [[0, '#000'], [1, '#0000']])
+    g.fillRect(0, 0, cols, rows)
+    g.fillStyle = down(g, 140, rows, [[0, '#0000'], [1, '#000b']])
+    g.fillRect(0, 0, cols, rows)
+    if (tall) {
+      g.fillStyle = down(g, 0, 76, [[0, '#000'], [1, '#0000']])
+      g.fillRect(0, 0, cols, rows)
+    }
+  })
   p.save()
   p.globalCompositeOperation = 'lighter'
-  const transmission = 1 - .38 * clamp(cup.solid / .23)
-  p.globalAlpha = transmission
-  glow(p, -316, 43, 390, 85, tint ? tint + '48' : '#5cdae139', .52, -.064)
-  glow(p, -441, 81, 501, 49, tint ? tint + '29' : '#51d4f822', .42, -.19)
-  glow(p, 275, 34, 256, 62, tint ? tint + '4e' : '#db945135', .55, .12)
-  glow(p, -407, -19, 150, 15, '#7cd3df59')
-  glow(p, 421, -22, 170, 12, '#efb97545')
-  if (!low) {
-    glow(p, -362, 40 + flicker, 181, 12, '#bcffff52', .49, -.123)
-    glow(p, -296, 72 + flicker, 246, 8, '#70d4f11d', .49, .015)
-    glow(p, 351, 21 + flicker, 147, 6, '#fff7c929', .5, .137)
-    glow(p, 320, 56, 19, 128, '#f7a46622', .6, -.33)
-    glow(p, -352, 56, 26, 147, '#8ef8ff28', .6, .17)
-  }
+  p.imageSmoothingQuality = 'high'
+  p.drawImage(image, left, top, right - left, bottom - top)
   p.restore()
+}
+
+/** The enamel plate under the beaker, then its shadow, then the light the liquid lets through. */
+export function contact(p: Pen, { cup, low }: View, tint: string | null) {
+  const level = (cup.surface - cup.bottom) * 1000 / cup.width
+  p.save()
+  p.globalCompositeOperation = 'multiply'
+  glow(p, -120, 18, 900, 176, '#5b71617a', .66)
+  glow(p, -30, 30, 720, 128, '#4f655680', .82)
+  p.restore()
+  const rx = 690, ry = 126, y = -44
+  oval(p, 0, y + 17, rx, ry, across(p, -rx, rx, [[0, '#8fa091'], [.3, '#b9c4b6'], [.8, '#dfe2d6'], [1, '#c7cdbf']]))
+  oval(p, 0, y, rx, ry, across(p, -rx, rx, [[0, '#dde3d8'], [.42, '#f4f4ec'], [1, '#fffdf4']]))
+  oval(p, 0, y, rx - 5, ry - 1, null, across(p, -rx, rx, [
+    [0, '#1f4582'], [.2, '#2a56a0'], [.46, '#234a8c'], [.72, '#3e6fba'], [.86, '#7ea2d6'], [.92, '#3363ad'], [1, '#234a8c'],
+  ]), 15)
+  oval(p, 0, y - 1, rx - 15, ry - 4, null, '#ffffffb8', 2)
+  // The well of the plate: shade under the near lip of light, brightness where it curves back up.
+  oval(p, 0, y + 4, 572, 97, down(p, y - 96, y + 101, [[0, '#c9d3c6'], [.2, '#e4e8de'], [.66, '#f6f6ef'], [1, '#ffffff']]), '#b7c3b5a0', 2)
+  for (const [a, r] of [[2.4, 7], [2.52, 4], [.62, 5]]) oval(p, Math.cos(a) * (rx - 6), y + Math.sin(a) * (ry - 1), r, r * .55, '#1b2730')
+  p.save()
+  p.globalCompositeOperation = 'multiply'
+  glow(p, -36, -52, 548, 92, '#51695a9c', .74)
+  glow(p, -270, -58, 420, 62, '#6f86747a', .6)
+  // Colour first, as a stain of light on the enamel.
+  const stain = tint ?? '#dfeadd'
+  const strength = clamp(-level / 560)
+  p.globalAlpha = strength
+  glow(p, -418, -62, 330, 62, stain + (tint ? 'f0' : '66'), .7, .02)
+  glow(p, -300, 18, 300, 34, stain + (tint ? '9c' : '30'), .6, -.03)
+  glow(p, 392, -20, 190, 34, stain + (tint ? '70' : '22'), .6, .05)
+  p.restore()
+  // The cylinder is a lens: the sun gathers into a bright fold on the side away from the window.
+  const clear = strength * (1 - .8 * clamp(cup.solid / .16))
+  if (clear > .02) {
+    p.save()
+    p.globalCompositeOperation = 'lighter'
+    p.globalAlpha = clear
+    glow(p, -520, -62, 118, 15, tint ? tint + '9a' : '#fff3c98a', .5, .05)
+    glow(p, -596, -56, 92, 24, tint ? tint + '52' : '#fff3c94a', .5, .05)
+    if (!low) glow(p, -488, -62, 46, 5, '#fffdf0e0', .5, .04)
+    p.restore()
+  }
 }
