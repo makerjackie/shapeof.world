@@ -30,6 +30,8 @@ function spread(list: number[][], least: number) {
     })
   }
 }
+/** Half a turn, so that the exchanged amino acids, both on the back of the molecule as it is filed, look at the eye. */
+const FACING = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI + 0.3)
 /** The way all fibres here run. */
 export const SLANT = 0.32
 
@@ -37,7 +39,7 @@ export class Packed {
   readonly group = new T.Group(); ready = false
   /** 0 before the partners come, 1 when all four chains are together. */ joined = 0
   /** How far the cell has filled up, how much of it has turned into fibres, how much oxygen there is. */
-  fill = 0; hooked = 0; oxygen = 1; /** Share of the molecules with the changed amino acid. */ share = 0
+  fill = 0; hooked = 0; oxygen = 1; /** Share of the molecules with the changed amino acid. */ share = 0; /** How far to each side the picture reaches: whatever lies beyond is not drawn. */ reach = { x: 1e4, y: 1e4 }; private outer: { shape: T.InstancedBufferGeometry; far: number[] } | null = null
   /** Turn of the first half, so that the chain from the ribosome goes on in it without a jump. */
   readonly lay = new T.Quaternion(); private middle = new T.Vector3()
   private uniforms = { uFill: { value: 0 }, uHook: { value: 0 }, uTight: { value: 0 }, uGold: { value: 0 }, uSixth: { value: [new T.Vector3(), new T.Vector3()] }, uDyes: { value: [dyes.alpha, dyes.beta, dyes.haem, dyes.gold].map(rgb) }, uGrow: { value: 1 } }
@@ -50,7 +52,7 @@ export class Packed {
     const dye = 'col = uDyes[int(mod(vTone, 3.))] * (.95 + .1 * hash1(vMore + vHue.x)); float hot = step(vHue.y + .001, uGold) * smoothstep(uWide + .12, uWide, min(length(vOwn - uSixth[0]), length(vOwn - uSixth[1]))); if (hot > .5) { col = uDyes[3]; open = 1.; }', head = 'uniform vec3 uDyes[4], uSixth[2]; uniform float uGold, uWide;'
     // ---- the one that is followed: alpha and beta of each half apart, so that they can come together
     const fine = small ? { step: 0.24, blur: 0.17, level: 1.3 } : { step: 0.15, blur: 0.135, level: 1 }, [alpha, beta, haem] = await Promise.all(['alpha', 'beta', 'haem'].map(only => growth.grow({ url, group: 'half', only, look: only === 'haem' ? { ...fine, level: 0.8 } : fine }))); if (this.gone) return
-    const own = pigment({ uniforms: { ...U, uWide: { value: 0.62 } }, head: `${head} uniform float uGrow;`, place: 'at -= out_ * (1. - uGrow) * .8; vId = 3000. + vTone + modelMatrix[3][0] * 0.;', dye }); this.bin.push(own)
+    const own = pigment({ uniforms: { ...U, uWide: { value: 0.62 } }, head: `${head} uniform float uGrow;`, place: 'at -= out_ * (1. - uGrow) * .35; vId = 3000. + vTone + modelMatrix[3][0] * 0.;', dye }); this.bin.push(own)
     for (const shape of [beta, alpha, haem, beta, alpha, haem]) { const m = new T.Mesh(shape, own); m.frustumCulled = false; m.matrixAutoUpdate = false; this.group.add(m); this.one.push(m) }
     // ---- all the others: each has a place where it drifts, and a seat in a fibre
     const random = rolls(5), homes: number[] = [], seats: number[] = [], turns: number[] = [], strand = plan.strand.map(Spot.of), dir = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), SLANT).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI / 2)), at = new T.Vector3(), turn = new T.Quaternion(), roll = new T.Quaternion(), axis = new T.Vector3(0, 0, 1), wide = small ? 130 : WIDE, high = HIGH
@@ -69,14 +71,16 @@ export class Packed {
     spread(list, 5.7)
     // The nearest home for every seat, roughly: both sorted along the same line through the slab.
     const key = (x: number, y: number) => Math.floor((x + wide) / 26) * 1000 + y, order = Array.from({ length: count }, (_, i) => i).sort((a, b) => key(seats[a * 4], seats[a * 4 + 1]) - key(seats[b * 4], seats[b * 4 + 1])); list.sort((a, b) => key(a[0], a[1]) - key(b[0], b[1]))
-    const near: number[] = [], away: number[] = [], room = (h: number[]) => Math.hypot(h[0], h[1], h[2] * 1.1) < 5.6; order.forEach((i, k) => { const h = list[Math.min(list.length - 1, Math.floor(k * list.length / count))]; homes[i * 4] = h[0]; homes[i * 4 + 1] = h[1]; homes[i * 4 + 2] = room(h) ? h[2] - 9 : h[2]; homes[i * 4 + 3] = random() * 900; ((Math.hypot(seats[i * 4], seats[i * 4 + 1]) < (small ? 26 : 42) && seats[i * 4 + 2] > -20) || (Math.hypot(h[0], h[1]) < (small ? 14 : 26) && h[2] > -24) ? near : away).push(i) })
+    const near: number[] = [], away: number[] = [], room = (h: number[]) => Math.hypot(h[0], h[1], h[2] * 1.1) < 5.6; order.forEach((i, k) => { const h = list[Math.min(list.length - 1, Math.floor(k * list.length / count))]; homes[i * 4] = h[0]; homes[i * 4 + 1] = h[1]; homes[i * 4 + 2] = room(h) ? h[2] - 9 : h[2]; homes[i * 4 + 3] = random() * 900; ((Math.hypot(seats[i * 4], seats[i * 4 + 1]) < (small ? 26 : 36) && seats[i * 4 + 2] > -20) || (Math.hypot(h[0], h[1]) < (small ? 14 : 22) && h[2] > -24) ? near : away).push(i) })
     const place = /* glsl */`float s = iHome.w, on = uHook * (1.15) - iSeat.w; on = clamp(on / .1, 0., 1.); on = on * on * (3. - 2. * on);
       vec3 u = vec3(hash1(s), hash1(s + 1.3), hash1(s + 2.7)); vec4 q = vec4(sqrt(1. - u.x) * sin(6.2832 * u.y), sqrt(1. - u.x) * cos(6.2832 * u.y), sqrt(u.x) * sin(6.2832 * u.z), sqrt(u.x) * cos(6.2832 * u.z)); float a = uTime * (.1 + .25 * hash1(s + 5.)); vec3 w = normalize(vec3(hash1(s + 3.), hash1(s + 4.), hash1(s + 6.)) - .5) * sin(a); float c = cos(a); q = vec4(w * q.w + q.xyz * c + cross(w, q.xyz), c * q.w - dot(w, q.xyz));
       q = dot(q, iTurn) < 0. ? -q : q; q = normalize(mix(q, iTurn, on)); vec3 home = iHome.xyz + vec3(sin(uTime * (.5 + hash1(s)) + s), sin(uTime * (.4 + hash1(s + 1.)) + s * 2.), sin(uTime * (.45 + hash1(s + 2.)) + s * 3.)) * .7;
       float size = smoothstep(0., .07, uFill * 1.1 - .55 * hash1(s + 11.) - .45 * clamp(length(iHome.xy) / 220., 0., 1.)); vec3 p = mix(home, iSeat.xyz, on); at = p + spin(q, at) * size; out_ = spin(q, out_); if (size < .02) at = vec3(0., 0., -900.); vHue = vec4(s, hash1(s + 9.), 0., 0.); vId = 9000. + mod(floor(s * 7.), 2000.) * 6. + mod(vMore, 6.);`
+    // The middle first, so that a close view can stop early.
+    const span = (i: number) => Math.min(Math.max(Math.abs(homes[i * 4]) / 1.6, Math.abs(homes[i * 4 + 1])), Math.max(Math.abs(seats[i * 4]) / 1.6, Math.abs(seats[i * 4 + 1]))); away.sort((a, b) => span(a) - span(b))
     const some = async (which: number[], look: { step: number; blur: number; level: number }, spot: number) => {
       const shape = await growth.grow({ url, group: 'half', whole: true, copies: two, look }); if (this.gone) return
-      const g = new T.InstancedBufferGeometry(); g.index = shape.index; for (const k of Object.keys(shape.attributes)) g.setAttribute(k, shape.getAttribute(k)); const pick = (from: number[]) => new T.InstancedBufferAttribute(new Float32Array(which.flatMap(i => from.slice(i * 4, i * 4 + 4))), 4); g.setAttribute('iHome', pick(homes)); g.setAttribute('iSeat', pick(seats)); g.setAttribute('iTurn', pick(turns)); g.instanceCount = which.length
+      const g = new T.InstancedBufferGeometry(); g.index = shape.index; for (const k of Object.keys(shape.attributes)) g.setAttribute(k, shape.getAttribute(k)); const pick = (from: number[]) => new T.InstancedBufferAttribute(new Float32Array(which.flatMap(i => from.slice(i * 4, i * 4 + 4))), 4); g.setAttribute('iHome', pick(homes)); g.setAttribute('iSeat', pick(seats)); g.setAttribute('iTurn', pick(turns)); g.instanceCount = which.length; if (which === away) this.outer = { shape: g, far: which.map(span) }
       const m = pigment({ uniforms: { ...U, uWide: { value: spot } }, attrs: 'in vec4 iHome, iSeat, iTurn;', head: `${head} uniform float uFill, uHook;`, place, dye }), mesh = new T.Mesh(g, m); mesh.frustumCulled = false; this.group.add(mesh); this.crowd.push(mesh); this.bin.push(g, m)
     }
     await some(near, small ? { step: 0.46, blur: 0.32, level: 2.3 } : { step: 0.36, blur: 0.27, level: 1.9 }, 0.8); await some(away, small ? { step: 1.35, blur: 0.8, level: 7.5 } : { step: 1.15, blur: 0.68, level: 6 }, 1.1); this.ready = true
@@ -84,13 +88,14 @@ export class Packed {
   /** `from` is where the chain hangs above the ribosome, seen from here. */
   step(dt: number, time: number, from: T.Vector3, still: boolean) {
     const U = this.uniforms, k = 1 - Math.exp(-dt * 2); U.uFill.value = this.fill; const goal = this.share === 1 ? this.hooked : 0; U.uHook.value = still || dt > 0.5 ? goal : U.uHook.value + clamp(goal - U.uHook.value, -dt * 0.5, dt * 0.5); U.uGold.value = this.share; U.uTight.value = mix(U.uTight.value, 1 - this.oxygen, k)
+    if (this.outer) { const { shape, far } = this.outer, most = Math.max(this.reach.x / 1.6, this.reach.y); let a = 0, b = far.length; while (a < b) { const m = (a + b) >> 1; if (far[m] <= most) a = m + 1; else b = m } shape.instanceCount = a }
     for (const m of this.crowd) m.visible = this.fill > 0; if (!this.one.length) return
     const j = this.joined, D = this.poses.deoxy, O = this.poses.oxy, mate = soft((j - 0.1) / 0.34), pair = soft((j - 0.5) / 0.4), show = j > 0 && U.uHook.value < 0.02 || (j > 0 && U.uHook.value < 0.06); U.uGrow.value = soft(j / 0.1)
     // While it is being put together it turns from the way it hung to its own.
     this.one.forEach((m, i) => {
       m.visible = show && (i === 0 || j > 0.1); if (!m.visible) return; const half = i < 3 ? 0 : 1, kind = i % 3, s = this.a.copy(D[half]).toward(O[half], 1 - U.uTight.value), v = this.p.set(0, 0, 0)
-      if (kind) { const off = 1 - (half ? 1 : mate); v.set(-14 * off, 7 * off + (kind === 2 ? 5 * off : 0), 7 * off) } if (half) v.add(this.w.set(20, 5, 8).multiplyScalar(1 - pair))
-      s.p.add(v); const whole = this.whole.setFromAxisAngle(this.w.set(0.2, 1, 0.1).normalize(), Math.sin(time * 0.3) * 0.25 * soft(j * 2 - 1)), start = soft(j / 0.55); this.turned.copy(this.lay).slerp(whole, start); s.q.premultiply(this.turned); s.p.sub(this.w.copy(this.middle).multiplyScalar(1 - pair)).applyQuaternion(this.turned).add(this.w.copy(from).multiplyScalar(1 - soft(j))); s.matrix(m.matrix); m.matrixWorldNeedsUpdate = true
+      if (kind) { const off = 1 - (half ? 1 : mate); v.set(14 * off, 7 * off + (kind === 2 ? 5 * off : 0), -7 * off) } if (half) v.add(this.w.set(-20, 5, -8).multiplyScalar(1 - pair))
+      s.p.add(v); const whole = this.whole.setFromAxisAngle(this.w.set(0.2, 1, 0.1).normalize(), Math.sin(time * 0.3) * 0.25 * soft(j * 2 - 1)).multiply(FACING), start = soft(j / 0.55); this.turned.copy(this.lay).slerp(whole, start); s.q.premultiply(this.turned); s.p.sub(this.w.copy(this.middle).multiplyScalar(1 - pair)).applyQuaternion(this.turned).add(this.w.copy(from).multiplyScalar(1 - soft(j))); s.matrix(m.matrix); m.matrixWorldNeedsUpdate = true
     })
   }
   private p = new T.Vector3(); private w = new T.Vector3(); private a = new Spot(); private whole = new T.Quaternion(); private turned = new T.Quaternion()
