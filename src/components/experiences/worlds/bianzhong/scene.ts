@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Fine } from '~/lib/fine-screen'
-import { Lens, TILT, axis, castOffset, castSize, soft } from './camera'
+import { Lens, TILT, axis, castOffset, castSize, portrait, soft } from './camera'
 import { Ensemble } from './ensemble'
 import { Grinding, groove } from './grinding'
 import { SEATS } from './layout'
@@ -47,6 +47,9 @@ export class BellScene {
   private h = 0
   private pose = start('hear')
   private calm = false
+  private answering = false
+  private lastKey = -1
+  private keyTime = -1e5
   private first = true
   // The opening poster probes the canvas every 64 ms and verifies the
   // next frame. WebGL can discard the drawing buffer after compositing.
@@ -64,8 +67,8 @@ export class BellScene {
     private readonly pins: Targets,
   ) {
     this.gl = new T.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' })
-    this.room = hall(art)
     this.metal = bronze(art)
+    this.room = hall(art,this.metal.uniforms.stone.value,this.lens.forge)
     this.pivot.renderOrder = 2
     this.scene.add(this.room.mesh,this.pivot)
     for (const part of art.body) this.pivot.add(new T.Mesh(part,this.metal.material))
@@ -81,10 +84,22 @@ export class BellScene {
 
   prepare(act: Act) {
     if (act==='cast' && !this.mould) {
-      return this.castingLoad ??= this.art.loadMould().then(geometry=>{
-        if (this.disposed) { geometry.dispose(); return }
-        this.mould = new Mould(geometry,this.art.depth,this.metal.uniforms.stone.value)
-        this.pivot.add(this.mould.mesh)
+      return this.castingLoad ??= this.art.loadMould().then(([geometry,room])=>{
+        if (this.disposed) { geometry.dispose(); room.dispose(); return }
+        const mould=new Mould(geometry,this.art.depth,this.metal.uniforms.stone.value,room)
+        try {
+          // The clay is first visible halfway through the move. Link its
+          // shader and upload the workshop before the camera starts.
+          this.gl.compile(mould.mesh,this.camera,this.scene)
+          this.gl.initTexture(room)
+          for (const program of this.gl.info.programs ?? []) program.getUniforms()
+        } catch (error) {
+          mould.dispose()
+          throw error
+        }
+        this.mould=mould
+        this.room.uniforms.workshop.value=room
+        this.pivot.add(mould.mesh)
       })
     }
     if ((act==='play' || act==='rack') && !this.ensemble) {
@@ -104,10 +119,15 @@ export class BellScene {
     }
   }
 
-  select(selection: Turn, reduced: boolean, performing: boolean) {
+  select(selection: Turn, reduced: boolean, performing: boolean, answering: boolean) {
+    // With no camera move, the first note can arrive before React
+    // commits the title change. Clear the marker only on leaving playback.
+    if (this.answering && !answering) this.lastKey=-1
+    this.answering=answering
+    if (reduced) this.lens.stop(true)
     this.lens.listen(performing,this.first || reduced)
     this.lens.select(selection.act,this.first || reduced)
-    if (selection.when!==this.pose.when || selection.act!==this.pose.act) {
+    if (selection.when!==this.pose.when || selection.act!==this.pose.act || selection.opened!==this.pose.opened) {
       this.changed = performance.now()
       this.carry.copy(this.metal.uniforms.deflection.value)
       this.wasSide = this.metal.uniforms.side.value
@@ -201,7 +221,7 @@ export class BellScene {
     el.style.transform = `translate3d(${(p.x+dx).toFixed(2)}px,${(p.y+dy).toFixed(2)}px,0)`
   }
 
-  private placePins(age: number) {
+  private placePins(age: number,now: number) {
     const { x:a,y:b } = this.metal.uniforms.deflection.value
     const { act,round } = this.pose
     this.screen.clear()
@@ -217,7 +237,10 @@ export class BellScene {
       const y = span<25 ? Math.max(0,19-(points[1].y-points[0].y)/2) : 0
       STRIKES.forEach((strike,j)=>{
         const sign = j===0 ? -1 : 1
-        this.pin(`key${pitchKey(i,strike)}`,points[j],soft((this.lens.mix.play-.72)/.28),sign*x,sign*y)
+        const key=pitchKey(i,strike)
+        const echo=key===this.lastKey ? (this.calm ? 1 : 1-soft((now-this.keyTime-112)/391)) : 0
+        const opacity=this.answering ? .224+.776*echo : 1
+        this.pin(`key${key}`,points[j],soft((this.lens.mix.play-.72)/.28)*opacity,sign*x,sign*y)
       })
     })
     if (act==='hear' || act==='see' || act==='round') {
@@ -233,7 +256,19 @@ export class BellScene {
     if (act==='tune') {
       this.pin('stone',this.at(this.grinding.centre.toArray()),soft((this.lens.mix.tune-.71)/.29))
     }
-    if (act==='cast') this.pin('cast',this.at([0,.681,.353]),this.lens.mix.cast)
+    if (act==='cast') this.pin('cast',this.at([0,.681,.353]),this.lens.mix.cast*(this.mould?.pin ?? 0))
+  }
+
+  walk(wait: number) {
+    if (this.calm || !portrait(this.w,this.h)) return 0
+    const lead=wait ? 2200 : 1390
+    this.lens.follow(performance.now()+lead)
+    this.wake()
+    return lead
+  }
+
+  stopWalk() {
+    this.lens.stop()
   }
 
   slide(dx: number) {
@@ -243,6 +278,10 @@ export class BellScene {
 
   illuminate(row: number,strike: Strike,force: number,follow=false) {
     if (follow) this.lens.revealKey(SEATS[row-1].x)
+    if (this.pose.act==='play') {
+      this.keyTime=performance.now()
+      this.lastKey=pitchKey(PLAYABLE.findIndex(key=>key.row===row),strike)
+    }
     this.ensemble?.strike(row,performance.now(),strike,force,this.calm)
     this.wake()
   }
@@ -256,6 +295,10 @@ export class BellScene {
     this.ensemble?.reset()
     this.initialFrames = 14
     this.wake()
+  }
+
+  get compactKeys() {
+    return this.w<625 && portrait(this.w,this.h)
   }
 
   get pushDistance() {
@@ -319,27 +362,34 @@ export class BellScene {
     this.hit(struck ?? FACE,age,face,side)
     this.grinding.draw(stone,filed,now,soft((mix.tune-.58)/.42),this.calm,this.gl.getPixelRatio())
     u.abrasive.value.copy(this.grinding.centre)
-    const splitting = this.mould?.draw(now,this.pose.opened,mix.cast,u.eye.value,this.calm,act==='cast')
-    u.hot.value = soft((mix.cast-.24)/.72)
-    this.room.uniforms.heat.value = u.hot.value
+    const casting = this.mould?.draw(now,this.pose.opened,mix.cast,u.eye.value,this.calm,act==='cast',
+      this.lens.forge.z*this.w/this.h,this.changed)
+    const room = this.room.uniforms
+    room.foundry.value = u.foundry.value = soft((mix.cast-.24)/.72)
+    // The glow belongs to the foundry. Let the clay close before it
+    // shows through the seams and lose the heat as we leave the shop.
+    u.hot.value = (this.mould?.heat.value ?? 0)*soft((mix.cast-.618)/.354)
+    u.aligning.value = act==='cast' ? this.mould?.aligning ?? 0 : 0
+    room.heat.value = u.hot.value*(this.mould?.exposure.value ?? 0)
+    room.air.value = this.mould?.air.value ?? 0
     const weight = mix.rack+mix.play
     const enter = soft((weight-.16)/.334)
-    const ringing = this.ensemble?.draw(this.gl,this.camera,now,weight,mix.play,this.calm,enter,this.lens.casting)
+    const ringing = this.ensemble?.draw(this.gl,this.camera,now,weight,mix.play,this.calm,enter,this.lens.casting,this.lens.travelling)
     this.room.uniforms.veil.value = 1-enter
     this.room.mesh.visible = enter<1
     this.pivot.visible = enter<1
-    this.placePins(age)
+    this.placePins(age,now)
     this.gl.render(this.scene,this.camera)
     this.fine.show(this.gl)
     if (this.calm) return false
     // Use the pause after the core falls. This only prepares the next
     // view offscreen. Direct links and fast navigation can still request it.
-    if (act==='cast' && this.pose.opened!==null && !splitting && !moving &&
+    if (act==='cast' && this.pose.opened!==null && this.mould?.settled && !moving &&
       this.initialFrames<=1 && !this.rackLoad) {
       void this.prepare('rack')?.catch(()=>{ this.rackLoad=undefined })
     }
     const duration = struck && act==='see' ? 3*SLOWDOWN/HZ[struck] : 1.8
-    return age<duration || ringing || splitting || moving || now-filed<680
+    return age<duration || ringing || casting || moving || now-filed<680
   }
 
   private paint = (now: number) => {

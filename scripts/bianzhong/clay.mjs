@@ -15,7 +15,7 @@ function surface(p,wear=0,u=0,v=0,zone=0,relief=0) {
   return {p,kind:16+piece,wear,u,v,angle:0,h:1,ao:zone/15,sun:relief}
 }
 
-const latitudes=[0,.207,.448,.617,.778,.931,1]
+const latitudes=[0,.162,.471,.617,.778,.924,1]
 const stations=[-pi/2,-1.087,-.685,-.264,.264,.685,1.087,pi/2]
 function wall(a,h,inset){
   const {x,y,z}=profile(a,h,inset)
@@ -27,16 +27,17 @@ function wall(a,h,inset){
 for(let half=0;half<2;half++) for(let row=0;row<6;row++) for(let col=0;col<7;col++){
   const plug=row>=2 && row<=4 && col!==3, base=pi*half
   const h0=latitudes[row], h1=latitudes[row+1]
-  const a0=stations[col], a1=stations[col+1]
+  const edges=row===5 ? [-pi/2,-1.19,-.807,-.427,.427,.807,1.19,pi/2] : stations
+  const a0=edges[col], a1=edges[col+1]
   const h=plug?[.536,.698,.860][row-2]:(h0+h1)*.5
   const index=Math.abs(3-col)-1
   const a=plug?Math.sign(col-3)*([.47,.868,1.278][index]+(4-row)*.012*(1-index/2)):(a0+a1)*.5
   const speed=wall(a+.001,h,0).distanceTo(wall(a-.001,h,0))/.002
   const rough=(u,v)=>.0021*Math.sin(173*u+92*v)+.0019*Math.sin(36*u-107*v)
   function at(A,H,d) {
-    const w=wall(A+base,Math.min(1,Math.max(0,H)),.005)
+    const w=wall(A+base,Math.min(1,Math.max(0,H)),.003)
     const {nx,nz}=profile(A+base,H)
-    const offset=d*(.071+(.027*Math.min(1,Math.max(0,(H-.31)*8)))+.006*sin(13*A+9*H))
+    const offset=d*(.057+(.041*Math.min(1,Math.max(0,(H-.31)*8)))+.006*sin(13*A+9*H))
     // The wall meets on the two ridges even where the normal changes quickly.
     w.x+=offset*nx
     w.z+=offset*nz
@@ -57,8 +58,14 @@ for(let half=0;half<2;half++) for(let row=0;row<6;row++) for(let col=0;col<7;col
     const r=plug?.049:.00001
     const L=a+r*x/speed, D=h+r*y
     const jitter=.017*sin(i*3.7+piece*13)*Math.min(1,k*4)
-    const A=L+((a0+a1)*.5+x/f*(a1-a0)*.5-L)*(k+jitter)
-    const H=D+((h0+h1)*.5+y/f*(h1-h0)*.5-D)*(k+jitter)
+    let A=L+((a0+a1)*.5+x/f*(a1-a0)*.5-L)*(k+jitter)
+    let H=D+((h0+h1)*.5+y/f*(h1-h0)*.5-D)*(k+jitter)
+    // Follow the cheeks round the arch. Adjacent pieces share these seams.
+    if(row<=1) {
+      const t=Math.min(1,Math.max(0,(.471-H)*8))
+      A+=t*(.034*sin(6*A+8*H)-.019*cos(10*A))*cos(A)
+      H+=t*Math.min(1,H*13)*(.009*sin(9*A)+.013*cos(14*A+5*H))
+    }
     const p=at(A,H,d+rough(A,H)*d*16)
     return surface(p,wear,A/pi+.5,1-p.y,zone,relief)
   })

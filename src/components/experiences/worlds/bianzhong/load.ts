@@ -20,6 +20,7 @@ import rails from './art/rails.bin?url'
 import timber from './art/room.bin?url'
 import lacquer from './art/lacquer.webp?url'
 import clay from './art/clay.bin?url'
+import foundry from './art/foundry.webp?url'
 import hall from './art/hall.webp?url'
 import carving from './art/cast-height.webp?url'
 import gold from './art/gold-mask.webp?url'
@@ -138,7 +139,7 @@ export async function loadCasting(signal: AbortSignal) {
   }
 
   return {
-    body, wood, room, depth, wire, loadRack, loadMould:()=>part(clay),
+    body, wood, room, depth, wire, loadRack, loadMould:()=>Promise.all([part(clay),loader.loadAsync(foundry)]),
     dispose() {
       for (const mesh of body) mesh.dispose()
       wood.dispose()

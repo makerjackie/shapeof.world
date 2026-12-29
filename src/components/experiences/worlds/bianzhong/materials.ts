@@ -1,5 +1,7 @@
 import * as T from 'three'
+import { glints } from './foundry'
 import type { Casting } from './load'
+import backdrop from './backdrop.frag.glsl?raw'
 import vertexShader from './metal.vert.glsl?raw'
 import fragmentShader from './metal.frag.glsl?raw'
 
@@ -26,15 +28,20 @@ export function bronze(casting: Casting) {
     depthMap: { value: casting.depth }, inlayMap: { value: casting.wire },
     stone: { value: noise() }, woodToBell: { value: new T.Matrix4() },
     eye: { value: new T.Vector3() }, deflection: { value: new T.Vector2() },
-    abrasive: { value:new T.Vector3() }, polish: { value: 0 }, ground: { value: 0 }, hot: { value: 0 }, roundness: { value: 0 },
+    abrasive: { value:new T.Vector3() }, polish: { value: 0 }, ground: { value: 0 }, roundness: { value: 0 },
+    aligning: { value:0 }, glints: { value:glints }, foundry: { value:0 }, hot: { value: 0 },
     study: { value: 0 }, side: { value: 0 }, impact: { value: new T.Vector4(0,0,0,10) },
   }
   const material = new T.ShaderMaterial({ vertexShader, fragmentShader, uniforms })
   return { material, uniforms, dispose() { uniforms.stone.value.dispose(); material.dispose() } }
 }
 
-export function hall(casting: Casting) {
-  const uniforms = { room: { value: casting.room }, veil:{ value:1 }, heat: { value:0 }, aspect: { value: 1 }, study: { value: 0 } }
+export function hall(casting: Casting, stone: T.Data3DTexture, forge: T.Vector3) {
+  const uniforms = {
+    room:{ value:casting.room }, veil:{ value:1 }, aspect:{ value:1 }, study:{ value:0 },
+    workshop:{ value:casting.room }, stone:{ value:stone }, forge:{ value:forge },
+    foundry:{ value:0 }, heat:{ value:0 }, air:{ value:0 },
+  }
   const material = new T.ShaderMaterial({
     uniforms, depthWrite: false, depthTest: false,
     // Composite the defocused room between the wide set and the hero.
@@ -46,25 +53,7 @@ export function hall(casting: Casting) {
         screenPos=uv;
         gl_Position=vec4(position.xy,.9999,1.);
       }`,
-    fragmentShader: `
-      uniform sampler2D room;
-      uniform float aspect, study, heat, veil;
-      varying vec2 screenPos;
-      void main() {
-        vec2 st=screenPos;
-        vec2 crop=min(vec2(1.),vec2(aspect/1.6,1.6/aspect));
-        vec2 focus=vec2(mix(.80,.5,crop.x),.50);
-        vec2 q=(st-.5)*crop*(1.-.166*study)+focus+vec2(-.038,.074)*study;
-        vec3 color=texture2D(room,clamp(q,.001,.999)).rgb;
-        float edge=dot(st-.5,st-.5);
-        float shade=mix(smoothstep(.65,.93,st.y),1.-smoothstep(.14,.56,st.x),step(.91,aspect));
-        color*=1.-.69*edge-.42*shade;
-        color*=.88-.25*study;
-        vec2 coal=(st-vec2(mix(.5,.668,step(.91,aspect)),.46))*vec2(aspect,1.);
-        color*=1.-.74*heat;
-        color+=vec3(.38,.062,.018)*heat*exp(-2.88*length(coal*vec2(1.35,.82)));
-        gl_FragColor=vec4(color,veil);
-      }`,
+    fragmentShader: backdrop,
   })
   const mesh = new T.Mesh(new T.PlaneGeometry(2,2), material)
   mesh.frustumCulled = false

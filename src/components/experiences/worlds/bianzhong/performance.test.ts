@@ -5,7 +5,7 @@ import {
   BELL, FACE, HZ, SIDE, START_CENTS, circularPoint, circularRadius, filedPair,
   grind, intensity, rim, roundPair, shape,
 } from './model'
-import { ACTS, LIMIT, keyOf, pack, place, readTurn, share, start, unpack, type Turn } from './performance'
+import { ACTS, LIMIT, Take, keyOf, pack, place, readTurn, share, start, unpack, type Turn } from './performance'
 import { CALL, CHIMES, PLAYABLE, SWEEP } from './register'
 import { impulse, partials } from './sound'
 
@@ -173,3 +173,36 @@ describe('link to a moment or performance',()=>{
   })
 })
 
+describe('answering a player',()=>{
+  it('echoes the newest phrase only and preserves all of the original strikes in the link',()=>{
+    const take=new Take()
+    expect(take.pending).toBe(0)
+    take.append(4,.6,123)
+    expect(take.pending).toBe(1)
+    take.append(2,.8,567)
+    expect(take.pending).toBe(2)
+    const first=take.finish()
+    expect(take.pending).toBe(0)
+    expect(first).toEqual([{key:4,ms:0,force:.6},{key:2,ms:444,force:.8}])
+    expect(take.finish()).toEqual([])
+    take.append(1,.531,8533)
+    take.append(9,.922,8958)
+    expect(take.finish()).toEqual([{key:1,force:.531,ms:0},{key:9,force:.922,ms:425}])
+    // The recorded gap excludes the time spent waiting for a reply.
+    expect(take.notes.map(n=>n.ms)).toEqual([0,444,1314,1739])
+    const restored=new Take(unpack(decodeShareState(encodeShareState(pack(take.notes)))))
+    expect(restored.notes.map(n=>n.key)).toEqual([4,2,1,9])
+    expect(restored.finish()).toEqual([])
+    restored.append(6,.614,0)
+    expect(restored.finish()).toEqual([{key:6,force:.614,ms:0}])
+  })
+
+  it('retains simultaneous touches and stops appending at the 120-note limit',()=>{
+    const take=new Take()
+    for(let i=0;i<LIMIT;i++) expect(take.append(i%10,.8,50*Math.floor(i/2))).toBe(true)
+    expect(take.append(5,1,9387)).toBe(false)
+    expect(take.notes[0].ms).toBe(take.notes[1].ms)
+    expect(take.finish()).toHaveLength(LIMIT)
+    expect(take.finish()).toEqual([])
+  })
+})

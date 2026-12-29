@@ -110,3 +110,30 @@ export function readTurn(input: Record<string,string>): Turn {
   return t
 }
 
+/** Separate the phrase just played from the whole take saved in the link.
+ * Only a physical strike appends a note. Rests within a phrase are exact.
+ * Listening back and reopening a link never insert that delay into the take. */
+export class Take {
+  private first: number
+  private last?: number
+  constructor(public notes: Note[]=[]) { this.first=notes.length }
+
+  get pending() { return this.notes.length-this.first }
+
+  append(key: number,force: number,now: number) {
+    if (this.notes.length>=LIMIT) return false
+    const gap=this.last===undefined ? 870 : Math.max(0,Math.min(81915,now-this.last))
+    const ms=this.notes.length ? this.notes[this.notes.length-1].ms+gap : 0
+    this.notes=[...this.notes,{key,force,ms}]
+    this.last=now
+    return true
+  }
+
+  finish() {
+    const start=this.first
+    this.last=undefined
+    this.first=this.notes.length
+    return this.notes.slice(start).map(n=>({...n,ms:n.ms-this.notes[start].ms}))
+  }
+}
+

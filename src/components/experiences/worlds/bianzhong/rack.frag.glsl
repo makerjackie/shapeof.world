@@ -7,7 +7,7 @@ uniform sampler2D sunDepth;
 uniform vec4 lamps[10];
 uniform vec3 lower[10];
 uniform vec3 eye;
-uniform float clock, hero, closeUp;
+uniform float clock, closeUp, walking;
 varying vec3 pos, world, norm, shadePos, chime;
 varying vec4 brush;
 varying vec2 atlas;
@@ -125,24 +125,25 @@ vec3 lacquer(){
 }
 
 void main(){
-  if (abs(chime.x-hero)<.5) discard;
   float type=floor(brush.x+.5);
   // A high, distant view can look past the eaves. Only the back of the
   // hall is on the sightline to the bells in that case.
-  if(type>21.5 && world.y>3.5 && world.z>-.9 && world.x> -4.) discard;
+  float high=smoothstep(4.4,8.4,eye.y);
+  if(type>21.5 && world.y>3.5 && world.z>-.9-2.37*high && world.x> -4.-1.168*high) discard;
   vec3 n=normalize(norm)*(gl_FrontFacing?1.:-1.);
   vec3 v=normalize(eye-world);
-  float shadow=castShadow(sat(dot(n,key)));
-  if(type>20.5 && type<21.5){
-    gl_FragColor=vec4(finishColor(floorboards(n,v,shadow)),1.);
-    return;
-  }
+  float exposure=mix(1.4142,1.,closeUp);
   if(type>23.5 && type<24.5){
-    gl_FragColor=vec4(finishColor(screenLight()),1.);
+    gl_FragColor=vec4(finishColor(screenLight()*exposure),1.);
     return;
   }
   if(type>26.5){
     gl_FragColor=vec4(1.,.976-.41*atlas.y,.82-.61*atlas.y,1.);
+    return;
+  }
+  float shadow=castShadow(sat(dot(n,key)));
+  if(type>20.5 && type<21.5){
+    gl_FragColor=vec4(finishColor(floorboards(n,v,shadow)*exposure),1.);
     return;
   }
   bool bell=type<7.5;
@@ -225,13 +226,27 @@ void main(){
     color+=vec3(.76,.364,.1)*pow(sat(atlas.y),8.)*wear;
     color+=vec3(.117,.053,.015)*pow(1.-sat(dot(n,v)),3.);
   }
+  if(type==18. || (type==17. && pos.y>.235 && pos.y<=1. && abs(pos.x)<.3)) {
+    // Warm bounce at the six supports, strongest on the planes of the
+    // cheeks and fingers directly beneath the beam. The eye sockets and
+    // the mouth are separate recessed surfaces.
+    float lightSide=sat(dot(n,normalize(vec3(.45,.08,.92))));
+    float facing=sat(dot(n,v));
+    float upturned=type==18. ? 1. : .56*smoothstep(.24,.732,pos.y);
+    vec3 bounce=vec3(1.,.678,.348)*(.032+.219*lightSide*lightSide+.053*facing);
+    float copper=(.35+.9*grain)*(.38+wear);
+    color+=bounce*upturned*(.118+.882*occ)*copper*(1.-.82*stain);
+    color+=vec3(.135,.108,.068)*wear*pow(facing,3.)*occ;
+    color+=sun*.53*light(r,normalize(vec3(.63,.36,.756)),8.5)*copper*occ*upturned;
+  }
+  if(type==20.)color*=.21;
   if(bell) {
     float depth=world.z*.38+abs(world.x)*.016;
     float amount=1.-.31*sat(depth);
     color*=amount*(type==1. ? .216 : 1.);
     color=mix(color,vec3(1.14,.693,.216)*(.79+.77*direct),sat(gold*1.46));
     float t=max(0.,clock-chime.y);
-    float heat=abs(chime.z)*exp(-t*(8.1-2.36*closeUp));
+    float heat=abs(chime.z)*exp(-t*(8.1-2.36*closeUp-2.34*walking));
     float accent=light(n,normalize(vec3(.14,.31,.93)),3.8);
     // The reflected light is strongest at the actual antinode that was struck.
     vec3 origin=chime.z<.0 ? vec3(.244,.201,.187) : vec3(0.,.245,.287);
@@ -241,6 +256,18 @@ void main(){
     float local=(.34+.66*occ)*(.25+1.13*wear+.49*grain);
     float wide=(.146+1.5*accent+.76*direct+wear)*(.31+.86*local);
     float near=(.21*accent+.74*sheen+.42*direct+.16*wear)*local;
+    if(max(walking,high)>.0) {
+      // A moving graze across the actual relief. On the short return,
+      // the normal of the decorated face points along X instead of Z.
+      bool shortArm=row<6.5 || (row>19.5 && row<30.5) || (row>52.5 && row<55.5);
+      vec3 lamp=shortArm ? vec3(.763,.419,.492) : vec3(-.492,.419,.763);
+      float sweep=light(n,lamp,4.3)+light(r,lamp,6.)*.87;
+      float cut=(.21+.84*occ)*(1.-.52*stain)*(.56+wear+grain*.5);
+      float pool=(.132+1.45*sweep+.338*wear+.412*sat(dot(n,v)))*cut;
+      wide=mix(wide,pool,walking);
+      color+=vec3(1.,.557,.177)*heat*walking*2.*exp(-8.*dist);
+      color+=vec3(.995,.713,.414)*max(walking,high*.71)*cut*(.032+.176*sweep)*(shortArm?1.:.55);
+    }
     color+=vec3(1.,.476,.121)*heat*mix(wide,near,closeUp);
     color+=vec3(1.,.624,.189)*heat*closeUp*(4.21*exp(-14.*dist)+1.38*exp(-71.*abs(dist-t*.55)))*(.53+.47*local);
     color+=vec3(.38,.154,.036)*heat*pow(1.-sat(dot(n,v)),2.);
@@ -251,6 +278,6 @@ void main(){
   // off towards the short arm, away from the opening in the woodwork.
   if(timber)color*=.23+.39*top+.125*spot.x;
   if(bell)color*=.84+.15*smoothstep(-2.,.3,world.x);
-  gl_FragColor=vec4(finishColor(color),1.);
+  gl_FragColor=vec4(finishColor(color*exposure),1.);
 }
 

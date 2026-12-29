@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'bianzhong',
-  publication: 'making',
+  publication: 'public',
   audioPolicy: 'world-owned-with-site-mute',
   title: '一钟双音',
   poster: '/assets/posters/bianzhong.webp',
@@ -118,14 +118,20 @@ export default {
     {
       label: '换一口钟看铸造',
       labelEn: 'A different bell in the mould',
-      body: '拆范时换成同组一号钟。记载中的 126 块包括外范和内芯。具体分法和脱范过程是示意。镜头从它退开，能见到上层 19 件钮钟、中下层 45 件甬钟和楚王所赠的 1 件镈。',
-      bodyEn: 'For casting we switch to the first bell in the same group. The count of 126 includes the cores. The divisions and removal are illustrative. Pull back to see 19 bells with loops, 45 with long handles and a single bo bell given by the king of Chu.',
+      body: '拆范时换成同组一号钟。记载中的 126 块包括外范和内芯。四块陶范放大后翻过来，凹下的纹路正对着钟身上凸起的花纹。分块和脱范过程是示意，铜色的变化也加快了。',
+      bodyEn: 'For casting we switch to the first bell in the same group. The count of 126 includes the cores. Four pieces turn towards you, enlarged so you can match their grooves to the raised patterns on the bell. The divisions and removal are illustrative, and the cooling is sped up.',
+    },
+    {
+      label: '一路听过去',
+      labelEn: 'Listening along the frame',
+      body: '上层有 19 件钮钟，中下层有 45 件甬钟和楚王所赠的 1 件镈。相近的音可能隔着好几米。全景按音高从低到高奏一遍。竖屏镜头沿着八组钟走近听，每组都从低到高，最后退回全景。',
+      bodyEn: 'There are 19 bells with loops on the top tier, 45 with long handles below and one bo bell given by the king of Chu. Neighbouring pitches can be metres apart. In the wide view the notes rise from lowest to highest. In portrait mode the camera visits each of the eight groups in turn. Listen for the rising notes in each group before the camera pulls back.',
     },
     {
       label: '接着奏',
       labelEn: 'Playing the bells',
-      body: '开头十个音是为这里写的。中层第三组六至十号钟，从左到右按 A S D F G 敲正中，按 Q W E R T 敲旁边。按住 Shift 轻敲。分享链接只记下你弹的音、力度和间隔，最多 120 个音。',
-      bodyEn: 'The ten opening notes were composed for this scene. From left to right, play the centres of bells M3-6 to M3-10 with A S D F G and their sides with Q W E R T. Hold Shift for softer notes. The link stores up to 120 of your notes, with timing and dynamics.',
+      body: '开头十个音是为这里写的。中层第三组六至十号钟，从左到右按 A S D F G 敲正中，按 Q W E R T 敲旁边。按住 Shift 轻敲。敲两个音以上，停一停，钟会把刚才那一句奏回来。重放和分享保留你敲的全部音符、力度和间隔，最多 120 个音。',
+      bodyEn: 'The ten opening notes were composed for this scene. From left to right, play the centres of bells M3-6 to M3-10 with A S D F G and their sides with Q W E R T. Hold Shift for softer notes. After two or more notes, pause to hear the bells answer. Replay or share your whole performance, up to 120 notes with timing and dynamics.',
     },
   ],
   presentation: 'full-bleed',

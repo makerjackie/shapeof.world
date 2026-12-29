@@ -5,10 +5,11 @@ import { useWorldReducedMotion } from '~/lib/world-motion'
 import { soft } from './camera'
 import { loadCasting } from './load'
 import { FACE, SIDE, START_CENTS, filedPair, grind, type Strike } from './model'
-import { LIMIT, mark, place, readTurn, start, unpack, type Act, type Note, type Turn } from './performance'
+import { Take, mark, place, readTurn, start, unpack, type Act, type Note, type Turn } from './performance'
 import { CALL, PLAYABLE, SWEEP, type Bell } from './register'
 import { BellScene, LEAD, type Mark, type Targets } from './scene'
 import { BronzeVoice } from './sound'
+import { END, WALK } from './tour'
 
 type Playing = 'call' | 'answer' | 'sweep' | null
 
@@ -18,6 +19,9 @@ export function useChimes() {
   const reduced = useWorldReducedMotion()
   const [turn,setTurn] = useState(()=>readTurn(input))
   const [recording,setRecording] = useState<Note[]>(()=>turn.act==='play' ? unpack(input) : [])
+  const take = useRef(new Take(recording))
+  const [offer,setOffer] = useState(recording.length>0)
+  const [walk,setWalk] = useState(false)
   const [playing,setPlaying] = useState<Playing>(null)
   const [ready,setReady] = useState(false)
   const [failed,setFailed] = useState(false)
@@ -29,7 +33,6 @@ export function useChimes() {
   const tween = useRef(0)
   const visit = useRef(0)
   const current = useRef(turn)
-  const lastNote = useRef(0)
   const previousTap = useRef(0)
   const latch = useRef(false)
 
@@ -37,6 +40,7 @@ export function useChimes() {
 
   function cancel() {
     visit.current++
+    scene.current?.stopWalk()
     for (const timer of pending.current) window.clearTimeout(timer)
     pending.current.clear()
     cancelAnimationFrame(tween.current)
@@ -47,8 +51,7 @@ export function useChimes() {
     const abort = new AbortController()
     const hush = () => {
       if (document.hidden) {
-        cancel()
-        voice.current?.stop()
+        stop()
       }
     }
     document.addEventListener('visibilitychange',hush)
@@ -74,7 +77,7 @@ export function useChimes() {
     }
   },[])
 
-  useLayoutEffect(()=>{ if (ready) scene.current?.select(turn,reduced,playing!==null) },[turn,ready,reduced,playing])
+  useLayoutEffect(()=>{ if (ready) scene.current?.select(turn,reduced,playing!==null,playing==='answer') },[turn,ready,reduced,playing])
   useEffect(()=>{ if (muted) voice.current?.stop() },[muted])
 
   function audio() {
@@ -193,10 +196,13 @@ export function useChimes() {
     cancel()
     audio()?.prepare()
     setPlaying('sweep')
-    SWEEP.forEach(({bell,strike},i)=>{
-      later(wait+i*112,()=>shine(bell,strike,.55-.24*i/64,scene.current?.pan(bell.row) ?? 0))
+    const lead=scene.current?.walk(wait) ?? 0
+    setWalk(lead>0)
+    const sequence=lead ? WALK : SWEEP.map((note,i)=>({...note,ms:i*112}))
+    sequence.forEach(({bell,strike,ms},i)=>{
+      later((lead || wait)+ms,()=>shine(bell,strike,.55-.24*i/64,scene.current?.pan(bell.row) ?? 0))
     })
-    later(wait+SWEEP.length*112+440,()=>setPlaying(null))
+    later(lead ? lead+END : wait+SWEEP.length*112+440,()=>setPlaying(null))
   }
 
   function note({key,force}: Note,follow=false) {
@@ -207,45 +213,64 @@ export function useChimes() {
   function perform(notes: Note[],wait=0) {
     cancel()
     audio()?.prepare()
-    lastNote.current = 0
-    setPlaying(notes===CALL ? 'call':'answer')
+    take.current.finish()
+    const demo=notes===CALL
+    setPlaying(demo ? 'call':'answer')
+    // Make room for both ends of the keyboard before the first note.
+    if (!demo && !reduced && scene.current?.compactKeys) wait=806
     notes.forEach(n=>later(wait+n.ms,()=>note(n)))
-    later(wait+notes.at(-1)!.ms+870,()=>setPlaying(null))
+    later(wait+notes.at(-1)!.ms+870,()=>{
+      setPlaying(null)
+      if (!demo) setOffer(true)
+    })
   }
 
-  function record(key: number, force: number) {
-    cancel()
-    const now = performance.now()
-    // Do not record the time spent opening a shared link or listening to a replay.
-    const gap = lastNote.current ? Math.max(0,Math.min(81915,now-lastNote.current)) : 870
-    lastNote.current = now
+  function record(key: number, force: number, released: boolean) {
+    const saved=take.current
     note({key,force,ms:0},true)
-    setRecording(saved=>{
-      if (saved.length>=LIMIT) return saved
-      const ms = saved.length ? saved[saved.length-1].ms+gap : 0
-      return [...saved,{key,ms,force}]
+    const added=saved.append(key,force,performance.now())
+    if (added) {
+      setRecording(saved.notes)
+      setOffer(false)
+    }
+    if (released) awaitPause()
+  }
+
+  // Swiping along the rail is part of playing. Start counting silence
+  // after the last finger comes off the glass, never mid-gesture.
+  function awaitPause() {
+    const saved=take.current
+    if (!saved.pending) { setOffer(saved.notes.length>0); return }
+    later(1710,()=>{
+      const phrase=saved.finish()
+      const covered=canvas.current?.closest('[inert],[data-panel-open=true]') ||
+        document.querySelector('dialog[open]')
+      if (phrase.length>=2 && !covered) perform(phrase)
+      else setOffer(true)
     })
   }
 
   function stop() {
     cancel()
     voice.current?.stop()
+    take.current.finish()
+    setOffer(take.current.notes.length>0)
   }
 
   function clear() {
     stop()
+    take.current=new Take()
     setRecording([])
+    setOffer(false)
   }
 
   function enter(act: Act) {
-    cancel()
-    voice.current?.stop()
+    stop()
     audio()?.prepare()
     latch.current = false
     const ticket = visit.current
     const startAct = () => {
       if (ticket!==visit.current) return
-      lastNote.current = 0
       change(start(act))
       if (act==='see') ring(FACE)
       if (act==='tune') later(reduced?0:1040,()=>ring(FACE,.69))
@@ -271,13 +296,13 @@ export function useChimes() {
     if (!heard) later(1340,()=>ring(SIDE))
   }
 
-  function tap(id: Mark,force=.86) {
+  function tap(id: Mark,force=.86,released=true) {
     cancel()
     if (id===FACE || id===SIDE) ring(id,force)
     else if (id==='left' || id==='right') compare()
     else if (id==='stone') stroke()
     else if (id==='cast') release()
-    else record(Number(id.slice(3)),force)
+    else record(Number(id.slice(3)),force,released)
   }
 
   function touch() {
@@ -287,8 +312,8 @@ export function useChimes() {
   }
 
   return {
-    turn, current, playing, recording, ready, failed, reduced, scene, canvas, targets,
-    enter, show, tap, touch, bend, grindBy, stroke, ring, recast, stop, sweep, clear,
+    turn, current, playing, recording, phraseSize:take.current.pending, offer:offer && !playing, walking:walk && playing==='sweep', rackTime:walk ? Math.ceil(END/1000)+3 : 10, ready, failed, reduced, scene, canvas, targets,
+    enter, show, tap, touch, awaitPause, bend, grindBy, stroke, ring, recast, stop, sweep, clear,
     replay:()=>perform(recording.length ? recording : CALL),
   }
 }

@@ -55,6 +55,7 @@ vector<Triangle> tris;
 vector<Node> tree;
 vector<Material> materials;
 vector<Light> lights;
+bool foundry=false;
 
 int build(int l,int r) {
     int i=tree.size();
@@ -129,6 +130,7 @@ V illuminate(const Ray& ray,bool reflect) {
     }
     float rough=m.rough*m.rough, a2=rough*rough;
     V colour=pigment*V{.079f,.070f,.082f}*(.55f+.45f*n.z);
+    if(foundry) colour=colour*.086f;
     V metal=pigment*m.alloy+V{.045f,.04f,.032f}*(1-m.alloy);
     for(auto& l:lights) {
         V delta=l.p-p+ball()*l.size;
@@ -174,7 +176,8 @@ int main(int argc,char** argv) {
         }
     }
     build(0,tris.size());
-    bool draft=argc==2 && string(argv[1])=="draft";
+    bool draft=argc>=2 && string(argv[1])=="draft";
+    foundry=argc>=3 && string(argv[2])=="foundry";
     int w=draft?800:1600, h=w*5/8, count=draft?5:28;
     vector<V> pixels(w*h);
     atomic<int> row(0);
@@ -189,7 +192,13 @@ int main(int argc,char** argv) {
                     V d={(x+rnd()-w*.5f)*1.2f/w,1,.068f+(h*.5f-y-rnd())*1.2f/w};
                     d={.971f*d.x-.24f,.971f+.24f*d.x,d.z};
                     V lens=disk()*.0060f;
-                    V c=illuminate(Ray(V{1.47f,-4,1.69f}+lens,unit(d*1.13f-lens)),true);
+                    V eye={1.47f,-4,1.69f};
+                    if(foundry){
+                        eye={0,-3.4f,1.64f};
+                        d={(x+rnd()-w*.5f)*1.31f/w,1,-.092f+(h*.5f-y-rnd())*1.31f/w};
+                        lens=lens*2.6f;
+                    }
+                    V c=illuminate(Ray(eye+lens,unit(d*(foundry?3.4f:1.13f)-lens)),true);
                     col=col+lesser(c,V{21,9,3.2});
                 }
                 pixels[y*w+x]=col*(1.f/count);
@@ -200,12 +209,12 @@ int main(int argc,char** argv) {
     vector<thread> workers;
     for(int i=0;i<4;i++)workers.emplace_back(work);
     for(auto& t:workers)t.join();
-    ofstream img("hall.ppm",ios::binary);
+    ofstream img(foundry?"foundry.ppm":"hall.ppm",ios::binary);
     img<<"P6\n"<<w<<" "<<h<<"\n255\n";
     // Filter at a fraction of the circle of confusion, before tone mapping.
     for(int pass=0;pass<3;pass++)for(int step:{1,w}){
         vector<V> filtered=pixels;
-        int r=draft?1:2;
+        int r=draft || foundry?1:2;
         for(int j=0;j<w*h;j++){
             V sum{};
             for(int k=-r;k<=r;k++)sum=sum+pixels[step==1 ? j-j%w+clamp(j%w+k,0,w-1) : clamp(j/w+k,0,h-1)*w+j%w];

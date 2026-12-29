@@ -1,6 +1,6 @@
 import {
   ArrowCounterClockwise, ArrowsInLineHorizontal, ArrowsOutLineHorizontal, ArrowsVertical, BellRinging,
-  Circle, Cube, Equalizer, Fire, MusicNotes, Play, Rows, Stop, Waveform,
+  Circle, Cube, Equalizer, Fire, MusicNotes, Play, Rows, ShareNetwork, Stop, Waveform,
 } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useShareableState } from '~/components/experiences/useShareableState'
@@ -19,7 +19,7 @@ export function Bianzhong({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const c = useChimes()
   const gestures = useGestures(c)
-  const {turn,recording,playing} = c
+  const {turn,recording,playing,offer} = c
   const {act,struck,heard,round,opened,cents} = turn
   const both = heard===3, circular = round===1, shut = opened===null
   const chapters = [
@@ -43,7 +43,7 @@ export function Bianzhong({ controls }: { controls: ExperienceControls }) {
   const steps: Step<Act>[] = chapters.map(({id})=>({
     id,chapter:id,title:titles[id],enter:()=>c.enter(id),
     show:id==='play' || id==='rack' ? undefined : c.show,
-    seconds:id==='play' ? 14 : id==='rack' ? 10 : 7,
+    seconds:id==='play' ? 14 : id==='rack' ? c.rackTime : id==='cast' ? 10 : 7,
   }))
   const done = {hear:both,see:both,round:turn.compared,tune:cents<=0,cast:!shut,rack:true,play:true}
 
@@ -61,11 +61,13 @@ export function Bianzhong({ controls }: { controls: ExperienceControls }) {
       : cents===0 ? tx('两条线合上了，音准了。再磨就低了。')
       : tx('沿槽上下磨，正中的音就低了。到金线就停。'),
     cast:shut ? tx('点开陶范，看看刚铸好的钟。') : tx('外范留下花纹，内芯留出钟腔。'),
-    rack:tx('从最低到最高，跨了五个多八度。'),
+    rack:c.walking ? tx('沿着钟架听，每组都从低到高。') : tx('从最低到最高，跨了五个多八度。'),
     play:playing==='call' ? tx('听我奏半句，再由你接下去。')
       : playing==='answer' ? tx('这是你敲的曲子。')
       : recording.length>=LIMIT ? tx('已经记满 120 个音了。')
-      : recording.length ? tx('敲过的音都记下了，可以重放，也可以分享。')
+      : offer ? tx('再敲的音会接在末尾。')
+      : c.phraseSize===1 ? tx('再敲几下，停下来听。')
+      : recording.length ? tx('敲完停一停，听钟奏回这一句。')
       : tx('敲敲这五口钟。你敲的这段会自动记下。'),
   }
   const title = act==='play' && playing==='call' ? tx('我先起个头')
@@ -76,6 +78,16 @@ export function Bianzhong({ controls }: { controls: ExperienceControls }) {
     summary:act==='play' && recording.length ? tx('我用曾侯乙编钟奏了一小段。') : text[act],
     question:titles[act],
   })
+
+  function shareTake() {
+    // Let the site capture this canvas and build the same card and URL
+    // as the share action in the header.
+    const buttons=c.canvas.current?.closest('.experience-page')
+      ?.querySelectorAll<HTMLButtonElement>('.experience-share-button')
+    if (buttons) for (const button of buttons) {
+      if (button.offsetParent) { button.click(); break }
+    }
+  }
 
   function pin(id: Mark,label: string,kind='strike') {
     const Arrow = id==='stone' ? ArrowsVertical : circular ? ArrowsOutLineHorizontal : ArrowsInLineHorizontal
@@ -91,14 +103,17 @@ export function Bianzhong({ controls }: { controls: ExperienceControls }) {
   return (
     <WorldStage id="bianzhong" label={titles.hear} controls={controls} shade="none">
       <canvas className="bianzhong-hall" data-act={act} ref={c.canvas} aria-label={tx('悬在木厅中的曾侯乙编钟')} {...gestures()}/>
-      <WorldTitle key={act} className={`bianzhong-title bianzhong-title-${act}`} opening={act==='hear'}
+      <WorldTitle key={act} className={`bianzhong-title bianzhong-title-${act}${act==='play' && offer ? ' bianzhong-encore':''}`} opening={act==='hear'}
         title={title} text={c.failed ? tx('三维画面加载失败，请刷新。') : text[act]}
         more={<>
           {(act==='hear' || act==='see') && <First turn={turn} reduced={c.reduced}/>}
           {act==='round' && <Ringing turn={turn}/>}
           {act==='tune' && <Tuning cents={cents}/>}
-          {act==='cast' && <div className="bianzhong-rate">{tx('中层三组一号钟，范和芯共 126 块，分块示意')}</div>}
-          {act==='play' && !playing && <div className="bianzhong-swipe">{tx('左右拖动换钟')}</div>}
+          {act==='cast' && <div className="bianzhong-rate">
+            <span>{tx('中层三组一号钟，范和芯共 126 块。')}</span>
+            <span>{shut ? tx('分块示意') : tx('局部放大，冷却加快。')}</span>
+          </div>}
+          {act==='play' && !playing && !offer && <div className="bianzhong-swipe">{tx('左右拖动换钟')}</div>}
           {act==='play' && <div className="bianzhong-keys">{tx('正中 A S D F G　旁边 Q W E R T')}</div>}
         </>}>
         {act==='tune' && cents<START_CENTS && <Action outline icon={Fire} onClick={c.recast}>{tx('再铸一口')}</Action>}
@@ -106,7 +121,8 @@ export function Bianzhong({ controls }: { controls: ExperienceControls }) {
         {act==='rack' && <Action outline icon={playing ? Stop : Play}
           onClick={()=>playing ? c.stop() : c.sweep()}>{playing ? tx('停下') : tx('听一遍')}</Action>}
         {act==='play' && <>
-          <Action outline icon={playing ? Stop : Play} onClick={()=>playing ? c.stop() : c.replay()}>
+          {offer && <Action outline icon={ShareNetwork} onClick={shareTake}>{tx('把这一段分享出去')}</Action>}
+          <Action outline={!offer} icon={playing ? Stop : Play} onClick={()=>playing ? c.stop() : c.replay()}>
             {playing ? tx('停下') : recording.length ? tx('重放') : tx('听开头')}
           </Action>
           {recording.length>0 && <Action icon={ArrowCounterClockwise} onClick={c.clear}>{tx('重新奏')}</Action>}

@@ -17,7 +17,7 @@
 .bianzhong-title.wk-title h1:lang(en) { font-size: clamp(40px,4.94cqw,108px); line-height: 1.03; }
 .bianzhong-title.wk-title h2 { font-size: clamp(31px,4.02cqw,77px); }
 .bianzhong-title.wk-title > p:not(.wk-kicker) { color: #eee0ca; font-size: clamp(15px,1.28cqw,23px); line-height: 1.7; }
-.bianzhong-rate { margin-top: 12px; color: #e7cda9; font-size: clamp(13px,1.05cqw,19px); }
+.bianzhong-rate { display: flex; flex-wrap: wrap; gap: 0 .4em; text-wrap: balance; margin-top: 12px; color: #e7cda9; font-size: clamp(13px,1.05cqw,19px); }
 .bianzhong-pitches { position: absolute; top: 100%; left: 0; width: max-content; display: flex; gap: 1.45em; margin-top: 1em; align-items: baseline; font-size: clamp(15px,1.24cqw,22px); }
 .bianzhong-pitches span { color: #dfcfbb; transition: color .22s ease; }
 .bianzhong-pitches span[data-lit='true'] { color: var(--wk-accent); }
@@ -58,6 +58,8 @@
   .bianzhong-title.wk-title h1, .bianzhong-title.wk-title h1:lang(en) { font-size: 4.43cqw; }
   .bianzhong-title.wk-title.is-opening { max-width: 37cqw; }
   .bianzhong-title.wk-title:not(.is-opening) { max-width: 34cqw; }
+  .bianzhong-title.wk-title.bianzhong-title-cast:not(.is-opening) { max-width: 26cqw; }
+  .bianzhong-title-cast h2, .bianzhong-title-cast p { text-wrap: balance; }
   .bianzhong-title.wk-title.is-opening > p:lang(en) { max-width: 31cqw; }
 }
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
@@ -94,6 +96,9 @@
   .bianzhong-title.wk-title > p:not(.wk-kicker), .bianzhong-pitches, .bianzhong-rate { font-size: 13px; }
   .bianzhong-pitches, .bianzhong-rate { margin-top: 5px; }
   .bianzhong-mark .wk-pin::before { width: 18px; height: 18px; }
+  .bianzhong-hall[data-act=round] ~ .bianzhong-strike[data-place=face] .wk-pin span {
+    bottom: auto; top: 100%;
+  }
 }
 @media (hover:none) {
   .bianzhong-mark .wk-pin:not(:focus-visible) span { display: none; }
@@ -144,6 +149,7 @@
   .bianzhong-decay,.bianzhong-tuning { width: 26cqw; margin-top: 6px; font-size: 12px; }
   .bianzhong-tuning { min-width: min(211px,36cqw); }
   .bianzhong-title.wk-title:is(.bianzhong-title-tune,.bianzhong-title-round) { top: 17%; max-width: 36cqw; }
+  .bianzhong-title.wk-title.bianzhong-title-cast:not(.is-opening) { top: 24%; max-width: 38cqw; }
   .bianzhong-title.wk-title .wk-actions { margin-top: 6px; }
 }
 
@@ -201,3 +207,46 @@
   .bianzhong-decay span { white-space: nowrap; }
 }
 
+.bianzhong-title.bianzhong-encore .wk-action.is-outline {
+  border-color: #f5c27fa3;
+  background: #2e2013b5;
+  color: #ffdea9;
+}
+
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .bianzhong-title.bianzhong-encore .wk-actions { gap: 0 clamp(9px,3cqw,17px); }
+  .bianzhong-title.bianzhong-encore .wk-action { font-size: clamp(12px,3.48cqw,15px); gap: 5px; }
+  .bianzhong-title.bianzhong-encore .wk-action.is-outline { padding: 0 11px; }
+}
+@container (max-width: 449px) {
+  .bianzhong-title.bianzhong-encore .wk-action { min-width: 38px; justify-content: center; }
+  .bianzhong-title.bianzhong-encore .wk-action:not(.is-outline) svg { display: none; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .bianzhong-title.bianzhong-encore .wk-actions { gap: 12px; }
+  .bianzhong-title.bianzhong-encore .wk-action { font-size: 13px; gap: 4px; }
+  .bianzhong-title.bianzhong-encore .wk-action.is-outline { padding: 0 13px; }
+}
+
+@container (max-height: 510px) and (orientation: landscape) and (max-width: 625px) {
+  .bianzhong-title.bianzhong-encore .wk-action:not(.is-outline) svg { display: none; }
+  .bianzhong-title.bianzhong-encore .wk-action { min-width: 38px; }
+}
+
+/* Keep the last two chapters in reach. The link still announces the full destination. */
+@container (max-width:960px) or (max-aspect-ratio:9/10) {
+  .wk:has(.bianzhong-hall) .wk-next[data-leave] {
+    width: 153px; gap: 5px; padding: 0 8px; justify-content: center;
+  }
+  .wk:has(.bianzhong-hall) .wk-next[data-leave] img { width: 27px; height: 27px; }
+  .wk:has(.bianzhong-hall) .wk-next[data-leave] span:has(small) {
+    white-space: normal; text-align: center; font-size: 13px; line-height: 1.4; height: 1.4em;
+  }
+  .wk:has(.bianzhong-hall) .wk-next[data-leave] small {
+    display: block; font: inherit; opacity: 1; white-space: nowrap;
+  }
+}
+@container (max-width:624px) {
+  .wk:has(.bianzhong-hall) .wk-next[data-leave] { width: 108px; }
+  .wk:has(.bianzhong-hall) .wk-next[data-leave] img { display: none; }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react'
 import { FACE, SIDE, intensity } from './model'
 import { keyOf, type Act } from './performance'
 import type { Mark } from './scene'
@@ -18,6 +18,10 @@ export function useGestures(c: Chimes) {
   const down = useRef(new Map<number,Touch>())
   const latest = useRef(c)
   latest.current = c
+
+  // A pressed pin can unmount when another finger or key changes the step.
+  // Its capture then ends on document, so the pin never sees the release.
+  useLayoutEffect(()=>{ down.current.clear() },[c.turn.act])
 
   useEffect(()=>{
     const onKey = (event: KeyboardEvent) => {
@@ -46,7 +50,7 @@ export function useGestures(c: Chimes) {
       if (!mark) return
       event.preventDefault()
       if (event.repeat && (mark!=='stone' || cents<=0)) return
-      kit.tap(mark,event.shiftKey ? .37 : .88)
+      kit.tap(mark,event.shiftKey ? .37 : .88,!down.current.size)
     }
     const reset = ()=>down.current.clear()
     window.addEventListener('blur',reset)
@@ -105,17 +109,23 @@ export function useGestures(c: Chimes) {
       }
       return
     }
-    if (hit.mark==='rail' || hit.moved>=(hit.act==='play'?13:42)) return
+    if (hit.mark==='rail' || hit.moved>=(hit.act==='play'?13:42)) {
+      if (hit.act==='play' && !down.current.size) c.awaitPause()
+      return
+    }
     // Some touch drivers use 1 for every contact instead of the usual .5.
     const pressure = e.pointerType==='touch' && hit.pressure===1 ? .5 : hit.pressure
-    c.tap(hit.mark,intensity(pressure,performance.now()-hit.since))
+    c.tap(hit.mark,intensity(pressure,performance.now()-hit.since),!down.current.size)
+  }
+
+  function abandon(e: PointerEvent<HTMLElement>) {
+    if (down.current.delete(e.pointerId) && !down.current.size && c.current.current.act==='play') c.awaitPause()
   }
 
   return (id?: Mark)=>({
     onPointerDown:(e: PointerEvent<HTMLElement>)=>begin(e,id),
     onPointerMove:move, onPointerUp:end,
-    onLostPointerCapture:(e: PointerEvent<HTMLElement>)=>{ down.current.delete(e.pointerId) },
-    onPointerCancel:(e: PointerEvent<HTMLElement>)=>{ down.current.delete(e.pointerId) },
+    onLostPointerCapture:abandon, onPointerCancel:abandon,
   })
 }
 

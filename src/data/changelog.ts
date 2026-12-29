@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-30-bianzhong',
+    date: '2026-12-30',
+    title: '一口钟，敲出两个音',
+    titleEn: 'One bronze bell, two notes',
+    body: '敲敲曾侯乙编钟的正中，再往旁边挪一挪。音高变了，钟口的金砂也换了位置。把钟口压圆，听听两个音怎么合成一个。听完六十五口钟，试着接奏一句。停下手，钟会把你敲的这一句奏回来。',
+    bodyEn: 'Strike one of the bells of Marquis Yi of Zeng in the centre, then at the side. The pitch changes and the gold grains shift around the rim. Squeeze the rim into a circle to hear the two notes merge. Play a phrase on the bells and listen as they play it back.',
+    worldIds: ['bianzhong'],
+  },
+  {
     id: '2026-12-29-needle-pagoda-sky',
     date: '2026-12-29',
     title: '新世界：一台缝纫机、一朵斗拱、今晚的星空',

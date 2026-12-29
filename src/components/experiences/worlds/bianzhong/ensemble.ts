@@ -56,6 +56,7 @@ export class Ensemble {
   private readonly lightSpace = new T.Matrix4()
   private readonly seats = SEATS.map(bellPlace)
   private readonly groups: T.InstancedMesh[] = []
+  private readonly upper: T.InstancedMesh[] = []
   private readonly slots = SEATS.map(()=>[] as {mesh:T.InstancedMesh; i:number}[])
   private readonly low: T.InstancedMesh
   private readonly solo: T.InstancedMesh
@@ -63,6 +64,7 @@ export class Ensemble {
   private readonly clock = {value:0}
   private readonly hero = {value:0}
   private readonly close = {value:0}
+  private readonly travelling = {value:0}
   private readonly origin = new T.Vector3()
   private readonly eye = new T.Vector3()
   private readonly ink = new T.Color()
@@ -77,7 +79,7 @@ export class Ensemble {
       uniforms:{
         stone:{value:grain}, depthMap:{value:art.depth}, inlayMap:{value:art.wire},
         lacquerMap:{value:art.paint}, lightSpace:{value:this.lightSpace}, sunDepth:{value:this.depth.depthTexture},
-        clock:this.clock, hero:this.hero, closeUp:this.close,
+        clock:this.clock, hero:this.hero, closeUp:this.close, walking:this.travelling,
         lower:{value:SEATS.slice(55).map(s=>new T.Vector3(s.x,s.y,s.h))},
         eye:{value:this.eye}, lamps:{value:LAMPS.map(([x,y,z,h])=>new T.Vector4(x,y+.745*h,z,h))},
       },
@@ -97,7 +99,13 @@ export class Ensemble {
     }
     const bells = (type: Seat['style']|'solo',seats:Seat[])=>build(type,seats.map(s=>this.seats[s.row-1]),seats)
     for (const type of ['niu','short','plain','long','large','bo'] as const) {
-      bells(type,SEATS.filter(s=>s.style===type && (type!=='long' || s.row<48)))
+      // Keep adjacent instruments in small bounds. A close view of two
+      // mouths shouldn't send all three bays of that type to the GPU.
+      const layer=SEATS.filter(s=>s.style===type && (type!=='long' || s.row<48))
+      for (let i=0;i<layer.length;i+=3) {
+        const group=bells(type,layer.slice(i,i+3))
+        if (type==='niu') this.upper.push(group)
+      }
     }
     const playable=SEATS.slice(47,52)
     this.low=bells('long',playable)
@@ -107,10 +115,12 @@ export class Ensemble {
       const matrix = (y:number,w:number,h:number)=>new T.Matrix4().makeRotationY(yaw)
         .scale(new T.Vector3(w,h,w)).setPosition(x,y,z)
       feet.push(matrix(.044,.92,1.07))
-      figures.push(matrix(.259,1.17,RACK.bass-.379),matrix(RACK.bass+.115,1.115,RACK.middle-RACK.bass-.227))
+      figures.push(matrix(.259,1.17,RACK.bass-.379),matrix(RACK.bass+.115,1.066,RACK.middle-RACK.bass-.227))
     }
-    build('bearer',figures)
-    build('foot',feet)
+    for (let i=0;i<feet.length;i++) {
+      build('bearer',figures.slice(2*i,2*i+2))
+      build('foot',[feet[i]])
+    }
     build('rails',[new T.Matrix4()])
     this.hall=build('timber',[new T.Matrix4()])
     this.root.add(this.glow.mesh)
@@ -142,7 +152,7 @@ export class Ensemble {
     const active=gl.getRenderTarget()
     // Upper bells are too far from the floor to contribute a distinct
     // shadow. Omit them from this pass, including on a direct performance URL.
-    this.groups[0].visible=false
+    for(const group of this.upper) group.visible=false
     this.hall.visible=false
     this.glow.mesh.visible=false
     gl.setRenderTarget(this.depth)
@@ -151,7 +161,7 @@ export class Ensemble {
     this.root.overrideMaterial=null
     this.glow.mesh.visible=true
     this.hall.visible=true
-    this.groups[0].visible=true
+    for(const group of this.upper) group.visible=true
     plain.dispose()
     this.lit=true
   }
@@ -177,7 +187,7 @@ export class Ensemble {
       .applyMatrix4(this.seats[row-1]).applyMatrix4(this.root.matrixWorld).project(camera)
   }
 
-  draw(gl: T.WebGLRenderer,camera: T.PerspectiveCamera,now: number,weight: number,close: number,reduced: boolean,enter: number,casting: number) {
+  draw(gl: T.WebGLRenderer,camera: T.PerspectiveCamera,now: number,weight: number,close: number,reduced: boolean,enter: number,casting: number,travelling: number) {
     // A restored WebGL context needs a fresh shadow map.
     if (weight>0 && !this.lit) {
       this.root.visible=true
@@ -189,6 +199,7 @@ export class Ensemble {
     if (!this.root.visible) return false
     this.hero.value=enter===1 ? -1 : casting>.5 ? MOULD_BELL.row : ANCHOR.row
     this.close.value=close
+    this.travelling.value=travelling
     this.solo.visible=close>.53
     this.low.visible=!this.solo.visible
     this.eye.copy(camera.position).sub(this.root.position).multiplyScalar(ANCHOR.h)

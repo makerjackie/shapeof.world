@@ -8,7 +8,8 @@ uniform float study;
 uniform vec3 abrasive;
 uniform float polish;
 uniform float ground;
-uniform float hot;
+uniform float hot,foundry,aligning;
+uniform vec4 glints;
 uniform float roundness;
 uniform float side;
 varying vec3 origin;
@@ -54,7 +55,7 @@ vec3 windows(vec3 r, float rough, float shade) {
 
 void main() {
   float kind=finishData.x;
-  if(kind>6.5 && kind<7.5 && hot>.025) discard;
+  if(kind>6.5 && kind<7.5 && foundry>.025) discard;
   vec3 v = normalize(eye-moved);
   // Carry the interpolated rest normal round as the lip changes curvature.
   vec3 before = normalize(cross(dFdx(origin),dFdy(origin)));
@@ -111,7 +112,7 @@ void main() {
     crease=clamp(height-(a+b+c+d)*.25,-.22,.24);
     float burnish = smoothstep(.38,.79,height+crease);
     wear = max(wear,.52*burnish);
-    if(kind<.5 && p.z>0.) {
+    if(kind<.5 && p.z>0. && foundry<.998) {
       vec2 letters=(atlas-vec2(.45,.04))/vec2(.36,.768);
       wire=texture2D(inlayMap,letters,-.43).rgb;
       vec2 delta=vec2(1./1440.,1./3072.);
@@ -259,20 +260,55 @@ void main() {
     float falloff=(1.-smoothstep(.35,.61,p.y))*study;
     color+=vec3(1.,.51,.112)*falloff*(grains*(1.27+dust)+.094*mix(exp(-13.*x.x),exp(-13.*x.y),side));
   }
-  if(hot>.0) {
-    float raised=smoothstep(.21,.64,height)+1.4*wear;
-    float cooler=pow(sat(raised*.48+.45*rust+.115*fresnel),.76);
-    float core=.392+.33*(grain-.49)-.46*cooler-.35*crease+.025*key;
-    core+=.165*sin(7.31*p.y+1.74*bloom.y-.295)+.231*(1.-nv)-.41*rust+.056*mottling.r;
-    core*=1.-.37*smoothstep(1.05,1.74,p.y);
-    float heat=sat(core+.10);
-    vec3 glow=vec3(1.83*pow(heat,3.),.184*pow(heat,5.1),.006*pow(heat,6.8));
-    vec3 bare=vec3(.043,.017,.009)*(.31+direct+rough)*(.26+.74*room);
-    bare+=sun*.22*key*pow(wear,2.)+.092*env*room;
-    bare*=1.-.68*rust;
-    glow*=.36+.75*sat(-p.x+.72-p.y*.36)+.28*max(0.,-n.y);
-    glow+=vec3(1.12,.082,.007)*max(0.,.31-height)*(.67+.91*crease);
-    color=mix(color,bare+glow*(.3+.7*room),hot);
+  if(foundry>.0) {
+    // An artistic heat field in casting coordinates. Shoulder, thick wall
+    // and the roots of the bosses retain heat. The exposed lip, raised
+    // work and hollow shank go dark first. No wire or hook at this stage.
+    float arch=.2*sat(1.-p.x*p.x/.16);
+    float lip=1.-smoothstep(.0,.174,p.y-arch);
+    float edge=smoothstep(.234,.404,abs(p.x)+.08*p.y);
+    float stem=smoothstep(.958,1.36,p.y);
+    float thick=1.-smoothstep(.123,.614,length(vec2((p.x+.034)*1.28,(p.y-.492)*.97)));
+    float temp=.69+.312*thick-.346*lip-.248*edge-.277*stem;
+    temp+=inner*(.143+.203*(1.-wear)*smoothstep(.016,.189,p.y))+.122*(1.-room)+.038*(1.-nv);
+    if(kind>4.5 && kind<5.5){
+      temp+=.107-.311*smoothstep(.044,.079,atlas.y*.081)-.066*n.y;
+    }
+    if(kind>2.5 && kind<4.5) temp-=.116;
+    float vein=clamp(.18-height-1.6*crease,-.58,.42);
+    float seam=smoothstep(.016,.149,-crease)*(1.-smoothstep(.24,.47,height));
+    temp+=.724*vein-.157*wear+.169*seam;
+    temp+=.226*(bloom.r-.5)+.146*(mottling.y-.5)+.143*(grain-.49);
+    float energy=sat((temp-.94*(1.-hot))*(.39+.61*hot));
+    // Broken, cooler oxide scale. The hard, dark islands are anchored to
+    // the metal and interrupted by hot seams where the relief is recessed.
+    float flake=dot(vec4(.254,.291,.254,.201),vec4(bloom.a,mottling.b,pits.g,grit.x));
+    float ash=smoothstep(.566,.66,flake+.044*wear-.154*vein+.094*(1.-hot));
+    float broken=smoothstep(.706,.848,.49*grit.a+.29*pits.g+.22*mottling.r);
+    float scale=max(ash,broken)*(1.-.583*seam);
+    float e=energy*(1.-.78*scale);
+    vec3 radiance=vec3(4.62*e*e*e,1.185*pow(e,5.84),.129*pow(e,8.78));
+    radiance*=.849+.363*grit.y;
+    vec3 alloy=color*vec3(.413,.372,.337)+vec3(.007,.005,.003)*room;
+    alloy+=vec3(.074,.044,.017)*(.32+grain)*wear*key;
+    vec3 husk=vec3(.023,.017,.014)*(.39+direct+.27*rough)*(.24+.76*room);
+    husk+=vec3(.093,.061,.041)*env*room;
+    husk*=.44+.77*grain;
+    vec3 cold=mix(alloy,husk,scale*.73);
+    vec3 base=mix(cold,husk,smoothstep(.09,.621,energy));
+    base+=vec3(.111,.022,.004)*energy*(.22+fresnel*.76)*scale;
+    // As each impression turns inward, a raking reflection picks out
+    // the matching relief on the bell just before the clay covers it.
+    if(aligning>.0 && kind<.5 && p.z>.0) {
+      float topBand=1.-smoothstep(.066,.08,atlas.y);
+      float dragons=smoothstep(.515,.541,atlas.y)*(1.-smoothstep(.706,.744,atlas.y));
+      float mask=topBand*(1.-smoothstep(.127,.145,abs(atlas.x-.5)))+
+        dragons*(1.-smoothstep(.20,.232,abs(atlas.x-.5)));
+      float cue=topBand>.5 ? glints.w : atlas.x<.416 ? glints.x : atlas.x<.584 ? glints.y : glints.z;
+      float glint=1.-smoothstep(.022,.378,abs(aligning-cue));
+      radiance+=vec3(1.,.476,.124)*(wear+.375*height)*mask*glint*(1.-scale*.87);
+    }
+    color=mix(color,base+radiance,foundry);
   }
   gl_FragColor=vec4(finishColor(color),1.);
 }

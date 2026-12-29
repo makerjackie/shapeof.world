@@ -2284,8 +2284,37 @@
     "posterPosition": "50% 49%"
   },
   {
-    "id": "dougong",
+    "id": "bianzhong",
     "index": "79",
+    "poster": "/assets/posters/bianzhong.webp",
+    "posterMobile": "/assets/posters/mobile/bianzhong.webp",
+    "posterDesktop": "/assets/posters/desktop/bianzhong.webp",
+    "title": "一钟双音",
+    "posterTitle": "一口钟，怎么有两个音？",
+    "posterHook": "敲正中，再往旁边挪一挪。",
+    "question": "一口钟，怎么有两个音？",
+    "topicLabel": "声音与振动",
+    "translations": {
+      "en": {
+        "title": "One bell, two notes",
+        "posterTitle": "How can one bell ring two notes?",
+        "posterHook": "Strike the centre, then try the side.",
+        "question": "How can one bell ring two notes?",
+        "topicLabel": "sound and vibration"
+      }
+    },
+    "primaryCategoryId": "waves",
+    "renderer": "bianzhong",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 95,
+    "evidence": "modeled",
+    "accent": "#f3c277",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "dougong",
+    "index": "80",
     "poster": "/assets/posters/dougong.webp",
     "posterMobile": "/assets/posters/mobile/dougong.webp",
     "posterDesktop": "/assets/posters/desktop/dougong.webp",
@@ -2314,7 +2343,7 @@
   },
   {
     "id": "night-sky",
-    "index": "80",
+    "index": "81",
     "poster": "/assets/posters/night-sky.webp",
     "posterMobile": "/assets/posters/mobile/night-sky.webp",
     "posterDesktop": "/assets/posters/desktop/night-sky.webp",
@@ -2343,7 +2372,7 @@
   },
   {
     "id": "sewing-machine",
-    "index": "81",
+    "index": "82",
     "poster": "/assets/posters/sewing-machine.webp",
     "posterMobile": "/assets/posters/mobile/sewing-machine.webp",
     "posterDesktop": "/assets/posters/desktop/sewing-machine.webp",
