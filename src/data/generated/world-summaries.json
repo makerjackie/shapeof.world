@@ -1119,27 +1119,27 @@
     "poster": "/assets/posters/ink-landscape.webp",
     "posterMobile": "/assets/posters/mobile/ink-landscape.webp",
     "posterDesktop": "/assets/posters/desktop/ink-landscape.webp",
-    "title": "松溪入画",
-    "posterTitle": "如果飞进水墨，留白里有什么？",
-    "posterHook": "掠过渔舟、穿桥入巷，再升入群山，回望整幅松溪。",
-    "question": "如果飞进水墨，留白里有什么？",
-    "topicLabel": "水墨与空间",
+    "title": "山有多远，水说了算",
+    "posterTitle": "一支笔、一碟墨，怎么画出远近？",
+    "posterHook": "多蘸水，山就退远；少蘸水，山就到眼前。最后自己画一张。",
+    "question": "一支笔、一碟墨，怎么画出远近？",
+    "topicLabel": "水墨山水",
     "translations": {
       "en": {
-        "title": "Songxi: Into the Ink",
-        "posterTitle": "What lies in the empty space of an ink landscape?",
-        "posterHook": "Sweep over a fishing boat, through bridges and village lanes, then rise into the mountains and look back over Songxi.",
-        "question": "What lies in the empty space of an ink landscape?",
-        "topicLabel": "Ink and space"
+        "title": "Water Makes the Distance",
+        "posterTitle": "One brush, one dish of ink. How do you paint distance?",
+        "posterHook": "Load the brush with water and the mountain drifts away. Let it run dry and the mountain is right in front of you. Then paint your own.",
+        "question": "One brush, one dish of ink. How do you paint distance?",
+        "topicLabel": "Ink landscape"
       }
     },
     "primaryCategoryId": "works",
     "renderer": "ink-landscape",
-    "runtime": "scene-3d",
+    "runtime": "particle-2d",
     "difficulty": "intro",
     "duration": 180,
     "evidence": "modeled",
-    "accent": "#53695c",
+    "accent": "#a5321f",
     "posterPosition": "50% 50%"
   },
   {
