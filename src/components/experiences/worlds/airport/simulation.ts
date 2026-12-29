@@ -11,6 +11,7 @@ import { terminal } from './terminal'
 import { flightDeck } from './traffic'
 import { travellers } from './travellers'
 import type { AirportSoundState } from './sound'
+import { mirrored, wetGround } from './wet'
 
 export interface SceneState {
   shot: Shot
@@ -43,11 +44,14 @@ export function createAirport(canvas: HTMLCanvasElement, width: number, height: 
   const scene = new T.Scene()
   const map = shadowMap()
   const sky = atmosphere(scene, renderer, compact)
-  const lamps = airfield(scene)
+  const wet = wetGround(renderer, scene)
+  const lamps = airfield(scene, wet.soak)
   const building = terminal(scene)
   const flights = flightDeck(scene, map)
   const ramp = apron(scene, map)
   const people = travellers(scene)
+  mirrored(sky.sky, building.root, flights.hero.root, ...flights.neighbours, ramp.root)
+  wet.ready()
   airportShadows(renderer, scene)
   const target = vec()
   const sensors: Record<Subject, T.Vector3> = {
@@ -92,12 +96,14 @@ export function createAirport(canvas: HTMLCanvasElement, width: number, height: 
     const inside = (shot === 'transfer' || shot === 'sort' || shot === 'board') && radius < 10
     const size = radius < 8 ? 12 : radius < 33 ? 29 : radius > 95 ? 104 : 54
     target.copy(frame.center)
-    sky.update(time, night, target, size, inside)
+    sky.update(time, m, night, target, size, inside)
     sensors.aircraft.set(plane.x, plane.y + 4.6, plane.z)
     sensors.tug.copy(ramp.tug.position).setY(1.32)
     sensors.passenger.copy(person); sensors.bag.copy(bag)
     if (shot !== 'queue') sensors.runway.set(plane.x + 9, .18, plane.z + 39)
     else sensors.runway.set(-380, .18, -1290)
+    const damp = inside ? 0 : 1
+    wet.render(camera, width * density * .5, height * density * .5, damp)
     renderer.render(scene, camera)
     const sound: AirportSoundState = { zone: areas[shot], power: plane.power, proximity: clamp(1 - radius / 141, .22, 1), motion: state.playing ? 1 : 0 }
     return sound
@@ -118,7 +124,7 @@ export function createAirport(canvas: HTMLCanvasElement, width: number, height: 
     stats: () => ({ ...renderer.info.render, ...renderer.info.memory }),
     close() {
       dispose(scene)
-      sky.destroy()
+      sky.destroy(); wet.dispose()
       renderer.dispose()
     },
   }

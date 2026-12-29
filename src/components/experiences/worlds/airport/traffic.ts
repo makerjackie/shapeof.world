@@ -110,5 +110,5 @@ export function flightDeck(scene: T.Scene, shade: T.Texture) {
     }
     return pose
   }
-  return { update, hero }
+  return { update, hero, neighbours: parked.filter(v => Math.abs(v.root.position.z) < 120).map(v => v.root) }
 }

@@ -169,5 +169,5 @@ export function apron(scene: T.Scene, contact: T.Texture) {
     temp.y += .175
     return temp
   }
-  return { update, hero, vehicles, working, tug: tug.root, stations: { fuel: tanker.root, catering: meals.root, loader: loader.root } }
+  return { update, root: rampGroup, hero, vehicles, working, tug: tug.root, stations: { fuel: tanker.root, catering: meals.root, loader: loader.root } }
 }

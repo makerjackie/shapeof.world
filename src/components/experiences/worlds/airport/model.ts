@@ -61,6 +61,14 @@ export function plan({ task, delay, occupied }: Scenario) {
 export type Plan = ReturnType<typeof plan>
 
 const DISPATCH_START = 4
+/** Direction to the sun. It stands low over the bay to the west and sinks about a
+ * degree every six minutes, near enough to a spring evening at 45 degrees. */
+export function sunAt(minute: number): [number, number, number] {
+  const m = clamp(minute, -4, 70)
+  const height = (15 - .165 * m) * Math.PI / 180, side = (31.5 - .16 * m) * Math.PI / 180
+  return [-Math.cos(side) * Math.cos(height), Math.sin(height), Math.sin(side) * Math.cos(height)]
+}
+
 /** All slider changes compare the apron at the same scheduled push time. */
 export function comparisonAt(p: Plan) {
   return (TARGET - DISPATCH_START) / (p.push - DISPATCH_START)

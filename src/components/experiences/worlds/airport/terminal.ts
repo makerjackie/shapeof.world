@@ -377,6 +377,7 @@ export function terminal(scene: T.Scene) {
   }
   far.finish(scene, false)
   return {
+    root: hall,
     update(shot: Shot, u: number, time: number, docking: number, cut: boolean, night: number, pixels: number, close: boolean) {
       hall.visible = close
       if (close) checkIn(shot, u)
