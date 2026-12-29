@@ -77,8 +77,9 @@
 .bfx-tried span { position: absolute; left: 0; top: 22px; font-size: 13px; transform: translateX(-50%); }
 .bfx[data-kind='tall'] .bfx-days span { margin-left: -.1em; text-align: left; }
 .bfx[data-kind='tall'] .bfx-parts::before { left: auto; right: 0; top: -1px; width: var(--long); height: 2px; }
-/* The words lie across the ink here, so the paper shows through behind them. */
-.bfx[data-kind='tall'] .bfx-parts span { left: auto; right: 18px; top: 7px; background: #ecdcc2eb; box-shadow: 0 0 4px 3px #ecdcc2eb; }
+/* The words lie across the ink here. Multiplied, a scrap of paper behind them could only darken it, so this sheet is laid on plain. */
+.bfx[data-kind='tall'] .bfx-paper { --bfx-halo: 0 0 3px #e4d0b8, 0 0 5px #e4d0b8; mix-blend-mode: normal; }
+.bfx[data-kind='tall'] .bfx-parts span { left: auto; right: 18px; top: 7px; background: #e4d0b8eb; box-shadow: 0 0 5px 4px #e4d0b8eb; }
 .bfx[data-kind='tall'] .bfx-parts[data-late] span { top: auto; bottom: 6px; }
 .bfx[data-kind='tall'] .bfx-start { justify-items: end; translate: calc(-100% - 11px) calc(-100% - 7px); }
 .bfx[data-kind='tall'] .bfx-tried::before { left: auto; right: 0; top: -.75px; width: 11px; height: 1.5px; }
@@ -154,4 +155,15 @@
   .wk .bfx-slip small { display: none; }
   .bfx-note { margin: 0; }
   .bfx-days span, .bfx-tried span { font-size: 12px; } .bfx-parts span { font-size: 13px; }
+}
+/* Where the name of the site is spelled out in the corner, the words start below it. */
+@container (min-width: 721px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(> .bfx) .wk-title.is-opening { top: calc(var(--wk-top) - 15px); }
+  .wk:has(> .bfx:not([data-at='wings'])) .wk-title:not(.is-opening) { top: calc(var(--wk-top) - 11px); }
+}
+/* The smallest phones held sideways: four lines of English must end above the paper, and beside the number, not under it. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(> .bfx[data-at='cast']) .wk-title:not(.is-opening) > p:not(.wk-kicker) { line-height: 1.26; }
+  .wk:has(> .bfx[data-at='more']) .wk-title:not(.is-opening) { max-width: 43.5cqw; }
+  .bfx-note { line-height: 1.26; }
 }
