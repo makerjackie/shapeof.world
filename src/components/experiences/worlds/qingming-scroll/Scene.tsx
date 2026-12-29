@@ -19,7 +19,7 @@ function Stage({ first, engine, marks, layer, near, handlers }: { first: Shot; e
     engine.current = w; handlers.current.onReady(w)
     return () => { engine.current = null; w.dispose() }
   }, [gl, sheet, engine, handlers])
-  const ratio = viewport.dpr
+  const ratio = viewport.dpr, words = useRef({ tick: 0, right: 0, bottom: 0 })
   useEffect(() => { engine.current?.resize(size.width, size.height, ratio) }, [size, ratio, engine, sheet])
   useEffect(() => listen(gl.domElement, () => engine.current?.eye, () => handlers.current), [gl, engine, handlers])
   useFrame((_, delta) => {
@@ -27,9 +27,11 @@ function Stage({ first, engine, marks, layer, near, handlers }: { first: Shot; e
     if (!isWorldPaused()) w.update(Math.min(delta, 0.05)); film({ world: w, camera: w.camera, delta }); w.render(); handlers.current.onFrame()
     const box = layer.current; if (!box) return
     const to = w.eye.goingTo, flag = box.lastElementChild as HTMLElement, spot = to && w.screen(to.x, w.eye.ground.floor(to.x, to.z), to.z); flag.style.opacity = spot?.front ? '1' : '0'; if (spot?.front) flag.style.transform = `translate(${Math.round(spot.x * size.width)}px, ${Math.round(spot.y * size.height)}px)`
+    // A dot never sits on the words. Where they end is looked up a few times a second.
+    const said = words.current; if (said.tick++ % 12 === 0) { const t = box.closest('.wk')?.querySelector('.wk-title')?.getBoundingClientRect(), b = box.getBoundingClientRect(); said.right = t ? (t.right - b.left + 14) / size.width : 0; said.bottom = t ? (t.bottom - b.top + 14) / size.height : 0 }
     for (const node of box.children as unknown as HTMLElement[]) {
       const m = marks.find(q => q.id === node.dataset.pin); if (!m) continue
-      const p = w.screen(...m.at), show = p.front && p.d < near && p.x > 0.03 && p.x < 0.97 && p.y > 0.09 && p.y < 0.86
+      const p = w.screen(...m.at), show = p.front && p.d < near && p.x > 0.03 && p.x < 0.97 && p.y > 0.09 && p.y < 0.86 && !(p.x < said.right && p.y < said.bottom)
       node.style.visibility = show ? 'visible' : 'hidden'; if (show) node.style.transform = `translate(${Math.round(p.x * size.width)}px, ${Math.round(p.y * size.height)}px)`
     }
   }, 1)

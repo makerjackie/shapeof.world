@@ -4,7 +4,7 @@
  */
 import * as T from 'three'
 import { ease, FINISH, HASH, type Place, type Size } from './load'
-import { lineLoss } from './model'
+import { lineLoss, sliderAt } from './model'
 
 // ---------- ground
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, step = (a: number, b: number, x: number) => ease((x - a) / (b - a))
@@ -111,7 +111,7 @@ void main() { vec3 n = normalize(vUp + .9 * (vec3(noise(vAt.xy * 1.3), noise(vAt
 
 // ---------- towers
 /** Height of a tower for a voltage between the two wires. Shape and size are typical, not those of one line. */
-export const towerHeight = (volts: number) => mix(11, 80, Math.min(1, Math.max(0, Math.log10(volts / 1e4) / Math.log10(220))) ** 1.25)
+export const towerHeight = (volts: number) => mix(30, 80, sliderAt(volts))
 const LEVELS = [[0, .112], [.19, .086], [.35, .066], [.48, .051], [.59, .040], [.70, .034], [.80, .031], [.90, .024], [1, .010]]
 class Struts {
   data: Float32Array; r: Float32Array; n = 0
@@ -139,7 +139,7 @@ type Shot = { eye: T.Vector3; to: T.Vector3 }
 const v3 = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
 
 export class Land implements Place {
-  readonly camera = new T.PerspectiveCamera(38, 1, 2, 60000); volts = 1e5; mode: 'line' | 'fly' = 'line'; flown = 0
+  readonly camera = new T.PerspectiveCamera(38, 1, 2, 60000); volts = 2.51e5; mode: 'line' | 'fly' = 'line'; flown = 0
   private scene = new T.Scene(); private built = 0; private time = 0; private shared = { uEye: { value: new T.Vector3() }, uTime: { value: 0 }, uShare: { value: 0 }, uHeat: { value: 0 }, uLit: { value: 1 }, uPixels: { value: new T.Vector2(1, 1) } }
   private struts!: { made: Struts; mesh: T.Mesh; at: T.InstancedInterleavedBuffer; r: T.InstancedBufferAttribute }; private tall = 0; private kind = -1; private feet: Tip[] = []; private dirs: [number, number][] = []
   private look = new T.Vector2(); private lean = new T.Vector2(); private yaw = 0; private pitch = 0; private near = 1; private junk: { dispose(): void }[] = []; private path!: T.CatmullRomCurve3; private aim!: T.CatmullRomCurve3; private share = 0; private heat = 0

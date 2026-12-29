@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowClockwise, ArrowsClockwise, CloudSnow, HandPointing, HandTap, Hexagon, MagnifyingGlassPlus, Plant, Play, Question, ShareNetwork, Snowflake as Flakes, Star, X } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowsClockwise, CloudSnow, HandPointing, Hexagon, Plant, Play, Question, ShareNetwork, Snowflake as Flakes, Star, X } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption, readPattern } from '~/lib/share-state'
@@ -34,7 +34,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
     raise.current = { sky: given ? decodeSky(given) : mode === 'grow' ? [settle({ temp: -15, wet: 0.5 })] : [], clock: 0, on: mode === 'grow', given: !!given, wind: null }
   }
   const [ui, show] = useState<Live>(() => ({ ...live.current })), [opening, setOpening] = useState(ui.mode === 'watch' && !arrived), [arms, setArms] = useState<Arms>(() => readOption(incoming, 'arms', ARMS, 'same')), [real, setReal] = useState(0)
-  const [pad, setPad] = useState<Weather>({ temp: -15, wet: 0.5 }), padNow = useRef(pad), [mark, setMark] = useState<Mark | null>(null), [sheet, setSheet] = useState<Sheet>(null), [trail, setTrail] = useState<Sky>(raise.current.sky), [thrown, setThrown] = useState(0), [grown, setGrown] = useState(0), [size, setSize] = useState({ across: 0, along: 0 })
+  const [pad, setPad] = useState<Weather>({ temp: -15, wet: 0.5 }), padNow = useRef(pad), [mark, setMark] = useState<Mark | null>(null), [sheet, setSheet] = useState<Sheet>(null), [trail, setTrail] = useState<Sky>(raise.current.sky), [thrown, setThrown] = useState(0), [steered, setSteered] = useState(false), [grown, setGrown] = useState(0), [caught, setCaught] = useState(false), [size, setSize] = useState({ across: 0, along: 0 })
   const change = useCallback((patch: Partial<Live>) => { Object.assign(live.current, patch); show({ ...live.current }) }, [])
   useEffect(() => { live.current.still = calm }, [calm])
   const code = encodeSky(trail)
@@ -87,7 +87,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, live.current) } catch (error) { console.error(error); setBroken(true); return }
-    t.opening = live.current.mode === 'watch' && !arrived; t.onTick = tick; t.onMark = setMark; t.onPick = index => change({ picked: index, hand: still() }); t.onThrow = () => { setThrown(n => n + 1); sound.current?.chime(-4 - Math.random() * 20, 1) }
+    t.opening = live.current.mode === 'watch' && !arrived; t.onTick = tick; t.onMark = setMark; t.onPick = index => { setCaught(true); change({ picked: index, hand: still() }) }; t.onThrow = () => { setThrown(n => n + 1); sound.current?.chime(-4 - Math.random() * 20, 1) }
     t.onPlace = (spot, six) => {
       if (pin.current) { pin.current.style.visibility = spot ? 'visible' : 'hidden'; if (spot) pin.current.style.transform = `translate(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px)` }
       if (tips.current) [...tips.current.children].forEach((c, k) => { const p = six[k], e = c as HTMLElement; e.style.visibility = p ? 'visible' : 'hidden'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)` })
@@ -98,8 +98,17 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
     return () => { clearTimeout(later); t.dispose(); theatre.current = null; for (const f of Object.values(own.current)) f?.dispose(); own.current = {} }
   }, [tick, change, stage, arrived, incoming])
 
+  const throwing = useRef<number[]>([]), hush = () => { for (const id of throwing.current) clearTimeout(id); throwing.current = [] }
+  useEffect(() => hush, [])
+  /** Goes the rest of the way in, then tosses in a handful. */
+  const handful = () => {
+    hush(); if (live.current.deep < 1) change({ deep: 1, playing: false })
+    for (let k = 0; k < 24; k++) throwing.current.push(window.setTimeout(() => { const n = theatre.current?.net, a = Math.random() * 6.283; n?.throwAt(Math.cos(a) * 30, Math.sin(a) * 30); setThrown(c => c + 1) }, k * 90))
+  }
+  const catchOne = () => { const n = theatre.current?.pickOne() ?? -1; setCaught(true); if (n >= 0) change({ picked: n, hand: still() }) }
+
   const enter = (mode: ModeId) => {
-    setSheet(null); setOpening(false); if (mode === live.current.mode) return
+    hush(); setSheet(null); setOpening(false); if (mode === live.current.mode) return
     theatre.current?.forget(); const fresh = { mode, hand: still(), picked: -1 }
     if (mode === 'grow') { const r = raise.current; if (!r.sky.length) again(); else { change({ ...fresh, age: r.clock }); r.on = r.clock < LIFE; stage('grow', arms, real) } if (live.current.mode !== 'grow') change(fresh); return }
     if (mode === 'inside') change({ ...fresh, age: LIFE, deep: calm ? 1 : 0, playing: !calm })
@@ -107,12 +116,26 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
     else change({ ...fresh, age: calm || (mode === 'watch') ? LIFE : 2, playing: !calm && mode === 'arms' })
     stage(mode, arms, real)
   }
+  const watch = (open: boolean) => { enter('watch'); setOpening(open); theatre.current?.forget(); change({ age: calm ? LIFE : open ? 2 : 0, playing: !calm, hand: still() }) }
   /** A new speck of ice, starting in the weather the dot is on. */
   const again = (wind = false) => { raise.current = { sky: [settle(padNow.current)], clock: 0, on: true, given: false, wind: wind ? chance(Math.floor(Math.random() * 1e6), -14, 4.5) : null }; setTrail(raise.current.sky); theatre.current?.forget(); change({ mode: 'grow', age: 0, hand: still(), picked: -1 }); stage('grow', arms, real, true) }
-  const tab = (which: Arms) => { setArms(which); theatre.current?.forget(); change({ age: calm ? LIFE : 2, playing: !calm }); stage('arms', which, real) }
+  const tab = (which: Arms) => { enter('arms'); setArms(which); theatre.current?.forget(); change({ age: calm ? LIFE : 2, playing: !calm }); stage('arms', which, real) }
   const another = () => { const n = real + 1; setReal(n); theatre.current?.forget(); change({ age: calm ? LIFE : 6, playing: !calm }); stage('arms', 'real', n) }
   const share = () => host.current?.closest('.experience-page')?.querySelector<HTMLButtonElement>('.experience-share-button')?.click()
   const degrees = (w: Weather) => `${tx('零下')} ${Math.round(-w.temp)} ${tx('度')}`, minute = (v: number) => [tx('第'), Math.floor(v), english ? '' : tx('分钟')].join(' ').trim(), mm = (v: number) => (v < 0.1 ? v.toFixed(2) : v.toFixed(1)), t = theatre.current
+
+  const here = ui.mode === 'watch' ? (opening ? 'open' : 'watch') : ui.mode === 'arms' ? arms : ui.mode
+  const shown = here === 'inside' ? thrown > 0 : here === 'grow' ? steered || raise.current.given || ui.age >= LIFE - 0.01 : here === 'fall' ? caught : true
+  const line: Step<ModeId>[] = [
+    { id: 'open', chapter: 'inside', title: tx('雪花为什么都是六个角？'), enter: () => watch(true) },
+    { id: 'inside', chapter: 'inside', title: tx('水分子手拉手，拉成六边形'), enter: () => { setThrown(0); enter('inside') }, show: handful, seconds: 13 },
+    { id: 'watch', chapter: 'watch', title: tx('它身上记着走过的天气'), enter: () => watch(false), seconds: 20 },
+    { id: 'grow', chapter: 'grow', title: tx('养一片你自己的'), enter: () => { setSteered(false); enter('grow') }, show: () => { setSteered(true); again(true) }, seconds: 24 },
+    { id: 'same', chapter: 'arms', title: tx('六个角没有商量过'), enter: () => tab('same'), seconds: 14 },
+    { id: 'apart', chapter: 'arms', title: tx('要是六个角各遇各的天气'), enter: () => tab('apart'), seconds: 14 },
+    { id: 'real', chapter: 'arms', title: tx('真的雪花，大多歪歪扭扭'), enter: () => { setReal(0); tab('real') }, seconds: 14 },
+    { id: 'fall', chapter: 'fall', title: tx('每一片都不一样'), enter: () => { setCaught(false); enter('fall'); change({ picked: -1, hand: still() }) }, show: catchOne },
+  ]
 
   return (
     <WorldStage id="snowflake" label={tx('雪花为什么都是六个角？')} controls={controls} shade="side">
@@ -126,8 +149,8 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
       {ui.mode === 'arms' && armsView()}
       {ui.mode === 'fall' && fallView()}
       {sheet && sheetView(sheet)}
-      <ModeBar label={tx('选择体验')} value={ui.mode} onChange={enter} modes={[
-        { id: 'watch', label: tx('看它长'), icon: Flakes }, { id: 'grow', label: tx('养一片'), icon: Plant }, { id: 'inside', label: tx('钻进去'), icon: Hexagon }, { id: 'arms', label: tx('六个角'), icon: Star }, { id: 'fall', label: tx('下雪'), icon: CloudSnow },
+      <StepBar world="snowflake" label={tx('选择体验')} steps={line} now={here} shown={shown} chapters={[
+        { id: 'inside', label: tx('钻进去'), icon: Hexagon }, { id: 'watch', label: tx('看它长'), icon: Flakes }, { id: 'grow', label: tx('养一片'), icon: Plant }, { id: 'arms', label: tx('六个角'), icon: Star }, { id: 'fall', label: tx('下雪'), icon: CloudSnow },
       ]} />
       <Hint>{tx(ui.mode === 'inside' ? '点一下，扔一个水分子' : ui.mode === 'fall' && ui.picked < 0 ? '点一片，凑近看' : '拖动转一转 · 点冰上任何地方')}</Hint>
       <Tools><Tool icon={ArrowClockwise} label={tx('视角复位')} onClick={() => change({ hand: still() })} /></Tools>
@@ -136,17 +159,13 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
 
   function watchView() {
     if (opening) return (
-      <WorldTitle opening kicker={tx('一片雪花的半小时')} title={tx('雪花为什么都是六个角？').replace('为什么', '为什么\u200b')} text={tx('一片雪花的样子，就是它一路飘下来经过的天气。')}>
-        <Action primary icon={Plant} onClick={() => enter('grow')}>{tx('养一片你自己的')}</Action>
-        <Action icon={MagnifyingGlassPlus} onClick={() => { setOpening(false); if (live.current.age >= LIFE - 1 && !calm) change({ age: 0, playing: true }) }}>{tx('看它怎么长的')}</Action>
-      </WorldTitle>
+      <WorldTitle opening kicker={tx('一片雪花的半小时')} title={tx('雪花为什么都是六个角？').replace('为什么', '为什么\u200b')} text={tx('答案藏在冰里。钻进去，看水分子怎么手拉手。')} />
     )
     const w = weatherAt(decodeSky(HERO), ui.age), done = ui.age >= LIFE - 0.05, words = done ? readWords : kindWords[ui.age < 1.5 ? 'speck' : kindOf(w)]
     return (
       <>
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+        <WorldTitle key={words.title} title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('那一刻的天气'), degrees(w), ''], [tx('从角到角'), mm(size.across), tx('毫米')]]} />
-          <Action icon={Plant} onClick={() => enter('grow')}>{tx('养一片你自己的')}</Action>
         </WorldTitle>
         <Transport label={tx('长了多久')} value={ui.age} max={LIFE} step={0.05} onChange={age => { theatre.current?.forget(); change({ age, playing: false }) }} playing={ui.playing} onPlay={() => { theatre.current?.forget(); change(live.current.age >= LIFE - 0.05 ? { age: 0, playing: true } : { playing: !live.current.playing }) }} playLabel={tx(ui.playing ? '暂停' : '播放')} start={tx('在云里')} end={tx('落地')} readout={minute(ui.age)} />
       </>
@@ -159,11 +178,11 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
       <>
         <WorldTitle title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx(long ? '有多长' : '从角到角'), mm(long ? size.along : size.across), tx('毫米')]]} />
-          {done && <Action icon={ShareNetwork} onClick={share}>{tx('把这一片发给别人')}</Action>}
-          {done || r.given ? <Action icon={ArrowsClockwise} onClick={() => again()}>{tx(r.given ? '养一片你自己的' : '再养一片')}</Action> : null}
+          {done && !r.given && <Action outline icon={ShareNetwork} onClick={share}>{tx('把这一片发给别人')}</Action>}
+          {r.given && <Action outline icon={ArrowsClockwise} onClick={() => again()}>{tx('养一片你自己的')}</Action>}
           {!r.given && <Action icon={Question} onClick={() => setSheet({ of: 'why', at: 0 })}>{tx('为什么会变')}</Action>}
         </WorldTitle>
-        <SkyPad value={pad} trail={trail} age={ui.age} playing={r.on} blowing={!!r.wind} asking={!r.given} onChange={w => { padNow.current = w; setPad(w); r.wind = null; if (r.given || r.clock >= LIFE) again() }} onPlay={() => { if (r.clock >= LIFE) again(); else { r.on = !r.on; show({ ...live.current }) } }} onWind={() => { if (r.given || r.clock >= LIFE) again(true); else { r.wind = r.wind ? null : chance(Math.floor(Math.random() * 1e6), -14, 4.5); show({ ...live.current }) } }} />
+        <SkyPad value={pad} trail={trail} age={ui.age} playing={r.on} blowing={!!r.wind} asking={!r.given && !steered} onChange={w => { setSteered(true); padNow.current = w; setPad(w); r.wind = null; if (r.given || r.clock >= LIFE) again() }} done={done} onPlay={() => { if (r.clock >= LIFE) again(); else { r.on = !r.on; show({ ...live.current }) } }} onWind={() => { setSteered(true); if (r.given || r.clock >= LIFE) again(true); else { r.wind = r.wind ? null : chance(Math.floor(Math.random() * 1e6), -14, 4.5); show({ ...live.current }) } }} />
       </>
     )
   }
@@ -172,9 +191,9 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
     const times = t?.times ?? 1, words = thrown ? thrownWords : netWords, digits = Math.max(0, Math.floor(Math.log10(times)) - 1), round = Math.round(times / 10 ** digits) * 10 ** digits
     return (
       <>
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+        <WorldTitle key={words.title} title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('放大了'), english ? round.toLocaleString('en-US') : round >= 1e4 ? `${(round / 1e4).toLocaleString('zh-CN')} 万` : String(round), tx('倍')], ...(thrown ? [[tx('你扔进去的'), thrown, tx('个')] as Fact] : [])]} />
-          {ui.deep > 0.8 && <Action icon={HandPointing} onClick={() => { for (let k = 0; k < 24; k++) setTimeout(() => { const n = theatre.current?.net, a = Math.random() * 6.283; n?.throwAt(Math.cos(a) * 30, Math.sin(a) * 30); setThrown(c => c + 1) }, k * 90) }}>{tx('一次扔一把')}</Action>}
+          {thrown > 0 && <Action outline icon={HandPointing} onClick={handful}>{tx('再扔一把')}</Action>}
           <Action icon={Question} onClick={() => setSheet({ of: 'six', at: 0 })}>{tx('谁先问的？')}</Action>
         </WorldTitle>
         <Transport label={tx('放大')} value={ui.deep} onChange={deep => change({ deep, playing: false })} start={tx('一片雪花')} end={tx('水分子')} note={thrown > 2 ? tx('一秒扔一个，要扔三百多亿年，才够拼成一片小雪花') : undefined} />
@@ -186,9 +205,8 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
     const words = arms === 'real' ? realWords[real % realWords.length] : armWords[arms]
     return (
       <>
-        <Tabs label={tx('六个角遇到的天气')} value={arms} onChange={tab} tabs={[{ id: 'same', label: tx('同一片天气') }, { id: 'apart', label: tx('各走各的') }, { id: 'real', label: tx('真的雪花') }]} />
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
-          <Action icon={arms === 'real' ? ArrowsClockwise : Play} onClick={() => (arms === 'real' ? another() : change({ age: calm ? LIFE : 2, playing: !calm }))}>{tx(arms === 'real' ? '再捡一片' : '再长一遍')}</Action>
+        <WorldTitle key={words.title} title={tx(words.title)} text={tx(words.text)}>
+          <Action outline icon={arms === 'real' ? ArrowsClockwise : Play} onClick={() => (arms === 'real' ? another() : change({ age: calm ? LIFE : 2, playing: !calm }))}>{tx(arms === 'real' ? '再捡一片' : '再长一遍')}</Action>
         </WorldTitle>
       </>
     )
@@ -199,10 +217,9 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   function fallView() {
     const near = ui.picked >= 0, words = near ? pickedWords : fallWords
     return (
-      <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+      <WorldTitle key={words.title} title={tx(words.title)} text={tx(words.text)}>
         {!near && <Facts items={[[tx('已经长出来'), grown, tx('片')]]} />}
-        {near ? <Action icon={X} onClick={() => { theatre.current?.forget(); change({ picked: -1, hand: still() }) }}>{tx('放它回去')}</Action>
-          : <Action icon={HandTap} onClick={() => { const n = theatre.current?.pickOne() ?? -1; if (n >= 0) change({ picked: n, hand: still() }) }}>{tx('接住一片')}</Action>}
+        {near && <Action outline icon={X} onClick={() => { theatre.current?.forget(); change({ picked: -1, hand: still() }) }}>{tx('放它回去')}</Action>}
         <Action icon={Question} onClick={() => setSheet({ of: 'alike', at: 0 })}>{tx('真的没有两片一样？')}</Action>
       </WorldTitle>
     )

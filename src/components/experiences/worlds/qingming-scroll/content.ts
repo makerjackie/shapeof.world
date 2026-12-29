@@ -44,7 +44,7 @@ export const STOPS: readonly Stop[] = [
   { id: 'end', px: 1650, crop: [820, 40, 2700, 1512], name: '卷尾', title: '最后一家，是看病的', text: '赵太丞家的门开着，画里有人抱着孩子来看病。五米多长的画，到这里停下。', shot: { at: [-290, 5, 18], yaw: 0.36, pitch: 0.33, dist: 44, fov: 32, shift: S }, pins: [{ note: 'doctor', label: '赵太丞家', at: [-296, 7.6, 15] }, { note: 'cut', label: '画到这里就停了', at: [-309, 5, 24] }] },
 ]
 /** The first view: the bridge from the water downstream, with the town and its gate behind. */
-export const COVER: Shot = { at: [1, 3.6, 0], yaw: 1.24, pitch: 0.1, dist: 69, fov: 30, shift: [0.19, 0.03], sway: 0.035 }
+export const COVER: Shot = { at: [1, 3.6, 0], yaw: 1.24, pitch: 0.1, dist: 69, fov: 30, shift: [0.19, 0.11], sway: 0.035 }
 export const LAB_SHOT: Shot = { at: [0, 3.6, 0], yaw: 1.02, pitch: 0.11, dist: 45, fov: 30, shift: [0.14, -0.01], sway: 0.03 }
 export const DAY_SHOT: Shot = { at: [-6, 4, 6], yaw: 1.15, pitch: 0.125, dist: 82, fov: 31, shift: [0.13, 0.03], sway: 0.07 }
 

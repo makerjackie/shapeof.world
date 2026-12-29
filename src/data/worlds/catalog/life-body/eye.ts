@@ -152,8 +152,8 @@ export default {
     {
       label: '找不到盲点怎么办',
       labelEn: 'If you cannot find your blind spot',
-      body: '盲点在你盯住的地方外侧约 15 度，左眼的在左边，右眼的在右边。月亮一直不消失，就慢慢靠近或离远一点，眼睛别离开那颗星。找到以后显示的洞，是按月亮消失的位置估算的大小，不是测量。',
-      bodyEn: 'The blind spot sits about 15 degrees to the outer side of where you look, on the left for the left eye and on the right for the right. If the moon will not go away, slowly move closer or further back and keep your eye on the star. The hole you are shown afterwards is an estimate from where the moon vanished, not a measurement.',
+      body: '盲点在你盯住的地方外侧约 15 度，左眼的在左边，右眼的在右边。月亮一直不消失，就慢慢靠近或离远一点，眼睛别离开那盏灯。找到以后显示的洞，是按月亮消失的位置估算的大小，不是测量。',
+      bodyEn: 'The blind spot sits about 15 degrees to the outer side of where you look, on the left for the left eye and on the right for the right. If the moon will not go away, slowly move closer or further back and keep your eye on the lantern. The hole you are shown afterwards is an estimate from where the moon vanished, not a measurement.',
     },
   ],
   provenance: { origin: 'human-led' },

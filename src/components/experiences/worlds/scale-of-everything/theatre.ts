@@ -106,6 +106,8 @@ export class Theatre {
     if (!this.open && (plates.all.some(p => p.map) || plates.sheeted)) { this.open = true; this.onReady() }
     if (!plates.sheeted && !this.sent && (this.open || this.time > 2.5)) { this.sent = true; const get = () => plates.small().catch(() => { if (!this.gone) window.setTimeout(get, 3000) }); void get() }
     stage.fade = Math.min(stage.fade + (this.open ? dt * 1.6 : 0), 1); const fade = stage.fade; stage.fade = fade * (1 - this.dip)
+    // On a phone the words reach further down, so the nucleus settles a little lower.
+    const sink = ay > 1.3 ? 0.085 * (1 - smooth(-13.95, -13.35, x)) : 0
     const look = { x, f, ax, ay, px, tilt: this.tilt as readonly [number, number], time: this.time, calm: this.calm }, one = () => 1, draw = (k: Kind[], alpha = 1, gain: (p: { size: number }) => number = one, cut = -1, slice?: [number, number, number], edge?: [number, number, number]) => plates.draw(k, f, ax, ay, this.tilt, alpha, gain, cut, slice, edge)
     stage.glow = 0.05 + 0.05 * hill(10, 11.5, 17, 19, x) + 0.05 * (1 - smooth(-11, -9.5, x)) 
     stage.begin()
@@ -119,19 +121,19 @@ export class Theatre {
     if (x > -4.75 && x < -0.9) { const cut = 1 - smooth(-4.62, -4.10, x); if (cut > 0) draw(['cells']); if (cut < 1) draw(['skin'], 1, one, cut > 0 ? cut : -1, [17e-6, -1.6e-6, 0.55e-6], [0.30, 0.52, 0.16]) } else if (x < -4.6 && x > -7) draw(['cells'])
     if (x < -4.6 && x > -9.95) { const dim = 0.10 + 0.90 * smooth(-9.86, -9.20, x); draw(['chroma'], 1, () => dim) }
     // The skin of an atom is only where its cloud gets thick. Closer, one sees into it.
-    if (x < -9.2) this.atom.draw({ ...look, side }, 1 - smooth(-9.93, -9.22, x))
+    if (x < -9.2) this.atom.draw({ ...look, side, sink }, 1 - smooth(-9.93, -9.22, x))
     // The frames, each ten times the one inside it.
     const n0 = Math.floor(x), frames: { x: number; y: number; text: string; on: number }[] = []
     for (let i = 0; i < 4; i++) { const n = n0 - 1 + i, s = 10 ** (n - x), on = n < LOW || n > HIGH || now.plain ? 0 : smooth(0.05, 0.22, s) * (1 - smooth(1.02, 1.9, s)); stage.frames[i].set((s * side * px) / 2, on * 0.24); if (on > 0.05 && s > 0.09 && s < 0.985) frames.push({ x: width / 2 + (s * side) / 2, y: height / 2 + (s * side) / 2, text: raised(n), on: on * smooth(0.09, 0.2, s) * (1 - smooth(0.93, 0.985, s)) }) }
     stage.show(); stage.fade = fade
-    this.label(f, side, frames)
+    this.label(f, side, frames, sink * side)
   }
   private sent = false
-  private label(f: number, side: number, frames: { x: number; y: number; text: string; on: number }[]) {
+  private label(f: number, side: number, frames: { x: number; y: number; text: string; on: number }[], sunk = 0) {
     const out: Record<string, Placed> = {}, taken: [number, number, number, number][] = this.avoid.map(b => [b.left - 6, b.top - 6, b.right + 6, b.bottom + 6]), { x, width, height } = this; let shown = 0
     for (const m of MARKS) {
       out[m.id] = null; if (x < m.from || x > m.to || shown >= 6) continue
-      const px = width / 2 + ((m.at[0] + this.tilt[0] * m.at[2]) / f) * side, py = height / 2 - ((m.at[1] + this.tilt[1] * m.at[2]) / f) * side, w = m.text.length * 15 + 14, middle = m.side === 'middle', box: [number, number, number, number] = middle ? [px - w / 2, py - 12, px + w / 2, py + 12] : [px + 6, py - 26, px + w + 12, py + 2]
+      const px = width / 2 + ((m.at[0] + this.tilt[0] * m.at[2]) / f) * side, py = height / 2 + sunk - ((m.at[1] + this.tilt[1] * m.at[2]) / f) * side, w = m.text.length * 15 + 14, middle = m.side === 'middle', box: [number, number, number, number] = middle ? [px - w / 2, py - 12, px + w / 2, py + 12] : [px + 6, py - 26, px + w + 12, py + 2]
       if (box[0] < 8 || box[2] > width - 8 || box[1] < 60 || box[3] > height - 60 || taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue
       taken.push(box); out[m.id] = { x: px, y: py }; shown++
     }

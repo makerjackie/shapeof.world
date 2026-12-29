@@ -9,19 +9,38 @@
 
 .ey-tag, .ey-part { position: absolute; z-index: 2; transform: translate(-50%, 9px); color: #e9dfd0; font-size: 13px; line-height: 1.3; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
 .ey-tag.is-view { color: var(--wk-accent); font-size: 14px; }
-.ey-tag.is-star { color: #ffd59a; }
-.ey-part { transform: translate(-50%, -50%); color: #f3ebdfd0; font-size: 12.5px; }
-.experience-page[data-overlays-hidden='true'] :is(.ey-tag, .ey-part) { display: none; }
+.ey-tag.is-star { transform: translate(-50%, -100%); color: #ffd59a; font-size: 15px; }
+.ey-part { transform: translate(-50%, 0); color: #fff8ec; font-size: 15px; font-weight: 560; }
+.ey-part[data-side='left'] { transform: translate(-80%, 0); }
+.ey-part[data-side='right'] { transform: translate(-12%, 0); }
+/* On a phone the names stand in the gap in front of the eye. */
+.ey-part[data-side='before'] { transform: translate(calc(-100% - 6px), -50%); }
+.ey-line { position: absolute; z-index: 1; height: 1.5px; background: linear-gradient(90deg, #fff8ec, #fff8ecb0); box-shadow: 0 0 3px #000a; transform-origin: 0 50%; pointer-events: none; }
+.ey-line::after { content: ''; position: absolute; right: -3px; top: -2.25px; width: 6px; height: 6px; border-radius: 50%; background: #fff8ec; }
+/* Why eyes grow long is read beside the picture, never over what one sees. */
+.wk:has(.ey-stage[data-place='myopia']) .wk-card { left: var(--wk-edge); right: auto; top: calc(var(--wk-top) + 24px); width: 316px; max-height: calc(100cqh - var(--wk-top) - var(--wk-rail) - 100px); box-sizing: border-box; transform: none; }
+.experience-page[data-overlays-hidden='true'] :is(.ey-tag, .ey-part, .ey-line) { display: none; }
 
-@container (min-width: 721px) and (min-aspect-ratio: 9/10) { .wk:has(.ey-stage) .wk-title.is-opening { max-width: 38cqw; } .wk:has(.ey-stage[data-place='myopia']) .wk-title { max-width: 350px; } }
-@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
-  .ey-tag { font-size: 12px; } .ey-part { display: none; }
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) { .wk:has(.ey-stage[data-why]) .wk-title { visibility: hidden; } .wk:has(.ey-stage) .wk-title.is-opening { max-width: 38cqw; } .wk:has(.ey-stage[data-place='myopia']) .wk-title { max-width: 350px; } }
+/* Upright phones. A small phone on its side is narrow too, but follows the sideways rules below. */
+@container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
+  .ey-tag { font-size: 13px; } .ey-part { font-size: 14px; }
+  .wk:has(.ey-stage) .wk-title.is-opening { word-break: keep-all; }
+  .wk:has(.ey-stage[data-place='myopia']) .wk-card { left: 5cqw; right: 5cqw; top: auto; bottom: calc(var(--wk-rail) + 66px); width: auto; max-height: calc(48cqh - var(--wk-rail) - 72px); }
   .wk:has(.ey-stage):has(.wk-transport) .wk-readout { bottom: calc(var(--wk-rail) + 150px); }
   .wk:has(.ey-stage):has(.wk-transport > p) .wk-readout { bottom: calc(var(--wk-rail) + 170px); }
 }
 @container (max-height: 510px) and (orientation: landscape) {
-  .ey-tag { font-size: 11px; } .ey-tag.is-view { font-size: 12px; } .ey-part { display: none; }
+  .ey-tag, .ey-tag.is-view { font-size: 12px; }
+  .wk:has(.ey-stage[data-place='myopia']) .wk-card { left: 26px; top: calc(var(--wk-top) - 4px); width: 280px; max-height: calc(100cqh - var(--wk-top) - 56px); }
   .wk:has(.ey-stage) .wk-title.is-opening { word-break: keep-all; }
-  .wk:has(.ey-stage[data-place='myopia']) .wk-title { top: calc(var(--wk-top) + 30px); max-width: 262px; }
-  .wk:has(.ey-stage) .wk-readout { inset: auto 16px 12px auto; width: 128px; min-width: 0; font-size: 11px; gap: 6px; }
+  .wk:has(.ey-stage[data-place='myopia']) .wk-title { top: calc(var(--wk-top) + 30px); max-width: min(262px, 34cqw); }
+  .wk:has(.ey-stage) .wk-readout { inset: auto 14px 12px auto; width: 138px; min-width: 0; font-size: 12px; gap: 6px; }
+  .wk:has(.ey-stage) .wk-readout:lang(zh) { white-space: nowrap; }
+}
+/* The smallest phones held sideways: the slider makes room for the readings, and the words for the names and the lamp. */
+@container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.ey-stage):has(.wk-readout) .wk-transport { left: 18px; width: calc(100cqw - 184px); transform: none; }
+  .wk:has(.ey-stage[data-place='retina']) .wk-title { max-width: 44cqw; }
+  .wk:has(.ey-stage[data-place='blind']) .wk-title { top: calc(var(--wk-top) - 4px); max-width: 34cqw; }
 }

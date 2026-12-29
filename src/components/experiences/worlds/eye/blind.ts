@@ -1,5 +1,5 @@
 /**
- * A night sky to find your own blind spot with. Everything is placed in pixels: what matters is the ratio of the moon's distance
+ * A sky at dusk to find your own blind spot with, over the roofs of the same street as before. Everything is placed in pixels: what matters is the ratio of the moon's distance
  * from the star to your distance from the screen, and that is up to you.
  */
 import { CanvasTexture, Group, LinearFilter, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector2, Vector3 } from 'three'
@@ -23,25 +23,34 @@ export function createBlind(control: Control): Place {
     fragmentShader: /* glsl */ `
       ${noise} uniform sampler2D uMoon; uniform vec2 uSize, uStar, uHole; uniform vec3 uAt; uniform float uFound, uSeconds; varying vec2 vUv;
       vec4 moon(vec2 p, vec2 at, float r) { vec2 q = (p - at) / r; return dot(q, q) > 1.1 ? vec4(0.) : texture2D(uMoon, q / 1.02 * .5 + .5); }
-      float hill(float x, float seed) { return cloud(vec3(x * 2.2, seed, 1.)) * .6 + cloud(vec3(x * 6., seed, 4.)) * .25 + cloud(vec3(x * 23., seed, 7.)) * .05; }
       void main() {
         vec2 p = vUv * uSize; float unit = max(uSize.x, uSize.y);
-        vec3 c = mix(vec3(.030, .042, .085), vec3(.0055, .0085, .024), smoothstep(.12, .95, vUv.y)); c += vec3(.10, .055, .035) * exp(-vUv.y * 7.) * .7;
-        float band = clouds(vec3(p / unit * vec2(3., 7.) + 3., 2.)); c += vec3(.010, .013, .024) * smoothstep(.42, .75, band);
-        // Stars, each in its own cell.
-        for (int k = 0; k < 2; k++) { float cell = k == 0 ? 26. : 64.; vec2 g = floor(p / cell), f = fract(p / cell) - .5, o = vec2(hash2(g + float(k) * 9.), hash2(g + 31. + float(k) * 5.)) - .5; float h = hash2(g + 77.), d = length(f - o * .8) * cell; c += mix(vec3(.75, .85, 1.), vec3(1., .86, .7), h) * exp(-d * d / (k == 0 ? .55 : 1.3)) * pow(h, 9.) * (k == 0 ? .8 : 2.2); }
-        // The trail of an aeroplane runs across, behind the moon.
-        vec2 way = normalize(vec2(1., .055)), rel = p - uAt.xy; float off = dot(rel, vec2(-way.y, way.x)), along = dot(rel, way), wide = 1.6 + 1.4 * cloud(vec3(along * .03, 2., 1.)); c += vec3(.62, .68, .80) * exp(-off * off / (wide * wide)) * (.62 + .3 * cloud(vec3(along * .02, 5., 1.)));
-        c += vec3(.16, .18, .24) * exp(-length(rel) / uAt.z * 1.1) * (1. - uFound * .7);
+        // Dusk over the same old street, after the rain: blue above, the last rose light along the roofs.
+        float v = vUv.y, x = p.x / unit; vec3 c = mix(vec3(.170, .088, .078), vec3(.052, .050, .088), smoothstep(.10, .42, v)); c = mix(c, vec3(.0085, .017, .046), smoothstep(.34, 1., v));
+        float band = clouds(vec3(p / unit * vec2(2.4, 11.) + 3., 2.)); c += vec3(.075, .034, .030) * smoothstep(.46, .78, band) * smoothstep(.62, .14, v); c += vec3(.008, .012, .024) * smoothstep(.44, .75, band) * smoothstep(.3, .8, v);
+        // The first stars, high up.
+        { float cell = 58.; vec2 g = floor(p / cell), f = fract(p / cell) - .5, o = vec2(hash2(g + 9.), hash2(g + 36.)) - .5; float h = hash2(g + 77.), d = length(f - o * .8) * cell; c += vec3(.95, .92, .85) * exp(-d * d / 1.2) * pow(h, 7.) * 1.7 * smoothstep(.45, .9, v); }
+        // The trail of an aeroplane runs across, behind the moon, still in the sun.
+        vec2 way = normalize(vec2(1., .055)), rel = p - uAt.xy; float off = dot(rel, vec2(-way.y, way.x)), along = dot(rel, way), wide = 1.6 + 1.6 * cloud(vec3(along * .03, 2., 1.)); c += vec3(.86, .50, .40) * exp(-off * off / (wide * wide)) * (.62 + .3 * cloud(vec3(along * .02, 5., 1.)));
+        c += vec3(.27, .22, .17) * exp(-length(rel) / uAt.z * 1.05) * (1. - uFound * .7);
         vec4 m = moon(p, uAt.xy, uAt.z); c = mix(c, m.rgb * m.rgb * 1.55, m.a * (1. - uFound));
         // Found: the hole at its true size next to the distance, with full moons lined up in it.
         float e = length(rel / uHole), edge = length(rel) * abs(e - 1.) / max(e, .01); c = mix(c, vec3(.0025), uFound * smoothstep(1.02, .97, e)); c += vec3(1., .62, .22) * uFound * exp(-edge * edge / 2.6) * 1.4;
         float little = uHole.x * 2. * ${(0.52 / blind.wide).toFixed(4)}, n = floor(${blind.wide} / .52), row = floor(rel.x / little + n * .5); if (row >= 0. && row < n) { vec4 q = moon(p, uAt.xy + vec2((row + .5 - n * .5) * little, 0.), little * .47); c = mix(c, q.rgb * q.rgb * 1.3, q.a * uFound); }
-        // The star to look at.
-        vec2 s = p - uStar; float d = length(s), pulse = 1. + .12 * sin(uSeconds * 2.2); c += vec3(1., .74, .36) * (exp(-d * d / 18.) * 5. + exp(-d / 9.) * .7 * pulse + (exp(-abs(s.x) * .16 - s.y * s.y * .7) + exp(-abs(s.y) * .16 - s.x * s.x * .7)) * 1.1 * pulse);
-        // Roofs and hills along the bottom.
-        float x = p.x / unit; float far = .10 + .10 * hill(x, 3.), near = .035 + .075 * hill(x * 1.6, 9.); c = mix(c, vec3(.0085, .0115, .022), smoothstep(.002, -.002, vUv.y - far)); c = mix(c, vec3(.0025, .0032, .006), smoothstep(.002, -.002, vUv.y - near));
-        vec2 w = floor(vec2(p.x, p.y) / 9.); if (vUv.y < near - .012 && hash2(w) > .985) c += vec3(.9, .5, .18) * .5 * step(.25, fract(p.x / 9.)) * step(.3, fract(p.y / 9.));
+        // Far towers with their lights on, then the old roofs, and a string of bulbs between them.
+        { float n = x * 30., k = floor(n), f = n - k, tall = .105 + .115 * hash2(vec2(k, 3.)) * step(.3, hash2(vec2(k, 8.))); float in_ = step(v, tall) * step(.05, f) * step(f, .95); vec2 w = vec2(f * 6., v * uSize.y / unit * 170.), g = floor(w), q = w - g; c = mix(c, vec3(.034, .034, .060), in_ * .88); c += vec3(1., .70, .36) * .30 * in_ * step(.66, hash2(g + k * 7.)) * step(.22, q.x) * step(q.x, .78) * step(.25, q.y) * step(q.y, .75); }
+        for (int i = 0; i < 2; i++) {
+          float n = i == 0 ? 6.3 : 3.6, s0 = i == 0 ? 2.3 : 5.6, at = x * n + s0, k = floor(at), f = at - k, u = abs(f - .5) * 2., tall = hash2(vec2(k, s0)), foot = (i == 0 ? .070 : .034) + .022 * tall, top = foot + (i == 0 ? .050 : .074) * pow(1. - u, 1.5) + .010 * smoothstep(.70, 1., u);
+          float in_ = smoothstep(.0016, -.0016, v - top); vec3 dark = i == 0 ? vec3(.0125, .0115, .0180) : vec3(.0048, .0044, .0070); dark += vec3(.10, .045, .036) * smoothstep(.0055, .0, top - v) * (i == 0 ? .8 : .5);
+          // Paper windows under the eaves.
+          vec2 w = vec2(f * (i == 0 ? 9. : 15.), (foot - v) / (i == 0 ? .021 : .026)), g = floor(w), q = w - g; float lit = step(.55, hash2(vec2(k * 3. + g.x, g.y + s0))) * step(0.35, w.y) * step(.13, q.x) * step(q.x, .87) * step(.12, q.y) * step(q.y, .88) * step(.10, f) * step(f, .90); dark += vec3(1., .56, .22) * lit * (i == 0 ? .30 : .42) * (.7 + .5 * hash2(g + k));
+          c = mix(c, dark, in_);
+          if (i == 0) { float t = x * 2.3 + .35, r = fract(t) * 2. - 1., line = (.118 + .046 * r * r) * uSize.y; float bulb = t * 11.; vec2 b = vec2((fract(bulb) - .5) * unit / 25.3, p.y - line); float d = length(b); c = mix(c, vec3(.006, .006, .010), smoothstep(1.3, .4, abs(p.y - line - 3.)) * .7); c += vec3(1., .72, .38) * (exp(-d * d / 7.) * 2.6 + exp(-d / 6.) * .34); }
+        }
+        // The paper lantern to look at. Its flame is the spot.
+        { vec2 s = p - uStar; float R = uAt.z * .50, sway = sin(uSeconds * .9) * .05; vec2 q = s / R - vec2(0., .62); q.x -= sway * (q.y + .6); float w = mix(.56, .84, smoothstep(-1., .35, q.y)); w *= sqrt(max(0., 1. - pow(max(0., (q.y - .35) / .75), 2.4)));
+          float in_ = smoothstep(.05, -.05, abs(q.x) - w) * smoothstep(-1.06, -.98, q.y) * smoothstep(1.12, 1.04, q.y), heat = exp(-dot(q + vec2(0., .62), q + vec2(0., .62)) * .85), fold = .84 + .16 * abs(cos(q.x / max(w, .05) * 4.7)); vec3 paper = mix(vec3(.62, .135, .030), vec3(1.7, .86, .32), heat) * fold; float pulse = 1. + .05 * sin(uSeconds * 2.2);
+          c = mix(c, paper * pulse, in_ * .97); float d = length(s); c += vec3(1., .56, .20) * (exp(-d / (R * 1.5)) * .24 + exp(-d * d / (R * R * .030)) * 3.4) * pulse; }
         gl_FragColor = vec4(c, 1.);
       }`,
   }), mesh = new Mesh(sheet, paint); mesh.frustumCulled = false; group.add(mesh); let gone = false

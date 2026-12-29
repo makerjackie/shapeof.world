@@ -9,7 +9,7 @@ export const eruptWords = (open: boolean): Words => open
 
 /** Under the lid. lift: 0 is shut, 1 is gone. */
 export function lidWords(u: Under, lift: number, thin: boolean): Words {
-  if (u.torn >= 0) return { title: '岩浆被撑碎，冲出去了', text: '气泡挤到一起，中间的岩浆只剩薄薄一层，再也拉不住。它碎成一块块、一粒粒，跟着气一起往上喷。这就是火山灰。' }
+  if (u.torn >= 0) return { title: '岩浆被撑碎，冲出去了', text: '气泡之间只剩薄薄一层岩浆，拉不住了，碎成一块块、一粒粒，跟着气往上喷。这就是火山灰。' }
   if (thin) {
     if (u.big > 0.45 || lift > 0.75) return { title: '气泡自己跑掉了', text: '岩浆稀，气泡就能往上钻，在表面一个个破掉。气放走了，压力攒不起来，山就不炸，只是往外流。' }
     if (u.gas > 0.02) return { title: '一样冒泡，再松一点', text: '里面溶的水一样多，气泡也一样长出来。差别在后头：它们能不能跑掉。' }

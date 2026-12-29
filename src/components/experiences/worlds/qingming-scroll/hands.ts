@@ -60,9 +60,9 @@ export function listen(el: HTMLElement, eye: () => Eye | null | undefined, on: (
 
 const KEYS: Record<string, string> = { KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right', ArrowLeft: 'turnleft', ArrowRight: 'turnright', ShiftLeft: 'shift', ShiftRight: 'shift', Equal: 'in', NumpadAdd: 'in', Minus: 'out', NumpadSubtract: 'out' }
 /** W A S D and the arrows, taken before the page around the world sees them: there the down arrow leaves for the next world. Keys typed into a slider, a list or a field are left alone. */
-export function listenKeys(target: Window, eye: () => Eye | null | undefined, on: () => void): () => void {
+export function listenKeys(target: Window, eye: () => Eye | null | undefined, on: () => void, /** True while left and right belong to the step bar. */ steps: () => boolean = () => false): () => void {
   const down = (e: KeyboardEvent) => {
-    const k = KEYS[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable],[role=dialog]') || document.querySelector('.qm-shade')?.closest('[inert],[data-panel-open="true"]')) return
+    const k = KEYS[e.code]; if (!k || (/^turn/.test(k) && steps()) || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input,textarea,select,[contenteditable],[role=dialog]') || document.querySelector('.qm-shade')?.closest('[inert],[data-panel-open="true"]')) return
     e.preventDefault(); eye()?.keys.add(k); if (k !== 'shift') on()
   }
   const up = (e: KeyboardEvent) => { const k = KEYS[e.code]; if (k) eye()?.keys.delete(k) }, clear = () => eye()?.keys.clear()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { beatAt, clockLate, currentOf, DESK, drift, emf, fluxSlope, GRID, HOUSE, hertzOf, LINE, LINE_OHMS, lampCurrent, leastVolts, lineLoss, linkedFlux, loseMachines, MAGNET_FLUX, phases, Rhythm, rimSpeed, ringFlux, shake, spin, UNIT, walkYears, waterFlow, wattsAt } from './model'
+import { SLIDER, sliderAt, voltsAt, beatAt, clockLate, currentOf, DESK, drift, emf, fluxSlope, GRID, HOUSE, hertzOf, LINE, LINE_OHMS, lampCurrent, leastVolts, lineLoss, linkedFlux, loseMachines, MAGNET_FLUX, phases, Rhythm, rimSpeed, ringFlux, shake, spin, UNIT, walkYears, waterFlow, wattsAt } from './model'
 
 describe('a magnet and a coil', () => {
   it('gives nothing while the magnet stands still, however strong it is', () => {
@@ -62,6 +62,12 @@ describe('the long line', () => {
   it('has the resistance of its conductors', () => { expect(LINE_OHMS).toBeCloseTo(20.89, 2); expect(LINE.watts / LINE.volts).toBe(LINE.amperes) })
   it('burns 6 % at its real voltage, and a quarter as much at twice the voltage', () => { expect(lineLoss(1e6)).toBeCloseTo(0.0627, 4); expect(lineLoss(2e6) * 4).toBeCloseTo(lineLoss(1e6), 12) })
   it('delivers nothing below a quarter of a million volts', () => { expect(leastVolts() / 1000).toBeCloseTo(250.3, 1); expect(lineLoss(leastVolts())).toBeCloseTo(1, 12); expect(lineLoss(220)).toBe(1) })
+})
+
+describe('the slider of the line', () => {
+  it('starts where everything is lost and comes back to the same place', () => { expect(lineLoss(voltsAt(0))).toBeCloseTo(1, 12); expect(voltsAt(1)).toBeCloseTo(SLIDER.high, 3); expect(voltsAt(sliderAt(1e6))).toBeCloseTo(1e6, 3) })
+  it('shows a change at every push', () => { for (let k = 0; k < 0.8; k += 0.05) expect(lineLoss(voltsAt(k)) - lineLoss(voltsAt(k + 0.05))).toBeGreaterThan(0.008) })
+  it('has most of the town lit half way along', () => { expect(lineLoss(voltsAt(0.5))).toBeCloseTo(0.156, 2) })
 })
 
 describe('one beat', () => {

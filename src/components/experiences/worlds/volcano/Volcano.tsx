@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowClockwise, ArrowDown, ArrowFatLinesUp, Buildings, Drop, Mountains, Question, Ruler, Scissors } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowDown, ArrowFatLinesUp, Drop, Mountains, Question, Ruler } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
@@ -53,11 +53,31 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
     let t: Theatre
     try { t = theatre.current = new Theatre(host.current!, live.current, { land: landUrl, a: mapA, b: mapB }) } catch (error) { console.error(error); setBroken(true); return }
     t.onTick = tick; t.onMove = change; t.onReady = () => { setSettled(true); if (live.current.view === 'erupt' && live.current.open && !arrived && !live.current.calm) t.opening = 0 }
-    t.onTags = at => { for (const k of TAGS) { const e = tags.current[k], p = at[k]; if (!e) continue; e.style.visibility = p ? 'visible' : 'hidden'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${Math.max(p[1], k === 'top' ? (window.innerHeight <= 510 ? 136 : 186) : 0).toFixed(1)}px)` } }
+    t.onTags = at => { for (const k of TAGS) { const e = tags.current[k], p = at[k]; if (!e) continue; e.style.visibility = p ? 'visible' : 'hidden'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${Math.max(p[1], k === 'top' ? (window.innerHeight <= 510 ? 84 : 120) : 0).toFixed(1)}px)` } }
     return () => { t.dispose(); theatre.current = null }
   }, [tick, change, arrived])
 
-  const enter = (view: View) => { setSheet(-1); setOpening(false); if (theatre.current) theatre.current.opening = OPENS[1]; if (view === live.current.view) return; change({ view, turn: ahead(), ...(view === 'erupt' ? { open: true } : {}), ...(view === 'lid' ? { lift: 0, thin: false } : {}), ...(view === 'thick' ? { thick: 0 } : {}), ...(view === 'dive' ? { depth: 0, falling: !live.current.calm } : { falling: false }) }) }
+  const moving = useRef(0), halt = useCallback(() => cancelAnimationFrame(moving.current), [])
+  useEffect(() => halt, [halt])
+  /** Moves the lid or the slider for someone who would rather watch, and lets go as soon as a hand takes over. */
+  const slide = (key: 'lift' | 'thick', seconds: number) => {
+    halt(); if (live.current.calm) { change({ [key]: 1 }); return }
+    const from = live.current[key], began = performance.now(); let last = from
+    const run = (now: number) => { if (live.current[key] !== last) return; const k = Math.min(1, (now - began) / 1000 / seconds); last = from + (1 - from) * k; change({ [key]: last }); if (k < 1) moving.current = requestAnimationFrame(run) }
+    moving.current = requestAnimationFrame(run)
+  }
+  const go = (view: View, patch: Partial<Live> = {}) => { halt(); setSheet(-1); setOpening(false); if (theatre.current) theatre.current.opening = OPENS[1]; change({ view, open: true, falling: false, ...(view === live.current.view ? {} : { turn: ahead() }), ...patch }) }
+  const here = ui.view === 'erupt' ? (ui.open ? 'open' : 'town') : ui.view === 'lid' ? (ui.thin ? 'thin' : 'lid') : ui.view === 'size' ? ui.which : ui.view
+  const done = ui.view === 'lid' ? ui.lift > 0.04 : ui.view === 'thick' ? ui.thick > 0.1 : true
+  const line: Step<View>[] = [
+    { id: 'open', chapter: 'erupt', title: tx('山，为什么会炸？'), enter: () => { go('erupt', { turn: ahead() }); setOpening(true) } },
+    { id: 'lid', chapter: 'lid', title: tx('水藏在岩浆里，看不见'), enter: () => go('lid', { lift: 0, thin: false }), show: () => slide('lift', 6), seconds: 11 },
+    { id: 'thin', chapter: 'lid', title: tx('换成稀的，再试一次'), enter: () => go('lid', { lift: 0, thin: true }), show: () => slide('lift', 5), seconds: 11 },
+    { id: 'thick', chapter: 'thick', title: tx('稀的，喷成一座喷泉'), enter: () => go('thick', { thick: 0 }), show: () => slide('thick', 7), seconds: 12 },
+    { id: 'dive', chapter: 'dive', title: tx('管口：全是灰和碎块'), enter: () => go('dive', { depth: 0, falling: !live.current.calm }), seconds: 27 },
+    { id: 'town', chapter: 'size', title: tx('山脚那片灯，是一座城'), enter: () => go('erupt', { open: false, turn: ahead() }) },
+    ...ERUPTION_IDS.map(which => ({ id: which, chapter: 'size' as const, title: tx(sizeWords(which).title), enter: () => go('size', { which }) })),
+  ]
   const count = (v: number, digits = 0) => v.toLocaleString(english ? 'en-US' : 'zh-CN', { maximumFractionDigits: digits })
 
   return (
@@ -70,7 +90,7 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
       {ui.view === 'dive' && diveView()}
       {ui.view === 'size' && sizeView()}
       {sheet >= 0 && sheetView()}
-      <ModeBar label={tx('选择体验')} value={ui.view} onChange={enter} modes={[
+      <StepBar world="volcano" label={tx('选择体验')} steps={line} now={here} shown={done} chapters={[
         { id: 'erupt', label: tx('喷发'), icon: Mountains }, { id: 'lid', label: tx('开盖'), icon: ArrowFatLinesUp }, { id: 'thick', label: tx('稀稠'), icon: Drop }, { id: 'dive', label: tx('下潜'), icon: ArrowDown }, { id: 'size', label: tx('多高'), icon: Ruler },
       ]} />
       <Hint>{tx(ui.view === 'lid' ? '按住画面，往上拖、往下按' : ui.view === 'dive' ? '上下拖，或者滚轮' : '拖动转一转 · 滚轮或双指拉近')}</Hint>
@@ -83,16 +103,8 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
     return (
       <>
         {opening ? (
-          <WorldTitle opening kicker={tx('像一瓶摇过的汽水')} title={tx('山，为什么会炸？')} text={tx('推它的不是火，是气泡。水藏在岩浆里，压力一松，就全冒出来。')}>
-            <Action primary icon={ArrowFatLinesUp} onClick={() => enter('lid')}>{tx('亲手打开盖子')}</Action>
-            <Action icon={ArrowDown} onClick={() => enter('dive')}>{tx('钻进管子里')}</Action>
-          </WorldTitle>
-        ) : (
-          <WorldTitle title={tx(words.title)} text={tx(words.text)}>
-            <Action icon={ui.open ? Buildings : Scissors} onClick={() => change({ open: !live.current.open, turn: ahead() })}>{tx(ui.open ? '去山脚看看' : '把山切开')}</Action>
-            <Action icon={Question} onClick={() => setSheet(0)}>{tx('真和汽水一样？')}</Action>
-          </WorldTitle>
-        )}
+          <WorldTitle opening kicker={tx('像一瓶摇过的汽水')} title={tx('山，为什么会炸？')} text={tx('推它的不是火，是气泡。水藏在岩浆里，压力一松，就全冒出来。')} />
+        ) : <WorldTitle key={here} title={tx(words.title)} text={tx(words.text)} />}
         <p className="vo-note" data-experience-overlay="true">{tx(ui.open ? '灰柱画矮了，管子画粗了，岩浆库画浅了' : '灰柱画矮了')}</p>
       </>
     )
@@ -101,12 +113,12 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
     const words = lidWords(news, ui.lift, ui.thin), torn = news.torn >= 0, pressure = lidPressure(ui.lift), deep = depthOf(pressure), litres = 1 + steam(pressure)
     return (
       <>
-        <Tabs label={tx('选一种岩浆')} value={ui.thin ? 'thin' : 'thick'} onChange={kind => change({ thin: kind === 'thin', lift: 0 })} tabs={[{ id: 'thick', label: tx('稠的') }, { id: 'thin', label: tx('稀的') }]} />
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
-          <Facts items={[deep < 0.05 ? [tx('压力'), tx('和地面一样'), ''] : [tx('压力，相当于埋在地下'), count(deep, 1), tx('公里')], [tx('一升岩浆连着气，胀成'), litres < 10 ? count(litres, 1) : count(Number(litres.toPrecision(2))), tx('升')]]} />
-          {torn ? <><Action primary icon={ArrowClockwise} onClick={() => change({ lift: 0 })}>{tx('重新盖上')}</Action><Action icon={Question} onClick={() => setSheet(1)}>{tx('怎么会碎')}</Action></> : ui.thin && ui.lift > 0.75 ? <Action icon={ArrowClockwise} onClick={() => change({ thin: false, lift: 0 })}>{tx('换回稠的')}</Action> : null}
+        <WorldTitle key={words.title} kicker={tx(ui.thin ? '稀的岩浆' : '稠的岩浆')} title={tx(words.title)} text={tx(words.text)}>
+          <Facts items={[...(deep < 0.05 ? [] : [[tx('压力，相当于埋在地下'), count(deep, 1), tx('公里')] as Fact]), [tx('一升岩浆连着气，胀成'), litres < 10 ? count(litres, 1) : count(Number(litres.toPrecision(2))), tx('升')]]} />
+          {torn || ui.thin && ui.lift > 0.75 ? <Action outline icon={ArrowClockwise} onClick={() => { halt(); change({ lift: 0 }) }}>{tx('重新盖上')}</Action> : null}
+          {torn ? <Action icon={Question} onClick={() => setSheet(1)}>{tx('怎么会碎')}</Action> : !ui.thin && ui.lift < 0.04 ? <Action icon={Question} onClick={() => setSheet(0)}>{tx('真和汽水一样？')}</Action> : null}
         </WorldTitle>
-        <Transport label={tx('盖子')} value={ui.lift} min={0} max={1} step={0.01} onChange={lift => change({ lift })} start={tx('压紧')} end={tx('拿掉')} note={tx('气泡放大了；假设两种岩浆溶的水一样多')} />
+        <Transport label={tx('盖子')} value={ui.lift} min={0} max={1} step={0.01} onChange={lift => change({ lift })} start={tx('压紧')} end={tx('拿掉')} note={tx(torn ? '碎块画大了，也放慢了' : '气泡放大了；假设两种岩浆溶的水一样多')} />
       </>
     )
   }
@@ -114,7 +126,7 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
     const words = thickWords(ui.thick), kind = kindOf(ui.thick), [time, unit] = span(climb(kind.power))
     return (
       <>
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+        <WorldTitle key={words.title} title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('一厘米的气泡，往上爬一米要'), count(time), tx(unit)], [tx('岩浆的温度'), tx('约 {n}').replace('{n}', count(Math.round(kind.heat / 10) * 10)), '°C']]} />
           <Action icon={Question} onClick={() => setSheet(2)}>{tx('只看稀稠够吗')}</Action>
         </WorldTitle>
@@ -126,7 +138,7 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
     const words = deepWords(ui.depth), gas = pipeAt(ui.depth).gas
     return (
       <>
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+        <WorldTitle key={words.title} title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx('压力，是地面的'), count(Number((pressureAt(ui.depth) / 0.1013).toPrecision(2))), tx('倍')], [tx('气泡占'), ui.depth < 0.45 ? tx('四分之三以上') : gas < 0.005 && gas > 0 ? tx('不到 1') : count(gas * 100), ui.depth < 0.45 ? '' : '%']]} />
           {ui.depth > 6.95 && <Action icon={Question} onClick={() => setSheet(3)}>{tx('不是一池岩浆吗')}</Action>}
         </WorldTitle>
@@ -139,9 +151,8 @@ export function Volcano({ controls }: { controls: ExperienceControls }) {
     const text: Record<Tag, string> = { top: high, cube: tx('岩石方块，每边 {n}').replace('{n}', edge), peak: tx('珠峰 8.8 公里'), plane: tx('客机 11 公里') }
     return (
       <>
-        <Tabs label={tx('选一次喷发')} value={ui.which} onChange={which => change({ which })} tabs={[{ id: 'kilauea', label: tx('夏威夷') }, { id: 'helens', label: tx('圣海伦斯') }, { id: 'pinatubo', label: tx('皮纳图博') }, { id: 'tambora', label: tx('坦博拉') }, { id: 'tonga', label: tx('汤加') }]} />
         {TAGS.map(k => <span key={k} ref={node => { tags.current[k] = node }} className="vo-tag" data-tag={k} data-experience-overlay="true" aria-hidden="true" style={{ visibility: 'hidden' }}><b>{text[k]}</b></span>)}
-        <WorldTitle title={tx(words.title)} text={tx(words.text)}>
+        <WorldTitle key={words.title} title={tx(words.title)} text={tx(words.text)}>
           <Facts items={[[tx(e.fountain ? '喷泉最高' : '最高冲到'), e.top < 1 ? count(e.top * 1000) : count(e.top), tx(e.top < 1 ? '米' : '公里')], [tx(e.loose ? '海底落下的灰石，堆起来' : e.fountain ? '一共流出的岩浆' : '喷出的岩石，压实了算'), count(e.rock ?? e.loose ?? 0, 2), tx('立方公里')]]} />
         </WorldTitle>
         <p className="vo-note" data-experience-overlay="true">{tx('高度和大小都按真的比例；珠峰是搬过来比的')}</p>
