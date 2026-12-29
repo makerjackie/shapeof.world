@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {ArrowRight} from '@phosphor-icons/react'
-import {combine,labSources,quarkMassMeV,quarkSum,type QuarkFlavour} from '../front-door/weight-model'
+import {combine,labSources,quarkMassMeV,quarkSum,type QuarkFlavour} from '../weight/weight-model'
 import '../styles/QuarkLab.css'
 
 const allCombinations=['proton','neutron','delta-plus-plus','delta-minus'] as const
@@ -31,8 +31,8 @@ export function QuarkLab({en,onInteract}:{en:boolean;onInteract:()=>void}) {
   </div>
   <p className="smq-found">{en?'Combinations found':'找到的组合'} <b>{found.size}/{allCombinations.length}</b> {allCombinations.map(id=><span key={id} data-found={found.has(id)}>{combine(id==='proton'?['u','u','d']:id==='neutron'?['u','d','d']:id==='delta-plus-plus'?['u','u','u']:['d','d','d']).name[lang]}</span>)}</p>
   <p>{en?'Whatever you build, the quarks’ own mass is one percent or less. The rest is the energy of quarks and gluons moving inside. A Δ holds the same quarks with even more of that energy, and sheds it within about 10⁻²³ s.':'不管拼出哪一种，夸克本身都只占 1% 或更少。剩下的是夸克和胶子在里面运动的能量。Δ 粒子用的是同样的夸克，只是装了更多这样的能量，约 10⁻²³ 秒内就把它放掉了。'}</p>
-  <p className="smm-boundary">{en?'Ground states only: uud and udd also have short-lived excited forms (Δ⁺, Δ⁰). Quark masses are PDG 2024 MS-bar values at 2 GeV, inferred indirectly because quarks never appear alone.':'只列基态：uud 和 udd 也有短命的激发态（Δ⁺、Δ⁰）。夸克质量取 PDG 2024 在 2 GeV 下的 MS-bar 值；夸克从不单独出现，这些数是间接推得的。'}</p>
-  <a className="smm-primary-link" href="#museum/u">{en?'Try pulling one quark out':'试试把一颗夸克拉出来'}<ArrowRight size={17}/></a>
+  <p className="smm-boundary">{en?'Ground states only: uud and udd also have short-lived excited forms (Δ⁺, Δ⁰). Quark masses are PDG 2025 MS-bar values at 2 GeV, inferred indirectly because quarks never appear alone.':'只列基态：uud 和 udd 也有短命的激发态（Δ⁺、Δ⁰）。夸克质量取 PDG 2025 在 2 GeV 下的 MS-bar 值；夸克从不单独出现，这些数是间接推得的。'}</p>
+  <a className="smm-primary-link" href="#museum/u">{en?'See the up quark on the wall':'去墙上看看上夸克'}<ArrowRight size={17}/></a>
   <span className="smm-references">{labSources.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label} ↗</a>)}</span>
  </div>
 }
