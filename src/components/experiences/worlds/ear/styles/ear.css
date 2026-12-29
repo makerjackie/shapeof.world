@@ -1,0 +1,79 @@
+.ear-stage { position: absolute; inset: 0; background: #241312; }
+.ear-stage canvas { width: 100%; height: 100%; cursor: pointer; }
+.wk:has(.ear-stage) {
+  --wk-accent: #ffbc6b;
+  --wk-glass: linear-gradient(125deg, #281d19dc, #170f0de8);
+  --wk-rule: #ffead13d;
+  --wk-behind: none;
+}
+.wk:has(.ear-stage)::before {
+  background: linear-gradient(0deg, #140804cd, transparent 22%, transparent 86%, #1808048c),
+    linear-gradient(90deg, #0d0605a6, #11070357 29%, transparent 57%);
+}
+.wk:has(.ear-stage) .wk-title { width: min(29cqw, 400px); text-shadow: 0 1px 8px #17060391; }
+.wk:has(.ear-stage) .wk-title h1 { font-size: clamp(42px, 5cqw, 112px); }
+.wk:has(.ear-stage) .wk-title > p { color: #f0ded4; }
+.wk:has(.ear-stage) .wk-title.is-opening { width: 43cqw; }
+.wk:has(.ear-stage) .wk-action.is-outline { background: #21120d45; border-color: #ffe9d863; }
+.ear-stage[data-view="wave"] canvas { cursor: grab; }
+.ear-stage[data-view="wave"] canvas:active { cursor: grabbing; }
+.wk .ear-note {
+  position: absolute; bottom: calc(var(--wk-rail) + 77px); left: 50%;
+  width: max-content; max-width: 88cqw; transform: translateX(-50%); text-align: center;
+  font-size: 12px; color: #eddbcf; font-weight: 430; text-shadow: 0 1px 4px #100500, 0 0 9px #160a08;
+  pointer-events: none; text-wrap: balance;
+}
+.ear-read {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; margin-top: 16px;
+  font: 600 19px/1.4 var(--wk-font); color: var(--wk-accent); font-variant-numeric: tabular-nums;
+}
+.ear-read span { font-size: 14px; font-weight: 470; color: #f6e6d8; }
+.ear-read[role=slider] {
+  min-height: 37px; width: fit-content; align-content: center;
+  pointer-events: auto; cursor: ew-resize; touch-action: none; user-select: none;
+}
+.ear-read[role=slider]:focus-visible { outline-offset: 4px; outline: 2px solid var(--wk-accent); }
+.ear-stage picture, .ear-stage img { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.wk .ear-note span { display: inline-block; white-space: nowrap; }
+.wk .ear-note span + span::before { content: '·'; margin-inline: .4em; }
+@container (min-aspect-ratio: 9/10) {
+  .wk:has(.ear-stage[data-view="wave"])::before {
+    background: radial-gradient(ellipse 50% 48% at 5% 18%, #0c0605ad, transparent),
+      linear-gradient(0deg, #130905b8, transparent 23%, transparent 88%, #13060466);
+  }
+}
+@container (max-aspect-ratio: 9/10) {
+  .wk:has(.ear-stage)::before {
+    background: linear-gradient(0deg, #160704df, transparent 26%, transparent 58%, #100603d6 90%);
+  }
+  .wk:has(.ear-stage) .wk-title, .wk:has(.ear-stage) .wk-title.is-opening { width: 87cqw; }
+  .wk:has(.ear-stage) .wk-title .wk-actions { margin-top: 12px; }
+  .wk:has(.ear-stage[data-view="ear"]) .wk-title { top: calc(var(--wk-top) + 5px); }
+  .wk:has(.ear-stage) .wk-title h1 { margin-top: 3px; font-size: 9.8cqw; }
+  .ear-read { margin-top: 9px; }
+  .wk .ear-note { bottom: calc(var(--wk-rail) + 68px); }
+  .wk .ear-note span { display: block; line-height: 1.45; }
+  .wk .ear-note span + span::before { content: none; }
+}
+@container (max-aspect-ratio: 9/10) and (max-height: 730px) {
+  .wk:has(.ear-stage) .wk-title { top: var(--wk-top); }
+  .wk:has(.ear-stage) .wk-title > h2 { margin: 2px 0 4px; font-size: 22px; }
+  .wk:has(.ear-stage) .wk-title h1 { font-size: 8.7cqw; }
+  .wk:has(.ear-stage) .wk-title .wk-actions { margin-top: 7px; }
+  .wk:has(.ear-stage) .wk-action { min-height: 38px; }
+  .ear-read { font-size: 16px; margin-top: 6px; }
+}
+@container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.ear-stage) .wk-title { width: 33cqw; max-width: 34cqw; }
+  .wk:has(.ear-stage) .wk-title.is-opening { max-width: 44cqw; }
+  .wk:has(.ear-stage) .wk-title h1 { font-size: 5cqw; }
+  .wk:has(.ear-stage) .wk-title h2 { font-size: 22px; }
+  .wk:has(.ear-stage[data-view="wave"]) .wk-title { width: 43cqw; max-width: 43cqw; }
+  .wk:has(.ear-stage[data-view="wave"]) .wk-title h2 { font-size: 20px; }
+  .wk:has(.ear-stage) .wk-title .wk-actions { gap: 0 9px; margin-top: 6px; }
+  .wk:has(.ear-stage) .wk-action { font-size: 13px; min-height: 38px; }
+  .wk:has(.ear-stage) .wk-action.is-outline { padding-inline: 14px; }
+  .ear-read { gap: 4px 10px; margin-top: 5px; font-size: 15px; }
+  .ear-read span { font-size: 12px; }
+  .wk .ear-note { bottom: calc(var(--wk-rail) + 49px); }
+}
