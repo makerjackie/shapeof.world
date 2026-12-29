@@ -113,7 +113,7 @@ export function TradeChokepoints({ controls }: { controls: ExperienceControls })
     if (step === 'open') { show(wide ? { w: -62, e: 134, s: -40, n: 60, fill: true } : { w: -13, e: 127, s: -52, n: 73, top, bottom }); return }
     if (near) { const [w, e, s, n] = CLOSE[near]; show({ w, e, s, n, left, right: 16, top, bottom }); return }
     if (step === 'suez' && !away) show(wide ? { w: 21, e: 47, s: 18.5, n: 37.5, left, right: 16, top, bottom } : { w: 27.5, e: 40.5, s: 18, n: 35.5, top, bottom })
-    else if (step === 'suez') show(wide ? { w: -20, e: 128, s: -42, n: 57, left, top, bottom } : { w: -19, e: 127, s: -39, n: 57, top, bottom: hint?.height ? box.bottom - hint.top + 6 : bottom })
+    else if (step === 'suez') show(wide ? { w: -20, e: 128, s: -42, n: 57, left, top, bottom } : { w: -19, e: 127, s: -39, n: 57, top, roof: top, bottom: hint?.height ? box.bottom - hint.top + 6 : bottom })
     else if (step === 'stuck') show(wide ? { w: 30, e: 35.8, s: 28.5, n: 32.5, left, top, bottom } : { w: 30.9, e: 34.2, s: 28.9, n: 32.1, top, bottom })
     else if (step === 'hormuz') show({ w: 48, e: 62, s: 21, n: 30.8, left, right: 16, top, bottom })
     else if (wide) show({ w: -96, e: 146, s: -52, n: 66, left, top, bottom })

@@ -18,7 +18,7 @@ const ease = (t: number) => 1 - (1 - Math.min(1, t)) ** 3.2
 /** The middle of the picture in chart degrees, and how many pixels one degree takes. */
 export type View = { x: number; y: number; ppu: number }
 /** Part of the chart to show, in longitude and latitude, and the space the controls leave free, in pixels from each side. */
-export type Frame = { w: number; e: number; s: number; n: number; left?: number; right?: number; top?: number; bottom?: number; fill?: boolean }
+export type Frame = { w: number; e: number; s: number; n: number; left?: number; right?: number; top?: number; bottom?: number; fill?: boolean; roof?: number }
 export type Word = { text: string; lon: number; lat: number; wide: number; turn?: number }
 
 export const GATE_SPOT = Object.fromEntries(EDGES.filter(edge => edge.gate).map(edge => {
@@ -230,14 +230,14 @@ export class Stage {
   }
   get tilt() { return (this.phone ? 12 : 21) * RAD }
   /** The view that shows this part of the chart in the free space. */
-  fit({ w, e, s, n, left = 0, right = 0, top = 0, bottom = 0, fill = false }: Frame): View {
+  fit({ w, e, s, n, left = 0, right = 0, top = 0, bottom = 0, fill = false, roof = 150 }: Frame): View {
     const across = this.width - left - right, down = (this.height - top - bottom) / Math.cos(this.tilt), low = mercator(s), high = mercator(n)
     const ppu = Math[fill ? 'max' : 'min'](across / (e - w), down / (high - low))
-    this.roof = this.phone ? Math.max(150, top) : 150
+    this.roof = Math.max(150, roof)
     return this.keep({ x: (w + e) / 2 - (left - right) / 2 / ppu, y: (low + high) / 2 + (top - bottom) / 2 / ppu / Math.cos(this.tilt), ppu })
   }
   private keep(view: View): View {
-    const { s, n } = SHEETS.world, least = Math.max(this.width / 372, this.phone ? this.height * .55 / (n - s) : this.height * .76 / (n - s)), ppu = Math.min(300, Math.max(least, view.ppu))
+    const { s, n } = SHEETS.world, least = Math.max(this.width / 372, this.phone ? this.height * (this.roof > 150 ? .55 : .62) / (n - s) : this.height * .76 / (n - s)), ppu = Math.min(300, Math.max(least, view.ppu))
     const half = this.height / 2 / ppu / Math.cos(this.tilt), low = s - 150 / ppu + half, high = n + this.roof / ppu - half
     return { x: view.x, y: low > high ? view.y + ((low + high) / 2 - view.y) * .8 : Math.min(high, Math.max(low, view.y)), ppu }
   }
