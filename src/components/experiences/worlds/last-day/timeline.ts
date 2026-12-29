@@ -34,8 +34,11 @@ export function dayTrack(place: PlaceId): Track {
   const list = arrivals(place), points: [number, number][] = [[0, -.4]]
   list.forEach(({ at, id }, i) => {
     const next = list[i + 1]?.at ?? Infinity, u = (i + .55) / list.length
+    // The river takes seven minutes to rise: watch that first, then let the next hour go by.
+    if (id === 'surge') points.push([u, at], [u + .5 / list.length, at + 7.5])
     const stay = Math.min(id === 'surge' ? 32 : id === 'tsunami' ? 26 : id === 'stones' ? 16 : id === 'boom' ? 6 : id === 'dark' ? 45 : 1.4, (next - at) * .62)
-    points.push([u, Math.max(points[points.length - 1][1] + .01, at)], [u + .62 / list.length, at + Math.max(.02, stay)])
+    if (id !== 'surge') points.push([u, Math.max(points[points.length - 1][1] + .01, at)])
+    points.push([u + (id === 'surge' ? .78 : .62) / list.length, at + Math.max(.02, stay)])
   })
   const end = points[points.length - 1]
   return points.map(([u, m]) => [Math.min(1, u / end[0]), m] as const)

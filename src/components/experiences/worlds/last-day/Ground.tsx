@@ -5,20 +5,23 @@ import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import apatosaurus from './assets/apatosaurus.glb?url'
 import hadrosaur from './assets/hadrosaur.glb?url'
-import triceratops from './assets/triceratops.glb?url'
-import tyrannosaurus from './assets/tyrannosaurus.glb?url'
 import { COMMON } from './glsl'
 import { arrivals, bearingToCrater, cooling, lightForPlants, PLACES, smooth, sunAt, weather, type PlaceId, type V3 } from './model'
 import { fbm, noise, noiseVolume, random } from './noise'
 import { broadleaf, conifer, fern, leafAtlas, palm } from './plants'
 import { isUpright, Rig, type Pose } from './Rig'
+import { SHADOW, SKY } from './sky'
+import { Triceratops, type Stand } from './Triceratops'
 
 /** Metres. The visitor stands at the origin and looks along -z; `face` is the compass bearing of that view in degrees. */
 type Plant = 'conifer' | 'palm' | 'broadleaf'
 type Beast = { url: string; long: number; color: string; at: [number, number]; walk: number; turn?: number }
-type Land = { face: number; eye: number; sea: number | null; height: (x: number, d: number) => number; soil: [string, string]; plants: [Plant, number, (x: number, d: number) => boolean, number, number][]; ferns: number; beasts: Beast[]; haze: number; lava?: boolean }
+type Land = { face: number; eye: number; sea: number | null; height: (x: number, d: number) => number; soil: [string, string]; plants: [Plant, number, (x: number, d: number) => boolean, number, number][]; ferns: number; beasts: Beast[]; haze: number; lava?: boolean
+  /** River mist, how close the eye stays to rising water, the one animal standing close by, and ground kept free of plants for it. */
+  mist?: number; over?: number; close?: { wide: Stand; tall: Stand }; bare?: (x: number, d: number) => boolean }
 const bump = (x: number, d: number, f: number, o: number) => fbm(x * f, 3.7, d * f, o)
-const river = (d: number) => 26 + 46 * Math.sin(d / 105 + .5) - d * .03
+/** The two banks of the river at Tanis: how far ahead the water begins and ends. */
+const nearBank = (x: number) => 14 + x * .16 + 2.4 * Math.sin(x / 17 + 1), farBank = (x: number) => 74 + x * .25 + 8 * Math.sin(x / 39)
 const LANDS: Record<PlaceId, Land> = {
   gulf: {
     face: 176, eye: 4.4, sea: 0, soil: ['#b99d74', '#5d5136'], haze: .00075,
@@ -27,10 +30,15 @@ const LANDS: Record<PlaceId, Land> = {
     beasts: [{ url: apatosaurus, long: 27, color: '#5a5148', at: [-62, 74], walk: 1.1 }, { url: apatosaurus, long: 21, color: '#4d463f', at: [-100, 84], walk: 1.1 }],
   },
   tanis: {
-    face: 226, eye: 5.6, sea: 0, soil: ['#6b5b40', '#3e4a24'], haze: .0016,
-    height: (x, d) => { const w = 30 + 5 * Math.sin(d / 60), off = Math.abs(x - river(d)), bank = smooth(w * .55, w * 1.35, off); return -3 + bank * 5.9 + bank * bump(x, d, .022, 4) * 2.6 + smooth(170, 900, d) * 26 * (.6 + bump(x, d, .0035, 3)) * bank + smooth(60, 260, off) * 4 },
-    plants: [['conifer', 420, (x, d) => Math.abs(x - river(d)) > 52 && (d > 60 || Math.abs(x) > 34), 17, 36], ['broadleaf', 150, (x, d) => Math.abs(x - river(d)) > 41 && (d > 46 || Math.abs(x) > 22), 6, 13]], ferns: 700,
-    beasts: [{ url: triceratops, long: 8.4, color: '#5b4a39', at: [-15, 37], walk: .55 }, { url: triceratops, long: 7.6, color: '#514333', at: [-24, 44], walk: .55 }, { url: triceratops, long: 5, color: '#5d4c3a', at: [-20, 38], walk: .55 }, { url: tyrannosaurus, long: 12, color: '#453a30', at: [-52, 92], walk: .8, turn: 1 }],
+    face: 192, eye: 1.5, over: 1.7, mist: .011, sea: 0, soil: ['#6f5d42', '#3f4a22'], haze: .0036,
+    height: (x, d) => {
+      const near = nearBank(x) - d, far = d - farBank(x)
+      if (near > 0) return .95 * (1 - Math.exp(-near / 3.4)) + bump(x, d, .11, 4) * .5 * smooth(1.5, 7, near) * smooth(4.5, 11, Math.hypot(x - 1.5, d - 6)) + smooth(26, 80, Math.abs(x)) * smooth(0, 18, near) * 3
+      if (far > 0) return 3 * (1 - Math.exp(-far / 9)) + bump(x, d, .022, 4) * 2.4 * smooth(0, 30, far) + smooth(120, 900, d) * 30 * (.6 + bump(x, d, .0035, 3))
+      return -2.6 * smooth(0, 7, Math.min(-near, -far))
+    },
+    plants: [['conifer', 460, (x, d) => d > farBank(x) + 5 || Math.abs(x) > 52 && d < nearBank(x) - 8, 15, 36], ['broadleaf', 170, (x, d) => d > farBank(x) + 1 && d < farBank(x) + 60 || Math.abs(x) > 40 && d < nearBank(x) - 5, 5, 12]], ferns: 420,
+    beasts: [], close: { wide: { x: .95, d: 4.05, turn: -40 }, tall: { x: -.1, d: 4.7, turn: -24 } }, bare: (x, d) => x > -1.7 && x < 6.2 && d < 11 || Math.abs(x) < .5 + d * .34 && d < 5,
   },
   europe: {
     face: 262, eye: 6.2, sea: 0, soil: ['#857a66', '#4a4c2b'], haze: .0008,
@@ -46,25 +54,11 @@ const LANDS: Record<PlaceId, Land> = {
   },
 }
 
-const SKY = /* glsl */`
-uniform vec3 uSun,uSunCol,uZen,uHor,uTo,uAmb;uniform float uTime,uHeat,uDark,uGlow,uRise,uStars,uHaze,uLava,uCloudy;
-vec3 skyBase(vec3 d){
-  float y=max(d.y,0.),mu=dot(d,uSun);
-  float w=pow(sat(y*1.35),.44);vec3 c=mix(uHor,uZen,w)+vec3(-.02,.15,.13)*uHor.r*w*(1.-w)*3.;
-  float low=exp(-y*4.);
-  c+=uSunCol*(pow(sat(mu*.5+.5),13.)*.10*(.25+low)+pow(sat(mu),42.)*.20)*(1.-uDark);
-  float imp=sat(dot(normalize(vec3(d.x,0.,d.z)),uTo)*.5+.5);
-  c+=vec3(1.,.44,.16)*uGlow*(pow(imp,9.)*exp(-y*3.4)*1.25+.05);
-  c+=vec3(1.,.225,.05)*uHeat*(.20+.36*low);
-  c+=vec3(1.,.21,.04)*uLava*pow(sat(1.-abs(d.x)*.9),2.)*step(d.z,0.)*exp(-y*13.)*.40;
-  return c;
-}
-vec3 haze(vec3 c,vec3 w,vec3 eye){vec3 d=w-eye;float l=length(d);d/=l;d.y=max(d.y,.012);float k=1.-exp(-pow(l*uHaze,1.25));return mix(c,skyBase(normalize(d)),k);}
-`
-const DOME_F = COMMON + SKY + /* glsl */`
+const DOME_F = SKY + /* glsl */`
 varying vec3 vD;uniform float uMinutes;
 void main(){
   vec3 d=normalize(vD);vec3 c=skyBase(d);float y=max(d.y,0.),mu=dot(d,uSun);
+  if(uMist>0.){float k=uMist*2.6/max(d.y,.006);c=mix(c,mistColor(d),1.-exp(-k));}
   if(uStars>0.){vec3 g=d*150.,id=floor(g);float s=hash13(id);c+=uStars*step(.9925,s)*smoothstep(.27,.0,length(fract(g)-.5))*(.10+1.7*pow(hash13(id+7.),5.))*vec3(.85,.92,1.)*smoothstep(0.,.12,y);
     c+=uStars*vec3(.10,.115,.16)*pow(sat(fbmv(d*1.4+.3)*1.2-abs(dot(d,normalize(vec3(.75,.35,.5))))*1.15),2.)*.55;}
   vec2 q=d.xz/(d.y+.11);
@@ -86,8 +80,8 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`
 const LAND_V = `varying vec3 vW,vN;void main(){vW=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
-const LAND_F = COMMON + SKY + /* glsl */`
-varying vec3 vW,vN;uniform vec3 uSoil,uMoss;uniform float uWet,uSnow,uBurn,uGreen;
+const LAND_F = SKY + SHADOW + /* glsl */`
+varying vec3 vW,vN;uniform vec3 uSoil,uMoss;uniform vec4 uBelly;uniform float uWet,uSnow,uBurn,uGreen;
 void main(){
   float far=smoothstep(10.,160.,length(vW-cameraPosition));
   vec3 n=normalize(vN+((vol(vW*.21).rgb-.5)*.7+(vol(vW*.9).rgb-.5)*.45)*(1.-far*.7));
@@ -96,7 +90,8 @@ void main(){
   vec3 c=mix(uSoil,uMoss,grow*uGreen)*(.52+.5*b+.42*g);c=mix(c,c*vec3(.30,.27,.26),uBurn);
   c*=mix(.42,1.,smoothstep(uWet-.1,uWet+.9,vW.y));
   float sn=uSnow*smoothstep(.35,.72,n.y+(b-.6)*.5)*smoothstep(uWet,uWet+.4,vW.y);c=mix(c,vec3(.66,.72,.80),sn*.94);
-  vec3 L=uAmb*(.55+.45*n.y)+uSunCol*max(0.,dot(n,uSun))*(1.-uDark)*.85+vec3(1.,.42,.16)*uGlow*max(0.,dot(n,normalize(uTo+vec3(0.,.35,0.))))*.8+vec3(1.,.22,.06)*uHeat*(.4+.4*n.y);
+  vec3 L=uAmb*(.55+.45*n.y)+uSunCol*max(0.,dot(n,uSun))*(1.-uDark)*.85*shadow(vW)+vec3(1.,.42,.16)*uGlow*max(0.,dot(n,normalize(uTo+vec3(0.,.35,0.))))*.8+vec3(1.,.22,.06)*uHeat*(.4+.4*n.y);
+  if(uCast>.5){vec2 q=vW.xz-uBelly.xy;q-=uBelly.zw*clamp(dot(q,uBelly.zw)/dot(uBelly.zw,uBelly.zw),0.,1.);L*=1.-.62*exp(-dot(q,q)/1.1);}
   c*=L;
   if(uLava>0.){float d=-vW.z;float v=abs(vol(vec3(vW.x*.0021+a*.05,d*.0011,.3)).r-.5)+.35*abs(vol(vec3(vW.xz*.011,.7)).g-.5);float river=smoothstep(.030,.004,v)*smoothstep(240.,420.,d);c+=heatColor(.40+.42*river*(.6+.6*g))*river*uLava*2.1;c+=vec3(1.,.2,.03)*uLava*smoothstep(.10,.0,v)*smoothstep(240.,420.,d)*.09;}
   gl_FragColor=vec4(haze(c,vW,cameraPosition),1.);
@@ -106,12 +101,12 @@ varying vec3 vW,vN;varying float vSteep;uniform float uTime,uLevel,uFront,uWall,
 float up(vec2 p){float d=-p.y+(vol(vec3(p.x*.0022,.3,uTime*.01)).r-.5)*110.;float k=smoothstep(uFront,uFront+70.+uWall*.9,d);float lip=exp(-pow((d-uFront-60.-uWall*.7)/(24.+uWall*.4),2.));
   return uLevel+uWall*(k+lip*.16)+(vol(vec3(p*.012,uTime*.05)).r-.5)*(.5+uRough*3.2+uWall*.10*k)+(vol(vec3(p*.05,uTime*.09)).r-.5)*(.24+uRough*1.2);}
 void main(){vec2 p=position.xz;float h=up(p);vW=vec3(p.x,h,p.y);vSteep=(up(p+vec2(0.,-9.))-h)/9.;float e=2.5+length(p)*.012;vN=normalize(vec3(h-up(p+vec2(e,0.)),e,h-up(p+vec2(0.,e))));gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`
-const WATER_F = COMMON + SKY + /* glsl */`
-varying vec3 vW,vN;varying float vSteep;uniform float uRough,uIce,uMud,uWall;
+const WATER_F = SKY + /* glsl */`
+varying vec3 vW,vN;varying float vSteep;uniform float uRough,uIce,uMud,uWall,uRun;
 void main(){
   vec3 e=cameraPosition-vW;float l=length(e);e/=l;
   float calm=mix(1.,.28,smoothstep(20.,500.,l));
-  vec2 p=vW.xz;vec3 r=vol(vec3(p*.09+uTime*.012,uTime*.03)).rgb*.55+vol(vec3(p*.31-uTime*.02,uTime*.06)).rgb*.35+vol(vec3(p*1.1+uTime*.05,uTime*.1)).rgb*.2;
+  vec2 p=vW.xz-vec2(uRun,0.);vec3 r=vol(vec3(p*.09+uTime*.012,uTime*.03)).rgb*.55+vol(vec3(p*.31-uTime*.02,uTime*.06)).rgb*.35+vol(vec3(p*1.1+uTime*.05,uTime*.1)).rgb*.2;
   vec3 g=normalize(vN);
   vec3 n=normalize(mix(vec3(0.,1.,0.),g,.85)+vec3(r.x-.55,0.,r.y-.55)*(.42+uRough*1.1)*calm);
   float f=.02+.98*pow(sat(1.-dot(n,e)),5.);vec3 q=reflect(-e,n);q.y=abs(q.y)+.01;
@@ -132,7 +127,7 @@ void main(){
   w.x+=(g*.016+uWind*(.16+.06*g+.05*sin(uTime*13.+o.z)))*tall*tall*.05+uWind*sin(uTime*17.+position.y*30.)*.06*step(.01,kind);
   vUv2=uv;vW=w.xyz;vN=normalize(mat3(m)*normal);vK=kind;vI=hash12(o.xz);gl_Position=projectionMatrix*viewMatrix*w;
 }`
-const PLANT_F = COMMON + SKY + /* glsl */`
+const PLANT_F = SKY + /* glsl */`
 varying vec2 vUv2;varying vec3 vW,vN;varying float vK,vI;uniform sampler2D uLeaf;uniform vec3 uTint;uniform float uDrop,uBrown,uSnow;
 void main(){
   bool wood=vK<.01;vec3 c;
@@ -195,7 +190,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
     const b = bearingToCrater(place) - face
     return {
       uNoise: u(noiseVolume()), uSun: u(new T.Vector3(0, 1, 0)), uSunCol: u(new T.Vector3()), uZen: u(new T.Vector3()), uHor: u(new T.Vector3()), uAmb: u(new T.Vector3()), uTo: u(new T.Vector3(Math.sin(b), 0, -Math.cos(b))),
-      uTime: u(0), uHeat: u(0), uDark: u(0), uGlow: u(0), uRise: u(0), uStars: u(0), uHaze: u(land.haze), uLava: u(land.lava ? 1 : 0), uCloudy: u(0), uMinutes: u(0), uSoil: u(linear(land.soil[0])), uMoss: u(linear(land.soil[1])), uWet: u(land.sea ?? -50), uSnow: u(0), uBurn: u(0), uGreen: u(1),
+      uTime: u(0), uHeat: u(0), uDark: u(0), uGlow: u(0), uRise: u(0), uStars: u(0), uHaze: u(land.haze), uMist: u(land.mist ?? 0), uRun: u(0), uLight: u(new T.Matrix4()), uShade: u<T.Texture | null>(null), uCast: u(0), uBelly: u(new T.Vector4(0, 0, 1, 0)), uLava: u(land.lava ? 1 : 0), uCloudy: u(0), uMinutes: u(0), uSoil: u(linear(land.soil[0])), uMoss: u(linear(land.soil[1])), uWet: u(land.sea ?? -50), uSnow: u(0), uBurn: u(0), uGreen: u(1),
       uLevel: u(0), uFront: u(9999), uWall: u(0), uRough: u(0), uIce: u(0), uMud: u(place === 'tanis' ? .55 : .1), uWind: u(0), uDrop: u(0), uBrown: u(0), uLeaf: u(leafAtlas()), uStones: u(0), uBeads: u(0), uFlakes: u(0), uAspect: u(1),
     }
   }, [place, face, land])
@@ -226,7 +221,7 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
       }
     }
     for (const [kind, count, ok, small, tall] of land.plants) plant(kind === 'conifer' ? s => conifer(s) : kind === 'palm' ? palm : broadleaf, kind, light ? count * .6 : count, () => { const near = r() < .5, x = (r() * 2 - 1) * (near ? 170 : 620), d = 8 + (near ? 210 : 760) * r(); return ok(x, d) ? [x, d] : null }, small, tall)
-    plant(fern, 'fern', light ? land.ferns * .6 : land.ferns, () => { const d = 2.2 + 52 * r() ** 1.45, x = (r() * 2 - 1) * (5 + d * 1.05); return Math.abs(x) < .16 * d && d < 7 ? null : [x, d] }, .65, 1.5)
+    plant(fern, 'fern', light ? land.ferns * .6 : land.ferns, () => { const d = 2.2 + 52 * r() ** 1.45, x = (r() * 2 - 1) * (5 + d * 1.05); return land.bare ? land.bare(x, d) ? null : [x, d] : Math.abs(x) < .16 * d && d < 7 ? null : [x, d] }, .65, 1.5)
     const shade = new T.InstancedBufferGeometry(), strip: number[] = [], si: number[] = []; for (let i = 0; i <= 8; i++) strip.push(-1, i / 8, 0, 1, i / 8, 0); for (let i = 0; i < 8; i++) si.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
     shade.setAttribute('position', new T.Float32BufferAttribute(strip, 3)); shade.setIndex(si); shade.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots4), 4)); shade.instanceCount = spots4.length / 4
     // falling things
@@ -240,6 +235,8 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
     }
   }, [place, land, shared, light])
   useEffect(() => () => { for (const { mesh } of kit.groups) { mesh.geometry.dispose(); (mesh.material as T.Material).dispose(); mesh.dispose() } kit.soil.dispose(); kit.sea.dispose(); kit.fall.dispose(); kit.shade.dispose(); shared.uLeaf.value.dispose() }, [kit, shared])
+  // After that day it is only there while there is light to see it by, or in the world where the light never went.
+  const upright = isUpright(size), before = useRef(-1), standing = () => moment.kind === 'day' || moment.clear || moment.years.current < .03
   const sun = useRef<T.DirectionalLight>(null), hemi = useRef<T.HemisphereLight>(null), eyeUp = useRef(0), shake = useRef(0), roam = useRef({ on: true, run: 0 })
   const fog = useMemo(() => new T.FogExp2('#000', land.haze * 1.15), [land]); useEffect(() => { scene.fog = fog; return () => { scene.fog = null } }, [scene, fog])
 
@@ -249,9 +246,11 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
     let dark = 0, dim = 0
     if (moment.kind === 'day') {
       const m = moment.minutes.current, w = weather(place, Math.max(0, m)); spin(sunAt(place, m)); u.uMinutes.value = m
-      u.uHeat.value = m <= 0 ? 0 : w.heat * .95; dark = m <= 0 ? 0 : Math.max(w.dark, .42 * smooth(at.stones, at.stones + 9, m)); u.uStones.value = m <= 0 ? 0 : w.stones; u.uBeads.value = m <= 0 ? 0 : w.stones * smooth(at.stones + 2, at.stones + 7, m)
+      u.uHeat.value = m <= 0 ? 0 : w.heat * .95; dark = m <= 0 ? 0 : Math.max(w.dark, .42 * smooth(at.stones, at.stones + 9, m)); u.uStones.value = m <= 0 ? 0 : w.stones; u.uBeads.value = m <= 0 ? 0 : w.stones * (place === 'tanis' ? smooth(at.stones - .2, at.stones + 1.2, m) : smooth(at.stones + 2, at.stones + 7, m))
       u.uGlow.value = m <= 0 ? 0 : w.glow; u.uRise.value = m <= 0 ? 0 : 1.1 * (1 - Math.exp(-m / 3.2)); u.uWind.value = m <= 0 ? 0 : Math.max(w.wind, w.shake * .35); shake.current = m <= 0 ? 0 : w.shake
       u.uRough.value = Math.max(w.shake * .8, w.wind * .8, place === 'tanis' ? .55 * smooth(.5, 4, w.water) : 0); u.uFlakes.value = dark * .5; u.uSnow.value = 0; u.uBurn.value = 0; u.uGreen.value = 1; u.uIce.value = 0
+      // The river runs to the sea, to the left; the surge pushes it the other way.
+      if (place === 'tanis' && !still) { const flow = T.MathUtils.clamp((weather(place, Math.max(0, m + .2)).water - w.water) / .4, -1, 1); u.uRun.value += delta * (flow * 5 - .35) }
       if (at.tsunami !== undefined) {
         const top = place === 'gulf' ? 100 : 11, k = m - at.tsunami, come = smooth(-5, .4, k)
         u.uLevel.value = m <= 0 ? 0 : Math.min(0, w.water); u.uWall.value = k < -5 ? 0 : top * (.55 + .45 * come) * (1 - .93 * smooth(14, 60, k)) * smooth(-5, -4, k); u.uFront.value = 2600 - 2820 * come - 60
@@ -286,15 +285,15 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
       const f = u.uHor.value; fog.color.setRGB(Math.min(1, f.x + x * .35 + u.uGlow.value * .25), Math.min(1, f.y + x * .08 + u.uGlow.value * .1), Math.min(1, f.z + x * .02))
     }
     // the eye keeps above whatever comes
-    const front = u.uFront.value, wall = u.uWall.value * smooth(front, front + 70 + u.uWall.value * .9, 0), lift = Math.max(0, u.uLevel.value + wall + 5.5 - land.eye - Math.max(0, land.height(0, 0)))
+    const front = u.uFront.value, wall = u.uWall.value * smooth(front, front + 70 + u.uWall.value * .9, 0), lift = Math.max(0, u.uLevel.value + wall + (land.over === undefined ? 5.5 : land.over + .22 * u.uLevel.value) - land.eye - Math.max(0, land.height(0, 0)))
     const soon = u.uWall.value > 12 ? (u.uWall.value + 24) * smooth(1500, 160, front) : 0
     eyeUp.current = T.MathUtils.damp(eyeUp.current, Math.max(lift, soon), 3.2, delta)
   }, -3)
-  const pose = (out: Pose, upright: boolean) => {
+  const pose = (out: Pose) => {
     const y = Math.max(land.sea ?? -9, land.height(0, 0)) + land.eye + eyeUp.current, k = still ? 0 : shake.current * .055, t = kit.clock
     out.eye.set(k * (Math.sin(t * 31) + .6 * Math.sin(t * 47 + 1)), y + k * 1.3 * (Math.sin(t * 37 + 2) + .5 * Math.sin(t * 53)), 0)
-    out.target.set(out.eye.x + k * .5 * Math.sin(t * 23), y + (upright ? 6 : 5.4) - eyeUp.current * .17 + k * .6 * Math.sin(t * 29), -100); out.fov = upright ? 68 : 52
-    out.x = 0; out.y = upright ? .05 : 0
+    out.target.set(out.eye.x + k * .5 * Math.sin(t * 23), y + (land.close ? upright ? 7 : 1.6 : upright ? 6 : 5.4) - eyeUp.current * .17 + k * .6 * Math.sin(t * 29), -100); out.fov = land.close ? upright ? 62 : 40 : upright ? 68 : 52
+    out.x = 0; out.y = land.close ? upright ? .06 : -.06 : upright ? .05 : 0
   }
   return (
     <>
@@ -306,7 +305,8 @@ export function Ground({ place, moment, resetKey, still }: { place: PlaceId; mom
       <mesh geometry={kit.fall} material={kit.fallLook} frustumCulled={false} renderOrder={6} />
       <directionalLight ref={sun} /><hemisphereLight ref={hemi} />
       {land.beasts.map((beast, i) => <Dinosaur key={`${place}-${i}`} beast={beast} land={land} roam={roam} seed={i} />)}
-      <Rig look pose={pose} limits={{ up: .9, down: .35, near: .5, far: 1.35 }} resetKey={resetKey} />
+      {land.close && <Triceratops shared={shared} minutes={moment.kind === 'day' ? moment.minutes : before} at={upright ? land.close.tall : land.close.wide} ground={land.height(1.5, 6)} still={still} shown={standing} />}
+      <Rig look pose={pose} limits={{ yaw: land.close ? 1.1 : undefined, up: .9, down: .35, near: .5, far: 1.35 }} resetKey={resetKey} />
     </>
   )
 }

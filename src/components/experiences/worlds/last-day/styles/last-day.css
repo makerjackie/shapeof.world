@@ -6,12 +6,17 @@
 
 .ld-side .wk-card { width: 272px; padding: 15px 16px 13px; }
 .ld-side .wk-card-head { min-height: 20px; }
-.ld-times { display: grid; gap: 1px; margin: 0 -8px; padding: 0; list-style: none; }
-.wk .ld-times button { width: 100%; height: 36px; justify-content: flex-start; gap: 12px; padding: 0 8px; border-radius: 9px; color: #aeb9c5; font-size: 14px; font-weight: 450; }
-.ld-times b { min-width: 104px; font-weight: 560; font-variant-numeric: tabular-nums; text-align: left; }
-.wk .ld-times [data-past] { color: #dfe6ec; }
-.wk .ld-times [aria-current] { background: #ffffff17; color: var(--wk-accent); }
-@media (hover: hover) { .wk .ld-times button:hover { background: #ffffff12; } }
+/* When each thing arrives, written on the time slider. */
+.ld-marks { position: absolute; z-index: 1; height: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.ld-marks li { position: absolute; top: 0; width: 0; color: #dfe4e8b8; font-size: 12px; line-height: 1.3; text-shadow: 0 1px 5px #000, 0 0 2px #0009; transition: color .3s; }
+.ld-marks li::before { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: #cfd8df; content: ''; }
+.ld-marks li[data-past]::before, .ld-marks li[data-now]::before { background: #3a2411; }
+.ld-marks :is(b, span) { position: absolute; left: 0; white-space: nowrap; transform: translateX(-50%); }
+.ld-marks b { bottom: 52px; font-weight: 560; font-variant-numeric: tabular-nums; }
+.ld-marks span { bottom: 36px; }
+.ld-marks [data-past] { color: #f1ece4; }
+.ld-marks [data-now] { color: var(--wk-accent); }
+.wk:has(.ld-marks) .wk-transport { width: min(680px, 54cqw); }
 .ld-notes { display: grid; gap: 11px; margin: 0; }
 .ld-notes dt { color: #fff; font-weight: 600; }
 .ld-notes dd { margin: 1px 0 0; }
@@ -33,7 +38,7 @@
 
 /* On a phone the picture needs the room; the next arrival is on the button instead. */
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) { .ld-side { display: none; } .ld-spot .wk-pin span { padding: 4px 8px; font-size: 12px; } }
-@container (max-height: 510px) and (orientation: landscape) { .ld-side .wk-card { width: 232px; } .ld-side.is-times { display: none; } .ld-side .wk-card-head { display: none; } .ld-side .wk-card h3 { margin: 0 0 4px; font-size: 14px; } }
+@container (max-height: 510px) and (orientation: landscape) { .ld-side .wk-card { width: 232px; } .ld-side .wk-card-head { display: none; } .ld-side .wk-card h3 { margin: 0 0 4px; font-size: 14px; } }
 /* Little height: the two American labels go left of their dots, one above the other. */
 @container (max-height: 510px) and (orientation: landscape) {
   .ld-spot .wk-pin span { padding: 3px 8px; font-size: 12px; }
@@ -42,3 +47,5 @@
 }
 @container (max-aspect-ratio: 9/10) { .ld-crater b { right: auto; left: 16px; } }
 @container (max-height: 510px) and (orientation: landscape) { :where([data-world-id='last-day']) .wk .wk-title .wk-kicker { gap: 7px; font-size: 10px; letter-spacing: .02em; white-space: nowrap; } :where([data-world-id='last-day']) .wk-title .wk-kicker::before { width: 14px; } }
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) { .ld-marks :is(b, span) { display: none; } .wk:has(.ld-marks) .wk-transport { width: min(92cqw, 510px); } }
+@container (max-height: 510px) and (orientation: landscape) { .ld-marks b { display: none; } .ld-marks span { bottom: 26px; } .wk:has(.ld-marks) .wk-transport { width: min(66cqw, 560px); } }

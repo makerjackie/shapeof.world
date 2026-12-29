@@ -6,7 +6,8 @@ import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, 
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
-import { AFTER_SCRIPT, at, CLEAR_LINE, EVENT_TEXT, FALL_SCRIPT, HOLE_SCRIPT, LAYER_TEXT, LOCAL_TEXT, OPEN_QUESTIONS, PLACE_TEXT, type Line } from './content'
+import { AFTER_SCRIPT, at, CLEAR_LINE, EVENT_TEXT, FALL_SCRIPT, HOLE_SCRIPT, LAYER_TEXT, LOCAL_TEXT, MARK_TEXT, OPEN_QUESTIONS, PLACE_TEXT, type Line } from './content'
+import { Marks } from './Marks'
 import { arrivals, cooling, isEstimate, CRATER, degreesBetween, firstGrains, kmBetween, lightForPlants, PLACE_IDS, PLACES, seismic, TSUNAMI, type PlaceId } from './model'
 import { Scene, type ModeId } from './Scene'
 import { Sound, type Hearing } from './sound'
@@ -81,6 +82,8 @@ export function LastDay({ controls }: { controls: ExperienceControls }) {
   const told: Line = mode === 'fall' ? FALL_SCRIPT[at(FALL_SCRIPT, current)] : mode === 'hole' ? HOLE_SCRIPT[at(HOLE_SCRIPT, current)] : mode === 'globe' ? LAYER_TEXT[layer]
     : mode === 'after' ? clear ? CLEAR_LINE : AFTER_SCRIPT[at(AFTER_SCRIPT, current)] : reached < 0 ? PLACE_TEXT[place].before : LOCAL_TEXT[place]?.[events[reached].id] ?? EVENT_TEXT[events[reached].id]
   const when = ({ id, at }: (typeof events)[number]) => isEstimate(place, id) ? `${tx('约')} ${clock(at < 120 ? at : Math.round(at / 10) * 10, tx)}` : clock(at, tx), row = (id: (typeof events)[number]['id']) => tx(LOCAL_TEXT[place]?.[id]?.row ?? EVENT_TEXT[id].row)
+  const marks = useMemo(() => events.map(({ id, at }) => ({ id, at: whereIs(track, at), name: tx(LOCAL_TEXT[place]?.[id]?.row ?? MARK_TEXT[id]),
+    time: id === 'dark' ? tx('随后') : `${isEstimate(place, id) ? `${tx('约')} ` : ''}${at < 100 ? clock(at, tx) : `${(at / 60).toFixed(at < 600 ? 1 : 0)} ${tx('小时')}`}` })), [events, track, place, tx])
   const jump = (minutes: number) => { move(whereIs(track, minutes)); setPlaying(true) }
   const upcoming = mode === 'stand' ? events[reached + 1] : undefined
   const nextPlace = PLACE_IDS[PLACE_IDS.indexOf(place) + 1], nextLayer = LAYERS[LAYERS.indexOf(layer) + 1]
@@ -111,10 +114,8 @@ export function LastDay({ controls }: { controls: ExperienceControls }) {
       {mode === 'globe' && <Tabs label={tx('选择看哪一样')} value={layer} onChange={id => { setLayer(id); start() }} tabs={LAYERS.map(id => ({ id, label: tx(LAYER_TEXT[id].tab) }))} />}
       {mode === 'stand' && <Tabs label={tx('选择地点')} value={place} onChange={stand} tabs={PLACE_IDS.map(id => ({ id, label: tx(PLACE_TEXT[id].tab) }))} />}
       {!opening && <Transport label={tx('时间')} value={u} onChange={x => { setPlaying(false); move(x) }} playing={playing} onPlay={play} playLabel={tx(playing ? '暂停' : '播放')} readout={readout}
-        note={mode === 'hole' ? tx('上下左右同一比例。快慢和起伏按模拟结果拟合。') : mode === 'stand' ? tx('时间从撞击算起，带「约」的是估算。没事的时候走得快，出事的时候慢下来。') : mode === 'globe' && layer === 'sea' ? tx('浪高放大了很多倍，先后按古海底的深浅算出。') : undefined} />}
-      {mode === 'stand' && !notes && <div className="ld-side is-times"><Card title={tx('撞击后多久到')} kicker={tx(PLACE_TEXT[place].name)}>
-        <ol className="ld-times">{events.map((e, i) => <li key={e.id}><button type="button" aria-current={i === reached ? 'step' : undefined} data-past={i < reached || undefined} onClick={() => jump(e.at)}><b>{e.id === 'dark' ? tx('随后') : when(e)}</b><span>{row(e.id)}</span></button></li>)}</ol>
-      </Card></div>}
+        note={mode === 'hole' ? tx('上下左右同一比例。快慢和起伏按模拟结果拟合。') : mode === 'globe' && layer === 'sea' ? tx('浪高放大了很多倍，先后按古海底的深浅算出。') : undefined} />}
+      {mode === 'stand' && !opening && <Marks marks={marks} reached={reached} />}
       {mode === 'after' && !notes && <div className="ld-side"><Card title={tx('光和温度')} kicker={tx('撞击后 30 年')}><Chart years={current} clear={clear} tx={tx} /></Card></div>}
       {notes && <Card title={tx('哪些还没有定论')} onClose={() => setNotes(false)} closeLabel={tx('关闭')}><dl className="ld-notes">{OPEN_QUESTIONS.map(q => <div key={q.title}><dt>{tx(q.title)}</dt><dd>{tx(q.text)}</dd></div>)}</dl></Card>}
       <ModeBar label={tx('选择看哪里')} value={mode} onChange={next => next === 'fall' ? (setOpening(false), enter('fall')) : enter(next)} modes={[
