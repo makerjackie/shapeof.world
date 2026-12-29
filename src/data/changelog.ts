@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-30-lock',
+    date: '2026-12-30',
+    title: '一把锁怎么认得出你的钥匙？',
+    titleEn: 'How does a lock know your key?',
+    body: '把钥匙慢慢推进去，看五根弹子顺着钥匙的牙起起落落。亲手把五道缝排成一线，再试试管理员的一把钥匙为什么能开三扇门。',
+    bodyEn: 'Slide a key in slowly and watch five pins ride over its teeth. Line up the five joints yourself, then see why one master key can open three doors.',
+    worldIds: ['lock'],
+  },
+  {
     id: '2026-12-29-webb-telescope',
     date: '2026-12-29',
     title: '六米半的镜子，怎么塞进火箭？',

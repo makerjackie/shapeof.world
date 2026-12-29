@@ -154,6 +154,22 @@ describe('first contact', () => {
     expect(binding(1).slack).toBe(0)
     expect(binding(1).tilt).toBeGreaterThan(0)
   })
+  it('moves all five bores together until a steel end just touches, never through either wall', () => {
+    for (let j = 0; j <= 100; j++) {
+      const row = j / 100
+      const stop = clearance(row)
+      let previous = -CLEARANCE
+      for (let k = 0; k <= 20; k++) {
+        const { offsets, travel, distances, first } = clearance(row, k / 20)
+        expect(travel).toBeGreaterThan(previous)
+        expect(first).toBe(stop.first)
+        expect(distances[first] === 0).toBe(k === 20)
+        expect(Math.min(...offsets) + travel).toBeGreaterThan(-CLEARANCE)
+        expect(Math.max(...offsets) + travel).toBeLessThanOrEqual(CLEARANCE + 1e-12)
+        previous = travel
+      }
+    }
+  })
   it('subtracts the common motion from every available gap without crossing the wall', () => {
     expect(CLEARANCE / GAP_SCALE).toBeCloseTo(BORE - PIN)
     expect(SAMPLES.map((_, i) => clearance(i / (SAMPLES.length - 1)).first)).toEqual([1, 3, 0, 2, 4])

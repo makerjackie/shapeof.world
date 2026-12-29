@@ -65,20 +65,24 @@ export function accepted(door: number) {
 export const GAP_SCALE = 7
 export const CLEARANCE = (BORE - PIN) * GAP_SCALE
 export const SAMPLES = [
-  [-0.33, 0.6, 0.08, -0.57, 0.23],
-  [0.21, -0.51, 0.35, 0.74, -0.24],
-  [0.69, 0.18, -0.36, 0.05, -0.28],
-  [-0.56, 0.07, 0.67, 0.15, 0.4],
-  [0.1, -0.54, 0.18, -0.24, 0.76],
+  [-0.23, 0.56, 0.01, -0.42, -0.12],
+  [-0.05, -0.31, 0.038, 0.54, -0.17],
+  [0.57, -0.1, -0.37, 0.018, -0.28],
+  [-0.31, 0.03, 0.55, -0.05, -0.2],
+  [0.04, -0.35, -0.13, -0.22, 0.59],
 ]
-export function clearance(t: number) {
+// Resolve the small angular play in the tangent plane of the sawn plug.
+// Leave a little daylight even on the trailing side at the unloaded stop.
+export function clearance(t: number, pressure = 1) {
   const a = clamp(t) * (SAMPLES.length - 1)
   const lo = Math.min(Math.floor(a), SAMPLES.length - 2)
   const offsets = SAMPLES[lo].map((x, i) => (x + (SAMPLES[lo + 1][i] - x) * ease(a - lo)) * CLEARANCE)
   const left = offsets.map(x => CLEARANCE - x)
-  const travel = Math.min(...left)
+  const limit = Math.min(...left)
+  const play = 0.82 * (CLEARANCE + Math.min(...offsets))
+  const travel = limit - (1 - clamp(pressure)) * (limit + play)
   const distances = left.map(x => x - travel)
-  return { offsets, travel, distances, first: left.indexOf(travel) }
+  return { offsets, travel, distances, first: left.indexOf(limit) }
 }
 
 // An enlarged axial slice. The motion is symmetric about the waist.

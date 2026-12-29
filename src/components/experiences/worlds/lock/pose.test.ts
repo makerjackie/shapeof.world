@@ -17,7 +17,7 @@ describe('lock links', () => {
       { step: 'inside', in: '6.781' },
       { step: 'line', angle: '.7', ...Object.fromEntries(GOAL.map((y, i) => ['h' + i, String(y)])) },
       { step: 'cut', teeth: '07137', touched: '10' },
-      { step: 'gap', sample: '.371', changed: '1' },
+      { step: 'gap', sample: '.371', changed: '1', load: '.627' },
       { step: 'spool', spool: '.84' },
       { step: 'master', key: '1', door: '2', visited: '3', opened: '7', wrong: '1' },
       { step: 'wafer', door: '1', swap: '.39' },
@@ -30,6 +30,7 @@ describe('lock links', () => {
       const q = restored(decodeShareState(link))
       expect(encodeShareState(publish(q))).toBe(link)
       expect(q.zoom).toEqual(1.25)
+      expect(q.pressure).toBeCloseTo(p.pressure, 5)
       expect(q.step).toBe(p.step)
       expect(q.heights.length).toBe(5)
       q.heights.forEach((y, i) => expect(y).toBeCloseTo(p.heights[i], 5))

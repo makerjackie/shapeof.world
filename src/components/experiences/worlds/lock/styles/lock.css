@@ -126,7 +126,7 @@
   .lock-bench ~ .wk-steps .wk-steps-tab > button {
     padding-inline: 2px;
   }
-  .lock-bench ~ .wk-steps .wk-next {
+  .lock-bench ~ .wk-steps .wk-next:not([data-leave]) {
     width: 101px;
   }
   .lock-bench + .wk-title.is-opening {
@@ -263,12 +263,37 @@
     padding-inline: 5px;
     gap: 4px;
   }
-  .lock-bench ~ .wk-steps .wk-next {
+  .lock-bench ~ .wk-steps .wk-next:not([data-leave]) {
     width: 106px;
+  }
+  /* The site's next-world button takes over at the last stop. Keep
+     the chapter names reachable alongside its preview and full title. */
+  .lock-bench ~ .wk-steps:has(.wk-next[data-leave]) .wk-steps-tab > button {
+    padding-inline: 1px;
+  }
+  .lock-bench ~ .wk-steps .wk-next[data-leave] {
+    width: 154px;
+    gap: 4px;
+    padding-inline: 4px 8px;
+  }
+  .lock-bench ~ .wk-steps .wk-next[data-leave] span {
+    font-size: 12px;
+    line-height: 1.11;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .lock-bench ~ .wk-steps .wk-next[data-leave] svg {
+    width: 16px;
+  }
+}
+@container (max-width: 660px) and (max-height: 510px) and (orientation: landscape) {
+  .lock-bench[data-view='wood'] ~ .wk-steps {
+    left: calc(50% - 19px);
+    width: calc(100cqw - 86px);
   }
 }
 @container (min-width:389px) and (max-aspect-ratio:9/10) {
-  .lock-bench ~ .wk-steps .wk-next {
+  .lock-bench ~ .wk-steps .wk-next:not([data-leave]) {
     width: 110px;
   }
   .lock-bench ~ .wk-steps .wk-steps-tab > button {
@@ -276,15 +301,74 @@
   }
 }
 @container (max-aspect-ratio:9/10) {
+  /* The bar clears the reading area at rest. When pinching into
+     the contact, keep the kit's shade attached to the live caption. */
+  .lock-bench:is([data-view='spool'], [data-view='gap']) + .wk-title::after {
+    inset: -180px -22cqw -42px;
+    background: #130e0bdc;
+    mask: linear-gradient(#000 calc(100% - 44px), #0000);
+  }
   .lock-bench[data-view='wafer'] + .wk-title h2 {
     font-size: clamp(18px, 5.21cqw, 23px);
   }
 }
 @container (max-aspect-ratio:9/10) and (max-height:725px) {
-  .lock-bench:is([data-view='cut'], [data-view='spool'], [data-view='wafer'], [data-view='wood']) + .wk-title {
+  .lock-bench:is([data-view='cut'], [data-view='spool'], [data-view='wafer']) + .wk-title {
     top: var(--wk-top);
   }
   .lock-bench[data-view='cut'] + .wk-title > p {
     line-height: 1.46;
+  }
+}
+@container (max-aspect-ratio:9/10) and (max-height:810px) {
+  .lock-bench[data-view='wood'] + .wk-title {
+    top: calc(var(--wk-top) - clamp(0px, 640px - 100cqh, 22px));
+  }
+  .lock-bench[data-view='wood'] + .wk-title > p {
+    line-height: 1.46;
+  }
+  .lock-bench[data-view='wood'] + .wk-title h2 {
+    margin: clamp(0px, 100cqh - 625px, 3px) 0 3px;
+  }
+  .lock-bench[data-view='wood'] + .wk-title .lock-note {
+    margin-top: 2px;
+  }
+}
+
+/* Reserve two slots for the last two chapters on a phone. */
+@container (max-aspect-ratio: 9/10) and (max-width: 480px) {
+  .lock-bench ~ .wk-steps .wk-next[data-leave] {
+    width: min(204px, 94cqw - 188px);
+    padding-inline: 5px 8px;
+    gap: 3px;
+  }
+  .lock-bench ~ .wk-steps .wk-next[data-leave] img {
+    width: 26px;
+    height: 26px;
+  }
+  .lock-bench ~ .wk-steps .wk-next[data-leave] svg {
+    width: 16px;
+  }
+  .lock-bench ~ .wk-steps .wk-next[data-leave] span {
+    font-size: 13px;
+  }
+  .lock-bench ~ .wk-steps .wk-next[data-leave]:lang(en) span {
+    font-size: 12px;
+    line-height: 1.08;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+@container (max-aspect-ratio: 9/10) and (max-width: 388px) {
+  .lock-bench ~ .wk-steps .wk-next[data-leave] {
+    width: calc(94cqw - 180px);
+  }
+}
+@container (max-aspect-ratio: 9/10) and (max-width: 354px) {
+  .lock-bench ~ .wk-steps .wk-next[data-leave] {
+    padding-left: 9px;
+  }
+  .lock-bench ~ .wk-steps .wk-next[data-leave] :is(img, small) {
+    display: none;
   }
 }

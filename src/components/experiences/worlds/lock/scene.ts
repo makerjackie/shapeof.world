@@ -54,7 +54,7 @@ const mix = T.MathUtils.lerp
 function limits(step: Pose['step'], tall: boolean) {
   switch (step) {
     case 'gap':
-      return [0, 27.1]
+      return [-0.51, 27.44]
     case 'spool':
       return [6.5, 21.9]
     case 'master':
@@ -89,6 +89,7 @@ export class Bench {
   private stations = new Map<Station, Exhibit>()
   private station: Station = 'cylinder'
   private previous?: Station
+  private recoil?: Animation
   private last?: Shot
   private start?: Shot
   private dir = 1
@@ -352,7 +353,7 @@ export class Bench {
       const local = localUniforms()
       const rig = build({
         stock: this.rig.stock,
-        metal: this.materials('metal', 0, local),
+        metal: this.materials(here === 'gap' || here === 'spool' ? 'machined' : 'metal', 0, local),
         wood: this.materials('timber', 0, local),
         seam: this.materials('seam', 0, local),
       })
@@ -443,6 +444,7 @@ export class Bench {
       ...p.heights,
       p.stroke,
       p.sample,
+      p.pressure,
       p.spool,
       p.swing,
       p.door,
@@ -455,9 +457,16 @@ export class Bench {
     ]
     if (shape.some((x, i) => x !== this.shadowShape[i])) {
       this.shadowShape = shape
-      const centre =
-        p.step === 'wood' ? (this.tall ? new T.Vector3(1, 20, -10) : new T.Vector3(-27, 1, 0)) : new T.Vector3()
-      const distance = p.step === 'wood' ? 76 : 50
+      // Resolve the moving lip shadows in the two macro sections.
+      const macro = p.step === 'gap' || p.step === 'spool' ? p.enter : 0
+      const centre = macro
+        ? new T.Vector3(STATIONS[2], 6, 0).multiplyScalar(macro)
+        : p.step === 'wood'
+          ? this.tall
+            ? new T.Vector3(1, 20, -10)
+            : new T.Vector3(-27, 1, 0)
+          : new T.Vector3()
+      const distance = p.step === 'wood' ? 76 : mix(50, 21, macro)
       this.lamp.left = this.lamp.bottom = -distance
       this.lamp.right = this.lamp.top = distance
       this.lamp.position.copy(centre).addScaledVector(u.uLight.value, 120)
@@ -500,6 +509,20 @@ export class Bench {
       ...(p.step === 'master' ? { keys: this.keys, doors: this.doors } : {}),
     })
   }
+  // A single, damped jolt of the image at the stop. Composite the canvas
+  // only, leaving text, touch targets and the share camera stationary.
+  impact() {
+    const amplitude = Math.min(1.64, 0.00242 * Math.min(this.width, this.height))
+    this.recoil?.cancel()
+    const frame = (offset: number, force: number) => ({
+      offset,
+      transform: `translate(${-0.36 * amplitude * force}px, ${amplitude * force}px) scale(${1 + Math.abs(force) * 0.0052})`,
+    })
+    this.recoil = this.gl.domElement.animate(
+      [frame(0, 0), frame(0.135, 1), frame(0.355, -0.54), frame(0.615, 0.227), frame(1, 0)],
+      { duration: 116, easing: 'linear' },
+    )
+  }
   present() {
     this.gl.render(this.screen, this.lensCamera)
   }
@@ -508,6 +531,7 @@ export class Bench {
     return this.gl.domElement.toDataURL('image/jpeg', 0.92)
   }
   dispose() {
+    this.recoil?.cancel()
     const all = new Set<T.BufferGeometry>()
     for (const root of [this.world, this.screen])
       root.traverse(m => {

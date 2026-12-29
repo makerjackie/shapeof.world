@@ -1,5 +1,5 @@
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
-import { clearance, distinct, legal, MANAGER, opens, KEYS } from './mechanisms'
+import { binding, clearance, distinct, legal, MANAGER, opens, KEYS, SAMPLES } from './mechanisms'
 import { clamp, ease, TRAVEL } from './model'
 import { FILE_CONTACT, FILE_SECONDS, type Pose } from './pose'
 import type { Bench } from './scene'
@@ -55,19 +55,26 @@ export class Hands {
       this.move(FILE_SECONDS * (1 - before), t => this.stroke(before + (1 - before) * t))
     }
   }
-  private sweep(t: number) {
+  /** Once the camera has come to rest, take up the play in the plug.
+   * A shared still already shows the contact, so it needs no lead-in. */
+  takeUp(delay: number) {
+    this.p.pressure = 0
+    const duration = delay + 0.52
+    this.move(duration, t => this.sweep(this.p.sample, t === 1 ? 1 : ease((t * duration - delay) / 0.52)))
+  }
+  sweep(t: number, pressure = 1) {
     const p = this.p
-    const was = clearance(p.sample).first
+    const before = clearance(p.sample).first
+    const held = p.pressure === 1
     p.sample = clamp(t)
+    p.pressure = pressure
     const next = clearance(p.sample).first
-    if (was !== next) {
-      p.compared = true
-      this.sound.play(false, next)
-    }
+    if (pressure === 1 && (before !== next || next !== clearance(0).first)) p.compared = true
+    if (pressure === 1 && (!held || before !== next)) this.sound.hit('wall', next)
   }
   private press(t: number) {
     const p = this.p
-    if (t >= 1 && p.spool < 1) this.sound.play(false, 3)
+    if (binding(p.spool).slack > 0 && binding(t).slack === 0) this.sound.hit('wall', 3)
     p.spool = clamp(t)
   }
   private exchange(t: number) {
@@ -145,7 +152,16 @@ export class Hands {
       }
       case 'gap': {
         const from = p.sample
-        this.move(1.38, t => this.sweep(slide(from, from > 0.64 ? 0 : 1, t)))
+        const to = from > 0.64 ? 0 : 1
+        const count = Math.max(1, Math.round(Math.abs(to - from) * (SAMPLES.length - 1)))
+        this.move(0.56 * count, t => {
+          // Release between rows, then let the whole plug settle against
+          // the next wall. Hand dragging holds the load continuously.
+          const n = t * count
+          const phase = n - Math.floor(n)
+          const sample = from + ((to - from) * (Math.floor(n) + ease((phase - 0.16) / 0.52))) / count
+          this.sweep(t === 1 ? to : sample, ease((Math.abs(phase - 0.42) - 0.055) / 0.277))
+        })
         return
       }
       case 'spool': {

@@ -1,116 +1,216 @@
 import * as T from 'three'
-import { batch, box, circle, dial, group, mount, screw, slab, turn, type Rig } from './fixtures'
-import { finish, spring } from './hardware'
-import { FLOOR, PIN, STATIONS, WIRE } from './model'
+import { batch, box, circle, dial, group, mount, slab, turn, type Rig } from './fixtures'
+import { spring } from './hardware'
+import { FLOOR, PIN, PLUG, STATIONS, WIRE, type Point } from './model'
 import { CLEARANCE, clearance, HALF, SPOOL_PROFILE, SPOOL_BORE, binding } from './mechanisms'
 import type { Pose } from './pose'
 
-/** Face-on view of a section at the boundary. The pins are ends of
- * cylinders. A real annular gap remains between each end and its bore. */
-export function bores(rig: Rig) {
-  const plate = group()
-  const { metal } = rig
-  const y = 6.3,
-    w = 12.75,
-    r = PIN + CLEARANCE,
-    middle = STATIONS[2]
-  const rim = 0.05
-  const body = slab(
-    [
-      [-w + 0.72, -4.6],
-      [w - 0.72, -4.6],
-      [w, -3.9],
-      [w, 3.9],
-      [w - 0.72, 4.6],
-      [-w + 0.72, 4.6],
-      [-w, 3.9],
-      [-w, -3.9],
-    ],
-    3.14,
-    rim,
-    7,
-    STATIONS.map(x => circle(x - middle, 0, r + rim, 84)),
-  )
-  // Behind the sawn face the two round halves and the mouths of the
-  // keyway are visible. Keep the little bevel on the *outside* of the bore.
-  const frame = [
-    body.translate(middle, y, -1.57),
-    box(24.4, 9.8, 1.24, 0.35, 5).translate(middle, y, -3.78),
-    box(22.2, 4.56, 0.88, 0.36, 20).translate(middle, y, -2.58),
-    box(25.96, 10.35, 0.57, 0.25, 0).translate(middle, y, -4.65),
-    box(22.77, 16.56, 5.42, 0.61, 17).translate(middle, y - 2.93, -7.59),
-    box(25.53, 7.74, 8.6, 0.63, 17).translate(middle, FLOOR + 3.86, -5.28),
-    box(26.35, 0.66, 11.2, 0.22, 0).translate(middle, -3, -5.28),
+// In the two macro views the flat-head screws need a real recess. Two
+// milled semicircles share a dark slot floor and a countersunk brass lip.
+function fastener(x: number, y: number, angle: number) {
+  const parts = [
+    turn(
+      [
+        [0, 0],
+        [0.57, 0],
+        [0.57, 0.009],
+        [0.512, 0.045],
+        [0.469, 0.009],
+        [0, 0.009],
+      ],
+      4,
+      56,
+    ).rotateX(Math.PI / 2),
+    dial(0.464, 0.028, 5, 0, 52),
   ]
-  for (const sign of [-1, 1]) {
-    frame.push(
-      box(21.74, 0.201, 0.11, 0.042, 5).translate(middle, y + sign * 2.95, 0.01),
-      box(21.6, 0.061, 0.14, 0.022, 0, 1).translate(middle, y + sign * 3.056, 0.002),
-      box(24.45, 0.49, 3.02, 0.155, 4, 0.37).translate(middle, y + sign * 4.89, -1.66),
-    )
-    for (const s of [-1, 1]) frame.push(...screw(0.406, middle + sign * 11.62, y + s * 3.36, 0.002, s + sign * 0.61))
-  }
-  mount(batch(frame), plate, metal)
-  const pins = STATIONS.map(x => {
-    const end = mount(dial(PIN, 2.55, 21, 0.14, 104), plate, metal, x, y, -2.183)
-    const trace = finish(new T.TorusGeometry(r + 0.012, 0.106, 10, 54, 1.81), 22)
-    const light = mount(trace, plate, metal, x, y, 0.067)
-    light.rotation.z = (Math.PI - 1.81) / 2
-    return { end, light }
+  const edge = Math.asin(0.072 / 0.422)
+  const top = Array.from({ length: 33 }, (_, i): Point => {
+    const a = edge + ((Math.PI - 2 * edge) * i) / 32
+    return [0.422 * Math.cos(a), 0.422 * Math.sin(a)]
   })
-  function update(p: Pose) {
-    const v = clearance(p.sample)
-    for (const [i, { end, light }] of pins.entries()) {
-      end.position.y = y + v.offsets[i] + v.travel
-      light.visible = v.distances[i] < 0.00007
-    }
-  }
-  return { root: plate, update }
+  for (const a of [angle, angle + Math.PI]) parts.push(slab(top, 0.084, 0.022, 6).rotateZ(a).translate(0, 0, 0.068))
+  return parts.map(g => g.translate(x, y, -0.001))
 }
 
-/** Axial section of the relieved driver. Only the narrow waist can
- * straddle the boundary. The larger rims still captive in both bores
- * limit the small angular play. */
+// An axial section around the longitudinal X axis. The same real slot
+// turns with the cylinder, inside a stationary collar.
+function endFace() {
+  const keyway: Point[] = [
+    [-0.84, -3.88],
+    [0.87, -3.88],
+    [0.87, 0.28],
+    [0.24, 0.96],
+    [0.24, 1.56],
+    [0.87, 2.2],
+    [0.87, 3.94],
+    [-0.78, 3.94],
+    [-0.78, 2.24],
+    [-1.28, 1.62],
+    [-1.28, 0.98],
+    [-0.84, 0.42],
+  ]
+  return [
+    slab(circle(0, 0, 6.42, 112), 1.39, 0.095, 7, [keyway])
+      .rotateY(-Math.PI / 2)
+      .translate(-13.56, 0, 0),
+    dial(6.4, 0.17, 5, 0, 96)
+      .rotateY(-Math.PI / 2)
+      .translate(-12.69, 0, 0),
+    turn(
+      [
+        [6.59, -14.16],
+        [6.72, -14.16],
+        [7.14, -13.77],
+        [7.19, -13.6],
+        [7.19, -12.82],
+        [7.04, -12.66],
+        [6.59, -12.66],
+        [6.59, -14.16],
+      ],
+      8,
+      128,
+    ).rotateZ(-Math.PI / 2),
+  ]
+}
+
+/** At the sawn face, displacement along the tangent is the projection
+ * of a roll about the plug axis. The pin axes are shown in this tangent
+ * frame, so all five annular gaps have the very same scale. */
+export function bores(rig: Rig) {
+  const { metal } = rig
+  const middle = STATIONS[2],
+    y = 6.3,
+    depth = 4.18
+  const root = group(),
+    axis = group(root, middle, y, -depth)
+  const rotor = group(axis),
+    face = group(rotor, 0, 0, depth)
+  const r = PIN + CLEARANCE,
+    bevel = 0.067,
+    w = 12.51
+  const h = Math.sqrt(PLUG ** 2 - depth ** 2)
+  const initial = Math.acos(depth / PLUG)
+  // The round back and the two shoulders meet the flat exactly at the saw cut.
+  const back: Point[] = Array.from({ length: 95 }, (_, i) => {
+    const a = initial + (i * (2 * Math.PI - 2 * initial)) / 94
+    return [-PLUG * Math.cos(a), PLUG * Math.sin(a)]
+  })
+  back.push([-depth, -h + 0.06], [-depth + 2.36, -h + 0.06], [-depth + 2.36, h - 0.06], [-depth, h - 0.06])
+  const wall = slab(back, 25.14, 0.044, 2).rotateY(Math.PI / 2)
+  const [cap, shade, collar] = endFace()
+  const end = dial(6.38, 0.77, 2, 0.25, 96)
+    .rotateY(Math.PI / 2)
+    .translate(12.66, 0, 0)
+  const frame = [
+    slab(
+      [
+        [-w, -h + bevel],
+        [w, -h + bevel],
+        [w, h - bevel],
+        [-w, h - bevel],
+      ],
+      2.41,
+      bevel,
+      1,
+      STATIONS.map(x => circle(x - middle, 0, r + bevel, 112)),
+    ).translate(0, 0, -1.205),
+    box(20.55, 4.22, 0.15, 0.064, 5).translate(0, 0, -2.26),
+  ]
+  for (const side of [-1, 1]) {
+    for (const sign of [-1, 1]) frame.push(...fastener(side * 11.22, sign * 3.43, side * 0.53 + sign * 0.94))
+  }
+  mount(batch(frame), face, metal)
+  mount(batch([wall, cap, shade, end]), rotor, metal)
+  mount(
+    batch([
+      collar,
+      turn(
+        [
+          [6.44, 11.84],
+          [6.44, 13.57],
+          [6.81, 13.57],
+          [7.07, 13.29],
+          [7.07, 12.16],
+          [6.88, 11.84],
+          [6.44, 11.84],
+        ],
+        8,
+        104,
+      ).rotateZ(-Math.PI / 2),
+      box(25.88, 13.58, 3.27, 0.59, 8).translate(0, 0, -8.12),
+      box(23.83, 6.92, 7.85, 0.49, 8).translate(0, -10.02, -2.59),
+      box(25.47, 3.69, 9.45, 0.26, 8).translate(0, -14.98, -2.17),
+      box(26.16, 0.61, 10.66, 0.14, 2).translate(0, FLOOR - y + 0.305, -2.14),
+    ]),
+    axis,
+    metal,
+  )
+  const pins = STATIONS.map(x => {
+    const head = turn(
+      [
+        [0, 0],
+        [PIN, 0],
+        [PIN, 1.99],
+        [PIN - 0.012, 2.024],
+        [PIN - 0.058, 2.057],
+        [PIN - 0.13, 2.065],
+        [0, 2.065],
+      ],
+      3,
+      112,
+    ).rotateX(Math.PI / 2)
+    return mount(head, face, metal, x - middle, 0, -2.116)
+  })
+  function update(p: Pose) {
+    const { travel, offsets, distances } = clearance(p.sample, p.pressure)
+    rotor.rotation.x = Math.asin(travel / depth)
+    for (const [i, pin] of pins.entries()) pin.position.y = offsets[i] + travel
+    metal.uniforms.uOn.value = distances.map(d => Number(d <= 1e-8))
+  }
+  return { root, update }
+}
+
+/** A bored channel cut lengthways, including the actual semicircular
+ * wall. The moving half below the shear line carries the brass key pin. */
+function channel(lower: boolean) {
+  const bevel = 0.064
+  const r = SPOOL_BORE + bevel
+  const shape: Point[] = [
+    [-6.63, -4.16],
+    [6.63, -4.16],
+    [6.77, -4.02],
+    [6.77, -bevel],
+  ]
+  for (let j = 0; j <= 84; j++) {
+    const a = (j * Math.PI) / 84
+    shape.push([r * Math.cos(a), Math.min(-bevel, -r * Math.sin(a))])
+  }
+  shape.push([-6.77, -bevel], [-6.77, -4.02])
+  const block = slab(shape, 5.685, bevel, lower ? 13 : 12).rotateX(Math.PI / 2)
+  return batch([block, ...fastener(-5.43, 0, lower ? 0.87 : -0.22), ...fastener(5.43, 0, lower ? 0.32 : -1.12)])
+}
+
 export function spool(rig: Rig) {
   const root = group()
   const fixed = group(root),
     lower = group(root)
   const x = STATIONS[2],
     y = 6.34,
-    r = SPOOL_BORE
-  const housing = (part: T.Group, sign: number) => {
-    const a = sign > 0 ? 7 : 1
-    const level = y + sign * 2.92
-    const parts = [
-      box(13.76, 5.66, 2.46, 0.14, 8).translate(x, level, -3),
-      box(13.55, 5.68, 0.34, 0.112, 20).translate(x, level, -1.63),
-    ]
-    for (const dir of [-1, 1]) {
-      const w = 5.08
-      const dx = x + dir * (r + w / 2)
-      parts.push(
-        box(w, 5.68, 1.97, 0.085, a, 0.26).translate(dx, level, -0.95),
-        box(0.28, 5.52, 0.15, 0.063, 8).translate(x + dir * (r + 0.12), level, -0.023),
-        box(w - 0.35, 0.133, 0.063, 0.024, 6, 0.8).translate(dx, y + sign * 0.176, 0.036),
-        ...screw(0.38, dx + dir * 1.4, level, 0.054, sign * 1.11 + dir),
-      )
-    }
-    mount(batch(parts), part, rig.metal)
-  }
-  housing(fixed, 1)
-  housing(lower, -1)
-  const bottom = y - 5.76
+    bottom = y - 5.76
+  mount(channel(false), fixed, rig.metal, x, y + 2.92)
+  mount(channel(true), lower, rig.metal, x, y - 2.92)
   const pedestal = [
-    box(13.39, bottom - FLOOR, 5.63, 0.19, 17, 0.26).translate(x, (bottom + FLOOR) / 2, -2.96),
-    box(13.68, 1.52, 6.17, 0.14, 4, 0.37).translate(x, FLOOR + 0.76, -2.96),
-    box(14.31, 0.718, 7.87, 0.125, 0, 0.44).translate(x, FLOOR + 0.359, -2.96),
-    box(13.51, 1.3, 4.66, 0.21, 7, 0.34).translate(x, y + 7.86, -0.86),
-    box(13.39, 1.71, 1.23, 0.075, 17).translate(x, y + 6.5, -3.26),
+    box(13.39, bottom - FLOOR, 5.63, 0.19, 8).translate(x, (bottom + FLOOR) / 2, -4.61),
+    box(13.68, 1.52, 7.47, 0.14, 8).translate(x, FLOOR + 0.76, -2.96),
+    box(14.31, 0.718, 8.55, 0.125, 2).translate(x, FLOOR + 0.359, -2.96),
+    box(13.51, 1.3, 4.66, 0.21, 2).translate(x, y + 7.86, -0.86),
+    box(13.39, 1.71, 1.23, 0.075, 8).translate(x, y + 6.5, -3.26),
+    box(13.48, 11.97, 2.35, 0.28, 8).translate(x, y, -5.48),
   ]
-  for (const s of [-1, 1]) pedestal.push(box(5.03, 2.35, 2.61, 0.114, 8).translate(x + s * 4.4, bottom - 1.175, -0.71))
+  for (const s of [-1, 1]) pedestal.push(box(5.03, 2.35, 2.61, 0.114, 8).translate(x + s * 4.4, bottom - 1.187, -1.35))
   mount(batch(pedestal), fixed, rig.metal)
   const stem = group(root, x, y)
-  mount(turn(SPOOL_PROFILE, 10, 80, 0.2), stem, rig.metal)
+  mount(turn(SPOOL_PROFILE, 10, 112, 0.2), stem, rig.metal)
   const foot = mount(
     turn(
       [
@@ -122,6 +222,7 @@ export function spool(rig: Rig) {
         [0, 0],
       ],
       9,
+      96,
     ),
     lower,
     rig.metal,
@@ -130,24 +231,17 @@ export function spool(rig: Rig) {
   )
   const coil = mount(spring(6), fixed, rig.metal)
   coil.frustumCulled = false
-  const touch = [-1, 1].map(() => mount(box(0.154, 0.755, 0.158, 0.066, 22), root, rig.metal, 0, 0, 0.392))
   function update(p: Pose) {
-    const { tilt, x: half, y: reach, base, slack } = binding(p.spool)
+    const { tilt, x: half, base, slack } = binding(p.spool)
     lower.position.x = 2 * half
     foot.position.x = x - half + HALF * Math.sin(tilt)
     foot.position.y = y - base
     stem.position.x = x + half
     stem.rotation.z = tilt
-    // The first turn bears on the tilted flat. The top turn stays up
-    // against the stationary cap and only the pitch changes.
     const seat = HALF * Math.cos(tilt) + 1.095 * Math.cos(0.57) * Math.tan(tilt)
     coil.position.set(x + half - HALF * Math.sin(tilt), y + seat, 0)
     coil.scale.y = 7.21 - seat - WIRE
-    touch.forEach((m, k) => {
-      m.visible = slack < 0.001
-      m.position.x = k === 0 ? x - r + 2 * half - 0.056 : x + r + 0.056
-      m.position.y = y + (k === 0 ? -reach : reach)
-    })
+    rig.metal.uniforms.uBlock.value = Number(slack === 0)
   }
   return { root, update }
 }

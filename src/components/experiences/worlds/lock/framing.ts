@@ -36,15 +36,23 @@ export function shot(p: Pose, w: number, h: number): Shot {
         : make(5, 5, Math.max(53.2 / a, low ? 52 : 46.8), low ? 0.65 : 0.578, low ? 0.487 : 0.502, -0.13, 0.166)
     case 'gap':
       return t
-        ? make(13.8, 6.3, 23.2 / a, 0.5, 0.538, -0.042, 0.158)
-        : make(
-            13.8,
+        ? make(
+            12.05,
             6.3,
-            Math.max(32.3 / a, low ? 25.3 : 19.8),
-            low ? 0.664 : 0.564,
-            low ? 0.532 : 0.555,
-            -0.133,
-            0.193,
+            Math.max(32.1 / a, (17.5 * h) / Math.max(247, h - 306)),
+            0.5,
+            small ? 0.565 : 0.542,
+            -0.405,
+            0.082,
+          )
+        : make(
+            13.05,
+            6.3,
+            Math.max(38 / a, low ? 28.65 : 24.85),
+            low ? 0.668 : 0.598,
+            low ? 0.495 : 0.566,
+            -0.52,
+            0.099,
           )
     case 'spool':
       // In short landscape windows the top bar would cover the spring.
@@ -53,9 +61,9 @@ export function shot(p: Pose, w: number, h: number): Shot {
         ? make(
             13.74,
             6.34,
-            Math.max(11.8 / a, 23.1, 9.3 / Math.max(0.23, 0.581 - 201 / h)),
+            Math.max(15.86 / a, 22.8, (17.86 * h) / Math.max(220, h - 325)),
             0.495,
-            0.581,
+            0.5 + 79 / h,
             -0.175,
             0.135,
           )
@@ -76,19 +84,34 @@ export function shot(p: Pose, w: number, h: number): Shot {
             0.051,
           )
         : make(13.66, 6.9, Math.max(46 / a, low ? 48.9 : 41), low ? 0.746 : 0.717, low ? 0.459 : 0.454, -0.105, 0.064)
-    case 'wood':
-      return t
-        ? make(
-            -3.3,
-            20,
-            Math.max(77.5 / a, 127, (90 * h) / Math.max(184, h - 328)),
-            0.5,
-            small ? 0.581 : 0.553,
-            -0.047,
-            0.187,
-            -7,
-          )
-        : make(-30.4, 5.7, Math.max(139 / a, low ? 91 : 78), 0.501, 0.562, -0.016, 0.162)
+    case 'wood': {
+      // Side by side on a phone, keep the wooden lintel below the copy
+      // and the feet clear of the controls even on very shallow screens.
+      if (!t && low) {
+        const span = Math.max(147.3 / a, (34.32 * h) / Math.max(128, h - 192))
+        return make(-30.4, 5.7, span, 0.491, 0.5 + (w <= 720 ? 40 : 36) / h, -0.016, 0.142)
+      }
+      if (!t) return make(-30.4, 5.7, Math.max(139 / a, 78), 0.501, 0.562, -0.016, 0.162)
+      // The bow sets the left limit until the key goes in. Then the
+      // fixed socket above it takes over. Leave both outer ends in view.
+      const seated = ease(p.history / 0.378)
+      const compact = clamp(640 - h, 0, 22)
+      const room = clamp((h - 720) * 0.29, 0, 74)
+      // Flatten the view a little where the shelf and the two locks
+      // would otherwise fill the space between the title and the bar.
+      const headroom = h - 248 - room + compact
+      const tight = clamp((1.035 * w + 18 - headroom) / 28)
+      return make(
+        0.24 + 1.84 * seated,
+        22,
+        Math.max((80.85 - 5.32 * seated) / a, (76 * h) / Math.max(222, headroom)),
+        0.5,
+        0.5 + (69 + room * 0.41 - compact * 0.35 - 10 * tight) / h,
+        -0.034,
+        0.126 - 0.038 * tight - compact * 0.0012,
+        -7,
+      )
+    }
   }
   const home = clamp(p.view),
     close = clamp(p.view - 1)

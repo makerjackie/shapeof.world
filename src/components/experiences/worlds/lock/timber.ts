@@ -1,8 +1,11 @@
+import { homeLight } from './interiors'
+
 /** Solid wood cut in three dimensions. The same latewood band curves around
  * a branch, crosses a bevel and closes into a ring on the end of a bar.
  * The sign of the stock number selects the long axis of each plank. */
 export const timber = /* glsl */ `
 varying vec3 vRaw,vGrainN;
+${homeLight}
 void main(){
   if(uShadow>.5){gl_FragColor=vec4(1.);return;}
   float id=abs(vEdge);
@@ -87,5 +90,6 @@ void main(){
   vec3 bounce=vec3(.217,.168,.13)*(.5+.5*n.y);
   vec3 radiance=(base*(.147+bounce+.93*direct*lit)+vec3(.118,.082,.047)*gloss*lit+base*sheen)*occl*sink;
   if(!small)radiance*=vec3(1.215,1.388,1.539);
+  if(abs(uStage-6.)<.01)radiance=insideLight(radiance,n,species);
   writeFilm(radiance);
 }`

@@ -106,7 +106,7 @@ export function karanis(rig: Rig) {
   // cylinder. A ledge and two uprights keep the key and the bolt visible.
   const shelf = mount(
     batch([
-      box(234, 7.26, 49.61, 1.65, 35, 4.72).translate(-12, -3.63, -21.4),
+      box(221, 7.26, 49.61, 1.65, 35, 4.72).translate(-4.3, -3.63, -21.4),
       ...[-96, 21].map(x => box(21, 146.08, 30, 1.58, 37, -5 + x * 0.01).translate(x, -80.3, -23.45)),
       box(188, 146.08, 7.3, 1.4, 37, -2.33).translate(-32, -80.3, -39.59),
     ]),
@@ -116,8 +116,8 @@ export function karanis(rig: Rig) {
   function update(time: number, tall: boolean) {
     const a = wooden(time)
     shelf.visible = tall
-    root.scale.setScalar(tall ? 0.248 : 0.243)
-    root.position.set(tall ? -6.8 : -67.4, tall ? 27.3 : FLOOR, tall ? -22 : 0.5)
+    root.scale.setScalar(tall ? 0.26 : 0.243)
+    root.position.set(tall ? -4.59 : -67.4, tall ? 28.07 : FLOOR, tall ? -22 : 0.5)
     root.rotation.y = tall ? 0.041 : 0.097
     key.position.set(D.keyX * (1 - a.insert), 104 - D.play - 17.73 + a.rise, -4.74)
     for (const peg of pins3D) peg.position.y = a.lift

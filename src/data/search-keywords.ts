@@ -46,6 +46,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'last-day': '恐龙 灭绝 小行星 陨石 撞击 白垩纪 海啸 地震 火山 古生物 地质 | dinosaur dinosaurs extinction asteroid meteor impact Cretaceous tsunami earthquake volcano paleontology geology',
   'light-speed': '光速 相对论 狭义相对论 爱因斯坦 时间变慢 时间膨胀 飞船 光行差 多普勒 双生子 银河系中心 比邻星 仙女座 物理 高中物理 | speed of light relativity special relativity Einstein time dilation twin paradox aberration Doppler relativistic rocket Proxima Andromeda spaceship physics',
   'llm-inside': '大模型 大语言模型 人工智能 AI ChatGPT DeepSeek 千问 Qwen 聊天机器人 预测下一个词 token 概率 注意力机制 词向量 嵌入 温度 随机 幻觉 编造 语言 机器学习 | LLM large language model AI artificial intelligence ChatGPT chatbot next word prediction token probability attention mechanism word embedding temperature hallucination language machine learning',
+  lock: '锁 钥匙 门锁 锁芯 弹子锁 弹簧 弹子 齿形 锁舌 万能钥匙 木锁 门闩 古埃及 机械原理 | lock key door lock cylinder pins pin tumbler springs key cuts shear line master key wooden lock bolt ancient Egypt mechanics',
   'brain-writing': '大脑 脑机接口 BCI 神经 神经元 电极 运动皮层 皮层 放电 想 意念 意念打字 写字 瘫痪 读心术 解码 Neuralink 马斯克 光靠想 能写字吗 笔迹 | brain computer interface BCI neuron neural spike electrode array motor cortex thought typing handwriting paralysis mind reading decode Neuralink implant',
   'dna-to-protein': 'DNA 基因 突变 蛋白质 核糖体 转录 翻译 遗传密码 密码子 氨基酸 血红蛋白 镰状细胞病 镰刀形红细胞 疟疾 mRNA tRNA gene mutation protein ribosome codon sickle cell haemoglobin hemoglobin malaria',
   'mandelbrot-zoom': '分形 曼德博 曼德勃罗 无限放大 复数 数学 数学之美 | fractal Mandelbrot infinite zoom complex numbers math',

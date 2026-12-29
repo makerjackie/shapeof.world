@@ -13,56 +13,84 @@ export function contacts(from: number, to: number) {
     .sort((a, b) => (a.x - b.x) * direction)
 }
 
-/** Two metal-on-metal impacts, both synthesized at the output sample rate.
+/** Three metal-on-metal impacts, synthesized at the output sample rate.
  * Frequencies, damping and relative levels are sound design, not measurements. */
-function strike(c: AudioContext, heavy: boolean) {
-  const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * (heavy ? 0.193 : 0.076)), c.sampleRate)
+function strike(c: AudioContext, kind: 'pin' | 'stop' | 'latch') {
+  const heavy = kind !== 'pin',
+    latch = kind === 'latch'
+  const duration = latch ? 0.118 : heavy ? 0.193 : 0.076
+  const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * duration), c.sampleRate)
   const out = buffer.getChannelData(0)
   // Short, unequally spaced rebounds of the bolt in its guide or a pin
   // landing against a cut. They excite a much longer, quiet brass ring.
-  const taps = heavy
+  // As the tongue snaps home, its short rebound stays inside the attack.
+  // Keep the longer wooden door and final brass strikes distinct.
+  const taps = latch
     ? [
-        [0, 0.86, 340],
-        [0.0051, 0.21, 120],
-        [0.0214, 1, 263],
-        [0.023, 0.73, 146],
-        [0.039, 0.47, 218],
-        [0.061, 0.17, 170],
-        [0.074, 0.075, 75],
+        [0, 0.92, 610],
+        [0.0027, 0.41, 320],
+        [0.0091, 1.22, 386],
+        [0.0106, 0.81, 258],
+        [0.0181, 0.34, 291],
+        [0.0264, 0.146, 303],
       ]
-    : [
-        [0, 0.97, 810],
-        [0.0031, 0.39, 385],
-        [0.0127, 0.76, 366],
-        [0.0169, 0.43, 260],
-        [0.0265, 0.22, 149],
-      ]
-  const modes = heavy
+    : heavy
+      ? [
+          [0, 0.86, 340],
+          [0.0051, 0.21, 120],
+          [0.0214, 1, 263],
+          [0.023, 0.73, 146],
+          [0.039, 0.47, 218],
+          [0.061, 0.17, 170],
+          [0.074, 0.075, 75],
+        ]
+      : [
+          [0, 0.97, 810],
+          [0.0031, 0.39, 385],
+          [0.0127, 0.76, 366],
+          [0.0169, 0.43, 260],
+          [0.0265, 0.22, 149],
+        ]
+  const modes = latch
     ? [
-        [219, 0.89, 92],
-        [369, 0.72, 141],
-        [659, 0.52, 154],
-        [1102, 0.46, 182],
-        [2247, 0.14, 58],
-        [3522, 0.11, 96],
-        [3640, 0.15, 56],
-        [4841, 0.114, 124],
-        [6374, 0.165, 172],
-        [7667, 0.2, 243],
-        [8891, 0.096, 102],
+        [237, 0.96, 126],
+        [423, 0.87, 164],
+        [738, 0.74, 191],
+        [1207, 0.67, 205],
+        [2091, 0.32, 167],
+        [2848, 0.27, 89],
+        [3692, 0.29, 124],
+        [4389, 0.18, 172],
+        [6081, 0.21, 146],
+        [7071, 0.18, 244],
+        [9115, 0.125, 176],
       ]
-    : [
-        [410, 0.55, 216],
-        [768, 0.58, 189],
-        [1382, 0.41, 239],
-        [2163, 0.31, 144],
-        [3707, 0.18, 123],
-        [4331, 0.43, 201],
-        [4929, 0.4, 190],
-        [5703, 0.31, 195],
-        [6856, 0.16, 106],
-        [8547, 0.18, 113],
-      ]
+    : heavy
+      ? [
+          [219, 0.89, 92],
+          [369, 0.72, 141],
+          [659, 0.52, 154],
+          [1102, 0.46, 182],
+          [2247, 0.14, 58],
+          [3522, 0.11, 96],
+          [3640, 0.15, 56],
+          [4841, 0.114, 124],
+          [6374, 0.165, 172],
+          [7667, 0.2, 243],
+          [8891, 0.096, 102],
+        ]
+      : [
+          [410, 0.55, 216],
+          [768, 0.58, 189],
+          [1382, 0.41, 239],
+          [2163, 0.31, 144],
+          [3707, 0.18, 123],
+          [4331, 0.43, 201],
+          [4929, 0.4, 190],
+          [5703, 0.31, 195],
+          [6856, 0.16, 106],
+          [8547, 0.18, 113],
+        ]
   const drive = out.slice()
   let seed = 145
   for (const [start, strength, k] of taps) {
@@ -76,7 +104,7 @@ function strike(c: AudioContext, heavy: boolean) {
       prev = n
     }
   }
-  for (let i = 0; i < out.length; i++) out[i] = drive[i] * (heavy ? 2.64 : 3.18)
+  for (let i = 0; i < out.length; i++) out[i] = drive[i] * (latch ? 3.87 : heavy ? 2.64 : 3.18)
   // Damped body modes, excited by the actual transients above.
   for (const [f, a, k] of modes) {
     const theta = (2 * Math.PI * f) / c.sampleRate
@@ -157,21 +185,27 @@ export class Sound {
       } catch {
         return
       }
-      this.sounds = [strike(this.ctx, false), strike(this.ctx, true), texture(this.ctx, false), texture(this.ctx, true)]
+      this.sounds = [
+        strike(this.ctx, 'pin'),
+        strike(this.ctx, 'stop'),
+        texture(this.ctx, false),
+        texture(this.ctx, true),
+        strike(this.ctx, 'latch'),
+      ]
     }
     if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
   }
   play(heavy = false, i = 0) {
     this.hit(heavy ? 'stop' : 'pin', i)
   }
-  hit(what: 'pin' | 'stop' | 'wood' | 'file', i = 0, delay = 0) {
+  hit(what: 'pin' | 'wall' | 'latch' | 'stop' | 'wood' | 'file', i = 0, delay = 0) {
     const c = this.ctx
     if (!c || this.quiet || c.state === 'closed') return
-    const heavy = what !== 'pin'
+    const heavy = what !== 'pin' && what !== 'wall'
     if (!heavy && c.currentTime - this.last < 0.021) return
     // Reduced motion may open all three miniature doors in the same frame.
     // Identical, simultaneous impacts would add in phase and clip.
-    if (what === 'stop') {
+    if (what === 'stop' || what === 'latch') {
       const when = c.currentTime + delay
       if (when - this.lastStop < 0.021) return
       this.lastStop = when
@@ -179,11 +213,21 @@ export class Sound {
     this.last = c.currentTime
     const source = c.createBufferSource(),
       gain = c.createGain()
-    source.buffer = this.sounds[{ pin: 0, stop: 1, wood: 2, file: 3 }[what]]
+    source.buffer = this.sounds[{ pin: 0, wall: 0, stop: 1, wood: 2, file: 3, latch: 4 }[what]]
     // Vary the timbre of the five contacts without playing a scale.
-    source.playbackRate.value =
-      what === 'pin' ? [1.02, 0.985, 1.047, 0.904, 0.934][i] : what === 'file' ? 1.012 - 0.021 * i : 1
-    gain.gain.value = what === 'wood' ? 0.67 : what === 'file' ? 0.256 : heavy ? 0.51 : 0.318 - 0.02 * i
+    source.playbackRate.value = !heavy ? [1.02, 0.985, 1.047, 0.904, 0.934][i] : what === 'file' ? 1.012 - 0.021 * i : 1
+    gain.gain.value =
+      what === 'wood'
+        ? 0.67
+        : what === 'file'
+          ? 0.256
+          : what === 'latch'
+            ? 0.606
+            : heavy
+              ? 0.51
+              : what === 'wall'
+                ? 0.17
+                : 0.318 - 0.02 * i
     source.connect(gain).connect(c.destination)
     this.voices.add(source)
     source.onended = () => {

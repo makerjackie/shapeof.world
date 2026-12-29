@@ -174,7 +174,10 @@ export class Workshop {
     const value = clamp(angle, 0, this.limit)
     if (!this.demo && value === 0) this.stopped = false
     if (value > 0 && p.angle === 0) this.pins([...GOAL])
-    if (value === this.limit && p.angle < this.limit) this.sound.play(true)
+    if (value === this.limit && p.angle < this.limit) {
+      this.sound.hit('latch')
+      if (!worldPrefersReducedMotion()) this.stage?.impact()
+    }
     p.angle = value
   }
   private neutral() {
@@ -221,6 +224,7 @@ export class Workshop {
             },
           }
         : undefined
+      if (step === 'gap') this.studies.takeUp(swap ? TRACK_SECONDS : 0)
       this.tell(true)
       this.request()
       return
@@ -366,6 +370,7 @@ export class Workshop {
     if (this.chapter === 'cut' && i < 0) return
     if (this.chapter === 'line' && i < 0 && p.angle === 0) return
     this.neutral()
+    if (p.step === 'gap' && p.pressure < 1) this.studies.sweep(p.sample)
     if (this.chapter === 'line' || this.chapter === 'cut') {
       p.pick = i
       this.focused = Math.max(0, i)

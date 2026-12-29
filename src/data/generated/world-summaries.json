@@ -2313,8 +2313,37 @@
     "posterPosition": "65% 48%"
   },
   {
-    "id": "night-sky",
+    "id": "lock",
     "index": "80",
+    "poster": "/assets/posters/lock.webp",
+    "posterMobile": "/assets/posters/mobile/lock.webp",
+    "posterDesktop": "/assets/posters/desktop/lock.webp",
+    "title": "一把锁",
+    "posterTitle": "一把锁",
+    "posterHook": "剖开一把黄铜锁，慢慢把钥匙推进去。",
+    "question": "它怎么认得出你的钥匙？",
+    "topicLabel": "弹子锁",
+    "translations": {
+      "en": {
+        "title": "A lock",
+        "posterTitle": "A lock",
+        "posterHook": "Look inside a brass lock as you slide the key home.",
+        "question": "How does a lock know your key?",
+        "topicLabel": "Pin tumbler locks"
+      }
+    },
+    "primaryCategoryId": "machines-mechanisms",
+    "renderer": "lock",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 135,
+    "evidence": "modeled",
+    "accent": "#ffc06c",
+    "posterPosition": "50% 50%"
+  },
+  {
+    "id": "night-sky",
+    "index": "81",
     "poster": "/assets/posters/night-sky.webp",
     "posterMobile": "/assets/posters/mobile/night-sky.webp",
     "posterDesktop": "/assets/posters/desktop/night-sky.webp",
@@ -2343,7 +2372,7 @@
   },
   {
     "id": "sewing-machine",
-    "index": "81",
+    "index": "82",
     "poster": "/assets/posters/sewing-machine.webp",
     "posterMobile": "/assets/posters/mobile/sewing-machine.webp",
     "posterDesktop": "/assets/posters/desktop/sewing-machine.webp",
@@ -2372,7 +2401,7 @@
   },
   {
     "id": "webb-telescope",
-    "index": "82",
+    "index": "83",
     "poster": "/assets/posters/webb-telescope.webp",
     "posterMobile": "/assets/posters/mobile/webb-telescope.webp",
     "posterDesktop": "/assets/posters/desktop/webb-telescope.webp",

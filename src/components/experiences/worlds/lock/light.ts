@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { timber } from './timber'
+import { machining } from './machining'
 import {
   BACK,
   BORE,
@@ -196,7 +197,7 @@ void main(){
 }
 `
 
-const metal = /* glsl */ `
+const reflections = /* glsl */ `
 varying vec3 vRaw;
 // Reflections of an enamel lamp, two strips of the white wall beside it,
 // the dark bench and a narrow return from a window on the opposite side.
@@ -234,6 +235,9 @@ vec3 room(vec3 r,vec3 p,float rough) {
     (1.-smoothstep(.0,.25+w,abs(r.x-.24+.38*r.z)));
   return env;
 }
+`
+
+const metal = /* glsl */ `
 float stamp(vec2 p){
   // A small sun breaking the horizon, struck into the bow and the lock face.
   float d=length(p);
@@ -283,7 +287,6 @@ void main(){
   if(steel){base=vec3(.301,.335,.38);rough=.255;}
   if(m==19.){base=vec3(.251,.266,.28);rough=.41;}
   if(m==20.){base=vec3(.037,.022,.012);rough=.63;}
-  if(m==21.){base=vec3(.41,.439,.472);rough=.31;}
   if(m==22.){writeFilm(vec3(3.,.742,.023));return;}
   if(m==24.){base=vec3(.947,.313,.14);rough=.244;}
   if(m==18.){base=vec3(.924,.546,.206);rough=.292;}
@@ -414,15 +417,6 @@ void main(){
     float x=R.x+R.z*.225+R.y*.23;
     env*=rim*(1.-.47*smoothstep(.44,.85,R.x+vP.x*.02));
     env+=vec3(.44,.47,.52)*(1.-smoothstep(.015,.15,abs(x+.81)));
-  }
-  if(m==21.&&N.z>.63) {
-    float r=length(local.xy);
-    float rings=texture2D(uGrain,vec2(.3+.001*local.x,.018*r)).g-.5;
-    float phase=.64+.33*sin((vP.x-local.x)*2.68);
-    float petal=pow(abs(dot(local.xy/max(.002,r),vec2(-cos(phase),sin(phase)))),7.);
-    rings+=.164*noiseAt(uv*7.)-.017;
-    env=vec3(.76,.783,.835)*(.18+.38*petal+.136*local.y+.22*patina+.116*rings)+env*.158;
-    env*=1.-.3*smoothstep(1.1,1.45,r);
   }
   if(uStudy<.5&&m==0.&&vP.x>3.3&&vP.x<25.2&&length(vP.yz-vec2(centre,0.))>14.16)ao*=.56+.65*vEdge;
   vec3 refl=mix(base,vec3(1.),pow(1.-v,4.)*.85);
@@ -588,7 +582,8 @@ void main(){
 export const fragments = {
   timber: common + timber,
   cutter: common + cutter,
-  metal: common + metal,
+  metal: common + reflections + metal,
+  machined: common + reflections + machining,
   bench: common + bench,
   backboard: common + backboard,
   fabric: common + fabric,

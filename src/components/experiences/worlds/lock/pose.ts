@@ -59,6 +59,7 @@ export function poseFrom(params: Record<string, string>, step = readOption(param
     touched: integer('touched', 0, 31),
     tool: -1,
     stroke: 1,
+    pressure: number('load', 1),
     sample: number('sample', 0),
     compared: readBoolean(params, 'changed', false),
     spool: number('spool', 0),
@@ -112,7 +113,7 @@ export function publish(p: Pose) {
     case 'cut':
       return { ...base, teeth: p.cuts.join(''), touched: p.touched }
     case 'gap':
-      return { ...base, sample: p.sample, changed: p.compared }
+      return { ...base, sample: p.sample, changed: p.compared, ...(p.pressure === 1 ? {} : { load: p.pressure }) }
     case 'spool':
       return { ...base, spool: p.spool }
     case 'master':

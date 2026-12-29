@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
   id: 'lock',
-  publication: 'making',
+  publication: 'public',
   audioPolicy: 'world-owned-with-site-mute',
   title: '一把锁',
   poster: '/assets/posters/lock.webp',
@@ -11,7 +11,7 @@ export default {
   posterPosition: '50% 50%',
   posterTitle: '一把锁',
   posterHook: '剖开一把黄铜锁，慢慢把钥匙推进去。',
-  posterSource: '原创三维模型 · 五组弹子随齿面起落',
+  posterSource: '原创三维模型 · 黄铜弹子锁与钥匙',
   question: '它怎么认得出你的钥匙？',
   hook: '推一推钥匙，看五根弹子怎么跳。自己改改钥匙的牙，再试试一把钥匙能不能开三扇门。',
   payoff: '钥匙上高高低低的牙，就是一串密码。每个齿谷把一处接缝送到锁芯边上，五处都对上了，锁芯才能转。',
@@ -21,7 +21,7 @@ export default {
       title: 'A lock',
       posterTitle: 'A lock',
       posterHook: 'Look inside a brass lock as you slide the key home.',
-      posterSource: 'Original 3D model with five pins riding on the key',
+      posterSource: 'Original 3D model of a brass pin tumbler lock and key',
       question: 'How does a lock know your key?',
       hook: 'Watch five pins rise and fall. Cut a new key, then see how one key can open three doors.',
       payoff:

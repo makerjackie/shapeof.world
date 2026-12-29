@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { batch, box, group, keyBody, mount, dial, screw, turn, type Rig } from './fixtures'
 import { FLOOR, ease } from './model'
+import { interior } from './interiors'
 import { KEYS, MANAGER, opens } from './mechanisms'
 import type { Pose } from './pose'
 
@@ -128,11 +129,14 @@ function door(parent: T.Group, x: number, i: number, rig: Rig) {
 
 export function cabinet(rig: Rig) {
   const root = group()
+  const radiance = new T.Vector3()
+  rig.wood.uniforms.uHome = { value: radiance }
   const furniture: T.BufferGeometry[] = []
   const hinges = CENTRES.map((x, i) => {
     furniture.push(box(17.94, 28.4, 1.12, 0.19, 32, -1.51 - i).translate(x, DOOR_Y, -13.43))
     furniture.push(box(14.1, 24.65, 0.58, 0.165, 33, -1.15 - i).translate(x, DOOR_Y, -12.66))
     for (const y of [-1.75, 23.92]) furniture.push(box(14.31, 1.13, 10.35, 0.187, 30, 4.31 + i).translate(x, y, -7.86))
+    furniture.push(...interior(x, i))
     return door(root, x, i, rig)
   })
   for (const x of [-21, -3, 15, 33]) {
@@ -195,7 +199,9 @@ export function cabinet(rig: Rig) {
     const recoil = success ? 0 : catchAt
     for (const [i, { hinge, cylinder, dot }] of hinges.entries()) {
       const old = (p.opened & (1 << i)) !== 0
-      hinge.rotation.y = -1.08 * (i === at ? (success ? opening : 0) : Number(old))
+      const ajar = i === at ? (success ? opening : 0) : Number(old)
+      hinge.rotation.y = -1.236 * ajar
+      radiance.setComponent(i, ease((ajar - 0.05) / 0.87))
       cylinder.rotation.z = i === at ? -turn * (success ? 1.57 : 0.116) + 0.12 * recoil : 0
       const targeted = p.door === i && (!!p.carry || p.pick >= 0 || p.rejected)
       dot.visible = !!((p.visited >> i) & 1) || targeted
