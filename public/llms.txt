@@ -68,6 +68,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Inside the Qingming Scroll / 走进清明上河图](https://shapeof.world/qingming-scroll): Walk from the fields to the city gate, then take the bridge apart to see why it needs no posts.
 - [If you could see Wi-Fi / 如果你能看见 Wi-Fi](https://shapeof.world/radio-spectrum): One home, nine pairs of eyes. Turn the dial and the router becomes the brightest lamp in the house.
 - [Why are there two rainbows? / 彩虹为什么会有两道？](https://shapeof.world/rainbow): The outer bow is fainter, and its colours run backwards. Follow sunlight into a drop to see what one extra reflection changes.
+- [Landing upright / 站着回来](https://shapeof.world/rocket-landing): How do you land a rocket over 40 metres tall upright on a ship?
 - [How many zooms from atom to universe? / 从原子到宇宙，要放大几次？](https://shapeof.world/scale-of-everything): Ten times each, and 41 will do. Start at a lotus pond and fly to either end.
 - [If the needle comes back up, what holds the stitch? / 针又退了回来，线怎么锁住的？](https://shapeof.world/sewing-machine): Turn the wheel and follow a red thread under the fabric.
 - [Why do snowflakes have six corners? / 雪花为什么都是六个角？](https://shapeof.world/snowflake): Drag the temperature and humidity, and grow a snowflake like no other.

@@ -29,6 +29,7 @@ import {
   GRID_FIN,
   INTERSTAGE_BOTTOM,
   LEG,
+  legAngle,
   NOZZLE_EXIT_RADIUS,
   STATIONS,
 } from './rocket-geometry'
@@ -60,6 +61,7 @@ export type BoosterPose = {
   time: number
   heat?: number
   damage?: number
+  stroke?: number
 }
 
 export type BoosterQuality = 'high' | 'low'
@@ -334,26 +336,32 @@ const INTERSTAGE_BAKE = /* glsl */ `
 uniform vec2 sizeM;
 void bake(vec2 uv, out vec4 c[2]) {
   vec2 m = uv * sizeM;
-  float panel = floor(m.x / (sizeM.x / 8.0));
-  // Black composite, linear albedo about 0.02.
-  vec3 carbon = vec3(0.019, 0.019, 0.021) * (0.9 + 0.2 * rlHash12(vec2(panel, 3.0)));
-  float seam = exp(-pow((fract(m.x / (sizeM.x / 8.0)) - 0.0) / 0.004, 2.0)) + exp(-pow((fract(m.x / (sizeM.x / 8.0)) - 1.0) / 0.004, 2.0));
+  // Carbon panels, narrow dark joints, and a worn lip catching skylight.
+  // Square the signed distance explicitly (pow with x < 0 is undefined).
+  float panel = floor(uv.x * 8.0);
+  float dJoint = (fract(uv.x * 8.0 + 0.5) - 0.5) * sizeM.x * 0.125;
+  float seam = exp(-dJoint * dJoint / 0.00015);
+  float lip = exp(-(dJoint - 0.021) * (dJoint - 0.021) / 0.00025);
+  float grain = rlFbm2(m * vec2(12.0, 0.87), 4);
+  vec3 carbon = vec3(0.029, 0.031, 0.035) *
+    (0.72 + 0.32 * rlHash12(vec2(panel, 3.0)) + 0.26 * grain);
   float bolts = 0.0;
   for (int i = 0; i < 2; i++) {
     float yb = i == 0 ? 0.09 : sizeM.y - 0.09;
     float d = length(vec2((fract(m.x / 0.14) - 0.5) * 0.14, m.y - yb));
-    bolts = max(bolts, smoothstep(0.018, 0.011, d));
+    bolts = max(bolts, 1.0 - smoothstep(0.011, 0.019, d));
   }
   // Heat haze and soot: browner low down, scuffs.
-  float haze = smoothstep(2.5, 0.0, m.y) * 0.5 + 0.18 * rlFbm2(m * vec2(1.2, 0.6), 5);
+  float haze = (1.0 - smoothstep(0.0, 2.5, m.y)) * 0.5 + 0.18 * rlFbm2(m * vec2(1.2, 0.6), 5);
   vec3 albedo = mix(carbon, vec3(0.047, 0.036, 0.03), clamp(haze, 0.0, 1.0) * 0.6);
-  albedo = mix(albedo, vec3(0.007), seam * 0.8);
+  albedo = mix(albedo, vec3(0.005), seam * 0.9);
+  albedo += vec3(0.026, 0.028, 0.032) * lip * (0.55 + grain);
   albedo = mix(albedo, vec3(0.32, 0.32, 0.33), bolts);
-  float scuff = smoothstep(0.8, 0.95, rlFbm2(m * vec2(6.0, 2.0) + 9.0, 4));
+  float scuff = smoothstep(0.65, 0.91, rlFbm2(m * vec2(6.0, 2.0) + 9.0, 4));
   albedo = mix(albedo, vec3(0.047, 0.045, 0.043), scuff * 0.5);
   // A matte black finish (glossy, it mirrored the warm sky at the onboard camera's grazing angle
   // and read as a tan tube).
-  float rough = mix(0.58, 0.8, haze) + scuff * 0.12 - bolts * 0.2;
+  float rough = mix(0.56, 0.8, haze) + scuff * 0.12 - bolts * 0.2 - lip * 0.12;
   c[0] = vec4(albedo, 1.0);
   c[1] = vec4(1.0, clamp(rough, 0.1, 1.0), bolts * 0.9, 1.0);
 }
@@ -587,7 +595,7 @@ export function ggExitLocal(index: number, target = new T.Vector3()) {
 function gridFinGeometry(quality: BoosterQuality) {
   const { span, width, depth } = GRID_FIN
   const parts: Array<T.BufferGeometry> = []
-  const inner = 0.16 // distance from the hinge to the frame's inner edge
+  const inner = GRID_FIN.root
   const x0 = inner
   const x1 = inner + span
   const z0 = -width / 2
@@ -595,21 +603,30 @@ function gridFinGeometry(quality: BoosterQuality) {
   const frame = 0.055
   const webDepth = depth * 0.72
   const add = (g: T.BufferGeometry) => parts.push(g)
-  // Outer frame (chamfered corners on the outboard side).
-  add(new T.BoxGeometry(span, depth, frame).translate((x0 + x1) / 2, 0, z0 + frame / 2))
-  add(new T.BoxGeometry(span, depth, frame).translate((x0 + x1) / 2, 0, z1 - frame / 2))
-  add(new T.BoxGeometry(frame, depth, width).translate(x0 + frame / 2, 0, 0))
-  add(new T.BoxGeometry(frame * 1.2, depth, width - 0.18).translate(x1 - frame * 0.6, 0, 0))
-  for (const sz of [-1, 1]) {
-    const chamfer = new T.BoxGeometry(0.14, depth, frame).rotateY(sz * Math.PI / 4)
-    chamfer.translate(x1 - 0.06, 0, sz * (width / 2 - 0.06))
-    add(chamfer)
+  // One continuous rim. Overlapping boxes at the corners shimmer on
+  // the close pass. Inset both outlines by the bevel of the extrusion.
+  const bevel = 0.009, cut = 0.12
+  function outline(inset: number) {
+    const a = x0 + inset, b = x1 - inset, w = z1 - inset
+    const c = cut - (2 - Math.SQRT2) * inset
+    return [
+      new T.Vector2(a, -w), new T.Vector2(b - c, -w), new T.Vector2(b, -w + c),
+      new T.Vector2(b, w - c), new T.Vector2(b - c, w), new T.Vector2(a, w),
+    ]
   }
+  const ring = new T.Shape(outline(bevel))
+  ring.holes.push(new T.Path(outline(frame - bevel).reverse()))
+  const rim = new T.ExtrudeGeometry(ring, {
+    depth: depth - 2 * bevel, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2,
+  })
+  add(rim.translate(0, 0, bevel - depth / 2).rotateX(Math.PI / 2))
   // Diagonal lattice at ±45°, clipped to the frame: straight walls about a sixth of the cell
   // pitch, so the cells read as a lattice of thick plates (thinner webs read as printed lace).
   const pitch = quality === 'high' ? 0.115 : 0.16
   const web = pitch / 6
   for (const dir of [1, -1]) {
+    // A tiny step at the crossing keeps the two lit edges distinct.
+    const section = plate(1, webDepth + dir * 0.0015, web, 0.003)
     for (let c = -3; c <= 3; c += pitch / Math.SQRT2) {
       // Line: z = dir * (x - x0) + c * ... parametrised by offset c along the normal.
       const nx = -dir / Math.SQRT2
@@ -633,37 +650,39 @@ function gridFinGeometry(quality: BoosterQuality) {
       }
       clip(px, dx, x0 + frame * 0.5, x1 - frame * 0.5)
       clip(pz, dz, z0 + frame * 0.5, z1 - frame * 0.5)
+      const corner = x1 + z1 - cut - frame * Math.SQRT1_2
+      clip(px + pz, dx + dz, -10, corner)
+      clip(px - pz, dx - dz, -10, corner)
       const length = tMax - tMin
       if (length < 0.04) continue
       const mid = (tMin + tMax) / 2
-      const bar = new T.BoxGeometry(length, webDepth, web, 1, 2, 1)
+      const bar = section.clone().scale(length, 1, 1)
       bar.rotateY(-Math.atan2(dz, dx))
       bar.translate(px + dx * mid, 0, pz + dz * mid)
       add(bar)
     }
+    section.dispose()
   }
   // Root fitting and shaft to the hinge.
-  add(new T.BoxGeometry(inner + 0.05, depth * 0.55, 0.3).translate(inner / 2, 0, 0))
-  add(new T.CylinderGeometry(0.06, 0.06, inner + 0.1, 12).rotateZ(Math.PI / 2).translate(inner / 2, 0, 0))
-  const merged = mergeGeometries(parts.map((g) => g.toNonIndexed()))
+  add(plate(0.112, depth * 0.68, 0.35, 0.02).translate(inner - 0.046, 0, 0))
+  add(new T.CylinderGeometry(0.074, 0.074, inner + 0.055, 20).rotateZ(Math.PI / 2).translate(inner / 2, 0, 0))
+  const merged = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
   parts.forEach((g) => g.dispose())
   // Heat tint as vertex colour: darker and browner toward the outboard edge and the windward face.
   const pos = merged.getAttribute('position')
+  const normals = merged.getAttribute('normal')
   const colors = new Float32Array(pos.count * 3)
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i)
     const y = pos.getY(i)
     const z = pos.getZ(i)
-    // Burnt titanium: charcoal (albedo 0.10-0.15), darkest at the outboard edge and the face that
-    // met the flow; a bronze-purple heat tint only on the windward edge (about a quarter of the
-    // fin). Inside the cells the walls are shaded (ambient occlusion, 50-70 % darker at
-    // mid-depth). 示意
+    // The lips see the sky, the deep walls of the lattice see each other.
     const out = Math.min(1, Math.max(0, (x - x0) / span))
     const n = 0.5 + 0.5 * Math.sin(x * 9.1 + z * 7.3) * Math.cos(z * 5.7 - x * 3.1)
     const burn = Math.min(1, 0.2 + 0.5 * out + 0.2 * n - 0.1 * Math.sign(y))
     const windward = y < -depth * 0.25 && out > 0.55 ? 1 : 0
-    const inCell = x > x0 + frame * 1.2 && x < x1 - frame * 1.3 && Math.abs(z) < width / 2 - frame * 1.2
-    const ao = inCell ? 0.32 + 0.68 * Math.min(1, Math.abs(y) / (webDepth / 2)) ** 1.5 : 1
+    const inCell = x > x0 && Math.abs(y) < depth * 0.4
+    const ao = inCell ? 0.46 + 0.54 * Math.abs(normals.getY(i)) : 1
     // Burnt titanium: dark grey, a copper tint on the windward edge and a blue-violet one along
     // the hot outboard frame. 示意
     const grey = (0.21 - 0.098 * burn) * ao
@@ -678,17 +697,23 @@ function gridFinGeometry(quality: BoosterQuality) {
 
 function finHousingGeometry() {
   const parts = [
-    new T.BoxGeometry(0.62, 0.72, 0.3).translate(0, 0, -0.04),
-    new T.CylinderGeometry(0.13, 0.13, 0.36, 16).rotateX(Math.PI / 2).translate(0, -0.12, 0.06),
-    new T.BoxGeometry(0.4, 0.14, 0.42).translate(0, -0.42, -0.04),
+    plate(0.62, 0.72, 0.3, 0.045).translate(0, 0, -0.04),
+    new T.CylinderGeometry(0.139, 0.153, 0.06, 20).rotateX(Math.PI / 2).translate(0, 0, 0.122),
+    new T.CylinderGeometry(0.106, 0.111, 0.026, 20).rotateX(Math.PI / 2).translate(0, 0, 0.162),
+    plate(0.4, 0.14, 0.42, 0.032).translate(0, -0.42, -0.04),
   ]
+  for (const x of [-0.232, 0.232]) {
+    for (const y of [-0.27, 0.27]) {
+      parts.push(new T.CylinderGeometry(0.025, 0.025, 0.024, 6).rotateX(Math.PI / 2).translate(x, y, 0.118))
+    }
+  }
   const merged = mergeGeometries(parts)
   parts.forEach((g) => g.dispose())
   return merged
 }
 
 function coldGasPodGeometry() {
-  const parts: Array<T.BufferGeometry> = [new T.BoxGeometry(0.56, 0.42, 0.26).translate(0, 0, 0.1)]
+  const parts: Array<T.BufferGeometry> = [plate(0.56, 0.42, 0.26, 0.034).translate(0, 0, 0.1)]
   const nozzle = (dir: T.Vector3, at: T.Vector3) => {
     const cone = new T.CylinderGeometry(0.028, 0.052, 0.12, 12, 1, true)
     const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir.clone().normalize())
@@ -905,7 +930,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   // Dark burnt titanium: part metal, rough, little of the sky in it (the blue of C1 was the sky
   // reflected in thin webs).
   const titanium = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.49, envMapIntensity: 1.52 }))
-  const darkMetal = keep(new T.MeshStandardMaterial({ color: '#2c2d2f', metalness: 0.8, roughness: 0.5 }))
+  const darkMetal = keep(new T.MeshStandardMaterial({ color: '#42454a', metalness: 0.68, roughness: 0.52 }))
   const nozzleOuter = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.55 }))
   const nozzleInner = keep(new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.5, side: T.BackSide }))
   const nozzleInnerLit = keep(
@@ -1075,7 +1100,7 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     // Fin local axes: X = radial out (span), Y = body axis, Z = tangential. The station group
     // points local +Z radially, so turn the hinge so its +X is the station's +Z.
     const hinge = new T.Group()
-    hinge.position.set(0, GRID_FIN.hingeHeight, GRID_FIN.hingeRadius + 0.18)
+    hinge.position.set(0, GRID_FIN.hingeHeight, GRID_FIN.hingeRadius)
     hinge.rotation.y = -Math.PI / 2
     station.add(hinge)
     const fold = new T.Group()
@@ -1127,7 +1152,6 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
     beam.receiveShadow = true
     pivot.add(beam)
     const pad = new T.Mesh(padGeom, padPaint)
-    pad.position.set(0, LEG.length + Math.cos(LEG.deployAngle) * 0.075, -Math.sin(LEG.deployAngle) * 0.075)
     pad.castShadow = true
     pivot.add(pad)
     pivots.push(pivot)
@@ -1150,11 +1174,11 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
   // The rim only on the body and the interstage: on thin parts (legs, fins) nearly every pixel is
   // an edge, and the rim turned the black legs tan.
   withStageLight(skin, stageLight, true)
-  withStageLight(interstage, stageLight, true)
+  withStageLight(interstage, stageLight, true, 1.21)
   // A third of the fill on the legs: at full strength the black carbon read as light grey planks
   // from the deck cameras (the photographs: dark legs, lit only by the flame from below).
   withStageLight(leg, stageLight, false, 0.3)
-  withStageLight(titanium, stageLight, false)
+  withStageLight(titanium, stageLight, false, 1.34)
   withStageLight(interstageInside, stageLight, false, 0.53)
   withStageLight(cylinderPaint, stageLight, false, 0.58)
   withStageLight(steel, stageLight, false, 0.61)
@@ -1183,14 +1207,17 @@ export function buildBooster(renderer: T.WebGLRenderer, quality: BoosterQuality)
       stageLight.rlInverse.value.copy(group.matrixWorld).invert()
     }
     const crush = pose.damage ?? 0
+    const angle = legAngle(deploy, pose.stroke)
+    const padAngle = deploy === 1 ? angle : LEG.deployAngle
     pivots.forEach((pivot, i) => {
-      const theta = LEG.deployAngle * deploy + crush * (i === 2 ? 0.38 : 0.058)
+      const theta = angle + crush * (i === 2 ? 0.38 : 0.058)
       // Failure buckles the four linkages asymmetrically under a side load.
       pivot.rotation.set(theta, 0, crush * [0.093, -0.117, 0.308, -0.134][i])
       pivot.scale.y = 1 - crush * (i === 0 ? 0.38 : 0.221)
       // Pad turns from flat against the body to flat on the deck.
-      const padTurn = (Math.PI / 2 - LEG.deployAngle) * Math.min(1, Math.max(0, (deploy - 0.35) / 0.65))
+      const padTurn = (Math.PI / 2 - padAngle) * Math.min(1, Math.max(0, (deploy - 0.35) / 0.65))
       pads[i].rotation.x = padTurn
+      pads[i].position.set(0, LEG.length + Math.cos(padAngle) * 0.075, -Math.sin(padAngle) * 0.075)
       // Pusher between the body mount and the leg attach point, in station coordinates.
       const s = struts[i]
       const along = LEG.length * LEG.strutLegShare * pivot.scale.y

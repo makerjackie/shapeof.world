@@ -124,6 +124,11 @@
 	text-align: center;
 	color: white;
 }
+@container (min-aspect-ratio: 92/100) and (min-height: 511px) {
+	.rl-theatre[data-scene='entry'] ~ .wk-title.rl-copy.rl-decision {
+		max-width: 41cqw;
+	}
+}
 @container (min-aspect-ratio: 92/100) {
 	.wk-title.rl-copy.rl-decision {
 		top: 46%;
@@ -235,8 +240,47 @@
 .canvas-loading--poster ~ .wk-frame .rl-theatre:not([data-ready]) canvas {
 	opacity: 0;
 }
+/* After the poster, the shader shades the backdrop under the controls
+   and dithers the complete gradient at the display's pixel pitch. */
+.experience-page[data-world-id='rocket-landing']:has(.rl-theatre[data-ready]) .experience-header::before,
+.wk:has(.rl-theatre[data-ready])::before {
+	content: none;
+}
 .rl-theatre[data-scene='drop'] ~ .rl-copy {
 	--rl-from: 0.84;
+}
+.rl-theatre[data-coda='sea'] ~ .rl-copy {
+	animation: none;
+	visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.rl-theatre[data-coda] ~ .rl-copy {
+		animation-duration: 1.55s;
+	}
+	.experience-page[data-world-id='rocket-landing']:has(.rl-theatre[data-coda]) .experience-header :is(.experience-next-link, .experience-mobile-next-link),
+	.wk:has(.rl-theatre[data-coda]) .wk-next {
+		transition: opacity 1.2s ease;
+	}
+}
+/* Keep the forward control operable, but give the last line its own beat. */
+.experience-page[data-world-id='rocket-landing']:has(.rl-theatre:is([data-coda='sea'], [data-coda='words']))
+	.experience-header :is(.experience-next-link, .experience-mobile-next-link):not(:focus-visible) {
+	opacity: 0;
+	pointer-events: none;
+}
+.wk:has(.rl-theatre:is([data-coda='sea'], [data-coda='words'])) .wk-next:not(:focus-visible) {
+	position: relative;
+	opacity: 0.58;
+	background: transparent;
+	color: inherit;
+}
+.wk:has(.rl-theatre:is([data-coda='sea'], [data-coda='words'])) .wk-next:not(:focus-visible) :is(img, span) {
+	opacity: 0;
+}
+.wk:has(.rl-theatre:is([data-coda='sea'], [data-coda='words'])) .wk-next:not(:focus-visible) svg {
+	position: absolute;
+	right: 50%;
+	transform: translateX(50%);
 }
 @media (max-width: 720px) and (orientation: landscape) {
 	.canvas-loading--poster:has(~ .wk-frame .rl-theatre) img {

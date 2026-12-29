@@ -11,10 +11,14 @@ import { NOISE_GLSL } from './glsl'
 // for the sky and distant water, including the shoulder around the rising sun.
 export const AIR = /* glsl */ `
 uniform float uTime;
+uniform float uDawn;
 uniform vec3 uSun;
 uniform float uDip;
 uniform sampler2D uCloud;
 uniform float uLoaded;
+// Pixel pitch, fraction occupied by the site header, and title layout.
+// Zero in the last channel yields the unobstructed sky for stills and cards.
+uniform vec4 uFrame;
 
 float azimuth(vec3 rd) {
   vec2 d = normalize(rd.xz);
@@ -52,8 +56,32 @@ vec3 sunlight(vec3 rd) {
   col += vec3(1.0,0.83,0.50) * (0.52*exp(-99.*r) + 1.25*(1.0-smoothstep(0.0062,0.0069,r)));
   return col;
 }
-float grain() {
-  return (rlHash12(gl_FragCoord.xy)-0.5)*0.017;
+// Resolve both UI gradients in high precision. Stacking two translucent
+// CSS gradients on 8-bit sky produced a repeating ordered pattern even
+// over a constant colour. Dither just once, after blending. The sample
+// stays locked to the screen when the camera stops.
+vec3 develop(vec3 color) {
+  float placement = uFrame.w;
+  if (placement != 0.) {
+    vec2 st = gl_FragCoord.xy * uFrame.xy;
+    float top = 1. - st.y;
+    float header = .43 * (1. - smoothstep(0.,uFrame.z,top));
+    if (placement > 0.) {
+      color = mix(color,vec3(.029,.047,.078),.81*(1. - smoothstep(-.035,.22,st.y)));
+      float opacity = .92*(1. - smoothstep(-.045,placement,top));
+      color = mix(color,vec3(.04,.064,.118),opacity);
+    } else {
+      float timing = -1.-placement;
+      float shade = .75*(1.-smoothstep(-.06,.21,st.y)) + .32*(1.-smoothstep(-.04,.19,top));
+      color = mix(color,vec3(.047,.064,.105),shade);
+      float side = 1.-smoothstep(-.10,mix(.57,.62,timing),st.x);
+      color = mix(color,mix(vec3(.043,.055,.09),vec3(.079,.056,.091),timing),mix(.835,.96,timing)*side);
+    }
+    color = mix(color,vec3(.02,.035,.047),header);
+  }
+  // Triangular noise has zero mean. No fixed screen matrix or animated grain.
+  vec2 p = gl_FragCoord.xy;
+  return color + (rlHash12(p) - rlHash12(p + vec2(17.3,49.9))) * (1.65 / 255.);
 }
 vec3 deepWater(float az, float y) {
   float sun = exp(-2.7*abs(az));
@@ -67,31 +95,56 @@ export type Atmosphere = ReturnType<typeof buildSky>['air']
 
 export function buildSky(sun: T.Vector3, invalidate: () => void) {
 	const loaded = { value: 0 }
-	let ready = false
-	// Even if the cloud plate is unavailable, leave the opening poster and
-	// keep the simulation running with the procedural sky gradient.
-	const reveal = () => {
-		ready = true
-		invalidate()
+	let ready = false,
+		disposed = false
+	// Decode off the render path. Don't mark a map for upload until its own
+	// frame – otherwise Three uploads all three on the first draw of the sky.
+	const bitmap = typeof createImageBitmap === 'function'
+	const loader = bitmap
+		? new T.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
+		: new T.ImageLoader()
+	const pending: T.Texture[] = []
+	let decoding = 0
+	function release(image: ImageBitmap | HTMLImageElement | null) {
+		if (!T.Cache.enabled && image && 'close' in image) image.close()
 	}
-	const vapor = new T.TextureLoader().load(vaporData, invalidate)
-	const cloud = new T.TextureLoader().load(
-		cloudBank,
-		() => {
-			loaded.value = 1
-			reveal()
-		},
-		undefined,
-		reveal,
-	)
+	function plate(url: string, main = false) {
+		const map = new T.Texture<ImageBitmap | HTMLImageElement | null>()
+		map.flipY = !bitmap
+		decoding++
+		loader.load(
+			url,
+			(image: HTMLImageElement | ImageBitmap) => {
+				decoding--
+				if (disposed) return release(image)
+				map.image = image
+				pending.push(map)
+				invalidate()
+			},
+			undefined,
+			() => {
+				decoding--
+				// A failed plate must not leave the poster up forever.
+				if (main && !disposed) {
+					ready = true
+					invalidate()
+				}
+			},
+		)
+		return map
+	}
+	const cloud = plate(cloudBank, true)
+	const vapor = plate(vaporData)
 	const air = {
 		uTime: { value: 0 },
+		uDawn: { value: 0 },
 		uSun: { value: sun },
 		uDip: { value: 0 },
 		uCloud: { value: cloud },
 		uLoaded: loaded,
+		uFrame: { value: new T.Vector4(1, 1, 0, 0) },
 	}
-	const weather = new T.TextureLoader().load(weatherData, invalidate)
+	const weather = plate(weatherData)
 	weather.wrapS = weather.wrapT = T.RepeatWrapping
 	const layers = new T.Vector4(),
 		lightPath = new T.Vector4(),
@@ -184,6 +237,9 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
           vec3 cool = color*vec3(.73,.935,1.09)+vec3(.020,.051,.067);
           color=mix(color,mix(cool,skyBlue,smoothstep(.07,.37,a)),lightPath.z);
         }
+        // As the spray clears, the first light reaches the cloud edges.
+        color += uDawn * (sun * .19 + color * vec3(.157, .132, .092) *
+                          exp(-2.6*abs(az)-3.*abs(above)));
         return color;
       }
       void main(){
@@ -193,7 +249,14 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
         if(upper+down<1.) color = sunrise()*max(0.,1.-upper-down);
         if(upper>.0) color += limb(screen,layers.x/upper)*upper;
         if(down>.0) color += aboveStorm(screen,layers.w/down)*down;
-        gl_FragColor = vec4(color + grain(), 1.0);
+        // Let warm whites roll off together rather than clipping individual
+        // channels at the rim of the sun.
+        float peak = max(max(color.r,color.g),color.b);
+        if(peak > .91) {
+          float shoulder = 1. - .09*exp(-11.111*(peak-.91));
+          color = shoulder*mix(color/peak,vec3(1.),smoothstep(.94,2.74,peak));
+        }
+        gl_FragColor = vec4(develop(color), 1.0);
       }
     `,
 	})
@@ -203,8 +266,22 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
 	return {
 		mesh,
 		air,
+		get decoding() {
+			return decoding > 0
+		},
 		get ready() {
 			return ready
+		},
+		upload(renderer: T.WebGLRenderer) {
+			const map = pending.shift()
+			if (!map) return false
+			map.needsUpdate = true
+			renderer.initTexture(map)
+			if (map === cloud) {
+				loaded.value = 1
+				ready = true
+			}
+			return true
 		},
 		update(camera: T.PerspectiveCamera, v: View, ship: T.Vector2) {
 			const { time } = v
@@ -213,12 +290,15 @@ export function buildSky(sun: T.Vector3, invalidate: () => void) {
 			clearing.copy(ship)
 			inverse.copy(camera.projectionMatrixInverse)
 			air.uTime.value = time
+			air.uDawn.value = v.dawn
 			air.uDip.value = Math.sqrt((2 * Math.max(0, camera.position.y + 3.2)) / 6371000)
 		},
 		dispose() {
-			cloud.dispose()
-			weather.dispose()
-			vapor.dispose()
+			disposed = true
+			for (const map of [cloud, weather, vapor]) {
+				release(map.image)
+				map.dispose()
+			}
 			geometry.dispose()
 			material.dispose()
 		},

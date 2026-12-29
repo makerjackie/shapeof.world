@@ -327,7 +327,12 @@ void main() {
      float t = clamp(-dot(ro.xz,rd.xz)/max(.001,dot(rd.xz,rd.xz)),span.x,span.y);
      float z = max(0.,-ro.y-rd.y*t);
      float radius = min(4.74,.183+.169*z);
+     // Skip the empty corners of the enclosing cylinder. Beyond this
+     // contour the summed veil contributes less than a display level.
      float halfChord = min(6.,radius*1.63/max(.32,length(rd.xz)));
+     float envelope = 3.45*(.205+.165*(z+halfChord*abs(rd.y)));
+     vec2 nearest = ro.xz + rd.xz*t;
+     if (dot(nearest,nearest) > envelope*envelope) discard;
      float start=max(span.x,t-halfChord);
      float stepLen=(min(span.y,t+halfChord)-start)/15.;
      float energy=.0,veil=.0;

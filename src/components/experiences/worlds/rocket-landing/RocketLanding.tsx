@@ -44,7 +44,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 		speed: 0,
 		heat: 0,
 		miss: 0,
-		shown: false,
+		shown: initial.chapter === 'home',
 		playing: !calm,
 		ended: false,
 		accelerated: false,
@@ -58,13 +58,20 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 	const studio = useRef<ReturnType<typeof player> | null>(null)
 
 	useEffect(() => {
-		try {
-			studio.current = player(host.current!, control.current!, initial, worldPrefersReducedMotion(), setUI)
-		} catch (err) {
-			console.error(err)
-			setFailed(true)
-		}
+		// A mount discarded in this turn (including React's development
+		// probe) should never allocate a context or request nine maps.
+		let active = true
+		queueMicrotask(() => {
+			if (!active) return
+			try {
+				studio.current = player(host.current!, control.current!, initial, worldPrefersReducedMotion(), setUI)
+			} catch (err) {
+				console.error(err)
+				setFailed(true)
+			}
+		})
 		return () => {
+			active = false
 			studio.current?.dispose()
 			studio.current = null
 		}
@@ -88,7 +95,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 	const titles = {
 		drop: question,
 		flip: tx('喷一下，转多久？'),
-		entry: tx('慢下来，少受热'),
+		entry: tx('再入，就是飞回大气层'),
 		steer: tx('不点火，怎么拐弯？'),
 		burn: tx('它悬停不了'),
 		fire: tx('你来点火'),
@@ -100,7 +107,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 		title: titles[id],
 		enter: () => studio.current?.enter(id),
 		show: id === 'drop' || id === 'home' ? undefined : () => studio.current?.show(),
-		seconds: { drop: 20, flip: 5.8, entry: 6.7, steer: 4, burn: 4.8, fire: 8.8, home: 7 }[id],
+		seconds: { drop: 20, flip: 5.8, entry: 6.7, steer: 4, burn: 4.8, fire: 8.8, home: 14 }[id],
 	}))
 	const help = ui.ended ? tx('轻点重播，向左拖动倒回去。') : ui.playing ? tx('按住暂停，向左拖动倒回去。') : tx('左右拖动回看，轻点继续。')
 	const time = String(Math.abs(ui.offset) / 1000)
@@ -114,12 +121,12 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 					: tx('落稳了')
 	const result =
 		ui.result === 'climb'
-			? tx('离甲板 {m} 米就停了，又往上飞。').replace('{m}', String(+ui.value.toFixed(1)))
+			? tx('离甲板还有 {m} 米，就往回升了。').replace('{m}', String(+ui.value.toFixed(1)))
 			: ui.result === 'crash'
 				? tx('每秒 {v} 米，撞上甲板。').replace('{v}', String(+ui.value.toFixed(1)))
 				: ui.offset === 0
 					? tx('碰到甲板，速度刚好归零。')
-					: tx('落在允许的误差内。')
+					: tx('脚碰到甲板，稳稳停住了。')
 	const choose = tx('上下拖火苗，选点火时刻。')
 	const flip =
 		ui.spin > 1
@@ -131,9 +138,9 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 					: ui.spin < 0
 						? tx('还在转。用右喷口刹住。')
 						: ui.shown
-							? tx('太空里几乎没有空气，得反着喷才停。')
-							: tx('分离后还在上升。点一下冷气喷口。')
-	const fin = tx('左右掰栅格舵，把落点圈移到船上。')
+							? tx('太空里几乎没空气，得反着喷才停。')
+							: tx('它还在往上飞。点一下喷口。')
+	const fin = tx('左右掰格栅舵，把光圈移到船上。')
 	const onDeck = Math.abs(ui.miss) <= 14
 	const ready = chapter === 'fire' && !ui.result && !ui.playing
 	const firing = ui.ignition !== null
@@ -144,7 +151,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 				? firing
 					? tx('点晚了，没能刹住。')
 					: tx('没点火，撞上了甲板。')
-				: tx('脚刚着地，发动机就关了。')
+				: tx('脚一碰甲板，发动机就关了。')
 	const instruction = ui.result
 		? outcome
 		: ui.ignition !== null && ui.elapsed >= ui.ignition
@@ -152,9 +159,9 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 			: ui.demonstrator
 				? tx('看喷管什么时候对上亮光。')
 				: tx('喷管对上两道亮光时，点火。')
-	const retry = ui.trial === TRIES && !ui.demonstrator ? tx('再试四次') : tx('再来一次')
-	const fireAction = ui.result ? retry : ready ? tx('开始下落') : tx('点火')
-	const label = { drop: help, flip, entry: tx('比较开关发动机时箭底的热流'), steer: fin, burn: result, fire: instruction, home: stop }
+	const retry = ui.trial === TRIES && !ui.demonstrator ? tx('再试 4 次') : tx('再来一次')
+	const fireAction = ui.result ? retry : !ready ? tx('点火') : ui.elapsed > 0 ? tx('继续') : tx('开始下落')
+	const label = { drop: help, flip, entry: tx('比较开关发动机时箭底受热的强弱'), steer: fin, burn: result, fire: instruction, home: stop }
 	const active = chapter === 'burn' || chapter === 'steer'
 	const shared =
 		chapter === 'burn'
@@ -164,7 +171,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 				: chapter === 'fire' && ui.result
 					? outcome
 					: chapter === 'entry'
-						? tx('热流示意 {q}%').replace('{q}', String(Math.round(ui.heat * 100)))
+						? tx('受热示意 {q}%').replace('{q}', String(Math.round(ui.heat * 100)))
 						: undefined
 	useShareableState({ state: publishMoment(ui), summary: shared, question: titles[chapter] })
 
@@ -173,6 +180,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 			<div
 				className="rl-theatre"
 				data-scene={chapter}
+				data-coda={chapter === 'home' ? (ui.ended ? 'still' : ui.shown ? 'words' : 'sea') : undefined}
 				ref={host}
 				role={chapter === 'drop' ? 'button' : 'img'}
 				tabIndex={chapter === 'drop' ? 0 : undefined}
@@ -231,14 +239,14 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 					text={
 						ui.braking
 							? ui.ended
-								? tx('同样高度，不点火时的热流算作 100%。')
-								: tx('三台发动机一起刹车。试试关掉它们。')
-							: tx('没了这次减速，箭底更热了。')
+								? tx('同一高度，不点火算 100%。')
+								: tx('3 台发动机一起减速，箭底就没那么热。')
+							: tx('没减速，箭底更热了。')
 					}
 					more={
 						<div className="rl-entry" aria-live={ui.ended ? 'polite' : 'off'}>
 							<strong>{tx('每秒 {v} 米').replace('{v}', String(Math.round(ui.speed)))}</strong>
-							<span>{tx('热流示意 {q}%').replace('{q}', String(Math.round(ui.heat * 100)))}</span>
+							<span>{tx('受热示意 {q}%').replace('{q}', String(Math.round(ui.heat * 100)))}</span>
 						</div>
 					}
 				>
@@ -257,7 +265,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 							<div className="rl-entry" aria-live="polite">
 								<strong>{onDeck ? tx('对准了') : tx('还差 {m} 米').replace('{m}', String(Math.abs(Math.round(ui.miss))))}</strong>
 							</div>
-							<small>{tx('倾角和船放大示意')}</small>
+							<small>{tx('船和倾斜角度放大示意')}</small>
 						</>
 					}
 				/>
@@ -279,7 +287,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 								<strong>{moment}</strong>
 								<span>{result}</span>
 							</div>
-							<small>{tx('固定油门，点火区放大，烟迹错开示意')}</small>
+							<small>{tx('油门固定，点火区放大，烟迹错开示意')}</small>
 						</>
 					}
 				/>
@@ -291,7 +299,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 					text={<span aria-live="polite">{instruction}</span>}
 					more={
 						<small>
-							{ui.demonstrator ? tx('点火示范') : tx('第 {n} 次，共四次').replace('{n}', String(ui.trial))}　{tx('自动调油门')}
+							{ui.demonstrator ? tx('点火示范') : tx('第 {n} 次，共 4 次').replace('{n}', String(ui.trial))}　{tx('自动调油门')}
 						</small>
 					}
 				>
@@ -326,7 +334,6 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 							</>
 						)
 					}
-					text={tx('火箭固定好，船员才登船。')}
 				/>
 			)}
 			{failed && (
@@ -338,7 +345,7 @@ export function RocketLanding({ controls }: { controls: ExperienceControls }) {
 				world="rocket-landing"
 				label={tx('站着回来')}
 				now={chapter}
-				shown={ui.shown}
+				shown={chapter !== 'home' && ui.shown}
 				steps={steps}
 				chapters={[
 					{ id: 'drop', label: tx('下落'), icon: ArrowDown },

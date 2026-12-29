@@ -19,6 +19,8 @@ import { createTheatre } from './theatre'
 import { pinPath } from './trails'
 
 type Gesture = { id: number; x: number; y: number; start: number; wasPlaying: boolean; moved: boolean }
+const HOME_SECONDS = 9.6
+const LAST_LINE = 0.645
 const turnAngle = (x: number) => Math.atan2(Math.sin(x), Math.cos(x))
 
 export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry, reduced: boolean, publish: (value: Status) => void) {
@@ -38,7 +40,7 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 	const repaint = () => {
 		if (!frame && !freed && !paused()) frame = requestAnimationFrame(tick)
 	}
-	const studio = createTheatre(host, descent, repaint)
+	const studio = createTheatre(host, descent, repaint, () => reduced)
 	const audio = sound()
 	let shot: Shot = { chapter: 'drop', run: descent.ideal, offset: 0, time: descent.start }
 	let playing = false,
@@ -48,6 +50,7 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 		stopAt = descent.end,
 		lastPublish = 0,
 		homeFrom = descent.end
+	let caption: HTMLElement | null = null
 	let drag: Gesture | null = null
 	let animateFrom = 0,
 		animateTo = 0,
@@ -66,7 +69,7 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 		return {
 			chapter,
 			offset,
-			shown,
+			shown: chapter === 'home' ? (shot.returnProgress ?? 1) >= LAST_LINE : shown,
 			playing,
 			ended: time >= stopAt,
 			accelerated: faster,
@@ -201,8 +204,12 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 	}
 
 	function enter(chapter: Chapter, opening = false) {
-		const onBoard = shot.attempt?.outcome === 'landed' && shot.time >= shot.attempt.time
+		const since = shot.attempt?.outcome === 'landed' ? shot.time - shot.attempt.time : -1
 		studio.begin()
+		if (caption) {
+			resizeObserver.unobserve(caption)
+			caption = null
+		}
 		transition = reduced || opening ? 1 : 0
 		tween = 1
 		drag = null
@@ -249,8 +256,10 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 				break
 			}
 			case 'home': {
-				stopAt = descent.end
-				homeFrom = descent.ideal.outcomeTime - (onBoard ? 0 : 1)
+				// Continue a completed practice landing without a second impact.
+				// Otherwise include the last second of the reference approach.
+				homeFrom = descent.ideal.outcomeTime + (since >= 0 ? since : -1)
+				stopAt = Math.max(homeFrom, descent.ideal.outcomeTime) + HOME_SECONDS
 				shot.returnProgress = opening || reduced ? 1 : 0
 				playing = shot.returnProgress === 0
 				shot.time = playing ? homeFrom : stopAt
@@ -323,8 +332,10 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 		let changed = false
 		if (chapter === 'flip') spin(dt)
 		else if (chapter === 'home') {
+			const before = shot.returnProgress ?? 0
 			shot.time = Math.min(stopAt, shot.time + dt)
 			shot.returnProgress = (shot.time - homeFrom) / (stopAt - homeFrom)
+			changed = before < LAST_LINE && shot.returnProgress >= LAST_LINE
 			playing = shot.time < stopAt
 		} else {
 			const rate = chapter === 'drop' ? timeRate(run, shot.time) : 1
@@ -364,6 +375,15 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 			} else steer(u)
 			sync()
 		} else if (playing && host.dataset.ready) advance(now, dt)
+		// Measure after the new heading mounts. On short phones the two
+		// lines of copy can occupy more than a third of the viewport.
+		if (shot.chapter === 'drop' && !caption && host.dataset.scene === 'drop') {
+			caption = host.parentElement?.querySelector<HTMLElement>('.rl-copy') ?? null
+			if (caption) {
+				resizeObserver.observe(caption)
+				measureTitle()
+			}
+		}
 		studio.draw(shot, transition)
 		if (shot.chapter === 'steer') {
 			const { x, y } = studio.grip
@@ -469,10 +489,20 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 		e.preventDefault()
 		ignite(e.timeStamp)
 	}
+	function measureTitle() {
+		const box = caption?.getBoundingClientRect()
+		if (box && box.height > 0 && height > 0) shot.titleFloor = (box.bottom - host.getBoundingClientRect().top + 12) / height
+	}
 	function resize() {
-		width = host.clientWidth
-		height = host.clientHeight
-		studio.resize()
+		const w = host.clientWidth, h = host.clientHeight
+		// A new line break in the caption only changes framing. Don't
+		// reallocate the WebGL drawing buffer unless the host also changed.
+		if (width !== w || height !== h) {
+			width = w
+			height = h
+			studio.resize()
+		}
+		measureTitle()
 		if (shot.chapter === 'burn') placePin(ignitionPosition(shot.offset))
 		repaint()
 	}
@@ -494,6 +524,8 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 		el.addEventListener('pointercancel', up)
 		el.addEventListener('keydown', key)
 	}
+	const overlays = new MutationObserver(repaint)
+	if (shell) overlays.observe(shell, { attributes: true, attributeFilter: ['data-overlays-hidden'] })
 	const panels = new MutationObserver(visibility)
 	if (shell) panels.observe(shell, { attributes: true, attributeFilter: ['data-panel-open'] })
 	document.addEventListener('visibilitychange', visibility)
@@ -533,6 +565,7 @@ export function player(host: HTMLDivElement, pin: HTMLDivElement, initial: Entry
 			freed = true
 			cancelAnimationFrame(frame)
 			resizeObserver.disconnect()
+			overlays.disconnect()
 			panels.disconnect()
 			document.removeEventListener('visibilitychange', visibility)
 			window.removeEventListener('keydown', fireKey, true)

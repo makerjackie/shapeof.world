@@ -365,7 +365,8 @@ export function buildWater(renderer: T.WebGLRenderer, air: Atmosphere) {
         float suds = 1.-smoothstep(1.,11.,wash);
         suds += (1.-smoothstep(0.,3.,hull))*.43;
         float shadow = smoothstep(-1.,3.,max(abs(world.x)-17.,abs(world.z)-46.)+2.*w.z);
-        sea += glow * shadow;
+        sea *= 1.+uDawn*.097;
+        sea += glow * shadow * (1.+uDawn*.31);
         sea *= .39+.61*shadow;
         sea += vec3(.64,.60,.54) * (suds * smoothstep(.35,.8,rlNoise2(world.xz*1.1+w.z*3.))
                                       +.37*smoothstep(.30,.48,-w.w));
@@ -392,7 +393,7 @@ export function buildWater(renderer: T.WebGLRenderer, air: Atmosphere) {
         distant += vec3(1.,.70,.34)*exp(-abs(az+0.05*(turbulence-.5))*35.)*(.8+1.8*turbulence);
         sea = mix(sea, distant, smoothstep(90.,3500.,d));
         sea = mix(sea, scatter(az), exp(-abs(above)*(33.-alt*18.))*.79);
-        gl_FragColor = vec4(sea+grain(),1.);
+        gl_FragColor = vec4(develop(min(sea,vec3(1.))),1.);
       }
     `,
   })

@@ -2,8 +2,9 @@ import * as T from 'three'
 
 import { clamp, LEAD, sample, smooth, TURN_PREVIEW, type Chapter, type Flight } from './descent'
 import { START_ANGLE } from './passage'
-import type { Attempt } from './practice'
-import { BOOSTER_LENGTH, footDrop } from './rocket-geometry'
+import { HEADING, type Attempt } from './practice'
+import { BODY_RADIUS, BOOSTER_LENGTH, footDrop, GRID_FIN } from './rocket-geometry'
+import { supportedHeight, touchdown } from './touchdown'
 
 export type Shot = {
 	chapter: Chapter
@@ -20,9 +21,28 @@ export type Shot = {
 	fin?: { angle: number; miss: number; lean: number }
 	attempt?: Attempt
 	returnProgress?: number
+	titleFloor?: number
 }
 export const SUN_AZIMUTH = -0.58
 export const SUN_ELEVATION = 0.058
+
+// Projection of a transverse ring, bounded by its upper and nearest
+// points. The camera tracks sideways along its own X axis, so that offset
+// cancels out of the two coordinates used here.
+function crownHeight(v: Pick<View, 'lean' | 'yaw' | 'tilt' | 'target' | 'altitude' | 'fov' | 'span'>) {
+	const c = Math.cos(v.tilt), s = Math.sin(v.tilt)
+	const vertical = Math.cos(v.lean), toward = -Math.sin(v.lean) * Math.sin(v.yaw - HEADING)
+	const up = c * vertical - s * toward, depth = s * vertical + c * toward
+	const k = 2 * Math.tan((v.fov * Math.PI) / 360)
+	const dy = v.altitude - v.target
+	const rim = (y: number, r: number) => {
+		const high = dy * c + y * up + r * Math.sqrt(1 - up * up)
+		const near = dy * s + y * depth + r * Math.sqrt(1 - depth * depth)
+		return Math.max(0, high) / (v.span - k * near)
+	}
+	const tip = Math.hypot(GRID_FIN.hingeRadius + GRID_FIN.root + GRID_FIN.span, GRID_FIN.width / 2)
+	return Math.max(rim(BOOSTER_LENGTH + 0.1, BODY_RADIUS + 0.29), rim(GRID_FIN.hingeHeight + 0.25, tip))
+}
 
 export function compose(shot: Shot, width: number, height: number) {
 	const { run, time, chapter } = shot
@@ -85,6 +105,9 @@ export function compose(shot: Shot, width: number, height: number) {
 		roll: 0,
 		pitch: 0,
 		heave: 0,
+		stroke: 0,
+		dip: 0,
+		dawn: 0,
 		x: 0,
 		aimX: 0,
 		bend: 0,
@@ -142,15 +165,22 @@ export function compose(shot: Shot, width: number, height: number) {
 		v.fov = 32 + 7 * sweep + 15 * dive + (fov - 32) * behind
 		v.tilt = T.MathUtils.lerp(-0.433, 0.006, smooth(0.619, 1.33, age)) * (1 - behind) + 0.92 * dive + tilt * behind
 		v.yaw += 0.035 * sweep
-		v.centerX += sweep * (portrait ? 0.256 : 0.085)
+		v.centerX += sweep * (portrait ? 0.052 : 0.085)
 		v.centerY = T.MathUtils.lerp(portrait ? (compact ? 0.58 : 0.56) : short ? 0.46 : 0.417, centerY, behind)
 		// Track along local Y. Compensation in screen X keeps the close-up
 		// on the tank instead of looking past the tilted interstage.
-		const followUp = 23.5 - 13 * smooth(0.04, 0.66, age) + 36 * smooth(0.62, 1.32, age)
+		const followUp = portrait ? 23.5 + 17.5 * smooth(0.08, 1, age) : 23.5 - 13 * smooth(0.04, 0.66, age) + 36 * smooth(0.62, 1.32, age)
 		const offset = (followUp - 23.5) * (1 - catchUp)
 		v.target += offset
-		v.aimX = -Math.sin(lean) * (offset + (portrait ? 0.71 : 0.44) * 23.5 * sweep) * Math.cos(yaw - 0.47)
+		v.aimX = -Math.sin(lean) * (offset + (portrait ? 1 : 0.44) * 23.5 * sweep) * Math.cos(v.yaw - HEADING)
 		v.close = sweep
+		if (portrait) {
+			// Look up along the tank as it passes under the headline. Allow
+			// the lower stage to leave frame, never the top of the interstage.
+			v.tilt -= 0.396 * smooth(0.17, 0.89, age) * (1 - smooth(1.01, 1.56, age))
+			const limit = Math.max(clear, shot.titleFloor ?? 0) + crownHeight(v)
+			v.centerY = 0.5 * (limit + v.centerY + Math.hypot(v.centerY - limit, 0.022))
+		}
 		v.flyby = dive
 		v.cold = Math.max(0.74 * gate, 0.54 * (1 - smooth(3.5, 13, age)))
 	}
@@ -160,6 +190,7 @@ export function compose(shot: Shot, width: number, height: number) {
 		v.crew = smooth(0.61, 0.84, p)
 		v.lock = smooth(0.27, 0.64, p)
 		v.wake = smooth(0.45, 1, p)
+		v.dawn = smooth(0.16, 0.91, p)
 		// Keep the crown clear even when coming from an unsuccessful
 		// attempt. The last second of braking needs more headroom than
 		// the slow pull-back from the secured stage.
@@ -168,14 +199,14 @@ export function compose(shot: Shot, width: number, height: number) {
 	}
 	if (chapter === 'flip') {
 		const lean = shot.angle ?? START_ANGLE
-		const available = portrait ? Math.max(113, 55 / aspect) : short ? 94 : 79
+		const available = portrait ? Math.max(compact ? 98 : 89, 50.8 / aspect) : Math.max(short ? 81 : 66, 86 / aspect)
 		Object.assign(v, {
 			space: 1,
 			cold: 1,
 			altitude: 94800,
 			target: 94823.5,
 			centerX: portrait ? 0.5 : 0.674,
-			centerY: portrait ? (compact ? 0.596 : 0.55) : short ? 0.46 : 0.452,
+			centerY: portrait ? (compact ? 0.592 : 0.557) : short ? 0.481 : 0.469,
 			span: available,
 			tilt: -0.072,
 			fov: 30,
@@ -291,6 +322,15 @@ export function compose(shot: Shot, width: number, height: number) {
 			drift: p.settle,
 		})
 	}
+	const landing = shot.attempt ?? run
+	if ((chapter === 'drop' || chapter === 'fire' || core || home) && v.since >= 0 && landing.outcome === 'landed') {
+		const speed = shot.attempt?.speed ?? run.touchdown?.speed ?? 0
+		const response = touchdown(v.since, speed)
+		v.stroke = response.stroke
+		v.heave -= response.sink
+		v.altitude = v.heave + supportedHeight(v.pitch, v.roll, v.drift, v.stroke)
+		v.dip = response.dip
+	}
 	return v
 }
 
@@ -337,7 +377,8 @@ export function dissolve(a: View, b: View, u: number) {
 	return view
 }
 
-export function frameCamera(camera: T.PerspectiveCamera, view: View, width: number, height: number) {
+export function frameCamera(camera: T.PerspectiveCamera, view: View, width: number, height: number, reduced = false) {
+	const target = view.target - (reduced ? 0 : view.dip)
 	const range = view.span / (2 * Math.tan((view.fov * Math.PI) / 360))
 	const horizontal = range * Math.cos(view.tilt)
 	camera.fov = view.fov
@@ -345,10 +386,10 @@ export function frameCamera(camera: T.PerspectiveCamera, view: View, width: numb
 	const trackZ = view.close > 0 ? -view.aimX * Math.sin(view.yaw) : 0
 	camera.position.set(
 		trackX + horizontal * Math.sin(view.yaw),
-		view.target + range * Math.sin(view.tilt),
+		target + range * Math.sin(view.tilt),
 		trackZ + horizontal * Math.cos(view.yaw),
 	)
-	camera.lookAt(trackX, view.target, trackZ)
+	camera.lookAt(trackX, target, trackZ)
 	camera.setViewOffset(width, height, width * (0.5 - view.centerX), height * (0.5 - view.centerY), width, height)
 	camera.updateMatrixWorld()
 }

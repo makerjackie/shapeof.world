@@ -153,7 +153,7 @@ export function attempt(setup: Trial, ignition: number | null) {
 		const settle = flying ? 0 : smooth(0, 0.32, since)
 		// Follow the deck after contact. The high foot touches first, the
 		// remaining feet settle as the stage takes up deck roll and pitch.
-		const landingHeight = deck.top + (deck.y - deck.top) * settle + footDrop(legs) - 0.11 * Math.sin(Math.PI * settle)
+		const landingHeight = deck.top + (deck.y - deck.top) * settle + footDrop(legs)
 		const y = damage ? damage.y : flying ? point.h + footDrop(legs) : landingHeight
 		return { t, point, y, since, deck, legs, damage, settle, lit: litAt(t) }
 	}

@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 82,
+  "total": 83,
   "heroWorldIds": [
     "moon-voyage",
     "black-hole-flyby",
@@ -50,7 +50,7 @@
     },
     {
       "id": "computing-engineering",
-      "count": 12,
+      "count": 13,
       "pageCount": 1
     },
     {
@@ -115,7 +115,7 @@
     },
     {
       "id": "machines-mechanisms",
-      "count": 6,
+      "count": 7,
       "pageCount": 1
     },
     {

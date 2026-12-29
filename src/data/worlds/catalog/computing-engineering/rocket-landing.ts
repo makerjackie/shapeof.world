@@ -2,7 +2,7 @@ import type {WorldExperience} from '../../types'
 
 export default {
 	id: 'rocket-landing',
-	publication: 'making',
+	publication: 'public',
 	audioPolicy: 'world-owned-with-site-mute',
 	title: '站着回来',
 	poster: '/assets/posters/rocket-landing.webp',
@@ -13,8 +13,8 @@ export default {
 	posterSource: '按公开尺寸建模，着陆过程由模拟计算',
 	posterPosition: '50% 50%',
 	question: '这么高的火箭，怎么站着落在船上？',
-	hook: '从朝霞里掉下来的，是火箭的第一级。把点火时刻挪一挪，看它在哪儿停住。',
-	payoff: '燃料快用完时，连一台发动机的最小推力也比重力大。油门固定，点早了还没碰到甲板就又升起来，点晚了就刹不住。真实飞行还能调油门。',
+	hook: '掉下来的是火箭的第一级。拖动火苗，看看什么时候点火能刚好停在甲板上。',
+	payoff: '燃料快用完时，连一台发动机的最小推力也比重力大。固定油门时，点早了会在半空停住，又往上飞。点晚了就刹不住。真实飞行中还能调油门。',
 	topicLabel: '火箭回收',
 	translations: {
 		en: {
@@ -23,7 +23,7 @@ export default {
 			posterHook: 'How do you land a rocket over 40 metres tall upright on a ship?',
 			posterSource: 'Modelled from public dimensions with a simulated landing',
 			question: 'How can a rocket this tall land upright on a ship?',
-			hook: 'A first stage falls through the dawn sky. Change the moment the engine fires and see where the rocket stops.',
+			hook: 'The first stage is falling back to Earth. Drag the flame to find the moment that brings it to a stop on deck.',
 			payoff: 'With little fuel left, even one engine at minimum thrust pushes harder than the stage weighs. At a fixed throttle, fire too soon and it rises again. Fire too late and it hits the deck. Real rockets can adjust the throttle.',
 			topicLabel: 'Rocket recovery',
 		},
@@ -43,7 +43,7 @@ export default {
 			label: 'SpaceX · Falcon 用户手册，2025 年 5 月',
 			labelEn: 'SpaceX · Falcon User’s Guide, May 2025',
 			url: 'https://www.spacex.com/assets/media/falcon-users-guide-2025-05-09.pdf#page=19',
-			note: '第 2.3 节和表 2-1 给出贮箱材质、直径、发动机布局、单机海平面推力与节流范围、栅格舵和着陆腿。',
+			note: '第 2.3 节和表 2-1 给出贮箱材质、直径、发动机布局、单机海平面推力与节流范围、格栅舵和着陆腿。',
 			noteEn: 'Section 2.3 and Table 2-1 give the tank material, diameter, engine layout, sea-level thrust and throttle range, grid fins and landing legs.',
 		},
 		{
@@ -64,7 +64,7 @@ export default {
 			label: '阿拉巴马大学 · 运载火箭仿真参数',
 			labelEn: 'University of Alabama · Launch vehicle simulation parameters',
 			url: 'https://ir-api.ua.edu/api/core/bitstreams/cafcf02b-b6e7-47d8-a41b-24b1ba12a154/content#page=94',
-			note: '表 2.16 给出海平面型发动机的真空推力、比冲、喷口面积和流量。',
+			note: '表 2.16 给出海平面型发动机在真空中的推力、比冲、喷口面积和流量。',
 			noteEn: 'Table 2.16 gives vacuum thrust, specific impulse, exit area and propellant flow for the sea-level engine.',
 		},
 		{
@@ -85,7 +85,7 @@ export default {
 			label: 'NASA · 再入气动加热',
 			labelEn: 'NASA · Re-entry heating',
 			url: 'https://ntrs.nasa.gov/api/citations/20080013535/downloads/20080013535.pdf#page=4',
-			note: '参考驻点热流随密度平方根和速度三次方变化的近似关系，仅比较相对大小。',
+			note: '用空气密度的平方根乘速度的三次方，估算箭底受热的相对强弱。',
 			noteEn: 'The illustrative heating index follows the square-root density and cubic speed scaling for stagnation heat flux.',
 		},
 		{
@@ -114,25 +114,25 @@ export default {
 		{
 			label: '这次下落',
 			labelEn: 'This descent',
-			body: '按猎鹰九号同级一级的公开尺寸建模，直径 3.66 米，带级间段和展开的腿高约 49 米。九台发动机中，着陆只点中间一台。模型从离甲板约 4.9 千米、每秒下落约 333 米开始减速，烧约 30 秒。开场中段加速播放，最后四秒恢复原速。',
+			body: '模型参考猎鹰九号第一级的公开尺寸。箭身直径 3.66 米，算上顶端的连接段和展开的腿，高约 49 米。9 台发动机中，这次着陆只点中间的 1 台。模型从离甲板约 4.9 千米、每秒下落约 333 米开始减速，烧约 30 秒。开场中段加速播放，最后 4 秒恢复原速。',
 			bodyEn: 'The model is based on a Falcon 9 class first stage, 3.66 metres across and about 49 metres tall with the interstage and legs. Only the centre engine of nine fires for landing. In this example it lights about 4.9 km up, falling at 333 m/s, and burns for about 30 seconds. The middle of the descent plays faster. The last four seconds run in real time.',
 		},
 		{
 			label: '没有空气，怎么停下转动',
 			labelEn: 'Stopping a spin in space',
-			body: '把一级看作刚体，忽略外力矩。一股冷气改变一次角速度。喷完它还会继续转，反向喷同样多的气，角速度才回到零。转动加速展示，喷流和地球弧度为示意。',
+			body: '喷一股冷气，火箭就转起来。太空里几乎没有空气，停喷后它会一直转。朝反方向喷同样多的气，才能让它停下。模型忽略了其他让火箭转动的力。转动加速展示，喷流和地球弧度为示意。',
 			bodyEn: 'The stage is treated as a rigid body with no outside torque between pulses. Each jet changes its spin rate. An equal opposite pulse brings that rate back to zero. The rotation is sped up. The jets and the curvature of Earth are illustrative.',
 		},
 		{
 			label: '箭底为什么发红',
 			labelEn: 'Why the base glows',
-			body: '从约 46 千米高处开始，把三台发动机反推和不点火的两次下落按高度对齐。降到 38 千米时，速度分别约为每秒 496 米和 1152 米。热流按空气密度的平方根乘速度的三次方示意，以不点火那一次的终点为 100%。红光只表示受热强弱，没有计算金属温度。',
+			body: '火箭飞回大气层，叫作再入。两次下落都从约 46 千米高处开始，一次点燃 3 台发动机减速，一次不点火。降到 38 千米时，速度分别约为每秒 496 米和 1152 米。热流按空气密度的平方根乘速度的三次方示意，以不点火那一次的终点为 100%。红光只表示受热强弱，没有计算金属温度。',
 			bodyEn: 'Both runs start about 46 km up. We compare identical heights. At 38 km, speed is about 496 m/s with three engines braking and 1,152 m/s without. The heat indicator scales with the square root of air density times speed cubed. The unpowered run ends at 100%. The glow indicates heating. Metal temperature is unknown.',
 		},
 		{
 			label: '光圈能挪多远',
 			labelEn: 'How far the ring can move',
-			body: '从约 9 千米高处估算横向偏移。用一对舵面的气动力、阻力和剩下的飞行时间计算。起始偏差设为 235 米。船和倾角放大，落点距离压缩。舵效、阻尼和闪光位置是示意。',
+			body: '从约 9 千米高处估算横向偏移。用空气推舵的力、阻力和剩余飞行时间计算。开始时落点距船 235 米。船和倾斜角度已放大，落点间距已压缩。舵能转多快、能推多远是估计值。',
 			bodyEn: 'The ring estimates cross-range drift from about 9 km up. It uses forces on a pair of fins, drag and time remaining. The initial miss is set to 235 m. The ship and lean are enlarged, distances compressed. Fin effectiveness, damping and visual cues are illustrative.',
 		},
 		{
@@ -144,14 +144,20 @@ export default {
 		{
 			label: '模型边界',
 			labelEn: 'What the model leaves out',
-			body: '开场和拖火苗用固定甲板的竖直算例。质量随燃烧减少，气压、阻力和重力随高度变化，反推时保留四分之一的阻力是估算。若在离甲板约 46 厘米内停住，就关机让它落完。触地速度不超过每秒 3 米算落稳。烟迹压缩了高度，横向错开方便比较。点火区放大，姿态、开腿和喷流为示意。',
+			body: '开场和拖火苗时，火箭竖直下落，甲板在触地前保持不动。质量随燃烧减少，气压、阻力和重力随高度变化，反推时保留四分之一的阻力是估算。若在离甲板约 46 厘米内停住，就关机让它落完。触地速度不超过每秒 3 米算落稳。烟迹压缩了高度，横向错开方便比较。点火区放大，姿态、开腿和喷流为示意。',
 			bodyEn: 'The opening and the flame you drag use vertical motion above a fixed deck. Mass falls as fuel burns. Pressure, drag and gravity change with altitude. During the burn we assume a quarter of the usual drag. If the stage stops within 46 cm of the deck, the engine cuts out and the stage falls the rest of the way. The landing speed limit here is 3 m/s. The paths compress height and are offset sideways. Ignition timing is magnified. Attitude, leg timing and exhaust are illustrative.',
 		},
 		{
 			label: '自己点火时',
 			labelEn: 'Your four tries',
-			body: '这是一段单独的低空练习。离船 190 米时每秒下落 12 米，质量 27.9 吨。你选点火时刻，程序在节流范围内选一次油门。以最先碰到甲板的脚相对甲板的速度判断，限值每秒 3 米。船的起伏和摇摆参与计算，撞后的变形、倾倒和落水只作示意。海上的点火声按距离和声速延迟。',
-			bodyEn: 'This separate low approach starts 190 m up, descending at 12 m/s with a mass of 27.9 tonnes. Pick when to ignite. The model picks one throttle setting within its limits. The first foot must meet the moving deck at 3 m/s or less relative to the ship. Heave, roll and pitch affect contact. Damage and the fall into the sea are illustrative. Sea-level ignition sounds are delayed by their travel time.',
+			body: '这是一段单独的低空练习。离船 190 米时每秒下落 12 米，质量 27.9 吨。你选点火时刻，程序在发动机允许的范围内选定油门。以最先碰到甲板的脚相对甲板的速度判断，限值每秒 3 米。船的起伏和摇摆参与计算，撞后的变形、倾倒和落水只作示意。海上的点火声按距离和声速延迟。',
+			bodyEn: 'This separate low approach starts 190 m up, descending at 12 m/s with a mass of 27.9 tonnes. Pick when to ignite. The model picks one throttle setting within its limits. The first foot must meet the moving deck at 3 m/s or less relative to the ship. The ship’s rise, fall and tilt affect contact. Damage and the fall into the sea are illustrative. Sea-level ignition sounds are delayed by their travel time.',
+		},
+		{
+			label: '落稳以后',
+			labelEn: 'Once on deck',
+			body: '触地后，支腿压下、回弹，甲板稍稍下沉。动作幅度和镜头起伏是示意。画面把回收过程缩短了。实际着陆时甲板上没有人，远程固定火箭并确认安全后，船员才登船。',
+			bodyEn: 'The legs compress and rebound as the ship dips. The amount of movement is illustrative. Recovery takes longer than shown. The deck is empty at touchdown. The crew boards only after the stage has been secured remotely and cleared for approach.',
 		},
 	],
 	provenance: {origin: 'human-led'},

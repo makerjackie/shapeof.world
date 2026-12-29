@@ -13,7 +13,7 @@ import { buildWater } from './ocean'
 import { newEmitterState, type EmitterState } from './particles'
 import { buildPlume, deckFireReach } from './plume'
 import { contactShadow, recoveryCrew } from './recovery'
-import { CENTER_HEIGHT, COLD_GAS, ENGINE_POSITIONS, firingEngines, footDrop, GRID_FIN, legSpan } from './rocket-geometry'
+import { CENTER_HEIGHT, COLD_GAS, ENGINE_POSITIONS, firingEngines, footDrop, GRID_FIN, legFoot, legSpan } from './rocket-geometry'
 import { sights } from './sights'
 import { HEADING } from './practice'
 import { buildSky } from './sky'
@@ -62,7 +62,7 @@ function reflectedLight(sun: T.Vector3) {
 	return texture
 }
 
-export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate: () => void) {
+export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate: () => void, calm = () => false) {
 	const renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
 	renderer.info.autoReset = false
 	renderer.toneMapping = T.ACESFilmicToneMapping
@@ -70,6 +70,8 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 	renderer.shadowMap.enabled = true
 	renderer.shadowMap.type = T.PCFShadowMap
 	const canvas = renderer.domElement
+	const page = host.closest<HTMLElement>('.experience-page')
+	const poster = new URLSearchParams(window.location.search).has('capture')
 	host.appendChild(canvas)
 	const scene = new T.Scene()
 	const camera = new T.PerspectiveCamera(30, 1, 1, 8600)
@@ -97,7 +99,7 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 	const contact = contactShadow()
 	const heading = HEADING
 	const wake = airflow()
-	const dial = sights()
+	const dial = sights(vessel.group)
 	const group = booster.group
 	const sideJets = [1, 5].map((i) => {
 		const jet = plume.jet.clone()
@@ -137,7 +139,9 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 		bank = firingEngines(3),
 		fins = [0, 0, 0, 0]
 	let current: Flight | Shot['attempt'] = undefined
-	let prepared = false
+	let compiled = false
+	let waitUntil = 0
+	let compilation: Promise<void> | undefined
 
 	scene.add(
 		sky.mesh,
@@ -171,15 +175,54 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 		width = Math.max(1, host.clientWidth)
 		height = Math.max(1, host.clientHeight)
 		const maxPixels = 1_780_000
-		const poster = new URLSearchParams(window.location.search).has('capture')
-		renderer.setPixelRatio(
-			poster ? Math.min(window.devicePixelRatio, 3) : Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(maxPixels / (width * height))),
-		)
-		renderer.setSize(width, height, false)
+		const dpr = window.devicePixelRatio || 1
+		const ratio = poster ? Math.min(dpr, 3) : Math.min(dpr, 2, Math.sqrt(maxPixels / (width * height)))
+		renderer.setDrawingBufferSize(width, height, ratio)
 	}
 	resize()
+	// Warm both nozzle materials, the sea's separate FFT scenes, and the
+	// transparent passes behind the poster. compile() alone misses the FFT
+	// and defers first-use work (vertex arrays, texture bindings, shadow maps).
+	function compile() {
+		const run = descent.ideal
+		booster.update({ legs: 1, gridFins: 1, finDeflection: fins, firing: active, throttle: 1, time: 0 })
+		frameCamera(camera, compose({ chapter: 'home', run, time: run.outcomeTime, offset: 0 }, width, height), width, height)
+		const linked = () => {
+			compiled = true
+			invalidate()
+		}
+		// If the parallel extension fails, the warm draw also works synchronously.
+		compilation = renderer.compileAsync(scene, camera).then(linked, linked)
+	}
+	function warm() {
+		sea.update(0, 0)
+		mist.group.visible = true
+		renderer.setScissor(0, 0, 2, 2)
+		renderer.setScissorTest(true)
+		renderer.render(scene, camera)
+		renderer.setScissorTest(false)
+		mist.group.visible = false
+		compilation = undefined
+		invalidate()
+	}
 	function draw(shot: Shot, progress = 1, card = false) {
 		renderer.info.reset()
+		if (!compiled && !compilation) compile()
+		// Drain decoded maps behind the poster before the warm draw can
+		// bind an entire atlas set. Late downloads never hold up playback.
+		if (sky.upload(renderer) || mist.uploadAtlas()) {
+			invalidate()
+			if (!host.dataset.ready) return
+		}
+		if (!compiled) return
+		if (compilation) return warm()
+		// Allow fast secondary decodes to finish in the same pre-roll.
+		// A slow or missing atlas must never gate the start of the flight.
+		if (!host.dataset.ready && sky.ready && (sky.decoding || (!mist.ready && !mist.failed))) {
+			const now = performance.now()
+			if (!waitUntil) waitUntil = now + 320
+			if (now < waitUntil) return invalidate()
+		}
 		const next = compose(shot, width, height)
 		if (card) {
 			if (shot.chapter === 'burn') next.centerX = 0.676
@@ -195,7 +238,7 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 			current = flight
 			mist.reset()
 		}
-		frameCamera(camera, v, width, height)
+		frameCamera(camera, v, width, height, calm())
 		const boat = vessel.group
 		boat.visible = altitude < 550
 		boat.position.set(0, v.heave, 0)
@@ -205,7 +248,10 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 		mist.group.quaternion.copy(boat.quaternion)
 		contact.mesh.position.set(0, 0.012 + v.heave, 0)
 		contact.mesh.quaternion.copy(boat.quaternion).multiply(rollQ.setFromAxisAngle(yAxis, heading))
-		dial.update(camera, boat, v, width, height)
+		dial.update(camera, v, width, height)
+		const shade = !card && !poster && page && page.dataset.overlaysHidden !== 'true'
+		const layout = width < 0.92 * height ? (shot.chapter === 'home' ? 0.34 : 0.43) : -1 - v.trails
+		sky.air.uFrame.value.set(1 / canvas.width, 1 / canvas.height, 96 / height, shade ? layout : 0)
 		sky.update(camera, v, dial.ship)
 		sea.update(time, camera.position.y, v.wake, v.pierce, v.spray)
 
@@ -213,8 +259,8 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 		const neutral = Math.max(high, 0.57 * v.cold)
 		beam.copy(sun).lerp(sol, high).lerp(zenith, v.glide).normalize()
 		key.color.copy(dusk).lerp(noon, neutral)
-		key.intensity = 4.05 - 1.1 * neutral
-		skyFill.intensity = 0.42 + 0.33 * v.space + 0.43 * v.glide + 0.39 * v.obstacle * smooth(0.1, 0.7, v.tilt)
+		key.intensity = 4.05 - 1.1 * neutral + 0.62 * v.dawn
+		skyFill.intensity = 0.42 + 0.073 * v.dawn + 0.33 * v.space + 0.43 * v.glide + 0.39 * v.obstacle * smooth(0.1, 0.7, v.tilt)
 		aim.position.set(0, Math.max(0, altitude - 5 - 21 * v.space), 0)
 		key.position.copy(beam).multiplyScalar(145).add(aim.position)
 		light.copy(key.color).multiplyScalar(key.intensity)
@@ -229,6 +275,7 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 		vessel.setSecured(secured || (v.lock > 0.98 && legs === 1 && v.light === 0), heading)
 		crew.group.visible = secured
 		contact.mesh.visible = altitude < 16 && v.gear < 1
+		contact.mesh.scale.setScalar(legFoot(1, v.stroke).radial / legFoot(1).radial)
 		contact.mesh.material.opacity = smooth(16, 1.8, altitude) * (1 - v.gear)
 		// Tilt about the downrange pair of feet at impact. The legs are at
 		// 45 degrees to the local roll axis, so their lever is span / (2√2).
@@ -260,6 +307,7 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 		booster.update({
 			legs,
 			damage: v.gear,
+			stroke: v.stroke,
 			heat: v.heat,
 			gridFins: v.fins,
 			finDeflection: fins,
@@ -318,6 +366,8 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 			time: shot.time,
 			fxTime: shot.time,
 			nearShip: near && v.crew < 0.1 && (progress === 1 || altitude < 42),
+			stroke: v.stroke,
+			haze: shot.chapter === 'home' ? 1 - smooth(1.7, 5.7, v.since) : 1,
 			camera,
 			emitter: state,
 			stateAt: (t) => emitterAt(shot, t, probe),
@@ -334,12 +384,6 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 		trails.update(shot.run, shot.offset, width, height, deck, v.span, smooth(0.35, 1, v.trails) * trailsInFrame)
 		film({ renderer, scene, camera, view, shot, descent, booster, plume, sky, key, vessel, grip, pods, dial, wake })
 		renderer.render(scene, camera)
-		// Prepare the hidden plume, deck and trajectory materials while the
-		// opening poster is still on screen. This also covers paused links.
-		if (!prepared) {
-			prepared = true
-			renderer.compile(scene, camera)
-		}
 		if (!host.dataset.ready && sky.ready) host.dataset.ready = 'true'
 	}
 	return {
@@ -351,6 +395,7 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 			previous = view
 		},
 		capture(shot: Shot, progress: number) {
+			if (!host.dataset.ready) return null
 			// MomentCard uses the top 68% of a 1080 × 1350 portrait. A
 			// centre crop of a phone canvas would lose both nose and deck.
 			// Keep the simulation fixed, frame once for that aperture, then
@@ -372,10 +417,15 @@ export function createTheatre(host: HTMLDivElement, descent: Descent, invalidate
 			}
 		},
 		dispose() {
-			for (const item of [contact, crew, booster, vessel, sky, sea, mist, trails, noise, plume, environment, key.shadow, wake, dial])
-				item.dispose()
-			renderer.dispose()
 			canvas.remove()
+			const release = () => {
+				for (const item of [contact, crew, booster, vessel, sky, sea, mist, trails, noise, plume, environment, key.shadow, wake, dial])
+					item.dispose()
+				renderer.dispose()
+			}
+			// Three's compileAsync still refers to the materials while polling.
+			if (compilation) void compilation.then(release)
+			else release()
 		},
 	}
 }

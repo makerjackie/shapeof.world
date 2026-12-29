@@ -6,7 +6,7 @@ import type { View } from './camera'
 
 // The rig and prediction share a local tangent plane. Magnify the whole
 // recovery area high above the ocean so the small deck remains legible.
-export function sights() {
+export function sights(boat: T.Group) {
 	const ship = new T.Vector2()
 	const wash = new T.Mesh(
 		new T.PlaneGeometry(94, 226).rotateX(-Math.PI / 2),
@@ -39,6 +39,7 @@ export function sights() {
 		}),
 	)
 	wash.position.set(0, -3.18, -33)
+	boat.add(wash)
 	const projected = new T.Vector3()
 	const geometry = new T.PlaneGeometry(2, 2)
 	const focus = new T.Vector2(),
@@ -94,12 +95,11 @@ export function sights() {
 	return {
 		mesh,
 		ship,
-		update(camera: T.PerspectiveCamera, boat: T.Group, v: View, w: number, h: number) {
+		update(camera: T.PerspectiveCamera, v: View, w: number, h: number) {
 			mesh.visible = false
 			size.set(w, h)
 			const tall = w < h * 0.92
 			const aerial = v.glide + v.flyby
-			if (!wash.parent) boat.add(wash)
 			wash.visible = aerial > 0.31 && v.altitude > 620
 			ship.set(tall ? 0.755 : 0.816, tall ? 0.716 : h < 500 ? 0.714 : 0.69)
 			if (aerial > 0.013 && v.altitude > 620) {

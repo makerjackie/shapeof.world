@@ -31,6 +31,16 @@ describe('synthesised sound cues', () => {
 		expect(after.motor + after.rush + after.fire + after.impact).toBe(0)
 		expect(ignitionArrival({ ...shot, attempt: attempt(s, null) })).toBe(Infinity)
 	})
+	it('lets the landing thump reach the deck listener, then leaves the surf on the still', () => {
+		const t = ignitionArrival(intro)
+		const contact = ideal.outcomeTime + propagationTime(1.5)
+		const hear = (seconds: number) => soundField({ ...intro, chapter: 'home', time: contact + seconds }, true, t)
+		expect(hear(-0.001).impact).toBe(0)
+		expect(hear(0.003).impact).toBeGreaterThan(0.45)
+		expect(hear(0.167).impact).toBeGreaterThan(0.13)
+		expect(hear(0.28).impact).toBeLessThan(0.04)
+		expect(hear(9.6)).toMatchObject({ motor: 0, impact: 0, rush: 0, sea: 1 })
+	})
 	it('keeps the vacuum silent, wind at the pass and steam near impact', () => {
 		const t = ignitionArrival(intro)
 		expect(Object.values(soundField({ ...intro, chapter: 'flip' }, true, t)).every((x) => x === 0)).toBe(true)

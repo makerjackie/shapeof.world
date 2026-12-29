@@ -58,7 +58,10 @@ export function soundField(shot: Shot, playing: boolean, arrival: number) {
 	air.rush = air.motor * smooth(39, 1, h)
 	if (touch) {
 		const hit = since - propagationTime(1.5)
-		air.impact = hit >= 0 ? Math.exp(-hit * (result === 'crash' ? 4.8 : 13)) * (result === 'crash' ? 1 : 0.22) : 0
+		if (hit >= 0)
+			air.impact = result === 'crash'
+				? Math.exp(-hit * 4.8)
+				: 0.52 * Math.exp(-hit * 10.8) + 0.084 * Math.exp(-(((hit - 0.167) / 0.062) ** 2))
 		air.fire = point?.damage?.fire ?? 0
 		air.water = point?.damage?.spray ?? 0
 	}

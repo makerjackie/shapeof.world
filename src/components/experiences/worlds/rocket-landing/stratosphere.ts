@@ -22,7 +22,7 @@ vec3 cloudDeck(vec3 water, vec2 uv, float fill, float scale) {
 
 vec3 limb(vec2 p,float orbital) {
   float x = (p.x-.52)*lightPath.x;
-  float horizon = mix(.724,.572,orbital) + x*mix(.085,-.16,orbital)
+  float horizon = mix(.724,.755,orbital) + x*mix(.085,-.16,orbital)
     + x*x*mix(.041,.133,orbital);
   float y = p.y-horizon;
   float glow = exp(-max(-y,0.)*mix(6.1,37.,orbital));

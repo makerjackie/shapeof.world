@@ -163,7 +163,11 @@ export function sound() {
 				arrival = ignitionArrival(shot)
 			}
 			last = soundField(shot, playing, arrival)
-			if (fade < 1) for (const channel of Object.keys(last) as Array<keyof Field>) last[channel] *= fade
+			if (fade < 1) {
+				for (const channel of Object.keys(last) as Array<keyof Field>) {
+					if (channel !== 'sea' || shot.chapter !== 'home') last[channel] *= fade
+				}
+			}
 			voices?.update(last)
 			if (shot.chapter !== 'home' || shot.time < shot.run.outcomeTime) {
 				if (home) voices?.silenceClicks()

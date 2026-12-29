@@ -1,8 +1,8 @@
-import { PerspectiveCamera, Vector3 } from 'three'
+import { Euler, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { compose, dissolve, frameCamera, type Shot } from './camera'
 import { createDescent, LEAD, MAX_MS, TURN_PREVIEW } from './descent'
-import { BOOSTER_LENGTH } from './rocket-geometry'
+import { BOOSTER_LENGTH, CENTER_HEIGHT, GRID_FIN } from './rocket-geometry'
 import { attempt, HEADING, trialSetup } from './practice'
 
 const flight = createDescent()
@@ -30,6 +30,63 @@ for (const lead of [1, 0]) {
 }
 
 describe('the falling stage and the frame', () => {
+	it.each([
+		[390, 844, 224],
+		[360, 640, 206],
+		[320, 568, 197],
+		[412, 732, 225],
+		[768, 1024, 253],
+	])('keeps the crown and open fins below the measured title at %d × %d', (width, height, bottom) => {
+		const camera = new PerspectiveCamera(30, 1, 1, 8600)
+		const titleFloor = (bottom + 12) / height
+		const ring = new Vector3(), rotation = new Euler()
+		let top = 1
+		for (let i = 0; i <= Math.round(LEAD * 120); i++) {
+			const shot: Shot = { chapter: 'drop', run: flight.ideal, time: flight.start + i / 120, offset: 0, titleFloor }
+			const v = compose(shot, width, height)
+			frameCamera(camera, v, width, height)
+			rotation.set(0, HEADING, v.lean, 'YXZ')
+			for (const [h, r] of [[BOOSTER_LENGTH, 2.14], [GRID_FIN.hingeHeight + 0.21, GRID_FIN.hingeRadius + GRID_FIN.root + GRID_FIN.span + 0.05]]) {
+				for (let j = 0; j < 16; j++) {
+					const a = (j * Math.PI) / 8
+					ring.set(r * Math.cos(a), h, r * Math.sin(a)).applyEuler(rotation)
+					ring.y += v.altitude
+					top = Math.min(top, (1 - ring.project(camera).y) / 2)
+				}
+			}
+		}
+		expect(top).toBeGreaterThan(titleFloor)
+	})
+
+	it.each([
+		[1440, 900], [390, 844], [360, 640], [844, 390], [667, 375], [1024, 1024],
+	])('keeps both ends accessible throughout a full turn at %d × %d', (width, height) => {
+		const camera = new PerspectiveCamera(30, 1, 1, 8600)
+		const end = new Vector3(), rotation = new Euler()
+		let left = 1, top = 1, right = 0, bottom = 0
+		for (let i = 0; i < 360; i++) {
+			const angle = (i * Math.PI) / 180
+			const v = compose({ chapter: 'flip', run: flight.ideal, time: 0, offset: 0, angle }, width, height)
+			frameCamera(camera, v, width, height)
+			rotation.set(0, v.yaw, angle, 'YXZ')
+			for (const h of [-CENTER_HEIGHT, CENTER_HEIGHT]) {
+				for (const side of [-2.16, 2.16]) {
+					end.set(side, h, 0).applyEuler(rotation)
+					end.y += v.altitude + CENTER_HEIGHT
+					end.project(camera)
+					left = Math.min(left, (1 + end.x) * 0.5)
+					right = Math.max(right, (1 + end.x) * 0.5)
+					top = Math.min(top, (1 - end.y) * 0.5)
+					bottom = Math.max(bottom, (1 - end.y) * 0.5)
+				}
+			}
+		}
+		expect(left).toBeGreaterThan(0.01)
+		expect(right).toBeLessThan(0.99)
+		expect(top).toBeGreaterThan(width < height ? 0.275 : 0.075)
+		expect(bottom).toBeLessThan(0.85)
+	})
+
 	it('does not rewind a sunken stage through the hull on the way to a successful landing', () => {
 		const failed = attempt(setup, 4.75)
 		const a = compose({ chapter: 'fire', run: flight.ideal, offset: 0, time: failed.end, attempt: failed }, 390, 844)
