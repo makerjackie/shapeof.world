@@ -105,7 +105,7 @@ export const TRIP: Record<Place, { title: string; text: string }> = {
   lungs: { title: '在肺里换气', text: '红细胞经过肺泡旁的细血管，带上氧，颜色变得鲜红。' },
   la: { title: '带着氧回到左心房', text: '刚去过肺，现在又回到心脏。红细胞每走一圈，都要经过心脏两次。' },
   lv: { title: '进入左心室', text: '这里的肌肉最厚。下一次收缩，红细胞就要启程去全身。' },
-  aorta: { title: '冲进主动脉', text: '左心室把含氧多的鲜红色血送进主动脉。血拐过一道弯，沿分支流向全身。' },
+  aorta: { title: '冲进主动脉', text: '左心室把血往上推。这颗红细胞绕过主动脉弓，再往下走。' },
   body: { title: '把氧交出去', text: '到了细小的血管，氧离开红细胞，进入周围组织。血又变成了暗红色。' },
 }
 export const FOLLOW: Shot = { at: [-4, 4, -4], from: [.02, .34, 1], radius: 85, wide: .95 }

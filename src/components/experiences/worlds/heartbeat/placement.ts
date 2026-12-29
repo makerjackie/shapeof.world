@@ -7,7 +7,7 @@ function free(stage: Stage, box: Box, margin = 3) {
   const { x, y, w, h } = box
   return x >= margin && y >= margin && x + w + margin <= stage.width && y + h + margin <= stage.height
     && stage.reserved.every(b => {
-      const gap = b.ring ? 3 : margin
+      const gap = b.ring ? (box.ring ? 18 : 3) : margin
       return x >= b.x + b.w + gap || b.x >= x + w + gap || y >= b.y + b.h + gap || b.y >= y + h + gap
     })
 }

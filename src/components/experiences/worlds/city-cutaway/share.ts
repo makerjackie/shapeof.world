@@ -2,7 +2,7 @@ import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/shar
 import { STORM_SECONDS } from '~/lib/storm-to-garage/rain'
 import { experiment, start, timed, waterAtStart, type Guide } from './director'
 import { catchment, depth, initialDrainage, type Drainage } from './model'
-import { ids, story, type StepId } from './story'
+import { floors, ids, story, type StepId } from './story'
 import { maxExtent, maxSpan, type View } from './view'
 
 /** Steps that earlier versions had. Links to them land on the part of the
@@ -20,8 +20,11 @@ export function restore(link:Record<string,string>) {
     if(p.acted)p.trial=1
   }
   p.detail=readBoolean(link,'detail',false)
-  p.depth=readNumber(link,'down',0,{min:0,max:1})
-  if(Object.hasOwn(link,'down'))p.running=false
+  // Old gas and fibre links pointed directly at the corresponding pipe.
+  const layer = floors.findIndex(f => f.layer === wanted)
+  const initialDepth = step === 'slice' && layer >= 0 ? layer / (floors.length - 1) : 0
+  p.depth=readNumber(link,'down',initialDepth,{min:0,max:1})
+  if(initialDepth || Object.hasOwn(link,'down'))p.running=false
   if(experiment(step)) {
     p.gate=readBoolean(link,'gate',false)
     p.away=!p.gate&&readBoolean(link,'away',false)

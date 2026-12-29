@@ -6,9 +6,10 @@ import type { XYZ } from './workshop'
 
 export type Point = [step: StepId, label:string, at:XYZ]
 /** Where the name of each layer stands on the cut face. */
-const across: Record<string, number> = { office:-50, pile:-47.7, metro:-6, storm:22, sewer:14, water:-26, gas:-20, power:4, fiber:-14, soil:30, rock:-10, road:-30 }
-// The phone looks at the near end, where the basement, the piles and the station meet.
-const near: Record<string, number> = { office:-48, pile:-45, metro:-27, storm:-31, sewer:-25, water:-22, gas:-30, power:-24, fiber:-28, soil:-31, rock:-30, road:-30 }
+const across: Record<string, number> = { office:-50, pile:-43, metro:-6, storm:22, sewer:14, water:-4, gas:-9, power:4, fiber:-7, soil:28, rock:-32, road:3 }
+// On a phone, follow the pipe runs in the centre, then the station to
+// the west and finally the easternmost of the office's four piles.
+const near: Record<string, number> = { office:-48, pile:-43, metro:-27, storm:10, sewer:-3.4, water:1, gas:-.5, power:5, fiber:6, soil:-13, rock:-38, road:1 }
 const parts: Partial<Record<StepId,Point[]>>={
   lamp:[['lamp','变电箱',[12.83,11.9,8.9]],['lamp','电缆',[-3,7.52,10.2]]],
   tap:[['tap','给水',[-10.6,5.98,10.4]],['tap','污水',[-3.4,2.2,10.3]]],

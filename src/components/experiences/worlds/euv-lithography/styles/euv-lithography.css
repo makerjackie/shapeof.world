@@ -1,8 +1,15 @@
 /* Only what the shared controls do not cover. */
 .euv-stage { position: absolute; inset: 0; background: #05060d; cursor: grab; touch-action: none; }
 .euv-stage:active { cursor: grabbing; }
+.euv-stage[data-hand='pull'] { cursor: zoom-out; }
+.wk .wk-title.euv-away { opacity: 0; transition: opacity .16s, visibility 0s .16s; visibility: hidden; }
+.wk .euv-away .wk-action { pointer-events: none; }
+.euv-caption { color: #e7ddd2; font-size: 13px; align-self: center; }
 .euv-stage:is([data-hand='shoot'], [data-hand='draw']) { cursor: crosshair; }
-.wk:has(.euv-stage) .wk-title h1:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
+.wk:has(.euv-stage) .wk-title h1:lang(zh) { max-width: 6.1em; }
+.wk:has(.euv-stage) .wk-title h1:lang(en) { max-width: 7.5em; }
+.wk:has(.euv-stage) .wk-title.is-opening .wk-actions { column-gap: 16px; }
+
 /* The picture itself goes quiet where the words are (Finish.tsx), so nothing is laid over it. */
 .wk:has(.euv-stage) { --wk-behind: none; }
 .wk:has(.euv-stage)::before { display: none; }
@@ -17,6 +24,7 @@
 .euv-ruler i { height: 8px; border: solid #fff; border-width: 0 1.5px 1.5px; filter: drop-shadow(0 0 3px #000); }
 
 @container (min-width: 721px) and (min-aspect-ratio: 9/10) { .wk:has(.euv-stage) .wk-title.is-opening > p { max-width: 34cqw; text-wrap: balance; } }
+
 @container (max-width: 720px) or (max-aspect-ratio: 9/10) {
   .wk .euv-hold { bottom: calc(var(--wk-rail) + 79px); }
   .wk:has(.euv-stage):has(.wk-transport) .wk-readout { bottom: calc(var(--wk-rail) + 152px); }
@@ -26,17 +34,49 @@
   .euv-ruler { right: var(--wk-edge); bottom: calc(var(--wk-rail) + 154px); }
   /* Drawing needs room for the plate, and its tools at hand above the slider. */
   .wk:has(.euv-stage[data-hand='draw']) .wk-title > p { display: none; }
-  .wk:has(.euv-stage[data-hand='draw']) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 206px); }
+  .wk:has(.euv-stage[data-hand='draw']) .wk-tools { display: flex; bottom: calc(var(--wk-rail) + 161px); flex-direction: column; right: 8px; }
+  .wk:has(.euv-stage) .wk-tabs button { height: 36px; }
 }
+
+@container (max-height: 700px) and (orientation: portrait) {
+  .wk:has(.euv-stage) .wk-title.is-opening { top: calc(var(--wk-top) - 4px); }
+  .wk:has(.euv-stage) .wk-title h1 { font-size: 32px; }
+  .wk:has(.euv-stage) .wk-title.is-opening .wk-actions { margin-top: 12px; }
+  .wk:has(.euv-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) + 49px); }
+  .wk:has(.euv-stage) .wk-title h2 { font-size: 22px; }
+  .wk:has(.euv-stage) .wk-title:not(.is-opening) > p { font-size: 14px; line-height: 1.45; }
+  .wk:has(.euv-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; }
+}
+
 @container (max-height: 510px) and (orientation: landscape) {
+  .wk:has(.euv-stage) .wk-title.is-opening { max-width: 37cqw; }
+  .wk:has(.euv-stage) .wk-title.is-opening .wk-action { padding: 0 16px; font-size: 14px; }
+  .wk .euv-caption { font-size: 12px; }
   .wk:has(.euv-stage[data-hand='shoot']) .wk-readout { display: none; }
+  .wk:has(.euv-stage) .wk-modes button { flex-direction: row; height: 36px; padding-inline: 6px; }
+  .wk:has(.euv-stage) .wk-tabs { left: 59%; }
+  .wk:has(.euv-stage) .wk-tabs button { height: 36px; }
+  .wk:has(.euv-stage) :is(.wk-transport, .wk-tools) .wk-round { width: 36px; height: 36px; }
+  .wk:has(.euv-stage[data-hand='draw']) .wk-tools { bottom: calc(var(--wk-rail) + 97px); flex-direction: column; }
+  .wk:has(.euv-stage:is([data-place='size'], [data-place='print'], [data-place='tin'])) .wk-tabs { left: var(--wk-start); transform: none; }
+  .wk:has(.euv-stage[data-place='size']) .wk-tabs button { padding-inline: clamp(9px, 1.5cqw, 14px); }
+  .wk:has(.euv-stage:is([data-place='size'], [data-place='print'], [data-place='tin'])) .wk-title { top: calc(var(--wk-top) + 43px); max-width: 36cqw; }
+  .wk:has(.euv-stage) .wk-readout { max-width: 32cqw; }
+  .wk:has(.euv-stage):has(.wk-transport) .wk-readout { bottom: calc(var(--wk-rail) + 96px); }
+  .wk:has(.euv-stage) .wk-readout > div { justify-content: flex-start; gap: 6px; }
   .euv-choice { margin-top: 8px; }
-  .wk .euv-choice button { height: 30px; padding: 0 12px; font-size: 12px; }
-  .euv-ruler { right: 18px; bottom: 56px; font-size: 11px; }
+  .wk .euv-choice button { height: 36px; padding: 0 11px; font-size: 12px; }
+  .euv-ruler { right: 18px; bottom: 96px; font-size: 12px; }
 }
-/* The smallest phones on their side: words to the left, tabs to the right, the light between them. */
+
+/* Keep the free area of the mask on the right available for drawing. */
 @container (max-width: 720px) and (max-height: 510px) and (orientation: landscape) {
   .wk:has(.euv-stage) .wk-title { max-width: 40cqw; }
-  .wk:has(.euv-stage):has(.wk-tabs) .wk-title { top: calc(var(--wk-top) - 4px); }
+  .wk:has(.euv-stage[data-place='light']) .wk-title { top: calc(var(--wk-top) - 4px); max-width: 32cqw; }
+  .wk:has(.euv-stage[data-place='tin']) .wk-title { max-width: 39cqw; }
+  .wk:has(.euv-stage[data-place='tin']) .wk-tabs button { padding-inline: 12px; }
   .wk:has(.euv-stage) .wk-tabs { left: 74%; }
+  .wk:has(.euv-stage) .euv-choice { gap: 4px; }
+  .wk:has(.euv-stage) .euv-choice button { padding-inline: 9px; }
+  .wk:has(.euv-stage) .wk-title:not(.is-opening) .wk-actions { margin-top: 9px; }
 }

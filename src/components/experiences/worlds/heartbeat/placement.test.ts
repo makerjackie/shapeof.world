@@ -31,7 +31,7 @@ describe('heart landmarks', () => {
     const stage: Stage = { width: 390, height: 844, reserved: [] }
     const a = ringAt(stage, 140, 310)!, b = ringAt(stage, 140, 310)!
     expect(a.x).toBe(140)
-    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThan(24)
+    expect(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y))).toBeGreaterThanOrEqual(40)
     expect([b.x - b.dx, b.y - b.dy]).toEqual([a.x, a.y])
     expect(ringAt(stage, -20, 10)).toBeNull()
   })

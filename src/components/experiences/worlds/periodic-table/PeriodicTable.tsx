@@ -4,22 +4,25 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
-import { readNumber, readOption, readPattern } from '~/lib/share-state'
+import { readOption, readPattern } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { subscribeWorldPlayback } from '~/lib/world-playback'
-import { Hint, Slider, StepBar, Tool, Tools, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Action, Hint, Slider, StepBar, Tool, Tools, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { Cabinet } from './Cabinet'
 import { tileBounds, type CabinetBounds } from './cabinet-motion'
 import { CardSound } from './card-sound'
 import { Desk, loadAtomSpecimen, loadReactionLab, type Gas, type Pane } from './Desk'
 import { chineseNames, elements, type Element } from './element-model'
 import { elementStories } from './element-stories'
-import { celsiusAt, kinOf, looks, measureOf, measures, phase, placeOf, readTemperature, ROOM, short, valueOf, type Look } from './looks'
+import { celsiusAt, heatingAt, heatReading, heatSamples, kinOf, looks, measureOf, measures, phase, placeOf, ROOM, short, valueOf, type Look } from './looks'
+import { captureCabinet, sharedHeat } from './museum-entry'
 import { readCollection, writeCollection } from './museum-collection'
+import { Vapour } from './Vapour'
 import { Piece, pictureSrc } from './picture'
 import { experimentSymbols } from './reaction-model'
 import './styles/cabinet.css'
+import './styles/heat.css'
 import './styles/desk.css'
 import './styles/rooms.css'
 
@@ -48,7 +51,7 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
   const { locale } = useI18n(), en = locale === 'en', tx = useExperienceI18n()
   const say = (zh: string, english: string) => en ? english : zh
   const incoming = useIncomingShareState()
-  const capture = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('capture') === '1'
+  const [capture] = useState(captureCabinet)
   const reduced = useWorldReducedMotion(), { muted } = useSiteBgm()
 
   const [look, setLook] = useState<Look>(() => capture ? 'all' : readOption(incoming, 'look', looks as readonly Look[] as readonly [Look, ...Look[]], 'all'))
@@ -63,14 +66,14 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
   })
   /** Where the specimen goes back to; undefined while it stays on the desk. */
   const [landing, setLanding] = useState<CabinetBounds | null | undefined>(undefined)
-  const [celsius, setCelsius] = useState(() => readNumber(incoming, 't', ROOM, { min: -270, max: 5700 }))
+  const [celsius, setCelsius] = useState(() => sharedHeat(incoming))
   const [room, setRoom] = useState<Room>('cabinet')
   const [panel, setPanel] = useState<'search' | 'looks' | 'more' | null>(null)
   const [query, setQuery] = useState('')
   const [tried, setTried] = useState<ReadonlySet<string>>(new Set())
   const [cue, setCue] = useState(0)
   const [touched, setTouched] = useState(false)
-  const [opening, setOpening] = useState(!capture && !reduced && !open)
+  const [opening, setOpening] = useState(!capture && !reduced && !open && look === 'all')
   const [collection, setCollection] = useState(() => readCollection('elements'))
   const [discoveries, setDiscoveries] = useState(() => readCollection('experiments'))
   const root = useRef<HTMLDivElement>(null), sound = useRef<CardSound | null>(null), heating = useRef(0), returnTo = useRef<string | null>(open?.e.symbol ?? null), came = useRef<'back' | 'previous' | 'next' | null>(null)
@@ -167,14 +170,20 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
     setLook(step === 'take' ? 'all' : 'react')
     choose(of(symbol), room === 'cabinet' && !open ? cellOf(symbol) : null, to)
   }
+  function setHeat(value: number) {
+    coolDown()
+    if (!tried.has('heat')) setDone('heat', true)
+    interact()
+    setCelsius(value)
+  }
   function heatUp() {
     setDone('heat', true)
     coolDown()
-    const from = placeOf(celsius), to = placeOf(3300), began = performance.now()
+    const from = celsius, began = performance.now()
     if (reduced) { setCelsius(3300); return }
     const tick = (now: number) => {
-      const t = Math.min(1, (now - began) / 7000)
-      setCelsius(celsiusAt(from + (to - from) * t))
+      const t = Math.min(1, (now - began) / 7800)
+      setCelsius(heatingAt(from, t))
       if (t < 1) heating.current = requestAnimationFrame(tick)
     }
     heating.current = requestAnimationFrame(tick)
@@ -193,7 +202,7 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
     { id: 'cabinet', chapter: 'shelf', title: say('元素周期表', 'The periodic table'), enter: () => { light('all', 'Bi'); setTouched(false) } },
     { id: 'take', chapter: 'shelf', title: say('取出一件', 'Take one out'), enter: () => take('Bi', 'story', 'take') },
     { id: 'family', chapter: 'pattern', title: say('同一列，脾气相近', 'One column, one temper'), enter: () => light('family', 'Na') },
-    { id: 'heat', chapter: 'pattern', title: say('把整个柜子加热', 'Heat the whole cabinet'), enter: () => { setDone('heat', false); light('heat') }, show: heatUp, seconds: 9 },
+    { id: 'heat', chapter: 'pattern', title: say('把整个柜子加热', 'Heat the cabinet'), enter: () => { setDone('heat', false); light('heat') }, show: heatUp, seconds: 9 },
     { id: 'react', chapter: 'try', title: say('亮着的，能动手试', 'The lit ones do something'), enter: () => light('react', 'Mg') },
     { id: 'sodium', chapter: 'try', title: say('把钠放进水里', 'Put sodium in water'), enter: () => take('Na', 'lab', 'sodium'), show: () => { setDone('sodium', true); setCue(c => c + 1) } },
     { id: 'neon', chapter: 'try', title: say('给氖通上电', 'Give neon some electricity'), enter: () => take('Ne', 'lab', 'neon'), show: () => { setDone('neon', true); setCue(c => c + 1) } },
@@ -224,10 +233,11 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
   })
 
   const solids = look === 'heat' ? elements.filter(e => phase(e.symbol, celsius) === 'solid') : []
-  const names = (list: Element[]) => en ? list.map(e => e.name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1') : list.map(nameOf).join('、')
-  const heatLine = readTemperature(celsius) === ROOM ? say('这是室温。只有溴和汞是液体。', 'Room temperature. Only bromine and mercury are liquid.')
+  const names = (list: Element[]) => en ? list.map(e => e.name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1') : list.map(nameOf).join('和')
+  const reading = heatReading(celsius)
+  const heatLine = reading === ROOM ? say('室温下只有溴和汞是液体。', 'Only bromine and mercury are liquid.')
     : !solids.length ? say('没有一种还是固体了。', 'Nothing is solid any more.')
-    : solids.length <= 6 ? say('只剩' + names(solids) + '还是固体。', `Only ${names(solids)} ${solids.length > 1 ? 'are' : 'is'} still solid.`)
+    : solids.length <= 2 ? say('只有' + names(solids) + '还是固体。', `Only ${names(solids)} ${solids.length > 1 ? 'are' : 'is'} still solid.`)
     : say('还有 ' + solids.length + ' 种是固体。', `${solids.length} are still solid.`)
   const title = measure ? say(measure.zh, measure.en) : steps.find(s => s.id === here)!.title
   const text = measure ? say(measure.note, measure.noteEn) : look === 'family' ? say(kin.zh, kin.en)
@@ -236,7 +246,7 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
     : say('118 种元素，都在这个柜子里。\n点一个，拿出来看。', 'All 118 elements in one cabinet.\nPick one and take it out.')
   const story = elementStories[preview.symbol], amount = measure ? valueOf(preview, measure.id) : null
   const share: Record<string, string | number> = { step: 'table', ...look !== 'all' && { look }, ...look === 'family' && { at: preview.symbol },
-    ...look === 'heat' && { t: readTemperature(celsius) }, ...open && { el: open.e.symbol }, ...open && pane !== 'story' && { pane } }
+    ...look === 'heat' && { t: celsius }, ...open && { el: open.e.symbol }, ...open && pane !== 'story' && { pane } }
 
   const choice = (next: Look, label: string) => <button key={next} type="button" aria-pressed={look === next} onClick={() => light(next, next === 'family' ? 'Na' : next === 'react' ? 'Mg' : measureOf(next)?.first)}>{label}</button>
   const enter = (next: Room) => { interact(); setPanel(null); setOpen(null); setLanding(undefined); setRoom(next) }
@@ -246,13 +256,28 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
     <div className="pm-world" ref={root} data-capture={capture || undefined} data-locale={locale} data-out={open && landing === undefined || undefined} data-room={room} data-panel={panel ?? undefined}>
       <Cabinet look={look} preview={preview} out={open?.e.symbol} celsius={celsius} en={en} nameOf={nameOf} matches={matches} opening={opening}
         inert={!!open && landing === undefined || room !== 'cabinet'} onPreview={show} onChoose={choose} onTouched={touch}>
-        <WorldTitle key={here + (measure?.id ?? '')} opening={look === 'all'} title={title} text={text}/>
+        <WorldTitle key={here + (measure?.id ?? '')} opening={look === 'all'} title={title}
+          text={look === 'heat' ? <><span className="pm-drag">{text}</span><span className="pm-touch">{tx('拖动调温，点标本看熔点。')}</span></> : text}/>
         {look === 'heat' ? <div className="pm-heat">
-          <output>{readTemperature(celsius)}<small> °C</small></output>
-          <Slider label={say('整个柜子的温度', 'Temperature of the whole cabinet')} value={placeOf(celsius)} step={.002} readout={`${readTemperature(celsius)} °C`}
-            onChange={value => { coolDown(); setDone('heat', true); interact(); setCelsius(celsiusAt(value)) }}/>
+          <div className="pm-samples" data-calm={reduced || undefined} role="group" aria-label={tx('点标本看熔点')}>
+            {heatSamples.map(({ symbol, melt }) => {
+              const state = phase(symbol, celsius)
+              return <div key={symbol} data-sample={symbol} data-phase={state}>
+                <Action onClick={() => setHeat(melt)}>
+                  <span className="pm-metal" aria-hidden="true"/>
+                  {state === 'gas' && <Vapour symbol={symbol}/>}
+                  <span>{nameOf(of(symbol))}{state === 'gas' && <span className="sr-only"> {tx('气体')}</span>}</span>
+                  <span className="sr-only">{tx('熔点')} {melt} °C</span>
+                </Action>
+              </div>
+            })}
+          </div>
+          <output className={String(reading).length > 4 ? 'pm-precise' : undefined}>{reading}<small> °C</small></output>
+          <Slider label={say('整个柜子的温度', 'Temperature of the whole cabinet')} value={placeOf(celsius)} step={.002} readout={`${reading} °C`}
+            onChange={value => setHeat(celsiusAt(value))}/>
           <p aria-live="polite">{heatLine}</p>
-          <ul><li data-phase="solid">{say('固体', 'Solid')}</li><li data-phase="liquid">{say('液体', 'Liquid')}</li><li data-phase="gas">{say('气体', 'Gas')}</li><li data-phase="unknown">{say('没测过', 'Not measured')}</li></ul>
+          <small className="pm-scale">{tx('放大示意')}</small>
+          <ul><li data-phase="solid">{say('固体', 'Solid')}</li><li data-phase="liquid">{say('液体', 'Liquid')}</li><li data-phase="gas">{say('气体', 'Gas')}</li><li data-phase="unknown">{say('没测过', 'Unknown')}</li></ul>
         </div> : <button type="button" className="pm-hero" data-element={preview.symbol} data-out={open?.e === preview || undefined}
           aria-label={`${say('取出来看', 'Take out')} ${nameOf(preview)}`} onClick={ev => choose(preview, ev.currentTarget, look === 'react' && experimentSymbols.has(preview.symbol) ? 'lab' : 'story')}>
           <span className="pm-spot" key={preview.symbol}><Piece e={preview} size="large" lead/></span>
@@ -293,7 +318,7 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
             {words && <ul>{found.slice(0, 5).map(e => <li key={e.symbol}><button type="button" onClick={() => choose(e, cellOf(e.symbol))}><span><Piece e={e}/></span><b>{e.symbol}</b>{nameOf(e)}<small>{e.atomicNumber}</small></button></li>)}
               {!found.length && <li>{say('柜子里没有这一种。', 'No such element in the cabinet.')}</li>}</ul>}
           </form> : panel === 'looks' ? <>
-            <div>{choice('all', say('原来的样子', 'As it is'))}{choice('family', say('同一列，脾气相近', 'By column'))}{choice('heat', say('把整个柜子加热', 'Heat the whole cabinet'))}{choice('react', say('能动手试的', 'The ones to try'))}</div>
+            <div>{choice('all', say('原来的样子', 'As it is'))}{choice('family', say('同一列，脾气相近', 'By column'))}{choice('heat', say('把整个柜子加热', 'Heat the cabinet'))}{choice('react', say('能动手试的', 'The ones to try'))}</div>
             <h3>{say('按数值上色', 'Shade by')}</h3>
             <div className="pm-chips">{measures.map(m => choice(m.id, say(m.zh, m.en)))}</div>
           </> : <div>

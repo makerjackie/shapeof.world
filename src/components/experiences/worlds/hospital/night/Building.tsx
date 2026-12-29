@@ -7,6 +7,7 @@ import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/l
 import { loadBuilding } from './assets'
 import { createBuilding, type BuildingView, type View } from './engine'
 import type { Figure } from './crowd'
+import { showsWard } from './focus'
 import { bloodOf, trailOf } from './lines'
 import { URGENT, ZHOU, type Change } from './model'
 import { along, bays, FLOORS, lengthOf, type Point } from './places'
@@ -16,6 +17,8 @@ import { ranks } from './words'
 
 export type Doorway = { id: string; label: string; floor: number; x: number; y: number }
 type Props = {
+  /** Stable while the clock and camera are at rest. */
+  snapshot: NightState
   /** Moves the night on and returns what to draw. */
   tick: (dt: number, still: boolean) => NightState
   onView: (view: View) => void
@@ -28,6 +31,7 @@ type Props = {
   /** The two waits, written beside the trail. */
   waits: readonly [string, string]
   picked: number | null
+  pickedDoor?: string
   label: string
   failed: string
 }
@@ -40,10 +44,13 @@ export function Building(props: Props) {
   const tx = useExperienceI18n(), reduced = useWorldReducedMotion()
   const canvas = useRef<HTMLCanvasElement>(null), layer = useRef<HTMLDivElement>(null), view = useRef<BuildingView | null>(null)
   const latest = useRef({ ...props, reduced }); latest.current = { ...props, reduced }
+  const invalidate = useRef<(() => void) | null>(null)
+  useEffect(() => { invalidate.current?.() }, [props.snapshot, props.picked, props.pickedDoor, props.label, reduced])
   const [ready, setReady] = useState(false), [failure, setFailure] = useState(false), [generation, setGeneration] = useState(0)
   const capture = useCallback(() => {
     if (!view.current || !canvas.current) return null
     draw(view.current, canvas.current, latest.current.tick(0, true), 0, false, true)
+    invalidate.current?.()
     return canvas.current.toDataURL('image/jpeg', .9)
   }, [])
   useShareCapture(capture)
@@ -52,8 +59,10 @@ export function Building(props: Props) {
     const w = node.clientWidth, h = node.clientHeight, { picked } = latest.current
     const hidden = node.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true'
     const hero = engine.crowd()?.hero() ?? { x: -12, y: 0 }, tapped = picked === null ? null : engine.crowd()?.figures.find(f => f.path?.id === picked) ?? null
-    const shot = shotFor(s.stop, s.minute, hero, screenOf(w, h), tapped, s.change), room = roomFor(s.stop, w, h, hidden, !!tapped)
-    engine.render({ night: nightOf(s.change), minute: s.minute, shot, room, view: s.view, dt, still: latest.current.reduced || dt === 0, cut }, photo)
+    const door = latest.current.doors.find(d => d.id === latest.current.pickedDoor)
+    const selected = door ? { x: door.x, y: FLOORS[door.floor] } : tapped
+    const shot = shotFor(s.stop, s.minute, hero, screenOf(w, h), selected, s.change), room = roomFor(s.stop, w, h, hidden, !!selected)
+    engine.render({ stop: s.stop, picked: tapped?.floor ?? door?.floor, night: nightOf(s.change), minute: s.minute, shot, room, view: s.view, dt, still: latest.current.reduced || dt === 0, cut }, photo)
     return shot
   }
 
@@ -61,6 +70,11 @@ export function Building(props: Props) {
     const node = canvas.current!, abort = new AbortController()
     let engine: BuildingView | null = null, frame = 0, before = 0, suspended = false, off = () => {}, last = ''
     let orbit: ReturnType<typeof bindView> | null = null
+    // While paused, finish the camera move and anyone already on their
+    // way to a bed. Then leave both the GPU and the labels alone.
+    // The shell samples two rendered frames after the canvas becomes
+    // visible. A WebGL back buffer can be discarded between those reads.
+    let quiet = 0, warm = 0
     const animate = (at: number) => {
       frame = 0
       if (!engine || document.hidden || suspended) return
@@ -69,10 +83,14 @@ export function Building(props: Props) {
       const s = latest.current.tick(dt, latest.current.reduced), shot = draw(engine, node, s, dt || .001, last === '')
       last = s.stop
       orbit?.base(shot.x, shot.y)
-      if (layer.current) annotate(layer.current, engine, s)
-      frame = requestWorldFrame(animate)
+      if (layer.current) annotate(layer.current, engine, s, s.stop !== 'board' || showsWard(shot))
+      quiet = s.running ? 0 : quiet + dt
+      warm += dt
+      if (s.running || warm < .36 || (latest.current.reduced ? !dt : quiet < 2.6)) frame = requestWorldFrame(animate)
+      else before = 0
     }
     const wake = () => {
+      quiet = 0
       before = 0
       if (document.hidden || suspended) { if (frame) cancelWorldFrame(frame); frame = 0 }
       else if (!frame) frame = requestWorldFrame(animate)
@@ -87,8 +105,16 @@ export function Building(props: Props) {
         if (!engine || node.closest('.experience-page')?.getAttribute('data-overlays-hidden') === 'true') return
         latest.current.onPerson(nearest(engine, x, y))
       }, () => latest.current.onReset())
+      const refresh = invalidate.current = () => {
+        quiet = 0
+        if (!frame) wake()
+      }
+      const resize = new ResizeObserver(refresh), overlay = new MutationObserver(refresh)
+      resize.observe(node)
+      const page = node.closest('.experience-page')
+      if (page) overlay.observe(page, { attributes: true, attributeFilter: ['data-overlays-hidden'] })
       const stopPlayback = subscribeWorldPlayback({ onResume: wake, onPause: () => { before = 0 } })
-      off = () => { stopPlayback(); orbit?.off() }
+      off = () => { invalidate.current = null; resize.disconnect(); overlay.disconnect(); stopPlayback(); orbit?.off() }
       setReady(true); wake()
     }).catch(e => { if (!abort.signal.aborted) { console.warn(e); setFailure(true) } })
     return () => {
@@ -109,17 +135,22 @@ export function Building(props: Props) {
   }
 
   /** Words on the picture: Zhou's name, the two counts, an arrow over everyone who should be upstairs, and his way through the building. */
-  function annotate(root: HTMLElement, engine: BuildingView, s: NightState) {
+  function annotate(root: HTMLElement, engine: BuildingView, s: NightState, countBeds: boolean) {
     const crowd = engine.crowd(), get = (name: string) => root.querySelector<HTMLElement>(`[data-mark="${name}"]`)
     if (!crowd) return
     const wide = root.clientWidth, inside = (x: number, half: number) => Math.min(wide - half - 8, Math.max(half + 8, x))
     const put = (el: HTMLElement | null, x: number, y: number, z: number, on: boolean, dy = 0, keep = false) => {
       if (!el) return null
-      el.toggleAttribute('data-on', on)
-      if (!on) return null
+      if (!on) { el.removeAttribute('data-on'); return null }
       const p = engine.project(x, y, z); p.y += dy
-      // Whoever walks off the picture takes the name along; a label at the edge only leans inwards.
-      if (keep && p.x > -4 && p.x < wide + 4) p.x = inside(p.x, el.offsetWidth / 2)
+      if (keep) {
+        // As Zhou walks in from the street, don't put his name under
+        // the triage controls on the left of a short landscape screen.
+        const margin = s.stop === 'triage' && screenOf(wide, root.clientHeight) === 'low' ? .35 * wide + el.offsetWidth / 2 : -4
+        if (p.x < margin || p.x > wide + 4) { el.removeAttribute('data-on'); return null }
+        p.x = inside(p.x, el.offsetWidth / 2)
+      }
+      el.toggleAttribute('data-on', true)
       el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`
       return p
     }
@@ -140,11 +171,13 @@ export function Building(props: Props) {
     put(get('unit'), -6.05, 2.42, -6, waiting.length > 0)
     const name = get('zhou'), tag = put(name, zhou.x - (column && zhou.sit > .5 ? 8 * engine.metres() : 0), zhou.y + (zhou.lie > .5 ? 1.32 : zhou.sit > .5 ? 1.45 : 1.88), zhou.z, zhou.shown > .4 && s.stop !== 'rooms', -column, true)
     // Two counts and the clock, never more. Close to Zhou's bed they would only be in the way.
-    const far = engine.metres() * wide > 16, home = engine.project(beds.x, beds.y, beds.z).x
+    const far = countBeds && engine.metres() * wide > 16, home = engine.project(beds.x, beds.y, beds.z).x
     for (const [id, spot, on] of [['queue', seats, s.stop !== 'exam' && s.stop !== 'triage' && far && counts.queue > 0], ['stuck', beds, far && s.stop !== 'triage' && s.stop !== 'exam' && counts.stuck > 0]] as const) {
       const el = get(id), p = put(el, spot.x, spot.y, spot.z, told && on && !trail0)
       if (!p || !el) { aside[id] = 0; continue }
       const half = el.offsetWidth / 2, need = half + (name?.offsetWidth ?? 0) / 2 + 6
+      // Counts enter with their beds, especially when the camera pulls back.
+      if (p.x < half + 6 || p.x > wide - half - 6) { el.removeAttribute('data-on'); aside[id] = 0; continue }
       let x = p.x
       if (tag && Math.abs(tag.y - 18 - p.y + 13) < 34 && Math.abs(tag.x - p.x) < need) {
         // To the right of his name, unless the other count already stands there and the left has room.
@@ -172,8 +205,15 @@ export function Building(props: Props) {
     drop.toggleAttribute('data-answer', !!blood?.answer)
     const at = blood ? along(blood.way, lengthOf(blood.way) * blood.k).p : null, spot = at && engine.project(...at)
     drop.setAttribute('r', spot ? '5.5' : '0'); if (spot) { drop.setAttribute('cx', spot.x.toFixed(1)); drop.setAttribute('cy', spot.y.toFixed(1)) }
-    put(get('blood'), at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0, !!blood && !blood.answer)
-    put(get('answer'), at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0, !!blood?.answer)
+    // Let the dot and the word take the name's place for the instant
+    // the sample leaves the bay or the result reaches it.
+    name?.toggleAttribute('data-sample', !!(tag && spot && Math.abs(tag.y - 19 - spot.y) < 25 && Math.abs(tag.x - spot.x) < 78))
+    for (const id of ['blood', 'answer']) {
+      const el = get(id)
+      const p = put(el, at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0, !!blood && blood.answer === (id === 'answer'))
+      if (!el || !p) continue
+      el.toggleAttribute('data-left', p.x + el.offsetWidth + 18 > wide)
+    }
     for (const door of latest.current.doors) put(get('door-' + door.id), door.x, FLOORS[door.floor] + door.y, -3.4, true)
     const picked = latest.current.picked, who = picked === null ? null : crowd.figures.find(f => f.path?.id === picked)
     put(get('picked'), who?.x ?? 0, (who?.y ?? 0) + (who && who.lie > .5 ? .75 : .95), who?.z ?? 0, !!who && who !== zhou && who.shown > .4)

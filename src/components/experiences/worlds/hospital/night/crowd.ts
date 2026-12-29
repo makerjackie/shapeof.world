@@ -16,7 +16,7 @@ type Walker = Figure & { spot: string; at: Place; from: Place; points: Point[] |
 
 const coats = ['#b9b2a4', '#8f999c', '#a8a08f', '#77838a', '#c3bcae', '#969083', '#a3aeb0', '#7f7a70']
 const hairs = ['#4c4743', '#5d554d', '#3f3d3c', '#77706a']
-export const RED = '#d23f26'
+export const RED = '#ff692d'
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const ease = (from: number, to: number, dt: number, rate = 7) => to + (from - to) * Math.exp(-dt * rate)
 

@@ -19,6 +19,7 @@ const last = stops.length - 1
 type P3 = readonly [number, number, number]
 
 /** One exposure after another: the wafer creeps and steps, the mask runs back and forth four times as fast the other way. */
+export const waferRadius = 0.15
 export const field = { wide: 0.026, long: 0.033, seconds: 0.17 } as const
 export const fields = (() => {
   const all: { x: number; z: number }[] = [], r = 0.147
@@ -32,9 +33,27 @@ export function stages(time: number) {
   return { field: k, scan: u < turn ? 0 : v, wafer: { x: -(mix(before.x, now.x, e) + q), z: -mix(before.z, now.z, e) }, mask: q * 4, way }
 }
 
+// The first comparison sits on a field towards the front of the exposure stage.
+const fieldHeight = 0.0002
+export const firstField = (() => {
+  const wafer = stages(0).wafer, stop = stops[stops.length - 1]!
+  return new Vector3(stop.x + wafer.x, stop.y + fieldHeight, wafer.z + field.wide * 3.5)
+})()
+
+export function overviewShot(size: Size) {
+  const { upright, low, width } = size
+  return {
+    at: new Vector3(-0.26, 1.48, 0),
+    tall: upright ? Math.max(10, 6.74 * size.height / width) : low ? width <= 720 ? 6.5 : 5.55 : 5.9,
+    yaw: upright ? 0.44 : 0.3, pitch: 0.13, x: upright ? 0.5 : low ? 0.6 : 0.57,
+    y: upright ? size.height < 720 ? 0.62 : 0.56 : 0.52, fov: 30, pace: 1.7,
+    turn: [0.75, 0.16, 0.6] as const, near: [-0.25, 1.5] as const,
+  }
+}
+
 /** Built in small steps, so that it can be made while something else is on the screen; it comes with the last one. */
 export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) {
-  const group = new Group(), gleam = createGleam(), stuffs = createStuffs(gleam, detail), shade = createShade(gleam), around = createSurroundings(gl), mirrors = createKit(detail), housing = createKit(detail, false), random = seeded(11), trash: { dispose(): void }[] = [around, shade, ...Object.values(stuffs)]
+  const group = new Group(), gleam = createGleam(), stuffs = createStuffs(gleam, detail), shade = createShade(gleam), around = createSurroundings(gl), mirrors = createKit(detail), housing = createKit(detail, true), random = seeded(11), trash: { dispose(): void }[] = [around, shade, ...Object.values(stuffs)]
   const keep = <T extends { dispose(): void }>(one: T) => { trash.push(one); return one }
   const solid = function* (into: Group, pieces: Kit, dark = false) {
     for (const { stuff, shape, places } of pieces.join()) {
@@ -55,14 +74,22 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
   // ---- what moves: two wafers and the mask
   const waferPaint = keep(new ShaderMaterial({
     uniforms: { uNow: { value: 0 }, uScan: { value: 0 }, uShow: { value: 1 }, uGlow: { value: 1 } },
-    vertexShader: /* glsl */ `attribute float order; varying float vOrder; varying vec2 vUv; varying vec3 vP, vN; void main() { vOrder = order; vUv = uv; vec4 p = modelMatrix * instanceMatrix * vec4(position, 1.); vP = p.xyz; vN = vec3(0., 1., 0.); gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: /* glsl */ `uniform float uNow, uScan, uShow, uGlow; varying float vOrder; varying vec2 vUv; varying vec3 vP, vN;
+    vertexShader: /* glsl */ `attribute float order; varying float vOrder; varying vec2 vUv, vWafer; varying vec3 vP, vN; void main() { vOrder = order; vUv = uv; vec4 local = instanceMatrix * vec4(position, 1.); vWafer = local.xz; vec4 p = modelMatrix * local; vP = p.xyz; vN = vec3(0., 1., 0.); gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: /* glsl */ `uniform float uNow, uScan, uShow, uGlow; varying float vOrder; varying vec2 vUv, vWafer; varying vec3 vP, vN;
       vec3 rainbow(float x) { return clamp(vec3(abs(fract(x) * 6. - 3.) - 1., 2. - abs(fract(x) * 6. - 2.), 2. - abs(fract(x) * 6. - 4.)), 0., 1.); }
       void main() {
-        vec3 v = normalize(cameraPosition - vP); float shift = dot(v.xz, vec2(1.7, .9)) + dot(vP.xz, vec2(1.1, 2.3)); vec3 bare = mix(vec3(.13, .15, .24), vec3(.34, .36, .48), pow(1. - v.y, 1.5));
-        vec2 e = min(vUv, 1. - vUv); float street = smoothstep(.0, .035, min(e.x, e.y * 1.27)); vec2 cell = abs(fract(vUv * vec2(3., 4.)) - .5); street *= .82 + .18 * smoothstep(.5, .46, max(cell.x, cell.y));
+        vec3 v = normalize(cameraPosition - vP); float shift = dot(v.xz, vec2(1.7, .9)) + dot(vP.xz, vec2(1.1, 2.3)); vec3 bare = mix(vec3(.059, .079, .124), vec3(.18, .19, .24), pow(1. - v.y, 1.5));
+        vec2 e = min(vUv, 1. - vUv);
+        vec2 die = vUv * vec2(3., 4.), cell = abs(fract(die) - .5);
+        float pixel = max(fwidth(die.x), fwidth(die.y));
+        float street = smoothstep(.0, .019, min(e.x, e.y * 1.27));
+        street *= .68 + .32 * (1. - smoothstep(.476, .50, max(cell.x, cell.y)));
+        vec2 block = fract(die * vec2(5., 3.));
+        float trace = smoothstep(.9, 1., max(block.x, block.y));
+        street *= 1. - (1. - smoothstep(.002, .07, pixel)) * (.14 * trace + .11 * step(.34, block.y) * step(.70, block.x));
+        if (length(vWafer) > ${(waferRadius - 0.002).toFixed(3)}) discard;
         float done = vOrder < uNow ? 1. : vOrder > uNow ? 0. : step(vUv.x, uScan); done *= uShow;
-        vec3 c = bare * (.55 + .5 * street) + rainbow(shift * 1.6) * vec3(.24, .2, .34) * (.25 + .75 * done) * street;
+        vec3 c = bare * (.55 + .5 * street) + rainbow(shift * 1.6) * vec3(.24, .2, .34) * (.24 + .58 * done) * street;
         c += vec3(.12, .05, .34) * done * street; if (abs(vOrder - uNow) < .5) c += uGlow * vec3(.5, .3, 1.5) * smoothstep(.10, .0, abs(vUv.x - uScan)) * uShow;
         gl_FragColor = vec4(c, 1.);
       }`,
@@ -75,10 +102,13 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
     k.box('mill', [0, -0.102, 0], [0.47, 0.034, 0.45], 0.007); k.box('dark', [0, -0.138, 0], [0.5, 0.034, 0.48], 0.01)
     for (const s of [-1, 1]) for (const u of [-1, 1]) { k.box('cast', [0.214 * s, -0.062, 0.204 * u], [0.042, 0.05, 0.042], 0.006); k.rod('ceramic', [0.214 * s, -0.037, 0.204 * u], [0, 1, 0], 0.0025, 0.013, 0.013, 20); k.screw([0.19 * s, -0.102, 0.2255 * u], [0, 0, u], 0.0065); k.box('screen', [0.172 * s, -0.0104, 0.172 * u], [0.016, 0.0012, 0.016], 0.0004); k.screw([0.186 * s, -0.011, 0.14 * u], [0, 1, 0], 0.0045) }
     for (let i = -2; i <= 2; i++) k.screw([i * 0.08, -0.102, 0.2255], [0, 0, 1], 0.005); k.run('black', [[-0.18, -0.112, 0.236], [0.18, -0.112, 0.236]], 0.004)
-    k.rod('steel', [0, -0.0062, 0], [0, 1, 0], 0.0042, 0.15, 0.15, 90)
+    // The outer shots end at the edge of the circular wafer. Retain the
+    // unexposed rim and a continuous surface underneath the scribe lanes.
+    k.rod('steel', [0, -0.0062, 0], [0, 1, 0], 0.0053, waferRadius, waferRadius, 128)
+    k.turn('dark', [0, -0.0009, 0], [0, 1, 0], [[waferRadius, 0], [waferRadius, 0.0007], [waferRadius - 0.0002, 0.0009], [0, 0.0009]], 128)
     Array.from(solid(g, k))
     const cell = keep(new PlaneGeometry(field.long * 0.985, field.wide * 0.98)); cell.rotateX(-Math.PI / 2); const quads = new InstancedMesh(cell, withFields ? waferPaint : keep(waferPaint.clone()), fields.length), order = new Float32Array(fields.length)
-    fields.forEach((f, i) => { quads.setMatrixAt(i, new Matrix4().makeTranslation(f.x, 0.0002, f.z)); order[i] = i }); cell.setAttribute('order', new InstancedBufferAttribute(order, 1)); g.add(quads); if (!withFields) (quads.material as ShaderMaterial).uniforms.uShow!.value = 0
+    fields.forEach((f, i) => { quads.setMatrixAt(i, new Matrix4().makeTranslation(f.x, fieldHeight, f.z)); order[i] = i }); cell.setAttribute('order', new InstancedBufferAttribute(order, 1)); g.add(quads); if (!withFields) (quads.material as ShaderMaterial).uniforms.uShow!.value = 0
     group.add(g); return g
   }
   const exposing = waferStage(true), measuring = waferStage(false); yield
@@ -91,7 +121,7 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
   yield
 
   // ---- someone to measure it by
-  const suit = keep(yield* createFigure(detail < 1 ? 0.016 : 0.0115)), figure = new Mesh(suit, shade); figure.position.set(3.02, floor, 0.98); figure.rotation.y = -Math.PI * 0.62; group.add(figure); yield
+  const suit = keep(yield* createFigure(detail < 1 ? 0.018 : 0.015)), figure = new Mesh(suit, shade); figure.position.set(3.02, floor, 0.98); figure.rotation.y = -Math.PI * 0.62; group.add(figure); yield
 
   // ---- the hall: far, and amber like the rooms where chips are really made, so that the machine stands black before it
   const dusk = /* glsl */ `vec3 dusk(vec3 d) { float h = d.y; vec3 c = mix(vec3(.0050, .0034, .0036), vec3(.150, .078, .024), exp(-pow((h - .05) * 3.9, 2.)) * (.40 + .60 * smoothstep(-.9, .8, d.x))); return c * mix(.10, 1., smoothstep(-.26, .03, h)); }`
@@ -159,10 +189,11 @@ export function* createMachine(gl: WebGLRenderer, scene: Scene, detail: number) 
     enter() { api.overview(); scene.environment = around.texture; scene.environmentIntensity = 0.3 },
     leave() { scene.environment = null },
     shot(size: Size) {
-      if (state.whole) { look.set(size.upright ? -0.35 : -0.5, size.upright ? 1.3 : 1.42, 0); return { at: look, tall: size.upright ? 11.4 : size.low ? size.width <= 720 ? 5.7 : 4.9 : 5.6, yaw: size.upright ? 0.5 : 0.3, pitch: 0.1, x: size.upright ? 0.5 : 0.55, y: size.upright ? 0.54 : 0.5, fov: 30, pace: 1.7, turn: [0.75, 0.16, 0.6] as const, near: [-0.25, 1.5] as const } }
+      if (state.whole) return overviewShot(size)
       const p = state.at, here = along(p), stop = Math.round(p), near = 1 - smooth(0.12, 0.5, Math.abs(p - stop)), small = stops[Math.min(last, stop)]!
       const tall = mix(2.15, small.id === 'wafer' ? 1.15 : small.id === 'mask' ? 1.35 : small.id === 'source' ? 1.6 : 1.55, near); look.lerp(here, 0.5).copy(here); if (small.id === 'source') look.lerp(plasma, near)
-      return { at: look, tall: tall * (size.upright ? 1.32 : size.low ? 0.9 : 1), yaw: small.id === 'wafer' ? 0.42 : mix(0.42, 0.24, p / last), pitch: small.id === 'wafer' ? 0.36 : small.id === 'source' ? 0.16 : mix(0.06, stop > entry && facing(stop).y < 0 ? -0.2 : 0.2, near * (state.playing ? 0.45 : 1)), x: size.upright ? 0.5 : 0.62, y: size.upright ? 0.52 : 0.48, fov: 34, pace: state.playing ? 2.6 : 3.2, turn: [0.75, 0.4, 0.8] as const, near: [-0.8, 1.2] as const }
+      const aim = state.filling === 'air' && (size.low || size.upright) ? 0.42 : size.upright ? 0.52 : 0.48
+      return { at: look, tall: tall * (size.upright ? 1.32 : size.low ? 0.9 : 1), yaw: small.id === 'wafer' ? 0.42 : mix(0.42, 0.24, p / last), pitch: small.id === 'wafer' ? 0.36 : small.id === 'source' ? 0.16 : mix(0.06, stop > entry && facing(stop).y < 0 ? -0.2 : 0.2, near * (state.playing ? 0.45 : 1)), x: size.upright ? 0.5 : 0.62, y: aim, fov: 34, pace: state.playing ? 2.6 : 3.2, turn: [0.75, 0.4, 0.8] as const, near: [-0.8, 1.2] as const }
     },
     update(delta: number, camera: PerspectiveCamera) {
       clock = (clock + delta) % 512; beam.uniforms.uClock!.value = clock; eye.copy(camera.position)

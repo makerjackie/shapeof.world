@@ -1,8 +1,10 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useEffectEvent, type RefObject } from 'react'
 import type { Control } from './places'
 
 /** Drag turns the picture, wheel and two fingers bring it closer, a tap acts, and where there is something to draw on a finger draws. */
-export function useStage(stage: RefObject<HTMLDivElement | null>, control: RefObject<Control>) {
+export function useStage(stage: RefObject<HTMLDivElement | null>, control: RefObject<Control>, pull?: () => void) {
+  const comparing = useEffectEvent(() => Boolean(pull))
+  const act = useEffectEvent((x: number, y: number) => { if (pull) pull(); else control.current.tap(x, y) })
   useEffect(() => {
     const target = stage.current; if (!target) return
     const fingers = new Map<number, { x: number; y: number }>(); let apart = 0, moved = 0, drawing = false
@@ -12,16 +14,17 @@ export function useStage(stage: RefObject<HTMLDivElement | null>, control: RefOb
     const move = (event: PointerEvent) => {
       const before = fingers.get(event.pointerId); if (!before) return
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY }); moved += Math.hypot(event.clientX - before.x, event.clientY - before.y)
+      if (comparing()) return
       if (drawing) { control.current.draw(...at(event), 'move'); return }
       if (fingers.size === 1) control.current.turn((event.clientX - before.x) * 0.0052, (event.clientY - before.y) * 0.0052)
       else { const wide = spread(); if (apart > 0 && wide > 0) control.current.zoom(Math.log(wide / apart)); apart = wide }
     }
-    const up = (event: PointerEvent) => { const here = fingers.delete(event.pointerId); apart = spread(); if (drawing && here) { control.current.draw(...at(event), 'up'); drawing = false } else if (here && moved < 7 && event.type === 'pointerup') control.current.tap(...at(event)) }
-    const wheel = (event: WheelEvent) => { event.preventDefault(); control.current.zoom(Math.max(-0.12, Math.min(0.12, -event.deltaY * (event.deltaMode === 1 ? 18 : 1) * (event.ctrlKey ? 0.006 : 0.0011)))) }
+    const up = (event: PointerEvent) => { const here = fingers.delete(event.pointerId); apart = spread(); if (drawing && here) { control.current.draw(...at(event), 'up'); drawing = false } else if (here && moved < 7 && event.type === 'pointerup') act(...at(event)) }
+    const wheel = (event: WheelEvent) => { event.preventDefault(); if (comparing()) return; control.current.zoom(Math.max(-0.12, Math.min(0.12, -event.deltaY * (event.deltaMode === 1 ? 18 : 1) * (event.ctrlKey ? 0.006 : 0.0011)))) }
     const key = (event: KeyboardEvent) => {
       const on = event.target as Element; if (on.closest('input, button, [role="slider"], [role="dialog"], a')) return
-      if (event.key === ' ') { event.preventDefault(); control.current.tap(0, 0) }
-      if (!event.key.startsWith('Arrow')) return
+      if (event.key === ' ') { event.preventDefault(); act(0, 0) }
+      if (comparing() || !event.key.startsWith('Arrow')) return
       control.current.turn(event.key === 'ArrowLeft' ? 0.08 : event.key === 'ArrowRight' ? -0.08 : 0, event.key === 'ArrowUp' ? 0.08 : event.key === 'ArrowDown' ? -0.08 : 0)
     }
     target.addEventListener('pointerdown', down); target.addEventListener('pointermove', move); target.addEventListener('pointerup', up); target.addEventListener('pointercancel', up); target.addEventListener('wheel', wheel, { passive: false }); window.addEventListener('keydown', key)

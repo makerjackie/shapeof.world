@@ -1,17 +1,29 @@
 import * as T from 'three'
 
 export const shared = {
+  floors: { value: new Float32Array(7) },
   lamps: { value: Array.from({ length: 6 }, () => new T.Vector3()) },
   lightMap: { value: null as T.Texture | null },
   time: { value: 0 }, awake: { value: 0 },
   above: { value: new T.Vector3() }, horizon: { value: new T.Vector3() }, earth: { value: new T.Vector3() },
 }
 const decode = 'vec3 place(vec3 p) { return p * 64. - vec3(32., 8., 32.); }\nvec3 linear(vec3 c) { return c * c * (c * .305306 + .682171) + c * .012523; }\n'
+// Use the storey at the actual vertex. The basement scanner and the
+// laboratory share a lamp circuit. Their highlights must move independently.
+const floor = `
+uniform float floors[7];
+varying float dim;
+float floorAt(float y) {
+  return floors[y < -.2 ? 0 : y < 3.8 ? 1 : y < 7.5 ? 2 : y < 11.2 ? 3 : y < 14.9 ? 4 : y < 18.6 ? 5 : 6];
+}
+`
 const finish = `
+varying float dim;
 vec3 develop(vec3 c) {
   c *= .92; c = c * (1. + c / 7.8) / (1. + c);
   c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.12);
   c = pow(max(c, 0.), vec3(1. / 2.2)); c = mix(c, c * c * (3. - 2. * c), .34);
+  c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), 1.28 * dim) * (1. - dim);
   return c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;
 }
 `
@@ -31,9 +43,9 @@ vec3 glowOf(int tag) {
 /** Walls and floors: three lights are stored in one picture (this storey's lamps, the nurses' lamp, the sky). */
 export function shellMaterial() {
   return new T.ShaderMaterial({
-    uniforms: { lamps: shared.lamps, lightMap: shared.lightMap },
-    vertexShader: `attribute vec3 tint; attribute vec2 tag; varying vec2 at; varying vec3 colour; varying vec3 lamp; varying float cut; uniform vec3 lamps[6]; ${decode}
-void main() { vec3 p = place(position); at = vec2(uv.x, 1. - uv.y); colour = linear(tint); lamp = lamps[int(tag.y + .5)]; cut = tag.x; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+    uniforms: { floors: shared.floors, lamps: shared.lamps, lightMap: shared.lightMap },
+    vertexShader: `${floor} attribute vec3 tint; attribute vec2 tag; varying vec2 at; varying vec3 colour; varying vec3 lamp; varying float cut; uniform vec3 lamps[6]; ${decode}
+void main() { vec3 p = place(position); at = vec2(uv.x, 1. - uv.y); colour = linear(tint); lamp = lamps[int(tag.y + .5)]; cut = tag.x; dim = floorAt(p.y); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
     fragmentShader: `uniform sampler2D lightMap; varying vec2 at; varying vec3 colour; varying vec3 lamp; varying float cut; ${glow} ${finish}
 void main() {
   vec3 m = pow(texture2D(lightMap, at).rgb, vec3(2.2));
@@ -45,12 +57,12 @@ void main() {
 }
 export function propsMaterial() {
   return new T.ShaderMaterial({
-    uniforms: { lamps: shared.lamps },
-    vertexShader: `attribute vec3 tint; attribute vec3 lit; attribute float lamp; attribute float tag; varying vec3 colour; ${decode} ${glow}
+    uniforms: { floors: shared.floors, lamps: shared.lamps },
+    vertexShader: `${floor} attribute vec3 tint; attribute vec3 lit; attribute float lamp; attribute float tag; varying vec3 colour; ${decode} ${glow}
 void main() {
   vec3 p = place(position), m = pow(lit, vec3(2.2));
   colour = tag > .5 ? glowOf(int(tag + .5)) : linear(tint) * (m.r * lamps[int(lamp + .5)] + m.g * lamps[2] + m.b * lamps[5]);
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+  dim = floorAt(p.y); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`,
     fragmentShader: `varying vec3 colour; ${finish} void main() { gl_FragColor = vec4(develop(colour), 1.); }`,
   })
@@ -59,8 +71,8 @@ void main() {
 export function peopleMaterial() {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { lamps: shared.lamps, time: shared.time },
-    vertexShader: `attribute float limb; attribute vec3 bend; attribute float part;
+    uniforms: { floors: shared.floors, lamps: shared.lamps, time: shared.time },
+    vertexShader: `${floor} attribute float limb; attribute vec3 bend; attribute float part;
 attribute vec3 spot; attribute vec4 turn; attribute vec4 pose; attribute vec3 coat; attribute vec3 hair; attribute vec3 lit; attribute float lamp;
 varying vec3 colour; varying vec3 facing; uniform vec3 lamps[6]; uniform float time;
 vec2 spin(vec2 q, float a) { float c = cos(a), s = sin(a); return vec2(q.x * c + q.y * s, q.y * c - q.x * s); }
@@ -89,19 +101,19 @@ void main() {
   vec3 light = lit.x * lamps[int(lamp + .5)] + lit.y * lamps[2] + lit.z * lamps[5];
   float top = n.y * .5 + .5, low = smoothstep(-.1, .8, p.y);
   colour = a * light * (.34 + .74 * top + .16 * max(0., n.z)) * mix(.62, 1., low) * 1.12;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p + spot, 1.);
+  dim = floorAt(spot.y + 1.); gl_Position = projectionMatrix * viewMatrix * vec4(p + spot, 1.);
 }`,
     fragmentShader: `varying vec3 colour; ${finish} void main() { gl_FragColor = vec4(develop(colour), 1.); }`,
   })
 }
 export function trolleyMaterial() {
   return new T.ShaderMaterial({
-    uniforms: { lamps: shared.lamps },
-    vertexShader: `attribute vec3 tint; attribute vec3 spot; attribute vec3 lit; attribute float lamp; varying vec3 colour; uniform vec3 lamps[6]; ${decode}
+    uniforms: { floors: shared.floors, lamps: shared.lamps },
+    vertexShader: `${floor} attribute vec3 tint; attribute vec3 spot; attribute vec3 lit; attribute float lamp; varying vec3 colour; uniform vec3 lamps[6]; ${decode}
 void main() {
   vec3 p = position * 4. - 2., n = normalize(normal), light = lit.x * lamps[int(lamp + .5)] + lit.y * lamps[2] + lit.z * lamps[5];
   colour = linear(tint) * light * (.36 + .74 * (n.y * .5 + .5)) * mix(.5, 1., smoothstep(0., .7, p.y)) * 1.1;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p + spot, 1.);
+  dim = floorAt(spot.y + 1.); gl_Position = projectionMatrix * viewMatrix * vec4(p + spot, 1.);
 }`,
     fragmentShader: `varying vec3 colour; ${finish} void main() { gl_FragColor = vec4(develop(colour), 1.); }`,
   })

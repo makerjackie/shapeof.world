@@ -70,7 +70,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
   const hold = useRef<number | null>(still ? null : span?.[1] ?? null)
   const settle = useRef(span && !still ? .8 : 0), elapsed = useRef(0)
   const ramp = useRef<{ from: number; to: number; seconds: number } | null>(null)
-  const here = mode === 'open' ? step : mode === 'signal' ? wave : mode === 'follow' ? legAt(now.place) : mode === 'rate' ? 'rate' : surface ? 'surface' : 'front'
+  const here = mode === 'open' ? step : mode === 'signal' ? wave : mode === 'follow' ? trip.current.leg ?? legAt(now.place) : mode === 'rate' ? 'rate' : surface ? 'surface' : 'front'
 
   view.current.tracking = mode === 'follow'
   view.current.open = mode === 'open' ? free ? cut : 1 : 0
@@ -79,6 +79,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
   view.current.focus = !checking ? null : picked === 'mitral' || picked === 'aortic' ? picked : 'both'
   view.current.blood = checking ? .75 : mode === 'follow' || (mode === 'open' && !free) ? 1 : free ? .4 : 0
 
+  const caption = now.place === 'body' && now.share < trip.current.arteryEnd ? 'aorta' : now.place
   const frozen: ShareState = checking ? { still: 1, ms: Math.round(now.part * 100) / 100, marks }
     : !running ? { still: 1, ms: Math.round(now.part) } : {}
   if (picked) frozen.pin = picked
@@ -87,7 +88,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
     : free ? `${tx('剖开')} ${Math.round(cut * 100)}%`
     : mode === 'signal' && !running ? `${tx('心电图')} · ${(now.part / 1000).toFixed(2)} ${tx('秒')}`
     : told ? tx(told.title)
-    : mode === 'follow' ? tx(TRIP[now.place].title)
+    : mode === 'follow' ? tx(TRIP[caption].title)
     : mode === 'beat' && surface ? tx(PINS.coronary.name)
     : `${mode === 'rate' ? rate : REST} ${tx('次/分')}`
   useShareableState({
@@ -188,14 +189,22 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
     play(WAVE[id].span?.(NORMAL), .72)
   }
   const follow = (place: Leg, continuous = false) => {
-    enter('follow')
     const p = trip.current
+    // A quick Next from the left atrium used to skip the entire arch.
+    // Show the last part of ejection before following the descending aorta.
+    const onward = mode === 'follow' && place === 'body' && legAt(p.place) === 'la'
+    if (!onward) enter('follow')
     p.seek = null
-    p.place = p.jump = place
+    if (onward && p.place === 'aorta') p.jump = null
+    else if (onward) {
+      p.place = 'lv'
+      p.jump = 'aorta'
+      view.current.ms = NORMAL.eject - 40
+    } else p.place = p.jump = place
     p.leg = continuous ? null : place
     p.done = false
-    setNow(n => ({ ...n, place }))
-    play(undefined, .58)
+    setNow(n => ({ ...n, place: p.place }))
+    play(undefined, onward ? .36 : .58)
   }
   const sprint = () => {
     setTried(true)
@@ -317,7 +326,7 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
 
   return (
     <WorldStage id="heartbeat" label={tx('心脏跳一下')} controls={controls} shade="side">
-      <Scene view={view} trip={trip} mode={mode} resting={checking && !running} shot={shot} shotKey={mode === 'follow' ? 'follow' : here}
+      <Scene view={view} trip={trip} mode={mode} resting={!running} shot={shot} shotKey={mode === 'follow' ? 'follow' : here}
         reset={reset} spin={spin} pins={pins} picked={picked} pinName={name} onPick={inspect} onTick={tick} />
 
       {here === 'front' && <WorldTitle key={here} opening kicker={tx('静息时，每分钟 70 次')} title={tx('心脏跳一下')}
@@ -353,11 +362,11 @@ function Heartbeat({ controls }: { controls: ExperienceControls }) {
 
       {mode === 'follow' && (
         <>
-          <WorldTitle key="follow" kicker={tx('跟着一个红细胞')} title={tx(TRIP[now.place].title)} text={tx(TRIP[now.place].text)}>
+          <WorldTitle key="follow" kicker={tx('跟着一个红细胞')} title={tx(TRIP[caption].title)} text={tx(TRIP[caption].text)}>
             <Action outline icon={ArrowsClockwise} onClick={() => follow('ra', true)}>{tx('连看一圈')}</Action>
           </WorldTitle>
           <Transport label={tx('这一圈走到哪')} value={now.share} onChange={seek} start={tx('回心脏')} end={tx('到全身')}
-            playing={running} onPlay={toggle} playLabel={playLabel} note={tx('红细胞已放大 · 蓝光表示氧少，血仍是红色')} />
+            playing={running} onPlay={toggle} playLabel={playLabel} note={tx(caption === 'aorta' || caption === 'lv' ? '红细胞已放大 · 主动脉剖面示意' : '红细胞已放大 · 蓝光表示氧少，血仍是红色')} />
         </>
       )}
 

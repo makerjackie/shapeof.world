@@ -46,7 +46,7 @@ export function capillaries(curve: T.CatmullRomCurve3, bed: Bed, roots: Roots) {
   }
 
   function tube(line: Vertex[], identity: number) {
-    const sides = line[0].radius > 1.8 ? 10 : 6
+    const sides = line[0].radius > 1.8 ? 10 : line[0].radius < .5 ? 5 : 6
     const first = points.length / 3
     const u = new T.Vector3(), v = new T.Vector3(), tangent = new T.Vector3(), normal = new T.Vector3()
     for (let k = 0; k < line.length; ++k) {
@@ -132,8 +132,11 @@ export function capillaries(curve: T.CatmullRomCurve3, bed: Bed, roots: Roots) {
       const a = seed(1000 + i) * TAU + TAU * j / 3
       const along = vec(Math.sin(a), Math.cos(a), Math.sin(a * 2.6))
       const line: Vertex[] = []
-      for (let k = 0; k <= 18; ++k) {
-        const u = k / 18, at = T.MathUtils.lerp(start[0][7], start[1][7], u)
+      // The tiny loops fill only a few pixels. Keep their bends, not
+      // the radial and longitudinal density of the parent vessels.
+      const segments = 9
+      for (let k = 0; k <= segments; ++k) {
+        const u = k / segments, at = T.MathUtils.lerp(start[0][7], start[1][7], u)
         const p = point(at).add(vec(delta.x, delta.y, delta.z))
         const bend = i === 0 && j === 0 ? 0 : Math.sin(u * Math.PI)
         p.addScaledVector(along, bend * (3.5 + 1.25 * Math.sin(u * TAU * 1.3 + i)))
@@ -162,7 +165,7 @@ export function vesselWall(bed: Bed, flow: { value: number }, roots: Roots) {
       uLast: { value: roots.last.squeeze }, uLastKick: { value: roots.last.kick },
       uFlow: flow, uRate: { value: lung ? .075 / 190 : .12 / 380 },
       uExchange: { value: lung ? new T.Vector2(60 / 190, 125 / 190) : new T.Vector2(200 / 380, 280 / 380) },
-      uLung: { value: lung ? 1 : 0 },
+      uLung: { value: lung ? 1 : 0 }, uBackground: { value: 0 },
     },
     vertexShader: `
 attribute vec4 at;
@@ -182,7 +185,7 @@ void main() {
     fragmentShader: `
 varying vec2 vAt;
 varying vec3 vNormal, vEye;
-uniform float uFlow, uRate, uLung;
+uniform float uFlow, uRate, uLung, uBackground;
 uniform vec4 uCut;
 uniform vec2 uExchange;
 void main() {
@@ -207,7 +210,7 @@ void main() {
     float offset = .19 * (1. - smoothstep(.82, .915, uCut.z));
     fade = smoothstep(-.115, -.015, vAt.x - offset) * (1. - smoothstep(1.11, 1.18, vAt.x));
   }
-  gl_FragColor = vec4(colour * fade, 1.);
+  gl_FragColor = vec4(colour * fade * (1. - uBackground), 1.);
 }`,
   })
 }

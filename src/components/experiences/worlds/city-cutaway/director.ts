@@ -210,7 +210,7 @@ export class Director {
     const shot=id==='street'?opening(this.age,this.aspect,reduced):id==='slice'&&!p.detail?descent(this.depth,this.aspect):target(p,this.aspect)
     this.view=this.orbit??(transitioning && this.leg?travelling(this.from,shot,this.leg,this.travel):shot)
     const f:Frame={
-      stage:id,visit:p.visit,time:this.time,distance:this.distance,train:this.train,action:this.action,
+      stage:id,watching:watchpoint(p),still:reduced,visit:p.visit,time:this.time,distance:this.distance,train:this.train,action:this.action,
       layer:id==='slice'?floorAt(this.depth).layer:undefined,metres:floorAt(this.depth).metres,
       rain:this.rain,pump,gravity,slow:this.slow,tide:this.tide,
       fill:wet?response.fullness:.16,blocked:this.blocked,rise:this.barrier,live,rush,

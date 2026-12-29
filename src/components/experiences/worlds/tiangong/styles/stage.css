@@ -1085,8 +1085,18 @@ dialog[open]{animation:appear .2s ease-out}
 #joinAsk button:not(.action),#joinEnd button:not(.action){min-height:48px;padding:0 22px;border-radius:30px;border:1px solid var(--rule);background:#0a1522d9}
 #joinHint{padding:11px 22px;border-radius:30px;background:#0a1522d9;border:1px solid var(--accent);color:var(--accent);font-size:15px;font-weight:600}
 #history.joining h2{text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
-#joinGrip{position:absolute;left:-29px;top:-29px;width:58px;height:58px;border:2px solid var(--accent);border-radius:50%;background:#0a152259;pointer-events:none}
+@container (max-width:410px){
+ #joinEnd{gap:8px}
+ #joinEnd button:not(.action),#joinEnd .action{padding-inline:11px;gap:7px}
+}
+@container (min-width:721px) and (max-height:510px) and (max-width:1180px){
+ #history.joining ~ #modes{left:calc(50% - 53px);max-width:calc(100cqw - 140px)}
+ #history.joining ~ #modes button{width:min(16cqw,136px);padding-inline:5px;letter-spacing:0}
+}
+#joinGrip{--handle:1.6;will-change:transform;filter:drop-shadow(0 1px 2px #030912ea);position:absolute;left:-29px;top:-29px;width:58px;height:58px;border:2px solid var(--accent);border-radius:50%;background:#0a152259;pointer-events:none}
 #joinGrip[hidden]{display:none}
+@container (max-width:720px) or (max-aspect-ratio:9/10){#joinGrip{--handle:1.22}}
+@container (max-height:510px) and (orientation:landscape){#joinGrip{--handle:1.15}}
 #joinGrip::after{content:'';position:absolute;left:66px;top:50%;width:30px;height:2px;margin-top:-1px;background:var(--accent)}
 #joinGrip::before{content:'';position:absolute;left:87px;top:50%;width:9px;height:9px;margin-top:-6px;border:solid var(--accent);border-width:2px 2px 0 0;transform:rotate(45deg)}
 @container (max-height:510px) and (orientation:landscape){#joinBar{bottom:calc(var(--rail) + 60px)}}

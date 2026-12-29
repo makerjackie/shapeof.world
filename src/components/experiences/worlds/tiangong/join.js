@@ -3,6 +3,7 @@
 // Sources and what is exaggerated: SOURCE.md, "亲手接一次".
 import {$,icon} from './ui.js'
 import {clamp,pi} from './kit.js'
+import {joinFraming} from './join-framing.js'
 
 const words={
  ask:['问天来了，接在哪儿？','它要长住在天和的侧面。直接从侧面接上去，行不行？'],
@@ -19,6 +20,14 @@ const hints={turnW:'按住圆圈，顺着箭头拖',turnM:'按住圆圈，顺着
 /** Timeline positions used here: 1 Wentian in front, 2 at the side, 3 Mengtian in front, 4 the T. */
 export function joining(tour,wake){
  let at='',value=0,side=null,whirl=0,speed=0,clock=0
+ let framing,frameWidth,frameHeight
+ function frame(width,height,small,lateral){
+  if(!framing||width!==frameWidth||height!==frameHeight){
+   framing=joinFraming(width,height,small,lateral)
+   frameWidth=width;frameHeight=height
+  }
+  return framing(at,value,side,clock)
+ }
  function say(next){
   at=next;clock=0
   const [head,text]=words[at]
@@ -84,16 +93,13 @@ export function joining(tour,wake){
   const now=start?.06:clamp(value-low,.06,.8)
   return [tip(now),tip(now+.05),.05]
  }
- return {begin,end,turn,update,swing,
+ return {begin,end,turn,update,swing,frame,
   /** The hand that finished a turn must not go on to spin the camera. */
   get busy(){return at==='side'||at==='front'||at==='come'||at==='done'&&clock<1},
   get active(){return !!at},get moving(){return !!at&&!['ask','turnW','turnM','done'].includes(at)},
   get stage(){return at},get value(){return value},
   view(assembly){
-   // Seen low over the day side, like the opening picture.
-   const near=value<2.02?.84:.92,seat={pitch:.64,yaw:.4}
-   if(at==='ask'||at==='side'||at==='spin')return {...assembly(1),...seat,range:assembly(1).range*near,side,wt:1,mt:-1,ships:false,whirl}
-   const phase=assembly(value)
-   return {...phase,...seat,range:phase.range*near,ships:false,depart:-1}
+   if(at==='ask'||at==='side'||at==='spin')return {...assembly(1),side,wt:1,mt:-1,ships:false,whirl}
+   return {...assembly(value),ships:false,depart:-1}
   }}
 }

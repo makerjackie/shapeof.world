@@ -96,3 +96,6 @@ export const photons = (millijoules: number, wave: number) => millijoules * 1e-3
 
 /* ---- How thin is thin: metres ---- */
 export const sizes = { finger: 1.6e-2, chip: 1e-2, hair: 7e-5, cell: 7.8e-6, virus: 1.2e-7, line: 1.3e-8 } as const
+
+/** Compare widths, with no space between the lines. In the printed grating there is also a gap per line. */
+export const hairWidths = Math.round(sizes.hair / sizes.line / 100) * 100

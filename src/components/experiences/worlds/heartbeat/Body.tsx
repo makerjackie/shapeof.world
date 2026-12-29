@@ -58,11 +58,7 @@ export function Body({ view, simple }: { view: MutableRefObject<View>; simple: b
     beat.wave.value = beat.blood.value = beat.time.value = beat.tour.value = 0
   }, [])
   useEffect(() => {
-    if (inside) return
-    if (requested) { setInside(true); return }
-    if (limitedHeart(navigator)) return
-    const timer = setTimeout(loadInside, 2500)
-    return () => clearTimeout(timer)
+    if (!inside && requested) setInside(true)
   }, [inside, requested])
   useFrame(({ frameloop, invalidate }, delta) => {
     const v = view.current, t = timesAt(v.rate), pose = poseAt(v.ms, t)
@@ -75,11 +71,14 @@ export function Body({ view, simple }: { view: MutableRefObject<View>; simple: b
     const c = beat.cut.value; opened.value = T.MathUtils.smoothstep(94 - c.w, 0, 30); upright.value = T.MathUtils.smoothstep(c.z, .55, .85)
     // Damping still has to finish if we landed directly on a held valve.
     // Stop once the remaining cut offset and blend changes are subpixel.
-    if (frameloop === 'demand' && v.ready && (
-      Math.abs(c.w - cut.open) > .0001 ||
-      Math.abs(c.x - cut.n.x) + Math.abs(c.y - cut.n.y) + Math.abs(c.z - cut.n.z) > .00001 ||
-      Math.abs(beat.blood.value - v.blood) > .0005 || beat.tour.value > .0005 || beat.wave.value > .0005
-    )) invalidate()
+    if (frameloop !== 'demand') return
+    const movingCut = !v.tracking && (
+      Math.abs(c.w - T.MathUtils.lerp(cut.closed, cut.open, v.ready ? v.open : 0)) > .0001 ||
+      Math.abs(c.x - cut.n.x) + Math.abs(c.y - cut.n.y) + Math.abs(c.z - cut.n.z) > .00001
+    )
+    if (movingCut || (v.ready && Math.abs(beat.blood.value - v.blood) > .0005)
+      || Math.abs(beat.tour.value - Number(v.tracking)) > .0005
+      || Math.abs(beat.wave.value - Number(v.wave)) > .0005) invalidate()
   }, -4)
   return <><Outside simple={simple} />{(inside || requested) && <Suspense fallback={null}><Inside view={view} simple={simple} /></Suspense>}</>
 }
@@ -106,7 +105,7 @@ function Inside({ view, simple }: { view: MutableRefObject<View>; simple: boolea
     const [rooms, outlet, bump, grainA, grainB] = pictures.map((t, i) => dress(t, i < 2, gl)), across = { uX: { value: new T.Vector3(1, 0, 0) }, uY: { value: new T.Vector3(0, 1, 0) } }
     return {
       across, wall: insideMaterial(rooms, outlet, bump), cap: capMaterial(section, grainA, grainB, across),
-      up: counter(T.BackSide), down: counter(T.FrontSide),
+      section: counter(),
       mitral: membraneMaterial(false), tricuspid: membraneMaterial(false),
       aortic: membraneMaterial(true), pulmonary: membraneMaterial(true),
     }
@@ -132,7 +131,7 @@ function Inside({ view, simple }: { view: MutableRefObject<View>; simple: boolea
   return <group ref={group} visible={false}>
     <mesh geometry={inner} material={kit.wall} frustumCulled={false} />
     {VALVES.map(v => <mesh key={v} geometry={all.get(v)} material={kit[v]} frustumCulled={false} />)}
-    {[skin, inner].flatMap((g, i) => [kit.up, kit.down].map((m, j) => <mesh key={`${i}${j}`} geometry={g} material={m} renderOrder={1} frustumCulled={false} />))}
+    {[skin, inner].map((g, i) => <mesh key={i} geometry={g} material={kit.section} renderOrder={1} frustumCulled={false} />)}
     <Blood view={view} simple={simple} sheet={SHEET} section={section} across={kit.across} />
     <mesh geometry={SHEET} material={kit.cap} renderOrder={2} frustumCulled={false} />
   </group>

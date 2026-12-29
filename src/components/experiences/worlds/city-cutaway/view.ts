@@ -12,26 +12,27 @@ const wide: Record<StepId, View> = {
   street: [3.4, 1.5, -8, -.44, .30, 88, 211],
   slice: [2, -5.6, 4, -.14, .13, 45, 92],
   lamp: [4, 10.6, 2, -.30, .20, 22, 52],
-  tap: [-6, 6.8, 9, -.34, .13, 12.4, 15],
+  tap: [-6, 6.5, 9, -.34, .13, 14.1, 15],
   pile: [-37, 1.6, 4, .30, .13, 58, 62],
   metro: [5, -7.8, 5, -.30, .11, 30, 58],
-  storm: [4.6, 7.2, 7.6, -.40, .30, 11.4, 15],
-  tide: [60, 6.2, 7, .34, .15, 17, 25],
+  storm: [4.6, 6.68, 7.6, -.40, .35, 14.2, 15],
+  tide: [60, 5.75, 7, .34, .15, 18.5, 25],
   outfall: [32, 3.4, 2, .30, .20, 38, 92],
-  return: [15, 4, -8, .40, .32, 86, 204],
+  return: [8, 4, -8, .40, .32, 86, 218],
 }
 /** An upright phone shows a slice of the same picture, not a smaller one. */
 const tall: Record<StepId, View> = {
-  street: [-31, -1.5, 0, -.42, .20, 70, 57],
-  slice: [-33, -6.4, 6, -.10, .10, 58, 34],
+  street: [-31, 2.2, 0, -.42, .20, 139, 58],
+  slice: [4.2, -6.4, 6, -.10, .10, 58, 34],
   lamp: [6.4, 9.8, 4, -.26, .16, 24, 19],
-  tap: [-6.6, 7.7, 9, -.30, .11, 13, 9],
-  pile: [-48, 4.6, 6, .22, .10, 76, 27],
+  tap: [-6.6, 7.6, 9, -.30, .11, 21.4, 9.7],
+  // Keep the end of every pile above the depth readout.
+  pile: [-48, -4.6, 6, .22, .10, 79, 27],
   metro: [10.5, -3.6, 6, -.24, .09, 32, 25],
-  storm: [3.6, 7.1, 8, -.34, .28, 13, 7.4],
-  tide: [60.6, 6, 8, .28, .13, 20, 13.4],
+  storm: [3.2, 6.55, 8, -.34, .39, 21, 9],
+  tide: [59.1, 6.1, 8, .28, .13, 29.5, 13.5],
   outfall: [55, 4.6, 4, .30, .17, 36, 27],
-  return: [55, 7, 0, .44, .22, 70, 60],
+  return: [55, 14, 0, .44, .22, 128, 60],
 }
 const closer: Partial<Record<StepId, View>> = {
   lamp: [12.8, 10.4, 8.6, -.36, .12, 6.4, 7],
@@ -48,6 +49,8 @@ const gateView: View = [-14.4, 10.8, 8.2, .66, .30, 7.6, 10.4]
 export type ViewState = { step:StepId; detail:boolean; acted:boolean }
 export function viewFor({ step, detail }: ViewState, aspect=1.6): View {
   if (detail && closer[step]) return closer[step]
+  // Short screens need room below the pile tips for the chapter bar.
+  if (aspect>1.65 && step==='pile') return blend(wide.pile,[-37,-3,4,.30,.13,62,62],smooth(1.65,1.88,aspect))
   const f=smooth(.8,1.12,aspect)
   return f<=0?tall[step]:f>=1?wide[step]:blend(tall[step],wide[step],f)
 }
@@ -61,7 +64,7 @@ export function opening(t:number, aspect:number, still:boolean): View {
   const at=[...viewFor({step:'street',detail:false,acted:false},aspect)] as View
   if (still) return at
   const f=smooth(0,11,t)
-  at[3]+=mix(-.17,.05,f)+.02*Math.sin(t*.19)
+  at[3]+=mix(-.17,.05,f)+.02*Math.sin(Math.min(t,11)*.19)
   at[4]+=mix(.06,0,f)
   at[5]*=mix(1.07,1,f); at[6]*=mix(1.07,1,f)
   return at
@@ -69,7 +72,13 @@ export function opening(t:number, aspect:number, still:boolean): View {
 /** Walking down: the lens sinks a little with the reader. */
 export function descent(depth:number, aspect:number): View {
   const at=[...viewFor({step:'slice',detail:false,acted:false},aspect)] as View
-  at[1]+=mix(2.6,-2.4,depth)
+  // An upright frame cannot contain both the eastern rain pipe and the
+  // western piles. Follow the cut face west only once we pass the pipe.
+  const upright=1-smooth(.8,1.12,aspect)
+  at[0]-=44.2*smooth(.53,.93,depth)*upright
+  // Keep the exposed bedrock above the transport on phones.
+  const clearance=2.8*upright+7.6*smooth(1.61,1.78,aspect)
+  at[1]+=mix(2.6,-2.4,depth)-clearance*smooth(.74,1,depth)
   at[4]+=mix(.10,-.03,depth)
   return at
 }
@@ -80,7 +89,7 @@ export function journey(a:View, b:View):Leg {
   const mid=blend(a,b,.5)
   mid[5]=Math.max(mid[5],Math.min(d*.42+3,64))
   mid[6]=Math.max(mid[6],Math.min(d*.6+2,96))
-  return {via:mid, seconds:.95+Math.min(1.1,d*.014)+Math.min(.4,Math.abs(a[5]-b[5])*.012)}
+  return {via:mid, seconds:Math.min(1.6,.95+d*.01+Math.abs(a[5]-b[5])*.006)}
 }
 export function travelling(from:View, to:View, leg:Leg, t:number): View {
   const f=smooth(0,leg.seconds,t)

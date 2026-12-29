@@ -118,7 +118,8 @@ function Hospital({ controls }: { controls: ExperienceControls }) {
             <RoomView story={story} setStory={setStory} audio={audio} sound={sound} toggle={toggle} bindShow={show => { roomShow.current = show }} back={() => go('rooms')} reset={() => go(stop)} />
           </Suspense>
         ) : <>
-          <Building tick={tick} label={tx('一座剖开的医院，从地下的 CT 室到楼顶')} failed={tx('这座医院没能加载出来。请刷新页面再试。')} picked={open && typeof open === 'object' && 'person' in open ? open.person : null}
+          <Building snapshot={at} tick={tick} label={tx('一座剖开的医院，从地下的 CT 室到楼顶')} failed={tx('这座医院没能加载出来。请刷新页面再试。')} picked={open && typeof open === 'object' && 'person' in open ? open.person : null}
+            pickedDoor={open && typeof open === 'object' && 'door' in open ? open.door : undefined}
             trail={at.stop === 'morning' && done ? at.change : null}
             waits={[tx('候诊') + ' ' + span(usual.toBay - DESK), tx('等床') + ' ' + span(usual.toBed)]} doors={at.stop === 'rooms' ? doors.map(d => ({ id: d.id, label: tx(d.title), floor: d.floor, x: d.x, y: d.y })) : []}
             onView={view => write({ ...night.current, view })} onReset={() => go(at.stop)} onDoor={id => { audio.cue('door'); setOpen({ door: id as Door }) }}
