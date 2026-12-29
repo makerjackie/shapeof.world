@@ -30,6 +30,8 @@ function spread(list: number[][], least: number) {
     })
   }
 }
+/** Half a turn, so that the exchanged amino acids, both on the back of the molecule as it is filed, look at the eye. */
+const FACING = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI + 0.3)
 /** The way all fibres here run. */
 export const SLANT = 0.32
 
@@ -89,8 +91,8 @@ export class Packed {
     // While it is being put together it turns from the way it hung to its own.
     this.one.forEach((m, i) => {
       m.visible = show && (i === 0 || j > 0.1); if (!m.visible) return; const half = i < 3 ? 0 : 1, kind = i % 3, s = this.a.copy(D[half]).toward(O[half], 1 - U.uTight.value), v = this.p.set(0, 0, 0)
-      if (kind) { const off = 1 - (half ? 1 : mate); v.set(-14 * off, 7 * off + (kind === 2 ? 5 * off : 0), 7 * off) } if (half) v.add(this.w.set(20, 5, 8).multiplyScalar(1 - pair))
-      s.p.add(v); const whole = this.whole.setFromAxisAngle(this.w.set(0.2, 1, 0.1).normalize(), Math.sin(time * 0.3) * 0.25 * soft(j * 2 - 1)), start = soft(j / 0.55); this.turned.copy(this.lay).slerp(whole, start); s.q.premultiply(this.turned); s.p.sub(this.w.copy(this.middle).multiplyScalar(1 - pair)).applyQuaternion(this.turned).add(this.w.copy(from).multiplyScalar(1 - soft(j))); s.matrix(m.matrix); m.matrixWorldNeedsUpdate = true
+      if (kind) { const off = 1 - (half ? 1 : mate); v.set(14 * off, 7 * off + (kind === 2 ? 5 * off : 0), -7 * off) } if (half) v.add(this.w.set(-20, 5, -8).multiplyScalar(1 - pair))
+      s.p.add(v); const whole = this.whole.setFromAxisAngle(this.w.set(0.2, 1, 0.1).normalize(), Math.sin(time * 0.3) * 0.25 * soft(j * 2 - 1)).multiply(FACING), start = soft(j / 0.55); this.turned.copy(this.lay).slerp(whole, start); s.q.premultiply(this.turned); s.p.sub(this.w.copy(this.middle).multiplyScalar(1 - pair)).applyQuaternion(this.turned).add(this.w.copy(from).multiplyScalar(1 - soft(j))); s.matrix(m.matrix); m.matrixWorldNeedsUpdate = true
     })
   }
   private p = new T.Vector3(); private w = new T.Vector3(); private a = new Spot(); private whole = new T.Quaternion(); private turned = new T.Quaternion()

@@ -77,6 +77,8 @@ export class Theatre {
   private exchanged(): [number, string] { const { change, step, at } = this.live, i = change?.at ?? (step === 'free' ? at : THE_ONE); return [START + i + 1, letterAt(i, change)] }
   /** The part of the page the molecules get at this step. */
   private share() { const { step } = this.live, { tall, low } = this.frame; return step === 'make' ? 1 : step === 'swap' ? tall ? 0.43 : 0.48 : step === 'free' ? tall || low ? 0 : 0.48 : 0 }
+  /** A small phone held upright: the words reach far down there. */
+  private get short() { return this.frame.tall && this.frame.height < 700 }
   private get close() { return this.live.step === 'open' || this.live.step === 'swap' || this.live.step === 'free' }
   /** Goes to the step that `live` names by now. */
   go(was: StepId) {
@@ -104,9 +106,9 @@ export class Theatre {
       { u: 1.82, view: () => { const [x, y, z] = ride(1.82, 0); return { yaw: 0.35, pitch: 0.14, far: tall() ? 150 : 104, at: [mix(x, YARD[0], 0.55), mix(y, YARD[1] + 4, 0.55), mix(z, YARD[2], 0.55)], fov: 44, x: side(0.08), y: 0.02 } } },
       { u: 2, view: () => ({ yaw: 0.1, pitch: 0.08, far: tall() ? 60 : 36, at: yard(0, tall() ? 1 : 1.6, -2), fov: 42, x: side(0.12), y: tall() ? 0.04 : low() ? -0.02 : 0 }) },
       { u: 3, view: () => ({ yaw: -0.3, pitch: -0.06, far: tall() ? 46 : low() ? 32 : 28, at: yard(0, -1, -2), fov: 42, x: side(0.14), y: tall() ? 0 : -0.04 }) },
-      { u: 3.14, view: () => ({ yaw: 0.2, pitch: 0.05, far: 27, at: yard(0, 13, 1), fov: 42, x: side(0.1), y: 0 }) },
+      { u: 3.14, view: () => ({ yaw: 0.2, pitch: 0.05, far: 27, at: yard(0, 13, 1), fov: 42, x: side(low() ? 0.22 : 0.1), y: 0 }) },
       // With the chain on its way up, and round it while the others arrive.
-      ...[[3.24, 0.24, 19], [3.29, 0.24, 15], [3.33, 0.18, 14.5], [3.37, 0.1, 15], [3.41, 0.04, 17], [3.45, 0, 21]].map(([u, yaw, far]) => ({ u, view: () => { const c = this.followed(u); return { yaw, pitch: 0.08, far: tall() ? far * 1.35 : far, at: [c.x, c.y, c.z], fov: 42, x: side(0.08), y: tall() ? 0.04 : 0 } as View } })),
+      ...[[3.24, 0.24, 19], [3.29, 0.24, 15], [3.33, 0.18, 14.5], [3.37, 0.1, 15], [3.41, 0.04, 17], [3.45, 0, 21]].map(([u, yaw, far]) => ({ u, view: () => { const c = this.followed(u); return { yaw, pitch: 0.08, far: far * (tall() ? 1.35 : low() ? 1.3 : 1), at: [c.x, c.y, c.z], fov: 42, x: side(low() ? 0.26 : 0.08), y: this.short ? 0.12 : tall() ? 0.04 : low() ? 0.08 : 0 } as View } })),
       { u: 3.54, view: () => ({ yaw: 0, pitch: 0.04, far: 48, at: float(0, 0, 0), fov: 42, x: side(0.06), y: 0 }) },
       ...[0, 1, 2, 3, 4, 5].map(i => ({ u: 3.7 + i * 0.06, view: () => {
         // Pulling back from a fibre to the whole vessel: the farther away, the more the middle moves over to the vessel's own.
@@ -136,7 +138,7 @@ export class Theatre {
     const s = this.q.copy(STAR).sub(CORE).multiplyScalar(1000).add(AFLOAT), at: [number, number, number] = [s.x, s.y, s.z]
     if (step === 'open') return { yaw: -0.1, pitch: 0.06, far: tall ? 42e3 : 25e3, at: [s.x, s.y + (tall ? 0 : 500), s.z], fov: 42, x: tall ? 0 : 0.17, y: tall ? 0.13 : 0.02 }
     if (step === 'swap') return { yaw: -0.06, pitch: 0.05, far: tall ? 43e3 : 25e3, at, fov: 42, x: tall ? 0 : 0.25, y: tall ? -0.1 : low ? 0 : 0 }
-    const short = tall && this.frame.height < 700; return { yaw: -0.06, pitch: 0.05, far: tall ? short ? 60e3 : 47e3 : low ? 34e3 : 27e3, at, fov: 42, x: tall ? 0 : low ? 0.24 : 0.25, y: tall ? short ? 0.08 : -0.03 : low ? 0.06 : -0.06 }
+    const { short } = this; return { yaw: -0.06, pitch: 0.05, far: tall ? short ? 66e3 : 47e3 : low ? 34e3 : 27e3, at, fov: 42, x: tall ? 0 : low ? 0.24 : 0.25, y: tall ? short ? 0 : -0.03 : low ? 0.06 : -0.06 }
   }
   private eye(): View { return this.leaving >= 0 ? this.aim(this.u) : this.start ? this.midway(this.start, this.near(), settle(this.come)) : this.near() }
 
