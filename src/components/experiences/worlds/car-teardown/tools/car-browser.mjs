@@ -7,6 +7,7 @@ export const origin = base.origin
 export const evidence = process.env.CAR_EVIDENCE_DIR || '.local/car-evidence'
 
 export function launchBrowser() {
+	if (process.env.CAR_BROWSER_WS) return chromium.connect(process.env.CAR_BROWSER_WS)
 	const exe = process.env.CAR_CHROMIUM
 	const args = ['--disable-background-networking', '--disable-component-update', '--no-default-browser-check', '--no-first-run', '--no-pings', '--disable-sync']
 	if (process.platform === 'darwin') args.push('--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist')

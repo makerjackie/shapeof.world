@@ -20,11 +20,34 @@ export const ROUTE = [
   ['front', 'space', '坐进驾驶席'],
   ['rear', 'space', '后排还剩多少空间？'],
   ['cargo', 'space', '放进行李'],
-  ['whole', 'space', '装回去，再出发'],
+  ['whole', 'space', '同一台电机，也能发电'],
 ] as const
 
 export type Stop = typeof ROUTE[number][0]
 export type Chapter = typeof ROUTE[number][1]
+
+// Keep every old stop addressable. A side visit appears only while it is
+// selected, so Back and Next lead to the adjacent main stops even on reload.
+export const MAIN = ['car','layers','frame','pack','inverter','motor','rotor','gears','launch','descent','compare','whole'] as const
+type Scene = Stop | 'descent' | 'compare'
+export const EXTRAS = ROUTE.filter(([id]) => !MAIN.some(step => step === id))
+export function itinerary(now: Scene): readonly Scene[] {
+  if (MAIN.some(step => step === now)) return MAIN
+  const after = ['front','rear','cargo'].includes(now) ? 'layers'
+    : ['grade','lift','brake'].includes(now) ? 'launch' : 'compare'
+  return MAIN.flatMap<Scene>(step => step === after ? [step, now] : [step])
+}
+
+export function visitStop(id: Stop, previous?: Visit, reduced = false) {
+  const s = start(id, previous)
+  // The mechanism is already in motion on arrival. No second press to see it.
+  if (id === 'rotor' || id === 'gears' || id === 'launch') experiment(s)
+  if (reduced) {
+    s.paused = true
+    if (id === 'gears') s.angle = ONE_TURN
+  }
+  return s
+}
 export const INSPIRATION = ['shell','cabin','rear','cargo','wheel','platform','pack','inverter','motor','gear','cooling','charge','front'] as const
 export type Part = typeof INSPIRATION[number]
 export const isMotor = (id:Stop) => ['inverter','motor','rotor','gears'].includes(id)

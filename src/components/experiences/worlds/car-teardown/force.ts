@@ -67,8 +67,12 @@ type Reach = {
 	hub?: readonly [number, number]
 }
 
+// Materials with the same reach can be batched. Their loads remain per instance.
+export const forceReach = new WeakMap<T.MeshStandardMaterial, Reach>()
+
 /** Teach a standard material to turn red once the push arrives. Returns the 0…1 load of this part. */
 export function carryForce(material: T.MeshStandardMaterial, { base, axis = [0, 0, 0], outward = false, soft = 0.05, hub }: Reach) {
+	if (material.onBeforeCompile === T.Material.prototype.onBeforeCompile) forceReach.set(material, { base, axis, outward, soft, hub })
 	const load = { value: 1 }
 	const uniforms = {
 		uForceLoad: load,
@@ -82,16 +86,27 @@ export function carryForce(material: T.MeshStandardMaterial, { base, axis = [0, 
 		before(shader, renderer)
 		Object.assign(shader.uniforms, forceUniforms, uniforms)
 		shader.vertexShader =
-			'varying vec3 vForceAt;\n' +
-			shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvForceAt = (modelMatrix * vec4(transformed, 1.)).xyz;')
+			'varying vec3 vForceAt;\nvarying float vForceLoad;\nuniform float uForceLoad;\n' +
+			shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+			#ifdef USE_BATCHING_COLOR
+				vForceLoad = vColor.a;
+				vColor.a = 1.;
+			#else
+				vForceLoad = uForceLoad;
+			#endif
+			#ifdef USE_BATCHING
+				vForceAt = (modelMatrix * batchingMatrix * vec4(transformed, 1.)).xyz;
+			#else
+				vForceAt = (modelMatrix * vec4(transformed, 1.)).xyz;
+			#endif`)
 		shader.fragmentShader =
-			'varying vec3 vForceAt;\nuniform float uForceFront, uForceLoad, uForceHub;\nuniform vec3 uForceColor;\nuniform vec4 uForceAxis, uForceShape;\n' +
+			'varying vec3 vForceAt;\nvarying float vForceLoad;\nuniform float uForceFront, uForceHub;\nuniform vec3 uForceColor;\nuniform vec4 uForceAxis, uForceShape;\n' +
 			shader.fragmentShader.replace(
 				'#include <metalnessmap_fragment>',
 				`#include <metalnessmap_fragment>
 				float forceAt = dot(vForceAt, uForceAxis.xyz) + uForceAxis.w + uForceShape.x * abs(vForceAt.z);
 				forceAt += uForceHub * length(vForceAt.xy - uForceShape.zw);
-				float forceLit = (1. - smoothstep(uForceFront - uForceShape.y, uForceFront, forceAt)) * uForceLoad;
+				float forceLit = (1. - smoothstep(uForceFront - uForceShape.y, uForceFront, forceAt)) * vForceLoad;
 				diffuseColor.rgb = mix(diffuseColor.rgb, uForceColor, forceLit * .96);
 				metalnessFactor = mix(metalnessFactor, .46, forceLit);
 				roughnessFactor = mix(roughnessFactor, .31, forceLit);

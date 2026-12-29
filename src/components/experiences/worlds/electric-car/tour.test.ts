@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { CAR, chargePercent, kineticWh, storedEnergyWh } from './model'
 import { description, WORDS } from './copy'
-import { advance, BAG_KG, commands, experiment, hasShow, pedal, publish, RATE, restore, ROUTE, start, type Visit } from './tour'
+import { advance, BAG_KG, commands, experiment, EXTRAS, hasShow, itinerary, MAIN, pedal, publish, RATE, restore, ROUTE, start, visitStop, type Visit } from './tour'
 
 function run(s:Visit,seconds:number,fps=60) {
   for(let i=0;i<Math.round(seconds*fps);i++) advance(s,1/fps)
@@ -309,5 +309,29 @@ describe('Electric car • shared discoveries',()=>{
     expect(road.grade).toBe(15)
     expect(road.pedal).toBe(-1)
     expect(road.skin).toBe(2)
+  })
+})
+
+describe('The short drive and its side trips',()=>{
+  it('follows the power to the wheels and back with just one braking pair',()=>{
+    expect(MAIN).toEqual(['car','layers','frame','pack','inverter','motor','rotor','gears','launch','descent','compare','whole'])
+    for(const id of MAIN) expect(itinerary(id)).toBe(MAIN)
+    expect(visitStop('rotor').open).toBe(1)
+    expect(visitStop('gears').detail).toBe(true)
+    expect(visitStop('launch').pedal).toBeGreaterThan(0)
+    expect(visitStop('gears',undefined,true)).toMatchObject({angle:2*Math.PI,paused:true})
+  })
+  it('keeps each former stop in the picker and opens its original link in place',()=>{
+    const old=['grade','lift','brake','heat','plug','front','rear','cargo']
+    expect(EXTRAS.map(([id])=>id)).toEqual(old)
+    for(const step of old) {
+      const s=restore(decodeShareState('step:'+step+',done:1,hold:1,bags:2,slide:0.05'))
+      expect(s).toMatchObject({id:step,tried:true,paused:true,bags:2,slide:.05})
+      expect(publish(s).step).toBe(step)
+      const path=itinerary(s.id), at=path.indexOf(s.id)
+      expect(at).toBeGreaterThan(0)
+      expect(MAIN).toContain(path[at+1])
+      expect(path.filter(id=>id!==s.id)).toEqual(MAIN)
+    }
   })
 })

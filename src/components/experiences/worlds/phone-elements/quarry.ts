@@ -48,7 +48,7 @@ void main() {
   gl_FragColor = vec4(haze(col + base * uLit, vP), 1.);
 }`
 const groundFragment = /* glsl */`
-varying vec3 vP; uniform sampler2D uOne, uRow; uniform vec3 uHeap; uniform vec2 uHalf; uniform float uSort, uBig;
+varying vec3 vP; uniform sampler2D uOne, uRow; uniform vec3 uHeap; uniform vec2 uHalf; uniform vec4 uFoot; uniform float uSort, uBig;
 ${skyGlsl}${surface}
 void main() {
   vec2 p = vP.xz; float far = length(p - cameraPosition.xz), near = exp(-far / 700.); vec3 a = texture2D(uRock, p * .0121).rgb, b = texture2D(uRock, p.yx * .053 + .4).rgb, c = texture2D(uRock, p * .21).rgb, w = texture2D(uRock, p * .0011).rgb;
@@ -57,7 +57,12 @@ void main() {
   vec2 q = (p - uHeap.xz) / uBig; float one = texture2D(uOne, vec2(q.x, -q.y) / uHalf.x * .5 + .5).r, row = texture2D(uRow, vec2(q.x, -q.y) / uHalf.y * .5 + .5).r; vec2 e1 = step(abs(q), uHalf.xx), e2 = step(abs(q), uHalf.yy); one = mix(1., one, e1.x * e1.y); row = mix(1., row, e2.x * e2.y);
   float open = mix(one, row, smoothstep(.35, .85, uSort)), lit = sunny(vP, vec3(0., 1., 0.)); vec3 e = normalize(cameraPosition - vP);
   vec3 col = base * (around(n) * open * open + SUNLIGHT * max(dot(n, SUN), 0.) * lit * .62) + SUNLIGHT * lit * .045 * pow(max(dot(n, normalize(e + SUN)), 0.), 18.);
-  gl_FragColor = vec4(haze(col, vP), 1.);
+  // The narrow base blocks the sky, too. The sun shadow alone has
+  // a depth bias and would leave a bright seam under the phone.
+  vec2 side = uFoot.zw, foot = p - uFoot.xy;
+  float d = length(foot - side * clamp(dot(foot, side), -3.2, 3.2));
+  float shade = 1. - .69 * exp(-max(d - .35, 0.) * 1.8);
+  gl_FragColor = vec4(haze(col * shade, vP), 1.);
 }`
 const wallFragment = /* glsl */`
 varying vec3 vP; varying float vStep;
@@ -93,7 +98,7 @@ export class Quarry {
   readonly group = new T.Group()
   readonly heap = new T.Group()
   table?: RockTable
-  readonly set = { uRock: { value: null as T.Texture | null }, uOne: { value: null as T.Texture | null }, uRow: { value: null as T.Texture | null }, uDepth: { value: null as T.Texture | null }, uFromSun: { value: new T.Matrix4() }, uDepthStep: { value: new T.Vector2() }, uShadow: { value: 1 }, uReach: { value: 60 }, uSort: { value: 0 }, uName: { value: 0 }, uLit: { value: 0 }, uBig: { value: 10 }, uHeap: { value: new T.Vector3() }, uHalf: { value: new T.Vector2(6.4, 13) }, uOre: { value: ORE.flat().map(c => new T.Color(c)) } }
+  readonly set = { uRock: { value: null as T.Texture | null }, uOne: { value: null as T.Texture | null }, uRow: { value: null as T.Texture | null }, uDepth: { value: null as T.Texture | null }, uFromSun: { value: new T.Matrix4() }, uDepthStep: { value: new T.Vector2() }, uShadow: { value: 1 }, uReach: { value: 60 }, uSort: { value: 0 }, uName: { value: 0 }, uLit: { value: 0 }, uBig: { value: 10 }, uHeap: { value: new T.Vector3() }, uFoot: { value: new T.Vector4() }, uHalf: { value: new T.Vector2(6.4, 13) }, uOre: { value: ORE.flat().map(c => new T.Color(c)) } }
   /** The slab of the phone, for its shadow only. */
   readonly block = new T.Mesh(new T.BoxGeometry(7.2, 15, 0.8))
   private stones = new T.ShaderMaterial({ vertexShader: stoneVertex, fragmentShader: stoneFragment, uniforms: this.set })
@@ -117,16 +122,23 @@ export class Quarry {
     skin.wrapS = skin.wrapT = T.RepeatWrapping; skin.anisotropy = 8; this.set.uRock.value = skin; this.set.uOne.value = one; this.set.uRow.value = row; this.table = table; this.set.uHalf.value.fromArray(table.half)
     const n = table.count, rows = new Uint16Array(data, 0, n * 16), light = new Uint8Array(data, n * 32, n * 12), v = (k: number, i: number, lo: number, hi: number) => rows[k * n + i] / 65535 * (hi - lo) + lo
     let at = n * 44; const shapes = table.shapes.map(([verts, tris]) => { const q = new Uint16Array(data.slice(at, at + verts * 6)), t = new Uint16Array(data.slice(at + verts * 6, at + verts * 6 + tris * 6)); at += verts * 6 + tris * 6; const p = new Float32Array(verts * 3), c = (k: number, i: number) => q[k * verts + i] / 65535 * 4.4 - 2.2; for (let i = 0; i < verts; i++) { p[i * 3] = c(0, i); p[i * 3 + 1] = c(2, i); p[i * 3 + 2] = -c(1, i) } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setIndex(new T.BufferAttribute(t, 1)); g.computeVertexNormals(); return g })
-    const PEBBLES = fine ? 70 : 36
-    for (let s = 0; s < 8; s++) {
-      const mine = Array.from({ length: n }, (_, i) => i).filter(i => i % 8 === s), total = mine.length + PEBBLES, g = new T.InstancedBufferGeometry(), shape = shapes[(fine ? 0 : 8) + s]; g.index = shape.index; g.setAttribute('position', shape.getAttribute('position')); g.setAttribute('normal', shape.getAttribute('normal')); g.instanceCount = total
+    // Keep the 620-face versions on the large stones. A loose pebble
+    // would otherwise cost just as much as a boulder in both draw passes.
+    for (let index = fine ? 0 : 8; index < 16; index++) {
+      const s = index % 8, large = index < 8
+      const pile = Array.from({ length: n }, (_, i) => i).filter(i => i % 8 === s)
+      const mine = pile.filter(i => (fine && v(14, i, 0, 10) >= 2) === large)
+      const total = mine.length + (large ? 0 : 36)
+      if (!total) continue
+      const g = new T.InstancedBufferGeometry(), shape = shapes[index]
+      g.index = shape.index; g.setAttribute('position', shape.getAttribute('position')); g.setAttribute('normal', shape.getAttribute('normal')); g.instanceCount = total
       const place = new Float32Array(total * 4), turn = new Float32Array(total * 4), place2 = new Float32Array(total * 4), turn2 = new Float32Array(total * 4), L = Array.from({ length: 4 }, () => new Uint8Array(total * 3).fill(255))
       mine.forEach((i, j) => {
         place.set([v(0, i, -160, 160), v(2, i, -160, 160), -v(1, i, -160, 160), v(14, i, 0, 10)], j * 4); turn.set([v(3, i, -1, 1), v(5, i, -1, 1), -v(4, i, -1, 1), v(6, i, -1, 1)], j * 4); place2.set([v(7, i, -160, 160), v(9, i, -160, 160), -v(8, i, -160, 160), rows[15 * n + i]], j * 4); turn2.set([v(10, i, -1, 1), v(12, i, -1, 1), -v(11, i, -1, 1), v(13, i, -1, 1)], j * 4)
         // six sides in the order +x -x +y | -y +z -z of this scene
         const o = [0, 1, 4, 5, 3, 2]; for (let b = 0; b < 2; b++) o.forEach((k, m) => { L[b * 2 + (m > 2 ? 1 : 0)][j * 3 + m % 3] = light[(b * 6 + k) * n + i] })
       })
-      for (let j = mine.length; j < total; j++) { const q = j * 13 + s * 101, a = rand(q) * 6.283, d = 30 + rand(q + 1) ** 1.6 * 330, r = 0.22 + rand(q + 2) ** 5 * 2.6, spot = [Math.cos(a) * d, r * 0.45, Math.sin(a) * d], w = [rand(q + 3) - 0.5, rand(q + 4) - 0.5, rand(q + 5) - 0.5, rand(q + 6) - 0.5], l = Math.hypot(...w); place.set([...spot, r], j * 4); place2.set([...spot, 7], j * 4); turn.set(w.map(x => x / l), j * 4); turn2.set(w.map(x => x / l), j * 4); for (const b of [1, 3]) L[b][j * 3] = 60 }
+      for (let j = mine.length; j < total; j++) { const q = (j - mine.length + pile.length) * 13 + s * 101, a = rand(q) * 6.283, d = 30 + rand(q + 1) ** 1.6 * 330, r = 0.22 + rand(q + 2) ** 5 * 2.6, spot = [Math.cos(a) * d, r * 0.45, Math.sin(a) * d], w = [rand(q + 3) - 0.5, rand(q + 4) - 0.5, rand(q + 5) - 0.5, rand(q + 6) - 0.5], l = Math.hypot(...w); place.set([...spot, r], j * 4); place2.set([...spot, 7], j * 4); turn.set(w.map(x => x / l), j * 4); turn2.set(w.map(x => x / l), j * 4); for (const b of [1, 3]) L[b][j * 3] = 60 }
       for (const [name, a] of [['aPlace', place], ['aTurn', turn], ['bPlace', place2], ['bTurn', turn2]] as const) g.setAttribute(name, new T.InstancedBufferAttribute(a, 4)); (['aLight0', 'aLight1', 'bLight0', 'bLight1'] as const).forEach((name, k) => g.setAttribute(name, new T.InstancedBufferAttribute(L[k], 3, true)))
       const m = new T.Mesh(g, this.stones); m.frustumCulled = false; this.meshes.push(m as unknown as T.InstancedMesh); this.heap.add(m)
     }

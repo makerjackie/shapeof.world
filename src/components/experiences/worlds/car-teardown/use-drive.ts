@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useIncomingShareState } from '~/components/experiences/useShareableState'
 import { isWorldPaused } from '~/lib/world-playback'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
@@ -27,20 +27,17 @@ const stroll = (t: number) => {
 export function useDrive() {
 	const incoming = useIncomingShareState()
 	const reduced = useWorldReducedMotion()
-	const [capture] = useState(() => typeof window !== 'undefined' && new URLSearchParams(location.search).get('capture') === '1')
 	const [initial] = useState(() => {
 		const query = new URLSearchParams(typeof window === 'undefined' ? '' : location.search)
 		return readDriveLink(incoming, query, worldPrefersReducedMotion())
 	})
+	const { capture } = initial
 	const [s, set] = useState(initial.s)
 	const [cut, setCut] = useState(0)
 	const [descentView, inspectDescent] = useState<DescentView | undefined>(() =>
-		initial.s.place === 'descent' ? readDescentView(incoming) : undefined,
+		initial.s.place === 'descent' ? readDescentView(initial.source) : undefined,
 	)
-	const descent = useMemo(
-		() => s.place === 'descent' ? new Descent(initial.s.place === 'descent' ? incoming : {}, cut === 0) : undefined,
-		[s.place, initial, incoming, cut],
-	)
+	const [descent, setDescent] = useState(() => initial.s.place === 'descent' ? new Descent(initial.source) : undefined)
 	const requestedShot = useRef(0),
 		previous = useRef<Setup>(s)
 	const [restart, setRestart] = useState(0)
@@ -96,14 +93,20 @@ export function useDrive() {
 	)
 
 	const enter = useCallback(
-		(place: Place, bench: SystemId = 'powertrain', assembly = '', reset = false) => {
+		(place: Place, bench: SystemId = 'powertrain', assembly = '', reset = false, view?: DescentView) => {
 			cancel()
 			const before = latest.current,
 				next = setup(place, bench)
 			previous.current = before
 			next.assembly = assembly
 			next.paused ||= reduced || capture
-			inspectDescent(undefined)
+			const replay = place === 'descent' ? new Descent(initial.s.place === 'descent' ? initial.source : {}, false) : undefined
+			if (replay && view === 'energy') {
+				replay.seek(replay.end)
+				next.shown = true
+			}
+			setDescent(replay)
+			inspectDescent(view)
 			if (!reset && place === 'gear' && before.place === 'bank') next.crank = angleRef.current
 			if (!reset && place === 'brake' && before.place === 'turn') {
 				next.wheel = before.wheel
@@ -114,15 +117,14 @@ export function useDrive() {
 				next.rpm = before.rpm
 				next.slow = before.place === 'spark' ? Math.max(40, Math.min(100, before.slow / 2)) : before.slow
 			}
-			if (!reset && place === 'diff' && before.place === 'shaft') {
+			if (!reset && place === 'shaft' && before.place === 'gear' && typeof before.gear === 'number') next.gear = before.gear
+			if (!reset && (place === 'diff' || place === 'tyre') && before.place === 'shaft') {
 				const speed = transmissionRef.current.speedKmh
-				if (speed > 0) next.sspd = Math.min(15, speed)
+				if (speed > 0) next.sspd = Math.min(place === 'tyre' ? 60 : 15, speed)
 			}
 			if (!reset && place === 'tyre' && before.place === 'diff') next.sspd = before.sspd
 			if (!reset && place === 'turn' && before.place === 'tyre') next.sspd = Math.min(15, before.sspd)
 			if (place === 'spark' && next.paused) next.crank = 18
-			// Without motion the whole line is already red and the slider is there to walk it by hand.
-			if (place === 'shaft' && next.paused) next.walk = WALK_END
 			// On the way out the line stays as it was until the camera has left.
 			if (place === 'shaft') walkRef.current = next.walk
 			if (place === 'workshop' && bench === 'brakes') next.bspd = 0
@@ -155,12 +157,11 @@ export function useDrive() {
 			latest.current = next
 			set(next)
 			if (reset || next.paused) return
-			if (place === 'layers') animate(3.1, (t) => ({ explode: t }), (t) => t)
-			if (place === 'restore') animate(3.1, (t) => ({ explode: 1 - t }), (t) => t)
-			if (place === 'workshop') animate(2.2, (t) => ({ parts: t }))
-			if (place === 'shaft') animate(WALK_SECONDS, (t) => ({ walk: stroll(t) }), (t) => t)
+			if (place === 'layers') animate(1.6, (t) => ({ explode: t }), (t) => t)
+			if (place === 'restore') animate(1.6, (t) => ({ explode: 1 - t }), (t) => t)
+			if (place === 'workshop') animate(1.6, (t) => ({ parts: t }))
 		},
-		[animate, cancel, capture, reduced, m.brakeRef],
+		[animate, cancel, capture, reduced, m.brakeRef, initial],
 	)
 
 	const update = useCallback(
@@ -200,6 +201,15 @@ export function useDrive() {
 		if (now.place === 'diff') animate(1.3, (t) => ({ wheel: Math.round(540 * t) }))
 		if (now.place === 'brake') update({ pedal: 300, shown: true })
 	}, [animate, reduced, update, descent])
+	// One stop per experiment. A reader who has already shifted or braked owns the controls.
+	// Direct visits must keep their saved positions, even if the link is still playing.
+	useEffect(() => {
+		if (!cut || reduced || capture || s.paused || s.shown || (s.place !== 'gear' && s.place !== 'brake')) return
+		const demo = window.setTimeout(() => {
+			if (!interactionRef.current && !document.hidden && !isWorldPaused() && requestedShot.current === cut) show()
+		}, 1950)
+		return () => window.clearTimeout(demo)
+	}, [cut, reduced, capture, s.place, s.paused, s.shown, show])
 	const finishDescent = useCallback(() => {
 		if (latest.current.place === 'descent') update({ paused: true }, true)
 	}, [update])
@@ -234,7 +244,7 @@ export function useDrive() {
 		const key = old.place === 'workshop' ? 'parts' : 'explode'
 		const amount = old[key],
 			target = amount > 0.5 ? 0 : 1
-		animate(1.85, (t) => ({ [key]: amount + (target - amount) * t }))
+		animate(1.5, (t) => ({ [key]: amount + (target - amount) * t }))
 	}, [animate])
 	return {
 		s,

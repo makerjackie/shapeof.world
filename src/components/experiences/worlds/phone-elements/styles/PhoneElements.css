@@ -1,9 +1,25 @@
 .pe-stage { position: absolute; inset: 0; background: #070d15; }
+.pe-stage[data-pit] { background: linear-gradient(#a97755, #ddae80 26%, #76503b 55%, #382827); }
+.pe-stage[data-pit] + .pe-loading:not([data-error]) { z-index: 0; background: #855f45 url('../art/arrival.webp') center / cover no-repeat; }
+@container (max-aspect-ratio: 9/10) or ((max-width: 720px) and (height > 510px)) or ((max-width: 720px) and (orientation: portrait)) {
+  .pe-stage[data-pit] + .pe-loading:not([data-error]) { background-image: url('../art/arrival-tall.webp'); }
+}
+.pe-stage[data-pit] + .pe-loading > span { animation: pe-status 1.4s step-end; }
+@keyframes pe-status { from { opacity: 0; } to { opacity: 1; } }
+@container (max-width: 1150px) or (max-aspect-ratio: 9/10) {
+  .pe-stage[data-pit] ~ .wk-tools .wk-round { background-color: #2119147a; }
+  .pe-stage[data-pit] ~ .wk-tools .wk-round:hover { background-color: #211914bf; }
+}
 .pe-stage canvas { width: 100%; height: 100%; cursor: grab; }
 .pe-stage canvas:active { cursor: grabbing; }
 .pe-stage[data-draw] canvas { cursor: crosshair; }
 .wk .pe-stage canvas:focus-visible { outline-offset: -3px; }
 .wk:has(.pe-stage) .wk-title.is-opening > p:not(.wk-kicker) { max-width: 410px; }
+@container (width > 720px) and (min-aspect-ratio: 9/10) and (height > 510px) {
+  .wk .wk-title.pe-pit h1 { font-size: clamp(38px, 5cqw, 104px); }
+  .wk .wk-title.pe-pit:lang(en) { max-width: 38cqw; }
+  .wk .wk-title.pe-pit:lang(en) h1 { font-size: clamp(34px, 4.65cqw, 98px); }
+}
 /* The name has no comma to break at: balanced lines, instead of one last character alone. */
 .wk:has(.pe-stage) .wk-title.is-opening h1:lang(zh) { word-break: normal; }
 .wk:has(.pe-stage) .wk-kicker { letter-spacing: .065em; }
@@ -44,6 +60,7 @@
 .wk .pe-mark button:hover { background: #273746; border-color: var(--wk-accent); }
 .wk .pe-mark button b { color: #ffc480; font-weight: 650; font-size: 15px; }
 .wk .pe-mark .pe-value { flex-direction: column; justify-content: center; gap: 2px; padding: 0 9px; border-radius: 10px; }
+.wk .pe-mark button.pe-value { min-width: 42px; }
 .wk .pe-mark .pe-value small { color: #f9c68e; font-size: 12px; }
 .wk .pe-mark .pe-specimen { font-size: 15px; min-height: 44px; }
 .pe-specimen em { margin-right: 6px; color: #ffc480; font-style: normal; font-weight: 650; }
@@ -99,6 +116,7 @@
   .wk:has(.pe-stage) .wk-actions .wk-action { min-height: 36px; padding: 0 13px; font-size: 13px; }
   .wk:has(.pe-stage) .wk-transport { left: 67%; width: min(49cqw, 470px); }
   .wk:has(.pe-stage) .wk-transport > div { gap: 8px; font-size: 12px; }
+  .wk:has(.pe-stage) .wk-transport .wk-round { width: 38px; height: 38px; }
   .wk:has(.pe-stage) .wk-tools .wk-round { width: 36px; height: 36px; }
 }
 

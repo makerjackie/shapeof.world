@@ -7,6 +7,7 @@ import { useI18n } from '~/i18n'
 
 import { coverRect, worldThumbnail } from '~/lib/posters'
 
+import type { ShareCapture } from './experiences/useShareableState'
 import { cardLines } from './moment-lines'
 import './MomentCard.css'
 
@@ -28,7 +29,7 @@ export type MomentCardProps = {
   worldId?: string
   onClose: () => void
   /** World-supplied redraw-and-read, for canvases that cannot be read later. */
-  capture?: (() => string | null) | null
+  capture?: ShareCapture | null
   /** URL that restores the exact state, already localized. */
   url: string
   /** The question the world asks; the reason a stranger should care. */
@@ -165,6 +166,12 @@ function OpenMomentCard(props: Omit<MomentCardProps, 'open'>) {
       const card = document.createElement('canvas')
       card.width = CARD_WIDTH
       card.height = CARD_HEIGHT
+      const finish = async () => {
+        const blob = await new Promise<Blob | null>((resolve) => card.toBlob(resolve, 'image/jpeg', 0.92))
+        if (generation !== generationRef.current) return
+        blobRef.current = blob
+        setPreview(card.toDataURL('image/jpeg', 0.92))
+      }
       const context = card.getContext('2d')
       if (!context) throw new Error('Canvas unavailable')
 
@@ -178,7 +185,12 @@ function OpenMomentCard(props: Omit<MomentCardProps, 'open'>) {
       // to anyone reading them outside the render loop.
       try {
         const supplied = capture?.()
-        if (supplied) {
+        if (supplied && typeof supplied !== 'string' && !isBlank(supplied.card)) {
+          const frame = supplied.card
+          drawCover(context, frame, frame.width, frame.height, 0, 0, CARD_WIDTH, CARD_HEIGHT)
+          return await finish()
+        }
+        if (supplied && typeof supplied === 'string') {
           const frame = await loadImage(supplied)
           if (!isBlank(frame)) {
             drawCover(context, frame, frame.naturalWidth, frame.naturalHeight, 0, 0, CARD_WIDTH, imageHeight)
@@ -248,10 +260,7 @@ function OpenMomentCard(props: Omit<MomentCardProps, 'open'>) {
       context.fillText(`${t('brand.name')}  ·  shapeof.world`, margin, CARD_HEIGHT - 68)
       qr?.draw(context, CARD_WIDTH - margin - qrSize, CARD_HEIGHT - 60 - qrSize)
 
-      const blob = await new Promise<Blob | null>((resolve) => card.toBlob(resolve, 'image/jpeg', 0.92))
-      if (generation !== generationRef.current) return
-      blobRef.current = blob
-      setPreview(card.toDataURL('image/jpeg', 0.92))
+      await finish()
     } catch {
       if (generation === generationRef.current) setBuildError(true)
     } finally {

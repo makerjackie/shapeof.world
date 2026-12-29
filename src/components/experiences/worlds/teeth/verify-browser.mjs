@@ -24,25 +24,10 @@ const types = {
   narrow: [360, 720],
   tall: [768, 1024],
 }
-const shots = [
-  'whole',
-  'fissure',
-  'predict',
-  'slice',
-  'pulp',
-  'canals',
-  'socket',
-  'mineral',
-  'cavity',
-  'filling',
-  'endo',
-  'cap',
-  'implant',
-  'arches',
-  'contact',
-]
+const shots = ['pit', 'slice', 'predict', 'cavity', 'filling', 'endo', 'contact']
+const extras = ['whole', 'fissure', 'pulp', 'canals', 'socket', 'mineral', 'cap', 'implant', 'arches']
 const demos = new Set(['predict', 'canals', 'mineral', 'cavity', 'filling', 'endo', 'cap', 'implant', 'arches', 'contact'])
-const entries = ['whole', 'slice', 'mineral', 'filling', 'arches']
+const entries = ['pit', 'slice', 'predict', 'filling', 'contact']
 const predictOnly = process.env.PREDICT_ONLY === '1'
 const quick = process.env.REDUCED === '1'
 const movie = process.env.RECORD === '1'
@@ -50,7 +35,7 @@ const web = process.env.BROWSER === 'webkit'
 const suffix = (web ? '-webkit' : '') + (quick ? '-reduce' : '') + (predictOnly ? '-predict' : '')
 const all = ['desktop', 'portrait', 'landscape'].flatMap((k) => [k + '-zh', k + '-en'])
 const cases = selection ? selection.split(',') : all
-const browser = web
+const browser = process.env.BROWSER_WS ? await chromium.connect(process.env.BROWSER_WS) : web
   ? await webkit.launch()
   : await chromium.launch({
       headless: true,
@@ -306,7 +291,8 @@ async function checkCase(name) {
       await page.waitForTimeout(160)
     }
     evidence.decisions = []
-    await click('.wk-title .wk-action')
+    await click('.wk-next')
+    await click('.wk-next')
     await ready('guess')
     const first = await inspect(page)
     layout(first, 'before estimating')
@@ -314,7 +300,7 @@ async function checkCase(name) {
     await drag('entrance', 68, 0)
     const moved = await inspect(page)
     check('dragging the model changes the estimate only', moved.guess > 1.7 && moved.value === 0 && moved.phase === 'guess', moved)
-    check('target depth remains visible after dragging', /1\.5\s*mm/.test(await loc('.wk-title').innerText()), moved.body)
+    check('target depth remains visible after dragging', /1\.5\s*(mm|毫米)/.test(await loc('.wk-title').innerText()), moved.body)
     const slider = loc('.wk-slider')
     for (const [name, mm, end, key, count] of [
       ['narrow', 1.2, 'Home', 'ArrowRight', 7],
@@ -380,13 +366,13 @@ async function checkCase(name) {
     const [a, b] = evidence.decisions
     check('different decisions, same model', a.entrance === b.entrance && a.interior === b.interior && a.title !== b.title, [a, b])
     await click('.wk-next')
-    check('shown bypasses replay', (await inspect(page)).scene === 'slice', null)
+    check('shown bypasses replay', (await inspect(page)).scene === 'cavity', null)
     await click('.wk-steps-back')
     await ready('guess')
     await click('.wk-next')
     await ready('result')
     const demo = await inspect(page)
-    check('plain Next demonstrates without making a guess', demo.guess === null && /示范|Sample/.test(demo.title), demo)
+    check('plain Next demonstrates without making a guess', demo.guess === null && /里面却更宽|Wider under/.test(demo.title), demo)
     await click('.wk-card .wk-action')
     await ready('guess')
     await click('.wk-title .wk-action')
@@ -433,12 +419,13 @@ async function checkCase(name) {
       evidence.keyboard = { toRetry, toEstimate, mm: equal.guess, title: equal.title }
       await shoot('keyboard-match')
       await key('ArrowRight')
-      check('keyboard Next bypasses replay', (await inspect(page)).scene === 'slice', null)
+      check('keyboard Next bypasses replay', (await inspect(page)).scene === 'cavity', null)
     }
   }
   try {
     const href = new URL(lang === 'zh' ? '/zh/teeth' : '/teeth', base)
     href.searchParams.set('qa', '1')
+    href.searchParams.set('assets', 'origin')
     const t0 = Date.now()
     await page.goto(href.href, { waitUntil: 'domcontentloaded', timeout: 45000 })
     await loc('canvas.teeth-canvas[data-ready]').waitFor({ timeout: 75000 })
@@ -449,7 +436,7 @@ async function checkCase(name) {
     const start = Date.now()
     await page.waitForTimeout(1100)
     evidence.startFps = Math.round((1000 * ((await inspect(page)).frames - opening.frames)) / (Date.now() - start))
-    check('motion preference', quick ? evidence.startFps <= 6 : evidence.startFps > 3, evidence.startFps)
+    check('opening rests once ready', evidence.startFps <= 3, evidence.startFps)
     const sound = loc('[data-bgm-muted]:visible')
     check(
       'starts muted on request',
@@ -461,7 +448,17 @@ async function checkCase(name) {
       return
     }
     if (!web) await click(sound)
-    for (const [i, id] of shots.entries()) {
+    const tab = (i) => page.locator('.wk-steps-tab > button').nth(i)
+    const more = async id => {
+      await click(tab(0))
+      await loc('.teeth-field[data-scene=pit]').waitFor({ state: 'attached' })
+      await click('.wk-title .wk-action')
+      const choices = page.locator('.wk-step-choices button')
+      check('all extra options', await choices.count() === extras.length, await choices.count())
+      await click(choices.nth(extras.indexOf(id)))
+    }
+    for (const [i, id] of [...shots, ...extras].entries()) {
+      if (extras.includes(id)) await more(id)
       const state = () => loc('.teeth-field[data-scene="' + id + '"]')
       await state().waitFor({ state: 'attached' })
       // Let an actual flight settle, including the end of the long pull-back.
@@ -475,24 +472,20 @@ async function checkCase(name) {
         const labels = s.pins.map((p) => p[0]).sort()
         check('four tissues on section', labels.join(',') === 'cementum,dentin,enamel,pulp', labels)
       }
-      if (movie || ['whole', 'predict', 'slice', 'mineral', 'endo', 'implant', 'arches', 'contact'].includes(id)) await shoot(id)
+      if (movie || ['pit', 'whole', 'predict', 'slice', 'mineral', 'endo', 'implant', 'arches', 'contact'].includes(id)) await shoot(id)
       if (demos.has(id)) {
-        if (id === 'endo') {
-          await click('.wk-title .wk-action')
-          await page.waitForTimeout(280)
-        }
-        await click('.wk-next')
+        if (extras.includes(id) || id === 'predict') await click('.wk-next')
         if (id === 'endo') check('guided view reopens cut', (await state().getAttribute('data-section')) === 'true', null)
         if (id === 'mineral')
           check('guided mineral recovery', (await loc('.teeth-field').getAttribute('data-protect')) === 'true', null)
-        if (!quick) await loc('.teeth-field[data-playing=true]').waitFor({ state: 'attached' })
+        if (!quick && s.value < 1) await loc('.teeth-field[data-playing=true]').waitFor({ state: 'attached' })
         if (movie && !quick) {
           await page.waitForTimeout(id === 'cavity' ? 4950 : id === 'endo' ? 4400 : 820)
           await shoot(id + '-anim')
         }
         if (!quick && !movie && id !== 'predict') {
-          await page.waitForTimeout(320)
-          await click('.wk-transport button')
+          await page.waitForTimeout(220)
+          if ((await inspect(page)).playing) await click('.wk-transport button')
           await slide(0.87)
           const moved = await inspect(page)
           check(id + ' scrubs', moved.value > 0.72 && !moved.playing, moved.value)
@@ -524,9 +517,9 @@ async function checkCase(name) {
           await shoot('third-canal')
         }
       }
+      if (i === shots.length - 1) check('last event', await page.evaluate(() => window.__last?.stepCount) === shots.length, null)
       if (i < shots.length - 1) await click('.wk-next')
     }
-    check('last event', await page.evaluate(() => window.__last?.stepCount) === shots.length, null)
     const advanced = await inspect(page)
     evidence.sounds = advanced.sound
     if (!web) {
@@ -537,15 +530,8 @@ async function checkCase(name) {
       )
       await click(sound)
     }
-    // Making worlds restart naturally. A later public release may point to another world.
-    if ((await loc('.wk-next').getAttribute('data-leave')) !== 'true') {
-      await click('.wk-next')
-    } else {
-      await click('.wk-title .wk-action')
-      await loc('.teeth-field[data-scene=fissure]').waitFor({ state: 'attached' })
-      await click('.wk-steps-back')
-    }
-    await loc('.teeth-field[data-scene=whole]').waitFor({ state: 'attached' })
+    await click(tab(0))
+    await loc('.teeth-field[data-scene=pit]').waitFor({ state: 'attached' })
     await page.waitForTimeout(140)
     check('mute after reset', (await inspect(page)).sound.length === advanced.sound.length, null)
     // Visit every chapter using the real scrollable tab strip.
@@ -615,7 +601,7 @@ async function checkCase(name) {
         before,
       ])
       await canvas.press('ArrowRight')
-      await loc('.teeth-field[data-scene=pulp]').waitFor({ state: 'attached' })
+      await loc('.teeth-field[data-scene=predict]').waitFor({ state: 'attached' })
       await canvas.press('ArrowLeft')
       await loc('.teeth-field[data-scene=slice]').waitFor({ state: 'attached' })
       check('left and right navigate steps', (await inspect(page)).scene === 'slice', null)
@@ -625,14 +611,14 @@ async function checkCase(name) {
     const sources = await page.locator('.teeth-citations a').allTextContents()
     check('sources', sources.length >= 8 && sources.every((s) => lang === 'zh' || !/[\u3400-\u9fff]/.test(s)), sources)
     await click('.wk-explain button')
-    await tabTo(2)
+    await more('mineral')
     await click('.wk-title .wk-action')
     check('protect', (await loc('.teeth-field').getAttribute('data-protect')) === 'true', null)
     await click('.wk-title .wk-action')
     check('acid', (await loc('.teeth-field').getAttribute('data-protect')) === 'false', null)
     await click('.wk-steps-back')
     await page.waitForTimeout(110)
-    check('previous', (await inspect(page)).scene === 'socket', null)
+    check('previous', (await inspect(page)).scene === 'predict', null)
     await page.goto(href.href + '&s=shot:cavity,v:0.744,labels:0,part:lesion,cut:1,done:1,yaw:-0.16,zoom:1.18', {
       waitUntil: 'domcontentloaded',
       timeout: 30000,

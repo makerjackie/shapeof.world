@@ -8,27 +8,7 @@ import assert from 'node:assert/strict'
 const browser = await launchBrowser()
 const devices = process.argv.slice(2)
 if (!devices.length) devices.push('1440x900-zh', '390x844-en', '844x390-zh', '1366x820-en')
-const steps = [
-	'whole',
-	'layers',
-	'spark',
-	'piston',
-	'bank',
-	'gear',
-	'gear-show',
-	'shaft',
-	'diff',
-	'diff-show',
-	'tyre',
-	'turn',
-	'brake',
-	'brake-show',
-	'descent',
-	'descent-show',
-	'spring',
-	'workshop',
-	'restore',
-]
+const steps = ['whole', 'layers', 'spark', 'piston', 'bank', 'gear', 'shaft', 'tyre', 'turn', 'brake', 'workshop', 'restore']
 
 /** Verify what was drawn. Counters and meshes alone cannot detect a missing
  * GPU draw after transitioning from the full steering assembly. */
@@ -73,6 +53,7 @@ function layoutIssues() {
 		'.ct-deck :is(button,select,input)',
 		'.ct-systems button',
 		'.ct-pickers select',
+		'.wk-title .wk-action',
 		'.wk-next',
 		'.wk-steps-back',
 		'.wk-steps-tab > button',
@@ -152,17 +133,24 @@ async function visit(device) {
 		await page.waitForSelector('.ct-world[data-frame=true]', { timeout: 45000 })
 		assert((await page.locator('html').getAttribute('lang')).startsWith(language))
 		for (const expected of steps) {
-			const { step, shown } = await stage.evaluate((el) => ({ ...el.dataset }))
-			const actual = step + (shown === 'true' ? '-show' : '')
-			assert.equal(actual, expected)
+			const step = await stage.getAttribute('data-step')
+			assert.equal(step, expected)
 			assert.equal(await stage.locator('.wk-steps').getAttribute('data-step'), step)
-			report.steps.push(actual)
+			report.steps.push(step)
 			// Settle the actual flight for visual review. Reduced motion snaps to the final pose.
 			const teardown = ['layers', 'workshop', 'restore'].includes(step)
 			// The names step out once the parts have left the car, and the first trip still loads the engine.
 			if (step === 'layers') await stage.locator('.ct-systems[data-apart=true]').waitFor()
 			await page.waitForTimeout(reduce ? (teardown ? 720 : 420) : teardown ? 3100 : 2050)
-			await shot(actual)
+			await shot(step)
+			if (step === 'brake' || step === 'gear') {
+				if (reduce) {
+					if (step === 'gear') await tap(stage.locator('.ct-gears button').filter({ hasText: '3' }))
+					else await stage.locator('.ct-deck input[type=range]').press('End')
+				}
+				await page.locator('.ct-world[data-shown=true]').waitFor()
+				await shot(step + '-show')
+			}
 			if (step === 'workshop') {
 				await stage.locator('.ct-pickers select').last().selectOption({ index: 2 })
 				await stage.locator('.wk-card').waitFor()
@@ -178,13 +166,7 @@ async function visit(device) {
 			}
 			if (step === 'restore') break
 			await tap(next)
-			await page.waitForFunction(
-				({ step, shown }) => {
-					const el = document.querySelector('.ct-world')
-					return el && (el.dataset.step !== step || el.dataset.shown !== shown)
-				},
-				{ step, shown },
-			)
+			await page.waitForFunction((step) => document.querySelector('.ct-world')?.dataset.step !== step, step)
 		}
 		const tabs = stage.locator('.wk-steps-tab > button')
 		const strip = stage.locator('.wk-steps-tabs')

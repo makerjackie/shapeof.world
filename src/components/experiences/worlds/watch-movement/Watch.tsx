@@ -1,11 +1,12 @@
 import { useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import * as T from 'three'
+import { watchBatches } from './batches'
 import type { PieceId } from './content'
 import { upright } from './layout'
 import { gripFor, useDrag, type Adjust, type Turn } from './drag'
 import { lockingContact } from './escapement'
-import { makeFinish, makeStudio, toneOf } from './finish'
+import { makeFinish, toneOf } from './finish'
 import { frameSeconds } from './renderBudget'
 import { Hairspring, indexPins } from './hairspring'
 import { PackedLoader } from './load'
@@ -43,7 +44,7 @@ function collect(root: T.Object3D): Parts {
       // the case and straps when working under the back.
       const cast = o.raycast
       o.raycast = (ray, hits) => { if (body.visible && o.visible) cast.call(o, ray, hits) }
-      o.castShadow = name !== 'glass' && name !== 'print'; o.receiveShadow = name !== 'glass'
+      o.castShadow = body.name !== 'arm' && body.name !== 'sleeve' && name !== 'glass' && name !== 'print'; o.receiveShadow = name !== 'glass'
       if (name === 'glass') o.renderOrder = 2
     })
     parts.set(body.name, { name: body.name, body, home: body.position.clone(), away: new T.Vector3(), fade: 0, dim: 0, glow: 0, skins })
@@ -62,7 +63,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
   const drag = useDrag(view.current.stage)
   const gltf = useLoader(PackedLoader, MODEL_URL)
   const { gl, scene, size } = useThree(), get = useThree(s => s.get)
-  const dawn = useRef(0), worn = useRef(view.current.stage === 'worn' ? 0 : 1), power = useRef(POWER[view.current.stage]), pointer = useRef(0)
+  const worn = useRef(view.current.stage === 'worn' ? 0 : 1), power = useRef(POWER[view.current.stage]), pointer = useRef(0)
   const previousSwing = useRef(0), overProbe = useRef<Probe | null>(null)
   const tap = useMemo(() => new ProbeTap(), [])
   const probing = view.current.stage === 'train' && !!view.current.repair
@@ -88,6 +89,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
 
   const kit = useMemo(() => {
     const root = gltf.scene.clone(true), parts = collect(root)
+    const original = [...root.children]
     // The spring steel parts are drawn here because they change shape.
     const add = (name: string, made: T.Mesh, at: T.Vector3Tuple, skin: T.Material) => {
       const body = new T.Group(); body.name = name; body.position.set(...at); body.add(made); root.add(body)
@@ -129,19 +131,21 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     const undersides = ['fourth', 'escape'].flatMap(id => parts.get(id)!.skins)
       .filter((m): m is T.MeshPhysicalMaterial => m instanceof T.MeshPhysicalMaterial && m.metalness === 1)
     root.add(stop.root)
-    return { root, parts, hair, main, straps, wrist, drive, pins, grips, tip, stone, witness, stop, undersides }
+    return { root, parts, original, hair, main, straps, wrist, drive, pins, grips, tip, stone, witness, stop, undersides }
   }, [gltf])
 
+  const batches = useRef<ReturnType<typeof watchBatches> | null>(null)
+  useLayoutEffect(() => {
+    const live = watchBatches(kit.root, kit.original)
+    batches.current = live
+    return () => { batches.current = null; live.dispose() }
+  }, [kit])
   useEffect(() => { shared.current = kit.parts }, [kit, shared])
   useEffect(() => {
     const group = arm.current; if (!group) return
     for (const p of kit.wrist) group.add(p.body)
     return () => { for (const p of kit.wrist) group.remove(p.body) }
   }, [arm, kit])
-  useEffect(() => {
-    const target = makeStudio(gl); scene.environment = target.texture
-    return () => { scene.environment = null; target.dispose() }
-  }, [gl, scene])
   useEffect(() => () => {
     kit.stop.dispose()
     for (const grip of kit.grips) { grip.geometry.dispose(); grip.material.dispose() }
@@ -153,9 +157,8 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     const dt = frameSeconds(delta), { stage, open, loose, settings, picked, hover, rush, repair } = view.current, s = state.current
     const reduced = view.current.reduced || !!repair?.reduced
     const damp = reduced ? snap : T.MathUtils.damp
-    // The lamps come up once the parts are there.
-    dawn.current = damp(dawn.current, 1, 1.7, dt); power.current = damp(power.current, POWER[stage], 2.5, dt)
-    scene.environmentIntensity = power.current * dawn.current
+    power.current = damp(power.current, POWER[stage], 2.5, dt)
+    scene.environmentIntensity = power.current
     const turn = (name: string, angle: number) => { const p = kit.parts.get(name); if (p) p.body.rotation.z = angle }
     for (const w of WHEELS) turn(w.id, wheelAngle(w, s, settings))
     const fork = forkAngle(s, settings)
@@ -211,6 +214,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
       const fade = rush && p.name === 'secondHand' ? .7 : to.fade; p.fade = damp(p.fade, fade, fade > p.fade ? 5.5 : 4, dt); p.dim = damp(p.dim, family && !mine ? .3 : to.dim, 5, dt); p.glow = damp(p.glow, family && mine ? .55 : to.glow * .5, 5, dt)
       show(p)
     }
+    batches.current?.update(stage, kit.parts.get('caseBody')!.body.visible || view.current.traveling)
     if (swing !== previousSwing.current && kit.parts.get('hairspring')!.body.visible) { kit.hair.set(swing); previousSwing.current = swing }
     kit.pins.lift(stage === 'balance' ? T.MathUtils.clamp(kit.parts.get('regulator')!.away.z, 0, 1.2) : 0)
     const lift = kit.parts.get('ratchet')!.away.z - kit.parts.get('arbor')!.away.z
@@ -270,7 +274,9 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
   const move = (e: ThreeEvent<PointerEvent>) => {
     const { stage } = view.current, grip = (stage === 'hours' || stage === 'hands') && e.intersections.some(h => h.object.userData.grip)
     if (stage === 'train' && view.current.repair) {
-      overProbe.current = !e.buttons && e.pointerType === 'mouse' ? probe(e) ?? null : null
+      const over = !e.buttons && e.pointerType === 'mouse' ? probe(e) ?? null : null
+      if (overProbe.current !== over) get().invalidate()
+      overProbe.current = over
       gl.domElement.style.cursor = overProbe.current ? 'pointer' : ''
       return
     }
@@ -279,7 +285,7 @@ export function Watch({ state, view, parts: shared, watch, arm, onPick, onHover,
     const piece = under(e) ?? null; if (piece) gl.domElement.style.cursor = 'pointer'
     point(piece)
   }
-  const leave = () => { gl.domElement.style.cursor = ''; overProbe.current = null; point(null) }
+  const leave = () => { gl.domElement.style.cursor = ''; if (overProbe.current) get().invalidate(); overProbe.current = null; point(null) }
   const grab = (e: ThreeEvent<PointerEvent>) => {
     const { stage } = view.current, grip = e.intersections.find(h => h.object.userData.grip)?.object
     if (!e.nativeEvent.isPrimary || e.button !== 0) return

@@ -8,7 +8,7 @@ export default {
   poster: '/assets/posters/phone-elements.webp',
   posterMobile: '/assets/posters/mobile/phone-elements.webp',
   posterDesktop: '/assets/posters/desktop/phone-elements.webp',
-  posterPosition: '50% 50%',
+  posterPosition: '82% 50%',
   posterHook: '为了一部手机，要挖开约 40 公斤石头。快一半，只为了一粒不到 1 毫米的金。',
   posterSource: '德国 BGR 2026 年实测 · 三维模型',
   question: '造一部手机，要挖多少石头？',

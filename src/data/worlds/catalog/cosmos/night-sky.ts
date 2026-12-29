@@ -1,0 +1,166 @@
+import type { WorldExperience } from '../../types'
+
+export default {
+  id: 'night-sky',
+  publication: 'making',
+  title: '今晚的星空',
+  poster: '/assets/posters/night-sky.webp',
+  posterMobile: '/assets/posters/mobile/night-sky.webp',
+  posterDesktop: '/assets/posters/desktop/night-sky.webp',
+  posterPosition: '50% 50%',
+  posterTitle: '今晚的星空',
+  posterHook: '关掉城里的灯，用手拖过一夜。',
+  posterSource: '依巴谷星表与 NASA 银河图',
+  question: '换个时间，换个地方，头顶的星空会怎么变？',
+  hook: '抹掉城里的灯，看看有多少星星。拖过一夜，再选一个日子、一个地方，看看那里的天。',
+  payoff: '一夜之间，远处的恒星几乎没动。脚下的地球在转，星轨的圆心就是地轴指向的地方。',
+  topicLabel: '地球自转',
+  translations: {
+    en: {
+      title: 'Tonight’s sky',
+      posterTitle: 'Tonight’s sky',
+      posterHook: 'Turn off the city lights and drag through the night.',
+      posterSource: 'Hipparcos and NASA’s Milky Way map',
+      question: 'How does the sky change with time and place?',
+      hook: 'Sweep away the city lights to bring out the stars. Drag through a night, then choose a date and a place to see the sky there.',
+      payoff: 'The distant stars barely move in a night. Earth turns beneath you, and its axis points to the centre of the trails.',
+      topicLabel: 'Earth’s rotation',
+    },
+  },
+  primaryCategoryId: 'cosmos-motion',
+  provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },
+  runtime: 'scene-3d',
+  difficulty: 'intro',
+  lane: 'time',
+  renderer: 'night-sky',
+  experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
+  audioPolicy: 'world-owned-with-site-mute',
+  duration: 180,
+  evidence: 'modeled',
+  accent: '#edc385',
+  related: ['earth-spin-orbit', 'solar-system', 'eclipses'],
+  sources: [
+    {
+      label: '依巴谷主星表', labelEn: 'The Hipparcos Main Catalogue',
+      url: 'https://heasarc.gsfc.nasa.gov/W3Browse/all/hipparcos.html',
+      note: 'ESA，1997 年。NASA HEASARC 提供数据。选取到 7.2 等，共 19,054 条。', noteEn: 'ESA, 1997, via NASA HEASARC. All 19,054 entries through visual magnitude 7.2.',
+    },
+    {
+      label: '耶鲁亮星表第五版', labelEn: 'Yale Bright Star Catalog, fifth edition',
+      url: 'https://heasarc.gsfc.nasa.gov/W3Browse/catalog/bsc5p.html',
+      note: 'Hoffleit 与 Warren，经 NASA HEASARC 获取。补少量缺失的自行和颜色。', noteEn: 'Hoffleit and Warren, via NASA HEASARC. Fills gaps in proper motion and colour.',
+    },
+    {
+      label: '银河背景', labelEn: 'Milky Way background',
+      url: 'https://svs.gsfc.nasa.gov/4851/',
+      note: 'NASA/Goddard Space Flight Center Scientific Visualization Studio，Gaia DR2 数据来自 ESA/Gaia/DPAC。使用去掉亮星的赤道坐标图，重新调色。', noteEn: 'NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2 data from ESA/Gaia/DPAC. Remapped the tones of the celestial layer without bright stars.',
+    },
+    {
+      label: '天体的位置与月相', labelEn: 'Positions and lunar phase',
+      url: 'https://github.com/cosinekitty/astronomy',
+      note: 'Don Cross 的 Astronomy Engine。', noteEn: 'Astronomy Engine by Don Cross.',
+    },
+    {
+      label: '美国海军天文台的天文导航数据', labelEn: 'US Naval Observatory celestial navigation data',
+      url: 'https://aa.usno.navy.mil/data/celnav',
+    },
+    {
+      label: 'NASA 喷气推进实验室的星历表', labelEn: 'NASA JPL Horizons',
+      url: 'https://ssd.jpl.nasa.gov/horizons/',
+    },
+    {
+      label: '裸眼极限星等', labelEn: 'Naked-eye limiting magnitude',
+      url: 'https://unihedron.com/projects/darksky/cd/SQM-LL/SQM-LL_Users_manual.pdf',
+      note: 'Unihedron 天光亮度计手册，公式 2.3。', noteEn: 'Unihedron Sky Quality Meter manual, equation 2.3.',
+    },
+    {
+      label: '地轴的长期变化', labelEn: 'Long-term precession',
+      url: 'https://www.aanda.org/articles/aa/pdf/2011/10/aa17274-11.pdf',
+      note: 'Vondrák、Capitaine 与 Wallace，2011 年。', noteEn: 'Vondrák, Capitaine and Wallace, 2011.',
+    },
+    {
+      label: '中国星官与亮星对照', labelEn: 'Traditional Chinese star names',
+      url: 'https://hk.space.museum/sc/web/spm/resources/teachers-corner/constellations-and-myths/glossary-of-bright-stars.html',
+      note: '香港太空馆。仅选部分亮星，连线为简图。', noteEn: 'Hong Kong Space Museum. Selected bright stars with simplified outlines.',
+    },
+    {
+      label: '《仪象考成》各星官的恒星编号', labelEn: 'Identifying the stars in the Yixiang Kaocheng',
+      url: 'https://www.oit.ac.jp/labs/is/system/shinkai/Papers/20250728_GishouKousei.pdf#page=19',
+      note: '真貝寿明，2025 年，附表 A.2。按 HIP 编号核对苍龙七宿和冬夜五宿。', noteEn: 'Hisaaki Shinkai, 2025, table A.2. Hipparcos identifications for the Azure Dragon and five winter mansions.',
+    },
+    {
+      label: '伽利略看见的木星', labelEn: 'Galileo’s observations of Jupiter',
+      url: 'https://www.jpl.nasa.gov/blog/2010/1/400th-anniversary-of-galileos-discovery',
+      note: 'NASA 喷气推进实验室，1610 年 1 月 7 日的观测记录。', noteEn: 'NASA Jet Propulsion Laboratory on the observations of 7 January 1610.',
+    },
+    {
+      label: '国际天文学联合会星名', labelEn: 'IAU star names',
+      url: 'https://exopla.net/star-names/modern-iau-star-names/',
+    },
+    {
+      label: '恒星视差', labelEn: 'Stellar parallaxes',
+      url: 'https://heasarc.gsfc.nasa.gov/W3Browse/all/hipnewcat.html',
+      note: 'van Leeuwen，2007 年依巴谷重归算，NASA HEASARC。', noteEn: 'van Leeuwen, 2007 Hipparcos reduction, via NASA HEASARC.',
+    },
+    {
+      label: '地球影像', labelEn: 'Earth imagery',
+      url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/',
+      note: 'Reto Stöckli，NASA Earth Observatory，2004 年 7 月。', noteEn: 'Reto Stöckli, NASA Earth Observatory, July 2004.',
+    },
+    {
+      label: '城市位置', labelEn: 'City locations',
+      url: 'https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/',
+      note: 'Natural Earth，全球居民点。', noteEn: 'Natural Earth, populated places.',
+    },
+  ],
+  fieldNotes: [
+    {
+      label: '你站在哪里', labelEn: 'Where you’re standing',
+      body: '按浏览器时区选一个代表城市，取当地今天 21 点。山脊和松树是画的。假设天晴、没有人造灯光，星点和银河的亮度按长曝光照片表现。',
+      bodyEn: 'The sky is computed for 9 pm today at a city estimated from your time zone. The ridges and pines are drawn. The view assumes clear skies with no artificial light and shows the stars and Milky Way as in a long exposure.',
+    },
+    {
+      label: '一整圈要多久', labelEn: 'How long does a full circle take?',
+      body: '约 23 小时 56 分。星轨只叠加恒星的光，略去太阳、月亮和行星。通常一夜只能拍到一段圆弧。北极星也会画一个很小的圈。',
+      bodyEn: 'About 23 hours and 56 minutes. Only starlight is stacked here, leaving out the Sun, Moon and planets. One night usually gives you just an arc. Even Polaris traces a tiny circle.',
+    },
+    {
+      label: '数哪片天', labelEn: 'Which stars count?',
+      body: '关灯时按无月晴夜估算整片天空，不扣除山和楼挡住的星。能看见多少，也跟空气和眼睛适应黑暗的程度有关。',
+      bodyEn: 'The count covers the entire sky above a flat horizon on a clear, moonless night. Haze and how well your eyes have adapted to the dark also matter.',
+    },
+    {
+      label: '为什么要换地方', labelEn: 'Comparing skies',
+      body: '南行沿上海的经线走，固定在 10 月 1 日北京时间 22 点。北天极的高度等于北纬度数，北极星略偏一点。四季都在上海晚上 9 点看，可切换中国星官和西方星座。两步都略去日月和行星。',
+      bodyEn: 'Head south along Shanghai’s meridian at 10 pm China time on 1 October. The north celestial pole’s altitude equals your northern latitude. Polaris sits slightly off that point. Seasons stays in Shanghai at 9 pm. Switch between Chinese and Western patterns. Both views omit the Sun, Moon and planets.',
+    },
+    {
+      label: '认出一片星空', labelEn: 'Finding a pattern',
+      body: '星星按实测位置排列。连线和线描是为了帮你认星。小地球夜面的扇形指向画面中央的天空，日地大小和间距只作示意。',
+      bodyEn: 'The stars follow measured positions. The lines and drawings help you recognise them. The fan on Earth’s night side points towards the centre of the view. Sizes and distances in the inset are illustrative.',
+    },
+    {
+      label: '去看另一个夜晚', labelEn: 'A different night',
+      body: '出生那晚取所选地点的晚上 9 点。伽利略在 1610 年 1 月 7 日入夜后观察木星，画面取帕多瓦现代标准时 18 点附近的天空。基多就在赤道以南，星轨叠加了 40 分钟。',
+      bodyEn: 'Your birth sky uses 9 pm at the place you choose. Galileo observed Jupiter after nightfall on 7 January 1610. The view shows Padua at about 6 pm in modern standard time. Quito lies just south of the equator. The trails there span 40 minutes.',
+    },
+    {
+      label: '怎么让时间走起来', labelEn: 'Moving through time',
+      body: '单手放大时，连点两下天空，第二下按住往下拖。拖动时间带看一天。按住左端倒放，按住右端快进，往外拖会更快。日出日落按海平面估算，极地尤其容易受折射影响。分享时会带上所选的经纬度。',
+      bodyEn: 'To zoom with one hand, double-tap the sky and drag down on the second tap. Drag the strip to change the time. Hold the left end to rewind or the right to go forward. Drag outwards to speed up. Sunrise and sunset assume a flat horizon. Refraction matters especially near the poles. Shared links include the selected coordinates.',
+    },
+    {
+      label: '看向远年代', labelEn: 'Looking far back and ahead',
+      body: '千年这一步固定星空的参照方向，看地轴慢慢摆动。恒星按今天测得的速度推算。自由看里的远年代沿用公历，地球的自转、星位和时刻都有误差。',
+      bodyEn: 'In Ages the view stays fixed against the sky as the pole moves. Stellar motions are extrapolated from present-day measurements. Explore uses the Gregorian calendar throughout. Earth’s rotation, positions and times are uncertain for distant dates.',
+    },
+    {
+      label: '一束光走了多久', labelEn: 'How far the light travelled',
+      body: '一光年是光走一年的距离。用视差估算距离，误差大时只给范围或注明距离不明。星卡按你选的日期往回算，年代跨朝代时只写年份。',
+      bodyEn: 'One light-year is the distance light travels in a year. We estimate distances from parallax, showing a range or leaving the distance unknown for uncertain measurements. The departure year counts back from the selected date.',
+    },
+  ],
+  presentation: 'full-bleed',
+  transferBudgetMb: 2.5,
+  fallback: 'text',
+} satisfies WorldExperience

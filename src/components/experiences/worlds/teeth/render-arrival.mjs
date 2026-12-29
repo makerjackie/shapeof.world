@@ -13,25 +13,31 @@ const { build } = createRequire(import.meta.resolve('vite'))('esbuild')
 const source = `
 import * as T from 'three'
 import { aim,frame,position } from './camera'
-import { arrive,NEUTRAL } from './model'
+import { arrive,NEUTRAL,lesionAt,FIXED_DAMAGE } from './model'
+import { cavity } from './restorations'
 import { makeVolume } from './anatomy'
 import { shellGeometry } from './surface'
 import { tissueUniforms,tissueMaterial } from './tissues'
 
 window.firstPose=()=>{
- const width=640,height=956
+ const width=732,height=750
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
  renderer.setSize(width,height,false)
  renderer.setClearColor(0,0)
  const camera=new T.PerspectiveCamera(27,1,.18,1010)
  const layout={px:width/2,py:height/2,width,height,safeWidth:width,safeHeight:height}
- const eye=frame(aim(arrive('whole'),0,false),layout,NEUTRAL)
+ const eye=frame(aim(arrive('pit'),0,false),layout,NEUTRAL)
  position(camera,eye,layout)
  const data=makeVolume()
  const u=tissueUniforms(data)
  const mesh=new T.Mesh(shellGeometry(data,0),tissueMaterial(u,'skin'))
+ const hole=cavity(u)
+ const {spot,opening,depth, width:span}=lesionAt(FIXED_DAMAGE)
+ u.uDamage.value=FIXED_DAMAGE
+ u.uLesion.value.set(spot,opening,depth,span)
+ hole.update()
  const scene=new T.Scene()
- scene.add(mesh)
+ scene.add(mesh,hole.wall)
  renderer.render(scene,camera)
  const canvas=renderer.domElement
  const probe=document.createElement('canvas')
@@ -57,9 +63,10 @@ const result = await build({
   alias: { '~': resolve('src') },
   minify: true,
 })
-const browser = await chromium.launch({ channel: process.platform === 'darwin' ? 'chrome' : undefined })
+const browser = process.env.BROWSER_WS ? await chromium.connect(process.env.BROWSER_WS) : await chromium.launch({ channel: process.platform === 'darwin' ? 'chrome' : undefined })
+const context = await browser.newContext()
 try {
-  const page = await browser.newPage()
+  const page = await context.newPage()
   await page.addScriptTag({ content: result.outputFiles[0].text })
   const png = Buffer.from(await page.evaluate(() => window.firstPose()), 'base64')
   const image = execFileSync(
@@ -71,5 +78,6 @@ try {
   await writeFile(resolve(folder, 'arrival.webp'), image)
   console.log('Opening image', image.length, 'bytes')
 } finally {
+  await context.close()
   await browser.close()
 }

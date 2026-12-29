@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ArrowCounterClockwise, ArrowRight, CaretDoubleLeft, CaretDoubleRight, CaretLeft, CaretRight, MagnifyingGlass, Pause, Play, Wrench } from '@phosphor-icons/react'
 import { Action, Card, Transport, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
@@ -81,7 +82,7 @@ export function LockControls({ state, move }: { state: WatchState; move: (by: St
   }}>
     {key(-2, tx('上一齿'), CaretDoubleLeft)}
     {key(-1, tx('上一拍'), CaretLeft)}
-    <button type="button" title={tx('停住细看')} onClick={() => move(0)}>{tx('停住细看')}</button>
+    <button type="button" title={tx('停住细看')} onClick={() => move(0)}>{tx('定格')}</button>
     {key(1, tx('下一拍'), CaretRight)}
     {key(2, tx('下一齿'), CaretDoubleRight)}
   </div>
@@ -100,23 +101,23 @@ function Reading({ state, locked, outcome }: { state: WatchState; locked?: boole
   </div>
 }
 
-export function WorkshopPanel({ work: w, trial: t, state: s }: { work: Workshop; trial: Trial; state: WatchState }) {
+export function WorkshopPanel({ work: w, trial: t, state: s, more }: { work: Workshop; trial: Trial; state: WatchState; more: ReactNode }) {
   const tx = useExperienceI18n()
   const status = t.outcome === 'demo' ? tx('示范') : t.outcome === 'shared' ? tx('分享的瞬间') : tx('亲手修好')
   const stored = tx('发条还能走') + ' ' + (s.reserve * RESERVE_HOURS).toFixed(1) + ' ' + tx('小时')
   if (t.view === 'dial') return (
     <WorldTitle opening className="wm-intro" kicker={stored} title={tx('秒针怎么停了？')}
-      text={tx(t.wound ? '发条卷得更紧了，秒针还在原处。打开后盖，看看哪里卡住了。' : '表已上弦。沿着齿轮找出卡住的地方，让秒针走起来。')}>
+      text={tx(t.wound ? '发条卷得更紧了，秒针还在原处。打开后盖，看看哪里卡住了。' : '发条还有力气。再上点弦，或打开后盖找找哪里卡住了。')}>
       <Action outline icon={Wrench} onClick={w.find}>{tx('打开后盖')}</Action>
     </WorldTitle>
   )
   if (t.view === 'contact') {
     return <>
       <WorldTitle className="wm-work" kicker={status} title={tx('响两声，走过一个齿')}
-        text={tx('盯住蓝点。点单箭头，响一声，走半个齿。点双箭头，走一整个齿，秒针前进 0.25 秒。')}
+        text={tx('叉子放行一次，秒针走一步。点双箭头，蓝点走过一齿，秒针走过 0.25 秒。')}
         more={<Reading state={s} outcome={t.outcome} locked={t.locked} />}>
         <LockControls state={s} move={w.step} />
-        <button type="button" className="wk-round" onClick={w.retry} title={tx('再修一次')} aria-label={tx('再修一次')}><ArrowCounterClockwise /></button>
+        {more}
       </WorldTitle>
       <Transport label={tx('一滴一答的进度')} value={progress(s)} start={tx('滴')} end={tx('答')}
         readout={w.trial?.playing ? tx('放慢') + ' ' + slowdown(s).toLocaleString('en-US') + '×' : tx('暂停')}
@@ -126,7 +127,7 @@ export function WorkshopPanel({ work: w, trial: t, state: s }: { work: Workshop;
   if (t.outcome && !s.jammed) {
     return <WorldTitle key={t.view} className="wm-work" kicker={status + ' · ' + tx('每秒 8 拍')}
       title={tx('秒针走了')}
-      text={tx('拔掉卡在齿间的小钉，再拨一下摆轮，齿轮又转了。秒针插在其中一个轮子的轴上，跟着一起走。')}
+      text={tx('拔掉卡在齿间的小钉，再拨一下摆轮。小叉子每放行一次，秒针就走一步。')}
       more={<Reading state={s} outcome={t.outcome} />}>
       <Action outline icon={MagnifyingGlass} onClick={w.contact}>{tx('停住细看')}</Action>
       <button type="button" className="wk-round" onClick={w.play} aria-label={tx(t.playing ? '暂停' : '播放')}>{t.playing ? <Pause /> : <Play />}</button>
@@ -134,7 +135,7 @@ export function WorkshopPanel({ work: w, trial: t, state: s }: { work: Workshop;
     </WorldTitle>
   }
   const selected = t.selected
-  const stopped = selected === 'fourth' ? stored + '　·　' + tx('秒针') + ' +0.00 s' : stored
+  const stopped = selected === 'fourth' ? stored + ' · ' + tx('秒针') + ' +0.00\u00a0s' : stored
   return <>
     {selected ? <div className="wm-clue" data-experience-overlay="true">
       <Card kicker={t.outcome ? tx('示范') : stopped} title={tx(names[selected])} onClose={t.outcome ? undefined : w.clearPick} closeLabel={tx('看全部齿轮')}>

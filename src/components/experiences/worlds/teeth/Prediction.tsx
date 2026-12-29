@@ -31,7 +31,7 @@ export function WidthResult({ guess, retry }: { guess: number | null; retry: () 
   const tx = useExperienceI18n()
   const delta = compareWidth(guess)
   const result = delta === null
-    ? tx('示范剖面')
+    ? tx('洞口小，里面却更宽')
     : delta === 0
       ? tx('与预测一样宽')
       : tx(delta > 0 ? '比预测宽 {d}' : '比预测窄 {d}').replace('{d}', mm(Math.abs(delta)))

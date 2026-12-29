@@ -67,14 +67,14 @@
   },
   {
     "id": "boids-flocking",
-    "title": "三条局部规则形成鸟群运动",
-    "titleEn": "Three local rules produce flocking behavior",
+    "title": "谁在指挥这群鸟？",
+    "titleEn": "Who is leading this flock?",
     "poster": "/assets/posters/thumb/boids-flocking.webp"
   },
   {
     "id": "fluid-sim",
-    "title": "搅动流体时形成的涡旋",
-    "titleEn": "The vortices formed by stirring a fluid",
+    "title": "搅一杯咖啡",
+    "titleEn": "Stir a cup of coffee",
     "poster": "/assets/posters/thumb/fluid-sim.webp"
   },
   {
@@ -139,8 +139,8 @@
   },
   {
     "id": "butterfly-effect",
-    "title": "蝴蝶效应：吸引子的美妙",
-    "titleEn": "Butterfly Effect: The Beauty of Attractors",
+    "title": "多抄几位，就能算准吗？",
+    "titleEn": "Would more digits help?",
     "poster": "/assets/posters/thumb/butterfly-effect.webp"
   },
   {
@@ -187,20 +187,20 @@
   },
   {
     "id": "standard-model",
-    "title": "你的体重是从哪儿来的？",
+    "title": "你的体重，从哪儿来？",
     "titleEn": "Where does your weight come from?",
     "poster": "/assets/posters/thumb/standard-model.webp"
   },
   {
     "id": "tshirt-world",
-    "title": "买一件 T 恤，钱去了哪里？",
-    "titleEn": "Buy a T-shirt. Where does the money go?",
+    "title": "一件 29 欧元的 T 恤，工人拿到多少？",
+    "titleEn": "A €29 T-shirt: how much went to the workers?",
     "poster": "/assets/posters/thumb/tshirt-world.webp"
   },
   {
     "id": "cafe-terrace",
-    "title": "梵高画框外的街道，通向哪里？",
-    "titleEn": "Where does the street beyond Van Gogh’s frame lead?",
+    "title": "把黄色抽掉，夜空还会这么蓝吗？",
+    "titleEn": "Take away the yellow. Is the night still this blue?",
     "poster": "/assets/posters/thumb/cafe-terrace.webp"
   },
   {
@@ -211,26 +211,26 @@
   },
   {
     "id": "frontscope",
-    "title": "天气，沿着冷暖交界改变",
-    "titleEn": "Weather changes at the boundary",
+    "title": "冷空气来了，天为什么就变了？",
+    "titleEn": "Cold air moves in. Why does the weather change?",
     "poster": "/assets/posters/thumb/frontscope.webp"
   },
   {
     "id": "starry-night",
-    "title": "如果能走进《星月夜》，笔触会有多深？",
-    "titleEn": "What lies behind the brushstrokes of The Starry Night?",
+    "title": "《星月夜》的颜料早就干了，天为什么还在转？",
+    "titleEn": "The paint dried long ago. Why does the sky still turn?",
     "poster": "/assets/posters/thumb/starry-night.webp"
   },
   {
     "id": "vegetation-atlas",
-    "title": "树冠之下，还有一片世界",
-    "titleEn": "A world beneath the canopy",
+    "title": "爬一座山，树会换几批？",
+    "titleEn": "How many forests does one mountain hold?",
     "poster": "/assets/posters/thumb/vegetation-atlas.webp"
   },
   {
     "id": "ink-landscape",
-    "title": "如果飞进水墨，留白里有什么？",
-    "titleEn": "What lies in the empty space of an ink landscape?",
+    "title": "一支笔、一碟墨，怎么画出远近？",
+    "titleEn": "One brush, one dish of ink. How do you paint distance?",
     "poster": "/assets/posters/thumb/ink-landscape.webp"
   },
   {
@@ -385,8 +385,8 @@
   },
   {
     "id": "ev-battery",
-    "title": "冬天，电动车为什么跑不远？",
-    "titleEn": "Why do electric cars lose range in the cold?",
+    "title": "电动车电池",
+    "titleEn": "Inside an EV battery",
     "poster": "/assets/posters/thumb/ev-battery.webp"
   },
   {
@@ -427,8 +427,8 @@
   },
   {
     "id": "city-cutaway",
-    "title": "拆开一座城市",
-    "titleEn": "Inside a City",
+    "title": "切开一座城",
+    "titleEn": "A City, Sliced Open",
     "poster": "/assets/posters/thumb/city-cutaway.webp"
   },
   {
@@ -451,14 +451,14 @@
   },
   {
     "id": "inside-a-neighborhood",
-    "title": "拆开一座小区",
-    "titleEn": "Inside a Residential Community",
+    "title": "走进一个小区",
+    "titleEn": "A Day in a Chinese Neighbourhood",
     "poster": "/assets/posters/thumb/inside-a-neighborhood.webp"
   },
   {
     "id": "supermarket",
-    "title": "一座大型超市是如何运作的？",
-    "titleEn": "How does a supermarket work?",
+    "title": "冷库里有奶，货架为什么空了？",
+    "titleEn": "There’s milk in the back. Why is the shelf empty?",
     "poster": "/assets/posters/thumb/supermarket.webp"
   },
   {

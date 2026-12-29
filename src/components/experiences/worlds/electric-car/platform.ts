@@ -97,7 +97,7 @@ function battery(f: Finish) {
   lid.box(f.black,[.774,.329,.236],[.194,.004,.134])
   lid.box(f.signal,[.774,.332,.263],[.168,.003,.067])
   for (let i=0;i<15;i++) lid.box(f.aluminium,[.704+i*.01,.332,.208],[.002+(i%3)*.002,.003,.022])
-  const root = tray.finish('pack')
+  const root = tray.finish('pack','fixed')
   const cover = lid.finish('lid'), modules = inside.finish('modules'), glow = marker.finish('sense')
   const row=lift.finish('Nine-cell module'), links=bridges.finish('Removable bus links')
   root.add(cover,modules,glow,row,links)
@@ -188,8 +188,8 @@ function frame(f: Finish) {
   rack.drum(f.structure,[-1.332,.293,0],.035,.64,up)
   rack.drum(f.graphite,[-1.292,.318,.194],.054,.26,up)
   rack.bar(f.steel,[-1.326,.293,.363],[-.963,.739,.373],.017)
-  const root=rack.finish('chassis')
-  root.add(posts.finish('suspension'))
+  const root=rack.finish('chassis','fixed')
+  root.add(posts.finish('suspension','fixed'))
   root.userData.evPart = 'platform'
   return root
 }
@@ -254,7 +254,7 @@ function nose(f: Finish) {
   a.drum(f.insulator,[-1.77,.58,.218],.055,.04,undefined,28)
   a.drum(f.signal,[-1.77,.6,.218],.029,.003)
   a.wire(f.rubber,[[-1.77,.415,.284],[-1.841,.423,.39],[-1.992,.447,.383]],.017)
-  const root = a.finish('front')
+  const root = a.finish('front','fixed')
   root.userData.evPart = 'cooling'
   root.add(...fans)
   return {root,fans}
@@ -313,7 +313,7 @@ export function createPlatform() {
   const returnLine=energyTrace(waterPath(1).reverse(),.057,13)
   root.add(supply.mesh,returnLine.mesh)
 
-  const lines=high.finish('dc'), circuit=cooling.finish('cooling')
+  const lines=high.finish('dc','fixed'), circuit=cooling.finish('cooling','fixed')
   lines.userData.evPart='inverter'
   circuit.userData.evPart='cooling'
   root.add(rails,pack.root,front.root,lines,circuit,...power.map(t=>t.mesh),...hoses.map(t=>t.mesh))

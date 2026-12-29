@@ -16,7 +16,7 @@ export const STAGE = {
 
 /** Unlit paper: a pool of light under the subject. Vertex colours are linear. */
 export function createStageFloor() {
-	const rings = new T.RingGeometry(0.001, STAGE.fade + 12, 128, 160)
+	const rings = new T.RingGeometry(0.001, STAGE.fade + 12, 72, 56)
 	const positions = rings.getAttribute('position')
 	const colors = new Float32Array(positions.count * 3)
 	const floor = new T.Color(STAGE.floor),
@@ -34,16 +34,14 @@ export function createStageFloor() {
 /** Paper and one soft contact shadow. The shadow is captured again only when the view changes. */
 export function Studio({
 	contact,
+	overview,
 	mobile,
-	shadowMoving,
-	shadowPose,
 	revision,
 }: {
 	mobile: boolean
 	contact: number
-	shadowMoving: () => boolean
-	shadowPose: RefObject<number>
-	revision: string
+	overview: boolean
+	revision: RefObject<string>
 }) {
 	const floor = useMemo(createStageFloor, [])
 	useOwnedResource(floor)
@@ -53,7 +51,7 @@ export function Studio({
 			<mesh geometry={floor} rotation-x={-Math.PI / 2} position-y={G.floorY} onUpdate={(mesh) => mesh.layers.set(2)}>
 				<meshBasicMaterial vertexColors toneMapped={false} depthWrite dithering />
 			</mesh>
-			{contact > 0 && <StudioShadows mobile={mobile} moving={shadowMoving} revision={revision} pose={shadowPose} strength={contact} />}
+			{contact > 0 && <StudioShadows mobile={mobile} revision={revision} strength={contact} overview={overview} />}
 		</>
 	)
 }

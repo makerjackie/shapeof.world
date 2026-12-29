@@ -16,6 +16,7 @@ const REACH = 0.165
 export function CrankHandle({ angleRef, turn }: { angleRef: RefObject<number>; turn: (degrees: number) => void }) {
 	const { gl, camera, invalidate } = useThree()
 	const knob = useRef<T.Group>(null)
+	const grip = useRef<T.Mesh>(null)
 	const held = useRef(false)
 	const latest = useRef(turn)
 	useLayoutEffect(() => {
@@ -81,10 +82,11 @@ export function CrankHandle({ angleRef, turn }: { angleRef: RefObject<number>; t
 		}
 	}, [gl, camera, invalidate, angleRef])
 	useFrame((_, delta) => {
-		if (!knob.current) return
+		if (!knob.current || !grip.current) return
 		knob.current.rotation.x = (angleRef.current * Math.PI) / 180
-		const size = T.MathUtils.damp(knob.current.scale.x, held.current ? 1.18 : 1, 14, Math.min(delta, 0.06))
-		knob.current.scale.setScalar(size)
+		// Enlarge the grip under the fingertip without changing its orbit.
+		const size = T.MathUtils.damp(grip.current.scale.x, held.current ? 1.18 : 1, 14, Math.min(delta, 0.06))
+		grip.current.scale.setScalar(size)
 	})
 	return (
 		<group position={axis} name="crank-handle">
@@ -96,7 +98,7 @@ export function CrankHandle({ angleRef, turn }: { angleRef: RefObject<number>; t
 						<mesh geometry={parts.head} material={parts.red} position={[0, Math.sin(SWEEP) * RADIUS, -Math.cos(SWEEP) * RADIUS]} rotation-x={SWEEP} />
 					</group>
 				))}
-				<mesh geometry={parts.grip} material={parts.red} position={[0.004, RADIUS, 0]} rotation-z={Math.PI / 2} />
+				<mesh ref={grip} geometry={parts.grip} material={parts.red} position={[0.004, RADIUS, 0]} rotation-z={Math.PI / 2} />
 			</group>
 		</group>
 	)

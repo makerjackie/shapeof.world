@@ -21,6 +21,8 @@ export type Trial = {
   first?: DriveRun
   second?: DriveRun
   near: boolean
+  // Old compare links were calibrated at 98%. Only new runs start full.
+  full: boolean
   slow: boolean
   request: number
   prediction?: number
@@ -40,7 +42,7 @@ function display(s: Visit, frame: DriveFrame) {
 }
 
 /** Carry one manual attempt, never promote the guide, a held prediction,
- * a shared trajectory or the 98% counterfactual to the visitor's result. */
+ * a shared trajectory or the second run to the visitor's result. */
 export function lastAttempt(h?: Trial): Previous | undefined {
   if (!h?.first || h.source !== 'hand') return h?.previous
   const { metres, recoveredWh, result, speedKmh } = h.first.last
@@ -48,6 +50,7 @@ export function lastAttempt(h?: Trial): Previous | undefined {
   return { metres, recoveredWh, result, speedKmh, steady }
 }
 
+export const initialCharge = (h: Trial, second = h.near) => second ? h.full ? 1 : HILL.near : HILL.soc
 const runOf = (h: Trial) => (h.near && h.second) || h.first
 export function resetHill(s: Visit, previous?: Previous, slow = false) {
   const live = new Descent()
@@ -62,7 +65,7 @@ export function resetHill(s: Visit, previous?: Previous, slow = false) {
   s.grade = HILL.grade
   s.view = { manual:false, yaw:0, pitch:0, zoom:1 }
   s.hill = {
-    source: 'ready', frame: live.view(), near: false, slow,
+    source: 'ready', frame: live.view(), near: false, full: true, slow,
     inputs: [], request: 0, previous, live, time: 0,
   }
   display(s, s.hill.frame)
@@ -113,10 +116,21 @@ function decisions(h: Trial) {
 function review(h: Trial, input: readonly number[], compare: boolean) {
   h.inputs = input.slice()
   h.first ??= runDescent(h.inputs)
-  if (compare) h.second ??= runDescent(h.inputs, { soc: HILL.near })
+  if (compare) h.second ??= runDescent(h.inputs, { soc: initialCharge(h, true) })
   else h.second = undefined
   h.near = compare
   h.live = undefined
+}
+
+// Start guided replays at the first press. Coasting is still on the timeline.
+// Never skip time in a hand drive, a paused link or a reduced-motion result.
+export function cueBraking(s: Visit) {
+  const h=s.hill!
+  if (s.paused || h.source!=='demo') return
+  const first=h.inputs.findIndex(force=>force>0)
+  if (first<=0) return
+  seekHill(s,first/INPUT_HZ)
+  s.paused=false
 }
 
 export function demoHill(s: Visit, calm: boolean) {
@@ -215,6 +229,7 @@ export function hillShare(s: Visit): ShareState {
     step: h.second ? 'compare' : 'descent',
     ...(h.inputs.length > 0 && { ...shareInputs(decisions(h)), at: h.frame.time }),
     ...(h.second && !h.near && { near: false }),
+    ...(h.full && { full: true }),
     ...(h.slow && { slow: true }),
     ...(s.detail && { detail: true }),
     layer: s.skin,
@@ -232,6 +247,7 @@ export function restoreHill(s: Visit, args: Record<string,string>) {
   resetHill(s)
   const h = s.hill!
   const compare = readHillStep(args) === 'compare'
+  h.full = readBoolean(args, 'full', false)
   const inputs = readInputs(args, compare ? DEMO_INPUT : [])
   if (inputs.length) {
     h.source = 'link'

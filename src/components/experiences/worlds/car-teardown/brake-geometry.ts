@@ -3,13 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ROAD_TEARDOWN_SPEC as R } from './road-teardown-spec'
 import { BRAKE_GEOMETRY as B, VEHICLE_SPEC as S } from './vehicle-spec'
 
-export function brakeRing(inner: number, outer: number, depth: number) {
+export function brakeRing(inner: number, outer: number, depth: number, segments = 64) {
 	const shape = new T.Shape()
 	shape.absarc(0, 0, outer, 0, Math.PI * 2, false)
 	const hole = new T.Path()
 	hole.absarc(0, 0, inner, 0, Math.PI * 2, true)
 	shape.holes.push(hole)
-	const geometry = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 64 })
+	const geometry = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: segments })
 	geometry.translate(0, 0, -depth / 2)
 	return geometry
 }
@@ -52,7 +52,7 @@ export function caliperLayout(front:boolean) {
 		fluidZ:backZ+.8*B.caliperWall,
 	}
 }
-export function floatingCaliperBody(front: boolean) {
+export function floatingCaliperBody(front: boolean, overview = false) {
 	const spec = front ? S.brakes.front : S.brakes.rear
 	const gap = B.padGap * B.gapMagnification
 	const {innerFace,guideX,backZ,cupLength} = caliperLayout(front)
@@ -61,6 +61,7 @@ export function floatingCaliperBody(front: boolean) {
 		spec.pistonDiameter / 2 + B.pistonWall / 2,
 		spec.pistonDiameter / 2 + B.caliperWall,
 		cupLength,
+		overview ? 16 : 64,
 	)
 	cup.translate(-B.caliperRadialPosition, 0, innerFace - cupLength / 2)
 	const cap = new T.CylinderGeometry(
@@ -87,8 +88,8 @@ export function floatingCaliperBody(front: boolean) {
 			bevelEnabled: true,
 			bevelSize: R.brakes.castingBevel,
 			bevelThickness: R.brakes.castingBevel,
-			bevelSegments: 4,
-			curveSegments: 32,
+			bevelSegments: overview ? 1 : 4,
+			curveSegments: overview ? 6 : 32,
 		})
 		g.translate(0, 0, z)
 		pieces.push(g)
@@ -101,7 +102,7 @@ export function floatingCaliperBody(front: boolean) {
 	for (const side of [-1, 1]) {
 		const theta = Math.PI + side * half * 0.57
 		arc(r * 0.55, r + wall * 2.5, theta - half * 0.25, theta + half * 0.25, outerFace, wall * 1.8)
-		const boss = brakeRing(B.guidePinRadius * 1.18, B.guidePinRadius + wall * 1.3, wall * 3)
+		const boss = brakeRing(B.guidePinRadius * 1.18, B.guidePinRadius + wall * 1.3, wall * 3, overview ? 10 : 64)
 		boss.translate(guideX, side * B.guidePinOffsetY, backZ + wall)
 		pieces.push(boss)
 	}

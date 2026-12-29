@@ -5,9 +5,28 @@ import { press } from '~/components/experiences/world-kit/steps'
 import { battery, cameraOptics, chargingCoils, disposeDiagram, joints, lensTravel, screws, speaker, strengthen, tremor } from './circuits'
 import { chapterOf, demonstrate, duration, guide, heapAt, jump, publish, readPhone, reclaim, sequence, stepKey, walkTo, where } from './model'
 import { GRAM, HEAPS, oreKg, rockAll } from './numbers'
+import { pitFrame, pitScale, type Room } from './frame'
 import { samples, smelted, Specimens } from './specimen'
-import { FitPhone } from './studio'
+import { FitPhone, Pickup } from './studio'
 import { drives, oreDetails, partIds, pullIds } from './words'
+
+describe('the first frame', () => {
+  it('uses the live projection even when a translated title wraps to an extra line', () => {
+    for (const tall of [true, false]) {
+      const room: Room = { x: tall ? 168 : 1020, y: 440, width: tall ? 312 : 810, height: 480, tall, blocked: [], low: false, guide: false, full: false }
+      const scale = pitScale(room)
+      const start = pitFrame(room)
+      const wrapped = pitFrame({ ...room, y: room.y + 20, height: room.height - 40 })
+      expect(wrapped.y).toBeCloseTo(start.y + 20)
+      expect(wrapped.width).toBeCloseTo(start.width)
+      expect(start.x + (tall ? 22 : 104) * scale).toBeCloseTo(room.x)
+      expect(start.y + (tall ? 71 : 54) * scale).toBeCloseTo(room.y)
+      const capture = pitFrame(room, .6)
+      expect(capture.width / start.width).toBeCloseTo(.6)
+      expect(capture.height / start.height).toBeCloseTo(.6)
+    }
+  })
+})
 
 describe('a phone in 49 stops', () => {
   const steps = sequence.map(s => ({ id: stepKey(s), chapter: chapterOf(s), show: duration(s) ? () => {} : undefined }))
@@ -60,6 +79,25 @@ describe('a phone in 49 stops', () => {
       expect(publish(restored)).toEqual(publish(live))
     }
     HEAPS.forEach((_, i) => expect(heapAt(walkTo(i + 1))).toBe(i + 1))
+  })
+  it('distinguishes the opening pit, the later overview and original studio links', () => {
+    const originals: Record<string, string>[] = [
+      { mode: 'open', intro: '1', apart: '.36' },
+      { intro: '1', apart: '.36' },
+    ]
+    for (const quiet of [true, false]) {
+      const pit = readPhone({}, quiet)
+      expect(pit).toMatchObject({ mode: 'rock', rock: 'one', opening: true })
+      expect(publish(pit)).toHaveProperty('intro', true)
+      expect(where(readPhone({ mode: 'rock', rock: 'one' }, quiet))).toEqual({ kind: 'quarry', id: 'one' })
+      expect(where(readPhone({ mode: 'rock', intro: '1', rock: 'old' }, quiet))).toEqual({ kind: 'quarry', id: 'old' })
+      for (const raw of originals) {
+        const old = readPhone(raw, quiet)
+        expect(old).toMatchObject({ mode: 'open', opening: true, apart: .36 })
+        expect(where(old)).toEqual(where(pit))
+        expect(readPhone(decodeShareState(encodeShareState(publish(old))), quiet)).toEqual(old)
+      }
+    }
   })
   it('accepts legacy state and clamps invalid controls before creating geometry', () => {
     expect(where(readPhone({ mode: 'open', apart: '.36' }, true))).toEqual({ kind: 'layers' })
@@ -137,6 +175,44 @@ describe('close-ups', () => {
     d.update(1, 0, 0, true)
     for (let i = 0; i < small.count; i++) { expect(size(small, i)).toBeCloseTo(0); expect(size(big, i) / .162).toBeCloseTo(138 / 102, 2) }
     disposeDiagram(d.group)
+  })
+  it('picks up one phone without a jump at either end of the camera move', () => {
+    for (const [w, h] of [[390, 844], [1440, 900], [667, 375]]) {
+      const camera = new T.PerspectiveCamera(26, w / h, .1, 800)
+      const rig = new T.Group()
+      const corners = [new T.Vector3(-3.6, -7.5, -.4), new T.Vector3(3.6, 7.5, .4)]
+      const projected = () => corners.flatMap(p => {
+        const q = rig.localToWorld(p.clone()).project(camera)
+        return [q.x * w, q.y * h]
+      })
+      camera.position.set(15, 12, 30)
+      camera.lookAt(1, 5, -55)
+      camera.zoom = .57
+      camera.setViewOffset(w, h, -w * .22, h * .05, w, h)
+      camera.updateMatrixWorld()
+      rig.position.set(10, 7.48, -23)
+      rig.rotation.set(-.04, -.56, 0, 'YXZ')
+      const start = projected(), lift = new Pickup(camera, rig, new T.Texture())
+      const studio = () => {
+        rig.position.set(0, 0, 0)
+        rig.rotation.set(-.12, .42, .07, 'YXZ')
+        camera.position.set(0, 0, 45)
+        camera.rotation.set(0, 0, 0)
+        camera.zoom = 1
+        camera.setViewOffset(w, h, w * .11, -h * .12, w, h)
+        camera.updateMatrixWorld()
+      }
+      studio()
+      const end = projected()
+      expect(lift.move(camera, rig, 0)).toBe(1)
+      projected().forEach((v, i) => expect(v).toBeCloseTo(start[i], 7))
+      studio()
+      expect(lift.move(camera, rig, .525)).toBeCloseTo(.5)
+      expect(projected().every(Number.isFinite)).toBe(true)
+      studio()
+      expect(lift.move(camera, rig, .525)).toBe(0)
+      projected().forEach((v, i) => expect(v).toBeCloseTo(end[i], 7))
+    }
   })
   it('keeps both near and far layers within the area left by the controls', () => {
     for (const [width, height, yaw, pitch, roll] of [

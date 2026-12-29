@@ -5,8 +5,9 @@ import { elapsedOnDial, freshTrial, inspect, INSPECT, lockedTrial, lockFocus, pl
 import { advance, crossing, DEFAULT_SETTINGS as ref, smallSeconds, wheel, wheelAngle, wind } from './model'
 import { jammed, referenceTooth, release, stepLock } from './repair'
 import { publish, restore } from './share'
+import { demonstrates, tourAt } from './tour'
 
-const steps = ['stalled', 'trace', 'contact', 'worn'].map((id, i) => ({ id, chapter: i < 3 ? 'repair' : 'whole', show: () => {} }))
+const steps = tourAt('stalled').slice(-3).map(id => ({ id, chapter: 'repair', show: demonstrates(id) ? () => {} : undefined }))
 
 describe('the stopped watch', () => {
   it('never treats winding, choosing an arbor or a first touch on the stop as a repair', () => {
@@ -40,7 +41,7 @@ describe('the stopped watch', () => {
     expect(free.state).toEqual({ ...still.state, jammed: false })
     expect(inspect(free.trial, free.state, 'stop').state).toBe(free.state)
     expect(press(steps, trialStep(still.trial), trialShown(still.trial))).toBe('show')
-    expect(press(steps, trialStep(free.trial), trialShown(free.trial))).toBe(2)
+    expect(press(steps, trialStep(free.trial), trialShown(free.trial))).toBe(steps.findIndex(step => step.id === 'contact'))
     for (const outcome of ['hand', 'demo', 'shared'] as const) {
       expect(retryTrial({ ...free.trial, outcome }, true)).toMatchObject({ trial, state })
     }
@@ -107,7 +108,7 @@ describe('the stopped watch', () => {
       expect(found.trial).toMatchObject({ tooth, stepped: true, locked: true, outcome: 'shared' })
       expect(crossing(found.state, ref)).toMatchObject({ beat, stage: 'lock' })
       expect(found.state.phase).toBeCloseTo(lock.phase, 9)
-      expect(press(steps, trialStep(found.trial), trialShown(found.trial))).toBe(3)
+      expect(press(steps, trialStep(found.trial), trialShown(found.trial))).toBe('leave')
       const tour = restore({ mode: 'how', step: 'kick' })
       const shared = publish({ ...tour, state: lock, running: false, focus: lockFocus(lock), hold: null })
       const back = restore(decodeShareState(encodeShareState(shared)))

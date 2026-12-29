@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { indexParts, measureUnit } from './mesh-parts'
-import { initialAssets, trackAssets, type AssetProgress } from './asset-config'
+import { completeGlb, initialAssets, trackAssets, type AssetProgress } from './asset-config'
 
 describe('cold links to selected parts', () => {
 	it.each([0, 0.45, 1])('measures a crank before rendering with separation %s', (distance) => {
@@ -35,6 +35,21 @@ describe('cold links to selected parts', () => {
 })
 
 describe('independent asset loads', () => {
+	it('rejects a truncated, corrupt or wrong-version GLB before starting the decoders', () => {
+		const buffer = new ArrayBuffer(64)
+		const header = new DataView(buffer)
+		header.setUint32(0, 0x46546c67, true)
+		header.setUint32(4, 2, true)
+		header.setUint32(8, 64, true)
+		expect(completeGlb(buffer)).toBe(true)
+		expect(completeGlb(buffer.slice(0, 56))).toBe(false)
+		expect(completeGlb(buffer.slice(0, 4))).toBe(false)
+		header.setUint32(4, 1, true)
+		expect(completeGlb(buffer)).toBe(false)
+		header.setUint32(4, 2, true)
+		header.setUint32(0, 0, true)
+		expect(completeGlb(buffer)).toBe(false)
+	})
 	const event = (phase: AssetProgress['phase'], ready: boolean, error?: string) => ({ phase, loaded: 1, total: 2, ready, error })
 	it('preserves a body error across environment chunks and engine completion', () => {
 		const fail = trackAssets(initialAssets, event('body', false, 'car.glb: HTTP 503'))

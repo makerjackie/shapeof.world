@@ -222,6 +222,9 @@ function inSection(node: T.Object3D, single: boolean) {
 	return false
 }
 
+// These parts sit inside the closed block and valve cover on the seven-system overview.
+const concealed = new Set(['piston-assemblies', 'crankshaft', 'main-bearing-caps', 'valves', 'valve-springs'])
+
 export function CadEngine({
 	asset,
 	flash,
@@ -232,6 +235,7 @@ export function CadEngine({
 	push = 'stroke',
 	stateRef,
 	cutaway = 'single',
+	enclosed = false,
 	rpm,
 	mode,
 	explode = 0,
@@ -246,6 +250,7 @@ export function CadEngine({
 	push?: Push
 	stateRef?: RefObject<TransmissionState>
 	cutaway?: 'single' | 'bank'
+	enclosed?: boolean
 	rpm: number
 	mode: Mode
 	explode?: number
@@ -327,7 +332,7 @@ export function CadEngine({
 			const v = p.bindOrigin ?? [0, 0, 0]
 			node.position.fromArray(v)
 			node.rotation.set(0, 0, 0)
-			node.visible = !section || inSection(node, single)
+			node.visible = enclosed ? !concealed.has(p.teardownId) : !section || inSection(node, single)
 			const state = states[(p.cylinder || 1) - 1]
 			if (p.loads) for (const load of p.loads) load.value = p.kind === 'crank' ? shaft : pushes[(p.cylinder || 1) - 1]
 			if (p.kind === 'crank') node.rotation.x = (angleRef.current * Math.PI) / 180
@@ -356,13 +361,13 @@ export function CadEngine({
 	return (
 		<group ref={bindRoot} name="cad-engine" position={[I.engineCenterX, S.engine.crankY, 0]} {...handlers}>
 			<primitive object={scene} />
-			{([-1, 1] as const).map((side) => (
+			{!enclosed && ([-1, 1] as const).map((side) => (
 				<group key={side} position={offsets[side < 0 ? 'intake-camshaft' : 'exhaust-camshaft']}>
 					<Cam side={side} section={single} angleRef={angleRef} />
 				</group>
 			))}
 			<group position={offsets['valve-springs']}>
-				{cylinders
+				{!enclosed && cylinders
 					.filter((c) => !single || c === 1)
 					.flatMap((c) =>
 						([-1, 1] as const).flatMap((side) =>

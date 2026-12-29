@@ -60,7 +60,10 @@ export function SystemPicker({ drive, anchorsRef }: { drive: Drive; anchorsRef: 
 			const width = world.clientWidth,
 				height = world.clientHeight
 			const wide = width >= 1000 && height >= 600 && width > height * 1.2
-			if (node.dataset.callouts !== String(wide)) node.dataset.callouts = String(wide)
+			if (node.dataset.callouts !== String(wide)) {
+				node.dataset.callouts = String(wide)
+				if (!wide) node.querySelectorAll('button').forEach((button) => button.style.removeProperty('transform'))
+			}
 			if (!wide) return
 			const list = systems
 				.map((id) => ({ id, at: anchorsRef.current[id], row: node.querySelector<HTMLElement>('[data-system="' + id + '"]') }))
@@ -84,7 +87,7 @@ export function SystemPicker({ drive, anchorsRef }: { drive: Drive; anchorsRef: 
 		}
 		draw()
 		return () => cancelAnimationFrame(cursor)
-	}, [anchorsRef])
+	}, [anchorsRef, s.place])
 	if (s.place === 'workshop') return null
 	const over = (id: SystemId | null) => () => {
 		high.current = id

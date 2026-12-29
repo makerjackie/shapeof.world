@@ -4,7 +4,7 @@ import { CameraControls, CameraControlsImpl } from '@react-three/drei'
 import * as T from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
 import { assemblyFrame, explodedAssemblyBounds, explodedAssemblyPoints } from './assembly-framing'
-import { momentCamera, planCamera, posterLens, travel, type CameraRequest, type Lens } from './camera-plan'
+import { momentCamera, planCamera, travel, type CameraRequest, type Lens } from './camera-plan'
 import { resolveHit } from './part-hit'
 import { inspectionLens } from './cabin-view'
 import type { SceneProps } from './Scene'
@@ -135,25 +135,17 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		if (!c || !(camera instanceof T.PerspectiveCamera) || !width || !height) return
 		let f = flight.current
 		p.distanceRef.current = c.distance
-		const cover = p.place === 'whole' && !p.captureMode && !p.reducedMotion && !p.explode
-		const beforeHandoff = cover && p.spinFromRef.current === null
-		const id = beforeHandoff ? key + '|poster' : key
-		if (!f || f.key !== id) {
-			// A gesture on the arriving car takes precedence over the opening dolly.
-			if (f?.key === key + '|poster' && p.interactionRef.current) {
-				f.key = id
-				return
-			}
+		if (!f || f.key !== key) {
 			const target = c.getTarget(new T.Vector3(), false)
-			const from = { target, offset: camera.position.clone().sub(target), cx: f?.at.cx ?? 0.5, cy: f?.at.cy ?? 0.5, crop: f?.at.crop }
+			const from = { target, offset: camera.position.clone().sub(target), cx: f?.at.cx ?? 0.5, cy: f?.at.cy ?? 0.5 }
 			if (p.rebase && f && f.shot !== p.shot) from.target.add(new T.Vector3(...p.rebase))
-			const snap = !f || beforeHandoff || p.captureMode || p.reducedMotion
+			const snap = !f || p.captureMode || p.reducedMotion
 			p.interactionRef.current = false
 			// Travelling between two parts in the same assembly should never jump
 			// to the car-sized establishing lens, even with motion disabled.
 			const fitted = assemblyKey && f?.assemblyKey === assemblyKey ? f.fitted : undefined
 			f = flight.current = {
-				key: id,
+				key,
 				shot: p.shot,
 				from,
 				at: from,
@@ -162,7 +154,7 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 				time: 0,
 				assemblyKey,
 				fitted,
-				duration: snap ? 0 : p.selectedPart ? 0.78 : followGear ? 0.65 : p.place === 'spark' ? (p.previous === 'layers' ? 1.95 : 1.52) : p.place === 'shaft' ? 1.85 : 1.32,
+				duration: snap ? 0 : p.selectedPart ? 0.78 : followGear ? 0.65 : p.place === 'spark' ? (p.previous === 'layers' ? 1.6 : 1.52) : p.place === 'shaft' ? 1.55 : 1.32,
 			}
 		}
 		if (p.interactionRef.current) {
@@ -193,7 +185,7 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		f.lastChange = stamp
 		if (!isWorldPaused() && !document.hidden) f.time += Math.min(0.06, delta)
 		p.phase.current = f.duration ? Math.min(1, f.time / f.duration) : 1
-		let goal = beforeHandoff ? posterLens(width, height) : planCamera(planned)
+		let goal = planCamera(planned)
 		// Subassemblies can include many instanced teeth, vanes and bolt heads.
 		// Sample their extracted silhouette once, after their matrices are live.
 		if (fit && pending && f.frames > 3 && f.frames % 3 === 1) {
@@ -232,8 +224,7 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		const lens = (f.at = f.time >= f.duration ? goal : travel(f.from, goal, f.time / f.duration))
 		const pos = lens.target.clone().add(lens.offset)
 		void c.setLookAt(pos.x, pos.y, pos.z, lens.target.x, lens.target.y, lens.target.z, false)
-		const k = lens.crop ?? 1
-		camera.setViewOffset(width * k, height * k, width * (k * 0.5 - lens.cx), height * (k * 0.5 - lens.cy), width, height)
+		camera.setViewOffset(width, height, width * (0.5 - lens.cx), height * (0.5 - lens.cy), width, height)
 		p.distanceRef.current = lens.offset.length()
 	}, -1.5)
 	return (

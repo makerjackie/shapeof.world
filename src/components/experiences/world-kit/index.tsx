@@ -16,7 +16,7 @@ import { Action, Slider, WorldTitle } from '../world-ui'
 import './world-kit.css'
 
 export { Action, Slider, WorldTitle }
-export { StepBar } from './StepBar'
+export { MoreSteps, StepBar } from './StepBar'
 export type { Step } from './steps'
 
 type Overlay = { children?: ReactNode; className?: string }

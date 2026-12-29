@@ -31,9 +31,10 @@ export type PublishedShareState = {
  * everybody, all the time, to serve an occasional screenshot.
  *
  * So the world redraws once, on demand, and reads the canvas back in the same
- * task before the browser can clear it.
+ * task before the browser can clear it. String captures use the standard
+ * image, caption and QR layout. A finished card supplies its own footer.
  */
-export type ShareCapture = () => string | null
+export type ShareCapture = () => string | { card: HTMLCanvasElement } | null
 
 type ShareStateStore = {
   current: PublishedShareState

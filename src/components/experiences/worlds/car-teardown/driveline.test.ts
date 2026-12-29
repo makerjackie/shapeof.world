@@ -3,7 +3,7 @@ import { atCrank, crankPhase, revsForRoad, scrubTransmission, straightAxle, torq
 import { advanceTransmission } from './transmission-model'
 import { advanceBrake, createBrakeState } from './brake-model'
 import { createSteeringState } from './steering-model'
-import { gears, journey, publishSetup, restoreSetup, sequence, setup, systemAt, systems } from './journey'
+import { gears, journey, places, publishSetup, restoreSetup, sequence, setup, systemAt, systems } from './journey'
 import { WALK_END } from './force'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
@@ -67,7 +67,7 @@ describe('coupled clock and numerical experiments', () => {
 
 describe('guided and freely selected views', () => {
 	it('round trips all chapters, arbitrary fractional explosions and the paused crank', () => {
-		for (const id of sequence) {
+		for (const id of places) {
 			const s = { ...setup(id), crank: 691.35, paused: true, shown: !!journey[id].after }
 			if (id === 'workshop') s.parts = 0.38
 			if (id === 'layers') s.explode = 0.68

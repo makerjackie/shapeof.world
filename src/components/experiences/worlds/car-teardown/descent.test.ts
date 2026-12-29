@@ -3,7 +3,7 @@ import { balanceWh, driveLink, HILL, HZ, readInputs } from '~/lib/drive-compare'
 import { decodeShareState, encodeShareState, SHARE_STATE_PARAM } from '~/lib/share-state'
 import { press } from '~/components/experiences/world-kit/steps'
 import { clutchCutoff, compareBrakes, Descent, descentPose, readDescentView, views } from './descent'
-import { journey, restoreSetup, sequence } from './journey'
+import { journey, offersDemo, restoreSetup, route, sequence } from './journey'
 import { finalDriveRatio } from './model'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
@@ -175,9 +175,30 @@ describe('same-hill gasoline playback', () => {
 		}
 	})
 
-	it('uses one show and then goes to the suspension, whether tried by hand or watched', () => {
-		const steps = sequence.map(id => ({ id, chapter: journey[id].chapter, show: journey[id].after ? () => {} : undefined }))
-		expect(press(steps, 'descent', false)).toBe('show')
-		expect(press(steps, 'descent', true)).toBe(sequence.indexOf('spring'))
+	it('makes every press advance along the 12-stop route, with each optional visit returning to the route', () => {
+		expect(sequence).toEqual(['whole', 'layers', 'spark', 'piston', 'bank', 'gear', 'shaft', 'tyre', 'turn', 'brake', 'workshop', 'restore'])
+		const steps = (place: Parameters<typeof route>[0]) => route(place).map(id => ({
+			id, chapter: journey[id].chapter, show: offersDemo(id) ? () => {} : undefined,
+		}))
+		for (const [i, id] of sequence.entries()) {
+			expect(press(steps(id), id, false)).toBe(i === sequence.length - 1 ? 'leave' : i + 1)
+		}
+		for (const [id, next] of [['bay', 'spark'], ['diff', 'tyre'], ['descent', 'workshop'], ['spring', 'workshop']] as const) {
+			const list = steps(id)
+			expect(list).toHaveLength(sequence.length + 1)
+			expect(press(list, id, true)).toBe(route(id).indexOf(next))
+		}
+		expect(press(steps('descent'), 'descent', false)).toBe('show')
+	})
+	it('keeps the original 98% replay distinct from a full battery on both legs of a shared drive', () => {
+		for (const [args, soc] of [[{}, HILL.soc], [{ full: '1' }, HILL.soc], [{ near: '1' }, HILL.near], [{ near: '1', full: '1' }, 1]] as const) {
+			const replay = new Descent({ ...args, p: '26' })
+			replay.seek(replay.end)
+			const again = new Descent(decodeShareState(encodeShareState(replay.share(true, 1, 'energy'))))
+			expect(again.startSoc).toBe(soc)
+			expect(again.full).toBe('full' in args)
+			expect(again.frame).toEqual(replay.frame)
+			if (soc === 1) expect(again.frame.recoveredWh).toBe(0)
+		}
 	})
 })

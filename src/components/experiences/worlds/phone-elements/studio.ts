@@ -1,19 +1,21 @@
 import * as T from 'three'
 import type { Room } from './frame'
 import { skyGlsl, SUN } from './light'
-import { clamp, mix } from './model'
+import { clamp, mix, ramp } from './model'
 
 /** A dark mineral surface, lit by the same blue and amber sources as the
  * metal. This is a single background pass, independent of viewing distance. */
 export class Studio {
   private material = new T.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: {
+      uPit: { value: null as T.Texture | null }, uMix: { value: 0 },
       uSize: { value: new T.Vector2() }, uFocus: { value: new T.Vector2() }, uTime: { value: 0 },
     },
     vertexShader: 'void main(){gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader: /* glsl */`
 uniform vec2 uSize, uFocus;
-uniform float uTime;
+uniform float uTime, uMix;
+uniform sampler2D uPit;
 float noiseAt(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1431,.1031,.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float rock(vec2 p) {
   vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -35,6 +37,7 @@ void main(){
   float n=rock(p)+.32*rock(p*2.3)+.14*rock(p*6.1);
   float r=sin((p.y+1.24*n)*4.1);
   c*=.77+.22*n+.053*r+.049*noiseAt(gl_FragCoord.xy);
+  if (uMix > 0.) c=mix(c,texture2D(uPit,mix(uv,uFocus,.05*(1.-uMix))).rgb,uMix);
   gl_FragColor=vec4(c,1.);
 }`,
   })
@@ -56,6 +59,10 @@ void main(){
     this.key.color.set(active ? '#f1f8ff' : '#fff4ea')
     this.key.intensity = active ? 2.7 : 2
     this.rim.intensity = active ? 3.8 : 0
+  }
+  backdrop(pit?: T.Texture, amount = 0) {
+    this.material.uniforms.uPit.value = pit ?? null
+    this.material.uniforms.uMix.value = amount
   }
   update(room: Room, width: number, height: number, pixelWidth: number, pixelHeight: number, time: number) {
     const u = this.material.uniforms
@@ -83,6 +90,37 @@ void main(){
 }
 
 export const LENS = Math.tan(13 * Math.PI / 180)
+/** Carry the same handset from the pit to the close-up. Express the first
+ * pose in camera coordinates. At t=0 even the corners project to exactly
+ * the old pixels, including after the user has rotated or zoomed the view. */
+export class Pickup {
+  private position: T.Vector3
+  private turn: T.Quaternion
+  private zoom: number
+  private x: number
+  private y: number
+  elapsed = 0
+  constructor(camera: T.PerspectiveCamera, rig: T.Group, readonly background: T.Texture) {
+    this.position = camera.worldToLocal(rig.position.clone())
+    this.turn = camera.quaternion.clone().invert().multiply(rig.quaternion)
+    this.zoom = camera.zoom
+    const v = camera.view!
+    this.x = v.offsetX / v.fullWidth
+    this.y = v.offsetY / v.fullHeight
+  }
+  move(camera: T.PerspectiveCamera, rig: T.Group, dt: number) {
+    this.elapsed = clamp(this.elapsed + dt / 1.05)
+    const k = 1 - ramp(this.elapsed), p = this.position, v = camera.view!
+    rig.quaternion.slerp(this.turn, k)
+    camera.position.set(-k * p.x, -k * p.y - 4 * k * (1 - k), mix(camera.position.z, -p.z, k))
+    camera.zoom = mix(1, this.zoom, k)
+    camera.setViewOffset(v.fullWidth, v.fullHeight, mix(v.offsetX, this.x * v.fullWidth, k),
+      mix(v.offsetY, this.y * v.fullHeight, k), v.width, v.height)
+    camera.updateMatrixWorld()
+    return k
+  }
+}
+
 const vector = new T.Vector3()
 const rotation = new T.Euler()
 const orientation = new T.Quaternion()

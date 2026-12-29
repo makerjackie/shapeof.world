@@ -1,23 +1,23 @@
 import {
-  ArrowCounterClockwise, ArrowUpRight, BatteryCharging, FlagCheckered, CarProfile, Footprints, Gauge,
-  Lightning, Thermometer, MapPin, Package, Pause, Play, Plugs, Seat, Stack, SteeringWheel, Intersect, Disc, MagnifyingGlassPlus, MagnifyingGlassMinus,
+  ArrowCounterClockwise, ArrowUpRight, CaretRight, FlagCheckered, CarProfile, Footprints, Gauge,
+  Lightning, Thermometer, MapPin, Package, Pause, Play, Plugs, BatteryCharging, Stack, SteeringWheel, Intersect, Disc, MagnifyingGlassPlus, MagnifyingGlassMinus,
 } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, Pin, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { Action, Card, Hint, MoreSteps, Pin, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { Readout } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
 import { cancelWorldFrame, requestWorldFrame, subscribeWorldPlayback } from '~/lib/world-playback'
-import { compareHill, demoHill, hillShare, lastAttempt, readHillStep, resetHill, restoreHill, returnToFirst } from './hill'
+import { compareHill, cueBraking, demoHill, hillShare, lastAttempt, readHillStep, resetHill, restoreHill, returnToFirst } from './hill'
 import { HillView, hillSummary } from './HillView'
 import { hillCard } from './hill-card'
 import { sectionPhoto } from './HillSketch'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { description, NOTES } from './copy'
-import { advance, BAG_KG, bearing, chargeComplete, commands, experiment, hasShow, isMotor, loadedBags, matchedCruise, ONE_TURN, onRoad, pedal, publish, restore, ROUTE, start, type Chapter, type Part, type Stop, type Visit } from './tour'
-import { CAR, chargeEnvelopeKW, chargePercent, kineticWh, stepCar } from './model'
+import { advance, BAG_KG, bearing, chargeComplete, commands, experiment, EXTRAS, hasShow, isMotor, itinerary, loadedBags, matchedCruise, ONE_TURN, onRoad, pedal, publish, restore, ROUTE, start, visitStop, type Part, type Stop, type Visit } from './tour'
+import { CAR, chargeEnvelopeKW, kineticWh, stepCar } from './model'
 import { electricalPhase, phaseCurrent, PHASE_COLORS } from './edrive-kinematics'
 import { Showroom } from './scene'
 import { THERMAL_STOPS, heatPosition, temperatureColor } from './thermal'
@@ -30,7 +30,6 @@ const kw=(n:number)=>Math.abs(n).toFixed(1)+' kW'
 const temp=(n:number)=>n.toFixed(1)+' °C'
 const pct=(n:number)=>Math.round(n*100)+'%'
 const rev=(n:number)=>Math.round(n)+' rpm'
-const timer=(t:number)=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 const velocity=(n:number)=>Math.round(n)+' km/h'
 const cm=(n:number)=>(n>0?'+':'')+Math.round(n*1000)/10+' cm'
 const lines=(s:Visit,tx:Translate):Rows=>{
@@ -42,18 +41,21 @@ const lines=(s:Visit,tx:Translate):Rows=>{
   const recovered:[string,string]=[tx('已回收'),c.recoveredWh.toFixed(1)+' Wh']
   switch(r) {
     case 'frame':return [speed,power]
-    case 'pack':return s.detail?[[tx('一个模组'),'33.3 V'],[tx('整包标称'),'399.6 V']]:[[tx('开路电压'),Math.round(c.voltage)+' V'],[tx('电量'),pct(c.soc)]]
-    case 'inverter':return [[tx(s.generator?'直流输出':'直流输入'),Math.round(c.voltage)+' V'],[tx('电频率'),Math.round(c.frequency)+' Hz'],power]
-    case 'motor':return [rotor,[tx('扭矩'),Math.round(c.torque)+' N·m']]
-    case 'rotor':return [[tx('磁极'),tx('4 对')],[tx('定子'),tx('48 槽')]]
-    case 'gears':return s.detail?[[tx('输入轴'),rotations(s.angle*9/ONE_TURN)],[tx('中间轴'),rotations(-s.angle*3/ONE_TURN)],[tx('后轮'),rotations(s.angle/ONE_TURN)]]:[rotor,[tx('中间轴'),rev(c.rpm/3)],[tx('后轮'),rev(c.rpm/9)]]
     case 'launch':return [speed,power,[tx('扭矩'),Math.round(c.torque)+' N·m']]
-    case 'grade':return [speed,power,[tx('爬坡用掉'),kw(c.gradeKW)]]
-    case 'lift':return [speed,power,recovered]
-    case 'brake':return [speed,recovered,[tx('摩擦生热'),c.frictionWh.toFixed(1)+' Wh']]
+    case 'pack':return [...(s.detail?[[tx('一个模组'),'33.3 V'] as [string,string]]:[]),
+      [tx('整包标称'),'399.6 V'],[tx('开路电压'),Math.round(c.voltage)+' V'],[tx('电量'),pct(c.soc)]]
+    case 'inverter':return [[tx('电频率'),Math.round(c.frequency)+' Hz'],[tx(s.generator?'直流输出':'直流输入'),Math.round(c.voltage)+' V'],power]
+    case 'motor':return [rotor,[tx('扭矩'),Math.round(c.torque)+' N·m']]
+    case 'gears':return s.detail
+      ? [[tx('后轮'),rotations(s.angle/ONE_TURN)],[tx('中间轴反转'),rotations(s.angle*3/ONE_TURN)],[tx('输入轴'),rotations(s.angle*9/ONE_TURN)]]
+      : [[tx('后轮'),rev(c.rpm/9)],[tx('中间轴反转'),rev(c.rpm/3)],rotor]
+    case 'grade':return [power,speed,[tx('爬坡用掉'),kw(c.gradeKW)]]
+    case 'lift':return [recovered,speed,power]
+    case 'brake':return [recovered,speed,[tx('摩擦生热'),c.frictionWh.toFixed(1)+' Wh']]
     case 'heat':return [[tx('电驱总成'),temp(c.motorC)],[tx('电池'),temp(c.packC)],[tx('排热'),kw(c.coolingKW)]]
-    case 'plug':return [[tx('电量'),chargePercent(c.soc)+'%'],[tx('充电功率'),kw(c.chargeKW)],[tx('已充入'),(c.chargedWh/1000).toFixed(2)+' kWh']]
-    case 'rear':return [[tx('后排空间变化'),cm(-s.slide)]]
+    case 'plug':return [[tx('充电功率'),kw(c.chargeKW)],[tx('已充入'),(c.chargedWh/1000).toFixed(2)+' kWh'],
+      [tx('已用时间'),Math.round(c.chargeSeconds)+' s']]
+    case 'rear':return [[tx('后排空间变化'),cm(-s.slide)],[tx('前座位置'),cm(s.slide)]]
     case 'cargo':return [[tx('行李'),loadedBags(s)*BAG_KG+' kg'],[tx('含驾驶员'),c.mass+' kg']]
     default:return []
   }
@@ -99,9 +101,9 @@ function eyebrow(s:Visit,tx:Translate) {
   }
   switch(s.id) {
     case 'heat':return tx('温度快进 30 倍')+(s.open>.5?' · '+tx('温度着色'):'')
-    case 'plug':return tx('直流快充 · 快进 120 倍')+' · '+timer(s.car.chargeSeconds)
+    case 'plug':return tx('直流快充 · 快进 120 倍')+' · '+pct(s.car.soc)
     case 'frame':return tx('后轮驱动')
-    case 'pack':return tx('标称容量')+' 75.1 kWh'
+    case 'pack':return tx('动力电池')
     case 'layers':return tx('分层示意')
     case 'front':return tx('前排')
     case 'rear':return tx('后排')
@@ -231,9 +233,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   const row=ROUTE.find(item=>item[0]===id)!
   const title=tx(id==='motor'&&ui.detail?'隔着一道缝，也推得动':id==='motor'&&ui.generator?'磁场落在后面':row[2])
   const rows=lines(ui,tx)
-  const displayRows=id==='heat'&&ui.open>.5?rows.map(([label,value],i)=>
-    [label,i<2?<><HeatDot celsius={i===0?ui.car.motorC:ui.car.packC}/>{value}</>:value] as const
-  ):rows
+  const [main]=rows
   const stopped=ui.car.speedKmh<.1
   const resting=ui.id==='plug'&&chargeComplete(ui)
   const text=tx(description(ui))
@@ -349,8 +349,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
       savedHill.current=previous
     }
     setLedger(false)
-    const s=start(stop,reset||previous.hill?undefined:previous)
-    if(reduced)s.paused=true
+    const s=visitStop(stop,reset||previous.hill?undefined:previous,reduced)
     live.current=s
     if(theatre.current)theatre.current.revision++
     pick(null)
@@ -394,7 +393,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
       s.paused=true
       if(where==='descent')returnToFirst(s)
     }
-    if(where==='compare'&&!s.hill?.second)compareHill(s,reduced)
+    if(where==='compare'&&!s.hill?.second){compareHill(s,reduced);cueBraking(s)}
     savedHill.current=null
     live.current=s
     pick(null);setLedger(false)
@@ -403,24 +402,23 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   }
   const chapters=[
     {id:'strip',label:tx('拆车'),icon:Stack},
+    {id:'drive',label:tx('电机'),icon:Lightning},
     {id:'road',label:tx('试驾'),icon:SteeringWheel},
-    {id:'hill',label:tx('下坡'),icon:FlagCheckered},
-    {id:'energy',label:tx('补能'),icon:BatteryCharging},
-    {id:'space',label:tx('空间'),icon:Seat},
+    {id:'hill',label:tx('山路'),icon:FlagCheckered},
   ] as const
-  type Group=Exclude<Chapter,'drive'>|'hill'
-  // It opens on the whole car. The hill comes once braking has shown that
-  // the motor can charge the pack.
-  const hillSteps:Step<Group>[]=[
-    {id:'descent',chapter:'hill',title:tx('下坡到站'),enter:()=>enterHill('descent'),
-      show:()=>editHill(s=>demoHill(s,reduced)),seconds:ui.tried?14:7},
-    {id:'compare',chapter:'hill',title:tx('电池快满了，再刹一次'),enter:()=>enterHill('compare'),seconds:15},
-  ]
-  const steps:Step<Group>[]=ROUTE.flatMap(([stop,chapter,heading]):Step<Group>[]=>[{
-    id:stop,chapter:chapter==='drive'?'strip':chapter,title:tx(heading),enter:()=>enter(stop),
-    show:hasShow(stop)?perform:undefined,
-    seconds:stop==='plug'||stop==='lift'?11:stop==='gears'?9:7,
-  },...(stop==='brake'?hillSteps:[])])
+  type Group=typeof chapters[number]['id']
+  const more=EXTRAS.map(([stop,,heading])=>({id:stop,title:tx(heading),enter:()=>enter(stop)}))
+  const steps=itinerary(here).map((stop):Step<Group>=>{
+    if(stop==='descent')return {id:stop,chapter:'hill',title:tx('下坡到站'),enter:()=>enterHill(stop),
+      show:()=>editHill(s=>{demoHill(s,reduced);cueBraking(s)}),seconds:ui.tried?14:7}
+    if(stop==='compare')return {id:stop,chapter:'hill',title:tx(hill?.full===false?'电池快满了，再刹一次':'满电再刹一次'),
+      enter:()=>enterHill(stop),seconds:15}
+    const [,group,heading]=ROUTE.find(([id])=>id===stop)!
+    return {id:stop,chapter:stop==='whole'||group==='energy'?'hill':group==='space'?'strip':group,
+      title:tx(heading),enter:()=>enter(stop),
+      show:hasShow(stop)&&EXTRAS.some(([id])=>id===stop)?perform:undefined,
+      seconds:stop==='plug'||stop==='lift'?11:stop==='gears'?9:7}
+  })
   const play={playing:!ui.paused,onPlay:pause,playLabel:tx(ui.paused?'继续':'暂停')}
   const backToSpeed=()=>{
     const s=live.current
@@ -438,9 +436,10 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     if(id==='brake'&&ui.tried) return <Action outline icon={BatteryCharging} onClick={backToSpeed}>{tx(ui.full?'换回 62%':'换满电试试')}</Action>
     if(id==='lift'&&ui.tried&&ui.pedal<=0)return <Action outline icon={ArrowCounterClockwise} onClick={perform}>{tx('再试一次')}</Action>
     if(id==='plug')return <Action outline icon={Plugs} onClick={perform}>{tx(resting?'再充一次':ui.plugged?'拔下充电枪':'插入充电枪')}</Action>
-    if(id==='cargo')return <Action outline icon={Package} onClick={perform}>{tx(ui.bags===3?'取出行李':'装满三只')}</Action>
+    if(id==='cargo'&&ui.bags>0)return <Action outline icon={SteeringWheel} onClick={()=>enter('grade')}>{tx('带着行李试驾')}</Action>
+    if(id==='cargo')return <Action outline icon={Package} onClick={perform}>{tx('装满三只')}</Action>
     if(id==='grade'&&ui.cruise<0)return <Action outline icon={Gauge} onClick={()=>change({pedal:0,cruise:60,paused:false})}>{tx('恢复巡航')}</Action>
-    if(id==='whole')return <Action outline icon={SteeringWheel} onClick={()=>enter('grade')}>{tx(ui.bags?'带着行李试驾':'再去试驾')}</Action>
+    if(id==='layers'||id==='whole')return <MoreSteps title={tx('还想看')} steps={more}/>
     if((id==='launch'||id==='lift')&&ui.tried&&ui.pedal>0)return <Action outline icon={Footprints} onClick={()=>hands(0)}>{tx('松开电门')}</Action>
     if(stopped&&onRoad(id))return <Action outline icon={ArrowCounterClockwise} onClick={()=>enter(id)}>{tx('重新起步')}</Action>
     return null
@@ -492,7 +491,16 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
         id==='grade'||id==='brake'?<Comparison s={ui} tx={tx}/>:null}>
       {primary}
     </WorldTitle>
-    {rows.length>0&&<Readout className="ec-values" rows={displayRows}/>}
+    {main && <Readout className="ec-values">
+      <button type="button" onClick={()=>{pick(null);setLedger(!ledger)}} aria-expanded={ledger}>
+        <small>{main[0]}</small>
+        <strong>{id==='heat'&&ui.open>.5&&<HeatDot celsius={ui.car.motorC}/>}{main[1]}</strong>
+        <CaretRight aria-hidden="true"/>
+      </button>
+    </Readout>}
+    {ledger&&main&&<Card title={title} onClose={()=>setLedger(false)} closeLabel={tx('关闭')}>
+      <dl className="ec-measures">{rows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    </Card>}
     {id==='grade'&&<div className="ec-grade wk-glass" data-experience-overlay="true">
       <span>{tx('坡度')}</span>
       <Slider label={tx('坡度')} min={0} max={15} step={1} value={ui.grade} readout={ui.grade+'%'} onChange={grade=>change({grade,paused:false})}/>
