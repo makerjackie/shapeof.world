@@ -189,16 +189,21 @@ export function Scene({ director, mixer, failed, setFailed }: SceneProps) {
         const floor = height - (low ? 70 : portrait ? 150 : 108)
         const [handle, ...words] = Array.from(markers.current.children) as HTMLElement[]
         const free = !immersive && !v.note
-        const place = (el: HTMLElement, p: ReturnType<typeof port.project>, show: boolean, dx: number, dy: number) => {
+        // On a phone the caption stands above the picture. Words that would slide
+        // under it are left out, except the one about the pushback, which stops there.
+        const copy = portrait ? surface.closest('.wk')?.querySelector('.airport-copy') : null
+        const roof = copy ? copy.getBoundingClientRect().bottom - surface.getBoundingClientRect().top + 22 : 70
+        const place = (el: HTMLElement, p: ReturnType<typeof port.project>, show: boolean, dx: number, dy: number, top = 70) => {
           el.style.visibility = show && p.visible ? 'visible' : 'hidden'
-          el.style.transform = 'translate(' + Math.round(clamp(p.x, dx, width - dx)) + 'px,' + Math.round(clamp(p.y, 70, floor - dy)) + 'px)'
+          el.style.transform = 'translate(' + Math.round(clamp(p.x, dx, width - dx)) + 'px,' + Math.round(clamp(p.y, top, floor - dy)) + 'px)'
         }
         place(handle, port.project(v.step === 'fuel' ? 'fuel' : 'cart'), free && director.movable(), 60, low && v.step === 'fuel' ? 24 : 62)
         const moment = director.minute(), p = director.schedule()
         for (const [i, { id, at }] of WAITS.entries()) {
           // The truck and the train drive off when they are done.
           const here = id === 'fuel' ? moment < p.fuel + .4 : id === 'bags' ? moment < p.bags - .6 : true
-          place(words[i], port.project(at), free && here, 58, 20)
+          const seat = port.project(at)
+          place(words[i], seat, free && here && (id === 'push' || seat.y >= roof), 58, 20, roof)
         }
       }
       port.finish(fine)
