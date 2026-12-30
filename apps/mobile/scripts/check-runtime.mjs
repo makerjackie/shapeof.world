@@ -137,7 +137,8 @@ async function visit(id, size, viewport) {
         if (!now.bar) break
         still = now.step === step ? still + 1 : 0
         if (still) continue
-        if (presses % 3 === 0) await drag()
+        // Where a drag moves along the same road as the button, it would lead back for ever.
+        if (presses % 3 === 0 && presses < 30) await drag()
         await page.waitForTimeout(350)
         if (now.chapter !== chapter) { chapter = now.chapter; await picture(String(chapter)) }
       }
