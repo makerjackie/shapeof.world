@@ -1,25 +1,34 @@
 /**
- * Plays the installed Android app with real touches and writes down what happened: opening times, frame rate,
- * memory, a picture of every world. Needs a device or emulator on adb and `setprop log.tag.SowInspect DEBUG`
- * (this script sets it and restarts the app). The network is expected to be off.
+ * Plays the installed Android app with real touches, one world after another, and writes down what happened: opening
+ * times, frame rate, whether the picture answers a finger, whether the last step can be reached with the bar's button,
+ * whether the back key leaves, memory, and everything that went wrong. Needs a device or emulator on adb;
+ * ANDROID_SERIAL chooses one of several. `setprop log.tag.SowInspect DEBUG` is set here and the app is started again.
+ * The network is expected to be off.
  *
- *   node scripts/check-device.mjs --out <folder> [--rounds 2] [world…]
+ *   node scripts/check-device.mjs --out <folder> [--rounds 2] [--port 9345] [--short] [world…]
+ *
+ * --short stops after the first touches instead of walking to the last step.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import sharp from 'sharp'
 import { readPack } from './lib/pack.mjs'
+import { changed, patience, place } from './lib/walk.mjs'
 
 const args = process.argv.slice(2)
 const option = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args.splice(at, 2)[1] }
-const out = option('--out', 'device-check'), rounds = Number(option('--rounds', '1')), port = Number(option('--port', '9345'))
-const worlds = args.length ? args : readPack().worlds.map(({ id }) => id), APP = 'world.shapeof.shape_of_world'
+const flag = (name) => { const at = args.indexOf(name); return at >= 0 && Boolean(args.splice(at, 1)) }
+const out = option('--out', 'device-check'), rounds = Number(option('--rounds', '1')), port = Number(option('--port', '9345')), short = flag('--short')
+const worlds = args.length ? args : (await readPack()).worlds.map(({ id }) => id), APP = 'world.shapeof.shape_of_world'
 mkdirSync(out, { recursive: true })
 
 const adb = (...rest) => execFileSync('adb', rest, { encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] })
 const shell = (line) => adb('shell', line).trim()
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-const picture = (name) => writeFileSync(path.join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }))
+const grab = () => execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 })
+const keep = async (name, data) => writeFileSync(path.join(out, `${name}.jpg`), await sharp(data).jpeg({ quality: 82 }).toBuffer())
+const picture = (name) => keep(name, grab())
 const density = Number(shell('wm density').match(/(\d+)\s*$/u)[1]) / 160
 /** What the app wrote while being measured: [seconds, words…]. */
 const notes = () => adb('logcat', '-d', '-v', 'epoch', '-s', 'SowInspect:D', 'WorldStage:W').split('\n').flatMap((line) => {
@@ -63,13 +72,14 @@ shell(`am force-stop ${APP}`)
 adb('logcat', '-c')
 const start = shell(`am start -W -n ${APP}/.MainActivity`).match(/TotalTime: (\d+)/u)?.[1]
 await sleep(3500)
-picture('home')
+await picture('home')
 const report = { device: `${shell('getprop ro.product.model')}, Android ${shell('getprop ro.build.version.release')}`, webview: shell('dumpsys webviewupdate').match(/Current WebView package[^:]*: \([^,]+, ([\d.]+)/u)?.[1], network: shell('cmd connectivity airplane-mode'), startMs: Number(start), idleMb: memory(), worlds: [] }
 console.log(`${report.device}, WebView ${report.webview}, airplane mode ${report.network}, start ${start} ms, idle ${report.idleMb} MB`)
 
 let failed = 0
 for (let round = 1; round <= rounds; round++) for (const id of worlds) {
-  const line = { round, id }
+  const line = { round, id, problems: [] }, wrong = (text) => line.problems.push(text)
+  let page
   try {
     adb('logcat', '-c')
     shell(`am start -a android.intent.action.VIEW -d shapeofworld://world/${id} ${APP}`)
@@ -79,24 +89,47 @@ for (let round = 1; round <= rounds; round++) for (const id of worlds) {
     line.pictureMs = Math.round((at('poster') - at('open')) * 1000)
     line.readyMs = Math.round((at('ready') - at('open')) * 1000)
     await sleep(1400)
-    const page = await connect()
-    const size = await page.ask('[innerWidth, innerHeight]'), [w, h] = size.map((side) => side * density)
-    if (round === 1) picture(`${id}-1`)
-    const measured = page.ask(frames)
-    shell(`input swipe ${Math.round(w * 0.35)} ${Math.round(h * 0.42)} ${Math.round(w * 0.68)} ${Math.round(h * 0.47)} 700`)
-    shell(`input tap ${Math.round(w * 0.5)} ${Math.round(h * 0.42)}`)
-    Object.assign(line, await measured)
-    // Two steps on, with a finger on the button like anybody else.
-    for (const _ of [1, 2]) {
-      const spot = await page.ask(`(() => { const r = document.querySelector('.wk-next')?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2] })()`)
-      if (spot) { shell(`input tap ${Math.round(spot[0] * density)} ${Math.round(spot[1] * density)}`); await sleep(1500) }
-    }
-    shell(`input swipe ${Math.round(w * 0.6)} ${Math.round(h * 0.44)} ${Math.round(w * 0.36)} ${Math.round(h * 0.4)} 500`)
+    page = await connect()
+    const size = await page.ask('[innerWidth, innerHeight]'), [w, h] = size.map((side) => side * density), at0 = (x, y) => `${Math.round(w * x)} ${Math.round(h * y)}`
+    const first = grab()
+    if (round === 1) await keep(`${id}-1`, first)
     await sleep(700)
-    line.step = await page.ask(`document.querySelector('.wk-steps [aria-current]')?.textContent || document.querySelector('.wk-steps [aria-current]')?.ariaLabel`)
-    if (round === 1) picture(`${id}-2`)
+    const still = grab()
+    shell(`input swipe ${at0(0.35, 0.42)} ${at0(0.68, 0.47)} 500`)
+    shell(`input tap ${at0(0.5, 0.42)}`)
+    await sleep(500)
+    line.touch = { alone: Number((await changed(first, still)).toFixed(3)), finger: Number((await changed(still, grab())).toFixed(3)) }
+    const measured = page.ask(frames)
+    shell(`input swipe ${at0(0.62, 0.44)} ${at0(0.36, 0.4)} 700`)
+    Object.assign(line, await measured)
+
+    const ask = () => page.ask(`(${place})()`)
+    let now = await ask()
+    if (now.bar && !short) {
+      let presses = 0, waited = 0
+      while (presses < 120 && waited < 6 && !now.leave) {
+        shell(`input tap ${now.spot.map((side) => Math.round(side * density)).join(' ')}`)
+        presses++
+        await sleep(patience(waited))
+        const { step } = now
+        now = await ask()
+        if (!now.bar) break
+        waited = now.step === step ? waited + 1 : 0
+        if (!waited && presses % 4 === 0) shell(`input swipe ${at0(0.6, 0.44)} ${at0(0.4, 0.42)} 300`)
+      }
+      // Some worlds end in a place of their own, where one plays on without the bar.
+      Object.assign(line, { chapters: now.of, presses, last: now.leave || !now.bar, ...(!now.bar && { free: true }) })
+      await sleep(1200)
+      line.endFps = (await page.ask(frames)).fps
+      if (!line.last) wrong(`stopped at ${now.step || `chapter ${now.chapter}`} after ${presses} presses`)
+    } else {
+      line.last = null
+      if (!short) for (const [x, y] of now.views) { shell(`input tap ${Math.round(x * density)} ${Math.round(y * density)}`); await sleep(1500); line.views = (line.views ?? 0) + 1 }
+    }
+    if (round === 1) await picture(`${id}-2`)
     line.playMb = memory()
     page.close()
+    page = undefined
     // An edge swipe in the middle of play must not leave.
     if (round === 1) { shell(`input swipe 2 ${Math.round(h * 0.5)} ${Math.round(w * 0.5)} ${Math.round(h * 0.5)} 220`); await sleep(500); line.stayed = !said('closed') }
     await sleep(1000)
@@ -104,11 +137,11 @@ for (let round = 1; round <= rounds; round++) for (const id of worlds) {
     await until(() => said('closed'), 6000, `${id} to close`)
     await sleep(2200)
     line.restMb = memory()
-    line.problems = notes().filter(({ tag, words }) => tag === 'WorldStage' || words[0] === 'error').map(({ words }) => words.join(' ').slice(0, 200))
-  } catch (error) { line.failed = error.message; failed++; picture(`${id}-failed`); shell(`am force-stop ${APP}`); shell(`am start -W -n ${APP}/.MainActivity`); await sleep(3000) }
+    for (const { tag, words } of notes()) if (tag === 'WorldStage' || words[0] === 'error') wrong(words.join(' ').slice(0, 200))
+  } catch (error) { page?.close(); line.failed = error.message; failed++; await picture(`${id}-failed`); shell(`am force-stop ${APP}`); shell(`am start -W -n ${APP}/.MainActivity`); await sleep(3000) }
   report.worlds.push(line)
+  writeFileSync(path.join(out, 'report.json'), `${JSON.stringify(report, null, 1)}\n`)
   console.log(JSON.stringify(line))
 }
-writeFileSync(path.join(out, 'report.json'), `${JSON.stringify(report, null, 1)}\n`)
 adb('forward', '--remove', `tcp:${port}`)
 process.exit(failed ? 1 : 0)
