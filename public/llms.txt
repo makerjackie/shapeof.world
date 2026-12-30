@@ -20,7 +20,6 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Who is walking inside you? / 谁在你身体里走路？](https://shapeof.world/cell-machines): Feed it one ATP and watch it take a step under its huge parcel.
 - [A City, Sliced Open / 切开一座城](https://shapeof.world/city-cutaway): One clean cut, from the road down to bedrock. When rain meets high tide, what drains the street?
 - [How does a machine read this 3? / 机器怎么认出这个 3](https://shapeof.world/cnn-vision): A small window sweeps over a handwritten 3, finds edges and bends, then takes a vote. Write your own and watch it guess.
-- [The exponential has peaks and valleys / 复指数，也有波峰与波谷](https://shapeof.world/complex-mapping): Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.
 - [How much of a cow ends up as meat? / 一头牛，能变成多少肉？](https://shapeof.world/cow-anatomy): Less than half of a cow becomes meat.
 - [How deep is the ocean? / 海底有多深？](https://shapeof.world/deep-dive): Dive with Fendouzhe until the lamps reach the trench floor.
 - [Where was home 480 million years ago? / 四亿多年前，你家在哪？](https://shapeof.world/deep-time): Continents never stop drifting. Drag time and follow your home out of a warm sea.

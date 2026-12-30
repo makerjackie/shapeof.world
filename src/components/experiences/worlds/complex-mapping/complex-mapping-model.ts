@@ -86,3 +86,37 @@ export function zoomPhase(logZoom: number, turn: number, slope: number) {
   const p = inkAt({ re: -logZoom, im: -turn }, slope)
   return { re: wrap(p.re, PERIOD), im: wrap(p.im, TAU) }
 }
+
+export function clamp(t: number) { return Math.max(0, Math.min(1, t)) }
+export function ease(t: number) { const a = clamp(t); return a * a * (3 - 2 * a) }
+export function mix(a: number, b: number, t: number) { return a + (b - a) * t }
+
+/** Keep the same lantern on the upper lip while the lower one slips past it. */
+export const LAMP = complexLog({ re: .548, im: .137 })
+export const LAMP_X = -.44
+export function registerPhase(slope: number) {
+  const p = inkAt({ re: LAMP_X, im: -Math.PI }, slope)
+  return { re: LAMP.re - p.re, im: LAMP.im - p.im }
+}
+export const TILT = join(1).tilt
+export function alignTilt(angle: number, previous: number) {
+  const gap = angle - TILT
+  if (Math.abs(gap) < .012 || (previous - TILT) * gap < 0) return TILT
+  return Math.max(.024, Math.min(.48, angle))
+}
+
+export const GLASS = { radius: 1.14, halfThickness: .042, index: 1.5168, height: .565, size: 1.45 }
+/** Ray in a meridional section of the symmetric lens, as in optics.glsl.
+ * The camera is orthographic. h is the distance of the mid-plane from the desk. */
+export function lensSample(x: number, h = GLASS.height) {
+  const { radius: r, halfThickness: t, index: n } = GLASS
+  const normal = Math.asin(x / r)
+  const a = normal - Math.asin(Math.sin(normal) / n)
+  const z = Math.sqrt(r * r - x * x) - r + t
+  const dz = z - (r - t)
+  const b = -x * Math.sin(a) - dz * Math.cos(a)
+  const path = Math.sqrt(b * b + r * r - x * x - dz * dz) - b
+  const u = x - path * Math.sin(a), v = z - path * Math.cos(a)
+  const beta = Math.asin(u / r)
+  return u - (h + v) * Math.tan(Math.asin(n * Math.sin(a + beta)) - beta)
+}

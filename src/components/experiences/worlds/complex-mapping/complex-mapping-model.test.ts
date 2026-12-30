@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bend, complexExp, complexLog, inkAt, join, LENGTH, outline, PERIOD, RATIO, sheetShape, TAU, unbend, wrap, zoomPhase, type Complex,
+  alignTilt, bend, complexExp, complexLog, GLASS, inkAt, join, LAMP, LAMP_X, LENGTH, lensSample, outline,
+  PERIOD, RATIO, registerPhase, sheetShape, TAU, TILT, unbend, wrap, zoomPhase, type Complex,
 } from './complex-mapping-model'
 
 function error(a: Complex, b: Complex) {
@@ -27,6 +28,32 @@ describe('one hanging print inside another', () => {
     expect(tilt * 360 / TAU).toBeCloseTo(15.9164210705, 9)
   })
 
+  it('winds the opening twice, with the exponent signed on the final print', () => {
+    const { scale, angle, tilt, slope } = join(2)
+    expect(slope).toBeCloseTo(Math.log(6) / Math.PI, 14)
+    expect(scale).toBeCloseTo(3.8650856024, 9)
+    expect(angle * 360 / TAU).toBeCloseTo(44.17982237, 8)
+    expect(tilt * 360 / TAU).toBeCloseTo(29.6976146, 7)
+  })
+
+  it('pins a lantern on one lip and matches the other only after a full repeat', () => {
+    for (const n of [.47,.877,.999,1,1.001,1.3]) {
+      const { slope } = join(n), registration = registerPhase(slope)
+      const lip = (im: number) => {
+        const p = inkAt({ re: LAMP_X, im }, slope)
+        return { re: p.re + registration.re, im: p.im + registration.im }
+      }
+      const north = lip(-Math.PI), south = lip(Math.PI)
+      sameInk(north, LAMP)
+      expect(south.re - north.re).toBeCloseTo(n * PERIOD, 13)
+      if (n === 1) sameInk(north,south)
+      else expect(Math.abs(wrap(south.re-north.re, PERIOD))).toBeGreaterThan(.001)
+    }
+    expect(alignTilt(TILT + .08, TILT - .06)).toBe(TILT)
+    expect(alignTilt(TILT - .08, TILT + .06)).toBe(TILT)
+    expect(alignTilt(TILT + .08, TILT)).toBeGreaterThan(TILT)
+  })
+
   it('closes exactly after a rotation AND an equal change of scale in both directions', () => {
     for (const n of [-2, -1, 0, 1, 2]) {
       const { slope, tilt, angle, scale, contraction } = join(n)
@@ -51,6 +78,26 @@ describe('one hanging print inside another', () => {
       expect(Math.abs(p.im)).toBeLessThanOrEqual(Math.PI)
       sameInk(p, inkAt({ re: -logZoom, im: -1.52 }, slope))
     }
+  })
+})
+
+describe('brass magnifier', () => {
+  it('shows the whole inset, with stronger refraction near the edge and no ray crossings', () => {
+    expect(lensSample(0)).toBeCloseTo(0, 12)
+    let previous = 0, factor = 0
+    for (let i = 1; i <= 100; i++) {
+      const x = .277*i/100, u = lensSample(x)
+      expect(u).toBeGreaterThan(previous)
+      expect(lensSample(-x)).toBeCloseTo(-u, 12)
+      expect(x/u).toBeGreaterThan(factor)
+      expect(lensSample(x,.056)).toBeGreaterThan(u)
+      previous = u
+      factor = x/u
+    }
+    expect(.001/lensSample(.001)).toBeCloseTo(1.974, 3)
+    expect(factor).toBeCloseTo(2.252, 3)
+    expect(previous * GLASS.size).toBeGreaterThan(1 / RATIO)
+    expect(previous * GLASS.size).toBeLessThan(1.1 / RATIO)
   })
 })
 

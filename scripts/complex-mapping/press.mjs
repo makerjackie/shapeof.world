@@ -1,4 +1,4 @@
-// Pack only the straight drawing and the empty table. There is no spiral,
+// Pack the straight drawing, empty desk and loose tools. There is no spiral,
 // magnification or frame of the unrolling animation in any of these assets.
 import { createRequire } from 'node:module'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -66,7 +66,9 @@ async function drawing() {
 
 for (const part of process.argv.slice(2)) {
   if (part === 'street') await drawing()
-  else if (part === 'table' || part === 'portrait') {
+  else if (part === 'tools') {
+    await pack(part, sharp('out/render/tools.png'), 92, 82, 1312)
+  } else if (part === 'table' || part === 'portrait') {
     const board = sharp('out/render/' + part + '.png')
     await pack(part, board, 89, 78, Math.min((await board.metadata()).width, part === 'table' ? 2360 : 1560))
   } else throw new Error(part)

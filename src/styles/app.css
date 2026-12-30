@@ -524,6 +524,52 @@ html[lang^='zh'] .site-search-form input {
   height: 100%;
   object-fit: cover;
 }
+/* Keep the opening print and the live canvas in register before hydration. */
+.experience-page[data-world-id="complex-mapping"] .canvas-loading--poster {
+  --r: min(23.3vw, 34.6dvh);
+  --cx: 65.4vw;
+  --cy: 47.2dvh;
+  --desk: url('../components/experiences/worlds/complex-mapping/art/table.webp');
+  --size: calc(5.6 * var(--r)) auto;
+  --corner: calc(var(--cx) - 3.544 * var(--r)) calc(var(--cy) - 2.585 * var(--r));
+  --shade: linear-gradient(90deg, #12090588, #160a0470 25%, transparent 44%);
+  --ends: linear-gradient(#14090288, transparent 14%, transparent 85%, #180c0782);
+  background: var(--shade), var(--ends), #251308 var(--desk) var(--corner) / var(--size) no-repeat;
+  @media (height <= 510px) {
+    --r: min(23.3vw, 31.6dvh);
+    --cy: 47.7dvh;
+  }
+  @media (aspect-ratio < 9/10) {
+    --r: min(42.8vw, 23.1dvh, max(18dvh, (43.5dvh - 104px) / 1.33));
+    --cx: 50vw;
+    --cy: 55.6dvh;
+    --desk: url('../components/experiences/worlds/complex-mapping/art/portrait.webp');
+    --size: auto calc(5.6 * var(--r));
+    --corner: calc(var(--cx) - 2.11 * var(--r)) calc(var(--cy) - 2.951 * var(--r));
+    --shade: linear-gradient(#100905c7, #12070285 18%, transparent 32%, transparent 77%, #160902ab);
+    --ends: linear-gradient(transparent,transparent);
+    @media (height <= 705px) {
+      --r: min(42.8vw, 21.8dvh, max(18dvh, (43.5dvh - 104px) / 1.33));
+      --cy: 56.5dvh;
+    }
+  }
+  img {
+    inset: var(--cy) auto auto var(--cx);
+    width: calc(var(--r) * 1.6 / .346);
+    height: auto;
+    max-width: none;
+    transform: translate(-65.4%, -47.2%);
+    mask-image: linear-gradient(transparent, black 6% 92%, transparent),
+      linear-gradient(to right, transparent, black 10% 95%, transparent);
+    mask-composite: intersect;
+    @media (aspect-ratio < 9/10) {
+      width: calc(var(--r) / .428);
+      transform: translate(-50%, -55.6%);
+      mask-image: linear-gradient(transparent 21%, black 33% 78%, transparent 89%),
+        linear-gradient(to right, transparent, black 2% 98%, transparent);
+    }
+  }
+}
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

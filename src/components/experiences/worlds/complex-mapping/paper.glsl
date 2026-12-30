@@ -1,56 +1,7 @@
-#version 300 es
-precision highp float;
-
-uniform sampler2D tableTop;
 uniform sampler2D street;
 uniform sampler2D alcove;
-uniform vec3 view;       // centre and radius, in backing pixels
-uniform vec2 boardSize;
-uniform vec2 boardCentre;
-uniform vec2 lightFrom;
-uniform vec2 phase;
-uniform vec2 stamp;      // position on the page, disabled outside the unit circle
-uniform float axis;
-uniform float slope;
-uniform float period;
-uniform float stripLength;
-uniform float bend;
-uniform float scale;
-uniform float mid;
-uniform float square;
-uniform float angle;
-uniform float touch;
-out vec4 fragColor;
-
-const float PI = 3.141592653589793;
-const vec3 BLUE = vec3(.065,.118,.159);
-const vec3 PAPER = vec3(1.,.948,.815);
-const vec3 CINNABAR = vec3(.75,.174,.083);
-
-vec2 rotate2(vec2 p,float a) {
-  float c=cos(a), s=sin(a);
-  return vec2(c*p.x-s*p.y,s*p.x+c*p.y);
-}
-
-float hash(vec2 p) {
-  vec3 p3 = fract(p.xyx * vec3(.1431,.11369,.13787));
-  p3 += dot(p3,p3.yzx+27.51);
-  return fract((p3.x+p3.y)*p3.z);
-}
-
-float noise(vec2 p) {
-  vec2 i=floor(p), d=fract(p);
-  d=d*d*(3.-2.*d);
-  return mix(mix(hash(i),hash(i+vec2(1.,0.)),d.x),
-             mix(hash(i+vec2(0.,1.)),hash(i+1.),d.x),d.y)-.5;
-}
-
-float boxSdf(vec2 p, vec2 h) {
-  vec2 r=abs(p)-h;
-  return min(max(r.x,r.y),0.)+length(max(r,0.));
-}
-
-float below(float d, float px) { return 1.-smoothstep(-.55*px,.55*px,d); }
+uniform sampler2D autograph;
+uniform vec2 imageLod;
 
 // Unroll a point on the table, analytically inverting (exp(a*w)-1)/a.
 // The local stretch of this inverse is 1/r. No finite differences across
@@ -69,6 +20,15 @@ Sheet atPoint(vec2 q) {
     float r=max(length(q),.0000001);
     vec2 w=vec2(log(r),atan(q.y,abs(q.x)<1e-10 ? 1e-10 : q.x));
     float sheet=mix(r-1.048,boxSdf(q,vec2(1.076,1.09)),square);
+    if (incision>0. && snipping>0.) {
+      vec2 blade=rotate2(q,-axis);
+      float remaining=1.048*(1.-incision);
+      float span=max(0.,-blade.x-remaining);
+      float lip=abs(blade.y)-min(.020,.004*incision+span*.029);
+      float slit=max(lip,blade.x+remaining);
+      sheet=max(sheet,-slit);
+      return Sheet(w,r,sheet,max(r-1.,.007-slit),slit);
+    }
     return Sheet(w,r,sheet,r-1.,-8.);
   }
   vec2 p=rotate2(q,-axis)/scale+vec2(mid,0.);
@@ -113,9 +73,9 @@ vec3 impression(vec2 w, float footprint) {
   float ring=exp(-depth);
   vec2 uv=.5*ring*vec2(cos(w.y),-sin(w.y));
   float lod=log2(max(.00001,footprint*ring*.5));
-  vec3 ink=textureLod(street,.5+uv,lod+log2(float(textureSize(street,0).x))-.28).rgb;
+  vec3 ink=textureLod(street,.5+uv,lod+imageLod.x).rgb;
   if (ring<.39) {
-    vec3 fine=textureLod(alcove,.5+uv/.4,lod+log2(float(textureSize(alcove,0).x)/.4)-.28).rgb;
+    vec3 fine=textureLod(alcove,.5+uv/.4,lod+imageLod.y).rgb;
     ink=mix(fine,ink,smoothstep(.333,.39,ring));
   }
   float dist=min(depth,period-depth);
@@ -158,7 +118,7 @@ vec3 gridInk(vec3 base, vec2 p,float px) {
   float r=length(stamp);
   if (r>1. || r<px || length(delta)>.24) return base;
   float size=.142*r/length(vec2(1.,slope));
-  float spin=atan(slope)+atan(stamp.y,stamp.x);
+  float spin=atan(slope)+atan(stamp.y,abs(stamp.x)<1e-8 ? 1e-8 : stamp.x);
   vec2 q=rotate2(delta,-spin);
   float d=boxSdf(q,vec2(size));
   float mask=below(d,px);
@@ -172,28 +132,58 @@ vec3 gridInk(vec3 base, vec2 p,float px) {
 }
 
 
-void main() {
-  vec2 board=(gl_FragCoord.xy-view.xy)/view.z;
-  vec2 tex=.5+(board-boardCentre)*vec2(1.,-1.)/boardSize;
-  // Outside the field of the desk camera, continue the dark grain at the edges.
-  vec2 excess=max(abs(tex-.5)-.5,0.)*boardSize;
-  tex=1.-abs(mod(tex,2.)-1.);
-  vec3 wood=texture(tableTop,tex).rgb*exp(-dot(excess,excess)*3.);
-  float px=1./view.z;
+// Fold the upper and lower edges together. The small round proof uses the
+// same phase, branch and derivative as the enlarged strip below it.
+Sheet registerSheet(vec2 q) {
+  float leaf=plate;
+  float crack=(1.-locked)*.022*smoothstep(.0,.42,leaf);
+  float r=.472*smoothstep(.38,1.,leaf);
+  vec2 disk=q-vec2(.0,.56+.24*(1.-smoothstep(.38,1.,leaf)));
+  if (length(disk)<r*1.24 && q.y>.054) {
+    vec2 point=-disk/r;
+    float radial=max(length(point),1.e-7);
+    float slit=max(abs(point.y)-crack*1.91*smoothstep(0.,.74,-point.x),point.x<0.?-2.:2.);
+    if(crack<.000001) slit=4.;
+    vec2 w=vec2(log(radial),atan(point.y,abs(point.x)<1e-10?1e-10:point.x));
+    float edge=max(radial-1.,-slit);
+    return Sheet(w,radial*r/scale,r*max(radial-1.058,-slit),r*edge,slit*r);
+  }
+  float swivel=axis*(1.-leaf);
+  float fit=1.-.164*sin(leaf*PI)*min(1.,axis);
+  float offset=.508*leaf*leaf;
+  vec2 p=rotate2(q+vec2(.0,offset),-swivel)/fit;
+  vec2 extent=mix(vec2(stripLength*.5,PI)*scale,vec2(1.05,.476),leaf);
+  float edge=boxSdf(p,extent);
+  float lip=abs(p.y)-crack;
+  float seam=crack>0.?-lip:-8.;
+  float zoom=mix(scale,.409,leaf);
+  vec2 w=p/zoom+vec2(mix(-stripLength*.5,-.44,leaf),swivel-PI*leaf-sign(p.y)*crack/zoom);
+  // On the far lip, 2πi advances the ink by 2πk. Subtract one
+  // complete repeat so the cut stays invisible as a latched strip moves.
+  if (p.y<0.) w+=leaf*(2.*PI*slope-period)*vec2(1.,slope)/(1.+slope*slope);
+  return Sheet(w,zoom*fit/scale,fit*max(edge-.033,seam),fit*max(edge,seam+.005),
+       crack>0.?lip:4.);
+}
+
+vec3 paperAt(vec2 board, vec3 wood, float px) {
   vec2 q=rotate2(board,-angle);
-  if (max(abs(q.x),abs(q.y))>1.34) {
-    fragColor=vec4(wood,1.);
-    return;
+  float signedScale=1.-.103*finishInk;
+  q=(q-vec2(0.,.093*finishInk))/signedScale;
+  px/=signedScale;
+  if(max(abs(q.x),abs(q.y))>1.38) return wood;
+  Sheet s;
+  if (plate>0.) s=registerSheet(q);
+  else s=atPoint(q);
+  if(finishInk>0.) {
+    s.paper=boxSdf(q+vec2(0.,finishInk*.106),vec2(1.103,1.097+finishInk*.106));
   }
-  Sheet s=atPoint(q);
-  if(s.paper>.19) {
-    fragColor=vec4(wood,1.);
-    return;
-  }
+  if(s.paper>.19) return wood;
 
   // Hand-torn edge. Wide shadows come from lifted paper, the thin line from contact.
   float fiber=noise(q*476.);
-  float rough=.0047*noise(q*112.)+.0028*fiber+.0038*noise(q*13.);
+  float rough=0.;
+  if(abs(s.paper)<.055 || (square>.05 && abs(q.x-.887)<.1 && abs(q.y+.897)<.1))
+    rough=.0047*noise(q*112.)+.0028*fiber+.0038*noise(q*13.);
   float d=s.paper+rough;
   float lift=(.5+.5*cos(7.*q.x+4.*q.y))*.011+
              (.5+.5*sin(9.*q.y-3.*q.x))*.004;
@@ -201,15 +191,17 @@ void main() {
   lift+=nearCut*(.013+.009*touch);
   if (d>-px) {
     vec2 shadeShift=rotate2(lightFrom,-angle)*(.006+lift*1.54);
-    float shadow=atPoint(q+shadeShift).paper;
+    float shadow;
+    if(plate>0.) shadow=registerSheet(q+shadeShift).paper;
+    else if(finishInk>0.) shadow=boxSdf(q+shadeShift+vec2(0.,finishInk*.106),vec2(1.103,1.097+finishInk*.106));
+    else shadow=atPoint(q+shadeShift).paper;
     float soft=.016+lift*1.61;
     wood*=1.-.47*exp(-max(d,0.)*107.);
     wood*=1.-.48*(1.-smoothstep(-soft,soft,shadow));
     wood*=1.-.235*exp(-max(d,0.)*21.);
   }
   if(d>px) {
-    fragColor=vec4(wood,1.);
-    return;
+    return wood;
   }
 
   // A little print texture stays with the fibres while the ink slides past.
@@ -228,8 +220,15 @@ void main() {
     float frame=abs(s.edge+.006)-.0035;
     paper=mix(paper,BLUE,below(frame,px)*.88);
   }
-  if (square>.05) paper=mix(paper,CINNABAR,seal(q+rough,px)*square*clamp(.91+.73*grain,0.,1.));
-  if (square>.999) paper=gridInk(paper,q,px);
+  if (square>.05) paper=mix(paper,CINNABAR,seal(q+vec2(0.,finishInk*.255)+rough,px)*square*clamp(.91+.73*grain,0.,1.));
+  if (square>.999 && stamp.x<1.) paper=gridInk(paper,q,px);
+  if(finishInk>0. && q.y<-.975) {
+    float width=axis>.1 ? 1.638 : 1.401;
+    vec2 t=(q-vec2(.722-width*.5,-1.137))*vec2(1./width,-1./(width*.14))+.5;
+    float amount=textureLod(autograph,clamp(t,0.,1.),max(0.,log2(px*710.))).a;
+    if (t.y>0. && t.y<1. && t.x>0. && t.x<1.)
+      paper=mix(paper,BLUE,amount*clamp(.91+grain*.49,.54,1.)*(1.-smoothstep(1.36*finishInk-.36,1.36*finishInk,t.x)));
+  }
 
   // Raking light on the lip and a second, smaller shadow under its turned edge.
   vec2 l=board-lightFrom*.72;
@@ -239,5 +238,5 @@ void main() {
   illumination-=.157*exp(-abs(d+.004)*287.);
   illumination+=nearCut*(.164*cos(s.cut*24.)-.064)*(1.+touch*.63);
   paper*=vec3(1.03,1.,.943)*illumination;
-  fragColor=vec4(mix(wood,paper,below(d,px)),1.);
+  return mix(wood,paper,below(d,px));
 }

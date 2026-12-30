@@ -1,4 +1,4 @@
-"""The printmaker's table. Two camera crops, with tools put to the side of the paper."""
+"""The printmaker's table. Two bare tables and one transparent plate of moving tools."""
 import os
 import sys
 from pathlib import Path
@@ -13,9 +13,15 @@ from atelier import (
 
 portrait = os.getenv('TALL') == '1'
 width, height, center = (4.22, 5.6, (0, .151)) if portrait else (5.6, 5.17, (-.744, 0))
-res = int(os.getenv('RES', 366 if portrait else 400))
+tools = os.getenv('TOOLS') == '1'
+if tools:
+    width, height, center = 1.6, 1.42, (.41, 0)
+res = int(os.getenv('RES', 840 if tools else 366 if portrait else 400))
 setup((*center, 6.5), (*center, 0), round(res*width), round(res*height),
       ortho=max(width,height), samples=int(os.getenv('SAMPLES', 11 if portrait else 13)), ambient=.205)
+if tools:
+    scene.render.film_transparent=True
+    scene.render.image_settings.color_mode='RGBA'
 scene.cycles.use_denoising=True
 scene.cycles.max_bounces=5
 scene.cycles.transmission_bounces=4
@@ -26,7 +32,7 @@ scene.view_settings.look='AgX - Medium High Contrast'
 scene.view_settings.exposure=.05
 
 
-def material(name, color, metal=0, rough=.42, bumps=.0, scale=88, coat=.0, glass=False):
+def material(name, color, metal=0, rough=.42, bumps=.0, scale=88, coat=.0):
     m,node,link=nodes_for(name)
     bsdf=node('ShaderNodeBsdfPrincipled')
     bsdf.inputs['Metallic'].default_value=metal
@@ -34,20 +40,7 @@ def material(name, color, metal=0, rough=.42, bumps=.0, scale=88, coat=.0, glass
     bsdf.inputs['Base Color'].default_value=linear(color)
     bsdf.inputs['Coat Weight'].default_value=coat
     bsdf.inputs['Coat Roughness'].default_value=.19
-    if glass:
-        bsdf.inputs['Transmission Weight'].default_value=1.
-        bsdf.inputs['IOR'].default_value=1.53
-        # Let light traverse the lens instead of casting a black Cycles shadow.
-        path=node('ShaderNodeLightPath')
-        trans=node('ShaderNodeBsdfTransparent')
-        trans.inputs[0].default_value=linear('ecebe3')
-        mix=node('ShaderNodeMixShader')
-        link(path.outputs['Is Shadow Ray'],mix.inputs[0])
-        link(bsdf.outputs[0],mix.inputs[1])
-        link(trans.outputs[0],mix.inputs[2])
-        link(mix.outputs[0],node('ShaderNodeOutputMaterial').inputs[0])
-    else:
-        link(bsdf.outputs[0],node('ShaderNodeOutputMaterial').inputs[0])
+    link(bsdf.outputs[0],node('ShaderNodeOutputMaterial').inputs[0])
     if bumps:
         tex=node('ShaderNodeTexNoise')
         tex.inputs['Scale'].default_value=scale
@@ -154,7 +147,7 @@ cedar=material('Pencil cedar','e8b16c',0,.59,.721,167)
 paint=material('Pencil lacquer','a2381c',.07,.295,.094,248,.79)
 jade=material('Serpentine','1d3935',.158,.275,.214,124,.42)
 lead=material('Graphite','282929',.603,.311,.211)
-glass=material('Optical glass','fbfffe',0,.011,glass=True)
+
 up=(0,0,1)
 
 
@@ -170,10 +163,8 @@ def board():
 
 
 def loupe():
-    origin=(.448,-1.645,.057) if portrait else (-1.523,-.673,.057)
-    angle=-2.764 if portrait else -2.63
-    # Rolled rim, an exposed retaining ring, a scored band and a double convex lens.
-    place(origin,angle)
+    # The glass is a live refracting solid in optics.glsl. Leave the aperture clear.
+    place((0,.353,.057))
     rim=[(-.054,.296),(-.052,.304),(-.049,.311),(-.042,.314),(-.032,.314),
          (-.028,.309),(.024,.309),(.027,.314),(.033,.316),(.041,.312),
          (.045,.303),(.048,.298),(.047,.289),(.042,.287),(.027,.286),
@@ -183,9 +174,6 @@ def loupe():
     for i in range(236):
         theta=tau*i/236
         tube((.308*cos(theta),.308*sin(theta),-.026),(.308*cos(theta+.015),.308*sin(theta+.015),.024),.00256,brass,5)
-    lens=[(s*(.0411-r*r*.442),r) for s in [-1,1] for r in
-          ([.279*i/42 for i in range(43)] if s<0 else [.279*i/42 for i in range(42,-1,-1)])]
-    lathe((0,0,0),up,lens,glass,136,cap=False)
     for i in range(3):
         a=tau*(i/3+.217)
         box((.294*cos(a),.294*sin(a),.047),(.016,.0033,.002),patina,Matrix.Rotation(a,3,'Z'))
@@ -249,19 +237,9 @@ def weight():
 
 
 def shade():
-    # A black metal desk lamp with the mouth tilted towards the middle of the table.
+    # The same lamp illuminates the plate from outside the frame.
     base=(1.126,1.444,1.93) if portrait else (-1.516,1.414,1.98)
     toward=v((-.7 if portrait else .821,-.637,-1.162)).normalized()
-    axis=-toward
-    edge=[(0,.474),(.008,.481),(.026,.477),(.03,.466),(.07,.457),
-          (.144,.442),(.256,.398),(.348,.351),(.439,.274),(.51,.179),
-          (.54,.143),(.62,.132),(.64,.086),(.66,.024),(.66,0)]
-    lathe(base,axis,edge,[buff,brass,buff]+[ebony]*7+[brass,ebony,brass,ebony],104,cap=False)
-    rim=material('Warm lamp lining','fbddb4',.16,.29)
-    lathe(base,axis,[(h,r-.012) for h,r in reversed(edge[:11])],rim,104,cap=False)
-    for h,r in [(.047,.465),(.558,.144),(.572,.141),(.603,.138)]:
-        lathe(base,axis,[(h-.005,r-.007),(h-.002,r),(h+.003,r),(h+.005,r-.006)],brass,104,cap=False)
-    finish('Lamp shade',weld=True)
     light=lamp('Desk lamp','AREA',v(base)+toward*.25,(.23,-.19,0),164,'ffddb5',.582)
     light.data.spread=2.39
     window=lamp('Late skylight','AREA',(-5.48 if not portrait else 5.2,-1.289,4.09),base,109,'cfdeff',2.54)
@@ -289,9 +267,75 @@ def shade():
     card.cycles.emission_sampling='NONE'
 
 
-board()
+
+def scissors():
+    # Two independently moving halves. In the closed position the sharpened
+    # edges pass each other by 0.002 units. The slotted screw moves with the top.
+    steel = material('Burnished steel','c9d2d5',.86,.268,.21,294)
+    edge = material('Honed edge','fff0d0',.81,.127,.054,341)
+    spine = material('Blued steel','445259',.74,.33,.337,169)
+    for side in (1,-1):
+        origin = (.16, -.166 if side>0 else -.521, .08)
+        def at(x,y,z):
+            return (x,side*y,z)
+        place(origin)
+        rings=[]
+        for x,wide,taper,thick in [(-.091,.031,-.027,.018),(.0,.046,-.023,.023),
+                                    (.046,.051,-.004,.022),(.12,.045,-.002,.021),
+                                    (.32,.023,-.002,.016),(.44,.005,-.002,.007),(.453,0,-.001,.004)]:
+            rings.append([at(x,y,z) for y,z in [
+                (wide,-.006),(wide,thick-.004),(wide-.003,thick),
+                (taper+.7*(wide-taper),thick+.002),(taper+.21*(wide-taper),thick*.74),
+                (taper,0),(taper,-.006)]])
+        for i,(left,right) in enumerate(zip(rings,rings[1:])):
+            for j,metal in enumerate([spine,edge,steel,steel,edge,spine,spine]):
+                h=(j+1)%7
+                pts=[left[j],right[j],right[h],left[h]]
+                face(pts[::side],metal)
+        face(rings[0][::-side],spine)
+        face(rings[-1][::side],spine)
+        finish('Forged blade',.0008)
+
+        place(origin)
+        # Worn cast brass bows, modelled as elliptical tori, with chased rings.
+        def bow(theta,k,offset=0):
+            h=.0167+.0026*cos(theta*2)
+            return at(-.362+(.126+(offset+h*cos(k)))*cos(theta),
+                      -.084+(.073+offset+h*cos(k))*sin(theta),
+                      .008+h*1.27*sin(k))
+        for i in range(80):
+            for j in range(16):
+                face([bow(tau*a/80,tau*b/16) for a,b in
+                      [(i,j),(i+1,j),(i+1,j+1),(i,j+1)]][::side],
+                     buff if j in (0,2,5,7) else brass if j<8 else patina,True)
+        def stem(x,y,z): return at(x,y,z)
+        shaft=[(-.28,-.037,.005),(-.234,-.042,.005),(-.165,-.036,.005),
+               (-.113,-.031,.005),(-.042,-.011,.005),(-.015,0,.005)]
+        for i,(a,b) in enumerate(zip(shaft,shaft[1:])):
+            tube(stem(*a),stem(*b),[.016,.024,.018,.021,.031][i],brass,20,
+                 top=[.025,.018,.021,.031,.034][i],smooth=True)
+        for i in range(3):
+            x=-.221+.011*i
+            tube(at(x,-.04,.005),at(x+.005,-.039,.005),.0247,buff,20)
+        for i in range(9):
+            a=tau*(i-4)/56 + pi
+            oval(bow(a,pi*.5),(.003,.003,.004),patina,9,5)
+        finish('Tailor bows',weld=True)
+    place((.16,-.521,.08))
+    lathe((0,0,0),up,[(.018,.041),(.023,.045),(.031,.045),(.038,.04),
+          (.041,.031),(.044,.03),(.047,.028),(.049,.014)], [patina,brass,buff,brass,patina,steel,edge],48)
+    box((0,0,.049),(.046,.006,.003),spine,Matrix.Rotation(.82,3,'Z'))
+    finish('Pivot screw',.0005)
+
+
 shade()
-weight()
-pencil()
-loupe()
-render(str(Path('out/render/' + ('portrait' if portrait else 'table') + '.png').resolve()))
+if tools:
+    lamp('Polishing bench','AREA',(.12,1.18,2.86),(.19,0,0),71,'fff0c9',1.46)
+    lamp('Long strip','AREA',(-.2,-2.24,3.13),(.19,0,0),98,'fff3da',1.8)
+    loupe()
+    scissors()
+else:
+    board()
+    weight()
+    pencil()
+render(str(Path('out/render/' + ('tools' if tools else 'portrait' if portrait else 'table') + '.png').resolve()))
