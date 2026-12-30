@@ -2,7 +2,8 @@
  * Plays every world in runtime-dist/www the way the app does, with no network at all, and writes down for each one:
  * the first frame, the frame rate, whether it can be walked to its last step, whether the picture answers a finger,
  * whether it closes, and everything that went wrong. Fails on
- *   any request for something that is not in the folder, any error in the page, any world that never appears.
+ *   any request for something that is not in the folder, any error in the page or in its drawing, any world that never
+ *   appears, any picture larger than a phone can take (a desktop computer takes them all, so the limit is played here).
  *
  *   pnpm runtime:check [world…] [--shots <folder>] [--report <file.json>] [--at-once 2] [--www <folder>] [--slow 6]
  *
@@ -36,6 +37,23 @@ const frames = () => new Promise((done) => {
   const step = (now) => { if (last) gaps.push(now - last); last = now; if (gaps.reduce((a, b) => a + b, 0) < 2000) requestAnimationFrame(step); else done({ fps: Math.round(1000 * gaps.length / gaps.reduce((a, b) => a + b, 0)), slowest: Math.round(Math.max(...gaps)) }) }
   requestAnimationFrame(step)
 })
+/** Some phones take no picture wider or higher than this. Says so in the console, as a phone would. */
+function phoneLimits(limit) {
+  for (const { prototype: gl } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+    const ask = gl.getParameter
+    gl.getParameter = function (name) { const answer = ask.call(this, name); return name === 0x0d33 || name === 0x851c ? Math.min(answer, limit) : answer }
+    for (const [name, at] of [['texImage2D', 3], ['texStorage2D', 3], ['texImage3D', 3], ['texStorage3D', 3], ['compressedTexImage2D', 3]]) {
+      const call = gl[name]
+      if (call) gl[name] = function (...all) {
+        const source = name === 'texImage2D' && all.length < 7 ? all.at(-1) : undefined
+        const [w, h] = source ? [source.videoWidth ?? source.naturalWidth ?? source.width, source.videoHeight ?? source.naturalHeight ?? source.height] : [all[at], all[at + 1]]
+        if (w > limit || h > limit) console.error(`picture of ${w} x ${h} is larger than a phone takes (${limit})`)
+        return call.apply(this, all)
+      }
+    }
+  }
+}
+const DRAWING = /GL ERROR|INVALID_(?:VALUE|OPERATION|ENUM|FRAMEBUFFER)|too many errors/u
 async function visit(id, size, viewport) {
   const line = { id, size, problems: [] }, wrong = (text) => { if (!line.problems.includes(text)) line.problems.push(text) }
   const context = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block', offline: true })
@@ -51,10 +69,11 @@ async function visit(id, size, viewport) {
   })
   page.on('websocket', (socket) => wrong(`opened a socket to ${socket.url()}`))
   page.on('pageerror', (error) => wrong(`error: ${error.message.slice(0, 240)}`))
-  page.on('console', (message) => { if (message.type() === 'error') wrong(`console: ${message.text().slice(0, 240)}`) })
+  page.on('console', (message) => { if (message.type() === 'error' || DRAWING.test(message.text())) wrong(`console: ${message.text().replace(/\[\.WebGL-0x\w+\]/u, '').slice(0, 240)}`) })
   page.on('crash', () => wrong('the page crashed'))
   await page.exposeFunction('__said', (json) => { said.push(JSON.parse(json)) })
   await page.addInitScript(() => { window.ShapeOfWorldApp = { postMessage: (json) => window.__said(json) } })
+  await page.addInitScript(phoneLimits, 4096)
   const heard = async (type, limit = 30_000) => {
     for (const end = Date.now() + limit; Date.now() < end; await page.waitForTimeout(50)) {
       const message = said.find((one) => one.type === type)

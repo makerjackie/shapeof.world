@@ -53,14 +53,26 @@ async function connect() {
   const [page] = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
   const socket = new WebSocket(page.webSocketDebuggerUrl), waiting = new Map()
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject })
-  socket.onmessage = ({ data }) => { const message = JSON.parse(data); waiting.get(message.id)?.(message); waiting.delete(message.id) }
+  const said = new Set()
+  const hear = (text = '') => { if (/GL ERROR|INVALID_|too many errors|not renderable|Error/u.test(text)) said.add(text.replace(/\[\.WebGL-0x\w+\]/u, '').split('\n')[0].slice(0, 160)) }
+  socket.onmessage = ({ data }) => {
+    const { id, method, params } = JSON.parse(data)
+    if (method === 'Log.entryAdded') hear(params.entry.text)
+    if (method === 'Runtime.exceptionThrown') hear(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
+    if (method === 'Runtime.consoleAPICalled' && params.type === 'error') hear(params.args.map((one) => one.value ?? one.description).join(' '))
+    waiting.get(id)?.(JSON.parse(data)); waiting.delete(id)
+  }
   let next = 0
+  // Both tell what was said before, too.
+  for (const method of ['Log.enable', 'Runtime.enable']) socket.send(JSON.stringify({ id: ++next, method }))
   return {
     ask: (expression) => new Promise((resolve, reject) => {
       const id = ++next
       waiting.set(id, ({ result, error }) => (error || result.exceptionDetails ? reject(new Error(error?.message ?? result.exceptionDetails.exception?.description ?? 'page error')) : resolve(result.result.value)))
       socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
     }),
+    /** What went wrong in the page since it started, drawing included. */
+    wrong: () => [...said],
     close: () => socket.close(),
   }
 }
@@ -128,6 +140,7 @@ for (let round = 1; round <= rounds; round++) for (const id of worlds) {
     }
     if (round === 1) await picture(`${id}-2`)
     line.playMb = memory()
+    page.wrong().slice(0, 6).forEach(wrong)
     page.close()
     page = undefined
     // An edge swipe in the middle of play must not leave.
