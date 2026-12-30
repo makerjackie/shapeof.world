@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 
@@ -169,6 +170,7 @@ class Foley {
   }
 
   play: PlayFoley = (cue, strength = 1) => {
+    if (cue === 'bite' || cue === 'crown' || cue === 'implant') haptic('tap', strength)
     const context = this.context
     if (!context || blocked() || !Number.isFinite(strength) || strength <= 0) return
     if (context.state !== 'running') {

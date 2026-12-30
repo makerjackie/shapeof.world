@@ -5,7 +5,7 @@ import rain from './art/rain.m4a?url'
 import slide from './art/slide.m4a?url'
 import snip from './art/snip.m4a?url'
 import unroll from './art/unroll.m4a?url'
-import snap from './art/snap.m4a?url'
+import snap from './art/snap.m4a?url&no-inline'
 import loupe from './art/loupe.m4a?url'
 
 const files = { rain, slide, snip, unroll, snap, loupe }

@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { arrivals, smooth, weather, type PlaceId } from './model'
 import type { ModeId } from './Scene'
 import { along, FALL, FALL_SECONDS, whereIs, type LayerId } from './timeline'
@@ -99,6 +100,7 @@ export class Sound {
     const key = `${now.mode}${now.place}${now.layer}${now.opening}`, before = this.last, jumped = key !== before.key || Math.abs(now.u - before.u) > .02 || now.u < before.u
     if (key !== before.key || now.u < before.u) this.hush()
     this.last = { key, value: now.value, u: now.u }
+    if (now.playing && !now.opening) for (const cue of cues(now.mode, now.place)) if (cue.shot === 'impact' && cue.at > (jumped ? now.value - 1e-3 : before.value) && cue.at <= now.value) haptic('thud', cue.loud)
     const c = this.context
     if (!c || c.state !== 'running' || this.muted) return
     const level = levels(now)

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { LAB } from './lab/path'
@@ -224,6 +225,7 @@ export class HospitalSound {
   }
 
   cue(name: HospitalCue, position = 0) {
+    if (name === 'door' || name === 'switch') haptic(name === 'door' ? 'tap' : 'tick')
     const mix = this.mix
     if (!mix || blocked() || mix.context.state !== 'running' || this.active.size >= 7) return
     const context = mix.context

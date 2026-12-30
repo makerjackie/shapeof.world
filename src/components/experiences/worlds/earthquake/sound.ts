@@ -2,6 +2,7 @@
  * All sound is made on the spot: a deep rumble that follows the ground, the crack of the rock, and a knock on wood for the alert.
  * The knock is meant to sound like nothing any country uses for a real earthquake alert.
  */
+import { haptic } from '~/lib/app-bridge'
 export class Ground {
   private context: AudioContext | null = null
   private master: GainNode | null = null
@@ -26,11 +27,11 @@ export class Ground {
   }
   private get ready() { return this.on && this.context?.state === 'running' ? this.context : null }
   /** How hard the ground moves right now, 0 to 1. */
-  level(v: number) { const c = this.context; if (!c || !this.rumble || !this.low) return; const k = Math.min(1, Math.max(0, v)); this.rumble.gain.setTargetAtTime(k * 1.5, c.currentTime, 0.09); this.low.frequency.setTargetAtTime(48 + 90 * k, c.currentTime, 0.2) }
+  level(v: number) { if (v > 0.12) haptic('rumble', v); const c = this.context; if (!c || !this.rumble || !this.low) return; const k = Math.min(1, Math.max(0, v)); this.rumble.gain.setTargetAtTime(k * 1.5, c.currentTime, 0.09); this.low.frequency.setTargetAtTime(48 + 90 * k, c.currentTime, 0.2) }
   private tone(from: number, to: number, long: number, loud: number, at = 0, kind: OscillatorType = 'sine') { const c = this.ready; if (!c) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = kind; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + long); o.connect(g).connect(this.master!); o.start(t); o.stop(t + long + 0.05); o.addEventListener('ended', () => { o.disconnect(); g.disconnect() }) }
   private grit(long: number, loud: number, pitch: number) { const c = this.ready; if (!c || !this.noise) return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = pitch; f.Q.value = 0.9; g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.0001, t + long); s.connect(f).connect(g).connect(this.master!); s.start(t, Math.random() * 3); s.stop(t + long + 0.05); s.addEventListener('ended', () => { s.disconnect(); f.disconnect(); g.disconnect() }) }
   /** The rock lets go. */
-  crack(magnitude: number) { const k = Math.min(1, Math.max(0.05, (magnitude - 4) / 3.2)); this.grit(0.12 + 0.5 * k, 3.2 * k, 900 - 500 * k); this.tone(46 + 60 * (1 - k), 26, 0.3 + 1.5 * k, 0.9 * k) }
+  crack(magnitude: number) { const k = Math.min(1, Math.max(0.05, (magnitude - 4) / 3.2)); haptic('thud', 0.3 + 0.7 * k); this.grit(0.12 + 0.5 * k, 3.2 * k, 900 - 500 * k); this.tone(46 + 60 * (1 - k), 26, 0.3 + 1.5 * k, 0.9 * k) }
   /** Rock under strain. */
   creak(strain: number) { this.grit(0.09, 0.5 + strain * 0.6, 260 + 240 * Math.random()) }
   /** Three knocks on a wooden block. */

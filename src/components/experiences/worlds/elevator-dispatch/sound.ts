@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import type { Run } from './model'
@@ -94,7 +95,7 @@ export class LiftSounds {
     voice.start()
   }
 
-  call() { this.hit('call', -1) }
+  call() { haptic('tick'); this.hit('call', -1) }
 
   update(run: Run, time: number, playing: boolean) {
     const previous = this.last

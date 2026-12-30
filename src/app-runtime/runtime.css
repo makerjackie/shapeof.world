@@ -18,8 +18,8 @@ body {
 .wk-title { translate: var(--app-left, 0px) 0; }
 .wk-tools { translate: calc(-1 * var(--app-right, 0px)) 0; }
 
-/* A picture's source is named, but a child cannot leave the app through it. */
-a[href^='http'] { pointer-events: none; text-decoration: none; cursor: default; }
+/* The starry night's own page saves a picture through a download, which only a browser has. */
+#captureBtn { display: none !important; }
 
 html[data-app-reduced-motion='true'] .wk :is(*, *::before, *::after) { transition-duration: 0s !important; }
 html[data-app-reduced-motion='true'] .wk .wk-title { animation: none !important; }

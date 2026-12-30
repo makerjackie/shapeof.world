@@ -9,6 +9,7 @@ export default {
   posterMobile: '/assets/posters/mobile/ear.webp',
   posterDesktop: '/assets/posters/desktop/ear.webp',
   posterPosition: '50% 50%',
+  graphic: true,
   posterTitle: '耳朵里的浪',
   posterHook: '摊开耳蜗，看一个音能走多远。',
   posterSource: '本站耳蜗模型的行波，三个音同时响起时的画面',

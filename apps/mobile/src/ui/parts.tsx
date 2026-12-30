@@ -10,7 +10,7 @@ export function Icon({ name, size = 22, color = ink.text, solid = false, lifted 
   return <Text allowFontScaling={false} style={{ fontFamily: solid ? fonts.solid : fonts.line, fontSize: size, lineHeight: size, width: size, color, textAlign: 'center', includeFontPadding: false, ...(lifted && { textShadowColor: '#000000a0', textShadowRadius: 7 }) }} importantForAccessibility="no" accessible={false}>{icons[name]}</Text>
 }
 
-type TouchProps = AccessibilityProps & { onPress: () => void; style?: StyleProp<ViewStyle>; children: ReactNode; ref?: Ref<ComponentRef<typeof View>>; give?: number; hitSlop?: number }
+type TouchProps = AccessibilityProps & { onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode; ref?: Ref<ComponentRef<typeof View>>; give?: number; hitSlop?: number }
 
 /** Anything pressable: it gives a little under the finger and springs back. */
 export function Touch({ onPress, style, children, ref, give = 0.965, ...rest }: TouchProps) {

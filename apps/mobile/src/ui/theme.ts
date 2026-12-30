@@ -9,6 +9,6 @@ export const ink = { ground: '#07090b', raised: '#12161a', pressed: '#1a1f25', l
 export function serif(locale: Locale, size: number): TextStyle {
   return locale === 'zh'
     ? { fontFamily: fonts.serifZh, fontSize: size, lineHeight: Math.round(size * 1.34), color: ink.text, includeFontPadding: false }
-    : { fontFamily: fonts.serifEn, fontSize: Math.round(size * 1.14), lineHeight: Math.round(size * 1.24), color: ink.text, includeFontPadding: false }
+    : { fontFamily: fonts.serifEn, fontSize: Math.round(size * 1.14), lineHeight: Math.round(size * 1.36), color: ink.text, includeFontPadding: false }
 }
 export const sans = (size: number, color: string = ink.soft): TextStyle => ({ fontSize: size, lineHeight: Math.round(size * 1.5), color, includeFontPadding: false, ...Platform.select({ ios: {}, default: { fontFamily: 'sans-serif' } }) })

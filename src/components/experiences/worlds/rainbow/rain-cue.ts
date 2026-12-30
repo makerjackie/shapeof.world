@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 
@@ -29,6 +30,7 @@ export function useRainCue() {
   }, [stop])
 
   const play = useCallback((order: number) => {
+    haptic('tick')
     if (document.hidden || isWorldPaused() || isWorldAudioMuted() || getSiteBgmController().isMuted() || !window.AudioContext) return
     try {
       if (!audio.current) {
