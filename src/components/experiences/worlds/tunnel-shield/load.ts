@@ -90,3 +90,13 @@ export function grainMap() {
   texture.needsUpdate = true
   return texture
 }
+
+export type MeshSource = (name: string, material: T.Material) => T.Mesh<T.BufferGeometry, T.Material>
+
+export function repeat(geometry: T.BufferGeometry, mat: T.Material, poses: T.Matrix4[]) {
+  const instance = new T.InstancedMesh(geometry, mat, poses.length)
+  poses.forEach((m, i) => instance.setMatrixAt(i, m))
+  return instance
+}
+export const xAxis = new T.Vector3(1, 0, 0)
+export const zAxis = new T.Vector3(0, 0, 1)

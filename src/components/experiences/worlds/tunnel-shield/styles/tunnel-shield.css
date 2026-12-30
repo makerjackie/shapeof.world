@@ -31,6 +31,11 @@
     linear-gradient(180deg, #170f0986, transparent 93px), linear-gradient(0deg, #10090791, transparent 21%),
     radial-gradient(ellipse at 65% 47%, transparent 34%, #0d060539 98%);
 }
+.ts-stage[data-step='balance']::after {
+  background:
+    linear-gradient(180deg, #1923342b, transparent 13%), linear-gradient(0deg, #10090791, transparent 21%),
+    radial-gradient(ellipse at 65% 47%, transparent 43%, #0d060529 100%);
+}
 .wk:has(.ts-stage[data-step='balance'])::before {
   background: radial-gradient(ellipse 43% 47% at 6% 52%, #100904bb, #1109044a 60%, transparent);
 }
@@ -160,7 +165,7 @@
   }
   .wk:has(.ts-stage) .wk-title:not(.is-opening) {
     top: 30%;
-    max-width: 31cqw;
+    max-width: 29cqw;
   }
   .ts-result {
     margin-top: 5px;
@@ -214,5 +219,56 @@
   }
   .wk:has(.ts-stage[data-step='balance']) .wk-title {
     top: 35%;
+  }
+}
+
+.ts-stage[data-step='bite'],
+.ts-stage[data-step='line'] {
+  cursor: grab;
+}
+.ts-stage:is([data-step='bite'], [data-step='line']):active {
+  cursor: grabbing;
+}
+.ts-stage:is([data-step='haul'], [data-step='through'], [data-step='push']) {
+  cursor: pointer;
+}
+.ts-screw:focus-visible {
+  outline: 2px solid var(--wk-accent);
+  outline-offset: 4px;
+}
+.ts-stage[data-step='bite']:not([data-detail])::after {
+  background:
+    linear-gradient(180deg, #1923342b, transparent 13%), linear-gradient(0deg, #10090791, transparent 21%),
+    radial-gradient(ellipse at 65% 47%, transparent 43%, #0d060529 100%);
+}
+@container (min-aspect-ratio:9/10) {
+  .wk:has(.ts-stage:is([data-step='bite'], [data-step='push'], [data-step='line'], [data-step='haul']))::before {
+    background: linear-gradient(90deg, #100904dd, #1009047a 24%, transparent 43%);
+  }
+  .wk:has(.ts-stage[data-phase='home']) .wk-title {
+    top: 44%;
+  }
+  .wk:has(.ts-stage[data-step='street']) h1 {
+    text-wrap: balance;
+    max-width: 8.04em;
+  }
+  .wk:has(.ts-stage[data-step='street']) h1:lang(en) {
+    max-width: 10em;
+  }
+}
+.wk:has(.ts-stage[data-step='through'][data-phase='rail']) .wk-title {
+  transition: opacity 0.48s;
+}
+.wk:has(.ts-stage[data-phase='rail'][data-playing]) .wk-title:not(:has(p)),
+.wk:has(.ts-stage[data-phase='roof'][data-playing]) .wk-title {
+  opacity: 0;
+}
+@container (max-aspect-ratio:9/10) {
+  .wk:has(.ts-stage[data-step='bite']:not([data-detail])) .wk-title {
+    top: calc(var(--wk-top) - 7px);
+  }
+  .wk:has(.ts-stage[data-step='bite']:not([data-detail]))::before,
+  .wk:has(.ts-stage[data-step='balance'])::before {
+    background: linear-gradient(175deg, #140d08a6, #22120970 17%, transparent 28%);
   }
 }

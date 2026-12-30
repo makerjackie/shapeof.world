@@ -14,10 +14,8 @@ import {
   ellipsoid,
   lathe,
   ring,
-  rod,
   pipe,
   disk,
-  sheet,
   mesh,
   steel,
   wood,
@@ -25,8 +23,6 @@ import {
   milk,
   pastry,
   fabric,
-  fur,
-  black,
 } from './solids.mjs'
 
 const blue = china(0x203e63),
@@ -42,7 +38,7 @@ function bowl() {
         [0, 0.043],
         [0.0012, 0.0447],
         [0.007, 0.0453],
-        [0.008, 0.0453, blue],
+        [0.008, 0.0453],
         [0.009, 0.0453],
         [0.011, 0.0459],
         [0.012, 0.049],
@@ -55,9 +51,9 @@ function bowl() {
         [0.041, 0.081],
         [0.05, 0.085],
         [0.058, 0.088],
-        [0.065, 0.09],
-        [0.066, 0.0903, blue],
-        [0.067, 0.0905],
+        [0.064, 0.0897],
+        [0.0658, 0.09025, blue],
+        [0.0672, 0.0906],
         [0.0698, 0.0912, blue],
         [0.072, 0.0921],
         [0.074, 0.09285],
@@ -87,11 +83,11 @@ function bowl() {
       ],
       112,
     )
-    // Meniscus and a shallow ring of foam at the edge.
+    // A thin meniscus turning up against the glaze.
     lathe(
-      milk(0xffefc7),
+      milk(0xf5daa3),
       [
-        [0.0667, 0.0868],
+        [0.067, 0.0872],
         [0.0661, 0.0862],
         [0.0658, 0.0853],
         [0.0656, 0.0838],
@@ -103,53 +99,165 @@ function bowl() {
       112,
     )
   })
-  for (const [center, angle, count] of [
-    [1.03, 0.31, 28],
-    [3.64, 0.13, 21],
-    [0.42, 0.049, 8],
-    [5.12, 0.21, 27],
-    [4.75, 0.039, 8],
-  ]) {
-    for (let i = 0; i < count; i++) {
-      const t = center + random(-angle, angle),
-        size = random(0.00038, 0.00144)
-      const r = random(0.0795, 0.0852)
-      ellipsoid(milk(0xfff4d5), [r * cos(t), 0.0655, r * sin(t)], [size, 0.82 * size, size], 7, 4)
-    }
-  }
 }
 
-function dough(length, radius, phase) {
-  // Uneven folded dough with tapered, rounded ends. Two lobes share a long seam.
-  const steps = 52,
-    n = 22
-  const geo = new T.BufferGeometry(),
+// Paired strips of dough puff up independently, but share a pinched seam.
+// The cut end is perforated: every air pocket has its own torn lip and cavity.
+function tornEnd(edge, centers) {
+  const plane = (p) => new T.Vector2(p[1], p[2])
+  const contour = edge.map(plane)
+  const holes = []
+  const radii = []
+  const origin = edge.reduce((a, p) => a + p[0], 0) / edge.length
+  const points = edge.flat()
+  for (const center of centers) {
+    // The cells grow until they meet, leaving thin common walls.
+    const o = plane(center)
+    const seeds = [o.clone().add(new T.Vector2(random(-0.004, 0.003), random(-0.004, 0.003)))]
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.39996 + random(-0.27, 0.27)
+      const d = Math.sqrt(random(0.15, 1)) * 0.0124
+      seeds.push(o.clone().add(new T.Vector2(cos(a) * d, sin(a) * d)))
+    }
+    for (const seed of seeds) {
+      let poly = Array.from({ length: 24 }, (_, i) =>
+        o.clone().add(new T.Vector2(cos((i * tau) / 24) * 0.0118, sin((i * tau) / 24) * 0.0121)),
+      )
+      for (const other of seeds) {
+        if (seed === other) continue
+        const axis = other.clone().sub(seed).normalize()
+        const offset = axis.dot(other.clone().lerp(seed, 0.5))
+        const clipped = []
+        poly.forEach((u, i) => {
+          const v = poly[(i + 1) % poly.length]
+          const a = axis.dot(u) - offset,
+            b = axis.dot(v) - offset
+          if (a <= 0) clipped.push(u)
+          if (a < 0 !== b < 0) clipped.push(u.clone().lerp(v, a / (a - b)))
+        })
+        poly = clipped
+      }
+      if (poly.length < 3) continue
+      const c = poly.reduce((a, b) => a.add(b), new T.Vector2()).divideScalar(poly.length)
+      const r = Math.sqrt(Math.abs(T.ShapeUtils.area(poly)) / PI)
+      if (r < 0.00063) continue
+      const rim = []
+      poly.forEach((p, j) => {
+        for (const h of [0.096, 0.56, 0.9]) {
+          const v = p
+            .clone()
+            .lerp(poly[(j + 1) % poly.length], h)
+            .lerp(c, random(0.092, 0.24))
+          rim.push(v)
+          points.push(origin + 0.00067 * sin(v.y * 630) + random(-0.00081, 0.00094), v.x, v.y)
+        }
+      })
+      holes.push(rim)
+      radii.push({ c, r })
+    }
+  }
+  const index = T.ShapeUtils.triangulateShape(contour, holes).flat()
+  const pale = 0x10ffdfa4
+  const colors = Array(points.length / 3).fill(pale)
+  for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]]
+  let lip = edge.length
+  holes.forEach((rim, i) => {
+    const { c, r } = radii[i]
+    let last = lip
+    lip += rim.length
+    for (const [k, len, tone] of [
+      [0.94, 0.51, 0.77],
+      [0.71, 1.09, 0.58],
+      [0.004, 1.88, 0.32],
+    ]) {
+      const start = points.length / 3
+      rim.forEach((p, j) => {
+        points.push(origin + len * r, c.x + (p.x - c.x) * k, c.y + (p.y - c.y) * k)
+        colors.push(tint(pale, tone))
+        const next = (j + 1) % rim.length
+        index.push(last + j, last + next, start + next, last + j, start + next, start + j)
+      })
+      last = start
+    }
+  })
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  geo.setIndex(index)
+  geo.computeVertexNormals()
+  mesh(colors, geo)
+}
+
+function dough(length, phase, torn = false) {
+  const steps = torn ? 76 : 62,
+    n = 44,
     p = [],
-    faces = []
+    faces = [],
+    colors = [],
+    edge = [],
+    centers = []
+  const blisters = Array.from({ length: 135 }, () => [
+    random(0, steps),
+    random(0, n),
+    random(0.46, 2.15) ** 1.31,
+    random(0.00038, 0.00231),
+  ])
   for (let i = 0; i <= steps; i++) {
     const u = i / steps,
       x = length * (u - 0.5)
-    const end = Math.min(1, Math.sqrt(Math.max(0, 1 - ((u - 0.5) * 2) ** 24)))
+    const end = Math.sqrt(1 - u ** 43) * (torn ? 1 : Math.sqrt(1 - (1 - u) ** 48))
+    const twist = 0.61 * sin(phase + u * 4.43) + 0.091 * sin(u * 12 + phase)
+    const bend = 0.0033 * sin(phase + u * 6.28)
+    const point = (y, z) => [
+      x,
+      y * cos(twist) - z * sin(twist) + 0.0007 * cos(6 * u + phase),
+      z * cos(twist) + y * sin(twist) + bend,
+    ]
+    if (!i) for (const s of [-1, 1]) centers.push(point(0, 0.0137 * s))
     for (let k = 0; k < n; k++) {
-      const a = (k * tau) / n,
-        v = phase + i * 0.45
+      const side = k < n / 2 ? 1 : -1
+      const t = (k % (n / 2)) / (n / 2)
+      const a = -1.086 + t * (PI + 2.172)
+      let skin = 0
+      for (const [vx, vy, size, h] of blisters) {
+        const l = Math.abs(k - vy)
+        const d = ((i - vx) ** 2 + Math.min(l, n - l) ** 2) / size ** 2
+        if (d < 3) skin += h * Math.exp(-d)
+      }
+      const fold = sin(
+        x * 317 + 1.95 * sin(a * 3 + 0.4 + u * 8) + phase + 1.85 * sin(x * 103 + a * 3) + 0.6 * sin(x * 253 + a * 4),
+      )
+      const seam = Math.min(1, Math.min(t, 1 - t) * 6)
+      const inflate =
+        0.01635 + 0.0014 * sin(u * 14 + phase + side) + 0.00075 * cos(u * 28 + phase + side * 1.82 + 2 * sin(a))
       const r =
-        radius *
         end *
-        (1 + 0.067 * sin(v) + 0.08 * sin(a * 3 + v * 0.7) + 0.035 * cos(a * 6 + v * 2.1) + random(-0.042, 0.042))
-      p.push(x, r * cos(a) + 0.001 * sin(u * 14), r * sin(a) + 0.0012 * cos(u * 16))
+        (0.0157 +
+          seam * (inflate - 0.0157 + skin + 0.00053 * fold + 0.00071 * sin(3 * a + u * 16) + random(-0.00019, 0.00019)))
+      const v = point(side * r * cos(a), side * (0.0139 * end + r * sin(a)))
+      if (!i && torn) {
+        v[0] += random(-0.0024, 0.0024)
+        edge.push(v)
+      }
+      if (!torn) v[0] += 0.0027 * side * cos(u * PI)
+      p.push(...v)
+      const crust = pastry(seam < 0.37 ? 0xe0974a : seam < 0.84 ? 0xcf7d2e : 0xb05f21)
+      colors.push(
+        tint(crust, 0.995 + 0.042 * fold + 0.083 * sin(u * 21 + a + phase) + skin * 97 + random(-0.064, 0.067)),
+      )
       const ix = i * n + k,
         next = i * n + ((k + 1) % n)
-      if (i > 0 && i < steps) {
-        if (i > 1) faces.push(ix - n, next - n, next)
-        faces.push(ix - n, next, ix)
-      } else if (i === steps) faces.push(ix - n, next - n, ix)
+      if (i > 0) {
+        if (i > 1 || torn) faces.push(ix - n, next - n, next)
+        if (i < steps) faces.push(ix - n, next, ix)
+      }
     }
   }
+  const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   geo.setIndex(faces)
   geo.computeVertexNormals()
-  mesh(pastry(0xe79434), geo)
+  mesh(colors, geo)
+  if (torn) tornEnd(edge, centers)
 }
 function breakfast() {
   const p = [0.207, 0, -0.121]
@@ -175,16 +283,10 @@ function breakfast() {
       72,
     )
   })
-  frame(p, [0, 0.16, 0], () => {
-    for (let i = 0; i < 3; i++)
-      frame(
-        [0.008 * i - 0.013, 0.026 + (i === 2 ? 0.024 : 0), [0.029, -0.031, -0.002][i]],
-        [0.2, i === 2 ? -0.26 : 0.04, i === 2 ? 0.035 : 0],
-        () => {
-          for (const side of [-1, 1])
-            frame([0, 0, 0.012 * side], zero, () => dough(0.192 + random(0, 0.017), 0.014, random(0, 6)))
-        },
-      )
+  frame(p, [0, 0.21, 0], () => {
+    frame([-0.008, 0.03, 0.027], [0.08, 0.08, -0.014], () => dough(0.214, 0.37))
+    frame([0.005, 0.031, -0.031], [-0.05, -0.068, 0.021], () => dough(0.219, 3.91))
+    frame([0.02, 0.062, -0.004], [-0.323, -0.142, -0.048], () => dough(0.17, 0.36, true))
   })
   // Rounded wooden chopsticks, dark lacquer tips, celadon rest.
   frame([0.067, 0.008, 0.112], [0, 0.052, 0.028], () => {
@@ -272,81 +374,8 @@ function tableTop() {
   })
 }
 
-function sleeper() {
-  // The cat rests with its chin on its white front paws, under the awning.
-  const ginger = fur(0xd99049),
-    bib = fur(0xf0dcbc)
-  frame([0.869, -0.212, 0.045], [0, -0.443, 0], () => {
-    disk(walnut, [0, -0.025, 0], 0.268, 0.05, 44, 0.005)
-    for (let i = 0; i < 4; i++)
-      frame(zero, [0, PI / 4 + (i * PI) / 2, 0], () => {
-        rod(walnut, [0.21, -0.538, 0], [0.144, -0.034, 0], 0.02, 10)
-      })
-    ellipsoid(ginger, [0.02, 0.101, -0.048], [0.208, 0.123, 0.143], 32, 18)
-    ellipsoid(ginger, [0.098, 0.088, 0.04], [0.134, 0.091, 0.123], 28, 16)
-    ellipsoid(bib, [-0.092, 0.04, 0.076], [0.129, 0.046, 0.09], 24, 14)
-    pipe(
-      ginger,
-      [
-        [0.176, 0.066, -0.074],
-        [0.21, 0.055, 0.072],
-        [0.12, 0.036, 0.161],
-        [0.047, 0.043, 0.188],
-        [-0.03, 0.04, 0.179],
-      ],
-      0.039,
-      28,
-      14,
-    )
-    ellipsoid(bib, [-0.037, 0.04, 0.179], [0.05, 0.04, 0.039])
-    for (const side of [-1, 1]) {
-      ellipsoid(bib, [-0.123 + side * 0.046, 0.033, 0.157], [0.038, 0.031, 0.051])
-    }
-    frame([-0.123, 0.118, 0.095], [0.26, -0.055, -0.156], () => {
-      ellipsoid(ginger, zero, [0.101, 0.089, 0.088], 28, 18)
-      for (const s of [-1, 1]) {
-        ellipsoid(bib, [s * 0.025, -0.033, 0.071], [0.039, 0.03, 0.026])
-        pipe(
-          black,
-          [
-            [s * 0.02, 0.003, 0.087],
-            [s * 0.042, -0.003, 0.081],
-            [s * 0.062, 0.007, 0.068],
-          ],
-          0.0026,
-          8,
-          5,
-        )
-        frame([s * 0.068, 0.056, 0], [0.27, 0, -s * 0.52], () => {
-          sheet(ginger, 14, 5, (u, v) => {
-            const r = 0.046 * (1 - v * 0.87)
-            return [
-              [r * sin(u * tau), 0.093 * v, r * 0.63 * cos(u * tau)],
-              [sin(u * tau), 0.34, cos(u * tau)],
-              v > 0.13 && cos(u * tau) > 0.62 ? fur(0xbc7859) : ginger,
-            ]
-          })
-        })
-        for (let j = 0; j < 3; j++)
-          pipe(
-            0xf8edce,
-            [
-              [s * 0.043, -0.033, 0.086],
-              [s * 0.08, -0.029 - 0.006 * j, 0.099],
-              [s * 0.133, -0.045 - j * 0.015, 0.118],
-            ],
-            0.00056,
-            5,
-            4,
-          )
-      }
-      ellipsoid(0x6f3c33, [0, -0.023, 0.094], [0.011, 0.007, 0.008], 10, 5)
-    })
-  })
-}
 export const table = {
   bowl: [bowl, 0.022, 24],
   breakfast: [breakfast, 0.04, 24],
   table: [tableTop, 0.16],
-  cat: [sleeper, 0.12],
 }

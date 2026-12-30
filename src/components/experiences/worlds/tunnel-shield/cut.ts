@@ -117,8 +117,8 @@ export function steam(uniforms: Record<string, T.IUniform>) {
   return group
 }
 
-function clodGeometry(color: number[]) {
-  const geo = new T.IcosahedronGeometry(1, 0)
+export function clodGeometry(color: number[], detail = 0) {
+  const geo = new T.IcosahedronGeometry(1, detail)
   const count = geo.attributes.position.count
   const coat = new Uint8Array(count * 4)
   for (let i = 0; i < count; i++) coat.set(color, i * 4)
@@ -174,7 +174,7 @@ export class Spoil {
     this.mesh.frustumCulled = false
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   }
-  at(t: number, setting: number) {
+  at(t: number, setting: number, inspection = 0) {
     const move = this.pose,
       drop = Math.max(0, setting)
     for (let i = 0; i < this.seed.length; i++) {
@@ -197,7 +197,7 @@ export class Spoil {
       } else if (i < 481) {
         // Clods landing on the belt below the screw outlet.
         const s = (t * 0.124 + b) % 1
-        move.position.set(-9.34 - 8.412 * s, 0.508 + 0.124 * a, 0.15 + 0.574 * (c - 0.5))
+        move.position.set(-9.68 - 10.697 * s, 0.578 + 0.124 * a, 0.15 + 0.574 * (c - 0.5))
         size *= 0.934
       } else if (i < 647) {
         // The plug travels one pitch per revolution, mostly behind the cut.
@@ -206,9 +206,9 @@ export class Spoil {
         move.position.set(
           screwTo[0] - run * s + (y * rise) / tubeLength,
           screwTo[1] + rise * s + (y * run) / tubeLength,
-          screwTo[2] + 0.145 * c,
+          screwTo[2] + 0.145 * c + 0.032 * inspection,
         )
-        size *= 0.716
+        size *= 0.716 + 0.346 * inspection
       } else {
         // Mud seen in the openings, just behind the moving tools.
         const theta = b * Math.PI * 2,

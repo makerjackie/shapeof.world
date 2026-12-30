@@ -9,10 +9,11 @@ float settled(float x) {
   return x < 0.0 ? 1.0-q : q;
 }
 `
-const vertex = `
+export const vertex = `
 attribute vec4 finish;
 attribute float kind;
-uniform float displaced, roadHeight;
+uniform float displaced, roadHeight, advancing,retract,stride;
+uniform mat4 piston;
 uniform vec2 table;
 varying vec3 vLocal, vWorld, vNormal;
 varying vec4 vColor;
@@ -23,7 +24,18 @@ void main(){
   #ifdef USE_INSTANCING
     transform=modelMatrix*instanceMatrix;
   #endif
-  vec3 p=(transform*vec4(position,1.)).xyz;
+  vec3 local=position;
+  #ifdef JACK
+   // Only the exposed shaft spans the two frames. Its rear vertices and the
+   // shoe remain on the wall while the cylinder moves with the shield.
+   if(local.x> -6.39)transform=modelMatrix*piston*instanceMatrix;
+   else if(instanceMatrix[2].z<-.522) {
+     // Only the jacks beside the next segment pull in. Adjacent shoes
+     // maintain reaction on the previous ring while the seat is opened.
+     local.x+=stride*retract;
+   }
+  #endif
+  vec3 p=(transform*vec4(local,1.)).xyz;
   vLocal=position; vKind=kind; vShift=0.; vColor=finish;
   vNormal=normalize(mat3(transform)*normal);
   #ifdef CITY
@@ -55,9 +67,11 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
 
-const common = `
+export const common = `
 uniform sampler2D grain;
-uniform float displaced, seconds, roadHeight, arrival, cutterAngle;
+uniform float displaced, seconds, roadHeight, arrival, cutterAngle, ripple, inspection, advancing, stride, closeUp;
+uniform mat4 machineFrame;
+uniform vec3 follow;
 varying vec3 vLocal, vWorld, vNormal;
 varying vec4 vColor;
 varying float vKind, vShift;
@@ -89,8 +103,19 @@ vec3 lampLight(vec3 n,vec3 toLamp,float r) {
 void main(){
   int kind=int(vKind+.5);
   vec3 p=vWorld, V=normalize(cameraPosition-p), n=normalize(vNormal);
-  vec3 s=vec3(.825336*p.x+.564642*p.z,p.y,-.564642*p.x+.825336*p.z);
-  vec3 ns=vec3(.825336*n.x+.564642*n.z,n.y,-.564642*n.x+.825336*n.z);
+  vec3 s=(machineFrame*vec4(p,1.)).xyz;
+  vec3 ns=mat3(machineFrame)*n;
+  #ifndef PIT
+    // Bring the section plane across the bulkhead, then along the conveyor.
+    if (inspection>.001 && kind!=17) {
+      float cut=mix(3.58,.171,inspection);
+      if(s.x> -1.92 && s.x<-.314 && s.z>cut && s.y<1.55)discard;
+      if(s.x< -1.897 && s.x> -9.113 && s.z>cut+.428 && length(s.yz)<2.94) discard;
+      if(s.x< -9.11 && s.x> -20.99 && s.z>cut+.222 && s.y<1.55 && s.y>.397) discard;
+      if(s.x< -8.881&&s.x> -9.91&&s.y>.537&&s.y<1.437&&s.z>cut+.078)discard;
+      if(kind!=5&&s.x> -1.721&&s.x< -1.077&&s.y< -1.65&&s.z>cut)discard;
+    }
+  #endif
   vec2 uv=vLocal.xy+vec2(.38,.23)*vLocal.z;
   vec2 plane=abs(ns.x)>.72 ? vLocal.zy : (abs(ns.z)>.46 ? vLocal.xy : vLocal.xz);
   vec4 a=texture2D(grain,uv*.39), b=texture2D(grain,uv*1.44);
@@ -100,7 +125,7 @@ void main(){
   vec3 base=vColor.rgb;
   float wearing=smoothstep(.42,.57,.5+clouds+.40*(b.g-.5)+.35*fleck);
   if(kind==4) {
-    float power=1.-.814*smoothstep(9.75,18.54,-s.x);
+    float power=1.-.814*smoothstep(9.75,18.54,-s.x)*(1.-inspection);
     gl_FragColor=vec4(vec3(1.,.96,.78)*power,1.);return;
   }
   if(kind==2 || kind==1) {
@@ -165,7 +190,7 @@ void main(){
   float edge=pow(max(0.,1.-sat(dot(n,V))),4.);
   vec3 spec=(vec3(.8,.902,1.)*(.73*streak+.74*reflected+skybox) + vec3(1.,.95,.83)*hotspot*1.95);
   spec*=mix(.032,.73,metal)*(1.17-blur)+edge*.11;
-  float fade=shadow*(1.-smoothstep(8.,20.5,-s.x)*.975);
+  float fade=mix(shadow*(1.-smoothstep(8.,20.5,-s.x)*.975),1.,inspection);
   float radius=length(s.yz);
   float body=smoothstep(.01,1.05,-s.x);
   if (s.x<-.45 && radius>3.02 && kind!=5 && kind!=3) {
@@ -216,6 +241,55 @@ void main(){
     float falloff=smoothstep(-1.5,2.75,s.y-s.z*.33);
     light*=.59+.69*falloff;
     spec*=.72+.393*falloff;
+  }
+  if(closeUp>.001&&s.x>-.497){
+    float grit=smoothstep(-.61,.094,s.x)*closeUp;
+    light+=vec3(.64,.43,.282)*grit*sat(dot(ns,normalize(vec3(.43,.64,.42))));
+    if(kind==5) {
+      float cut=(1.-smoothstep(.372,.686,s.x))*smoothstep(-.52,-.341,s.x);
+      light+=vec3(1.842,.967,.36)*cut*(.522+.478*ns.y);
+      light*=.83+.17*sat(.67+ns.z);
+    }
+    spec+=vec3(.05,.04,.03)*grit*metal;
+  }
+  if(kind==17){
+    base=vec3(.74,.438,.171)*(.902+.31*fleck+.644*clouds+.363*fine);
+    base=mix(base,vec3(.384,.182,.067),smoothstep(.53,.683,clouds+b.g+.25*fleck));
+    n=bent(n,(a.ba+b.ba-1.),1.8);
+    light=vec3(.679,.463,.303)+vec3(1.37,1.25,.94)*sat(dot(ns,vec3(.241,.772,.668)));
+    spec*=.112;
+    ao=.84+.16*vColor.a;
+    fade=1.;
+  }
+  if(inspection>.0){
+    vec3 d=s-follow;
+    vec3 lamp=follow+vec3(.589,1.02,1.443);
+    light+=inspection*(lampLight(ns,lamp-s,2.64)+vec3(.183,.207,.24)*(.43+.56*n.y));
+    if(kind!=17)light*=1.-inspection*.659*exp(-dot2((d.xy+vec2(0.,.137))/.227))*(1.-smoothstep(.01,.28,d.z));
+    float beads=fract((s.x+seconds*3.25)*3.);
+    if(s.x< -10.1&&s.x> -20.44 && s.y>.422&&s.y<.483&&kind!=5&&kind!=17)
+      light+=vec3(.714,.511,.382)*smoothstep(.86,.946,beads)*inspection;
+  }
+  if(advancing>.0) {
+    float rod=smoothstep(-6.999,-6.859,s.x)*(1.-smoothstep(-5.1,-4.997,s.x));
+    #ifdef JACK
+      float chrome=step(-6.61,s.x)*(1.-step(-5.229,s.x));
+      light=mix(light,light*.367+vec3(.177,.193,.226)+vec3(.542,.418,.277)*rod,advancing);
+      float band=exp(-sq((ns.y-.54)*7.))+.53*exp(-sq((ns.y+.714)*9.));
+      spec+=vec3(.534,.571,.64)*chrome*band*advancing;
+      base=mix(base,base*vec3(.786,.828,.866),advancing*chrome);
+      base=mix(base,vec3(.905,.63,.233),advancing*.753*(1.-chrome)*step(s.x,-5.16));
+    #endif
+    if(kind==3)light+=vec3(.583,.498,.384)*advancing;
+    light+=lampLight(ns,vec3(-5.,.3,3.57)-s,2.46)*advancing;
+    float contact=exp(-sq((s.x+6.858)*4.648));
+    light+=vec3(1.35,.715,.194)*contact*advancing;
+    float strokeEnd=-6.917+stride;
+    float gap=smoothstep(-6.862,-6.813,s.x)*(1.-smoothstep(strokeEnd-.047,strokeEnd,s.x));
+    if(length(s.yz)>3.024&&length(s.yz)<3.15&&abs(s.y)>2.623) {
+      light*=1.-advancing*gap*.813;
+      spec*=1.-advancing*gap*.78;
+    }
   }
   #ifdef PIT
     fade=.59+.33*smoothstep(-1.01,3.3,p.y);
@@ -345,8 +419,7 @@ void main(){
       if(h>.015 && h<.063 && base.r>.65) {
         vec2 st=vec2(angle*.477465+.351,(h-.015)/.048);
         float wash=texture2D(porcelain,st+vec2(.0008,.0034)*bump(pos.xz*21.)).r;
-        float hair=1.-smoothstep(.00018,.00035,abs(h-.018));
-        float ink=sat(max(wash,hair)*(.988+.17*rand(uv*7.)+.083*bump(uv*21.)));
+        float ink=smoothstep(.015,.021,h)*(1.-smoothstep(.058,.062,h))*sat(wash*(.988+.17*rand(uv*7.)+.083*bump(uv*21.)));
         base=mix(base,vec3(.055,.176,.319),ink);
       }
     }
@@ -356,19 +429,41 @@ void main(){
     float d=length(origin), phase=fract(seconds*.361+.11);
     float ring=phase*.124-d;
     float wave=cos(ring*532.)*exp(-sq(ring/.024))*smoothstep(0.,.12,phase)*(1.-smoothstep(.766,1.,phase));
-    wave+=.248*sin(d*345.-seconds*2.6);
+    wave+=.143*sin(d*345.-seconds*2.6);
+    if (ripple>=0.) {
+      float r=ripple*.096-d;
+      wave=sin(r*521.)*exp(-sq(r/.006))*smoothstep(.01,.12,ripple)*(1.-smoothstep(.7,1.03,ripple));
+    }
     vec2 outward=normalize(origin+vec2(.00001));
-    n=normalize(n+vec3(outward.x,0.,outward.y)*wave*.084);
+    float edge=smoothstep(.022,.086,length(pos.xz));
+    float film=bump(pos.xz*vec2(7.,1.9)+.117*bump(pos.xz*1.37));
+    float crease=sin(film*11.+pos.x*230.+pos.z*92.);
+    vec2 fine=texture2D(grain, pos.xz*3.2+film*.086).ba-.5;
+    vec2 slope=outward*wave*.061+edge*(.092*fine+.026*crease);
+    n=normalize(n+vec3(slope.x,0.,slope.y));
     ndl=max(0.,dot(n,sun));
-    base*=.96+.034*bump(uv*6.)+.037*wave;
+    base*=.886+.087*film+.029*wave+.014*crease;
     ao*=.99-.172*smoothstep(.068,.088,d);
-    gloss=.541; rough=.143;
+    gloss=.33; rough=.192;
+  } else if(kind==16){
+    float crumb=rand(uv*2.33)+bump(uv*12.7);
+    base*=.982+.219*crumb;
+    ao=.71+.279*ao;
+    ndl=0.;
+    gloss=.009;
   } else if(kind==9){
-    vec4 crust=texture2D(grain,uv*34.);
-    float cook=crust.g*.53+grainy*.051+.31+cloud*.27;
-    base=mix(vec3(.579,.259,.059),vec3(.979,.669,.217),smoothstep(.32,.725,cook));
-    n=bent(n,crust.ba-.5,1.57);
-    gloss=.084; rough=.34;
+    vec2 crustAt=pos.xz+pos.y*vec2(.31,.92);
+    vec4 crust=texture2D(grain,crustAt*8.7);
+    float fleck=bump(crustAt*vec2(19.,14.));
+    float pocket=smoothstep(.788,.902,crust.g+fleck*.22);
+    base*=.873+.397*(crust.g-.5)+.212*fleck+.122*rand(crustAt*4.11);
+    float pits=smoothstep(.658,.79,bump(crustAt*5.)+.741*fleck+.34);
+    base+=vec3(.117,.079,.052)*pocket;
+    base*=1.-.207*pits;
+    base+=vec3(.014,.027,.016)*fleck;
+    n=bent(n,crust.ba-.5,.751+pocket*.81+1.51*pits);
+    gloss=.035+smoothstep(.091,.384,fleck)*.148; rough=.303;
+    ndl=max(0.,dot(n,sun));
   } else if(kind==10){
     float grid=lines(pos.x*28.+pos.z*6.,.021)+lines(pos.z*28.-pos.x*6.,.021);
     base*=.92+grainy*.1;
@@ -394,11 +489,12 @@ void main(){
   } else if(kind==14){
     base*=.84+.763*bump(uv*vec2(6.,.5))+.21*grainy;
   } else if(kind==15){
-    vec2 tufts=vec2(pos.x+.23*pos.z,pos.y);
-    float fur=bump(tufts*vec2(5.,1.3));
-    float stripe=sin(tufts.x*116.+3.56*sin(pos.y*28.)+cloud*1.214+.91*fur);
-    if(base.g<.7) base*=1.-smoothstep(.12,.91,stripe)*(.253+.217*fur);
-    base*=1.+.24*rand(uv*5.6);
+    vec2 tufts=vec2(pos.x+.39*pos.z,pos.y+.31*pos.z);
+    float coat=bump(vec2(tufts.x+tufts.y*.34,tufts.y)*vec2(13.,3.31));
+    float flick=rand((tufts+cloud*.011)*vec2(2.92,.834));
+    base*=.949+.24*coat+.384*flick+.123*grainy;
+    n=bent(n,m.ba-.5,.32);
+    gloss=.002;
   } else {
     base*=.937+.24*cloud+.231*grainy;
     gloss=kind==1?.42:.031;
@@ -408,11 +504,37 @@ void main(){
   float spec=pow(max(0.,dot(n,normalize(sun+V))),6.+8./(rough*rough));
   vec3 lit=vec3(.277,.34,.432)*(.749+.439*n.y)+vec3(.109,.077,.04)*(1.-n.y);
   lit+=vec3(2.399,1.729,1.07)*ndl*direct;
+  if(kind==16)lit+=vec3(.715,.548,.367);
   if(kind==7 || kind==8) lit+=vec3(.247,.168,.104);
   if (pos.y>0.&&p.y>roadHeight+.09) {
     vec3 toLight=p-vec3(table.x-1.56,roadHeight+1.91,-1.365);
     float nearStall=exp(-dot(toLight*vec3(.48,.96,.73),toLight*vec3(.48,.96,.73)));
     lit+=vec3(.66,.291,.096)*nearStall;
+  }
+  // Sunrise reaches the upper storeys first. A few rooms still have their lights on.
+  float upper=smoothstep(1.65,3.64,p.y-roadHeight+.117*mod(p.x+5.,6.));
+  if(p.z< -3.24) {
+    lit+=vec3(1.37,.864,.454)*upper*(.271+.74*direct);
+    lit+=vec3(.174,.225,.301)*(.4+.6*upper);
+    ao=mix(ao,.562+.448*ao,upper);
+    if(kind==12 && vColor.r>.659) {
+      float curtain=.68+.28*smoothstep(.14,.74,fract(1.63*pos.x));
+      gl_FragColor=vec4(vec3(1.,.711,.412)*curtain+vec3(.086,.067,.052),1.);
+      return;
+    }
+  }
+  if(kind==15){
+    float ground=smoothstep(2.212,2.39,p.y-roadHeight+(p.z+.994)*.234);
+    lit=vec3(.296,.312,.346)*(.781+.362*n.y)+vec3(1.427,.969,.677)*ndl*(.184+.816*direct);
+    lit+=vec3(.247,.137,.082)*(1.-n.y);
+    lit+=vec3(1.,.77,.482)*reflected*max(0.,dot(n,sun))*.88;
+    ao=(.117+.908*ao)*(.43+.57*ground);
+  }else if(kind==10&&p.y>roadHeight+1.94){
+    vec2 footprint=q+vec2(.134,.959);
+    float sleeping=dot2(footprint*vec2(2.923,3.317));
+    float flattened=dot2((footprint+vec2(.05,-.063))*vec2(3.46,4.14));
+    ao*=.216+.784*smoothstep(.537,1.457,sleeping);
+    ao*=1.-.386*exp(-flattened);
   }
   vec3 col=base*base*lit;
   col+=vec3(1.32,.846,.511)*spec*gloss*direct*3.6;
@@ -422,7 +544,7 @@ void main(){
     float bar=smoothstep(.099,.116,r.y)*(1.-smoothstep(.373,.396,r.y));
     col+=vec3(1.,.931,.799)*(.56*envline*bar+.116*bar);
     col+=vec3(.89,.863,.78)*(.242*envline+.067)*smoothstep(.25,.43,r.y);
-    col*=.904+.106*smoothstep(-.25,.41,r.x);
+    col*=vec3(.91,.881,.81)*(.91+.09*smoothstep(-.25,.41,r.x));
   }
   if(kind==7){
     float highlight=exp(-sq((r.x+.73)/.096))*smoothstep(.12,.88,r.y);
@@ -442,6 +564,7 @@ void main(){
 }`
 
 const earth = `
+uniform vec2 planeEye;
 // The texture lives in section coordinates so its grains move with the cut.
 vec3 hash(vec2 p){
   vec3 q=fract(p.xyx*vec3(.1335,.1147,.1573));
@@ -476,8 +599,15 @@ vec3 pebbles(vec2 p,vec3 brown,float density,float wet){
   return c;
 }
 void main(){
-  vec2 p=vWorld.xy;
-  float height=roadHeight-.207-p.y;
+  // The shoulder behind the shell recedes many metres in little screen space.
+  // Lay the grain out on the vertical plane of the section, then sample it in
+  // the undeformed pose. A change in ground level still carries the grains.
+  vec2 origin=vec2(0.,planeEye.x);
+  vec2 p=origin+(vWorld.xy-origin)*(planeEye.y-.89)/(planeEye.y-vWorld.z);
+  p=mix(vWorld.xy,p,smoothstep(3.1,8.7,-vWorld.x));
+  vec2 plan=(machineFrame*vec4(vWorld,1.)).xy;
+  p=mix(p,plan,advancing);
+  float height=mix(roadHeight-.207-p.y,4.4-p.y,advancing);
   vec2 u=vec2(p.x,height);
   vec4 rough=texture2D(grain,u*.071);
   vec4 near=texture2D(grain,u*.41+rough.ba*.042);
@@ -523,12 +653,12 @@ void main(){
 }`
 
 export type Uniforms = Record<string, T.IUniform>
-export function finish(uniforms: Uniforms, zone: 'CITY' | 'SOIL' | 'MACHINE' | 'PIT') {
+export function finish(uniforms: Uniforms, zone: 'CITY' | 'SOIL' | 'MACHINE' | 'JACK' | 'PIT') {
   return new T.ShaderMaterial({
     uniforms,
     defines: { [zone]: 1 },
     vertexShader: vertex,
     fragmentShader: common + (zone === 'CITY' ? neighbourhood : zone === 'SOIL' ? earth : machinery),
-    side: zone === 'MACHINE' ? T.FrontSide : T.DoubleSide,
+    side: zone === 'MACHINE' || zone === 'JACK' ? T.FrontSide : T.DoubleSide,
   })
 }

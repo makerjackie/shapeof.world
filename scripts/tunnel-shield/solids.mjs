@@ -77,7 +77,7 @@ export function mesh(c, geo, center = zero) {
   const offset = body.colors.length
   for (let i = 0; i < position.count; i++) {
     vertex(
-      c,
+      Array.isArray(c) ? c[i] : c,
       [position.getX(i) + center[0], position.getY(i) + center[1], position.getZ(i) + center[2]],
       [normal.getX(i), normal.getY(i), normal.getZ(i)],
     )

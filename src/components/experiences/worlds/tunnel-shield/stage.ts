@@ -1,65 +1,54 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
-import { balance, clamp, MAGNIFICATION, passed, PRESSURE_SWING, screwFrom, screwTo, shield, TABLE_X } from './model'
-import { lamps, rubble, section, Spoil, steam, TURN } from './cut'
+import { clamp, balance, shield, PRESSURE_SWING, MAGNIFICATION, screwFrom, screwTo, TABLE_X } from './model'
+import { breakthroughAngle, part, clodAt, travelTime, finaleTime } from './drive'
+import { section, steam, TURN } from './cut'
 import { finish, type Uniforms } from './finish'
-import { geometry, grainMap } from './load'
+import { geometry, grainMap, repeat, type MeshSource } from './load'
+import { Focus, Morning, Overlap } from './lighting'
 import { plum } from './porcelain'
-import { Focus, Morning } from './lighting'
+import { Journey, type Place, type Reading, type StepId } from './journey'
+import { Director, connect, turn, type Shot, type Framing } from './shot'
+import { Plant, plantMeshes, cutterDetail, screwDetail } from './plant'
+import { Lining, liningMeshes } from './lining'
+import { Shaft } from './shaft'
+import { Metro, railMeshes } from './metro'
+import { Foley } from './sound'
+import { coat } from './coat'
 
-export const VIEWS = ['street', 'balance', 'through'] as const
-export type StepId = (typeof VIEWS)[number]
-export type Position = { step: StepId; speed: number; calm: boolean; pull: number | null }
-
-const { lerp, smoothstep } = T.MathUtils
-const TABLE_EFFECT = passed(TABLE_X)
-const axis = new T.Vector3(1, 0, 0)
-const groups = [
-  'table',
-  'bowl',
-  'breakfast',
-  'cat',
-  'houses',
-  'road',
-  'tree',
-  'spoke',
-  'hub',
-  'shell',
-  'works',
-  'jack',
-  'lining',
-  'offsetLining',
-  'gantry',
-  'flight',
-  'screwCase',
-  'lamps',
-  'pit',
-] as const
-type Name = (typeof groups)[number]
-
-function repeat(geometry: T.BufferGeometry, mat: T.Material, poses: T.Matrix4[]) {
-  const instance = new T.InstancedMesh(geometry, mat, poses.length)
-  poses.forEach((m, i) => instance.setMatrixAt(i, m))
-  return instance
+const town = ['houses', 'road', 'tree', 'table', 'bowl', 'breakfast', 'cat', 'head', 'eyes']
+type Contact = {
+  id: number
+  start: T.Vector2
+  prev: T.Vector2
+  speed: number
+  time: number
+  angle: number
+  steer: number
+  wasPlaying: boolean
+  moved: boolean
+  path: readonly [T.Vector2, T.Vector2]
 }
 
-/** Measured in metres throughout, from the centre of the cutterhead.
- * The opening, the cut and the receiving eye share one perspective camera. */
+/** A single perspective camera travels from the table to the excavated face,
+ * along the screw and back up to the awning. Distances are in metres. */
 export class Stage {
   private host: HTMLDivElement
   private gl: T.WebGLRenderer
-  private camera = new T.PerspectiveCamera(32, 1, 0.02, 170)
+  private camera = new T.PerspectiveCamera(32, 1, 0.02, 180)
   private scene = new T.Scene()
   private city = new T.Group()
   private close = new T.Group()
-  private machine = new T.Group()
-  private cutter = new T.Group()
-  private screw = new T.Group()
-  private pit = new T.Group()
+  private head = new T.Group()
+  private lids = new T.Group()
+  private tufts: T.Mesh[] = []
+  private facade = new T.Group()
+  private dough!: T.Mesh
   private morning = new Morning()
   private focus = new Focus()
   private grain = grainMap()
   private porcelain = plum()
+  private director = new Director()
   private uniforms: Uniforms = this.morning.light({
     displaced: { value: 0 },
     roadHeight: { value: 0 },
@@ -69,79 +58,112 @@ export class Stage {
     grain: { value: this.grain },
     porcelain: { value: this.porcelain },
     cutterAngle: { value: 0 },
+    ripple: { value: -1 },
+    planeEye: { value: new T.Vector2() },
+    piston: { value: new T.Matrix4() },
+    machineFrame: { value: new T.Matrix4().makeRotationY(-TURN) },
+    advancing: { value: 0 },
+    stride: { value: 0 },
+    retract: { value: 0 },
+    inspection: { value: 0 },
+    closeUp: { value: 0 },
+    follow: { value: new T.Vector3() },
   })
-  private machinery = finish(this.uniforms, 'MACHINE')
   private soil = new T.Mesh(new T.BufferGeometry(), finish(this.uniforms, 'SOIL'))
+  private plan = new T.Mesh(new T.PlaneGeometry(106, 86), this.soil.material)
   private settlements = finish(this.uniforms, 'CITY')
-  private concrete = finish(this.uniforms, 'PIT')
-  private spoil = new Spoil(this.machinery)
-  private stop = new AbortController()
-  private observer: ResizeObserver
+  private plant?: Plant
+  private lining?: Lining
+  private shaft?: Shaft
+  private metro?: Metro
   private loaded = false
+  private extra?: Promise<void>
+  private current?: Shot
+  private from?: Shot
+  private change = 1
+  private length = 1.38
+  private motion: Journey
+  private notify: (r: Reading) => void
+  private fail: () => void
+  private played = 0
+  private audio: Foley
   private tick = 0
   private last = 0
   private t = 0
-  private view = 0
-  private from = 0
-  private framed = false
-  private goal = 0
-  private progress = 1
-  private speed = 0
-  private revolutions = 0
+  private flight = 0
   private fill = 0
-  private w = 0
-  private h = 0
-  private cutHeight = 0
-  private roadHeight = 0
-  private state: Position
-  private portrait = false
-  private low = false
-
-  constructor(host: HTMLDivElement, state: Position, onError: () => void) {
+  private speed = 0
+  private direction = 1
+  private reported = 0
+  private drag?: Contact
+  private center = new T.Vector2()
+  private path: readonly [T.Vector2, T.Vector2] = [new T.Vector2(), new T.Vector2()]
+  private observer: ResizeObserver
+  private stop = new AbortController()
+  private overlap = new Overlap()
+  private previous?: Reading & { pickup: number; retract: number }
+  private pinned = false
+  constructor(host: HTMLDivElement, state: Place, calm: boolean, notify: (r: Reading) => void, fail: () => void) {
     this.host = host
-    this.state = state
-    this.view = this.goal = VIEWS.indexOf(state.step)
+    this.notify = notify
+    this.fail = fail
     this.speed = state.speed
-    // The shared loading poster samples two frames. An initially stationary
-    // view has no second render, so retain that single image until sampled.
     const gl = (this.gl = new T.WebGLRenderer({
       antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: state.calm || state.step === 'through',
+      preserveDrawingBuffer: calm || !['street', 'balance', 'bite'].includes(state.step) || state.tried,
     }))
+    this.audio = new Foley()
+    this.motion = new Journey(state, calm, this.audio.play)
     gl.domElement.className = 'ts-canvas'
-    gl.setClearColor(0xffe3b2)
     gl.info.autoReset = false
     host.insertBefore(gl.domElement, host.firstChild)
+    this.scene.add(this.overlap.quad)
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(host)
-    document.addEventListener('visibilitychange', this.wake)
-    this.load().catch((error) => {
-      if (!this.stop.signal.aborted) {
-        console.error(error)
-        onError()
-      }
-    })
+    document.addEventListener('visibilitychange', this.visibility, { signal: this.stop.signal })
+    window.addEventListener('blur', this.cancel, { signal: this.stop.signal })
+    this.load().catch(this.failed)
   }
-
-  private async load() {
+  private failed = (e: unknown) => {
+    if (this.stop.signal.aborted) return
+    console.error(e)
+    this.fail()
+  }
+  private async source(names: string[]) {
     const signal = this.stop.signal
-    const geos = await Promise.all(groups.map(async (key) => [key, await geometry(key, signal)] as const))
-    if (signal.aborted) return
-    const tiles = Object.fromEntries(geos) as Record<Name, T.BufferGeometry>
-    const mesh = (key: Name, mat: T.Material = this.machinery) => new T.Mesh(tiles[key], mat)
+    const loaded = await Promise.all(names.map(async (key) => [key, await geometry(key, signal)] as const))
+    const all = Object.fromEntries(loaded)
+    const mesh: MeshSource = (key, m) => new T.Mesh(all[key], m)
+    return mesh
+  }
+  private async load() {
+    const mesh = await this.source(town)
+    if (this.stop.signal.aborted) return
     const s = this.settlements
-    this.close.add(mesh('table', s), mesh('bowl', s), mesh('breakfast', s), steam(this.uniforms))
+    this.close.add(mesh('table', s), mesh('bowl', s), (this.dough = mesh('breakfast', s)), steam(this.uniforms))
     // The vertex shader can shift the tabletop farther than the size of a
     // bowl, well beyond its undeformed bounding sphere.
     this.close.traverse((node) => {
       node.frustumCulled = false
     })
-    const cat = mesh('cat', s)
-    cat.frustumCulled = false
-    cat.position.y = 0.75
-    this.city.add(cat, mesh('houses', s), mesh('road', s))
+    const cat = new T.Group()
+    this.lids.add(mesh('eyes', s))
+    const face = mesh('head', s),
+      body = mesh('cat', s)
+    this.tufts = [coat(face, true), coat(body, false)]
+    this.head.add(face, this.lids)
+    cat.add(body, this.head)
+    cat.scale.setScalar(1.39)
+    cat.rotation.set(0.23, -0.16, 0)
+    cat.position.set(-0.124, 2.217, -0.984)
+    this.head.position.set(-0.123, 0.136, 0.095)
+    this.head.rotation.set(0.214, -0.04, -0.162)
+    this.lids.visible = false
+    cat.traverse((n) => (n.frustumCulled = false))
+    this.facade.add(mesh('houses', s))
+    this.city.add(cat, this.facade, mesh('road', s))
     const trees = [
       [3.628, 0, -1.396, 0.876],
       [-8.425, 0, -1.328, 0.777],
@@ -149,7 +171,7 @@ export class Stage {
     ]
     this.city.add(
       repeat(
-        tiles.tree,
+        mesh('tree', s).geometry,
         s,
         trees.map(([x, y, z, k], idx) =>
           new T.Matrix4()
@@ -159,202 +181,499 @@ export class Stage {
         ),
       ),
     )
-    const spokes = Array.from({ length: 6 }, (_, i) => new T.Matrix4().makeRotationX((Math.PI * i) / 3))
-    this.cutter.add(repeat(tiles.spoke, this.machinery, spokes), mesh('hub'))
-    const jacks = Array.from({ length: shield.jacks / 2 }, (_, i) => (i * Math.PI * 4) / shield.jacks)
-      .filter((a) => a < 0.79 || a > Math.PI - 0.79)
-      .map((a) => new T.Matrix4().makeRotationX(a))
-    const rings = (offset: number) =>
-      Array.from({ length: 7 }, (_, i) =>
-        new T.Matrix4().makeTranslation(-6.91 - shield.width * (2 * i + offset), 0, 0),
-      )
-    this.machine.add(
-      repeat(tiles.jack, this.machinery, jacks),
-      repeat(tiles.lining, this.machinery, rings(0)),
-      repeat(tiles.offsetLining, this.machinery, rings(1)),
-      mesh('shell'),
-      mesh('works'),
-      mesh('gantry'),
-      mesh('lamps'),
-      lamps(),
-      this.cutter,
-      this.spoil.mesh,
+    const sky = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        depthWrite: false,
+
+        vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}',
+        fragmentShader: `varying vec2 v;
+        void main(){
+          float blush=exp(-pow(abs(v.x-.68)*2.1,2.));
+          float h=smoothstep(.938+blush*.014,1.02,v.y);
+          vec3 horizon=mix(vec3(.975,.773,.726),vec3(1.,.88,.775),blush);
+          gl_FragColor=vec4(mix(horizon,vec3(.571,.832,1.),h),1.);
+        }`,
+      }),
     )
-    this.machine.rotation.y = TURN
-    this.screw.add(mesh('flight'))
-    const tube = new T.Group()
-    const a = new T.Vector3(...screwFrom),
-      b = new T.Vector3(...screwTo)
-    tube.position.lerpVectors(a, b, 0.5)
-    tube.quaternion.setFromUnitVectors(axis, b.sub(a).normalize())
-    tube.add(this.screw, mesh('screwCase'))
-    this.machine.add(tube)
-    this.pit.rotation.y = TURN
-    this.pit.add(mesh('pit', this.concrete), rubble(this.concrete), lamps(true))
-    this.scene.add(this.city, this.close, this.machine, this.soil, this.pit)
+    sky.frustumCulled = false
+    sky.renderOrder = -3
+    this.city.add(sky)
+    sky.layers.set(1)
+    this.camera.layers.enable(1)
+
+    this.plan.rotation.y = TURN
+    this.plan.position.copy(turn(-2, 0, -3.847))
+    this.scene.add(this.city, this.close, this.soil, this.plan)
+    if (this.motion.step !== 'street') await this.equipment()
+    if (this.stop.signal.aborted) return
     this.loaded = true
     this.resize()
     this.host.dataset.ready = 'true'
   }
-
-  set(next: Position) {
-    const goal = VIEWS.indexOf(next.step)
-    if (next.pull !== null) {
-      this.view = next.pull
-      this.goal = goal
-    } else if (goal !== this.goal || this.state.pull !== null) {
-      this.from = this.view
-      this.goal = goal
-      this.progress = 0
-    }
-    this.state = next
+  private equipment() {
+    if (!this.extra) this.extra = this.install().catch(this.failed)
+    return this.extra
+  }
+  private async install() {
+    const mesh = await this.source([...plantMeshes, 'wagon', ...liningMeshes, ...railMeshes, 'pit'])
+    if (this.stop.signal.aborted) return
+    this.plant = new Plant(mesh, this.uniforms)
+    this.plant.addWagon(mesh)
+    this.lining = new Lining(mesh, this.uniforms)
+    this.shaft = new Shaft(mesh, this.uniforms)
+    this.metro = new Metro(mesh, this.uniforms)
+    this.scene.add(this.plant.group, this.lining.group, this.shaft.group, this.metro.group)
     this.wake()
   }
-
   private resize() {
     const w = this.host.clientWidth,
-      h = this.host.clientHeight
-    if (!w || !h || !this.loaded || (w === this.w && h === this.h)) return
-    this.w = w
-    this.h = h
-    this.framed = false
-    const gl = this.gl,
-      aspect = w / h
-    this.portrait = aspect < 0.9
-    this.low = h <= 510 && !this.portrait
-    gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.portrait ? 2 : 1.5, Math.sqrt(2300000 / (w * h))))
+      h = this.host.clientHeight,
+      d = this.director
+    if (!w || !h || !this.loaded || (w === d.w && h === d.h)) return
+    d.resize(w, h)
+    const gl = this.gl
+    gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, d.tall ? 2 : 1.5, Math.sqrt(2300000 / (w * h))))
     gl.setSize(w, h, false)
-    this.camera.aspect = aspect
-    this.cutHeight = Math.max(this.low ? 18.39 : 16.18, (this.portrait ? 12.16 : 18.9) / aspect)
-    this.roadHeight = this.cutHeight * (this.portrait ? 0.327 : 0.318)
-    this.uniforms.roadHeight.value = this.roadHeight
+    this.camera.aspect = d.aspect
+    this.uniforms.roadHeight.value = d.road
+    const distance = (0.5 * d.height) / Math.tan((21 * Math.PI) / 360)
+    this.uniforms.planeEye.value.set(Math.sin(0.034) * distance, Math.cos(0.034) * distance)
     this.soil.geometry.dispose()
-    this.soil.geometry = section(this.roadHeight)
-    this.city.position.set(TABLE_X, this.roadHeight, 0)
+    this.soil.geometry = section(d.road)
+    this.facade.scale.set(0.962, clamp(d.height / 22.05, 0.757, 1), 1)
+    this.facade.position.z = -0.78
+    this.city.position.set(TABLE_X, d.road, 0)
     this.close.position.set(0, 0.75, 0)
     this.city.add(this.close)
-    this.close.visible = true
-    this.city.visible = true
-    this.morning.bake(gl, this.city, this.uniforms, new T.Vector3(TABLE_X, this.roadHeight + 0.79, 0))
+    this.dough.visible = this.close.visible = this.city.visible = true
+    this.morning.bake(gl, this.city, this.uniforms, new T.Vector3(TABLE_X, d.road + 0.79, 0))
     this.scene.add(this.close)
-    this.close.position.set(TABLE_X, this.roadHeight + 0.75, 0)
+    this.close.position.set(TABLE_X, d.road + 0.75, 0)
     this.wake()
   }
-
-  private frameCamera() {
-    const cam = this.camera,
-      tall = this.portrait,
-      low = this.low
-    const u = clamp(this.view, 0, 1),
-      v = Math.max(this.view - 1, 0)
-    const initialW = tall ? 0.302 : 0.604
-    const h0 = initialW / cam.aspect
-    const h1 = this.cutHeight
-    const h2 = Math.max(10.47, 9.244 / cam.aspect)
-    // A continuous pull from the table. At the receiving eye the camera
-    // passes close enough that the face alone fills the field of view.
-    const pass = 0.57
-    const enter = smoothstep(v / pass, 0, 1)
-    const leave = smoothstep((v - pass) / (1 - pass), 0, 1)
-    const crop = 5.04 / Math.hypot(1, cam.aspect * 1.22)
-    const height = h0 * (h1 / h0) ** u * (crop / h1) ** enter * (h2 / crop) ** leave
-    const track = u < 1 ? smoothstep((height - h0) / (h1 - h0), 0, 1) : 1
-    const nearPitch = tall ? 0.347 : 0.305
-    const pitch = lerp(nearPitch, 0.034, u) - 0.045 * enter - (tall ? 0.012 : 0.073) * leave
-    const yaw = lerp(-0.547, 0, u) + 0.488 * enter + 0.081 * leave
-    cam.fov = lerp(tall ? 52 : 41, 21, u) + 4 * enter + 17 * leave
-    const r = (height * 0.5) / Math.tan((cam.fov * Math.PI) / 360)
-    const center = new T.Vector3(
-      TABLE_X * (1 - track),
-      (this.roadHeight + 0.802 - TABLE_EFFECT * this.uniforms.displaced.value) * (1 - track),
-      0,
-    )
-    cam.position
-      .set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
-      .multiplyScalar(r)
-      .add(center)
-    cam.lookAt(center)
-    const x0 = lerp(tall ? 0.476 : 0.692, tall ? 0.769 : low ? 0.738 : 0.762, u),
-      y0 = lerp(tall ? 0.601 : 0.554, tall ? 0.623 : low ? 0.599 : 0.63, u)
-    const screenX = lerp(lerp(x0, 0.5, enter), tall ? 0.5 : 0.65, leave)
-    const screenY = lerp(lerp(y0, 0.5, enter), tall ? 0.555 : 0.476, leave)
-    cam.setViewOffset(this.w, this.h, this.w * (0.5 - screenX), this.h * (0.5 - screenY), this.w, this.h)
-    this.uniforms.arrival.value = smoothstep(v, 0.29, 0.945)
-    this.city.visible = v < pass
-    this.close.visible = this.city.visible
-    this.soil.visible = u > 0.16 && v < pass
-    this.pit.visible = v >= pass
-    this.machine.visible = u > 0.16
-    if (!this.framed && this.view === 1) {
-      // Keep the keyboard focus outline on the physical conveyor at any aspect.
-      cam.updateMatrixWorld()
-      const screen = (p: readonly number[]) => {
-        const q = new T.Vector3(...p).applyQuaternion(this.machine.quaternion).project(cam)
-        return new T.Vector2((1 + q.x) * this.w * 0.5, (1 - q.y) * this.h * 0.5)
-      }
-      const a = screen(screwFrom),
-        b = screen(screwTo),
-        d = b.clone().sub(a)
-      const css = this.host.style
-      css.setProperty('--ts-screw-x', a.x + 'px')
-      css.setProperty('--ts-screw-y', a.y + 'px')
-      css.setProperty('--ts-screw-w', d.length() + 'px')
-      css.setProperty('--ts-screw-a', d.angle() + 'rad')
-      css.setProperty('--ts-screw-h', Math.max(40, (this.h * 1.07) / h1) + 'px')
-      this.framed = true
+  private update() {
+    this.notify(this.motion.read())
+    this.wake()
+  }
+  reduced(calm: boolean) {
+    if (calm === this.motion.calm) return
+    this.motion.setReduced(calm)
+    this.update()
+  }
+  go(step: StepId) {
+    this.drag = undefined
+    if (step !== 'street') void this.equipment()
+    this.audio.reset()
+    this.from = this.current
+    this.previous = { ...this.motion.read(), pickup: this.motion.pickup, retract: this.motion.retract }
+    this.pinned = false
+    this.change = 0
+    this.length =
+      this.motion.step === 'street' && this.motion.pull !== null
+        ? 0.92
+        : step === 'street' || this.motion.step === 'street'
+          ? 1.56
+          : 1.41
+    this.motion.enter(step)
+    this.update()
+  }
+  show() {
+    this.drag = undefined
+    this.motion.play()
+    this.update()
+  }
+  press(down: boolean) {
+    if (this.motion.step === 'push' && (down || this.motion.held)) {
+      this.motion.press(down)
+      this.update()
     }
   }
-
+  key(key: string) {
+    const j = this.motion
+    if (key === 'Enter' || key === ' ') {
+      if (j.step === 'push') j.press(true)
+      else if (j.grouting && !j.moving) j.play()
+      else if (j.step === 'line' && !j.blocked) {
+        j.playing = false
+        j.place(true)
+      } else if (j.step === 'through' || j.step === 'haul') {
+        if (j.playing) j.playing = false
+        else j.play()
+      } else if (j.step === 'balance') j.balance(0)
+      else if (j.step === 'bite') j.spin(-0.801)
+      else return false
+    } else {
+      const direction =
+        key === 'ArrowRight' || key === 'ArrowUp' ? 1 : key === 'ArrowLeft' || key === 'ArrowDown' ? -1 : 0
+      const start = key === 'Home',
+        end = key === 'End'
+      if (!direction && !start && !end && key !== '0') return false
+      if (j.step === 'balance') j.balance(end ? 1 : start ? -1 : key === '0' ? 0 : j.speed + direction * 0.1)
+      else if (j.step === 'bite') {
+        if (direction) j.spin(-direction * 0.627)
+        else j.jump(end ? 1 : 0)
+      } else if (j.step === 'push') {
+        if (j.time < 1) j.steer = (this.director.tall ? -direction : direction) || 0
+      } else if (j.step === 'line' && !j.blocked) {
+        if (direction > 0 || end) j.place(true)
+        else j.jump(Math.max(0, Math.ceil(j.time) - 1))
+      } else if (j.step === 'haul' || j.step === 'through')
+        j.jump(end ? (j.step === 'haul' ? travelTime : finaleTime) : start ? 0 : j.time + 0.391 * direction)
+      else return false
+    }
+    this.update()
+    return true
+  }
+  private pointer(x: number, y: number) {
+    const r = this.host.getBoundingClientRect()
+    return new T.Vector2(x - r.left, y - r.top)
+  }
+  down(id: number, x: number, y: number) {
+    const j = this.motion
+    if (this.drag || !this.loaded) return false
+    if (j.step === 'street') void this.equipment()
+    if (j.grouting && !j.moving) {
+      this.show()
+      return false
+    }
+    if (j.step === 'line' && j.blocked) return false
+    const start = this.pointer(x, y)
+    const at = Math.atan2(start.y - this.center.y, start.x - this.center.x)
+    if (j.step === 'line' && this.change === 1) {
+      const [a, b] = this.path
+      // Let a finger catch either the block or the illuminated receiving edge.
+      // Tapping an unrelated corner should never place a segment.
+      const radius = Math.max(48, (1.584 * this.director.h) / (this.current?.height || 10))
+      if (Math.min(start.distanceTo(a), start.distanceTo(b)) > radius) return false
+    }
+    this.drag = {
+      id,
+      start,
+      prev: start,
+      time: j.time,
+      speed: j.speed,
+      angle: at,
+      steer: j.time >= 1 ? 0 : j.steer,
+      wasPlaying: j.playing,
+      moved: false,
+      path: this.path,
+    }
+    j.playing = false
+    j.dragging = true
+    if (j.step === 'push') j.press(true)
+    if (j.step === 'bite') j.tried = true
+    this.update()
+    return true
+  }
+  move(id: number, x: number, y: number) {
+    const d = this.drag
+    if (!d || d.id !== id) return
+    const p = this.pointer(x, y),
+      delta = p.clone().sub(d.start)
+    const j = this.motion,
+      { w, h } = this.director
+    if (delta.length() > 3) d.moved = true
+    if (!d.moved) return
+    switch (j.step) {
+      case 'street':
+        if (!j.calm) j.pull = clamp(delta.y / Math.min(360, h * 0.42), 0, 1)
+        break
+      case 'balance':
+        j.balance(d.speed + delta.x / Math.min(w * 0.32, 325))
+        break
+      case 'bite': {
+        const angle = Math.atan2(p.y - this.center.y, p.x - this.center.x)
+        const step = Math.atan2(Math.sin(d.angle - angle), Math.cos(d.angle - angle))
+        j.spin(clamp(p.distanceTo(this.center) < 33 ? (d.prev.x - p.x) * 0.011 : step, -0.238, 0.238))
+        d.angle = angle
+        break
+      }
+      case 'push':
+        if (j.held && delta.length() > 4) {
+          const side = this.director.tall ? delta.x / Math.min(w * 0.247, 126) : delta.y / Math.min(h * 0.15, 126)
+          j.steer = clamp(d.steer - side)
+        }
+        break
+      case 'line': {
+        if (!j.dragging) break
+        const [a, b] = d.path,
+          diff = b.clone().sub(a)
+        const along = delta.dot(diff) / Math.max(1, diff.lengthSq()) + (d.time % 1)
+        const proximity = p.distanceTo(b) < Math.max(15, Math.min(39, 0.243 * diff.length()))
+        const across = Math.abs(delta.cross(diff)) / Math.max(1, diff.length())
+        const near = across < Math.max(46, diff.length() * 0.705)
+        j.dragPiece(proximity && delta.length() > 11 ? 1 : near ? along : Math.min(along, 0.534))
+        break
+      }
+      case 'through':
+      case 'haul':
+        j.jump(d.time + (delta.x / Math.min(730, w * 0.83)) * (j.step === 'haul' ? travelTime : finaleTime))
+        break
+    }
+    d.prev = p
+    this.update()
+  }
+  up(id: number, cancelled = false) {
+    const d = this.drag
+    if (!d || d.id !== id) return
+    this.drag = undefined
+    const j = this.motion
+    if (j.step === 'street') {
+      const dy = d.prev.y - d.start.y
+      if (!cancelled && dy > Math.min(86, this.director.h * 0.118)) {
+        this.go(j.speed ? 'balance' : 'bite')
+        return
+      }
+      if (j.pull !== null) {
+        this.from = this.current
+        this.change = 0
+        this.length = 0.513
+        j.pull = null
+      }
+    }
+    if (j.step === 'push') j.press(false)
+    if (!cancelled && !d.moved) {
+      if (j.step === 'bite') j.spin(-0.733)
+      if (j.step === 'line' && !j.blocked) j.place(true)
+      if (j.step === 'through' || j.step === 'haul') {
+        if (!d.wasPlaying) j.play()
+      }
+    } else if (j.step === 'line' && j.dragging && !j.blocked) j.place(!cancelled && j.time % 1 > 0.733)
+    j.release(!cancelled && !d.moved)
+    this.update()
+  }
+  private cancel = () => {
+    if (this.drag) this.up(this.drag.id, true)
+    if (this.motion.held) this.press(false)
+  }
+  private visibility = () => {
+    this.last = 0
+    if (document.hidden) this.cancel()
+    else this.wake()
+  }
+  private handles() {
+    const { step, time } = this.motion
+    const d = this.director,
+      screen = d.screen(this.camera)
+    const css = this.host.style
+    const area = (at: T.Vector2, to: T.Vector2, h: number) => {
+      const delta = to.clone().sub(at)
+      css.setProperty('--ts-screw-x', at.x + 'px')
+      css.setProperty('--ts-screw-y', at.y + 'px')
+      css.setProperty('--ts-screw-w', Math.max(40, delta.length()) + 'px')
+      css.setProperty('--ts-screw-h', Math.max(40, h) + 'px')
+      css.setProperty('--ts-screw-a', delta.angle() + 'rad')
+    }
+    const button = (at: T.Vector2, h: number) => {
+      const width = clamp(h, 46, Math.min(d.w * 0.682, d.h * 0.566))
+      area(new T.Vector2(at.x - width * 0.5, at.y), new T.Vector2(at.x + width * 0.5, at.y), width)
+    }
+    this.center = screen(turn(0, 0, 0))
+    if (step === 'balance') area(screen(turn(...screwFrom)), screen(turn(...screwTo)), (d.h * 1.07) / d.height)
+    if (step === 'bite') button(this.center, (0.72 * d.h * shield.diameter) / (this.current?.height ?? d.height))
+    if (step === 'haul') {
+      const pos = clodAt(time)
+      button(screen(turn(pos.x, pos.y, pos.z)), d.h * 0.084)
+    }
+    if (step === 'push') area(screen(turn(-6.777, 0, 0)), screen(turn(-3.69, 0, 0)), d.h * (d.tall ? 0.304 : 0.416))
+    if (step === 'line' && this.lining) {
+      this.path = this.lining.anchors(screen)
+      button(this.path[0].clone().lerp(this.path[1], time % 1), d.h * 0.114)
+    }
+    if (step === 'through') button(new T.Vector2(d.w * (d.tall ? 0.5 : 0.646), d.h * 0.546), d.h * 0.279)
+  }
+  private setView(view: Shot, b: ReturnType<typeof balance>, dt: number) {
+    const j = this.motion,
+      u = this.uniforms,
+      { step, time } = j
+    this.director.apply(this.camera, view)
+    const site = view.room === 'site',
+      pit = view.room === 'pit',
+      line = view.room === 'line',
+      metro = view.room === 'metro'
+    const { zoom, inspect, above } = view
+    const old = this.change < 1 ? this.previous : undefined
+    const rams = step === 'push' ? j : old?.step === 'push' ? old : null
+    const readout = step === 'line' ? j : old?.step === 'line' ? old : null
+    const trip = step === 'haul' ? time : old?.step === 'haul' ? old.time : 0
+    const film = step === 'through' ? time : old?.step === 'through' ? old.time : 0
+    const push =
+      (old?.step === 'push' && line) || (old?.step === 'line' && step === 'push') || (step === 'line' && rams)
+        ? 1
+        : view.push
+    u.arrival.value = pit ? 1 : 0
+    u.retract.value = part(rams?.retract ?? 0, 0.16, 0.944)
+    const ending = film >= 13.13 && site && view.above > 0.24
+    this.city.visible =
+      site && zoom <= cutterDetail && inspect <= screwDetail && push < 0.61 && zoom + inspect + push < 0.824
+    this.close.visible = this.city.visible
+    this.dough.visible = above > 0.206
+    this.soil.visible = site && above < 0.86 && push < 0.621
+    this.plan.visible = site && push > 0.3
+    const lift = ending ? part(film, 14.976, 15.529) : 0
+    this.head.position.set(-0.123 - 0.007 * lift, 0.136 + 0.084 * lift, 0.095 - 0.014 * lift)
+    for (const mesh of this.tufts) mesh.visible = view.roof > 0.32
+    this.head.rotation.set(0.214 - 0.461 * lift, -0.04 - 0.327 * lift, -0.162 + 0.315 * lift)
+    this.lids.visible = lift > 0.348
+    this.lids.scale.y =
+      part(lift, 0.348, 0.865) * (1 - 0.938 * part(film, 15.615, 15.712) * (1 - part(film, 15.719, 15.823)))
+    if (this.plant && this.lining && this.shaft && this.metro) {
+      this.plant.group.visible = pit || (site && above < 0.204 && !ending)
+      this.lining.group.visible = line
+      this.shaft.group.visible = pit
+      this.metro.group.visible = metro
+      if (this.plant.group.visible)
+        this.plant.update(
+          pit ? breakthroughAngle(film) : j.angle,
+          this.direction,
+          this.flight,
+          this.fill,
+          (shield.pressureKPa - b.pressure) / PRESSURE_SWING,
+          zoom,
+          inspect,
+          trip,
+          push,
+          rams?.time ?? 1,
+          rams?.steer ?? 0,
+          pit ? 1 : 0,
+          dt,
+        )
+      if (line) this.lining.update(readout?.time ?? 7, readout?.pickup ?? 1)
+      if (pit) this.shaft.update(film)
+      if (metro) this.metro.update(film)
+    }
+    return lift
+  }
+  private render() {
+    const { gl, current: s } = this
+    if (!s) return
+    gl.setClearColor(s.room === 'site' ? 0x261b14 : 0x0c0b0a)
+    if (s.above > 0.594 && s.roof < 0.19)
+      this.focus.draw(
+        gl,
+        this.scene,
+        this.camera,
+        this.close,
+        part(s.above, 0.595, 0.96) * (1 - part(s.roof, 0.01, 0.19)),
+        s.above === 1 && s.roof === 0 && this.change === 1 && this.speed === this.motion.speed
+          ? this.motion.step + this.speed
+          : undefined,
+      )
+    else gl.render(this.scene, this.camera)
+  }
+  capture = () => {
+    if (!this.loaded) return null
+    this.render()
+    return this.gl.domElement.toDataURL('image/jpeg', 0.928)
+  }
   private wake = () => {
-    if (!this.tick && this.loaded && !document.hidden && !this.stop.signal.aborted)
+    if (this.loaded && !this.tick && !document.hidden && !this.stop.signal.aborted)
       this.tick = requestAnimationFrame(this.draw)
   }
-
   private draw = (now: number) => {
     this.tick = 0
     if (document.hidden || this.stop.signal.aborted) return
-    const dt = Math.min(0.055, (now - this.last) / 1000)
+    const j = this.motion
+    const dt = this.last ? clamp((now - this.last) / 1000, 0, 0.056) : 1 / 60
     this.last = now
-    const { calm, speed, pull } = this.state
-    if (pull === null) {
-      this.progress = calm
-        ? 1
-        : Math.min(
-            1,
-            this.progress +
-              dt / (this.from > 1 || this.goal > 1 ? 1.56 : 1.37 * Math.max(0.47, Math.abs(this.from - this.goal))),
-          )
-      this.view = lerp(this.from, this.goal, smoothstep(this.progress, 0, 1))
-    }
+    if (j.step !== 'street' && !this.plant) return
+    const prev = j.angle,
+      was = j.moving,
+      wasPlaying = j.playing
+    j.tick(dt)
+    const { step, speed, calm, time } = j
+    if (j.angle !== prev) this.direction = j.angle > prev ? -1 : 1
+    if (!calm) this.t += dt
     this.speed = calm ? speed : T.MathUtils.damp(this.speed, speed, 10, dt)
     if (Math.abs(this.speed - speed) < 0.0005) this.speed = speed
     const b = balance(this.speed)
-    const rate = calm ? 0 : 1 - smoothstep(this.view, 1.33, 1.96)
-    this.t += dt * rate
-    this.uniforms.seconds.value = this.t
-    this.uniforms.displaced.value = b.peak * MAGNIFICATION
-    this.revolutions += (dt * rate * b.screwRpm * Math.PI) / 30
-    this.fill += (dt * rate * b.screwRpm) / shield.screwRpm
-    this.uniforms.cutterAngle.value = this.cutter.rotation.x = 0.117 - (this.t * shield.cutterRpm * Math.PI) / 30
-    this.screw.rotation.x = this.revolutions
-    this.frameCamera()
-    if (this.machine.visible) this.spoil.at(this.fill, (shield.pressureKPa - b.pressure) / PRESSURE_SWING)
-    const gl = this.gl
-    gl.info.reset()
-    if (this.view < 0.41)
-      this.focus.draw(gl, this.scene, this.camera, this.close, 1 - smoothstep(this.view, 0.05, 0.41))
-    else gl.render(this.scene, this.camera)
-    film({ camera: this.camera, scene: this.scene, gl, step: this.state.step, speed: this.speed, view: this.view })
-    if (rate > 0 || (pull === null && this.progress < 1) || speed !== this.speed) this.wake()
+    if (!calm) {
+      this.flight += (dt * b.screwRpm * Math.PI) / 30
+      this.fill += (dt * b.screwRpm) / shield.screwRpm
+    }
+    const u = this.uniforms
+    u.seconds.value = this.t
+    u.displaced.value = b.peak * MAGNIFICATION
+    u.ripple.value =
+      step === 'through' ? (calm && time >= finaleTime ? 0.421 : Math.max(0, (time - 17.38) / 1.317)) : -1
+    const d = this.director
+    const target = d.at(j, u.displaced.value)
+    this.change = calm || j.pull !== null || !this.from ? 1 : Math.min(1, this.change + dt / this.length)
+    const ratio = part(this.change, 0, 1)
+    let frame: Framing = this.from ? connect(this.from, target, ratio) : { view: target }
+    if (this.change === 1 && step === 'through') frame = d.finale(time)
+    if (this.from && this.change < 1) {
+      const crossing = d.streetCrossing(this.from, target, this.change, u.displaced.value)
+      if (crossing) frame = { view: crossing }
+    }
+    const { view, under, fraction = 1, rise } = frame
+    this.current = view
+    this.gl.info.reset()
+    let heldFrame = false
+    if (under) {
+      // For ordered transitions animate both views of the same structure.
+      // A non-adjacent jump can instead reuse the departing view.
+      const sequence =
+        this.change === 1 ||
+        (under.room === 'line' && view.room === 'pit') ||
+        (under.room === 'pit' && view.room === 'line') ||
+        (under.push > 0 && view.push > 0)
+      if (!this.pinned || sequence) {
+        this.setView(under, b, 0)
+        this.overlap.keep(this.gl, this.scene, this.camera)
+        this.pinned = true
+        heldFrame = !sequence
+      }
+    } else this.pinned = false
+    // The first frame of a long jump needs only the departing scene.
+    // Avoid drawing two complete cities for the same opaque pixel.
+    this.overlap.reveal(heldFrame ? 0 : fraction, view.x, view.y, rise)
+    const lift = heldFrame ? 0 : this.setView(view, b, calm ? 0 : dt)
+    if (this.change === 1) this.handles()
+    if (heldFrame) this.gl.render(this.overlap.quad, this.camera)
+    else this.render()
+    this.audio.mix(j, view.above)
+    // Static captions do not need React updates for ambient motion.
+    const progress = j.playing || (step === 'bite' && j.tried) || step === 'push' || step === 'line'
+    if (
+      was !== j.moving ||
+      wasPlaying !== j.playing ||
+      (progress && (now - this.played > 70 || this.reported !== Math.floor(time)))
+    ) {
+      this.played = now
+      this.reported = Math.floor(time)
+      this.notify(j.read())
+    }
+    film({
+      camera: this.camera,
+      scene: this.scene,
+      gl: this.gl,
+      ...j.read(),
+      speed: this.speed,
+      view,
+      transition: this.change,
+      handle: this.center,
+      path: this.path,
+      omega: j.omega,
+      awake: lift,
+    })
+    if (
+      j.moving ||
+      this.change < 1 ||
+      this.speed !== speed ||
+      (!calm && this.plant?.group.visible && this.plant.shedding)
+    )
+      this.wake()
+    else this.last = 0
   }
-
   dispose() {
     this.stop.abort()
-    document.removeEventListener('visibilitychange', this.wake)
+    this.audio.dispose()
     cancelAnimationFrame(this.tick)
     this.observer.disconnect()
-    const materials = new Set<T.Material>([this.machinery, this.settlements, this.concrete, this.soil.material])
-    const geos = new Set<T.BufferGeometry>([this.soil.geometry, this.spoil.mesh.geometry])
+    const materials = new Set<T.Material>([this.settlements, this.soil.material])
+    const geos = new Set<T.BufferGeometry>([this.soil.geometry])
     this.scene.traverse((o) => {
       if (o instanceof T.InstancedMesh) o.dispose()
       if (o instanceof T.Mesh) {
@@ -362,8 +681,9 @@ export class Stage {
         materials.add(o.material)
       }
     })
-    geos.forEach((g) => g.dispose())
     materials.forEach((m) => m.dispose())
+    geos.forEach((g) => g.dispose())
+    this.overlap.dispose()
     this.focus.dispose()
     this.morning.dispose()
     this.grain.dispose()

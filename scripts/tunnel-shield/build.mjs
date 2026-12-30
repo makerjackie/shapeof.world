@@ -8,11 +8,14 @@ import { MeshoptEncoder as encoder } from 'meshoptimizer/encoder'
 import { model, seed } from './solids.mjs'
 import { machine } from './machine.mjs'
 import { street } from './street.mjs'
+import { cat } from './cat.mjs'
 import { table } from './table.mjs'
+import { yard } from './yard.mjs'
+import { railway } from './railway.mjs'
 
 // Use the copy already included by drei. Only the baked vertex values ship.
 const { MeshBVH } = createRequire(import.meta.resolve('@react-three/drei'))('three-mesh-bvh')
-const files = { ...machine, ...street, ...table }
+const files = { ...machine, ...street, ...table, ...cat, ...yard, ...railway }
 const args = process.argv.slice(2)
 function occlusion({ points, normals, faces }, distance, samples) {
   const geo = new BufferGeometry()

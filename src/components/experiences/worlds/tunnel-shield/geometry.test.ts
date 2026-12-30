@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import type { BufferGeometry } from 'three'
 import { describe, expect, it } from 'vitest'
+import { bounds, centerAngle, circle } from './drive'
 import { unpack } from './load'
 import { shield, screwFrom, screwTo } from './model'
 
@@ -11,7 +12,7 @@ function asset(name: string) {
 
 /** Project all triangles, including cutters, perpendicular to the face.
  * A cell covered by several tools counts as steel only once. */
-function openness(hub: BufferGeometry, sector: BufferGeometry) {
+function openness(hub: BufferGeometry, sector: BufferGeometry, roller: BufferGeometry) {
   const n = 768
   const solid = new Uint8Array(n * n)
   function cover(g: BufferGeometry, angle: number) {
@@ -48,7 +49,11 @@ function openness(hub: BufferGeometry, sector: BufferGeometry) {
     }
   }
   cover(hub, 0)
-  for (let i = 0; i < 6; i++) cover(sector, (i * Math.PI) / 3)
+  const cutters = [0, 1, 2].map((index) => roller.clone().translate(0.156, 1.196 + index * 0.621, 0.024))
+  for (let i = 0; i < 6; i++) {
+    cover(sector, (i * Math.PI) / 3)
+    for (const tool of cutters) cover(tool, (i * Math.PI) / 3)
+  }
   let cells = 0,
     holes = 0
   for (let i = 0; i < solid.length; i++) {
@@ -71,9 +76,36 @@ function diameter(geometry: BufferGeometry) {
 
 describe('tunnel-shield meshes after quantization and meshopt decoding', () => {
   it('has a 6.48 m face with approximately 38 percent open area', async () => {
-    const [hub, spoke] = await Promise.all([asset('hub'), asset('spoke')])
+    const [hub, spoke, roller] = await Promise.all([asset('hub'), asset('spoke'), asset('roller')])
     expect(diameter(spoke)).toBeCloseTo(shield.diameter, 2)
-    expect(openness(hub, spoke)).toBeCloseTo(0.38, 2)
+    expect(openness(hub, spoke, roller)).toBeCloseTo(0.38, 2)
+  })
+  it('keeps the moulded edges of all six decoded blocks paired with a narrow gasket seam', async () => {
+    const blocks = await Promise.all(['key', 'right', 'standard', 'standard', 'standard', 'left'].map(asset))
+    for (const x of [-0.597, 0.597]) {
+      const arcs = blocks.map((g, i) => {
+        const p = g.getAttribute('position')
+        const angles: number[] = [],
+          seal: number[] = []
+        for (let k = 0; k < p.count; k++) {
+          if (Math.abs(p.getX(k) - x) > 0.0001 || Math.hypot(p.getY(k), p.getZ(k)) > 3.09) continue
+          const angle = centerAngle(i) + Math.atan2(p.getZ(k), p.getY(k))
+          seal.push(angle)
+          if (g.getAttribute('kind').getX(k) === 3) angles.push(angle)
+        }
+        const start = Math.min(...angles),
+          end = Math.max(...angles)
+        expect(start).toBeCloseTo(bounds(i, x).start + 0.00135, 4)
+        expect(end).toBeCloseTo(bounds(i, x).end - 0.00135, 4)
+        return { start, end, gasketStart: Math.min(...seal), gasketEnd: Math.max(...seal) }
+      })
+      for (let i = 0; i < 6; i++) {
+        const seam = arcs[(i + 1) % 6].start + (i === 5 ? circle : 0) - arcs[i].end
+        expect(seam).toBeCloseTo(0.0027, 4)
+        const gasket = arcs[(i + 1) % 6].gasketStart + (i === 5 ? circle : 0) - arcs[i].gasketEnd
+        expect(gasket).toBeCloseTo(0.0027 - 0.00081 * 2, 4)
+      }
+    }
   })
   it('fits the flight length to the inclined path and the liner under the tail seals', async () => {
     const flight = await asset('flight')

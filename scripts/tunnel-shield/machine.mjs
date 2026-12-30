@@ -92,13 +92,6 @@ function spoke() {
         box(iron, [0, side * 0.162, 0], [0.207, 0.078, 0.407], 0.017)
         for (const z of [-0.13, 0.13]) bolt(0.104, 0.162 * side, z, 0.031)
       }
-      frame([0.03, 0, 0], [0, 0, PI / 2], () => {
-        ring(iron, 0, 0.23, 0.126, 0, 0.01, 18)
-        for (const dx of [-0.062, 0.062]) {
-          ring(coal, dx, 0.081, 0.174, 0.121, 0.01, 22)
-          ring(bright, dx, 0.06, 0.21, 0.17, 0.017, 22)
-        }
-      })
     })
   for (let k = 0; k < 8; k++) {
     const y = 0.925 + k * 0.256
@@ -135,6 +128,20 @@ function spoke() {
   }
 }
 
+// Each cutter revolves independently about the radial axle.
+function roller() {
+  frame(zero, [0, 0, PI / 2], () => {
+    ring(iron, 0, 0.23, 0.126, 0, 0.01, 18)
+    for (const dx of [-0.062, 0.062]) {
+      ring(coal, dx, 0.081, 0.174, 0.121, 0.01, 22)
+      ring(bright, dx, 0.06, 0.21, 0.17, 0.017, 28)
+      for (let i = 0; i < 5; i++)
+        axis((tau * i) / 5, () => {
+          box(steel(0x786555), [dx, 0.209, 0], [0.025, 0.003, i === 0 ? 0.035 : 0.012], 0.001)
+        })
+    }
+  })
+}
 const bottom = PI - 0.84,
   top = tau + 0.77
 function shell() {
@@ -398,7 +405,7 @@ function gantry() {
   }
   for (const x of [-9.869, -9.152]) box(iron, [x, 0.869, 0.16], [0.091, 0.553, 0.918], 0.012)
   for (const z of [-0.327, 0.649]) box(white, [-9.525, 0.879, z], [0.746, 0.418, 0.061], 0.015)
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     const x = -10.362 - 3.396 * i
     for (const z of [-1.223, 1.024]) {
       box(iron, [x, -1.934, z], [3.35, 0.229, 0.32], 0.019)
@@ -437,7 +444,7 @@ function gantry() {
     box(iron, [x, 1.716, 1.172], [1.118, 0.132, 0.201], 0.033)
     box(lamp(0xffe7b8), [x, 1.642, 1.234], [1.004, 0.074, 0.145], 0.023)
   }
-  for (const y of [-2.452, -2.324]) box(iron, [-15.0, y, 1.023], [13.5, 0.091, 0.138], 0.013)
+  for (const y of [-2.452, -2.324]) box(iron, [-13.92, y, 1.023], [11.313, 0.091, 0.138], 0.013)
   for (let i = 0; i < 4; i++)
     pipe(
       i === 2 ? brass : black,
@@ -472,6 +479,7 @@ function lamps() {
 
 export const machine = {
   spoke: [spoke, 0.37],
+  roller: [roller, 0.06],
   hub: [hub, 0.27],
   shell: [shell, 0.68],
   works: [works, 0.75],
@@ -484,7 +492,7 @@ export const machine = {
   lamps: [lamps, 0],
 }
 
-// Receiving shaft. In this study the eye is already open and the head has stopped.
+// Receiving shaft. The frangible plug, rubble and moving head are separate.
 function reception() {
   const wall = cement(0x8e8981)
   // The back layer closes the crescent-shaped returns behind the panel joints.
