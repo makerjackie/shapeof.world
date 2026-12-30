@@ -22,7 +22,8 @@
 
 - 根据 [USGS 地图投影说明，第 64 页](https://pubs.usgs.gov/of/1991/0553a/report.pdf#page=64) 和 PROJ 的 [Mercator](https://proj.org/en/stable/operations/projections/merc.html)，单位正球上相对中央经线的横坐标为经差，纵坐标 M(φ) = asinh(tan φ) = ln tan(π/4 + φ/2)，逆式为 φ = atan(sinh M)。单位球在东西向每弧度长 cos φ，南北向每弧度长 1。投影的两向局部线性倍率均为 sec φ，面积倍率为 sec² φ，故保角而不保面积。极点在无穷远，取正方形世界图时纬度截止于 ±atan(sinh π) ≈ ±85.05112878°。
 - [PROJ 的 Web Mercator](https://proj.org/en/stable/operations/projections/webmerc.html)说明，常用网页地图按椭球的长半轴选球半径，把椭球经纬度代入球面投影，对椭球而言并不严格保角。这里演示的是正球上的局部保角，ⓘ 说明网页地图近似。路口是示意，在岛的局部切平面上画两条相互垂直的直线，反投到球面为两条大圆弧，随岛一起转动、投影。两条道路是本作设计的图案，未使用实测道路数据。
-- 选东经 120° 剪开，球心朝向先为东经 60°，剪完转到西经 60°，让大西洋居中。摊开时自定连续中间曲面，向北的归一化高度由 sin φ 过渡为 M(φ)/π，纬圈宽度由 cos φ 过渡到 1。中间图形示意纸面伸展，不声称每一帧都是常用投影。地图与球面用同一幅原始底图实时反投影。
+- 沿西经 169° 剪开。[NASA/JPL 的白令海峡影像](https://science.nasa.gov/photojournal/diomede-islands-bering-straight/)中心为北纬 65.8°、西经 169°。以 [Natural Earth 1:50m 自然陆地](https://www.naturalearthdata.com/downloads/50m-physical-vectors/) 的 [GeoJSON](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_land.geojson) 外环与这条经线逐段求交，经过白令海一带的岛屿（约北纬 63.18° 至 63.35°、52.86° 至 52.90°）和南纬 83° 以南的南极洲。没有切开亚欧或北美大陆。所有从北极到南极的经线都经过南极洲。东经 73° 至 135° 是本题指定的连续性测试范围，不是国界数据。底图不含国界、地名。
+- 地球仪的初始视线指向东经 141°、北纬 44°，沿剪口下移时转向西经 169°，剪完转到对面东经 11°，恰为摊平地图的中央经线。格陵兰对比时再把画面移到大西洋。视角、剪刀轨迹和中间曲面都是本作的设计。摊开时向北的归一化高度由 sin φ 过渡为 M(φ)/π，纬圈宽度由 cos φ 过渡到 1。中间图形示意纸面伸展。地图与球面用同一幅原始底图实时反投影。
 - [格陵兰统计局《Greenland in Figures 2026》，第 34 页](https://stat.gl/publ/EN/GF/2026/pdf/Greenland%20in%20Figures%202026.pdf#page=34)给出面积 2,166,086 平方千米，地理中心北纬 72°、西经 40°。[非洲联盟《The True Size of Africa》，2024 年第 33 页](https://au.int/sites/default/files/documents/44438-doc-AUE_2024_English_2.pdf#page=33)给出非洲面积约 3,037 万平方千米。相除约 14.02，画面取「约十四倍」，不以屏幕像素估算。
 - 把海岸线在单位球上刚性转动，保留当地东西、南北方向，示范终点取西经 24° 的赤道。用 [JPL 地球平均半径 6371.0084 千米](https://ssd.jpl.nasa.gov/planets/phys_par.html)和球面三角形立体角独立核算，制图用的概化岸线约为 215.47 万平方千米，与统计面积相差约 0.52%。在同一成图比例下，整岛投影面积与自身球面面积之比，原位约 16.390，移到赤道约 1.010。岛有南北跨度，赤道上仅中心点的局部面积倍率正好为 1。见[球面模型](./atlas-model.ts)、[着色器](./atlas.glsl)和[面积与角度测试](./atlas-model.test.ts)。
 
@@ -63,9 +64,10 @@ node scripts/complex-mapping/globe.mjs
 pnpm assets:shrink src/components/experiences/worlds/complex-mapping/art
 ```
 
-地理数据输入的 SHA-256 校验值如下，方便识别上游数据更新。
+地理数据输入的 SHA-256 校验值如下，方便识别上游数据更新。最后一份陆地轮廓只用来核查剪口，不随网页加载。
 
 ```text
 02ae944d9ee8a64ccacbd4f535220aac10b5c95e874118b6db8d6f07cea48e71  earth.tif
 3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb  countries.json
+e874b27a51d146452be360cafb3cc50c86001074a67d534113e6534682f9826b  ne_50m_land.geojson
 ```

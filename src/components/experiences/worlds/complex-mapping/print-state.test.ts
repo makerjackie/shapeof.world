@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { DEG, GREENLAND } from './atlas-model'
+import { atlasPosition, BESIDE_AFRICA, DEG, GREENLAND } from './atlas-model'
 import { join, PERIOD, TAU, wrap, zoomPhase } from './complex-mapping-model'
 import { interpolate, type Motion } from './motion'
 import {
@@ -95,6 +95,20 @@ describe('the moment in a share link', () => {
     expect(p('cm:globe,p:Infinity,u:0,v:0').lens).toBeUndefined()
     expect(p('cm:compare,y:100').island.im).toBe(GREENLAND.im)
     expect(p('cm:walk,z:NaN,a:200').rotate).toBe(Math.PI)
+    expect(p('cm:walk,u:NaN,v:0.12').lens).toBeUndefined()
+    expect(p('cm:walk,u:0.12').lens).toBeUndefined()
+    expect(restorePrint({ cm:'inset', seen:'maybe' }).shown).toBe(false)
+    expect(Math.abs(atlasPosition(p('cm:compare,x:3.14,y:-1.2').island).re)).toBeLessThan(.89)
+  })
+
+  it('reads progress and geographic positions from links made before moving the cut', () => {
+    const slit = restorePrint(decodeShareState('cm:globe,p:0.271'))
+    expect(slit.paper.peel).toBe(.271)
+    expect(slit.shown).toBe(false)
+    const island = restorePrint(decodeShareState('cm:compare,x:-0.41888,y:0'))
+    expect(island.shown).toBe(true)
+    expect(island.paper.island.re).toBeCloseTo(BESIDE_AFRICA.re, 5)
+    expect(atlasPosition(island.paper.island).re).toBeCloseTo(0, 5)
   })
 })
 

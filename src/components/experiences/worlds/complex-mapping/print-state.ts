@@ -1,5 +1,5 @@
-import { readNumber, readOption, type ShareState } from '~/lib/share-state'
-import { BESIDE_AFRICA, GREENLAND } from './atlas-model'
+import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
+import { atAtlasPoint, atlasPosition, BESIDE_AFRICA, GREENLAND } from './atlas-model'
 import { clamp, ease, join, mix, PERIOD, TAU, TILT, wrap, type Complex } from './complex-mapping-model'
 
 export const CHAPTERS = ['walk', 'inset', 'cut', 'unfold', 'align', 'roll', 'globe'] as const
@@ -109,11 +109,11 @@ export function sharePrint({ stop, shown, paper: p }: Moment) {
   if (p.lens) { s.u = p.lens.re; s.v = p.lens.im }
   return s
 }
-export function restorePrint(s: Record<string,string>): Moment {
-  const stop = readOption(s, 'cm', STOPS, 'walk')
+export function restorePrint(source: Record<string, string>): Moment {
+  const stop = readOption<Stop | ''>(source, 'cm', STOPS, '')
+  if (!stop) return { stop: 'walk', shown: false, paper: startOf('walk') }
   let p = startOf(stop), shown = false
-  if (stop !== s.cm) return { stop, shown, paper: p }
-  const read = (key: string, fallback: number, min = 0, max = 1) => readNumber(s, key, fallback, { min, max })
+  const read = (key: string, fallback: number, min = 0, max = 1) => readNumber(source, key, fallback, { min, max })
   if (stop === 'walk' || stop === 'inset' || stop === 'sign') {
     p.zoom = read('z', p.zoom, -PERIOD, PERIOD)
     p.rotate = read('a', p.rotate, -Math.PI, Math.PI)
@@ -128,7 +128,7 @@ export function restorePrint(s: Record<string,string>): Moment {
     Object.assign(p, folding(stop, f))
     shown = stop === 'unfold' ? f === 1 : f === 0
     if (stop === 'roll') {
-      p.turns = Number(readOption(s,'n',['-1','1','2'] as const,'1'))
+      p.turns = Number(readOption(source, 'n', ['-1', '1', '2'] as const, '1'))
       if (p.stamp) p.stamp = moveStamp({ re: read('x', CORNER.re, -1), im: read('y', CORNER.im, -1) })
     }
   }
@@ -141,12 +141,18 @@ export function restorePrint(s: Record<string,string>): Moment {
     shown = p.peel === 1
   }
   if (stop === 'compare') {
-    p.island = { re: read('x', GREENLAND.re, -Math.PI, Math.PI), im: read('y', GREENLAND.im, -GREENLAND.im, GREENLAND.im) }
+    // Links store geographic coordinates. Changing the cut must not move the island.
+    const point = {
+      re: read('x', GREENLAND.re, -Math.PI, Math.PI),
+      im: read('y', GREENLAND.im, -GREENLAND.im, GREENLAND.im),
+    }
+    p.island = atAtlasPoint(atlasPosition(point))
     shown = closeToAfrica(p.island)
   }
-  if (stop === 'inset') shown = s.seen === '1'
-  if ('u' in s && 'v' in s && !p.globe && !p.scissors && !p.register) {
-    p.lens = focusLens({ re: read('u',0,-1), im: read('v',0,-1) })
+  if (stop === 'inset') shown = readBoolean(source, 'seen', false)
+  if (!p.globe && !p.scissors && !p.register) {
+    const re = read('u', NaN, -1), im = read('v', NaN, -1)
+    if (Number.isFinite(re) && Number.isFinite(im)) p.lens = focusLens({ re, im })
   }
   return { stop, shown, paper: p }
 }

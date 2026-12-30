@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  AFRICA_KM2, atlasPosition, atAtlasPoint, BESIDE_AFRICA, CENTRAL, DEG, geographic, GREENLAND,
+  advanceBlade, AFRICA_KM2, atlasPosition, atAtlasPoint, BESIDE_AFRICA, bladeAt, bladeDrop,
+  CENTRAL, CUT_LONGITUDE, DEG, geographic, globeView, GREENLAND,
   GREENLAND_KM2, LAT_LIMIT, mercator, readCoast, relocate,
 } from './atlas-model'
 import { TAU, wrap, type Complex } from './complex-mapping-model'
@@ -44,14 +45,70 @@ function printedArea(rings: Complex[][]) {
 }
 
 describe('a world sheet on a spherical globe', () => {
-  it('joins at the cut on 120°E, with a finite square tile at the poles', () => {
-    expect((CENTRAL + Math.PI) / DEG).toBeCloseTo(120, 11)
+  it('joins at the Bering Strait cut on 169°W and opens around 11°E', () => {
+    expect(CUT_LONGITUDE / DEG).toBeCloseTo(-169, 11)
+    expect(CENTRAL / DEG).toBeCloseTo(11, 11)
+    expect(globeView(1, 1).longitude).toBeCloseTo(CENTRAL, 13)
+    expect(atlasPosition(BESIDE_AFRICA).re).toBeCloseTo(0, 13)
     expect(LAT_LIMIT / DEG).toBeCloseTo(85.05112878, 8)
     for (const sign of [1,-1]) {
       const corner = geographic(sign, sign)
       expect(corner.im).toBeCloseTo(sign * LAT_LIMIT, 14)
-      expect(wrap(corner.re - 120 * DEG, TAU)).toBeCloseTo(0, 13)
+      expect(wrap(corner.re - CUT_LONGITUDE, TAU)).toBeCloseTo(0, 13)
       expect(mercator(corner).im).toBeCloseTo(sign, 13)
+    }
+  })
+
+  it('keeps 73°E through 135°E together on the right, with no cut across China', () => {
+    const view = globeView(0, 0)
+    for (const latitude of [18, 35, 54]) {
+      const im = latitude * DEG
+      const x = (lon: number) => mercator({ re: lon * DEG, im }).re
+      expect(x(73)).toBeGreaterThan(0)
+      for (let lon = 73; lon <= 135; lon++) {
+        expect(x(lon) - x(73)).toBeCloseTo((lon - 73) / 180, 13)
+        // The same band of mainland must also face the viewer before cutting.
+        const front = Math.cos(im) * Math.cos(lon * DEG - view.longitude) * view.cosTilt
+          + Math.sin(im) * view.sinTilt
+        expect(front).toBeGreaterThan(0)
+      }
+      expect(x(-179) - x(179)).toBeCloseTo(2 / 180, 13)
+    }
+  })
+
+  it('keeps the blade on the front of the Pacific meridian from pole to pole', () => {
+    for (let i = 1; i < 100; i++) {
+      const cut = i / 100
+      const v = globeView(cut, 0)
+      const { x, y, dx, dy } = bladeAt(cut, v)
+      // Undo the orthographic projection just as the shader reads the relief.
+      const z = Math.sqrt(1 - x*x - y*y)
+      const forward = z * v.cosTilt - y * v.sinTilt
+      const lon = v.longitude + Math.atan2(x, forward)
+      expect(wrap(lon - CUT_LONGITUDE, TAU)).toBeCloseTo(0, 12)
+      expect(x * v.cosGap - forward * v.sinGap).toBeCloseTo(0, 12)
+      expect(y * v.cosTilt + z * v.sinTilt).toBeCloseTo(Math.cos(cut * Math.PI), 12)
+      expect(Math.hypot(dx, dy)).toBeCloseTo(1, 13)
+    }
+    expect(bladeAt(.5).x).toBeCloseTo(0, 13)
+    expect(bladeAt(.5).y).toBeCloseTo(0, 13)
+  })
+
+  it('follows the finger without a backward slip, also when resuming midway', () => {
+    let last = 0
+    for (let i = 1; i <= 500; i++) {
+      const cut = i / 500, drop = bladeDrop(cut)
+      expect(drop).toBeGreaterThan(last)
+      expect(advanceBlade(0, drop)).toBeCloseTo(cut, 5)
+      expect(advanceBlade(cut / 2, drop - bladeDrop(cut / 2))).toBeCloseTo(cut, 5)
+      last = drop
+    }
+    expect(advanceBlade(.3, -.2)).toBe(.3)
+    expect(advanceBlade(.3, 2)).toBe(1)
+    for (const radius of [116, 167, 311]) {
+      const travel = bladeDrop(1) - bladeDrop(.5)
+      expect(advanceBlade(.5, travel - 1/radius, 1.5/radius)).toBe(1)
+      expect(advanceBlade(.5, travel - 2/radius, 1.5/radius)).toBeLessThan(1)
     }
   })
 

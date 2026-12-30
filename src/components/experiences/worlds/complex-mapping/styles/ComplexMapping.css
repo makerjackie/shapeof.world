@@ -65,6 +65,14 @@
 .wk:has(.cm-studio) .wk-title > p { color: #f7ebd3; max-width: 24em; }
 .wk:has(.cm-studio) .wk-hint { color: #e8dbc6; }
 .wk:has(.cm-studio) .wk-action.is-outline { background: #291a13b8; }
+@container (min-aspect-ratio: 9/10) and (min-height: 511px) {
+  .wk:has(.cm-studio) .wk-title h1 { font-size: min(clamp(46px, 5.42cqw, 118px), 9.4cqh); }
+  .wk:has(.cm-studio) .wk-title h1:lang(zh) { font-size: min(clamp(42px, 4.8cqw, 108px), 8.6cqh); }
+  .wk:has(.cm-studio) .wk-title h2 { font-size: min(clamp(26px, 2.72cqw, 44px), 3.35cqw); }
+  .wk:has(.cm-studio) .wk-title > p:not(.wk-kicker) { font-size: 17px; line-height: 1.68; text-wrap: balance; }
+  .wk:has(.cm-studio) .wk-title > p:lang(zh) { word-break: keep-all; overflow-wrap: anywhere; }
+  .wk:has(.cm-studio) .wk-hint { text-wrap: balance; }
+}
 @container (min-aspect-ratio: 9/10) and (min-height: 511px) and (max-width: 1280px) {
   .wk:has(.cm-studio) .wk-hint {
     display: block;

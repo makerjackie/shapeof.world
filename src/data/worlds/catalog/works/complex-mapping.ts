@@ -2,7 +2,7 @@ import type { WorldExperience } from '../../types'
 
 export default {
     id: 'complex-mapping',
-    publication: 'making',
+    publication: 'public',
     title: '画里的人在看这幅画',
     poster: '/assets/posters/complex-mapping.webp',
     posterMobile: '/assets/posters/mobile/complex-mapping.webp',
@@ -10,21 +10,21 @@ export default {
     posterDesktop: '/assets/posters/desktop/complex-mapping.webp',
     posterTitle: '这条街，怎么走进了自己里面？',
     posterHook: '河边有间画铺，墙上挂着一幅画。画里是同一条河，同一间画铺。',
-    posterSource: '原创江南街景 · 复对数与指数',
+    posterSource: '原创江南街景',
     posterPosition: '65% 48%',
     question: '这条街，怎么走进了自己里面？',
-    hook: '沿着红灯笼走进画里。把画从中心摊成一条纸带，再错开一格卷回去。',
-    payoff: '埃舍尔在 1956 年的石版画《画廊》中央留白并签名。46 年后，莱顿大学的数学家和画师一起补出了一个版本。这里另画了一条江南老街，画铺墙上的画只有原画的六分之一宽。取复对数把每一层摊得一样宽，转过一个角度、等比缩放后再取指数，老街就沿着螺旋走进了自己。',
+    hook: '沿着红灯笼走进画铺。把墙上的画剪开、摊平，错开一格再卷回去。',
+    payoff: '画铺里挂着整条街的缩影。摊平时，越靠近画心的地方拉得越开，大大小小的灯笼变得一样大。把纸带斜一下，让这盏灯笼的上半截接上隔壁那盏的下半截，卷回去，街道就转进了自己里面。',
     topicLabel: '复变函数',
     translations: {
       en: {
         title: 'A print inside itself',
         posterTitle: 'How did this street get inside itself?',
         posterHook: 'A print hangs in a shop beside a canal. Look closer and you’ll see the same canal and the same shop.',
-        posterSource: 'Original canal scene · Complex logarithms and exponentials',
+        posterSource: 'An original canal scene',
         question: 'How did this street get inside itself?',
-        hook: 'Follow the red lanterns into a print. Unroll it into a strip, shift the pattern by one repeat and roll it back up.',
-        payoff: 'Escher signed a white patch at the centre of his 1956 lithograph Print Gallery. Mathematicians and artists at Leiden produced one possible centre 46 years later. In this original Chinese canal scene, a print in the shop is one sixth as wide as the whole picture. The complex logarithm gives each copy the same width on a strip. Rotate and scale the pattern, then use the exponential to wind the street into itself.',
+        hook: 'Follow the red lanterns into a print shop. Cut open the print, unroll it, then shift the pattern one lantern along and roll it up again.',
+        payoff: 'The whole street hangs in miniature in the shop. As the print unrolls, the paper stretches most near the centre, until all the lanterns are the same size. Tilt the strip so the top of one lantern meets the bottom of its neighbour. Roll it up and the street spirals into itself.',
         topicLabel: 'Complex functions',
       },
     },
@@ -40,6 +40,26 @@ export default {
     evidence: 'modeled',
     accent: '#ff995d',
     related: [],
+    fieldNotes: [
+      {
+        label: '同一扇窗',
+        labelEn: 'The same window',
+        body: '在这幅江南街景里，墙上的小画只有整幅画的六分之一宽。放大六倍，就又回到了窗边。纸角的公式写的是这条街错开两格卷起来的样子。',
+        bodyEn: 'In this canal scene, the print on the wall is one sixth as wide as the whole picture. Zoom in by a factor of six and you’re back at the window. The formula in the corner describes the spiral you get by shifting the pattern two lanterns along.',
+      },
+      {
+        label: '埃舍尔的留白',
+        labelEn: 'The space Escher left',
+        body: '1956 年，埃舍尔在石版画《画廊》中央的空白处签了名。2002 年，莱顿大学的数学家和画师一起给出了一种补法。原作仍然留白。这里的老街是我们另画的。',
+        bodyEn: 'In 1956, M. C. Escher signed the white space at the centre of his lithograph Print Gallery. In 2002, a team of mathematicians and artists at Leiden showed one way to fill it. The original still has that space. We drew a new street for this print.',
+      },
+      {
+        label: '地图为什么会变形？',
+        labelEn: 'Why do maps distort size?',
+        body: '把地球摊成墨卡托地图，越靠近两极，东西方向拉得越宽。为了保住路口的角度，南北方向也要拉长同样的倍数。拖动格陵兰时，岛在球面上的面积始终没变。',
+        bodyEn: 'On a Mercator map, the closer you get to a pole, the more the land stretches from east to west. To keep angles intact, the map stretches just as much from north to south. Greenland keeps the same area on the globe wherever you drag it.',
+      },
+    ],
     sources: [
       {
         label: 'de Smit 与 Lenstra（2003）· 埃舍尔《画廊》的数学结构',
@@ -60,6 +80,11 @@ export default {
         label: 'Natural Earth · 地球底图与格陵兰海岸线（公有领域）',
         labelEn: 'Natural Earth · Globe and Greenland coastline (public domain)',
         url: 'https://www.naturalearthdata.com/about/terms-of-use/',
+      },
+      {
+        label: 'NASA 与喷气推进实验室 · 白令海峡',
+        labelEn: 'NASA and JPL · The Bering Strait',
+        url: 'https://science.nasa.gov/photojournal/diomede-islands-bering-straight/',
       },
       {
         label: 'PROJ · 网页墨卡托投影',

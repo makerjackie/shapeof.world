@@ -1,13 +1,65 @@
-import { TAU, wrap, type Complex } from './complex-mapping-model'
+import { ease, mix, TAU, wrap, type Complex } from './complex-mapping-model'
 
 /** Geographic coordinates in radians, east and north positive. */
 export const DEG = Math.PI / 180
-export const CENTRAL = -60 * DEG
+export const CUT_LONGITUDE = -169 * DEG
+export const CENTRAL = CUT_LONGITUDE + Math.PI
 export const LAT_LIMIT = Math.atan(Math.sinh(Math.PI))
 export const GREENLAND = { re: -40 * DEG, im: 72 * DEG }
 export const BESIDE_AFRICA = { re: -24 * DEG, im: 0 }
 export const GREENLAND_KM2 = 2166086
 export const AFRICA_KM2 = 30370000
+
+// Look over Asia and the Pacific. As the hand descends, roll the same
+// meridian to the front. Only after the cut turn the far side into view.
+const START_LAT = 44 * DEG
+const START_LON = 141 * DEG
+export const GLOBE_RADIUS = .833
+export const AXLE = -.257
+export function globeView(cut: number, opening: number) {
+  const turn = ease(opening / .43)
+  const north = (1 - ease(cut / .50)) * (1 - turn)
+  const tilt = START_LAT * north
+  const gap = (CENTRAL + Math.PI - START_LON) * north + Math.PI * turn
+  return {
+    longitude: CENTRAL + Math.PI - gap,
+    sinGap: Math.sin(gap), cosGap: Math.cos(gap),
+    sinTilt: Math.sin(tilt), cosTilt: Math.cos(tilt),
+  }
+}
+
+/** Project the cut and its southward tangent in the ball's own frame.
+ * The inverse transform in atlas.glsl also places the dashed guide. */
+export function bladeAt(cut: number, view = globeView(cut, 0)) {
+  const { sinGap, cosGap, sinTilt, cosTilt } = view
+  const r = Math.sin(cut * Math.PI), h = Math.cos(cut * Math.PI)
+  const dx = h * sinGap, dy = -r * cosTilt - h * cosGap * sinTilt
+  const speed = Math.hypot(dx, dy)
+  return {
+    x: r * sinGap, y: h * cosTilt - r * cosGap * sinTilt,
+    dx: speed < 1e-8 ? 0 : dx / speed, dy: speed < 1e-8 ? -1 : dy / speed,
+  }
+}
+
+/** Distance down the page from the north pole. The tip moves along a
+ * foreshortened arc, so equal finger travel need not cut equal latitudes. */
+export function bladeDrop(cut: number) {
+  const { x, y } = bladeAt(cut)
+  return GLOBE_RADIUS * ((Math.cos(START_LAT) - y) * Math.cos(AXLE) - x * Math.sin(AXLE))
+}
+
+export function advanceBlade(cut: number, drop: number, tolerance = 0) {
+  if (drop <= 0) return cut
+  const target = bladeDrop(cut) + drop
+  if (target >= bladeDrop(1) - tolerance) return 1
+  let lo = cut, hi = 1
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) / 2
+    if (bladeDrop(mid) < target) lo = mid
+    else hi = mid
+  }
+  return mix(lo, hi, .5)
+}
 
 // The print encloses the same square of the Mercator plane as a world tile.
 export function mercator({ re, im }: Complex) {
@@ -54,7 +106,7 @@ export function islandAt(x: number, y: number) {
 }
 
 /** Crop to the North Atlantic for the hands-on comparison. */
-export const COMPARE = { x: .20, y: .315, scale: 1.47 }
+export const COMPARE = { x: mercator(BESIDE_AFRICA).re, y: .315, scale: 1.47 }
 export function atlasPosition(p: Complex) {
   const m = mercator(p)
   return { re: (m.re - COMPARE.x) * COMPARE.scale, im: (m.im - COMPARE.y) * COMPARE.scale }

@@ -2,6 +2,7 @@ uniform sampler2D street;
 uniform sampler2D alcove;
 uniform sampler2D autograph;
 uniform vec2 imageLod;
+uniform vec4 foldArc; // inner radius, unit vector along the upper cut, ink scale
 
 // Unroll a point on the table, analytically inverting (exp(a*w)-1)/a.
 // The local stretch of this inverse is 1/r. No finite differences across
@@ -50,8 +51,12 @@ Sheet atPoint(vec2 q) {
     r=max(length(z),.0000001);
     float theta=atan(z.y,abs(z.x)<1e-10 ? 1e-10 : z.x);
     w=vec2(log(r),theta)/bend;
-    edge=max(r-1.,exp(-bend*stripLength)-r)/bend;
-    cut=r*sin(clamp(abs(theta)-PI*bend,-1.570796,1.570796))/bend;
+    edge=max(r-1.,foldArc.x-r)/bend;
+    // Reflect into the upper half-plane. The perpendicular distance to
+    // the cut is a cross product, unless the closest point is its tip.
+    vec2 upper=vec2(z.x,abs(z.y));
+    float side=dot(upper,vec2(-foldArc.z,foldArc.y));
+    cut=(dot(upper,foldArc.yz)<0. ? (bend>.5 ? -r : r) : side)/bend;
   }
   edge*=scale;
   cut*=scale;
@@ -88,7 +93,7 @@ vec3 impression(vec2 w, float footprint) {
 
 vec3 printAt(Sheet s, float pixel) {
   vec2 w=alpha(s.logPoint)+phase;
-  float footprint=pixel*length(vec2(1.,slope))/(scale*s.r);
+  float footprint=pixel*foldArc.w/s.r;
   vec3 ink=impression(w,footprint);
   // At the pole one pixel spans many details. Integrate it on the strip.
   if (footprint>.01) {
@@ -180,16 +185,16 @@ vec3 paperAt(vec2 board, vec3 wood, float px) {
   if(s.paper>.19) return wood;
 
   // Hand-torn edge. Wide shadows come from lifted paper, the thin line from contact.
-  float fiber=noise(q*476.);
+  float fiber=s.paper<.055 ? noise(q*476.) : 0.;
   float rough=0.;
   if(abs(s.paper)<.055 || (square>.05 && abs(q.x-.887)<.1 && abs(q.y+.897)<.1))
     rough=.0047*noise(q*112.)+.0028*fiber+.0038*noise(q*13.);
   float d=s.paper+rough;
-  float lift=(.5+.5*cos(7.*q.x+4.*q.y))*.011+
-             (.5+.5*sin(9.*q.y-3.*q.x))*.004;
   float nearCut=(1.-smoothstep(.018,.19,abs(s.cut)))*(1.-square);
-  lift+=nearCut*(.013+.009*touch);
   if (d>-px) {
+    float lift=(.5+.5*cos(7.*q.x+4.*q.y))*.011+
+               (.5+.5*sin(9.*q.y-3.*q.x))*.004;
+    lift+=nearCut*(.013+.009*touch);
     vec2 shadeShift=rotate2(lightFrom,-angle)*(.006+lift*1.54);
     float shadow;
     if(plate>0.) shadow=registerSheet(q+shadeShift).paper;

@@ -6,6 +6,10 @@ uniform float focus;
 uniform float opening;
 uniform float longitude0;
 uniform float meridian;
+uniform vec2 mounting;        // radius, inclination of the stand
+uniform float viewLongitude;
+uniform vec4 bearing;         // sin/cos of cut offset and latitude of view
+uniform vec4 blade;           // projected tip and southward tangent
 
 const vec3 GOLD=vec3(.79,.461,.158);
 const vec3 COAST=vec3(.935,.35,.115);
@@ -145,8 +149,8 @@ vec3 atlasAt(vec2 board, vec3 wood, float px) {
   float turn=smoothstep(0.,.43,t);
   float spread=smoothstep(.36,1.,t);
   float bent=1.-spread;
-  float radius=mix(.833,1.008,spread);
-  float slope=mix(-.257,0.,turn);
+  float radius=mix(mounting.x,1.008,spread);
+  float slope=mix(mounting.y,0.,turn);
   vec2 centre=vec2(0.,.106*bent);
   vec2 p=rotate2(q-centre,-slope)/radius;
   float pixel=px/radius;
@@ -160,42 +164,41 @@ vec3 atlasAt(vec2 board, vec3 wood, float px) {
     table=mix(base,wood,turn);
   }
   float x=p.x, y=p.y;
-  // Inverse of a surface with parallel radius mix(1,cos(phi),b).
-  // Its ordinate is tanh(b*M)/tanh(b*pi). At b=0 it is M/pi.
-  float my=PI*y;
-  if(bent>.0005) {
-    float k=mix(tanh(bent*PI),1.,smoothstep(.9,1.,bent));
-    my=atanh(clamp(y*k,-.999999,.999999))/bent;
+  float front=sqrt(max(.0,1.-dot(p,p)));
+  // Undo the tilt about the east axis before reading the latitude and
+  // longitude. The guide and the colour lookup share this unit vector.
+  float north=clamp(y*bearing.w+front*bearing.z,-1.,1.);
+  float forward=front*bearing.w-y*bearing.z;
+  float lat,lon,d;
+  if(spread==0.) {
+    lat=asin(north);
+    lon=viewLongitude+atan(x,abs(forward)<1.e-8 ? 1.e-8 : forward);
+    d=length(p)-1.;
+  } else {
+    // Inverse of the unfolding surface, continuous with the equatorial
+    // view of the globe at b=1 and spherical Mercator at b=0.
+    float my=PI*y;
+    if(bent>.0005) {
+      float k=mix(tanh(bent*PI),1.,smoothstep(.9,1.,bent));
+      my=atanh(clamp(y*k,-.999999,.999999))/bent;
+    }
+    lat=atan(sinh(my));
+    float width=mix(1.,cos(lat),bent);
+    float xn=clamp(x/max(.0001,width),-1.,1.);
+    float azimuth=bent>.0005 ? asin(xn*sin(min(bent*PI,PI*.5)))/bent : x*PI;
+    lon=viewLongitude+azimuth;
+    if(focus>0.) {
+      vec2 tile=vec2(azimuth,my)/(PI*mix(1.,crop.z,focus))+crop.xy*focus;
+      lon=longitude0+tile.x*PI;
+      lat=atan(sinh(tile.y*PI));
+    }
+    d=max(abs(x)-width,abs(y)-1.);
   }
-  vec2 tile=vec2(x,my/PI);
-  float lat=atan(sinh(my));
-  float width=mix(1.,cos(lat),bent);
-  float xn=clamp(x/max(.0001,width),-1.,1.);
-  float azimuth=bent>.0005 ? asin(xn*sin(min(bent*PI,PI*.5)))/bent : x*PI;
-  tile.x=azimuth/PI;
-  float lon=longitude0+(1.-turn)*2.*PI/3.+azimuth;
-  if(focus>0.) {
-    tile=tile/mix(1.,crop.z,focus)+crop.xy*focus;
-    lon=longitude0+tile.x*PI;
-    lat=atan(sinh(tile.y*PI));
-  }
-  float disk=length(p)-1.;
-  float d=max(abs(x)-width,abs(y)-1.);
-  if(bent>.9999) d=disk;
   float margin=.055*smoothstep(.54,1.,spread);
   float edge=d-margin;
   if(spread>.0) table*=1.-.53*below(edge-.02,.142-.094*spread)*smoothstep(.0,.31,spread);
   if(turn>.0) table*=1.-.60*below(shadow,.433)*turn*(1.-spread);
-  float ys=clamp(y,-1.,1.);
-  // The slit at 120°E travels behind the visible hemisphere as it turns.
-  float visibleMeridian=1.-smoothstep(.17,.25,turn);
-  float dx=sqrt(max(0.,1.-ys*ys))*sin((1.+2.*turn)*PI/3.);
-  float dist=(p.x-dx)*sqrt(max(.01,1.-ys*ys));
-  float track=abs(dist);
-  float alongCut=acos(ys)/PI;
-  float slit=.017*visibleMeridian*smoothstep(.0,.065,meridian-alongCut);
   if(edge<pixel) {
-    float front=sqrt(max(.0,1.-dot(p,p)));
     float footprint=pixel*mix(PI/mix(1.,crop.z,focus),1./max(.065,front),bent);
     vec3 ink=landAndSea(vec2(lon,lat),footprint,spread);
     float grain=noise(p*vec2(351.,465.))*.047+(hash(floor(p*643.))-.5)*.037;
@@ -213,12 +216,22 @@ vec3 atlasAt(vec2 board, vec3 wood, float px) {
     float diff=max(.0,dot(n,light));
     vec3 lit=ink*(.28+.83*diff)+vec3(.072,.043,.011)*max(0.,-n.y);
     vec3 halfway=normalize(light+vec3(0.,0.,1.));
-    lit+=vec3(1.,.84,.54)*(.174*pow(max(0.,dot(n,halfway)),46.)+
-         .25*pow(max(0.,dot(n,halfway)),184.));
+    lit+=vec3(1.,.84,.54)*(.126*pow(max(0.,dot(n,halfway)),46.)+
+         .14*pow(max(0.,dot(n,halfway)),184.));
     lit+=vec3(.35,.29,.15)*pow(max(0.,1.-front),4.)*bent;
     ink=mix(ink*(1.037-.058*dot(p-light.xy,p-light.xy)),lit,bent);
-    if(visibleMeridian>0.) {
-      float guide=below(track-.0048,pixel)*step(meridian,alongCut)*visibleMeridian;
+    // Intersect the sphere with the cutting plane. Keep only its Pacific
+    // half, even when the opposite meridian has turned towards the viewer.
+    float visibleMeridian=1.-smoothstep(.43,.5,turn);
+    if(visibleMeridian>0. && x*bearing.x+forward*bearing.y>=0.) {
+      float scaleZ=max(front,.085);
+      float scaleX=bearing.x*bearing.w;
+      float track=abs(x*bearing.y-forward*bearing.x)*scaleZ/length(vec2(scaleZ,scaleX));
+      float alongCut=acos(north)/PI;
+      float slit=.013*visibleMeridian*smoothstep(.0,.065,meridian-alongCut);
+      float uncut=step(meridian,alongCut)*visibleMeridian;
+      float guide=below(track-.0048,pixel)*uncut;
+      ink*=1.-.36*below(track-.008,pixel)*uncut;
       ink=mix(ink,COAST,guide*(1.-turn));
       ink=mix(ink,PAPER,guide*.86*step(.54,fract(alongCut*27.))*(1.-turn));
       if(slit>.0001) {
@@ -229,12 +242,9 @@ vec3 atlasAt(vec2 board, vec3 wood, float px) {
     }
     table=mix(table,ink,below(edge,pixel));
   }
-  if(turn<1. && abs(alongCut-meridian)<.49) {
-    float a=.23+meridian*(PI-.31);
-    vec2 tip=vec2(sin(a)*.8660254,cos(a));
-    vec2 dir=normalize(vec2(.8660254*cos(a),-sin(a)));
-    vec2 tool=along(p-tip,dir)/.564+vec2(.425,0.);
-    table=shears(table,tool,meridian,pixel/.564,(1.-turn)*smoothstep(.0,.17,1.-meridian));
+  if(meridian<1.) {
+    vec2 tool=along(p-blade.xy,blade.zw)/.564+vec2(.425,0.);
+    table=shears(table,tool,meridian,pixel/.564,smoothstep(.0,.13,1.-meridian));
   }
   return table;
 }

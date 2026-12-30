@@ -1,5 +1,5 @@
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
-import { atAtlasPoint, atlasPosition } from './atlas-model'
+import { advanceBlade, atAtlasPoint, atlasPosition } from './atlas-model'
 import { alignTilt, clamp, GLASS, join, PERIOD, TAU, TILT, wrap } from './complex-mapping-model'
 import { interpolate, type Action, type Frame, type Motion } from './motion'
 import {
@@ -60,7 +60,7 @@ export function createComplexScene(canvas: HTMLCanvasElement, initial: Moment,
 
   function paint(now: number) {
     raf = 0
-    if (disposed || document.hidden) return
+    if (disposed || document.hidden || !renderer.prepare(paper)) return
     const flight = move
     if (flight) {
       if (flight.start < 0) flight.start = now
@@ -83,7 +83,6 @@ export function createComplexScene(canvas: HTMLCanvasElement, initial: Moment,
   }
   function glide(to: Paper, action: Action = 'arrive', duration = 1180) {
     paper = to
-    if (to.globe) renderer.loadMaps()
     if (worldPrefersReducedMotion()) {
       onMotion(action, frame, to, true)
       frame = paper
@@ -118,10 +117,14 @@ export function createComplexScene(canvas: HTMLCanvasElement, initial: Moment,
   }
   function enter(next: Stop) {
     releaseAll()
+    // Finishing the cut already leaves the sheet in the first pose of
+    // “Unroll”. Only the words change. Do not draw 1.18 s of identical frames.
+    const inPlace = !move && stop === 'cut' && shown && next === 'unfold' && !paper.lens
     stop = next
     lastStroke = -1
     shown = false
-    glide(startOf(stop))
+    if (inPlace) frame = paper = startOf(stop)
+    else glide(startOf(stop))
     publish()
   }
   function finish() {
@@ -274,7 +277,7 @@ export function createComplexScene(canvas: HTMLCanvasElement, initial: Moment,
     if (!before) return
     const after = { x: e.clientX, y: e.clientY }
     pointers.set(e.pointerId, after)
-    const { radius, tall } = room()
+    const { radius, tall, angle } = room()
     if (pointers.size === 2) {
       const pivot = Array.from(pointers.values()).find(p => p !== after)!
       const dx = before.x-pivot.x, dy = pivot.y-before.y, ux = after.x-pivot.x, uy = pivot.y-after.y
@@ -297,7 +300,15 @@ export function createComplexScene(canvas: HTMLCanvasElement, initial: Moment,
       case 'island': placeIsland({ re: point.re+grip.re, im: point.im+grip.im }); break
       case 'zoom': enlarge(up*1.66,-x); break
       case 'shears': snip(tall ? up + .38*x : x/1.02); break
-      case 'peel': snip((-up + Math.max(0,x)*.14)*SLIT_END/1.56); break
+      case 'peel': {
+        const drop = x * Math.sin(angle) - up * Math.cos(angle)
+        if (paper.peel < SLIT_END) {
+          // A rounded touch coordinate can miss the bottom of the ball by a pixel.
+          const cut = advanceBlade(paper.peel / SLIT_END, drop, 1.5 / radius)
+          snip(cut * SLIT_END - paper.peel)
+        } else snip(drop * (1 - SLIT_END))
+        break
+      }
       case 'strip': fold((tall ? up : x)/1.07); break
       case 'rotate': {
         const cx = downAt.re, cy = downAt.im+.506
@@ -386,9 +397,13 @@ export function createComplexScene(canvas: HTMLCanvasElement, initial: Moment,
   for (const name of ['pointerup','pointercancel','lostpointercapture'] as const) canvas.addEventListener(name, release, { signal: listen })
   canvas.addEventListener('wheel', wheel, { signal: listen, passive: false })
   canvas.addEventListener('keydown', key, { signal: listen })
-  canvas.addEventListener('webglcontextlost', e => e.preventDefault(), { signal: listen })
-  canvas.addEventListener('webglcontextrestored', () => {
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault()
     renderer.dispose()
+    stopMoving()
+    frame = paper
+  }, { signal: listen })
+  canvas.addEventListener('webglcontextrestored', () => {
     try { renderer = makeRenderer(canvas, redraw, fail); redraw() } catch (error) { fail(error) }
   }, { signal: listen })
   document.addEventListener('visibilitychange', redraw, { signal: listen })

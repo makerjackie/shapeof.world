@@ -10,7 +10,7 @@ import portrait from './art/portrait.webp?url'
 import tools from './art/tools.webp?url'
 import world from './art/world.webp?url'
 import greenland from './art/greenland.bin?url'
-import { CENTRAL, COMPARE } from './atlas-model'
+import { AXLE, bladeAt, CENTRAL, COMPARE, GLOBE_RADIUS, globeView } from './atlas-model'
 import { clamp, ease, GLASS, join, LENGTH, mix, outline, PERIOD, registerPhase, sheetShape, zoomPhase } from './complex-mapping-model'
 import { coast, signature } from './marks'
 import { parked, type Frame } from './motion'
@@ -56,12 +56,9 @@ function programFor(gl: WebGL2RenderingContext) {
     gl.attachShader(program, shader)
     gl.deleteShader(shader)
   }
+  // Submit the entire program (including the fold and globe) before decoding
+  // any images. Querying LINK_STATUS or uniforms here would wait for the GPU.
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const logs = gl.getAttachedShaders(program)?.map(shader => gl.getShaderInfoLog(shader))
-    throw new Error(`Print shader: ${gl.getProgramInfoLog(program)} ${logs?.join(' ')}`)
-  }
-  gl.useProgram(program)
   return program
 }
 
@@ -69,14 +66,19 @@ function programFor(gl: WebGL2RenderingContext) {
 export function makeRenderer(canvas: HTMLCanvasElement, repaint: () => void, fail: (error: unknown) => void) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false })
   if (!context) throw new Error('WebGL 2 unavailable')
-  const gl = context, program = programFor(gl)
+  const gl = context
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const program = programFor(gl)
   const uniforms: Record<string, WebGLUniformLocation | null> = {}
   const u = (key: string) => uniforms[key] ??= gl.getUniformLocation(program, key)
   const one = (key: string, x: number) => gl.uniform1f(u(key), x)
   const two = (key: string, x: number, y: number) => gl.uniform2f(u(key), x, y)
   const names = ['tableTop','street','alcove','fittings','relief','islandMask','autograph'] as const
   type Name = (typeof names)[number]
+  type TextureSource = { image: ImageBitmap | HTMLImageElement | HTMLCanvasElement; tall?: boolean }
   const ready = new Set<Name>(), abort = new AbortController()
+  const loading = new Set<string>()
+  const pending = new Map<Name, TextureSource>()
   const textures = names.map((name, unit) => {
     const texture = gl.createTexture()!
     gl.activeTexture(gl.TEXTURE0 + unit)
@@ -84,48 +86,84 @@ export function makeRenderer(canvas: HTMLCanvasElement, repaint: () => void, fai
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, name === 'relief' ? gl.REPEAT : gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-    gl.uniform1i(u(name), unit)
+    // The desk is sampled only at level zero, even through the glass.
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, name === 'tableTop' ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR)
     return texture
   })
-  let disposed = false, desk: boolean | undefined, wantTall: boolean | undefined
+  let disposed = false, linked = false, desk: boolean | undefined, wantTall: boolean | undefined
   let cssW = 0, cssH = 0, dpr = 0, boardAspect = 1, maps = false
   const size = [2048,1740]
-  one('period', PERIOD)
-  one('stripLength', LENGTH)
-  one('longitude0', CENTRAL)
-  gl.uniform3f(u('crop'), COMPARE.x, COMPARE.y, COMPARE.scale)
-  gl.uniform4f(u('glass'), GLASS.radius, GLASS.halfThickness, GLASS.index, GLASS.height)
-  one('magnifierSize', GLASS.size)
 
-  function upload(name: Name, image: HTMLImageElement | HTMLCanvasElement) {
-    if (disposed) return
+  function linkReady() {
+    if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+      repaint()
+      return false
+    }
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const logs = gl.getAttachedShaders(program)?.map(shader => gl.getShaderInfoLog(shader))
+      fail(new Error(`Print shader: ${gl.getProgramInfoLog(program)} ${logs?.join(' ')}`))
+      return false
+    }
+    gl.useProgram(program)
+    one('period', PERIOD)
+    one('stripLength', LENGTH)
+    one('longitude0', CENTRAL)
+    two('mounting', GLOBE_RADIUS, AXLE)
+    gl.uniform3f(u('crop'), COMPARE.x, COMPARE.y, COMPARE.scale)
+    gl.uniform4f(u('glass'), GLASS.radius, GLASS.halfThickness, GLASS.index, GLASS.height)
+    one('magnifierSize', GLASS.size)
+    linked = true
+    return true
+  }
+
+  function discard(name: Name) {
+    const image = pending.get(name)?.image
+    if (image && 'close' in image) image.close()
+    pending.delete(name)
+  }
+  function upload(name: Name, { image, tall }: TextureSource) {
     const index = names.indexOf(name)
     gl.activeTexture(gl.TEXTURE0 + index)
-    gl.bindTexture(gl.TEXTURE_2D, textures[index])
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-    gl.generateMipmap(gl.TEXTURE_2D)
+    // Until a sampler is needed it shares unit zero with the desk.
+    gl.uniform1i(u(name), index)
+    if (name === 'tableTop') {
+      desk = tall
+      boardAspect = image.width / image.height
+    } else gl.generateMipmap(gl.TEXTURE_2D)
     if (name === 'street' || name === 'alcove') {
       size[index - 1] = image.width
       two('imageLod', Math.log2(size[0]) - .28, Math.log2(size[1] / .4) - .28)
     }
     ready.add(name)
   }
-  async function load(name: Name, url: string, tall?: boolean) {
+  async function decode(url: string) {
+    // An HTMLImageElement can force a second, synchronous WebP decode in
+    // texImage2D. Pass the decoded pixels through unchanged, including alpha.
+    if (typeof createImageBitmap === 'function') {
+      const response = await fetch(url, { signal: abort.signal })
+      if (!response.ok) throw new Error('The print texture could not be loaded')
+      return createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' })
+    }
     const image = new Image()
     image.decoding = 'async'
     image.src = url
+    await image.decode()
+    return image
+  }
+  async function load(name: Name, url: string, tall?: boolean) {
+    if (loading.has(url)) return
+    loading.add(url)
     try {
-      await image.decode()
-      if (disposed || (name === 'tableTop' && wantTall !== tall)) return
-      upload(name, image)
-      if (name === 'tableTop') {
-        desk = tall
-        boardAspect = image.naturalWidth / image.naturalHeight
+      const image = await decode(url)
+      if (disposed || (name === 'tableTop' && wantTall !== tall)) {
+        if ('close' in image) image.close()
+        return
       }
+      pending.set(name, { image, tall })
       repaint()
     } catch (error) { if (!disposed) fail(error) }
+    finally { loading.delete(url) }
   }
   function loadMaps() {
     if (maps) return
@@ -135,13 +173,43 @@ export function makeRenderer(canvas: HTMLCanvasElement, repaint: () => void, fai
       if (!response.ok) throw new Error('The coastline could not be loaded')
       return response.arrayBuffer()
     }).then(bytes => {
-      if (!disposed) { upload('islandMask', coast(bytes)); repaint() }
+      if (!disposed) { pending.set('islandMask', { image: coast(bytes) }); repaint() }
     }).catch(error => { if (!disposed) fail(error) })
+  }
+
+  function canDraw(paper: Frame) {
+    return linked && desk === wantTall && ready.has('tableTop') && ready.has('street') &&
+      ready.has('alcove') && ready.has('fittings') && (!paper.signature || ready.has('autograph')) &&
+      (!paper.globe || (ready.has('relief') && ready.has('islandMask')))
+  }
+  // Consume at most one decoded image per animation frame. Start the motion
+  // clock only after its destination is available, including on direct links.
+  function prepare(target: Frame) {
+    const width = canvas.clientWidth, height = canvas.clientHeight
+    if (disposed || !width || !height || gl.isContextLost()) return false
+    const tall = width / height < .9
+    if (wantTall !== tall) {
+      wantTall = tall
+      discard('tableTop')
+      if (desk !== tall) void load('tableTop', tall ? portrait : table, tall)
+    }
+    if (target.globe) loadMaps()
+    if (target.signature && !ready.has('autograph') && !pending.has('autograph')) {
+      pending.set('autograph', { image: signature() })
+    }
+    if (!linked && !linkReady()) return false
+    if (pending.size) {
+      const [name, source] = pending.entries().next().value!
+      upload(name, source)
+      discard(name)
+      if (pending.size) repaint()
+    }
+    return canDraw(target)
   }
 
   function draw(paper: Frame, pressing = false, forCard = false) {
     const width = canvas.clientWidth, height = canvas.clientHeight
-    if (disposed || !width || !height || gl.isContextLost()) return false
+    if (disposed || !width || !height || gl.isContextLost() || !canDraw(paper)) return false
     const screen = layout(width, height, paper.flat)
     const { angle, tall } = screen
     // MomentCard reserves the bottom of the 1080 × 918 picture for a fade.
@@ -150,14 +218,6 @@ export function makeRenderer(canvas: HTMLCanvasElement, repaint: () => void, fai
     const x = forCard ? (tall ? 540 : 581) : screen.x
     const y = forCard ? 403 : screen.y
     const radius = forCard ? 317 : screen.radius
-    if (wantTall !== tall) {
-      wantTall = tall
-      if (desk !== tall) void load('tableTop', tall ? portrait : table, tall)
-    }
-    if (paper.globe) loadMaps()
-    if (!ready.has('tableTop') || !ready.has('street') || !ready.has('alcove') || !ready.has('fittings')) return false
-    if (paper.globe && (!ready.has('relief') || !ready.has('islandMask'))) return false
-    if (paper.signature && !ready.has('autograph')) upload('autograph', signature())
     const pixelRatio = forCard ? 1 : Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(2600000 / (w * h)))
     if (w !== cssW || h !== cssH || pixelRatio !== dpr) {
       cssW = w
@@ -170,7 +230,7 @@ export function makeRenderer(canvas: HTMLCanvasElement, repaint: () => void, fai
     const { curve, square } = sheetShape(paper.flat, paper.mount)
     const box = outline(curve)
     const fit = Math.min((tall ? 2.082 : 2.102) / box.width, 2 / box.height)
-    const { slope } = join(paper.turns)
+    const { slope, contraction } = join(paper.turns)
     const phase = zoomPhase(paper.zoom, paper.rotate, slope), stop = registerPhase(slope)
     const reg = paper.register
     gl.uniform3f(u('view'), x * dpr, (h - y) * dpr, radius * dpr)
@@ -195,6 +255,8 @@ export function makeRenderer(canvas: HTMLCanvasElement, repaint: () => void, fai
     one('scale', fit)
     one('mid', box.center)
     one('bend', curve)
+    const halfAngle = curve * Math.PI
+    gl.uniform4f(u('foldArc'), Math.exp(-curve * LENGTH), Math.cos(halfAngle), Math.sin(halfAngle), 1 / (fit * contraction))
     one('square', square)
     one('touch', pressing ? 1 : 0)
     one('plate', reg)
@@ -206,8 +268,15 @@ export function makeRenderer(canvas: HTMLCanvasElement, repaint: () => void, fai
     if (paper.globe) {
       two('island', paper.island.re, paper.island.im)
       one('focus', paper.focus)
-      one('meridian', clamp(paper.peel / SLIT_END))
-      one('opening', clamp((paper.peel - SLIT_END) / (1 - SLIT_END)))
+      const cut = clamp(paper.peel / SLIT_END)
+      const opening = clamp((paper.peel - SLIT_END) / (1 - SLIT_END))
+      const view = globeView(cut, opening)
+      const tool = bladeAt(cut, view)
+      one('meridian', cut)
+      one('opening', opening)
+      one('viewLongitude', view.longitude)
+      gl.uniform4f(u('bearing'), view.sinGap, view.cosGap, view.sinTilt, view.cosTilt)
+      gl.uniform4f(u('blade'), tool.x, tool.y, tool.dx, tool.dy)
     }
 
     const { x: hx, y: hy, lift, visibility, shaft } = lensPose(paper, screen)
@@ -221,15 +290,18 @@ export function makeRenderer(canvas: HTMLCanvasElement, repaint: () => void, fai
   void load('alcove', alcove)
   void load('fittings', tools)
   return {
-    draw, loadMaps,
+    draw, prepare,
     capture(saved: Frame, visible: Frame) {
       if (!draw(saved, false, true)) return null
       try { return canvas.toDataURL('image/jpeg', .96) }
       finally { draw(visible) }
     },
     dispose() {
+      if (disposed) return
       disposed = true
       abort.abort()
+      for (const name of pending.keys()) discard(name)
+      if (gl.isContextLost()) return
       for (const texture of textures) gl.deleteTexture(texture)
       gl.deleteProgram(program)
     },
