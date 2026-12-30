@@ -47,6 +47,8 @@ export default defineConfig({
   build: {
     outDir: process.env.APP_RUNTIME_OUT,
     emptyOutDir: true,
+    // Which built file belongs to which world: read and removed by the export script.
+    manifest: true,
     target: ['chrome107', 'safari16.4'],
     reportCompressedSize: false,
     // As on the website: a world's data stays a file of its own.

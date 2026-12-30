@@ -1,11 +1,13 @@
 /**
  * Writes what the native screens need to know about each world: src/generated/worlds.ts and the small covers in
- * assets/worlds/. Everything comes from the website's catalogue and covers; nothing here is written by hand.
+ * assets/worlds/. Everything comes from the website's catalogue, notes and covers; nothing here is written by hand.
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
-import { app, BRIDGE_VERSION, commit, readJson, readPack, readWorld, site } from './lib/pack.mjs'
+import { creditsOf } from './lib/credits.mjs'
+import { app, BRIDGE_VERSION, commit, readJson, readNames, readPack, sha256, site } from './lib/pack.mjs'
 
 const covers = path.join(app, 'assets/worlds'), generated = path.join(app, 'src/generated')
 
@@ -18,52 +20,90 @@ async function cut(source, target, width, height, focus) {
     .resize(width, height).webp({ quality: 80, smartSubsample: true, effort: 6 }).toFile(target)
 }
 
-export async function writeCatalog() {
-  const pack = readPack(), credits = readJson(path.join(app, 'credits.json'))
-  await rm(covers, { recursive: true, force: true })
+/** Cutting 176 pictures takes a while, so only the ones whose cover or focus changed are cut again. */
+async function cutCovers(worlds) {
   await mkdir(covers, { recursive: true })
+  const noteFile = path.join(covers, '.made.json'), before = existsSync(noteFile) ? readJson(noteFile) : {}, now = {}
+  const recipe = sha256(await readFile(import.meta.filename))
+  for (const { id, focus, world } of worlds) {
+    const tall = path.join(site, 'public', world.posterMobile), wide = path.join(site, 'public', world.poster)
+    now[id] = sha256(`${recipe} ${focus} ${sha256(await readFile(tall))} ${sha256(await readFile(wide))}`)
+    if (before[id] === now[id]) continue
+    await cut(tall, path.join(covers, `${id}-tall.webp`), 600, 800, focus)
+    await sharp(wide).resize(1040, 650).webp({ quality: 80, smartSubsample: true, effort: 6 }).toFile(path.join(covers, `${id}-wide.webp`))
+  }
+  for (const name of await readdir(covers)) if (name.endsWith('.webp') && !now[name.replace(/-(?:tall|wide)\.webp$/u, '')]) await rm(path.join(covers, name))
+  await writeFile(noteFile, JSON.stringify(now))
+}
+
+/**
+ * The notes are written for whoever builds a world. credits.json says the same in one short line for whoever reads the
+ * app, or null where a note names nothing that came from outside. A note that is new or has changed is shown as it
+ * stands until somebody shortens it, so nobody's name can go missing.
+ */
+function shortened(credits, words, missing) {
+  const said = new Map()
+  for (const { text, license, url } of credits) {
+    const key = sha256(text).slice(0, 10), own = words[key]
+    if (own === null) continue
+    if (!own && /\p{Script=Han}/u.test(text)) missing.set(key, text)
+    const zh = own?.zh ?? text
+    said.set(zh, { zh, en: own?.en ?? text, license: own?.license ?? license.replace('公有领域', 'Public domain').replace(/^[Pp]ublic domain$/u, 'Public domain').replace(/版权限制|可自由使用|^NASA .*/u, 'Public domain').replace(/^CC-?BY/u, 'CC BY'), url })
+  }
+  return [...said.values()]
+}
+
+export async function writeCatalog(pack, needs) {
+  const { shortNames, worldKeywords } = await readNames(), shorter = readJson(path.join(app, 'credits.json')), missing = new Map()
+  const ids = new Set(pack.worlds.map(({ id }) => id))
   await mkdir(generated, { recursive: true })
-  const list = []
-  for (const { id, focus } of pack.worlds) {
-    const world = await readWorld(id), en = world.translations.en
-    await cut(path.join(site, 'public', world.posterMobile), path.join(covers, `${id}-tall.webp`), 600, 800, focus)
-    // The wide covers keep their subject right of the middle, clear of the words on the website.
+  await cutCovers(pack.worlds)
+  const list = pack.worlds.map(({ id, field, world }) => {
+    const en = world.translations.en, short = (title, poster) => (poster && poster.length < title.length ? poster : title)
     const [x] = (world.posterPosition ?? '50% 50%').split(' ').map(Number.parseFloat)
-    await sharp(path.join(site, 'public', world.poster)).resize(1040, 650).webp({ quality: 80, smartSubsample: true, effort: 6 }).toFile(path.join(covers, `${id}-wide.webp`))
-    list.push(`  {
-    id: ${JSON.stringify(id)},
-    accent: ${JSON.stringify(world.accent)},
-    title: ${JSON.stringify({ zh: world.title, en: en.title })},
+    const files = (needs[id] ?? []).filter((name) => /^assets\/[^/]+\//u.test(name) && !name.startsWith('assets/posters/')).map((name) => `/${name}`)
+    return `  {
+    id: ${JSON.stringify(id)}, field: ${JSON.stringify(field)}, graphic: ${world.graphic === true},
+    name: ${JSON.stringify(shortNames[id] ?? { zh: short(world.title, world.posterTitle), en: short(en.title, en.posterTitle) })},
     question: ${JSON.stringify({ zh: world.question, en: en.question })},
-    hook: ${JSON.stringify({ zh: world.posterHook, en: en.posterHook })},
-    topic: ${JSON.stringify({ zh: world.topicLabel, en: en.topicLabel })},
-    seconds: ${world.duration},
+    search: ${JSON.stringify([world.title, world.posterTitle, world.topicLabel, en.title, en.posterTitle, en.topicLabel, worldKeywords[id] ?? ''].join(' ').toLowerCase())},
     focusX: ${(x || 50) / 100},
     poster: ${JSON.stringify({ tall: world.posterMobile, wide: world.poster })},
     cover: { tall: require('../../assets/worlds/${id}-tall.webp'), wide: require('../../assets/worlds/${id}-wide.webp') },
     made: ${JSON.stringify({ zh: world.posterSource, en: en.posterSource })},
-    credits: ${JSON.stringify(credits[id] ?? [])},
+    credits: ${JSON.stringify(shortened(creditsOf(id, files, ids), shorter, missing))},
     sources: ${JSON.stringify(world.sources.map(({ label, labelEn, url }) => ({ zh: label, en: labelEn, url })))},
-  }`)
-  }
-  const { worlds: _, $comment: __, ...about } = pack
+  }`
+  })
+  // The large picture changes every day and every subject takes its turn: first the best of each shelf, then the next.
+  const calm = new Set(pack.worlds.filter(({ world }) => !world.graphic).map(({ id }) => id))
+  const turns = pack.shelves.map((shelf) => shelf.worlds.slice(0, 5).filter((id) => calm.has(id)))
+  const leads = [...new Set([0, 1, 2, 3, 4].flatMap((turn) => turns.flatMap((shelf) => shelf[turn] ?? [])))]
   await writeFile(path.join(generated, 'worlds.ts'), `// Written by scripts/catalog.mjs. Do not edit.
 import type { Shelf, World } from '../data/types'
 
-export const pack = ${JSON.stringify({ id: about.id, version: about.version, title: about.title, bridgeVersion: BRIDGE_VERSION, commit: commit() })}
+export const pack = ${JSON.stringify({ id: pack.id, version: pack.version, bridgeVersion: BRIDGE_VERSION, commit: commit() })}
 
 export const worlds: World[] = [
 ${list.join(',\n')},
 ]
 
-export const shelves: Shelf[] = ${JSON.stringify(about.shelves, null, 2)}
+export const shelves: Shelf[] = ${JSON.stringify(pack.shelves, null, 2)}
+
+/** All of them, in the order of the website's wall. */
+export const wall: string[] = ${JSON.stringify(pack.wall)}
+
+/** Worlds that take turns as the large picture on the home page. */
+export const leads: string[] = ${JSON.stringify(leads)}
 `)
   const notices = await readFile(path.join(app, 'NOTICES.txt'), 'utf8')
   await writeFile(path.join(generated, 'notices.ts'), `// Written by scripts/catalog.mjs from NOTICES.txt.\nexport const notices = ${JSON.stringify(notices.trim())}\n`)
-  return pack
+  if (missing.size) console.log(`${missing.size} notes have no short line in credits.json yet and are shown as they stand:\n  ${[...missing].map((one) => one.join('  ')).join('\n  ')}`)
 }
 
 if (import.meta.main) {
-  const pack = await writeCatalog()
+  const pack = await readPack(), needs = path.join(app, 'runtime-dist/needs.json')
+  if (!existsSync(needs)) throw new Error('Run pnpm runtime first: it finds out which files each world uses.')
+  await writeCatalog(pack, readJson(needs))
   console.log(`Catalogue written for ${pack.worlds.length} worlds.`)
 }
