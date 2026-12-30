@@ -1,6 +1,7 @@
 /** Mix short recordings in real time. Only the two archive voices have an
  * absolute tape position. The three beds can run at their natural speed even
  * at quarter speed. */
+import { haptic } from '~/lib/app-bridge'
 import { generateEffect, type ReturnBed, type ReturnSound } from './return-sound'
 import { continuous, cuesBetween, hardware, launchEnd, lunarApproach, type Cue, type Mix, type Voice } from './soundscape'
 
@@ -151,6 +152,7 @@ export class VoyageSound {
   }
 
   private shot = ([cue, volume, rate = 1, pan]: Cue) => {
+    if (cue === 'contact' || cue === 'latch') haptic(cue === 'contact' ? 'thud' : 'tap', volume + 0.3)
     const special = cue === 'cloth' || cue === 'water'
     const data = special ? this.effect(cue) : this.clips.get('hardware')
     if (!data || !this.enabled || !this.bus) return

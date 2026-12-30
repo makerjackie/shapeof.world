@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { clamp, DESIGN, ROWS } from './model'
@@ -189,6 +190,7 @@ export class Rattle {
 		}
 	}
 	step(before: number, angle: number, speed: number) {
+		if (seat(before) !== seat(angle)) haptic('tick', 0.3 + Math.abs(speed) / 5)
 		const c = this.context
 		if (!c || this.blocked() || c.state !== 'running' || seat(before) === seat(angle)) return
 		if (c.currentTime - this.last < 0.044 || this.notes.size >= 5) return

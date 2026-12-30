@@ -1,4 +1,5 @@
 /** Sound made on the spot, no recordings: a note for every power of ten, deeper the wider the view, and a breath of wind while flying. */
+import { haptic } from '~/lib/app-bridge'
 import { DECADES, LOW } from './axis'
 
 const SCALE = [0, 2, 4, 7, 9]
@@ -28,6 +29,7 @@ export class Sound {
   }
   /** One page turned. */
   step(power: number, speed: number) {
+    haptic('tick', 0.6)
     const c = this.context; if (!c || !this.master || c.state !== 'running' || c.currentTime < this.rung) return
     this.rung = c.currentTime + 0.055; const i = Math.round((1 - (power - LOW) / DECADES) * 16), f = 98 * 2 ** (Math.floor(i / 5) + SCALE[i % 5] / 12), t = c.currentTime, loud = 0.30 / (1 + Math.max(speed - 1, 0) * 0.5), long = 1.5 + 1.6 * (1 - i / 16)
     for (const [k, v, l] of [[1, 1, 1], [2.004, 0.34, 0.6], [3.01, 0.12, 0.35], [5.4, 0.05, 0.12]] as const) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0002, t + long * l); o.connect(g).connect(this.master); o.start(t); o.stop(t + long * l + 0.05) }

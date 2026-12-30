@@ -707,31 +707,31 @@
     "poster": "/assets/posters/complex-mapping.webp",
     "posterMobile": "/assets/posters/mobile/complex-mapping.webp",
     "posterDesktop": "/assets/posters/desktop/complex-mapping.webp",
-    "title": "复变函数的曲面",
-    "posterTitle": "复指数，也有波峰与波谷",
-    "posterHook": "沿虚数方向，指数函数的实部不断起伏。沿实数方向，振幅指数增长，平缓的线网逐渐升成高峰、降成深谷。",
-    "question": "实数里的正弦波有界，到了复数里为什么越长越高？",
-    "topicLabel": "复分析",
+    "title": "画里的人在看这幅画",
+    "posterTitle": "这条街，怎么走进了自己里面？",
+    "posterHook": "河边有间画铺，墙上挂着一幅画。画里是同一条河，同一间画铺。",
+    "question": "这条街，怎么走进了自己里面？",
+    "topicLabel": "复变函数",
     "translations": {
       "en": {
-        "title": "The surfaces of complex functions",
-        "posterTitle": "The exponential has peaks and valleys",
-        "posterHook": "Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.",
-        "question": "Why does a bounded sine wave grow without bound when its input becomes complex?",
-        "topicLabel": "Complex analysis"
+        "title": "A print inside itself",
+        "posterTitle": "How did this street get inside itself?",
+        "posterHook": "A print hangs in a shop beside a canal. Look closer and you’ll see the same canal and the same shop.",
+        "question": "How did this street get inside itself?",
+        "topicLabel": "Complex functions"
       }
     },
     "primaryCategoryId": "works",
     "additionalCategoryIds": [
-      "math-signals"
+      "beautiful-math"
     ],
     "renderer": "complex-mapping",
     "runtime": "scene-3d",
     "difficulty": "standard",
-    "duration": 420,
+    "duration": 180,
     "evidence": "modeled",
-    "accent": "#5eead4",
-    "posterPosition": "50% 50%"
+    "accent": "#ff995d",
+    "posterPosition": "65% 48%"
   },
   {
     "id": "earth-spin-orbit",
@@ -2575,5 +2575,63 @@
     "evidence": "modeled",
     "accent": "#ffc05d",
     "posterPosition": "62% 50%"
+  },
+  {
+    "id": "bee-swarm",
+    "index": "89",
+    "poster": "/assets/posters/bee-swarm.webp",
+    "posterMobile": "/assets/posters/mobile/bee-swarm.webp",
+    "posterDesktop": "/assets/posters/desktop/bee-swarm.webp",
+    "title": "一群蜂要搬家",
+    "posterTitle": "一群蜂要搬家",
+    "posterHook": "一万只蜜蜂，谁来选新家？",
+    "question": "一万只蜂要搬家，谁说了算？",
+    "topicLabel": "蜂群选址",
+    "translations": {
+      "en": {
+        "title": "A swarm on the move",
+        "posterTitle": "A swarm on the move",
+        "posterHook": "Ten thousand bees. Who picks their new home?",
+        "question": "Ten thousand bees need a home. Who decides?",
+        "topicLabel": "How swarms choose a home"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "bee-swarm",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 69,
+    "evidence": "modeled",
+    "accent": "#ffbe55",
+    "posterPosition": "68% 50%"
+  },
+  {
+    "id": "tunnel-shield",
+    "index": "90",
+    "poster": "/assets/posters/tunnel-shield.webp",
+    "posterMobile": "/assets/posters/mobile/tunnel-shield.webp",
+    "posterDesktop": "/assets/posters/desktop/tunnel-shield.webp",
+    "title": "在城市底下挖一条路",
+    "posterTitle": "在城市底下挖一条路",
+    "posterHook": "早点摊下，六米多高的刀盘正在转。",
+    "question": "地铁从楼底下挖过去，楼怎么不塌？",
+    "topicLabel": "盾构隧道",
+    "translations": {
+      "en": {
+        "title": "Tunnelling beneath the city",
+        "posterTitle": "Tunnelling beneath the city",
+        "posterHook": "Under a breakfast stall, a steel wheel over six metres across turns slowly.",
+        "question": "How do you dig a subway without the street sinking?",
+        "topicLabel": "Shield tunnelling"
+      }
+    },
+    "primaryCategoryId": "computing-engineering",
+    "renderer": "tunnel-shield",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 100,
+    "evidence": "modeled",
+    "accent": "#ffb04a",
+    "posterPosition": "68% 56%"
   }
 ]

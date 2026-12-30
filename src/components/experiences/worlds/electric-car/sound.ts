@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { CAR, type CarState } from './model'
@@ -183,6 +184,7 @@ class CarSound {
 	}
 
 	hit(kind: Impact) {
+		haptic(kind === 'bag' || kind === 'plug' ? 'thud' : kind === 'tick' ? 'tick' : 'tap')
 		const c = this.context, b = this.bus
 		if (!b || !c || c.state !== 'running' || this.paused || blocked() || c.currentTime - this.lastHit < .065) return
 		this.lastHit = c.currentTime

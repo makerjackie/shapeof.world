@@ -169,6 +169,9 @@
   outline-offset: 2px;
 }
 .home-wall-all {
+  grid-column: span var(--rest-11, 1);
+  aspect-ratio: auto;
+  min-block-size: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -182,11 +185,12 @@
 
 @media (max-width: 1120px) {
   .home-wall-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .home-wall-all { grid-column: span var(--rest-8, 1); }
 }
 @media (max-width: 720px) {
   .home-wall-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .home-tile, .home-wall-all { border-radius: 5px; }
-  .home-wall-all { font-size: var(--home-type-label); }
+  .home-wall-all { grid-column: span var(--rest-4, 1); font-size: var(--home-type-label); }
   .home-landing.home-page > .home-wall .home-section-head h2 { font-size: var(--home-type-card-title); text-wrap: balance; }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -101,7 +101,8 @@ export class Mountain {
     this.resize()
     const { size, picture } = noisePicture(), grain = new THREE.DataTexture(Uint16Array.from(picture, v => THREE.DataUtils.toHalfFloat(v)), size, size, THREE.RGFormat, THREE.HalfFloatType)
     grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.magFilter = grain.minFilter = THREE.LinearFilter; grain.needsUpdate = true; this.uniforms.uNoise.value = grain
-    const [w, h] = small ? [256, 384] : [512, 768]
+    // All species stand side by side in one picture, and some phones and tablets take none wider than 4096.
+    const w = Math.min(small ? 256 : 512, Math.floor(this.renderer.capabilities.maxTextureSize / SPECIES.length / 16) * 16), h = w * 1.5
     const album = this.album = new Album(this.renderer, SPECIES.length, VARIANTS, w, h, SIDE)
     for (const [column, species] of SPECIES.entries()) for (let row = 0; row < VARIANTS; row++) {
       album.add(grow(species, row, small ? .7 : 1, SIDE), column, row, PAINT[species]); await pause(); if (this.gone) return

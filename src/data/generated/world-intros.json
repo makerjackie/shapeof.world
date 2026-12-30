@@ -3037,6 +3037,88 @@
         "origin": "ai-prototype"
       }
     },
+    "tunnel-shield": {
+      "question": {
+        "zh": "地铁从楼底下挖过去，楼怎么不塌？",
+        "en": "How do you dig a subway without the street sinking?"
+      },
+      "hook": {
+        "zh": "从一碗豆浆往下看，转动刀盘，调一调出土的快慢，再亲手砌一圈隧道。",
+        "en": "Look beneath a bowl of soy milk. Turn the cutterhead, change how fast soil comes out and build a ring of tunnel wall."
+      },
+      "payoff": {
+        "zh": "前面，挖下来的土顶住土层。后面，油缸推着刚砌好的墙，让盾构机往前走。",
+        "en": "Soil inside the machine holds back the ground ahead. The machine moves forward by pushing against the newest ring of the tunnel wall."
+      },
+      "topicLabel": {
+        "zh": "盾构隧道",
+        "en": "Shield tunnelling"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "这台机器有多大",
+            "en": "How big is the machine?"
+          },
+          "body": {
+            "zh": "这台土压平衡盾构直径约 6.5 米。尺寸和转速取自几个地铁工程。为看清机器，把头顶的土画薄了。",
+            "en": "This machine is about 6.5 metres across. Its size and speed come from several subway projects. The layer of soil above the machine is drawn thinner so both fit in the picture."
+          }
+        },
+        {
+          "label": {
+            "zh": "地面动了多少",
+            "en": "Surface movement"
+          },
+          "body": {
+            "zh": "根据多运走的土量，估算街面会下沉多少。地面鼓起的幅度只作示意。拖动时可以比较不同的出土速度，实际沉下去的地面不会自动回来。",
+            "en": "We estimate how far the street sinks from the extra soil taken out. The rise is illustrative. Each speed shows a separate case. Changing the speed cannot lift ground that has already sunk."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "砂砾地层盾构实测，2022",
+            "en": "Field measurements in gravel, 2022"
+          },
+          "url": "https://doi.org/10.3390/app122010553",
+          "note": {
+            "zh": "盾构外径 6.48 米，管片环宽 1.2 米。",
+            "en": "Shield diameter 6.48 m, lining ring width 1.2 m."
+          }
+        },
+        {
+          "label": {
+            "zh": "富水砂层盾构掘进记录，2019",
+            "en": "Tunnelling in waterlogged sand, 2019"
+          },
+          "url": "https://xuebao.sit.edu.cn/article/doi/10.3969/j.issn.2096-3424.2019.02.010",
+          "note": {
+            "zh": "刀盘每分钟约转 1.3 圈。",
+            "en": "The cutterhead turned about 1.3 times a minute."
+          }
+        },
+        {
+          "label": {
+            "zh": "机械化掘进的几种方法",
+            "en": "Methods of mechanised tunnelling"
+          },
+          "url": "https://tunnel.ita-aites.org/en/56-english-website/how-to-go-undeground/construction-methods/mechanized-tunnelling"
+        },
+        {
+          "label": {
+            "zh": "怎样估算隧道上方的沉降",
+            "en": "Estimating settlement above a tunnel"
+          },
+          "url": "https://www.issmge.org/uploads/publications/1/120/ICSMGE_2022-206.pdf"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "turbofan-engine": {
       "question": {
         "zh": "这么大的风扇，里面到底在烧什么？",
@@ -8106,6 +8188,174 @@
             "zh": "第 16 到 21 页和第 27 页。一件公平贸易棉 T 恤从印度蒂鲁普尔的工厂到商店的逐项报价，以及工资涨到 Asia Floor Wage 后的两种算法。",
             "en": "Pages 16 to 21 and 27. The itemised price of one Fairtrade cotton T-shirt from a factory in Tirupur, India, to the shop, and two ways of costing a rise to the Asia Floor Wage."
           }
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
+    "bee-swarm": {
+      "question": {
+        "zh": "一万只蜂要搬家，谁说了算？",
+        "en": "Ten thousand bees need a home. Who decides?"
+      },
+      "hook": {
+        "zh": "跟着侦察蜂穿过果园，量一量橡树里的洞。回到蜂团，她会把路跳给大家看。",
+        "en": "Follow a scout through an orchard and explore a hollow oak. Back at the swarm, she shows the way with a dance."
+      },
+      "payoff": {
+        "zh": "侦察蜂一起选新家。哪个树洞内外先聚起二三十只侦察蜂，蜂群就准备搬去那里。蜂王也跟着走。",
+        "en": "The scouts choose together. Once about 20 to 30 gather at one hollow, the swarm gets ready to move there. Even the queen follows."
+      },
+      "topicLabel": {
+        "zh": "蜂群选址",
+        "en": "How swarms choose a home"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "看她往哪边跳",
+            "en": "Which way is she dancing?"
+          },
+          "body": {
+            "zh": "在蜂团背阴的一面，往上跳就是朝太阳飞。她往上偏右多少，出发时就从太阳的方向往右偏多少。每趟略有出入，要多看几趟。",
+            "en": "On the shaded side of the swarm, straight up means towards the sun. If she waggles to the right of straight up, turn the same angle to the right of the sun. Watch a few runs. They vary a little."
+          }
+        },
+        {
+          "label": {
+            "zh": "看她摇多久",
+            "en": "How far is it?"
+          },
+          "body": {
+            "zh": "只看她一边直跑一边摇的那段。摇得越久，路越远。这里用采食蜂的实测数据估算时间。换一只蜂或一片地，时间都可能变。",
+            "en": "Time just the straight part of the dance. A longer waggle means a longer flight. We estimated the times from measurements of bees looking for food. They vary from bee to bee and with the landscape."
+          }
+        },
+        {
+          "label": {
+            "zh": "去树洞数蜂",
+            "en": "Count scouts at the hollow"
+          },
+          "body": {
+            "zh": "同一个树洞内外同时聚起二三十只侦察蜂，就可能有蜂飞回去发出笛声，催同伴暖身。这时还可能有蜂在为别处跳舞。实验中只数巢箱外面的蜂，看到的数量会少一些。",
+            "en": "When about 20 to 30 scouts gather in and around a single hollow, some may fly back and make a piping sound. The swarm starts to warm up. Bees may still be dancing for other sites. Experiments that counted only the scouts outside a nest box found fewer bees."
+          }
+        },
+        {
+          "label": {
+            "zh": "早些走，还是再等等？",
+            "en": "Leave early or wait?"
+          },
+          "body": {
+            "zh": "小洞口更受欢迎。侦察蜂会带同伴去看，也会改主意，还会叫别的蜂停下舞步。我们用同一批模拟比较四种等法，看哪种等得短，哪种选错得少。野外的结果会不一样。",
+            "en": "Scouts tend to prefer a small entrance. They bring others to see it. They can change their minds or signal other dancers to stop. We tested four ways to decide when to leave. For each, we tracked waits and mistakes in the same 100 simulations. Real swarms vary."
+          }
+        },
+        {
+          "label": {
+            "zh": "画面与声音",
+            "en": "Images and sound"
+          },
+          "body": {
+            "zh": "背景是电脑生成的。我们做了三维工蜂，放大了近处的蜂，缩短了飞行和暖身时间。蜂声和环境音由 OpenAI Sound 生成，再由我们剪辑调音。这里可以拨开蜂团，遇到真蜂群请保持距离。",
+            "en": "The backgrounds are computer-generated. We built the bees in 3D, enlarged those close to the camera and sped up the flights and warm-up. We edited the bee and orchard sounds generated with OpenAI Sound. You can part the bees here. Keep your distance from a real swarm."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Seeley（1977），侦察蜂怎样量树洞",
+            "en": "Seeley (1977), Measurement of nest cavity volume by the honey bee"
+          },
+          "url": "https://doi.org/10.1007/BF00361902"
+        },
+        {
+          "label": {
+            "zh": "Seeley 与 Morse（1978），怎样的洞适合筑巢",
+            "en": "Seeley and Morse (1978), Nest site selection by the honey bee"
+          },
+          "url": "https://doi.org/10.1007/BF02224297"
+        },
+        {
+          "label": {
+            "zh": "Seeley 等（2012），停止信号怎样影响选择",
+            "en": "Seeley et al. (2012), Stop signals and cross-inhibition"
+          },
+          "url": "https://doi.org/10.1126/science.1210361"
+        },
+        {
+          "label": {
+            "zh": "Pais 等（2013），两个巢址之间的选择",
+            "en": "Pais et al. (2013), Modelling a choice between two nests"
+          },
+          "url": "https://doi.org/10.1371/journal.pone.0073216"
+        },
+        {
+          "label": {
+            "zh": "Seeley 与 Tautz（2001），鸣管和起飞前的预热",
+            "en": "Seeley and Tautz (2001), Worker piping and warming up for flight"
+          },
+          "url": "https://pubmed.ncbi.nlm.nih.gov/11763965/"
+        },
+        {
+          "label": {
+            "zh": "Seeley（2025），在场的侦察蜂有多少",
+            "en": "Seeley (2025), Consensus or quorum?"
+          },
+          "url": "https://www.beelistener.co.uk/swarms/consensus-or-quorum-by-tom-seeley/"
+        },
+        {
+          "label": {
+            "zh": "Seeley 与 Visscher（2004），侦察蜂怎样知道够数了",
+            "en": "Seeley and Visscher (2004), Quorum sensing during nest-site selection by honeybee swarms"
+          },
+          "url": "https://doi.org/10.1007/s00265-004-0814-5",
+          "note": {
+            "zh": "把侦察蜂分散到五个巢箱，蜂群就晚些开始准备起飞。",
+            "en": "Splitting scouts among five boxes delayed the preparations for flight."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kohl 与 Rutschmann（2021），路程和摇摆时长",
+            "en": "Kohl and Rutschmann (2021), Distance and waggle duration"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8029670/",
+          "note": {
+            "zh": "直跑和绕回的时间分别按表 2 计算。",
+            "en": "Table 2 gives separate fits for the waggle run and the return."
+          }
+        },
+        {
+          "label": {
+            "zh": "Landgraf 等（2011），舞步的录像测量",
+            "en": "Landgraf et al. (2011), Measuring the waggle dance on film"
+          },
+          "url": "https://doi.org/10.1371/journal.pone.0021354"
+        },
+        {
+          "label": {
+            "zh": "Tanner 与 Visscher（2010），舞蹈方向的偏差",
+            "en": "Tanner and Visscher (2010), Scatter in honey bee dances"
+          },
+          "url": "https://doi.org/10.1007/s00265-010-0922-3"
+        },
+        {
+          "label": {
+            "zh": "Peters 等（2022），蜂团的形态",
+            "en": "Peters et al. (2022), How swarm clusters change shape"
+          },
+          "url": "https://doi.org/10.1242/jeb.242234"
+        },
+        {
+          "label": {
+            "zh": "Schultz 等（2008），飞行中的蜂群怎样认路",
+            "en": "Schultz et al. (2008), Flight guidance in honeybee swarms"
+          },
+          "url": "https://pubmed.ncbi.nlm.nih.gov/18840663/"
         }
       ],
       "provenance": {
@@ -13518,65 +13768,110 @@
     },
     "complex-mapping": {
       "question": {
-        "zh": "实数里的正弦波有界，到了复数里为什么越长越高？",
-        "en": "Why does a bounded sine wave grow without bound when its input becomes complex?"
+        "zh": "这条街，怎么走进了自己里面？",
+        "en": "How did this street get inside itself?"
       },
       "hook": {
-        "zh": "一条熟悉的函数曲线沿虚数方向展开，变成可以转动的彩色线网。正弦的波峰向两侧升高，指数的一侧平缓、一侧陡峭，倒数在原点附近急剧起伏。切换实部、虚部与模长，看同一个复数结果的不同侧面。",
-        "en": "A familiar curve unfolds along the imaginary direction into a colored mesh you can rotate. Sine grows taller on both sides, the exponential rises steeply on one side, and the reciprocal bends sharply near the origin. Switch between real part, imaginary part and magnitude to see different aspects of the same complex output."
+        "zh": "沿着红灯笼走进画铺。把墙上的画剪开、摊平，错开一格再卷回去。",
+        "en": "Follow the red lanterns into a print shop. Cut open the print, unroll it, then shift the pattern one lantern along and roll it up again."
       },
       "payoff": {
-        "zh": "复变函数的输入和输出都各有两个实数分量，因此完整图像需要四个实数维度。这里用底面的两个方向表示输入 z=x+iy，高度选择输出的实部、虚部或模长，色相表示输出的辐角。正弦函数的实部是 sin(x)cosh(y)：在 y=0 时就是普通正弦波，离开实数轴后，cosh(y) 让波峰和波谷同时放大。平面映射模式则把输入网格逐点送到输出位置；例如 e^z 把竖线变成圆、横线变成射线。",
-        "en": "A complex function has two real input coordinates and two real output coordinates, so its full graph needs four real dimensions. Here the base represents the input z=x+iy, height shows the real part, imaginary part or magnitude of the output, and hue shows its argument. The real part of sine is sin(x)cosh(y): at y=0 it is the familiar sine wave, while cosh(y) amplifies its peaks and valleys away from the real axis. Plane mapping instead moves each input grid point to its output position: e^z maps vertical lines to circles and horizontal lines to rays."
+        "zh": "画铺里挂着整条街的缩影。摊平时，越靠近画心的地方拉得越开，大大小小的灯笼变得一样大。把纸带斜一下，让这盏灯笼的上半截接上隔壁那盏的下半截，卷回去，街道就转进了自己里面。",
+        "en": "The whole street hangs in miniature in the shop. As the print unrolls, the paper stretches most near the centre, until all the lanterns are the same size. Tilt the strip so the top of one lantern meets the bottom of its neighbour. Roll it up and the street spirals into itself."
       },
       "topicLabel": {
-        "zh": "复分析",
-        "en": "Complex analysis"
+        "zh": "复变函数",
+        "en": "Complex functions"
       },
       "evidence": "modeled",
-      "fieldNotes": [],
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "同一扇窗",
+            "en": "The same window"
+          },
+          "body": {
+            "zh": "在这幅江南街景里，墙上的小画只有整幅画的六分之一宽。放大六倍，就又回到了窗边。纸角的公式写的是这条街错开两格卷起来的样子。",
+            "en": "In this canal scene, the print on the wall is one sixth as wide as the whole picture. Zoom in by a factor of six and you’re back at the window. The formula in the corner describes the spiral you get by shifting the pattern two lanterns along."
+          }
+        },
+        {
+          "label": {
+            "zh": "埃舍尔的留白",
+            "en": "The space Escher left"
+          },
+          "body": {
+            "zh": "1956 年，埃舍尔在石版画《画廊》中央的空白处签了名。2002 年，莱顿大学的数学家和画师一起给出了一种补法。原作仍然留白。这里的老街是我们另画的。",
+            "en": "In 1956, M. C. Escher signed the white space at the centre of his lithograph Print Gallery. In 2002, a team of mathematicians and artists at Leiden showed one way to fill it. The original still has that space. We drew a new street for this print."
+          }
+        },
+        {
+          "label": {
+            "zh": "地图为什么会变形？",
+            "en": "Why do maps distort size?"
+          },
+          "body": {
+            "zh": "把地球摊成墨卡托地图，越靠近两极，东西方向拉得越宽。为了保住路口的角度，南北方向也要拉长同样的倍数。拖动格陵兰时，岛在球面上的面积始终没变。",
+            "en": "On a Mercator map, the closer you get to a pole, the more the land stretches from east to west. To keep angles intact, the map stretches just as much from north to south. Greenland keeps the same area on the globe wherever you drag it."
+          }
+        }
+      ],
       "sources": [
         {
           "label": {
-            "zh": "NIST DLMF §25.2 · 黎曼 ζ 函数的定义、解析延拓与 z=1 处的单极点",
-            "en": "NIST DLMF §25.2 · Riemann zeta: definition, analytic continuation and its simple pole at z=1"
+            "zh": "de Smit 与 Lenstra（2003）· 埃舍尔《画廊》的数学结构",
+            "en": "de Smit and Lenstra (2003) · The Mathematical Structure of Escher’s Print Gallery"
           },
-          "url": "https://dlmf.nist.gov/25.2"
+          "url": "https://pub.math.leidenuniv.nl/~smitbde/papers/2003-de_smit-lenstra-escher.pdf"
         },
         {
           "label": {
-            "zh": "ζ 视图边界：数值近似显示 Re z ∈ [−4,4]、Im z ∈ [−18,18]；虚数轴绘图长度缩至 1/3，高度不压缩。白线是 Re z=1/2，并不表示整条线都是零点",
-            "en": "Zeta view limits: a numerical approximation over Re z ∈ [−4,4], Im z ∈ [−18,18]. The imaginary axis is drawn at one-third scale; height is not compressed. The white line is Re z=1/2; it is not a line of zeros"
+            "zh": "莱顿大学 · 埃舍尔与画中画效应",
+            "en": "Leiden University · Escher and the Droste effect"
           },
-          "url": "https://dlmf.nist.gov/25.10"
+          "url": "https://pub.math.leidenuniv.nl/~smitbde/escherdroste/"
         },
         {
           "label": {
-            "zh": "MIT 18.04 · Topic 2 — 解析函数：复指数与三角函数",
-            "en": "MIT 18.04 · Topic 2 — Analytic functions: complex exponentials and trigonometric functions"
+            "zh": "莱顿大学数学研究所 · 2002 年补图公告",
+            "en": "Leiden Mathematical Institute · Announcement of the reconstruction in 2002"
           },
-          "url": "https://ocw.mit.edu/courses/18-04-complex-variables-with-applications-spring-2018/resources/mit18_04s18_topic2/"
+          "url": "https://pub.math.leidenuniv.nl/~evertsejh/n2002-09.shtml"
         },
         {
           "label": {
-            "zh": "MIT 18.04 · Topic 10 — 共形变换与网格映射",
-            "en": "MIT 18.04 · Topic 10 — Conformal transformations and grid mappings"
+            "zh": "Natural Earth · 地球底图与格陵兰海岸线（公有领域）",
+            "en": "Natural Earth · Globe and Greenland coastline (public domain)"
           },
-          "url": "https://ocw.mit.edu/courses/18-04-complex-variables-with-applications-spring-2018/resources/mit18_04s18_topic10/"
+          "url": "https://www.naturalearthdata.com/about/terms-of-use/"
         },
         {
           "label": {
-            "zh": "Elias Wegert（2010）— 用颜色表示复变函数的相位",
-            "en": "Elias Wegert (2010) — Phase Plots of Complex Functions: a Journey in Illustration"
+            "zh": "NASA 与喷气推进实验室 · 白令海峡",
+            "en": "NASA and JPL · The Bering Strait"
           },
-          "url": "https://arxiv.org/abs/1007.2295"
+          "url": "https://science.nasa.gov/photojournal/diomede-islands-bering-straight/"
         },
         {
           "label": {
-            "zh": "模型边界：曲面是复函数的一种三维表示；高度按所选分量线性显示，超出有限窗口的线段被裁剪，极点附近留空。色相表示辐角，零点没有确定辐角；亮度仅用于呈现线网",
-            "en": "Model limits: the surface is one three-dimensional representation of a complex function. Height uses the selected quantity on a linear scale; segments outside the finite window are clipped and neighborhoods of poles are omitted. Hue encodes argument, which is undefined at zeros; brightness only makes the mesh visible"
+            "zh": "PROJ · 网页墨卡托投影",
+            "en": "PROJ · Web Mercator projection"
           },
-          "url": "https://dlmf.nist.gov/4.3"
+          "url": "https://proj.org/en/stable/operations/projections/webmerc.html"
+        },
+        {
+          "label": {
+            "zh": "格陵兰统计局 · 2026 年格陵兰概况",
+            "en": "Statistics Greenland · Greenland in Figures 2026"
+          },
+          "url": "https://stat.gl/publ/EN/GF/2026/pdf/Greenland%20in%20Figures%202026.pdf#page=34"
+        },
+        {
+          "label": {
+            "zh": "非洲联盟 · 非洲的真实面积",
+            "en": "African Union · The True Size of Africa"
+          },
+          "url": "https://au.int/sites/default/files/documents/44438-doc-AUE_2024_English_2.pdf#page=33"
         }
       ],
       "provenance": {

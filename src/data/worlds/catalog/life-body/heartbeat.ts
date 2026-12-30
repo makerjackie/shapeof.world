@@ -10,6 +10,7 @@ export default {
   posterDesktop: '/assets/posters/desktop/heartbeat.webp',
   posterTitle: '心脏跳一下',
   posterPosition: '50% 50%',
+  graphic: true,
   posterHook: '剖开一颗正在跳的心脏，跟着一个红细胞走一圈，看电信号怎样先到一步。',
   posterSource: '真实人体扫描的心脏形状 · 跳动过程按公开数据建模',
   question: '心脏跳一下，会发生什么？',

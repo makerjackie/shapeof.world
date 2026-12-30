@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import type { StepId } from './story'
@@ -126,7 +127,10 @@ export class CompoundSound {
     if (this.paused !== f.paused) { this.paused = f.paused; this.sync() }
     if (!this.quiet && this.bus?.c.state === 'running') this.bus.update(f)
   }
-  cue(kind: Cue) { if (!this.quiet && this.bus?.c.state === 'running') this.bus.cue(kind) }
+  cue(kind: Cue) {
+    if (kind === 'switch' || kind === 'door' || kind === 'lid') haptic(kind === 'switch' ? 'tick' : 'tap')
+    if (!this.quiet && this.bus?.c.state === 'running') this.bus.cue(kind)
+  }
 }
 export function useCompoundSound() {
   const [audio] = useState(() => new CompoundSound())
