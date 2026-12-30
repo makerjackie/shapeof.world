@@ -2633,5 +2633,34 @@
     "evidence": "modeled",
     "accent": "#ffb04a",
     "posterPosition": "68% 56%"
+  },
+  {
+    "id": "wormhole",
+    "index": "91",
+    "poster": "/assets/posters/wormhole.webp",
+    "posterMobile": "/assets/posters/mobile/wormhole.webp",
+    "posterDesktop": "/assets/posters/desktop/wormhole.webp",
+    "title": "院子里的虫洞",
+    "posterTitle": "院子里这个圆的，通向哪儿？",
+    "posterHook": "青砖上还有积水，眼前却在下雪。绕一圈，再走进去。",
+    "question": "绕到虫洞背后，还能走进去吗？",
+    "topicLabel": "引力与光",
+    "translations": {
+      "en": {
+        "title": "The courtyard wormhole",
+        "posterTitle": "Where does this lead?",
+        "posterHook": "Wet bricks below, snow in the air. Walk around the opening, then step through.",
+        "question": "Can you enter a wormhole from behind?",
+        "topicLabel": "Gravity and light"
+      }
+    },
+    "primaryCategoryId": "deep-cosmos",
+    "renderer": "wormhole",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 105,
+    "evidence": "modeled",
+    "accent": "#ffb373",
+    "posterPosition": "66% 46%"
   }
 ]

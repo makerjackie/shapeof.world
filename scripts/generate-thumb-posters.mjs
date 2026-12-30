@@ -51,6 +51,8 @@ const cropOverrides = {
   // crop keeps all three paths legible in the catalogue card.
   // 对准偏左下的黑洞口取景：大字更清楚，文件也压进 25KB 预算。
   'equation-wormhole': '1100x734+560+700',
+  // 留住球里的雪山和左边的竹椅。
+  wormhole: '1920x1280+610+55',
   // Keep the spiral core in the small catalogue crop; the landscape master
   // leaves empty stage on the left for overlays.
   // 峡谷四球竞速的中段轨迹集中在画面中上：收紧裁剪让四条彩色轨迹在缩略图里可辨。

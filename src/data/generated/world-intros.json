@@ -6072,6 +6072,116 @@
         "origin": "ai-prototype"
       }
     },
+    "wormhole": {
+      "question": {
+        "zh": "绕到虫洞背后，还能走进去吗？",
+        "en": "Can you enter a wormhole from behind?"
+      },
+      "hook": {
+        "zh": "雨后的院子里悬着一座雪山。扔个球进去，再跟着它走到雪地里。",
+        "en": "A snowy peak hangs in a rain-soaked courtyard. Toss a ball through and follow it into the snow."
+      },
+      "payoff": {
+        "zh": "这个虫洞的洞口是个球，哪一面都能进。站在雪地里回头看，院子也在球里。",
+        "en": "The opening of this wormhole is a sphere. You can enter from any side. Look back from the snow and the courtyard is inside the sphere."
+      },
+      "topicLabel": {
+        "zh": "引力与光",
+        "en": "Gravity and light"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "这个洞口有多大",
+            "en": "How big is this opening?"
+          },
+          "body": {
+            "zh": "这里的洞口像个直径两米的球。方程允许这样的形状，至今没人观测到虫洞。院子和雪山都是虚构的。",
+            "en": "We chose a sphere two metres across. The equations allow this shape, but no one has ever seen a wormhole. We imagined both places."
+          }
+        },
+        {
+          "label": {
+            "zh": "院子为什么完好无损",
+            "en": "Why is the courtyard still standing?"
+          },
+          "body": {
+            "zh": "在这个模型里，各处静止的钟走得一样快，虫洞不会拉扯静止的院子。走进去的人仍可能受到拉扯。近景和倒影是示意。",
+            "en": "In this model, clocks at rest tick at the same rate everywhere. The wormhole leaves the courtyard undisturbed. Someone moving through could still feel a pull. Nearby objects and reflections are approximate."
+          }
+        },
+        {
+          "label": {
+            "zh": "松手之后",
+            "en": "When you let go"
+          },
+          "body": {
+            "zh": "普通物质撑不住这样的虫洞。最后一幕假设撤去了支撑。洞口怎么合上、要用多久，这个模型都算不出来。",
+            "en": "Ordinary matter cannot hold this wormhole open. The last scene imagines taking the support away. This model cannot tell us how the opening would close or how long it would take."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "James 等，球对称虫洞的可视化（2015）",
+            "en": "James et al., “Visualizing Interstellar’s Wormhole” (2015)"
+          },
+          "url": "https://arxiv.org/abs/1502.03809",
+          "note": {
+            "zh": "按三参数模型计算光线。场景和尺寸为本作设定。",
+            "en": "The three-parameter metric determines the light paths. The setting and dimensions are our own."
+          }
+        },
+        {
+          "label": {
+            "zh": "Nakajima、Asada，Ellis 虫洞的光线偏折角（2012）",
+            "en": "Nakajima and Asada, “Deflection angle of light in an Ellis wormhole geometry” (2012)"
+          },
+          "url": "https://arxiv.org/abs/1204.3710",
+          "note": {
+            "zh": "用式（9）的解析结果核对积分器。",
+            "en": "Equation (9) supplies an independent check of the integrator."
+          }
+        },
+        {
+          "label": {
+            "zh": "Morris、Thorne，可穿越虫洞和潮汐力（1988）",
+            "en": "Morris and Thorne on traversable wormholes and tidal forces (1988)"
+          },
+          "url": "https://doi.org/10.1119/1.15620"
+        },
+        {
+          "label": {
+            "zh": "Sokołowski、Golda，超静态时空中的自由运动（2019）",
+            "en": "Sokołowski and Golda on free motion in ultrastatic spacetimes (2019)"
+          },
+          "url": "https://arxiv.org/abs/1901.03533",
+          "note": {
+            "zh": "附录中的测地线性质用于计算球在洞中的运动。",
+            "en": "The appendix describes the spatial geodesics used for the ball."
+          }
+        },
+        {
+          "label": {
+            "zh": "Hochberg、Visser，维持静态虫洞的条件（1997）",
+            "en": "Hochberg and Visser on the static traversable wormhole throat (1997)"
+          },
+          "url": "https://arxiv.org/abs/gr-qc/9704082"
+        },
+        {
+          "label": {
+            "zh": "NASA 戈达德中心，关于虫洞的问答",
+            "en": "NASA Goddard, Cosmicopia questions on wormholes"
+          },
+          "url": "https://science.gsfc.nasa.gov/attic/cosmicopia.gsfc.nasa.gov/qa_sp_sl.html"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "deep-dive": {
       "question": {
         "zh": "海底有多深？",

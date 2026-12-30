@@ -94,6 +94,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'vegetation-atlas': '植物 森林 树 树木 草原 根系 植被 生态 大自然 地理 高中地理 | plants forest trees grassland roots vegetation ecology nature',
   'watch-movement': '手表 机械表 钟表 时钟 齿轮 发条 擒纵 摆轮 机械 时间 | watch clock mechanical watch gears mainspring escapement balance wheel mechanism time',
   'webb-telescope': '韦布望远镜 詹姆斯韦布 太空望远镜 天文望远镜 哈勃 红外线 近红外 镜子 镜片 遮阳 阿丽亚娜 火箭 深空 星系 创生之柱 宇宙 天文 | James Webb JWST space telescope Hubble infrared mirror sunshield Ariane rocket deep field galaxy Pillars of Creation astronomy',
+  wormhole: '虫洞 时空 星际穿越 广义相对论 爱因斯坦 引力透镜 光线弯曲 球面 喉部 测地线 院子 雪山 | wormhole spacetime space-time Interstellar general relativity Einstein gravitational lensing light bending sphere throat geodesic courtyard mountains',
 }
 
 /** The same for films, by Bilibili or YouTube video id or by the film's own address. */
