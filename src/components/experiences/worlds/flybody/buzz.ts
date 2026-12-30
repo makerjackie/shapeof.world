@@ -1,9 +1,9 @@
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldPaused } from '~/lib/world-playback'
-import kitchen from './art/kitchen.m4a?url'
-import flight from './art/flight.m4a?url'
-import palm from './art/palm.m4a?url'
-import touch from './art/touch.m4a?url'
+import kitchen from './art/kitchen.m4a?url&no-inline'
+import flight from './art/flight.m4a?url&no-inline'
+import palm from './art/palm.m4a?url&no-inline'
+import touch from './art/touch.m4a?url&no-inline'
 import { CRUISE_HZ, FIRST_HZ, LAUNCH_SECONDS, RETURN_SECONDS } from './model'
 
 const files = { palm, flight, touch, kitchen }

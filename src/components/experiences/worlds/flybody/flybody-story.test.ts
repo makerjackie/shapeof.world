@@ -5,7 +5,6 @@ import * as T from 'three'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import { describe, expect, it, vi } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import rows from '../../../../../scripts/flybody/circuit.json'
 import { decode, dispose } from './assets'
 import { readCircuit } from './circuit'
 import { buildFly } from './fly'
@@ -28,6 +27,8 @@ import {
 import { contactHeight } from './peach'
 import { restore, share } from './settings'
 import { Reaction } from './trial'
+
+const rows = JSON.parse(readFileSync('scripts/flybody/circuit.json', 'utf8')) as { ids: number[]; weights: number[]; side: string }[]
 import { makeWake, reversal, stroke } from './wake'
 
 const packed = (name: string) => readFileSync(new URL('./art/' + name, import.meta.url))
