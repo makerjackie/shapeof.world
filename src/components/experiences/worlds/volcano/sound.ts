@@ -1,4 +1,5 @@
 /** Sound made on the spot, no recordings: a deep rumble, hissing gas, single bubbles, and thunder after a flash. */
+import { haptic } from '~/lib/app-bridge'
 export class Sound {
   private context: AudioContext | null = null
   private master: GainNode | null = null
@@ -39,6 +40,6 @@ export class Sound {
   }
   /** Thunder comes a moment after the flash. */
   thunder() { this.burst(0.75, 95, 2.6, 0.35 + Math.random() * 0.5) }
-  bang() { this.burst(2, 120, 3.4, 0) }
+  bang() { haptic('thud'); this.burst(2, 120, 3.4, 0) }
   dispose() { this.closed = true; if (this.context) void this.context.close().catch(() => {}); this.context = null; this.master = null }
 }

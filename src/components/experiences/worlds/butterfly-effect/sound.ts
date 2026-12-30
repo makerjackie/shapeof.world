@@ -1,6 +1,7 @@
 /** The typewriter that printed for the computer: keys, the paper moving up a notch, and the bell at the end of a run. All worked out here, no recordings. */
 import { useEffect, useState } from 'react'
 
+import { haptic } from '~/lib/app-bridge'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 
@@ -47,6 +48,7 @@ export class Typewriter {
     void c.resume().then(() => { if (confirm && this.context === c) this.play('key') }).catch(() => {})
   }
   play(voice: Voice, level = 1) {
+    if (voice === 'key' && level === 1) haptic('tick', .7)
     const c = this.context
     if (!c || c.state !== 'running' || quiet()) return
     if (voice !== 'bell' && c.currentTime - this.last < .045) return

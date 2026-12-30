@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
 
@@ -8,6 +9,7 @@ export class PaperSound {
   private last = 0
 
   play(cue: 'snip' | 'fly' | 'take' | 'back') {
+    if (cue === 'snip' || cue === 'take') haptic(cue === 'snip' ? 'tick' : 'tap', .7)
     if (document.hidden || isWorldPaused() || isWorldAudioMuted() || getSiteBgmController().isMuted()) return
     try {
       const context = (this.context ??= new AudioContext())

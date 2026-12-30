@@ -1,4 +1,5 @@
 /** Original procedural effects. One user gesture starts the mixer, no downloaded audio. */
+import { haptic } from '~/lib/app-bridge'
 export type AirportSoundState = {
   zone: 'approach' | 'taxi' | 'gate' | 'terminal' | 'belt' | 'cabin' | 'takeoff'
   power: number
@@ -298,6 +299,7 @@ export function createAirportSound() {
     if (active && ctx?.state === 'running' && !document.hidden) mixer?.mix(next)
   }
   function cue(name: AirportCue) {
+    if (name !== 'delay' && name !== 'ready') haptic(name === 'touch' ? 'thud' : name === 'dock' ? 'tap' : 'tick')
     if (active && ctx?.state === 'running' && !document.hidden) mixer?.cue(name)
   }
   function dispose() {
