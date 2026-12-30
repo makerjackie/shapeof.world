@@ -4,7 +4,9 @@ import * as T from 'three'
 // The floor blur spans centimetres. Save the silhouettes of the castings,
 // tyres and panels once. Engraving and small shaft details stay in the model.
 let available = false
-if (MeshoptSimplifier.supported) void MeshoptSimplifier.ready.then(() => { available = true })
+const simplifierReady = MeshoptSimplifier.supported
+	? MeshoptSimplifier.ready.then(() => { available = true }, () => { /* Keep the original silhouette. */ })
+	: null
 const cache = new WeakMap<T.BufferGeometry, Float32Array>()
 const empty = new Float32Array()
 
@@ -37,8 +39,33 @@ function outline(g: T.BufferGeometry) {
 		data[i * 3 + 1] = xyz[at + 1]
 		data[i * 3 + 2] = xyz[at + 2]
 	}
-	if (available) cache.set(g, data)
+	if (available || !simplifierReady) cache.set(g, data)
 	return data
+}
+
+/** The bank and gearbox come out together. Cache their reduced shadow
+ * shapes in small slices while the visitor is still looking at the paint. */
+export function prepareOutlines(root: T.Object3D) {
+	if (!simplifierReady) return
+	const pending = new Set<T.BufferGeometry>()
+	root.traverse((node) => {
+		if (node instanceof T.Mesh && !cache.has(node.geometry)) pending.add(node.geometry)
+	})
+	const shapes = Array.from(pending)
+	let next = 0
+	const work = () => {
+		const until = performance.now() + 3
+		while (next < shapes.length && performance.now() < until) outline(shapes[next++])
+		if (next < shapes.length) frame = requestAnimationFrame(work)
+	}
+	let frame = 0, cancelled = false
+	void simplifierReady.then(() => {
+		if (!cancelled && available && shapes.length) frame = requestAnimationFrame(work)
+	})
+	return () => {
+		cancelled = true
+		cancelAnimationFrame(frame)
+	}
 }
 
 /** One dynamic buffer for contact only and one for surfaces that also shade

@@ -7,7 +7,7 @@ function opening(width: number, height: number) {
 // tools/render-arrival.mjs captures the same views with extra floor around
 // the optical axis. Match the projected scale and principal point, including
 // the extra headroom on short phones and the title column on wide screens.
-const wide = { lens: opening(1440, 900), height: 900, w: 2520, h: 1620 }
+const wide = { lens: opening(1440, 900), height: 900, w: 2800, h: 1620 }
 const portrait = { lens: opening(390, 844), height: 844, w: 480, h: 1200 }
 
 export function posterFraming(width: number, height: number) {

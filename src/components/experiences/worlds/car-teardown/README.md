@@ -1,6 +1,6 @@
 # Inside a gasoline car
 
-Open `/car-teardown` or `/zh/car-teardown`. Both routes use the same scene, numbers and timing. [Chinese guide](SOURCE.md) · [Parameters, equations, limits and asset credits](SOURCES.md) · [Versioned asset digests](assets.sha256).
+Open `/car-teardown` or `/zh/car-teardown`. Both routes use the same scene, numbers and timing. [Chinese guide](SOURCE.md) · [Parameters, equations, limits and asset credits](SOURCES.md) · [Coupe digest](assets-v3.sha256) · [Shared and detail assets](assets.sha256) · [Rebuild the model](tools/README.md).
 
 ## Tour and controls
 
@@ -42,7 +42,8 @@ Close the final card to compare **87.5 Wh more brake heat** in the gasoline car 
 | --- | --- |
 | Shell, controls, navigation | `CarTeardown.tsx`, `DriveDeck.tsx`, `EnginePartsUI.tsx`, `journey.ts`, `use-drive.ts`, `use-chapter-pan.ts` |
 | Frame scheduling, travel, framing | `Scene.tsx`, `JourneyCamera.tsx`, `camera-plan.ts`, `continuity.ts`, `poster-framing.ts` |
-| Body and adjacent systems | `ConceptCar.tsx`, `cabin-view.ts`, `MechanismScene.tsx`, `Systems.tsx`, `Electrical.tsx` |
+| Opening and seven-system view | `Coupe.tsx`, `coupe-layout.ts`, `coupe-finishes.ts`, `PhotoSweep.tsx`, `scripts/cars/` |
+| Detail body and adjacent systems | `ConceptCar.tsx`, `cabin-view.ts`, `MechanismScene.tsx`, `Systems.tsx`, `Electrical.tsx` |
 | Matched descent | `DescentPanel.tsx`, `descent.ts`, `descent-stand.ts`, [shared solver](../../../../lib/drive-compare/descent.ts) |
 | Force colour and the walk | `force.ts`, `torque-material.ts`, `camera-plan.ts` (stops), `journey.ts` (words) |
 | Studio | `Studio.tsx`, `StudioShadows.tsx`, `studio-light.ts` |
@@ -55,10 +56,12 @@ Close the final card to compare **87.5 Wh more brake heat** in the gasoline car 
 
 ## Rendering
 
+The first two views use the original Blender coupe. The drivetrain, suspension and steering sit in their parked positions. The split is deterministic and retains the installed scale of the CAD engine. The remaining views continue to load the v2 body and moving assemblies. Asset versioning and directory overrides are described in [tools/README.md](tools/README.md).
+
 - No transmissive materials. In Three r183 any `transmission > 0` material makes every frame re-render all opaque objects into a multisampled half-float target (twice for double-sided glass, again inside the reflection pass). CarConcept glazing is replaced in `stageGlass` by tinted transparent glass with environment reflections; glass casts no shadow.
 - The bonnet and crank retain their local clipping planes between shots. The studio keeps one short-range point light, driven by the active charge in the single-bore view. The engine bay prepares the actual section materials in advance, with the hidden bore excluded from animation, picking and drawing. This keeps a change in the light or clip count from relinking the material set during the dive.
 - The key light updates its shadow map when a mechanism moves. The floor pass uses two reduced meshes in world coordinates. The key light shares them on wide views. Close-ups keep the original casters. Static shots stop drawing once the camera and contact pass settle. The car rests on the paper until you drag it. The lighting and background are generated locally by `studio-light.ts` and `Studio.tsx`.
-- Where WebGL multi-draw is available, `display-batches.ts` submits moving pieces with compatible finishes together. Their original transforms and ray targets remain independent. The overview omits hardware inside the closed engine and fine rotor grooves. The inspection views use the full assemblies.
+- Where WebGL multi-draw is available, `display-batches.ts` submits moving pieces with compatible finishes together. Their original transforms and ray targets remain independent. The wide shot uses vertex occlusion and procedural tyre and rotor detail. Its hidden CAD and rigid batches are prepared while the closed car is on screen. The inspection views use the full assemblies.
 - With the body closed, the engine and chassis are not drawn, shadowed, picked or animated (`mechanisms` group with `guardHiddenGroup` and `AnimationScope`).
 - The 13 gearbox gears share one set of meshes between the close-up and the long view of the shaft. The separate downhill assembly samples the same tooth profiles five times per flank. `gear-set.ts` builds one geometry per idle callback during the piston and cylinder bank views. A direct link builds missing pieces on demand. `road-programs.ts` prepares the road, tyre, gear and caliper shaders before the camera reaches the axle.
 - The cylinder bank can sleep between the shaft, descent and exploded views. The descent waits for both lazy assemblies before advancing the clock or synthesizing sound. Its isolated disc view hides the engine and transmission. Closing the car frees the working assembly.
@@ -105,7 +108,7 @@ The shorter development check below clicks five gear buttons in succession, chec
 CAR_BASE_URL=http://127.0.0.1:3221 node src/components/experiences/worlds/car-teardown/tools/verify-controls.mjs
 ```
 
-For a comparison across revisions, run the current script against each local development server on the same machine, with the same Chrome binary and verified v2 assets. Use separate evidence folders. The default sample is at 1440 × 900 with device pixel ratio 1. Add `--mobile` on both runs to measure Chrome emulation at 390 × 844. Add `--descent` only on the new build. That last row has no counterpart on the release.
+For a comparison across revisions, run the current script against each local development server on the same machine, with the same Chrome binary and verified assets for each revision. Use separate evidence folders. The default sample is at 1440 × 900 with device pixel ratio 1. Add `--mobile` on both runs to measure Chrome emulation at 390 × 844. Add `--descent` only on the new build. That last row has no counterpart on the release.
 
 ```sh
 CAR_BASE_URL=http://127.0.0.1:3221 CAR_EVIDENCE_DIR=.local/profile-release node src/components/experiences/worlds/car-teardown/tools/profile-journey.mjs

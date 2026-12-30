@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import type { SceneProps } from './Scene'
 import type { Place } from './journey'
 import { MathUtils } from 'three'
+import { coupeOffset } from './coupe-layout'
 import { systemOffset } from './parts'
 
 /** All of these cuts travel within the same metre-scale car. Keep the
@@ -39,7 +40,7 @@ export function useContinuity(p: SceneProps) {
 	if (until) {
 		switch (from) {
 			case 'layers': {
-				const [x, y, z] = systemOffset('powertrain', p.departure.explode)
+				const [x, y, z] = coupeOffset('Mounts', p.departure.explode)
 				rebase = [-x, -y, -z]
 				view = { ...p, place: 'layers', selected: null, explode: p.departure.explode }
 				break

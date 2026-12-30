@@ -1,8 +1,8 @@
-/** The Worker serves the project's v2 assets from R2. For offline previews,
- * mirror assets.sha256 under public/assets/car-teardown/v2/ (ignored by Git).
- * VITE_CAR_ASSET_BASE can override the version directory. */
+/** R2 keys are versioned per asset. The new coupe shares the original CAD
+ * and decoders. For a local mirror see tools/README.md and both manifests. */
 export const CAR_ASSET_BASE = (import.meta.env.VITE_CAR_ASSET_BASE || '/assets/car-teardown/v2').replace(/\/$/, '')
-export const carAssetUrl = (file: string) => `${CAR_ASSET_BASE}/${file}`
+export const COUPE_ASSET_BASE = (import.meta.env.VITE_COUPE_ASSET_BASE || '/assets/car-teardown/v3').replace(/\/$/, '')
+export const carAssetUrl = (file: string) => `${file === 'coupe.glb' ? COUPE_ASSET_BASE : CAR_ASSET_BASE}/${file}`
 export const ASSET_INSTALL = {
 	engineCenterX: 1.56,
 	crankY: 0.305,
@@ -14,6 +14,7 @@ export type AssetProgress = {phase: 'body' | 'mechanisms'; loaded: number; total
 
 export const CAR_ASSET_BYTES: Record<string, number> = {
 	'car.glb': 1845852,
+	'coupe.glb': 1424568,
 	'engine.glb': 685492,
 }
 

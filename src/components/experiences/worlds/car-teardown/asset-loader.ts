@@ -5,7 +5,6 @@ import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
 import {carAssetUrl, completeGlb, CAR_ASSET_BYTES, type AssetProgress} from './asset-config'
 
 type Progress = (state: AssetProgress) => void
-const received = new Map<string, {loaded: number; total: number}>()
 const pending = new Map<string, Promise<ArrayBuffer>>()
 async function bytes(file: string, phase: AssetProgress['phase'], progress: Progress) {
 	const url = carAssetUrl(file)
@@ -24,16 +23,7 @@ async function bytes(file: string, phase: AssetProgress['phase'], progress: Prog
 				if (done) break
 				chunks.push(value)
 				loaded += value.length
-				received.set(file, {loaded, total})
-				const files = phase === 'body' ? ['car.glb'] : ['engine.glb']
-				const sum = files.reduce(
-					(a, f) => {
-						const v = received.get(f)
-						return {loaded: a.loaded + (v?.loaded ?? 0), total: a.total + (v?.total || CAR_ASSET_BYTES[f] || 0)}
-					},
-					{loaded: 0, total: 0},
-				)
-				progress({phase, ...sum, ready: false})
+				progress({phase, loaded, total: total || CAR_ASSET_BYTES[file] || 0, ready: false})
 			}
 			const result = new Uint8Array(loaded)
 			let offset = 0
@@ -66,10 +56,9 @@ export async function loadCarAsset(
 	try {
 		const loader = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx)
 		const data = await bytes(file, phase, progress)
-		return await loader.parseAsync(data, CAR_RESOURCE_PATH())
+		return await loader.parseAsync(data, carAssetUrl(file).slice(0, -file.length))
 	} finally {
 		draco.dispose()
 		ktx.dispose()
 	}
 }
-const CAR_RESOURCE_PATH = () => carAssetUrl('')

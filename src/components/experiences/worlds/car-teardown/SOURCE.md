@@ -2,18 +2,19 @@
 
 [English technical notes and full asset credits](SOURCES.md)
 
-这是一辆虚构的前置后驱双门车。车身与发动机来自两个独立模型。车轮半径、缸径、冲程和连杆长度从网格测得。齿数、气门正时、制动和悬架参数用于代表性教学计算。各系统的参数见 [vehicle-spec.ts](vehicle-spec.ts)，关键尺寸和许可见 [技术说明](SOURCES.md)。
+这是一辆虚构的前置后驱双门车。开场和七系统拆解使用本站自建车身，零件特写沿用原模型。车轮半径、缸径、冲程和连杆长度从网格测得。齿数、气门正时、制动和悬架参数用于代表性教学计算。各系统的参数见 [vehicle-spec.ts](vehicle-spec.ts)，关键尺寸和许可见 [技术说明](SOURCES.md)。
 
 ## 画面与声音的来源
 
 | 资源 | 作者与许可 | 在作品中做了什么 |
 | --- | --- | --- |
-| [CarConcept 车身、内饰和车轮](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick，© 2024 Darmstadt Graphics Group GmbH，基于 Unity Fan。[CC BY 4.0](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md) | 保留比例，移除徽标和不匹配的原装机构。重新设定车轮轴心，给纵置发动机腾出空间。车身材料栏描述外观。 |
+| 开场、拆解和加载画面 | 本站原创，见[造型和尺寸资料](SOURCES.md) | 在 Blender 中建立外板、车身骨架、座舱、车轮和底盘，保留原发动机安装尺寸。 |
+| [CarConcept 特写车身、内饰和车轮](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick，© 2024 Darmstadt Graphics Group GmbH，基于 Unity Fan。[CC BY 4.0](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md) | 保留比例，移除徽标和不匹配的原装机构。重新设定车轮轴心，给纵置发动机腾出空间。车身材料栏描述外观。 |
 | [直列四缸发动机](https://www.innerscene.com/tools/library/3d-parts/four-cylinder-inline-piston-engine-assembled-bc359a0b) | Innerscene，CC0 | 使用项目已有分件，重建正时传动与教学剖壳，拆分连杆大头，设置运动枢轴。 |
 | 齿轮、制动、轮胎剖面、转向、悬架、线束与流场 | 项目程序化建模 | 分离距离用于阅读装配关系。零件拆开后仍沿用相同相位。 |
 | 发动机及机械声 | 项目自制 Web Audio 合成 | 点火、气门、齿轮、制动、过坎和装配声由模拟状态触发。慢放拉开事件间隔，保留单次冲击音色。未使用车辆录音或配乐。 |
 
-浏览器使用 Three.js 随附的 Draco 与 Basis Universal 解码器。制作目录不重复存放模型二进制。复现时可将项目已有的七个 v2 文件按 [校验清单](assets.sha256) 放入站点的 `public/assets/car-teardown/v2/`，也可以设置版本目录 `VITE_CAR_ASSET_BASE`。
+浏览器使用 Three.js 随附的 Draco 与 Basis Universal 解码器。制作目录不重复存放模型二进制。复现时可将项目已有的七个 v2 文件按 [校验清单](assets.sha256) 放入站点的 `public/assets/car-teardown/v2/`，也可以设置版本目录 `VITE_CAR_ASSET_BASE`。开场另需按[生成说明](tools/README.md)制作 `v3/coupe.glb`，核对[校验值](assets-v3.sha256)。该目录单独使用 `VITE_COUPE_ASSET_BASE`。
 
 选择「车身」中的座椅、方向盘、仪表台或踏板时，剖面移开遮挡的整块外板和内饰，关闭卡片即恢复。镜头跟随模型中的实际网格。座椅网格按材质合并，剖面可见四个错开的靠背，驾驶席居中。仪表上的 0 km/h 是固定贴图。按车宽方向的包围盒估算，方向盘约宽 340 mm，制动踏板约宽 160 mm。为了给纵置发动机让出空间，原项目将中央下仪表台、转向部件和踏板整体后移 0.48 m。清漆、玻璃反射、座椅织物、轮胎和轮辋的表面参数均用于展示外观。
 

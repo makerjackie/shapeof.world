@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Place } from './journey'
 import type { DescentView } from './descent'
 import { WALK_END } from './force'
-import type { SystemId } from './parts'
+import { systemProgress, type SystemId } from './parts'
 import { VEHICLE_SPEC as S, TRANSMISSION_GEOMETRY as G, type Gear } from './vehicle-spec'
 
 type V = [number, number, number]
@@ -48,6 +48,13 @@ export function planCamera(req: CameraRequest): Lens {
 	}
 	switch (place) {
 		case 'whole':
+			return set(
+				[tall ? 0.272 : side ? 0.135 : 0.241, tall ? 0.556 : 0.64, 0],
+				tall ? [1.35, 0.805, 1.075] : [1.19, 0.29, 1.25],
+				tall ? 4.58 : side ? 5.21 : 5.03,
+				2.65, 6,
+				clean || tall ? 0.5 : side ? 0.65 : 0.63, cy,
+			)
 		case 'restore':
 			return set(
 				[0.04, 0.52 + 0.95 * t, 0],
@@ -124,16 +131,18 @@ export function planCamera(req: CameraRequest): Lens {
 				: set([front - 0.081, Y, 0.97], [-1.58, 0.86, 0.79], 0.42, 0.36, 0.66)
 		case 'spring':
 			return set([front - 0.055, 0.449, 0.888], [0.74, 0.35, 1.38], 1.12, 1.054, 1.8)
-		case 'layers':
+		case 'layers': {
+			const raised = systemProgress('body', t)
 			return set(
-				[0.3 * t, 0.59 + 0.96 * t, 0],
-				tall ? [1.5 - 0.2 * t, 0.62 - 0.17 * t, 0.8] : [0.82 - 0.15 * t, 0.54 - 0.1 * t, 1.27],
-				tall ? 4.05 + 1.42 * t : 4.6 + 1.2 * t,
-				2.79 + 2.06 * t,
+				[0.07 + 0.27 * raised, 0.64 + 1.49 * raised, 0],
+				tall ? [1.36 - 0.22 * t, 0.685 - 0.418 * t, 0.958] : [1.19 - 0.14 * t, 0.37 - 0.111 * t, 1.36],
+				tall ? 4.78 + 1.65 * raised : 5.08 + 1.32 * raised,
+				2.79 + 2.68 * raised,
 				5.95,
-				tall || clean ? 0.5 : side ? 0.64 : 0.585,
+				tall || clean ? 0.5 : side ? 0.605 : 0.556,
 				clean ? 0.5 : tall ? (height <= 630 ? 0.384 : 0.435) : side ? 0.392 : 0.391,
 			)
+		}
 		case 'workshop':
 			switch (selected) {
 				case 'powertrain':

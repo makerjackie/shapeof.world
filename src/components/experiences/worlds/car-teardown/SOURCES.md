@@ -1,8 +1,35 @@
 # Car teardown: sources, assembly and model limits
 
-这是一辆虚构的前置后驱双门概念车。车身采用 CarConcept，发动机采用 Innerscene CAD 分件，运动由本项目计算。它不代表某品牌车辆或可制造设计。长度单位 m；+X 向前、+Y 向上、+Z 向右。参数入口是 `vehicle-spec.ts`，资产安装与 URL 配置在 `asset-config.ts`。
+这是一辆虚构的前置后驱双门概念车。开场及拆解采用自建车身，其他近景仍采用 CarConcept。发动机采用 Innerscene CAD 分件，运动由本项目计算。它不代表某品牌车辆或可制造设计。长度单位 m；+X 向前、+Y 向上、+Z 向右。参数入口是 `vehicle-spec.ts`，资产安装与 URL 配置在 `asset-config.ts`。
 
-This fictional FR coupe combines attributed asset geometry with original kinematics. It is not production CAD or a certified vehicle design.
+The opening and the seven-system view use original bodywork, running gear and cabin geometry. The detail views still use the attributed v2 assets. Both share the same wheel centres, engine and kinematics. The separation distances are illustrative.
+
+## 开场与七系统拆解用车（v3）
+
+这是为本站设计的虚构双门轿跑。车身曲面、轮组、白车身、内饰与悬架由本站用 Blender 生成，脚本在 `scripts/cars/`。机舱内保留原 Innerscene 直列四缸 CAD（下表）。尺寸用米。拆解间距及引线为示意，不是维修顺序。
+
+以下资料于 2026-12-30 查阅。照片只用于私下检查比例，不进入模型、贴图、站点或交付图。表中实车数值是参照，未代入本站的动力学计算。
+
+| 核对项 | 数值或观察 | 原始资料 |
+| --- | --- | --- |
+| 前置后驱双门车比例 | Vantage 长 4465、宽 1942（不含镜）、高 1273、轴距 2704、前悬 896、后悬 865 mm。车顶顶点在两轴中点之后，后翼子板在轮拱上方隆起。 | Aston Martin [Vantage Hyper Red，附件 1](https://media.astonmartin.com/vantage-hyper-red-press-kit/?lang=eng) 与[前置后驱布局说明](https://media.astonmartin.com/introducing-new-vantage-engineered-for-real-drivers/?lang=eng) |
+| 直四轿跑、制动及悬架 | GR Supra 2.0 为直列四缸，长 4379、宽 1854、高 1292、轴距 2470 mm。前麦弗逊支柱，后五连杆，前后通风制动盘。 | Toyota GB [GR Supra 2.0 规格表](https://media.toyota.co.uk/the-toyota-gr-supra-2-0/) 与[同代外观照片](https://media.toyota.co.uk/images/gr-supra-3-0l-manual-exterior-static-2022-current/) |
+| 风挡、座舱与尾门的转折 | 对照侧面、斜前、斜后和高机位照片，检查前轮到 A 柱的距离和座舱在后轮之前的收束。 | Jaguar [2021 F‑TYPE R Coupé 摄影集](https://media.jaguar.com/en-us/image-packs/2021-jaguar-f-type-r-coupe)，仅看轮廓，不据此推断传动方式 |
+| 本站的安装尺寸 | 轴距 2799.743、轮距前 1952.168 / 后 1964.218、轮半径 383.759 mm，沿用 v2 的实测几何。轮胎与轮辋无商标或规格标注。 | 下表及 `vehicle-spec.ts` 的 `dimensions`、`wheels`，未用实车比例反推 |
+| 钣金缝 | 可见开口标称约 4 mm，按本次造型要求设定。属于设计选择，未找到适用于所有车型的统一标准。 | `scripts/cars/body.py` 的 `GAP`，视角、卷边和曲率会影响投影宽度 |
+
+### 导出实测与装配
+
+2026-12-31 在本地对照 `vehicle-spec.ts`、`asset-config.ts` 和导出的 glTF 位置范围核对。以下为这辆虚构车的尺寸。
+
+| 核对项 | 数值与范围 | 依据 |
+| --- | --- | --- |
+| 外廓 | 长 4775、宽 2259、高 1418 mm，含外后视镜宽 2534 mm。前悬约 1063、后悬约 912 mm。 | `scripts/cars/build.py` 的 `check_geometry`，其中 `Shell` 的 X 范围为 −2.3122 到 2.4627 m，车高取 `Canopy` 到地面。为保留原有轮距和轮胎，这辆车比表中的实车宽。 |
+| 制动盘 | 前 320 × 28 mm，36 条通风筋。后 300 × 12 mm，实心。 | 本站制动系统的示例参数，见 `vehicle-spec.ts`、`brake-render-geometry.ts` 和 `scripts/cars/wheels.py`，与上表实车参照独立。 |
+| 四缸机 | 沿用 CAD 原比例，曲轴中心 (1.56, 0.305, 0) m。拆开时沿 +X 移动 1.51 m，细线指回原安装位置。 | 下面的 v2 CAD 测量值，进气口和支座位置见 `scripts/cars/systems.py`。位移是为看清部件设定的展示距离。 |
+| 运动范围 | 车身、座椅、悬架、线束及传动外壳在总览采用静止姿态。 | `coupe-layout.test.ts` 以 1% 步长检查同轴拆分、车轮与制动盘的间距、气缸盖与前横梁和横向线束的让位。没有进行每个紧固件的完整干涉分析。 |
+
+曲面、网格、材质、影棚反射、加载静图均为本站原创，许可见 [LICENSING.md](../../../../../LICENSING.md)。无新增第三方内容。使用 [Blender 官方 Python 模块](https://pypi.org/project/bpy/5.3.1/) 离线建模和导出，网页不包含 Blender 程序。外壳采用 Draco，烘焙遮蔽写入顶点色，金属粒、胎肩纹和盘面磨痕由着色器生成，无外部贴图。脚本与校验方法见 [tools/README.md](tools/README.md)。
 
 ## Reused assets and licenses
 
@@ -15,13 +42,13 @@ This fictional FR coupe combines attributed asset geometry with original kinemat
 | Mesh simplification | [meshoptimizer](https://github.com/zeux/meshoptimizer), Arseny Kapoulkine | MIT. The existing `meshoptimizer/simplifier` produces reduced shadow silhouettes at runtime. Displayed surfaces and picking retain their own geometry. |
 | Decoder runtime | Google Draco and Basis Universal, distributed in Three.js | Apache-2.0 | Self-hosted decoder JS/WASM next to assets. Production upload must include the upstream license notices. Three.js MIT; no new runtime package. |
 
-The two loading frames in `art/` show this adapted CarConcept in the original studio lighting. Recreate them with `tools/render-arrival.mjs`. The CarConcept attribution above also applies to these frames.
+The two in-world loading frames in `art/` show the original v3 coupe. Recreate them with `tools/render-arrival.mjs`. The CarConcept credit above covers the remaining v2 views.
 
-The central lower dashboard, steering assembly and pedals are translated rearward by 0.48 m as rigid parts to accommodate the longitudinal engine. The silhouette, glazing, seats and vehicle scale are unchanged. A new firewall has an opening for the transmission tunnel. The bay inspection view hides the overhanging canopy glazing so the engine remains visible. This is an authored front-engine conversion, not a claim about the source car's factory arrangement.
+In v2, the central lower dashboard, steering assembly and pedals are translated rearward by 0.48 m as rigid parts to accommodate the longitudinal engine. The silhouette, glazing, seats and vehicle scale are unchanged. A new firewall has an opening for the transmission tunnel. The bay inspection view hides the overhanging canopy glazing so the engine remains visible. This is an authored front-engine conversion, not a claim about the source car's factory arrangement.
 
 本项目增加的软管、附件安装件和防火墙为虚构装配。静态外观不是燃油、冷却或 ECU 仿真。参考图仅供私下对照，未复制其几何或图像。
 
-## Measured geometry and chosen parameters
+## Measured geometry and chosen parameters (v2 and shared mechanics)
 
 | Parameter | Value and evidence |
 | --- | --- |
@@ -43,7 +70,7 @@ The central lower dashboard, steering assembly and pedals are translated rearwar
 | Enclosure upper envelope | Cover reaches Y .721 m; original mounting frame crossbars X 1.12 / 1.98, side rails Z ±.36 |
 | Mass / weight distribution | 1,550 kg / 52% front, representative choices, not measured asset properties |
 
-Core block/head/cover envelope versus every source car triangle is checked during preparation. At this installation no body/hood/dashboard triangle crosses those envelopes after the central controls are moved. This conservative geometry check is not a full collision sweep over every hose, wire or suspension travel.
+For v2, the core block/head/cover envelope versus every source car triangle is checked during preparation. At this installation no body/hood/dashboard triangle crosses those envelopes after the central controls are moved. This conservative geometry check is not a full collision sweep over every hose, wire or suspension travel.
 
 The body inspection cards isolate complete meshes for the steering wheel, dashboard and footwell. Menu and share targets use the installed GLB's node bounds. Four staggered seat backs are visible in the upholstery meshes grouped by finish. The driver sits on the centre line and the 0 km/h on the dashboard is a fixed texture. Along the car's transverse axis, `InteriorSteeringWheel02` spans about 340 mm and `InteriorPedalBrake` about 160 mm. The clear coat, tinted reflections, seat fabric, rim and rubber roughness are exhibit finishes. Existing texture and mesh data are shared across the views.
 
@@ -113,8 +140,8 @@ Checked 2026-12-29. Four bores of 89 mm × 100 mm give 2.49 L. First gear is 32/
 
 ## Loading and reproduction
 
-The project already hosts its files under `/assets/car-teardown/v2/`. The Worker maps the path to R2. The browser first requests the body and decoder resources, then loads `engine.glb` and the detailed mechanisms when the selected view requires them. Download and decode progress are separate. Errors expose an explicit reload action.
+The opening requests `/assets/car-teardown/v3/coupe.glb` (1,424,568 bytes). The shared `v2/engine.glb` (685,492 bytes) is prepared after the opening appears, or immediately if requested. The two models total 2,110,060 bytes. The other views retain `v2/car.glb` and the working mechanisms. Both sets use the v2 decoder directory. The Worker maps asset paths to R2.
 
-For a self-contained local preview, mirror the files listed in [assets.sha256](assets.sha256) under the Git-ignored `public/assets/car-teardown/v2/` and check the digests from there. Alternatively, point `VITE_CAR_ASSET_BASE` at a versioned directory. Asset preparation scripts live in [tools](tools/). The model binaries stay out of Git.
+For a self-contained local preview, mirror the files listed in [assets.sha256](assets.sha256) under the Git-ignored `public/assets/car-teardown/v2/` and check the digests from there. Generate the [v3 model](assets-v3.sha256) in the adjacent `v3/` directory. For different base URLs set `VITE_CAR_ASSET_BASE` (v2) and `VITE_COUPE_ASSET_BASE` (v3) separately. Asset preparation scripts live in [tools](tools/). The model binaries stay out of Git.
 
 The English route is `/car-teardown` and the Chinese route is `/zh/car-teardown`. Running share links start the selected experiment with its settings. Paused links additionally store the pose and instrument readings. [Chinese notes and further primary references](SOURCE.md).

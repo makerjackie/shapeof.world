@@ -1,6 +1,8 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { displayBatches } from './display-batches'
+import { prepareOutlines } from './shadow-outline'
+import { primeMaterials } from './prime-materials'
 import { useContinuity } from './continuity'
 import type { PartHit } from './part-hit'
 import { JourneyCamera } from './JourneyCamera'
@@ -27,11 +29,15 @@ import { createStudioEnvironment } from './studio-light'
 import { DRIVEN, FORCE, forceFront, forceUniforms } from './force'
 import { type AssetProgress, CAR_ASSET_BYTES } from './asset-config'
 import { CarAssetContext, ConceptBody, ConceptWheel, layerProgress } from './ConceptCar'
+import { Coupe } from './Coupe'
+import { coupeAnchor, coupeOffset } from './coupe-layout'
 import { Studio, STAGE } from './Studio'
 import { AnimationScope } from './animation'
 import { guardHiddenGroup } from './visibility'
 import { inspectionEvents } from './pointer-events'
-const CadEngine = lazy(() => import('./CadEngine').then((m) => ({ default: m.CadEngine })))
+const loadCad = () => import('./CadEngine').then((m) => ({ default: m.CadEngine }))
+// Dragging the assembly moves a parent group. Its hundreds of fasteners stay in place.
+const CadEngine = memo(lazy(loadCad))
 const loadMechanisms = () => import('./MechanismScene')
 const MechanismsScene = lazy(loadMechanisms)
 
@@ -102,6 +108,26 @@ export type SceneProps = {
 	captureRef?: RefObject<(() => string | null) | null>
 }
 
+// Three leaves uniform lookup to the first visible frame, even for
+// precompiled materials. Spread those lookups over the parked frames.
+function preparePull(gl: T.WebGLRenderer, root: T.Object3D) {
+	const cancel = prepareOutlines(root)
+	const programs = gl.info.programs?.slice() ?? []
+	const lookup = () => {
+		const until = performance.now() + 2
+		while (programs.length && performance.now() < until) {
+			const program = programs.pop()!
+			if (program.program) program.getUniforms()
+		}
+		if (programs.length) frame = requestAnimationFrame(lookup)
+	}
+	let frame = requestAnimationFrame(lookup)
+	return () => {
+		cancelAnimationFrame(frame)
+		cancel?.()
+	}
+}
+
 function Contents(current: SceneProps) {
 	const { view: p, phase, rebase, pulling, seating } = useContinuity(current)
 	const { gl, scene, size, camera } = useThree()
@@ -110,8 +136,16 @@ function Contents(current: SceneProps) {
 	// Keep the flash in the studio rig, dark except in the firing chamber.
 	const [flash] = useState(() => new T.PointLight(0xffffff, 0, 0.135))
 	const incomingWheel = useRef({ shot: -1, angle: 0 })
-	const [car, setCar] = useState<GLTF | null>(null),
+	const clearing = p.place === 'layers' && current.place === 'spark'
+	const overview = p.place === 'whole' || p.place === 'layers'
+	useLayoutEffect(() => {
+		camera.near = overview && !clearing && !pulling ? 0.08 : 0.01
+		camera.updateProjectionMatrix()
+	}, [camera, overview, clearing, pulling])
+	const [coupe, setCoupe] = useState<GLTF | null>(null),
+		[concept, setConcept] = useState<GLTF | null>(null),
 		[engine, setEngine] = useState<GLTF | null>(null)
+	const car = overview ? coupe : concept
 	const [detailRequested, setDetailRequested] = useState(false)
 	const bankReady = useRef(false), chassisReady = useRef(false)
 	const shell = useRef<Element | null>(null)
@@ -151,18 +185,18 @@ function Contents(current: SceneProps) {
 	// During the hand-off the engine doesn't jump between two different
 	// world origins. Preserve the previous separation and move the stand
 	// and camera together until the camera has isolated the casting.
-	const base: [number, number, number] = p.selected && !seating ? [0, 0, 0] : [...systemOffset('powertrain', p.explode)]
+	const base: [number, number, number] = overview ? coupeOffset('Mounts', p.explode)
+		: p.selected && !seating ? [0, 0, 0] : [...systemOffset('powertrain', p.explode)]
 	if (p.selected === 'powertrain' || pulling) base[1] += 0.27 * T.MathUtils.smoothstep(p.partsExplode, 0.04, 0.7)
 	const needDetails = p.explode > 0.001 || p.selected !== null || p.place === 'layers'
 	// On the way down to the engine the bodywork keeps rising, clear of the lens and of the words.
-	const clearing = p.place === 'layers' && current.place === 'spark'
-	const onFloor = p.place === 'whole' || p.place === 'restore' || p.place === 'layers' || p.place === 'bay'
+	const onFloor = overview || p.place === 'restore' || p.place === 'bay'
 	// The car stands on the paper. A part held up on its own only leaves a soft patch under it.
 	const shadowOverview = onFloor || p.place === 'descent' || p.place === 'shaft'
 	const contact = p.selected === 'body' || onFloor || p.place === 'descent' ? 0.55 : p.place === 'tyre' || p.place === 'spring' || p.place === 'turn' ? 0 : 0.26
 	const shadowBucket = (t: number) => (t === 0 || t === 1 ? t : (Math.floor(t * 5) + 0.5) / 5)
 	// Keep the closed car free of the hidden transmission, suspension and CAD assemblies.
-	const mechanismsShown = p.selected !== null || p.explode > 0.002
+	const mechanismsShown = clearing || pulling || p.selected !== null || p.explode > 0.002
 	const revision = [
 		p.place,
 		p.assembly?.id,
@@ -185,17 +219,25 @@ function Contents(current: SceneProps) {
 	const onLoad = useRef(p.onLoad)
 	onLoad.current = p.onLoad
 	useEffect(() => {
-		let live = true
 		const environment = createStudioEnvironment()
 		scene.environment = environment
-		scene.environmentIntensity = 1.02
+		return () => {
+			if (scene.environment === environment) scene.environment = null
+			environment.dispose()
+		}
+	}, [scene])
+	useLayoutEffect(() => { scene.environmentIntensity = overview ? 0.845 : 1.02 }, [overview, scene])
+	useEffect(() => {
+		if (car) return
+		let live = true
 		const progress = (state: AssetProgress) => {
 			if (live) onLoad.current(state)
 		}
-		loadCarAsset('car.glb', gl, 'body', progress)
+		loadCarAsset(overview ? 'coupe.glb' : 'car.glb', gl, 'body', progress)
 			.then((asset) => {
 				if (!live) return
-				setCar(asset)
+				if (overview) setCoupe(asset)
+				else setConcept(asset)
 				p.onReady()
 				progress({ phase: 'body', loaded: 1, total: 1, ready: true })
 			})
@@ -203,12 +245,8 @@ function Contents(current: SceneProps) {
 				console.error(error)
 				progress({ phase: 'body', loaded: 0, total: 0, ready: false, error: String(error) })
 			})
-		return () => {
-			live = false
-			if (scene.environment === environment) scene.environment = null
-			environment.dispose()
-		}
-	}, [gl, scene])
+		return () => { live = false }
+	}, [gl, overview, car])
 	const [ahead, setAhead] = useState(false)
 	useEffect(() => {
 		if (!(needDetails || ahead) || detailRequested) return
@@ -224,13 +262,15 @@ function Contents(current: SceneProps) {
 				progress({ phase: 'mechanisms', loaded: 0, total: 0, ready: false, error: String(error) })
 			})
 	}, [needDetails, ahead, detailRequested, gl])
-	// The first press takes the car apart. Have the engine and the chassis ready before it comes.
+	// Prepare the CAD while the car is parked. Only the old inspection
+	// shots use the procedural chassis. They load when the visitor leaves
+	// the overview. Scrubbing to zero keeps the bank asleep in its group.
 	useEffect(() => {
 		if (!car || ahead) return
 		const timer = window.setTimeout(() => {
 			setAhead(true)
-			void loadMechanisms()
-		}, 1400)
+			void loadCad()
+		}, 430)
 		return () => window.clearTimeout(timer)
 	}, [car, ahead])
 	useFrame(({ camera, clock }, delta) => {
@@ -321,7 +361,6 @@ function Contents(current: SceneProps) {
 			firstFrames.current = -1
 			p.onFirstFrame()
 		}
-		if (shellLift.current) shellLift.current.position.y = clearing ? 3.4 * T.MathUtils.smoothstep(phase.current, 0, 0.44) : 0
 		// The key light's shadow map only changes when something moves in front of it.
 		const s = shadowState.current
 		const running =
@@ -343,23 +382,6 @@ function Contents(current: SceneProps) {
 			gl.shadowMap.needsUpdate = true
 			s.revision = revisionRef.current
 			s.last = clock.elapsedTime
-		}
-
-		if (p.place === 'layers') {
-			const viewport = gl.domElement.getBoundingClientRect()
-			const host = gl.domElement.closest('.ct-world')?.getBoundingClientRect()
-			for (const sys of SYSTEMS) {
-				const offset = systemOffset(sys.id, p.explode)
-				const v = new T.Vector3(...sys.anchor).add(new T.Vector3(...offset))
-				if (sys.id === 'brakes') v.z -= S.explosion.brakeOutward * (1 - p.explode)
-				if (sys.id === 'powertrain') v.x = 1.56 + offset[0]
-				v.project(camera)
-				p.anchorsRef.current[sys.id] = {
-					x: viewport.left - (host?.left ?? 0) + ((v.x + 1) * size.width) / 2,
-					y: viewport.top - (host?.top ?? 0) + ((1 - v.y) * size.height) / 2,
-					visible: v.z < 1,
-				}
-			}
 		}
 
 		if (import.meta.env.DEV) {
@@ -386,6 +408,38 @@ function Contents(current: SceneProps) {
 			}
 		}
 	}, -2)
+	// JourneyCamera sets the incoming movement phase at -1.5. Sampling
+	// the previous shot here would lift the entire car for a single frame.
+	useFrame(() => {
+		if (shellLift.current) shellLift.current.position.y = clearing ? 3.4 * T.MathUtils.smoothstep(phase.current, 0, 0.44) : 0
+	}, -1.4)
+	// Read the camera after orbit controls and the travelling lens have both settled.
+	useFrame(({ camera }) => {
+		if (p.place === 'layers') {
+			camera.updateMatrixWorld()
+			const viewport = gl.domElement.getBoundingClientRect()
+			const host = gl.domElement.closest('.ct-world')?.getBoundingClientRect()
+			for (const sys of SYSTEMS) {
+				const v = new T.Vector3(...coupeAnchor(sys.id, p.explode))
+				if (rebase) v.add(new T.Vector3(...rebase))
+				v.project(camera)
+				p.anchorsRef.current[sys.id] = {
+					x: viewport.left - (host?.left ?? 0) + ((v.x + 1) * size.width) / 2,
+					y: viewport.top - (host?.top ?? 0) + ((1 - v.y) * size.height) / 2,
+					visible: v.z < 1,
+				}
+			}
+		}
+	}, .4)
+	// Prepare the hidden CAD and its shadow silhouettes after the first
+	// frame. Never do the extra work during a live pull or camera move.
+	const primed = useRef<T.Object3D | null>(null)
+	const cancelPrep = useRef<(() => void) | undefined>(undefined)
+	useLayoutEffect(() => () => {
+		cancelPrep.current?.()
+		cancelPrep.current = undefined
+		primed.current = null
+	}, [p.place, engine, coupe, gl])
 	const groups = useRef<{ key: string; display: ReturnType<typeof displayBatches> } | undefined>(undefined)
 	useLayoutEffect(() => () => {
 		groups.current?.display.dispose()
@@ -402,16 +456,30 @@ function Contents(current: SceneProps) {
 			performance.now() - lastEdit.current > 600 && clock.elapsedTime - shadowState.current.last > 0.3
 		if (parked && !gl.shadowMap.needsUpdate && width === last.width && height === last.height && revisionRef.current === last.revision &&
 			last.view.equals(camera.matrixWorld) && last.projection.equals(camera.projectionMatrix)) return
-		const wide = mechanismsShown && !['spark', 'piston', 'brake', 'tyre', 'gear', 'diff', 'spring'].includes(p.place)
-		const key = wide && turntable.current && gl.extensions.has('WEBGL_multi_draw')
-			? [p.place, p.selected, p.engineView, p.assembly?.id, p.transmissionView, p.descentView, p.alternate,
-				p.cutaway, !!engine, !!car, bankReady.current, chassisReady.current].join('/') : ''
+		const wide = (mechanismsShown || (overview && bankReady.current)) && !['spark', 'piston', 'brake', 'tyre', 'gear', 'diff', 'spring'].includes(p.place)
+		let key = ''
+		if (wide && turntable.current && gl.extensions.has('WEBGL_multi_draw')) {
+			key = overview
+				? ['coupe', !!engine, !!car, bankReady.current].join('/')
+				: [p.place, p.selected, p.engineView, p.assembly?.id, p.transmissionView, p.descentView, p.alternate,
+					p.cutaway, !!engine, !!car, bankReady.current, chassisReady.current].join('/')
+		}
 		if ((groups.current?.key ?? '') !== key) {
 			groups.current?.display.dispose()
 			groups.current = undefined
 			if (key && turntable.current) {
 				turntable.current.updateWorldMatrix(true, true)
-				groups.current = { key, display: displayBatches(scene, turntable.current) }
+				groups.current = { key, display: displayBatches(scene, turntable.current, overview) }
+			}
+		}
+		if (p.place === 'whole' && bankReady.current && turntable.current && !mechanismsShown) {
+			// Wait for Suspense to commit the engine before collecting meshes.
+			const root = turntable.current
+			const bank = root.getObjectByName('cad-engine')
+			if (bank && bank !== primed.current && primeMaterials(gl, camera, scene, root)) {
+				primed.current = bank
+				cancelPrep.current?.()
+				cancelPrep.current = preparePull(gl, root)
 			}
 		}
 		if (groups.current) groups.current.display.draw(() => gl.render(scene, camera))
@@ -449,11 +517,11 @@ function Contents(current: SceneProps) {
 		event.stopPropagation()
 		let id: SystemId = 'body'
 		for (let node: T.Object3D | null = event.object; node && node !== turntable.current; node = node.parent) {
-			if (/^Wheel(Front|Rear)[LR]-spin$/.test(node.name)) {
+			if (/^Wheel(Front|Rear)[LR](-spin)?$/.test(node.name)) {
 				p.onOpenSystem('chassis', 'all')
 				return
 			}
-			const system = SYSTEMS.find((sys) => node!.name === 'system-' + sys.id)
+			const system = SYSTEMS.find((sys) => node!.name === 'system-' + sys.id || node!.userData.coupeSystem === sys.id)
 			if (system) {
 				id = system.id
 				break
@@ -483,13 +551,13 @@ function Contents(current: SceneProps) {
 		p.onOpenSystem(id, assembly)
 	}
 	return (
-		<CarAssetContext.Provider value={car}>
+		<CarAssetContext.Provider value={concept}>
 			<color attach="background" args={[STAGE.background]} />
 			<primitive object={flash} />
 			<hemisphereLight args={['#fffaf2', '#b8ada0', 0.42]} />
 			<directionalLight
-				position={[2, 7, 4]}
-				intensity={1.75}
+				position={overview ? [2.33, 6.37, 4.55] : [2, 7, 4]}
+				intensity={overview ? 1.54 : 1.75}
 				color="#fff4e6"
 				castShadow
 				onUpdate={(light) => light.layers.enable(3)}
@@ -502,17 +570,29 @@ function Contents(current: SceneProps) {
 				shadow-normalBias={0.006}
 			/>
 			{/* A kicker from behind keeps the tyres and the black trim off the paper. */}
-			<directionalLight position={[-4.5, 3.2, -4]} intensity={1.1} color="#fff8ef" />
+			<directionalLight position={[-4.5, 3.2, -4]} intensity={overview ? 0.61 : 1.1} color="#fff8ef" />
 			<group position={(p.place === 'layers' && rebase) || [0, 0, 0]}>
 				<Studio
-					contact={contact}
+					contact={clearing ? 0.013 : overview ? 0.32 : contact}
+					lift={shellLift}
+					coupe={overview ? p.explode : undefined}
 					overview={shadowOverview}
 					mobile={size.width < 900}
 					revision={revisionRef}
 				/>
 				<group ref={turntable} onClick={p.place === 'layers' && !pulling ? openAt : undefined}>
-					<group ref={shellLift}>
-						{car && showBody && (
+					{overview && coupe && (
+						<Coupe
+							asset={coupe}
+							amount={p.explode}
+							detailed={mechanismsShown}
+							lift={shellLift}
+							bank={base}
+							leaving={clearing || pulling}
+						/>
+					)}
+					{!overview && car && (<>
+						{showBody && (
 							<ConceptBody
 								asset={car}
 								amount={bay ? 0 : p.selected === 'body' ? p.partsExplode : p.explode}
@@ -528,8 +608,7 @@ function Contents(current: SceneProps) {
 								}}
 							/>
 						)}
-						{car &&
-							showWheels &&
+						{showWheels &&
 							(['front', 'rear'] as const).flatMap((axle) =>
 								([-1, 1] as const).map((side) => (
 									<ConceptWheel
@@ -542,12 +621,12 @@ function Contents(current: SceneProps) {
 									/>
 								)),
 							)}
-					</group>
+					</>)}
 					<group name="mechanisms" visible={mechanismsShown} onUpdate={guardHiddenGroup}>
 						<AnimationScope.Provider value={mechanismsShown}>
-							{engine && mechanismsShown && (!p.selected || p.selected === 'powertrain' || p.place === 'shaft' || p.descent || parked) && (
+							{engine && (mechanismsShown || overview) && (!p.selected || p.selected === 'powertrain' || p.place === 'shaft' || p.descent || parked) && (
 								<group name="system-powertrain" position={base} visible={bankVisible} onUpdate={guardHiddenGroup}>
-									<AnimationScope.Provider value={bankVisible}>
+									<AnimationScope.Provider value={bankVisible && mechanismsShown}>
 										<Suspense fallback={null}>
 											<Mounted flag={bankReady} />
 											<CadEngine
@@ -565,7 +644,7 @@ function Contents(current: SceneProps) {
 												unwrappedAngleRef={p.unwrappedAngleRef}
 												pausedRef={p.pausedRef}
 												explode={p.selected === 'powertrain' || pulling ? p.partsExplode : 0}
-												inspection={{
+												inspection={overview ? undefined : {
 													active: p.selected === 'powertrain' && p.place === 'workshop',
 													hovered: p.hoveredPart,
 													selected: p.selectedPart,
@@ -578,7 +657,7 @@ function Contents(current: SceneProps) {
 									</AnimationScope.Provider>
 								</group>
 							)}
-							{detailRequested && mechanismsShown && (
+							{!overview && detailRequested && mechanismsShown && (
 								<Suspense fallback={null}>
 									<Mounted flag={chassisReady} />
 									<MechanismsScene {...p} />
