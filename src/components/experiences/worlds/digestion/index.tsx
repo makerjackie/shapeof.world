@@ -1,3 +1,4 @@
+import { useWorldCue } from '~/components/experiences/world-kit/feedback'
 import {
   ArrowCounterClockwise, ArrowRight, Atom, BowlFood, Clock, Cube, CubeTransparent, Drop, Info, Pause, Play, Rewind, Waves,
 } from '@phosphor-icons/react'
@@ -37,6 +38,7 @@ const inside: Record<Beat, readonly Note[]> = {
 
 export function Digestion({ controls }: { controls: ExperienceControls }) {
   const { locale } = useI18n()
+  const cue = useWorldCue()
   const tx = traceTranslator(locale, useExperienceI18n()), incoming = useIncomingShareState()
   function connection(world: 'teeth' | 'heartbeat') {
     // A new subject starts in the other world. Do not forward the result,
@@ -166,7 +168,8 @@ export function Digestion({ controls }: { controls: ExperienceControls }) {
   function leaveMark() {
     if (!trace) return
     const time = currentSecond()
-    api.current?.sound.cue(verdict(time)==='formed' ? 'found' : 'mark')
+    if (verdict(time) === 'formed') cue('correct')
+    else api.current?.sound.cue('mark')
     change({time,mark:time,pace:trace.pace})
   }
   function demonstrateTrace() {

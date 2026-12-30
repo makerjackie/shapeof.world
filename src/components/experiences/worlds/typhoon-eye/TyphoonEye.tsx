@@ -1,3 +1,4 @@
+import { markWorldContact } from '~/lib/app-bridge'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AirplaneTilt, ArrowCounterClockwise, ArrowDown, ArrowUp, GlobeHemisphereEast, Knife, Pause, Planet, Play, SpeakerHigh, SpeakerSlash, ThermometerHot, Wind } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -93,7 +94,6 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       if (silence || document.hidden) player.setOn(false)
       else if (unlocked.current) {
         player.start()
-        if (mode !== 'globe') player.prepare(mode === 'fly')
         if (mode === 'wind') player.probe(live.current.probe.radius, live.current.probe.angle)
       }
     }
@@ -155,6 +155,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       if (back) orbit.auto = -1
       setDive(orbit.at)
     }
+    if (!calm && next === 'fly' && where === flightEntries.eye) markWorldContact()
     live.current.mode = next
     lookUp(toSky)
     sound.current?.cancelShots()

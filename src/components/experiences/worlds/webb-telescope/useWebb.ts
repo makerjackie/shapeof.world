@@ -84,7 +84,7 @@ export function useWebb() {
     adjusting.current = false
     show(live.current)
   }
-  const paint = (value: number, playingFrame = false) => {
+  const paint = (value: number, playingFrame = false, byHand = !playingFrame) => {
     const previous = live.current
     const { step, t } = previous
     const next = { step, t: clamp(value) }
@@ -92,16 +92,16 @@ export function useWebb() {
     picture.current = pose(next)
     stage.current?.invalidate()
     if (step === 'focus') {
-      if (Math.floor(t * COUNT) !== Math.floor(next.t * COUNT)) sound.current?.click(next.t === 1)
+      if (byHand && Math.floor(t * COUNT) !== Math.floor(next.t * COUNT)) sound.current?.click(next.t === 1)
     } else if (step === 'wings') {
       const latch = wingCatch(t, next.t)
-      if (latch === 'first') sound.current?.click(true)
+      if (byHand && latch === 'first') sound.current?.click(true)
       if (latch === 'lock') {
-        sound.current?.lock()
+        if (byHand) sound.current?.lock()
         stage.current?.catchLight()
       }
     }
-    if (step === 'pack' && next.t === 1 && t < 1) sound.current?.click(true)
+    if (byHand && step === 'pack' && next.t === 1 && t < 1) sound.current?.click(true)
     if (!playingFrame || controlsChanged(previous, next.t)) show(next)
   }
 
@@ -169,7 +169,7 @@ export function useWebb() {
     animate(
       start === value ? 0 : ms,
       (u) => paint(lerp(start, value, tour ? u : ease(0, 1, u)), tour),
-      () => paint(value),
+      () => paint(value, false, !tour),
     )
   }
   const seek = (t: number) => {

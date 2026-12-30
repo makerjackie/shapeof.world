@@ -102,15 +102,36 @@ export async function readPublished(address, expected) {
   const local = localFile(address)
   if (local) {
     const data = await readFile(local)
-    if (!expected || sha256(data) === expected.sha256) return data
+    if (!expected || (data.length === expected.bytes && sha256(data) === expected.sha256)) return data
   }
   console.log(`Fetching ${address}`)
   const response = await fetch(PUBLISHED + address, { signal: AbortSignal.timeout(120_000) })
   if (!response.ok) throw new Error(`${address}: HTTP ${response.status}`)
   const data = Buffer.from(await response.arrayBuffer())
-  if (expected && (data.length !== expected.bytes || sha256(data) !== expected.sha256)) throw new Error(`${address} differs from files.lock.json`)
+  if (expected && (data.length !== expected.bytes || sha256(data) !== expected.sha256)) throw new Error(`${address} differs from the expected size or SHA-256`)
   const saved = path.join(kept, address.slice(8))
   await mkdir(path.dirname(saved), { recursive: true })
   await writeFile(saved, data)
   return data
+}
+
+/** The compiler brings imported clips. Large recordings keep their site
+ * addresses, even on a first export with no corresponding files.lock entry. */
+export function runtimeSounds(id, sounds, lock = {}) {
+  const files = new Map()
+  for (const { file, bytes, sha256: sum } of Object.values(sounds.worlds[id] ?? {})) {
+    if (!file.startsWith('public/')) continue
+    const address = file.slice('public'.length)
+    if (!address.startsWith(`/assets/${id}/`) ||
+        !/^\/assets\/[a-z0-9-]+\/v[1-9]\d*\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.m4a$/u.test(address) ||
+        !Number.isInteger(bytes) || bytes <= 0 || !/^[0-9a-f]{64}$/u.test(sum)) throw new Error(`Invalid sound: ${file}`)
+    // --lock can discover new addresses but cannot replace published audio.
+    for (const previous of [lock[address], files.get(address)]) {
+      if (previous && (previous.bytes !== bytes || previous.sha256 !== sum)) {
+        throw new Error(`${address} changed: use a new versioned path`)
+      }
+    }
+    files.set(address, { bytes, sha256: sum })
+  }
+  return files
 }

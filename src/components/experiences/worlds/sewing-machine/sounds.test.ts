@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { impacts, strike } from './sounds'
+import { impacts } from './sounds'
+import { recordings } from './recordings'
 import { CLOTH, DEG, POINT, TURN, machine } from './model'
 
 describe('crank-synchronised sound', () => {
@@ -27,15 +28,14 @@ describe('crank-synchronised sound', () => {
 		expect(impacts(0, 1000)).toHaveLength(14)
 		expect(impacts(0, Infinity)).toHaveLength(0)
 	})
-	it('keeps each damped impact finite, short and quiet at the tail', () => {
-		for (const rate of [44100, 48000])
-			for (const kind of ['shuttle', 'cloth', 'crank', 'pawl'] as const) {
-				const pulse = strike(kind, rate)
-				expect(pulse.length / rate).toBeLessThan(0.14)
-				const peak = Math.max(...pulse.map(Math.abs))
-				expect(peak).toBeGreaterThan(0.1)
-				expect(peak).toBeLessThan(1)
-				expect(Math.max(...pulse.slice(-100).map(Math.abs))).toBeLessThan(0.006)
+	it('keeps three separate needle and shuttle contacts shorter than a turn at sewing speed', () => {
+		for (const takes of Object.values(recordings)) {
+			expect(takes).toHaveLength(3)
+			for (const { cut: [from, to] } of takes) {
+				expect(from).toBeGreaterThan(0)
+				expect(to - from).toBeGreaterThan(.03)
+				expect(to - from).toBeLessThan(.15)
 			}
+		}
 	})
 })

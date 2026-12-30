@@ -1,12 +1,14 @@
-import { getSiteBgmController, SITE_BGM_VOLUME } from '~/lib/site-bgm'
-import mantle from './audio/mantle.m4a'
-import scout from './audio/scout.m4a'
-import dance from './audio/dance.m4a'
-import pipe from './audio/pipe.m4a'
-import lift from './audio/lift.m4a'
-import wood from './audio/wood.m4a'
-import garden from './audio/garden.m4a'
-import wind from './audio/wind.m4a'
+import { getSiteBgmController } from '~/lib/site-bgm'
+import { loadRecording } from '~/lib/sound-buffer'
+import { isWorldAudioBlocked, subscribeWorldAudio } from '~/lib/world-playback'
+import mantle from './audio/mantle.m4a?url&no-inline'
+import scout from './audio/scout.m4a?url&no-inline'
+import dance from './audio/dance.m4a?url&no-inline'
+import pipe from './audio/pipe.m4a?url&no-inline'
+import lift from './audio/lift.m4a?url&no-inline'
+import wood from './audio/wood.m4a?url&no-inline'
+import garden from './audio/garden.m4a?url&no-inline'
+import wind from './audio/wind.m4a?url&no-inline'
 import { clamp, smooth, type Shot } from './model'
 
 const clips = { mantle, scout, dance, pipe, lift, wood, garden, wind }
@@ -15,6 +17,10 @@ type Clip = keyof typeof clips
 // Neither the encoder priming nor the container padding falls in the loop.
 const loops = { mantle: 6.85, scout: 3.95, dance: 1.98, wood: 7.85, garden: 13.78, wind: 3.5 }
 type Loop = keyof typeof loops
+// Per recording, before distance, speed and the head turning away.
+const levelAtSource: Record<Loop, number> = {
+  garden: .88, wood: 1.04, wind: .41, scout: .4, mantle: .355, dance: .42,
+}
 type OneShot = 'pipe' | 'lift'
 
 export type SoundFrame = {
@@ -39,7 +45,8 @@ type Voice = {
 
 class Soundstage {
   readonly ctx = new AudioContext()
-  private master = this.ctx.createGain()
+  private playing = new Set<AudioBufferSourceNode>()
+  private paused = false
   private buffers: Partial<Record<Clip, AudioBuffer>> = {}
   private tracks: Partial<Record<Clip, Voice>> = {}
   private last: SoundFrame | null = null
@@ -47,21 +54,22 @@ class Soundstage {
   private targets = new WeakMap<AudioParam, number>()
   private cue: Record<OneShot, number> = { lift: -1, pipe: -1 }
   constructor() {
-    this.master.gain.value = SITE_BGM_VOLUME
-    this.master.connect(this.ctx.destination)
     for (const key of Object.keys(clips) as Clip[]) void this.load(key)
   }
   private async load(key: Clip) {
-    try {
-      const res = await fetch(clips[key], { signal: this.stop.signal })
-      if (!res.ok) return
-      const buffer = await this.ctx.decodeAudioData(await res.arrayBuffer())
-      if (this.stop.signal.aborted) return
-      this.buffers[key] = buffer
-      if (this.last) this.update(this.last)
-    } catch {
-      /* A missing decoder must not prevent the user exploring. */
+    const buffer = await loadRecording(this.ctx, clips[key], this.stop.signal)
+    if (!buffer || this.stop.signal.aborted) return
+    this.buffers[key] = buffer
+    if (!this.paused && this.last && key in loops) this.update(this.last)
+  }
+  pause() {
+    this.paused = true
+    for (const source of this.playing) {
+      source.stop()
+      source.disconnect()
     }
+    this.playing.clear()
+    this.tracks = {}
   }
   private voice(key: Clip, buffer: AudioBuffer) {
     const ctx = this.ctx,
@@ -74,10 +82,17 @@ class Soundstage {
     filter.frequency.value = 12600
     filter.Q.value = -1.1
     volume.gain.value = 0
-    source.connect(filter).connect(pan).connect(volume).connect(this.master)
+    // Include voices still fading between shots. Leave a slot for the UI.
+    if (this.playing.size >= 7) {
+      const oldest = [...this.playing].find(node => !Object.values(this.tracks).some(v => v.source === node))
+      if (oldest) { oldest.stop(); oldest.disconnect(); this.playing.delete(oldest) }
+    }
+    this.playing.add(source)
+    source.connect(filter).connect(pan).connect(volume).connect(ctx.destination)
     const voice = { source, volume, filter, pan }
     this.tracks[key] = voice
     source.onended = () => {
+      this.playing.delete(source)
       source.disconnect()
       filter.disconnect()
       pan.disconnect()
@@ -112,22 +127,25 @@ class Soundstage {
       source.start(0, source.loopStart)
     }
     const { volume, pan, source, filter } = channel
-    this.move(volume.gain, clamp(level), key === 'dance' ? 0.013 : 0.092)
+    this.move(volume.gain, levelAtSource[key] * clamp(level), key === 'dance' ? 0.013 : 0.092)
     this.move(filter.frequency, hz, 0.105)
     this.move(source.playbackRate, rate, 0.064)
     this.move(pan.pan, direction, 0.075)
   }
   private once(key: OneShot, id: number, level: number, offset: number, pan = 0) {
     const buffer = this.buffers[key]
-    if (!buffer || this.cue[key] === id || offset >= buffer.duration) return
-    this.fade(key, 0.022)
+    if (this.cue[key] === id) return
     this.cue[key] = id
+    // A late decode must never replay a signal from an earlier frame.
+    if (!buffer || this.ctx.state !== 'running' || offset >= buffer.duration) return
+    this.fade(key, 0.022)
     const v = this.voice(key, buffer)
     v.volume.gain.setTargetAtTime(level, this.ctx.currentTime, 0.009)
     v.pan.pan.value = pan
     v.source.start(0, offset)
   }
-  update(frame: SoundFrame) {
+  update(frame: SoundFrame, restoring = false) {
+    this.paused = false
     const { shot, time, speed, wing, turn, sweep, walk, pulse, distance, atSwarm, warmth } = frame
     if (shot !== this.last?.shot || time + 0.024 < this.last.time) {
       this.fade('pipe')
@@ -169,12 +187,17 @@ class Soundstage {
     )
     this.loop('mantle', swarm * closeness, 870 + 1551 * closeness, 1 + 0.082 * warmth, 0.15)
     this.loop('dance', pulse * 0.641, 4360, 1, 0.23)
-    if (shot === 'quorum' && warmth > 0) this.once('pipe', 0, 0.646, 0.0, 0.225)
-    if (flight && time < 4.42) this.once('lift', 0, 0.784, 3.58 + time)
+    if (restoring) {
+      if (warmth > 0) this.cue.pipe = 0
+      if (flight) this.cue.lift = 0
+    }
+    if (shot === 'quorum' && warmth > 0) this.once('pipe', 0, .578, 0.0, 0.225)
+    if (flight && time < 4.42) this.once('lift', 0, .64, 3.58 + time)
     if (flight && time > 5.21) this.fade('lift')
   }
   clear() {
     this.stop.abort()
+    this.pause()
     void this.ctx.close().catch(() => {})
   }
 }
@@ -187,13 +210,17 @@ export class Sound {
   private last: SoundFrame | null = null
   private off: () => void
   constructor() {
-    this.off = this.site.subscribe(this.sync)
+    const off = this.site.subscribe(this.sync)
+    const detach = subscribeWorldAudio(this.sync)
+    this.off = () => { off(); detach() }
+    window.addEventListener('pointerdown', this.unlock, true)
     window.addEventListener('pointerup', this.unlock)
     window.addEventListener('keydown', this.unlock)
     document.addEventListener('visibilitychange', this.sync)
     this.sync()
   }
-  private unlock = () => {
+  private unlock = (event: Event) => {
+    if (!event.isTrusted) return
     this.input = true
     this.sync()
   }
@@ -202,16 +229,17 @@ export class Sound {
       this.site.yieldPlayback()
       return
     }
-    this.enabled = this.input && !this.site.isMuted() && !document.hidden
+    const restoring = !this.enabled
+    this.enabled = this.input && !isWorldAudioBlocked() && !this.site.isMuted() && !document.hidden
     if (!this.enabled) {
-      if (this.mix?.ctx.state === 'running') void this.mix.ctx.suspend().catch(() => {})
+      this.mix?.pause()
       return
     }
     if (!window.AudioContext) return
     try {
       this.mix ??= new Soundstage()
       if (this.mix.ctx.state === 'suspended') void this.mix.ctx.resume().catch(() => {})
-      if (this.last) this.mix.update(this.last)
+      if (this.last && restoring) this.mix.update(this.last, true)
     } catch {
       this.enabled = false
     }
@@ -222,6 +250,7 @@ export class Sound {
   }
   dispose() {
     this.off()
+    window.removeEventListener('pointerdown', this.unlock, true)
     window.removeEventListener('pointerup', this.unlock)
     window.removeEventListener('keydown', this.unlock)
     document.removeEventListener('visibilitychange', this.sync)

@@ -23,6 +23,7 @@ const CLOSEST = 3.2
 export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
   /** What is on the paper of the last step. Kept outside, so a link can bring it along. */
   deeds: Deed[]
+  touch: (water: number) => void
   now: () => { step: StepId; water: number }
   done: () => void
   painted: () => void
@@ -104,6 +105,7 @@ export function openDesk(canvas: HTMLCanvasElement, brush: HTMLElement, told: {
   const press = (p: Pt, pointer: number) => {
     const { step, water } = told.now()
     if (step === 'look' || step === 'old') return
+    told.touch(water)
     if (step === 'mist') { wiping = { pointer, at: p, far: 0 }; return }
     sheet?.keep()
     live = { path: [share(p)], water, seed: newSeed(), kind: step === 'own' ? null : 'mountain', laid: 1, pointer }

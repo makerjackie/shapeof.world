@@ -16,6 +16,7 @@ import { useRegisterExperienceCapabilities } from '../ExperienceCapabilities'
 import { GUIDE_AUTOPLAY_EVENT, GUIDE_AUTOPLAY_STATE_EVENT, GUIDE_LAST_STEP_EVENT } from '../guide-events'
 import { useNextWorld } from '../next-world'
 import { Action } from '../world-ui'
+import { useWorldCue } from './feedback'
 import type { Mode } from './index'
 import { chapterStrip, openChapter, press, type Step } from './steps'
 
@@ -33,6 +34,7 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
   shown?: boolean
 }) {
   const { t, locale } = useI18n(), next = useNextWorld()
+  const cue = useWorldCue()
   const bar = useRef<HTMLElement>(null), row = useRef<HTMLDivElement>(null), left = useRef<Record<string, string>>({})
   const [playing, setPlaying] = useState(false)
   const [menu, setMenu] = useState<Chapter | null>(null)
@@ -48,7 +50,13 @@ export function StepBar<Chapter extends string>({ world, label, chapters, steps,
     else steps[0].enter()
   }
   const byHand = (move: () => void) => () => { setPlaying(false); move() }
-  const moves = { forward: byHand(forward), back: byHand(() => { if (at > 0) steps[at - 1].enter() }) }
+  const moves = {
+    forward: byHand(() => {
+      if (coming !== 'leave') cue('next')
+      forward()
+    }),
+    back: byHand(() => { if (at > 0) steps[at - 1].enter() }),
+  }
   const latest = useRef({ ...moves, advance: forward })
   latest.current = { ...moves, advance: forward }
 

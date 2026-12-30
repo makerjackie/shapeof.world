@@ -50,8 +50,8 @@ export default {
     {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '光线的弯曲和盘两侧的亮度差异按广义相对论计算。「照片」里的一圈橙光来自同一个模型，我们把它模糊到 2019 年 M87 黑洞照片的清晰度。盘的颜色、细纹和转速经过调整。银河底图来自 ESO，亮星按星表重新绘制，位置和亮度为演示而设。飞船是虚构的，画面放大了船身，盘和星光会实时照亮它。低鸣、引擎和气流声由程序合成，太空中的真空无法传声。',
-      bodyEn: 'The simulation uses general relativity to trace the rays and calculate why one side of the disc is brighter. In Photo, the same model is blurred to approximate the resolution of the 2019 M87 image. The colour, texture and rotation speed are illustrative. We placed a Milky Way panorama by ESO behind the hole, redrew bright stars from a catalogue and adjusted the sky brightness. The fictional ship is enlarged for visibility. Light from the disc and the stars falls on it in real time. The rumble, engine and air sounds are synthesized. Sound cannot travel through a vacuum.',
+      body: '光线的弯曲和盘两侧的亮度差异按广义相对论计算。「照片」里的一圈橙光来自同一个模型，我们把它模糊到 2019 年 M87 黑洞照片的清晰度。盘的颜色、细纹和转速经过调整。银河底图来自 ESO，亮星按星表重新绘制，位置和亮度为演示而设。飞船是虚构的，画面放大了船身，盘和星光会实时照亮它。舱内声音由 OpenAI Sound 生成，太空中的真空无法传声。',
+      bodyEn: 'The simulation uses general relativity to trace the rays and calculate why one side of the disc is brighter. In Photo, the same model is blurred to approximate the resolution of the 2019 M87 image. The colour, texture and rotation speed are illustrative. We placed a Milky Way panorama by ESO behind the hole, redrew bright stars from a catalogue and adjusted the sky brightness. The fictional ship is enlarged for visibility. Light from the disc and the stars falls on it in real time. OpenAI Sound generated the cabin sounds. Sound cannot travel through a vacuum.',
     },
     {
       label: '模型做了哪些简化',

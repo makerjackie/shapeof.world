@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { caliperTravel } from './brake-model'
-import { createMotorAir, DECAY, HOLD, MOTOR_LEVEL, MotorBuffer, motorWindow, RELEASE } from './motor-audio-buffer'
-import { MOTOR_RATE, MotorVoice, meshPulsePhase, type MotorFrame } from './motor-audio-voice'
+import { createMotorAir, DECAY, HOLD, motorLevel, MotorBuffer, motorWindow, RELEASE } from './motor-audio-buffer'
+import { MOTOR_RATE, MotorVoice, meshPulsePhase, panelContacts, type MotorFrame } from './motor-audio-voice'
 import type { SceneProps } from './Scene'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
@@ -111,6 +114,8 @@ function blocked() {
 type Packet = { node: AudioBufferSourceNode; fade: GainNode; end: number }
 
 class MotorAudio {
+	private bank = new SoundBank(recordings, {}, 2)
+	private lastParts?: MotorFrame
 	private context?: AudioContext
 	private level?: GainNode
 	private air?: ReturnType<typeof createMotorAir>
@@ -152,6 +157,7 @@ class MotorAudio {
 				this.level.connect(c.destination)
 				this.air = createMotorAir(c, this.level)
 			}
+			this.bank.open(this.context)
 			// Always forward explicit resumes, even while a suspend is in flight.
 			if (this.sleeping || this.context.state !== 'running') {
 				this.sleeping = false
@@ -163,6 +169,7 @@ class MotorAudio {
 	}
 
 	private reset(sleep: boolean, cut = false) {
+		this.bank.stop()
 		const c = this.context
 		if (!c || !this.level) return
 		const now = c.currentTime
@@ -209,6 +216,7 @@ class MotorAudio {
 	}
 
 	close() {
+		this.bank.close()
 		clearTimeout(this.release)
 		this.reset(false)
 		this.touched = this.sleeping = false
@@ -219,6 +227,20 @@ class MotorAudio {
 	}
 
 	frame(p: Source, dt: number, distance?: number) {
+		// Haptics follow the actual fastener travel even with sound switched off.
+		const f = motorFrame(p, distance)
+		const prev = this.lastParts
+		this.lastParts = p.captureMode || p.pausedRef.current || !this.inPage || !this.focused ? undefined : f
+		if (prev && this.lastParts && dt > 0 && dt <= .1) {
+			// A slow frame can cross several fasteners. Keep the strongest contact.
+			const [hit] = panelContacts(f, prev).sort((a, b) => b.level - a.level)
+			if (hit) {
+				const { kind, level } = hit
+				haptic(kind === 'clip' || kind === 'notch' ? 'tick' : 'tap', level)
+				const key = kind === 'clip' || kind === 'latch' ? kind : 'gear'
+				if (!this.sleeping && !blocked()) this.bank.play(key, .59 + .28 * level, kind === 'notch' ? 1.14 : 1)
+			}
+		}
 		const c = this.context
 		if (!c || c.state !== 'running' || this.sleeping) return
 		if (!!p.descent !== this.overrun) {
@@ -241,18 +263,18 @@ class MotorAudio {
 		if (!this.voice || !this.history) {
 			this.voice = new MotorVoice()
 			this.history = new MotorBuffer()
-			this.level!.gain.setTargetAtTime(MOTOR_LEVEL, now, 0.003)
+			this.level!.gain.setTargetAtTime(motorLevel(f), now, 0.003)
 		} else if (start >= this.cursor + RELEASE) {
 			this.voice = this.voice.afterGap()
 			this.history = new MotorBuffer()
 		}
 
-		const f = motorFrame(p, distance)
+		this.level!.gain.setTargetAtTime(motorLevel(f), start, .035)
 		const { loop, repeat, bridge } = this.history.prepare(f, count)
 		const buffer = c.createBuffer(2, prefix + count + bridge + loop, MOTOR_RATE)
 		const l = buffer.getChannelData(0),
 			r = buffer.getChannelData(1)
-		this.voice.render(f, dt, l.subarray(prefix, prefix + count), r.subarray(prefix, prefix + count))
+		this.voice.render(f, dt, l.subarray(prefix, prefix + count), r.subarray(prefix, prefix + count), true)
 		this.overlap = this.history.finish(l, r, prefix, count, repeat, this.voice.ambient)
 		const at = start - prefix / MOTOR_RATE
 		const cross = prefix ? prefix / MOTOR_RATE : Math.min(0.007, count / (2 * MOTOR_RATE))

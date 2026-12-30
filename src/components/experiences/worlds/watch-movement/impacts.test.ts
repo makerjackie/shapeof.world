@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { impacts, strike, type Contact, type Voice } from './impacts'
+import { impacts, type Contact } from './impacts'
+import { recordings } from './recordings'
 import { advance, DEFAULT_SETTINGS, initialState } from './model'
 import { cue, realSeconds, seek, STEPS } from './slowmo'
 
@@ -43,15 +44,12 @@ describe('watch sound', () => {
     expect(impacts(empty, advance(empty, 1, DEFAULT_SETTINGS), DEFAULT_SETTINGS)).toEqual([])
     expect(impacts(advance(state, 1, DEFAULT_SETTINGS), state, DEFAULT_SETTINGS)).toEqual([])
   })
-  it('produces short, bounded metallic impulses at either browser sample rate', () => {
-    for (const rate of [44100, 48000]) for (const kind of ['lock', 'unlock', 'impulse', 'gear', 'ratchet', 'seat', 'set'] as Voice[]) {
-      for (const high of [true, false]) {
-        const samples = new Float32Array(Math.floor(rate * .099))
-        strike(kind, high, samples, rate)
-        const peak = Math.max(...samples.map(Math.abs))
-        expect(peak).toBeGreaterThan(.04)
-        expect(peak).toBeLessThan(.86)
-        expect(Math.abs(samples.at(-1)!)).toBeLessThan(.002)
+  it('uses three short contacts per movement and no free-running tick loop', () => {
+    for (const set of Object.values(recordings)) {
+      expect(set).toHaveLength(3)
+      for (const { cut: [from, to] } of set) {
+        expect(to - from).toBeLessThan(.125)
+        expect(to - from).toBeGreaterThan(.008)
       }
     }
   })

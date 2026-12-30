@@ -1,16 +1,20 @@
+import { markWorldContact } from '~/lib/app-bridge'
+import { levelAmbience } from '~/lib/ambient-audio'
+import { joinAmbience, loadRecording, tamePeaks } from '~/lib/sound-buffer'
+import { isWorldAudioBlocked, subscribeWorldAudio } from '~/lib/world-playback'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { equation } from './journey'
 import { smooth } from './projection'
 import { DRIPS } from './weather'
-import brick from './sound/wormhole-brick.m4a?url'
-import cicada from './sound/wormhole-cicada.m4a?url'
-import close from './sound/wormhole-close.m4a?url'
-import cloth from './sound/wormhole-cloth.m4a?url'
-import drops from './sound/wormhole-drops.m4a?url'
-import eaves from './sound/wormhole-eaves.m4a?url'
-import snow from './sound/wormhole-snow.m4a?url'
-import thaw from './sound/wormhole-thaw.m4a?url'
-import wind from './sound/wormhole-wind.m4a?url'
+import brick from './sound/wormhole-brick.m4a?url&no-inline'
+import cicada from './sound/wormhole-cicada.m4a?url&no-inline'
+import close from './sound/wormhole-close.m4a?url&no-inline'
+import cloth from './sound/wormhole-cloth.m4a?url&no-inline'
+import drops from './sound/wormhole-drops.m4a?url&no-inline'
+import eaves from './sound/wormhole-eaves.m4a?url&no-inline'
+import snow from './sound/wormhole-snow.m4a?url&no-inline'
+import thaw from './sound/wormhole-thaw.m4a?url&no-inline'
+import wind from './sound/wormhole-wind.m4a?url&no-inline'
 
 const clips = { brick, cicada, close, cloth, drops, eaves, snow, thaw, wind }
 type Name = keyof typeof clips
@@ -19,8 +23,9 @@ const random = (min: number, max: number) => min + Math.random() * (max - min)
 
 function build(c: AudioContext) {
   const master = c.createGain(), limiter = c.createDynamicsCompressor()
-  limiter.threshold.value = -12
-  limiter.ratio.value = 6
+  limiter.threshold.value = -4
+  limiter.knee.value = 3
+  limiter.ratio.value = 12
   master.gain.value = 0
   master.connect(limiter).connect(c.destination)
   function bus() {
@@ -31,44 +36,80 @@ function build(c: AudioContext) {
   }
   const yard = bus(), mountain = bus(), water = bus(), action = bus()
   const pending = new AbortController()
-  const ready = new Map<Name, Promise<AudioBuffer | null>>()
+  const ready = new Map<Name, AudioBuffer>()
+  const contacts = new Map<AudioBufferSourceNode, number>()
   const loops = new Map<Name, AudioBufferSourceNode>()
   const eaveLevel = c.createGain()
   eaveLevel.connect(yard)
-  const loop = (name: Name, out: GainNode, level: number) => {
-    void ready.get(name)?.then(buffer => {
-      if (!buffer || pending.signal.aborted) return
+  const rooms = {
+    eaves: [eaveLevel, .55], cicada: [yard, .046],
+    wind: [mountain, .24], cloth: [mountain, .295],
+  } as const
+  async function load(name: Name) {
+    const buffer = await loadRecording(c, clips[name], pending.signal)
+    if (!buffer || pending.signal.aborted) return
+    if (name in rooms) {
+      const [out, level] = rooms[name as keyof typeof rooms]
       const source = c.createBufferSource(), volume = c.createGain()
+      if (name === 'eaves') levelAmbience(buffer, .027, 80)
+      if (name === 'cloth') tamePeaks(buffer, .28)
+      const { loopStart, loopEnd } = joinAmbience(buffer)
       source.buffer = buffer
       source.loop = true
+      source.loopStart = loopStart
+      source.loopEnd = loopEnd
       volume.gain.value = level
       source.connect(volume).connect(out)
-      source.start(0, random(0, buffer.duration))
+      source.start(0, random(loopStart, loopEnd))
       loops.set(name, source)
-    })
+    } else {
+      if (name === 'brick') tamePeaks(buffer, .16)
+      if (name === 'thaw') tamePeaks(buffer, .135)
+      if (name === 'snow') {
+        // The three impacts in the reel have different crest factors.
+        tamePeaks(buffer, .22, 0, .48)
+        tamePeaks(buffer, .18, .48, .96)
+        tamePeaks(buffer, .073, .96)
+      }
+      ready.set(name, buffer)
+    }
   }
-  for (const name of Object.keys(clips) as Name[]) {
-    const decoded = fetch(clips[name], { signal: pending.signal }).then(r => r.arrayBuffer())
-      .then(bytes => c.decodeAudioData(bytes)).catch(() => null)
-    ready.set(name, decoded)
-  }
-  loop('eaves', eaveLevel, .49)
-  loop('cicada', yard, .037)
-  loop('wind', mountain, .22)
-  loop('cloth', mountain, .423)
+  for (const name of Object.keys(clips) as Name[]) void load(name)
 
+  function silence() {
+    for (const voice of contacts.keys()) {
+      voice.stop()
+      voice.disconnect()
+    }
+    contacts.clear()
+    lastTime = -1
+  }
   function play(name: Name, out: GainNode, gain: number, pan: number, rate: number, offset = 0, length = 0) {
-    const queued = c.currentTime
-    void ready.get(name)?.then(buffer => {
-      if (!buffer || pending.signal.aborted || c.state === 'suspended' || c.currentTime - queued > .27) return
-      const voice = c.createBufferSource(), volume = c.createGain(), stereo = c.createStereoPanner()
-      volume.gain.value = gain
-      stereo.pan.value = Math.max(-.93, Math.min(.93, pan))
-      voice.buffer = buffer
-      voice.playbackRate.value = rate
-      voice.connect(volume).connect(stereo).connect(out)
-      voice.start(c.currentTime, offset, length || buffer.duration)
-    })
+    const buffer = ready.get(name)
+    if (!buffer || isWorldAudioBlocked() || pending.signal.aborted || c.state !== 'running' || !gain) return
+    const now = c.currentTime
+    for (const [v, end] of contacts) if (end <= now) contacts.delete(v)
+    // Four perspectives, three contacts, one UI channel. Drops yield to the ball.
+    if (contacts.size >= 3) {
+      if (name === 'drops') return
+      const first = contacts.keys().next().value!
+      first.stop()
+      first.disconnect()
+      contacts.delete(first)
+    }
+    const voice = c.createBufferSource(), volume = c.createGain(), stereo = c.createStereoPanner()
+    // Equal-power panning can add up to 3 dB on the near ear.
+    volume.gain.value = gain / (1 + .5 * Math.abs(pan))
+    stereo.pan.value = Math.max(-.93, Math.min(.93, pan))
+    voice.buffer = buffer
+    voice.playbackRate.value = rate
+    voice.connect(volume).connect(stereo).connect(out)
+    const seconds = length || buffer.duration - offset
+    if (seconds <= 0) return
+    contacts.set(voice, now + seconds / rate)
+    voice.onended = () => { contacts.delete(voice); voice.disconnect(); volume.disconnect(); stereo.disconnect() }
+    voice.start(now, offset, seconds)
+    if (name !== 'drops') markWorldContact()
   }
 
   let index = 0, drip = 0, last = -1, end = -1, lastTime = -1, nextGust = 0
@@ -78,11 +119,13 @@ function build(c: AudioContext) {
       eaveLevel.gain.cancelScheduledValues(at)
       eaveLevel.gain.setTargetAtTime(.39, at,.016)
       eaveLevel.gain.setTargetAtTime(1, at+.146,.22)
-      play(name,action,.654*Math.sqrt(weight),pan,random(.94,1.04),index++%3*.48,.48)
+      const take = index++ % 3
+      const level = [3.27, 4.12, 10.6][take]
+      play(name, action, level * Math.sqrt(weight), pan, random(.94, 1.04), take * .48 + .034, .446)
     }
-    if (name === 'brick') play(name, action, .41 * weight, pan, random(.92, 1.05), index++ % 2 * .55, .55)
-    if (name === 'thaw') play(name, action, .23 * weight, pan, random(.94, 1.07))
-    if (name === 'close') play(name, master, .35, 0, 1)
+    if (name === 'brick') play(name, action, 5.24 * Math.cbrt(weight), pan, random(.92, 1.05), index++ % 2 * .55 + .032, .518)
+    if (name === 'thaw') play(name, action, 5.68 * weight, pan, random(.94, 1.07), .113)
+    if (name === 'close') play(name, master, 1.23, 0, 1, .337)
   }
 
   function mix(area: number, time: number, ending: number) {
@@ -123,7 +166,13 @@ function build(c: AudioContext) {
     }
     lastTime = time
   }
-  return { mix, hit, master, dispose: () => pending.abort() }
+  return { mix, hit, master, silence, dispose() {
+    pending.abort()
+    silence()
+    for (const loop of loops.values()) loop.stop()
+    loops.clear()
+    ready.clear()
+  } }
 }
 
 /** The same speaker control owns both places. Wait for a gesture before
@@ -131,7 +180,7 @@ function build(c: AudioContext) {
 export function ambience() {
   const site = getSiteBgmController()
   let c: AudioContext | undefined, sound: ReturnType<typeof build> | undefined
-  let area = 0, time = 0, end = 0, unlocked = false, sleep = 0
+  let area = 0, time = 0, end = 0, unlocked = false
   const mix = (next: number, now: number, ending = 0) => {
     const changed = (end >= equation) !== (ending >= equation)
     end = ending
@@ -143,7 +192,7 @@ export function ambience() {
   }
   const sync = () => {
     if (site.isActive()) site.yieldPlayback()
-    const silent = site.isMuted() || document.hidden || end >= equation
+    const silent = isWorldAudioBlocked() || site.isMuted() || document.hidden || end >= equation
     if (!unlocked || !window.AudioContext) return
     if (!silent && !c) {
       try {
@@ -153,16 +202,22 @@ export function ambience() {
       } catch { return }
     }
     if (!c || !sound) return
-    window.clearTimeout(sleep)
-    sound.master.gain.setTargetAtTime(silent ? 0 : .57, c.currentTime, silent ? .009 : .137)
-    if (silent) sleep = window.setTimeout(() => { void c?.suspend().catch(() => {}) }, 85)
-    else if (c.state !== 'running') void c.resume().catch(() => {})
+    const now = c.currentTime
+    sound.master.gain.cancelScheduledValues(now)
+    if (silent) {
+      sound.silence()
+      sound.master.gain.value = 0
+      if (c.state === 'running') void c.suspend().catch(() => {})
+    } else {
+      sound.master.gain.setTargetAtTime(.57, now, .137)
+      if (c.state !== 'running') void c.resume().catch(() => {})
+    }
   }
-  const wake = () => {
-    if (!unlocked || c?.state !== 'running') { unlocked = true; sync() }
+  const wake = (event: Event) => {
+    if (event.isTrusted && (!unlocked || c?.state !== 'running')) { unlocked = true; sync() }
   }
   const unsubscribe = site.subscribe(sync)
-  sync()
+  const detach = subscribeWorldAudio(sync)
   document.addEventListener('visibilitychange', sync)
   window.addEventListener('pointerdown', wake, true)
   window.addEventListener('pointerup', wake, true)
@@ -176,7 +231,7 @@ export function ambience() {
     window.removeEventListener('pointerdown', wake, true)
     window.removeEventListener('pointerup', wake, true)
     window.removeEventListener('keydown', wake)
-    window.clearTimeout(sleep)
+    detach()
     sound?.dispose()
     void c?.close().catch(() => {})
   } }

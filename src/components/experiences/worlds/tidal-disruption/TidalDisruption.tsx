@@ -4,7 +4,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
+import { useAudioTransport, Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readNumber, readOption, type ShareState } from '~/lib/share-state'
@@ -128,6 +128,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
     }
   }
 
+  const syncAudio = useAudioTransport(!paused, cue)
   const toggle = () => {
     const t = theatre.current
     if (!t) return
@@ -276,7 +277,7 @@ export function TidalDisruption({ controls }: { controls: ExperienceControls }) 
           </div>
         </dl> : undefined}>
         {cue === 'intro' && <Action outline icon={CirclesThree} onClick={() => visit('pass')}>{tx('看它一掠而过')}</Action>}
-        {canPause && <Action outline icon={paused ? Play : Pause} onClick={toggle}>{playLabel}</Action>}
+        {canPause && <Action outline icon={paused ? Play : Pause} onClick={() => { syncAudio(); toggle() }}>{playLabel}</Action>}
         {(heavy || curve) && <Action icon={Question} onClick={() => setSheet(heavy ? 3 : 0)}>{tx(heavy ? '为什么会这样' : '这次观测')}</Action>}
       </WorldTitle>}
 

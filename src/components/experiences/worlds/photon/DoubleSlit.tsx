@@ -5,6 +5,7 @@ import { useArrivedFromShare, useIncomingShareState, useShareableState, useShare
 import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { markWorldContact } from '~/lib/app-bridge'
 import { readNumber, readOption } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
@@ -71,11 +72,16 @@ export function DoubleSlit({ controls }: { controls: ExperienceControls }) {
 
   const enter = (mode: ModeId) => {
     setSheet(null); setOpening(false); if (mode === live.current.mode) return
+    // The detector is already ticking through the change of exposure.
+    if (!calm && mode !== 'watch') markWorldContact()
     demo.current = mode === 'block' ? 0 : -1
     const fresh = { mode, hand: still(), playing: false, ...(mode === 'tune' ? {} : START) }
     change(mode === 'watch' ? { ...fresh, dots: calm ? dotsFor(SENT) : 0, playing: !calm, pace: SLOW } : mode === 'block' ? { ...fresh, open: 'both' } : mode === 'spy' ? { ...fresh, spy: 'on', knows: 1 } : mode === 'ways' ? { ...fresh, spot: stripe(START) / 2 } : fresh)
   }
-  const hurry = () => { setOpening(false); change(calm ? { dots: 1 } : { pace: FAST, playing: true, ...(live.current.dots >= 0.98 ? { dots: 0 } : {}) }) }
+  const hurry = () => {
+    if (!calm) markWorldContact()
+    setOpening(false); change(calm ? { dots: 1 } : { pace: FAST, playing: true, ...(live.current.dots >= 0.98 ? { dots: 0 } : {}) })
+  }
   const count = (v: number) => v.toLocaleString(english ? 'en-US' : 'zh-CN'), percent = (v: number) => `${Math.round(v * 100)}%`, mm = (v: number) => (v < 10 ? v.toFixed(2) : v.toFixed(1)), each = english ? '' : '个'
 
   return (

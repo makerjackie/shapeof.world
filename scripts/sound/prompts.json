@@ -1,0 +1,3434 @@
+{
+  "credit": "声音由 OpenAI Sound 生成",
+  "format": "AAC-LC, 48 kHz stereo. Beds 96 kb/s, cues 128 kb/s. Cuts in seconds.",
+  "worlds": {
+    "airport": {
+      "lounge": {
+        "file": "public/assets/airport/v1/audio/lounge.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Steady spacious field ambience inside a large modern airport departures hall beside the windows. Soft diffuse crowd murmur far away, occasional small rolling suitcase wheels over fine seams and muted distant footsteps. Large airy ceiling, gentle room reflections. No intelligible words, no announcements, no close voices, no chimes, music, warning beeps or prominent engines. An even documentary background already active from start to end."
+        ],
+        "edit": "Soft open concourse at the gate. A single cut without any paging phrase.",
+        "cuts": [
+          [
+            0.075,
+            28.975
+          ]
+        ],
+        "bytes": 355715,
+        "sha256": "fb951148510ef3f2ab7e7daf22b7dda75f2fcbf247494c8fb244d1da5468c062"
+      },
+      "bag": {
+        "file": "src/components/experiences/worlds/airport/audio/bag.m4a",
+        "kind": "action",
+        "prompt": [
+          "Clean foley with three separate hand-sized suitcases being set on a rubber luggage conveyor, each one a low cushioned thump followed by a short plastic wheel rattle. Soft variations in weight, clear pauses and quiet decay between the takes, no room voices or music."
+        ],
+        "edit": "Two luggage landings and a third with a softer wheel rebound.",
+        "cuts": [
+          [
+            0.075,
+            0.920417
+          ],
+          [
+            1.005417,
+            1.364146
+          ],
+          [
+            1.449146,
+            1.852188
+          ]
+        ],
+        "bytes": 34934
+      },
+      "scan": {
+        "file": "src/components/experiences/worlds/airport/audio/scan.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three quick isolated short barcode scanner acknowledgements. A tiny key click and a very brief soft high electronic pip, each lasting a fraction of a second and widely separated. Dry and restrained, no sequence of alarms, no music, no other sound."
+        ],
+        "edit": "Only one short acknowledgement per scan.",
+        "cuts": [
+          [
+            0.075,
+            0.168979
+          ],
+          [
+            0.253979,
+            0.327979
+          ],
+          [
+            0.412979,
+            0.501083
+          ]
+        ],
+        "bytes": 8750
+      },
+      "switch": {
+        "file": "src/components/experiences/worlds/airport/audio/switch.m4a",
+        "kind": "action",
+        "prompt": [
+          "An enclosed industrial electrical contactor operating. Three separate clearly audible engagements with silence between takes. A sharp little metal armature clacks into its stop inside a heavy protective case and settles immediately. Dry controlled firm relay clicks of slightly different pitch, no buzz, sparks, alarm, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.169625
+          ],
+          [
+            0.254625,
+            0.334354
+          ],
+          [
+            0.419354,
+            0.504417
+          ]
+        ],
+        "bytes": 9563
+      },
+      "dock": {
+        "file": "src/components/experiences/worlds/airport/audio/dock.m4a",
+        "kind": "action",
+        "prompt": [
+          "Studio foley of three separate electric car charging connectors locking into a charging port. A compact plastic slide ending in a crisp sturdy spring latch click, with a slight rubber friction sound. Quiet pauses between takes. No electricity hum, voices, music or electronic chimes."
+        ],
+        "edit": "Separate terminal connector latch contacts.",
+        "cuts": [
+          [
+            0.075,
+            0.417
+          ],
+          [
+            0.502,
+            0.779354
+          ],
+          [
+            0.864354,
+            0.934917
+          ]
+        ],
+        "bytes": 19567
+      }
+    },
+    "aurora": {
+      "shore": {
+        "file": "public/assets/aurora/v1/audio/shore.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Calm night by a cold Norwegian fjord. A wide stereo field recording with very gentle irregular waves reaching a stone shore at different distances. Fine shingle slides softly, light continuous air above the sea. No footsteps, no droning bass, no whistles or close gusts, no boats, people, birds, strings or music. Continuous sparse stillness from start to end.",
+          "Natural stereo field recording, on the open ocean beside a small boat. Continuously choppy water with small rolling crests and the irregular hiss of spray on the gunwale. Full continuous foam and wind over the water, no large individual impacts, no voices, birds, music or engine. No lapping in regular waves."
+        ],
+        "edit": "High-pass the low distant drone and add a little moving water to the shoreline. Light intensity is silent.",
+        "cuts": [
+          [
+            0.075,
+            28.987
+          ]
+        ],
+        "bytes": 355812,
+        "sha256": "247839ad2acb39d369be531dd8edce9e68695f0d8221a41e1ec26c9aae330e47"
+      }
+    },
+    "black-hole-flyby": {
+      "cabin": {
+        "file": "public/assets/black-hole-flyby/v1/audio/cabin.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A documentary field recording from inside an enclosed orbital laboratory module. Very steady broadband airflow of the ventilation system faintly reflected by the walls, almost inaudible distant low electronics. Stable non-pitched texture, no interruptions, no motor beating, no tones, no controls, beeps, radio, speech, breathing, music or exterior effects.",
+          "Field sound from beside an aeroplane window at steady cruise. Warm low broadband rush of fast air over the fuselage, diffuse layered air flowing around the wing. A distant turbine texture almost buried in air. A constant level throughout without any pulsing, beats, whistles, breathing, strong tonal peaks, seat noises, warnings, chatter, voices or music. A single uninterrupted stretch of stable flight."
+        ],
+        "edit": "Left cabin air, right muffled thrust. Only heard from inside the craft. There is no outside flyby.",
+        "cuts": [
+          [
+            0.075,
+            26.935
+          ]
+        ],
+        "bytes": 330846,
+        "sha256": "9771f55d3083133eb25511aace5aec58aae378dbe800b11ff15fddd665e529eb"
+      },
+      "seal": {
+        "file": "src/components/experiences/worlds/black-hole-flyby/audio/seal.m4a",
+        "kind": "action",
+        "prompt": [
+          "Mechanical foley of a small airlock lever in a pressurised spacecraft cabin. First a compact metal lever clacks over its detent, then after a second a short soft seal hiss. Finally two distinct damped heavy locking-pin thunks. No voice, warning tones or spacecraft exterior noise."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.211146
+          ],
+          [
+            0.296146,
+            0.741083
+          ],
+          [
+            0.826083,
+            1.344354
+          ]
+        ],
+        "bytes": 21212
+      }
+    },
+    "boids-flocking": {
+      "flurry": {
+        "file": "src/components/experiences/worlds/boids-flocking/audio/flurry.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foreground sound effect. Pigeons bursting into flight at arm’s length, very clear LOUD flutter and rapid stuttering feather slaps in tight overlapping groups. A second fluttering takeoff after a pause. Wings are the only sound, full strength and close microphone, high detail, no squawks, human sounds, air rush or music."
+        ],
+        "edit": "Three different short passes within the initial burst of wings.",
+        "cuts": [
+          [
+            0.075,
+            1.119229
+          ],
+          [
+            1.204229,
+            2.21275
+          ],
+          [
+            2.29775,
+            3.272937
+          ]
+        ],
+        "bytes": 58549
+      }
+    },
+    "butterfly-effect": {
+      "key": {
+        "file": "src/components/experiences/worlds/butterfly-effect/audio/key.m4a",
+        "kind": "action",
+        "prompt": [
+          "A vintage manual typewriter recorded close in a dry quiet room. Slowly press single separate letter keys with irregular pauses between, short mechanical travel and firm hammer strikes against paper and rubber followed by a tiny return spring. Six clearly distinct isolated key presses. No continuous typing, spacebar, carriage, bells, room noise, voices or music."
+        ],
+        "edit": "Individual strikes only. The printer supplies the timing and rate.",
+        "cuts": [
+          [
+            0.075,
+            0.17975
+          ],
+          [
+            0.26475,
+            0.41775
+          ],
+          [
+            0.50275,
+            0.608833
+          ]
+        ],
+        "bytes": 16471
+      },
+      "notch": {
+        "file": "src/components/experiences/worlds/butterfly-effect/audio/notch.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of a small dry handheld manual printing press. Mechanical handle lowered, rectangular plate makes a firm quiet clack as it meets a dry wafer on a felt pad, lever clicks back. A short series of individually spaced motions. Realistic studio recording close to mechanism. No motors, speech, music or extraneous noise."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.299771
+          ],
+          [
+            0.384771,
+            0.609771
+          ],
+          [
+            0.694771,
+            0.769958
+          ]
+        ],
+        "bytes": 12125
+      },
+      "bell": {
+        "file": "src/components/experiences/worlds/butterfly-effect/audio/bell.m4a",
+        "kind": "action",
+        "prompt": [
+          "An old manual typewriter return carriage bell, three distinct individual isolated gentle round metallic dings, each decaying quickly to silence before the next. Mid-pitched small brass desk mechanism, clear hammer contact, short ring. No music, ticking, other sounds or speech."
+        ],
+        "edit": "Separate the return bell from the preceding key.",
+        "cuts": [
+          [
+            0.075,
+            1.682
+          ]
+        ],
+        "bytes": 28147
+      }
+    },
+    "cafe-terrace": {
+      "terrace": {
+        "file": "src/components/experiences/worlds/cafe-terrace/audio/terrace.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Evening air heard at a small lively cafe terrace on a paved pedestrian square in southern France, understated diffuse distant conversations blending as soft babble, delicate occasional tinkling of china from the tables, a soft footstep in the distance. Outdoor space with soft reflections off stucco facades. No clearly intelligible words, no loud laughs, close voices, traffic, motors, music or bells. An even unbroken documentary background."
+        ],
+        "edit": "Omit the first laugh and last clear voice. No intelligible line of dialogue.",
+        "cuts": [
+          [
+            0.075,
+            23.585
+          ]
+        ],
+        "bytes": 289765
+      },
+      "cup": {
+        "file": "src/components/experiences/worlds/cafe-terrace/audio/cup.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close kitchen foley of three separate delicate taps of a small tea spoon against the rim of a porcelain coffee cup. Each is brief with a clear high ring, varied in intensity with silent pauses. Dry isolated stereo, no voices, music, background noise or liquid."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.290458
+          ],
+          [
+            0.375458,
+            0.835458
+          ],
+          [
+            0.920458,
+            1.380458
+          ]
+        ],
+        "bytes": 25589
+      },
+      "step": {
+        "file": "src/components/experiences/worlds/cafe-terrace/audio/step.m4a",
+        "kind": "action",
+        "prompt": [
+          "Dry foley, a pair of rubber soled casual shoes taking six slow widely separated distinct footsteps on a concrete sidewalk. Individual firm heel followed by scrape and toe. Clear close foreground, almost no room tone, no clothing, breathing, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.454042
+          ],
+          [
+            0.539042,
+            0.628854
+          ],
+          [
+            0.713854,
+            0.912188
+          ]
+        ],
+        "bytes": 18389
+      }
+    },
+    "campfire": {
+      "coals": {
+        "file": "public/assets/campfire/v1/audio/coals.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A night field recording of crickets chirring continuously in the far grass, a campfire softly crackling in the distance at the edge of the woods. 34 seconds in calm open air. A static stereo pair is 15 metres from the fire pit and about 25 metres back from softly singing insects. Many tiny insect sounds form one steady thin texture behind the scattered little wood crackles. Very quiet even night ambience, no voices, birds, wind or sudden sounds. To loop every 30 seconds, maintain identical texture and energy through both ends with no fade.\n34 second natural stereo field recording for a seamless 30 second night ambience loop. A modest wood campfire burning steadily four metres from the fixed recorder, by a still forest at night. Gentle continuous fine grain of burning wood with small, soft irregular dry crackles and tiny ember ticks. A faint even layer of distant summer insects in the trees about 35 metres back, open air with no echo. Mellow steady level and texture, no nearby snaps, voices, gusts, rhythmic swells or music. Already going when the recording starts. The first and last four seconds match in colour and intensity, with no large event or fade."
+        ],
+        "cuts": [
+          [
+            0.075,
+            29.385
+          ]
+        ],
+        "bytes": 362105,
+        "sha256": "cafca01e475c643d154066f05702dd4d890e74327ead97cb04c8e83075fc6761"
+      },
+      "log": {
+        "file": "src/components/experiences/worlds/campfire/audio/log.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley session in quiet open woodland. Three separate performances of gently putting a heavy split oak log down on an uneven pile of seasoned firewood. Very close dry detailed microphone. Each in turn: a solid short woody bonk, bark rasps once against another piece, a couple of small brittle ember ticks, then stillness. Low hollow hardwood body, substantial and warm. Three different weights, more than a second of still air between gestures. No paper, no crumpling or rustling, no sustained sizzling, no voices or music."
+        ],
+        "edit": "Dry heartwood contacts with a third two-point landing. Remove the handling tails.",
+        "cuts": [
+          [
+            0.075,
+            0.232771
+          ],
+          [
+            0.317771,
+            0.767062
+          ],
+          [
+            0.852062,
+            1.029292
+          ]
+        ],
+        "bytes": 19557
+      },
+      "catch": {
+        "file": "src/components/experiences/worlds/campfire/audio/catch.m4a",
+        "kind": "action",
+        "prompt": [
+          "A night field recording of crickets chirring continuously in the far grass, a campfire softly crackling in the distance at the edge of the woods. 34 seconds in calm open air. A static stereo pair is 15 metres from the fire pit and about 25 metres back from softly singing insects. Many tiny insect sounds form one steady thin texture behind the scattered little wood crackles. Very quiet even night ambience, no voices, birds, wind or sudden sounds. To loop every 30 seconds, maintain identical texture and energy through both ends with no fade.\n34 second natural stereo field recording for a seamless 30 second night ambience loop. A modest wood campfire burning steadily four metres from the fixed recorder, by a still forest at night. Gentle continuous fine grain of burning wood with small, soft irregular dry crackles and tiny ember ticks. A faint even layer of distant summer insects in the trees about 35 metres back, open air with no echo. Mellow steady level and texture, no nearby snaps, voices, gusts, rhythmic swells or music. Already going when the recording starts. The first and last four seconds match in colour and intensity, with no large event or fade.",
+          "Three separate short flares as a flame catches and spreads into dry kindling. Three distinct little soft whooshes ending with lively tiny wood crackles. Each flare lasts under a second, with silence between. Clean, warm campfire foley, no matches struck, no people, no music."
+        ],
+        "edit": "Start with a real flare and a single kindling crackle.",
+        "cuts": [
+          [
+            0.075,
+            1.125
+          ],
+          [
+            1.21,
+            2.26
+          ],
+          [
+            2.345,
+            3.395
+          ]
+        ],
+        "bytes": 58084
+      },
+      "steam": {
+        "file": "src/components/experiences/worlds/campfire/audio/steam.m4a",
+        "kind": "event",
+        "prompt": [
+          "A ladle of fresh water is splashed onto a very hot bed of red glowing coals. One brief low splash, then a powerful, diffuse high hiss of steam with tiny sputters, decaying quickly over two seconds. Isolated close foley, quiet background, no voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            3.224063
+          ]
+        ],
+        "bytes": 54000
+      },
+      "lid": {
+        "file": "src/components/experiences/worlds/campfire/audio/lid.m4a",
+        "kind": "action",
+        "prompt": [
+          "Quiet outdoor foley. A thick round steel campfire lid is set down on a stone fire ring. One solid muted metal clank and a brief soft ringing decay. After a pause the lid is lifted off with a small metallic scrape and tap. No voices, no music, no background wind."
+        ],
+        "edit": "Three weights of the cover at contact. Exclude the preparatory scrape.",
+        "cuts": [
+          [
+            0.075,
+            0.152229
+          ],
+          [
+            0.237229,
+            0.375917
+          ],
+          [
+            0.460917,
+            0.553375
+          ]
+        ],
+        "bytes": 11413
+      }
+    },
+    "car-teardown": {
+      "gear": {
+        "file": "src/components/experiences/worlds/car-teardown/audio/gear.m4a",
+        "kind": "action",
+        "prompt": [
+          "A dry automotive workshop effects reel recorded right next to a car gearbox. First three distinct isolated steel retaining clips snapping into position on a shaft, bright ticks with a short spring shimmer, separated by quiet. A small pause and then three much heavier separate gear selector engagements, sliding a lever through a detent with a weighty, slightly oily metal double-clunk inside a steel casing. Each action resolves fully. Different forces, near microphone. No engine starting, traffic, music, room noise or speech."
+        ],
+        "edit": "Trim to the detent. The gearbox state controls the shift.",
+        "cuts": [
+          [
+            0.075,
+            0.243979
+          ],
+          [
+            0.328979,
+            0.496146
+          ],
+          [
+            0.581146,
+            0.772604
+          ]
+        ],
+        "bytes": 12774
+      },
+      "clip": {
+        "file": "src/components/experiences/worlds/car-teardown/audio/clip.m4a",
+        "kind": "action",
+        "prompt": [
+          "A dry automotive workshop effects reel recorded right next to a car gearbox. First three distinct isolated steel retaining clips snapping into position on a shaft, bright ticks with a short spring shimmer, separated by quiet. A small pause and then three much heavier separate gear selector engagements, sliding a lever through a detent with a weighty, slightly oily metal double-clunk inside a steel casing. Each action resolves fully. Different forces, near microphone. No engine starting, traffic, music, room noise or speech."
+        ],
+        "edit": "Three small trim fasteners.",
+        "cuts": [
+          [
+            0.075,
+            0.156
+          ],
+          [
+            0.241,
+            0.322
+          ],
+          [
+            0.407,
+            0.472833
+          ]
+        ],
+        "bytes": 8199
+      },
+      "latch": {
+        "file": "src/components/experiences/worlds/car-teardown/audio/latch.m4a",
+        "kind": "action",
+        "prompt": [
+          "A dry automotive workshop effects reel recorded right next to a car gearbox. First three distinct isolated steel retaining clips snapping into position on a shaft, bright ticks with a short spring shimmer, separated by quiet. A small pause and then three much heavier separate gear selector engagements, sliding a lever through a detent with a weighty, slightly oily metal double-clunk inside a steel casing. Each action resolves fully. Different forces, near microphone. No engine starting, traffic, music, room noise or speech."
+        ],
+        "edit": "Panel latches with a short secondary contact.",
+        "cuts": [
+          [
+            0.075,
+            0.283583
+          ],
+          [
+            0.368583,
+            0.574917
+          ],
+          [
+            0.659917,
+            0.89625
+          ]
+        ],
+        "bytes": 14551
+      }
+    },
+    "city-cutaway": {
+      "street": {
+        "file": "public/assets/city-cutaway/v1/audio/street.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Natural field ambience from a raised crosswalk overlooking a tree lined city avenue at midday. Continuous overlapping rubber tyres on asphalt from many passing cars, with one or two distinct soft electric cars passing at a distance, diffuse midrange road wash rolling slowly left and right, medium distance. No honks, brakes, sirens, voices, alarms, music or dramatic engine revs. Steady with small irregular variations throughout.",
+          "Continuous urban rain falling on a concrete pavement close to the curb, with runoff flowing along the curb and into a storm drain in a quiet city side street. Rain patter mixed with a soft steady rush of running water, slowly changing texture at an even level. A real wide outdoor field recording, medium distance. No individual close drops on a microphone, other traffic, voices, birds, instruments or thunder.",
+          "Close outdoor perspective beside a wide river in a prehistoric plain. The steady sound of fresh water lapping softly but clearly on a pebbly bank and rippling in the current. Only the water moving and an occasional light rustle of wind in tall grasses. Constant medium intensity. No birds, boats, animals, insects, human sounds, microphones buffeted by wind, voices or music."
+        ],
+        "edit": "Left traffic, right rain on a hard surface and water draining away. Visibility and discharge set their mix.",
+        "cuts": [
+          [
+            0.075,
+            29.085
+          ]
+        ],
+        "bytes": 357360,
+        "sha256": "eece38129ecc1a6db49f78e021f1f345920bb7b4b064a022bdefb092e38de90f"
+      },
+      "valve": {
+        "file": "src/components/experiences/worlds/city-cutaway/audio/valve.m4a",
+        "kind": "action",
+        "prompt": [
+          "Single close dry tactile sound of a heavy metal locking lever at a water valve engaging, a low clunk with two distinct springy pawl clicks immediately before it stops. Three separate variations with a pause of silence between. No liquid, hinges, whoosh, speech or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.262062
+          ],
+          [
+            0.347062,
+            0.580146
+          ],
+          [
+            0.665146,
+            0.845396
+          ]
+        ],
+        "bytes": 14035
+      },
+      "switch": {
+        "file": "src/components/experiences/worlds/city-cutaway/audio/switch.m4a",
+        "kind": "action",
+        "prompt": [
+          "An enclosed industrial electrical contactor operating. Three separate clearly audible engagements with silence between takes. A sharp little metal armature clacks into its stop inside a heavy protective case and settles immediately. Dry controlled firm relay clicks of slightly different pitch, no buzz, sparks, alarm, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.169625
+          ],
+          [
+            0.254625,
+            0.334354
+          ],
+          [
+            0.419354,
+            0.504417
+          ]
+        ],
+        "bytes": 9801
+      },
+      "gate": {
+        "file": "src/components/experiences/worlds/city-cutaway/audio/gate.m4a",
+        "kind": "action",
+        "prompt": [
+          "Mechanical foley of a small airlock lever in a pressurised spacecraft cabin. First a compact metal lever clacks over its detent, then after a second a short soft seal hiss. Finally two distinct damped heavy locking-pin thunks. No voice, warning tones or spacecraft exterior noise."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.211146
+          ],
+          [
+            0.296146,
+            0.741083
+          ],
+          [
+            0.826083,
+            1.344354
+          ]
+        ],
+        "bytes": 21212
+      },
+      "splash": {
+        "file": "src/components/experiences/worlds/city-cutaway/audio/splash.m4a",
+        "kind": "action",
+        "prompt": [
+          "Isolated close sound effect of a tire running through a shallow puddle on asphalt, just the quick outward burst of water spray and its patter landing back on the road. Crisp wet shhh with a tiny spatter, less than half a second. Three spaced different splashes, silence between. No engine, no wind, no honk, no bang, no voices, no music."
+        ],
+        "edit": "Two real-time tyre splashes and a shorter front spray from the second contact. Trigger at the axles.",
+        "cuts": [
+          [
+            0.075,
+            0.601104
+          ],
+          [
+            0.686104,
+            1.119896
+          ],
+          [
+            1.204896,
+            1.553083
+          ]
+        ],
+        "bytes": 25241
+      },
+      "metro": {
+        "file": "src/components/experiences/worlds/city-cutaway/audio/metro.m4a",
+        "kind": "event",
+        "prompt": [
+          "Loud foreground field sound effect of the last two carriages of a subway train clattering by the microphone under a road. Starts immediately with four distinct metallic wheel clunks over rail joints mixed with heavy rolling steel friction, tunnel resonance, then the recording fades into the distance as the train passes out of earshot. Clear low rumble and metallic midrange. No horns, brake shrieks, station chimes, people, music or speech."
+        ],
+        "edit": "One pass on departure from the platform, not a repeated rise in level.",
+        "cuts": [
+          [
+            0.075,
+            4.475
+          ]
+        ],
+        "bytes": 75487
+      }
+    },
+    "deep-dive": {
+      "cabin": {
+        "file": "public/assets/deep-dive/v1/audio/cabin.m4a",
+        "kind": "bed",
+        "prompt": [
+          "34 seconds, a quiet descending deep sea submarine cabin from the pilot's seat, 2 metres from the equipment. The main distinct sound is a distant, clear but soft sonar ping once every 6 seconds, each a single rounded high ping decaying briefly through the open water far beyond the hull. Steady low subdued hum of the equipment and smooth muffled water noise in a tiny enclosed space. Very even clean background. Listen from inside a closed vehicle, no people, no radio, no movement or bubbles, no beat or music. Continuous bed matches across a 30 second loop seam. [1.6–2.6 s] A single quiet distant sonar ping, clear brief tone fading away. [7.6–8.7 s] A single quiet distant sonar ping, clear brief tone fading away. [13.6–14.7 s] A single quiet distant sonar ping, clear brief tone fading away. [19.6–20.6 s] A single quiet distant sonar ping, clear brief tone fading away. [25.6–26.6 s] A single quiet distant sonar ping, clear brief tone fading away. [31.6–32.6 s] A single quiet distant sonar ping, clear brief tone fading away.\n34 seconds of quiet location sound inside the small sealed pressure cabin of a scientific submersible descending slowly underwater. Static stereo mics at the seated listener, two metres from the instruments. Very faint smooth constant electrical cooling fan with the low soft sound of water sliding beyond thick hull plates. A single small, thin distant sonar ping filters through water every six seconds, quiet short rounded tone that trails away naturally in the distance. Understated and even level, no bubbling, breathing, alarm, creaking, speech or music. Loopable 30 second ambience with an extra 4 seconds for blending. Same continuous bed at the start and finish, no fade or change of speed.",
+          "Natural stereo field recording, on the open ocean beside a small boat. Continuously choppy water with small rolling crests and the irregular hiss of spray on the gunwale. Full continuous foam and wind over the water, no large individual impacts, no voices, birds, music or engine. No lapping in regular waves."
+        ],
+        "edit": "Replace five regularly spaced pings with contiguous adjacent cabin air. Roll off the high frequency spray as the window submerges.",
+        "cuts": [
+          [
+            0.075,
+            29.405
+          ]
+        ],
+        "bytes": 361116,
+        "sha256": "951dfa3bb28ac0f35c02ec230d548dd5fb84c2bdd56f77eb867484a12041507f"
+      },
+      "settle": {
+        "file": "src/components/experiences/worlds/deep-dive/audio/settle.m4a",
+        "kind": "action",
+        "prompt": [
+          "Sound effects library. The metal frame of a heavy pressure vessel flexes slightly under an increasing load in a still quiet room. Three separate brief groans a few seconds apart, different each time. A dull click followed by the low hollow creak of thick steel settling. Dark, muffled and very short. No valves, alarms, voice, water, music or steady whine."
+        ],
+        "edit": "Only the two short settling ticks at the end. No long groan. Pressure thresholds control when they occur.",
+        "cuts": [
+          [
+            0.075,
+            0.944
+          ],
+          [
+            1.029,
+            1.715
+          ],
+          [
+            1.8,
+            2.787458
+          ]
+        ],
+        "bytes": 47509
+      },
+      "switch": {
+        "file": "src/components/experiences/worlds/deep-dive/audio/switch.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley reel recorded inside a deep sea submersible. First three short distinct, slightly muted stress creaks of a metal hull panel settling, each followed by half a second of silence. Next a pause, then three separate dry little clicks of a small torch toggle in a steel instrument panel, close to the microphone. Last a heavier weight dropping onto rubber mounted steel. Detailed close dry sound, no water dripping, no sonar beeps, no voices or music."
+        ],
+        "edit": "Lamp switch only, no preparatory motion.",
+        "cuts": [
+          [
+            0.075,
+            0.272
+          ],
+          [
+            0.357,
+            0.545708
+          ],
+          [
+            0.630708,
+            0.734458
+          ]
+        ],
+        "bytes": 13171
+      },
+      "ballast": {
+        "file": "src/components/experiences/worlds/deep-dive/audio/ballast.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley reel recorded inside a deep sea submersible. First three short distinct, slightly muted stress creaks of a metal hull panel settling, each followed by half a second of silence. Next a pause, then three separate dry little clicks of a small torch toggle in a steel instrument panel, close to the microphone. Last a heavier weight dropping onto rubber mounted steel. Detailed close dry sound, no water dripping, no sonar beeps, no voices or music."
+        ],
+        "edit": "Release latch and internal spring.",
+        "cuts": [
+          [
+            0.075,
+            0.746
+          ],
+          [
+            0.831,
+            1.473125
+          ],
+          [
+            1.558125,
+            2.112667
+          ]
+        ],
+        "bytes": 35637
+      },
+      "splash": {
+        "file": "src/components/experiences/worlds/deep-dive/audio/splash.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley in a small metal submersible dropping into the ocean. One foamy wave slaps close to the hull, then a big muffled flowing splash as the window dips below the surface and the last trapped air trickles up. Very clear water textures without bright electronic pings, music or voices."
+        ],
+        "edit": "Three hull wash contacts. Exact surface crossing drives the sound.",
+        "cuts": [
+          [
+            0.075,
+            1.525
+          ],
+          [
+            1.61,
+            3.5
+          ],
+          [
+            3.585,
+            4.605
+          ]
+        ],
+        "bytes": 78713
+      },
+      "sand": {
+        "file": "src/components/experiences/worlds/deep-dive/audio/sand.m4a",
+        "kind": "event",
+        "prompt": [
+          "Foley in a small metal submersible dropping into the ocean. One foamy wave slaps close to the hull, then a big muffled flowing splash as the window dips below the surface and the last trapped air trickles up. Very clear water textures without bright electronic pings, music or voices."
+        ],
+        "edit": "Muted underwater contact with a short decay.",
+        "cuts": [
+          [
+            0.075,
+            2.310479
+          ]
+        ],
+        "bytes": 39709
+      }
+    },
+    "digestion": {
+      "rim": {
+        "file": "src/components/experiences/worlds/digestion/audio/rim.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close kitchen foley of three separate delicate taps of a small tea spoon against the rim of a porcelain coffee cup. Each is brief with a clear high ring, varied in intensity with silent pauses. Dry isolated stereo, no voices, music, background noise or liquid."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.290458
+          ],
+          [
+            0.375458,
+            0.835458
+          ],
+          [
+            0.920458,
+            1.380458
+          ]
+        ],
+        "bytes": 25589
+      },
+      "board": {
+        "file": "src/components/experiences/worlds/digestion/audio/board.m4a",
+        "kind": "action",
+        "prompt": [
+          "Small wooden chopping block on a table. Four separate quiet clean taps as a kitchen knife cuts a firm dry vegetable and meets the board with a tiny woody knock, audible and dry close-up. Spaced apart by silence. No liquid or mouth sounds, no people or music."
+        ],
+        "edit": "Dry chopping board touches. Never used on an automatic digestive cycle.",
+        "cuts": [
+          [
+            0.075,
+            0.162021
+          ],
+          [
+            0.247021,
+            0.351917
+          ],
+          [
+            0.436917,
+            0.541917
+          ]
+        ],
+        "bytes": 12178
+      },
+      "mark": {
+        "file": "src/components/experiences/worlds/digestion/audio/mark.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close foley. A single small felt covered beater tapping a little hollow wooden block, a warm short round dry tok. Three isolated gentle hits with slightly different placement separated by long silence. No melody, no beat, no room or other objects."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.193958
+          ],
+          [
+            0.278958,
+            0.418063
+          ],
+          [
+            0.503062,
+            0.643417
+          ]
+        ],
+        "bytes": 14143
+      }
+    },
+    "dougong": {
+      "seat": {
+        "file": "src/components/experiences/worlds/dougong/audio/seat.m4a",
+        "kind": "action",
+        "prompt": [
+          "2.3 second recording of one short slide of a rough dry pine block into a squared notch on a workbench. Friction leading into impact. Microphone fifteen centimetres from the sliding face, in a very still room, tight dry sound. A clearly textured wooden scrape, audible little grains catching as the block moves a few inches along the groove. Ends with one solid, blunt wooden tok against the end stop. A natural joinery sound. [0.25–0.72 s] A short uneven scraping sound as the pine block is pushed over dry wood. [0.72–0.96 s] A single woody knock as the block hits the stop, quickly damped. [0.96–2.3 s] Silence.",
+          "A pair of small pine blocks on a carpenter's bench, sliding snugly together then tapping flush. Very close recorder, 10 cm in an otherwise silent low-ceilinged wooden room. One complete little half-second gesture: short dry scratchy wood sliding against wood ending with a soft rounded knock. A touch lighter and quicker than a big block. 1.8 seconds of clean recording around that single action.",
+          "Heavy pine timber mortise joint fitting by hand. A rich, bumpy low scraping drag of timber on timber for a half second then a single low woody thunk when the joint seats fully. Fixed microphone a handspan from bare knotty dry wood, quiet workroom with a padded bench. One small physical action in 1.9 seconds of isolated live sound. Dampened wooden resonance, short tail, no tools or human sounds."
+        ],
+        "edit": "Keep only the joint closing and the wood resonance. Align to seating, not the start of the slide.",
+        "cuts": [
+          [
+            0.075,
+            0.159583
+          ],
+          [
+            0.244583,
+            0.361417
+          ],
+          [
+            0.446417,
+            0.66675
+          ]
+        ],
+        "bytes": 13604
+      },
+      "room": {
+        "file": "public/assets/dougong/v1/audio/room.m4a",
+        "kind": "bed",
+        "prompt": [
+          "34 seconds of location room tone for a seamless 30 second loop. Quiet afternoon inside an unoccupied timber joiner's workshop, hearing a still room with wood walls, workbenches and sawdust, one open window 5 metres away. Static stereo microphones at ear height. A very soft continuous diffuse outdoor air texture filters in, with only a few small, faint bird chirrups from trees 50 metres beyond the window, long gaps. Distant perspective throughout. No tools, machinery, movement, voices, breathing, gusts, music or large changes of level. First and last four seconds are the same steady unbroken room tone with no chirp or fade.\nA tranquil summer afternoon in a completely empty old wooden workshop in the countryside. A 34 second stereo take from a fixed quiet spot indoors beside a bench, 4 m inside the window. The very soft fine rustle of leaves far outside, distant tiny birds singing a few short phrases from a garden fifty metres away. Primarily the hushed air of a small wooden room. Rural stillness. Clean quiet recording, constant soft level, no hum, no wind on the recorder or human activity. For a seamless 30 second loop: same undisturbed room tone at both ends, no fade."
+        ],
+        "cuts": [
+          [
+            0.055,
+            29.555
+          ]
+        ],
+        "bytes": 363350,
+        "sha256": "4fc7342d481ce8cabc7cada195c03662bcb6f4196516730cbb9198ffd23b5543"
+      },
+      "bell": {
+        "file": "src/components/experiences/worlds/dougong/audio/bell.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley under the eaves of a traditional Chinese workshop, a single old small bronze temple wind bell with a wooden clapper sounds twice several seconds apart. One gentle mid-pitched dong at a time, delicate bronze resonance dying away in open air. Otherwise complete stillness, no other bells, music or voices."
+        ],
+        "edit": "Isolate the same bronze bell. Open strike, damped 2250 Hz roll-off and a shorter high-passed strike with an eave reflection 43 ms later. Only on contact.",
+        "cuts": [
+          [
+            0.075,
+            2.108313
+          ],
+          [
+            2.193313,
+            3.853125
+          ],
+          [
+            3.938125,
+            5.680729
+          ]
+        ],
+        "bytes": 95455
+      }
+    },
+    "ear": {
+      "rustle": {
+        "file": "src/components/experiences/worlds/ear/audio/rustle.m4a",
+        "kind": "action",
+        "prompt": [
+          "A close quiet recording of a few dry broad leaves being gently rustled one after another, each brush with soft onset, an airy texture of tiny brittle crisp contacts against each other, in three separate groups with pauses. No breeze, birds, voices, footsteps, paper tearing or music.",
+          "Close foley of green leaves brushing each other as a small leafy branch is pushed aside and let go. Three distinct very short movements with slight variations. Gentle crisp fine leafy texture without snapping, fabric, footsteps, music or voices. Quiet dry gaps."
+        ],
+        "edit": "Falling leaves with the middle blade contact at 1.461 s of each 3.86 s pass. The hearing model applies its own gain and common output ceiling.",
+        "cuts": [
+          [
+            0.075,
+            3.935
+          ],
+          [
+            4.02,
+            7.88
+          ],
+          [
+            7.965,
+            11.825
+          ]
+        ],
+        "bytes": 165625
+      }
+    },
+    "earth-and-nature": {
+      "rain": {
+        "file": "public/assets/earth-and-nature/v1/audio/rain.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Field recording from above a shallow forested valley during gentle continuous summer rain. Tiny rain on soil and leaves, a narrow stream rippling over stones, a light diffuse rain wash farther down the mountainside. Wide stereo, even level, no thunder, bursts of wind, birds, music, people or isolated splats on the microphone."
+        ],
+        "edit": "Attenuate foreground strikes, then remove DC below 30 Hz. Crossfade the stream without fading the entire sound.",
+        "cuts": [
+          [
+            0.075,
+            27.675
+          ]
+        ],
+        "bytes": 340182,
+        "sha256": "9a02c587ca25a4c40c973adaee8fa9572e594223a6c419c4c82b0a94314683ed"
+      },
+      "gravel": {
+        "file": "src/components/experiences/worlds/earth-and-nature/audio/gravel.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of three short movements of granite fragments and dry gravel on a rocky hillside. Each movement begins with a light stone knock and a few grains tumbling to a halt. Three clearly separate variations with clean quiet pauses. No shoes, microphone wind noise, music or voices."
+        ],
+        "edit": "Small movements of rock as the land is pushed.",
+        "cuts": [
+          [
+            0.075,
+            0.848062
+          ],
+          [
+            0.933062,
+            1.439604
+          ],
+          [
+            1.524604,
+            1.921875
+          ]
+        ],
+        "bytes": 32514
+      }
+    },
+    "earthquake": {
+      "ground": {
+        "file": "src/components/experiences/worlds/earthquake/audio/ground.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Close loud tactile sound of continuous heavy resonant rumbling from vibrating concrete, glass panels and wood beams shaking under a continuous earthquake. Full broad bass, dense with midrange woody buzzing textures, no distinct pulses, held at steady strength for the entire take. No big cracks, falls, explosions, music, alarm, rising or falling in level.",
+          "A field microphone bolted to a concrete floor during sustained small earthquake shaking. Broad rolling low rumble and irregular rattling from loose window frames and beams. Entirely structural vibration in a real room at an even level for the whole take. No isolated impacts, alarm, human sound, explosions, collapse, engine rhythm, whistles, dramatic effects or music."
+        ],
+        "edit": "Take out the rising and falling ends of the ground movement and blend in a little floor vibration. Movement follows actual shaking.",
+        "cuts": [
+          [
+            0.045,
+            21.145
+          ]
+        ],
+        "bytes": 260277
+      },
+      "fracture": {
+        "file": "src/components/experiences/worlds/earthquake/audio/fracture.m4a",
+        "kind": "event",
+        "prompt": [
+          "Natural sound effects recording of small chunks of dry brittle rock fracturing under compression, sharp crack followed by a little gritty crumbling. Three isolated short breaks with clear stretches of silence between. Close dry real stone. No ambience, voices, tools, metallic sound or music.",
+          "A single huge distant low thud and rolling thunderlike rumble, from a large impact heard outdoors several miles away. Rounded attack, a heavy broad crash, deep irregular rolling decay, dispersing to stillness quickly. Strong sound effect without sharp gunshot crack, wind, fire, voices or music."
+        ],
+        "edit": "Two independent rock fractures, plus a lower break. Lay the muted low thump under each transient.",
+        "cuts": [
+          [
+            0.075,
+            1.488833
+          ],
+          [
+            1.573833,
+            2.987667
+          ],
+          [
+            3.072667,
+            4.4865
+          ]
+        ],
+        "bytes": 77324
+      },
+      "strain": {
+        "file": "src/components/experiences/worlds/earthquake/audio/strain.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of three short movements of granite fragments and dry gravel on a rocky hillside. Each movement begins with a light stone knock and a few grains tumbling to a halt. Three clearly separate variations with clean quiet pauses. No shoes, microphone wind noise, music or voices."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.318
+          ],
+          [
+            0.403,
+            0.646
+          ],
+          [
+            0.731,
+            0.96
+          ]
+        ],
+        "bytes": 15695
+      },
+      "block": {
+        "file": "src/components/experiences/worlds/earthquake/audio/block.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close foley. A single small felt covered beater tapping a little hollow wooden block, a warm short round dry tok. Three isolated gentle hits with slightly different placement separated by long silence. No melody, no beat, no room or other objects."
+        ],
+        "edit": "Wood knocks for the demonstration warning only.",
+        "cuts": [
+          [
+            0.075,
+            0.193958
+          ],
+          [
+            0.278958,
+            0.418063
+          ],
+          [
+            0.503062,
+            0.643417
+          ]
+        ],
+        "bytes": 14128
+      }
+    },
+    "eclipses": {
+      "shore": {
+        "file": "public/assets/eclipses/v1/audio/shore.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Calm night by a cold Norwegian fjord. A wide stereo field recording with very gentle irregular waves reaching a stone shore at different distances. Fine shingle slides softly, light continuous air above the sea. No footsteps, no droning bass, no whistles or close gusts, no boats, people, birds, strings or music. Continuous sparse stillness from start to end.",
+          "Natural stereo field recording, on the open ocean beside a small boat. Continuously choppy water with small rolling crests and the irregular hiss of spray on the gunwale. Full continuous foam and wind over the water, no large individual impacts, no voices, birds, music or engine. No lapping in regular waves."
+        ],
+        "edit": "Quiet shoreline at the sea observation site. No sound above the atmosphere.",
+        "cuts": [
+          [
+            0.075,
+            29.035
+          ]
+        ],
+        "bytes": 356470,
+        "sha256": "e9cab4815fce2ed2cae095295e727b4fed7c4e2492e560c2a01d9d469140c979"
+      },
+      "bell": {
+        "file": "src/components/experiences/worlds/eclipses/audio/bell.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley under the eaves of a traditional Chinese workshop, a single old small bronze temple wind bell with a wooden clapper sounds twice several seconds apart. One gentle mid-pitched dong at a time, delicate bronze resonance dying away in open air. Otherwise complete stillness, no other bells, music or voices."
+        ],
+        "edit": "Isolate one bell. Use a lower strike on going into totality and a higher one on leaving it.",
+        "cuts": [
+          [
+            0.075,
+            2.108313
+          ]
+        ],
+        "bytes": 36429
+      }
+    },
+    "electric-car": {
+      "road": {
+        "file": "src/components/experiences/worlds/electric-car/audio/road.m4a",
+        "kind": "bed",
+        "prompt": [
+          "From inside a quiet electric passenger vehicle in motion. Steady smooth tyre contact on new asphalt at moderate speed with a constant diffuse aerodynamic hush over it. Subdued road noise, wide and even, no bumps, revs, whine, wipers, turn signals, radio, dialogue or music. No fade in or out."
+        ],
+        "cuts": [
+          [
+            0.075,
+            24.125
+          ]
+        ],
+        "bytes": 296237
+      },
+      "plug": {
+        "file": "src/components/experiences/worlds/electric-car/audio/plug.m4a",
+        "kind": "action",
+        "prompt": [
+          "Studio foley of three separate electric car charging connectors locking into a charging port. A compact plastic slide ending in a crisp sturdy spring latch click, with a slight rubber friction sound. Quiet pauses between takes. No electricity hum, voices, music or electronic chimes."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.344208
+          ],
+          [
+            0.429208,
+            0.714562
+          ],
+          [
+            0.799563,
+            0.878125
+          ]
+        ],
+        "bytes": 17775
+      },
+      "panel": {
+        "file": "src/components/experiences/worlds/electric-car/audio/panel.m4a",
+        "kind": "action",
+        "prompt": [
+          "A dry automotive workshop effects reel recorded right next to a car gearbox. First three distinct isolated steel retaining clips snapping into position on a shaft, bright ticks with a short spring shimmer, separated by quiet. A small pause and then three much heavier separate gear selector engagements, sliding a lever through a detent with a weighty, slightly oily metal double-clunk inside a steel casing. Each action resolves fully. Different forces, near microphone. No engine starting, traffic, music, room noise or speech."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.153
+          ],
+          [
+            0.238,
+            0.316
+          ],
+          [
+            0.401,
+            0.479
+          ]
+        ],
+        "bytes": 8105
+      },
+      "hatch": {
+        "file": "src/components/experiences/worlds/electric-car/audio/hatch.m4a",
+        "kind": "action",
+        "prompt": [
+          "Mechanical foley of a small airlock lever in a pressurised spacecraft cabin. First a compact metal lever clacks over its detent, then after a second a short soft seal hiss. Finally two distinct damped heavy locking-pin thunks. No voice, warning tones or spacecraft exterior noise."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.211146
+          ],
+          [
+            0.296146,
+            0.741083
+          ],
+          [
+            0.826083,
+            1.344354
+          ]
+        ],
+        "bytes": 21212
+      },
+      "switch": {
+        "file": "src/components/experiences/worlds/electric-car/audio/switch.m4a",
+        "kind": "action",
+        "prompt": [
+          "An enclosed industrial electrical contactor operating. Three separate clearly audible engagements with silence between takes. A sharp little metal armature clacks into its stop inside a heavy protective case and settles immediately. Dry controlled firm relay clicks of slightly different pitch, no buzz, sparks, alarm, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.169625
+          ],
+          [
+            0.254625,
+            0.334354
+          ],
+          [
+            0.419354,
+            0.504417
+          ]
+        ],
+        "bytes": 9587
+      }
+    },
+    "euv-lithography": {
+      "lock": {
+        "file": "src/components/experiences/worlds/euv-lithography/audio/lock.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro sound effects: a precision electronics technician seating three separate tiny flex cables into a phone logic board. Each thin connector makes a really small brittle snap and plastic tap as it locks. Short, close, clean, varied with long silent gaps, no tools or voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.143417
+          ],
+          [
+            0.228417,
+            0.356729
+          ],
+          [
+            0.441729,
+            0.480187
+          ]
+        ],
+        "bytes": 7866
+      },
+      "plate": {
+        "file": "src/components/experiences/worlds/euv-lithography/audio/plate.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of a thin handheld screen of strengthened glass being laid flat on a soft work mat, a dull very fine high ceramic tick and small hollow body knock. Three separate takes of slightly different weights with gaps of silence. No breakage, no phone alert, speech or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.245667
+          ],
+          [
+            0.330667,
+            0.599667
+          ],
+          [
+            0.684667,
+            1.083667
+          ]
+        ],
+        "bytes": 22192
+      }
+    },
+    "ev-battery": {
+      "case": {
+        "file": "src/components/experiences/worlds/ev-battery/audio/case.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley on a dry wooden bench of three distinct shifts of an electric battery module in a thin metal case. Dull aluminum clacks with a slight scraping force and a seat-stop in different takes. Short solid contacts, pause before each. No electric hum or voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.261125
+          ],
+          [
+            0.346125,
+            1.000125
+          ],
+          [
+            1.085125,
+            1.577667
+          ]
+        ],
+        "bytes": 25871
+      },
+      "tab": {
+        "file": "src/components/experiences/worlds/ev-battery/audio/tab.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro sound effects: a precision electronics technician seating three separate tiny flex cables into a phone logic board. Each thin connector makes a really small brittle snap and plastic tap as it locks. Short, close, clean, varied with long silent gaps, no tools or voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.143417
+          ],
+          [
+            0.228417,
+            0.356729
+          ],
+          [
+            0.441729,
+            0.480187
+          ]
+        ],
+        "bytes": 7853
+      }
+    },
+    "flight": {
+      "air": {
+        "file": "public/assets/flight/v1/audio/air.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A high clear winter valley and a light snowfall, a sheltered stereo field recording of fine cold airy wind brushing snow dust along an open ridge. Constant quiet non-tonal air and a few tiny very distant movements of snow crystals. No howling, whistles, footsteps, people, birds, music or breathing. No repetitive gusts.",
+          "Field sound from beside an aeroplane window at steady cruise. Warm low broadband rush of fast air over the fuselage, diffuse layered air flowing around the wing. A distant turbine texture almost buried in air. A constant level throughout without any pulsing, beats, whistles, breathing, strong tonal peaks, seat noises, warnings, chatter, voices or music. A single uninterrupted stretch of stable flight."
+        ],
+        "edit": "Left wing flow, right engine. The simulation drives both instead of a pulsing amplitude envelope.",
+        "cuts": [
+          [
+            0.105,
+            25.665
+          ]
+        ],
+        "bytes": 315085,
+        "sha256": "c9bc849c0ae25b209a64ed7ed3955a72aea71d8d635b2bb175a1d987f8ba022b"
+      }
+    },
+    "fluid-sim": {
+      "stir": {
+        "file": "src/components/experiences/worlds/fluid-sim/audio/stir.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three distinct short gentle swirls of coffee in a small ceramic cup. Close recording of a spoon moving through liquid and then stopping. Soft quick smooth watery ripples with a little brushing of ceramic, separate silent gaps between each swirl. No running water, glugging, mouth sounds, breathing, music or voices."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.515
+          ],
+          [
+            0.6,
+            0.829063
+          ],
+          [
+            0.914063,
+            1.677062
+          ]
+        ],
+        "bytes": 32649
+      },
+      "cup": {
+        "file": "src/components/experiences/worlds/fluid-sim/audio/cup.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close kitchen foley of three separate delicate taps of a small tea spoon against the rim of a porcelain coffee cup. Each is brief with a clear high ring, varied in intensity with silent pauses. Dry isolated stereo, no voices, music, background noise or liquid."
+        ],
+        "edit": "Porcelain contact when the two cups are set down.",
+        "cuts": [
+          [
+            0.075,
+            0.290458
+          ],
+          [
+            0.375458,
+            0.835458
+          ],
+          [
+            0.920458,
+            1.380458
+          ]
+        ],
+        "bytes": 25278
+      }
+    },
+    "follow-the-money": {
+      "snip": {
+        "file": "src/components/experiences/worlds/follow-the-money/audio/snip.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley, large steel scissors making short isolated clean snips through a single sheet of quality banknote paper on a wooden table. Four different decisive snips with silence between, a light metallic close and fibre separation. Close dry perspective, no crumpling or tearing, no voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.155729
+          ],
+          [
+            0.240729,
+            0.313521
+          ],
+          [
+            0.398521,
+            0.4895
+          ]
+        ],
+        "bytes": 7689
+      },
+      "fly": {
+        "file": "src/components/experiences/worlds/follow-the-money/audio/fly.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three individual movements of thin dry rice paper on a wood table. Lift one sheet from the corner and place down, crisp delicate swishing and fine fiber texture. Short separate takes, silence between. No crumpling, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.655
+          ],
+          [
+            0.74,
+            1.077229
+          ],
+          [
+            1.162229,
+            1.824854
+          ]
+        ],
+        "bytes": 36561
+      },
+      "take": {
+        "file": "src/components/experiences/worlds/follow-the-money/audio/take.m4a",
+        "kind": "action",
+        "prompt": [
+          "Small wooden chopping block on a table. Four separate quiet clean taps as a kitchen knife cuts a firm dry vegetable and meets the board with a tiny woody knock, audible and dry close-up. Spaced apart by silence. No liquid or mouth sounds, no people or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.162021
+          ],
+          [
+            0.247021,
+            0.351917
+          ],
+          [
+            0.436917,
+            0.541917
+          ]
+        ],
+        "bytes": 12192
+      }
+    },
+    "fourth-dimension": {
+      "steel": {
+        "file": "src/components/experiences/worlds/fourth-dimension/audio/steel.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley on a dry wooden bench of three distinct shifts of an electric battery module in a thin metal case. Dull aluminum clacks with a slight scraping force and a seat-stop in different takes. Short solid contacts, pause before each. No electric hum or voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.261125
+          ],
+          [
+            0.346125,
+            1.000125
+          ],
+          [
+            1.085125,
+            1.577667
+          ]
+        ],
+        "bytes": 25614
+      },
+      "paper": {
+        "file": "src/components/experiences/worlds/fourth-dimension/audio/paper.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close dry recording of a full one litre paper milk carton being set on a hard shop shelf with a soft low boxy padded thump and a tiny paperboard crinkle. Four deliberate widely spaced contacts, silence in between. No glass, liquid slosh, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.443812
+          ],
+          [
+            0.528813,
+            0.990813
+          ],
+          [
+            1.075813,
+            1.425708
+          ]
+        ],
+        "bytes": 22803
+      },
+      "duck": {
+        "file": "src/components/experiences/worlds/fourth-dimension/audio/duck.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of a tiny yellow rubber bath duck being squeezed by hand, a very short soft squeak and low honk together like a toy duck. Three different single isolated squeezes separated by wide silence, dry and close with no water. No real bird, background noise, speech, laughter or music."
+        ],
+        "edit": "One short squeak from a rubber duck per squeeze.",
+        "cuts": [
+          [
+            0.075,
+            0.912979
+          ],
+          [
+            0.997979,
+            1.907812
+          ],
+          [
+            1.992812,
+            2.792771
+          ]
+        ],
+        "bytes": 47643
+      }
+    },
+    "frontscope": {
+      "weather": {
+        "file": "public/assets/frontscope/v1/audio/weather.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A high clear winter valley and a light snowfall, a sheltered stereo field recording of fine cold airy wind brushing snow dust along an open ridge. Constant quiet non-tonal air and a few tiny very distant movements of snow crystals. No howling, whistles, footsteps, people, birds, music or breathing. No repetitive gusts.",
+          "Inside the shelter of an open porch as a steady large rain shower passes over a street. Continuous layered rain splashes on paving stones with a little low wind moving through nearby trees. Many dispersed small irregular drops, rich natural distance and soft low end. Full rain is already falling. No isolated loud strikes, thunder, human noises, birds, chimes, voices or music.",
+          "Field recording from above a shallow forested valley during gentle continuous summer rain. Tiny rain on soil and leaves, a narrow stream rippling over stones, a light diffuse rain wash farther down the mountainside. Wide stereo, even level, no thunder, bursts of wind, birds, music, people or isolated splats on the microphone."
+        ],
+        "edit": "Left wind, right rain. Block DC after softening rain at 30 Hz. Dull the two channels together when the listener is inside.",
+        "cuts": [
+          [
+            0.075,
+            25.585
+          ]
+        ],
+        "bytes": 314227,
+        "sha256": "ae92837584320b72f1588709e997575030ea38d0f82e38b09ba2680b5f009d7e"
+      },
+      "thunder": {
+        "file": "src/components/experiences/worlds/frontscope/audio/thunder.m4a",
+        "kind": "event",
+        "prompt": [
+          "Storm sound effects reel in a coastal field, isolated on a quiet background. First a distant peal of natural thunder with a softened onset and multiple rolling echoes receding for four seconds. After a short gap, one short forceful rush of wind driving rain across the microphone screen unwinds in two seconds. A pause and a last brief burst of sea spray. No close crack, voices, alarms, music or electric hum."
+        ],
+        "edit": "Three rumble onsets, 1.144 / 1.901 / 2.506 s. Use the first peal, middle echoes and the final roll at 95.1% speed. Leave the distance delay to the lightning model.",
+        "cuts": [
+          [
+            0.075,
+            2.477
+          ],
+          [
+            2.562,
+            4.861
+          ],
+          [
+            4.946,
+            7.07425
+          ]
+        ],
+        "bytes": 116728
+      }
+    },
+    "global-flight-network": {
+      "point": {
+        "file": "src/components/experiences/worlds/global-flight-network/audio/point.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close foley. A single small felt covered beater tapping a little hollow wooden block, a warm short round dry tok. Three isolated gentle hits with slightly different placement separated by long silence. No melody, no beat, no room or other objects."
+        ],
+        "edit": "A tiny dry map contact, no flyby.",
+        "cuts": [
+          [
+            0.075,
+            0.193958
+          ],
+          [
+            0.278958,
+            0.418063
+          ],
+          [
+            0.503062,
+            0.643417
+          ]
+        ],
+        "bytes": 14096
+      }
+    },
+    "hospital": {
+      "hall": {
+        "file": "public/assets/hospital/v1/audio/hall.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A quiet unoccupied hospital corridor far from the doors at night. Very soft rolling rubber wheels of a distant linen cart gliding past once on linoleum, with diffuse ceiling ventilation the whole time. Warm restrained roomy stereo air, nothing close to the microphones. Continuous field recording. No speech, alarms, sirens, heart sounds, footsteps or music.",
+          "A documentary field recording from inside an enclosed orbital laboratory module. Very steady broadband airflow of the ventilation system faintly reflected by the walls, almost inaudible distant low electronics. Stable non-pitched texture, no interruptions, no motor beating, no tones, no controls, beeps, radio, speech, breathing, music or exterior effects."
+        ],
+        "edit": "Left distant linen cart, right ventilation around the scanner. The ECG marker remains a computed pitch.",
+        "cuts": [
+          [
+            0.065,
+            26.955
+          ]
+        ],
+        "bytes": 331018,
+        "sha256": "9688beb039bf85ed45bb1829902c92bc4023a1d99faf14166e0a6c52b2ac8ebd"
+      },
+      "lift": {
+        "file": "src/components/experiences/worlds/hospital/audio/lift.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three isolated recordings of a gentle, slightly rounded elevator arrival chime in a modern public building. Each strike is a single short mellow metal bell note with a soft attack and very brief resonance. Separate the isolated single strikes by quiet air. Real indoor foley without doors or ventilation or people. No melody, instrument, speech or warning."
+        ],
+        "cuts": [
+          [
+            0.075,
+            1.391188
+          ]
+        ],
+        "bytes": 23850
+      },
+      "door": {
+        "file": "src/components/experiences/worlds/hospital/audio/door.m4a",
+        "kind": "action",
+        "prompt": [
+          "Mechanical foley of a small airlock lever in a pressurised spacecraft cabin. First a compact metal lever clacks over its detent, then after a second a short soft seal hiss. Finally two distinct damped heavy locking-pin thunks. No voice, warning tones or spacecraft exterior noise."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.211146
+          ],
+          [
+            0.296146,
+            0.741083
+          ],
+          [
+            0.826083,
+            1.344354
+          ]
+        ],
+        "bytes": 21212
+      },
+      "switch": {
+        "file": "src/components/experiences/worlds/hospital/audio/switch.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro sound effects: a precision electronics technician seating three separate tiny flex cables into a phone logic board. Each thin connector makes a really small brittle snap and plastic tap as it locks. Short, close, clean, varied with long silent gaps, no tools or voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.143417
+          ],
+          [
+            0.228417,
+            0.356729
+          ],
+          [
+            0.441729,
+            0.480187
+          ]
+        ],
+        "bytes": 7866
+      },
+      "barcode": {
+        "file": "src/components/experiences/worlds/hospital/audio/barcode.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three quick isolated short barcode scanner acknowledgements. A tiny key click and a very brief soft high electronic pip, each lasting a fraction of a second and widely separated. Dry and restrained, no sequence of alarms, no music, no other sound."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.168979
+          ],
+          [
+            0.253979,
+            0.327979
+          ],
+          [
+            0.412979,
+            0.501083
+          ]
+        ],
+        "bytes": 8338
+      },
+      "report": {
+        "file": "src/components/experiences/worlds/hospital/audio/report.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three individual movements of thin dry rice paper on a wood table. Lift one sheet from the corner and place down, crisp delicate swishing and fine fiber texture. Short separate takes, silence between. No crumpling, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.655
+          ],
+          [
+            0.74,
+            1.077229
+          ],
+          [
+            1.162229,
+            1.824854
+          ]
+        ],
+        "bytes": 36561
+      }
+    },
+    "ink-landscape": {
+      "brush": {
+        "file": "src/components/experiences/worlds/ink-landscape/audio/brush.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close natural field recording of ink flowing from a brush. Three distinct short strokes of a soft Chinese calligraphy brush across textured rice paper. Fine bristle friction, no loud pen scratch or page turn, slight changes of pressure. Isolated strokes with silence between. No breathing, voice or music."
+        ],
+        "edit": "The dry parts of three loaded brush contacts on paper.",
+        "cuts": [
+          [
+            0.075,
+            0.499563
+          ],
+          [
+            0.584562,
+            1.158208
+          ],
+          [
+            1.243208,
+            2.019396
+          ]
+        ],
+        "bytes": 33459
+      },
+      "sheet": {
+        "file": "src/components/experiences/worlds/ink-landscape/audio/sheet.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three individual movements of thin dry rice paper on a wood table. Lift one sheet from the corner and place down, crisp delicate swishing and fine fiber texture. Short separate takes, silence between. No crumpling, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.655
+          ],
+          [
+            0.74,
+            1.077229
+          ],
+          [
+            1.162229,
+            1.824854
+          ]
+        ],
+        "bytes": 36561
+      }
+    },
+    "inside-a-neighborhood": {
+      "garden": {
+        "file": "public/assets/inside-a-neighborhood/v1/audio/garden.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A still warm summer evening in a leafy residential courtyard between apartment blocks in eastern China. Low broad air and rustling trees, a few separate distant tree crickets calling at irregular intervals in different pitches from the lawn. Soft distant traffic behind the buildings. Natural quiet background heard from an open window. No continuous narrow whine, close insects, rhythmic chirping, cats, human voices, wind buffets or music.",
+          "A calm summer twilight at the edge of an open meadow looking toward a pine forest. Field recording of very soft continuous distant mixed insects from different directions, a tiny irregular rustling of pine needles and grass from a still evening breeze. No lone prominent rhythmic cricket, no cicada drone, no high continuous pure tone, calls, footsteps, voices, wind blasts or music. Very soft even natural ambient presence.",
+          "Continuous urban rain falling on a concrete pavement close to the curb, with runoff flowing along the curb and into a storm drain in a quiet city side street. Rain patter mixed with a soft steady rush of running water, slowly changing texture at an even level. A real wide outdoor field recording, medium distance. No individual close drops on a microphone, other traffic, voices, birds, instruments or thunder."
+        ],
+        "edit": "Left airy courtyard and foliage, two voices recede at 9 and 19 seconds. Right wet pavement for the storm or running water.",
+        "cuts": [
+          [
+            0.075,
+            28.795
+          ]
+        ],
+        "bytes": 353382,
+        "sha256": "f5f07b8b7ec372d231d7fd297e0893f520b8d0ba74baef7e91d4ff76ed5a9fce"
+      },
+      "step": {
+        "file": "src/components/experiences/worlds/inside-a-neighborhood/audio/step.m4a",
+        "kind": "action",
+        "prompt": [
+          "Dry foley, a pair of rubber soled casual shoes taking six slow widely separated distinct footsteps on a concrete sidewalk. Individual firm heel followed by scrape and toe. Clear close foreground, almost no room tone, no clothing, breathing, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.454042
+          ],
+          [
+            0.539042,
+            0.628854
+          ],
+          [
+            0.713854,
+            0.912188
+          ]
+        ],
+        "bytes": 18389
+      },
+      "switch": {
+        "file": "src/components/experiences/worlds/inside-a-neighborhood/audio/switch.m4a",
+        "kind": "action",
+        "prompt": [
+          "An enclosed industrial electrical contactor operating. Three separate clearly audible engagements with silence between takes. A sharp little metal armature clacks into its stop inside a heavy protective case and settles immediately. Dry controlled firm relay clicks of slightly different pitch, no buzz, sparks, alarm, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.169625
+          ],
+          [
+            0.254625,
+            0.334354
+          ],
+          [
+            0.419354,
+            0.504417
+          ]
+        ],
+        "bytes": 9845
+      },
+      "door": {
+        "file": "src/components/experiences/worlds/inside-a-neighborhood/audio/door.m4a",
+        "kind": "action",
+        "prompt": [
+          "Mechanical foley of a small airlock lever in a pressurised spacecraft cabin. First a compact metal lever clacks over its detent, then after a second a short soft seal hiss. Finally two distinct damped heavy locking-pin thunks. No voice, warning tones or spacecraft exterior noise."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.211146
+          ],
+          [
+            0.296146,
+            0.741083
+          ],
+          [
+            0.826083,
+            1.344354
+          ]
+        ],
+        "bytes": 21212
+      },
+      "lid": {
+        "file": "src/components/experiences/worlds/inside-a-neighborhood/audio/lid.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley on a dry wooden bench of three distinct shifts of an electric battery module in a thin metal case. Dull aluminum clacks with a slight scraping force and a seat-stop in different takes. Short solid contacts, pause before each. No electric hum or voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.261125
+          ],
+          [
+            0.346125,
+            1.000125
+          ],
+          [
+            1.085125,
+            1.577667
+          ]
+        ],
+        "bytes": 25614
+      },
+      "chime": {
+        "file": "src/components/experiences/worlds/inside-a-neighborhood/audio/chime.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three isolated recordings of a gentle, slightly rounded elevator arrival chime in a modern public building. Each strike is a single short mellow metal bell note with a soft attack and very brief resonance. Separate the isolated single strikes by quiet air. Real indoor foley without doors or ventilation or people. No melody, instrument, speech or warning."
+        ],
+        "edit": "One clean arrival tone.",
+        "cuts": [
+          [
+            0.075,
+            1.391188
+          ]
+        ],
+        "bytes": 24049
+      }
+    },
+    "iphone-teardown": {
+      "glass": {
+        "file": "src/components/experiences/worlds/iphone-teardown/audio/glass.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of a thin handheld screen of strengthened glass being laid flat on a soft work mat, a dull very fine high ceramic tick and small hollow body knock. Three separate takes of slightly different weights with gaps of silence. No breakage, no phone alert, speech or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.245667
+          ],
+          [
+            0.330667,
+            0.599667
+          ],
+          [
+            0.684667,
+            1.083667
+          ]
+        ],
+        "bytes": 22115
+      },
+      "flex": {
+        "file": "src/components/experiences/worlds/iphone-teardown/audio/flex.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro sound effects: a precision electronics technician seating three separate tiny flex cables into a phone logic board. Each thin connector makes a really small brittle snap and plastic tap as it locks. Short, close, clean, varied with long silent gaps, no tools or voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.143417
+          ],
+          [
+            0.228417,
+            0.356729
+          ],
+          [
+            0.441729,
+            0.480187
+          ]
+        ],
+        "bytes": 7853
+      },
+      "button": {
+        "file": "src/components/experiences/worlds/iphone-teardown/audio/button.m4a",
+        "kind": "action",
+        "prompt": [
+          "A dry automotive workshop effects reel recorded right next to a car gearbox. First three distinct isolated steel retaining clips snapping into position on a shaft, bright ticks with a short spring shimmer, separated by quiet. A small pause and then three much heavier separate gear selector engagements, sliding a lever through a detent with a weighty, slightly oily metal double-clunk inside a steel casing. Each action resolves fully. Different forces, near microphone. No engine starting, traffic, music, room noise or speech."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.153
+          ],
+          [
+            0.238,
+            0.316
+          ],
+          [
+            0.401,
+            0.479
+          ]
+        ],
+        "bytes": 8105
+      }
+    },
+    "kakeya-needle": {
+      "snow": {
+        "file": "src/components/experiences/worlds/kakeya-needle/audio/snow.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro foley of a single very thin steel needle being picked up with tweezers, pulled a few centimetres across a small tray of soft fresh powder snow, and set down again. Three separate short takes in succession with a pause between, different directions and pressure. Delicate dry granular sliding and a tiny metal tip tap against ice when the needle stops. Very quiet clean background without droning wind, footsteps, music or voices."
+        ],
+        "edit": "Drag in powder only. No wind bed or continuous tone.",
+        "cuts": [
+          [
+            0.075,
+            0.283
+          ],
+          [
+            0.368,
+            0.696
+          ],
+          [
+            0.781,
+            1.271
+          ]
+        ],
+        "bytes": 24101
+      },
+      "tip": {
+        "file": "src/components/experiences/worlds/kakeya-needle/audio/tip.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro foley of a single very thin steel needle being picked up with tweezers, pulled a few centimetres across a small tray of soft fresh powder snow, and set down again. Three separate short takes in succession with a pause between, different directions and pressure. Delicate dry granular sliding and a tiny metal tip tap against ice when the needle stops. Very quiet clean background without droning wind, footsteps, music or voices."
+        ],
+        "edit": "Three separate tip contacts.",
+        "cuts": [
+          [
+            0.075,
+            0.276
+          ],
+          [
+            0.361,
+            0.450604
+          ],
+          [
+            0.535604,
+            0.595417
+          ]
+        ],
+        "bytes": 13024
+      }
+    },
+    "last-day": {
+      "field": {
+        "file": "src/components/experiences/worlds/last-day/audio/field.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Calm night by a cold Norwegian fjord. A wide stereo field recording with very gentle irregular waves reaching a stone shore at different distances. Fine shingle slides softly, light continuous air above the sea. No footsteps, no droning bass, no whistles or close gusts, no boats, people, birds, strings or music. Continuous sparse stillness from start to end.",
+          "Close outdoor perspective beside a wide river in a prehistoric plain. The steady sound of fresh water lapping softly but clearly on a pebbly bank and rippling in the current. Only the water moving and an occasional light rustle of wind in tall grasses. Constant medium intensity. No birds, boats, animals, insects, human sounds, microphones buffeted by wind, voices or music.",
+          "Close loud tactile sound of continuous heavy resonant rumbling from vibrating concrete, glass panels and wood beams shaking under a continuous earthquake. Full broad bass, dense with midrange woody buzzing textures, no distinct pulses, held at steady strength for the entire take. No big cracks, falls, explosions, music, alarm, rising or falling in level.",
+          "A high clear winter valley and a light snowfall, a sheltered stereo field recording of fine cold airy wind brushing snow dust along an open ridge. Constant quiet non-tonal air and a few tiny very distant movements of snow crystals. No howling, whistles, footsteps, people, birds, music or breathing. No repetitive gusts."
+        ],
+        "edit": "One ground-level timeline. Left water at the river and coast, right ground movement with air. No sound for the globe.",
+        "cuts": [
+          [
+            0.075,
+            22.095
+          ]
+        ],
+        "bytes": 271510
+      },
+      "entry": {
+        "file": "src/components/experiences/worlds/last-day/audio/entry.m4a",
+        "kind": "action",
+        "prompt": [
+          "A field recording effect of an enormous incandescent meteor moving through dense lower atmosphere above a coastline. Begins with a continuous rush of air, grows into loud rough broadband roaring, boiling fire and a large rushing air sound. No final impact sound, no tonal whistling, no pulse, no spacecraft, no speech, no music."
+        ],
+        "edit": "Discard silence, slow the air burst to crest around the surface contact. Start within the atmosphere only.",
+        "cuts": [
+          [
+            0.075,
+            5.466271
+          ]
+        ],
+        "bytes": 91246
+      },
+      "impact": {
+        "file": "src/components/experiences/worlds/last-day/audio/impact.m4a",
+        "kind": "event",
+        "prompt": [
+          "A single huge distant low thud and rolling thunderlike rumble, from a large impact heard outdoors several miles away. Rounded attack, a heavy broad crash, deep irregular rolling decay, dispersing to stillness quickly. Strong sound effect without sharp gunshot crack, wind, fire, voices or music."
+        ],
+        "edit": "Distant, rounded impact with no abrupt high-frequency crack. Arrival and attenuation are place dependent.",
+        "cuts": [
+          [
+            0.075,
+            1.488833
+          ]
+        ],
+        "bytes": 26682
+      },
+      "surge": {
+        "file": "src/components/experiences/worlds/last-day/audio/surge.m4a",
+        "kind": "action",
+        "prompt": [
+          "A single sudden forceful wave of sea water racing onto the rocky land close to the microphone, low rushing surge, tumbling gravel followed by broad white rushing foam subsiding back down, powerful rolling water without a loud explosion. No voices, animals, wind buffeting or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            3.914708
+          ]
+        ],
+        "bytes": 65915
+      },
+      "call": {
+        "file": "src/components/experiences/worlds/last-day/audio/call.m4a",
+        "kind": "action",
+        "prompt": [
+          "Wildlife foley effect for a scientific illustration. One distant resonant low closed-mouth booming call from a very large prehistoric herbivore far across a river. A single short bassy vocalisation inspired by the muted call of an ostrich, a single note fading in the air. No panting, snorting, breathing, heartbeat, growls, wind noise, repeated calls, speech or music."
+        ],
+        "edit": "A single low call, speculative. Only for the illustrated animal.",
+        "cuts": [
+          [
+            0.075,
+            0.459562
+          ]
+        ],
+        "bytes": 8151
+      },
+      "stones": {
+        "file": "src/components/experiences/worlds/last-day/audio/stones.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of three short movements of granite fragments and dry gravel on a rocky hillside. Each movement begins with a light stone knock and a few grains tumbling to a halt. Three clearly separate variations with clean quiet pauses. No shoes, microphone wind noise, music or voices."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.848062
+          ],
+          [
+            0.933062,
+            1.439604
+          ],
+          [
+            1.524604,
+            1.921875
+          ]
+        ],
+        "bytes": 32446
+      }
+    },
+    "lock": {
+      "pin": {
+        "file": "src/components/experiences/worlds/lock/audio/pin.m4a",
+        "kind": "action",
+        "prompt": [
+          "1.2 second macro recording of a single faint precise metal click as a tiny solid brass lock pin snaps into place inside a small padlock. Sharp little solid mechanical tick with very short decay about a tenth of a second, captured in isolation from 3 centimetres away in a silent room. The sound is small, tactile and bright, then quiet. No other movement."
+        ],
+        "edit": "Three pin contacts. Vary spring rebound and weight.",
+        "cuts": [
+          [
+            0.075,
+            0.225
+          ],
+          [
+            0.31,
+            0.454063
+          ],
+          [
+            0.539063,
+            0.696438
+          ]
+        ],
+        "bytes": 11105
+      },
+      "turn": {
+        "file": "src/components/experiences/worlds/lock/audio/turn.m4a",
+        "kind": "event",
+        "prompt": [
+          "A real key already in an old brass door lock turns once, making a short metal scrape and a definite spring loaded ka-clack of the deadbolt retracting. A close dry field recording from 8 cm away in a still interior, 2 seconds of sound around a single decisive 0.8 second unlocking action. Just the quiet turn of a metal cylinder followed by the solid sound of a bolt sliding into its stop. No door opening, no jingling keys."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.648333
+          ]
+        ],
+        "bytes": 12888
+      },
+      "stop": {
+        "file": "src/components/experiences/worlds/lock/audio/stop.m4a",
+        "kind": "action",
+        "prompt": [
+          "A real key already in an old brass door lock turns once, making a short metal scrape and a definite spring loaded ka-clack of the deadbolt retracting. A close dry field recording from 8 cm away in a still interior, 2 seconds of sound around a single decisive 0.8 second unlocking action. Just the quiet turn of a metal cylinder followed by the solid sound of a bolt sliding into its stop. No door opening, no jingling keys."
+        ],
+        "edit": "Three short latch releases.",
+        "cuts": [
+          [
+            0.075,
+            0.388667
+          ],
+          [
+            0.473667,
+            0.772854
+          ],
+          [
+            0.857854,
+            1.188271
+          ]
+        ],
+        "bytes": 18922
+      },
+      "file": {
+        "file": "src/components/experiences/worlds/lock/audio/file.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close foley recording of a locksmith at a very quiet dry workbench. In the first half, three separate short strokes of a fine metal file stroking across the brass teeth of a key, crisp metallic grit, slight variations. After a pause, three separate short hollow clacks of a wooden bolt pushed into a slot in an old wooden lock. Clearly separated, with pauses in between. No room hum, no music or voices."
+        ],
+        "edit": "Three individual short scrapes from the locksmith session.",
+        "cuts": [
+          [
+            0.075,
+            0.341396
+          ],
+          [
+            0.426396,
+            0.956
+          ],
+          [
+            1.041,
+            1.751
+          ]
+        ],
+        "bytes": 28013
+      },
+      "wood": {
+        "file": "src/components/experiences/worlds/lock/audio/wood.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley session in quiet open woodland. Three separate performances of gently putting a heavy split oak log down on an uneven pile of seasoned firewood. Very close dry detailed microphone. Each in turn: a solid short woody bonk, bark rasps once against another piece, a couple of small brittle ember ticks, then stillness. Low hollow hardwood body, substantial and warm. Three different weights, more than a second of still air between gestures. No paper, no crumpling or rustling, no sustained sizzling, no voices or music."
+        ],
+        "edit": "Wood contacts without metal overtones, shorter and lighter than the full logs.",
+        "cuts": [
+          [
+            0.075,
+            0.21475
+          ],
+          [
+            0.29975,
+            0.48175
+          ],
+          [
+            0.56675,
+            0.732167
+          ]
+        ],
+        "bytes": 15783
+      }
+    },
+    "moon-voyage": {
+      "ocean": {
+        "file": "public/assets/moon-voyage/v1/audio/ocean.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Calm night by a cold Norwegian fjord. A wide stereo field recording with very gentle irregular waves reaching a stone shore at different distances. Fine shingle slides softly, light continuous air above the sea. No footsteps, no droning bass, no whistles or close gusts, no boats, people, birds, strings or music. Continuous sparse stillness from start to end.",
+          "Natural stereo field recording, on the open ocean beside a small boat. Continuously choppy water with small rolling crests and the irregular hiss of spray on the gunwale. Full continuous foam and wind over the water, no large individual impacts, no voices, birds, music or engine. No lapping in regular waves."
+        ],
+        "edit": "Sea filtered through the cabin, only within the last 308 metres of the ocean.",
+        "cuts": [
+          [
+            0.065,
+            28.985
+          ]
+        ],
+        "bytes": 355730,
+        "sha256": "c400bac9af6a6662d5fadc619feb31a90d8689d1e110e899c3aa3fe32e0dda62"
+      },
+      "chute": {
+        "file": "src/components/experiences/worlds/moon-voyage/audio/chute.m4a",
+        "kind": "action",
+        "prompt": [
+          "One parachute canopy opening, recorded from inside a descending capsule. A sudden but muffled shudder of fabric unfurls into a solid low tension thud and two seconds of irregular cloth flutter, then settles. No speech, music, explosion or whistling."
+        ],
+        "edit": "Fabric and lines as heard in the capsule.",
+        "cuts": [
+          [
+            0.075,
+            2.202
+          ]
+        ],
+        "bytes": 35994
+      },
+      "water": {
+        "file": "src/components/experiences/worlds/moon-voyage/audio/water.m4a",
+        "kind": "event",
+        "prompt": [
+          "Foley in a small metal submersible dropping into the ocean. One foamy wave slaps close to the hull, then a big muffled flowing splash as the window dips below the surface and the last trapped air trickles up. Very clear water textures without bright electronic pings, music or voices."
+        ],
+        "edit": "Inside the capsule at ocean contact.",
+        "cuts": [
+          [
+            0.075,
+            2.532
+          ]
+        ],
+        "bytes": 43454
+      },
+      "hatch": {
+        "file": "src/components/experiences/worlds/moon-voyage/audio/hatch.m4a",
+        "kind": "action",
+        "prompt": [
+          "Mechanical foley of a small airlock lever in a pressurised spacecraft cabin. First a compact metal lever clacks over its detent, then after a second a short soft seal hiss. Finally two distinct damped heavy locking-pin thunks. No voice, warning tones or spacecraft exterior noise."
+        ],
+        "edit": "Internal restraints and stage releases only.",
+        "cuts": [
+          [
+            0.075,
+            0.211146
+          ],
+          [
+            0.296146,
+            0.741083
+          ],
+          [
+            0.826083,
+            1.344354
+          ]
+        ],
+        "bytes": 21212
+      }
+    },
+    "night-sky": {
+      "trees": {
+        "file": "public/assets/night-sky/v1/audio/trees.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A calm summer twilight at the edge of an open meadow looking toward a pine forest. Field recording of very soft continuous distant mixed insects from different directions, a tiny irregular rustling of pine needles and grass from a still evening breeze. No lone prominent rhythmic cricket, no cicada drone, no high continuous pure tone, calls, footsteps, voices, wind blasts or music. Very soft even natural ambient presence."
+        ],
+        "cuts": [
+          [
+            0.075,
+            28.895
+          ]
+        ],
+        "bytes": 354973,
+        "sha256": "84fc4df45a4b39753120bd857be55be07ebea48437dbd552ebd2b3695e3e2f38"
+      },
+      "switch": {
+        "file": "src/components/experiences/worlds/night-sky/audio/switch.m4a",
+        "kind": "action",
+        "prompt": [
+          "An enclosed industrial electrical contactor operating. Three separate clearly audible engagements with silence between takes. A sharp little metal armature clacks into its stop inside a heavy protective case and settles immediately. Dry controlled firm relay clicks of slightly different pitch, no buzz, sparks, alarm, voices or music."
+        ],
+        "edit": "Lighting relay operated by the observer.",
+        "cuts": [
+          [
+            0.075,
+            0.169625
+          ],
+          [
+            0.254625,
+            0.334354
+          ],
+          [
+            0.419354,
+            0.504417
+          ]
+        ],
+        "bytes": 9801
+      }
+    },
+    "periodic-table": {
+      "glass": {
+        "file": "src/components/experiences/worlds/periodic-table/audio/glass.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of a thin handheld screen of strengthened glass being laid flat on a soft work mat, a dull very fine high ceramic tick and small hollow body knock. Three separate takes of slightly different weights with gaps of silence. No breakage, no phone alert, speech or music."
+        ],
+        "edit": "Small glass touches as the specimen is lifted.",
+        "cuts": [
+          [
+            0.075,
+            0.245667
+          ],
+          [
+            0.330667,
+            0.599667
+          ],
+          [
+            0.684667,
+            1.083667
+          ]
+        ],
+        "bytes": 22192
+      },
+      "settle": {
+        "file": "src/components/experiences/worlds/periodic-table/audio/settle.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close foley. A single small felt covered beater tapping a little hollow wooden block, a warm short round dry tok. Three isolated gentle hits with slightly different placement separated by long silence. No melody, no beat, no room or other objects."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.193958
+          ],
+          [
+            0.278958,
+            0.418063
+          ],
+          [
+            0.503062,
+            0.643417
+          ]
+        ],
+        "bytes": 14242
+      },
+      "relay": {
+        "file": "src/components/experiences/worlds/periodic-table/audio/relay.m4a",
+        "kind": "action",
+        "prompt": [
+          "An enclosed industrial electrical contactor operating. Three separate clearly audible engagements with silence between takes. A sharp little metal armature clacks into its stop inside a heavy protective case and settles immediately. Dry controlled firm relay clicks of slightly different pitch, no buzz, sparks, alarm, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.169625
+          ],
+          [
+            0.254625,
+            0.334354
+          ],
+          [
+            0.419354,
+            0.504417
+          ]
+        ],
+        "bytes": 9808
+      }
+    },
+    "phone-elements": {
+      "part": {
+        "file": "src/components/experiences/worlds/phone-elements/audio/part.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro sound effects: a precision electronics technician seating three separate tiny flex cables into a phone logic board. Each thin connector makes a really small brittle snap and plastic tap as it locks. Short, close, clean, varied with long silent gaps, no tools or voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.143417
+          ],
+          [
+            0.228417,
+            0.356729
+          ],
+          [
+            0.441729,
+            0.480187
+          ]
+        ],
+        "bytes": 7853
+      },
+      "pan": {
+        "file": "src/components/experiences/worlds/phone-elements/audio/pan.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro foley of real small ball bearings dropping once into the metal pan of a laboratory balance. Three different brief, delicate separate metal pings. Short ring then immediate decay. Spacious silence between. No continuous whine, voices or melody."
+        ],
+        "edit": "Tiny separate contacts with the balance.",
+        "cuts": [
+          [
+            0.075,
+            0.627542
+          ],
+          [
+            0.712542,
+            1.241792
+          ],
+          [
+            1.326792,
+            1.649729
+          ]
+        ],
+        "bytes": 32532
+      },
+      "shell": {
+        "file": "src/components/experiences/worlds/phone-elements/audio/shell.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of a thin handheld screen of strengthened glass being laid flat on a soft work mat, a dull very fine high ceramic tick and small hollow body knock. Three separate takes of slightly different weights with gaps of silence. No breakage, no phone alert, speech or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.245667
+          ],
+          [
+            0.330667,
+            0.599667
+          ],
+          [
+            0.684667,
+            1.083667
+          ]
+        ],
+        "bytes": 22115
+      },
+      "break": {
+        "file": "src/components/experiences/worlds/phone-elements/audio/break.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three tiny separate crystalline contacts. Foley of a fine chip of dry frost snapping off a frozen window and touching glass, a minuscule clear tinkle followed by a very brief soft granular falling sound. Each under half a second with silent pauses separating each. No chimes, no music, no room noise."
+        ],
+        "edit": "Brittle material contact in the fracture demonstration.",
+        "cuts": [
+          [
+            0.075,
+            0.385
+          ],
+          [
+            0.47,
+            0.78
+          ],
+          [
+            0.865,
+            1.175
+          ]
+        ],
+        "bytes": 25743
+      }
+    },
+    "pond-drop": {
+      "surface": {
+        "file": "src/components/experiences/worlds/pond-drop/audio/surface.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three very clear individual tiny raindrops landing on a still pond, separated by long quiet pauses. Round soft plip with a single small ripple and an immediate decay. Vary the droplet size, no other rain, stream, birds, music or voices. Clean macro water sound effects.",
+          "Three individual tiny surface ripples on a quiet garden pond, recorded very close to the waterline. Soft droplet, small plop and air bubble, short separate clean takes with silent pauses between them. Real outdoor water, no wildlife, music, voice or other background."
+        ],
+        "edit": "Single drop at the boundary of the magnified view. No internal organism sounds.",
+        "cuts": [
+          [
+            0.075,
+            0.256333
+          ],
+          [
+            0.341333,
+            0.669625
+          ],
+          [
+            0.754625,
+            1.312563
+          ]
+        ],
+        "bytes": 32081
+      }
+    },
+    "power-grid": {
+      "relay": {
+        "file": "src/components/experiences/worlds/power-grid/audio/relay.m4a",
+        "kind": "action",
+        "prompt": [
+          "An enclosed industrial electrical contactor operating. Three separate clearly audible engagements with silence between takes. A sharp little metal armature clacks into its stop inside a heavy protective case and settles immediately. Dry controlled firm relay clicks of slightly different pitch, no buzz, sparks, alarm, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.169625
+          ],
+          [
+            0.254625,
+            0.334354
+          ],
+          [
+            0.419354,
+            0.504417
+          ]
+        ],
+        "bytes": 9798
+      },
+      "lever": {
+        "file": "src/components/experiences/worlds/power-grid/audio/lever.m4a",
+        "kind": "action",
+        "prompt": [
+          "Mechanical foley of a small airlock lever in a pressurised spacecraft cabin. First a compact metal lever clacks over its detent, then after a second a short soft seal hiss. Finally two distinct damped heavy locking-pin thunks. No voice, warning tones or spacecraft exterior noise."
+        ],
+        "edit": "Breaker lever and stop contacts.",
+        "cuts": [
+          [
+            0.075,
+            0.211146
+          ],
+          [
+            0.296146,
+            0.741083
+          ],
+          [
+            0.826083,
+            1.344354
+          ]
+        ],
+        "bytes": 21212
+      }
+    },
+    "qingming-scroll": {
+      "river": {
+        "file": "public/assets/qingming-scroll/v1/audio/river.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Close outdoor perspective beside a wide river in a prehistoric plain. The steady sound of fresh water lapping softly but clearly on a pebbly bank and rippling in the current. Only the water moving and an occasional light rustle of wind in tall grasses. Constant medium intensity. No birds, boats, animals, insects, human sounds, microphones buffeted by wind, voices or music.",
+          "Natural ambient field recording of a busy ancient riverside market seen from the middle of a gently flowing river. Soft continuous flowing water by a wooden boat, a lively but distant mass of people conversing on shore, occasional wooden cart sounds and a few distant sparrows overhead. No engines, modern sounds, music, close human sounds, clear phrases or solo shouts. A consistent low key ambient bed already underway, no swell or fade."
+        ],
+        "edit": "Soften isolated droplets. Continuous river, 0.14–28.94 s, 0.91 s overlap. Mix distant banks 10.8–28.85 s at −7.4 LU, excluding close voices and throat clearing.",
+        "cuts": [
+          [
+            0.075,
+            27.965
+          ]
+        ],
+        "bytes": 343524,
+        "sha256": "8343ee841e753316ac5fb67dc264f4bd1397f364104542a2cedc5298f0462c68"
+      },
+      "oar": {
+        "file": "src/components/experiences/worlds/qingming-scroll/audio/oar.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three separated single wooden oar dips by a small boat on a placid river. Wood settles in an oarlock with a tiny creak, the blade slices in, short splash and drops fall back into water, leaving clear silence before each next dip. Clean stereo natural outdoor foley, no dialogue or music."
+        ],
+        "edit": "Different oar contacts at the boat. Keep river sound tied to distance.",
+        "cuts": [
+          [
+            0.075,
+            1.579646
+          ],
+          [
+            1.664646,
+            2.099271
+          ],
+          [
+            2.184271,
+            2.782958
+          ]
+        ],
+        "bytes": 46247
+      }
+    },
+    "rainbow": {
+      "drop": {
+        "file": "src/components/experiences/worlds/rainbow/audio/drop.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three individual tiny surface ripples on a quiet garden pond, recorded very close to the waterline. Soft droplet, small plop and air bubble, short separate clean takes with silent pauses between them. Real outdoor water, no wildlife, music, voice or other background.",
+          "Three very clear individual tiny raindrops landing on a still pond, separated by long quiet pauses. Round soft plip with a single small ripple and an immediate decay. Vary the droplet size, no other rain, stream, birds, music or voices. Clean macro water sound effects."
+        ],
+        "edit": "Single droplets only. Distinguish the two rainbow orders by playback rate.",
+        "cuts": [
+          [
+            0.075,
+            0.256333
+          ],
+          [
+            0.341333,
+            0.669625
+          ],
+          [
+            0.754625,
+            1.312563
+          ]
+        ],
+        "bytes": 32081
+      }
+    },
+    "rocket-landing": {
+      "plume": {
+        "file": "public/assets/rocket-landing/v1/audio/plume.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Continuous sustained field recording of the turbulent airflow and roar of a distant liquid fuel rocket during a static engine firing, by an offshore launch platform. Dense dry broadband rush of hot exhaust with a solid even low midrange. Steady thrust for the whole duration, already on at the beginning and still running at the end. Pure irregular air turbulence, no pulsing or identifiable tonal whine, no waves hitting the microphone, voices, count-down, music or ignition.",
+          "Natural stereo field recording, on the open ocean beside a small boat. Continuously choppy water with small rolling crests and the irregular hiss of spray on the gunwale. Full continuous foam and wind over the water, no large individual impacts, no voices, birds, music or engine. No lapping in regular waves."
+        ],
+        "edit": "A single long take mixed with spray off the deck. Use modelled throttle, altitude and propagation delay. No repetition of the short test interval.",
+        "cuts": [
+          [
+            0.075,
+            26.971
+          ]
+        ],
+        "bytes": 331958,
+        "sha256": "3f253e63a56d2196c6f4d40a7ce5f6da692cf5a8f97a6da42b48fa725a79d17f"
+      },
+      "touch": {
+        "file": "src/components/experiences/worlds/rocket-landing/audio/touch.m4a",
+        "kind": "event",
+        "prompt": [
+          "Single isolated foley impact from five metres away on a huge steel ship deck outdoors. After a split second of still air a descending spacecraft's very heavy round metal landing foot takes the weight of its vehicle. A single deep damped THUMM with the short gritty metallic compression of a massive hydraulic strut under load. The broad steel plate flexes down, a muted low metallic resonance spreads out across the hollow deck for a second and dies away. Substantial rounded attack, restrained and physically close. Clean dry field recording, no engine, no beeps, no door slam or latch, no voices or music, still tail."
+        ],
+        "edit": "One compression on a steel deck and its tail. Align with propagation from the landing leg.",
+        "cuts": [
+          [
+            0.075,
+            1.644
+          ]
+        ],
+        "bytes": 28757
+      },
+      "tick": {
+        "file": "src/components/experiences/worlds/rocket-landing/audio/tick.m4a",
+        "kind": "action",
+        "prompt": [
+          "Field recording inside a stationary jet engine nacelle in a quiet maintenance hangar. Three isolated low clinks as three huge loose titanium fan blades each settle into a dovetail slot. Hollow metallic thunk and a brief bright rattle, quiet between each. Unpowered, no engine running, no tools, voices or music."
+        ],
+        "edit": "Three small metal settling ticks.",
+        "cuts": [
+          [
+            0.075,
+            0.276687
+          ],
+          [
+            0.361687,
+            0.534625
+          ],
+          [
+            0.619625,
+            0.825625
+          ]
+        ],
+        "bytes": 15460
+      }
+    },
+    "sewing-machine": {
+      "needle": {
+        "file": "src/components/experiences/worlds/sewing-machine/audio/needle.m4a",
+        "kind": "action",
+        "prompt": [
+          "1.8 seconds of isolated real mechanical sound from an antique black cast iron sewing machine being turned by hand through one stitch only, mic 10 cm above the cloth in a hushed tailor's room. In one half-second turn, the sliding needle bar drops with a tiny metallic clack, the steel shuttle clicks under the cotton and the mechanism lifts back into place with a lighter click. Clean intimate sound of a few little oiled metal parts, no motor or other activity.",
+          "An antique treadle sewing machine stitches a short seam for five seconds. Close perspective 12 cm off the needle plate in a still dry sewing room. Very distinctive repeated iron sewing machine clackety-clack rhythm. Exactly twelve full turns of the hand wheel increasingly fast, each stitch with a needle striking down and a much lighter little answering tick from the shuttle, rattling faster and faster until it stops. Natural hand powered run. No motor, music or people."
+        ],
+        "edit": "One downstroke per contact, trimmed from a single stitch and two separate stitches of the run.",
+        "cuts": [
+          [
+            0.075,
+            0.218354
+          ],
+          [
+            0.303354,
+            0.425354
+          ],
+          [
+            0.510354,
+            0.623354
+          ]
+        ],
+        "bytes": 12040
+      },
+      "shuttle": {
+        "file": "src/components/experiences/worlds/sewing-machine/audio/shuttle.m4a",
+        "kind": "action",
+        "prompt": [
+          "1.8 seconds of isolated real mechanical sound from an antique black cast iron sewing machine being turned by hand through one stitch only, mic 10 cm above the cloth in a hushed tailor's room. In one half-second turn, the sliding needle bar drops with a tiny metallic clack, the steel shuttle clicks under the cotton and the mechanism lifts back into place with a lighter click. Clean intimate sound of a few little oiled metal parts, no motor or other activity.",
+          "An antique treadle sewing machine stitches a short seam for five seconds. Close perspective 12 cm off the needle plate in a still dry sewing room. Very distinctive repeated iron sewing machine clackety-clack rhythm. Exactly twelve full turns of the hand wheel increasingly fast, each stitch with a needle striking down and a much lighter little answering tick from the shuttle, rattling faster and faster until it stops. Natural hand powered run. No motor, music or people."
+        ],
+        "edit": "Small metal returns between needle contacts.",
+        "cuts": [
+          [
+            0.075,
+            0.172
+          ],
+          [
+            0.257,
+            0.335458
+          ],
+          [
+            0.420458,
+            0.491458
+          ]
+        ],
+        "bytes": 10284
+      }
+    },
+    "snowflake": {
+      "air": {
+        "file": "public/assets/snowflake/v1/audio/air.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A high clear winter valley and a light snowfall, a sheltered stereo field recording of fine cold airy wind brushing snow dust along an open ridge. Constant quiet non-tonal air and a few tiny very distant movements of snow crystals. No howling, whistles, footsteps, people, birds, music or breathing. No repetitive gusts."
+        ],
+        "cuts": [
+          [
+            0.075,
+            25.845
+          ]
+        ],
+        "bytes": 317470,
+        "sha256": "9485c9e41f581923390e8fece04a48de0fcd8b01c6e47251945a2855c516a73a"
+      },
+      "frost": {
+        "file": "src/components/experiences/worlds/snowflake/audio/frost.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three tiny separate crystalline contacts. Foley of a fine chip of dry frost snapping off a frozen window and touching glass, a minuscule clear tinkle followed by a very brief soft granular falling sound. Each under half a second with silent pauses separating each. No chimes, no music, no room noise."
+        ],
+        "edit": "Individual frost contacts for the moving crystal.",
+        "cuts": [
+          [
+            0.075,
+            0.385
+          ],
+          [
+            0.47,
+            0.78
+          ],
+          [
+            0.865,
+            1.175
+          ]
+        ],
+        "bytes": 25743
+      }
+    },
+    "supermarket": {
+      "aisle": {
+        "file": "public/assets/supermarket/v1/audio/aisle.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Documentary ambience inside a neighborhood grocery store near the aisle end, quiet neutral HVAC air and a refrigerator case in the distance, faint shopping cart wheels, soft footsteps scattered around and very distant indistinct customers. Natural diffuse store perspective, consistent from first to last second. No identifiable words, checkout beeps, music, announcements, close footsteps, electrical whine or hum.",
+          "A documentary field recording from inside an enclosed orbital laboratory module. Very steady broadband airflow of the ventilation system faintly reflected by the walls, almost inaudible distant low electronics. Stable non-pitched texture, no interruptions, no motor beating, no tones, no controls, beeps, radio, speech, breathing, music or exterior effects."
+        ],
+        "edit": "Left refrigeration ventilation, right shop. Cut before the bell at the end of the aisle recording.",
+        "cuts": [
+          [
+            0.075,
+            24.735
+          ]
+        ],
+        "bytes": 304033,
+        "sha256": "d77eb6cde2a335cb6ecb03ee974a9a521896a23659a1bcecb52e8e7325d52377"
+      },
+      "pick": {
+        "file": "src/components/experiences/worlds/supermarket/audio/pick.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close dry recording of a full one litre paper milk carton being set on a hard shop shelf with a soft low boxy padded thump and a tiny paperboard crinkle. Four deliberate widely spaced contacts, silence in between. No glass, liquid slosh, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.264625
+          ],
+          [
+            0.349625,
+            0.53925
+          ],
+          [
+            0.62425,
+            0.813875
+          ]
+        ],
+        "bytes": 13151
+      },
+      "place": {
+        "file": "src/components/experiences/worlds/supermarket/audio/place.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close dry recording of a full one litre paper milk carton being set on a hard shop shelf with a soft low boxy padded thump and a tiny paperboard crinkle. Four deliberate widely spaced contacts, silence in between. No glass, liquid slosh, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.443812
+          ],
+          [
+            0.528813,
+            0.990813
+          ],
+          [
+            1.075813,
+            1.425708
+          ]
+        ],
+        "bytes": 22803
+      },
+      "tick": {
+        "file": "src/components/experiences/worlds/supermarket/audio/tick.m4a",
+        "kind": "action",
+        "prompt": [
+          "A dry automotive workshop effects reel recorded right next to a car gearbox. First three distinct isolated steel retaining clips snapping into position on a shaft, bright ticks with a short spring shimmer, separated by quiet. A small pause and then three much heavier separate gear selector engagements, sliding a lever through a detent with a weighty, slightly oily metal double-clunk inside a steel casing. Each action resolves fully. Different forces, near microphone. No engine starting, traffic, music, room noise or speech."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.153
+          ],
+          [
+            0.238,
+            0.316
+          ],
+          [
+            0.401,
+            0.479
+          ]
+        ],
+        "bytes": 8168
+      },
+      "cut": {
+        "file": "src/components/experiences/worlds/supermarket/audio/cut.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley, large steel scissors making short isolated clean snips through a single sheet of quality banknote paper on a wooden table. Four different decisive snips with silence between, a light metallic close and fibre separation. Close dry perspective, no crumpling or tearing, no voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.155729
+          ],
+          [
+            0.240729,
+            0.313521
+          ],
+          [
+            0.398521,
+            0.4895
+          ]
+        ],
+        "bytes": 7768
+      }
+    },
+    "teeth": {
+      "model": {
+        "file": "src/components/experiences/worlds/teeth/audio/model.m4a",
+        "kind": "action",
+        "prompt": [
+          "Dry laboratory sound effects. Two tiny ceramic tooth-shaped pieces of a dental teaching model tap softly together on a workbench. Four clear different single dry hollow hard porcelain ticks with a small resin backing, lasting a fraction of a second each, long silence between, close mono microphone. No voices, electricity, mouths, saliva, liquid, drills or music."
+        ],
+        "edit": "Dry ceramic model contacts only.",
+        "cuts": [
+          [
+            0.075,
+            0.138479
+          ],
+          [
+            0.223479,
+            0.277042
+          ],
+          [
+            0.362042,
+            0.4415
+          ]
+        ],
+        "bytes": 7652
+      },
+      "edge": {
+        "file": "src/components/experiences/worlds/teeth/audio/edge.m4a",
+        "kind": "action",
+        "prompt": [
+          "A dry automotive workshop effects reel recorded right next to a car gearbox. First three distinct isolated steel retaining clips snapping into position on a shaft, bright ticks with a short spring shimmer, separated by quiet. A small pause and then three much heavier separate gear selector engagements, sliding a lever through a detent with a weighty, slightly oily metal double-clunk inside a steel casing. Each action resolves fully. Different forces, near microphone. No engine starting, traffic, music, room noise or speech."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.153
+          ],
+          [
+            0.238,
+            0.316
+          ],
+          [
+            0.401,
+            0.479
+          ]
+        ],
+        "bytes": 8095
+      },
+      "press": {
+        "file": "src/components/experiences/worlds/teeth/audio/press.m4a",
+        "kind": "action",
+        "prompt": [
+          "Foley of a small dry handheld manual printing press. Mechanical handle lowered, rectangular plate makes a firm quiet clack as it meets a dry wafer on a felt pad, lever clicks back. A short series of individually spaced motions. Realistic studio recording close to mechanism. No motors, speech, music or extraneous noise."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.299771
+          ],
+          [
+            0.384771,
+            0.609771
+          ],
+          [
+            0.694771,
+            0.769958
+          ]
+        ],
+        "bytes": 12125
+      },
+      "layer": {
+        "file": "src/components/experiences/worlds/teeth/audio/layer.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close foley. A single small felt covered beater tapping a little hollow wooden block, a warm short round dry tok. Three isolated gentle hits with slightly different placement separated by long silence. No melody, no beat, no room or other objects."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.193958
+          ],
+          [
+            0.278958,
+            0.418063
+          ],
+          [
+            0.503062,
+            0.643417
+          ]
+        ],
+        "bytes": 14143
+      }
+    },
+    "tiangong": {
+      "vent": {
+        "file": "public/assets/tiangong/v1/audio/vent.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A documentary field recording from inside an enclosed orbital laboratory module. Very steady broadband airflow of the ventilation system faintly reflected by the walls, almost inaudible distant low electronics. Stable non-pitched texture, no interruptions, no motor beating, no tones, no controls, beeps, radio, speech, breathing, music or exterior effects."
+        ],
+        "edit": "Only in the inhabited interior. Mute the exterior and diagrams.",
+        "cuts": [
+          [
+            0.07833333,
+            27.08833333
+          ]
+        ],
+        "bytes": 332444,
+        "sha256": "93483db6b51b38dfb9ac41867393c9b5451eb94c18c469178e37c5afa358d7c2"
+      },
+      "seal": {
+        "file": "src/components/experiences/worlds/tiangong/audio/seal.m4a",
+        "kind": "action",
+        "prompt": [
+          "Mechanical foley of a small airlock lever in a pressurised spacecraft cabin. First a compact metal lever clacks over its detent, then after a second a short soft seal hiss. Finally two distinct damped heavy locking-pin thunks. No voice, warning tones or spacecraft exterior noise."
+        ],
+        "edit": "Lever contacts on changes of room inside the station.",
+        "cuts": [
+          [
+            0.075,
+            0.211146
+          ],
+          [
+            0.296146,
+            0.741083
+          ],
+          [
+            0.826083,
+            1.344354
+          ]
+        ],
+        "bytes": 21212
+      }
+    },
+    "tshirt-world": {
+      "cotton": {
+        "file": "src/components/experiences/worlds/tshirt-world/audio/cotton.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three clearly separated movements of a soft cotton garment as a hand deliberately brushes and pulls it along a wood counter. Isolated textured cloth sliding and stitching against wood. Dry close sound, smooth distinct grains and no paper, plastic, breath, voices, buttons or background music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.604708
+          ],
+          [
+            0.689708,
+            1.196708
+          ],
+          [
+            1.281708,
+            1.698708
+          ]
+        ],
+        "bytes": 27856
+      },
+      "tag": {
+        "file": "src/components/experiences/worlds/tshirt-world/audio/tag.m4a",
+        "kind": "action",
+        "prompt": [
+          "Three individual movements of thin dry rice paper on a wood table. Lift one sheet from the corner and place down, crisp delicate swishing and fine fiber texture. Short separate takes, silence between. No crumpling, voices or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            0.299
+          ],
+          [
+            0.384,
+            0.608
+          ],
+          [
+            0.693,
+            0.917
+          ]
+        ],
+        "bytes": 18829
+      },
+      "fold": {
+        "file": "src/components/experiences/worlds/tshirt-world/audio/fold.m4a",
+        "kind": "action",
+        "prompt": [
+          "Dry close studio foley of a soft cotton tee shirt lifted, gently flicked once to unfurl it, then laid flat on a wooden counter with a soft fabric thup. A few short separate movements with silence between, clear midrange detail of garment and seams, no zippers or hard objects. No breath, voices or music.",
+          "Close foreground of a thick cotton T shirt being shaken and spread flat on a wood counter. Distinct crisp folds flick open, short low cloth flaps with texture, then the weight of the cloth draping on the table. Three distinct isolated movements, audible with no other objects, no zips, no voices, no music."
+        ],
+        "edit": "Three separate folds with a soft slap on the counter.",
+        "cuts": [
+          [
+            0.075,
+            0.564187
+          ],
+          [
+            0.649187,
+            0.989458
+          ],
+          [
+            1.074458,
+            1.162417
+          ]
+        ],
+        "bytes": 20870
+      }
+    },
+    "turbofan-engine": {
+      "start": {
+        "file": "src/components/experiences/worlds/turbofan-engine/audio/start.m4a",
+        "kind": "event",
+        "prompt": [
+          "16 second continuous factual recording at the open door of a hangar, 24 metres to the side of a single large high bypass passenger jet turbofan during a ground run. A stationary stereo mic picks up the spinning compressor whine rising in pitch with the much broader rush and deep textured fan buzz. Spools from rest to idle, increases to high thrust, then winds back down. A little reflection from the concrete hangar, balanced spectrum without overwhelming bass, controlled level, true mechanical detail. No other vehicles, speech, radio or score. [0–4.5 s] From standstill the starter begins immediately. A smooth, faint turbine whistle steadily climbs with the rotation and the engine lights. [4.5–7 s] Even low idle, recognisable high bypass fan whirr and gentle airflow. [7–10.4 s] Throttles up, pitch and air volume climb rapidly into a powerful layered roaring, buzzing fan. [10.4–12.2 s] Brief sustained high thrust, clear turbine whine behind dense rushing air. [12.2–16 s] Throttle is pulled back. Whine slides clearly down in pitch as the air roar subsides to quiet idle.\nA real large high bypass turbofan engine being tested on a parked jetliner. 16 seconds, stereo recorder at the open end of a hangar, fixed 30 m to the side of the engine. Smooth acceleration to idle then a short throttle-up to a broadband full jet engine roar followed by a very clear gradual engine deceleration back to idle over the last five seconds. Fan blade hum and steady turbine tones under a thick layer of air. Realistic level, minimal hangar reflection. No sirens, music or voices. [0–4 s] Start from rest. Compressor spools up, characteristic jet hiss grows over the first spin of a large fan. [4–6 s] Hold steady quiet idle speed, even fan and turbine spinning. [6–9 s] Ground run up to high power, turbine accelerates, fan noise grows into a broad roar. [9–11 s] Full thrust held for two seconds, rich roar of fast moving air. [11–16 s] Turbine winds down steadily from a roar to a quiet hiss. The dropping pitch of the fan is distinct as the throttle closes.\nA single high bypass turbofan starts up, revs up briefly and winds down noticeably in a 16 second ground test. Real commercial jet turbine with a prominent whistling compressor and the hum and rush of the big front fan. Stereo microphones fixed 25 metres to one side inside a large open hangar, slight concrete reflection. Smooth continuous changes of pitch, pronounced acceleration AND deceleration. Clear documentary recording with moderate natural bass. No voice or music. [0–4 s] A stationary jet engine spins up from rest, the rising whistle of the turbine is audible from the start. [4–6 s] Stable turbine whine at low idle and quiet fan air. [6–9 s] Power increases rapidly, rising pitch and rushing air. [9–10.8 s] Turbofan roars at high throttle for a moment. [10.8–16 s] Power is cut and the turbine spools way down, a clearly falling whine getting steadily lower and much quieter, dying away into soft idle."
+        ],
+        "edit": "Forward acceleration only. Discard the reversed tail.",
+        "cuts": [
+          [
+            0.075,
+            7.524
+          ]
+        ],
+        "bytes": 124128
+      },
+      "down": {
+        "file": "src/components/experiences/worlds/turbofan-engine/audio/down.m4a",
+        "kind": "action",
+        "prompt": [
+          "Clean exterior location recording of one large high bypass turbofan on an outdoor engine test stand spinning down to idle. Recording starts immediately with a steady full, powerful air rush and broad turbine whine. Fuel is cut. The fan coasts smoothly and continuously from fast to slow, with a clearly falling pitch, receding rush, air losing pressure and the lowest rotating tones settling last. The turbine only DECELERATES. An authentic forward recording of deceleration from one fixed distant microphone, no pass-by, no upshift or second rev, no beeps, people, music or speech."
+        ],
+        "edit": "Separate forward recording of deceleration, never reverse the start.",
+        "cuts": [
+          [
+            0.075,
+            6.442
+          ]
+        ],
+        "bytes": 105772
+      },
+      "blade": {
+        "file": "src/components/experiences/worlds/turbofan-engine/audio/blade.m4a",
+        "kind": "action",
+        "prompt": [
+          "Field recording inside a stationary jet engine nacelle in a quiet maintenance hangar. Three isolated low clinks as three huge loose titanium fan blades each settle into a dovetail slot. Hollow metallic thunk and a brief bright rattle, quiet between each. Unpowered, no engine running, no tools, voices or music."
+        ],
+        "edit": "Individual blade roots reseating, with one secondary rattle for the third take.",
+        "cuts": [
+          [
+            0.075,
+            0.734687
+          ],
+          [
+            0.819687,
+            1.221062
+          ],
+          [
+            1.306062,
+            1.757021
+          ]
+        ],
+        "bytes": 33705
+      }
+    },
+    "typhoon-eye": {
+      "wall": {
+        "file": "public/assets/typhoon-eye/v1/audio/wall.m4a",
+        "kind": "bed",
+        "prompt": [
+          "A continuous, intense typhoon eyewall in the open air over a tropical sea, heard through a professionally wind-protected field recorder. Already at full force throughout the recording. A dense wide wash of strong gale, heavy sideways rain, airy ocean spray and a deep steady broadband roar underneath. Small uneven, interwoven natural shifts of texture only. Hold the same intensity from start to end with no build, no drop into the quiet eye, no distinct breaking waves, no whistling or pitched wind, no beats, no human sounds, engines, electrical hum, isolated impacts, speech or music.",
+          "A 12 second documentary sound recording inside a research aircraft passing from a typhoon eyewall into the eye. The recorder is secured in the cabin half a metre from a window, protected from wind. Sheets of hard wind-driven rain striking the fuselage and turbulent roaring wind outside the skin, close rattling drops over muffled airflow. An abrupt drop to quiet at ten seconds leaving only subdued steady cabin air for the last two seconds. Natural dynamics with bass kept in proportion. No speech, thunderclaps, radio, alarms or music. [0–9.9 s] Immediate, sustained powerful gale and very dense oblique rain pattering on the vibrating aircraft skin, heard from just inside. [9.9–10.05 s] The wall of wind and rain suddenly cuts away as the plane enters the eye. [10.05–12 s] A startling hush with only the low faint interior cabin sound remaining.\nTorrential tropical rain hammering the outside of an aircraft in howling wind for 10 seconds then 2 seconds of sudden quiet. 12 seconds total, natural stereo recording from a seat 40 cm inside the window of a hurricane research plane. Very distinct, dense patter of heavy droplets pelting the thin shell and glazing constantly, layered over the continuous roar of a violent storm outside. Inside the cabin wind never touches the mics. No thunder, voices or score. [0–10 s] Rain rattles hard and fast against the window in tremendous wind, heard from inside. [10–12 s] Wind and rain stop abruptly. In the eye there is only a faint steady cabin tone."
+        ],
+        "edit": "Continuous wind 0.44–29.95 s, 0.92 s overlap. Add pilot spray 0.06–9.83 s under the wind at 10.24 s, fading out well before the abrupt lull. Probe and flight set the gain.",
+        "cuts": [
+          [
+            0.075,
+            28.665
+          ]
+        ],
+        "bytes": 351886,
+        "sha256": "59eeb0230aaad0f0766a580fb55ec28493d8e29b7ea6f7c135669514e226717f"
+      },
+      "gust": {
+        "file": "src/components/experiences/worlds/typhoon-eye/audio/gust.m4a",
+        "kind": "action",
+        "prompt": [
+          "Outdoor binaural field recording with wind protection at a seaside railing. Three isolated short gusts of wind driving sheets of rain across a beach. Each rush is different in force and lasts about a second. Quiet air between. Natural wind through leaves and hissing spray, no microphone buffeting, music, people or thunder."
+        ],
+        "edit": "Different exposed sections of a real gust. The flight model sets the level.",
+        "cuts": [
+          [
+            0.075,
+            1.875
+          ],
+          [
+            1.96,
+            3.76
+          ],
+          [
+            3.845,
+            5.645
+          ]
+        ],
+        "bytes": 93688
+      },
+      "thunder": {
+        "file": "src/components/experiences/worlds/typhoon-eye/audio/thunder.m4a",
+        "kind": "action",
+        "prompt": [
+          "Storm sound effects reel in a coastal field, isolated on a quiet background. First a distant peal of natural thunder with a softened onset and multiple rolling echoes receding for four seconds. After a short gap, one short forceful rush of wind driving rain across the microphone screen unwinds in two seconds. A pause and a last brief burst of sea spray. No close crack, voices, alarms, music or electric hum."
+        ],
+        "edit": "Three rumble onsets, 1.144 / 1.901 / 2.506 s. Use the first peal, middle echoes and the final roll at 95.1% speed. Leave the distance delay to the lightning model.",
+        "cuts": [
+          [
+            0.075,
+            2.477
+          ],
+          [
+            2.562,
+            4.861
+          ],
+          [
+            4.946,
+            7.07425
+          ]
+        ],
+        "bytes": 116721
+      },
+      "burst": {
+        "file": "src/components/experiences/worlds/typhoon-eye/audio/burst.m4a",
+        "kind": "event",
+        "prompt": [
+          "Foley in a small metal submersible dropping into the ocean. One foamy wave slaps close to the hull, then a big muffled flowing splash as the window dips below the surface and the last trapped air trickles up. Very clear water textures without bright electronic pings, music or voices."
+        ],
+        "edit": "Breaking water at the flight crossing.",
+        "cuts": [
+          [
+            0.075,
+            1.729
+          ]
+        ],
+        "bytes": 30245
+      }
+    },
+    "vegetation-atlas": {
+      "canopy": {
+        "file": "public/assets/vegetation-atlas/v1/audio/canopy.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Quiet sheltered mountain forest field recording in daylight. Leaves of birch and hazel rustle softly in an uneven breeze. High up in the canopy a few distant small birds chirp from different directions, separated by long pauses. Diffuse natural ambience, no repeating calls, road, water, humans, wind buffeting or music."
+        ],
+        "cuts": [
+          [
+            0.075,
+            25.615
+          ]
+        ],
+        "bytes": 314915,
+        "sha256": "0f1c544f68338287e865a02619021d9af831e15cf1e9320ee805a6e90eb6846a"
+      },
+      "leaf": {
+        "file": "src/components/experiences/worlds/vegetation-atlas/audio/leaf.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close foley of green leaves brushing each other as a small leafy branch is pushed aside and let go. Three distinct very short movements with slight variations. Gentle crisp fine leafy texture without snapping, fabric, footsteps, music or voices. Quiet dry gaps."
+        ],
+        "edit": "Tiny movements of individual branches as a forest band is crossed.",
+        "cuts": [
+          [
+            0.075,
+            0.683812
+          ],
+          [
+            0.768812,
+            1.0405
+          ],
+          [
+            1.1255,
+            1.468854
+          ]
+        ],
+        "bytes": 23884
+      }
+    },
+    "volcano": {
+      "crater": {
+        "file": "public/assets/volcano/v1/audio/crater.m4a",
+        "kind": "bed",
+        "prompt": [
+          "Uninterrupted stereo outdoor field recording from a safe viewpoint on the rim of an active volcanic crater. Powerful low-mid rumble and broad gritty churning of hot gas and rock with an airy continuous jet of steam behind it. Fairly steady bed, gently and irregularly changing texture, only small distant gravel rattles. No booming eruptions, no rhythm, no wind on microphone, no music, people or speech. Starts already sounding and stays at the same level and perspective to the end so it can loop seamlessly."
+        ],
+        "cuts": [
+          [
+            0.04833333,
+            28.96833333
+          ]
+        ],
+        "bytes": 356186,
+        "sha256": "6f9f678ffa268e0f8d86cd9b1c168ec40974c257fbc14eea588afe3a545926be"
+      },
+      "blast": {
+        "file": "src/components/experiences/worlds/volcano/audio/blast.m4a",
+        "kind": "event",
+        "prompt": [
+          "Documentary sound of a volcano erupting from a safe mountainside viewpoint. The first instant is one weighty expanding concussive boom. A massive sustained roar of hot gases and a dry rushing avalanche of gravel and rocks immediately fill the stereo field. Rumble rolls away into the valley. Clear, solid midrange, plenty of presence, no artificial bass enhancement. No people or score."
+        ],
+        "edit": "One continuous front and an unbroken debris tail. Ease into the pressure wave.",
+        "cuts": [
+          [
+            0.075,
+            6.041
+          ]
+        ],
+        "bytes": 99505
+      },
+      "thunder": {
+        "file": "src/components/experiences/worlds/volcano/audio/thunder.m4a",
+        "kind": "action",
+        "prompt": [
+          "Storm sound effects reel in a coastal field, isolated on a quiet background. First a distant peal of natural thunder with a softened onset and multiple rolling echoes receding for four seconds. After a short gap, one short forceful rush of wind driving rain across the microphone screen unwinds in two seconds. A pause and a last brief burst of sea spray. No close crack, voices, alarms, music or electric hum."
+        ],
+        "edit": "Three rumble onsets, 1.144 / 1.901 / 2.506 s. Use the first peal, middle echoes and the final roll at 95.1% speed. Leave the distance delay to the lightning model.",
+        "cuts": [
+          [
+            0.075,
+            2.477
+          ],
+          [
+            2.562,
+            4.861
+          ],
+          [
+            4.946,
+            7.07425
+          ]
+        ],
+        "bytes": 116704
+      }
+    },
+    "watch-movement": {
+      "tick": {
+        "file": "src/components/experiences/worlds/watch-movement/audio/tick.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close isolated Foley effects reel recorded in a quiet watchmaker workshop. Three tiny separate dry escapement ticks of a mechanical watch, a miniature hard ruby pallet tapping a fine steel tooth. Half a second apart. Then silence. Three separated spring-loaded crown clicks, slightly larger with a short muted metallic ring. Last, a short run of fine ratchet teeth as a wristwatch is wound slowly. Precise ticks at high magnification with lots of quiet between examples. No wall clock, alarm or bell, no music or voices."
+        ],
+        "edit": "One escapement contact per cut. The simulation sets the exact order and spacing.",
+        "cuts": [
+          [
+            0.075,
+            0.106687
+          ],
+          [
+            0.191688,
+            0.247854
+          ],
+          [
+            0.332854,
+            0.415333
+          ]
+        ],
+        "bytes": 9452
+      },
+      "ratchet": {
+        "file": "src/components/experiences/worlds/watch-movement/audio/ratchet.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close isolated Foley effects reel recorded in a quiet watchmaker workshop. Three tiny separate dry escapement ticks of a mechanical watch, a miniature hard ruby pallet tapping a fine steel tooth. Half a second apart. Then silence. Three separated spring-loaded crown clicks, slightly larger with a short muted metallic ring. Last, a short run of fine ratchet teeth as a wristwatch is wound slowly. Precise ticks at high magnification with lots of quiet between examples. No wall clock, alarm or bell, no music or voices."
+        ],
+        "edit": "Crown detent and a subdued short return.",
+        "cuts": [
+          [
+            0.075,
+            0.155
+          ],
+          [
+            0.24,
+            0.32
+          ],
+          [
+            0.405,
+            0.485
+          ]
+        ],
+        "bytes": 11151
+      },
+      "seat": {
+        "file": "src/components/experiences/worlds/watch-movement/audio/seat.m4a",
+        "kind": "action",
+        "prompt": [
+          "Close isolated Foley effects reel recorded in a quiet watchmaker workshop. Three tiny separate dry escapement ticks of a mechanical watch, a miniature hard ruby pallet tapping a fine steel tooth. Half a second apart. Then silence. Three separated spring-loaded crown clicks, slightly larger with a short muted metallic ring. Last, a short run of fine ratchet teeth as a wristwatch is wound slowly. Precise ticks at high magnification with lots of quiet between examples. No wall clock, alarm or bell, no music or voices."
+        ],
+        "edit": "The crown presses back against the case.",
+        "cuts": [
+          [
+            0.075,
+            0.175
+          ],
+          [
+            0.26,
+            0.36
+          ],
+          [
+            0.445,
+            0.545
+          ]
+        ],
+        "bytes": 13893
+      }
+    },
+    "webb-telescope": {
+      "catch": {
+        "file": "src/components/experiences/worlds/webb-telescope/audio/catch.m4a",
+        "kind": "action",
+        "prompt": [
+          "Macro sound effects: a precision electronics technician seating three separate tiny flex cables into a phone logic board. Each thin connector makes a really small brittle snap and plastic tap as it locks. Short, close, clean, varied with long silent gaps, no tools or voices or music."
+        ],
+        "edit": "Hand control feedback only, no unattended deployment audio.",
+        "cuts": [
+          [
+            0.075,
+            0.143417
+          ],
+          [
+            0.228417,
+            0.356729
+          ],
+          [
+            0.441729,
+            0.480187
+          ]
+        ],
+        "bytes": 7703
+      },
+      "lock": {
+        "file": "src/components/experiences/worlds/webb-telescope/audio/lock.m4a",
+        "kind": "action",
+        "prompt": [
+          "An enclosed industrial electrical contactor operating. Three separate clearly audible engagements with silence between takes. A sharp little metal armature clacks into its stop inside a heavy protective case and settles immediately. Dry controlled firm relay clicks of slightly different pitch, no buzz, sparks, alarm, voices or music."
+        ],
+        "edit": "Soft feedback for reaching a stop on the manual control.",
+        "cuts": [
+          [
+            0.075,
+            0.169625
+          ],
+          [
+            0.254625,
+            0.334354
+          ],
+          [
+            0.419354,
+            0.504417
+          ]
+        ],
+        "bytes": 9801
+      }
+    },
+    "world-ui": {
+      "enter": {
+        "file": "src/components/experiences/world-kit/audio/enter.m4a",
+        "kind": "action",
+        "prompt": [
+          "Two quiet, rounded, distinct notes tapped on muted thick glass with the pad of a small wooden mallet. The first note is slightly lower than the answering note. An intimate 2.1 second acoustic recording just 20 centimetres away, with the glass resting on a felt table in a soundproof room. Subtle warm short pitches. Gentle natural decay and silence after the second note. [0.18–0.54 s] One soft pitched knock on the lower glass. [0.61–1.08 s] A second soft pitched knock, this time a little higher. [1.08–2.1 s] Quiet."
+        ],
+        "edit": "Low single glass contact, isolated from the opening tap, at 76% speed.",
+        "cuts": [
+          [
+            0.075,
+            0.225104
+          ]
+        ],
+        "bytes": 4749
+      },
+      "next": {
+        "file": "src/components/experiences/world-kit/audio/next.m4a",
+        "kind": "action",
+        "prompt": [
+          "1.2 seconds in a silent dry room. One small, soft fingernail tap on a thick glass tabletop from a distance of 5 cm. A single short solid, smooth glass tick, a little muted pitch, immediate natural decay within a fifth of a second. Plain unprocessed live detail, no second tap.",
+          "Two quiet, rounded, distinct notes tapped on muted thick glass with the pad of a small wooden mallet. The first note is slightly lower than the answering note. An intimate 2.1 second acoustic recording just 20 centimetres away, with the glass resting on a felt table in a soundproof room. Subtle warm short pitches. Gentle natural decay and silence after the second note. [0.18–0.54 s] One soft pitched knock on the lower glass. [0.61–1.08 s] A second soft pitched knock, this time a little higher. [1.08–2.1 s] Quiet."
+        ],
+        "edit": "Three short contacts. Keep the tabletop tap and separate the two wooden mallet taps. Remove any leading pauses.",
+        "cuts": [
+          [
+            0.075,
+            0.134979
+          ],
+          [
+            0.219979,
+            0.318312
+          ],
+          [
+            0.403313,
+            0.487688
+          ]
+        ],
+        "bytes": 10045
+      },
+      "correct": {
+        "file": "src/components/experiences/world-kit/audio/correct.m4a",
+        "kind": "action",
+        "prompt": [
+          "Two quiet, rounded, distinct notes tapped on muted thick glass with the pad of a small wooden mallet. The first note is slightly lower than the answering note. An intimate 2.1 second acoustic recording just 20 centimetres away, with the glass resting on a felt table in a soundproof room. Subtle warm short pitches. Gentle natural decay and silence after the second note. [0.18–0.54 s] One soft pitched knock on the lower glass. [0.61–1.08 s] A second soft pitched knock, this time a little higher. [1.08–2.1 s] Quiet.",
+          "1.2 seconds in a silent dry room. One small, soft fingernail tap on a thick glass tabletop from a distance of 5 cm. A single short solid, smooth glass tick, a little muted pitch, immediate natural decay within a fifth of a second. Plain unprocessed live detail, no second tap."
+        ],
+        "edit": "Retain both original glass knocks. Two shorter variants use a tabletop or a mallet before the higher answer. Remove the leading silence.",
+        "cuts": [
+          [
+            0.075,
+            0.354229
+          ],
+          [
+            0.439229,
+            0.929229
+          ],
+          [
+            1.014229,
+            1.504229
+          ]
+        ],
+        "bytes": 19113
+      }
+    }
+  }
+}

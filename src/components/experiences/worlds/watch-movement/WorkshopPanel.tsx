@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ArrowCounterClockwise, ArrowRight, CaretDoubleLeft, CaretDoubleRight, CaretLeft, CaretRight, MagnifyingGlass, Pause, Play, Wrench } from '@phosphor-icons/react'
-import { Action, Card, Transport, WorldTitle } from '~/components/experiences/world-kit'
+import { useAudioTransport, Action, Card, Transport, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { elapsedOnDial, INSPECT, type Suspect, type Trial } from './challenge'
 import type { Mark } from './content'
@@ -102,6 +102,7 @@ function Reading({ state, locked, outcome }: { state: WatchState; locked?: boole
 }
 
 export function WorkshopPanel({ work: w, trial: t, state: s, more }: { work: Workshop; trial: Trial; state: WatchState; more: ReactNode }) {
+  const syncAudio = useAudioTransport(t.playing, t.view)
   const tx = useExperienceI18n()
   const status = t.outcome === 'demo' ? tx('示范') : t.outcome === 'shared' ? tx('分享的瞬间') : tx('亲手修好')
   const stored = tx('发条还能走') + ' ' + (s.reserve * RESERVE_HOURS).toFixed(1) + ' ' + tx('小时')
@@ -130,7 +131,7 @@ export function WorkshopPanel({ work: w, trial: t, state: s, more }: { work: Wor
       text={tx('拔掉卡在齿间的小钉，再拨一下摆轮。小叉子每放行一次，秒针就走一步。')}
       more={<Reading state={s} outcome={t.outcome} />}>
       <Action outline icon={MagnifyingGlass} onClick={w.contact}>{tx('停住细看')}</Action>
-      <button type="button" className="wk-round" onClick={w.play} aria-label={tx(t.playing ? '暂停' : '播放')}>{t.playing ? <Pause /> : <Play />}</button>
+      <button type="button" className="wk-round" onClick={() => { syncAudio(); w.play() }} aria-label={tx(t.playing ? '暂停' : '播放')}>{t.playing ? <Pause /> : <Play />}</button>
       <button type="button" className="wm-text" onClick={w.retry} title={tx('再修一次')} aria-label={tx('再修一次')}><ArrowCounterClockwise /><span>{tx('再修一次')}</span></button>
     </WorldTitle>
   }

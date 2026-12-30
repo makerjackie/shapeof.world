@@ -5,9 +5,7 @@ import { useIncomingShareState, useShareableState } from '~/components/experienc
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readOption, readPattern } from '~/lib/share-state'
-import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
-import { subscribeWorldPlayback } from '~/lib/world-playback'
 import { Action, Hint, Slider, StepBar, Tool, Tools, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { Cabinet } from './Cabinet'
 import { tileBounds, type CabinetBounds } from './cabinet-motion'
@@ -52,7 +50,8 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
   const say = (zh: string, english: string) => en ? english : zh
   const incoming = useIncomingShareState()
   const [capture] = useState(captureCabinet)
-  const reduced = useWorldReducedMotion(), { muted } = useSiteBgm()
+  const reduced = useWorldReducedMotion()
+  const [sound] = useState(() => new CardSound())
 
   const [look, setLook] = useState<Look>(() => capture ? 'all' : readOption(incoming, 'look', looks as readonly Look[] as readonly [Look, ...Look[]], 'all'))
   const [preview, setPreview] = useState<Element>(() => of(elements.find(e => e.symbol === readPattern(incoming, 'at', /^[A-Z][a-z]?$/, ''))?.symbol ?? { family: 'Na', react: 'Mg' }[look as string] ?? 'Bi'))
@@ -76,17 +75,12 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
   const [opening, setOpening] = useState(!capture && !reduced && !open && look === 'all')
   const [collection, setCollection] = useState(() => readCollection('elements'))
   const [discoveries, setDiscoveries] = useState(() => readCollection('experiments'))
-  const root = useRef<HTMLDivElement>(null), sound = useRef<CardSound | null>(null), heating = useRef(0), returnTo = useRef<string | null>(open?.e.symbol ?? null), came = useRef<'back' | 'previous' | 'next' | null>(null)
+  const root = useRef<HTMLDivElement>(null), heating = useRef(0), returnTo = useRef<string | null>(open?.e.symbol ?? null), came = useRef<'back' | 'previous' | 'next' | null>(null)
 
   useEffect(() => { writeCollection('elements', collection) }, [collection])
   useEffect(() => { writeCollection('experiments', discoveries) }, [discoveries])
-  useEffect(() => { if (muted) sound.current?.dispose() }, [muted])
-  useEffect(() => {
-    const stop = () => sound.current?.dispose(), hide = () => { if (document.hidden) stop() }
-    const unsubscribe = subscribeWorldPlayback({ onPause: stop })
-    document.addEventListener('visibilitychange', hide)
-    return () => { stop(); unsubscribe(); cancelAnimationFrame(heating.current); document.removeEventListener('visibilitychange', hide) }
-  }, [])
+  useEffect(() => sound.listen(), [sound])
+  useEffect(() => () => cancelAnimationFrame(heating.current), [])
   useEffect(() => {
     if (!opening) return
     const timer = window.setTimeout(() => setOpening(false), 2000)
@@ -111,7 +105,7 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
     return () => clearInterval(timer)
   }, [resting])
 
-  const play = (cue: 'lift' | 'settle') => { if (!muted && !reduced) (sound.current ??= new CardSound())[cue]() }
+  const play = (cue: 'lift' | 'settle') => { if (!reduced) sound[cue]() }
   const interact = useCallback(() => controls.registerInteraction(), [controls])
   const touch = useCallback(() => { setTouched(true); interact() }, [interact])
   const show = useCallback((e: Element) => setPreview(e), [])
@@ -130,7 +124,7 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
     returnTo.current = e.symbol
     came.current = 'back'
     play('lift')
-  }, [touch, muted, reduced])
+  }, [touch, sound, reduced])
   function putBack() {
     if (!open || landing !== undefined) return
     const inside = pane === 'lab' || pane === 'atom'
@@ -297,10 +291,10 @@ export function PeriodicTable({ controls, active, wanted, onSpectrum }: {
       </div>}
 
       {open && <Desk key={open.e.symbol} e={open.e} en={en} pane={pane} from={open.from} to={landing} reduced={reduced} active={active} cue={cue} focus={came.current} discoveries={discoveries}
-        onPane={setPane} onClose={putBack} onClosed={landed} onInteract={interact} onSpectrum={gas => { sound.current?.dispose(); onSpectrum(gas) }}
+        onPane={setPane} onClose={putBack} onClosed={landed} onInteract={interact} onSpectrum={gas => { sound.stop(); onSpectrum(gas) }}
         onGo={(e, way) => { choose(e, null, pane === 'lab' && !experimentSymbols.has(e.symbol) ? 'story' : pane); came.current = way }}
         onDiscover={id => setDiscoveries(now => new Set([...now, id]))} onTried={() => setDone(open.e.symbol === 'Ne' ? 'neon' : 'sodium', true)}
-        onPower={on => { if (!muted) (sound.current ??= new CardSound()).switchPower(on) }}/>}
+        onPower={on => { sound.switchPower(on) }}/>}
     </div>
 
     {active && !capture && <>

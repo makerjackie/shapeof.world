@@ -1,3 +1,6 @@
+import { haptic, markWorldContact } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import './styles/ink-landscape.css'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -52,6 +55,7 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
   useShareableState({ state: { step, ...(step === 'own' ? Object.fromEntries(deeds.slice(-SHARED.length).map((deed, i) => [SHARED[i], packDeed(deed)])) : {}) } })
   useShareCapture(useCallback(() => desk.current?.picture() ?? null, []))
 
+  const sounds = useWorldSounds(recordings)
   const go = useCallback((next: StepId) => {
     const from = now.current.step, dial = next === 'dry' ? DRY : WET
     now.current = { step: next, water: dial }
@@ -62,6 +66,8 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
     desk.current?.enter(next, from)
   }, [])
   const show = useCallback(() => {
+    // The brush touches the paper on the next animation frame.
+    if (desk.current) markWorldContact()
     desk.current?.show()
     setDone(true)
   }, [])
@@ -73,11 +79,15 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
   useEffect(() => {
     if (!canvas.current || !brush.current) return
     const opened = openDesk(canvas.current, brush.current, {
+      touch: water => {
+        haptic('tick', .2)
+        sounds.play('brush', .92, 1.11 - .24 * water)
+      },
       deeds, now: () => now.current, done: () => setDone(true), painted: () => setCount(deeds.length), failed: () => setFailed(true),
     })
     desk.current = opened
     return () => { opened.dispose(); desk.current = null }
-  }, [deeds])
+  }, [deeds, sounds])
 
   const save = () => {
     const url = desk.current?.picture()
@@ -154,7 +164,10 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
       {dial && <Transport label={tx('笔里的水')} value={water} onChange={soak} start={tx('水少')} end={tx('水多')} />}
       <Tools>
         <Tool icon={Info} label={tx('水怎么把山推远')} pressed={why} onClick={() => setWhy(true)} />
-        <Tool icon={ArrowClockwise} label={tx('换一张纸')} onClick={() => { if (step === 'own') { deeds.length = 0; setCount(0) } go(step) }} />
+        <Tool icon={ArrowClockwise} label={tx('换一张纸')} onClick={() => {
+          haptic('tap', .3)
+          sounds.play('sheet')
+          if (step === 'own') { deeds.length = 0; setCount(0) } go(step) }} />
       </Tools>
 
       <StepBar world={WORLD_ID} label={tx('选择看哪里')} chapters={chapters} steps={steps} now={step} shown={done} />

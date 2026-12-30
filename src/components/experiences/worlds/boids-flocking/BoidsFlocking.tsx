@@ -8,6 +8,9 @@ import { useIncomingShareState, useShareCapture, useShareableState } from '~/com
 import { Action, Hint, StepBar, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { Flock } from './flock'
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { STEPS, chapterOf, isRule, readPlace, rulesAt, type Chapter, type StepId } from './model'
 
 const ID = 'boids-flocking'
@@ -48,6 +51,15 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
   }
 
   // The falcon follows the pointer. On the falcon's own page the mouse need not be pressed.
+  const wings = useWorldSounds(recordings)
+  const lastPass = useRef(-Infinity)
+  const scatter = () => {
+    const t = performance.now()
+    if (t - lastPass.current < 670) return
+    lastPass.current = t
+    haptic('tick', .42)
+    wings.play('flurry', .84)
+  }
   const held = useRef(false)
   const lead = (event: React.PointerEvent, start = false) => {
     if (!event.isPrimary) return
@@ -55,6 +67,7 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
     const now = place.current
     if (!held.current && !(now.step === 'falcon' && event.pointerType === 'mouse')) return
     if (now.step === 'seven' && !now.done) return
+    if (start && (now.step === 'sky' || now.step === 'falcon' || now.step === 'seven')) scatter()
     if (now.step === 'sky') go('falcon')
     flock.current?.point(event.clientX, event.clientY)
     if (++flown.current > 24 && place.current.step === 'falcon' && !place.current.done) setPlace({ step: 'falcon', done: true })
@@ -87,9 +100,9 @@ export function BoidsFlocking({ controls }: { controls: ExperienceControls }) {
       : [tx('每只鸟只看身边六七只'), tx('在罗马，研究者给鸟群拍立体照片，算出每只鸟平均只跟最近的六七只。鸟群挤还是松，都一样。')],
   }
   const show: Partial<Record<StepId, () => void>> = {
-    falcon: () => { flock.current?.fly(); did() },
+    falcon: () => { flock.current?.fly(); scatter(); did() },
     follow: did, space: did, stay: did,
-    seven: () => { flock.current?.turn(); did() },
+    seven: () => { flock.current?.turn(); scatter(); did() },
   }
   const steps: Step<Chapter>[] = STEPS.map(id => ({ id, chapter: chapterOf[id], title: id === step ? words[id][0] : { sky: tx('谁在指挥这群鸟？'), falcon: tx('放一只鹰进去'), follow: tx('跟着邻居飞'), space: tx('挨太近就躲开'), stay: tx('落在外面就靠拢'), seven: tx('每只鸟只看身边六七只') }[id], enter: () => go(id), show: show[id] && (() => show[id]!()), seconds: 8 }))
 

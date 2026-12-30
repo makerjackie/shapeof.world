@@ -23,14 +23,31 @@ export class Ear {
     if (!this.context) this.build(new window.AudioContext())
     void this.context!.resume().catch(() => {}); this.setOn(true)
   }
-  setOn(on: boolean) { this.on = on; if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.62 : 0, this.context.currentTime, on ? 0.4 : 0.06) }
+  setOn(on: boolean) {
+    this.on = on
+    if (!this.context || !this.master) return
+    const now = this.context.currentTime
+    this.master.gain.cancelScheduledValues(now)
+    if (on) this.master.gain.setTargetAtTime(.33, now, .15)
+    else this.master.gain.setValueAtTime(0, now)
+  }
   private build(c: AudioContext) {
-    this.context = c; const master = this.master = c.createGain(); master.gain.value = 0; const low = c.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 5200; const tight = c.createDynamicsCompressor(); tight.threshold.value = -16; tight.ratio.value = 5; master.connect(low).connect(tight).connect(c.destination)
+    this.context = c
+    const master = this.master = c.createGain()
+    master.gain.value = 0
+    const low = c.createBiquadFilter(), tight = c.createDynamicsCompressor(), dc = c.createBiquadFilter()
+    low.type = 'lowpass'; low.frequency.value = 5200
+    tight.threshold.value = -16; tight.ratio.value = 5
+    // A dense run of asymmetric spikes builds up a DC component.
+    dc.type = 'highpass'; dc.frequency.value = 60
+    master.connect(low).connect(tight).connect(dc).connect(c.destination)
     for (let i = 0; i < 7; i++) { const p = c.createStereoPanner(); p.pan.value = (i / 6) * 1.3 - 0.65; p.connect(master); this.pans.push(p) }
     // A spike lasts about a millisecond: a sharp dip and a slower hump. The paper cone of the loudspeaker rings on for a few more.
     for (let k = 0; k < 6; k++) {
       const rate = c.sampleRate, n = Math.floor(rate * 0.022), b = c.createBuffer(1, n, rate), d = b.getChannelData(0), wide = 0.00022 * (1 + k * 0.16), cone = 210 + k * 46
-      for (let i = 0; i < n; i++) { const t = i / rate, a = (t - 0.0006) / wide, h = (t - 0.0014 - k * 0.0001) / (wide * 2.6); d[i] = -Math.exp(-a * a) + 0.46 * Math.exp(-h * h) + 0.34 * Math.exp(-t / 0.0042) * Math.sin(2 * Math.PI * cone * t) } this.pops.push(b)
+      for (let i = 0; i < n; i++) { const t = i / rate, a = (t - 0.0006) / wide, h = (t - 0.0014 - k * 0.0001) / (wide * 2.6); d[i] = -Math.exp(-a * a) + 0.46 * Math.exp(-h * h) + 0.34 * Math.exp(-t / 0.0042) * Math.sin(2 * Math.PI * cone * t) }
+      for (let i = 0; i < n; i++) d[i] *= Math.min(1, i / 6, (n - 1 - i) / 24)
+      this.pops.push(b)
     }
   }
   /** Spikes counted over the last `seconds` of the page's own time. */

@@ -1,5 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import type { ExperienceControls } from '~/components/ExperienceShell'
+import { usePausedAudio } from '~/components/experiences/world-kit'
 import { ScopedWorld } from '~/components/experiences/scoped-world/ScopedWorld'
 import type { createScopedRuntime } from '~/components/experiences/scoped-world/runtime'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -16,6 +20,8 @@ type Place = { mode: number; part?: number; step?: number; room?: number; item?:
 export function Tiangong({ controls }: { controls: ExperienceControls }) {
   const tx = useExperienceI18n()
   const incoming = useIncomingShareState()
+  const [audioPaused, setAudioPaused] = useState(false)
+  usePausedAudio(audioPaused)
   const [place, setPlace] = useState<Place>(() => ({
     mode: readNumber(incoming, 'mode', 0, { min: 0, max: 4 }),
     part: readNumber(incoming, 'part', -1, { min: -1, max: 6 }),
@@ -27,11 +33,26 @@ export function Tiangong({ controls }: { controls: ExperienceControls }) {
   }))
   // A language change mounts the stage again and returns to the same place.
   const latest = useRef(place)
+  const sound = useWorldSounds(recordings)
+  const room = useRef(place.mode === 2 ? place.room : undefined)
+  useEffect(() => {
+    if (place.mode !== 2 || audioPaused) {
+      sound.stop()
+      room.current = undefined
+      return
+    }
+    sound.bed('vent', 1)
+    if (place.room !== undefined && room.current !== undefined && room.current !== place.room) {
+      haptic('tap', .53)
+      sound.play('seal', .86)
+    }
+    room.current = place.room
+  }, [place.mode, place.room, audioPaused, sound])
   latest.current = place
   const capture = useRef<(() => string | null) | null>(null)
   const start = useCallback((environment: ReturnType<typeof createScopedRuntime>['environment']) => {
     capture.current = null
-    mount(environment, { start: latest.current, report: setPlace, camera: (take: () => string | null) => { capture.current = take } })
+    mount(environment, { start: latest.current, report: setPlace, setAudioPaused, camera: (take: () => string | null) => { capture.current = take } })
   }, [])
   useShareableState({ state: place })
   useShareCapture(useCallback(() => capture.current?.() ?? null, []))

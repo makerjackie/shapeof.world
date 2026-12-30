@@ -1,15 +1,20 @@
-import { getSiteBgmController, SITE_BGM_VOLUME } from '~/lib/site-bgm'
-import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
+import { getSiteBgmController } from '~/lib/site-bgm'
+import { markWorldContact } from '~/lib/app-bridge'
+import { levelAmbience } from '~/lib/ambient-audio'
+import { loadRecording, tamePeaks } from '~/lib/sound-buffer'
+import { isWorldAudioBlocked, subscribeWorldAudio } from '~/lib/world-playback'
 import { part, cutterRate } from './drive'
-import type { Cue, Journey } from './journey'
+import { duration, type Cue, type Journey } from './journey'
 
-const audio = import.meta.glob<string>('./sound/*.m4a', { eager: true, query: '?url', import: 'default' })
+const audio = import.meta.glob<string>('./sound/*.m4a', { eager: true, query: '?url&no-inline', import: 'default' })
 // Handles stay on both sides of the crossfade to avoid codec delay at a wrap.
 const period = { birds: 10, steam: 2.7, grind: 7.8, pump: 3.4 } as const
 type Bed = keyof typeof period
 type Track = Bed | Cue
 type Passage = 'fracture' | 'train'
-const level = { gravel: 0.84, land: 0.89, latch: 0.679, fracture: 0.97, bowl: 0.457, train: 0.819 }
+const level = { gravel: 1.33, land: .52, latch: .46, fracture: .93, bowl: .515, train: .24 }
+// Trim each transient before applying the speed of the moving part.
+const attack = { gravel: .046, land: .024, latch: .009, bowl: .006 }
 type Voice = { node: AudioBufferSourceNode; volume: GainNode }
 
 export class Foley {
@@ -17,7 +22,6 @@ export class Foley {
   private bus?: GainNode
   private data = new Map<Track, AudioBuffer>()
   private pending = new Set<Track>()
-  private waiting = new Map<Cue, { at: number; rate: number }>()
   private voices = new Set<Voice>()
   private loops = new Map<Bed, Voice>()
   private targets = new Map<Bed, [number, number]>()
@@ -25,14 +29,13 @@ export class Foley {
   private off: () => void
   private stop = new AbortController()
   private launched = false
-  private initial = true
   private passage?: Passage
   private offset = 0
   private active?: Voice
   constructor() {
     const { signal } = this.stop
     const unsubscribe = this.site.subscribe(this.sync)
-    const playback = subscribeWorldPlayback({ onPause: this.quiet, onResume: this.sync })
+    const playback = subscribeWorldAudio(this.sync)
     this.off = () => {
       unsubscribe()
       playback()
@@ -45,7 +48,7 @@ export class Foley {
   }
   private allowed() {
     return (
-      !this.stop.signal.aborted && !document.hidden && !isWorldPaused() && !isWorldAudioMuted() && !this.site.isMuted()
+      !this.stop.signal.aborted && !document.hidden && !isWorldAudioBlocked() && !this.site.isMuted()
     )
   }
   private unlock = (e: Event) => {
@@ -63,7 +66,6 @@ export class Foley {
       if (!this.context) {
         this.context = new AudioContext({ latencyHint: 'interactive' })
         this.bus = this.context.createGain()
-        this.bus.gain.value = SITE_BGM_VOLUME
         this.bus.connect(this.context.destination)
       }
     } catch {
@@ -94,36 +96,38 @@ export class Foley {
     ] as Track[])
       this.fetch(name)
     this.resumePassage()
-    for (const name of this.waiting.keys()) this.flush(name)
   }
-  private fetch(name: Track) {
+  private async fetch(name: Track) {
     const c = this.context
-    if (!c || this.data.has(name) || this.pending.has(name)) return
+    if (!c || this.pending.has(name)) return
     this.pending.add(name)
-    void fetch(audio['./sound/' + name + '.m4a'], { signal: this.stop.signal })
-      .then((res) => res.arrayBuffer())
-      .then((raw) => c.decodeAudioData(raw))
-      .then((b) => {
-        if (c !== this.context) return
-        this.data.set(name, b)
-        if (!this.allowed()) return
-        if (name in period) {
-          const bed = name as Bed
-          const wish = this.targets.get(bed)
-          if (wish) this.bed(bed, ...wish)
-        }
-        if (!(name in period)) this.flush(name as Cue)
-        if (name === 'bowl' && this.initial && (this.targets.get('steam')?.[0] ?? 0) > 0.015) this.play('bowl')
-        if (name === this.passage) this.resumePassage(true)
-      })
-      .catch(() => {
-        // A missing codec must never stop the machine or cause per-frame retries.
-      })
+    const buffer = await loadRecording(c, audio['./sound/' + name + '.m4a'], this.stop.signal)
+    if (!buffer || c !== this.context) return
+    if (name === 'gravel') tamePeaks(buffer, .28)
+    if (name === 'fracture') tamePeaks(buffer, .35)
+    if (name === 'grind') levelAmbience(buffer, .101, 42)
+    if (name === 'birds') levelAmbience(buffer, .067, 95)
+    this.data.set(name, buffer)
+    if (!this.allowed()) return
+    if (name in period) {
+      const bed = name as Bed
+      const wish = this.targets.get(bed)
+      if (wish) this.bed(bed, ...wish)
+    }
+    if (name === this.passage) this.resumePassage()
   }
   private start(name: Track, gain: number, rate: number, offset = 0) {
     const c = this.context,
       buffer = this.data.get(name)
     if (!c || !this.bus || c.state !== 'running' || !buffer || !this.allowed()) return
+    if (offset >= buffer.duration) return
+    if (this.voices.size >= 7) {
+      const first = [...this.voices].find(v => !v.node.loop && v !== this.active)
+      if (!first) return
+      first.node.stop()
+      first.node.disconnect()
+      this.voices.delete(first)
+    }
     const node = c.createBufferSource(),
       volume = c.createGain()
     const v = { node, volume }
@@ -145,16 +149,15 @@ export class Foley {
       volume.disconnect()
     }
     node.start(0, offset)
+    if (!node.loop && !offset) markWorldContact()
     return v
   }
   // The wall cracking and the train passing each span several seconds.
   // Resuming a pause, a mute or a slow first decode uses the film clock.
-  private resumePassage(firstDecode = false) {
+  private resumePassage() {
     const clip = this.passage
     if (clip && !this.active && this.launched && this.allowed()) {
-      // Keep the first sharp impact on a cold link close to the start.
-      const onset = firstDecode && clip === 'fracture' && this.offset < 0.29
-      this.active = this.start(clip, level[clip], 1, onset ? Math.min(this.offset, 0.08) : this.offset)
+      this.active = this.start(clip, level[clip], 1, this.offset)
     }
   }
   private follow(clip?: Passage, offset = 0) {
@@ -165,24 +168,13 @@ export class Foley {
     this.active = undefined
     if (clip) this.resumePassage()
   }
-  // Short transients may also have arrived before the first trusted gesture
-  // has finished waking up the audio context.
-  private flush(name: Cue) {
-    const cue = this.waiting.get(name)
-    if (!cue || this.context?.state !== 'running' || !this.data.has(name)) return
-    this.waiting.delete(name)
-    const delay = (performance.now() - cue.at) * 0.001
-    if (delay < 0.67) this.play(name, cue.rate, Math.max(0, delay - 0.14) * cue.rate)
-  }
   play = (name: Cue, rate = 1, offset = 0) => {
     if (!this.allowed() || !this.launched) return
-    if (name === 'bowl') this.initial = false
     if (name === 'train' || name === 'fracture') return this.follow(name, offset)
-    const voice = this.start(name, level[name], rate, offset)
-    if (!voice) {
-      this.waiting.set(name, { at: performance.now(), rate })
-      this.fetch(name)
-    }
+    // A missing short take is skipped. Never replay an earlier contact.
+    // The falling slab lands under the continuing wall fracture.
+    const gain = name === 'land' && this.passage === 'fracture' ? .69 * level.land : level[name]
+    if (this.start(name, gain, rate, offset + attack[name])) markWorldContact()
   }
   private fade(v: Voice) {
     if (!this.context) return
@@ -213,10 +205,16 @@ export class Foley {
   }
   mix(j: Journey, above: number) {
     const { step, time, playing, speed } = j
+    if ((step === 'haul' || step === 'through') && !playing && time > 0 && time < duration[step]) {
+      this.targets.clear()
+      this.passage = undefined
+      this.stopVoices()
+      return
+    }
     const street = step === 'through' ? part(time, 13.52, 15.3) : above
     const ground = 1 - street
-    this.bed('birds', street * 0.241)
-    this.bed('steam', street * 0.079)
+    this.bed('birds', street * .132)
+    this.bed('steam', street * .084)
     let power = 0,
       rate = 1
     if (step === 'street' || step === 'balance') {
@@ -240,23 +238,20 @@ export class Foley {
       power = 0.493
       rate = 0.834
     }
-    this.bed('grind', power, rate)
+    this.bed('grind', power * .37, rate)
     const lift =
       step === 'line' && ((playing && time < 6) || j.dragging || j.raising || (time >= 6 && time < 7 && j.moving))
-    this.bed('pump', step === 'push' && (j.held || playing) ? 0.54 : lift ? 0.308 : 0, step === 'line' ? 0.824 : 1)
+    this.bed('pump', step === 'push' && (j.held || playing) ? .147 : lift ? .137 : 0, step === 'line' ? 0.824 : 1)
     if (step === 'through' && playing && time < 3.664) this.follow('fracture', time)
     else if (step === 'through' && playing && time >= 6.42 && time < 14.02) this.follow('train', time - 6.42)
     else this.follow()
   }
   reset() {
-    this.waiting.clear()
     for (const v of this.voices) if (!v.node.loop) this.fade(v)
     this.passage = undefined
     this.active = undefined
-    this.initial = false
   }
-  private quiet = () => {
-    this.waiting.clear()
+  private stopVoices() {
     for (const { node, volume } of this.voices) {
       node.stop()
       node.disconnect()
@@ -266,6 +261,9 @@ export class Foley {
     this.voices.clear()
     this.loops.clear()
     this.active = undefined
+  }
+  private quiet = () => {
+    this.stopVoices()
     if (this.context) void this.context.suspend().catch(() => {})
   }
   dispose() {

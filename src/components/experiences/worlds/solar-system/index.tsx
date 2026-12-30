@@ -1,3 +1,4 @@
+import { markWorldSound } from '~/lib/app-bridge'
 import { ArrowCounterClockwise, ArrowsOutLineHorizontal, Binoculars, Broadcast, FastForward, ListMagnifyingGlass, Planet } from '@phosphor-icons/react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -80,6 +81,8 @@ export function SolarSystem({ controls }: { controls: ExperienceControls }) {
   }, [f])
 
   const enter = (next: Page) => {
+    // A new body already has a pitch of its own at the next sound update.
+    if (next.mode !== 'voyager' && (page.mode === 'voyager' || keyOf(next) !== keyOf(page))) markWorldSound()
     running.current = false; review.current = rowTime.current = 0; changed.current = true
     f.demo = null; f.throttle = f.speed = 0
     l.at = l.orbit = l.spread = l.elapsed = 0; l.row = .5; l.pose = freshPose(); l.restore = null

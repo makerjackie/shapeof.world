@@ -16,7 +16,8 @@ const chapter=[
  '梦天转到另一侧。问天和梦天共同撑起 T 字的一横，天和构成一竖。',
  '神舟十六号从朝向地球的径向口撤离。神舟十七号在前，天舟六号在后，三舱两船一同入镜。'
 ]
-export function buildTour(){
+/** @param {(paused: boolean) => void} [setAudioPaused] */
+export function buildTour(setAudioPaused=()=>{}){
  let value=0,target=0,playing=false,index=-1
  const build=$('build'),parent=$('stops')
  function write(n){
@@ -30,7 +31,8 @@ export function buildTour(){
   $('event').querySelector('p').textContent=chapter[i]
   Array.from(parent.children).forEach((el,k)=>el.setAttribute('aria-current',k===i?'step':'false'))
  }
- function play(v){
+ function play(v,manual=false){
+  setAudioPaused(manual&&!v)
   playing=v;icon($('animate'),v?'pause':'play',v?'暂停':'播放建造历程')
   if(v){if(value>=4.985)write(0);target=null}
  }
@@ -45,7 +47,7 @@ export function buildTour(){
  })
  build.oninput=()=>{play(false);target=null;write(Number(build.value))}
  $('skip').onclick=()=>go(value>4.98?0:Math.floor(value+.018)+1)
- $('animate').onclick=()=>play(!playing)
+ $('animate').onclick=()=>play(!playing,true)
  function update(dt){
   if(playing){
    const fraction=value%1

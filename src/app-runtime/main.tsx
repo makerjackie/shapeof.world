@@ -14,15 +14,16 @@ import { worlds } from 'virtual:app-worlds'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { ExperienceOpeningPoster } from '~/components/experiences/ExperienceOpeningPoster'
+import { WorldFeedback } from '~/components/experiences/world-kit/feedback'
 import { NextWorldContext, type NextWorld } from '~/components/experiences/next-world'
 import type { WorldExperience } from '~/data/worlds/types'
 import { I18nProvider, type Locale } from '~/i18n'
 import { ExperienceI18nProvider } from '~/i18n/experience'
-import { haptic, tellApp } from '~/lib/app-bridge'
+import { tellApp } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { detectWebglSupport } from '~/lib/webgl'
 import { setAppReducedMotion } from '~/lib/world-motion'
-import { installWorldPlaybackGuards, setWorldAudioMuted, setWorldPaused } from '~/lib/world-playback'
+import { bindWorldAudio, installWorldPlaybackGuards, setWorldPaused } from '~/lib/world-playback'
 import { installSharpness, watchFrames, type Tier } from './sharpness'
 
 type Insets = { top?: number; left?: number; right?: number }
@@ -38,6 +39,12 @@ let receive: ((message: Command) => void) | undefined
 window.ShapeOfWorldRuntime = { command(message) { if (receive) receive(message); else waiting.push(message) } }
 
 installWorldPlaybackGuards(window)
+bindWorldAudio(window, getSiteBgmController())
+// Returning to the foreground must not undo a pause requested by the app.
+let appPaused = false
+const syncPause = () => setWorldPaused(appPaused || document.hidden)
+document.addEventListener('visibilitychange', syncPause)
+syncPause()
 installSharpness()
 
 function setInsets({ top = 0, left = 0, right = 0 }: Insets) {
@@ -46,10 +53,7 @@ function setInsets({ top = 0, left = 0, right = 0 }: Insets) {
 }
 
 function applySettings(payload: Record<string, unknown>) {
-  if (typeof payload.muted === 'boolean') {
-    setWorldAudioMuted(payload.muted)
-    getSiteBgmController().setMuted(payload.muted)
-  }
+  if (typeof payload.muted === 'boolean') getSiteBgmController().setMuted(payload.muted)
   if (typeof payload.reducedMotion === 'boolean') setAppReducedMotion(payload.reducedMotion)
   if (payload.insets) setInsets(payload.insets as Insets)
 }
@@ -125,13 +129,15 @@ function Stage({ worldId, next, locale }: Shown & { locale: Locale }) {
       <section className="experience-layout is-started">
         <div ref={stage} className="experience-stage" tabIndex={-1}>
           <ExperienceOpeningPoster world={world as unknown as WorldExperience} />
-          <NextWorldContext.Provider value={upNext}>
-            <Boundary worldId={worldId}>
-              <Suspense fallback={<div data-opening-note="" hidden />}>
-                <World worldId={worldId} controls={controls} />
-              </Suspense>
-            </Boundary>
-          </NextWorldContext.Provider>
+          <WorldFeedback world={worldId} stage={stage}>
+            <NextWorldContext.Provider value={upNext}>
+              <Boundary worldId={worldId}>
+                <Suspense fallback={<div data-opening-note="" hidden />}>
+                  <World worldId={worldId} controls={controls} />
+                </Suspense>
+              </Boundary>
+            </NextWorldContext.Provider>
+          </WorldFeedback>
         </div>
       </section>
     </main>
@@ -151,11 +157,14 @@ function Runtime() {
         if (!Object.hasOwn(worlds, worldId)) return report(worldId, new Error('This world is not in the app'))
         if (detectWebglSupport() === 'unavailable') return void tellApp('error', { worldId, message: 'webgl' })
         installSharpness(payload.tier as Tier | undefined, worldId)
-        setWorldPaused(false)
+        appPaused = false
+        syncPause()
         const next = typeof payload.next === 'string' && Object.hasOwn(worlds, payload.next) ? payload.next : undefined
         setShown({ worldId, next })
-      } else if (type === 'pause' || type === 'resume') setWorldPaused(type === 'pause')
-      else if (type === 'close') { setShown(null); tellApp('closed') }
+      } else if (type === 'pause' || type === 'resume') {
+        appPaused = type === 'pause'
+        syncPause()
+      } else if (type === 'close') { setShown(null); tellApp('closed') }
     }
     for (const message of waiting.splice(0)) receive(message)
     tellApp('runtimeReady', { worlds: Object.keys(worlds) })
@@ -164,12 +173,6 @@ function Runtime() {
 
   return <I18nProvider initialLocale={locale}>{shown && <Stage key={shown.worldId} {...shown} locale={locale} />}</I18nProvider>
 }
-
-// The bar's own buttons answer the finger the way the system's do.
-document.addEventListener('click', (event) => {
-  const target = event.target instanceof Element ? event.target : null
-  if (target?.closest('.wk-steps button, .wk-action')) haptic('tick', 0.6)
-}, true)
 
 /** Another world opens in the app. Any other address is handed to the app, which asks before it opens the browser. */
 function follow(address: string) {

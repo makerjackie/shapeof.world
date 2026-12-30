@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react'
 import { haptic } from '~/lib/app-bridge'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
-import { impacts, strike, type Voice } from './impacts'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
+import { impacts, type Voice } from './impacts'
 import { SPRING_TURNS, type Settings, type WatchState } from './model'
 import type { Act } from './share'
 
 export class Ticker {
   private context: AudioContext | null = null
-  private sounds = new Map<string, AudioBuffer>()
-  private sources = new Set<AudioBufferSourceNode>()
+  private bank = new SoundBank(recordings)
   private revision = 0
   private last = -1
 
@@ -19,6 +20,7 @@ export class Ticker {
       this.context ??= new AudioContext({ latencyHint: 'interactive' })
     } catch { return } // An unavailable output must not block the mechanism.
     const c = this.context, revision = this.revision
+    this.bank.open(c)
     if (!confirm && c.state === 'running') return
     void c.resume().then(() => {
       if (confirm && this.context === c && this.revision === revision) this.hit('seat', true)
@@ -28,18 +30,13 @@ export class Ticker {
    * changing the watch, so a resumed tab never plays a leftover tick. */
   quiet() {
     this.revision++
-    for (const source of this.sources) {
-      source.onended = null
-      source.stop()
-      source.disconnect()
-    }
-    this.sources.clear()
+    this.bank.stop()
   }
   close() {
     this.quiet()
     void this.context?.close().catch(() => {})
     this.context = null
-    this.sounds.clear()
+    this.bank.close()
     this.last = -1
   }
   suspend() {
@@ -53,25 +50,18 @@ export class Ticker {
   private hit(voice: Voice, high: boolean, at?: number) {
     const c = this.context
     if (!c || c.state !== 'running' || document.hidden || isWorldPaused() || isWorldAudioMuted()) return
-    const key = voice + Number(high)
-    let sound = this.sounds.get(key)
-    if (!sound) {
-      sound = c.createBuffer(1, Math.ceil(c.sampleRate * .099), c.sampleRate)
-      strike(voice, high, sound.getChannelData(0), c.sampleRate)
-      this.sounds.set(key, sound)
-    }
-    const source = c.createBufferSource()
-    source.buffer = sound
-    source.connect(c.destination)
-    source.start(at ?? c.currentTime)
-    this.sources.add(source)
-    source.onended = () => { this.sources.delete(source); source.disconnect() }
+    const name = voice === 'ratchet' || voice === 'set' ? 'ratchet' : voice === 'seat' ? 'seat' : 'tick'
+    // The escapement has three contacts for each beat. Release and impulse
+    // are quieter than lock. Fast demonstrations must never stack full ticks.
+    const level = voice === 'unlock' ? .14 : voice === 'impulse' ? .21 : voice === 'gear' ? .28
+      : voice === 'lock' ? .61 : at && voice !== 'seat' ? .31 : .91
+    this.bank.play(name, level, high ? 1.04 : .96, (at ?? c.currentTime) - c.currentTime)
   }
 
   beat(before: WatchState, after: WatchState, settings: Settings, dt: number) {
     if (!this.context) return
     const now = this.context.currentTime
-    for (const e of impacts(before, after, settings)) this.hit(e.contact, e.side === 'entry', now + e.fraction * dt)
+    for (const e of impacts(before, after, settings)) this.hit(e.contact, e.side === 'entry', now + e.fraction * Math.min(dt, .012))
   }
 
   /** A single step jumps to a landing. No burst of intermediate contacts. */
@@ -90,9 +80,9 @@ export class Ticker {
     const taps = Math.min(6, Math.abs(Math.floor(b) - Math.floor(a)))
     for (let i = 0; i < taps; i++) {
       const t = (i + .5) / taps, high = (Math.floor(a) + i) % 2 === 0
-      this.hit(kind === 'wind' ? 'ratchet' : kind === 'open' ? 'set' : 'gear', high, now + t * dt)
+      this.hit(kind === 'wind' ? 'ratchet' : kind === 'open' ? 'set' : 'gear', high, now + t * Math.min(dt, .012))
     }
-    if (act.t === 1) this.hit('seat', to > from, now + dt)
+    if (act.t === 1) this.hit('seat', to > from, now + Math.min(dt, .012))
   }
 
   handle(kind: 'ratchet' | 'set' | 'seat', high = false) {

@@ -1,6 +1,6 @@
 # Between the trees: sources and limits
 
-One mountain, Changbai (Paektu), climbed on its northern slope. Code, plants, land and light are made for this world; no picture, model or sound is loaded. The earlier version (a supplied AI prototype) has been removed.
+One mountain, Changbai (Paektu), climbed on its northern slope. Code, plants, land and light are made for this world. The sound of leaves falls away as you pass the tree line. The earlier version (a supplied AI prototype) has been removed.
 
 Checked on 29 December 2026. "Read" means the passage was read in the source itself; "abstract" means only the abstract or a quoted extract could be reached.
 
@@ -28,3 +28,7 @@ Checked on 29 December 2026. "Read" means the passage was read in the source its
 - The creeping birches all point east-north-east, away from the west wind. The wind is reported; how far each tree bends is drawn by eye, and real ones vary more.
 - The plants on the shelf at the top stand closer together than they would at 2691 m, so that they can be recognised.
 - Warming moves every belt together and at once. Real forests lag by decades or centuries.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `vegetation-atlas`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

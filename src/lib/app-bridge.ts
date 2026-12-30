@@ -43,13 +43,57 @@ export function tellApp(type: string, payload: Record<string, unknown> = {}): bo
 const GAP = { tick: 28, tap: 45, thud: 90, rumble: 90 } as const
 const last: Partial<Record<HapticKind, number>> = {}
 
+// A control can also move a part. The part owns that gesture's feedback,
+// including on the web, where there is no native motor.
+let contacts = 0, sounds = 0
+export function markWorldContact() { contacts++ }
+// Musical notes and the ticking of an escapement have no physical tap.
+// Keep the control's tactile feedback, omitting only its audio.
+export function markWorldSound() { sounds++ }
+export function worldContacts() { return { contacts, sounds } }
+
 export function haptic(kind: HapticKind, strength = 1): void {
+  if (kind !== 'rumble' && strength > 0) markWorldContact()
   if (!port()) return
   const now = performance.now()
   if (now - (last[kind] ?? -Infinity) < GAP[kind]) return
   last[kind] = now
   const level = Math.round(Math.min(1, Math.max(0, strength)) * 100) / 100
   if (level > 0) tellApp('haptic', { kind, strength: level })
+}
+
+/** Follow a future contact even if the sound is muted. The motor must not
+ * fire after the scene has been paused, replaced, or put in the background. */
+export class TimedHaptics {
+  private timers = new Set<number>()
+
+  after(ms: number, kind: HapticKind, strength = 1) {
+    // Reserve the gesture now so the bar does not tick before the landing.
+    if (typeof document !== 'undefined' && document.hidden) return
+    if (ms <= 0) { haptic(kind, strength); return }
+    if (kind !== 'rumble' && strength > 0) markWorldContact()
+    if (!inApp()) return
+    if (!this.timers.size) {
+      window.addEventListener('shapeofworld:pause', this.clear)
+      window.addEventListener('pagehide', this.clear)
+      document.addEventListener('visibilitychange', this.clear)
+    }
+    const timer = window.setTimeout(() => {
+      if (this.timers.size === 1) this.clear()
+      else this.timers.delete(timer)
+      if (!document.hidden) haptic(kind, strength)
+    }, ms)
+    this.timers.add(timer)
+  }
+
+  clear = () => {
+    if (!this.timers.size) return
+    for (const timer of this.timers) window.clearTimeout(timer)
+    this.timers.clear()
+    window.removeEventListener('shapeofworld:pause', this.clear)
+    window.removeEventListener('pagehide', this.clear)
+    document.removeEventListener('visibilitychange', this.clear)
+  }
 }
 
 /** Nobody holding the app has a wheel to scroll, so its hints speak of fingers only. */

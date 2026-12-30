@@ -4,6 +4,7 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
 import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
+import { markWorldContact } from '~/lib/app-bridge'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
@@ -60,8 +61,6 @@ export function FourthDimension({ controls }: { controls: ExperienceControls }) 
   const told = useRef(0)
   const tick = useCallback((delta: number) => {
     const l = live.current, r = theatre.current?.report ?? NOTHING
-    const here = l.mode === 'pass' ? (r.cut.name === 'none' ? 0 : 0.35 + 0.65 * (1 - Math.abs(l.push))) : l.mode === 'reach' ? 0 : l.mode === 'shadow' ? 0.4 : 0.35 + 0.3 * l.fold
-    sound.current?.update({ here, pitch: l.mode === 'pass' ? 1 - Math.abs(l.push) : l.mode === 'shadow' ? Math.abs(1 - 2 * l.turn) : l.fold, night: l.mode === 'shadow' && l.place === 'paper' ? 1 : 0 })
     told.current += delta; if (told.current < 0.1) return; told.current = 0
     show(old => old.push === l.push && old.turn === l.turn && old.tip === l.tip && old.fold === l.fold && old.away === l.away && old.playing === l.playing && old.pose === l.pose && old.duck === l.duck ? old : { ...l })
     tell(old => old.cut.name === r.cut.name && old.cut.sides === r.cut.sides && old.cut.corners === r.cut.corners && old.size === r.size && old.edge.least === r.edge.least && old.edge.most === r.edge.most && old.out === r.out && old.stuck === r.stuck && old.hits === r.hits ? old : { ...r })
@@ -78,7 +77,11 @@ export function FourthDimension({ controls }: { controls: ExperienceControls }) 
   const begin = (mode: ModeId): Partial<Live> => mode === 'pass' ? { shape: live.current.mode === 'pass' && !live.current.opening ? live.current.shape : 'ball', pose: 'corner', push: calm ? 0 : -1 } : mode === 'reach' ? { away: 0, playing: false } : mode === 'shadow' ? { turn: 0.02, tip: 0 } : { fold: calm ? 0.5 : 0 }
   /** Every act is told twice: once on the sheet, where we can see the trick, and once in the room, where we cannot. */
   const go = (mode: ModeId, place: Place) => change({ ...reset(), mode, place, ...begin(mode) })
-  const fetch = () => { theatre.current?.lock(); change({ playing: true, away: 0 }) }
+  const fetch = () => {
+    if (theatre.current && !calm) markWorldContact()
+    theatre.current?.lock()
+    change({ playing: true, away: 0 })
+  }
   const line: Step<ModeId>[] = [
     { id: 'open', chapter: 'pass', title: tx(opening.title), enter: () => change({ ...reset(), mode: 'pass', place: 'room', opening: true, shape: 'cube', pose: 'tumble', push: calm ? 0 : -0.2 }) },
     { id: 'pass-paper', chapter: 'pass', title: tx(ballWords.paper.before.title), enter: () => go('pass', 'paper'), seconds: 15 },

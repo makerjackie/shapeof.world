@@ -1,5 +1,7 @@
 import { getSiteBgmController } from '~/lib/site-bgm'
-import { isWorldPaused } from '~/lib/world-playback'
+import { markWorldContact } from '~/lib/app-bridge'
+import { joinAmbience, loadRecording, tamePeaks } from '~/lib/sound-buffer'
+import { isWorldAudioBlocked, subscribeWorldAudio } from '~/lib/world-playback'
 import kitchen from './art/kitchen.m4a?url&no-inline'
 import flight from './art/flight.m4a?url&no-inline'
 import palm from './art/palm.m4a?url&no-inline'
@@ -23,28 +25,31 @@ export class Buzz {
 	private effects = new Set<Voice>()
 	private drone?: Voice
 	private speed = 0
-	private generation = 0
-	private initial?: Promise<void>
 	private room?: Voice
+	private kitchenLoop?: ReturnType<typeof joinAmbience>
+	private release = subscribeWorldAudio(() => this.sync())
+
+	constructor() {
+		const options = { capture: true, signal: this.cancel.signal }
+		// Start decoding on press, before the button releases the hand.
+		const unlock = (event: Event) => { if (event.isTrusted) this.enable() }
+		window.addEventListener('pointerdown', unlock, options)
+		window.addEventListener('keydown', unlock, options)
+	}
 
 	private audible() {
-		return this.enabled && !this.closed && !this.site.isMuted() && !document.hidden && !isWorldPaused()
+		return this.enabled && !this.closed && !this.site.isMuted() && !document.hidden && !isWorldAudioBlocked()
 	}
-	private async load(c: AudioContext) {
-		const load = async (clip: Clip) => {
-			try {
-				const response = await fetch(files[clip], { signal: this.cancel.signal })
-				if (!response.ok) return
-				this.buffers[clip] = await c.decodeAudioData(await response.arrayBuffer())
-				this.sync()
-			} catch {
-				/* The model remains usable if the device lacks an AAC decoder. */
-			}
-		}
-		void load('kitchen')
-		await Promise.all([load('touch'), load('flight'), load('palm')])
+	private async load(c: AudioContext, clip: Clip) {
+		const buffer = await loadRecording(c, files[clip], this.cancel.signal)
+		if (!buffer || this.closed) return
+		if (clip === 'kitchen') this.kitchenLoop = joinAmbience(buffer)
+		if (clip === 'touch') tamePeaks(buffer, .1)
+		this.buffers[clip] = buffer
+		this.sync()
 	}
 	enable() {
+		if (this.closed || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return
 		this.enabled = true
 		this.sync()
 	}
@@ -56,14 +61,23 @@ export class Buzz {
 				this.output = c.createGain()
 				this.output.gain.value = 0
 				this.output.connect(c.destination)
-				this.initial = this.load(c)
+				for (const clip of Object.keys(files) as Clip[]) void this.load(c, clip)
 			} catch {
 				return
 			}
 		}
 		const c = this.context
 		if (!c || !this.output || this.closed) return
-		if (!on) this.stop()
+		if (!on) {
+			for (const voice of this.effects) {
+				voice.source.stop()
+				voice.source.disconnect()
+			}
+			this.effects.clear()
+			this.drone = undefined
+			this.room?.source.stop()
+			this.room = undefined
+		}
 		if (on && c.state !== 'running') void c.resume().catch(() => {})
 		this.output.gain.setTargetAtTime(on ? 1 : 0, c.currentTime, 0.008)
 		if (!on) return
@@ -73,11 +87,15 @@ export class Buzz {
 	private start(clip: Clip, rate = 1, volume = 1, loop = false, pan = 0): Voice | undefined {
 		const c = this.context,
 			buffer = this.buffers[clip]
-		if (!this.audible() || !c || !buffer || !this.output) return
+		if (!this.audible() || !c || !buffer || !this.output || (!loop && c.state !== 'running')) return
+		if (this.effects.size >= 6 && clip !== 'kitchen') return
 		const source = c.createBufferSource(),
 			gain = c.createGain()
 		source.buffer = buffer
 		source.loop = loop
+		// The wing recording is a complete 109-cycle period. Never trim it.
+		if (clip === 'flight') source.loopEnd = buffer.duration
+		if (clip === 'kitchen' && this.kitchenLoop) Object.assign(source, this.kitchenLoop)
 		source.playbackRate.value = rate
 		source.connect(gain)
 		gain.gain.value = volume
@@ -93,7 +111,9 @@ export class Buzz {
 			source.disconnect()
 			gain.disconnect()
 		}
-		source.start()
+		// Remove the quiet lead-in before changing the speed of the hand.
+		source.start(0, clip === 'palm' ? .098 : clip === 'touch' ? .01 : source.loopStart)
+		if (!loop) markWorldContact()
 		return voice
 	}
 	private fade(voice: Voice) {
@@ -115,7 +135,7 @@ export class Buzz {
 		if (!voice) return
 		const t = this.context!.currentTime
 		voice.source.playbackRate.setTargetAtTime(this.speed, t, 0.022)
-		voice.level.setTargetAtTime(Math.min(0.85, Math.sqrt(this.speed) * 1.6), t, 0.028)
+		voice.level.setTargetAtTime(Math.min(0.58, Math.sqrt(this.speed) * 1.1), t, 0.028)
 	}
 	hover(rate: number) {
 		if (rate === this.speed) return
@@ -123,21 +143,20 @@ export class Buzz {
 		this.tune()
 	}
 	tap() {
-		this.start('touch')
+		this.start('touch', 1, 3.58)
 	}
 	wind(rate = 1) {
 		this.start('palm', rate)
 	}
-	async swat(pan: number, short: boolean) {
-		const key = this.generation
-		const before = performance.now()
-		await this.initial
-		const lag = (performance.now() - before) * 0.001
-		if (this.generation !== key || !this.audible() || lag > 0.35) return
-		if (lag < 0.18) this.wind()
+	swat(pan: number, short: boolean) {
+		// The fly's push and the hand's impact follow even on a silent device.
+		markWorldContact()
+		// A cold decoder must never send a late swipe or launch.
+		if (!this.audible() || this.context?.state !== 'running') return
+		this.wind()
 		const voice = this.start('flight', FIRST_HZ / CRUISE_HZ, 0, true, 0.63 * pan)
 		if (!voice) return
-		const t = this.context!.currentTime - lag,
+		const t = this.context.currentTime,
 			start = t + LAUNCH_SECONDS,
 			end = t + (short ? 0.42 : RETURN_SECONDS)
 		voice.source.playbackRate.setValueAtTime(1, start + 3 / FIRST_HZ)
@@ -152,7 +171,6 @@ export class Buzz {
 		voice.source.stop(end + 0.02)
 	}
 	stop() {
-		this.generation++
 		for (const v of this.effects) this.fade(v)
 		this.effects.clear()
 		this.drone = undefined
@@ -164,6 +182,7 @@ export class Buzz {
 		this.closed = true
 		this.cancel.abort()
 		this.unwatch()
+		this.release()
 		this.stop()
 		this.room?.source.stop()
 		void this.context?.close().catch(() => {})

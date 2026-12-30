@@ -45,7 +45,7 @@
  <div id="flow" class="card" hidden>
   <button id="flowPlay" data-i="play" aria-label="演示货物出舱"></button>
   <div class="track"><input type="range" min="0" max="1" step=".001" aria-label="货物出舱进度" id="payloadAt" value="0"></div>
-  <button id="flowNext" data-i="next" aria-label="下一步"></button>
+  <button id="flowNext" data-world-next data-i="next" aria-label="下一步"></button>
  </div>
  <section id="history" data-section="1" hidden>
   <div id="event">
@@ -65,7 +65,7 @@
     <input type="range" id="build" aria-label="建造进度" min="0" max="5" step=".001" value="0">
     <div id="stops"></div>
    </div>
-   <button id="skip" aria-label="下一步" data-i="next"></button>
+   <button id="skip" data-world-next aria-label="下一步" data-i="next"></button>
   </div>
   <div id="brief">仅示三舱建造，最后一幕还原绕飞时的来访飞船。</div>
  </section>

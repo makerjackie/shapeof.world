@@ -7,7 +7,7 @@ import { trackEvent } from '~/lib/analytics'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { createVisibleDurationTracker } from '~/lib/visible-duration'
 import { shouldPlayDefaultWorldMusic, soundtrackSrcForWorld, worldIdFromPath } from '~/lib/world-music'
-import { installWorldPlaybackGuards, setWorldPaused } from '~/lib/world-playback'
+import { bindWorldAudio, installWorldPlaybackGuards, setWorldPaused } from '~/lib/world-playback'
 
 export function ClientRuntime() {
   const pathname = useLocation({ select: (location) => location.pathname })
@@ -21,12 +21,14 @@ export function ClientRuntime() {
 
   useEffect(() => {
     const restore = installWorldPlaybackGuards(window)
+    const unbind = bindWorldAudio(window, getSiteBgmController())
     const syncVisibility = () => setWorldPaused(document.hidden)
     syncVisibility()
     document.addEventListener('visibilitychange', syncVisibility)
     return () => {
       document.removeEventListener('visibilitychange', syncVisibility)
       setWorldPaused(false)
+      unbind()
       restore()
     }
   }, [])

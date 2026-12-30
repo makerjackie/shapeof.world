@@ -125,7 +125,7 @@ export function createRooms(canvas: HTMLCanvasElement, chinese: boolean, audio: 
       const zone = step === 'ward' && s.exhibit !== 'pump' ? 'ward' : step === 'lab' ? 'lab' : step === 'ct' ? 'ct' : gallery ? 'volume' : 'hospital'
       if (step === 'stack' && lastLayer !== s.layer) soundPosition = s.layer
       else if (step !== 'stack' || lastProgress !== p) soundPosition = p
-      audio.update(t, { zone, progress: soundPosition, pan: zone === 'ward' && !s.exhibit ? -.24 : 0,
+      audio.update(t, { zone, monitor: s.exhibit === 'vitals', progress: soundPosition, pan: zone === 'ward' && !s.exhibit ? -.24 : 0,
         moving: !reduced && (zone === 'ward' || zone === 'ct' || zone === 'hospital' || s.running || lastProgress !== p || lastLayer !== s.layer) })
       cues(audio, s, lastProgress)
     }

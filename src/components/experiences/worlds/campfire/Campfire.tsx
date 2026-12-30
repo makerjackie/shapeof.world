@@ -73,7 +73,7 @@ function FireVisit({ entry, controls }: { entry: Setup; controls: ExperienceCont
   }
   return <div className="cf-experience" data-candle={candle}>
     {isCandle(now) ? <Suspense fallback={<div className="cf-world"/>}>
-      <CandleScene step={now} select={go} startPaused={last.current.paused} audioGesture={audioGesture}/>
+      <CandleScene step={now} select={go} startPaused={last.current.paused}/>
     </Suspense> : <FireScene audioGesture={audioGesture} controls={controls} step={now} done={done && !!mainStep(now)} home={last}
       actions={enter} onStep={go} onDone={setDone} onCover={setCovered}/>}
     {!covered && <FireSteps now={now} go={go} done={done || !mainStep(now)} act={() => enter.current?.act()}/>}

@@ -4,9 +4,10 @@ import { resetWorldPlaybackForTests, setWorldAudioMuted, setWorldPaused } from '
 import { advance, DEFAULT_SETTINGS, initialState } from './model'
 import { Ticker } from './sound'
 
-// Only model the scheduling boundary. impacts.test.ts checks the actual PCM
+// Only model the scheduling boundary. impacts.test.ts checks the recorded cuts
 // and the contact geometry independently of any browser's audio hardware.
 class Source {
+  playbackRate = { value: 1 }
   buffer: unknown
   onended: (() => void) | null = null
   at = 0
@@ -25,7 +26,8 @@ class Output {
   async resume() { this.state = 'running' }
   async suspend() { this.state = 'suspended' }
   async close() { this.state = 'closed' }
-  createBuffer(_: number, length: number) { return { getChannelData: () => new Float32Array(length) } }
+  async decodeAudioData() { return { duration: 2 } }
+  createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} } }
   createBufferSource() {
     const node = new Source()
     this.nodes.push(node)
@@ -39,6 +41,8 @@ describe('watch sound lifetime', () => {
   beforeEach(() => {
     contexts.length = 0
     tab.hidden = false
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }))
     vi.stubGlobal('document', tab)
     vi.stubGlobal('AudioContext', Output)
     ticker = new Ticker()
@@ -63,8 +67,9 @@ describe('watch sound lifetime', () => {
     expect(() => ticker.unlock()).not.toThrow()
   })
 
-  it('uses one clock, preserves the order of three contacts, and only lands once on a manual step', () => {
+  it('uses one clock, preserves the order of three contacts, and only lands once on a manual step', async () => {
     ticker.unlock(); ticker.unlock()
+    await new Promise(resolve => setTimeout(resolve, 0))
     expect(contexts).toHaveLength(1)
     const c = contexts[0], a = initialState(), b = advance(a, .125, DEFAULT_SETTINGS)
     ticker.beat(a, b, DEFAULT_SETTINGS, .125)
@@ -85,8 +90,9 @@ describe('watch sound lifetime', () => {
     expect(c.nodes[3].buffer).toBe(lock.buffer)
   })
 
-  it('cancels pending teeth before suspension and resumes without replaying them', () => {
+  it('cancels pending teeth before suspension and resumes without replaying them', async () => {
     ticker.unlock()
+    await new Promise(resolve => setTimeout(resolve, 0))
     const c = contexts[0]
     ticker.demo({ kind: 'wind', t: 1, from: 0, to: 1, seconds: 5 }, .98, 1, .05)
     expect(c.nodes).toHaveLength(7)
@@ -113,6 +119,11 @@ describe('watch sound lifetime', () => {
     await Promise.resolve()
     expect(contexts[0].state).toBe('closed')
     expect(contexts[0].nodes).toHaveLength(0)
+    // A new clock cannot replay a confirmation while the pack is decoding.
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(contexts[1].nodes).toHaveLength(0)
+    ticker.unlock(true)
+    await Promise.resolve()
     expect(contexts[1].nodes).toHaveLength(1)
     ticker.close(); ticker.close()
     expect(contexts[1].nodes[0].disconnect).toHaveBeenCalledTimes(1)

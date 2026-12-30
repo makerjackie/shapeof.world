@@ -1,8 +1,11 @@
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowsIn, ArrowsOut, Drop, HandPointing, GearSix, Pause, Pill, Play, Sun, Waves } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
-import { Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
+import { usePausedAudio, Action, Card, Hint, ModeBar, Tabs, Tool, Tools, Transport, WorldStage, WorldTitle } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { readBoolean, readNumber, readOption } from '~/lib/share-state'
 import { lastStation, nearestStation, roundly, scaleBar, stations, subjects, type StationId, type Subject } from './model'
@@ -35,15 +38,21 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
   useShareableState({ state: { zoom: reading.zoom, ...(reading.visit === 'paramecium' ? {} : { visit: reading.visit }), ...(reading.inside ? { inside: true } : {}), ...(back ? { back } : {}) } })
 
   const opening = reading.zoom < 0.1
+  usePausedAudio(opening && paused)
   const station = nearestStation(reading.zoom)
   const still = reading.still && Math.abs(reading.zoom - Math.round(reading.zoom)) < 0.22
   const place = !still ? null : station === 'paramecium' ? (reading.inside ? 'chloroplast' : reading.visit) : station === 'bacterium' || station === 'motor' ? station : null
   useEffect(() => setPicked(null), [place])
 
+  const sounds = useWorldSounds(recordings)
   const go = useCallback((id: StationId, seconds?: number) => {
+    if (lens.current.zoom < .1 && id !== 'drop') {
+      haptic('tick', .28)
+      sounds.play('surface')
+    }
     setPicked(null)
     travel(lens.current, stations.findIndex(item => item.id === id), seconds)
-  }, [])
+  }, [sounds])
   const hold = () => {
     lens.current.paused = !paused
     setPaused(!paused)

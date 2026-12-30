@@ -131,9 +131,9 @@ export default {
     {
       label: '咬合与声音',
       labelEn: 'Bite and sound',
-      body: '演示不含智齿的 28 颗恒牙，以下颌为固定参照展示相对运动。交互声为原创合成拟音。',
+      body: '演示不含智齿的 28 颗恒牙，以下颌为固定参照展示相对运动。交互拟音由 OpenAI Sound 生成。',
       bodyEn:
-        'This 28-tooth dentition omits wisdom teeth. The lower jaw stays fixed to show relative motion. Interaction sounds are original synthetic effects.',
+        'This 28-tooth dentition omits wisdom teeth. The lower jaw stays fixed to show relative motion. OpenAI Sound generated the interaction sounds.',
     },
   ],
   provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },

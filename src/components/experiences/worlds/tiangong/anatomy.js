@@ -45,7 +45,7 @@ export function mounts(f){
 }
 const ns='http://www.w3.org/2000/svg'
 const band=(el,chosen)=>el.setAttribute('aria-pressed',String(chosen))
-export function atlas(engine,wake,reset,show,enter,beginCargo,reduced){
+export function atlas(engine,wake,reset,show,enter,beginCargo,reduced,setAudioPaused){
  let unit=-1,selected=0,target=1,spread=1,playhead=-1,shown=true
  let points=[],strokes=[],seams=[],moving=false
  const leaders=$('leaders'),labels=$('callouts'),rail=$('spread'),legend=$('partLegend')
@@ -81,7 +81,8 @@ export function atlas(engine,wake,reset,show,enter,beginCargo,reduced){
   note(0)
  }
  function set(v){spread=clamp(v);updateSlider(rail,spread)}
- function play(v){
+ function play(v,manual=false){
+  setAudioPaused(manual&&!v)
   playhead=v?0:-1
   if(v){target=spread<.5?0:1;set(target)}
   icon($('assemble'),v?'pause':'play',v?'暂停拆解':'演示分解与合拢')
@@ -104,7 +105,7 @@ export function atlas(engine,wake,reset,show,enter,beginCargo,reduced){
   readSource(evidence[unit===3?'crew':'cargo'][1])
  }
  $('unitMore').onclick=()=>unit<0?choose(selected):unit===0?enter(3):beginCargo()
- $('assemble').onclick=()=>play(playhead<0)
+ $('assemble').onclick=()=>play(playhead<0,true)
  $('fitPart').onclick=()=>{reset();wake()}
  $('explode').onclick=()=>{play(false);target=1}
  $('collapse').onclick=()=>{play(false);target=0}

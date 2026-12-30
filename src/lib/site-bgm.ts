@@ -3,8 +3,8 @@
  *
  * This is not a site-wide loop. It plays only while a world without its own
  * music is open. Entering a world that owns sound, or leaving explore,
- * yields the channel. The toolbar mutes rather than pausing so unmuting
- * continues mid-track without a restart.
+ * yields the channel. The shell also suspends output while muted.
+ * Unmuting continues mid-track without a restart.
  */
 
 import { useCallback, useSyncExternalStore } from 'react'

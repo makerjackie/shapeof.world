@@ -16,3 +16,7 @@
 - 雪面、雪堆、影子、木杆由着色器实时画出，本站自制。木杆画出了粗细，算面积时没有计入。
 - 拖动时杆子怎么跟着走，是“整根杆子动得尽量少”的近似，不是摩擦力的完整计算。
 - 雪下的地面：Poly Haven [Forest Leaves 04](https://polyhaven.com/a/forest_leaves_04)，CC0。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `kakeya-needle`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

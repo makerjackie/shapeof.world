@@ -1,3 +1,6 @@
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Compass, Mountains, Thermometer } from '@phosphor-icons/react'
 
@@ -29,18 +32,22 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
   const latest = useRef({ step, tx, locale })
   latest.current = { step, tx, locale }
 
+  const sounds = useWorldSounds(recordings)
   const read = useCallback((h: number, w: number) => {
     const { step, tx, locale } = latest.current, number = (v: number) => Math.round(v).toLocaleString(locale === 'en' ? 'en-US' : 'zh-CN')
     // Warming is about the line, not about where the camera is.
     if (step === 'warm') h = Math.min(TOP, treeline(w))
     const cooler = h - w * METRES_PER_DEGREE, belt = cooler < BELTS.conifer ? 0 : cooler < BELTS.birch ? 1 : cooler < BELTS.tundra ? 2 : 3
+    // Above the last birches there are no more branches in reach.
+    const trees = Math.min(1, Math.max(0, (BELTS.tundra - cooler) / (BELTS.tundra - BELTS.conifer)))
+    sounds.bed('canopy', .98 * trees, 1, 4700 + 9000 * trees)
     const metres = Math.round(h / 10) * 10 >= TOP - 6 ? TOP : Math.round(h / 10) * 10, degrees = temperature(h) + w
     const km = Math.round(kilometresNorth(h) / 50) * 50
     moveRail(rail.current, h, w, {
       belt, height: `${number(metres)} ${tx('米')}`,
       note: step === 'warm' ? tx('能长树的线') : step === 'north' ? `${tx('往北')} ${number(km)} ${tx('公里')}` : `${tx('年均')} ${degrees < -.05 ? '−' : ''}${Math.abs(degrees).toFixed(1)}°C`,
     })
-  }, [])
+  }, [sounds])
 
   useEffect(() => {
     let raf = 0, before = 0, stopped = false, shown = ''
@@ -81,16 +88,24 @@ export function VegetationAtlas({ controls }: { controls: ExperienceControls }) 
   // The picture is ready: set it up for the step a link names.
   useEffect(() => { if (ready) go(first.step, first, true) }, [ready, first, go])
 
+  const rustled = useRef(-1000)
   const climb = useCallback((to: number, by = 0) => {
     const scene = mountain.current
     if (!scene) return
     ride.current = null
     const { step } = latest.current
     if (step === 'foot' || step === 'warm') { setStep('climb'); setWarming(0); scene.goal.warming = 0; scene.look('climb') }
+    const from = scene.goal.height
     scene.goal.height = Math.min(TOP, Math.max(FOOT, by ? scene.goal.height + by : to))
+    const now = performance.now()
+    if (from < BELTS.tundra && from !== scene.goal.height && now - rustled.current > 600) {
+      rustled.current = now
+      haptic('tick', .2)
+      sounds.play('leaf', .88)
+    }
     setHeight(Math.round(scene.goal.height / 10) * 10)
     if (scene.goal.height > 2150) setClimbed(true)
-  }, [])
+  }, [sounds])
 
   const drag = useRef<{ id: number; x: number; y: number; height: number; turn: number; moved: boolean } | null>(null)
   const down = (event: PointerEvent) => {

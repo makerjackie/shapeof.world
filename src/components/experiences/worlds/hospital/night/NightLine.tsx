@@ -1,6 +1,6 @@
 import { ArrowCounterClockwise, Pause, Play } from '@phosphor-icons/react'
 import type { CSSProperties } from 'react'
-import { Slider } from '~/components/experiences/world-kit'
+import { Slider, useAudioTransport } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { clock, CLOSES, type Change } from './model'
 import { partsOf } from './story'
@@ -18,10 +18,11 @@ export function useSpan() {
 export function NightLine({ minute, change, running, onScrub, onPlay }: {
   minute: number; change: Change; running: boolean; onScrub: (minute: number) => void; onPlay: () => void
 }) {
+  const syncAudio = useAudioTransport(running)
   const tx = useExperienceI18n(), span = useSpan(), at = (m: number) => Math.min(100, Math.max(0, m / CLOSES * 100)), parts = partsOf(change), usual = partsOf('none'), done = minute >= CLOSES
   return (
     <div className="hospital-line wk-glass" data-experience-overlay="true">
-      <button type="button" className="wk-round" aria-label={tx(running ? '暂停' : done ? '重播' : '继续播放')} onClick={onPlay}>
+      <button type="button" className="wk-round" aria-label={tx(running ? '暂停' : done ? '重播' : '继续播放')} onClick={() => { syncAudio(); onPlay() }}>
         {running ? <Pause weight="fill" aria-hidden="true" /> : done ? <ArrowCounterClockwise weight="bold" aria-hidden="true" /> : <Play weight="fill" aria-hidden="true" />}
       </button>
       <div className="hospital-track">

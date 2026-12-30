@@ -31,11 +31,11 @@ const pinNames=['天和','问天','梦天','神舟十七号','天舟六号','大
 /**
  * Starts the station in its shadow root.
  * @param {any} environment the scoped document, timers and observers
- * @param {{start?: Record<string, number|undefined>, report?: (place: any) => void, camera?: (take: () => string|null) => void}} [page]
+ * @param {{start?: Record<string, number|undefined>, report?: (place: any) => void, setAudioPaused?: (paused: boolean) => void, camera?: (take: () => string|null) => void}} [page]
  *   `start` restores a shared link or the place left before a language change,
  *   `report` tells the page where the visitor is, `camera` hands over the shutter for share images.
  */
-export function mount(environment,{start={},report=()=>{},camera=()=>{}}={}){
+export function mount(environment,{start={},report=()=>{},setAudioPaused=()=>{},camera=()=>{}}={}){
  bind(environment);resetParts();resetLights()
  // Timers of this visit. After leaving they never fire again, which also
  // stops a start that is still loading.
@@ -96,7 +96,7 @@ async function main(){
   $('gates').animate([{opacity:.81},{opacity:0}],{duration:410,easing:'ease-out'})
  }
  const show=gallery()
- const cargo=cargoDemo(wake,normal)
+ const cargo=cargoDemo(wake,normal,setAudioPaused)
  dialogs()
  order.forEach(i=>{
   const name=copy.modes[i]
@@ -108,10 +108,10 @@ async function main(){
  await startGraphics()
  const engine=await createEngine(world)
  const idle=settle(engine)
- const film=photoMission(engine),tour=buildTour(),room=cabins(wake,show,reduced)
+ const film=photoMission(engine),tour=buildTour(setAudioPaused),room=cabins(wake,show,reduced,setAudioPaused)
  const join=joining(tour,wake)
  const scope=panorama(engine,room,wake,shade)
- const study=atlas(engine,wake,normal,show,i=>change(2,i),beginCargo,reduced)
+ const study=atlas(engine,wake,normal,show,i=>change(2,i),beginCargo,reduced,setAudioPaused)
  function resume(){resize();render(0);wake()}
  const openRack=cabinetViewer(engine,reduced,()=>$('compare').open?redrawPair():resume())
  const {draw:redrawPair,compareWing}=pairing(engine,room,show,resume,openRack)
@@ -213,6 +213,7 @@ async function main(){
   if(!ready)return
   const ticket=++request
   if(i===2){await inside();if(ticket!==request||!world.isConnected)return}
+  setAudioPaused(false)
   shade();normal();keys.clear();keyClock.clear()
   if(mode===1){tour.play(false);join.end()}
   if(mode===2){scope.stop();room.cruise(false);room.stopPad()}
@@ -228,6 +229,7 @@ async function main(){
   render(0)
  }
  function reset(){
+  setAudioPaused(false)
   if(cargo.active){normal();cargo.display(true,!reduced)}
   else if(mode===0)info(-1)
   else if(mode===1){normal();tour.seek()}

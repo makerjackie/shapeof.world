@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useIncomingShareState } from '~/components/experiences/useShareableState'
-import { haptic } from '~/lib/app-bridge'
+import { haptic, markWorldContact } from '~/lib/app-bridge'
 import { isWorldPaused } from '~/lib/world-playback'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { readDriveLink } from './share-pose'
@@ -158,6 +158,8 @@ export function useDrive() {
 			latest.current = next
 			set(next)
 			if (reset || next.paused) return
+			// The first moving fastener supplies the click and haptic on the next frame.
+			if (place === 'layers' || place === 'restore' || place === 'workshop') markWorldContact()
 			if (place === 'layers') animate(1.6, (t) => ({ explode: t }), (t) => t)
 			if (place === 'restore') animate(1.6, (t) => ({ explode: 1 - t }), (t) => t)
 			if (place === 'workshop') animate(1.6, (t) => ({ parts: t }))

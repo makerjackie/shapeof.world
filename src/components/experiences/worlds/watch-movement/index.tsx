@@ -1,3 +1,4 @@
+import { markWorldSound } from '~/lib/app-bridge'
 import { ArrowCounterClockwise, ArrowsClockwise, CaretLeft, CaretRight, GearSix, Play, Wrench, Eye, SpeakerHigh, SpeakerSlash, Stack, Watch as WatchIcon, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -124,14 +125,20 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
     if (a?.t === 1 || ((moving || a) && (last.current += dt) > .1)) { last.current = 0; setNow(read(s)) }
   }, [running, ticker])
 
-  const start = (a: Omit<Act, 't'>) => { act.current = { ...a, t: 0 }; setBusy(true) }
+  const start = (a: Omit<Act, 't'>) => {
+    if (!work.reduced) markWorldSound()
+    act.current = { ...a, t: 0 }; setBusy(true)
+  }
   const stop = () => { ticker.quiet(); if (act.current?.kind === 'run' || act.current?.kind === 'loose') state.current = settle(state.current); if (act.current?.kind === 'run') setLoose(false); act.current = null; hold.current = null; setBusy(false) }
   /** What every step begins with: nothing picked, nothing running that should not, and the watch wound. */
   const clear = (next: string) => {
     work.leave(); stop(); setPiece(null); setHover(null); setFocus(null); setLoose(false); setRate(0); bearing.current = null; view.current.settings = DEFAULT_SETTINGS; setDone(d => d.filter(x => x !== next))
     if (state.current.reserve < .3) state.current = { ...state.current, reserve: .76 }
   }
-  const whole = (on: boolean) => { clear('held'); setMode('whole'); setWorn(on); setBack(!on); spin.current = false }
+  const whole = (on: boolean) => {
+    if (!work.reduced) markWorldSound()
+    clear('held'); setMode('whole'); setWorn(on); setBack(!on); spin.current = false
+  }
   const turnOver = () => { ticker.handle('seat', !back); setDone(d => d.includes('held') ? d : [...d, 'held']); bearing.current = null; spin.current = false; setBack(b => !b); setReset(n => n + 1) }
   const spread = () => {
     clear('apart'); setMode('apart')
@@ -142,6 +149,7 @@ export function WatchMovement({ controls }: { controls: ExperienceControls }) {
   const lift = () => { clear('part'); setMode('apart'); view.current.open = 1; setOpen(1); spin.current = false; setPiece(SHOWN_PIECE) }
   /** A step of how it works begins from the right state of wind. */
   const go = (next: StepId) => {
+    if (!work.reduced) markWorldSound()
     clear(next); setMode('how'); setStep(next)
     const to = TOUR[next].chapter
     if (to !== chapter || mode !== 'how' || next === step) state.current = stateFor(to, state.current)

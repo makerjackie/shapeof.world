@@ -6,6 +6,8 @@ import { Eye } from '@phosphor-icons/react'
 import { I18nProvider } from '~/i18n'
 import { NextWorldContext } from '../next-world'
 import { GUIDE_AUTOPLAY_EVENT, GUIDE_LAST_STEP_EVENT } from '../guide-events'
+import { SoundBank } from '~/lib/sound-bank'
+import { WorldFeedback } from './feedback'
 import { StepBar } from './StepBar'
 import { chapterStrip, openChapter, press, type Step } from './steps'
 
@@ -71,6 +73,25 @@ describe('StepBar', () => {
     act(() => root.render(createElement(I18nProvider, { initialLocale: 'en', children: createElement(NextWorldContext.Provider, { value: { title: 'Aurora', image: '/a.webp', follow } }, createElement(World)) })))
   })
   afterEach(() => { act(() => root.unmount()); box.remove(); vi.unstubAllGlobals(); vi.useRealTimers() })
+
+  it('marks entry and manual advances once, leaving automatic movement quiet', () => {
+    vi.useFakeTimers()
+    const audio = vi.spyOn(SoundBank.prototype, 'play')
+    try {
+      act(() => root.render(createElement(I18nProvider, { initialLocale: 'en',
+        children: createElement(WorldFeedback, { world: 'test', stage: { current: box }, children: createElement(World) }),
+      })))
+      expect(audio).not.toHaveBeenCalled()
+      click(button())
+      key('ArrowRight')
+      key('ArrowLeft')
+      key('ArrowRight', box.querySelector('input')!)
+      act(() => { window.dispatchEvent(new CustomEvent(GUIDE_AUTOPLAY_EVENT, { detail: { worldId: 'test', playing: true } })) })
+      act(() => { vi.advanceTimersByTime(7100) })
+      expect(at).toBe('twice')
+      expect(audio.mock.calls.map(args => args[0])).toEqual(['enter', 'next'])
+    } finally { audio.mockRestore() }
+  })
 
   it('reaches every step with one button and then the next world', () => {
     expect(button().textContent).toBe('Start')

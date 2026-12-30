@@ -178,8 +178,8 @@ export class Journey {
   private seated(count: number) {
     if (count < 6 && !this.calm) this.pickup = 0
     haptic('tap', count === 6 ? 1 : 0.68)
-    if (!this.calm || count !== 6) this.sound('land', 0.824 + 0.064 * (count % 3))
     if (count === 6) this.sound('latch')
+    else this.sound('land', 0.824 + 0.064 * (count % 3))
   }
   private grains() {
     if (Math.abs(this.angle - this.lastGrain) > 0.451) {

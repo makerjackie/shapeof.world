@@ -29,7 +29,7 @@ export function chest(c: BaseAudioContext, destination: AudioNode = c.destinatio
   wet.gain.value = .5
   // The two valve sounds and the resonances add together. Leave room for both
   // channels, even at a high rate. Taper the loudest peaks before the speakers.
-  out.gain.value = .26
+  out.gain.value = .17
   const safe = c.createWaveShaper(), shape = new Float32Array(1025)
   for (let i = 0; i < shape.length; i++) {
     const x = i / 512 - 1
@@ -39,7 +39,12 @@ export function chest(c: BaseAudioContext, destination: AudioNode = c.destinatio
   into.connect(push).connect(wall).connect(rib)
   rib.connect(dry).connect(out)
   rib.connect(room).connect(wet).connect(out)
-  out.connect(safe).connect(destination)
+  // The asymmetric drive adds DC. Block it below the valve resonances.
+  const dc = c.createBiquadFilter()
+  dc.type = 'highpass'
+  dc.frequency.value = 18
+  dc.Q.value = .7
+  out.connect(safe).connect(dc).connect(destination)
   return into
 }
 let hiss: { rate: number; buffer: AudioBuffer } | null = null

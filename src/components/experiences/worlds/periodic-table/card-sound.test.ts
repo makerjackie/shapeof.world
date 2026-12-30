@@ -1,6 +1,6 @@
-import {afterEach, expect, it, vi} from 'vitest'
-import {setWorldAudioMuted} from '~/lib/world-playback'
-import {CardSound} from './card-sound'
+import { afterEach, expect, it, vi } from 'vitest'
+import { setWorldAudioMuted } from '~/lib/world-playback'
+import { CardSound } from './card-sound'
 
 afterEach(() => {
   setWorldAudioMuted(false)
@@ -8,34 +8,37 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('discards older switch clicks while audio is unlocking and stays silent after disposal or mute', async () => {
-  const click = vi.fn(), close = vi.fn(async () => {})
+it('never queues clicks while unlocking, cuts an old relay and stays quiet on mute or disposal', async () => {
+  const click = vi.fn(), stop = vi.fn(), close = vi.fn(async () => {})
+  const node = () => ({ connect: (other: unknown) => other, disconnect() {} })
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })))
   vi.stubGlobal('AudioContext', class {
     currentTime = 0
-    resume() { return Promise.resolve() }
+    state = 'running'
     close = close
-    createOscillator() {
-      return {frequency: {setValueAtTime: click}, connect() {}, start() {}, stop() {}}
-    }
-    createGain() {
-      return {connect() {}, gain: {setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}}}
-    }
+    decodeAudioData = async () => ({ duration: 2 })
+    createBufferSource = () => ({ ...node(), playbackRate: {}, start: click, stop })
+    createGain = () => ({ ...node(), gain: {} })
   })
-  const sound = new CardSound()
+  const events = vi.spyOn(window as Window, 'addEventListener')
+  const sound = new CardSound(), release = sound.listen()
+  const unlock = events.mock.calls.find(([name]) => name === 'pointerdown')![1] as EventListener
+  expect(fetch).not.toHaveBeenCalled()
+  unlock({ isTrusted: true } as Event)
   sound.switchPower(true)
   sound.switchPower(false)
-  await Promise.resolve()
-  expect(click).toHaveBeenCalledExactlyOnceWith(575, 0)
-
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(click).not.toHaveBeenCalled()
   sound.switchPower(true)
-  sound.dispose()
-  await Promise.resolve()
-  expect(close).toHaveBeenCalledTimes(1)
-  expect(click).toHaveBeenCalledTimes(1)
-
+  sound.switchPower(false)
+  expect(stop).toHaveBeenCalledOnce()
   setWorldAudioMuted(true)
+  expect(stop).toHaveBeenCalledTimes(2)
   sound.switchPower(true)
-  await Promise.resolve()
-  expect(click).toHaveBeenCalledTimes(1)
+  release()
+  setWorldAudioMuted(false)
+  sound.switchPower(true)
+  expect(close).toHaveBeenCalledOnce()
+  expect(click).toHaveBeenCalledTimes(2)
 })

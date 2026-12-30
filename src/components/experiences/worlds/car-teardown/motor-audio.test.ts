@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advanceCrankAngle, ignitionAdvance, sparkIntensity, wrapDegrees } from './model'
-import { createMotorAir, HOLD, MOTOR_LEVEL, MotorBuffer, motorWindow } from './motor-audio-buffer'
-import { CrankEvents, MOTOR_RATE, meshPulsePhase, MotorVoice, type MotorFrame } from './motor-audio-voice'
+import { createMotorAir, HOLD, MOTOR_LEVEL, motorLevel, MotorBuffer, motorWindow } from './motor-audio-buffer'
+import { CrankEvents, MOTOR_RATE, meshPulsePhase, panelContacts, MotorVoice, type MotorFrame } from './motor-audio-voice'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
 const state = (patch: Partial<MotorFrame> = {}): MotorFrame => ({
@@ -28,6 +28,55 @@ const state = (patch: Partial<MotorFrame> = {}): MotorFrame => ({
 })
 
 describe('crank-synchronous mechanical sound', () => {
+	it('does not pump air on alternating intake and exhaust strokes in slow motion', () => {
+		const window = (angle: number, rpm: number) => {
+			const samples = new Float32Array(800)
+			const voice = new MotorVoice()
+			voice.render(state({ view: 'single', rpm, angle, slowdown: 400 }), 1 / 30, samples, new Float32Array(800))
+			return samples.reduce((power, x) => power + x * x, 0)
+		}
+		expect(window(90, 0)).toBe(0)
+		expect(window(450, 2400)).toBeCloseTo(window(90, 2400), 7)
+	})
+
+	it('keeps the ×40 firing sequence without a low rubber thump on every spark', () => {
+		const f = state(), voice = new MotorVoice()
+		const block = new Float32Array(MOTOR_RATE / 60), other = new Float32Array(block.length)
+		const a = 1 - Math.exp(-2 * Math.PI * 120 / MOTOR_RATE)
+		let low = 0, power = 0, bass = 0
+		for (let i = 0; i < 180; i++) {
+			f.angle = advanceCrankAngle(f.angle, 1 / 60, f.rpm, f.slowdown)
+			voice.render({ ...f }, 1 / 60, block, other)
+			for (const x of block) {
+				low += a * (x - low)
+				bass += low * low
+				power += x * x
+			}
+		}
+		expect(power).toBeGreaterThan(1)
+		expect(bass / power).toBeLessThan(.35)
+	})
+
+	it('does not turn overlapping exhausts into a single continuous 80 Hz pipe tone', () => {
+		const f = state({ slowdown: 1 }), voice = new MotorVoice()
+		const block = new Float32Array(MOTOR_RATE / 60), other = new Float32Array(block.length)
+		let sin = 0, cos = 0, total = 0
+		for (let i = 0; i < 72; i++) {
+			f.angle = advanceCrankAngle(f.angle, 1 / 60, f.rpm, 1)
+			voice.render({ ...f }, 1 / 60, block, other)
+			if (i < 12) continue
+			for (let j = 0; j < block.length; j++) {
+				const phase = (2 * Math.PI * 80 * (i * block.length + j)) / MOTOR_RATE
+				sin += block[j] * Math.sin(phase)
+				cos += block[j] * Math.cos(phase)
+				total += block[j] ** 2
+			}
+		}
+		const share = (2 * (sin ** 2 + cos ** 2)) / (MOTOR_RATE * total)
+		expect(share).toBeGreaterThan(.1)
+		expect(share).toBeLessThan(.83)
+	})
+
 	it('motors the engine without replaying a spark, combustion or a delayed valve event on the descent', () => {
 		const clock = new CrankEvents()
 		const f = state({ view: 'overrun', rpm: 1800, slowdown: 1, angle: 0, overrunDegrees: 0, throttle: 0 })
@@ -104,6 +153,14 @@ describe('crank-synchronous mechanical sound', () => {
 		const { driver, driven } = S.transmission.constantMesh
 		const a = 9.8 * Math.PI
 		expect(meshPulsePhase(a, driver)).toBeCloseTo(-meshPulsePhase((-a * driver) / driven, driven), 10)
+	})
+
+	it('fires each recorded clip once at panel travel with no contact on a change of view', () => {
+		const a = state({ view: 'body', explode: .3 })
+		const b = { ...a, explode: .43 }
+		expect(panelContacts(b, a).map(x => x.kind)).toEqual(['clip', 'latch'])
+		expect(panelContacts(b, b)).toEqual([])
+		expect(panelContacts(b, { ...a, view: 'brake' })).toEqual([])
 	})
 
 	it('distinguishes shift, caliper, suspension and shell contacts from steady motion', () => {
@@ -267,6 +324,15 @@ describe('audio scheduling while the graphics thread stalls', () => {
 		bed.stop(2.3)
 		expect(stop).toBe(2.3)
 		expect(level(2.3)).toBe(0)
+	})
+
+	it('keeps running cylinders below isolated contacts without pushing slow motion to full gain', () => {
+		const trim = (rpm: number, slowdown = 1) => motorLevel(state({ view: 'engine', rpm, slowdown }))
+		expect(trim(0)).toBe(MOTOR_LEVEL)
+		expect(trim(2400)).toBeLessThan(trim(0) / 4)
+		expect(trim(6500)).toBeLessThanOrEqual(trim(2400))
+		expect(trim(2400, 40)).toBeLessThan(.6)
+		expect(trim(2400, 40)).toBeGreaterThan(trim(2400))
 	})
 
 	it('leaves resampling headroom without reducing quiet events by a full decibel', () => {

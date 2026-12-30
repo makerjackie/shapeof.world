@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react'
 import { haptic } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
+import { noiseBuffer } from '~/lib/ambient-audio'
+import { useEffect, useState } from 'react'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { CAR, type CarState } from './model'
@@ -18,8 +21,8 @@ export function brakeLayers(s:Pick<CarState,'regenKW'|'frictionKW'>) {
 	}
 }
 
-// One bed of uncorrelated, looped stereo noise, filtered independently for
-// tyres, bodywork, wind, refrigerant fan, pad contact and movement of panels.
+// Speed-dependent bands for the drive unit, brakes and cooling fan.
+// The recording carries the tyre and road bed.
 function graph(c: AudioContext) {
 	function filter(type: BiquadFilterType, hz: number, q: number) {
 		const b = c.createBiquadFilter()
@@ -29,84 +32,40 @@ function graph(c: AudioContext) {
 		return b
 	}
 	const continuous:AudioParam[] = []
-	const contacts=new Set<AudioBufferSourceNode>()
-	function gain(loop=true) {
+	function gain() {
 		const g = c.createGain()
 		g.gain.value = 0
-		if(loop) continuous.push(g.gain)
+		continuous.push(g.gain)
 		return g
 	}
 
 	const master = gain(), cabin = filter('lowpass', 7500, .64)
 	cabin.connect(filter('highpass', 40, .64)).connect(master).connect(c.destination)
-	const buffer = c.createBuffer(2, 3 * c.sampleRate, c.sampleRate)
-	const seam = Math.floor(.03 * c.sampleRate)
-	for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-		const x = buffer.getChannelData(ch)
-		for (let i = 0; i < x.length; i++) x[i] = 2 * Math.random() - 1
-		for (let i = 0; i < seam; i++) x[i] += (x[x.length - seam + i] - x[i]) * (1 - i / seam)
-	}
+	const buffer = noiseBuffer(c, 6019)
 	const field = c.createBufferSource()
 	field.buffer = buffer
 	field.loop = true
-	field.loopEnd = (buffer.length - seam) / c.sampleRate
 	field.start()
 
 	function band(q: number, lag = .09) {
 		const resonance = filter('bandpass', 220, q), level = gain()
 		field.connect(resonance).connect(level).connect(cabin)
 		return (hz: number, volume: number, t: number) => {
-			resonance.frequency.setTargetAtTime(hz, t, lag)
-			level.gain.setTargetAtTime(volume, t, lag)
+			resonance.frequency.setTargetAtTime(Math.max(20, Math.min(4800, hz)), t, lag)
+			level.gain.setTargetAtTime(.43 * volume, t, lag)
 		}
 	}
-	function tone(lag = .044) {
-		const voice = c.createOscillator(), level = gain()
-		voice.type = 'sine'
-		voice.connect(level).connect(cabin)
-		voice.start()
-		return (hz: number, volume: number, t: number) => {
-			// Fade high gear whine before clipping the pitch, especially on phones.
-			voice.frequency.setTargetAtTime(Math.max(20, Math.min(5100, hz)), t, lag)
-			const envelope = unit((hz - 15) / 32) * unit((5000 - hz) / 2900)
-			level.gain.setTargetAtTime(volume * envelope, t, lag)
-		}
-	}
-
-	// A short, damped contact transient. Each second impact has its own
-	// resonant path, as when a latch first hits metal and seats in rubber.
-	function tap(hz: number, strength: number, duration: number, delay: number, q: number) {
-		const src = c.createBufferSource(), f = filter('bandpass', hz, q), env = gain(false)
-		src.buffer = buffer
-		const t = c.currentTime + delay
-		f.frequency.setValueAtTime(hz, t)
-		f.frequency.exponentialRampToValueAtTime(hz * .54, t + duration)
-		env.gain.setValueAtTime(.0001, t)
-		env.gain.linearRampToValueAtTime(strength, t + .003)
-		env.gain.exponentialRampToValueAtTime(.0001, t + duration)
-		src.connect(f).connect(env).connect(cabin)
-		contacts.add(src)
-		src.onended = () => { contacts.delete(src); src.disconnect(); f.disconnect(); env.disconnect() }
-		src.start(t, Math.random() * 2.4)
-		src.stop(t + duration + .01)
-	}
-
 	return {
-		master, cabin, tap,
+		master, cabin,
 		silence() {
-			// An audio suspension freezes the context clock, including future
-			// impacts. Clear them here so they cannot ring after a seek or mute.
 			const now=c.currentTime
 			for(const gain of continuous) {
 				gain.cancelScheduledValues(now)
 				gain.setValueAtTime(0,now)
 			}
-			for(const contact of contacts)contact.stop(now)
-			contacts.clear()
 		},
-		road: band(.56), tyre: band(1.2), wind: band(.53, .17), fan: band(.62, .27), pad: band(1.3),
-		servo: band(2.8, .055), actuator: tone(.055), pump: tone(.18),
-		rotor: tone(), stator: tone(), second: tone(), mesh1: tone(), mesh2: tone(),
+		fan: band(.62, .27), pad: band(1.3),
+		rotor: band(1.2), stator: band(1.4), second: band(1.4), mesh1: band(1.6), mesh2: band(1.6),
 	}
 }
 
@@ -115,6 +74,7 @@ function blocked() {
 }
 
 class CarSound {
+	private bank = new SoundBank(recordings, {}, 4)
 	private context?: AudioContext
 	private bus?: ReturnType<typeof graph>
 	private paused = false
@@ -124,12 +84,15 @@ class CarSound {
 	private previousCurrent = 0
 	private previousTime = 0
 	private previousSpeed = 0
+	private sliding = false
 	private descent = false
 	private restarting = true
 
 	silence() {
+		this.bank.stop()
 		this.bus?.silence()
 		this.lastUpdate = this.lastHit = -1
+		this.sliding = false
 		this.restarting = true
 	}
 
@@ -150,6 +113,7 @@ class CarSound {
 				if (!this.context) {
 					this.context = new window.AudioContext({latencyHint: 'interactive'})
 					this.bus = graph(this.context)
+					this.bank.open(this.context)
 				}
 				void this.context.resume().catch(() => {})
 			} catch { this.close() }
@@ -177,6 +141,7 @@ class CarSound {
 
 	private close() {
 		this.silence()
+		this.bank.close()
 		this.bus?.master.disconnect()
 		void this.context?.close().catch(() => {})
 		this.bus = this.context = undefined
@@ -188,32 +153,8 @@ class CarSound {
 		const c = this.context, b = this.bus
 		if (!b || !c || c.state !== 'running' || this.paused || blocked() || c.currentTime - this.lastHit < .065) return
 		this.lastHit = c.currentTime
-		switch (kind) {
-			case 'tick':
-				b.tap(1940, .28, .034, 0, 2.6)
-				b.tap(462, .29, .051, .014, 1.6)
-				break
-			case 'latch':
-				b.tap(1490, .34, .075, 0, 2.1)
-				b.tap(355, .76, .16, .036, 1.1)
-				break
-			case 'plug':
-				b.tap(295, .84, .18, 0, 1.1)
-				b.tap(1670, .5, .085, .064, 2.3)
-				b.tap(670, .48, .13, .176, 2.1)
-				break
-			case 'bag':
-				b.tap(1150, .22, .22, 0, .72)
-				b.tap(142, 1.32, .29, .063, .83)
-				break
-			case 'panel':
-				b.tap(560, .51, .16, 0, 1.5)
-				b.tap(197, .7, .23, .027, 1.2)
-				break
-			case 'release':
-				b.tap(721, .4, .105, 0, 1.6)
-				b.tap(2410, .22, .07, .042, 2.1)
-		}
+		const clip = { latch: 'hatch', plug: 'plug', bag: 'hatch', tick: 'switch', panel: 'panel', release: 'plug' } as const
+		this.bank.play(clip[kind], 1, kind === 'bag' ? .71 : kind === 'release' ? 1.14 : 1)
 	}
 
 	update(s: CarState, {inside = 0, focus = 0, servo = 0, paused = false, downhill = false, disc = 0}: Perspective = {}) {
@@ -247,15 +188,10 @@ class CarSound {
 		const charging = unit(s.chargeKW / CAR.dcMaxKW)
 		const layers=brakeLayers(s)
 		const outside = (1 - .55 * cabin) * (1 - .72 * close) * (1 - .57 * disc)
-		const time=downhill?s.elapsed:t
-		const gust = .92 + .06 * Math.sin(.88 * time) + .04 * Math.sin(2.9 * time)
-		const ripple = 1 + .04 * Math.sin(s.wheelAngle)
 		b.master.gain.setTargetAtTime(.57, t, .055)
 		b.cabin.frequency.setTargetAtTime(7400 - 6060 * cabin, t, .13)
-		b.road(122 + rolling * 95, .49 * rolling * outside * ripple, t)
-		b.tyre(710 + rolling * 368, .16 * rolling * outside, t)
-		b.wind((415 + airflow * 680) * gust, .19 * airflow ** 1.55 * outside * gust, t)
-		b.pad(1320 + rolling * 585, (downhill ? .35 : .18) * (1 + .56 * disc) * layers.pads * ripple, t)
+		this.bank.bed('road', (.88 * rolling + .17 * airflow) * outside, .79 + .32 * rolling, 5600 + 6200 * airflow - 4200 * cabin)
+		b.pad(1320 + rolling * 585, (downhill ? .35 : .18) * (1 + .56 * disc) * layers.pads, t)
 
 		// Mechanical and electrical orders follow the true shaft rpm even
 		// when the cutaway slows the displayed rotation to avoid aliasing.
@@ -270,18 +206,21 @@ class CarSound {
 
 		const fan = unit(.68 * s.cooling + .53 * charging)
 		b.fan(276 + 362 * fan, .18 * fan, t)
-		b.pump(83 + 66 * fan, .019 * fan, t)
-		b.servo(475 + 910 * moving, .24 * Math.sqrt(moving), t)
-		b.actuator(146 + 263 * moving, .022 * Math.sqrt(moving), t)
+		// Contact at the start of panel travel, never a swell of noise for
+		// every animation. Use hysteresis around the end of a movement.
+		if (moving > .16 && !this.sliding) {
+			this.sliding = true
+			if (t - this.lastHit > .28) this.hit('panel')
+		} else if (moving < .02) this.sliding = false
 
 		// The final low-speed contact is a friction transient. It only
 		// fires on a forward crossing, never on a paused inspection frame.
 		if (downhill && this.previousSpeed > .96 && s.speed <= .96 && s.frictionKW > 0) {
-			b.tap(235, .49 * Math.sqrt(unit(s.friction)), .092, 0, 2.1)
+			this.bank.play('hatch', .86 * Math.sqrt(unit(s.friction)), .71)
 		} else if (s.friction > .12 && this.previousBrake <= .12 && s.speed > 1) {
 			// Pad take-up is shorter and softer than opening a body panel.
 			// Current accepted by the pack contributes no friction sound.
-			if (downhill) b.tap(740 + 380 * rolling, .27 * layers.pads, .067, 0, .86)
+			if (downhill) this.bank.play('panel', .8 * layers.pads, .71 + .2 * rolling)
 			else this.hit('panel')
 		} else if (s.charging !== (this.previousCurrent > 0)) this.hit(s.charging ? 'plug' : 'release')
 		this.previousSpeed = s.speed

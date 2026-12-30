@@ -10,6 +10,17 @@ export const RELEASE = 0.26
 // Leave an extra 0.54 dB for device resampling and fractional boundaries.
 export const MOTOR_LEVEL = 0.94
 
+/** Repeated firings and gear mesh add considerably more energy than a
+ * single latch. Keep the event clock and pitch, trim just the running rig. */
+export function motorLevel({ view, rpm, slowdown }: MotorFrame) {
+	if (!rpm) return MOTOR_LEVEL
+	const speed = Math.min(1, rpm / slowdown / 1600)
+	const idle = view === 'engine' || view === 'body' ? .21 : view === 'single' ? .42 : .5
+	const slow = view === 'gearbox' || view === 'shaft' ? .95 : .58
+	if (view === 'axle' || view === 'wheel' || view === 'brake' || view === 'bump' || view === 'overrun') return .72
+	return slow + (idle - slow) * speed
+}
+
 /** Schedule in audio time, never DOM time. After an overdue callback the
  * previous packet's safety loop bridges the gap. Do not add the stalled wall
  * time to the next buffer or the sound would lag the picture after every cut. */

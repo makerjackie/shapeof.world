@@ -5,6 +5,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useExperienceI18n } from '~/i18n/experience'
 import { useSiteBgm } from '~/lib/site-bgm'
+import { markWorldContact } from '~/lib/app-bridge'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { experiment, restore, run, setup, share, slide, steps, still, STEPS, viewOf, type Chapter, type Live, type StepId } from './lab'
 import { placeLabels } from './labels'
@@ -43,7 +44,11 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
   const change = useCallback((patch: Partial<Live>, tried = true) => {
     const l = live.current; Object.assign(l, patch); l.tried = tried; show({ ...l }); theatre.current?.invalidate()
   }, [])
-  const enter = (id: StepId) => { opener.current = null; setSheet(null); change(setup(id, live.current), false) }
+  const enter = (id: StepId) => {
+    // The next rendered frame already taps the cell or the tab.
+    if (id !== live.current.step) markWorldContact()
+    opener.current = null; setSheet(null); change(setup(id, live.current), false)
+  }
   const perform = () => { opener.current = null; setSheet(null); change(experiment(live.current)) }
   const set = (v: number) => change(slide(live.current, v), !dive)
 
@@ -86,7 +91,7 @@ export function EvBattery({ controls }: { controls: ExperienceControls }) {
     t.onScale = metres => setScale(old => { const next = across(metres); return old && old.line === next.line && old.n === next.n ? old : next })
     t.onHand = () => show({ ...l })
     t.onFrame = delta => {
-      sound.current?.update(l, t.arrived, t.busy); t.arrived = 0; elapsed += delta; if (elapsed < .085 && !l.still) return
+      sound.current?.update(l, t.arrived); t.arrived = 0; elapsed += delta; if (elapsed < .085 && !l.still) return
       elapsed = 0; show(old => old.charge === l.charge && old.temp === l.temp && old.minutes === l.minutes && old.years === l.years && old.playing === l.playing ? old : { ...l })
     }
     t.onPlace = (next, spots) => { if (next !== now) { now = next; setNames(next) } if (marks.current?.dataset.set === next) placeLabels(marks.current, spots) }

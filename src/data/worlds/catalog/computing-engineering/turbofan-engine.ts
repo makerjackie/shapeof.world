@@ -3,6 +3,7 @@ import type { WorldExperience } from '../../types'
 export default {
   id: 'turbofan-engine',
   publication: 'public',
+  audioPolicy: 'world-owned-with-site-mute',
   title: '一口气',
   poster: '/assets/posters/turbofan-engine.webp',
   posterMobile: '/assets/posters/mobile/turbofan-engine.webp',

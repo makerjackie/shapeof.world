@@ -34,7 +34,7 @@
 - The eye stays still. A sightline 20° above horizontal points down the symmetry plane. Each crest elevation is the antisolar radius for that wavelength and reflection count minus solar elevation. The ring fills when the sightline lies in the inclusive interval between the two sample crests. A finite solar disc and our approximate diffraction blur can still give the window light outside that interval. A crest with negative elevation lies below the geometric horizon.
 - The world opens on the bows alone. The sightline is its own step, after the one that raises the Sun. Older links to the opening that carry a Sun height lead to that step.
 - The starting height of 12°, the 20° sightline and a 0.1° input step are teaching choices. At 22° solar elevation the primary straddles the sightline. At 31° the secondary straddles it in the opposite order. At 55° both crests lie below the horizon. The model rounds displayed degrees to tenths.
-- The short Web Audio drop sound is an original interaction cue on entering an interval by hand. Its pitch is arbitrary. No recorded audio, images, or third-party assets were added. Code and original content follow the repository licensing.
+- A drop marks the moment the visitor enters the interval by hand. The pitch difference between the two orders is illustrative. Code and original content follow the repository licensing.
 - When WebGL 2 is absent or lost, `sky-diagram.ts` computes the same camera rays, intersections with the finite curtain, and angular lookup on a CPU grid of about 170,000 pixels or fewer. In that mode the background is a schematic sky and ground. Clouds, puddles, grass, shadows and individual falling drops are omitted.
 
 The weather renderer asks WebGL 2 to decline major performance caveats. If a moving sky still takes over 100 ms per frame for five consecutive frames (gaps of 2 s or more excluded), this visit uses the same simplified sky as the no-WebGL path. This is a rendering budget only. The sightline and the two wavelength samples continue to use the original optical model.
@@ -43,3 +43,7 @@ The weather renderer asks WebGL 2 to decline major performance caveats. If a mov
 - [Georgia State University, Primary and Secondary Rainbows](https://www.hyperphysics.phy-astr.gsu.edu/hbase/atmos/rbowpri.html) places the primary between about 40° and 42° from the antisolar point. [University of Kentucky, Rainbows](https://www.pa.uky.edu/sciworks/courses/light/rainbo.htm) explains why that direction runs through the shadow of the observer’s head.
 - The side view follows one ray at the top of the primary. Using the existing 550 nm index and Snell calculation gives 41.955° from the shadow direction. The gold stroke marks the current path and the pale stroke records the path from the starting point. Their colours distinguish positions, not wavelengths.
 - The Sun is 12° high in this example. The eye is 1.65 m high and the curtain starts 60 m away. After moving 8 m toward it, the point of return is 8 × tan(41.955° − 12°) ≈ 4.61 m lower. These distances set the scale of the illustration. No change to the optical constants or to the rain field.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `rainbow`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

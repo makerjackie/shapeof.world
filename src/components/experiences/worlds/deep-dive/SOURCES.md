@@ -82,5 +82,9 @@
 
 - 运行 `node scripts/deep-dive/build.mjs` 可由本站代码生成艇体、表面细节和阴影，再用 Meshopt 编码并 gzip 压缩为 `art/fendouzhe.bin`。`model.test.ts` 读取实际文件核对边界、索引、法线和材质，也检验光路与拖动换算。
 - 珠峰采用 NASA 与美国国家地理空间情报局（NGA）的 SRTM 数据。按 [Terrain Tiles 各区域数据及署名说明](https://github.com/tilezen/joerd/blob/master/docs/attribution.md#srtm)使用公有领域数据，参见 [USGS EROS 数据档案](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-digital-elevation-shuttle-radar-topography-mission-srtm)。SRTM data courtesy of the U.S. Geological Survey. Terrain Tiles was accessed on 2026-12-29 from https://registry.opendata.aws/terrain-tiles/. 站内资料页亦有署名。
-- 艇体、水母、泡沫杯、鲸骨、海床、材质、水面和光效均为原创。海浪、入水、开关、艇内震动、坐底和抛载由 Web Audio 的滤波噪声与短衰减振动合成。舱内的低敲击与短摩擦分别由不等间距的接触脉冲激发多个衰减振动，再与自制双声道短脉冲响应卷积。越深声响越稀是叙事处理，未根据真实耐压舱声学记录推算。封面与分享图截自本场景，未使用第三方模型、照片纹理、环境贴图、商标、录音或视频。上列照片与论文只用于核对事实和观察外形。原创代码和内容遵循仓库根目录的 [LICENSING.md](../../../../../LICENSING.md)。
+- 艇体、水母、泡沫杯、鲸骨、海床、材质、水面和光效均为原创。水面浪花和低频舱内声共用一轨，深度控制衰减与频带。入水、开灯、受压、坐底和抛载分别触发拟音。越深声响越稀是叙事处理，未根据真实耐压舱声学记录推算。封面与分享图截自本场景，未使用第三方模型、照片纹理、环境贴图、商标、录音或视频。上列照片与论文只用于核对事实和观察外形。原创代码和内容遵循仓库根目录的 [LICENSING.md](../../../../../LICENSING.md)。
 - 使用项目已有的 [Three.js](https://github.com/mrdoob/three/blob/dev/LICENSE)、[meshoptimizer](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md) 和 [Phosphor](https://github.com/phosphor-icons/react/blob/main/LICENSE) 的 MIT 许可版本。未增加运行时依赖。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `deep-dive`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

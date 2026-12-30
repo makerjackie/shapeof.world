@@ -1,3 +1,4 @@
+import { markWorldContact } from '~/lib/app-bridge'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { advanceBlade, atAtlasPoint, atlasPosition } from './atlas-model'
 import { alignTilt, clamp, GLASS, join, PERIOD, TAU, TILT, wrap } from './complex-mapping-model'
@@ -131,6 +132,8 @@ export function createComplexScene(canvas: HTMLCanvasElement, initial: Moment,
     releaseAll()
     if (move?.action === 'arrive') takeOver()
     shown = true
+    // The scissors or paper start moving on the next painted frame.
+    if (stop === 'cut' || stop === 'globe' || stop === 'align' || stop === 'unfold' || stop === 'roll') markWorldContact()
     const to = completed(stop, paper)
     switch (stop) {
       case 'inset': glide(to, 'lens', 1570); break

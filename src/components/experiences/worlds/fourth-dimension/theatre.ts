@@ -189,7 +189,7 @@ export class Theatre {
     if (t < 1.3) { l.away = ease(t / 1.3); this.wanted = null } else if (t < 3.1) { l.away = 1; const k = ease((t - 1.3) / 1.8); this.wanted = [mix(from[0], to[0], k), mix(from[1], to[1], k)] } else if (t < 4.6) { l.away = 1 - ease((t - 3.1) / 1.5); this.wanted = [...to] } else { l.away = 0; l.playing = false; this.wanted = null; this.errand = -1 }
   }
   /** Puts the duck back in the locked box. */
-  lock() { const l = this.live; l.duck = { paper: [...START.paper], room: [...START.room] }; l.away = 0; this.errand = -1; this.fall = 0; this.wanted = null; this.report.hits = 0 }
+  lock() { this.was = true; const l = this.live; l.duck = { paper: [...START.paper], room: [...START.room] }; l.away = 0; this.errand = -1; this.fall = 0; this.wanted = null; this.report.hits = 0 }
 
   private paint(delta: number) {
     const l = this.live, { stage, light } = this, u = light.uniforms, key = `${l.mode}-${l.place}`
@@ -286,7 +286,11 @@ export class Theatre {
     this.wentLevel(left > 0.01); return { at: new T.Vector3(...at as [number, number, number]), reach: 0.24, on: left > 0.01 ? 1 : 0 }
   }
   private was = true
-  private wentLevel(now: boolean) { if (now === this.was) return; this.was = now; this.onSound(now ? 'back' : 'slip', false); if (now && this.report.out) this.onSound('quack', false) }
+  private wentLevel(now: boolean) {
+    if (now === this.was) return
+    this.was = now
+    this.onSound(!now ? 'slip' : this.report.out ? 'quack' : 'back', false)
+  }
 
   /** What the flat people look at, and how much it scares them. */
   private gaze() {

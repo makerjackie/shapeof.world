@@ -84,7 +84,7 @@ export function LightSpeed({ controls }: { controls: ExperienceControls }) {
     const l = live.current, t = theatre.current
     if (l.mode === 'far' && l.playing && !l.still) { const dark = l.trip > 0.53 && l.trip < 0.82 && gammaOf(trip(places[l.go]).push) > 50 ? 3 : 1; l.trip = Math.min(1, l.trip + delta / TRIP * dark); if (l.trip >= 1) l.playing = false }
     if (t) {
-      const now = t.beats, was = heard.current, s = sound.current; s?.update({ aboard: l.mode === 'fly' || l.mode === 'far', push: l.mode === 'far' ? 0 : l.push, thrust: l.mode === 'far' && l.playing ? 1 : 0, ember: t.ember })
+      const now = t.beats, was = heard.current, s = sound.current
       if (now.ship > was.ship) s?.tick('ship'); if (now.earth > was.earth && gammaOf(l.push) < 18) s?.tick('earth', 1 / Math.sqrt(gammaOf(l.push))); if (now.lit && !was.lit) s?.bell()
       heard.current = now
     }
