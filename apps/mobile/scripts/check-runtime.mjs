@@ -4,7 +4,10 @@
  * whether it closes, and everything that went wrong. Fails on
  *   any request for something that is not in the folder, any error in the page, any world that never appears.
  *
- *   pnpm runtime:check [world…] [--shots <folder>] [--report <file.json>] [--at-once 2] [--www <folder>]
+ *   pnpm runtime:check [world…] [--shots <folder>] [--report <file.json>] [--at-once 2] [--www <folder>] [--slow 6]
+ *
+ * --slow only opens each world, on a processor that many times slower, and keeps the picture that is there when the
+ * cover steps aside.
  */
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -17,6 +20,7 @@ const { chromium } = createRequire(path.join(site, 'package.json'))('playwright'
 const HOST = 'https://appassets.androidplatform.net'
 const args = process.argv.slice(2), option = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args.splice(at, 2)[1] }
 const www = path.resolve(option('--www', path.join(app, 'runtime-dist/www')))
+const slow = Number(option('--slow', '0'))
 const shots = option('--shots'), reportFile = option('--report'), atOnce = Number(option('--at-once', '1'))
 const { worlds } = await readPack(), all = worlds.map(({ id }) => id), chosen = args.length ? args : all
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', woff2: 'font/woff2', glb: 'model/gltf-binary', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', txt: 'text/plain' }
@@ -63,9 +67,11 @@ async function visit(id, size, viewport) {
   try {
     await page.goto(`${HOST}/index.html`)
     await heard('runtimeReady')
+    if (slow) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: slow })
     await command('open', { worldId: id, next: all[(all.indexOf(id) + 1) % all.length], locale: 'zh', muted: false, reducedMotion: false, tier: 'mid', insets: { top: 24, left: 0, right: 0 } })
     line.pictureMs = (await heard('poster'))?.payload.ms
     line.firstFrameMs = (await heard('ready'))?.payload.ms
+    if (slow) { await picture('ready'); report.push(line); await context.close(); return console.log(`${id.padEnd(22)} ${size.padEnd(6)} first frame ${line.firstFrameMs} ms`) }
     await page.waitForTimeout(1500)
     const first = await picture('0')
     Object.assign(line, await page.evaluate(frames))
