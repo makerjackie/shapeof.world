@@ -97,7 +97,7 @@ const wallOrder = [
   ['strange-attractors', 'night-sky', 'photon', 'light-speed', 'radio-spectrum', 'power-grid', 'euv-lithography', 'snowflake', 'cell-division', 'human-atlas', 'kakeya-needle'],
   ['complex-mapping', 'formula-bloom', 'flybody', 'mandelbrot-zoom', 'deep-dive', 'cnn-vision', 'starry-night', 'hospital', 'teeth', 'airport', 'ev-battery'],
   ['equation-wormhole', 'deep-time', 'scale-of-everything', 'pond-drop', 'aurora', 'no-tibet', 'last-day', 'bee-swarm', 'earth-and-nature', 'vegetation-atlas', 'trade-chokepoints', 'ink-landscape'],
-  ['heartbeat', 'neural-playground', 'eye', 'cafe-terrace', 'earthquake', 'dougong', 'cell-machines', 'three-body', 'city-cutaway', 'qingming-scroll', 'standard-model'],
+  ['heartbeat', 'neural-playground', 'eye', 'cafe-terrace', 'wormhole', 'earthquake', 'dougong', 'cell-machines', 'three-body', 'city-cutaway', 'qingming-scroll', 'standard-model'],
   ['webb-telescope', 'bianzhong', 'moon-pixel', 'lock', 'ukulele', 'tunnel-shield', 'turbofan-engine', 'sewing-machine', 'fourier', 'inside-a-neighborhood', 'llm-inside', 'cow-anatomy', 'periodic-table'],
   ['tidal-disruption', 'black-hole-flyby', 'ear', 'campfire', 'fluid-sim', 'galaxy-collision', 'butterfly-effect', 'phone-elements', 'follow-the-money', 'car-teardown', 'supermarket'],
   ['digestion', 'fourth-dimension', 'volcano', 'watch-movement', 'brain-writing', 'dna-to-protein', 'immune-battle', 'boids-flocking', 'flight', 'rainbow'],

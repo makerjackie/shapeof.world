@@ -136,7 +136,7 @@ export function MandelbrotZoom({ controls }: { controls: ExperienceControls }) {
         : <WorldTitle key="dive" title={tx(depth >= DEEPEST ? '又见小岛' : finalTap ? '再点一下，到小岛' : calm ? '点一下，再放大十倍' : ui.auto ? '点一下就停' : moving ? '松开就停' : '按住画面，一直往下')}
           text={<Paper depth={depth} />} />}
       {!failed && <>
-        <Hint>{tx('地形按飞走前的跳数绘制')}</Hint>
+        {(chapter === 'dive' || chapter === 'islet' || chapter === 'free') && <Hint>{tx('山崖高低，看珠子跳了几次才飞走')}</Hint>}
         <Tools>
           <Tool icon={Info} pressed={info} label={tx('这座岛是怎么算的')} onClick={() => { scene.current?.release(); setInfo(true) }} />
           <Tool icon={ArrowCounterClockwise} label={tx('重来')} onClick={() => go(chapter)} />
