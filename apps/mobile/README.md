@@ -27,8 +27,8 @@ cd android && ./gradlew assembleRelease
 | 命令 | 查什么 |
 | --- | --- |
 | `pnpm check` | 类型和脚本测试 |
-| `pnpm runtime:check` | 在浏览器里断网把每个世界从头走到最后一步，手机和平板各一遍。有一个外部请求、缺一个文件、报一个错、走不到头都算失败 |
-| `node scripts/check-device.mjs --out <文件夹>` | 在接着的安卓设备上用真的触摸走一遍，记下打开时间、帧率、内存并截图 |
+| `pnpm runtime:check` | 在浏览器里断网把每个世界从头走到最后一步，手机和平板各一遍。有一个外部请求、缺一个文件、报一个错、走不到头都算失败。顺便当作一台只收 4096 以内贴图的手机来查，电脑上看不出这种错。加 `--slow 6` 只看打开的那一刻，处理器慢六倍 |
+| `node scripts/check-device.mjs --out <文件夹>` | 在接着的安卓设备上用真的触摸走一遍，记下打开时间、帧率、内存、网页和绘图的报错，并截图 |
 | `node scripts/sizes.mjs` | 每个世界多大，全部装进去和一部分以后下载各是多大 |
 | `modules/world-stage/ios/check/run.sh` | 不用 Xcode，在 Mac 的 WebKit 里验证 iOS 的文件读取 |
 
