@@ -19,7 +19,7 @@ import firstSeen from './generated/world-first-seen.json'
 import { changelogReleases } from './changelog'
 import { buildHomeRelease } from './home-release'
 import { decemberReleaseFixture } from './home-release.fixture'
-import { homePicks } from './home-curation'
+import { homeFields } from './home-fields'
 import { rootCategories } from './content-graph'
 import { heroPoster, HERO_WORLD_IDS } from '../lib/home-hero'
 import { recommendedWorldIds } from './home-recommended'
@@ -47,9 +47,10 @@ describe('World artifact contract', () => {
 
   it('keeps the preloaded hero, rendered home selection and actual posters in sync', () => {
     const shelf: HomeShelfArtifact = JSON.parse(readFileSync(resolve(directory, 'home-shelf.json'), 'utf8'))
-    const onPage = [...HERO_WORLD_IDS, ...homePicks.map((pick) => pick.id)]
+    const onPage = shelf.worlds.map(({ id }) => id)
     expect(shelf.release).toEqual(release)
-    expect(onPage).toEqual(shelf.worlds.map((world) => world.id))
+    expect(new Set(onPage)).toEqual(new Set(publicIds))
+    expect(onPage).toEqual(expect.arrayContaining([...HERO_WORLD_IDS, ...shelf.newIds, ...shelf.subjects.flatMap(({ worldIds }) => worldIds)]))
     expect(new Set(onPage).size).toBe(onPage.length)
     expect(onPage.every((id) => publicIds.includes(id))).toBe(true)
     expect(worldArtifactManifest.heroWorldIds).toEqual(HERO_WORLD_IDS)
@@ -60,15 +61,19 @@ describe('World artifact contract', () => {
       }
     }
     expect(heroPoster(undefined)).toBeUndefined()
-    // The compact list of subjects still leads to every public world.
-    expect(shelf.subjects.map(({ id }) => id)).toEqual(rootCategories.filter(({ id }) => shelf.subjects.some((item) => item.id === id)).map(({ id }) => id))
-    const reachable = new Set(shelf.subjects.flatMap(({ id, count }) => {
+    // Every nonempty root has a shelf, in the editorial order followed by any new roots.
+    const roots = rootCategories.map(({ id }) => id).filter((id) => worldArtifactManifest.categories.some((c) => c.id === id && c.count))
+    const order = [...new Set([...Object.keys(homeFields), ...roots])].filter((id) => roots.includes(id))
+    expect(shelf.subjects.map(({ id }) => id)).toEqual(order)
+    const reachable = new Set(shelf.subjects.flatMap(({ id, count, worldIds, relatedIds }) => {
       const { pageCount } = worldArtifactManifest.categories.find((item) => item.id === id)!
       const ids = Array.from({ length: pageCount }, (_, index) => {
         const page: Array<{ id: string }> = JSON.parse(readFileSync(resolve(directory, '../..' + worldCatalogPagePath(index + 1, id)), 'utf8'))
         return page.map((world) => world.id)
       }).flat()
       expect(ids).toHaveLength(count)
+      expect(ids, id).toContain(worldIds[0])
+      expect(worldIds.filter((worldId) => !ids.includes(worldId)), id).toEqual(relatedIds)
       return ids
     }))
     expect(reachable).toEqual(new Set(publicIds))
@@ -76,7 +81,7 @@ describe('World artifact contract', () => {
       expect(releaseManifest).toMatchObject(decemberReleaseFixture.manifest)
       expect(release).toEqual(buildHomeRelease(decemberReleaseFixture).release)
       expect(HERO_WORLD_IDS[0]).toBe('moon-voyage')
-      expect(onPage).toHaveLength(17)
+      expect(onPage).toHaveLength(decemberReleaseFixture.publicIds.length)
     }
   })
 

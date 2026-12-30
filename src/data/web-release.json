@@ -1,7 +1,8 @@
 {
-  "version": "2026.12.30.4",
+  "version": "2026.12.30.5",
   "date": "2026-12-30",
   "changelogIds": [
-    "2026-12-30-watch-smoother"
+    "2026-12-30-home-shelves",
+    "2026-12-30-turbofan-engine"
   ]
 }

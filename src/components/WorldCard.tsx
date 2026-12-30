@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEventHandler, ReactNode } from 'react'
+import type { CSSProperties, MouseEventHandler, ReactElement, ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Check } from '@phosphor-icons/react'
 
@@ -22,9 +22,9 @@ export function WorldCard({
   viewed = false,
   search,
   eager = false,
+  href,
   title: titleOverride,
   image,
-  imageLarge,
   delay,
   onClick,
   className,
@@ -39,12 +39,12 @@ export function WorldCard({
   viewed?: boolean
   search?: { collection?: 'featured' }
   eager?: boolean
+  /** A dense gallery can supply its own anchor URL and share one navigation handler. */
+  href?: string
   /** For worlds outside the public summaries (making list). */
   title?: string
-  /** Defaults to the generated thumbnail; null renders an empty frame. */
-  image?: string | null
-  /** The 2560-pixel poster, for a card that can be wider than its 1080-pixel `image`. */
-  imageLarge?: string
+  /** Defaults to the generated thumbnail. Use a picture for art direction, null for an empty frame. */
+  image?: string | ReactElement | null
   delay?: number
   onClick?: MouseEventHandler<HTMLAnchorElement>
   className?: string
@@ -52,26 +52,21 @@ export function WorldCard({
   const { t, locale } = useI18n()
   const title = titleOverride ?? (locale === 'en' ? world.translations.en.posterTitle : world.posterTitle)
   const src = image === undefined ? worldThumbnail(world) : image
-  return (
-    <Link
-      to={worldRoute}
-      params={{ worldId: world.id }}
-      search={search ?? {}}
-      className={`work-card work-card--${size}${className ? ` ${className}` : ''}`}
-      onClick={onClick}
-      style={{
-        '--world-accent': world.accent,
-        '--world-poster-position': world.posterPosition ?? '50% 50%',
-        ...(delay === undefined ? {} : { '--reveal-delay': `${delay}ms` }),
-      } as CSSProperties}
-      {...worldIntentHandlers(world.id)}
-    >
+  const props = {
+    className: `work-card work-card--${size}${className ? ` ${className}` : ''}`,
+    onClick,
+    style: {
+      '--world-accent': world.accent,
+      '--world-poster-position': world.posterPosition,
+      ...(delay === undefined ? {} : { '--reveal-delay': `${delay}ms` }),
+    } as CSSProperties,
+  }
+  const content = (
+    <>
       <span className="work-card-media">
-        {src ? (
+        {typeof src === 'string' ? (
           <img
             src={src}
-            srcSet={imageLarge && `${src} 1080w, ${imageLarge} 2560w`}
-            sizes={imageLarge && '(max-width: 900px) 88vw, 43vw'}
             alt=""
             width={384}
             height={256}
@@ -79,13 +74,19 @@ export function WorldCard({
             decoding="async"
             fetchPriority={eager ? 'auto' : 'low'}
           />
-        ) : null}
+        ) : src}
         {viewed && <span className="work-card-viewed"><Check aria-hidden="true" />{t('home.viewed')}</span>}
       </span>
       <span className="work-card-body">
         <strong className="work-card-title">{title}</strong>
         {label ? <span className="work-card-label">{label}</span> : null}
       </span>
+    </>
+  )
+  if (href) return <a href={href} {...props}>{content}</a>
+  return (
+    <Link to={worldRoute} params={{ worldId: world.id }} search={search ?? {}} {...props} {...worldIntentHandlers(world.id)}>
+      {content}
     </Link>
   )
 }
