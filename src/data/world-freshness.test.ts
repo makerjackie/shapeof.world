@@ -21,8 +21,15 @@ describe('homepage freshness from first appearances and curated updates', () => 
     expect(firstSeen.rainbow < release.date).toBe(true)
     expect(getWorldReleaseDate('not-a-public-world')).toBeUndefined()
   })
+  it('keeps the original date of the Mandelbrot world when the rebuilt coast returns to discovery', () => {
+    const id = 'mandelbrot-zoom'
+    const release = changelogReleases.find(entry => entry.id === '2026-12-31-mandelbrot-coast')
+    expect(release?.majorUpdateWorldIds).toContain(id)
+    expect(firstSeen[id]).toBe('2026-07-20')
+    expect(getWorldReleaseDate(id)).toBe('2026-12-31')
+  })
   it('does not refresh dates for poster updates, maintenance, or ordinary log mentions', () => {
-    for (const id of ['double-slit', 'mandelbrot-zoom', 'formula-bloom']) {
+    for (const id of ['double-slit', 'strange-attractors', 'formula-bloom']) {
       expect(getWorldReleaseDate(id)).toBe((firstSeen as Record<string, string>)[id])
     }
   })

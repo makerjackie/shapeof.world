@@ -382,28 +382,28 @@
     "poster": "/assets/posters/mandelbrot-zoom.webp",
     "posterMobile": "/assets/posters/mobile/mandelbrot-zoom.webp",
     "posterDesktop": "/assets/posters/desktop/mandelbrot-zoom.webp",
-    "title": "曼德勃罗集边界的无限细节",
-    "posterTitle": "分形里，还有分形",
-    "posterHook": "沿着黑色与彩色的交界靠近，细小的卷须会展开成另一片山谷。",
-    "question": "为什么一个公式的边界，越放大越看不完？",
+    "title": "曼德勃罗集的无尽海岸",
+    "posterTitle": "一行公式里的海岸",
+    "posterHook": "撒一把玻璃珠，看海里长出一座岛。",
+    "question": "这座岛的海岸线，有多长？",
     "topicLabel": "分形",
     "translations": {
       "en": {
-        "title": "Infinite detail along the Mandelbrot set boundary",
-        "posterTitle": "Fractals within fractals",
-        "posterHook": "Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.",
-        "question": "Why does one formula’s boundary never run out as you zoom?",
+        "title": "The endless coast of the Mandelbrot set",
+        "posterTitle": "A coastline in one equation",
+        "posterHook": "Scatter glass beads and watch an island rise from the sea.",
+        "question": "How long is this island’s coast?",
         "topicLabel": "Fractals"
       }
     },
     "primaryCategoryId": "fractals-chaos",
     "renderer": "mandelbrot-zoom",
-    "runtime": "diagram-2d",
+    "runtime": "scene-3d",
     "difficulty": "standard",
-    "duration": 420,
+    "duration": 120,
     "evidence": "modeled",
-    "accent": "#a9d6cd",
-    "posterPosition": "50% 50%"
+    "accent": "#ffb65e",
+    "posterPosition": "62% 50%"
   },
   {
     "id": "strange-attractors",
