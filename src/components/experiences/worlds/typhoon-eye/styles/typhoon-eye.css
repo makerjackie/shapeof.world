@@ -162,3 +162,40 @@
     transform: none;
   }
 }
+
+/* The comparison lives on the sphere and shares its camera. */
+.wk button.typhoon-ruler { position: absolute; left: 0; top: 0; transition: none; touch-action: none; cursor: grab; opacity: 0; }
+.wk button.typhoon-ruler[hidden] { display: none; }
+.wk button.typhoon-ruler:active { cursor: grabbing; }
+.wk button.typhoon-ruler svg { width: 110px; height: 72px; overflow: visible; pointer-events: none; filter: drop-shadow(0 1px 2px #050912af); }
+.typhoon-ruler path { stroke: var(--wk-accent); stroke-width: 2; fill: none; }
+.typhoon-ruler path.under { stroke: #281d15c9; stroke-width: 4; }
+.wk button.typhoon-ruler:focus-visible { outline: none; }
+.typhoon-ruler:focus-visible circle { stroke: white; stroke-width: 2.5; }
+.typhoon-ruler:focus-visible text { fill: #ffcc92; stroke: #301a07; }
+.typhoon-ruler circle { fill: var(--wk-accent); stroke: #492b15; stroke-width: 1; }
+.typhoon-ruler text { fill: white; font: 600 14px var(--wk-font); stroke: #0d192a9e; stroke-width: 3.5px; stroke-linejoin: round; paint-order: stroke fill; text-anchor: end; }
+.typhoon-ruler[data-away] g text, .typhoon-ruler:not([data-away]) .distance { visibility: hidden; }
+.typhoon-ruler .distance { transform: translateX(-14px); stroke: #061522c9; }
+.typhoon-ruler .distance.right { transform: translateX(14px); text-anchor: start; }
+.wk .wk-title.typhoon-intro { opacity: var(--ty-label,1); }
+.wk .wk-title.typhoon-intro::after { display: none; }
+.typhoon-intro small { display: block; margin-top: 10px; font-size: 12px; color: #abb7c5; }
+.wk:has(.typhoon-ruler)::before { opacity: var(--ty-shade,0); }
+.wk:has(.typhoon-ruler) .wk-title:not(.typhoon-intro) { opacity: var(--ty-arrival,0); }
+.wk:has(.typhoon-ruler) .wk-title .wk-actions { visibility: var(--ty-action,hidden); }
+@container (min-width: 721px) and (min-aspect-ratio: 9/10) {
+  .wk .wk-title.typhoon-intro { max-width: 34cqw; }
+  .typhoon-intro h1 { font-size: clamp(30px, 5.1cqw, 96px); }
+  .typhoon-intro h1:lang(en) { font-size: clamp(32px, 4.7cqw, 92px); }
+  .typhoon-intro > p:not(.wk-kicker) { max-width: 21em; }
+}
+@container (max-width: 720px) or (max-aspect-ratio: 9/10) {
+  .typhoon-ruler text { font-size: 12px; }
+  .wk .typhoon-intro h1:lang(en) { font-size: clamp(24px,8.6cqw,42px); }
+}
+@container (max-height: 720px) and (orientation: portrait) {
+  .wk .wk-title.typhoon-intro { top: calc(var(--wk-top) - 5px); }
+  .wk .typhoon-intro h1 { margin-block: 6px; font-size: 29px; }
+  .typhoon-intro small { margin-top: 4px; }
+}

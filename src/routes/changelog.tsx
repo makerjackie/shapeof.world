@@ -20,7 +20,7 @@ const getChangelogWorlds = createServerFn({ method: 'GET' })
   .handler(async () => {
     const { loadWorldArtifact } = await import('~/data/world-artifacts.server')
     const worldIds = [...new Set(changelogReleases.flatMap((release) => [
-      ...(release.worldIds ?? []),
+      ...(release.worldIds ?? release.majorUpdateWorldIds ?? []),
       ...(release.previewWorldIds ?? []),
     ]))]
     const previewIds = new Set(changelogReleases.flatMap((release) => release.previewWorldIds ?? []))
@@ -81,7 +81,7 @@ function ChangelogPage() {
         {changelogReleases.map((release, index) => {
           const title = locale === 'en' ? release.titleEn : release.title
           const body = locale === 'en' ? release.bodyEn : release.body
-          const linkedWorlds = [...(release.worldIds ?? []), ...(release.previewWorldIds ?? [])]
+          const linkedWorlds = [...(release.worldIds ?? release.majorUpdateWorldIds ?? []), ...(release.previewWorldIds ?? [])]
             .map((id) => worldById.get(id))
             .filter((world): world is NonNullable<typeof world> => Boolean(world))
 
