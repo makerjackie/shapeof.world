@@ -12,6 +12,7 @@ import {
 	TOOTH_PROFILE,
 	linkWidthScale,
 	chamberFrame,
+	gasNoiseRG,
 	detachedRod,
 	displayLanes,
 	rearPlateOffset,
@@ -25,6 +26,19 @@ const e = VEHICLE_SPEC.engine
 const D = Math.PI / 180
 
 describe('gas in the cutaway', () => {
+	it('samples the same two noise slices as the original pair of repeating texture reads', () => {
+		let seed = 38731
+		const tile = Uint8Array.from({ length: 128 * 128 }, () => {
+			seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+			return seed >>> 24
+		})
+		const rg = gasNoiseRG()
+		expect(rg.length).toBe(tile.length * 2)
+		expect(rg.filter((_, i) => i % 2 === 0)).toEqual(tile)
+		const neighbour = tile.map((_, i) => tile[(i + 37) % 128 + 128 * ((Math.floor(i / 128) + 17) % 128)])
+		expect(rg.filter((_, i) => i % 2 === 1)).toEqual(neighbour)
+	})
+
 	it('closes exactly on the CAD crown, including the clearance volume', () => {
 		const area = (Math.PI * e.bore ** 2) / 4
 		for (let angle = -20; angle < 740; angle += 11) {

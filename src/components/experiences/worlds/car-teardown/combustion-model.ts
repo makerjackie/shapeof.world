@@ -41,6 +41,26 @@ export function chamberFrame(angle: number, cylinder: CylinderNumber, rpm: numbe
 	}
 }
 
+// The adjacent Z slice is an integer translation of the same noise tile.
+// Pack it into G so one bilinear lookup filters both, including at the seam.
+export const GAS_NOISE = { size: 128, sliceX: 37, sliceY: 17 } as const
+export function gasNoiseRG() {
+	const { size, sliceX, sliceY } = GAS_NOISE
+	const pixels = new Uint8Array(size * size * 2)
+	let seed = 38731
+	for (let i = 0; i < pixels.length; i += 2) {
+		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+		pixels[i] = seed >>> 24
+	}
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const next = ((y + sliceY) % size) * size + (x + sliceX) % size
+			pixels[2 * (y * size + x) + 1] = pixels[2 * next]
+		}
+	}
+	return pixels
+}
+
 export const ACCESSORY_RATIO = 0.078 / 0.038
 export const CAM_Y = 0.355
 export const CAM_Z = 0.023

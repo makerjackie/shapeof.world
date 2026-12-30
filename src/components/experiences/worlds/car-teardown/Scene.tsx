@@ -553,6 +553,7 @@ function Contents(current: SceneProps) {
 											<CadEngine
 												asset={engine}
 												enclosed={!p.selected}
+												layersPhase={p.place === 'layers' ? phase : undefined}
 												flash={flash}
 												angleRef={p.angleRef}
 												rpm={p.rpm}
