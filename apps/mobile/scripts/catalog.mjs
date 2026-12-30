@@ -66,7 +66,7 @@ export async function writeCatalog(pack, needs) {
     const name = shortNames[id] ?? { zh: short(world.title, world.posterTitle), en: short(en.title, en.posterTitle) }
     return `  {
     id: ${JSON.stringify(id)}, field: ${JSON.stringify(field)}, graphic: ${world.graphic === true},
-    name: ${JSON.stringify(name)}, pieces: ${JSON.stringify(pieces(name.zh))},
+    name: ${JSON.stringify(name)}, pieces: ${JSON.stringify({ name: pieces(name.zh), question: pieces(world.question) })},
     question: ${JSON.stringify({ zh: world.question, en: en.question })},
     search: ${JSON.stringify([world.title, world.posterTitle, world.topicLabel, en.title, en.posterTitle, en.topicLabel, worldKeywords[id] ?? ''].join(' ').toLowerCase())},
     focusX: ${(x || 50) / 100},

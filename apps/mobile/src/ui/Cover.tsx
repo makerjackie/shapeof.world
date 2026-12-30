@@ -27,7 +27,7 @@ export function useWhereabouts(radius: number) {
 }
 
 /** Characters of one word are held together by a sign nobody sees. iOS has a rule of its own for this. */
-const held = (pieces: string[]) => pieces.map((piece) => [...piece].join('\u2060')).join('')
+export const held = (words: string, pieces: string[], locale: string) => (locale === 'zh' && Platform.OS === 'android' ? pieces.map((piece) => [...piece].join('\u2060')).join('') : words)
 
 type CoverProps = { world: World; width: number; height: number; wide?: boolean; size?: number }
 
@@ -41,7 +41,7 @@ export const Cover = memo(function Cover({ world, width, height, wide = false, s
       <Touch ref={ref} onPress={() => open(world, whereabouts)} accessibilityLabel={[name, note, world.question[locale]].filter(Boolean).join('. ')} style={[styles.card, { width, height }]}>
         <Image source={wide ? world.cover.wide : world.cover.tall} style={{ width, height }} resizeMode="cover" resizeMethod="scale" fadeDuration={0} />
         <View style={[StyleSheet.absoluteFill, styles.words, width < 125 && { padding: 10 }, shade(wide ? 28 : 38, 0.9)]}>
-          <Text style={[serif(locale, size), styles.name]} numberOfLines={wide ? 2 : 4} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out">{locale === 'zh' && Platform.OS === 'android' ? held(world.pieces) : name}</Text>
+          <Text style={[serif(locale, size), styles.name]} numberOfLines={wide ? 2 : 4} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out">{held(name, world.pieces.name, locale)}</Text>
           {note ? <Text style={[sans(12, '#f4f0e8cc'), styles.name, { marginTop: 2 }]} numberOfLines={1}>{note}</Text> : null}
         </View>
       </Touch>

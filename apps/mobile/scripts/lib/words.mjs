@@ -1,9 +1,9 @@
 /** Where a Chinese name may turn onto a new line: between words and after a comma, never inside a word. */
 const words = new Intl.Segmenter('zh', { granularity: 'word' })
 /** Words the dictionary takes apart. */
-const KNOWN = /(尤克里里|新能源|大模型|冷空气|一口气|用圆|Wi-Fi)/u
+const KNOWN = /(尤克里里|新能源|大模型|冷空气|一口气|用圆|雨水口|染色体|芯片|推成山|过完|Wi-Fi)/u
 /** Little words that lean on the one before them, and little words that stand alone. */
-const LEANS = /^[的了吗呢里着过们个辆系站馆图座子表眼]$/u, ALONE = /^[和是有在把被从到要会能就还你我他很多怎为用去来一不没]$/u, MARK = /[，。？！：》、]$/u
+const LEANS = /^[的了吗呢里着们个辆系站馆图座子表眼]$/u, ALONE = /^[和是有在把被从到要会能就还你我他很多怎为用去来一不没]$/u, MARK = /[，。？！：》、]$/u
 
 export function pieces(name) {
   const out = []

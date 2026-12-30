@@ -73,10 +73,11 @@ test('a world is found by its name, its subject and by words that are nearly rig
   assert.deepEqual(ids('qqqq'), [])
 })
 
-test('a name turns between words', () => {
+test('a name turns between words', async () => {
   assert.deepEqual(pieces('一团火，里面有什么？'), ['一团', '火，', '里面', '有', '什么？'])
   assert.deepEqual(pieces('走进《星月夜》').at(-1), '《星月夜》')
-  for (const name of ['冷库里有奶，货架为什么空了？', '拆开一辆新能源汽车']) assert.equal(pieces(name).join(''), name)
+  const { worlds } = await readPack()
+  for (const { world } of worlds) for (const words of [world.title, world.question]) assert.equal(pieces(words).join(''), words)
 })
 
 test('the page, the app and its native half speak the same version', () => {

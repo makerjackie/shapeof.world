@@ -8,7 +8,7 @@ import { present, useSaved } from '../data/store'
 import type { Locale, World } from '../data/types'
 import { leads, shelves, worlds } from '../generated/worlds'
 import { useOpener } from '../stage/opener'
-import { Cover, shade, useWhereabouts } from '../ui/Cover'
+import { Cover, held, shade, useWhereabouts } from '../ui/Cover'
 import { Icon, RoundButton, Touch } from '../ui/parts'
 import { ink, sans, serif } from '../ui/theme'
 import { say } from '../words'
@@ -158,9 +158,9 @@ function WideTop({ world, locale, width, height, left, right, insets }: TopProps
 }
 
 /** A question with one comma turns at the comma, not wherever the line happens to be full. */
-function phrased(question: string) {
-  const [first, second, ...rest] = question.split('，')
-  return second && !rest.length && first!.length > 3 && second.length > 3 ? `${first}，\n${second}` : question
+function phrased(world: World, locale: Locale) {
+  const question = world.question[locale], [first, second, ...rest] = question.split('，'), words = held(question, world.pieces.question, locale)
+  return second && !rest.length && first!.length > 3 && second.length > 3 ? words.replace('，', '，\n') : words
 }
 
 function Lead({ world, locale, width, height, radius, pad, size }: { world: World; locale: Locale; width: number; height: number; radius: number; pad: number; size: number }) {
@@ -172,7 +172,7 @@ function Lead({ world, locale, width, height, radius, pad, size }: { world: Worl
       {radius === 0 && <View style={[StyleSheet.absoluteFill, { bottom: undefined, height: 130, experimental_backgroundImage: 'linear-gradient(to bottom, rgba(7,9,11,.62), rgba(7,9,11,0))' }]} />}
       {radius > 0 && <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: 'linear-gradient(to right, rgba(7,9,11,.66), rgba(7,9,11,.4) 42%, rgba(7,9,11,0) 78%)' }]} />}
       <View style={[StyleSheet.absoluteFill, styles.leadWords, { padding: pad, paddingBottom: radius ? pad - 2 : 18 }, shade(36, radius ? 0.9 : 1)]}>
-        <Text style={[serif(locale, size), { maxWidth: size * 14 }]} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out" numberOfLines={4}>{phrased(question)}</Text>
+        <Text style={[serif(locale, size), { maxWidth: size * 14 }]} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out" numberOfLines={4}>{phrased(world, locale)}</Text>
         <View style={styles.leadFoot}>
           <View style={styles.play}><Text style={[sans(16, ink.onAmber), { fontWeight: '600' }]}>{say(locale, 'play')}</Text></View>
           {name !== question && <Text style={[sans(15, ink.text), { flexShrink: 1 }]} numberOfLines={1}>{name}</Text>}
