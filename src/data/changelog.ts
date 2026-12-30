@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-flybody',
+    date: '2026-12-31',
+    title: '手还没落下，果蝇怎么就飞了？',
+    titleEn: 'How does a fruit fly get away before your hand lands?',
+    body: '拍一下桃子上的果蝇，再从它的复眼看同一只手。跟着一个亮点穿过脑子，看看哪两根神经纤维把信号送到胸部。最后换你躲，试三次。',
+    bodyEn: 'Swat the fly on the peach, then watch the same hand through its eyes. Follow a spark through the brain to the two giant fibres that carry the signal to the thorax. Now try dodging the hand yourself. You get three tries.',
+    worldIds: ['flybody'],
+    majorUpdateWorldIds: ['flybody'],
+  },
+  {
     id: '2026-12-31-mandelbrot-coast',
     date: '2026-12-31',
     title: '一把玻璃珠，怎么撒出一座岛？',

@@ -1,24 +1,15 @@
-# MaleCNS v1.0 neural atlas
+# MaleCNS v1.0 · skeleton sample
 
-Source: [MaleCNS official download](https://male-cns.janelia.org/download/).
-Dataset: `male-cns:v1.0`, released 2026-06-08. Retrieved 2026-09-12.
-Credit: FlyEM Project Team, HHMI Janelia Research Campus; University of Cambridge Department of Zoology; MRC Laboratory of Molecular Biology; Google Research.
-Licence: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/), full text in LICENSE.txt. These data and derivatives are excluded from the site's blanket original-content licence. No endorsement is implied.
+[MaleCNS download](https://male-cns.janelia.org/download/) · [June 8, 2026 release](https://male-cns.janelia.org/release/) · accessed 2026-12-30.
 
-Official source files, under `https://storage.googleapis.com/flyem-male-cns/v1.0/connectome-data/flat-connectome/`:
-- `body-annotations-male-cns-v1.0-minconf-0.5.feather`
-- `connectome-weights-male-cns-v1.0-minconf-0.5.feather`
+Credit goes to the FlyEM Project Team, HHMI Janelia Research Campus, the University of Cambridge Department of Zoology, the MRC Laboratory of Molecular Biology and Google Research. These data and their derivatives retain the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/) ([text](LICENSE.txt)). No endorsement is implied.
 
-## Modifications
+Shape of the World, 2026-12-30. We selected 1,200 traced cells by display group from the previous MaleCNS annotation table. The source was [body-annotations-male-cns-v1.0-minconf-0.5.feather](https://storage.googleapis.com/flyem-male-cns/v1.0/connectome-data/flat-connectome/body-annotations-male-cns-v1.0-minconf-0.5.feather), SHA-256 `2177e246113e4cfbf1e7772ec37c6da1955ff22e8063d0b1f833101f99a9a3b2`. The reproducible input is the [list of body IDs](../../../../../scripts/flybody/neurons.json). Each [skeleton](https://storage.googleapis.com/flyem-male-cns/v1.0/segmentation/skeletons-malecns/skeletons-precomputed/11180) is requested by ID.
 
-Shape of the World, 2026-09-12: retain `status == Traced` cells with a measured `somaLocation`; sort by body ID; assign display colours from annotated superclass; transform 8nm voxel positions using `(x-48000, y-37000, 72000-z)/14000`. This is a uniform scale, translation and axis flip, not a registration to the flybody specimen. Retain only edges between displayed cells with at least five contacts and at most the three strongest outgoing edges per source. Ties are broken by ascending target body ID. No connection is invented.
+The [conversion](../../../../../scripts/flybody/brain.mjs) crops the CNS, favours long branches, simplifies the centre lines and quantises coordinates. Colours and line widths aid visibility. The male brain sample is placed in a separate female model for illustration. It shows morphology only. Whole-brain counts in the accompanying text come from a [separate female study](https://doi.org/10.1038/s41586-024-07558-y).
 
-Binary nodes: 24-byte little-endian records of three float32 display coordinates, uint32 body ID, uint32 display group and uint32 type index. Edges: six uint32 values per cell, alternating target index/contact count for three slots; a zero count means absent. The manifest contains the label table, source/output hashes and exact counts.
+## Visual paths and the giant fibres
 
-Reproduce: `src/components/experiences/worlds/flybody/export-neural.py`, Python3.12, numpy2.2.6, pyarrow21.0.0. Raw Feather files remain in the ignored `.scratch/flybody-malecns` cache; runtime ships only reduced binary data and metadata via Static Assets. This is a bounded, locally reproducible dataset below the world's 12MB transfer target; it introduces no remote service dependency. App/offline packaging is not verified.
+The additional [24 routes](../../../../../scripts/flybody/circuit.json) were selected and verified on 2026-12-30 against the same v1.0 annotations and the [directed traced-only connection weights](https://storage.googleapis.com/flyem-male-cns/v1.0/connectome-data/flat-connectome/connectome-weights-male-cns-v1.0-minconf-0.5-traced-only.feather), SHA-256 `9b3beab17bad5f618be3f2c02d3139a8d07b822565919c013f1e5506d93e604b`. Each row lists the hemisphere, seven body IDs in order, six directed weights and the L2 optic column. Across the routes there are 124 distinct bodies and 122 directed connections. The right and left giant fibres are [10001](https://storage.googleapis.com/flyem-male-cns/v1.0/segmentation/skeletons-malecns/skeletons-precomputed/10001) and [10010](https://storage.googleapis.com/flyem-male-cns/v1.0/segmentation/skeletons-malecns/skeletons-precomputed/10010). Their corresponding jump motor neurons are 800146 and 804642.
 
-## What the animation means
-
-Points are soma locations, not complete neuron morphology. Straight lines encode measured directed connectivity, not axon trajectories. Light pulses illustrate three graph steps, not measured or simulated spikes. Cutting a branch excludes one downstream vertex in this reduced graph; reachability is not a prediction of neural firing or animal behaviour. Omitted nodes, weaker connections, neurotransmitters, physiology and plasticity are not modelled. The male neural specimen and the separate female flybody mesh are not the same animal or a coupled brain/body simulation.
-
-The slvDev ping-pong and FLY ATLAS posts motivated the exploration; no code, trained weights, recordings or visual assets were copied from those posts. The reported game performance was not reproduced.
+The [circuit conversion](../../../../../scripts/flybody/circuit.mjs) retains the main connected tree per cell and removes small end twigs on the sampled visual inputs. Both giant fibres and both jump motor neurons retain every original edge. Coordinates are quantised to 0.125 µm. Shape of the World added false colour, a neck alignment to the body model, an approximate assignment of eye positions and a moving light. Connections come from the directed table. The light uses nearby arbor points to illustrate a handoff, without locating individual synapses. Segment delays cannot be read from this dataset. The CC BY 4.0 credit and licence above also apply to this sample.

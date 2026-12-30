@@ -47,6 +47,8 @@ const variants = [
 ].filter((variant) => !kind || kind === basename(variant.directory))
 
 const cropOverrides = {
+  // The opening uses the full kitchen. Centre the small card on the fly and keep all six feet.
+  flybody: '1920x1280+597+147',
   // The trajectory comparison occupies the upper half of the globe; a closer
   // crop keeps all three paths legible in the catalogue card.
   // 对准偏左下的黑洞口取景：大字更清楚，文件也压进 25KB 预算。

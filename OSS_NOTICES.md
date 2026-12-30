@@ -344,24 +344,10 @@ under CC BY 2.5. It shows dissected and retracted tissue, not an intact-animal
 measurement image. Plate and specimen credits, conversions and integrity
 records accompany the assets in `public/assets/worlds/cat-anatomy/plates/`.
 
-## flybody body-model adaptation
+## flybody anatomy and morphology
 
-- Source: [TuragaLab/flybody](https://github.com/TuragaLab/flybody/tree/d015e9bfe441bd90ae431bac24c55cb74bdbce26), HHMI Janelia / Google DeepMind.
-- Apache-2.0 body geometry and MJCF hierarchy, simplified and converted to GLB for the `flybody` world. No Figshare policies or datasets are included.
-- See [asset licence](public/assets/worlds/flybody/LICENSE) and [source / modification notice](public/assets/worlds/flybody/SOURCES.md). These materials retain their upstream terms.
-
-### MaleCNS v1.0 data in flybody
-
-MaleCNS annotations and reduced connection data retain CC BY 4.0, including attribution and modification notices. See [source and transformation record](public/assets/worlds/flybody/neural/SOURCES.md) and [licence](public/assets/worlds/flybody/neural/LICENSE.txt). The site's software/original-content terms do not relicense these data or mixed-source captures. No Eon or slvDev code, policies or demonstration assets are included.
-
-### flybody Neural Canvas replay
-
-Offline model source in `scripts/vendor/flybody-xenova/` comes from Xenova / Neural Canvas, revision `776d115ee5aa934578a87fd6d260d138084f59c1`: original code MIT (file-level LICENSE), body forward kinematics MIT. The adjacent LICENSE files retain upstream terms. Runtime replay and mesh notices are in `public/assets/worlds/flybody/replay/`. NeuroMechFly meshes retain Apache-2.0; MaleCNS data retains CC BY 4.0. The opening photograph by Rolf Dietrich Brecher retains CC BY 2.0. These materials are not relicensed by the project software licence.
-
-
-### flybody pose-matched AI opening (2026-09-13)
-
-The active opening is now `fly-render-404267a77b19.webp`, an AI illustration referenced to the existing Apache-2.0 flybody model, not a real photograph. The earlier Brecher photograph is unused and retains its CC BY 2.0 record. See [asset provenance](public/assets/worlds/flybody/SOURCES.md) for the generation prompt, model attribution and output hash. No claim of measured anatomy or exclusive ownership of the model-derived visual is made.
+- [TuragaLab/flybody d015e9bf](https://github.com/TuragaLab/flybody/tree/d015e9bfe441bd90ae431bac24c55cb74bdbce26), HHMI Janelia Research Campus and Google DeepMind. Mesh geometry and joint transforms were simplified, encoded with meshoptimizer, mirrored, surfaced and animated. The [Apache 2.0 licence](public/assets/worlds/flybody/LICENSE) and [modification notice](public/assets/worlds/flybody/SOURCES.md) apply to these materials.
+- MaleCNS v1.0 identifiers and adapted skeletons retain [CC BY 4.0](public/assets/worlds/flybody/neural/LICENSE.txt). Credit goes to the FlyEM Project Team, HHMI Janelia Research Campus, University of Cambridge Department of Zoology, MRC Laboratory of Molecular Biology and Google Research. See the [source and transformation record](public/assets/worlds/flybody/neural/SOURCES.md).
 
 ## Standard Model museum data and research tools
 
