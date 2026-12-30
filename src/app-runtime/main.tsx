@@ -169,8 +169,31 @@ function Runtime() {
 document.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : null
   if (target?.closest('.wk-steps button, .wk-action')) haptic('tick', 0.6)
-  if (target?.closest('a[href]')) event.preventDefault()
 }, true)
+
+/** Another world opens in the app. Any other address is handed to the app, which asks before it opens the browser. */
+function follow(address: string) {
+  const url = new URL(address, location.href)
+  if (url.protocol !== location.protocol || url.host !== location.host) {
+    if (/^https?:$/u.test(url.protocol)) tellApp('openLink', { url: url.href })
+    return
+  }
+  const id = url.pathname.replace(/^\/(?:zh|en)(?=\/)/u, '').split('/')[1] ?? ''
+  if (Object.hasOwn(worlds, id)) tellApp('openWorld', { worldId: id })
+}
+window.open = (address) => { if (address) follow(String(address)); return null }
+// After the world's own handlers, which may have done with the click what they wanted.
+window.addEventListener('click', (event) => {
+  const link = event.composedPath().find((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement && node.hasAttribute('href'))
+  if (!link || event.defaultPrevented) return
+  event.preventDefault()
+  const href = link.getAttribute('href')!
+  if (href.startsWith('#')) {
+    // Set by hand: WebKit asks the app before it follows one, and the app allows no address but the page itself.
+    history.pushState(null, '', href)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  } else if (!link.hasAttribute('download')) follow(link.href)
+})
 document.addEventListener('contextmenu', (event) => event.preventDefault())
 
 createRoot(document.getElementById('root')!).render(<Runtime />)

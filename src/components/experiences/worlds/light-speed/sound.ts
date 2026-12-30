@@ -2,6 +2,7 @@
  * Quiet sound made on the spot, no recordings: air through the cabin, the engine far behind, a slow chord, two ticking clocks.
  * Earth's clock ticks as many times as it should, until the ticks run together into a hum.
  */
+import { haptic } from '~/lib/app-bridge'
 export type Mood = { /** Inside the ship. */ aboard: boolean; push: number; /** The engine is on, 0 to 1. */ thrust: number; /** The Big Bang's glow ahead, 0 to 1. */ ember: number }
 const CHORD = [55, 82.41, 110, 164.81, 246.94] as const
 
@@ -46,6 +47,7 @@ export class CabinSound {
 
   /** One tick: the ship's clock is the deeper one. */
   tick(which: 'ship' | 'earth', much = 1) {
+    if (which === 'ship') haptic('tick', 0.6)
     const c = this.context; if (!c || !this.on || c.state !== 'running') return
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), now = c.currentTime + 0.01, ship = which === 'ship'
     s.buffer = this.noise; s.playbackRate.value = 3; f.type = 'bandpass'; f.frequency.value = ship ? 1500 : 3100; f.Q.value = 9; p.pan.value = ship ? -0.25 : 0.25

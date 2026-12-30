@@ -2,6 +2,7 @@ import { Crosshair, MagnifyingGlass } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Action } from '~/components/experiences/world-kit'
 import type { ExperienceTextTranslator } from '~/i18n/experience'
+import { inApp } from '~/lib/app-bridge'
 import { validZone, type Site } from './calendar'
 import { earthSurface, locate, onGlobe, sphere, type Coordinates } from './earth'
 import { clamp, wrap } from './model'
@@ -121,7 +122,7 @@ export function PlacePicker({ site, tx, en, apply }: Common & { site: Site; en: 
   const [query, change] = useState(''),
     [point, pin] = useState<Coordinates>()
   const [locating, request] = useState(false),
-    [declined, deny] = useState(false)
+    [declined, deny] = useState(inApp)
   const alive = useRef(false)
   useEffect(() => {
     alive.current = true

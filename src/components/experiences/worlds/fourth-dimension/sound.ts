@@ -1,6 +1,7 @@
 /**
  * Sounds made on the spot, no recordings: a still room, and a glass tone that swells with whatever part of the shape is here.
  */
+import { haptic } from '~/lib/app-bridge'
 export type Mood = { /** 0 to 1: how much of the shape is in our space. */ here: number; /** 0 to 1, low to high. */ pitch: number; night: number }
 const NOTES = [196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25] as const
 
@@ -39,7 +40,7 @@ export class RoomSound {
   }
   private blip(make: (c: AudioContext, out: GainNode, now: number) => number) { const c = this.context; if (!c || !this.on || !this.master || c.state !== 'running') return; const g = c.createGain(); g.connect(this.master); const long = make(c, g, c.currentTime); setTimeout(() => g.disconnect(), long * 1000 + 200) }
   /** Bumping into the wall: a dull knock on steel, a dry tap on paper. */
-  knock(steel: boolean) { this.blip((c, out, now) => { for (const [f, v, t] of steel ? [[118, 0.5, 0.22], [287, 0.22, 0.3], [611, 0.08, 0.35]] : [[240, 0.22, 0.05], [900, 0.06, 0.03]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.0001, now + t); o.connect(g).connect(out); o.start(now); o.stop(now + t) } return 0.4 }) }
+  knock(steel: boolean) { haptic(steel ? 'thud' : 'tap', 0.8); this.blip((c, out, now) => { for (const [f, v, t] of steel ? [[118, 0.5, 0.22], [287, 0.22, 0.3], [611, 0.08, 0.35]] : [[240, 0.22, 0.05], [900, 0.06, 0.03]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.0001, now + t); o.connect(g).connect(out); o.start(now); o.stop(now + t) } return 0.4 }) }
   quack() { this.blip((c, out, now) => { for (const at of [0, 0.17]) { const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), t = now + at; o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(205, t + 0.13); f.type = 'bandpass'; f.Q.value = 3.2; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(820, t + 0.13); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 0.17) } return 0.5 }) }
   /** Leaving or coming back along the extra direction. */
   slip(out: boolean) { this.blip((c, to, now) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(out ? 330 : 880, now); o.frequency.exponentialRampToValueAtTime(out ? 990 : 392, now + 0.35); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.10, now + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42); o.connect(g).connect(to); o.start(now); o.stop(now + 0.45); return 0.5 }) }

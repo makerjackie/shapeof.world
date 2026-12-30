@@ -47,7 +47,7 @@ function everyday() {
 const latin = String.fromCharCode(...Array.from({ length: 95 }, (_, i) => 32 + i)) + '·—–…’‘“”×÷°éèüöäñ'
 const punctuation = '，。、；：？！（）《》〈〉「」『』【】“”‘’…—～·　'
 
-const names = { heart: 'heart', gear: 'gear-six', back: 'arrow-left', close: 'x', next: 'caret-right', out: 'arrow-up-right', check: 'check', erase: 'backspace', again: 'arrow-clockwise' }
+const names = { heart: 'heart', gear: 'gear-six', back: 'arrow-left', close: 'x', next: 'caret-right', out: 'arrow-up-right', search: 'magnifying-glass', share: 'share-network', shareApple: 'export' }
 
 /** The PostScript name (record 6) in a font's name table. */
 function insideName(font) {
