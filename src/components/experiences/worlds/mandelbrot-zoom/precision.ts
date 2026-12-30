@@ -17,6 +17,15 @@ export function site(x: string, y: string): Site {
   return { re: decimal(x), im: decimal(y) }
 }
 
+/** Format the fixed-point coordinate directly. Converting the centre to
+ * Number would discard most of the address after the 15th decade. */
+export function coordinate(n: bigint, places: number) {
+  const units = 10n ** BigInt(places)
+  const a = ((n < 0n ? -n : n) * units + UNIT / 2n) / UNIT
+  const decimal = (a % units).toString().padStart(places, '0')
+  return (a && n < 0n ? '-' : '') + (a / units).toString() + '.' + decimal
+}
+
 export const LIMIT = 2048
 export type Reference = {
   at: Site
@@ -39,6 +48,24 @@ export function reference(at: Site, count = LIMIT): Reference {
     if (x * x + y * y > RADIUS_SQUARED) break
   }
   return { at, end, orbit }
+}
+
+/** Linear part of one full return from a critical neighbourhood.
+ * P_(C+d)^p(z) = Z[p] + U z² + V d + O((|z|² + |d|)²).
+ * This is also the change of coordinates for registering the two islands. */
+export function returnMap(ref: Reference, period: number) {
+  let ux = 1, uy = 0, vx = 0, vy = 0
+  for (let j = 0; j < period; j++) {
+    const x = 2 * ref.orbit[2*j], y = 2 * ref.orbit[2*j+1]
+    const v = x*vx - y*vy + 1
+    vy = x*vy + y*vx
+    vx = v
+    if (!j) continue
+    const u = x*ux - y*uy
+    uy = x*uy + y*ux
+    ux = u
+  }
+  return { ux, uy, vx, vy }
 }
 
 /**

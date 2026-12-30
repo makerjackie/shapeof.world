@@ -1,7 +1,7 @@
 import { fixed, real, reference, shift, site, type Site } from './precision'
 
 export type Point = { x: number; y: number }
-export type Chapter = 'coast' | 'bead' | 'dive'
+export type Chapter = 'coast' | 'bead' | 'scatter' | 'dive' | 'islet' | 'free'
 export type Camera = { center: Site; depth: number; flat: number }
 export type Frame = {
   w: number; h: number; anchor: Point; scale: number
@@ -14,6 +14,22 @@ export const DESCENT = 3.81
 /** Chosen by following small escape distances through the upper bay. */
 export const COURSE = site('-0.7606989385377824767095336964567950106919032245699056',
   '0.0894330792700378225970200229860109867471742794061686')
+// Separate legs of one survey. All centres are sites on the parameter
+// plane. The last one solves P_c^75(0)=0. See SOURCES.md for selection.
+export const ELEPHANT = site('0.299668816789483705499451106320345405060877064512441267400078',
+  '0.017376814176841922905649117675941763629066481770398273252869')
+export const FORK = site('-0.145432340328882053498437553799202052684563759387396480863175',
+  '1.036558813171355452082507432295431161278331240944615918530868')
+// At this branch point, Z₉ = −Z₅. Four iterates later the orbit
+// returns to the same point on a repelling cycle.
+export const CORONA = site('-0.562202621523037212744969596262961926232336058760910204738301',
+  '0.642817149072775248899624656627830941472997397735663969378003')
+export const ISLET = site('-1.780603673962230654014391252161244989676836667064367830750669',
+  '-0.011421918856163961350444359995102353266216883785054878295899')
+export const ISLET_PERIOD = 75
+export const LANDING = { x: -.30, y: -.020 }
+export const LEGS = [COURSE, ELEPHANT, FORK, CORONA, ISLET]
+export const CROSSINGS = [6.93, 11.45, 16.56, 21.46]
 export const TRIANGLE = { x: -.12256116687665365, y: .7448617666197442 }
 export const STAR = { x: -.504340175446244, y: .562765761452982 }
 export const SPIRAL = { x: .33135, y: -.17023 }
@@ -93,7 +109,32 @@ export function framing(w: number, h: number): Frame {
 }
 
 export const coast = (f: Frame): Camera => ({ center: f.home, depth: 0, flat: 0 })
-export const dive = (depth: number): Camera => ({ center: COURSE, depth, flat: 0 })
+export function dive(depth: number, leg = CROSSINGS.filter(at => depth >= at).length): Camera {
+  const aim = LEGS[leg]
+  // Follow the curl as it recedes into Elephant Valley. Offsets below
+  // are in the complex plane. A shared view keeps the exact same centre.
+  const center = aim === ISLET ? shift(aim, LANDING.x*10**-DEEPEST, LANDING.y*10**-DEEPEST)
+    : aim === ELEPHANT ? shift(aim, .571*10**-depth, .36*10**-depth) : aim
+  return { center, depth, flat: 0 }
+}
+// Two live camera positions at the same magnification briefly dissolve
+// as we turn to another bay. A paused view always resolves to one site.
+export function crossing(depth: number) {
+  const i = CROSSINGS.findIndex(at => Math.abs(depth - at) < .52)
+  if (i < 0) return
+  const offset = depth - CROSSINGS[i]
+  // At halfway the textures exchange roles. Reverse the sign so the
+  // new coast continues to spread outward from the same focal point.
+  return { other: dive(depth, offset < 0 ? i + 1 : i), weight: ease(.5 - Math.abs(offset) / 1.04),
+    spread: offset < 0 ? 1 : -1 }
+}
+/** Match the linear size without rotating either coastline. Under the
+ * substitution w=Uz, the first-return map becomes w² + UV(c-C). */
+export function silhouette({ ux, uy, vx, vy }: { ux: number; uy: number; vx: number; vy: number }): Camera {
+  const ratio = Math.hypot(ux,uy) * Math.hypot(vx,vy) * 10**-DEEPEST
+  return { center: { re: fixed(LANDING.x*ratio), im: fixed(LANDING.y*ratio) }, depth: -Math.log10(ratio), flat: 0 }
+}
+
 export function bead(f: Frame): Camera {
   const portrait = f.w < .9 * f.h
   const rise = portrait ? .025 : .018
@@ -133,17 +174,28 @@ export function gesture(f: Frame, camera: Camera, from: Point, to: Point, ratio:
 /** A small, non-authoritative survey used only to offer a way back after
  * the user has zoomed into a uniform patch of rock or water. */
 export function needsShore(f: Frame, camera: Camera) {
-  let low = 320, high = 0
+  // A point just off the tiny island may need several 75-hop returns
+  // before it escapes. A 320-hop survey mistook the whole view for land.
+  const budget = camera.depth >= 20 ? 2048 : camera.depth > 10 ? 768 : 320
+  let low = budget, high = 0
   for (let row = 1; row <= 7; row++) {
     for (let col = 1; col <= 7; col++) {
       const p = pointAt(f, camera, { x: col * f.w / 8, y: row * f.h / 8 })
-      const n = camera.depth > 10 ? reference(p, 320).end : escapeIterations(real(p.re), real(p.im), 320)
+      const n = camera.depth > 10 ? reference(p, budget).end : escapeIterations(real(p.re), real(p.im), budget)
       low = Math.min(low, n)
       high = Math.max(high, n)
       if (high - low > 6) return false
     }
   }
   return true
+}
+
+/** At fixed focus the next view is a subset of the previous field.
+ * No extrapolation, camera changes, or large magnification jumps. */
+export function fieldCrop(from: Camera, to: Camera) {
+  const d = to.depth - from.depth
+  return from.flat === to.flat && from.center.re === to.center.re && from.center.im === to.center.im &&
+    d > 0 && d <= .035 ? 10 ** -d : 1
 }
 
 export const ease = (t: number) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)
@@ -162,15 +214,17 @@ export function fly(a: Camera, b: Camera, t: number): Camera {
 export const LIGHT = 299792458
 export const YEAR = 86400 * 365.25
 export const paperWidth = (depth: number) => .21 * 10 ** depth
+export const EARTH_DIAMETER = 2 * 6371.0084 * 1000
+export const AU = 149597870700
+export const LIGHT_YEAR = LIGHT * YEAR
+
 export function comparison(depth: number) {
-  const m = paperWidth(depth), seconds = m / LIGHT
+  const m = paperWidth(depth)
   if (m < 1) return { value: 100 * m, unit: '厘米' }
   if (m < 1000) return { value: m, unit: '米' }
-  if (seconds < 1) return { value: m / 1000, unit: '公里' }
-  if (seconds < 60) return { value: seconds, unit: '秒' }
-  if (seconds < 3600) return { value: seconds / 60, unit: '分钟' }
-  if (seconds < 86400) return { value: seconds / 3600, unit: '小时' }
-  if (seconds < YEAR) return { value: seconds / 86400, unit: '天' }
-  const years = seconds / YEAR
-  return { value: years, unit: '年' }
+  if (m < EARTH_DIAMETER) return { value: m / 1000, unit: '公里' }
+  if (m < AU) return { value: m / EARTH_DIAMETER, unit: '地球直径' }
+  if (m < LIGHT_YEAR) return { value: m / AU, unit: '日地距离' }
+  if (m < LIGHT_YEAR * 1e6) return { value: m / LIGHT_YEAR, unit: '光年' }
+  return { value: m / LIGHT_YEAR, unit: '年' }
 }

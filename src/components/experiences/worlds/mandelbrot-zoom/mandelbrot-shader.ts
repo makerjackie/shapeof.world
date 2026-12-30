@@ -1,3 +1,5 @@
+import { exposure } from './spray-shader'
+
 /** Orthographic aerial survey. Coordinates are measured in complex-plane
  * units at the opening scale. The field, relief and lens are separate so
  * a moving bead never has to iterate the Mandelbrot set again. */
@@ -13,7 +15,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 in vec2 uv;
-out vec4 colour;
+layout(location=0) out vec4 colour;
 uniform vec2 span, anchor, turn;
 uniform vec2 phase;
 uniform float octave, blend;
@@ -40,21 +42,28 @@ float fbm(vec2 p) {
 `
 
 export const field = header + `
+layout(location=1) out vec4 mark;
+float firstEscape=0.;
 // The worker supplies Z. The fragment carries d and dz/dt, where
 // c=C+t*scale. Even at the last stop t stays of order one.
 uniform sampler2D track;
-uniform int last, steps, skip;
-uniform float scale;
+uniform int last, steps, skip, trackRow;
+uniform float scale, cliff, depth, landing;
 uniform vec2 centre, origin;
 uniform vec4 A, B, D, corner, east, north, unit;
-uniform bool refine;
+uniform bool refine, fast;
+// Upload V times the pixel scale. Multiplying tiny deltas on the
+// GPU first can flush the low part to zero at the deepest stops.
+uniform vec4 U, scaledV;
+float returnRadius = 0.;
 
-vec4 stored(int n) { return texelFetch(track,ivec2(n & 255,n >> 8),0); }
+vec4 stored(int n) { return texelFetch(track,ivec2(n & 255,(n >> 8)+trackRow),0); }
 vec2 Z(int n) { return stored(n).xy; }
 
 vec2 escaped(vec2 z, vec2 c, vec2 der, int i) {
   // Move outside the transition region before taking a logarithm.
   // Additional steps affect the relief, never the escape decision.
+  firstEscape=float(i+1);
   int n = i+1;
   for(int j=0;j<4;++j) {
     if(sq(z)>4096.) break;
@@ -78,6 +87,18 @@ vec2 survey(vec2 p) {
   float sensitivity = 0.;
   int m = skip;
   for (int i=skip; i<steps; ++i) {
+    // At the small island the reference repeats every 75 hops.
+    // Near zero a whole cycle is linear in z² and dc. Outside its
+    // small validity radius use every individual iterate as usual.
+    if (fast && m==0 && sq(z)<1.e-24 && i+last<=steps) {
+      vec2 uz=mul(U.xy,z);
+      der=2.*mul(uz,der)+scaledV.xy;
+      z=mul(uz,z)+mul(scaledV.xy,t)+Z(last);
+      dz=z;
+      sensitivity=max(sensitivity,sq(mul(U.xy,der))*1.e-7);
+      i+=last-1;
+      continue;
+    }
     der = 2.*mul(z,der) + vec2(scale,0.);
     sensitivity=max(sensitivity,sq(der));
     if (last == 0) {
@@ -86,6 +107,7 @@ vec2 survey(vec2 p) {
       dz = mul(2.*base + dz,dz) + t*scale;
       base = Z(++m);
       z = base + dz;
+      if (landing>.5 && i+1==last) returnRadius=length(z*1.e16);
       // Rebase at the critical point before a small difference is lost.
       if (sq(z)<sq(dz) || m==last) { m=0; base=vec2(0.); dz=z; }
     }
@@ -126,6 +148,15 @@ vec2 checkCoast() {
   vec4 base=stored(skip), z=add(base,dz);
   int m=skip;
   for(int i=skip; i<steps; ++i) {
+    // Stricter threshold for the compensated still pass.
+    if (fast && m==0 && sq(z.xy)<1.e-30 && i+last<=steps && scale<1.e-30) {
+      vec4 uz=times(U,z);
+      der=2.*mul(uz.xy,der)+scaledV.xy;
+      z=add(add(times(uz,z),times(scaledV,t)),stored(last));
+      dz=z;
+      i+=last-1;
+      continue;
+    }
     der=2.*mul(z.xy,der)+vec2(scale,0.);
     dz=add(times(add(2.*base,dz),dz),delta);
     if (last>0) base=stored(++m);
@@ -151,20 +182,38 @@ void main() {
   vec2 data = survey(point);
   if (refine && data.x>=0. && data.x<.00018) data=checkCoast();
   float land = float(data.y == 0.);
+  mark=vec4((1.-land)*log2(1.+firstEscape)/10.2,0.,0.,1.);
   float dist = max(0.,data.x);
   // A level crown, then very steep jointed faces, reefs and shallows.
   // Distance normalises the gradient of escape time as the camera dives.
   float cuts = .5+.5*cos(data.y*1.85);
-  float surf = 1.-smoothstep(.00012,.022,dist);
+  // Around the small copy an increasing number of radial filaments fit
+  // in one pixel. Narrow the notional shoreline as their spacing falls.
+  float spokes=landing*smoothstep(17.,24.,depth);
+  float halo=landing*smoothstep(25.,31.4,depth);
+  // A contour of the actual critical orbit, in the water only.
+  // Crests join equal distances |z_75|, equally spaced on a log scale.
+  float wave=16.*log(max(1.e-12,returnRadius));
+  float rings=(.5+.5*cos(wave))*(1.-smoothstep(.6,2.7,fwidth(wave)));
+  if (landing>.5) {
+    dist*=mix(.68,1.18,spokes)*exp2(2.56*halo+3.92*cliff);
+    cuts=mix(cuts,rings,smoothstep(24.,27.6,depth));
+  }
+  float shoreDist = dist * mix(1.,2.78,cliff);
+  float surf = 1.-smoothstep(.00012,.022,shoreDist);
   float h = 0.;
   if (dist<.024) {
     vec2 q = rockUV(uv)*16.;
     vec2 rock=mix(fracture(q),fracture(2.*q),fade());
     float warp=rock.x, relief=rock.y;
     float exposure = 1.-exp(-.066*data.y);
-    float shelf = surf*(1.-pow(sat(dist*46.),.65));
+    float shelf = surf*(1.-pow(sat(shoreDist*46.),.65));
     float wall = shelf*(.21+.23*exposure+.082*cuts+.16*warp) + surf*relief;
-    h=mix(max(0.,wall),.895+relief,land);
+    // Narrow shelves at the opening scale. The polished crown has only
+    // long-wavelength undulations. Its mask is still exactly the orbit test.
+    float fold=mix(noise(q*.104),noise(q*.208),fade());
+    float top=mix(.895+relief,.949+.027*(fold-.5)+.004*(warp-.5),cliff);
+    h=mix(max(0.,wall*(1.-.41*cliff)),top,land);
   }
   colour=vec4(h,sat(log2(1.+dist*8192.)/16.),cuts,land);
 }`
@@ -176,9 +225,15 @@ uniform float drop, depth, overhead, time;
 uniform int samples;
 uniform float phone;
 const vec2 sun = vec2(.54,.842);
-uniform float height, padding;
+uniform float height, padding, cliff, landing, crop;
+uniform bool vacant;
+vec4 light;
+vec3 hour(vec3 dawn,vec3 noon,vec3 dusk,vec3 night) {
+  return dawn*light.x+noon*light.y+dusk*light.z+night*light.w;
+}
 
-float H(vec2 p) { return textureLod(terrain,p/padding,.35).r; }
+vec2 fieldAt(vec2 p) { return (p*crop+anchor*(1.-crop))/padding; }
+float H(vec2 p) { return textureLod(terrain,fieldAt(p),.35).r; }
 
 // Walk the viewing ray from just above the tallest rock down to sea
 // level, then bracket its first intersection. The crown stays registered
@@ -209,7 +264,7 @@ float shadow(vec2 at,float z,float slope) {
     float d=range*m*(.24+.76*m);
     vec2 uv2=at+sun*d/span;
     float spread=max(1.,.74*d/(texel.x*span.x)*(.085+1./float(n)));
-    float above=(textureLod(terrain,uv2/padding,log2(spread)).r-z)*height-d*slope;
+    float above=(textureLod(terrain,fieldAt(uv2),log2(spread)).r-z)*height-d*slope;
     shade=max(shade,smoothstep(-.001-d*.085,.002+d*.055,above));
   }
   return shade;
@@ -248,20 +303,26 @@ float sea(vec2 p) {
 }
 
 void main() {
-  vec2 at=surface(uv);
-  vec4 field=textureLod(terrain,at/padding,.35);
+  vec2 at=vacant?uv:surface(uv);
+  vec4 field=vacant?vec4(0.,1.,.0,0.):textureLod(terrain,fieldAt(at),.35);
   float h=field.x;
-  float dist=(exp2(field.y*16.)-1.)/8192.;
-  float noon=smoothstep(4.,11.,depth);
-  float night=smoothstep(19.,27.,depth);
-  float elev=mix(mix(.36,1.12,noon),.46,night);
+  float dist=(exp2(field.y*16.)-1.)/(8192.*crop);
+  float start=smoothstep(5.5,8.1,depth), evening=smoothstep(10.7,14.6,depth);
+  float midnight=smoothstep(18.5,22.8,depth);
+  float morning=smoothstep(30.18,31.98,depth);
+  light=vec4(1.-start+morning,start-evening,evening-midnight,midnight-morning);
+  float noon=light.y, night=light.w;
+  // Keep a low copper sun on the last shoulders of the rose-coloured
+  // coast as the water falls into violet shadow.
+  float afterglow=4.*light.z*night;
+  float elev=dot(light,vec4(.36-.092*cliff,1.16,.305,.56));
   vec3 L=normalize(vec3(sun,elev));
   vec3 eye=normalize(vec3(0.,-drop/height,1.));
   vec3 halfRay=normalize(L+eye);
   vec3 N=normalAt(at);
   float lit=max(0.,dot(N,L));
-  float ao=occlusion(at,h);
-  float sunlit=1.-shadow(at,h,elev);
+  float ao=vacant?1.:occlusion(at,h);
+  float sunlit=vacant?1.:1.-shadow(at,h,elev);
 
   vec2 q=rockUV(at);
   float horizon=pow(uv.y,1.9);
@@ -271,11 +332,12 @@ void main() {
   float beam=exp(-dx*dx*21.);
   float glint=beam*mix(.21,1.15,horizon);
   float k=fade();
-  vec3 ray=mix(mix(vec3(1.,.665,.316),vec3(1.,.98,.91),noon),vec3(.61,.95,.91),night);
-  vec3 sky=mix(mix(vec3(.43,.52,.575),vec3(.45,.72,.81),noon),vec3(.27,.24,.49),night);
-  vec3 stone=mix(vec3(.031,.043,.066),vec3(.056,.066,.095),noon);
+  vec3 ray=hour(vec3(1.,.665,.316),vec3(.93,1.,.98),vec3(1.,.48,.405),vec3(.31,1.,.814));
+  vec3 sky=hour(vec3(.43,.52,.575),vec3(.53,.841,.86),vec3(.743,.289,.537),vec3(.235,.255,.512));
+  vec3 stone=hour(vec3(.031,.043,.066),vec3(.104,.123,.122),vec3(.143,.045,.04),vec3(.016,.071,.059));
   float faces=smoothstep(.004,.065,h);
   vec3 col=vec3(0.);
+  float glass = 0.;
 
   if(faces<1.) {
     vec2 water=(at-anchor)*span+vec2(8.);
@@ -284,27 +346,36 @@ void main() {
     float w=sea(water+.022*vec2(cloud,moss));
     float shoal=exp(-dist*4.2);
     float wash=exp(-dist*17.);
-    vec3 ocean=mix(mix(vec3(.046,.123,.155),vec3(.018,.207,.312),noon),vec3(.085,.055,.157),night);
-    vec3 reef=mix(mix(vec3(.19,.62,.593),vec3(.035,.704,.652),noon),vec3(.11,.54,.54),night);
-    vec3 sunset=mix(vec3(.99,.543,.244),sky,noon);
+    vec3 ocean=hour(vec3(.046,.123,.155),vec3(.015,.327,.317),vec3(.144,.057,.217),vec3(.044,.036,.118));
+    vec3 reef=hour(vec3(.19,.62,.593),vec3(.21,.823,.664),vec3(.911,.376,.509),vec3(.076,.53,.483));
+    vec3 sunset=hour(vec3(.99,.543,.244),sky,vec3(1.,.38,.411),vec3(.313,.209,.645));
+    ocean=mix(ocean,vec3(.103,.052,.204),afterglow);
+    reef=mix(reef,vec3(.575,.243,.655),afterglow);
+    sunset=mix(sunset,vec3(.84,.25,.52),afterglow);
     float amber=glint*.93+horizon*.18;
     float waterLight=.59+.74*cloud+.39*w+.19*(moss-.5);
     vec3 seaBase=mix(ocean,reef,shoal*(.79+.25*moss));
     seaBase = mix(seaBase,sky,.075+.28*horizon+.11*w);
     seaBase = mix(seaBase,sunset,amber*(1.-.37*shoal)*(.77+.58*w)*(1.-.5*night));
     col=seaBase*waterLight*(.43+.57*sunlit);
-    col+=ray*pow(max(.0,glint+.39*w),2.)*.59*sunlit*(1.-.6*noon);
+    col+=ray*pow(max(.0,glint+.39*w),2.)*.59*sunlit*(1.-.6*noon-.69*night);
     // A band of mirror facets. There is no light source beneath the water.
     float fire=smoothstep(.16,.42,w+.24*glint-.54*abs(dx));
-    col+=ray*(.065+.95*fire)*(.042+2.62*glint*glint)*sunlit*(1.-.63*noon);
+    col+=ray*(.065+.95*fire)*(.042+2.62*glint*glint)*sunlit*(1.-.63*noon-.77*night);
     col+=sky*.38*smoothstep(.24,.43,w)*(.1+.7*shoal);
     float spray=mix(noise(q*140.+3.*moss),noise(q*280.+3.*moss),k);
     float rim=1.-smoothstep(.012,.068,dist+w*.013+.024*(spray-.5));
     float line=smoothstep(.58,.96,spray+.19*field.z+.35*w);
     float foam=sat(rim*(.14+1.1*line)+wash*wash*.39);
-    vec3 white=mix(vec3(1.,.88,.67),vec3(.89,1.,.97),noon);
-    col=mix(col,white*(.69+.31*sunlit),foam*(1.-.62*night));
-    col+=night*vec3(.05,.95,.68)*(.1+.57*spray)*rim;
+    // Whitewater breaks along the foot of the cliff. A narrower second
+    // crest lies in the reflected light, with gaps between wavelets.
+    float crest=exp(-55.*abs(dist-.017-.007*w-.011*(spray-.5)));
+    foam=mix(foam,sat(.6*foam+crest*(.10+.44*spray)*(.5+line)),cliff);
+    vec3 white=mix(mix(vec3(1.,.88,.67),vec3(1.,.985,.89),cliff),vec3(.89,1.,.97),noon);
+    col=mix(col,white*mix(.69+.31*sunlit,.60+.40*sunlit,cliff),foam*(1.-.62*night));
+    col+=night*vec3(.03,.91,.64)*(.1+.61*spray)*rim;
+    float tide=landing*smoothstep(24.,27.6,depth)*(1.-smoothstep(30.2,31.92,depth));
+    col+=tide*vec3(.13,.82,.615)*(.56*pow(field.z,12.)+.17*field.z)*(.71+.48*cloud+.52*w);
     col*=.76+.24*ao;
   }
 
@@ -316,7 +387,10 @@ void main() {
     float rock=.46+glaze*.34+clefts*.27+.35*fleck;
     float layer=.5+.5*sin(h*113.+8.*clefts+3.*glaze);
     float rough=.83+.28*layer+.18*field.z;
-    vec3 face=mix(vec3(.164,.156,.145),stone,crown);
+    vec3 base=hour(vec3(.19,.147,.11),vec3(.323,.332,.327),vec3(.343,.112,.063),vec3(.047,.135,.113));
+    base=mix(base,vec3(.31,.115,.056),afterglow);
+    ray=mix(ray,vec3(1.,.59,.32),afterglow);
+    vec3 face=mix(base,stone,crown);
     float diffuse=lit*sunlit;
     float sheen=pow(max(.0,dot(N,halfRay)),mix(27.,104.,glaze));
     float rim=pow(1.-max(.0,dot(N,eye)),3.);
@@ -332,6 +406,39 @@ void main() {
     mineral+=mix(sky,ray,.41)*(1.-crown)*.058*field.z;
     mineral*=.86+.14*ao;
     mineral+=night*vec3(.11,.93,.57)*(1.-crown)*(.012+.25*field.z)*(.3+.7*fleck);
+    if (cliff>0.) {
+      // Layers follow the vertical face. Direct light catches only
+      // the upper lip. Short joints run down to the band of whitewater.
+      vec2 wallUV=vec2(q.x*196.+q.y*121.,q.y*27.);
+      float joint=noise(wallUV+2.*glaze);
+      float level=overhead>.999?h:clamp(1.-(at.y-uv.y)*span.y/max(drop,1.e-5),0.,1.);
+      float band=.5+.5*cos(level*42.+1.5*glaze+joint);
+      float seam=smoothstep(.65,.96,band);
+      vec3 basalt=mix(vec3(.047,.041,.039),vec3(.275,.212,.146),
+        (.42+.25*layer+.19*joint-.26*seam)*(.7+.5*fleck));
+      basalt*= (.66+.33*glaze+.27*joint)*(.51+.48*ao);
+      basalt+=ray*(.04+.69*diffuse)*(.25+.92*joint)*rock*(.5+.55*band);
+      basalt+=sky*.062*(1.-sunlit);
+      basalt*=.68+band*.43;
+      basalt+=vec3(.089,.076,.066)*smoothstep(.8,1.,band)*(.4+glaze);
+      float high=smoothstep(.81,.95,level);
+      float mask=textureLod(terrain,fieldAt(at),0.).a;
+      float top=smoothstep(.68,.97,mask)*smoothstep(.78,.92,level);
+      vec3 obsidian=vec3(.005,.009,.016)+sky*(.006+.037*clefts+.014*fleck);
+      obsidian+=sky*.051*pow(glaze,5.)*(.73+.54*clefts);
+      // Take the rim from a single slice of the crown. Sampling it down
+      // the wall would streak the sun's reflection over the whole face.
+      vec2 lip=uv+vec2(0.,.051*drop/span.y);
+      mask=textureLod(terrain,fieldAt(lip),0.).a;
+      vec2 across=texel*sun*1.76;
+      float edgeLight=textureLod(terrain,fieldAt((lip+across)),0.).a;
+      float edgeDark=textureLod(terrain,fieldAt((lip-across)),0.).a;
+      float line=mask*max(0.,1.-textureLod(terrain,fieldAt(lip),1.74).a);
+      line+=.61*max(0.,mask-min(edgeLight,edgeDark))*smoothstep(.35,.76,mask);
+      vec3 rimLight=ray*(line*(.225+1.03*edgeDark)+.15*(1.-top)*high)*(.74+.42*fleck);
+      mineral=mix(mineral,mix(basalt,obsidian,top)+rimLight,cliff);
+      glass=cliff*top*faces;
+    }
     col=mix(col,mineral,faces);
   }
 
@@ -339,22 +446,25 @@ void main() {
   vec2 air=vec2(uv.x*2.,uv.y*6.);
   float wisps=fbm(air*3.+fbm(air*1.7)*3.);
   float fog=.16*horizon*(.34+beam) + .052*smoothstep(.46,.76,wisps)*(1.-h);
-  vec3 mist=mix(mix(vec3(1.,.741,.543),vec3(.87,.95,1.),noon),vec3(.34,.23,.52),night);
+  vec3 mist=hour(vec3(1.,.741,.543),vec3(.87,.95,1.),vec3(1.,.618,.521),vec3(.34,.23,.52));
   col=mix(col,mist,fog*(1.-.43*noon));
   col+=ray*(.055*glint*glint+.022*beam*horizon)*(1.-night)*(1.-.71*field.w);
   col*=1.-.255*sq(uv-vec2(.59,.55));
-  colour=vec4(col,1.);
+  colour=vec4(col,glass);
 }`
 
 export const lens = header + `
-uniform sampler2D view;
+uniform sampler2D view, other;
+uniform float join, spread, outline;
 uniform vec2 size, stepSize;
 uniform vec4 ball; // screen x, y, radius, height above ground
 uniform vec2 trail[32];
 uniform vec4 bounds;
 uniform int count;
-uniform float pulse;
+uniform float pulse, clock;
 
+uniform bool shower;
+` + exposure + `
 float segment(vec2 p,vec2 a,vec2 b) {
   vec2 d=b-a;
   return length(p-a-d*sat(dot(p-a,d)/max(dot(d,d),.00001)));
@@ -370,6 +480,43 @@ vec3 resolve(vec2 q) {
 
 void main() {
   vec3 col=resolve(uv);
+  float polished=texture(view,uv).a;
+  if(join>0.) {
+    vec4 from=texture(other,uv);
+    float w=join;
+    if(spread!=0.) {
+      // Resolve the next shore at the focus first. The edges follow,
+      // so two busy silhouettes never cover the entire sky at once.
+      vec2 focus=(uv-anchor)*sqrt(size/max(size.x,size.y));
+      float drift=noise(uv*4.5+vec2(1.,2.))-.5;
+      float phase=.5+spread*clamp(.966*length(focus)+.145*drift-.276,-.29,.29);
+      w=smoothstep(phase-.20,phase+.20,join);
+    }
+    col=mix(col,from.rgb,w);
+    polished=mix(polished,from.a,w);
+  }
+  if (polished>.001) {
+    // Sky reflected in a nearly flat plane of obsidian. Keep it separate from
+    // the cached landscape so a drifting cloud costs only a lens pass.
+    vec2 p=(uv-vec2(.6,.54))*vec2(size.x/size.y,1.);
+    p*=mix(1.,1.89,1.-smoothstep(.52,.96,size.x/size.y));
+    vec2 q=vec2(p.x-.42*p.y,.33*p.x+p.y);
+    float fold=fbm(q*3.6+vec2(1.5,3.));
+    vec2 sky=vec2(q.x*3.,q.y*8.7)+vec2(.041*clock,2.);
+    float facet=fbm(q*21.+fold*.38);
+    float billow=fbm(sky+1.42*fold+.68*fbm(sky*2.)+.46*facet);
+    float bright=smoothstep(.34,.74,billow);
+    float horizon=smoothstep(-.16,.51,p.y+.15*fold);
+    float slot=p.y-.30*p.x-.26*(fold-.48)+.019*(facet-.5);
+    float catchLight=exp(-214.*slot*slot)*(.18+1.31*bright);
+    vec3 reflection=vec3(.18,.237,.285)*(.12+.91*bright)*(.28+.74*horizon);
+    reflection+=vec3(.31,.37,.43)*catchLight*(.55+.34*fold);
+    reflection+=vec3(.47,.254,.103)*horizon*horizon*(1.-.57*bright);
+    reflection*=.33+.18*facet;
+    reflection+=vec3(.14,.165,.19)*pow(bright,2.)*exp(-4300.*slot*slot);
+    reflection+=vec3(.055,.064,.083)*exp(-96.*(slot+.173)*(slot+.173))*(.4+bright);
+    col+=polished*reflection;
+  }
   vec3 gold=vec3(1.,.726,.291);
   vec2 p=vec2(uv.x,1.-uv.y)*size;
   if (count>0 && all(greaterThanEqual(p,bounds.xy)) && all(lessThanEqual(p,bounds.zw))) {
@@ -412,6 +559,18 @@ void main() {
       bead+=vec3(.8,.93,1.)*.95*exp(-435.*(l-.83)*(l-.83))*sat(-v.x-v.y);
       col=mix(col,bead,1.-smoothstep(.94,1.055,l));
     }
+  }
+  if(shower) col=reveal(col,p/size);
+  if(outline>0.) {
+    // The alpha channel of the original scene identifies the glass,
+    // registered at the same scale without undoing the copy's rotation.
+    vec2 dx=vec2(1.25/size.x,0.),dy=vec2(0.,1.25/size.y);
+    float a=texture(other,uv).a;
+    vec2 h=vec2(texture(other,uv+dx).a,texture(other,uv-dx).a);
+    vec2 v=vec2(texture(other,uv+dy).a,texture(other,uv-dy).a);
+    float edge=max(max(h.x,h.y),max(v.x,v.y))-min(min(h.x,h.y),min(v.x,v.y));
+    col=mix(col,vec3(1.,.71,.298),outline*a*.135);
+    col=mix(col,vec3(1.,.868,.48),outline*sat(edge));
   }
   // Suppress 8-bit banding in quiet water.
   col+=(texelFetch(grain,ivec2(gl_FragCoord.xy)&255,0).b-.5)*.011;

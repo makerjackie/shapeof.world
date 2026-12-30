@@ -11394,6 +11394,118 @@
         "origin": "ai-prototype"
       }
     },
+    "mandelbrot-zoom": {
+      "question": {
+        "zh": "这座岛的海岸线，有多长？",
+        "en": "How long is this island’s coast?"
+      },
+      "hook": {
+        "zh": "在海上撒下玻璃珠，飞走的珠子在原地留下一点光。沿着亮起来的海岸放大，能找到另一座小岛吗？",
+        "en": "Scatter glass beads over the sea. Each one that flies away leaves a light where it started. Zoom in along the glowing coast. Can you find another island?"
+      },
+      "payoff": {
+        "zh": "从零开始，每一步都让当前的数乘自己，再加上起点的数。始终留在附近的起点组成曼德勃罗集，它的海岸线无限长。",
+        "en": "Start at zero. At every hop, square the current number and add the number you chose. The choices that keep the bead close forever form the Mandelbrot set. Its coastline is infinitely long."
+      },
+      "topicLabel": {
+        "zh": "分形",
+        "en": "Fractals"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "黑色的起点",
+            "en": "The dark starting points"
+          },
+          "body": {
+            "zh": "黑色表示算到这一步还没飞走。离零超过 2，才确定它会越飞越远。",
+            "en": "Black means the bead has stayed nearby so far. Once its distance from zero exceeds 2, it is sure to escape."
+          }
+        },
+        {
+          "label": {
+            "zh": "亮起来的海岸",
+            "en": "The glowing shore"
+          },
+          "body": {
+            "zh": "撒下珠子时，飞走得越晚，起点越亮。崖壁的高度和水面的光也取自这段等待的长短。",
+            "en": "The longer a bead takes to escape, the brighter its starting point glows. That wait also shapes the cliffs and the light on the water."
+          }
+        },
+        {
+          "label": {
+            "zh": "小岛的方向",
+            "en": "A slight turn"
+          },
+          "body": {
+            "zh": "下潜途中会换几处海岸。到达小岛后，叠上开头的轮廓，看看心形旁的圆转到了哪一边。",
+            "en": "The dive visits several parts of the coast. At the little island, add the original outline and see how far the circle beside the heart has turned."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "曼德勃罗的复二次迭代研究（1980）",
+            "en": "B. Mandelbrot on quadratic iteration (1980)"
+          },
+          "url": "https://doi.org/10.1111/j.1749-6632.1980.tb29690.x"
+        },
+        {
+          "label": {
+            "zh": "Douady 与 Hubbard 的 Orsay 笔记",
+            "en": "Douady and Hubbard, The Orsay Notes"
+          },
+          "url": "https://pi.math.cornell.edu/~hubbard/OrsayEnglish.pdf"
+        },
+        {
+          "label": {
+            "zh": "宍倉光広的边界维数定理",
+            "en": "Shishikura on the dimension of the boundary"
+          },
+          "url": "https://arxiv.org/abs/math/9201282"
+        },
+        {
+          "label": {
+            "zh": "Heiland-Allen 的深度放大算法",
+            "en": "Heiland-Allen on deep zoom"
+          },
+          "url": "https://mathr.co.uk/web/deep-zoom.html"
+        },
+        {
+          "label": {
+            "zh": "剑桥大学的纸张尺寸表",
+            "en": "University of Cambridge, paper sizes"
+          },
+          "url": "https://www.cl.cam.ac.uk/~mgk25/iso-paper.html"
+        },
+        {
+          "label": {
+            "zh": "Wolfram MathWorld 的曼德勃罗集地名",
+            "en": "Wolfram MathWorld, regions of the Mandelbrot set"
+          },
+          "url": "https://mathworld.wolfram.com/MandelbrotSet.html"
+        },
+        {
+          "label": {
+            "zh": "NASA 喷气推进实验室的行星尺寸表",
+            "en": "NASA JPL, planetary physical parameters"
+          },
+          "url": "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+        },
+        {
+          "label": {
+            "zh": "NASA 喷气推进实验室的天文常数表",
+            "en": "NASA JPL, astrodynamic parameters"
+          },
+          "url": "https://ssd.jpl.nasa.gov/astro_par.html"
+        }
+      ],
+      "provenance": {
+        "origin": "multi-model"
+      }
+    },
     "ukulele": {
       "question": {
         "zh": "同样四根弦，为什么按在不同的格上，就弹出不同的音？",

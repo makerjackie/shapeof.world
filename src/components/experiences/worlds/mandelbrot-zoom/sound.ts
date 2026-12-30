@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 
 /** Inharmonic glass modes and a steady, quiet undertone. No samples or loops. */
@@ -27,20 +28,37 @@ export class CoastSound {
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
   }
 
+  sprinkle() {
+    haptic('tap', .54)
+    this.wake()
+    if (!this.ctx || this.site.isMuted()) return
+    for (const [i, f] of [1286, 1713, 1397, 2021].entries()) {
+      const at = this.ctx.currentTime + .062*i + .009*i*i
+      this.ping(f, .031-i*.003, .118, at)
+    }
+  }
+
+  private ping(f: number, volume: number, seconds: number, t: number) {
+    const ctx = this.ctx
+    if (!ctx || !this.out) return
+    const osc = ctx.createOscillator(), envelope = ctx.createGain()
+    osc.frequency.value = f
+    envelope.gain.setValueAtTime(0, t)
+    envelope.gain.linearRampToValueAtTime(volume, t + .002)
+    envelope.gain.exponentialRampToValueAtTime(.00003, t + seconds)
+    osc.connect(envelope).connect(this.out)
+    osc.start(t)
+    osc.stop(t + seconds)
+  }
+
   tap(lap: number) {
+    haptic('tick')
     if (!this.ctx) this.wake()
     if (!this.ctx || !this.out || this.site.isMuted() || document.hidden) return
     const ctx = this.ctx, t = ctx.currentTime
     const f = 876 + 47 * Math.min(9, lap)
     for (const [mode, volume, seconds] of [[1, .076, .39], [2.51, .027, .17], [4.13, .013, .062]]) {
-      const osc = ctx.createOscillator(), envelope = ctx.createGain()
-      osc.frequency.value = f * mode
-      envelope.gain.setValueAtTime(0, t)
-      envelope.gain.linearRampToValueAtTime(volume, t + .002)
-      envelope.gain.exponentialRampToValueAtTime(.00003, t + seconds)
-      osc.connect(envelope).connect(this.out)
-      osc.start(t)
-      osc.stop(t + seconds)
+      this.ping(f * mode, volume, seconds, t)
     }
   }
 

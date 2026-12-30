@@ -51,7 +51,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   lock: '锁 钥匙 门锁 锁芯 弹子锁 弹簧 弹子 齿形 锁舌 万能钥匙 木锁 门闩 古埃及 机械原理 | lock key door lock cylinder pins pin tumbler springs key cuts shear line master key wooden lock bolt ancient Egypt mechanics',
   'brain-writing': '大脑 脑机接口 BCI 神经 神经元 电极 运动皮层 皮层 放电 想 意念 意念打字 写字 瘫痪 读心术 解码 Neuralink 马斯克 光靠想 能写字吗 笔迹 | brain computer interface BCI neuron neural spike electrode array motor cortex thought typing handwriting paralysis mind reading decode Neuralink implant',
   'dna-to-protein': 'DNA 基因 突变 蛋白质 核糖体 转录 翻译 遗传密码 密码子 氨基酸 血红蛋白 镰状细胞病 镰刀形红细胞 疟疾 mRNA tRNA gene mutation protein ribosome codon sickle cell haemoglobin hemoglobin malaria',
-  'mandelbrot-zoom': '分形 曼德博 曼德勃罗 无限放大 复数 数学 数学之美 | fractal Mandelbrot infinite zoom complex numbers math',
+  'mandelbrot-zoom': '分形 曼德博集合 曼德勃罗集 海岸线 自相似 海马谷 象鼻谷 玻璃珠 放大 复数 迭代 逃逸时间 z²+c | Mandelbrot set fractal coast deep zoom self similarity Seahorse Valley Elephant Valley glass beads complex numbers iteration escape time',
   'moon-pixel': '太阳系 月亮 月球 行星 太阳 宇宙 距离 比例 光年 光速 空 冥王星 旅行者 比邻星 篮球 一个像素 | solar system moon planets sun universe distance scale light year speed of light empty Pluto Voyager Proxima basketball one pixel',
   'moon-voyage': '月亮 月球 登月 阿波罗 阿波罗11号 阿姆斯特朗 火箭 土星五号 登月舱 飞船 航天 宇航员 燃料 分级 轨道 引力 高中物理 | moon lunar landing Apollo 11 Armstrong Aldrin Saturn V rocket lunar module spacecraft astronaut fuel staging orbit gravity NASA',
   'euv-lithography': '光刻机 光刻 芯片 极紫外 半导体 硅片 晶圆 掩模 激光 锡 等离子体 镜子 衍射 纳米 摩尔定律 物理 | EUV lithography chip semiconductor wafer mask extreme ultraviolet laser tin plasma mirror diffraction nanometer nanometre Moore law physics',

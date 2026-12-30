@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bead, coast, comparison, COURSE, DEEPEST, DESCENT, dive, escapeIterations, fly, framing, gesture, INLET, laps, needsShore,
-  LIGHT, paperWidth, period, pointAt, project, SPIRAL, squareAdd, STAR, trace, TRIANGLE, YEAR,
+  AU, bead, coast, comparison, CORONA, COURSE, crossing, CROSSINGS, DEEPEST, DESCENT, dive, EARTH_DIAMETER, ELEPHANT,
+  escapeIterations, fieldCrop, fly, FORK, framing, gesture, INLET, ISLET, ISLET_PERIOD, LANDING, laps, LEGS, LIGHT,
+  LIGHT_YEAR, needsShore, paperWidth, period, pointAt, project, silhouette, SPIRAL, squareAdd, STAR, trace, TRIANGLE, YEAR,
 } from './mandelbrot-model'
-import { prefix, real, reference, shift, site, type Reference, type Site } from './precision'
+import { prefix, real, reference, returnMap, shift, site, type Reference, type Site } from './precision'
 
 describe('the critical orbit', () => {
   it('starts at zero, lands on c, then keeps adding that same c', () => {
@@ -72,6 +73,7 @@ function direct(c: Site, limit: number) {
  * prefix and critical-point rebasing. The test's oracle does none of these. */
 function perturbed(ref: Reference, scale: number, x: number, y: number, limit: number) {
   const p = prefix(ref, scale, 6), f = Math.fround
+  const last = ref.at === ISLET ? ISLET_PERIOD : ref.end
   const a = x * x - y * y, b = 2 * x * y, u = a * x - b * y, v = a * y + b * x
   let dx = f(x*p.ax - y*p.ay + a*p.bx - b*p.by + u*p.dx - v*p.dy)
   let dy = f(x*p.ay + y*p.ax + a*p.by + b*p.bx + u*p.dy + v*p.dx)
@@ -85,7 +87,7 @@ function perturbed(ref: Reference, scale: number, x: number, y: number, limit: n
     const zx = f(f(ref.orbit[2*m]) + dx), zy = f(f(ref.orbit[2*m+1]) + dy)
     const size = zx * zx + zy * zy
     if (size > 4) return n + 1
-    if (size < dx * dx + dy * dy || m === ref.end) {
+    if (size < dx * dx + dy * dy || m === last) {
       dx = zx; dy = zy; m = 0
     }
   }
@@ -170,5 +172,119 @@ describe('camera and scale', () => {
     expect(LIGHT * YEAR).toBe(9460730472580800)
     expect(comparison(32).unit).toBe('年')
     expect(comparison(32).value / 1e15).toBeCloseTo(2.2197, 3)
+  })
+})
+
+describe('the guided route', () => {
+  it('looks at two real places at the same scale while changing coasts', () => {
+    CROSSINGS.forEach((at, leg) => {
+      const previous = crossing(at - 1e-7)!
+      const current = crossing(at)!
+      expect(current.weight).toBeCloseTo(.5)
+      expect(previous.spread).toBe(1)
+      expect(current.spread).toBe(-1)
+      expect(previous.weight).toBeCloseTo(current.weight, 5)
+      expect(previous.other).toEqual(dive(at - 1e-7, leg+1))
+      // Either coast may track a curl as it zooms. Across the change of
+      // foreground, each view must stay continuous at subpixel scale.
+      for (const [start,end] of [[previous.other, dive(at)], [dive(at - 1e-7), current.other]]) {
+        const x = real(start.center.re-end.center.re)
+        const y = real(start.center.im-end.center.im)
+        expect(Math.hypot(x,y)*10**at).toBeLessThan(2e-7)
+      }
+      expect(current.other.depth).toBe(at)
+      expect(current.other.center).toEqual(dive(at, leg).center)
+      expect(crossing(at + .53)).toBeUndefined()
+    })
+  })
+
+  it('maps each extra frame of the descent back to the same complex parameter', () => {
+    for (const [w,h] of [[390,844],[1440,900]]) {
+      const f = framing(w,h)
+      for (const d of [6.82, 15.5, 24, 28.1, 31.8]) {
+        const a=dive(d), b=dive(d+.015)
+        const k=fieldCrop(a,b)
+        expect(k).toBeLessThan(1)
+        const pixel = pointAt(f, b, { x: .2*w, y: .8*h })
+        const source = pointAt(f, a, {
+          x: .2*w*k + (1-k)*f.anchor.x,
+          y: .8*h*k + (1-k)*f.anchor.y,
+        })
+        expect(Math.abs(real(pixel.re-source.re))*10**d).toBeLessThan(1e-13)
+        expect(Math.abs(real(pixel.im-source.im))*10**d).toBeLessThan(1e-13)
+        expect(fieldCrop(b,a)).toBe(1)
+        expect(fieldCrop(a,dive(d+.1))).toBe(1)
+      }
+    }
+    for (const d of CROSSINGS) expect(fieldCrop(dive(d-.01),dive(d))).toBe(1)
+  })
+
+  it('finds the first return at the selected centres', () => {
+    for (const [center, n] of [[ELEPHANT, 60], [FORK, 49], [ISLET, ISLET_PERIOD]] as const) {
+      const { orbit, end } = reference(center, n)
+      expect(end).toBe(n)
+      for (let i = 1; i < n; ++i) {
+        const distance = Math.hypot(orbit[2*i], orbit[2*i+1])
+        expect(distance).toBeGreaterThan(.1)
+        expect(distance).toBeLessThan(2)
+      }
+      expect(Math.hypot(orbit[2*n], orbit[2*n+1])).toBeLessThan(1e-35)
+    }
+  })
+
+  it('finds the repelling four-cycle at the centre of the rays', () => {
+    const { orbit } = reference(CORONA, 14)
+    expect(orbit[10]+orbit[18]).toBeCloseTo(0, 14)
+    expect(orbit[11]+orbit[19]).toBeCloseTo(0, 14)
+    let gain = 1
+    for (let j = 6; j < 10; ++j) {
+      const x = orbit[2*j], y = orbit[2*j+1]
+      expect(orbit[2*j+8]).toBeCloseTo(x, 14)
+      expect(orbit[2*j+9]).toBeCloseTo(y, 14)
+      gain *= 2*Math.hypot(x, y)
+    }
+    expect(gain).toBeCloseTo(1.685344429, 8)
+  })
+
+  it('registers the outline with the local scale, leaving the tilt intact', () => {
+    const coefficients = returnMap(reference(ISLET), ISLET_PERIOD)
+    const { ux, uy, vx, vy } = coefficients
+    const mask = silhouette(coefficients)
+    expect(10 ** -mask.depth).toBeCloseTo(1.148105531, 8)
+    expect(-Math.atan2(ux*vy + uy*vx, ux*vx - uy*vy) * 180 / Math.PI).toBeCloseTo(13.61467, 4)
+    expect(real(mask.center.re) * 10 ** mask.depth).toBeCloseTo(LANDING.x, 10)
+    expect(real(mask.center.im) * 10 ** mask.depth).toBeCloseTo(LANDING.y, 10)
+    const cam = dive(DEEPEST)
+    expect(real(cam.center.re - ISLET.re)*1e32).toBeCloseTo(LANDING.x, 10)
+    expect(real(cam.center.im - ISLET.im)*1e32).toBeCloseTo(LANDING.y, 10)
+  })
+
+  it('matches a direct 288-bit calculation along every leg', () => {
+    for (const depth of [3.81, 6.69, 7.22, 9.2, 13.94, 16.2, 17.1, 19.4, 21.3, 24.08, 28.65, DEEPEST]) {
+      const cam = dive(depth)
+      const ref = reference(LEGS[CROSSINGS.filter(d => depth >= d).length])
+      const scale = 10 ** -depth
+      const dx = real(cam.center.re-ref.at.re)/scale
+      const dy = real(cam.center.im-ref.at.im)/scale
+      for (const [x,y] of [[.33, .5], [-.6, .38], [1.61, -.67], [-1.92, .65]]) {
+        const c = shift(cam.center, x*scale, y*scale)
+        const budget = depth === DEEPEST ? 3800 : 1024
+        expect(perturbed(ref, scale, x+dx, y+dy, budget), [depth, x, y].join('/')).toBe(direct(c, budget))
+      }
+    }
+  })
+
+  it('calculates each new unit directly from the same short edge', () => {
+    expect(EARTH_DIAMETER).toBeCloseTo(12742016.8, 6)
+    expect(AU).toBe(149597870700)
+    expect(LIGHT_YEAR).toBe(9460730472580800)
+    for (const [d, unit, meters] of [[4, '公里', 1000], [9, '地球直径', EARTH_DIAMETER],
+      [12, '日地距离', AU], [17, '光年', LIGHT_YEAR], [25, '年', LIGHT_YEAR]] as const) {
+      expect(comparison(d)).toEqual({ unit, value: .210 * 10**d / meters })
+      const threshold = unit === '年' ? meters*1e6 : meters
+      const change = Math.log10(threshold/.21)
+      expect(comparison(change-1e-8).unit).not.toBe(unit)
+      expect(comparison(change+1e-8).unit).toBe(unit)
+    }
   })
 })

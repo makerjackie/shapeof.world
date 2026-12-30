@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-mandelbrot-coast',
+    date: '2026-12-31',
+    title: '一把玻璃珠，怎么撒出一座岛？',
+    titleEn: 'How can a handful of glass beads make an island?',
+    body: '把玻璃珠撒在海上。飞走的珠子留下一点光，没飞走的连成一座黑岛。按住画面，穿过螺旋、树枝和一圈圈光环，看看海岸深处还藏着什么。',
+    bodyEn: 'Scatter glass beads over the sea. The ones that escape leave a glimmer behind. The rest trace a black island. Press and hold to dive through spirals, branches and rings of light. What else is hiding in the coast?',
+    worldIds: ['mandelbrot-zoom'],
+    majorUpdateWorldIds: ['mandelbrot-zoom'],
+  },
+  {
     id: '2026-12-31-complex-mapping',
     date: '2026-12-31',
     title: '画里的人，也看得见这幅画吗？',
