@@ -62,7 +62,7 @@ export function StageHost({ children }: { children: ReactNode }) {
   const [covered, setCovered] = useState(false), [trouble, setTrouble] = useState<Trouble | null>(null), [hint, setHint] = useState(false), [working, setWorking] = useState(false)
   const page = useRef<StageHandle>(null), whereabouts = useRef<Whereabouts | undefined>(undefined), setOff = useRef<{ small: boolean; large: boolean; go: () => void } | undefined>(undefined)
   // What has happened so far on this visit. Read by callbacks that must not wait for a render.
-  const visit = useRef({ id: 0, world: null as World | null, pageReady: false, asked: false, grown: false, painted: false, ready: false, leaving: false })
+  const visit = useRef({ id: 0, world: null as World | null, pageReady: false, asked: false, grown: false, painted: false, ready: false, late: false, leaving: false })
   const grow = useSharedValue(0), cover = useSharedValue(0), controls = useSharedValue(0), sharp = useSharedValue(0)
   const box = useSharedValue<Box>({ x: 0, y: 0, width: 1, height: 1, radius: 0 })
 
@@ -89,7 +89,7 @@ export function StageHost({ children }: { children: ReactNode }) {
 
   const start = useCallback((world: World, from: Box | null, next = false) => {
     const now = visit.current, id = now.id + 1
-    visit.current = { id, world, pageReady: next ? false : now.pageReady, asked: false, grown: false, painted: false, ready: false, leaving: false }
+    visit.current = { id, world, pageReady: next ? false : now.pageReady, asked: false, grown: false, painted: false, ready: false, late: false, leaving: false }
     stage.note(`open ${world.id}`)
     setTrouble(null)
     setShowing({ world, from, visit: id })
@@ -172,7 +172,7 @@ export function StageHost({ children }: { children: ReactNode }) {
   const again = useCallback(() => {
     const now = visit.current
     if (!now.world) return
-    visit.current = { ...now, asked: false, pageReady: false, painted: false, ready: false }
+    visit.current = { ...now, asked: false, pageReady: false, painted: false, ready: false, late: false }
     setTrouble(null)
     setWorking(true)
     void page.current?.reload()
@@ -192,9 +192,11 @@ export function StageHost({ children }: { children: ReactNode }) {
       return
     }
     if (about === undefined || about !== now.world.id) return
+    // It was only slow, and is there after all.
+    if (now.late && (message.type === 'poster' || message.type === 'ready')) { now.late = false; setTrouble(null) }
     if (message.type === 'poster') { stage.note(`poster ${about} ${message.payload?.ms}`); now.painted = true; uncover() }
     else if (message.type === 'ready') { stage.note(`ready ${about} ${message.payload?.ms}`); change.played(about); now.ready = true; setWorking(false) }
-    else if (message.type === 'error') { stage.note(`error ${about} ${message.payload?.message}`); setTrouble('failed'); setWorking(false) }
+    else if (message.type === 'error') { now.late = false; stage.note(`error ${about} ${message.payload?.message}`); setTrouble('failed'); setWorking(false) }
   }, [ask, start, uncover, controls])
 
   // The page may have been lost while a world was open: put the cover back and open it again.
@@ -206,7 +208,7 @@ export function StageHost({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!showing || trouble) return
-    const id = showing.visit, timer = setTimeout(() => { if (visit.current.id === id && !visit.current.painted) setTrouble('failed') }, PATIENCE)
+    const id = showing.visit, timer = setTimeout(() => { if (visit.current.id === id && !visit.current.painted) { visit.current.late = true; setTrouble('failed') } }, PATIENCE)
     return () => clearTimeout(timer)
   }, [showing, trouble])
 
