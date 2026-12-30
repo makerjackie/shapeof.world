@@ -16,7 +16,7 @@ const plates={
 } as const
 type Plate=keyof typeof plates
 
-/** Single bilingual signage sheet. Positions are in printed pixels, including the real dot pitch of the destination display. */
+/** Single bilingual signage sheet. The destination board carries the luminous lettering only. */
 function print() {
   return texture(1024,1024,g=>{
     function card(key:Plate,bg:string,paint:()=>void) {
@@ -43,10 +43,6 @@ function print() {
       g.shadowColor='#fa7f0c'
       label('2   南 岸',233,66,105,'#ffc052',398)
       label('SOUTH QUAY',706,67,79,'#ffac28',566)
-      g.shadowBlur=0
-      g.fillStyle='#080900b0'
-      for(let i=0;i<1016;i+=6)g.fillRect(i,0,1.3,132)
-      for(let i=0;i<132;i+=6)g.fillRect(0,i,1016,1.3)
     })
     card('station','#142d39',()=>{
       g.fillStyle='#ca3631'
@@ -128,8 +124,35 @@ function print() {
   })
 }
 
+// With fewer than four pixels across a plate even the mip levels include
+// neighbouring tiles. Fade the lettering into that plate's own ground ink.
+const groundInk:Record<Plate,number>={
+  led:0x462f17,station:0x35515b,route:0xdadcd8,exit:0x38594f,fleet:0xb6c0ba,
+  poster:0x447e89,map:0xb5c6c9,access:0x368491,gap:0xd7a24a,door:0xb24d3d,
+}
+export function printed(map:T.Texture) {
+  const material=new T.MeshBasicMaterial({map,toneMapped:false,vertexColors:true})
+  material.onBeforeCompile=p=>{
+    p.fragmentShader=p.fragmentShader.replace('#include <color_fragment>', `
+      vec2 footprint = 1024.*fwidth(vMapUv);
+      float scale = max(footprint.x,footprint.y);
+      // Give each diode a six-texel cell. Preserve its average flux as
+      // either axis of the grid goes through the two-sample limit.
+      if (vMapUv.y > .866) {
+        vec2 cell=vec2(vMapUv.x,1.-vMapUv.y)*1024.-vec2(4.65);
+        vec2 weight=1.-smoothstep(vec2(.95),vec2(2.94),footprint);
+        vec2 duty=.787-weight*.212*cos(cell*1.047198);
+        diffuseColor.rgb *= duty.x*duty.y;
+      }
+      diffuseColor.rgb = mix(diffuseColor.rgb,vColor.rgb,smoothstep(14.,55.,scale));
+    `)
+  }
+  return material
+}
+
 export function finishes() {
   const map=print()
+  map.anisotropy=8
   const coat=texture(128,256,g=>{
     const gradient=g.createLinearGradient(0,0,19,256)
     for (const [u,v] of [[0,.83],[.095,.37],[.241,.64],[.254,.35],[.773,.19],[1,.52]] as const)
@@ -142,7 +165,8 @@ export function finishes() {
     roughness:.16,metalness:.34,envMapIntensity:.61,
   })
   glazing.forceSinglePass=true
-  return { signs:new T.MeshBasicMaterial({map,toneMapped:false}), glazing }
+  const signs = printed(map)
+  return { signs, glazing, platform:true }
 }
 export type Finishes=ReturnType<typeof finishes>
 
@@ -154,16 +178,20 @@ export class Panels {
   label(key:Plate,x:number,y:number,z:number,w:number,h:number) {
     const [u,v,a,b]=plates[key]
     const bounds:UV=[(u+2)/1024,1-(v+b-2)/1024,(u+a-2)/1024,1-(v+2)/1024]
-    this.labels.front(x,y,z,w,h,0xffffff,bounds)
+    this.labels.front(x,y,z,w,h,groundInk[key],bounds)
     this.words++
   }
   glass(x:number,y:number,z:number,w:number,h:number) {
     this.panes.front(x,y,z,w,h,0xffffff)
     this.windows++
   }
-  finish(parent:T.Group,m:Finishes) {
+  finish(parent:T.Group,m:Finishes,sliding=false) {
     if(this.words)this.labels.finish(parent,'Wayfinding and destination boards',m.signs)
-    if(this.windows)this.panes.finish(parent,'Laminated windows',m.glazing)
+    if(this.windows){
+      const glass=this.panes.finish(parent,'Laminated windows',m.glazing)
+      // The train is nearer to the cut than the far platform screen.
+      glass.renderOrder=(m.platform ? -6 : -3)+(sliding ? 1 : 0)
+    }
   }
 }
 
@@ -257,8 +285,15 @@ export function deck(parent:T.Group,x:number,z:number,w:number,d:number,platform
   }
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=8
   const floor=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map,roughness:.43,metalness:.15}))
+  // The paving is seen almost edge on. Avoid a repeating two-texel
+  // dot pattern in the warning strips when they run into the distance.
+  floor.material.onBeforeCompile=p=>{
+    p.fragmentShader=p.fragmentShader.replace('#include <map_fragment>', `
+      diffuseColor *= texture2D(map,vMapUv,.4);
+    `)
+  }
   floor.rotation.x=-PI/2
   floor.position.set(x,floorY+.002,z)
   floor.name=platform?'Platform paving and queue markings':'Rubber floor'

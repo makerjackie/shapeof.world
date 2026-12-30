@@ -19,6 +19,8 @@ export class Riders {
   private basis=new T.Matrix4()
   private tone=new T.Color()
   constructor(private readonly mobile:boolean){}
+  level = floorY
+  offset = 0
 
   private contour(origin:XYZ,rows:Slice[],tint:number,rot?:T.Quaternion,n=this.mobile?5:7) {
     const c=this.tone.setHex(tint)
@@ -49,7 +51,7 @@ export class Riders {
   person(x:number,z:number,yaw:number,pose:Pose,style:number,shade:Mark) {
     const seated=pose==='reading'||pose==='seated', reading=pose==='reading'||pose==='phone'
     const tall=pose==='riding'?1:.935+.019*(style%6), slim=style%2?.937:1.029
-    this.basis.makeRotationY(yaw).scale(this.v.set(slim,tall,tall)).setPosition(x,floorY+.003,z)
+    this.basis.makeRotationY(yaw).scale(this.v.set(slim,tall,tall)).setPosition(x+this.offset,this.level+.003,z)
     const offset=seated ? .543/tall-.907 : 0
     const hair=style%3===1?0x392722:0x161c22, skin=faces[style%4]
     const coat=coats[style%coats.length], pants=style%4===2?0x536370:0x222d3a

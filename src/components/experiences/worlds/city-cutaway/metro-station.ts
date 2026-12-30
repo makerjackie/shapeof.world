@@ -185,7 +185,7 @@ function slidingScreen(parent:T.Group,side:number,m:Finishes) {
       p.glass(u,2.325,z,.782,1.871)
     }
   })
-  p.finish(leaf,m)
+  p.finish(leaf,m,true)
   return leaf
 }
 

@@ -118,11 +118,15 @@ export class Director {
   private travel=0
   private aspect=1.6
   private distance=14
-  private train=22
+  private train=0
   private action=0
   private tide=0
   private blocked=0
   private rain=0
+  private cover=0
+  private fromCover=0
+  private dusk=0
+  private cloud=0
   private barrier=0
   private depth=0
   private slow=0
@@ -140,6 +144,9 @@ export class Director {
     this.tide=this.tideFor(p)
     this.blocked=grateBlocked(p)?1:0
     this.rain=this.rainFor(p)
+    this.cover=p.step==='street'?1:0
+    this.dusk=p.step==='lamp'?1:0
+    this.cloud=this.wet(p.step)?1:0
     this.barrier=this.wet(p.step)?responses(this.water).barrier:0
     if(p.step==='metro')this.train=0
     this.orbit=p.hold
@@ -163,13 +170,14 @@ export class Director {
     if(entered) {
       this.age=0; this.action=0
       this.water=p.initial??waterAtStart(p.step)
-      if(p.step==='metro')this.train=26
+      if(p.step==='metro'||p.step==='lamp')this.train=26
     }
     const move=entered||p.detail!==previous.detail||watchpoint(p)!==watchpoint(previous)
     if(move || (previous.hold && !p.hold)) {
       this.orbit=undefined
       this.travel=0
       this.from=this.view
+      this.fromCover=this.cover
       this.leg=still?undefined:journey(this.from,target(p,this.aspect))
     }
     this.p=p
@@ -179,11 +187,26 @@ export class Director {
     if(this.p!==p)this.switch(p,reduced)
     const id=p.step
     const recorded=experiment(id), wet=this.wet(id)
-    const motion=recorded&&!p.running?0:dt
+    // A paused recording or depth walk has no traffic clock. The pump
+    // experiment, and a storm explicitly played by the visitor, still run.
+    const stopped=recorded ? !p.running : id==='slice' ? reduced || !p.running || p.depth>=1
+      : reduced && id!=='outfall'
+    const motion=stopped?0:dt
     this.time+=motion;this.age+=motion;this.travel+=dt
     const transitioning=this.leg && this.travel<this.leg.seconds && !reduced
-    this.action=reduced?(p.acted?1:0):follow(this.action,p.acted?1:0,dt,id==='pile'?1.5:3.6)
-    this.depth=reduced?p.depth:follow(this.depth,p.depth,dt,7)
+    // The feeder opens a branch at a time. Moving the switch again
+    // reverses the wave from the exact state visible on the street.
+    const end=p.acted?1:0
+    this.action=reduced?end:id==='lamp'?clamp(this.action+(end?1:-1)*dt/1.38)
+      :follow(this.action,end,dt,id==='pile'?1.5:3.6)
+    const sky=(from:number,on:boolean)=>{
+      const to=on?1:0
+      if(reduced||Math.abs(to-from)<.002)return to
+      return follow(from,to,dt,3.38)
+    }
+    this.dusk=sky(this.dusk,id==='lamp')
+    this.cloud=sky(this.cloud,wet)
+    this.depth=reduced||Math.abs(this.depth-p.depth)<.0001?p.depth:follow(this.depth,p.depth,dt,7)
     if (p.replay) this.water=measurement(p.replay,p.acted)
     else if(wet && motion>0) {
       this.water=advance(this.water,{
@@ -197,9 +220,9 @@ export class Director {
     this.slow=recorded?slow:follow(this.slow,slow,dt,2.2)
     this.distance+=motion*9.1*(1-.84*this.slow)
     this.train+=motion*(1+.75*rush)
-    this.rain=p.replay&&(!p.running||reduced)?this.rainFor(p):follow(this.rain,this.rainFor(p),dt,2.6)
+    const frozen=stopped||reduced
+    this.rain=frozen?this.rainFor(p):follow(this.rain,this.rainFor(p),dt,2.6)
     const blocked=grateBlocked(p)?1:0, tide=this.tideFor(p)
-    const frozen=p.replay && (!p.running || reduced)
     this.blocked=frozen?blocked:follow(this.blocked,blocked,dt,6.36)
     this.tide=frozen?tide:follow(this.tide,tide,dt,1.7)
     // Depth already eases the barrier over a 12 mm interval. A second
@@ -209,10 +232,12 @@ export class Director {
     const gravity=wet?clamp((this.water.outletRate-this.water.pumpRate)/catchment.gravity):0
     const shot=id==='street'?opening(this.age,this.aspect,reduced):id==='slice'&&!p.detail?descent(this.depth,this.aspect):target(p,this.aspect)
     this.view=this.orbit??(transitioning && this.leg?travelling(this.from,shot,this.leg,this.travel):shot)
+    const openingFrame=id==='street'?1:0
+    this.cover=transitioning&&this.leg?mix(this.fromCover,openingFrame,smooth(0,this.leg.seconds,this.travel)):openingFrame
     const f:Frame={
-      stage:id,watching:watchpoint(p),still:reduced,visit:p.visit,time:this.time,distance:this.distance,train:this.train,action:this.action,
+      cover:this.cover,stage:id,watching:watchpoint(p),still:reduced||(stopped&&!transitioning),visit:p.visit,time:this.time,distance:this.distance,train:this.train,action:this.action,
       layer:id==='slice'?floorAt(this.depth).layer:undefined,metres:floorAt(this.depth).metres,
-      rain:this.rain,pump,gravity,slow:this.slow,tide:this.tide,
+      rain:this.rain,dusk:this.dusk,cloud:this.cloud,pump,gravity,slow:this.slow,tide:this.tide,
       fill:wet?response.fullness:.16,blocked:this.blocked,rise:this.barrier,live,rush,
       sink:id==='pile'?this.action:0,halted:id==='outfall'&&p.acted,
       pond:wet?response.depthMm/1000:0,
@@ -221,7 +246,9 @@ export class Director {
       // discharge changes. Rewinding restores their phase too.
       inletPhase:wet?this.water.inletTotal/(catchment.inlet*catchment.secondsPerSecond):this.time,
     }
-    return {f, moving:!!transitioning||(!this.orbit&&id==='street'&&this.age<11&&!reduced),manual:!!this.orbit}
+    const moving=!!transitioning||(!this.orbit&&id==='street'&&this.age<11&&!reduced)
+    const settling=this.dusk!==(id==='lamp'?1:0)||this.cloud!==(wet?1:0)||(id==='slice'&&this.depth!==p.depth)
+    return {f,moving,manual:!!this.orbit,animate:!stopped||moving||settling}
   }
 
   orbitBy(dx:number,dy:number,factor:number,pan=false) {

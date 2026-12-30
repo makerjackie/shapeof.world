@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { build, group, sign, TAU, seeded, type Workshop, type XYZ } from './workshop'
+import { balustrade, type DetailBands } from './detail'
 import { mark, trace } from './flow'
 import { waterSheet, discharge, PUMPS, SPOUT_Y, OUTLET_Y } from './discharge'
 import { clamp, mix, smooth } from './model'
@@ -45,7 +46,7 @@ function station(c: Workshop) {
   c.rail(52.7, 59.5, 9.68, 9.84, 0xd9a62b)
 }
 
-export function buildOutfall(parent: T.Group) {
+export function buildOutfall(parent: T.Group, detail: DetailBands) {
   const dock = group(parent, 'Tidal river and lift station')
   const rand = seeded(137)
   build(dock, 'Quays', c => {
@@ -54,11 +55,15 @@ export function buildOutfall(parent: T.Group) {
       c.box(x, 4.3, -14.5, .62, 11.5, 49, concrete, 'wall')
       c.box(x, 10.02, -14.5, .96, .3, 49, pale, 'wall')
       for (let z = -37; z < 10; z += 3) {
-        c.box(x, 10.6, z, .07, .9, .07, 0x55636a, 'steel')
         c.box(x - s * .33, 4.2, z, .09, 10.4, .4, 0xb0ab9f, 'wall')
       }
-      for (const y of [10.55, 11.04]) c.rod([x, y, -38.6], [x, y, 9.6], .035, 0x55636a, 'steel', 8)
     }
+    balustrade(detail, dock, true, 48.2, [60.19,10.58,-14.5], [76.31,10.58,-14.5], rail => {
+      for(const x of [60.19,76.31]){
+        for (let i = 0; i <= 16; i++) rail.box(x, 10.6, -38.6 + 48.2*i/16, .07, .9, .07, 0x55636a, 'steel')
+        for (const y of [10.55, 11.04]) rail.rod([x, y, -38.6], [x, y, 9.6], .035, 0x55636a, 'steel', 8)
+      }
+    })
     c.box(68.25, -1.2, -14.5, 15.6, .5, 49, 0x857c6d, 'wall')
     for (let i = 0; i < 60; i++) c.ellipsoid(61.6 + rand() * 13.4, -.9, 9.4 - rand() * 14, .25 + rand() * .5, .2 + rand() * .3, .3 + rand() * .4, [0x7f7769, 0x938a7b, 0x6b665c][i % 3], 'wall')
     // Gravity outlet through the quay, with its flap frame.

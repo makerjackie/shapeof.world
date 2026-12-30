@@ -1,6 +1,8 @@
 import * as T from 'three'
-import { mainsPower, weatherOnGlass } from './architecture-light'
-import { daylight } from './daylight'
+import { mainsPower, overcast, twilight } from './light-cycle'
+import { edgeResolve } from './edge-resolve'
+import { clipLongRuns, DetailBands } from './detail'
+import { daylight, anchorShadows } from './daylight'
 import { casting, trimTrain } from './finish'
 import { LIFT } from './levels'
 import { mark } from './flow'
@@ -17,14 +19,16 @@ import { disposeTree, glowMap, group } from './workshop'
 
 export type Frame = {
   time:number; train:number; distance:number; stage:StepId; watching:StepId; still:boolean; visit:number; layer?:Layer; metres:number
-  action:number; rise:number; pump:number; gravity:number; flow:number; fill:number
-  tide:number; rain:number; pond:number; slow:number; blocked:number; inletPhase:number
+  cover:number; action:number; rise:number; pump:number; gravity:number; flow:number; fill:number
+  tide:number; rain:number; dusk:number; cloud:number; pond:number; slow:number; blocked:number; inletPhase:number
   /** Mains power on this street, the morning rush, settlement, pumps switched off. */
   live:number; rush:number; sink:number; halted:boolean
 }
 
-// These move, or are drawn by a program of their own that cannot cast.
-const restless=/Traffic|Fastback|traffic|Rolling|bus|Vehicle|Waiting at the kerb|rain|water|spray|Water|Aerated|leaves on|Rising flood|glass|window|Windows|LED|Morning sky/
+// Match entire groups. In particular, "water" also occurs in the names
+// Tidewater Avenue and Tidewater Bay, both of which need static shadows.
+const moving = new Set(['Traffic', 'Waiting at the kerb and under the bus canopy', 'Tap handle',
+  'Rising flood barrier', 'Office on piles', 'Line 2', 'Non-return flap', 'Pump impeller', 'Camphor leaves on the grate'])
 
 export function district(canvas:HTMLCanvasElement, mobile:boolean) {
   const renderer = new T.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:'high-performance' })
@@ -32,16 +36,18 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
   renderer.toneMapping=T.NeutralToneMapping
   renderer.toneMappingExposure=1
 
+  const edges=edgeResolve(renderer)
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(26,1,.05,1200)
   const sun=daylight(scene,renderer,mobile), map=glowMap()
+  const bands=new DetailBands()
   const surface=group(scene,'Tidewater Avenue')
-  const street=buildStreet(surface,mobile,camera)
-  const ground=buildGround(scene,mobile)
+  const street=buildStreet(surface,mobile,camera,bands)
+  const ground=buildGround(scene,mobile,bands)
   const metro=buildMetro(scene,surface,map,mobile)
-  const mains=buildMains(scene,surface)
+  const mains=buildMains(scene,surface,bands)
   const river=group(scene,'River and pump house')
-  const outfall=buildOutfall(river)
+  const outfall=buildOutfall(river,bands)
 
   // A bright line across the cut follows the reader down.
   const level=new T.Mesh(new T.PlaneGeometry(EAST-WEST,.16),new T.MeshBasicMaterial({color:0xe04a1b,toneMapped:false,transparent:true,opacity:.95,depthWrite:false}))
@@ -57,11 +63,13 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
     const m=o.material as T.Material
     const lit=m instanceof T.MeshStandardMaterial||m instanceof T.MeshLambertMaterial
     if(lit)o.receiveShadow=true
-    let idle=true
-    for(let a:T.Object3D|null=o;a;a=a.parent)if(restless.test(a.name)||a.name==='Electric multiple unit')idle=false
-    if(idle&&!m.transparent&&!(m instanceof T.MeshBasicMaterial)&&o!==level)o.castShadow=true
+    if(m.transparent || !(lit || o.name==='Curtain wall with recessed rooms'))return
+    for(let a:T.Object3D|null=o;a;a=a.parent)if(moving.has(a.name))return
+    o.castShadow=true
   })
 
+  anchorShadows(scene)
+  clipLongRuns(scene)
   const light=spotlight()
   const named=(name:string,layer:Layer,id?:StepId)=>{
     const part=surface.getObjectByName(name)
@@ -82,6 +90,11 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
   mark(ground.block,'pile'); mark(ground.piles,'pile'); mark(metro.root,'metro'); mark(ground.lining,'metro'); mark(river,'outfall')
 
   let w=1,h=1,dpr=1,visit=-1,last=0,sunk=0
+  // A train or a reflection can enter a shared view long after the first
+  // frame. Queue all the links together, including initially hidden meshes,
+  // and populate the uniform tables while the printed cover is still up.
+  renderer.compile(scene,camera)
+  for(const program of renderer.info.programs ?? [])program.getUniforms()
   sun.shade()
   const ray=new T.Raycaster()
   const uv=new T.Vector2()
@@ -94,32 +107,34 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
     },
     paint(view:View,f:Frame) {
       const {stage,action,time:t}=f
-      const r=aim(camera,view,w,h,stage==='street')
+      const r=aim(camera,view,w,h,f.cover)
       const dt=Math.max(0,Math.min(.1,t-last))
       last=t
       const jump=visit<0
       visit=f.visit
-      const cloud=smooth(.02,.45,f.rain)
-      sun.update(cloud)
-      weatherOnGlass(cloud)
+      overcast.value=f.cloud
+      twilight.value=f.dusk
+      sun.update(f.cloud,f.dusk)
       mainsPower.value=f.live
       light.update(stage,f.layer,f.live,dt||1/60,jump||f.still,f.watching)
       const tap=stage==='tap'?action:0
-      street(t,f.distance,f.rain,f.pond,f.blocked,tap,f.slow,dpr,view[0],Math.max(view[6],view[5]*w/h),f.flow,f.inletPhase)
+      street(t,f.distance,f.rain,f.pond,f.blocked,tap,f.slow,dpr,h*dpr,view[0],Math.max(view[6],view[5]*w/h),f.flow,f.inletPhase)
       if(Math.abs(sunk-f.sink)>.008||jump){
         sunk=f.sink
         // Only static parts cast into the daylight map. The moving
         // frame and its piles receive shadows without invalidating it.
         ground.settle(f.sink)
       }
-      const trainX=metro.update(f.train,f.rise,f.rush)
+      const trainX=metro.update(f.train,f.rise,f.rush,camera,h*dpr)
       const backed=smooth(.90,1,f.fill)*smooth(.004,.03,f.pond)
       mains.update(t,stage,tap,f.flow,f.fill,backed,f.live,f.rush)
       outfall(t,stage,f.tide,f.pump,f.fill,f.gravity,f.halted)
       level.visible=stage==='slice'
       level.position.set((WEST+EAST)/2,LIFT-f.metres,FACE+.12)
       level.scale.y=Math.max(.35,r/150)
+      bands.update(camera,h*dpr)
       renderer.render(scene,camera)
+      edges.draw()
       return {trainX,r}
     },
     pick(clientX:number,clientY:number) {
@@ -132,6 +147,7 @@ export function district(canvas:HTMLCanvasElement, mobile:boolean) {
       return touch?.object.userData.stop as StepId|undefined
     },
     dispose(){
+      edges.dispose()
       sun.dispose()
       patina.dispose()
       disposeTree(scene)

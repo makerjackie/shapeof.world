@@ -66,7 +66,7 @@ function leafPrint() {
   }
   const map = new T.CanvasTexture(sheet)
   map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 2
+  map.anisotropy = 4
   return map
 }
 
@@ -166,7 +166,7 @@ export function greenery(s: Street, mobile: boolean) {
 
   const wind = { value: 0 }
   const material = new T.MeshLambertMaterial({
-    map: leafPrint(), color: 0xf4f6e6, vertexColors: true, alphaTest: .3, side: T.DoubleSide,
+    map: leafPrint(), color: 0xf4f6e6, vertexColors: true, alphaToCoverage: true, alphaTest: .24, side: T.DoubleSide,
   })
   material.onBeforeCompile = shader => {
     shader.uniforms.uWind = wind
