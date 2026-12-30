@@ -9,6 +9,9 @@ uniform vec2 uDancer;
 varying vec3 N, base, local, point;
 varying vec4 surface;
 varying float phase, paint;
+#if defined(USE_INSTANCING) && !defined(SHUTTER) && !defined(BURST)
+  #define BYSTANDERS
+#endif
 mat2 turn(float r) { float c = cos(r), s = sin(r); return mat2(c,s,-s,c); }
 void main() {
   mat4 m = modelMatrix;
@@ -19,7 +22,7 @@ void main() {
     walk = instanceColor.y;
     rock = instanceColor.z;
   #endif
-  #ifdef USE_INSTANCING
+  #ifdef BYSTANDERS
     m = m * instanceMatrix;
     phase = fract(sin(float(gl_InstanceID + 2) * 23.7) * 101.19);
   #else
@@ -28,7 +31,7 @@ void main() {
   vec3 p = position, n = normal;
   float j = finish.w, time = uTime + phase * 12.0;
   float alert = 0.;
-  #ifdef USE_INSTANCING
+  #ifdef BYSTANDERS
     alert = smoothstep(.71, .99, sin(time * 1.28 + phase * 31.));
     walk = max(walk,alert * .48);
   #endif
@@ -46,15 +49,45 @@ void main() {
     float s = j < -4.5 ? 1. : -1.;
     vec3 root = vec3(s * 1.33, 2.48, 1.21);
     p -= root;
+    #ifdef SHUTTER
+      // Integrate a whole wingbeat in a single instanced draw. The denser
+      // samples at both reversals are a consequence of the sinusoidal sweep.
+      float phi = 6.2831853*(float(gl_InstanceID) + .5)/float(SHUTTER);
+      float stroke = sin(phi);
+      float twist = cos(phi);
+      phase = phi;
+      // Undo the resting slope and unfold around the hinge. The chord rolls
+      // at stroke reversal; the stroke plane pitches down into the flight.
+      p.z += .48*s*p.x;
+      n.x -= .48*s*n.z;
+      mat2 openWing = turn(s*1.371);
+      p.xy = openWing*p.xy; n.xy = openWing*n.xy;
+      mat2 chord = turn(-.91*twist+.077*sin(phi*2.));
+      p.yz = chord*p.yz; n.yz = chord*n.yz;
+      mat2 azimuth = turn(s*(.7854*stroke-.149+.04*sin(uTime*8.)));
+      p.xy = azimuth*p.xy; n.xy = azimuth*n.xy;
+      mat2 deviation = turn(s*(.131+.137*sin(phi*2.)+.053*sin(uTime*5.72+phi)));
+      p.xz = deviation*p.xz; n.xz = deviation*n.xz;
+      mat2 cant = turn(-.513+.034*sin(uTime*3.));
+      p.yz = cant*p.yz; n.yz = cant*n.yz;
+    #else
     mat2 spread = turn(s * (uOpen + sin(time * 2.0 + s) * .016 + rock * .022));
     mat2 beat = turn(-.05 * sin(time * 1.43 + s) - abs(rock) * .079);
     p.xy = spread * p.xy; n.xy = spread * n.xy;
     p.yz = beat * p.yz; n.yz = beat * n.yz;
     if (uFlight > .0) {
-      mat2 lift = turn(s * uFlight * (.49 + .51 * sin(uTime * 1445.13 + uExposure)));
+      #ifdef BURST
+        // Expose the same five instants as the flight atlas, in one pass.
+        const float offsets[5] = float[5](0., -.65, -.31, .34, .69);
+        phase = offsets[gl_InstanceID];
+      #else
+        phase = uExposure;
+      #endif
+      mat2 lift = turn(s * uFlight * (.49 + .51 * sin(uTime * 1445.13 + phase)));
       p.xz = lift * p.xz;
       n.xz = lift * n.xz;
     }
+    #endif
     p += root;
   } else if (j < -1.5) {
     float s = sign(p.x);
@@ -65,7 +98,7 @@ void main() {
     p.xy = wag * p.xy; n.xy = wag * n.xy;
     p.z -= .032 * p.y * sin(time * 3.);
   }
-  #ifdef USE_INSTANCING
+  #ifdef BYSTANDERS
     mat2 shift = turn((.055 + alert*.127)*sin(.87*time) + .009*sin(time*2.11));
     p.xy = shift * p.xy; n.xy = shift * n.xy;
     p.y += (.15 + alert*.52)*sin(time*1.63 + phase);
@@ -73,7 +106,7 @@ void main() {
   #endif
   surface = finish;
   point = (m * vec4(p,1.)).xyz;
-  #ifdef USE_INSTANCING
+  #ifdef BYSTANDERS
     vec2 away = m[3].xy - uDancer;
     point.xy += .63 * (1. - smoothstep(3.,10.,length(away))) * away / (length(away)+.5);
   #endif
@@ -171,7 +204,7 @@ void main() {
   c *= mix(vec3(.84,.86,.92),vec3(1.1,1.05,.95),max(0.,direct));
   c *= coat;
   c += vec3(.016,.012,.009);
-  #ifdef USE_INSTANCING
+  #if defined(USE_INSTANCING) && !defined(BURST)
     c *= (.75 + .50 * phase) * (.59 + .41 * smoothstep(-12.,-6.,point.z));
     c.b += phase * .021;
   #endif
@@ -193,6 +226,7 @@ void main() {
 
 const membrane = header + /* glsl */`
 uniform sampler2D uVeins;
+uniform float uTime;
 void main() {
   vec2 uv = surface.xy;
   if (paint>.5 && point.z< -5.4)discard;
@@ -213,12 +247,22 @@ void main() {
   c += (text.b - .5) * .16;
   float a = .217 + .18 * fresnel + sky * .19 + glint * .375 + .08 * (1. - uv.x);
   a = mix(a, .96, line) * (hind ? .73 : 1.);
-  #ifdef USE_INSTANCING
+  #ifdef SHUTTER
+    // Each membrane contributes only its fraction of the exposure. Keep
+    // the costa visible against the sky without clipping to white.
+    float reversal = abs(sin(phase));
+    float flash = .97 + .34*cos(phase-uTime*1445.13);
+    c = mix(c*.705, vec3(.911,.805,.575), .152*reversal);
+    a = (a*2.12+.226)*flash/float(SHUTTER);
+    gl_FragColor = vec4(clamp(c,vec3(.08),vec3(1.,.91,.78)),a);
+  #else
+  #if defined(USE_INSTANCING) && !defined(BURST)
     c *= (.83 + phase * .25);
   #endif
   c += uFlight * (.32 + .16 * sky) * warm * (1. - .77 * line);
-  a *= 1. - uFlight * (abs(uExposure) > .01 ? .77 : .16);
+  a *= 1. - uFlight * (abs(phase) > .01 ? .77 : .16);
   gl_FragColor = vec4(c * uGain, clamp(a,0.,1.));
+  #endif
 }
 `
 

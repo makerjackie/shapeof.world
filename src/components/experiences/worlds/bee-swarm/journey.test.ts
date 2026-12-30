@@ -181,6 +181,19 @@ describe('seven steps', () => {
     expect(departure(0).workers).toBe(1)
     expect(departure(EMPTY)).toMatchObject({ home: 1, sky: 0, entrance: 0, workers: 0, flying: 0, petal: 1 })
   })
+  it('validates each share field, including sparse wall segments and partial votes', () => {
+    const scene = readView({
+      step: 'vote', need: '5.0', best: '2', angle: '-999', metres: 'NaN',
+      steer: '30', time: 'Infinity', wall: 'a', more: 'Dq', end: 'X'.repeat(66),
+      inside: 'yes', votes: '1.2.3', seen: 'not-true',
+    })
+    expect(scene).toMatchObject({
+      shot: 'vote', need: 25, better: 0, site: { bearing: -Math.PI, metres: FIRST.metres },
+      steer: 1, time: 0, trail: 'Dq', revealed: false, shown: false, votes: '',
+    })
+    expect(readView({ step: 'flight', time: '99999' }).time).toBe(EMPTY)
+    expect(readView({ step: 'scout', time: '-8', steer: '-2' })).toMatchObject({ time: 0, steer: -1 })
+  })
   it('round-trips the state of every step and clamps invalid incoming links', () => {
     for (const shot of shots) {
       const view = readView({

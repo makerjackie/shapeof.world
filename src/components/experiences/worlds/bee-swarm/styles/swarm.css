@@ -180,3 +180,49 @@
 @media (prefers-reduced-motion:reduce) {
   .wk:has(.bs-world[data-view='quorum']) .wk-title, .bs-facts > :last-child dd { transition:none; }
 }
+
+/* Keep the short landscape and portrait type scales intact. */
+@container (min-width: 721px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+  .wk:has(.bs-world) .wk-title h1 { font-size:clamp(39px,min(5.5cqw,10.35cqh),110px); }
+  .wk:has(.bs-world) .wk-title:not(.is-opening) { max-width:min(35.5cqw,620px); }
+  .wk:has(.bs-world) .wk-title h2 { font-size:clamp(27px,min(2.94cqw,5.7cqh),50px); line-height:1.21; }
+  .wk:has(.bs-world) .wk-title > p:not(.wk-kicker) { font-size:17px; line-height:1.65; }
+  .wk:has(.bs-world) .wk-hint { font-size:14px; }
+  .wk:has(.bs-world) .wk-title .wk-tabs button { font-size:15px; padding-inline:16px; }
+  .bs-facts { gap:36px; margin-top:17px; text-shadow:0 1px 3px #21170edf,0 1px 9px #170c077a; }
+  .bs-facts dt { font-size:15px; }
+  .bs-facts dd { font-size:clamp(25px,2cqw,31px); white-space:nowrap; }
+  .wk:has(.bs-world[data-view='measure'])::before,
+  .wk:has(.bs-world[data-view='quorum']:not([data-branch]))::before {
+    background:linear-gradient(180deg,#130b0782,transparent 19%,transparent 72%,#100a0785),
+      radial-gradient(64% 71% at 12% 20%,#120b07bb,#1a110952 43%,transparent 77%);
+  }
+}
+
+@container (min-width:721px) and (min-aspect-ratio:9/10) and (min-height:511px) and (max-height:775px) {
+  .wk:has(.bs-world[data-view='dance']) .wk-title { top:calc(var(--wk-top) - 3px); }
+  .wk:has(.bs-world[data-view='vote']) .wk-title:not(.is-opening) { top:var(--wk-top); }
+  .bs-facts { margin-top:8px; gap:26px; }
+  .bs-facts dd { margin-top:1px; }
+}
+
+/* Keep the sun and its bearing line visible between the two readouts. */
+@container (min-width:721px) and (min-aspect-ratio:9/10) and (min-height:511px) and (max-height:745px) {
+  .wk:has(.bs-world[data-view='dance']) .wk-title > p { line-height:1.4; }
+  .bs-facts { width:34cqw; justify-content:space-between; text-shadow:0 1px 3px #15120dfa,0 1px 9px #170c07ce; }
+  .bs-facts dt { color:#fff8e9; }
+  .bs-facts > :last-child { text-align:right; }
+}
+
+@container (min-aspect-ratio:9/10) and (max-aspect-ratio:6/5) and (min-width:721px) {
+  .wk:has(.bs-world) .wk-title.is-opening { max-width:38cqw; }
+  .wk:has(.bs-world) .wk-title h1:lang(zh) { font-size:4.85cqw; }
+  .wk:has(.bs-world) .wk-title h1:lang(en) { font-size:5.25cqw; }
+}
+@container (min-width:721px) and (max-width:950px) and (min-height:511px) and (min-aspect-ratio:9/10) {
+  .wk:has(.bs-world) .wk-title:not(.is-opening) { max-width:39cqw; }
+  .wk:has(.bs-world) .wk-title h2:lang(en) { font-size:3.08cqw; }
+  .wk:has(.bs-world) .wk-title > p:not(.wk-kicker) { line-height:1.42; }
+  .wk:has(.bs-world) .wk-title .wk-tabs button { min-width:54px; padding-inline:8px; }
+  .wk:has(.bs-world[data-sky]) .wk-title { top:calc(var(--wk-top) + 7px); }
+}

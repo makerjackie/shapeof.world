@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { workerLight } from './light'
+import { Flyby } from './flyby'
 import { wingMesh, veinTexture } from './wing'
-import { workerMesh } from './worker'
+import { workerSteps } from './worker'
 import { random, type Pose } from './model'
 import { Followers, type Passenger } from './court'
 import { PATCH_MM, SCOUT_MM } from './layout'
@@ -9,10 +10,10 @@ import { PATCH_MM, SCOUT_MM } from './layout'
 /** With the focus on the dancing scout the uneven surface behind her falls
  * out of focus. Render it separately, then use its mip levels as a blur pyramid. */
 const plane = (span: number) => new T.OrthographicCamera(-span / 2, span / 2, span / 2, -span / 2, 0.1, 120)
-function listeners(light: ReturnType<typeof workerLight>) {
+function listeners(light: Light, geometry: T.BufferGeometry) {
   const n = 45,
     rng = random(893)
-  const body = new T.InstancedMesh(workerMesh('neighbour'), light.body, n)
+  const body = new T.InstancedMesh(geometry, light.body, n)
   const wings = new T.InstancedMesh(wingMesh(false), light.wing, n)
   const at = new T.Object3D()
   for (let i = 0; i < n; i++) {
@@ -55,14 +56,13 @@ const resolution = (px: number, samples = 0) =>
 export type Patch = { field: T.Texture; listeners: T.Texture; scout?: T.Texture }
 
 export class Macro {
-  private veins = veinTexture()
-  private near = workerLight(this.veins)
-  private back = workerLight(this.veins)
-  private detail = workerLight(this.veins)
-  private body = new T.Mesh(workerMesh('scout'), this.near.body)
-  private wings = new T.Mesh(wingMesh(true), this.near.wing)
-  private others = listeners(this.back)
-  private close = this.pupils(this.detail)
+  private near: Light
+  private back: Light
+  private detail: Light
+  private body: T.Mesh
+  private wings: T.InstancedMesh
+  private others: ReturnType<typeof listeners>
+  private close: ReturnType<Macro['pupils']>
   private followers = new Followers()
   private group = new T.Group()
   private plane = plane(PATCH_MM)
@@ -74,7 +74,25 @@ export class Macro {
   private crowd: T.WebGLRenderTarget
   private at = new T.Object3D()
   private movement = new T.Color()
-  constructor(mobile: boolean) {
+  readonly flyby: Flyby
+  static *build(mobile: boolean) {
+    const body = yield* workerSteps('scout')
+    const neighbour = yield* workerSteps('neighbour')
+    const veins = veinTexture()
+    yield
+    return new Macro(mobile, body, neighbour, veins)
+  }
+  private constructor(mobile: boolean, body: T.BufferGeometry, neighbour: T.BufferGeometry, private veins: T.Texture) {
+    this.near = workerLight(veins)
+    this.back = workerLight(veins)
+    this.detail = workerLight(veins)
+    this.body = new T.Mesh(body, this.near.body)
+    this.near.wing.defines = { BURST: 1 }
+    this.wings = new T.InstancedMesh(wingMesh(true), this.near.wing, 5)
+    this.wings.frustumCulled = false
+    this.others = listeners(this.back, neighbour)
+    this.close = this.pupils(this.detail)
+    this.flyby = new Flyby(this.body.geometry, this.others.wings.geometry, this.veins, mobile)
     // Multisample only the scout. Each depth plane has its own blur pyramid.
     this.focus = resolution(mobile ? 504 : 736, 4)
     this.layer = resolution(mobile ? 800 : 1024)
@@ -92,8 +110,25 @@ export class Macro {
     const wings = new T.InstancedMesh(this.others.wings.geometry, light.wing, 20)
     const field = new T.Scene()
     field.add(body, wings)
+    body.setColorAt(0, this.movement)
+    wings.setColorAt(0, this.movement)
     body.frustumCulled = wings.frustumCulled = false
     return { body, wings, field }
+  }
+  prepare(gl: T.WebGLRenderer, crowd: boolean) {
+    // Render targets have a different colour space (and program key)
+    // from the canvas. Compile against the matching attachment.
+    if (crowd) {
+      gl.setRenderTarget(this.layer)
+      gl.compile(this.others.field, this.plane)
+      gl.setRenderTarget(this.crowd)
+      gl.compile(this.close.field, this.plane)
+    } else {
+      gl.initTexture(this.veins)
+      gl.setRenderTarget(this.focus)
+      gl.compile(this.scene, this.camera)
+    }
+    gl.setRenderTarget(null)
   }
   /** The same articulated individual, photographed in three attitudes. */
   scout(gl: T.WebGLRenderer, time: number, angle: number, walk: number, roll: number, waggle = 0, flying = 0, bank = 0) {
@@ -111,19 +146,11 @@ export class Macro {
     u.uRock.value = roll
     u.uFlight.value = flying
     u.uOpen.value = 0.072 + 0.022 * waggle + flying * 1.19
-    u.uExposure.value = 0
+    this.wings.count = flying ? 5 : 1
     gl.setClearColor(0x000000, 0)
     gl.setRenderTarget(this.focus)
     gl.clear()
     gl.render(this.scene, this.camera)
-    if (flying) {
-      this.body.visible = false
-      for (const offset of [-0.65, -0.31, 0.34, 0.69]) {
-        u.uExposure.value = offset
-        gl.render(this.scene, this.camera)
-      }
-      this.body.visible = true
-    }
     gl.setRenderTarget(null)
     return this.focus.texture
   }
@@ -179,6 +206,8 @@ export class Macro {
       group.body.dispose()
       group.wings.dispose()
     }
+    this.wings.dispose()
+    this.flyby.dispose()
     this.near.dispose()
     this.back.dispose()
     this.detail.dispose()

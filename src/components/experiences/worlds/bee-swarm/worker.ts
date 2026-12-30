@@ -6,7 +6,7 @@ export type Detail = 'scout' | 'neighbour'
 
 /** One worker viewed dorsally, face towards +y. Each abdominal tergite has
  * its own rolling lip, pigmentation and row of trailing hairs. */
-function abdomen(skin: Skin, rng: Rand, fine: boolean) {
+function* abdomen(skin: Skin, rng: Rand, fine: boolean) {
   // top edge of a plate, widest radius near this edge, centre height
   const rings = [
     [.26, .60, .06], [-1.10, 1.89, .04], [-2.48, 2.08, -.02], [-3.76, 1.99, -.09],
@@ -31,6 +31,7 @@ function abdomen(skin: Skin, rng: Rand, fine: boolean) {
       return tone(amber, 0x211712, dark, shade)
     }, Surface.Shell, -1)
 
+    yield
     const total = fine ? 1240 : 132
     for (let k = 0; k < total; k++) {
       const u = .5 + (rng() - .5) * .72
@@ -42,13 +43,15 @@ function abdomen(skin: Skin, rng: Rand, fine: boolean) {
       const color = fringe ? tone(0x765638, 0xf3dab0, rng()) : tone(0x422a1f, 0xc18b54, rng())
       skin.seta(p, n, dir.multiplyScalar(length), fine ? .007 : .021, color, -1, fine, fringe)
     }
+    yield
   }
 }
 
 /** A coat is made of tapered, swept guard hairs and a shorter undercoat.
  * Sparse at the centre of the scutum where the cuticle shows through. */
-function coat(skin: Skin, patch: Sample, rng: Rand, count: number, face: boolean, fine: boolean) {
+function* coat(skin: Skin, patch: Sample, rng: Rand, count: number, face: boolean, fine: boolean) {
   for (let i = 0; i < count; i++) {
+    if (i % 830 === 0) yield
     const u = .5 + (rng() - .5) * .69, v = Math.acos(rng() * 1.96 - .98) / PI
     const p = patch(u, v), n = useNormal(patch, u, v)
     const scutum = face ? 0 : Math.exp(-(.95 * p.x ** 2 + 1.2 * (p.y - 2.24) ** 2)) * Math.max(n.z, 0)
@@ -64,7 +67,7 @@ function coat(skin: Skin, patch: Sample, rng: Rand, count: number, face: boolean
   }
 }
 
-function head(skin: Skin, rng: Rand, fine: boolean) {
+function* head(skin: Skin, rng: Rand, fine: boolean) {
   const base = oval(0, 5.12, .02, 1.63, 1.34, 1.43)
   const face: Sample = (u, v) => {
     const p = base(u, v)
@@ -73,8 +76,9 @@ function head(skin: Skin, rng: Rand, fine: boolean) {
     return p
   }
   skin.grid(fine ? 50 : 15, fine ? 32 : 10, face, () => tone(0x2a211a, 0x141317, rng()), Surface.Shell)
-  coat(skin, face, rng, fine ? 3400 : 300, true, fine)
+  yield* coat(skin, face, rng, fine ? 3400 : 300, true, fine)
   for (const s of [-1, 1]) {
+    yield
     const bulge = oval(1.205 * s, 5.16, .37, .592, 1.098, .999, -.28 * s)
     const eye: Sample = (u, v) => {
       const p = bulge(u, v)
@@ -105,7 +109,7 @@ function head(skin: Skin, rng: Rand, fine: boolean) {
   }
 }
 
-function legs(skin: Skin, fine: boolean, rng: Rand) {
+function* legs(skin: Skin, fine: boolean, rng: Rand) {
   // Coxa–trochanter, femur, flattened tibia, basitarsus and segmented foot.
   const knots = [
     [[1, 2.63, -.76], [1.64, 2.71, -.7], [2.64, 3.71, .19], [2.32, 5.16, -1.14], [2.62, 5.98, -1.91], [2.85, 6.86, -2.24]],
@@ -113,6 +117,7 @@ function legs(skin: Skin, fine: boolean, rng: Rand) {
     [[.89, .88, -.91], [1.26, .25, -.69], [2.64, -.29, -.25], [3.62, -2.68, -.88], [3.63, -4.33, -1.73], [4.12, -5.08, -2.24]],
   ]
   for (const s of [-1, 1]) for (const [i, row] of knots.entries()) {
+    yield
     const joint = (s === 1 ? 4 : 1) + i
     const path = row.map(([x, y, z], k) => vec(x * s + (k > 1 ? .11 * Math.sin(k + i) : 0), y + .09 * k * s, z))
     for (let j = 0; j < 5; j++) {
@@ -142,15 +147,25 @@ function legs(skin: Skin, fine: boolean, rng: Rand) {
   }
 }
 
-export function workerMesh(detail: Detail) {
+// The site can pause at a plate, leg or patch of fur. The offline atlas
+// drains exactly the same generator so the random sequence never changes.
+export function* workerSteps(detail: Detail) {
   const skin = new Skin(), fine = detail === 'scout'
   const rng = random(fine ? 6812 : 4015)
-  abdomen(skin, rng, fine)
+  yield* abdomen(skin, rng, fine)
   const thorax = oval(0, 2.02, .04, 1.963, 2.264, 1.883)
   skin.grid(fine ? 56 : 16, fine ? 36 : 12, thorax, (u, v) => tone(0x251b16, 0x88501b, (v - .3) ** 2 + .14 * rng()), Surface.Thorax)
   skin.grid(fine ? 36 : 12, fine ? 18 : 6, oval(0, .65, .96, 1.24, .66, .59), () => tone(0x532b0f), Surface.Thorax)
-  coat(skin, thorax, rng, fine ? 18500 : 1650, false, fine)
-  head(skin, rng, fine)
-  legs(skin, fine, rng)
+  yield* coat(skin, thorax, rng, fine ? 18500 : 1650, false, fine)
+  yield* head(skin, rng, fine)
+  yield* legs(skin, fine, rng)
+  yield
   return skin.mesh()
+}
+
+export function workerMesh(detail: Detail) {
+  const steps = workerSteps(detail)
+  let part = steps.next()
+  while (!part.done) part = steps.next()
+  return part.value
 }

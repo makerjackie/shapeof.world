@@ -26,6 +26,7 @@ import trunk from './art/trunk.webp'
 
 const pictures = { bough, workers, airborne, sun, meadow, oak, bloom, woodland, ancient, cavity, trunk }
 type Asset = keyof typeof pictures
+type Plate = HTMLImageElement | ImageBitmap
 const assets: Record<Shot, Asset[]> = {
   cluster: ['bough'],
   scout: ['sun', 'ancient', 'trunk', 'bloom', 'woodland'],
@@ -88,6 +89,9 @@ class Dissolve {
     this.screen.frustumCulled = false
     this.scene.add(this.screen)
   }
+  prepare(gl: T.WebGLRenderer, camera: T.Camera) {
+    gl.compile(this.scene, camera)
+  }
   hold(gl: T.WebGLRenderer, frame: Frame) {
     this.release()
     const { x, y } = gl.getDrawingBufferSize(new T.Vector2())
@@ -133,13 +137,18 @@ export class Projector {
   private blend = new T.Vector3()
   private mobile = matchMedia('(pointer:coarse)').matches
   private photos = new Map<Asset, T.Texture>()
-  private loader = new T.TextureLoader()
-  private warming = new Set<Asset>()
+  private bitmaps = typeof createImageBitmap === 'function' ? new T.ImageBitmapLoader() : null
+  private loader = new T.ImageLoader()
+  private atlas = new T.Texture()
+  private images = new Map<Asset, Promise<Plate>>()
+  private staged = new Map<Shot, Promise<void>>()
+  private assembling?: Promise<void>
+  private ticket = 0
+  private linked = 0
+  private parallel: KHR_parallel_shader_compile | null
   private preload = 0
   private done = false
-  private loading = false
-  private loadedFlight = false
-  pending = 0
+  pending = false
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -154,9 +163,13 @@ export class Projector {
       alpha: false,
       preserveDrawingBuffer: still,
     }))
+    // Reading three driver logs for *each* successful program can block
+    // the first frame. Still check every link, and read the log on failure.
+    this.parallel = gl.getContext().getExtension('KHR_parallel_shader_compile')
+    gl.debug.checkShaderErrors = !this.parallel
     gl.autoClear = false
     gl.info.autoReset = false
-    const atlas = this.load('workers')
+    const atlas = this.atlas
     this.cluster = new Cluster(atlas, this.mobile)
     this.flying = new Air(atlas, this.mobile, false)
     this.cloud = new Air(atlas, this.mobile, true)
@@ -173,89 +186,143 @@ export class Projector {
       this.petal.mesh,
     )
   }
-  private loaded = () => {
-    this.pending--
-    if (!this.done && this.pending === 0) this.ready()
-  }
-  private load(key: Asset, warm = false) {
-    const cached = this.photos.get(key)
-    if (cached) {
-      // Only the current scene may hold the animation clock. If an image
-      // is already in flight, promote that request instead of issuing two.
-      if (!warm && this.warming.delete(key)) this.pending++
-      return cached
-    }
-    if (warm) this.warming.add(key)
-    else this.pending++
-    const t = this.loader.load(
-      pictures[key],
+  // Stage only the next scene. A jump promotes the existing promise and
+  // only the latest selection may restart the animation clock.
+  prepare(shot: Shot) {
+    window.clearTimeout(this.preload)
+    const ticket = ++this.ticket
+    this.pending = true
+    this.prepareOnce(shot).then(
       () => {
-        if (!this.warming.delete(key)) this.loaded()
+        if (this.done || ticket !== this.ticket) return
+        this.pending = false
+        this.ready()
+        const next = shots[shots.indexOf(shot) + 1]
+        if (!next) return
+        this.preload = window.setTimeout(() => {
+          void this.prepareOnce(next).catch(() => {
+            // A failed speculative request can be retried on selection.
+          })
+        }, 360)
       },
-      undefined,
       () => {
-        if (this.warming.delete(key)) {
-          t.dispose()
-          this.photos.delete(key)
-        } else {
-          this.failure()
-          this.loaded()
-        }
+        if (!this.done && ticket === this.ticket) this.failure()
       },
     )
-    t.flipY = false
-    this.photos.set(key, t)
-    if (key === 'sun') this.backdrop.image('glade', t)
-    if (key === 'bough' || key === 'meadow' || key === 'oak') this.backdrop.image(key, t)
-    return t
+  }
+  private prepareOnce(shot: Shot) {
+    const cached = this.staged.get(shot)
+    if (cached) return cached
+    const job = this.stage(shot).catch((error) => {
+      this.staged.delete(shot)
+      throw error
+    })
+    this.staged.set(shot, job)
+    return job
+  }
+  private pause() {
+    return new Promise<void>((resume) => {
+      if (!this.pending && typeof requestIdleCallback === 'function')
+        requestIdleCallback(() => resume(), { timeout: 48 })
+      else window.setTimeout(resume, this.pending ? 0 : 12)
+    })
   }
   private get(key: Asset) {
     return this.photos.get(key)!
   }
-  prepare(shot: Shot) {
-    window.clearTimeout(this.preload)
-    for (const key of assets[shot]) this.load(key)
-    const next = shots[shots.indexOf(shot) + 1]
-    if (next)
-      this.preload = window.setTimeout(() => {
-        for (const key of assets[next]) this.load(key, true)
-        if (next === 'scout') {
-          // Decode the orchard in the background after the first view.
-          // Build the geometry only if the visitor actually follows the bee.
-          void import('./orchard').catch(() => {})
-          void import('./macro').catch(() => {})
-        }
-      }, 1350)
-    if (!this.loading && ['scout', 'measure', 'dance', 'vote'].includes(shot)) {
-      this.loading = true
-      this.pending++
-      import('./macro')
-        .then(({ Macro }) => {
-          if (!this.done) this.macro = new Macro(this.mobile)
-        })
-        .catch(this.failure)
-        .finally(this.loaded)
+  private decode(key: Asset) {
+    let job = this.images.get(key)
+    if (!job) {
+      // Decode the WebP blob directly, without a synchronous conversion
+      // of a full-size HTML image. Keep straight alpha and a top-left origin.
+      const fallback = () => this.loader.loadAsync(pictures[key])
+      job = this.bitmaps
+        ? this.bitmaps.loadAsync(pictures[key]).catch((error) => {
+            if (this.done) throw error
+            return fallback()
+          })
+        : fallback()
+      this.images.set(key, job)
+      void job.catch(() => this.images.delete(key))
     }
-    if (shot === 'scout' && !this.loadedFlight) {
-      this.loadedFlight = true
-      this.pending++
-      import('./orchard')
-        .then(({ Passage }) => {
-          if (this.done) return
-          this.flight = new Passage(
-            {
-              ancient: this.get('ancient'),
-              trunk: this.get('trunk'),
-              woodland: this.get('woodland'),
-              bloom: this.get('bloom'),
-              sun: this.get('sun'),
-            },
-            this.mobile,
-          )
-          this.flight.resize(framing(this.canvas.clientWidth, this.canvas.clientHeight))
-        })
-        .catch(this.failure)
-        .finally(this.loaded)
+    return job
+  }
+  private async plates(shot: Shot) {
+    const keys: Asset[] = ['workers', ...assets[shot]]
+    const images = await Promise.all(keys.map((key) => this.decode(key)))
+    for (const [i, key] of keys.entries()) {
+      if (this.photos.has(key)) continue
+      // A browser can run several idle callbacks between the same pair
+      // of frames. Admit only one speculative upload in each frame.
+      if (!this.pending) await new Promise(requestAnimationFrame)
+      if (this.done) return
+      if (this.photos.has(key)) continue
+      const t = key === 'workers' ? this.atlas : new T.Texture()
+      t.image = images[i]
+      t.flipY = false
+      t.needsUpdate = true
+      this.gl.initTexture(t)
+      this.photos.set(key, t)
+      if (key === 'sun') this.backdrop.image('glade', t)
+      if (key === 'bough' || key === 'meadow' || key === 'oak') this.backdrop.image(key, t)
+    }
+  }
+  private async build() {
+    const { Macro } = await import('./macro')
+    const steps = Macro.build(this.mobile)
+    while (!this.done) {
+      const until = performance.now() + (this.pending ? 12 : 3)
+      do {
+        const part = steps.next()
+        if (part.done) {
+          this.macro = part.value
+          await this.pause()
+          if (!this.done) this.macro.prepare(this.gl, false)
+          return
+        }
+      } while (performance.now() < until)
+      await this.pause()
+    }
+  }
+  private async stage(shot: Shot) {
+    const { gl, camera } = this
+    const backdrop = this.plates(shot)
+    const route = shot === 'scout' ? import('./orchard') : undefined
+    const model = shot !== 'cluster' && shot !== 'quorum'
+      ? (this.assembling ??= this.build().catch((error) => {
+          this.assembling = undefined
+          throw error
+        }))
+      : undefined
+    const [, , passage] = await Promise.all([backdrop, model, route])
+    if (this.done || shot === 'cluster') return
+    if (!this.pending) await this.pause()
+    if (this.done) return
+    this.dissolve.prepare(gl, camera)
+    if (passage) {
+      this.flight = new passage.Passage(
+        {
+          ancient: this.get('ancient'),
+          trunk: this.get('trunk'),
+          woodland: this.get('woodland'),
+          bloom: this.get('bloom'),
+          sun: this.get('sun'),
+        },
+        this.mobile,
+      )
+      this.flight.resize(framing(this.canvas.clientWidth, this.canvas.clientHeight))
+      if (!this.pending) await this.pause()
+      if (this.done) return
+      this.flight.prepare(gl)
+    }
+    if (shot === 'dance' || shot === 'vote') this.macro!.prepare(gl, true)
+    if (shot === 'measure' || shot === 'vote' || shot === 'quorum') this.hollow.prepare(gl, camera, shot)
+    if (shot === 'quorum') gl.compile(this.q.mesh, camera)
+    if (shot === 'flight') {
+      gl.compile(this.cloud.mesh, camera)
+      gl.compile(this.petal.mesh, camera)
+      this.hollow.prepare(gl, camera, 'quorum')
+      this.macro!.flyby.prepare(gl)
     }
   }
   fit(f: Frame) {
@@ -268,6 +335,22 @@ export class Projector {
     this.dissolve.hold(this.gl, frame)
   }
 
+  private checkLinks() {
+    const { programs } = this.gl.info
+    if (!this.parallel || !programs || this.linked === programs.length) return
+    const api = this.gl.getContext()
+    // Programs live as long as this projector. A speculative compile may
+    // still be running. Never wait for it on the current scene's clock.
+    while (this.linked < programs.length) {
+      const program = programs[this.linked].program as WebGLProgram
+      if (!api.getProgramParameter(program, this.parallel.COMPLETION_STATUS_KHR)) break
+      this.linked++
+      if (!api.getProgramParameter(program, api.LINK_STATUS)) {
+        console.error(api.getProgramInfoLog(program))
+        this.failure()
+      }
+    }
+  }
   draw(e: Exposure) {
     const { frame: f, pan, view: v, time, pose, hand } = e
     const { shot, time: t, site } = v
@@ -329,8 +412,10 @@ export class Projector {
       gl.setRenderTarget(null)
       gl.clear()
       gl.render(this.scene, this.camera)
+      if (leaving && change!.sky > 0) macro!.flyby.render(gl, f, t, pan)
     }
     this.dissolve.overlay(gl, this.camera, e.travel)
+    this.checkLinks()
     if (!this.canvas.style.opacity) this.canvas.style.opacity = '1'
     this.canvas.toggleAttribute('data-waggle', shot === 'dance' && pose.waggle > 0.26)
     film({
@@ -369,6 +454,11 @@ export class Projector {
     this.hollow.dispose()
     this.dissolve.dispose()
     for (const t of this.photos.values()) t.dispose()
+    this.bitmaps?.abort()
+    for (const job of this.images.values())
+      void job.then((image) => {
+        if ('close' in image) image.close()
+      }, () => {})
     this.gl.dispose()
   }
 }

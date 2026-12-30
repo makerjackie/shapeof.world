@@ -218,7 +218,7 @@ void main(){
   // Blades pass the lens quickly, while the horizon barely shifts.
   vec4 old=previous*vec4(uv*2.-1.,z*2.-1.,1.);
   vec2 travel=clamp((old.xy/old.w+1.)*.5-uv,vec2(-.047),vec2(.047))*blur;
-  float blurRadius=clamp(1.89*abs(1.-lensData.z/max(.021,range))-.27,0.,5.5);
+  float blurRadius=clamp((1.89+.46*lensData.w)*abs(1.-lensData.z/max(.021,range))-.27,0.,5.5);
   float level=clamp(.68*log2(1.+length(travel*screen)*.34)+.43*blurRadius,0.,3.92);
   vec3 c=textureLod(orchard,uv,level).rgb*.32;
   c+=textureLod(orchard,uv-travel*.42,level).rgb*.135;
@@ -229,7 +229,11 @@ void main(){
   float shadow=exp(-15.*dot(d-vec2(.048,.083),d-vec2(.048,.083)))*(1.-fly);
   c*=1.-shadow*.91;
   vec4 s=texture2D(scout,vec2(d.x,-d.y)+.5);
-  c=c*(1.-s.a)+s.rgb*(.96+fly*.143);
+  // At the nearest sprays let the foreground pass across the outer
+  // wing tips. The flight corridor keeps her head and thorax in sight.
+  float edge=smoothstep(.21,.47,length(d*vec2(1.,.75)));
+  float cover=(1.-smoothstep(.16,.46,range))*edge*fly*lensData.w;
+  c=mix(c*(1.-s.a)+s.rgb*(.96+fly*.143),c,cover);
   c*=vec3(1.04,1.,.992)*(1.059-.734*dot(uv-.5,uv-.5));
   c+=(hash(gl_FragCoord.xy)-.5)*.014;
   gl_FragColor=vec4(c,1.);
@@ -449,6 +453,12 @@ export class Passage {
       this.landscape.add(new T.Mesh(limb, rough))
     }
   }
+  prepare(gl: T.WebGLRenderer) {
+    gl.setRenderTarget(this.target)
+    gl.compile(this.landscape, this.lens)
+    gl.setRenderTarget(null)
+    gl.compile(this.overlay, this.ortho)
+  }
   resize(f: Frame) {
     const { width, height, portrait } = f
     const ratio = Math.min(this.mobile ? 1.56 : 1.12, Math.sqrt(1510000 / (width * height)))
@@ -482,7 +492,7 @@ export class Passage {
       .multiply(cam.matrixWorld)
       .multiply(cam.projectionMatrixInverse)
     this.ray.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse)
-    u.lensData.value.set(cam.near, cam.far, Math.min(1.61, Math.max(0.06, p.z - HOLLOW_Z)), 0)
+    u.lensData.value.set(cam.near, cam.far, Math.min(1.61, Math.max(0.06, p.z - HOLLOW_Z)), Number(!f.portrait && !f.low))
     u.fly.value = wing
     u.blur.value = still ? 0 : 1
     const landing = smooth((t - 10.56) / 1.24)
@@ -491,8 +501,12 @@ export class Passage {
       (0.506 +
         (steer * 0.107 + 0.031 * Math.sin(t * 2.46) + bank * 0.165) * wing -
         landing * 0.227 * (f.portrait ? 1.38 : 0.86))
-    const y = f.height * (0.614 + (f.portrait ? 0.022 : 0) + Math.sin(t * 3.67) * 0.019 * wing - 0.039 * landing)
-    const size = Math.min(f.height * (0.428 - 0.077 * speed), f.width * (f.portrait ? 0.682 : 0.364))
+    // Track closer on a wide monitor. The square target includes the full
+    // wingspan. The foreshortened body is about two fifths of its height.
+    const close = !f.portrait && !f.low ? 1 - smooth((t - 9.24) / 1.63) : 0
+    const y = f.height * (0.614 + (f.portrait ? 0.022 : 0) + Math.sin(t * 3.67) * 0.019 * wing - 0.039 * landing - .052 * close)
+    const wide = Math.min(f.height * (0.428 - 0.077 * speed), f.width * (f.portrait ? 0.682 : 0.364))
+    const size = wide + close * (Math.min(f.height * (.692 - .075 * speed), f.width * .544) - wide)
     u.bee.value.set(x, y, size * (1 - landing * 0.42), 0)
     u.scout.value = macro.scout(gl, t, bank * 1.63 + landing * 0.344, 0.2, 0, 0, wing, bank)
     gl.setRenderTarget(this.target)

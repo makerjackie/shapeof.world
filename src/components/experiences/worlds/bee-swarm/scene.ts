@@ -1,8 +1,9 @@
+import { haptic } from '~/lib/app-bridge'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { radius } from './cluster'
 import { Caucus } from './court'
 import type { Quorum } from './decision'
-import { departure } from './flight'
+import { departure, LIFT } from './flight'
 import { framing, GROUP_MM, oak, options } from './layout'
 import {
   aim,
@@ -22,6 +23,7 @@ import {
   type Shot,
   type Site,
 } from './model'
+import { nearSound } from './pass'
 import { duration, forward, meeting, stage, type View } from './progress'
 import { Projector } from './projector'
 import { vector } from './route'
@@ -198,7 +200,7 @@ export class Orchard {
     } else if (shot === 'vote') this.swap()
     else {
       const to = forward(shot, need, this.seek?.to ?? time, this.calm)
-      if (this.calm) this.v.time = to
+      if (this.calm) this.advance(to)
       else this.seek = { t: 0, from: time, to }
     }
     this.dirty = true
@@ -207,10 +209,26 @@ export class Orchard {
   threshold(need: Quorum) {
     if (this.v.shot !== 'quorum') return
     this.v.need = need
-    this.v.time = this.calm ? meeting(need, 0).reached : 0
+    this.v.time = 0
+    if (this.calm) this.advance(meeting(need, 0).reached)
     this.seek = null
     this.publish()
     this.wake()
+  }
+  // Fire once as we cross the cue, even when a button advances to a
+  // still. Entering a shared link partway through does not replay it.
+  private advance(time: number) {
+    const { shot, need, time: before } = this.v
+    this.v.time = time
+    if (shot === 'quorum') {
+      const { reached } = meeting(need, time)
+      if (before < reached && time >= reached) haptic('tap', 0.82)
+    }
+    if (shot === 'flight' && before < LIFT && time >= LIFT) haptic('thud', 0.68)
+  }
+  private part(on: boolean) {
+    if (on && !this.hand.on) haptic('tick', 0.52)
+    this.hand.on = on
   }
   private pivot() {
     this.turn = { from: this.current, at: this.now }
@@ -311,7 +329,7 @@ export class Orchard {
     switch (this.v.shot) {
       case 'cluster': {
         const f = (y - anchorY - this.pan.y) / (GROUP_MM * mm)
-        this.hand.on = f >= -0.06 && f <= 1.04 && Math.abs(x - anchorX - this.pan.x) < mm * (radius(f) + 18)
+        this.part(f >= -0.06 && f <= 1.04 && Math.abs(x - anchorX - this.pan.x) < mm * (radius(f) + 18))
         if (this.hand.on) {
           this.hand.x = x
           this.hand.y = y
@@ -377,7 +395,9 @@ export class Orchard {
       if (v.shot === 'vote') this.swap()
       else if (v.shot === 'cluster') {
         const { anchorX, anchorY, mm } = this.frame
-        this.hand = { x: anchorX, y: anchorY + 155 * mm, press: this.hand.press, on: !this.hand.on }
+        this.hand.x = anchorX
+        this.hand.y = anchorY + 155 * mm
+        this.part(!this.hand.on)
       } else if (v.shot === 'measure' && !this.walk.reveal) this.show()
       else if (v.shot === 'scout' || v.shot === 'flight') this.enter(v.shot)
       else return
@@ -419,6 +439,7 @@ export class Orchard {
       if (t < 1) target = interpolatePose(this.turn.from, target, t)
       else this.turn = null
     }
+    if (!still && target.waggle > 0.08 && (target.rocking > 0) !== (this.current.rocking > 0)) haptic('tick', 0.2)
     this.current = target
   }
   private updateWalk(dt: number) {
@@ -447,7 +468,9 @@ export class Orchard {
       this.last = 0
       return
     }
-    const dt = this.last ? clamp((stamp - this.last) / 1000, 0, 0.102) : 0
+    // If the browser skips a refresh, resume where the eye left off.
+    // A single update stays shorter than a half-swing of the abdomen.
+    const dt = this.last ? clamp((stamp - this.last) / 1000, 0, 1 / 30) : 0
     this.last = stamp
     const v = this.v,
       end = duration(v.shot, v.need)
@@ -457,12 +480,9 @@ export class Orchard {
       if (this.seek) {
         const { from, to } = this.seek
         const t = (this.seek.t += dt / 1.32)
-        v.time = mix(from, to, smooth(t))
-        if (t >= 1) {
-          v.time = to
-          this.seek = null
-        }
-      } else if (end && this.travel > 0.46) v.time = clamp(v.time + dt, 0, end)
+        this.advance(t >= 1 ? to : mix(from, to, smooth(t)))
+        if (t >= 1) this.seek = null
+      } else if (end && this.travel > 0.46) this.advance(clamp(v.time + dt, 0, end))
       if (v.shot === 'vote') {
         this.vote.advance(dt)
         if (this.vote.changing && this.now >= this.nextVoteUpdate) this.dirty = true
@@ -505,13 +525,15 @@ export class Orchard {
     const v = shot === 'scout' ? vector(t, steer) : null
     const q = shot === 'quorum' ? meeting(need, t) : null
     const air = shot === 'flight' ? departure(t) : null
+    const flyby = air && !this.calm ? nearSound(this.frame, t) : null
     const close = shot === 'dance' || shot === 'vote'
     this.output.listen({
       shot,
       time: t,
       speed: v?.speed ?? 0,
       wing: v?.wing ?? 0,
-      turn: steer,
+      turn: flyby?.turn ?? steer,
+      sweep: flyby?.sweep ?? 0,
       warmth: q?.heat ?? 0,
       atSwarm: q?.home ?? (shot === 'cluster' || close ? 1 : 0),
       pulse: shot === 'dance' ? this.current.waggle : shot === 'vote' ? 0.16 : 0,

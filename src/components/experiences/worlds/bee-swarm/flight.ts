@@ -4,9 +4,10 @@ import { entrance, type Frame } from './layout'
 import { PI, random, smooth, type Point } from './model'
 
 export const EMPTY = 17.8
+export const LIFT = 0.32
 
 export function departure(t: number) {
-  const release = smooth((t - 0.32) / 4.16)
+  const release = smooth((t - LIFT) / 4.16)
   const wide = smooth((t - 2.41) / 1.36)
   const arrive = smooth((t - 9.31) / 1.52)
   const memory = smooth((t - 12.82) / 1.4)
@@ -39,18 +40,18 @@ function air(mobile: boolean, cloud: boolean) {
     const y = r * Math.sin(a) * stray * (0.84 + 0.23 * Math.sin(4.7 * x)) + 0.5 * x + 0.083 * Math.cos(x * 6)
     const size = (0.72 + 0.49 * rng()) * (0.87 + 0.36 * z) * (cloud && rng() < 0.025 ? 1.51 : 1)
     if (cloud) {
-      const pass = i > count - 17
+      const pass = i > count - 10
       const mid = !pass && i > count * (mobile ? 0.928 : 0.94)
       const layer = pass ? 2 : mid ? 1 : 0
       bees.push({
         x: x * stray,
-        y,
+        y: pass ? (count - i - 5) / 5 + .13 * Math.sin(i) : y,
         z,
         turn: a,
         size: size * (mid ? 1.13 : 1),
         layer,
         tile: Math.floor(rng() * 4) * 4,
-        seed: t,
+        seed: pass ? (count - i) / 10 : t,
         shade: 0.62 + 0.41 * rng(),
         rim: rng(),
       })
@@ -70,24 +71,7 @@ function air(mobile: boolean, cloud: boolean) {
       })
     }
   }
-  if (cloud) {
-    for (let i = 0; i < (mobile ? 35 : 52); i++) {
-      const z = rng()
-      bees.push({
-        x: rng(),
-        y: (rng() - 0.43) * 1.91,
-        z,
-        turn: rng() * 2 * PI,
-        size: 0.59 + 1.31 * z * z,
-        layer: 3,
-        tile: Math.floor(rng() * 4) * 4,
-        seed: rng(),
-        shade: 0.98 + 0.27 * rng(),
-        rim: rng(),
-      })
-    }
-    bees.sort((a, b) => a.layer - b.layer || a.z - b.z)
-  }
+  if (cloud) bees.sort((a, b) => a.layer - b.layer || a.z - b.z)
   return sprites(bees)
 }
 
@@ -106,7 +90,7 @@ void main(){
   vec2 p;
   #ifdef CLOUD
     // Far: swarm envelope. Middle: individual bodies orbit the core.
-    // Near: separate tracks sweep through the edges of the field of view.
+    // The four closest bodies are projected separately from their 3D meshes.
     float depth=slot.y, a=t+seat.w;
     vec2 wave=vec2(.096*cos(a)+.024*sin(a*2.4),.113*sin(a)+.038*cos(t*3.));
     wave.y+=.084*sin(seat.x*4.6+time*.64)+.048*cos(seat.x*7.-time);
@@ -121,38 +105,24 @@ void main(){
       here=here*1.13+vec2(.08*cos(t*1.46),.18*sin(t*.79));
       blur=.035;
     }
-    if(depth>1.5 && depth<2.5) {
-      float pass=fract(time*(.72+.49*look.y)+look.w*179.16);
-      here=vec2(pass*2.47-1.19,.265+.56*seat.y+pass*.811+.06*sin(pass*4.61+t));
-      fade=smoothstep(0.,.131,min(pass,1.-pass));
-      angle=atan(-2.47*field.z,.811*field.w);
-      h=scale*(1.84+2.54*look.w);
+    if(depth>1.5) {
+      float pass=fract(time*(.894+.127*look.w)+look.y*3.333);
+      float bend=.058*sin(pass*4.61+t);
+      here=vec2(pass*2.59-1.25,.465+.435*seat.y+pass*.792+bend);
+      fade=smoothstep(0.,.093,min(pass,1.-pass));
+      angle=atan(-2.59*field.z,(.792+.267*cos(pass*4.61+t))*field.w);
+      h=max(7.2,scale*(3.26+2.32*look.w));
       streak=1.;
-      blur=.113;
+      blur=.088;
     }
     p=field.xy+here*field.zw;
-    if(depth>2.5){
-      float pass=fract((time-3.19)*(.15+.065*look.y)+seat.x);
-      float u=clamp(pass*(2.76+seat.z),0.,1.);
-      float dy=.49*seat.y+.10*sin(u*3.14+seat.w)+.24*(u-.5);
-      // Ease the uppermost foreground passes below the site header.
-      float headroom=.5-63./viewSize.y;
-      if(dy>headroom-.185)dy=headroom-.185*exp(-(dy-headroom+.185)/.185);
-      p=vec2((u-.5)*1.38,dy)*viewSize;
-      fade=smoothstep(.02,.13,min(u,1.-u));
-      float dir=(.238+.314*cos(u*3.14+seat.w))*min(1.,(headroom-dy)/.185);
-      angle=atan(-1.38*viewSize.x,dir*viewSize.y);
-      h=min(viewSize.x*.095,viewSize.y*.073)*look.x;
-      blur=.069+.06*seat.z;
-      fade*=1.-smoothstep(9.32,10.82,time);
-    }
     // A stream of individuals reaches the entrance at different times.
     float home=smoothstep(9.28+1.73*look.y,11.37+1.27*look.y,time);
     if(depth<.5) {
       // When the camera reaches the bark the distant cloud is behind us.
       // Resolve the tail of the procession into separate, curving approaches.
       fade*=1.-smoothstep(8.63+1.04*look.y,10.32+.47*look.y,time);
-    } else if (depth<2.5) {
+    } else {
       float start=8.66+look.y*2.67;
       float path=clamp((time-start)/(1.45+.28*look.w),0.,1.);
       float change=smoothstep(8.73,10.3,time);
@@ -183,7 +153,7 @@ void main(){
     float tile=slot.x+floor(fract(time*9.34+look.y*19.)*4.);
     cell=vec2(mod(tile,4.),floor(tile*.25));
     q=position.xy;
-    q.y-=streak*(1.-position.y)*1.65;
+    q.y-=streak*(1.-position.y)*2.09;
     p+=rotate2(angle)*q*h;
     place(p,tile);
   #else
@@ -216,14 +186,14 @@ void main(){
     float a=.47*tex.a+.53*smoothstep(.076,.481,tex.a);
     if(distanceLayer<.5)a=mix(a,smoothstep(.056,.354,tex.a),.53);
     vec3 c=vec3(.089,.049,.027)+tex.rgb*tint.rgb;
-    if(distanceLayer>2.5){
-      c+=vec3(.33,.234,.115)*smoothstep(.215,.62,abs(q.x));
-      a=mix(tex.a,a,.64);
-    }
-    if(streak>.5 && q.y<-.39){
-      float ghost=exp(-13.*q.x*q.x)*smoothstep(-4.25,-.39,q.y);
-      c=mix(vec3(.447,.265,.103),c,smoothstep(.0,.33,a));
-      a=max(a,ghost*.46);
+    if(streak>0. && q.y<-.28){
+      float tip=smoothstep(-5.1,-.29,q.y);
+      float offset=abs(q.x-.048*pow(1.-tip,2.))/(.514+.486*tip);
+      float tail=exp(-21.*offset*offset)*tip;
+      float glint=exp(-172.*offset*offset)*tip;
+      vec3 trace=mix(vec3(.793,.407,.079),vec3(1.,.81,.387),glint);
+      c=mix(trace,c,smoothstep(.015,.48,a));
+      a=max(a,streak*(.73*tail+.27*glint));
     }
     gl_FragColor=vec4(c,a*tint.a);
   #else

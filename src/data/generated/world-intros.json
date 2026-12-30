@@ -8112,6 +8112,174 @@
         "origin": "ai-prototype"
       }
     },
+    "bee-swarm": {
+      "question": {
+        "zh": "一万只蜂要搬家，谁说了算？",
+        "en": "Ten thousand bees need a home. Who decides?"
+      },
+      "hook": {
+        "zh": "跟着侦察蜂穿过果园，量一量橡树里的洞。回到蜂团，她会把路跳给大家看。",
+        "en": "Follow a scout through an orchard and explore a hollow oak. Back at the swarm, she shows the way with a dance."
+      },
+      "payoff": {
+        "zh": "侦察蜂一起选新家。哪个树洞内外先聚起二三十只侦察蜂，蜂群就准备搬去那里。蜂王也跟着走。",
+        "en": "The scouts choose together. Once about 20 to 30 gather at one hollow, the swarm gets ready to move there. Even the queen follows."
+      },
+      "topicLabel": {
+        "zh": "蜂群选址",
+        "en": "How swarms choose a home"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "看她往哪边跳",
+            "en": "Which way is she dancing?"
+          },
+          "body": {
+            "zh": "在蜂团背阴的一面，往上跳就是朝太阳飞。她往上偏右多少，出发时就从太阳的方向往右偏多少。每趟略有出入，要多看几趟。",
+            "en": "On the shaded side of the swarm, straight up means towards the sun. If she waggles to the right of straight up, turn the same angle to the right of the sun. Watch a few runs. They vary a little."
+          }
+        },
+        {
+          "label": {
+            "zh": "看她摇多久",
+            "en": "How far is it?"
+          },
+          "body": {
+            "zh": "只看她一边直跑一边摇的那段。摇得越久，路越远。这里用采食蜂的实测数据估算时间。换一只蜂或一片地，时间都可能变。",
+            "en": "Time just the straight part of the dance. A longer waggle means a longer flight. We estimated the times from measurements of bees looking for food. They vary from bee to bee and with the landscape."
+          }
+        },
+        {
+          "label": {
+            "zh": "去树洞数蜂",
+            "en": "Count scouts at the hollow"
+          },
+          "body": {
+            "zh": "同一个树洞内外同时聚起二三十只侦察蜂，就可能有蜂飞回去发出笛声，催同伴暖身。这时还可能有蜂在为别处跳舞。实验中只数巢箱外面的蜂，看到的数量会少一些。",
+            "en": "When about 20 to 30 scouts gather in and around a single hollow, some may fly back and make a piping sound. The swarm starts to warm up. Bees may still be dancing for other sites. Experiments that counted only the scouts outside a nest box found fewer bees."
+          }
+        },
+        {
+          "label": {
+            "zh": "早些走，还是再等等？",
+            "en": "Leave early or wait?"
+          },
+          "body": {
+            "zh": "小洞口更受欢迎。侦察蜂会带同伴去看，也会改主意，还会叫别的蜂停下舞步。我们用同一批模拟比较四种等法，看哪种等得短，哪种选错得少。野外的结果会不一样。",
+            "en": "Scouts tend to prefer a small entrance. They bring others to see it. They can change their minds or signal other dancers to stop. We tested four ways to decide when to leave. For each, we tracked waits and mistakes in the same 100 simulations. Real swarms vary."
+          }
+        },
+        {
+          "label": {
+            "zh": "画面与声音",
+            "en": "Images and sound"
+          },
+          "body": {
+            "zh": "背景是电脑生成的。我们做了三维工蜂，放大了近处的蜂，缩短了飞行和暖身时间。蜂声和环境音由 OpenAI Sound 生成，再由我们剪辑调音。这里可以拨开蜂团，遇到真蜂群请保持距离。",
+            "en": "The backgrounds are computer-generated. We built the bees in 3D, enlarged those close to the camera and sped up the flights and warm-up. We edited the bee and orchard sounds generated with OpenAI Sound. You can part the bees here. Keep your distance from a real swarm."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "Seeley（1977），侦察蜂怎样量树洞",
+            "en": "Seeley (1977), Measurement of nest cavity volume by the honey bee"
+          },
+          "url": "https://doi.org/10.1007/BF00361902"
+        },
+        {
+          "label": {
+            "zh": "Seeley 与 Morse（1978），怎样的洞适合筑巢",
+            "en": "Seeley and Morse (1978), Nest site selection by the honey bee"
+          },
+          "url": "https://doi.org/10.1007/BF02224297"
+        },
+        {
+          "label": {
+            "zh": "Seeley 等（2012），停止信号怎样影响选择",
+            "en": "Seeley et al. (2012), Stop signals and cross-inhibition"
+          },
+          "url": "https://doi.org/10.1126/science.1210361"
+        },
+        {
+          "label": {
+            "zh": "Pais 等（2013），两个巢址之间的选择",
+            "en": "Pais et al. (2013), Modelling a choice between two nests"
+          },
+          "url": "https://doi.org/10.1371/journal.pone.0073216"
+        },
+        {
+          "label": {
+            "zh": "Seeley 与 Tautz（2001），鸣管和起飞前的预热",
+            "en": "Seeley and Tautz (2001), Worker piping and warming up for flight"
+          },
+          "url": "https://pubmed.ncbi.nlm.nih.gov/11763965/"
+        },
+        {
+          "label": {
+            "zh": "Seeley（2025），在场的侦察蜂有多少",
+            "en": "Seeley (2025), Consensus or quorum?"
+          },
+          "url": "https://www.beelistener.co.uk/swarms/consensus-or-quorum-by-tom-seeley/"
+        },
+        {
+          "label": {
+            "zh": "Seeley 与 Visscher（2004），侦察蜂怎样知道够数了",
+            "en": "Seeley and Visscher (2004), Quorum sensing during nest-site selection by honeybee swarms"
+          },
+          "url": "https://doi.org/10.1007/s00265-004-0814-5",
+          "note": {
+            "zh": "把侦察蜂分散到五个巢箱，蜂群就晚些开始准备起飞。",
+            "en": "Splitting scouts among five boxes delayed the preparations for flight."
+          }
+        },
+        {
+          "label": {
+            "zh": "Kohl 与 Rutschmann（2021），路程和摇摆时长",
+            "en": "Kohl and Rutschmann (2021), Distance and waggle duration"
+          },
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8029670/",
+          "note": {
+            "zh": "直跑和绕回的时间分别按表 2 计算。",
+            "en": "Table 2 gives separate fits for the waggle run and the return."
+          }
+        },
+        {
+          "label": {
+            "zh": "Landgraf 等（2011），舞步的录像测量",
+            "en": "Landgraf et al. (2011), Measuring the waggle dance on film"
+          },
+          "url": "https://doi.org/10.1371/journal.pone.0021354"
+        },
+        {
+          "label": {
+            "zh": "Tanner 与 Visscher（2010），舞蹈方向的偏差",
+            "en": "Tanner and Visscher (2010), Scatter in honey bee dances"
+          },
+          "url": "https://doi.org/10.1007/s00265-010-0922-3"
+        },
+        {
+          "label": {
+            "zh": "Peters 等（2022），蜂团的形态",
+            "en": "Peters et al. (2022), How swarm clusters change shape"
+          },
+          "url": "https://doi.org/10.1242/jeb.242234"
+        },
+        {
+          "label": {
+            "zh": "Schultz 等（2008），飞行中的蜂群怎样认路",
+            "en": "Schultz et al. (2008), Flight guidance in honeybee swarms"
+          },
+          "url": "https://pubmed.ncbi.nlm.nih.gov/18840663/"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "brain-writing": {
       "question": {
         "zh": "脑机接口怎么把「想写的字」变成屏幕上的字？",

@@ -22,6 +22,7 @@ export type SoundFrame = {
   time: number
   speed: number
   turn: number
+  sweep: number
   pulse: number
   wing: number
   walk: number
@@ -127,7 +128,7 @@ class Soundstage {
     v.source.start(0, offset)
   }
   update(frame: SoundFrame) {
-    const { shot, time, speed, wing, turn, walk, pulse, distance, atSwarm, warmth } = frame
+    const { shot, time, speed, wing, turn, sweep, walk, pulse, distance, atSwarm, warmth } = frame
     if (shot !== this.last?.shot || time + 0.024 < this.last.time) {
       this.fade('pipe')
       this.fade('lift')
@@ -152,21 +153,19 @@ class Soundstage {
       this.fade('mantle')
     }
     const closeness = 1 / (1 + 0.47 * distance)
-    const x = flight ? Math.sin(time * 4.18) : turn
     const pass = flight ? smooth((time - 2.8) / 1.25) * (1 - smooth((time - 9.1) / 2.2)) : 0
-    const sweep = pass * Math.exp(-5.5 * x * x)
     const air = passage ? speed * wing : pass * 0.44
     const walking = hollow ? 0.281 * walk : 0
     const swarm = flight ? (1 - smooth((time - 9.81) / 2.63)) * (0.55 + 0.37 * pass) : atSwarm * (0.76 + 0.18 * warmth)
     this.loop('garden', hollow ? 0.021 : 0.25 - 0.137 * behind, hollow ? 1450 : 9200, 1, -0.23)
     this.loop('wood', hollow ? 0.298 + walking : 0.148 * visit + 0.184 * behind, 2550, 1 + 0.115 * walk, 0.19)
-    this.loop('wind', air * 0.63, 1710 + 6280 * air, 0.754 + 0.466 * air, -turn * 0.38)
+    this.loop('wind', air * 0.63, 1710 + 6280 * air, 0.754 + 0.466 * air, passage ? -turn * 0.38 : 0)
     this.loop(
       'scout',
       passage ? wing * (0.44 + 0.39 * speed) : 0.17 * visit + 0.56 * sweep,
       2610 + speed * 3110,
-      0.89 + 0.22 * speed - 0.099 * pass * x,
-      clamp(x * 0.787, -1, 1),
+      0.89 + 0.22 * speed - 0.099 * pass * turn,
+      clamp(turn * 0.787, -1, 1),
     )
     this.loop('mantle', swarm * closeness, 870 + 1551 * closeness, 1 + 0.082 * warmth, 0.15)
     this.loop('dance', pulse * 0.641, 4360, 1, 0.23)

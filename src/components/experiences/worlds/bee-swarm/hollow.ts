@@ -17,7 +17,7 @@ const common = /* glsl */ `
 uniform sampler2D trunk;
 uniform vec2 screen, pan;
 uniform vec4 place;
-uniform float time, portrait, alpha;
+uniform float time, portrait, alpha, wideView;
 varying vec2 uvTop;
 float square(float x) { return x*x; }
 float sat(float x) { return clamp(x,0.,1.); }
@@ -34,8 +34,26 @@ vec3 finish(vec3 c) {
   return c * (1.054-.52*dot(d,d)) + (hash(gl_FragCoord.xy)-.5)*.012;
 }
 `
+// Follow the sides of the same oak around the opening. The compressed
+// horizontal coordinate approaches the edge of the bark without mirroring
+// another entrance. A second, closer crop catches the finer raised flakes.
+const surround = /* glsl */ `
+vec3 outerBark(vec2 point, float k) {
+  vec2 surface = (point-pan*.46) / (screen.y*(1.54-.39*k));
+  float edge = smoothstep(.294,.837,abs(surface.x));
+  surface.y += .056*sin(surface.x*3.31)+.031*surface.x;
+  vec2 coord = lip+vec2(.47*tanh(surface.x*1.81),.467*tanh(surface.y*2.22));
+  vec2 closer = vec2(.542+.327*abs(surface.x),.521+.582*surface.y);
+  closer.y+=.078*sin(surface.x*3.98+.124);
+  closer.x+=.021*sin(closer.y*5.7)+.036*surface.y;
+  closer.x=.635+.36*(1.-abs(mod((closer.x-.635)/.36,2.)-1.));
+  vec3 timber=textureLod(trunk,coord,.53+edge*1.16).rgb;
+  vec3 ridges=textureLod(trunk,closer,.35+.73*edge).rgb;
+  return mix(timber,ridges*(.76+.49*timber),edge);
+}
+`
 const inside =
-  common +
+  common + surround +
   /* glsl */ `
 uniform sampler2D cavity, stamps, worker;
 uniform vec4 scout;
@@ -90,6 +108,25 @@ void main(){
   float seam = smoothstep(.38,.502,max(abs(p.x),abs(p.y)));
   vec3 c=mix(shade,bark*(.064+.19*reveal)*(1.-.67*end),seam);
   c *= 1.-.84*smoothstep(.87,1.69,r);
+  if(wideView>.5){
+    vec2 wall=uvTop*screen-place.xy;
+    vec3 grain=outerBark(wall,reveal);
+    // Warm spill strongest on the left lip, falling across the grain.
+    // The dark groove separates the exposed cavity from the bark.
+    vec2 outside=vec2((wall.x+place.z*.5)/screen.y,uvTop.y-.435);
+    float bounceOut=exp(-dot(outside,outside)*4.5);
+    float grazed=exp(-square((outside.y-.25*outside.x)/.312));
+    // The boundary follows the pear shape of the cavity, with raised
+    // splinters catching light right into its surrounding groove.
+    vec2 q=abs(p)*vec2(2.04+.29*smoothstep(.0,.44,-p.y),2.02);
+    vec2 q2=q*q;
+    float radius=sqrt(q2.x+q2.y-.58*q2.x*q2.y/(.001+q2.x+q2.y));
+    radius+=.034*(grain.r-timber.r)+.012*sin(24.*p.x+13.*p.y);
+    float edge=smoothstep(.849,1.,radius);
+    float edgeLight=.263+.123*bounceOut+.12*grazed+.061*reveal;
+    vec3 warm=grain*vec3(1.,.85,.683)*(edgeLight+.111*(grain.r-.46));
+    c=mix(shade,warm,edge)*(1.-.43*exp(-square((radius-1.)/.075)));
+  }
   c += vec3(.01,.008,.006);
   // A soft occlusion lobe under the abdomen plus a second shadow cast
   // away from the entrance, both turning with the worker's feet.
@@ -158,7 +195,7 @@ void main(){
 }`
 
 const wait =
-  common +
+  common + surround +
   /* glsl */ `
 void main(){
   vec2 d=(uvTop*screen-place.xy) / vec2(place.z,place.z/1.5);
@@ -173,6 +210,14 @@ void main(){
   vec3 wood=textureLod(trunk,folded,level).rgb;
   wood=mix(wood,textureLod(trunk,outer,3.85).rgb,smoothstep(.38,.668,length(d)));
   wood*=vec3(1.078,1.035,.965)*(1.1-.68*pull);
+  if(wideView>.5){
+    vec2 point=uvTop*screen-place.xy;
+    vec3 grain=outerBark(point,.72);
+    float warm=.53+.206*exp(-square((uvTop.y-.416-.23*d.x)/.33));
+    float falloff=smoothstep(.212,.375,length(d));
+    vec3 ridges=grain*vec3(1.065,.975,.856)*(warm+.18*(grain.r-.42));
+    wood=mix(wood,ridges,falloff);
+  }
   gl_FragColor=vec4(finish(wood),alpha);
 }`
 
@@ -183,6 +228,7 @@ export class Hollow {
     screen: { value: new T.Vector2() },
     pan: { value: new T.Vector2() },
     portrait: { value: 0 },
+    wideView: { value: 0 },
     time: { value: 0 },
     place: { value: new T.Vector4() },
     alpha: { value: 1 },
@@ -217,6 +263,12 @@ export class Hollow {
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 5
   }
+  prepare(gl: T.WebGLRenderer, camera: T.Camera, shot: 'measure' | 'vote' | 'quorum') {
+    const previous = this.mesh.material
+    this.mesh.material = shot === 'measure' ? this.inside : shot === 'vote' ? this.vote : this.outside
+    gl.compile(this.mesh, camera)
+    this.mesh.material = previous
+  }
   set(frame: Frame, time: number, pan: Point, trunk: T.Texture, alpha = 1) {
     const u = this.u
     this.mesh.visible = true
@@ -224,6 +276,7 @@ export class Hollow {
     u.time.value = time
     u.alpha.value = alpha
     u.portrait.value = Number(frame.portrait)
+    u.wideView.value = Number(!frame.portrait && !frame.low)
     u.screen.value.set(frame.width, frame.height)
     u.pan.value.set(pan.x, pan.y)
   }

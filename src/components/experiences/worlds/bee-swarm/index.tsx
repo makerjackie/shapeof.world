@@ -38,17 +38,17 @@ const seconds = [6, 13, 6, 7, 7, 11, 19]
 function Notes({ shot, close }: { shot: Shot; close: () => void }) {
   const tx = useExperienceI18n()
   const explain = {
-    cluster: tx('一万只是这群蜂的大致数量。这里可以拨开表层看里面，遇到真蜂群请保持距离。'),
-    scout: tx('侦察蜂会飞出很远去找住处。这段路缩短了，蜜蜂也放大了。'),
-    measure: tx('这是树洞剖面。走过内壁有助于估计大小，暖光帮你记住走过的地方。升数是这个模型的容积。'),
-    dance: tx('树和太阳只表示方位。看直跑偏离正上方多少，出发时就偏离太阳方向多少。每一趟都略有不同。'),
+    cluster: tx('这团蜂大约有一万只。在这里可以拨开外层看里面，遇到真蜂群请保持距离。'),
+    scout: tx('侦察蜂能飞很远去找新家。这里缩短了路程，也把她放大了。'),
+    measure: tx('侦察蜂沿洞壁走，估摸里面有多大。暖光标出她走过的路。这里把树洞剖开，让你看清它能装多少。'),
+    dance: tx('树和太阳标出方向。她要是往右偏着跳，出发时就从太阳的方向往右偏同样的角度。每趟略有出入，多看几趟。'),
     vote: tx(
-      '研究者用漆点认出侦察蜂。这里用两种颜色标出它们看过的洞，每次对调两个洞口的大小。舞蹈会衰减，另一边的蜂也会发信号让舞者停下。',
+      '研究者用漆点认出每只蜂。这里用颜色标出她看中了哪个洞。洞越好，她跳的圈数越多。支持另一个洞的蜂还会叫她停下。',
     ),
     quorum: tx(
-      '同一个树洞内外同时有约二三十只侦察蜂，就可能有蜂回去鸣管，催同伴预热。这时可能还有蜂在为别处跳舞。换个门槛，比较同一批模拟的快慢和误选次数。等待和预热都加快了。',
+      '同一个树洞内外同时聚起二三十只侦察蜂，就可能有蜂回去发出笛声，催同伴暖身。换个数，用同一组模拟比一比要等多久、选错几次。这里加快了等待和暖身的过程。',
     ),
-    flight: tx('实际起飞约需一分钟。这里把时间缩短、蜜蜂放大了，短影标出快飞带路的侦察蜂。'),
+    flight: tx('整团蜂飞起来大约要一分钟。这里加快了起飞，放大了近处的蜂。短短的金色尾迹帮你认出带路的侦察蜂。'),
   }
   return (
     <Card title={tx('画面里的细节')} onClose={close} closeLabel={tx('关闭')}>
@@ -71,21 +71,23 @@ function QuorumStory({ view, choose }: { view: View; choose: (n: Quorum) => void
     .replace('{errors}', String(stats.errors))
   const title =
     heat > 0
-      ? tx('笛声响，蜂团热起来了')
+      ? tx('笛声响，蜂团暖起来了')
       : home > 0.1
         ? tx('回蜂团报信')
         : count === need
           ? tx('够数了')
-          : count === 1
-            ? tx('洞口来了第一只蜂')
-            : tx('洞口内外有 {n} 只蜂').replace('{n}', String(count))
+          : count === 0
+            ? tx('等几只蜂再出发？')
+            : count === 1
+              ? tx('洞口来了第一只蜂')
+              : tx('树洞内外有 {n} 只蜂').replace('{n}', String(count))
   return (
     <WorldTitle
       title={title}
       text={sentence}
       more={
         <Tabs
-          label={tx('凑够几只才出发')}
+          label={tx('等到几只再出发')}
           value={String(need)}
           tabs={THRESHOLDS.map((n) => ({ id: String(n), label: n + ' ' + tx('只') }))}
           onChange={(n) => choose(Number(n) as Quorum)}
@@ -131,7 +133,7 @@ function Story({ view, choose }: { view: View; choose: (n: Quorum) => void }) {
         <WorldTitle
           key="cavity"
           title={tx('这里能装下约 {n} 升').replace('{n}', String(LITRES))}
-          text={tx('侦察蜂偏爱离地高、洞口小而朝南的树洞。')}
+          text={tx('她们偏爱高处的树洞，洞口小，最好朝南。')}
         />
       ) : (
         <WorldTitle title={tx('树洞里有多大？')} text={tx('拖着她沿洞壁走一圈。')} />
@@ -140,18 +142,18 @@ function Story({ view, choose }: { view: View; choose: (n: Quorum) => void }) {
       return (
         <>
           <WorldTitle
-            title={tx('拖动树，看它怎么跳')}
-            text={tx('向上直跑，就朝太阳飞。摇得越久，树洞越远。')}
+            title={tx('拖动树，看她怎么跳')}
+            text={tx('往上跳，就朝太阳飞。摇得越久，树洞越远。')}
             more={
               <dl className="bs-facts">
                 <div>
-                  <dt>{tx('树洞距离')}</dt>
+                  <dt>{tx('树洞有多远')}</dt>
                   <dd>
                     {site.metres} {tx('米')}
                   </dd>
                 </div>
                 <div>
-                  <dt>{tx('摇摆时长')}</dt>
+                  <dt>{tx('摇了多久')}</dt>
                   <dd>
                     {tx('约')} {timing(site.metres).waggle.toFixed(1)} {tx('秒')}
                   </dd>
@@ -163,26 +165,26 @@ function Story({ view, choose }: { view: View; choose: (n: Quorum) => void }) {
         </>
       )
     case 'vote':
-      return <WorldTitle title={tx('哪个洞让她跳得更久？')} text={tx('点树洞，对调洞口大小。看哪种漆点慢慢多起来。')} />
+      return <WorldTitle title={tx('哪个洞让她多跳几圈？')} text={tx('点树洞，对调洞口大小。哪种漆点多了？')} />
     case 'quorum':
       return (
         <>
           <QuorumStory view={view} choose={choose} />
           <Hint>
-            {meeting(view.need, t).home > 0.36 ? tx('这时还可能有蜂在为别处跳舞') : tx('只数同时在这个树洞的侦察蜂')}
+            {meeting(view.need, t).home > 0.36 ? tx('还可能有蜂为别处跳舞') : tx('只数此刻在这个树洞的侦察蜂')}
           </Hint>
         </>
       )
     case 'flight': {
-      if (t < 3.51) return <WorldTitle title={tx('一万只蜂一起松开了')} text={tx('从蜂团边缘开始，一层一层飞起来。')} />
+      if (t < 3.51) return <WorldTitle title={tx('蜂团松开了')} text={tx('从蜂团边缘开始，一层一层飞起来。')} />
       if (t < 9.79)
         return (
           <>
-            <WorldTitle key="sky" title={tx('带路的蜂飞得快')} text={tx('看蜂云上方，侦察蜂正朝新家飞快掠过。')} />
+            <WorldTitle key="sky" title={tx('带路的蜂飞得快')} text={tx('看蜂云上方，侦察蜂正朝新家掠过。')} />
             <Hint>{tx('蜜蜂放大了')}</Hint>
           </>
         )
-      if (t < 13.27) return <WorldTitle key="oak" title={tx('新家到了')} text={tx('跟着侦察蜂，一只只飞进树洞。')} />
+      if (t < 13.27) return <WorldTitle key="oak" title={tx('新家到了')} text={tx('她们跟着侦察蜂，一只只飞进树洞。')} />
       return (
         <WorldTitle
           key="empty"
@@ -195,8 +197,8 @@ function Story({ view, choose }: { view: View; choose: (n: Quorum) => void }) {
 }
 
 function BeeSwarm({ controls }: { controls: ExperienceControls }) {
-  const tx = useExperienceI18n(),
-    incoming = useIncomingShareState()
+  const tx = useExperienceI18n()
+  const incoming = useIncomingShareState()
   const [view, setView] = useState(() => readView(incoming))
   const [broken, setBroken] = useState(false)
   const [notes, setNotes] = useState(false)
