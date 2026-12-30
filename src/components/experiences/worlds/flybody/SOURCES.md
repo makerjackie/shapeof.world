@@ -18,7 +18,6 @@
 - `model.ts` 的 `TAKEOFF` 为上述 JEB 图 7 红色均值曲线的近似读数。按坐标轴刻度读取线条中心，离地前后有重叠的位移曲线参考同图速度和两侧趋势估读。以中足跗节最后接触为 0 ms，从开始蹬地的姿态算位移和转角。图中已统一滚转与偏航的首动符号，演示按来向镜像，不能据此推断单只果蝇的滚转方向。分点间线性插值，到离地后 10 ms。以最初 2 ms 的水平、竖直变化量合成，约 0.474 m/s，与文中图 8A 所述 0.48 ± 0.01 m/s 量级相符。未追踪同一只动物的整套动作。
 - 慢放计时从 −4.33 ms 到 +2.72 ms，其中 −2.66 ms 首次下压翅膀。300 倍是播放设置，3.33 ms 的伸腿在屏幕上占 999 ms。手势调整姿态、个别足的放开次序、缩腿、翅膀由折叠到展开的幅度和停帧选择均为动画设计。原速开场在手影出现约 215 ms 时起跳，离开视野后的返回是为了再试，未套用起跳数据。没有计算肌力或求解空气动力学。
 - 翼的角度来自 Fry、Sayaman 与 Dickinson，2005，[The aerodynamics of hovering flight in Drosophila](https://doi.org/10.1242/jeb.01612)，[Caltech 全文](https://authors.library.caltech.edu/records/1t77q-80135)，图 1C、2、4A 和表 1。6 只自由悬停果蝇均值为 218 ± 7 Hz、振幅 140 ± 10°（标准差）。`WING` 按 1/20 周期读图 4A 实线的划动、偏离和转翅角，首尾循环，读得振幅约 143°。前缘朝上对应转翅角 0°，模型平置的零位需补偿 −90°。以图 2 所示相对体轴倾斜 45° 的平面为参考。将悬停波形按前三拍的逃生频率重定时是近似。翅尖有上下偏离和换向翻转，轨迹随动作而变。
-- 声音由 Web Audio 合成。原速起跳的基频按上文首三拍 277 Hz、之后 218 Hz 切换，音色、声像和固定增益的厨房底噪为设计。慢放 300 倍后基频不足 1 Hz，省去这段翅声。未使用录音或音乐。
 - 平衡棒是特化的后翅，参与对旋转的快速反馈。未找到可支持「去掉任何一侧就一定原地打转」的普适结论。见 Dickinson，1999，[Haltere-mediated equilibrium reflexes of the fruit fly](https://pmc.ncbi.nlm.nih.gov/articles/PMC1692594/) 和 Sherman & Dickinson，2003，[视觉与平衡棒反射的比较](https://pubmed.ncbi.nlm.nih.gov/12477899/)。
 
 ## 眼、翅与身体
@@ -33,14 +32,40 @@
 - 全脑数字来自 Dorkenwald 等，2024，Nature，[Neuronal wiring diagram of an adult brain](https://www.nature.com/articles/s41586-024-07558-y)。论文重建一只成年雌性黑腹果蝇脑内的 139,255 个神经元及约 5 × 10⁷ 个化学突触。[FlyWire 数据条款](https://home.flywire.ai/guidelines) 标明公开发布数据为 CC BY-NC 4.0。这里只引用论文统计，未使用其模型、图像、坐标或连线。未用芝麻作尺寸比较。
 - 现场线条来自 [MaleCNS v1.0 下载页](https://male-cns.janelia.org/download/) 的雄性标本，[版本日期](https://male-cns.janelia.org/release/) 2026-06-08。沿用旧版同一数据集注释中的 body ID，按视叶局部、视觉投射、中枢、下行四组作展示抽样，分别 396、208、542、54 个，共 1,200 个。分组用于抽样和着色，不代表各类真实比例。ID 固定在 `scripts/flybody/neurons.json`。
 - 逐个获取原始 [骨架二进制文件示例](https://storage.googleapis.com/flyem-male-cns/v1.0/segmentation/skeletons-malecns/skeletons-precomputed/11180)，文件名为对应 body ID。坐标从 nm 转为 μm，保留 z 小于 384 μm 的头部路径及少量下行起段。长枝优先，除主干外，长度小于 5 μm 或已取足 115 个点时不再新增分支。折线简化容差 1.18 μm，量化步长 0.8 μm，保留 99,650 段。分枝起点保留源位置，附近主干在简化后可能略有偏差。没有在不同细胞之间补线。
-- 图中每条线是一个细胞的简化骨架，亮度和颜色用于分辨前后。和雌性身体的摆放是示意对齐。这里没有标出突触或模拟放电，也没有将这只雄性的样本算入雌性全脑统计。
+- 第五幕里每条线是一个细胞的简化骨架，亮度和颜色用于分辨前后。和雌性身体的摆放是示意对齐。这里没有标出突触或模拟放电，也没有将这只雄性的样本算入雌性全脑统计。
+
+## 从复眼到中足
+
+| 问题 | 核实结果与演示取舍 | 出处 |
+| --- | --- | --- |
+| 能把世界看成慢动作吗 | 光线充足时感光细胞能响应更快的明暗变化。细胞的频率响应、行为测得的闪光融合阈值和人对时间的感觉各有定义。黑腹果蝇的数据不能用其他高速飞行蝇种替代。视野的两种回放取同一厨房、同一手形、同一条约 0.365 秒的路径。果蝇视图放慢 7 倍，取 18 个手影位置，约 730 个方向分区采光（以六角格密度 634 ÷ √0.75 估计，边缘有半格）。以上均为演示参数，不代表它看见 18 帧，或视觉比人快 7 倍。 | [Juusola 与 Hardie 的感光适应实验](https://pmc.ncbi.nlm.nih.gov/articles/PMC2232470/)，[不同蝇种的感光响应带宽](https://pmc.ncbi.nlm.nih.gov/articles/PMC4919358/)，[Webvision 时间分辨率](https://www.ncbi.nlm.nih.gov/books/NBK11559/) |
+| 哪类视觉输入 | 取与移动暗边有关的 OFF 通路。T5 接收包括 Tm1 在内的多种输入。LPLC2 在不同方向的运动层整合逼近信息，投射到巨纤维。选择一条上游路线展示，不等于沿着一个小眼就能感知完整逼近事件。 | [Shinomiya 等，2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4031294/)，[Klapoetke 等，2017，Nature](https://www.nature.com/articles/nature24626)，[Ache 等，2019](https://pubmed.ncbi.nlm.nih.gov/30827912/) |
+| 亮线通到哪里 | 左右巨纤维从脑下行到胸部，和中足跳肌运动神经元有直接联系。传递含电和化学成分。图中只画到真实骨架末端，动画中的腿由骨骼模型驱动，巨纤维没有伸到脚尖或腹部。 | [GF 与 TTMn 的连接](https://pubmed.ncbi.nlm.nih.gov/10531442/)，[MaleCNS 下载和坐标定义](https://male-cns.janelia.org/download/) |
+| 两个读数从哪里起算 | 同一组头部固定实验，以巨纤维的一次放电为零点。中足伸展平均在 0.9 ± 0.2 ms 后，开始飞行平均在 2.0 ± 0.1 ms 后。5 只果蝇的 27 次试验。两数是相对同一个起点的延迟，不能相加。这里的第二个读数指飞行动作起始，不能当成自由飞行离地测量。 | von Reyn 等，2014，[正文、图 4a、c](https://www.janelia.org/sites/default/files/Library/nn.3741.pdf)，[DOI](https://doi.org/10.1038/nn.3741) |
+| 为什么有的线旁没有毫秒 | 没有找到同一刺激和同一动物中从光感受到 LPLC2 再到巨纤维的逐站实测延迟。亮点显示先后，未补造数值。巨纤维放电后两个标志时刻按 900 倍慢放分开，表演姿态沿用另一项自由起跳研究的曲线，在两个标志之间重定时。放电前 2.66 秒、飞行动作开始后的定格过程均是叙事时间。 | [von Reyn 等，图 4、5](https://www.janelia.org/sites/default/files/Library/nn.3741.pdf)，[Card 与 Dickinson，图 7](https://doi.org/10.1242/jeb.012682) |
+
+### 核对雄性标本的路径
+
+- [MaleCNS v1.0 数据说明](https://male-cns.janelia.org/download/)，[细胞注释](https://storage.googleapis.com/flyem-male-cns/v1.0/connectome-data/flat-connectome/body-annotations-male-cns-v1.0-minconf-0.5.feather) 与 [已追踪细胞有向连接权重表](https://storage.googleapis.com/flyem-male-cns/v1.0/connectome-data/flat-connectome/connectome-weights-male-cns-v1.0-minconf-0.5-traced-only.feather)。两表的 SHA-256 和英文署名见[数据旁说明](../../../../../public/assets/worlds/flybody/neural/SOURCES.md)。数据按 CC BY 4.0 使用。
+- 用 bodyId 关联注释，按 instance 的侧别和 status 核对。取同侧且每一跳权重至少 2 的有向链，顺序为 R1–R6 → L2 → Tm1 → T5（a、b、c、d 之一）→ LPLC2 → DNp01（GF）→ TTMn。按 L2 的两列 assignedOlHex 坐标分散取样，偏好各段权重较高、前五个细胞互不重复的路径。每侧保留 12 条。精确编号、权重和列号在 [circuit.json](../../../../../scripts/flybody/circuit.json) 中。重新扫描原表逐一核对了全部 124 个不同的细胞和 122 对不同的有向连接。六段表中权重范围依次为 3–78、55–165、6–20、4–18、12–64、20–70。权重不表示毫秒、导电率或放电概率。
+- 解剖右侧 [DNp01(GF)_R 10001](https://storage.googleapis.com/flyem-male-cns/v1.0/segmentation/skeletons-malecns/skeletons-precomputed/10001) → TTMn_R 800146，表中权重 70。左侧 [DNp01(GF)_L 10010](https://storage.googleapis.com/flyem-male-cns/v1.0/segmentation/skeletons-malecns/skeletons-precomputed/10010) → TTMn_L 804642，权重 20。两根巨纤维分别保留 2,975 和 3,312 个节点，两根运动神经元分别保留 1,596 和 1,205 个节点。均保留所有原始边。视觉段仅保留各细胞最大连通树，裁去部分短于 1.25 μm 的非主干末梢。共 80,057 个点，量化步长 0.125 μm。
+- [转换脚本](../../../../../scripts/flybody/circuit.mjs) 保留坐标和父子关系。脑内对齐取与脑图相同的坐标原点，颈胸段连续配准到另一只雌性身体，线宽、色彩、显隐和透视均为示意。点击坐标映射到邻近的感光细胞样本。传递用相邻细胞树的邻近点作为视觉交接点，没有使用逐突触坐标。沿所选侧的视觉输入显示到达顺序，再并列点亮左右两条真实下行通路。双侧同时点亮属于演示，不声称单个感光细胞能同时触发两根巨纤维。
+
+## 飞行、反应与声音
+
+- [Dickinson 与 Götz，The wake dynamics and flight forces of the fruit fly](https://authors.library.caltech.edu/records/myzbd-r0604) 在系留果蝇观察到下划和腹侧翻面时的涡量脱落。每拍用与翅膜同一翼尖、转轴和角度曲线，取至归一化相位约 0.55 的轨迹卷出光丝。转向前后的闭合细线表示翅尖整拍路径。慢放时光丝随下划逐段生成，脱落时记住身体朝向，身体随后旋转不会带着已脱落的光丝一起转。没有根据回划另造第二次同等脱涡。丝的条数、卷曲与下移速度为示意，未求解流场、涡强和尾涡在腹部的合并。立体轨迹随视角会呈交叉或弧线，不强行约束成平面正八字。播放速度从 1/360 到原速，原速时以扫过的面表示运动模糊。
+- [Dickinson，1999，平衡反射](https://pmc.ncbi.nlm.nih.gov/articles/PMC1692594/)，[平衡棒输入与飞行中的纠偏](https://pubmed.ncbi.nlm.nih.gov/26113141/)，[平衡棒同步的作用](https://pmc.ncbi.nlm.nih.gov/articles/PMC11338569/)。平衡棒与前翅同频摆动，感受旋转，参与稳定飞行。这里只以明显旋转说明反馈受损的可能后果，单侧失衡角度、转速和复位效果均为示意。
+- 反应测试等候 1.10 至 2.55 秒，手影首次绘制帧开始计时，取三次有效输入中最小的整毫秒数。提前触碰重抽，后台和暂停不结算。显示和输入延迟未校准。时间线从同一零点按比例排两个区间。果蝇用快跳阈值模型的 30.1 ms，显示约 30 ms，用户从画出手影到点击。两者任务、刺激、起算点不同，不等同于人和果蝇神经传导速度之比。回落和搓前足由关节动画表现。
+- 本项目使用 Codex Sound 的 generate-audio 为这次演示生成厨房、振翅和触碰原始声音。单独的挥手生成未成功，挥手声在已生成的气流和轻擦声上剪辑、滤波和混合。无外部录音、采样库、配乐。AAC 封装 m4a 共 252,069 字节。厨房循环交叠首尾、固定增益，16.25 s，−33.4 LUFS，LRA 0.5 LU。挥手、轻触、振翅的独立文件解码采样峰值分别为 −9.43、−9.11、−9.28 dBFS。响度按 FFmpeg ebur128 和解码浮点样本核对。数值指素材，现场音量还随远近、慢放、静音和设备而变。
+- 取振翅声的稳定谐波作相位参照，重采样至半秒 109 拍，基频 218 Hz，较强的二次谐波 436 Hz。原速起跳开头 3 拍改到 277 Hz，随后恢复 218 Hz。第四幕按时间比例连续调播放率。过慢时基频低于听觉下限，不另叠加伪造的高音。独立的起飞慢镜只听到蹬地声。频率参考见上述两篇 JEB 论文，音色是生成素材，未用它测量真实果蝇。
 
 ## 许可和复现
 
 | 文件 | 来源、许可和修改 |
 | --- | --- |
 | `art/cuticle.bin`、`art/limbs.bin`，以及开场截图中的身体 | HHMI Janelia Research Campus、Google DeepMind，[TuragaLab/flybody 的固定版原始网格及 MJCF](https://github.com/TuragaLab/flybody/tree/d015e9bfe441bd90ae431bac24c55cb74bdbce26/flybody/fruitfly/assets)，[Apache 2.0](https://github.com/TuragaLab/flybody/blob/d015e9bfe441bd90ae431bac24c55cb74bdbce26/LICENSE)，[随附许可](../../../../../public/assets/worlds/flybody/LICENSE)。2026-12-30 由世界的形状重新变换坐标、焊接顶点、简化、烘焙遮蔽并做 meshopt 压缩。镜像配对部件，自建外观、足部逆运动学和翅膜弧度。未引入另行授权的 Figshare 资源或训练权重。 |
-| `art/optic.bin`、`art/central.bin`、`scripts/flybody/neurons.json` | FlyEM Project Team, HHMI Janelia Research Campus · University of Cambridge Department of Zoology · MRC Laboratory of Molecular Biology · Google Research。MaleCNS v1.0，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，[随附许可](../../../../../public/assets/worlds/flybody/neural/LICENSE.txt)。2026-12-30 由世界的形状按上文裁切、简化和着色。画面信息里另有署名。 |
-| `art/kitchen.webp`、桃面网格、手影、材质和光照 | 本项目原创，背景用自写薄透镜光线追踪器离线绘制，前景由 WebGL 实时生成。没有外部贴图、环境图或摄影素材。 |
+| `art/optic.bin`、`art/central.bin`、`art/circuit.bin`、`scripts/flybody/neurons.json`、`scripts/flybody/circuit.json` | FlyEM Project Team, HHMI Janelia Research Campus · University of Cambridge Department of Zoology · MRC Laboratory of Molecular Biology · Google Research。MaleCNS v1.0，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，[随附许可](../../../../../public/assets/worlds/flybody/neural/LICENSE.txt)。2026-12-30 由世界的形状按上文裁切、简化和着色。画面信息里另有署名。 |
+| `art/kitchen.webp`、`art/window.webp`、桃面网格、手影、材质和光照 | 本项目原创，背景用自写薄透镜光线追踪器离线绘制，前景由 WebGL 实时生成。没有外部贴图、环境图或摄影素材。 |
+| `art/kitchen.m4a`、`art/palm.m4a`、`art/touch.m4a`、`art/flight.m4a` | 为本项目使用 Codex Sound 生成并自行剪辑、混音，按仓库原创内容条款随项目分发。未混入第三方录音。 |
 
-第三方资产各自保留原许可，未声称原作者为本演示背书。新建代码和原创内容遵循仓库 [LICENSING.md](../../../../../LICENSING.md)。从仓库根目录运行 `node scripts/flybody/fly.mjs` 和 `node scripts/flybody/brain.mjs` 可重建模型与神经骨架。背景生成命令见 `scripts/flybody/kitchen.cpp` 文件头。上游下载只在制备阶段发生，原始缓存保存在被忽略的 `out/`。
+第三方资产各自保留原许可，未声称原作者为本演示背书。新建代码和原创内容遵循仓库 [LICENSING.md](../../../../../LICENSING.md)。从仓库根目录运行 `node scripts/flybody/fly.mjs`、`node scripts/flybody/brain.mjs` 和 `node scripts/flybody/circuit.mjs` 可重建模型与神经骨架。背景生成命令见 `scripts/flybody/kitchen.cpp` 文件头。上游下载只在制备阶段发生，原始缓存保存在被忽略的 `out/`。

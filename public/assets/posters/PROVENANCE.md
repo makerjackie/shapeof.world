@@ -108,12 +108,12 @@ source record in `DATA_SOURCES.md`, not the poster itself.
 
 The live WebGL scene was captured without text or controls in desktop and portrait compositions. The catalogue and social images are crops and resizes of the desktop view. Peach, kitchen, optical effects, materials and animation were made for Shape of the World. The body retains the Apache-2.0 terms of HHMI Janelia Research Campus and Google DeepMind's flybody. See the [modification notice](../worlds/flybody/SOURCES.md). These images show a model on a peach.
 
-- `flybody.webp` · SHA-256 `a0882aac81d735e635b7f5fee1b3de1b7b8db9d16ba637013ff8b28ac86a5cdf`
-- `desktop/flybody.webp` · SHA-256 `4ac3784691b3fc33e4e4446a81a97ab2855daea0e09de84076d7cc93974f614f`
-- `mobile/flybody.webp` · SHA-256 `327ff90deb9a5a048ea4504e4368c4ae5a3ee159c9ae30ec5a2329b2c6602cdb`
-- `thumb/flybody.webp` · SHA-256 `24bd470eca51d7ad1133a3e2e5aa3a058b7e95523e4b2643319d37f709bf0bbc`
-- `orb/flybody.webp` · SHA-256 `e172a205d5f1cbcf89838a99bab9d971e414e2681bf9554b0131813eac3d5cd3`
-- `social/flybody.jpg` · SHA-256 `d91a9c1429b1cab173a45e6da4d7b9ed0dbaaeb1bb55755dacf959013c3b84c3`
+- `flybody.webp` · SHA-256 `11244629b898c8d83a7620842c6aad5c6d460cfc2197f041e081a2c5fc071509`
+- `desktop/flybody.webp` · SHA-256 `8defd9353e40351292fb58f5ef892a0a0f6dd0918cf7edbeb368b6cf50e58e53`
+- `mobile/flybody.webp` · SHA-256 `a0d55de1942bedc604f4343f2547054d941710d21173b82b6fbcca97bfdfed0b`
+- `thumb/flybody.webp` · SHA-256 `f0b3b6139ce0b1f58c123e4816420b97fd67a392699cbfe0337a43a74beeffa6`
+- `orb/flybody.webp` · SHA-256 `b46f1f6d79b3b5086dec07496594ef123717f9ff9a5f1ec188bc7e4ea1a720b3`
+- `social/flybody.jpg` · SHA-256 `32622d2058468ff6f8a18580db73d0db394e22601e6fc3b879960a589bf530c9`
 
 ## Solar System Simulator renderer captures — 13 September 2026
 

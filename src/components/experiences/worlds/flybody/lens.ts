@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { HAND, type Light } from './light'
 import kitchen from './art/kitchen.webp?url'
+import windowImage from './art/window.webp?url'
 
 function fullScreen(fragmentShader: string, uniforms: { [name: string]: T.IUniform }) {
 	const g = new T.BufferGeometry()
@@ -29,6 +30,41 @@ void main(){
   vec3 c=room*vec3(.98,.944,.914);
   c*=1.-vec3(.57,.67,.69)*handShade(.014);
   gl_FragColor=vec4(mix(c,tissue(vUv),smoothstep(.0,.74,reveal)),1.);
+}
+`
+// Looking out from the cornea. Integrate a patch for each direction,
+// darken the rim slightly and sample the same hand in both views.
+const SIGHT =
+	HAND +
+	/* glsl */ `
+varying vec2 vUv;
+uniform sampler2D plate;
+uniform float through, facets;
+void main(){
+  float aspect=uFraming.x/uFraming.y;
+  vec2 size=uFraming.xy/min(uFraming.x,uFraming.y);
+  vec2 uv=(vUv-.5)*size;
+  float field=sqrt(size.x*size.y/634.);
+  vec2 g=uv/field, stepSize=vec2(1.,1.732051);
+  vec2 a=mod(g+.5*stepSize,stepSize)-.5*stepSize;
+  vec2 b=mod(g,stepSize)-.5*stepSize;
+  vec2 d=(dot(a,a)<dot(b,b))?a:b;
+  float rim=max(abs(d.x),dot(abs(d),vec2(.5,.866025)))*2.;
+  vec2 ray=uv-d*field*facets;
+  vec2 screen=ray/size;
+  float barrel=dot(screen,screen);
+  vec2 view=screen*(1.+.36*barrel)*.84;
+  vec2 frame=min(vec2(1.),vec2(aspect/1.6,1.6/aspect));
+  vec2 p=view*frame+vec2(.5-.245*(1.-frame.x),.5);
+  vec3 c=texture2D(plate,p,facets*4.1).rgb;
+  vec2 focus=ray-vec2(.106*size.x,.081);
+  float shadow=handAt(focus/1.09, .004+.017*facets);
+  c*=1.-shadow*vec3(.749,.829,.853);
+  c*=1.04-.32*barrel;
+  c*=1.+facets*(.046-.078*rim-.181*smoothstep(.925,1.,rim));
+  c+=facets*vec3(1.,.86,.56)*(.046*max(.0,d.y-d.x)+.016*smoothstep(.875,.998,rim));
+  float enter=through*1.54-.5*sqrt(barrel);
+  gl_FragColor=vec4(c,smoothstep(.0,1.,enter));
 }
 `
 const POST = /* glsl */ `
@@ -72,6 +108,11 @@ void main(){
 `
 export class Lens {
 	private texture: T.Texture
+	private window?: T.Texture
+	readonly sight
+	private windowReady = false
+	private readonly ready: () => void
+	private readonly fail: (e: unknown) => void
 	private target = new T.WebGLRenderTarget(2, 2, { samples: 4, depthTexture: new T.DepthTexture(2, 2) })
 	private screen = new T.Scene()
 	private cam = new T.Camera()
@@ -85,6 +126,12 @@ export class Lens {
 	}
 	readonly room
 	constructor(onReady: () => void, onError: (e: unknown) => void, { uHand, uFraming }: Light) {
+		this.ready = onReady
+		this.fail = onError
+		this.sight = fullScreen(SIGHT, { uHand, uFraming, plate: { value: null }, through: { value: 0 }, facets: { value: 1 } })
+		this.sight.renderOrder = 12
+		this.sight.material.transparent = true
+		this.sight.visible = false
 		this.texture = new T.TextureLoader().load(kitchen, onReady, undefined, onError)
 		this.room = fullScreen(ROOM, {
 			uHand,
@@ -96,6 +143,25 @@ export class Lens {
 		})
 		this.room.renderOrder = -1
 		this.screen.add(fullScreen(POST, this.pass))
+	}
+	loadWindow() {
+		if (this.window) return
+		this.window = new T.TextureLoader().load(
+			windowImage,
+			() => {
+				this.windowReady = true
+				this.ready()
+			},
+			undefined,
+			this.fail,
+		)
+		this.sight.material.uniforms.plate.value = this.window
+	}
+	lookOut(through: number, facets: number) {
+		this.sight.visible = through > 0 && this.windowReady
+		this.sight.material.uniforms.through.value = through
+		this.sight.material.uniforms.facets.value = facets
+		return through >= 1 && this.windowReady
 	}
 	resize(w: number, h: number) {
 		this.target.setSize(w, h)
@@ -122,6 +188,7 @@ export class Lens {
 	}
 	dispose() {
 		this.texture.dispose()
+		this.window?.dispose()
 		this.target.dispose()
 		this.screen.traverse((o) => {
 			if (o instanceof T.Mesh) {

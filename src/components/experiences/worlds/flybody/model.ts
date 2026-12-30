@@ -1,5 +1,5 @@
 /** All lengths in mm, all biological times in ms. See SOURCES.md for the approximations. */
-export const SCENES = ['peach', 'leap', 'brain'] as const
+export const SCENES = ['peach', 'eyes', 'leap', 'wings', 'brain', 'signal', 'dodge'] as const
 export type View = (typeof SCENES)[number]
 
 export function initialScene(shared: Record<string, string>): View {
@@ -119,4 +119,35 @@ export function prepare(dir: Direction, amount: number) {
 		bodyZ: amount * 0.11 * dir.z,
 		feetX: amount * (-0.35 * back + 0.1 * forward),
 	}
+}
+
+// The slider controls the time scale of the film, never the biological data.
+export function slowdown(value: number) {
+	return Math.max(1, Math.round(360 ** (1 - clamp(value / 100))))
+}
+export const EYE_SWEEP_SECONDS = 0.365
+export const EYE_SLOW = 7
+export function palmPosition(seconds: number, fly: boolean) {
+	const u = clamp(seconds / (EYE_SWEEP_SECONDS * (fly ? EYE_SLOW : 1)))
+	const instant = fly ? Math.floor(u * 17) / 17 : u
+	return ease(0, 1, instant)
+}
+
+// Timings from the same head-fixed preparation, measured relative to a GF spike.
+// The visual sequence before it has no timestamps. Its length is for legibility.
+export const GF_LEG_MS = 0.9
+export const GF_LIFT_MS = 2
+export const FAST_ESCAPE_MS = 30.1
+export const FLASH_AT = 2.66
+export const SPIKE_SLOW = 900
+export const LEG_AT = FLASH_AT + (GF_LEG_MS * SPIKE_SLOW) / 1000
+export const LIFT_AT = FLASH_AT + (GF_LIFT_MS * SPIKE_SLOW) / 1000
+export const SIGNAL_END = LIFT_AT + 0.5
+
+export type Trial = { phase: 'start' | 'wait' | 'early' | 'cue' | 'hit' | 'done'; scores: number[] }
+export const freshTrial = (): Trial => ({ phase: 'start', scores: [] })
+export function scoreTrial(scores: number[], start: number, press: number): Trial {
+	if (press <= start || !Number.isFinite(press - start)) return { phase: 'early', scores }
+	const next = [...scores, Math.max(1, Math.round(press - start))]
+	return { phase: next.length === 3 ? 'done' : 'hit', scores: next }
 }

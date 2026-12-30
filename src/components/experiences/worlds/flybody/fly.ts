@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Part } from './assets'
 import { insectMaterials, Kind } from './cuticle'
 import { eyeBristles } from './eye'
+import { makeWake, stroke } from './wake'
 import { bristles, generator } from './hairs'
 import type { Light } from './light'
-import { DOWNSTROKE_MS, ease, jump, mix, prepare, PUSH_MS, RAD, START_MS, wingAngles, wingPhase, type Direction } from './model'
+import { DOWNSTROKE_MS, ease, jump, mix, prepare, PUSH_MS, RAD, START_MS, wingPhase, type Direction } from './model'
 
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const centre = vec(0.31, -0.21, 0)
@@ -23,6 +24,8 @@ export type Pose = {
 	idle: number // seconds of the small grooming movement
 	returnTo?: T.Vector3 // approach for the next try, outside the measured jump
 	landing?: number
+	hover?: { phase: number; amount: number; hz: number; yaw: number; roll: number; detached: number }
+	groom?: { reach: number; phase: number }
 }
 
 function tint(g: T.BufferGeometry, kind: number, fn?: (p: T.Vector3) => number) {
@@ -83,7 +86,8 @@ function mirror(source: T.BufferGeometry) {
 
 function wing(parts: Part[], materials: ReturnType<typeof insectMaterials>) {
 	const root = new T.Group()
-	const hinge = parts[0].at
+	const hinge = parts[0].at,
+		tip = vec()
 	for (const { geometry: g, name } of parts) {
 		const skin = name.endsWith('membrane')
 		const p = g.getAttribute('position')
@@ -108,6 +112,13 @@ function wing(parts: Part[], materials: ReturnType<typeof insectMaterials>) {
 			const camber = 0.055 * Math.sin(chord * 3.4) * Math.sin(span * 1.23)
 			p.setY(i, p.getY(i) + camber + 0.008 * Math.sin(17 * chord + span * 3) * Math.sin(span * 1.2))
 		}
+		if (skin) {
+			const a = vec()
+			for (let i = 0; i < p.count; i++) {
+				a.fromBufferAttribute(p, i).sub(hinge)
+				if (a.lengthSq() > tip.lengthSq()) tip.copy(a)
+			}
+		}
 		g.computeVertexNormals()
 		const piece = new T.Mesh(tint(g, Kind.vein), skin ? materials.membrane : materials.shell)
 		piece.position.copy(hinge).negate()
@@ -123,23 +134,23 @@ function wing(parts: Part[], materials: ReturnType<typeof insectMaterials>) {
 		mount.add(pair[i])
 		wings.add(mount)
 	}
+	const wake = makeWake(hinge, tip)
+	root.parent!.add(wake.mesh)
 	return {
 		wings,
-		set(ms: number, idle: number, landing: number) {
+		wake,
+		set(ms: number, idle: number, landing: number, attitude: T.Quaternion, hover?: Pose['hover']) {
 			// Short-mode take-off. Partial lift, tuck against the abdomen, deploy in air.
 			// The blend from the folded position to a wingbeat is illustrative.
 			const lift = ease(START_MS, DOWNSTROKE_MS, ms) * (1 - ease(DOWNSTROKE_MS, -0.14, ms))
-			const beat = wingAngles(wingPhase(ms))
-			const deploy = ease(0.05, 2.75, ms) * (1 - landing)
+			const phase = hover?.phase ?? wingPhase(ms)
+			const deploy = Math.max(hover?.amount ?? 0, ease(0.05, 2.75, ms) * (1 - landing))
+			wake.update(phase, hover?.amount ?? 0, hover?.hz ?? 0, attitude)
 			pair.forEach((side, i) => {
 				const resting = 0.066 + i * 0.072 + idle * 0.026 + lift * 0.136
 				const spread = 1.399 - idle * 0.029 - lift * 0.109
-				const q = new T.Quaternion().setFromAxisAngle(axisZ, mix(resting, 0.785, deploy))
-				q.multiply(new T.Quaternion().setFromAxisAngle(axisY, mix(spread, beat.sweep, deploy)))
-				q.multiply(new T.Quaternion().setFromAxisAngle(axisX, -beat.deviation * deploy))
-				// The source chord points aft (+x). Fry defines zero with the leading
-				// edge up, and measures positive rotation towards the head (-x).
-				q.multiply(new T.Quaternion().setFromAxisAngle(axisZ, mix(0.305 - i * 0.206, beat.rotation - Math.PI / 2, deploy)))
+				side.visible = (hover?.hz ?? 0) < 15
+				const q = stroke(phase, deploy, resting, spread, 0.305 - i * 0.206)
 				side.quaternion.copy(q)
 			})
 		},
@@ -182,7 +193,8 @@ function leg(parts: Part[], index: number, material: T.Material, random: () => n
 	const mounts = [root, mirrored]
 	const restX = [-1.37, 0.24, 1.935][index],
 		restZ = [0.75, 1.37, 1.01][index]
-	const lastFoot = [vec(), vec()]
+	const lastFoot = [vec(), vec()],
+		nearKnee = vec()
 	const pole = [vec(-1, 0.98, 0.44), vec(-0.18, 1, 0.93), vec(0.87, 1, 0.46)][index]
 	const footAngle = [-0.9, -0.085, 0.89][index]
 	const direction = vec(footAngle, 0, Math.sqrt(1 - footAngle * footAngle))
@@ -191,7 +203,7 @@ function leg(parts: Part[], index: number, material: T.Material, random: () => n
 		const sign = side === 0 ? 1 : -1,
 			{ direction: dir, ready, ms } = pose
 		const letGo = index === 1 ? 0 : index === 0 ? -1.95 : -1.37
-		const air = ease(letGo, letGo + 3.27, ms) * (1 - (pose.landing ?? 0))
+		const air = Math.max(pose.hover?.amount ?? 0, ease(letGo, letGo + 3.27, ms) * (1 - (pose.landing ?? 0)))
 		const shift = prepare(dir, ready)
 		const adjust = index === 1 ? ease(side ? 0.27 : 0, side ? 1 : 0.78, ready) : 0
 		const x =
@@ -203,17 +215,24 @@ function leg(parts: Part[], index: number, material: T.Material, random: () => n
 		const world = lastFoot[side].set(x, contact(x, z) + 0.009 + stepping, z)
 		const toe = world.clone().sub(origin).applyQuaternion(inv)
 		toe.z *= sign
-		const tuck = ease(0.14, 3.1, ms)
+		const tuck = Math.max(pose.hover?.amount ?? 0, ease(0.14, 3.1, ms))
 		const inAir = vec(
 			restX + (index === 1 ? 0.24 : 0.19),
 			-height - (index === 1 ? 0.39 : 0.19) + tuck * (index === 1 ? 0.89 : 0.66),
 			restZ * (0.84 - 0.14 * tuck),
 		)
 		toe.lerp(inAir, air)
+		const rub = index === 0 && pose.groom ? pose.groom.reach : 0
+		const strokeY = Math.sin(pose.groom?.phase ?? 0) * sign
+		if (rub) toe.lerp(vec(-1.19 + 0.043 * strokeY, -0.63 + 0.118 * strokeY, 0.022), rub)
+		const pads = direction
+			.clone()
+			.lerp(vec(-0.64, 0, -0.768), rub)
+			.normalize()
 		const joints = [links[0].at, links[1].at.clone(), vec(), vec(), vec(), vec(), vec(), vec(), toe]
 		for (let k = 7; k >= 3; k--) {
-			const angle = padAngles[k] + air * 0.25
-			joints[k].copy(joints[k + 1]).addScaledVector(direction, -links[k].length * Math.cos(angle))
+			const angle = mix(padAngles[k] + air * 0.25, 0.26 - 0.25 * strokeY, rub)
+			joints[k].copy(joints[k + 1]).addScaledVector(pads, -links[k].length * Math.cos(angle))
 			joints[k].y += links[k].length * Math.sin(angle)
 		}
 		const extend = index === 1 ? ease(-PUSH_MS, 0.4, ms) * (1 - (pose.landing ?? 0)) : 0
@@ -227,8 +246,9 @@ function leg(parts: Part[], index: number, material: T.Material, random: () => n
 			for (let i = 3; i <= 8; i++) joints[i].sub(offset)
 		}
 		joints[2] = knee(joints[1], joints[3], pole.clone(), links[1].length, links[2].length)
+		if (side === 0) nearKnee.copy(joints[2])
 		for (let i = 0; i < links.length; i++) placeLink(mounts[side].children[i], links[i], joints[i], joints[i + 1])
-		if (air > 0 || excess > 0)
+		if (air > 0 || excess > 0 || rub > 0)
 			world
 				.copy(toe)
 				.multiply(vec(1, 1, sign))
@@ -236,7 +256,7 @@ function leg(parts: Part[], index: number, material: T.Material, random: () => n
 				.add(origin)
 		return world
 	}
-	return { mounts, set }
+	return { mounts, set, nearKnee }
 }
 
 function placeLink(mesh: T.Object3D, link: Link, from: T.Vector3, to: T.Vector3) {
@@ -252,22 +272,27 @@ export function buildFly(parts: Part[], light: Light) {
 		face: T.BufferGeometry[] = []
 	for (const part of parts) {
 		const name = part.name
-		if (name.includes('_T') || name.startsWith('wing')) continue
+		if (name.includes('_T') || name.startsWith('wing') || name === 'haltere') continue
 		if (name.startsWith('antenna')) {
 			// Keep the arista clear of the eye in the opening three-quarter view.
 			const p = part.at
 			part.geometry.translate(-p.x, -p.y, -p.z).rotateY(-0.49).rotateX(-0.15).translate(p.x, p.y, p.z)
 		}
 		const g = surfacePart(part)
-		const batch = /^(thorax|abdomen|haltere)/.test(name) ? body : face
+		const batch = /^(thorax|abdomen)/.test(name) ? body : face
 		batch.push(g)
-		if (/^(antenna|labrum|haltere)/.test(name)) batch.push(mirror(g))
+		if (/^(antenna|labrum)/.test(name)) batch.push(mirror(g))
 		if (name === 'head_red') face.push(eyeBristles(g, generator(936)))
 		if (name === 'thorax') body.push(bristles(g, 'thorax', random))
 		if (/^abdomen_[2-7]$/.test(name)) body.push(bristles(g, 'abdomen', random))
 	}
 	const head = new T.Mesh(join(face), materials.shell),
 		trunk = new T.Mesh(join(body), materials.shell)
+	const club = parts.find((p) => p.name === 'haltere')!
+	const stalk = surfacePart(club).translate(-club.at.x, -club.at.y, -club.at.z)
+	const halteres = [new T.Mesh(stalk, materials.shell), new T.Mesh(stalk, materials.shell)]
+	halteres[1].scale.z = -1
+	trunk.add(...halteres)
 	const pair = wing(
 		parts.filter((p) => p.name.startsWith('wing')),
 		materials,
@@ -304,15 +329,31 @@ export function buildFly(parts: Part[], light: Light) {
 		root.position.add(centre).sub(centre.clone().applyQuaternion(root.quaternion))
 		if (pose.returnTo) root.position.copy(pose.returnTo).addScaledVector(axisY, height)
 		light.uBody.value.copy(root.position)
+		const hover = pose.hover
+		if (hover) {
+			const u = hover.amount
+			root.position.y += u * 2.35
+			root.rotation.set(hover.roll * u, hover.yaw * u, mix(0.025, -0.57, u), 'YZX')
+		}
+		halteres.forEach((clubMesh, i) => {
+			const sign = i === 0 ? 1 : -1,
+				remove = i === 0 ? (hover?.detached ?? 0) : 0
+			clubMesh.visible = remove < 0.995
+			clubMesh.position.copy(club.at)
+			clubMesh.position.z *= sign
+			clubMesh.position.addScaledVector(vec(0.25, 0.45, 0.71), remove)
+			const beat = hover && hover.hz < 15 ? -Math.cos(hover.phase * Math.PI * 2) * 0.8 * hover.amount : 0
+			clubMesh.rotation.z = beat
+		})
 		const q = new T.Quaternion().setFromEuler(new T.Euler(0, 4 * RAD * twitch, 7 * RAD * twitch))
 		bind(head, q, neck, neck)
 		const inv = root.quaternion.clone().invert()
 		legs.forEach((l, i) => {
 			for (let s = 0; s < 2; s++) light.uTips.value[i * 2 + s].copy(l.set(s, root.position, inv, pose, contact))
 		})
-		pair.set(ms, twitch, landing)
+		pair.set(ms, twitch, landing, root.quaternion, pose.hover)
 		root.updateMatrixWorld(true)
 	}
-	return { root, head, update }
+	return { root, head, update, halteres, wake: pair.wake, joint: () => legs[1].nearKnee.clone() }
 }
 export type Fly = ReturnType<typeof buildFly>

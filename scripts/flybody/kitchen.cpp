@@ -1,6 +1,7 @@
 // The far side of the cutting board. Offline thin-lens render, built without scene assets.
 // clang++ -std=c++17 -O3 scripts/flybody/kitchen.cpp -o out/kitchen && out/kitchen > out/kitchen.ppm
 // cwebp -quiet -q 90 out/kitchen.ppm -o src/components/experiences/worlds/flybody/art/kitchen.webp
+// out/kitchen room > out/window.ppm && cwebp -quiet -q 87 out/window.ppm -o src/components/experiences/worlds/flybody/art/window.webp
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -30,10 +31,10 @@ double noise(double x,double y){
   return (rand2(x,y)*(1-u)+rand2(x+1,y)*u)*(1-v)+(rand2(x,y+1)*(1-u)+rand2(x+1,y+1)*u)*v;
 }
 const V sun=unit({-.9,1.4,1.08}), light{1,.835,.56}, windowLight{1,.94,.79};
-const V fruit{-5.32,4.04,2.243}, cut=unit({1.154,-.429,1.186});
+const V fruit{-5.39,4.55,2.27}, cut=unit({.773,-.792,.716});
 const V across=unit({-cut.y,cut.x,0}), along=unit({-across.y*cut.z,across.x*cut.z,cut.x*across.y-cut.y*across.x});
 V plane(V q){return {dot(q,across),dot(q,cut),dot(q,along)};}
-const double radius=2.04;
+const double radius=2.13;
 double sphere(V o,V d,V c,double r){
   V l=o-c;
   double k=dot(d,d),b=dot(l,d), det=b*b-k*(dot(l,l)-r*r);
@@ -55,7 +56,7 @@ V garden(double x,double z) {
 V sample(V eye,V dir) {
   V rear = eye+dir*((11-eye.y)/dir.y);
   double d=sphere(eye,dir,fruit,radius);
-  if(d>0) {
+  if(d>0 && (dir.z>=0. || d<(.319-eye.z)/dir.z)) {
     V p = eye+dir*d;
     double h = dot(p-fruit,cut);
     if(h<0) {
@@ -63,29 +64,35 @@ V sample(V eye,V dir) {
       double freckle=noise(22*p.x,p.z*22);
       double seam=exp(-sq((n.y+n.x*.39+.04)/.083));
       V skin=mix({.71,.017,.036},{1,.28,.05},sat(.08+n.z*.57+.18*noise(p.x*2,p.z*2)));
-      return skin*(.29+.82*sat(dot(n,sun))+.12*freckle-.18*seam)+light*pow(1-sat(-dot(n,unit(dir))),4)*1.04;
+      double bounced=.16+.84*sat((p.z-.32)*1.16);
+      return (skin*(.28+.87*sat(dot(n,sun))+.12*freckle-.18*seam)+light*pow(1-sat(-dot(n,unit(dir))),4)*.57)*bounced;
     }
     V u=plane(eye-fruit), v=plane(dir);
     V q=u-v*(u.y/v.y);
     double r=sqrt(dot(q,q));
     if(r<radius){
-      V shape{1.72,2.16,1.087};
+      V shape{1.566,1.992,1.009};
       double stone=sphere(u*shape,v*shape,{0,0,0},1.);
       if(stone>0){
         V b=u+v*stone, n=unit((b*shape)*shape);
-        double pores=noise((b.x+.05*sin(b.z*18))*29.,b.z*8.);
-        double crease=1-.68*exp(-sq((b.x+.056*sin(b.z*4))/.047));
-        return V{.324,.101,.028}*(crease*(.26+1.9*pores)*(.38+.71*sat(dot(n,plane(sun))+.12))) +
-          windowLight*(.062*pores*sat(n.z));
+        double groove=b.x+.058*sin(b.z*4.4)+.043*sin(b.z*11.);
+        double pores=noise(groove*14.+1.46*noise(b.z*6,b.x*7),b.z*5.5);
+        double wrinkle=sin(36.*groove+6.75*noise(b.x*4,b.z*7));
+        double crease=1-.87*exp(-sq(groove/.085));
+        double ridges=.7*pores+.13*wrinkle+.14;
+        double lightness=.27+.84*sat(dot(n,plane(sun))+.04);
+        return mix({.043,.009,.003},{.345,.102,.029},sat((ridges-.39)*2.38))* (crease*lightness) +
+          windowLight*(.104*sat((ridges-.55)*5.)*sat(n.z+.24));
       }
       double a=atan2(q.z,q.x);
       double m=sqrt(sq(q.x*1.31)+sq(q.z*.89));
       double vein=noise(a*16,r*2);
-      double blush=.96*sat((1.795-m)*1.67)*(.54+vein);
-      V flesh=mix({.944,.59,.28},{.82,.021,.02},sat((r-1.78)*4.24+blush));
-      double glint=noise(57*q.x,49*q.z)>.914?2.65:0.;
-      double shade=.61+.39*sat((m-.63)*3.2);
-      return (flesh*(.64+.18*vein+.12*noise(q.x,q.z)) + light*glint)*(shade*(.58+.42*sat(q.z+1.8)));
+      double streak=.53*noise(a*17,m*1.87)+.47*noise(32*a,m*3.7);
+      double blush=sat((1.388+.5*streak-m)*2.28)*(.65+.43*vein);
+      V flesh=mix({1.21,.628,.127},{.713,.015,.041},sat(sat((r-1.974)*5.71)+blush));
+      double glint=noise(57*q.x,49*q.z)>.914?1.34:0.;
+      double shade=.54+.46*sat((m-.8)*2.8);
+      return (flesh*(.86+.17*vein+.12*noise(q.x,q.z)) + light*glint)*(shade*(.68+.32*sat(q.z+1.87)));
     }
   }
   if(dir.z>-.0001)return garden(rear.x,rear.z);
@@ -112,17 +119,24 @@ V sample(V eye,V dir) {
   V p=eye+dir*((.32-eye.z)/dir.z);
   if(p.y>10)return garden(rear.x,rear.z);
   double x=p.x,y=p.y;
-  double grain=noise(.7*x,18*y+sin(x*.7))*.52+noise(1.1*x,68*y)*.27+noise(.15*x,4*y)*.21;
+  double ring=y+.119*cos(.73*x+.51*y)+.07*noise(x*.76,y*.36)+.028*sin(1.22*x+.84*y);
+  double grain=noise(.7*x,18*ring)*.44+noise(1.1*x,68*ring)*.24+noise(.15*x,4*ring)*.19+.13*sin(ring*48.);
+  grain+=.085*noise(11*x,348*ring);
   double beam=.28+.7*sat((y-x*.3+2)*.73);
-  if(sphere(p,sun,fruit,radius)>0)beam*=.43;
-  V board = mix({.14,.058,.023},{.48,.219,.072},grain)*beam;
+  V delta=p-fruit;
+  double axis=std::min(0.,dot(delta,sun));
+  double distance=sqrt(dot(delta,delta)-sq(axis));
+  double penumbra=.04-.127*axis;
+  beam*=.39+.61*sat((distance-radius+penumbra)/(2*penumbra));
+  double ambient=.12+.88*sat((hypot(x-fruit.x,y-fruit.y)-.59)*.63);
+  V board = mix({.14,.058,.023},{.48,.219,.072},grain)*(beam*ambient);
   if((s>2.016&&u<1.68)||(u>1.35&&t.y-.315*t.x+.86+.27*cos(2.7*t.x)>0))board=board*.25;
   // Steel blade with a ground bevel, polished rivets and a pearwood handle.
-  t=eye+dir*((.42-eye.z)/dir.z);
-  double a=t.x-.28*t.y+4.92, b=t.y+.28*t.x-.45;
-  double spine=.49-.026*a, bevel=-.78+.055*a*a;
+  t=eye+dir*((.399-eye.z)/dir.z);
+  double a=t.x-.278*t.y+3.75, b=t.y+.278*t.x+.21;
+  double spine=.49-.026*a, bevel=-.84+.059*a*a;
   if(a>0 && a<4.55 && b<spine && b>bevel){
-    if(b<bevel+.072)return windowLight*1.75;
+    if(b<bevel+.066)return windowLight*(.51+sat(1.+.29*(a-2.)));
     double t=sat(.49+.48*b-abs(a-1.9)*.17);
     return mix({.057,.051,.035},{.86,.84,.74},t)+windowLight*exp(-sq((a-2.01)/.165))*1.42;
   }
@@ -130,21 +144,27 @@ V sample(V eye,V dir) {
     if(abs(a)<.2||sq(b+.12)+sq(fract(a*.74+.1)-.5)<.005) return windowLight*.83;
     return V{.09,.034,.014}*(.8+noise(a,b*30)) + light*(.43*sat(1-abs(b-.07)*27));
   }
-  if(a<4.5&&b>-.6&&b<.1)board=board*.42;
+  if(a<4.55&&a>-4.5){
+    double gap=abs(b-.04)-(a<0?.404:spine);
+    board=board*(.35+.65*sat((gap+.03)*2.95));
+  }
   return board;
 }
-int main(){
-  const int w=1280,h=800,k=850;
+int main(int argc, char** argv){
+  bool clear=argc>1;
+  const int w=1280,h=800,k=clear?16:480;
   vector<unsigned char> img(w*h*3);
   vector<thread> pool;
   for(int worker=0;worker<4;worker++)pool.emplace_back([&,worker]{
     for(int j=worker;j<h;j+=4)for(int i=0;i<w;i++){
-      V pixel{}, eye{0,-12,2.45}, dir{(i+.5-w*.5)/w,1.,(h*.5-j-.5)/w-.164};
+      V pixel{}, eye{0,-12,2.45}, dir{(i+.5-w*.5)/w*(clear?1.19:1.),1.,(h*.5-j-.5)/w*(clear?1.19:1.)-(clear?.128:.164)};
       const double spin=rand2(i,j)*6.283185;
       for(int n=0;n<k;n++){
-        double a=2.39996323*n+spin, r=.162*sqrt((n+.5)/k);
+        double a=2.39996323*n+spin, r=(clear?.009:.145)*sqrt((n+.5)/k);
         V lens{cos(a)*r,0,sin(a)*r};
-        pixel=pixel+sample(eye+lens,dir-lens*.152);
+        // A little less defocus on the far cheek than on the window.
+        double focus=.148-.053*sat((-dir.x-.11)*13.)*sat((dir.z+.22)*10.);
+        pixel=pixel+sample(eye+lens,dir-lens*focus);
       }
       int at=(j*w+i)*3;
       for(double f:{pixel.x,pixel.y,pixel.z}) {

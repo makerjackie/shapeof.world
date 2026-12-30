@@ -117,3 +117,265 @@
 		margin-top: 5px;
 	}
 }
+@container (min-width: 900px) and (min-height: 540px) {
+	.wk:has(.fly-macro) .wk-title h1 {
+		font-size: clamp(49px, 5.92cqw, 122px);
+	}
+	.wk:has(.fly-macro) .wk-title h2 {
+		font-size: clamp(29px, 2.76cqw, 48px);
+	}
+	.wk:has(.fly-macro) .wk-title > p:not(.wk-kicker) {
+		font-size: 17px;
+		line-height: 1.6;
+	}
+	.fly-note {
+		font-size: 15px;
+	}
+}
+.fly-macro:is([data-view='signal'], [data-view='dodge'], [data-view='eyes']) canvas {
+	cursor: pointer;
+}
+.fly-macro[data-view='wings'] canvas {
+	cursor: ew-resize;
+}
+.wk:has(.fly-macro) .wk-explain {
+	z-index: 6;
+}
+.wk:has(.fly-macro) .wk-explain-card {
+	background: #2a1813fa;
+	color: #fff5ef;
+}
+.wk:has(.fly-macro) .wk-tools .wk-round {
+	background: #27120d6e;
+	border: 1px solid #ffedcf76;
+}
+.wk:has(.fly-macro) .wk-transport output {
+	min-width: 90px;
+	text-align: right;
+	color: #fff3e1;
+}
+.wk:has(.fly-macro) .wk-title .wk-action {
+	font-size: 15px;
+	color: #fff1e2;
+}
+.wk:has(.fly-macro) .wk-action.is-outline {
+	background: #3d1c1566;
+	border-color: #ffe8c890;
+}
+.wk:has(.fly-macro[data-view='signal'])::before {
+	background:
+		linear-gradient(to right, #180a09ad, transparent 44%),
+		linear-gradient(#210c1480, transparent 15%, transparent 77%, #1c0a0d8a);
+}
+.fly-delays {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	font-size: clamp(14px, 1.18cqw, 22px);
+	color: #ffe8cc;
+	text-shadow:
+		0 1px 8px #140800,
+		0 0 12px #140800;
+}
+.fly-delays span {
+	position: absolute;
+	display: block;
+	white-space: nowrap;
+	transform: translate(-50%, -50%);
+}
+.fly-delays b {
+	color: #ffbe77;
+	font-weight: 610;
+}
+.fly-delays span::before {
+	position: absolute;
+	content: '';
+	height: 1px;
+	left: 50%;
+	top: 50%;
+	background: linear-gradient(to right, transparent 1em, #ffd5ae calc(1em + 1px), #ffb15d6e);
+	transform-origin: 0 0;
+}
+.fly-leg {
+	left: var(--leg-x);
+	top: var(--leg-y);
+}
+.fly-leg::before {
+	width: var(--leg-line);
+	transform: rotate(var(--leg-angle));
+}
+.fly-lift {
+	left: var(--lift-x);
+	top: var(--lift-y);
+}
+.fly-lift::before {
+	width: var(--lift-line);
+	transform: rotate(var(--lift-angle));
+}
+.fly-times {
+	margin-top: 20px;
+	max-width: 100%;
+	width: min(25cqw, 330px);
+	font-size: 16px;
+}
+.fly-times > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 7px;
+}
+.fly-times strong {
+	font-weight: 590;
+	font-variant-numeric: tabular-nums;
+}
+.fly-times .fly-track {
+	border-left: 1px solid #fff1eaa1;
+	display: flex;
+	align-items: start;
+	flex-direction: column;
+	gap: 8px;
+	margin: 9px 0;
+}
+.fly-track i {
+	height: 5px;
+	border-radius: 0 10px 10px 0;
+	background: #fff9eb;
+}
+.fly-track i + i {
+	background: #ffb060;
+}
+.fly-times > div:last-child {
+	color: #ffbe7c;
+}
+.fly-trials {
+	display: flex;
+	gap: 7px;
+	margin-top: 14px;
+}
+.fly-trials i {
+	display: block;
+	width: 21px;
+	height: 4px;
+	border-radius: 3px;
+	background: #fff1db64;
+}
+.fly-trials i[data-hit='true'] {
+	background: var(--wk-accent);
+}
+@container (max-width:720px) or (max-aspect-ratio:9/10) {
+	.wk:has(.fly-macro[data-view='signal'])::before {
+		background: linear-gradient(#180806d0, transparent 40%, transparent 74%, #1c0a0d8a);
+	}
+	.fly-times {
+		margin-top: 8px;
+		width: min(72cqw, 315px);
+		font-size: 14px;
+	}
+	.wk:has(.fly-macro) .wk-actions {
+		margin-top: 9px;
+	}
+	.wk:has(.fly-macro) .wk-title .wk-action {
+		font-size: 14px;
+	}
+}
+@container (max-height:510px) and (orientation:landscape) {
+	.wk:has(.fly-macro) .wk-actions {
+		margin-top: 6px;
+	}
+	.wk:has(.fly-macro) .wk-title .wk-action {
+		font-size: 13px;
+		min-height: 35px;
+	}
+	.fly-times {
+		margin-top: 7px;
+		font-size: 13px;
+	}
+	.fly-times .fly-track {
+		margin: 6px 0;
+		gap: 5px;
+	}
+	.wk:has(.fly-macro) .wk-transport {
+		width: min(360px, 48cqw);
+		left: 61%;
+	}
+}
+.fly-club {
+	position: absolute;
+	left: var(--club-x);
+	top: var(--club-y);
+	opacity: var(--club-opacity, 0);
+	width: clamp(19px, 2.34cqw, 47px);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	box-shadow:
+		inset 0 0 9px #ffa42c85,
+		0 0 8px #8e3a0990;
+	border: 1.2px solid #ffdb9a;
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+.wk:has(.fly-macro[data-view='eyes']) .wk-title {
+	text-shadow:
+		0 1px 3px #1c0803,
+		0 1px 12px #3f1b0f;
+}
+
+.wk:has(.fly-macro) .wk-slider {
+	min-height: 36px;
+}
+.wk:has(.fly-macro) .wk-tabs button {
+	min-height: 36px;
+}
+.wk:has(.fly-macro) .wk-tools .wk-round,
+.wk:has(.fly-macro) .wk-transport .wk-round {
+	min-width: 36px;
+	min-height: 36px;
+}
+.wk:has(.fly-macro) .wk-tools .wk-round svg {
+	width: 22px;
+	height: 22px;
+}
+@container (max-height:510px) and (orientation:landscape) {
+	.wk:has(.fly-macro) .wk-title .wk-action {
+		min-height: 36px;
+	}
+	.wk:has(.fly-macro[data-view='wings']) .wk-transport {
+		bottom: calc(var(--wk-rail) + 56px);
+	}
+	.wk:has(.fly-macro[data-view='eyes']) .wk-title {
+		top: calc(var(--wk-top) + 12px);
+	}
+}
+
+/* The landscape rail has a single adjacent info button. Leave it a full touch target. */
+@container (min-width: 900px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+	.wk:has(.fly-macro) .wk-steps {
+		width: min(906px, 100cqw - 192px);
+	}
+}
+@container (max-width: 720px) and (orientation:portrait) {
+	.wk:has(.fly-macro) .wk-steps-tab > button {
+		padding-inline: 2px;
+	}
+	.wk:has(.fly-macro) .wk-steps-tab > button:lang(en) {
+		padding-inline: 5px;
+	}
+}
+@container (max-height:510px) and (orientation:landscape) {
+	.wk:has(.fly-macro) .wk-steps {
+		width: min(764px, 100cqw - 114px);
+		left: 50%;
+	}
+	.wk:has(.fly-macro) .wk-steps-tab > button {
+		padding-inline: 3px;
+		gap: 4px;
+	}
+}
+@container (max-height:510px) and (max-width:804px) and (orientation:landscape) {
+	.wk:has(.fly-macro) .wk-steps-tab svg {
+		display: none;
+	}
+	.wk:has(.fly-macro) .wk-steps-tab > button {
+		padding-inline: 2px;
+	}
+}

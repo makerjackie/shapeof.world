@@ -70,7 +70,7 @@ export function lensSites(g: T.BufferGeometry, corners: boolean, visit: (p: T.Ve
 export function eyeBristles(g: T.BufferGeometry, random: () => number) {
 	const hairs = new Hairs()
 	lensSites(g, true, (p, n) => {
-		hairs.grow(p, n.multiplyScalar(0.011 + random() * 0.009), new T.Vector3(0.003, 0.002, 0), 0.00084, random() * 0.74)
+		hairs.grow(p, n.multiplyScalar(0.011 + random() * 0.009), new T.Vector3(0.0016, 0.0012, 0), 0.00059, random() * 0.74)
 	})
 	return hairs.mesh()
 }

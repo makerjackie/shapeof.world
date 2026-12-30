@@ -38,28 +38,30 @@ uniform vec4 uHand, uFraming;
 float finger(vec2 p, vec2 root, vec2 pad, float width){
   vec2 v=pad-root;
   float t=clamp(dot(p-root,v)/dot(v,v),0.,1.);
-  return length(p-root-t*v)-width*(1.-.215*t+.045*cos(t*12.6));
+  return length(p-root-t*v)-width*(1.-.123*t+.019*cos(t*12.6));
 }
 vec3 tissue(vec2 uv){
   float d=length((uv-vec2(.577,.463))*vec2(.98,.8));
   return mix(vec3(.037,.016,.026),vec3(.124,.048,.043),1.-smoothstep(.0,.67,d));
 }
-float handShade(float distance){
+float handAt(vec2 r, float distance){
   if(uHand.z < .001) return 0.;
-  vec2 r=(gl_FragCoord.xy-uFraming.zw)/min(uFraming.x,uFraming.y);
   vec2 dir=uHand.xy;
   vec2 p=vec2(dot(r,vec2(-dir.y,dir.x)),dot(r,dir));
   p.y-=mix(-.54,.41,uHand.w);
   p/=mix(.79,1.11,uHand.w);
-  float d=finger(p,vec2(-.038,-.367),vec2(-.043, .00),.046);
-  d=min(d,finger(p,vec2(.048,-.351),vec2(.075,-.028),.044));
-  d=min(d,finger(p,vec2(-.11,-.361),vec2(-.153,-.045),.041));
-  d=min(d,finger(p,vec2(-.169,-.377),vec2(-.245,-.131),.035));
-  d=min(d,finger(p,vec2(.085,-.469),vec2(.246,-.233),.056));
-  d=min(d,length((p-vec2(-.021,-.413))*vec2(.998,.882))-.193);
-  d=min(d,finger(p,vec2(-.08,-.97),vec2(-.02,-.52),.153));
-  float blur=distance+mix(.025,.006,uHand.w);
+  float d=finger(p,vec2(-.049,-.329),vec2(-.056,-.004),.061);
+  d=min(d,finger(p,vec2(.052,-.321),vec2(.069,-.026),.060));
+  d=min(d,finger(p,vec2(-.143,-.32),vec2(-.179,-.046),.057));
+  d=min(d,finger(p,vec2(-.221,-.338),vec2(-.275,-.126),.048));
+  d=min(d,finger(p,vec2(.128,-.471),vec2(.247,-.233),.074));
+  d=min(d,length((p-vec2(-.042,-.425))*vec2(.996,.886))-.235);
+  d=min(d,finger(p,vec2(-.058,-1.134),vec2(-.034,-.54),.179));
+  float blur=distance+mix(.043,.004,smoothstep(.03,.87,uHand.w));
   return (1.-smoothstep(-blur,blur,d))*uHand.z;
+}
+float handShade(float distance){
+  return handAt((gl_FragCoord.xy-uFraming.zw)/min(uFraming.x,uFraming.y),distance);
 }
 `
 

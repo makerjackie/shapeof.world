@@ -46,6 +46,19 @@ vec3 cornea(vec3 n,vec3 v,vec3 h,float ao){
   float broad = glint(n,h,21.);
   vec3 lights = SUN*(.121*broad+sparkle*2.16*clarity+windowPane(reflect(-v,lensN),.093)*.61);
   lights += vec3(.5,.62,.74)*(.2*glancing + .315*glint(lensN,normalize(v+vec3(-.3,.45,.9)),95.));
+  float closeUp=1.-smoothstep(.014,.067,f);
+  if(closeUp>.001){
+    vec2 q=cell+vec2(.163,-.19)+.56*n.xy;
+    float pore=texture2D(uMap,uv*.27).x-.5;
+    q+=.004*pore;
+    vec2 pane=abs(vec2(q.x-.175*q.y,q.y+.24*q.x))*(1.+2.6*dot(q,q));
+    float refl=(1.-smoothstep(.05,.114,max(pane.x,pane.y*.75)))*(.51+.49*smoothstep(.004,.024,min(pane.x,pane.y)));
+    refl*=.52+.36*sat(1.-length(q)*5.)+.16*fleck;
+    float dome=1.-smoothstep(.026,.47,length(q));
+    float fringe=smoothstep(.45,.99,hex);
+    dye*=mix(1.,(.61+dome*.78+.072*pore)*(1.-fringe*.38+.12*(fleck-.5)),closeUp);
+    lights=mix(lights,lights*.69+SUN*(.39*refl+.064*dome+.073*fringe*sat(-cell.y*2.)),closeUp);
+  }
   return dye*(.33+.72*ao) + lights*ao;
 }
 // The front of the head thins into a translucent amber contour while the
@@ -56,7 +69,10 @@ vec3 transmitted(vec3 color, float facing, int kind) {
   float face=kind==2 || kind==3 || kind==4 ? 1. : 0.;
   float edge=pow(1.-sat(facing),2.26);
   float veil=smoothstep(.16,.64,uFade)*(1.-smoothstep(.68,1.,uFade));
-  float thin=smoothstep(.0,.57+.32*face,uFade);
+  float thin=smoothstep(.0,.65+.24*face,uFade);
+  float outline=(1.-face)*edge*(1.-smoothstep(.54,.96,uFade))*smoothstep(.08,.39,uFade);
+  if(kind==7||kind==11)thin*=.83+.17*smoothstep(.5,1.,uFade);
+  dark+=outline*vec3(.39,.22,.11);
   return mix(color,dark,thin)+vec3(.59,.281,.115)*edge*veil*face;
 }
 void main(){
