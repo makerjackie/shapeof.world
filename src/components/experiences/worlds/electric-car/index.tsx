@@ -20,8 +20,10 @@ import { advance, BAG_KG, bearing, chargeComplete, commands, experiment, EXTRAS,
 import { CAR, chargeEnvelopeKW, kineticWh, stepCar } from './model'
 import { electricalPhase, phaseCurrent, PHASE_COLORS } from './edrive-kinematics'
 import { Showroom } from './scene'
+import { loadSedan } from './asset-config'
 import { THERMAL_STOPS, heatPosition, temperatureColor } from './thermal'
 import { useCarSound } from './sound'
+import '~/components/experiences/automotive/paper.css'
 import './styles/electric-car.css'
 
 type Translate=(s:string)=>string
@@ -269,21 +271,31 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
       read()
       fail(true)
     }
-    let stage:Showroom
-    try { stage=new Showroom(canvas.current!,host.current!,pins.current!,()=>live.current,sound,worldPrefersReducedMotion()) }
-    catch(e){lost(e);return}
-    theatre.current=stage
-    stage.onInspect=part=>{
-      if(part&&live.current.hill){live.current.paused=true;read()}
-      setLedger(false)
-      pick(part)
-      if(part)sound.hit('panel')
-    }
-    // A new integer on the 3D pedestal must reach the dashboard before
-    // the same paint. Keep normal telemetry on React's batched path.
-    stage.onReading=sameFrame=>{ if(sameFrame)flushSync(read);else read() }
-    stage.onFailure=lost
-    stage.onSimplify=()=>{pick(null);simplify(true)}
+    const node=host.current!
+    node.removeAttribute('data-ready')
+    // Build the running gear while the body downloads and its Draco
+    // worker decodes. Never construct either assembly in a slider frame.
+    Promise.all([
+      loadSedan(),
+      import('./platform').then(m=>mounted?m.createPlatform():null),
+      import('./edrive').then(m=>mounted?m.createDrive():null),
+    ]).then(([asset,platform,drive])=>{
+      if(!mounted||!platform||!drive)return
+      const stage=new Showroom(canvas.current!,node,pins.current!,()=>live.current,sound,worldPrefersReducedMotion(),
+        asset,platform,drive)
+      theatre.current=stage
+      stage.onInspect=part=>{
+        if(part&&live.current.hill){live.current.paused=true;read()}
+        setLedger(false)
+        pick(part)
+        if(part)sound.hit('panel')
+      }
+      // A new integer on the 3D pedestal must reach the dashboard before
+      // the same paint. Keep normal telemetry on React's batched path.
+      stage.onReading=sameFrame=>{ if(sameFrame)flushSync(read);else read() }
+      stage.onFailure=lost
+      stage.onSimplify=()=>{pick(null);simplify(true)}
+    }).catch(lost)
     const screen=canvas.current!
     const context=(e:Event)=>{
       e.preventDefault()
@@ -296,7 +308,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
     return ()=>{
       mounted=false
       screen.removeEventListener('webglcontextlost',context)
-      stage.dispose();theatre.current=null
+      theatre.current?.dispose();theatre.current=null
     }
   },[read,sound,attempt,broken])
   useEffect(()=>{
@@ -468,7 +480,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   </Card>
   const opening=id==='car'
   return <WorldStage id="electric-car" label={tx('拆开一辆新能源汽车')} controls={controls} shade="none">
-    <div ref={host} className="ec-room" data-place={here} data-descent={!!hill||undefined} data-inspect={inspect||undefined} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
+    <div ref={host} className="ec-room" data-place={here} data-car-paper={opening||id==='layers'||id==='whole'||undefined} data-descent={!!hill||undefined} data-inspect={inspect||undefined} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
       data-cabin={id==='rear'||id==='front'||undefined} data-pause={ui.paused||undefined}>
       <canvas key={attempt} hidden={simple} ref={canvas} aria-label={tx('可旋转、缩放和点选的纯电汽车模型')} />
     </div>

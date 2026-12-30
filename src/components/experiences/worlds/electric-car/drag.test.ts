@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Mesh, Vector3 } from 'three'
 import { createShell } from './shell'
+import { shellFixture } from './tools/shell-fixture'
 import { motion, projectedPull, pullPart, releaseCase, releasePlug, spinGear, type Pull } from './drag'
 import { Director } from './camera'
 import type { Point } from './fabrication'
@@ -126,7 +127,7 @@ describe('Electric car • direct manipulation in projected coordinates',()=>{
     }
   })
   it('frames the open liftgate below the phone caption and leaves the sill draggable',()=>{
-    const shell=createShell()
+    const shell=createShell(shellFixture())
     shell.update(0,0,1)
     shell.root.updateMatrixWorld()
     const lid=shell.root.getObjectByName('liftgate')!

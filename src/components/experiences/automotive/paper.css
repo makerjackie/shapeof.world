@@ -1,0 +1,46 @@
+/* Shared warm sweep and kit controls for the photographic studio. */
+.experience-page:has([data-car-paper]) {
+	--experience-ink: #3a342d;
+	--experience-ink-strong: #17130f;
+	--experience-hover: #2a211714;
+	--experience-icon-shadow: 0 0 0 transparent;
+	--experience-brand-shadow: none;
+	--experience-shade: 0;
+	background: #cbc5bc;
+}
+.wk:has([data-car-paper]) {
+	--wk-ink: #1d1915;
+	--wk-soft: #544c43;
+	--wk-rule: #3b2f2226;
+	--wk-behind: none;
+	--wk-glass: #f3efe8d9;
+	--wk-glass-shadow: 0 10px 34px #4a3c2a26, inset 0 1px #ffffffb0;
+	color-scheme: light;
+	background: #cbc5bc;
+}
+
+/* The kit is drawn for dark pictures. These are the same controls on paper. */
+.wk:has([data-car-paper]) :is(.wk-title, .wk-hint) { text-shadow: none; }
+.wk:has([data-car-paper]) :is(.wk-title, .wk-hint)::after { display: none; }
+.wk:has([data-car-paper]) .wk-title > p:not(.wk-kicker) { color: #3d362e; }
+.wk:has([data-car-paper]) .wk-hint { color: var(--wk-soft); }
+.wk:has([data-car-paper]) .wk-steps-tab > button { color: var(--wk-soft); }
+.wk:has([data-car-paper]) .wk-steps-tab[data-here] { background: #2a21170f; }
+.wk:has([data-car-paper]) .wk-steps-tab[data-here] > button { color: var(--wk-ink); font-weight: 600; }
+.wk:has([data-car-paper]) .wk-steps-marks button::before { background: #3b2f2233; }
+.wk:has([data-car-paper]) .wk-long-progress { background: #3b2f2233; }
+.wk:has([data-car-paper]) .wk-next { color: #fff; }
+.wk:has([data-car-paper]) .wk-next:focus-visible { outline-color: #fff; }
+.wk:has([data-car-paper]) .wk-action.is-outline { border-color: #3b2f2259; background: #f8f5ef8c; color: var(--wk-ink); }
+.wk:has([data-car-paper]) .wk-card-body { color: #3d362e; }
+.wk:has([data-car-paper]) .wk-step-list { color: var(--wk-ink); border-color: var(--wk-rule); background: #f3efe8; }
+.wk:has([data-car-paper]) .wk-step-list::backdrop { background: #4a3f3270; }
+.wk:has([data-car-paper]) .wk-step-choices button { color: var(--wk-soft); }
+.wk:has([data-car-paper]) .wk-step-choices button:is([aria-current], :hover) { background: #2a211712; color: var(--wk-accent); }
+.wk:has([data-car-paper]) .wk-slider::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #3b2f2233 var(--filled)); }
+.wk:has([data-car-paper]) .wk-slider::-moz-range-track { background: linear-gradient(90deg, var(--wk-accent) var(--filled), #3b2f2233 var(--filled)); }
+.wk:has([data-car-paper]) .wk-slider::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8.5px; background: #fff; box-shadow: 0 0 0 1px #3b2f2226, 0 2px 7px #3b2a1a59, inset 0 0 0 5px var(--wk-accent); }
+.wk:has([data-car-paper]) .wk-slider::-moz-range-thumb { width: 20px; height: 20px; background: #fff; box-shadow: 0 0 0 1px #3b2f2226, 0 2px 7px #3b2a1a59, inset 0 0 0 5px var(--wk-accent); }
+.wk:has([data-car-paper]) .wk-pin::before { background: #f8f5efd9; box-shadow: 0 0 0 1.5px var(--wk-accent), 0 2px 8px #3b2a1a4d; }
+.wk:has([data-car-paper]) .wk-pin span { background: #f8f5ef; color: var(--wk-ink); }
+

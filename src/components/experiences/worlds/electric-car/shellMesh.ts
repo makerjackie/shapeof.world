@@ -8,28 +8,7 @@ export function ease(x: number, a: number, b: number) {
 	return t * t * (3 - 2 * t)
 }
 
-/** Interpolate a design section without a kink at a control station. */
-export function profile(knots: [number, number][]) {
-	const last = knots.length - 1
-	const slopes = knots.map(([x, y], i) => {
-		const [x0, y0] = knots[i - 1] ?? [x, y]
-		const [x1, y1] = knots[i + 1] ?? [x, y]
-		if (i === 0 || i === last) return (y1 - y0) / (x1 - x0)
-		const a = (y - y0) / (x - x0), b = (y1 - y) / (x1 - x)
-		return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
-	})
-	return (x: number) => {
-		if (x <= knots[0][0]) return knots[0][1]
-		if (x >= knots[last][0]) return knots[last][1]
-		let i = 0
-		while (knots[i + 1][0] < x) i++
-		const [x0, y0] = knots[i], [x1, y1] = knots[i + 1]
-		const h = x1 - x0, t = (x - x0) / h
-		return lerp(y0, y1, t * t * (3 - 2 * t)) + h * t * (1 - t) * ((1 - t) * slopes[i] - t * slopes[i + 1])
-	}
-}
-
-/** Bake the strips of one finish into a single indexed mesh. The car has no downloaded meshes or textures. */
+/** Batch the remaining procedural wheel, mirror and roadside details. */
 export class Skin {
 	private readonly positions: number[] = []
 	private readonly uvs: number[] = []

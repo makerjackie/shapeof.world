@@ -1624,13 +1624,13 @@
       "sources": [
         {
           "label": {
-            "zh": "CarConcept · 车身与内饰",
-            "en": "CarConcept · Body and cabin"
+            "zh": "CarConcept · 实验台尺寸参照",
+            "en": "CarConcept · Rig dimensions"
           },
           "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
           "note": {
-            "zh": "Eric Chadwick / DGG，基于 Unity Fan。CC BY 4.0。已去除标志，改装发动机舱并重新设置车轮轴心。",
-            "en": "Eric Chadwick / DGG, based on Unity Fan. CC BY 4.0. Logos removed, engine bay adapted and wheel pivots reset."
+            "zh": "Eric Chadwick / DGG，基于 Unity Fan。CC BY 4.0。实验台沿用原测量的轴距、轮距和车轮半径。现有车身、内饰与车轮均为本站原创。",
+            "en": "Eric Chadwick / DGG, based on Unity Fan. CC BY 4.0. The rigs retain the measured wheelbase, track and wheel radius. The body, cabin and wheels are original designs."
           }
         },
         {

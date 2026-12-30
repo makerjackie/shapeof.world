@@ -24,6 +24,16 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-cars',
+    date: '2026-12-31',
+    title: '两辆后驱车，为什么只有一辆要用长传动轴？',
+    titleEn: 'Why does only one of these rear-wheel-drive cars need a long driveshaft?',
+    body: '拆开红色双门轿跑，沿着车底那根长轴，从车头的发动机一路找到后轮。再掀开蓝色四门电动车，看看电机离后轮有多近。',
+    bodyEn: 'Take apart the red coupe and follow the shaft from the engine up front to the rear wheels. Then lift the body off the blue electric sedan and see how close its motor sits to the wheels it drives.',
+    worldIds: ['car-teardown', 'electric-car'],
+    majorUpdateWorldIds: ['car-teardown', 'electric-car'],
+  },
+  {
     id: '2026-12-31-flybody',
     date: '2026-12-31',
     title: '手还没落下，果蝇怎么就飞了？',

@@ -42,7 +42,7 @@ function BenchPose({
 	const flat = assembly?.id === 'knolling'
 	useFrame(() => {
 		if (flat && group.current) group.current.quaternion.slerpQuaternions(installed, laidOut, T.MathUtils.smoothstep(amount, 0.08, 0.92))
-	})
+	}, -1.6) // Update the silhouette before JourneyCamera samples it at -1.5.
 	return (
 		<group ref={group} position={position} quaternion={flat ? laidOut : installed}>
 			{children}

@@ -14,7 +14,7 @@ export const light = (color: number) => new T.MeshBasicMaterial({color, toneMapp
 
 // One draw for the fixed finishes of a rigid part. Colour stays linear and
 // every face keeps its own metalness and roughness, including the cut edges.
-function fixedFinish() {
+export function fixedFinish() {
   const paint = new T.MeshStandardMaterial({vertexColors:true})
   paint.onBeforeCompile = shader => {
     const varying = 'varying vec2 finishMR;\n'
@@ -25,6 +25,21 @@ function fixedFinish() {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = finishMR.y;')
   }
   return paint
+}
+
+export function bakeFinish(result:T.BufferGeometry, material:T.MeshStandardMaterial) {
+  const n = result.getAttribute('position').count
+  const ao = result.getAttribute('color')
+  const rgb = new T.Uint16BufferAttribute(n*3,3,true)
+  const mr = new T.Uint8BufferAttribute(n*2,2,true)
+  const {r,g,b} = material.color
+  for (let i=0;i<n;i++) {
+    const contact=ao?.getX(i)??1
+    rgb.setXYZ(i,r*contact,g*contact,b*contact)
+    mr.setXY(i,material.metalness,material.roughness)
+  }
+  result.setAttribute('color',rgb)
+  result.setAttribute('uv',mr)
 }
 
 /** Each rigid part is batched independently, so a moving lid never takes a cell with it. */
@@ -92,16 +107,7 @@ export class Bench {
       if (!parts.length) continue
       const result = parts.length > 1 ? mergeGeometries(parts) : parts[0]
       if (mode === 'fixed' && material instanceof T.MeshStandardMaterial && material.envMapIntensity === 1) {
-        const n = result.getAttribute('position').count
-        const rgb = new T.Uint16BufferAttribute(n*3,3,true)
-        const mr = new T.Uint8BufferAttribute(n*2,2,true)
-        const {r,g,b} = material.color
-        for (let i=0;i<n;i++) {
-          rgb.setXYZ(i,r,g,b)
-          mr.setXY(i,material.metalness,material.roughness)
-        }
-        result.setAttribute('color',rgb)
-        result.setAttribute('uv',mr)
+        bakeFinish(result,material)
         fixed.push(result)
       } else this.group.add(new T.Mesh(result,material))
       if (parts.length > 1) for (const part of parts) part.dispose()

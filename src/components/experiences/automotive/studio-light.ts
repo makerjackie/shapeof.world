@@ -43,7 +43,8 @@ export function studioRadiance(x: number, y: number, z: number, out: [number, nu
 	}
 	// The overhead box: 4.6 × 1.9 m of cloth, two metres above the floor, longer than the car is wide.
 	if (y > 0.05) {
-		const px = (x / y) * 2, pz = (z / y) * 2 - 0.35
+		const px = (x / y) * 2,
+			pz = (z / y) * 2 - 0.35
 		const a = (1 - smooth(2.05, 2.5, Math.abs(px))) * (1 - smooth(0.78, 1.12, Math.abs(pz)))
 		const cloth = 4.6 - 1.1 * smooth(0, 1.1, Math.abs(pz))
 		if (a > 0) for (let i = 0; i < 3; i++) out[i] += (cloth * (i === 2 ? 0.95 : i === 1 ? 0.985 : 1) - out[i]) * a
@@ -57,7 +58,8 @@ export function createStudioEnvironment() {
 	const one = T.DataUtils.toHalfFloat(1)
 	for (let j = 0; j < HEIGHT; j++) {
 		const el = ((j + 0.5) / HEIGHT - 0.5) * Math.PI
-		const y = Math.sin(el), r = Math.cos(el)
+		const y = Math.sin(el),
+			r = Math.cos(el)
 		for (let i = 0; i < WIDTH; i++) {
 			// Same mapping as Three's equirectUv: u = atan(z, x) / 2π + 0.5.
 			const az = ((i + 0.5) / WIDTH - 0.5) * 2 * Math.PI

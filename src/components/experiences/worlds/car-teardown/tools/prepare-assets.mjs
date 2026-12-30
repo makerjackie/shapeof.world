@@ -18,7 +18,6 @@ function bake(doc, mesh, matrix) {
 			pos = primitive.getAttribute('POSITION').clone()
 		pos.setArray(new Float32Array(pos.getArray()))
 		for (let i = 0; i < pos.getCount(); i++) {
-			pos.getElement(i, point.toArray())
 			const v = []
 			pos.getElement(i, v)
 			point.fromArray(v).applyMatrix4(matrix)
@@ -46,156 +45,6 @@ function ancestors(n) {
 	const a = []
 	for (let p = n; p; p = p.getParentNode()) a.push(p.getName())
 	return a
-}
-function meshBounds(mesh) {
-	const box = new T.Box3()
-	for (const p of mesh.listPrimitives()) {
-		const a = p.getAttribute('POSITION')
-		for (let i = 0; i < a.getCount(); i++) {
-			const v = []
-			a.getElement(i, v)
-			box.expandByPoint(point.fromArray(v))
-		}
-	}
-	return box
-}
-function smallAxis(meshes, pivot) {
-	const c = Array.from({length: 3}, () => [0, 0, 0])
-	for (const mesh of meshes)
-		for (const p of mesh.listPrimitives()) {
-			const a = p.getAttribute('POSITION')
-			for (let i = 0; i < a.getCount(); i++) {
-				const v = []
-				a.getElement(i, v)
-				for (let k = 0; k < 3; k++) v[k] -= pivot[k]
-				for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) c[j][k] += v[j] * v[k]
-			}
-		}
-	const e = [
-		[1, 0, 0],
-		[0, 1, 0],
-		[0, 0, 1],
-	]
-	for (let it = 0; it < 20; it++) {
-		let p = 0,
-			q = 1
-		for (const [i, j] of [
-			[0, 1],
-			[0, 2],
-			[1, 2],
-		])
-			if (Math.abs(c[i][j]) > Math.abs(c[p][q])) {
-				p = i
-				q = j
-			}
-		const a = 0.5 * Math.atan2(2 * c[p][q], c[q][q] - c[p][p]),
-			cs = Math.cos(a),
-			sn = Math.sin(a)
-		for (let k = 0; k < 3; k++) {
-			const x = c[k][p],
-				y = c[k][q]
-			c[k][p] = cs * x - sn * y
-			c[k][q] = sn * x + cs * y
-		}
-		for (let k = 0; k < 3; k++) {
-			const x = c[p][k],
-				y = c[q][k]
-			c[p][k] = cs * x - sn * y
-			c[q][k] = sn * x + cs * y
-			const u = e[k][p],
-				v = e[k][q]
-			e[k][p] = cs * u - sn * v
-			e[k][q] = sn * u + cs * v
-		}
-	}
-	const idx = [0, 1, 2].sort((a, b) => c[a][a] - c[b][b])[0]
-	const axis = new T.Vector3(e[0][idx], e[1][idx], e[2][idx])
-	if (axis.z < 0) axis.negate()
-	return axis.normalize()
-}
-async function body() {
-	const doc = await io.read('.local/car-assets/carconcept/compressed/CarConcept.gltf')
-	for (const extension of doc.getRoot().listExtensionsUsed()) if (extension.extensionName === 'KHR_materials_variants') extension.dispose()
-	for (const m of doc.getRoot().listMaterials()) {
-		if (/Khronos/i.test(m.getEmissiveTexture()?.getURI() || '')) m.setEmissiveTexture(null).setEmissiveFactor([0, 0, 0])
-		if (m.getName().startsWith('Paint 1')) {
-			m.setBaseColorFactor([0.1, 0.18, 0.19, 1]).setRoughnessFactor(0.26).setNormalScale(0.03)
-		}
-		if (m.getName() === 'Tireside') m.setBaseColorTexture(null).setNormalTexture(null).setBaseColorFactor([0.012, 0.015, 0.017, 1])
-	}
-	const oldNodes = doc.getRoot().listNodes(),
-		oldScenes = doc.getRoot().listScenes(),
-		scene = doc.createScene('Unbranded concept coupe')
-	const conversion = new T.Matrix4().makeRotationY(Math.PI / 2)
-	conversion.setPosition(-0.0858091116, 0, 0)
-	const wheelPivots = {}
-	for (const n of oldNodes)
-		if (/^Wheel(Front|Rear)[LR]$/.test(n.getName()))
-			wheelPivots[n.getName()] = new T.Vector3()
-				.setFromMatrixPosition(conversion.clone().multiply(new T.Matrix4().fromArray(n.getWorldMatrix())))
-				.toArray()
-	const entries = []
-	for (const n of oldNodes) {
-		if (!n.getMesh()) continue
-		const name = n.getName(),
-			chain = ancestors(n)
-		if (/Engine|Axles|License Plate|InteriorSteeringEmblem|BrakePad|BrakeDisc/.test(name)) continue
-		let kind = 'body',
-			key = 'body'
-		const wheel = chain.find((s) => /^Wheel(Front|Rear)[LR]$/.test(s))
-		if (wheel) {
-			kind = 'wheel'
-			key = wheel
-		} else if (chain.some((s) => /^BodyDoor[LR]Color1$/.test(s))) {
-			key = chain.find((s) => /^BodyDoor[LR]Color1$/.test(s))
-			kind = 'door'
-		} else if (chain.includes('BodyHood')) {
-			key = 'hood'
-			kind = 'hood'
-		} else if (chain.includes('InteriorRearHatch')) {
-			key = 'hatch'
-			kind = 'hatch'
-		} else if (name.startsWith('Interior')) {
-			kind = 'interior'
-			key = 'interior'
-		}
-		const world = conversion.clone().multiply(new T.Matrix4().fromArray(n.getWorldMatrix()))
-		// This concept's central controls originally fill the front engine envelope.
-		// Move the lower central dash, steering and pedals rearward as rigid parts.
-		if (/InteriorDashMid|InteriorSteering|InteriorPedal/.test(name)) world.premultiply(new T.Matrix4().makeTranslation(-0.48, 0, 0))
-		const mesh = bake(doc, n.getMesh(), world)
-		entries.push({name, kind, key, mesh})
-	}
-	const wheelRotations = {}
-	for (const [key, p] of Object.entries(wheelPivots)) {
-		const axis = smallAxis(
-			entries.filter((e) => e.key === key).map((e) => e.mesh),
-			p,
-		)
-		wheelRotations[key] = new T.Quaternion().setFromUnitVectors(axis, new T.Vector3(0, 0, 1))
-	}
-	const pivots = {...wheelPivots, hood: [2.29357946, 0.1760146, 0], hatch: [-0.51555216, 0, 0]}
-	for (const e of entries) {
-		const p = pivots[e.key] ?? [0, 0, 0]
-		let mesh = e.mesh
-		if (e.kind === 'wheel') {
-			const m = new T.Matrix4()
-				.makeRotationFromQuaternion(wheelRotations[e.key])
-				.multiply(new T.Matrix4().makeTranslation(-p[0], -p[1], -p[2]))
-			mesh = bake(doc, mesh, m)
-		} else if (e.kind === 'hood' || e.kind === 'hatch') mesh = bake(doc, mesh, new T.Matrix4().makeTranslation(-p[0], -p[1], -p[2]))
-		const node = doc
-			.createNode(e.name || `${e.key}-tire`)
-			.setMesh(mesh)
-			.setExtras({kind: e.kind, key: e.key, bindOrigin: p})
-		if (e.kind !== 'wheel') node.setTranslation(p)
-		scene.addChild(node)
-	}
-	for (const n of oldNodes) n.dispose()
-	for (const s of oldScenes) s.dispose()
-	await doc.transform(prune(), dedup(), draco({quantizePosition: 14, quantizeNormal: 10}))
-	await io.write(path.join(out, 'car.glb'), doc)
-	return {wheelPivots}
 }
 async function engine() {
 	const doc = await io.read(path.join(out, 'engine-beveled.glb')),
@@ -305,19 +154,15 @@ async function engine() {
 	await io.write(path.join(out, 'engine.glb'), doc)
 	return metadata
 }
-const car = await body(),
-	parts = await engine()
-for (const type of ['draco/gltf', 'basis']) {
-	const dest = path.join(out, 'decoders', type)
-	fs.mkdirSync(dest, {recursive: true})
-	for (const f of fs.readdirSync(path.join('node_modules/three/examples/jsm/libs', type)))
-		fs.copyFileSync(path.join('node_modules/three/examples/jsm/libs', type, f), path.join(dest, f))
-}
+const parts = await engine()
+const type = 'draco/gltf'
+const dest = path.join(out, 'decoders', type)
+fs.mkdirSync(dest, {recursive: true})
+for (const f of ['draco_decoder.wasm','draco_wasm_wrapper.js'])
+	fs.copyFileSync(path.join('node_modules/three/examples/jsm/libs', type, f), path.join(dest, f))
 const manifest = {
-	date: '2026-10-26',
-	car,
 	parts,
-	files: Object.fromEntries(['car.glb', 'engine.glb'].map((f) => [f, fs.statSync(path.join(out, f)).size])),
+	files: {'engine.glb': fs.statSync(path.join(out, 'engine.glb')).size},
 }
 fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2))
 console.log(manifest.files)

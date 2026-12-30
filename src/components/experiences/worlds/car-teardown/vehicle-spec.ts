@@ -293,7 +293,7 @@ export const CHASSIS_GEOMETRY = {
 /** Styling control points for the fictional body, in metres. These are visual
  * construction dimensions, separate from the measured mechanical values. */
 export const BODY_GEOMETRY = {
-	// Retained procedural body tooling; the active CarConcept has its own measured envelope.
+	// Retained procedural body tooling; the Blender coupe has its own measured envelope.
 	envelope: {front: 2.375, rear: -2.475},
 	longitudinalSegments: 360,
 	sectionSegments: 200,

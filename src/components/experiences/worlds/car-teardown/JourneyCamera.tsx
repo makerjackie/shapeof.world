@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { CameraControls, CameraControlsImpl } from '@react-three/drei'
 import * as T from 'three'
 import { isWorldPaused } from '~/lib/world-playback'
-import { assemblyFrame, explodedAssemblyBounds, explodedAssemblyPoints } from './assembly-framing'
+import { assemblyFrame, explodedAssemblyBounds, explodedAssemblyPoints, layoutCorners } from './assembly-framing'
 import { momentCamera, planCamera, travel, type CameraRequest, type Lens } from './camera-plan'
 import { resolveHit } from './part-hit'
 import { inspectionLens } from './cabin-view'
@@ -24,6 +24,7 @@ type Flight = {
 	time: number
 	duration: number
 	fitted?: Lens
+	fittedAt?: number
 	assemblyKey?: string
 	focus?: { at: number; goal: Lens }
 	frames: number
@@ -175,7 +176,9 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		const planned = { ...request, window: view, walk: p.walkRef.current }
 		const stamp = [sep, wheel, view?.cy, view?.fraction, p.place === 'shaft' && p.walkRef.current].join('/')
 		const fit = p.place === 'workshop' && p.assembly
-		const pending = fit && !f.fitted && (f.frames < 150 || f.frames % 30 === 1)
+		const onTray = fit && fit.id === 'knolling'
+		const movingTray = onTray && f.fitted && f.fittedAt !== sep
+		const pending = movingTray || (fit && !f.fitted && (f.frames < 150 || f.frames % 30 === 1))
 		const part = p.selectedPart && p.place === 'workshop' ? p.selectedPart : ''
 		// Late GLBs may arrive after hundreds of frames. A valid world point,
 		// even one behind the current lens, can still be used to reframe.
@@ -188,16 +191,18 @@ export function JourneyCamera(p: SceneProps & { phase: RefObject<number>; rebase
 		let goal = planCamera(planned)
 		// Subassemblies can include many instanced teeth, vanes and bolt heads.
 		// Sample their extracted silhouette once, after their matrices are live.
-		if (fit && pending && f.frames > 3 && f.frames % 3 === 1) {
+		if (fit && pending && f.frames > 3 && (movingTray || f.frames % 3 === 1)) {
 			const root = scene.getObjectByName('system-' + p.selected)
 			if (root) {
-				const box = explodedAssemblyBounds(root)
+				const layout = onTray ? layoutCorners(root) : undefined
+				const box = layout ? new T.Box3().setFromPoints(layout) : explodedAssemblyBounds(root)
 				if (!box.isEmpty() && Number.isFinite(box.min.x)) {
-					const points = explodedAssemblyPoints(root)
+					const points = layout ?? explodedAssemblyPoints(root)
 					const frame = assemblyFrame(box, fit.view, width / height, camera.fov, width / height < 0.95, points.length ? points : undefined)
 					const offset = frame.position.clone().sub(frame.center)
 					if (height < 510 && width > height) offset.multiplyScalar(1.2)
 					f.fitted = { ...goal, target: frame.center, offset }
+					f.fittedAt = sep
 					f.focus = undefined
 				}
 			}

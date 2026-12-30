@@ -136,7 +136,10 @@ try {
 		assert.equal(Object.keys(row.gear.gears).length, 13)
 		assert.deepEqual(row.gear.gears, row.shaft.gears)
 		assert.deepEqual(row.whole.gears, {})
-		assert.equal(row.whole.engine, undefined)
+		// The next lift must already have a hidden, prepared engine.
+		assert.ok(row.whole.engine)
+		assert.equal(row.whole.engineVisible, false)
+		assert.ok(Number.isFinite(row.whole.crank))
 		// The first trip loads the shared CAD asset. Subsequent trips must
 		// return to its warm footprint, allowing transient studio targets.
 		const start = rounds[0].whole.resident
