@@ -1,4 +1,4 @@
-import { POSTS } from './flags'
+import { LINES, POSTS } from './flags'
 import { COUNT, RANGE } from './model'
 import { DRIPS, FALL } from './weather'
 
@@ -90,6 +90,7 @@ ${common}
 uniform sampler2D courtMap;
 uniform sampler2D passMap;
 uniform sampler2D shadeMap;
+uniform vec4 shadowBands[${LINES.length}];
 uniform sampler2D saved;
 uniform bool reuse;
 uniform vec2 grazing;
@@ -122,8 +123,14 @@ vec3 panorama(sampler2D tex,vec3 d,float bottom,float rough) {
   return textureGrad(tex,uv,dx*rough,dy*rough).rgb;
 }
 vec3 peaks(vec3 d){ return panorama(passMap,d,.38,.89); }
+// Warm paper windows and their spill on the wood are baked into the
+// panorama. Lift those midtones without brightening the dusk sky.
+vec3 lamplight(vec3 rgb){
+  float warm=smoothstep(.021,.157,rgb.r-rgb.b);
+  return rgb+warm*.206*rgb*(1.-smoothstep(.58,1.,rgb));
+}
 vec3 wall(vec3 p){
-  return panorama(courtMap,normalize(p),.32,.91);
+  return lamplight(panorama(courtMap,normalize(p),.32,.91));
 }
 
 // Intersect the four walls from the actual outgoing asymptote. The wet
@@ -195,7 +202,15 @@ vec3 drift(vec3 o,vec3 d,bool foreground) {
   }
   vec2 uv=shadowUV(p);
   if(all(lessThan(abs(uv-.5),vec2(.488)))){
-    changing=true;
+    // Keep stationary snow in the backdrop, including the shadow of the
+    // cairns. Only the five bands swept by fluttering cloth need retracing.
+    // Through the mouth neighbouring samples can land on different
+    // folds. Keep these quads live just as at the wall footing.
+    if (!REVERSE && camera.z < -HALF) changing=true;
+    else for (int k=0;k<${LINES.length};k++) {
+      vec4 box=shadowBands[k];
+      if (all(greaterThanEqual(p,box.xy)) && all(lessThanEqual(p,box.zw))) changing=true;
+    }
     // Red is sun coverage, green is caster height weighted by coverage.
     // The higher the cloth above the drift, the wider its penumbra.
     vec2 sampleRG=textureLod(shadeMap,uv,2.17).rg;
@@ -274,7 +289,7 @@ vec3 paving(vec3 p,vec3 d){
   vec3 n=normalize(vec3(slope.x,1.,slope.y));
   vec3 bounce=reflect(d,n);
   vec3 beyond=p+bounce*boxDistance(p,bounce);
-  vec3 reflected=panorama(courtMap,normalize(beyond),.32,2.85);
+  vec3 reflected=lamplight(panorama(courtMap,normalize(beyond),.32,2.85));
   // Reflected light reaches the camera where the mirror ray hits the
   // apparent snow sky. Elsewhere, retain the glint of the lit windows.
   float impact=length(cross(p,bounce));
@@ -301,13 +316,13 @@ vec3 paving(vec3 p,vec3 d){
   float reflectivity=sat(polish*(.24+fresnel+.61*gleam+.49*disc));
   if(REVERSE) reflectivity*=1.-.837*disc;
   else reflectivity*=1.-.215*disc*(1.-joint+.32*grit.x);
-  vec3 field = .813*OPEN*OPEN*vec3(.745,.859,1.)*pow(H/length(p),2.37);
+  vec3 field = 1.016*OPEN*OPEN*vec3(.745,.859,1.)*pow(H/length(p),2.37);
   vec3 col=stone*(.46+light) + field*mix(.76, .53,water);
-  col+=vec3(.19,.073,.024)*exp(-sq((q.x+3.51)*.71)-sq((q.y+4.6)*.66));
+  col+=vec3(.2375,.091,.03)*exp(-sq((q.x+3.51)*.71)-sq((q.y+4.6)*.66));
   col=mix(col,reflected,reflectivity);
   float spill=exp(-.97*dot(q,q))*mix(.64,.89,joint);
   vec3 scatter=vec3(.735,.882,1.)*(.611+.415*broad.g+.149*grit.y);
-  col+=OPEN*scatter*(spill*mix(.501,.326,water)+.093*disc)*(1.-.65*disc);
+  col+=1.2*OPEN*scatter*(spill*mix(.501,.326,water)+.093*disc)*(1.-.65*disc);
   col*=1.-.19*exp(-1.2*dot(q/(vec2(.938,.61)),q/vec2(.938,.61)));
   float ao=1.-.64*exp(-3.6*dot(q-chair,q-chair))-.72*exp(-2.5*dot(q-trunk,q-trunk));
   for(int i=0;i<4;i++) {
@@ -395,7 +410,9 @@ vec3 compareDisc(vec3 base,vec2 at) {
   float edge=(1.-length(p))*flatDoor.z*abs(ca);
   if(edge < -1.) return base;
   vec3 d=normalize(vec3(ca*p.x*1.22-sa,p.y*1.22,-ca-sa*p.x*1.22));
-  return mix(base,drift(vec3(0.),d,false),smoothstep(-.75,.75,edge)*min(1.,flatDoor.w*6.));
+  vec3 snow=drift(vec3(0.),d,false);
+  snow*=1.-.027*smoothstep(.77,1.,snow.g);
+  return mix(base,snow,smoothstep(-.75,.75,edge)*min(1.,flatDoor.w*6.));
 }
 
 void main() {
@@ -403,12 +420,11 @@ void main() {
   if(reuse) {
     // Alpha records the static parts. Recompute complete 2x2 quads
     // around movement so derivatives never straddle a masked neighbour.
-    ivec2 o=ivec2(at)/2*2;
-    vec2 high=vec2(textureSize(saved,0)-1);
-    ivec2 u=ivec2(min(high,vec2(o)+1.));
-    float keep=texelFetch(saved,o,0).a*texelFetch(saved,u,0).a
-      *texelFetch(saved,ivec2(o.x,u.y),0).a*texelFetch(saved,ivec2(u.x,o.y),0).a;
-    if(keep>.5) {
+    // One bilinear sample at the centre averages the four binary flags.
+    // A single moving neighbour lowers alpha to .75 or below.
+    vec2 centre=floor(at*.5)*2.+1.;
+    float keep=textureLod(saved,centre/film.xy,0.).a;
+    if(keep>.875) {
       color=texelFetch(saved,ivec2(at),0);
       return;
     }

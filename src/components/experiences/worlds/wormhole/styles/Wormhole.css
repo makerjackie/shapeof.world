@@ -1,0 +1,104 @@
+.wormhole-view { position: absolute; inset: 0; background: #231f1b; }
+.wormhole-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.wormhole-view picture, .wormhole-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.wormhole-view canvas:active { cursor: grabbing; }
+.wormhole-view[data-step='cross'] canvas { cursor: ns-resize; }
+.wk:has(.wormhole-view) {
+  --wk-accent: #ffb373;
+  --wk-behind: none;
+  --wk-glass: linear-gradient(132deg, #282321e0, #171513e6);
+  --wk-rule: #f7e6d734;
+}
+.wk:has(.wormhole-view)::before {
+  background: linear-gradient(180deg,#140e0c7a,transparent 14%,transparent 72%,#15120f87),
+    radial-gradient(ellipse 57% 65% at 0% 21%, #120d0bbb, transparent);
+}
+.wk:has(.wormhole-view[data-step='court'])::before {
+  background: linear-gradient(180deg,#140e0c76,transparent 11%,transparent 74%,#15120f8c),
+    linear-gradient(90deg,#100d0bc6, #140f0d40 26%,transparent 42%);
+}
+/* The comparison window sits below the words. Keep it in full daylight. */
+@container (min-aspect-ratio: 9/10) {
+  .wk:has(.wormhole-view[data-step='walk'])::before {
+    --walk-shade: radial-gradient(ellipse 52% 29% at 5% 12%, #120d0bdd, #120d0b82 48%, transparent 90%);
+    background: linear-gradient(180deg,#140e0c7a,transparent 14%,transparent 72%,#15120f87), var(--walk-shade);
+  }
+}
+.wk:has(.wormhole-view) .wk-title { text-shadow: 0 2px 18px #1209009e, 0 1px 3px #100d0a91; }
+.wk:has(.wormhole-view) .wk-title p { color: #fff8ed; }
+.wk:has(.wormhole-view) .wk-title.is-opening { max-width: 34cqw; top: 35%; }
+.wk:has(.wormhole-view) .wk-title.is-opening p { max-width: 27cqw; }
+.wk:has(.wormhole-view) .wk-title h1 { font-size: clamp(32px,4.16cqw,94px); line-height: 1.22; letter-spacing: -.024em; }
+.wk:has(.wormhole-view) .wk-tools { background: #14131342; border-radius: 100%; }
+.wk:has(.wormhole-view) .wk-explain-card { background: #1c1916f5; color: #f3efea; }
+@container (min-aspect-ratio: 9/10) and (max-aspect-ratio: 31/20) and (min-height: 511px) {
+  .wk:has(.wormhole-view) .wk-title.is-opening p { max-width: 19cqw; text-wrap: balance; }
+}
+@container (min-aspect-ratio: 9/10) and (max-aspect-ratio: 27/20) {
+  .wk:has(.wormhole-view) .wk-title.is-opening { top: 25%; left: 4cqw; }
+  .wk:has(.wormhole-view) .wk-title.is-opening p { max-width: 26cqw; }
+  .wk:has(.wormhole-view) .wk-title h1 { font-size: 4cqw; }
+}
+@container (max-aspect-ratio: 9/10) {
+  .wk:has(.wormhole-view) .wk-title.is-opening { max-width: 88cqw; top: calc(var(--wk-top) + 16px); }
+  .wk:has(.wormhole-view) .wk-title.is-opening p { max-width: 86cqw; }
+  .wk:has(.wormhole-view) .wk-title h1 { font-size: clamp(34px,10.1cqw,64px); }
+  .wk:has(.wormhole-view)::before, .wk:has(.wormhole-view[data-step='court'])::before {
+    background: linear-gradient(180deg,#100e0ccb,#130d0870 24%,transparent 39%,transparent 72%,#0f0d0bb4);
+  }
+}
+@container (max-aspect-ratio: 9/10) and (max-height: 700px) {
+  .wk:has(.wormhole-view) .wk-title.is-opening { top: calc(var(--wk-top) - 4px); }
+  .wk:has(.wormhole-view) .wk-title h1 { font-size: 9.7cqw; }
+}
+@container (orientation: landscape) and (max-height: 510px) {
+  /* In a short viewport the lantern passes directly under the caption. */
+  .wk:has(.wormhole-view[data-step='walk'])::before {
+    --walk-shade: radial-gradient(ellipse 54% 24% at 9% 17%, #120d0bdf, #120d0b9c 52%, transparent 87%);
+  }
+  .wk:has(.wormhole-view) .wk-title p { text-shadow: 0 1px 2px #150c08ed, 0 0 9px #130c09d9; }
+  .wk:has(.wormhole-view) .wk-title.is-opening { max-width: 39cqw; top: 37%; left: 4cqw; transform: translateY(-50%); }
+  .wk:has(.wormhole-view) .wk-title.is-opening p { max-width: 29cqw; }
+  .wk:has(.wormhole-view) .wk-title h1 { font-size: clamp(27px,4.43cqw,38px); }
+  .wk:has(.wormhole-view) .wk-title:not(.is-opening) { max-width: 39cqw; }
+  .wk:has(.wormhole-view) .wk-title:not(.is-opening) p { text-wrap: balance; }
+  .wk:has(.wormhole-view) .wk-tools .wk-round { width: 38px; height: 38px; }
+}
+@container (orientation: landscape) and (max-height: 350px) {
+  .wk:has(.wormhole-view[data-step='walk']) .wk-title {
+    top: max(52px, calc(var(--wk-top) - 15px));
+    max-width: calc(50cqw - var(--wk-edge));
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  @container (min-width: 960px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+    .wk:has(.wormhole-view) .wk-title.is-opening { max-width: 37.5cqw; }
+    .wk:has(.wormhole-view) .wk-title h1 { font-size: clamp(42px,4.6cqw,104px); }
+    .wk:has(.wormhole-view) .wk-title h2 { font-size: clamp(30px,2.9cqw,48px); }
+    .wk:has(.wormhole-view) .wk-title > p:not(.wk-kicker),
+    .wk:has(.wormhole-view) .wk-explain-card { font-size: 17px; line-height: 1.7; }
+    .wk:has(.wormhole-view) :is(.wk-hint, .wk-explain-card small, .wk-next small) { font-size: 14px; }
+    .wk:has(.wormhole-view) .wk-explain-card :is(h2,p) { margin-bottom: 12px; }
+    .wk:has(.wormhole-view) .wk-next[data-leave] { width: 260px; }
+  }
+}
+.wormhole-view[data-step='length'] canvas { cursor: ns-resize; }
+.wormhole-view[data-step='edge'] canvas { cursor: ew-resize; }
+.wormhole-view[data-step='close'] canvas { cursor: pointer; }
+.wormhole-view[data-quiet] canvas, .wormhole-view[data-reveal] canvas { cursor: default; }
+.wk:has(.wormhole-view[data-reveal]) .wk-title { max-width: min(37cqw, 370px); }
+.wk:has(.wormhole-view[data-reveal]) .wk-title > p:lang(zh) { max-width: 16.5em; }
+.wk:has(.wormhole-view[data-reveal]) .wk-title > p:lang(en) { text-wrap: balance; }
+.wormhole-equation { font: 400 clamp(36px,3.5cqw,56px)/1.24 Georgia,serif; font-variant-numeric: lining-nums; white-space: nowrap; }
+.wormhole-equation sub, .wormhole-equation sup { font-size: .54em; line-height: 0; letter-spacing: .023em; }
+.wormhole-equation sub { margin-right: .075em; }
+.wk:has(.wormhole-view) :is(.wk-steps,.wk-tools) { transition: opacity .63s; }
+.wk:has(.wormhole-view[data-quiet],.wormhole-view[data-hold]) :is(.wk-steps,.wk-tools) { visibility: hidden; opacity: 0; pointer-events: none; }
+.wk:has(.wormhole-view[data-reveal]) .wk-title { animation: wormhole-appear .82s ease-out; }
+@keyframes wormhole-appear { from { opacity: 0; } to { opacity: 1; } }
+@container (max-aspect-ratio: 9/10) {
+  .wk:has(.wormhole-view[data-reveal]) .wk-title { max-width: 84cqw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk:has(.wormhole-view) :is(.wk-steps,.wk-tools,.wk-title) { transition: none; animation: none; }
+}

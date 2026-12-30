@@ -1,5 +1,5 @@
-import { readBoolean, readNumber, readOption, type ShareState } from '~/lib/share-state'
-import { hand, imageOf, inHand, resting, Shot, type Cast, type Cue, type Toss } from './balls'
+import { readBoolean, readNumber, readOption, readPattern, type ShareState } from '~/lib/share-state'
+import { hand, imageOf, inHand, resting, Shot, shotPattern, type Cast, type Cue, type Toss } from './balls'
 import { mix, type V } from './geometry'
 import { END, START } from './model'
 import { clamp, frame, HOME, lerp, limits, smooth, type Chapter, type Pose } from './projection'
@@ -12,7 +12,10 @@ const sideView = (yaw: number) => Math.abs(Math.cos(yaw)) < .145
 export const atPass = (travel: number) => lerp(START, END, travel) >= 0
 export const shaping = (step: Chapter) => step === 'size' || step === 'length' || step === 'edge'
 export const chapters = ['court','walk','throw','cross','back','size','length','edge','close'] as const
-export const blackout = 1.38, equation = 3.54, finished = 4.91
+// After the last drop, give the explanation five seconds alone. The text
+// stays on screen when the controls come back, until the visitor moves on.
+export const blackout = 1.38, equation = 3.54, finished = equation + 5
+const shapeFields = { size: 'wormholeSize', throat: 'wormholeThroat', edge: 'wormholeEdge' } as const
 
 function setup(step: Chapter, yaw: number): Pose {
   const shape = step === 'size' || step === 'length'
@@ -22,27 +25,26 @@ function setup(step: Chapter, yaw: number): Pose {
 }
 
 export function restore(values: Record<string, string>) {
-  // The old formula gallery shared unrelated slide and camera parameters.
-  // Only the new itinerary carries "trip".
-  const step = readOption(values, 'trip', chapters, 'court')
+  // Only this world's namespaced fields describe a visit to the courtyard.
+  const step = readOption(values, 'wormhole', chapters, 'court')
   const shape = shaping(step)
   const pose = setup(step, step === 'court' ? 0 :
-    readNumber(values, 'az', (shape && step !== 'edge') || step === 'back' ? windowSeat : 0, { min: -Math.PI, max: Math.PI }))
-  if (step === 'cross') pose.travel = readNumber(values, 'at', 0, { min: 0, max: 1 })
-  if (step === 'back') pose.turn = readNumber(values, 'turn', 0, { min: -1, max: 1 })
+    readNumber(values, 'wormholeAz', (shape && step !== 'edge') || step === 'back' ? windowSeat : 0, { min: -Math.PI, max: Math.PI }))
+  if (step === 'cross') pose.travel = readNumber(values, 'wormholeAt', 0, { min: 0, max: 1 })
+  if (step === 'back') pose.turn = readNumber(values, 'wormholeTurn', 0, { min: -1, max: 1 })
   if (shape) for (const key of ['size','throat','edge'] as const) {
     const [min,max] = limits[key]
-    pose[key] = readNumber(values, key, pose[key], { min,max })
+    pose[key] = readNumber(values, shapeFields[key], pose[key], { min,max })
   }
-  const end = step === 'close' ? readNumber(values,'end',0,{min:0,max:finished}) : 0
+  const end = step === 'close' ? readNumber(values, 'wormholeEnd', 0, { min: 0, max: finished }) : 0
   if (end > 0) pose.open = 1 - smooth(0,blackout,end)
-  const seen = step === 'walk' && sideView(pose.yaw) || readBoolean(values, 'seen', false)
+  const seen = (step === 'walk' && sideView(pose.yaw)) || (step !== 'court' && readBoolean(values, 'wormholeSeen', false))
   const shots: string[] = []
   if (step !== 'court' && step !== 'walk') for (let i=0; i<4; i++) {
-    const v = values['ball'+i]
-    if (v && v.length <= 64) shots.push(v)
+    const shot = readPattern(values, 'wormholeBall' + i, shotPattern, '')
+    if (shot) shots.push(shot)
   }
-  return { ...pose, step, end, holding: false, seen, shots, userBearing: readBoolean(values, 'hand', false) }
+  return { ...pose, step, end, holding: false, seen, shots, userBearing: step !== 'court' && readBoolean(values, 'wormholeHand', false) }
 }
 
 export type Visit = ReturnType<typeof restore>
@@ -107,14 +109,18 @@ export class Journey {
   share(): ShareState {
     const { step, pose: p } = this
     if (step === 'court') return {}
-    const state: ShareState = { trip: step, az: wrap(p.yaw) }
-    if (this.seen) state.seen = true
-    if (this.userBearing) state.hand = true
-    if (step === 'cross') state.at = p.travel
-    if (step === 'back') state.turn = p.turn
-    if (shaping(step)) { state.size = p.size; state.throat = p.throat; state.edge = p.edge }
-    if (this.end > 0) state.end = this.end
-    this.shots.forEach((s,i) => { state['ball'+i] = s.encode() })
+    const state: ShareState = { wormhole: step, wormholeAz: wrap(p.yaw) }
+    if (this.seen) state.wormholeSeen = true
+    if (this.userBearing) state.wormholeHand = true
+    if (step === 'cross') state.wormholeAt = p.travel
+    if (step === 'back') state.wormholeTurn = p.turn
+    if (shaping(step)) {
+      state[shapeFields.size] = p.size
+      state[shapeFields.throat] = p.throat
+      state[shapeFields.edge] = p.edge
+    }
+    if (this.end > 0) state.wormholeEnd = this.end
+    this.shots.forEach((s,i) => { state['wormholeBall' + i] = s.encode() })
     return state
   }
 
@@ -435,7 +441,9 @@ export class Journey {
 
   private reshape(key: 'size' | 'throat' | 'edge', n: number) {
     const [lo, hi] = limits[key]
-    this.pose[key] = clamp(n,lo,hi)
+    const value = clamp(n,lo,hi)
+    if (value !== this.pose[key] && (value === lo || value === hi)) this.onCue?.('limit', .66, 0)
+    this.pose[key] = value
     // A gesture supersedes only the parameter it touches. An in-flight
     // camera move must not jump to its destination when a finger lands.
     if (this.motion) {

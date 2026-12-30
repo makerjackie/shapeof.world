@@ -1,12 +1,12 @@
 // Split each equirectangular image into quadrants. These reassemble into
 // one repeating texture, so sampling across a quadrant edge costs nothing.
-// node scripts/equation-wormhole/pack.mjs pass garden
+// node scripts/wormhole/pack.mjs pass garden
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '../..')
-const target = resolve(root, 'src/components/experiences/worlds/equation-wormhole/art')
+const target = resolve(root, 'src/components/experiences/worlds/wormhole/art')
 for (const side of process.argv.slice(2)) {
   const input = resolve(root, 'out/work', side + '.png')
   const data = readFileSync(input)
@@ -14,7 +14,7 @@ for (const side of process.argv.slice(2)) {
   const n = 4
   if (width % n) throw Error('Panorama width must be divisible by four')
   for (let i = 0; i < n; i++) {
-    const name = side + i + '.webp'
+    const name = 'wormhole-' + side + i + '.webp'
     const output = resolve(target, name)
     const q = +(process.env.QUALITY || (side === 'pass' ? 87 : 86))
     const tw = +(process.env.TILE || 1536)

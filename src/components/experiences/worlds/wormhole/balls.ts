@@ -4,7 +4,8 @@ import { GROUND, type V } from './geometry'
 import { between, MOUTH, radius, startOfArc, START } from './model'
 import { clamp, lerp, smooth, type Frame } from './projection'
 
-export type Cue = (name: Effect | 'cross', level: number, pan: number) => void
+export const shotPattern = /^-?\d{1,5}(_-?\d{1,5}){7}$/
+export type Cue = (name: Effect | 'cross' | 'limit', level: number, pan: number) => void
 export type Body = Point & {
   radius: number; frost: boolean; spin: number; compression: number; opacity: number
 }
@@ -123,7 +124,7 @@ export class Shot {
   }
 
   static read(value: string) {
-    if (!/^-?\d{1,5}(_-?\d{1,5}){7}$/.test(value)) return
+    if (!shotPattern.test(value)) return
     const [x,y,speed,angle,a,b,t,back] = value.split('_').map(k => Number(k) / 1000)
     const shot = new Shot({ x: clamp(x,-1,1), y: clamp(y,-1,1), speed: clamp(speed,2.37,4.24),
       angle: clamp(angle,-Math.PI,Math.PI), hand: [clamp(a,-.8,.8),clamp(b,-.67,.62),radius(START)-1.16] })

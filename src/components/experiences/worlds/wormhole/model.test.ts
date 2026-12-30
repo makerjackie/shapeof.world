@@ -99,6 +99,19 @@ describe('light at a spherical mouth', () => {
 })
 
 describe('adjustable throat', () => {
+  it('extends the visible rays as the camera backs away and resets both rows when the bend changes', () => {
+    const moving = new SkyMap()
+    for (const M of [.018, .48, .09, .018]) {
+      for (const l of [0, -.21, -1.2, 2.83, -.4, -4.15, 1]) {
+        const fresh = new SkyMap()
+        fresh.update(l, .1, M)
+        moving.update(l, .1, M)
+        expect(moving.data.every((phi, i) => phi === fresh.data[i])).toBe(true)
+        if (l !== 0) expect(moving.grazing).toEqual(fresh.grazing)
+      }
+    }
+  })
+
   it('matches direct quadrature after stretching and narrowing, on both sides of the critical radius', () => {
     const map = new SkyMap()
     for (const rho of [.68,1,1.24]) for (const M of [.018,.24,.48]) {

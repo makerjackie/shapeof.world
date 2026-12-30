@@ -2,7 +2,7 @@
 // string anchors or the passing vehicle and listener. Keep this shared by
 // capture and derivative generation so batch updates cannot overwrite them.
 export const nativePortraitWorldIds = new Set([
-  'equation-wormhole',
+  'wormhole',
   'standing-waves',
   'doppler-effect',
   'silkworm-life',
@@ -15,7 +15,7 @@ export async function prepareWorldPoster(page, id) {
   // to this point immediately; it does not add a minute of wall-clock waiting.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000)
   // The portrait opening fits the chair next to the mouth in a tighter court.
-  if (id === 'equation-wormhole') return true
+  if (id === 'wormhole') return true
   if (id === 'solubility-crystals') {
     // 竖屏默认帧即海报帧：20 ℃ 饱和 KNO₃ 的杯底晶堆、探针与 108.4 g 析出条同框，
     // 自由态直接落定，无需摆帧。

@@ -1,16 +1,16 @@
 import { getSiteBgmController } from '~/lib/site-bgm'
-import { finished } from './journey'
+import { equation } from './journey'
 import { smooth } from './projection'
 import { DRIPS } from './weather'
-import brick from './sound/brick.m4a?url'
-import cicada from './sound/cicada.m4a?url'
-import close from './sound/close.m4a?url'
-import cloth from './sound/cloth.m4a?url'
-import drops from './sound/drops.m4a?url'
-import eaves from './sound/eaves.m4a?url'
-import snow from './sound/snow.m4a?url'
-import thaw from './sound/thaw.m4a?url'
-import wind from './sound/wind.m4a?url'
+import brick from './sound/wormhole-brick.m4a?url'
+import cicada from './sound/wormhole-cicada.m4a?url'
+import close from './sound/wormhole-close.m4a?url'
+import cloth from './sound/wormhole-cloth.m4a?url'
+import drops from './sound/wormhole-drops.m4a?url'
+import eaves from './sound/wormhole-eaves.m4a?url'
+import snow from './sound/wormhole-snow.m4a?url'
+import thaw from './sound/wormhole-thaw.m4a?url'
+import wind from './sound/wormhole-wind.m4a?url'
 
 const clips = { brick, cicada, close, cloth, drops, eaves, snow, thaw, wind }
 type Name = keyof typeof clips
@@ -133,17 +133,17 @@ export function ambience() {
   let c: AudioContext | undefined, sound: ReturnType<typeof build> | undefined
   let area = 0, time = 0, end = 0, unlocked = false, sleep = 0
   const mix = (next: number, now: number, ending = 0) => {
-    const changed = (end >= finished) !== (ending >= finished)
+    const changed = (end >= equation) !== (ending >= equation)
     end = ending
     area = next
     time = now
-    sound?.mix(area, time, end)
+    if (end < equation || changed) sound?.mix(area, time, end)
     // Stop the loop sources' audio clock along with the final still frame.
     if (changed) sync()
   }
   const sync = () => {
     if (site.isActive()) site.yieldPlayback()
-    const silent = site.isMuted() || document.hidden || end >= finished
+    const silent = site.isMuted() || document.hidden || end >= equation
     if (!unlocked || !window.AudioContext) return
     if (!silent && !c) {
       try {

@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-wormhole',
+    date: '2026-12-31',
+    title: '绕到虫洞背后，还能走进去吗？',
+    titleEn: 'Can you enter a wormhole from behind?',
+    body: '雨刚停，院子里悬着一座雪山。绕到侧面看看，朝山里扔个红皮球，再跟着它走进雪地。别忘了回头。',
+    bodyEn: 'The rain has stopped. A snowy peak hangs in the courtyard. Walk around it, throw a red ball towards the mountain and follow it into the snow. Remember to look back.',
+    worldIds: ['wormhole'],
+  },
+  {
     id: '2026-12-31-complex-mapping',
     date: '2026-12-31',
     title: '画里的人，也看得见这幅画吗？',

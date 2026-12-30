@@ -5,14 +5,14 @@ import { Stand } from './stand'
 import { COUNT, SkyMap } from './model'
 import { frame, type Frame, type Pose } from './projection'
 import { fullscreen, worlds } from './rays'
-import garden0 from './art/garden0.webp?url'
-import garden1 from './art/garden1.webp?url'
-import garden2 from './art/garden2.webp?url'
-import garden3 from './art/garden3.webp?url'
-import pass0 from './art/pass0.webp?url'
-import pass1 from './art/pass1.webp?url'
-import pass2 from './art/pass2.webp?url'
-import pass3 from './art/pass3.webp?url'
+import garden0 from './art/wormhole-garden0.webp?url'
+import garden1 from './art/wormhole-garden1.webp?url'
+import garden2 from './art/wormhole-garden2.webp?url'
+import garden3 from './art/wormhole-garden3.webp?url'
+import pass0 from './art/wormhole-pass0.webp?url'
+import pass1 from './art/wormhole-pass1.webp?url'
+import pass2 from './art/wormhole-pass2.webp?url'
+import pass3 from './art/wormhole-pass3.webp?url'
 
 type GL = WebGL2RenderingContext
 
@@ -174,7 +174,8 @@ export class Stage {
     if (!still) this.last = { ...pose }
     if (this.steady === 4) {
       if (!this.backdrop) {
-        const image = texture(gl, 4, gl.NEAREST, gl.CLAMP_TO_EDGE)!
+        const image = texture(gl, 4, gl.LINEAR, gl.CLAMP_TO_EDGE)!
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
         const surface = gl.createFramebuffer()!
         gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, gl.drawingBufferWidth, gl.drawingBufferHeight)
         gl.bindFramebuffer(gl.FRAMEBUFFER, surface)
@@ -213,11 +214,12 @@ export class Stage {
       gl.activeTexture(gl.TEXTURE2)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 2, COUNT, 2, gl.RED, gl.FLOAT, this.outward.data)
     }
-    this.objects.castSun(device, time)
+    if (view.open > 0) this.objects.castSun(device, time)
     this.scene.prepare(device, time)
     gl.uniform2fv(this.scene.uniform('grazing'), this.map.grazing)
     const snow = cast?.snow ?? [], wet = cast?.wet ?? []
     const key = snow.join() + '/' + wet.join()
+    if (!this.marks) gl.uniform4fv(this.scene.uniform('shadowBands'), this.objects.shadowBands)
     if (this.marks !== key) {
       this.last = undefined
       this.marks = key

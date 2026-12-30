@@ -56,11 +56,15 @@ const full = quadrature(48), partial = quadrature(16)
  * dφ/dℓ = ±b/(r√(r²−b²)). The substitution ℓ = ℓmin + (u/(1−u))²
  * regularises both the turning point and the infinite tail of each ray.
  */
-function arc(b: number, from: number, to: number, min: number, m: Metric, { x, w } = full) {
+function arc(b: number, from: number, to: number, min: number, m: Metric, { x, w } = full, nodes?: Float64Array) {
   let sum = 0
   for (let i = 0; i < x.length; i++) {
     const u = from + (to - from) * x[i], scale = 1 / (1 - u), s = u * scale
-    const r = radius(min + s * s, m)
+    let r = nodes?.[i]
+    if (!r) {
+      r = radius(min + s * s, m)
+      if (nodes) nodes[i] = r
+    }
     sum += w[i] * 2 * s * scale * scale / (r * Math.sqrt(Math.max(1e-20, (r - b) * (r + b))))
   }
   return sum * b * (to - from)
@@ -71,12 +75,12 @@ export function deflection(b: number, m: Metric = MOUTH) {
   return 2 * arc(b, 0, 1, startOfArc(b, m), m) - Math.PI
 }
 
-function toSky(l: number, b: number, min: number, far: number, m: Metric, rule = full) {
+function toSky(l: number, b: number, min: number, far: number, m: Metric, rule = full, nodes?: Float64Array) {
   const u = 1 - 1 / (1 + Math.sqrt(Math.max(0, Math.abs(l) - min)))
-  if (l > m.a) return arc(b, u, 1, min, m, rule)
+  if (l > m.a) return arc(b, u, 1, min, m, rule, nodes)
   const length = m.a - Math.max(l, -m.a)
   const tube = b < m.rho ? length * b / (m.rho * Math.sqrt(m.rho ** 2 - b ** 2)) : 0
-  return far + tube + (l < -m.a ? arc(b, 0, u, min, m, rule) : 0)
+  return far + tube + (l < -m.a ? arc(b, 0, u, min, m, rule, nodes) : 0)
 }
 
 /** Trace the forward hemisphere, 0 ≤ theta < π/2. Exactly on the
@@ -103,6 +107,10 @@ export class SkyMap {
     const f = (i % COUNT + .125) / (COUNT - .875)
     return { b: i < COUNT ? 1 - f ** 2 : 1 + RANGE * f ** 2, min: 0, far: 0 }
   })
+  // At b < 1 every ray starts its integral at ℓmin = 0. Within each
+  // interval all 768 rays sample r(ℓ) at the same quadrature nodes.
+  private readonly nodes = new Float64Array(full.x.length)
+  private prepared = 0
   private last = NaN
   private width = NaN
   private halfLength = NaN
@@ -114,10 +122,7 @@ export class SkyMap {
     if (this.last === l && this.width === M && this.halfLength === a) return false
     const metric = { rho: 1, M, a: 0 }
     if (this.width !== M) {
-      for (const ray of this.rays) {
-        ray.min = startOfArc(ray.b, metric)
-        ray.far = arc(ray.b, 0, 1, ray.min, metric)
-      }
+      this.prepared = 0
       this.width = M
       this.exterior = NaN
     }
@@ -125,9 +130,19 @@ export class SkyMap {
     const length = Math.min(2 * a, Math.max(0, a - l))
     const r = radius(station, metric)
     if (this.exterior !== station) {
+      // b = r sin θ. The outer row is sorted, so extend it only up to
+      // the tangent ray, even while the bend is changing every frame.
+      this.nodes.fill(0)
+      while (this.prepared < this.rays.length && this.rays[this.prepared].b <= r) {
+        const ray = this.rays[this.prepared++]
+        ray.min = startOfArc(ray.b, metric)
+        ray.far = arc(ray.b, 0, 1, ray.min, metric, full, ray.b < 1 ? this.nodes : undefined)
+      }
+      this.nodes.fill(0)
       for (let i = 0; i < this.data.length; i++) {
         const { b, min, far } = this.rays[i]
-        this.angles[i] = b > r ? this.angles[i - 1] : toSky(station, b, min, far, metric, partial)
+        this.angles[i] = b > r ? this.angles[i - 1]
+          : toSky(station, b, min, far, metric, partial, b < 1 ? this.nodes : undefined)
       }
       if (Math.abs(station) > .01) {
         const rp = k * Math.atan(k * Math.abs(station) / M)

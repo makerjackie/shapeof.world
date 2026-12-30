@@ -26,7 +26,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'earth-spin-orbit': '季节 四季 春夏秋冬 夏天 冬天 昼夜 白天 黑夜 时区 自转 公转 地轴 赤道 地理 初中地理 高中地理 | seasons summer winter day and night time zone rotation orbit axis tilt equator geography',
   eclipses: '日食 月食 日全食 日环食 月亮 月球 太阳 日冕 影子 天文 高中地理 | solar eclipse lunar eclipse total eclipse moon sun corona shadow astronomy',
   'electric-car': '电动汽车 电动车 新能源车 纯电动 充电 快充 高压线 电池包 逆变器 电机 电动机 车轮 能量回收 再生制动 刹车 | electric vehicle EV battery pack motor inverter fast charging regenerative braking regen',
-  'equation-wormhole': '虫洞 院子 雪山 球面 光线 偏折 引力透镜 广义相对论 时空 测地线 | wormhole courtyard mountains sphere light bending gravitational lensing general relativity spacetime geodesic',
+  'equation-wormhole': '公式 方程 物理公式 数学公式 牛顿 爱因斯坦 麦克斯韦 薛定谔 欧拉 微积分 勾股定理 相对论 熵 虫洞 | formula equations physics math Newton Einstein Maxwell Schrödinger Euler calculus Pythagorean theorem relativity entropy wormhole',
   'fluid-sim': '流体 水 漩涡 涡旋 颜料 染料 解压 物理 模拟 | fluid water vortex swirl ink dye relaxing physics simulation',
   flight: '飞机 客机 飞行 起飞 升力 机翼 翅膀 翼型 伯努利 牛顿第三定律 压力差 失速 风洞 尾流 翼尖涡 空气动力学 纸飞机 海鸥 云 物理 初中物理 高中物理 | airplane aeroplane plane airliner flying take-off lift wing airfoil aerofoil Bernoulli Newton third law pressure stall wind tunnel wake turbulence vortex aerodynamics paper plane gull downwash physics',
   flybody: '果蝇 苍蝇 昆虫 大脑 神经 神经元 脑科学 连接组 动物 生物 | fruit fly drosophila insect brain neurons neuroscience connectome animal biology',
@@ -92,6 +92,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'vegetation-atlas': '植物 森林 树 树木 草原 根系 植被 生态 大自然 地理 高中地理 | plants forest trees grassland roots vegetation ecology nature',
   'watch-movement': '手表 机械表 钟表 时钟 齿轮 发条 擒纵 摆轮 机械 时间 | watch clock mechanical watch gears mainspring escapement balance wheel mechanism time',
   'webb-telescope': '韦布望远镜 詹姆斯韦布 太空望远镜 天文望远镜 哈勃 红外线 近红外 镜子 镜片 遮阳 阿丽亚娜 火箭 深空 星系 创生之柱 宇宙 天文 | James Webb JWST space telescope Hubble infrared mirror sunshield Ariane rocket deep field galaxy Pillars of Creation astronomy',
+  wormhole: '虫洞 时空 星际穿越 广义相对论 爱因斯坦 引力透镜 光线弯曲 球面 喉部 测地线 院子 雪山 | wormhole spacetime space-time Interstellar general relativity Einstein gravitational lensing light bending sphere throat geodesic courtyard mountains',
 }
 
 /** The same for films, by Bilibili or YouTube video id or by the film's own address. */

@@ -26,6 +26,7 @@
   "earthquake": "2026-12-25",
   "eclipses": "2026-07-18",
   "electric-car": "2026-12-27",
+  "equation-wormhole": "2026-08-19",
   "euv-lithography": "2026-12-24",
   "ev-battery": "2026-12-25",
   "eye": "2026-12-24",
@@ -85,5 +86,6 @@
   "vegetation-atlas": "2026-09-23",
   "volcano": "2026-12-25",
   "watch-movement": "2026-10-30",
-  "webb-telescope": "2026-12-29"
+  "webb-telescope": "2026-12-29",
+  "wormhole": "2026-12-31"
 }

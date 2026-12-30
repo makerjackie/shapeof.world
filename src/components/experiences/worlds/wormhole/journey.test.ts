@@ -3,9 +3,9 @@ import { decodeShareState, encodeShareState } from '~/lib/share-state'
 import { imageOf } from './balls'
 import { standMesh } from './stand'
 import { bambooChair } from './chair'
-import { pennants } from './flags'
-import { Geometry, STRIDE } from './geometry'
-import { atPass, Journey, restore, type Visit } from './journey'
+import { LINES, pennants } from './flags'
+import { FABRIC, Geometry, GROUND, STRIDE } from './geometry'
+import { atPass, equation, finished, Journey, restore, type Visit } from './journey'
 import { END, MOUTH, START } from './model'
 import { coverage, frame, HOME, turnedCoverage } from './projection'
 import { pomegranate } from './tree'
@@ -18,11 +18,14 @@ function trip(state = '') {
 }
 
 describe('walking around and through the mouth', () => {
-  it('opens old gallery links in the courtyard and round-trips a new pose', () => {
+  it('ignores unrelated share parameters and round-trips a new pose', () => {
     const old = trip('scene:blackhole,step:3,portrait:einstein,az:1.4,at:1')
     expect(old.path.pose).toEqual(HOME)
-    expect(restore({ trip: 'unrelated', at: '10' }).step).toBe('court')
-    const { path, current } = trip('trip:walk')
+    expect(restore({ wormhole: 'unrelated', wormholeAt: '10' }).step).toBe('court')
+    expect(trip('trip:cross,at:1,az:1.4,hand:1,seen:1').path.share()).toEqual({})
+    expect(trip('wormhole:cross,at:1,az:1.4,hand:1,seen:1').path.share())
+      .toEqual({ wormhole: 'cross', wormholeAt: 0, wormholeAz: 0 })
+    const { path, current } = trip('wormhole:walk')
     path.press(100, 420)
     path.drag(218, 420, 390, 844)
     path.release()
@@ -30,7 +33,8 @@ describe('walking around and through the mouth', () => {
     path.tick(2)
     path.push(.46)
     const { step, travel, yaw } = current()
-    const link = encodeShareState({ trip: step, at: travel, az: yaw })
+    expect(path.share()).toMatchObject({ wormhole: step, wormholeAt: travel, wormholeAz: yaw })
+    const link = encodeShareState(path.share())
     const copy = trip(link).path.pose
     expect(copy.yaw).toBeCloseTo(path.pose.yaw, 5)
     expect(copy.travel).toBeCloseTo(.46)
@@ -79,7 +83,7 @@ describe('walking around and through the mouth', () => {
   })
 
   it('shows the answer at the side and preserves that bearing when entering', () => {
-    const { path, current } = trip('trip:walk,az:-0.36')
+    const { path, current } = trip('wormhole:walk,wormholeAz:-0.36')
     path.show()
     path.tick(.35)
     expect(current().seen).toBe(false)
@@ -118,6 +122,35 @@ describe('screen area and scene budget', () => {
     }
   })
 
+  it('keeps every fluttering shadow and the full filter footprint in the live region', () => {
+    const data = new Geometry()
+    const bands = pennants(data)
+    expect(bands).toHaveLength(LINES.length * 4)
+    expect(bands.every(Number.isFinite)).toBe(true)
+    const { vertices: v } = data
+    const pad = 1.5 * 8 * 24 / 1024 + .00062 * 24
+    let samples = 0, outside = 0
+    for (let j = 0; j < v.length; j += STRIDE) {
+      if (Math.floor(v[j + 9]) !== FABRIC) continue
+      const x = v[j], z = v[j + 2], h = v[j + 1] - GROUND, t = v[j + 11]
+      for (const pressure of [-1.56,1.56]) for (const wave of [-1.52,1.52]) {
+        const height = Math.max(0,h + (.088 + .051*pressure + .048*wave)*t*t)
+        const px = x + (.154 + .063*pressure + .026*wave)*t + height*9/5.3
+        const pz = z + .078*t*wave - height*.7/5.3
+        const width = pad + .035*(.26+t)
+        let covered = false
+        for (let i = 0; i < bands.length; i += 4) {
+          if (bands[i] <= px-pad && bands[i+2] >= px+pad &&
+            bands[i+1] <= pz-width && bands[i+3] >= pz+width) covered = true
+        }
+        samples++
+        if (!covered) outside++
+      }
+    }
+    expect(samples).toBeGreaterThan(0)
+    expect(outside).toBe(0)
+  })
+
   it('has finite, indexed geometry and fits both lensed images and the reflection', () => {
     const data = new Geometry()
     bambooChair(data)
@@ -153,7 +186,7 @@ describe('throws, looking back and releasing support', () => {
       expect(current().step).toBe(step)
       expect(path.shown).toBe(false)
       path.show()
-      seconds(path,step==='close'?6:step==='throw'?3.33:2.17)
+      seconds(path,step==='close'?finished+1:step==='throw'?3.33:2.17)
       expect(path.shown).toBe(true)
       if (step==='back') expect(path.latest?.homeAgain).toBe(true)
       if (step==='length') expect(path.pose.throat).toBeGreaterThan(2)
@@ -174,7 +207,7 @@ describe('throws, looking back and releasing support', () => {
   })
 
   it('accepts repeated aimed throws, round-trips positions and never reveals snow through a closed mouth', () => {
-    const { path } = trip('trip:throw,az:-2.76')
+    const { path } = trip('wormhole:throw,wormholeAz:-2.76')
     path.resize(390,844)
     path.press(88,565)
     path.tick(.25)
@@ -187,7 +220,8 @@ describe('throws, looking back and releasing support', () => {
       seconds(path,.78)
     }
     const packed = encodeShareState(path.share())
-    expect(packed).toContain('ball3:')
+    expect(packed).toContain('wormholeBall3:')
+    expect(Object.keys(decodeShareState(packed)).every(k => k.startsWith('wormhole'))).toBe(true)
     expect(packed.length).toBeLessThan(600)
     const restored = trip(packed).path
     const positions = (p: Journey) => p.cast().bodies.filter(b=>!b.frost).map(b=>b.p)
@@ -211,13 +245,13 @@ describe('throws, looking back and releasing support', () => {
     expect(visible).toHaveLength(1)
     expect(visible[0].l).toBeLessThan(0)
     expect(restored.silent).toBe(false)
-    seconds(restored,3.5)
+    seconds(restored,finished - 1.6)
     expect(restored.silent).toBe(true)
     expect(trip(encodeShareState(restored.share())).path.silent).toBe(true)
   })
 
   it('uses radial drag, two fingers, pull-down and a lateral push without crossing their axes', () => {
-    const { path } = trip('trip:size')
+    const { path } = trip('wormhole:size')
     path.resize(390,844)
     path.press(338,442)
     path.drag(310,442,390,844)
@@ -249,7 +283,7 @@ describe('throws, looking back and releasing support', () => {
   })
 
   it('honours a release during arrival and keeps a held opening stable', () => {
-    const { path } = trip('trip:length,throat:2.1')
+    const { path } = trip('wormhole:length,wormholeThroat:2.1')
     path.enter('close')
     path.tick(.19)
     const before = { ...path.pose }
@@ -259,7 +293,7 @@ describe('throws, looking back and releasing support', () => {
     seconds(path,2.53)
     expect(path.pose.open).toBeGreaterThan(0)
     expect(path.pose.open).toBeLessThan(1)
-    seconds(path,5)
+    seconds(path,finished)
     expect(path.silent).toBe(true)
     path.enter('close')
     path.tick(2)
@@ -267,13 +301,59 @@ describe('throws, looking back and releasing support', () => {
     seconds(path,9)
     expect(path.pose.open).toBe(1)
     path.release()
-    seconds(path,5.3)
+    seconds(path,finished+.1)
     expect(path.silent).toBe(true)
   })
 
+  it('signals a pinch limit once and only re-arms after leaving that limit', () => {
+    const { path } = trip('wormhole:size')
+    const cues: string[] = []
+    path.onCue = name => cues.push(name)
+    path.press(810, 490)
+    path.scale(200)
+    path.scale(90)
+    path.scale(80)
+    path.scale(85)
+    expect(cues).toEqual(['limit'])
+    path.scale(168)
+    path.scale(130)
+    path.scale(265)
+    path.scale(280)
+    expect(cues).toEqual(['limit', 'limit', 'limit'])
+    path.release()
+    expect(trip(encodeShareState(path.share())).path.pose.size).toBe(1.24)
+  })
+
+  it('leaves the equation on its own for five seconds, including after a shared visit', () => {
+    const { path } = trip('wormhole:close')
+    path.hold()
+    path.drop()
+    seconds(path, equation+.05)
+    expect(path.pose.open).toBe(0)
+    expect(path.shown).toBe(false)
+    const restored = trip(encodeShareState(path.share())).path
+    seconds(restored,4.8)
+    expect(restored.shown).toBe(false)
+    seconds(restored,.2)
+    expect(restored.shown).toBe(true)
+    expect(restored.moving).toBe(false)
+  })
+
+  it('rejects corrupt or cross-world ball data and clamps all shared controls', () => {
+    const value = restore({
+      wormhole: 'edge', wormholeThroat: 'Infinity', wormholeAz: 'NaN', wormholeEdge: '400',
+      wormholeSize: '-1', wormholeHand: 'maybe', wormholeSeen: 'hello', wormholeEnd: '90',
+      wormholeBall0: '0_0_0_<bad>', wormholeBall1: '123456_0_0_0_0_0_0_0', ball2: '0_0_0_0_0_0_0_0',
+    })
+    expect(value).toMatchObject({ shots: [], edge: .48, size: .68, throat: 2.3, yaw: 0, userBearing: false, seen: false, end: 0 })
+    expect(trip('wormhole:back,wormholeTurn:-2').path.share().wormholeTurn).toBe(-1)
+    expect(trip('wormhole:cross,wormholeAt:-1,at:1').path.pose.travel).toBe(0)
+    expect(trip('wormhole:close,wormholeEnd:900').path.end).toBe(finished)
+  })
+
   it('does not propagate invalid links, and settles hidden movement in reduced motion', () => {
-    expect(trip('trip:edge,edge:9,throat:Infinity,size:-4,ball0:x').path.pose.edge).toBe(.48)
-    const { path } = trip('trip:throw')
+    expect(trip('wormhole:edge,wormholeEdge:9,wormholeThroat:Infinity,wormholeSize:-4,wormholeBall0:x').path.pose.edge).toBe(.48)
+    const { path } = trip('wormhole:throw')
     path.nudge(.1)
     path.tick(.05,true)
     expect(path.moving).toBe(true)

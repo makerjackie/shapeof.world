@@ -33,6 +33,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [How does a phone beat an earthquake? / 地震还没到，手机怎么先响了？](https://shapeof.world/earthquake): Bend the ground until it snaps, then watch a phone ring ahead of the big shake.
 - [Stand in the Moon’s shadow / 站进月亮的影子里](https://shapeof.world/eclipses): Broad day turns dark in seconds and a corona lights up around the Sun. Chase the shadow and see why it does not come every month.
 - [Inside an electric car / 拆开一辆新能源汽车](https://shapeof.world/electric-car): Lift the body and follow the orange cables into a spinning motor.
+- [Dive into a tunnel built of equations / 钻进一条由公式铺成的隧道](https://shapeof.world/equation-wormhole): White-hot typeset equations spiral toward a black mouth. Tap any one of them to read the problem it once solved.
 - [How do you draw a line thinner than a virus? / 比病毒还细的线，怎么画？](https://shapeof.world/euv-lithography): Hit a drop of tin in mid-air with a laser, then follow its light until it prints a pattern on silicon.
 - [Inside an EV battery / 电动车电池](https://shapeof.world/ev-battery): Go in layer by layer and find where the electricity is kept.
 - [What makes an eye nearsighted? / 近视，是眼睛哪里变了？](https://shapeof.world/eye): Dive through the pupil, see the world upside down, then stretch the eye by a millimetre.
@@ -93,6 +94,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Why does a mountain explode? / 山，为什么会炸？](https://shapeof.world/volcano): Bubbles, not fire, drive the melt upwards. Lift the lid and see.
 - [The machinery of time / 时间的机芯](https://shapeof.world/watch-movement): No battery, no chip. Take a mechanical watch off the wrist and apart, layer by layer.
 - [The telescope that folds / 折起来的望远镜](https://shapeof.world/webb-telescope): Unfold Webb and bring 18 images of a star into focus.
+- [Where does this lead? / 院子里这个圆的，通向哪儿？](https://shapeof.world/wormhole): Wet bricks below, snow in the air. Walk around the opening, then step through.
 
 ## More
 

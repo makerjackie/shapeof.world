@@ -256,8 +256,8 @@ void main() {
     float sky=sat(.5+.5*dot(n,up));
     vec3 amber=vec3(1.,.567,.229);
     vec3 white=vec3(.851,.94,1.);
-    float falloff=OPEN*sat(2.4*UNIT/length(point));
-    float west=1.-smoothstep(-3.5,.9,point.x);
+    float falloff=1.22*OPEN*sat(2.4*UNIT/length(point));
+    float west=1.22*(1.-smoothstep(-3.5,.9,point.x));
     rgb=base*(vec3(.129,.132,.159)+sky*white*.266 + incidence*white*falloff*.749 + warm*west*amber*.759);
     rgb+=shine*(sheen*white*falloff+fire*amber*west);
     rgb*=.46+.54*smoothstep(-.05,.32,h);
@@ -272,8 +272,15 @@ void main() {
       rgb+=facing*vec3(.162,.197,.295)*falloff;
       rgb+=sat(facingMouth)*sky*falloff*vec3(.084,.115,.166);
     }
+    // The lit rooms also reach the underside of the canopy at the right.
+    if (material>=2) {
+      vec3 windowDir=normalize(vec3(2.45,.22,-4.67)-point);
+      float bounce=.16+.34*sat(dot(n,windowDir));
+      rgb+=base*amber*bounce*smoothstep(.35,2.3,point.x);
+    }
     if (material==3) {
-      rgb+=smoothstep(.22,.89,dot(-n,lamp))*.073*amber;
+      rgb+=smoothstep(.22,.89,dot(-n,lamp))*.106*amber;
+      rgb+=falloff*vec3(.028,.073,.051)*smoothstep(.08,.83,dot(-n,snow));
       float dew=pow(max(dot(n,normalize(snow+eye)),0.),13.);
       rgb+=falloff*white*(vec3(.141,.232,.211)*incidence+.325*dew);
     }
@@ -358,6 +365,7 @@ export class Objects {
   private readonly weather: ReturnType<typeof program>
   private readonly sun: ReturnType<typeof program>
   private readonly shadeTexture: WebGLTexture
+  readonly shadowBands: Float32Array
   private readonly shadeSurface: WebGLFramebuffer
   private readonly vao: WebGLVertexArrayObject
   private readonly vertices: WebGLBuffer
@@ -373,7 +381,9 @@ export class Objects {
     this.shadeSurface=gl.createFramebuffer()!
     gl.activeTexture(gl.TEXTURE5)
     gl.bindTexture(gl.TEXTURE_2D,this.shadeTexture)
-    gl.texStorage2D(gl.TEXTURE_2D,11,gl.RG8,1024,1024)
+    // The softest penumbra samples LOD 2.17, interpolating levels 2 and 3.
+    gl.texStorage2D(gl.TEXTURE_2D,4,gl.RG8,1024,1024)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,3)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
     gl.bindFramebuffer(gl.FRAMEBUFFER,this.shadeSurface)
@@ -383,7 +393,7 @@ export class Objects {
     bambooChair(data)
     pomegranate(data)
     this.land=data.indices.length
-    pennants(data)
+    this.shadowBands = pennants(data)
     this.count=data.indices.length
     this.vao=gl.createVertexArray()!
     this.vertices=gl.createBuffer()!

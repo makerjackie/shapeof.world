@@ -18,7 +18,6 @@
   "eclipses",
   "electric-car",
   "elevator-dispatch",
-  "equation-wormhole",
   "ev-battery",
   "flight",
   "fourier",
@@ -44,5 +43,6 @@
   "typhoon-eye",
   "ukulele",
   "volcano",
-  "watch-movement"
+  "watch-movement",
+  "wormhole"
 ]

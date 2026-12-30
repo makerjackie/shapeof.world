@@ -1,5 +1,5 @@
 """A Jiangnan courtyard after a shower. Units are metres.
-blender -b --python-exit-code 1 -P scripts/equation-wormhole/garden.py
+blender -b --python-exit-code 1 -P scripts/wormhole/garden.py
 For a quick preview use WIDTH=2880 SPP=4.
 """
 import math

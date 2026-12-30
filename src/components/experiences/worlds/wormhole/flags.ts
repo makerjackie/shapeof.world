@@ -106,5 +106,25 @@ export function pennants(g: Geometry) {
     return mix(foot,top,.942)
   }
   const tops = POSTS.map(args => post(...args))
-  for (const [u,v,drop,count,scale] of LINES) rope(tops[u],tops[v],drop,count,scale)
+  const bands: number[] = []
+  for (const [u,v,drop,count,scale] of LINES) {
+    const start = g.vertices.length
+    rope(tops[u],tops[v],drop,count,scale)
+    // Only the cloth can move. Bound its projected shadow on the ground
+    // before flutter, then include the maximum gust and mip-filter support.
+    let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity
+    for (let j = start; j < g.vertices.length; j += STRIDE) {
+      if (g.vertices[j + 9] < FABRIC) continue
+      const h = Math.max(0, g.vertices[j + 1] - GROUND)
+      const x = g.vertices[j] + h * 9 / 5.3, z = g.vertices[j + 2] - h * .7 / 5.3
+      left = Math.min(left,x)
+      bottom = Math.min(bottom,z)
+      right = Math.max(right,x)
+      top = Math.max(top,z)
+    }
+    // flutter moves the projected x by −0.10..0.71 m and z by ±0.20 m.
+    // The widest sample uses level 3 (eight 24/1024 m texels) plus jitter.
+    bands.push(left-.44,bottom-.54,right+1.05,top+.54)
+  }
+  return new Float32Array(bands)
 }

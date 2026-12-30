@@ -1,5 +1,5 @@
 """Noon on a glacial col. One world unit in this distant landscape is a kilometre.
-Run: blender -b --python-exit-code 1 -P scripts/equation-wormhole/pass.py
+Run: blender -b --python-exit-code 1 -P scripts/wormhole/pass.py
 Set WIDTH=2400 SPP=3 DETAIL=1 to preview.
 """
 import math

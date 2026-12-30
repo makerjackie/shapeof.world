@@ -1,307 +1,518 @@
-import { ArrowsClockwise, ArrowsIn, ArrowUUpLeft, BeachBall, Footprints, HandPalm, HouseLine, Info } from '@phosphor-icons/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ExperienceControls } from '~/components/ExperienceShell'
-import { ownsExperienceStageInput } from '~/components/experiences/experience-input'
-import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
-import { StepBar, Tool, Tools, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
-import { Explain } from '~/components/experiences/world-ui'
-import { useExperienceI18n } from '~/i18n/experience'
-import { haptic } from '~/lib/app-bridge'
-import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
-import { ambience } from './ambience'
-import { atPass, blackout, equation, finished, Journey, restore } from './journey'
-import type { Chapter } from './projection'
-import { Stage } from './stage'
 import './styles/EquationWormhole.css'
 
-const ID = 'equation-wormhole'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowCounterClockwise, FilmStrip, Pause, Play, X } from '@phosphor-icons/react'
+
+import type { ExperienceControls } from '~/components/ExperienceShell'
+import { Freebar } from '~/components/experiences/Freebar'
+import { GuideTour, replayGuide, type GuideStep } from '~/components/experiences/GuideTour'
+import { useStoryFreeMode } from '~/components/experiences/useStoryFreeMode'
+import { WorldTitle } from '~/components/experiences/world-ui'
+import { useExperienceI18n } from '~/i18n/experience'
+import {
+  FORMULA_SUBJECTS,
+  MIXED_FORMULAS,
+  SCENE_DEFS,
+  subjectById,
+  type FormulaEntry,
+  type FormulaSubject,
+} from './equation-wormhole-data'
+import { SCENE_DEFAULT_PRESET, type CameraPreset, type SceneId } from './equation-wormhole-model'
+import { PORTRAITS } from './equation-wormhole-portraits'
+import { EquationSceneManager } from './equation-wormhole-scene'
+import { createCanvasMeasurer, paintLayoutToCanvas, typeset } from './equation-wormhole-typeset'
+
+/** 卡片里的公式：与墙上同一个排版器，直接画到 canvas 保证所见即所得 */
+function FormulaView({ entry }: { entry: FormulaEntry }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = ref.current
+    if (!canvas) return
+    const measure = createCanvasMeasurer()
+    const layout = typeset(entry.tex, measure)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const pxPerEm = 44
+    const w = Math.ceil(layout.width * pxPerEm) + 8
+    const h = Math.ceil((layout.height + layout.depth) * pxPerEm) + 12
+    canvas.width = w * dpr
+    canvas.height = h * dpr
+    canvas.style.width = `${w}px`
+    canvas.style.height = `${h}px`
+    const ctx = canvas.getContext('2d')!
+    ctx.scale(dpr, dpr)
+    paintLayoutToCanvas(layout, ctx, 4, 6 + layout.height * pxPerEm, pxPerEm, '#ffffff')
+  }, [entry])
+  return <canvas ref={ref} className="ew-formula-view" aria-label={entry.name} />
+}
+
+/** 离屏渲染一条公式为 PNG（飞出动画用） */
+function renderFormulaPng(entry: FormulaEntry): { url: string; w: number; h: number } {
+  const measure = createCanvasMeasurer()
+  const layout = typeset(entry.tex, measure)
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const pxPerEm = 46
+  const w = Math.ceil(layout.width * pxPerEm) + 10
+  const h = Math.ceil((layout.height + layout.depth) * pxPerEm) + 14
+  const canvas = document.createElement('canvas')
+  canvas.width = w * dpr
+  canvas.height = h * dpr
+  const ctx = canvas.getContext('2d')!
+  ctx.scale(dpr, dpr)
+  paintLayoutToCanvas(layout, ctx, 5, 7 + layout.height * pxPerEm, pxPerEm, '#ffffff')
+  return { url: canvas.toDataURL('image/png'), w, h }
+}
 
 export function EquationWormhole({ controls }: { controls: ExperienceControls }) {
-  const tx = useExperienceI18n(), incoming = useIncomingShareState()
-  const [visit, setVisit] = useState(() => restore(incoming))
-  const [path] = useState(() => new Journey(visit))
-  const [ready, setReady] = useState(false), [broken, setBroken] = useState(false)
-  const [info, setInfo] = useState(false)
-  const canvas = useRef<HTMLCanvasElement>(null), capture = useRef<() => string | null>(null)
-  const fingers = useRef(new Map<number, [number,number]>())
-  const { step, travel, seen, end, holding } = visit
-  useShareableState({ state: path.share() })
-  useShareCapture(useCallback(() => capture.current?.() ?? null, []))
+  const tx = useExperienceI18n()
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const managerRef = useRef<EquationSceneManager | null>(null)
+  const { storyMode, enterFree, enterStory } = useStoryFreeMode('equation-wormhole')
+
+  const [subjectId, setSubjectId] = useState<FormulaSubject['id']>('classic')
+  const [sceneId, setSceneId] = useState<SceneId>('wormhole')
+  const [playing, setPlaying] = useState(true)
+  const [reducedMotion, setReducedMotion] = useState(false)
+  const [speed, setSpeed] = useState(100)
+  const [card, setCard] = useState<FormulaEntry | null>(null)
+  const [fly, setFly] = useState<{ url: string; from: { x: number; y: number; w: number } } | null>(null)
+  const [flyTo, setFlyTo] = useState<{ x: number; y: number; w: number } | null>(null)
+  const formulaSlotRef = useRef<HTMLDivElement>(null)
+
+  const storyRef = useRef(storyMode)
+  storyRef.current = storyMode
+
+  // 场景管理器生命周期
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const manager = new EquationSceneManager(canvas)
+    manager.setSubject(subjectById('classic'))
+    managerRef.current = manager
+    ;(window as unknown as { __ewManager?: EquationSceneManager }).__ewManager = manager
+    return () => {
+      manager.dispose()
+      managerRef.current = null
+      delete (window as unknown as { __ewManager?: EquationSceneManager }).__ewManager
+    }
+  }, [])
 
   useEffect(() => {
-    const element = canvas.current!
-    const sound = ambience()
-    let stage: Stage | undefined, active = true, loaded = false, shown = false
-    let last = 0, elapsed = 0, frame = 0, calm = worldPrefersReducedMotion(), heldFrame = false
-    const fail = (e: unknown) => {
-      if (!active) return
-      console.error(e)
-      loaded = false
-      setBroken(true)
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => {
+      setReducedMotion(media.matches)
+      managerRef.current?.setReducedMotion(media.matches)
     }
-    const schedule = () => {
-      if (!frame && active && loaded && !document.hidden) frame = requestAnimationFrame(paint)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    managerRef.current?.setPlaying(playing)
+  }, [playing])
+
+  useEffect(() => {
+    managerRef.current?.setSpeed(speed / 100)
+  }, [speed])
+
+  useEffect(() => {
+    managerRef.current?.setCardOpen(card !== null)
+    if (card === null) managerRef.current?.setHot(null)
+  }, [card])
+
+  // 公式从墙里飞出：卡片渲染后量到落点，克隆体飞过去，落定后移除
+  useEffect(() => {
+    if (!fly) return
+    if (reducedMotion || card === null) {
+      setFly(null)
+      setFlyTo(null)
+      return
     }
-    function paint(now: number) {
-      frame = 0
-      if (!stage || !loaded || document.hidden) return
-      const dt = last ? Math.min(.08, (now - last) / 1000) : 0
-      last = now
-      path.tick(dt, calm)
-      if (!calm) elapsed += dt
-      try {
-        // In reduced motion the courtyard is still while we wait for
-        // the final drop and caption. Keep only the audio clock alive.
-        const still = calm && path.end >= blackout
-        const area = still && heldFrame ? 0 : stage.draw(path.pose,elapsed,path.cast())
-        heldFrame = still
-        sound.mix(area,elapsed,path.end)
-        if (!shown) { setReady(true); shown = true }
-      } catch (e) { fail(e) }
-      if ((!calm && !path.silent) || path.moving) schedule()
-      else last = 0
+    const slot = formulaSlotRef.current
+    if (!slot) return
+    const rect = slot.getBoundingClientRect()
+    const canvasRect = document.querySelector('.ew-canvas')?.getBoundingClientRect()
+    const ox = canvasRect?.left ?? 0
+    const oy = canvasRect?.top ?? 0
+    const target = { x: rect.left - ox + rect.width / 2, y: rect.top - oy + rect.height / 2, w: rect.width * 0.82 }
+    const raf = requestAnimationFrame(() => setFlyTo(target))
+    const timer = window.setTimeout(() => {
+      setFly(null)
+      setFlyTo(null)
+    }, 560)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.clearTimeout(timer)
     }
-    const resize = () => {
-      heldFrame = false
-      path.resize(element.clientWidth,element.clientHeight)
-      stage?.resize()
-      schedule()
+  }, [fly, reducedMotion, card])
+
+  const applyView = (scene: SceneId, subject: FormulaSubject['id'], preset?: CameraPreset, instant = false) => {
+    const manager = managerRef.current
+    if (!manager) return
+    manager.setSubject(subjectById(subject))
+    manager.setScene(scene, instant)
+    if (preset) manager.setPreset(preset)
+    setSubjectId(subject)
+    setSceneId(scene)
+  }
+
+  const changeScene = (scene: SceneId) => {
+    controls.registerInteraction()
+    setCard(null)
+    applyView(scene, subjectId, SCENE_DEFAULT_PRESET[scene])
+  }
+
+  const changeSubject = (subject: FormulaSubject['id']) => {
+    controls.registerInteraction()
+    setCard(null)
+    applyView(sceneId, subject, SCENE_DEFAULT_PRESET[sceneId])
+  }
+
+  const exitToFree = () => enterFree()
+
+  const reset = () => {
+    controls.registerInteraction()
+    setCard(null)
+    setFly(null)
+    setFlyTo(null)
+    setPlaying(true)
+    setSpeed(100)
+    applyView('wormhole', 'classic', SCENE_DEFAULT_PRESET.wormhole, true)
+    managerRef.current?.reset()
+  }
+
+  // 画布手势：悬停减速、点按开卡、拖拽转视角、滚轮俯冲/缩放
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    let downAt: { x: number; y: number } | null = null
+    let moved = false
+    let hoverRaf = 0
+
+    const pointers = new Map<number, { x: number; y: number }>()
+    let pinchDistance = 0
+    const localPoint = (e: PointerEvent | MouseEvent) => {
+      const rect = canvas.getBoundingClientRect()
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top }
     }
-    const observer = new ResizeObserver(resize)
-    observer.observe(element)
-    const show = () => {
-      if (document.hidden) { cancelAnimationFrame(frame); frame = last = 0 }
-      else schedule()
+
+    const onMove = (e: PointerEvent) => {
+      const manager = managerRef.current
+      if (!manager) return
+      const { x, y } = localPoint(e)
+      const previous = pointers.get(e.pointerId)
+      if (previous) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()]
+        const distance = Math.hypot(a.x - b.x, a.y - b.y)
+        if (pinchDistance > 0) manager.addWheel((pinchDistance - distance) * 2)
+        pinchDistance = distance
+        moved = true
+        controls.registerInteraction()
+        return
+      }
+      if (downAt && previous) {
+        const dx = e.clientX - previous.x
+        const dy = e.clientY - previous.y
+        if (Math.abs(dx) + Math.abs(dy) > 0) {
+          moved = true
+          controls.registerInteraction()
+          manager.addDrag((dx / canvas.clientWidth) * 2.4, (dy / canvas.clientHeight) * 2.4)
+        }
+        return
+      }
+      if (storyRef.current || e.pointerType === 'touch') return
+      if (hoverRaf) return
+      hoverRaf = requestAnimationFrame(() => {
+        hoverRaf = 0
+        const mgr = managerRef.current
+        if (!mgr) return
+        const pick = mgr.pickAt(x, y)
+        canvas.style.cursor = pick ? 'pointer' : 'grab'
+      })
     }
-    const create = () => {
-      try {
-        heldFrame = false
-        const current = stage = new Stage(element, calm || path.silent)
-        current.resize()
-        current.ready.then(() => {
-          if (!active || current !== stage) return
-          loaded = true
-          setBroken(false)
-          schedule()
-        }).catch(e => { if (current === stage) fail(e) })
-      } catch (e) { fail(e) }
+
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pointers.size > 1) {
+        const [a, b] = [...pointers.values()]
+        pinchDistance = Math.hypot(a.x - b.x, a.y - b.y)
+        moved = true
+        canvas.setPointerCapture(e.pointerId)
+        return
+      }
+      downAt = { x: e.clientX, y: e.clientY }
+      moved = false
+      canvas.setPointerCapture(e.pointerId)
     }
-    const lost = (e: Event) => {
-      e.preventDefault()
-      loaded = false
-      shown = false
-      setReady(false)
-      stage?.dispose()
-      stage = undefined
-    }
-    document.addEventListener('visibilitychange', show)
-    element.addEventListener('webglcontextlost', lost)
-    element.addEventListener('webglcontextrestored', create)
-    const stop = observeWorldReducedMotion(() => { calm = worldPrefersReducedMotion(); schedule() })
-    path.onChange = setVisit
-    path.onCue = (name, weight, pan) => {
-      if (name === 'cross') haptic('tap',weight)
-      else if (name === 'close') {
-        if (weight) haptic('thud',weight)
-        else sound.hit('close')
+
+    const onUp = (e: PointerEvent) => {
+      pointers.delete(e.pointerId)
+      pinchDistance = 0
+      if (pointers.size > 0) return
+      if (!downAt) return
+      const manager = managerRef.current
+      downAt = null
+      if (!manager) return
+      if (moved) return
+      if (storyRef.current) return
+      const { x, y } = localPoint(e)
+      const pick = manager.pickAt(x, y)
+      if (pick) {
+        controls.registerInteraction()
+        const entry = MIXED_FORMULAS[pick.formula]
+        if (entry) {
+          manager.setHot(pick.instance)
+          const pos = manager.screenPosOf(pick.instance)
+          if (pos && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const png = renderFormulaPng(entry)
+            setFly({ url: png.url, from: pos })
+            setFlyTo(null)
+          }
+          setCard(entry)
+        }
       } else {
-        if (name === 'brick' || name === 'snow') haptic('thud',weight)
-        sound.hit(name,weight,pan)
+        manager.setHot(null)
+        setCard(null)
       }
     }
-    path.onFrame = schedule
-    capture.current = () => {
-      if (!loaded || !stage) return null
-      stage.draw(path.pose, elapsed, path.cast())
-      return element.toDataURL('image/jpeg', .94)
-    }
-    create()
-    return () => {
-      active = false
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-      sound.dispose()
-      document.removeEventListener('visibilitychange', show)
-      element.removeEventListener('webglcontextlost', lost)
-      element.removeEventListener('webglcontextrestored', create)
-      stop()
-      stage?.dispose()
-      capture.current = null
-      path.onChange = path.onFrame = path.onCue = undefined
-    }
-  }, [path])
 
-  useEffect(() => {
-    const node = canvas.current!
-    const scroll = (e: WheelEvent) => {
-      if (info || step !== 'cross' || e.ctrlKey) return
+    const onCancel = (e: PointerEvent) => {
+      pointers.delete(e.pointerId)
+      if (pointers.size > 0) return
+      pinchDistance = 0
+      downAt = null
+      moved = false
+      if (hoverRaf) cancelAnimationFrame(hoverRaf)
+      hoverRaf = 0
+      canvas.style.cursor = 'grab'
+    }
+
+    const onLeave = () => {
+      const manager = managerRef.current
+      if (!manager) return
+      canvas.style.cursor = 'grab'
+    }
+
+    const onWheel = (e: WheelEvent) => {
+      const manager = managerRef.current
+      if (!manager || storyRef.current) return
       e.preventDefault()
-      path.nudge(e.deltaY * (e.deltaMode === 1 ? .029 : .0013))
+      controls.registerInteraction()
+      manager.addWheel(e.deltaY)
     }
-    // Claim stage keys on the document before the site's window-level
-    // shortcut uses ArrowDown to navigate away from this world.
-    const keys = (e: KeyboardEvent) => {
-      if (info || !ownsExperienceStageInput(node.closest('.experience-stage'), e)) return
-      if (step === 'close' && path.end > 0 && !path.silent && [' ','ArrowRight','ArrowLeft'].includes(e.key)) {
-        e.preventDefault()
-        return
-      }
-      if (step === 'close' && e.key === ' ' && !path.silent) {
-        e.preventDefault()
-        path.hold()
-        return
-      }
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
-      e.preventDefault()
-      path.nudge(e.key === 'ArrowUp' ? .1 : -.1)
-    }
-    const lift = (e: KeyboardEvent) => { if (e.key === ' ') path.drop() }
-    const stop = () => {
-      fingers.current.clear()
-      path.release(true)
-      path.drop()
-    }
-    node.addEventListener('wheel', scroll, { passive:false })
-    document.addEventListener('keydown',keys)
-    document.addEventListener('keyup',lift)
-    window.addEventListener('blur',stop)
+
+    canvas.addEventListener('pointermove', onMove)
+    canvas.addEventListener('pointerdown', onDown)
+    canvas.addEventListener('pointerup', onUp)
+    canvas.addEventListener('pointercancel', onCancel)
+    canvas.addEventListener('lostpointercapture', onCancel)
+    canvas.addEventListener('pointerleave', onLeave)
+    canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => {
-      node.removeEventListener('wheel',scroll)
-      document.removeEventListener('keydown',keys)
-      document.removeEventListener('keyup',lift)
-      window.removeEventListener('blur',stop)
+      if (hoverRaf) cancelAnimationFrame(hoverRaf)
+      canvas.removeEventListener('pointermove', onMove)
+      canvas.removeEventListener('pointerdown', onDown)
+      canvas.removeEventListener('pointerup', onUp)
+      canvas.removeEventListener('pointercancel', onCancel)
+      canvas.removeEventListener('lostpointercapture', onCancel)
+      canvas.removeEventListener('pointerleave', onLeave)
+      canvas.removeEventListener('wheel', onWheel)
     }
-  }, [step, info, path])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  const across = step === 'cross' && atPass(travel)
-  const quiet = step === 'close' && end > 0 && end < finished
-  const reveal = end >= equation
-  const steps: Step<Chapter>[] = [
-    { id: 'court', chapter: 'court', title: tx('院子里这个圆的，通向哪儿？'), enter: () => path.enter('court') },
-    { id: 'walk', chapter: 'walk', title: tx('侧过来看呢？'), enter: () => path.enter('walk'), show: () => path.show() },
-    { id: 'throw', chapter: 'throw', title: tx('扔个球试试'), enter: () => path.enter('throw'), show: () => path.show(), seconds: 9 },
-    { id: 'cross', chapter: 'cross', title: tx('走进去看看'), enter: () => path.enter('cross'), show: () => path.show() },
-    { id: 'back', chapter: 'back', title: tx('回头看看'), enter: () => path.enter('back'), show: () => path.show() },
-    { id: 'size', chapter: 'size', title: tx('把它捏小一点'), enter: () => path.enter('size'), show: () => path.show() },
-    { id: 'length', chapter: 'size', title: tx('把里面拉长'), enter: () => path.enter('length'), show: () => path.show() },
-    { id: 'edge', chapter: 'size', title: tx('推一推边缘'), enter: () => path.enter('edge'), show: () => path.show() },
-    { id: 'close', chapter: 'close', title: tx('松开手会怎样？'), enter: () => path.enter('close'), show: () => path.show() },
-  ]
-  const active = steps.find(item => item.id === step)!
-  let title = active.title, text = ''
-  if (step === 'court') text = tx('雨刚停。圆里还在下雪。')
-  if (step === 'walk') {
-    if (seen) title = tx('哪一面都能进')
-    text = seen ? tx('木框只剩一条边，虫洞还是圆的。') : tx('左右拖动，绕着两个洞口走一圈。')
-  }
-  if (step === 'throw') {
-    text = tx('抓起红球，朝雪山扔过去。')
-    if (path.latest?.landed) {
-      title = tx('落在雪地里了')
-      text = tx('点雪地还能再扔。看，什么滚回来了？')
-    }
-    if (path.latest?.thawing) {
-      title = tx('雪在砖上化了')
-      text = tx('拖动地面换个位置，点雪地再扔。')
-    }
-  }
-  if (step === 'cross') {
-    if (across) title = tx('脚下已经是雪了')
-    text = across ? tx('方程允许这样的虫洞。至今还没人观测到。') : tx('按住画面往上推，往下拉就能退回来。')
-  }
-  if (step === 'back') {
-    text = tx('往旁边一划，转过身。')
-    if (path.shown) {
-      title = tx('院子也在球里')
-      text = path.latest?.homeAgain ? tx('灯还亮着，红球滚回了竹椅旁。') : tx('透过洞口，还能看见亮着灯的窗和竹椅。')
-    }
-  }
-  if (step === 'size') text = tx('两指捏合，或拖着洞口的边往里收。')
-  if (step === 'length') {
-    text = tx('按住球心往下拉。数数看，有几个院子？')
-    if (visit.throat > 1.15) {
-      title = tx('还是同一个院子')
-      text = tx('路拉长了，光绕了好几圈才到眼前。')
-    }
-  }
-  if (step === 'edge') {
-    text = tx('贴着边往右推，看院子弯到哪儿。')
-    if (visit.edge > .12) {
-      title = tx('院子也绕了过来')
-      text = tx('边缘弯得更缓，连远一点的光也拐了弯。')
-    }
-  }
-  if (step === 'close') {
-    if (holding) title = tx('就这样撑住它')
-    text = holding ? tx('试着松开手。') : tx('按住洞口，松手就当撤去支撑。')
-    if (reveal) text = tx('要撑住它，需要一种特殊的物质，没人见过这么多。')
-  }
 
-  const stretch = () => {
-    const [a,b] = fingers.current.values()
-    if (a && b) path.scale(Math.hypot(a[0]-b[0],a[1]-b[1]))
-  }
-  const release = (id: number, cancelled: boolean) => {
-    if (!fingers.current.delete(id)) return
-    path.release(cancelled)
-    fingers.current.clear()
-  }
+  const guideSteps: Array<GuideStep> = useMemo(
+    () => [
+      {
+        title: tx('虫洞，至今只在公式里'),
+        body: tx('1935 年，爱因斯坦和罗森从引力方程里算出一条连接两处空间的通道，后来叫虫洞。没有人见过它，所以这一条，就用公式铺成。'),
+        action: () => applyView('wormhole', 'classic', SCENE_DEFAULT_PRESET.wormhole),
+        durationMs: 9000,
+      },
+      {
+        title: tx('公式拼成爱因斯坦的肖像'),
+        body: tx('不同学科的公式混排成五官。切换人物，放大看清每条公式。'),
+        action: () => applyView('portrait', 'relativity', SCENE_DEFAULT_PRESET.portrait),
+        durationMs: 7000,
+      },
+      {
+        title: tx('光线绕过黑洞'),
+        body: tx('拖动绕行，看背面的光弯到上方；滚轮或双指向前推进，穿入流动的公式盘。'),
+        action: () => applyView('blackhole', 'relativity', SCENE_DEFAULT_PRESET.blackhole),
+        durationMs: 7000,
+      },
+      {
+        title: tx('这条环带只有一个面'),
+        body: tx('环带扭转半圈再接合。拖动莫比乌斯环，看内外如何相连。'),
+        action: () => applyView('mobius', 'math', SCENE_DEFAULT_PRESET.mobius),
+        durationMs: 7000,
+      },
+      {
+        title: tx('停住一条公式，读它的来历'),
+        body: tx('点公式读来历。底部换场景、暂停或调速，拖动改变视角。'),
+        action: () => applyView('rush', 'math', SCENE_DEFAULT_PRESET.rush),
+        durationMs: 5600,
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tx],
+  )
 
   return (
-    <WorldStage id={ID} label={tx('院子里的虫洞')} controls={controls} shade="none">
-      <div className="ew-view" data-step={step} data-snow={across || step === 'back' || undefined}
-        data-quiet={quiet || undefined} data-reveal={reveal || undefined} data-hold={holding || undefined} data-ready={ready || undefined}>
-        <canvas ref={canvas} aria-label={tx('雨后的院子和雪山之间，有一个球形洞口。')}
-          onPointerDown={e => {
-            if (e.button !== 0 || (!e.isPrimary && step !== 'size')) return
-            const el = e.currentTarget, box = el.getBoundingClientRect()
-            const x = e.clientX-box.left, y = e.clientY-box.top
-            el.setPointerCapture(e.pointerId)
-            fingers.current.set(e.pointerId,[x,y])
-            if (fingers.current.size === 1) path.press(x,y)
-            else stretch()
-          }}
-          onPointerMove={e => {
-            if (!fingers.current.has(e.pointerId)) return
-            const el = e.currentTarget, box = el.getBoundingClientRect()
-            const x = e.clientX-box.left, y = e.clientY-box.top
-            fingers.current.set(e.pointerId,[x,y])
-            if (fingers.current.size > 1) stretch()
-            else path.drag(x,y,el.clientWidth,el.clientHeight)
-          }}
-          onPointerUp={e => release(e.pointerId,false)}
-          onPointerCancel={e => release(e.pointerId,true)}
-          onLostPointerCapture={e => release(e.pointerId,true)} />
-        {(!ready || broken) && <picture aria-hidden="true">
-          <source media="(max-width: 720px)" srcSet="/assets/posters/mobile/equation-wormhole.webp" />
-          <img src="/assets/posters/equation-wormhole.webp" alt="" />
-        </picture>}
-      </div>
-      {(!quiet || reveal) && <WorldTitle opening={step === 'court'} key={reveal ? 'equation' : title}
-        title={reveal ? <span className="ew-equation" aria-label={tx('要撑住这样的洞口，喉部附近需要违反类光能量条件。')}>
-          <i>T</i><sub>μν</sub> <i>k</i><sup>μ</sup> <i>k</i><sup>ν</sup> &lt; 0
-        </span> : title}
-        text={broken ? tx('画面没能载入。请检查网络和浏览器的图形加速。') : text} />}
-      <StepBar world={ID} label={tx('选择看哪里')} steps={steps} now={step} shown={path.shown}
-        chapters={[
-          { id: 'court', label: tx('院子里'), icon: HouseLine },
-          { id: 'walk', label: tx('绕着看'), icon: ArrowsClockwise },
-          { id: 'throw', label: tx('扔个球'), icon: BeachBall },
-          { id: 'cross', label: tx('走进去'), icon: Footprints },
-          { id: 'back', label: tx('回头看'), icon: ArrowUUpLeft },
-          { id: 'size', label: tx('捏一捏'), icon: ArrowsIn },
-          { id: 'close', label: tx('撑不住'), icon: HandPalm },
-        ]} />
-      <Tools><Tool icon={Info} label={tx('关于这个虫洞')} pressed={info} onClick={() => setInfo(true)} /></Tools>
-      {info && <Explain title={tx('关于这个虫洞')} closeLabel={tx('关闭')} onClose={() => setInfo(false)}>
-        <p>{tx('这是一种假想的虫洞，洞口是直径两米的球面。没有人观测到过虫洞。')}</p>
-        <p>{tx('光沿弯曲的空间传播。穿过去的光带来雪山，擦着洞口绕回来的光带来院子。')}</p>
-        <p>{tx('模型里各处的钟走得一样快，静止的院子不受虫洞的潮汐拉扯。移动时仍可能受力。')}</p>
-        <p>{tx('球在洞中沿最直的路走。到了雪地，再按当地的重力下落。')}</p>
-        <p>{tx('把两头之间的路拉长，光就能多绕几圈，同一座院子会反复出现。')}</p>
-        <p>{tx('最后的式子说，沿某些光线方向，能量密度和压力的和要小于零。普通物质做不到。')}</p>
-        <small>{tx('两地都是虚构的。近景、弹跳和融雪是示意。最后假设撤去支撑，静态方程没说洞口何时会合上。')}</small>
-      </Explain>}
-    </WorldStage>
+    <div className={`oss-experience ew-experience${storyMode ? ' is-story' : ' is-free'}`}>
+      <canvas ref={canvasRef} className="ew-canvas" />
+      <div className="ew-vignette" aria-hidden="true" />
+
+      {!storyMode && <WorldTitle
+        title={sceneId === 'wormhole' ? tx('虫洞，至今只在公式里') : sceneId === 'portrait' ? tx(PORTRAITS[subjectId]?.name ?? '') : tx(SCENE_DEFS.find((s) => s.id === sceneId)?.label ?? '公式虫洞')}
+        text={sceneId === 'wormhole' ? tx('1935 年算出来的，没有人见过。点一条公式，看它的来历。') : sceneId === 'portrait' ? tx('由不同学科的公式混合组成') : tx('拖动转视角，点一条公式停住它')}
+      />}
+
+      {fly && !reducedMotion && (
+        <img
+          className={`ew-fly${flyTo ? ' is-flying' : ''}`}
+          src={fly.url}
+          alt=""
+          aria-hidden="true"
+          style={flyTo
+            ? { left: flyTo.x - flyTo.w / 2, top: flyTo.y - 26, width: flyTo.w, opacity: 0 }
+            : { left: fly.from.x - fly.from.w / 2, top: fly.from.y - 14, width: fly.from.w, opacity: 1 }}
+        />
+      )}
+      {card && (
+        <div className="ew-card-wrap" data-experience-overlay="true" onClick={() => setCard(null)}>
+          <div
+            className="ew-card"
+            role="dialog"
+            aria-label={tx('公式详情')}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button type="button" className="ew-card-close" onClick={() => setCard(null)} aria-label={tx('关闭')}>
+              <X weight="bold" />
+            </button>
+            <div className="ew-card-formula" ref={formulaSlotRef}>
+              <FormulaView entry={card} />
+            </div>
+            <h2 className="ew-card-name">{tx(card.name)}</h2>
+            <p className="ew-card-by">{tx(card.by)} · {tx(card.year)}</p>
+            <p className="ew-card-what">{tx(card.what)}</p>
+          </div>
+        </div>
+      )}
+
+      {!storyMode && (
+        <Freebar
+          className="ew-freebar"
+          mainClassName="ew-freebar-main"
+          ariaLabel={tx('场景与人物')}
+          primaryControlBudget={3}
+          secondary={(
+            <div className="ew-tray">
+              <div className="ew-chip-rail experience-freebar-chips" role="group" aria-label={tx('人物')}>
+                {sceneId === 'portrait' && FORMULA_SUBJECTS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`ew-chip${s.id === subjectId ? ' is-active' : ''}`}
+                    aria-pressed={s.id === subjectId}
+                    onClick={() => changeSubject(s.id)}
+                  >
+                    {tx(({ classic: '牛顿', em: '麦克斯韦', relativity: '爱因斯坦', quantum: '玻尔', math: '欧拉' })[s.id])}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="experience-freebar-reset"
+                  aria-label={tx('重置')}
+                  onClick={reset}
+                >
+                  <ArrowCounterClockwise weight="bold" aria-hidden="true" />
+                  <span>{tx('重置')}</span>
+                </button>
+                <button
+                  type="button"
+                  className="experience-freebar-story"
+                  onClick={() => {
+                    controls.registerInteraction()
+                    setCard(null)
+                    setPlaying(true)
+                    enterStory()
+                    replayGuide('equation-wormhole')
+                  }}
+                  aria-label={tx('重播高光')}
+                >
+                  <FilmStrip weight="fill" aria-hidden="true" />
+                  <span>{tx('高光')}</span>
+                </button>
+              </div>
+            </div>
+          )}
+        >
+          <div className="ew-scenes experience-freebar-rail" role="group" aria-label={tx('场景')}>
+            {SCENE_DEFS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`ew-scene-button${s.id === sceneId ? ' is-active' : ''}`}
+                data-scene={s.id}
+                aria-pressed={s.id === sceneId}
+                onClick={() => changeScene(s.id)}
+              >
+                {tx(s.label)}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="experience-freebar-play"
+            data-playing={playing ? 'true' : 'false'}
+            onClick={() => {
+              controls.registerInteraction()
+              setPlaying((p) => !p)
+            }}
+            aria-label={tx(playing ? '暂停' : '播放')}
+          >
+            {playing ? <Pause weight="fill" aria-hidden="true" /> : <Play weight="fill" aria-hidden="true" />}
+          </button>
+          <label className="ew-speed-field experience-freebar-field">
+            <span>{tx('速度')}</span>
+            <input
+              type="range"
+              min={20}
+              max={250}
+              step={5}
+              value={speed}
+              onChange={(e) => {
+                controls.registerInteraction()
+                setSpeed(Number(e.target.value))
+              }}
+              aria-label={tx('速度')}
+            />
+            <b>{speed}%</b>
+          </label>
+        </Freebar>
+      )}
+
+      <GuideTour
+        worldId="equation-wormhole"
+        steps={guideSteps}
+        defaultOpen={storyMode}
+        placement="stage"
+        kicker={tx('高光')}
+        exitLabel={tx('退出高光')}
+        stagePlan={[
+          { position: 'top-left', mobilePosition: 'top-left', motion: 'rise', width: 'normal', treatment: 'editorial', tone: 'light', cue: 'none' },
+          { position: 'top-left', mobilePosition: 'top-left', motion: 'fade', width: 'normal', treatment: 'editorial', tone: 'light', cue: 'none' },
+          { position: 'top-left', mobilePosition: 'top-left', motion: 'rise', width: 'normal', treatment: 'editorial', tone: 'light', cue: 'none' },
+          { position: 'top-left', mobilePosition: 'top-left', motion: 'rise', width: 'normal', treatment: 'editorial', tone: 'light', cue: 'none' },
+          { position: 'top-left', mobilePosition: 'top-left', motion: 'fade', width: 'normal', treatment: 'editorial', tone: 'light', cue: 'none' },
+        ]}
+        showReplayChip={false}
+        onExit={exitToFree}
+      />
+    </div>
   )
 }

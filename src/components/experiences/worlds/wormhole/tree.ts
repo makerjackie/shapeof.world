@@ -33,7 +33,7 @@ export function pomegranate(g: Geometry) {
     const r = rng(.038,.07)
     const p: V = [tip[0],tip[1]-1.37*r,tip[2]]
     g.tube([tip,p],[.0034,.004],bark,BARK,6)
-    const color: RGB = [rng(.611,.945),rng(.091,.358),.047]
+    const color: RGB = [rng(.751,1.),rng(.064,.235),.041]
     g.ellipsoid(p,[r,.98*r,r],color,PEEL,14)
     const base: V = [p[0],p[1]-.94*r,p[2]]
     g.tube([base,add(base,[0,-.127*r,0])],[.145*r,.203*r],mul(color,.64),PEEL,8)

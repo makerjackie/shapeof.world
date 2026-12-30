@@ -41,7 +41,7 @@
 - 相机从 ℓ = −1.85 米移动至 +2.8 米，视点离地 1.33 米，沿半径进入。坐标和取景、动画时长、天气与声音都由作品设定。球心比砖地高 1.33 米，院、屋、树和垭口的比例没有对应的实地测绘。
 - 远景使用对应方向的两套原创全景图。近处的椅、树、布和石堆保留三维顶点。用光线的出射渐近线及其距中心的偏移量 b 估计近场交点，反求每个顶点的屏幕位置。在观察者近侧做局部直线近似。近景只绘制主像及第一支倒像，亚像素处按覆盖率估计。倒影、砖面受光与阴影为实时近似。没有求解含建筑、地球和物质源的全局时空，也没有模拟物体受潮汐形变。
 - 绕行时，旧木框里是一扇假想的平面门。它与球形虫洞共用雪山，平面口只算透视缩短，没有引力偏折。布影来自投向雪面的同一批布条顶点。湿砖倒影用水面法线、反射方向和近似的出射角估算。照到竹椅和树叶的冷光、落在雪面的暖光以位置和朝向近似。
-- 末尾的 T<sub>μν</sub> k<sup>μ</sup> k<sup>ν</sup> &lt; 0（k 为类光向量）表示喉部附近存在违反类光能量条件的方向。对这里的球对称超静态度规，爱因斯坦方程给出沿径向类光方向的收缩与 −r″/r 成正比，外扩过渡区 r″ > 0，等半径直段可为零。按住、松手、1.38 秒收拢、3.54 秒显示公式及 4.91 秒恢复按钮仅是假设撤去支撑的演出时序，未求解失稳和闭合。
+- 末尾的 T<sub>μν</sub> k<sup>μ</sup> k<sup>ν</sup> &lt; 0（k 为类光向量）表示喉部附近存在违反类光能量条件的方向。对这里的球对称超静态度规，爱因斯坦方程给出沿径向类光方向的收缩与 −r″/r 成正比，外扩过渡区 r″ > 0，等半径直段可为零。结尾用“往外推”比喻抵抗闭合的支撑作用，对应径向张力的条件，没有把它等同于普通正压或一种已知材料。按住、松手、1.38 秒收拢、3.54 秒显示公式及 8.54 秒恢复按钮仅是假设撤去支撑的演出时序，未求解失稳和闭合。
 
 ## 素材和复现
 
@@ -49,11 +49,11 @@
 
 在仓库根目录用 Blender 后台逐一运行，生成的中间图在 `out/work/`。全景图使用 Blender 官方 bpy 5.3.1 后台模块，在 CPU 上运行同一批 Cycles 脚本生成。树、椅、木框和风中的布由主题的 TypeScript 几何代码实时生成。
 
-声音是本作使用 Codex Sound（`audiogen:generate-audio`）生成的原创效果，剪辑、均衡和处理循环接缝后用 FFmpeg 编成 AAC。`sound/` 下九个 M4A 文件共 561,295 字节。院子用 `eaves`、`drops`、`cicada`，垭口用 `wind`、`cloth`，碰撞和消融用 `brick`、`snow`、`thaw`，收拢用 `close`。Web Audio 按画面中洞口的可见面积混音，受站内静音开关控制。没有取用第三方录音或音乐。
+声音是本作使用 Codex Sound（`audiogen:generate-audio`）生成的原创效果，剪辑、均衡和处理循环接缝后用 FFmpeg 编成 AAC。`sound/` 下以 `wormhole-` 开头的九个 M4A 文件共 561,295 字节。院子用 `eaves`、`drops`、`cicada`，垭口用 `wind`、`cloth`，碰撞和消融用 `brick`、`snow`、`thaw`，收拢用 `close`。Web Audio 按画面中洞口的可见面积混音，受站内静音开关控制。没有取用第三方录音或音乐。
 
 ```sh
-blender -b --python-exit-code 1 -P scripts/equation-wormhole/garden.py
-blender -b --python-exit-code 1 -P scripts/equation-wormhole/pass.py
-node scripts/equation-wormhole/pack.mjs garden pass
-pnpm assets:shrink src/components/experiences/worlds/equation-wormhole/art
+blender -b --python-exit-code 1 -P scripts/wormhole/garden.py
+blender -b --python-exit-code 1 -P scripts/wormhole/pass.py
+node scripts/wormhole/pack.mjs garden pass
+pnpm assets:shrink src/components/experiences/worlds/wormhole/art
 ```
