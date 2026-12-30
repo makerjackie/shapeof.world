@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useIncomingShareState } from '~/components/experiences/useShareableState'
+import { haptic } from '~/lib/app-bridge'
 import { isWorldPaused } from '~/lib/world-playback'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
 import { readDriveLink } from './share-pose'
@@ -170,6 +171,7 @@ export function useDrive() {
 			// the playback ratio or opening a part card must preserve the trajectory.
 			if (moving.current.some((key) => key in patch)) cancel()
 			const old = latest.current
+			if (patch.gear !== undefined && patch.gear !== old.gear) haptic('tap')
 			if (patch.crank !== undefined) {
 				const angle = patch.crank
 				transmissionRef.current = scrubTransmission(transmissionRef.current, angle - angleRef.current)

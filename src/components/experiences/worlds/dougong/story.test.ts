@@ -374,11 +374,23 @@ describe('seven views of SY5-W2', () => {
 		for (const scene of ['turn', 'reach', 'tower'] as const) {
 			const sound = background(spaceFor(scene))
 			const peak = sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0)
-			expect(peak).toBeGreaterThan(0.009)
-			expect(peak).toBeLessThan(0.2)
+			expect(peak).toBeGreaterThan(scene === 'turn' ? 0.001 : 0.009)
+			expect(peak).toBeLessThan(scene === 'turn' ? 0.009 : 0.2)
 			expect(sound.length).toBe(sampleRate * (scene === 'reach' ? 9 : 18))
 			expect(sound.every(Number.isFinite)).toBe(true)
 		}
+	})
+})
+
+describe('the workshop', () => {
+	it('keeps an even room tone, with no swells that could pass for breathing', () => {
+		const sound = background('shop')
+		const step = sampleRate / 4
+		const levels = Array.from({ length: sound.length / step - 2 }, (_, i) => {
+			const part = sound.subarray((i + 1) * step, (i + 2) * step)
+			return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length)
+		})
+		expect(Math.max(...levels) / Math.min(...levels)).toBeLessThan(2)
 	})
 })
 

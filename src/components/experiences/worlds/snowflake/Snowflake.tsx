@@ -5,6 +5,7 @@ import { useArrivedFromShare, useIncomingShareState, useShareableState, useShare
 import { Action, Card, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { haptic } from '~/lib/app-bridge'
 import { readNumber, readOption, readPattern } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
@@ -75,7 +76,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
         if (r.wind && !r.given) { const w = r.wind[Math.min(LIFE - 1, Math.floor(r.clock + 0.3))]; padNow.current = { temp: padNow.current.temp + (w.temp - padNow.current.temp) * Math.min(1, delta * 4), wet: padNow.current.wet + (w.wet - padNow.current.wet) * Math.min(1, delta * 4) }; setPad(padNow.current) }
         // Each minute the weather on the map is written down; the crystal then grows through it.
         if (!r.given && r.sky.length < LIFE && r.clock + 0.3 >= r.sky.length) { r.sky = [...r.sky, settle(padNow.current)]; f.feed(r.sky, r.sky.length); setTrail(r.sky) }
-        if (Math.floor(r.clock) !== last) { const w = weatherAt(r.sky, r.clock); sound.current?.chime(w.temp, w.wet); if (r.given) { padNow.current = w; setPad(w) } }
+        if (Math.floor(r.clock) !== last) { haptic('tick', 0.5); const w = weatherAt(r.sky, r.clock); sound.current?.chime(w.temp, w.wet); if (r.given) { padNow.current = w; setPad(w) } }
         if (r.clock >= LIFE) { r.on = false; show({ ...l }) }
       }
     } else if (l.mode === 'inside') { if (l.playing) { l.deep = Math.min(1, l.deep + delta / 6.5); if (l.deep >= 1) l.playing = false } }
@@ -87,7 +88,7 @@ export function Snowflake({ controls }: { controls: ExperienceControls }) {
   useEffect(() => {
     let t: Theatre
     try { t = theatre.current = new Theatre(canvas.current!, host.current!, live.current) } catch (error) { console.error(error); setBroken(true); return }
-    t.opening = live.current.mode === 'watch' && !arrived; t.onTick = tick; t.onMark = setMark; t.onPick = index => { setCaught(true); change({ picked: index, hand: still() }) }; t.onThrow = () => { setThrown(n => n + 1); sound.current?.chime(-4 - Math.random() * 20, 1) }
+    t.opening = live.current.mode === 'watch' && !arrived; t.onTick = tick; t.onMark = setMark; t.onPick = index => { setCaught(true); change({ picked: index, hand: still() }) }; t.onThrow = () => { haptic('tick'); setThrown(n => n + 1); sound.current?.chime(-4 - Math.random() * 20, 1) }
     t.onPlace = (spot, six) => {
       if (pin.current) { pin.current.style.visibility = spot ? 'visible' : 'hidden'; if (spot) pin.current.style.transform = `translate(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px)` }
       if (tips.current) [...tips.current.children].forEach((c, k) => { const p = six[k], e = c as HTMLElement; e.style.visibility = p ? 'visible' : 'hidden'; if (p) e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)` })

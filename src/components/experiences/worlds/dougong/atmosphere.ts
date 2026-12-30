@@ -29,21 +29,9 @@ export function background(space: Space) {
 		}
 	}
 	const wave = (x: number) => Math.sin(x * 2 * Math.PI)
-	if (space === 'shop') {
-		for (const at of [0.77, 1.82, 3.08, 7.1, 8.35, 12.44, 13.66, 14.84]) {
-			const length = 0.48 + rnd() * 0.27
-			let n = 0,
-				b = 0
-			paint(at, length, (t, f) => {
-				n += 0.39 * (rnd() * 2 - 1 - n)
-				b += 0.08 * (n - b)
-				const rake = 1 + 0.22 * wave(59 * t - 17 * t * t) + 0.11 * wave(186 * t)
-				const g = Math.sin(Math.PI * f) ** 1.15
-				return (0.021 * n + 0.074 * b) * g * rake * (0.47 + 0.53 * Math.sin(f * 2.77))
-			})
-			paint(at + length + 0.018, 0.19, (t) => rnd() * 0.014 * wave(123 * t) * Math.exp(-54 * t))
-		}
-	} else if (space === 'rain') {
+	// The workshop stays almost silent. Repeated planing strokes used to play
+	// here, and at this distance they were heard as somebody breathing.
+	if (space === 'rain') {
 		// A diffuse bed of rain, short splashes against stone, and the
 		// lower, hollow impact of the larger drops coming off the roof.
 		// Reuse impulse responses instead of building thousands of filters
@@ -73,7 +61,7 @@ export function background(space: Space) {
 			const vol = (i < 136 ? 0.027 : 0.014) + rnd() ** 4 * 0.042
 			for (let k = 0; k < hit.length; k++) samples[(a + k) % samples.length] += hit[k] * vol
 		}
-	} else {
+	} else if (space === 'bells') {
 		for (const [at, strength] of [
 			[0.52, 0.87],
 			[0.896, 0.24],

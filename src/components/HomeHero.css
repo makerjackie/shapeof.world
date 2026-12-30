@@ -5,10 +5,10 @@
   display: flex;
   flex-direction: column;
   block-size: auto;
-  min-block-size: min(100svh, 1240px);
-  padding: clamp(120px, 23svh, 270px)
+  min-block-size: min(82svh, 1120px);
+  padding: clamp(112px, 20svh, 240px)
     max(var(--hero-edge), env(safe-area-inset-right, 0px))
-    max(36px, env(safe-area-inset-bottom, 0px))
+    max(28px, env(safe-area-inset-bottom, 0px))
     max(var(--hero-edge), env(safe-area-inset-left, 0px));
   background: var(--hero-tint, #02040a);
   touch-action: pan-y pinch-zoom;
@@ -45,7 +45,7 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-  object-position: 60% 42%;
+  object-position: 60% 32%;
 }
 
 .home-hero-art::after {
@@ -60,6 +60,15 @@
 
 @media (min-aspect-ratio: 13/10) {
   .home-hero-art img { inset-inline-start: var(--hero-shift, 0); }
+
+  /* Keep the tip and the pad in the shorter cover. Blend the left edge into the same sky. */
+  .home-hero-art[data-art="moon-voyage"] img {
+    inset-inline: auto 0;
+    inline-size: min(100%, 145svh);
+    object-position: 60% 5%;
+    transform-origin: 68% 16%;
+    mask-image: linear-gradient(90deg, transparent, black 34%);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -74,6 +83,20 @@
 
 /* ---- The words ---- */
 .home-page .home-hero-copy { max-inline-size: 100%; }
+
+html[lang] .home-page .home-hero-copy h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 1em;
+  margin: 0 0 18px;
+  font-family: var(--home-font-ui);
+  font-size: var(--home-type-body);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+.home-hero-copy h1 span { color: rgb(244 240 232 / .88); font-weight: 400; }
 
 .home-page .home-hero-world h2 {
   max-inline-size: 7.4em;
@@ -100,7 +123,7 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
 }
 
 .home-page .home-hero-world p {
-  max-inline-size: 26em;
+  max-inline-size: min(30em, 51vw);
   margin: 20px 0 30px;
   font-family: var(--home-font-ui);
   font-size: var(--fs-card);
@@ -110,8 +133,6 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
 
 .home-page .home-hero-actions { align-items: center; gap: 12px 24px; }
 
-/* The skip link focuses the site title, which has no visible box of its own. */
-.home-page .home-hero-copy:has(> h1:focus-visible),
 .home-page .home-hero-copy :focus-visible {
   outline: 2px solid var(--home-gold);
   outline-offset: 4px;
@@ -119,6 +140,24 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
 
 .home-page .home-hero-primary { gap: 12px; min-block-size: 48px; padding-inline: 26px; font-size: var(--home-type-body); }
 .home-page .home-hero-primary svg { flex: 0 0 18px; }
+
+.home-random {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  color: var(--site-on-dark);
+  background: none;
+  font: 500 var(--home-type-body)/1.4 var(--home-font-ui);
+  text-shadow: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.home-random svg { inline-size: 18px; block-size: 18px; }
+.home-random:disabled { opacity: .65; cursor: wait; }
+.home-random:is(:hover, :focus-visible) { color: var(--home-gold); }
 
 .home-resume {
   display: inline-flex;
@@ -146,8 +185,11 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
 }
 
 .home-hero-picks button {
-  flex: 0 0 116px;
-  block-size: 74px;
+  position: relative;
+  flex: 0 1 132px;
+  min-inline-size: 0;
+  block-size: 82px;
+  color: white;
   padding: 0;
   overflow: hidden;
   border: 1px solid rgb(255 255 255 / .3);
@@ -157,6 +199,14 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
   transition: border-color var(--dur-hover), box-shadow var(--dur-hover);
 }
 .home-hero-picks img { inline-size: 100%; block-size: 100%; object-fit: cover; opacity: .84; transition: opacity var(--dur-hover); }
+.home-hero-picks span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 22px 10px 7px;
+  background: linear-gradient(transparent, rgb(1 3 6 / .86));
+  font: 600 var(--home-type-support)/1.25 var(--home-font-ui);
+  text-align: start;
+}
 .home-hero-picks img[hidden] { display: none; }
 .home-hero-picks button[aria-pressed='true'] { border-color: transparent; box-shadow: 0 0 0 2px var(--home-gold); }
 .home-hero-picks button[aria-pressed='true'] img { opacity: 1; }
@@ -168,6 +218,16 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
   .home-resume:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 }
 
+@media (max-height: 820px) and (orientation: landscape) {
+  .home-page .home-hero {
+    --home-type-cover: clamp(56px, min(6.4vw, 10svh), 86px);
+    padding-block-start: max(88px, 16svh);
+    padding-block-end: 22px;
+  }
+  .home-hero-picks { padding-block-start: 20px; }
+  .home-page .home-hero-world p { margin-block: 16px 22px; }
+}
+
 @media (max-width: 900px) {
   .home-page .home-hero { --hero-edge: 6vw; }
 }
@@ -175,53 +235,80 @@ html[lang^='zh'] .home-page .home-hero-world h2 {
 /* Held upright: title above, thumb-reach controls below, the subject clear in between. */
 @media (max-width: 1024px) and (orientation: portrait) {
   .home-page .home-hero {
-    --home-type-cover: clamp(50px, 9vw, 84px);
-    padding-block: calc(84px + env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-bottom, 0px));
+    --home-type-cover: clamp(38px, 11.4vw, 76px);
+    padding-block: calc(80px + env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-bottom, 0px));
   }
 
   .home-hero-art img { object-position: 50% var(--hero-tall-y, 25%); transform-origin: 50% 50%; }
   .home-hero-art::after {
     background:
       linear-gradient(var(--hero-tint) 40px, color-mix(in srgb, var(--hero-tint) 72%, transparent) 210px, transparent 340px),
-      linear-gradient(transparent 62%, var(--hero-tint) 96%);
+      linear-gradient(transparent 54%, rgb(3 8 15 / .55) 81%, color-mix(in srgb, var(--hero-tint) 80%, #020408));
   }
 
   .home-page .home-hero-copy { display: flex; flex: 1; flex-direction: column; justify-content: space-between; }
-  .home-page .home-hero-world p { margin: 12px 0 0; font-size: var(--home-type-lead); }
-  .home-page .home-hero-actions { flex-wrap: nowrap; }
+  html[lang] .home-page .home-hero-copy h1 { margin-block-end: 12px; font-size: var(--home-type-support); }
+  .home-page .home-hero-world p { max-inline-size: 30em; margin: 12px 0 0; font-size: var(--home-type-lead); }
+  .home-page .home-hero-actions { gap: 4px 20px; }
+  .home-random { text-shadow: 0 1px 5px rgb(0 0 0 / .9); }
+  .home-resume { flex-basis: 100%; }
+  .home-hero-picks span { padding: 20px 2px 5px; text-align: center; font-size: var(--home-type-label); }
   .home-hero-picks { gap: var(--space-2); padding-block-start: 20px; }
   .home-hero-picks button { flex: 1 1 0; min-inline-size: 0; max-inline-size: 116px; block-size: clamp(62px, 9vw, 74px); }
 }
 
 @media (max-width: 360px), (max-height: 600px) and (orientation: portrait) {
-  .home-page .home-hero { --home-type-cover: 42px; }
+  .home-page .home-hero { --home-type-cover: 38px; padding-block-start: calc(68px + env(safe-area-inset-top, 0px)); }
+  html[lang] .home-page .home-hero-copy h1 { font-size: var(--home-type-label); margin-block-end: 8px; }
+  .home-page .home-hero-primary { padding-inline: 18px; min-block-size: 44px; }
+  .home-page .home-hero-actions { column-gap: 16px; }
+  .home-random { font-size: var(--home-type-support); }
+  .home-hero-picks { gap: 5px; padding-block-start: 14px; }
   .home-page .home-hero-world p { font-size: var(--home-type-support); }
   .home-page .home-hero-copy { gap: 16px; }
+}
+
+@media (max-width: 340px) {
+  .home-hero-picks span:lang(en) { padding-inline: 1px; font-size: calc(var(--home-type-label) - 1px); }
 }
 
 /* A low screen keeps the title, the button and the other covers between the header and the fold. */
 @media (max-height: 560px) and (orientation: landscape) {
   .home-page .home-hero {
-    --home-type-cover: 44px;
+    --home-type-cover: min(44px, 5.6vw);
     padding-block: calc(78px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-bottom, 0px));
   }
+  html[lang] .home-page .home-hero-copy h1 { margin-block-end: 8px; font-size: var(--home-type-label); }
   .home-page .home-hero-world h2 { max-inline-size: 12em; }
-  .home-page .home-hero-world p { margin: 8px 0 16px; font-size: var(--home-type-body); }
+  .home-hero-art[data-art="moon-voyage"] img {
+    inset-block-start: 10%;
+    block-size: 90%;
+    inline-size: min(100%, 129svh);
+    mask-image: linear-gradient(90deg, transparent, black 34%), linear-gradient(transparent, black 12%);
+    mask-composite: intersect;
+  }
+  .home-hero-picks span { padding: 14px 4px 4px; font-size: var(--home-type-label); }
+  .home-page .home-hero-world p { max-inline-size: 58vw; margin: 8px 0 14px; font-size: var(--home-type-support); }
   .home-hero-picks { padding-block-start: 14px; }
   .home-hero-picks button { flex-basis: 84px; block-size: 52px; }
+  .home-page .home-hero-primary { min-block-size: 44px; }
+  .home-resume { flex: 1; }
 }
 
-/* One line under the covers. Wide screens show the credit printed in the picture. */
-.home-hero-credit { display: none; }
+/* The wide master also carries this credit, which the shortened cover may crop. */
+.home-hero-credit {
+  position: absolute;
+  inset: auto var(--hero-edge) 10px auto;
+  font-size: var(--home-type-label);
+  color: rgb(255 255 255 / .78);
+  text-shadow: 0 1px 4px #000;
+}
 @media (max-width: 1024px) and (orientation: portrait), (max-height: 560px) and (orientation: landscape) {
   .home-hero-credit {
-    display: block;
-    position: absolute;
     inset: auto 0 0;
     padding: 4px var(--hero-edge) max(2px, calc(env(safe-area-inset-bottom, 0px) - 20px));
     background: linear-gradient(transparent, var(--hero-tint) 25%);
     color: #ffffffb3;
-    font-size: 12px;
     line-height: 16px;
     white-space: nowrap;
   }

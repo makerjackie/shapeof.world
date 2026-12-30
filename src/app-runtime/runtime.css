@@ -1,0 +1,36 @@
+/* The website's own styles, minus the website: no header, and a corner kept free for the app's back button. */
+@font-face { font-family: 'Noto Serif SC'; src: url('/fonts/serif-zh.woff2') format('woff2'); font-weight: 400 700; font-display: block; }
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #07090b; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  overscroll-behavior: none; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+  user-select: none; -webkit-user-select: none;
+}
+.experience-page, .experience-layout, .experience-stage { min-height: 100%; height: 100%; }
+.experience-page { background: #07090b; }
+
+/* The app says how much of the screen the camera and the rounded corners take. */
+.experience-page, .experience-page .experience-stage, .experience-page:has(.guide-tour), .experience-page:has(.guide-tour) .experience-stage {
+  --experience-header-h: 52px;
+  --experience-safe-top: calc(var(--app-top, 0px) + 56px);
+}
+.wk-title { translate: var(--app-left, 0px) 0; }
+.wk-tools { translate: calc(-1 * var(--app-right, 0px)) 0; }
+
+/* A picture's source is named, but a child cannot leave the app through it. */
+a[href^='http'] { pointer-events: none; text-decoration: none; cursor: default; }
+
+html[data-app-reduced-motion='true'] .wk :is(*, *::before, *::after) { transition-duration: 0s !important; }
+html[data-app-reduced-motion='true'] .wk .wk-title { animation: none !important; }
+
+/* While its model unpacks, the car shows a tiny stand-in made for slow lines. The real cover is already on the phone. */
+.ct-world .ct-poster { background: #cbc5bc url('/assets/posters/car-teardown.webp') center / cover no-repeat !important; }
+@media (max-width: 720px) { .ct-world .ct-poster { background-image: url('/assets/posters/mobile/car-teardown.webp') !important; } }
+
+/* This one hint is written twice, for a mouse and for fingers. Some tablets with a keyboard say they have a mouse. */
+.dg-mouse { display: none !important; }
+.dg-touch { display: inline !important; }
+
+/* On an upright tablet the longest opening question misses its line by one character, and its question mark falls to a line of its own. */
+@media (min-width: 721px) and (orientation: portrait) { .wk-title.is-opening:lang(zh) :is(h1, h2) { font-size: 58px !important; } }

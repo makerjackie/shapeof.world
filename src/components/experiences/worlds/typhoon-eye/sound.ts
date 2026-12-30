@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { megi, smooth, windAt } from './model'
 
 /** Wind, rain, sea and thunder. Every layer follows where the visitor is and how hard it blows. */
@@ -180,6 +181,7 @@ export class StormSound {
 
   /** wait: seconds before it is heard. side: -1 left, 1 right. dull: 0 sharp and near, 1 far away. */
   shot(name: ShotName, volume: number, wait = 0, side = 0, dull = 0) {
+    if (!wait) haptic(name === 'burst' ? 'thud' : 'rumble', volume)
     const context = this.context, buffer = this.buffers.get(name)
     if (!context || !this.master || !this.on || !buffer || context.state !== 'running') return
     const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner(), filter = context.createBiquadFilter()

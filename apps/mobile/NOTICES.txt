@@ -1,0 +1,35 @@
+Shape of the World
+Software: AGPL-3.0-only. Source: https://github.com/makerjackie/shapeof.world
+Original words, pictures and models: CC BY-NC 4.0.
+
+Included software and fonts
+
+MIT License
+  three.js · Copyright 2010-2026 three.js authors
+  React, React DOM, React Native, Hermes · Copyright Meta Platforms, Inc. and affiliates
+  React Three Fiber, Drei · Copyright Poimandres
+  Expo · Copyright 2015-present 650 Industries, Inc.
+  React Navigation · Copyright React Navigation contributors
+  React Native Reanimated, Worklets, Screens · Copyright Software Mansion
+  React Native Safe Area Context · Copyright Th3rd Wave
+  meshoptimizer · Copyright 2016-2026 Arseny Kapoulkine
+  Phosphor Icons · Copyright 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+zlib License
+  postprocessing · Copyright 2015 Raoul van Rüschen
+
+Apache License 2.0 · https://www.apache.org/licenses/LICENSE-2.0
+  Draco · Copyright 2016 The Draco Authors
+  Basis Universal transcoder · Copyright 2019-2026 Binomial LLC
+  AndroidX, Kotlin · Copyright Google LLC, JetBrains s.r.o.
+
+SIL Open Font License 1.1 · https://openfontlicense.org
+  Noto Serif SC · Copyright 2017-2024 Adobe (http://www.adobe.com/)
+  Cormorant Garamond · Copyright 2015 The Cormorant Project Authors
+  Manrope · Copyright 2018 The Manrope Project Authors
