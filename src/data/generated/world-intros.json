@@ -3037,6 +3037,88 @@
         "origin": "ai-prototype"
       }
     },
+    "tunnel-shield": {
+      "question": {
+        "zh": "地铁从楼底下挖过去，楼怎么不塌？",
+        "en": "How do you dig a subway without the street sinking?"
+      },
+      "hook": {
+        "zh": "从一碗豆浆往下看，转动刀盘，调一调出土的快慢，再亲手砌一圈隧道。",
+        "en": "Look beneath a bowl of soy milk. Turn the cutterhead, change how fast soil comes out and build a ring of tunnel wall."
+      },
+      "payoff": {
+        "zh": "前面，挖下来的土顶住土层。后面，油缸推着刚砌好的墙，让盾构机往前走。",
+        "en": "Soil inside the machine holds back the ground ahead. The machine moves forward by pushing against the newest ring of the tunnel wall."
+      },
+      "topicLabel": {
+        "zh": "盾构隧道",
+        "en": "Shield tunnelling"
+      },
+      "evidence": "modeled",
+      "fieldNotes": [
+        {
+          "label": {
+            "zh": "这台机器有多大",
+            "en": "How big is the machine?"
+          },
+          "body": {
+            "zh": "这台土压平衡盾构直径约 6.5 米。尺寸和转速取自几个地铁工程。为看清机器，把头顶的土画薄了。",
+            "en": "This machine is about 6.5 metres across. Its size and speed come from several subway projects. The layer of soil above the machine is drawn thinner so both fit in the picture."
+          }
+        },
+        {
+          "label": {
+            "zh": "地面动了多少",
+            "en": "Surface movement"
+          },
+          "body": {
+            "zh": "根据多运走的土量，估算街面会下沉多少。地面鼓起的幅度只作示意。拖动时可以比较不同的出土速度，实际沉下去的地面不会自动回来。",
+            "en": "We estimate how far the street sinks from the extra soil taken out. The rise is illustrative. Each speed shows a separate case. Changing the speed cannot lift ground that has already sunk."
+          }
+        }
+      ],
+      "sources": [
+        {
+          "label": {
+            "zh": "砂砾地层盾构实测，2022",
+            "en": "Field measurements in gravel, 2022"
+          },
+          "url": "https://doi.org/10.3390/app122010553",
+          "note": {
+            "zh": "盾构外径 6.48 米，管片环宽 1.2 米。",
+            "en": "Shield diameter 6.48 m, lining ring width 1.2 m."
+          }
+        },
+        {
+          "label": {
+            "zh": "富水砂层盾构掘进记录，2019",
+            "en": "Tunnelling in waterlogged sand, 2019"
+          },
+          "url": "https://xuebao.sit.edu.cn/article/doi/10.3969/j.issn.2096-3424.2019.02.010",
+          "note": {
+            "zh": "刀盘每分钟约转 1.3 圈。",
+            "en": "The cutterhead turned about 1.3 times a minute."
+          }
+        },
+        {
+          "label": {
+            "zh": "机械化掘进的几种方法",
+            "en": "Methods of mechanised tunnelling"
+          },
+          "url": "https://tunnel.ita-aites.org/en/56-english-website/how-to-go-undeground/construction-methods/mechanized-tunnelling"
+        },
+        {
+          "label": {
+            "zh": "怎样估算隧道上方的沉降",
+            "en": "Estimating settlement above a tunnel"
+          },
+          "url": "https://www.issmge.org/uploads/publications/1/120/ICSMGE_2022-206.pdf"
+        }
+      ],
+      "provenance": {
+        "origin": "ai-prototype"
+      }
+    },
     "turbofan-engine": {
       "question": {
         "zh": "这么大的风扇，里面到底在烧什么？",

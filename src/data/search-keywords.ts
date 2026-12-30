@@ -86,6 +86,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   tiangong: '空间站 天宫 天和 问天 梦天 航天 航天员 宇航员 太空 国际空间站 | space station Tiangong Tianhe Wentian Mengtian spaceflight astronaut taikonaut orbit ISS',
   'trade-chokepoints': '海运 航运 轮船 货船 贸易 海峡 苏伊士运河 巴拿马运河 马六甲 霍尔木兹 地图 经济 | shipping ship cargo trade strait Suez Canal Panama Canal Malacca Hormuz map economy',
   'tshirt-world': '衣服 T恤 服装 棉花 工厂 工资 价格 钱 经济 供应链 | clothes T-shirt clothing cotton factory wages price money economy supply chain',
+  'tunnel-shield': '盾构机 盾构 地铁怎么挖 地铁 隧道 地下工程 掘进机 土压平衡 刀盘 刮刀 滚刀 土仓 螺旋输送机 出土 沉降 推进油缸 管片 封顶块 注浆 贯通 | TBM tunnel boring machine tunnelling tunneling subway metro underground train excavation earth pressure balance EPB cutterhead screw conveyor ground settlement hydraulic jacks lining segments ring grout breakthrough',
   'turbofan-engine': '喷气发动机 涡扇发动机 飞机 客机 航空 风扇 叶片 涡轮 压气机 燃烧室 推力 涵道比 气膜冷却 航空煤油 油门 | jet engine turbofan aircraft airliner aviation fan blades turbine compressor combustion thrust bypass ratio film cooling jet fuel kerosene throttle',
   'typhoon-eye': '台风 飓风 热带气旋 风暴 风眼 眼墙 暴雨 闪电 天气 气象 地理 高中地理 | typhoon hurricane cyclone storm eye wall rain lightning weather meteorology',
   ukulele: '尤克里里 吉他 音乐 乐器 声音 音调 弦 和弦 振动 琴 物理 初中物理 | ukulele guitar music instrument sound pitch string chord vibration physics',
