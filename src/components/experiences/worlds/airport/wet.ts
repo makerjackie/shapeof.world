@@ -33,7 +33,12 @@ export function wetGround(renderer: T.WebGLRenderer, scene: T.Scene) {
   const plane = new T.Plane(), clip = new T.Vector4(), q = new T.Vector4()
   const look = vec(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1)
 
+  /** Ground that shows the mirror cannot be drawn into it as well. */
+  const mirrors = new Set<T.Material>()
+  let lit = false
+
   function soak(material: T.Material) {
+    mirrors.add(material)
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms)
       shader.vertexShader = shader.vertexShader
@@ -69,6 +74,7 @@ export function wetGround(renderer: T.WebGLRenderer, scene: T.Scene) {
 
   /** The hall floor is dry, but it is swept and polished every night. */
   function polish(material: T.Material) {
+    mirrors.add(material)
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms)
       shader.vertexShader = shader.vertexShader
@@ -92,7 +98,12 @@ export function wetGround(renderer: T.WebGLRenderer, scene: T.Scene) {
 
   return {
     soak, polish,
-    ready() { scene.traverse(node => { if ((node as T.Light).isLight) node.layers.enable(MIRRORED) }) },
+    ready() {
+      scene.traverse(node => {
+        if ((node as T.Light).isLight) node.layers.enable(MIRRORED)
+        if (node instanceof T.Mesh && mirrors.has(node.material)) node.layers.disable(MIRRORED)
+      })
+    },
     render(camera: T.PerspectiveCamera, width: number, height: number, amount: number, indoors: number | null) {
       uniforms.wetness.value = amount
       uniforms.gloss.value = +(indoors !== null)
@@ -122,7 +133,9 @@ export function wetGround(renderer: T.WebGLRenderer, scene: T.Scene) {
       renderer.shadowMap.autoUpdate = false
       renderer.setRenderTarget(target)
       renderer.clear()
-      renderer.render(scene, eye)
+      // The sun's shadows are drawn with the first picture, just after this. Nothing can be lit before that.
+      if (lit) renderer.render(scene, eye)
+      lit = true
       renderer.setRenderTarget(null)
       renderer.shadowMap.autoUpdate = shadows
     },

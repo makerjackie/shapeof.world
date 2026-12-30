@@ -5,14 +5,15 @@ import { DarkTheme, NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context'
 import { findWorld } from './data/store'
-import { About, Credits } from './screens/About'
+import { About, Credit, Credits, Licences } from './screens/About'
+import { All } from './screens/All'
 import { Home } from './screens/Home'
 import { Settings } from './screens/Settings'
 import { useOpener } from './stage/opener'
 import { StageHost } from './stage/Stage'
 import { ink } from './ui/theme'
 
-export type Pages = { Home: undefined; Settings: undefined; About: undefined; Credits: undefined }
+export type Pages = { Home: undefined; All: { field?: string; search?: boolean } | undefined; Settings: undefined; About: undefined; Credits: undefined; Credit: { id: string }; Licences: undefined }
 declare global {
   namespace ReactNavigation { interface RootParamList extends Pages {} }
 }
@@ -49,9 +50,12 @@ export function App() {
         <NavigationContainer theme={theme}>
           <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ink.ground } }}>
             <Stack.Screen name="Home" component={Home} />
+            <Stack.Screen name="All" component={All} />
             <Stack.Screen name="Settings" component={Settings} />
             <Stack.Screen name="About" component={About} />
             <Stack.Screen name="Credits" component={Credits} />
+            <Stack.Screen name="Credit" component={Credit} />
+            <Stack.Screen name="Licences" component={Licences} />
           </Stack.Navigator>
         </NavigationContainer>
         <Links />

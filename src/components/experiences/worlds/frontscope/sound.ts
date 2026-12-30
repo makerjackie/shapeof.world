@@ -1,4 +1,5 @@
 /** Rain, wind and thunder, made on the spot from noise. They follow the weather and the site's sound button. */
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
 
@@ -34,6 +35,7 @@ export class WeatherSound {
   }
 
   thunder(near: number) {
+    window.setTimeout(() => haptic('rumble', near), 1000 * (1.7 - near))
     const { context, noise } = this; if (!context || !noise || this.quiet) return
     const at = context.currentTime + 1.7 - near, source = context.createBufferSource(), tone = context.createBiquadFilter(), gain = context.createGain()
     source.buffer = noise; source.playbackRate.value = .32; tone.type = 'lowpass'; tone.frequency.setValueAtTime(190 + 260 * near, at); tone.frequency.exponentialRampToValueAtTime(55, at + 2.6)

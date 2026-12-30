@@ -1,5 +1,6 @@
 /** Small sounds made on the spot, no recordings: a ringing phone, a knock on glass, glass breaking, parts raining on stone. */
 import { useEffect, useRef } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import type { Heard } from './faults'
@@ -114,6 +115,7 @@ export class Knocks {
   follow(now: Heard, l: Live) {
     const was = this.had, c = this.c
     this.had = { ...now }
+    if (l.mode === 'pull' && l.pull === 'k' && now.crack > was.crack) haptic('thud'); else if (now.tap > was.tap && (l.pull === 'k' || l.pull === 'in' || l.part === 'touch')) haptic('tick')
     if (!c || !this.on || c.state !== 'running') return
     const t = c.currentTime + 0.01
     const resumed = this.resumeQuietly

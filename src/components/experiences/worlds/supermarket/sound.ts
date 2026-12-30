@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 
@@ -198,6 +199,7 @@ export class MarketSound {
   }
 
   play(cue: MarketCue, gain = 1, pan = 0) {
+    if ((cue === 'place' || cue === 'pick') && gain > 0.5) haptic(cue === 'place' ? 'tap' : 'tick', gain)
     const c = this.context
     if (!c || !this.master || blocked() || gain <= 0) return
     const now = c.currentTime

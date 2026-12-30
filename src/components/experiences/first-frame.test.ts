@@ -111,6 +111,69 @@ describe('the poster after the renderer mounts', () => {
     canvas.dispatchEvent(new Event('webglcontextlost'))
     expect(show.mock.calls).toEqual([['done'], ['done']])
   })
+  describe('in the app', () => {
+    let gl: { canvas: HTMLCanvasElement; drawArrays: () => void }
+    beforeEach(() => {
+      class Fake { canvas = canvas; drawArrays() { /* nothing to see */ } }
+      vi.stubGlobal('WebGL2RenderingContext', Fake)
+      window.ShapeOfWorldApp = { postMessage: vi.fn() }
+      gl = new Fake()
+    })
+    afterEach(() => { delete window.ShapeOfWorldApp })
+
+    it('sees a picture that is drawn once, even while it is still transparent', async () => {
+      canvas.style.opacity = '0'
+      dispose = watchFirstFrame(stage, show)
+      vi.advanceTimersByTime(300)
+      read.mockReturnValueOnce({ data: picture })
+      gl.drawArrays()
+      await Promise.resolve()
+      vi.advanceTimersByTime(400)
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(show).not.toHaveBeenCalled()
+      canvas.style.opacity = '1'
+      vi.advanceTimersByTime(100)
+      expect(show.mock.calls).toEqual([['fade']])
+      vi.advanceTimersByTime(POSTER_FADE)
+      const plain = gl.drawArrays
+      gl.drawArrays()
+      await Promise.resolve()
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(plain).toBe(gl.drawArrays)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+    it('does not take one picture for good when the next is blank', async () => {
+      dispose = watchFirstFrame(stage, show)
+      for (const data of [picture, blank, blank]) { read.mockReturnValueOnce({ data }); gl.drawArrays(); await Promise.resolve(); vi.advanceTimersByTime(40) }
+      vi.advanceTimersByTime(400)
+      expect(show).not.toHaveBeenCalled()
+    })
+    it('waits for a canvas that comes after the world, and not long for a world without one', () => {
+      canvas.remove()
+      dispose = watchFirstFrame(stage, show)
+      vi.advanceTimersByTime(200)
+      expect(show).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(300)
+      expect(show.mock.calls).toEqual([['done']])
+      dispose()
+      show.mockReset()
+      stage.appendChild(document.createElement('div')).className = 'scoped-world-stage'
+      dispose = watchFirstFrame(stage, show)
+      vi.advanceTimersByTime(2000)
+      expect(show).not.toHaveBeenCalled()
+    })
+    it('gives a page that is free to draw four seconds, and a busy one more', () => {
+      dispose = watchFirstFrame(stage, show)
+      vi.advanceTimersByTime(FRAME_TIMEOUT + 200)
+      expect(show.mock.calls).toEqual([['done']])
+      dispose()
+      show.mockReset()
+      dispose = watchFirstFrame(stage, show)
+      vi.setSystemTime(Date.now() + 5000)
+      vi.advanceTimersByTime(FRAME_TIMEOUT - 500)
+      expect(show).not.toHaveBeenCalled()
+    })
+  })
   it.each(['<button>Retry</button>', '<div role="alert">Failed</div>', '<div class="experience-fallback"></div>'])('reveals an error immediately: %s', async html => {
     dispose = watchFirstFrame(stage, show)
     vi.advanceTimersByTime(16)

@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { FireAudio } from './engine/audio/engine.js'
 import { FireAudioEngine, LiveMaster } from './engine/audio/fire-dsp.js'
 
@@ -166,6 +167,7 @@ export class FireSound {
   }
 
   cue(type: Cue['type'], strength: number) {
+    if (type === 'log-shift') haptic('thud', strength)
     if (this.audible) this.voice?.trigger({ type, strength })
   }
 
@@ -190,6 +192,7 @@ export class FireSound {
 
   /** The steel cover touching the ground, or lifting off it. */
   clang(down: boolean) {
+    window.setTimeout(() => haptic(down ? 'thud' : 'tap', .8), down ? 720 : 0)
     const ctx = this.context
     if (!this.audible || !ctx) return
     const at = ctx.currentTime+(down ? .72 : 0), level = down ? .055 : .022

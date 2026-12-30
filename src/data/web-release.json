@@ -1,8 +1,9 @@
 {
-  "version": "2026.12.30.5",
-  "date": "2026-12-30",
+  "version": "2026.12.31.1",
+  "date": "2026-12-31",
   "changelogIds": [
-    "2026-12-30-home-shelves",
-    "2026-12-30-turbofan-engine"
+    "2026-12-31-bee-swarm",
+    "2026-12-31-tunnel-shield",
+    "2026-12-31-complex-mapping"
   ]
 }

@@ -11,6 +11,7 @@ export default {
     posterHook: '一头牛，不到一半能变成肉。',
     posterSource: '南达科他州立大学推广处 · 联合国粮农组织',
     posterPosition: '50% 50%',
+    graphic: true,
     question: '一头牛，能变成多少肉？',
     hook: '一头 600 公斤的牛站在瓷砖墙上。把刀从头推到尾，肉一块块落进盘子，看秤停在哪里。',
     payoff: '600 公斤的牛，约切出 245 公斤肉，不到一半。每顿 100 克，够吃 2,450 顿。',

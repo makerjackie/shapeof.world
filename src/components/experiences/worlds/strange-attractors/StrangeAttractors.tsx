@@ -725,7 +725,7 @@ export function StrangeAttractors({ controls }: { controls: ExperienceControls }
 
       {!storyMode && <WorldTitle title={tx('算式跑出来的形状')} text={tx('光点照着三条算式一步步挪，跑久了就是这个样子。底下换一套，拖动转着看。')}>
         <Action icon={Question} onClick={() => setWhyOpen(true)}>{tx('看懂')}</Action>
-        <Action icon={ArrowRight} onClick={() => window.location.assign(worldPath('butterfly-effect', isEnglish ? 'en' : 'zh'))}>{tx('差一点点会怎样')}</Action>
+        <a className="wk-action" href={worldPath('butterfly-effect', isEnglish ? 'en' : 'zh')}>{tx('差一点点会怎样')}<ArrowRight aria-hidden="true" /></a>
       </WorldTitle>}
 
       <Readout note={isEnglish ? activeDef.noteEn : activeDef.note}>

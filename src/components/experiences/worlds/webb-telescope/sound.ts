@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 
@@ -61,6 +62,7 @@ export function ratchet() {
       }
     },
     click(latch = false) {
+      haptic(latch ? 'tap' : 'tick')
       if (!audio || audio.state !== 'running' || silent()) return
       const now = audio.currentTime
       if (!latch && now - previous < 0.036) return
@@ -81,6 +83,7 @@ export function ratchet() {
       play(buffer)
     },
     lock() {
+      haptic('thud')
       if (!audio || audio.state !== 'running' || silent()) return
       const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.254), audio.sampleRate)
       lockImpact(buffer.getChannelData(0), audio.sampleRate)

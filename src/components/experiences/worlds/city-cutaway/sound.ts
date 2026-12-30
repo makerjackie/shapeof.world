@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { HERO, crossingX } from './car-motion'
@@ -328,6 +329,7 @@ export class CitySound {
     if (this.bus?.c.state === 'running' && !document.hidden && !isWorldPaused() && !isWorldAudioMuted()) this.bus.update(frame)
   }
   cue(kind: Cue) {
+    if (kind !== 'reset') haptic(kind === 'gate' || kind === 'valve' ? 'tap' : 'tick')
     if (this.framePaused || getSiteBgmController().isMuted()) return
     if (this.bus?.c.state === 'running' && !document.hidden && !isWorldPaused() && !isWorldAudioMuted()) this.bus.cue(kind)
   }

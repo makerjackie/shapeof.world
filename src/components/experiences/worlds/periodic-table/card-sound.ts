@@ -1,3 +1,4 @@
+import {haptic} from '~/lib/app-bridge'
 import {isWorldAudioMuted,isWorldPaused} from '~/lib/world-playback'
 
 /** Original, quiet synthesized chimes; no game recordings or remote audio assets. */
@@ -11,6 +12,7 @@ export class CardSound {
  settle(){this.playCue('settle')}
  switchPower(on:boolean){this.playCue(on?'on':'off')}
  private playCue(cue:'lift'|'settle'|'on'|'off'){
+  if(cue==='settle')window.setTimeout(()=>haptic('tap'),340);else haptic('tick')
   if(document.hidden||isWorldPaused()||isWorldAudioMuted())return
   try{
    const context=this.context??=new AudioContext()

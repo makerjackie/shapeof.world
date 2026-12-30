@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
 import { CATCH, CLOTH, DEG, LOW_EYE, POINT, TURN, clamp, needleRise } from './model'
 
@@ -173,6 +174,7 @@ export class MachineSound {
 		if (this.ctx && !this.silent()) this.unlock()
 	}
 	turn(from: number, to: number, dt: number) {
+		if (impacts(from, to).some(({ voice }) => voice === 'cloth')) haptic('tick', 0.7)
 		const ctx = this.ctx
 		if (this.silent() || !ctx || ctx.state !== 'running' || from === to) return
 		const rate = Math.abs(to - from) / (Math.max(dt, 0.009) * TURN)

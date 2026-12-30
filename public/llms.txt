@@ -8,6 +8,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 
 - [How does an international airport work? / 一座国际机场是如何运作的？](https://shapeof.world/airport): Hold back one baggage train and see who in the airport has to wait.
 - [Under the northern lights / 站在极光下面](https://shapeof.world/aurora): A winter night on a Norwegian fjord, green light moving overhead. Rise up and see how high it is.
+- [A swarm on the move / 一群蜂要搬家](https://shapeof.world/bee-swarm): Ten thousand bees. Who picks their new home?
 - [How can one bell ring two notes? / 一口钟，怎么有两个音？](https://shapeof.world/bianzhong): Strike the centre, then try the side.
 - [A black hole, in focus / 看清一个黑洞](https://shapeof.world/black-hole-flyby): The arch of light comes from the far side of a flat disc. Straighten the rays and watch it settle back into the disc.
 - [Who is leading this flock? / 谁在指挥这群鸟？](https://shapeof.world/boids-flocking): Send in a falcon and thousands of starlings split, then close again. Nobody is in charge: each bird watches only six or seven others.
@@ -20,7 +21,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [Who is walking inside you? / 谁在你身体里走路？](https://shapeof.world/cell-machines): Feed it one ATP and watch it take a step under its huge parcel.
 - [A City, Sliced Open / 切开一座城](https://shapeof.world/city-cutaway): One clean cut, from the road down to bedrock. When rain meets high tide, what drains the street?
 - [How does a machine read this 3? / 机器怎么认出这个 3](https://shapeof.world/cnn-vision): A small window sweeps over a handwritten 3, finds edges and bends, then takes a vote. Write your own and watch it guess.
-- [The exponential has peaks and valleys / 复指数，也有波峰与波谷](https://shapeof.world/complex-mapping): Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.
+- [How did this street get inside itself? / 这条街，怎么走进了自己里面？](https://shapeof.world/complex-mapping): A print hangs in a shop beside a canal. Look closer and you’ll see the same canal and the same shop.
 - [How much of a cow ends up as meat? / 一头牛，能变成多少肉？](https://shapeof.world/cow-anatomy): Less than half of a cow becomes meat.
 - [How deep is the ocean? / 海底有多深？](https://shapeof.world/deep-dive): Dive with Fendouzhe until the lamps reach the trench floor.
 - [Where was home 480 million years ago? / 四亿多年前，你家在哪？](https://shapeof.world/deep-time): Continents never stop drifting. Drag time and follow your home out of a warm sea.
@@ -87,6 +88,7 @@ Chinese pages add /zh before the path, for example /zh/aurora. Pages may be quot
 - [How does a black hole tear a star apart? / 黑洞怎么撕碎一颗星？](https://shapeof.world/tidal-disruption): Drag a star closer. Which stream gets ahead? Could a heavier black hole swallow the Sun whole?
 - [Close one strait — how much farther must the world sail? / 关掉一条海峡，世界要多绕多远？](https://shapeof.world/trade-chokepoints): More than four fifths of world trade by weight goes by ship. Swing the Suez gate shut and ships between Asia and Europe turn round and sail the long way past Africa.
 - [A €29 T-shirt: how much went to the workers? / 一件 29 欧元的 T 恤，工人拿到多少？](https://shapeof.world/tshirt-world): Treat the price as cloth and cut the shirt by area. The workers’ piece is a sliver of the cuff.
+- [Tunnelling beneath the city / 在城市底下挖一条路](https://shapeof.world/tunnel-shield): Under a breakfast stall, a steel wheel over six metres across turns slowly.
 - [One Breath / 一口气](https://shapeof.world/turbofan-engine): Spin a fan over three metres across and follow the dust inside.
 - [Into the eye of a typhoon / 飞进台风眼](https://shapeof.world/typhoon-eye): Dive from space through the wildest wall of cloud, then look up at blue sky.
 - [How do four ukulele strings play a whole song? / 尤克里里的四根弦，怎么弹出一首歌？](https://shapeof.world/ukulele): One fret higher: 5.6% shorter string, one semitone up.

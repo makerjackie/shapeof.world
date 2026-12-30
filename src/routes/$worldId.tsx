@@ -195,10 +195,11 @@ export const Route = createFileRoute('/$worldId')({
         ? [
         ...languageDiscoveryLinks(canonicalUrl ?? 'https://shapeof.world/', locale),
         ...(loaderData.world.posterMobile
-          ? [{ rel: 'preload', as: 'image', href: assetUrl(loaderData.world.posterMobile), media: '(max-width: 720px)' }]
+          ? [{ rel: 'preload', as: 'image', href: assetUrl(loaderData.world.posterMobile), media: loaderData.world.posterMobileMedia ?? '(max-width: 720px)' }]
           : []),
         ...(loaderData.world.poster
-          ? [{ rel: 'preload', as: 'image', href: assetUrl(loaderData.world.poster), media: '(min-width: 721px)' }]
+          ? [{ rel: 'preload', as: 'image', href: assetUrl(loaderData.world.poster),
+            media: loaderData.world.posterMobileMedia ? `not all and ${loaderData.world.posterMobileMedia}` : '(min-width: 721px)' }]
           : []),
         ...(experienceClientUrl
           ? [{ rel: 'modulepreload' as const, href: experienceClientUrl }]

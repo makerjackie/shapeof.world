@@ -31,7 +31,7 @@ export function ExperienceOpeningPoster({ world }: { world: WorldExperience }) {
     <div className="canvas-loading canvas-loading--poster" ref={ref} aria-hidden="true" data-phase={phase}>
       <picture>
         {world.posterMobile ? (
-          <source media="(max-width: 720px)" srcSet={assetUrl(world.posterMobile)} type="image/webp" />
+          <source media={world.posterMobileMedia ?? '(max-width: 720px)'} srcSet={assetUrl(world.posterMobile)} type="image/webp" />
         ) : null}
         <img
           src={assetUrl(world.poster)}
