@@ -46,6 +46,8 @@ export const words = {
   privacy: { zh: '隐私说明', en: 'Privacy' },
   version: { zh: '版本', en: 'Version' },
   materials: { zh: '素材', en: 'Materials' },
+  publicDomain: { zh: '公有领域', en: 'Public domain' },
+  madeWithAi: { zh: 'AI 生成', en: 'Made with AI' },
   facts: { zh: '资料', en: 'Facts' },
   leaveApp: { zh: '用浏览器打开？', en: 'Open in the browser?' },
   open: { zh: '打开', en: 'Open' },

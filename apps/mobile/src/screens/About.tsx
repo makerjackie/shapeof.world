@@ -66,7 +66,7 @@ export function Credit() {
       {world.credits.length > 0 && (
         <View style={{ gap: 10 }}>
           <Text accessibilityRole="header" style={serif(locale, 20)}>{say(locale, 'materials')}</Text>
-          <Group>{world.credits.map((credit, index) => <Line key={index} first={index === 0} away title={credit[locale]} help={credit.license} onPress={credit.url ? () => leave(credit.url!) : undefined} />)}</Group>
+          <Group>{world.credits.map((credit, index) => <Line key={index} first={index === 0} away title={credit[locale]} help={credit.license === 'Public domain' ? say(locale, 'publicDomain') : credit.license === 'AI' ? say(locale, 'madeWithAi') : credit.license} onPress={credit.url ? () => leave(credit.url!) : undefined} />)}</Group>
         </View>
       )}
       {world.sources.length > 0 && (

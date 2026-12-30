@@ -38,7 +38,7 @@ export const Cover = memo(function Cover({ world, width, height, wide = false, s
       <Touch ref={ref} onPress={() => open(world, whereabouts)} accessibilityLabel={[name, note, world.question[locale]].filter(Boolean).join('. ')} style={[styles.card, { width, height }]}>
         <Image source={wide ? world.cover.wide : world.cover.tall} style={{ width, height }} resizeMode="cover" resizeMethod="scale" fadeDuration={0} />
         <View style={[StyleSheet.absoluteFill, styles.words, width < 125 && { padding: 10 }, shade(wide ? 28 : 38, 0.9)]}>
-          <Text style={[serif(locale, size), styles.name]} numberOfLines={wide ? 2 : 4}>{name}</Text>
+          <Text style={[serif(locale, size), styles.name]} numberOfLines={wide ? 2 : 4} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out">{name}</Text>
           {note ? <Text style={[sans(12, '#f4f0e8cc'), styles.name, { marginTop: 2 }]} numberOfLines={1}>{note}</Text> : null}
         </View>
       </Touch>
