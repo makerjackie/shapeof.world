@@ -1,0 +1,205 @@
+/* Six new arrivals, then a spread of five from each subject. */
+.home-new-row,
+.home-shelf-grid,
+.home-shelf-rest {
+  --shelf-gap: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--shelf-gap);
+}
+.home-new-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.home-shelf-grid[data-reverse='true'] .home-shelf-lead { order: 2; }
+
+.home-release {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  color: var(--text-2);
+  font-size: var(--home-type-support);
+  text-decoration: none;
+}
+.home-release:is(:hover, :focus-visible) { color: var(--home-gold); }
+
+.home-landing :is(.home-shelf, .home-new) .work-card {
+  position: relative;
+  min-block-size: 0;
+  scroll-margin-block: 94px 16px;
+}
+.home-landing :is(.home-shelf, .home-new) .work-card-media {
+  flex: 1;
+  min-block-size: 0;
+  background: var(--home-surface);
+}
+.home-landing :is(.home-shelf, .home-new) .work-card-media img {
+  position: absolute;
+  inset: 0;
+}
+.home-landing :is(.home-shelf, .home-new) .work-card-body {
+  position: absolute;
+  inset: auto 0 0;
+  padding-block-start: 48px;
+  background: linear-gradient(transparent, rgb(3 5 8 / .89));
+  text-shadow: 0 1px 6px rgb(0 0 0 / .65);
+}
+.home-shelf .work-card-title, .home-new .work-card-title {
+  font-family: var(--home-face-title);
+  font-size: var(--home-type-lead);
+  font-weight: 500;
+  line-height: 1.24;
+}
+.home-shelf .home-shelf-lead .work-card-title { font-size: var(--home-type-feature-title); }
+.home-shelf .work-card-label { color: var(--text-2); }
+.home-landing :is(.home-shelf, .home-new) .work-card-viewed { inset: 8px 8px auto auto; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-landing :is(.home-shelf, .home-new) .work-card-media img { transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
+  .home-landing :is(.home-shelf, .home-new) .work-card:hover img { transform: scale(1.04); }
+}
+
+/* Six equal frames in one request while all six are on screen. */
+@media (min-width: 901px) {
+  .home-landing .home-new .work-card-media picture img {
+    width: 600%;
+    max-width: none;
+    left: calc(-100% * var(--frame));
+    object-fit: fill;
+    transform-origin: calc((var(--frame) + .5) / 6 * 100%) center;
+  }
+}
+
+@media (max-width: 1120px) {
+  .home-new-row, .home-shelf-grid, .home-shelf-rest { --shelf-gap: var(--space-3); }
+  .home-new .work-card-title, .home-shelf-rest .work-card-title { font-size: var(--home-type-body); }
+}
+
+@media (max-width: 900px) {
+  .home-new-row {
+    display: flex;
+    overflow-x: auto;
+    margin: -6px -6vw;
+    padding: 6px 6vw;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 6vw;
+    scrollbar-width: none;
+  }
+  .home-new-row .work-card { flex: 0 0 min(38vw, 210px); scroll-snap-align: start; }
+  .home-shelf-grid { grid-template-columns: minmax(0, 1fr); }
+  .home-shelf-grid[data-reverse='true'] .home-shelf-lead { order: 0; }
+  .home-shelf-rest { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .home-new-row, .home-shelf-grid, .home-shelf-rest { --shelf-gap: 10px; }
+  .home-shelf-rest { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-landing :is(.home-shelf, .home-new) .work-card-body { padding: 28px 10px 10px; }
+  .home-landing .home-shelf .home-shelf-lead .work-card-body { padding: 50px 16px 14px; }
+  .home-shelf .home-shelf-lead .work-card-title { font-size: var(--home-type-section-title); }
+  .home-landing :is(.home-shelf, .home-new) .work-card-viewed { padding: 3px 6px; }
+  .home-release strong { display: none; }
+}
+
+/* A wall of real links. The picture and caption can overlap adjacent cells without moving them. */
+.home-wall { scroll-margin-top: 64px; }
+.home-landing > .home-wall { padding-block-start: clamp(56px, 5vw, 86px); }
+.home-landing.home-page > .home-wall .home-section-head { justify-content: center; text-align: center; }
+.home-wall-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 5px;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+}
+.home-tile, .home-wall-all {
+  position: relative;
+  min-inline-size: 0;
+  aspect-ratio: 128 / 86;
+  border-radius: 6px;
+  background: var(--home-surface);
+  color: var(--home-ink);
+  text-decoration: none;
+  scroll-margin-block: 150px 50px;
+}
+.home-tile picture {
+  display: block;
+  overflow: hidden;
+  block-size: 100%;
+  border-radius: inherit;
+  background: #000;
+}
+.home-tile img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+/* Use the iris and a monochrome anatomical study for the two medical close-ups. */
+.home-tile[href$="/eye"] img { transform: scale(1.9); transform-origin: 80% 50%; }
+.home-tile[href$="/heartbeat"] img { transform: translateX(-15%); filter: grayscale(1) sepia(.24); }
+.home-tile[href$="/equation-wormhole"] img { filter: brightness(1.8); }
+.home-tile > * { pointer-events: none; }
+.home-tile span {
+  position: absolute;
+  inset-block-end: calc(100% + 18px);
+  inset-inline-start: calc(50% + var(--caption-shift, 0px));
+  transform: translateX(-50%);
+  inline-size: max-content;
+  max-inline-size: min(236px, 76vw);
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--home-ink);
+  color: var(--home-stage);
+  font-size: var(--home-type-support);
+  line-height: 1.38;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+}
+.home-tile[data-preview], .home-tile:focus-visible { z-index: 2; }
+.home-tile[data-preview] span { opacity: 1; }
+.home-tile[data-below] span { inset-block: calc(100% + 18px) auto; }
+.home-tile[data-preview] picture {
+  transform: scale(1.32);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .23), 0 4px 22px rgb(0 0 0 / .75);
+}
+.home-tile:focus-visible picture, .home-wall-all:focus-visible {
+  outline: 2px solid var(--home-gold);
+  outline-offset: 2px;
+}
+.home-wall-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--surface-2);
+  font-size: var(--home-type-support);
+  font-weight: 500;
+}
+.home-wall-all:is(:hover, :focus-visible) { color: var(--home-gold); }
+.home-wall-all svg { flex: none; }
+
+@media (max-width: 1120px) {
+  .home-wall-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .home-wall-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .home-tile, .home-wall-all { border-radius: 5px; }
+  .home-wall-all { font-size: var(--home-type-label); }
+  .home-landing.home-page > .home-wall .home-section-head h2 { font-size: var(--home-type-card-title); text-wrap: balance; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-tile picture { transition: transform .18s ease-out, box-shadow .18s; }
+  .home-tile span { transition: opacity .14s; }
+  .reveal-ready .home-tile:not(.is-in, :focus-visible, [data-preview]) { opacity: 0; }
+  .reveal-ready .home-tile.is-in { animation: home-wall-in .42s ease-out backwards; animation-delay: var(--wall-delay, 0s); }
+  .reveal-ready .home-tile.is-in:is(:focus-visible, [data-preview]) { animation-delay: 0s; animation-duration: 0s; }
+  .home-tile:nth-child(3n) { --wall-delay: .08s; }
+  .home-tile:nth-child(4n) { --wall-delay: .04s; }
+  .home-tile:nth-child(5n + 1) { --wall-delay: .12s; }
+  .home-tile:nth-child(7n) { --wall-delay: .16s; }
+}
+@keyframes home-wall-in {
+  from { opacity: 0; transform: translateY(10px); }
+}

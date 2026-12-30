@@ -18,6 +18,9 @@ const getHomeFilms = createServerFn({ method: 'GET' }).validator((locale: Locale
 })
 
 export const Route = createFileRoute('/')({
+  // Both lists ship with the site. Back can reuse them while visitors
+  // explore several worlds, without racing a second pair of requests.
+  staleTime: 5 * 60 * 1000,
   validateSearch: (search: Record<string, unknown>): { issue?: string; q?: string; viewed?: 'all' | 'unviewed' | 'viewed' } => ({
     ...(['all', 'unviewed', 'viewed'].includes(String(search.viewed)) ? { viewed: search.viewed as 'all' | 'unviewed' | 'viewed' } : {}),
     ...(typeof search.issue === 'string' ? { issue: search.issue } : {}),

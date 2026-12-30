@@ -96,11 +96,26 @@ export type HomeBootstrapArtifact = {
   missingThumbnails?: readonly string[]
 }
 
-/** Only the worlds the home page shows, so the page itself stays small. */
+export type HomeWorld = Pick<WorldSummary, 'id' | 'posterTitle'> & {
+  translations: { en: Pick<WorldSummary['translations']['en'], 'posterTitle'> }
+}
+
+export type HomeSubject = {
+  id: string
+  title: { zh: string; en: string }
+  /** Directory count. Related picks on small shelves are not members of this filter. */
+  count: number
+  worldIds: readonly string[]
+  relatedIds: readonly string[]
+  hasLead: boolean
+}
+
 export type HomeShelfArtifact = {
-  worlds: ReadonlyArray<WorldSummary>
-  /** Every top-level category that has a public world, with how many. */
-  subjects: readonly { id: string; title: { zh: string; en: string }; count: number }[]
+  /** All public ids exactly once, in wall order. */
+  worlds: readonly HomeWorld[]
+  subjects: readonly HomeSubject[]
+  newIds: readonly string[]
+  newStrip?: string
   release?: HomeRelease
 }
 
