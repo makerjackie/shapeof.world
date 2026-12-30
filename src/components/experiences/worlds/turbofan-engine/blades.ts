@@ -45,7 +45,7 @@ const sweep: Profile = [
  * concentrate triangles at the nose. Explicit derivatives keep the
  * thin rim smooth under the moving window reflection. */
 type Foil = (s: number, u: number, side: number) => Point
-function blade(fn: Foil, mat: Metal, spans: number, chords: number) {
+export function blade(fn: Foil, mat: Metal, spans: number, chords: number) {
 	const part = new Batch()
 	const rows = spans + 1,
 		columns = chords + 1
@@ -72,7 +72,7 @@ function blade(fn: Foil, mat: Metal, spans: number, chords: number) {
 		}
 	return part.geometry()
 }
-function thickness(u: number) {
+export function thickness(u: number) {
 	return 5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4)
 }
 

@@ -1,9 +1,13 @@
 import * as T from 'three'
 import { film } from '~/components/experiences/world-kit/film'
-import { AXIS, SLOW } from './airway'
+import { SLOW } from './airway'
+import { burner } from './burner'
+import { compressor } from './compressor'
+import { cooledBlade } from './cooling'
+import { shutter, throttle } from './throttle'
 import { dust } from './dust'
 import { buildEngine } from './engine'
-import { compose, type Pose } from './framing'
+import { compose, type Pose, type Shot } from './framing'
 import { hangar } from './hangar'
 import { lighting, shadowFragment, shadowVertex, SUN } from './light'
 import { metal } from './metal'
@@ -12,10 +16,25 @@ import { wake } from './wake'
 import { workshop } from './workshop'
 import dawn from './art/dawn-data.webp?url'
 
+export type Motion = {
+	source: number | null
+	pack: number
+	fuel: number
+	cover: number
+	heat: number
+	flow: number
+	drive: number
+	lever: number
+}
+
 /** One WebGL context. The sky and the reflected highlights use the same
  * room. Cache both the sun map and the planar reflection between moves. */
 export class Studio {
-	readonly gl = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+	readonly gl = new T.WebGLRenderer({
+		antialias: window.devicePixelRatio < 1.75,
+		alpha: false,
+		powerPreference: 'high-performance',
+	})
 	readonly camera = new T.PerspectiveCamera(39, 1, 0.08, 100)
 	private scene = new T.Scene()
 	private depth = new T.DepthTexture(2048, 2048, T.UnsignedIntType)
@@ -38,6 +57,12 @@ export class Studio {
 	private fixture = metal(this.lights, 'FIXTURE')
 	private room = workshop(this.fixture)
 	private wake = wake(this.lights, this.fixture)
+	private details = new T.Group()
+	private booster = compressor(this.lights)
+	private burner = burner(this.lights)
+	private foil = cooledBlade(this.lights)
+	private throttle = throttle(this.lights)
+	private disc = shutter(this.lights)
 	private cameraSignature = ''
 	private shadowState = ''
 	private closed = false
@@ -55,7 +80,15 @@ export class Studio {
 		this.sunCam.lookAt(2, -0.45, 0)
 		this.sunCam.updateMatrixWorld()
 		this.lights.lightMatrix.value.multiplyMatrices(this.sunCam.projectionMatrix, this.sunCam.matrixWorldInverse)
-		scene.add(place.plane, engine.engine, room.floor, this.dust.group, this.wake.group)
+		this.details.add(
+			this.booster.group,
+			this.burner.group,
+			this.foil.group,
+			this.wake.group,
+			this.throttle.group,
+			this.disc,
+		)
+		scene.add(place.plane, engine.engine, room.floor, this.dust.group, this.details)
 		gl.info.autoReset = false
 		gl.setClearColor(0, 0)
 		const map = new T.TextureLoader().load(
@@ -80,8 +113,8 @@ export class Studio {
 	resize(w: number, h: number) {
 		this.width = w
 		this.height = h
-		// Oversample the moving titanium edges at desktop 1× as well.
-		const ratio = Math.min(2, Math.max(1.28, window.devicePixelRatio || 1), Math.sqrt(2.45e6 / (w * h)))
+		// Preserve both device pixels at 1440 × 900. Extra MSAA is only useful at low pixel ratios.
+		const ratio = Math.min(2, Math.max(1.28, window.devicePixelRatio || 1), Math.sqrt(5.19e6 / (w * h)))
 		this.gl.setPixelRatio(ratio)
 		this.gl.setSize(w, h, false)
 		const box = Math.min(1, 830 / Math.max(w, h))
@@ -97,8 +130,7 @@ export class Studio {
 		this.cameraSignature = shift
 		place.plane.visible = this.dust.group.visible = false
 		engine.details.visible = false
-		const blowing = this.wake.group.visible
-		this.wake.group.visible = false
+		this.details.visible = false
 		engine.fan.visible = engine.guides.visible = false
 		if (shadow !== this.shadowState) {
 			this.shadowState = shadow
@@ -114,10 +146,10 @@ export class Studio {
 		lights.mirror.value = false
 		engine.fan.visible = engine.guides.visible = true
 		place.plane.visible = true
-		this.wake.group.visible = blowing
+		this.details.visible = true
 	}
 
-	draw(p: Pose, dt: number, fanAngle: number, source: number | null) {
+	draw(p: Pose, dt: number, fanAngle: number, m: Motion, shot: Shot, value: number | null) {
 		const { gl, camera, engine, place, lights } = this
 		gl.info.reset()
 		this.time += dt
@@ -125,15 +157,42 @@ export class Studio {
 		place.unproject.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
 		lights.cut.value = p.cut
 		lights.clockTime.value = this.time
-		lights.air.value = p.wake
+		const focus = p.press + p.fire + p.blade
+		lights.focus.value = focus
+		lights.fire.value = p.fire
+		lights.blade.value = p.blade
+		lights.air.value = m.drive
+		lights.wake.value = p.wake
 		engine.low.rotation.x = engine.fan.rotation.x = fanAngle
 		engine.high.rotation.x = (-this.time * DESIGN.highRpm * Math.PI) / (30 * SLOW)
-		this.wake.update(this.time, p.wake)
-		this.maps(p)
-		engine.details.visible = p.cut > -0.91
-		this.dust.update(this.time, smooth((p.cut - 3) / 5.8), source, gl)
+		const { source } = m
+		// Swap rotor rows at the same physical scale. The surrounding section
+		// remains in place as the light falls off at the edge of the close-up.
+		const magnify = p.press > 0.226
+		const rear = p.fire + p.blade
+		const leavingBlade = p.wake > 0 && p.blade > 0
+		engine.engine.visible = rear < 0.47 || (leavingBlade && p.wake > 0.166)
+		this.room.floor.visible = focus < 0.68
+		if (focus < 0.22) this.maps(p)
+		engine.details.visible = p.cut > -0.91 && (rear < 0.141 || leavingBlade)
+		engine.low.visible = engine.high.visible = engine.stators.visible = !magnify
+		this.dust.update(this.time, smooth((p.cut - 3) / 5.8) * smooth((p.split - 0.29) / 0.66), source, gl, p.close)
+		this.wake.update(this.time, p.wake, m.flow)
+		this.booster.update(
+			magnify ? p.press : 0,
+			m.pack,
+			fanAngle,
+			engine.high.rotation.x,
+			Math.min(gl.domElement.width, gl.domElement.height),
+		)
+		this.burner.update(p.fire > 0.184 ? p.fire : 0, m.fuel, dt)
+		this.foil.update(p.blade, m.cover, m.heat)
+		this.throttle.update(camera, p, m.lever, this.width, this.height)
+		this.disc.visible = m.drive > 0.012
+		this.disc.material.uniforms.opacity.value = smooth((m.drive - 0.012) / 0.105)
+		engine.rotor.visible = m.drive < 0.117
 		gl.render(this.scene, camera)
-		film({ camera, gl, delta: dt, angle: fanAngle, pose: p, source })
+		film({ camera, gl, delta: dt, angle: fanAngle, pose: p, source, m, shot, value })
 	}
 
 	dispose() {

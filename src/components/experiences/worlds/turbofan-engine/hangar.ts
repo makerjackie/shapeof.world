@@ -72,12 +72,11 @@ const picture =
     float wear=noise(vec2(uv.x*3.,uv.y*146.))*.25;
     float trail=0., wave=0., glint=0.;
     if(air>.001){
-      float x=p.x-4.71;
-      vec2 side=vec2((p.z-1.45)/1.08,(p.z+.76)/.54);
-      vec2 spread=exp(-side*side)*vec2(smoothstep(-.28,.56,x),.44*smoothstep(.63,1.29,x));
-      trail=air*(spread.x+spread.y)*(1.-smoothstep(6.,11.,p.x));
-      float path=length(vec2(x,(p.z-1.48)*1.46));
-      float ripple=path*51.-clockTime*11.+wide.x*4.1+pits.x*1.61;
+      float x=p.x+.46;
+      float path=length(vec2(x,p.z*.92));
+      // Converging wavelets in a thin layer of water in front of the intake.
+      trail=air*(1.-smoothstep(2.4,6.,path))*(1.-smoothstep(-.75,.55,x));
+      float ripple=path*43.+clockTime*13.+wide.x*4.1+pits.x*1.61;
       float curl=p.z*7.+x*2.-clockTime*2.3;
       wave=sin(ripple+1.9*sin(curl+x*5.))*.61+.27*sin(ripple*1.39+curl+pits.y)+.16*sin(ripple*2.49);
       glint=pow(sat(wave+pits.y*.25+.12),3.)*(.6+wide.z);
@@ -101,11 +100,7 @@ const picture =
     float scuffs=bell((track.y-.061)/.049)*smoothstep(.35,1.8,track.x);
     epoxy*=1.-scuffs*.24*(.63+pits.r+.29*grainy.g);
     float ao=contact(uv);
-    float shadowA=shadowPatch(uv-vec2(6.68,1.54),vec2(1.,.43),.28);
-    float shadowB=shadowPatch(uv-vec2(7.59,-.765),vec2(1.17,.468),.15);
-    ao*=1.-air*(.21*shadowA+.71*shadowB);
     float direct=door(p)*sunlight(p,vec3(0.,1.,0.),2.42);
-    direct*=1.-air*(.08*shadowA+.24*shadowB);
     vec3 light=vec3(.161,.176,.19)*ao+keyColor*direct*sun.y*sqrt(ao);
     vec3 N=normalize(vec3(grainy.r*.012+pits.x*.015,1.,pits.g*.013+wave*trail*.13));
     vec3 R=reflect(D,N);
@@ -127,12 +122,20 @@ const picture =
   void main(){
     vec3 D=normalize(ray);
     vec3 c=vec3(0.);
-    if(D.y<-.0001){
+    if(focus<.999){ if(D.y<-.0001){
       vec3 ground=cameraPosition-D*((axisY+cameraPosition.y)/D.y);
       float farEdge=max(abs(ground.x-2.)/20.,abs(ground.z)/16.);
       if(farEdge<1.)c=floorColor(ground,D);
       if(farEdge>.57)c=mix(c,film(backdrop(cameraPosition,D,1.44)),smoothstep(.57,1.,farEdge));
     }else c=film(backdrop(cameraPosition,D,1.44));
+    }
+    if(focus>.001){
+      vec3 blurred=probe(D,4.1);
+      float heat=blade+.45*fire;
+      vec3 room=film(blurred*vec3(.093,.087,.08)+vec3(.005,.004,.003));
+      room=mix(room,vec3(.095,.048,.029)+room*vec3(.76,.32,.18),heat);
+      c=mix(c,room,smoothstep(.025,.965,focus));
+    }
     float vignette=dot(uvScreen-.5,uvScreen-.5);
     gl_FragColor=vec4(c*(1.-.48*vignette)*vec3(.94,.94,.96)+grain(),1.);
   }

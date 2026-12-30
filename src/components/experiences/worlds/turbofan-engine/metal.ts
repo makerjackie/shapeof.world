@@ -63,6 +63,9 @@ const fragment =
   }
   void main(){
     ${sweep}
+    // Leave the turned hubs and the split casing in register.
+    if(focus-fire-blade>.226&&wp.x>1.23&&wp.x<3.40&&length(wp.yz)<.778)discard;
+    if(wake<=0.&&fire+blade>.065&&wp.x>3.30&&wp.z>-.5&&wp.x+wp.z+wp.y*.23<3.3+(fire+blade)*16.)discard;
     vec3 N=normalize(norm), eye=cameraPosition;
     if(mirror)eye.y=-2.*axisY-eye.y;
     vec3 V=normalize(eye-wp);
@@ -107,7 +110,7 @@ const fragment =
         self*=smoothstep(0.,.08,s);
         N=normalize(N+vec3(mill.x,mill.y,detail.z)*(.006+.011*cap));
       } else if(id==${Finish.spinner}){
-        float mark=spiral(local.yz);
+        float mark=mix(spiral(local.yz),.16*bell((r-.19)/.115)+.84*bell(r/.057),smoothstep(.02,.48,air));
         albedo=mix(albedo,vec3(.76,.75,.68),mark);
         metal*=1.-mark;
         rough=.322+.036*smudge.x;
@@ -259,13 +262,30 @@ const fragment =
         result*=(.33+.47*front)*(1.-.79*bands);
         result+=vec3(.116,.112,.101)*front*bell((st.x-.21)/.06);
       }
-      if(id==${Finish.carbon}){result*=1.+.33*(1.-edge);}
+      if(id==${Finish.carbon}){
+        result*=1.+.33*(1.-edge);
+        // At speed the titanium strips trace arcs during a single exposure.
+        if(air>.001){
+          float a=smoothstep(.002,.13,air);
+          float n=noise(vec2(r*183.,.5))*.23+noise(vec2(r*43.,.7))*.2;
+          float radial=.26+.42*bell((r-1.04)/.43)+.13*sin(14.*r)+n;
+          vec3 blurred=vec3(.072,.075,.081)*radial*(.82+.4*sat(.74*wp.y-wp.z));
+          result=mix(result,blurred,a);
+        }
+      }
     #endif
     #if defined(OPENING) || defined(SECTION)
       float path=smoothstep(3.,7.4,cut)*smoothstep(.13,.34,wp.y);
       result*=1.-path*(1.-smoothstep(.71,.91,r))*.69;
     #endif
-    gl_FragColor=vec4(film(result)+grain(),1.);
+    if(wake>.01&&wp.x<4.17)result*=1.-.66*wake;
+      if(focus>.001){
+        float outOfFocus=smoothstep(.031,.633,focus);
+        result*=mix(1.,.048,outOfFocus);
+        float dissolve=smoothstep(.37,.86,fire+blade);
+        result=mix(result,vec3(.008,.004,.0026),dissolve);
+      }
+      gl_FragColor=vec4(film(result)+grain(),1.);
   }
 `
 

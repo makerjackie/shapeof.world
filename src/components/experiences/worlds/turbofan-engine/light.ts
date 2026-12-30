@@ -35,6 +35,10 @@ export function lighting(depth: T.DepthTexture) {
 		mirror: { value: false },
 		clockTime: { value: 0 },
 		air: { value: 0 },
+		wake: { value: 0 },
+		focus: { value: 0 },
+		fire: { value: 0 },
+		blade: { value: 0 },
 	}
 }
 export type Lighting = ReturnType<typeof lighting>
@@ -46,7 +50,7 @@ export const shared = /* glsl */ `
   uniform sampler2D hall, noiseTile, lightDepth;
   uniform mat4 lightMatrix;
   uniform vec3 sun;
-  uniform float cut, clockTime, air;
+  uniform float cut, clockTime, air, focus, fire, blade, wake;
   uniform bool mirror;
   float sat(float x){return clamp(x,0.,1.);}
   float sq(float x){return x*x;}

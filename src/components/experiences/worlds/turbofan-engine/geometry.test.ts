@@ -1,7 +1,12 @@
-import { InstancedMesh, Mesh, MeshBasicMaterial } from 'three'
+import { DepthTexture, InstancedMesh, Mesh, MeshBasicMaterial, Points } from 'three'
 import { describe, expect, it } from 'vitest'
 import { DUCT, radius } from './airway'
 import { buildEngine } from './engine'
+import { lighting } from './light'
+import { compressor } from './compressor'
+import { burner } from './burner'
+import { airfoil, cooledBlade } from './cooling'
+import { shutter, throttle } from './throttle'
 import { Finish } from './geometry'
 import { FAN_RADIUS, ROWS } from './model'
 
@@ -46,5 +51,56 @@ describe('procedural cutaway', () => {
 			expect(g.index?.count % 3).toBe(0)
 			expect(g.index?.array.every((i: number) => i < n)).toBe(true)
 		})
+	})
+})
+
+describe('close-up assemblies', () => {
+	const lights = lighting(new DepthTexture(1, 1))
+	it('has finite geometry, unit normals and bounded indices at every detail level', () => {
+		for (const model of [
+			compressor(lights).group,
+			burner(lights).group,
+			cooledBlade(lights).group,
+			throttle(lights).group,
+			shutter(lights),
+		]) {
+			let triangles = 0
+			model.traverse(o => {
+				if (!(o instanceof Mesh || o instanceof Points)) return
+				const g = o.geometry
+				const n = g.getAttribute('position').count
+				for (const name of Object.keys(g.attributes)) {
+					const attr = g.getAttribute(name)
+					expect(attr.array.every(Number.isFinite)).toBe(true)
+					expect(attr.count).toBe(n)
+				}
+				const indices = g.index
+				if (indices) {
+					expect(indices.count % 3).toBe(0)
+					expect(indices.array.every((id: number) => id < n)).toBe(true)
+					triangles += (indices.count * (o instanceof InstancedMesh ? o.count : 1)) / 3
+				}
+				const normal = g.getAttribute('normal')
+				if (normal) {
+					let err = 0
+					for (let i = 0; i < normal.count; i++)
+						err = Math.max(err, Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1))
+					expect(err).toBeLessThan(0.00002)
+				}
+			})
+			expect(triangles).toBeGreaterThan(0)
+			expect(triangles).toBeLessThan(240000)
+		}
+	})
+	it('closes both skins at the leading and trailing edges of the twisted foil', () => {
+		for (let i = 0; i <= 30; i++) {
+			const s = i / 30
+			for (const u of [0, 1]) {
+				const a = airfoil(s, u, -1),
+					b = airfoil(s, u, 1)
+				for (let j = 0; j < 3; j++) expect(a[j]).toBeCloseTo(b[j], 10)
+			}
+			expect(airfoil(s, 0.32, -1)[2]).toBeGreaterThan(airfoil(s, 0.32, 1)[2])
+		}
 	})
 })

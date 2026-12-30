@@ -1,158 +1,201 @@
 import * as T from 'three'
-import { AXIS } from './airway'
+import { BYPASS_EXIT, CORE_EXIT, SLOW } from './airway'
 import { Batch, finish } from './geometry'
-import { DESIGN } from './model'
+import { DESIGN, smooth } from './model'
 import { shared, type Lighting } from './light'
+import { clothAngle, OUTSIDE } from './process'
+import { instancedQuad, sequence } from './macro'
 
-// A composition study: project the two jets into separate lanes on
-// the floor. Equal bolts of canvas, with the leading hems clamped down.
-// Their relative lift conveys momentum, not a calibrated force sensor.
 export const SHEETS = [
-	{ x: 5.7, z: 1.54, share: DESIGN.fanThrust / DESIGN.thrust },
-	{ x: 6.42, z: -0.765, share: DESIGN.coreThrust / DESIGN.thrust },
+	{
+		x: 4.87,
+		y: 0.525,
+		z: 1.146,
+		share: OUTSIDE,
+		exit: BYPASS_EXIT,
+		speed: DESIGN.fanNozzle.speed,
+		flow: DESIGN.bypassFlow,
+	},
+	{
+		x: 6.51,
+		y: 0.181,
+		z: 0.616,
+		share: 1 - OUTSIDE,
+		exit: CORE_EXIT,
+		speed: DESIGN.coreNozzle.speed,
+		flow: DESIGN.coreFlow + DESIGN.fuelFlow,
+	},
 ]
-const M = 58,
-	N = 28,
-	length = 2.36,
-	width = 1.01
+const M = 44,
+	N = 21,
+	LENGTH = 1.231,
+	WIDTH = 0.452
 
+// A transverse rod through a stitched pocket. All lengths are measured
+// along the material, so lifting a panel never stretches the fabric.
+export function hangingPoint(sheet: (typeof SHEETS)[number], s: number, b: number, drive: number, time: number) {
+	const a = clothAngle(sheet.share, drive)
+	const wind = drive * sheet.share
+	const lateral = (b - 0.5) * WIDTH
+	const flutter = 0.093 * wind * s * s * Math.sin(s * 10 - time * 8 + sheet.x + 2.5 * b)
+	const fold = (0.011 + 0.018 * s) * Math.sin(b * 17 + s + sheet.x + drive * 0.4 * Math.sin(time * 4 - s * 7))
+	const ripple = (s * 0.023 + wind * 0.064) * Math.sin(14 * s - time * 6.2 + 1.8 * b) * wind
+	const offset = (fold + ripple) * smooth(s * 5)
+	const arc = LENGTH * s
+	return [
+		sheet.x + arc * Math.sin(a) + Math.cos(a) * offset + flutter * 0.24,
+		sheet.y - arc * Math.cos(a) + Math.sin(a) * offset + flutter,
+		sheet.z + lateral + s * wind * 0.019 * Math.cos(time * 7 - s * 5 + b),
+	] as const
+}
 const vertex = /* glsl */ `
-  varying vec3 wp, normalWorld;
-  varying vec2 st;
-  uniform vec3 sun;
-  void main(){
-    wp=position;
-    st=uv;
-    normalWorld=normal;
-    vec3 p=wp;
-    #ifdef SHADOW
-      p-=sun*((p.y+${AXIS})/sun.y);
-    #endif
-    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-  }
+ varying vec3 wp,normalWorld;
+ varying vec2 st;
+ void main(){
+ wp=(modelMatrix*vec4(position,1.)).xyz;
+ normalWorld=normal;st=uv;
+ gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+ }
 `
 
-const fragment =
+const fabric =
 	shared +
 	/* glsl */ `
-  varying vec3 wp, normalWorld;
-  varying vec2 st;
-  void main(){
+ varying vec3 wp, normalWorld;
+ varying vec2 st;
+ void main(){
     vec3 n=normalize(normalWorld);
-    if(n.y<0.)n=-n;
+    if(dot(n,cameraPosition-wp)<0.)n=-n;
     float edge=min(st.y,1.-st.y);
-    vec2 thread=st*vec2(760.,301.);
+    vec2 thread=st*vec2(471.,173.);
     float weave=.14*sin(TAU*thread.x)*sin(TAU*thread.y)*max(0.,1.-fwidth(thread.x));
-    float stitch=line(edge-.021,.0024)*step(.42,fract(97.*st.x));
-    float border=line(edge-.045,.009)+line(edge-.068,.004);
-    float hem=line(st.x-.971,.012);
-    vec3 linen=mix(vec3(.415,.358,.273),vec3(.119,.071,.042),.72*border);
-    linen*=.95+weave-.32*stitch-.14*hem-.34*(1.-smoothstep(.0,.025,edge))+.086*noise(st*vec2(240.,96.));
-    float ao=.32+.68*smoothstep(.015,.29,wp.y+axisY);
-    float shade=.29+.71*smoothstep(-.42,.57,dot(n,sun));
-    float edgeLight=smoothstep(.02,.33,wp.y+axisY);
-    float relief=1.+.143*noise(st*vec2(75.,333.))+.09*noise(st*vec2(30.,80.));
-    vec3 color=linen*relief*(vec3(.22,.224,.275)+keyColor*(shade*.091+sat(dot(n,sun))*.55))*ao;
-    color+=edgeLight*vec3(.042,.025,.009)*(1.-abs(dot(n,normalize(cameraPosition-wp))));
-    gl_FragColor=vec4(film(color)+grain(),smoothstep(.17,.92,air));
-  }
+    float stitch=line(edge-.022,.003)*step(.42,fract(79.*st.x));
+    float border=line(edge-.058,.012)+line(edge-.092,.005);
+    float hem=line(st.x-.961,.008);
+    vec3 linen=mix(vec3(.73,.647,.468),vec3(.172,.071,.033),.81*border);
+    linen*=.98+weave-.34*stitch-.19*hem-.34*(1.-smoothstep(.0,.025,edge))+.088*noise(st*vec2(138.,63.));
+    float ao=.32+.68*smoothstep(.0,.09,st.x);
+    float grazing=abs(dot(n,sun));
+    float relief=1.+.154*noise(st*vec2(31.,163.))+.11*noise(st*vec2(29.,80.));
+    vec3 color=linen*relief*(vec3(.225,.226,.264)+keyColor*(.068+grazing*.46+sat(dot(n,sun))*.15))*ao;
+    color+=vec3(.051,.031,.011)*(1.-abs(dot(n,normalize(cameraPosition-wp))));
+    gl_FragColor=vec4(film(color)+grain(),1.);
+ }
 `
 
-// The cloth is the only object casting a moving shadow on the floor.
-// Project it along the door light instead of redrawing the engine map.
-const shadowFragment =
-	shared +
-	/* glsl */ `
-  varying vec3 wp, normalWorld;
-  varying vec2 st;
-  void main(){
-    float h=wp.y+axisY;
-    vec3 p=wp-sun*h/sun.y;
-    float direct=door(p)*sunlight(p,vec3(0.,1.,0.),1.9);
-    vec2 d=min(st,1.-st)*vec2(2.36,1.);
-    float rim=smoothstep(.0,.012+.051*h,min(d.x,d.y));
-    gl_FragColor=vec4(.082,.076,.065,rim*direct*air*(.48-.18*h));
-  }
-`
+function sheetMesh(i: number, m: T.Material) {
+	const shape = new T.PlaneGeometry(1, 1, M, N)
+	const positions = shape.getAttribute('position')
+	for (const attr of [positions, shape.getAttribute('normal')]) {
+		if (attr instanceof T.BufferAttribute) attr.setUsage(T.DynamicDrawUsage)
+	}
+	const mesh = new T.Mesh(shape, m)
+	mesh.frustumCulled = false
+	let cached = -1
+	function update(time: number, wind: number) {
+		if (!wind && wind === cached) return
+		cached = wind
+		for (let j = 0; j <= N; j++)
+			for (let k = 0; k <= M; k++) {
+				const p = hangingPoint(SHEETS[i], k / M, j / N, wind, time)
+				positions.setXYZ(j * (M + 1) + k, ...p)
+			}
+		positions.needsUpdate = true
+		shape.computeVertexNormals()
+	}
+	return { mesh, update }
+}
 
-export function wake(lights: Lighting, fixtures: T.ShaderMaterial) {
-	const group = new T.Group()
-	const bed = new Batch()
-	const steel = finish('#54524e', 0.37, 0.8),
-		metal = finish('#bcbab4', 0.265, 0.82)
-	const fabric = new T.ShaderMaterial({
-		uniforms: lights,
-		vertexShader: vertex,
-		fragmentShader: fragment,
-		side: T.DoubleSide,
-		transparent: true,
-	})
-	fabric.forceSinglePass = true
-	const shadow = new T.ShaderMaterial({
-		uniforms: lights,
-		defines: { SHADOW: 1 },
-		vertexShader: vertex,
-		fragmentShader: shadowFragment,
+// Equal mass per tracer. Faster or shorter visible paths hold fewer
+// particles, even when the injection rate is the same.
+export function jetPopulation(i: number) {
+	const { exit, x, flow, speed } = SHEETS[i]
+	const distance = x - exit + LENGTH * Math.sin(clothAngle(SHEETS[i].share, 1)) + 0.39
+	const lifetime = (distance * SLOW) / speed
+	return { lifetime, distance, count: Math.ceil(flow * lifetime * 1.14) }
+}
+
+function trail(i: number, lights: Lighting, wind: T.IUniform<number>) {
+	const { exit, y, z } = SHEETS[i]
+	const { count, lifetime, distance } = jetPopulation(i)
+	const geometry = instancedQuad()
+	geometry.setAttribute('parcel', new T.InstancedBufferAttribute(sequence(count, i + 228).array, 3))
+	geometry.instanceCount = count
+	const material = new T.ShaderMaterial({
+		uniforms: { ...lights, wind },
+		vertexShader: /* glsl */ `
+ attribute vec3 parcel;
+ uniform float clockTime,wind;
+ varying vec3 tex;
+ void main(){
+   float t=fract(clockTime/${lifetime}+parcel.x);
+   float a=6.2831853*parcel.y;
+   float r=sqrt(parcel.z)*${i === 0 ? '.184' : '.083'};
+   vec2 delta=vec2(sin(a),cos(a))*r;
+   float x=t*${distance};
+   // A selected, illuminated wedge of each nozzle annulus.
+   vec2 line=vec2(${y - 0.137},${z})+delta*(1.+x*x*.087);
+   line.y-=${i === 0 ? '.0' : '.071'};
+   line.x+=.021*x*sin(parcel.z*79.+x*6.-clockTime*3.);
+   float exposure=(.006+.041*parcel.z*parcel.z)*${SHEETS[i].speed / SLOW};
+   vec3 p=vec3(${exit}+x+position.x*exposure,line);
+   vec4 projected=projectionMatrix*modelViewMatrix*vec4(p,1.);
+   projected.y+=position.y*projectionMatrix[1][1]*(.006+.012*parcel.z);
+   gl_Position=projected;
+   tex=vec3(uv*2.-1.,smoothstep(.0,.081,t)*(1.-smoothstep(.49,1.,t))*(.49+.46*parcel.z));
+ }
+ `,
+		fragmentShader: /* glsl */ `
+ uniform float wind;
+ varying vec3 tex;
+ void main(){
+   float s=exp(-tex.y*tex.y*5.)*(1.-pow(abs(tex.x),3.))*(.78+.22*tex.x);
+   gl_FragColor=vec4(${i === 0 ? '1.,.656,.214' : '1.,.83,.555'},s*tex.z*wind);
+ }
+ `,
 		transparent: true,
 		depthWrite: false,
+		blending: T.AdditiveBlending,
+	})
+	const mesh = new T.Mesh(geometry, material)
+	mesh.frustumCulled = false
+	return mesh
+}
+
+export function wake(lights: Lighting, fixtures: T.ShaderMaterial) {
+	const group = new T.Group(),
+		rig = new Batch()
+	const steel = finish('#b2afa3', 0.266, 0.8),
+		black = finish('#3f3d3c', 0.328, 0.74)
+	const bronze = finish('#dcaa56', 0.31, 0.72)
+	for (const { x, y, z } of SHEETS) {
+		for (const sign of [-1, 1]) {
+			const anchor = z + sign * (WIDTH * 0.5 + 0.031)
+			rig.rod([x, y, anchor], [x, 6, anchor], 0.0058, steel, 8)
+			rig.rod([x, y + 0.016, anchor], [x, y + 0.084, anchor], 0.014, black)
+			rig.rod([x, y + 0.046, anchor], [x, y + 0.074, anchor], 0.0155, bronze)
+			rig.rod([x, y, anchor - 0.021], [x, y, anchor + 0.021], 0.026, steel, 12)
+		}
+		rig.rod([x, y, z - 0.284], [x, y, z + 0.284], 0.016, black, 16)
+		rig.rod([x, y, z - 0.226], [x, y, z + 0.226], 0.019, bronze, 20)
+	}
+	const material = new T.ShaderMaterial({
+		uniforms: lights,
+		vertexShader: vertex,
+		fragmentShader: fabric,
 		side: T.DoubleSide,
 	})
-	shadow.forceSinglePass = true
-	const meshes = SHEETS.map(({ x, z }) => {
-		bed.block([x, -AXIS + 0.024, z], [0.09, 0.048, 1.125], steel, 0.01)
-		for (const s of [-1, 1]) {
-			const zz = z + s * 0.521
-			bed.rod([x, -AXIS + 0.047, zz], [x, -AXIS + 0.069, zz], 0.024, metal, 6)
-		}
-		const plane = new T.PlaneGeometry(1, 1, M, N)
-		for (const attr of [plane.attributes.position, plane.attributes.normal]) {
-			if (attr instanceof T.BufferAttribute) attr.setUsage(T.DynamicDrawUsage)
-		}
-		const mesh = new T.Mesh(plane, fabric)
-		const shade = new T.Mesh(plane, shadow)
-		shade.frustumCulled = mesh.frustumCulled = false
-		shade.renderOrder = -1
-		group.add(mesh, shade)
-		return plane
-	})
-	group.add(new T.Mesh(bed.geometry(), fixtures))
-	function update(time: number, t: number) {
-		group.visible = t > 0.001
+	const sheets = SHEETS.map((_, i) => sheetMesh(i, material))
+	const wind = { value: 0 }
+	const jets = SHEETS.map((_, i) => trail(i, lights, wind))
+	group.add(new T.Mesh(rig.geometry(), fixtures), ...sheets.map(s => s.mesh), ...jets)
+	function update(time: number, amount: number, drive: number) {
+		group.visible = amount > 0.354
 		if (!group.visible) return
-		group.position.y = (t - 1) * 0.09
-		for (let k = 0; k < 2; k++) {
-			const { x, z, share } = SHEETS[k]
-			const plane = meshes[k],
-				positions = plane.attributes.position
-			const load = share * t
-			for (let j = 0; j <= N; j++) {
-				const v = j / N - 0.5,
-					phase = time * (1.9 + share * 3.04) + 1.6 * k
-				let xp = x,
-					height = 0.021
-				for (let i = 0; i <= M; i++) {
-					const u = i / M
-					// Integrate the angle, so raising a fold does not stretch the cloth.
-					const ripple = Math.sin(u * 12.4 - phase + v * 0.76) + 0.26 * Math.sin(25 * u - 1.67 * phase - 2 * v)
-					const tilt =
-						load * (0.47 * (1 - Math.exp(-u * 10)) + 0.65 * u * ripple + 0.17 * Math.sin(v * 7.8 - 6.8 * u + phase))
-					if (i > 0) {
-						xp += (length / M) * Math.cos(tilt)
-						height += (length / M) * Math.sin(tilt)
-					}
-					const fold = u * (0.027 + 0.046 * load) * Math.sin(21.4 * v + phase * 0.71 + 4 * u + 2.1 * v * v)
-					const windward = height + fold + u * 0.018 * Math.cos(v * 32 - 2 * phase + 3 * u)
-					positions.setXYZ(
-						j * (M + 1) + i,
-						xp,
-						-AXIS + Math.max(0.016, windward),
-						z + v * width + load * u * 0.08 * Math.sin(phase - u * 5),
-					)
-				}
-			}
-			positions.needsUpdate = true
-			plane.computeVertexNormals()
-		}
+		group.position.y = 5.1 * (1 - smooth((amount - 0.354) / 0.618))
+		wind.value = drive
+		for (const s of sheets) s.update(time, drive)
+		for (const j of jets) j.visible = drive > 0.001
 	}
 	return { group, update }
 }

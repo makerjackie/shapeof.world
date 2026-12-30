@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { CORE_SHARE, SEED, seedRadius, travel } from './airway'
+import { CORE_SHARE, travel } from './airway'
+import { atInlet } from './framing'
+import { instancedQuad } from './macro'
 import { clamp, mix } from './model'
 
 type Timeline = ReturnType<typeof travel>
@@ -32,7 +34,7 @@ export function tracerCounts(inner: number, outer: number) {
 
 const lookup = /* glsl */ `
   uniform vec2 lifetime, screenSize;
-  uniform float t, seed, sizePx, split, selected;
+  uniform float t, seed, sizePx, split, selected, originX, closeUp;
   uniform sampler2D paths;
   vec3 station(float k, float y){
     float i=clamp(k,0.,1.)*${STEPS - 1}.;
@@ -64,15 +66,15 @@ const vertex =
     vec4 head=project(k,row,f,z);
     float closeness=abs(sqrt(q)-sqrt(seed));
     float lit=exp(-pow(closeness/.033,2.))*float(abs(hot-(1.-step(split,seed)))<.5);
-    float bright=mix(.365+.495*hot, .066+lit*(.82+.39*hot), selected);
+    float bright=mix(.365+.495*hot, .066+lit*(.82+.39*hot), selected)*(1.+closeUp*1.14);
     float factor=phase*phase;
     // The length of the streak is the distance travelled during exposure.
     float exposure=mix(.031,.238,factor*factor)+hot*.084+lit*(.046+hot*.11)*selected;
-    vec4 tail=project(k-exposure/ttl,row,f,z);
+    vec4 tail=project(k-exposure*(1.-.23*closeUp)/ttl,row,f,z);
     vec2 delta=(head.xy/head.w-tail.xy/tail.w)*screenSize*.5;
     float len=length(delta);
     vec2 direction=len>.0001 ? delta/len : vec2(1.,0.);
-    float width=sizePx*(.49+.78*factor)*(1.+selected*lit*(.49+.24*hot));
+    float width=sizePx*(1.+closeUp*.33)*(.49+.78*factor)*(1.+selected*lit*(.49+.24*hot));
     vec2 v=direction*(uv.x-.5)*(len+width*4.)+vec2(-direction.y,direction.x)*position.y*width*4.;
     gl_Position=mix(tail,head,.5);
     gl_Position.xy+=v*2./screenSize*gl_Position.w;
@@ -113,10 +115,10 @@ const streakVertex =
     vec4 b=project(min(k+.002,1.),row,f,.098);
     vec2 along=normalize((b.xy/b.w-a.xy/a.w)*screenSize);
     float y=uv.y*2.-1.;
-    float blur=core?2.54:3.42;
+    float blur=(core?2.54:3.42)*(1.+closeUp*.78);
     gl_Position=c;
     gl_Position.xy+=vec2(-along.y,along.x)*2.*y*blur*sizePx/screenSize*c.w;
-    band=vec4(k*life-t,y,smoothstep(${SEED}-.22,${SEED}+.01,station(k,row).x)*(1.-smoothstep(core?.972:.933,1.,k)),core?1.:0.);
+    band=vec4(k*life-t,y,smoothstep(originX-.22,originX+.01,station(k,row).x)*(1.-smoothstep(core?.972:.933,1.,k)),core?1.:0.);
   }
 `
 const streakFragment = /* glsl */ `
@@ -133,18 +135,18 @@ const streakFragment = /* glsl */ `
 
 const plumeVertex = /* glsl */ `
   attribute vec3 mote;
-  uniform float t, where;
+  uniform float t, where, originX, closeUp;
   uniform vec2 screenSize;
   varying vec2 tex;
   varying float alpha;
   void main(){
     float k=fract(t*(.53+mote.z*.37)+mote.y);
-    float r=sqrt(mote.x)*.167*(.55+1.57*abs(k-.57));
-    vec3 c=vec3(${SEED}+(k-.5)*.54,where+r*sin(mote.z*143.+k*.66),.101+r*cos(mote.z*143.));
+    float r=sqrt(mote.x)*.167*(1.-.37*closeUp)*(.55+1.57*abs(k-.57));
+    vec3 c=vec3(originX+(k-.5)*(.54-.24*closeUp),where+r*sin(mote.z*143.+k*.66),.101+r*cos(mote.z*143.));
     gl_Position=projectionMatrix*viewMatrix*vec4(c,1.);
     tex=uv*2.-1.;
     float glow=step(.99,mote.z);
-    gl_Position.xy+=projectionMatrix[1][1]*position.xy*vec2(.023+.045*mote.z+.293*glow)*vec2(screenSize.y/screenSize.x,1.);
+    gl_Position.xy+=projectionMatrix[1][1]*position.xy*vec2(.023+.045*mote.z+.293*glow)*(1.-.46*closeUp)*vec2(screenSize.y/screenSize.x,1.);
     alpha=sin(k*3.14159)*(.39+.55*mote.z)*mix(1.,.65,glow);
   }
 `
@@ -159,11 +161,7 @@ const plumeFragment = /* glsl */ `
 `
 
 function sprites(attribute: string, values: Float32Array, material: T.ShaderMaterial) {
-	const geo = new T.InstancedBufferGeometry()
-	const plane = new T.PlaneGeometry(1, 1)
-	geo.index = plane.index
-	geo.setAttribute('position', plane.attributes.position)
-	geo.setAttribute('uv', plane.attributes.uv)
+	const geo = instancedQuad()
 	geo.setAttribute(attribute, new T.InstancedBufferAttribute(values, 3))
 	const mesh = new T.Mesh(geo, material)
 	mesh.frustumCulled = false
@@ -203,6 +201,8 @@ export function dust() {
 		t: { value: 0 },
 		seed: { value: 0 },
 		where: { value: 0 },
+		originX: { value: 0 },
+		closeUp: { value: 0 },
 		selected: { value: 0 },
 		split: { value: CORE_SHARE },
 		fade: { value: 0 },
@@ -242,7 +242,7 @@ export function dust() {
 	return {
 		group,
 		paths,
-		update(t: number, fade: number, share: number | null, gl: T.WebGLRenderer) {
+		update(t: number, fade: number, share: number | null, gl: T.WebGLRenderer, close = 0) {
 			group.visible = fade > 0
 			if (!group.visible) return
 			band.visible = share !== null
@@ -252,7 +252,10 @@ export function dust() {
 			uniforms.t.value = t
 			uniforms.seed.value = share ?? 0.28
 			uniforms.selected.value = share === null ? 0 : 1
-			uniforms.where.value = seedRadius(uniforms.seed.value)
+			const inlet = atInlet(uniforms.seed.value, close)
+			uniforms.where.value = inlet.y
+			uniforms.originX.value = inlet.x
+			uniforms.closeUp.value = close
 		},
 	}
 }
