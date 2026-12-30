@@ -111,6 +111,8 @@ export type WorldExperience = {
   posterHook: string
   posterSource: string
   posterPosition?: string
+  /** The picture looks like a real body: organs, blood, an open eye. Keep it off front pages and say so before it opens. */
+  graphic?: boolean
   question: string
   hook: string
   payoff: string
