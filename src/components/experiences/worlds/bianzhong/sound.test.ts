@@ -22,8 +22,8 @@ describe('synthesised strike, before room reflections', () => {
     for (const pitches of PLAYABLE) for (const mode of STRIKES) {
       const wave = impulse(mode, 24000, { pitches })
       const peak = wave.reduce((a, b) => Math.max(a, Math.abs(b)), 0)
-      expect(peak).toBeLessThan(.42)
-      expect(peak).toBeGreaterThan(.1)
+      expect(peak).toBeLessThan(.76)
+      expect(peak).toBeGreaterThan(.17)
     }
   })
 

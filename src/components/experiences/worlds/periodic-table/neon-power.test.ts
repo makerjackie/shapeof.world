@@ -5,7 +5,6 @@ import {ReactionLab} from './reaction-lab'
 
 vi.mock('~/i18n', () => ({useI18n: () => ({locale: 'zh'})}))
 vi.mock('~/i18n/experience', () => ({useExperienceI18n: () => (value: string) => value}))
-vi.mock('~/components/experiences/world-kit', () => import('~/components/experiences/world-ui'))
 
 afterEach(() => {
   vi.restoreAllMocks()

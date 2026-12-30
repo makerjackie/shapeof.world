@@ -1,3 +1,6 @@
+import { haptic } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 import { noiseBuffer } from '~/lib/ambient-audio'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
@@ -9,59 +12,6 @@ import { pitch } from './process'
 export function seat(angle: number) {
 	const turns = (angle * ROWS.fanBlades) / (Math.PI * 2)
 	return Math.floor(turns + 0.5 + 0.12 * Math.sin(3 * angle) + 0.065 * Math.sin(17 * angle))
-}
-
-export const decaySeconds = 0.63
-
-export function imprint(out: Float32Array, rate: number, variant: number) {
-	let random = 9121 + variant * 17
-	const modes = [
-		[148, 0.031, 0.31],
-		[369, 0.082, 0.32],
-		[817, 0.087, 0.27],
-		[1339, 0.061, 0.286],
-		[2253, 0.038, 0.096],
-		[3889, 0.016, 0.046],
-	].map(([freq, decay, gain]) => {
-		const w = (2 * Math.PI * freq * (1 + 0.048 * Math.sin(freq * variant))) / rate
-		const loss = Math.exp(-1 / (decay * rate))
-		return { a: 2 * loss * Math.cos(w), b: loss * loss, y: 0, previous: (-gain * Math.sin(w)) / loss }
-	})
-	// A second contact near the blade seat, then unequal paths across
-	// the hangar. Each trip through the room loses more treble.
-	const bounce = Math.round(rate * (0.014 + variant * 0.0061))
-	const paths = [
-		[0.042, 0.18],
-		[0.067, 0.142],
-		[0.109, 0.114],
-		[0.157, 0.087],
-	].map(([time, gain]) => ({
-		delay: Math.round(time * rate),
-		gain,
-	}))
-	const room = new Float32Array(out.length)
-	const low = 1 - Math.exp((-2 * Math.PI * 1330) / rate)
-	const high = 1 - Math.exp((-2 * Math.PI * 2640) / rate)
-	let impact = 0
-	for (let i = 0; i < out.length; i++) {
-		const t = i / rate
-		random = (Math.imul(random, 1664525) + 1013904223) >>> 0
-		const strike = (random / 2147483648 - 1) * (0.62 * Math.exp(-t / 0.0028) + 0.142 * Math.exp(-t / 0.008))
-		impact += high * (strike - impact)
-		let s = impact
-		for (const m of modes) {
-			const y = m.a * m.y - m.b * m.previous
-			m.previous = m.y
-			m.y = y
-			s += y
-		}
-		let sound = s * 0.09
-		if (i >= bounce) sound += out[i - bounce] * 0.235
-		for (const { delay, gain } of paths) if (i >= delay) sound += room[i - delay] * gain
-		const envelope = clamp(t / 0.00042) * clamp((out.length - i) / (0.032 * rate))
-		out[i] = clamp(envelope * sound, -0.118, 0.118)
-		room[i] = low * out[i] + (i ? (1 - low) * room[i - 1] : 0)
-	}
 }
 
 /** Two bands of turbulent air, the passing blades, shaft harmonics and
@@ -121,7 +71,7 @@ export function engineAudio(c: BaseAudioContext) {
 			if (drive === previous) return
 			previous = drive
 			const { shaft, passage, buzz: shock } = pitch(drive)
-			at(mix.gain, 0.18 * Math.sqrt(drive))
+			at(mix.gain, 0.313 * Math.sqrt(drive))
 			wind(83 + drive * 411)
 			exhaust(285 + drive ** 1.78 * 3100)
 			blades(passage, 0.039 - 0.024 * drive)
@@ -142,23 +92,39 @@ export function engineAudio(c: BaseAudioContext) {
 }
 
 export class Rattle {
+	private bank = new SoundBank(recordings, {}, 2)
+	private drive = 0
+	private slowing = false
 	private motor: ReturnType<typeof engineAudio> | null = null
 	get started() {
 		return !!this.context
 	}
 	run(drive: number) {
 		const c = this.context
-		if (!c || this.blocked() || c.state !== 'running' || drive <= 0.009) {
+		if (!c || this.blocked() || c.state !== 'running') return
+		if (this.motor && !this.slowing && this.drive > drive && this.drive > .05) {
+			this.slowing = true
+			this.bank.cancelShots()
+			this.bank.play('down', .64 + .25 * this.drive)
+		}
+		if (drive > this.drive && this.slowing) {
+			this.bank.cancelShots()
+			this.slowing = false
+		}
+		this.drive = drive
+		if (drive <= .009) {
 			this.motor?.stop()
 			this.motor = null
 			return
 		}
-		if (!this.motor) this.motor = engineAudio(c)
+		if (!this.motor) {
+			this.motor = engineAudio(c)
+			this.bank.cancelShots()
+			this.bank.play('start', .78, 1, 0, 'event')
+		}
 		this.motor.update(drive)
 	}
 	private context: AudioContext | null = null
-	private samples = new Map<number, AudioBuffer>()
-	private notes = new Set<AudioBufferSourceNode>()
 	private last = -1
 	private music = getSiteBgmController()
 	private unwatch: () => void
@@ -178,54 +144,34 @@ export class Rattle {
 		if (this.blocked() || typeof AudioContext === 'undefined') return
 		try {
 			const c = (this.context ??= new AudioContext({ latencyHint: 'interactive' }))
+			this.bank.open(c)
 			if (c.state !== 'running') void c.resume().catch(() => {})
 		} catch {
 			/* The fan also works with no audio output. */
 		}
 	}
 	step(before: number, angle: number, speed: number) {
+		if (seat(before) !== seat(angle)) haptic('tick', .48)
 		const c = this.context
 		if (!c || this.blocked() || c.state !== 'running' || seat(before) === seat(angle)) return
-		if (c.currentTime - this.last < 0.044 || this.notes.size >= 5) return
+		if (c.currentTime - this.last < 0.044) return
 		this.last = c.currentTime
-		const blade = Math.abs(seat(angle))
-		const voice = (blade * 7 + Math.floor(blade / 4)) % 5
-		let sample = this.samples.get(voice)
-		if (!sample) {
-			sample = c.createBuffer(1, Math.ceil(c.sampleRate * decaySeconds), c.sampleRate)
-			imprint(sample.getChannelData(0), c.sampleRate, voice)
-			this.samples.set(voice, sample)
-		}
-		const note = c.createBufferSource(),
-			volume = c.createGain()
-		note.buffer = sample
 		const v = clamp(Math.abs(speed) / 2.48)
-		note.playbackRate.value = 0.827 + 0.32 * v + 0.065 * Math.sin(blade * 39.13)
-		volume.gain.value = (0.35 + 0.58 * Math.sqrt(v)) * (0.74 + 0.22 * Math.sin(blade * 7.34))
-		note.connect(volume).connect(c.destination)
-		this.notes.add(note)
-		note.onended = () => {
-			this.notes.delete(note)
-			note.disconnect()
-			volume.disconnect()
-		}
-		note.start()
+		this.bank.play('blade', .86 - .26 * v, .87 + .22 * v)
 	}
 	quiet() {
+		this.bank.stop()
 		this.motor?.stop()
 		this.motor = null
-		for (const n of this.notes) {
-			n.stop()
-			n.disconnect()
-		}
-		this.notes.clear()
+		this.drive = 0
+		this.slowing = false
 	}
 	dispose() {
+		this.bank.close()
 		this.unwatch()
 		this.playback()
 		document.removeEventListener('visibilitychange', this.sync)
 		this.quiet()
 		void this.context?.close().catch(() => {})
-		this.samples.clear()
 	}
 }

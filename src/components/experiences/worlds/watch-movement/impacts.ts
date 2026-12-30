@@ -31,30 +31,3 @@ export function impacts(before: WatchState, after: WatchState, settings: Setting
 }
 
 export type Voice = Contact | 'ratchet' | 'gear' | 'seat' | 'set'
-// The case rings for a few milliseconds after the much shorter metal strike.
-// These are designed sounds for this watch, never recordings of a movement.
-const PROFILES: Record<Voice, [pitch: number, decay: number, level: number]> = {
-  unlock: [3400, .0048, .19],
-  impulse: [2460, .0054, .14],
-  lock: [3910, .0078, .29],
-  ratchet: [2350, .0031, .17],
-  gear: [1630, .0048, .13],
-  seat: [1110, .0125, .27],
-  set: [2020, .0053, .2],
-}
-
-/** Short, inharmonic decays over a repeatable high-passed impact. */
-export function strike(kind: Voice, high: boolean, samples: Float32Array, sampleRate: number) {
-  const [hz, decay, level] = PROFILES[kind]
-  const freq = hz * (high ? 1.08 : .94)
-  let seed = hz + (high ? 77 : 31), previous = 0
-  for (let i = 0; i < samples.length; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const white = seed / 2147483648 - 1, t = i / sampleRate, angle = t * freq * 2 * Math.PI
-    const metal = .31 * Math.sin(angle) + .24 * Math.sin(angle * 1.538) + .12 * Math.sin(angle * 1.943)
-    const body = .23 * Math.sin(angle * .382) + .19 * Math.sin(angle * .164)
-    const attack = (.62 * white - .4 * previous) * Math.exp(-t / .0015)
-    samples[i] = level * Math.min(1, t / .00018) * (attack + metal * Math.exp(-t / decay) + body * Math.exp(-t / (decay * 1.4)))
-    previous = white
-  }
-}

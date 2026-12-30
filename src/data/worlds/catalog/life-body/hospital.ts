@@ -120,8 +120,8 @@ export default {
       label: '美国食品药品监督管理局 · 脉搏血氧仪',
       labelEn: 'US FDA · Pulse oximeter basics',
       url: 'https://www.fda.gov/consumers/consumer-updates/pulse-oximeter-basics',
-      note: '指夹式传感器用光估算血氧饱和度和脉率。这里的读数、波形与提示音均为合成示意。',
-      noteEn: 'Finger sensors use light to estimate oxygen saturation and pulse rate. Readings, traces and sounds are synthetic.',
+      note: '指夹式传感器用光估算血氧饱和度和脉率。这里的读数、波形与监护仪提示音均为程序模拟。环境声和操作声由 OpenAI Sound 生成。',
+      noteEn: 'Finger sensors use light to estimate oxygen saturation and pulse rate. Readings, traces and monitor beeps are simulated in code. OpenAI Sound generated the room and equipment sounds.',
     },
     {
       label: '美国食品药品监督管理局 · 输液泵',

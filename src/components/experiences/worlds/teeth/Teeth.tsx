@@ -1,3 +1,4 @@
+import { useCorrectAnswer } from '~/components/experiences/world-kit/feedback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowCounterClockwise,
@@ -51,6 +52,7 @@ import {
   WIDTH_RANGE,
   arrive,
   clamp,
+  compareWidth,
   decayStage,
   publish,
   restore,
@@ -115,6 +117,8 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
     result = shot === 'predict' && v.done && v.value >= 0.999,
     { chapter } = scenes[shot],
     title = heading(v)
+  const matched = compareWidth(v.guess) === 0
+  useCorrectAnswer(result, matched)
   const pins = landmarks(v),
     focus = part ? anatomy[part] : null,
     progress = track(v)
@@ -124,8 +128,9 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
       const passed = (point: number) => prev < point && t >= point
       if (id === 'slice' || id === 'canals') play('slice', Math.min(0.74, 0.19 + Math.abs(t - prev) * 4))
       if (id === 'predict') {
-        if (passed(0.999)) play('dentin')
-        else if (Math.abs(t - prev) > 0.0001) play('slice', 0.32)
+        if (passed(0.999)) {
+          if (!matched) play('dentin')
+        } else if (Math.abs(t - prev) > 0.0001) play('slice', 0.32)
       }
       if (id === 'cavity' && decayStage(t) !== decayStage(prev)) play('decay', 0.68)
       if (id === 'filling' && passed(PLACED)) play('fill')
@@ -141,7 +146,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
       if (id === 'mineral' && passed(0.67)) play('enamel', 0.5)
       last.current = t
     },
-    [play],
+    [play, matched],
   )
 
   const stop = useCallback(() => {

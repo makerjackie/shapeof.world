@@ -20,10 +20,12 @@ function cockpit() {
       decoded.set('engine', data[0])
       return { id: 'engine', length, sampleRate, numberOfChannels, duration: length / sampleRate, getChannelData: (i: number) => data[i] }
     },
-    createGain: () => ({ gain: param(), connect }),
+    createGain: () => ({ gain: param(), connect, disconnect: vi.fn() }),
+    createBiquadFilter: () => ({ frequency: param(), Q: param(), connect, disconnect: vi.fn() }),
+    createStereoPanner: () => ({ pan: param(), connect, disconnect: vi.fn() }),
     createDynamicsCompressor: () => ({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect }),
     createBufferSource: () => ({
-      buffer: { id: '' }, connect, playbackRate: param(), stop: vi.fn(),
+      buffer: { id: '' }, connect, disconnect: vi.fn(), playbackRate: param(), stop: vi.fn(),
       start(_when: number, offset: number) { started.push({ id: this.buffer.id, offset, stop: this.stop }) },
     }),
     decodeAudioData: async (id: string) => {

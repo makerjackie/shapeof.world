@@ -451,8 +451,8 @@ export const LIVE_FIRE = {
   steady: true, crickets: 0, distDepth: .18, roarHpHz: 130,
   mix: {
     breath: -Infinity, lapping: -Infinity, crickets: -Infinity, whump: -Infinity,
-    roar: -39, hiss: -51, ticks: -64, crackles: -61, embers: -63,
-    logs: -19, hero: -9, pops: -11, whoosh: -14,
+    roar: -Infinity, hiss: -Infinity, ticks: -Infinity, crackles: -Infinity, embers: -Infinity,
+    logs: -15, hero: -6, pops: -9, whoosh: -10,
   },
 };
 
@@ -726,8 +726,8 @@ export class FireAudioEngine {
 
     if (p.steady) {
       // Keep heat release and flicker out of the gain envelope. Only the
-      // amount of fuel left and a small change with wind affect the bed.
-      const fuel = clamp((this.I - .08) * 1.4, 0, 1);
+      // fuel and the user-controlled wind affect the bed.
+      const fuel = clamp((this.I - .08) / .92, 0, 1.7) * (1 + .42 * this.windS);
       this.roarAmp = fuel;
       this.hissAmp = fuel * (1 + .2 * this.windS);
     }

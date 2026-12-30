@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advanceCrankAngle, ignitionAdvance, sparkIntensity, wrapDegrees } from './model'
 import { createMotorAir, HOLD, MOTOR_LEVEL, motorLevel, MotorBuffer, motorWindow } from './motor-audio-buffer'
-import { CrankEvents, MOTOR_RATE, meshPulsePhase, MotorVoice, type MotorFrame } from './motor-audio-voice'
+import { CrankEvents, MOTOR_RATE, meshPulsePhase, panelContacts, MotorVoice, type MotorFrame } from './motor-audio-voice'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 
 const state = (patch: Partial<MotorFrame> = {}): MotorFrame => ({
@@ -153,6 +153,14 @@ describe('crank-synchronous mechanical sound', () => {
 		const { driver, driven } = S.transmission.constantMesh
 		const a = 9.8 * Math.PI
 		expect(meshPulsePhase(a, driver)).toBeCloseTo(-meshPulsePhase((-a * driver) / driven, driven), 10)
+	})
+
+	it('fires each recorded clip once at panel travel with no contact on a change of view', () => {
+		const a = state({ view: 'body', explode: .3 })
+		const b = { ...a, explode: .43 }
+		expect(panelContacts(b, a).map(x => x.kind)).toEqual(['clip', 'latch'])
+		expect(panelContacts(b, b)).toEqual([])
+		expect(panelContacts(b, { ...a, view: 'brake' })).toEqual([])
 	})
 
 	it('distinguishes shift, caliper, suspension and shell contacts from steady motion', () => {

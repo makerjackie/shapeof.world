@@ -13,8 +13,8 @@ describe('outdoor ambience', () => {
     const samples = airSamples(16000, 235680, 6703, cutoff)
     expect(range(samples, 16000)).toBeLessThan(3)
     expect(samples[0]).toEqual(samples.at(-1))
-    expect(rms(samples)).toBeLessThan(.007)
-    expect(rms(samples)).toBeGreaterThan(.001)
+    expect(rms(samples)).toBeLessThan(.07)
+    expect(rms(samples)).toBeGreaterThan(.025)
   })
 
   it('flattens a periodic 0.5 Hz swell, removes DC and preserves the stereo image', () => {

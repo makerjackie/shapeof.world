@@ -4,7 +4,7 @@ import { NOTE, TONES, type ToneId } from './tones'
 
 /** The opening of the folk song Jasmine Flower: steps above the note in half tones, and beats. */
 const TUNE: readonly [number, number][] = [[4, 1], [4, 0.5], [7, 0.5], [9, 0.5], [12, 0.5], [12, 0.5], [9, 0.5], [7, 1], [7, 0.5], [9, 0.5], [7, 2]]
-const BEAT = 0.52, LOUD = 0.076
+const BEAT = 0.52, LOUD = 0.11
 export class Voice {
   on = false
   private context: AudioContext | null = null

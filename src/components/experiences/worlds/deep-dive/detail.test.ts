@@ -11,7 +11,9 @@ import { Cup, RIM } from './cup'
 import { cupReturned, cupScale, ease, EVEREST, MAX_DEPTH, STOPS } from './model'
 import { finish } from './organic'
 import { MID, offset, POSTS, TOWARDS } from './relief'
-import { cabinResponse, LoadChanges, strain, STRAIN_RATE } from './strain'
+import { LoadChanges } from './strain'
+import { waterMix } from './sound'
+import { recordings } from './recordings'
 import { unpackSummit } from './summit'
 import { unpack } from './unpack'
 import { Trench } from './trench'
@@ -300,28 +302,12 @@ describe('pressure sounds', () => {
     expect(changes.advance(9800,9800,240)).toBeUndefined()
   })
 
-  it('produces bounded, damped knocks and much lighter friction in the same dry signal path', () => {
-    const rms=(a:Float32Array)=>Math.sqrt(a.reduce((sum,v)=>sum+v*v,0)/a.length)
-    const peak=(a:Float32Array)=>a.reduce((p,v)=>Math.max(p,Math.abs(v)),0)
-    const takes=Array.from({length:10},(_,i)=>strain(3994+i*784))
-    expect(Math.max(...takes.map(peak))).toBeLessThan(.14)
-    expect(Math.min(...takes.map(peak))).toBeGreaterThan(.005)
-    expect(takes.some(a=>peak(a)<.025)).toBe(true)
-    expect(takes.some(a=>peak(a)>.06)).toBe(true)
-    for(const take of takes) {
-      expect(Math.abs(take[take.length-1])).toBe(0)
-      expect(rms(take.subarray(Math.round(STRAIN_RATE*.69)))).toBeLessThan(.06*rms(take))
-    }
-  })
-
-  it('preserves the direct path and separate short reflections at each device sample rate', () => {
-    for(const rate of [44100,48000]) {
-      const left=cabinResponse(0,rate), right=cabinResponse(1,rate)
-      expect(left[0]).toBeCloseTo(right[0],6)
-      expect(left[0]).toBeGreaterThan(.7)
-      expect(left.length).toBeLessThan(.5*rate)
-      expect(left.some((v,i)=>Math.abs(v-right[i])>.1)).toBe(true)
-      expect(left.subarray(Math.round(.4*rate)).every(x=>Math.abs(x)<.0001)).toBe(true)
-    }
+  it('removes the breaking crest with depth while preserving a quiet cabin', () => {
+    expect(waterMix(0).gain / waterMix(9000).gain).toBeGreaterThan(5)
+    expect(waterMix(0).cutoff / waterMix(9000).cutoff).toBeGreaterThan(20)
+    expect(waterMix(9000).gain).toBeGreaterThan(0)
+    expect(recordings.cabin.cut[1]).toBeGreaterThan(28)
+    expect(recordings.settle).toHaveLength(3)
+    for (const { cut } of recordings.settle) expect(cut[1] - cut[0]).toBeLessThan(1.1)
   })
 })

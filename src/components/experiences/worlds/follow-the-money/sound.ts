@@ -1,39 +1,21 @@
-import { getSiteBgmController } from '~/lib/site-bgm'
-import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
+import { haptic } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 
-/** Scissors through paper, a strip in the air, a hand closing. All made from filtered noise; no recordings. */
 export class PaperSound {
-  private context: AudioContext | null = null
-  private noise: AudioBuffer | null = null
-  private last = 0
+  private bank = new SoundBank(recordings, {}, 4)
+  private lastCut = -Infinity
+  private release = this.bank.listen()
 
   play(cue: 'snip' | 'fly' | 'take' | 'back') {
-    if (document.hidden || isWorldPaused() || isWorldAudioMuted() || getSiteBgmController().isMuted()) return
-    try {
-      const context = (this.context ??= new AudioContext())
-      if (context.state !== 'running') { void context.resume().catch(() => {}); if (cue !== 'snip') return }
-      const now = context.currentTime
-      if (now - this.last < .045) return
-      this.last = now
-      if (!this.noise) {
-        this.noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
-        const data = this.noise.getChannelData(0)
-        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.min(1, i / 8, (data.length - 1 - i) / 8)
-      }
-      const burst = (at: number, length: number, from: number, to: number, q: number, volume: number) => {
-        const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain()
-        source.buffer = this.noise; source.loop = true; filter.type = 'bandpass'; filter.Q.value = q
-        filter.frequency.setValueAtTime(from, at); filter.frequency.exponentialRampToValueAtTime(to, at + length)
-        gain.gain.setValueAtTime(.0001, at); gain.gain.exponentialRampToValueAtTime(volume * 5, at + length * .25); gain.gain.exponentialRampToValueAtTime(.0001, at + length)
-        source.connect(filter).connect(gain).connect(context.destination); source.start(at, Math.random() * .6); source.stop(at + length + .02)
-        source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect() }
-      }
-      if (cue === 'snip') { burst(now, .07, 3400, 6400, 1.4, .05); burst(now + .055, .018, 5200, 7600, 5, .05) }
-      else if (cue === 'fly') burst(now, .5, 900, 2600, .7, .018)
-      else if (cue === 'take') { burst(now, .06, 420, 180, 1, .07); burst(now + .02, .12, 2600, 1500, .8, .014) }
-      else burst(now, .42, 2400, 900, .7, .018)
-    } catch { /* The picture works without it. */ }
+    // The animation closes the blades seven times along a strip. Accent
+    // only the first closure so the whole cut feels like one gesture.
+    const t = performance.now()
+    const first = cue !== 'snip' || t - this.lastCut > 240
+    if (cue === 'snip') this.lastCut = t
+    if (first) haptic(cue === 'snip' ? 'tap' : 'tick', .45)
+    this.bank.play(cue === 'back' ? 'fly' : cue, first ? .92 : .61, cue === 'back' ? .85 : 1)
   }
 
-  dispose() { const context = this.context; this.context = null; if (context) void context.close().catch(() => {}) }
+  dispose() { this.release() }
 }

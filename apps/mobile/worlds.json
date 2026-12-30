@@ -11,7 +11,19 @@
     { "id": "deep-dive", "focus": 0.53 },
     { "id": "car-teardown", "focus": 0.58, "files": ["/assets/car-teardown/v2/"], "skip": ["/assets/car-teardown/v2/studio.hdr"] },
     { "id": "snowflake", "focus": 0.61 },
-    { "id": "typhoon-eye", "focus": 0.52, "files": ["/assets/typhoon-eye/v1/", "/assets/typhoon-eye/v2/"] },
+    { "id": "typhoon-eye", "focus": 0.52, "files": ["/assets/typhoon-eye/v1/", "/assets/typhoon-eye/v2/"], "skip": [
+      "/assets/typhoon-eye/v1/sound/band.mp3",
+      "/assets/typhoon-eye/v1/sound/burst.mp3",
+      "/assets/typhoon-eye/v1/sound/eye.mp3",
+      "/assets/typhoon-eye/v1/sound/gust.mp3",
+      "/assets/typhoon-eye/v1/sound/high.mp3",
+      "/assets/typhoon-eye/v1/sound/rain.mp3",
+      "/assets/typhoon-eye/v1/sound/sea.mp3",
+      "/assets/typhoon-eye/v1/sound/thunder1.mp3",
+      "/assets/typhoon-eye/v1/sound/thunder2.mp3",
+      "/assets/typhoon-eye/v1/sound/thunder3.mp3",
+      "/assets/typhoon-eye/v1/sound/wall.mp3"
+    ] },
     { "id": "watch-movement", "focus": 0.6, "files": ["/assets/watch-movement/v1/"] },
     { "id": "dougong", "focus": 0.5 }
   ],

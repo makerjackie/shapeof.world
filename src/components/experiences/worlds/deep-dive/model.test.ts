@@ -154,7 +154,8 @@ describe('water pressure and the approach to the bed', () => {
   it('loses the breaking hiss before the low wash', () => {
     const [air, wet, dim, dark] = [0,2,200,1000].map(waterMix)
     expect(air.cutoff).toBeGreaterThan(wet.cutoff*5)
-    expect(air.gain).toBeLessThan(.009)
+    expect(air.gain).toBeLessThan(.25)
+    expect(air.gain).toBeGreaterThan(5 * waterMix(MAX_DEPTH).gain)
     expect(air.gain).toBeGreaterThan(wet.gain)
     expect(wet.gain).toBeGreaterThan(dim.gain)
     expect(dim.gain).toBeGreaterThan(dark.gain)

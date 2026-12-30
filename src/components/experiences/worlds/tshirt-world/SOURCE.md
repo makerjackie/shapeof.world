@@ -25,3 +25,7 @@
 ## English summary
 
 All figures come from one report: Fair Wear Foundation, *Climbing the Ladder to Living Wages*, August 2012, pages 16 to 21 and 27. It is one Fairtrade cotton T-shirt costed in a 2011 pilot in Tirupur, India, sold for €29.00. The country of sale is not named, and it is a single case, not an industry average. Pulling the price tag up is our own assumption that only the shop changes its price. Cloth is cut in proportion to money. The shirt was drawn, simulated and lit for this page; no outside photographs, models or brands were used.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `tshirt-world`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

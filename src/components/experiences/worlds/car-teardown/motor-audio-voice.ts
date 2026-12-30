@@ -105,6 +105,16 @@ export function meshPulsePhase(radians: number, teeth: number) {
 	return (radians * teeth) / TAU
 }
 
+function isPanel(e: Pulse) {
+	return e.kind === 'latch' || e.kind === 'clip' || e.kind === 'notch' || e.kind === 'clunk'
+}
+
+export function panelContacts(f: MotorFrame, p: MotorFrame) {
+	const events: Pulse[] = []
+	mechanismEvents(events, f, p, 0)
+	return events.filter(isPanel)
+}
+
 function mechanismEvents(events: Pulse[], f: MotorFrame, p: MotorFrame, dt: number) {
 	const hit = (kind: PulseName, level: number, at = 0.5) => events.push({ kind, level, at })
 	if (p.view !== f.view) return
@@ -240,7 +250,7 @@ export class MotorVoice {
 		return fresh
 	}
 
-	render(f: MotorFrame, dt: number, left: Float32Array, right: Float32Array) {
+	render(f: MotorFrame, dt: number, left: Float32Array, right: Float32Array, recorded = false) {
 		const p = this.previous ?? f
 		this.previous = f
 		const events = this.clock.between(f, dt)
@@ -268,7 +278,7 @@ export class MotorVoice {
 		const tyre = ((wheel ? 0.88 : axle ? 0.38 : road ? 0.61 : gearbox ? 0.16 : 0) * speed) / Math.pow(f.slowdown, 0.2)
 		const rubbing = f.view === 'brake' || overrun ? clamp(f.pressureBar / 95) * speed * f.padContact : 0
 		const travel = Math.abs(f.explode - p.explode) + Math.abs(f.parts - p.parts)
-		const turn = axle || wheel ? Math.abs(f.steerAngle - p.steerAngle) / 148 : 0
+		const turn = axle || wheel ? Math.abs(f.steerAngle - p.steerAngle) / 36 : 0
 		const movement = f.view === p.view ? clamp((travel + turn) / Math.max(0.001, dt)) : 0
 		// Spreading the simulated stroke over several seconds used to turn
 		// the intake into a loud inhale/exhale. Keep the real valve events
@@ -297,7 +307,9 @@ export class MotorVoice {
 				bump = 0,
 				arc = 0
 			while (next < events.length && events[next].at <= t) {
-				const { kind, level } = events[next++]
+				const event = events[next++]
+				if (recorded && isPanel(event)) continue
+				const { kind, level } = event
 				const v = level * amplitude
 				switch (kind) {
 					case 'spark':
@@ -313,7 +325,7 @@ export class MotorVoice {
 						tick += v * (engine ? 0.7 : 0.2)
 						break
 					case 'mesh':
-						tooth += level
+						tooth += level * (f.rpm ? 1 : 5)
 						break
 					case 'notch':
 						notch += level
@@ -325,17 +337,17 @@ export class MotorVoice {
 						bump += level
 						break
 					case 'pedal':
-						this.pistonAir += level
-						tick += 0.34 * level
-						bump += 0.29 * level
+						this.pistonAir += 2.8 * level
+						tick += .94 * level
+						bump += .81 * level
 						break
 					case 'pad':
 						bump += 0.66 * level
 						tooth += 0.82 * level
 						break
 					case 'latch':
-						bump += 0.54 * level
-						clunk += 0.48 * level
+						bump += 0.68 * level
+						clunk += 0.62 * level
 						break
 					case 'clip':
 						tick += 0.65 * level

@@ -156,8 +156,8 @@ export default {
     },
     {
       label: '大小与颜色', labelEn: 'Scale and color',
-      body: '器官、组织和分子分镜取景，比例随镜头切换。绒毛长约 0.5–1 毫米，红细胞直径约 7–8 微米。部分管道缩短，分子符号单独放大。颜色、亮点数量、流速和拟音便于辨认，不代表剂量、浓度或实录。',
-      bodyEn: 'Scales change from organs to tissues to molecules. Villi are about 0.5–1 mm long and red cells 7–8 µm across. Some tubes are shortened and molecular symbols enlarged separately. Colors, counts, flow and synthesized sounds are illustrative.',
+      body: '器官、组织和分子分镜取景，比例随镜头切换。绒毛长约 0.5–1 毫米，红细胞直径约 7–8 微米。部分管道缩短，分子符号单独放大。颜色、亮点数量、流速和拟音便于辨认，不代表剂量、浓度或实录。拟音由 OpenAI Sound 生成。',
+      bodyEn: 'Scales change from organs to tissues to molecules. Villi are about 0.5–1 mm long and red cells 7–8 µm across. Some tubes are shortened and molecular symbols enlarged separately. Colors, counts, flow and sounds are illustrative. OpenAI Sound generated the effects.',
     },
   ],
   provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },

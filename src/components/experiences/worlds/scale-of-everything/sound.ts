@@ -18,7 +18,7 @@ export class Sound {
   setOn(on: boolean) {
     this.on = on
     if (!on) this.hush()
-    if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.39 : 0, this.context.currentTime, on ? 0.03 : 0.002)
+    if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.5 : 0, this.context.currentTime, on ? 0.03 : 0.002)
   }
   /** Stop page tones already in flight without a discontinuity at the stop button. */
   hush() {

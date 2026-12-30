@@ -1,16 +1,32 @@
-import { SceneAudio } from '~/lib/ambient-audio'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 
-/** Air only while snow is falling. Growing crystals keep their short chime. */
-export class Air extends SceneAudio {
-  update(strength: number) {
-    this.wind(strength === 1 ? .62 : 0, 1450)
+export class Air {
+  private bank = new SoundBank(recordings)
+  private on = false
+  private closed = false
+
+  start() { if (!this.closed) { this.on = true; this.bank.open() } }
+  setOn(on: boolean) {
+    if (on) this.start()
+    else { this.on = false; this.bank.stop() }
   }
+  private falling = false
+  update(strength: number) {
+    this.falling = strength === 1
+    if (this.on) this.bank.bed('air', this.falling ? 1 : 0)
+  }
+  private weather?: { temp: number; wet: number }
 
   chime(temp: number, wet: number) {
-    const c = this.context; if (!c || !this.on || c.state !== 'running') return
-    const step = [0, 2, 4, 7, 9][Math.round(-temp) % 5] + 12 * Math.floor(-temp / 12), f = 659.26 * 2 ** (step / 12), now = c.currentTime, g = c.createGain(), p = c.createStereoPanner(); p.pan.value = (Math.random() - 0.5) * 0.7; g.connect(p).connect(this.master!)
-    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.05 + 0.07 * wet, now + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2)
-    const tones = [1, 2.756, 5.404].map((k, i) => { const o = c.createOscillator(), v = c.createGain(); o.frequency.value = f * k; v.gain.value = [1, 0.22, 0.06][i]; o.connect(v).connect(g); o.start(now); o.stop(now + 2.3 / (i + 1)); return [o, v] as const })
-    tones[0][0].addEventListener('ended', () => { tones.flat().forEach(n => n.disconnect()); g.disconnect(); p.disconnect() })
+    // In the time lapse many consecutive minutes of weather are alike.
+    // Mark a change of conditions, never tick the minute hand.
+    if (!this.falling && this.weather && Math.abs(temp - this.weather.temp) < 2.5 && Math.abs(wet - this.weather.wet) < .33) return
+    this.weather = !this.falling ? { temp, wet } : undefined
+    if (!this.on) return
+    // Preserve the temperature mapping of the illustrative growth cue.
+    const step = [0, 2, 4, 7, 9][Math.round(-temp) % 5] + 12 * Math.floor(-temp / 12)
+    this.bank.play('frost', .78 + .14 * wet, 2 ** (step / 48))
   }
+  dispose() { this.on = false; this.closed = true; this.bank.close() }
 }

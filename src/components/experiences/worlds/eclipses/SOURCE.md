@@ -32,7 +32,7 @@ NASA 用的月亮半径在全食里取得稍小（照顾谷底漏光），所以
 
 - `corona.webp`：日冕和日珥。先编一个太阳磁场，按势场外推，沿几十万条磁力线累加亮度（`tools/corona.py`、`tools/corona2.py`）。不是照片，也不是对 2027 年的预测。
 - `moon-ground.webp`：月面地形，月球北极附近朝地球看（`tools/lunar_ground.py`）。山和大坑来自 NASA 激光测高 [LOLA LDEM_80N_20M](https://imbrium.mit.edu/DATA/LOLA_GDR/POLAR/IMG/LDEM_80N_20M.LBL)，每格 20 米；比它还小的坑是按数量规律添上去的。光画得比真实的高一些、偏右一些，好看清地形。高度数据里有一个错点，画出来像一根针，用旁边的地面盖掉了。
-- 天空、海、山、沙漠、太阳黑子由着色器现算。声音由 `sound.ts` 现场合成，没有录音。
+- 天空、海、山、沙漠、太阳黑子由着色器现算。`sound.ts` 随遮蔽程度调节海岸浪声，全食出入点各响一声。
 
 ## 示意
 
@@ -45,3 +45,7 @@ NASA 用的月亮半径在全食里取得稍小（照顾谷底漏光），所以
 
 - [NASA 月相表](https://eclipse.gsfc.nasa.gov/phase/phases2001.html)列出 2027 年 13 次新月、2028 年 13 次满月。[日食十年表](https://eclipse.gsfc.nasa.gov/SEdecade/SEdecade2021.html)中 2027 年 2 月 6 日日环食、8 月 2 日日全食，分别在第 2 和第 8 次新月。[月食十年表](https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html)中 2028 年 1 月 12 日和 7 月 6 日是月偏食，12 月 31 日是月全食。日期取世界时。
 - [NASA 对月球轨道的说明](https://eclipse.gsfc.nasa.gov/SEhelp/moonorbit.html)给出轨道相对黄道面约 5.1° 的倾角。「放平试试」是几何假设。沿用 2027 年每次新月的顺序、月地距离和黄经，把月球黄纬设成 0 后重新算影锥，13 次都能碰到地球。两幅图以真实轨道每次最近接近的时刻为显示和计数分界。测试见 `tilt.test.ts`。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `eclipses`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

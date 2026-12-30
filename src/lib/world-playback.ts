@@ -104,7 +104,17 @@ function audioBlocked(): boolean {
   return paused || muted || audioHolds.size > 0
 }
 
+// A suspended Web Audio clock also freezes scheduled one-shots. Cancel
+// those immediately so they cannot play on return from a pause or pagehide.
+const audioListeners = new Set<(blocked: boolean) => void>()
+export function subscribeWorldAudio(listener: (blocked: boolean) => void) {
+  audioListeners.add(listener)
+  listener(audioBlocked())
+  return () => { audioListeners.delete(listener) }
+}
+
 function synchronizeAudio() {
+  for (const listener of audioListeners) listener(audioBlocked())
   for (const context of trackedAudioContexts) {
     void context.synchronizePlayback().catch(() => {})
   }
@@ -385,6 +395,7 @@ export function resetWorldPlaybackForTests(): void {
   paused = false
   muted = false
   audioHolds.clear()
+  audioListeners.clear()
   nextFrameId = 1
   pauseListeners.clear()
   resumeListeners.clear()

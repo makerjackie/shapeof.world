@@ -15,6 +15,7 @@ import type { ExperienceControls } from '~/components/ExperienceShell'
 import { touchWords } from '~/lib/app-bridge'
 import { useRegisterExperienceCapabilities } from '../ExperienceCapabilities'
 import { Action, Slider, WorldTitle } from '../world-ui'
+import { useWorldCue } from './feedback'
 import './world-kit.css'
 
 export { Action, Slider, WorldTitle }
@@ -52,10 +53,14 @@ export function ModeBar<Id extends string>({ label, modes, value, onChange }: {
   value: Id
   onChange: (id: Id) => void
 }) {
+  const cue = useWorldCue()
   return (
     <nav className="wk-modes wk-glass" aria-label={label} data-experience-overlay="true">
       {modes.map(({ id, label: name, icon: Glyph }) => (
-        <button key={id} type="button" aria-current={id === value ? 'page' : undefined} onClick={() => onChange(id)}>
+        <button key={id} type="button" aria-current={id === value ? 'page' : undefined} onClick={() => {
+          if (id !== value) cue('next')
+          onChange(id)
+        }}>
           <Glyph aria-hidden="true" /><span>{name}</span>
         </button>
       ))}

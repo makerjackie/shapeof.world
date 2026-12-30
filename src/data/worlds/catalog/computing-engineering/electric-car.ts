@@ -65,8 +65,8 @@ export default {
     },
     {
       label:'一辆示意车', labelEn:'The model car',
-      body:'这是一辆虚构的单电机后驱家用车，长 4.8 米，轴距 2.9 米。整备质量 1,870 千克，另计驾驶员 75 千克，每只箱子 18 千克。电池标称 75.1 千瓦时，电机峰值 180 千瓦。所有造型、结构、声音与灯光均为原创。数值用于比较条件变化，不代表特定车型。',
-      bodyEn:'A fictional single-motor, rear-wheel-drive car, 4.8 m long with a 2.9 m wheelbase. Its 1,870 kg kerb mass excludes a 75 kg driver and 18 kg per case. The pack is rated at 75.1 kWh and peak motor power is 180 kW. The design and sounds are original. Results illustrate comparisons for this model only.',
+      body:'这是一辆虚构的单电机后驱家用车，长 4.8 米，轴距 2.9 米。整备质量 1,870 千克，另计驾驶员 75 千克，每只箱子 18 千克。电池标称 75.1 千瓦时，电机峰值 180 千瓦。造型、结构与灯光均为原创。电机声音随转速计算，路面和拆装拟音由 OpenAI Sound 生成。数值用于比较条件变化，不代表特定车型。',
+      bodyEn:'A fictional single-motor, rear-wheel-drive car, 4.8 m long with a 2.9 m wheelbase. Its 1,870 kg kerb mass excludes a 75 kg driver and 18 kg per case. The pack is rated at 75.1 kWh and peak motor power is 180 kW. The original motor sound follows the shaft speed. OpenAI Sound generated the road and assembly cues. Results illustrate comparisons for this model only.',
     },
     {
       label:'亲手试一试',labelEn:'Try it yourself',

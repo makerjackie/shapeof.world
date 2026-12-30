@@ -1,3 +1,4 @@
+import { useWorldCue } from '~/components/experiences/world-kit/feedback'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowRight, ArrowsSplit, CalendarBlank, Crosshair, Drop, HandPointing, Pause, Play, PuzzlePiece, UsersThree, Wind } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -50,7 +51,12 @@ export function ImmuneBattle({ controls }: { controls: ExperienceControls }) {
   const restart = (run: Run) => { control.current.later = () => control.current.node?.begin(run, 'search') }
   const hold = () => { control.current.paused = !paused; setPaused(!paused) }
   const look = (id: ShapeView) => { setView(id); control.current.view = id }
-  const pick = (id: Receptor) => { setReceptor(id); control.current.shapes?.pick(id) }
+  const cue = useWorldCue()
+  const pick = (id: Receptor) => {
+    if (id === 'flu' && id !== receptor) cue('correct')
+    setReceptor(id)
+    control.current.shapes?.pick(id)
+  }
   const send = () => { const now = control.current.airway; if (now) { now.state.killers = 8; setHelpers(8) } }
   const again = () => { const now = control.current.airway; if (now) { now.state.killers = 1; setHelpers(1); control.current.later = () => now.reset() } }
   const day = (value: number) => { const now = control.current.airway; if (now) Object.assign(now.state, { day: value, playing: false }); setPlaying(false) }

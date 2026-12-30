@@ -73,7 +73,7 @@ export async function readPublished(address, expected) {
   const response = await fetch(PUBLISHED + address)
   if (!response.ok) throw new Error(`${address}: HTTP ${response.status}`)
   const data = Buffer.from(await response.arrayBuffer())
-  if (data.length !== expected.bytes || sha256(data) !== expected.sha256) throw new Error(`${address} differs from files.lock.json`)
+  if (data.length !== expected.bytes || sha256(data) !== expected.sha256) throw new Error(`${address} differs from its expected size or SHA-256`)
   const saved = path.join(cache, address.replace(/^\/assets\//u, ''))
   await mkdir(path.dirname(saved), { recursive: true })
   await writeFile(saved, data)
@@ -86,4 +86,19 @@ export function filesOf(world, lock) {
     if (!own.length) throw new Error(`files.lock.json has nothing in ${folder}; run: pnpm runtime --lock`)
     return own
   })
+}
+
+/** Only URL-addressed sounds need copying. Vite includes every imported clip.
+ * A scene can have a sound bed even when it has no texture/model folders. */
+export function runtimeFiles(world, lock, sounds) {
+  const files = new Map(filesOf(world, lock).map((address) => [address, lock[address]]))
+  for (const { file, bytes, sha256 } of Object.values(sounds.worlds[world.id] ?? {})) {
+    if (!file.startsWith('public/')) continue
+    const address = file.slice('public'.length)
+    if (!address.startsWith(`/assets/${world.id}/`) || address.includes('..') || !address.endsWith('.m4a') ||
+        !Number.isInteger(bytes) || !/^[0-9a-f]{64}$/u.test(sha256)) throw new Error(`Invalid sound: ${file}`)
+    files.set(address, { bytes, sha256 })
+  }
+  for (const address of world.skip ?? []) files.delete(address)
+  return files
 }

@@ -25,11 +25,7 @@
 - 各地 6600 万年前的坐标：GPlates Web Service，PALEOMAP 模型。墨西哥湾那一点挪到了古地图的海岸线上。
 - `assets/triceratops.bin`、`triceratops-skin.webp`、`triceratops-form.webp`：「Triceratops dinosaur」，作者 wojciechmiedziocha，**CC BY 4.0**（可商用、可改动，必须署名），https://sketchfab.com/3d-models/triceratops-dinosaur-87527079bad44917ab1b98a456b46c7e 。2026-12-29 在原页面和模型文件里各核对过一次许可。源文件 sha256 `4ba06e329788e30c166b22edb1a92f68c6220aafa891d7fbdaca577e34c49460`，不入库。生成脚本 `scripts/last-day/build-triceratops.mjs`。改动：转向、压缩、贴图缩到 1024，眼睛换成代码画的，加了细鳞、泥和光照，头和下巴可以转动。
 - `assets/*.glb`：Quaternius「Animated Dinosaur Bundle」，**CC0**，https://poly.pizza/bundle/Animated-Dinosaur-Bundle-SmoLdBLO2K 。只留走和跑两个动作，Meshopt 压缩，换了颜色。
-- `assets/*.mp3`：八条音效由即梦 Seed Audio 1.5 生成（2026-12-23），不是实地录音，不随本仓的内容许可再授权。压成 64 kbps；石雨滤掉低频，河边那条截短。低沉的隆隆声和撞击第一下由代码合成。
-- 其余（陨石、云、火球、地貌、植物、天空）都由代码生成。
-
-## 示意的地方
-
+- 同一段地面环境声包含水边和地动两个声道，河岸和地震按地点、时间改变。入射声从模型的 100 公里大气边界开始，使用上表的速度和角度。
 - 所有声音都是示意。太空里没有声音，「传遍全球」没有场景底声。恐龙怎么叫没有人知道，这里按「闭着嘴低鸣」来做。巨响的早晚按压力波，大小和音色是编的；印度离得太远，不放。
 - 云、火球、尘柱、天空红光的外形；热脉冲强度有争论，不给数字。
 - 四个地点的地貌和植物；墨西哥湾、欧洲、印度的恐龙是通用模型，用迷惑龙代表蜥脚类，用副栉龙代表鸭嘴龙类。
@@ -40,3 +36,7 @@
 - 撞击时刻假设为当地傍晚，所以欧洲和印度是夜里；月亮是为了看得清加的。
 - 古地图上没有画北美残留的内海，因为当时的范围不确定。
 - 「假如天没黑」是设想的对照，不是研究结果。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `last-day`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

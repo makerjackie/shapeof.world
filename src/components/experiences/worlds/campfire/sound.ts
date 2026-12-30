@@ -1,3 +1,6 @@
+import { haptic } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 import { FireAudio } from './engine/audio/engine.js'
 import { FireAudioEngine, LIVE_FIRE, LiveMaster } from './engine/audio/fire-dsp.js'
 
@@ -14,7 +17,7 @@ type Voice = {
 }
 
 /** Local, non-secure origins may lack AudioWorklet. Schedule the same
- * synthesizer and peak limiter into short stereo buffers. No sound files. */
+ * spark event clock in short buffers. Only the recordings feed the speakers. */
 class BufferedFire implements Voice {
   private readonly dsp: FireAudioEngine
   private readonly limiter: LiveMaster
@@ -86,7 +89,14 @@ class BufferedFire implements Voice {
   }
 }
 
+export function coalLevel({ intensity, wind = 0, camDist }: Mix) {
+  const fuel = Math.min(1.75, Math.max(0, (intensity - .08) / .92))
+  const near = Math.min(1.25, (2.2 / Math.max(.5, camDist)) ** .34)
+  return { level: fuel * near * (1 + .56 * wind), hz: 7500 + fuel * 4900 }
+}
+
 export class FireSound {
+  private bank = new SoundBank(recordings)
   private voice?: Voice
   private context?: AudioContext
   private pending?: Promise<void>
@@ -121,7 +131,11 @@ export class FireSound {
     const ctx = this.context
     if (!ctx || this.disposed || ctx.state === 'closed') return
     const active = this.wanted && !this.blocked
-    this.voice?.setVolume(active ? .38 : 0)
+    this.voice?.setVolume(0)
+    if (active) {
+      this.bank.open(ctx)
+      this.updateBed()
+    } else this.bank.stop()
     if (active) {
       // Muting does not freeze the simulation. Resume on the current wind and
       // power without replaying a derivative spike from the previous view.
@@ -160,53 +174,35 @@ export class FireSound {
     this.sync()
   }
 
+  private updateBed() {
+    const { level, hz } = coalLevel(this.latest)
+    this.bank.bed('coals', level, 1, hz)
+  }
   update(mix: Mix) {
     this.latest = mix
-    if (this.audible) this.voice?.update(mix)
+    if (this.audible) { this.updateBed(); this.voice?.update(mix) }
   }
 
   cue(type: Cue['type'], strength: number) {
-    if (this.audible) this.voice?.trigger({ type, strength })
+    if (type === 'log-shift') haptic('tap', strength)
+    if (type === 'ignite') haptic('tick', strength)
+    if (!this.audible) return
+    this.voice?.trigger({ type, strength })
+    this.bank.play(type === 'log-shift' ? 'log' : 'catch', .66 + .35 * strength)
   }
 
-  /** Water on hot coals: bright noise that dies away. */
   hiss() {
-    const ctx = this.context
-    if (!this.audible || !ctx) return
-    const long = 3.4, buffer = ctx.createBuffer(1,Math.round(long*ctx.sampleRate),ctx.sampleRate), data = buffer.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random()*2-1)*(.75+.25*Math.random())
-    const source = ctx.createBufferSource(), high = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), gain = ctx.createGain()
-    source.buffer = buffer
-    high.type = 'highpass'; high.frequency.value = 1900
-    low.type = 'lowpass'; low.frequency.setValueAtTime(9500,ctx.currentTime)
-    low.frequency.exponentialRampToValueAtTime(3200,ctx.currentTime+long)
-    gain.gain.setValueAtTime(.0001,ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(.097,ctx.currentTime+.28)
-    gain.gain.exponentialRampToValueAtTime(.0004,ctx.currentTime+long)
-    source.connect(high).connect(low).connect(gain).connect(ctx.destination)
-    source.start()
-    source.onended = () => gain.disconnect()
+    haptic('tap', .5)
+    if (this.audible) this.bank.play('steam', 1, 1, 0, 'event')
   }
 
-  /** The steel cover touching the ground, or lifting off it. */
   clang(down: boolean) {
-    const ctx = this.context
-    if (!this.audible || !ctx) return
-    const at = ctx.currentTime+(down ? .72 : 0), level = down ? .061 : .043
-    for (const [frequency, strength, seconds] of [[212,1,.9],[547,.6,.62],[934,.35,.42],[1478,.2,.26]] as const) {
-      const tone = ctx.createOscillator(), gain = ctx.createGain()
-      tone.frequency.value = frequency
-      gain.gain.setValueAtTime(.0001,at)
-      gain.gain.exponentialRampToValueAtTime(level*strength,at+.006)
-      gain.gain.exponentialRampToValueAtTime(.0001,at+seconds)
-      tone.connect(gain).connect(ctx.destination)
-      tone.start(at)
-      tone.stop(at+seconds)
-      tone.onended = () => gain.disconnect()
-    }
+    haptic('tap', down ? .7 : .46)
+    if (this.audible) this.bank.play('lid', down ? .96 : .82, down ? .92 : 1.08, down ? .72 : 0)
   }
 
   dispose() {
+    this.bank.close()
     this.disposed = true
     this.wanted = false
     this.voice?.dispose()

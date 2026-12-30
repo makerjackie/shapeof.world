@@ -29,4 +29,8 @@
 
 ## 画面、声音与许可
 
-货架、包装、标签、冷库、声音都是为本作写的程序化内容，没有用第三方图片、商标、模型或录音。依赖 Three.js、React、Phosphor Icons（MIT）。
+货架、包装、标签、冷库都是为本作写的程序化内容，没有用第三方图片、商标、模型或录音。依赖 Three.js、React、Phosphor Icons（MIT）。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `supermarket`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

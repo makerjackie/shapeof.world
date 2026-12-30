@@ -1,4 +1,6 @@
-/** Small sounds made on the spot, no recordings: a ringing phone, a knock on glass, glass breaking, parts raining on stone. */
+import { haptic } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 import { useEffect, useRef } from 'react'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
@@ -8,7 +10,7 @@ import { heapAt, type Live } from './model'
 export class Knocks {
   private c: AudioContext | null = null
   private out: GainNode | null = null
-  private noise: AudioBuffer | null = null
+  private bank = new SoundBank(recordings, {}, 2)
   private on = false
   private closed = false
   private had: Heard = { ring: false, tap: 0, crack: 0, fall: 0, pull: 0 }
@@ -16,7 +18,7 @@ export class Knocks {
   private lastTap = 0
   private lastStep = ''
   private ratchet = 0
-  private lastClick = 0
+  private lastClick = -1
   private lastWeight = 0
   private lastCount = 0
   private pulled = false
@@ -41,13 +43,15 @@ export class Knocks {
       source.stop()
       release()
     }
+    this.bank.stop()
     this.nextRing = 0
   }
 
   /** Browsers allow sound only after a tap or a key, so this is called from one. */
   start() {
     if (this.closed || typeof window === 'undefined' || !window.AudioContext) return
-    if (!this.c) { const c = this.c = new window.AudioContext(); this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(c.destination); const b = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }
+    if (!this.c) { const c = this.c = new window.AudioContext(); this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(c.destination) }
+    this.bank.open(this.c)
     // A preceding suspend may still be in flight, even if state says running.
     if (!this.on || this.c.state !== 'running') void this.c.resume().catch(() => {})
     this.setOn(true)
@@ -70,28 +74,26 @@ export class Knocks {
   private note(f: number, at: number, long: number, much: number, type: OscillatorType = 'sine') {
     const c = this.c!, o = c.createOscillator(), g = c.createGain()
     o.type = type; o.frequency.value = f
-    g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(much, at + .006)
+    g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(Math.min(.56, .097 + 2.92 * much), at + .006)
+    g.gain.exponentialRampToValueAtTime(much, at + long * .46)
     g.gain.exponentialRampToValueAtTime(.0001, at + long)
     o.connect(g).connect(this.out!)
     this.track(o, g)
     o.start(at); o.stop(at + long + .02)
   }
-  private hiss(at: number, long: number, much: number, freq: number, q: number) {
-    const c = this.c!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain()
-    s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q
-    g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(much, at + .002); g.gain.exponentialRampToValueAtTime(.0001, at + long)
-    s.connect(f).connect(g).connect(this.out!)
-    this.track(s, f, g)
-    s.start(at, Math.random() * .4, long)
-  }
   /** Compares what happened on the phone with last time and plays the difference. */
   follow(now: Heard, l: Live) {
     const was = this.had, c = this.c
     this.had = { ...now }
-    if (!c || !this.on || c.state !== 'running') return
-    const t = c.currentTime + 0.01
+    const canPlay = !!c && this.on && c.state === 'running'
+    const t = c?.currentTime ?? performance.now() * .001
     const resumed = this.resumeQuietly
     this.resumeQuietly = false
+    const hit = (kind: keyof typeof recordings, level = 1, rate = 1) => {
+      if (resumed) return
+      haptic(kind === 'part' ? 'tick' : 'tap', kind === 'break' ? .72 : .34)
+      if (canPlay) this.bank.play(kind, level, rate)
+    }
     const mode = l.mode === 'open' ? l.part ?? 'open' : l.mode === 'pull' ? 'pull-' + l.pull : l.mode === 'rock' ? l.rock : 'weigh'
     const wind = l.mode === 'rock', level = l.af === 'out' || l.seat < 1 ? 0 : l.part ? l.drive : l.apart
     const pile = wind ? l.ore : l.mode === 'weigh' ? heapAt(l.walk) : -1
@@ -101,10 +103,7 @@ export class Knocks {
       this.autofocus = l.af
     }
     if (mode !== this.lastStep) {
-      if (!resumed && this.lastStep) {
-        this.hiss(t, .15, .28, wind ? 520 : 1700, .85)
-        this.note(wind ? 130 : 840, t, .11, .075, 'triangle')
-      }
+      if (this.lastStep && !now.ring && now.crack === was.crack && now.fall === was.fall) hit(wind || l.mode === 'weigh' ? 'pan' : 'part', .93)
       this.lastStep = mode; this.ratchet = Math.round(level * 15)
       this.lastWeight = pile; this.lastCount = l.phones
       this.pulled = false
@@ -118,39 +117,39 @@ export class Knocks {
       this.lastWeight = pile
       this.lastCount = l.phones
     }
-    if (l.mode === 'open' && notch !== this.ratchet && t > this.lastClick + .044) {
+    if (l.mode === 'open' && notch !== this.ratchet && t > this.lastClick + .15) {
       const end = notch === 0 || notch === 15
-      this.hiss(t, end ? .079 : .039, end ? .31 : .24, l.part === 'camera' ? 3400 : 2240, 1.3)
-      this.note(end ? 285 : 580 + notch * 14, t, end ? .17 : .05, end ? .11 : .082, 'triangle')
+      hit(end ? 'shell' : 'part', end ? 1 : .92, .9 + notch * .013)
       this.ratchet = notch; this.lastClick = t
     }
     if (l.mode === 'pull') {
-      if (!l.gone && this.pulled) { this.hiss(t, .26, .35, 900, 1.3); this.note(410, t + .16, .12, .08) }
+      if (!l.gone && this.pulled) hit('shell')
       this.pulled = l.gone
     }
-    if (pile >= 0) {
-      const k = pile
-      if (k !== this.lastWeight || Math.abs(l.phones - this.lastCount) >= 5) {
-        for (let i = 0; i < 4; i++) {
-          const at = t + Math.random() * .067
-          this.hiss(at, .052, .23, wind ? 275 + Math.random() * 430 : 1460 + k * 89, 1.25)
-        }
-        this.note(wind ? 164 : 965 + k * 54, t, wind ? .12 : .22, .089, 'triangle')
-        this.lastWeight = k; this.lastCount = l.phones
-      }
+    if (changedPile) {
+      hit('pan', .96, wind ? .78 : 1)
+      this.lastWeight = pile
+      this.lastCount = l.phones
     }
     const pull = l.mode === 'pull' ? l.pull : null
-    if (pull === 'nd' && now.ring && !l.gone && t > this.nextRing) { this.nextRing = t + 0.52; [659.25, 830.6, 987.77].forEach((f, i) => this.note(f, t + i * 0.085, 0.42, 0.11)); this.note(152, t, 0.30, 0.10, 'sawtooth') }
-    if (resumed) return
-    if ((pull === 'k' || pull === 'in' || l.part === 'touch') && now.tap > was.tap && t > this.lastTap + 0.05) { this.lastTap = t; if (now.tap - was.tap >= 3) { this.note(1850, t, 0.10, 0.16); this.hiss(t, 0.05, 0.5, 3200, 2) } else this.note(1200, t, 0.05, 0.089) }
-    if (pull === 'k' && now.crack > was.crack) { this.hiss(t, 0.22, .76, 4200, 0.6); for (let i = 0; i < 14; i++) this.note(2400 + Math.random() * 4600, t + 0.02 + Math.random() ** 2 * 0.7, 0.10 + Math.random() * 0.2, 0.04) }
-    if (pull === 'sn' && now.fall > was.fall) for (let i = 0; i < 9; i++) this.note(1700 + Math.random() * 3800, t + 0.5 + Math.random() * 1.6, 0.05, 0.063)
-    if (pull && now.pull > was.pull) { for (let i = 0; i < 7; i++) this.note(520 * 1.1225 ** (i * 2), t + i * 0.12, 0.5, 0.022) }
+    if (canPlay && pull === 'nd' && now.ring && !l.gone && c.currentTime > this.nextRing) {
+      const start = c.currentTime + .007
+      this.nextRing = start + .52
+      ;[659.25, 830.6, 987.77].forEach((f, i) => this.note(f, start + i * .085, .42, .073))
+      this.note(152, start, .30, .06, 'sawtooth')
+    }
+    if (pull === 'k' && now.crack > was.crack) hit('break')
+    else if (pull === 'sn' && now.fall > was.fall) hit('pan', 1, 1.08)
+    else if ((pull === 'k' || pull === 'in' || l.part === 'touch') && now.tap > was.tap && t > this.lastTap + .05) {
+      this.lastTap = t
+      hit('shell')
+    } else if (pull && now.pull > was.pull) hit('part')
   }
   dispose() {
     if (this.closed) return
     this.closed = true; this.on = false
     this.quiet()
+    this.bank.close()
     this.out?.disconnect()
     void this.c?.close().catch(() => {})
     this.c = null

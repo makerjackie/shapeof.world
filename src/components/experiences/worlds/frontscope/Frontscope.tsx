@@ -1,3 +1,4 @@
+import { useWorldCue } from '~/components/experiences/world-kit/feedback'
 import './styles/frontscope.css'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
@@ -40,6 +41,7 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
   const handle = useRef<HTMLDivElement>(null), tag = useRef<HTMLDivElement>(null), cold = useRef<HTMLParagraphElement>(null), warm = useRef<HTMLParagraphElement>(null), note = useRef<HTMLParagraphElement>(null)
   const [step, setStep] = useState<StepId>(() => readOption(incoming, 'step', STEPS, 'open'))
   const [done, setDone] = useState<Partial<Record<StepId, boolean>>>(() => ({ [step]: readBoolean(incoming, 'done', false) }))
+  const cue = useWorldCue()
   const [answer, setAnswer] = useState<Kind | null>(() => step === 'guess' && readBoolean(incoming, 'done', false) ? 'warm' : null)
   const [failed, setFailed] = useState(false)
   /** Where the front is: kilometres in the side view, a share of the time at the window. */
@@ -171,7 +173,10 @@ export function Frontscope({ controls }: { controls: ExperienceControls }) {
       <WorldTitle key={step} opening={step === 'open'} title={words[step].title} text={words[step].text} />
 
       {step === 'guess' && !answer && <div className="fs-choice" role="group" aria-label={tx('来的是哪一种')} data-experience-overlay="true">
-        {(['cold', 'warm'] as const).map(id => <button key={id} type="button" className="wk-glass" onClick={() => choose(id)}><Mark kind={id} />{tx(id === 'cold' ? '冷锋' : '暖锋')}</button>)}
+        {(['cold', 'warm'] as const).map(id => <button key={id} type="button" className="wk-glass" onClick={() => {
+          if (id === 'warm') cue('correct')
+          choose(id)
+        }}><Mark kind={id} />{tx(id === 'cold' ? '冷锋' : '暖锋')}</button>)}
       </div>}
       {window_ && free && <Transport label={tx('时间')} value={at} start={tx('时间')} readout={when} onChange={value => { halt(); sound.current?.start(); move(step, value) }} />}
 

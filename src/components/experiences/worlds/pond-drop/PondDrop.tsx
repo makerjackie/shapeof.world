@@ -1,3 +1,6 @@
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, ArrowsIn, ArrowsOut, Drop, HandPointing, GearSix, Pause, Pill, Play, Sun, Waves } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -41,10 +44,15 @@ export function PondDrop({ controls }: { controls: ExperienceControls }) {
   const place = !still ? null : station === 'paramecium' ? (reading.inside ? 'chloroplast' : reading.visit) : station === 'bacterium' || station === 'motor' ? station : null
   useEffect(() => setPicked(null), [place])
 
+  const sounds = useWorldSounds(recordings)
   const go = useCallback((id: StationId, seconds?: number) => {
+    if (lens.current.zoom < .1 && id !== 'drop') {
+      haptic('tick', .28)
+      sounds.play('surface')
+    }
     setPicked(null)
     travel(lens.current, stations.findIndex(item => item.id === id), seconds)
-  }, [])
+  }, [sounds])
   const hold = () => {
     lens.current.paused = !paused
     setPaused(!paused)

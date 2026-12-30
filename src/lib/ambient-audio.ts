@@ -105,7 +105,7 @@ export function airSamples(rate: number, length: number, seed: number, cutoff = 
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
     high += fast * (seed / 2147483648 - 1 - high)
     low += slow * (high - low)
-    values[i] = (high - low) * .016 * Math.min(1, i / 8, (length - 1 - i) / 8)
+    values[i] = (high - low) * .16 * Math.min(1, i / 8, (length - 1 - i) / 8)
   }
   values[0] = values[length - 1] = 0
   return values

@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Ray, Vector3, Mesh, MeshBasicMaterial, PerspectiveCamera, BufferAttribute, BufferGeometry } from 'three'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { background, sampleRate, spaceFor } from './atmosphere'
+import { SoundBank } from '~/lib/sound-bank'
+import { WoodSound } from './sound'
+import { recordings } from './recordings'
 import {
 	kit,
 	maxSlip,
@@ -370,29 +372,24 @@ describe('seven views of SY5-W2', () => {
 			expect(Math.abs(state.set)).toBeLessThan(0.18 * maxSlip)
 		}
 	})
-	it('keeps the room and rain below the impacts, without a scheduled clapper', () => {
-		const room = background('shop')
-		for (const scene of ['turn', 'reach', 'tower'] as const) {
-			const sound = background(spaceFor(scene))
-			const peak = sound.reduce((m, x) => Math.max(m, Math.abs(x)), 0)
-			expect(peak).toBeGreaterThan(0.001)
-			expect(peak).toBeLessThan(scene === 'reach' ? 0.016 : 0.009)
-			if (scene === 'tower') expect(sound.every((v, i) => v === room[i])).toBe(true)
-			expect(sound.length).toBe(sampleRate * 18)
-			expect(sound.every(Number.isFinite)).toBe(true)
-		}
-	})
 })
 
 describe('the workshop', () => {
-	it('keeps an even room tone, with no swells that could pass for breathing', () => {
-		const sound = background('shop')
-		const step = sampleRate / 4
-		const levels = Array.from({ length: sound.length / step - 2 }, (_, i) => {
-			const part = sound.subarray((i + 1) * step, (i + 2) * step)
-			return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length)
-		})
-		expect(Math.max(...levels) / Math.min(...levels)).toBeLessThan(2)
+	it('keeps one open-window recording with no scheduled planing or clapper pulses', () => {
+		const bed = vi.spyOn(SoundBank.prototype, 'bed')
+		const hit = vi.spyOn(SoundBank.prototype, 'play')
+		const room = new WoodSound()
+		try {
+			for (const chapter of ['turn', 'reach', 'tower'] as const) room.enter(chapter)
+			expect(bed.mock.calls.map(([key]) => key)).toEqual(['room', 'room', 'room'])
+			expect(hit).not.toHaveBeenCalled()
+			expect(recordings.room.cut[1] - recordings.room.cut[0]).toBeGreaterThan(28)
+			expect(Object.keys(recordings).sort()).toEqual(['bell', 'room', 'seat'])
+		} finally {
+			room.close()
+			bed.mockRestore()
+			hit.mockRestore()
+		}
 	})
 })
 

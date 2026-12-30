@@ -182,7 +182,7 @@ export function NightSky({ controls }: { controls: ExperienceControls }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     marks = useRef<HTMLCanvasElement>(null)
   const scene = useRef<Scene | null>(null)
-  useAmbience(canvas, s.step !== 'free' || s.sunAlt < 0)
+  useAmbience(s.step !== 'free' || s.sunAlt < 0, s.step === 'lights' ? s.fraction === 0 : null)
   useShareCapture(useCallback(() => scene.current?.snapshot() ?? null, []))
   const birthday = s.step === 'free' && s.free.visit === 'birth'
   const birthPlace = birthday ? (en ? s.free.site.en || tx(s.free.site.zh) : s.free.site.zh) : ''

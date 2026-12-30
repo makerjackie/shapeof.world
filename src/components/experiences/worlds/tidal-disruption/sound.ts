@@ -79,7 +79,7 @@ export class TideSound {
     if (t - this.last < .05) return
     this.last = t
     const { depth, spray, disc, speed } = tideLevels(n, suns)
-    this.volume.gain.setTargetAtTime(spray || disc ? .0215 : 0, t, .09)
+    this.volume.gain.setTargetAtTime(spray || disc ? .26 + .09 * depth : 0, t, .09)
     this.field.playbackRate.setTargetAtTime(speed, t, .2)
     const hz = [186 + 144 * depth, 280 + 1200 * spray, 720 + 1800 * disc]
     const levels = [.77 * depth, .36 * spray, .32 * disc]

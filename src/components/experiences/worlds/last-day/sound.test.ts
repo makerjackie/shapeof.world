@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
-import { arrivals, PLACE_IDS } from './model'
+import { AIR_SECONDS, arrivals, PLACE_IDS } from './model'
 import { cues, levels, type Hearing } from './sound'
-import { along, FALL, FALL_SECONDS, whereIs } from './timeline'
+import { FALL, FALL_SECONDS, whereIs } from './timeline'
+import { recordings } from './recordings'
 
 const hear = (over: Partial<Hearing>) => levels({ mode: 'stand', opening: false, playing: true, layer: 'rock', place: 'tanis', clear: false, u: .5, value: 0, ...over })
 it('is silent on the opening picture', () => { expect(Object.values(hear({ mode: 'fall', opening: true, value: 5 })).every(v => v === 0)).toBe(true) })
@@ -31,7 +32,11 @@ it('has no permanent low rumble before the waves arrive or when the crater settl
 it('plays the boom when the pressure wave arrives, and not in India', () => {
   for (const place of PLACE_IDS) expect(cues('stand', place).find(c => c.shot === 'impact')?.at).toBe(place === 'india' ? undefined : arrivals(place).find(a => a.id === 'boom')!.at)
 })
-it('starts the roar so that it peaks at the impact', () => {
+it('starts at atmospheric entry and covers the remaining time to impact', () => {
   const [roar, blow] = cues('fall', 'tanis'); expect(blow.at).toBe(0)
-  expect((whereIs(FALL, 0) - whereIs(FALL, roar.at)) * FALL_SECONDS).toBeCloseTo(7.2, 1); expect(along(FALL, 0)).toBeLessThan(roar.at)
+  expect(roar.at).toBe(-AIR_SECONDS)
+  const [start, end] = recordings.entry.cut
+  const timeInAir = (whereIs(FALL, 0) - whereIs(FALL, roar.at)) * FALL_SECONDS
+  expect(timeInAir).toBeGreaterThan(3)
+  expect(end - start).toBeGreaterThan(timeInAir)
 })

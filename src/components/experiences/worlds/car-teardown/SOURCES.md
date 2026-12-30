@@ -55,7 +55,7 @@ The first cutaway shows cylinder one with one intake and one exhaust valve for v
 
 Giving gas changes the prescribed engine speed. The road experiments have their own initial conditions. The wheel cutaway uses the wheel centre as a moving reference frame. Its tread and road are tied to the same distance by the no-slip constraint. Forward friction is shown for a driving wheel under traction. The exploded view changes spacing for visibility. It keeps parts in phase while separated, and follows no service sequence.
 
-Web Audio schedules ignition and valve impulses against the same angular clock. A resonant exhaust, mechanical noise, gear mesh, rolling and brake sounds respond to their respective controls. Slow motion separates the impulses while retaining their short attack. These sounds are synthesized for the exhibit. No car recording or music plays. Sound levels, radiation and microphone position are illustrative.
+Web Audio schedules ignition and valve impulses against the same angular clock. A resonant exhaust, mechanical noise, gear mesh, rolling and brake sounds respond to their respective controls. Slow motion separates the impulses while retaining their short attack. Panel fasteners and gear detents use OpenAI Sound cues at their travel limits. Engine frequency and valve timing follow the model. Sound levels, radiation and microphone position are illustrative.
 
 ## Part cards
 
@@ -118,3 +118,7 @@ The project already hosts its files under `/assets/car-teardown/v2/`. The Worker
 For a self-contained local preview, mirror the files listed in [assets.sha256](assets.sha256) under the Git-ignored `public/assets/car-teardown/v2/` and check the digests from there. Alternatively, point `VITE_CAR_ASSET_BASE` at a versioned directory. Asset preparation scripts live in [tools](tools/). The model binaries stay out of Git.
 
 The English route is `/car-teardown` and the Chinese route is `/zh/car-teardown`. Running share links start the selected experiment with its settings. Paused links additionally store the pose and instrument readings. [Chinese notes and further primary references](SOURCE.md).
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `car-teardown`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

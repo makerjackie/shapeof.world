@@ -1,3 +1,4 @@
+import { useWorldCue } from '~/components/experiences/world-kit/feedback'
 import { useRef, useState, type CSSProperties } from 'react'
 import { ArrowCounterClockwise, ArrowLeft, Barcode, CircleHalf, GridNine, Lightbulb, Plug, Power, Shuffle, Star } from '@phosphor-icons/react'
 import { useIncomingShareState, useShareableState } from '~/components/experiences/useShareableState'
@@ -29,6 +30,7 @@ export function SpectrumLab({ onBrowse, fresh, from }: {
   })
   const { gas, rack, lit, target, comparison } = inspect(round)
   const { step, tried, slot, line } = round
+  const cue = useWorldCue()
   const { play, stop } = useRelay()
   const lock = useRef(0)
   const [mono, setMono] = useState(false), [known, setKnown] = useState(!!from)
@@ -64,7 +66,10 @@ export function SpectrumLab({ onBrowse, fresh, from }: {
   }
   function attempt() {
     if (!gas) return
-    play(comparison?.match ? 'lit' : 'open')
+    if (comparison?.match) {
+      stop()
+      cue('correct')
+    } else play('open')
     update(connect(round))
   }
 

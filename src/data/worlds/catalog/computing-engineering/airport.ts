@@ -73,8 +73,8 @@ export default {
     },
     {
       label: '镜头与真实时间', labelEn: 'Screen time and real time',
-      body: '各步按需要放快或放慢，按住车辆的两步里，时间一直在走。时钟显示故事时刻。近处机身按米建模，路线、通道、人员、灯光、动作与音效为原创示意。未模拟真实机场流量、尾流间隔或航班放行。',
-      bodyEn: 'Each step runs faster or slower as needed. In the two steps where you hold a vehicle, time never stops. The clock shows scenario time. The jet is modelled in metres. Routes, spaces, people, lights, movements and sounds are original illustrations. Actual traffic, wake separation and dispatch clearance are outside the model.',
+      body: '各步按需要放快或放慢，按住车辆的两步里，时间一直在走。时钟显示故事时刻。近处机身按米建模，路线、通道、人员、灯光、动作与音效为原创示意。候机厅和行李拟音由 OpenAI Sound 生成。未模拟真实机场流量、尾流间隔或航班放行。',
+      bodyEn: 'Each step runs faster or slower as needed. In the two steps where you hold a vehicle, time never stops. The clock shows scenario time. The jet is modelled in metres. Routes, spaces, people, lights, movements and sounds are original illustrations. OpenAI Sound generated the terminal and luggage cues. Actual traffic, wake separation and dispatch clearance are outside the model.',
     },
   ],
   provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },

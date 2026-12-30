@@ -163,10 +163,13 @@ export function createPrintPlace(detail: number) {
   const onMask = (at: Vector2, camera: PerspectiveCamera): [number, number] | null => { ray.set(at.x, at.y, 0.5).unproject(camera).sub(camera.position).normalize(); const t = point.copy(center).sub(camera.position).dot(face) / ray.dot(face); if (t < 0) return null; point.copy(camera.position).addScaledVector(ray, t).applyMatrix4(toMask); return Math.max(Math.abs(point.x), Math.abs(point.z)) > 1.02 ? null : [point.x * 0.5 + 0.5, point.z * 0.5 + 0.5] }
   const api = {
     group, near: 0.1, far: 140, state,
+    onPlate: undefined as (() => void) | undefined,
     /** Something was chosen: print it anew. */
-    change(what: Partial<Pick<typeof state, 'machine' | 'pattern' | 'count' | 'virus'>>) { Object.assign(state, what); state.count = clamp(Math.round(state.count), pairs.least, pairs.most); if (state.pattern === 'own' && !touched) smile(); stale = true },
+    change(what: Partial<Pick<typeof state, 'machine' | 'pattern' | 'count' | 'virus'>>) {
+      if (what.pattern && what.pattern !== state.pattern || what.machine && what.machine !== state.machine) api.onPlate?.()
+      Object.assign(state, what); state.count = clamp(Math.round(state.count), pairs.least, pairs.most); if (state.pattern === 'own' && !touched) smile(); stale = true },
     /** The slit runs once more over fresh resist. */
-    expose() { state.time = 0 },
+    expose() { state.time = 0; api.onPlate?.() },
     wipe() { masks.own.fill(0); touched = true; stale = true },
     smile() { touched = false; smile(); stale = true },
     enter() { state.time = 0; stale = true },

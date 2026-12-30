@@ -241,12 +241,15 @@ export function createTin(detail: number) {
 
   const api = {
     group, near: 4, far: 400_000, state,
+    onPress: undefined as (() => void) | undefined,
     /** Fires the next shot; `big` skips the first one. */
     fire(big = false) {
       if (state.mode !== 'play' || state.outcome || state.main !== null) return
+      const before = state.shots
       if (state.first === null && !big) { state.first = state.time; state.shots++; judge(state.time) }
       else if (big && state.first === null) { if (Math.abs(drop.speed * state.time) < drop.mainSpot / 2) { state.main = state.time; state.shots++; judge(state.time) } }
       else { state.main = state.time; state.shots++; judge(state.time) }
+      if (state.shots > before) api.onPress?.()
     },
     enterMode(mode: TinMode) { state.mode = mode; if (mode === 'slow') Object.assign(state, { seconds: 0, playing: true }); else if (mode === 'play') api.again(); else Object.assign(state, { power: 5, count: 0, phase: 0 }) },
     again() { Object.assign(state, { time: -2.6, first: null, main: null, outcome: null, gain: 0, ended: 0 }) },

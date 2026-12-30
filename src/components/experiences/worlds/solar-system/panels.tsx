@@ -1,3 +1,4 @@
+import { useCorrectAnswer } from '~/components/experiences/world-kit/feedback'
 import { ArrowsOutLineHorizontal, FastForward, Lightning, MagnifyingGlassPlus, Pause, Planet, Play, X } from '@phosphor-icons/react'
 import { useEffect, useRef } from 'react'
 import { useAudioTransport, Action, Card, Transport, WorldTitle } from '~/components/experiences/world-kit'
@@ -162,6 +163,7 @@ export function Compare({ watch, reviewAt, live, playback, guess, answer, metric
   const tx = useExperienceI18n(), en = useI18n().locale === 'en', { playing, play, seek } = playback
   const { centre } = watch, at = live.at, ranked = ranking(watch, at, metric), best = ranked[0]
   const ask = centre === 'earth' && !started, done = at >= 1
+  useCorrectAnswer(done, metric === 'mean' && guess === best.id)
   const { id: nearest, index, distance } = watch.current(at)
   const years = CENTRES[centre] + ' ' + tx('年')
   const title = ask ? headline('near-earth', tx) : !done ? tx('此刻最近') + ' · ' + tx(BODIES[nearest].name)

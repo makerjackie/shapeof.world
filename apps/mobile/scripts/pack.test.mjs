@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { app, BRIDGE_VERSION, filesOf, lockFile, readJson, readPack, readWorld, site } from './lib/pack.mjs'
+import { app, BRIDGE_VERSION, filesOf, lockFile, readJson, readPack, readWorld, runtimeFiles, site } from './lib/pack.mjs'
 
 const written = (change) => {
   const pack = structuredClone(readJson(path.join(app, 'worlds.json')))
@@ -46,4 +46,20 @@ test('nobody loses the app they already have', () => {
   assert.match(config, /bundleIdentifier: 'world\.shapeof\.shapeOfWorld'/u)
   assert.match(config, /minSdkVersion: 24\b/u)
   assert.ok(Number(config.match(/const build = (\d+)/u)[1]) > 2026091403, 'the version code grows')
+})
+
+test('offline sound follows the chosen worlds even outside their model folders', () => {
+  const sounds = readJson(path.join(site, 'scripts/sound/prompts.json'))
+  const lock = readJson(lockFile)
+  const files = new Map(readPack().worlds.flatMap((world) => [...runtimeFiles(world, lock, sounds)]))
+  for (const [id, bed] of Object.entries({
+    'black-hole-flyby': 'cabin', 'rocket-landing': 'plume', 'deep-dive': 'cabin', dougong: 'room', snowflake: 'air',
+    'typhoon-eye': 'wall',
+  })) {
+    const entry = files.get(`/assets/${id}/v1/audio/${bed}.m4a`)
+    assert.ok(entry?.bytes >= 300000, id)
+    assert.match(entry.sha256, /^[0-9a-f]{64}$/u)
+  }
+  assert.ok(![...files.keys()].some((name) => name.startsWith('/assets/typhoon-eye/v1/sound/')))
+  assert.deepEqual([...runtimeFiles({ id: 'lock' }, lock, sounds)], [], 'small files are already imported')
 })

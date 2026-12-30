@@ -25,6 +25,7 @@ import { LocaleToggle } from '~/components/LocaleToggle'
 import { SiteBgmToggle } from '~/components/SiteBgmToggle'
 import { ExperienceCapabilitiesProvider, useExperienceCapabilities } from '~/components/experiences/ExperienceCapabilities'
 import { ownsExperienceStageInput } from '~/components/experiences/experience-input'
+import { WorldFeedback } from '~/components/experiences/world-kit/feedback'
 import { NextWorldContext, type NextWorld } from '~/components/experiences/next-world'
 import { getWorldExperiencePolicy } from '~/data/worlds/experience-policy'
 import { FollowStayPrompt, hasDismissedFollowPrompt } from '~/components/FollowStayPrompt'
@@ -914,9 +915,11 @@ function ExperienceShellView({
       <section className="experience-layout is-started" inert={moreOpen ? true : undefined}>
         <div ref={stageRef} className="experience-stage" tabIndex={-1}>
           <ShareStateContext.Provider value={shareStore}>
-            <NextWorldContext.Provider value={upNext}>
-              {children({ interacted, complete, registerInteraction, completeOnboarding, finish })}
-            </NextWorldContext.Provider>
+            <WorldFeedback world={world.id} stage={stageRef}>
+              <NextWorldContext.Provider value={upNext}>
+                {children({ interacted, complete, registerInteraction, completeOnboarding, finish })}
+              </NextWorldContext.Provider>
+            </WorldFeedback>
           </ShareStateContext.Provider>
         </div>
 

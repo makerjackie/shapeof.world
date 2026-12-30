@@ -1,3 +1,6 @@
+import { haptic as vibrate } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import {Component, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {Canvas, useFrame, useThree} from '@react-three/fiber'
 import {CameraControls, Environment, Lightformer, ContactShadows} from '@react-three/drei'
@@ -54,11 +57,17 @@ export function IPhoneTeardown({controls}:{controls:ExperienceControls}) {
  const tx=useExperienceI18n(),[view,setView]=useState<Lab>('assembly'),[settings,setSettings]=useState<LabSettings>(DEFAULT),[cell,setCell]=useState<CellState>({soc:.67,temperature:23,seconds:0})
  const [explode,setExplode]=useState(.58),[selected,setSelected]=useState<string|null>('soc'),[glass,setGlass]=useState(false),[labels,setLabels]=useState(false),[paused,setPaused]=useState(false),[speed,setSpeed]=useState(1),[revision,setRevision]=useState(0),[guide,setGuide]=useState(false),[details,setDetails]=useState(false),[workflow,setWorkflow]=useState<Workflow>('photo'),[highlight,setHighlight]=useState<SystemId|null>(null),[mobilePanel,setMobilePanel]=useState(true),[visited,setVisited]=useState<Lab[]>(['assembly'])
  const [computeBit,setComputeBit]=useState(0)
+ const sounds=useWorldSounds(recordings)
+ const contact=useCallback((part:keyof typeof recordings)=>{
+  vibrate(part==='glass'?'tap':'tick',.38)
+  if(!paused)sounds.play(part)
+ },[paused,sounds])
+ useEffect(()=>{if(paused)sounds.stop()},[paused,sounds])
  const finished=useRef(false),modalRef=useRef<HTMLElement>(null)
  const interact=useCallback(()=>controls.registerInteraction(),[controls.registerInteraction])
  const change=useCallback(<K extends keyof LabSettings>(key:K,value:LabSettings[K])=>{interact();setSettings(p=>({...p,[key]:value}))},[interact])
  const powerChange=(key:keyof LabSettings['power'],value:number|boolean)=>{interact();setSettings(p=>({...p,power:{...p.power,[key]:value}}))}
- const choose=useCallback((v:Lab)=>{interact();setView(v);setHighlight(null);setMobilePanel(true);setVisited(p=>p.includes(v)?p:[...p,v])},[interact])
+ const choose=useCallback((v:Lab)=>{interact();contact('button');setView(v);setHighlight(null);setMobilePanel(true);setVisited(p=>p.includes(v)?p:[...p,v])},[interact,contact])
  const reset=useCallback(()=>{interact();setSettings({...DEFAULT,rgb:[...DEFAULT.rgb],bits:[...DEFAULT.bits],power:{...DEFAULT.power}});setCell({soc:.67,temperature:23,seconds:0});setExplode(.58);setSelected('soc');setGlass(false);setLabels(false);setPaused(false);setSpeed(1);setWorkflow('photo');setHighlight(null);setComputeBit(0);setRevision(n=>n+1)},[interact])
  useEffect(()=>{const mq=matchMedia('(prefers-reduced-motion: reduce)');if(mq.matches)setPaused(true);const listener=()=>{if(mq.matches)setPaused(true)};mq.addEventListener('change',listener);return()=>mq.removeEventListener('change',listener)},[])
  useEffect(()=>{if(view!=='power')return;let last=performance.now();const timer=setInterval(()=>{const now=performance.now(),delta=Math.min(.5,(now-last)/1000);last=now;if(paused||isWorldPaused())return;setCell(previous=>{let state=previous,remaining=delta*speed*60;while(remaining>0){const dt=Math.min(5,remaining);state=advanceCell(state,dt,settings.power);remaining-=dt}return state})},200);return()=>clearInterval(timer)},[view,paused,speed,settings.power])
@@ -76,7 +85,7 @@ export function IPhoneTeardown({controls}:{controls:ExperienceControls}) {
   {title:tx('最后，探索数字与触感'),body:tx('在无线实验里翻转几个比特，再去触觉实验寻找共振峰。所有这些系统都在同一部手机里协作。'),action:()=>choose('radio')},
  ]
  return <div className="ip-world" data-view={view} data-panel={mobilePanel} data-paused={paused} data-explored={visited.length}>
-  <div className="ip-stage" aria-label={tx('可旋转、缩放的手机拆解与实验场景')}><SceneBoundary message={tx('三维场景未能启动，请刷新后重试。')}><Scene {...{view,settings,cell,computeBit,paused,speed,revision,explode,selected,glass,labels,workflow,highlight,tx}} onBit={bit=>{interact();setComputeBit(bit)}} onSelect={id=>{interact();setSelected(id);setMobilePanel(true)}} onTouch={point=>change('touch',point)} onInteract={interact}/></SceneBoundary></div>
+  <div className="ip-stage" aria-label={tx('可旋转、缩放的手机拆解与实验场景')}><SceneBoundary message={tx('三维场景未能启动，请刷新后重试。')}><Scene {...{view,settings,cell,computeBit,paused,speed,revision,explode,selected,glass,labels,workflow,highlight,tx}} onBit={bit=>{interact();setComputeBit(bit)}} onSelect={id=>{interact();contact('flex');setSelected(id);setMobilePanel(true)}} onTouch={point=>change('touch',point)} onInteract={interact}/></SceneBoundary></div>
   <div className="ip-heading"><span className="ip-eyebrow">{tx('内部世界')} <i/> IPHONE 13</span><h1>{system.id==='assembly'?tx('一部手机，拆到底。'):tx(system.label)}</h1><p>{tx(system.caption)}</p></div>
   <nav className="ip-systems" aria-label={tx('手机系统')}>
    {SYSTEMS.map((s,i)=><button key={s.id} aria-pressed={view===s.id} onClick={()=>choose(s.id)}><small>{String(i+1).padStart(2,'0')}</small><span>{tx(s.label)}</span><i style={{background:visited.includes(s.id)?s.color:'transparent'}}/></button>)}
@@ -86,12 +95,12 @@ export function IPhoneTeardown({controls}:{controls:ExperienceControls}) {
    <div className="ip-panel-body">
    {view==='assembly'?<>
     <div className="ip-section-label">{tx('分解与观察')}<span>01 / 07</span></div>
-    <Slider label={tx('拆解程度')} value={explode} onChange={v=>{interact();setExplode(v)}} unit={`${Math.round(explode*100)}%`}/>
-    <div className="ip-tool-pair"><button aria-pressed={glass} onClick={()=>{interact();setGlass(v=>!v)}}><Eye size={15}/>{tx('透视玻璃')}</button><button aria-pressed={labels} onClick={()=>{interact();setLabels(v=>!v)}}>{tx('零件标记')}</button></div>
+    <Slider label={tx('拆解程度')} value={explode} onChange={v=>{interact();if((explode>.09)!==(v>.09))contact('glass');else if((explode>.52)!==(v>.52))contact('flex');setExplode(v)}} unit={`${Math.round(explode*100)}%`}/>
+    <div className="ip-tool-pair"><button aria-pressed={glass} onClick={()=>{interact();contact('glass');setGlass(v=>!v)}}><Eye size={15}/>{tx('透视玻璃')}</button><button aria-pressed={labels} onClick={()=>{interact();setLabels(v=>!v)}}>{tx('零件标记')}</button></div>
     <div className="ip-section-label">{tx('让系统一起工作')}</div>
     <div className="ip-segments">{(['photo','game','call'] as const).map((w,i)=><button key={w} aria-pressed={workflow===w} onClick={()=>{interact();setWorkflow(w);setExplode(v=>Math.max(v,.45))}}>{tx(['拍照','游戏','通话'][i])}</button>)}</div>
     <div className="ip-data-route">{PATHS[workflow].map((id,i)=><span key={`${id}-${i}`}><button onClick={()=>{interact();setSelected(id)}}>{tx(PARTS.find(p=>p.id===id)!.name)}</button>{i<PATHS[workflow].length-1&&<ArrowRight size={11}/>}</span>)}</div>
-    <label className="ip-select-label">{tx('检查一个零件')}<select value={selected??''} onChange={e=>{interact();setSelected(e.target.value||null)}}><option value="">{tx('选择零件')}</option>{PARTS.map(pt=><option key={pt.id} value={pt.id}>{tx(pt.name)}</option>)}</select></label>
+    <label className="ip-select-label">{tx('检查一个零件')}<select value={selected??''} onChange={e=>{interact();contact('flex');setSelected(e.target.value||null)}}><option value="">{tx('选择零件')}</option>{PARTS.map(pt=><option key={pt.id} value={pt.id}>{tx(pt.name)}</option>)}</select></label>
     {part&&<section className="ip-part-description"><span className="ip-part-index">{String(PARTS.indexOf(part)+1).padStart(2,'0')} / {PARTS.length}</span><h2>{tx(part.name)}</h2><p>{tx(part.detail)}</p><div className="ip-part-actions"><button aria-pressed={highlight===part.system} onClick={()=>{interact();setHighlight(v=>v===part.system?null:part.system)}}>{highlight===part.system?tx('显示所有系统'):tx('单独看这个系统')}</button>{part.system!=='body'&&<button onClick={()=>choose(part.system as Lab)}>{tx('进入实验')}<ArrowRight size={14}/></button>}</div></section>}
    </>:view==='display'?<>
     <div className="ip-section-label">{tx('发光子像素')}<span>RGB / OLED</span></div>

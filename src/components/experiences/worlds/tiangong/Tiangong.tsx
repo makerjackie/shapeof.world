@@ -1,4 +1,7 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { usePausedAudio } from '~/components/experiences/world-kit'
 import { ScopedWorld } from '~/components/experiences/scoped-world/ScopedWorld'
@@ -30,6 +33,21 @@ export function Tiangong({ controls }: { controls: ExperienceControls }) {
   }))
   // A language change mounts the stage again and returns to the same place.
   const latest = useRef(place)
+  const sound = useWorldSounds(recordings)
+  const room = useRef(place.mode === 2 ? place.room : undefined)
+  useEffect(() => {
+    if (place.mode !== 2 || audioPaused) {
+      sound.stop()
+      room.current = undefined
+      return
+    }
+    sound.bed('vent', 1)
+    if (place.room !== undefined && room.current !== undefined && room.current !== place.room) {
+      haptic('tap', .53)
+      sound.play('seal', .86)
+    }
+    room.current = place.room
+  }, [place.mode, place.room, audioPaused, sound])
   latest.current = place
   const capture = useRef<(() => string | null) | null>(null)
   const start = useCallback((environment: ReturnType<typeof createScopedRuntime>['environment']) => {

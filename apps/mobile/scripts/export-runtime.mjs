@@ -13,7 +13,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import subsetFont from 'subset-font'
 import { writeCatalog } from './catalog.mjs'
-import { app, BRIDGE_VERSION, commit, filesOf, listLocal, localFile, lockFile, readJson, readPublished, readWorld, sha256, site } from './lib/pack.mjs'
+import { app, BRIDGE_VERSION, commit, runtimeFiles, listLocal, localFile, lockFile, readJson, readPublished, readWorld, sha256, site } from './lib/pack.mjs'
 
 const target = path.join(app, 'runtime-dist'), staging = path.join(app, '.runtime-staging')
 const pack = await writeCatalog()
@@ -54,7 +54,10 @@ for (const world of worlds) {
   const thumb = `/assets/posters/thumb/${world.id}.webp`
   for (const address of [world.poster, world.posterMobile, thumb]) await add(address, await readFile(path.join(site, 'public', address)))
 }
-for (const world of pack.worlds) for (const address of filesOf(world, lock)) await add(address, await readPublished(address, lock[address]))
+const sounds = readJson(path.join(site, 'scripts/sound/prompts.json'))
+for (const world of pack.worlds) {
+  for (const [address, expected] of runtimeFiles(world, lock, sounds)) await add(address, await readPublished(address, expected))
+}
 
 const list = () => readdirSync(built, { recursive: true }).map((name) => name.split(path.sep).join('/')).filter((name) => statSync(path.join(built, name)).isFile()).sort()
 // Every WebView that can run these worlds reads woff2; the older copies would never be asked for.

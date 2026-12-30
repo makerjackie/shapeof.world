@@ -127,8 +127,8 @@
 - 时间带在两个午夜之间取 96 等分，求太阳高度，太阳低于 −2° 时还按月亮的高度与亮面比例估算月光。色标节点和强度为显示选择。日出日落以平海平面为准，取 [USNO 的日面上沿定义](https://aa.usno.navy.mil/faq/RST_defs)和 34′ 标准折射，把常用的 16′ 平均视半径换成当时的站心视半径。二分过零点到半秒以内，显示到分。近极地在相邻样本间另找极值，以免漏掉短暂升落。海拔、地形、实际气象均未知，临界日可能相差多分钟甚至改变是否升落。
 - 地球底图由 Reto Stöckli 制作，[NASA Earth Observatory Blue Marble Next Generation 地形版](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/)的 [2004 年 7 月图](https://assets.science.nasa.gov/dynamicimage/assets/science/esd/eo/images/bmng/bmng-topography/july/world.topo.200407.3x5400x2700.jpg?w=1024&h=512&fit=clip)，取 1024 × 512 并压成 WebP。[NASA 媒体使用条款](https://www.nasa.gov/nasa-brand-center/images-and-media/)允许使用 NASA 原创资料，注明来源。使用固定月份的地表纹理，不表示当天云量。选点用正射投影的反解。
 - [Natural Earth 1:10m 居民点](https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_populated_places.zip)按人口、行政中心和观星地点筛成 1,061 座城，采用其坐标、地名、时区字段，[公有领域](https://www.naturalearthdata.com/about/terms-of-use/)。用 IANA 的 [zone.tab](https://data.iana.org/time-zones/tzdb/zone.tab) 与 [backward](https://data.iana.org/time-zones/tzdb/backward) 核对地区和别名，两文件均明示公有领域。构建时用 macOS Foundation 转简体和拼音，人工校正多音字与部分同名误配。地球选点保留所点经纬度，附近约 0.55° 内有收录城市时借用该城市时区，其他位置按经度每 15° 取最近整小时并在界面注明。另据帕多瓦市政府给出的坐标加入帕多瓦，共 1,062 座。未建行政时区边界模型。
-- 定位只在按下对应按钮时向系统请求，采用设备时区。地点搜索、天文计算、点星与合成声音均在本机。分享链接带所选经纬度、时区、UTC 毫秒、方位、仰角、焦距、取景偏移和开关。按 [W3C Device Orientation](https://www.w3.org/TR/orientation-event/) 的 Z、X′、Y″ 顺序求手机后摄法线方向。只在用户启动后请求，信号缺失或被拒绝时回到手拖。手机指南针、磁偏角与设备校准均会影响对准精度。
-- 夜风是带通滤波的双声道噪声，由 [outdoors.ts](./outdoors.ts) 合成，在 [ambience.ts](./ambience.ts) 用 Web Audio 播放。初次交互后淡入，服从站内静音与页面可见性，没有外部录音或音乐素材。
+- 定位只在按下对应按钮时向系统请求，采用设备时区。地点搜索、天文计算、点星与声音播放均在本机。分享链接带所选经纬度、时区、UTC 毫秒、方位、仰角、焦距、取景偏移和开关。按 [W3C Device Orientation](https://www.w3.org/TR/orientation-event/) 的 Z、X′、Y″ 顺序求手机后摄法线方向。只在用户启动后请求，信号缺失或被拒绝时回到手拖。手机指南针、磁偏角与设备校准均会影响对准精度。
+- 树梢声和关灯开关由 [ambience.ts](./ambience.ts) 播放。首次操作后才载入，跟随站内静音与页面可见性。
 
 ## 自由看的五个去处
 
@@ -203,3 +203,7 @@ pnpm exec vitest run src/components/experiences/worlds/night-sky/
 ```
 
 星表先按 15 列重排，前六列各作字节差分再整体 gzip 压缩，285,810 字节存成 206,914 字节。[starRows.ts](./starRows.ts) 在读取时无损恢复相同顺序的定长记录，以便和视差表一一对齐。每条记录 15 字节，小端。HIP、赤经和赤纬各 24 位，自行分量各 16 位有符号整数，步长 0.25 毫角秒每年。最后 16 位的低 10 位是 V（0.01 等），高 6 位是 B−V（0.05 等）。[打包脚本](../../../../../scripts/night-sky/stars.mjs)及 [readStar](./model.ts) 给出偏移和量化方式。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `night-sky`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

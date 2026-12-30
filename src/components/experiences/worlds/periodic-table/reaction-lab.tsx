@@ -1,3 +1,4 @@
+import { useCorrectAnswer } from '~/components/experiences/world-kit/feedback'
 import {elementPlayText} from './element-play-text'
 import {useEffect,useId,useRef,useState,type CSSProperties} from 'react'
 import {ArrowClockwise,ArrowUpRight,Play,Pause,Check,Power} from '@phosphor-icons/react'
@@ -30,6 +31,7 @@ export function ReactionLab({symbol,reduced,onInteract,onDiscovery,discoveries,a
  const playback=useReactionPlayback(choice,reduced,onDiscovery,active&&visible)
  const switchAt=useRef(-Infinity),cued=useRef(cue)
  const {progress,running,started}=playback,finished=progress===1
+ useCorrectAnswer(finished, !!guess && guess === experiment?.effect)
  const syncAudio=useAudioTransport(active?running:undefined,choice)
  const beat=!started?'ready':progress<.2?'contact':progress<.85?'change':'result'
  const render=useRef(()=>{})

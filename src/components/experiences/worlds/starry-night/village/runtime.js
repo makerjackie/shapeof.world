@@ -536,7 +536,7 @@ async function makeWorld(){
 /* Procedural score reused from the Painting to World café foundation.
    Web Audio partial synthesis and generated reverb; no recorded samples. */
 class NightMusic{
- constructor(){this.context=null;this.on=false;this.volume=.4;this.timer=null;this.step=0;this.next=0;this.scheduled=0;}
+ constructor(){this.context=null;this.on=false;this.volume=.43;this.timer=null;this.step=0;this.next=0;this.scheduled=0;}
  init(){if(this.context)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('AUDIO_UNAVAILABLE');const c=this.context=new AC();this.master=c.createGain();this.master.gain.value=0;const compressor=c.createDynamicsCompressor();compressor.threshold.value=-18;compressor.knee.value=14;compressor.ratio.value=3;this.master.connect(compressor);compressor.connect(c.destination);
   const rev=c.createConvolver(),buf=c.createBuffer(2,Math.floor(c.sampleRate*2.8),c.sampleRate),r=RNG(1927);for(let ch=0;ch<2;ch++){let d=buf.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(r()*2-1)*Math.pow(1-i/d.length,3.4)*.4;}rev.buffer=buf;const wet=c.createGain();wet.gain.value=.27;rev.connect(wet);wet.connect(this.master);this.reverb=rev;
   this.chords=[[41,48,57,60,64,67],[45,52,55,60,64,69],[38,45,53,57,60,64],[46,53,57,60,65,69],[43,50,57,62,65,69],[48,55,58,62,64,67],[41,48,55,57,60,64],[48,55,57,62,65,67]];
@@ -545,7 +545,7 @@ class NightMusic{
   [1,2,3.001,4.01].forEach((f,i)=>{let o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=hz*f;g.gain.value=[.77,.14,.047,.023][i];o.connect(g);g.connect(env);o.start(time);o.stop(time+duration+1.65);});this.scheduled++;setTimeout(()=>{env.disconnect();filter.disconnect();stereo.disconnect()},(time-c.currentTime+duration+1.8)*1000);}
  schedule(){if(!this.on)return;const beat=60/84,half=beat/2,c=this.context;while(this.next<c.currentTime+.22){let s=this.step,bar=Math.floor(s/6),part=s%6,chord=this.chords[Math.floor(bar/2)%8];if(part===0)this.note(chord[0],this.next,1.1,.15,-.22);if(part===2||part===4){this.note(chord[2],this.next,.55,.061,-.12);this.note(chord[3],this.next+.021,.60,.048,.07);this.note(chord[4],this.next+.039,.70,.043,.16);}let mel=this.melody[s%this.melody.length];if(mel)this.note(mel,this.next+.016,part===0?1.1:.72,.09,.23);this.step++;this.next+=half;}}
  async set(on){this.init();clearInterval(this.timer);this.timer=null;this.on=on;const c=this.context;if(on){await c.resume();if(!this.on||c.state==='closed')return;this.next=c.currentTime+.08;setScoreGain(this.master.gain,c.currentTime,this.volume);this.schedule();this.timer=setInterval(()=>this.schedule(),90);}else{setScoreGain(this.master.gain,c.currentTime,0);}}
- setVolume(value){this.volume=clamp(value,0,1);if(this.context&&this.on)setScoreGain(this.master.gain,this.context.currentTime,this.volume,.1);}
+ setVolume(value){this.volume=clamp(value,0,1)*.65;if(this.context&&this.on)setScoreGain(this.master.gain,this.context.currentTime,this.volume,.1);}
 }
 
 /* Bilingual exploration, cinematic camera, object orbiting, collision and diagnostics. */

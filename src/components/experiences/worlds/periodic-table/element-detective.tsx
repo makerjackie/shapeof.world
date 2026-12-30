@@ -1,3 +1,4 @@
+import { useWorldCue } from '~/components/experiences/world-kit/feedback'
 import {elementPlayText} from './element-play-text'
 import {useState,type ReactNode} from 'react'
 import {ArrowRight,Check,Lightbulb} from '@phosphor-icons/react'
@@ -7,6 +8,7 @@ import {elements,chineseNames,type Element} from './element-model'
 import {elementMysteries} from './element-mysteries'
 
 export function ElementDetective({picture,onChoose,onInteract}:{picture:(e:Element)=>ReactNode;onChoose:(e:Element,node:HTMLButtonElement)=>void;onInteract:()=>void}) {
+ const cue = useWorldCue()
  const tx=useExperienceI18n()
  const {locale}=useI18n()
  const words=elementPlayText[locale==='en'?'en':'zh']
@@ -21,7 +23,10 @@ export function ElementDetective({picture,onChoose,onInteract}:{picture:(e:Eleme
    return <button key={symbol} type="button" data-element={symbol} data-correct={correct} data-miss={miss} disabled={miss||(revealed&&!correct)} aria-label={`${tx(correct?'取出观察':words.choose)} ${tx(chineseNames[e.atomicNumber-1])}`} onClick={event=>{
     if(correct){onChoose(e,event.currentTarget);return}
     onInteract()
-    if(symbol===mystery.symbol)setSolved(current=>new Set([...current,index]))
+    if(symbol===mystery.symbol){
+     cue('correct')
+     setSolved(current=>new Set([...current,index]))
+    }
     else {setAttempts(current=>[...current,symbol]);setHint(true)}
    }}><span className="pm-mystery-image">{picture(e)}</span><span className="pm-mystery-name"><b>{symbol}</b>{tx(chineseNames[e.atomicNumber-1])}</span><span className="pm-mystery-pick">{correct?<><Check aria-hidden="true"/>{tx('取出观察')}</>:miss?words.tryAnother:words.isThisIt}</span></button>
   })}</div>

@@ -88,7 +88,6 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       if (silence || document.hidden) player.setOn(false)
       else if (unlocked.current) {
         player.start()
-        player.prepare(mode === 'fly')
         if (mode === 'wind') player.probe(live.current.probe.radius, live.current.probe.angle)
       }
     }

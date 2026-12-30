@@ -1,3 +1,6 @@
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { ArrowCounterClockwise, Atom, Broadcast, FastForward, Fan, Gauge, HandGrabbing, Lightbulb, MagnetStraight, Metronome, Power, SkipForward } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -99,6 +102,19 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
   useEffect(() => halt, [halt])
 
   // ---------- hands
+  const sounds = useWorldSounds(recordings)
+  const push = useCallback((side: 'in' | 'out') => {
+    if ((side === 'in') !== cast.desk.inside) {
+      haptic('tap', .46)
+      sounds.play('lever', .88, side === 'in' ? .96 : 1.08)
+    }
+    cast.desk.push(side)
+  }, [cast, sounds])
+  const trip = () => {
+    haptic('tap', .52)
+    sounds.play('relay')
+    cast.beat.trip()
+  }
   const fingers = useRef(new Map<number, { x: number; y: number }>()), spread = useRef(0)
   const down = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top; fingers.current.set(e.pointerId, { x, y }); e.currentTarget.setPointerCapture(e.pointerId)
@@ -111,7 +127,15 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
     if (!p) return
     const dx = x - p.x, dy = y - p.y; p.x = x; p.y = y
     if (fingers.current.size === 2) { const [a, b] = [...fingers.current.values()], d = Math.hypot(a.x - b.x, a.y - b.y), by = Math.log(d / Math.max(1, spread.current)); spread.current = d; closer(by); return }
-    if (place === 'desk') cast.desk.drag(y); if (place === 'wire') cast.wire.drag(x)
+    if (place === 'desk') {
+      const wasInside = cast.desk.inside
+      cast.desk.drag(y)
+      if (cast.desk.inside !== wasInside) {
+        haptic('tap', .46)
+        sounds.play('lever', .88, cast.desk.inside ? .96 : 1.08)
+      }
+    }
+    if (place === 'wire') cast.wire.drag(x)
     if (place === 'plant') cast.plant.turn(-dx * 0.0052, dy * 0.0045); if (place === 'land' && !flying) cast.land.turn(dx * 0.0016, dy * 0.0013); if (place === 'beat') cast.beat.turn(-dx * 0.0045, dy * 0.004)
   }
   const up = (e: PointerEvent<HTMLDivElement>) => { fingers.current.delete(e.pointerId); if (fingers.current.size === 0) { if (place === 'desk') cast.desk.release(); if (place === 'wire') cast.wire.release() } }
@@ -121,14 +145,14 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
   }, [cast, place])
   const board = useRef<HTMLDivElement>(null)
   useEffect(() => { const el = board.current; if (!el) return; const wheel = (e: WheelEvent) => { e.preventDefault(); closer(-e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0014)) }; el.addEventListener('wheel', wheel, { passive: false }); return () => el.removeEventListener('wheel', wheel) }, [closer])
-  const pump = useCallback(() => cast.desk.push(cast.desk.inside ? 'out' : 'in'), [cast])
+  const pump = useCallback(() => push(cast.desk.inside ? 'out' : 'in'), [push, cast])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (place !== 'desk' || (e.target as HTMLElement)?.closest('input,button,a,textarea,[role=dialog]')) return
-      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); halt(); cast.desk.push(e.code === 'ArrowDown' ? 'in' : 'out') }
+      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); halt(); push(e.code === 'ArrowDown' ? 'in' : 'out') }
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key)
-  }, [cast, place, halt])
+  }, [push, place, halt])
 
   // ---------- things that move by themselves, for someone who would rather watch
   const raise = () => {
@@ -161,7 +185,7 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
     { id: 'lamp', chapter: 'wire', title: tx('晃得更小了'), enter: () => pour('lamp') },
     { id: 'walk', chapter: 'wire', title: tx('一小时，走不到 1 米'), enter: () => pour('walk') },
     { id: 'blur', chapter: 'beat', title: tx('有快有慢，看不清'), enter: () => enter('beat') },
-    { id: 'stop', chapter: 'beat', title: tx('一下子全停住了'), enter: () => { if (mode !== 'beat') enter('beat'); cast.beat.settle(); setStrobe(true) }, show: () => cast.beat.trip(), seconds: 26 },
+    { id: 'stop', chapter: 'beat', title: tx('一下子全停住了'), enter: () => { if (mode !== 'beat') enter('beat'); cast.beat.settle(); setStrobe(true) }, show: trip, seconds: 26 },
   ]
   // The machine is a large file. While it is on its way, a picture of it stands in, never an empty screen.
   const still = !flying && (place === 'plant' || place === 'beat') ? STILLS[place === 'beat' ? 'beat' : view] : null
@@ -224,10 +248,10 @@ export function PowerGrid({ controls }: { controls: ExperienceControls }) {
       {mode === 'beat' && (
         <>
           {!strobe ? <WorldTitle key="blur" kicker={tx('同一张电网里的发电机')} title={tx('有快有慢，看不清')} text={tx('最大的一分钟转 75 圈，最小的转 500 圈。来，打开一盏每秒闪 50 次的灯。')}><Action outline icon={Lightbulb} onClick={() => setStrobe(true)}>{tx('打开频闪灯')}</Action></WorldTitle> : seen.since < 0 ? <WorldTitle key="stop" kicker={tx('其实都还在转')} title={tx('一下子全停住了')} text={tx('不管大小，每台每秒都正好扫过 50 对磁铁。灯每闪一次，磁铁都回到原来的样子。整张电网，踩着同一个拍子。')}>
-            <Action outline icon={Power} onClick={() => cast.beat.trip()}>{tx('让一座大电站突然停下')}</Action>
+            <Action outline icon={Power} onClick={trip}>{tx('让一座大电站突然停下')}</Action>
           </WorldTitle> : seen.since < 22 ? <WorldTitle key="slip" kicker={tx('少了 300 万千瓦')} title={tx('所有机器一起慢了')} text={tx('盯着红蓝两色的磁铁：每一台都在往后退，退得一样多。不到 3 秒，别的电站就把缺的电补上了。')} />
           : <WorldTitle key="after" kicker={tx('谁在替你推磁铁')} title={tx('它们一起替你推')} text={tx('你每开一盏灯，所有机器都会慢一点点，小到量不出来，再一起补上。2018 年初，欧洲的电网一直慢了一点，靠它走的钟慢了将近 6 分钟。')}>
-            <Action outline icon={ArrowCounterClockwise} onClick={() => cast.beat.trip()}>{tx('再停一次')}</Action>
+            <Action outline icon={ArrowCounterClockwise} onClick={trip}>{tx('再停一次')}</Action>
           </WorldTitle>}
           {!strobe && WHEEL_FACTS.map((w, i) => <span key={w.poles} className="pg-label" ref={el => { wheels.current[i] = el }}><b>{w.rpm} {tx('圈/分')}</b></span>)}
           {strobe && <div className="pg-pulse wk-glass" data-experience-overlay="true"><span><b>{seen.hz.toFixed(2)}</b> {tx('次/秒')}</span><svg viewBox="0 0 160 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 15H160" /><polyline ref={trace} points="0,15 160,15" /></svg><span>{tx('插电的钟慢了')} {seen.late.toFixed(3)} {tx('秒')}</span><small>{tx('按 1 亿千瓦的电网计算，反应快慢为教学假设。机器大小为示意。')}</small></div>}

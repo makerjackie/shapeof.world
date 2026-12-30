@@ -1,18 +1,23 @@
+import { haptic } from '~/lib/app-bridge'
+import { SoundBank } from '~/lib/sound-bank'
+import { recordings } from './recordings'
 import { noiseBuffer } from '~/lib/ambient-audio'
-/** Original procedural effects. One user gesture starts the mixer, no downloaded audio. */
+
 export type AirportSoundState = {
   zone: 'approach' | 'taxi' | 'gate' | 'terminal' | 'belt' | 'cabin' | 'takeoff'
   power: number
   motion: number
   proximity: number
 }
-export type AirportCue = 'touch' | 'scan' | 'dock' | 'ready' | 'delay' | 'click'
+export type AirportCue = 'scan' | 'dock' | 'ready' | 'delay' | 'click'
 
 function level(x: number) {
   return Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0
 }
 
 function makeMixer(ctx: AudioContext) {
+  const bank = new SoundBank(recordings, {}, 3)
+  bank.open(ctx)
   const limiter = ctx.createDynamicsCompressor()
   limiter.threshold.value = -14
   limiter.knee.value = 9
@@ -60,9 +65,6 @@ function makeMixer(ctx: AudioContext) {
   const rumble = wind(0, 'lowpass', -1)
   const exhaust = wind(1.32, 'bandpass', 0.79)
   const air = wind(2.2, 'bandpass', 0.88)
-  const chatter = wind(2.93, 'bandpass', 2.2)
-  const vowels = wind(0.51, 'bandpass', 3.8)
-  const wheels = wind(3.82, 'bandpass', 1.4)
   // A brief return off the floor and walls. No feedback, so a paused room has no tail.
   const early = ctx.createDelay(0.15)
   early.delayTime.value = 0.077
@@ -73,80 +75,15 @@ function makeMixer(ctx: AudioContext) {
   let lastTick = -1
   let previousZone: AirportSoundState['zone'] | null = null
   let previousMotion = 0
-
-  // A single damped transient. Frequency sweeps are mechanical spin-down or tyre chirp.
-  function hit(
-    kind: 'sine' | 'triangle' | 'noise',
-    from: number, to: number, volume: number, duration: number,
-    offset = 0, attack = 0.005,
-  ) {
-    const t = ctx.currentTime + offset
-    const env = ctx.createGain()
-    env.gain.setValueAtTime(0, t)
-    env.gain.linearRampToValueAtTime(volume, t + attack)
-    env.gain.exponentialRampToValueAtTime(0.00005, t + duration)
-    env.connect(master)
-    let voice: AudioScheduledSourceNode
-    let pitch: AudioParam
-    if (kind === 'noise') {
-      const source = ctx.createBufferSource()
-      source.buffer = noise
-      const band = filter('bandpass', from, 1.2)
-      source.connect(band).connect(env)
-      source.start(t, (t * 2.81) % 3.5)
-      voice = source
-      pitch = band.frequency
-    } else {
-      const osc = ctx.createOscillator()
-      osc.type = kind
-      osc.connect(env)
-      osc.start(t)
-      voice = osc
-      pitch = osc.frequency
-    }
-    pitch.setValueAtTime(from, t)
-    pitch.exponentialRampToValueAtTime(to, t + duration * 0.8)
-    voice.onended = () => { voice.disconnect(); env.disconnect() }
-    voice.stop(t + duration)
-  }
-
   const cueTimes = new Map<AirportCue, number>()
   function cue(name: AirportCue) {
     const t = ctx.currentTime
-    if (t - (cueTimes.get(name) ?? -10) < (name === 'click' ? 0.065 : 0.18)) return
+    if (t - (cueTimes.get(name) ?? -10) < (name === 'click' ? .065 : .18)) return
     cueTimes.set(name, t)
-    switch (name) {
-      case 'touch':
-        // Main gear on both sides, rubber chirp, then the rolling wash.
-        hit('noise', 221, 72, 0.616, 0.54)
-        hit('sine', 88, 37, 0.0784, 0.57)
-        hit('noise', 440, 87, 0.504, 0.36, 0.063)
-        hit('noise', 2300, 530, 0.2632, 0.64, 0.029, 0.055)
-        hit('sine', 881, 381, 0.014, 0.31, 0.056, 0.037)
-        hit('noise', 821, 264, 0.2128, 1.23, 0.071, 0.18)
-        break
-      case 'dock':
-        hit('noise', 1170, 270, 0.34, 0.45, 0, 0.055)
-        hit('triangle', 122, 47, 0.11, 0.23, 0.119)
-        hit('noise', 389, 212, 0.65, 0.27, 0.128)
-        hit('noise', 1570, 781, 0.14, 0.16, 0.217)
-        break
-      case 'scan':
-        hit('noise', 3100, 2160, 0.13, 0.06)
-        hit('sine', 1630, 1630, 0.057, 0.125, 0.018, 0.024)
-        break
-      case 'ready':
-        hit('noise', 860, 260, 0.2, 0.24)
-        hit('sine', 939, 931, 0.053, 0.31, 0.034, 0.028)
-        break
-      case 'delay':
-        for (const offset of [0, 0.164]) hit('triangle', 482, 461, 0.051, 0.15, offset, 0.024)
-        break
-      case 'click':
-        hit('noise', 1950, 847, 0.24, 0.048, 0, 0.002)
-        hit('sine', 382, 194, 0.033, 0.066)
-        break
-    }
+    if (name === 'scan') bank.play('scan', .92)
+    else if (name === 'dock') bank.play('bag')
+    else if (name === 'ready') bank.play('dock')
+    else bank.play('switch', .86, name === 'delay' ? .85 : 1)
   }
 
   function mix(state: AirportSoundState, force = false) {
@@ -161,6 +98,7 @@ function makeMixer(ctx: AudioContext) {
       previousMotion = speed
     }
     if (!speed) {
+      bank.stop()
       bed.gain.cancelScheduledValues(t)
       bed.gain.setValueAtTime(0, t)
       return
@@ -180,25 +118,24 @@ function makeMixer(ctx: AudioContext) {
     const jet = airframe * dist * (0.08 + p * 0.92)
     // The louder the jet at the camera, the less headroom the ambience
     // may take. Keep the warning and tyre transients on the separate cue bus.
-    bed.gain.setTargetAtTime(.045 * Math.sqrt(speed) / (1 + 5 * jet), t, .08)
+    bed.gain.setTargetAtTime(Math.sqrt(speed) * (indoor ? .54 : .43 - .12 * jet), t, .08)
     const windSpeed = indoor ? 0 : ramp ? .09 : .19 + .41 * p
     rumble(.18 + .88 * jet, 118 + p * 261 * (cabin ? .38 : 1), .24)
     exhaust(jet * (cabin ? .1 : .35), 303 + 1087 * p * dist, .21)
     air(.08 + windSpeed * .32, cabin ? 388 : indoor ? 648 : 520 + 870 * windSpeed)
-    const crowd = terminal ? 1 : cabin ? .49 : gate ? .21 : 0
-    chatter(.19 * crowd, 735)
-    vowels(.15 * crowd, 388)
+    // Inside the terminal the crowd and luggage are a single concourse.
+    // Engine speed and proximity still drive the external and cabin sound.
+    bank.bed('lounge', terminal ? .94 : belt ? .81 : gate ? .42 : 0, 1, gate ? 1600 : 13000)
     bounce.gain.setTargetAtTime(terminal ? .31 : belt ? .22 : .04, t, .16)
-    const mechanical = belt ? 1 : taxi ? .49 : gate ? .39 : terminal ? .13 : 0
-    wheels(mechanical * .29, belt ? 301 : 188 + 66 * p)
   }
 
   function fade(up: boolean) {
+    if (!up) bank.stop()
     master.gain.cancelScheduledValues(ctx.currentTime)
     if (up) master.gain.setTargetAtTime(.86, ctx.currentTime, .06)
     else master.gain.setValueAtTime(0, ctx.currentTime)
   }
-  return { mix, cue, fade }
+  return { mix, cue, fade, dispose: () => bank.close() }
 }
 
 export function createAirportSound() {
@@ -254,10 +191,12 @@ export function createAirportSound() {
     if (active && ctx?.state === 'running' && !document.hidden) mixer?.mix(next)
   }
   function cue(name: AirportCue) {
+    haptic(name === 'dock' || name === 'ready' ? 'tap' : 'tick', .53)
     if (active && ctx?.state === 'running' && !document.hidden) mixer?.cue(name)
   }
   function dispose() {
     disposed = true
+    mixer?.dispose()
     active = false
     if (ctx) {
       document.removeEventListener('visibilitychange', visibility)

@@ -14,6 +14,7 @@ import { worlds } from 'virtual:app-worlds'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { ExperienceOpeningPoster } from '~/components/experiences/ExperienceOpeningPoster'
+import { WorldFeedback } from '~/components/experiences/world-kit/feedback'
 import { NextWorldContext, type NextWorld } from '~/components/experiences/next-world'
 import type { WorldExperience } from '~/data/worlds/types'
 import { I18nProvider, type Locale } from '~/i18n'
@@ -125,13 +126,15 @@ function Stage({ worldId, next, locale }: Shown & { locale: Locale }) {
       <section className="experience-layout is-started">
         <div ref={stage} className="experience-stage" tabIndex={-1}>
           <ExperienceOpeningPoster world={world as unknown as WorldExperience} />
-          <NextWorldContext.Provider value={upNext}>
-            <Boundary worldId={worldId}>
-              <Suspense fallback={<div data-opening-note="" hidden />}>
-                <World worldId={worldId} controls={controls} />
-              </Suspense>
-            </Boundary>
-          </NextWorldContext.Provider>
+          <WorldFeedback world={worldId} stage={stage}>
+            <NextWorldContext.Provider value={upNext}>
+              <Boundary worldId={worldId}>
+                <Suspense fallback={<div data-opening-note="" hidden />}>
+                  <World worldId={worldId} controls={controls} />
+                </Suspense>
+              </Boundary>
+            </NextWorldContext.Provider>
+          </WorldFeedback>
         </div>
       </section>
     </main>

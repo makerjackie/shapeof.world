@@ -68,8 +68,8 @@ export default {
     {
       label: '极光有声音吗',
       labelEn: 'Does the aurora make a sound?',
-      body: '几乎所有时候都没有。芬兰阿尔托大学的研究者录到过很轻的噼啪声，他们认为来自地面上方七八十米的空气，不是一百公里外的光。这里的风声、水声和轻轻的和弦是程序合成的，没有给极光配响声。',
-      bodyEn: 'Almost never. Researchers at Aalto University in Finland have recorded faint crackles, which they trace to air some 70 to 80 metres above the ground rather than to the light 100 km away. The wind, water and quiet chord here are synthesised, and the lights are left silent.',
+      body: '几乎所有时候都没有。芬兰阿尔托大学的研究者录到过很轻的噼啪声，他们认为来自地面上方七八十米的空气，不是一百公里外的光。这里的海岸风浪声由 OpenAI Sound 生成。极光本身没有配声。',
+      bodyEn: 'Almost never. Researchers at Aalto University in Finland have recorded faint crackles, which they trace to air some 70 to 80 metres above the ground rather than to the light 100 km away. OpenAI Sound generated the wind and waves on the shore. The lights are silent.',
     },
     {
       label: '课堂讨论',

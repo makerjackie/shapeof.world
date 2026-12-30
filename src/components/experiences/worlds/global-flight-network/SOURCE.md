@@ -34,7 +34,7 @@ codeshare-only links unless the demonstration explicitly filters them out.
   512 midpoint samples. Projection background is in the
   [USGS map projections manual](https://pubs.usgs.gov/gip/70047422/report.pdf).
 - The globe raises arcs for separation except during the ruler comparison.
-  Heights, pulses, lighting, camera moves and procedural sound are illustrative.
+  Heights, pulses, lighting, camera moves and map sounds are illustrative.
   The absence of wind, airspace constraints, schedules and transfer times
   makes this unsuitable for travel planning.
 - Example checks cover the Enshi feeder, six single-change choices between
@@ -53,5 +53,9 @@ City brightness is independent of the airport symbols and route sample.
 
 The same points, globe camera and clipped arcs drive both the WebGL2 and
 software views. The software path uses a smaller grid while dragging.
-The sound is generated from filtered noise and short transients by Web Audio.
+OpenAI Sound generated the quiet contact sound for a selected point.
 No timetable, recorded flight video, location service or map API is queried.
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `global-flight-network`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

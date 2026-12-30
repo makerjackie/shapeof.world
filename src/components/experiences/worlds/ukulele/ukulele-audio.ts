@@ -134,7 +134,7 @@ export class UkulelePlayer {
   private nextIdx = 0
   private t0 = 0
   private timer: ReturnType<typeof setInterval> | null = null
-  private volume = .29
+  private volume = .9
   private pausedAt = 0
   private systemSuspended = false
   private disposed = false
@@ -384,7 +384,7 @@ export class UkulelePlayer {
   }
 
   setMuted(muted: boolean) {
-    this.volume = muted ? 0 : .29
+    this.volume = muted ? 0 : .9
     if (muted) this.waiting = null
     if (!this.master || !this.ctx) return
     const t = this.ctx.currentTime

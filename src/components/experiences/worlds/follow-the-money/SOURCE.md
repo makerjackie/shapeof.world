@@ -58,6 +58,10 @@
 - **手**：姿势、袖子和水粉画法是自己做的（Blender 渲染后压成几层平涂色）。手的底模取自 [MakeHuman](https://github.com/makehumancommunity/makehuman) 的 `base.obj` 和默认骨架，CC0 1.0。五只手的衣服只用来区分去向，不代表真实制服。
 - **剪刀、面、油桶、手机**：自己建的模型，同一套画法。
 - **桌面**：[Teak Veneer](https://polyhaven.com/a/teak_veneer)，Jenelle van Heerden，Poly Haven，CC0 1.0，裁切后压成 WebP。
-- **声音**：`sound.ts` 用滤过的噪声合成，没有录音。
+- 纸张和剪刀的拟音由 `sound.ts` 按动画进度触发。
 
 纸条宽度按比例画。飘走后缩小了一些，好让手拿得住。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `follow-the-money`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

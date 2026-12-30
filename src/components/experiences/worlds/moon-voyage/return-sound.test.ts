@@ -30,7 +30,7 @@ describe('noise and contact on the way home', () => {
         return { numberOfChannels: channels, getChannelData: (i: number) => a[i] }
       },
     } as unknown as BaseAudioContext
-    for (const id of ['pressure', 'wind', 'ocean', 'water', 'cloth'] as const) {
+    for (const id of ['pressure', 'wind'] as const) {
       const buffer = makeEffect(ctx, id)
       for (let i = 0; i < 2; i++) {
         const x = buffer.getChannelData(i)
@@ -38,13 +38,8 @@ describe('noise and contact on the way home', () => {
         for (const v of x) { peak = Math.max(peak, Math.abs(v)); energy += v*v }
         expect(peak).toBeLessThan(.93)
         expect(Math.sqrt(energy/x.length)).toBeGreaterThan(.018)
-        if (id === 'water' || id === 'cloth') {
-          expect(Math.abs(x[0])).toBe(0)
-          expect(Math.abs(x.at(-1)!)).toBe(0)
-        } else {
-          expect(x.length / 24000).toBeGreaterThan(12)
-          expect(Math.abs(x[0] - x.at(-1)!)).toBeLessThan(.25)
-        }
+        expect(x.length / 24000).toBeGreaterThan(12)
+        expect(Math.abs(x[0] - x.at(-1)!)).toBeLessThan(.25)
       }
     }
   })

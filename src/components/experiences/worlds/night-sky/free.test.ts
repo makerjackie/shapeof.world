@@ -4,7 +4,8 @@ import { Body } from 'astronomy-engine'
 import { expect, it } from 'vitest'
 import dictionary from '~/i18n/experience-en/night-sky.json'
 import { decodeShareState, encodeShareState } from '~/lib/share-state'
-import { outdoors } from './outdoors'
+import { recordings } from './recordings'
+import { treeLevel } from './ambience'
 import { bounds, calendarLabel, civil, DAY, dayNumber, hhmm, instant, local, validZone } from './calendar'
 import { locate, onGlobe } from './earth'
 import { describe, lightTravel, physicalRecord, traditional } from './guideStar'
@@ -222,19 +223,11 @@ it('distinguishes both autumn clock readings, advances across a spring gap and a
   expect(civil(first - 1).year).toBe(0)
   expect(calendarLabel(first - 1, true)).toContain('1 BCE')
 })
-it('synthesises low-level stereo ambience with no loop-edge jump', () => {
-  const [left, right] = outdoors(22050, 3)
-  expect(Math.abs(left[0])).toBe(0)
-  expect(Math.abs(right.at(-1)!)).toBe(0)
-  expect(left[8000]).not.toBe(right[8000])
-  expect(left.every(v => Math.abs(v) < 0.12)).toBe(true)
-  const rms = Math.sqrt(left.reduce((sum, v) => sum + v * v, 0) / left.length)
-  expect(rms).toBeGreaterThan(0.003)
-  expect(rms).toBeLessThan(0.02)
-  const windows = Array.from({ length: 12 }, (_, i) => left
-    .subarray(Math.floor(i * 22050 / 4), Math.floor((i + 1) * 22050 / 4))
-    .reduce((sum, v) => sum + v * v, 0))
-  expect(10 * Math.log10(Math.max(...windows) / Math.min(...windows))).toBeLessThan(3)
+it('keeps a full-length forest recording with daylight quieter than night', () => {
+  const [a, b] = recordings.trees.cut
+  expect(a).toBeGreaterThan(0)
+  expect(b - a).toBeGreaterThan(27)
+  expect(treeLevel(true) / treeLevel(false)).toBeGreaterThan(3)
 })
 
 it('uses local IANA clocks even when the source place has an overseas namesake', () => {

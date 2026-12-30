@@ -9,7 +9,7 @@ import { Transport, useAudioTransport, usePausedAudio } from './world-kit'
 import { Sound as LastDay, type Hearing } from './worlds/last-day/sound'
 import { BronzeVoice } from './worlds/bianzhong/sound'
 import { createAirportSound } from './worlds/airport/sound'
-import { buildSound } from './worlds/black-hole-flyby/black-hole-flyby-audio'
+import { buildSound, createFlybyAudio } from './worlds/black-hole-flyby/black-hole-flyby-audio'
 import { Ear } from './worlds/brain-writing/sound'
 import { CitySound } from './worlds/city-cutaway/sound'
 import { useCarSound } from './worlds/electric-car/sound'
@@ -23,6 +23,7 @@ import { CardSound } from './worlds/periodic-table/card-sound'
 import { Ambience } from './worlds/qingming-scroll/sound'
 import { useSolarAudio } from './worlds/solar-system/sound'
 import { MarketSound } from './worlds/supermarket/sound'
+import { useFoley as useTeethFoley } from './worlds/teeth/foley'
 import { TideSound } from './worlds/tidal-disruption/sound'
 import { engineAudio } from './worlds/turbofan-engine/rattle'
 import { UkulelePlayer } from './worlds/ukulele/ukulele-audio'
@@ -40,7 +41,7 @@ import { sound as rocket } from './worlds/rocket-landing/sound'
 import { setScoreGain } from './worlds/starry-night/village/score'
 import { Sound as Scale } from './worlds/scale-of-everything/sound'
 import { Air } from './worlds/snowflake/sound'
-import { Sound as Volcano } from './worlds/volcano/sound'
+import { Sound as Volcano, ventMix } from './worlds/volcano/sound'
 
 // Inspect what is actually scheduled, including sources connected to an
 // initially silent gain. No speaker or Web Audio implementation required.
@@ -102,6 +103,7 @@ class Probe {
   createWaveShaper() { return new Node() }
   createPeriodicWave() { return {} }
   createStereoPanner() { return new Node() }
+  createChannelSplitter() { return new Node() }
   createDynamicsCompressor() { return new Node() }
   createBuffer(numberOfChannels: number, length: number, sampleRate: number) {
     const data = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
@@ -135,11 +137,21 @@ function mount<T>(hook: () => T) {
   return render
 }
 
+function samplesReady() {
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })))
+  vi.spyOn(Probe.prototype, 'decodeAudioData').mockImplementation(async function (this: Probe) {
+    const buffer = this.createBuffer(1, 32000, 1000)
+    buffer.getChannelData(0).fill(.38)
+    return buffer
+  })
+  return () => new Promise<void>(resolve => setTimeout(resolve, 0))
+}
+
 /** jsdom events are untrusted. Exercise the exact installed gesture handler. */
-function gesture(target: Window | Document = document) {
+function gesture(target: Window | Document = document, event = 'pointerup') {
   const spy = vi.spyOn(target, 'addEventListener')
   return () => {
-    const listeners = spy.mock.calls.filter(([type]) => type === 'pointerup')
+    const listeners = spy.mock.calls.filter(([type]) => type === event)
     expect(listeners.length).toBeGreaterThan(0)
     const listener = listeners.at(-1)![1] as EventListener
     listener({ isTrusted: true } as Event)
@@ -148,14 +160,15 @@ function gesture(target: Window | Document = document) {
 }
 
 describe('continuous sound vs one-shot feedback', () => {
-  it('keeps the default backing track below the small interaction sounds', () => {
-    expect(SITE_BGM_VOLUME).toBeGreaterThan(0)
-    expect(20 * Math.log10(SITE_BGM_VOLUME)).toBeLessThan(-43)
+  it('preserves the original gain of the site music', () => {
+    expect(SITE_BGM_VOLUME).toBe(.28)
   })
 
-  it('does not play the stomach cycle, a pulse or breathing on a timer', () => {
+  it('does not play the stomach cycle, a pulse or breathing on a timer', async () => {
+    const ready = samplesReady()
     const foley = makeFoley()
     foley.enable(true)
+    await ready()
     for (const beat of ['stomach', 'blood', 'fates', 'breath']) {
       for (let i = 0; i < 800; i++) {
         ctx.currentTime += .05
@@ -171,52 +184,82 @@ describe('continuous sound vs one-shot feedback', () => {
     foley.dispose()
   })
 
-  it('limits shore air to the coast, without the aurora chord', () => {
+  it('starts a padded shore loop on the coast and stops it in space, without an aurora chord', async () => {
+    const ready = samplesReady()
     const s = new ShoreSound()
     s.start()
+    await ready()
     s.update({ height: 0, sea: true, glow: 1 })
-    expect(s.report.wind).toBeGreaterThan(0)
+    const shore = ctx.sources[0]
+    expect(shore).toMatchObject({ loop: true, loopStart: .075, stopped: false })
+    expect(ctx.levels()[0]).toBe(1)
+    s.update({ height: 1, sea: true, glow: .1 })
+    expect(ctx.levels()[0]).toBeLessThan(.4)
     s.update({ height: 99, sea: true, glow: 1 })
-    expect(s.report.wind).toBe(0)
+    expect(shore.stopped).toBe(true)
     expect(ctx.tones).toHaveLength(0)
     s.setOn(false)
-    expect(ctx.levels()[0]).toBe(0)
     s.dispose()
     expect(ctx.state).toBe('closed')
   })
 
-  it('does not carry the surf into space or play a chord during totality', () => {
+  it('leaves the surf and the observation bell on Earth and has no totality chord', async () => {
+    const ready = samplesReady()
     const s = new ShadowSound()
     s.start()
+    await ready()
     s.update({ where: 'ground', sea: true, light: 0, deep: 1 })
-    expect(s.report.wind).toBeGreaterThan(0)
-    s.update({ where: 'moon', sea: false, light: 0, deep: 1 })
-    expect(s.report.wind).toBe(0)
-    expect(ctx.tones).toHaveLength(0)
+    const shadow = ctx.levels()[0]
+    expect(shadow).toBeGreaterThan(.5)
+    s.update({ where: 'ground', sea: true, light: 1, deep: 0 })
+    expect(ctx.levels()[0]).toBeGreaterThan(1.35 * shadow)
     s.bell(true)
-    expect(ctx.tones.every(t => t.stopped)).toBe(true)
+    expect(ctx.sources).toHaveLength(2)
+    s.update({ where: 'moon', sea: false, light: 0, deep: 1 })
+    s.bell(true)
+    expect(ctx.sources).toHaveLength(2)
+    expect(ctx.tones).toHaveLength(0)
+    expect(ctx.sources.every(t => t.stopped)).toBe(true)
+    s.dispose()
   })
 
-  it('holds a fixed wind at fixed speed even in a stall', () => {
+  it('holds a fixed wind at fixed speed in a stall, with the engine on the same clock', async () => {
+    const ready = samplesReady()
     const s = new Flight()
     s.start()
+    await ready()
     const levels = Array.from({ length: 80 }, (_, i) => {
       ctx.currentTime = i / 2
       s.update({ wind: .4, torn: 1, engine: 0, turning: 0 })
-      return s.report.wind
+      return ctx.levels()[1]
     })
     expect(new Set(levels).size).toBe(1)
+    expect(ctx.levels()[2]).toBe(0)
+    s.update({ wind: .5, torn: 0, engine: 1, turning: 1 })
+    expect(ctx.levels()[2]).toBeGreaterThan(3.5 * levels[0])
     expect(ctx.tones).toHaveLength(0)
     expect(ctx.sources).toHaveLength(1)
+    s.dispose()
   })
 
-  it('only plays air while snow is falling', () => {
+  it('only plays air while snow is falling, with a separate crystal contact', async () => {
+    const ready = samplesReady()
     const s = new Air()
     s.start()
+    await ready()
     s.update(1)
-    expect(s.report.wind).toBeGreaterThan(0)
+    expect(ctx.sources[0]).toMatchObject({ loop: true, loopStart: .075 })
+    expect(ctx.levels()[0]).toBe(1)
     s.update(.55)
-    expect(s.report.wind).toBe(0)
+    expect(ctx.levels()[0]).toBe(0)
+    s.chime(-10, .75)
+    expect(ctx.sources[1].loop).toBe(false)
+    s.chime(-10, .75)
+    expect(ctx.sources).toHaveLength(2)
+    s.chime(-15, .75)
+    expect(ctx.sources).toHaveLength(3)
+    s.dispose()
+    expect(ctx.sources.every(x => x.stopped)).toBe(true)
   })
 
   it.each([RoomSound, CabinSound, Scale])('%s has no persistent sound on activation', Sound => {
@@ -230,7 +273,7 @@ describe('continuous sound vs one-shot feedback', () => {
   it('removes the village score including the reverb within one short release', () => {
     const master = { cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() }
     setScoreGain(master as unknown as AudioParam, 1, .4)
-    expect(master.setTargetAtTime.mock.calls[0][0]).toBeCloseTo(.022)
+    expect(master.setTargetAtTime.mock.calls[0][0]).toBeCloseTo(.4)
     setScoreGain(master as unknown as AudioParam, 2, 0)
     expect(master.cancelScheduledValues).toHaveBeenLastCalledWith(2)
     expect(master.setTargetAtTime).toHaveBeenLastCalledWith(0, 2, .002)
@@ -258,15 +301,20 @@ describe('continuous sound vs one-shot feedback', () => {
     expect(weight).not.toMatch(/new (Hum|AudioContext)|from '.\/hum'/)
   })
 
-  it('makes only one short contact on a battery step, even in winter', () => {
+  it('makes only one short contact on a battery step, even in winter', async () => {
+    const ready = samplesReady()
     const s = new Cell()
     s.start()
+    await ready()
     for (const step of ['winter', 'winter', 'module']) {
       s.update({ step, temp: -20 } as Parameters<Cell['update']>[0], 0)
     }
     expect(ctx.sources).toHaveLength(1)
-    expect(ctx.sources[0].stopped).toBe(true)
+    expect(ctx.sources[0]).toMatchObject({ started: true, loop: false })
     expect(ctx.tones).toHaveLength(0)
+    s.setOn(false)
+    expect(ctx.sources[0].stopped).toBe(true)
+    s.dispose()
   })
 
   it('leaves the photon detector quiet until the first arrival', () => {
@@ -282,20 +330,26 @@ describe('continuous sound vs one-shot feedback', () => {
     s.land(1, .5)
     const attack = Math.max(...ctx.gains.slice(previous).flatMap(n => n.gain.scheduled))
     expect(attack).toBeGreaterThan(.1)
-    expect(attack).toBeLessThan(.2)
+    expect(attack).toBeCloseTo(.28 / 1.16)
     expect(ctx.tones.length).toBeGreaterThan(0)
     expect(ctx.tones.every(t => t.stopped)).toBe(true)
   })
 
-  it('creates no oscillators to pump the sea or rocket noise', () => {
+  it('creates no oscillator or audio request before the first rocket gesture', () => {
+    const request = vi.fn()
+    vi.stubGlobal('fetch', request)
     const r = rocket()
-    expect(ctx.sources.some(n => n.loop)).toBe(true)
-    expect(ctx.tones).toHaveLength(0)
+    expect(request).not.toHaveBeenCalled()
     r.dispose()
   })
 
-  it('silences the held rocket flight without muting the sea after landing', () => {
+  it('silences the held rocket flight without muting the sea after landing', async () => {
+    const ready = samplesReady()
+    const unlock = gesture(window, 'pointerdown')
     const r = rocket()
+    unlock()
+    await ready()
+    expect(ctx.tones).toHaveLength(0)
     r.syncPause(false, 'drop', false)
     expect(ctx.state).toBe('suspended')
     r.syncPause(true, 'drop', true)
@@ -308,38 +362,104 @@ describe('continuous sound vs one-shot feedback', () => {
     r.dispose()
   })
 
-  it('keeps the strongest earthquake rumble below the fracture', () => {
+  it('preserves the earthquake dynamic range and stops even scheduled knocks', async () => {
+    const ready = samplesReady()
     const s = new Ground()
     s.start()
+    await ready()
+    s.level(.2)
+    const tremor = ctx.levels()[0]
     s.level(1)
-    expect(ctx.levels()[1]).toBeLessThan(.015)
+    expect(ctx.levels()[0]).toBeGreaterThan(tremor * 4.5)
+    expect(ctx.levels()[0]).toBe(1)
     s.crack(7.6)
-    expect(ctx.tones).toHaveLength(1)
-    expect(ctx.tones[0].stopped).toBe(true)
+    s.creak(.55)
+    s.knock()
+    expect(ctx.sources.filter(s => !s.loop)).toHaveLength(5)
+    expect(ctx.tones).toHaveLength(0)
+    s.setOn(false)
+    expect(ctx.sources.every(s => s.stopped)).toBe(true)
+    s.dispose()
   })
 
-  it('bounds the weather bed at full rain and wind', () => {
+  it('attenuates both weather channels indoors and cancels the delayed thunder', async () => {
+    const ready = samplesReady()
     const s = new WeatherSound()
     s.start()
-    s.update(1, 1, false)
-    expect(Math.max(...ctx.levels())).toBeLessThan(.016)
+    await ready()
+    s.update(1, .7, false)
+    const [, wind, rain] = ctx.levels()
+    expect(rain).toBeGreaterThan(1)
+    s.update(0, .7, true)
+    expect(ctx.levels()[1]).toBeLessThan(wind * .3)
+    expect(ctx.levels()[2]).toBe(0)
+    s.thunder(.9)
+    expect(ctx.sources).toHaveLength(2)
     s.stop()
+    expect(ctx.sources.every(t => t.stopped)).toBe(true)
   })
 
-  it('keeps a sealed volcano steady without triggering imaginary bubbles', () => {
+  it('plays one rolling peal per cluster and keeps lightning off the eruption attack', async () => {
+    const ready = samplesReady()
     const s = new Volcano()
     s.start()
+    await ready()
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0)
+    s.thunder()
+    for (let t = 100; t <= 2400; t += 100) {
+      now.mockReturnValue(t)
+      s.thunder()
+    }
+    expect(ctx.sources).toHaveLength(1)
+    now.mockReturnValue(3100)
+    s.thunder()
+    expect(ctx.sources).toHaveLength(2)
+    s.bang()
+    s.thunder()
+    expect(ctx.sources).toHaveLength(3)
+    expect(ctx.sources.map(n => n.stopped)).toEqual([true, true, false])
+    s.dispose()
+  })
+
+  it('keeps a sealed volcano steady without triggering imaginary bubbles', async () => {
+    const ready = samplesReady()
+    const s = new Volcano()
+    s.start()
+    await ready()
     const levels = Array.from({ length: 120 }, (_, i) => {
       ctx.currentTime = i / 3
       s.update({ rumble: .3, bubbles: .9, hiss: .1 })
       return ctx.levels().slice(1).join()
     })
     expect(new Set(levels).size).toBe(1)
+    const sealed = ventMix({ rumble: .12, hiss: 0, bubbles: 0 })
+    s.update({ rumble: 1, bubbles: 0, hiss: 0 })
+    expect(ventMix({ rumble: 1, hiss: 0, bubbles: 0 }).level).toBeGreaterThan(6 * sealed.level)
+    expect(ctx.sources).toHaveLength(1)
+    expect(ctx.sources[0].loop).toBe(true)
+    s.dispose()
     expect(ctx.tones).toHaveLength(0)
   })
 })
 
 describe('sound sources follow the picture', () => {
+  it('feels the cabin seal while muted, only on crossing and without starting a clock', () => {
+    const postMessage = vi.fn(), clock = vi.fn()
+    vi.stubGlobal('ShapeOfWorldApp', { postMessage })
+    vi.stubGlobal('AudioContext', clock)
+    const s = createFlybyAudio()
+    const report = (inside: number) => s.hear({ inside, away: 50, speed: 0, engine: 0, rush: 0 })
+    report(1)
+    report(0)
+    expect(postMessage).not.toHaveBeenCalled()
+    report(.6)
+    report(1)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(JSON.parse(postMessage.mock.calls[0][0])).toMatchObject({ type: 'haptic', payload: { kind: 'tap', strength: .62 } })
+    expect(clock).not.toHaveBeenCalled()
+    s.dispose()
+  })
+
   it('does not repeat a warning or add a sustained tone during takeoff', async () => {
     const s = createAirportSound()
     expect(await s.enable()).toBe(true)
@@ -358,24 +478,32 @@ describe('sound sources follow the picture', () => {
     s.dispose()
   })
 
-  it('keeps the black hole silent outside the ship even at maximum lensing', () => {
+  it('keeps the black hole silent outside the ship even at maximum lensing', async () => {
+    const ready = samplesReady()
     const c = new Probe() as unknown as AudioContext
     const s = buildSound(c, c.destination)
+    await ready()
     const orbit = { away: 3, speed: .7, rush: 1, lens: 1, engine: 0, inside: 0 }
-    s.hear(orbit)
+    s.hear({ ...orbit, engine: 1 })
     expect(ctx.levels().every(v => !v)).toBe(true)
     expect(ctx.tones).toHaveLength(0)
     s.hear({ ...orbit, inside: 1 })
     expect(ctx.levels()[0]).toBeGreaterThan(0)
     expect(ctx.sources.filter(n => !n.loop)).toHaveLength(1)
+    s.hear({ ...orbit, inside: 1, engine: 1 })
+    expect(ctx.levels().slice(-2)).toEqual([1, 1])
+    expect(ctx.sources.filter(n => n.loop)).toHaveLength(1)
+    s.hear(orbit)
+    expect(ctx.sources.every(n => n.stopped)).toBe(true)
     s.stop()
   })
 
-  it('does not play a pump tone, glug or passing car in a stationary tap view', () => {
-    const unlock = gesture()
+  it('does not play a pump tone, glug or passing car in a stationary tap view', async () => {
+    const ready = samplesReady(), unlock = gesture(window)
     const audio = new CitySound()
     dispose.push(audio.listen())
     unlock()
+    await ready()
     for (let i = 0; i < 400; i++) {
       ctx.currentTime += .1
       audio.update({ scene: 'tap', distance: 55, waterFlow: .8, pump: 1, action: 1 })
@@ -384,35 +512,71 @@ describe('sound sources follow the picture', () => {
     expect(ctx.sources.every(s => s.loop)).toBe(true)
     expect(ctx.tones).toHaveLength(0)
     audio.muteUntilNextFrame()
-    expect(ctx.state).toBe('suspended')
+    expect(ctx.sources.every(n => n.stopped)).toBe(true)
   })
 
-  it('tracks the train across the platform without pumping up the rail level in each pass', () => {
-    const unlock = gesture()
+  it('splashes at each axle crossing in rain, never on a dry street or a time jump', async () => {
+    const ready = samplesReady(), unlock = gesture(window)
     const audio = new CitySound()
     dispose.push(audio.listen())
     unlock()
+    await ready()
+    for (const depth of [0, .011]) {
+      for (let distance = 0; distance <= 6; distance += .25) {
+        audio.update({ scene: 'storm', distance, depth, rain: depth ? .9 : 0 })
+      }
+      expect(ctx.sources.filter(n => !n.loop)).toHaveLength(depth ? 2 : 0)
+    }
+    audio.update({ scene: 'storm', distance: 151, depth: .011 })
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(2)
+  })
+
+  it('marks only the start of a continuous tooth section and still identifies each new layer', async () => {
+    const ready = samplesReady(), unlock = gesture(window)
+    const { play } = mount(useTeethFoley)()
+    unlock()
+    await ready()
+    let time = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => time)
+    for (; time < 2000; time += 16) play('slice')
+    expect(ctx.sources).toHaveLength(1)
+    play('enamel')
+    play('dentin')
+    time += 350
+    play('slice')
+    expect(ctx.sources).toHaveLength(4)
+  })
+
+  it('tracks the train across the platform without pumping up the rail level in each pass', async () => {
+    const ready = samplesReady(), unlock = gesture(window)
+    const audio = new CitySound()
+    dispose.push(audio.listen())
+    unlock()
+    await ready()
     function move(scene: string) {
       const power = []
       for (let i = -60; i <= 60; i++) {
         ctx.currentTime += .125
         audio.update({ scene, train: i, distance: 55 })
-        power.push(ctx.levels().slice(1).reduce((sum, v) => sum + v * v, 0))
+        power.push(ctx.levels().slice(1, 3).reduce((sum, v) => sum + v * v, 0))
       }
       return power
     }
     const platform = move('metro')
     expect(Math.min(...platform)).toBeGreaterThan(0)
     expect(Math.max(...platform)).toBeLessThan(1.3 * Math.min(...platform))
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(1)
     const street = move('street')
+    expect(ctx.sources.filter(n => !n.loop && !n.stopped)).toHaveLength(0)
     expect(Math.max(...street)).toEqual(Math.min(...street))
   })
 
-  it('leaves the garden quiet at night, with no insects or idling pumps', () => {
-    const unlock = gesture()
+  it('uses a steady summer courtyard without an idling pump and plays only one contact per footstep', async () => {
+    const ready = samplesReady(), unlock = gesture(window)
     const audio = new CompoundSound()
     dispose.push(audio.listen())
     unlock()
+    await ready()
     const frame = { step: 'night' as const, hour: 21, car: 0, inside: false, rain: 0, ride: 0, pump: 0, power: 1, foot: -1, paused: false }
     for (let i = 0; i < 400; i++) {
       ctx.currentTime += .1
@@ -420,27 +584,38 @@ describe('sound sources follow the picture', () => {
     }
     expect(ctx.tones).toHaveLength(0)
     expect(ctx.sources.every(n => n.loop)).toBe(true)
-    expect(ctx.levels().slice(1).every(v => !v)).toBe(true)
+    expect(ctx.sources).toHaveLength(1)
+    expect(ctx.levels().slice(1)).toEqual([1, 0])
+    audio.update({ ...frame, foot: 1 })
+    audio.update({ ...frame, foot: 1 })
+    expect(ctx.sources.filter(s => !s.loop)).toHaveLength(1)
     audio.update({ ...frame, step: 'water', pump: 1 })
-    expect(Math.max(...ctx.levels().slice(1))).toBeCloseTo(.01)
+    expect(ctx.levels()[2]).toBeCloseTo(.85)
   })
 
-  it('uses filtered motion noise instead of steady electric motor notes', () => {
-    const unlock = gesture(window)
+  it('moves the road sample with shaft speed and retains the electromechanical orders', async () => {
+    const ready = samplesReady(), unlock = gesture(window)
     const audio = mount(useCarSound)()
     unlock()
+    await ready()
     const state = { elapsed: 1, speed: 42, torque: 310, frequency: 800, rpm: 12000, cooling: .3,
       wheelAngle: 1, friction: 0, frictionKW: 0, chargeKW: 0, regenKW: 0, charging: false }
     audio.update(state as Parameters<typeof audio.update>[0])
     expect(ctx.sources.filter(n => n.loop).length).toBeGreaterThan(0)
     expect(ctx.tones).toHaveLength(0)
-    expect(Math.max(...ctx.levels().slice(1))).toBeLessThan(.03)
+    expect(ctx.sources.filter(n => n.loop)).toHaveLength(2)
+    expect(ctx.levels().at(-1)).toBeCloseTo(1.04, 1)
+    expect(ctx.filters.map(n => n.frequency.value)).toEqual(expect.arrayContaining([200, 800, 1600]))
+    audio.hit('plug')
+    audio.silence()
+    expect(ctx.sources.slice(1).every(n => n.stopped)).toBe(true)
   })
 
-  it('waits for a different route instead of repeating flybys in a loop', () => {
-    const unlock = gesture()
+  it('waits for a different route instead of repeating flybys in a loop', async () => {
+    const ready = samplesReady(), unlock = gesture(window)
     const update = mount(() => useFlightSound(false))()
     unlock()
+    await ready()
     const here = { page: { id: 'options' }, origin: { code: 'ENH' }, end: { code: 'WUH' } } as Parameters<typeof update>[1]
     for (let i = 0; i < 80; i++) update(i / 2, here)
     expect(ctx.sources).toHaveLength(0)
@@ -450,29 +625,42 @@ describe('sound sources follow the picture', () => {
     expect(ctx.sources[0].loop).toBe(false)
   })
 
-  it('runs neither a whine nor an LFO under a constant crowd or freezer', () => {
+  it('runs neither a whine nor an LFO under a constant crowd or freezer', async () => {
+    const ready = samplesReady()
     const market = new MarketSound()
     market.unlock()
+    await ready()
     market.mix(1, .6)
     const levels = ctx.levels()
     ctx.currentTime += 5
     market.mix(1, .6)
     expect(ctx.levels()).toEqual(levels)
-    expect(ctx.sources.filter(n => n.loop).length).toBeGreaterThan(0)
+    expect(ctx.sources.filter(n => n.loop)).toHaveLength(1)
     expect(ctx.tones).toHaveLength(0)
+    market.play('pick', .22)
+    market.play('place', .4)
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(1)
+    market.play('tick')
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(2)
     market.close()
   })
 
-  it('uses a continuous river seam and makes no scheduled whistles at night', () => {
+  it('uses the trimmed river loop and makes no scheduled whistles at night', async () => {
+    const ready = samplesReady()
     const town = new Ambience()
     town.wake()
+    await ready()
+    ctx.currentTime = .1
+    town.frame({
+      foot: true, lab: 'off', camera: { position: { x: 0, y: 2, z: 0 }, matrixWorld: { elements: [1, 0, 0] } },
+      look: { uNight: { value: 1 } },
+    } as unknown as Parameters<Ambience['frame']>[0])
     const source = ctx.sources.find(n => n.loop)!
-    const water = source.buffer!.getChannelData(0)
-    expect(Math.abs(water[0])).toBe(0)
-    expect(Math.abs(water.at(-1)!)).toBe(0)
+    expect(source).toMatchObject({ loopStart: .075, stopped: false })
     expect(ctx.tones).toHaveLength(0)
     town.mute(true)
     expect(ctx.levels()[0]).toBe(0)
+    expect(source.stopped).toBe(true)
     town.close()
   })
 
@@ -491,7 +679,7 @@ describe('sound sources follow the picture', () => {
     s.close()
   })
 
-  it('leaves only a bounded entry note between planets and puts the score behind it', () => {
+  it('keeps the original voyager score gain and releases the entry note', () => {
     const unlock = gesture()
     const ref = mount(useSolarAudio)()
     unlock()
@@ -503,7 +691,7 @@ describe('sound sources follow the picture', () => {
     expect(ctx.tones).toHaveLength(1)
     expect(ctx.tones[0].stopped).toBe(true)
     expect(ctx.sources).toHaveLength(0)
-    expect(ctx.levels()[1]).toBeLessThan(.03)
+    expect(ctx.levels()[1]).toBeCloseTo(.34)
   })
 })
 
@@ -532,10 +720,12 @@ describe('impact levels and mute', () => {
     ear.dispose()
   })
 
-  it('gives the latch, door and bolt headroom for overlapping contacts', () => {
+  it('gives the latch, door and bolt headroom for overlapping contacts', async () => {
+    const ready = samplesReady()
     const sound = new Lock()
     sound.muted = false
     sound.wake()
+    await ready()
     for (const kind of ['latch', 'stop', 'wood'] as const) {
       ctx.currentTime += .25
       sound.hit(kind)
@@ -547,23 +737,35 @@ describe('impact levels and mute', () => {
     sound.close()
   })
 
-  it('keeps the relay switch and the quietest paper action above the shared bed', async () => {
+  it('waits for the first gesture, stops the specimen and never replays a missed paper cue', async () => {
+    const ready = samplesReady(), unlock = gesture(window)
     const card = new CardSound()
+    const release = card.listen()
+    card.lift()
+    expect(fetch).not.toHaveBeenCalled()
+    unlock()
+    await ready()
+    expect(ctx.sources).toHaveLength(0)
     card.switchPower(false)
-    await Promise.resolve()
-    expect(Math.max(...ctx.gains[0].gain.scheduled)).toBeGreaterThan(.05)
-    card.dispose()
+    expect(ctx.levels()[0]).toBeGreaterThan(.85)
+    card.settle()
+    expect(ctx.sources[0].stopped).toBe(true)
+    release()
     const paper = new PaperSound()
+    unlock()
+    paper.play('snip')
+    await ready()
+    expect(ctx.sources).toHaveLength(0)
     paper.play('take')
-    expect(Math.max(...ctx.gains[0].gain.scheduled)).toBeGreaterThan(.28)
-    expect(ctx.sources.every(n => n.stopped)).toBe(true)
+    expect(ctx.levels()[0]).toBeGreaterThan(.85)
     paper.dispose()
+    expect(ctx.sources.every(n => n.stopped)).toBe(true)
   })
 
   it('allows a rising blade passage pitch without a strong continuous high line', () => {
     const s = engineAudio(new Probe() as unknown as AudioContext)
     s.update(1)
-    expect(ctx.levels()[0]).toBeLessThan(.2)
+    expect(ctx.levels()[0]).toBeCloseTo(.313)
     expect(ctx.levels()[0]).toBeGreaterThan(0)
     for (const n of ctx.sources) {
       const samples = n.buffer!.getChannelData(0)
@@ -578,7 +780,7 @@ describe('impact levels and mute', () => {
     const bells = new BronzeVoice()
     bells.rub(1)
     const gain = ctx.gains.at(-1)!.gain
-    expect(Math.max(...gain.scheduled)).toBeGreaterThan(.6)
+    expect(Math.max(...gain.scheduled)).toBeCloseTo(.25)
     bells.stop()
     expect(ctx.levels()[0]).toBe(0)
     expect(ctx.sources[0].stopped).toBe(true)
@@ -586,23 +788,23 @@ describe('impact levels and mute', () => {
   })
 
   it('discards a slow impact download across pause and resume, even on a frozen clock', async () => {
+    const ready = samplesReady()
     const s = new LastDay()
     const frame: Hearing = { mode: 'fall', value: 0, playing: true, clear: false, place: 'gulf', layer: 'rock', opening: false, u: .4 }
-    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }))
     s.wake()
     s.update(frame)
     s.update({ ...frame, playing: false })
-    expect(ctx.levels()[0]).toBe(0)
+    expect(ctx.sources).toHaveLength(0)
     s.update(frame)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await ready()
     expect(ctx.tones).toHaveLength(0)
-    expect(ctx.sources.every(source => source.loop)).toBe(true)
+    expect(ctx.sources).toHaveLength(1)
+    expect(ctx.sources[0].loop).toBe(true)
     s.update({ ...frame, value: -.01, u: .39 })
     s.update(frame)
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(ctx.tones).toHaveLength(1)
     expect(ctx.sources.filter(source => !source.loop)).toHaveLength(1)
-    expect(Math.max(...ctx.gains.at(-1)!.gain.scheduled)).toBeLessThan(.22)
+    s.update({ ...frame, value: -15, u: .1 })
+    expect(ctx.sources.every(source => source.stopped)).toBe(true)
     s.close()
   })
 
@@ -621,14 +823,14 @@ describe('impact levels and mute', () => {
   it('mutes both the pluck and room tail while the instrument clock continues', () => {
     const player = new UkulelePlayer()
     player.ensureContext()
-    const master = ctx.gains.find(n => n.gain.value === .29)!
+    const master = ctx.gains.find(n => n.gain.value === .9)!
     player.setMuted(true)
     player.strike(0, 0, 1)
     expect(master.gain.value).toBe(0)
     expect(ctx.state).toBe('running')
     expect(ctx.sources).toHaveLength(0)
     player.setMuted(false)
-    expect(master.gain.value).toBe(.29)
+    expect(master.gain.value).toBe(.9)
     player.dispose()
   })
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { jump, refit, settleFocus, testFocus } from './model'
 import { Knocks } from './sound'
 
@@ -16,6 +16,7 @@ class NodeTrace {
   }
   frequency = { value: 0, setTargetAtTime: vi.fn() }
   Q = { value: 0 }
+  playbackRate = { value: 1 }
 }
 class AudioTrace {
   state = 'running'
@@ -29,23 +30,29 @@ class AudioTrace {
   createBuffer() { return { getChannelData: () => new Float32Array(this.sampleRate) } }
   createBufferSource() { const node = new NodeTrace(); this.sources.push(node); return node }
   createOscillator() { return this.createBufferSource() }
+  async decodeAudioData() { return { duration: 3 } }
   async resume() { this.state = 'running' }
   async suspend() { this.state = 'suspended' }
   async close() { this.state = 'closed' }
   get voices() { return this.sources.filter(n => n.onended !== null) }
 }
 const contexts: AudioTrace[] = []
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) })))
+})
+const loaded = () => new Promise<void>(done => setTimeout(done, 0))
 afterEach(() => { vi.unstubAllGlobals(); contexts.length = 0 })
 const silent = { ring: false, tap: 0, pull: 0, fall: 0, crack: 0 }
 
-describe('phone sound lifetime', () => {
-  it('cancels the old ring, crack and falling parts on jumps, mute, resume and disposal', () => {
+describe('phone sound lifetime', async () => {
+  it('cancels the old ring, crack and falling parts on jumps, mute, resume and disposal', async () => {
     vi.stubGlobal('window', { AudioContext: AudioTrace })
     const player = new Knocks()
     const call = jump({ kind: 'remove', id: 'nd' }, false)
     player.follow({ ...silent, ring: true }, call)
     expect(contexts).toHaveLength(0)
     player.start()
+    await loaded()
     const c = contexts[0]
     player.follow({ ...silent, ring: true }, call)
     const ring = c.voices
@@ -57,12 +64,12 @@ describe('phone sound lifetime', () => {
     const glass = jump({ kind: 'remove', id: 'k' }, false)
     player.follow({ ...silent, crack: 1 }, glass)
     const crack = c.voices
-    expect(crack.length).toBeGreaterThan(10)
+    expect(crack).toHaveLength(1)
     const solder = jump({ kind: 'remove', id: 'sn' }, false)
     player.follow({ ...silent, fall: 1 }, solder)
     expect(crack.every(node => node.onended === null)).toBe(true)
     const fall = c.voices
-    expect(fall.length).toBeGreaterThan(8)
+    expect(fall).toHaveLength(1)
     player.setOn(false)
     expect(c.voices).toHaveLength(0)
     expect(fall.every(node => node.stop.mock.calls.length > 0)).toBe(true)
@@ -76,7 +83,7 @@ describe('phone sound lifetime', () => {
     expect(c.sources.every(n => n.stop.mock.calls.length >= 1)).toBe(true)
   })
 
-  it('never leaves a fan or fixed motor tone running at a steady setting', () => {
+  it('never leaves a fan or fixed motor tone running at a steady setting', async () => {
     vi.stubGlobal('window', { AudioContext: AudioTrace })
     const player = new Knocks()
     const l = jump({ kind: 'intro' }, false)
@@ -89,11 +96,12 @@ describe('phone sound lifetime', () => {
     player.dispose()
   })
 
-  it('clicks on lens travel, never on an unfulfilled focus command', () => {
+  it('clicks on lens travel, never on an unfulfilled focus command', async () => {
     vi.stubGlobal('window', { AudioContext: AudioTrace })
     const player = new Knocks()
     const l = testFocus(jump({ kind: 'intro' }, false))
     player.start()
+    await loaded()
     const c = contexts[0]
     player.follow(silent, l)
     c.voices.forEach(n => n.onended?.())
@@ -111,17 +119,18 @@ describe('phone sound lifetime', () => {
     c.currentTime += .45
     settleFocus(l, .45)
     player.follow(silent, l)
-    expect(c.voices).toHaveLength(2)
+    expect(c.voices).toHaveLength(1)
     for (let i = 0; i < 4; i++) player.follow(silent, l)
-    expect(c.voices).toHaveLength(2)
+    expect(c.voices).toHaveLength(1)
     player.dispose()
     expect(c.voices).toHaveLength(0)
   })
 
-  it('never replays a refit or slider change that happened while muted', () => {
+  it('never replays a refit or slider change that happened while muted', async () => {
     vi.stubGlobal('window', { AudioContext: AudioTrace })
     const player = new Knocks()
     player.start()
+    await loaded()
     const c = contexts[0]
     const l = testFocus(jump({ kind: 'intro' }, true))
     player.follow(silent, l)
@@ -134,7 +143,7 @@ describe('phone sound lifetime', () => {
     expect(c.voices).toHaveLength(0)
     l.drive = .75
     player.follow(silent, l)
-    expect(c.voices).toHaveLength(2)
+    expect(c.voices).toHaveLength(1)
     player.setOn(false)
     l.drive = .25
     player.follow(silent, l)
@@ -145,16 +154,17 @@ describe('phone sound lifetime', () => {
     player.dispose()
   })
 
-  it('keeps only the current pile audible during a rapid jump down the bench', () => {
+  it('keeps only the current pile audible during a rapid jump down the bench', async () => {
     vi.stubGlobal('window', { AudioContext: AudioTrace })
     const player = new Knocks()
     player.start()
+    await loaded()
     const c = contexts[0]
     for (let index = 0; index <= 22; index++) {
       const previous = c.voices
       player.follow(silent, jump({ kind: 'weight', index }, false))
       expect(previous.every(n => n.onended === null)).toBe(true)
-      expect(c.voices.length).toBeLessThanOrEqual(7)
+      expect(c.voices.length).toBeLessThanOrEqual(2)
     }
     player.dispose()
   })

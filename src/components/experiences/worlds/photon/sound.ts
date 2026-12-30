@@ -17,7 +17,7 @@ export class Taps {
     if (!this.context) this.build(new window.AudioContext())
     void this.context!.resume().catch(() => {}); this.setOn(true)
   }
-  setOn(on: boolean) { this.on = on; if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.45 : 0, this.context.currentTime, on ? 0.05 : 0.002) }
+  setOn(on: boolean) { this.on = on; if (this.context && this.master) this.master.gain.setTargetAtTime(on ? 0.5 : 0, this.context.currentTime, on ? 0.05 : 0.002) }
   private build(c: AudioContext) {
     this.context = c; const master = this.master = c.createGain(); master.gain.value = 0; master.connect(c.destination)
     // A random field of short drops. The longest note is below 6.2 kHz.
@@ -38,7 +38,7 @@ export class Taps {
   land(count: number, x: number) {
     const c = this.context; if (!c || !this.on || c.state !== 'running') return
     this.much += count; const now = c.currentTime; if (now < this.next) return
-    this.next = now + 0.045; const pitch = 1174.66 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, Math.floor(Math.abs(x) * 7))] / 12) * (1 + (Math.random() - 0.5) * 0.006), loud = 0.235 / (1 + this.much * 0.27)
+    this.next = now + 0.045; const pitch = 1174.66 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, Math.floor(Math.abs(x) * 7))] / 12) * (1 + (Math.random() - 0.5) * 0.006), loud = 0.28 / (1 + this.much * 0.16)
     const g = c.createGain(), p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, x * 0.9)); g.connect(p).connect(this.master!)
     g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(loud, now + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9)
     const tones = [1, 2.76, 5.4].map((k, i) => { const o = c.createOscillator(), v = c.createGain(); o.frequency.value = pitch * k; v.gain.value = [1, 0.28, 0.09][i]; o.connect(v).connect(g); o.start(now); o.stop(now + 0.95 / (i + 1)); return [o, v] })
@@ -46,7 +46,7 @@ export class Taps {
   }
   update(delta: number) {
     const c = this.context; if (!c || !this.rain) return
-    const rate = this.much / Math.max(delta, 0.001); this.much = 0; this.rain.gain.setTargetAtTime(this.on ? Math.min(0.16, Math.log10(1 + rate / 60) * 0.065) : 0, c.currentTime, 0.12)
+    const rate = this.much / Math.max(delta, 0.001); this.much = 0; this.rain.gain.setTargetAtTime(this.on ? Math.min(0.3, Math.log10(1 + rate / 60) * 0.12) : 0, c.currentTime, 0.12)
   }
   dispose() { this.closed = true; if (this.context) void this.context.close().catch(() => {}); this.context = null; this.master = null }
 }

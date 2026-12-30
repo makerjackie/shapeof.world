@@ -52,7 +52,11 @@
 
 ## 声音、链接和退路
 
-- 声音由 Web Audio 现场生成，只听站点扬声器开关。
+- 外壳和极耳用拟音，离子到达时的提示音仍由程序计算。声音跟随站点开关。
 - 链接用 `step:` 加这一步的一个数。旧链接（`mode:night|miles|heat|inside|charge`）打开意思最接近的一步。
 - 画不出三维时，文字、滑块和读数照常可用，上下文恢复后重建画面。
 - 整个主题的浏览器检查：`BASE_URL=http://127.0.0.1:47313 OUT=/tmp/ev-qa node src/components/experiences/worlds/ev-battery/tools/verify.mjs`。
+
+## 声音来源
+
+本轮新增的拟音和环境声音由 OpenAI Sound 生成。生成提示词和剪辑区间见 [声音清单](../../../../../scripts/sound/prompts.json) 中的 `ev-battery`。成品随站点及离线应用提供，按仓库 `LICENSING.md` 的原创内容条款使用。

@@ -1,3 +1,7 @@
+import { useWorldCue } from '~/components/experiences/world-kit/feedback'
+import { haptic } from '~/lib/app-bridge'
+import { useWorldSounds } from '~/lib/use-world-sounds'
+import { recordings } from './recordings'
 import { useEffect, useRef, useState } from 'react'
 import { Drop, MagnifyingGlassMinus, MagnifyingGlassPlus, Path, Pause, Play, Sun } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -44,6 +48,24 @@ export function EuvLithography({ controls }: { controls: ExperienceControls }) {
     if (from.place === 'print') now.print?.change({ machine: from.machine, pattern: from.pattern, count: from.count })
     if (from.place === 'size' && from.at >= 0) now.size?.seek(from.at)
   }, [reading, from])
+
+  const sound = useWorldSounds(recordings)
+  const cue = useWorldCue()
+  const trigger = live === 'tin' ? control.current.tin : undefined
+  const stagePlate = live === 'print' ? control.current.print : undefined
+  useEffect(() => {
+    if (trigger) trigger.onPress = () => {
+      // The second pulse is judged synchronously. Use just one feedback cue.
+      if (trigger.state.outcome === 'good') return cue('correct')
+      haptic('tick', .51)
+      sound.play('lock', .96)
+    }
+    if (stagePlate) stagePlate.onPlate = () => { haptic('tap', .51); sound.play('plate', .9) }
+    return () => {
+      if (trigger) trigger.onPress = undefined
+      if (stagePlate) stagePlate.onPlate = undefined
+    }
+  }, [trigger, stagePlate, sound, cue])
 
   const go = (id: PlaceId) => {
     if (id === 'light' && opening) { setIntro('pull'); return }
