@@ -24,7 +24,7 @@ function mix(ctx: AudioContext) {
 			// Schedule only the three individual joints. A jump back to flight
 			// or a pause discards every contact still on the audio clock.
 			if (!audible) return
-			for (const wait of [.51, 1.846, 4.73]) clips.play('tick', .51, 1, wait)
+			for (const wait of [.51, 1.846, 4.73]) clips.play('tick', .97, 1, wait)
 		},
 		silenceClicks: () => clips.cancelShots(),
 		update({ sea, pass, wind, motor, rush, water, fire }: Field) {

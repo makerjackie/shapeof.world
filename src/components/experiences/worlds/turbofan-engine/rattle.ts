@@ -1,9 +1,9 @@
-import { haptic } from '~/lib/app-bridge'
+import { haptic, markWorldContact } from '~/lib/app-bridge'
 import { SoundBank } from '~/lib/sound-bank'
 import { recordings } from './recordings'
 import { noiseBuffer } from '~/lib/ambient-audio'
 import { getSiteBgmController } from '~/lib/site-bgm'
-import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
+import { isWorldAudioBlocked, subscribeWorldAudio } from '~/lib/world-playback'
 import { clamp, DESIGN, ROWS } from './model'
 import { pitch } from './process'
 
@@ -79,9 +79,10 @@ export function engineAudio(c: BaseAudioContext) {
 			whine((DESIGN.highRpm / 60) * (0.46 + 0.54 * drive) * 9, 0.003 + 0.004 * drive)
 			buzz(shaft, 0.135 * shock)
 		},
-		stop: () => {
-			at(mix.gain, 0, 0.009)
-			const end = c.currentTime + 0.055
+		stop: (immediate = false) => {
+			if (immediate) limiter.disconnect()
+			else at(mix.gain, 0, 0.009)
+			const end = c.currentTime + (immediate ? 0 : 0.055)
 			for (const src of sources) src.stop(end)
 			sources[0].onended = () => {
 				mix.disconnect()
@@ -93,8 +94,10 @@ export function engineAudio(c: BaseAudioContext) {
 
 export class Rattle {
 	private bank = new SoundBank(recordings, {}, 2)
+	private touched = false
 	private drive = 0
 	private slowing = false
+	private continuing = false
 	private motor: ReturnType<typeof engineAudio> | null = null
 	get started() {
 		return !!this.context
@@ -105,7 +108,7 @@ export class Rattle {
 		if (this.motor && !this.slowing && this.drive > drive && this.drive > .05) {
 			this.slowing = true
 			this.bank.cancelShots()
-			this.bank.play('down', .64 + .25 * this.drive)
+			this.bank.play('down', 1 + .17 * this.drive)
 		}
 		if (drive > this.drive && this.slowing) {
 			this.bank.cancelShots()
@@ -113,6 +116,7 @@ export class Rattle {
 		}
 		this.drive = drive
 		if (drive <= .009) {
+			this.continuing = false
 			this.motor?.stop()
 			this.motor = null
 			return
@@ -120,7 +124,9 @@ export class Rattle {
 		if (!this.motor) {
 			this.motor = engineAudio(c)
 			this.bank.cancelShots()
-			this.bank.play('start', .78, 1, 0, 'event')
+			// A mute or pause at cruise is not a second ignition.
+			if (!this.continuing) this.bank.play('start', .78, 1, 0, 'event')
+			this.continuing = false
 		}
 		this.motor.update(drive)
 	}
@@ -129,7 +135,7 @@ export class Rattle {
 	private music = getSiteBgmController()
 	private unwatch: () => void
 	private playback: () => void
-	private blocked = () => this.music.isMuted() || isWorldAudioMuted() || isWorldPaused() || document.hidden
+	private blocked = () => this.music.isMuted() || isWorldAudioBlocked() || document.hidden
 	private sync = () => {
 		if (this.music.isActive()) this.music.yieldPlayback()
 		if (this.blocked()) this.quiet()
@@ -137,10 +143,13 @@ export class Rattle {
 	constructor() {
 		this.sync()
 		this.unwatch = this.music.subscribe(this.sync)
-		this.playback = subscribeWorldPlayback({ onPause: this.sync })
+		this.playback = subscribeWorldAudio(this.sync)
 		document.addEventListener('visibilitychange', this.sync)
 	}
-	unlock() {
+	unlock(spinningFan = false) {
+		// The first loose blade will tick as soon as it changes seats.
+		if (spinningFan) markWorldContact()
+		this.touched = true
 		if (this.blocked() || typeof AudioContext === 'undefined') return
 		try {
 			const c = (this.context ??= new AudioContext({ latencyHint: 'interactive' }))
@@ -151,17 +160,21 @@ export class Rattle {
 		}
 	}
 	step(before: number, angle: number, speed: number) {
-		if (seat(before) !== seat(angle)) haptic('tick', .48)
+		// The opening shot rolls by itself. Only send feedback after input, even while muted.
+		if (!this.touched || seat(before) === seat(angle)) return
+		haptic('tick', 0.3 + Math.abs(speed) / 5)
 		const c = this.context
-		if (!c || this.blocked() || c.state !== 'running' || seat(before) === seat(angle)) return
+		if (!c || this.blocked() || c.state !== 'running') return
 		if (c.currentTime - this.last < 0.044) return
 		this.last = c.currentTime
 		const v = clamp(Math.abs(speed) / 2.48)
-		this.bank.play('blade', .86 - .26 * v, .87 + .22 * v)
+		this.bank.play('blade', .86 - .10 * v, .87 + .22 * v)
 	}
 	quiet() {
 		this.bank.stop()
-		this.motor?.stop()
+		const blocked = this.blocked()
+		this.continuing = blocked && (this.continuing || !!this.motor)
+		this.motor?.stop(blocked)
 		this.motor = null
 		this.drive = 0
 		this.slowing = false

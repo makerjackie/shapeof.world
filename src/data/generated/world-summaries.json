@@ -382,28 +382,28 @@
     "poster": "/assets/posters/mandelbrot-zoom.webp",
     "posterMobile": "/assets/posters/mobile/mandelbrot-zoom.webp",
     "posterDesktop": "/assets/posters/desktop/mandelbrot-zoom.webp",
-    "title": "曼德勃罗集边界的无限细节",
-    "posterTitle": "分形里，还有分形",
-    "posterHook": "沿着黑色与彩色的交界靠近，细小的卷须会展开成另一片山谷。",
-    "question": "为什么一个公式的边界，越放大越看不完？",
+    "title": "曼德勃罗集的无尽海岸",
+    "posterTitle": "一行公式里的海岸",
+    "posterHook": "撒一把玻璃珠，看海里长出一座岛。",
+    "question": "这座岛的海岸线，有多长？",
     "topicLabel": "分形",
     "translations": {
       "en": {
-        "title": "Infinite detail along the Mandelbrot set boundary",
-        "posterTitle": "Fractals within fractals",
-        "posterHook": "Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.",
-        "question": "Why does one formula’s boundary never run out as you zoom?",
+        "title": "The endless coast of the Mandelbrot set",
+        "posterTitle": "A coastline in one equation",
+        "posterHook": "Scatter glass beads and watch an island rise from the sea.",
+        "question": "How long is this island’s coast?",
         "topicLabel": "Fractals"
       }
     },
     "primaryCategoryId": "fractals-chaos",
     "renderer": "mandelbrot-zoom",
-    "runtime": "diagram-2d",
+    "runtime": "scene-3d",
     "difficulty": "standard",
-    "duration": 420,
+    "duration": 120,
     "evidence": "modeled",
-    "accent": "#a9d6cd",
-    "posterPosition": "50% 50%"
+    "accent": "#ffb65e",
+    "posterPosition": "62% 50%"
   },
   {
     "id": "strange-attractors",
@@ -707,31 +707,31 @@
     "poster": "/assets/posters/complex-mapping.webp",
     "posterMobile": "/assets/posters/mobile/complex-mapping.webp",
     "posterDesktop": "/assets/posters/desktop/complex-mapping.webp",
-    "title": "复变函数的曲面",
-    "posterTitle": "复指数，也有波峰与波谷",
-    "posterHook": "沿虚数方向，指数函数的实部不断起伏。沿实数方向，振幅指数增长，平缓的线网逐渐升成高峰、降成深谷。",
-    "question": "实数里的正弦波有界，到了复数里为什么越长越高？",
-    "topicLabel": "复分析",
+    "title": "画里的人在看这幅画",
+    "posterTitle": "这条街，怎么走进了自己里面？",
+    "posterHook": "河边有间画铺，墙上挂着一幅画。画里是同一条河，同一间画铺。",
+    "question": "这条街，怎么走进了自己里面？",
+    "topicLabel": "复变函数",
     "translations": {
       "en": {
-        "title": "The surfaces of complex functions",
-        "posterTitle": "The exponential has peaks and valleys",
-        "posterHook": "Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.",
-        "question": "Why does a bounded sine wave grow without bound when its input becomes complex?",
-        "topicLabel": "Complex analysis"
+        "title": "A print inside itself",
+        "posterTitle": "How did this street get inside itself?",
+        "posterHook": "A print hangs in a shop beside a canal. Look closer and you’ll see the same canal and the same shop.",
+        "question": "How did this street get inside itself?",
+        "topicLabel": "Complex functions"
       }
     },
     "primaryCategoryId": "works",
     "additionalCategoryIds": [
-      "math-signals"
+      "beautiful-math"
     ],
     "renderer": "complex-mapping",
     "runtime": "scene-3d",
     "difficulty": "standard",
-    "duration": 420,
+    "duration": 180,
     "evidence": "modeled",
-    "accent": "#5eead4",
-    "posterPosition": "50% 50%"
+    "accent": "#ff995d",
+    "posterPosition": "65% 48%"
   },
   {
     "id": "earth-spin-orbit",
@@ -853,37 +853,8 @@
     "posterPosition": "50% 42%"
   },
   {
-    "id": "flybody",
-    "index": "30",
-    "poster": "/assets/posters/flybody.webp",
-    "posterMobile": "/assets/posters/mobile/flybody.webp",
-    "posterDesktop": "/assets/posters/desktop/flybody.webp",
-    "title": "果蝇的脑内世界",
-    "posterTitle": "果蝇的脑内世界",
-    "posterHook": "从一张连接图，到感觉与动作。",
-    "question": "一个感觉，怎样变成果蝇的动作？",
-    "topicLabel": "果蝇脑与神经连接",
-    "translations": {
-      "en": {
-        "title": "Inside a Fly’s Brain",
-        "posterTitle": "Inside a Fly’s Brain",
-        "posterHook": "From a wiring diagram to sensation and action.",
-        "question": "How does a sensation become a fly’s action?",
-        "topicLabel": "Fly brain & neural connections"
-      }
-    },
-    "primaryCategoryId": "life-body",
-    "renderer": "flybody",
-    "runtime": "scene-3d",
-    "difficulty": "intro",
-    "duration": 150,
-    "evidence": "modeled",
-    "accent": "#ddc48a",
-    "posterPosition": "57% 50%"
-  },
-  {
     "id": "light-speed",
-    "index": "31",
+    "index": "30",
     "poster": "/assets/posters/light-speed.webp",
     "posterMobile": "/assets/posters/mobile/light-speed.webp",
     "posterDesktop": "/assets/posters/desktop/light-speed.webp",
@@ -912,7 +883,7 @@
   },
   {
     "id": "standard-model",
-    "index": "32",
+    "index": "31",
     "poster": "/assets/posters/standard-model.webp",
     "posterMobile": "/assets/posters/mobile/standard-model.webp",
     "posterDesktop": "/assets/posters/desktop/standard-model.webp",
@@ -941,7 +912,7 @@
   },
   {
     "id": "tshirt-world",
-    "index": "33",
+    "index": "32",
     "poster": "/assets/posters/tshirt-world.webp",
     "posterMobile": "/assets/posters/mobile/tshirt-world.webp",
     "posterDesktop": "/assets/posters/desktop/tshirt-world.webp",
@@ -970,7 +941,7 @@
   },
   {
     "id": "cafe-terrace",
-    "index": "34",
+    "index": "33",
     "poster": "/assets/posters/cafe-terrace.webp",
     "posterMobile": "/assets/posters/mobile/cafe-terrace.webp",
     "posterDesktop": "/assets/posters/desktop/cafe-terrace.webp",
@@ -999,7 +970,7 @@
   },
   {
     "id": "earth-and-nature",
-    "index": "35",
+    "index": "34",
     "poster": "/assets/posters/earth-and-nature.webp",
     "posterMobile": "/assets/posters/mobile/earth-and-nature.webp",
     "posterDesktop": "/assets/posters/desktop/earth-and-nature.webp",
@@ -1028,7 +999,7 @@
   },
   {
     "id": "frontscope",
-    "index": "36",
+    "index": "35",
     "poster": "/assets/posters/frontscope.webp",
     "posterMobile": "/assets/posters/mobile/frontscope.webp",
     "posterDesktop": "/assets/posters/desktop/frontscope.webp",
@@ -1057,7 +1028,7 @@
   },
   {
     "id": "starry-night",
-    "index": "37",
+    "index": "36",
     "poster": "/assets/posters/starry-night.webp",
     "posterMobile": "/assets/posters/mobile/starry-night.webp",
     "posterDesktop": "/assets/posters/desktop/starry-night.webp",
@@ -1086,7 +1057,7 @@
   },
   {
     "id": "vegetation-atlas",
-    "index": "38",
+    "index": "37",
     "poster": "/assets/posters/vegetation-atlas.webp",
     "posterMobile": "/assets/posters/mobile/vegetation-atlas.webp",
     "posterDesktop": "/assets/posters/desktop/vegetation-atlas.webp",
@@ -1115,7 +1086,7 @@
   },
   {
     "id": "ink-landscape",
-    "index": "39",
+    "index": "38",
     "poster": "/assets/posters/ink-landscape.webp",
     "posterMobile": "/assets/posters/mobile/ink-landscape.webp",
     "posterDesktop": "/assets/posters/desktop/ink-landscape.webp",
@@ -1144,7 +1115,7 @@
   },
   {
     "id": "follow-the-money",
-    "index": "40",
+    "index": "39",
     "poster": "/assets/posters/follow-the-money.webp",
     "posterMobile": "/assets/posters/mobile/follow-the-money.webp",
     "posterDesktop": "/assets/posters/desktop/follow-the-money.webp",
@@ -1173,7 +1144,7 @@
   },
   {
     "id": "black-hole-flyby",
-    "index": "41",
+    "index": "40",
     "poster": "/assets/posters/black-hole-flyby.webp",
     "posterMobile": "/assets/posters/mobile/black-hole-flyby.webp",
     "posterDesktop": "/assets/posters/desktop/black-hole-flyby.webp",
@@ -1202,7 +1173,7 @@
   },
   {
     "id": "ukulele",
-    "index": "42",
+    "index": "41",
     "poster": "/assets/posters/ukulele.webp",
     "posterMobile": "/assets/posters/mobile/ukulele.webp",
     "posterDesktop": "/assets/posters/desktop/ukulele.webp",
@@ -1231,7 +1202,7 @@
   },
   {
     "id": "campfire",
-    "index": "43",
+    "index": "42",
     "poster": "/assets/posters/campfire.webp",
     "posterMobile": "/assets/posters/mobile/campfire.webp",
     "posterDesktop": "/assets/posters/desktop/campfire.webp",
@@ -1260,7 +1231,7 @@
   },
   {
     "id": "power-grid",
-    "index": "44",
+    "index": "43",
     "poster": "/assets/posters/power-grid.webp",
     "posterMobile": "/assets/posters/mobile/power-grid.webp",
     "posterDesktop": "/assets/posters/desktop/power-grid.webp",
@@ -1289,7 +1260,7 @@
   },
   {
     "id": "llm-inside",
-    "index": "45",
+    "index": "44",
     "poster": "/assets/posters/llm-inside.webp",
     "posterMobile": "/assets/posters/mobile/llm-inside.webp",
     "posterDesktop": "/assets/posters/desktop/llm-inside.webp",
@@ -1318,7 +1289,7 @@
   },
   {
     "id": "watch-movement",
-    "index": "46",
+    "index": "45",
     "poster": "/assets/posters/watch-movement.webp",
     "posterMobile": "/assets/posters/mobile/watch-movement.webp",
     "posterDesktop": "/assets/posters/desktop/watch-movement.webp",
@@ -1347,7 +1318,7 @@
   },
   {
     "id": "tiangong",
-    "index": "47",
+    "index": "46",
     "poster": "/assets/posters/tiangong.webp",
     "posterMobile": "/assets/posters/mobile/tiangong.webp",
     "posterDesktop": "/assets/posters/desktop/tiangong.webp",
@@ -1379,7 +1350,7 @@
   },
   {
     "id": "heartbeat",
-    "index": "48",
+    "index": "47",
     "poster": "/assets/posters/heartbeat.webp",
     "posterMobile": "/assets/posters/mobile/heartbeat.webp",
     "posterDesktop": "/assets/posters/desktop/heartbeat.webp",
@@ -1408,7 +1379,7 @@
   },
   {
     "id": "last-day",
-    "index": "49",
+    "index": "48",
     "poster": "/assets/posters/last-day.webp",
     "posterMobile": "/assets/posters/mobile/last-day.webp",
     "posterDesktop": "/assets/posters/desktop/last-day.webp",
@@ -1437,7 +1408,7 @@
   },
   {
     "id": "no-tibet",
-    "index": "50",
+    "index": "49",
     "poster": "/assets/posters/no-tibet.webp",
     "posterMobile": "/assets/posters/mobile/no-tibet.webp",
     "posterDesktop": "/assets/posters/desktop/no-tibet.webp",
@@ -1466,7 +1437,7 @@
   },
   {
     "id": "pond-drop",
-    "index": "51",
+    "index": "50",
     "poster": "/assets/posters/pond-drop.webp",
     "posterMobile": "/assets/posters/mobile/pond-drop.webp",
     "posterDesktop": "/assets/posters/desktop/pond-drop.webp",
@@ -1495,7 +1466,7 @@
   },
   {
     "id": "qingming-scroll",
-    "index": "52",
+    "index": "51",
     "poster": "/assets/posters/qingming-scroll.webp",
     "posterMobile": "/assets/posters/mobile/qingming-scroll.webp",
     "posterDesktop": "/assets/posters/desktop/qingming-scroll.webp",
@@ -1524,7 +1495,7 @@
   },
   {
     "id": "typhoon-eye",
-    "index": "53",
+    "index": "52",
     "poster": "/assets/posters/typhoon-eye.webp",
     "posterMobile": "/assets/posters/mobile/typhoon-eye.webp",
     "posterDesktop": "/assets/posters/desktop/typhoon-eye.webp",
@@ -1553,7 +1524,7 @@
   },
   {
     "id": "cell-machines",
-    "index": "54",
+    "index": "53",
     "poster": "/assets/posters/cell-machines.webp",
     "posterMobile": "/assets/posters/mobile/cell-machines.webp",
     "posterDesktop": "/assets/posters/desktop/cell-machines.webp",
@@ -1582,7 +1553,7 @@
   },
   {
     "id": "euv-lithography",
-    "index": "55",
+    "index": "54",
     "poster": "/assets/posters/euv-lithography.webp",
     "posterMobile": "/assets/posters/mobile/euv-lithography.webp",
     "posterDesktop": "/assets/posters/desktop/euv-lithography.webp",
@@ -1611,7 +1582,7 @@
   },
   {
     "id": "eye",
-    "index": "56",
+    "index": "55",
     "poster": "/assets/posters/eye.webp",
     "posterMobile": "/assets/posters/mobile/eye.webp",
     "posterDesktop": "/assets/posters/desktop/eye.webp",
@@ -1640,7 +1611,7 @@
   },
   {
     "id": "fourth-dimension",
-    "index": "57",
+    "index": "56",
     "poster": "/assets/posters/fourth-dimension.webp",
     "posterMobile": "/assets/posters/mobile/fourth-dimension.webp",
     "posterDesktop": "/assets/posters/desktop/fourth-dimension.webp",
@@ -1669,7 +1640,7 @@
   },
   {
     "id": "immune-battle",
-    "index": "58",
+    "index": "57",
     "poster": "/assets/posters/immune-battle.webp",
     "posterMobile": "/assets/posters/mobile/immune-battle.webp",
     "posterDesktop": "/assets/posters/desktop/immune-battle.webp",
@@ -1698,7 +1669,7 @@
   },
   {
     "id": "snowflake",
-    "index": "59",
+    "index": "58",
     "poster": "/assets/posters/snowflake.webp",
     "posterMobile": "/assets/posters/mobile/snowflake.webp",
     "posterDesktop": "/assets/posters/desktop/snowflake.webp",
@@ -1727,7 +1698,7 @@
   },
   {
     "id": "brain-writing",
-    "index": "60",
+    "index": "59",
     "poster": "/assets/posters/brain-writing.webp",
     "posterMobile": "/assets/posters/mobile/brain-writing.webp",
     "posterDesktop": "/assets/posters/desktop/brain-writing.webp",
@@ -1756,7 +1727,7 @@
   },
   {
     "id": "cell-division",
-    "index": "61",
+    "index": "60",
     "poster": "/assets/posters/cell-division.webp",
     "posterMobile": "/assets/posters/mobile/cell-division.webp",
     "posterDesktop": "/assets/posters/desktop/cell-division.webp",
@@ -1785,7 +1756,7 @@
   },
   {
     "id": "deep-time",
-    "index": "62",
+    "index": "61",
     "poster": "/assets/posters/deep-time.webp",
     "posterMobile": "/assets/posters/mobile/deep-time.webp",
     "posterDesktop": "/assets/posters/desktop/deep-time.webp",
@@ -1814,7 +1785,7 @@
   },
   {
     "id": "dna-to-protein",
-    "index": "63",
+    "index": "62",
     "poster": "/assets/posters/dna-to-protein.webp",
     "posterMobile": "/assets/posters/mobile/dna-to-protein.webp",
     "posterDesktop": "/assets/posters/desktop/dna-to-protein.webp",
@@ -1843,7 +1814,7 @@
   },
   {
     "id": "earthquake",
-    "index": "64",
+    "index": "63",
     "poster": "/assets/posters/earthquake.webp",
     "posterMobile": "/assets/posters/mobile/earthquake.webp",
     "posterDesktop": "/assets/posters/desktop/earthquake.webp",
@@ -1872,7 +1843,7 @@
   },
   {
     "id": "ev-battery",
-    "index": "65",
+    "index": "64",
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
@@ -1901,7 +1872,7 @@
   },
   {
     "id": "flight",
-    "index": "66",
+    "index": "65",
     "poster": "/assets/posters/flight.webp",
     "posterMobile": "/assets/posters/mobile/flight.webp",
     "posterDesktop": "/assets/posters/desktop/flight.webp",
@@ -1927,6 +1898,35 @@
     "evidence": "modeled",
     "accent": "#ffb468",
     "posterPosition": "50% 50%"
+  },
+  {
+    "id": "flybody",
+    "index": "66",
+    "poster": "/assets/posters/flybody.webp",
+    "posterMobile": "/assets/posters/mobile/flybody.webp",
+    "posterDesktop": "/assets/posters/desktop/flybody.webp",
+    "title": "果蝇怎么躲开你的手？",
+    "posterTitle": "果蝇的逃生术",
+    "posterHook": "手还没落下，它怎么就飞了？",
+    "question": "为什么总是拍不着果蝇？",
+    "topicLabel": "果蝇的逃生反应",
+    "translations": {
+      "en": {
+        "title": "How Does a Fruit Fly Dodge Your Hand?",
+        "posterTitle": "A Fruit Fly’s Escape",
+        "posterHook": "How does it take off before your hand lands?",
+        "question": "Why is a fruit fly so hard to swat?",
+        "topicLabel": "How fruit flies escape"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "flybody",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 75,
+    "evidence": "modeled",
+    "accent": "#ffaf64",
+    "posterPosition": "63% 49%"
   },
   {
     "id": "rocket-landing",
@@ -2575,5 +2575,92 @@
     "evidence": "modeled",
     "accent": "#ffc05d",
     "posterPosition": "62% 50%"
+  },
+  {
+    "id": "bee-swarm",
+    "index": "89",
+    "poster": "/assets/posters/bee-swarm.webp",
+    "posterMobile": "/assets/posters/mobile/bee-swarm.webp",
+    "posterDesktop": "/assets/posters/desktop/bee-swarm.webp",
+    "title": "一群蜂要搬家",
+    "posterTitle": "一群蜂要搬家",
+    "posterHook": "一万只蜜蜂，谁来选新家？",
+    "question": "一万只蜂要搬家，谁说了算？",
+    "topicLabel": "蜂群选址",
+    "translations": {
+      "en": {
+        "title": "A swarm on the move",
+        "posterTitle": "A swarm on the move",
+        "posterHook": "Ten thousand bees. Who picks their new home?",
+        "question": "Ten thousand bees need a home. Who decides?",
+        "topicLabel": "How swarms choose a home"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "bee-swarm",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 69,
+    "evidence": "modeled",
+    "accent": "#ffbe55",
+    "posterPosition": "68% 50%"
+  },
+  {
+    "id": "tunnel-shield",
+    "index": "90",
+    "poster": "/assets/posters/tunnel-shield.webp",
+    "posterMobile": "/assets/posters/mobile/tunnel-shield.webp",
+    "posterDesktop": "/assets/posters/desktop/tunnel-shield.webp",
+    "title": "在城市底下挖一条路",
+    "posterTitle": "在城市底下挖一条路",
+    "posterHook": "早点摊下，六米多高的刀盘正在转。",
+    "question": "地铁从楼底下挖过去，楼怎么不塌？",
+    "topicLabel": "盾构隧道",
+    "translations": {
+      "en": {
+        "title": "Tunnelling beneath the city",
+        "posterTitle": "Tunnelling beneath the city",
+        "posterHook": "Under a breakfast stall, a steel wheel over six metres across turns slowly.",
+        "question": "How do you dig a subway without the street sinking?",
+        "topicLabel": "Shield tunnelling"
+      }
+    },
+    "primaryCategoryId": "computing-engineering",
+    "renderer": "tunnel-shield",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 100,
+    "evidence": "modeled",
+    "accent": "#ffb04a",
+    "posterPosition": "68% 56%"
+  },
+  {
+    "id": "wormhole",
+    "index": "91",
+    "poster": "/assets/posters/wormhole.webp",
+    "posterMobile": "/assets/posters/mobile/wormhole.webp",
+    "posterDesktop": "/assets/posters/desktop/wormhole.webp",
+    "title": "院子里的虫洞",
+    "posterTitle": "院子里这个圆的，通向哪儿？",
+    "posterHook": "青砖上还有积水，眼前却在下雪。绕一圈，再走进去。",
+    "question": "绕到虫洞背后，还能走进去吗？",
+    "topicLabel": "引力与光",
+    "translations": {
+      "en": {
+        "title": "The courtyard wormhole",
+        "posterTitle": "Where does this lead?",
+        "posterHook": "Wet bricks below, snow in the air. Walk around the opening, then step through.",
+        "question": "Can you enter a wormhole from behind?",
+        "topicLabel": "Gravity and light"
+      }
+    },
+    "primaryCategoryId": "deep-cosmos",
+    "renderer": "wormhole",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 105,
+    "evidence": "modeled",
+    "accent": "#ffb373",
+    "posterPosition": "66% 46%"
   }
 ]

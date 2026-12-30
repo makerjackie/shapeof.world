@@ -52,7 +52,7 @@ describe('independent asset loads', () => {
 	})
 	const event = (phase: AssetProgress['phase'], ready: boolean, error?: string) => ({ phase, loaded: 1, total: 2, ready, error })
 	it('preserves a body error across environment chunks and engine completion', () => {
-		const fail = trackAssets(initialAssets, event('body', false, 'car.glb: HTTP 503'))
+		const fail = trackAssets(initialAssets, event('body', false, 'coupe.glb: HTTP 503'))
 		expect(trackAssets(fail, event('body', false))).toBe(fail)
 		const end = trackAssets(fail, event('mechanisms', true))
 		expect(end).toEqual({ body: 'failed', mechanisms: 'ready' })

@@ -31,7 +31,7 @@ function groupFor(part: Part) {
 
 type Group = NonNullable<ReturnType<typeof groupFor>> & { parts: Part[] }
 
-function build(scene: T.Scene, { parts, flip, attrs, exact }: Group) {
+function build(scene: T.Scene, { parts, flip, attrs, exact }: Group, parked: boolean) {
 	const first = parts[0]
 	const original = first.material
 	const material = exact ? original : original.clone()
@@ -79,6 +79,9 @@ function build(scene: T.Scene, { parts, flip, attrs, exact }: Group) {
 	const entries = parts.map((part) => ({
 		part, original: part.material, geometry: part.geometry, id: batch.addInstance(views.get(shape(part))!.id),
 	}))
+	// Allocate the colour texture even if every instance is still inside
+	// the closed car. Otherwise the first visible frame relinks the shader.
+	if (parked && !exact) batch.setColorAt(0, tint.set(1, 1, 1, 1))
 	scene.add(batch)
 	return {
 		begin() {
@@ -111,9 +114,9 @@ function build(scene: T.Scene, { parts, flip, attrs, exact }: Group) {
 	}
 }
 
-export function displayBatches(scene: T.Scene, root: T.Object3D) {
+export function displayBatches(scene: T.Scene, root: T.Object3D, parked = false) {
 	const groups = new Map<string, Group>()
-	root.traverseVisible((node) => {
+	const collect = (node: T.Object3D) => {
 		if (!(node instanceof T.Mesh) || node instanceof T.InstancedMesh || node instanceof T.SkinnedMesh ||
 			!(node.material instanceof T.MeshStandardMaterial)) return
 		const spec = groupFor(node)
@@ -121,8 +124,12 @@ export function displayBatches(scene: T.Scene, root: T.Object3D) {
 		const group = groups.get(spec.key) ?? { ...spec, parts: [] }
 		group.parts.push(node)
 		groups.set(spec.key, group)
-	})
-	const batches = [...groups.values()].filter(g => g.parts.length > 1).map(g => build(scene, g))
+	}
+	// The overview has one rigid set of fixtures across the full slider
+	// range. Build their buffers once. begin() checks every parent per draw.
+	if (parked) root.traverse(collect)
+	else root.traverseVisible(collect)
+	const batches = [...groups.values()].filter(g => g.parts.length > 1).map(g => build(scene, g, parked))
 	return {
 		draw(render: () => void) {
 			const auto = scene.matrixWorldAutoUpdate

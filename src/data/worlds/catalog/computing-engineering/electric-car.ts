@@ -6,6 +6,7 @@ export default {
   title: '拆开一辆新能源汽车',
   poster: '/assets/posters/electric-car.webp',
   posterMobile: '/assets/posters/mobile/electric-car.webp',
+  posterMobileMedia: '(aspect-ratio < 5/4)',
   posterDesktop: '/assets/posters/desktop/electric-car.webp',
   posterTitle: '拆开一辆新能源汽车',
   posterHook: '掀开车身，沿着橙色高压线，走进旋转的电机。',

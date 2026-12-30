@@ -5,6 +5,7 @@
 //  - the context is created only from a user gesture (`ensureContext` is called by a click handler);
 //  - hiding the page suspends sound temporarily and never overrides the visitor's own pause;
 //  - after `dispose()` no late callback may play, schedule or attach anything.
+import { haptic } from '~/lib/app-bridge'
 import { bindWorldMuteGate } from '~/lib/world-playback'
 import type { Arrangement, NoteEvent } from './ukulele-arranger'
 import { OPEN_STRING_MIDI, pluckFraction } from './ukulele-geometry'
@@ -176,7 +177,9 @@ export class UkulelePlayer {
 
   /** Pluck string `s` at fret `f` now, outside any song. */
   strike(s: number, f: number, vel: number) {
-    if (this.disposed || !this.volume) return
+    if (this.disposed) return
+    haptic('tick', vel)
+    if (!this.volume) return
     let ctx: AudioContext
     try {
       ctx = this.ensureContext()

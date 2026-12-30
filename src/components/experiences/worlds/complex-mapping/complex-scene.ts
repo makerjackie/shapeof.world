@@ -1,290 +1,433 @@
-import * as THREE from 'three'
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { Fine } from '~/lib/fine-screen'
+import { markWorldContact } from '~/lib/app-bridge'
+import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
+import { advanceBlade, atAtlasPoint, atlasPosition } from './atlas-model'
+import { alignTilt, clamp, GLASS, join, PERIOD, TAU, TILT, wrap } from './complex-mapping-model'
+import { interpolate, type Action, type Frame, type Motion } from './motion'
+import {
+  BLADE_COUNT, closeToAfrica, completed, focusLens, folding, moveStamp, ORIGIN, SLIT_END, startOf, zoomBy,
+  type Moment, type Paper, type Point, type Stop,
+} from './print-state'
+import { layout, lensPose, makeRenderer } from './renderer'
+import { createSound } from './sound'
 
-import { type ComplexFnId } from './complex-mapping-model'
-import { sampleComplexSurface, type SurfaceComponent, type SurfaceSample } from './complex-surface-model'
+type Drag = 'zoom' | 'lens' | 'shears' | 'strip' | 'rotate' | 'stamp' | 'peel' | 'island'
+type Pixel = { x: number; y: number }
+const distance = (p: Point, q: Point) => Math.hypot(p.re - q.re, p.im - q.im)
 
-export type SceneSettings = {
-  fn: ComplexFnId
-  component: SurfaceComponent
-  amount: number
-  mapping: boolean
-  wireOnly: boolean
-  axes: boolean
-  rotating: boolean
-}
-
-const VERTEX = `
-attribute vec3 previous;
-attribute vec2 inputZ;
-attribute vec2 outputW;
-uniform float transition;
-varying vec3 point;
-varying vec2 domain;
-varying vec2 value;
-void main() {
-  point = mix(previous, position, transition);
-  domain = inputZ;
-  value = outputW;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(point, 1.0);
-}`
-const FRAGMENT = `
-uniform float zeta;
-uniform float wireOnly;
-uniform float mapping;
-uniform float time;
-varying vec3 point;
-varying vec2 domain;
-varying vec2 value;
-vec3 phaseColor(float a) {
-  return 0.5 + 0.5 * cos(a + vec3(0.0, -2.094395, 2.094395));
-}
-float lineAt(vec2 p, float spacing, float width) {
-  vec2 q = p / spacing;
-  vec2 d = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(0.0001));
-  return 1.0 - smoothstep(width, width + 1.0, min(d.x, d.y));
-}
-void main() {
-  if (abs(point.y) > 4.8 || length(point.xz) > 14.0) discard;
-  float phase = atan(value.y, value.x);
-  vec3 color = phaseColor(phase);
-  color = mix(vec3(0.8), color, smoothstep(0.0, 0.05, length(value)));
-  vec3 n = normalize(cross(dFdx(point), dFdy(point)));
-  float light = 0.32 + 0.68 * abs(dot(n, normalize(vec3(-0.45, 0.8, 0.4))));
-  float rim = pow(1.0 - abs(dot(n, normalize(cameraPosition - point))), 2.5);
-  vec2 gridDomain = domain * vec2(1.0, mix(1.0, 1.0 / 3.0, zeta));
-  float grid = lineAt(gridDomain, 0.12, 0.25);
-  float major = lineAt(gridDomain, 0.8, 0.52);
-  float realTrace = 1.0 - smoothstep(0.65, 1.65, abs(domain.y) / max(fwidth(domain.y), 0.00001));
-  float criticalTrace = zeta * (1.0 - smoothstep(0.7, 1.7, abs(domain.x - 0.5) / max(fwidth(domain.x), 0.00001)));
-  float edge = 1.0 - smoothstep(4.5, 4.8, abs(point.y));
-  vec3 film = color * (0.018 + light * 0.035 + rim * 0.08);
-  vec3 net = color * (0.65 + light * 0.35);
-  vec3 ink = mix(film, net, max(grid * 0.72, major * 0.9));
-  ink = mix(ink, vec3(1.0, 0.89, 0.64), realTrace * 0.95);
-  ink = mix(ink, vec3(0.87, 0.95, 1.0), criticalTrace * 0.9);
-  float alpha = mix(0.74, max(grid * 0.72, major * 0.92), max(wireOnly, mapping));
-  alpha = max(alpha, max(realTrace, criticalTrace));
-  if(alpha < 0.025) discard;
-  gl_FragColor = vec4(ink, alpha * edge);
-
-}`
-
-function bounds(fn: ComplexFnId) {
-  if (fn === 'zeta') return { x0: -4, x1: 4, y: 18 }
-  return fn === 'exp'
-    ? { x0: -2.4, x1: 1.5, y: Math.PI * 2 }
-    : { x0: -Math.PI, x1: Math.PI, y: fn === 'sin' ? 2.1 : 2.8 }
-}
-
-export function createComplexScene(canvas: HTMLCanvasElement, onFailure: () => void) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
-  renderer.setClearColor(0x030508, 0)
-  const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100)
-  const composer = new EffectComposer(renderer)
-  composer.addPass(new RenderPass(scene, camera))
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.13, 0.25, 0.65)
-  composer.addPass(bloom)
-  const outputPass = new OutputPass()
-  composer.addPass(outputPass)
-  const orbit = new OrbitControls(camera, canvas)
-  orbit.enableDamping = true
-  orbit.dampingFactor = 0.065
-  orbit.enablePan = false
-  orbit.minDistance = 9
-  orbit.maxDistance = 55
-  orbit.minPolarAngle = 0.12
-  orbit.maxPolarAngle = Math.PI - 0.12
-  orbit.autoRotateSpeed = 0.36
-  const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let reduced = media.matches
-  const updateMotion = () => { reduced = media.matches; orbit.enableDamping = !reduced }
-  media.addEventListener('change', updateMotion)
-  updateMotion()
-  const material = new THREE.ShaderMaterial({
-    vertexShader: VERTEX, fragmentShader: FRAGMENT,
-    uniforms: { zeta: { value: 0 }, transition: { value: 1 }, wireOnly: { value: 0 }, mapping: { value: 0 }, time: { value: 0 } },
-    side: THREE.DoubleSide, transparent: true, depthWrite: true,
-  })
-  const geometry = new THREE.BufferGeometry()
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.frustumCulled = false
-  scene.add(mesh)
-  const axes = new THREE.Group()
-  const axisMaterials: THREE.LineBasicMaterial[] = []
-  const axisGeometries: THREE.BufferGeometry[] = []
-  for (const [end, color] of [
-    [[5, 0, 0], 0xefac97], [[0, 5.2, 0], 0xc4b7f7], [[0, 0, 7.2], 0x91c4e4],
-  ] as const) {
-    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...end).multiplyScalar(-1), new THREE.Vector3(...end)])
-    const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.28 })
-    axes.add(new THREE.Line(g, m)); axisMaterials.push(m); axisGeometries.push(g)
+export function createComplexScene(canvas: HTMLCanvasElement, initial: Moment,
+    report: (m: Moment) => void, fail: (error: unknown) => void) {
+  let stop = initial.stop, shown = initial.shown
+  let paper: Paper = { ...initial.paper }, frame: Frame = paper
+  let raf = 0, move: Motion | null = null, disposed = false, first = true
+  let drag: Drag = 'zoom', downAt: Point = ORIGIN, moved = false, pinched = false
+  let grip: Point = ORIGIN, handAngle = 0, latched = false
+  let lastBrush = 0, wheelTimer = 0, lastStroke = -1
+  const pointers = new Map<number, Pixel>()
+  const sound = createSound()
+  const room = () => layout(canvas.clientWidth, canvas.clientHeight, frame.flat)
+  const redraw = () => {
+    if (!raf && !disposed && !document.hidden) raf = requestAnimationFrame(paint)
   }
-  scene.add(axes)
-  const axisLabels: { node: HTMLSpanElement; point: THREE.Vector3 }[] = []
-  for (const [label, point] of [['Re z', [5.2, 0, 0]], ['Im z', [0, 0, 7.4]], ['Re f(z)', [0, 5.4, 0]]] as const) {
-    const node = document.createElement('span')
-    node.className = 'cm-axis-label'
-    node.dataset.experienceOverlay = 'true'
-    node.textContent = label
-    canvas.parentElement?.appendChild(node)
-    axisLabels.push({ node, point: new THREE.Vector3(...point) })
+  let renderer = makeRenderer(canvas, redraw, fail)
+  function publish() {
+    canvas.dataset.mode = stop
+    canvas.dataset.shown = String(shown)
+    report({ stop, shown, paper: { ...paper } })
   }
-  let settings: SceneSettings = { fn: 'exp', component: 're', amount: 1, mapping: false, wireOnly: false, axes: true, rotating: true }
-  let previousPositions: Float32Array | null = null
-  let nextPositions: Float32Array | null = null
-  let transitionStart = 0
-  let lastSize = ''
-  const usual = Math.min(window.devicePixelRatio, 2), fine = new Fine()
-  let isMobile = false
-  let lastFrame = 0
-  let raf = 0
-  let disposed = false
-  let zetaCache: { extent: number; points: SurfaceSample[] } | null = null
-  const NX = 160, NY = 192
+  function signal(done: boolean) {
+    if (done === shown) return
+    shown = done
+    publish()
+  }
 
-  function resetCamera() {
-    camera.position.set(isMobile ? 22 : 15, isMobile ? 18 : 10.8, isMobile ? 23 : 17)
-    if (settings.fn !== 'exp' && settings.fn !== 'zeta') camera.position.multiplyScalar(0.8)
-    if (settings.fn === 'zeta' && isMobile) camera.position.multiplyScalar(1.12)
-    orbit.target.set(0, 0, 0)
-    orbit.update()
+  function stroke(progress: number, last: boolean) {
+    const k = Math.floor(progress * BLADE_COUNT)
+    if (last || k !== lastStroke) sound.hit(last ? 'through' : 'snip')
+    lastStroke = k
   }
-  function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight
-    if (!w || !h) return
-    const ratio = fine.ratio(w, h, usual), key = `${w}:${h}:${ratio}`
-    if (key === lastSize) return
-    const wasMobile = isMobile
-    isMobile = w < 720
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(w, h, false)
-    composer.setPixelRatio(ratio)
-    composer.setSize(w, h)
-    camera.aspect = w / h
-    camera.fov = isMobile ? 43 : 36
-    camera.updateProjectionMatrix()
-    if (!lastSize || wasMobile !== isMobile) resetCamera()
-    lastSize = key
+  function onMotion(action: Action, prev: Frame, value: Frame, end: boolean) {
+    if (action === 'cut' && value.cut > prev.cut) stroke(value.cut, value.cut === 1)
+    if (action === 'map') {
+      if (prev.peel < SLIT_END && value.peel > prev.peel)
+        stroke(clamp(value.peel / SLIT_END), value.peel >= SLIT_END)
+      if (value.peel > SLIT_END) sound.brush(.75)
+    }
+    if (action === 'angle' || action === 'fold') sound.brush(.82)
+    if (!end) return
+    if (action === 'angle') sound.hit('snap')
+    if (action === 'fold' || action === 'map') sound.hit('unroll')
+    if (action === 'lens') sound.hit('loupe')
   }
-  function rebuild() {
-    const b = bounds(settings.fn)
-    const count = (NX + 1) * (NY + 1)
-    const position = new Float32Array(count * 3)
-    const domain = new Float32Array(count * 2)
-    const values = new Float32Array(count * 2)
-    const valid = new Uint8Array(count)
-    const indices: number[] = []
-    const extent = settings.mapping ? 1 : Math.max(0.003, settings.amount)
-    // Height and mapping switches reuse the expensive analytic continuation samples.
-    const cached = settings.fn === 'zeta' && zetaCache?.extent === extent ? zetaCache.points : null
-    const zetaPoints: SurfaceSample[] = []
-    for (let j = 0; j <= NY; j++) {
-      for (let i = 0; i <= NX; i++) {
-        const k = j * (NX + 1) + i
-        const x = b.x0 + (b.x1 - b.x0) * i / NX, y = (-b.y + 2 * b.y * j / NY) * extent
-        const p = cached?.[k] ?? sampleComplexSurface(settings.fn, { re: x, im: y }, { component: settings.component, heightClip: 14, poleRadius: 0.045 })
-        if (settings.fn === 'zeta') zetaPoints.push(p)
-        const height = settings.component === 'abs' ? p.magnitude : p.value[settings.component]
-        const finite = Number.isFinite(height) && Number.isFinite(p.value.re) && Number.isFinite(p.value.im)
-        valid[k] = finite && p.reason !== 'pole' && (settings.mapping || Math.abs(height) < 14) ? 1 : 0
-        const h = finite ? Math.max(-14, Math.min(14, height)) : 0
-        position[k * 3] = settings.mapping ? x + ((finite ? p.value.re : x) - x) * settings.amount : x
-        position[k * 3 + 1] = settings.mapping ? 0 : h
-        position[k * 3 + 2] = settings.mapping ? y + ((finite ? p.value.im : y) - y) * settings.amount : y
-        if (settings.fn === 'zeta') position[k * 3 + 2] /= 3
-        domain[k * 2] = x; domain[k * 2 + 1] = y
-        values[k * 2] = finite ? p.value.re : 0; values[k * 2 + 1] = finite ? p.value.im : 0
+
+  function paint(now: number) {
+    raf = 0
+    if (disposed || document.hidden || !renderer.prepare(paper)) return
+    const flight = move
+    if (flight) {
+      if (flight.start < 0) flight.start = now
+      const t = clamp((now - flight.start) / flight.duration)
+      const next = interpolate(stop, flight, t, room().tall)
+      onMotion(flight.action, frame, next, t === 1)
+      frame = next
+      if (t === 1) { move = null; delete canvas.dataset.motion }
+      else redraw()
+    } else frame = paper
+    if (!renderer.draw(frame, pointers.size > 0)) return
+    if (first) {
+      first = false
+      canvas.dataset.ready = 'yes'
+    }
+  }
+  function stopMoving() {
+    move = null
+    delete canvas.dataset.motion
+  }
+  function glide(to: Paper, action: Action = 'arrive', duration = 1180) {
+    paper = to
+    if (worldPrefersReducedMotion()) {
+      onMotion(action, frame, to, true)
+      frame = paper
+      stopMoving()
+    } else {
+      move = { start: -1, duration, from: frame, to: paper, action }
+      canvas.dataset.motion = action
+    }
+    redraw()
+  }
+  // On an automatic fold, take over at exactly the current curvature.
+  // For a chapter change, the gesture belongs to the newly selected stop.
+  function takeOver() {
+    if (!move) return
+    const action = move.action
+    if (action === 'fold' || action === 'angle' || action === 'compare' ||
+      action === 'map' || (action === 'cut' && frame.cut < 1)) {
+      paper = { ...frame }
+      if (action === 'compare') signal(closeToAfrica(paper.island))
+      else signal(false)
+    }
+    frame = paper
+    stopMoving()
+    redraw()
+  }
+  function releaseAll() {
+    latched = false
+    window.clearTimeout(wheelTimer)
+    for (const key of pointers.keys()) if (canvas.hasPointerCapture(key)) canvas.releasePointerCapture(key)
+    pointers.clear()
+    delete canvas.dataset.held
+  }
+  function enter(next: Stop) {
+    releaseAll()
+    // Finishing the cut already leaves the sheet in the first pose of
+    // “Unroll”. Only the words change. Do not draw 1.18 s of identical frames.
+    const inPlace = !move && stop === 'cut' && shown && next === 'unfold' && !paper.lens
+    stop = next
+    lastStroke = -1
+    shown = false
+    if (inPlace) frame = paper = startOf(stop)
+    else glide(startOf(stop))
+    publish()
+  }
+  function finish() {
+    releaseAll()
+    if (move?.action === 'arrive') takeOver()
+    shown = true
+    // The scissors or paper start moving on the next painted frame.
+    if (stop === 'cut' || stop === 'globe' || stop === 'align' || stop === 'unfold' || stop === 'roll') markWorldContact()
+    const to = completed(stop, paper)
+    switch (stop) {
+      case 'inset': glide(to, 'lens', 1570); break
+      case 'cut': glide(to, 'cut', 1540); break
+      case 'unfold':
+      case 'roll': glide(to, 'fold', 1370); break
+      case 'align': glide(to, 'angle', 1130); break
+      case 'globe': glide(to, 'map', paper.peel >= SLIT_END ? 1060 : 1600); break
+      case 'compare': glide(to, 'compare', 1390); break
+      default: break
+    }
+    publish()
+  }
+  function alternate() {
+    const turns = paper.turns === 1 ? -1 : paper.turns === -1 ? 2 : 1
+    glide({ ...paper, turns }, 'twist', 1180)
+    publish()
+  }
+
+  function onPage(point: Pixel): Point {
+    const bounds = canvas.getBoundingClientRect()
+    const { x, y, angle, radius } = room()
+    const dx = (point.x - bounds.left - x) / radius, dy = (y + bounds.top - point.y) / radius
+    return { re: dx*Math.cos(angle) + dy*Math.sin(angle), im: dy*Math.cos(angle) - dx*Math.sin(angle) }
+  }
+  function lensUnder(p: Point): Point | null {
+    const desk = room(), { angle } = desk
+    const lens = lensPose(paper, desk)
+    if (!lens.visibility) return null
+    const c = {
+      re: lens.x*Math.cos(angle) + lens.y*Math.sin(angle),
+      im: lens.y*Math.cos(angle) - lens.x*Math.sin(angle),
+    }
+    const a = lens.shaft - angle
+    const x = p.re-c.re, y = p.im-c.im, r = paper.lens ? GLASS.size : 1
+    const hit = Math.hypot(x,y) < r*.327 ||
+      (Math.abs(y*Math.cos(a)-x*Math.sin(a)) < .115*r && x*Math.cos(a)+y*Math.sin(a)>0 && Math.hypot(x,y)<1.2*r)
+    return hit ? c : null
+  }
+  function chooseGesture(p: Point): Drag {
+    if (stop === 'compare') return 'island'
+    if (stop === 'globe') return 'peel'
+    if (stop === 'align') return 'rotate'
+    if (lensUnder(p)) return 'lens'
+    if (stop === 'cut') return 'shears'
+    if (paper.stamp) return 'stamp'
+    if (stop === 'inset' && distance(p, ORIGIN) < .24) return 'lens'
+    if (stop === 'unfold' || stop === 'roll') return 'strip'
+    return 'zoom'
+  }
+
+  function brush(delta: number) {
+    const now = performance.now()
+    sound.brush(Math.abs(delta) * 1000 / Math.max(8,Math.min(55,now-lastBrush)))
+    lastBrush = now
+  }
+  function fold(change: number) {
+    const old = paper.flat, flat = clamp(old + change)
+    if (flat === old) return
+    Object.assign(paper, folding(stop, flat))
+    brush(change)
+    const done = stop === 'roll' ? flat === 0 : flat === 1
+    if (done && !shown) sound.hit('unroll')
+    signal(done)
+    redraw()
+  }
+  function snip(change: number) {
+    if (change <= 0 || shown) return
+    if (stop === 'globe') {
+      const was = paper.peel
+      paper.peel = clamp(was + change)
+      if (was < SLIT_END) stroke(clamp(paper.peel / SLIT_END), paper.peel >= SLIT_END)
+      else brush(change)
+      if (paper.peel === 1) sound.hit('unroll')
+      signal(paper.peel === 1)
+    } else {
+      paper.cut = clamp(paper.cut + change)
+      stroke(paper.cut, paper.cut === 1)
+      if (paper.cut === 1) {
+        frame = { ...paper }
+        glide(completed('cut', paper), 'open', 800)
+        signal(true)
       }
     }
-    zetaCache = settings.fn === 'zeta' ? { extent, points: zetaPoints } : null
-    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-      const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1
-      for (const tri of [[a, c, b], [b, c, d]]) {
-        if (!tri.every(k => valid[k])) continue
-        // Do not connect the two sides of a sampled pole into a false wall.
-        if (tri.some((k, n) => Math.abs(position[k * 3 + 1] - position[tri[(n + 1) % 3] * 3 + 1]) > 3)) continue
-        indices.push(...tri)
-      }
-    }
-    const t = material.uniforms.transition.value as number
-    const old = nextPositions && previousPositions
-      ? nextPositions.map((v, i) => previousPositions![i] + (v - previousPositions![i]) * t)
-      : position.slice()
-    previousPositions = old; nextPositions = position
-    geometry.dispose()
-    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
-    geometry.setAttribute('previous', new THREE.BufferAttribute(old, 3))
-    geometry.setAttribute('inputZ', new THREE.BufferAttribute(domain, 2))
-    geometry.setAttribute('outputW', new THREE.BufferAttribute(values, 2))
-    geometry.setIndex(indices)
-    transitionStart = performance.now()
-    material.uniforms.transition.value = reduced ? 1 : 0
+    redraw()
   }
-  function set(next: SceneSettings) {
-    const rebuildNeeded = ['fn', 'component', 'amount', 'mapping'].some(k => settings[k as keyof SceneSettings] !== next[k as keyof SceneSettings])
-    const viewChanged = next.mapping !== settings.mapping
-    const functionChanged = next.fn !== settings.fn
-    settings = { ...next }
-    material.uniforms.zeta.value = Number(next.fn === 'zeta')
-    axisLabels[1].node.textContent = next.fn === 'zeta' ? 'Im z / 3' : 'Im z'
-    material.uniforms.wireOnly.value = Number(next.wireOnly)
-    material.uniforms.mapping.value = Number(next.mapping)
-    axes.visible = next.axes
-    axisLabels[2].node.textContent = next.component === 'abs' ? '|f(z)|' : `${next.component === 're' ? 'Re' : 'Im'} f(z)`
-    if (rebuildNeeded) rebuild()
-    if (viewChanged || functionChanged) {
-      if (next.mapping) { camera.position.set(0.001, isMobile ? 26 : 21, 0.001); orbit.target.set(0, 0, 0); orbit.update() }
-      else resetCamera()
-    }
+  function turn(angle: number) {
+    if (latched) return
+    const was = join(paper.turns).tilt
+    const next = alignTilt(angle, was)
+    paper.turns = next === TILT ? 1 : Math.tan(next)*TAU/PERIOD
+    // A continuous pull (including trackpad inertia) ends at the catch.
+    // A fresh grip can lift it away again to inspect the gap.
+    if (next === TILT && !shown) { latched = true; sound.hit('snap') }
+    else if (next !== was) brush(next-was)
+    signal(next === TILT)
+    redraw()
   }
-  const onContextLost = (event: Event) => { event.preventDefault(); cancelAnimationFrame(raf); onFailure() }
-  canvas.addEventListener('webglcontextlost', onContextLost)
-  const observer = new ResizeObserver(resize)
-  observer.observe(canvas)
-  resize(); rebuild()
-  function frame(now: number) {
-    if (disposed) return
-    raf = requestAnimationFrame(frame)
-    if (document.hidden) { lastFrame = now; return }
-    const dt = Math.min((now - lastFrame) / 1000, 0.05)
-    lastFrame = now
-    if (fine.tick(dt)) resize()
-    material.uniforms.transition.value = reduced ? 1 : THREE.MathUtils.smoothstep((now - transitionStart) / 850, 0, 1)
-    orbit.autoRotate = settings.rotating && !settings.mapping && !reduced
-    orbit.update(dt)
-    try { composer.render(dt); fine.show(renderer) } catch (error) {
-      cancelAnimationFrame(raf)
-      console.error('Complex surface render failed', error)
-      onFailure()
+  function placeIsland(p: Point) {
+    paper.island = atAtlasPoint(p)
+    signal(closeToAfrica(paper.island))
+    redraw()
+  }
+  function placeLens(p: Point, held = false) {
+    paper.lens = held && distance(p, ORIGIN) > .9 ? p : focusLens(p)
+    if (stop === 'inset' && paper.lens === ORIGIN && !shown) {
+      paper.zoom = 0
+      signal(true)
+    }
+    redraw()
+  }
+  function enlarge(amount: number, twist = 0) {
+    zoomBy(paper, amount, stop === 'inset' ? 0 : twist)
+    redraw()
+  }
+  function down(e: PointerEvent) {
+    if (e.button !== 0 || pointers.size === 2) return
+    canvas.setPointerCapture(e.pointerId)
+    const pixel = { x: e.clientX, y: e.clientY }
+    if (!pointers.size) {
+      window.clearTimeout(wheelTimer)
+      latched = false
+      takeOver()
+      downAt = onPage(pixel)
+      drag = chooseGesture(downAt)
+      moved = pinched = false
+      grip = ORIGIN
+      if (drag === 'lens' || drag === 'island') {
+        const mark = drag === 'lens' ? lensUnder(downAt) : atlasPosition(paper.island)
+        if (mark && (drag === 'lens' || distance(mark, downAt) < .24))
+          grip = { re: mark.re-downAt.re, im: mark.im-downAt.im }
+        else if (drag === 'island') placeIsland(downAt)
+        else placeLens(downAt)
+      } else if (drag === 'stamp') paper.stamp = moveStamp(downAt)
+      else if (drag === 'rotate') handAngle = join(paper.turns).tilt
+      if (drag === 'strip') signal(stop === 'unfold' ? paper.flat === 1 : paper.flat === 0)
+      canvas.dataset.held = drag
+    } else pinched = true
+    pointers.set(e.pointerId, pixel)
+    redraw()
+  }
+  function moveHand(e: PointerEvent) {
+    const before = pointers.get(e.pointerId)
+    if (!before) return
+    const after = { x: e.clientX, y: e.clientY }
+    pointers.set(e.pointerId, after)
+    const { radius, tall, angle } = room()
+    if (pointers.size === 2) {
+      const pivot = Array.from(pointers.values()).find(p => p !== after)!
+      const dx = before.x-pivot.x, dy = pivot.y-before.y, ux = after.x-pivot.x, uy = pivot.y-after.y
+      const delta = Math.log(Math.max(9,Math.hypot(ux,uy)) / Math.max(9,Math.hypot(dx,dy)))
+      const twist = wrap(Math.atan2(uy,ux)-Math.atan2(dy,dx),TAU)
+      if (stop === 'walk' || stop === 'inset' || stop === 'sign') enlarge(delta,twist)
+      else if (stop === 'align') { handAngle += twist; turn(handAngle) }
+      else if (drag === 'strip') fold(delta)
       return
     }
-    for (const item of axisLabels) {
-      const p = item.point.clone().project(camera)
-      item.node.style.display = settings.axes && !settings.mapping && p.z < 1 ? '' : 'none'
-      item.node.style.transform = `translate(${(p.x * 0.5 + 0.5) * canvas.clientWidth}px, ${(-p.y * 0.5 + 0.5) * canvas.clientHeight}px)`
+    if (pinched) return
+    const point = onPage(after)
+    moved ||= distance(point, downAt)*radius > 3
+    const x = (after.x - before.x)/radius, up = (before.y - after.y)/radius
+    switch (drag) {
+      case 'lens':
+        if (moved) placeLens({ re: point.re+grip.re, im: point.im+grip.im }, true)
+        break
+      case 'stamp': paper.stamp = moveStamp(point); redraw(); break
+      case 'island': placeIsland({ re: point.re+grip.re, im: point.im+grip.im }); break
+      case 'zoom': enlarge(up*1.66,-x); break
+      case 'shears': snip(tall ? up + .38*x : x/1.02); break
+      case 'peel': {
+        const drop = x * Math.sin(angle) - up * Math.cos(angle)
+        if (paper.peel < SLIT_END) {
+          // A rounded touch coordinate can miss the bottom of the ball by a pixel.
+          const cut = advanceBlade(paper.peel / SLIT_END, drop, 1.5 / radius)
+          snip(cut * SLIT_END - paper.peel)
+        } else snip(drop * (1 - SLIT_END))
+        break
+      }
+      case 'strip': fold((tall ? up : x)/1.07); break
+      case 'rotate': {
+        const cx = downAt.re, cy = downAt.im+.506
+        const norm = Math.max(.27, cx*cx+cy*cy)
+        const sweep = ((point.im-downAt.im)*cx-(point.re-downAt.re)*cy)/norm
+        turn(handAngle + (Math.hypot(cx,cy) > .17 ? sweep : point.re-downAt.re))
+        break
+      }
     }
   }
-  raf = requestAnimationFrame(frame)
+
+  function release(e: PointerEvent) {
+    if (!pointers.delete(e.pointerId) || pointers.size) return
+    latched = false
+    delete canvas.dataset.held
+    if (!pinched && e.type !== 'pointercancel') {
+      if (drag === 'lens') {
+        // It is the brass ring, not the end of the long handle, that lands.
+        if (moved && paper.lens && distance(paper.lens, ORIGIN) > .9) {
+          const lens = distance(paper.lens, ORIGIN) > 1.12 ?
+            (stop === 'inset' ? startOf('inset').lens : undefined) : focusLens(paper.lens)
+          glide({ ...paper, lens }, 'arrive', 800)
+        } else if (!moved && !paper.lens) {
+          glide({ ...paper, lens: ORIGIN }, 'arrive', 900)
+          if (stop === 'inset') signal(true)
+        }
+        sound.hit('loupe')
+      }
+      if (drag === 'peel' && !shown && paper.peel >= SLIT_END) finish()
+    } else if (paper.lens) {
+      paper.lens = focusLens(paper.lens)
+    }
+    publish()
+    redraw()
+  }
+  function change(delta: number) {
+    takeOver()
+    switch (stop) {
+      case 'walk': case 'inset': case 'sign': enlarge(delta); break
+      case 'cut': snip(delta); break
+      case 'globe': snip(delta); break
+      case 'align': turn(join(paper.turns).tilt + delta * .18); break
+      case 'unfold': case 'roll': fold(delta); break
+      case 'compare': {
+        const p = atlasPosition(paper.island)
+        placeIsland({ re: p.re+.116*delta, im: p.im-delta })
+        break
+      }
+    }
+  }
+  function wheel(e: WheelEvent) {
+    e.preventDefault()
+    const amount = -e.deltaY*(e.deltaMode === 1 ? .065 : e.ctrlKey ? .009 : .00238)
+    change(amount)
+    window.clearTimeout(wheelTimer)
+    wheelTimer = window.setTimeout(() => { latched = false; publish() }, 100)
+  }
+  function key(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const direction = ['w','s','a','d'].indexOf(e.key.toLowerCase())
+    if (direction >= 0 && (paper.lens || paper.stamp || stop === 'compare')) {
+      e.preventDefault()
+      takeOver()
+      const p = paper.lens ?? paper.stamp ?? atlasPosition(paper.island)
+      const stride = paper.lens && distance(p, ORIGIN) < .084 ? .1 : .06
+      const v = { re: p.re+[0,0,-stride,stride][direction], im: p.im+[stride,-stride,0,0][direction] }
+      if (paper.lens) placeLens(v)
+      else if (paper.stamp) { paper.stamp = moveStamp(v); redraw() }
+      else placeIsland(v)
+    } else {
+      const up = ['ArrowUp', '+', '='].includes(e.key)
+      if (!up && !['ArrowDown', '-'].includes(e.key)) return
+      e.preventDefault()
+      if (!e.repeat) latched = false
+      change((up || (stop === 'globe' && e.key === 'ArrowDown') ? 1 : -1)*(stop === 'align' ? .082 : .125))
+    }
+    publish()
+  }
+
+  const observer = new ResizeObserver(redraw)
+  observer.observe(canvas)
+  const events = new AbortController()
+  const { signal: listen } = events
+  canvas.addEventListener('pointerdown', down, { signal: listen })
+  canvas.addEventListener('pointermove', moveHand, { signal: listen })
+  for (const name of ['pointerup','pointercancel','lostpointercapture'] as const) canvas.addEventListener(name, release, { signal: listen })
+  canvas.addEventListener('wheel', wheel, { signal: listen, passive: false })
+  canvas.addEventListener('keydown', key, { signal: listen })
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault()
+    renderer.dispose()
+    stopMoving()
+    frame = paper
+  }, { signal: listen })
+  canvas.addEventListener('webglcontextrestored', () => {
+    try { renderer = makeRenderer(canvas, redraw, fail); redraw() } catch (error) { fail(error) }
+  }, { signal: listen })
+  document.addEventListener('visibilitychange', redraw, { signal: listen })
+  const stopObserving = observeWorldReducedMotion(() => {
+    if (worldPrefersReducedMotion() && move) { stopMoving(); frame = paper; redraw() }
+  })
+  canvas.dataset.mode = stop
+  canvas.dataset.shown = String(shown)
+  redraw()
   return {
-    set,
-    resetCamera,
-    rotate(dx: number, dy: number) {
-      const spherical = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target))
-      spherical.theta += dx; spherical.phi = Math.max(0.15, Math.min(Math.PI - 0.15, spherical.phi + dy))
-      camera.position.setFromSpherical(spherical).add(orbit.target); orbit.update()
-    },
+    enter, finish, alternate,
+    capture: () => renderer.capture(paper, frame),
     dispose() {
-      disposed = true; cancelAnimationFrame(raf); observer.disconnect(); orbit.dispose()
-      media.removeEventListener('change', updateMotion); canvas.removeEventListener('webglcontextlost', onContextLost)
-      axisLabels.forEach(x => x.node.remove()); geometry.dispose(); material.dispose()
-      axisMaterials.forEach(x => x.dispose()); axisGeometries.forEach(x => x.dispose()); bloom.dispose(); outputPass.dispose(); composer.dispose(); renderer.dispose()
+      disposed = true
+      window.clearTimeout(wheelTimer)
+      cancelAnimationFrame(raf)
+      stopObserving()
+      observer.disconnect()
+      events.abort()
+      sound.dispose()
+      renderer.dispose()
     },
   }
 }

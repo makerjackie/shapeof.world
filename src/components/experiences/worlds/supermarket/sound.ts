@@ -35,7 +35,8 @@ export class MarketSound {
       this.lastBatch = now
     }
     this.last.set(cue, now)
-    if (gain > .45) haptic(cue === 'place' ? 'tap' : 'tick', .64 * limit(gain))
+    if ((cue === 'place' || cue === 'pick') && gain > .5) haptic(cue === 'place' ? 'tap' : 'tick', gain)
+    else if (cue === 'cut' || cue === 'tick') haptic('tick', .64 * limit(gain))
     this.bank.play(cue, .58 + .41 * limit(gain), 1, 0, 'action', { pan: Math.max(-1, Math.min(1, pan)), hz: 16900 })
   }
 

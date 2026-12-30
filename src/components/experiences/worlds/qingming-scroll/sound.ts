@@ -8,7 +8,7 @@ import type { World } from './world'
 type FileId = ClipId
 type Place = { x: number; y: number; z: number }
 type Call = { turn: Turn; from: () => Place; gain: GainNode; pan: StereoPannerNode; far: BiquadFilterNode; wet: GainNode; source: AudioBufferSourceNode; /** Not yet given its place. */ fresh: boolean; /** Broken off, because the listener went away. */ left: boolean }
-const FILES = import.meta.glob<string>(['./sounds/*.mp3', '!./sounds/crowd.mp3'], { eager: true, query: '?url', import: 'default' })
+const FILES = import.meta.glob<string>(['./sounds/*.mp3', '!./sounds/crowd.mp3'], { eager: true, query: '?url&no-inline', import: 'default' })
 /** What people do when they call out, in acts.ts. */
 const CALLING = /^(hawk|shout|clear)/
 const BEASTS = new Set<string>(['donkey', 'ox', 'camel', 'horse', 'pig'])

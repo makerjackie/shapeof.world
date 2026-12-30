@@ -13,7 +13,8 @@ export class PaperSound {
     const t = performance.now()
     const first = cue !== 'snip' || t - this.lastCut > 240
     if (cue === 'snip') this.lastCut = t
-    if (first) haptic(cue === 'snip' ? 'tap' : 'tick', .45)
+    if (cue === 'snip' || cue === 'take') haptic(cue === 'snip' ? 'tick' : 'tap', .7)
+    else haptic('tick', .45)
     this.bank.play(cue === 'back' ? 'fly' : cue, first ? .92 : .61, cue === 'back' ? .85 : 1)
   }
 

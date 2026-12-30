@@ -1,35 +1,35 @@
 {
-  "$comment": "The worlds inside the app. `files` are the ones a world fetches by address; everything it imports is found by the build. `focus` is where the subject sits in the tall cover, from top (0) to bottom (1). Shape and rules: docs/PACKS.md.",
-  "id": "world.shapeof.starter",
+  "$comment": "Only what a person decides. Which worlds are in the app, their names, files, sources and shelves come from the website: docs/PACKS.md. `shelves`: their order. `focus`: where the subject sits in the tall cover, from top (0) to bottom (1); 0.55 if not given. `without`: public worlds to leave out. `unused`: files in a world's folder that nobody asks for.",
+  "id": "world.shapeof.all",
   "version": "2.0.0",
-  "title": { "zh": "内置世界", "en": "Starter worlds" },
-  "worlds": [
-    { "id": "lock", "focus": 0.55 },
-    { "id": "rocket-landing", "focus": 0.6, "files": ["/assets/rocket-landing/vfx/"] },
-    { "id": "bianzhong", "focus": 0.6 },
-    { "id": "black-hole-flyby", "focus": 0.53, "files": ["/assets/black-hole-flyby/v1/"] },
-    { "id": "deep-dive", "focus": 0.53 },
-    { "id": "car-teardown", "focus": 0.58, "files": ["/assets/car-teardown/v2/"], "skip": ["/assets/car-teardown/v2/studio.hdr"] },
-    { "id": "snowflake", "focus": 0.61 },
-    { "id": "typhoon-eye", "focus": 0.52, "files": ["/assets/typhoon-eye/v1/", "/assets/typhoon-eye/v2/"], "skip": [
-      "/assets/typhoon-eye/v1/sound/band.mp3",
-      "/assets/typhoon-eye/v1/sound/burst.mp3",
-      "/assets/typhoon-eye/v1/sound/eye.mp3",
-      "/assets/typhoon-eye/v1/sound/gust.mp3",
-      "/assets/typhoon-eye/v1/sound/high.mp3",
-      "/assets/typhoon-eye/v1/sound/rain.mp3",
-      "/assets/typhoon-eye/v1/sound/sea.mp3",
-      "/assets/typhoon-eye/v1/sound/thunder1.mp3",
-      "/assets/typhoon-eye/v1/sound/thunder2.mp3",
-      "/assets/typhoon-eye/v1/sound/thunder3.mp3",
-      "/assets/typhoon-eye/v1/sound/wall.mp3"
-    ] },
-    { "id": "watch-movement", "focus": 0.6, "files": ["/assets/watch-movement/v1/"] },
-    { "id": "dougong", "focus": 0.5 }
+  "title": { "zh": "全部世界", "en": "All worlds" },
+  "shelves": ["cosmos", "physics", "earth-climate", "life-body", "computing-engineering", "works", "ai-ml", "math-signals", "chem-materials", "economy-society"],
+  "without": [],
+  "unused": [
+    "/assets/car-teardown/v2/studio.hdr",
+    "/assets/typhoon-eye/v1/sound/band.mp3",
+    "/assets/typhoon-eye/v1/sound/burst.mp3",
+    "/assets/typhoon-eye/v1/sound/eye.mp3",
+    "/assets/typhoon-eye/v1/sound/gust.mp3",
+    "/assets/typhoon-eye/v1/sound/high.mp3",
+    "/assets/typhoon-eye/v1/sound/rain.mp3",
+    "/assets/typhoon-eye/v1/sound/sea.mp3",
+    "/assets/typhoon-eye/v1/sound/thunder1.mp3",
+    "/assets/typhoon-eye/v1/sound/thunder2.mp3",
+    "/assets/typhoon-eye/v1/sound/thunder3.mp3",
+    "/assets/typhoon-eye/v1/sound/wall.mp3"
   ],
-  "shelves": [
-    { "id": "take-apart", "title": { "zh": "拆开看看", "en": "Take it apart" }, "worlds": ["lock", "car-teardown", "watch-movement", "dougong"] },
-    { "id": "far-away", "title": { "zh": "去一个去不了的地方", "en": "Go where nobody can" }, "worlds": ["black-hole-flyby", "deep-dive", "typhoon-eye", "rocket-landing"] },
-    { "id": "one-touch", "title": { "zh": "一碰就有反应", "en": "It answers your finger" }, "worlds": ["bianzhong", "snowflake"] }
-  ]
+  "focus": {
+    "llm-inside": 0.62, "neural-playground": 0.58, "periodic-table": 0.52, "phone-elements": 0.61, "airport": 0.47, "boids-flocking": 0.42,
+    "car-teardown": 0.58, "city-cutaway": 0.52, "dougong": 0.5, "electric-car": 0.59, "euv-lithography": 0.57, "inside-a-neighborhood": 0.58,
+    "rocket-landing": 0.6, "sewing-machine": 0.52, "turbofan-engine": 0.5, "watch-movement": 0.6, "aurora": 0.5, "black-hole-flyby": 0.53,
+    "earth-spin-orbit": 0.6, "eclipses": 0.52, "galaxy-collision": 0.45, "moon-pixel": 0.58, "moon-voyage": 0.63, "night-sky": 0.5,
+    "scale-of-everything": 0.5, "solar-system": 0.6, "tiangong": 0.58, "tidal-disruption": 0.52, "webb-telescope": 0.58, "deep-dive": 0.53,
+    "earthquake": 0.52, "frontscope": 0.6, "global-flight-network": 0.52, "last-day": 0.52, "no-tibet": 0.58, "trade-chokepoints": 0.5,
+    "typhoon-eye": 0.52, "vegetation-atlas": 0.67, "tshirt-world": 0.57, "brain-writing": 0.6, "cell-division": 0.5, "cell-machines": 0.57,
+    "cow-anatomy": 0.57, "digestion": 0.57, "dna-to-protein": 0.6, "eye": 0.57, "flybody": 0.48, "heartbeat": 0.53, "human-atlas": 0.62,
+    "pond-drop": 0.5, "teeth": 0.58, "bianzhong": 0.6, "fourier": 0.64, "fourth-dimension": 0.67, "mandelbrot-zoom": 0.5, "ukulele": 0.6,
+    "flight": 0.5, "photon": 0.65, "power-grid": 0.67, "radio-spectrum": 0.63, "rainbow": 0.45, "snowflake": 0.61, "standard-model": 0.64,
+    "strange-attractors": 0.5, "three-body": 0.67, "cafe-terrace": 0.42, "complex-mapping": 0.5, "starry-night": 0.28
+  }
 }

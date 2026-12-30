@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
 import { onsetAt } from './sounds'
 
@@ -90,6 +91,7 @@ export class Thump {
   }
 
   play(first: boolean, frame?: number) {
+    if (frame === undefined) haptic(first ? 'thud' : 'tap', .8)
     const c = this.context
     if (!this.enabled || !c || c.state !== 'running' || document.hidden || isWorldPaused() || isWorldAudioMuted()) return
     if (frame !== undefined) { this.waiting = { first, frame }; return }

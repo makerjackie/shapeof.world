@@ -1,4 +1,4 @@
-import { haptic } from '~/lib/app-bridge'
+import { haptic, markWorldSound } from '~/lib/app-bridge'
 import { SoundBank } from '~/lib/sound-bank'
 import { recordings } from './recordings'
 import { clamp } from './model'
@@ -139,6 +139,7 @@ export class Sound {
       return
     }
     this.hush()
+    markWorldSound()
     this.tones(ctx, signal, hz, now, seconds)
   }
   private tones(
@@ -178,6 +179,7 @@ export class Sound {
     const ctx = this.context()
     if (!ctx) return
     this.hush()
+    markWorldSound()
     const dry = this.signal(ctx, 0)
     const wet = repeat && this.signal(ctx, repeat.loss)
     const first = ctx.currentTime + delay + 0.035

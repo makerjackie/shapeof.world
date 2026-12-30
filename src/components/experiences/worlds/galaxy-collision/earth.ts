@@ -116,7 +116,7 @@ export class Earth {
   private later: { v: WebGLVertexArrayObject; n: number }
   constructor(private painter: Painter, light: boolean) {
     const gl = this.gl = painter.gl, P = (f: string, v = fullVertex) => program(gl, v, f), bake = P(landFragment)
-    this.land = target(gl, light ? 3072 : 6144, light ? 144 : 256, gl.RGBA8, 5); painter.fill(this.land, bake, {}); gl.bindTexture(gl.TEXTURE_2D, this.land.t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.deleteProgram(bake.program)
+    this.land = target(gl, Math.min(light ? 3072 : 6144, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number), light ? 144 : 256, gl.RGBA8, 5); painter.fill(this.land, bake, {}); gl.bindTexture(gl.TEXTURE_2D, this.land.t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.deleteProgram(bake.program)
     this.P = { sky: P(skyFragment), band: P(bandFragment), star: P(starFragment, starVertex) }
     this.folk = this.picture(folk(), true)
     // Stars of other times: nobody knows them, so these are drawn by lot, crowded along the band like ours.
@@ -128,8 +128,12 @@ export class Earth {
   }
   private points(data: number[]) { const { gl } = this, v = gl.createVertexArray()!; gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16) } gl.bindVertexArray(null); return { v, n: data.length / 8 } }
   private picture(from: TexImageSource, mips = false) { const { gl } = this, t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, mips); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); if (mips) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, mips ? gl.CLAMP_TO_EDGE : gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t }
-  /** The panorama of our galaxy. */
-  hang(image: TexImageSource) { this.band = this.picture(image) }
+  /** The panorama of our galaxy, made smaller for a device that takes no picture this wide. */
+  hang(image: HTMLImageElement) {
+    const limit = this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number, { naturalWidth: w, naturalHeight: h } = image
+    if (w <= limit) { this.band = this.picture(image); return }
+    const less = document.createElement('canvas'); less.width = limit; less.height = Math.round(h * limit / w); less.getContext('2d')!.drawImage(image, 0, 0, less.width, less.height); this.band = this.picture(less)
+  }
   get hung() { return !!this.band }
   /** Today's stars: right ascension, declination, brightness and colour, six bytes each. `turn` brings them into the frame of the galaxy. */
   plant(data: Uint8Array, turn: (v: V3) => V3) {

@@ -16,7 +16,8 @@ export class Typewriter {
     const t = performance.now()
     if (voice !== 'bell' && t - this.last < 45) return
     this.last = t
-    if (voice === 'notch' || voice === 'bell') haptic('tick', .39)
+    if (voice === 'key' && level === 1) haptic('tick', .7)
+    else if (voice === 'notch' || voice === 'bell') haptic('tick', .39)
     this.bank.play(voice, voice === 'bell' ? .94 : .41 + level * .49)
   }
 }

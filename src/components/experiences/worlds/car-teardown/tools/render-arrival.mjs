@@ -6,7 +6,7 @@ import { launchBrowser, localPage, origin } from './car-browser.mjs'
 const browser = await launchBrowser()
 try {
 	for (const [width, height, w, h, target, name] of [
-		[1440, 900, 2520, 1620, 1456, 'arrival'],
+		[1440, 900, 2800, 1620, 1584, 'arrival'],
 		[390, 844, 480, 1200, 396, 'arrival-tall'],
 	]) {
 		const page = await localPage(browser, { viewport: { width, height }, reducedMotion: 'reduce' })

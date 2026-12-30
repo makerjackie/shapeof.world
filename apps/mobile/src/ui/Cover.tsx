@@ -1,11 +1,11 @@
-import { useCallback, useRef, type ComponentRef } from 'react'
-import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { memo, useCallback, useRef, type ComponentRef } from 'react'
+import { Image, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { change, useSaved } from '../data/store'
 import type { World } from '../data/types'
 import { useOpener, type Box } from '../stage/opener'
 import { say } from '../words'
 import { Icon, Touch } from './parts'
-import { ink, serif } from './theme'
+import { ink, sans, serif } from './theme'
 
 /** Darkens towards the foot for the words there. It sets in slowly, or a light picture shows where it begins. */
 export const shade = (from: number, to = 0.86) => {
@@ -26,27 +26,33 @@ export function useWhereabouts(radius: number) {
   return [ref, whereabouts] as const
 }
 
+/** Characters of one word are held together by a sign nobody sees. iOS has a rule of its own for this. */
+export const held = (words: string, pieces: string[], locale: string) => (locale === 'zh' && Platform.OS === 'android' ? pieces.map((piece) => [...piece].join('\u2060')).join('') : words)
+
+type CoverProps = { world: World; width: number; height: number; wide?: boolean; size?: number }
+
 /** A world on a shelf: its cover and its name. */
-export function Cover({ world, width, height, wide = false, size = 18 }: { world: World; width: number; height: number; wide?: boolean; size?: number }) {
+export const Cover = memo(function Cover({ world, width, height, wide = false, size = 18 }: CoverProps) {
   const { locale, favourites } = useSaved(), open = useOpener()
   const [ref, whereabouts] = useWhereabouts(18)
-  const loved = favourites.includes(world.id)
+  const loved = favourites.includes(world.id), name = world.name[locale], note = world.graphic ? say(locale, 'graphic') : ''
   return (
     <View style={{ width, height }}>
-      <Touch ref={ref} onPress={() => open(world, whereabouts)} accessibilityLabel={`${world.title[locale]}. ${world.hook[locale] ?? ''}`} style={[styles.card, { width, height }]}>
+      <Touch ref={ref} onPress={() => open(world, whereabouts)} accessibilityLabel={[name, note, world.question[locale]].filter(Boolean).join('. ')} style={[styles.card, { width, height }]}>
         <Image source={wide ? world.cover.wide : world.cover.tall} style={{ width, height }} resizeMode="cover" resizeMethod="scale" fadeDuration={0} />
-        <View style={[StyleSheet.absoluteFill, styles.words, shade(wide ? 28 : 38, 0.9)]}>
-          <Text style={[serif(locale, size), styles.name]} numberOfLines={wide ? 2 : 4}>{world.title[locale]}</Text>
+        <View style={[StyleSheet.absoluteFill, styles.words, width < 125 && { padding: 10 }, shade(wide ? 28 : 38, 0.9)]}>
+          <Text style={[serif(locale, size), styles.name]} numberOfLines={wide ? 2 : 4} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out">{held(name, world.pieces.name, locale)}</Text>
+          {note ? <Text style={[sans(12, '#f4f0e8cc'), styles.name, { marginTop: 2 }]} numberOfLines={1}>{note}</Text> : null}
         </View>
       </Touch>
       <View style={styles.heart}>
-        <Touch onPress={() => change.favourite(world.id)} give={0.8} accessibilityLabel={`${say(locale, loved ? 'removeFavourite' : 'addFavourite')} ${world.title[locale]}`} style={styles.heartFace}>
+        <Touch onPress={() => change.favourite(world.id)} give={0.8} accessibilityLabel={`${say(locale, loved ? 'removeFavourite' : 'addFavourite')} ${name}`} style={styles.heartFace}>
           <Icon name="heart" lifted solid={loved} size={18} color={loved ? ink.amber : ink.text} />
         </Touch>
       </View>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   card: { borderRadius: 18, overflow: 'hidden', backgroundColor: ink.raised },

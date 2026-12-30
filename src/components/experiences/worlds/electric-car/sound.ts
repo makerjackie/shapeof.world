@@ -149,7 +149,7 @@ class CarSound {
 	}
 
 	hit(kind: Impact) {
-		haptic(kind === 'tick' ? 'tick' : 'tap', kind === 'bag' ? .91 : .45)
+		haptic(kind === 'bag' || kind === 'plug' ? 'thud' : kind === 'tick' ? 'tick' : 'tap')
 		const c = this.context, b = this.bus
 		if (!b || !c || c.state !== 'running' || this.paused || blocked() || c.currentTime - this.lastHit < .065) return
 		this.lastHit = c.currentTime

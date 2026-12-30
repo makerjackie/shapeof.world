@@ -9,7 +9,7 @@ export type AirportSoundState = {
   motion: number
   proximity: number
 }
-export type AirportCue = 'scan' | 'dock' | 'ready' | 'delay' | 'click'
+export type AirportCue = 'touch' | 'scan' | 'dock' | 'ready' | 'delay' | 'click'
 
 function level(x: number) {
   return Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0
@@ -80,7 +80,8 @@ function makeMixer(ctx: AudioContext) {
     const t = ctx.currentTime
     if (t - (cueTimes.get(name) ?? -10) < (name === 'click' ? .065 : .18)) return
     cueTimes.set(name, t)
-    if (name === 'scan') bank.play('scan', .92)
+    if (name === 'touch') bank.play('dock', .87, .76)
+    else if (name === 'scan') bank.play('scan', .92)
     else if (name === 'dock') bank.play('bag')
     else if (name === 'ready') bank.play('dock')
     else bank.play('switch', .86, name === 'delay' ? .85 : 1)
@@ -191,7 +192,7 @@ export function createAirportSound() {
     if (active && ctx?.state === 'running' && !document.hidden) mixer?.mix(next)
   }
   function cue(name: AirportCue) {
-    haptic(name === 'dock' || name === 'ready' ? 'tap' : 'tick', .53)
+    if (name !== 'delay' && name !== 'ready') haptic(name === 'touch' ? 'thud' : name === 'dock' ? 'tap' : 'tick')
     if (active && ctx?.state === 'running' && !document.hidden) mixer?.cue(name)
   }
   function dispose() {

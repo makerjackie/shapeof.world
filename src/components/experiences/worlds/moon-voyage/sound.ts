@@ -168,7 +168,8 @@ export class VoyageSound {
 
   private shot = ([cue, volume, rate = 1, pan]: Cue) => {
     if (cue === 'cloth' || cue === 'water' || cue === 'latch' || cue === 'switch' || cue === 'contact') {
-      haptic(cue === 'water' || cue === 'contact' ? 'thud' : 'tap', volume)
+      if (cue === 'contact' || cue === 'latch') haptic(cue === 'contact' ? 'thud' : 'tap', volume + .3)
+      else haptic(cue === 'water' ? 'thud' : 'tap', volume)
       if (!this.enabled || !this.bus) return
       const kind = cue === 'water' ? 'water' : cue === 'cloth' ? 'chute' : 'hatch'
       const level = cue === 'switch' ? .76 : Math.min(1.03, .74 + volume * .31)

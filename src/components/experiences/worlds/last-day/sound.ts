@@ -84,7 +84,7 @@ export class Sound {
     const from = jumped ? now.value - 1e-3 : before.value
     for (const cue of cues(now.mode, now.place)) {
       if (cue.at <= from || cue.at > now.value) continue
-      if (cue.shot === 'impact') haptic('rumble', cue.loud)
+      if (cue.shot === 'impact') haptic('thud', cue.loud)
       if (cue.shot === 'stones' || cue.shot === 'surge') haptic('tap', .52)
       if (this.muted) continue
       this.bank.play(cue.shot, cue.loud, 1, 0, cue.shot === 'impact' ? 'event' : 'action',

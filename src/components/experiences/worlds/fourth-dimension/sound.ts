@@ -20,7 +20,7 @@ export class RoomSound extends SceneAudio {
   }
 
   knock(steel: boolean) {
-    haptic(steel ? 'thud' : 'tap', steel ? .62 : .42)
+    haptic(steel ? 'thud' : 'tap', .8)
     if (this.on) this.bank.play(steel ? 'steel' : 'paper', .91)
   }
 

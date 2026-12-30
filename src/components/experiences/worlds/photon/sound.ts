@@ -2,6 +2,7 @@
  * Quiet sound made on the spot, no recordings: a small glass tap for each photon, placed left to right as on the screen.
  * When they pour in, the taps run together into something like fine rain.
  */
+import { haptic } from '~/lib/app-bridge'
 export class Taps {
   private context: AudioContext | null = null
   private master: GainNode | null = null
@@ -36,6 +37,7 @@ export class Taps {
   }
   /** `x` runs from −1 to 1 across the screen. */
   land(count: number, x: number) {
+    if (count === 1) haptic('tick', 0.5)
     const c = this.context; if (!c || !this.on || c.state !== 'running') return
     this.much += count; const now = c.currentTime; if (now < this.next) return
     this.next = now + 0.045; const pitch = 1174.66 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, Math.floor(Math.abs(x) * 7))] / 12) * (1 + (Math.random() - 0.5) * 0.006), loud = 0.28 / (1 + this.much * 0.16)

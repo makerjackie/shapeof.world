@@ -3,11 +3,24 @@ import { ignitionArrival, LISTENER, propagationTime, soundField } from './acoust
 import { standardAtmosphere } from './atmosphere'
 import type { Shot } from './camera'
 import { createDescent } from './descent'
+import { gridForecast } from './passage'
 import { attempt, trialSetup } from './practice'
 
 const { ideal, start } = createDescent()
 const intro: Shot = { chapter: 'drop', run: ideal, offset: 0, time: start }
 describe('synthesised sound cues', () => {
+	it('keeps the quiet straight descent and follows either direction of the fin without igniting', () => {
+		const { estimate, aim } = gridForecast()
+		const steer = (u: number) => soundField({ ...intro, chapter: 'steer', fin: estimate(u) }, false, Infinity)
+		const straight = steer(0), aligned = steer(aim), full = steer(1)
+		expect(straight.wind).toBe(.3)
+		expect(aligned.wind).toBeGreaterThanOrEqual(.49)
+		expect(aligned.wind).toBeLessThan(.54)
+		expect(full.wind).toBeGreaterThan(aligned.wind)
+		expect(full.wind).toBeLessThan(.69)
+		expect(steer(-1)).toEqual(full)
+		expect(full.motor + full.impact + full.pass).toBe(0)
+	})
 	it('delays engine noise by integrating time of flight to the deck', () => {
 		expect(propagationTime(0)).toBeCloseTo(LISTENER / standardAtmosphere(0).speedOfSound, 10)
 		expect(propagationTime(4900)).toBeGreaterThan(4900 / standardAtmosphere(0).speedOfSound)

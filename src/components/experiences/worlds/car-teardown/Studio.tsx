@@ -1,6 +1,7 @@
 import { useOwnedResource } from './resource-lifetime'
 import { useMemo, type RefObject } from 'react'
 import * as T from 'three'
+import { PhotoSweep } from './PhotoSweep'
 import { StudioShadows } from './StudioShadows'
 import { STUDIO_SPEC as G } from './vehicle-spec'
 
@@ -36,8 +37,12 @@ export function Studio({
 	contact,
 	overview,
 	mobile,
+	lift,
 	revision,
+	coupe,
 }: {
+	coupe?: number
+	lift: RefObject<T.Group | null>
 	mobile: boolean
 	contact: number
 	overview: boolean
@@ -48,9 +53,13 @@ export function Studio({
 	return (
 		<>
 			{/* Studio surfaces live on layer 2: the main camera sees them; shadow capture and picking do not. */}
-			<mesh geometry={floor} rotation-x={-Math.PI / 2} position-y={G.floorY} onUpdate={(mesh) => mesh.layers.set(2)}>
-				<meshBasicMaterial vertexColors toneMapped={false} depthWrite dithering />
-			</mesh>
+			{coupe !== undefined ? (
+				<PhotoSweep amount={coupe} lift={lift} />
+			) : (
+				<mesh geometry={floor} rotation-x={-Math.PI / 2} position-y={G.floorY} onUpdate={(mesh) => mesh.layers.set(2)}>
+					<meshBasicMaterial vertexColors toneMapped={false} depthWrite dithering />
+				</mesh>
+			)}
 			{contact > 0 && <StudioShadows mobile={mobile} revision={revision} strength={contact} overview={overview} />}
 		</>
 	)

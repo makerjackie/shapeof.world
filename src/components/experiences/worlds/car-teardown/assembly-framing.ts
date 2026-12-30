@@ -68,6 +68,26 @@ export function assemblyFrame(
 		heightFraction: height,
 	}
 }
+/** The electrical tray travels over two metres away from the installed
+ * positions. Fit the current layout while it moves. Eight corners per
+ * component are enough, even though the ten parts contain 160k faces. */
+export function layoutCorners(root: T.Object3D) {
+	root.updateWorldMatrix(true, true)
+	const points: T.Vector3[] = []
+	const box = new T.Box3()
+	const walk = (node: T.Object3D) => {
+		if (!node.visible || node.userData.excludeFromFit) return
+		if (!node.userData.teardownId) return node.children.forEach(walk)
+		box.setFromObject(node)
+		if (box.isEmpty()) return
+		for (const x of [box.min.x, box.max.x])
+			for (const y of [box.min.y, box.max.y])
+				for (const z of [box.min.z, box.max.z]) points.push(new T.Vector3(x, y, z))
+	}
+	walk(root)
+	return points
+}
+
 /** Expand only visible, selectable pieces. Faint harness/context is excluded. */
 export function explodedAssemblyBounds(root: T.Object3D) {
 	root.updateWorldMatrix(true, true)

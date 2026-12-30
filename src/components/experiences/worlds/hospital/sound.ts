@@ -82,7 +82,8 @@ export class HospitalSound {
     const spacing = name === 'report' ? 660 : name === 'slice' ? 54 : 85
     if (now - (this.last.get(name) ?? -Infinity) < spacing) return
     this.last.set(name, now)
-    if (name !== 'pulse' && name !== 'slice') haptic(name === 'door' || name === 'arrival' ? 'tap' : 'tick', .52)
+    if (name === 'door' || name === 'switch') haptic(name === 'door' ? 'tap' : 'tick')
+    else if (name !== 'pulse' && name !== 'slice') haptic(name === 'arrival' ? 'tap' : 'tick', .52)
     // Compensate for the correlated channels when panning a close contact.
     const level = name === 'slice' ? .56 : name === 'pulse' || name === 'lift' ? .79 :
       name === 'door' || name === 'arrival' || name === 'barcode' ? .74 : .92

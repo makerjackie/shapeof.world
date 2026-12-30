@@ -8,6 +8,7 @@ export default {
   posterMobile: '/assets/posters/mobile/digestion.webp',
   posterDesktop: '/assets/posters/desktop/digestion.webp',
   posterPosition: '50% 50%',
+  graphic: true,
   posterTitle: '吃下去的一顿饭，最后去了哪里？',
   posterHook: '从一碗牛肉面，追到呼出的一口气。',
   posterSource: '人体生理学与碳同位素示踪研究 · 原创三维示意',

@@ -1,3 +1,5 @@
+import { loadRecording } from './sound-buffer'
+import { markWorldSound } from './app-bridge'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldAudio } from './world-playback'
 
 /** Use ?url&no-inline for small local files, /assets/<world>/vN/ for larger
@@ -84,19 +86,10 @@ export class SoundBank<K extends string> {
   }
 
   private async load(url: string, ctx: AudioContext, parent: AbortSignal) {
-    const controller = new AbortController()
-    const abort = () => controller.abort()
-    parent.addEventListener('abort', abort, { once: true })
-    const timer = setTimeout(abort, 4500)
-    try {
-      const response = await fetch(url, { signal: controller.signal })
-      if (!response.ok) return
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
-      if (controller.signal.aborted || ctx.state === 'closed') return
-      this.buffers.set(url, buffer)
-      this.updateLoop()
-    } catch { /* Missing pack, offline or unsupported codec. Never queue a late hit. */ }
-    finally { clearTimeout(timer); parent.removeEventListener('abort', abort) }
+    const buffer = await loadRecording(ctx, url, parent)
+    if (!buffer || parent.aborted) return
+    this.buffers.set(url, buffer)
+    this.updateLoop()
   }
 
   private start(name: K, group: Group, level: number, rate: number, delay = 0, space?: Space) {
@@ -160,7 +153,9 @@ export class SoundBank<K extends string> {
   }
 
   play(name: K, level = 1, rate = 1, delay = 0, group: 'action' | 'event' = 'action', space?: Space) {
-    return !!this.start(name, group, level, rate, delay, space)
+    const played = !!this.start(name, group, level, rate, delay, space)
+    if (played && delay <= .05) markWorldSound()
+    return played
   }
 
   /** A scalar preserves stereo. A pair mixes the two mono channels explicitly. */

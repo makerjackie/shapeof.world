@@ -1,15 +1,18 @@
 import {Mesh, ShaderMaterial} from 'three'
 import {Skin, tau, type XYZ} from './shellMesh'
-import {deck} from './shellSections'
+import { mirrorFoot } from './section-profile'
 
 /** Approximate the reflection in the cabin mirror with analytic headrests and a window aperture.
  * View direction is transformed into the car's coordinates. No second camera pass is needed.
  */
 export function interiorMirror(trim: Skin, metal: Skin, led: Skin) {
-	trim.patch(0x161b20,8,6,(u,v) => deck(-.659 + v*.241,(u-.5)*(.141+.101*v),-.003))
-	trim.tube(0x172127,.014,8,t => [-.658 + t*.008,1.336-.064*t,t*.035],8)
+	trim.patch(0x161b20,8,8,(u,v) => {
+		const [x,y] = mirrorFoot[Math.round(v*8)]
+		return [x,y-.009,(u-.5)*(.096+.079*v)]
+	})
+	trim.tube(0x172127,.014,8,t => [-.566 - t*.055,1.325-.047*t,t*.035],8)
 	const p = (z: number, y: number, thick: number): XYZ =>
-		[-.627-.339*z+.098*y-thick,1.272+y,z+.035]
+		[-.601-.339*z+.098*y-thick,1.257+y,z+.035]
 	const pow = (x: number) => Math.sign(x)*Math.abs(x)**.33
 	const edge = (t: number, r: number, d: number) => p(.123*pow(Math.cos(t*tau))*r,.036*pow(Math.sin(t*tau))*r,d)
 	trim.patch(0x121518,40,4,(u,v) => edge(u,1-.136*v*v,.024*v),true)

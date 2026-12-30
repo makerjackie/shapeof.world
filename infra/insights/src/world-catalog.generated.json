@@ -79,8 +79,8 @@
   },
   {
     "id": "mandelbrot-zoom",
-    "title": "分形里，还有分形",
-    "titleEn": "Fractals within fractals",
+    "title": "一行公式里的海岸",
+    "titleEn": "A coastline in one equation",
     "poster": "/assets/posters/thumb/mandelbrot-zoom.webp"
   },
   {
@@ -145,8 +145,8 @@
   },
   {
     "id": "complex-mapping",
-    "title": "复指数，也有波峰与波谷",
-    "titleEn": "The exponential has peaks and valleys",
+    "title": "这条街，怎么走进了自己里面？",
+    "titleEn": "How did this street get inside itself?",
     "poster": "/assets/posters/thumb/complex-mapping.webp"
   },
   {
@@ -172,12 +172,6 @@
     "title": "一女一男，拆成四千多件",
     "titleEn": "A woman and a man, taken apart into nearly 4,500 pieces",
     "poster": "/assets/posters/thumb/human-atlas.webp"
-  },
-  {
-    "id": "flybody",
-    "title": "果蝇的脑内世界",
-    "titleEn": "Inside a Fly’s Brain",
-    "poster": "/assets/posters/thumb/flybody.webp"
   },
   {
     "id": "light-speed",
@@ -396,6 +390,12 @@
     "poster": "/assets/posters/thumb/flight.webp"
   },
   {
+    "id": "flybody",
+    "title": "果蝇的逃生术",
+    "titleEn": "A Fruit Fly’s Escape",
+    "poster": "/assets/posters/thumb/flybody.webp"
+  },
+  {
     "id": "rocket-landing",
     "title": "站着回来",
     "titleEn": "Landing upright",
@@ -526,6 +526,24 @@
     "title": "折起来的望远镜",
     "titleEn": "The telescope that folds",
     "poster": "/assets/posters/thumb/webb-telescope.webp"
+  },
+  {
+    "id": "bee-swarm",
+    "title": "一群蜂要搬家",
+    "titleEn": "A swarm on the move",
+    "poster": "/assets/posters/thumb/bee-swarm.webp"
+  },
+  {
+    "id": "tunnel-shield",
+    "title": "在城市底下挖一条路",
+    "titleEn": "Tunnelling beneath the city",
+    "poster": "/assets/posters/thumb/tunnel-shield.webp"
+  },
+  {
+    "id": "wormhole",
+    "title": "院子里这个圆的，通向哪儿？",
+    "titleEn": "Where does this lead?",
+    "poster": "/assets/posters/thumb/wormhole.webp"
   },
   {
     "id": "agent-cutaway",

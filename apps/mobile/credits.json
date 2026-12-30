@@ -1,21 +1,711 @@
 {
-  "black-hole-flyby": [
-    { "zh": "银河全景：ESO/S. Brunier。银河中心：ESO/S. Guisard (www.eso.org/~sguisard)。分离亮星、调色并拼接，有改动。", "en": "All-sky Milky Way: ESO/S. Brunier. Milky Way centre: ESO/S. Guisard (www.eso.org/~sguisard). Changed: bright stars separated, colours adjusted, images joined.", "license": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/" }
-  ],
-  "car-teardown": [
-    { "zh": "车身、内饰和车轮：CarConcept，Eric Chadwick，© 2024 Darmstadt Graphics Group GmbH，基于 Unity Fan 的作品。移除徽标和原装机构，有改动。", "en": "Body, cabin and wheels: CarConcept by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, based on work by Unity Fan. Changed: badges and original running gear removed.", "license": "CC BY 4.0", "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" },
-    { "zh": "直列四缸发动机：Innerscene", "en": "Four-cylinder engine: Innerscene", "license": "CC0", "url": "https://www.innerscene.com/tools/library/3d-parts/four-cylinder-inline-piston-engine-assembled-bc359a0b" }
-  ],
-  "deep-dive": [
-    { "zh": "珠穆朗玛峰地形：NASA / NGA SRTM，由美国地质调查局提供，经 Terrain Tiles 读取", "en": "Everest terrain: NASA / NGA SRTM data courtesy of the U.S. Geological Survey, by way of Terrain Tiles", "license": "Public domain", "url": "https://registry.opendata.aws/terrain-tiles/" }
-  ],
-  "rocket-landing": [
-    { "zh": "高空云层：The Sky Is On Fire，Greg Zaal，Poly Haven", "en": "High clouds: The Sky Is On Fire by Greg Zaal, Poly Haven", "license": "CC0", "url": "https://polyhaven.com/a/the_sky_is_on_fire" }
-  ],
-  "typhoon-eye": [
-    { "zh": "台风、陆地与海洋影像：NASA GIBS / Worldview，Blue Marble Next Generation。风雨声由程序生成，不是现场录音。", "en": "Typhoon, land and sea images: NASA GIBS / Worldview, Blue Marble Next Generation. Wind and rain are generated, not recorded on site.", "license": "NASA", "url": "https://worldview.earthdata.nasa.gov/" }
-  ],
-  "watch-movement": [
-    { "zh": "手和前臂：GEO-body_male_realistic，Dan Ulrich，Blender Studio Human Base Meshes", "en": "Hand and forearm: GEO-body_male_realistic by Dan Ulrich, Blender Studio Human Base Meshes", "license": "CC0", "url": "https://www.blender.org/download/demo-files/" }
-  ]
+ "3666a5bc66": {
+  "zh": "埃斯峡湾的山和海岸：挪威测绘局 Kartverket，有改动",
+  "en": "Mountains and coast of Ersfjord: Kartverket, the Norwegian Mapping Authority. Changed"
+ },
+ "db6a64741e": {
+  "zh": "2024 年 5 月的 Kp 指数：GFZ 亥姆霍兹地球科学中心",
+  "en": "Kp index for May 2024: GFZ Helmholtz Centre for Geosciences"
+ },
+ "6bc33f204a": null,
+ "30df51c855": {
+  "zh": "北欧的地面和夜晚灯光：NASA GIBS，Blue Marble Next Generation、VIIRS Black Marble",
+  "en": "Land and night lights of northern Europe: NASA GIBS, Blue Marble Next Generation and VIIRS Black Marble"
+ },
+ "91c066583a": null,
+ "8af9c798e7": {
+  "zh": "太阳：NASA/SDO/AIA",
+  "en": "The Sun: NASA/SDO/AIA"
+ },
+ "b4cf900366": {
+  "zh": "地球白天：Blue Marble，NASA Visible Earth，Reto Stöckli",
+  "en": "Earth by day: Blue Marble, NASA Visible Earth, Reto Stöckli"
+ },
+ "eb1e42e569": {
+  "zh": "地球夜景：Black Marble 2016，NASA Earth Observatory / NOAA",
+  "en": "Earth by night: Black Marble 2016, NASA Earth Observatory / NOAA"
+ },
+ "f032a23652": {
+  "zh": "月球表面：CGI Moon Kit，NASA/GSFC/Arizona State University",
+  "en": "Surface of the Moon: CGI Moon Kit, NASA/GSFC/Arizona State University"
+ },
+ "647f7b75ee": {
+  "zh": "地球白天：Blue Marble，NASA Visible Earth，Reto Stöckli",
+  "en": "Earth by day: Blue Marble, NASA Visible Earth, Reto Stöckli"
+ },
+ "5f35d97a76": {
+  "zh": "月球表面：CGI Moon Kit，NASA/GSFC/Arizona State University",
+  "en": "Surface of the Moon: CGI Moon Kit, NASA/GSFC/Arizona State University"
+ },
+ "308288ac45": {
+  "zh": "月球起伏：LRO LOLA，NASA/GSFC 科学可视化工作室",
+  "en": "Relief of the Moon: LRO LOLA, NASA/GSFC Scientific Visualization Studio"
+ },
+ "5486db22e2": null,
+ "d18bfdd77c": {
+  "zh": "银河全景：ESO/S. Brunier。银河中心：ESO/S. Guisard (www.eso.org/~sguisard)。分离亮星、调色并拼接，有改动",
+  "en": "All-sky Milky Way: ESO/S. Brunier. Milky Way centre: ESO/S. Guisard (www.eso.org/~sguisard). Changed: bright stars separated, colours adjusted, images joined"
+ },
+ "a24b8dc37b": {
+  "zh": "大脑形状：阿姆斯特丹开放脑影像集 PIOP1（ds002785）",
+  "en": "Shape of the brain: Amsterdam Open MRI Collection PIOP1 (ds002785)"
+ },
+ "390160a782": {
+  "zh": "解码数据：Dryad wh70rxwmv",
+  "en": "Decoder data: Dryad wh70rxwmv"
+ },
+ "4a3d0b2ed5": null,
+ "fd9319bc37": {
+  "zh": "打字机字体：Courier Prime，© 2015 The Courier Prime Project Authors",
+  "en": "Typewriter lettering: Courier Prime, © 2015 The Courier Prime Project Authors"
+ },
+ "e973abeeef": {
+  "zh": "《夜晚露天咖啡座》，文森特·梵高，1888 年，克勒勒-米勒博物馆",
+  "en": "Terrace of a Café at Night, Vincent van Gogh, 1888, Kröller-Müller Museum"
+ },
+ "d3b0ac62fa": {
+  "zh": "火焰：procedural-fire，© 2026 Leon Lin",
+  "en": "Flames: procedural-fire, © 2026 Leon Lin"
+ },
+ "b1b046f692": {
+  "zh": "温度配色：Inferno，Smith 和 van der Walt",
+  "en": "Heat colours: Inferno by Smith and van der Walt"
+ },
+ "65218ec7e5": null,
+ "d6cbec7d78": null,
+ "3a16a7b914": null,
+ "6021c859fd": null,
+ "b275b4b2cf": null,
+ "e32f213b81": null,
+ "caad0a18be": {
+  "zh": "车身、内饰和车轮：CarConcept，Eric Chadwick，© 2024 Darmstadt Graphics Group GmbH，基于 Unity Fan 的作品。去掉了徽标和原装机构，有改动",
+  "en": "Body, cabin and wheels: CarConcept by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, based on work by Unity Fan. Changed: badges and original running gear removed"
+ },
+ "1c9af1162b": null,
+ "1911ed74a6": {
+  "zh": "直列四缸发动机：Innerscene",
+  "en": "Four-cylinder engine: Innerscene"
+ },
+ "a72ba57738": null,
+ "0e0aa0ffa6": null,
+ "9a9e23e754": null,
+ "d68ac07c9d": null,
+ "64d5f9dd26": {
+  "zh": "分子结构：蛋白质数据库（PDB）",
+  "en": "Molecular structures: Protein Data Bank (PDB)"
+ },
+ "80f91659e8": {
+  "zh": "人体外形：MakeHuman",
+  "en": "Shape of the body: MakeHuman"
+ },
+ "f581602a14": null,
+ "a727b7fca6": null,
+ "33ae43a051": null,
+ "18ac59382b": {
+  "zh": "改编的起点：cnn-3d-visualization，Purna94",
+  "en": "Began as an adaptation of cnn-3d-visualization by Purna94"
+ },
+ "d6d20129b8": {
+  "zh": "牛的三层图版：赫尔曼·迪特里希，《艺用动物解剖手册》，Ellenberger 与 Baum",
+  "en": "The three plates of the cow: Hermann Dittrich, Handbook of Animal Anatomy for Artists, Ellenberger and Baum"
+ },
+ "44a2a8ada6": {
+  "zh": "标题字体：Noto Serif SC",
+  "en": "Title lettering: Noto Serif SC"
+ },
+ "a84fd58855": null,
+ "63562899aa": {
+  "zh": "珠穆朗玛峰地形：NASA / NGA SRTM，由美国地质调查局提供，经 Terrain Tiles 读取",
+  "en": "Everest terrain: NASA / NGA SRTM data courtesy of the U.S. Geological Survey, by way of Terrain Tiles"
+ },
+ "b42bfdca81": null,
+ "fd7674e4f6": {
+  "zh": "古代地形：PALEOMAP PaleoDEM，Scotese 和 Wright（2018），有改动",
+  "en": "Ancient terrain: PALEOMAP PaleoDEM, Scotese and Wright (2018). Changed"
+ },
+ "00ca4dcd0b": {
+  "zh": "板块运动：PALEOMAP 板块模型，Kocsis 和 Scotese（2021）",
+  "en": "Plate motion: PALEOMAP plate model, Kocsis and Scotese (2021)"
+ },
+ "50beaa2043": {
+  "zh": "5.4 亿年气候：Li 等（2022），《科学数据》，有改动",
+  "en": "Climate over 540 million years: Li et al. (2022), Scientific Data. Changed"
+ },
+ "9ec7da5cb3": {
+  "zh": "误差的比较：Merdith 等（2021）；Torsvik 和 Cocks（2017）",
+  "en": "Comparison between models: Merdith et al. (2021); Torsvik and Cocks (2017)"
+ },
+ "eb59471695": {
+  "zh": "今天的高低和海底：Terrain Tiles，ETOPO1、GMTED2010",
+  "en": "Today’s relief and sea floor: Terrain Tiles, ETOPO1 and GMTED2010"
+ },
+ "4bbf372f06": {
+  "zh": "今天的地面颜色：Blue Marble Next Generation，NASA",
+  "en": "Colours of today’s land: Blue Marble Next Generation, NASA"
+ },
+ "426ddab9e2": null,
+ "51afc2502f": {
+  "zh": "分子结构：蛋白质数据库（PDB）",
+  "en": "Molecular structures: Protein Data Bank (PDB)"
+ },
+ "eacd17057b": {
+  "zh": "基因序列：NCBI RefSeq 和 GenBank",
+  "en": "Gene sequences: NCBI RefSeq and GenBank",
+  "license": "Public domain"
+ },
+ "fc3fa383d9": null,
+ "8cc5247187": null,
+ "38e2cfc278": {
+  "zh": "右耳和周围皮肤：HUTUBS，Fabian Brinkmann、Manoj Dinakaran、Robert Pelzer、Jan Joschka Wohlgemuth、Fabian Seipel、Daniel Voss、Peter Grosche、Stefan Weinzierl（2019），TU Berlin，有改动",
+  "en": "Right ear and skin: HUTUBS by Fabian Brinkmann, Manoj Dinakaran, Robert Pelzer, Jan Joschka Wohlgemuth, Fabian Seipel, Daniel Voss, Peter Grosche, Stefan Weinzierl (2019), TU Berlin. Changed"
+ },
+ "824f451cba": null,
+ "ff319b6be3": {
+  "zh": "听小骨：OpenEar，Daniel Sieber、Peter Erfurt、Samuel John、Gabriel Ribeiro dos Santos、Daniel Schurzig、Mads Sølvsten Sørensen、Thomas Lenarz（2019），有改动",
+  "en": "Ossicles: OpenEar by Daniel Sieber, Peter Erfurt, Samuel John, Gabriel Ribeiro dos Santos, Daniel Schurzig, Mads Sølvsten Sørensen, Thomas Lenarz (2019). Changed"
+ },
+ "a457ce1a23": null,
+ "5a29b2e83b": null,
+ "09d42404f5": null,
+ "a5c48a8fed": {
+  "zh": "地球影像：NASA",
+  "en": "Images of Earth: NASA",
+  "license": "Public domain"
+ },
+ "b4b8c06fa1": {
+  "zh": "银河：Deep Star Maps 2020，NASA/GSFC 科学可视化工作室；Gaia DR2：ESA/Gaia/DPAC",
+  "en": "Milky Way: Deep Star Maps 2020, NASA/GSFC Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC"
+ },
+ "b5e9f77680": {
+  "zh": "地球和云：NASA Earth Observatory",
+  "en": "Earth and clouds: NASA Earth Observatory"
+ },
+ "98a99eeca9": {
+  "zh": "太阳和月亮的位置：Astronomy Engine，Don Cross",
+  "en": "Positions of the Sun and the Moon: Astronomy Engine by Don Cross"
+ },
+ "51caafc2ad": {
+  "zh": "月亮边缘的起伏：LRO LOLA，NASA/GSFC/MIT",
+  "en": "Heights along the edge of the Moon: LRO LOLA, NASA/GSFC/MIT",
+  "license": "Public domain"
+ },
+ "ad4ad0cd3a": {
+  "zh": "月球表面：CGI Moon Kit，NASA 科学可视化工作室；LROC，Arizona State University",
+  "en": "Surface of the Moon: CGI Moon Kit, NASA’s Scientific Visualization Studio; LROC, Arizona State University"
+ },
+ "a0ec247a23": null,
+ "c40cbc2473": {
+  "zh": "五幅肖像：公有领域的历史画像",
+  "en": "Five portraits: historical pictures in the public domain"
+ },
+ "95ab362335": {
+  "zh": "招牌的字：Noto Sans SC",
+  "en": "Lettering on the signs: Noto Sans SC"
+ },
+ "e92cff7e8d": {
+  "zh": "月亮：CGI Moon Kit，Ernie Wright，NASA 科学可视化工作室；LROC，Arizona State University",
+  "en": "The Moon: CGI Moon Kit, Ernie Wright, NASA’s Scientific Visualization Studio; LROC, Arizona State University"
+ },
+ "9e3400b9a2": {
+  "zh": "眼皮、睫毛和眼白：Blue eye (DSCF4057)，Trougnouf，2018 年，有改动",
+  "en": "Lids, lashes and white of the eye: Blue eye (DSCF4057) by Trougnouf, 2018. Changed"
+ },
+ "2ee87bc2a8": {
+  "zh": "虹膜：Green iris，Lizapopova143，2019 年，有改动",
+  "en": "Iris: Green iris by Lizapopova143, 2019. Changed"
+ },
+ "0d8da7af4a": {
+  "zh": "手：Hand - Realistic，Dan Ulrich，Blender Studio Human Base Meshes",
+  "en": "Hand: Hand - Realistic by Dan Ulrich, Blender Studio Human Base Meshes"
+ },
+ "7eb8d08ecc": {
+  "zh": "木纹：Oak Wood Planks，Poly Haven",
+  "en": "Wood grain: Oak Wood Planks, Poly Haven"
+ },
+ "683e9b6ffe": {
+  "zh": "果蝇身体模型：flybody，HHMI Janelia Research Campus 和 Google DeepMind",
+  "en": "Body of the fly: flybody, HHMI Janelia Research Campus and Google DeepMind"
+ },
+ "248791bc56": {
+  "zh": "开场的果蝇图：用 OpenAI 图像生成工具制作，姿势参考 flybody 模型",
+  "en": "Opening picture of the fly: made with the OpenAI image tool, posed after the flybody model",
+  "license": "AI"
+ },
+ "bea27dae62": {
+  "zh": "神经连接：MaleCNS v1.0，FlyEM / HHMI Janelia、剑桥大学、MRC LMB、Google Research",
+  "en": "Wiring of the nervous system: MaleCNS v1.0, FlyEM / HHMI Janelia, University of Cambridge, MRC LMB, Google Research"
+ },
+ "c1d37175e6": {
+  "zh": "果蝇外形：NeuroMechFly / FlyGym，有改动",
+  "en": "Shape of the fly: NeuroMechFly / FlyGym. Changed"
+ },
+ "442ec702f0": {
+  "zh": "手的底模：MakeHuman",
+  "en": "Base mesh of the hands: MakeHuman"
+ },
+ "0d384cacd7": {
+  "zh": "桌面：Teak Veneer，Jenelle van Heerden，Poly Haven",
+  "en": "Table top: Teak Veneer by Jenelle van Heerden, Poly Haven"
+ },
+ "391b3af620": {
+  "zh": "《瑞鹤图》，宋徽宗，1112 年，辽宁省博物馆藏",
+  "en": "Auspicious Cranes, Emperor Huizong of Song, 1112, Liaoning Provincial Museum"
+ },
+ "278301f762": {
+  "zh": "屋里的东西：Poly Haven，Kuutti Siitonen、Rico Cilliers、Riley Queen、James Ray Cock、John Malcolm、Plat251",
+  "en": "Things in the room: Poly Haven, by Kuutti Siitonen, Rico Cilliers, Riley Queen, James Ray Cock, John Malcolm, Plat251"
+ },
+ "d56f26ec48": {
+  "zh": "木纹和地板：Poly Haven",
+  "en": "Wood grain and floor: Poly Haven"
+ },
+ "7617d04887": {
+  "zh": "双鼠星系：NASA, H. Ford (JHU), G. Illingworth (UCSC/LO), M. Clampin (STScI), G. Hartig (STScI), the ACS Science Team, and ESA。裁剪、缩小",
+  "en": "The Mice: NASA, H. Ford (JHU), G. Illingworth (UCSC/LO), M. Clampin (STScI), G. Hartig (STScI), the ACS Science Team, and ESA. Cropped and resized"
+ },
+ "e3131b0b12": {
+  "zh": "触须星系：NASA, ESA, and the Hubble Heritage Team (STScI/AURA)-ESA/Hubble Collaboration；B. Whitmore、James Long。缩小",
+  "en": "The Antennae: NASA, ESA, and the Hubble Heritage Team (STScI/AURA)-ESA/Hubble Collaboration; B. Whitmore, James Long. Resized"
+ },
+ "f57ffd0517": {
+  "zh": "天炉座星系：NASA, ESA, and The Hubble Heritage Team (STScI/AURA)。裁剪、缩小",
+  "en": "Galaxy in Fornax: NASA, ESA, and The Hubble Heritage Team (STScI/AURA). Cropped and resized"
+ },
+ "e10a7636a5": {
+  "zh": "仙女座星系：NASA, ESA, B. Williams (University of Washington)。缩小",
+  "en": "Andromeda: NASA, ESA, B. Williams (University of Washington). Resized"
+ },
+ "08ecc944b8": {
+  "zh": "银河全景：ESO/S. Brunier。去掉了亮星",
+  "en": "All-sky Milky Way: ESO/S. Brunier. Changed: bright stars removed"
+ },
+ "88e7e84b72": {
+  "zh": "机场和航线：OpenFlights，有改动，改后的数据沿用同一许可",
+  "en": "Airports and routes: OpenFlights. Changed; the derived data is offered under the same licence"
+ },
+ "559f53a90c": null,
+ "1d69d86531": null,
+ "0186eb7edd": null,
+ "63adda8ea5": null,
+ "2f8e8fe075": {
+  "zh": "心脏形状：BodyParts3D 4.0，© The Database Center for Life Science，有改动",
+  "en": "Shape of the heart: BodyParts3D 4.0, © The Database Center for Life Science. Changed"
+ },
+ "9c775770fd": null,
+ "6b8b5338f7": null,
+ "7ef1f0423b": null,
+ "1cd46f38bb": null,
+ "ce8960a02d": null,
+ "45cb4c1bb5": {
+  "zh": "他的肺和前列腺：Human Reference Atlas，HuBMAP，有改动",
+  "en": "His lungs and prostate: Human Reference Atlas, HuBMAP. Changed"
+ },
+ "fcbe3748ec": null,
+ "f88e9d4ef6": {
+  "zh": "平铺的排法和部分说明：ashemag/human-atlas",
+  "en": "Flat layout and some notes: ashemag/human-atlas"
+ },
+ "61e68bcf7c": null,
+ "3879e6596a": {
+  "zh": "他的身体，以及她的一部分：BodyParts3D 4.0，© The Database Center for Life Science，有改动",
+  "en": "His body and part of hers: BodyParts3D 4.0, © The Database Center for Life Science. Changed"
+ },
+ "03c8ff4ba7": {
+  "zh": "她的皮肤和器官：Human Reference Atlas / HuBMAP，Kristen Browne、Heidi Schlehlein，有改动",
+  "en": "Her skin and organs: Human Reference Atlas / HuBMAP, Kristen Browne, Heidi Schlehlein. Changed"
+ },
+ "089552c7e0": {
+  "zh": "她的骨骼和两副骨盆：BoneHub，Seyed Hamidreza Alavi、Malte Asseln 等，有改动",
+  "en": "Her bones and both pelvises: BoneHub, Seyed Hamidreza Alavi, Malte Asseln and co-workers. Changed"
+ },
+ "e21c864bf2": null,
+ "59cf824f3d": null,
+ "0918915acd": {
+  "zh": "分子结构：蛋白质数据库（PDB）",
+  "en": "Molecular structures: Protein Data Bank (PDB)"
+ },
+ "16f339058b": {
+  "zh": "《云山图》，米友仁，大都会艺术博物馆",
+  "en": "Cloudy Mountains, Mi Youren, The Metropolitan Museum of Art"
+ },
+ "0848a899c9": null,
+ "78ba96981a": {
+  "zh": "雪下的地面：Forest Leaves 04，Poly Haven",
+  "en": "Ground under the snow: Forest Leaves 04, Poly Haven"
+ },
+ "309c7568c7": {
+  "zh": "6600 万年前的地形：Scotese 和 Wright（2018），PaleoDEM，补了细节，有改动",
+  "en": "Terrain 66 million years ago: Scotese and Wright (2018), PaleoDEM. Changed, with detail added"
+ },
+ "ba511f4536": {
+  "zh": "三角龙：Triceratops dinosaur，wojciechmiedziocha，压缩、换了眼睛和光照，有改动",
+  "en": "Triceratops: Triceratops dinosaur by wojciechmiedziocha. Changed: compressed, new eyes and lighting"
+ },
+ "2f07f11e51": {
+  "zh": "其他恐龙：Animated Dinosaur Bundle，Quaternius",
+  "en": "Other dinosaurs: Animated Dinosaur Bundle by Quaternius"
+ },
+ "692e2d2525": {
+  "zh": "九条音效：用即梦 Seed Audio 1.5 生成，不是实地录音",
+  "en": "Nine sounds: made with Seed Audio 1.5, not recorded on site",
+  "license": "AI"
+ },
+ "ddacb56eeb": {
+  "zh": "银河：Deep Star Maps 2020，NASA/GSFC 科学可视化工作室；Gaia DR2：ESA/Gaia/DPAC",
+  "en": "Milky Way: Deep Star Maps 2020, NASA/GSFC Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC"
+ },
+ "06e2634332": {
+  "zh": "概率和注意力的数字：用 Qwen3-1.7B-Base 算出，Qwen 团队，阿里云",
+  "en": "Probabilities and attention: worked out with Qwen3-1.7B-Base by the Qwen team, Alibaba Cloud"
+ },
+ "87836cf2be": null,
+ "4525ad309e": null,
+ "33b1aa7032": {
+  "zh": "太阳：NASA/SDO 和 AIA、EVE、HMI 科学团队，两个波段合成",
+  "en": "The Sun: courtesy of NASA/SDO and the AIA, EVE, and HMI science teams. Two wavelengths joined"
+ },
+ "9e7ecc094b": {
+  "zh": "银河：Deep Star Maps 2020，NASA/GSFC 科学可视化工作室；Gaia DR2：ESA/Gaia/DPAC",
+  "en": "Milky Way: Deep Star Maps 2020, NASA/GSFC Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC"
+ },
+ "8d6e8d12ea": {
+  "zh": "城市航拍：美国农业部 NAIP，经 USGS",
+  "en": "City from the air: USDA National Agriculture Imagery Program, by way of the USGS"
+ },
+ "3c27806a6e": {
+  "zh": "城市外围：USGS National Geospatial Program",
+  "en": "Around the city: U.S. Geological Survey, National Geospatial Program"
+ },
+ "e37fa55eef": {
+  "zh": "楼的轮廓和高度：© OpenStreetMap 贡献者，有改动，改后的数据沿用同一许可",
+  "en": "Outlines and heights of buildings: © OpenStreetMap contributors. Changed; the derived data is offered under the same licence"
+ },
+ "8abd4d8526": {
+  "zh": "水星：NASA/JHUAPL/Carnegie Institution，MESSENGER",
+  "en": "Mercury: NASA/JHUAPL/Carnegie Institution, MESSENGER"
+ },
+ "ae84498923": {
+  "zh": "金星：NASA/JPL/USGS，Magellan",
+  "en": "Venus: NASA/JPL/USGS, Magellan"
+ },
+ "1151763e71": {
+  "zh": "火星：NASA/JPL/USGS，Viking",
+  "en": "Mars: NASA/JPL/USGS, Viking"
+ },
+ "9fdf75a96a": {
+  "zh": "火星起伏：NASA/GSFC，Mars Global Surveyor",
+  "en": "Relief of Mars: NASA/GSFC, Mars Global Surveyor"
+ },
+ "0cbfbf9466": {
+  "zh": "月球起伏：NASA/GSFC/MIT，Lunar Reconnaissance Orbiter",
+  "en": "Relief of the Moon: NASA/GSFC/MIT, Lunar Reconnaissance Orbiter",
+  "license": "Public domain"
+ },
+ "156fec723e": {
+  "zh": "土星：NASA/ESA/STScI，OPAL 项目（A. Simon，NASA GSFC），改动较大",
+  "en": "Saturn: NASA/ESA/STScI, the OPAL programme (A. Simon, NASA GSFC). Heavily changed"
+ },
+ "6acab1cbef": {
+  "zh": "木卫一到木卫四：NASA/JPL/USGS，Voyager 和 Galileo",
+  "en": "Io, Europa, Ganymede, Callisto: NASA/JPL/USGS, Voyager and Galileo"
+ },
+ "98b2f328e3": {
+  "zh": "月面起伏：LRO LOLA，NASA/GSFC/MIT",
+  "en": "Relief of the Moon: LRO LOLA, NASA/GSFC/MIT",
+  "license": "Public domain"
+ },
+ "5e1726f024": {
+  "zh": "发射倒数录音：Jack King，NASA，剪短、降噪",
+  "en": "Launch countdown: Jack King, NASA. Shortened, noise reduced",
+  "license": "Public domain"
+ },
+ "5b89cfbad2": {
+  "zh": "着陆录音：NASA 影片 HQ-194，1969 年，剪短、降噪",
+  "en": "Landing recording: NASA film HQ-194, 1969. Shortened, noise reduced",
+  "license": "Public domain"
+ },
+ "4de95686eb": {
+  "zh": "发动机、座舱和机械声：用 OpenAI Sound 生成，不是现场录音",
+  "en": "Engine, cabin and hardware sounds: made with OpenAI Sound, not recorded on site",
+  "license": "AI"
+ },
+ "f6ccc0f3e6": {
+  "zh": "《戴珍珠耳环的少女》，约翰内斯·维米尔，约 1665 年，海牙莫瑞泰斯皇家美术馆",
+  "en": "Girl with a Pearl Earring, Johannes Vermeer, about 1665, Mauritshuis, The Hague"
+ },
+ "81bbc9fb30": {
+  "zh": "《神奈川冲浪里》，葛饰北斋，约 1830 到 1832 年，大都会艺术博物馆",
+  "en": "Under the Wave off Kanagawa, Katsushika Hokusai, about 1830 to 1832, The Metropolitan Museum of Art"
+ },
+ "5e0546494b": {
+  "zh": "《星月夜》，文森特·梵高，1889 年",
+  "en": "The Starry Night, Vincent van Gogh, 1889"
+ },
+ "c6662ec09d": {
+  "zh": "银河：Deep Star Maps 2020，Ernie Wright，NASA/GSFC 科学可视化工作室；Gaia DR2：ESA/Gaia/DPAC",
+  "en": "Milky Way: Deep Star Maps 2020, Ernie Wright, NASA/GSFC Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC"
+ },
+ "eba803c3cd": null,
+ "03909ee062": {
+  "zh": "星星的位置：Astronomy Engine，Don Cross",
+  "en": "Positions in the sky: Astronomy Engine by Don Cross"
+ },
+ "2a33cbf79b": {
+  "zh": "城市：Natural Earth",
+  "en": "Cities: Natural Earth"
+ },
+ "bad8420ef2": {
+  "zh": "降水和风：CMIP6，FIO-ESM-2-0 和 FGOALS-f3-L，经 ESGF，有改动",
+  "en": "Rain and wind: CMIP6, FIO-ESM-2-0 and FGOALS-f3-L, by way of ESGF. Changed"
+ },
+ "770af81a05": {
+  "zh": "实测雨量：德国气象局 GPCC Normals v2022",
+  "en": "Measured rainfall: DWD GPCC Normals v2022"
+ },
+ "59fd7bddc9": {
+  "zh": "地表颜色：Blue Marble Next Generation，NASA GIBS",
+  "en": "Colours of the land: Blue Marble Next Generation, NASA GIBS"
+ },
+ "0001048590": null,
+ "ab62f4df7b": null,
+ "9c100db0cb": null,
+ "d16b0dae27": null,
+ "89dd861d38": null,
+ "77983d6e12": {
+  "zh": "多数元素照片：Chemical Elements — A Virtual Museum；镅：洛斯阿拉莫斯国家实验室；锕、锔、钍、钫：James St. John（CC BY 2.0）",
+  "en": "Most element photographs: Chemical Elements — A Virtual Museum. Americium: Los Alamos National Laboratory. Actinium, curium, thorium, francium: James St. John (CC BY 2.0)"
+ },
+ "c80c382a2e": {
+  "zh": "砹：NuclearAlex 摄，Mithoron 裁剪",
+  "en": "Astatine: photograph by NuclearAlex, cropped by Mithoron"
+ },
+ "6f3891ad6f": {
+  "zh": "钫：James St. John 摄，含微量钫的铀矿石",
+  "en": "Francium: photograph by James St. John of a uranium mineral with a trace of francium"
+ },
+ "20053fcdab": {
+  "zh": "钍：James St. John 摄",
+  "en": "Thorium: photograph by James St. John"
+ },
+ "8f06d9efff": {
+  "zh": "元素照片经过裁剪和抠图，每张沿用原来的许可，逐张署名见下",
+  "en": "The element photographs were cropped and cut out. Each keeps its own licence and is credited below",
+  "license": "CC BY 2.0 / 3.0 / 4.0"
+ },
+ "35fc902c70": null,
+ "5be1441e31": null,
+ "72f6a9f332": null,
+ "7c5e8b070c": null,
+ "bf0e3f5c4f": null,
+ "d9d84da362": null,
+ "d4d8ac078b": null,
+ "c18ec5b770": null,
+ "90690108ef": null,
+ "222cdfcda1": null,
+ "1dee0a2252": null,
+ "a5339a9dde": null,
+ "1397b51ad8": null,
+ "5a971a0b32": null,
+ "2fee3bfcbd": null,
+ "85f4e1069e": {
+  "zh": "分子结构：蛋白质数据库（PDB）",
+  "en": "Molecular structures: Protein Data Bank (PDB)"
+ },
+ "845c97148f": null,
+ "f84821c509": {
+  "zh": "电压表上的字：思源黑体",
+  "en": "Lettering on the voltmeter: Source Han Sans"
+ },
+ "dfe849249c": {
+  "zh": "《清明上河图》，张择端，故宫博物院藏，图片取自 Wikimedia Commons",
+  "en": "Along the River During the Qingming Festival, Zhang Zeduan, The Palace Museum, image from Wikimedia Commons"
+ },
+ "d158991c72": {
+  "zh": "招牌字体：LXGW WenKai TC",
+  "en": "Lettering on the signs: LXGW WenKai TC"
+ },
+ "b2d8ad95f6": {
+  "zh": "人物的头和手脚：MakeHuman",
+  "en": "Heads, hands and feet of the people: MakeHuman"
+ },
+ "229c7148ba": {
+  "zh": "街上的声音：用即梦 Seed Audio 1.5 生成，不是现场录音",
+  "en": "Street sounds: made with Seed Audio 1.5, not recorded on site",
+  "license": "AI"
+ },
+ "e855bdcc68": {
+  "zh": "人声：用 Qwen3-TTS 生成，没有模仿真人",
+  "en": "Voices: made with Qwen3-TTS, imitating nobody",
+  "license": "AI"
+ },
+ "97f7609b04": {
+  "zh": "三个人的身形：MakeHuman",
+  "en": "Three figures: MakeHuman"
+ },
+ "6208dabbe8": {
+  "zh": "高空云层：The Sky Is On Fire，Greg Zaal，Poly Haven",
+  "en": "High clouds: The Sky Is On Fire by Greg Zaal, Poly Haven"
+ },
+ "55eb5af75b": null,
+ "db1b6e68c0": null,
+ "9e04e66199": null,
+ "799baf040d": null,
+ "0bd4de0df2": {
+  "zh": "西湖的岸线、路、房子和树：© OpenStreetMap 贡献者；荷叶的位置来自哨兵二号卫星图",
+  "en": "Shores, roads, houses and trees of West Lake: © OpenStreetMap contributors. Lotus beds follow Sentinel-2 images"
+ },
+ "248e4f94b4": {
+  "zh": "地球、夜里的灯和云：NASA Earth Observatory / Goddard",
+  "en": "Earth, night lights and clouds: NASA Earth Observatory / Goddard"
+ },
+ "e915d62f36": {
+  "zh": "核小体和 DNA：蛋白质数据库 1KX5（Davey 等，2002）、1BNA（Drew 等，1981）",
+  "en": "Nucleosome and DNA: Protein Data Bank 1KX5 (Davey et al., 2002) and 1BNA (Drew et al., 1981)"
+ },
+ "4caaa0cf8d": {
+  "zh": "恒星：HYG 4.1，David Nash，改后的星表沿用同一许可",
+  "en": "Stars: HYG 4.1 by David Nash. The derived list is offered under the same licence"
+ },
+ "32415ff9fd": {
+  "zh": "宇宙边上的光：NASA/WMAP Science Team",
+  "en": "The oldest light: NASA/WMAP Science Team"
+ },
+ "55827145c9": null,
+ "c7886afeaf": {
+  "zh": "脚和腿：MakeHuman",
+  "en": "Foot and leg: MakeHuman"
+ },
+ "7deac585b7": {
+  "zh": "上夸克照片：费米实验室 30 英寸气泡室，约 1973 年，U.S. Department of Energy",
+  "en": "Up quark photograph: Fermilab 30-inch bubble chamber, about 1973, U.S. Department of Energy"
+ },
+ "ef6461c345": {
+  "zh": "奇夸克照片：Lawrence Berkeley National Laboratory，1959 年，美国国家档案馆",
+  "en": "Strange quark photograph: Lawrence Berkeley National Laboratory, 1959, U.S. National Archives"
+ },
+ "d14dba619f": {
+  "zh": "电子照片：Lawrence Berkeley National Laboratory，1957 年，美国国家档案馆",
+  "en": "Electron photograph: Lawrence Berkeley National Laboratory, 1957, U.S. National Archives"
+ },
+ "5a5afbb4ca": {
+  "zh": "μ 中微子照片：Nevis Laboratories，Columbia University，1962 年",
+  "en": "Muon neutrino photograph: Nevis Laboratories, Columbia University, 1962"
+ },
+ "6c44256bde": {
+  "zh": "Z 玻色子照片：Gargamelle 气泡室，1973 年，CERN，有裁剪",
+  "en": "Z boson photograph: Gargamelle bubble chamber, 1973, CERN. Cropped"
+ },
+ "03063dc908": {
+  "zh": "希格斯玻色子事例图：T. McCauley、L. Taylor，CMS Collaboration，CERN，裁剪后沿用同一许可",
+  "en": "Higgs boson event: T. McCauley, L. Taylor, CMS Collaboration, CERN. Cropped, offered under the same licence"
+ },
+ "707c0fbb7e": {
+  "zh": "粲夸克事例数据：CMS Collaboration，CERN 开放数据 700",
+  "en": "Charm quark event data: CMS Collaboration, CERN Open Data 700"
+ },
+ "81bc68b1f5": null,
+ "07d3787049": null,
+ "f0173793a0": {
+  "zh": "《星月夜》，文森特·梵高，1889 年，纽约现代艺术博物馆",
+  "en": "The Starry Night, Vincent van Gogh, 1889, The Museum of Modern Art, New York"
+ },
+ "d9316bb86f": null,
+ "ddc8686b35": {
+  "zh": "对岸的山：美国地质调查局 3DEP 高程，提顿山脉，有改动",
+  "en": "Mountains across the lake: U.S. Geological Survey 3DEP elevation of the Teton Range. Changed"
+ },
+ "0a9a66a33b": {
+  "zh": "沙地和干泥：gravelly_sand、mud_cracked_dry_riverbed_002，Poly Haven",
+  "en": "Sand and dry mud: gravelly_sand and mud_cracked_dry_riverbed_002, Poly Haven"
+ },
+ "b3ce2045ea": {
+  "zh": "石头：Poly Haven",
+  "en": "Rocks: Poly Haven"
+ },
+ "7c25f01b79": {
+  "zh": "周期轨道数据：Li 和 Liao（2025），arXiv:2508.08568",
+  "en": "Periodic orbits: Li and Liao (2025), arXiv:2508.08568"
+ },
+ "63daafbf3b": {
+  "zh": "空间站内部图：Wang, Zhang & Wang (2023)，doi.org/10.34133/space.0035，有改动",
+  "en": "Figures of the station: Wang, Zhang & Wang (2023), doi.org/10.34133/space.0035. Changed"
+ },
+ "edc5e213d0": {
+  "zh": "空间站照片：中国载人航天工程办公室，经 Wikimedia Commons，有裁剪",
+  "en": "Station photographs: China Manned Space Agency, by way of Wikimedia Commons. Cropped"
+ },
+ "85e5aaacde": {
+  "zh": "实验舱照片：中国新闻网，经 Wikimedia Commons，有裁剪",
+  "en": "Lab photograph: China News Service, by way of Wikimedia Commons. Cropped"
+ },
+ "a5e34cc327": {
+  "zh": "舱段照片：中国新闻网，经 Wikimedia Commons，有裁剪",
+  "en": "Module photographs: China News Service, by way of Wikimedia Commons. Cropped"
+ },
+ "7a744bffc3": {
+  "zh": "睡眠区、厨房等照片：Shujianyang，经 Wikimedia Commons",
+  "en": "Photographs of the berths, kitchen and hall: Shujianyang, by way of Wikimedia Commons"
+ },
+ "f1bf26b1a5": {
+  "zh": "太阳：NASA/SDO/AIA 和 STEREO/EUVI，NASA 科学可视化工作室",
+  "en": "The Sun: NASA/SDO/AIA and STEREO/EUVI, NASA’s Scientific Visualization Studio"
+ },
+ "3b3b439166": {
+  "zh": "银河全景：ESO/S. Brunier。银河中心：ESO/S. Guisard (www.eso.org/~sguisard)。去掉亮星、重新拼接，有改动",
+  "en": "All-sky Milky Way: ESO/S. Brunier. Milky Way centre: ESO/S. Guisard (www.eso.org/~sguisard). Changed: bright stars removed, images joined"
+ },
+ "f7550325a9": null,
+ "be44083191": {
+  "zh": "台风、陆地与海洋影像：NASA GIBS / Worldview",
+  "en": "Typhoon, land and sea images: NASA GIBS / Worldview",
+  "license": "Public domain"
+ },
+ "16191727da": {
+  "zh": "风、雨、雷和海浪：用即梦 Seed Audio 1.5 生成，不是现场录音",
+  "en": "Wind, rain, thunder and waves: made with Seed Audio 1.5, not recorded on site",
+  "license": "AI"
+ },
+ "ea9e35f550": null,
+ "b48e961330": null,
+ "8d20105004": null,
+ "ae299ebca0": null,
+ "5776a65783": {
+  "zh": "手和前臂：GEO-body_male_realistic，Dan Ulrich，Blender Studio Human Base Meshes",
+  "en": "Hand and forearm: GEO-body_male_realistic by Dan Ulrich, Blender Studio Human Base Meshes"
+ },
+ "d7dbcdb7fc": {
+  "zh": "刻字：Cormorant Garamond，© 2015 The Cormorant Project Authors",
+  "en": "Engraved lettering: Cormorant Garamond, © 2015 The Cormorant Project Authors"
+ },
+ "efe07eb2ab": null,
+ "d073126b92": {
+  "zh": "银河：Deep Star Maps 2020，Ernie Wright，NASA/GSFC 科学可视化工作室；Gaia DR2：ESA/Gaia/DPAC",
+  "en": "Milky Way: Deep Star Maps 2020, Ernie Wright, NASA/GSFC Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC"
+ },
+ "8652a4b6cc": {
+  "zh": "地球：The Blue Marble，NASA Earth Observatory / GSFC，Reto Stöckli、Robert Simmon",
+  "en": "Earth: The Blue Marble, NASA Earth Observatory / GSFC, Reto Stöckli and Robert Simmon"
+ },
+ "42a48b9f49": {
+  "zh": "月球：CGI Moon Kit，Ernie Wright (USRA)，NASA 科学可视化工作室；LROC，Arizona State University",
+  "en": "The Moon: CGI Moon Kit, Ernie Wright (USRA), NASA’s Scientific Visualization Studio; LROC, Arizona State University"
+ },
+ "86936dee03": {
+  "zh": "十八个星点的初始拼图：NASA",
+  "en": "First mosaic of eighteen star images: NASA"
+ },
+ "a7d42ef7a2": {
+  "zh": "哈勃拍的画面：NASA, ESA/Hubble and the Hubble Heritage Team，有裁剪",
+  "en": "Hubble view: NASA, ESA/Hubble and the Hubble Heritage Team. Cropped"
+ },
+ "54a9d797b7": {
+  "zh": "韦布拍的同一处：NASA, ESA, CSA, STScI，J. DePasquale, A. Koekemoer, A. Pagan (STScI)，有裁剪",
+  "en": "Webb view: NASA, ESA, CSA, STScI, J. DePasquale, A. Koekemoer, A. Pagan (STScI). Cropped"
+ },
+ "42bdac215e": {
+  "zh": "SMACS 0723：NASA, ESA, CSA, and STScI，裁剪、缩小",
+  "en": "SMACS 0723: NASA, ESA, CSA, and STScI. Cropped and resized"
+ },
+ "ee3944e330": null,
+ "647c5e10eb": null
 }

@@ -80,26 +80,22 @@ const moonVoyage: WorldSearchProfile = {
 
 const mandelbrotZoom: WorldSearchProfile = {
   zh: {
-    title: '曼德勃罗集放大镜：沿分形边界逐层深入的在线互动',
+    title: '曼德勃罗集的海岸线有多长？亲手放大分形海岸',
     description:
-      '在浏览器里用 GPU 实时放大曼德勃罗集，沿边界找到海马谷与螺旋；每个像素对应一个复数 c，颜色记录迭代 z²+c 多少步后逃逸，还可切换到 Julia 集。',
+      '在海面上放一颗玻璃珠，看它画出五角星，或是飞出画面。再撒下几千颗，看看曼德勃罗集怎样长出来。一路放大到 10³² 倍，找找海岸深处的小岛。',
     answer:
-      '从 z=0 出发反复计算 z²+c，若数值始终保持有界，c 就属于曼德勃罗集。画面中黑色表示在迭代上限内没有看到逃逸，彩色按逃逸所需的步数着色，色带循环使用，并不代表越亮越快。真正的边界有无限细节，本页只能用有限精度和有限迭代次数近似。',
-    queries: ['曼德勃罗集放大', '曼德博集合是什么', '分形在线放大', 'z²+c 迭代'],
-    teaches: ['曼德勃罗集如何由 z²+c 定义', '逃逸时间着色的读法', '分形边界的自相似与精度极限'],
+      '曼德勃罗集的边界无限长。选一个复数 c，从零开始反复计算 z² + c。如果结果始终留在有限的范围内，c 就在集合里。黑色表示在有限次计算里还没飞走。撒珠子时，越晚飞走的起点越亮。',
+    queries: ['曼德勃罗集放大', '曼德博集合是什么', '分形的海岸线有多长', '海马谷在哪里', 'z²+c 迭代'],
+    teaches: ['一行公式怎样画出一座岛', '珠子什么时候一定会飞走', '海岸里的小岛和原来的岛有什么不同'],
   },
   en: {
-    title: 'Mandelbrot Set Magnifier: Dive Along a Fractal Boundary in Your Browser',
+    title: 'How long is the coast of the Mandelbrot set? Zoom in and explore',
     description:
-      'Zoom into the Mandelbrot set in real time on your GPU and follow its boundary to the seahorse valley and spirals. Each pixel is a complex number c, colored by how many steps of z²+c it takes to escape; a Julia mode is included.',
+      'Drop a glass bead and watch it trace a star or fly away. Scatter thousands to draw the Mandelbrot set. Zoom in by a factor of 10³² to find a tiny island in the coast.',
     answer:
-      'Start at z = 0 and keep applying z²+c: if the values stay bounded, c belongs to the Mandelbrot set. Black pixels here are ones that had not escaped within the iteration limit; the colors count the steps before escape and cycle through a palette, so a brighter shade does not mean a faster escape. The true boundary has endless detail, which this page can only approximate with finite precision and finite iterations.',
-    queries: ['zoom into the Mandelbrot set', 'what is the Mandelbrot set', 'fractal zoom in browser', 'z squared plus c iteration'],
-    teaches: [
-      'how z²+c defines the Mandelbrot set',
-      'how to read escape-time colors',
-      'self-similarity and the precision limit of fractal boundaries',
-    ],
+      'The boundary of the Mandelbrot set has infinite length. Pick a complex number c and repeat z² + c starting from zero. If the values stay bounded forever, c is in the set. Black means no escape was seen within the calculation limit. When you scatter beads, slower escapes leave brighter marks.',
+    queries: ['zoom into the Mandelbrot set', 'what is the Mandelbrot set', 'length of a fractal coastline', 'where is Seahorse Valley', 'z squared plus c iteration'],
+    teaches: ['how one equation draws an island', 'when a bead is certain to escape', 'how a little copy differs from the whole set'],
   },
 }
 

@@ -7,10 +7,11 @@ export default {
 	title: '拆开一辆燃油汽车',
 	poster: '/assets/posters/car-teardown.webp',
 	posterMobile: '/assets/posters/mobile/car-teardown.webp',
+	posterMobileMedia: '(aspect-ratio < 5/4)',
 	posterDesktop: '/assets/posters/desktop/car-teardown.webp',
 	posterTitle: '拆开一辆燃油汽车',
 	posterHook: '钻进点火的气缸，跟着曲轴一路看到后轮。换挡、过弯，再把整辆车拆开。',
-	posterSource: '开放许可车身与 CAD 分件 · 实时机构模拟',
+	posterSource: '原创车身与开放许可发动机 CAD · 实时机构模拟',
 	posterPosition: '50% 50%',
 	question: '一粒火花，怎么让后轮转起来？',
 	hook: '把后驱双门车拆成七个系统。看四个缸轮流做功，换一次挡，再重放一段下坡，看看后轮怎样反过来带动活塞。',
@@ -22,7 +23,7 @@ export default {
 			posterTitle: 'Inside a gasoline car',
 			posterHook:
 				'Dive into a firing cylinder. Follow the crank to the rear wheels, shift, turn and take the car apart.',
-			posterSource: 'Openly licensed body and CAD parts · Calculated mechanisms',
+			posterSource: 'Original body and open-licence engine CAD · Calculated mechanisms',
 			question: 'How does a spark turn the rear wheels?',
 			hook: 'Split a rear-wheel-drive coupe into seven systems. Watch the cylinders fire, shift gears, then replay a descent and see the wheels drive the pistons.',
 			payoff:
@@ -42,11 +43,11 @@ export default {
 	related: [],
 	sources: [
 		{
-			label: 'CarConcept · 车身与内饰',
-			labelEn: 'CarConcept · Body and cabin',
+			label: 'CarConcept · 实验台尺寸参照',
+			labelEn: 'CarConcept · Rig dimensions',
 			url: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
-			note: 'Eric Chadwick / DGG，基于 Unity Fan。CC BY 4.0。已去除标志，改装发动机舱并重新设置车轮轴心。',
-			noteEn: 'Eric Chadwick / DGG, based on Unity Fan. CC BY 4.0. Logos removed, engine bay adapted and wheel pivots reset.',
+			note: 'Eric Chadwick / DGG，基于 Unity Fan。CC BY 4.0。实验台沿用原测量的轴距、轮距和车轮半径。现有车身、内饰与车轮均为本站原创。',
+			noteEn: 'Eric Chadwick / DGG, based on Unity Fan. CC BY 4.0. The rigs retain the measured wheelbase, track and wheel radius. The body, cabin and wheels are original designs.',
 		},
 		{
 			label: 'Innerscene · 直四 CAD',

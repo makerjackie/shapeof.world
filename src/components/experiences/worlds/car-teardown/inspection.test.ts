@@ -7,7 +7,7 @@ import {engineGroupOf} from './mesh-parts'
 import {conceptBodyGroupOf, CONCEPT_BODY_GROUPS} from './concept-body'
 import {posterFraming} from './poster-framing'
 
-// Node names as GLTFLoader exposes them (spaces sanitized to underscores), from engine.glb / car.glb.
+// Node names as GLTFLoader exposes them (spaces sanitized to underscores), from engine.glb / coupe.glb.
 const ENGINE_NODES: [string, string][] = [
 	['000_Cylinder_block_and_hollow_crankcase', 'engine-block'],
 	['003_Cylinder_liner_3', 'engine-block'],
@@ -51,21 +51,9 @@ const ENGINE_NODES: [string, string][] = [
 	['229_Closed_oil_filter_canister', 'oil-filter'],
 ]
 const BODY_NODES = [
-	'BodyUnderside', 'BodyWindshield', 'BodyWindshieldGasket', 'BodyWindshieldWipers', 'BodyWindshieldWipersBase',
-	'InteriorCage', 'InteriorDashMid', 'InteriorDashSides', 'InteriorFloor', 'InteriorFloormats', 'InteriorMid',
-	'InteriorPedalAccel', 'InteriorPedalAccelArm', 'InteriorPedalBrake', 'InteriorPedalBrakeArm', 'InteriorPillar',
-	'InteriorSeatsColor1', 'InteriorSeatsColor2', 'InteriorSeatsFrame1', 'InteriorSeatsFrame2', 'InteriorSteeringBase',
-	'InteriorSteeringCylinder', 'InteriorSteeringWheel04', 'InteriorSteeringWheel01', 'InteriorSteeringWheel02',
-	'InteriorSteeringWheel03', 'InteriorSteeringDash', 'InteriorSteeringDashColumn', 'InteriorSteeringHandleL',
-	'InteriorSteeringHandleR', 'BodyRoofPanel', 'BodyRearPanelsColor1', 'InteriorRearHatch', 'InteriorRearPanels',
-	'BodyWindowsRearSides', 'BodyTurnsignalsRear', 'BodyTaillightsPanels', 'BodyTaillights', 'BodyRearwindow',
-	'BodyPillars', 'BodyPanelsColor2', 'BodyHood', 'BodyHoodInterior01', 'BodyHoodInterior02', 'BodyHoodTopgrill',
-	'BodyHoodUnder', 'BodyHeadlights', 'BodyDoorRColor1', 'BodyDoorRColor2', 'BodyDoorRHandle01', 'BodyDoorRHandle02',
-	'BodyDoorRMirror', 'BodyDoorRMirrorColor1', 'BodyDoorRMirrorColor2', 'BodyDoorRWindow', 'BodyDoorRWindowGasket',
-	'InteriorDoorR01', 'InteriorDoorR02', 'InteriorDoorR03', 'InteriorDoorR04', 'InteriorDoorR05', 'InteriorDoorR06',
-	'BodyDoorLColor1', 'InteriorDoorL04', 'InteriorDoorL01', 'InteriorDoorL02', 'InteriorDoorL03', 'InteriorDoorL05',
-	'InteriorDoorL06', 'BodyDoorLColor2', 'BodyDoorLHandle01', 'BodyDoorLHandle02', 'BodyDoorLMirror',
-	'BodyDoorLMirrorColor1', 'BodyDoorLWindowGasket', 'BodyDoorLWindow', 'BodyDoorLMirrorColor2',
+	'Shell','Liners','Underpan','Canopy','Pillars','Hood','Hatch','Windshield','Backlight','QuarterGlass',
+	'Cell','Cabin','FloorMats','Dashboard','Seats','Handwheel','BrakePedal','Accelerator',
+	...['Door','DoorGlass','Mirror','Headlamp','Taillamp','Wiper'].flatMap(n=>[n+'L',n+'R']),
 ]
 
 describe('part inspection', () => {
@@ -94,7 +82,7 @@ describe('part inspection', () => {
 		}
 	})
 
-	it('assigns every CarConcept body node to exactly one body group', () => {
+	it('assigns every coupe body node to exactly one body group', () => {
 		for (const name of BODY_NODES) {
 			const matches = CONCEPT_BODY_GROUPS.filter((group) => group.nodes.test(name))
 			expect(matches.map(({id}) => id), name).toHaveLength(1)
@@ -113,24 +101,27 @@ describe('part inspection', () => {
 			}
 			for (const name of BODY_NODES) {
 				const part = conceptBodyGroupOf(name)!
-				const kind = name.startsWith('Interior') ? 'interior' : 'body'
+				const kind = /^(Cell|Cabin|FloorMats|Dashboard|Seats|Handwheel|BrakePedal|Accelerator)$/.test(name) ? 'interior' : 'body'
 				expect(visibleInSection('', part, name, kind)).toBe(true)
 				if (part === id) expect(visibleInSection(id, part, name, kind)).toBe(true)
 			}
 		}
-		expect(visibleInSection('body-pedals', 'body-dashboard', 'InteriorDashMid', 'interior')).toBe(false)
-		expect(visibleInSection('body-pedals', 'body-steering-wheel', 'InteriorSteeringBase', 'interior')).toBe(true)
+		expect(visibleInSection('body-underside', 'body-seats', 'Seats', 'interior')).toBe(false)
+		expect(visibleInSection('body-underside', 'body-cabin', 'Cell', 'interior')).toBe(true)
+		expect(visibleInSection('body-pedals', 'body-underside', 'Underpan', 'body')).toBe(true)
+		expect(visibleInSection('body-pedals', 'body-dashboard', 'Dashboard', 'interior')).toBe(false)
+		expect(visibleInSection('body-pedals', 'body-steering-wheel', 'Handwheel', 'interior')).toBe(false)
 		for (const card of ['body-pedals', 'body-steering-wheel', 'body-dashboard']) {
-			for (const name of ['InteriorFloor', 'InteriorFloormats']) {
+			for (const name of ['Cabin', 'FloorMats']) {
 				expect(visibleInSection(card, 'body-cabin', name, 'interior')).toBe(true)
 			}
 		}
 		const seats = CONCEPT_BODY_GROUPS.find(({id}) => id === 'body-seats')!
 		expect(seats.count).toBe(4)
 		expect(seats.partIds).toHaveLength(seats.count)
-		expect(visibleInSection('body-dashboard', 'body-steering-wheel', 'InteriorSteeringWheel02', 'interior')).toBe(true)
-		expect(visibleInSection('body-seats', 'body-roof', 'BodyRoofPanel', 'body')).toBe(false)
-		expect(visibleInSection('body-glazing', 'body-roof', 'BodyRoofPanel', 'body')).toBe(true)
+		expect(visibleInSection('body-dashboard', 'body-steering-wheel', 'Handwheel', 'interior')).toBe(true)
+		expect(visibleInSection('body-seats', 'body-roof', 'Canopy', 'body')).toBe(false)
+		expect(visibleInSection('body-glazing', 'body-roof', 'Canopy', 'body')).toBe(true)
 	})
 
 	it('frames the measured cockpit after lifting the interior and honours the side actually picked', () => {
@@ -145,6 +136,9 @@ describe('part inspection', () => {
 			for (const side of [-1, 1]) {
 				const door = inspectionLens('body-doors', new Vector3(0, .6, side), lens, aspect)!
 				expect(Math.sign(door.offset.z)).toBe(side)
+				const rear = inspectionLens('body-lamps', new Vector3(-2.12, .81, side * .53), lens, aspect)!
+				expect(Math.sign(rear.offset.z)).toBe(side)
+				expect(rear.offset.x).toBeLessThan(0)
 			}
 		}
 	})

@@ -45,6 +45,21 @@ afterEach(() => { vi.unstubAllGlobals(); contexts.length = 0 })
 const silent = { ring: false, tap: 0, pull: 0, fall: 0, crack: 0 }
 
 describe('phone sound lifetime', async () => {
+  it('does not strike the initial pile and gives one contact for a change of pile', () => {
+    const postMessage = vi.fn()
+    vi.stubGlobal('window', { ShapeOfWorldApp: { postMessage } })
+    const player = new Knocks()
+    const rocks = jump({ kind: 'quarry', id: 'sort' }, false)
+    player.follow(silent, rocks)
+    expect(postMessage).not.toHaveBeenCalled()
+    rocks.ore = 1
+    player.follow(silent, rocks)
+    player.follow(silent, rocks)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(JSON.parse(postMessage.mock.calls[0][0]).payload.kind).toBe('tap')
+    player.dispose()
+  })
+
   it('cancels the old ring, crack and falling parts on jumps, mute, resume and disposal', async () => {
     vi.stubGlobal('window', { AudioContext: AudioTrace })
     const player = new Knocks()

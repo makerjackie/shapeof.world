@@ -9,6 +9,7 @@ export class Ground extends SceneSounds<keyof typeof recordings> {
 
   /** The actual ground motion controls both intensity and bandwidth. */
   level(value: number) {
+    if (value > .12) haptic('rumble', value)
     if (!this.on) return
     const k = Math.min(1, Math.max(0, value))
     this.bank.bed('ground', k ** .98, 1, 900 + 4000 * k)
@@ -16,7 +17,7 @@ export class Ground extends SceneSounds<keyof typeof recordings> {
 
   crack(magnitude: number) {
     const k = Math.min(1, Math.max(.05, (magnitude - 4) / 3.2))
-    haptic('rumble', k)
+    haptic('thud', .3 + .7 * k)
     if (this.on) this.bank.play('fracture', k, 1.17 - .23 * k, 0, 'event')
   }
 

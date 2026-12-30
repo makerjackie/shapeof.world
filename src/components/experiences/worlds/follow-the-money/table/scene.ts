@@ -4,6 +4,7 @@
  * 1 is in somebody's hand. Turning it back brings the strip home, so any step can be entered from any other.
  */
 import * as T from 'three'
+import { markWorldContact } from '~/lib/app-bridge'
 import { cancelWorldFrame, requestWorldFrame } from '~/lib/world-playback'
 import type { Locale } from '../money-model'
 import { HANDS, type Land } from '../split'
@@ -107,12 +108,14 @@ export class TableScene {
     this.view = view
     if (view.parts.some((p, i) => p !== before.parts[i])) { this.from = [...this.parts]; this.morph = now || this.still ? 1 : 0 }
     if (this.cut.done !== view.cuts || view.home) Object.assign(this.cut, { done: view.cuts, at: 0, want: 0, auto: false, ready: false })
-    let order = 0
+    let order = 0, lifting = false
     this.strips.forEach((strip, i) => {
       const goal = view.away[i] ? 1 : 0
-      if (goal !== strip.goal) { strip.goal = goal; strip.wait = this.still ? 0 : order++ * (goal ? .16 : .09); if (goal && !now) this.on.onCue('fly') }
+      if (goal !== strip.goal) { strip.goal = goal; strip.wait = this.still ? 0 : order++ * (goal ? .16 : .09); if (goal && !now) lifting = true }
       if (now) { strip.g = goal; strip.paint = goal || view.painted ? 1 : 0 }
     })
+    // One turn of the paper can release two strips on the same frame.
+    if (lifting) this.on.onCue('fly')
     if (view.home && !wasHome && !now) this.on.onCue('back')
     this.print(); this.size = ''
   }
@@ -168,7 +171,11 @@ export class TableScene {
     if (tapped || this.cut.want > .55) this.finishCut()
   }
   /** Finishes this cut without the hand: a tap, the keyboard or the button. */
-  finishCut() { if (this.canCut()) this.cut.auto = true }
+  finishCut() {
+    if (!this.canCut()) return
+    markWorldContact()
+    this.cut.auto = true
+  }
   setStill(still: boolean) { this.still = still }
 
   // ------------------------------------------------------------------ every frame

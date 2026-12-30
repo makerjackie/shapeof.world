@@ -78,3 +78,19 @@ describe('local Sound packs', () => {
     })
   }
 })
+
+it('keeps gesture-loaded recordings out of the initial JavaScript, including MP3 and AAC globs', () => {
+  const root = 'src/components/experiences'
+  const sources = [
+    'world-kit/recordings.ts', ...Object.keys(packs),
+    'worlds/bee-swarm/sound.ts', 'worlds/tunnel-shield/sound.ts', 'worlds/wormhole/ambience.ts',
+    'worlds/complex-mapping/sound.ts', 'worlds/flybody/buzz.ts', 'worlds/moon-voyage/MoonVoyage.tsx',
+    'worlds/qingming-scroll/sound.ts',
+  ]
+  for (const file of sources) {
+    const source = readFileSync(join(root, file), 'utf8')
+    for (const line of source.split('\n')) {
+      if (/\bimport\b.*\.(?:m4a|mp3)\b/.test(line)) expect(line, file).toContain('?url&no-inline')
+    }
+  }
+})

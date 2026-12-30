@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { APP_BRIDGE_VERSION, haptic, inApp, tellApp, touchWords } from './app-bridge'
+import { APP_BRIDGE_VERSION, haptic, inApp, tellApp, TimedHaptics, touchWords } from './app-bridge'
 
 afterEach(() => {
   delete window.ShapeOfWorldApp
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -37,4 +38,31 @@ it('speaks of fingers only where there is no mouse', () => {
   expect(hints.map(touchWords)).toEqual(hints)
   window.ShapeOfWorldApp = { postMessage: vi.fn() }
   expect(hints.map(touchWords)).toEqual(['拖动旋转 · 双指缩放', '拖动旋转 · 双指放大', 'Drag to orbit  ·  Pinch to zoom'])
+})
+
+it('schedules a single physical contact and drops pending ones on pause, hide, or exit', () => {
+  vi.useFakeTimers()
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.spyOn(performance, 'now').mockReturnValue(500_000)
+  const postMessage = vi.fn()
+  window.ShapeOfWorldApp = { postMessage }
+  const pulses = new TimedHaptics()
+  pulses.after(340, 'tap', .76)
+  vi.advanceTimersByTime(339)
+  expect(postMessage).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1)
+  expect(postMessage).toHaveBeenCalledOnce()
+  expect(JSON.parse(postMessage.mock.calls[0][0]).payload).toEqual({ kind: 'tap', strength: .76 })
+  for (const cancel of [
+    () => window.dispatchEvent(new Event('shapeofworld:pause')),
+    () => document.dispatchEvent(new Event('visibilitychange')),
+    () => window.dispatchEvent(new Event('pagehide')),
+    pulses.clear,
+  ]) {
+    pulses.after(720, 'thud')
+    pulses.after(1200, 'rumble')
+    cancel()
+    expect(vi.getTimerCount()).toBe(0)
+  }
+  expect(postMessage).toHaveBeenCalledOnce()
 })

@@ -7,7 +7,7 @@ type Shot = {
 }
 const shot=(aim:Point,from:Point,width:number,height:number,distance:number):Shot=>({aim,from,width,height,distance})
 const shots:Record<Stop,Shot>={
-  car:shot([-.085,.706,0],[-.88,.235,1],5.04,2.23,7.96),
+  car:shot([-.085,.706,0],[-.795,.24,1],4.796,2.12,8.28),
   layers:shot([0,1.44,0],[-.41,.315,1],5.72,4.08,10.82),
   frame:shot([0,.37,0],[-.54,.878,1],5.29,3.12,8.65),
   pack:shot([0,.28,0],[.35,1.29,.97],2.91,1.99,4.38),
@@ -21,7 +21,7 @@ const shots:Record<Stop,Shot>={
   brake:shot([.28,.49,0],[.6,.71,1],5.51,3.23,8.62),
   heat:shot([0,.337,0],[-.47,1.3,.85],5.24,3.37,8.12),
   plug:shot([1.42,.802,.75],[.55,.38,1],4.95,2.69,6.2),
-  front:shot([-1.005,.886,.158],[.79,.319,.21],1.43,1.15,.882),
+  front:shot([-1.005,.886,.158],[.79,.371,.179],1.43,1.15,.882),
   rear:shot([-.125,.707,.139],[.792,.438,.107],1.66,1.36,.911),
   cargo:shot([1.594,.97,0],[1,.383,.23],2.94,2.12,3.57),
   whole:shot([.02,.695,0],[.82,.21,1],5.27,2.51,7.66),
@@ -51,9 +51,9 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
   const interior=within(id), tall=w/h<.9 || (w<=720 && w<h), short=h<=510&&!tall
   const hero=id==='car', far=id==='whole'
   const controls=!['car','frame','whole'].includes(id)
-  let centreX=clean? .5:tall? .5:hero? .661:short? .662:.616
+  let centreX=clean? .5:tall? .5:hero? .657:short? .662:.616
   let centreY=clean? .5:tall?hero? .567:controls? .513:.528:hero? .503:short? .467:controls? .45:.48
-  let roomX=clean? .92:tall? .957:hero? .635:short? .65:.718
+  let roomX=clean? .92:tall? .957:hero? .646:short? .65:.718
   let roomY=clean? .86:tall?hero? .449:.409:short?controls? .564:.624:controls? .644:.701
   if(tall&&!clean) {
     if(hero)centreX=.548
@@ -100,6 +100,13 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
       }
     }
   }
+  if(id==='cargo'&&!tall) {
+    // Keep the latch as well as the raised hatch within the available
+    // height. Looking a little further up also exposes the boot lining.
+    origin.y=1.294
+    height=short?2.85:2.745
+    centreY=clean?.5:short?.439:.464
+  }
   if(id==='cargo' && tall && !clean) {
     // From this low rear viewpoint the lifted hatch reaches 1.87 projected
     // metres above the aim point, much farther than the bumper reaches below.
@@ -110,9 +117,9 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
     centreY=(top+.62*usable)/h
   }
   if(id==='plug'&& !tall&& !clean) {
-    origin.set(1.51,.742,.795)
+    origin.set(1.16,.742,.77)
     from.set(.09,.363,1)
-    height=short?3.04:2.94
+    height=short?3.04:2.97
     centreY=short? .44:.422
   }
   if(id==='plug'&&s.skin!==0) {
@@ -237,9 +244,9 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
     eye.z=id==='front'? .377:.125
     facing.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
     origin.copy(eye).addScaledVector(facing,-distance)
-    span=distance*(tall?2.39:id==='front'?1.562:1.49)
+    span=distance*(tall?2.39:id==='front'?1.492:1.535)
     centreX=clean? .5:tall? .5:.619
-    centreY=clean? .5:tall? .524:id==='front'? .455:.486
+    centreY=clean? .5:tall? .524:id==='front'? .436:.452
   }
   const zoom=clamp(view.zoom,interior? .68:.275,interior?1.36:2.65)
   span*=zoom

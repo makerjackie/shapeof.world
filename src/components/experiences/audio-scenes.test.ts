@@ -3,8 +3,9 @@ import { join } from 'node:path'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { worldContacts } from '~/lib/app-bridge'
 import { SITE_BGM_VOLUME } from '~/lib/site-bgm'
-import { resetWorldPlaybackForTests, isWorldPaused, installWorldPlaybackGuards } from '~/lib/world-playback'
+import { holdWorldAudio, resetWorldPlaybackForTests, isWorldPaused, installWorldPlaybackGuards, setWorldAudioMuted } from '~/lib/world-playback'
 import { Transport, useAudioTransport, usePausedAudio } from './world-kit'
 import { Sound as LastDay, type Hearing } from './worlds/last-day/sound'
 import { BronzeVoice } from './worlds/bianzhong/sound'
@@ -25,7 +26,15 @@ import { useSolarAudio } from './worlds/solar-system/sound'
 import { MarketSound } from './worlds/supermarket/sound'
 import { useFoley as useTeethFoley } from './worlds/teeth/foley'
 import { TideSound } from './worlds/tidal-disruption/sound'
-import { engineAudio } from './worlds/turbofan-engine/rattle'
+import { Sound as Swarm, type SoundFrame } from './worlds/bee-swarm/sound'
+import { createSound as paperSounds } from './worlds/complex-mapping/sound'
+import { Buzz } from './worlds/flybody/buzz'
+import { CRUISE_HZ, FIRST_HZ } from './worlds/flybody/model'
+import { CoastSound } from './worlds/mandelbrot-zoom/sound'
+import { Foley } from './worlds/tunnel-shield/sound'
+import { arrival, Journey } from './worlds/tunnel-shield/journey'
+import { ambience } from './worlds/wormhole/ambience'
+import { engineAudio, Rattle } from './worlds/turbofan-engine/rattle'
 import { UkulelePlayer } from './worlds/ukulele/ukulele-audio'
 import { ShoreSound } from './worlds/aurora/sound'
 import { makeFoley } from './worlds/digestion/foley'
@@ -37,6 +46,7 @@ import { RoomSound } from './worlds/fourth-dimension/sound'
 import { WeatherSound } from './worlds/frontscope/sound'
 import { CabinSound } from './worlds/light-speed/sound'
 import { Taps } from './worlds/photon/sound'
+import { createDescent } from './worlds/rocket-landing/descent'
 import { sound as rocket } from './worlds/rocket-landing/sound'
 import { setScoreGain } from './worlds/starry-night/village/score'
 import { Sound as Scale } from './worlds/scale-of-everything/sound'
@@ -76,8 +86,10 @@ class Node {
   connect(target: Node) { return target }
   disconnect() { this.disconnected = true }
   addEventListener() {}
-  start() { this.started = true }
-  stop() { this.stopped = true }
+  offset = 0
+  stopAt?: number
+  start(_time?: number, offset = 0) { this.started = true; this.offset = offset }
+  stop(time?: number) { this.stopped = true; this.stopAt = time }
 }
 let ctx: Probe
 class Probe {
@@ -360,6 +372,28 @@ describe('continuous sound vs one-shot feedback', () => {
     r.syncPause(false, 'home', false)
     expect(ctx.state).toBe('running')
     r.dispose()
+  })
+
+  it('plays three distinct cooling contacts, with no repeats after a pause', async () => {
+    const ready = samplesReady(), unlock = gesture(window, 'pointerdown')
+    const audio = rocket()
+    dispose.push(audio.dispose)
+    unlock()
+    await ready()
+    const run = createDescent().ideal
+    const home = { chapter: 'home' as const, run, offset: 0, time: run.outcomeTime + 1 }
+    audio.update(home, false, 1)
+    audio.update(home, false, 1)
+    const clicks = ctx.sources.filter(n => !n.loop)
+    expect(clicks).toHaveLength(3)
+    expect(clicks[0].offset).not.toEqual(clicks[1].offset)
+    expect(clicks[1].offset).not.toEqual(clicks[2].offset)
+    expect(ctx.levels().filter(x => x > .92 && x < 1.02)).toHaveLength(3)
+    const release = holdWorldAudio()
+    expect(clicks.every(n => n.stopped)).toBe(true)
+    release()
+    audio.update(home, false, 1)
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(3)
   })
 
   it('preserves the earthquake dynamic range and stops even scheduled knocks', async () => {
@@ -900,5 +934,179 @@ describe('impact levels and mute', () => {
     render()
     expect(instrument.state).toBe('running')
     await instrument.close()
+  })
+})
+
+describe('scene recordings and hand-driven sounds', () => {
+  it('never replays a bee signal or a late takeoff when returning from mute', async () => {
+    const ready = samplesReady(), unlock = gesture(window, 'pointerdown')
+    const swarm = new Swarm()
+    dispose.push(() => swarm.dispose())
+    const field: SoundFrame = { shot: 'cluster', time: 0, speed: 0, turn: 0, sweep: 0, pulse: 0, wing: 0,
+      walk: 0, warmth: 0, atSwarm: 1, distance: 2.4 }
+    swarm.update(field)
+    expect(fetch).not.toHaveBeenCalled()
+    unlock()
+    await ready()
+    const quorum = { ...field, shot: 'quorum' as const, warmth: .45 }
+    swarm.update(quorum)
+    swarm.update({ ...quorum, time: .2 })
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(1)
+    setWorldAudioMuted(true)
+    expect(ctx.sources.every(n => n.stopped && n.disconnected)).toBe(true)
+    swarm.update({ ...field, shot: 'flight', time: 1 })
+    setWorldAudioMuted(false)
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(1)
+    expect(ctx.sources.some(n => n.loop && !n.stopped)).toBe(true)
+  })
+
+  it('skips cold gravel and stops the cutter and the train on a local pause', async () => {
+    const ready = samplesReady(), unlock = gesture(window, 'pointerdown')
+    const sound = new Foley()
+    dispose.push(() => sound.dispose())
+    const scene = new Journey(arrival({ step: 'through' }), false)
+    unlock()
+    sound.play('gravel')
+    await ready()
+    expect(ctx.sources).toHaveLength(0)
+    sound.play('gravel')
+    expect(ctx.sources[0].offset).toBeGreaterThan(.04)
+    scene.playing = true
+    scene.time = 7.2
+    sound.mix(scene, 0)
+    expect(ctx.sources.at(-1)!.offset).toBeCloseTo(.78)
+    scene.playing = false
+    sound.mix(scene, 0)
+    expect(ctx.sources.every(n => n.stopped && n.disconnected)).toBe(true)
+    scene.playing = true
+    scene.time = 8
+    sound.mix(scene, 0)
+    expect(ctx.sources.at(-1)!.offset).toBeCloseTo(1.58)
+  })
+
+  it('stops a melting ball and never releases a stale impact on reopening the gate', async () => {
+    const ready = samplesReady(), unlock = gesture(window, 'pointerdown')
+    const air = ambience()
+    dispose.push(() => air.dispose())
+    air.mix(.4, 0)
+    expect(fetch).not.toHaveBeenCalled()
+    unlock()
+    air.hit('brick')
+    await ready()
+    expect(ctx.sources.every(n => n.loop && n.offset > 0)).toBe(true)
+    air.hit('thaw')
+    const hit = ctx.sources.at(-1)!
+    expect(hit.loop).toBe(false)
+    expect(hit.offset).toBeGreaterThan(.1)
+    const release = holdWorldAudio()
+    expect(hit.stopped && hit.disconnected).toBe(true)
+    air.hit('snow')
+    release()
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(1)
+  })
+
+  it('separates the rain from the sliding paper and never queues a cold snip', async () => {
+    const ready = samplesReady(), unlock = gesture(window, 'pointerdown')
+    const paper = paperSounds()
+    dispose.push(() => paper.dispose())
+    unlock()
+    paper.hit('snip')
+    await ready()
+    expect(ctx.sources).toHaveLength(1)
+    expect(ctx.sources[0].loop).toBe(true)
+    paper.brush(1)
+    expect(ctx.sources.filter(n => n.loop)).toHaveLength(2)
+    ctx.currentTime += .1
+    paper.hit('through')
+    paper.hit('through')
+    expect(ctx.sources.filter(n => !n.loop)).toHaveLength(1)
+    const resume = holdWorldAudio()
+    expect(ctx.sources.every(n => n.stopped && n.disconnected)).toBe(true)
+    resume()
+    expect(ctx.sources.filter(n => !n.stopped)).toHaveLength(1)
+    expect(ctx.sources.at(-1)!.loop).toBe(true)
+  })
+
+  it('leaves the wing ratio intact and never plays an old swipe on decode or resume', async () => {
+    const ready = samplesReady()
+    const buzz = new Buzz()
+    dispose.push(() => buzz.dispose())
+    expect(fetch).not.toHaveBeenCalled()
+    buzz.enable()
+    buzz.swat(.2, false)
+    await ready()
+    expect(ctx.sources).toHaveLength(1)
+    buzz.hover(FIRST_HZ / CRUISE_HZ)
+    const drone = ctx.sources.at(-1)!
+    expect(drone.playbackRate.value).toBeCloseTo(277 / 218, 6)
+    expect(drone.offset).toBe(0)
+    buzz.hover(1 / 300)
+    expect(drone.playbackRate.value).toBeCloseTo(1 / 300, 7)
+    buzz.wind(.34)
+    expect(ctx.sources.at(-1)!.offset).toBeGreaterThan(.09)
+    setWorldAudioMuted(true)
+    const before = worldContacts()
+    buzz.swat(.2, false)
+    expect(worldContacts().contacts).toBe(before.contacts + 1)
+    expect(ctx.sources.every(v => v.stopped)).toBe(true)
+    setWorldAudioMuted(false)
+    expect(ctx.sources.filter(v => !v.loop)).toHaveLength(1)
+  })
+
+  it('does not sustain the zoom tone and keeps lap pitch, even across a pause', () => {
+    const coast = new CoastSound()
+    dispose.push(() => coast.dispose())
+    coast.wake()
+    coast.dive(true)
+    coast.dive(true)
+    expect(ctx.tones).toHaveLength(1)
+    expect(ctx.tones[0].frequency.value).toBe(78)
+    expect(ctx.tones[0].stopAt).toBeLessThan(ctx.currentTime + .5)
+    coast.tap(4)
+    expect(ctx.tones[1].frequency.value).toBe(876 + 47 * 4)
+    const release = holdWorldAudio()
+    expect(ctx.tones.every(n => n.disconnected)).toBe(true)
+    coast.sprinkle()
+    release()
+    expect(ctx.tones).toHaveLength(4)
+    coast.tap(10)
+    expect(ctx.tones[4].frequency.value).toBe(876 + 47 * 9)
+  })
+
+  it('does not vibrate for the opening spin, but still responds to a muted finger', () => {
+    const postMessage = vi.fn()
+    vi.stubGlobal('ShapeOfWorldApp', { postMessage })
+    const fan = new Rattle()
+    dispose.push(() => fan.dispose())
+    setWorldAudioMuted(true)
+    fan.step(0, .7, .5)
+    expect(postMessage).not.toHaveBeenCalled()
+    const before = worldContacts()
+    fan.unlock()
+    expect(worldContacts().contacts).toBe(before.contacts)
+    fan.unlock(true)
+    expect(worldContacts().contacts).toBe(before.contacts + 1)
+    fan.step(0, 0, .5)
+    fan.step(0, .7, .5)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(JSON.parse(postMessage.mock.calls[0][0]).payload).toEqual({ kind: 'tick', strength: .4 })
+    expect(fan.started).toBe(false)
+  })
+
+  it('does not ignite a second time when the running fan is unmuted', async () => {
+    const ready = samplesReady(), fan = new Rattle()
+    dispose.push(() => fan.dispose())
+    fan.unlock()
+    await ready()
+    fan.run(.5)
+    expect(ctx.sources.filter(s => !s.loop)).toHaveLength(1)
+    setWorldAudioMuted(true)
+    expect(ctx.sources.every(n => n.stopped)).toBe(true)
+    setWorldAudioMuted(false)
+    fan.run(.5)
+    expect(ctx.sources.filter(s => !s.loop)).toHaveLength(1)
+    fan.run(.4)
+    fan.run(.35)
+    expect(ctx.sources.filter(s => !s.loop)).toHaveLength(2)
   })
 })

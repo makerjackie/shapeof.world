@@ -89,7 +89,7 @@ export class CitySound {
 
   cue(kind: Cue) {
     const key = kind === 'clear' ? 'splash' : kind === 'gate' || kind === 'valve' ? kind : 'switch'
-    haptic(key === 'gate' ? 'thud' : key === 'switch' ? 'tick' : 'tap', .55)
+    if (kind !== 'reset') haptic(kind === 'gate' || kind === 'valve' ? 'tap' : 'tick')
     if (!this.paused) this.bank.play(key, .96)
   }
 }

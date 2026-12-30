@@ -1,18 +1,22 @@
-import { retain, useOwnedResource } from './resource-lifetime'
+import { retain } from './resource-lifetime'
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import * as T from 'three'
 import { useFrame } from './animation'
-import { radialGeometry, mergeOwned } from './repeated-geometry'
+import { mergeOwned } from './repeated-geometry'
 import { staticSuspensionSag, type SuspensionState } from './suspension-model'
 import { VEHICLE_SPEC as S } from './vehicle-spec'
 import { createRubber } from './Wheels'
+import { useCarAsset } from './ConceptCar'
+import { finishCoupe, type Finishes } from './coupe-model'
+import { LATERAL } from './coupe-layout'
+import { useOwnedGroup } from './resource-lifetime'
 
 const R = S.wheels.radius
 const recovery = staticSuspensionSag().tyre
 const cut = 2.11
 const full = Math.PI * 2
 const alloy = { color: '#b0adaa', metalness: 0.78, roughness: 0.31 }
-const enamel = { color: '#494744', metalness: 0.67, roughness: 0.38 }
+
 
 function section(points: number[][]) {
 	const p = points.map(([r, z]) => new T.Vector2(r, z))
@@ -84,28 +88,15 @@ function makeWheel() {
 		[0.26, -0.093],
 		[0.26, -0.106],
 	]
+	// Same stations as the barrel in scripts/cars/wheels.py, here
+	// sampled only for the flat face left by the cut.
 	const rim = [
-		[0.27, -0.111],
-		[0.265, -0.105],
-		[0.26, -0.105],
-		[0.26, -0.08],
-		[0.248, -0.055],
-		[0.248, 0.035],
-		[0.26, 0.064],
-		[0.26, 0.106],
-		[0.27, 0.109],
-		[0.27, 0.115],
-		[0.25, 0.115],
-		[0.25, 0.07],
-		[0.237, 0.043],
-		[0.237, -0.062],
-		[0.249, -0.087],
-		[0.249, -0.116],
-		[0.27, -0.116],
-		[0.27, -0.111],
-	]
-	const tyre = section(p),
-		barrel = section(rim)
+		[.266,-.137],[.273,-.134],[.277,-.126],[.268,-.09],[.268,.105],
+		[.276,.121],[.276,.132],[.272,.136],[.266,.136],[.26,.128],
+		[.257,.104],[.247,.092],[.247,-.07],[.257,-.099],[.257,-.127],[.261,-.136],
+	].map(([r,z])=>new T.Vector2(r,z*LATERAL))
+	const tyre = section(p)
+	const barrel = new T.ShapeGeometry(new T.Shape(rim)).rotateX(Math.PI/2)
 	const tread = { value: 0 },
 		flex = { value: 0 }
 	const material = createSectionRubber(tread, flex)
@@ -113,25 +104,6 @@ function makeWheel() {
 	const planes = [-1, 1].map((x) =>
 		new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(x * -Math.cos(cut), -Math.sin(cut), 0), radius),
 	)
-	const arm = (side: number) => {
-		const profile = new T.Shape()
-		profile.moveTo(-0.018, 0.049)
-		profile.lineTo(0.018, 0.049)
-		profile.quadraticCurveTo(0.019, 0.123, side * 0.053 + 0.009, 0.24)
-		profile.lineTo(side * 0.053 - 0.009, 0.24)
-		profile.quadraticCurveTo(-0.016, 0.128, -0.018, 0.049)
-		profile.closePath()
-		const g = new T.ExtrudeGeometry(profile, {
-			depth: 0.016,
-			curveSegments: 12,
-			bevelEnabled: true,
-			bevelSegments: 3,
-			bevelThickness: 0.0024,
-			bevelSize: 0.0025,
-		})
-		return radialGeometry(g, 5, 0)
-	}
-	const spokes = mergeOwned([arm(-1), arm(1)])
 	const cord = new T.TubeGeometry(
 		new T.CatmullRomCurve3(
 			[
@@ -151,35 +123,26 @@ function makeWheel() {
 		8,
 	)
 	const beads = mergeOwned([-0.099, 0.099].map((z) => new T.CylinderGeometry(0.0046, 0.0046, 0.001, 16).translate(0.269, 0, z)))
-	return { tyre, barrel, tread, flex, material, planes, spokes, cord, beads, radius }
+	return { tyre, barrel, tread, flex, material, planes, cord, beads, radius }
 }
 
-export function WheelFace({ depth }: { depth: number }) {
-	const bolts = useMemo(() => radialGeometry(new T.CylinderGeometry(0.009, 0.009, 0.018, 6).rotateX(Math.PI / 2), 5, 0.055), [])
-	useOwnedResource(bolts)
-	return (
-		<group position-z={depth}>
-			<mesh rotation-x={Math.PI / 2} position-z={-0.023}>
-				<cylinderGeometry args={[0.064, 0.069, 0.046, 72]} />
-				<meshStandardMaterial {...enamel} />
-			</mesh>
-			<mesh geometry={bolts}>
-				<meshStandardMaterial color="#e7e4e0" roughness={0.24} metalness={0.82} />
-			</mesh>
-			<mesh rotation-x={Math.PI / 2} position-z={0.003}>
-				<cylinderGeometry args={[0.033, 0.038, 0.012, 60]} />
-				<meshStandardMaterial {...alloy} />
-			</mesh>
-			<mesh position-z={0.01}>
-				<ringGeometry args={[0.004, 0.029, 60]} />
-				<meshStandardMaterial color="#1e1d1c" metalness={0.54} roughness={0.31} />
-			</mesh>
-			<mesh position-z={0.011}>
-				<torusGeometry args={[0.022, 0.0014, 8, 48]} />
-				<meshStandardMaterial {...alloy} />
-			</mesh>
-		</group>
-	)
+function CutRim({planes}:{planes:T.Plane[]}) {
+	const asset=useCarAsset()
+	const {rim,finishes}=useMemo(()=>{
+		const finishes:Finishes={}
+		const rim=asset?.scene.getObjectByName('WheelFrontR')?.clone(true)
+		if (rim) {
+			rim.position.set(0,0,0)
+			for (const part of [...rim.children]) {
+				if (part instanceof T.Mesh && /^(Tread|Tyre)$/.test(part.material.name)) part.removeFromParent()
+			}
+			finishCoupe(rim, finishes, planes)
+			for (const m of Object.values(finishes)) m.clipIntersection = true
+		}
+		return {rim,finishes}
+	},[asset,planes])
+	useOwnedGroup(finishes)
+	return rim ? <primitive object={rim} dispose={null} /> : null
 }
 
 /** The cut stays fixed to the rig while the five pairs of spokes, brake
@@ -190,7 +153,7 @@ export function CutWheel({ spring }: { spring: RefObject<SuspensionState> }) {
 	useLayoutEffect(
 		() =>
 			retain(a, (a) => {
-				for (const g of [a.tyre.shell, a.tyre.cap, a.barrel.shell, a.barrel.cap, a.spokes, a.cord, a.beads, a.material]) g.dispose()
+				for (const g of [a.tyre.shell, a.tyre.cap, a.barrel, a.cord, a.beads, a.material]) g.dispose()
 			}),
 		[a],
 	)
@@ -205,15 +168,12 @@ export function CutWheel({ spring }: { spring: RefObject<SuspensionState> }) {
 	return (
 		<group name="tyre-section">
 			<mesh geometry={a.tyre.shell} material={a.material} castShadow />
-			<mesh geometry={a.barrel.shell} castShadow>
-				<meshStandardMaterial color="#6b6864" roughness={0.36} metalness={0.83} side={T.DoubleSide} />
-			</mesh>
 			{[-1, 1].map((side) => (
 				<group key={side} rotation-z={-Math.PI / 2 + side * cut}>
 					<mesh geometry={a.tyre.cap}>
 						<meshStandardMaterial color="#a19e9b" roughness={0.83} side={T.DoubleSide} />
 					</mesh>
-					<mesh geometry={a.barrel.cap}>
+					<mesh geometry={a.barrel}>
 						<meshStandardMaterial color="#d8c8ac" metalness={0.42} roughness={0.43} side={T.DoubleSide} />
 					</mesh>
 					<mesh geometry={a.cord}>
@@ -237,14 +197,7 @@ export function CutWheel({ spring }: { spring: RefObject<SuspensionState> }) {
 				</group>
 			))}
 			<group ref={spin}>
-				<mesh geometry={a.spokes} position-z={0.071} castShadow>
-					<meshStandardMaterial {...alloy} color="#88847f" clipIntersection clipShadows clippingPlanes={a.planes} />
-				</mesh>
-				<mesh position-z={0.038} rotation-x={Math.PI / 2}>
-					<cylinderGeometry args={[0.063, 0.068, 0.057, 60]} />
-					<meshStandardMaterial {...enamel} />
-				</mesh>
-				<WheelFace depth={0.095} />
+				<CutRim planes={a.planes} />
 			</group>
 		</group>
 	)

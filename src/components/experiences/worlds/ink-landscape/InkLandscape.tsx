@@ -1,4 +1,4 @@
-import { haptic } from '~/lib/app-bridge'
+import { haptic, markWorldContact } from '~/lib/app-bridge'
 import { useWorldSounds } from '~/lib/use-world-sounds'
 import { recordings } from './recordings'
 import './styles/ink-landscape.css'
@@ -11,6 +11,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Action, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { Explain } from '~/components/experiences/world-ui'
 import { useExperienceI18n } from '~/i18n/experience'
+import { inApp } from '~/lib/app-bridge'
 import { readOption, readPattern } from '~/lib/share-state'
 import { worldPrefersReducedMotion } from '~/lib/world-motion'
 
@@ -65,6 +66,8 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
     desk.current?.enter(next, from)
   }, [])
   const show = useCallback(() => {
+    // The brush touches the paper on the next animation frame.
+    if (desk.current) markWorldContact()
     desk.current?.show()
     setDone(true)
   }, [])
@@ -153,7 +156,7 @@ export function InkLandscape({ controls }: { controls: ExperienceControls }) {
       <WorldTitle key={step + (done && step !== 'own' ? (dial ? far : 'done') : '')} opening={step === 'look'} title={words[step][0]} text={words[step][1]}>
         {step === 'own' && (count > 0 ? <>
           <Action outline icon={Stamp} onClick={() => desk.current?.seal()}>{tx('盖章')}</Action>
-          <Action outline icon={DownloadSimple} onClick={save}>{tx('存成图')}</Action>
+          {!inApp() && <Action outline icon={DownloadSimple} onClick={save}>{tx('存成图')}</Action>}
           <Action outline icon={ArrowCounterClockwise} onClick={() => desk.current?.undo()}>{tx('撤销')}</Action>
         </> : <Action outline icon={PaintBrush} onClick={() => desk.current?.help()}>{tx('先替我画几笔')}</Action>)}
       </WorldTitle>

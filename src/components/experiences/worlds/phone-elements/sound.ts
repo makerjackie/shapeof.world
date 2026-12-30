@@ -89,21 +89,25 @@ export class Knocks {
     const t = c?.currentTime ?? performance.now() * .001
     const resumed = this.resumeQuietly
     this.resumeQuietly = false
+    const crack = l.mode === 'pull' && l.pull === 'k' && now.crack > was.crack
+    const tap = now.tap > was.tap && (l.pull === 'k' || l.pull === 'in' || l.part === 'touch')
+    if (crack) haptic('thud')
+    else if (tap) haptic('tick')
     const hit = (kind: keyof typeof recordings, level = 1, rate = 1) => {
       if (resumed) return
-      haptic(kind === 'part' ? 'tick' : 'tap', kind === 'break' ? .72 : .34)
+      if (!crack && !tap) haptic(kind === 'part' ? 'tick' : 'tap', .34)
       if (canPlay) this.bank.play(kind, level, rate)
     }
     const mode = l.mode === 'open' ? l.part ?? 'open' : l.mode === 'pull' ? 'pull-' + l.pull : l.mode === 'rock' ? l.rock : 'weigh'
     const wind = l.mode === 'rock', level = l.af === 'out' || l.seat < 1 ? 0 : l.part ? l.drive : l.apart
     const pile = wind ? l.ore : l.mode === 'weigh' ? heapAt(l.walk) : -1
-    const changedPile = pile >= 0 && (pile !== this.lastWeight || Math.abs(l.phones - this.lastCount) >= 5)
+    const changedPile = !!this.lastStep && pile >= 0 && (pile !== this.lastWeight || Math.abs(l.phones - this.lastCount) >= 5)
     if (mode !== this.lastStep || this.autofocus !== l.af || changedPile || (l.mode === 'pull' && this.pulled !== l.gone)) {
       this.quiet()
       this.autofocus = l.af
     }
     if (mode !== this.lastStep) {
-      if (this.lastStep && !now.ring && now.crack === was.crack && now.fall === was.fall) hit(wind || l.mode === 'weigh' ? 'pan' : 'part', .93)
+      if (this.lastStep && !changedPile && !tap && !now.ring && now.crack === was.crack && now.fall === was.fall && now.pull === was.pull) hit(wind || l.mode === 'weigh' ? 'pan' : 'part', .93)
       this.lastStep = mode; this.ratchet = Math.round(level * 15)
       this.lastWeight = pile; this.lastCount = l.phones
       this.pulled = false
@@ -138,7 +142,7 @@ export class Knocks {
       ;[659.25, 830.6, 987.77].forEach((f, i) => this.note(f, start + i * .085, .42, .073))
       this.note(152, start, .30, .06, 'sawtooth')
     }
-    if (pull === 'k' && now.crack > was.crack) hit('break')
+    if (crack) hit('break')
     else if (pull === 'sn' && now.fall > was.fall) hit('pan', 1, 1.08)
     else if ((pull === 'k' || pull === 'in' || l.part === 'touch') && now.tap > was.tap && t > this.lastTap + .05) {
       this.lastTap = t

@@ -30,7 +30,12 @@ export function soundField(shot: Shot, playing: boolean, arrival: number) {
 	const air = { wind: 0, pass: 0, sea: 0, motor: 0, rush: 0, impact: 0, water: 0, fire: 0 }
 	if (chapter === 'flip') return air
 	if (chapter === 'home' && time >= run.outcomeTime + 0.36) return { ...air, sea: 1 }
-	if (chapter === 'steer') return { ...air, wind: 0.3 }
+	if (chapter === 'steer') {
+		// Keep the quiet straight descent. Follow the same angle factor as
+		// the fin force in gridForecast, whichever way the fin turns.
+		const load = Math.abs(Math.sin(2 * (shot.fin?.angle ?? 0)))
+		return { ...air, wind: 0.3 + 0.47 * load }
+	}
 	if (chapter === 'entry')
 		return {
 			...air,

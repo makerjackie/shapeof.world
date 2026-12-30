@@ -7,6 +7,7 @@
     "airport": "flock-rule",
     "aurora": "bent-light",
     "beaker-lab": "orbital-cloud",
+    "bee-swarm": "folded-life",
     "bianzhong": "prime-spiral",
     "black-hole-flyby": "invisible-halo",
     "boids-flocking": "flock-rule",
@@ -96,6 +97,7 @@
     "tidal-disruption": "bent-light",
     "trade-chokepoints": "charge-split",
     "tshirt-world": "quiet-ledger",
+    "tunnel-shield": "jam-wave",
     "turbofan-engine": "hall-clock",
     "typhoon-eye": "ice-retreat",
     "ukulele": "prime-spiral",
@@ -105,6 +107,7 @@
     "watch-movement": "cellular-night",
     "webb-telescope": "invisible-halo",
     "wind-ocean": "living-blue",
-    "wind-turbine": "jam-wave"
+    "wind-turbine": "jam-wave",
+    "wormhole": "invisible-halo"
   }
 }

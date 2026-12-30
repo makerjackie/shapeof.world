@@ -14,12 +14,12 @@ export function ratchet() {
     arm() { armed = true; if (!site.isMuted()) bank.open() },
     click(latch = false) {
       if (!armed || (!latch && performance.now() - last < 64)) return
-      haptic(latch ? 'tap' : 'tick', latch ? .6 : .35)
+      haptic(latch ? 'tap' : 'tick')
       if (!site.isMuted() && bank.play(latch ? 'lock' : 'catch', latch ? .88 : .84)) last = performance.now()
     },
     lock() {
       if (!armed) return
-      haptic('tap')
+      haptic('thud')
       if (!site.isMuted()) bank.play('lock', .93, .87)
     },
     dispose() { off(); armed = false; bank.close() },

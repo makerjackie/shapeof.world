@@ -29,7 +29,8 @@ export function useFoley() {
     if (cue === 'slice') last.current.set(cue, now)
     if (since < gap) return
     last.current.set(cue, now)
-    if (cue !== 'slice') haptic(take === 'press' ? 'tap' : 'tick', .56 * Math.min(1, strength))
+    if (cue === 'bite' || cue === 'crown' || cue === 'implant') haptic('tap', strength)
+    else if (cue !== 'slice') haptic(take === 'press' ? 'tap' : 'tick', .56 * Math.min(1, strength))
     player.play(take, .44 + .48 * Math.min(1, strength), speed)
   }, [player])
   return { play, silence, sound: !muted, toggle: toggleMuted }

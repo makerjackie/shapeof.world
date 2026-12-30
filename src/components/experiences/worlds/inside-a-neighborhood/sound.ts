@@ -44,7 +44,8 @@ export class CompoundSound {
 
   cue(kind: Cue) {
     const key = kind === 'reset' ? 'switch' : kind === 'soil' ? 'step' : kind
-    haptic(kind === 'lid' || kind === 'door' ? 'tap' : 'tick', .52)
+    if (kind === 'switch' || kind === 'door' || kind === 'lid') haptic(kind === 'switch' ? 'tick' : 'tap')
+    else if (kind !== 'reset') haptic('tick', .52)
     if (!this.paused) this.bank.play(key, key === 'chime' ? .87 : .96, kind === 'soil' ? .74 : 1)
   }
 }

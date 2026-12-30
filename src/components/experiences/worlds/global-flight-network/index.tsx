@@ -1,3 +1,4 @@
+import { markWorldContact } from '~/lib/app-bridge'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AirplaneTilt, ArrowsOutCardinal, ArrowCounterClockwise, Compass, GlobeHemisphereEast, MagnifyingGlass, MapTrifold, Pause, Play, Prohibit, ShareNetwork } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -92,6 +93,9 @@ function NetworkWorld({ net, controls }: { net: Network; controls: ExperienceCon
     return () => window.removeEventListener('keydown',escape)
   }, [picked,field])
   function change(next: Page) {
+    // The map plays the arrival when the next scene has been drawn.
+    if (next.id !== page.id || next.tried !== page.tried || next.from !== page.from ||
+        next.to !== page.to || next.cut !== page.cut) markWorldContact()
     setPicked(null); setField(undefined)
     setPage(next)
     const home = makeScene(net,next).home

@@ -145,7 +145,7 @@ export function EngineScene(props: Props) {
 			request()
 		}
 		function act() {
-			sound.unlock()
+			sound.unlock(shot === 'fan' && !reduce.current)
 			automatic = -1
 			if (shot === 'fan') {
 				if (reduce.current) angle -= 0.44

@@ -71,17 +71,18 @@ export class MachineSound {
 	resume() { if (this.awake && !this.muted) this.bank.open() }
 	turn(from: number, to: number, dt: number) {
 		if (from === to) return
+		const contacts = impacts(from, to)
+		if (contacts.some(({ voice }) => voice === 'cloth')) haptic('tick', 0.7)
 		const rate = Math.abs(to - from) / (Math.max(dt, .009) * TURN)
 		// Even the fast run uses individual downstrokes. A tape of twelve
 		// stitches would drift when the visitor reverses the handwheel.
-		for (const { voice, volume, when } of impacts(from, to)) {
+		for (const { voice, volume, when } of contacts) {
 			const needle = voice === 'cloth'
 			if (!needle && (voice !== 'shuttle' || volume < .6)) continue
 			const delay = Math.min(.018, dt) * when
 			const t = performance.now() / 1000 + delay
 			if (t - this.previous < .022) continue
 			this.previous = t
-			if (needle) haptic('tick', .48)
 			if (this.muted || document.hidden || isWorldPaused() || isWorldAudioMuted()) continue
 			const power = (needle ? .98 : .81) / Math.sqrt(Math.max(1, .29 * rate))
 			this.bank.play(needle ? 'needle' : 'shuttle', power, .97 + .05 * Math.min(1, rate / 5), delay)

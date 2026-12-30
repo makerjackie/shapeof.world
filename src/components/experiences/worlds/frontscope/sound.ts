@@ -1,8 +1,9 @@
-import { haptic } from '~/lib/app-bridge'
+import { TimedHaptics } from '~/lib/app-bridge'
 import { SoundBank } from '~/lib/sound-bank'
 import { recordings } from './recordings'
 
 export class WeatherSound {
+  private thunderclaps = new TimedHaptics()
   private bank = new SoundBank(recordings)
 
   start() { this.bank.open() }
@@ -17,9 +18,9 @@ export class WeatherSound {
   thunder(near: number) {
     // This propagation delay belongs to the lightning model.
     const strength = Math.sqrt(near)
-    haptic('rumble', .52 * strength)
+    this.thunderclaps.after(1000 * (1.7 - near), 'rumble', near)
     this.bank.play('thunder', strength, 1, 1.7 - near, 'event', { pan: 0, hz: 910 + 2630 * strength })
   }
 
-  stop() { this.bank.close() }
+  stop() { this.thunderclaps.clear(); this.bank.close() }
 }

@@ -1,3 +1,4 @@
+import { markWorldContact } from '~/lib/app-bridge'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AirplaneTilt, ArrowCounterClockwise, ArrowDown, ArrowUp, Knife, Pause, Planet, Play, SpeakerHigh, SpeakerSlash, ThermometerHot, Wind } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
@@ -135,6 +136,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     setSky(next)
   }
   const enter = (next: ModeId, where = 0, toSky = false) => {
+    if (!calm && next === 'fly' && where === flightEntries.eye) markWorldContact()
     live.current.mode = next
     lookUp(toSky)
     sound.current?.cancelShots()

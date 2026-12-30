@@ -66,7 +66,7 @@ describe('default world-music policy', () => {
   })
 
   it('leaves the header mute switch in charge of locally generated sound', () => {
-    for (const id of ['eclipses', 'flight', 'tidal-disruption', 'earthquake', 'brain-writing']) {
+    for (const id of ['eclipses', 'flight', 'tidal-disruption', 'earthquake', 'brain-writing', 'turbofan-engine']) {
       expect(getWorld(id)?.audioPolicy, id).toBe('world-owned-with-site-mute')
       expect(shouldPlayDefaultWorldMusic('/' + id), id).toBe(false)
       expect(shouldPlayDefaultWorldMusic('/zh/' + id), id).toBe(false)

@@ -32,6 +32,7 @@ import {
 import { Explain } from '~/components/experiences/world-ui'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { markWorldSound } from '~/lib/app-bridge'
 import { encodeShareState, readBoolean, SHARE_STATE_PARAM } from '~/lib/share-state'
 import { worldPath } from '~/lib/world-urls'
 import { isWorldPaused } from '~/lib/world-playback'
@@ -175,6 +176,7 @@ export function Teeth({ controls }: { controls: ExperienceControls }) {
   const demonstrate = (state: Visit, full = false) => {
     const id = state.shot,
       seconds = repeatable[id] ?? 3
+    if (!reduced && (id === 'slice' || id === 'canals' || id === 'predict')) markWorldSound()
     // Mechanical parts move apart before re-seating. A disease timeline
     // restarts at its first frame to avoid suggesting that a cavity heals.
     const reversible = ['arches', 'contact', 'cap', 'implant', 'filling', 'canals', 'slice'].includes(id)

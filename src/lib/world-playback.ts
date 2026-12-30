@@ -100,7 +100,7 @@ function dispatchWindowEvent(type: string) {
   }
 }
 
-function audioBlocked(): boolean {
+export function isWorldAudioBlocked(): boolean {
   return paused || muted || audioHolds.size > 0
 }
 
@@ -109,12 +109,12 @@ function audioBlocked(): boolean {
 const audioListeners = new Set<(blocked: boolean) => void>()
 export function subscribeWorldAudio(listener: (blocked: boolean) => void) {
   audioListeners.add(listener)
-  listener(audioBlocked())
+  listener(isWorldAudioBlocked())
   return () => { audioListeners.delete(listener) }
 }
 
 function synchronizeAudio() {
-  for (const listener of audioListeners) listener(audioBlocked())
+  for (const listener of audioListeners) listener(isWorldAudioBlocked())
   for (const context of trackedAudioContexts) {
     void context.synchronizePlayback().catch(() => {})
   }
@@ -125,7 +125,7 @@ function synchronizeAudio() {
       continue
     }
     const playback = mediaPlayback.get(media)
-    if (audioBlocked()) playback?.suspend()
+    if (isWorldAudioBlocked()) playback?.suspend()
     else playback?.resume()
   }
 }
@@ -263,7 +263,7 @@ function installAudioContextGuard(host: WorldPlaybackHost) {
         gate.muted = muted
         gate.set(muted)
       }
-      const nextBlocked = gate ? paused || audioHolds.size > 0 : audioBlocked()
+      const nextBlocked = gate ? paused || audioHolds.size > 0 : isWorldAudioBlocked()
       if (nextBlocked && !this.#blocked && !this.#transition) {
         // Browser/autoplay suspension is not a request for the shell to resume it.
         this.#wantsPlayback = this.state === 'running'
@@ -334,7 +334,7 @@ function installMediaGuard(host: WorldPlaybackHost) {
     const nativePause = element.pause.bind(element)
     let resumeAfterBlock = false
     element.play = () => {
-      if (audioBlocked()) {
+      if (isWorldAudioBlocked()) {
         resumeAfterBlock = true
         return Promise.resolve()
       }
@@ -357,7 +357,7 @@ function installMediaGuard(host: WorldPlaybackHost) {
         void element.play()?.catch(() => {})
       },
     })
-    if (audioBlocked()) nativePause()
+    if (isWorldAudioBlocked()) nativePause()
     return element
   } as unknown as typeof Audio
   GuardedAudio.prototype = NativeAudio.prototype

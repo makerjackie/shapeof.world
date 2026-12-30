@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { SceneAudio } from '~/lib/ambient-audio'
 
 export class CabinSound extends SceneAudio {
@@ -5,6 +6,7 @@ export class CabinSound extends SceneAudio {
 
   /** One tick: the ship's clock is the deeper one. */
   tick(which: 'ship' | 'earth', much = 1) {
+    if (which === 'ship') haptic('tick', 0.6)
     const c = this.context; if (!c || !this.on || c.state !== 'running') return
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), now = c.currentTime + 0.01, ship = which === 'ship'
     if (!this.noise) {

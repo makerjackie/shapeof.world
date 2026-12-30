@@ -1,4 +1,4 @@
-import { haptic } from '~/lib/app-bridge'
+import { haptic, TimedHaptics } from '~/lib/app-bridge'
 import { SoundBank } from '~/lib/sound-bank'
 import { recordings } from './recordings'
 import { FireAudio } from './engine/audio/engine.js'
@@ -96,6 +96,7 @@ export function coalLevel({ intensity, wind = 0, camDist }: Mix) {
 }
 
 export class FireSound {
+  private cover = new TimedHaptics()
   private bank = new SoundBank(recordings)
   private voice?: Voice
   private context?: AudioContext
@@ -170,6 +171,7 @@ export class FireSound {
   }
 
   suspend(blocked: boolean) {
+    if (blocked) this.cover.clear()
     this.blocked = blocked
     this.sync()
   }
@@ -184,7 +186,7 @@ export class FireSound {
   }
 
   cue(type: Cue['type'], strength: number) {
-    if (type === 'log-shift') haptic('tap', strength)
+    if (type === 'log-shift') haptic('thud', strength)
     if (type === 'ignite') haptic('tick', strength)
     if (!this.audible) return
     this.voice?.trigger({ type, strength })
@@ -197,11 +199,13 @@ export class FireSound {
   }
 
   clang(down: boolean) {
-    haptic('tap', down ? .7 : .46)
+    this.cover.clear()
+    this.cover.after(down ? 720 : 0, down ? 'thud' : 'tap', .8)
     if (this.audible) this.bank.play('lid', down ? .96 : .82, down ? .92 : 1.08, down ? .72 : 0)
   }
 
   dispose() {
+    this.cover.clear()
     this.bank.close()
     this.disposed = true
     this.wanted = false

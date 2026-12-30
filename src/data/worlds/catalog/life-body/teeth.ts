@@ -9,6 +9,7 @@ export default {
   posterMobile: '/assets/posters/mobile/teeth.webp',
   posterDesktop: '/assets/posters/desktop/teeth.webp',
   posterPosition: '50% 49%',
+  graphic: true,
   posterTitle: '拆开一口牙',
   posterHook: '从一条窝沟钻进牙髓，拉远看 28 颗牙怎样一起咬合。',
   posterSource: '牙体解剖与影像测量 · 原创实时三维示意',
