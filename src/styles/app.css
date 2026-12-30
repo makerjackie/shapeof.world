@@ -1222,27 +1222,6 @@ html[lang^='zh'] .experience-copy h1 {
   position: relative;
   z-index: 5;
 }
-.home-hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 0 16px;
-  color: #ffd166;
-  font-size: var(--fs-label);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-}
-.home-hero-eyebrow i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ffd166;
-  animation: home-hero-pulse 2.4s ease-in-out infinite;
-}
-@keyframes home-hero-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.45); }
-  55% { box-shadow: 0 0 0 9px rgba(255, 209, 102, 0); }
-}
 .home-hero-copy h1 {
   margin: 0;
   font-family: var(--serif, 'Noto Serif SC', serif);
@@ -1263,11 +1242,6 @@ html[lang^='zh'] .experience-copy h1 {
   gap: 12px;
 }
 .home-hero-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.home-hero-secondary {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1520,7 +1494,6 @@ html[lang^='zh'] .experience-copy h1 {
 .home-hero .site-header {
   animation: home-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-.home-hero-eyebrow,
 .home-hero-copy h1,
 .home-hero-actions {
   animation: home-rise 0.95s cubic-bezier(0.2, 0.7, 0.2, 1) both;

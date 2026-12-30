@@ -1,59 +1,116 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { curateHome, heroPicks, homePicks, homeSpreads } from './home-curation'
+import { availableHeroIds, heroPicks } from './home-curation'
+import { arrivalStrip, curateHome, homeFields, newArrivals } from './home-fields'
 import { buildHomeRelease, releaseSelection } from './home-release'
 import { decemberReleaseFixture, futureReleaseFixture } from './home-release.fixture'
+import type { HomeShelfArtifact } from './world-artifacts'
 import { worldSummaries } from './world-summaries'
 import { homeRandomIds } from '../lib/home-featured'
-import { heroPoster, pickPoster } from '../lib/home-hero'
+import { heroPoster, shelfPoster } from '../lib/home-hero'
 
 const asset = (path: string) => resolve(import.meta.dirname, '../../public' + path)
 const publicIds = new Set(worldSummaries.map((world) => world.id))
-const editorial = [...heroPicks, ...homePicks]
+const shelf: HomeShelfArtifact = JSON.parse(readFileSync(asset('/generated/world-artifacts/home-shelf.json'), 'utf8'))
+const opening = ['turbofan-engine', 'rocket-landing', 'bianzhong', 'deep-dive', 'webb-telescope', 'night-sky']
 
-describe('editorial picks', () => {
-  it('shows each public work once, and nothing that is still in the making', () => {
-    const ids = editorial.map(({ id }) => id)
+describe('home curation', () => {
+  it('has five distinct covers, six arrivals and a unique lead and four neighbours per subject', () => {
+    const covers = heroPicks.map(({ id }) => id)
+    expect(new Set(covers).size).toBe(5)
+    expect(covers).toEqual(['moon-voyage', 'black-hole-flyby', 'typhoon-eye', 'bianzhong', 'watch-movement'])
+    expect(shelf.newIds).toHaveLength(6)
+    expect(shelf.subjects.length).toBeGreaterThanOrEqual(10)
+    for (const { id, worldIds, hasLead } of shelf.subjects) {
+      expect(worldIds, id).toHaveLength(5)
+      expect(['heartbeat', 'eye']).not.toContain(worldIds[0])
+      expect(hasLead, id).toBe(true)
+      if (homeFields[id]) expect(worldIds[0]).toBe(homeFields[id].picks[0])
+    }
+    const ids = [...shelf.newIds, ...shelf.subjects.flatMap(({ worldIds }) => worldIds)]
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids.filter((id) => !publicIds.has(id))).toEqual([])
-    expect(heroPicks).toHaveLength(5)
-    expect(homePicks).toHaveLength(15)
+    const shown = [...ids, ...covers, ...shelf.worlds.map(({ id }) => id)]
+    expect(new Set(shown)).toEqual(publicIds)
     const making: Array<{ id: string }> = JSON.parse(readFileSync(asset('/generated/world-artifacts/making.json'), 'utf8'))
     for (const id of ['elevator-dispatch', 'beaker-lab', 'deepseek-v41-flash']) expect(making.map((world) => world.id)).toContain(id)
-    expect(making.filter(({ id }) => ids.includes(id))).toEqual([])
+    expect(making.filter(({ id }) => shown.includes(id))).toEqual([])
   })
 
-  it('has a line in both languages for every cover and every rewritten introduction', () => {
-    for (const { id, line } of editorial) {
-      if (!line) continue
-      expect(line.zh, id).toMatch(/[\u4e00-\u9fff]/u)
-      expect(line.en, id).not.toMatch(/[\u4e00-\u9fff]/u)
-      expect(line.zh + line.en, id).not.toMatch(/[—–]/u)
+  it('has a line and name in both languages for every cover and bilingual headings', () => {
+    for (const { id, name, line } of heroPicks) {
+      for (const copy of [name, line]) {
+        expect(copy.zh, id).toMatch(/[\u4e00-\u9fff]/u)
+        expect(copy.en, id).toMatch(/[a-z]/i)
+        expect(copy.en, id).not.toMatch(/[\u4e00-\u9fff]/u)
+        expect(copy.zh + copy.en, id).not.toMatch(/[—–]/u)
+      }
     }
-    expect(heroPicks.every((pick) => pick.line)).toBe(true)
+    for (const { title } of shelf.subjects) {
+      expect(title.zh).toMatch(/[\u4e00-\u9fff]/u)
+      expect(title.en).toMatch(/[a-z]/i)
+    }
+    for (const world of shelf.worlds) {
+      expect(world.posterTitle.trim(), world.id).toBeTruthy()
+      expect(world.translations.en.posterTitle.trim(), world.id).toBeTruthy()
+    }
   })
 
-  it('has a picture of the right shape for every place, and opens lighter than the storm street did', () => {
-    for (const { id, shape } of homePicks) {
-      const files = shape === 'full' ? [heroPoster(id)!, heroPoster(id, true)!] : [pickPoster(id)]
-      for (const file of files) expect(existsSync(asset(file)), file).toBe(true)
-      if (shape !== 'full') expect(statSync(asset(files[0])).size, id).toBeLessThan(80_000)
+  it('has every picture at the intended size and opens lighter than the storm street did', () => {
+    for (const { id } of heroPicks) {
+      for (const tall of [false, true]) expect(existsSync(asset(heroPoster(id, tall)!)), id).toBe(true)
     }
-    for (const spread of homeSpreads) {
-      for (const { shape } of spread.picks) expect(shape === 'full').toBe(spread.kind === 'full')
+    for (const id of publicIds) {
+      for (const size of ['thumb', 'orb']) expect(existsSync(asset(`/assets/posters/${size}/${id}.webp`)), id).toBe(true)
+    }
+    for (const { worldIds: [id] } of shelf.subjects) {
+      expect(statSync(asset(shelfPoster(id))).size, id).toBeLessThan(80_000)
+    }
+    if (shelf.newStrip) {
+      expect(shelf.newStrip).toBe(arrivalStrip(shelf.newIds))
+      expect(statSync(asset(shelf.newStrip)).size).toBeLessThan(80_000)
     }
     const weight = (tall: boolean) => statSync(asset(heroPoster(heroPicks[0].id, tall)!)).size
     expect(weight(false)).toBeLessThan(statSync(asset(heroPoster('city-cutaway')!)).size)
     expect(weight(true)).toBeLessThan(statSync(asset(heroPoster('city-cutaway', true)!)).size)
   })
 
-  it('leaves out a work that is no longer public or has lost its posters, keeping the order of the rest', () => {
-    const gone = new Set([heroPicks[0].id, homePicks[3].id])
-    const { hero, picks } = curateHome((id) => !gone.has(id))
-    expect(hero).toEqual(heroPicks.slice(1).map(({ id }) => id))
-    expect(picks).toEqual(homePicks.filter((_, index) => index !== 3).map(({ id }) => id))
-    expect(curateHome(() => false)).toEqual({ hero: [], picks: [] })
+  it('moves later launches ahead of the opening selection without promoting previews or re-edits', () => {
+    const ids = [...opening, 'old', 'preview', 'newly-public', 'next']
+    const entries = [
+      { date: '2027-01-03', worldIds: ['old', 'next'], majorUpdateWorldIds: ['old'], previewWorldIds: ['next'] },
+      { date: '2027-01-02', worldIds: ['old', 'newly-public', 'preview'], previewWorldIds: ['preview'] },
+      { date: '2026-11-10', worldIds: ['old'] },
+    ]
+    expect(newArrivals([...opening].reverse(), {}, [])).toEqual(opening)
+    expect(newArrivals(ids, { 'newly-public': '2026-10-21', next: '2027-01-01' }, entries))
+      .toEqual(['newly-public', 'next', ...opening.slice(0, 4)])
+    const later = Array.from({ length: 7 }, (_, i) => 'launch-' + i)
+    const dates = Object.fromEntries(later.map((id, i) => [id, '2027-02-0' + (i + 1)]))
+    expect(newArrivals([...ids, ...later], dates, entries)).toEqual(later.reverse().slice(0, 6))
+    expect(newArrivals([], dates, entries)).toEqual([])
+  })
+
+  it('excludes missing works and images from the selection, keeps the wall complete and supports a new category', () => {
+    const gone = new Set([heroPicks[0].id, 'aurora'])
+    const available = (id: string) => !gone.has(id)
+    expect(availableHeroIds(available)).toEqual(heroPicks.slice(1).map(({ id }) => id))
+    expect(availableHeroIds(() => false)).toEqual([])
+    const cosmos = [...homeFields.cosmos.picks, 'another']
+    const base = {
+      ids: [...opening, ...cosmos, 'new-subject'],
+      subjects: [
+        { id: 'cosmos', title: homeFields.cosmos.title, members: cosmos },
+        { id: 'future', title: { zh: '未来', en: 'Future' }, members: ['new-subject'] },
+      ],
+      firstSeen: {}, releases: [], hasThumb: available, hasCard: () => false,
+    }
+    const curated = curateHome(base)
+    expect(curated.newIds).toEqual(opening)
+    expect(curated.fields.map(({ worldIds }) => worldIds)).toEqual([cosmos.filter(available), ['new-subject']])
+    expect(curated.fields.every(({ hasLead }) => !hasLead)).toBe(true)
+    expect(new Set(curated.wall)).toEqual(new Set(base.ids))
+    expect(curateHome({ ...base, ids: [], subjects: [] })).toEqual({ fields: [], newIds: [], wall: [] })
   })
 })
 
