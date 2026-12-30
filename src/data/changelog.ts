@@ -24,6 +24,15 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-bee-swarm',
+    date: '2026-12-31',
+    title: '一万只蜂搬家，听蜂王的吗？',
+    titleEn: 'Does the queen choose a home for 10,000 bees?',
+    body: '跟着侦察蜂穿过苹果花，钻进老橡树。挪一挪树，看她的舞步怎么变。再到洞口数一数，来了几只蜂，整群才会动身？',
+    bodyEn: 'Follow a scout through apple blossom and into an old oak. Move the tree to change her dance. How many scouts have to gather at the hollow before the swarm sets off?',
+    worldIds: ['bee-swarm'],
+  },
+  {
     id: '2026-12-31-tunnel-shield',
     date: '2026-12-31',
     title: '地铁从楼底下挖过去，楼怎么不塌？',

@@ -2577,8 +2577,37 @@
     "posterPosition": "62% 50%"
   },
   {
-    "id": "tunnel-shield",
+    "id": "bee-swarm",
     "index": "89",
+    "poster": "/assets/posters/bee-swarm.webp",
+    "posterMobile": "/assets/posters/mobile/bee-swarm.webp",
+    "posterDesktop": "/assets/posters/desktop/bee-swarm.webp",
+    "title": "一群蜂要搬家",
+    "posterTitle": "一群蜂要搬家",
+    "posterHook": "一万只蜜蜂，谁来选新家？",
+    "question": "一万只蜂要搬家，谁说了算？",
+    "topicLabel": "蜂群选址",
+    "translations": {
+      "en": {
+        "title": "A swarm on the move",
+        "posterTitle": "A swarm on the move",
+        "posterHook": "Ten thousand bees. Who picks their new home?",
+        "question": "Ten thousand bees need a home. Who decides?",
+        "topicLabel": "How swarms choose a home"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "bee-swarm",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 69,
+    "evidence": "modeled",
+    "accent": "#ffbe55",
+    "posterPosition": "68% 50%"
+  },
+  {
+    "id": "tunnel-shield",
+    "index": "90",
     "poster": "/assets/posters/tunnel-shield.webp",
     "posterMobile": "/assets/posters/mobile/tunnel-shield.webp",
     "posterDesktop": "/assets/posters/desktop/tunnel-shield.webp",
