@@ -31,3 +31,6 @@ html[data-app-reduced-motion='true'] .wk .wk-title { animation: none !important;
 /* This one hint is written twice, for a mouse and for fingers. Some tablets with a keyboard say they have a mouse. */
 .dg-mouse { display: none !important; }
 .dg-touch { display: inline !important; }
+
+/* On an upright tablet the longest opening question misses its line by one character, and its question mark falls to a line of its own. */
+@media (min-width: 721px) and (orientation: portrait) { .wk-title.is-opening:lang(zh) :is(h1, h2) { font-size: 58px !important; } }
