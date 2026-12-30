@@ -707,31 +707,31 @@
     "poster": "/assets/posters/complex-mapping.webp",
     "posterMobile": "/assets/posters/mobile/complex-mapping.webp",
     "posterDesktop": "/assets/posters/desktop/complex-mapping.webp",
-    "title": "复变函数的曲面",
-    "posterTitle": "复指数，也有波峰与波谷",
-    "posterHook": "沿虚数方向，指数函数的实部不断起伏。沿实数方向，振幅指数增长，平缓的线网逐渐升成高峰、降成深谷。",
-    "question": "实数里的正弦波有界，到了复数里为什么越长越高？",
-    "topicLabel": "复分析",
+    "title": "画里的人在看这幅画",
+    "posterTitle": "这条街，怎么走进了自己里面？",
+    "posterHook": "河边有间画铺，墙上挂着一幅画。画里是同一条河，同一间画铺。",
+    "question": "这条街，怎么走进了自己里面？",
+    "topicLabel": "复变函数",
     "translations": {
       "en": {
-        "title": "The surfaces of complex functions",
-        "posterTitle": "The exponential has peaks and valleys",
-        "posterHook": "Along the imaginary direction, the real part of the exponential oscillates. Along the real direction, its amplitude grows exponentially, lifting a shallow mesh into tall peaks and deep valleys.",
-        "question": "Why does a bounded sine wave grow without bound when its input becomes complex?",
-        "topicLabel": "Complex analysis"
+        "title": "A print inside itself",
+        "posterTitle": "How did this street get inside itself?",
+        "posterHook": "A print hangs in a shop beside a canal. Look closer and you’ll see the same canal and the same shop.",
+        "question": "How did this street get inside itself?",
+        "topicLabel": "Complex functions"
       }
     },
     "primaryCategoryId": "works",
     "additionalCategoryIds": [
-      "math-signals"
+      "beautiful-math"
     ],
     "renderer": "complex-mapping",
     "runtime": "scene-3d",
     "difficulty": "standard",
-    "duration": 420,
+    "duration": 180,
     "evidence": "modeled",
-    "accent": "#5eead4",
-    "posterPosition": "50% 50%"
+    "accent": "#ff995d",
+    "posterPosition": "65% 48%"
   },
   {
     "id": "earth-spin-orbit",
