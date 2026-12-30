@@ -17,7 +17,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'cell-machines': '细胞 驱动蛋白 马达蛋白 分子马达 分子机器 蛋白质 微管 囊泡 ATP 核糖体 信使 RNA mRNA DNA 双螺旋 基因 密码子 氨基酸 翻译 转录 DNA 复制 细胞核 线粒体 神经 基因突变 生物 初中生物 高中生物 | cell kinesin motor protein molecular machine protein microtubule vesicle ATP ribosome messenger RNA mRNA DNA double helix gene codon amino acid translation transcription replication nucleus mitochondria nerve axon mutation biology',
   'city-cutaway': '城市基建 城市基础设施 城市剖面 地下管线 地下管网 供水 供电 排水 下水道 雨水管 泵站 内涝 暴雨 涨潮 地铁 道路 | city infrastructure utilities power grid water supply stormwater drainage sewer flood tide pump station subway',
   'cnn-vision': '人工智能 AI 机器学习 深度学习 神经网络 卷积 图像识别 计算机视觉 手写数字 | AI artificial intelligence machine learning deep learning neural network convolution image recognition computer vision MNIST handwriting',
-  'complex-mapping': '函数 复数 虚数 指数函数 欧拉公式 复变函数 曲面 数学 高等数学 | function complex numbers imaginary number exponential Euler surface math mathematics',
+  'complex-mapping': '画中画 埃舍尔 画廊 江南 复数 对数 复指数 复变函数 保角映射 数学 | Escher Print Gallery Droste effect spiral logarithm exponential complex mapping conformal math',
   'cow-anatomy': '牛 牛肉 动物 解剖 骨头 骨骼 肌肉 食物 部位 | cow cattle beef animal anatomy bones muscle food cuts of meat',
   digestion: '吃饭 牛肉面 食物 消化系统 消化道 口腔 食管 胃 小肠 绒毛 肠道 血液 营养吸收 代谢 呼吸 | digestion digestive system food noodles stomach gut intestine villi bloodstream nutrients absorption metabolism',
   dougong: '斗拱 榫卯 木结构 古建筑 应县木塔 佛宫寺释迦塔 辽代 宝塔 屋檐 大梁 柱子 斗 拱 昂 抗震 地震 梁思成 山西 建筑 | dougong bracket mortise tenon joinery timber wood pagoda Yingxian temple eaves beam column earthquake Chinese architecture',

@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 88,
+  "total": 87,
   "heroWorldIds": [
     "moon-voyage",
     "black-hole-flyby",
@@ -125,7 +125,7 @@
     },
     {
       "id": "math-signals",
-      "count": 13,
+      "count": 12,
       "pageCount": 1
     },
     {
@@ -150,7 +150,7 @@
     },
     {
       "id": "works",
-      "count": 8,
+      "count": 7,
       "pageCount": 1
     }
   ],
