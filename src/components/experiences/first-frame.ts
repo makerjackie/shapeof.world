@@ -40,14 +40,33 @@ function failed(root: Element | ShadowRoot) {
   return Array.from(root.querySelectorAll(failure + ', button')).some(isError)
 }
 
+const calls = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'] as const
+/** Tells when a canvas has just been drawn. Some worlds draw once and then wait to be touched, and the browser empties
+ * the buffer soon after: only in that moment can the picture be read. */
+function hearDrawing(heard: (canvas: HTMLCanvasElement) => void) {
+  const undo: (() => void)[] = []
+  for (const type of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) for (const name of calls) {
+    const all = type?.prototype as unknown as Record<string, ((...args: unknown[]) => void) | undefined> | undefined, own = all?.[name]
+    if (!all || !own) continue
+    const listening = function (this: WebGL2RenderingContext, ...args: unknown[]) { own.apply(this, args); heard(this.canvas as HTMLCanvasElement) }
+    all[name] = listening
+    undo.push(() => { if (all[name] === listening) all[name] = own })
+  }
+  return () => undo.forEach(one => one())
+}
+
 /** Starts at the renderer commit, independently of the existing download timeout.
  * Never request a context from the scene canvas: it may still be setting up WebGL. */
 export function watchFirstFrame(stage: HTMLElement, show: (phase: 'fade' | 'done') => void) {
   let frame = 0, timer = 0, good = 0, finished = false
   let canvas: HTMLCanvasElement | undefined
   let context: CanvasRenderingContext2D | null = null
-  // In the app everything is on the device already: a late picture only means a slow processor, so the cover stays longer.
-  const deadline = window.setTimeout(finish, inApp() ? 3 * FRAME_TIMEOUT : FRAME_TIMEOUT)
+  // In the app everything is on the device already, so a late picture means a slow processor. There the four seconds only
+  // run while the page is free to draw, and the picture is looked at right after it is drawn.
+  const app = inApp(), deadline = window.setTimeout(finish, app ? 3 * FRAME_TIMEOUT : FRAME_TIMEOUT)
+  const drawn = new Set<HTMLCanvasElement>()
+  let free = 0, then = performance.now(), heard = false, seen = false, pictures = 0, settling = 0, looked = 0, cost = 0
+  const unhear = app ? hearDrawing(one => { if (finished || seen) return; if (!drawn.size) queueMicrotask(look); drawn.add(one) }) : undefined
   const errors = new MutationObserver(records => {
     for (const record of records) {
       if (record.target instanceof Element && isError(record.target)) return finish()
@@ -60,8 +79,10 @@ export function watchFirstFrame(stage: HTMLElement, show: (phase: 'fade' | 'done
     finished = true
     window.clearTimeout(deadline)
     window.clearTimeout(timer)
+    window.clearTimeout(settling)
     cancelAnimationFrame(frame)
     errors.disconnect()
+    unhear?.()
     canvas?.removeEventListener('webglcontextlost', finish)
     canvas = undefined
     context = null
@@ -71,12 +92,48 @@ export function watchFirstFrame(stage: HTMLElement, show: (phase: 'fade' | 'done
     stop()
     show('done')
   }
+  function read(from: HTMLCanvasElement) {
+    if (!context) {
+      const small = document.createElement('canvas')
+      small.width = WIDTH
+      small.height = HEIGHT
+      context = small.getContext('2d', { willReadFrequently: true })
+      if (!context) return undefined
+    }
+    context.clearRect(0, 0, WIDTH, HEIGHT)
+    context.drawImage(from, 0, 0, WIDTH, HEIGHT)
+    return hasPicture(context.getImageData(0, 0, WIDTH, HEIGHT).data)
+  }
+  /** After everything a frame draws. Two pictures in a row will do, or one that nothing is drawn over. */
+  function look() {
+    const all = [...drawn], start = performance.now()
+    drawn.clear()
+    // Reading makes the processor wait for the picture: never spend more than a quarter of the time on it.
+    if (finished || seen || start - looked < 3 * cost) return
+    const root = stage.querySelector('.scoped-world-stage')?.shadowRoot ?? stage, main = mainCanvas(root), size = main ? main.clientWidth * main.clientHeight : 0
+    try {
+      const big = all.filter(one => one === main || size > 0 && one.clientWidth * one.clientHeight >= .9 * size)
+      if (!big.length) return
+      heard ||= big.includes(main!)
+      pictures = big.some(one => one.width && one.height && read(one)) ? pictures + 1 : 0
+    } catch { return }
+    looked = performance.now(); cost = looked - start
+    window.clearTimeout(settling)
+    if (pictures > 1) seen = true
+    else if (pictures) settling = window.setTimeout(() => { seen = true }, 150)
+  }
+  const again = () => { timer = window.setTimeout(() => { frame = requestAnimationFrame(sample) }, 64) }
   function sample() {
     if (finished) return
+    if (app) {
+      const now = performance.now()
+      free += Math.min(100, now - then); then = now
+      if (free > FRAME_TIMEOUT) return finish()
+    }
     const root = stage.querySelector('.scoped-world-stage')?.shadowRoot ?? stage
     const next = mainCanvas(root)
     // A world with a page of its own adds its canvas a moment later.
-    if (!next && root !== stage && inApp()) { timer = window.setTimeout(() => { frame = requestAnimationFrame(sample) }, 64); return }
+    if (!next && root !== stage && app) return again()
     if (!next) return finish()
     if (canvas !== next) {
       if (failed(stage) || root !== stage && failed(root)) return finish()
@@ -88,19 +145,12 @@ export function watchFirstFrame(stage: HTMLElement, show: (phase: 'fade' | 'done
       good = 0
     }
     try {
-      if (!context) {
-        const small = document.createElement('canvas')
-        small.width = WIDTH
-        small.height = HEIGHT
-        context = small.getContext('2d', { willReadFrequently: true })
-        if (!context) return finish()
-      }
       const style = getComputedStyle(canvas)
       const visible = style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity || 1) > .1
       if (visible && canvas.width && canvas.height) {
-        context.clearRect(0, 0, WIDTH, HEIGHT)
-        context.drawImage(canvas, 0, 0, WIDTH, HEIGHT)
-        good = hasPicture(context.getImageData(0, 0, WIDTH, HEIGHT).data) ? good + 1 : 0
+        const picture = seen ? true : heard ? false : read(canvas)
+        if (picture === undefined) return finish()
+        good = seen ? 2 : picture ? good + 1 : 0
       } else good = 0
     } catch {
       // An unreadable (e.g. cross-origin) canvas must never hide a usable page.
@@ -113,7 +163,7 @@ export function watchFirstFrame(stage: HTMLElement, show: (phase: 'fade' | 'done
     } else if (good) frame = requestAnimationFrame(sample)
     // Rejoin after the scene's own RAF. A WebGL back buffer can be discarded
     // after compositing. Poll slowly while blank, then confirm on the next frame.
-    else timer = window.setTimeout(() => { frame = requestAnimationFrame(sample) }, 64)
+    else again()
   }
   frame = requestAnimationFrame(sample)
   return stop
