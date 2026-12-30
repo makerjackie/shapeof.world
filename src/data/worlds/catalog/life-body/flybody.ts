@@ -2,29 +2,30 @@ import type { WorldExperience } from '../../types'
 
 export default {
 	id: 'flybody',
-	publication: 'making',
-	title: '一只果蝇的脑子',
+	publication: 'public',
+	title: '果蝇怎么躲开你的手？',
 	poster: '/assets/posters/flybody.webp',
 	posterMobile: '/assets/posters/mobile/flybody.webp',
+	posterMobileMedia: '(aspect-ratio < 9/10)',
 	posterDesktop: '/assets/posters/desktop/flybody.webp',
-	posterTitle: '一只果蝇的脑子',
-	posterHook: '为什么总是拍不着它？',
+	posterTitle: '果蝇的逃生术',
+	posterHook: '手还没落下，它怎么就飞了？',
 	posterSource: '世界的形状 · flybody',
-	posterPosition: '61% 49%',
-	question: '为什么总是拍不着它？',
-	hook: '拍一下桃子上的果蝇，再从它的复眼一路追到蹬地的腿。',
-	payoff: '手还没落下，它已经挪好了脚。快跳时，一对巨纤维把信号从脑子传到胸部。',
+	posterPosition: '63% 49%',
+	question: '为什么总是拍不着果蝇？',
+	hook: '拍一下桃子上的果蝇。换到它的视角，看你的手怎样落下来。',
+	payoff: '它先挪脚，再朝反方向跳。快跳时，两根巨纤维把信号从脑子送到胸部。',
 	topicLabel: '果蝇的逃生反应',
 	translations: {
 		en: {
-			title: 'Inside a Fruit Fly’s Brain',
-			posterTitle: 'Inside a Fruit Fly’s Brain',
-			posterHook: 'Why does it always get away?',
+			title: 'How Does a Fruit Fly Dodge Your Hand?',
+			posterTitle: 'A Fruit Fly’s Escape',
+			posterHook: 'How does it take off before your hand lands?',
 			posterSource: 'Shape of the World · flybody',
-			question: 'Why does it always get away?',
-			hook: 'Swat a fruit fly on a peach. Follow a signal from its eye to the legs that launch it.',
+			question: 'Why is a fruit fly so hard to swat?',
+			hook: 'Swat the fruit fly on the peach. Now watch your hand come down through the fly’s eyes.',
 			payoff:
-				'Before your hand lands, the fly has shifted its feet. In a fast escape, a pair of giant fibres carries the signal from brain to thorax.',
+				'The fly shifts its feet, then jumps away. In a fast escape, two giant fibres carry the signal from its brain to its thorax.',
 			topicLabel: 'How fruit flies escape',
 		},
 	},
@@ -59,6 +60,11 @@ export default {
 			url: 'https://authors.library.caltech.edu/records/1t77q-80135',
 		},
 		{
+			label: '果蝇翅膀卷出的涡环',
+			labelEn: 'Vortex loops in a fruit fly’s wake',
+			url: 'https://pubmed.ncbi.nlm.nih.gov/8831148/',
+		},
+		{
 			label: 'FlyWire 雌果蝇全脑连接图论文',
 			labelEn: 'FlyWire study of the female fly brain',
 			url: 'https://www.nature.com/articles/s41586-024-07558-y',
@@ -76,39 +82,53 @@ export default {
 	],
 	fieldNotes: [
 		{
-			label: '从什么时候开始计时？',
+			label: '从什么时候开始算？',
 			labelEn: 'When does the clock start?',
-			body: '一次实验里，从圆盘开始逼近到中足离地，平均过了 215 毫秒。果蝇究竟在哪一刻察觉圆盘，实验没有测到。短促逃生只用几毫秒完成最后的动作。',
+			body: '从圆盘开始逼近到果蝇的中足离地，平均过了 215 毫秒。实验没测出果蝇在哪一刻察觉圆盘。',
 			bodyEn:
-				'In one experiment, an average of 215 milliseconds passed between the disc starting to approach and the middle feet leaving the ground. The instant of detection was unknown. The final movements of a short escape take only a few milliseconds.',
+				'On average, 215 milliseconds passed between a disc starting to approach and the fly’s middle feet leaving the ground. We don’t know when the fly first noticed the disc.',
 		},
 		{
-			label: '另一只钟',
-			labelEn: 'A different starting point',
-			body: '另一项研究从逼近物的影像达到触发阈值算起，估计快跳约需 30 毫秒。果蝇还能走别的逃生通路。最后的点击时间包含设备延迟，两个任务只比较时长。',
+			label: '为什么又说只要 30 毫秒？',
+			labelEn: 'Why does the chart say 30 milliseconds?',
+			body: '另一项研究从影子大到足以触发快跳时算起，估计到离地还要约 30 毫秒。你的计时从手影出现开始，包含设备延迟。这两段时间起点不同。',
 			bodyEn:
-				'Another study estimated about 30 ms from an image reaching a critical size to a fast takeoff. Other escape pathways also exist. Your tap includes device lag. The chart compares durations for two different tasks.',
+				'Another study put fast takeoff at about 30 ms after a shadow reached a critical size. Your time starts at the first hint of a shadow and includes device lag. The two clocks start at different moments.',
 		},
 		{
 			label: '信号怎么走？',
-			labelEn: 'Following a signal',
-			body: '沿 MaleCNS 有连接记录的神经元示范传递。左右各取 12 条路径，点击位置与通路的对应、亮点速度及两侧同时亮起都是示意。巨纤维止于胸部。在头部固定的实验中，放电后平均 0.9 毫秒伸腿、2.0 毫秒开始飞行。',
+			labelEn: 'Which path does the signal follow?',
+			body: '每只眼睛各选了 12 条有连接记录的通路。点击位置和通路的对应、亮点速度和两侧同时亮起都是示意。巨纤维止于胸部，信号也能走别的路。',
 			bodyEn:
-				'Each eye maps to 12 sample paths with documented MaleCNS connections. The mapping, pulse speed and simultaneous lighting of both sides are illustrative. Giant fibres end in the thorax. With the head fixed, leg extension followed a giant fibre spike by 0.9 ms on average and flight initiation by 2.0 ms.',
+				'We chose 12 paths per eye with documented connections in MaleCNS. The mapping from tap to path, the speed of the light and the two sides lighting up together are illustrative. The giant fibres end in the thorax. Other escape routes exist too.',
 		},
 		{
-			label: '慢镜头怎么做的？',
-			labelEn: 'How we made the slow motion',
-			body: '身体位移和转角取自高速摄影曲线。中足蹬地约 3.33 毫秒。调整重心、落脚点和翅膀展开幅度是示意。这里每次都往手影的反方向跳，真实的果蝇也会跳偏。',
+			label: '从放电到伸腿',
+			labelEn: 'From nerve signal to kick',
+			body: '在头部固定的实验中，从巨纤维放电算起，果蝇平均在 0.9 毫秒后伸腿，2.0 毫秒后开始飞行。还没有从眼睛往后逐站计时的数据。',
 			bodyEn:
-				'Displacement and body angles follow high-speed film curves. Leg extension takes about 3.33 milliseconds in this example. Weight shifts, foot placement and wing deployment are illustrative. Here the fly jumps directly away. Real jumps vary.',
+				'In flies held still by the head, the middle legs extended on average 0.9 ms after a giant fibre fired. Flight began 2.0 ms after the same signal. We lack timings for each step from the eye.',
 		},
 		{
-			label: '小眼和翅膀',
-			labelEn: 'Facets and wings',
-			body: '分格视野用来说明复眼怎样采光。七倍慢放方便观察快速变化。悬停时翅膀平均每秒约拍 218 下，翻面和划动按论文曲线播放。气涡和缺少一根平衡棒后的旋转都是示意。',
+			label: '起跳的慢镜头',
+			labelEn: 'Takeoff in slow motion',
+			body: '身体的移动和转角来自高速摄影。这次蹬地用了约 3.33 毫秒。重心、落脚点和展翅幅度是示意。这里它朝手影的反方向跳，真果蝇也会跳偏。',
 			bodyEn:
-				'The faceted view illustrates spatial sampling. Playback at one seventh speed makes rapid changes visible. In hovering flight the wings beat about 218 times a second. Sweeping and flipping follow published curves. Vortices and the spin with one haltere removed are illustrative.',
+				'The body’s motion and angles follow high-speed film. Push-off took about 3.33 ms in this example. Weight shifts, foot placement and wing opening are illustrative. Here the fly jumps directly away. Real jumps vary.',
+		},
+		{
+			label: '透过复眼看',
+			labelEn: 'Through a compound eye',
+			body: '每一格取一个方向的光。把同一拍放慢七倍，才方便看清哪些格子亮、哪些暗。果蝇觉得这一拍有多慢，我们并不知道。',
+			bodyEn:
+				'Each tile samples light from one direction. Slowing the same swat to one seventh speed lets you see the tiles dim and brighten. We don’t know how slow the swat feels to a fly.',
+		},
+		{
+			label: '空气里的一圈圈',
+			labelEn: 'Loops in the air',
+			body: '悬停时翅膀每秒约拍 218 下，划动和翻面按实测曲线播放。翼尖和后缘卷出气流。涡环的形状和漂移、少一根平衡棒后的旋转都是示意。',
+			bodyEn:
+				'Hovering wings beat about 218 times per second. Their sweep and flip follow measured curves. The air curls off the tips and trailing edges. The drifting loops and the spin after losing a balancing organ, called a haltere, are illustrative.',
 		},
 		{
 			label: '身体模型',

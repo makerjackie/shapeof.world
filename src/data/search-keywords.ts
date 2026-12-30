@@ -29,7 +29,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'equation-wormhole': '公式 方程 物理公式 数学公式 牛顿 爱因斯坦 麦克斯韦 薛定谔 欧拉 微积分 勾股定理 相对论 熵 虫洞 | formula equations physics math Newton Einstein Maxwell Schrödinger Euler calculus Pythagorean theorem relativity entropy wormhole',
   'fluid-sim': '流体 水 漩涡 涡旋 颜料 染料 解压 物理 模拟 | fluid water vortex swirl ink dye relaxing physics simulation',
   flight: '飞机 客机 飞行 起飞 升力 机翼 翅膀 翼型 伯努利 牛顿第三定律 压力差 失速 风洞 尾流 翼尖涡 空气动力学 纸飞机 海鸥 云 物理 初中物理 高中物理 | airplane aeroplane plane airliner flying take-off lift wing airfoil aerofoil Bernoulli Newton third law pressure stall wind tunnel wake turbulence vortex aerodynamics paper plane gull downwash physics',
-  flybody: '果蝇 苍蝇 昆虫 大脑 神经 神经元 脑科学 连接组 动物 生物 | fruit fly drosophila insect brain neurons neuroscience connectome animal biology',
+  flybody: '果蝇 苍蝇 黑腹果蝇 昆虫 复眼 小眼 翅膀 平衡棒 起飞 逃生 大脑 神经 神经元 脑科学 连接组 巨纤维 反应速度 反应时间 动物 生物 | fruit fly flies drosophila melanogaster insect compound eye wings haltere takeoff escape brain neurons neuroscience connectome giant fiber giant fibre reaction time reflex flywire malecns animal biology',
   'follow-the-money': '钱 花钱 收入 工资 利润 税 经济 消费 供应链 人民币 GDP | money spending income wages profit tax economy supply chain GDP',
   'formula-bloom': '函数 三角函数 正弦 参数 水母 数学 数学之美 艺术 | function trigonometry sine parametric jellyfish math art generative',
   'fourth-dimension': '四维 四次元 4D 高维 维度 空间 超立方体 立方体 切面 投影 影子 几何 数学 立体几何 | 4D four dimensions higher dimensions tesseract hypercube cube slice cross section projection shadow geometry math flatland',

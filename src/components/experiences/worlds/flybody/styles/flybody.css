@@ -1,3 +1,8 @@
+/* A restored still can finish in one frame. Release the site poster without
+   painting again just to satisfy a second back-buffer sample. */
+.canvas-loading--poster:has(~ .wk-frame .fly-macro[data-ready='true']) {
+	opacity: 0;
+}
 .wk:has(.fly-macro) {
 	--wk-glass: linear-gradient(125deg, #352017da, #281710e6);
 	--wk-rule: #fff1db40;
@@ -53,8 +58,12 @@
 	font-size: clamp(42px, 5.43cqw, 116px);
 	line-height: 1.15;
 }
+.wk:has(.fly-macro) .wk-explain :is(h2, p) {
+	text-wrap: balance;
+}
 .wk:has(.fly-macro) .wk-title > p {
 	color: #fff6e6;
+	text-wrap: balance;
 }
 .wk:has(.fly-macro) .wk-steps-tab > button {
 	color: #fff3e7;
@@ -64,6 +73,7 @@
 }
 .fly-note {
 	display: block;
+	text-wrap: balance;
 	font-size: 13px;
 	margin-top: 12px;
 	color: #ffdfbb;
@@ -212,40 +222,117 @@
 	width: var(--lift-line);
 	transform: rotate(var(--lift-angle));
 }
+.fly-tap {
+	position: absolute;
+	left: var(--hint-x);
+	top: calc(var(--hint-y) - max(0px, 16px - 1.3cqw));
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+	width: clamp(29px, 2.75cqw, 48px);
+	aspect-ratio: 1;
+	border: 1px solid #fff4dba6;
+	color: #fff6e2;
+	border-radius: 50%;
+	background: #43200863;
+	box-shadow: 0 1px 7px #4c170a6b;
+}
+.fly-tap svg {
+	position: absolute;
+	inset: 16%;
+	width: 68%;
+	height: 68%;
+}
+.fly-tap::after {
+	content: '';
+	position: absolute;
+	inset: -1px;
+	border: 1px solid #ffedcb;
+	border-radius: 50%;
+	opacity: 0;
+}
+@keyframes fly-tap {
+	from { transform: scale(0.82); opacity: 0.95; }
+	to { transform: scale(2.15); opacity: 0; }
+}
+.wk:has(.fly-macro[data-trial='done']) .wk-title {
+	text-shadow: 0 1px 4px #230e09a6, 0 0 14px #311008ab;
+}
+.wk:has(.fly-macro[data-trial='done'])::before {
+	background:
+		radial-gradient(ellipse 37% 48% at 14% 28%, #1a0c07b3, transparent),
+		linear-gradient(to right, #210e0878, transparent 45%),
+		linear-gradient(#180f0a85, transparent 15%, transparent 75%, #210b088e);
+}
 .fly-times {
-	margin-top: 20px;
+	margin-top: 18px;
 	max-width: 100%;
-	width: min(25cqw, 330px);
-	font-size: 16px;
+	width: min(27.8cqw, 396px);
+	font-size: 17px;
 }
 .fly-times > div {
 	display: flex;
-	align-items: center;
+	align-items: baseline;
 	justify-content: space-between;
 	gap: 7px;
 }
 .fly-times strong {
-	font-weight: 590;
+	font-size: clamp(24px, 2.12cqw, 36px);
+	font-weight: 630;
+	line-height: 1.24;
+	letter-spacing: -.025em;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
 .fly-times .fly-track {
-	border-left: 1px solid #fff1eaa1;
-	display: flex;
+	border-left: 1.5px solid #fff7dbcf;
 	align-items: start;
 	flex-direction: column;
-	gap: 8px;
-	margin: 9px 0;
+	gap: 12px;
+	margin: 7px 0;
+	padding: 3px 0;
 }
 .fly-track i {
-	height: 5px;
-	border-radius: 0 10px 10px 0;
-	background: #fff9eb;
+	height: 8px;
+	min-width: 1px;
+	border-radius: 0 8px 8px 0;
+	background: #ffb060;
+	transform-origin: left center;
+	box-shadow: 0 2px 7px #4515095c;
 }
 .fly-track i + i {
-	background: #ffb060;
+	background: #fff9eb;
 }
-.fly-times > div:last-child {
-	color: #ffbe7c;
+.fly-quick {
+	color: #ffc27f;
+}
+@keyframes fly-run {
+	from { transform: scaleX(0); }
+	to { transform: scaleX(1); }
+}
+@keyframes fly-label {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root:not([data-app-reduced-motion='true']) {
+		.fly-tap::after {
+			animation: fly-tap 0.88s ease-out 0.32s 2;
+		}
+		.fly-times[data-shared='false'] {
+			.fly-track i:first-child {
+				animation: fly-run 0.095s linear 0.12s both;
+			}
+			.fly-track i + i {
+				animation: fly-run 0.97s cubic-bezier(.26, .29, .45, 1) 0.38s both;
+			}
+			.fly-quick strong {
+				animation: fly-label 0.18s ease-out 0.15s backwards;
+			}
+			.fly-best strong {
+				animation: fly-label 0.24s ease-out 1.13s backwards;
+			}
+		}
+	}
 }
 .fly-trials {
 	display: flex;
@@ -266,10 +353,20 @@
 	.wk:has(.fly-macro[data-view='signal'])::before {
 		background: linear-gradient(#180806d0, transparent 40%, transparent 74%, #1c0a0d8a);
 	}
+	.wk:has(.fly-macro[data-trial='done'])::before {
+		background: linear-gradient(#21100be0, #271406b8 25%, transparent 47%, transparent 73%, #260e0b91);
+	}
 	.fly-times {
 		margin-top: 8px;
-		width: min(72cqw, 315px);
-		font-size: 14px;
+		width: min(78cqw, 368px);
+		font-size: 15px;
+	}
+	.fly-times .fly-track {
+		margin: 4px 0;
+		gap: 9px;
+	}
+	.fly-times strong {
+		font-size: clamp(21px, 5.8cqw, 28px);
 	}
 	.wk:has(.fly-macro) .wk-actions {
 		margin-top: 9px;
@@ -286,13 +383,25 @@
 		font-size: 13px;
 		min-height: 35px;
 	}
+	.wk:has(.fly-macro[data-trial='done'])::before {
+		background:
+			linear-gradient(to right, #200e09cd, #271308b0 25%, transparent 41%),
+			linear-gradient(#180f0a85, transparent 17%, transparent 75%, #210b088e);
+	}
 	.fly-times {
 		margin-top: 7px;
 		font-size: 13px;
+		width: 29cqw;
+	}
+	.fly-times strong {
+		font-size: 18px;
 	}
 	.fly-times .fly-track {
-		margin: 6px 0;
-		gap: 5px;
+		margin: 3px 0;
+		gap: 6px;
+	}
+	.fly-track i {
+		height: 6px;
 	}
 	.wk:has(.fly-macro) .wk-transport {
 		width: min(360px, 48cqw);
@@ -353,12 +462,45 @@
 		width: min(906px, 100cqw - 192px);
 	}
 }
-@container (max-width: 720px) and (orientation:portrait) {
+@container (min-width: 900px) and (max-width: 1100px) and (min-height: 511px) and (min-aspect-ratio: 9/10) {
+	.wk:has(.fly-macro) .wk-steps:has([data-leave]) .wk-steps-tab > button {
+		padding-inline: 3px;
+		gap: 4px;
+	}
+}
+@container (max-aspect-ratio: 9/10) or ((max-width: 720px) and (orientation: portrait)) {
+	.wk:has(.fly-macro) .wk-steps {
+		width: min(94cqw, 670px);
+	}
 	.wk:has(.fly-macro) .wk-steps-tab > button {
 		padding-inline: 2px;
 	}
 	.wk:has(.fly-macro) .wk-steps-tab > button:lang(en) {
 		padding-inline: 5px;
+	}
+}
+/* Leave two complete chapter targets beside the wider final action. */
+@container (max-width: 440px) and (orientation:portrait) {
+	.wk:has(.fly-macro) .wk-next[data-leave] {
+		width: clamp(124px, 94cqw - 177px, 204px);
+		padding-inline: 5px 8px;
+		gap: 4px;
+	}
+}
+@container (max-width: 384px) and (orientation:portrait) {
+	.wk:has(.fly-macro) .wk-next[data-leave]:lang(en) {
+		padding-inline: 10px 7px;
+	}
+	.wk:has(.fly-macro) .wk-next[data-leave]:lang(en) img {
+		display: none;
+	}
+}
+@container (max-width: 344px) and (orientation:portrait) {
+	.wk:has(.fly-macro) .wk-next[data-leave] svg {
+		display: none;
+	}
+	.wk:has(.fly-macro) .wk-next[data-leave] span {
+		font-size: 13px;
 	}
 }
 @container (max-height:510px) and (orientation:landscape) {
@@ -369,6 +511,14 @@
 	.wk:has(.fly-macro) .wk-steps-tab > button {
 		padding-inline: 3px;
 		gap: 4px;
+	}
+	.wk:has(.fly-macro) .wk-next[data-leave] {
+		width: min(168px, 32cqw);
+		padding-inline: 4px 6px;
+		gap: 4px;
+	}
+	.wk:has(.fly-macro) .wk-next[data-leave] span {
+		font-size: 13px;
 	}
 }
 @container (max-height:510px) and (max-width:804px) and (orientation:landscape) {

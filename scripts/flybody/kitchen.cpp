@@ -2,9 +2,12 @@
 // clang++ -std=c++17 -O3 scripts/flybody/kitchen.cpp -o out/kitchen && out/kitchen > out/kitchen.ppm
 // cwebp -quiet -q 90 out/kitchen.ppm -o src/components/experiences/worlds/flybody/art/kitchen.webp
 // out/kitchen room > out/window.ppm && cwebp -quiet -q 87 out/window.ppm -o src/components/experiences/worlds/flybody/art/window.webp
+// out/kitchen soft portrait > out/sill.ppm && cwebp -quiet -q 90 out/sill.ppm -o src/components/experiences/worlds/flybody/art/sill.webp
+// out/kitchen room portrait > out/garden.ppm && cwebp -quiet -q 87 out/garden.ppm -o src/components/experiences/worlds/flybody/art/garden.webp
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <thread>
 #include <vector>
 using namespace std;
@@ -53,10 +56,10 @@ V garden(double x,double z) {
   V env = mix(leaf,daylight,sky) + light*(a>.728 ? 9.5 : 0);
   return env*(.26+.93*exp(-sq((x+2)/3.96)-sq((z-3.8)/3.7)));
 }
-V sample(V eye,V dir) {
+V sample(V eye,V dir,bool portrait) {
   V rear = eye+dir*((11-eye.y)/dir.y);
   double d=sphere(eye,dir,fruit,radius);
-  if(d>0 && (dir.z>=0. || d<(.319-eye.z)/dir.z)) {
+  if(!portrait && d>0 && (dir.z>=0. || d<(.319-eye.z)/dir.z)) {
     V p = eye+dir*d;
     double h = dot(p-fruit,cut);
     if(h<0) {
@@ -99,7 +102,7 @@ V sample(V eye,V dir) {
   // A striped, folded linen tea towel and its low contact shadow.
   V t=eye+dir*((.77-eye.z)/dir.z);
   double s=t.y-.18*t.x, edge=s-2.06-.14*cos(t.x*2.6), u=t.x-.04*t.y;
-  if (u>1.24&&t.y<9.) {
+  if (!portrait && u>1.24&&t.y<9.) {
     // A returning fold and two woven stripes along the hanging edge.
     double hem=t.y-.315*t.x+.495+.27*cos(2.7*t.x);
     if(hem>0 && u>1.35+.26*cos(t.y*2.47)) {
@@ -110,7 +113,7 @@ V sample(V eye,V dir) {
       return flax*(fold*rough*shadow*(.43+.48*sat(4.-u)));
     }
   }
-  if (edge>0&&u<1.52+.14*cos(s*2)&&s<7.8&&t.y<10) {
+  if (!portrait && edge>0&&u<1.52+.14*cos(s*2)&&s<7.8&&t.y<10) {
     double weft=cos(s*220)*cos(u*202);
     double fold=.28+.17*cos(8*s+sin(1.2*u))+.55*sat(edge*2);
     V yarn=(edge<.064||abs(u-.65)<.071||abs(u-.3)<.092||abs(edge-.55)<.15) ? V{.46,.038,.018}:V{.656,.562,.429};
@@ -130,6 +133,9 @@ V sample(V eye,V dir) {
   beam*=.39+.61*sat((distance-radius+penumbra)/(2*penumbra));
   double ambient=.12+.88*sat((hypot(x-fruit.x,y-fruit.y)-.59)*.63);
   V board = mix({.14,.058,.023},{.48,.219,.072},grain)*(beam*ambient);
+  // On a narrow crop the partial knife and folded cloth become two bars.
+  // Leave the lit board uninterrupted below the window.
+  if(portrait) return mix({.147,.063,.027},{.454,.205,.076},grain)*(.24+.67*sat((y-x*.29+2)*.55));
   if((s>2.016&&u<1.68)||(u>1.35&&t.y-.315*t.x+.86+.27*cos(2.7*t.x)>0))board=board*.25;
   // Steel blade with a ground bevel, polished rivets and a pearwood handle.
   t=eye+dir*((.399-eye.z)/dir.z);
@@ -151,20 +157,20 @@ V sample(V eye,V dir) {
   return board;
 }
 int main(int argc, char** argv){
-  bool clear=argc>1;
-  const int w=1280,h=800,k=clear?16:480;
+  const bool clear=argc>1 && string(argv[1])=="room", portrait=argc>2;
+  const int w=portrait?800:1280,h=800,k=clear?16:480;
   vector<unsigned char> img(w*h*3);
   vector<thread> pool;
   for(int worker=0;worker<4;worker++)pool.emplace_back([&,worker]{
     for(int j=worker;j<h;j+=4)for(int i=0;i<w;i++){
-      V pixel{}, eye{0,-12,2.45}, dir{(i+.5-w*.5)/w*(clear?1.19:1.),1.,(h*.5-j-.5)/w*(clear?1.19:1.)-(clear?.128:.164)};
+      V pixel{}, eye{0,-12,2.45}, dir{(i+.5-w*.5)/1280*(clear?1.19:1.),1.,(h*.5-j-.5)/1280*(clear?1.19:1.)-(clear?.128:.164)};
       const double spin=rand2(i,j)*6.283185;
       for(int n=0;n<k;n++){
         double a=2.39996323*n+spin, r=(clear?.009:.145)*sqrt((n+.5)/k);
         V lens{cos(a)*r,0,sin(a)*r};
         // A little less defocus on the far cheek than on the window.
         double focus=.148-.053*sat((-dir.x-.11)*13.)*sat((dir.z+.22)*10.);
-        pixel=pixel+sample(eye+lens,dir-lens*focus);
+        pixel=pixel+sample(eye+lens,dir-lens*focus,portrait);
       }
       int at=(j*w+i)*3;
       for(double f:{pixel.x,pixel.y,pixel.z}) {

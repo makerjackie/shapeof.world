@@ -2,10 +2,6 @@
 export const SCENES = ['peach', 'eyes', 'leap', 'wings', 'brain', 'signal', 'dodge'] as const
 export type View = (typeof SCENES)[number]
 
-export function initialScene(shared: Record<string, string>): View {
-	// Only accept the key of this edition. In particular the old atlas and replay arrive on the peach.
-	return SCENES.find((id) => id === shared.macro) ?? 'peach'
-}
 export const RAD = Math.PI / 180
 export const SLOW = 300
 export const PUSH_MS = 3.33
@@ -127,9 +123,11 @@ export function slowdown(value: number) {
 }
 export const EYE_SWEEP_SECONDS = 0.365
 export const EYE_SLOW = 7
+const FACET_INTERVALS = 17
+export const FACET_STEP = (EYE_SWEEP_SECONDS * EYE_SLOW) / FACET_INTERVALS
 export function palmPosition(seconds: number, fly: boolean) {
 	const u = clamp(seconds / (EYE_SWEEP_SECONDS * (fly ? EYE_SLOW : 1)))
-	const instant = fly ? Math.floor(u * 17) / 17 : u
+	const instant = fly ? Math.floor(u * FACET_INTERVALS) / FACET_INTERVALS : u
 	return ease(0, 1, instant)
 }
 

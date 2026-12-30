@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Part } from './assets'
 import { insectMaterials, Kind } from './cuticle'
 import { eyeBristles } from './eye'
-import { makeWake, stroke } from './wake'
+import { EXPOSURE_HZ, makeWake, stroke, trailingEdge } from './wake'
 import { bristles, generator } from './hairs'
 import type { Light } from './light'
 import { DOWNSTROKE_MS, ease, jump, mix, prepare, PUSH_MS, RAD, START_MS, wingPhase, type Direction } from './model'
@@ -134,7 +134,8 @@ function wing(parts: Part[], materials: ReturnType<typeof insectMaterials>) {
 		mount.add(pair[i])
 		wings.add(mount)
 	}
-	const wake = makeWake(hinge, tip)
+	const membrane = parts.find((part) => part.name.endsWith('membrane'))!.geometry
+	const wake = makeWake(hinge, tip, trailingEdge(membrane.getAttribute('position'), hinge))
 	root.parent!.add(wake.mesh)
 	return {
 		wings,
@@ -149,7 +150,7 @@ function wing(parts: Part[], materials: ReturnType<typeof insectMaterials>) {
 			pair.forEach((side, i) => {
 				const resting = 0.066 + i * 0.072 + idle * 0.026 + lift * 0.136
 				const spread = 1.399 - idle * 0.029 - lift * 0.109
-				side.visible = (hover?.hz ?? 0) < 15
+				side.visible = (hover?.hz ?? 0) < EXPOSURE_HZ
 				const q = stroke(phase, deploy, resting, spread, 0.305 - i * 0.206)
 				side.quaternion.copy(q)
 			})
@@ -342,7 +343,7 @@ export function buildFly(parts: Part[], light: Light) {
 			clubMesh.position.copy(club.at)
 			clubMesh.position.z *= sign
 			clubMesh.position.addScaledVector(vec(0.25, 0.45, 0.71), remove)
-			const beat = hover && hover.hz < 15 ? -Math.cos(hover.phase * Math.PI * 2) * 0.8 * hover.amount : 0
+			const beat = hover && hover.hz < EXPOSURE_HZ ? -Math.cos(hover.phase * Math.PI * 2) * 0.8 * hover.amount : 0
 			clubMesh.rotation.z = beat
 		})
 		const q = new T.Quaternion().setFromEuler(new T.Euler(0, 4 * RAD * twitch, 7 * RAD * twitch))

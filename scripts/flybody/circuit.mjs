@@ -115,6 +115,19 @@ for (const id of ids) {
 }
 const paths = rows.map((r) => r.ids)
 const header = Buffer.from(JSON.stringify({ paths, index }) + '\n')
-const bytes = gzipSync(Buffer.concat([header, Buffer.from(new Uint16Array(data).buffer)]), { level: 9 })
+// Store the five columns separately so gzip sees mostly small, repeated
+// differences. The parent offset and trunk flag stay intact. Coordinates
+// and the front's arrival time are exact modulo 2^16.
+const n = data.length / 5
+const columns = new Uint16Array(data.length)
+for (let i = 0; i < n; i++) {
+	const offset = i * 5
+	const back = data[offset + 3] & 32767
+	for (let j = 0; j < 5; j++) {
+		const base = back && j !== 3 ? data[offset - 5 * back + j] : 0
+		columns[j * n + i] = data[offset + j] - base
+	}
+}
+const bytes = gzipSync(Buffer.concat([header, Buffer.from(columns.buffer)]), { level: 9 })
 await writeFile('src/components/experiences/worlds/flybody/art/circuit.bin', bytes)
 console.log({ cells: ids.length, nodes: data.length / 5, bytes: bytes.length })

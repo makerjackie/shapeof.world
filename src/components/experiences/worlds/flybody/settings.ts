@@ -1,5 +1,5 @@
 import { readNumber, readBoolean, readOption, readPattern, type ShareState } from '~/lib/share-state'
-import { initialScene, type Trial, type View } from './model'
+import { SCENES, type Trial, type View } from './model'
 
 export type Sight = 'fly' | 'human'
 // The hit point is only needed as the pulse leaves a clicked facet.
@@ -21,29 +21,29 @@ export type Settings = {
 	spot: Spot | null
 }
 export function restore(source: Record<string, string>): Settings {
-	const view = initialScene(source)
-	if (view !== source.macro) source = {}
+	// A legacy atlas, replay or invalid chapter brings no valid parameters.
+	const chapter = readOption<View | ''>(source, 'macro', SCENES, '')
+	if (!chapter) source = {}
+	const view = chapter || 'peach'
 	const range = (name: string, def = 0, min = -1, max = 1) => readNumber(source, name, def, { min, max })
 	const held = view === 'wings' ? range('phase', -1, 0, 1) : -1
 	const missing = view === 'wings' && readBoolean(source, 'missing', false)
-	const angle = view === 'leap' && source.angle ? range('angle', 0, -Math.PI, Math.PI) : null
-	const spot: Spot | null =
-		view === 'signal' && (source.eye === '1' || source.eye === '-1')
-			? { side: source.eye === '1' ? 1 : -1, x: range('x'), y: range('y') }
-			: null
+	const angle = view === 'leap' ? range('angle', NaN, -Math.PI, Math.PI) : NaN
+	const eye = view === 'signal' ? readOption(source, 'eye', ['1', '-1'], '') : ''
+	const spot: Spot | null = eye ? { side: eye === '1' ? 1 : -1, x: range('x'), y: range('y') } : null
 	return {
 		view,
 		swatted: view === 'peach' && readBoolean(source, 'swat', false),
 		held: held < 0 ? null : held,
 		result: view === 'dodge' ? Number(readPattern(source, 'best', /^[1-9]\d{0,5}$/, '')) || null : null,
-		sight: view === 'eyes' ? readOption(source, 'sight', ['fly', 'human'], 'fly') : 'fly',
+		sight: view === 'eyes' ? readOption(source, 'sight', ['fly', 'human'], 'human') : 'human',
 		speed: view === 'wings' ? Math.round(range('speed', 12, 0, 100)) : 12,
 		missing,
 		spin: held >= 0 && missing ? range('spin', 1.04, -Math.PI, Math.PI) : 0,
 		zoom: ['peach', 'leap', 'brain'].includes(view) ? range('zoom', 1, 1, view === 'brain' ? 2.5 : 3.8) : 1,
 		turn: view === 'brain' ? range('turn', 0, -Math.PI * 2, Math.PI * 2) : 0,
 		tilt: view === 'brain' ? range('tilt', 0, -0.96, 0.96) : 0,
-		angle,
+		angle: Number.isFinite(angle) ? angle : null,
 		spot,
 	}
 }

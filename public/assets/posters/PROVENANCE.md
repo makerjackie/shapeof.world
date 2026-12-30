@@ -104,16 +104,16 @@ source record in `DATA_SOURCES.md`, not the poster itself.
 - Transformation: the mature free-exploration tableau was captured locally at
   2560 × 1600, then resized and editorially cropped into the dedicated desktop,
   mobile, and catalogue derivatives. No tube geometry was added in post.
-## flybody opening captures · 30 December 2026
+## flybody opening captures · 31 December 2026
 
-The live WebGL scene was captured without text or controls in desktop and portrait compositions. The catalogue and social images are crops and resizes of the desktop view. Peach, kitchen, optical effects, materials and animation were made for Shape of the World. The body retains the Apache-2.0 terms of HHMI Janelia Research Campus and Google DeepMind's flybody. See the [modification notice](../worlds/flybody/SOURCES.md). These images show a model on a peach.
+The live WebGL scene was captured without text or controls in desktop and portrait compositions. The desktop and portrait frames were rendered at 3200 × 2000 and 1170 × 2532. The 2560 × 1600 master preserves the desktop framing during loading. Catalogue thumbnails and the social card are crops of that master. Peach, kitchen, optical effects, materials and animation were made for Shape of the World. The body retains the Apache-2.0 terms of HHMI Janelia Research Campus and Google DeepMind's flybody. See the [modification notice](../worlds/flybody/SOURCES.md). These images show a model on a peach.
 
-- `flybody.webp` · SHA-256 `11244629b898c8d83a7620842c6aad5c6d460cfc2197f041e081a2c5fc071509`
-- `desktop/flybody.webp` · SHA-256 `8defd9353e40351292fb58f5ef892a0a0f6dd0918cf7edbeb368b6cf50e58e53`
-- `mobile/flybody.webp` · SHA-256 `a0d55de1942bedc604f4343f2547054d941710d21173b82b6fbcca97bfdfed0b`
-- `thumb/flybody.webp` · SHA-256 `f0b3b6139ce0b1f58c123e4816420b97fd67a392699cbfe0337a43a74beeffa6`
-- `orb/flybody.webp` · SHA-256 `b46f1f6d79b3b5086dec07496594ef123717f9ff9a5f1ec188bc7e4ea1a720b3`
-- `social/flybody.jpg` · SHA-256 `32622d2058468ff6f8a18580db73d0db394e22601e6fc3b879960a589bf530c9`
+- `flybody.webp` · SHA-256 `436e2ec4d2e974ec1057ab818076d87279eb4c036a68da951a59e7ddc1b74181`
+- `desktop/flybody.webp` · SHA-256 `3e8cffcc17399e42ae56c3b00c79f6924a9bfcacc2cab38df8a5581fea760237`
+- `mobile/flybody.webp` · SHA-256 `9f40ea348546371562ea84e62a3d25c749e6676c4571aa3ba284b8db796be598`
+- `thumb/flybody.webp` · SHA-256 `82a22cccd8a8eef4f44fcb09e4ca442cd68f76ba6c553221b1b6ef3fd6441da5`
+- `orb/flybody.webp` · SHA-256 `3e3f107985df370ee8a33b9511db30d8bacba2941815f6077efa00c45b63c038`
+- `social/flybody.jpg` · SHA-256 `042991feb0df5f8923223d201b7f5d9908f748de4e790b46175b20ac3ac5a195`
 
 ## Solar System Simulator renderer captures — 13 September 2026
 

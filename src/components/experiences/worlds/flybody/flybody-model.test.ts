@@ -13,7 +13,6 @@ import {
 	CRUISE_HZ,
 	DOWNSTROKE_MS,
 	FIRST_HZ,
-	initialScene,
 	jump,
 	prepare,
 	PUSH_MS,
@@ -25,6 +24,7 @@ import {
 	wingAngles,
 	wingPhase,
 } from './model'
+import { restore } from './settings'
 import { contactHeight, peach } from './peach'
 
 const packed = (name: string) => readFileSync(new URL('./art/' + name + '.bin', import.meta.url))
@@ -92,10 +92,10 @@ describe('fruit fly takeoff', () => {
 			{ journey: 'flybody-journey', view: 'body', t: '115' },
 			{ macro: 'atlas' },
 		]) {
-			expect(initialScene(link as Record<string, string>)).toBe('peach')
+			expect(restore(link as Record<string, string>).view).toBe('peach')
 		}
-		expect(initialScene({ macro: 'leap' })).toBe('leap')
-		expect(initialScene({ macro: 'brain' })).toBe('brain')
+		expect(restore({ macro: 'leap' }).view).toBe('leap')
+		expect(restore({ macro: 'brain' }).view).toBe('brain')
 	})
 })
 

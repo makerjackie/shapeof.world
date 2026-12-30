@@ -1900,8 +1900,37 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "rocket-landing",
+    "id": "flybody",
     "index": "66",
+    "poster": "/assets/posters/flybody.webp",
+    "posterMobile": "/assets/posters/mobile/flybody.webp",
+    "posterDesktop": "/assets/posters/desktop/flybody.webp",
+    "title": "果蝇怎么躲开你的手？",
+    "posterTitle": "果蝇的逃生术",
+    "posterHook": "手还没落下，它怎么就飞了？",
+    "question": "为什么总是拍不着果蝇？",
+    "topicLabel": "果蝇的逃生反应",
+    "translations": {
+      "en": {
+        "title": "How Does a Fruit Fly Dodge Your Hand?",
+        "posterTitle": "A Fruit Fly’s Escape",
+        "posterHook": "How does it take off before your hand lands?",
+        "question": "Why is a fruit fly so hard to swat?",
+        "topicLabel": "How fruit flies escape"
+      }
+    },
+    "primaryCategoryId": "life-body",
+    "renderer": "flybody",
+    "runtime": "scene-3d",
+    "difficulty": "intro",
+    "duration": 75,
+    "evidence": "modeled",
+    "accent": "#ffaf64",
+    "posterPosition": "63% 49%"
+  },
+  {
+    "id": "rocket-landing",
+    "index": "67",
     "poster": "/assets/posters/rocket-landing.webp",
     "posterMobile": "/assets/posters/mobile/rocket-landing.webp",
     "posterDesktop": "/assets/posters/desktop/rocket-landing.webp",
@@ -1930,7 +1959,7 @@
   },
   {
     "id": "scale-of-everything",
-    "index": "67",
+    "index": "68",
     "poster": "/assets/posters/scale-of-everything.webp",
     "posterMobile": "/assets/posters/mobile/scale-of-everything.webp",
     "posterDesktop": "/assets/posters/desktop/scale-of-everything.webp",
@@ -1963,7 +1992,7 @@
   },
   {
     "id": "tidal-disruption",
-    "index": "68",
+    "index": "69",
     "poster": "/assets/posters/tidal-disruption.webp",
     "posterMobile": "/assets/posters/mobile/tidal-disruption.webp",
     "posterDesktop": "/assets/posters/desktop/tidal-disruption.webp",
@@ -1995,7 +2024,7 @@
   },
   {
     "id": "turbofan-engine",
-    "index": "69",
+    "index": "70",
     "poster": "/assets/posters/turbofan-engine.webp",
     "posterMobile": "/assets/posters/mobile/turbofan-engine.webp",
     "posterDesktop": "/assets/posters/desktop/turbofan-engine.webp",
@@ -2024,7 +2053,7 @@
   },
   {
     "id": "volcano",
-    "index": "70",
+    "index": "71",
     "poster": "/assets/posters/volcano.webp",
     "posterMobile": "/assets/posters/mobile/volcano.webp",
     "posterDesktop": "/assets/posters/desktop/volcano.webp",
@@ -2053,7 +2082,7 @@
   },
   {
     "id": "airport",
-    "index": "71",
+    "index": "72",
     "poster": "/assets/posters/airport.webp",
     "posterMobile": "/assets/posters/mobile/airport.webp",
     "posterDesktop": "/assets/posters/desktop/airport.webp",
@@ -2082,7 +2111,7 @@
   },
   {
     "id": "car-teardown",
-    "index": "72",
+    "index": "73",
     "poster": "/assets/posters/car-teardown.webp",
     "posterMobile": "/assets/posters/mobile/car-teardown.webp",
     "posterDesktop": "/assets/posters/desktop/car-teardown.webp",
@@ -2111,7 +2140,7 @@
   },
   {
     "id": "city-cutaway",
-    "index": "73",
+    "index": "74",
     "poster": "/assets/posters/city-cutaway.webp",
     "posterMobile": "/assets/posters/mobile/city-cutaway.webp",
     "posterDesktop": "/assets/posters/desktop/city-cutaway.webp",
@@ -2140,7 +2169,7 @@
   },
   {
     "id": "digestion",
-    "index": "74",
+    "index": "75",
     "poster": "/assets/posters/digestion.webp",
     "posterMobile": "/assets/posters/mobile/digestion.webp",
     "posterDesktop": "/assets/posters/desktop/digestion.webp",
@@ -2169,7 +2198,7 @@
   },
   {
     "id": "electric-car",
-    "index": "75",
+    "index": "76",
     "poster": "/assets/posters/electric-car.webp",
     "posterMobile": "/assets/posters/mobile/electric-car.webp",
     "posterDesktop": "/assets/posters/desktop/electric-car.webp",
@@ -2198,7 +2227,7 @@
   },
   {
     "id": "hospital",
-    "index": "76",
+    "index": "77",
     "poster": "/assets/posters/hospital.webp",
     "posterMobile": "/assets/posters/mobile/hospital.webp",
     "posterDesktop": "/assets/posters/desktop/hospital.webp",
@@ -2227,7 +2256,7 @@
   },
   {
     "id": "inside-a-neighborhood",
-    "index": "77",
+    "index": "78",
     "poster": "/assets/posters/inside-a-neighborhood.webp",
     "posterMobile": "/assets/posters/mobile/inside-a-neighborhood.webp",
     "posterDesktop": "/assets/posters/desktop/inside-a-neighborhood.webp",
@@ -2256,7 +2285,7 @@
   },
   {
     "id": "supermarket",
-    "index": "78",
+    "index": "79",
     "poster": "/assets/posters/supermarket.webp",
     "posterMobile": "/assets/posters/mobile/supermarket.webp",
     "posterDesktop": "/assets/posters/desktop/supermarket.webp",
@@ -2285,7 +2314,7 @@
   },
   {
     "id": "teeth",
-    "index": "79",
+    "index": "80",
     "poster": "/assets/posters/teeth.webp",
     "posterMobile": "/assets/posters/mobile/teeth.webp",
     "posterDesktop": "/assets/posters/desktop/teeth.webp",
@@ -2314,7 +2343,7 @@
   },
   {
     "id": "bianzhong",
-    "index": "80",
+    "index": "81",
     "poster": "/assets/posters/bianzhong.webp",
     "posterMobile": "/assets/posters/mobile/bianzhong.webp",
     "posterDesktop": "/assets/posters/desktop/bianzhong.webp",
@@ -2343,7 +2372,7 @@
   },
   {
     "id": "deep-dive",
-    "index": "81",
+    "index": "82",
     "poster": "/assets/posters/deep-dive.webp",
     "posterMobile": "/assets/posters/mobile/deep-dive.webp",
     "posterDesktop": "/assets/posters/desktop/deep-dive.webp",
@@ -2372,7 +2401,7 @@
   },
   {
     "id": "dougong",
-    "index": "82",
+    "index": "83",
     "poster": "/assets/posters/dougong.webp",
     "posterMobile": "/assets/posters/mobile/dougong.webp",
     "posterDesktop": "/assets/posters/desktop/dougong.webp",
@@ -2401,7 +2430,7 @@
   },
   {
     "id": "ear",
-    "index": "83",
+    "index": "84",
     "poster": "/assets/posters/ear.webp",
     "posterMobile": "/assets/posters/mobile/ear.webp",
     "posterDesktop": "/assets/posters/desktop/ear.webp",
@@ -2430,7 +2459,7 @@
   },
   {
     "id": "lock",
-    "index": "84",
+    "index": "85",
     "poster": "/assets/posters/lock.webp",
     "posterMobile": "/assets/posters/mobile/lock.webp",
     "posterDesktop": "/assets/posters/desktop/lock.webp",
@@ -2459,7 +2488,7 @@
   },
   {
     "id": "night-sky",
-    "index": "85",
+    "index": "86",
     "poster": "/assets/posters/night-sky.webp",
     "posterMobile": "/assets/posters/mobile/night-sky.webp",
     "posterDesktop": "/assets/posters/desktop/night-sky.webp",
@@ -2488,7 +2517,7 @@
   },
   {
     "id": "sewing-machine",
-    "index": "86",
+    "index": "87",
     "poster": "/assets/posters/sewing-machine.webp",
     "posterMobile": "/assets/posters/mobile/sewing-machine.webp",
     "posterDesktop": "/assets/posters/desktop/sewing-machine.webp",
@@ -2517,7 +2546,7 @@
   },
   {
     "id": "webb-telescope",
-    "index": "87",
+    "index": "88",
     "poster": "/assets/posters/webb-telescope.webp",
     "posterMobile": "/assets/posters/mobile/webb-telescope.webp",
     "posterDesktop": "/assets/posters/desktop/webb-telescope.webp",

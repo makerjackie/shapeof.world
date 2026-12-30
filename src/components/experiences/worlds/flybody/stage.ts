@@ -25,6 +25,7 @@ import {
 	CRUISE_HZ,
 	slowdown,
 	palmPosition,
+	FACET_STEP,
 	FLASH_AT,
 	LEG_AT,
 	LIFT_AT,
@@ -92,6 +93,7 @@ export class Stage {
 	private prior = { turn: 0, tilt: 0, zoom: 1 }
 	private gesture: { id: number; x: number; y: number; at: number } | null = null
 	private handDelay = 0
+	private swatPoint?: T.Vector2
 	private contacts = new Map<number, T.Vector2>()
 	private pinch?: { span: number; zoom: number }
 	private move: 'none' | 'swat' | 'prepare' | 'jump' | 'rest' | 'dodge' = 'none'
@@ -106,12 +108,12 @@ export class Stage {
 	private landed = false
 	private kicked = false
 	private struck = false
-	private phase = 0.202
+	private phase = 0.054
 	private spin = 0
 	private detached = 0
 	private flapping = !this.calm
 	private eyeStart: number | null = null
-	private facets = 1
+	private facets = 0
 	private cueTime = 0
 	private readonly reaction: Reaction
 	private triggered: number | null = null
@@ -278,6 +280,7 @@ export class Stage {
 		this.reaction.reset()
 		this.resetPose(0.69)
 		this.clearGesture()
+		this.swatPoint = undefined
 		this.move = 'none'
 		this.from = { ...this.image }
 		this.transition = 0
@@ -299,7 +302,7 @@ export class Stage {
 		this.flapping = !this.calm
 		this.events.beat(this.flapping)
 		if (view === 'eyes') {
-			this.facets = 1
+			this.facets = 0
 			this.lens.loadWindow()
 		}
 		if (this.neural) this.fetchBrain()
@@ -315,6 +318,12 @@ export class Stage {
 		const dy = (((y - r.top) / r.height - (1 - centre.y) / 2) * r.height) / r.width
 		this.direction = away(dx, dy * 0.8, this.azimuth)
 		this.invalidate()
+	}
+	private followPointer(x: number, y: number) {
+		const r = this.canvas.getBoundingClientRect()
+		this.swatPoint ??= new T.Vector2()
+		this.swatPoint.set(clamp((x - r.left) / r.width), 1 - clamp((y - r.top) / r.height))
+		if (this.move !== 'swat' || this.now - this.began < LAUNCH_SECONDS) this.aim(x, y)
 	}
 	private get zoomable() {
 		return this.view === 'peach' || this.view === 'brain' || this.view === 'leap'
@@ -338,9 +347,11 @@ export class Stage {
 		window.clearTimeout(this.handDelay)
 		this.handDelay = 0
 		if (!this.gesture) return
-		this.aim(this.gesture.x, this.gesture.y)
-		if (this.view === 'peach') this.demonstrate()
-		else if (this.view === 'leap') {
+		if (this.view === 'peach') {
+			this.followPointer(this.gesture.x, this.gesture.y)
+			this.demonstrate()
+		} else if (this.view === 'leap') {
+			this.aim(this.gesture.x, this.gesture.y)
 			this.resetPose(0.35)
 			this.move = 'prepare'
 			this.began = this.now
@@ -423,6 +434,10 @@ export class Stage {
 				tilt: T.MathUtils.clamp(this.values.tilt + ((e.clientY - g.y) * 2.4) / this.height, -0.96, 0.96),
 			})
 			g.y = e.clientY
+		} else if (this.view === 'peach') {
+			g.x = e.clientX
+			g.y = e.clientY
+			if (this.move === 'swat' && !this.struck) this.followPointer(g.x, g.y)
 		} else if (this.view === 'leap') {
 			if (this.handDelay) this.beginHand()
 			this.aim(e.clientX, e.clientY)
@@ -431,6 +446,7 @@ export class Stage {
 	private up = (e: PointerEvent) => {
 		if (this.pinch && this.contacts.has(e.pointerId)) return this.clearGesture()
 		if (this.gesture?.id !== e.pointerId) return
+		if (this.view === 'peach') this.drag(e)
 		if (this.handDelay) this.beginHand()
 		if (this.view === 'leap') this.demonstrate()
 		this.clearGesture()
@@ -641,6 +657,10 @@ export class Stage {
 			case 'dodge':
 				return this.press()
 		}
+		if (this.view === 'peach' && !this.gesture) {
+			this.swatPoint = undefined
+			this.direction = away(-1, 0, this.azimuth)
+		}
 		if (this.move !== 'prepare') this.resetPose(0.35)
 		this.shifted = this.move === 'prepare' ? ease(0, 0.29, this.now - this.began) : 0
 		this.move = this.view === 'peach' ? 'swat' : 'jump'
@@ -656,6 +676,8 @@ export class Stage {
 		this.events.shown(true)
 	}
 	private eyeView(dt: number) {
+		// Start from frame zero when the window is visible, even on a slow connection.
+		if (!this.lens.hasWindow) return false
 		const fly = this.values.sight === 'fly'
 		const dir = Number(fly) - this.facets
 		this.facets = this.calm ? Number(fly) : this.facets + Math.sign(dir) * Math.min(Math.abs(dir), dt * 6)
@@ -665,7 +687,8 @@ export class Stage {
 		}
 		const t = this.now - this.eyeStart
 		const w = this.calm ? 1 : palmPosition(t, fly)
-		this.light.uHand.value.set(-0.463, -0.886, 0.96, w)
+		this.lens.sight.material.uniforms.previous.value = fly && !this.calm && w < 1 ? palmPosition(t - FACET_STEP, true) : w
+		this.light.uHand.value.set(-0.35, -0.93675, 1, w)
 		return w < 1 || Math.abs(dir) > 0.001
 	}
 	private flight(pose: Pose, dt: number) {
@@ -781,14 +804,13 @@ export class Stage {
 		const pose: Pose = { direction: this.direction, ready: 0, ms: START_MS, idle: 0 }
 		const hand = this.light.uHand.value
 		hand.set(this.direction.x, this.direction.z, 0, 0)
-		if (this.handDelay && this.view === 'peach') hand.set(0.32, 0.91, 0.16, 0.11)
 		let motion = false
 		if (this.move === 'swat' || this.move === 'dodge') this.escape(pose, t)
 		if (this.view === 'leap') this.prepare(pose, t)
 		if (this.image.wings > 0) motion = this.flight(pose, dt)
 		if (this.view === 'signal') motion = this.signal(pose) || motion
 		if (this.view === 'eyes' && this.image.eyes >= 0.998) motion = this.eyeView(dt) || motion
-		else if (this.from.eyes > 0.99 && this.image.eyes > 0.75) hand.set(-0.463, -0.886, 0.96, 1)
+		else if (this.from.eyes > 0.99 && this.image.eyes > 0.75) hand.set(-0.35, -0.93675, 1, 1)
 		if (this.view === 'dodge') {
 			if (this.reaction.nextFrame()) {
 				this.cueTime = this.now
@@ -872,6 +894,17 @@ export class Stage {
 			mix(this.prior.zoom, this.values.zoom, t),
 			moving,
 		)
+		if (this.view === 'peach' && !this.values.swatted) {
+			const point = this.project(vec(-0.15, 0.745, 0.3))
+			const css = this.canvas.parentElement!.style
+			css.setProperty('--hint-x', point.x.toFixed(1) + 'px')
+			css.setProperty('--hint-y', point.y.toFixed(1) + 'px')
+		}
+		if (this.move === 'swat' && this.swatPoint) {
+			const frame = this.light.uFraming.value
+			frame.z = this.swatPoint.x * frame.x
+			frame.w = this.swatPoint.y * frame.y
+		}
 		if (this.view === 'wings' && !this.values.missing) {
 			const css = this.canvas.parentElement!.style,
 				point = this.balancePoint()

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
@@ -8,6 +9,7 @@ import rows from '../../../../../scripts/flybody/circuit.json'
 import { decode, dispose } from './assets'
 import { readCircuit } from './circuit'
 import { buildFly } from './fly'
+import { frameFly } from './framing'
 import { lighting } from './light'
 import {
 	CRUISE_HZ,
@@ -26,6 +28,7 @@ import {
 import { contactHeight } from './peach'
 import { restore, share } from './settings'
 import { Reaction } from './trial'
+import { makeWake, reversal, stroke } from './wake'
 
 const packed = (name: string) => readFileSync(new URL('./art/' + name, import.meta.url))
 const data = (name: string) => new Uint8Array(gunzipSync(packed(name + '.bin')))
@@ -52,6 +55,10 @@ describe('the visual pathway', () => {
 		const { cells, paths, links, node, nearest } = readCircuit(data('circuit'))
 		expect(cells.size).toBe(124)
 		expect(links.length / 5).toBe(80057)
+		// Hash of the uncompressed records before parent-relative packing.
+		expect(createHash('sha256').update(links).digest('hex')).toBe(
+			'017b76bd0fed38441e03f90290d8dbce9f684322c84848a1046e657a4279cbb0',
+		)
 		expect(paths).toEqual(rows.map((r) => r.ids))
 		const edges = new Set<string>()
 		for (const { ids, weights, side } of rows) {
@@ -111,6 +118,85 @@ describe('flight and return', () => {
 		expect(clips.every((b) => b.toString('ascii', 4, 8) === 'ftyp')).toBe(true)
 		expect(clips.reduce((n, b) => n + b.byteLength, 0)).toBeLessThan(500000)
 	})
+	it('sheds one closed loop per beat from both tips, then carries it down and aft as it fades', () => {
+		const hinge = new T.Vector3(0.07, 0.09, 0.43)
+		const tip = new T.Vector3(0.2, 0, 2.58)
+		const edge = Array.from({ length: 16 }, (_, j) => new T.Vector3(0.6, 0, 2.5 - 0.15 * j))
+		const wake = makeWake(hinge, tip, edge)
+		const { mesh, ringStart, wingTip, ringSize } = wake
+		const positions = mesh.geometry.getAttribute('position')
+		const alpha = mesh.geometry.getAttribute('info')
+		const attitude = new T.Quaternion()
+		const ring = (index: number) => {
+			const start = (ringStart + index * ringSize) * 2
+			const points = Array.from({ length: ringSize }, (_, i) => new T.Vector3().fromBufferAttribute(positions, start + i * 2))
+			const centre = points.reduce((v, p) => v.add(p), new T.Vector3()).divideScalar(ringSize)
+			return { start, points, centre, alpha: alpha.getY(start + 2 * wingTip) }
+		}
+		for (const [phase, hz] of [[0.18, 1.3], [0.26, 9], [0.41, 13], [reversal, 0]]) {
+			wake.update(phase, 1, hz, attitude)
+			const { points } = ring(0)
+			const here = tip.clone().applyQuaternion(stroke(phase)).add(hinge)
+			expect(points[wingTip].distanceTo(here)).toBeLessThan(1e-5)
+			expect(points[ringSize - wingTip].distanceTo(here.setZ(-here.z))).toBeLessThan(1e-5)
+		}
+		wake.update(0.9, 1, 1.3, attitude)
+		const young = ring(0)
+		const old = ring(1)
+		expect(old.centre.y).toBeLessThan(young.centre.y)
+		expect(old.centre.x).toBeGreaterThan(young.centre.x)
+		expect(old.alpha).toBeLessThan(young.alpha)
+		expect(old.alpha).toBeGreaterThan(0)
+		expect(ring(2).alpha).toBe(0)
+		const ix = mesh.geometry.index!.array
+		for (const { start } of [young, old]) {
+			const last = start + ringSize * 2 - 2
+			const offset = ix.indexOf(last + 1)
+			expect(Array.from(ix.slice(offset + 1, offset + 7))).toEqual([last, last + 1, start, start, last + 1, start + 1])
+		}
+		wake.update(1 - 1e-5, 1, 1.3, attitude)
+		const previous = ring(0)
+		wake.update(0, 1, 1.3, attitude)
+		const next = ring(1)
+		expect(next.points.every((v, i) => v.distanceTo(previous.points[i]) < 0.0001)).toBe(true)
+		expect(next.alpha).toBeCloseTo(previous.alpha, 4)
+		expect(ring(0).alpha).toBe(0)
+		// At full speed there should be no strobing between successive frames.
+		wake.update(0.32, 1, CRUISE_HZ, attitude)
+		const exposure = ring(0)
+		wake.update(0.83, 1, CRUISE_HZ, attitude)
+		expect(ring(0).points).toEqual(exposure.points)
+		expect(ring(0).alpha).toBe(exposure.alpha)
+		dispose(mesh)
+	})
+	it('keeps the rolling edge of each loop in the portrait frame throughout a beat', async () => {
+		await MeshoptDecoder.ready
+		const light = lighting()
+		const fly = buildFly([...decode(data('cuticle')), ...decode(data('limbs'))], light)
+		const camera = new T.PerspectiveCamera()
+		const canvas = document.createElement('canvas')
+		Object.defineProperties(canvas, { clientWidth: { value: 390 }, clientHeight: { value: 844 } })
+		const frame = { leap: 0, eyes: 0, wings: 1, brain: 0, signal: 0, pull: 0, release: 0 }
+		const { mesh, ringStart } = fly.wake
+		const points = mesh.geometry.getAttribute('position')
+		const info = mesh.geometry.getAttribute('info')
+		const p = new T.Vector3()
+		let extent = 0
+		for (let i = 0; i < 112; i++) {
+			const hover = { phase: i / 112, amount: 1, hz: 1.3, yaw: 0, roll: 0, detached: 0 }
+			const pose = { direction: away(-1, 0, 0.48), ms: START_MS, ready: 0, idle: 0, hover }
+			fly.update(pose, contactHeight)
+			frameFly(fly, camera, canvas, light, frame, pose, 1, false)
+			for (let k = 2 * ringStart; k < points.count; k += 2) {
+				if (info.getY(k) <= 0) continue
+				p.fromBufferAttribute(points, k).applyMatrix4(mesh.matrixWorld).project(camera)
+				extent = Math.max(extent, Math.abs(p.x), Math.abs(p.y))
+			}
+		}
+		expect(extent).toBeLessThan(1)
+		dispose(fly.root)
+		light.uMap.value.dispose()
+	})
 	it('keeps the tips on their observed trajectory and moves the front feet together to groom', async () => {
 		await MeshoptDecoder.ready
 		const light = lighting(),
@@ -122,6 +208,7 @@ describe('flight and return', () => {
 			v = new T.Vector3(),
 			tip = new T.Vector3()
 		let gap = 0,
+			bend = 0,
 			clearance = Infinity
 		for (let j = 0; j < 112; j++) {
 			const hover = { phase: j / 112, amount: 1, hz: 1.3, yaw: 0, roll: 0, detached: 0 }
@@ -137,11 +224,23 @@ describe('flight and return', () => {
 				}
 			}
 			closest
-				.fromBufferAttribute(fly.wake.mesh.geometry.getAttribute('position'), 226 + 2 * j)
+				.fromBufferAttribute(fly.wake.mesh.geometry.getAttribute('position'), 1 + 2 * j)
 				.applyMatrix4(fly.wake.mesh.matrixWorld)
 			gap = Math.max(gap, closest.distanceTo(tip))
+			if (hover.phase <= reversal) {
+				const { mesh, ringStart, wingTip } = fly.wake
+				const strip = mesh.geometry.getAttribute('position')
+				const end = 2 * (ringStart + wingTip)
+				closest.fromBufferAttribute(strip, end)
+				const arriving = closest.clone().sub(v.fromBufferAttribute(strip, end - 2))
+				const leaving = v.fromBufferAttribute(strip, end + 2).sub(closest)
+				bend = Math.max(bend, arriving.angleTo(leaving))
+				gap = Math.max(gap, closest.applyMatrix4(mesh.matrixWorld).distanceTo(tip))
+			}
 		}
 		expect(gap).toBeLessThan(0.0001)
+		// Drawing tolerance at the moving join, not an anatomical angle.
+		expect(bend).toBeLessThan(Math.PI / 6)
 		expect(clearance).toBeGreaterThan(0.1)
 		const rotate = (phase: number, yaw: number) => {
 			fly.update({ ...base, hover: { phase, amount: 1, hz: 1.3, yaw, roll: 0.5, detached: 1 } }, contactHeight)
@@ -149,7 +248,7 @@ describe('flight and return', () => {
 		}
 		rotate(0.51, 0.2)
 		const released = rotate(0.55, 0.3)
-		const turns = fly.wake.uniforms.counterTurn.value
+		const turns = fly.wake.counterTurn
 		expect(rotate(0.89, 1.39).multiply(turns[0]).angleTo(released)).toBeLessThan(0.00001)
 		expect(rotate(0.12, 2.3).multiply(turns[1]).angleTo(released)).toBeLessThan(0.00001)
 		expect(turns[0].angleTo(new T.Quaternion())).toBeLessThan(0.00001)
@@ -231,6 +330,15 @@ describe('reaction and share state', () => {
 		expect(share(restore({ macro: 'signal', eye: '1', x: 'NaN', y: '999' }))).toEqual({ macro: 'signal', eye: 1, x: 0, y: 1 })
 		expect(share(restore({ macro: 'dodge', best: '274', scores: '913' }))).toEqual({ macro: 'dodge', best: 274 })
 		expect(share(restore({ macro: 'dodge', best: '-1' }))).toEqual({ macro: 'dodge' })
+	})
+	it('discards unrecognised fields without triggering a demonstration', () => {
+		for (const macro of ['', 'show', 'atlas', 'brain.new', 'constructor'])
+			expect(restore({ macro, zoom: '2', swat: 'true', best: '116', angle: '0' })).toEqual(restore({}))
+		for (const angle of ['', 'inf', 'NaN', '1.e', 'undefined'])
+			expect(restore({ macro: 'leap', angle }).angle).toBeNull()
+		expect(restore({ macro: 'leap', angle: '0' }).angle).toBe(0)
+		expect(restore({ macro: 'eyes', sight: 'unknown' }).sight).toBe('human')
+		expect(restore({ macro: 'signal', eye: '1.0' }).spot).toBeNull()
 	})
 	it('restores the paused stroke, post-swat caption and final comparison without arming a test', () => {
 		const at = (url: string) => restore(decodeShareState(url))

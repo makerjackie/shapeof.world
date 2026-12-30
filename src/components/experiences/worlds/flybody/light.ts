@@ -38,25 +38,41 @@ uniform vec4 uHand, uFraming;
 float finger(vec2 p, vec2 root, vec2 pad, float width){
   vec2 v=pad-root;
   float t=clamp(dot(p-root,v)/dot(v,v),0.,1.);
-  return length(p-root-t*v)-width*(1.-.123*t+.019*cos(t*12.6));
+  // Rounded pad, two slightly wider joints and a gentle taper.
+  vec2 axis=normalize(vec2(-v.y,v.x));
+  float flex=width*.118*t*(1.-t)*(pad.x<0.?-1.:1.);
+  float bone=1.-.14*t+.028*cos(t*12.6);
+  return length(p-root-t*v+axis*flex)-width*bone;
 }
 vec3 tissue(vec2 uv){
   float d=length((uv-vec2(.577,.463))*vec2(.98,.8));
   return mix(vec3(.037,.016,.026),vec3(.124,.048,.043),1.-smoothstep(.0,.67,d));
 }
-float handAt(vec2 r, float distance){
-  if(uHand.z < .001) return 0.;
+float joinPads(float a,float b,float k) {
+  float weight=max(k-abs(a-b),0.);
+  return min(a,b)-.25*weight*weight/k;
+}
+float palmDistance(vec2 r, float w, float open) {
   vec2 dir=uHand.xy;
   vec2 p=vec2(dot(r,vec2(-dir.y,dir.x)),dot(r,dir));
-  p.y-=mix(-.54,.41,uHand.w);
-  p/=mix(.79,1.11,uHand.w);
-  float d=finger(p,vec2(-.049,-.329),vec2(-.056,-.004),.061);
-  d=min(d,finger(p,vec2(.052,-.321),vec2(.069,-.026),.060));
-  d=min(d,finger(p,vec2(-.143,-.32),vec2(-.179,-.046),.057));
-  d=min(d,finger(p,vec2(-.221,-.338),vec2(-.275,-.126),.048));
-  d=min(d,finger(p,vec2(.128,-.471),vec2(.247,-.233),.074));
-  d=min(d,length((p-vec2(-.042,-.425))*vec2(.996,.886))-.235);
-  d=min(d,finger(p,vec2(-.058,-1.134),vec2(-.034,-.54),.179));
+  p.y-=mix(-.54,.41,w);
+  p/=mix(.79,1.11,w);
+  // The fingers are relaxed at a distance and close together over the peach.
+  float d=finger(p,vec2(-.055,-.353),vec2(-.056,.015),.058);
+  d=min(d,finger(p,vec2(.055,-.345),vec2(.072+.032*open,-.019),.056));
+  d=min(d,finger(p,vec2(-.163,-.345),vec2(-.183-.037*open,-.025),.055));
+  d=min(d,finger(p,vec2(-.239,-.372),vec2(-.281-.062*open,-.131),.046));
+  vec2 knuckle=vec2(.184+.051*open,-.361);
+  float thumb=finger(p,vec2(.076,-.49),knuckle,.084);
+  thumb=joinPads(thumb,finger(p,knuckle,vec2(.257+.086*open,-.24),.064),.021);
+  float palm=length((p-vec2(-.047,-.467))*vec2(.97,.909))-.236;
+  d=joinPads(d,palm,.048);
+  d=joinPads(d,thumb,.069);
+  return joinPads(d,finger(p,vec2(-.071,-1.44),vec2(-.037,-.568),.191),.118);
+}
+float handAt(vec2 r, float distance){
+  if(uHand.z < .001) return 0.;
+  float d=palmDistance(r,uHand.w,0.);
   float blur=distance+mix(.043,.004,smoothstep(.03,.87,uHand.w));
   return (1.-smoothstep(-blur,blur,d))*uHand.z;
 }

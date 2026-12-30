@@ -1,4 +1,15 @@
-import { ArrowCounterClockwise, ArrowUpRight, Brain, Eye, HandPalm, Info, Path, Timer, Wind } from '@phosphor-icons/react'
+import {
+	ArrowCounterClockwise,
+	ArrowUpRight,
+	Brain,
+	Eye,
+	HandPalm,
+	HandTap,
+	Info,
+	Path,
+	Timer,
+	Wind,
+} from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useIncomingShareState, useShareableState, useShareCapture } from '~/components/experiences/useShareableState'
@@ -26,20 +37,20 @@ function Comparison({ scores, shared }: { scores: number[]; shared: boolean }) {
 	const best = Math.min(...scores)
 	const length = Math.max(best, FAST_ESCAPE_MS)
 	return (
-		<div className="fly-times" aria-live="polite">
-			<div>
-				<span>{tx(shared ? '分享的最快一次' : '你最快的一次')}</span>
+		<div className="fly-times" aria-live="polite" data-shared={shared}>
+			<div className="fly-quick">
+				<span>{tx('果蝇起飞')}</span>
+				<strong>{tx('约 30 毫秒')}</strong>
+			</div>
+			<div className="fly-track" aria-hidden="true">
+				<i style={{ width: (100 * FAST_ESCAPE_MS) / length + '%' }} />
+				<i style={{ width: (100 * best) / length + '%' }} />
+			</div>
+			<div className="fly-best">
+				<span>{tx(shared ? '对方最快的一次' : '你最快的一次')}</span>
 				<strong>
 					{best} {tx('毫秒')}
 				</strong>
-			</div>
-			<div className="fly-track">
-				<i style={{ width: (100 * best) / length + '%' }} />
-				<i style={{ width: (100 * FAST_ESCAPE_MS) / length + '%' }} />
-			</div>
-			<div>
-				<span>{tx('果蝇过阈值后起飞')}</span>
-				<strong>{tx('约 30 毫秒')}</strong>
 			</div>
 		</div>
 	)
@@ -71,7 +82,7 @@ function ReactionTitle({ state, press, shared }: { state: Trial; press: () => vo
 			title={<span aria-live="polite">{message}</span>}
 			text={
 				phase === 'start' ? (
-					tx('看见手影就点。试三次，取最快的。')
+					tx('看见手影就点。三次取最快。')
 				) : phase === 'hit' ? (
 					<>
 						{scores.at(-1)} {tx('毫秒')}
@@ -105,24 +116,24 @@ function Notes({ onClose, view }: { onClose: () => void; view: View }) {
 		<Explain title={tx(view === 'eyes' ? '果蝇怎样看见手影？' : '从哪一刻开始算？')} closeLabel={tx('关闭')} onClose={onClose}>
 			{view === 'eyes' ? (
 				<>
-					<p>{tx('每只复眼有约八百个小眼，各朝一个方向。这里把许多方向采到的光拼成一幅模糊的图。')}</p>
-					<p>{tx('光线快速明灭，快到看起来连成一片时的频率，叫闪光融合频率。亮度和温度都会影响它。')}</p>
+					<p>{tx('每只复眼有约八百个小眼，各朝一个方向。这里用一格代表一个方向，手影扫过，格子就跟着变暗、变亮。')}</p>
+					<p>{tx('灯闪得足够快，看起来就一直亮着。刚好分不出闪烁时的频率，叫闪光融合频率。亮度和温度都会影响它。')}</p>
 					<p>
-						{tx('同一次拍打在人眼一侧按原速播放，果蝇一侧分格放慢七倍，方便看清变化。我们无法直接知道它觉得这一拍有多慢。')}
+						{tx('两边是同一次拍打。果蝇眼放慢七倍，方便你看清明暗变化。果蝇觉得这一拍有多慢，我们并不知道。')}
 					</p>
 				</>
 			) : (
 				<>
-					<p>{tx('从圆盘开始逼近算起，果蝇平均过了 215 毫秒才离地。它在哪一刻察觉到圆盘，实验没有测到。')}</p>
-					<p>{tx('另一个实验从影像大到跨过触发阈值算起，估计快跳约需 30 毫秒。果蝇还有别的逃生通路，绕过巨纤维也能起飞。')}</p>
+					<p>{tx('从圆盘开始逼近到果蝇离地，平均过了 215 毫秒。它什么时候察觉到圆盘，实验没有测到。')}</p>
+					<p>{tx('另一项研究从影子大到足以触发起跳时算起，估计果蝇快跳离地约需 30 毫秒。信号也能走别的路，绕过巨纤维。')}</p>
 					{view === 'signal' ? (
 						<>
 							<p>
-								{tx('点一处复眼，沿附近一条有连接记录的视觉通路看。两侧巨纤维一起亮是演示，单个小眼不能代表整个逼近的影子。')}
+								{tx('你点的位置会连到附近一条真实的神经通路。为了看清走向，图中让左右两根巨纤维一起亮。')}
 							</p>
 							<p>
 								{tx(
-									'神经元和连接来自雄果蝇的 MaleCNS。视觉段没有逐站实测时间。固定头部的实验里，从巨纤维放电算起，平均 0.9 毫秒后中足伸展，2.0 毫秒后开始飞行。',
+									'神经元和连接来自雄果蝇数据集 MaleCNS。视觉信号每走一站要多久，还没有逐站读数。头部固定的实验里，从巨纤维放电算起，平均 0.9 毫秒后伸腿，2.0 毫秒后开始飞行。',
 								)}
 							</p>
 							<p>
@@ -132,7 +143,7 @@ function Notes({ onClose, view }: { onClose: () => void; view: View }) {
 						</>
 					) : (
 						<p>
-							{tx('你的成绩从手影出现算到点击，含屏幕和输入延迟。图中果蝇用的是过阈值到离地的估计时间。两种任务只比较时长。')}
+							{tx('你的成绩从手影出现算到点击，包含屏幕和输入延迟。果蝇从影子大到触发起跳算到离地。两边起点不同，只比较时长。')}
 						</p>
 					)}
 				</>
@@ -142,11 +153,11 @@ function Notes({ onClose, view }: { onClose: () => void; view: View }) {
 }
 
 export function Flybody({ controls }: { controls: ExperienceControls }) {
-	const tx = useExperienceI18n(),
-		link = useIncomingShareState()
-	const [settings, setSettings] = useState(() => restore(link))
+	const tx = useExperienceI18n()
+	const incoming = useIncomingShareState()
+	const [settings, setSettings] = useState(() => restore(incoming))
 	const { view, sight, speed, missing } = settings
-	const [shown, setShown] = useState(settings.swatted || !!settings.result),
+	const [shown, setShown] = useState(settings.swatted || !!settings.result || (view === 'eyes' && sight === 'fly')),
 		[ready, setReady] = useState(false)
 	const [failed, setFailed] = useState(false),
 		[attempt, retry] = useState(0)
@@ -206,24 +217,29 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 	}))
 	const factor = slowdown(speed)
 	const label = {
-		peach: tx('桃子上的果蝇'),
+		peach: tx('点一下桃子上的果蝇。'),
 		eyes: tx('切换视野，再看一次拍打。'),
-		leap: tx('拖动手影，松开看它往哪边跳。'),
+		leap: tx('拖动手影，松开看它往哪儿跳。'),
 		wings: tx('左右拖动，改变翅膀的速度。'),
-		brain: tx('拖动，转一转果蝇的脑子。'),
+		brain: tx('拖动脑图，换个角度看。'),
 		signal: tx('点一只复眼，跟着亮点走。'),
-		dodge: tx('看见手影就点。试三次，取最快的。'),
+		dodge: tx('看见手影就点。三次取最快。'),
 	}[view]
 	return (
 		<WorldStage id="flybody" controls={controls} label={tx('一只果蝇的脑子')} shade="none">
 			<div className="fly-macro" data-view={view} data-ready={ready} data-phase={phase} data-trial={trial.phase}>
 				{!ready && (
 					<picture className="fly-poster">
-						<source media="(max-aspect-ratio: 9/10)" srcSet={assetUrl('/assets/posters/mobile/flybody.webp')} />
-						<img src={assetUrl('/assets/posters/desktop/flybody.webp')} alt="" fetchPriority="high" />
+						<source media="(aspect-ratio < 9/10)" srcSet={assetUrl('/assets/posters/mobile/flybody.webp')} />
+						<img src={assetUrl('/assets/posters/flybody.webp')} alt="" fetchPriority="high" />
 					</picture>
 				)}
 				<canvas ref={canvas} aria-label={label} tabIndex={0} />
+				{view === 'peach' && ready && !shown && (
+					<span className="fly-tap" hidden={settings.zoom !== 1} aria-hidden="true" data-experience-overlay="true">
+						<HandTap weight="regular" />
+					</span>
+				)}
 				{view === 'wings' && !missing && <span className="fly-club" aria-hidden="true" data-experience-overlay="true" />}
 				{view === 'signal' && (phase === 'leg' || phase === 'lift') && (
 					<div className="fly-delays" data-experience-overlay="true">
@@ -256,16 +272,16 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 					key={view}
 					opening
 					title={tx('为什么总是拍不着它？')}
-					text={tx(shown ? '手还没落下，它就飞走了。' : '试着拍一下桃子上的果蝇。')}
+					text={tx(shown ? '手还没落下，它就飞走了。' : '点一下果蝇，看看谁更快。')}
 				/>
 			) : view === 'eyes' ? (
 				<>
 					<WorldTitle
 						key={view}
 						title={tx('同一只手，拍下来')}
-						text={tx(sight === 'fly' ? '画面很糊，它却能分清快速的明暗变化。' : '换到果蝇眼，再看同一次拍打。')}
+						text={tx(sight === 'fly' ? '细节很模糊，它却能分清快速的闪动。' : '换到果蝇眼，再看这一拍。')}
 						more={
-							<small className="fly-note">{sight === 'fly' ? tx('分格示意 · 放慢 7 倍') : tx('人眼视野示意 · 原速')}</small>
+							<small className="fly-note">{sight === 'fly' ? tx('复眼示意 · 放慢 7 倍') : tx('人眼示意 · 原速')}</small>
 						}
 					/>
 					<Tabs<Sight>
@@ -282,16 +298,16 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 				<WorldTitle
 					key={view}
 					title={tx('它先挪脚，再起跳')}
-					text={tx(shown ? '中间那双腿一蹬，身体就往另一边飞。' : '拖动手影，松开看它往哪边跳。')}
-					more={<small className="fly-note">{tx('蹬地放慢 300 倍 · 动作示意')}</small>}
+					text={tx(shown ? '中间两条腿一蹬，它就往反方向跳。' : '拖动手影，松开看它往哪儿跳。')}
+					more={<small className="fly-note">{tx('蹬地示意 · 放慢 300 倍')}</small>}
 				/>
 			) : view === 'wings' ? (
 				<>
 					<WorldTitle
 						key={view}
-						title={tx(missing ? '少了一根，就难稳住' : '翅膀来回翻面')}
-						text={tx(missing ? '平衡棒能感觉到身体在转。' : '一秒约 218 下。拖快听振翅，拖慢看气流。')}
-						more={<small className="fly-note">{tx(missing ? '单侧失衡示意' : '气流示意')}</small>}
+						title={tx(missing ? '少了一根，打起转来' : '翅膀来回翻面')}
+						text={tx(missing ? '平衡棒能感觉到身体转动，帮它飞稳。' : '每秒约 218 下。调慢看气流，调快听嗡声。')}
+						more={<small className="fly-note">{tx(missing ? '失衡示意' : '气流示意')}</small>}
 					>
 						<Action outline onClick={() => stage.current?.detach()}>
 							{tx(missing ? '装回平衡棒' : '拿掉一根平衡棒')}
@@ -314,8 +330,8 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 				<WorldTitle
 					key={view}
 					title={tx('一只果蝇的脑子')}
-					text={tx('科学家从一只雌果蝇的脑中，追出了 139,255 个神经元。')}
-					more={<small className="fly-note">{tx('图中放大了另一只雄果蝇的 1,200 个神经元。')}</small>}
+					text={tx('一只雌果蝇脑里有 139,255 个神经元。')}
+					more={<small className="fly-note">{tx('图中放大了雄果蝇的 1,200 个神经元。')}</small>}
 				/>
 			) : view === 'signal' ? (
 				<WorldTitle
@@ -325,12 +341,12 @@ export function Flybody({ controls }: { controls: ExperienceControls }) {
 						phase === 'ready'
 							? '点一只复眼，跟着亮点走。'
 							: phase === 'path'
-								? '影子越来越大，信号传向巨纤维。'
-								: '从巨纤维放电开始计时。',
+								? '影子变大，信号传向巨纤维。'
+								: '两个时间都从亮起那一刻算。',
 					)}
 					more={
 						<small className="fly-note">
-							{tx(phase === 'ready' || phase === 'path' ? '真实神经元 · 传递过程示意' : '头部固定 · 放慢 900 倍示意')}
+							{tx(phase === 'ready' || phase === 'path' ? '真实神经元 · 信号示意' : '动作示意 · 放慢 900 倍')}
 						</small>
 					}
 				>

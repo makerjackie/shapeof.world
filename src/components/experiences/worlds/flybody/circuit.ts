@@ -11,13 +11,23 @@ export function readCircuit(data: Uint8Array) {
 	const cursor = data.indexOf(10) + 1
 	const { index, paths } = JSON.parse(new TextDecoder().decode(data.subarray(0, cursor))) as Index
 	const cells = new Map<number, Cell>()
-	const links = new Uint16Array(data.buffer.slice(data.byteOffset + cursor, data.byteOffset + data.byteLength))
+	const columns = new Uint16Array(data.buffer.slice(data.byteOffset + cursor, data.byteOffset + data.byteLength))
+	const links = new Uint16Array(columns.length)
 	let offset = 0
 	for (const [id, stage, count] of index) {
 		cells.set(id, { id, stage, count, offset })
 		offset += count
 	}
 	if (links.length !== offset * 5) throw Error('Incomplete circuit')
+	// Undo the parent-relative column packing in scripts/flybody/circuit.mjs.
+	// Nodes are in tree order. Each cell starts with an absolute coordinate.
+	for (let i = 0; i < offset; i++) {
+		const back = columns[3 * offset + i] & 32767
+		for (let j = 0; j < 5; j++) {
+			const base = back && j !== 3 ? links[5 * (i - back) + j] : 0
+			links[5 * i + j] = columns[j * offset + i] + base
+		}
+	}
 	// Rigid placement in the brain in mm. Ease the neck into the longer,
 	// separately scanned flybody thorax. All branches share this warp.
 	function node(i: number) {
