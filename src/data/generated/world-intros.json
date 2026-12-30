@@ -11394,66 +11394,6 @@
         "origin": "ai-prototype"
       }
     },
-    "mandelbrot-zoom": {
-      "question": {
-        "zh": "为什么一个公式的边界，越放大越看不完？",
-        "en": "Why does one formula’s boundary never run out as you zoom?"
-      },
-      "hook": {
-        "zh": "每个像素代表一个复数 c。从零开始反复计算 z²+c，彩色记录逃逸所需的次数，黑色是在计算上限内仍未逃逸的点。沿着边界放大，螺旋与分支层层展开。",
-        "en": "Each pixel represents a complex number c. Starting at zero, repeat z²+c. Color records the iterations before escape; black means no escape was observed within the iteration limit. Zoom along the boundary to reveal nested spirals and branches."
-      },
-      "payoff": {
-        "zh": "曼德勃罗集的边界具有无限细节，本体验以有限精度和最多 1600 次迭代近似绘制，缩放上限为一百万倍；黑色不等于已证明属于集合。颜色是循环配色，不表示越亮逃逸越快。切换 Julia 集，会固定 c 并改变每个像素的起点；播放时 c 沿圆周缓慢变化。",
-        "en": "The mathematical boundary has infinite detail. This finite-precision approximation uses up to 1,600 iterations and limits zoom to one million times; black is not proof of membership. Colors cycle, so brighter does not mean faster escape. Julia mode fixes c and varies the starting point across pixels; playback moves c slowly around a circle."
-      },
-      "topicLabel": {
-        "zh": "分形",
-        "en": "Fractals"
-      },
-      "evidence": "modeled",
-      "fieldNotes": [],
-      "sources": [
-        {
-          "label": {
-            "zh": "MathWorld：曼德勃罗集与边界",
-            "en": "MathWorld: Mandelbrot set and its boundary"
-          },
-          "url": "https://mathworld.wolfram.com/MandelbrotSet.html"
-        },
-        {
-          "label": {
-            "zh": "David Eck：交互式曼德勃罗集",
-            "en": "David Eck: Interactive Mandelbrot viewer"
-          },
-          "url": "https://math.hws.edu/eck/js/mandelbrot/MB.html"
-        },
-        {
-          "label": {
-            "zh": "曼德博集合（Wikipedia）",
-            "en": "Mandelbrot set (Wikipedia)"
-          },
-          "url": "https://zh.wikipedia.org/wiki/曼德博集合"
-        },
-        {
-          "label": {
-            "zh": "Mandelbulb 3D / 社区着色器参考",
-            "en": "Mandelbulb community & shader references"
-          },
-          "url": "https://www.mandelbulb.com/"
-        },
-        {
-          "label": {
-            "zh": "Wikipedia — Escape-time fractal",
-            "en": "Wikipedia — Escape-time fractal"
-          },
-          "url": "https://en.wikipedia.org/wiki/Plotting_algorithms_for_the_Mandelbrot_set"
-        }
-      ],
-      "provenance": {
-        "origin": "multi-model"
-      }
-    },
     "ukulele": {
       "question": {
         "zh": "同样四根弦，为什么按在不同的格上，就弹出不同的音？",

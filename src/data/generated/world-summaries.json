@@ -377,37 +377,8 @@
     "posterPosition": "50% 50%"
   },
   {
-    "id": "mandelbrot-zoom",
-    "index": "14",
-    "poster": "/assets/posters/mandelbrot-zoom.webp",
-    "posterMobile": "/assets/posters/mobile/mandelbrot-zoom.webp",
-    "posterDesktop": "/assets/posters/desktop/mandelbrot-zoom.webp",
-    "title": "曼德勃罗集边界的无限细节",
-    "posterTitle": "分形里，还有分形",
-    "posterHook": "沿着黑色与彩色的交界靠近，细小的卷须会展开成另一片山谷。",
-    "question": "为什么一个公式的边界，越放大越看不完？",
-    "topicLabel": "分形",
-    "translations": {
-      "en": {
-        "title": "Infinite detail along the Mandelbrot set boundary",
-        "posterTitle": "Fractals within fractals",
-        "posterHook": "Follow the edge between black and color. Tiny tendrils unfold into whole new valleys.",
-        "question": "Why does one formula’s boundary never run out as you zoom?",
-        "topicLabel": "Fractals"
-      }
-    },
-    "primaryCategoryId": "fractals-chaos",
-    "renderer": "mandelbrot-zoom",
-    "runtime": "diagram-2d",
-    "difficulty": "standard",
-    "duration": 420,
-    "evidence": "modeled",
-    "accent": "#a9d6cd",
-    "posterPosition": "50% 50%"
-  },
-  {
     "id": "strange-attractors",
-    "index": "15",
+    "index": "14",
     "poster": "/assets/posters/strange-attractors.webp",
     "posterMobile": "/assets/posters/mobile/strange-attractors.webp",
     "posterDesktop": "/assets/posters/desktop/strange-attractors.webp",
@@ -436,7 +407,7 @@
   },
   {
     "id": "cnn-vision",
-    "index": "16",
+    "index": "15",
     "poster": "/assets/posters/cnn-vision.webp",
     "posterMobile": "/assets/posters/mobile/cnn-vision.webp",
     "posterDesktop": "/assets/posters/desktop/cnn-vision.webp",
@@ -465,7 +436,7 @@
   },
   {
     "id": "kakeya-needle",
-    "index": "17",
+    "index": "16",
     "poster": "/assets/posters/kakeya-needle.webp",
     "posterMobile": "/assets/posters/mobile/kakeya-needle.webp",
     "posterDesktop": "/assets/posters/desktop/kakeya-needle.webp",
@@ -497,7 +468,7 @@
   },
   {
     "id": "phone-elements",
-    "index": "18",
+    "index": "17",
     "poster": "/assets/posters/phone-elements.webp",
     "posterMobile": "/assets/posters/mobile/phone-elements.webp",
     "posterDesktop": "/assets/posters/desktop/phone-elements.webp",
@@ -526,7 +497,7 @@
   },
   {
     "id": "radio-spectrum",
-    "index": "19",
+    "index": "18",
     "poster": "/assets/posters/radio-spectrum.webp",
     "posterMobile": "/assets/posters/mobile/radio-spectrum.webp",
     "posterDesktop": "/assets/posters/desktop/radio-spectrum.webp",
@@ -555,7 +526,7 @@
   },
   {
     "id": "rainbow",
-    "index": "20",
+    "index": "19",
     "poster": "/assets/posters/rainbow.webp",
     "posterMobile": "/assets/posters/mobile/rainbow.webp",
     "posterDesktop": "/assets/posters/desktop/rainbow.webp",
@@ -584,7 +555,7 @@
   },
   {
     "id": "trade-chokepoints",
-    "index": "21",
+    "index": "20",
     "poster": "/assets/posters/trade-chokepoints.webp",
     "posterMobile": "/assets/posters/mobile/trade-chokepoints.webp",
     "posterDesktop": "/assets/posters/desktop/trade-chokepoints.webp",
@@ -613,7 +584,7 @@
   },
   {
     "id": "formula-bloom",
-    "index": "22",
+    "index": "21",
     "poster": "/assets/posters/formula-bloom.webp",
     "posterMobile": "/assets/posters/mobile/formula-bloom.webp",
     "posterDesktop": "/assets/posters/desktop/formula-bloom.webp",
@@ -645,7 +616,7 @@
   },
   {
     "id": "moon-voyage",
-    "index": "23",
+    "index": "22",
     "poster": "/assets/posters/moon-voyage.webp",
     "posterMobile": "/assets/posters/mobile/moon-voyage.webp",
     "posterDesktop": "/assets/posters/desktop/moon-voyage.webp",
@@ -674,7 +645,7 @@
   },
   {
     "id": "butterfly-effect",
-    "index": "24",
+    "index": "23",
     "poster": "/assets/posters/butterfly-effect.webp",
     "posterMobile": "/assets/posters/mobile/butterfly-effect.webp",
     "posterDesktop": "/assets/posters/desktop/butterfly-effect.webp",
@@ -703,7 +674,7 @@
   },
   {
     "id": "complex-mapping",
-    "index": "25",
+    "index": "24",
     "poster": "/assets/posters/complex-mapping.webp",
     "posterMobile": "/assets/posters/mobile/complex-mapping.webp",
     "posterDesktop": "/assets/posters/desktop/complex-mapping.webp",
@@ -735,7 +706,7 @@
   },
   {
     "id": "earth-spin-orbit",
-    "index": "26",
+    "index": "25",
     "poster": "/assets/posters/earth-spin-orbit.webp",
     "posterMobile": "/assets/posters/mobile/earth-spin-orbit.webp",
     "posterDesktop": "/assets/posters/desktop/earth-spin-orbit.webp",
@@ -764,7 +735,7 @@
   },
   {
     "id": "equation-wormhole",
-    "index": "27",
+    "index": "26",
     "poster": "/assets/posters/equation-wormhole.webp",
     "posterMobile": "/assets/posters/mobile/equation-wormhole.webp",
     "posterDesktop": "/assets/posters/desktop/equation-wormhole.webp",
@@ -796,7 +767,7 @@
   },
   {
     "id": "photon",
-    "index": "28",
+    "index": "27",
     "poster": "/assets/posters/photon.webp",
     "posterMobile": "/assets/posters/mobile/photon.webp",
     "posterDesktop": "/assets/posters/desktop/photon.webp",
@@ -825,7 +796,7 @@
   },
   {
     "id": "human-atlas",
-    "index": "29",
+    "index": "28",
     "poster": "/assets/posters/human-atlas.webp",
     "posterMobile": "/assets/posters/mobile/human-atlas.webp",
     "posterDesktop": "/assets/posters/desktop/human-atlas.webp",
@@ -854,7 +825,7 @@
   },
   {
     "id": "flybody",
-    "index": "30",
+    "index": "29",
     "poster": "/assets/posters/flybody.webp",
     "posterMobile": "/assets/posters/mobile/flybody.webp",
     "posterDesktop": "/assets/posters/desktop/flybody.webp",
@@ -883,7 +854,7 @@
   },
   {
     "id": "light-speed",
-    "index": "31",
+    "index": "30",
     "poster": "/assets/posters/light-speed.webp",
     "posterMobile": "/assets/posters/mobile/light-speed.webp",
     "posterDesktop": "/assets/posters/desktop/light-speed.webp",
@@ -912,7 +883,7 @@
   },
   {
     "id": "standard-model",
-    "index": "32",
+    "index": "31",
     "poster": "/assets/posters/standard-model.webp",
     "posterMobile": "/assets/posters/mobile/standard-model.webp",
     "posterDesktop": "/assets/posters/desktop/standard-model.webp",
@@ -941,7 +912,7 @@
   },
   {
     "id": "tshirt-world",
-    "index": "33",
+    "index": "32",
     "poster": "/assets/posters/tshirt-world.webp",
     "posterMobile": "/assets/posters/mobile/tshirt-world.webp",
     "posterDesktop": "/assets/posters/desktop/tshirt-world.webp",
@@ -970,7 +941,7 @@
   },
   {
     "id": "cafe-terrace",
-    "index": "34",
+    "index": "33",
     "poster": "/assets/posters/cafe-terrace.webp",
     "posterMobile": "/assets/posters/mobile/cafe-terrace.webp",
     "posterDesktop": "/assets/posters/desktop/cafe-terrace.webp",
@@ -999,7 +970,7 @@
   },
   {
     "id": "earth-and-nature",
-    "index": "35",
+    "index": "34",
     "poster": "/assets/posters/earth-and-nature.webp",
     "posterMobile": "/assets/posters/mobile/earth-and-nature.webp",
     "posterDesktop": "/assets/posters/desktop/earth-and-nature.webp",
@@ -1028,7 +999,7 @@
   },
   {
     "id": "frontscope",
-    "index": "36",
+    "index": "35",
     "poster": "/assets/posters/frontscope.webp",
     "posterMobile": "/assets/posters/mobile/frontscope.webp",
     "posterDesktop": "/assets/posters/desktop/frontscope.webp",
@@ -1057,7 +1028,7 @@
   },
   {
     "id": "starry-night",
-    "index": "37",
+    "index": "36",
     "poster": "/assets/posters/starry-night.webp",
     "posterMobile": "/assets/posters/mobile/starry-night.webp",
     "posterDesktop": "/assets/posters/desktop/starry-night.webp",
@@ -1086,7 +1057,7 @@
   },
   {
     "id": "vegetation-atlas",
-    "index": "38",
+    "index": "37",
     "poster": "/assets/posters/vegetation-atlas.webp",
     "posterMobile": "/assets/posters/mobile/vegetation-atlas.webp",
     "posterDesktop": "/assets/posters/desktop/vegetation-atlas.webp",
@@ -1115,7 +1086,7 @@
   },
   {
     "id": "ink-landscape",
-    "index": "39",
+    "index": "38",
     "poster": "/assets/posters/ink-landscape.webp",
     "posterMobile": "/assets/posters/mobile/ink-landscape.webp",
     "posterDesktop": "/assets/posters/desktop/ink-landscape.webp",
@@ -1144,7 +1115,7 @@
   },
   {
     "id": "follow-the-money",
-    "index": "40",
+    "index": "39",
     "poster": "/assets/posters/follow-the-money.webp",
     "posterMobile": "/assets/posters/mobile/follow-the-money.webp",
     "posterDesktop": "/assets/posters/desktop/follow-the-money.webp",
@@ -1173,7 +1144,7 @@
   },
   {
     "id": "black-hole-flyby",
-    "index": "41",
+    "index": "40",
     "poster": "/assets/posters/black-hole-flyby.webp",
     "posterMobile": "/assets/posters/mobile/black-hole-flyby.webp",
     "posterDesktop": "/assets/posters/desktop/black-hole-flyby.webp",
@@ -1202,7 +1173,7 @@
   },
   {
     "id": "ukulele",
-    "index": "42",
+    "index": "41",
     "poster": "/assets/posters/ukulele.webp",
     "posterMobile": "/assets/posters/mobile/ukulele.webp",
     "posterDesktop": "/assets/posters/desktop/ukulele.webp",
@@ -1231,7 +1202,7 @@
   },
   {
     "id": "campfire",
-    "index": "43",
+    "index": "42",
     "poster": "/assets/posters/campfire.webp",
     "posterMobile": "/assets/posters/mobile/campfire.webp",
     "posterDesktop": "/assets/posters/desktop/campfire.webp",
@@ -1260,7 +1231,7 @@
   },
   {
     "id": "power-grid",
-    "index": "44",
+    "index": "43",
     "poster": "/assets/posters/power-grid.webp",
     "posterMobile": "/assets/posters/mobile/power-grid.webp",
     "posterDesktop": "/assets/posters/desktop/power-grid.webp",
@@ -1289,7 +1260,7 @@
   },
   {
     "id": "llm-inside",
-    "index": "45",
+    "index": "44",
     "poster": "/assets/posters/llm-inside.webp",
     "posterMobile": "/assets/posters/mobile/llm-inside.webp",
     "posterDesktop": "/assets/posters/desktop/llm-inside.webp",
@@ -1318,7 +1289,7 @@
   },
   {
     "id": "watch-movement",
-    "index": "46",
+    "index": "45",
     "poster": "/assets/posters/watch-movement.webp",
     "posterMobile": "/assets/posters/mobile/watch-movement.webp",
     "posterDesktop": "/assets/posters/desktop/watch-movement.webp",
@@ -1347,7 +1318,7 @@
   },
   {
     "id": "tiangong",
-    "index": "47",
+    "index": "46",
     "poster": "/assets/posters/tiangong.webp",
     "posterMobile": "/assets/posters/mobile/tiangong.webp",
     "posterDesktop": "/assets/posters/desktop/tiangong.webp",
@@ -1379,7 +1350,7 @@
   },
   {
     "id": "heartbeat",
-    "index": "48",
+    "index": "47",
     "poster": "/assets/posters/heartbeat.webp",
     "posterMobile": "/assets/posters/mobile/heartbeat.webp",
     "posterDesktop": "/assets/posters/desktop/heartbeat.webp",
@@ -1408,7 +1379,7 @@
   },
   {
     "id": "last-day",
-    "index": "49",
+    "index": "48",
     "poster": "/assets/posters/last-day.webp",
     "posterMobile": "/assets/posters/mobile/last-day.webp",
     "posterDesktop": "/assets/posters/desktop/last-day.webp",
@@ -1437,7 +1408,7 @@
   },
   {
     "id": "no-tibet",
-    "index": "50",
+    "index": "49",
     "poster": "/assets/posters/no-tibet.webp",
     "posterMobile": "/assets/posters/mobile/no-tibet.webp",
     "posterDesktop": "/assets/posters/desktop/no-tibet.webp",
@@ -1466,7 +1437,7 @@
   },
   {
     "id": "pond-drop",
-    "index": "51",
+    "index": "50",
     "poster": "/assets/posters/pond-drop.webp",
     "posterMobile": "/assets/posters/mobile/pond-drop.webp",
     "posterDesktop": "/assets/posters/desktop/pond-drop.webp",
@@ -1495,7 +1466,7 @@
   },
   {
     "id": "qingming-scroll",
-    "index": "52",
+    "index": "51",
     "poster": "/assets/posters/qingming-scroll.webp",
     "posterMobile": "/assets/posters/mobile/qingming-scroll.webp",
     "posterDesktop": "/assets/posters/desktop/qingming-scroll.webp",
@@ -1524,7 +1495,7 @@
   },
   {
     "id": "typhoon-eye",
-    "index": "53",
+    "index": "52",
     "poster": "/assets/posters/typhoon-eye.webp",
     "posterMobile": "/assets/posters/mobile/typhoon-eye.webp",
     "posterDesktop": "/assets/posters/desktop/typhoon-eye.webp",
@@ -1553,7 +1524,7 @@
   },
   {
     "id": "cell-machines",
-    "index": "54",
+    "index": "53",
     "poster": "/assets/posters/cell-machines.webp",
     "posterMobile": "/assets/posters/mobile/cell-machines.webp",
     "posterDesktop": "/assets/posters/desktop/cell-machines.webp",
@@ -1582,7 +1553,7 @@
   },
   {
     "id": "euv-lithography",
-    "index": "55",
+    "index": "54",
     "poster": "/assets/posters/euv-lithography.webp",
     "posterMobile": "/assets/posters/mobile/euv-lithography.webp",
     "posterDesktop": "/assets/posters/desktop/euv-lithography.webp",
@@ -1611,7 +1582,7 @@
   },
   {
     "id": "eye",
-    "index": "56",
+    "index": "55",
     "poster": "/assets/posters/eye.webp",
     "posterMobile": "/assets/posters/mobile/eye.webp",
     "posterDesktop": "/assets/posters/desktop/eye.webp",
@@ -1640,7 +1611,7 @@
   },
   {
     "id": "fourth-dimension",
-    "index": "57",
+    "index": "56",
     "poster": "/assets/posters/fourth-dimension.webp",
     "posterMobile": "/assets/posters/mobile/fourth-dimension.webp",
     "posterDesktop": "/assets/posters/desktop/fourth-dimension.webp",
@@ -1669,7 +1640,7 @@
   },
   {
     "id": "immune-battle",
-    "index": "58",
+    "index": "57",
     "poster": "/assets/posters/immune-battle.webp",
     "posterMobile": "/assets/posters/mobile/immune-battle.webp",
     "posterDesktop": "/assets/posters/desktop/immune-battle.webp",
@@ -1698,7 +1669,7 @@
   },
   {
     "id": "snowflake",
-    "index": "59",
+    "index": "58",
     "poster": "/assets/posters/snowflake.webp",
     "posterMobile": "/assets/posters/mobile/snowflake.webp",
     "posterDesktop": "/assets/posters/desktop/snowflake.webp",
@@ -1727,7 +1698,7 @@
   },
   {
     "id": "brain-writing",
-    "index": "60",
+    "index": "59",
     "poster": "/assets/posters/brain-writing.webp",
     "posterMobile": "/assets/posters/mobile/brain-writing.webp",
     "posterDesktop": "/assets/posters/desktop/brain-writing.webp",
@@ -1756,7 +1727,7 @@
   },
   {
     "id": "cell-division",
-    "index": "61",
+    "index": "60",
     "poster": "/assets/posters/cell-division.webp",
     "posterMobile": "/assets/posters/mobile/cell-division.webp",
     "posterDesktop": "/assets/posters/desktop/cell-division.webp",
@@ -1785,7 +1756,7 @@
   },
   {
     "id": "deep-time",
-    "index": "62",
+    "index": "61",
     "poster": "/assets/posters/deep-time.webp",
     "posterMobile": "/assets/posters/mobile/deep-time.webp",
     "posterDesktop": "/assets/posters/desktop/deep-time.webp",
@@ -1814,7 +1785,7 @@
   },
   {
     "id": "dna-to-protein",
-    "index": "63",
+    "index": "62",
     "poster": "/assets/posters/dna-to-protein.webp",
     "posterMobile": "/assets/posters/mobile/dna-to-protein.webp",
     "posterDesktop": "/assets/posters/desktop/dna-to-protein.webp",
@@ -1843,7 +1814,7 @@
   },
   {
     "id": "earthquake",
-    "index": "64",
+    "index": "63",
     "poster": "/assets/posters/earthquake.webp",
     "posterMobile": "/assets/posters/mobile/earthquake.webp",
     "posterDesktop": "/assets/posters/desktop/earthquake.webp",
@@ -1872,7 +1843,7 @@
   },
   {
     "id": "ev-battery",
-    "index": "65",
+    "index": "64",
     "poster": "/assets/posters/ev-battery.webp",
     "posterMobile": "/assets/posters/mobile/ev-battery.webp",
     "posterDesktop": "/assets/posters/desktop/ev-battery.webp",
@@ -1901,7 +1872,7 @@
   },
   {
     "id": "flight",
-    "index": "66",
+    "index": "65",
     "poster": "/assets/posters/flight.webp",
     "posterMobile": "/assets/posters/mobile/flight.webp",
     "posterDesktop": "/assets/posters/desktop/flight.webp",
@@ -1930,7 +1901,7 @@
   },
   {
     "id": "rocket-landing",
-    "index": "67",
+    "index": "66",
     "poster": "/assets/posters/rocket-landing.webp",
     "posterMobile": "/assets/posters/mobile/rocket-landing.webp",
     "posterDesktop": "/assets/posters/desktop/rocket-landing.webp",
@@ -1959,7 +1930,7 @@
   },
   {
     "id": "scale-of-everything",
-    "index": "68",
+    "index": "67",
     "poster": "/assets/posters/scale-of-everything.webp",
     "posterMobile": "/assets/posters/mobile/scale-of-everything.webp",
     "posterDesktop": "/assets/posters/desktop/scale-of-everything.webp",
@@ -1992,7 +1963,7 @@
   },
   {
     "id": "tidal-disruption",
-    "index": "69",
+    "index": "68",
     "poster": "/assets/posters/tidal-disruption.webp",
     "posterMobile": "/assets/posters/mobile/tidal-disruption.webp",
     "posterDesktop": "/assets/posters/desktop/tidal-disruption.webp",
@@ -2024,7 +1995,7 @@
   },
   {
     "id": "turbofan-engine",
-    "index": "70",
+    "index": "69",
     "poster": "/assets/posters/turbofan-engine.webp",
     "posterMobile": "/assets/posters/mobile/turbofan-engine.webp",
     "posterDesktop": "/assets/posters/desktop/turbofan-engine.webp",
@@ -2053,7 +2024,7 @@
   },
   {
     "id": "volcano",
-    "index": "71",
+    "index": "70",
     "poster": "/assets/posters/volcano.webp",
     "posterMobile": "/assets/posters/mobile/volcano.webp",
     "posterDesktop": "/assets/posters/desktop/volcano.webp",
@@ -2082,7 +2053,7 @@
   },
   {
     "id": "airport",
-    "index": "72",
+    "index": "71",
     "poster": "/assets/posters/airport.webp",
     "posterMobile": "/assets/posters/mobile/airport.webp",
     "posterDesktop": "/assets/posters/desktop/airport.webp",
@@ -2111,7 +2082,7 @@
   },
   {
     "id": "car-teardown",
-    "index": "73",
+    "index": "72",
     "poster": "/assets/posters/car-teardown.webp",
     "posterMobile": "/assets/posters/mobile/car-teardown.webp",
     "posterDesktop": "/assets/posters/desktop/car-teardown.webp",
@@ -2140,7 +2111,7 @@
   },
   {
     "id": "city-cutaway",
-    "index": "74",
+    "index": "73",
     "poster": "/assets/posters/city-cutaway.webp",
     "posterMobile": "/assets/posters/mobile/city-cutaway.webp",
     "posterDesktop": "/assets/posters/desktop/city-cutaway.webp",
@@ -2169,7 +2140,7 @@
   },
   {
     "id": "digestion",
-    "index": "75",
+    "index": "74",
     "poster": "/assets/posters/digestion.webp",
     "posterMobile": "/assets/posters/mobile/digestion.webp",
     "posterDesktop": "/assets/posters/desktop/digestion.webp",
@@ -2198,7 +2169,7 @@
   },
   {
     "id": "electric-car",
-    "index": "76",
+    "index": "75",
     "poster": "/assets/posters/electric-car.webp",
     "posterMobile": "/assets/posters/mobile/electric-car.webp",
     "posterDesktop": "/assets/posters/desktop/electric-car.webp",
@@ -2227,7 +2198,7 @@
   },
   {
     "id": "hospital",
-    "index": "77",
+    "index": "76",
     "poster": "/assets/posters/hospital.webp",
     "posterMobile": "/assets/posters/mobile/hospital.webp",
     "posterDesktop": "/assets/posters/desktop/hospital.webp",
@@ -2256,7 +2227,7 @@
   },
   {
     "id": "inside-a-neighborhood",
-    "index": "78",
+    "index": "77",
     "poster": "/assets/posters/inside-a-neighborhood.webp",
     "posterMobile": "/assets/posters/mobile/inside-a-neighborhood.webp",
     "posterDesktop": "/assets/posters/desktop/inside-a-neighborhood.webp",
@@ -2285,7 +2256,7 @@
   },
   {
     "id": "supermarket",
-    "index": "79",
+    "index": "78",
     "poster": "/assets/posters/supermarket.webp",
     "posterMobile": "/assets/posters/mobile/supermarket.webp",
     "posterDesktop": "/assets/posters/desktop/supermarket.webp",
@@ -2314,7 +2285,7 @@
   },
   {
     "id": "teeth",
-    "index": "80",
+    "index": "79",
     "poster": "/assets/posters/teeth.webp",
     "posterMobile": "/assets/posters/mobile/teeth.webp",
     "posterDesktop": "/assets/posters/desktop/teeth.webp",
@@ -2343,7 +2314,7 @@
   },
   {
     "id": "bianzhong",
-    "index": "81",
+    "index": "80",
     "poster": "/assets/posters/bianzhong.webp",
     "posterMobile": "/assets/posters/mobile/bianzhong.webp",
     "posterDesktop": "/assets/posters/desktop/bianzhong.webp",
@@ -2372,7 +2343,7 @@
   },
   {
     "id": "deep-dive",
-    "index": "82",
+    "index": "81",
     "poster": "/assets/posters/deep-dive.webp",
     "posterMobile": "/assets/posters/mobile/deep-dive.webp",
     "posterDesktop": "/assets/posters/desktop/deep-dive.webp",
@@ -2401,7 +2372,7 @@
   },
   {
     "id": "dougong",
-    "index": "83",
+    "index": "82",
     "poster": "/assets/posters/dougong.webp",
     "posterMobile": "/assets/posters/mobile/dougong.webp",
     "posterDesktop": "/assets/posters/desktop/dougong.webp",
@@ -2430,7 +2401,7 @@
   },
   {
     "id": "ear",
-    "index": "84",
+    "index": "83",
     "poster": "/assets/posters/ear.webp",
     "posterMobile": "/assets/posters/mobile/ear.webp",
     "posterDesktop": "/assets/posters/desktop/ear.webp",
@@ -2459,7 +2430,7 @@
   },
   {
     "id": "lock",
-    "index": "85",
+    "index": "84",
     "poster": "/assets/posters/lock.webp",
     "posterMobile": "/assets/posters/mobile/lock.webp",
     "posterDesktop": "/assets/posters/desktop/lock.webp",
@@ -2488,7 +2459,7 @@
   },
   {
     "id": "night-sky",
-    "index": "86",
+    "index": "85",
     "poster": "/assets/posters/night-sky.webp",
     "posterMobile": "/assets/posters/mobile/night-sky.webp",
     "posterDesktop": "/assets/posters/desktop/night-sky.webp",
@@ -2517,7 +2488,7 @@
   },
   {
     "id": "sewing-machine",
-    "index": "87",
+    "index": "86",
     "poster": "/assets/posters/sewing-machine.webp",
     "posterMobile": "/assets/posters/mobile/sewing-machine.webp",
     "posterDesktop": "/assets/posters/desktop/sewing-machine.webp",
@@ -2546,7 +2517,7 @@
   },
   {
     "id": "webb-telescope",
-    "index": "88",
+    "index": "87",
     "poster": "/assets/posters/webb-telescope.webp",
     "posterMobile": "/assets/posters/mobile/webb-telescope.webp",
     "posterDesktop": "/assets/posters/desktop/webb-telescope.webp",

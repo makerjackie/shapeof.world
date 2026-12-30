@@ -3,7 +3,7 @@
   "pageSize": 48,
   "tailAbsorb": 12,
   "bucketCount": 256,
-  "total": 88,
+  "total": 87,
   "heroWorldIds": [
     "moon-voyage",
     "black-hole-flyby",
@@ -95,7 +95,7 @@
     },
     {
       "id": "fractals-chaos",
-      "count": 3,
+      "count": 2,
       "pageCount": 1
     },
     {
@@ -125,12 +125,12 @@
     },
     {
       "id": "math-signals",
-      "count": 13,
+      "count": 12,
       "pageCount": 1
     },
     {
       "id": "physics",
-      "count": 20,
+      "count": 19,
       "pageCount": 1
     },
     {
