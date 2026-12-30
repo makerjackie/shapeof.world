@@ -18,8 +18,6 @@ const minimumBytes = 20_000
 
 const sourceOverrides = {
   perseverance: resolve(root, 'scripts/poster-sources/perseverance-nasa.png'),
-  // 竖屏单独取景：黑洞口在左下，近处大字公式清晰。
-  'equation-wormhole': resolve(root, 'scripts/poster-sources/equation-wormhole-mobile.png'),
   // 竖屏单独取景：浑仪主体窄高，横版母图裁切会切掉两侧金环。
   // 竖屏单独取景：横版母图居中裁切会把星系亮核放大到糊掉，竖版保留旋臂与晕。
   'dark-universe': resolve(root, 'scripts/poster-sources/dark-universe-mobile.png'),

@@ -26,7 +26,7 @@ export const worldKeywords: Readonly<Record<string, string>> = {
   'earth-spin-orbit': '季节 四季 春夏秋冬 夏天 冬天 昼夜 白天 黑夜 时区 自转 公转 地轴 赤道 地理 初中地理 高中地理 | seasons summer winter day and night time zone rotation orbit axis tilt equator geography',
   eclipses: '日食 月食 日全食 日环食 月亮 月球 太阳 日冕 影子 天文 高中地理 | solar eclipse lunar eclipse total eclipse moon sun corona shadow astronomy',
   'electric-car': '电动汽车 电动车 新能源车 纯电动 充电 快充 高压线 电池包 逆变器 电机 电动机 车轮 能量回收 再生制动 刹车 | electric vehicle EV battery pack motor inverter fast charging regenerative braking regen',
-  'equation-wormhole': '公式 方程 物理公式 数学公式 牛顿 爱因斯坦 麦克斯韦 薛定谔 欧拉 微积分 勾股定理 相对论 熵 虫洞 | formula equations physics math Newton Einstein Maxwell Schrödinger Euler calculus Pythagorean theorem relativity entropy wormhole',
+  'equation-wormhole': '虫洞 院子 雪山 球面 光线 偏折 引力透镜 广义相对论 时空 测地线 | wormhole courtyard mountains sphere light bending gravitational lensing general relativity spacetime geodesic',
   'fluid-sim': '流体 水 漩涡 涡旋 颜料 染料 解压 物理 模拟 | fluid water vortex swirl ink dye relaxing physics simulation',
   flight: '飞机 客机 飞行 起飞 升力 机翼 翅膀 翼型 伯努利 牛顿第三定律 压力差 失速 风洞 尾流 翼尖涡 空气动力学 纸飞机 海鸥 云 物理 初中物理 高中物理 | airplane aeroplane plane airliner flying take-off lift wing airfoil aerofoil Bernoulli Newton third law pressure stall wind tunnel wake turbulence vortex aerodynamics paper plane gull downwash physics',
   flybody: '果蝇 苍蝇 昆虫 大脑 神经 神经元 脑科学 连接组 动物 生物 | fruit fly drosophila insect brain neurons neuroscience connectome animal biology',
