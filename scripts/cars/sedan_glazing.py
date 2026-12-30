@@ -1,7 +1,7 @@
 """Continuous fastback, bonded roof, four side panes, moving backlight and mirrors."""
 
 from math import cos, sin, pi
-from surface import V, X, Y, Z, seq, mix, tube, patch, loft, trimmed, beam, chain, ccw, offset
+from surface import V, X, Y, Z, seq, mix, tube, patch, loft, trimmed, beam, rod, chain, ccw, offset
 from sedan_body import hem
 from sedan_sections import (
     COWL,
@@ -137,16 +137,32 @@ def roof_panels():
             edge = [roof_strip(x, 1) for x in seq(a, b, n)]
             hem('Body', edge, -Y)
             beam('Body', 'Liner', [p - Y * 0.04 - Z * 0.003 for p in edge], (0.027, 0.035), 0.009, n=2)
-    p = roof_strip(COWL + 0.018, 0.11)
-    tube('Body', 'Seal', [p, p + Y * 0.026], 0.009)
-    for z in (0.12, 0.68):
+    # A pair of parked tandem wipers. Both pivot on the black scuttle
+    # and reach across the pane in the same direction. Build them once,
+    # outside the mirrored half of the body.
+    for u0, u1 in ((0.897, 0.031), (-0.004, -0.906)):
 
-        def blade(t):
-            return roof_strip(COWL + 0.058 + 0.041 * t + 0.026 * sin(pi * t), z - 0.49 * t) + Y * 0.009
+        def point(x, u, h):
+            return roof_strip(x, u) + h * shade(x, u)
 
-        beam('Body' if z > 0.25 else 'Wiper', 'Seal', [blade(t) for t in seq(0, 1, 26)], (0.016, 0.01), 0.004, n=2)
-        arm = [blade(0.2) + V((-0.033, -0.013, 0.156)), blade(0.18) + Y * 0.011, blade(0.54) + Y * 0.007]
-        beam('Body' if z > 0.25 else 'Wiper', 'Graphite', arm, (0.011, 0.012), 0.003, n=2)
+        def blade(t, h):
+            x = COWL + 0.039 + 0.009 * t + 0.004 * sin(pi * t)
+            return point(x, mix(u0, u1, t), h)
+
+        # A rubber lip rests on the compound curvature, with a spring
+        # spine and a short saddle straddling the middle of the blade.
+        up = shade(COWL + 0.045, mix(u0, u1, 0.5))
+        ts = seq(0, 1, 27)
+        beam('Wiper', 'Seal', [blade(t, 0.003) for t in ts], (0.005, 0.006), 0.001, up, 1)
+        beam('Wiper', 'Graphite', [blade(t, 0.009) for t in ts], (0.014, 0.007), 0.003, up, 2)
+        beam('Wiper', 'Seal', [blade(t, 0.015) for t in (0.451, 0.5, 0.549)], (0.016, 0.011), 0.003, up, 2)
+        base = COWL + 0.012
+        pivot = mix(u0, u1, 0.036)
+        rod('Wiper', 'Seal', point(base, pivot, -0.003), point(base, pivot, 0.022), 0.013, 16, 0.002)
+        rod('Wiper', 'Graphite', point(base, pivot, 0.021), point(base, pivot, 0.026), 0.009, 10, 0.001)
+        arm = [point(mix(base, COWL + 0.047, t * t), mix(pivot, mix(u0, u1, 0.5), t), 0.019)
+               for t in seq(0, 1, 13)]
+        beam('Wiper', 'Graphite', arm, (0.011, 0.007), 0.002, up, 2)
 
 
 def mirrors():
@@ -163,30 +179,34 @@ def mirrors():
     )
     centre = V((-0.767, 1.014, 0.982))
 
-    def shape(t, angle):
-        a, b = cos(angle), sin(angle)
+    angles = seq(0, 2 * pi, 56)[:-1]
+
+    def shape(t, angle, height=1, width=1):
+        a, b = cos(angle) * width, sin(angle) * height
         return centre + V((0.070 * t - 0.031 * a, 0.055 * b + 0.009 * a - 0.01 * a * a, 0.104 * a))
 
     def rim(t, h, k):
-        return [centre + (shape(t, a) - centre) * V((1, h, k)) for a in seq(0, 2 * pi, 48)[:-1]]
+        return [shape(t, a, h, k) for a in angles]
 
-    rows = [
-        rim(t, h, k)
-        for t, h, k in [
-            (-1.12, 0.021, 0.02),
-            (-1.05, 0.462, 0.462),
-            (-0.898, 0.752, 0.733),
-            (-0.64, 0.917, 0.929),
-            (-0.343, 0.979, 0.977),
-            (-0.18, 1, 1),
-            (0.23, 1, 1),
-            (0.399, 0.977, 0.976),
-            (0.469, 0.924, 0.924),
-            (0.45, 0.868, 0.875),
-            (0.436, 0.864, 0.868),
-        ]
+    # The whole cap is one sheared ellipsoid. Transform its normals by
+    # the inverse transpose, including the tilt of the lower edge.
+    cap, normals = [], []
+    for t in seq(0.00001, pi / 2, 15):
+        cap.append(rim(-0.18 - 0.946 * cos(t), sin(t), sin(t)))
+        for angle in angles:
+            a = cos(angle) * sin(t)
+            x, y = -cos(t) / (0.07 * 0.946), sin(t) * sin(angle) / 0.055
+            z = (a + 0.031 * x - (0.009 - 0.02 * a) * y) / 0.104
+            normals.append(V((x, y, z)).normalized())
+    loft('Body', 'Cap', cap, True, reverse=True, normals=normals)
+    seal = [
+        cap[-1],
+        rim(0.23, 1, 1),
+        rim(0.399, 0.977, 0.976),
+        rim(0.469, 0.924, 0.924),
+        rim(0.45, 0.868, 0.875),
+        rim(0.436, 0.864, 0.868),
     ]
-    loft('Body', 'Silver', rows[:6], True)
-    loft('Body', 'Seal', rows[5:], True)
-    loft('Body', 'Mirror', [rows[-1], rim(0.471, 0.55, 0.55), rim(0.492, 0.01, 0.01)], True)
+    loft('Body', 'Seal', seal, True, reverse=True)
+    loft('Body', 'Mirror', [seal[-1], rim(0.471, 0.55, 0.55), rim(0.492, 0.0001, 0.0001)], True, reverse=True)
     tube('Body', 'Led', [shape(-0.16, a) + V((-0.003, 0, 0.0007)) for a in seq(-0.52, 0.343, 19)], 0.0021, 6)

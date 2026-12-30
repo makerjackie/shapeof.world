@@ -21,7 +21,7 @@ function upholsteryShadow() {
   texture.needsUpdate=true
   return (w:number,h:number,alpha:number)=>{
     const shade=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({
-      map:texture,color:0x03080c,transparent:true,opacity:alpha,depthWrite:false,toneMapped:false,
+      map:texture,color:0x1b1511,transparent:true,opacity:alpha,depthWrite:false,toneMapped:false,
     }))
     shade.raycast=()=>{}
     shade.rotation.x=-Math.PI/2
@@ -55,7 +55,7 @@ function dashboard(f:ReturnType<typeof alloy>,root:T.Object3D) {
     lever.bar(f.steel,[0,0,0],[.042,-.176,0],.008,8)
     lever.box(f.steel,[.042,-.183,0],[.019,.101,width],.008,[0,0,-.246])
     for(let i=-2;i<=2;i++)lever.box(f.rubber,[.057+.004*i,-.183+.017*i,0],[.014,.007,width-.004],.002)
-    const arm=lever.finish(sign>0?'Brake pedal':'Accelerator pedal')
+    const arm=lever.finish(sign>0?'Brake pedal':'Accelerator pedal','fixed')
     arm.position.set(-.94,.645,.41+sign*.082)
     root.add(arm)
     return arm
@@ -68,7 +68,7 @@ function dashboard(f:ReturnType<typeof alloy>,root:T.Object3D) {
   }
   function monitor(d:ReturnType<typeof display>,width:number,height:number,at:Point,tilt:number) {
     const body=new Bench().box(f.structure,[0,0,0],[.024,height+.013,width+.013],.012,undefined,2)
-      .box(f.black,[.008,0,0],[.014,height+.01,width+.01],.007).finish('monitor')
+      .box(f.black,[.008,0,0],[.014,height+.01,width+.01],.007).finish('monitor','fixed')
     body.position.set(...at); body.rotation.z=tilt
     const pixels=new T.Mesh(new T.PlaneGeometry(width,height),d.material)
     pixels.rotation.y=Math.PI/2;pixels.position.x=.016
@@ -78,46 +78,46 @@ function dashboard(f:ReturnType<typeof alloy>,root:T.Object3D) {
   monitor(centre,.33,.206,[-.827,.845,0],.202)
   function update(s:CarState) {
     const c=cluster.g
-    c.fillStyle='#07131e';c.fillRect(0,0,768,256)
-    c.textAlign='center';c.fillStyle='#f1f9ff';c.font='500 148px system-ui'
+    c.fillStyle='#221f1f';c.fillRect(0,0,768,256)
+    c.textAlign='center';c.fillStyle='#fdf8f2';c.font='500 148px system-ui'
     c.fillText(String(Math.round(s.speedKmh)),384,164)
-    c.fillStyle='#9fb9cb';c.font='500 28px system-ui';c.fillText('km/h',384,212)
-    c.fillStyle='#73e8db';c.font='600 46px system-ui';c.fillText(s.speed>0?'D':'P',103,127)
+    c.fillStyle='#cabcad';c.font='500 28px system-ui';c.fillText('km/h',384,212)
+    c.fillStyle='#ffe6c4';c.font='600 46px system-ui';c.fillText(s.speed>0?'D':'P',103,127)
     c.font='500 33px system-ui';c.fillText(displayPercent(s)+'%',657,134)
     for(let j=0;j<2;j++) for(let i=0;i<24;i++) {
-      c.fillStyle=i<(j?s.soc:s.speedKmh/190)*24?'#82fbec':'#2d475d'
+      c.fillStyle=i<(j?s.soc:s.speedKmh/190)*24?'#7eadd9':'#57524e'
       c.fillRect(166+j*414,211-i*7.6,20,4)
     }
     cluster.texture.needsUpdate=true
     const g=centre.g
     const sky=g.createLinearGradient(0,0,0,450)
-    sky.addColorStop(0,'#162e44');sky.addColorStop(1,'#07101e')
+    sky.addColorStop(0,'#f9f5ee');sky.addColorStop(1,'#e9e5e1')
     g.fillStyle=sky;g.fillRect(0,0,720,450)
-    g.fillStyle='#9ad6ee'; g.font='600 24px system-ui'
+    g.fillStyle='#4e4b48'; g.font='600 24px system-ui'
     g.fillText('DC',40,52);g.fillText(Math.round(s.voltage)+' V',595,52)
-    g.fillStyle=s.current<-.1?'#82fbdb':'#fff'
+    g.fillStyle=s.current<-.1?'#145b87':'#191918'
     g.font='500 78px system-ui'
     g.fillText((Math.round(s.power*10)/10).toFixed(1),38,199)
-    g.fillStyle='#90b3c9';g.font='500 28px system-ui';g.fillText('kW',46,249)
+    g.fillStyle='#4c5156';g.font='500 28px system-ui';g.fillText('kW',46,249)
     for(let i=0;i<35;i++) {
-      g.fillStyle=i/35<s.soc?'#75e9d1':'#445465'
+      g.fillStyle=i/35<s.soc?'#145b87':'#c4bfbb'
       g.fillRect(46+i*6,293,4,38)
     }
-    // Axonometric battery floor, with the current charge shown by green rows.
+    // Axonometric battery floor, with the current charge shown by blue rows.
     for(let i=0;i<12;i++) {
       g.beginPath()
       const x=350+i*13,y=235-i*12
       g.moveTo(x,y);g.lineTo(x+125,y+62);g.lineTo(x+137,y+51);g.lineTo(x+12,y-11);g.closePath()
-      g.fillStyle=i/12<s.soc?'#54bebe':'#456278';g.fill()
-      g.strokeStyle='#142837';g.lineWidth=3;g.stroke()
+      g.fillStyle=i/12<s.soc?'#256da0':'#b6b6b6';g.fill()
+      g.strokeStyle='#f1ede6';g.lineWidth=3;g.stroke()
     }
-    g.fillStyle='#142535';g.fillRect(0,366,720,84)
-    g.fillStyle='#cbe6f3';g.font='500 28px system-ui'
+    g.fillStyle='#ddd8d3';g.fillRect(0,366,720,84)
+    g.fillStyle='#242120';g.font='500 28px system-ui'
     g.fillText(Math.round(s.rpm)+' rpm',42,417)
     g.fillText(Math.round(s.current)+' A',293,417)
-    g.strokeStyle='#90b3c9';g.lineWidth=4
+    g.strokeStyle='#4c5156';g.lineWidth=4
     g.beginPath();g.arc(504,406,16,0,tau);g.moveTo(510,406);g.arc(504,406,6,0,tau);g.stroke()
-    g.strokeStyle='#ec9a61';g.lineWidth=8
+    g.strokeStyle='#c85516';g.lineWidth=8
     g.beginPath();g.arc(504,406,17,-.7,.7);g.stroke()
     g.fillText(s.brakeC.toFixed(1)+' °C',539,417)
     centre.texture.needsUpdate=true
@@ -171,7 +171,7 @@ export function createCabin(model: Sedan) {
   }
   root.add(sliders)
   root.name='cabin'
-  const cases=[0x2f7b83,0xca7e41,0xc9cbc7].map(c=>suitcase(f,c))
+  const cases=[0x365778,0xca7e41,0xc9cbc7].map(c=>suitcase(f,c))
   root.userData.evPart='cabin'
   dash.root.userData.evPart='front'
   sliders.userData.evPart='rear'

@@ -136,15 +136,15 @@ function ChargeCurve({s}:{s:Visit}) {
   }).join(' ')
   const here=x(c.soc), power=y(c.chargeKW)
   return <svg className="ec-curve" viewBox="0 0 216 75" aria-hidden="true">
-    <path d="M11 52H198M105 14V52" stroke="#93b9ca" strokeWidth=".75" strokeOpacity=".57" strokeDasharray="2 2" />
-    <path d={curve+'L198 52H11Z'} fill="#7bd9da" fillOpacity=".08" />
-    <path d={curve} stroke="#81e6d8" strokeWidth="1.75" fill="none"/>
-    <path d={'M'+x(s.limit)+' 13V52'} stroke="#f9c88b" strokeWidth="1.3"/>
-    <path d={'M'+here+' '+power+'V52'} stroke="#e3fff8" strokeOpacity=".65"/>
-    {[.6,.8,1].map(n=><text key={n} fill="#ccd9e2" x={x(n)} y="67" textAnchor="middle">{pct(n)}</text>)}
-    <text fill="#add7d3" x="10" y="11">150 kW</text>
-    <circle cx={here} cy={power} r="7" fill="#94fff3" fillOpacity=".2"/>
-    <circle cx={here} cy={power} r="3.4" fill="#f4fffe"/>
+    <path d="M11 52H198M105 14V52" stroke="#6c6357" strokeWidth=".75" strokeOpacity=".57" strokeDasharray="2 2" />
+    <path d={curve+'L198 52H11Z'} fill="#145b87" fillOpacity=".08" />
+    <path d={curve} stroke="#145b87" strokeWidth="1.75" fill="none"/>
+    <path d={'M'+x(s.limit)+' 13V52'} stroke="#b6531b" strokeWidth="1.3"/>
+    <path d={'M'+here+' '+power+'V52'} stroke="#145b87" strokeOpacity=".65"/>
+    {[.6,.8,1].map(n=><text key={n} fill="#514b44" x={x(n)} y="67" textAnchor="middle">{pct(n)}</text>)}
+    <text fill="#3d362e" x="10" y="11">150 kW</text>
+    <circle cx={here} cy={power} r="7" fill="#145b87" fillOpacity=".2"/>
+    <circle cx={here} cy={power} r="3.4" fill="#145b87"/>
   </svg>
 }
 
@@ -157,8 +157,8 @@ function Comparison({s,tx}:{s:Visit,tx:Translate}) {
     const other=initial-motion-c.frictionWh-c.recoveredWh
     if(other<-.1)return null
     const rows=[
-      [tx('已回收'),c.recoveredWh,'#72f2d3'],[tx('制动盘发热'),c.frictionWh,'#ffab72'],
-      [tx('其他损耗'),Math.max(0,other),'#a5a7d5'],[tx('仍在运动'),motion,'#64798f'],
+      [tx('已回收'),c.recoveredWh,'#145b87'],[tx('制动盘发热'),c.frictionWh,'#cd5c26'],
+      [tx('其他损耗'),Math.max(0,other),'#9a8c7b'],[tx('仍在运动'),motion,'#48515d'],
     ] as const
     return <div className="ec-balance" role="group" aria-label={tx('能量分配')}>
       <div className="ec-total"><span>{tx('初始动能')} {initial.toFixed(1)} Wh</span>
@@ -174,7 +174,7 @@ function Comparison({s,tx}:{s:Visit,tx:Translate}) {
   }
   if(!matchedCruise(s))return null
   const level=stepCar({...c},{loadKg:c.mass-CAR.curbKg,grade:0,cruiseKmh:60},0).power
-  const rows=[[tx('平路'),level,'#89bebd'],[s.grade+'%',c.power,'#f8b867']] as const
+  const rows=[[tx('平路'),level,'#918577'],[s.grade+'%',c.power,'#145b87']] as const
   return <div className="ec-comparison" aria-hidden="true">
     {rows.map(([name,value,color],i)=><div key={i}>
       <span>{name}</span>
@@ -187,7 +187,7 @@ function Comparison({s,tx}:{s:Visit,tx:Translate}) {
 function Scope({s}:{s:Visit}) {
   const phase=electricalPhase(s.angle*CAR.ratio,s.car.torque)
   return <svg className="ec-phases" viewBox="0 0 198 52" aria-hidden="true">
-    <path d="M1 26H197M99 3V49" stroke="#adbfcd" strokeWidth=".75" strokeOpacity=".52" />
+    <path d="M1 26H197M99 3V49" stroke="#675e54" strokeWidth=".75" strokeOpacity=".52" />
     {PHASE_COLORS.map((color,i)=>{
       const y=(x:number)=>26-19*phaseCurrent(phase+(x-99)*Math.PI/90,i)
       return <g key={color} stroke={color} strokeWidth="1.55">
@@ -480,7 +480,7 @@ export function ElectricCar({controls}:{controls:ExperienceControls}) {
   </Card>
   const opening=id==='car'
   return <WorldStage id="electric-car" label={tx('拆开一辆新能源汽车')} controls={controls} shade="none">
-    <div ref={host} className="ec-room" data-place={here} data-car-paper={opening||id==='layers'||id==='whole'||undefined} data-descent={!!hill||undefined} data-inspect={inspect||undefined} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
+    <div ref={host} className="ec-room" data-place={here} data-detail={ui.detail||undefined} data-car-paper data-descent={!!hill||undefined} data-inspect={inspect||undefined} data-road={onRoad(id)||undefined} data-caption={!!primary||undefined}
       data-cabin={id==='rear'||id==='front'||undefined} data-pause={ui.paused||undefined}>
       <canvas key={attempt} hidden={simple} ref={canvas} aria-label={tx('可旋转、缩放和点选的纯电汽车模型')} />
     </div>

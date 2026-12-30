@@ -19,7 +19,7 @@ export function interiorMirror(trim: Skin, metal: Skin, led: Skin) {
 	trim.patch(0x1c2229,40,4,(u,v) => edge(u,.864*v,.024+.008*(1-v)),true)
 	trim.patch(0x121518,40,2,(u,v) => edge(u,v,.0006),true)
 	metal.patch(0x555f66,40,1,(u,v) => edge(u,.993+v*.006,.003*v),true)
-	led.patch(0x62e6ca,10,1,(u,v) => p(.08+.0013*v*Math.cos(u*tau),-.032+.0013*v*Math.sin(u*tau),-.001))
+	led.patch(0x7caeda,10,1,(u,v) => p(.08+.0013*v*Math.cos(u*tau),-.032+.0013*v*Math.sin(u*tau),-.001))
 	const film = new Skin()
 	film.patch(0xffffff,40,5,(u,v) => {
 		const z = (.5-u)*.23

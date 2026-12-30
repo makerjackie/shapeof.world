@@ -2,12 +2,12 @@ import * as T from 'three'
 
 // The machining drawings use mm. Convert once at the assembly boundary.
 export const tau = Math.PI * 2
-export const alloy = 0x919eac
-export const steel = 0x516277
-export const bright = 0xe4ebec
-export const shadow = 0x19232f
-export const copper = 0xc05422
-export const amber = 0xe55a0c
+export const alloy = 0x989fa2
+export const steel = 0x555b64
+export const bright = 0xd9dcdb
+export const shadow = 0x272830
+export const copper = 0xc67243
+export const amber = 0xd65813
 export type Point = [number, number, number]
 type Section = [number, number][]
 const swatches = new Map<number, T.Color>()
@@ -17,6 +17,26 @@ const vector = new T.Vector3()
 
 export function pbr(metalness = .66, roughness = .31) {
 	return new T.MeshStandardMaterial({vertexColors: true, metalness, roughness})
+}
+
+/** Long, parallel tool passes across a milled face. Keep the broader tool
+ * marks at arm's length, and the fine scratches for the close view. */
+export function milled(metalness: number, roughness: number) {
+	const finish=pbr(metalness,roughness)
+	finish.onBeforeCompile=shader=>{
+		const local='varying float rake;\n'
+		shader.vertexShader=local+shader.vertexShader.replace('#include <begin_vertex>',
+			`#include <begin_vertex>
+			rake = abs(normal.y)>.65 ? position.z : position.y;`)
+		shader.fragmentShader=local+shader.fragmentShader.replace('#include <roughnessmap_fragment>',
+			`#include <roughnessmap_fragment>
+			float span=fwidth(rake);
+			float grain=(.7*cos(rake*1.74)+.3*sin(rake*3.11))*(1.-smoothstep(.34,1.7,span));
+			grain+=(.6*cos(rake*9.33)+.4*sin(rake*16.81))*(1.-smoothstep(.05,.29,span));
+			roughnessFactor+=.052*grain;
+			diffuseColor.rgb*=1.+.068*grain;`)
+	}
+	return finish
 }
 
 /** Fine turning marks confined to the machined parts. The coordinates stay

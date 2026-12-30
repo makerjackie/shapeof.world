@@ -54,6 +54,30 @@ describe('Coachwork datum and articulation', () => {
 		}
 	})
 
+	it('never drops a triangle crossing the moving cut, including on a reverse seek', () => {
+		const model = shellFixture()
+		const g = new BufferGeometry()
+		const depths = [-1.04, -.86, -.81, -.57, -.42, -.001, 0, .001, .35, .51, .61, .78, .82, 1.04]
+		const faces = depths.flatMap((a) => depths.map((b) => [a, (a + b) * .5, b]))
+		g.setAttribute('position', new Float32BufferAttribute(faces.flat().flatMap((z, i) => [i, 0, z]), 3))
+		g.setIndex(Array.from({length: faces.length * 3}, (_, i) => i))
+		model.Body.add(new Mesh(g))
+		const cut = halfRanges(model)
+		for (const side of [1, -1]) {
+			for (const z of [1.24, .92, .71, .25, .001, 0, -.04, .52, 1.24]) {
+				cut(side, z)
+				const {start, count} = g.drawRange
+				const indices = new Set(g.index!.array.slice(start, start + count))
+				const needed = faces.filter((face) => face.some((d) => d * side <= z))
+				for (const [i, face] of faces.entries()) {
+					if (face.some((d) => d * side <= z)) expect(indices.has(i * 3)).toBe(true)
+				}
+				if (z > .1 && z < .93) expect(indices.size).toBeLessThan(faces.length * 3)
+				if (z >= 1) expect(indices.size).toBe(needed.length * 3)
+			}
+		}
+	})
+
 	it('keeps the rear screen on the liftgate and returns both hinged panels to their stops', () => {
 		const model = shellFixture()
 		const shell = createShell(model)

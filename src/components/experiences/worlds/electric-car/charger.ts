@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { alloy, Bench, clamp, energyTrace, fade, light, surface, tracer, up, v, type Point } from './fabrication'
+import { alloy, Bench, CURRENT, clamp, energyTrace, fade, light, surface, tracer, up, v, type Point } from './fabrication'
 import { chargePercent, type CarState } from './model'
 
 /** Socket-centred CCS-like silhouette, deliberately without a market-specific
@@ -7,8 +7,8 @@ import { chargePercent, type CarState } from './model'
 export function createCharger() {
   const f=alloy(), root=new T.Group()
   const body=new Bench(), gun=new Bench()
-  const enamel=surface(0xdbdbd4,.38,.25), panel=surface(0x101b22,.35,.17)
-  const ready=light(0x87fadc)
+  const enamel=surface(0xdbdbd4,.38,.25), panel=surface(0x23242a,.35,.17)
+  const ready=light(0x468ac0)
   body.box(f.black,[0,.055,0],[.607,.108,.426],.041)
   body.box(f.graphite,[0,.123,0],[.545,.073,.392],.036)
   body.box(enamel,[0,.956,0],[.484,1.674,.335],.074,undefined,3)
@@ -28,7 +28,7 @@ export function createCharger() {
   body.drum(f.black,[-.293,1.304,.2],.072,.031,up,24)
   body.drum(ready,[-.293,1.304,.216],.058,.004,up,24)
   body.box(f.graphite,[-.235,.504,.096],[.067,.078,.077],.018)
-  const post=body.finish('pedestal')
+  const post=body.finish('pedestal','fixed')
   post.position.set(2.963,0,1.486)
   const face=document.createElement('canvas')
   face.width=384;face.height=418
@@ -46,7 +46,7 @@ export function createCharger() {
   gun.bar(f.black,[0,-.019,.184],[0,-.16,.247],.033,20)
   gun.bar(f.graphite,[0,-.139,.24],[0,-.203,.263],.026,20)
   for(let j=0;j<5;j++) gun.drum(f.black,[0,-.16-j*.009,.248+j*.003],.028,.005,[-.334,0,0])
-  const plug=gun.finish('plug')
+  const plug=gun.finish('plug','fixed')
   const sheath=surface(0x1e272c,.17,.38)
   function route(t:number) {
     // Lift out of the holder first, cross to the car, then insert straight.
@@ -60,7 +60,7 @@ export function createCharger() {
       local(.378,1.341),local(.65,1.21)] as Point[]
   }
   const cable=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(route(0).map(v)),40,.021,10),sheath)
-  const glow=tracer(route(1),.022,0x6affe2,9)
+  const sleeves=tracer(route(1),.026,CURRENT,9)
   // The socket remains on its bracket when the outer quarter panel is
   // removed. Fast-charge cables terminate at the pack, bypassing the inverter.
   const inlet=new Bench()
@@ -78,18 +78,20 @@ export function createCharger() {
     inlet.bar(f.steel,[1.82+sign*.061,.866,.896],[1.953,.379,.433+sign*.059],.013)
     inlet.drum(f.black,[1.003,.303,.45+.018*sign],.017,.028,undefined,12)
   }
-  const harness=inlet.finish('DC inlet and contactors')
-  const chargingPath=feed.map(([x,y,z])=>[x,y+.038,z+.014] as Point).reverse()
-  const returnFlow=energyTrace([[-.75,.361,.46],[.49,.361,.46],[.846,.361,.46],...chargingPath],.042,10)
+  const harness=inlet.finish('DC inlet and contactors','fixed')
+  // The first bend is inside the connector. Start the moving arrows
+  // after it so the socket cannot cut an arrowhead in half.
+  const chargingPath=feed.slice(1).map(([x,y,z])=>[x,y+.038,z+.014] as Point).reverse()
+  const returnFlow=energyTrace([[-.75,.361,.46],[.49,.361,.46],[.846,.361,.46],...chargingPath],.058,8)
   // A thin light on the car, distinct from the light on the pedestal.
-  const bezel=light(0xa4ffed)
+  const bezel=light(0x3978a9)
   const ring=new T.Mesh(new T.TorusGeometry(.073,.0065,7,48),bezel)
   ring.position.set(1.82,.85,.962)
   ring.rotation.y=.068
   root.add(ring)
 
   harness.add(returnFlow.mesh)
-  root.add(post,plug,cable,glow.mesh,harness)
+  root.add(post,plug,cable,sleeves.mesh,harness)
   root.userData.evPart='charge'
   let last=-1,stamp=''
   function update(s:CarState,amount:number,time:number,exposed:boolean) {
@@ -101,21 +103,21 @@ export function createCharger() {
       last=t
     }
     harness.visible=exposed
-    bezel.color.setHex(s.charging?0x52ffbc:0xc1fffb).multiplyScalar(s.charging?1.35:1.14+.33*Math.sin(time*3.6))
-    glow.set(time*3.2,s.charging && t>.997 ? .9 : 0)
-    returnFlow.set(-time*2.24,s.charging&&exposed?1:0,true)
-    ready.color.setHex(s.charging?0x65ffca:0x86cbd7)
+    bezel.color.setHex(s.charging?0xe75b16:0xa2c4e4)
+    sleeves.set(time*3.2,s.charging && t>.997 ? .9 : 0)
+    returnFlow.set(-time*2.24,s.charging&&exposed?1:0,true,CURRENT)
+    ready.color.setHex(s.charging?0x3c86c2:0xa0b4c7)
     const percent=chargePercent(s.soc)
     const key=[percent,Math.round(s.chargeKW)].join()
     if(stamp===key) return
     stamp=key
-    g.fillStyle='#071419';g.fillRect(0,0,384,418)
+    g.fillStyle='#f2efe9';g.fillRect(0,0,384,418)
     g.lineWidth=14;g.lineCap='round'
     for(const p of [1,s.soc]) {
-      g.strokeStyle=p===1&&s.soc<1?'#21333b':'#73f2cb'
+      g.strokeStyle=p===1&&s.soc<1?'#c3c1bf':'#145b87'
       g.beginPath();g.arc(192,169,126,-Math.PI/2,(p*2-.5)*Math.PI);g.stroke()
     }
-    g.fillStyle='#d7f9f2';g.textAlign='center'
+    g.fillStyle='#25252a';g.textAlign='center'
     g.font='600 70px system-ui';g.fillText(percent+'%',192,193)
     g.font='500 39px system-ui';g.fillText(Math.round(s.chargeKW)+' kW',192,381)
     tex.needsUpdate=true

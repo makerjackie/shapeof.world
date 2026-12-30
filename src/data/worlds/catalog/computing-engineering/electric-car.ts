@@ -36,7 +36,7 @@ export default {
   experiencePolicy: { entryMode: 'direct', shellMode: 'minimal' },
   duration: 270,
   evidence: 'modeled',
-  accent: '#83ecdc',
+  accent: '#8bc4e8',
   related: ['ev-battery','car-teardown','power-grid'],
   audioPolicy: 'world-owned-with-site-mute',
   provenance: { origin: 'ai-prototype', initialModel: 'gpt-6' },
@@ -56,8 +56,8 @@ export default {
   fieldNotes: [
     {
       label:'下坡到站', labelEn:'Braking on the hill',
-      body:'两次都从 72 km/h 出发。制动条控制总制动力，松手后保持当前力度。绿区在坡顶以下沿路 136 至 152 米处，以车身中心停稳为准。第二次把电池起始电量从 62% 换到 98%，逐次重放你的制动。点能量账本，或拖回同一秒查看盘温。所有结果只适用于教学模型。',
-      bodyEn:'Both runs start at 72 km/h. The slider sets total braking force and holds when released. Stop the centre of the car between 136 and 152 m down the road. Replay the same braking with a pack starting at 98% instead of 62%. Open the energy balance or scrub to compare disc temperatures at the same instant. Results apply only to this model.',
+      body:'两次都从 72 km/h 出发。制动条控制总制动力，松手后保持当前力度。停车区在坡顶以下沿路 136 至 152 米处，以车身中心停稳为准。第二次把起始电量从 62% 换到满电，重放同一次制动。早期分享链接仍从 98% 重放。点能量账本，或拖回同一秒查看盘温。所有结果只适用于教学模型。',
+      bodyEn:'Both runs start at 72 km/h. The slider sets total braking force and holds when released. Stop the centre of the car between 136 and 152 m down the road. Replay the same braking with a full pack instead of 62% charge. Older links still use 98% for the replay. Open the energy balance or scrub to compare disc temperatures at the same instant. Results apply only to this model.',
     },
     {
       label:'同一段路', labelEn:'Matched runs',
@@ -76,8 +76,8 @@ export default {
     },
     {
       label:'怎样读画面',labelEn:'Reading the scene',
-      body:'金色表示驱动能量，绿色表示回充。流光只示意方向。电驱特写放慢 120 倍，气隙放大 4 倍。温度实验快进 30 倍，直流充电快进 120 倍。每一步有独立起始工况。热模型取部件平均温度，传动按无侧滑直线行驶计算。拆解顺序仅为展示，不能用于维修。',
-      bodyEn:'Gold traces propulsion and green traces return power. Pulses indicate direction. Drive close-ups show motion at 1/120 speed with the air gap enlarged 4×. Thermal time runs at 30× and DC charging at 120×. Each step has its own starting conditions. Temperatures are lumped averages. The model assumes straight driving without slip. Exploded views are illustrative and cannot guide repairs.',
+      body:'橙色箭头表示驱动，蓝色箭头表示制动回收。箭头移动只示意方向。电驱特写放慢 120 倍，气隙放大 4 倍。温度实验快进 30 倍，直流充电快进 120 倍。每一步有独立起始工况。热模型取部件平均温度，传动按无侧滑直线行驶计算。拆解顺序仅为展示，不能用于维修。',
+      bodyEn:'Orange arrows trace propulsion. Blue arrows trace energy recovered during braking. Their motion shows the direction of flow. Drive close-ups show motion at 1/120 speed with the air gap enlarged 4×. Thermal time runs at 30× and DC charging at 120×. Each step has its own starting conditions. Temperatures are lumped averages. The model assumes straight driving without slip. Exploded views are illustrative and cannot guide repairs.',
     },
   ],
 } satisfies WorldExperience

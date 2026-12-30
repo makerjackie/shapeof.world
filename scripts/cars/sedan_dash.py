@@ -43,7 +43,7 @@ def instrument_panel():
     rows = [[section(z, x, y) for z in widths] for x, y in profile]
     for material, a, b in [
         ('Panel', 0, 6),
-        ('Hide', 6, 10),
+        ('Walnut', 6, 10),
         ('Cavity', 10, 12),
         ('Leather', 12, 17),
         ('Panel', 17, len(rows) - 1),

@@ -3,7 +3,7 @@ import { Color, MeshStandardMaterial, type Material } from 'three'
 /** False-colour overlay for lumped temperatures. These are component means,
  * not an infrared image, an incandescent disc or a finite-element solution. */
 export const THERMAL_STOPS = [
-  [23,'#428dff'], [32,'#2edace'], [43,'#efd755'], [57,'#ff842c'], [73,'#fa3546'],
+  [23,'#145b87'], [32,'#91adbf'], [43,'#e5bc71'], [57,'#ed772a'], [73,'#b53318'],
 ] as const
 const palette=THERMAL_STOPS.map(([,tone])=>new Color(tone))
 export const heatPosition=(celsius:number)=>Math.max(0,Math.min(1,(celsius-23)/50))
@@ -29,7 +29,7 @@ export function thermalPaint(...materials:Material[]) {
     temperatureColor(temperature,tone)
     for(const {m,base,emission,metal} of originals) {
       m.color.copy(base).lerp(tone,strength*.92)
-      m.emissive.copy(tone).multiplyScalar(.28*strength).add(emission)
+      m.emissive.copy(tone).multiplyScalar(.048*strength).add(emission)
       m.metalness=metal*(1-.44*strength)
     }
   }

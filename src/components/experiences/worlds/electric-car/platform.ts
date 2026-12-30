@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { alloy, Bench, clamp, energyTrace, fade, light, side, surface, tau, tracer, up, type Point } from './fabrication'
+import { alloy, Bench, CURRENT, RECOVERY, clamp, energyTrace, fade, light, side, surface, tau, tracer, up, type Point } from './fabrication'
 import type { CarState } from './model'
 import { thermalPaint } from './thermal'
 import { sectionFaces } from './section'
@@ -12,9 +12,10 @@ const sides = [-1,1]
 function battery(f: Finish) {
   const tray = new Bench(), body = new Bench(), lid = new Bench(), marker = new Bench()
   const lift = new Bench(), bridges = new Bench()
-  const cell = surface(0x327480,.52,.34), shoulder = surface(0x72909c,.61,.35)
-  const bus = surface(0xee8844,.68,.29), edge = surface(0xc6d2d8,.73,.27)
-  const tint = light(0x42cbe1)
+  const cell = surface(0x406283,.59,.32), shoulder = surface(0x7c8994,.68,.39)
+  const bus = surface(0xd47a47,.84,.27), edge = surface(0xc6d2d8,.73,.27)
+  const tint = light(RECOVERY)
+  shoulder.envMapIntensity=.82
   const colorCells=thermalPaint(cell,shoulder)
   tray.box(f.structure,[0,.162,0],[2.20,.03,1.419],.013)
   tray.box(f.graphite,[0,.18,0],[2.174,.019,1.397],.008)
@@ -98,9 +99,9 @@ function battery(f: Finish) {
   lid.box(f.signal,[.774,.332,.263],[.168,.003,.067])
   for (let i=0;i<15;i++) lid.box(f.aluminium,[.704+i*.01,.332,.208],[.002+(i%3)*.002,.003,.022])
   const root = tray.finish('pack','fixed')
-  const cover = lid.finish('lid'), modules = inside.finish('modules'), glow = marker.finish('sense')
-  const row=lift.finish('Nine-cell module'), links=bridges.finish('Removable bus links')
-  root.add(cover,modules,glow,row,links)
+  const cover = lid.finish('lid'), modules = inside.finish('modules','fixed',[cell,shoulder]), marks = marker.finish('sense')
+  const row=lift.finish('Nine-cell module','fixed',[cell,shoulder]), links=bridges.finish('Removable bus links')
+  root.add(cover,modules,marks,row,links)
   // The lid has its own finishes. Let it leave the sightline continuously
   // without changing the alpha of any other alloy part.
   const coverPaint:T.Material[]=[]
@@ -122,8 +123,8 @@ function battery(f: Finish) {
     links.position.y=.19*fade(pull,0,.27)+.42*fade(pull,.18,.94)
     links.position.z=-.64*fade(pull,.085,1)
     row.position.y=.283*fade(pull,.12,1)
-    glow.visible = modules.visible && live > .04
-    tint.color.setHex(reversed ? 0x62ffd1 : 0x5ae0ff).multiplyScalar(.32+live*(.66+.18*Math.cos(time*3)))
+    marks.visible = modules.visible && live > .04
+    tint.color.setHex(reversed ? RECOVERY : CURRENT).multiplyScalar(.32+live*(.66+.18*Math.cos(time*3)))
   }
   return {root,update,colorCells}
 }
@@ -216,7 +217,7 @@ function nose(f: Finish) {
     }
     fan.drum(f.black,[0,0,0],.05,.062,side,28)
     fan.drum(f.steel,[.031,0,0],.019,.008,side,8)
-    const b = fan.finish('fan')
+    const b = fan.finish('fan','fixed')
     b.position.set(-1.977,.45,s*.194)
     fans.push(b)
   }
@@ -249,7 +250,7 @@ function nose(f: Finish) {
   for(let i=0;i<6;i++) a.drum(f.graphite,[-1.759,.45,-.267+i*.036],.112,.008,up,24)
   a.drum(f.graphite,[-1.759,.45,-.043],.089,.056,up)
   a.wire(f.signal,[[-1.619,.512,-.216],[-1.702,.565,-.134],[-1.767,.489,-.038]],.013)
-  a.box(surface(0xb3c6c7,.07,.61),[-1.769,.463,.218],[.195,.198,.216],.046,undefined,2)
+  a.box(surface(0xbfc1bf,.07,.61),[-1.769,.463,.218],[.195,.198,.216],.046,undefined,2)
   a.box(f.blue,[-1.769,.475,.218],[.2,.017,.222],.008)
   a.drum(f.insulator,[-1.77,.58,.218],.055,.04,undefined,28)
   a.drum(f.signal,[-1.77,.6,.218],.029,.003)
@@ -272,7 +273,7 @@ export function createPlatform() {
     high.wire(f.signal,dc,.016,18,12)
     high.drum(f.black,[1.029,.334,z],.022,.021,undefined,12)
     high.drum(f.black,[1.089,.465,z],.021,.012,side,10)
-    power.push(tracer(dc,.0185,0x9cfaff,1.7))
+    power.push(tracer(dc,.021,CURRENT,1.7))
     // Opposite sides of the tray carry supply and return. The front tee
     // also sends coolant into the cold plate under the 108 cells.
     const sign=i?1:-1,zz=sign*.66
@@ -297,8 +298,8 @@ export function createPlatform() {
     cooling.drum(f.structure,[-1.17,.414,sign*.54],.024,.047,side,12)
     cooling.drum(f.black,[1.143,.436,sign*.22],.024,.045,up,14)
     for(const x of [-.79,-.23,.31,.84]) cooling.drum(f.steel,[x,.354,zz],.019,.022,side,12)
-    hoses.push(tracer(i?[...pipe].reverse():pipe,.0175,i?0xff7144:0x339dff,11))
-    hoses.push(tracer(i?plate:[...plate].reverse(),.015,i?0xff7144:0x339dff,3))
+    hoses.push(tracer(i?[...pipe].reverse():pipe,.0175,i?CURRENT:RECOVERY,11))
+    hoses.push(tracer(i?plate:[...plate].reverse(),.015,i?CURRENT:RECOVERY,3))
   }
   // Widen the moving marks over the real hoses, clear of both suspension
   // towers. They show the direction of flow, not the speed of the liquid.
@@ -309,26 +310,27 @@ export function createPlatform() {
     [1.136,.447,side*.51],[1.162,.558,side*.331],[1.271,.586,side*.172],
     [1.45,.595,side*.139],[1.62,.568,side*.106],[1.704,.497,side*.067],
   ]
-  const supply=energyTrace(waterPath(-1),.057,13)
-  const returnLine=energyTrace(waterPath(1).reverse(),.057,13)
+  const supply=energyTrace(waterPath(-1),.064,9)
+  const returnLine=energyTrace(waterPath(1).reverse(),.064,9)
   root.add(supply.mesh,returnLine.mesh)
 
   const lines=high.finish('dc','fixed'), circuit=cooling.finish('cooling','fixed')
   lines.userData.evPart='inverter'
   circuit.userData.evPart='cooling'
   root.add(rails,pack.root,front.root,lines,circuit,...power.map(t=>t.mesh),...hoses.map(t=>t.mesh))
-  // Main electrical and mechanical paths. These sit above the hardware like
-  // light painted by a moving probe, not another set of physical conductors.
+  // Float the direction marks clear of the pack and shock towers.
   const paths:Point[][]=[
     [[-.87,.383,.21],[.64,.383,.21],[.956,.433,.221],[1.15,.596,.126],[1.32,.591,.112]],
-    [[1.326,.591,.119],[1.485,.598,.241],[1.652,.53,.21],[1.72,.513,.018]],
-    [[1.72,.513,.018],[1.675,.497,-.161],[1.48,.494,-.247],[1.45,.466,-.404],[1.45,.43,-.728]],
-    [[1.72,.513,.018],[1.531,.467,.173],[1.45,.437,.39],[1.45,.43,.728]],
+    [[1.326,.591,.119],[1.48,.582,.166],[1.643,.538,.12],[1.72,.513,.018]],
+    [[1.684,.499,-.081],[1.675,.497,-.161],[1.48,.494,-.247],[1.45,.466,-.404],[1.45,.43,-.728]],
+    [[1.647,.491,.119],[1.531,.467,.2],[1.45,.437,.39],[1.45,.43,.728]],
   ]
-  const flux = paths.map((path,i)=>energyTrace(path,i? .038:.05,[7,2,3,3][i]))
+  // At the fork, move shorter marks onto the separate half-shafts so
+  // three large arrowheads cannot coincide over the differential.
+  const flux = paths.map((path,i)=>energyTrace(path,[.068,.034,.043,.043][i],[5,1,2,2][i]))
   // The descent is observed through the opposite side. Keep the long
   // segment over the exposed cells instead of under the remaining carpet.
-  const nearBus=energyTrace(paths[0].map(([x,y,z]):Point=>[x,y,x<1.1?-z:z]),.037,7)
+  const nearBus=energyTrace(paths[0].map(([x,y,z]):Point=>[x,y,x<1.1?-z:z]),.068,5)
   nearBus.mesh.name='Recovery to cells'
   root.add(...flux.map(t=>t.mesh),nearBus.mesh)
   let phase=0,fan=0,water=0
@@ -345,15 +347,15 @@ export function createPlatform() {
     // ticks show direction, their intensity follows accepted power.
     const offset=descent?-1.36*s.elapsed:phase
     const signal=recovery??(on?energy:0)
-    const color=reversed?0x49ffc7:0xffb544
+    const color=reversed?RECOVERY:CURRENT
     for(const t of power)t.set(offset,recovery??(on?.35+.5*live:0),color)
     for(const [i,t] of flux.entries())t.set(offset,descent&&i===0?0:signal,reversed)
     nearBus.set(offset,recovery??0,true)
     water+=dt*(.75+2.8*s.cooling)
     const flow=thermal*clamp(s.cooling*12)
     for(const t of hoses)t.set(water,flow*.49)
-    supply.set(water,flow,false,0x239dff)
-    returnLine.set(water,flow,false,0xff523c)
+    supply.set(water,flow,false,RECOVERY,thermal*.86)
+    returnLine.set(water,flow,false,CURRENT,thermal*.86)
     if(!descent)fan+=dt*(s.cooling*24+s.speed*.21)
     for(const f of front.fans)f.rotation.x=descent?s.distance*.21:fan
     return offset

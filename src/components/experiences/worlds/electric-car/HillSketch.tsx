@@ -81,12 +81,12 @@ function drawSection(g:CanvasRenderingContext2D, f:DriveFrame) {
   g.translate(cx,cy)
   g.rotate(angle)
   g.translate(-cx,-cy)
-  line('M0 222H660','#425265',10)
-  line('M0 217H660',inZone?'#85eac8':'#93afbe',3)
+  line('M0 222H660','#686660',10)
+  line('M0 217H660',inZone?'#fff5e2':'#adaba6',3)
   g.save()
   g.setLineDash([72,38])
   g.lineDashOffset = 110*(f.metres%1)
-  line('M0 240H660','#648295',2)
+  line('M0 240H660','#8b8377',2)
   g.restore()
 
   const coat = g.createLinearGradient(0,44,0,194)
@@ -97,7 +97,7 @@ function drawSection(g:CanvasRenderingContext2D, f:DriveFrame) {
   coat.addColorStop(1,'#52789c')
   paint(shell,coat)
   line(shell,'#9cbad2',2)
-  paint(windowStrip,'#0e2134')
+  paint(windowStrip,'#252933')
   line(windowStrip,'#c6d9e7',2)
   line('M320 106L327 54M188 105L199 74','#49647c',6)
   line('M325 107L325 157M190 105L197 133M443 110L439 157','#163953',1.6)
@@ -105,18 +105,18 @@ function drawSection(g:CanvasRenderingContext2D, f:DriveFrame) {
   paint('M66 116L113 117L121 126L107 122L67 123Z',f.pedal>0?'#ff845e':'#733c42')
   paint('M527 134L587 136L583 142L539 140Z','#e7fbff')
   const pack = 'M225 158H434Q439 158 439 163V183Q439 188 434 188H225Q220 188 220 183V163Q220 158 225 158Z'
-  paint(pack,'#112937')
+  paint(pack,'#303744')
   line(pack,'#a7c8d4',2)
-  g.fillStyle = '#78ddca'
+  g.fillStyle = '#4d8ebd'
   g.fillRect(225,163,209*f.soc,20)
-  line('M241 161V185M258 161V185M276 161V185M294 161V185M312 161V185M330 161V185M348 161V185M366 161V185M384 161V185M402 161V185M420 161V185','#0c2538',3)
+  line('M241 161V185M258 161V185M276 161V185M294 161V185M312 161V185M330 161V185M348 161V185M366 161V185M384 161V185M402 161V185M420 161V185','#343a42',3)
   if (charge > 0) {
     g.save()
     g.globalAlpha = .6+charge*.4
     g.setLineDash([12,8])
     g.lineDashOffset = -f.time*48
-    line('M189 146H345','#a1fdec',3+charge*4)
-    paint('M344 138L360 146L344 154Z','#a1fdec')
+    line('M189 146H345','#145b87',3+charge*4)
+    paint('M344 138L360 146L344 154Z','#145b87')
     g.restore()
   }
   wheel(170)
@@ -146,8 +146,8 @@ export function sectionPhoto(frame:DriveFrame) {
   const g = photo.getContext('2d')
   if (!g) return null
   const sky = g.createRadialGradient(570,450,0,570,450,625)
-  sky.addColorStop(0,'#273f56')
-  sky.addColorStop(1,'#040b14')
+  sky.addColorStop(0,'#fde2bf')
+  sky.addColorStop(1,'#ddd3c5')
   g.fillStyle = sky
   g.fillRect(0,0,photo.width,photo.height)
   g.translate(540,480)
