@@ -26,7 +26,8 @@ try {
     if (errors.length) throw Error(errors.join('\n'))
     const decode = source => Buffer.from(source.split(',')[1], 'base64')
     await writeFile(resolve(out, 'worker.png'), decode(result.detail))
-    const info = await sharp(decode(result.atlas)).resize(384,384).webp({ quality: 86, alphaQuality: 94, effort: 6, smartSubsample: true }).toFile(resolve(art,'workers.webp'))
-    console.log(result.faces, 'triangles per scout /', info.size, 'bytes for 16 views')
+    if (!process.argv.includes('--flight')) await sharp(decode(result.atlas)).resize(384,384).webp({ quality: 86, alphaQuality: 94, effort: 6, smartSubsample: true }).toFile(resolve(art,'workers.webp'))
+    const info = await sharp(decode(result.airborne)).resize(752,752).webp({ quality: 88, alphaQuality: 96, effort: 6, smartSubsample: true }).toFile(resolve(art,'airborne.webp'))
+    console.log(result.faces, 'triangles per scout /', info.size, 'bytes for 16 flying views')
   } finally { await context.close() }
 } finally { await browser.close() }

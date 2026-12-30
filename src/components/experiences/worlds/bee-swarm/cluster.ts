@@ -104,6 +104,7 @@ void place(vec2 p, float tile) {
 
 const clusterVertex = spriteBase + /* glsl */`
 uniform vec4 focus, hand;
+uniform float stir, launch;
 void main() {
   vec2 p=seat.xy;
   float age = look.y * 912.321;
@@ -114,6 +115,11 @@ void main() {
   float awake = smoothstep(.94,1., sin(age + time * .92));
   p += vec2(.38 * beat, .20 * cos(age + time * 2.1)) + awake * vec2(sin(age + time * 3.1),2.9 * beat);
   float turn = seat.w + beat * .028 + .18 * awake * sin(age * 2. + time * 4.);
+  // Returning scouts pipe. The mantle loosens before any worker takes off.
+  float restless = stir * (.33 + .67 * smoothstep(-.83,.86,sin(age+2.12*time)));
+  p += restless * vec2(3.86*sin(time*6.+age),4.47*sin(5.3*time+age));
+  p *= 1. + vec2(.067,.025)*stir*smoothstep(.01,.44,down);
+  turn += restless * .39 * cos(5.6*time+age);
   vec2 delta = p - hand.xy;
   float d = length(delta / vec2(1.,1.20));
   float distanceToHand = d / hand.w;
@@ -133,11 +139,35 @@ void main() {
   float edge = separation * (.76 - .48 * penumbra) * (.6 + .4 * look.y);
   vec3 pigment = mix(vec3(.76,.72,.74),vec3(1.10,1.02,.93),look.y);
   float glint = .28 * pow(max(0.,sin(time * 2.38 + age)),48.) * awake;
+  pigment += restless * vec3(.228,.124,.015);
+  pigment += stir * vec3(.124,.046,.003);
   tint = vec4(pigment * lit, opacity);
   lift = (look.w * (.88 + .87 * look.y) + glint + edge) * (slot.y < .5 ? 1. : .2) + .098 * gap * look.y;
-  p += rotate2(turn) * position.xy * (10. * look.x);
-  p = focus.xy + p * focus.z;
-  place(p,slot.x);
+  float tile = slot.x;
+  if(restless>.929 && slot.y<.5)tile=floor(slot.x*.25)*4.+3.;
+  float scale = 10. * look.x;
+  if (launch > .0) {
+    float margin = clamp(abs(p.x/145.)+pow(max(0.,down),2.)*.84,0.,1.);
+    float release = .09 + (1.-margin)*.305 + .13*slot.y + .16*look.y;
+    float t = clamp((launch-release)*2.87,0.,1.);
+    float beat = age + 9.*t;
+    float dir = mix(4.17*cos(age*4.),-.966+.89*sin(age*6.6),smoothstep(.04,.94,t));
+    float dist = 775.*t*t*(.59+.78*look.y);
+    p += dist*vec2(-sin(dir),cos(dir)) + t*vec2(63.*sin(beat),62.*cos(beat));
+    turn = mix(turn,dir,smoothstep(.0,.28,t));
+    if (t>.041) tile = floor(slot.x*.25)*4.+3.;
+    tint.rgb = mix(tint.rgb,vec3(1.,.88,.684)*(.58+.63*look.y),smoothstep(0.,.25,t));
+    tint.a *= 1.-smoothstep(.64,1.,t);
+    vec2 frame = (focus.xy+p*focus.z)/viewSize+.5;
+    float title = viewSize.x < viewSize.y*.9
+      ? smoothstep(.715,.793,frame.y)
+      : (1.-smoothstep(.392,.503,frame.x))*smoothstep(.26,.47,frame.y);
+    tint.a *= 1.-title*smoothstep(.014,.157,t);
+    scale *= 1.+t*(.67+1.91*cos(age*33.));
+  }
+  p += rotate2(turn)*position.xy * max(.96,scale);
+  p = focus.xy+p*focus.z;
+  place(p,tile);
 }
 `
 const clusterFragment = /* glsl */`
@@ -179,14 +209,14 @@ export class Cluster {
   private uniforms = {
     viewSize: { value: new T.Vector2() }, workers: { value: null as T.Texture | null },
     focus: { value: new T.Vector4() }, hand: { value: new T.Vector4(0,0,0,46) },
-    time: { value: 0 }, opacity: { value: 1 },
+    time: { value: 0 }, opacity: { value: 1 }, stir:{ value:0 }, launch:{value:0},
   }
   private material = new T.ShaderMaterial({ uniforms: this.uniforms, vertexShader: clusterVertex, fragmentShader: clusterFragment,
     transparent: true, depthWrite: false, depthTest: false })
   readonly inside = new T.Mesh(core(), new T.ShaderMaterial({
     uniforms: this.uniforms, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide,
-    vertexShader: 'uniform vec2 viewSize; uniform vec4 focus; void main(){gl_Position=vec4(2.*(focus.xy+position.xy*focus.z)/viewSize,0.,1.);}',
-    fragmentShader: 'uniform float opacity; void main(){gl_FragColor=vec4(.067,.035,.016,opacity);}',
+    vertexShader: 'uniform vec2 viewSize;uniform float launch;uniform vec4 focus;void main(){vec2 p=position.xy*vec2(1.-smoothstep(.15,.69,launch),1.-smoothstep(.13,.71,launch));gl_Position=vec4(2.*(focus.xy+p*focus.z)/viewSize,0.,1.);}',
+    fragmentShader: 'uniform float opacity,launch; void main(){gl_FragColor=vec4(.067,.035,.016,opacity*(1.-smoothstep(.16,.55,launch)));}',
   }))
   readonly mesh: T.Mesh
   constructor(workers: T.Texture, mobile: boolean) {
@@ -197,14 +227,14 @@ export class Cluster {
     this.mesh = new T.Mesh(this.data, this.material)
     this.mesh.frustumCulled = false
   }
-  set(frame: Frame, seconds: number, zoom: number, alpha: number, x: number, y: number, press: number) {
+  set(frame: Frame, seconds: number, zoom: number, alpha: number, x: number, y: number, press: number, stir = 0, launch = 0) {
     const { width, height, mm, anchorX, anchorY } = frame, u = this.uniforms
     this.inside.visible = this.mesh.visible = alpha > .001
     if (!this.mesh.visible) return
     u.viewSize.value.set(width,height)
     u.focus.value.set(anchorX - width / 2, height / 2 - anchorY + (zoom - 1) * mm * 155, mm * zoom,0)
     u.hand.value.set((x - anchorX) / mm,(anchorY - y) / mm, press, frame.portrait ? 62 : 70)
-    u.time.value = seconds; u.opacity.value = alpha
+    u.time.value = seconds; u.opacity.value = alpha; u.stir.value = stir; u.launch.value = launch
   }
   dispose() {
     this.inside.geometry.dispose(); this.inside.material.dispose()

@@ -4,14 +4,21 @@ import { Surface } from './mesh'
 const vertexShader = /* glsl */`
 attribute vec3 tint;
 attribute vec4 finish;
-uniform float uTime, uWalk, uRock, uOpen;
+uniform float uTime, uWalk, uRock, uOpen, uFlight, uExposure;
 uniform vec2 uDancer;
 varying vec3 N, base, local, point;
 varying vec4 surface;
-varying float phase;
+varying float phase, paint;
 mat2 turn(float r) { float c = cos(r), s = sin(r); return mat2(c,s,-s,c); }
 void main() {
   mat4 m = modelMatrix;
+  paint = 0.;
+  float walk = uWalk, rock = uRock;
+  #ifdef USE_INSTANCING_COLOR
+    paint = instanceColor.x;
+    walk = instanceColor.y;
+    rock = instanceColor.z;
+  #endif
   #ifdef USE_INSTANCING
     m = m * instanceMatrix;
     phase = fract(sin(float(gl_InstanceID + 2) * 23.7) * 101.19);
@@ -20,35 +27,49 @@ void main() {
   #endif
   vec3 p = position, n = normal;
   float j = finish.w, time = uTime + phase * 12.0;
+  float alert = 0.;
+  #ifdef USE_INSTANCING
+    alert = smoothstep(.71, .99, sin(time * 1.28 + phase * 31.));
+    walk = max(walk,alert * .48);
+  #endif
   if (j > .5) {
     float set = mod(j, 2.) * 3.14159;
-    float stepTime = set + time * (uWalk > .5 ? 27. : 5.) + .25 * j;
+    float stepTime = set + time * (5. + 22. * walk) + .25 * j;
     float weight = smoothstep(1.12, 3.0, abs(p.x)) * (.4 + .6 * smoothstep(-.3, 2., -p.z));
-    p.y += weight * (.09 + uWalk * .80) * sin(stepTime);
-    p.z += weight * (.05 + uWalk * .52) * max(0., cos(stepTime));
-    p.x += weight * (uRock * .59 + .095 * cos(stepTime) * sign(p.x));
+    p.y += weight * (.09 + walk * .80) * sin(stepTime);
+    p.z += weight * (.05 + walk * .52) * max(0., cos(stepTime));
+    p.x += weight * (rock * .59 + .095 * cos(stepTime) * sign(p.x));
+    // Tuck the legs back during flight, with the hind tibiae still trailing.
+    p.y -= uFlight * weight * (p.y * .52 + 2.8);
+    p.x *= 1. - uFlight * .26 * weight;
   } else if (j < -3.5) {
     float s = j < -4.5 ? 1. : -1.;
     vec3 root = vec3(s * 1.33, 2.48, 1.21);
     p -= root;
-    mat2 spread = turn(s * (uOpen + sin(time * 2.0 + s) * .016 + uRock * .022));
-    mat2 beat = turn(-.05 * sin(time * 1.43 + s) - abs(uRock) * .079);
+    mat2 spread = turn(s * (uOpen + sin(time * 2.0 + s) * .016 + rock * .022));
+    mat2 beat = turn(-.05 * sin(time * 1.43 + s) - abs(rock) * .079);
     p.xy = spread * p.xy; n.xy = spread * n.xy;
     p.yz = beat * p.yz; n.yz = beat * n.yz;
+    if (uFlight > .0) {
+      mat2 lift = turn(s * uFlight * (.49 + .51 * sin(uTime * 1445.13 + uExposure)));
+      p.xz = lift * p.xz;
+      n.xz = lift * n.xz;
+    }
     p += root;
   } else if (j < -1.5) {
     float s = sign(p.x);
     vec2 pivot = vec2(.4 * s,5.95);
-    p.xy = pivot + turn(s * .093 * sin(time * 4.6 + j * 4.) + .065 * sin(time * 8.4 + j)) * (p.xy - pivot);
+    p.xy = pivot + turn(s * (.10 + .34 * alert + .09 * walk) * sin(time * 5.3 + j * 4.) + .08 * sin(time * 8.4 + j)) * (p.xy - pivot);
   } else if (j < -.5) {
-    mat2 wag = turn(.078 * uRock + .016 * sin(time * 2.6));
+    mat2 wag = turn(.078 * rock + .016 * sin(time * 2.6));
     p.xy = wag * p.xy; n.xy = wag * n.xy;
     p.z -= .032 * p.y * sin(time * 3.);
   }
   #ifdef USE_INSTANCING
-    mat2 shift = turn(.037*sin(.87*time) + .009*sin(time*2.11));
+    mat2 shift = turn((.055 + alert*.127)*sin(.87*time) + .009*sin(time*2.11));
     p.xy = shift * p.xy; n.xy = shift * n.xy;
-    p.y += .13*sin(time*1.63 + phase);
+    p.y += (.15 + alert*.52)*sin(time*1.63 + phase);
+    p.x += rock * smoothstep(1.,6.,-p.y) * .7;
   #endif
   surface = finish;
   point = (m * vec4(p,1.)).xyz;
@@ -68,8 +89,8 @@ void main() {
 const header = /* glsl */`
 varying vec3 N, base, local, point;
 varying vec4 surface;
-varying float phase;
-uniform float uGain;
+varying float phase, paint;
+uniform float uGain, uFlight, uExposure;
 const vec3 sun = vec3(-.820,.550,.158);
 const vec3 warm = vec3(1.0,.785,.451);
 const vec3 view = vec3(0.,0.,1.);
@@ -154,6 +175,18 @@ void main() {
     c *= (.75 + .50 * phase) * (.59 + .41 * smoothstep(-12.,-6.,point.z));
     c.b += phase * .021;
   #endif
+  if (paint>.5) {
+    if (point.z< -6.65) discard;
+    c*=.29+.71*smoothstep(-5.,.1,point.z);
+  }
+    if (paint > .5 && local.z > 1.15 && (thorax || hair)) {
+      vec2 dotAt = (local.xy - vec2((phase-.5)*.67,2.35 + .36*phase))*vec2(1.21+.19*phase,1.18);
+      dotAt.x += .077*sin(dotAt.y*7.41+phase*6.);
+      dotAt.y += .055*sin(dotAt.x*11.3+phase);
+      float dried = 1. - smoothstep(.958,1.08,length(dotAt) + .23 * (grain - .45));
+      vec3 pigment = paint < 1.5 ? vec3(1.,.238,.125) : vec3(.186,.792,.986);
+      c = mix(c,pigment * smoothstep(-6.7,-2.1,point.z)*(.925 + .18 * sky + .23 * grain) + warm * direct * .105,dried);
+    }
   gl_FragColor = vec4(c * uGain,1.);
 }
 `
@@ -162,6 +195,7 @@ const membrane = header + /* glsl */`
 uniform sampler2D uVeins;
 void main() {
   vec2 uv = surface.xy;
+  if (paint>.5 && point.z< -5.4)discard;
   bool hind = surface.z < ${Surface.Wing}.;
   vec3 text = texture2D(uVeins, vec2(uv.x,(uv.y + (hind ? 1. : 0.)) * .5)).rgb;
   vec3 n = normalize(N) * sign(N.z);
@@ -182,13 +216,15 @@ void main() {
   #ifdef USE_INSTANCING
     c *= (.83 + phase * .25);
   #endif
+  c += uFlight * (.32 + .16 * sky) * warm * (1. - .77 * line);
+  a *= 1. - uFlight * (abs(uExposure) > .01 ? .77 : .16);
   gl_FragColor = vec4(c * uGain, clamp(a,0.,1.));
 }
 `
 
 export function workerLight(veins: Texture) {
   const uniforms = {
-    uTime: { value: 0 }, uWalk: { value: 0 }, uRock: { value: 0 },
+    uTime: { value: 0 }, uFlight: { value: 0 }, uExposure: { value: 0 }, uWalk: { value: 0 }, uRock: { value: 0 },
     uDancer: { value: new Vector2(1000,1000) }, uGain: { value: 1 }, uOpen: { value: 0 }, uVeins: { value: veins },
   }
   const body = new ShaderMaterial({ vertexShader, fragmentShader: shell, side: DoubleSide, uniforms })

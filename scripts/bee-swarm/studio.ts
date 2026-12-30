@@ -35,6 +35,27 @@ export function photograph() {
     renderer.render(scene,camera)
   }
   const atlas = renderer.domElement.toDataURL('image/png')
+  camera.left = camera.bottom = -12
+  camera.right = camera.top = 12
+  camera.updateProjectionMatrix()
+  renderer.clear()
+  // The other atlas is exposed through several instants of a wing stroke.
+  // The exoskeleton gets a single exposure, preserving the abdominal rings.
+  const u = shaders.uniforms
+  u.uOpen.value = 1.29
+  u.uFlight.value = 1
+  u.uGain.value = 1.19
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 4; i++) {
+    u.uTime.value = (i * .5 - .55) / 1445.13
+    group.rotation.set([-.15,.27,.12,-.51][row],[-1.36,-.796,-1.03,-.412][row],0,'YXZ')
+    renderer.setViewport(i * tile, (3 - row) * tile,tile,tile)
+    for (const sub of [0,-.47,.49]) {
+      group.children[0].visible = !sub
+      u.uExposure.value = sub
+      renderer.render(scene,camera)
+    }
+  }
+  const airborne = renderer.domElement.toDataURL('image/png')
   renderer.dispose()
-  return { atlas, detail, faces }
+  return { atlas, detail, faces, airborne }
 }

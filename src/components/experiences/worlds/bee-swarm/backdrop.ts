@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { oak, PATCH_MM, SCOUT_MM, type Frame } from './layout'
-import type { Pose, Site } from './model'
+import type { Point, Pose, Site } from './model'
+import type { Patch } from './macro'
 
 const fragmentShader = /* glsl */`
-uniform sampler2D bough, meadow, glade, oak, patchMap, beeMap;
-uniform vec2 screen;
+uniform sampler2D bough, meadow, glade, oak, patchMap, beeMap, listeners;
+uniform vec2 screen, parallax;
+uniform float branch, shade;
 uniform vec3 root;
 uniform vec3 blend;
 uniform vec4 board, compass, tree, spot, scout, run;
@@ -16,6 +18,12 @@ mat2 turn(float r) { float c = cos(r), s = sin(r); return mat2(c,s,-s,c); }
 float grain(vec2 p) { return fract(52.982 * fract(dot(p,vec2(.06711056,.00583715)))); }
 vec3 limb(vec2 p) {
   vec2 uv = (p - board.xy) / board.zw;
+  // The branch, the bank of apple trees and the far hillside occupy
+  // distinct depths. Register the branch with the feet at all times.
+  float trunk = 1. - smoothstep(.294,.392,uv.y);
+  float orchard = .17 + .32*smoothstep(.50,.91,uv.y);
+  float sway = branch * (1.04 - .94*uv.x);
+  uv -= (parallax * mix(orchard,1.,trunk) + vec2(0.,sway*trunk)) / board.zw;
   vec3 c = texture2D(bough,uv).rgb;
   if (upright > .5 && uv.y < .145) {
     float shade = smoothstep(-.028,.145,uv.y);
@@ -25,14 +33,17 @@ vec3 limb(vec2 p) {
   vec2 d = (p - root.xy) / root.z;
   // Where the uppermost feet meet the bark the light cannot get in.
   float contact = exp(-square((d.y + 4. + .04 * d.x) * .039) - pow(abs(d.x) / 139., 4.));
-  c *= 1. - .62 * contact;
+  c *= 1. - .62 * contact * shade;
   return c;
 }
 vec3 wide(vec2 p) {
   vec2 size = max(screen.y,screen.x / 1.5) * vec2(1.5,1.) * mix(1.531,1.04,upright);
   vec2 uv = vec2(mix(.422,.445,upright),.64) + (p - screen * vec2(.5,mix(.706,.646,upright))) / size;
   uv.x += max(0.,.75-screen.x/screen.y) * .048;
-  return texture2D(meadow, uv).rgb;
+  float near = max(smoothstep(.605,.776,uv.y),smoothstep(.594,.72,uv.x));
+  uv -= parallax * (.14 + .78 * near) / size;
+  vec3 light = texture2D(meadow, uv).rgb;
+  return light * vec3(.971,1.,1.05);
 }
 float line(vec2 p, vec2 a, vec2 b, float w) {
   vec2 d=b-a;
@@ -54,10 +65,17 @@ vec3 orchard(vec2 p) {
   vec2 sun = vec2(origin.x,compass.z);
   float height = max(screen.y * mix(1.132,.632,upright),screen.x * mix(.728,1.285,upright));
   // Register the real disc on the plate to the upper end of the bearing.
-  vec2 uv = (p - sun) / vec2(height*.8,height) + vec2(.5043,.3975);
+  vec2 uv = (p - sun) / vec2(height*1.5,height) + vec2(.502,.331);
+  uv -= parallax * smoothstep(.41,.8,uv.y) / vec2(height*1.5,height);
+  uv.y = .997 - abs(.997 - uv.y);
   // Explicit mip level keeps adjacent fragments on both sides of the coat identical.
-  vec3 c = textureLod(glade,uv,0.).rgb;
-  c += vec3(.098,.078,.045) * exp(-square(distance(p,sun)/(height*.038)));
+  vec3 c = textureLod(glade,uv,.34).rgb;
+  float altitude = smoothstep(.38,.46,uv.y);
+  c *= mix(vec3(.726,.826,.911),vec3(.957,1.,.918),altitude);
+  float s=distance(p,sun)/clamp(height*.0082,5.4,16.);
+  c += vec3(.197,.122,.021)*exp(-square(s*.224));
+  c += vec3(.112,.057,.026)*exp(-square(s*.465));
+  c = mix(c,vec3(1.32,1.207,1.014),1.-smoothstep(.859,1.049,s));
   return c;
 }
 vec3 target(vec2 p, vec3 c) {
@@ -72,7 +90,8 @@ vec3 target(vec2 p, vec3 c) {
   float path = line(d,vec2(0.),e,1.17);
   vec3 shadowInk = vec3(.102,.061,.017);
   c = mix(c, shadowInk, .52 * max(line(d,vec2(0.),e,2.08),line(p,origin,sun+vec2(0.,height*.018),1.65)*vertical));
-  c = mix(c, ink, vertical);
+  float skyLight = 1.-smoothstep(.68,.93,(p.y-sun.y)/(origin.y-sun.y));
+  c = mix(c, mix(ink,shadowInk,.72*skyLight), vertical);
   c = mix(c, vec3(1.,.81,.404),path);
   vec2 st = (p - tree.xy)/tree.z + vec2(.5,.94);
   if (min(st.x,st.y) > 0. && max(st.x,st.y) < 1.) {
@@ -85,7 +104,7 @@ vec3 target(vec2 p, vec3 c) {
     c = mix(c,colour,leaf.a);
   }
   // Carry the bearing through the foliage when the target is behind the origin.
-  c = mix(c,ink,vertical*.63);
+  c = mix(c,ink,vertical*(.63-.434*skyLight));
   c = mix(c,vec3(1.,.817,.413),path*.93);
   c = mix(c,shadowInk,disk(d,5.25));
   c = mix(c,ink,disk(d,3.57));
@@ -109,7 +128,9 @@ vec3 closeUp(vec2 p) {
   float across = dot(radial,axis), along = dot(radial,axis.yx);
   float edge = mix(across + .609,(p.y - .46 * screen.y) / compass.w,upright)
     - .061 * along * along + .024 * sin(9. * along-1.2) + .018 * cos(16. * along);
-  vec3 slope = orchard(p);
+  // Beyond .19 the patch fully covers even the widest gap in the coat.
+  vec3 slope = vec3(0.);
+  if (edge < .19) slope = orchard(p);
   if (edge < -.245) return target(p,slope);
 
   // The outer row dissolves into real gaps between feet. A dim second row
@@ -126,6 +147,10 @@ vec3 closeUp(vec2 p) {
   float falloff = .48 * exp(-square(near.x/2.25)-square(near.y/6.02))
                 + .26 * exp(-square(offset.x/4.17)-square(offset.y/7.46));
   vec3 coat = field.rgb * (1. - falloff) + under * (1. - field.a);
+  vec4 group = textureLod(listeners,uv,clamp(.184+.038*length(q),.33,2.3));
+  float shadow = textureLod(listeners,uv + vec2(-.017,.019),4.45).a;
+  coat *= 1. - .79 * shadow;
+  coat = coat*(1.-group.a) + group.rgb * 1.14;
   float core = exp(-square(near.x/2.71)-square(near.y/6.36));
   float wing = exp(-square((near.y+2.)/4.35)-square(near.x/4.02));
   float shade = .72 * core + .24 * wing + .40 * exp(-square(offset.x/3.38)-square(offset.y/7.4));
@@ -133,6 +158,7 @@ vec3 closeUp(vec2 p) {
   vec3 result = coat * vec3(1.,.954,.892) * lit * (1. - min(.95,shade));
   result += vec3(.021,.012,.006);
   vec3 c = edge < .32 ? target(p,mix(slope,result,weight)) : result;
+  if (dot(delta,delta) > square(run.y + 12.)) return c;
   vec2 dir = vec2(sin(run.x),-cos(run.x));
   vec2 normal = vec2(-dir.y,dir.x);
   vec2 tip = dir * run.y;
@@ -174,7 +200,8 @@ void main() {
 export class Backdrop {
   private u = {
     bough: { value: null as T.Texture | null }, meadow: { value: null as T.Texture | null },
-    glade: { value: null as T.Texture | null }, beeMap: { value: null as T.Texture | null },
+    glade: { value: null as T.Texture | null }, listeners: { value: null as T.Texture | null },
+    parallax: { value: new T.Vector2() }, branch: { value: 0 }, shade: { value: 1 }, beeMap: { value: null as T.Texture | null },
     oak: { value: null as T.Texture | null }, patchMap: { value: null as T.Texture | null },
     root: { value: new T.Vector3() }, screen: { value: new T.Vector2() }, blend: { value: new T.Vector3() }, board: { value: new T.Vector4() },
     compass: { value: new T.Vector4() }, tree: { value: new T.Vector4() }, spot: { value: new T.Vector4() },
@@ -185,7 +212,8 @@ export class Backdrop {
   readonly mesh = new T.Mesh(new T.PlaneGeometry(2,2),this.material)
   constructor() { this.mesh.frustumCulled = false }
   image(key: 'bough' | 'meadow' | 'glade' | 'oak', texture: T.Texture) { this.u[key].value = texture }
-  set(frame: Frame, blend: T.Vector3, site: Site, pose: Pose, scale: number, reach: number, detail: {field:T.Texture; scout:T.Texture} | null, active: boolean) {
+  set(frame: Frame, blend: T.Vector3, site: Site, pose: Pose, scale: number, reach: number, detail: Patch | null, active: boolean,
+    pan: Point, branch: number, shade: number) {
     const u = this.u
     const { width, height, cx, cy, sunY, room, portrait, left, top, imageW, imageH } = frame
     u.root.value.set(frame.anchorX,frame.anchorY,frame.mm)
@@ -196,7 +224,9 @@ export class Backdrop {
     const tree = oak(frame, site)
     u.tree.value.set(tree.x, tree.y, tree.side, active ? 1 : 0)
     u.scout.value.set(pose.x,pose.y,-pose.angle,pose.waggle)
+    u.parallax.value.set(pan.x,pan.y); u.branch.value = branch; u.shade.value = shade
     u.patchMap.value = detail?.field ?? null
+    u.listeners.value = detail?.listeners ?? null
     u.beeMap.value = detail?.scout ?? null
     if (blend.y > 0) {
       u.spot.value.set(frame.focusX,frame.focusY,scale,PATCH_MM)

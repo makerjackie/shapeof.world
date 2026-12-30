@@ -44,3 +44,19 @@ export function macroScale(frame: Frame, metres: number) {
   const margin = Math.min(width - focusX - 7, focusY - high, lowEdge - focusY)
   return Math.min(size, Math.max(1,margin) / (travel * .5 + 10.91))
 }
+
+/** Two apertures cut into different parts of the same side of the image. */
+export function options(frame: Frame) {
+  const { portrait, width:w, height:h, low } = frame
+  const unit = Math.min(w * (portrait ? .332 : .175),h * (portrait ? .176 : .31))
+  const first = { x:w*(portrait ? .265 : .141), y:h*(portrait ? .322 : low ? .533 : .498) }
+  const second = { x:w*(portrait ? .74 : .343), y:h*(portrait ? .335 : low ? .598 : .626) }
+  const side = Math.min(w*(portrait ? 1.27 : .732),h*(portrait ? .661 : 1.13))
+  return { first,second,unit,side,x:w*(portrait?.497:.703),y:h*(portrait?.657:.48) }
+}
+
+export function entrance(frame: Frame, pan: { x:number; y:number }) {
+  const { width:w, height:h, portrait, low } = frame
+  const breadth = Math.min(w * (portrait ? 2.32 : 1.88), h * (portrait ? 1.52 : low ? 1.9 : 2.28))
+  return { x:w*(portrait ? .508 : .695) + pan.x, y:h*(portrait ? .605 : low ? .491 : .49) + pan.y, breadth }
+}

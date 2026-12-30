@@ -1,6 +1,6 @@
 /** Millimetres on the bees, metres in the orchard, seconds on both clocks.
  * Bearings are clockwise from the solar azimuth. All measurements in SOURCES.md. */
-export const shots = ['cluster', 'dance', 'flight'] as const
+export const shots = ['cluster', 'scout', 'measure', 'dance', 'vote', 'quorum', 'flight'] as const
 export type Shot = (typeof shots)[number]
 export type Site = { metres: number; bearing: number }
 export type Point = { x: number; y: number }
@@ -13,10 +13,12 @@ export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (v: number) => { const t = clamp(v); return t * t * (3 - 2 * t) }
 export const wrap = (rad: number) => Math.atan2(Math.sin(rad), Math.cos(rad))
 export function random(seed: number) {
-  return () => {
+  const draw = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
+  draw.state=()=>seed>>>0
+  return draw
 }
 
 // Kohl & Rutschmann (2021), Table 2. The return is not part of the distance signal.
