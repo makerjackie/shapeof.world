@@ -49,7 +49,7 @@ export function buildHomeRelease({ manifest, releases, firstSeen, publicIds }: R
   const alreadyAnnounced = new Set<string>()
   for (const entry of releases) {
     if (entry.date !== date || selected.has(entry)) continue
-    for (const id of entry.worldIds ?? []) {
+    for (const id of entry.worldIds ?? entry.majorUpdateWorldIds ?? []) {
       if (!entry.previewWorldIds?.includes(id)) alreadyAnnounced.add(id)
     }
   }
@@ -59,7 +59,7 @@ export function buildHomeRelease({ manifest, releases, firstSeen, publicIds }: R
   // Visit this edition first so a second release on the same day cannot displace it.
   for (const entry of new Set([...selected, ...releases])) {
     if (!validDay(entry.date)) continue
-    for (const id of entry.worldIds ?? []) {
+    for (const id of entry.worldIds ?? entry.majorUpdateWorldIds ?? []) {
       if (!catalogue.has(id) || entry.previewWorldIds?.includes(id)) continue
       if (firstSeen[id] !== entry.date && !entry.majorUpdateWorldIds?.includes(id)) continue
       if (selected.has(entry)) {

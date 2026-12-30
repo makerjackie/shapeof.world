@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { Ocean } from './ocean'
 import { vortexPhase } from './vortex'
-import { cloudFragment, historyFragment, insideFragment, noiseFragment, pictureFragment, vertex, weatherFragment } from './shaders'
+import { airFragment, cloudFragment, historyFragment, insideFragment, noiseFragment, pictureFragment, vertex, weatherFragment } from './shaders'
 
 export type StormLook = {
   /** Strongest wind, m/s. */
@@ -55,6 +55,18 @@ type MapName = keyof typeof maps
 const coreMaps = ['storm', 'relief'] as const
 const allMaps = Object.keys(maps) as MapName[]
 
+// In motion each history block gets one new ray. The other samples
+// follow the camera and the wind. The short rays over the inner wall
+// resolve more shadow layers, so stagger them over six frames.
+const surveyViews = {
+  look:   { desktop: 695_000, light: 465_000, height: 9 },
+  detail: { desktop: 535_000, light: 408_000, height: 11 },
+  tune:   { desktop: 515_000, light: 325_000, height: 12 },
+}
+
+const quadSlots = [[0, 0], [1, 1], [1, 0], [0, 1]]
+const wallSlots = [[0, 0], [2, 1], [1, 0], [0, 1], [2, 0], [1, 1]]
+
 const noiseSize = 128
 const triangle = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
 /** Draws the storm, sea and sky in full-screen passes. One per canvas. */
@@ -63,10 +75,12 @@ export class StormRenderer {
   private flat = new Camera()
   private quad: Mesh
   private uniforms: Record<string, IUniform>
-  private passes: Record<'weather' | 'clouds' | 'history' | 'inside' | 'picture', RawShaderMaterial>
+  private passes: Record<'weather' | 'clouds' | 'history' | 'inside' | 'air' | 'picture', RawShaderMaterial>
   private noise: WebGL3DRenderTarget
   private weather: WebGLRenderTarget
   private clouds: WebGLRenderTarget
+  private air: WebGLRenderTarget
+  private airClock = -Infinity
   private history: [WebGLRenderTarget, WebGLRenderTarget]
   private inside: [WebGLRenderTarget, WebGLRenderTarget]
   /** Frames spent in the wall without a break, and whether the storm outside it was left behind. */
@@ -86,15 +100,17 @@ export class StormRenderer {
   private stillFrames = 0
   private lastView = new Matrix4()
   private lastCam = new Vector3()
+  private sweeping = false
   private view = new Matrix4()
   private size = new Vector2()
   private ahead = new Vector3()
   private close = new Matrix4()
   private spin = new Matrix4()
-  /** Pixels in the cloud picture. A quarter of them are traced each frame, the rest are carried over. */
+  /** History pixels before adjusting for the overhead views. */
   budget: number
   private steps: number
   private pace = { time: 0, frames: 0, settled: 0, slow: 0 }
+  private overhead = { time: 0, frames: 0, quality: 1 }
   /** Called when fewer cloud pixels were not enough. */
   onSlow: (() => void) | null = null
 
@@ -104,15 +120,17 @@ export class StormRenderer {
     this.steps = light ? 88 : 128
     const u = (value: unknown): IUniform => ({ value })
     this.uniforms = {
-      uSlice: u(0), uSources: u(new Vector2()), uStorm: u(null), uRelief: u(null), uFlow: u(new Vector4()), uFlowStep: u(0), uRise: u(0), uWallTurn: u(0), uSlot: { value: new Vector2() }, uFull: u(new Vector2()), uLand: u(null), uCoast: u(null), uWide: u(null),
+      uFarAir: u(false), uTransmission: u(null), uSkyLight: u(null),
+      uFocus: u(new Vector3()), uLastFocus: u(new Vector3()), uOverhead: u(0), uShield: u(0),
+      uSlice: u(0), uSources: u(new Vector2()), uStorm: u(null), uRelief: u(null), uFlow: u(new Vector4()), uFlowStep: u(0), uRise: u(0), uWallTurn: u(0), uSlot: { value: new Vector2() }, uBlock: u(new Vector2()), uFull: u(new Vector2()), uLand: u(null), uCoast: u(null), uWide: u(null),
       uNoise: u(null), uWeather: u(null), uClouds: u(null), uNow: u(null), uDepth: u(null), uBefore: u(null),
       uTime: u(0), uFrame: u(0), uWind: u(75), uEye: u(1), uWall: u(9.5), uTall: u(1), uCut: u(1e5), uTint: u(0), uAir: u(1), uHaze: u(1), uWarm: u(0.012), uCirrus: u(0),
       uSun: u(new Vector3(0, 1, 0)), uSunPower: u(3), uLight: u(1), uSurface: u(null), uNear: u(0), uGlass: u(0), uMist: u(0), uSpray: u(0), uGrain: u(0.001), uGoing: u(new Vector3(0, 0, 1)), uGlow: u(0), uSea: u(29), uSeaShow: u(0), uFlash: u(new Vector4()),
       uCam: u(new Vector3()), uUnproject: u(new Matrix4()), uNudge: u(new Vector2()), uLastView: u(new Matrix4()), uLastCam: u(new Vector3()),
-      uDeep: u(0), uInside: u(null), uKeep: u(0), uTexel: u(new Vector2()), uSteps: u(this.steps), uPixel: u(0.001), uSize: u(new Vector2(1, 1)), uMap: u(0),
+      uDeep: u(0), uInside: u(null), uKeep: u(0), uTexel: u(new Vector2()), uSteps: u(this.steps), uPixel: u(0.001), uSweep: u(0), uSize: u(new Vector2(1, 1)), uMap: u(0),
     }
     const pass = (fragmentShader: string) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader, uniforms: this.uniforms, depthTest: false, depthWrite: false })
-    this.passes = { weather: pass(weatherFragment), clouds: pass(cloudFragment), history: pass(historyFragment), inside: pass(insideFragment), picture: pass(pictureFragment) }
+    this.passes = { weather: pass(weatherFragment), clouds: pass(cloudFragment), history: pass(historyFragment), inside: pass(insideFragment), air: pass(airFragment), picture: pass(pictureFragment) }
     this.quad = new Mesh(triangle, this.passes.picture)
     this.quad.frustumCulled = false
     this.scene.add(this.quad)
@@ -121,6 +139,9 @@ export class StormRenderer {
     this.clouds = target(2, 2, 2)
     this.clouds.textures[1].minFilter = this.clouds.textures[1].magFilter = NearestFilter
     this.history = [target(2, 2), target(2, 2)]
+    this.air = target(2, 2, 2)
+    this.uniforms.uTransmission.value = this.air.textures[0]
+    this.uniforms.uSkyLight.value = this.air.textures[1]
     this.inside = [target(2, 2), target(2, 2)]
     this.noise = new WebGL3DRenderTarget(noiseSize, noiseSize, noiseSize, { type: UnsignedByteType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false })
     const cube = this.noise.texture
@@ -133,7 +154,36 @@ export class StormRenderer {
   /** The satellite field is one dated observation. Until it arrives we
    * generate the atlas procedurally and label it as an illustration. */
   get observed() { return Boolean(this.uniforms.uStorm.value) }
+  // The orbital pass samples these very textures, with the same clock
+  // and backtrace as the volume it will meet on the way down.
+  get satellite() { return this.uniforms.uStorm.value as Texture | null }
+  get roof() { return this.weather.texture }
+  get regional() { return this.uniforms.uWide.value as Texture | null }
+  get coast() { return this.uniforms.uCoast.value as Texture | null }
+  get phase() { return vortexPhase(this.clock) }
+  drift(seconds: number) { this.clock += seconds }
+
   get mapped() { return this.observed && this.weatherWind >= 0 }
+
+  /** The globe carries both halves of the same observation at 5 km/px.
+   * Never substitute a procedural vortex during a slow first connection. */
+  prime(texture: Texture) {
+    if (this.observed) texture.dispose()
+    else this.installMap('storm', texture)
+  }
+
+  private installMap(name: MapName, texture: Texture) {
+    const slot = this.uniforms[maps[name]]
+    slot.value?.dispose()
+    slot.value = texture
+    if (name === 'storm' || name === 'relief') {
+      this.uniforms.uSources.value[name === 'storm' ? 'x' : 'y'] = 1
+      this.weatherWind = -1
+      this.forget()
+    }
+    this.stillFrames = 0
+    this.revision++
+  }
 
   requestMaps(wide: boolean) {
     const now = performance.now()
@@ -155,21 +205,15 @@ export class StormRenderer {
       texture.flipY = false
       texture.colorSpace = NoColorSpace
       texture.anisotropy = 8
-      texture.minFilter = name === 'storm' ? LinearFilter : LinearMipmapLinearFilter
-      texture.generateMipmaps = name !== 'storm'
+      // At planetary scale a pixel covers tens of kilometres. The weather
+      // bake still samples LOD 0 in the two halves of storm.webp.
+      texture.minFilter = LinearMipmapLinearFilter
       texture.needsUpdate = true
       try { this.gl.initTexture(texture) } catch (error) {
         texture.dispose()
         throw error
       } finally { image.close() }
-      this.uniforms[maps[name]].value = texture
-      if (name === 'storm' || name === 'relief') {
-        this.uniforms.uSources.value[name === 'storm' ? 'x' : 'y'] = 1
-        this.weatherWind = -1
-        this.forget()
-      }
-      this.stillFrames = 0
-      this.revision++
+      this.installMap(name, texture)
     } catch {
       // The other layers, the probe and the flight keep working offline.
       if (!signal.aborted) this.nextTry.set(name, performance.now() + 12_000)
@@ -215,8 +259,9 @@ export class StormRenderer {
   }
 
   get depth() { return this.clouds.textures[1] }
+  get settled() { return this.stillFrames >= 36 }
 
-  render(camera: PerspectiveCamera, look: StormLook, delta: number, stopped = false) {
+  render(camera: PerspectiveCamera, look: StormLook, delta: number, stopped = false, sweeping = false, survey: keyof typeof surveyViews | null = null) {
     const { gl, uniforms: u } = this
     this.deferredTime += delta
     if (!this.canSubmit()) return false
@@ -226,16 +271,48 @@ export class StormRenderer {
     this.view.copy(camera.matrixWorldInverse).setPosition(0, 0, 0).premultiply(camera.projectionMatrix)
     // Let the four subpixel samples converge, then leave a paused frame alone.
     if (stopped && this.frame && this.view.equals(this.lastView) && camera.position.equals(this.lastCam) && this.size.equals(u.uSize.value)) {
-      if (++this.stillFrames > 36) return false
+      if (this.settled) return false
+      this.stillFrames++
     } else this.stillFrames = 0
-    if (!stopped) this.keepPace(interval)
-    const share = Math.min(1, Math.sqrt(this.budget / Math.max(1, this.size.x * this.size.y)))
-    const width = Math.max(2, Math.round((this.size.x * share) / 2)), height = Math.max(2, Math.round((this.size.y * share) / 2))
+    // A user can still pan or scrub with cloud motion paused. Keep
+    // the moving budget until the camera itself comes to rest.
+    const quiet = stopped && !sweeping && (!this.frame || this.stillFrames > 0)
+    // Start adapting while the globe and volume are both visible.
+    // Otherwise a busy GPU still gets the largest grid at touchdown.
+    if (!quiet) {
+      if (survey) this.keepSurveyPace(interval)
+      else if (!sweeping) this.keepPace(interval)
+    }
+    // Render the high views on a denser grid around the projected eye.
+    // Once paused, regenerate the four sample phases at full resolution.
+    const area = Math.max(1, this.size.x * this.size.y)
+    let pixels = this.budget
+    if (survey) {
+      const limit = this.light ? surveyViews[survey].light : surveyViews[survey].desktop
+      pixels = quiet ? (this.light ? 760_000 : 1_950_000) : limit * this.overhead.quality
+    }
+    if (sweeping) pixels = Math.min(pixels, this.light ? 390_000 : 630_000)
+    const share = Math.min(1, Math.sqrt(pixels / area))
+    const focus: Vector3 = u.uFocus.value
+    u.uLastFocus.value.copy(focus)
+    if (survey) {
+      focus.set(0, surveyViews[survey].height, 0).project(camera).multiplyScalar(0.5).addScalar(0.5).clampScalar(0.1, 0.9)
+      focus.z = Math.min(0.49, 1 - share)
+    } else focus.set(0.5, 0.5, 0)
+    // When the GPU falls behind, take longer steps below the visible
+    // cloud surface before sacrificing samples at the rim of the eye.
+    u.uOverhead.value = survey && !quiet ? 1 + 0.8 * (1 - this.overhead.quality) : 0
+    const columns = survey === 'detail' && !quiet ? 3 : 2
+    const width = Math.max(2, Math.round(this.size.x * share / columns))
+    const height = Math.max(2, Math.round(this.size.y * share / 2))
     if (this.clouds.width !== width || this.clouds.height !== height) {
       this.clouds.setSize(width, height)
-      this.history.forEach(target => target.setSize(width * 2, height * 2))
-      this.frame = 0
+      // Keep the previous view for reprojection when the dive eases to
+      // a stop. Clearing it would expose a single coarse, unfiltered frame.
+      if (!survey && this.sweeping === sweeping) this.frame = 0
     }
+    this.sweeping = sweeping
+    u.uSweep.value = sweeping ? 1.7 : 0
     const time = stopped ? 0 : Math.min(interval, 0.2)
     u.uMap.value = look.map
     u.uCirrus.value = look.cirrus
@@ -254,21 +331,55 @@ export class StormRenderer {
     u.uUnproject.value.copy(this.view).invert()
     u.uCam.value.copy(camera.position)
     u.uLastView.value.copy(this.lastView); u.uLastCam.value.copy(this.lastCam)
-    u.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (height * 2)
+    // Cloud microstructure follows the final pixel footprint throughout
+    // the zoom, independent of how many rays we happen to trace.
+    const fullHeight = survey ? this.size.y : height * 2
+    u.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / fullHeight
     u.uTexel.value.set(1 / width, 1 / height)
     const auto = gl.autoClear
     gl.autoClear = false
     // The weather atlas is in material coordinates. Motion now comes
     // entirely from tracing the wind, even between atlas updates.
-    if (Math.abs(this.weatherWind - look.wind) > 0.15) {
+    // From the temperature view each texel spans about a kilometre.
+    // Do not rebake a subpixel map on every change to the wind gauge.
+    const far = survey === 'tune' && !quiet && camera.position.length() > 800
+    const shield = survey === 'look' ? 1 : 0
+    if (u.uShield.value !== shield) {
+      u.uShield.value = shield
+      this.weatherWind = -1
+    }
+    const resolution = far ? (this.light ? 768 : 1024) : (this.light ? 1024 : 1536)
+    if (this.weather.width !== resolution) {
+      this.weather.setSize(resolution, resolution)
+      this.weatherWind = -1
+    }
+    // Every wind-dependent weight in weatherFragment is constant here.
+    const steady = (v: number) => v >= 58 && v <= 76
+    const tolerance = far ? Math.min(1.2, 0.6 / this.overhead.quality) : 0.15
+    if (Math.abs(this.weatherWind - look.wind) > tolerance && !(steady(this.weatherWind) && steady(look.wind))) {
       this.draw(this.passes.weather, this.weather)
       this.weatherWind = look.wind
+      this.airClock = -Infinity
     }
     u.uDeep.value = look.deep
     if (look.deep > 0) this.drawInside(); else this.within = 0
-    if (look.deep < 1) this.drawOutside(camera, look, time, width, height)
+    if (look.deep < 1) this.drawOutside(camera, look, time, columns)
     else { this.stale = true; u.uNear.value = 0 }
     if (this.picture.width !== this.size.x || this.picture.height !== this.size.y) this.picture.setSize(this.size.x, this.size.y)
+    // The sun is fixed over the temperature view. Reuse only the
+    // atmospheric integral and soft shadows until a new weather map,
+    // a camera move or a short interval of cloud drift. Coasts, water
+    // and the edge of each cloud remain on the display grid.
+    if (far) {
+      const w = Math.ceil(this.size.x / 2), h = Math.ceil(this.size.y / 2)
+      if (!u.uFarAir.value || this.air.width !== w || this.air.height !== h ||
+          !this.view.equals(this.lastView) || !camera.position.equals(this.lastCam) || Math.abs(this.clock - this.airClock) >= 0.065) {
+        this.air.setSize(w, h)
+        this.draw(this.passes.air, this.air)
+        this.airClock = this.clock
+      }
+    }
+    u.uFarAir.value = far
     this.draw(this.passes.picture, this.picture)
     gl.setRenderTarget(null)
     gl.autoClear = auto
@@ -293,18 +404,22 @@ export class StormRenderer {
     this.within++
   }
 
-  private drawOutside(camera: PerspectiveCamera, look: StormLook, time: number, width: number, height: number) {
-    const { uniforms: u } = this
+  private drawOutside(camera: PerspectiveCamera, look: StormLook, time: number, columns: number) {
+    const { uniforms: u, clouds: { width, height } } = this
     // What the last frames knew about the clouds is no longer true after a stretch inside the wall.
     if (this.stale) { this.stale = false; this.frame = 0 }
     u.uFrame.value = this.frame
     this.drawSea(camera, look, time)
-    const slot = [[0, 0], [1, 1], [1, 0], [0, 1]][this.frame % 4]
-    u.uSlot.value.set(slot[0], slot[1]); u.uFull.value.set(width * 2, height * 2)
-    u.uNudge.value.set((slot[0] - 0.5) / (width * 2), (slot[1] - 0.5) / (height * 2))
+    const slots = columns === 3 ? wallSlots : quadSlots
+    const [x, y] = slots[this.frame % slots.length]
+    u.uSlot.value.set(x, y)
+    u.uBlock.value.set(columns, 2)
+    u.uFull.value.set(width * columns, height * 2)
+    u.uNudge.value.set((x - (columns - 1) * 0.5) / (width * columns), (y - 0.5) / (height * 2))
     this.draw(this.passes.clouds, this.clouds)
     u.uNudge.value.set(0, 0)
-    u.uKeep.value = this.frame === 0 ? 0 : 0.72
+    this.history[1].setSize(width * columns, height * 2)
+    u.uKeep.value = this.frame === 0 ? 0 : this.sweeping ? 0.42 : 0.72
     u.uNow.value = this.clouds.textures[0]; u.uDepth.value = this.clouds.textures[1]; u.uBefore.value = this.history[0].texture
     this.draw(this.passes.history, this.history[1])
     this.history.reverse()
@@ -336,6 +451,19 @@ export class StormRenderer {
     u.uSurface.value = this.ocean.surface
   }
 
+  /** Track submitted frames, including time deferred by the GPU fence. */
+  private keepSurveyPace(delta: number) {
+    const pace = this.overhead
+    if (delta > 0.2) return
+    pace.time += delta; pace.frames++
+    if (pace.frames < 20 && pace.time < 0.36) return
+    const rate = pace.frames / pace.time
+    pace.time = 0; pace.frames = 0
+    const target = this.light ? 50 : 58
+    if (rate < target) pace.quality = Math.max(0.44, pace.quality * (rate < target * 0.75 ? 0.64 : 0.86))
+    else if (rate > target + 11) pace.quality = Math.min(1, pace.quality * 1.12)
+  }
+
   /** Slower machines get fewer cloud pixels until the picture keeps up. */
   private keepPace(delta: number) {
     const pace = this.pace
@@ -359,6 +487,6 @@ export class StormRenderer {
     this.downloads.abort()
     for (const key of Object.values(maps)) this.uniforms[key].value?.dispose()
     Object.values(this.passes).forEach(material => material.dispose())
-    ;[this.noise, this.weather, this.clouds, this.picture, ...this.history, ...this.inside].forEach(target => target.dispose())
+    ;[this.noise, this.weather, this.clouds, this.air, this.picture, ...this.history, ...this.inside].forEach(target => target.dispose())
   }
 }

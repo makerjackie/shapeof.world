@@ -1,6 +1,6 @@
 import { vortexGLSL } from './vortex'
 
-/** All drawing happens in full-screen passes: noise -> weather map -> clouds -> history -> picture. Units are km. */
+/** All drawing happens in full-screen passes: noise -> weather map -> clouds -> history -> air -> picture. Units are km. */
 
 export const vertex = /* glsl */ `
 in vec3 position; out vec2 vUv;
@@ -45,7 +45,7 @@ export const weatherFragment = head + mapping + /* glsl */ `
 uniform sampler2D uStorm, uRelief;
 uniform vec2 uSources;
 uniform sampler3D uNoise;
-uniform float uWind;
+uniform float uWind, uShield;
 out vec4 outColor;
 vec3 look(vec2 p){ vec2 uv = clamp(p/1600.+.5, .002, .998); vec2 rv = p/889.+.5; vec2 e = abs(rv-.5);
   float rel = textureLod(uRelief, clamp(rv,.002,.998), 0.).r-.5; rel *= uSources.y*(1.-smoothstep(.42,.495,max(e.x,e.y)));
@@ -109,7 +109,12 @@ void main(){
   float fringe = textureLod(uNoise,vec3(streak/26.,lr*.29+.61),0.).g;
   float ridge = smoothstep(.17,.89, .5+.5*cos(rolling*3.+1.8*lift));
   float rolls = (lift-.5)*1.78+(crosswind-.47)*1.95+(fringe-.46)*.95;
-  float upper = innerCore*whole*cover;
+  // The outer cloud arms belong to this particular overpass. In the
+  // approach keep the measured lobes and the warm gaps between them.
+  float outer = uShield*smoothstep(53.,185.,r);
+  float observed = smoothstep(.14,.92,m.x)*smoothstep(.31,.84,m.y);
+  cover *= mix(1.,.32+.68*observed,outer);
+  float upper = innerCore*whole*cover*(1.-.70*outer);
   top += (m.z*.093*cover*smoothstep(14.,25.,r) + upper*(rolls*.037+(ridge-.56)*.100+(.45-lump)*.054));
   top = min(.978,top);
   float cells = textureLod(uNoise,vec3(p/70.,.55),0.).r;
@@ -126,12 +131,27 @@ void main(){
   float fibre = textureLod(uNoise,vec3(sweep/175.,lr*8.1+lift*.65),0.).a;
   float wisp = textureLod(uNoise,vec3(sweep/78.,lr*16.4+crosswind*.44),0.).g;
   float icy = smoothstep(.39,.85,.44*fibre+.31*crosswind+.25*wisp+.13*(ridge-.40));
-  icy *= whole*(1.-smoothstep(225.,495.,r))*(.48+.52*smoothstep(.22,.75,m.x));
+  icy *= whole*(1.-smoothstep(225.+uShield*132.,495.+uShield*235.,r))*(.48+.52*smoothstep(.22,.75,m.x));
+  bands *= mix(1.,.15+.70*observed,outer);
+  icy *= mix(1., .18+1.02*observed, outer);
+  // In a tight crop the outer plume extends beyond the lens. Use the
+  // broad cold sectors farther along the outflow to vary the simulated
+  // ice filaments feeding it. Never rescale the cloud or height maps.
+  float root = uShield*smoothstep(60.,154.,r)*(1.-smoothstep(219.,335.,r))*uSources.x;
+  if(root>0.){
+    vec2 edge = (p*(1.+275./r)/1600.+.5)*vec2(.5,1.);
+    float lod = log2(float(textureSize(uStorm,0).y)*.014);
+    float cold = textureLod(uStorm,edge+vec2(.5,0.),lod).r;
+    float bright = textureLod(uStorm,edge,lod).r;
+    float stream = smoothstep(.34,.77,cold)*smoothstep(.42,.93,bright);
+    icy = mix(icy,.55*icy + stream*(.105+1.24*icy+.18*fibre),root*observed);
+    bands *= mix(1.,.24+.76*stream,root);
+  }
   outColor = vec4(cover,top,bands,mix(low,icy,smoothstep(19.,24.,r)));
 }`
 
 /** Geometry of the curved Earth and the storm's outline. */
-const storm = mapping + /* glsl */ `
+const sphere = mapping + /* glsl */ `
 uniform sampler2D uWeather; uniform sampler3D uNoise;
 uniform float uTall, uEye, uWall, uCut, uWind, uRise, uWallTurn; uniform vec3 uSun; uniform vec4 uFlow;
 /** Distances along the ray to a shell at height h; x > y when it misses. */
@@ -153,6 +173,8 @@ Flow materialAt(vec2 p, float h) {
   if (r>OUTER) return traceAt(p,driftAt(r,h),0.,uFlow.x,uFlow.w,6.283185307);
   return traceAt(p,shearAt(r,h),uFlow.x,uFlow.y,uFlow.z,RENEW);
 }
+`
+const storm = sphere + /* glsl */ `
 vec4 atlas(Flow f) {
   vec4 a = textureLod(uWeather,mapFor(f.a),0.);
   if(f.blend>0.) a = mix(a,textureLod(uWeather,mapFor(f.b),0.),f.blend);
@@ -167,18 +189,24 @@ float outline(vec3 p, Flow flow, float lump, out float h, out float top, out flo
   vec4 w = atlas(flow); float r = length(p.xz);
   float cover = w.x; top = w.y*18.;
   float grown = ss(14.,50.,uWind);
-  // A closed eye has a canopy over the centre, with no radial crease at r=0.
-  float core = (1.-ss(17.,35.,r))*grown*mix(ss(0.,14.,r),1.,uEye);
-  // Buttresses flare with height. Shallow lobes and smaller turrets
-  // travel with the vortex instead of forming a circular extrusion.
-  float turn = atan(p.z,p.x);
-  float sector = turn + uWallTurn;
-  float flank = sin(sector*4.+.4)+.43*sin(sector*9.-.5);
-  float rim = (13.4+2.5*ss(uWall+1.,uWall+11.,r)+.70*flank+1.1*lump)*mix(.62,1.,grown);
-  top = mix(top,rim,core); cover = mix(cover, 1., grown*core);
-  float inside = uWall + .1*h + .018*h*h;
-  inside += lump*1.7 + .75*sin(3.*sector + h*.17) + .07*sin(11.*sector - h*.52 + lump*2.);
-  float eye = ss(inside-.95, inside+1.45, r); float open = mix(1., eye, uEye);
+  float inside = 0., eye = 1.;
+  // Outside the flared rim the eye mask and the wall contribution are
+  // constant. Avoid evaluating their angular harmonics on distant rays.
+  if(r<max(35.,uWall+31.)){
+    // A closed eye has a canopy over the centre, with no radial crease at r=0.
+    float core = (1.-ss(17.,35.,r))*grown*mix(ss(0.,14.,r),1.,uEye);
+    // Buttresses flare with height. Shallow lobes and smaller turrets
+    // travel with the vortex instead of forming a circular extrusion.
+    float turn = atan(p.z,p.x);
+    float sector = turn + uWallTurn;
+    float flank = sin(sector*4.+.4)+.43*sin(sector*9.-.5);
+    float rim = (13.4+2.5*ss(uWall+1.,uWall+11.,r)+.70*flank+1.1*lump)*mix(.62,1.,grown);
+    top = mix(top,rim,core); cover = mix(cover, 1., grown*core);
+    inside = uWall + .1*h + .018*h*h;
+    inside += lump*1.7 + .75*sin(3.*sector + h*.17) + .07*sin(11.*sector - h*.52 + lump*2.);
+    eye = ss(inside-.95, inside+1.45, r);
+  }
+  float open = mix(1., eye, uEye);
   float roof = min(18.1,top + lump*mix(1.24,.40,ss(11.,14.5,top)));
   float base = mix(5.4, max(top-2.6, 5.), ss(150.,430.,r)); base = min(base, max(.7, top-1.6));
   float arm = w.z*min(1.,cover*1.4); float reach = 1.3+arm*4.4+lump*2.2+(uTall-1.)*1.6;
@@ -227,8 +255,27 @@ const cameraRays = /* glsl */ `
 uniform vec3 uCam; uniform mat4 uUnproject; uniform vec2 uNudge;
 vec3 rayFor(vec2 uv){ vec4 q = uUnproject*vec4((uv+uNudge)*2.-1., .5, 1.); return normalize(q.xyz/q.w); }`
 
-export const cloudFragment = head + storm + phase + air + cameraRays + /* glsl */ `
-uniform int uSteps; uniform float uPixel, uTime, uFrame, uTint, uSunPower, uWarm, uCirrus; uniform vec4 uFlash;
+// Both maps are continuous through the eye. The derivative of the first
+// at the focus equals the rendering scale, so one history pixel there
+// covers one display pixel. Neither map moves a point on the image edge.
+const sampling = /* glsl */ `
+uniform vec3 uFocus;
+vec2 toScreen(vec2 uv){
+  if(uFocus.z==0.) return uv;
+  vec2 q = uv-uFocus.xy;
+  vec2 side = mix(uFocus.xy,1.-uFocus.xy,step(vec2(0.),q));
+  return uv-uFocus.z*q*(1.-abs(q)/side);
+}
+vec2 toSamples(vec2 uv, vec3 focus){
+  if(focus.z==0.) return uv;
+  vec2 q = uv-focus.xy;
+  vec2 side = mix(focus.xy,1.-focus.xy,step(vec2(0.),q));
+  float d = 1.-focus.z;
+  return focus.xy+2.*q/(d+sqrt(d*d+4.*focus.z*abs(q)/side));
+}`
+
+export const cloudFragment = head + storm + phase + air + cameraRays + sampling + /* glsl */ `
+uniform int uSteps; uniform float uPixel, uTime, uFrame, uTint, uSunPower, uWarm, uCirrus, uSweep, uOverhead, uShield; uniform vec4 uFlash;
 layout(location=0) out vec4 outColor; layout(location=1) out vec4 outDepth;
 /** Share both material coordinates through every scale of detail.
  * Buoyant billows slowly rise, while the cloud base stays at its altitude. */
@@ -297,7 +344,7 @@ vec2 anvil(vec2 p, float t, float roof, float h){
 }
 float dither(vec2 p, float f){ p += 5.588238*mod(f,64.); return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 void main(){
-  vec3 d = rayFor(vUv), o = uCam;
+  vec3 d = rayFor(toScreen(vUv+uNudge)-uNudge), o = uCam;
   vec2 top = shell(o,d,18.4*uTall), sea = shell(o,d,0.);
   float near = max(top.x,0.), far = top.y; if(sea.x<sea.y && sea.y>0. && sea.x>0.) far = min(far,sea.x);
   outColor = vec4(0.,0.,0.,1.); outDepth = vec4(1e5); if(far<=near) return;
@@ -311,6 +358,16 @@ void main(){
   // From orbit a single pixel can span a kilometre. Take wider steps
   // through clear air, then back up and refine the first cloud boundary.
   float stride = mix(1.,2.16,ss(150.,355.,near));
+  // During the dive the outer bands sweep across the screen. Cross
+  // them in longer strides, leaving the eye and its rim at full detail.
+  float edge = ss(26.,115.,length(o.xz+d.xz*near));
+  float farStep = .64*ss(130.,305.,near)+.94*ss(320.,810.,near);
+  stride *= 1.+edge*max(uOverhead*farStep,uSweep*ss(260.,720.,near));
+  // From directly above the inner wall each ray crosses only a
+  // thin slice. Resolve the first scattering surface closely, then
+  // grow the integration interval with opacity inside the cloud.
+  float shortRay = uOverhead*ss(72.,133.,near)*(1.-ss(184.,220.,near));
+  stride *= 1.+shortRay*(.31+.52*edge);
   float coarse = roomy ? .16 : min(3.5*uTall,max(span/float(uSteps)*1.7,.3*uTall)*stride);
   // The sea is visible through the eye. Do not step straight over its shallow deck.
   if (!roomy && uEye>.3 && sea.y>sea.x && length(o.xz+d.xz*sea.x)<uWall+4.) coarse = min(coarse,.26);
@@ -328,7 +385,7 @@ void main(){
   }
   float p0 = mix(hg(mu,.78),hg(mu,-.22),.35), p1 = mix(hg(mu,.5),hg(mu,-.15),.4), p2 = mix(hg(mu,.25),.0796,.5);
   for(int i=0;i<uSteps;i++){
-    if(t>far||through<.015) break;
+    if(t>far||through<(uOverhead>0. ? .0195 : .015)) break;
     vec3 p = o+d*t; float body,h,roof,wet; float den = density(p,t,2,body,h,roof,wet); float hole = min(hollowness,1.);
     if(roomy) den *= ss(.25,mix(2.9,1.55,low),t);
     float dt = roomy ? max(.16,t*.034) : coarse;
@@ -375,19 +432,38 @@ void main(){
     // First touch: step back and walk the edge slowly, so outlines stay crisp.
     if(!fine){ fine = true; hollow = 0; t = max(near,t-before*.85); t += before*.16*grain; before *= .16; continue; }
     hollow = 0; float solid = 1.-through;
-    dt = roomy ? max(.035,t*.0075)*(1.+2.5*solid) : coarse*mix(.16,.5,solid); before = dt;
+    dt = roomy ? max(.035,t*.0075)*(1.+2.5*solid) : coarse*mix(.16,.5,solid);
+    dt *= 1.+shortRay*(.25+2.65*solid)+(uOverhead-shortRay)*(.10+.46*edge)*solid;
+    before = dt;
     float lodExt = roomy ? mix(6.5,3.,ss(20.,160.,t)) : 2.2;
     float ext = den*lodExt/tallness;
     /* Sunlight reaching this point. */
     float b2,h2,r2,w2, tau = 0.;
-    if(roomy||t<220.){ tau += density(p+uSun*.06*tallness,t,2,b2,h2,r2,w2)*.12; tau += density(p+uSun*(.2+.1*grain)*tallness,t,2,b2,h2,r2,w2)*.26;
+    // The first 60 metres towards the sun are smaller than one pixel
+    // when looking down into the eye. Start with the local density.
+    if(roomy||t<220.){
+      float contact = shortRay>.5 ? den : density(p+uSun*.06*tallness,t,2,b2,h2,r2,w2);
+      tau += contact*.12 + density(p+uSun*(.2+.1*grain)*tallness,t,2,b2,h2,r2,w2)*.26;
       tau += density(p+uSun*.6*tallness,t,1,b2,h2,r2,w2)*.55; tau += density(p+uSun*(1.4+.4*grain)*tallness,t,1,b2,h2,r2,w2)*1.2; tau += density(p+uSun*3.6*tallness,t,0,b2,h2,r2,w2)*2.6; tau += density(p+uSun*8.*tallness,t,0,b2,h2,r2,w2)*5.; }
-    else { float s = .82, at = .1; for(int j=0;j<5;j++){ tau += density(p+uSun*(at+s*(.35+.3*grain))*tallness,t,0,b2,h2,r2,w2)*s; at += s; s *= 2.14; } }
+    else {
+      // Four growing intervals cover about the same path as five in
+      // the outer banks. Keep the fine contact shadow at the eye.
+      bool farBank = uOverhead>0. && length(p.xz)>50.;
+      float s = farBank ? .97 : .82, at = .1;
+      for(int j=0;j<5;j++){
+        if(farBank && j==4) break;
+        tau += density(p+uSun*(at+s*(.35+.3*grain))*tallness,t,0,b2,h2,r2,w2)*s;
+        at += s; s *= farBank ? 2.79 : 2.14;
+      }
+    }
     tau *= 2.3;
     // The high shield overhead dims the sun for everything below it.
     float veil = 0.; if(roomy&&h<9.){ vec2 up = p.xz+uSun.xz*(10.-h)*uTall/max(uSun.y,.1); vec4 above = weatherAt(up,10.); float far = length(up); veil = above.x*mix(7.,1.9,ss(40.,120.,far))*mix(1.,ss(uWall+1.5,uWall+6.,far),uEye)*ss(9.,5.,h); }
     /* Skylight: how closed the cloud is just above. */
-    float over = 0.; if(roomy||t<220.){ over = density(p+vec3(0.,.28*tallness,0.),t,1,b2,h2,r2,w2)*.5 + density(p+vec3(.2,1.*tallness,.1),t,1,b2,h2,r2,w2)*1.1; } else over = max(roof-h,0.)*.5;
+    float over = 0.;
+    if(roomy||t<220.){
+      over = density(p+vec3(0.,.28*tallness,0.),t,1,b2,h2,r2,w2)*.5 + density(p+vec3(.2,tallness,.1),t,1,b2,h2,r2,w2)*1.1;
+    } else over = max(roof-h,0.)*.5;
     float direct = exp(-veil*.55)*(exp(-tau)*p0 + .52*exp(-tau*.42)*p1 + .30*exp(-tau*.15)*p2 + .13*exp(-tau*.045)*.0796);
     float powder = 1.-.42*exp(-den*5.)*(1.-max(mu,0.));
     float depthIn = max(roof-h,0.);
@@ -440,20 +516,24 @@ void main(){
     float where = shell(o,d,16.4).x;
     vec3 p = o+d*where;
     float r = length(p.xz);
-    if(where>0. && r>19. && r<515.){
+    if(where>0. && r>19. && r<515.+uShield*243.){
       vec4 weather = weatherAt(p.xz,16.4);
       float ice = weather.w;
       float gap = (.075+1.03*ss(.05,.86,ice))*(.21+.79*ss(.08,.58,weather.x));
       float cover = ss(18.,63.,r)*(1.-ss(190.,515.,r));
+      float cold = ss(.36,.78,weather.y)*ss(.08,.82,weather.x);
+      float outflow = uShield*ss(82.,255.,r);
+      cover = mix(cover, (1.-ss(595.,758.,r))*cold, outflow);
       vec3 up = normalize(p+vec3(0.,R,0.));
       float view = max(.24,-dot(d,up));
-      float depth = gap*sheet*cover/view;
+      float depth = (gap+.35*outflow*ss(128.,363.,r))*sheet*cover/view;
       float alpha = 1.-exp(-depth);
       float daylight = ss(-.16,.70,dot(uSun,up)*2.+dot(uSun.xz,p.xz)*.0015);
       float forward = pow(max(dot(uSun,d),0.),3.);
       vec3 diffuse = vec3(.036,.068,.109);
       vec3 beam = sunColor(16.4,max(dot(up,uSun),.07))*(.29+.11*forward)*(.51+.52*daylight);
       vec3 iceLight = uSunPower*(beam+diffuse)*(.81+.31*ice);
+      iceLight *= mix(vec3(1.),vec3(.99,1.03,1.09),outflow);
       light = mix(light,iceLight,alpha);
       through *= 1.-alpha;
       depthSum = mix(depthSum,where,alpha);
@@ -507,33 +587,62 @@ void main(){
   vec4 now = vec4(sum,through); outColor = uKeep>0. ? mix(now,texture(uBefore,vUv),uKeep) : now; }`
 
 /**
- * Each frame traces one pixel of every 2 x 2 block. This pass puts it in its place in a full-size
+ * Each frame traces one pixel of every 2 x 2 or 3 x 2 block. This pass puts it in its place in a full-size
  * picture and carries the other three over from earlier frames, following the camera and the turning storm.
  */
-export const historyFragment = head + mapping + cameraRays + /* glsl */ `
-uniform sampler2D uNow, uDepth, uBefore; uniform mat4 uLastView; uniform vec3 uLastCam; uniform float uKeep, uFlowStep, uTall; uniform ivec2 uSlot; uniform vec2 uTexel, uFull; out vec4 outColor;
+export const historyFragment = head + mapping + cameraRays + sampling + /* glsl */ `
+uniform vec3 uLastFocus;
+uniform sampler2D uNow, uDepth, uBefore; uniform mat4 uLastView; uniform vec3 uLastCam; uniform float uKeep, uFlowStep, uTall; uniform ivec2 uSlot, uBlock; uniform vec2 uTexel, uFull; out vec4 outColor;
 /** Sharp resampling, so a moving camera does not smear the picture. */
-vec4 sharp(sampler2D tex, vec2 uv){ vec2 s = uv*uFull, c = floor(s-.5)+.5, f = s-c; vec2 w0 = f*(-.5+f*(1.-.5*f)), w1 = 1.+f*f*(-2.5+1.5*f), w2 = f*(.5+f*(2.-1.5*f)), w3 = f*f*(-.5+.5*f);
-  vec2 w12 = w1+w2, a = (c-1.)/uFull, b = (c+w2/w12)/uFull, e = (c+2.)/uFull;
+vec4 sharp(sampler2D tex, vec2 uv){ vec2 size = vec2(textureSize(tex,0)), s = uv*size, c = floor(s-.5)+.5, f = s-c; vec2 w0 = f*(-.5+f*(1.-.5*f)), w1 = 1.+f*f*(-2.5+1.5*f), w2 = f*(.5+f*(2.-1.5*f)), w3 = f*f*(-.5+.5*f);
+  vec2 w12 = w1+w2, a = (c-1.)/size, b = (c+w2/w12)/size, e = (c+2.)/size;
   vec4 r = texture(tex,vec2(b.x,a.y))*w12.x*w0.y + texture(tex,vec2(a.x,b.y))*w0.x*w12.y + texture(tex,b)*w12.x*w12.y + texture(tex,vec2(e.x,b.y))*w3.x*w12.y + texture(tex,vec2(b.x,e.y))*w12.x*w3.y;
   return max(r/(w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y),0.); }
 void main(){
-  ivec2 pixel = ivec2(gl_FragCoord.xy), block = pixel/2; bool mine = pixel-block*2==uSlot; ivec2 last = textureSize(uNow,0)-1;
+  ivec2 pixel = ivec2(gl_FragCoord.xy), block = pixel/uBlock; bool mine = pixel-block*uBlock==uSlot; ivec2 last = textureSize(uNow,0)-1;
   vec4 mean = vec4(0.), sq = vec4(0.); float depth = 1e6;
   for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ ivec2 q = clamp(block+ivec2(x,y),ivec2(0),last); vec4 c = texelFetch(uNow,q,0); mean += c; sq += c*c; depth = min(depth,texelFetch(uDepth,q,0).r); }
   mean /= 9.; vec4 dev = sqrt(max(sq/9.-mean*mean,0.));
-  vec3 world = uCam+rayFor(vUv)*min(depth,6e3); world.xz = turnBy(world.xz,uFlowStep*rotationAt(length(world.xz),altitude(world)/uTall));
-  vec4 q = uLastView*vec4(world-uLastCam,1.); vec2 uv = q.xy/q.w*.5+.5;
+  vec3 world = uCam+rayFor(toScreen(vUv))*min(depth,6e3); world.xz = turnBy(world.xz,uFlowStep*rotationAt(length(world.xz),altitude(world)/uTall));
+  vec4 q = uLastView*vec4(world-uLastCam,1.); vec2 uv = toSamples(q.xy/q.w*.5+.5,uLastFocus);
   bool gone = uKeep<=0.||q.w<=0.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)));
-  vec4 now = mine ? texelFetch(uNow,block,0) : texture(uNow,vUv-(vec2(uSlot)-.5)/uFull);
+  vec4 now = mine ? texelFetch(uNow,block,0) : texture(uNow,vUv-(vec2(uSlot)-.5*vec2(uBlock-1))/uFull);
   if(gone){ outColor = now; return; }
   vec4 old = clamp(sharp(uBefore,uv), mean-dev*1.6-.002, mean+dev*1.6+.002);
-  outColor = mix(old, now, mine ? 1.-uKeep : (1.-uKeep)*.08); }`
+  outColor = mix(old, now, (1.-uKeep)*(mine ? 1. : (uKeep<.7 ? .35 : .08))); }`
 
-export const pictureFragment = head + storm + phase + air + cameraRays + /* glsl */ `
+const geography = /* glsl */ `
+const vec2 HOME = vec2(18.694,126.833);
+vec2 latlon(vec3 p){ vec3 n = normalize(p+vec3(0.,R,0.)); float a = radians(HOME.x); float y = n.y*sin(a)-n.z*cos(a), c = n.y*cos(a)+n.z*sin(a); return vec2(degrees(asin(clamp(y,-1.,1.))), HOME.y+degrees(atan(n.x,c))); }`
+
+export const globeGeometry = head + sphere + cameraRays + geography
+const surfaceShadow = /* glsl */ `
+float shadowOn(vec3 p){ float sum = 0.; for(int i=0;i<4;i++){ float h,t; float s = (1.2+float(i)*3.9)*uTall; vec3 q = p+uSun*s/max(uSun.y,.2); float wet; float o = outline(q,materialAt(q.xz,altitude(q)/uTall),0.,h,t,wet); sum += o; } return exp(-sum*1.1); }`
+
+// From hundreds of kilometres up, light scattered along a ray and
+// shadows cast onto the ocean vary slowly compared with the shoreline.
+// Only these fields go to half size. Store the horizon test alongside
+// them so the full-size pass can retrace the few pixels that straddle it.
+export const airFragment = head + storm + phase + air + cameraRays + surfaceShadow + /* glsl */ `
+layout(location=0) out vec4 transmission;
+layout(location=1) out vec4 light;
+void main(){
+  vec3 d = rayFor(vUv);
+  vec2 sea = shell(uCam,d,0.);
+  bool hit = sea.x<sea.y && sea.x>0.;
+  vec3 clear;
+  vec3 haze = clearAir(uCam,d,0.,hit?sea.x:1e5,hit?8:14,clear);
+  vec3 p = uCam+d*sea.x;
+  float shadow = hit && length(p.xz)<800. ? shadowOn(p) : 1.;
+  transmission = vec4(clear,hit ? 1. : 0.);
+  light = vec4(haze,shadow);
+}`
+
+export const pictureFragment = head + storm + phase + air + cameraRays + geography + sampling + surfaceShadow + /* glsl */ `
+uniform sampler2D uTransmission, uSkyLight;
+uniform bool uFarAir;
 uniform sampler2D uClouds, uLand, uCoast, uWide; uniform float uTint, uTime, uLight, uSea, uSeaShow, uGlow, uSunPower, uMap; uniform vec2 uSize; out vec4 outColor;
 uniform sampler2D uSurface, uInside; uniform float uNear, uGlass, uMist, uSpray, uGrain, uDeep; uniform vec3 uGoing; uniform vec4 uFlash;
-const vec2 HOME = vec2(18.694,126.833);
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float value(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
 // A discharge occupies a vertical plane through the strike. Its jagged
@@ -578,8 +687,6 @@ vec3 lightning(vec3 o, vec3 d, float sea, float trans){
   return uFlash.w*vec3(.59,.76,1.)*(core*ss(1.09,.57,y)*veil+.68*glow*ss(1.56,.8,y));
 }
 float waves(vec2 p){ float s = 0., a = .5; for(int i=0;i<4;i++){ s += a*value(p); p = mat2(1.6,1.2,-1.2,1.6)*p+vec2(uTime*.35,uTime*.21); a *= .5; } return s; }
-vec2 latlon(vec3 p){ vec3 n = normalize(p+vec3(0.,R,0.)); float a = radians(HOME.x); float y = n.y*sin(a)-n.z*cos(a), c = n.y*cos(a)+n.z*sin(a); return vec2(degrees(asin(clamp(y,-1.,1.))), HOME.y+degrees(atan(n.x,c))); }
-float shadowOn(vec3 p){ float sum = 0.; for(int i=0;i<4;i++){ float h,t; float s = (1.2+float(i)*3.9)*uTall; vec3 q = p+uSun*s/max(uSun.y,.2); float wet; float o = outline(q,materialAt(q.xz,altitude(q)/uTall),0.,h,t,wet); sum += o; } return exp(-sum*1.1); }
 vec3 seaHeat(float c){ float t = clamp((c-20.)/10.,0.,1.); vec3 cold = vec3(.030,.050,.095), mild = vec3(.008,.085,.23), warm = vec3(.006,.25,.36), hot = vec3(.03,.42,.38);
   return t<.45 ? mix(cold,mild,t/.45) : t<.75 ? mix(mild,warm,(t-.45)/.3) : mix(warm,hot,(t-.75)/.25); }
 // Sample far cloud and its shadow in the same frame as the volume.
@@ -592,7 +699,7 @@ vec2 highCloud(vec2 xz, float y) {
   float shade = texture(uWide,clamp(uv+vec2(-.0016,-.0010),.001,.999)).r;
   return vec2(cloud,shade)*(1.-ss(.44,.5,max(edge.x,edge.y)));
 }
-vec3 ground(vec3 p, vec3 d, float t){
+vec3 ground(vec3 p, vec3 d, float t, float cloudShadow){
   vec2 ll = latlon(p); vec2 uv = vec2((ll.y-82.)/90., (63.-ll.x)/90.); vec2 uvn = vec2((ll.y-118.)/18., (28.-ll.x)/18.);
   vec3 land = texture(uLand,clamp(uv,.001,.999)).rgb; vec2 e = abs(uvn-.5); float nearBy = 1.-ss(.45,.495,max(e.x,e.y)); land = mix(land,texture(uCoast,clamp(uvn,.001,.999)).rgb,nearBy);
   land = land*land; float isLand = ss(.004,.022,max(land.r,land.g)); if(uTint>.5) isLand = 0.;
@@ -605,7 +712,7 @@ vec3 ground(vec3 p, vec3 d, float t){
     bump = normalize(n+vec3(-ex,0.,-ey)*(2.2*close)*(.25+wind/60.)); vec2 along = vec2(dot(q,flow),dot(q,vec2(-flow.y,flow.x)));
     float bend = waves(q*.9)*2.6; float streak = waves(vec2(r*4.5+bend*3., along.x*.3+bend+atan(p.z,p.x)*r*.35)); foam = close*ss(18.,75.,wind)*ss(.47,.74,streak*.42+small*.38+big*.24); }
   vec3 h = normalize(uSun-d); float shine = pow(max(dot(bump,h),0.),mix(90.,260.,close))*mix(.55,1.6,close); float fres = .02+.98*pow(1.-max(dot(bump,-d),0.),5.);
-  float shadow = r<800. ? shadowOn(p) : 1.;
+  float shadow = cloudShadow>=0. ? cloudShadow : (r<800. ? shadowOn(p) : 1.);
   vec4 w = weatherAt(p.xz,10.); float open = 1.-w.x*.8; if(r<26.) open = mix(open,1.,uEye*(1.-ss(uWall,uWall+6.,r)));
   vec3 sunny = sunColor(0.,max(dot(n,uSun),.02))*uSunPower*shadow;
   vec3 water = vec3(.006,.028,.060)*(sunny*mu*.9+vec3(.35,.45,.6)*open) + min(fres,.75)*vec3(.20,.27,.36)*open*.7*mix(.45,1.,uHaze) + sunny*shine*vec3(1.,.93,.8)*.22*ss(.2,.7,uHaze);
@@ -677,20 +784,37 @@ void main(){
   vec2 q = (vUv-.5)*vec2(uSize.x/uSize.y,1.); vec2 uv = vUv; if(uGlass>.01) uv = clamp(vUv+drops(q,uGlass)*vec2(uSize.y/uSize.x,1.),.002,.998);
   vec3 d = rayFor(uv), o = uCam; vec2 sea = shell(o,d,0.); float hit = sea.x<sea.y&&sea.x>0. ? sea.x : -1.;
   // Restore local contrast lost to the history buffer's bilinear upscale.
-  vec4 c = texture(uClouds,uv);
+  vec2 tap = toSamples(uv,uFocus);
+  vec4 c = texture(uClouds,tap);
   if(o.y>100.){
     vec2 tick = 1./vec2(textureSize(uClouds,0));
     vec2 dx=vec2(tick.x,0.),dy=vec2(0.,tick.y);
-    vec4 adjacent=.25*(texture(uClouds,uv+dx)+texture(uClouds,uv-dx)+texture(uClouds,uv+dy)+texture(uClouds,uv-dy));
-    float detail = ss(100.,225.,o.y)*mix(.33,.76,ss(1.,1.45,tick.y*uSize.y));
+    vec4 across = .5*(texture(uClouds,tap+dx)+texture(uClouds,tap-dx));
+    vec4 along = .5*(texture(uClouds,tap+dy)+texture(uClouds,tap-dy));
+    // Recover edge contrast across a bank, not along its wispy outline.
+    float ex = length(across-c), ey = length(along-c);
+    float bias = uFocus.z*(ex-ey)/(.012+ex+ey);
+    vec4 adjacent = mix(across,along,.5-bias);
+    float detail = ss(100.,225.,o.y)*mix(.33,.76+1.05*uFocus.z,ss(1.,1.41,tick.y*uSize.y));
     c.rgb = max(vec3(0.), c.rgb+detail*clamp(c.rgb-adjacent.rgb,-.48*c.rgb,.48*c.rgb));
     c.a = clamp(c.a+detail*(c.a-adjacent.a),0.,1.);
   }
   vec4 s = uNear>0. ? texture(uSurface,uv) : vec4(0.); if(s.w>50.&&hit<0.) hit = 15.; float tall = altitude(o);
   vec3 back = vec3(0.);
   if(c.a>.004 && uDeep<1.){ // Nothing to work out behind solid cloud.
-  vec3 clear; vec3 haze = clearAir(o,d,0.,hit>0.?hit:1e5,hit>0.?(hit<20.?4:8):14,clear);
-  if(hit>0.){ vec3 p = o+d*hit; float k = s.w>50. ? uNear*(1.-ss(11.,14.5,hit)) : 0.; if(k<1.) back = ground(p,d,hit); if(k>0.) back = mix(back,closeSea(s,p,d,hit),k);
+  vec3 clear, haze;
+  float shadow = -1.;
+  if(uFarAir){
+    vec4 attenuation = texture(uTransmission,uv);
+    if(abs(attenuation.a-(hit>0. ? 1. : 0.))<.001){
+      vec4 light = texture(uSkyLight,uv);
+      clear = attenuation.rgb;
+      haze = light.rgb;
+      shadow = light.a;
+    }
+  }
+  if(shadow<0.) haze = clearAir(o,d,0.,hit>0.?hit:1e5,hit>0.?(hit<20.?4:8):14,clear);
+  if(hit>0.){ vec3 p = o+d*hit; float k = s.w>50. ? uNear*(1.-ss(11.,14.5,hit)) : 0.; if(k<1.) back = ground(p,d,hit,shadow); if(k>0.) back = mix(back,closeSea(s,p,d,hit),k);
     if(uNear>0.){ float murk = uNear*ss(.45,5.5,hit)*(1.-ss(.35,1.5,tall)*mix(.35,.85,insideEye(length(o.xz)))); vec3 veil = mix(vec3(.019,.033,.048)*uSunPower, vec3(.25,.35,.47), insideEye(length(o.xz))); back = mix(back,veil,murk*.94); } }
   else { float mu = dot(d,uSun); back = vec3(1.,.95,.86)*(ss(.99994,.99998,mu)*60.+pow(max(mu,0.),900.)*1.1)*uSunPower*.3;
     back += uTint*vec3(.010,.022,.045)*exp(-max(d.y,0.)*3.5); if(o.y>180.){

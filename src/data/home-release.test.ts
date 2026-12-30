@@ -4,6 +4,19 @@ import { buildHomeRelease } from './home-release'
 import { decemberReleaseFixture, futureMissingPosterId, futureReleaseFixture } from './home-release.fixture'
 
 describe('release discovery', () => {
+  it('links an update-only announcement without counting it as a launch', () => {
+    const date = '2026-12-31'
+    const { release, releaseDates, newestIds } = buildHomeRelease({
+      manifest: { version: 'test', date, changelogIds: ['globe'] },
+      releases: [{ id: 'globe', date, majorUpdateWorldIds: ['typhoon-eye'] }],
+      firstSeen: { 'typhoon-eye': '2026-08-01', other: '2026-12-27' },
+      publicIds: ['other', 'typhoon-eye'],
+    })
+    expect(release).toMatchObject({ ids: ['typhoon-eye'], newIds: [], updatedIds: ['typhoon-eye'] })
+    expect(releaseDates['typhoon-eye']).toBe(date)
+    expect(newestIds).toEqual(['typhoon-eye', 'other'])
+  })
+
   it('keeps all 9 launches and 12 major updates from web-v2026.12.27.1 in editorial order', () => {
     const { release, newestIds, releaseDates } = buildHomeRelease(decemberReleaseFixture)
     expect(release.newIds).toEqual([

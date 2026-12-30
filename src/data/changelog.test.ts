@@ -11,7 +11,7 @@ describe('changelog', () => {
       const entry = changelogReleases.find((item) => item.id === id)
       expect(entry, id).toBeDefined()
       expect(entry!.date).toBe(releaseManifest.date)
-      for (const worldId of entry!.worldIds ?? []) expect(resolveWorldState(getWorld(worldId)!)).toBe('public')
+      for (const worldId of entry!.worldIds ?? entry!.majorUpdateWorldIds ?? []) expect(resolveWorldState(getWorld(worldId)!)).toBe('public')
       for (const worldId of entry!.previewWorldIds ?? []) expect(resolveWorldState(getWorld(worldId)!)).toBe('making')
     }
   })
@@ -19,7 +19,16 @@ describe('changelog', () => {
     for (const release of changelogReleases) {
       const major = release.majorUpdateWorldIds ?? []
       expect(new Set(major).size).toBe(major.length)
-      for (const id of major) expect(release.worldIds).toContain(id)
+      for (const id of major) {
+        expect(release.previewWorldIds ?? []).not.toContain(id)
+        // Historical link lists include worlds that have since retired.
+        if (release.worldIds) expect(release.worldIds).toContain(id)
+        else {
+          const world = getWorld(id)
+          expect(world, id).toBeDefined()
+          expect(resolveWorldState(world!)).toBe('public')
+        }
+      }
     }
   })
   it('keeps releases newest-first with unique ids', () => {
