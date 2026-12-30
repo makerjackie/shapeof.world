@@ -104,18 +104,16 @@ source record in `DATA_SOURCES.md`, not the poster itself.
 - Transformation: the mature free-exploration tableau was captured locally at
   2560 × 1600, then resized and editorially cropped into the dedicated desktop,
   mobile, and catalogue derivatives. No tube geometry was added in post.
-## flybody synchronized neural/body captures — 13 September 2026
+## flybody opening captures · 30 December 2026
 
-`flybody.webp`, `desktop/flybody.webp`, `mobile/flybody.webp`, `thumb/flybody.webp`, `orb/flybody.webp` and `social/flybody.jpg` are local Chromium / Metal captures and derivatives of the measured MaleCNS atlas and complete NeuroMechFly body replay. Mobile is a dedicated portrait capture. These are rendered model results, not animal recordings. No geometry or activity was added in post.
+The live WebGL scene was captured without text or controls in desktop and portrait compositions. The catalogue and social images are crops and resizes of the desktop view. Peach, kitchen, optical effects, materials and animation were made for Shape of the World. The body retains the Apache-2.0 terms of HHMI Janelia Research Campus and Google DeepMind's flybody. See the [modification notice](../worlds/flybody/SOURCES.md). These images show a model on a peach.
 
-MaleCNS: FlyEM / HHMI Janelia, University of Cambridge, MRC LMB, Google Research, CC BY 4.0. NeuroMechFly body: Apache-2.0. The upstream Neural Canvas LIF and engineered motion decoder use MIT; the records were computed locally from the pinned source. See [replay provenance](../worlds/flybody/replay/SOURCES.md). No original cube, pong or driving demo media was copied. These mixed-source captures are excluded from blanket original-content licensing. The opening photograph is separate and is not included in these posters.
-
-- `flybody.webp` — SHA-256 `b12822e270b6716a89b0acba5ff6cba12382f24eaf40613be1b1426dd606cf8a`
-- `desktop/flybody.webp` — SHA-256 `9c4e8609a809f9a52b591ef1e923660ea7b4c0ed3984fdf3d23be21fcadf61a9`
-- `mobile/flybody.webp` — SHA-256 `14814fccb1c7771737e24434b3ac36fcfac3388793f621c2380185e91cb849d5`
-- `thumb/flybody.webp` — SHA-256 `2a5269a484540b57a72992c6aaf7a0271926521ea3453ec0843675478ea35c68`
-- `orb/flybody.webp` — SHA-256 `c58fbff46d5e403159e9dde0db2870013d66b0f1d6fb2e382e5ad5023e5ba1be`
-- `social/flybody.jpg` — SHA-256 `d3b2602699a814e06304e9939fc8286a48000b4015b9b0c3585531409869935a`
+- `flybody.webp` · SHA-256 `a0882aac81d735e635b7f5fee1b3de1b7b8db9d16ba637013ff8b28ac86a5cdf`
+- `desktop/flybody.webp` · SHA-256 `4ac3784691b3fc33e4e4446a81a97ab2855daea0e09de84076d7cc93974f614f`
+- `mobile/flybody.webp` · SHA-256 `327ff90deb9a5a048ea4504e4368c4ae5a3ee159c9ae30ec5a2329b2c6602cdb`
+- `thumb/flybody.webp` · SHA-256 `24bd470eca51d7ad1133a3e2e5aa3a058b7e95523e4b2643319d37f709bf0bbc`
+- `orb/flybody.webp` · SHA-256 `e172a205d5f1cbcf89838a99bab9d971e414e2681bf9554b0131813eac3d5cd3`
+- `social/flybody.jpg` · SHA-256 `d91a9c1429b1cab173a45e6da4d7b9ed0dbaaeb1bb55755dacf959013c3b84c3`
 
 ## Solar System Simulator renderer captures — 13 September 2026
 

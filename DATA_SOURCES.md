@@ -235,24 +235,12 @@ do not relicense photographic material or linked scientific publications.
   subdivision, normal-map conversion and compression are recorded in
   `public/assets/worlds/cat-anatomy/body/`.
 
-## flybody body geometry
+## flybody · fruit fly escape
 
-- Pinned model: [TuragaLab/flybody d015e9bf](https://github.com/TuragaLab/flybody/tree/d015e9bfe441bd90ae431bac24c55cb74bdbce26), Apache-2.0.
-- Scientific reference: [Whole-body physics simulation of fruit fly locomotion, Nature (2025)](https://doi.org/10.1038/s41586-025-09029-4).
-- This world uses simplified body meshes and a single-joint kinematic demonstration, not recorded locomotion or full physics. Separately licensed Figshare data and trained policies are excluded. Input and output hashes: [asset manifest](public/assets/worlds/flybody/manifest.json); [modifications and rights](public/assets/worlds/flybody/SOURCES.md).
+[Source notes, quantitative references and modelling limits](src/components/experiences/worlds/flybody/SOURCES.md) · [Rebuild scripts](scripts/flybody/).
 
-### MaleCNS neural atlas (flybody)
-
-Official MaleCNS v1.0 neuron annotations and directed contact counts, CC BY 4.0. Credit FlyEM/HHMI Janelia, University of Cambridge, MRC LMB and Google Research. Source hashes, filtering, coordinate transform and exclusions are recorded in [the asset source record](public/assets/worlds/flybody/neural/SOURCES.md). Pulses show graph traversal, not neural activity or behaviour prediction.
-
-### flybody synchronized replay and photograph
-
-Neural Canvas revision `776d115ee5aa934578a87fd6d260d138084f59c1` supplies a MaleCNS LIF model and engineered body decoder. This repository computes its own offline replay, rather than redistributing an upstream experimental recording. See `public/assets/worlds/flybody/replay/SOURCES.md` for parameters, hashes and scope. Real photo: Rolf Dietrich Brecher, 2018-03-13, Flickr `38978426500`, CC BY 2.0; compressed to WebP with original image content retained.
-
-
-### flybody pose-matched AI opening (2026-09-13)
-
-The active opening is now `fly-render-404267a77b19.webp`, an AI illustration referenced to the existing Apache-2.0 flybody model, not a real photograph. The earlier Brecher photograph is unused and retains its CC BY 2.0 record. See [asset provenance](public/assets/worlds/flybody/SOURCES.md) for the generation prompt, model attribution and output hash. No claim of measured anatomy or exclusive ownership of the model-derived visual is made.
+- Anatomy comes from [TuragaLab/flybody d015e9bf](https://github.com/TuragaLab/flybody/tree/d015e9bfe441bd90ae431bac24c55cb74bdbce26), Apache-2.0. The display uses original materials and illustrative inverse kinematics. Timing and angle curves are approximate readings from Card & Dickinson (2008) and Fry, Sayaman & Dickinson (2005).
+- The enlarged brain is a subset of [MaleCNS v1.0 neuronal skeletons](public/assets/worlds/flybody/neural/SOURCES.md), CC BY 4.0, from a different animal. The female whole-brain count comes from the FlyWire paper. No FlyWire dataset, trained policies or upstream recordings are distributed.
 
 ## Standard Model elementary particle museum
 
