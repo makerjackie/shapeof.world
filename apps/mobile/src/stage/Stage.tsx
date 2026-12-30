@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BackHandler, Image, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { BackHandler, Image, Platform, Share, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { stage, StageView, type StageHandle } from '../../modules/world-stage'
 import { change, findWorld, saved, useSaved } from '../data/store'
 import type { World } from '../data/types'
-import { pack, worlds } from '../generated/worlds'
+import { pack, wall } from '../generated/worlds'
+import { askToLeave } from '../ui/leave'
 import { RoundButton, Touch } from '../ui/parts'
 import { ink, sans, serif } from '../ui/theme'
 import { say } from '../words'
@@ -24,9 +25,21 @@ const PLAYING = 900
 
 type Trouble = 'failed' | 'outdated'
 type Showing = { world: World; from: Box | null; visit: number }
-type Message = { version: number; type: string; payload?: { worldId?: string; ms?: number; message?: string } }
+type Message = { version: number; type: string; payload?: { worldId?: string; ms?: number; message?: string; url?: string } }
 
 const smooth = Easing.bezier(0.22, 0.8, 0.24, 1)
+
+/** The next one along the wall that has not been opened lately. The page shows only its picture, so never one that looks like a real body. */
+function following(id: string): string | undefined {
+  const at = wall.indexOf(id), rest = [...wall.slice(at + 1), ...wall.slice(0, at)].filter((other) => !findWorld(other)?.graphic), { played } = saved()
+  return rest.find((other) => !played.includes(other)) ?? rest[0]
+}
+
+/** The website's address, so it also opens for people without the app. */
+function share(world: World) {
+  const { locale } = saved(), url = `https://shapeof.world/${locale === 'zh' ? 'zh/' : ''}${world.id}`, name = world.name[locale]
+  void Share.share(Platform.OS === 'ios' ? { message: name, url } : { message: `${name}\n${url}` }, { dialogTitle: name, subject: name }).catch(() => {})
+}
 
 /** A slow start must not look like a stuck one. It keeps moving while the page is busy, because it is not part of it. */
 function Working() {
@@ -63,8 +76,8 @@ export function StageHost({ children }: { children: ReactNode }) {
     const now = visit.current
     if (!now.world || !now.pageReady || now.asked || now.leaving) return
     now.asked = true
-    const { locale, sound, still } = saved(), following = worlds[(worlds.findIndex(({ id }) => id === now.world!.id) + 1) % worlds.length]!
-    send('open', { worldId: now.world.id, next: following.id, locale, muted: !sound, reducedMotion: still, tier: device.tier, insets: latest.current.frame })
+    const { locale, sound, still } = saved()
+    send('open', { worldId: now.world.id, next: following(now.world.id), locale, muted: !sound, reducedMotion: still, tier: device.tier, insets: latest.current.frame })
   }, [send])
 
   /** The cover steps aside once it fills the screen and the same picture stands under it. */
@@ -171,13 +184,14 @@ export function StageHost({ children }: { children: ReactNode }) {
     if (message.version !== pack.bridgeVersion) return
     const now = visit.current, about = message.payload?.worldId
     if (message.type === 'runtimeReady') { now.pageReady = true; ask(); return }
-    if (!now.world || now.leaving || about === undefined) return
+    if (!now.world || now.leaving) return
+    if (message.type === 'openLink') { if (message.payload?.url) askToLeave(message.payload.url, saved().locale); return }
     if (message.type === 'openWorld') {
-      const next = findWorld(about)
+      const next = findWorld(about ?? '')
       if (next && next.id !== now.world.id) { whereabouts.current = undefined; controls.set(0); start(next, null, true) }
       return
     }
-    if (about !== now.world.id) return
+    if (about === undefined || about !== now.world.id) return
     if (message.type === 'poster') { stage.note(`poster ${about} ${message.payload?.ms}`); now.painted = true; uncover() }
     else if (message.type === 'ready') { stage.note(`ready ${about} ${message.payload?.ms}`); change.played(about); now.ready = true; setWorking(false) }
     else if (message.type === 'error') { stage.note(`error ${about} ${message.payload?.message}`); setTrouble('failed'); setWorking(false) }
@@ -257,6 +271,11 @@ export function StageHost({ children }: { children: ReactNode }) {
         {world && !trouble && (
           <Animated.View style={[{ position: 'absolute', top: insets.top + 8, left: insets.left + 10 }, controlsStyle]}>
             <RoundButton clear icon="back" label={say(locale, 'leave')} onPress={() => void leave()} />
+          </Animated.View>
+        )}
+        {world && !trouble && (
+          <Animated.View style={[{ position: 'absolute', top: insets.top + 8, right: insets.right + 10 }, controlsStyle]}>
+            <RoundButton clear icon={Platform.OS === 'ios' ? 'shareApple' : 'share'} label={say(locale, 'share')} onPress={() => share(world)} />
           </Animated.View>
         )}
         {hint && <View pointerEvents="none" style={[styles.hint, { bottom: insets.bottom + 96 }]}><Text accessibilityLiveRegion="polite" style={[sans(15, ink.text), styles.hintText]}>{say(locale, 'swipeAgain')}</Text></View>}

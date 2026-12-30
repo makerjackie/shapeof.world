@@ -22,15 +22,16 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 
 export const Group = ({ children }: { children: ReactNode }) => <View style={styles.group}>{children}</View>
 
-export function Line({ title, help, value, first = false, onPress, away = false }: { title: string; help?: string; value?: string; first?: boolean; onPress: () => void; away?: boolean }) {
+/** Without `onPress` it is something to read, not a way to somewhere. */
+export function Line({ title, help, value, first = false, onPress, away = false }: { title: string; help?: string; value?: string; first?: boolean; onPress?: () => void; away?: boolean }) {
   return (
-    <Touch onPress={onPress} give={0.985} accessibilityLabel={title} style={[styles.line, !first && styles.divided]}>
+    <Touch onPress={onPress ?? (() => {})} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'text'} give={0.985} accessibilityLabel={title} style={[styles.line, !first && styles.divided]}>
       <View style={{ flex: 1 }}>
         <Text style={sans(17, ink.text)}>{title}</Text>
         {help ? <Text style={sans(14, ink.faint)}>{help}</Text> : null}
       </View>
       {value ? <Text style={sans(15, ink.faint)}>{value}</Text> : null}
-      <Icon name={away ? 'out' : 'next'} size={16} color={ink.faint} />
+      {onPress && <Icon name={away ? 'out' : 'next'} size={16} color={ink.faint} />}
     </Touch>
   )
 }
