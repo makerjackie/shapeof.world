@@ -6,9 +6,12 @@ import { lighting } from './light'
 import { compressor } from './compressor'
 import { burner } from './burner'
 import { airfoil, cooledBlade } from './cooling'
-import { shutter, throttle } from './throttle'
+import { throttle } from './throttle'
+import { fanBands, shutter } from './shutter'
+import { turnsPerExposure } from './exposure'
+import { fanPoint } from './blades'
 import { Finish } from './geometry'
-import { FAN_RADIUS, ROWS } from './model'
+import { DESIGN, FAN_RADIUS, ROWS } from './model'
 
 describe('procedural cutaway', () => {
 	const skin = new MeshBasicMaterial()
@@ -29,6 +32,23 @@ describe('procedural cutaway', () => {
 		}
 		expect(tip).toBeCloseTo(FAN_RADIUS, 6)
 		expect(gap).toBeGreaterThan(0)
+	})
+	it('sweeps the real leading edge and the carbon body over the same exposure', () => {
+		const spacing = (2 * Math.PI) / ROWS.fanBlades
+		expect(turnsPerExposure * 24).toBeCloseTo(DESIGN.lowRpm / 60, 10)
+		for (let j = 0; j <= 48; j++) {
+			const s = j / 48,
+				section = fanBands(s)
+			const [x, y, z] = fanPoint(s, 0, 1)
+			expect(section.x).toBeCloseTo(x, 10)
+			expect(section.r * Math.cos(spacing * section.lead)).toBeCloseTo(y, 10)
+			expect(section.r * Math.sin(spacing * section.lead)).toBeCloseTo(z, 10)
+			expect(section.cap).toBeGreaterThan(0)
+			expect(section.cap).toBeLessThan(section.face)
+			expect(section.face).toBeLessThanOrEqual(section.solid)
+			expect(section.solid).toBeLessThanOrEqual(1)
+		}
+		expect(fanBands(1).r).toBeCloseTo(FAN_RADIUS, 10)
 	})
 	it('attaches the turbine and compressor rows to the correct shafts', () => {
 		const count = (group: typeof high, kind: number) =>

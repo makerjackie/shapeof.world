@@ -76,22 +76,19 @@ export function thickness(u: number) {
 	return 5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4)
 }
 
+export function fanPoint(s: number, u: number, side: number) {
+	const r = mix(0.43, FAN_RADIUS, s)
+	const pitch = mix(0.29, 1.145, Math.sqrt(s))
+	const chord = 0.442 + s * 0.16 + Math.sin(s * Math.PI) * 0.016
+	const camber = chord * (0.085 - 0.024 * s) * 4 * u * (1 - u)
+	const offset = camber + side * thickness(u) * (0.064 - 0.035 * s)
+	const x = radius(sweep, s) + Math.cos(pitch) * u * chord - Math.sin(pitch) * offset
+	const tangent = radius(lead, s) + Math.sin(pitch) * u * chord + Math.cos(pitch) * offset
+	return radial(x, r, tangent / r)
+}
+
 export function fanGeometry() {
-	return blade(
-		(s, u, side) => {
-			const r = mix(0.43, FAN_RADIUS, s)
-			const pitch = mix(0.29, 1.145, Math.sqrt(s))
-			const chord = 0.442 + s * 0.16 + Math.sin(s * Math.PI) * 0.016
-			const camber = chord * (0.085 - 0.024 * s) * 4 * u * (1 - u)
-			const offset = camber + side * thickness(u) * (0.064 - 0.035 * s)
-			const x = radius(sweep, s) + Math.cos(pitch) * u * chord - Math.sin(pitch) * offset
-			const tangent = radius(lead, s) + Math.sin(pitch) * u * chord + Math.cos(pitch) * offset
-			return radial(x, r, tangent / r)
-		},
-		carbon,
-		26,
-		20,
-	)
+	return blade(fanPoint, carbon, 26, 20)
 }
 
 export function outletGuides(material: T.Material) {

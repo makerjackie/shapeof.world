@@ -32,8 +32,11 @@ const holes = /* glsl */ `
  vec3 passage(vec2 uv){
    float u=uv.x;
    float row=u<.108?.073:u<.415?.154:u<.794?.457:.855;
-   float v=uv.y*(row<.17?22.:row<.51?17.:26.)+floor(row*16.)*.38;
-   float enabled=smoothstep(.039,.067,uv.y)*(1.-smoothstep(.943,.984,uv.y));
+   float count=row<.17?22.:row<.51?17.:26.;
+   float shift=floor(row*16.)*.38;
+   float v=uv.y*count+shift;
+   float centre=(floor(v)+.5-shift)/count;
+   float enabled=step(.065,centre)*step(centre,.958);
    return vec3(u-row,fract(v)-.5,enabled);
  }
 `
@@ -50,25 +53,32 @@ const skin =
    vec3 crystal=noise3(p*99.+file.xy*.41);
    vec3 tarnish=noise3(p*22.+crystal.xy*.56);
    float edge=min(min(st.x,1.-st.x),min(1.-st.y,st.y*.72)*1.38);
-   float gloss=.38+.111*granule.x+.146*file.y+.109*tarnish.z;
+   float gloss=.36+.018*granule.x+.028*file.y+.059*tarnish.z;
    float flank=bell((st.x-.124)/.046)+.76*bell((st.x-.961)/.043)+.84*bell((st.y-.981)/.022);
    float burn=tarnish.r*.14+crystal.y*.057+edge*1.16;
    vec3 oxide=.77+.29*cos(vec3(0.,1.2,2.69)+burn*17.);
    float rough=clamp(gloss-.068*flank,.15,.52);
-   vec3 tinting=tint.rgb*oxide*(1.+.21*granule.y+.28*file.z+.12*crystal.x);
-   vec3 perturb=vec3(granule.xy,0.)*.07+vec3(file.x,crystal.y,0.)*.043;
+   vec3 tinting=tint.rgb*oxide*(1.+.106*granule.y+.106*file.z+.081*crystal.x);
+   // The grain modulates the alloy, not the direction of the reflected
+   // hangar door. Only the long tool marks bend the reflection.
+   vec3 polish=noise3(p*vec2(42.,5.));
+   vec3 perturb=vec3(polish.xy,0.)*.007;
    N=normalize(N+perturb);
-   float ao=(.108+.81*smoothstep(.0,.117,st.y))*(.63+.34*smoothstep(.1,.8,st.y));
-   vec3 light=alloy(N,V,tinting,rough,surf.x,ao);
+   float ao=(.066+.852*smoothstep(.014,.124,st.y))*(.63+.34*smoothstep(.1,.8,st.y));
+   // At the platform the curved fillet is shielded from the open door.
+   float sky=smoothstep(.021,.123,st.y);
+   vec3 light=alloyFiltered(N,V,tinting,rough,surf.x,ao,1.18+2.1*(1.-sky),.4*length(fwidth(N)));
+   light=mix(vec3(.009,.004,.002),light,sky);
    vec3 h=passage(st);
    vec2 q=vec2(h.x/.020,h.y/.208);
    float d=length(q);
    float vis=h.z*(1.-smoothstep(.79,1.5,fwidth(d)));
-   float hole=(1.-smoothstep(.79,1.01,d))*vis;
-   float lip=bell((d-1.04)/.156)*vis;
-   float jet=bell(h.y/.36)*exp(-abs(h.x)*18.)*h.z;
+   float aa=clamp(fwidth(d)*.6,.087,.42);
+   float hole=(1.-smoothstep(.9-aa,.9+aa,d))*vis;
+   float lip=bell((d-1.04)/(.084+aa))*.18/(.084+aa)*vis;
+   float jet=bell(h.y/.36)*bell(h.x/.033)*h.z*(1.-smoothstep(.017,.034,abs(h.x)));
    light+=vec3(.042,.012,.004)*(.19+ao*sat(1.-2.*edge))+vec3(.172,.098,.024)*flank*ao;
-   light+=vec3(.24,.48,.73)*(1.-cover)*jet*.073;
+   light+=vec3(.24,.48,.73)*(1.-cover)*jet*.094;
    float depth=edge+.054*tarnish.g+.023*crystal.r;
    float front=1.-smoothstep(heat*.55-.23,heat*.55+.012,depth);
    float hot=heat*(.34+.67*front+1.05*exp(-5.61*edge)+.12*crystal.x);
@@ -81,28 +91,35 @@ const skin =
  }
 `
 
-const cooling =
-	holes +
-	/* glsl */ `
+const cooling = /* glsl */ `
  uniform float cover;
+ // Each jet starts at the same (staggered) location as its hole.
+ // Their footprints widen until they overlap. No resets at row boundaries.
+ float plume(float origin, float count, float wobble, float speed){
+   float u=max(st.x-origin,0.);
+   float v=st.y*count+floor(origin*16.)*.38;
+   float dy=fract(v+wobble*u*2.3+speed*u)-.5;
+   float spread=.14+.611*(1.-exp(-u*24.));
+   float fade=smoothstep(.001,.031,u)*exp(-u*11.6);
+   return mix(bell(dy/spread),.79,smoothstep(.037,.113,u))*fade;
+ }
  void main(){
-   vec3 h=passage(st);
-   float u=h.x;
-   float s=st.x-clockTime*.277;
-   vec3 eddy=noise3(vec2(s*4.7,st.y*14.));
-   vec3 fine=noise3(vec2(s*14.,st.y*63.)+eddy.xy*1.35);
-   float flow=abs(fract(h.y+.5-.36*u+eddy.x*u*1.34+fine.y*.046)-.5);
-   float lobe=bell(flow/(.109+u*1.196))*exp(-u*6.42);
-   float streak=bell((flow-.084)/(.039+u*.59))*exp(-u*9.);
-   float bed=smoothstep(.094,.26,st.x);
-   float fog=clamp(.57+eddy.g*.57+fine.x*.31,.01,1.);
-   float edge=smoothstep(.046,.12,st.x)*(1.-smoothstep(.884,1.,st.x));
-   float glint=pow(1.-sat(dot(facing(),normalize(cameraPosition-wp))),2.);
-   float plume=(lobe*(.381+.26*eddy.z)+streak*.341)*smoothstep(.003,.034,u);
-   float opacity=(plume+.54*bed*fog+glint*.49)*edge;
-   opacity*=.85+.23*fine.x+.37*eddy.x;
-   opacity*=1.-smoothstep(.0,.98,cover+u*.36);
-   gl_FragColor=vec4(mix(vec3(.396,.721,.868),vec3(.786,.953,1.),fog),opacity*h.z);
+   float s=st.x-clockTime*.225;
+   vec3 gust=noise3(vec2(s*4.3,st.y*8.1));
+   vec3 roll=noise3(vec2(s*8.1,st.y*18.)+gust.xy*.86);
+   vec3 wisp=noise3(vec2(s*17.1,st.y*38.)+roll.yz*.86);
+   float wobble=gust.x+roll.y*.36+wisp.x*.15;
+   float jets=plume(.073,22.,wobble,-.46)+plume(.154,22.,wobble,.63)
+       +plume(.457,17.,wobble,.98)+plume(.855,26.,wobble,.68);
+   float bed=smoothstep(.084,.281,st.x)*(1.-smoothstep(.886,1.,st.x));
+   float haze=sat(.54+.47*gust.y+.39*roll.z+.18*wisp.x);
+   float rim=1.-sat(dot(facing(),normalize(cameraPosition-wp)));
+   float edge=smoothstep(.045,.096,st.y)*(1.-smoothstep(.933,.996,st.y));
+   float opacity=(jets*(.453+.092*roll.x)+bed*(.112+.376*haze+rim*rim*.32))*edge;
+   opacity*=(.94+.16*wisp.g+.21*roll.g)*(1.-smoothstep(.89,1.,st.x));
+   opacity*=1.-smoothstep(.0,.98,cover);
+   vec3 vapor=mix(vec3(.188,.587,.87),vec3(.734,.925,1.),sat(haze+.72*jets));
+   gl_FragColor=vec4(vapor,opacity);
  }
 `
 
@@ -122,7 +139,7 @@ function filmGeometry() {
 			const du = sub(airfoil(s, u + 0.001, -1), airfoil(s, Math.max(0, u - 0.001), -1))
 			const n = normal(cross(du, ds)),
 				k = b.count
-			b.vertex([p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012], n, white, u, s)
+			b.vertex([p[0] + n[0] * 0.004, p[1] + n[1] * 0.004, p[2] + n[2] * 0.004], n, white, u, s)
 			if (i && j) b.join(k - nx - 2, k - nx - 1, k - 1, k)
 		}
 	return b.geometry()
@@ -136,9 +153,28 @@ const rootSurface = /* glsl */ `
   vec3 chips=noise3(q*591.);
   float scuff=noise(q*vec2(73.,688.));
   float groove=noise(q*vec2(596.,19.));
-  vec3 c=alloy(N,V,tint.rgb*(1.+.21*chips.x+.22*scuff+.17*groove),tint.a+.12*scuff,surf.x,surf.z);
+  // At a grazing angle a whole bevel may fit within a single pixel.
+  // Broaden its specular lobe as well as the reflection map footprint.
+  float slope=length(fwidth(N));
+  float rough=min(.86,tint.a+.04*scuff+slope*.91);
+  vec3 c=alloyFiltered(N,V,tint.rgb*(1.+.125*chips.x+.109*scuff+.123*groove),rough,surf.x,surf.z,.83+min(3.,slope*7.),slope);
   float rim=pow(1.-sat(dot(V,N)),2.);
   c+=vec3(1.,.25,.04)*(.09+.77*heat)*smoothstep(.113,.24,wp.y)*(.31+.83*rim);
+  // At a silhouette narrower than a pixel the interpolated normal can
+  // even flip across the two faces. Put the underside back in shadow.
+  c*=1.-.56*smoothstep(.54,1.1,slope);
+  // Shadow where the foot meets the airfoil. Invert the root's twist
+  // and follow the camber and the thickness of both skins.
+  if(wp.y>.252){
+    vec2 q=wp.xz-vec2(4.178,.087);
+    float chord=dot(q,vec2(.941,-.339))/.522+.5;
+    float u=sat(chord);
+    float side=dot(q,vec2(.339,.941))-.28*u*(1.-u);
+    float radius=.78*(.2969*sqrt(u)-.126*u-.3516*u*u+.2843*u*u*u-.1036*u*u*u*u);
+    float gap=max(abs(side)-radius,max(-chord,chord-1.)*.522);
+    float contact=(1.-smoothstep(.0,.042,gap))*smoothstep(.252,.259,wp.y);
+    c=mix(c,vec3(.009,.004,.002)+vec3(.61,.087,.005)*heat*heat,contact*.94);
+  }
   gl_FragColor=vec4(film(c)+grain(),1.);
  }
 `

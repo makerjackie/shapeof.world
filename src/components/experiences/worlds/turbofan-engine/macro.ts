@@ -30,20 +30,26 @@ export const closeSurface =
  varying vec3 wp,norm,surf;
  varying vec2 st;
  varying vec4 tint;
- vec3 alloy(vec3 N, vec3 V, vec3 base, float rough, float metal, float ao){
+ vec3 alloyFiltered(vec3 N, vec3 V, vec3 base, float rough, float metal, float ao, float spread, float footprint){
    vec3 R=reflect(-V,N);
    float rim=1.-sat(dot(N,V));
    vec3 f0=mix(vec3(.046),base,metal);
    vec3 fres=mix(f0,vec3(1.),sq(sq(rim)));
    float light=sat(dot(N,sun));
-   vec3 wall=probe(R,rough*6.4+1.45);
+   vec3 wall=probe(R,rough*6.4+1.45+spread);
    float key=sat(dot(R,sun));
    float line1=bell((R.x+.23)/(.035+.36*rough))*smoothstep(.05,.42,R.y);
    float line2=bell((R.y+.45)/(.012+.127*rough))*sat(.5-R.z);
    vec3 lamp=vec3(1.,.753,.48)*(pow(key,9./sq(rough+.046))*3.8+line2*.7)+vec3(.87,.92,1.)*line1*1.7;
+   // Average the small sources when neighbouring normals span a
+   // wider angle than their reflection. This suppresses subpixel glints.
+   lamp/=1.+sq(footprint/max(.033,.19*rough));
    vec3 spec=(.60*wall+lamp)*(1.-rough*.69);
    vec3 diffuse=base*(.09+sat(N.y)*.15+vec3(1.,.767,.525)*light*.93)*(1.-.83*metal);
    return (diffuse+spec*fres)*ao;
+ }
+ vec3 alloy(vec3 N, vec3 V, vec3 base, float rough, float metal, float ao){
+   return alloyFiltered(N,V,base,rough,metal,ao,0.,0.);
  }
  vec3 facing(){
    vec3 n=normalize(norm);

@@ -15,12 +15,18 @@
 .tf-engine + .tf-words.is-opening { max-width:35cqw; left:5cqw; top:40%; }
 .tf-words.wk-title h1 { font-size:clamp(30px,3.92cqw,82px); letter-spacing:-.04em; line-height:1.22; }
 .tf-words.wk-title h1:lang(en) { font-size:clamp(37px,4.15cqw,93px); line-height:1.11; }
+@container (min-width:721px) and (min-aspect-ratio:9/10) and (min-height:511px) {
+  .tf-words.wk-title h1:lang(en) { font-size:clamp(28px,3.7cqw,82px); text-wrap:balance; }
+}
 .tf-words.wk-title h2 { text-wrap:balance; line-break:strict }
 .tf-words.wk-title > p { color:#f4f0e8; text-wrap:balance; }
 .tf-words.wk-title:not(.is-opening) { max-width:min(23.4cqw,318px); }
 .tf-words small { display:block; font-size:12px; color:#eee5d8; margin-top:9px; text-wrap:balance; }
 @container ((max-width: 720px) and (min-height: 511px)) or (max-aspect-ratio: 9/10) {
   .wk:has(> .tf-engine)::before { background:linear-gradient(180deg,#0d0c09b8,#0c0a077a 20%,transparent 39%,transparent 76%,#0c0b09a3); }
+  .wk:has(.tf-wake, .tf-throttle)::before {
+    background:linear-gradient(180deg,#0d0c09ab,#0c0a07b8 18%,#0c0a0796 23%,transparent 36%,transparent 76%,#0c0b09a3);
+  }
   .tf-words.wk-title:not(.is-opening) { max-width:88cqw; }
   .tf-engine + .tf-words.is-opening { max-width:89cqw; left:6cqw; top:calc(var(--wk-top) + 14px); }
   .tf-words.wk-title h1,.tf-words.wk-title h1:lang(en) { font-size:clamp(30px,min(9.7cqw,5.1cqh),58px); line-height:1.19; }

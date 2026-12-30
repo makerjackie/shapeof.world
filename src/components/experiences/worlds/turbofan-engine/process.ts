@@ -35,8 +35,18 @@ export const OUTSIDE = DESIGN.fanThrust / DESIGN.thrust
 export function wallTemperature(effectiveness: number) {
 	return mix(DESIGN.burner.temperature, DESIGN.compressor.temperature, clamp(effectiveness))
 }
-export function soak(value: number, target: number, dt: number) {
-	return value + (target - value) * -Math.expm1(-dt / (target > value ? 0.64 : 0.42))
+// Exact response of two cascaded first-order lags. Blocking the holes
+// changes the film first. The metal follows it with a longer time constant.
+// Feeding in one long interval gives the same temperature as many frames.
+export function soak(cover: number, heat: number, target: number, seconds: number) {
+	const rate = 12
+	const tau = target > 0 ? 0.64 : 0.42
+	const film = Math.exp(-rate * seconds)
+	const metal = Math.exp(-seconds / tau)
+	return {
+		cover: target + (cover - target) * film,
+		heat: target + (heat - target) * metal + ((cover - target) * (metal - film)) / (rate * tau - 1),
+	}
 }
 export function clothAngle(share: number, drive: number) {
 	// Equal pieces of canvas. This comparison is of integrated thrust,

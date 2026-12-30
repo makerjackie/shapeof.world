@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { AXIS } from './airway'
+import { exposure, turnsPerExposure } from './exposure'
 import { Finish } from './geometry'
 import { shared, sweep, type Lighting } from './light'
 
@@ -34,6 +35,7 @@ const vertex = /* glsl */ `
 
 const fragment =
 	shared +
+	exposure +
 	/* glsl */ `
   varying vec3 wp, norm, local, surf;
   varying vec4 tint;
@@ -47,8 +49,13 @@ const fragment =
     float width=.038-.021*r/.281;
     float aa=max(.001,.58*fwidth(r));
     float a=1.-smoothstep(width-aa,width+aa,strip);
+    if(air>.02){
+      float halfWidth=clamp(width/max(.001,min(.227,TAU*r)),0.,.5);
+      float avg=swept(f+halfWidth,vec3(halfWidth*2.),air*${turnsPerExposure}).x;
+      a=mix(a,avg,smoothstep(.02,.081,air));
+    }
     float end=length(p-vec2(cos(.27*4.4*TAU-1.4),sin(.27*4.4*TAU-1.4))*.27);
-    return max(max(a*(1.-smoothstep(.266,.274,r)),1.-smoothstep(.032-aa,.032+aa,r)),1.-smoothstep(.016-aa,.016+aa,end));
+    return max(max(a*(1.-smoothstep(.266,.274,r)),1.-smoothstep(.032-aa,.032+aa,r)),(1.-smoothstep(.016-aa,.016+aa,end))*(1.-smoothstep(.02,.081,air)));
   }
   float fasteners(vec2 p, float period, float size) {
     float visible=1.-smoothstep(size*1.4,size*4.,fwidth(p.y));
@@ -110,8 +117,8 @@ const fragment =
         self*=smoothstep(0.,.08,s);
         N=normalize(N+vec3(mill.x,mill.y,detail.z)*(.006+.011*cap));
       } else if(id==${Finish.spinner}){
-        float mark=mix(spiral(local.yz),.16*bell((r-.19)/.115)+.84*bell(r/.057),smoothstep(.02,.48,air));
-        albedo=mix(albedo,vec3(.76,.75,.68),mark);
+        float mark=spiral(local.yz);
+        albedo=mix(albedo,vec3(.76,.75,.68),mark*(1.-.52*smoothstep(.1,.82,air)));
         metal*=1.-mark;
         rough=.322+.036*smudge.x;
         key*=.65;

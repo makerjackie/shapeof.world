@@ -74,6 +74,7 @@ const fabric =
     float hem=line(st.x-.961,.008);
     vec3 linen=mix(vec3(.73,.647,.468),vec3(.172,.071,.033),.81*border);
     linen*=.98+weave-.34*stitch-.19*hem-.34*(1.-smoothstep(.0,.025,edge))+.088*noise(st*vec2(138.,63.));
+    if(wp.z>.88)linen=mix(vec3(.63,.708,.79),vec3(.09,.133,.192),.78*border)*(1.+weave-.29*stitch-.19*hem);
     float ao=.32+.68*smoothstep(.0,.09,st.x);
     float grazing=abs(dot(n,sun));
     float relief=1.+.154*noise(st*vec2(31.,163.))+.11*noise(st*vec2(29.,80.));
@@ -102,6 +103,52 @@ function sheetMesh(i: number, m: T.Material) {
 			}
 		positions.needsUpdate = true
 		shape.computeVertexNormals()
+	}
+	return { mesh, update }
+}
+
+// A few loose warp threads follow the free edge of the outer panel.
+// Their first vertex uses an exact stitch on the cloth grid.
+function fringe() {
+	const steps = 9
+	const g = new T.BufferGeometry()
+	const strands = [0, 1, 3, 4, 8, 9, 13, 15, 16, 19, 20, 21]
+	const xyz = new T.BufferAttribute(new Float32Array(strands.length * (steps + 1) * 6), 3)
+	xyz.setUsage(T.DynamicDrawUsage)
+	const index: number[] = []
+	for (let i = 0; i < strands.length; i++)
+		for (let k = 0; k < steps; k++) {
+			const j = (i * (steps + 1) + k) * 2
+			index.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
+		}
+	g.setIndex(index)
+	g.setAttribute('position', xyz)
+	const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xc7deee, side: T.DoubleSide }))
+	mesh.frustumCulled = false
+	function update(t: number, wind: number) {
+		const angle = clothAngle(OUTSIDE, wind)
+		for (const [i, row] of strands.entries()) {
+			const b = row / N
+			const length = 0.039 + 0.104 * (0.5 + 0.5 * Math.sin(i * 64.11 + 1.5))
+			const [x, y, z] = hangingPoint(SHEETS[0], 1, b, wind, t)
+			for (let k = 0; k <= steps; k++) {
+				const f = k / steps,
+					d = f * length
+				const w = 0.0027 * (1 - 0.79 * f * f)
+				const ripple = d * (0.22 * Math.sin(18 * d + i * 6.57 - 9 * t) + 0.12 * Math.cos(4 * f + i - 12.7 * t)) * wind
+				const j = (i * (steps + 1) + k) * 2
+				for (const side of [-1, 1]) {
+					const offset = ripple + side * w
+					xyz.setXYZ(
+						j + (side + 1) / 2,
+						x + d * Math.sin(angle) + offset * Math.cos(angle),
+						y - d * Math.cos(angle) + offset * Math.sin(angle),
+						z + d * (b - 0.5) * 0.28 + side * w,
+					)
+				}
+			}
+		}
+		xyz.needsUpdate = true
 	}
 	return { mesh, update }
 }
@@ -137,25 +184,24 @@ function trail(i: number, lights: Lighting, wind: T.IUniform<number>) {
    vec2 line=vec2(${y - 0.137},${z})+delta*(1.+x*x*.087);
    line.y-=${i === 0 ? '.0' : '.071'};
    line.x+=.021*x*sin(parcel.z*79.+x*6.-clockTime*3.);
-   float exposure=(.006+.041*parcel.z*parcel.z)*${SHEETS[i].speed / SLOW};
+   float exposure=(.0043+.0155*parcel.z*parcel.z)*${SHEETS[i].speed / SLOW};
    vec3 p=vec3(${exit}+x+position.x*exposure,line);
    vec4 projected=projectionMatrix*modelViewMatrix*vec4(p,1.);
-   projected.y+=position.y*projectionMatrix[1][1]*(.006+.012*parcel.z);
+   projected.y+=position.y*projectionMatrix[1][1]*(.0095+.0145*parcel.z);
    gl_Position=projected;
-   tex=vec3(uv*2.-1.,smoothstep(.0,.081,t)*(1.-smoothstep(.49,1.,t))*(.49+.46*parcel.z));
+   tex=vec3(uv*2.-1.,smoothstep(.0,.081,t)*(1.-smoothstep(.49,1.,t))*(.52+.44*parcel.z));
  }
  `,
 		fragmentShader: /* glsl */ `
  uniform float wind;
  varying vec3 tex;
  void main(){
-   float s=exp(-tex.y*tex.y*5.)*(1.-pow(abs(tex.x),3.))*(.78+.22*tex.x);
-   gl_FragColor=vec4(${i === 0 ? '1.,.656,.214' : '1.,.83,.555'},s*tex.z*wind);
+   float s=exp(-3.5*dot(tex.xy,tex.xy));
+   gl_FragColor=vec4(${i === 0 ? '.718,.914,1.' : '.88,.93,.98'},min(1.,s*tex.z*wind*1.26));
  }
  `,
 		transparent: true,
 		depthWrite: false,
-		blending: T.AdditiveBlending,
 	})
 	const mesh = new T.Mesh(geometry, material)
 	mesh.frustumCulled = false
@@ -186,16 +232,22 @@ export function wake(lights: Lighting, fixtures: T.ShaderMaterial) {
 		side: T.DoubleSide,
 	})
 	const sheets = SHEETS.map((_, i) => sheetMesh(i, material))
+	const threads = fringe()
 	const wind = { value: 0 }
 	const jets = SHEETS.map((_, i) => trail(i, lights, wind))
-	group.add(new T.Mesh(rig.geometry(), fixtures), ...sheets.map(s => s.mesh), ...jets)
+	group.add(new T.Mesh(rig.geometry(), fixtures), ...sheets.map(s => s.mesh), threads.mesh, ...jets)
 	function update(time: number, amount: number, drive: number) {
 		group.visible = amount > 0.354
 		if (!group.visible) return
 		group.position.y = 5.1 * (1 - smooth((amount - 0.354) / 0.618))
-		wind.value = drive
+		// The ceiling hoist only moves the panels. Air always leaves the nozzle.
+		wind.value = drive * smooth((amount - 0.852) / 0.128)
 		for (const s of sheets) s.update(time, drive)
-		for (const j of jets) j.visible = drive > 0.001
+		threads.update(time, drive)
+		for (const j of jets) {
+			j.position.y = -group.position.y
+			j.visible = wind.value > 0.001
+		}
 	}
 	return { group, update }
 }

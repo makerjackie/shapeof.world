@@ -3,7 +3,7 @@ import { portrait, type Pose } from './framing'
 import { Batch, finish } from './geometry'
 import { shared, type Lighting } from './light'
 import { detailed } from './macro'
-import { FAN_RADIUS, mix, smooth } from './model'
+import { mix, smooth } from './model'
 
 export function leverPath(w: number, h: number) {
 	const mobile = portrait(w, h),
@@ -116,6 +116,7 @@ function quadrant(lights: Lighting) {
 
 const curtainVertex = /*glsl*/ `
  uniform float air,clockTime;
+ uniform vec3 rail;
  varying vec3 wp;
  varying vec2 st;
  void main(){
@@ -130,7 +131,16 @@ const curtainVertex = /*glsl*/ `
     3.71-s*5.798+(.64+1.48*u)*pull+.35*pull*flutter+.049*sin(a*2.),
     -3.562+1.538*u+pull*(1.236+.184*flutter));
  wp=(modelMatrix*vec4(p,1.)).xyz;
- gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+ vec4 clip=projectionMatrix*viewMatrix*vec4(wp,1.);
+ // Keep the hanging end on the far side of the text. Release the
+ // constraint smoothly below it so the free hem can still swing in.
+ vec2 screen=.5+vec2(.5,-.5)*clip.xy/max(.01,clip.w);
+ float d=rail.z*(rail.x-screen.x);
+ float bend=.5*(d+sqrt(d*d+.0009))*(1.-smoothstep(rail.y+.035,rail.y+.31,screen.y));
+ float dx=2.*rail.z*bend*clip.w;
+ wp+=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x)*dx/projectionMatrix[0][0];
+ clip.x+=dx;
+ gl_Position=clip;
  }
 `
 
@@ -155,10 +165,12 @@ const drape =
 
 export function throttle(lights: Lighting) {
 	const lever = quadrant(lights)
+	const title = new T.Vector2(),
+		rail = new T.Vector3()
 	const canvas = new T.Mesh(
 		new T.PlaneGeometry(1, 1, 74, 38),
 		new T.ShaderMaterial({
-			uniforms: lights,
+			uniforms: { ...lights, rail: { value: rail } },
 			side: T.DoubleSide,
 			vertexShader: curtainVertex,
 			fragmentShader: drape,
@@ -170,57 +182,10 @@ export function throttle(lights: Lighting) {
 	function update(camera: T.PerspectiveCamera, p: Pose, value: number, w: number, h: number) {
 		group.visible = p.throttle > 0.31
 		if (!group.visible) return
-		canvas.position.z = mix(-6, portrait(w, h) ? 0.728 : 0, smooth((p.throttle - 0.31) / 0.67))
+		const mobile = portrait(w, h)
+		rail.set(mobile ? -0.017 : (title.x + Math.max(18, w * 0.023)) / w, (title.y + 12) / h, mobile ? -1 : 1)
+		canvas.position.z = mix(-6, mobile ? 0.728 : 0, smooth((p.throttle - 0.31) / 0.67))
 		lever.update(camera, p, value, w, h)
 	}
-	return { group, update }
-}
-
-// At operating speed many blades pass the same point within the
-// exposure. Integrate the fan face in radius instead of strobing the gaps.
-export function shutter(lights: Lighting) {
-	const ring = new Batch()
-	ring.lathe(
-		[
-			[0.72, 0.448],
-			[0.691, 0.61],
-			[0.661, 0.98],
-			[0.634, 1.24],
-			[0.601, FAN_RADIUS],
-		],
-		finish('#000000', 1, 0),
-		168,
-	)
-	const material = new T.ShaderMaterial({
-		uniforms: { ...lights, opacity: { value: 0 } },
-		side: T.DoubleSide,
-		transparent: true,
-		forceSinglePass: true,
-		depthWrite: false,
-		vertexShader: /*glsl*/ `
- varying vec2 p;
- void main(){
- p=position.yz;
- gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
- }
- `,
-		fragmentShader:
-			shared +
-			/* glsl */ `
- varying vec2 p;
- uniform float opacity;
- void main(){
- float r=length(p);
- float a=atan(p.y,p.x);
- float rings=.16*noise(vec2(r*128.,.42))+.09*noise(vec2(r*286.,.42));
- float band=.116+.57*bell((r-1.116)/.442)+.078*sin(r*22.)+rings;
- float sheen=.5+.24*cos(a+1.15)+.25*bell((a+.31)/.55);
- float arc=cos(22.*(a+.5*r)-clockTime*4.);
- vec3 c=vec3(.086,.091,.098)*band*sheen*(.78+.36*air+arc*(.116-.096*air));
- c+=vec3(.11,.082,.061)*bell((r-1.573)/.014)*sheen;
- gl_FragColor=vec4(film(c)+grain(),opacity);
- }
- `,
-	})
-	return new T.Mesh(ring.geometry(), material)
+	return { group, title, update }
 }

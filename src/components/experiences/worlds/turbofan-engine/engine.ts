@@ -626,11 +626,12 @@ export function buildEngine(skin: T.Material, section: T.Material) {
 	details.add(stators)
 	rows(low, high, stators, skin)
 	const rotor = aroundX(fanGeometry(), skin, ROWS.fanBlades)
-	fan.add(new T.Mesh(spin.geometry(), skin), spinnerHardware(skin), rotor)
+	const fasteners = spinnerHardware(skin)
+	fan.add(new T.Mesh(spin.geometry(), skin), fasteners, rotor)
 	const shell = new T.Mesh(outside.geometry(), skin)
 	const guides = outletGuides(skin)
 	low.add(new T.Mesh(disks.geometry(), skin))
 	details.add(low, high, new T.Mesh(casing.geometry(), skin), new T.Mesh(cut.geometry(), section))
 	engine.add(shell, guides, fan, details)
-	return { engine, shell, fan, low, high, details, guides, stators, rotor }
+	return { engine, shell, fan, low, high, details, guides, stators, rotor, fasteners }
 }

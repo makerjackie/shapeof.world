@@ -66,6 +66,7 @@ export function EngineScene(props: Props) {
 			drive = 0,
 			retreat = 0,
 			tail = 0
+		let thermalAt = 0
 		let automatic = -1
 		let previousMotion: Motion | null = null
 		const caster = new Raycaster(),
@@ -80,6 +81,7 @@ export function EngineScene(props: Props) {
 			spin = reduce.current ? 0 : shot === 'fan' && value === 1 ? -1.54 : -0.38
 			fuel = shot === 'fire' ? (value ?? 0) : 0
 			heat = cover = shot === 'blade' ? (value ?? 0) : 0
+			thermalAt = 0
 			flow = shot === 'wake' ? (value ?? 0) : 0
 			drive = shot === 'throttle' ? (value === null ? IDLE : command(value)) : 0
 			retreat = +(shot === 'throttle' && value === 0)
@@ -99,17 +101,44 @@ export function EngineScene(props: Props) {
 			if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
 			canvas.style.cursor = propsCursor()
 		}
+		let words: HTMLElement | null = null
+		function measure() {
+			if (!words) return
+			room.titleEdge.set(words.offsetLeft + words.offsetWidth, words.offsetTop + words.offsetHeight)
+			request()
+		}
+		function watchWords() {
+			titles.disconnect()
+			words = host.parentElement?.querySelector<HTMLElement>('.tf-words') ?? null
+			if (words) titles.observe(words)
+			measure()
+		}
 		function fit() {
 			const { clientWidth: w, clientHeight: h } = host
 			if (!w || !h) return
 			room.resize(w, h)
+			measure()
 			at = from = goal = pose(shot, w, h)
 			elapsed = MOVE
 			request()
 		}
+		// The capped frame step is for the camera and spinning parts. A hold
+		// lasts from one input event to the next, even if a frame is missed.
+		function sampleMetal() {
+			const now = performance.now()
+			const target = value ?? 0
+			if (reduce.current) cover = heat = target
+			else if (thermalAt) {
+				const state = soak(cover, heat, target, (now - thermalAt) / 1000)
+				cover = state.cover
+				heat = state.heat
+			}
+			thermalAt = now
+		}
 		function set(n: number) {
 			const v = limit(shot, n)
 			if (v !== value) {
+				if (shot === 'blade') sampleMetal()
 				value = v
 				live.current.onInput({ shot, value })
 			}
@@ -177,6 +206,7 @@ export function EngineScene(props: Props) {
 				previousMotion = motion()
 				from = retreat ? between(at, pose('fan', room.width, room.height), smooth(retreat)) : at
 				epoch = live.current.epoch
+				watchWords()
 				shot = live.current.moment.shot
 				value = live.current.moment.value
 				init()
@@ -191,10 +221,7 @@ export function EngineScene(props: Props) {
 			const approach = (from: number, to: number, speed: number) =>
 				reduced ? to : mix(from, to, 1 - Math.exp(-speed * dt))
 			if (shot === 'fire') fuel = approach(fuel, value ?? 0, 7.8)
-			if (shot === 'blade') {
-				cover = approach(cover, value ?? 0, 12)
-				heat = reduced ? cover : soak(heat, cover, dt)
-			}
+			if (shot === 'blade') sampleMetal()
 			if (shot === 'wake') flow = approach(flow, value ?? 0, 4)
 			if (shot === 'throttle') {
 				const desired = value === null ? IDLE : command(value)
@@ -412,17 +439,24 @@ export function EngineScene(props: Props) {
 				}
 			} else act()
 		}
+		function suspend() {
+			if (held !== null && shot === 'blade') set(0)
+			thermalAt = 0
+			endGrab()
+			sound.quiet()
+		}
 		function visibility() {
 			last = 0
-			if (document.hidden) {
-				endGrab()
-				sound.quiet()
-			} else request()
+			thermalAt = 0
+			if (document.hidden) suspend()
+			else request()
 		}
 		function unlock() {
 			if (live.current.moment.shot === 'throttle' || !sound.started) sound.unlock()
 			if (reduce.current && shot === 'throttle') request()
 		}
+		const titles = new ResizeObserver(measure)
+		watchWords()
 		const observer = new ResizeObserver(fit)
 		observer.observe(host)
 		fit()
@@ -435,10 +469,7 @@ export function EngineScene(props: Props) {
 		live.current.controls.current = { act }
 		const playback = subscribeWorldPlayback({
 			onResume: visibility,
-			onPause: () => {
-				endGrab()
-				sound.quiet()
-			},
+			onPause: suspend,
 		})
 		canvas.addEventListener('pointerdown', down)
 		canvas.addEventListener('pointermove', move)
@@ -452,6 +483,7 @@ export function EngineScene(props: Props) {
 		document.addEventListener('visibilitychange', visibility)
 		return () => {
 			observer.disconnect()
+			titles.disconnect()
 			endGrab()
 			playback()
 			document.removeEventListener('visibilitychange', visibility)

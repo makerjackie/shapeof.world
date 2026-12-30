@@ -10,35 +10,56 @@ export function seat(angle: number) {
 	return Math.floor(turns + 0.5 + 0.12 * Math.sin(3 * angle) + 0.065 * Math.sin(17 * angle))
 }
 
+export const decaySeconds = 0.63
+
 export function imprint(out: Float32Array, rate: number, variant: number) {
 	let random = 9121 + variant * 17
 	const modes = [
-		[148, 0.026, 0.3],
-		[369, 0.069, 0.24],
-		[817, 0.094, 0.26],
-		[1339, 0.082, 0.41],
-		[2253, 0.055, 0.21],
-		[3889, 0.021, 0.18],
-	]
-	const bounce = 0.014 + variant * 0.0061
+		[148, 0.031, 0.31],
+		[369, 0.082, 0.32],
+		[817, 0.087, 0.27],
+		[1339, 0.061, 0.286],
+		[2253, 0.038, 0.096],
+		[3889, 0.016, 0.046],
+	].map(([freq, decay, gain]) => {
+		const w = (2 * Math.PI * freq * (1 + 0.048 * Math.sin(freq * variant))) / rate
+		const loss = Math.exp(-1 / (decay * rate))
+		return { a: 2 * loss * Math.cos(w), b: loss * loss, y: 0, previous: (-gain * Math.sin(w)) / loss }
+	})
+	// A second contact near the blade seat, then unequal paths across
+	// the hangar. Each trip through the room loses more treble.
+	const bounce = Math.round(rate * (0.014 + variant * 0.0061))
+	const paths = [
+		[0.042, 0.18],
+		[0.067, 0.142],
+		[0.109, 0.114],
+		[0.157, 0.087],
+	].map(([time, gain]) => ({
+		delay: Math.round(time * rate),
+		gain,
+	}))
+	const room = new Float32Array(out.length)
+	const low = 1 - Math.exp((-2 * Math.PI * 1330) / rate)
+	const high = 1 - Math.exp((-2 * Math.PI * 2640) / rate)
+	let impact = 0
 	for (let i = 0; i < out.length; i++) {
 		const t = i / rate
 		random = (Math.imul(random, 1664525) + 1013904223) >>> 0
-		const noise = random / 2147483648 - 1
-		let s = noise * (0.78 * Math.exp(-t / 0.0023) + 0.166 * Math.exp(-t / 0.009))
-		for (const [freq, decay, amp] of modes) {
-			const omega = 2 * Math.PI * freq * (1 + 0.048 * Math.sin(freq * variant))
-			s += amp * Math.sin(t * omega) * Math.exp(-t / decay)
+		const strike = (random / 2147483648 - 1) * (0.62 * Math.exp(-t / 0.0028) + 0.142 * Math.exp(-t / 0.008))
+		impact += high * (strike - impact)
+		let s = impact
+		for (const m of modes) {
+			const y = m.a * m.y - m.b * m.previous
+			m.previous = m.y
+			m.y = y
+			s += y
 		}
-		// Two contacts close together, then the faint reflection from the wall.
-		const early = i - Math.floor(rate * bounce)
-		const late = i - Math.floor(rate * 0.086)
-		const gain = clamp(t / 0.00042) * clamp((out.length - i) / (0.023 * rate))
-		out[i] = clamp(
-			gain * (s * 0.094 + (early > 0 ? out[early] * 0.29 : 0) + (late > 0 ? out[late] * 0.15 : 0)),
-			-0.118,
-			0.118,
-		)
+		let sound = s * 0.09
+		if (i >= bounce) sound += out[i - bounce] * 0.235
+		for (const { delay, gain } of paths) if (i >= delay) sound += room[i - delay] * gain
+		const envelope = clamp(t / 0.00042) * clamp((out.length - i) / (0.032 * rate))
+		out[i] = clamp(envelope * sound, -0.118, 0.118)
+		room[i] = low * out[i] + (i ? (1 - low) * room[i - 1] : 0)
 	}
 }
 
@@ -170,13 +191,13 @@ export class Rattle {
 	step(before: number, angle: number, speed: number) {
 		const c = this.context
 		if (!c || this.blocked() || c.state !== 'running' || seat(before) === seat(angle)) return
-		if (c.currentTime - this.last < 0.044 || this.notes.size >= 3) return
+		if (c.currentTime - this.last < 0.044 || this.notes.size >= 5) return
 		this.last = c.currentTime
 		const blade = Math.abs(seat(angle))
 		const voice = (blade * 7 + Math.floor(blade / 4)) % 5
 		let sample = this.samples.get(voice)
 		if (!sample) {
-			sample = c.createBuffer(1, Math.ceil(c.sampleRate * 0.313), c.sampleRate)
+			sample = c.createBuffer(1, Math.ceil(c.sampleRate * decaySeconds), c.sampleRate)
 			imprint(sample.getChannelData(0), c.sampleRate, voice)
 			this.samples.set(voice, sample)
 		}

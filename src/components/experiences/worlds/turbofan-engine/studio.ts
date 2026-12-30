@@ -4,7 +4,8 @@ import { SLOW } from './airway'
 import { burner } from './burner'
 import { compressor } from './compressor'
 import { cooledBlade } from './cooling'
-import { shutter, throttle } from './throttle'
+import { throttle } from './throttle'
+import { shutter } from './shutter'
 import { dust } from './dust'
 import { buildEngine } from './engine'
 import { compose, type Pose, type Shot } from './framing'
@@ -13,6 +14,7 @@ import { lighting, shadowFragment, shadowVertex, SUN } from './light'
 import { metal } from './metal'
 import { DESIGN, smooth } from './model'
 import { wake } from './wake'
+import { prepare } from './prepare'
 import { workshop } from './workshop'
 import dawn from './art/dawn-data.webp?url'
 
@@ -62,7 +64,18 @@ export class Studio {
 	private burner = burner(this.lights)
 	private foil = cooledBlade(this.lights)
 	private throttle = throttle(this.lights)
+	readonly titleEdge = this.throttle.title
 	private disc = shutter(this.lights)
+	private prepare = prepare([
+		this.engine.details,
+		this.dust.group,
+		this.booster.group,
+		this.burner.group,
+		this.foil.group,
+		this.wake.group,
+		this.throttle.group,
+		this.disc,
+	])
 	private cameraSignature = ''
 	private shadowState = ''
 	private closed = false
@@ -157,6 +170,7 @@ export class Studio {
 		place.unproject.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
 		lights.cut.value = p.cut
 		lights.clockTime.value = this.time
+		this.prepare(gl, this.scene, camera)
 		const focus = p.press + p.fire + p.blade
 		lights.focus.value = focus
 		lights.fire.value = p.fire
@@ -170,10 +184,12 @@ export class Studio {
 		// remains in place as the light falls off at the edge of the close-up.
 		const magnify = p.press > 0.226
 		const rear = p.fire + p.blade
-		const leavingBlade = p.wake > 0 && p.blade > 0
+		// When a move is interrupted the pose can carry several weights.
+		// Never render the assembled core and a second full burner together.
+		const leavingBlade = p.wake > 0 && p.blade > 0 && p.fire < 0.14
 		engine.engine.visible = rear < 0.47 || (leavingBlade && p.wake > 0.166)
 		this.room.floor.visible = focus < 0.68
-		if (focus < 0.22) this.maps(p)
+		if (focus < 0.18) this.maps(p)
 		engine.details.visible = p.cut > -0.91 && (rear < 0.141 || leavingBlade)
 		engine.low.visible = engine.high.visible = engine.stators.visible = !magnify
 		this.dust.update(this.time, smooth((p.cut - 3) / 5.8) * smooth((p.split - 0.29) / 0.66), source, gl, p.close)
@@ -189,8 +205,9 @@ export class Studio {
 		this.foil.update(p.blade, m.cover, m.heat)
 		this.throttle.update(camera, p, m.lever, this.width, this.height)
 		this.disc.visible = m.drive > 0.012
-		this.disc.material.uniforms.opacity.value = smooth((m.drive - 0.012) / 0.105)
-		engine.rotor.visible = m.drive < 0.117
+		this.disc.material.uniforms.angle.value = fanAngle % (Math.PI * 2)
+		this.disc.material.uniforms.opacity.value = smooth((m.drive - 0.012) / 0.062)
+		engine.rotor.visible = engine.fasteners.visible = m.drive < 0.074
 		gl.render(this.scene, camera)
 		film({ camera, gl, delta: dt, angle: fanAngle, pose: p, source, m, shot, value })
 	}

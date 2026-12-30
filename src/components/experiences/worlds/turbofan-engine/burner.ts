@@ -43,9 +43,9 @@ const surface = /* glsl */ `
    float pol=abs(fract(k+.5)-.5);
    float highlight=hot*(.26+.82*bell(pol/.26));
    float warm=bell((r-.461)/.127)*(.54+power*.34+mainPower*.44)*smoothstep(3.31,3.58,wp.x);
-   float pad=.033+.13*sat((x-3.493)*8.);
-   vec3 bounce=vec3(1.,.254,.037)*warm*pad*(.6+.29*patina.x);
-   vec3 blue=vec3(.057,.233,1.)*highlight*(.14+sq(N.x)+sq(N.y)*.28);
+   float pad=.039+(.106+mainPower*.147)*sat((x-3.493)*8.);
+   vec3 bounce=vec3(1.,.283,.037)*warm*pad*(.6+.29*patina.x);
+   vec3 blue=vec3(.019,.251,.57)*highlight*(.105+sq(N.x)*.78+sq(N.y)*.19);
    c+=ao*(bounce+blue)*(.7+.24*detail.r+.12*sin(clockTime*5.+k*3.3));
    c*=.14+.86*smoothstep(2.811,3.517,wp.x);
    gl_FragColor=vec4(film(c)+grain(),1.);
@@ -284,93 +284,130 @@ function housing(mat: T.Material) {
 	return { stator, shaft }
 }
 
-// Each flame is a sheet wrapped around the local recirculation zone.
-// Wisp coordinates convect away from the cup, irrespective of view.
-function jets(lights: Lighting, strength: T.IUniform<number>, r: number) {
-	const g = new T.PlaneGeometry(1, 1, 24, 14)
-	const uniforms = { ...lights, strength, radius: { value: r } }
+// Each instance bounds a tilted volume downstream of one swirl cup.
+// Integrate a ray through the volume in nozzle-local space. No camera
+// billboards, scene colour copies or screen-sized offscreen targets.
+function jets(lights: Lighting, strength: T.IUniform<number>, r: number, main: T.IUniform<number>) {
+	const uniforms = { ...lights, strength, mainPower: main, radius: { value: r } }
 	const mat = new T.ShaderMaterial({
 		uniforms,
-		side: T.DoubleSide,
+		side: T.FrontSide,
 		transparent: true,
 		depthWrite: false,
-		blending: T.AdditiveBlending,
-		forceSinglePass: true,
 		vertexShader: /* glsl */ `
- uniform float strength,clockTime,radius;
- varying vec3 param;
+ uniform float strength,mainPower,clockTime,radius;
+ varying vec3 local,ray;
+ varying vec4 fireState;
  void main(){
-   float id=float(gl_InstanceID);
-   float a=uv.x*6.2831853,s=uv.y;
-   float t=clockTime*4.+id*68.7;
-   float len=(.163+.112*strength)*(.96+.083*sin(t)+.134*cos(t*.6+id));
-   float width=.006+.029*sin(s*2.82)+.008*sin(s*6.28);
-   width*=.98+s*(.34*sin(t+a*2.+s*5.)+.21*sin(a*5.+s*4.-t));
-   float theta=a+s*1.76+.06*sin(t+s*7.);
-   vec2 loc=vec2(cos(theta),sin(theta))*vec2(.98,1.)*width;
-   loc.y+=s*(.022*sin(t*.62+s*3.)+.039);
-   loc.x+=.018*s*sin(t*.64+id*.35+s*4.);
-   vec3 p=vec3(3.563+len*s,radius+loc.x,loc.y);
+   float seed=float(gl_InstanceID)*13.783+radius*363.;
+   vec3 v=fract(sin(seed*vec3(1.1,3.13,4.31))*473.36);
+   float t=clockTime*(2.9+v.z*2.7)+seed;
+   float gust=sin(t+v.x*3.)*.56+sin(t*1.591+v.y*9.)*.44;
+   float power=.822+.178*mainPower;
+   float len=(.138+.313*v.x)*(.816+.184*strength)*power*(1.+.237*gust);
+   vec2 lean=vec2(.026*sin(t*.72)+(.453-radius)*.69,.048+.034*sin(t*.741+seed))*power;
+   vec3 size=vec3(len,.067,.097);
+   vec3 origin=vec3(${PORT},radius,0.);
+   vec3 eye=transpose(mat3(instanceMatrix))*cameraPosition-origin;
+   eye.yz-=lean*(eye.x/len);
+   local=position*vec3(1.,2.,2.)+vec3(.5,0.,0.);
+   ray=local-eye/size;
+   vec3 p=origin+size*local;
+   p.yz+=lean*local.x;
    gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
-   param=vec3(uv,id);
- }
- `,
+   fireState=vec4(seed,t,.64+.43*v.y+.19*gust,power);
+ }`,
 		fragmentShader:
 			shared +
 			/* glsl */ `
- uniform float strength;
- varying vec3 param;
+ uniform float strength,mainPower;
+ varying vec3 local,ray;
+ varying vec4 fireState;
  void main(){
-   float h=param.y;
-   float t=clockTime*2.7;
-   vec2 q=vec2(cos(param.x*TAU),sin(param.x*TAU))*1.73+param.z*15.;
-   q.y+=h*3.1-t;
-   vec3 e=noise3(q);vec3 b=noise3(q*3.+e.xy*1.8+vec2(0.,t*1.4));
-   float n=.52+e.x*.72+b.x*.35+noise(q*10.+b.yz)*.19;
-   float tail=1.-smoothstep(.14+.47*n,.46+.55*n,h);
-   float body=bell((h-.098)/.074);
-   float core=bell((h-.164+.19*e.y)/.048)*(.87+b.y);
-   vec3 blue=mix(vec3(.033,.136,1.),vec3(.123,.753,1.),sat(body+e.z*.37));
-   vec3 lit=blue*(.416+n*.78+body*.842)+vec3(1.6,1.24,.8)*core;
-   vec3 outer=mix(vec3(.063,.217,.97),vec3(1.,.429,.071),smoothstep(.61,.961,n+.11*strength));
-   vec3 c=mix(lit,outer*(.13+1.44*n),smoothstep(.073,.405,h));
-   float alpha=(.094+.86*n)*tail*strength*smoothstep(.0,.056,h);
-   gl_FragColor=vec4(c,alpha*.587);
- }
- `,
+   float seed=fireState.x, time=fireState.y;
+   // The front surface is the entry point. Find the opposite box face.
+   vec3 advance=normalize(ray);
+   vec3 end=mix(vec3(0.,-1.,-1.),vec3(1.),step(vec3(0.),advance));
+   vec3 d=abs(end-local)/max(abs(advance),vec3(.00001));
+   float span=min(d.x,min(d.y,d.z));
+   const int steps=5;
+   float stepSize=span/float(steps);
+   vec3 stride=advance*stepSize;
+   vec3 p=local+stride*.5;
+   vec3 radiance=vec3(0.);
+   float density=0.;
+   for(int i=0;i<steps;i++,p+=stride){
+     float h=p.x;
+     vec2 a=p.yz;
+     float envelope=smoothstep(.0,.23,h)*(1.-smoothstep(.19,1.,h));
+     float drift=h*4.53-time*.72;
+     vec2 uv=a*vec2(1.38,1.95)+vec2(drift,drift*.613)+seed;
+     vec3 roll=textureLod(noiseTile,uv/256.,0.).xyz-.5;
+     vec3 eddy=textureLod(noiseTile,(uv*2.35+roll.xy*1.73+vec2(.2,.7)*time)/256.,0.).xyz-.5;
+     vec3 f=textureLod(noiseTile,(uv*vec2(5.4,7.4)+eddy.zy*1.97)/256.,0.).xyz-.5;
+     vec2 wander=vec2(.18,.163)*sin(vec2(1.61,1.03)*drift+vec2(seed,.3))+.23*roll.xy+.11*eddy.yz;
+     vec2 offset=a-wander*smoothstep(.0,.45,h);
+     float radius=length(offset*vec2(1.27,1.));
+     float width=fireState.w*(.163+.742*envelope);
+     float swirl=roll.z*.608+eddy.y*.423+f.x*.307;
+     float dist=radius-(width+.44*swirl);
+     float contour=bell((dist+.113)/.13);
+     float body=(1.-smoothstep(-.36,.13,dist))*(.58+1.2*swirl+.32*f.y);
+     float weight=max(0.,body+contour*(.24+.46*eddy.x))*
+       smoothstep(.0,.08,h)*(1.-smoothstep(.61+swirl*.39,1.,h))*(1.-smoothstep(.61,1.,max(abs(a.x),abs(a.y))));
+     float mixPoint=smoothstep(.157,.429,h+.117*roll.x+.097*eddy.z+.062*swirl);
+     vec3 blue=mix(vec3(.024,.255,.92),vec3(.35,.895,1.),sat(.19+swirl+.62*contour));
+     vec3 amber=mix(vec3(1.,.163,.012),vec3(1.,.819,.293),sat(.949-.97*h+swirl+.56*contour));
+     radiance+=weight*mix(blue,amber,mixPoint);
+     density+=weight;
+   }
+   float glow=density*stepSize*strength*fireState.z*(3.29+.37*mainPower);
+   float alpha=1.-exp(-glow);
+   vec3 c=radiance/max(.0001,density);
+   gl_FragColor=vec4(min(c*(.887+.21*alpha),vec3(1.,.897,.982)),alpha);
+ }`,
 	})
-	const jet = aroundX(g, mat, count)
+	const jet = new T.InstancedMesh(new T.BoxGeometry(), mat, count)
+	const transform = new T.Matrix4()
+	for (let i = 0; i < count; i++) jet.setMatrixAt(i, transform.makeRotationX((TAU * i) / count))
 	jet.frustumCulled = false
-	// Soft spill only local to each nozzle, plus the atomised spray.
-	const halo = aroundX(
-		new T.PlaneGeometry(0.171, 0.171),
+	jet.renderOrder = 2
+	// Light scattered along the common flame front. Its low opacity lets
+	// the injector mouths remain visible when only the pilot ring is lit.
+	const halo = new T.Mesh(
+		new T.PlaneGeometry(1, 1, 150, 5),
 		new T.ShaderMaterial({
 			uniforms,
+			side: T.DoubleSide,
 			transparent: true,
 			depthWrite: false,
-			blending: T.AdditiveBlending,
+			forceSinglePass: true,
 			vertexShader: /* glsl */ `
- uniform float radius;
- varying vec2 p;
+ uniform float radius,clockTime;
+ varying vec2 st;
  void main(){
-  vec4 c=modelViewMatrix*instanceMatrix*vec4(3.607,radius,0.,1.);
-  c.xy+=position.xy*length(modelMatrix[0].xyz);
-  gl_Position=projectionMatrix*c;
-  p=uv*2.-1.;
- }
- `,
-			fragmentShader: /* glsl */ `
- varying vec2 p;
- uniform float strength;
+   float a=uv.x*6.2831853, s=uv.y*2.-1.;
+   vec2 n=vec2(cos(a),sin(a));
+   vec3 p=vec3(3.607+.009*sin(a*13.-clockTime*2.),n*(radius+s*.092));
+   st=vec2(uv.x,s);
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+ }`,
+			fragmentShader:
+				shared +
+				/* glsl */ `
+ uniform float strength,mainPower;
+ varying vec2 st;
  void main(){
- float d=dot(p,p);
- gl_FragColor=vec4(.261,.557,1.,strength*(.316*exp(-3.34*d)+.112*exp(-39.*d)));
- }
- `,
+   float a=st.x*TAU;
+   float eddy=noise(vec2(cos(a),sin(a))*12.+vec2(st.y,clockTime));
+   float d=st.y+.226*eddy;
+   float glow=(.164+.26*mainPower)*strength*exp(-6.84*d*d);
+   gl_FragColor=vec4(vec3(.062,.45,.89),glow*(.88+.42*eddy));
+ }`,
 		}),
-		count,
 	)
 	halo.frustumCulled = false
+	halo.renderOrder = 1
 	const dust = new T.BufferGeometry()
 	dust.setAttribute('position', sequence(4800, Math.round(r * 1e5)))
 	const spray = new T.Points(
@@ -392,17 +429,18 @@ function jets(lights: Lighting, strength: T.IUniform<number>, r: number) {
  vec2 y=vec2(cos(a),sin(a));
  vec2 p=y*(radius+cos(yaw)*rad)+vec2(-y.y,y.x)*sin(yaw)*rad;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(3.566+s*.082,p,1.);
- gl_PointSize=.8+2.3*position.y*position.z;
+ gl_PointSize=1.6+2.4*position.y*position.z;
  alpha=sin(s*3.14159)*strength;
  }
  `,
 			fragmentShader: /* glsl */ `
  varying float alpha;
- void main(){gl_FragColor=vec4(1.,.93,.71,alpha*.91);}
+ void main(){gl_FragColor=vec4(.5,.834,1.,alpha*.148*exp(-12.*dot(gl_PointCoord-.5,gl_PointCoord-.5)));}
  `,
 		}),
 	)
 	spray.frustumCulled = false
+	spray.renderOrder = 3
 	const group = new T.Group()
 	group.add(jet, spray, halo)
 	return group
@@ -413,8 +451,8 @@ export function burner(lights: Lighting) {
 		power = { value: 1 }
 	const mat = detailed(lights, surface, { mainPower, power })
 	const { stator: group, shaft } = housing(mat)
-	const main = jets(lights, mainPower, MAIN)
-	group.add(jets(lights, power, PILOT), main)
+	const main = jets(lights, mainPower, MAIN, mainPower)
+	group.add(jets(lights, power, PILOT, mainPower), main)
 
 	function update(amount: number, u: number, dt: number) {
 		group.visible = amount > 0
