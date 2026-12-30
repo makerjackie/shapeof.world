@@ -1,3 +1,5 @@
+import { inApp } from '~/lib/app-bridge'
+
 const WIDTH = 16, HEIGHT = 10
 export const FRAME_TIMEOUT = 4000
 export const POSTER_FADE = 500
@@ -44,7 +46,8 @@ export function watchFirstFrame(stage: HTMLElement, show: (phase: 'fade' | 'done
   let frame = 0, timer = 0, good = 0, finished = false
   let canvas: HTMLCanvasElement | undefined
   let context: CanvasRenderingContext2D | null = null
-  const deadline = window.setTimeout(finish, FRAME_TIMEOUT)
+  // In the app everything is on the device already: a late picture only means a slow processor, so the cover stays longer.
+  const deadline = window.setTimeout(finish, inApp() ? 3 * FRAME_TIMEOUT : FRAME_TIMEOUT)
   const errors = new MutationObserver(records => {
     for (const record of records) {
       if (record.target instanceof Element && isError(record.target)) return finish()
@@ -72,6 +75,8 @@ export function watchFirstFrame(stage: HTMLElement, show: (phase: 'fade' | 'done
     if (finished) return
     const root = stage.querySelector('.scoped-world-stage')?.shadowRoot ?? stage
     const next = mainCanvas(root)
+    // A world with a page of its own adds its canvas a moment later.
+    if (!next && root !== stage && inApp()) { timer = window.setTimeout(() => { frame = requestAnimationFrame(sample) }, 64); return }
     if (!next) return finish()
     if (canvas !== next) {
       if (failed(stage) || root !== stage && failed(root)) return finish()
