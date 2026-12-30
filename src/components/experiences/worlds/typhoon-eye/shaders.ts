@@ -131,7 +131,7 @@ void main(){
 }`
 
 /** Geometry of the curved Earth and the storm's outline. */
-const storm = mapping + /* glsl */ `
+const sphere = mapping + /* glsl */ `
 uniform sampler2D uWeather; uniform sampler3D uNoise;
 uniform float uTall, uEye, uWall, uCut, uWind, uRise, uWallTurn; uniform vec3 uSun; uniform vec4 uFlow;
 /** Distances along the ray to a shell at height h; x > y when it misses. */
@@ -153,6 +153,8 @@ Flow materialAt(vec2 p, float h) {
   if (r>OUTER) return traceAt(p,driftAt(r,h),0.,uFlow.x,uFlow.w,6.283185307);
   return traceAt(p,shearAt(r,h),uFlow.x,uFlow.y,uFlow.z,RENEW);
 }
+`
+const storm = sphere + /* glsl */ `
 vec4 atlas(Flow f) {
   vec4 a = textureLod(uWeather,mapFor(f.a),0.);
   if(f.blend>0.) a = mix(a,textureLod(uWeather,mapFor(f.b),0.),f.blend);
@@ -228,7 +230,7 @@ uniform vec3 uCam; uniform mat4 uUnproject; uniform vec2 uNudge;
 vec3 rayFor(vec2 uv){ vec4 q = uUnproject*vec4((uv+uNudge)*2.-1., .5, 1.); return normalize(q.xyz/q.w); }`
 
 export const cloudFragment = head + storm + phase + air + cameraRays + /* glsl */ `
-uniform int uSteps; uniform float uPixel, uTime, uFrame, uTint, uSunPower, uWarm, uCirrus; uniform vec4 uFlash;
+uniform int uSteps; uniform float uPixel, uTime, uFrame, uTint, uSunPower, uWarm, uCirrus, uSweep; uniform vec4 uFlash;
 layout(location=0) out vec4 outColor; layout(location=1) out vec4 outDepth;
 /** Share both material coordinates through every scale of detail.
  * Buoyant billows slowly rise, while the cloud base stays at its altitude. */
@@ -311,6 +313,9 @@ void main(){
   // From orbit a single pixel can span a kilometre. Take wider steps
   // through clear air, then back up and refine the first cloud boundary.
   float stride = mix(1.,2.16,ss(150.,355.,near));
+  // During the dive the outer bands sweep across the screen. Cross
+  // them in longer strides, leaving the eye and its rim at full detail.
+  if (uSweep>0.) stride *= 1.+uSweep*ss(26.,100.,length(o.xz+d.xz*near))*ss(260.,720.,near);
   float coarse = roomy ? .16 : min(3.5*uTall,max(span/float(uSteps)*1.7,.3*uTall)*stride);
   // The sea is visible through the eye. Do not step straight over its shallow deck.
   if (!roomy && uEye>.3 && sea.y>sea.x && length(o.xz+d.xz*sea.x)<uWall+4.) coarse = min(coarse,.26);
@@ -513,8 +518,8 @@ void main(){
 export const historyFragment = head + mapping + cameraRays + /* glsl */ `
 uniform sampler2D uNow, uDepth, uBefore; uniform mat4 uLastView; uniform vec3 uLastCam; uniform float uKeep, uFlowStep, uTall; uniform ivec2 uSlot; uniform vec2 uTexel, uFull; out vec4 outColor;
 /** Sharp resampling, so a moving camera does not smear the picture. */
-vec4 sharp(sampler2D tex, vec2 uv){ vec2 s = uv*uFull, c = floor(s-.5)+.5, f = s-c; vec2 w0 = f*(-.5+f*(1.-.5*f)), w1 = 1.+f*f*(-2.5+1.5*f), w2 = f*(.5+f*(2.-1.5*f)), w3 = f*f*(-.5+.5*f);
-  vec2 w12 = w1+w2, a = (c-1.)/uFull, b = (c+w2/w12)/uFull, e = (c+2.)/uFull;
+vec4 sharp(sampler2D tex, vec2 uv){ vec2 size = vec2(textureSize(tex,0)), s = uv*size, c = floor(s-.5)+.5, f = s-c; vec2 w0 = f*(-.5+f*(1.-.5*f)), w1 = 1.+f*f*(-2.5+1.5*f), w2 = f*(.5+f*(2.-1.5*f)), w3 = f*f*(-.5+.5*f);
+  vec2 w12 = w1+w2, a = (c-1.)/size, b = (c+w2/w12)/size, e = (c+2.)/size;
   vec4 r = texture(tex,vec2(b.x,a.y))*w12.x*w0.y + texture(tex,vec2(a.x,b.y))*w0.x*w12.y + texture(tex,b)*w12.x*w12.y + texture(tex,vec2(e.x,b.y))*w3.x*w12.y + texture(tex,vec2(b.x,e.y))*w12.x*w3.y;
   return max(r/(w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y),0.); }
 void main(){
@@ -528,12 +533,16 @@ void main(){
   vec4 now = mine ? texelFetch(uNow,block,0) : texture(uNow,vUv-(vec2(uSlot)-.5)/uFull);
   if(gone){ outColor = now; return; }
   vec4 old = clamp(sharp(uBefore,uv), mean-dev*1.6-.002, mean+dev*1.6+.002);
-  outColor = mix(old, now, mine ? 1.-uKeep : (1.-uKeep)*.08); }`
+  outColor = mix(old, now, (1.-uKeep)*(mine ? 1. : (uKeep<.7 ? .35 : .08))); }`
 
-export const pictureFragment = head + storm + phase + air + cameraRays + /* glsl */ `
+const geography = /* glsl */ `
+const vec2 HOME = vec2(18.694,126.833);
+vec2 latlon(vec3 p){ vec3 n = normalize(p+vec3(0.,R,0.)); float a = radians(HOME.x); float y = n.y*sin(a)-n.z*cos(a), c = n.y*cos(a)+n.z*sin(a); return vec2(degrees(asin(clamp(y,-1.,1.))), HOME.y+degrees(atan(n.x,c))); }`
+
+export const globeGeometry = head + sphere + cameraRays + geography
+export const pictureFragment = head + storm + phase + air + cameraRays + geography + /* glsl */ `
 uniform sampler2D uClouds, uLand, uCoast, uWide; uniform float uTint, uTime, uLight, uSea, uSeaShow, uGlow, uSunPower, uMap; uniform vec2 uSize; out vec4 outColor;
 uniform sampler2D uSurface, uInside; uniform float uNear, uGlass, uMist, uSpray, uGrain, uDeep; uniform vec3 uGoing; uniform vec4 uFlash;
-const vec2 HOME = vec2(18.694,126.833);
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float value(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
 // A discharge occupies a vertical plane through the strike. Its jagged
@@ -578,7 +587,6 @@ vec3 lightning(vec3 o, vec3 d, float sea, float trans){
   return uFlash.w*vec3(.59,.76,1.)*(core*ss(1.09,.57,y)*veil+.68*glow*ss(1.56,.8,y));
 }
 float waves(vec2 p){ float s = 0., a = .5; for(int i=0;i<4;i++){ s += a*value(p); p = mat2(1.6,1.2,-1.2,1.6)*p+vec2(uTime*.35,uTime*.21); a *= .5; } return s; }
-vec2 latlon(vec3 p){ vec3 n = normalize(p+vec3(0.,R,0.)); float a = radians(HOME.x); float y = n.y*sin(a)-n.z*cos(a), c = n.y*cos(a)+n.z*sin(a); return vec2(degrees(asin(clamp(y,-1.,1.))), HOME.y+degrees(atan(n.x,c))); }
 float shadowOn(vec3 p){ float sum = 0.; for(int i=0;i<4;i++){ float h,t; float s = (1.2+float(i)*3.9)*uTall; vec3 q = p+uSun*s/max(uSun.y,.2); float wet; float o = outline(q,materialAt(q.xz,altitude(q)/uTall),0.,h,t,wet); sum += o; } return exp(-sum*1.1); }
 vec3 seaHeat(float c){ float t = clamp((c-20.)/10.,0.,1.); vec3 cold = vec3(.030,.050,.095), mild = vec3(.008,.085,.23), warm = vec3(.006,.25,.36), hot = vec3(.03,.42,.38);
   return t<.45 ? mix(cold,mild,t/.45) : t<.75 ? mix(mild,warm,(t-.45)/.3) : mix(warm,hot,(t-.75)/.25); }

@@ -524,6 +524,33 @@ html[lang^='zh'] .site-search-form input {
   height: 100%;
   object-fit: cover;
 }
+/* Keep the complete Earth in view before the lazy scene loads. The
+   camera uses the stage's aspect ratio, the picture source uses width. */
+[data-world-id="typhoon-eye"] .canvas-loading--poster { container-type: size; background: #030406; }
+[data-world-id="typhoon-eye"] .canvas-loading--poster picture {
+  --disc: min(78cqh, 56.3cqw);
+  --cx: 64.5%;
+  --cy: 47%;
+}
+@container (max-height: 510px) and (min-aspect-ratio: 9/10) {
+  [data-world-id="typhoon-eye"] .canvas-loading--poster picture { --disc: min(70cqh, 56.3cqw); }
+}
+@container (aspect-ratio < 9/10) or ((max-width: 720px) and (height > 510px)) {
+  [data-world-id="typhoon-eye"] .canvas-loading--poster picture {
+    --disc: min(56cqh, 94.5cqw, max(33cqh, 100cqh - 328px));
+    --cx: 50%;
+    --cy: 55%;
+  }
+}
+[data-world-id="typhoon-eye"] .canvas-loading--poster img {
+  inset: var(--cy) auto auto var(--cx);
+  width: calc(var(--disc) * 1.6 / .78);
+  height: auto;
+  transform: translate(-64.5%, -47%);
+}
+@media (max-width: 720px) {
+  [data-world-id="typhoon-eye"] .canvas-loading--poster img { width: calc(var(--disc) / .945); transform: translate(-50%, -55%); }
+}
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

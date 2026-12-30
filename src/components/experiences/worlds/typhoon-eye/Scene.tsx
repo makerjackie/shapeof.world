@@ -5,6 +5,8 @@ import { useFine } from '~/components/experiences/world-kit/fine'
 import { freeRoom } from '~/components/experiences/world-kit/FitView'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { Airflow } from './Airflow'
+import { Globe } from './globe'
+import { approach, coasting, diveCamera, navigate, type Orbit } from './orbit'
 import { between, clamp, cloudVeil, cutView, eyeOpening, eyePitch, eyeStart, eyeStops, eyeSun, flight, gust, heatLoop, mapHeight, megi, nextWind, parcelTurn, plates, senses, smooth, windAt, windMap, windRadiusFor, type PlateId, type Probe } from './model'
 import { Plates } from './plates'
 import { Rain, type Shower } from './Rain'
@@ -13,11 +15,11 @@ import { Stage, type Showing } from './stage'
 import { StormRenderer, type StormLook } from './storm'
 import { WindTrails } from './WindMap'
 
-export type ModeId = 'look' | 'fly' | 'wind' | 'cut' | 'tune'
+export type ModeId = 'globe' | 'look' | 'fly' | 'wind' | 'cut' | 'tune'
 /** Values that change every frame. The controls write targets, the scene moves toward them. `wait` holds the flight while the next picture loads. */
-export type Live = { mode: ModeId; ambient: boolean; close: boolean; sky: boolean; flight: number; loop: number; sea: number; wind: number; hours: number; probe: Probe; playing: boolean; seek: number; wait: boolean }
+export type Live = { mode: ModeId; orbit: Orbit; ambient: boolean; close: boolean; sky: boolean; flight: number; loop: number; sea: number; wind: number; hours: number; probe: Probe; playing: boolean; seek: number; wait: boolean }
 
-type Kit = { plates: Plates; stage: Stage; storm: StormRenderer | null }
+type Kit = { plates: Plates; stage: Stage; storm: StormRenderer | null; globe: Globe | null }
 
 /** Lightning on the way through the eyewall: when, how far to the side (radians) and how far away (km). */
 const strikes = [[0.7475, -0.34, 1.9], [0.7615, 0.30, 1.35], [0.7735, 0.10, 1.25]] as const
@@ -29,7 +31,6 @@ const standing = (id: PlateId, target: [number, number, number]) => {
   return { target, distance: Math.hypot(x, y, z), yaw: Math.atan2(x, z), pitch: Math.atan2(y, Math.hypot(x, z)) }
 }
 const views = {
-  look: { target: [0, 9, 0] as [number, number, number], distance: 421, yaw: 1.024, pitch: 0.350 },
   detail: { target: [0, 11, 0] as [number, number, number], distance: 171, yaw: 0.76, pitch: 1.06 },
   cut: standing('cut', [0, 6.5, 0]),
   tune: { target: [0, 12, 0] as [number, number, number], distance: 1160, yaw: 0.2, pitch: 1.06 },
@@ -40,7 +41,7 @@ const reach = { look: [Infinity, 0.33, 1.13, 0.15, 3.3], cut: [0.11, 0.062, 0.07
 export function Scene({ mode, live, view, sound, onAtlas, onTick }: { mode: ModeId; live: RefObject<Live>; view: number; sound: RefObject<StormSound | null>; onAtlas: (observed: boolean) => void; onTick: (delta: number) => void }) {
   // Slow computers get a softer picture instead of a jerky one.
   const [sharp, setSharp] = useState(1.5)
-  const [dpr, watch, finer] = useFine([1, sharp], 0.36)
+  const [dpr, watch, finer] = useFine([1, sharp], 0.36, true)
   const soften = useCallback(() => { if (!finer) setSharp(now => Math.max(1, now - 0.25)) }, [finer])
   return (
     <Canvas className="typhoon-canvas" dpr={dpr} camera={{ fov: 34, near: 0.05, far: 20000 }} gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}>
@@ -55,15 +56,15 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
   const light = Math.min(size.width, size.height) < 520 || navigator.hardwareConcurrency <= 4
   const kit = useRef<Kit | null>(null)
   useLayoutEffect(() => {
-    const made: Kit = { plates: new Plates(gl, light), stage: new Stage(gl), storm: null }
+    const made: Kit = { plates: new Plates(gl, light), stage: new Stage(gl), storm: null, globe: null }
     kit.current = made
-    return () => { made.plates.dispose(); made.stage.dispose(); made.storm?.dispose(); kit.current = null }
+    return () => { made.plates.dispose(); made.stage.dispose(); made.storm?.dispose(); made.globe?.dispose(); kit.current = null }
     // Quality is chosen once; it then follows the frame rate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl])
   const calm = useWorldReducedMotion()
   const drag = useRef({ yaw: 0, pitch: 0, zoom: 1, vyaw: 0, vpitch: 0, held: false, touched: false })
-  const move = useRef({ ready: false, seek: 0, mode, still: 0, clock: 0, wallTime: 0, version: 0, reference: 0, observed: false, volume: false, sink: false, width: 0, height: 0 })
+  const move = useRef({ ready: false, seek: 0, mode, still: 0, sweep: 0, clock: 0, wallTime: 0, version: 0, reference: 0, observed: false, volume: false, sink: false, width: 0, height: 0 })
   const look = useRef<StormLook>({ wind: megi.wind, wall: 9.5, eye: 1, tall: 1, cut: 1e5, tint: 0, cirrus: 1, glow: 0, sea: megi.sea, seaShow: 0, map: 0, air: 1, haze: 1, sun: new Vector3(...eyeSun), sunPower: 3, exposure: 0.8, glass: 0, mist: 0, spray: 0, deep: 0, near: 0, gale: 50, blow: new Vector2(1, 0), mixed: 0, swell: 1, going: new Vector3(0, 0, 1), flash: new Vector4(0, 0, 0, 0), speed: 1 })
   const shower = useRef<Shower>({ amount: 0, long: 1, flow: new Vector3(), light: 1, still: false })
   const bolt = useRef({ next: 1.9, gustNext: 4, lastFlight: 0, clock: 0 })
@@ -71,14 +72,17 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
 
   // Another way of looking, or back to the start: dissolve over from the last picture.
   useLayoutEffect(() => {
-    kit.current?.stage.jump()
+    const prior = move.current.mode
+    const following = (prior === 'globe' && mode === 'look') || (prior === 'look' && mode === 'globe' && !drag.current.touched)
+    if (!following || calm) kit.current?.stage.jump()
     Object.assign(drag.current, { yaw: 0, pitch: 0, zoom: 1, vyaw: 0, vpitch: 0, touched: false })
     move.current.still = 0
-  }, [mode, view])
+  }, [mode, view, calm])
 
   useEffect(() => {
     if (mode === 'wind') return
     const element = gl.domElement
+    if (mode === 'globe') return navigate(element, live.current.orbit, calm)
     const fingers = new Map<number, { x: number; y: number }>()
     let spread = 0
     const down = (event: PointerEvent) => { element.setPointerCapture(event.pointerId); fingers.set(event.pointerId, { x: event.clientX, y: event.clientY }); Object.assign(drag.current, { held: true, touched: true }); spread = 0 }
@@ -100,14 +104,18 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
       now.yaw += now.vyaw; now.pitch += now.vpitch
     }
     const up = (event: PointerEvent) => { fingers.delete(event.pointerId); spread = 0; drag.current.held = fingers.size > 0 }
-    const wheel = (event: WheelEvent) => { event.preventDefault(); drag.current.zoom *= Math.exp(clamp(event.deltaY, -120, 120) * 0.0016) }
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault()
+      if (mode === 'look' && coasting(live.current.orbit, event)) return
+      drag.current.zoom *= Math.exp(clamp(event.deltaY, -120, 120) * 0.0016)
+    }
     element.addEventListener('pointerdown', down); element.addEventListener('pointermove', moveTo)
     element.addEventListener('pointerup', up); element.addEventListener('pointercancel', up); element.addEventListener('wheel', wheel, { passive: false })
     return () => {
       element.removeEventListener('pointerdown', down); element.removeEventListener('pointermove', moveTo)
       element.removeEventListener('pointerup', up); element.removeEventListener('pointercancel', up); element.removeEventListener('wheel', wheel)
     }
-  }, [gl, mode])
+  }, [gl, mode, live, calm])
 
   const spots = useMemo(() => ({ want: new Vector3(), aim: new Vector3(), side: new Vector3(), sun: new Vector3(), helper: new PerspectiveCamera(), size: new Vector2(), view: new Matrix4(), last: new Matrix4() }), [])
 
@@ -117,6 +125,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     const delta = Math.min(raw, 0.1)
     const values = live.current, state = look.current, dragged = drag.current, moving = move.current
     onTick(delta)
+    if (calm && values.mode !== mode) return
     const s = values.flight
     const direct = !moving.ready || moving.seek !== values.seek || moving.mode !== mode || calm
     const jumped = moving.ready && moving.seek !== values.seek
@@ -152,14 +161,27 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     const upright = size.width / size.height < 0.9
     const sideways = !upright && size.height <= 510
     // In landscape even the narrow phones use the kit's side-by-side layout.
-    const room = freeRoom(sideways ? Math.max(721, size.width) : size.width, size.height, mode === 'look')
+    const orbital = mode === 'globe'
+    const overview = orbital || mode === 'look'
+    // Keep the hemisphere ready for an immediate return. Release it
+    // before the visitor opens the close view or the large panoramas.
+    if (made.globe && (!overview || (mode === 'look' && values.close))) {
+      made.globe.dispose()
+      made.globe = null
+    }
+    const trip = values.orbit
+    const room = freeRoom(sideways ? Math.max(721, size.width) : size.width, size.height, overview)
     const { want, aim, helper } = spots
     const path = flight(s), felt = senses(s)
     bolt.current.clock += elapsed
     // A held flight position keeps the camera still, even as the rain blows by.
     const clock = bolt.current.clock, blowing = gust(moving.clock)
     let shiftX = 0, shiftY = 0, lens: number
-    if (mode === 'fly') {
+    if (orbital) {
+      const pose = diveCamera(trip, helper, size.width, size.height, room)
+      want.copy(helper.position)
+      lens = pose.fov; shiftX = pose.shiftX; shiftY = pose.shiftY
+    } else if (mode === 'fly') {
       const inside = smooth(0.8, 0.9, s)
       const [near, wide, sky] = upright ? [60, 74, 84] : [46, 58, 72]
       dragged.zoom = clamp(dragged.zoom, 0.55, 1.16)
@@ -187,11 +209,11 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
       shiftX = map.centreX - size.width / 2; shiftY = map.centreY - size.height / 2
     } else {
       const detail = mode === 'look' && values.close
-      const base = detail ? views.detail : views[mode], [side, low, high, close, far] = reach[mode]
+      const base = detail ? views.detail : mode === 'look' ? approach(upright) : views[mode], [side, low, high, close, far] = reach[mode]
       dragged.yaw = clamp(dragged.yaw, -side, side); dragged.pitch = clamp(dragged.pitch, -low, high); dragged.zoom = clamp(dragged.zoom, close, far)
       lens = mode === 'cut' ? (upright ? 66 : 38) * dragged.zoom : 34
-      const distance = mode === 'cut' ? base.distance : Math.max(75, (mode === 'look' && upright ? detail ? 205 : 526 : base.distance) * dragged.zoom)
-      const yaw = base.yaw + dragged.yaw, pitch = Math.min(1.54, (mode === 'look' && upright && !detail ? 0.53 : base.pitch) + dragged.pitch)
+      const distance = mode === 'cut' ? base.distance : Math.max(75, (detail && upright ? 205 : base.distance) * dragged.zoom)
+      const yaw = base.yaw + dragged.yaw, pitch = Math.min(1.54, base.pitch + dragged.pitch)
       aim.set(...base.target)
       want.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(distance).add(aim)
       if (mode === 'cut') {
@@ -212,6 +234,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     camera.fov = lens
     camera.setViewOffset(size.width, size.height, -shiftX, -shiftY, size.width, size.height)
     camera.updateMatrixWorld()
+    if (orbital) trip.project?.(camera, size.width, size.height, delta)
 
     /* --- Weather, only where it is drawn live --- */
     if (mode === 'tune') {
@@ -227,7 +250,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     state.map = mode === 'wind' ? 1 : 0
     state.seaShow = mode === 'tune' ? 0.65 : 0
     state.sea = values.sea
-    state.sunPower = mode === 'look' ? 3.45 : 3
+    state.sunPower = overview ? 3.45 : 3
     state.cirrus = mode === 'wind' ? 0.38 : mode === 'fly' ? 0.98 : 0.70
     if (mode === 'fly') {
       let exposure = MathUtils.lerp(0.92 - 0.14 * smooth(0.04, 0.18, s), 2.5, smooth(0.28, 0.35, s))
@@ -241,11 +264,13 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
       state.air = 0.83
       state.haze = 1
       if (mode === 'look' && values.close) state.sun.set(-0.69, 0.22, -0.68)
-      else if (mode === 'look') state.sun.set(-0.36, 0.124, -0.91)
-      else if (mode === 'wind') state.sun.set(-0.85, 0.33, -0.47)
+      else if (overview) {
+        state.sun.set(-0.36, 0.124, -0.91)
+        if (orbital) state.sun.lerp(spots.sun.set(-0.59, 0.73, -0.345), 1 - smooth(0.31, 0.78, trip.at))
+      } else if (mode === 'wind') state.sun.set(-0.85, 0.33, -0.47)
       else state.sun.set(0.51, 0.165, -0.88)
       state.sun.normalize()
-      state.exposure = mode === 'wind' ? 0.78 : mode === 'look' ? 0.87 : 0.91
+      state.exposure = mode === 'wind' ? 0.78 : overview ? 0.87 : 0.91
     }
     state.glass = adjust(state.glass, flying * felt.glass, 2.2)
     state.mist = flying * felt.mist * (0.75 + 0.25 * blowing)
@@ -326,8 +351,9 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
         rain: growing * 0.22, sea: 0.12 + 0.10 * growing, eye: 0,
       }, 0.45, 0)
     } else {
-      const near = values.close ? 1 : 0
-      player?.update({ high: 0.35, band: 0.12 + near * 0.16, wall: near * 0.20 * howl, rain: 0, sea: 0, eye: near * 0.12 }, 0.62, 0)
+      const near = !orbital && values.close ? 1 : 0
+      const gain = orbital ? smooth(0.18, 0.95, trip.at) : 1
+      player?.update({ high: 0.35 * gain, band: 0.12 * gain + near * 0.16, wall: near * 0.20 * howl, rain: 0, sea: 0, eye: near * 0.12 }, 0.62, 0)
     }
 
     // Films of this world are recorded with their own camera moves. Nothing defines this for visitors.
@@ -343,21 +369,26 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     const layered = mode === 'cut' || inEye
     const waiting = layered && (!stills.ready(first) || (second && !stills.ready(second)))
     const fallback = waiting && (stills.overdue(first) || (second && stills.overdue(second)))
-    const volume = !layered || Boolean(fallback)
+    // First present the small hemisphere. Creating the volume also bakes
+    // its noise atlas, so give the browser time to paint before doing it.
+    const globe = orbital ? (made.globe ??= new Globe(gl)) : null
+    const blend = orbital ? smooth(0.555, 0.716, trip.at) : 1
+    const volume = blend > 0 && (!layered || Boolean(fallback))
     if (moving.volume !== volume) {
       if (layered && (mode === 'cut' || s > 0.815)) stage.jump()
       moving.volume = volume
       made.storm?.forget()
     }
-    if (volume) {
+    if (volume || (globe && globe.frames >= 2)) {
       const storm = made.storm ??= new StormRenderer(gl, light)
+      globe?.prime(storm)
       // Only the storm's centre is visible on the gauge. Distant cloud
       // and the continents must never hold up the first reading.
       storm.requestMaps(mode !== 'wind' || size.width / size.height > 4)
       if (moving.reference !== storm.revision) {
         moving.reference = storm.revision
         moving.still = 0
-        if (storm.observed && !moving.observed && !calm) stage.jump()
+        if (!orbital && storm.observed && !moving.observed && !calm) stage.jump()
       }
     }
     // A slow texture link must never strand a visitor at the eyewall.
@@ -369,7 +400,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
       state.sun.set(...eyeSun)
     }
     state.cut = mode === 'cut' ? 0 : 1e5
-    const ready = volume ? Boolean(made.storm) : !waiting
+    const ready = globe && blend < 1 ? globe.ready : volume ? Boolean(made.storm) : !waiting
     values.wait = (mode === 'cut' || mode === 'fly') && !ready
 
     // A paused picture is left alone once everything has settled.
@@ -380,20 +411,35 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     if (moving.version !== stills.revision || moving.width !== spots.size.x || moving.height !== spots.size.y) {
       moving.version = stills.revision; moving.width = spots.size.x; moving.height = spots.size.y; moving.still = 0
     }
-    moving.still = ready && !alive && spots.view.equals(spots.last) && !stage.changing && !stills.busy ? moving.still + 1 : 0
+    const sameView = spots.view.equals(spots.last)
+    const sharpening = blend < 1 && globe?.sharpening
+    moving.still = ready && !alive && !sharpening && sameView && !stage.changing && !stills.busy ? moving.still + 1 : 0
+    // Leave a little slack between wheel ticks. At the landing, let
+    // the original full-size temporal samples settle before handoff.
+    moving.sweep = orbital && !sameView ? 0.13 : Math.max(0, moving.sweep - delta)
     spots.last.copy(spots.view)
     if (moving.still > 40) return
 
     if (made.storm) made.storm.onSlow = onSlow
-    const drewStorm = volume && made.storm?.render(camera, state, delta, !alive)
+    // One hidden draw compiles the close passes before the descent.
+    const warm = globe && !volume && made.storm?.observed && !made.storm.mapped
+    const sweeping = orbital && trip.at < 0.90 && (!volume || moving.sweep > 0)
+    const drewStorm = (volume || warm) && made.storm?.render(camera, state, delta, !alive, sweeping)
+    if (globe && !volume && !warm && alive) made.storm?.drift(delta)
+    // A stationary volume can be reused when a finer globe layer arrives.
+    if (globe && volume && !drewStorm && (alive || !sameView)) return
     const before = gl.autoClear
     gl.autoClear = false
     if (ready) {
       const at = values.flight, { x: width, y: height } = spots.size
       picture.first = picture.second = picture.depth = picture.live = null
       picture.mix = 0; picture.liveMix = 0
-      if (volume) { picture.live = made.storm!.picture.texture; picture.liveMix = 1 }
-      else {
+      if (globe && blend < 1) {
+        globe.render(camera, state.sun, made.storm, delta)
+        picture.first = globe.picture.texture
+      }
+      if (volume) { picture.live = made.storm!.picture.texture; picture.liveMix = blend }
+      else if (!globe) {
         const time = inEye ? moving.wallTime : moving.clock
         stills.draw(first, 0, camera, width, height, time, delta)
         picture.first = stills.targets[0].texture; picture.depth = stills.targets[0].depthTexture
@@ -417,7 +463,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     gl.render(scene, camera)
     gl.autoClear = before
     if (drewStorm) made.storm?.presented()
-    if (volume && !stage.changing && made.storm?.mapped && !moving.observed) {
+    if ((volume || orbital) && !stage.changing && made.storm?.mapped && !moving.observed) {
       moving.observed = true
       onAtlas(true)
     }

@@ -16,13 +16,22 @@ export type ChangelogRelease = {
   bodyEn: string
   /** Public world ids visitors can open from this release */
   worldIds?: readonly string[]
-  /** Completed, substantial visitor-facing releases; subset of worldIds. See design.md. */
+  /** Public updates. Can stand alone, or be a subset of worldIds on a mixed release. */
   majorUpdateWorldIds?: readonly string[]
   /** Explicitly labeled, directly accessible works in progress; excluded from public freshness. */
   previewWorldIds?: readonly string[]
 }
 
 export const changelogReleases: readonly ChangelogRelease[] = [
+  {
+    id: '2026-12-31-typhoon-globe',
+    date: '2026-12-31',
+    title: '从太空看，台风有多大？',
+    titleEn: 'How big does a typhoon look from space?',
+    body: '把北京到上海的距离拖到台风鲇鱼上比一比。再往上推，从两万公里外一路飞到风眼上空，松手就能停。',
+    bodyEn: 'Drag the line from Beijing to Shanghai over Typhoon Megi to see how far its clouds reach. Swipe up to dive from 20,000 km above Earth toward the eye. Lift your finger to stop.',
+    majorUpdateWorldIds: ['typhoon-eye'],
+  },
   {
     id: '2026-12-30-home-shelves',
     date: '2026-12-30',

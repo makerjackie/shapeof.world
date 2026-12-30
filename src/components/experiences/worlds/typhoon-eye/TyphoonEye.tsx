@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AirplaneTilt, ArrowCounterClockwise, ArrowDown, ArrowUp, Knife, Pause, Planet, Play, SpeakerHigh, SpeakerSlash, ThermometerHot, Wind } from '@phosphor-icons/react'
+import { AirplaneTilt, ArrowCounterClockwise, ArrowDown, ArrowUp, GlobeHemisphereEast, Knife, Pause, Planet, Play, SpeakerHigh, SpeakerSlash, ThermometerHot, Wind } from '@phosphor-icons/react'
 import type { ExperienceControls } from '~/components/ExperienceShell'
 import { useArrivedFromShare, useShareableState } from '~/components/experiences/useShareableState'
 import { Action, Hint, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
@@ -10,11 +10,13 @@ import { useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { flight, flightEntries, flightPace, flightStageAt, flightStages, flightStops, gradeFor, heatLoop, loopStages, loopStarts, megi, pressureFor, probeReach, probeStart, readProbe, settledWind, waveHeight, windAt, type FlightStage, type LoopStage, type Probe } from './model'
 import { Scene, type Live, type ModeId } from './Scene'
+import { advance, orbitAt } from './orbit'
+import { Ruler } from './Ruler'
 import { StormSound } from './sound'
 import { WindProbe, WindProfile } from './WindMap'
 import './styles/typhoon-eye.css'
 
-const modes = ['look', 'fly', 'wind', 'cut', 'tune'] as const
+const modes = ['globe', 'look', 'fly', 'wind', 'cut', 'tune'] as const
 const flightSeconds = 58, loopSeconds = 26
 
 const flightWords: Record<FlightStage, { title: string; text: string }> = {
@@ -45,7 +47,9 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const incoming = useIncomingShareState()
   const arrived = useArrivedFromShare()
   const calm = useWorldReducedMotion()
-  const [mode, setMode] = useState<ModeId>(() => readOption(incoming, 'mode', modes, 'look'))
+  const [mode, setMode] = useState<ModeId>(() => readOption(incoming, 'mode', modes, incoming.close ? 'look' : 'globe'))
+  const [dive, setDive] = useState(() => mode === 'globe' ? readNumber(incoming, 'dive', 0, { min: 0, max: 1 }) : 0)
+  const [orbit] = useState(() => orbitAt(dive))
   const [observed, setObserved] = useState(false)
   const [sky, setSky] = useState(() => mode === 'fly' && readBoolean(incoming, 'up', false))
   const [close, setClose] = useState(() => readNumber(incoming, 'close', 0, { min: 0, max: 1 }) === 1)
@@ -55,11 +59,12 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const [wind, setWind] = useState(() => readNumber(incoming, 'wind', megi.wind, { min: 8, max: 110 }))
   const [probe, setProbe] = useState(() => readProbe(incoming))
   const [found, setFound] = useState(() => probe.radius === megi.windRadius || readBoolean(incoming, 'found', false))
-  const [playing, setPlaying] = useState(() => !calm && (!arrived || mode === 'look' || mode === 'wind'))
+  const [playing, setPlaying] = useState(() => !calm && (!arrived || mode === 'globe' || mode === 'look' || mode === 'wind'))
   const [view, setView] = useState(0)
   const [trace, setTrace] = useState<number[]>([])
   const windState: ShareState = {
     mode,
+    ...(mode === 'globe' && dive ? { dive: Math.round(dive * 1000) / 1000 } : {}),
     ...(mode === 'look' && close ? { close: 1 }
       : mode === 'fly' ? { at: Math.round(at * 1000) / 1000, ...(sky ? { up: 1 } : {}) }
         : mode === 'wind' ? { r: probe.radius, a: Number(probe.angle.toFixed(3)), ...(found && probe.radius !== megi.windRadius && { found: 1 }) }
@@ -69,7 +74,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const trail = useStormJourney('eye', windState, incoming)
   useShareableState({ state: trail.state ?? windState })
 
-  const live = useRef<Live>({ mode, ambient: !calm, close, sky, flight: at, loop, sea, wind, hours: 0, probe, playing, seek: 0, wait: false })
+  const live = useRef<Live>({ mode, orbit, ambient: !calm, close, sky, flight: at, loop, sea, wind, hours: 0, probe, playing, seek: 0, wait: false })
   const told = useRef({ clock: 0, traced: 0 })
   // Unlock only on a real gesture. The site preference is shared, but the
   // sound here is entirely the storm, including at a selected, still view.
@@ -88,7 +93,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       if (silence || document.hidden) player.setOn(false)
       else if (unlocked.current) {
         player.start()
-        player.prepare(mode === 'fly')
+        if (mode !== 'globe') player.prepare(mode === 'fly')
         if (mode === 'wind') player.probe(live.current.probe.radius, live.current.probe.angle)
       }
     }
@@ -98,7 +103,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     // Mouse users should hear the first sweep while still dragging.
     // Touch browsers may only unlock on release, so retry there too.
     const press = (event: PointerEvent) => {
-      if (event.isPrimary && event.target instanceof Element && event.target.closest('.typhoon-probe, .wk-slider')) wake()
+      if (event.isPrimary && event.target instanceof Element && event.target.closest('.typhoon-probe, .wk-slider, .typhoon-canvas')) wake()
     }
     window.addEventListener('pointerdown', press)
     window.addEventListener('pointerup', wake)
@@ -136,10 +141,24 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     setSky(next)
   }
   const enter = (next: ModeId, where = 0, toSky = false) => {
+    if (mode === 'globe' && next === 'globe') {
+      orbit.auto = -1
+      return
+    }
+    if (mode === 'globe' && next === 'look' && !where && !calm) {
+      orbit.auto = 1
+      return
+    }
+    const back = next === 'globe' && mode === 'look' && !close && !calm
+    if (next === 'globe') {
+      Object.assign(orbit, orbitAt(back ? 1 : 0))
+      if (back) orbit.auto = -1
+      setDive(orbit.at)
+    }
     live.current.mode = next
     lookUp(toSky)
     sound.current?.cancelShots()
-    live.current.seek++
+    if (!back) live.current.seek++
     live.current.wait = false
     live.current.close = next === 'look' && where === 1
     setClose(live.current.close)
@@ -161,6 +180,12 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const onTick = useCallback((delta: number) => {
     if (live.current.mode !== mode) return
     const now = live.current
+    if (mode === 'globe' && advance(orbit, delta, calm)) {
+      now.mode = 'look'
+      now.close = false
+      setClose(false)
+      setMode('look')
+    }
     if ((mode === 'fly' || mode === 'cut') && now.playing) {
       if (mode === 'fly') {
         if (!now.wait) now.flight += (delta * flightPace(now.flight)) / flightSeconds
@@ -174,13 +199,14 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     clock.clock += delta
     if (clock.clock < 0.08) return
     clock.clock = 0
+    if (mode === 'globe') setDive(orbit.at)
     if (mode === 'fly') setAt(now.flight)
     if (mode === 'cut') setLoop(now.loop)
     if (mode === 'tune') {
       setWind(now.wind)
       if (now.hours >= clock.traced) { clock.traced += 3; setTrace(list => [...list, now.wind].slice(-81)) }
     }
-  }, [mode])
+  }, [mode, orbit, calm])
 
   const slide = (value: number) => {
     sound.current?.cancelShots()
@@ -220,6 +246,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   }[trend]
 
   const steps: Step<ModeId>[] = [
+    { chapter: 'globe', id: 'globe', title: tx('台风有多大？'), enter: () => enter('globe'), show: () => enter('look') },
     { chapter: 'look', id: 'orbit', title: tx('飞进台风眼'), enter: () => enter('look') },
     { chapter: 'look', id: 'opening', title: tx('风眼有多大？'), enter: () => enter('look', 1) },
     ...flightStages.map(id => ({ chapter: 'fly' as const, id: 'fly-' + id, title: tx(flightWords[id].title), enter: () => enter('fly', (calm ? flightStops : flightEntries)[id]), seconds: 21 })),
@@ -227,14 +254,25 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
     ...loopStages.map(id => ({ chapter: 'cut' as const, id: 'cut-' + id, title: tx(loopWords[id].title), enter: () => enter('cut', loopStarts[id]), seconds: 11 })),
     ...temperatures.map(point => ({ chapter: 'tune' as const, id: point.id, title: tx(point.title), enter: () => enter('tune', point.sea), seconds: 9 })),
   ]
-  const now = mode === 'look' ? (close ? 'opening' : 'orbit') : mode === 'fly' ? 'fly-' + stage
+  const now = mode === 'globe' ? 'globe' : mode === 'look' ? (close ? 'opening' : 'orbit') : mode === 'fly' ? 'fly-' + stage
     : mode === 'wind' ? 'peak' : mode === 'cut' ? 'cut-' + air.stage : atTemperature(sea).id
 
   return (
     <WorldStage id="typhoon-eye" label={tx('飞进台风眼')} controls={controls}>
       <Scene mode={mode} live={live} view={view} sound={sound} onAtlas={setObserved} onTick={onTick} />
 
-      {mode === 'look' && !close && (
+      {mode === 'globe' && (
+        <>
+          <Ruler orbit={orbit} calm={calm} />
+          {dive < 0.64 && (
+            <WorldTitle opening className="typhoon-intro" kicker={tx('台风鲇鱼 · 2010 年 10 月 17 日')} title={tx('台风有多大？')}
+              text={<>{tx('高云铺成圆，直径约 900 公里。')}<br />{tx('把京沪线拖到台风上比一比。')}</>}
+              more={<small>{tx('风眼放大示意')}</small>} />
+          )}
+        </>
+      )}
+
+      {((mode === 'look' && !close) || (mode === 'globe' && dive >= 0.64)) && (
         <WorldTitle opening kicker={observed ? tx('台风鲇鱼 · 2010 年 10 月 17 日') : tx('台风鲇鱼 · 示意云层')} title={tx('飞进台风眼')} text={tx('从太空一路飞到海面。穿过这圈云，里面还下雨吗？')}>
           <Action outline icon={AirplaneTilt} onClick={() => enter('fly')}>{tx('飞进去')}</Action>
           {trail.links}
@@ -315,16 +353,17 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
         </>
       )}
 
-      <StepBar world="typhoon-eye" label={tx('选择体验')} steps={steps} now={now} chapters={[
+      <StepBar world="typhoon-eye" label={tx('选择体验')} steps={steps} now={now} shown={mode === 'globe' && dive > 0} chapters={[
+        { id: 'globe', label: tx('地球'), icon: GlobeHemisphereEast },
         { id: 'look', label: tx('俯瞰'), icon: Planet },
         { id: 'fly', label: tx('飞进去'), icon: AirplaneTilt },
         { id: 'wind', label: tx('测风'), icon: Wind },
         { id: 'cut', label: tx('切开'), icon: Knife },
         { id: 'tune', label: tx('调海温'), icon: ThermometerHot },
       ]} />
-      <Hint>{mode === 'wind' ? tx('拖动测点 · 听风声变化') : mode === 'fly' ? tx('拖动，朝四周看') : tx('拖动旋转 · 滚轮或双指缩放')}</Hint>
+      <Hint>{mode === 'globe' ? dive > 0.25 ? tx('上推靠近 · 下拉返回') : tx('上推靠近 · 左右转动地球') : mode === 'wind' ? tx('拖动测点 · 听风声变化') : mode === 'fly' ? tx('拖动，朝四周看') : tx('拖动旋转 · 滚轮或双指缩放')}</Hint>
       <Tools>
-        {mode === 'look' && <Tool icon={playing ? Pause : Play} label={playing ? tx('暂停云层运动') : tx('继续云层运动')} onClick={play} />}
+        {(mode === 'look' || mode === 'globe') && <Tool icon={playing ? Pause : Play} label={playing ? tx('暂停云层运动') : tx('继续云层运动')} onClick={play} />}
         <Tool icon={silence ? SpeakerSlash : SpeakerHigh} label={silence ? tx('打开风雨声') : tx('关闭风雨声')} onClick={() => {
           unlocked.current = true
           if (silence) setPausedAudio(false)
@@ -333,6 +372,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
         <Tool icon={ArrowCounterClockwise} label={mode === 'wind' ? tx('测点复位') : tx('视角复位')}
           onClick={() => {
             if (mode === 'wind') resetProbe()
+            else if (mode === 'globe') enter('globe')
             else { lookUp(false); setView(count => count + 1) }
           }} />
       </Tools>

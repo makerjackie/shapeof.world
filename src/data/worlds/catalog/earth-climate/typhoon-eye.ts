@@ -12,7 +12,7 @@ export default {
   posterSource: '云系取自 NASA 卫星 · 实时模拟',
   posterPosition: '62% 50%',
   question: '最狂的风旁边，为什么会有一块蓝天？',
-  hook: '飞进 2010 年的台风鲇鱼。从太空俯冲到海面，穿过雨带和眼墙，在风眼里抬头看天。再把测点从中心拖向外围，听风声在哪里最响。切开云层能看见暖湿空气的去向，改变海温还能观察风速的变化。',
+  hook: '从地球上找到 2010 年的台风鲇鱼，把北京到上海的距离拖过去比一比。从太空俯冲到海面，穿过雨带和眼墙，在风眼里抬头看天。再把测点从中心拖向外围，听风声在哪里最响。切开云层能看见暖湿空气的去向，改变海温还能观察风速的变化。',
   payoff: '最强的风集中在风眼四周的眼墙。暖湿空气在这里迅速上升，形成高耸的雷雨云。风眼里的空气缓慢下沉并变暖，云滴蒸发，有时就能看见蓝天。云图取自当天的卫星观测，云层运动、飞行路线和风速读数由模型模拟。',
   topicLabel: '台风',
   translations: {
@@ -22,7 +22,7 @@ export default {
       posterHook: 'Dive from space through the wildest wall of cloud, then look up at blue sky.',
       posterSource: 'NASA satellite observations · Real-time simulation',
       question: 'Why is there blue sky right beside the wildest wind?',
-      hook: 'Fly through Typhoon Megi in 2010. Skim the waves, cross the eyewall and look up from the eye. Drag a probe across the storm to hear where the wind peaks. Follow moist air in a cutaway and see how changing the sea temperature affects wind speed.',
+      hook: 'Find Typhoon Megi on the globe in 2010. Compare its clouds with the distance from Beijing to Shanghai, then dive toward the eye. Skim the waves, cross the eyewall and look up from the eye. Drag a probe across the storm to hear where the wind peaks. Follow moist air in a cutaway and see how changing the sea temperature affects wind speed.',
       payoff: 'The strongest winds circle the eye in the eyewall. Warm, moist air rises rapidly there, building towering storm clouds. Inside the eye, descending air warms, so droplets evaporate and the sky can clear. The satellite view is based on observations. Cloud motion, the flight path and probe readings are simulated.',
       topicLabel: 'typhoons',
     },
@@ -40,6 +40,10 @@ export default {
   related: ['wind-ocean', 'butterfly-effect', 'aurora'],
   sources: [
     { label: 'NASA Worldview / GIBS — 台风鲇鱼，2010 年 10 月 17 日（MODIS）', labelEn: 'NASA Worldview / GIBS — Typhoon Megi, 17 October 2010 (MODIS)', url: 'https://worldview.earthdata.nasa.gov/?v=114,8,140,30&t=2010-10-17-T03%3A00%3A00Z&l=MODIS_Terra_CorrectedReflectance_TrueColor,Coastlines_15m', note: '云的厚薄来自可见光图，云顶高度由红外亮温换算。NASA 数据可自由使用。', noteEn: 'Cover comes from the visible image, cloud-top height from infrared temperature. NASA data are free to use.' },
+    { label: 'NASA Earth Observatory · 蓝色弹珠', labelEn: 'NASA Earth Observatory · Blue Marble Next Generation', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/', note: '地球表面取自 Blue Marble Next Generation 无云合成图。', noteEn: 'The cloud-free composite supplies the surface beneath the weather.' },
+    { label: 'NASA GIBS · 鲇鱼的红外云图', labelEn: 'NASA GIBS · Megi in the infrared', url: 'https://worldview.earthdata.nasa.gov/?v=118,10,136,28&t=2010-10-17-T03%3A00%3A00Z&l=MODIS_Terra_Brightness_Temp_Band31_Day', note: '用 Terra 的第 31 波段估计相连的高冷云面积。', noteEn: 'Terra MODIS band 31 gives the area of connected cold cloud.' },
+    { label: '联合国地名专家组 · 北京', labelEn: 'UNGEGN · Beijing', url: 'https://ungegn.un.org/dashboard/cities/details?id=130' },
+    { label: '联合国地名专家组 · 上海', labelEn: 'UNGEGN · Shanghai', url: 'https://ungegn.un.org/dashboard/cities/details?id=2332' },
     { label: 'NOAA — 热带气旋的结构', labelEn: 'NOAA — Tropical cyclone structure', url: 'https://www.noaa.gov/jetstream/tropical/tropical-cyclone-introduction/tropical-cyclone-structure', note: '风眼、眼墙和螺旋雨带的结构。', noteEn: 'The eye, eyewall and spiral rain bands.' },
     { label: 'NASA — 从空间站俯瞰超强台风美莎克', labelEn: 'NASA — Super Typhoon Maysak from the space station', url: 'https://www.nasa.gov/image-article/space-station-flies-over-super-typhoon-maysak/', note: '用来比对低角度阳光下眼墙的层次。画面中的台风仍为鲇鱼。', noteEn: 'A visual reference for the sunlit rim of an eyewall. The simulated storm is Megi.' },
     { label: 'NOAA — 飞入哈维、艾尔玛飓风', labelEn: 'NOAA — Hurricane Hunters fly into Harvey and Irma', url: 'https://www.aoml.noaa.gov/noaa-hurricane-hunters-fly-harvey-irma/', note: '用来比对飞机从风眼内部看到的云墙。', noteEn: 'A reference for the view of the eyewall from inside the eye.' },
@@ -53,10 +57,16 @@ export default {
   ],
   fieldNotes: [
     {
+      label: '这团云有多大？',
+      labelEn: 'How wide is the cloud shield?',
+      body: '北京和上海在球面上相距约 1,072 公里。把这条线移到台风上，两端的距离不变。鲇鱼的云盘形状不规则。我们在 2010 年 10 月 17 日的 Terra 红外图上，量出与眼墙相连、亮温不高于 235 K 的高云，面积约 64 万平方公里。铺成同样面积的圆，直径约 900 公里。这个数只描述这片高云，不能用来判断大风范围。',
+      bodyEn: 'Beijing and Shanghai are about 1,072 km apart on a spherical Earth. The line keeps that distance as you move it. In the Terra infrared image from 17 October 2010, the cloud connected to the eyewall at brightness temperatures of 235 K or less covered about 640,000 square kilometres. A circle of that area is about 900 km across. The winds have a different reach.',
+    },
+    {
       label: '哪些是真的，哪些是示意',
       labelEn: 'What is real, what is illustrative',
-      body: '卫星云图加载前，画面先显示示意云层。云图里的云系轮廓和风眼大小取自 NASA 卫星在 2010 年 10 月 17 日的观测。模型根据红外亮温估算云顶高度，补出云里的细节。俯瞰时，眼墙附近的云转得快，外圈慢。低云和高云的速度差是示意。按鲇鱼近海面的峰值换算，俯瞰时眼墙低层的转动约加快了 25 倍。飞行路线由程序设计。进入风眼和切开台风时，程序用预先算好的光照和深度重建云墙，按你的视角实时绘制。剖面保留真实的高宽比例，简化了气流绕行的路线。',
-      bodyEn: 'The model draws clouds while the satellite map loads. Once available, the map shows the cloud pattern and eye size from NASA observations on 17 October 2010. The model estimates cloud heights from infrared temperatures and generates finer structure. From above, clouds near the eye turn faster than the outer bands. The speed difference with height is illustrative. The low eyewall turns about 25 times as fast as Megi’s peak surface wind would carry it. The flight path is simulated. In the eye and the cutaway, the model uses precomputed lighting and depth to draw the moving cloud wall from your viewpoint in real time. The cutaway keeps height to scale and simplifies how the air spirals.',
+      body: '地球上的云由 NASA EOSDIS GIBS 提供的同日 Terra 和 Aqua 影像拼成。两星白天都没拍到的地方用当晚红外图估计云量。远景放大了风眼，光照和云动为示意。近景卫星数据缺失时先显示模拟云。云图里的云系轮廓和风眼大小取自 NASA 卫星在 2010 年 10 月 17 日的观测。模型根据红外亮温估算云顶高度，补出云里的细节。俯瞰时，眼墙附近的云转得快，外圈慢。低云和高云的速度差是示意。按鲇鱼近海面的峰值换算，俯瞰时眼墙低层的转动约加快了 25 倍。飞行路线由程序设计。进入风眼和切开台风时，程序用预先算好的光照和深度重建云墙，按你的视角实时绘制。剖面保留真实的高宽比例，简化了气流绕行的路线。',
+      bodyEn: 'The globe combines Terra and Aqua images from NASA EOSDIS GIBS. Same-day night infrared data fill gaps in daytime coverage. The distant eye is enlarged. Lighting and motion are simulated. A model stands in if the close-up satellite map is unavailable. Once available, the map shows the cloud pattern and eye size from NASA observations on 17 October 2010. The model estimates cloud heights from infrared temperatures and generates finer structure. From above, clouds near the eye turn faster than the outer bands. The speed difference with height is illustrative. The low eyewall turns about 25 times as fast as Megi’s peak surface wind would carry it. The flight path is simulated. In the eye and the cutaway, the model uses precomputed lighting and depth to draw the moving cloud wall from your viewpoint in real time. The cutaway keeps height to scale and simplifies how the air spirals.',
     },
     {
       label: '为什么先看见闪电，后听见雷声？',
