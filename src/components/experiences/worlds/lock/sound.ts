@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
 import { FLAT, PITCH, SLOPE, STATIONS, TIP_RADIUS, TRAVEL } from './model'
 
@@ -199,6 +200,7 @@ export class Sound {
     this.hit(heavy ? 'stop' : 'pin', i)
   }
   hit(what: 'pin' | 'wall' | 'latch' | 'stop' | 'wood' | 'file', i = 0, delay = 0) {
+    if (what === 'pin' || what === 'latch') haptic(what === 'pin' ? 'tick' : 'thud')
     const c = this.ctx
     if (!c || this.quiet || c.state === 'closed') return
     const heavy = what !== 'pin' && what !== 'wall'
