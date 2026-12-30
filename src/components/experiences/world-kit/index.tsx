@@ -11,6 +11,7 @@ import { useId, type ReactNode } from 'react'
 import { CaretLeft, CaretRight, Pause, Play, X, type Icon } from '@phosphor-icons/react'
 
 import type { ExperienceControls } from '~/components/ExperienceShell'
+import { touchWords } from '~/lib/app-bridge'
 import { useRegisterExperienceCapabilities } from '../ExperienceCapabilities'
 import { Action, Slider, WorldTitle } from '../world-ui'
 import './world-kit.css'
@@ -92,7 +93,7 @@ export function Tool({ icon: Glyph, label, pressed, onClick }: { icon: Icon; lab
 
 /** How to move, bottom left, for example 拖动旋转 · 滚轮缩放. */
 export function Hint({ children }: Overlay) {
-  return <p className="wk-hint" data-experience-overlay="true">{children}</p>
+  return <p className="wk-hint" data-experience-overlay="true">{typeof children === 'string' ? touchWords(children) : children}</p>
 }
 
 /** Explains the one thing the visitor picked. */

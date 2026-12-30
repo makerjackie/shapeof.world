@@ -72,7 +72,7 @@ export default defineConfig(({ command }) => ({
     // restarts this server every time another session edits a file. Only this
     // checkout's own .claude/ is ignored: a server started inside a worktree
     // (whose path itself contains .claude/) must still watch its own files.
-    watch: { ignored: ['**/.local/**', '**/.scratch/**', '**/private/**', '**/films/**', isOwnClaudeDir] },
+    watch: { ignored: ['**/.local/**', '**/.scratch/**', '**/private/**', '**/films/**', '**/apps/mobile/**', isOwnClaudeDir] },
   },
   experimental: { renderBuiltUrl: builtUrl },
   resolve: {

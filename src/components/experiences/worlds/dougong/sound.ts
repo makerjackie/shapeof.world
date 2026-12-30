@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
 import { knock, lastJoint } from './knock'
 import { landings } from './model'
@@ -125,14 +126,15 @@ export class WoodSound {
 		}
 	}
 	seat(before: number, after: number) {
-		const ctx = this.ctx
-		if (!ctx) return
 		const hits = landings(before, after)
-		if (!hits.length || (ctx.currentTime - this.last < 0.023 && after > 0)) return
-		this.last = ctx.currentTime
+		if (!hits.length) return
+		const now = this.ctx?.currentTime ?? Infinity
+		if (now - this.last < 0.023 && after > 0) return
+		if (this.ctx) this.last = now
 		this.hit(hits.at(-1)!)
 	}
 	hit(level: Impact, volume = 1) {
+		if (level !== 'clapper') haptic(level === 'last' ? 'thud' : 'tap', volume)
 		const ctx = this.ctx
 		if (
 			!ctx ||

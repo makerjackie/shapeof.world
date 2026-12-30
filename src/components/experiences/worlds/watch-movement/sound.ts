@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { haptic } from '~/lib/app-bridge'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused, subscribeWorldPlayback } from '~/lib/world-playback'
 import { impacts, strike, type Voice } from './impacts'
@@ -79,7 +80,9 @@ export class Ticker {
   /** Consecutive teeth for winding. For deliberately sped-up demonstrations
    * count a readable set of divisions over the motion rather than 8 × 43,200 ticks. */
   demo(act: Act, from: number, to: number, dt: number) {
-    if (!this.context || !act.to && !act.from) return
+    if (!act.to && !act.from) return
+    if (act.t === 1) haptic('tap')
+    if (!this.context) return
     const { kind } = act, now = this.context.currentTime
     const teeth = kind === 'wind' ? 80 * SPRING_TURNS : kind === 'open' ? 16
       : kind === 'run' ? (act.to < 100 ? 60 : 120) / act.to : 164 / Math.max(.01, act.from - act.to)
@@ -93,6 +96,7 @@ export class Ticker {
   }
 
   handle(kind: 'ratchet' | 'set' | 'seat', high = false) {
+    haptic(kind === 'seat' ? 'tap' : 'tick', .7)
     const c = this.context
     if (!c || c.currentTime - this.last < .026) return
     this.last = c.currentTime
