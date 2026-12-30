@@ -27,10 +27,9 @@ import {
 import { contactHeight } from './peach'
 import { restore, share } from './settings'
 import { Reaction } from './trial'
-
-const rows = JSON.parse(readFileSync('scripts/flybody/circuit.json', 'utf8')) as { ids: number[]; weights: number[]; side: string }[]
 import { makeWake, reversal, stroke } from './wake'
 
+const rows = JSON.parse(readFileSync('scripts/flybody/circuit.json', 'utf8')) as { ids: number[]; weights: number[]; side: string }[]
 const packed = (name: string) => readFileSync(new URL('./art/' + name, import.meta.url))
 const data = (name: string) => new Uint8Array(gunzipSync(packed(name + '.bin')))
 
