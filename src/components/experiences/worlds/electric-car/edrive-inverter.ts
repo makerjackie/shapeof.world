@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {Machining, alloy, amber, bright, copper, group, pbr, shadow, steel, type Point} from './edrive-geometry'
+import {Machining, alloy, amber, bright, copper, group, milled, pbr, shadow, steel, type Point} from './edrive-geometry'
 import {electricalPhase, phaseCurrent, PHASE_COLORS, type DrivePose} from './edrive-kinematics'
 import {tracer} from './fabrication'
 
-const graphite = 0x1b2532, pcb = 0x0b443c, terminal = 0xb26632
+const graphite = 0x1b2532, pcb = 0x214261, terminal = 0xb26632
 const half = Math.PI/2
 const socketZ = [-68,20,108]
 
@@ -49,13 +49,13 @@ function basePlate(parent: T.Group) {
 		cast.pipe([[1498,425,z],[1530,420,z],[1544,337,z],[1555,299,z],[1589,294,z]],11,i ? steel : 0x1d3440)
 		cast.add(new T.CylinderGeometry(15,15,22,12),bright,1570,297,z,half)
 	}
-	cast.mount(parent,'Liquid-cooled aluminium base and gland seals',pbr(.57,.36))
+	cast.mount(parent,'Liquid-cooled aluminium base and gland seals',milled(.68,.356))
 }
 
 function cover(parent:T.Group) {
 	const lid = new Machining()
 	lid.add(new RoundedBoxGeometry(369,11,406,1,5),alloy,0,6,197)
-	lid.add(new RoundedBoxGeometry(338,10,375,1,4),0x879baa,0,13,197)
+	lid.add(new RoundedBoxGeometry(338,10,375,1,4),0x929899,0,13,197)
 	for (let i=0; i<15; i++) {
 		const x = (i-7)*21
 		const length = i>4 && i<10 ? 207 : 335
@@ -91,7 +91,7 @@ function cover(parent:T.Group) {
 	badge([[0,-49],[-53,38],[53,38]],19,shadow)
 	badge([[0,-40],[-44,33],[44,33]],19.35,0xffb421)
 	badge([[2,-24],[-9,3],[2,3],[-5,26],[14,-4],[3,-4],[11,-24]],19.7,shadow)
-	const finish=pbr()
+	const finish=milled(.69,.315)
 	const panel = lid.mount(parent,'Lift-off inverter lid',finish)
 	panel.position.set(1322.5,509,-148)
 	return {panel,finish}
@@ -128,7 +128,7 @@ function driverBoard(board: Machining) {
 	board.box(1322,481,201,316,4,62,pcb)
 	for (let i=0;i<15;i++) {
 		const x=1174+21*i
-		board.box(x,484,201,1,.7,45,0x9cb996)
+		board.box(x,484,201,1,.7,45,0xb99d7f)
 		for(const z of [181,222]) {
 			board.box(x,485,z,15,5,6,steel)
 			board.box(x,486,z,10,6,6,0xd9bd90)
@@ -192,7 +192,7 @@ function phaseLead(parent:T.Group, shell:Machining, z:number, leg:number) {
 	shell.add(new T.CylinderGeometry(15,15,7,12),shadow,1638,474,z,0,0,.73)
 	shell.add(new T.CylinderGeometry(16,16,13,12),shadow,1646,464,z,0,0,.73)
 	const tint=new T.Color(PHASE_COLORS[leg])
-	const pulse=tracer(path,13.25,tint.getHex(),1.3)
+	const pulse=tracer(path,14.1,tint.getHex(),1.3)
 	parent.add(pulse.mesh)
 	const pads = new Machining()
 	// One phase indicator on the output lug, distinct from the switches.
@@ -229,7 +229,7 @@ export function inverter(parent: T.Group) {
 	cables.mount(part,'Three motor leads',pbr(.17,.46))
 	const internal=board.mount(part,'DC link, three half bridges and gate drivers',pbr(.41,.34))
 	return ({motorAngle, torque, open, field, recovery=0}: DrivePose) => {
-		finish.emissive.setRGB(.017*recovery,.204*recovery,.135*recovery)
+		finish.color.setRGB(1-.85*recovery,1-.49*recovery,1)
 		const a=T.MathUtils.smoothstep(open,0,.32)
 		const b=T.MathUtils.smoothstep(open,.16,1)
 		lid.position.y=509+41*a

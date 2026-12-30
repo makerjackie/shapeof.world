@@ -38,8 +38,7 @@ function parts(s:Visit) {
     hatch:id==='cargo'?1:0,
     spread:id==='layers'?open:id==='brake'&&s.skin!==0?1:0,
     station:id==='plug'?1:0,
-    booth:id==='car'||id==='whole'||id==='layers'?1:0,
-    outside:s.downhill||['car','front','rear','whole'].includes(id)?1:moving? .48:0,
+    road:moving&&!s.downhill?1:0,
     inside:within(id)?1:0,
     heat:id==='heat'?1:0,
     temperatureMap:id==='heat'?open:0,
@@ -66,6 +65,7 @@ export class Showroom {
   private wheels=createWheels()
   private charger?:ReturnType<typeof createCharger>
   private auxiliary=false
+  private preparedDrive=false
   private vehiclePlane = new T.Plane(new T.Vector3(0,0,-1),2)
   private pose:Pose
   private ray=new T.Raycaster()
@@ -77,7 +77,6 @@ export class Showroom {
   private last=0
   private untilRead=0
   private plugReading=-1
-  private refresh=1/60
   private waitingRead=false
   private time=0
   private gone=false
@@ -118,18 +117,16 @@ export class Showroom {
   constructor(private canvas:HTMLCanvasElement,private host:HTMLDivElement,
     private pins:HTMLDivElement,private visit:()=>Visit,private sound:ReturnType<typeof useCarSound>,calm:boolean,
     asset:T.Group,private platform:ReturnType<typeof createPlatform>,private drive:ReturnType<typeof createDrive>) {
-    const sedan=prepareSedan(asset)
-    this.clipCar=halfRanges(sedan)
-    this.shell=createShell(sedan)
-    this.cabin=createCabin(sedan)
     this.page=host.closest('.experience-page')
     this.calm=calm
     this.small=matchMedia('(pointer: coarse)').matches||Math.min(innerWidth,innerHeight)<580
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
-    this.renderer.toneMapping=T.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure=.908
     this.renderer.localClippingEnabled=true
     this.studio=createStudio(this.renderer,this.scene,this.small)
+    const sedan=prepareSedan(asset,this.studio)
+    this.clipCar=halfRanges(sedan)
+    this.shell=createShell(sedan)
+    this.cabin=createCabin(sedan)
     this.pose=parts(visit())
     this.previousCases=Math.floor(visit().loading)
     this.rig.add(this.shell.root,this.wheels.root,this.cabin.root,platform.root,drive.root)
@@ -214,7 +211,7 @@ export class Showroom {
       if(a===b)continue
       const rate=this.userDrag?23:(speeds[k]??5.15)
       const u=this.calm||s.downhill&&k==='incline'||Math.abs(a-b)<.001?b:T.MathUtils.damp(a,b,rate,dt)
-      if(k!=='outside'&&k!=='energy'&&k!=='incline') speed=Math.max(speed,Math.abs(u-a)/(dt||1))
+      if(k!=='road'&&k!=='energy'&&k!=='incline') speed=Math.max(speed,Math.abs(u-a)/(dt||1))
       p[k]=u
       this.dirty=true
     }
@@ -231,7 +228,7 @@ export class Showroom {
     // outboard seat. A second cut removes the remaining half of the body.
     this.vehiclePlane.normal.z=-side
     this.vehiclePlane.constant=clipOffset(p.slice)
-    this.clipCar(this.vehiclePlane.constant<=0?side:0)
+    this.clipCar(side,this.vehiclePlane.constant)
     shell.position.y=LAYER_LIFT.body*lift+4.73*p.off
     room.position.y=LAYER_LIFT.cabin*lift+3.68*p.off
     this.shell.update(Math.min(1,c.brake*4),Math.max(p.station,fade(s.lead,0,.335)),p.hatch)
@@ -255,7 +252,9 @@ export class Showroom {
       if(this.charger.root.visible) this.charger.update(c,s.lead,this.time,p.slice>.21)
     }
     const prepare=s.id==='car'&&!this.host.hasAttribute('data-ready')
-    const instruments=prepare||lift>.001||p.off>.001||p.slice>.001||p.extract>.001
+    // Do not submit the whole skateboard while the cut is still outside
+    // the sill. This is especially costly with the pass behind the car.
+    const instruments=prepare||lift>.001||p.off>.001||this.vehiclePlane.constant<.962||p.extract>.001
     const base=this.platform
     base.root.position.y=-down*1.24
     base.root.visible=instruments&&down<.987
@@ -263,12 +262,26 @@ export class Showroom {
     base.section.root.visible=Math.abs(p.slice-SECTION)<.003&&p.off<.005&&p.layers<.005&&p.hatch<.005
     base.section.bag.visible=s.loading>=2
     if(base.root.visible) base.update(c,s.paused||prepare?0:dt,s.downhill?c.elapsed:this.time,p.pack,p.energy,p.heat,p.pack>.02,p.module,p.temperatureMap,recovery)
-    this.drive.root.visible=instruments
-    if(instruments) this.drive.update({
-      wheelAngle:s.angle,motorAngle:s.angle*9,torque:c.torque,power:c.dcKW,heat:clamp((c.motorC-35)/65),
-      split:p.split,open:p.inverter,cut:p.cut,field:p.field,
-      motorC:c.motorC,temperatureMap:p.temperatureMap,recovery,measureGap:s.id==='motor'&&s.detail,
-    })
+    // Looking across the road the rear drive stays behind the uncut
+    // floor pan until the knife reaches the outer wall of the tray.
+    this.drive.root.visible=instruments&&(!s.downhill||this.vehiclePlane.constant<=.716||lift>.001||p.off>.001)
+    if(this.drive.root.visible) {
+      const state={
+        wheelAngle:s.angle,motorAngle:s.angle*9,torque:c.torque,power:c.dcKW,heat:clamp((c.motorC-35)/65),
+        split:p.split,open:p.inverter,cut:p.cut,field:p.field,
+        motorC:c.motorC,temperatureMap:p.temperatureMap,recovery,measureGap:s.id==='motor'&&s.detail,
+      }
+      if(!this.preparedDrive&&((s.id==='frame'&&p.off>.99)||s.id==='pack'||s.id==='inverter')) {
+        // The winding colours and fading covers need different programs
+        // from the closed assembly. Link them ahead of the first cut.
+        this.preparedDrive=true
+        this.drive.update({...state,cut:.5})
+        this.renderer.compile(this.drive.root,this.director.eye,this.scene)
+        if(s.id==='frame')this.renderer.compile(this.platform.pack,this.director.eye,this.scene)
+      }
+      this.drive.update(state)
+    }
+    this.host.toggleAttribute('data-close-view',s.view.manual&&s.view.zoom<.87)
     this.director.update(s,dt,this.w,this.h,lift,this.calm,this.clean,this.revision,p.split,this.host.hasAttribute('data-inspect'))
   }
 
@@ -277,7 +290,7 @@ export class Showroom {
     try {
       const interval=this.last?clamp((stamp-this.last)/1000,.001,.25):0
       const dt=Math.min(.09,interval||1/60)
-      this.last=stamp;this.refresh=dt
+      this.last=stamp
       const s=this.visit(),key=s.id+this.revision+(s.downhill?'-pass':'')
       // Drop only the expensive picture. Input sampling, clocks, the pack
       // model and mechanical audio keep running on this same frame loop.
@@ -342,7 +355,7 @@ export class Showroom {
     } catch(e) { this.fail(e) }
   }
 
-  private draw(force=false) {
+  private draw() {
     const p=this.pose,s=this.visit()
     if(s.id==='car'&&!this.host.hasAttribute('data-ready')){
       // Submit the first layer's VAOs, shaders and instance buffers into
@@ -352,15 +365,15 @@ export class Showroom {
       for(const part of outside)part.visible=false
       this.renderer.setScissor(0,0,1,1)
       this.renderer.setScissorTest(true)
-      this.studio.render(this.director.eye,0,0,1,0,0,1,0,0,false,false,false,1)
+      this.studio.render(this.director.eye,0,p,0)
       this.renderer.setScissorTest(false)
       this.platform.root.visible=this.drive.root.visible=false
       for(const part of outside)part.visible=true
     }
-    this.studio.render(this.director.eye,this.rig.rotation.z,force?0:this.refresh,p.outside,s.travel,p.spread,
-      (1-p.off)*(1-p.layers)*(1-p.slice),s.car.brake,p.station,p.extract<.43&&p.inside<.67&&s.id!=='pack',force,s.downhill,p.booth)
+    this.studio.render(this.director.eye,this.rig.rotation.z,p,s.travel,s.downhill,s.car.brake)
     this.fine.show(this.renderer)
     if(!this.host.hasAttribute('data-ready')) this.host.setAttribute('data-ready','')
+    if(s.id==='launch'&&p.road>.94)this.studio.approach(this.director.eye)
   }
 
   resumeDetail() {
@@ -375,11 +388,24 @@ export class Showroom {
     // Sharing can park the frame immediately after an input event. Apply
     // pending wheel angles, colours and current direction without stepping.
     if(this.dirty)this.place(this.visit(),0)
-    this.draw(true)
-    const lens=this.director.eye.view
-    const x=lens?.enabled ? .5-lens.offsetX/lens.fullWidth : .5
-    const y=lens?.enabled ? .5-lens.offsetY/lens.fullHeight : .5
-    return compose?.(this.canvas,x,y) ?? this.canvas.toDataURL('image/jpeg',.94)
+    if(compose) {
+      this.draw()
+      const lens=this.director.eye.view
+      const x=lens?.enabled ? .5-lens.offsetX/lens.fullWidth : .5
+      const y=lens?.enabled ? .5-lens.offsetY/lens.fullHeight : .5
+      return compose(this.canvas,x,y) ?? this.canvas.toDataURL('image/jpeg',.94)
+    }
+    const s=this.visit(), renderer=this.renderer
+    const size=renderer.getSize(new T.Vector2()), ratio=renderer.getPixelRatio()
+    const w=1080, h=918
+    try {
+      renderer.setDrawingBufferSize(w,h,1)
+      this.studio.render(this.director.photo(s,w,h),this.rig.rotation.z,this.pose,s.travel,s.downhill,s.car.brake)
+      return this.canvas.toDataURL('image/jpeg',.94)
+    } finally {
+      renderer.setDrawingBufferSize(size.x,size.y,ratio)
+      this.draw()
+    }
   }
 
   private marks(s:Visit) {

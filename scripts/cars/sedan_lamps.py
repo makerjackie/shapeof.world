@@ -64,6 +64,9 @@ def press(part, d, outer, holes):
     ts = undercut()
     vs = seq(0, 0.876, 24) + [0.906, 0.937, 0.956, 0.974, 0.985, 0.994, 0.998]
     samples = [(u * s, v) for s in (1, -1) for u in ts[:-1] for v in vs]
+    if d < 0:
+        # Additional stations only on the tight roll above the projector.
+        samples += [(s * t, v) for s in (-1, 1) for t in seq(CUT, 0.998, 46) for v in seq(0.891, 0.996, 14)]
     trimmed(
         part, 'Paint', lambda u, v: end(d, u, v), ccw(outer), holes, samples, d > 0, lambda u, v: end_normal(d, u, v)
     )

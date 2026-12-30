@@ -5,6 +5,7 @@ import { Director } from './camera'
 import { resetHill, restoreHill } from './hill'
 import { recoveryLevel } from './edrive-kinematics'
 import { inverter } from './edrive-inverter'
+import { RECOVERY } from './fabrication'
 import { createPass, roadX } from './mountain-pass'
 import { createPlatform } from './platform'
 import { brakeLayers } from './sound'
@@ -50,21 +51,39 @@ describe('Electric car • downhill stage',()=>{
       director.update(s,0,small?390:1440,small?844:900,0,true,false,0)
       const trees=pass.root.getObjectByName('Fir stands') as T.InstancedMesh
       const total=trees.count
+      const land=(pass.root.getObjectByName('Ridges') as T.Mesh).geometry
+      const all=land.index!.count
+      expect(land.drawRange.count).toBe(all)
       function visible(travel:number) {
         pass.place(travel,pitch,director.eye)
         return {
+          tiles:land.index!.array.slice(0,land.drawRange.count),
           count:trees.count,
           pose:trees.instanceMatrix.array.slice(0,trees.count*16),
           color:trees.instanceColor!.array.slice(0,trees.count*3),
         }
       }
       const top=visible(0)
+      expect(top.tiles.length).toBeGreaterThan(0)
+      expect(top.tiles.length).toBeLessThan(all*.5)
       expect(top.count).toBeGreaterThan(0)
       expect(top.count).toBeLessThan(total*.5)
       expect(visible(HILL.from)).not.toEqual(top)
       expect(visible(0)).toEqual(top)
       pass.place(0,pitch)
       expect(trees.count).toBe(total)
+      expect(land.drawRange.count).toBe(all)
+    }
+  })
+
+  it('keeps the bumper clear of the 37 px hillside controls on tall phones',()=>{
+    const s=resetHill(start('brake')),camera=new Director()
+    for(const [w,h] of [[320,780],[360,800],[375,812],[390,844],[412,915],[430,932]]) {
+      camera.update(s,0,w,h,0,true,false,0)
+      // Furthest projected point of the v2 nose, rounded outwards in metres.
+      const bumper=new T.Vector3(-2.369,.558,.504).applyAxisAngle(vertical,pitch).project(camera.eye)
+      const room=.975*w-37-(bumper.x+1)*w/2
+      expect(room).toBeGreaterThan(8)
     }
   })
 
@@ -192,14 +211,18 @@ describe('Electric car • downhill stage',()=>{
       drive({motorAngle:s.motorAngle,wheelAngle:s.wheelAngle,power:s.dcKW,torque:s.torque,
         split:0,cut:0,open:0,field:0,heat:0,recovery})
       return {visible:trace.visible,level:trace.material.uniforms.strength.value,
-        shift:trace.material.uniforms.shift.value,light:lid.material.emissive.g}
+        shift:trace.material.uniforms.shift.value,blue:lid.material.color.b-lid.material.color.r}
     }
     const comparison=sample(a.peak.car)
+    expect(comparison.visible).toBe(true)
+    expect(trace.material.blending).toBe(T.NormalBlending)
+    expect(trace.material.uniforms.tint.value.getHex()).toBe(RECOVERY)
+    expect(trace.material.uniforms.reverse.value).toBe(-1)
     const restricted=sample(b.peak.car)
     expect(comparison.level).toBe(room.generator)
-    expect(comparison.light).toBeGreaterThan(restricted.light)
+    expect(comparison.blue).toBeGreaterThan(restricted.blue)
     expect(sample(a.last.car).visible).toBe(false)
-    expect(sample(full.peak.car).light).toBe(0)
+    expect(sample(full.peak.car).blue).toBe(0)
     expect(sample(a.peak.car)).toEqual(comparison)
   })
 })

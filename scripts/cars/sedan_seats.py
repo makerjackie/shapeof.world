@@ -285,7 +285,8 @@ def door_cards():
         for tag, j, k in [
             ('Panel', 0, 7),
             ('Leather', 7, 11),
-            ('Hide', 11, 14),
+            ('Hide', 11, 12),
+            ('Walnut', 12, 14),
             ('Panel', 14, 19),
             ('Leather', 19, 23),
             ('Panel', 23, 24),

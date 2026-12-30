@@ -118,21 +118,48 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
   }
   if(id==='plug'&& !tall&& !clean) {
     origin.set(1.16,.742,.77)
-    from.set(.09,.363,1)
-    height=short?3.04:2.97
-    centreY=short? .44:.422
+    from.set(.205,.375,1)
+    height=short?3.16:3.123
+    centreX=short?.667:.655
+    centreY=short?.44:.448
   }
   if(id==='plug'&&s.skin!==0) {
     from.set(-.32,.977,1)
     origin.set(.793,.542,.523)
-    width=6.1;height=3.81
+    width=6.18;height=3.93
+    if(!clean&&!tall)centreX=.638
   }
   if(id==='plug' && tall) {
     origin.set(2.012,.863,1.03);from.set(.16,.522,1); width=3.959;height=2.71;distance=5.82
   }
-  if(id==='pack'&&tall&&!close){from.set(.82,1,.43);width=2.662;height=2.591}
+  if(id==='pack'&&!tall&&!clean) {
+    // Look back towards the e-axle, leaving the front suspension below
+    // the caption. Stay on the same side of the case for the module lift.
+    if(close) {
+      from.set(-.823,.538,1)
+      height=.84
+      centreX=.646
+      centreY=.466
+    } else {
+      from.set(-.327,1.34,1)
+      width=4.84;height=2.72
+      if(short)height=2.813
+      centreY=short?.428:.438
+      centreX=.612
+    }
+  }
+  if(id==='pack'&&tall&&!close) {
+    from.set(.93,1,.336)
+    // Keep the nearest wheel and both crash bars above the lid slider.
+    width=3.28;height=3.45;distance=5.78
+    if(!clean) {
+      const tight=1-fade(h,640,743)
+      height+=tight*.268+.56*(1-fade(h,568,640))
+      centreX=.477;centreY=.483+.016*tight
+    }
+  }
   if(id==='plug'&&s.skin!==0&&tall) {
-    from.set(-.92,1.22,.761);origin.set(.579,.54,.66);width=6.287;height=5.37
+    from.set(-.92,1.22,.761);origin.set(.305,.54,.624);width=6.46;height=5.55
   }
   if(id==='inverter'&&!clean) {
     if(tall) {
@@ -142,13 +169,26 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
       distance=lerp(1.17,1.36,compact)+.264*small
       centreX=.545;centreY=.596-.014*small
     } else if(short) {
-      width=1.01;height=.941;distance=1.36;centreY=.488
+      // Aim across the half-shaft to keep its boot clear of the slider.
+      from.set(-.721,.766,.623)
+      width=1.01;height=.91;distance=1.36;centreY=.49
     } else {
-      width=1.01;height=.672;centreY=.491
+      from.set(-.778,.742,.629)
+      width=1.093;height=.81;centreX=.638;centreY=.527
     }
   }
-  if(id==='motor'&&!close&&!tall&&!short) {
-    width=.558;height=.423; distance=.796
+  if(id==='motor'&&!close&&!tall) {
+    from.set(.762,.302,1)
+    width=.602;height=.477;distance=.836
+    if(!clean)centreY=short?.527:.479
+    if(!clean&&short) {
+      from.set(.927,.448,1)
+      height=.522
+    }
+  }
+  if(id==='gears'&&!tall&&!clean) {
+    width=short?.86:.716;height=short?.62:.504
+    centreX=short?.577:.633
   }
   if(gap&&!view.manual) {
     // Glide along the lip of the rotor, where the four-millimetre model
@@ -166,7 +206,7 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
   }
   if (id==='motor'&&!close&&!clean) {
     if (tall) centreY=.54
-    else centreX+=.027
+    else centreX+=short?.028:.079
   }
   if(hero||far) {
     if(tall) {
@@ -184,9 +224,9 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
     // cut, brake inspection and exterior all keep the same screen direction.
     if(!clean) {
       centreX=tall?.46:short?.622:.616
-      centreY=tall?.486:short?.38:.444
+      centreY=tall?.486:short?.37:.444
       roomX=tall?.848:short?.512:.568
-      roomY=tall?.31:short?.395:.474
+      roomY=tall?.31:short?.382:.474
       if (tall && h < 768) {
         // A short phone still needs room for both rows above the vehicle
         // and a separate line of tools below it.
@@ -197,11 +237,18 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
         roomY=lerp(.19,.31,room)
       } else if(short && h < 385) {
         const room=fade(h,320,385)
-        roomY=lerp(.30,.395,room)
+        roomY=lerp(.30,.382,room)
       } else if (!tall && !short && h < 720) {
         const room=fade(h,510,720)
         centreY=lerp(.38,.444,room)
         roomY=lerp(.36,.474,room)
+      }
+      if(tall&&h>744&&!disc) {
+        // Tall phones put the 37 px tools beside the front bumper.
+        // Preserve the rear margin and leave 10 px ahead of the car.
+        const inset=Math.max(0,centreX+roomX*.5+47/w-.975)
+        centreX-=inset*.5
+        roomX-=inset
       }
     }
     if(disc) {
@@ -213,7 +260,7 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
     } else {
       const half=s.skin===1, tray=s.skin===2
       origin.set(-.05,tray?.365:half?.614:.774,0)
-      from.set(tray?-.32:half?-.41:-.535,tray?.756:half?.483:.167,-1)
+      from.set(tray?-.32:half?-.41:-.535,tray?.756:half?.471:.121,-1)
       width=tray?5.35:half?5.21:4.96
       height=tray?3.14:half?3.04:2.40
       distance=8.64
@@ -244,9 +291,9 @@ function compose(s:Visit,w:number,h:number,lift:number,auto:number,clean:boolean
     eye.z=id==='front'? .377:.125
     facing.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
     origin.copy(eye).addScaledVector(facing,-distance)
-    span=distance*(tall?2.39:id==='front'?1.492:1.535)
-    centreX=clean? .5:tall? .5:.619
-    centreY=clean? .5:tall? .524:id==='front'? .436:.452
+    span=distance*(tall?2.39:id==='front'?1.594:1.76)
+    centreX=clean?.5:tall?.5:id==='front'?.654:.633
+    centreY=clean?.5:tall?.508:id==='front'?.374:.441
   }
   const zoom=clamp(view.zoom,interior? .68:.275,interior?1.36:2.65)
   span*=zoom
@@ -319,6 +366,26 @@ export class Director {
     cam.far=s.downhill?356:185
     cam.setViewOffset(w,h,(.5-goal.centreX)*w,(.5-goal.centreY)*h,w,h)
     cam.updateMatrixWorld()
+  }
+  /** The share well is much squarer than either page layout. Keep the
+   * current orbit, zoom and perspective. Remove only the caption shift and
+   * leave room at the bottom where the site's card fades to its footer. */
+  photo(s:Visit,w:number,h:number) {
+    const eye=this.eye.clone()
+    const aspect=eye.aspect
+    const portrait=aspect<.9
+    const tallParts=['layers','pack','inverter','cargo'].includes(s.id)
+    const socket=s.id==='plug'&&!s.skin
+    const scale=portrait
+      ? Math.min(.75,aspect*(tallParts||socket?1.36:1.08))
+      : clamp(.68*aspect,.96,1.17)
+    // A narrow screen is aimed at the charging socket, far aft of the
+    // midpoint between the nose and the charging post.
+    const x=socket&&!s.view.manual?(portrait?.66:.546):.5
+    const y=portrait&&s.id==='pack'&&!s.detail?.355:portrait&&s.id==='inverter'?.485:.434
+    eye.fov=2*Math.atan(Math.tan(eye.fov*Math.PI/360)*scale)*180/Math.PI
+    eye.setViewOffset(w,h,(.5-x)*w,(.5-y)*h,w,h)
+    return eye
   }
   take(s:Visit,w:number,h:number,lift:number,clean:boolean,split=s.open) {
     if(!this.pose||s.view.manual) return
