@@ -1,4 +1,7 @@
+import { BallRender } from './ball-render'
+import type { Cast } from './balls'
 import { Objects } from './objects'
+import { Stand } from './stand'
 import { COUNT, SkyMap } from './model'
 import { frame, type Frame, type Pose } from './projection'
 import { fullscreen, worlds } from './rays'
@@ -45,10 +48,13 @@ export function program(gl: GL, vertex: string, fragment: string) {
     gl.uniform4f(uniform('camera'), view.f, view.r, view.l, time)
     gl.uniform3f(uniform('bearing'), Math.sin(view.angle), Math.cos(view.angle), view.yaw)
     gl.uniform4fv(uniform('flatDoor'), view.flat)
+    gl.uniform4f(uniform('metric'), view.size, view.a, view.M, view.open)
+    gl.uniform3f(uniform('rotateView'), Math.cos(view.turn * Math.PI), Math.sin(view.turn * Math.PI), +view.reverse)
     gl.uniform1i(uniform('courtMap'), 0)
     gl.uniform1i(uniform('passMap'), 1)
     gl.uniform1i(uniform('rayMap'), 2)
     gl.uniform1i(uniform('grain'), 3)
+    gl.uniform1i(uniform('shadeMap'), 5)
   }
   return { prepare, uniform, dispose: () => gl.deleteProgram(p) }
 }
@@ -74,8 +80,12 @@ async function load(url: string) {
 export class Stage {
   private readonly gl: GL
   private readonly objects: Objects
+  private readonly stand: Stand
+  private readonly balls: BallRender
+  private marks = ''
   private readonly scene: ReturnType<typeof program>
   private readonly map = new SkyMap()
+  private readonly outward = new SkyMap()
   private textures: (WebGLTexture | null)[] = []
   private disposed = false
   private ratio = 1
@@ -94,12 +104,14 @@ export class Stage {
     this.gl = gl
     this.scene = program(gl, fullscreen, worlds)
     this.objects = new Objects(gl, program)
+    this.stand = new Stand(gl, program)
+    this.balls = new BallRender(gl, program)
     this.ready = Promise.all([
       this.panorama([garden0, garden1, garden2, garden3], 0),
       this.panorama([pass0, pass1, pass2, pass3], 1),
     ]).then(() => {})
     this.textures.push(texture(gl, 2, gl.NEAREST, gl.CLAMP_TO_EDGE))
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, COUNT, 2)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, COUNT, 4)
     this.textures.push(texture(gl, 3, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT))
     const noise = new Uint8Array(256 * 256 * 4)
     let seed = 719
@@ -157,8 +169,7 @@ export class Stage {
   // During a drag draw straight to the screen with no intermediate pass.
   private paintWorld(pose: Pose) {
     const { gl, last, scene } = this
-    const still = last && last.travel === pose.travel && last.yaw === pose.yaw
-      && last.compare === pose.compare && last.centre === pose.centre
+    const still = last && (Object.keys(last) as (keyof Pose)[]).every(key => last[key] === pose[key])
     this.steady = still ? this.steady + 1 : 0
     if (!still) this.last = { ...pose }
     if (this.steady === 4) {
@@ -188,20 +199,37 @@ export class Stage {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
-  draw(pose: Pose, time: number) {
+  draw(pose: Pose, time: number, cast?: Cast) {
     const { gl, canvas } = this
     const view = frame(canvas.clientWidth, canvas.clientHeight, pose)
     const { cx, cy, f, flat } = view
     const device = { ...view, width: canvas.width, height: canvas.height, cx: cx * this.ratio, cy: cy * this.ratio, f: f * this.ratio,
       flat: flat.map((n, i) => i < 3 ? n * this.ratio : n) }
-    if (this.map.update(view.l)) {
+    if (this.map.update(view.l, view.a, view.M)) {
       gl.activeTexture(gl.TEXTURE2)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COUNT, 2, gl.RED, gl.FLOAT, this.map.data)
     }
+    if (view.reverse && Math.abs(view.turn) < 1 && this.outward.update(-view.l, view.a, view.M)) {
+      gl.activeTexture(gl.TEXTURE2)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 2, COUNT, 2, gl.RED, gl.FLOAT, this.outward.data)
+    }
+    this.objects.castSun(device, time)
     this.scene.prepare(device, time)
+    gl.uniform2fv(this.scene.uniform('grazing'), this.map.grazing)
+    const snow = cast?.snow ?? [], wet = cast?.wet ?? []
+    const key = snow.join() + '/' + wet.join()
+    if (this.marks !== key) {
+      this.last = undefined
+      this.marks = key
+      gl.uniform2i(this.scene.uniform('marks'), snow.length / 4, wet.length / 4)
+      if (snow.length) gl.uniform4fv(this.scene.uniform('hollows'), snow)
+      if (wet.length) gl.uniform4fv(this.scene.uniform('melt'), wet)
+    }
     gl.disable(gl.DEPTH_TEST)
     this.paintWorld(pose)
     this.objects.draw(device,time)
+    this.stand.draw(device,time)
+    if (cast) this.balls.draw(device,time,cast)
     return view.fraction
   }
 
@@ -210,6 +238,8 @@ export class Stage {
     this.releaseBackdrop()
     this.scene.dispose()
     this.objects.dispose()
+    this.stand.dispose()
+    this.balls.dispose()
     for (const tex of this.textures) this.gl.deleteTexture(tex)
   }
 }

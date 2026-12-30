@@ -1,119 +1,129 @@
 import { getSiteBgmController } from '~/lib/site-bgm'
+import { finished } from './journey'
+import { smooth } from './projection'
 import { DRIPS } from './weather'
+import brick from './sound/brick.m4a?url'
+import cicada from './sound/cicada.m4a?url'
+import close from './sound/close.m4a?url'
+import cloth from './sound/cloth.m4a?url'
+import drops from './sound/drops.m4a?url'
+import eaves from './sound/eaves.m4a?url'
+import snow from './sound/snow.m4a?url'
+import thaw from './sound/thaw.m4a?url'
+import wind from './sound/wind.m4a?url'
 
+const clips = { brick, cicada, close, cloth, drops, eaves, snow, thaw, wind }
+type Name = keyof typeof clips
+export type Effect = 'brick' | 'snow' | 'thaw' | 'close'
 const random = (min: number, max: number) => min + Math.random() * (max - min)
 
-// All the sound is made here. No recording, music, or periodic wind envelope.
 function build(c: AudioContext) {
-  const master = c.createGain()
-  const court = c.createGain(), pass = c.createGain()
-  const guard = c.createDynamicsCompressor()
-  guard.threshold.value = -16
-  guard.ratio.value = 6
+  const master = c.createGain(), limiter = c.createDynamicsCompressor()
+  limiter.threshold.value = -12
+  limiter.ratio.value = 6
   master.gain.value = 0
-  court.connect(master)
-  pass.connect(master)
-  master.connect(guard).connect(c.destination)
-
-  const noise = c.createBuffer(2, c.sampleRate * 3, c.sampleRate)
-  for (let i = 0; i < 2; i++) {
-    const data = noise.getChannelData(i)
-    for (let j = 0; j < data.length; j++) data[j] = Math.random() * 2 - 1
+  master.connect(limiter).connect(c.destination)
+  function bus() {
+    const node = c.createGain()
+    node.gain.value = 0
+    node.connect(master)
+    return node
   }
-  function band(bus: AudioNode, hz: number, q: number, gain: number, rate = 1, length = 0) {
-    const src = c.createBufferSource(), filter = c.createBiquadFilter(), g = c.createGain()
-    src.buffer = noise
-    src.loop = !length
-    src.playbackRate.value = rate
-    filter.type = 'bandpass'
-    filter.frequency.value = hz
-    filter.Q.value = q
-    g.gain.value = gain
-    src.connect(filter).connect(g).connect(bus)
-    src.start(c.currentTime, random(0, 2))
-    if (length) src.stop(c.currentTime + length)
-    return { hz: filter.frequency, level: g.gain }
+  const yard = bus(), mountain = bus(), water = bus(), action = bus()
+  const pending = new AbortController()
+  const ready = new Map<Name, Promise<AudioBuffer | null>>()
+  const loops = new Map<Name, AudioBufferSourceNode>()
+  const eaveLevel = c.createGain()
+  eaveLevel.connect(yard)
+  const loop = (name: Name, out: GainNode, level: number) => {
+    void ready.get(name)?.then(buffer => {
+      if (!buffer || pending.signal.aborted) return
+      const source = c.createBufferSource(), volume = c.createGain()
+      source.buffer = buffer
+      source.loop = true
+      volume.gain.value = level
+      source.connect(volume).connect(out)
+      source.start(0, random(0, buffer.duration))
+      loops.set(name, source)
+    })
+  }
+  for (const name of Object.keys(clips) as Name[]) {
+    const decoded = fetch(clips[name], { signal: pending.signal }).then(r => r.arrayBuffer())
+      .then(bytes => c.decodeAudioData(bytes)).catch(() => null)
+    ready.set(name, decoded)
+  }
+  loop('eaves', eaveLevel, .49)
+  loop('cicada', yard, .037)
+  loop('wind', mountain, .22)
+  loop('cloth', mountain, .423)
+
+  function play(name: Name, out: GainNode, gain: number, pan: number, rate: number, offset = 0, length = 0) {
+    const queued = c.currentTime
+    void ready.get(name)?.then(buffer => {
+      if (!buffer || pending.signal.aborted || c.state === 'suspended' || c.currentTime - queued > .27) return
+      const voice = c.createBufferSource(), volume = c.createGain(), stereo = c.createStereoPanner()
+      volume.gain.value = gain
+      stereo.pan.value = Math.max(-.93, Math.min(.93, pan))
+      voice.buffer = buffer
+      voice.playbackRate.value = rate
+      voice.connect(volume).connect(stereo).connect(out)
+      voice.start(c.currentTime, offset, length || buffer.duration)
+    })
   }
 
-  // Filtered splashes and the short, upward chirp of an entrained bubble.
-  function drop(x: number) {
-    const t = c.currentTime
-    const pan = c.createStereoPanner()
-    pan.pan.value = x * .21
-    pan.connect(court)
-    const splash = band(pan, random(2200, 3700), .8, 0, 1, .09)
-    splash.level.linearRampToValueAtTime(random(.043, .109), t + .002)
-    splash.level.exponentialRampToValueAtTime(.0001, t + .06)
-    const tone = c.createOscillator(), tap = c.createGain()
-    const pitch = random(597, 1275)
-    tone.frequency.setValueAtTime(pitch, t)
-    tone.frequency.exponentialRampToValueAtTime(pitch * random(1.29, 1.82), t + .052)
-    tap.gain.setValueAtTime(0, t)
-    tap.gain.linearRampToValueAtTime(random(.031, .067), t + .004)
-    tap.gain.exponentialRampToValueAtTime(.0001, t + random(.052, .116))
-    tone.connect(tap).connect(pan)
-    tone.start(t)
-    tone.stop(t + .12)
-  }
-
-  // The short clicks within each distant cicada call merge into a rasp.
-  const insects = c.createGain()
-  insects.connect(court)
-  band(insects, 4210, 13, .043)
-  band(insects, 5360, 33, .036, .88)
-  const pulse = c.createOscillator(), depth = c.createGain()
-  pulse.frequency.value = 83
-  depth.gain.value = .24
-  pulse.connect(depth).connect(insects.gain)
-  insects.gain.value = .34
-  pulse.start()
-  band(court, 486, .61, .096, .84)
-  const hollow = band(pass, 139, .67, .528, .92)
-  const air = band(pass, 491, .68, .147, 1.17)
-  const tip = band(pass, 1817, .53, .049, 1.32)
-  let gust = 0, insect = 0, cloth = 0
-  function vary() {
-    if (c.state !== 'running') return
-    const t = c.currentTime
-    if (t >= insect) {
-      pulse.frequency.setTargetAtTime(random(68, 96), t, random(.2, .54))
-      insects.gain.setTargetAtTime(random(.27, 1), t, .38)
-      insect = t + random(.4, 3.8)
+  let index = 0, drip = 0, last = -1, end = -1, lastTime = -1, nextGust = 0
+  function hit(name: Effect, weight: number, pan: number) {
+    if (name === 'snow') {
+      const at = c.currentTime
+      eaveLevel.gain.cancelScheduledValues(at)
+      eaveLevel.gain.setTargetAtTime(.39, at,.016)
+      eaveLevel.gain.setTargetAtTime(1, at+.146,.22)
+      play(name,action,.654*Math.sqrt(weight),pan,random(.94,1.04),index++%3*.48,.48)
     }
-    if (t >= gust) {
-      const wind = Math.random()
-      hollow.hz.setTargetAtTime(85 + wind * 95, t, random(.65, 2.4))
-      air.level.setTargetAtTime(random(.105, .18), t, random(.27, 1.9))
-      tip.hz.setTargetAtTime(random(970, 2400), t, random(.13, .89))
-      tip.level.setTargetAtTime(.027 + .034 * wind, t, .42)
-      gust = t + random(.29, 2.74)
-    }
-    if (t >= cloth) {
-      const flap = band(pass, random(401, 1186), .97, .0001, 1, .36)
-      for (let k = 0; k < 3; k++) {
-        const when = t + .094 * k
-        flap.level.linearRampToValueAtTime(random(.086, .182), when + .012)
-        flap.level.exponentialRampToValueAtTime(.0001, when + .09)
+    if (name === 'brick') play(name, action, .41 * weight, pan, random(.92, 1.05), index++ % 2 * .55, .55)
+    if (name === 'thaw') play(name, action, .23 * weight, pan, random(.94, 1.07))
+    if (name === 'close') play(name, master, .35, 0, 1)
+  }
+
+  function mix(area: number, time: number, ending: number) {
+    const now = c.currentTime
+    if (last !== area || end !== ending) {
+      if (end >= 0 && end < 1.94 && ending >= 1.94 && ending < 2.18) {
+        play('drops',water,.174,-.34,.96,0,.87)
       }
-      cloth = t + random(.42, 2.96)
-    }
-  }
-  const timer = window.setInterval(vary, 95)
-  let last = -1, lastTime = -1
-  function mix(area: number, time: number) {
-    if (last !== area) {
       last = area
-      court.gain.setTargetAtTime(Math.sqrt(1 - area), c.currentTime, .055)
-      pass.gain.setTargetAtTime(area, c.currentTime, .055)
+      end = ending
+      const near = Math.sqrt(1 - area)
+      const quiet = 1 - smooth(.12, 1.34, ending)
+      yard.gain.setTargetAtTime(near * quiet, now, .059)
+      mountain.gain.setTargetAtTime(area * quiet, now, .069)
+      action.gain.setTargetAtTime(quiet, now, .06)
+      water.gain.setTargetAtTime(near * (1 - smooth(2.56, 3.21, ending)), now, .056)
     }
-    if (area < .99 && lastTime >= 0 && time - lastTime < .2 && c.state === 'running') {
+    if (area < .99 && lastTime >= 0 && time - lastTime < .2 && ending < 1.24 && c.state === 'running') {
       for (const [x, , rate, phase] of DRIPS) {
-        if (Math.floor(time * rate + phase) > Math.floor(lastTime * rate + phase)) drop(x)
+        if (Math.floor(time * rate + phase) > Math.floor(lastTime * rate + phase)) {
+          play('drops', water, random(.115, .176), x * .205, random(.86, 1.13), drip++ % 2 * .87, .87)
+        }
       }
+    }
+    if (ending >= 3.48) {
+      water.gain.value = 0
+      yard.gain.value = 0
+      mountain.gain.value = 0
+      action.gain.value = 0
+    }
+    if (now >= nextGust && c.state === 'running') {
+      // Long, irregular recordings run freely. Vary their speeds independently
+      // so the same flick of cloth never marks the start of each gust.
+      loops.get('eaves')?.playbackRate.setTargetAtTime(random(.966, 1.071), now, .73)
+      loops.get('cloth')?.playbackRate.setTargetAtTime(random(.86, 1.23), now, random(.19, .72))
+      loops.get('wind')?.playbackRate.setTargetAtTime(random(.93, 1.048), now, random(.6, 1.75))
+      nextGust = now + random(.46, 4.3)
     }
     lastTime = time
   }
-  return { mix, master, dispose: () => window.clearInterval(timer) }
+  return { mix, hit, master, dispose: () => pending.abort() }
 }
 
 /** The same speaker control owns both places. Wait for a gesture before
@@ -121,21 +131,25 @@ function build(c: AudioContext) {
 export function ambience() {
   const site = getSiteBgmController()
   let c: AudioContext | undefined, sound: ReturnType<typeof build> | undefined
-  let area = 0, time = 0, unlocked = false, sleep = 0
-  const mix = (next: number, now: number) => {
+  let area = 0, time = 0, end = 0, unlocked = false, sleep = 0
+  const mix = (next: number, now: number, ending = 0) => {
+    const changed = (end >= finished) !== (ending >= finished)
+    end = ending
     area = next
     time = now
-    sound?.mix(area, time)
+    sound?.mix(area, time, end)
+    // Stop the loop sources' audio clock along with the final still frame.
+    if (changed) sync()
   }
   const sync = () => {
     if (site.isActive()) site.yieldPlayback()
-    const silent = site.isMuted() || document.hidden
+    const silent = site.isMuted() || document.hidden || end >= finished
     if (!unlocked || !window.AudioContext) return
     if (!silent && !c) {
       try {
         c = new AudioContext()
         sound = build(c)
-        sound.mix(area, time)
+        sound.mix(area, time, end)
       } catch { return }
     }
     if (!c || !sound) return
@@ -150,12 +164,17 @@ export function ambience() {
   const unsubscribe = site.subscribe(sync)
   sync()
   document.addEventListener('visibilitychange', sync)
-  window.addEventListener('pointerup', wake)
+  window.addEventListener('pointerdown', wake, true)
+  window.addEventListener('pointerup', wake, true)
   window.addEventListener('keydown', wake)
-  return { mix, dispose() {
+  function hit(name: Effect, weight = 1, pan = 0) {
+    if (!site.isMuted() && !document.hidden) sound?.hit(name, weight, pan)
+  }
+  return { mix, hit, dispose() {
     unsubscribe()
     document.removeEventListener('visibilitychange', sync)
-    window.removeEventListener('pointerup', wake)
+    window.removeEventListener('pointerdown', wake, true)
+    window.removeEventListener('pointerup', wake, true)
     window.removeEventListener('keydown', wake)
     window.clearTimeout(sleep)
     sound?.dispose()

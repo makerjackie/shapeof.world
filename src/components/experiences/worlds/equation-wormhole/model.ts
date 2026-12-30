@@ -17,17 +17,20 @@ export function radius(l: number, { rho, a, M }: Metric = MOUTH) {
 }
 
 /** Exterior turning point r(ℓ) = b. Rays with b < ρ have none. */
-function startOfArc(b: number, m: Metric) {
+export function startOfArc(b: number, m: Metric) {
   if (b <= m.rho) return m.a
   if (!m.M) return Math.sqrt(b * b - m.rho * m.rho)
-  let lo = m.a, hi = m.a + b + m.M
-  while (radius(hi, m) < b) hi *= 2
-  for (let i = 0; i < 49; i++) {
-    const mid = (lo + hi) / 2
-    if (radius(mid, m) < b) lo = mid
-    else hi = mid
+  // Invert y = x atan x − log(1+x²)/2. The derivative is atan x.
+  // Start with the small-x expansion. Convexity puts the first Newton
+  // update on the upper side of the root, then it converges from above.
+  const y = (b - m.rho) / m.M
+  let x = Math.sqrt(2*y)
+  for (let i = 0; i < 7; i++) {
+    const next = (y + .5*Math.log1p(x*x)) / Math.atan(x)
+    if (next === x) break
+    x = next
   }
-  return (lo + hi) / 2
+  return m.a + x * m.M / k
 }
 
 // Gauss–Legendre nodes and weights on [0,1]. No sample falls on the turning point.
@@ -91,27 +94,108 @@ export function trace(l: number, theta: number, m: Metric = MOUTH) {
 // Two independent rows. A hardware filter must never interpolate across b = ρ.
 // The outer row goes out to b = ρ + RANGE. Concentrate samples quadratically
 // on either side of the critical curve where an image can wrap many times.
-export const RANGE = 3
+export const RANGE = 5
 export const COUNT = 768
 
 export class SkyMap {
   readonly data = new Float32Array(COUNT * 2)
-  private rays = Array.from(this.data, (_, i) => {
+  private readonly rays = Array.from(this.data, (_, i) => {
     const f = (i % COUNT + .125) / (COUNT - .875)
-    const b = i < COUNT ? 1 - f ** 2 : 1 + RANGE * f ** 2
-    const min = startOfArc(b, MOUTH)
-    return { b, min, far: arc(b, 0, 1, min, MOUTH) }
+    return { b: i < COUNT ? 1 - f ** 2 : 1 + RANGE * f ** 2, min: 0, far: 0 }
   })
   private last = NaN
+  private width = NaN
+  private halfLength = NaN
+  private exterior = NaN
 
-  update(l: number) {
-    if (this.last === l) return false
-    this.last = l
-    const r = radius(l)
-    for (let i = 0; i < this.data.length; i++) {
-      const { b, min, far } = this.rays[i]
-      this.data[i] = b > r ? this.data[i - 1] : toSky(l, b, min, far, MOUTH, partial)
+  // Work in units of ρ. The two curved exteriors simply translate when
+  // the tube is pulled longer. Only the straight segment's angle changes.
+  update(l: number, a = MOUTH.a, M = MOUTH.M) {
+    if (this.last === l && this.width === M && this.halfLength === a) return false
+    const metric = { rho: 1, M, a: 0 }
+    if (this.width !== M) {
+      for (const ray of this.rays) {
+        ray.min = startOfArc(ray.b, metric)
+        ray.far = arc(ray.b, 0, 1, ray.min, metric)
+      }
+      this.width = M
+      this.exterior = NaN
     }
+    const station = Math.sign(l) * Math.max(0, Math.abs(l) - a)
+    const length = Math.min(2 * a, Math.max(0, a - l))
+    const r = radius(station, metric)
+    if (this.exterior !== station) {
+      for (let i = 0; i < this.data.length; i++) {
+        const { b, min, far } = this.rays[i]
+        this.angles[i] = b > r ? this.angles[i - 1] : toSky(station, b, min, far, metric, partial)
+      }
+      if (Math.abs(station) > .01) {
+        const rp = k * Math.atan(k * Math.abs(station) / M)
+        this.grazing = [arc(r, 0, 1, Math.abs(station), metric), 1 / rp]
+      }
+      this.exterior = station
+    }
+    this.data.set(this.angles)
+    if (length > 0) {
+      for (let i = 0; i < COUNT; i++) {
+        const { b } = this.rays[i]
+        this.data[i] += length * b / Math.sqrt(1 - b * b)
+      }
+    }
+    this.last = l
+    this.halfLength = a
     return true
   }
+
+  private angles = new Float32Array(COUNT * 2)
+
+  // The two half-skies have equal φ at a grazing ray. With b as the
+  // table coordinate the slope there is infinite. Interpolate in the
+  // local direction instead, with dφ/dψ = 1/r′ at the tangent.
+  grazing = [0, 1]
+}
+
+// Angular length from the turning point, or from ℓ = 0 for a transmitted
+// ray. This finite version is shared by the camera and the shooting problem.
+function distanceTo(b: number, l: number, min: number, m: Metric) {
+  const u = 1 - 1 / (1 + Math.sqrt(Math.max(0, l - min)))
+  const tube = b < m.rho ? Math.min(l, m.a) * b / (m.rho * Math.sqrt(m.rho ** 2 - b ** 2)) : 0
+  return tube + arc(b, 0, u, min, m, partial)
+}
+
+/** Direct image of an object at a finite distance, not a point on the sky.
+ * For endpoints on the same side, the shortest ray either stays on one
+ * radial leg or goes around a turning point. Return its impact parameter
+ * and whether it leaves the eye headed towards the throat. */
+export function between(eye: number, target: number, angle: number, m: Metric = MOUTH) {
+  const a = Math.abs(eye), b = Math.abs(target), near = Math.min(a, b)
+  const opposite = eye * target <= 0
+  const upper = opposite ? m.rho : radius(near, m)
+  const tangent = opposite || near <= m.a ? Infinity : distanceTo(upper, Math.max(a, b), near, m)
+  const wraps = angle > tangent
+  let lo = wraps ? m.rho : 0, hi = upper
+  if (!opposite && !wraps && angle > 0 && upper > m.rho) {
+    // At b = ρ each leg measured from the throat is divergent, but
+    // their difference is finite. Do not subtract two singular integrals.
+    const safe = (l: number) => 1 - 1 / (1 + Math.sqrt(Math.max(0, l - m.a)))
+    const grazing = Math.abs(arc(m.rho, safe(a), safe(b), m.a, m, full))
+    if (angle > grazing) lo = m.rho
+    else hi = m.rho
+  }
+  // The last secant also gives |db/dβ| for the meridional size of
+  // a small object. It costs no additional quadratures.
+  let previous = 0, angular = 0, derivative = 0
+  for (let i = 0; i < 24; i++) {
+    const impact = (lo + hi) / 2
+    const start = startOfArc(impact, m)
+    const first = distanceTo(impact, a, start, m)
+    const last = distanceTo(impact, b, start, m)
+    const delta = opposite || wraps ? first + last : Math.abs(first - last)
+    if (i === 23 && delta !== angular) derivative = Math.abs((impact - previous) / (delta - angular))
+    previous = impact
+    angular = delta
+    if ((delta < angle) !== wraps) lo = impact
+    else hi = impact
+  }
+  return { impact: (lo + hi) / 2, inward: opposite || wraps || a >= b, derivative }
 }

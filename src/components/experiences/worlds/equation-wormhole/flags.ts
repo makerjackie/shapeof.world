@@ -7,12 +7,14 @@ export const POSTS: [number, number, number, number, number][] = [
   [8.65, 2.18, 3.27, -.18, -.28],
   [5.63, 6.2, 2.33, -.16, .14],
   [-7.03, -1.8, 3.45, .244, -.38],
+  [-5.48, 7.65, 3.04, .147, -.179],
 ]
 export const LINES = [
   [0, 1, 1.27, 21, .86],
   [0, 2, 1.87, 23, .95],
   [2, 3, 1.04, 14, .91],
   [1, 4, 1.03, 19, 1.14],
+  [5, 3, 1.38, 23, .881],
 ]
 
 // Weathered cloth on sagging ropes. The free ends have a row of independent

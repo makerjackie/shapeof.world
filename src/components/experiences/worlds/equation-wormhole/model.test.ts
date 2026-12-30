@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COUNT, deflection, END, MOUTH, radius, RANGE, SkyMap, START, trace } from './model'
+import { COUNT, deflection, END, MOUTH, radius, RANGE, SkyMap, START, startOfArc, trace } from './model'
 
 // Nakajima & Asada (2012), eq. (9). Evaluate K by the AGM, independently
 // of both the quadrature and the impact-parameter map used for drawing.
@@ -34,6 +34,18 @@ function hamiltonian(l: number, alpha: number) {
 }
 
 describe('light at a spherical mouth', () => {
+  it('recovers the turning point from grazing incidence to a wide miss', () => {
+    for (const M of [.018,.06,.21,.48]) for (const rho of [.68,1,1.24]) {
+      const metric = { M, rho, a:3.2 }
+      for (const offset of [1e-10,.001,.005,.013,.047,.177,.49,1,3,20,40]) {
+        const b = rho + offset
+        const l = startOfArc(b,metric)
+        expect(l).toBeGreaterThan(metric.a)
+        expect(radius(l,metric)).toBeCloseTo(b,12)
+      }
+    }
+  })
+
   it('reproduces the full elliptic integral, including strong deflection', () => {
     for (const rho of [.7, 1, 2.5]) for (const k of [.02, .25, .5, .9, .97, .999]) {
       expect(deflection(rho / k, { rho, M: 0, a: 0 })).toBeCloseTo(ellisBend(k), 8)
@@ -82,6 +94,37 @@ describe('light at a spherical mouth', () => {
         const phi = map.data[k] * (1 - f) + map.data[k + 1] * f
         expect(Math.abs(ray.phi - phi)).toBeLessThan(.001)
       }
+    }
+  })
+})
+
+describe('adjustable throat', () => {
+  it('matches direct quadrature after stretching and narrowing, on both sides of the critical radius', () => {
+    const map = new SkyMap()
+    for (const rho of [.68,1,1.24]) for (const M of [.018,.24,.48]) {
+      for (const a of [.008,1.1,3.2]) {
+        const m = { rho,a,M }, l = -a-1.86
+        map.update(l/rho,a/rho,M/rho)
+        for (const u of [.08,.324,.775,.919,.951,1.049,1.23,1.48]) {
+          const actual = trace(l,Math.asin(rho*u/radius(l,m)),m)
+          const row = u<1 ? 0 : COUNT
+          const col = Math.sqrt(Math.abs(1-u)/(row ? RANGE : 1))*(COUNT-.875)-.125
+          const i = Math.floor(col), f = col-i
+          const value = (1-f)*map.data[row+i] + f*map.data[row+i+1]
+          expect(Math.abs(value-actual.phi)).toBeLessThan(.00032)
+        }
+      }
+    }
+  })
+
+  it('adds exactly the constant-radius arc to a transmitted ray and leaves a returning ray alone', () => {
+    const m = { ...MOUTH,a:2.87 }
+    for (const b of [.39,.79,.97,1.012,1.27,1.97]) {
+      const theta = Math.asin(b/radius(START))
+      const base = trace(START,theta)
+      const longer = trace(START+MOUTH.a-m.a,theta,m)
+      const delta = b<1 ? 2*(m.a-MOUTH.a)*b/Math.sqrt(1-b*b) : 0
+      expect(longer.phi-base.phi).toBeCloseTo(delta,7)
     }
   })
 })

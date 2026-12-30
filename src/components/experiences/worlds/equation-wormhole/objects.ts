@@ -1,7 +1,6 @@
 import { bambooChair } from './chair'
 import { pennants } from './flags'
 import { Geometry, STRIDE } from './geometry'
-import { MOUTH } from './model'
 import { common } from './rays'
 import { pomegranate } from './tree'
 import type { Frame } from './projection'
@@ -43,15 +42,18 @@ float inverseAngle(float beta, float D, bool pass) {
 }
 
 vec4 projectPoint(vec3 p, bool pass, bool secondary) {
-  if (!pass && camera.z >= -HALF) return vec4(2.,2.,2.,1.);
+  p/=UNIT;
+  bool farSide = pass != REVERSE;
+  if (!farSide && camera.z >= -HALF) return vec4(2.,2.,2.,1.);
   vec2 side = vec2(dot(p,rightAxis(pass)),p.y);
   float z = dot(p,axis(pass));
   float D = length(p);
   float beta = atan(length(side),z);
   if (secondary) beta=2.*PI-beta;
   bool through=camera.z < -HALF;
-  bool localView=!pass && !secondary && (z>.91*camera.y || z*camera.y>D*D);
-  float b=localView?0.:inverseAngle(beta,D,pass);
+  bool localView=!farSide && !secondary && (z>.91*camera.y || z*camera.y>D*D);
+  float b=localView?0.:inverseAngle(beta,D,farSide);
+  if(farSide) b*=OPEN;
   vec2 tangent=side/max(length(side),.000001);
   if (secondary) tangent=-tangent;
   float front=sqrt(max(.00001,camera.y*camera.y-b*b));
@@ -65,15 +67,61 @@ vec4 projectPoint(vec3 p, bool pass, bool secondary) {
     front = camera.y-z;
     offset=side;
   }
-  if(pass && !through && z<0.) front=z;
+  if(farSide && !through && camera.z>HALF && z<0.) front=z;
+  if(!farSide && !secondary && OPEN<1.) {
+    float k=smoothstep(.0,.95,OPEN);
+    float dist=length(vec3(side,camera.y-z))/camera.y;
+    front=mix(camera.y-z,front*dist,k);
+    offset=mix(side,offset*dist,k);
+  }
+  if(REVERSE){
+    float x=offset.x;
+    offset.x=x*rotateView.x+front*rotateView.y;
+    front=x*rotateView.y-front*rotateView.x;
+  }
   vec2 clip = front*(2.*film.zw/film.xy-1.)+offset*camera.x*2./film.xy;
-  return vec4(clip, (D*.071-.89)*front, front);
+  return vec4(clip, (D*UNIT*.071-.89)*front, front);
 }
+`
+
+// Use exactly the same deformation in the sunlight and in the camera.
+// Sleeve fixed to the rope, loose selvedge catching an irregular gust.
+const motion = /* glsl */ `
+vec3 flutter(vec3 p,vec2 uv,float seed){
+  float v=uv.y, t=camera.w;
+  float pressure=sin(.81*t+p.z*.17)+.56*sin(2.15*t+p.x*.6);
+  float rush=t*5.7+p.x*1.65+p.z*.28+seed*5.;
+  float wave=sin(5.73*v+uv.x*2.6-rush)+.52*sin(9.76*v-1.34*rush-uv.x*3.9);
+  p.x+=(.154+.063*pressure+.026*wave)*v;
+  p.y+=(.088+.051*pressure+.048*wave)*v*v;
+  p.z+=.078*v*wave+sin(6.*uv.x+seed*26.)*.035*(.26+v);
+  return p;
+}
+`
+
+const sunVertex = /* glsl */ `#version 300 es
+${common}
+${motion}
+layout(location=0) in vec3 position;
+layout(location=3) in vec3 param;
+out float altitude;
+void main(){
+  vec3 p=int(param.x)==7?flutter(position,param.yz,fract(param.x)):position;
+  altitude=max(0.,p.y+H);
+  gl_Position=vec4(shadowUV(p.xz+altitude*vec2(9.,-.7)/5.3)*2.-1.,0.,1.);
+}
+`
+const sunFragment = /* glsl */ `#version 300 es
+precision highp float;
+in float altitude;
+out vec4 color;
+void main() { color=vec4(1.,altitude*.25,0.,1.); }
 `
 
 const vertex = /* glsl */ `#version 300 es
 ${common}
 ${projection}
+${motion}
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 albedo;
@@ -94,16 +142,7 @@ void main() {
   uv=param.yz;
   material=int(param.x);
   branch=mirror?2:gl_InstanceID;
-  if(material==7) {
-    float v=uv.y,seed=fract(param.x);
-    float t=camera.w;
-    float pressure=sin(.81*t+position.z*.17)+.56*sin(2.15*t+position.x*.6);
-    float rush=t*5.7 + position.x*1.65 + position.z*.28 + seed*5.;
-    float wave=sin(5.73*v+uv.x*2.6-rush)+.52*sin(9.76*v-1.34*rush-uv.x*3.9);
-    point.x += (.159+.05*pressure+.021*wave)*v;
-    point.y += (.097+.047*pressure+.039*wave)*v*v;
-    point.z += .063*v*wave + sin(6.*uv.x+seed*26.)*.032*(.26+v);
-  }
+  if(material==7) point=flutter(position,uv,fract(param.x));
   vec3 virtualPoint=point;
   if(mirror) virtualPoint.y=-2.*H-point.y;
   gl_Position=projectPoint(virtualPoint,material>=5,branch==1);
@@ -125,10 +164,11 @@ out vec4 color;
 void main() {
   bool pass = material>=5;
   vec2 at=gl_FragCoord.xy-film.zw;
-  float b = camera.y*length(at)/length(vec3(at,camera.x));
-  if (camera.z < -HALF && (b<1.)!=pass) discard;
+  vec3 ray=eyeRay(at);
+  float b=camera.y*length(ray.xy)/length(ray);
+  if (snowRay(ray,b)!=pass) discard;
   vec2 local = vec2(dot(point,rightAxis(pass)),branch==2?-2.*H-point.y:point.y);
-  if ((dot(local,at)<0.)!=(branch==1)) discard;
+  if ((dot(local,ray.xy)<0.)!=(branch==1)) discard;
   // A triangle straddling the antipodal ray maps to arcs. Its straight
   // rasterised chord must never run across the middle of the other sky.
   // A secondary image thinner than the pixel footprint must not form
@@ -136,17 +176,17 @@ void main() {
   float opacity=1.;
   if(branch==1) {
     float beta=atan(length(local),dot(point,axis(pass)));
-    float expected=azimuth(b)-asin(min(.999999,b/length(point)));
+    float expected=azimuth(b)-asin(min(.999999,b*UNIT/length(point)));
     float error=abs(2.*PI-beta-expected);
     // Check the inverse against the forward ray to reject chords of a
     // highly curved image. Estimate its pixel coverage from the footprint.
     opacity=(1.-smoothstep(.006,.055,error))*sat(.084/max(.001,length(fwidth(point))));
     if(opacity<.016) discard;
   }
-  if (radiusPx-length(at)>1.15 && (branch==1 || dot(point,axis(pass))<-.72*length(point))) discard;
+  if (abs(rotateView.x)>.999 && radiusPx-length(at)>1.15 && (branch==1 || dot(point,axis(pass))<-.72*length(point))) discard;
   if (point.y < -H || (flatDoor.w>.01 && doorEdge(gl_FragCoord.xy)>.0)) discard;
   vec3 n=normalize(face);
-  vec3 eye=normalize(axis(pass)*camera.y*(pass?(camera.z>0.?1.:-1.):1.)-point);
+  vec3 eye=normalize(axis(pass)*camera.y*UNIT*((pass!=REVERSE && camera.z<0.)?-1.:1.)-point);
   vec3 rgb;
   if(pass) {
     vec3 sun=normalize(vec3(-9.,5.3,.7));
@@ -216,7 +256,7 @@ void main() {
     float sky=sat(.5+.5*dot(n,up));
     vec3 amber=vec3(1.,.567,.229);
     vec3 white=vec3(.851,.94,1.);
-    float falloff=sat(2.4/length(point));
+    float falloff=OPEN*sat(2.4*UNIT/length(point));
     float west=1.-smoothstep(-3.5,.9,point.x);
     rgb=base*(vec3(.129,.132,.159)+sky*white*.266 + incidence*white*falloff*.749 + warm*west*amber*.759);
     rgb+=shine*(sheen*white*falloff+fire*amber*west);
@@ -226,13 +266,24 @@ void main() {
       rgb*=.82+.18*smoothstep(.26,.53,h);
       rgb+=white*falloff*(.53*cool+.127*incidence);
     }
-    if (material==3) rgb+=smoothstep(.22,.89,dot(-n,lamp))*.073*amber;
+    if (material==1) {
+      float facing=smoothstep(.0,.86,dot(n,snow));
+      float facingMouth=sat(dot(normalize(vec3(-point.x,0.,-point.z)),n));
+      rgb+=facing*vec3(.162,.197,.295)*falloff;
+      rgb+=sat(facingMouth)*sky*falloff*vec3(.084,.115,.166);
+    }
+    if (material==3) {
+      rgb+=smoothstep(.22,.89,dot(-n,lamp))*.073*amber;
+      float dew=pow(max(dot(n,normalize(snow+eye)),0.),13.);
+      rgb+=falloff*white*(vec3(.141,.232,.211)*incidence+.325*dew);
+    }
   }
+  if(!pass)rgb*=mix(.695,1.,OPEN);
   if(branch==2) {
     // Reflect the actual chair and tree in the water, before drawing them
     // directly. The ray must hit the paving inside the court.
     vec3 virtualPoint=vec3(point.x,-2.*H-point.y,point.z);
-    vec3 cam=axis(false)*camera.y;
+    vec3 cam=axis(false)*camera.y*UNIT*(REVERSE?-1.:1.);
     vec2 q=mix(cam.xz,virtualPoint.xz,-H/virtualPoint.y);
     float pool=wet(q);
     float grainy=noiseAt(q*126.).x;
@@ -275,10 +326,10 @@ void main(){
     alpha=step(0.,h)*(.318+.38*c);
   }
   vec4 v=projectPoint(p,snow,false);
-  float dist=length((snow && camera.z<0.?-1.:1.)*axis(snow)*camera.y-p);
+  float dist=length(((snow!=REVERSE) && camera.z<0.?-1.:1.)*axis(snow)*camera.y*UNIT-p);
   float radius=snow?mix(.009,.049,a):.086;
   float size=camera.x*radius/max(.66,dist);
-  if(snow) size*=mix(.62,.92,smoothstep(-1.8,1.7,camera.z));
+  if(snow) size*=OPEN*mix(.62,.92,smoothstep(-1.8,1.7,REVERSE?-camera.z:camera.z));
   gl_PointSize=clamp(size,1.1,snow?11.:21.);
   drop=vec2(1.,snow?1.:.157);
   gl_Position=v;
@@ -294,7 +345,8 @@ flat in int snowing;
 out vec4 color;
 void main(){
   vec2 at=gl_FragCoord.xy-film.zw;
-  bool pass= camera.z>=-HALF || camera.y*length(at)<length(vec3(at,camera.x));
+  vec3 ray=eyeRay(at);
+  bool pass=snowRay(ray,camera.y*length(ray.xy)/length(ray));
   if(pass!=(snowing==1)) discard;
   float r=length((2.*gl_PointCoord-1.)/drop.yx);
   color=vec4(vec3(1.),alpha*(1.-smoothstep(.18,1.,r)));
@@ -304,6 +356,9 @@ void main(){
 export class Objects {
   private readonly mesh: ReturnType<typeof program>
   private readonly weather: ReturnType<typeof program>
+  private readonly sun: ReturnType<typeof program>
+  private readonly shadeTexture: WebGLTexture
+  private readonly shadeSurface: WebGLFramebuffer
   private readonly vao: WebGLVertexArrayObject
   private readonly vertices: WebGLBuffer
   private readonly indices: WebGLBuffer
@@ -313,6 +368,17 @@ export class Objects {
   constructor(private readonly gl: WebGL2RenderingContext, make: typeof program) {
     this.mesh=make(gl,vertex,fragment)
     this.weather=make(gl,weatherVertex,weatherFragment)
+    this.sun=make(gl,sunVertex,sunFragment)
+    this.shadeTexture=gl.createTexture()!
+    this.shadeSurface=gl.createFramebuffer()!
+    gl.activeTexture(gl.TEXTURE5)
+    gl.bindTexture(gl.TEXTURE_2D,this.shadeTexture)
+    gl.texStorage2D(gl.TEXTURE_2D,11,gl.RG8,1024,1024)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.shadeSurface)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.shadeTexture,0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     const data=new Geometry()
     bambooChair(data)
     pomegranate(data)
@@ -334,13 +400,29 @@ export class Objects {
     gl.bindVertexArray(null)
   }
 
+  castSun(view: Frame,time: number) {
+    const gl=this.gl
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.shadeSurface)
+    gl.viewport(0,0,1024,1024)
+    gl.disable(gl.DEPTH_TEST)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    this.sun.prepare(view,time)
+    gl.bindVertexArray(this.vao)
+    gl.drawElements(gl.TRIANGLES,this.count-this.land,gl.UNSIGNED_INT,this.land*4)
+    gl.bindVertexArray(null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.activeTexture(gl.TEXTURE5)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.viewport(0,0,view.width,view.height)
+  }
+
   draw(view: Frame,time: number) {
     const gl=this.gl
     gl.enable(gl.DEPTH_TEST)
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.bindVertexArray(this.vao)
     this.mesh.prepare(view,time)
-    const first=view.l>=-MOUTH.a ? this.land : 0
+    const first=view.l>=-view.a ? this.land : 0
     const mirror=this.mesh.uniform('mirror')
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -349,7 +431,7 @@ export class Objects {
       gl.drawElements(gl.TRIANGLES,this.land,gl.UNSIGNED_INT,0)
     }
     gl.uniform1i(mirror,0)
-    gl.drawElementsInstanced(gl.TRIANGLES,this.count-first,gl.UNSIGNED_INT,first*4,first===0?2:1)
+    gl.drawElementsInstanced(gl.TRIANGLES,(view.open===0?this.land:this.count)-first,gl.UNSIGNED_INT,first*4,first===0&&view.open>.01?2:1)
     gl.bindVertexArray(null)
     gl.depthMask(false)
     this.weather.prepare(view,time)
@@ -362,6 +444,9 @@ export class Objects {
     this.gl.deleteVertexArray(this.vao)
     this.gl.deleteBuffer(this.vertices)
     this.gl.deleteBuffer(this.indices)
+    this.sun.dispose()
+    this.gl.deleteTexture(this.shadeTexture)
+    this.gl.deleteFramebuffer(this.shadeSurface)
     this.mesh.dispose()
     this.weather.dispose()
   }
