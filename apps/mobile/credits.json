@@ -1,0 +1,21 @@
+{
+  "black-hole-flyby": [
+    { "zh": "银河全景：ESO/S. Brunier。银河中心：ESO/S. Guisard (www.eso.org/~sguisard)。分离亮星、调色并拼接，有改动。", "en": "All-sky Milky Way: ESO/S. Brunier. Milky Way centre: ESO/S. Guisard (www.eso.org/~sguisard). Changed: bright stars separated, colours adjusted, images joined.", "license": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/" }
+  ],
+  "car-teardown": [
+    { "zh": "车身、内饰和车轮：CarConcept，Eric Chadwick，© 2024 Darmstadt Graphics Group GmbH，基于 Unity Fan 的作品。移除徽标和原装机构，有改动。", "en": "Body, cabin and wheels: CarConcept by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, based on work by Unity Fan. Changed: badges and original running gear removed.", "license": "CC BY 4.0", "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" },
+    { "zh": "直列四缸发动机：Innerscene", "en": "Four-cylinder engine: Innerscene", "license": "CC0", "url": "https://www.innerscene.com/tools/library/3d-parts/four-cylinder-inline-piston-engine-assembled-bc359a0b" }
+  ],
+  "deep-dive": [
+    { "zh": "珠穆朗玛峰地形：NASA / NGA SRTM，由美国地质调查局提供，经 Terrain Tiles 读取", "en": "Everest terrain: NASA / NGA SRTM data courtesy of the U.S. Geological Survey, by way of Terrain Tiles", "license": "Public domain", "url": "https://registry.opendata.aws/terrain-tiles/" }
+  ],
+  "rocket-landing": [
+    { "zh": "高空云层：The Sky Is On Fire，Greg Zaal，Poly Haven", "en": "High clouds: The Sky Is On Fire by Greg Zaal, Poly Haven", "license": "CC0", "url": "https://polyhaven.com/a/the_sky_is_on_fire" }
+  ],
+  "typhoon-eye": [
+    { "zh": "台风、陆地与海洋影像：NASA GIBS / Worldview，Blue Marble Next Generation。风雨声由程序生成，不是现场录音。", "en": "Typhoon, land and sea images: NASA GIBS / Worldview, Blue Marble Next Generation. Wind and rain are generated, not recorded on site.", "license": "NASA", "url": "https://worldview.earthdata.nasa.gov/" }
+  ],
+  "watch-movement": [
+    { "zh": "手和前臂：GEO-body_male_realistic，Dan Ulrich，Blender Studio Human Base Meshes", "en": "Hand and forearm: GEO-body_male_realistic by Dan Ulrich, Blender Studio Human Base Meshes", "license": "CC0", "url": "https://www.blender.org/download/demo-files/" }
+  ]
+}

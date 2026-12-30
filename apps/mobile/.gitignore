@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+expo-env.d.ts
+*.tsbuildinfo
+
+# Written by `expo prebuild`; everything that matters is in app.config.ts and plugins/.
+/ios
+/android
+
+# Written by scripts/ from the website's own source.
+/runtime-dist/
+/src/generated/
+/assets/
+/.runtime-staging/
+modules/*/android/build/

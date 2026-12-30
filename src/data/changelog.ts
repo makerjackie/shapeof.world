@@ -24,6 +24,23 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-30-home-shelves',
+    date: '2026-12-30',
+    title: '首页一打开，就看见好多个世界',
+    titleEn: 'The home page opens onto many worlds again',
+    body: '新上的在最前面，宇宙、机械、生命各有一排，底下还有一面摆满全部世界的图墙，随便点一个就能进去。斗拱里那段听着像喘气的背景声也去掉了。',
+    bodyEn: 'New arrivals come first, each subject has its own shelf, and a wall at the bottom shows every world at once. The background sound in the timber brackets that could be mistaken for breathing is gone too.',
+  },
+  {
+    id: '2026-12-30-turbofan-engine',
+    date: '2026-12-30',
+    title: '喷气客机，主要靠风扇推着飞？',
+    titleEn: 'Does a fan really do most of the pushing on a jet?',
+    body: '拨动三米多宽的风扇，跟着一把细尘钻进发动机。看看多少空气绕过了火焰，再让两股风各吹起一块布。',
+    bodyEn: 'Spin a fan over three metres across and follow the dust inside a jet engine. See how much air goes around the flame, then watch the two streams lift a pair of cloth strips.',
+    worldIds: ['turbofan-engine'],
+  },
+  {
     id: '2026-12-30-watch-smoother',
     date: '2026-12-30',
     title: '机械表走得更顺了',
