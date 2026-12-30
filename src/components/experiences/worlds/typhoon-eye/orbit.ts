@@ -26,7 +26,7 @@ export const approach = (upright: boolean) => upright ? { ...overlook, distance:
  * can retrace it. At 1 the original overlook takes over with no cut. */
 export type Orbit = {
   at: number
-  auto: -1 | 0 | 1
+  auto: -1 | 0 | 1 | 'jump'
   turn: number
   held: boolean
   wheelUntil: number
@@ -46,7 +46,13 @@ export function coasting(trip: Orbit, event: WheelEvent) {
 
 export function advance(trip: Orbit, delta: number, calm: boolean) {
   if (trip.auto) {
-    trip.at = calm ? (trip.auto > 0 ? 1 : 0) : clamp(trip.at + trip.auto * delta / 1.6)
+    // The hand and wheel set the position directly. Only Next and
+    // resuming a stopped dive use the full 2.8-second camera path.
+    const end = trip.auto === -1 ? 0 : 1
+    const seconds = trip.auto === 1 ? 2.8 : 1.6
+    const step = delta / seconds
+    if (calm || Math.abs(end - trip.at) <= step + 1e-9) trip.at = end
+    else trip.at += end ? step : -step
     if (trip.at === 0 || trip.at === 1) trip.auto = 0
   }
   if (!trip.held) trip.turn = calm || Math.abs(trip.turn) < 0.0001 ? 0 : trip.turn * Math.exp(-delta * 3.6)
@@ -64,7 +70,10 @@ export function diveCamera(trip: Orbit, helper: PerspectiveCamera, width: number
   const aim = target.set(...overlook.target)
   const reach = pos.sub(aim).length()
   end.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
-  pos.normalize().lerp(end, tilt).normalize().multiplyScalar(reach * (stop / reach) ** t).add(aim)
+  // Use exactly the overlook's arithmetic at handoff. A last-bit
+  // discrepancy would invalidate a fully accumulated paused picture.
+  if (p === 1) pos.copy(end).multiplyScalar(stop).add(aim)
+  else pos.normalize().lerp(end, tilt).normalize().multiplyScalar(reach * (stop / reach) ** t).add(aim)
   aim.lerp(centre, 1 - smooth(0, 0.47, p))
   const bank = smooth(0.17, 0.92, p)
   helper.up.set(0, bank, bank - 1)
@@ -72,9 +81,12 @@ export function diveCamera(trip: Orbit, helper: PerspectiveCamera, width: number
   const column = room.x === 0.5
   const span = column ? Math.min(0.56, 0.945 * width / height, Math.max(.33, 1 - 328 / height)) : Math.min(height <= 510 ? 0.70 : 0.78, 0.563 * width / height)
   const halfAngle = Math.atan(radius / Math.sqrt(distance ** 2 - radius ** 2) / span)
-  const fov = MathUtils.lerp(2 * halfAngle / rad, 34, smooth(0.16, 0.83, p))
-  const x = MathUtils.lerp(column ? 0.5 : 0.645, room.x, t)
-  const y = MathUtils.lerp(column ? 0.55 : 0.47, room.y, t)
+  // Follow the southeast arm through the roll. Once the opening text
+  // has gone, use the spare width until the overlook title arrives.
+  const arm = smooth(0.41, 0.66, p) * (1 - smooth(0.68, 0.99, p))
+  const fov = MathUtils.lerp(2 * halfAngle / rad, 34, smooth(0.16, 0.83, p)) + arm * (column ? 10 : 6)
+  const x = MathUtils.lerp(column ? 0.5 : 0.645, room.x, t) - arm * (column ? 0.115 : 0.145)
+  const y = MathUtils.lerp(column ? 0.55 : 0.47, room.y, t) - arm * 0.065
   return { fov, shiftX: (x - 0.5) * width, shiftY: (y - 0.5) * height }
 }
 

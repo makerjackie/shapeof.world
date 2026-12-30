@@ -1,11 +1,12 @@
 """Bake the hemisphere and regional maps and measure Megi. See SOURCES.md.
 
-Run in an empty scratch directory with Python, numpy, scipy, pillow and curl.
+Run in an empty scratch directory with Python, numpy, scipy, pillow, h5py and curl.
 No global image, political overlay or third-party tiles are served to visitors.
 """
 from pathlib import Path
 from subprocess import run
 
+import h5py
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -50,6 +51,11 @@ def measure(bt):
         assert not (shield[[0, -1]].any() or shield[:, [0, -1]].any())
         area = np.dot(areas, shield.sum(axis=1))
         print(f'{limit} K: {shield.sum()} pixels, {area:.2f} km^2, D = {2*np.sqrt(area/np.pi):.3f} km')
+        if limit == 235:
+            eye = row - 35
+            line = np.flatnonzero(shield[eye])
+            span = (line[-1]-line[0]+1)*R*d*np.cos(edges[eye]-d/2)
+            print(f'Width on parallel through eye, row {eye}: {span:.2f} km')
 
 
 def infrared(name, tree, values, region='world'):
@@ -81,39 +87,115 @@ def visible(satellite, tree, values, region):
     return cover, good
 
 
-def day(tree, values, background=None):
-    region = 'world' if background is None else 'pacific'
-    terra, t = visible('Terra', tree, values, region)
-    aqua, a = visible('Aqua', tree, values, region)
-    # Feather on the valid side of each seam, never blend black no-data pixels.
-    inside = nd.gaussian_filter(nd.minimum_filter(t, size=13).astype(np.float32), 9)
-    c = np.where(t & a, terra*inside + aqua*(1-inside), np.where(t, terra, aqua))
-    valid = t | a
-    # At low latitudes two daytime swaths can miss the same diamond.
-    # Use only same-day MODIS thermal observations at those locations.
-    weight = nd.gaussian_filter(nd.minimum_filter(valid, size=45).astype(np.float32), 12) * valid
-    if background is not None:
-        # A close regional pass preserves the fine cloud filaments on the
-        # way down. In double gaps keep the same thermal fill as on Earth.
-        lat = (42 - (np.arange(len(c))+.5)/64)[:,None]
-        lon = 102 + (np.arange(len(c))+.5)/64
-        u, v = np.broadcast_arrays((90-lat)*2560/180-.5, (180+lon)*5120/360-.5)
-        old = nd.map_coordinates(background, (u,v), order=1)
-        return weight*c + (1-weight)*old
-    # The winter pole is in darkness. Lose the reflectance contribution
-    # gradually over the last few degrees of usable daylight.
-    lat = 90 - (np.arange(len(c))+.5)*180/len(c)
-    weight *= clip((76 - lat[:, None])/9)
-    for satellite in ('Terra', 'Aqua'):
-        night = infrared(f'MODIS_{satellite}_Brightness_Temp_Band31_Night', tree, values)
-        hole = (weight < 1) & (night > 0)
-        w = weight[hole]
-        c[hole] = c[hole]*w + (1-w)*clip((291-night[hole])/69)**.96
-        valid |= hole
-        weight[hole] = 1
-    print('Unobserved, tropics:', (~valid[760:1800]).mean())
-    c[~valid] = 0
-    return c
+def ramp(x):
+    u = clip(x)
+    return u*u*(3-2*u)
+
+
+def confidence(valid, density, width):
+    # The same angular feather in both products, starting *inside* each
+    # swath. A single poor palette match must not punch a hole 300 km wide.
+    gap = nd.binary_opening(~valid, structure=np.ones((3, 3)))
+    distance = nd.distance_transform_edt(~gap).astype(np.float32)
+    return valid * ramp((distance/density - .12)/width)
+
+
+def feather(under, over, weight):
+    # Across an overlap, follow the measured filaments. A bright ridge
+    # survives farther into its neighbour than nearby clear sky. The two
+    # ends of the ramp stay flat, and no missing RGB value ever enters it.
+    contrast = over-under
+    follow = weight + .92*weight*(1-weight)*contrast
+    return under + follow*contrast
+
+
+def geostationary(night, observed, world):
+    # At Philippine longitudes use a pass closer in time to the daylight
+    # mosaic. The same fixed-time field also spans the date line.
+    file = 'GRIDSAT-B1.2010.10.17.03.v02r01.nc'
+    base = 'https://www.ncei.noaa.gov/data/geostationary-ir-channel-brightness-temperature-gridsat-b1/access/2010/'
+    with h5py.File(fetch(file, base + file)) as nc:
+        channel = nc['irwin_cdr']
+        raw = channel[0]
+        valid = raw != channel.attrs['_FillValue']
+        # Near a swath edge GridSat can substitute a second satellite for
+        # isolated scan lines. Its different view splits single cloud cells.
+        sensor = nc['satid_ir'][0]
+        valid &= sensor == nd.median_filter(sensor, size=(9, 1))
+        temp = raw * channel.attrs['scale_factor'] + channel.attrs['add_offset']
+    # Some scan lines have missing samples. Interpolate short gaps only,
+    # normalising by the weight of actual observations on either side.
+    valid &= (temp >= 140) & (temp <= 375)
+    across = (1.8, .75)
+    support = nd.gaussian_filter(valid.astype(np.float32), across, mode='wrap')
+    local = nd.gaussian_filter(temp*valid, across, mode='wrap') / np.maximum(.001, support)
+    temp = np.where(valid, temp, local)
+    # A rendering curve fitted to the daytime MODIS overlap. Cold opaque
+    # cloud is white. A warm ocean and thin cirrus are not the same grey.
+    c = np.interp(temp, [200, 222, 242, 267, 272, 277, 282, 292],
+                  [1., .90, .78, .62, .51, .30, .13, 0.]).astype(np.float32)
+    h, w = night.shape
+    y = (np.arange(h, dtype=np.float32)+.5)/h
+    x = (np.arange(w, dtype=np.float32)+.5)/w
+    lat = (90-y*180 if world else 42-y*48)[:, None]
+    lon = x*360-180 if world else 102+x*48
+    # GridSat cell centres start at 70 S, 180 W, with 0.07 degree spacing.
+    coords = np.broadcast_arrays((lat+70)/.07, (lon+180)/.07)
+    value = nd.map_coordinates(c, coords, order=1, mode='grid-wrap')
+    good = nd.map_coordinates(support, coords, order=1, mode='grid-wrap')
+    weight = ramp((good-.08)/.40)
+    if world:
+        weight *= ramp((66-np.abs(lat))/12)*ramp((64-np.abs((lon-145+180)%360-180))/14)
+    # Where neither night pass exists only a supported GridSat sample
+    # can take its place. Do not blend against an invalid night value.
+    inside = weight >= .999
+    return feather(night, value, np.where(observed, weight, inside)), observed | inside
+
+
+def day(tree, values, region='world'):
+    world = region == 'world'
+    density = 5120/360 if world else 64
+    # At the dateline *both* daytime products jump between overpasses.
+    # The night tracks run continuously across the cut in this scene.
+    def thermal(satellite):
+        t = infrared(f'MODIS_{satellite}_Brightness_Temp_Band31_Night', tree, values, region)
+        return clip((293-t)/65)**.93, t > 0
+
+    night, nt = thermal('Terra')
+    other, na = thermal('Aqua')
+    w = confidence(nt, density, 2.8)
+    night = feather(other, night, np.where(na, w, nt))
+    observed = nt | na
+    del other, nt, na, w
+    night, observed = geostationary(night, observed, world)
+
+    # Work from the fallback towards the preferred pass. The close view
+    # now has its own high-resolution night data in gaps common to both
+    # daylight tracks, rather than a magnified piece of the world map.
+    if world:
+        h, width = night.shape
+        lat = 90 - (np.arange(h, dtype=np.float32)+.5)/density
+        seam = np.minimum(np.arange(width), np.arange(width)[::-1]).astype(np.float32)
+        sunlight = ramp((76-lat[:, None])/9) * ramp((seam/density-.40)/8.5)
+        sunlight[~observed] = 1.
+    image = night
+    for satellite in ('Aqua', 'Terra'):
+        cover, valid = visible(satellite, tree, values, region)
+        width = 3.5
+        if satellite == 'Terra':
+            # The two daytime swaths overlap at Megi. Keep the same
+            # Terra filaments as the local atlas as far as possible.
+            lat = (90 if world else 42) - (np.arange(len(night), dtype=np.float32)+.5)/density
+            lon = (-180 if world else 102) + (np.arange(night.shape[1], dtype=np.float32)+.5)/density
+            offset = np.hypot((lon-LON)*np.cos(np.radians(LAT)), (lat-LAT)[:, None])
+            width = .75 + 2.1*ramp((offset-5.3)/3.5)
+        weight = confidence(valid, density, width)
+        image = feather(image, cover, np.where(observed, weight, valid))
+        observed |= valid
+    if world:
+        image = feather(night, image, sunlight)
+    assert np.all(observed[760:1800] if world else observed)
+    return np.where(observed, image, 0.)
 
 
 def project(pixels, n):
@@ -167,7 +249,7 @@ def bake():
     from bt import bt, T, V
     measure(bt)
     coverage = day(T, V)
-    pacific = crop_region(day(T, V, coverage))
+    pacific = crop_region(day(T, V, 'pacific'))
     detail = Image.fromarray((255*pacific).round().astype('uint8')).resize((1536,1536), Image.Resampling.LANCZOS)
     base = np.asarray(Image.open(snapshot('BlueMarble_NextGeneration')).convert('RGB'))
     clouds = project((255*coverage).round().astype('uint8'), 2304).resize((1408, 1408), Image.Resampling.LANCZOS)

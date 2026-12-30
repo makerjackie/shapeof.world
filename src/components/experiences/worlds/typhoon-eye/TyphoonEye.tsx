@@ -146,7 +146,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
       return
     }
     if (mode === 'globe' && next === 'look' && !where && !calm) {
-      orbit.auto = 1
+      orbit.auto = orbit.at > 0 && !orbit.auto ? 1 : 'jump'
       return
     }
     const back = next === 'globe' && mode === 'look' && !close && !calm
@@ -246,7 +246,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   }[trend]
 
   const steps: Step<ModeId>[] = [
-    { chapter: 'globe', id: 'globe', title: tx('台风有多大？'), enter: () => enter('globe'), show: () => enter('look') },
+    { chapter: 'globe', id: 'globe', title: tx('台风有多大？'), enter: () => enter('globe'), show: () => { orbit.auto = 1 } },
     { chapter: 'look', id: 'orbit', title: tx('飞进台风眼'), enter: () => enter('look') },
     { chapter: 'look', id: 'opening', title: tx('风眼有多大？'), enter: () => enter('look', 1) },
     ...flightStages.map(id => ({ chapter: 'fly' as const, id: 'fly-' + id, title: tx(flightWords[id].title), enter: () => enter('fly', (calm ? flightStops : flightEntries)[id]), seconds: 21 })),
@@ -266,7 +266,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
           <Ruler orbit={orbit} calm={calm} />
           {dive < 0.64 && (
             <WorldTitle opening className="typhoon-intro" kicker={tx('台风鲇鱼 · 2010 年 10 月 17 日')} title={tx('台风有多大？')}
-              text={<>{tx('高云铺成圆，直径约 900 公里。')}<br />{tx('把京沪线拖到台风上比一比。')}</>}
+              text={<>{tx('它的云能盖住直径约 900 公里的海面。')}<br />{tx('把京沪线拖到台风上比一比。')}</>}
               more={<small>{tx('风眼放大示意')}</small>} />
           )}
         </>

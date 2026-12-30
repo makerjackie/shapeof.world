@@ -18,6 +18,8 @@ export function Ruler({ orbit, calm }: { orbit: Orbit; calm: boolean }) {
     const node = button.current!
     const lines = node.querySelectorAll('path')
     const names = node.querySelectorAll('g')
+    const distance = node.querySelector<SVGTextElement>('.distance')!
+    let labelWidth = 0, lastWidth = 0
     const rotation = new Quaternion(), a = new Vector3(), b = new Vector3(), c = new Vector3()
     const from = new Vector3(), ray = new Vector3(), pos = home.clone()
     const grab = new Vector2(), start = new Vector2(), point = new Vector2(), middle = new Vector2()
@@ -77,10 +79,11 @@ export function Ruler({ orbit, calm }: { orbit: Orbit; calm: boolean }) {
         pos.copy(from).addScaledVector(ray, closest - depth).normalize()
       } else if (id === null) {
         const to = tapped ? eye : home
-        if (calm || pos.distanceToSquared(to) < 1e-10) pos.copy(to)
+        if (calm || pos.distanceToSquared(to) < 1e-7) pos.copy(to)
         else pos.lerp(to, 1 - Math.exp(-dt * 10)).normalize()
       }
-      const key = [width,height,orbit.at,orbit.turn,pos.x,pos.y,pos.z].join(',')
+      const away = !!tapped || (id !== null && moving) || !pos.equals(home)
+      const key = [width,height,orbit.at,orbit.turn,pos.x,pos.y,pos.z,away].join(',')
       if (last === key) return
       last = key
       rotation.setFromUnitVectors(home,pos)
@@ -92,6 +95,18 @@ export function Ruler({ orbit, calm }: { orbit: Orbit; calm: boolean }) {
       }
       project(a,beijing); project(b,shanghai); project(c,home)
       middle.set(c.x,c.y)
+      // City names are only true at home. Keep the distance anchored
+      // beside the midpoint on the way out and until the line settles.
+      if (away && lastWidth !== width) {
+        distance.removeAttribute('textLength')
+        labelWidth = Math.min(distance.getComputedTextLength(), width / 2 - 22)
+        distance.setAttribute('textLength', String(labelWidth))
+        lastWidth = width
+      }
+      node.toggleAttribute('data-away', away)
+      const margin = width > height ? .35 * width : 0
+      const onRight = c.x < margin + labelWidth + 22 && c.x + labelWidth + 22 <= width
+      distance.classList.toggle('right', onRight)
       node.style.transform = `translate3d(${c.x - 82}px,${c.y - 36}px,0)`
       node.style.opacity = String(opacity)
       a.sub(c); b.sub(c)
@@ -100,7 +115,7 @@ export function Ruler({ orbit, calm }: { orbit: Orbit; calm: boolean }) {
       names[1].setAttribute('transform', `translate(${b.x},${b.y})`)
     }
     return () => { controller.abort(); delete orbit.project }
-  }, [orbit, calm])
+  }, [orbit, calm, tx])
 
   return (
     <button ref={button} type="button" className="typhoon-ruler" data-experience-overlay="true"
@@ -109,6 +124,7 @@ export function Ruler({ orbit, calm }: { orbit: Orbit; calm: boolean }) {
         <path className="under" /><path />
         <g><circle r="3.2" /><text x="-9" y="2">{tx('北京')}</text></g>
         <g><circle r="3.2" /><text x="-9" y="7">{tx('上海')}</text></g>
+        <text className="distance" dy=".34em" lengthAdjust="spacingAndGlyphs">{tx('北京到上海 1072 公里')}</text>
       </svg>
     </button>
   )

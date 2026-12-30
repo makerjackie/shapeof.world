@@ -141,7 +141,7 @@ void main() {
   vec3 white = vec3(.116,.161,.207)*day + direct*(.09+.80*light)*day;
   // As the sun sinks towards the oblique close shot, the tops still
   // catch direct light long after the sea below them falls into shadow.
-  white = mix(white,vec3(.98,.90,.83),.65*heart*ss(4600.,1400.,t));
+  white = mix(white,vec3(.985,.953,.925),.75*heart*ss(4250.,980.,t));
   white *= .83+.18*heart+clamp(relief,-.42,.16);
   vec3 color = mix(surface*(1.-.51*shadow),white,clamp(c*1.13,0.,1.));
 

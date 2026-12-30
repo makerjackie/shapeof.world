@@ -7377,8 +7377,8 @@
             "en": "What is real, what is illustrative"
           },
           "body": {
-            "zh": "地球上的云由 NASA EOSDIS GIBS 提供的同日 Terra 和 Aqua 影像拼成。两星白天都没拍到的地方用当晚红外图估计云量。远景放大了风眼，光照和云动为示意。近景卫星数据缺失时先显示模拟云。云图里的云系轮廓和风眼大小取自 NASA 卫星在 2010 年 10 月 17 日的观测。模型根据红外亮温估算云顶高度，补出云里的细节。俯瞰时，眼墙附近的云转得快，外圈慢。低云和高云的速度差是示意。按鲇鱼近海面的峰值换算，俯瞰时眼墙低层的转动约加快了 25 倍。飞行路线由程序设计。进入风眼和切开台风时，程序用预先算好的光照和深度重建云墙，按你的视角实时绘制。剖面保留真实的高宽比例，简化了气流绕行的路线。",
-            "en": "The globe combines Terra and Aqua images from NASA EOSDIS GIBS. Same-day night infrared data fill gaps in daytime coverage. The distant eye is enlarged. Lighting and motion are simulated. A model stands in if the close-up satellite map is unavailable. Once available, the map shows the cloud pattern and eye size from NASA observations on 17 October 2010. The model estimates cloud heights from infrared temperatures and generates finer structure. From above, clouds near the eye turn faster than the outer bands. The speed difference with height is illustrative. The low eyewall turns about 25 times as fast as Megi’s peak surface wind would carry it. The flight path is simulated. In the eye and the cutaway, the model uses precomputed lighting and depth to draw the moving cloud wall from your viewpoint in real time. The cutaway keeps height to scale and simplifies how the air spirals."
+            "zh": "地球上的云由 NASA EOSDIS GIBS 提供的同日 Terra 和 Aqua 影像拼成。轨道之间的空隙用同日 NOAA GridSat 和夜间 MODIS 红外图估计云量。远景放大了风眼，光照和云动为示意。近景卫星数据缺失时先显示模拟云。云图里的云系轮廓和风眼大小取自 NASA 卫星在 2010 年 10 月 17 日的观测。模型根据红外亮温估算云顶高度，沿云带的走向补出云丝。俯瞰时，眼墙附近的云转得快，外圈慢。低云和高云的速度差是示意。按鲇鱼近海面的峰值换算，俯瞰时眼墙低层的转动约加快了 25 倍。飞行路线由程序设计。进入风眼和切开台风时，程序用预先算好的光照和深度重建云墙，按你的视角实时绘制。剖面保留真实的高宽比例，简化了气流绕行的路线。",
+            "en": "The globe combines Terra and Aqua images from NASA EOSDIS GIBS. Infrared data from NOAA GridSat and nighttime MODIS passes on the same day help fill gaps between swaths. The distant eye is enlarged. Lighting and motion are simulated. A model stands in if the close-up satellite map is unavailable. Once available, the map shows the cloud pattern and eye size from NASA observations on 17 October 2010. The model estimates cloud heights from infrared temperatures and adds wisps along the observed bands. From above, clouds near the eye turn faster than the outer bands. The speed difference with height is illustrative. The low eyewall turns about 25 times as fast as Megi’s peak surface wind would carry it. The flight path is simulated. In the eye and the cutaway, the model uses precomputed lighting and depth to draw the moving cloud wall from your viewpoint in real time. The cutaway keeps height to scale and simplifies how the air spirals."
           }
         },
         {
@@ -7432,6 +7432,17 @@
           "note": {
             "zh": "云的厚薄来自可见光图，云顶高度由红外亮温换算。NASA 数据可自由使用。",
             "en": "Cover comes from the visible image, cloud-top height from infrared temperature. NASA data are free to use."
+          }
+        },
+        {
+          "label": {
+            "zh": "NOAA NCEI · 西太平洋红外云图",
+            "en": "NOAA NCEI · Western Pacific infrared imagery"
+          },
+          "url": "https://doi.org/10.7289/V59P2ZKR",
+          "note": {
+            "zh": "Knapp 与 NOAA CDR Program（2014）发布的 GridSat-B1 第二版。取 2010 年 10 月 17 日 03 UTC 的亮温，补齐卫星轨道之间的空隙。",
+            "en": "Knapp and NOAA CDR Program (2014), GridSat-B1, version 2. Infrared temperatures at 03 UTC on 17 October 2010 help fill gaps between swaths."
           }
         },
         {

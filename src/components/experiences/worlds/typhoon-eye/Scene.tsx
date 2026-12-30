@@ -266,7 +266,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
       if (mode === 'look' && values.close) state.sun.set(-0.69, 0.22, -0.68)
       else if (overview) {
         state.sun.set(-0.36, 0.124, -0.91)
-        if (orbital) state.sun.lerp(spots.sun.set(-0.59, 0.73, -0.345), 1 - smooth(0.31, 0.78, trip.at))
+        if (orbital) state.sun.lerp(spots.sun.set(-0.59, 0.73, -0.345), 1 - smooth(0.37, 0.955, trip.at))
       } else if (mode === 'wind') state.sun.set(-0.85, 0.33, -0.47)
       else state.sun.set(0.51, 0.165, -0.88)
       state.sun.normalize()
@@ -372,7 +372,7 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
     // First present the small hemisphere. Creating the volume also bakes
     // its noise atlas, so give the browser time to paint before doing it.
     const globe = orbital ? (made.globe ??= new Globe(gl)) : null
-    const blend = orbital ? smooth(0.555, 0.716, trip.at) : 1
+    const blend = orbital ? smooth(0.485, 0.842, trip.at) : 1
     const volume = blend > 0 && (!layered || Boolean(fallback))
     if (moving.volume !== volume) {
       if (layered && (mode === 'cut' || s > 0.815)) stage.jump()
@@ -412,22 +412,27 @@ function Storm({ mode, live, view, sound, onAtlas, onTick, onSlow }: { mode: Mod
       moving.version = stills.revision; moving.width = spots.size.x; moving.height = spots.size.y; moving.still = 0
     }
     const sameView = spots.view.equals(spots.last)
+    const survey = mode === 'tune' ? 'tune' : mode === 'look' && values.close ? 'detail' : overview ? 'look' : null
     const sharpening = blend < 1 && globe?.sharpening
     moving.still = ready && !alive && !sharpening && sameView && !stage.changing && !stills.busy ? moving.still + 1 : 0
     // Leave a little slack between wheel ticks. At the landing, let
     // the original full-size temporal samples settle before handoff.
     moving.sweep = orbital && !sameView ? 0.13 : Math.max(0, moving.sweep - delta)
     spots.last.copy(spots.view)
-    if (moving.still > 40) return
+    // A GPU fence can defer a sample. Finish the paused volume even
+    // when forty animation callbacks arrived before its last phase.
+    if (moving.still > 40 && !(survey && volume && !made.storm?.settled)) return
 
     if (made.storm) made.storm.onSlow = onSlow
     // One hidden draw compiles the close passes before the descent.
     const warm = globe && !volume && made.storm?.observed && !made.storm.mapped
     const sweeping = orbital && trip.at < 0.90 && (!volume || moving.sweep > 0)
-    const drewStorm = (volume || warm) && made.storm?.render(camera, state, delta, !alive, sweeping)
+    const drewStorm = (volume || warm) && made.storm?.render(camera, state, delta, !alive, sweeping, survey)
     if (globe && !volume && !warm && alive) made.storm?.drift(delta)
-    // A stationary volume can be reused when a finer globe layer arrives.
-    if (globe && volume && !drewStorm && (alive || !sameView)) return
+    // When both GPU frames are in flight, let the queue drain instead
+    // of re-compositing the old storm. A paused volume can still take
+    // a finer globe layer, and chapter dissolves need their own ticks.
+    if (survey && volume && !drewStorm && (alive || !sameView) && (orbital || !stage.changing)) return
     const before = gl.autoClear
     gl.autoClear = false
     if (ready) {

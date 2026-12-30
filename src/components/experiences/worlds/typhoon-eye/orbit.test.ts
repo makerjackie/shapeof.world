@@ -72,13 +72,33 @@ describe('the globe and the cloud shield', () => {
     original.position.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch))
       .multiplyScalar(upright ? 526 : 421).add(eye)
     original.lookAt(eye)
-    expect(last.position.distanceTo(original.position)).toBeLessThan(1e-9)
+    // In particular, a late horizontal flick must not restart the
+    // stationary renderer's accumulation on the frame after release.
+    for (const turn of [-0.3, 0, 0.131, 0.3]) {
+      expect(view(width, height, 1, turn).camera.position.equals(original.position)).toBe(true)
+    }
     expect(last.quaternion.angleTo(original.quaternion)).toBeLessThan(1e-7)
     expect(last.fov).toBeCloseTo(34, 9)
     const { room } = view(width, height, 1)
     const mark = eye.clone().project(last)
     expect((mark.x + 1)/2).toBeCloseTo(room.x, 8)
     expect((1 - mark.y)/2).toBeCloseTo(room.y, 8)
+  })
+
+  it.each(viewports)('follows the southeast arm through the roll at %i × %i', (width, height) => {
+    // East, south and approximate cloud height (km) in the satellite
+    // atlas, then how far into the approach that point should remain.
+    const points = [[415, 65, 13, 0.65], [300, 45, 11, 0.75], [165, 61, 15, 1]]
+    for (const [east, south, heightKm, until] of points) {
+      const y = Math.sqrt((radius + heightKm) ** 2 - east ** 2 - south ** 2) - radius
+      const marker = new Vector3(east, y, south)
+      for (let i = 40; i <= until * 100; i++) {
+        const { camera } = view(width, height, i / 100)
+        const p = marker.clone().project(camera)
+        expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThan(1)
+        expect(p.z).toBeLessThan(1)
+      }
+    }
   })
 
   it('absorbs the last wheel ticks at the landing and lets the next zoom through', () => {
@@ -144,6 +164,20 @@ describe('the globe and the cloud shield', () => {
     remove()
   })
 
+  it.each([30, 60, 90, 120])('takes 2.8 seconds on Next, with shorter jumps and return at %i fps', fps => {
+    const trip = orbitAt(0)
+    const frames = Math.round(fps * 2.8)
+    trip.auto = 1
+    for (let i = 1; i < frames; i++) expect(advance(trip, 1 / fps, false)).toBe(false)
+    expect(advance(trip, 1 / fps, false)).toBe(true)
+    expect(trip.at).toBe(1)
+    trip.auto = -1
+    for (let i = 0; i < fps * 1.6; i++) advance(trip, 1 / fps, false)
+    expect(trip.at).toBe(0)
+    trip.auto = 'jump'
+    expect(advance(trip, 1.6, false)).toBe(true)
+  })
+
   it('holds a manual stop, retraces the same shot, and skips the dive for reduced motion', () => {
     const trip = orbitAt(0)
     trip.auto = 1
@@ -157,7 +191,7 @@ describe('the globe and the cloud shield', () => {
     trip.auto = 1
     advance(trip, 0.5, false)
     trip.auto = -1
-    advance(trip, 0.5, false)
+    advance(trip, 0.5 * 1.6 / 2.8, false)
     expect(trip.at).toBeCloseTo(at, 12)
     trip.auto = 1
     expect(advance(trip, 0.001, true)).toBe(true)
