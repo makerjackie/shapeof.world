@@ -1,0 +1,11 @@
+# The app is its own project: installing or checking the website never pulls in React Native.
+packages:
+  - '.'
+
+# React Native's native build looks for packages in a flat node_modules.
+nodeLinker: hoisted
+shellEmulator: true
+
+allowBuilds:
+  '@scarf/scarf': false
+  sharp: true

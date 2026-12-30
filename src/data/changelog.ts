@@ -24,6 +24,23 @@ export type ChangelogRelease = {
 
 export const changelogReleases: readonly ChangelogRelease[] = [
   {
+    id: '2026-12-31-complex-mapping',
+    date: '2026-12-31',
+    title: '画里的人，也看得见这幅画吗？',
+    titleEn: 'Can the child in a picture see the picture itself?',
+    body: '拿放大镜看看画铺墙上的小画。剪开它，摊平，错开一格卷回去，整条街就绕进了自己里面。再把地球仪摊开，把格陵兰拖到非洲旁边。',
+    bodyEn: 'Hold the lens over the tiny print in the shop. Cut it open, unroll it, then shift the pattern by one lantern and roll it up. The street spirals into itself. Now open up a globe and drag Greenland down to Africa.',
+    worldIds: ['complex-mapping'],
+  },
+  {
+    id: '2026-12-30-home-shelves',
+    date: '2026-12-30',
+    title: '首页一打开，就看见好多个世界',
+    titleEn: 'The home page opens onto many worlds again',
+    body: '新上的在最前面，宇宙、机械、生命各有一排，底下还有一面摆满全部世界的图墙，随便点一个就能进去。斗拱里那段听着像喘气的背景声也去掉了。',
+    bodyEn: 'New arrivals come first, each subject has its own shelf, and a wall at the bottom shows every world at once. The background sound in the timber brackets that could be mistaken for breathing is gone too.',
+  },
+  {
     id: '2026-12-30-turbofan-engine',
     date: '2026-12-30',
     title: '喷气客机，主要靠风扇推着飞？',

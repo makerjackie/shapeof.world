@@ -13,7 +13,8 @@ import {
 import officialWorldIndex from '../src/data/generated/official-world-index.json' with { type: 'json' }
 
 import { buildHomeRelease } from '../src/data/home-release.ts'
-import { curateHome } from '../src/data/home-curation.ts'
+import { availableHeroIds } from '../src/data/home-curation.ts'
+import { arrivalStrip, curateHome } from '../src/data/home-fields.ts'
 import webRelease from '../src/data/web-release.json' with { type: 'json' }
 import { worldKeywords } from '../src/data/search-keywords.ts'
 import { readWorldCatalogFiles } from './lib/world-catalog-source.mjs'
@@ -227,11 +228,18 @@ for (const [sort, sortedWorlds] of Object.entries(sortedSummaries)) {
 }
 
 const categoryEntries = []
+const subjects = []
 for (const category of categories.filter((item) => (item.publication ?? 'draft') === 'public')) {
   const categoryWorlds = summaries.filter((world) => {
     const memberships = [world.primaryCategoryId, ...(world.additionalCategoryIds ?? [])]
     return memberships.some((membership) => categoryAncestors(membership).has(category.id))
   })
+  if (!category.primaryParentId && categoryWorlds.length) {
+    subjects.push({
+      id: category.id, title: { zh: category.title, en: category.titleEn },
+      members: categoryWorlds.map(({ id }) => id),
+    })
+  }
   const pages = paginate(categoryWorlds)
   for (const [sort, sortedWorlds] of Object.entries(sortedSummaries)) {
     const categoryIds = new Set(categoryWorlds.map((world) => world.id))
@@ -274,11 +282,9 @@ for (const category of categories.filter((item) => !item.primaryParentId && (ite
   ))
   for (const world of rootWorlds.slice(0, 6)) bootstrapIds.add(world.id)
 }
-function slimHomeShelfWorld({ id, posterTitle, posterHook, posterPosition, accent, primaryCategoryId, translations: { en } }) {
-  return {
-    id, posterTitle, posterHook, posterPosition, accent, primaryCategoryId,
-    translations: { en: { posterTitle: en.posterTitle, posterHook: en.posterHook } },
-  }
+// The wall needs only the two names. Keep the rest of each summary in the directory.
+function slimHomeShelfWorld({ id, posterTitle, translations: { en } }) {
+  return { id, posterTitle, translations: { en: { posterTitle: en.posterTitle } } }
 }
 function slimHomeBootstrapWorld(world) {
   if (!world) return world
@@ -308,7 +314,7 @@ function slimHomeBootstrapWorld(world) {
 
 const hasPoster = (id, size = '') => existsSync(join(root, 'public/assets/posters', size, id + '.webp'))
 const hasThumb = (id) => hasPoster(id, 'thumb')
-const { hero, picks } = curateHome((id) => publicIds.has(id) && hasPoster(id) && hasPoster(id, 'mobile') && hasThumb(id))
+const hero = availableHeroIds((id) => publicIds.has(id) && hasPoster(id) && hasPoster(id, 'mobile') && hasThumb(id))
 const initialPageIds = (paginate(sortedSummaries.recommended)[0] ?? []).map((world) => world.id)
 writeJson(join(artifactDirectory, 'home-bootstrap.json'), {
   worlds: [...bootstrapIds].map((worldId) => slimHomeBootstrapWorld(summaryById.get(worldId))).filter(Boolean),
@@ -317,14 +323,13 @@ writeJson(join(artifactDirectory, 'home-bootstrap.json'), {
   missingThumbnails: [...publicIds].filter((id) => !hasThumb(id)),
 })
 
+const { fields, newIds, wall } = curateHome({
+  ids: [...publicIds], subjects, firstSeen: firstSeenDates, releases, hasThumb, hasCard: (id) => hasPoster(id, 'card'),
+})
 writeJson(join(artifactDirectory, 'home-shelf.json'), {
-  worlds: [...hero, ...picks].map((id) => slimHomeShelfWorld(summaryById.get(id))),
-  subjects: categories
-    .filter((category) => !category.primaryParentId && category.publication === 'public')
-    .sort((left, right) => left.order - right.order)
-    .map(({ id, title, titleEn }) => ({ id, title: { zh: title, en: titleEn }, count: categoryEntries.find((entry) => entry.id === id).count }))
-    .filter(({ count }) => count),
-  release,
+  worlds: wall.map((id) => slimHomeShelfWorld(summaryById.get(id))),
+  subjects: fields, newIds, release,
+  newStrip: newIds.length === 6 && existsSync(join(root, 'public', arrivalStrip(newIds))) ? arrivalStrip(newIds) : undefined,
 })
 
 writeJson(join(artifactDirectory, 'curated.json'), {

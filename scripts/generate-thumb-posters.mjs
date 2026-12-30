@@ -1,15 +1,18 @@
 import {existsSync, mkdirSync, statSync} from 'node:fs'
-import {basename, resolve} from 'node:path'
+import {basename, dirname, resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
 
-import {homePicks} from '../src/data/home-curation.ts'
+import {changelogReleases} from '../src/data/changelog.ts'
+import firstSeen from '../src/data/generated/world-first-seen.json' with {type: 'json'}
+import {arrivalStrip, homeFields, newArrivals} from '../src/data/home-fields.ts'
 import {isPublicWorldSource, readArchivedWorldIds, readWorldCatalogFiles} from './lib/world-catalog-source.mjs'
 
 /**
- * 生成目录卡 384×256 缩略图，以及首页知识星球用的 128×86 小图。
+ * 生成目录卡 384×256 缩略图，以及首页图墙用的 128×86 小图。
  * 源图与桌面海报一致（world catalogue 的 poster 字段），按 posterPosition 裁剪。
- * 首页代表作（home-curation.ts 的 homePicks）按版面另有一张 card：横图 1080×675，方图 900×900，竖图 720×1080。
- * ONEWORLD_POSTER_KIND=thumb|orb|card 只生成其中一种。
+ * 每排货架的第一张图另有一张 1080×675 的 card。
+ * 桌面上首屏同时露出的六张新作共用一张 strip，手机仍单独请求可见的图。
+ * ONEWORLD_POSTER_KIND=thumb|orb|card|strip 只生成其中一种。
  */
 const root = resolve(import.meta.dirname, '..')
 const catalogFiles = readWorldCatalogFiles(root)
@@ -32,19 +35,15 @@ const variants = [
     quality: '58',
     warnBytes: 6_000,
   },
-  // The home page's picks, one file each in the shape its place on the page asks for.
-  ...[
-    { name: 'wide', width: 1080, height: 675 },
-    { name: 'square', width: 900, height: 900 },
-    // Cut from the phone poster, which already frames its subject upright.
-    { name: 'tall', width: 720, height: 1080, from: (poster) => poster.replace('/posters/', '/posters/mobile/') },
-  ].map((variant) => ({
-    ...variant,
+  {
+    name: 'card',
     directory: resolve(root, 'public/assets/posters/card'),
+    width: 1080,
+    height: 675,
     quality: '70',
     warnBytes: 80_000,
-    only: new Set(homePicks.filter((pick) => pick.shape === variant.name).map((pick) => pick.id)),
-  })),
+    only: new Set(Object.values(homeFields).map((field) => field.picks[0])),
+  },
 ].filter((variant) => !kind || kind === basename(variant.directory))
 
 const cropOverrides = {
@@ -57,19 +56,18 @@ const cropOverrides = {
   // 峡谷四球竞速的中段轨迹集中在画面中上：收紧裁剪让四条彩色轨迹在缩略图里可辨。
 }
 
-// The phone poster of the periodic table opens with a specimen card; keep the cells below it.
-const tallGravity = {'periodic-table': 'South'}
-
 const posterPattern = /\{\n\s+id: '([^']+)'[\s\S]*?\n\s+poster: '([^']+)'[\s\S]*?\n\s+posterPosition: '([^']+)'/g
 const archivedIds = readArchivedWorldIds(root)
 const requestedPosterIds = new Set((process.env.ONEWORLD_POSTER_IDS ?? '').split(',').map((id) => id.trim()).filter(Boolean))
-const posters = catalogFiles.flatMap(({source}) => [...source.matchAll(posterPattern)]).map((match) => ({
+const catalogue = catalogFiles.flatMap(({source}) => [...source.matchAll(posterPattern)]).map((match) => ({
   id: match[1],
   poster: match[2],
   position: match[3],
-})).filter((poster) => requestedPosterIds.size > 0
+}))
+const isPublic = (poster) => isPublicWorldSource(catalogSourceById.get(poster.id) ?? '') && !archivedIds.has(poster.id)
+const posters = catalogue.filter((poster) => requestedPosterIds.size > 0
   ? requestedPosterIds.has(poster.id)
-  : isPublicWorldSource(catalogSourceById.get(poster.id) ?? '') && !archivedIds.has(poster.id))
+  : isPublic(poster))
 
 if (posters.length === 0) throw new Error('No world posters found in the world catalogues')
 
@@ -88,7 +86,7 @@ function runMagick(args, label) {
   if (result.status !== 0) throw new Error(`Failed to generate ${label}`)
 }
 
-if (variants.length === 0) throw new Error(`Unknown ONEWORLD_POSTER_KIND=${kind}`)
+if (!variants.length && kind !== 'strip') throw new Error(`Unknown ONEWORLD_POSTER_KIND=${kind}`)
 
 for (const variant of variants) {
   mkdirSync(variant.directory, {recursive: true})
@@ -105,8 +103,7 @@ for (const poster of posters) {
 
   for (const variant of variants) {
     if (variant.only && !variant.only.has(poster.id)) continue
-    const crop = variant.from ? undefined : cropOverrides[poster.id]
-    const picture = variant.from ? resolve(root, 'public', variant.from(poster.poster).replace(/^\/+/, '')) : source
+    const crop = cropOverrides[poster.id]
     const output = resolve(variant.directory, `${poster.id}.webp`)
     const draw = (quality) => runMagick(crop
       ? [
@@ -121,10 +118,10 @@ for (const poster of posters) {
           output,
         ]
       : [
-          picture,
+          source,
           '-filter', 'Lanczos',
           '-resize', `${variant.width}x${variant.height}^`,
-          '-gravity', variant.from ? tallGravity[poster.id] ?? 'Center' : imageGravity(poster.position),
+          '-gravity', imageGravity(poster.position),
           '-extent', `${variant.width}x${variant.height}`,
           '-strip',
           '-define', 'webp:method=6',
@@ -144,6 +141,22 @@ for (const poster of posters) {
       console.warn(`${poster.id}: ${variant.name} larger than ${Math.round(variant.warnBytes / 1024)} KB (${Math.round(bytes / 1024)} KB)`)
     }
     console.log(`${poster.id.padEnd(30)} ${variant.name}/${basename(output)} ${Math.round(bytes / 1024)} KB`)
+  }
+}
+
+if (!kind || kind === 'strip') {
+  const ids = newArrivals(catalogue.filter(isPublic).map(({id}) => id), firstSeen, changelogReleases)
+  if (ids.length === 6 && (!requestedPosterIds.size || ids.some((id) => requestedPosterIds.has(id)))) {
+    const frames = ids.flatMap((id) => {
+      const {poster, position} = catalogue.find((item) => item.id === id)
+      return ['(', resolve(root, 'public', poster.slice(1)), '-filter', 'Lanczos', '-resize', '384x240^',
+        '-gravity', imageGravity(position), '-extent', '384x240', '+repage', ')']
+    })
+    const output = resolve(root, 'public', arrivalStrip(ids).slice(1))
+    mkdirSync(dirname(output), {recursive: true})
+    runMagick([...frames, '+append', '-strip', '-define', 'webp:method=6', '-quality', '72', output], 'new arrivals')
+    totalBytes += statSync(output).size
+    generated += 1
   }
 }
 

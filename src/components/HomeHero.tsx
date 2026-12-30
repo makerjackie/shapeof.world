@@ -1,21 +1,18 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type SyntheticEvent, type TouchEvent } from 'react'
-import { Link, useLocation } from '@tanstack/react-router'
-import { ArrowRight } from '@phosphor-icons/react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type SyntheticEvent, type TouchEvent } from 'react'
+import { Link } from '@tanstack/react-router'
+import { ArrowRight, Shuffle } from '@phosphor-icons/react'
 
 import { SiteHeader } from '~/components/SiteHeader'
 import type { HeroPick } from '~/data/home-curation'
-import type { WorldSummary } from '~/data/world-summaries'
+import type { HomeWorld } from '~/data/world-artifacts'
 import { useI18n } from '~/i18n'
 import { useChinaSite } from '~/lib/china-site'
-import { HERO_TALL_MEDIA, heroPoster, heroWorlds, homeEntry } from '~/lib/home-hero'
+import { HERO_TALL_MEDIA, heroPoster, heroWorlds, returningCoverId } from '~/lib/home-hero'
 import { worldThumbnail } from '~/lib/posters'
-import { safeSessionStorage } from '~/lib/storage'
 import { worldIntentHandlers } from '~/lib/world-prefetch'
 import { worldRoute } from '~/lib/world-urls'
 
 import './HomeHero.css'
-
-const PICK_KEY = 'oneworld.home.pick.v1'
 
 // A cached failure can finish before hydration attaches the error handler.
 // Inspect the element on mount too, and unhide a successful CDN retry.
@@ -59,7 +56,7 @@ function HeroPicture({ pick, first, onCovered }: { pick: HeroPick; first: boolea
   }
 
   return (
-    <div className="home-hero-art" data-shown={shown} aria-hidden="true"
+    <div className="home-hero-art" data-art={pick.id} data-shown={shown} aria-hidden="true"
       style={{ '--hero-tint': pick.tint, '--hero-veil': pick.veil, '--hero-shift': pick.shift, '--hero-tall-y': pick.tallY } as CSSProperties}>
       {/* Give the small cover the same priority as the full preload. Otherwise
           a slow connection can spend the first paint waiting behind scripts. */}
@@ -77,35 +74,34 @@ function HeroPicture({ pick, first, onCovered }: { pick: HeroPick; first: boolea
   )
 }
 
-/** One world fills the screen, with four more a tap, a swipe or an arrow key away. */
-export function HomeHero({ worldById, total, resumeWorld }: {
-  worldById: ReadonlyMap<string, WorldSummary>
+/** One world leads the page, with four more a tap, a swipe or an arrow key away. */
+export function HomeHero({ worldById, total, resumeWorld, onRandom, randomBusy, randomError }: {
+  worldById: ReadonlyMap<string, HomeWorld>
   total: number
-  resumeWorld?: WorldSummary
+  resumeWorld?: HomeWorld
+  onRandom: () => void
+  randomBusy: boolean
+  randomError: boolean
 }) {
-  const { t, locale, worldText } = useI18n()
+  const { t, locale } = useI18n()
+  const titleOf = (world: HomeWorld) => locale === 'zh' ? world.posterTitle : world.translations.en.posterTitle
   const inChina = useChinaSite()
   const [layers, setLayers] = useState([{ key: 0, pick: heroWorlds[0] }])
   const swipe = useRef<{ x: number; y: number }>(undefined)
-  const routerKey = useLocation({ select: (location) => location.state.__TSR_key })
   const pick = layers[layers.length - 1].pick
   const world = pick && worldById.get(pick.id)
 
-  // Associate the selected pick with this history entry, not the next home visit.
-  useEffect(() => {
-    const entry = homeEntry(routerKey)
-    const saved = safeSessionStorage.get(PICK_KEY)
-    const last = heroWorlds.find((item) => `${entry}:${item.id}` === saved)
-    if (entry && last) setLayers([{ key: 0, pick: last }])
-  }, [routerKey])
+  useLayoutEffect(() => {
+    const id = returningCoverId()
+    const last = id && heroWorlds.find((item) => item.id === id)
+    if (last && last !== heroWorlds[0]) setLayers([{ key: 0, pick: last }])
+  }, [])
   const choose = (index: number) => {
     const next = heroWorlds[(index + heroWorlds.length) % heroWorlds.length]
     setLayers((old) => {
       const last = old[old.length - 1]
       return last.pick === next ? old : [last, { key: last.key + 1, pick: next }]
     })
-    const entry = homeEntry(routerKey)
-    if (entry) safeSessionStorage.set(PICK_KEY, entry + ':' + next.id)
   }
 
   if (!world) return (
@@ -143,7 +139,7 @@ export function HomeHero({ worldById, total, resumeWorld }: {
   }
 
   return (
-    <section className="home-hero" aria-labelledby="home-hero-title" data-world={world.id}
+    <section id="home-cover" className="home-hero" aria-labelledby="home-hero-title" data-world={world.id}
       style={{ '--hero-tint': pick.tint } as CSSProperties} onTouchStart={startSwipe} onTouchEnd={endSwipe}>
       {layers.map((layer) => (
         <HeroPicture key={layer.key} pick={layer.pick} first={layer.key === 0}
@@ -152,23 +148,27 @@ export function HomeHero({ worldById, total, resumeWorld }: {
       <SiteHeader />
 
       <div className="home-hero-copy">
-        <h1 id="home-hero-title" className="sr-only">
-          {t('home.title')} <span>{t('home.hero.count', { value: total })}</span>
-        </h1>
-        <div aria-live="polite" aria-atomic="true">
-          <div className="home-hero-world" key={world.id}>
-            <h2>{worldText(world, 'posterTitle').split(/(?<=,) /u).map((clause, index) => <Fragment key={clause}>{index > 0 && ' '}<span>{clause}</span></Fragment>)}</h2>
-            <p>{pick.line[locale]}</p>
+        <div>
+          <h1 id="home-hero-title">{t('home.title')} <span>{t('home.hero.count', { value: total })}</span></h1>
+          <div aria-live="polite" aria-atomic="true">
+            <div className="home-hero-world" key={world.id}>
+              <h2 id="home-cover-title">{titleOf(world).split(/(?<=,) /u).map((clause, index) => <Fragment key={clause}>{index > 0 && ' '}<span>{clause}</span></Fragment>)}</h2>
+              <p>{pick.line[locale]}</p>
+            </div>
           </div>
         </div>
         <div className="home-hero-actions">
           <Link to={worldRoute} params={{ worldId: world.id }} search={inChina ? {} : { collection: 'featured' }}
-            className="btn-primary home-hero-primary" {...worldIntentHandlers(world.id)}>
+            className="btn-primary home-hero-primary" aria-describedby="home-cover-title" {...worldIntentHandlers(world.id)}>
             {t('home.hero.enter')} <ArrowRight aria-hidden="true" />
           </Link>
+          <button className="home-random" type="button" onClick={onRandom} disabled={randomBusy}>
+            <Shuffle aria-hidden="true" />{t('home.random')}
+          </button>
+          {randomError && <p role="alert">{t('exploration.loadError')}</p>}
           {resumeWorld && resumeWorld.id !== world.id && (
             <Link to={worldRoute} params={{ worldId: resumeWorld.id }} className="home-resume" {...worldIntentHandlers(resumeWorld.id)}>
-              {t('home.featured.resume')} <strong>{worldText(resumeWorld, 'posterTitle')}</strong>
+              {t('home.featured.resume')} <strong>{titleOf(resumeWorld)}</strong>
             </Link>
           )}
         </div>
@@ -177,12 +177,14 @@ export function HomeHero({ worldById, total, resumeWorld }: {
 
       {heroWorlds.length > 1 && <div className="home-hero-picks" role="group" aria-label={t('home.hero.fields')}>
         {heroWorlds.map((item, index) => {
-          const title = worldText(worldById.get(item.id)!, 'posterTitle')
+          const title = titleOf(worldById.get(item.id)!)
+          const name = item.name[locale]
           return (
-            <button key={item.id} type="button" aria-label={title} title={title} aria-pressed={index === active}
+            <button key={item.id} type="button" aria-label={title.toLowerCase().includes(name.toLowerCase()) ? title : `${name} · ${title}`} aria-pressed={index === active}
               onKeyDown={(event) => chooseWithKey(event, index)} onClick={() => choose(index)}>
               <img ref={inspectPoster} src={worldThumbnail(item)} alt="" width={384} height={256} decoding="async"
                 fetchPriority="low" onError={syncPoster} onLoad={syncPoster} />
+              <span>{name}</span>
             </button>
           )
         })}

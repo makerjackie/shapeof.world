@@ -4,6 +4,7 @@
  * Use baseline on the old checkout for paired screenshots, smoke for a quick check.
  * Add --video for silent WebM, or --mode full --only links-zh to exercise every release card.
  * On an Apple GPU set HOME_QA_GPU=metal to test the native WebGL renderer.
+ * Set HOME_QA_WS for an existing Playwright Chromium server.
  * Each viewport is a separate, sequential Chromium context. No production requests.
  */
 import assert from 'node:assert/strict'
@@ -45,14 +46,14 @@ const sizes = { phone: [390, 844], narrow: [320, 568], landscape: [844, 390], de
 const matrix = Object.keys(sizes).flatMap(size => [size + '-zh', size + '-en'])
 if (mode === 'full' && expected.length) matrix.push('links-zh')
 if (mode === 'full' && currentEdition) matrix.push('filters-zh')
-if (mode === 'full' && additions.length && expected.length > 2) matrix.push('returning-zh')
+if (mode === 'full') matrix.push('returning-zh')
 const cases = only?.split(',') ?? (mode === 'smoke' ? ['phone-zh', 'desktop-en'] : matrix)
 assert.ok(cases.every(key => matrix.includes(key)), 'Unknown viewport or unsupported mode')
 const grid = '.worlds-page .work-card-grid'
 const cards = grid + ' a.work-card'
 const primary = '.home-hero-primary'
 const releaseLink = 'a.home-release'
-const picked = 'a.home-pick'
+const picked = '.home-new-row a.work-card, .home-shelf-grid a.work-card'
 const making = ['elevator-dispatch', 'beaker-lab', 'deepseek-v41-flash']
 const sortKey = 'oneworld.home.sort.v1'
 const shot = (page, key, phase) => page.screenshot({ path: join(out, key + '-' + phase + '.png'), animations: 'disabled' })
@@ -85,7 +86,7 @@ async function readHome(page) {
   // The dev server alone sends every world's styles at once, even the ones meant for a shadow root, until the client attaches.
   await page.waitForFunction(() => !document.querySelector('[data-tanstack-router-dev-styles]'))
   await visibleImages(page)
-  return page.evaluate(({ primary, releaseLink, making }) => {
+  return page.evaluate(({ primary, releaseLink, making, picked }) => {
     const target = link => {
       if (!link) return null
       const { top, right, bottom, left } = link.getBoundingClientRect()
@@ -101,15 +102,40 @@ async function readHome(page) {
       id: new URL(button.querySelector('img').src).pathname.split('/').at(-1).replace(/\.webp$/, ''),
       ...target(button),
     }))
-    const works = [...document.querySelectorAll('a.home-pick')].map(link => ({
+    const works = [...document.querySelectorAll(picked)].map(link => ({
       id: link.pathname.split('/').at(-1), y: link.getBoundingClientRect().top,
-      title: link.querySelector('strong').innerText, line: link.querySelector('strong + span').innerText,
+      title: link.querySelector('strong').innerText,
     }))
-    const subjects = [...document.querySelectorAll('.home-subjects li a')].map(link => ({
-      id: new URL(link.href).searchParams.get('category'), count: Number(link.querySelector('small').innerText),
-      height: link.getBoundingClientRect().height,
-    }))
+    const subjects = [...document.querySelectorAll('.home-shelf')].map(section => {
+      const link = section.querySelector('.home-section-more')
+      const lead = section.querySelector('.home-shelf-lead')
+      return {
+        id: new URL(link.href).searchParams.get('category'), count: Number(link.innerText.match(/\d+/)?.[0]),
+        height: link.getBoundingClientRect().height, cards: section.querySelectorAll('a.work-card').length,
+        leadRight: lead.getBoundingClientRect().left >= innerWidth / 2,
+      }
+    })
+    const tiles = [...document.querySelectorAll('.home-tile')]
+    const wall = document.querySelector('.home-wall-grid')
     return {
+      coverHeight: document.querySelector('.home-hero').getBoundingClientRect().height,
+      random: target(document.querySelector('.home-random')),
+      pickNames: [...document.querySelectorAll('.home-hero-picks button')].every(button => {
+        const label = button.querySelector('span')
+        return button.innerText && button.getAttribute('aria-label')?.toLowerCase().includes(button.innerText.toLowerCase()) &&
+          label && label.scrollWidth <= label.clientWidth + 1 && label.offsetHeight <= button.clientHeight
+      }),
+      arrivalsInView: [...document.querySelectorAll('.home-new-row a')].filter(link =>
+        link.getBoundingClientRect().right <= innerWidth && link.querySelector('img')?.naturalWidth > 0).length,
+      leads: [...document.querySelectorAll('.home-shelf-lead')].map(link => link.pathname.split('/').at(-1)),
+      wall: tiles.map(link => link.pathname.split('/').at(-1)),
+      namedWall: tiles.every(link => link.textContent.trim()),
+      firstPaintWallImages: wall?.querySelectorAll('img').length,
+      wallColumns: wall && getComputedStyle(wall).gridTemplateColumns.split(' ').length,
+      lazy: [...document.querySelectorAll('.home-shelf img, .home-new img, .home-tile img')]
+        .every(img => img.loading === 'lazy' && img.fetchPriority === 'low'),
+      belowFoldRequests: performance.getEntriesByType('resource').map(entry => entry.name)
+        .filter(url => /\/posters\/(card|orb)\//.test(url)),
       lang: document.documentElement.lang, scrollY, width: document.documentElement.scrollWidth,
       primary: target(document.querySelector(primary)), release: target(document.querySelector(releaseLink)),
       picks: picks.map(pick => pick.id), visiblePicks: picks.filter(pick => pick.usable).map(pick => pick.id), works, subjects,
@@ -119,7 +145,63 @@ async function readHome(page) {
       fullPictures: document.querySelectorAll('.home-hero-picture img').length,
       canvasCount: document.querySelectorAll('.home-hero canvas').length,
     }
-  }, { primary, releaseLink, making })
+  }, { primary, releaseLink, making, picked })
+}
+
+// Count genuinely visible links, not alternative covers, repeated worlds, or cards
+// beyond the end of the horizontal scroller. At least half of each axis must show.
+async function checkFirstScreens(page, row) {
+  const [size] = row.key.split('-')
+  const { home } = row
+  const [width, height] = sizes[size]
+  const minimum = { desktop: 14, phone: 6 }[size]
+  assert.equal(home.previewPriority, 'high', 'The small real cover must not wait behind scripts')
+  assert.equal(home.fullPictures, 1, 'Only the current pick needs its large poster')
+  assert.ok(home.canvasCount <= 1)
+  assert.equal(home.picks[0], 'moon-voyage')
+  assert.equal(home.picks.length, 5)
+  assert.equal(new Set(home.picks).size, 5)
+  assert.ok(home.pickNames && home.random.usable)
+  assert.ok([...home.picks, ...home.leads].every(id => publicIds.has(id) && !['heartbeat', 'eye'].includes(id)))
+  assert.ok(home.subjects.length >= 10)
+  assert.ok(home.subjects.every(subject => subject.count > 0 && subject.height >= 44 && subject.cards === 5),
+    'Each subject needs an accessible directory link and five cards')
+  assert.equal(home.works.length, 6 + 5 * home.subjects.length)
+  assert.equal(new Set(home.works.map(work => work.id)).size, home.works.length)
+  assert.ok(home.works.every(work => publicIds.has(work.id) && work.title && work.y >= home.coverHeight - 1))
+  assert.equal(home.wall.length, publicIds.size)
+  assert.deepEqual(new Set(home.wall), publicIds)
+  assert.ok(home.namedWall && home.lazy)
+  assert.equal(home.firstPaintWallImages, 0, 'Defer the wall pictures but keep all its named links')
+  if (!minimum) return
+  assert.ok(home.coverHeight >= .78 * height && home.coverHeight <= .86 * height)
+  assert.equal(home.wallColumns, size === 'desktop' ? 11 : 4)
+  assert.ok(home.works[0].y <= height - 40, 'A visitor must see the next pictures on arrival')
+  assert.ok(home.works.slice(0, 6).every(work => work.y === home.works[0].y))
+  assert.equal(home.arrivalsInView, size === 'desktop' ? 6 : 2)
+  assert.ok(home.subjects.every((subject, index) => subject.leadRight === (size === 'desktop' && index % 2 === 1)))
+  assert.equal(home.belowFoldRequests.length, 0, 'A shelf or wall picture loaded on the first screen')
+  await page.evaluate(() => scrollTo({ top: innerHeight, behavior: 'instant' }))
+  await page.waitForFunction(() => [...document.querySelectorAll('.home-shelf a.work-card')].every(link => {
+    const box = link.getBoundingClientRect()
+    return box.top >= innerHeight || link.querySelector('img')?.naturalWidth > 0
+  }))
+  await visibleImages(page)
+  row.firstTwo = await page.evaluate(({ primary, picked, width, height }) => {
+    const visible = [...document.querySelectorAll(primary + ', ' + picked)].filter(link => {
+      const b = link.getBoundingClientRect()
+      const x = Math.min(b.right, width) - Math.max(b.left, 0)
+      const y = Math.min(b.bottom + scrollY, height * 2) - Math.max(b.top + scrollY, 0)
+      return b.width && b.height && x >= b.width / 2 && y >= b.height / 2 &&
+        link.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
+        (link.matches(primary) || link.querySelector('img')?.naturalWidth > 0)
+    })
+    return [...new Set(visible.map(link => link.pathname.split('/').at(-1)))]
+  }, { primary, picked, width, height })
+  assert.ok(row.firstTwo.every(id => publicIds.has(id)))
+  assert.ok(row.firstTwo.length >= minimum, `${width}×${height} only showed ${row.firstTwo.length} distinct worlds in two screens`)
+  await shot(page, row.key, 'second')
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
 }
 
 async function directoryCards(page) {
@@ -262,9 +344,13 @@ async function changeCover(page, prefix, row) {
   // Back keeps the chosen cover; a new visit starts with the first one.
   await page.locator(primary).click()
   await page.waitForURL(url => url.pathname === prefix + '/' + picks.at(-1))
+  await page.locator(`.experience-page[data-world-id="${picks.at(-1)}"]`).waitFor()
   await page.goBack()
   await settled(picks.at(-1))
+  await page.waitForFunction(() => !sessionStorage.getItem('oneworld.home.return.v1'))
+  assert.equal(await paintedScrollY(page), 0)
   await open(page, prefix || '/')
+  await attached(page)
   await settled(picks[0])
 }
 
@@ -275,21 +361,136 @@ async function leaveAndReturn(page, prefix, row) {
   const doors = [
     [page.locator(picked).nth(6), url => url.pathname === prefix + '/' + row.home.works[6].id],
     [page.locator(picked).last(), url => url.pathname === prefix + '/' + row.home.works.at(-1).id],
-    [page.locator('.home-subjects li a').first(), url => url.searchParams.get('category') === row.home.subjects[0].id],
+    [page.locator('.home-new-row a').last(), url => url.pathname === prefix + '/' + row.home.works[5].id],
+    [page.locator('.home-tile').nth(22), url => url.pathname === prefix + '/' + row.home.wall[22]],
+    [page.locator('.home-shelf .home-section-more').first(), url => url.searchParams.get('category') === row.home.subjects[0].id],
   ]
   for (const [link, there] of doors) {
     await link.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }))
+    // A locator click may scroll a transitioning card a second time. Use the
+    // visible centre and check the actual hit target before leaving.
+    await visibleImages(page)
     const from = await paintedScrollY(page)
-    await link.click()
+    const left = await page.locator('.home-new-row').evaluate(row => row.scrollLeft)
+    const point = await link.evaluate(el => {
+      const b = el.getBoundingClientRect()
+      const x = b.x + b.width / 2, y = b.y + b.height / 2
+      return el.contains(document.elementFromPoint(x, y)) && { x, y }
+    })
+    assert.ok(point, 'The centred link was obscured')
+    await page.mouse.click(point.x, point.y)
     await page.waitForURL(there)
+    // URL changes precede the route commit. Back during a pending loader does
+    // not exercise restoration because the original page never unmounted.
+    if (new URL(page.url()).pathname === prefix + '/worlds') {
+      await page.locator(grid + '.reveal-ready').waitFor()
+      assert.equal((await directoryCards(page)).length, row.home.subjects[0].count)
+    } else {
+      const id = new URL(page.url()).pathname.split('/').at(-1)
+      await page.locator(`.experience-page[data-world-id="${id}"]`).waitFor()
+    }
     await page.waitForTimeout(400)
     await page.goBack()
     await page.locator(primary).waitFor()
     await page.waitForFunction(() => !sessionStorage.getItem('oneworld.home.return.v1'))
     const back = await paintedScrollY(page)
-    row.returns.push({ from, back })
+    const backLeft = await page.locator('.home-new-row').evaluate(row => row.scrollLeft)
+    row.returns.push({ from, back, left, backLeft })
+    assert.ok(Math.abs(left - backLeft) <= 2, `Back shifted the arrival row from ${left} to ${backLeft}`)
     assert.ok(Math.abs(from - back) <= 2, `Back landed at ${back}, not ${from}`)
   }
+}
+
+// Real links stay under the finger while the picture and the name float above them.
+async function checkWall(page, prefix, row) {
+  const tiles = page.locator('.home-tile')
+  const columns = row.home.wallColumns
+  const at = index => tiles.nth(index)
+  const centre = async index => {
+    await at(index).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await visibleImages(page)
+    await page.waitForFunction(i => {
+      const tile = document.querySelectorAll('.home-tile')[i]
+      return tile.classList.contains('is-in') && !tile.getAnimations().length
+    }, index)
+  }
+  const preview = async index => {
+    await page.waitForFunction(i => {
+      const tile = document.querySelectorAll('.home-tile')[i]
+      return tile.hasAttribute('data-preview') && getComputedStyle(tile.querySelector('span')).opacity === '1'
+    }, index)
+    const result = await at(index).evaluate(el => {
+      const label = el.querySelector('span').getBoundingClientRect()
+      const tile = el.getBoundingClientRect()
+      const image = el.querySelector('picture').getBoundingClientRect()
+      const header = document.querySelector('.site-header').getBoundingClientRect()
+      return {
+        named: el.textContent.trim(), zoom: image.width / tile.width,
+        within: label.left >= 0 && label.right <= innerWidth && label.top >= header.bottom && label.bottom <= innerHeight,
+        hit: el.contains(document.elementFromPoint(tile.left + tile.width / 2, tile.top + tile.height / 2)),
+      }
+    })
+    assert.ok(result.named && result.within && result.hit && result.zoom > 1, JSON.stringify(result))
+    assert.equal(await page.locator('.home-tile[data-preview]').count(), 1)
+  }
+  const first = columns * 2
+  await centre(first)
+  await at(first).hover()
+  await preview(first)
+  await at(first + columns - 1).hover()
+  await preview(first + columns - 1)
+  if (row.key.startsWith('narrow-')) {
+    assert.ok(await at(first).evaluate(el =>
+      getComputedStyle(el).animationName === 'none' && getComputedStyle(el.querySelector('picture')).transitionDuration === '0s'))
+  }
+  await page.mouse.move(1, 1)
+  await at(first).focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowDown')
+  const index = first + columns + 1
+  assert.ok(await at(index).evaluate(el => el === document.activeElement))
+  await preview(index)
+  await shot(page, row.key, 'wall')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.home-tile[data-preview]').count(), 0)
+  await page.keyboard.press('ArrowLeft')
+  await preview(index - 1)
+  const from = await paintedScrollY(page)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(url => url.pathname === prefix + '/' + row.home.wall[index - 1])
+  await page.locator('.experience-page[data-world-id]').waitFor()
+  await page.goBack()
+  await page.locator('.home-random:enabled').waitFor()
+  await page.waitForFunction(() => !sessionStorage.getItem('oneworld.home.return.v1'))
+  const back = await paintedScrollY(page)
+  assert.ok(Math.abs(from - back) <= 2, `Keyboard return moved from ${from} to ${back}`)
+  assert.ok(await at(index - 1).evaluate(el => el === document.activeElement), 'Back lost keyboard focus')
+  row.wallReturn = { from, back, id: row.home.wall[index - 1] }
+}
+
+async function checkSearch(page, prefix, row) {
+  const query = prefix ? '火箭' : 'rocket'
+  const trigger = page.locator('.site-search-trigger')
+  const input = page.locator('.site-search-form input')
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await page.locator('.site-search-form input:focus').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.site-search-trigger:focus').waitFor()
+  await trigger.click()
+  await input.fill(query)
+  await input.press('Enter')
+  const results = async () => {
+    await page.waitForURL(url => url.pathname === prefix + '/worlds' && url.searchParams.get('q') === query)
+    await page.locator(cards + '[href$="/rocket-landing"]').waitFor()
+    assert.equal(await page.locator('.home-search-field input').inputValue(), query)
+  }
+  await results()
+  row.search = new URL(page.url()).searchParams.get('q')
+  await open(page, prefix + '/?q=' + encodeURIComponent(query))
+  await results()
+  await open(page, prefix || '/')
+  await page.locator('.home-random:enabled').waitFor()
 }
 
 async function releaseCards(page, prefix, category = 'release', ids = expected) {
@@ -306,28 +507,16 @@ async function releaseCards(page, prefix, category = 'release', ids = expected) 
 
 async function discover(page, prefix, row) {
   const { home } = row
+  assert.equal(home.primary.href.split('?')[0], prefix + '/moon-voyage')
+  await checkFirstScreens(page, row)
+  await page.waitForFunction(() => sessionStorage.getItem('oneworld.analytics.qa') === '1')
+  if (expected.length) await openStorm(page, prefix, row)
+  await changeCover(page, prefix, row)
+  await leaveAndReturn(page, prefix, row)
   if (!expected.length) return assert.equal(home.release, null)
-  assert.ok(home.release.top >= sizes[row.key.split('-')[0]][1] - 1, 'The release belongs below the cover')
+  assert.ok(home.release.top >= home.coverHeight - 1, 'The release belongs below the cover')
   assert.deepEqual(home.release.label.match(/\d+/g)?.map(Number),
     [additions.length, expected.length - additions.length].filter(Boolean), 'Incorrect release counts')
-  assert.ok(home.canvasCount <= 1)
-  if (currentEdition) {
-    assert.equal(home.previewPriority, 'high', 'The small real cover must not wait behind scripts')
-    assert.equal(home.fullPictures, 1, 'Only the current pick needs its large poster')
-    const shown = [...home.picks, ...home.works.map(work => work.id)]
-    assert.equal(shown.length, 17)
-    assert.equal(new Set(shown).size, 17)
-    assert.ok(shown.every(id => publicIds.has(id)))
-    assert.equal(home.picks[0], 'moon-voyage')
-    assert.equal(home.primary.href.split('?')[0], prefix + '/moon-voyage')
-    assert.ok(home.works.every(work => work.title && work.line && work.y >= sizes[row.key.split('-')[0]][1] - 1))
-    assert.equal(home.subjects.length, 10)
-    assert.ok(home.subjects.every(subject => subject.count > 0 && subject.height >= 44), 'A subject is empty or too small to tap')
-  }
-  await page.waitForFunction(() => sessionStorage.getItem('oneworld.analytics.qa') === '1')
-  await openStorm(page, prefix, row)
-  if (home.picks.length > 1) await changeCover(page, prefix, row)
-  await leaveAndReturn(page, prefix, row)
   await page.evaluate(key => localStorage.setItem(key, 'catalogue'), sortKey)
   await page.locator(releaseLink).click()
   row.release = await releaseCards(page, prefix)
@@ -469,9 +658,10 @@ async function checkFallbacks(page, prefix, row) {
 async function checkFreshVisits(page, prefix, row) {
   row.freshVisits = []
   for (const directory of [false, true]) {
-    const path = directory ? prefix + '/worlds?category=release' : prefix || '/'
+    const path = directory ? prefix + (expected.length ? '/worlds?category=release' : '/worlds') : prefix || '/'
     const ready = async () => {
-      if (directory) await releaseCards(page, prefix)
+      if (directory && expected.length) await releaseCards(page, prefix)
+      else if (directory) await page.locator(grid + '.reveal-ready').waitFor()
       else await page.locator('.home-random:enabled').waitFor()
     }
     await open(page, path)
@@ -494,8 +684,9 @@ async function checkFreshVisits(page, prefix, row) {
 
 async function checkReturning(page, prefix, row) {
   // One unseen launch makes the random result deterministic without replacing Math.random.
-  const target = additions.find(id => !row.home.picks.includes(id)) ?? additions[0]
-  const last = expected.find(id => id !== target && id !== row.home.picks[0])
+  const candidates = additions.length ? additions : recommendedWorldIds.filter(id => publicIds.has(id))
+  const target = candidates.find(id => !row.home.picks.includes(id)) ?? candidates[0]
+  const last = [...expected, ...publicIds].find(id => id !== target && id !== row.home.picks[0])
   await page.evaluate(atlas => localStorage.setItem('oneworld.atlas.v2', JSON.stringify(atlas)), {
     visited: [...publicIds].filter(id => id !== target), lastVisitedWorldId: last,
   })
@@ -504,13 +695,15 @@ async function checkReturning(page, prefix, row) {
   row.resume = await resume.getAttribute('href')
   assert.equal(new URL(row.resume, origin).pathname, prefix + '/' + last)
   await shot(page, row.key, 'resume')
-  await page.locator(releaseLink).click()
-  await releaseCards(page, prefix)
-  await page.locator('.home-view-filter button').first().click()
-  await page.waitForFunction(cards => document.querySelectorAll(cards).length === 1, cards)
-  assert.deepEqual((await directoryCards(page)).map(item => item.id), [target])
-  await open(page, prefix || '/')
-  await resume.waitFor()
+  if (expected.includes(target)) {
+    await page.locator(releaseLink).click()
+    await releaseCards(page, prefix)
+    await page.locator('.home-view-filter button').first().click()
+    await page.waitForFunction(cards => document.querySelectorAll(cards).length === 1, cards)
+    assert.deepEqual((await directoryCards(page)).map(item => item.id), [target])
+    await open(page, prefix || '/')
+    await resume.waitFor()
+  }
   const random = async () => {
     await page.locator('.home-random').click()
     return page.locator('.experience-page').getAttribute('data-world-id')
@@ -563,7 +756,7 @@ async function runCase(browser, row) {
   page.on('pageerror', error => row.errors.push(error.message.slice(0, 240)))
   page.on('console', message => {
     if (message.type() === 'error' && !message.text().includes('Failed to load resource')) {
-      row.console.push(message.text().slice(0, 240))
+      row.console.push([new URL(page.url()).pathname, message.text().slice(0, 460)])
     }
   })
   page.on('response', response => {
@@ -588,10 +781,6 @@ async function runCase(browser, row) {
       assert.deepEqual(home.visiblePicks, home.picks, 'A cover button is clipped or obscured')
       assert.deepEqual(home.making, [], 'An unfinished world is linked from the home page')
     }
-    if (currentEdition && mode !== 'baseline') {
-      assert.equal(new Set(home.picks).size, 5)
-      assert.equal(home.works.length, 12)
-    }
     if (size === 'returning') {
       await checkReturning(page, prefix, row)
       return assertClean(row)
@@ -607,19 +796,27 @@ async function runCase(browser, row) {
         await visibleImages(page)
         await shot(page, row.key, 'page-' + String(index).padStart(2, '0'))
       }
-      // On a phone the last spread slides sideways, and its pictures wait for that.
-      for (const pick of await page.locator('.home-spread--strip a.home-pick').all()) {
+      // On a phone the arrivals slide sideways, and their pictures wait for that.
+      for (const pick of await page.locator('.home-new-row a.work-card').all()) {
         await pick.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'start', behavior: 'instant' }))
         await page.waitForTimeout(200)
         await visibleImages(page)
       }
       row.height = height
       assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), height, 'A late picture changed the page height')
-      assert.ok(await page.evaluate(() => [...document.querySelectorAll('.home-pick img')].every(img => img.naturalWidth > 0)), 'A pick has no picture')
+      assert.ok(await page.evaluate(picked => [...document.querySelectorAll(picked + ', .home-tile')]
+        .every(link => {
+          const image = link.querySelector('img')
+          return image?.naturalWidth > 0 && image.loading === 'lazy' && image.fetchPriority === 'low'
+        }), picked), 'An arrival, shelf or wall picture is missing or eager')
+    }
+    if (mode !== 'baseline') {
+      await checkWall(page, prefix, row)
+      if (mode === 'full' && (size === 'phone' || size === 'desktop')) await checkSearch(page, prefix, row)
     }
     if (size === 'phone' || size === 'desktop') await newest(page, prefix, row)
     if (mode === 'full' && size === 'narrow') await checkFallbacks(page, prefix, row)
-    if (mode === 'full' && currentEdition && row.key === 'phone-zh') await checkFreshVisits(page, prefix, row)
+    if (mode === 'full' && row.key === 'phone-zh') await checkFreshVisits(page, prefix, row)
     assertClean(row)
   } catch (error) {
     row.failure = error.message
@@ -637,7 +834,7 @@ async function runCase(browser, row) {
 }
 
 await mkdir(out, { recursive: true })
-const browser = await chromium.launch({
+const browser = process.env.HOME_QA_WS ? await chromium.connect(process.env.HOME_QA_WS) : await chromium.launch({
   headless: true, executablePath: process.env.CHROMIUM_PATH,
   args: ['--use-gl=angle', '--disable-background-networking',
     ...(process.env.HOME_QA_GPU === 'metal'

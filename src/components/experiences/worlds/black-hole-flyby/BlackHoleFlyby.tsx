@@ -6,6 +6,7 @@ import { useIncomingShareState, useShareableState, useShareCapture } from '~/com
 import { Action, Card, Hint, Slider, StepBar, Tool, Tools, Transport, WorldStage, WorldTitle, type Step } from '~/components/experiences/world-kit'
 import { useI18n } from '~/i18n'
 import { useExperienceI18n } from '~/i18n/experience'
+import { haptic } from '~/lib/app-bridge'
 import { readBoolean } from '~/lib/share-state'
 import { useSiteBgm } from '~/lib/site-bgm'
 import { observeWorldReducedMotion, worldPrefersReducedMotion } from '~/lib/world-motion'
@@ -97,7 +98,7 @@ export function BlackHoleFlyby({ controls }: { controls: ExperienceControls }) {
       setHeading(null)
       setPanel(false)
       setMiss(typeof picked === 'string' ? picked : null)
-      if (typeof picked !== 'string') setTried(true)
+      if (typeof picked !== 'string') { setTried(true); haptic('tick') }
       ask({ source: typeof picked === 'string' ? undefined : picked })
     }
     made.onNews = next => {

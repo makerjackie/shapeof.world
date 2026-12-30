@@ -1,0 +1,222 @@
+{
+  "/assets/rocket-landing/vfx/1k/fire-side-a.webp": {
+    "bytes": 409218,
+    "sha256": "b867fbfeb74d64083d062e9d622b35fe5a7190897f21e64873ca47619d59034f"
+  },
+  "/assets/rocket-landing/vfx/1k/fire-side-b.webp": {
+    "bytes": 83656,
+    "sha256": "ce2ab5639ed3834bd0ac3c703ade0581da4d72697ed1014f87abcaf3fdef3e9d"
+  },
+  "/assets/rocket-landing/vfx/1k/fire-top-a.webp": {
+    "bytes": 326778,
+    "sha256": "4f18c7b1a971f4197085875c1fb08c5e22f45355020d6e5b6b38d87721a24364"
+  },
+  "/assets/rocket-landing/vfx/1k/fire-top-b.webp": {
+    "bytes": 117994,
+    "sha256": "664b022c931ded6abb50469b930b39532a743cff84335a009e007ba41ce34ac2"
+  },
+  "/assets/rocket-landing/vfx/1k/puff-a.webp": {
+    "bytes": 144850,
+    "sha256": "11acef5f8225e59d0b6e12da317f7b063645e24d828ae4222cae645cdaec8dcb"
+  },
+  "/assets/rocket-landing/vfx/1k/puff-b.webp": {
+    "bytes": 12694,
+    "sha256": "1fb3011c09c8eda420c6222e6f933995e8b477050a022c7e3bb50dfd76ab956e"
+  },
+  "/assets/rocket-landing/vfx/fire-side-a.webp": {
+    "bytes": 1239458,
+    "sha256": "dbc55be1bd3a4c87df506f172b662c39ab528108ef2ce4c70def44c21e3cf225"
+  },
+  "/assets/rocket-landing/vfx/fire-side-b.webp": {
+    "bytes": 362702,
+    "sha256": "991c35db1636ce88f1c31930f442ec1ff5c786b12a7642ebb387c7ebe86fafcc"
+  },
+  "/assets/rocket-landing/vfx/fire-top-a.webp": {
+    "bytes": 1003240,
+    "sha256": "81a110aefa689fc916208d9352692591bf5568c354eeb6b24fd6cbdb55f20873"
+  },
+  "/assets/rocket-landing/vfx/fire-top-b.webp": {
+    "bytes": 461534,
+    "sha256": "99dfe2faff55cd6df7cd432fe0efa1614415b9a95163d121cd28f1280784c3fc"
+  },
+  "/assets/rocket-landing/vfx/puff-a.webp": {
+    "bytes": 208046,
+    "sha256": "2ac7ad792fca30616b4ee7910caa21fb56c15266c1be25527838cec84d1df334"
+  },
+  "/assets/rocket-landing/vfx/puff-b.webp": {
+    "bytes": 30266,
+    "sha256": "e4f783b999073df0965e15dc0b59cf9ff1b4830ffe1388bfaac4f00b210a473c"
+  },
+  "/assets/black-hole-flyby/v1/centre.webp": {
+    "bytes": 613938,
+    "sha256": "10ce1d6a447d9ce4cda6109c29703f0f9353ccdffb8a15e76a3d50527dd2faa2"
+  },
+  "/assets/black-hole-flyby/v1/grain.webp": {
+    "bytes": 216676,
+    "sha256": "6fb67261afdd5587d6e0f423cad4f205cbd1469f2b5f4454d94b9e09d4568770"
+  },
+  "/assets/black-hole-flyby/v1/sky.webp": {
+    "bytes": 87334,
+    "sha256": "00a3e8e0946d4b20095b6b4efe5ae0e471d80ea906edd91f630bd2b49ae9e852"
+  },
+  "/assets/black-hole-flyby/v1/stars.gz": {
+    "bytes": 843053,
+    "sha256": "66210b76b3bf679a78ceb20dcc266c6372f8943ebed4bd0a2a791e9febe3ba68"
+  },
+  "/assets/car-teardown/v2/car.glb": {
+    "bytes": 1845852,
+    "sha256": "d785bf0c49c5c896237971d55ea090bb43284d9a5598df48a47e4de900aad5d3"
+  },
+  "/assets/car-teardown/v2/decoders/basis/basis_transcoder.js": {
+    "bytes": 57529,
+    "sha256": "8478b5b6d6b74e7d3082b89f6417321d8d1dc0307f2b30d4484bb11b441696a1"
+  },
+  "/assets/car-teardown/v2/decoders/basis/basis_transcoder.wasm": {
+    "bytes": 527333,
+    "sha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a"
+  },
+  "/assets/car-teardown/v2/decoders/draco/gltf/draco_decoder.wasm": {
+    "bytes": 192420,
+    "sha256": "a680d927bed9cb864ddbd63521868891af2bfbe755092761b4837487618df8ac"
+  },
+  "/assets/car-teardown/v2/decoders/draco/gltf/draco_wasm_wrapper.js": {
+    "bytes": 58456,
+    "sha256": "8bb2952d2ba7d67e1414f8df819410cb0434a666be53f671fff75f68843d76f6"
+  },
+  "/assets/car-teardown/v2/engine.glb": {
+    "bytes": 685492,
+    "sha256": "90e5ef476f0762af91d9ae10f53730310ba054ab914850bb041fb59770083d42"
+  },
+  "/assets/typhoon-eye/v1/land.webp": {
+    "bytes": 57362,
+    "sha256": "16517416e5997484ca9080ecc201d1fbe67f6198af2c7600625867cb3c1de70d"
+  },
+  "/assets/typhoon-eye/v1/near.webp": {
+    "bytes": 20256,
+    "sha256": "fad9968e5f8a347739a27914a69c56fafe94b7b74195cc87a98166fcac950f6f"
+  },
+  "/assets/typhoon-eye/v1/relief.webp": {
+    "bytes": 275432,
+    "sha256": "d158d2093bc084745ac19a3d53a6c734b947e3fe8deadafd3e1f79ebe16bb467"
+  },
+  "/assets/typhoon-eye/v1/sound/band.mp3": {
+    "bytes": 312886,
+    "sha256": "6c85c90ba027aa456a8bb81462b4681a17fdd169aa8db34968997a2ff9c61df7"
+  },
+  "/assets/typhoon-eye/v1/sound/burst.mp3": {
+    "bytes": 65611,
+    "sha256": "ca4f4d59a4dfccd645b0d559f4ae170768cd1364b1c099b1f83cf50aec975614"
+  },
+  "/assets/typhoon-eye/v1/sound/eye.mp3": {
+    "bytes": 310378,
+    "sha256": "2d8b7cc95e3d7b48c4cee7fed09fffd1ca5cb0e5cb6a673adb3f50371313faf6"
+  },
+  "/assets/typhoon-eye/v1/sound/gust.mp3": {
+    "bytes": 43669,
+    "sha256": "7509df2adb5e72f7fb72de80c9e6bda7f30de825ebb533f8631753222cc8d95c"
+  },
+  "/assets/typhoon-eye/v1/sound/high.mp3": {
+    "bytes": 176630,
+    "sha256": "d8951193cf921915503d876736ba53a2776f0954410ef4f87ec0f3afbf6a569e"
+  },
+  "/assets/typhoon-eye/v1/sound/rain.mp3": {
+    "bytes": 222920,
+    "sha256": "80d12d3f0db7538fb76eb40ca27da0f6850fdf19c3935589d352c6a35e12ced8"
+  },
+  "/assets/typhoon-eye/v1/sound/sea.mp3": {
+    "bytes": 328559,
+    "sha256": "e2e97140985a8458c709238a0534b757d30223db4ab16e729c370f67e7ba1077"
+  },
+  "/assets/typhoon-eye/v1/sound/thunder1.mp3": {
+    "bytes": 88599,
+    "sha256": "371480d819498016df5def909173283dd3f36089be88790f8a1ece74eaaee1d1"
+  },
+  "/assets/typhoon-eye/v1/sound/thunder2.mp3": {
+    "bytes": 93824,
+    "sha256": "c94623e0174ae914ac250a6ce5d8075057d41e49d6cfde4714c50f5af4a00395"
+  },
+  "/assets/typhoon-eye/v1/sound/thunder3.mp3": {
+    "bytes": 109758,
+    "sha256": "411f9dc39a6691bb78c922e1b45aba884d43767b1f76e0734e284320e7c26e35"
+  },
+  "/assets/typhoon-eye/v1/sound/wall.mp3": {
+    "bytes": 312886,
+    "sha256": "b7324a069ea60765dc8d8c1dfa261500e721e1e4bf2a80372062a831e8e15484"
+  },
+  "/assets/typhoon-eye/v1/storm.webp": {
+    "bytes": 500480,
+    "sha256": "47ef4b8307d7273d3cdfadf763201947625b55fab2b9152b256ba46bd1366f5b"
+  },
+  "/assets/typhoon-eye/v1/wide.webp": {
+    "bytes": 523298,
+    "sha256": "4bb2dcc96e18ed258a5952314433f400f034414cbc9bef60ee3bae3453a5abf0"
+  },
+  "/assets/typhoon-eye/v2/cut-m.webp": {
+    "bytes": 262592,
+    "sha256": "2331667f4b67e77fc8c2cf7fa0542b61001496bc18ceedb806dbace5f5b369e6"
+  },
+  "/assets/typhoon-eye/v2/cut-s.webp": {
+    "bytes": 57960,
+    "sha256": "58fe47b9ba9e6552ad9633644a86a2cf604edd0458a080518cf29978f961deb5"
+  },
+  "/assets/typhoon-eye/v2/cut.bin": {
+    "bytes": 66306,
+    "sha256": "b1f4f64fdf5601219ea9473b4ad0e1e14b6a415724109cc727403502ffa27561"
+  },
+  "/assets/typhoon-eye/v2/cut.webp": {
+    "bytes": 642934,
+    "sha256": "f96d997e5bba0c40534ccb6248d6900cc2552453440781a46646e09a53111295"
+  },
+  "/assets/typhoon-eye/v2/eye-m.webp": {
+    "bytes": 216184,
+    "sha256": "ce7dab6867d4c161e6f4c40bfa7260d4cd7873a5c01447b493f1c9f471dc4cab"
+  },
+  "/assets/typhoon-eye/v2/eye-s.webp": {
+    "bytes": 45180,
+    "sha256": "fc2e14ca10e2bc8f781ee93bd583cf127d0cc831a868a1296ed67e10060b2eec"
+  },
+  "/assets/typhoon-eye/v2/eye.bin": {
+    "bytes": 66306,
+    "sha256": "29d40cd376b470d0d555ad8b0f7c24cb767647fb014e46197558590a6939d6b7"
+  },
+  "/assets/typhoon-eye/v2/eye.webp": {
+    "bytes": 655944,
+    "sha256": "1e629d16d07ba753ee230b45da865a945dc3064a8a118473434c9d9334bc58bf"
+  },
+  "/assets/typhoon-eye/v2/gate-m.webp": {
+    "bytes": 135770,
+    "sha256": "998d6ea54a7ad211dcdafd00768c142583f9c0d949516409e0154f880f9530aa"
+  },
+  "/assets/typhoon-eye/v2/gate-s.webp": {
+    "bytes": 36288,
+    "sha256": "bf675da5889c8f9e3335607dfc0730565ae3f51fb45d165675931d19b0aeebea"
+  },
+  "/assets/typhoon-eye/v2/gate.bin": {
+    "bytes": 66306,
+    "sha256": "595703f3ed413afea26858005bdfa7158e7680d3b706c64c15a154a45f1bd48d"
+  },
+  "/assets/typhoon-eye/v2/gate.webp": {
+    "bytes": 634898,
+    "sha256": "c22b21a7fae2d95612ccd71c21df268ac553dc3b832bbe4040c0770cd5265c20"
+  },
+  "/assets/typhoon-eye/v2/half-m.webp": {
+    "bytes": 128762,
+    "sha256": "f91b145c86a998342fcdbaa921db937022431f55c81dbdbf20b528fb0797806d"
+  },
+  "/assets/typhoon-eye/v2/half-s.webp": {
+    "bytes": 40564,
+    "sha256": "a29311d5ecc832d602234b85011a21b7661df26c4d38c2445bc3c2410a1432e0"
+  },
+  "/assets/typhoon-eye/v2/half.bin": {
+    "bytes": 66306,
+    "sha256": "fc42e7766b7768885af94a32efc5cc1d87d747456823606fb71e3f7ddcbf7b59"
+  },
+  "/assets/typhoon-eye/v2/half.webp": {
+    "bytes": 378802,
+    "sha256": "b9ea8f2e15d97bc26daccec1e068a55863ecd0a5782a6432f55aaeb5318f3258"
+  },
+  "/assets/watch-movement/v1/movement.bin": {
+    "bytes": 1060141,
+    "sha256": "629fb2e9b097d86b870cb1f3375fda2c5c56788460bd0c62802426040904efc5"
+  }
+}

@@ -1,3 +1,4 @@
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController } from '~/lib/site-bgm'
 import { isWorldAudioMuted, isWorldPaused } from '~/lib/world-playback'
 import { ease, MAX_DEPTH } from './model'
@@ -181,6 +182,8 @@ export class DiveSound {
     const drop = this.release < 0 && release >= 0 && v.phase === 'ascent'
     this.release = release
     if (!drop && v.depth===this.view.depth && v.lamp===this.view.lamp && v.phase===this.view.phase) return
+    if (drop || (v.phase==='landing' && v.depth===MAX_DEPTH && this.view.depth<MAX_DEPTH)) haptic('thud')
+    else if ((this.view.depth<.65) !== (v.depth<.65)) haptic('tap')
     this.mix?.update(v, this.view, drop)
     this.view = { ...v }
   }

@@ -158,14 +158,23 @@ html[lang^='zh'] .home-page {
 }
 
 /* ------------------------------------------------------------------
- * Landing page sections after the picks (HomePicks.css)
+ * Landing page: keep the directory's gutters, bring the next pictures closer
  * ---------------------------------------------------------------- */
-.home-landing > .home-section { padding-block: 0 clamp(56px, 7vw, 104px); }
-.home-landing > .home-section .home-section-head { align-items: baseline; margin-bottom: 20px; }
+.home-landing > .home-section { padding-block: clamp(36px, 3.4vw, 60px) 0; }
+.home-landing > .home-section + .home-section { border-top: 0; }
+.home-landing > .home-new { padding-block-start: 24px; }
+.home-landing > .home-films-section { padding-block-end: clamp(56px, 7vw, 104px); }
+.home-landing.home-page > .home-section .home-section-head {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 14px;
+}
 .home-section-more { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; }
+.home-landing > .home-section .home-section-more { color: var(--text-2); }
 
 @media (max-width: 900px) {
-  .home-landing.home-page > .home-section .home-section-head { flex-direction: row; align-items: baseline; margin-bottom: 12px; }
+  .home-landing.home-page > .home-section .home-section-head { gap: 10px; margin-bottom: 10px; }
+  .home-landing > .home-new { padding-block-start: 14px; }
 }
 
 .worlds-page > .home-section { padding-block-start: 128px; }
@@ -181,7 +190,7 @@ html[lang^='zh'] .home-page {
   list-style: none;
 }
 
-/* On the landing page the films are pictures with a caption, like the picks above them. */
+/* On the landing page films keep their captions below each picture. */
 .home-landing .home-story-grid .work-card { overflow: visible; border: 0; border-radius: 0; background: none; }
 .home-landing .home-story-grid .work-card-body { padding: 14px 0 0; }
 .home-story-grid .work-card { height: 100%; }

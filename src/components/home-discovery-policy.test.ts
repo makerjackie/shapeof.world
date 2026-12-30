@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest'
 const source = readFileSync(resolve(import.meta.dirname, 'WorldsDirectory.tsx'), 'utf8')
 const home = readFileSync(resolve(import.meta.dirname, 'HomeDiscovery.tsx'), 'utf8')
 const hero = readFileSync(resolve(import.meta.dirname, 'HomeHero.tsx'), 'utf8')
-const picks = readFileSync(resolve(import.meta.dirname, 'HomePicks.tsx'), 'utf8')
+const shelf = readFileSync(resolve(import.meta.dirname, 'HomeShelf.tsx'), 'utf8')
+const card = readFileSync(resolve(import.meta.dirname, 'WorldCard.tsx'), 'utf8')
 const journey = readFileSync(resolve(import.meta.dirname, 'PathJourney.tsx'), 'utf8')
-const styles = ['HomeDiscovery.css', 'HomeHero.css', 'HomePicks.css'].map((name) =>
+const styles = ['HomeDiscovery.css', 'HomeHero.css', 'HomeShelf.css'].map((name) =>
   readFileSync(resolve(import.meta.dirname, name), 'utf8'),
 ).join('\n')
 
@@ -34,15 +35,41 @@ describe('home world directory policy', () => {
   it('does not fetch desktop experience posters on the first homepage paint', () => {
     expect(source).not.toContain('posterDesktop ?? world.poster')
     // Below the first screen every picture waits until it is close.
-    expect(picks).toContain("loading: 'lazy'")
-    expect(picks).toContain("fetchPriority: 'low'")
-    expect(picks.match(/<img /g)).toHaveLength(picks.match(/\{\.\.\.lazy\}/g)!.length)
+    expect(shelf).toContain('new IntersectionObserver')
+    expect(shelf).toContain('image={near ? (hasLead ? shelfPoster(lead) : undefined) : null}')
+    expect(shelf).toContain('image={near ? undefined : null}')
+    expect(shelf).not.toContain('eager')
+    expect(shelf.match(/<WorldCard [^>]+\.\.\.link\(/g)).toHaveLength(shelf.match(/<WorldCard /g)!.length)
+    expect(card).toContain('if (href) return <a href={href} {...props}>{content}</a>')
+    expect(shelf).not.toContain('worldIntentHandlers')
+    expect(card).toContain("loading={eager ? 'eager' : 'lazy'}")
+    expect(card).toContain("fetchPriority={eager ? 'auto' : 'low'}")
+    const images = shelf.match(/<img\s[^]*?\/>/g)!
+    expect(images).toHaveLength(2)
+    for (const image of images) {
+      expect(image).toContain('loading="lazy"')
+      expect(image).toContain('fetchPriority="low"')
+    }
+    expect(shelf).toContain('/assets/posters/orb/')
+    expect(shelf).not.toContain('heroPoster(')
     expect(source).not.toContain('srcSet={`${worldThumbnail(world)} 1x')
   })
 
-  it('reads as cover, picks, subjects and films, and keeps the full list on its own page', () => {
-    const order = ['<HomeHero', '<ReleaseLink {', '<HomePicks', 'className="home-subjects"', '<HomeFilms', '<SiteFooter'].map((part) => home.indexOf(part))
+  it('places arrivals, alternating shelves and the wall between the cover and the films', () => {
+    const order = ['<HomeHero', '<ReleaseLink {', '<NewArrivals', '<HomeShelf ', '<HomeWall', '<HomeFilms', '<SiteFooter'].map((part) => home.indexOf(part))
     expect(order.every((at, index) => at > (order[index - 1] ?? 0))).toBe(true)
+    expect(home).toContain('reverse={index % 2 === 1}')
+    expect(home).toContain('<HomeWall worlds={shelf.worlds}')
+    expect(hero).toContain("t('home.hero.count', { value: total })")
+    expect(hero).toContain('className="home-random"')
+    expect(shelf).toContain('search={{ category: id }}')
+    expect(shelf).toContain('className="home-tile" {...link(world.id)}')
+    expect(shelf).toContain('href: worldPath(worldId, locale)')
+    expect(shelf).toContain('className="home-wall-all" preload={false}')
+    expect(shelf).toContain('ref={near ? reveal : undefined}')
+    expect(valueOf('.home-new-row', 'display')).toBe('grid')
+    expect(valueOf('.home-wall-grid', 'grid-template-columns')).toBe('repeat(11, minmax(0, 1fr))')
+    expect(declarationsFor('.home-wall-grid')).toContainEqual(['grid-template-columns', 'repeat(4, minmax(0, 1fr))'])
     // The release is a quiet line under the cover, never the cover itself.
     expect(hero).not.toMatch(/release|storm|city-cutaway/i)
     expect(home).toContain('to="/worlds"')
@@ -51,7 +78,7 @@ describe('home world directory policy', () => {
   })
 
   it('only drifts, pushes in or slides when the system allows motion', () => {
-    for (const name of ['home-hero-push', 'home-hero-words', 'home-spread-drift']) {
+    for (const name of ['home-hero-push', 'home-hero-words', 'home-wall-in']) {
       const use = styles.search(new RegExp(`animation: ${name}`))
       expect(styles.lastIndexOf('@media', use), name).toBe(styles.lastIndexOf('@media (prefers-reduced-motion: no-preference)', use))
     }
@@ -141,7 +168,9 @@ describe('home world directory policy', () => {
   })
 
   it('restricts homepage random discovery to public approved works', () => {
-    expect(home).toContain('await loadExplorationIds()')
+    expect(home).toContain('new Map(shelf.worlds.map((world) => [world.id, world]))')
+    expect(home).toContain('const ids = [...worldById.keys()]')
+    expect(home).not.toContain('loadExplorationIds')
     expect(home).toContain('homeRandomIds(ids, shelf.release?.ids)')
     expect(home).toContain('selectUnvisitedId(candidates, visited,')
     expect(home).toContain("collection: 'featured'")
@@ -171,8 +200,8 @@ describe('home world directory policy', () => {
     }
     // Headlines draw from the scale rather than literal sizes.
     expect(valueOf('.home-page .home-hero-world h2', 'font-size')).toBe('var(--home-type-cover)')
-    expect(valueOf('.home-spread--full .home-pick-copy > strong', 'font-size')).toBe('var(--home-type-spread)')
-    expect(valueOf('.home-pick-copy > strong', 'font-size')).toBe('var(--home-type-section-title)')
+    expect(valueOf('.home-shelf .home-shelf-lead .work-card-title', 'font-size')).toBe('var(--home-type-feature-title)')
+    expect(valueOf('.home-shelf .work-card-title', 'font-size')).toBe('var(--home-type-lead)')
     expect(valueOf('.home-page > .home-section .home-section-head h2', 'font-size')).toBe('var(--home-type-section-title)')
     expect(valueOf('.path-accordion-name strong', 'font-size')).toBe('var(--home-type-feature-title)')
     expect(valueOf('.path-storyboard-copy strong', 'font-size')).toBe('var(--home-type-card-title)')

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useIncomingShareState, useShareCapture } from '~/components/experiences/useShareableState'
+import { haptic } from '~/lib/app-bridge'
 import { getSiteBgmController, useSiteBgm } from '~/lib/site-bgm'
 import { useWorldReducedMotion } from '~/lib/world-motion'
 import { soft } from './camera'
@@ -117,6 +118,7 @@ export function useChimes() {
     const heard = t.heard | mark(mode)
     const compared = t.compared || (t.act==='round' && t.round===1 && heard===3)
     change({struck:mode, when:performance.now()+delay*1000, heard, compared, force})
+    later(delay*1000,()=>haptic('thud',force))
     audio()?.hit(mode,{force,delay,round:t.round,pitches:t.act==='tune' ? filedPair(t.cents) : undefined})
   }
 
@@ -189,6 +191,7 @@ export function useChimes() {
 
   function shine(bell: Bell, strike: Strike, force: number, pan: number,follow=false) {
     scene.current?.illuminate(bell.row,strike,force,follow)
+    haptic('thud',force)
     audio()?.hit(strike,{pitches:bell,force,pan})
   }
 
