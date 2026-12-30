@@ -119,6 +119,8 @@ async function visit(id, size, viewport) {
       before = after
     }
 
+    // On the way through, play in the middle only: at the edges there are rails that would lead back.
+    if (!line.touch.answered) [x, y] = [viewport.width * 0.5, viewport.height * 0.42]
     const over = () => said.some((one) => one.type === 'openWorld')
     let now = await page.evaluate(place)
     if (now.bar) {
