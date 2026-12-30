@@ -47,7 +47,7 @@ export function TyphoonEye({ controls }: { controls: ExperienceControls }) {
   const incoming = useIncomingShareState()
   const arrived = useArrivedFromShare()
   const calm = useWorldReducedMotion()
-  const [mode, setMode] = useState<ModeId>(() => readOption(incoming, 'mode', modes, incoming.close ? 'look' : 'globe'))
+  const [mode, setMode] = useState<ModeId>(() => readOption(incoming, 'mode', modes, readNumber(incoming, 'close', 0, { min: 0, max: 1 }) ? 'look' : 'globe'))
   const [dive, setDive] = useState(() => mode === 'globe' ? readNumber(incoming, 'dive', 0, { min: 0, max: 1 }) : 0)
   const [orbit] = useState(() => orbitAt(dive))
   const [observed, setObserved] = useState(false)
