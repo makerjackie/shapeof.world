@@ -1011,6 +1011,10 @@
     "bytes": 64726,
     "sha256": "c4a946e6ebddee18c74494e56f7856024f06c953719565f476625795815fd661"
   },
+  "/assets/posters/airport.webp": {
+    "bytes": 116912,
+    "sha256": "acd5f21e677215823a79772688595bc61ad50a2e9c32ef8bf5451d8391c864e2"
+  },
   "/assets/posters/desktop/scale-of-everything.webp": {
     "bytes": 272822,
     "sha256": "c8e8dd86eaf69c0877f331d6d36fca5df866a3756be3b8721f368c57b20b9a0c"
@@ -1018,6 +1022,10 @@
   "/assets/posters/desktop/solar-system.webp": {
     "bytes": 82856,
     "sha256": "f293d95b89ba4454a225bcba1949a0ebf17494a3e812af3cdc32bf26e88345f0"
+  },
+  "/assets/posters/desktop/volcano.webp": {
+    "bytes": 302734,
+    "sha256": "5923d0c929710c3702a8d11e10789a262a04292349946ca4c2d3c4bf7e444768"
   },
   "/assets/posters/digestion.webp": {
     "bytes": 96260,
@@ -1042,6 +1050,18 @@
   "/assets/posters/mobile/scale-of-everything.webp": {
     "bytes": 83306,
     "sha256": "8668702ea26140bc272976d3a8a77ad963826f28ac60caca49023d19ef44316d"
+  },
+  "/assets/posters/mobile/volcano.webp": {
+    "bytes": 147978,
+    "sha256": "12d08a46d50b5cbb868eefabefc0a9d976300e85c249a99b3b23973079fab9fb"
+  },
+  "/assets/posters/phone-elements.webp": {
+    "bytes": 307016,
+    "sha256": "8d9c2b6370300eb6d0bafbecee8512ebd4af16449b282f715b3f21d98270dfe8"
+  },
+  "/assets/posters/rocket-landing.webp": {
+    "bytes": 122818,
+    "sha256": "ca9771e8fc7291aec25db12da8146344e3dee932203ed8965348d611d930102d"
   },
   "/assets/posters/scale-of-everything.webp": {
     "bytes": 170298,
@@ -3314,6 +3334,10 @@
   "/assets/worlds/periodic-table/display/Zr.webp": {
     "bytes": 46404,
     "sha256": "f7a61920bebedcd10bcdc2fc98265c63e28c8e5d270f278d150c25bee59eaf45"
+  },
+  "/assets/worlds/periodic-table/metals.webp": {
+    "bytes": 408736,
+    "sha256": "3977e67dfc7f3b27063b451091aa084ec6ae5d0860ec7aefc631cd3c4d160752"
   },
   "/assets/worlds/periodic-table/responsive/Ac-160-8ca5ea4d8bf7.webp": {
     "bytes": 4052,

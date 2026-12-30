@@ -96,8 +96,12 @@ export const wall: string[] = ${JSON.stringify(pack.wall)}
 /** Worlds that take turns as the large picture on the home page. */
 export const leads: string[] = ${JSON.stringify(leads)}
 `)
-  const notices = await readFile(path.join(app, 'NOTICES.txt'), 'utf8')
-  await writeFile(path.join(generated, 'notices.ts'), `// Written by scripts/catalog.mjs from NOTICES.txt.\nexport const notices = ${JSON.stringify(notices.trim())}\n`)
+  // NOTICES.txt holds the texts of the licences and what the native half is made of; the packages inside the page are counted by the build.
+  const notices = await readFile(path.join(app, 'NOTICES.txt'), 'utf8'), packages = readJson(path.join(app, 'runtime-dist/packages.json'))
+  const inside = Object.entries(Object.groupBy(packages, ({ license }) => license)).map(([license, list]) => `${license}\n${list.map(({ name, version, copyright }) => `  ${name} ${version}${copyright ? ` · ${copyright.replace(/ \(https?:[^)]*\)/u, '')}` : ''}`).join('\n')}`)
+  const unknown = Object.keys(Object.groupBy(packages, ({ license }) => license)).filter((license) => !/^(?:MIT|CC0-1\.0|Zlib|Apache-2\.0|OFL-1\.1)$/u.test(license))
+  if (unknown.length) throw new Error(`NOTICES.txt has no text for ${unknown.join(', ')}`)
+  await writeFile(path.join(generated, 'notices.ts'), `// Written by scripts/catalog.mjs from NOTICES.txt.\nexport const notices = ${JSON.stringify(`${notices.trim()}\n\nPackages inside the worlds\n\n${inside.join('\n\n')}`)}\n`)
   if (missing.size) console.log(`${missing.size} notes have no short line in credits.json yet and are shown as they stand:\n  ${[...missing].map((one) => one.join('  ')).join('\n  ')}`)
 }
 

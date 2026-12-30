@@ -40,12 +40,20 @@ for (const name of readdirSync(path.join(built, 'assets'))) if (name.endsWith('.
 
 // Which built files belong to which world, and which addresses they name.
 const manifest = readJson(path.join(built, '.vite/manifest.json')), entries = new Map()
+/** A script and the styles that come with it. Only the page's main script names those, so they are looked up here. */
+const withStyles = (key, seen = new Set()) => {
+  if (seen.has(key)) return []
+  seen.add(key)
+  const { file, css = [], imports = [] } = manifest[key]
+  return [...(seen.size === 1 ? [file] : []), ...css, ...imports.filter((other) => !manifest[other].isEntry).flatMap((other) => withStyles(other, seen))]
+}
 for (const id of ids) {
-  const parts = Object.entries(manifest).filter(([key]) => key.endsWith(`/worlds/${id}/index.tsx`) || key.endsWith(`/experience-en/${id}.json`)).map(([, chunk]) => chunk.file)
+  const parts = Object.keys(manifest).filter((key) => key.endsWith(`/worlds/${id}/index.tsx`) || key.endsWith(`/experience-en/${id}.json`)).flatMap((key) => withStyles(key))
   if (!parts.length) throw new Error(`${id} is not in the build`)
   entries.set(id, parts)
 }
 await rm(path.join(built, '.vite'), { recursive: true })
+await rename(path.join(built, 'packages.json'), path.join(staging, 'packages.json'))
 const build = readBuild(built, ids, entries), own = new Set(build.names.map((name) => `/${name}`))
 const lock = readJson(lockFile), renew = process.argv.includes('--lock'), next = {}, holes = [], fetched = new Map()
 const known = readJson(path.join(app, 'scripts/unused-addresses.json'))
@@ -104,6 +112,7 @@ await rm(target, { recursive: true, force: true })
 await mkdir(target)
 await rename(built, path.join(target, 'www'))
 await writeFile(path.join(target, 'needs.json'), JSON.stringify(needs, null, 1))
+await rename(path.join(staging, 'packages.json'), path.join(target, 'packages.json'))
 await rm(staging, { recursive: true, force: true })
 await writeCatalog(pack, needs)
 const same = Object.values(Object.groupBy(files, (file) => file.sha256)).filter((group) => group.length > 1)
